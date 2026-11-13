@@ -95,4 +95,10 @@ describe('/hot metadata 守卫', () => {
     expect(page).toContain('hasAccumulatedHeat(trending)')
     expect(page).toContain('访问量统计尚未积累，按默认顺序展示已收录站点')
   })
+
+  it('未积累时标题不叫今日热榜（走查 A4：页内已自认无流量，标题须同口径）', () => {
+    const page = read('src/app/hot/page.tsx')
+    expect(page).toContain("const title = ranked ? '今日热榜' : '精选站点'")
+    expect(page).toContain("hasAccumulatedHeat(trending) ? '今日热榜' : '精选站点'")
+  })
 })

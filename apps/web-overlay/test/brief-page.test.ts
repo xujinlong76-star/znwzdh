@@ -11,7 +11,16 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { foldHotPicks, formatClock, formatHotValue, type HubBriefHotPick } from '../src/lib/server/brief'
+import {
+  distinctHotDisplays,
+  foldHotPicks,
+  formatBriefAge,
+  formatClock,
+  formatHotValue,
+  formatHotValueExact,
+  nextBriefUpdateLabel,
+  type HubBriefHotPick,
+} from '../src/lib/server/brief'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const read = (rel: string) => readFileSync(join(here, '..', rel), 'utf8')
@@ -27,6 +36,62 @@ describe('formatHotValue', () => {
     expect(formatHotValue(null)).toBeNull()
     expect(formatHotValue(undefined)).toBeNull()
     expect(formatHotValue(0)).toBeNull()
+  })
+})
+
+describe('distinctHotDisplays（同榜热度撞车时用精确数区分）', () => {
+  it('没撞车时与 formatHotValue 一致', () => {
+    expect(distinctHotDisplays([2307544, 1582195])).toEqual(['230.8万', '158.2万'])
+    expect(distinctHotDisplays([999, null, undefined, 0])).toEqual(['999', null, null, null])
+  })
+
+  it('1 位小数万级换算撞车时，撞车的几条显示精确数', () => {
+    // 走查 A4 实测：B 站第 10–19 名 468792、468791、468789……全显示成 46.9万
+    expect(distinctHotDisplays([468792, 468791, 468789])).toEqual(['468,792', '468,791', '468,789'])
+    expect(distinctHotDisplays([1031000, 1031400])).toEqual(['1,031,000', '1,031,400'])
+  })
+
+  it('原始值字面相同时精确数也相同（源站真的返回了同一个数，如实展示）', () => {
+    expect(distinctHotDisplays([468784, 468784])).toEqual(['468,784', '468,784'])
+  })
+
+  it('只换撞车的那几条，其余不动', () => {
+    expect(distinctHotDisplays([2307544, 468792, 468791])).toEqual(['230.8万', '468,792', '468,791'])
+  })
+})
+
+describe('formatHotValueExact', () => {
+  it('千分位精确数，无热度返回 null', () => {
+    expect(formatHotValueExact(468792)).toBe('468,792')
+    expect(formatHotValueExact(1031234)).toBe('1,031,234')
+    expect(formatHotValueExact(null)).toBeNull()
+    expect(formatHotValueExact(0)).toBeNull()
+  })
+})
+
+describe('formatBriefAge（走查 A4：简报 18:26 生成、23:27 打开仍当"今日简报"）', () => {
+  const now = Date.UTC(2026, 10, 14, 15, 27) // 2026-11-14 23:27 CST
+
+  it('刚刚 / 分钟 / 小时 / 天', () => {
+    expect(formatBriefAge(now - 30_000, now)).toBe('刚刚')
+    expect(formatBriefAge(now - 5 * 60_000, now)).toBe('5 分钟前')
+    expect(formatBriefAge(now - 5 * 3_600_000, now)).toBe('5 小时前')
+    expect(formatBriefAge(now - 26 * 3_600_000, now)).toBe('1 天前')
+  })
+
+  it('未来时间钳到刚刚', () => {
+    expect(formatBriefAge(now + 60_000, now)).toBe('刚刚')
+  })
+})
+
+describe('nextBriefUpdateLabel（每日 05:00 组版）', () => {
+  it('05:00 前是今日 05:00，05:00 后是明日 05:00（按 Asia/Shanghai）', () => {
+    // 2026-11-12 20:00 UTC = 11-13 04:00 CST
+    expect(nextBriefUpdateLabel(Date.UTC(2026, 10, 12, 20, 0))).toBe('今日 05:00')
+    // 2026-11-12 21:00 UTC = 11-13 05:00 CST
+    expect(nextBriefUpdateLabel(Date.UTC(2026, 10, 12, 21, 0))).toBe('明日 05:00')
+    // 2026-11-13 10:00 UTC = 11-13 18:00 CST
+    expect(nextBriefUpdateLabel(Date.UTC(2026, 10, 13, 10, 0))).toBe('明日 05:00')
   })
 })
 
@@ -129,6 +194,19 @@ describe('简报页源码守卫', () => {
     expect(page).toContain('picksSnapshotClock')
     // 折叠后不再按源分卡片
     expect(page).not.toContain('[...new Set(brief.hotPicks.map((p) => p.source))]')
+  })
+
+  it('同榜热度撞车时显示精确数（走查 A4：B 站栏 103.1万 ×21 是换算压出来的）', () => {
+    expect(page).toContain('distinctHotDisplays')
+    expect(page).toContain('hot={displays[i] ?? null}')
+  })
+
+  it('页头标生成时间相对时长与下次更新时间，非今日简报给过期提示', () => {
+    expect(page).toContain('formatBriefAge(brief.generatedAt)')
+    expect(page).toContain('下次更新')
+    expect(page).toContain('nextBriefUpdateLabel()')
+    expect(page).toContain('!brief.isToday')
+    expect(page).toContain('今日简报尚未生成')
   })
 
   it('简报正文链接不用裸 text-primary（重音主题下对比度不达标）', () => {

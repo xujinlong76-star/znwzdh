@@ -88,6 +88,39 @@ export function formatHotValue(value: number | null | undefined): string | null 
   return String(value)
 }
 
+/**
+ * 热度精确数：468792 → "468,792"（千分位分隔）。
+ *
+ * 溯源（走查 A4，2026-11-13）：简报 B 站栏第 10–30 项热度全显示 "103.1万"，
+ * 看着像占位值。查证：B 站官方接口返回的 heat_score 本就是互不相同的
+ * 真实值（2026-11-14 实测第 10–19 名为 468792、468791、468789……，
+ * 相邻只差 1–3；2026-11-11 fixture 里第 6–10 名差数千），是 1 位小数
+ * 的万级换算（1000 一档）把它们压成了同一个显示值，不是源站造假、
+ * 也不是本站编数。同一榜单里撞车时改显示精确数，让每条的数都对得上。
+ */
+export function formatHotValueExact(value: number | null | undefined): string | null {
+  if (value == null || !Number.isFinite(value) || value <= 0) return null
+  return Math.trunc(value).toLocaleString('en-US')
+}
+
+/**
+ * 同榜热度去撞车：先按 formatHotValue 换算，同一榜单里换算后相同的
+ * 几条改显示精确数；没撞车的保持万/亿写法、null 保持 null。
+ * 原始值字面相同时精确数也相同——那是源站真的返回了同一个数，如实展示。
+ */
+export function distinctHotDisplays(values: ReadonlyArray<number | null | undefined>): Array<string | null> {
+  const formatted = values.map((v) => formatHotValue(v))
+  const counts = new Map<string, number>()
+  for (const f of formatted) {
+    if (f !== null) counts.set(f, (counts.get(f) ?? 0) + 1)
+  }
+  return values.map((v, i) => {
+    const f = formatted[i]
+    if (f === null) return null
+    return (counts.get(f) ?? 0) > 1 ? formatHotValueExact(v) : f
+  })
+}
+
 /** 毫秒戳 → HH:mm（展示「更新于」/「生成于」）。一律按 Asia/Shanghai 渲染，与简报的日期口径一致，不依赖服务器本地时区——服务器时区一旦不是东八区，旧写法（getHours）会把时间整体平移，甚至显示出未来的时间。 */
 const BRIEF_TIME_ZONE = 'Asia/Shanghai'
 const clockFmt = new Intl.DateTimeFormat('zh-CN', {
@@ -101,6 +134,39 @@ export function formatClock(ts: number | null): string | null {
   const d = new Date(ts)
   if (Number.isNaN(d.getTime())) return null
   return clockFmt.format(d)
+}
+
+/**
+ * 简报新鲜度（走查 A4）：生成时刻距现在的相对时长，供页头
+ * "生成于 HH:mm（X 小时前）" 用。只算两个 epoch 毫秒戳的差，
+ * 不依赖服务器本地时区；未来时间钳到"刚刚"。
+ */
+export function formatBriefAge(generatedAt: number, nowMs: number = Date.now()): string {
+  const diff = Math.max(0, nowMs - generatedAt)
+  const minutes = Math.floor(diff / 60_000)
+  if (minutes < 1) return '刚刚'
+  if (minutes < 60) return `${minutes} 分钟前`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours} 小时前`
+  return `${Math.floor(hours / 24)} 天前`
+}
+
+/** 每日简报组版任务 daily_brief 的定时：每天 05:00（Asia/Shanghai，jobs.ts DAILY5AM = "0 5 * * *"） */
+export const BRIEF_DAILY_UPDATE_HOUR = 5
+
+/**
+ * 下次组版时间（走查 A4）：下一个 05:00（Asia/Shanghai）。05:00 前是
+ * "今日 05:00"，05:00 后是"明日 05:00"。只读 Asia/Shanghai 的钟点，
+ * 不跟服务器本地时区走。
+ */
+const shanghaiHourFmt = new Intl.DateTimeFormat('en-GB', {
+  timeZone: BRIEF_TIME_ZONE,
+  hour: '2-digit',
+  hourCycle: 'h23',
+})
+export function nextBriefUpdateLabel(nowMs: number = Date.now()): string {
+  const hour = Number(shanghaiHourFmt.format(new Date(nowMs)))
+  return hour < BRIEF_DAILY_UPDATE_HOUR ? '今日 05:00' : '明日 05:00'
 }
 
 export interface FoldedHotPickEntry {

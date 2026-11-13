@@ -14,11 +14,14 @@ import {
   hotlistSourceEmptyCopy,
 } from '@/lib/empty-states'
 import {
+  distinctHotDisplays,
   foldHotPicks,
+  formatBriefAge,
   formatClock,
   formatHotValue,
   loadBriefToday,
   loadHotlist,
+  nextBriefUpdateLabel,
   type FoldedHotPick,
   type HubBriefHotPick,
   type HubHotlistSource,
@@ -61,8 +64,9 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-function HotRow({ item }: { item: HubBriefHotPick }) {
-  const hot = formatHotValue(item.hotValue)
+function HotRow({ item, hot }: { item: HubBriefHotPick; hot?: string | null }) {
+  // hot 有值时直接用（SourceColumn 已做同榜去撞车）；未传时按单值换算。
+  const display = hot === undefined ? formatHotValue(item.hotValue) : hot
   return (
     <li>
       <a
@@ -74,7 +78,7 @@ function HotRow({ item }: { item: HubBriefHotPick }) {
         <span className="w-5 shrink-0 text-right text-xs font-semibold text-muted-foreground">{item.rank}</span>
         <span className="min-w-0 flex-1 truncate text-sm">{item.title}</span>
         {item.hotLabel ? <span className="shrink-0 text-[10px] text-orange-600 dark:text-orange-400">{item.hotLabel}</span> : null}
-        {hot ? <span className="shrink-0 text-xs text-muted-foreground">{hot}</span> : null}
+        {display ? <span className="shrink-0 text-xs text-muted-foreground">{display}</span> : null}
       </a>
     </li>
   )
@@ -109,6 +113,10 @@ function FoldedHotRow({ group, rank }: { group: FoldedHotPick; rank: number }) {
 
 function SourceColumn({ source }: { source: HubHotlistSource }) {
   const clock = formatClock(source.fetchedAt)
+  // 同一榜单里 1 位小数万级换算会把相邻热度压成同一个显示值（走查 A4：
+  // B 站第 10–30 项全是 "103.1万"），撞车的几条改显示精确数。
+  const shown = source.items.slice(0, 30)
+  const displays = distinctHotDisplays(shown.map((item) => item.hotValue))
   return (
     <section aria-label={source.name} className="rounded-xl border bg-card p-4">
       <header className="mb-2 flex items-baseline justify-between gap-2">
@@ -131,8 +139,8 @@ function SourceColumn({ source }: { source: HubHotlistSource }) {
       </p>
       {source.items.length > 0 ? (
         <ol className="space-y-0.5">
-          {source.items.slice(0, 30).map((item) => (
-            <HotRow key={`${source.id}-${item.rank}`} item={{ ...item, source: source.id, sourceName: source.name, fetchedAt: source.fetchedAt ?? 0 }} />
+          {shown.map((item, i) => (
+            <HotRow key={`${source.id}-${item.rank}`} item={{ ...item, source: source.id, sourceName: source.name, fetchedAt: source.fetchedAt ?? 0 }} hot={displays[i] ?? null} />
           ))}
         </ol>
       ) : (
@@ -192,6 +200,12 @@ export default async function BriefPage() {
           </section>
         ) : (
           <>
+            {brief && !brief.isToday ? (
+              <p role="status" className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2 text-[11px] leading-relaxed text-amber-800 dark:text-amber-200">
+                这份简报是 {brief.date} 的，今日简报尚未生成——看到的是最近一份，稍后再来看看。
+              </p>
+            ) : null}
+
             {brief ? (
               <section aria-label="今日简报" className="rounded-2xl border bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-6">
                 <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -201,7 +215,9 @@ export default async function BriefPage() {
                   <span aria-hidden>·</span>
                   <span>{brief.date}</span>
                   <span aria-hidden>·</span>
-                  <span>生成于 {formatClock(brief.generatedAt) ?? ''}</span>
+                  <span>生成于 {formatClock(brief.generatedAt) ?? ''}（{formatBriefAge(brief.generatedAt)}）</span>
+                  <span aria-hidden>·</span>
+                  <span>下次更新 {nextBriefUpdateLabel()}</span>
                 </div>
                 <p className="text-base leading-relaxed sm:text-lg">{brief.opening}</p>
               </section>

@@ -21,17 +21,21 @@ import HotView from './hot-view'
 
 export async function generateMetadata(): Promise<Metadata> {
   // 访问量没积累出来时，搜索摘要也不许自称“按热度排序”（与页内 h1 同口径）。
+  // 标题同样跟积累口径走：未积累时不叫"今日热榜"（走查 A4：页内已自认无
+  // 真实流量，标题再叫热榜就是名不副实），叫"精选站点"。
   const { trending } = await loadHot()
-  const description = hasAccumulatedHeat(trending)
+  const ranked = hasAccumulatedHeat(trending)
+  const title = ranked ? '今日热榜' : '精选站点'
+  const description = ranked
     ? '按热度排序的热门站点与资源'
     : '访问量统计尚未积累，按默认顺序展示已收录站点'
   return {
-    title: '今日热榜',
+    title,
     description,
     alternates: { canonical: '/hot' },
     ...(await pageShareMetadata({
       url: '/hot',
-      title: '今日热榜',
+      title,
       description,
     })),
   }
@@ -64,7 +68,7 @@ export default async function HotPage() {
         <Breadcrumbs
           items={[
             { label: '首页', path: '/' },
-            { label: '今日热榜', path: '/hot' },
+            { label: hasAccumulatedHeat(trending) ? '今日热榜' : '精选站点', path: '/hot' },
           ]}
         />
         <HotView initialTrending={trending} initialFresh={fresh} degraded={degraded} />

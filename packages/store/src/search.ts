@@ -212,6 +212,8 @@ interface SiteRow {
   pinyininitials: string;
   status: string;
   tags: string | null;
+  /** exact 通道召回语句的窗口计数（COUNT(*) OVER()），仅该通道返回 */
+  totalcount?: number;
 }
 
 export class SearchEngine {
@@ -585,12 +587,13 @@ export class SearchEngine {
     let relaxedFacets: Record<string, string[]> | undefined;
     // 过滤集合按「一次 search」缓存，四个通道共用 —— 见 FilterCache 注释
     const filterCache: FilterCache = {};
-    // 总条数（total）的口径锚点：最终实际跑出的那次召回条件。
-    // filter 放宽成功 → 用放宽后的 opt；fuzzy 放宽成功 → fuzzy=true；
-    // 其它情况就是首次的 effectiveOpt + 非 fuzzy。
-    let finalOpt = effectiveOpt;
-    let finalFuzzy = false;
-    let { candidates, timings } = await this.runChannels(
+    // 总条数（total）的口径锚点：最终实际跑出的那次召回里 exact 通道
+    // 的窗口计数（COUNT(*) OVER()，与召回同一条语句）。filter 放宽
+    // 成功 → 取放宽后那次的计数；fuzzy 放宽成功 → 取 fuzzy 那次的；
+    // 全部放空 → 取最后一次（fuzzy）那次的计数。一次搜索 exact 通道
+    // 只发一条 trigram UNION 语句（守卫 search-trigram.test.ts 要求
+    // 恰好 1 条），不再为计数单独跑一遍。
+    let { candidates, timings, exactTotal } = await this.runChannels(
       effectiveQuery,
       effectiveOpt,
       false,
@@ -616,8 +619,8 @@ export class SearchEngine {
       if (widenedKept.length > 0) {
         candidates = widenedKept;
         timings = widened.timings;
+        exactTotal = widened.exactTotal;
         fallback = "filter";
-        finalOpt = widenedOpt;
         // 记录被丢弃的分面：前端要能点名说清是哪个条件被放宽（A3 静默放宽修复）
         if (effectiveOpt.facets && Object.keys(effectiveOpt.facets).length > 0) {
           relaxedFacets = effectiveOpt.facets;
@@ -627,12 +630,14 @@ export class SearchEngine {
     // 第 2 级：拼音从「前缀」放宽为「包含」、英文多词改逐词 OR。
     if (candidates.length === 0) {
       const widened = await this.runChannels(effectiveQuery, effectiveOpt, true, expandedTerms, filterCache, recall);
+      // fuzzy 是最后一轮召回：无论是否出结果，total 都以它为准
+      //（与旧 countLexicalMatches(finalOpt, finalFuzzy=true) 同口径）。
+      exactTotal = widened.exactTotal;
       const widenedKept = keepModeChannels(widened.candidates);
       if (widenedKept.length > 0) {
         candidates = widenedKept;
         timings = widened.timings;
         fallback = "fuzzy";
-        finalFuzzy = true;
       }
     }
     // 字面回落：结果来自「丢掉推断过滤」，如实按筛选放宽上报（前端据此提示）
@@ -708,15 +713,10 @@ export class SearchEngine {
     // 融合池按页放大、每通道各封顶，拿它当 total 会随翻页变化且远小于
     // 真实匹配数（q=AI 时词法候选 592，池子只有约 200）。
     // mode=semantic 时展示的只是语义近邻，词法总数与之无关，不报。
-    let total: number | undefined;
-    if (!wantSemanticOnly) {
-      try {
-        total = await this.countLexicalMatches(effectiveQuery, finalOpt, finalFuzzy, expandedTerms, filterCache);
-      } catch {
-        // 计数失败不拖垮整页：total 缺席时前端回落旧文案。
-        total = undefined;
-      }
-    }
+    // 总条数取自最终那次召回的 exact 通道窗口计数（与召回同一条语句，
+    // 口径与旧 countLexicalMatches 一致：同一批 UNION 分支 + 同一套
+    // 前过滤；mode=semantic 时不报）。
+    const total: number | undefined = wantSemanticOnly ? undefined : exactTotal;
 
     const used = new Set(candidates.map((c) => c.channel));
     // 兼容旧调用方（getLastTimings）；请求内请优先读 result.channelTimings ——
@@ -760,7 +760,7 @@ export class SearchEngine {
     extraTerms: string[] = [],
     cache: FilterCache = {},
     recall: number = this.perChannel,
-  ): Promise<{ candidates: SearchCandidate[]; timings: ChannelTimings }> {
+  ): Promise<{ candidates: SearchCandidate[]; timings: ChannelTimings; exactTotal: number }> {
     const t0 = Date.now();
     const exact = await this.channelExact(raw, opt, fuzzy, extraTerms, cache, recall);
     const exactMs = Date.now() - t0;
@@ -778,15 +778,16 @@ export class SearchEngine {
       !opt.disableSemantic &&
       opt.mode !== "semantic" &&
       this.earlyExitExactHits > 0 &&
-      exact.length >= this.earlyExitExactHits
+      exact.candidates.length >= this.earlyExitExactHits
     ) {
       const [[ftsHits, ftsMs], [pinyin, pinyinMs]] = await Promise.all([
         timed(() => this.channelFts(raw, opt, extraTerms, cache, recall)),
         timed(() => this.channelPinyin(raw, opt, false, cache, recall)),
       ] as const);
       return {
-        candidates: [...exact, ...ftsHits, ...pinyin],
+        candidates: [...exact.candidates, ...ftsHits, ...pinyin],
         timings: { exactMs, ftsMs, pinyinMs, semanticMs: 0, skippedSemantic: true, semanticFiltered: 0 },
+        exactTotal: exact.total,
       };
     }
     const semanticStats = { filtered: 0 };
@@ -800,7 +801,8 @@ export class SearchEngine {
       ),
     ] as const);
     return {
-      candidates: [...exact, ...ftsHits, ...pinyin, ...semantic],
+      candidates: [...exact.candidates, ...ftsHits, ...pinyin, ...semantic],
+      exactTotal: exact.total,
       timings: {
         exactMs,
         ftsMs,
@@ -825,10 +827,10 @@ export class SearchEngine {
    * 排在 Nginx（tag=代理）之前、搜「k8s」时 containerd 压过 Knative（tag=k8s）。
    * 标签是人工策划的强相关信号，必须先于热度。
    */
-  private async channelExact(q: string, opt: SearchQuery, fuzzy = false, extraTerms: string[] = [], cache?: FilterCache, limit = this.perChannel): Promise<SearchCandidate[]> {
+  private async channelExact(q: string, opt: SearchQuery, fuzzy = false, extraTerms: string[] = [], cache?: FilterCache, limit = this.perChannel): Promise<{ candidates: SearchCandidate[]; total: number }> {
     const lowered = q.toLowerCase();
     const { terms: uniqueTerms, tokens } = this.exactSearchTerms(q, fuzzy, extraTerms);
-    if (uniqueTerms.length === 0) return [];
+    if (uniqueTerms.length === 0) return { candidates: [], total: 0 };
 
     // 每个匹配来源独立成一个 SELECT 分支，再 UNION 成候选 id 集。
     // 不能把这些条件写成一个 OR：只要 OR 里有一条前导通配符 LIKE 无法索引，
@@ -841,14 +843,15 @@ export class SearchEngine {
     if (multi) branches.push(multi);
 
     const pre = await this.buildPreFilterClauses(opt, cache);
-    if (pre.empty) return [];
+    if (pre.empty) return { candidates: [], total: 0 };
     const extraWhere = pre.wheres.length > 0 ? " AND " + pre.wheres.join(" AND ") : "";
     // 整词桶的 SQL 片段（参数随主查询一起绑定）
     const wholeWord = this.wholeWordTitleSql(lowered);
 
     const rows = await this.rawRows(
       `SELECT id, url, title, description, category_id AS categoryid,
-              pinyin_full AS pinyinfull, pinyin_initials AS pinyininitials, status, NULL AS tags
+              pinyin_full AS pinyinfull, pinyin_initials AS pinyininitials, status, NULL AS tags,
+              COUNT(*) OVER () AS totalcount
          FROM sites
         WHERE enabled = ${this.enabled}
           AND deleted_at IS NULL
@@ -880,12 +883,16 @@ export class SearchEngine {
         limit,
       ],
     );
+    // 窗口计数在 LIMIT 之前算出全部匹配数：与旧 countLexicalMatches
+    // 同一 WHERE（同一批 UNION 分支 + 同一套前过滤），口径一致；
+    // postFilter 在 SQL 之后（分面/排除词），计数不含它——与旧 total 一致。
+    const total = rows.length > 0 ? Number(rows[0]!.totalcount ?? 0) : 0;
     const filtered = await this.postFilter(rows, opt, cache);
-    return filtered.map((r, i) => ({ siteId: r.id, channel: "exact" as const, rank: i + 1 }));
+    return { candidates: filtered.map((r, i) => ({ siteId: r.id, channel: "exact" as const, rank: i + 1 })), total };
   }
 
   /**
-   * 精确通道的查询词表（与 countLexicalMatches 共用同一口径）：
+   * 精确通道的查询词表（召回与 total 窗口计数共用同一口径）：
    * 整句小写 + 同义词扩展词；fuzzy 放宽时再加 ≥2 字的分词。
    */
   private exactSearchTerms(q: string, fuzzy: boolean, extraTerms: string[]): { terms: string[]; tokens: string[] } {
@@ -922,34 +929,6 @@ export class SearchEngine {
     };
   }
 
-  /**
-   * 词法匹配总数（供结果页「共 X 条」，见 SearchResult.total）。
-   *
-   * 口径与 channelExact 的召回完全一致：同一批 termBranches（含多词
-   * 交叉分支）UNION + 同一套前过滤，只是不取行、只 COUNT。语义通道
-   * 不计入——向量近邻没有可复核的匹配定义，计入会虚增。
-   * 性能：与 exact 通道同一量级的一次查询（UNION 本就要跑一次），
-   * 不做全库词法扫描之外的事。
-   */
-  private async countLexicalMatches(q: string, opt: SearchQuery, fuzzy: boolean, extraTerms: string[], cache?: FilterCache): Promise<number> {
-    const { terms, tokens } = this.exactSearchTerms(q, fuzzy, extraTerms);
-    if (terms.length === 0) return 0;
-    const trigram = this.trigramTable();
-    const branches = terms.flatMap((term) => this.termBranches(term, trigram));
-    const multi = !fuzzy && tokens.length > 1 ? this.multiTokenBranch(tokens, trigram) : null;
-    if (multi) branches.push(multi);
-    const pre = await this.buildPreFilterClauses(opt, cache);
-    if (pre.empty) return 0;
-    const extraWhere = pre.wheres.length > 0 ? " AND " + pre.wheres.join(" AND ") : "";
-    const rows = await this.rawRows(
-      `SELECT COUNT(DISTINCT id) AS n FROM sites
-        WHERE enabled = ${this.enabled} AND deleted_at IS NULL
-          AND id IN (${branches.map((b) => b.sql).join(" UNION ")})
-          ${extraWhere}`,
-      [...branches.flatMap((b) => b.params), ...pre.params],
-    );
-    return Number((rows[0] as unknown as { n?: unknown } | undefined)?.n ?? 0);
-  }
 
   /** 构造前过滤 SQL 谓词下推（Pre-filtering Pushdown），从根源杜绝后过滤截断与漏召回 */
   private async buildPreFilterClauses(

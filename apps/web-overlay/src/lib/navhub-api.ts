@@ -914,15 +914,37 @@ export async function fetchSite(idOrUrl: string, onDegraded?: DegradedHandler): 
   }
 }
 
-/** 相似站点（语义不可用时返回空数组） */
-export async function fetchSimilar(siteId: string, limit = 6, onDegraded?: DegradedHandler): Promise<HubSite[]> {
+/** KNN 相似推荐的一项：站点 + 向量距离 + 余弦相似度（-1..1，越大越接近） */
+export interface SimilarSiteHit {
+  site: HubSite
+  /** 存储层自身的度量距离（越小越接近）；度量随实现而异，只作参考，不直接展示 */
+  distance: number
+  /**
+   * 余弦相似度（-1..1，越大越接近）。服务端直接给（VectorMatch 的 canonical 字段，
+   * 各向量实现按自家度量换算到同一把尺子）；老版本服务端没给时由 distance 换算
+   * （余弦距离：1 - d），裁剪到 [-1, 1]。
+   */
+  similarity: number
+}
+
+/** 相似站点（语义不可用时返回空数组；每项带余弦相似度分数，不再只回站点） */
+export async function fetchSimilar(siteId: string, limit = 6, onDegraded?: DegradedHandler): Promise<SimilarSiteHit[]> {
   return degrade(
     [],
     async () => {
-      const data = await getJson<{ hits: Array<{ site: HubSite }> }>(
+      const data = await getJson<{ hits: Array<{ site: HubSite; distance?: number; similarity?: number }> }>(
         '/api/rank/similar/' + encodeURIComponent(siteId) + '?limit=' + limit,
       )
-      return data.hits.map((h) => h.site).filter(Boolean)
+      return data.hits
+        .map((h) => {
+          const distance = typeof h.distance === 'number' && Number.isFinite(h.distance) ? h.distance : 0
+          const similarity =
+            typeof h.similarity === 'number' && Number.isFinite(h.similarity)
+              ? Math.max(-1, Math.min(1, h.similarity))
+              : Math.max(-1, Math.min(1, 1 - distance))
+          return { site: h.site, distance, similarity }
+        })
+        .filter((h) => Boolean(h.site))
     },
     onDegraded,
   )

@@ -15,7 +15,7 @@
  * 4. 向量相似推荐：基于嵌入向量 KNN 的相关站点发现
  */
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { Container } from '@/components/ui/container'
 import { FavoriteButton } from '@/components/favorite-button'
@@ -59,7 +59,14 @@ import {
   type HubSiteRelation,
   type HubCollection,
   type HealthCheckPoint,
+  type SimilarSiteHit,
 } from '@/lib/navhub-api'
+import {
+  dedupeKnnAgainstRelated,
+  sharedTags,
+  similarityPercent,
+  videoFallbackQueries,
+} from '@/lib/site-detail-recommend'
 import { EmptyState } from '@/components/ui/empty-state'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
 import { copyText } from '@/lib/clipboard'
@@ -209,7 +216,7 @@ export function SiteDetailView({
 }) {
   const externalRel = externalLinkRelAttr(useSiteViewModel()?.externalLinkRel)
   const [site, setSite] = useState<HubSite | null>(initialSite)
-  const [similar, setSimilar] = useState<HubSite[]>([])
+  const [similar, setSimilar] = useState<SimilarSiteHit[]>([])
   const [relations, setRelations] = useState<HubSiteRelation[]>([])
   const [collections, setCollections] = useState<Array<HubCollection & { collectionNote: string | null }>>([])
   /** 关系网络降级：中枢不可用时 relations 静默为空，需与「确实没有关系」区分 */
@@ -237,23 +244,41 @@ export function SiteDetailView({
 
   const [relatedVideos, setRelatedVideos] = useState<any[]>([])
   const [loadingVideos, setLoadingVideos] = useState(true)
+  /**
+   * 视频命中的查询词：标题或某个标签。null = 全部回退词查完仍无匹配（诚实空态），
+   * 而非「还没查完」（loadingVideos 区分两者）。
+   */
+  const [videoMatchKey, setVideoMatchKey] = useState<string | null>(null)
 
+  // 相关视频：标题优先，查不到按标签逆序回退（主题标签常在末位），仍无匹配
+  // 才画诚实空态。视频库以开发者教程为主，非技术站标题常常 0 命中，旧代码
+  // 只查标题、查不到就永远画「6,000+ 部」兜底——看着像有内容，实际是空区。
   useEffect(() => {
     let cancelled = false
     if (!site?.title) return
-    const q = site.title.trim()
-    fetch(`/api/videos?q=${encodeURIComponent(q)}&limit=3&compact=1`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (cancelled) return
-        if (data && Array.isArray(data.videos)) {
-          setRelatedVideos(data.videos)
+    const queries = videoFallbackQueries(site.title.trim(), site.tags)
+    setLoadingVideos(true)
+    setVideoMatchKey(null)
+    setRelatedVideos([])
+    void (async () => {
+      for (const q of queries) {
+        try {
+          const res = await fetch(`/api/videos?q=${encodeURIComponent(q)}&limit=3&compact=1`)
+          if (!res.ok) continue
+          const data = await res.json()
+          if (cancelled) return
+          if (data && Array.isArray(data.videos) && data.videos.length > 0) {
+            setRelatedVideos(data.videos)
+            setVideoMatchKey(q)
+            setLoadingVideos(false)
+            return
+          }
+        } catch {
+          // 查下一个回退词；全部失败才落到空态
         }
-        setLoadingVideos(false)
-      })
-      .catch(() => {
-        if (!cancelled) setLoadingVideos(false)
-      })
+      }
+      if (!cancelled) setLoadingVideos(false)
+    })()
     return () => {
       cancelled = true
     }
@@ -303,11 +328,12 @@ export function SiteDetailView({
     }
   }, [id, reloadToken, initialSite])
 
-  // 加载 KNN 相似站点
+  // 加载 KNN 相似站点：多取 12 条——渲染时去掉已在服务端相关区出现过的，
+  // 补位后仍能凑满 6 条（走查实测两路重合 5/6，只取 6 条去重后只剩 1 条）。
   useEffect(() => {
     if (!id || !site) return
     let cancelled = false
-    void fetchSimilar(id, 6, (error) => {
+    void fetchSimilar(id, 12, (error) => {
       if (!cancelled) setNotice(describeDegrade(error, '相似推荐'))
     }).then((s) => {
       if (!cancelled) setSimilar(s)
@@ -316,6 +342,15 @@ export function SiteDetailView({
       cancelled = true
     }
   }, [id, site, reloadToken])
+
+  // KNN 去重（走查 A5-①）：去掉已在服务端相关区出现过的站点，补位后截断到 6 条。
+  // 两路信号同源（标签是最强的语义信号，嵌入向量里同样占大头），Top 6 必然撞车；
+  // 去重后 KNN 区只放服务端区没有的，让两区各有价值。
+  const relatedIds = useMemo(() => new Set(initialRelated.map((s) => s.id)), [initialRelated])
+  const knnVisible = useMemo(
+    () => dedupeKnnAgainstRelated(similar, relatedIds, 6),
+    [similar, relatedIds],
+  )
 
   // 加载强类型实体关系网络 (Alternative / Complementary / Upstream 等)
   useEffect(() => {
@@ -1135,7 +1170,9 @@ export function SiteDetailView({
           </section>
         )}
 
-        {/* 关联技术视频频道一键联动 */}
+        {/* 关联技术视频频道一键联动：加载中或有匹配视频时才画；全部查完无匹配
+            时连横幅一起收起——它链向的 /videos?q=标题 本就是 0 结果的空页。 */}
+        {(loadingVideos || relatedVideos.length > 0) && (
         <section aria-label="相关精选技术视频" className="rounded-2xl border border-blue-500/25 bg-blue-500/5 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
@@ -1151,26 +1188,35 @@ export function SiteDetailView({
             </div>
           </div>
           <Link
-            href={`/videos?q=${encodeURIComponent(site.title)}`}
+            href={`/videos?q=${encodeURIComponent(videoMatchKey ?? site.title)}`}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs shrink-0 transition-all shadow-2xs self-start sm:self-auto"
           >
             <span>搜索相关教程</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </section>
+        )}
 
-        {/* 向量图谱相似推荐 (KNN) */}
-        {similar.length > 0 && (
+        {/* 向量图谱相似推荐 (KNN)：只放服务端相关区没有的站点，附真实分数与理由 */}
+        {knnVisible.length > 0 && (
           <div className="space-y-3.5">
             <div className="flex items-center justify-between">
               <h2 className="text-sm sm:text-base font-bold flex items-center gap-2 text-foreground">
                 <Sparkles className="w-4 h-4 text-primary" />
                 <span>向量图谱相似站点推荐 (KNN)</span>
               </h2>
-              <span className="text-xs text-muted-foreground font-mono">{similar.length} 个推荐项</span>
+              <span className="text-xs text-muted-foreground font-mono">{knnVisible.length} 个推荐项</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
-              {similar.map((s) => (
+              {knnVisible.map((hit) => {
+                const s = hit.site
+                const pct = similarityPercent(hit.similarity)
+                const shared = sharedTags(site.tags, s.tags)
+                const reason =
+                  shared.length > 0
+                    ? `相同标签：${shared.slice(0, 2).join('、')}${shared.length > 2 ? `等 ${shared.length} 个` : ''}`
+                    : '内容语义相近'
+                return (
                 <div
                   key={s.id}
                   className="group relative rounded-xl border border-border/70 glass-surface subtle-mesh p-3.5 transition-all hover:shadow-md hover:border-primary/40 hover:-translate-y-0.5 flex flex-col justify-between"
@@ -1195,8 +1241,16 @@ export function SiteDetailView({
                       )}
                     </div>
                   </a>
+                  <div className="text-[11px] text-muted-foreground mt-2 flex items-center gap-1.5 flex-wrap">
+                    {pct !== null && (
+                      <span title="向量余弦相似度">相似度 {pct}%</span>
+                    )}
+                    {pct !== null && <span aria-hidden="true">·</span>}
+                    <span>{reason}</span>
+                  </div>
                 </div>
-              ))}
+                )
+              })}
             </div>
           </div>
         )}
@@ -1210,10 +1264,10 @@ export function SiteDetailView({
                 className="text-sm sm:text-base font-bold flex items-center gap-2 text-foreground"
               >
                 <MonitorPlay className="w-4 h-4 text-violet-500" />
-                <span>「{site.title}」相关实战视频与精品教程</span>
+                <span>{videoMatchKey && videoMatchKey !== site.title ? `与「${videoMatchKey}」相关的实战视频` : `「${site.title}」相关实战视频与精品教程`}</span>
               </h2>
               <Link
-                href={`/videos?q=${encodeURIComponent(site.title)}`}
+                href={`/videos?q=${encodeURIComponent(videoMatchKey ?? site.title)}`}
                 className="text-xs text-primary hover:underline flex items-center gap-1 font-medium"
               >
                 <span>在视频中心查看更多</span>
@@ -1268,24 +1322,38 @@ export function SiteDetailView({
               ))}
             </div>
           </section>
-        ) : (
+        ) : loadingVideos ? (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground">
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="p-2 rounded-lg bg-primary/10 text-primary shrink-0">
+                <Loader2 className="w-4 h-4 animate-spin" />
+              </span>
+              <div className="min-w-0">
+                <span className="font-semibold text-foreground block text-sm">正在检索「{site.title}」的相关视频…</span>
+                <span className="text-muted-foreground text-xs block">
+                  按标题与标签在视频库中匹配
+                </span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-border/70 bg-card text-xs text-foreground">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="p-2 rounded-lg bg-muted text-muted-foreground shrink-0">
                 <MonitorPlay className="w-4 h-4" />
               </span>
               <div className="min-w-0">
-                <span className="font-semibold text-foreground block text-sm">想看「{site.title}」的视频教程与实操演练？</span>
-                <span className="text-muted-foreground text-xs block truncate">
-                  本站技术视频库收录 6,000+ 部开发者视频、实操讲解与系统课程
+                <span className="font-semibold text-foreground block text-sm">暂无「{site.title}」的相关视频</span>
+                <span className="text-muted-foreground text-xs block">
+                  视频库以开发者实战教程为主，试试去视频中心按关键词找找
                 </span>
               </div>
             </div>
             <Link
-              href={`/videos?q=${encodeURIComponent(site.title)}`}
+              href="/videos"
               className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors shrink-0 text-xs shadow-2xs"
             >
-              <span>在视频中心检索相关资源</span>
+              <span>去视频中心</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>

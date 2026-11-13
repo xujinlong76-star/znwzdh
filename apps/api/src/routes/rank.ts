@@ -62,7 +62,7 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
       // 批量取站点：matches 逐个 getSite 是 N+1，改为一次 IN 查询
       const wanted = matches.filter((m) => m.siteId !== siteId).slice(0, limit);
       const similarMap = await ctx.repo.getSitesByIds(wanted.map((m) => m.siteId));
-      const hits = wanted.map((m) => ({ site: similarMap.get(m.siteId) ?? null, distance: m.distance }));
+      const hits = wanted.map((m) => ({ site: similarMap.get(m.siteId) ?? null, distance: m.distance, similarity: m.similarity }));
       return { hits: hits.filter((h) => h.site), semanticAvailable: true };
     } catch {
       // 模型不可用不该让推荐端点 5xx

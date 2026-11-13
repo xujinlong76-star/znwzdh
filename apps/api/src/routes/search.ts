@@ -253,7 +253,10 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         popular = top.filter((t) => !zeroSet.has(t.query) && t.query !== q).slice(0, 8).map((t) => t.query);
       }
       if (identity && isFirstPage && searchHistoryEnabled && !isProbe) {
-        await ctx.repo.recordSearch(identity, q, result.hits.length).catch(() => recordSearchWriteFailure("history"));
+        // 记总数而非当页条数（A3，走查）：/me/history 每条曾错写「12 条结果」——
+        // 浮层 limit=12 时 result.hits.length 恒为 12。result.total 是词法匹配
+        // 总数（含状态/分类/标签/分面前过滤；语义模式不报 total 时回落当页数）。
+        await ctx.repo.recordSearch(identity, q, result.total ?? result.hits.length).catch(() => recordSearchWriteFailure("history"));
       }
     }
     return {

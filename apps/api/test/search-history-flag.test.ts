@@ -58,6 +58,15 @@ async function historyCount(identity: string): Promise<number> {
   return rows[0].c;
 }
 
+/** 某身份最新一条历史记录的 result_count（A3：应记总数 total 而非当页条数） */
+async function latestResultCount(identity: string): Promise<number | null> {
+  const rows = (await ctx.repo.raw(
+    "SELECT result_count AS c FROM search_history WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 1",
+    [identity],
+  )) as Array<{ c: number }>;
+  return rows.length > 0 ? rows[0]!.c : null;
+}
+
 async function search(
   q: string,
   identity: string,
@@ -153,5 +162,23 @@ describe("本机搜索历史开关随请求带上", () => {
     const res = await search("旗标", ANON2, "&searchHistoryEnabled=0");
     expect(res.statusCode).toBe(200);
     expect((res.json() as { hits: unknown[] }).hits.length).toBeGreaterThan(0);
+  });
+
+  it("历史记录记的是总数 total 而非当页条数（A3）", async () => {
+    // 走查：/me/history 每条错写「12 条结果」——浮层 limit=12 时
+    // hits.length 恒为 12。limit=2、匹配 3 条时，入库的应是 total=3。
+    const cat = await ctx.repo.createCategory({ title: "计数回归分类" });
+    for (const key of ["甲", "乙", "丙"]) {
+      await ctx.repo.createSite({
+        url: `https://count-regression.example.com/${key}`,
+        title: `计数回归工具${key}`,
+        categoryId: cat.id,
+      });
+    }
+    const res = await search("计数回归", "anon-count-1", "&limit=2");
+    expect(res.statusCode).toBe(200);
+    expect((res.json() as { total?: number }).total).toBe(3);
+    expect((res.json() as { hits: unknown[] }).hits.length).toBe(2);
+    expect(await latestResultCount("anon-count-1")).toBe(3);
   });
 });

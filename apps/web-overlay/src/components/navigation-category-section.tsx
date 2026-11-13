@@ -763,7 +763,10 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                             >
                               <Network className="w-3.5 h-3.5" />
                             </Link>
-                            <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-muted/60 text-muted-foreground border border-border/40 font-medium">
+                            <span
+                              className="text-xs font-mono px-2 py-0.5 rounded-full bg-muted/60 text-muted-foreground border border-border/40 font-medium"
+                              title={isFilterActive || selectedSubCatId ? undefined : "角标含待修复站点；分类页显示在架站点数"}
+                            >
                               {isFilterActive ? `${totalMatchedCount}/${totalCount} 匹配` : selectedSubCatId ? `${totalMatchedCount}/${totalCount} 站点` : `${totalCount} 站点`}
                             </span>
                             {isEditingLayout && isModuleCustomSized && (

@@ -1100,6 +1100,14 @@ export function NavigationContent({
                 )
               )}
 
+              {/* 计数口径（A3，走查）：首页分类角标是目录数（含待修复站点），
+                  分类页显示在架站点数——两处数字差几条是口径不同，不是丢站。
+                  详见 /category 导语与 P0-③ /sites 页头。 */}
+              <p className="text-right text-xs text-muted-foreground/80">
+                分类角标含待修复站点，
+                <Link href="/category" className="underline decoration-muted-foreground/40 underline-offset-2 hover:text-foreground">分类页显示在架站点数</Link>
+              </p>
+
               <DiyGridDragBoundary kit={dragKit} onDragEnd={handleCategoryDragEnd}>
               <div className="grid grid-cols-12 gap-6 sm:gap-8 items-start">
                 {renderedCategories.map((category, index) => {

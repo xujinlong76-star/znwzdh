@@ -526,8 +526,9 @@ export class SearchEngine {
         : DEFAULT_WEIGHTS);
     // 召回池必须覆盖「已取走的 + 本页要展示的」，否则翻到第 2 页就空了。
     // 但只放大 fuse 的 pool 不够：每个通道自己的 LIMIT 仍是固定 perChannel(50)，
-    // 过滤（类目/标签/分面）又在通道 LIMIT 之后执行——第 10 页时前 500 条里
-    // 可能只剩几条符合过滤条件，页面直接空。因此按页码同步放大**通道召回数**，
+    // 语义通道与排除词的过滤仍在通道 LIMIT 之后执行（类目/标签/分面自 A3
+    // 起都在前过滤里，不再截断召回）——第 10 页时前 500 条里可能只剩几条
+    // 符合过滤条件，页面直接空。因此按页码同步放大**通道召回数**，
     // 封顶 500，避免深翻页把整库读进内存。
     const recall = Math.max(this.perChannel, Math.min((offset + limit) * 5, 500));
     const pool = Math.max((offset + limit) * 3, 60);
@@ -885,7 +886,8 @@ export class SearchEngine {
     );
     // 窗口计数在 LIMIT 之前算出全部匹配数：与旧 countLexicalMatches
     // 同一 WHERE（同一批 UNION 分支 + 同一套前过滤），口径一致；
-    // postFilter 在 SQL 之后（分面/排除词），计数不含它——与旧 total 一致。
+    // 分面自 A3 起也在前过滤里，计数含分面交集；排除词仍在 postFilter
+    // （SQL 之后），计数不含它——与旧 total 一致。
     const total = rows.length > 0 ? Number(rows[0]!.totalcount ?? 0) : 0;
     const filtered = await this.postFilter(rows, opt, cache);
     return { candidates: filtered.map((r, i) => ({ siteId: r.id, channel: "exact" as const, rank: i + 1 })), total };
@@ -984,6 +986,26 @@ export class SearchEngine {
         params.push(...ids);
       } else {
         return { wheres: [], params: [], empty: true };
+      }
+    }
+
+    if (opt.facets && Object.keys(opt.facets).length > 0) {
+      // 分面进前过滤（A3，走查）：状态行「共 X 条」与分面 chips、结果列表
+      // 须是同一口径。旧行为把分面留在 postFilter（SQL 之后），total 窗口
+      // 计数不含它——/search?q=AI&f_pricing=open_source 状态行写 587、
+      // 实际列表只有 69 条交集，且翻页会跳号（recall 按未过滤的池子放大，
+      // 通道 LIMIT 之后的过滤把后页的命中截掉了）。
+      // 每键一条 IN 子查询（键间 AND、键内 OR），与 siteIdsWithFacets
+      // 同口径（键与值均小写归一，site_facets 有 (facet_key, facet_value)
+      // 索引）；子查询不新增 trigram UNION 语句，trigram 守卫不受影响。
+      // postFilter 仍保留分面分支（语义通道不走前过滤，仍靠它兜底），
+      // 对 exact/pinyin 通道是幂等的二次过滤。
+      // 排除词仍留 postFilter（无法塞进 WHERE 而不改计数口径），计数仍不含它。
+      for (const [key, rawVals] of Object.entries(opt.facets)) {
+        const vals = [...new Set((rawVals ?? []).map((v) => String(v).trim().toLowerCase()).filter(Boolean))];
+        if (vals.length === 0) continue;
+        wheres.push(`id IN (SELECT site_id FROM site_facets WHERE facet_key = ? AND facet_value IN (${vals.map(() => "?").join(", ")}))`);
+        params.push(key.toLowerCase(), ...vals);
       }
     }
 

@@ -158,6 +158,22 @@ function RelationBand({
   )
 }
 
+/**
+ * 上次巡检时间（上海时间，M月d日 HH:mm）。没有下次巡检时间，不编。
+ * health.lastCheckedAt 是 epoch 毫秒；缺失时返回空串，调用方省略该段。
+ */
+function formatLastCheckedAt(lastCheckedAt?: number | null): string {
+  if (!lastCheckedAt) return ''
+  return new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai',
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date(lastCheckedAt))
+}
+
 export function ResultRow({
   hit,
   q,
@@ -202,10 +218,14 @@ export function ResultRow({
             {host ? <span className="text-[11px] text-muted-foreground">{host}</span> : null}
             {site.status === 'broken' ? (
               <span
-                title="最近一次健康巡检被对方站点拒绝（常见 401/403 反爬），不代表站点已下线"
+                title={`疑似被拦截（待复核）：最近一次健康巡检被对方站点拒绝（常见 401/403 反爬），不代表站点已下线${
+                  formatLastCheckedAt(site.health?.lastCheckedAt)
+                    ? `；上次巡检：${formatLastCheckedAt(site.health?.lastCheckedAt)}`
+                    : ''
+                }`}
                 className="rounded-full border border-amber-500/20 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-400"
               >
-                巡检打不开
+                疑似被拦截（待复核）
               </span>
             ) : null}
           </div>
@@ -431,7 +451,7 @@ function EmptyResults({
 }
 
 /**
- * 字面匹配但最近巡检打不开的站点。
+ * 字面匹配但疑似被拦截的站点。
  *
  * 与正常结果分区展示而不是混排：巡检失败（401/403 反爬）不代表站点真的
  * 下线，混进正常结果会让用户以为它们"匹配度低"；整段藏起来又会造成
@@ -440,7 +460,7 @@ function EmptyResults({
 function UnavailableSection({ hits, q }: { hits: HubSearchHit[]; q: string }) {
   const externalRel = 'nofollow noopener noreferrer'
   return (
-    <section aria-label="最近巡检打不开的匹配站点" className="space-y-2">
+    <section aria-label="疑似被拦截的匹配站点" className="space-y-2">
       <div
         role="status"
         className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/5 px-4 py-3 text-xs text-amber-700 dark:text-amber-400"
@@ -448,7 +468,7 @@ function UnavailableSection({ hits, q }: { hits: HubSearchHit[]; q: string }) {
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
         <span>
           以下 {hits.length} 个站点与你的查询字面匹配，但最近一次健康巡检被对方站点拒绝（常见 401/403
-          反爬）。这不代表站点已下线，点击通常仍可正常打开；巡检恢复后会自动回到正常结果。
+          反爬），疑似被拦截（待复核）。这不代表站点已下线，点击通常仍可正常打开；巡检恢复后会自动回到正常结果。
         </span>
       </div>
       <ul className="space-y-2">
@@ -552,6 +572,9 @@ export function SearchResults({
 }: SearchResultsProps) {
   const hits = result?.hits ?? []
   const hasMore = result?.hasMore === true
+  // 词法匹配总数（中枢 SearchResult.total）：在位时状态行写「共 X 条，本页 N 条」；
+  // 缺席（旧中枢/语义独占）时回落旧文案，不编数。
+  const total = result?.total
   const relations = (result?.relationHits ?? []).filter((rel) => rel.sourceSite).slice(0, 3)
   const relatedTags = result?.relatedTags ?? []
   const suggestions = result?.suggestions ?? []
@@ -752,9 +775,9 @@ export function SearchResults({
                   {failed
                     ? '检索服务本次没有响应'
                     : hits.length > 0
-                      ? `${resultLabel}：本页 ${hits.length} 条${semanticOnly ? '（均为语义近似，无关键词命中）' : ''}${fuzzy ? '（已放宽匹配范围）' : ''}${hasMore ? '，还有更多' : '，已到最后一页'}。`
+                      ? `${resultLabel}：${typeof total === 'number' ? `共 ${total} 条，` : ''}本页 ${hits.length} 条${semanticOnly ? '（均为语义近似，无关键词命中）' : ''}${fuzzy ? '（已放宽匹配范围）' : ''}${hasMore ? '，还有更多' : '，已到最后一页'}。`
                       : unavailable.length > 0
-                        ? `没有可直接展示的正常站点；有 ${unavailable.length} 个字面匹配的站点最近巡检打不开（见下方）`
+                        ? `没有可直接展示的正常站点；有 ${unavailable.length} 个字面匹配的站点疑似被拦截（待复核，见下方）`
                         : '没有找到匹配结果'}
                 </p>
                 {semanticsOff && !failed ? (
@@ -799,7 +822,7 @@ export function SearchResults({
                 </ul>
               ) : null}
 
-              {/* 有巡检打不开的字面命中时不说「没有找到」：下方分区就是匹配项，
+              {/* 有疑似被拦截的字面命中时不说「没有找到」：下方分区就是匹配项，
                   先摆「零结果」再摆匹配行会自相矛盾 */}
               {!failed && hits.length === 0 && unavailable.length === 0 ? (
                 <EmptyResults

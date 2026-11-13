@@ -7,9 +7,11 @@
  * 搜「k8s」时 containerd 压过 Knative（tag=k8s）。标签是人工策划的强相关信号，
  * 必须先于热度。
  *
- * 这里钉住两条：
+ * 这里钉住三条：
  *  1. 标签精确命中必须压过「标签只是包含它」的高热度站；
  *  2. 标题命中仍然最优先，不要被新档位推下去。
+ *  3. 标题整词命中必须压过「标题只是包含它」的子串站（P1-⑨）：
+ *     「Notion AI」标题里 "AI" 是独立词，应排在「Airbnb」之前。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDb, type Db } from "../src/driver.ts";
@@ -83,5 +85,33 @@ describe("精确通道排序分档", () => {
     const result = await search.search({ q: "代理", limit: 10 });
     const ids = result.hits.map((h) => h.siteId);
     expect(ids.indexOf(titleHit.id), "标题命中应最优先").toBeLessThan(ids.indexOf(tagHit.id));
+  });
+
+  it("标题整词命中排在标题仅含子串的高热度站之前", async () => {
+    // P1-⑨：此前两者同落「标题包含」档、再按热度排，于是高热度的子串站
+    // （Airbnb）会压过真相关的整词站（Notion AI）。
+    const cat = await repo.createCategory({ title: "整词排序回归分类" });
+    const whole = await repo.createSite({
+      url: "https://whole-word.example.com",
+      title: "Notion AI",
+      categoryId: cat.id,
+    });
+    const sub = await repo.createSite({
+      url: "https://substring.example.com",
+      title: "Airbnb Design",
+      categoryId: cat.id,
+    });
+    await repo.setTrendScores([
+      { id: whole.id, trendScore: 1 },
+      { id: sub.id, trendScore: 999 },
+    ]);
+
+    const result = await search.search({ q: "AI", limit: 10 });
+    const ids = result.hits.map((h) => h.siteId);
+    expect(ids).toContain(whole.id);
+    expect(ids).toContain(sub.id);
+    expect(ids.indexOf(whole.id), "标题整词命中应排在标题子串命中之前").toBeLessThan(
+      ids.indexOf(sub.id),
+    );
   });
 });

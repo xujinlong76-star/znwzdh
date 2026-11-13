@@ -82,7 +82,7 @@ describe('/search 的 URL 状态', () => {
     expect(broken.get('q')).toBe('ChatGPT')
     expect(broken.get('tag')).toBe('ai')
     expect(broken.get('offset')).toBe('0')
-    // 不传 opts 时仍是 active：正常检索不该把巡检打不开的站点混进来
+    // 不传 opts 时仍是 active：正常检索不该把疑似被拦截的站点混进来
     expect(new URLSearchParams(searchApiPath('ChatGPT', 1).split('?')[1]).get('status')).toBe('active')
   })
 
@@ -229,7 +229,7 @@ describe('/search 页面契约', () => {
     expect(view).toContain('已排除关键词：{excluded.join')
   })
 
-  it('巡检打不开的站点不静默消失：第 1 页补取 broken，按字面命中过滤并如实分区展示', () => {
+  it('疑似被拦截的站点不静默消失：第 1 页补取 broken，按字面命中过滤并如实分区展示', () => {
     const server = overlaySource('src/lib/server/search.ts')
     // 容空白与新增选项：契约是「补取走的仍是同一个 searchApiPath，且 status=broken」
     expect(server).toMatch(/searchApiPath\(q, page, tag, \{[^}]*status: 'broken'/)
@@ -247,12 +247,25 @@ describe('/search 页面契约', () => {
     expect(page).toContain('unavailable')
 
     const view = overlaySource('src/app/search/search-results.tsx')
-    expect(view).toContain('巡检打不开')
+    // P1-⑨：措辞由「巡检打不开」改为「疑似被拦截（待复核）」，旧词不得残留
+    expect(view).toContain('疑似被拦截')
+    expect(view).not.toContain('巡检打不开')
     expect(view).toContain('401/403')
     expect(view).toContain('不代表站点已下线')
+    // 徽章 title 给出上次巡检时间（上海时间）；没有下次巡检时间，不编
+    expect(view).toContain('上次巡检：')
+    expect(view).toContain('formatLastCheckedAt')
     // 有匹配的不可用站点时不得同时渲染「没有找到」空态，否则自相矛盾
     expect(view).toContain('hits.length === 0 && unavailable.length === 0')
     expect(view).toContain('<UnavailableSection hits={unavailable} q={q} />')
+  })
+
+  it('结果页状态行给出总条数：total 在位时写「共 X 条，本页 N 条」', () => {
+    // P1-⑨：total 是中枢词法匹配总数；缺席时回落旧文案，不编数
+    const view = overlaySource('src/app/search/search-results.tsx')
+    expect(view).toContain('共 ${total} 条')
+    expect(view).toContain('本页 ${hits.length} 条')
+    expect(view).toContain("typeof total === 'number'")
   })
 
   it('/me/history 的「再次搜索」指向真实存在的 /search，而不是无人消费的 /?q=', () => {

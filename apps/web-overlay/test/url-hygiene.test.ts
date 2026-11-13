@@ -213,13 +213,6 @@ const SANCTIONED: Array<{ file: string; kind: Hit["kind"]; expr: string; why: st
     why: "概览分组入口写死在同文件 GROUPS 常量表",
     evidence: ["href: '/me/history'"],
   },
-  {
-    file: "src/components/user-center/dashboard/quick-actions.tsx",
-    kind: "href",
-    expr: "href",
-    why: "快捷操作写死在同文件 ACTIONS 常量表",
-    evidence: ["const ACTIONS = ["],
-  },
   // ---- 上一行已经过安全闸，这里只是把值交给 open / location ----
   {
     file: "src/components/search-bar.tsx",

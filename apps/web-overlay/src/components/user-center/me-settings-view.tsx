@@ -1,24 +1,24 @@
 'use client'
 
 /**
- * 「设置」页：全局导航 / 0-RTT / 历史保留 / 遥测等偏好的唯一编辑入口。
+ * 「设置与偏好」页的全局设置 Tab 内容：默认搜索引擎、卡片密度、主题外观、0-RTT、
+ * 快捷键、历史保留与遥测开关（无页壳：Container / 页头 / Footer 由合并页提供）。
+ * B 档（用户中心简化）：原整页视图的包装随 /me/settings 与 /preferences
+ * 合并而废弃；控制器与四态渲染原样保留，只拆出这一份内容。
  *
  * 数据逻辑在 `hooks/use-me-settings.ts`；本组件只负责四态渲染与反馈。
  * 登录态写云端，匿名态写本机；登录后的首次读取会把本机这一份补交到云端
  * （见 use-me-settings 的 `updatedAt === 0` 分支），本机改动失败时在这里常驻提示并可重试。
  */
-import { Container } from '@/components/ui/container'
-import { Footer } from '@/components/footer'
 import { useToast } from '@/components/ui/use-toast'
-import { CheckCircle2, Loader2, Settings2 } from 'lucide-react'
-import { CenterPageHeader } from '@/components/user-center/center-page-header'
+import { CheckCircle2, Loader2 } from 'lucide-react'
 import { AnonymousHintInline } from '@/components/user-center/anonymous-hint'
 import { SectionState } from '@/components/user-center/section-state'
 import { SettingsPanel } from '@/components/user-center/settings-panel'
 import { useMeSettings } from '@/hooks/use-me-settings'
 import type { UserSettingsPatch } from '@/lib/user-settings'
 
-export function MeSettingsView() {
+export function MeSettingsBody() {
   const { toast } = useToast()
   const controller = useMeSettings()
   const { state, settings, busy, notice, error, saveError } = controller
@@ -59,15 +59,7 @@ export function MeSettingsView() {
   }
 
   return (
-    <Container as="main" id="main-content" className="space-y-5 pb-8 pt-3 sm:space-y-6 sm:pb-10 sm:pt-4">
-      <CenterPageHeader
-        title="设置"
-        icon={Settings2}
-        eyebrow="导航与隐私"
-        back={{ href: '/me', label: '用户中心' }}
-        description="默认搜索引擎、卡片密度、主题外观、0-RTT、快捷键、历史保留与遥测开关都在这里统一管理。"
-      />
-
+    <div className="space-y-5 sm:space-y-6">
       {notice && (
         <div
           role="status"
@@ -138,8 +130,6 @@ export function MeSettingsView() {
           正在保存…
         </p>
       )}
-
-      <Footer />
-    </Container>
+    </div>
   )
 }

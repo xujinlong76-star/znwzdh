@@ -13,12 +13,17 @@
  * A 档（用户中心简化）：
  * 4. 扩展组补第 4 项「DIY 排版工坊」，深链 /?diy=edit 直达首页编排模式；
  *    组数仍为 4，卡片总数 12 → 13，顶部计数改为动态计算。
+ *
+ * B 档（用户中心简化）：
+ * 5. 各组可折叠，默认只展开「内容」组；偏好 / 扩展 / 数据默认收起，点标题展开。
+ *    遥测徽章照常计算（不依赖 DOM 是否渲染），折叠不丢状态。
  */
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import {
   ArrowRight,
   Bot,
+  ChevronDown,
   Command,
   Download,
   FileUp,
@@ -196,6 +201,8 @@ export function EntryGroups({
   settings,
 }: EntryGroupsProps) {
   const [telemetry, setTelemetry] = useState<Record<string, string>>({})
+  // B 档：次要组默认折叠，只开「内容」——首屏少 10 张卡片，找入口再展开。
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ 内容: true })
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -245,13 +252,27 @@ export function EntryGroups({
       </div>
 
       <div className="mt-3.5 grid gap-x-5 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
-        {GROUPS.map((group) => (
+        {GROUPS.map((group) => {
+          const open = openGroups[group.title] ?? false
+          return (
           <div key={group.title} className="min-w-0">
-            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={`entry-group-${group.title}`}
+              onClick={() => setOpenGroups((prev) => ({ ...prev, [group.title]: !open }))}
+              className="flex w-full items-center gap-2 rounded-md text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
               <span aria-hidden className="h-px w-3 bg-primary/50" />
               {group.title}
-            </p>
-            <ul className="mt-2 space-y-1.5">
+              <span className="font-normal normal-case tracking-normal">{group.items.length} 项</span>
+              <ChevronDown
+                className={`ml-auto h-3.5 w-3.5 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
+                aria-hidden
+              />
+            </button>
+            {open && (
+            <ul id={`entry-group-${group.title}`} className="mt-2 space-y-1.5">
               {group.items.map(({ href, label, hint, icon: Icon, badgeKey, defaultBadge }) => {
                 const liveBadge = telemetry[badgeKey] || defaultBadge
                 return (
@@ -289,8 +310,10 @@ export function EntryGroups({
                 )
               })}
             </ul>
+            )}
           </div>
-        ))}
+          )
+        })}
       </div>
     </section>
   )

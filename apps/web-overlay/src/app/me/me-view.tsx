@@ -5,21 +5,23 @@
  *
  * 拆分前这里是 1238 行的单页：状态机 + 资料编辑 + 统计 + 全量设置 + 信号清理 +
  * 最近操作 + 重复入口。现在职责收敛为：
- *   - 组装：账号卡、统计、快捷入口、同步与健康、个性化摘要、最近操作、分组入口；
+ *   - 组装：账号卡、统计、同步与健康、个性化摘要、最近操作、分组入口；
  *   - 取数与四态状态机（loading / anonymous / ready / error）复用 useMeOverview（T1），
  *     服务端注入的首屏概览经 initialOverview 传入，不再自带一份取数实现；
  *   - 设置写路径复用 lib/me-settings-save 的 Save-then-Verify 内核（T1）；
  *   - 完整设置与资料编辑分别移到 `/me/settings`、`/me/account`。
  *
- * 原地即时交互控件（V5）：
- * 偏好设置从只读展示升级为 In-Place 即时修改（搜索引擎、密度、历史周期、0-RTT），
- * 修改后通过 Save-then-Verify 内核落盘并广播跨 Tab 与 data-density 样式属性。
+ * B 档（用户中心简化）：概览不再内嵌偏好即时控件——搜索引擎、卡片密度、历史周期、
+ * 0-RTT 只在合并后的「设置与偏好」页（/me/settings，双 Tab）改，避免两处可改互相打架；
+ * 本文件只保留偏好写路径（个性化开关经 applySettingsPatch）与 Save-then-Verify 内核。
+ *
+ * me-overview-settings-parity-guard.test.ts 锁死：localPrefs 初始化块与
+ * settingsNotice/settingsError 两块横幅一字不许动（删内联偏好控件时别碰它们）。
  *
  * 固定文案（匿名 / 加载失败 / 登录状态无法确认）与 E2E 断言保持一致。
  */
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import Link from 'next/link'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
@@ -37,214 +39,20 @@ import {
 import {
   normalizeUserSettings,
   readLocalUserSettings,
-  SEARCH_ENGINE_OPTIONS,
-  CARD_DENSITY_OPTIONS,
-  RETENTION_DAY_OPTIONS,
   type UserSettingsModel,
   type UserSettingsPatch,
-  type SearchEngineId,
-  type CardDensityMode,
-  type HistoryRetentionDays,
 } from '@/lib/user-settings'
 import { contentDensityOf } from '@/lib/user-preferences'
-import { cn } from '@/lib/utils'
 import { CenterPageHeader } from '@/components/user-center/center-page-header'
 import { SectionState } from '@/components/user-center/section-state'
 import { AccountCard } from '@/components/user-center/dashboard/account-card'
 import { StatsGrid } from '@/components/user-center/dashboard/stats-grid'
-import { QuickActions } from '@/components/user-center/dashboard/quick-actions'
 import { SyncHealthCard } from '@/components/user-center/dashboard/sync-health-card'
 import { PersonalizationCard } from '@/components/user-center/dashboard/personalization-card'
 import { RecentActivity, type ActivityItem } from '@/components/user-center/dashboard/recent-activity'
 import { GrowthPanel } from '@/components/user-center/growth-panel'
 import { EntryGroups } from '@/components/user-center/dashboard/entry-groups'
-import { ArrowRight, CheckCircle2, RefreshCw, Settings2, User } from 'lucide-react'
-
-/** 设置面板：原地即时交互控件（In-Place Controls），完整表单可前往 /me/settings */
-// 单选组方向键：遵循 WAI-ARIA 单选组模式——方向键在组内移动并选中，
-// Home/End 跳到两端；roving tabindex 保证整组只有一个 Tab 停靠点。
-// 只在未禁用的选项之间移动；方向键与点击 pill 走同一条 onPatch 路径。
-function moveRadioSelection(event: KeyboardEvent<HTMLDivElement>) {
-  const buttons = Array.from(
-    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]:not([disabled])'),
-  )
-  if (buttons.length === 0) return
-  const current = buttons.indexOf(event.target as HTMLButtonElement)
-  if (current === -1) return
-  let next = -1
-  if (event.key === 'ArrowRight' || event.key === 'ArrowDown')
-    next = (current + 1) % buttons.length
-  else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp')
-    next = (current - 1 + buttons.length) % buttons.length
-  else if (event.key === 'Home') next = 0
-  else if (event.key === 'End') next = buttons.length - 1
-  else return
-  event.preventDefault()
-  const target = buttons[next]
-  target.focus()
-  target.click()
-}
-
-function SettingsSummary({
-  settings,
-  local,
-  onPatch,
-  busy,
-}: {
-  settings: UserSettingsModel
-  local: boolean
-  onPatch?: (patch: UserSettingsPatch) => void
-  busy?: boolean
-}) {
-  return (
-    <section className="flex h-full flex-col rounded-2xl border border-border/70 bg-card/60 p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
-            <Settings2 className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-            偏好设置
-          </h2>
-          <p className="mt-1 text-[11px] text-muted-foreground">
-            {local ? '保存在本浏览器，登录后自动同步' : '已同步云端，跨设备生效'}
-          </p>
-        </div>
-        <Button asChild variant="outline" size="sm" className="text-xs">
-          <Link href="/me/settings">
-            管理设置
-            <ArrowRight className="ml-1.5 h-3.5 w-3.5" aria-hidden />
-          </Link>
-        </Button>
-      </div>
-
-      <div className="mt-3.5 grid flex-1 gap-2.5 sm:grid-cols-2">
-        {/* 默认搜索引擎 */}
-        <div className="flex flex-col justify-between gap-2 rounded-xl border border-border/60 bg-background/50 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-muted-foreground font-medium">默认搜索引擎</span>
-            <span className="text-[10px] text-muted-foreground font-mono">即时生效</span>
-          </div>
-          <select
-            aria-label="默认搜索引擎"
-            disabled={busy || !onPatch}
-            value={settings.defaultSearchEngine}
-            onChange={(e) => onPatch?.({ defaultSearchEngine: e.target.value as SearchEngineId })}
-            className="h-8 w-full rounded-lg border border-border/70 bg-background/90 px-2.5 text-xs font-medium text-foreground transition-colors focus:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50"
-          >
-            {SEARCH_ENGINE_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* 卡片展示密度 */}
-        <div className="flex flex-col justify-between gap-2 rounded-xl border border-border/60 bg-background/50 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-muted-foreground font-medium">卡片展示密度</span>
-            <span className="text-[10px] text-muted-foreground font-mono">全站布局</span>
-          </div>
-          <div
-            role="radiogroup"
-            aria-label="卡片展示密度"
-            className="grid grid-cols-3 rounded-lg border border-border/70 bg-muted/40 p-0.5"
-            onKeyDown={moveRadioSelection}
-          >
-            {CARD_DENSITY_OPTIONS.map((opt) => {
-              const active = settings.cardDensity === opt.value
-              const label = opt.label.split(' (')[0]
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  disabled={busy || !onPatch}
-                  onClick={() => onPatch?.({ cardDensity: opt.value as CardDensityMode })}
-                  tabIndex={active ? 0 : -1}
-                  className={cn(
-                    'rounded-md py-1 text-center text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-                    active
-                      ? 'bg-primary text-primary-foreground shadow-sm'
-                      : 'text-muted-foreground hover:text-foreground disabled:opacity-50',
-                  )}
-                >
-                  {label}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* 历史保留周期 */}
-        <div className="flex flex-col justify-between gap-2 rounded-xl border border-border/60 bg-background/50 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-muted-foreground font-medium">历史保留周期</span>
-            <span className="text-[10px] text-muted-foreground font-mono">本地/云端</span>
-          </div>
-          <div
-            role="radiogroup"
-            aria-label="历史保留周期"
-            className="grid grid-cols-4 gap-1"
-            onKeyDown={moveRadioSelection}
-          >
-            {RETENTION_DAY_OPTIONS.map((opt) => {
-              const active = settings.historyRetentionDays === opt.value
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  disabled={busy || !onPatch}
-                  onClick={() => onPatch?.({ historyRetentionDays: opt.value as HistoryRetentionDays })}
-                  tabIndex={active ? 0 : -1}
-                  className={cn(
-                    'rounded-lg border py-1 text-center text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-                    active
-                      ? 'border-primary bg-primary text-primary-foreground shadow-xs'
-                      : 'border-border/60 bg-background/60 text-muted-foreground hover:border-primary/40 hover:text-foreground disabled:opacity-50',
-                  )}
-                >
-                  {opt.label.replace(' (默认)', '').replace(' (1年)', '')}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* 0-RTT 即时计算 */}
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/50 p-3">
-          <div className="min-w-0">
-            <span className="block text-xs font-medium text-foreground">0-RTT 即时计算</span>
-            <span className="mt-0.5 block text-[11px] text-muted-foreground">
-              {settings.speculativeZeroRttEnabled ? '已开启推测预热' : '已关闭推测预热'}
-            </span>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={settings.speculativeZeroRttEnabled}
-            aria-label="0-RTT 即时计算"
-            disabled={busy || !onPatch}
-            onClick={() => onPatch?.({ speculativeZeroRttEnabled: !settings.speculativeZeroRttEnabled })}
-            className={cn(
-              'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-border-strong transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
-              settings.speculativeZeroRttEnabled ? 'bg-primary' : 'bg-muted',
-            )}
-          >
-            <span
-              className={cn(
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-1 ring-border transition duration-200 ease-in-out',
-                settings.speculativeZeroRttEnabled ? 'translate-x-5' : 'translate-x-0',
-              )}
-            />
-          </button>
-        </div>
-      </div>
-    </section>
-  )
-}
+import { CheckCircle2, RefreshCw, User } from 'lucide-react'
 
 export function MeView({ initialOverview }: { initialOverview: MeOverview | null }) {
   const favorites = useFavorites()
@@ -484,12 +292,6 @@ export function MeView({ initialOverview }: { initialOverview: MeOverview | null
             anonId={displayAnonId}
             favoritesCount={favorites.items.length}
           />
-          <SettingsSummary
-            settings={localPrefs}
-            local
-            onPatch={applySettingsPatch}
-            busy={settingsBusy}
-          />
           <GrowthPanel />
           <EntryGroups
             favoritesCount={favorites.items.length}
@@ -519,7 +321,6 @@ export function MeView({ initialOverview }: { initialOverview: MeOverview | null
             favoritesCount={overview.counts.favorites}
           />
           <StatsGrid counts={overview.counts} />
-          <QuickActions />
           <GrowthPanel />
 
           <div className="grid gap-4 lg:grid-cols-12">
@@ -543,19 +344,7 @@ export function MeView({ initialOverview }: { initialOverview: MeOverview | null
             </div>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-12">
-            <div className="lg:col-span-7">
-              <SettingsSummary
-                settings={effectiveSettings}
-                local={false}
-                onPatch={applySettingsPatch}
-                busy={settingsBusy}
-              />
-            </div>
-            <div className="lg:col-span-5">
-              <RecentActivity items={activity} />
-            </div>
-          </div>
+          <RecentActivity items={activity} />
 
           <EntryGroups
             favoritesCount={overview.counts.favorites}

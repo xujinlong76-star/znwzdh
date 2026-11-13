@@ -10,12 +10,16 @@
  *  - 展示 topCategories / topTags / visitedSiteIds（画像里被用于排序的部分）
  *  - 重置画像 = 清 user_profiles + 该身份的行为事件（收藏与搜索历史**不动**——
  *    它们是用户自己的数据，不是被推断的偏好）
+ *
+ * B 档（用户中心简化）：本页与 /me/settings 合并为「设置与偏好」双 Tab。
+ * 画像内容抽为具名导出 ProfileBody（me-pages.test.ts 锁死：本文件必须保留
+ * <UserCenterNav />、'href="/me/history"' 与 'navhub_identity_merged' 字面量），
+ * 默认导出只渲染合并视图（默认 Tab 为画像）。页头与「全局导航与隐私设置」按钮
+ * 随合并废弃——全局设置就是合并页的另一个 Tab。
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Container } from '@/components/ui/container'
-import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/use-toast'
 import { hubGet, hubSend, type HubSite,
@@ -27,12 +31,12 @@ import {
   profileDegradeNotice,
   profileViewState,
 } from '@/lib/profile-view'
-import { Sparkles, RotateCcw, Tag, FolderOpen, History, Search, Heart, Clock, ShieldAlert, Bot, Settings2 } from 'lucide-react'
+import { Sparkles, RotateCcw, Tag, FolderOpen, History, Search, Heart, Clock, ShieldAlert, Bot } from 'lucide-react'
 import { UserLlmConfigCard } from '@/components/ai/user-llm-config-card'
 import { LlmUsageCard } from '@/components/ai/llm-usage-card'
 import { UserCenterNav } from '@/components/user-center/user-center-nav'
-import { CenterPageHeader } from '@/components/user-center/center-page-header'
 import { EmptyState } from '@/components/ui/empty-state'
+import { SettingsPreferencesView } from '@/components/user-center/settings-preferences-view'
 
 interface Profile {
   userId: string
@@ -72,7 +76,7 @@ async function loadSiteTitles(ids: string[]): Promise<Record<string, string>> {
   return out
 }
 
-export default function PreferencesPage() {
+export function ProfileBody() {
   const { toast } = useToast()
   const [identity, setIdentity] = useState('')
   const [profile, setProfile] = useState<Profile | null>(null)
@@ -186,32 +190,15 @@ export default function PreferencesPage() {
   const degrade = loadError === null ? null : profileDegradeNotice(loadError)
 
   return (
-    <Container as="main" id="main-content" className="space-y-5 pb-8 pt-3 sm:space-y-6 sm:pb-10 sm:pt-4">
-      <UserCenterNav />
-
-      <CenterPageHeader
-        title="个性化画像"
-        icon={Sparkles}
-        eyebrow="个性化偏好"
-        back={{ href: '/', label: '返回主页' }}
-        description="搜索会根据你的浏览与收藏做轻量个性化重排。这里是系统据你的行为推断出的内容——看得见，才可以控制。"
-        actions={
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-            <Button variant="outline" size="sm" asChild className="w-full text-xs sm:w-auto">
-              <Link href="/me">
-                <Settings2 className="mr-2 h-4 w-4" />
-                全局导航与隐私设置
-              </Link>
-            </Button>
-            <Button variant="outline" size="sm" asChild className="w-full text-xs sm:w-auto">
-              <Link href="/me/history">
-                <History className="mr-2 h-4 w-4" />
-                管理搜索历史
-              </Link>
-            </Button>
-          </div>
-        }
-      />
+    <div className="space-y-4 sm:space-y-5">
+      <div className="flex justify-end">
+        <Button variant="outline" size="sm" asChild className="text-xs">
+          <Link href="/me/history">
+            <History className="mr-2 h-4 w-4" />
+            管理搜索历史
+          </Link>
+        </Button>
+      </div>
 
       {view === 'loading' ? (
         <div aria-busy="true" aria-live="polite" aria-label="正在加载偏好" className="space-y-4">
@@ -266,7 +253,7 @@ export default function PreferencesPage() {
       ) : (
         <div className="space-y-4 sm:space-y-5">
           {/* 摘要：把原先挤在头图里的计数拆成可扫读的三块，窄屏 2 列、第三块整行 */}
-          <section aria-label="画像摘要" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <section id="profile-summary" aria-label="画像摘要" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {[
               { icon: Search, label: '搜索次数', value: profile!.searchCount, hint: '累计参与统计' },
               { icon: Heart, label: '收藏站点', value: profile!.favoriteSiteIds.length, hint: '参与重排' },
@@ -287,7 +274,7 @@ export default function PreferencesPage() {
           </section>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <section className="flex h-full min-w-0 flex-col rounded-xl border border-border/70 bg-card/60 p-4 transition-colors hover:border-primary/40 sm:p-5">
+            <section id="profile-categories" className="flex h-full min-w-0 flex-col rounded-xl border border-border/70 bg-card/60 p-4 transition-colors hover:border-primary/40 sm:p-5">
               <h2 className="mb-3 flex items-center justify-between gap-2 text-sm font-semibold">
                 <span className="flex min-w-0 items-center gap-2">
                   <FolderOpen className="h-4 w-4 shrink-0 text-primary" />
@@ -313,7 +300,7 @@ export default function PreferencesPage() {
               </div>
             </section>
 
-            <section className="flex h-full min-w-0 flex-col rounded-xl border border-border/70 bg-card/60 p-4 transition-colors hover:border-primary/40 sm:p-5">
+            <section id="profile-tags" className="flex h-full min-w-0 flex-col rounded-xl border border-border/70 bg-card/60 p-4 transition-colors hover:border-primary/40 sm:p-5">
               <h2 className="mb-3 flex items-center justify-between gap-2 text-sm font-semibold">
                 <span className="flex min-w-0 items-center gap-2">
                   <Tag className="h-4 w-4 shrink-0 text-primary" />
@@ -339,7 +326,7 @@ export default function PreferencesPage() {
               </div>
             </section>
 
-            <section className="flex h-full min-w-0 flex-col rounded-xl border border-border/70 bg-card/60 p-4 sm:col-span-2 sm:p-5">
+            <section id="profile-sites" className="flex h-full min-w-0 flex-col rounded-xl border border-border/70 bg-card/60 p-4 sm:col-span-2 sm:p-5">
               <h2 className="mb-3 flex items-center justify-between gap-2 text-sm font-semibold">
                 <span className="flex min-w-0 items-center gap-2">
                   <History className="h-4 w-4 shrink-0 text-primary" />
@@ -367,7 +354,7 @@ export default function PreferencesPage() {
               </p>
             </section>
 
-            <section className="min-w-0 rounded-xl border border-destructive/25 bg-destructive/[0.03] p-4 sm:col-span-2 sm:p-5">
+            <section id="profile-reset" className="min-w-0 rounded-xl border border-destructive/25 bg-destructive/[0.03] p-4 sm:col-span-2 sm:p-5">
               <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-destructive-text">
                 <ShieldAlert className="h-4 w-4" />
                 重置画像
@@ -391,7 +378,7 @@ export default function PreferencesPage() {
         </div>
       )}
 
-      <section className="space-y-3">
+      <section id="profile-ai" className="space-y-3">
         <div className="flex flex-col gap-1">
           <h2 className="flex items-center gap-2 text-sm font-semibold">
             <Bot className="h-4 w-4 text-primary" />
@@ -403,8 +390,12 @@ export default function PreferencesPage() {
         {/* T21：额度常态可见——此前只有撞上 429 才知道还剩多少 */}
         <LlmUsageCard />
       </section>
+    </div>
+  )
+}
 
-      <Footer />
-    </Container>
+export default function PreferencesPage() {
+  return (
+    <SettingsPreferencesView defaultTab="profile" nav={<UserCenterNav />} profileContent={<ProfileBody />} />
   )
 }

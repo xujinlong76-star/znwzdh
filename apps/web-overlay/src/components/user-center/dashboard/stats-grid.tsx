@@ -6,9 +6,13 @@
  *
  * 视觉（美化批次）：每项统计一枚专属色相的图标芯片（图标为装饰、不承担对比度），
  * 数字放大到 28px 等宽；悬停上浮 + 主色描边，让「这是可点的入口」一眼可辨。
+ *
+ * B 档（用户中心简化）：7 项减到 4 项——删「收藏夹」（与「收藏站点」同 href、
+ * 只差计数口径）、「星标插件」「我的插件」（市场页入口已在扩展组里）。每项
+ * 都是唯一的管理入口，不再有两个卡片跳到同一页。
  */
 import Link from 'next/link'
-import { ArrowRight, FolderHeart, Heart, Plug, Search, Sparkles, Star, User } from 'lucide-react'
+import { ArrowRight, Heart, Plug, Search, User } from 'lucide-react'
 import type { Overview } from '@/lib/me-types'
 
 const STAT_ITEMS: Array<{
@@ -22,11 +26,8 @@ const STAT_ITEMS: Array<{
   hint?: string
 }> = [
   { key: 'favorites', label: '收藏站点', icon: Heart, href: '/favorites', chip: 'bg-rose-500/10 text-rose-700 dark:text-rose-400' },
-  { key: 'folders', label: '收藏夹', icon: FolderHeart, href: '/favorites', chip: 'bg-orange-500/10 text-orange-700 dark:text-orange-300' },
   { key: 'searches', label: '搜索历史', icon: Search, href: '/me/history', chip: 'bg-sky-500/10 text-sky-700 dark:text-sky-300' },
   { key: 'activePluginInstalls', label: '已装插件', icon: Plug, href: '/me/plugins', chip: 'bg-violet-500/10 text-violet-700 dark:text-violet-300' },
-  { key: 'pluginStars', label: '星标插件', icon: Star, href: '/marketplace', chip: 'bg-amber-500/10 text-amber-700 dark:text-amber-300' },
-  { key: 'authoredPlugins', label: '我的插件', icon: Sparkles, href: '/marketplace/mine', chip: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' },
   { key: 'recentEvents', label: '近 30 天行为', icon: User, href: '/me/data', chip: 'bg-primary/10 text-primary', hint: '操作记录汇总，可在数据与隐私页导出或清理' },
 ]
 
@@ -40,7 +41,7 @@ export function StatsGrid({ counts }: { counts: Overview['counts'] }) {
           <Link
             key={item.key}
             href={item.href}
-            // 7 项计数在 2 列布局下最后一项会落单：让末项横跨两列填满整行
+            // 4 项在 md 三列布局下最后一项会落单：让末项横跨整行填满
             className={`group flex flex-col justify-between gap-3.5 rounded-2xl border border-border/70 bg-card/60 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary/5 hover:shadow-md dark:hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${index === STAT_ITEMS.length - 1 ? 'col-span-2 md:col-span-3' : ''}`}
           >
             <div className="flex items-start justify-between gap-2">

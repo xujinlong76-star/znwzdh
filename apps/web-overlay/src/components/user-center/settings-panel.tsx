@@ -249,7 +249,7 @@ function OnboardingReplayField() {
     setDismissed(false)
   }
   return (
-    <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-background/50 p-3">
+    <div id="me-settings-onboarding" className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-background/50 p-3">
       <div className="min-w-0">
         <p className="text-xs font-medium">新手引导</p>
         <p className="text-[11px] leading-relaxed text-muted-foreground">
@@ -340,6 +340,7 @@ function ToggleRow({
 export function SettingsPanel({ value, busy, idPrefix, onChange, onRestoreDefaults }: SettingsPanelProps) {
   return (
     <section
+      id="me-settings-panel"
       aria-label="全局导航与工作台偏好设置"
       className="rounded-2xl border border-border/70 bg-card/60 p-4 sm:p-5"
     >
@@ -457,7 +458,7 @@ export function SettingsPanel({ value, busy, idPrefix, onChange, onRestoreDefaul
         </div>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <div id="me-settings-display" className="mt-4 grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <label htmlFor={`${idPrefix}-theme-preference`} className="block text-xs font-medium text-foreground">
             主题（账号级，跨设备）
@@ -519,7 +520,7 @@ export function SettingsPanel({ value, busy, idPrefix, onChange, onRestoreDefaul
         </div>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div id="me-settings-toggles" className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <ToggleRow
           title="新标签页打开站点"
           hint="打开导航卡片、搜索结果与零结果站外直达时的目标窗口；关闭后在原标签页跳转"

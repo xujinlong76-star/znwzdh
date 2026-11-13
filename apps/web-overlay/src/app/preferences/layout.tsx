@@ -7,8 +7,8 @@ import type { Metadata } from 'next'
  * 标题只写页面名 —— 站点名由根 layout 的 title.template 统一追加。
  */
 export const metadata: Metadata = {
-  title: '偏好设置',
-  description: '外观、密度与推荐等个人偏好设置',
+  title: '设置与偏好',
+  description: '全局设置与个性化画像：默认搜索引擎、卡片密度、0-RTT、快捷键、历史保留与遥测开关。',
   robots: { index: false, follow: true },
 }
 

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ArrowUpRight, Loader2, RefreshCw, Search, Sparkles } from 'lucide-react'
 import { getApiToken, hubUrl } from '@/lib/navhub-api'
+import { fetchWithTimeout } from '@/lib/fetch-with-timeout'
 import {
   SCENE_PAGE_SIZE,
   loadSceneUsage,
@@ -57,6 +58,13 @@ interface FinderResponse {
  * 定义顺序一致（挂载后会被服务端清单原位替换，避免芯片顺序跳变）。
  * query 即服务端 intro（点开场景时发给找站的那句话）。
  */
+
+/**
+ * 找站超时：平时约 6 秒，实测长尾 73 秒，服务端 LLM 预算 120 秒。
+ * 超过 30 秒就不再干等，报超时并给「再试一次」——比 120 秒转圈体面，
+ * 也比 10 秒掐断更能容忍一次模型慢响应。
+ */
+const FINDER_TIMEOUT_MS = 30_000
 const FALLBACK_SCENES: Array<{ id: string; title: string; query: string }> = [
   { id: 'make-ppt', title: '做 PPT', query: '我要做一份 PPT' },
   { id: 'edit-video', title: '剪视频', query: '我要剪一个视频' },
@@ -108,6 +116,13 @@ export function AiFinderPanel() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<FinderResponse | null>(null)
+  // 加载态文案与已等待秒数（转圈不是状态：用户要能看到时间在走、知道上限在哪）
+  const [elapsedMs, setElapsedMs] = useState(0)
+  // 取消后留的中性说明（不是故障，不进红色错误区）
+  const [cancelNote, setCancelNote] = useState<string | null>(null)
+  // 进行中的请求句柄：取消按钮、卸载清理都走它；上一次提交留着给「再试一次」
+  const runHandleRef = useRef<ReturnType<typeof fetchWithTimeout> | null>(null)
+  const lastRunRef = useRef<{ query: string; sceneId?: string } | null>(null)
   // 场景清单：首屏用兜底清单渲染，挂载后换成中枢 GET /api/scenes 的服务端清单
   const [scenes, setScenes] = useState(FALLBACK_SCENES)
   // 使用习惯只存本机：首屏先按默认顺序渲染，挂载后读 localStorage 再个性化，避免水合不一致
@@ -144,24 +159,57 @@ export function AiFinderPanel() {
     if (!q || loading) return
     setLoading(true)
     setError(null)
+    setCancelNote(null)
+    setElapsedMs(0)
+    lastRunRef.current = { query: q, sceneId }
     recordGrowthEvent('ai_find')
-    try {
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-      const token = getApiToken()
-      if (token) headers.Authorization = 'Bearer ' + token
-      const res = await fetch(hubUrl('/api/ai/find'), {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ query: q, ...(sceneId ? { sceneId } : {}) }),
-      })
-      if (!res.ok) throw new Error('找站服务暂时不可用，请稍后再试')
-      setResult((await res.json()) as FinderResponse)
-    } catch {
-      setError('找站没成功，可能是网络或服务暂时不可用。你可以换个说法再试，或先从下方分类里找。')
-    } finally {
-      setLoading(false)
+    // 一次请求一个句柄：取消按钮、卸载清理都走它；计时器只证明界面没冻住，
+    // 真正掐断靠 fetchWithTimeout 的 FINDER_TIMEOUT_MS 超时。
+    const startedAt = Date.now()
+    const tick = setInterval(() => setElapsedMs(Date.now() - startedAt), 1000)
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+    const token = getApiToken()
+    if (token) headers.Authorization = 'Bearer ' + token
+    const handle = fetchWithTimeout(hubUrl('/api/ai/find'), {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ query: q, ...(sceneId ? { sceneId } : {}) }),
+      timeoutMs: FINDER_TIMEOUT_MS,
+    })
+    runHandleRef.current = handle
+    const outcome = await handle.promise
+    clearInterval(tick)
+    runHandleRef.current = null
+    setLoading(false)
+    if (outcome.kind === 'ok') {
+      if (!outcome.response.ok) {
+        setError('找站服务暂时不可用，请稍后再试')
+        return
+      }
+      setResult((await outcome.response.json()) as FinderResponse)
+      return
     }
+    if (outcome.kind === 'timeout') {
+      setError(
+        `找站超时了（${FINDER_TIMEOUT_MS / 1000} 秒没等到结果），可能是模型响应慢。你可以点「再试一次」，或先从下方分类里找。`,
+      )
+      return
+    }
+    if (outcome.kind === 'aborted') {
+      // 用户自己按了取消：不是故障，不进红色错误区，只留一句中性说明。
+      setCancelNote('已取消本次找站，可重新点场景或再找一次。')
+      return
+    }
+    setError('找站没成功，可能是网络或服务暂时不可用。你可以换个说法再试，或先从下方分类里找。')
   }
+
+  // 卸载：进行中请求一律中断，别留一个还在烧配额的调用（与 ai-copilot-drawer 同款）。
+  useEffect(
+    () => () => {
+      runHandleRef.current?.cancel()
+    },
+    [],
+  )
 
   // 落地页 CTA 回跳（/?scene={id}#ai-finder）：场景清单就绪后自动展开一次，
   // 计数与成长事件与手动点开一致（recordSceneUse + scene_open）。
@@ -223,7 +271,24 @@ export function AiFinderPanel() {
           {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Search className="h-5 w-5" />}
           找站
         </button>
+        {loading ? (
+          <button
+            type="button"
+            onClick={() => runHandleRef.current?.cancel()}
+            className="inline-flex min-h-12 shrink-0 items-center rounded-xl border border-border bg-background px-4 text-base font-medium text-foreground transition-colors hover:border-primary/50"
+          >
+            取消
+          </button>
+        ) : null}
       </form>
+
+      {loading ? (
+        <p role="status" className="mt-3 text-sm text-muted-foreground">
+          正在为你找站…已等待 {Math.floor(elapsedMs / 1000)} 秒（超过 {FINDER_TIMEOUT_MS / 1000}{' '}
+          秒会自动停止）
+        </p>
+      ) : null}
+      {cancelNote ? <p className="mt-3 text-sm text-muted-foreground">{cancelNote}</p> : null}
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <span className="py-1.5 text-sm text-muted-foreground">场景包：</span>
@@ -262,9 +327,24 @@ export function AiFinderPanel() {
       </div>
 
       {error ? (
-        <p role="alert" className="mt-3 rounded-lg bg-destructive/15 px-3 py-2 text-sm text-destructive-text">
-          {error}
-        </p>
+        <div
+          role="alert"
+          className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-destructive/15 px-3 py-2"
+        >
+          <p className="min-w-0 flex-1 text-sm text-destructive-text">{error}</p>
+          {lastRunRef.current ? (
+            <button
+              type="button"
+              onClick={() => {
+                const last = lastRunRef.current
+                if (last) void run(last.query, last.sceneId)
+              }}
+              className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-background px-3 text-sm font-medium text-foreground"
+            >
+              再试一次
+            </button>
+          ) : null}
+        </div>
       ) : null}
 
       {result ? (

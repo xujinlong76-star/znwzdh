@@ -165,7 +165,10 @@ describe('智能导入工作台的架构不变量', () => {
     expect(PIPELINE).toContain('export function applyMode')
     // 模式切换后即刻重算勾选，避免「切到仅公共库但私有还全选着」
     expect(PIPELINE).toMatch(/toPrivate: mode !== 'public'/)
-    expect(PIPELINE).toMatch(/toPublic: mode !== 'private'/)
+    // P1-⑪ 投稿默认不勾选：旧式 `toPublic: mode !== 'private' && !publicLocked`
+    // 会把 12 条示例虚构站默认全选进公共库，已删；模式切换只关不合规项、绝不自动勾选
+    expect(PIPELINE).not.toMatch(/toPublic: mode !== 'private' && !/)
+    expect(PIPELINE).toMatch(/toPublic: false/)
   })
 
   it('匿名被批量直入网关拒绝时自动改走公开投稿审核，并导出剩余清单', () => {
@@ -195,5 +198,29 @@ describe('智能导入工作台的架构不变量', () => {
     expect(SRC).toContain('platformShortcut(navigator.platform')
     expect(PIPELINE).toContain('Cmd + Option + B')
     expect(PIPELINE).toContain('Ctrl + Shift + O')
+  })
+})
+
+describe('P1-⑪ 演示数据标注与投稿二次确认', () => {
+  it('示例数据全程标注演示数据，入口按钮与行内徽标都在', () => {
+    expect(SRC).toContain('演示数据 · 虚构站点')
+    expect(SRC).toContain('加载示例书签体验解析（演示数据）')
+    expect(SRC).toContain('加载示例书签（演示数据）')
+    expect(SRC).toContain('演示</span>')
+  })
+
+  it('投稿提交前二次确认：第一下只待确认，第二下才真提交，5 秒自动撤防', () => {
+    expect(SRC).toContain('publicConfirmArmed')
+    expect(SRC).toContain('requestImport')
+    expect(SRC).toContain('确认提交公共库')
+    expect(SRC).toContain('再点一次确认')
+    expect(SRC).toContain('setTimeout(() => setPublicConfirmArmed(false), 5000)')
+    expect(SRC).toContain('onClick={requestImport}')
+  })
+
+  it('改绑分类同步置信度，不留「待归类」徽标配已有分类的矛盾', () => {
+    expect(PIPELINE).toContain('export function confidenceAfterRebind')
+    expect(SRC).toContain('confidenceAfterRebind(')
+    expect(SRC).toContain('changeCategory(b.id, e.target.value)')
   })
 })

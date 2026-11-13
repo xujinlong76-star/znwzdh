@@ -862,7 +862,7 @@ export const aiAgenticCoding: SeedPluginDef = {
         {
           "url": "https://aistudio.google.com/",
           "title": "Google AI Studio",
-          "description": "谷歌开发者原型设计环境，可免费试用最新顶级 Gemini 1.5/2.0 模型。",
+          "description": "谷歌开发者原型设计环境，可免费试用最新的 Gemini 模型。",
           "category": "对话助手",
           "subCategory": "开发接入",
           "tags": [

@@ -38,6 +38,7 @@ import {
   applyMode,
   buildSampleBookmarks,
   buildStagingItems,
+  confidenceAfterRebind,
   platformShortcut,
   type CategoryNode,
   type Confidence,
@@ -139,10 +140,20 @@ export function BookmarkImporter({
   const [aiClassifiedCount, setAiClassifiedCount] = useState(0)
   const [importResult, setImportResult] = useState<ImportResult | null>(null)
   const [error, setError] = useState<string | null>(null)
+  /** 当前解析结果是否来自「加载示例」：演示数据须全程标注虚构站点（P1-⑪） */
+  const [isSample, setIsSample] = useState(false)
+  /** 公共投稿二次确认的待确认态：第一下进入待确认，第二下才真提交，5 秒无人确认自动撤防 */
+  const [publicConfirmArmed, setPublicConfirmArmed] = useState(false)
+  const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     setPlatform(platformShortcut(navigator.platform || navigator.userAgent))
+  }, [])
+
+  // 待确认态的 5 秒自动撤防计时器随组件卸载清理
+  useEffect(() => () => {
+    if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current)
   }, [])
 
   /** 叶子分类才可挂载；一级根提交上去会被中枢静默降级成「未分类」 */
@@ -170,6 +181,8 @@ export function BookmarkImporter({
 
   const stage = useCallback((parsed: ParsedUniversalItem[], meta: Omit<ParseMeta, 'duplicates' | 'dedupeUnavailable'>) => {
     const result = buildStagingItems(parsed, indexReady ? publicIndex : null, categories, mode)
+    // 重新解析后旧的投稿二次确认失效
+    setPublicConfirmArmed(false)
     setItems(result.items)
     setParseMeta({
       ...meta,
@@ -210,6 +223,8 @@ export function BookmarkImporter({
 
   const readFiles = useCallback(async (files: FileList | File[]) => {
     const list = Array.from(files).filter((f) => /\.(html?|md|json|txt)$/i.test(f.name))
+    // 用户导入真实文件后，当前结果不再是纯演示数据，撤掉演示标注
+    setIsSample(false)
     if (list.length === 0) {
       setError('仅支持 .html / .htm / .md / .json / .txt 四种书签文件。')
       return
@@ -232,6 +247,7 @@ export function BookmarkImporter({
   const loadSample = useCallback(() => {
     const html = buildSampleBookmarks(publicSampleUrls, publicIndex)
     ingest(html, '示例书签包.html', true)
+    setIsSample(true)
     setInputTab('file')
   }, [ingest, publicIndex, publicSampleUrls])
 
@@ -243,12 +259,16 @@ export function BookmarkImporter({
     setError(null)
     setStatusFilter('all')
     setBulkTag('')
+    setIsSample(false)
+    setPublicConfirmArmed(false)
   }, [])
 
   const changeMode = (next: ImportMode) => {
     setMode(next)
     setItems((prev) => applyMode(prev, next))
     setImportResult(null)
+    // 模式切换后旧的投稿二次确认失效（勾选已按新模式重算）
+    setPublicConfirmArmed(false)
   }
 
   // 模式是硬约束，不只是「预设勾选」：只导入个人收藏时不许再勾公共投稿，反之亦然
@@ -259,6 +279,8 @@ export function BookmarkImporter({
 
   const togglePublic = (id: string) => {
     if (mode === 'private') return
+    // 投稿勾选变了，旧的二次确认失效
+    setPublicConfirmArmed(false)
     setItems((prev) => prev.map((b) => (b.id === id && !b.publicLocked ? { ...b, toPublic: !b.toPublic } : b)))
   }
 
@@ -269,11 +291,18 @@ export function BookmarkImporter({
 
   const setAllPublic = (checked: boolean) => {
     if (mode === 'private') return
+    // 投稿勾选变了，旧的二次确认失效
+    setPublicConfirmArmed(false)
     setItems((prev) => prev.map((b) => (b.publicLocked ? b : { ...b, toPublic: checked })))
   }
 
-  const patchItem = (id: string, patch: Partial<StagingItem>) =>
-    setItems((prev) => prev.map((b) => (b.id === id ? { ...b, ...patch } : b)))
+  /** 手动改绑分类：同步置信度，避免「待归类」徽标与下拉已有分类自相矛盾（P1-⑪） */
+  const changeCategory = (id: string, slug: string) =>
+    setItems((prev) => prev.map((b) => (
+      b.id === id
+        ? { ...b, suggestedCategorySlug: slug, confidence: confidenceAfterRebind(b.confidence, b.suggestedCategorySlug, slug, 'manual') }
+        : b
+    )))
 
   const applyBulk = () => {
     setItems((prev) => prev.map((b) => {
@@ -281,7 +310,10 @@ export function BookmarkImporter({
       const tag = bulkTag.trim().replace(/^#/, '').slice(0, 24)
       return {
         ...b,
-        ...(bulkCategory !== UNCLASSIFIED ? { suggestedCategorySlug: bulkCategory } : {}),
+        // 批量改绑同样同步置信度（P1-⑪）：用户亲自确认 → high，清回暂不分类 → none
+        ...(bulkCategory !== UNCLASSIFIED
+          ? { suggestedCategorySlug: bulkCategory, confidence: confidenceAfterRebind(b.confidence, b.suggestedCategorySlug, bulkCategory, 'manual') }
+          : {}),
         ...(tag ? { tags: Array.from(new Set([...b.tags, tag])).slice(0, 8) } : {}),
       }
     }))
@@ -348,6 +380,10 @@ export function BookmarkImporter({
             return {
               ...item,
               suggestedCategorySlug: hit.categorySlug || item.suggestedCategorySlug,
+              // AI 建议未核实：换了分类置 low，同一分类只确认、不降级（P1-⑪）
+              confidence: hit.categorySlug
+                ? confidenceAfterRebind(item.confidence, item.suggestedCategorySlug, hit.categorySlug, 'ai')
+                : item.confidence,
               description: hit.description || item.description,
               tags: Array.isArray(hit.tags) && hit.tags.length > 0 ? hit.tags : item.tags,
             }
@@ -430,6 +466,23 @@ export function BookmarkImporter({
       }
     }
     return out
+  }
+
+  /** 投稿二次确认（P1-⑪）：含公共投稿时第一下只进入待确认态，第二下才真提交；5 秒无人确认自动撤防 */
+  const armPublicConfirm = () => {
+    setPublicConfirmArmed(true)
+    if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current)
+    confirmTimerRef.current = setTimeout(() => setPublicConfirmArmed(false), 5000)
+  }
+
+  const requestImport = () => {
+    const hasPublic = items.some((b) => b.toPublic && !b.publicLocked)
+    if (hasPublic && !publicConfirmArmed) {
+      armPublicConfirm()
+      return
+    }
+    setPublicConfirmArmed(false)
+    void handleImport()
   }
 
   const handleImport = async () => {
@@ -667,7 +720,7 @@ export function BookmarkImporter({
                 </p>
                 <Button type="button" size="sm" variant="outline" onClick={loadSample}
                   className="h-8 text-xs gap-1.5 rounded-lg shrink-0 border-primary/40 text-primary hover:bg-primary/10">
-                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />加载示例书签体验解析
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />加载示例书签体验解析（演示数据）
                 </Button>
               </div>
             </div>
@@ -685,10 +738,10 @@ export function BookmarkImporter({
                 className="w-full rounded-xl border border-border/70 bg-background/60 p-3 text-xs font-mono outline-none focus:ring-2 focus:ring-primary resize-y"
               />
               <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" size="sm" onClick={() => ingest(pasteText, '粘贴内容', true)} disabled={!pasteText.trim()}
+                <Button type="button" size="sm" onClick={() => { setIsSample(false); ingest(pasteText, '粘贴内容', true) }} disabled={!pasteText.trim()}
                   className="h-8 text-xs gap-1.5 rounded-lg"><Layers className="w-3.5 h-3.5" aria-hidden="true" />解析粘贴内容</Button>
                 <Button type="button" size="sm" variant="outline" onClick={loadSample}
-                  className="h-8 text-xs gap-1.5 rounded-lg"><Sparkles className="w-3.5 h-3.5" aria-hidden="true" />加载示例书签</Button>
+                  className="h-8 text-xs gap-1.5 rounded-lg"><Sparkles className="w-3.5 h-3.5" aria-hidden="true" />加载示例书签（演示数据）</Button>
               </div>
             </div>
           )}
@@ -754,6 +807,13 @@ export function BookmarkImporter({
           {/* Staging Table */}
           {items.length > 0 && (
             <div className="space-y-3.5 pt-4 border-t border-border/60">
+              {isSample && (
+                <div role="status" className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-700 dark:text-amber-300 text-xs leading-relaxed">
+                  <span className="font-bold">演示数据 · 虚构站点：</span>
+                  以下 {items.length} 条示例书签均为虚构站点，仅用于体验解析流程；
+                  其中可投稿的 {counts.byStatus.ready} 条默认不勾选投稿，勾选后提交公共库前会二次确认。
+                </div>
+              )}
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -772,17 +832,24 @@ export function BookmarkImporter({
                     {isAiClassifying ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />}
                     <span>{isAiClassifying ? 'AI 正在归类...' : '✨ AI 智能归类'}</span>
                   </Button>
-                  <Button size="sm" className="h-8 text-xs gap-1.5 rounded-lg shadow-xs"
-                    disabled={counts.privateSelected + counts.publicSelected === 0 || isImporting} onClick={handleImport}>
+                  <Button size="sm"
+                    className={`h-8 text-xs gap-1.5 rounded-lg shadow-xs ${
+                      publicConfirmArmed && counts.publicSelected > 0
+                        ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                        : ''
+                    }`}
+                    disabled={counts.privateSelected + counts.publicSelected === 0 || isImporting} onClick={requestImport}>
                     {isImporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Upload className="w-3.5 h-3.5" aria-hidden="true" />}
                     <span>
                       {isImporting
                         ? '正在导入...'
-                        : mode === 'private'
-                          ? `导入个人收藏夹（${counts.privateSelected} 条）`
-                          : mode === 'public'
-                            ? `提交公共导航库（${counts.publicSelected} 条）`
-                            : `一键分流导入（私有 ${counts.privateSelected} / 公共 ${counts.publicSelected}）`}
+                        : publicConfirmArmed && counts.publicSelected > 0
+                          ? `确认提交公共库（${counts.publicSelected} 条）？再点一次确认`
+                          : mode === 'private'
+                            ? `导入个人收藏夹（${counts.privateSelected} 条）`
+                            : mode === 'public'
+                              ? `提交公共导航库（${counts.publicSelected} 条）`
+                              : `一键分流导入（私有 ${counts.privateSelected} / 公共 ${counts.publicSelected}）`}
                     </span>
                   </Button>
                 </div>
@@ -834,6 +901,7 @@ export function BookmarkImporter({
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-semibold text-foreground truncate max-w-[16rem]">{b.title}</span>
+                          {isSample && <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25 shrink-0">演示</span>}
                           <span className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border ${STATUS_META[b.status].className}`}>
                             {b.status === 'private' && <Lock className="w-2.5 h-2.5" aria-hidden="true" />}{STATUS_META[b.status].label}
                           </span>
@@ -854,7 +922,7 @@ export function BookmarkImporter({
                         onPointerDown={() => setExpandedCategoryRow(b.id)}
                         onFocus={() => setExpandedCategoryRow(b.id)}
                         onBlur={() => setExpandedCategoryRow((cur) => (cur === b.id ? null : cur))}
-                        onChange={(e) => { patchItem(b.id, { suggestedCategorySlug: e.target.value }); setExpandedCategoryRow(null) }}
+                        onChange={(e) => { changeCategory(b.id, e.target.value); setExpandedCategoryRow(null) }}
                         className="max-w-[11rem] bg-background border border-border/70 rounded-lg px-2 py-1 text-[11px] outline-none focus:ring-1 focus:ring-primary">
                         {rowCategoryOptions(b).map((opt) => <option key={opt.slug || '__unclassified__'} value={opt.slug}>{opt.label}</option>)}
                       </select>

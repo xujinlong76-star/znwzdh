@@ -27,7 +27,7 @@ import {
  * 恒为 0，而根页恰恰是新树的主导航层。
  *
  * 折叠用原生 `<details>`（无 JS，链接照样进 SSR HTML 被爬到）：215 个叶子平铺会把
- * 18 个一级分类挤出首屏；第一个分类默认展开，避免整页只剩一排标题。
+ * 19 个一级分类挤出首屏；第一个分类默认展开，避免整页只剩一排标题。
  * 顺序按权威树 `sort`，不按站点数降序——总览页每天换位置，用户找不到老入口。
  */
 
@@ -124,7 +124,7 @@ export default async function CategoryIndexPage() {
             </h1>
             <p className="text-sm text-muted-foreground">
               {counts
-                ? `共 ${groups.length} 个一级分类、${leafTotal} 个子分类收录了 ${MIN_SITES_FOR_CATEGORY_INDEX} 个以上站点。点一级分类进它的聚合页，点子分类看对应站点列表。`
+                ? `共 ${groups.length} 个一级分类、${leafTotal} 个子分类，每个子分类均收录 ${MIN_SITES_FOR_CATEGORY_INDEX} 个以上在架站点。点一级分类进它的聚合页，点子分类看对应站点列表。计数口径为在架站点：首页分类数字另含待修复站点，不足 ${MIN_SITES_FOR_CATEGORY_INDEX} 站的子分类暂不列出，其站点仍计入一级分类总数。`
                 : '分类数据暂时不可用，请稍后重试。'}
             </p>
             <nav aria-label="站内目录" className="flex flex-wrap items-center gap-3 text-xs pt-1">

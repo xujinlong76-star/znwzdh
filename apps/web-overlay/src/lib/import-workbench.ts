@@ -443,6 +443,25 @@ export interface StagingResult {
   dedupeUnavailable: boolean
 }
 
+/**
+ * 改绑分类后同步置信度（P1-⑪）。
+ *
+ * 走查实测：AI 批量归类与批量改绑只改 suggestedCategorySlug、不动 confidence，
+ * 已得分类的条目仍挂「待归类」徽标，与下拉已有分类自相矛盾。
+ * 规则：手动/批量改绑是用户亲自确认 → high；AI 建议未核实 → 换了分类置 low，
+ * 同一分类只确认、不降级；清回「暂不分类」→ none。
+ */
+export function confidenceAfterRebind(
+  current: Confidence,
+  prevSlug: string,
+  nextSlug: string,
+  source: 'manual' | 'ai',
+): Confidence {
+  if (!nextSlug) return 'none'
+  if (source === 'manual') return 'high'
+  return nextSlug === prevSlug ? current : 'low'
+}
+
 export function buildStagingItems(
   parsed: ParsedUniversalItem[],
   publicIndex: string[] | null,
@@ -489,7 +508,9 @@ export function buildStagingItems(
       privacyReason: privacy.reason || (duplicated ? '公共导航库已收录' : ''),
       publicLocked,
       toPrivate: mode !== 'public',
-      toPublic: mode !== 'private' && !publicLocked,
+      // P1-⑪ 投稿默认不勾选：旧默认全选会把 12 条示例虚构站一键投进公共库；
+      // 投稿须用户逐条勾选或点「全选可投稿」。
+      toPublic: false,
     })
   }
 
@@ -501,7 +522,9 @@ export function applyMode(items: StagingItem[], mode: ImportMode): StagingItem[]
   return items.map((item) => ({
     ...item,
     toPrivate: mode !== 'public',
-    toPublic: mode !== 'private' && !item.publicLocked,
+    // P1-⑪ 投稿默认不勾选：模式切换只关掉不合规的勾选（仅个人收藏模式 /
+    // 隐私锁定），绝不自动勾选；初始勾选由 buildStagingItems 置 false。
+    toPublic: mode === 'private' || item.publicLocked ? false : item.toPublic,
   }))
 }
 
@@ -524,8 +547,12 @@ const READY_CANDIDATES: Array<{ title: string; href: string; folder: string }> =
   { title: 'Meadow 独立开发者周刊', href: 'https://meadow-weekly.blog/', folder: '资讯媒体' },
 ]
 
+/**
+ * 隐私拦截示例（P1-⑪）：一律用虚构内网地址，绝不放真实后台/本地地址——
+ * 旧版把本地开发后台地址写进示例，等于在演示数据里暴露管理后台入口。
+ */
 const PRIVATE_CANDIDATES: Array<{ title: string; href: string; folder: string }> = [
-  { title: '本地开发后台', href: 'http://localhost:3000/admin', folder: '私有 · 内网' },
+  { title: '公司内网 OA', href: 'http://oa.internal/', folder: '私有 · 内网' },
   { title: '家庭 NAS 管理页', href: 'http://192.168.1.10:8080/', folder: '私有 · 内网' },
   { title: '团队文档（带访问令牌）', href: 'https://docs.google.com/document/d/demo?token=abc123', folder: '私有 · 文档' },
   { title: '路由器控制台', href: 'http://router.internal/dashboard', folder: '私有 · 内网' },

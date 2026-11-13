@@ -450,17 +450,6 @@ export const mcpEcosystemArsenal: SeedPluginDef = {
           ]
         },
         {
-          "url": "https://claude.ai/chats",
-          "title": "Claude.ai 深度助手",
-          "description": "具备强大 Reasoning 推理与上下文工程能力的旗舰对话工作台。",
-          "category": "对话助手",
-          "subCategory": "官方平台",
-          "tags": [
-            "Claude",
-            "对话"
-          ]
-        },
-        {
           "url": "https://chatgpt.com/gpts",
           "title": "ChatGPT GPTs 生态",
           "description": "OpenAI 的自定义 GPT 工具平台，支持 Function Calling 与外部 Actions。",

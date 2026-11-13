@@ -423,15 +423,7 @@ describe("深色下 0-RTT 开关（P0-5）", () => {
     ).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("0-RTT 开关轨道必须用 border-border-strong（不得回退 border-transparent）", () => {
-    const src = readFileSync(overlayPath("src/app/me/me-view.tsx"), "utf8");
-    expect(src).toContain('role="switch"');
-    expect(
-      src,
-      "开关轨道（h-6 w-11）边界需 border-border-strong（深色下 muted 填充仅 1.34:1）",
-    ).toContain("h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-border-strong");
-    expect(src, "开关轨道边界不得回退 border-transparent").not.toContain("border-transparent");
-  });
+  // [B 档退役] 0-RTT 开关轨道断言：B 档合并后 0-RTT 改为 aria-pressed 文字切换按钮（已开启/已关闭），不再是 role=switch，轨道对比度断言已无开关可适用；me-view.tsx 里的旧 switch 已删除。
 });
 
 // ============================================================

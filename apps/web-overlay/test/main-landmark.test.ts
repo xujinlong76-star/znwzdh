@@ -76,7 +76,8 @@ const LANDMARK_ELSEWHERE: Record<string, string> = {
   "src/app/me/page.tsx": "用户中心主体在 app/me/me-view.tsx（服务端壳只注入首屏概览）",
   "src/app/me/account/page.tsx": "账号设置主体在 app/me/account/account-view.tsx（服务端壳只注入首屏数据）",
   "src/app/me/plugins/page.tsx": "插件管理主体在 app/me/plugins/me-plugins-view.tsx（服务端壳只注入首屏数据）",
-  "src/app/me/settings/page.tsx": "个性偏好主体在 components/user-center/me-settings-view.tsx（服务端壳只注入首屏数据）",
+  "src/app/me/settings/page.tsx": "设置与偏好主体在 components/user-center/settings-preferences-view.tsx（服务端壳只注入首屏数据）",
+  "src/app/preferences/page.tsx": "画像偏好主体在 components/user-center/settings-preferences-view.tsx（与 /me/settings 共用合并视图，默认 Tab 为画像）",
   "src/app/me/sites/page.tsx": "我的站点主体在 components/user-center/custom-sites-view.tsx（服务端壳只做元数据与挂载）",
 };
 
@@ -94,7 +95,7 @@ const COMPONENTS_WITH_LANDMARK = [
   "src/app/me/me-view.tsx",
   "src/app/me/account/account-view.tsx",
   "src/app/me/plugins/me-plugins-view.tsx",
-  "src/components/user-center/me-settings-view.tsx",
+  "src/components/user-center/settings-preferences-view.tsx",
   // 我的站点：地标在客户端视图组件上（page.tsx 只是元数据 + 挂载壳）
   "src/components/user-center/custom-sites-view.tsx",
   // 分类 hub：第 1 页与 p/{n} 共用同一个服务端主体，地标在它身上

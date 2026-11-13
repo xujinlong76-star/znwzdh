@@ -66,8 +66,8 @@ describe('身份就绪：事件是唯一信号', () => {
 })
 
 describe('三个已交付能力在 UI 上可达（N3）', () => {
-  it('/me 概览展示最近操作，失败静默', () => {
-    const page = overlaySource('src/app/me/me-view.tsx')
+  it('/me/all 展示最近操作，失败静默', () => {
+    const page = overlaySource('src/app/me/all/all-view.tsx')
     expect(page).toContain('/api/me/activity?limit=10')
     expect(page).toContain('最近操作')
     // 辅助信息失败不弹错误条：只看取数块本身，不扫整个文件（页面其它位置有 setError）

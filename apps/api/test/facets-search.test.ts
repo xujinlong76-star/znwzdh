@@ -103,6 +103,28 @@ describe("GET /api/facets 分布", () => {
     expect(openSourceScoped).toBeLessThanOrEqual(openSourceAll);
     expect(openSourceScoped).toBe(1);
   });
+  it("查询词 q 只统计与查询词法匹配的站点（A2）", async () => {
+    // 走查：/search?q=AI 的「开源」分面显示全库 484 条，与结果总数对不上。
+    const res = await app.inject({ method: "GET", url: "/api/facets?q=" + encodeURIComponent("开源") });
+    expect(res.statusCode).toBe(200);
+    const pricing = res.json().facets.find((f: { key: string }) => f.key === "pricing");
+    expect(pricing.options.find((o: { value: string }) => o.value === "open_source").count).toBe(1);
+    expect(pricing.options.find((o: { value: string }) => o.value === "paid").count).toBe(0);
+
+    // q 与分类作用域叠加：同一交集
+    const scoped = await app.inject({ method: "GET", url: "/api/facets?q=" + encodeURIComponent("开源") + "&categoryId=" + encodeURIComponent(categoryId) });
+    expect(scoped.statusCode).toBe(200);
+    const scopedPricing = scoped.json().facets.find((f: { key: string }) => f.key === "pricing");
+    expect(scopedPricing.options.find((o: { value: string }) => o.value === "open_source").count).toBe(1);
+
+    // 查不到的词：全组归零而不是回落到全库数
+    const none = await app.inject({ method: "GET", url: "/api/facets?q=" + encodeURIComponent("不存在的词xyz") });
+    expect(none.statusCode).toBe(200);
+    const nonePricing = none.json().facets.find((f: { key: string }) => f.key === "pricing");
+    expect(nonePricing.options.find((o: { value: string }) => o.value === "open_source").count).toBe(0);
+    expect(nonePricing.options.find((o: { value: string }) => o.value === "paid").count).toBe(0);
+  });
+
 });
 
 describe("/api/search 分面筛选", () => {

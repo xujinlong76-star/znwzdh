@@ -79,14 +79,23 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     historyCookie === '0' ? false : historyCookie === '1' ? true : undefined
   const hasFilter = q || tag || category || Object.keys(facets).length > 0
 
+  // /api/facets 的作用域参数：查询词 + 标签 + 分类（A2：缺 q 时分面是全库数）
+  const facetParams = new URLSearchParams()
+  if (q) facetParams.set('q', q)
+  if (tag) facetParams.set('tag', tag)
+  if (category) facetParams.set('categoryId', category)
+  const facetQuery = facetParams.size > 0 ? `?${facetParams.toString()}` : ''
+
   const [{ result, failed, unavailable }, facetGroups, trending, categories] = await Promise.all([
     hasFilter
       ? loadSearchPage(q, page, tag, { category, facets, searchHistoryEnabled })
       : Promise.resolve({ result: null, failed: false, unavailable: [] }),
     // 分面分布按当前作用域统计：分类内只统计该分类，避免给出「点了一定空」的选项。
+    // A2：查询词/标签也一并传过去，分面计数取查询交集而非全库数（q=AI 时「开源」
+    // 曾显示全库 484 条，与结果总数对不上）。
     // 取数失败返回 null → 整块不渲染，不阻塞结果。
     hubGet<{ facets?: FacetGroup[] }>(
-      '/api/facets' + (category ? '?categoryId=' + encodeURIComponent(category) : ''),
+      '/api/facets' + facetQuery,
       60,
     ),
     // 零结果救援的「为你推荐」：与 /hot 页同一榜单（/api/rank/trending，60s 缓存）。

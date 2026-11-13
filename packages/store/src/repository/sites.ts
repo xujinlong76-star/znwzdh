@@ -1,6 +1,6 @@
 import type { Repository } from "../repository.ts";
 import { randomUUID } from "node:crypto";
-import { containsLike } from "../sql-like.ts";
+import { containsLike, prefixLike } from "../sql-like.ts";
 import {
   canonicalizeUrl,
   type Site,
@@ -1255,9 +1255,67 @@ async function resolveCategorySubtreeIds(repo: Repository, ref: string): Promise
   return [...new Set(ids)];
 }
 
+/**
+ * 单条查询词的词法匹配谓词（与 search.ts exact 通道 termBranches 同源）。
+ *
+ * 三路来源：标题/URL/描述包含、拼音（仅纯拉丁词，与 pinyinMatchable 同
+ * 规则：≤2 字符走前缀、≥3 字符走包含）、标签名/slug 包含；多词查询另加
+ * 各 token 分别命中的交叉分支（与 multiTokenBranch 对齐，token 层不含
+ * 拼音分支）。trigram MATCH 在此换成 LIKE：分面端不持有 FTS 子串索引名，
+ * 5k 量级全表 LIKE 足够快（/api/facets 另有 60s 缓存）。
+ * 返回的 SQL 引用 `s` 别名（sites），调用方 AND 进主查询。
+ */
+function lexicalMatchWhere(q: string): { sql: string; params: unknown[] } {
+  const lowered = q.toLowerCase();
+  const tokens = lowered
+    .split(/[\s,;|/]+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+
+  // 单个词的匹配：文本包含 OR 拼音 OR 标签
+  const termPredicate = (term: string): { sql: string; params: unknown[] } => {
+    const like = containsLike(term);
+    const parts = [
+      "lower(s.title) LIKE ? ESCAPE '!'", 
+      "lower(s.url) LIKE ? ESCAPE '!'", 
+      "lower(coalesce(s.description,'')) LIKE ? ESCAPE '!'", 
+    ];
+    const params: unknown[] = [like, like, like];
+    if (/^[a-z0-9]+$/.test(term)) {
+      // 与 search.ts termBranches 同规则：≤2 字符前缀、≥3 字符包含
+      const pattern = term.length <= 2 ? prefixLike(term) : containsLike(term);
+      parts.push("(s.pinyin_initials LIKE ? ESCAPE '!' OR s.pinyin_full LIKE ? ESCAPE '!')");
+      params.push(pattern, pattern);
+    }
+    parts.push(
+      "EXISTS (SELECT 1 FROM site_tags stq JOIN tags tq ON tq.id = stq.tag_id WHERE stq.site_id = s.id AND (lower(tq.name) LIKE ? ESCAPE '!' OR lower(tq.slug) LIKE ? ESCAPE '!'))",
+    );
+    params.push(like, like);
+    return { sql: `(${parts.join(" OR ")})`, params };
+  };
+
+  const whole = termPredicate(lowered);
+  if (tokens.length <= 1) return whole;
+
+  // 多词交叉：各 token 分别命中（文本或标签，不含拼音分支）
+  const tokenClauses: string[] = [];
+  const tokenParams: unknown[] = [];
+  for (const tok of tokens) {
+    const like = containsLike(tok);
+    tokenClauses.push(
+      `(lower(s.title) LIKE ? ESCAPE '!' OR lower(s.url) LIKE ? ESCAPE '!' OR lower(coalesce(s.description,'')) LIKE ? ESCAPE '!' OR EXISTS (SELECT 1 FROM site_tags stq JOIN tags tq ON tq.id = stq.tag_id WHERE stq.site_id = s.id AND (lower(tq.name) LIKE ? ESCAPE '!' OR lower(tq.slug) LIKE ? ESCAPE '!')))`,
+    );
+    tokenParams.push(like, like, like, like, like);
+  }
+  return {
+    sql: `(${whole.sql} OR (${tokenClauses.join(" AND ")}))`,
+    params: [...whole.params, ...tokenParams],
+  };
+}
+
 export async function listFacetsSummary(
   repo: Repository,
-  filter: { categoryId?: string; tag?: string } = {},
+  filter: { categoryId?: string; tag?: string; q?: string } = {},
 ): Promise<FacetGroupSummary[]> {
   const wheres = ["s.deleted_at IS NULL"];
   const params: unknown[] = [];
@@ -1294,6 +1352,16 @@ export async function listFacetsSummary(
       params.push(slug);
     }
     wheres.push(`(${conds.join(" OR ")})`);
+  }
+
+  // A2：查询词交集——分面计数只统计与当前查询词法匹配的站点。
+  // 否则 /search?q=AI 的「开源」分面显示全库 484 条，与结果总数对不上。
+  // 口径与 search.ts exact 通道对齐（见 lexicalMatchWhere）。
+  const queryText = (filter.q ?? "").trim();
+  if (queryText) {
+    const match = lexicalMatchWhere(queryText);
+    wheres.push(match.sql);
+    params.push(...match.params);
   }
 
   const sqlText = `

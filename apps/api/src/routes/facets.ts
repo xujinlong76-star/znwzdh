@@ -23,7 +23,11 @@ export const facetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       const categoryId = q.categoryId?.trim() || undefined;
       const tag = q.tag?.trim() || undefined;
 
-      const summary = await ctx.repo.listFacetsSummary({ categoryId, tag });
+      // A2：分面计数按查询词取交集（与 /search 页结果集对齐）；上限与
+      // 检索查询词一致（256），超长截断而非报错。
+      const queryText = q.q?.trim().slice(0, 256) || undefined;
+
+      const summary = await ctx.repo.listFacetsSummary({ categoryId, tag, q: queryText });
       return {
         ok: true,
         definitions: CONTROLLED_FACETS,

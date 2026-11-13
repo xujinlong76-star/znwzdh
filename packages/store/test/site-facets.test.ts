@@ -228,6 +228,72 @@ describe("Taxonomy Phase 2: 受控分面属性 (site_facets) 与正交检索", (
     const missing = await repo.listFacetsSummary({ categoryId: "no-such-category" });
     expect(missing.find((f) => f.key === "pricing")?.options.find((o) => o.value === "freemium")?.count).toBe(0);
   });
+  it("listFacetsSummary 接受查询词 q：分面计数只统计与查询词法匹配的站点（A2）", async () => {
+    // 走查：/search?q=AI 的「开源」分面显示全库 484 条，与结果总数对不上。
+    // 口径与检索 exact 通道对齐：标题/描述/标签包含 + 拼音 + 多词交叉。
+    const cat = await repo.createCategory({ title: "AI 分面交集" });
+    await repo.createSite({
+      url: "https://a2-ai-toolbox.example.com",
+      title: "AI 工具箱",
+      description: "AI 助手合集",
+      categoryId: cat.id,
+      facets: { pricing: ["open_source"] },
+    });
+    await repo.createSite({
+      url: "https://a2-ai-draw.example.com",
+      title: "AI 绘画",
+      description: "AI 生成图片",
+      categoryId: cat.id,
+      facets: { pricing: ["paid"] },
+    });
+    await repo.createSite({
+      url: "https://a2-weather.example.com",
+      title: "天气查询",
+      description: "实时天气预报",
+      categoryId: cat.id,
+      facets: { pricing: ["open_source"] },
+    });
+    await repo.createSite({
+      url: "https://a2-ai-helper.example.com",
+      title: "AI 助手",
+      description: "最好用的工具",
+      categoryId: cat.id,
+      facets: { pricing: ["free"] },
+    });
+    await repo.createSite({
+      url: "https://a2-aiqiyi.example.com",
+      title: "爱奇艺",
+      description: "在线视频",
+      categoryId: cat.id,
+      facets: { pricing: ["freemium"] },
+    });
+
+    const pricingOf = (summary: Awaited<ReturnType<typeof repo.listFacetsSummary>>, value: string) =>
+      summary.find((f) => f.key === "pricing")?.options.find((o) => o.value === value)?.count;
+
+    // 单词：只有标题/描述含「工具箱」的站被数进来（天气站不含查询词）
+    const byToolbox = await repo.listFacetsSummary({ q: "工具箱" });
+    expect(pricingOf(byToolbox, "open_source")).toBe(1);
+    expect(pricingOf(byToolbox, "paid")).toBe(0);
+    expect(pricingOf(byToolbox, "free")).toBe(0);
+    expect(pricingOf(byToolbox, "freemium")).toBe(0);
+
+    // 多词交叉：token 分别命中不同列也算（AI 助手标题含 AI、描述含工具；AI 工具箱描述含助手、标题含工具）
+    const multi = await repo.listFacetsSummary({ q: "助手 工具" });
+    expect(pricingOf(multi, "free")).toBe(1);
+    expect(pricingOf(multi, "open_source")).toBe(1); // A：描述含助手、标题含工具
+    expect(pricingOf(multi, "paid")).toBe(0);
+
+    // 拼音：拉丁首字母串命中中文标题（爱奇艺 aqy）
+    const byPinyin = await repo.listFacetsSummary({ q: "aqy" });
+    expect(pricingOf(byPinyin, "freemium")).toBe(1);
+    expect(pricingOf(byPinyin, "open_source")).toBe(0);
+
+    // 不带 q 时全库口径不变（本文件此前用例无 open_source，新增两站）
+    const all = await repo.listFacetsSummary();
+    expect(pricingOf(all, "open_source")).toBe(2);
+  });
+
 
   it("硬删除 purgeSite 级联物理清理 site_facets 关联记录", async () => {
     const cat = await repo.createCategory({ title: "临时测试" });

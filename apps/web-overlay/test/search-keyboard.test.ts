@@ -49,6 +49,10 @@ describe("搜索面板键盘导航", () => {
     expect(src).toContain("router.push(searchHref({ q: query }))");
     const board = overlaySource("src/app/category/[slug]/category-board.tsx");
     expect(board).toContain("enterGoesToSearchPage");
+    // A2 回归：首页顶栏搜索框曾是唯一漏网实例——没加开关时输 AI 回车
+    // 直接在新标签页打开 x.ai。顶栏是全站搜索框，同样必须走 /search?q=…。
+    const toolbar = overlaySource("src/components/navigation-toolbar.tsx");
+    expect(toolbar).toContain("enterGoesToSearchPage");
   });
 
   it("导航列表与 DOM 顺序一致：插件在前、站点命中在后", () => {

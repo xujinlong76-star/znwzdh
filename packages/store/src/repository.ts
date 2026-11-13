@@ -439,7 +439,7 @@ export class Repository {
     return sitesRepo.filterSiteIdsByFacets(this, facets);
   }
 
-  async listFacetsSummary(filter?: { categoryId?: string; tag?: string }): Promise<FacetGroupSummary[]> {
+  async listFacetsSummary(filter?: { categoryId?: string; tag?: string; q?: string }): Promise<FacetGroupSummary[]> {
     return sitesRepo.listFacetsSummary(this, filter);
   }
 

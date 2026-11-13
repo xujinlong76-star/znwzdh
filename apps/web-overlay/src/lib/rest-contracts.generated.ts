@@ -146,6 +146,7 @@ export interface SearchResponse {
   tookMs: number;
   offset?: number;
   hasMore?: boolean;
+  total?: number;
   fallback?: "filter" | "fuzzy";
   planner?: "early-exit";
   channelTimings?: {

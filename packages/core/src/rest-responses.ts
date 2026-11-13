@@ -180,6 +180,8 @@ export const SearchResponse = z.looseObject({
   tookMs: z.number(),
   offset: z.number().int().optional(),
   hasMore: z.boolean().optional(),
+  /** 词法匹配总数（见 SearchResult.total；缺席时前端回落旧文案） */
+  total: z.number().int().nonnegative().optional(),
   fallback: z.enum(["filter", "fuzzy"]).optional(),
   planner: z.literal("early-exit").optional(),
   channelTimings: z

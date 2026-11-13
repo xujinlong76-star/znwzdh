@@ -13,6 +13,12 @@
  *
  * 二、拉丁查询的 fuzzy「包含」放宽对首字母串要设**长度门槛**（3 字母）：
  * 2 字母模式（`tz`）于是跨过词界乱撞，而 `tqw` 这类「命中落在中段」的查询仍要能召回。
+ *
+ * 三、拉丁查询的拼音命中不得是**标题本身的拉丁回声**（P1-⑨）：
+ * 拉丁标题的 pinyin_initials 就是小写标题，`ai` 前缀于是命中 AIGA /
+ * Airbnb / Airtable 等英文子串——这些不是拼音命中。标题首字符为拉丁
+ * 字母、且标题的纯拉丁字母数字形以查询开头时，从拼音通道里丢掉该行；
+ * 中文开头的标题（「爱彼迎 Airbnb」）不受影响。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDb, type Db } from "../src/driver.ts";
@@ -39,6 +45,11 @@ beforeAll(async () => {
     ["translator", "翻译助手"],
     // 纯中文标题：拼音通道存在的正牌理由（用户用首字母打它）
     ["script", "启动脚本"],
+    // P1-⑨ 拉丁回声回归：标题里的 "AI" 是英文子串，不是拼音
+    ["aiga", "AIGA"],
+    ["airbnb", "Airbnb Design"],
+    // 中文开头的标题不受拉丁回声过滤影响（对照组）
+    ["aibiying", "爱彼迎 Airbnb"],
   ];
   for (const [key, title] of seeds) {
     const site = await repo.createSite({
@@ -70,7 +81,7 @@ async function titles(q: string): Promise<string[]> {
   );
 }
 
-describe("拼音通道：中文查询不参与、拉丁查询的包含放宽带长度门槛", () => {
+describe("拼音通道：中文查询不参与、拉丁查询的包含放宽带长度门槛、拉丁回声要过滤", () => {
   it("前提：拉丁标题的 pinyin_initials 就是小写标题本身（放宽口径依赖这一事实）", async () => {
     const rows = await repo.raw<{ title: string; pi: string }>(
       "SELECT title, pinyin_initials AS pi FROM sites WHERE deleted_at IS NULL",
@@ -115,5 +126,24 @@ describe("拼音通道：中文查询不参与、拉丁查询的包含放宽带�
     // 这条才是拼音通道存在的理由——用户首字母打字，标题里一个拉丁字母都没有
     const hits = await titles("qdjb");
     expect(hits).toContain("启动脚本");
+  });
+
+  it("拉丁标题的英文子串不是拼音命中：q=AI 时 AIGA / Airbnb Design 不带 pinyin 贡献", async () => {
+    // 拉丁标题的 pinyin_initials 就是小写标题本身，"ai" 前缀于是命中所有
+    // 以 ai 开头的拉丁标题——这些是英文子串，不是拼音，通道 chip 也不该打
+    const result = await engine().search({ q: "AI", limit: 10, disablePersonal: true, disableSemantic: true });
+    const byTitle = new Map(result.hits.map((h) => [titleById.get(h.siteId) ?? h.siteId, h]));
+    for (const title of ["AIGA", "Airbnb Design"]) {
+      const hit = byTitle.get(title);
+      expect(hit, `${title} 应被 exact 通道召回`).toBeDefined();
+      expect(Object.keys(hit!.contributions ?? {})).not.toContain("pinyin");
+    }
+  });
+
+  it("中文开头的标题不受拉丁回声过滤影响：q=AI 时「爱彼迎 Airbnb」保留 pinyin 贡献", async () => {
+    const result = await engine().search({ q: "AI", limit: 10, disablePersonal: true, disableSemantic: true });
+    const hit = result.hits.find((h) => titleById.get(h.siteId) === "爱彼迎 Airbnb");
+    expect(hit, "爱彼迎 Airbnb 应被召回").toBeDefined();
+    expect(Object.keys(hit!.contributions ?? {})).toContain("pinyin");
   });
 });

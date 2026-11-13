@@ -544,6 +544,7 @@ export class SearchEngine {
         tookMs: Date.now() - started,
         offset,
         hasMore: browse.hasMore,
+        total: browse.total,
         ...(hasInferredFacets ? { inferredFacets: parsedIntent.inferredFacets } : {}),
         ...(parsedIntent.inferredTag ? { inferredTag: parsedIntent.inferredTag } : {}),
         ...(parsedIntent.inferredCategory ? { inferredCategory: parsedIntent.inferredCategory } : {}),
@@ -584,6 +585,11 @@ export class SearchEngine {
     let relaxedFacets: Record<string, string[]> | undefined;
     // 过滤集合按「一次 search」缓存，四个通道共用 —— 见 FilterCache 注释
     const filterCache: FilterCache = {};
+    // 总条数（total）的口径锚点：最终实际跑出的那次召回条件。
+    // filter 放宽成功 → 用放宽后的 opt；fuzzy 放宽成功 → fuzzy=true；
+    // 其它情况就是首次的 effectiveOpt + 非 fuzzy。
+    let finalOpt = effectiveOpt;
+    let finalFuzzy = false;
     let { candidates, timings } = await this.runChannels(
       effectiveQuery,
       effectiveOpt,
@@ -597,9 +603,10 @@ export class SearchEngine {
     // ---- 零结果兜底（两级放宽） ----
     // 第 1 级：原查询带类目/标签/分面正向过滤 → 先怀疑是过滤器太窄，去掉正向过滤重试（负向排除关键词仍坚决保留）
     if (candidates.length === 0 && hasFilter) {
+      const widenedOpt: SearchQuery = { ...effectiveOpt, categoryId: undefined, tag: undefined, tags: undefined, facets: undefined };
       const widened = await this.runChannels(
         effectiveQuery,
-        { ...effectiveOpt, categoryId: undefined, tag: undefined, tags: undefined, facets: undefined },
+        widenedOpt,
         false,
         expandedTerms,
         filterCache,
@@ -610,6 +617,7 @@ export class SearchEngine {
         candidates = widenedKept;
         timings = widened.timings;
         fallback = "filter";
+        finalOpt = widenedOpt;
         // 记录被丢弃的分面：前端要能点名说清是哪个条件被放宽（A3 静默放宽修复）
         if (effectiveOpt.facets && Object.keys(effectiveOpt.facets).length > 0) {
           relaxedFacets = effectiveOpt.facets;
@@ -624,6 +632,7 @@ export class SearchEngine {
         candidates = widenedKept;
         timings = widened.timings;
         fallback = "fuzzy";
+        finalFuzzy = true;
       }
     }
     // 字面回落：结果来自「丢掉推断过滤」，如实按筛选放宽上报（前端据此提示）
@@ -695,6 +704,20 @@ export class SearchEngine {
 
     const hits: SearchHit[] = fuse(candidates, weights, pool);
 
+    // 总条数：词法匹配总数（与最终召回同口径），不是融合池大小。
+    // 融合池按页放大、每通道各封顶，拿它当 total 会随翻页变化且远小于
+    // 真实匹配数（q=AI 时词法候选 592，池子只有约 200）。
+    // mode=semantic 时展示的只是语义近邻，词法总数与之无关，不报。
+    let total: number | undefined;
+    if (!wantSemanticOnly) {
+      try {
+        total = await this.countLexicalMatches(effectiveQuery, finalOpt, finalFuzzy, expandedTerms, filterCache);
+      } catch {
+        // 计数失败不拖垮整页：total 缺席时前端回落旧文案。
+        total = undefined;
+      }
+    }
+
     const used = new Set(candidates.map((c) => c.channel));
     // 兼容旧调用方（getLastTimings）；请求内请优先读 result.channelTimings ——
     // 实例字段在并发下会被其它请求覆盖，只有返回值是本请求自己的。
@@ -706,6 +729,7 @@ export class SearchEngine {
       tookMs: Date.now() - started,
       offset,
       hasMore: offset + limit < hits.length,
+      ...(total !== undefined ? { total } : {}),
       ...(fallback ? { fallback } : {}),
       ...(relaxedFacets ? { relaxedFacets } : {}),
       ...(timings.skippedSemantic && !effectiveOpt.disableSemantic ? { planner: "early-exit" as const } : {}),
@@ -791,8 +815,11 @@ export class SearchEngine {
   /**
    * 通道 1：子串精确匹配（支持站点标签、多词交叉检索与同义词扩展）。
    *
-   * 排序分档（粗到细，见下方 ORDER BY）：标题精确 > 标题包含 > **标签精确** >
-   * 标签包含 > 标题首词 > 其它。加中间两档的原因：此前只有标题参与分档，
+   * 排序分档（粗到细，见下方 ORDER BY）：标题精确 > **标题整词** > 标题包含 >
+   * 标签精确 > 标签包含 > 标题首词 > 其它。整词档在精确与包含之间：
+   * 「Notion AI」标题里 "AI" 是独立词，应排在「Airbnb」（只是包含 "ai"
+   * 子串）之前；此前两者同落「标题包含」档、再按热度排，于是高热度的
+   * 子串站会压过真相关的整词站。加中间两档的原因：此前只有标题参与分档，
    * 标签与描述同落最后一档、再按 trend_score 排，于是「热门但不相关」的站会
    * 压过「标签就是这个词」的站——实测搜「代理」时 OpenHands（tag=开发代理）
    * 排在 Nginx（tag=代理）之前、搜「k8s」时 containerd 压过 Knative（tag=k8s）。
@@ -800,13 +827,7 @@ export class SearchEngine {
    */
   private async channelExact(q: string, opt: SearchQuery, fuzzy = false, extraTerms: string[] = [], cache?: FilterCache, limit = this.perChannel): Promise<SearchCandidate[]> {
     const lowered = q.toLowerCase();
-    const tokens = q.split(/[\s,;|/]+/).map((t) => t.trim().toLowerCase()).filter(Boolean);
-    const terms: string[] = [lowered, ...extraTerms.map((t) => t.toLowerCase())];
-    if (fuzzy) {
-      const parts = tokens.filter((t) => t.length >= 2);
-      if (parts.length > 1) terms.push(...parts);
-    }
-    const uniqueTerms = [...new Set(terms.filter(Boolean))];
+    const { terms: uniqueTerms, tokens } = this.exactSearchTerms(q, fuzzy, extraTerms);
     if (uniqueTerms.length === 0) return [];
 
     // 每个匹配来源独立成一个 SELECT 分支，再 UNION 成候选 id 集。
@@ -822,6 +843,8 @@ export class SearchEngine {
     const pre = await this.buildPreFilterClauses(opt, cache);
     if (pre.empty) return [];
     const extraWhere = pre.wheres.length > 0 ? " AND " + pre.wheres.join(" AND ") : "";
+    // 整词桶的 SQL 片段（参数随主查询一起绑定）
+    const wholeWord = this.wholeWordTitleSql(lowered);
 
     const rows = await this.rawRows(
       `SELECT id, url, title, description, category_id AS categoryid,
@@ -833,19 +856,21 @@ export class SearchEngine {
           ${extraWhere}
         ORDER BY
           CASE WHEN lower(title) = ? THEN 0
-               WHEN lower(title) LIKE ? ESCAPE '!' THEN 1
+               WHEN ${wholeWord.sql} THEN 1
+               WHEN lower(title) LIKE ? ESCAPE '!' THEN 2
                WHEN EXISTS (SELECT 1 FROM site_tags st JOIN tags t ON t.id = st.tag_id
-                             WHERE st.site_id = sites.id AND (lower(t.name) = ? OR t.slug = ?)) THEN 2
+                             WHERE st.site_id = sites.id AND (lower(t.name) = ? OR t.slug = ?)) THEN 3
                WHEN EXISTS (SELECT 1 FROM site_tags st JOIN tags t ON t.id = st.tag_id
-                             WHERE st.site_id = sites.id AND (lower(t.name) LIKE ? ESCAPE '!' OR lower(t.slug) LIKE ? ESCAPE '!')) THEN 3
-               WHEN lower(title) LIKE ? ESCAPE '!' THEN 4
-               ELSE 5 END,
+                             WHERE st.site_id = sites.id AND (lower(t.name) LIKE ? ESCAPE '!' OR lower(t.slug) LIKE ? ESCAPE '!')) THEN 4
+               WHEN lower(title) LIKE ? ESCAPE '!' THEN 5
+               ELSE 6 END,
           weight DESC, trend_score DESC, sort ASC, id ASC
         LIMIT ?`,
       [
         ...branches.flatMap((b) => b.params),
         ...pre.params,
         lowered,
+        ...wholeWord.params,
         containsLike(lowered),
         lowered,
         lowered,
@@ -857,6 +882,73 @@ export class SearchEngine {
     );
     const filtered = await this.postFilter(rows, opt, cache);
     return filtered.map((r, i) => ({ siteId: r.id, channel: "exact" as const, rank: i + 1 }));
+  }
+
+  /**
+   * 精确通道的查询词表（与 countLexicalMatches 共用同一口径）：
+   * 整句小写 + 同义词扩展词；fuzzy 放宽时再加 ≥2 字的分词。
+   */
+  private exactSearchTerms(q: string, fuzzy: boolean, extraTerms: string[]): { terms: string[]; tokens: string[] } {
+    const lowered = q.toLowerCase();
+    const tokens = q.split(/[\s,;|/]+/).map((t) => t.trim().toLowerCase()).filter(Boolean);
+    const terms: string[] = [lowered, ...extraTerms.map((t) => t.toLowerCase())];
+    if (fuzzy) {
+      const parts = tokens.filter((t) => t.length >= 2);
+      if (parts.length > 1) terms.push(...parts);
+    }
+    return { terms: [...new Set(terms.filter(Boolean))], tokens };
+  }
+
+  /**
+   * 标题整词匹配（whole-word）：查询词在标题里作为独立词出现，
+   * 而不是别的词的子串（如 "ai" 之于 "Airbnb" / "AIGA"）。
+   *
+   * 实现：把常见分隔符统一替换成空格、两端补空格后 LIKE '% 词 %'。
+   * 分隔符集与实测口径一致（真库 155 个含 "ai" 的标题里，67 个是
+   * 空格/标点分隔的整词，88 个是拉丁字母紧邻的假命中，0 个是汉字紧邻）。
+   * 双空格标题等边角会落到「标题包含」档——只是不被优先，不是错排。
+   * REPLACE / || / LIKE 均为 SQLite 与 PG 通用写法。
+   */
+  private wholeWordTitleSql(term: string): { sql: string; params: unknown[] } {
+    const separators = [".", "-", "/", "(", ")", ":", "：", "·", "，", "、", "。", '"', "「", "」", "【", "】", "[", "]", "|", "—"];
+    let expr = "lower(title)";
+    for (const sep of separators) expr = `replace(${expr}, '${sep}', ' ')`;
+    // 查询词本身也按同一规则归一（分隔符→空格、空白折叠），否则
+    // "ai-driven" 这类带分隔符的查询词永远匹配不到归一后的标题。
+    const normTerm = term.replace(/[.\-\/():：·，、。"「」【】\[\]|—]/g, " ").replace(/\s+/g, " ").trim();
+    return {
+      sql: `(' ' || ${expr} || ' ') LIKE ? ESCAPE '!'`,
+      params: [`% ${escapeLike(normTerm)} %`],
+    };
+  }
+
+  /**
+   * 词法匹配总数（供结果页「共 X 条」，见 SearchResult.total）。
+   *
+   * 口径与 channelExact 的召回完全一致：同一批 termBranches（含多词
+   * 交叉分支）UNION + 同一套前过滤，只是不取行、只 COUNT。语义通道
+   * 不计入——向量近邻没有可复核的匹配定义，计入会虚增。
+   * 性能：与 exact 通道同一量级的一次查询（UNION 本就要跑一次），
+   * 不做全库词法扫描之外的事。
+   */
+  private async countLexicalMatches(q: string, opt: SearchQuery, fuzzy: boolean, extraTerms: string[], cache?: FilterCache): Promise<number> {
+    const { terms, tokens } = this.exactSearchTerms(q, fuzzy, extraTerms);
+    if (terms.length === 0) return 0;
+    const trigram = this.trigramTable();
+    const branches = terms.flatMap((term) => this.termBranches(term, trigram));
+    const multi = !fuzzy && tokens.length > 1 ? this.multiTokenBranch(tokens, trigram) : null;
+    if (multi) branches.push(multi);
+    const pre = await this.buildPreFilterClauses(opt, cache);
+    if (pre.empty) return 0;
+    const extraWhere = pre.wheres.length > 0 ? " AND " + pre.wheres.join(" AND ") : "";
+    const rows = await this.rawRows(
+      `SELECT COUNT(DISTINCT id) AS n FROM sites
+        WHERE enabled = ${this.enabled} AND deleted_at IS NULL
+          AND id IN (${branches.map((b) => b.sql).join(" UNION ")})
+          ${extraWhere}`,
+      [...branches.flatMap((b) => b.params), ...pre.params],
+    );
+    return Number((rows[0] as unknown as { n?: unknown } | undefined)?.n ?? 0);
   }
 
   /** 构造前过滤 SQL 谓词下推（Pre-filtering Pushdown），从根源杜绝后过滤截断与漏召回 */
@@ -1079,7 +1171,23 @@ export class SearchEngine {
       [pattern, initialPattern, ...pre.params, initials, full, initialPattern, limit],
     );
     const filtered = await this.postFilter(rows, opt, cache);
-    return filtered.map((r, i) => ({ siteId: r.id, channel: "pinyin" as const, rank: i + 1 }));
+    // 拉丁回声过滤：拉丁标题的 pinyin_initials 就是小写标题本身
+    // （实测 Hetzner→`hetzner`、Forest 专注森林→`forestzzsl`），于是 "ai"
+    // 前缀命中所有以 ai 开头的拉丁标题（AIGA / Airbnb / Airtable / Aider…）——
+    // 这些是英文子串，不是拼音命中。标题首字符为拉丁字母、且标题的纯拉丁
+    // 字母数字形以查询的 full 或 initials 开头（前缀模式；fuzzy 用包含）时，
+    // 从拼音通道里丢掉该行；中文开头的标题（如「爱彼迎 Airbnb」）不受影响。
+    // qdjb→启动脚本、tqw→回头球网站这两条正牌拼音命中都是中文标题，不受影响。
+    const isLatinEcho = (title: string): boolean => {
+      const t = (title ?? "").trim();
+      if (!/^[a-z0-9]/i.test(t)) return false;
+      const latin = t.toLowerCase().replace(/[^a-z0-9]/g, "");
+      return fuzzy
+        ? latin.includes(full) || latin.includes(initials)
+        : latin.startsWith(full) || latin.startsWith(initials);
+    };
+    const kept = filtered.filter((r) => !isLatinEcho(r.title ?? ""));
+    return kept.map((r, i) => ({ siteId: r.id, channel: "pinyin" as const, rank: i + 1 }));
   }
 
   /** 通道 4：语义向量 */
@@ -1174,7 +1282,7 @@ export class SearchEngine {
   }
 
   /** 浏览模式：多取 1 条用于判断 hasMore（避免 COUNT 往返） */
-  private async browse(q: SearchQuery, limit: number, offset: number): Promise<{ hits: SearchHit[]; hasMore: boolean }> {
+  private async browse(q: SearchQuery, limit: number, offset: number): Promise<{ hits: SearchHit[]; hasMore: boolean; total: number }> {
     // 浏览排序：编辑精选(featured) > 热度(trend_score) > 手工序(sort) > id 决胜。
     // trend_score 由 recompute_rank 任务写入；为 0 时自然退化为旧行为，
     // 因此这次排序升级对存量数据零影响。
@@ -1201,7 +1309,7 @@ export class SearchEngine {
         wheres.push(`category_id IN (${[...ids].map(() => "?").join(",")})`);
         params.push(...ids);
       } else {
-        return { hits: [], hasMore: false };
+        return { hits: [], hasMore: false, total: 0 };
       }
     }
 
@@ -1219,7 +1327,7 @@ export class SearchEngine {
           params.push(...ids);
         }
       } else {
-        return { hits: [], hasMore: false };
+        return { hits: [], hasMore: false, total: 0 };
       }
     }
 
@@ -1230,7 +1338,7 @@ export class SearchEngine {
         wheres.push('id IN (' + [...ids].map(() => "?").join(",") + ')');
         params.push(...ids);
       } else {
-        return { hits: [], hasMore: false };
+        return { hits: [], hasMore: false, total: 0 };
       }
     }
 
@@ -1240,9 +1348,16 @@ export class SearchEngine {
         wheres.push(`id IN (${[...ids].map(() => "?").join(",")})`);
         params.push(...ids);
       } else {
-        return { hits: [], hasMore: false };
+        return { hits: [], hasMore: false, total: 0 };
       }
     }
+
+    // 总条数：与本页同一套 where 口径（浏览模式无查询词，计数就是过滤后的全集）。
+    const totalRows = await this.rawRows(
+      `SELECT COUNT(*) AS n FROM sites WHERE ${wheres.join(" AND ")}`,
+      params,
+    );
+    const total = Number((totalRows[0] as unknown as { n?: unknown } | undefined)?.n ?? 0);
 
     // 多取 1 条 = hasMore 探针；browse 是排行榜而非 RRF，offset 直接下推 SQL
     params.push(limit + 1, offset);
@@ -1255,7 +1370,7 @@ export class SearchEngine {
     );
     const hasMore = rows.length > limit;
     const page = hasMore ? rows.slice(0, limit) : rows;
-    return { hits: page.map((r) => ({ siteId: r.id, score: 1, contributions: {} })), hasMore };
+    return { hits: page.map((r) => ({ siteId: r.id, score: 1, contributions: {} })), hasMore, total };
   }
 
   private async loadPersonalizable(ids: string[]): Promise<Map<string, PersonalizableSite>> {

@@ -150,6 +150,8 @@ export interface HubSearchHit {
  *
  * 分页语义：offset = 本次分页偏移（0 = 第一页）；hasMore = 召回池内还有余量
  * （不是全库总数），据它渲染「加载更多」。fallback 只在零结果放宽时出现。
+ * total = 词法匹配总数（中枢 SearchResult.total），结果页据它写「共 X 条」；
+ * 缺席时回落旧文案。
  */
 export interface HubSearchResult
   extends Pick<
@@ -159,6 +161,7 @@ export interface HubSearchResult
     | 'tookMs'
     | 'offset'
     | 'hasMore'
+    | 'total'
     | 'fallback'
     | 'suggestions'
     | 'popular'

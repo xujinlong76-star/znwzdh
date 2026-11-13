@@ -86,9 +86,9 @@ describe('订阅源同步台账：服务端报了，客户端与界面都得接�
     expect(new RegExp(`\\b${field}:`).test(block)).toBe(true)
   })
 
-  it('界面把每一个非零去向都渲染出来，而不是只报导入数', () => {
+  it('界面把每一个非零去向都渲染出来，包括远端版本升级 updatedCount', () => {
     const handler = modal.slice(modal.indexOf('const handleSync'))
-    for (const field of ['skippedDuplicate', 'rejectedInvalid', 'failedWrite', 'truncated', 'importCap', 'processedCount']) {
+    for (const field of ['updatedCount', 'skippedDuplicate', 'rejectedInvalid', 'failedWrite', 'truncated', 'importCap', 'processedCount']) {
       expect(new RegExp(`res\\.${field}\\b`).test(handler)).toBe(true)
     }
     // 上限截断的尾巴要给出「还剩多少条没处理」和「请再次同步」，不能只说 truncated=true
@@ -101,15 +101,15 @@ describe('订阅源同步台账：服务端报了，客户端与界面都得接�
     expect(handler).toMatch(/res\.rejectedInvalid > 0 \|\| res\.failedWrite > 0 \|\| res\.truncated/)
   })
 
-  it('不再声称会「更新」已存在的插件（这条路径根本不存在）', () => {
-    expect(codeOnly(modal)).not.toContain('导入/更新')
-    // 已存在同名只是跳过：市场里的旧条目内容不会被本源覆盖
+  it('支持同源版本递增更新（updateTapPlugin）且禁止无条件覆盖', () => {
+    expect(route).toContain('updateTapPlugin')
+    expect(route).toContain('updatedCount += 1')
     expect(route).toContain('skippedDuplicate += 1')
     expect(route).not.toContain('updatePlugin(manifest')
   })
 
-  it('徽标的 N 是「本源在市场里可见的条数」，不是抓到的条数', () => {
-    expect(route).toContain('targetTap.pluginCount = importedCount + skippedDuplicate')
+  it('徽标的 N 是「本源在市场里可见的条数」，包含新增、更新与未变同名数', () => {
+    expect(route).toContain('targetTap.pluginCount = importedCount + updatedCount + skippedDuplicate')
     expect(route).not.toContain('targetTap.pluginCount = fetchedCount')
     expect(modal).toContain('市场内 {tap.pluginCount ?? 0} 个插件')
   })

@@ -58,18 +58,44 @@ export const pluginRoutesPart2: FastifyPluginAsync<{ ctx: AppContext }> = async 
         [identity]
       );
 
-      const items = rows.map((r: any) => ({
-        id: String(r.id),
-        slug: String(r.slug),
-        kind: String(r.kind),
-        name: String(r.name),
-        description: String(r.description),
-        icon: r.icon,
-        version: String(r.version),
-        installedVersion: String(r.installed_version),
-        installedAt: Number(r.installed_at),
-        source: String(r.source),
-      }));
+      const items = rows.map((r: any) => {
+        let parsedManifest: PluginManifest | null = null;
+        try {
+          parsedManifest = typeof r.manifest === "string" ? JSON.parse(r.manifest) : r.manifest;
+        } catch {
+          parsedManifest = null;
+        }
+        let parsedTags: string[] = [];
+        try {
+          const rawTags = typeof r.tags === "string" ? JSON.parse(r.tags) : r.tags;
+          if (Array.isArray(rawTags)) parsedTags = rawTags.map(String);
+        } catch {
+          parsedTags = [];
+        }
+        const kind = String(r.kind);
+        const latestVersion = String(r.version);
+        const installedVersion = String(r.installed_version);
+        return {
+          id: String(r.id),
+          slug: String(r.slug),
+          kind,
+          name: String(r.name),
+          description: String(r.description ?? ""),
+          icon: r.icon,
+          author: r.author ?? null,
+          tags: parsedTags,
+          version: latestVersion,
+          latestVersion,
+          installedVersion,
+          hasUpdate: comparePluginVersions(latestVersion, installedVersion) > 0,
+          installedAt: Number(r.installed_at),
+          source: String(r.source ?? ""),
+          summary: parsedManifest ? summarizePluginManifest(parsedManifest) : undefined,
+          ...(parsedManifest && (kind === "theme" || kind === "search-pack")
+            ? { manifest: parsedManifest }
+            : {}),
+        };
+      });
 
       return { items, total: items.length };
     }
@@ -82,11 +108,46 @@ export const pluginRoutesPart2: FastifyPluginAsync<{ ctx: AppContext }> = async 
     "/api/plugins/validate",
     { config: { scope: "public", rateLimit: { max: 20, timeWindow: "1 hour" } } },
     async (req, reply) => {
-      const body = req.body as { manifest?: unknown } | unknown;
-      const manifestInput =
-        typeof body === "object" && body !== null && "manifest" in body
-          ? (body as { manifest: unknown }).manifest
-          : body;
+      const body = req.body as { manifest?: unknown; url?: unknown } | unknown;
+      let manifestInput: unknown;
+      let rawJson: string | undefined;
+
+      if (typeof body === "object" && body !== null && "url" in body && typeof (body as { url?: unknown }).url === "string") {
+        const targetUrl = ((body as { url: string }).url ?? "").trim();
+        let parsedUrl: URL;
+        try {
+          parsedUrl = new URL(targetUrl);
+        } catch {
+          reply.code(400);
+          return { ok: false, error: "请输入合法的 HTTPS 或 HTTP 地址", errors: ["URL 格式不合法"] };
+        }
+        if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+          reply.code(400);
+          return { ok: false, error: "仅支持 http:// 或 https:// 协议的清单地址", errors: ["仅支持 HTTP(S)"] };
+        }
+        try {
+          const remote = await guardedFetch(targetUrl, {
+            timeoutMs: 8000,
+            maxBytes: 512 * 1024,
+            maxRedirects: 3,
+          });
+          if (remote.status < 200 || remote.status >= 400) {
+            reply.code(400);
+            return { ok: false, error: `远端返回 HTTP ${remote.status}`, errors: [`HTTP ${remote.status}`] };
+          }
+          manifestInput = JSON.parse(remote.body);
+          rawJson = JSON.stringify(manifestInput, null, 2);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          reply.code(400);
+          return { ok: false, error: `拉取或解析远端清单失败：${msg}`, errors: [msg] };
+        }
+      } else {
+        manifestInput =
+          typeof body === "object" && body !== null && "manifest" in body
+            ? (body as { manifest: unknown }).manifest
+            : body;
+      }
 
       const validated = validatePluginManifestWithCatalog(manifestInput);
       if (!validated.ok) {
@@ -103,6 +164,8 @@ export const pluginRoutesPart2: FastifyPluginAsync<{ ctx: AppContext }> = async 
         ok: true,
         manifest: validated.manifest,
         summary,
+        warnings: validated.warnings,
+        ...(rawJson ? { rawJson } : {}),
       };
     }
   );
@@ -244,13 +307,18 @@ export const pluginRoutesPart2: FastifyPluginAsync<{ ctx: AppContext }> = async 
         comparePluginVersions(plugin.version, installRecord.version) > 0
       );
 
-      const reviewStats = await ctx.repo.getPluginReviewStats(plugin.id);
-      const myReview = identity ? await ctx.repo.getUserPluginReview(plugin.id, identity) : null;
-      const bundleItems = plugin.kind === "bundle" ? await ctx.repo.getPluginBundleMembers(plugin) : undefined;
+      const isAdmin = isAdminScope(ctx, req as never);
+      const [reviewStats, myReview, bundleItems, remixes, parentPlugin] = await Promise.all([
+        ctx.repo.getPluginReviewStats(plugin.id),
+        identity ? ctx.repo.getUserPluginReview(plugin.id, identity) : Promise.resolve(null),
+        plugin.kind === "bundle" ? ctx.repo.getPluginBundleMembers(plugin) : Promise.resolve(undefined),
+        ctx.repo.listPluginRemixes(plugin.slug, 12),
+        plugin.forkedFromSlug ? ctx.repo.getPluginBySlug(plugin.forkedFromSlug) : Promise.resolve(null),
+      ]);
 
       return {
         plugin: {
-          ...publicPlugin(plugin, { ownerView: isOwner }),
+          ...publicPlugin(plugin, { ownerView: isOwner || isAdmin }),
           installed: isInstalled,
           starred: isStarred,
           installedVersion: isInstalled ? installRecord?.version : null,
@@ -267,6 +335,21 @@ export const pluginRoutesPart2: FastifyPluginAsync<{ ctx: AppContext }> = async 
               }
             : {}),
         },
+        forkedFromPlugin:
+          parentPlugin && parentPlugin.status === "published"
+            ? {
+                slug: parentPlugin.slug,
+                name: parentPlugin.name,
+                kind: parentPlugin.kind,
+                version: parentPlugin.version,
+                author: parentPlugin.author,
+                icon: parentPlugin.icon,
+              }
+            : null,
+        remixes: remixes.map((r) => ({
+          ...publicPlugin(r),
+          summary: summarizePluginManifest(r.manifest),
+        })),
         summary: summarizePluginManifest(plugin.manifest),
       };
     }
@@ -334,7 +417,8 @@ export const pluginRoutesPart2: FastifyPluginAsync<{ ctx: AppContext }> = async 
       }
       const q = req.query as Record<string, string | undefined>;
       const limit = q.limit ? parseInt(q.limit, 10) || 6 : 6;
-      return await similarPlugins(ctx, slug, limit);
+      const allowFallback = q.fallback === "1" || q.fallback === "true";
+      return await similarPlugins(ctx, slug, limit, { allowFallback });
     }
   );
 

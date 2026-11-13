@@ -54,24 +54,45 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const q = req.query as Record<string, string | undefined>;
       const kind = q.kind?.trim();
       const search = q.q?.trim();
+      const tag = q.tag?.trim() || undefined;
       const sort = q.sort?.trim() || "new";
       const limit = q.limit ? Math.min(100, Math.max(1, parseInt(q.limit, 10) || 24)) : 24;
       const offset = q.offset ? Math.max(0, parseInt(q.offset, 10) || 0) : 0;
       const featured = q.featured === "true" ? true : q.featured === "false" ? false : undefined;
       const ownerKey = (q.ownerKey ?? q.author)?.trim() || undefined;
+      const filterStarred = q.starred === "true" || q.starred === "1";
+      const filterInstalled = q.installed === "true" || q.installed === "1";
+      const includeManifest = q.manifest === "1" || q.manifest === "true";
+      const slim = q.slim === "1" || q.slim === "true";
+      const includeFacets = q.facets === "1" || q.facets === "true";
+
+      const identity = pluginIdentity(ctx, req);
+      const facetsPromise = includeFacets ? ctx.repo.getPluginFacets() : null;
+
+      if ((filterStarred || filterInstalled) && !identity) {
+        return {
+          items: [],
+          total: 0,
+          limit,
+          offset,
+          ...(facetsPromise ? { facets: await facetsPromise } : {}),
+        };
+      }
 
       const res = await ctx.repo.listPlugins({
         status: "published",
         kind: kind || undefined,
         q: search || undefined,
+        tag,
         featured,
         ownerKey,
+        starredBy: filterStarred ? identity! : undefined,
+        installedBy: filterInstalled ? identity! : undefined,
         sort,
         limit,
         offset,
       });
 
-      const identity = pluginIdentity(ctx, req);
       const installedById = new Map<string, { version: string; installedAt: number }>();
       let starredIds = new Set<string>();
       if (identity) {
@@ -84,18 +105,6 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
         starredIds = new Set(await ctx.repo.listStarredPluginIdsByIdentity(identity));
       }
 
-      /**
-       * 列表瘦身（2026-10 实测）：一页 24 条的响应 **1.16MB**，其中 730KB 是
-       * site-pack 的 manifest（单个约 34KB，内含最多 200 个站点 + 20 个分类）。
-       *
-       * 客户端在列表页从不读 site-pack 的 manifest：
-       *  - 卡片只用 `summary`（siteCount / categoryCount / hosts）；
-       *  - 详情页与安装弹窗都走 `/api/plugins/:slug` 拿完整清单；
-       *  - 安装动作由服务端按 slug 读库，不需要浏览器上传清单。
-       * 只有「复制 JSON 清单」这类工具场景需要（Raycast 扩展），
-       * 它们显式带 `?manifest=1` 即可拿回全量——默认精简、按需完整。
-       */
-      const includeManifest = q.manifest === "1" || q.manifest === "true";
       const items = res.items.map((plugin) => {
         const item: Record<string, unknown> = {
           ...publicPlugin(plugin),
@@ -105,7 +114,8 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
         item.installed = Boolean(installed);
         item.installedVersion = installed ? installed.version : null;
         item.starred = starredIds.has(plugin.id);
-        if (!includeManifest && plugin.kind === "site-pack") delete item.manifest;
+        // 卡片默认只对 theme 保留 tokens；传 slim=1 时全类型剥离 manifest 极限减负
+        if (!includeManifest && (slim || plugin.kind !== "theme")) delete item.manifest;
         return item;
       });
 
@@ -114,6 +124,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
         total: res.total,
         limit,
         offset,
+        ...(facetsPromise ? { facets: await facetsPromise } : {}),
       };
     }
   );
@@ -195,6 +206,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       return await searchPluginsSemantic(ctx, {
         q: q.q?.trim() ?? "",
         kind: q.kind?.trim() || undefined,
+        tag: q.tag?.trim() || undefined,
         limit: q.limit ? parseInt(q.limit, 10) || undefined : undefined,
       });
     }
@@ -229,7 +241,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const pendingRes = await ctx.repo.listPlugins({ status: "pending", limit: 1 });
 
       const items = res.items.map((plugin) => ({
-        ...publicPlugin(plugin),
+        ...publicPlugin(plugin, { ownerView: true }),
         summary: summarizePluginManifest(plugin.manifest),
       }));
 

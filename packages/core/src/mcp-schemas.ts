@@ -122,10 +122,30 @@ export const ListCategoriesInput = z.object({
 export const ListPluginsInput = z.object({
   kind: z.enum(["site-pack", "workspace-preset", "theme", "search-pack", "bundle"]).optional().describe("按插件类型过滤：网址包 / 工作台预设 / 主题 / 搜索引擎包 / 组合包"),
   query: z.string().optional().describe("按名称、描述、作者关键词过滤"),
+  tag: z.string().optional().describe("按标签精确过滤"),
   sort: z.enum(["new", "popular", "stars", "rating", "updated"]).default("new").describe("排序：new 最新 / popular 安装最多 / stars 星标最多 / rating 评分最高 / updated 最近更新"),
   featured: z.boolean().optional().describe("只看编辑精选"),
   limit: z.number().int().min(1).max(50).default(20).describe("返回条数上限"),
   offset: z.number().int().min(0).default(0).describe("分页偏移"),
+});
+
+export const GetPluginDetailInput = z.object({
+  slug: z.string().min(1).describe("插件 slug（如 frontend-starter-pack）"),
+});
+
+export const ListInstalledPluginsInput = z.object({
+  identity: z.string().optional().describe("查询指定归属 identity；缺省为 mcp:<调用者标识>"),
+});
+
+export const ValidatePluginInput = z.object({
+  manifest: z.record(z.string(), z.unknown()).describe("待校验的插件完整清单 JSON（manifestVersion: 1）"),
+});
+
+export const UninstallPluginInput = z.object({
+  slug: z.string().min(1).describe("要卸载的插件 slug"),
+  identity: z.string().optional().describe("卸载归属 identity；缺省为 mcp:<调用者标识>"),
+  removeSites: z.boolean().default(false).describe("是否同时将由该网址包导入且未改动的站点移入回收站"),
+  idempotencyKey: z.string().optional().describe("幂等键；重试安全"),
 });
 
 export const SearchPluginsInput = z.object({
@@ -974,5 +994,25 @@ export const MCP_TOOL_DEFS: ToolDefinition[] = [
     name: "update_plugin",
     description: "提交插件新版本（写操作，需 write 权限）。校验完整清单、版本号严格递增且类型不可变；提交后回到 pending 待审并立即失效旧语义向量。",
     scope: "write", inputSchema: UpdatePluginInput, mutating: true,
+  },
+  {
+    name: "get_plugin_detail",
+    description: "读取单个已上架插件的完整清单、摘要、源插件与衍生 Remix 列表，适合回答「某插件具体包含哪些站点/引擎/主题变量」。",
+    scope: "read", inputSchema: GetPluginDetailInput, mutating: false,
+  },
+  {
+    name: "list_installed_plugins",
+    description: "查询当前身份已安装的插件列表、当前安装版本、线上最新版本与是否有可用更新（hasUpdate）。",
+    scope: "read", inputSchema: ListInstalledPluginsInput, mutating: false,
+  },
+  {
+    name: "validate_plugin",
+    description: "按 NavHub 清单契约（含站点类目词表与 GlassWorm 隐蔽字符防线）无副作用预校验插件 JSON，返回结构化错误、警告与影响摘要。",
+    scope: "read", inputSchema: ValidatePluginInput, mutating: false,
+  },
+  {
+    name: "uninstall_plugin",
+    description: "从指定 identity 卸载已安装插件（写操作），可选同步软删除该网址包导入的未改动站点。",
+    scope: "write", inputSchema: UninstallPluginInput, mutating: true,
   },
 ];

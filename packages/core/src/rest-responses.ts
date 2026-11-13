@@ -557,7 +557,7 @@ export const PluginPayload = z.looseObject({
   homepage: z.string().nullable(),
   version: z.string(),
   status: z.string(),
-  reviewNote: z.string().nullable(),
+  reviewNote: z.string().nullable().optional(),
   reviewedAt: z.number().nullable(),
   source: z.string(),
   installCount: z.number().int(),

@@ -23,7 +23,7 @@ import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
-import { fetchPlugins, type HubPluginItem } from '@/lib/navhub-api'
+import { fetchPlugins, type HubPluginFacets, type HubPluginItem } from '@/lib/navhub-api'
 import { getIdentity } from '@/lib/identity'
 import { PluginCard } from '@/components/plugins/plugin-card'
 import dynamic from 'next/dynamic'
@@ -112,6 +112,8 @@ export interface PluginMarketBoardProps {
   /** 服务端取的默认视图主列表；null = 服务端没取到，挂载后由既有 effect 客户端取数 */
   initialItems: HubPluginItem[] | null
   initialTotal: number
+  /** 全市场高频标签与类型统计（由服务端 facets=1 预取） */
+  initialFacets?: HubPluginFacets | null
   /** 无筛选时的精选与三榜（服务端预取；null = 未取） */
   initialFeatured: HubPluginItem[] | null
   initialRankings: {
@@ -124,12 +126,14 @@ export interface PluginMarketBoardProps {
 export function PluginMarketBoard({
   initialItems,
   initialTotal,
+  initialFacets = null,
   initialFeatured,
   initialRankings,
 }: PluginMarketBoardProps) {
   const identity = useMemo(() => getIdentity(), [])
   const [items, setItems] = useState<HubPluginItem[]>(initialItems ?? [])
   const [total, setTotal] = useState(initialTotal)
+  const [facets, setFacets] = useState<HubPluginFacets | null>(initialFacets)
   // 服务端给了数据就不进骨架屏（SSR 直出卡片）；没给才 loading
   const [loading, setLoading] = useState(initialItems === null)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -141,6 +145,9 @@ export function PluginMarketBoard({
   // 声明顺序很关键——activeTopicId 会立刻读 q，把 q 放到后面就是 TDZ
   // （ReferenceError: Cannot access 'q' before initialization，整页被 error boundary 接走）。
   const [q, setQ] = useState('')
+  const [tag, setTag] = useState('')
+  const [starredOnly, setStarredOnly] = useState(false)
+  const [installedOnly, setInstalledOnly] = useState(false)
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -181,6 +188,9 @@ export function PluginMarketBoard({
       setQ(parsed.q)
       setQInput(parsed.q)
       setSort(parsed.sort)
+      setTag(parsed.tag ?? '')
+      setStarredOnly(Boolean(parsed.starred))
+      setInstalledOnly(Boolean(parsed.installed))
     }
     syncFromUrl()
     setFiltersReady(true)
@@ -194,13 +204,20 @@ export function PluginMarketBoard({
     if (!filtersReady) return
     const next =
       window.location.pathname +
-      buildMarketplaceQuery({ kind, q, sort }) +
+      buildMarketplaceQuery({
+        kind,
+        q,
+        tag,
+        starred: starredOnly,
+        installed: installedOnly,
+        sort,
+      }) +
       window.location.hash
     const current = window.location.pathname + window.location.search + window.location.hash
     if (next !== current) {
       window.history.replaceState(window.history.state, '', next)
     }
-  }, [filtersReady, kind, q, sort])
+  }, [filtersReady, kind, q, tag, starredOnly, installedOnly, sort])
 
   const load = useCallback(
     async (offset: number, append: boolean, silent = false) => {
@@ -214,24 +231,46 @@ export function PluginMarketBoard({
         failed = true
         if (!silent) setNotice(describeDegrade(error, '插件市场'))
       }
+      const activeLimit =
+        silent && !append && !kind && !q && !tag && !starredOnly && !installedOnly && initialItems && initialItems.length > PAGE_SIZE
+          ? Math.min(100, initialItems.length)
+          : PAGE_SIZE
       const res = await fetchPlugins(
-        { kind: kind || undefined, q: q || undefined, sort, limit: PAGE_SIZE, offset },
+        {
+          kind: kind || undefined,
+          q: q || undefined,
+          tag: tag || undefined,
+          starred: starredOnly || undefined,
+          installed: installedOnly || undefined,
+          slim: true,
+          facets: !facets,
+          sort,
+          limit: activeLimit,
+          offset,
+        },
         onDegraded,
       )
-      // 追加页失败时 res 是降级兜底（items 空、total 0），不能拿它覆盖现有状态：
-      // 一次瞬间故障会把「共 N 个」改成 0、加载更多按钮随之消失，后面的页再也到不了，
-      // 而列表里明明还留着前面那些插件。失败就保持原样，让用户重试。
-      // 静默同步失败同理：不能用空兜底把 SSR 首帧抹掉。
+      // 追加页失败时 res 是降级兜底，不覆盖已有数据；失败保持原样让用户重试。
       if (!(append && failed) && !(silent && failed)) {
         setItems((prev) => (append ? [...prev, ...res.items] : res.items))
         setTotal(res.total)
+        if (res.facets) setFacets(res.facets)
+        if (silent && !append) {
+          const flagsBySlug = new Map(res.items.map((p) => [p.slug, p]))
+          setFeatured((prev) =>
+            prev.map((f) => {
+              const latest = flagsBySlug.get(f.slug)
+              return latest ? { ...f, installed: latest.installed, installedVersion: latest.installedVersion, starred: latest.starred } : f
+            }),
+          )
+        }
       }
       if (!silent) {
         if (append) setLoadingMore(false)
         else setLoading(false)
       }
     },
-    [kind, q, sort],
+    [kind, q, tag, starredOnly, installedOnly, sort, facets, initialItems],
   )
 
   // 首帧用服务端数据，但 SSR 拿不到浏览器的匿名身份：挂载后静默重取一次
@@ -256,6 +295,9 @@ export function PluginMarketBoard({
     setKind('')
     setQ('')
     setQInput('')
+    setTag('')
+    setStarredOnly(false)
+    setInstalledOnly(false)
     setSort(DEFAULT_MARKETPLACE_SORT)
   }, [])
 
@@ -269,19 +311,18 @@ export function PluginMarketBoard({
     setFeatured((prev) => prev.map((p) => (p.slug === updated.slug ? { ...p, ...updated } : p)))
   }, [])
 
-  const hasFilter = Boolean(q || kind)
+  const hasFilter = Boolean(q || kind || tag || starredOnly || installedOnly)
 
-  // 精选与三榜只在“无筛选”时加载：避免与主列表抢请求，也避免筛选后仍显示无关推荐
-  // 首帧同样要静默同步一次（SSR 数据没有身份，精选卡片的已装态同理会丢）；
-  // 等地址栏筛选解析完（filtersReady）再取，避免带错筛选条件白跑一趟。
+  // 精选与三榜只在无筛选且确实需要刷新（SSR 未给出或手动 reloadToken 变化）时请求，消除冗余首屏请求风暴
   useEffect(() => {
     if (!filtersReady || hasFilter) return
+    if (reloadToken === 0 && initialFeatured !== null && initialRankings !== null) return
     let cancelled = false
     void Promise.all([
-      fetchPlugins({ featured: true, sort: 'featured', limit: 6 }),
-      fetchPlugins({ sort: 'popular', limit: 5 }),
-      fetchPlugins({ sort: 'rating', limit: 5 }),
-      fetchPlugins({ sort: 'new', limit: 5 }),
+      fetchPlugins({ featured: true, sort: 'featured', slim: true, limit: 6 }),
+      fetchPlugins({ sort: 'popular', slim: true, limit: 5 }),
+      fetchPlugins({ sort: 'rating', slim: true, limit: 5 }),
+      fetchPlugins({ sort: 'new', slim: true, limit: 5 }),
     ]).then(([f, popular, rating, fresh]) => {
       if (cancelled) return
       setFeatured(f.items)
@@ -290,7 +331,7 @@ export function PluginMarketBoard({
     return () => {
       cancelled = true
     }
-  }, [filtersReady, hasFilter, reloadToken])
+  }, [filtersReady, hasFilter, reloadToken, initialFeatured, initialRankings])
 
   function cleanLeaderboardTitle(name: string): string {
     const match = name.match(/^([^\(（]+)[\(（]/)
@@ -308,10 +349,12 @@ export function PluginMarketBoard({
       metric: (p: HubPluginItem) => {
         if (p.installCount > 0) return `${p.installCount} 次安装`
         const s = p.summary
-        if (s?.siteCount) return `${s.siteCount} 站点 · 精选`
-        if (s?.widgetCount) return `${s.widgetCount} 组件 · 精选`
-        if (s?.engineCount) return `${s.engineCount} 引擎 · 精选`
-        return '官方精选'
+        if (s?.siteCount) return `${s.siteCount} 个站点`
+        if (s?.engineCount) return `${s.engineCount} 个直达引擎`
+        if (s?.themeTokenCount) return `${s.themeTokenCount} 项视觉变量`
+        if (s?.bundleItemCount) return `${s.bundleItemCount} 件组合套装`
+        if (s?.widgetCount) return `${s.widgetCount} 个工作台组件`
+        return `v${p.version}`
       },
     },
     {
@@ -322,18 +365,47 @@ export function PluginMarketBoard({
         if ((p.reviewCount ?? 0) > 0) {
           return `${(p.ratingAvg ?? 0).toFixed(1)} ★ · ${p.reviewCount} 评`
         }
-        return `v${p.version} · 审计通过`
+        const parts: string[] = []
+        if (p.starCount > 0) parts.push(`${p.starCount} 星标`)
+        if (p.aiAudit?.score) parts.push(`安全 ${p.aiAudit.score} 分`)
+        return parts.length > 0 ? parts.join(' · ') : `v${p.version} · 精选`
       },
     },
     {
       key: 'fresh' as const,
       title: '新作榜',
       icon: Sparkles,
-      metric: (p: HubPluginItem) => (p.publishedAt ? new Date(p.publishedAt).toLocaleDateString('zh-CN') : '刚刚上架'),
+      metric: (p: HubPluginItem) =>
+        `${p.publishedAt ? new Date(p.publishedAt).toLocaleDateString('zh-CN') : '最新发布'} · v${p.version}`,
     },
   ]
 
+  const topTags = useMemo(() => {
+    if (facets?.topTags && facets.topTags.length > 0) {
+      return facets.topTags.slice(0, 12)
+    }
+    const counts = new Map<string, number>()
+    for (const p of items) {
+      for (const raw of p.tags ?? []) {
+        const clean = raw.trim()
+        if (!clean) continue
+        counts.set(clean, (counts.get(clean) ?? 0) + 1)
+      }
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 12)
+      .map(([tagName, count]) => ({ tag: tagName, count }))
+  }, [facets, items])
+
+  const handleToggleTag = useCallback((nextTag: string) => {
+    setTag((prev) => (prev.toLowerCase() === nextTag.toLowerCase() ? '' : nextTag))
+  }, [])
+
   const handleTopicClick = (topic: typeof TOPIC_COLLECTIONS[number]) => {
+    setTag('')
+    setStarredOnly(false)
+    setInstalledOnly(false)
     if (topic.id === 'all') {
       setKind('')
       setQ('')
@@ -471,12 +543,24 @@ export function PluginMarketBoard({
             value={kind}
             onChange={(e) => setKind(e.target.value)}
           >
-            <option value="">全部类型</option>
-            <option value="site-pack">网站包</option>
-            <option value="workspace-preset">工作台预设</option>
-            <option value="theme">主题</option>
-            <option value="search-pack">搜索引擎包</option>
-            <option value="bundle">组合包</option>
+            <option value="">
+              全部类型{facets?.totalPublished ? ` (${facets.totalPublished})` : ''}
+            </option>
+            <option value="site-pack">
+              网站包{facets?.byKind?.['site-pack'] ? ` (${facets.byKind['site-pack']})` : ''}
+            </option>
+            <option value="workspace-preset">
+              工作台预设{facets?.byKind?.['workspace-preset'] ? ` (${facets.byKind['workspace-preset']})` : ''}
+            </option>
+            <option value="theme">
+              主题{facets?.byKind?.['theme'] ? ` (${facets.byKind['theme']})` : ''}
+            </option>
+            <option value="search-pack">
+              搜索引擎包{facets?.byKind?.['search-pack'] ? ` (${facets.byKind['search-pack']})` : ''}
+            </option>
+            <option value="bundle">
+              组合包{facets?.byKind?.['bundle'] ? ` (${facets.byKind['bundle']})` : ''}
+            </option>
           </select>
           <select
             aria-label="排序方式"
@@ -491,6 +575,32 @@ export function PluginMarketBoard({
             <option value="rating">评分最高</option>
             <option value="updated">最近更新</option>
           </select>
+          <button
+            type="button"
+            aria-pressed={starredOnly}
+            onClick={() => setStarredOnly((v) => !v)}
+            className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-md border text-xs transition-colors ${
+              starredOnly
+                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40 font-medium'
+                : 'border-border-strong bg-background text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Star className={`w-3.5 h-3.5 ${starredOnly ? 'fill-amber-400 text-amber-500' : ''}`} />
+            已星标
+          </button>
+          <button
+            type="button"
+            aria-pressed={installedOnly}
+            onClick={() => setInstalledOnly((v) => !v)}
+            className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-md border text-xs transition-colors ${
+              installedOnly
+                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40 font-medium'
+                : 'border-border-strong bg-background text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <PackageCheck className="w-3.5 h-3.5" />
+            已安装
+          </button>
           <div className="relative flex-1 min-w-[200px]">
             <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input
@@ -532,41 +642,37 @@ export function PluginMarketBoard({
           )}
         </div>
 
-        {/* 热门标签筛选云 (Tag Facets) */}
-        <div className="flex flex-wrap items-center gap-1.5 text-xs -mt-2">
-          <span className="text-[11px] text-muted-foreground flex items-center gap-1 mr-1">
-            <Sparkles className="w-3 h-3 text-primary" />
-            热门标签:
-          </span>
-          {['开发工具', 'AI效率', '设计灵感', '自托管', '搜索增强', '极简生活', '精选常用'].map((tag) => {
-            const isSelected = q === tag
-            return (
-              <button
-                key={tag}
-                type="button"
-                onClick={() => {
-                  if (isSelected) {
-                    setQ('')
-                    setQInput('')
-                  } else {
-                    setQ(tag)
-                    setQInput(tag)
-                  }
-                }}
-                className={`px-2 py-0.5 rounded-md text-[11px] transition-all ${
-                  isSelected
-                    ? 'bg-primary/20 text-primary font-semibold border border-primary/40'
-                    : 'bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40'
-                }`}
-              >
-                #{tag}
-              </button>
-            )
-          })}
-        </div>
+        {/* 动态热门标签云 (服务端 Tag Facets) */}
+        {topTags.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 text-xs -mt-2">
+            <span className="text-[11px] text-muted-foreground flex items-center gap-1 mr-1">
+              <Sparkles className="w-3 h-3 text-primary" />
+              热门标签:
+            </span>
+            {topTags.map((entry) => {
+              const isSelected = Boolean(tag && tag.toLowerCase() === entry.tag.toLowerCase())
+              return (
+                <button
+                  key={entry.tag}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => handleToggleTag(entry.tag)}
+                  className={`px-2 py-0.5 rounded-md text-[11px] transition-all ${
+                    isSelected
+                      ? 'bg-primary/20 text-primary font-semibold border border-primary/40'
+                      : 'bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40'
+                  }`}
+                >
+                  #{entry.tag}
+                  <span className="ml-1 opacity-65 tabular-nums">{entry.count}</span>
+                </button>
+              )
+            })}
+          </div>
+        )}
 
         {/* 当前筛选条件：与地址栏同步，便于一键清除和分享 */}
-        {(q || kind) && (
+        {hasFilter && (
           <div className="flex flex-wrap items-center gap-2 text-xs -mt-2">
             <span className="text-muted-foreground">当前筛选：</span>
             {q && (
@@ -580,6 +686,17 @@ export function PluginMarketBoard({
                 <X className="w-3 h-3" />
               </button>
             )}
+            {tag && (
+              <button
+                type="button"
+                onClick={() => setTag('')}
+                className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary/5 px-2.5 py-1 text-primary hover:bg-primary/10 transition-colors"
+                aria-label={`移除标签筛选 ${tag}`}
+              >
+                标签：#{tag}
+                <X className="w-3 h-3" />
+              </button>
+            )}
             {kind && (
               <button
                 type="button"
@@ -588,6 +705,26 @@ export function PluginMarketBoard({
                 aria-label={`移除类型筛选 ${KIND_LABELS[kind] ?? kind}`}
               >
                 类型：{KIND_LABELS[kind] ?? kind}
+                <X className="w-3 h-3" />
+              </button>
+            )}
+            {starredOnly && (
+              <button
+                type="button"
+                onClick={() => setStarredOnly(false)}
+                className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-amber-700 dark:text-amber-300"
+              >
+                仅已星标
+                <X className="w-3 h-3" />
+              </button>
+            )}
+            {installedOnly && (
+              <button
+                type="button"
+                onClick={() => setInstalledOnly(false)}
+                className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-emerald-700 dark:text-emerald-300"
+              >
+                仅已安装
                 <X className="w-3 h-3" />
               </button>
             )}
@@ -620,6 +757,8 @@ export function PluginMarketBoard({
                   identity={identity}
                   onStatusChange={patchItem}
                   onOpenInstallModal={handleOpenInstallModal}
+                  onTagClick={handleToggleTag}
+                  activeTag={tag}
                 />
               ))}
             </div>
@@ -715,6 +854,8 @@ export function PluginMarketBoard({
                 identity={identity}
                 onStatusChange={patchItem}
                 onOpenInstallModal={handleOpenInstallModal}
+                onTagClick={handleToggleTag}
+                activeTag={tag}
               />
             ))}
           </div>

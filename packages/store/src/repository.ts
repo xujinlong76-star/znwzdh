@@ -1755,8 +1755,20 @@ async revokeAllSessions(userId: string): Promise<number> {
     return pluginsRepo.listPluginsByOwnerKey(this, ownerKey, filter);
   }
 
+  async getPluginFacets(): Promise<pluginsRepo.PluginFacets> {
+    return pluginsRepo.getPluginFacets(this);
+  }
+
+  async listPluginRemixes(slug: string, limit = 12): Promise<pluginsRepo.PluginRecord[]> {
+    return pluginsRepo.listPluginRemixes(this, slug, limit);
+  }
+
   async updatePlugin(slug: string, manifest: pluginsRepo.PluginManifest, actor?: pluginsRepo.PluginActor): Promise<pluginsRepo.PluginRecord> {
     return pluginsRepo.updatePlugin(this, slug, manifest, actor);
+  }
+
+  async updateTapPlugin(slug: string, manifest: pluginsRepo.PluginManifest, actor?: pluginsRepo.PluginActor): Promise<pluginsRepo.PluginRecord> {
+    return pluginsRepo.updateTapPlugin(this, slug, manifest, actor);
   }
 
   async submitPluginVersion(slug: string, manifest: pluginsRepo.PluginManifest, changelog: string | null, actor?: pluginsRepo.PluginActor): Promise<pluginsRepo.PluginRecord> {

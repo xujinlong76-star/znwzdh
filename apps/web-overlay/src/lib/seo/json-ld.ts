@@ -247,3 +247,35 @@ export function profilePageLd(
     },
   }
 }
+
+/**
+ * 插件市场目录页的 CollectionPage + ItemList 结构化数据。
+ *
+ * 只包含已上架插件列表的轻量前 N 条 URL 与名称，避免把全量清单注入 HTML 造成冗余。
+ */
+export function marketplaceCollectionLd(
+  origin: string,
+  plugins: ReadonlyArray<{ slug: string; name: string }>,
+): Record<string, unknown> {
+  const clean = plugins
+    .filter((p) => p?.slug && p?.name)
+    .slice(0, 24)
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: '山羊胡插件市场',
+    description: '声明式网址包、工作台预设、深浅配色主题、直达搜索包与官方组合包扩展中心',
+    inLanguage: 'zh-CN',
+    url: absUrl(origin, '/marketplace'),
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: clean.length,
+      itemListElement: clean.map((p, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        name: p.name.trim(),
+        url: absUrl(origin, `/marketplace/${encodeURIComponent(p.slug)}`),
+      })),
+    },
+  }
+}

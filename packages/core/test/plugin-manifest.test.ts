@@ -294,6 +294,27 @@ describe('插件清单校验：主题负载', () => {
   it('空主题（既无 accent 又无 tokens）拒绝', () => {
     expectFail({ ...validTheme, payload: {} }, '至少需要 accent 或 tokens')
   })
+
+  it('支持双模主题 tokensDark 校验与摘要预览', () => {
+    const res = expectOk({
+      ...validTheme,
+      payload: {
+        accent: 'violet',
+        tokens: { '--background': '0 0% 100%', '--primary': '262 83% 58%' },
+        tokensDark: { '--background': '222 47% 8%', '--primary': '262 90% 70%' },
+      },
+    })
+    const sum = summarizePluginManifest(res.manifest)
+    expect(sum.themeTokenCount).toBe(4)
+    expect(sum.hasDarkTokens).toBe(true)
+    expect(sum.palettePreview).toEqual(['0 0% 100%', '262 83% 58%'])
+    expect(sum.paletteDarkPreview).toEqual(['222 47% 8%', '262 90% 70%'])
+
+    expectFail(
+      { ...validTheme, payload: { tokensDark: { '--primary': 'not-hsl' } } },
+      'tokensDark.--primary 必须是 HSL 三段式',
+    )
+  })
 })
 
 describe('摘要、版本比较与文本解析', () => {
@@ -524,6 +545,30 @@ describe('版本升级差异对比 (diffPluginManifests)', () => {
     expect(diff.hasChanges).toBe(true)
     expect(diff.bundleItemsAdded).toEqual(['dracula-dark', 'new-theme'])
     expect(diff.bundleItemsRemoved).toEqual(['dracula-dark', 'dev-search-arsenal'])
+  })
+
+  it('检测双模主题 tokensDark 变量变更', () => {
+    const base = expectOk({
+      ...validTheme,
+      payload: {
+        tokens: { '--primary': '262 83% 58%' },
+        tokensDark: { '--background': '222 47% 8%' },
+      },
+    }).manifest
+    const target = expectOk({
+      ...validTheme,
+      version: '1.0.1',
+      payload: {
+        tokens: { '--primary': '262 83% 58%' },
+        tokensDark: { '--background': '222 47% 12%', '--primary': '262 90% 70%' },
+      },
+    }).manifest
+    const diff = diffPluginManifests(base, target)
+    expect(diff.hasChanges).toBe(true)
+    expect(diff.tokensModifiedCount).toBe(1)
+    expect(diff.tokensAddedCount).toBe(1)
+    expect(diff.tokenChanges?.some((c) => c.token === 'dark:--background' && c.status === 'modified')).toBe(true)
+    expect(diff.tokenChanges?.some((c) => c.token === 'dark:--primary' && c.status === 'added')).toBe(true)
   })
 
   it('GlassWorm 防御：严格拦截包含零宽字符或 Bidi 控制符的恶意清单', () => {

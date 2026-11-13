@@ -18,7 +18,7 @@ import { getIdentity } from './identity'
 import { enqueueClickReport, readClickOutbox, removeClickReports, type ClickOutboxEntry } from './offline-recent'
 import { readLocalUserSettings } from './user-settings'
 import type { HubWatchEntry, WatchCadence } from './watchlist'
-import type { PluginDiffResult, PluginManifest, PluginKind } from './plugins/plugin-manifest'
+import type { PluginDiffResult, PluginManifest, PluginKind, PluginSummary } from './plugins/plugin-manifest'
 // 响应形状来自中枢契约的生成物（scripts/generate-rest-contract-types.mjs）：
 // 手抄一份接口曾经是最大的漂移面——中枢改了字段，前端照旧编译通过、运行时 undefined。
 // 这里只 import 类型，生成文件是自包含的，不会把 @navhub/core 拖进浏览器包。
@@ -1662,6 +1662,9 @@ export interface HubPluginItem {
   forkedFromSlug?: string | null
   remixCount?: number
   pendingVersion?: string | null
+  palettePreview?: string[]
+  paletteDarkPreview?: string[]
+  hasDarkTokens?: boolean
   aiAudit?: {
     score: number
     level: string
@@ -1675,27 +1678,70 @@ export interface HubPluginItem {
   myReview?: HubPluginReviewItem | null
 }
 
+export interface HubPluginFacets {
+  totalPublished: number
+  byKind: Record<string, number>
+  topTags: Array<{ tag: string; count: number }>
+}
+
+export interface HubForkedFromPluginSummary {
+  slug: string
+  name: string
+  kind: PluginKind
+  version: string
+  author?: string | null
+  icon?: string | null
+}
+
 export interface HubPluginsResponse {
   items: HubPluginItem[]
   total: number
   pending?: number
   limit: number
   offset: number
+  facets?: HubPluginFacets
 }
 
-/** 已装插件条目：形状直接取生成契约（GET /api/plugins/installed） */
-export type HubPluginInstalledItem = InstalledPluginsResponse['items'][number]
+/** 已装插件条目：形状直接取生成契约（GET /api/plugins/installed）并兼容服务端可选增强字段 */
+export type HubPluginInstalledItem = InstalledPluginsResponse['items'][number] & {
+  author?: string | null
+  tags?: string[]
+  latestVersion?: string
+  hasUpdate?: boolean
+  installCount?: number
+  starCount?: number
+  summary?: PluginSummary | null
+  manifest?: PluginManifest
+}
 
 export async function fetchPlugins(
-  params: { kind?: string; q?: string; sort?: string; featured?: boolean; ownerKey?: string; limit?: number; offset?: number } = {},
+  params: {
+    kind?: string
+    q?: string
+    tag?: string
+    sort?: string
+    featured?: boolean
+    starred?: boolean
+    installed?: boolean
+    ownerKey?: string
+    slim?: boolean
+    facets?: boolean
+    limit?: number
+    offset?: number
+  } = {},
   onDegraded?: DegradedHandler,
 ): Promise<HubPluginsResponse> {
   const sp = new URLSearchParams()
   if (params.kind) sp.set('kind', params.kind)
   if (params.q) sp.set('q', params.q)
+  if (params.tag) sp.set('tag', params.tag)
   if (params.sort) sp.set('sort', params.sort)
   if (params.featured !== undefined) sp.set('featured', String(params.featured))
+  if (params.starred !== undefined) sp.set('starred', String(params.starred))
+  if (params.installed !== undefined) sp.set('installed', String(params.installed))
   if (params.ownerKey) sp.set('ownerKey', params.ownerKey)
+  if (params.slim) sp.set('slim', '1')
+  if (params.facets) sp.set('facets', '1')
   if (params.limit) sp.set('limit', String(params.limit))
   if (params.offset) sp.set('offset', String(params.offset))
   const qs = sp.toString()
@@ -1752,10 +1798,20 @@ export async function fetchPluginDetail(
   slug: string,
   identity?: string,
   onDegraded?: DegradedHandler,
-): Promise<{ plugin: HubPluginItem; summary: any } | null> {
+): Promise<{
+  plugin: HubPluginItem
+  summary: PluginSummary
+  forkedFromPlugin?: HubForkedFromPluginSummary | null
+  remixes?: HubPluginItem[]
+} | null> {
   const effectiveIdentity = identity || (typeof window !== 'undefined' ? getIdentity() : undefined)
   try {
-    return await getJson<{ plugin: HubPluginItem; summary: any }>(
+    return await getJson<{
+      plugin: HubPluginItem
+      summary: PluginSummary
+      forkedFromPlugin?: HubForkedFromPluginSummary | null
+      remixes?: HubPluginItem[]
+    }>(
       `/api/plugins/${encodeURIComponent(slug)}`,
       undefined,
       effectiveIdentity ? anonHeaders(effectiveIdentity) : undefined,
@@ -1780,12 +1836,13 @@ export interface HubPluginSearchResponse {
  * 请求失败才走 degrade 的兜底值（mode 标 keyword + degraded，等价于"什么都没找到"）。
  */
 export async function searchPlugins(
-  params: { q: string; kind?: string; limit?: number },
+  params: { q: string; kind?: string; tag?: string; limit?: number },
   onDegraded?: DegradedHandler,
 ): Promise<HubPluginSearchResponse> {
   const sp = new URLSearchParams()
   sp.set('q', params.q)
   if (params.kind) sp.set('kind', params.kind)
+  if (params.tag) sp.set('tag', params.tag)
   if (params.limit) sp.set('limit', String(params.limit))
   return degrade<HubPluginSearchResponse>(
     { items: [], total: 0, mode: 'keyword', degraded: true },
@@ -1794,26 +1851,198 @@ export async function searchPlugins(
   )
 }
 
-/** 相似插件（详情页发现回路，语义近邻） */
+/** 相似插件（详情页发现回路，语义近邻；fallback=1 时允许按同类型与标签回退） */
 export async function fetchSimilarPlugins(
   slug: string,
   limit = 6,
   onDegraded?: DegradedHandler,
+  options?: { fallback?: boolean },
 ): Promise<{ items: HubPluginItem[]; total: number; degraded: boolean }> {
+  const sp = new URLSearchParams({ limit: String(limit) })
+  if (options?.fallback !== false) sp.set('fallback', '1')
   return degrade<{ items: HubPluginItem[]; total: number; degraded: boolean }>(
     { items: [], total: 0, degraded: true },
     () =>
       getJson<{ items: HubPluginItem[]; total: number; degraded: boolean }>(
-        `/api/plugins/${encodeURIComponent(slug)}/similar?limit=${limit}`,
+        `/api/plugins/${encodeURIComponent(slug)}/similar?${sp.toString()}`,
       ),
     onDegraded,
   )
 }
 
+export interface ValidatePluginResponse {
+  ok: boolean
+  manifest?: PluginManifest
+  summary?: PluginSummary
+  warnings?: string[]
+  rawJson?: string
+  error?: string
+  errors?: string[]
+}
+
 export async function validatePlugin(
   manifest: unknown,
-): Promise<{ ok: boolean; manifest?: any; summary?: any; error?: string; errors?: string[] }> {
-  return sendJson('/api/plugins/validate', 'POST', { manifest })
+): Promise<ValidatePluginResponse> {
+  return sendJson<ValidatePluginResponse>('/api/plugins/validate', 'POST', { manifest })
+}
+
+export async function validatePluginUrl(url: string): Promise<ValidatePluginResponse> {
+  return sendJson<ValidatePluginResponse>('/api/plugins/validate', 'POST', { url })
+}
+
+export interface HubPluginOverlapPreview {
+  ok?: boolean
+  slug: string
+  declared: number
+  unique: number
+  existing: number
+  fresh: number
+  existingSamples: string[]
+}
+
+export async function fetchPluginOverlap(slug: string): Promise<HubPluginOverlapPreview | null> {
+  return degrade<HubPluginOverlapPreview | null>(null, () =>
+    getJson<HubPluginOverlapPreview>(`/api/plugins/${encodeURIComponent(slug)}/overlap`),
+  )
+}
+
+export interface HubMePluginInstalledItem {
+  pluginId: string
+  slug: string
+  kind: PluginKind
+  name: string
+  description: string
+  icon?: string | null
+  author?: string | null
+  tags?: string[]
+  version: string
+  installedVersion: string
+  latestVersion: string
+  hasUpdate: boolean
+  installCount: number
+  starCount: number
+  ratingAvg?: number
+  reviewCount?: number
+  installedAt: number
+  summary?: PluginSummary
+  manifest?: PluginManifest
+}
+
+export interface HubMePluginStarredItem {
+  pluginId: string
+  slug: string | null
+  kind?: PluginKind
+  name: string
+  description?: string
+  icon?: string | null
+  author?: string | null
+  version?: string | null
+  installCount?: number
+  starCount?: number
+  summary?: PluginSummary
+  category: string | null
+  starredAt: number
+}
+
+export interface HubMePluginReviewItem {
+  id: string
+  pluginId: string
+  pluginSlug: string | null
+  pluginName: string
+  rating: number
+  title: string | null
+  content: string | null
+  installedVersion: string
+  status: string
+  createdAt: number
+  updatedAt: number
+}
+
+export interface HubMePluginsResponse {
+  ok: boolean
+  identity: string
+  mode: 'authenticated' | 'anonymous'
+  installed: HubMePluginInstalledItem[]
+  starred: HubMePluginStarredItem[]
+  reviews: HubMePluginReviewItem[]
+}
+
+/**
+ * 聚合当前用户的已安装、已星标与已发表评价。
+ * - 登录态走 Next BFF `/api/me/plugins`（携带服务端签名身份），一次拿到 installed/starred/reviews
+ * - 匿名态（或未配置登录会话返 401）无缝降级为公开匿名端点 `/api/hub/plugins/installed` + `/api/hub/plugins?starred=1`
+ */
+export async function fetchMePlugins(options?: { anonymous?: boolean }): Promise<HubMePluginsResponse> {
+  const anonId = typeof window !== 'undefined' ? getIdentity() : ''
+  if (!options?.anonymous) {
+    try {
+      const res = await fetch('/api/me/plugins', { cache: 'no-store' })
+      if (res.ok) {
+        const data = (await res.json()) as Omit<HubMePluginsResponse, 'mode'>
+        return { ...data, mode: 'authenticated' }
+      }
+      if (res.status !== 401) {
+        throw new Error(`HTTP ${res.status}`)
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message.startsWith('HTTP ')) {
+        throw err
+      }
+      // 网络失败也抛给调用方展示真实错误与重试按钮，不伪装成空列表
+      throw err instanceof Error ? err : new Error('加载我的插件失败')
+    }
+  }
+
+  const [installedRes, starredRes] = await Promise.all([
+    fetchInstalledPlugins(anonId || undefined),
+    fetchPlugins({ starred: true, limit: 100 }),
+  ])
+  return {
+    ok: true,
+    identity: anonId,
+    mode: 'anonymous',
+    installed: installedRes.items.map((item) => ({
+      pluginId: item.id,
+      slug: item.slug,
+      kind: item.kind,
+      name: item.name,
+      description: item.description,
+      icon: typeof item.icon === 'string' ? item.icon : null,
+      author: typeof item.author === 'string' ? item.author : null,
+      tags: Array.isArray(item.tags) ? item.tags.filter((t): t is string => typeof t === 'string') : [],
+      version: item.installedVersion,
+      installedVersion: item.installedVersion,
+      latestVersion: typeof item.latestVersion === 'string' ? item.latestVersion : item.version,
+      hasUpdate: Boolean(item.hasUpdate),
+      installCount: typeof item.installCount === 'number' ? item.installCount : 0,
+      starCount: typeof item.starCount === 'number' ? item.starCount : 0,
+      installedAt: item.installedAt,
+      summary:
+        item.summary && typeof item.summary === 'object'
+          ? (item.summary as PluginSummary)
+          : undefined,
+      manifest:
+        item.manifest && typeof item.manifest === 'object'
+          ? (item.manifest as PluginManifest)
+          : undefined,
+    })),
+    starred: starredRes.items.map((p) => ({
+      pluginId: p.id,
+      slug: p.slug,
+      kind: p.kind,
+      name: p.name,
+      description: p.description,
+      icon: p.icon,
+      author: p.author ?? null,
+      version: p.version,
+      installCount: p.installCount,
+      starCount: p.starCount,
+      summary: p.summary,
+      category: null,
+      starredAt: p.createdAt,
+    })),
+    reviews: [],
+  }
 }
 
 export async function publishPlugin(

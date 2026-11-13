@@ -6,14 +6,22 @@
  * 以增量去重方式写库，并补建检索向量索引（模型不可用时静默跳过，
  * 只影响语义检索，不影响安装结果）。
  */
-import { summarizePluginManifest, validateAndCleanPluginManifest, validatePluginManifestWithCatalog } from "@navhub/core";
+import {
+  comparePluginVersions,
+  summarizePluginManifest,
+  validatePluginManifestWithCatalog,
+} from "@navhub/core";
 
 import {
+  GetPluginDetailInput,
   InstallPluginInput,
+  ListInstalledPluginsInput,
   ListPluginsInput,
   SearchPluginsInput,
   StarPluginInput,
+  UninstallPluginInput,
   UpdatePluginInput,
+  ValidatePluginInput,
   requireScope,
   type ToolContext,
 } from "../tools.ts";
@@ -29,6 +37,7 @@ export const pluginHandlers = {
       status: "published",
       kind: input.kind,
       q: input.query,
+      tag: input.tag,
       featured: input.featured,
       sort: input.sort,
       limit: input.limit,
@@ -189,6 +198,117 @@ export const pluginHandlers = {
           hasPendingVersion: Boolean(updated.pendingVersion),
           summary: summarizePluginManifest(updated.pendingManifest ?? updated.manifest),
           reviewHint: "已进入待审队列；通过后版本历史会记录本次变更",
+        };
+      });
+    } catch (err) {
+      return fail(err instanceof Error ? err.message : String(err));
+    }
+  },
+
+  async get_plugin_detail(deps: HandlerDeps, args: unknown, tc: ToolContext) {
+    const { ctx } = deps;
+    requireScope(tc, "read");
+    const input = GetPluginDetailInput.parse(args ?? {});
+    const plugin = await ctx.repo.getPluginBySlug(input.slug);
+    if (!plugin || plugin.status !== "published") {
+      return fail("已上架插件不存在: " + input.slug);
+    }
+    const remixes = await ctx.repo.listPluginRemixes(plugin.slug, 12);
+    const parent = plugin.forkedFromSlug ? await ctx.repo.getPluginBySlug(plugin.forkedFromSlug) : null;
+    return ok({
+      slug: plugin.slug,
+      kind: plugin.kind,
+      name: plugin.name,
+      description: plugin.description,
+      version: plugin.version,
+      author: plugin.author,
+      tags: plugin.tags,
+      homepage: plugin.homepage,
+      license: plugin.license,
+      installCount: plugin.installCount,
+      starCount: plugin.starCount,
+      ratingAvg: plugin.ratingAvg,
+      reviewCount: plugin.reviewCount,
+      featured: plugin.featured,
+      forkedFromSlug: plugin.forkedFromSlug ?? null,
+      forkedFromPlugin: parent && parent.status === "published"
+        ? { slug: parent.slug, name: parent.name, kind: parent.kind, version: parent.version, author: parent.author }
+        : null,
+      remixes: remixes.map((r) => ({
+        slug: r.slug,
+        name: r.name,
+        version: r.version,
+        author: r.author,
+        installCount: r.installCount,
+        starCount: r.starCount,
+      })),
+      summary: summarizePluginManifest(plugin.manifest),
+      manifest: plugin.manifest,
+    });
+  },
+
+  async list_installed_plugins(deps: HandlerDeps, args: unknown, tc: ToolContext) {
+    const { ctx } = deps;
+    requireScope(tc, "read");
+    const input = ListInstalledPluginsInput.parse(args ?? {});
+    const identity = input.identity ?? "mcp:" + tc.actor;
+    const items = await ctx.repo.listPluginInstallsByIdentity(identity);
+    return ok({
+      identity,
+      count: items.length,
+      items: items.map((item) => ({
+        slug: item.plugin.slug,
+        name: item.plugin.name,
+        kind: item.plugin.kind,
+        installedVersion: item.install.version,
+        latestVersion: item.plugin.version,
+        hasUpdate: comparePluginVersions(item.plugin.version, item.install.version) > 0,
+        installedAt: item.install.installedAt,
+        summary: summarizePluginManifest(item.plugin.manifest),
+      })),
+    });
+  },
+
+  async validate_plugin(_deps: HandlerDeps, args: unknown, tc: ToolContext) {
+    requireScope(tc, "read");
+    const input = ValidatePluginInput.parse(args ?? {});
+    const res = validatePluginManifestWithCatalog(input.manifest);
+    if (!res.ok) {
+      return ok({
+        valid: false,
+        errors: res.errors,
+        warnings: [],
+        summary: null,
+      });
+    }
+    return ok({
+      valid: true,
+      errors: [],
+      warnings: res.warnings,
+      summary: summarizePluginManifest(res.manifest),
+      manifest: res.manifest,
+    });
+  },
+
+  async uninstall_plugin(deps: HandlerDeps, args: unknown, tc: ToolContext) {
+    const { ctx } = deps;
+    requireScope(tc, "write");
+    const input = UninstallPluginInput.parse(args ?? {});
+    const identity = input.identity ?? "mcp:" + tc.actor;
+    try {
+      return await deps.withIdempotency(input.idempotencyKey, async () => {
+        const res = await ctx.repo.uninstallPlugin(
+          input.slug,
+          identity,
+          { removeSites: input.removeSites },
+          { actor: tc.actor, actorKind: "token" },
+        );
+        return {
+          slug: input.slug,
+          identity,
+          removed: res.removed,
+          removedSites: res.removedSites,
+          removedCategories: res.removedCategories,
         };
       });
     } catch (err) {

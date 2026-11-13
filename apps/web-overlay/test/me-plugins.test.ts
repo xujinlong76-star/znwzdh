@@ -4,28 +4,40 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /**
- * 「插件中心」页守卫（用户中心升级批次）。
+ * 「插件中心」页守卫。
  *
- * 用户中心把散落在 /marketplace 的入口收拢，但不重写那边的大页面。
- * 计数取数失败必须显式落 error（可重试），不能让 0 冒充事实。
+ * /me/plugins 同时挂载计数概览（useMeOverview）与实时交互工作台（fetchMePlugins + fetchMyPlugins）。
+ * 计数或列表取数失败必须显式落 error（可重试），不能让 0 冒充事实。
  */
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '..')
 const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8')
 
 describe('/me/plugins 插件中心', () => {
-  it('页面与视图存在，复用概览计数', () => {
+  it('页面与视图存在，复用概览计数与插件工作台', () => {
     expect(existsSync(join(ROOT, 'src/app/me/plugins/page.tsx'))).toBe(true)
     const view = read('src/app/me/plugins/me-plugins-view.tsx')
     expect(view).toContain('useMeOverview')
+    expect(view).toContain('fetchMePlugins')
+    expect(view).toContain('fetchMyPlugins')
     expect(view).toContain('id="main-content"')
   })
 
-  it('四个入口指向既有页面（不改 URL、不搬家）', () => {
+  it('五个入口指向真实插件路由（发布入口修正为 /marketplace/publish）', () => {
     const view = read('src/app/me/plugins/me-plugins-view.tsx')
-    for (const href of ['/marketplace/installed', '/marketplace/mine', '/marketplace', '/submit', '/custom']) {
+    for (const href of ['/marketplace/installed', '/marketplace/mine', '/marketplace', '/marketplace/publish', '/custom']) {
       expect(view.includes(`'${href}'`) || view.includes(`"${href}"`), `${href} 入口必须存在`).toBe(true)
     }
+    expect(view).not.toContain("'/submit'")
+  })
+
+  it('提供交互式已安装/星标/发布管理操作并使用无障碍确认弹窗', () => {
+    const view = read('src/app/me/plugins/me-plugins-view.tsx')
+    expect(view).toContain('role="tablist"')
+    expect(view).toContain('AlertDialog')
+    expect(view).toContain('setActiveTheme')
+    expect(view).toContain('matchSearchShortcut')
+    expect(view).toContain('uninstallPlugin')
   })
 
   it('失败态显式可重试，且不把失败渲染成 0', () => {

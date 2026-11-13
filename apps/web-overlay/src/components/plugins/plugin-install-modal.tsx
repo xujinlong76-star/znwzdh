@@ -20,10 +20,11 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { pluginKindLabel } from '@/lib/plugins/plugin-manifest'
 import { resolveInstallAction } from '@/lib/plugins/install-state'
-import { Globe, LayoutGrid, Palette, Boxes, AlertTriangle, Check, Trash2, Download, ShieldCheck } from 'lucide-react'
+import { Globe, LayoutGrid, Palette, Boxes, AlertTriangle, Check, Trash2, Download, ShieldCheck, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { setActiveTheme, resetTheme } from '@/lib/plugins/theme-runtime'
 import {
+  getAllSearchEngines,
   registerSearchPackEngines,
   unregisterSearchPackEngines,
 } from '@/lib/plugins/search-pack-runtime'
@@ -61,22 +62,28 @@ export function PluginInstallModal({
    * 因此不需要在 effect 里同步清空 state（同步 setState 会触发级联渲染）。
    */
   const [overlapResult, setOverlapResult] = useState<
-    { slug: string; unique: number; existing: number; fresh: number } | null
+    { slug: string; unique: number; existing: number; fresh: number; existingSamples?: string[] } | null
   >(null)
+  const [hydratedDetail, setHydratedDetail] = useState<{ slug: string; plugin: HubPluginItem } | null>(null)
+
+  const resolvedPlugin =
+    plugin && hydratedDetail && hydratedDetail.slug === plugin.slug
+      ? hydratedDetail.plugin
+      : plugin
 
   const externalDomains = useMemo(() => {
-    if (!plugin) return []
+    if (!resolvedPlugin) return []
     const domains = new Set<string>()
-    if (plugin.kind === 'site-pack' && Array.isArray(plugin.manifest?.payload?.sites)) {
-      for (const s of plugin.manifest.payload.sites) {
+    if (resolvedPlugin.kind === 'site-pack' && Array.isArray(resolvedPlugin.manifest?.payload?.sites)) {
+      for (const s of resolvedPlugin.manifest.payload.sites) {
         try {
           if (s.url) domains.add(new URL(s.url).hostname)
         } catch {
           // 忽略非法站点 URL 解析失败，外部域名统计仅作展示
         }
       }
-    } else if (plugin.kind === 'search-pack' && Array.isArray(plugin.manifest?.payload?.engines)) {
-      for (const e of plugin.manifest.payload.engines) {
+    } else if (resolvedPlugin.kind === 'search-pack' && Array.isArray(resolvedPlugin.manifest?.payload?.engines)) {
+      for (const e of resolvedPlugin.manifest.payload.engines) {
         try {
           if (e.searchUrl) domains.add(new URL(e.searchUrl).hostname)
         } catch {
@@ -85,8 +92,33 @@ export function PluginInstallModal({
       }
     }
     return Array.from(domains)
-  }, [plugin])
+  }, [resolvedPlugin])
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  const needsDetailHydration =
+    open &&
+    Boolean(plugin) &&
+    mode !== 'uninstall' &&
+    !plugin?.manifest?.payload &&
+    hydratedDetail?.slug !== plugin?.slug
+
+  useEffect(() => {
+    if (!needsDetailHydration || !plugin) return
+    let cancelled = false
+    const activeSlug = plugin.slug
+    void fetchPluginDetail(activeSlug, identity || getIdentity())
+      .then((res) => {
+        if (!cancelled && res?.plugin) {
+          setHydratedDetail({ slug: activeSlug, plugin: res.plugin })
+        }
+      })
+      .catch(() => {
+        // 列表卡片经 slim=1 裁剪清单；按需补全失败时不阻塞确认按钮
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [needsDetailHydration, plugin, identity])
 
   // 只在「打开 + 网址包 + 非卸载」时取预览
   const overlapSlug = open && plugin && plugin.kind === 'site-pack' && mode !== 'uninstall' ? plugin.slug : null
@@ -96,7 +128,7 @@ export function PluginInstallModal({
   useEffect(() => {
     if (!overlapSlug) return
     let cancelled = false
-    void hubGet<{ unique: number; existing: number; fresh: number }>(
+    void hubGet<{ unique: number; existing: number; fresh: number; existingSamples?: string[] }>(
       `/plugins/${encodeURIComponent(overlapSlug)}/overlap`,
     )
       .then((res) => {
@@ -127,7 +159,9 @@ export function PluginInstallModal({
   const presetBoards: Array<{ widgets?: unknown[] }> | null =
     plugin.kind === 'workspace-preset' && Array.isArray(plugin.manifest?.payload?.boards)
       ? plugin.manifest.payload.boards
-      : null
+      : resolvedPlugin?.kind === 'workspace-preset' && Array.isArray(resolvedPlugin.manifest?.payload?.boards)
+        ? resolvedPlugin.manifest.payload.boards
+        : null
   const presetBoardCount = summary?.boardCount ?? presetBoards?.length ?? 0
   const presetWidgetCount =
     summary?.widgetCount ??
@@ -158,35 +192,52 @@ export function PluginInstallModal({
     try {
       const effectiveIdentity = identity || getIdentity()
       if (mode !== 'uninstall') {
+        let activePlugin = resolvedPlugin ?? plugin
+        if (
+          (activePlugin.kind === 'theme' ||
+            activePlugin.kind === 'search-pack' ||
+            activePlugin.kind === 'workspace-preset') &&
+          !activePlugin.manifest?.payload
+        ) {
+          const fetched = await fetchPluginDetail(plugin.slug, effectiveIdentity).catch(() => {
+            /* 按需补全清单失败时回退摘要信息继续安装 */
+            return null
+          })
+          if (fetched?.plugin) {
+            activePlugin = fetched.plugin
+          }
+        }
+
         // 1. 服务端状态登记与 site-pack 增量写库
         //    bundle 由服务端逐个成员复用同一条安装管道（预检失败即拒绝，无半安装）
         const installOpts = selectedUrls ? { selectedSites: Array.from(selectedUrls) } : undefined
         const res = await installPlugin(plugin.slug, effectiveIdentity, installOpts)
 
         // 2. 客户端工作台预设消费（组合包不含 workspace-preset，此分支不会被 bundle 命中）
-        if (plugin.kind === 'workspace-preset' && onApplyPreset) {
-          onApplyPreset(plugin.manifest.payload, presetMode)
+        if (activePlugin.kind === 'workspace-preset' && onApplyPreset && activePlugin.manifest?.payload) {
+          onApplyPreset(activePlugin.manifest.payload, presetMode)
         }
 
         // 3. 客户端主题运行时激活（组合包只登记安装，主题需用户在已安装页显式启用）
-        if (plugin.kind === 'theme') {
-          const payload = plugin.manifest.payload
+        if (activePlugin.kind === 'theme' && activePlugin.manifest?.payload) {
+          const payload = activePlugin.manifest.payload
           setActiveTheme({
             slug: plugin.slug,
             name: plugin.name,
             tokens: payload.tokens,
+            tokensDark: payload.tokensDark,
             accent: payload.accent,
           })
         }
 
         // 4. 搜索引擎包运行时注册：`!前缀` 直达写入本地运行时并持久化
-        if (plugin.kind === 'search-pack') {
-          registerSearchPackEngines(plugin.slug, plugin.manifest?.payload?.engines)
+        if (activePlugin.kind === 'search-pack' && activePlugin.manifest?.payload?.engines) {
+          registerSearchPackEngines(plugin.slug, activePlugin.manifest.payload.engines)
         }
 
         // 5. 组合包内的搜索引擎包成员：逐成员补注册 `!前缀`（尽力而为，失败不阻断安装结果）
-        if (plugin.kind === 'bundle') {
-          const searchPacks = (plugin.bundleItems ?? []).filter(
+        if (activePlugin.kind === 'bundle') {
+          const searchPacks = (activePlugin.bundleItems ?? []).filter(
             (item) => item.kind === 'search-pack' && item.available,
           )
           await Promise.allSettled(
@@ -325,9 +376,29 @@ export function PluginInstallModal({
                     <li>将新增约 <strong className="text-foreground">{summary?.categoryCount ?? 0}</strong> 个分类导航</li>
                     {/* 跨包重复预览：装第二个包时最需要的一句话，避免「以为装了两百个，实际只多三个」 */}
                     {overlap && overlap.existing > 0 ? (
-                      <li>
-                        其中 <strong className="text-amber-600 dark:text-amber-400">{overlap.existing}</strong> 个已在您的库中
-                        （跨包重复），将自动跳过；<strong className="text-foreground">预计实际新增 {overlap.fresh}</strong> 个
+                      <li className="space-y-1.5">
+                        <div>
+                          其中 <strong className="text-amber-600 dark:text-amber-400">{overlap.existing}</strong> 个已在您的库中
+                          （跨包重复），将自动跳过；<strong className="text-foreground">预计实际新增 {overlap.fresh}</strong> 个
+                        </div>
+                        {Array.isArray(overlap.existingSamples) && overlap.existingSamples.length > 0 && (
+                          <div className="flex flex-wrap gap-1 pt-0.5">
+                            {overlap.existingSamples.slice(0, 4).map((sample) => (
+                              <span
+                                key={sample}
+                                className="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 text-[10px] font-mono text-amber-700 dark:text-amber-300 max-w-44 truncate"
+                                title={sample}
+                              >
+                                {sample}
+                              </span>
+                            ))}
+                            {overlap.existingSamples.length > 4 && (
+                              <span className="text-[10px] text-muted-foreground">
+                                +{overlap.existingSamples.length - 4} 项重复
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </li>
                     ) : overlap ? (
                       <li>
@@ -338,8 +409,13 @@ export function PluginInstallModal({
                     <li>遵循等价 URL 去重原则，绝不覆盖您已存在的同名或同地址站点</li>
                   </ul>
 
-                  {Array.isArray(plugin.manifest?.payload?.sites) && plugin.manifest.payload.sites.length > 0 && (() => {
-                    const rawSites = plugin.manifest.payload.sites as Array<{ url: string; title?: string; category?: string }>
+                  {Array.isArray(resolvedPlugin?.manifest?.payload?.sites) &&
+                    resolvedPlugin.manifest.payload.sites.length > 0 && (() => {
+                    const rawSites = resolvedPlugin.manifest.payload.sites as Array<{
+                      url: string
+                      title?: string
+                      category?: string
+                    }>
                     const currentSelected = selectedUrls ?? new Set(rawSites.map((s) => s.url))
                     return (
                       <details className="pt-1 text-xs">
@@ -439,25 +515,182 @@ export function PluginInstallModal({
                 </div>
               )}
 
-              {plugin.kind === 'theme' && (
-                <div className="rounded-xl border border-violet-500/20 bg-violet-500/5 p-4 space-y-2">
-                  <div className="flex items-center gap-2 text-violet-600 dark:text-violet-400 font-medium text-xs">
-                    <Palette className="w-4 h-4" />
-                    <span>即时主题激活</span>
+              {plugin.kind === 'theme' && (() => {
+                const lightSwatches: string[] =
+                  Array.isArray(plugin.palettePreview) && plugin.palettePreview.length > 0
+                    ? plugin.palettePreview
+                    : resolvedPlugin?.manifest?.payload?.tokens
+                      ? Object.entries(resolvedPlugin.manifest.payload.tokens as Record<string, unknown>)
+                          .filter(([k, v]) => k !== '--radius' && typeof v === 'string' && v.includes('%'))
+                          .slice(0, 5)
+                          .map(([, v]) => String(v))
+                      : []
+                const darkSwatches: string[] =
+                  Array.isArray(plugin.paletteDarkPreview) && plugin.paletteDarkPreview.length > 0
+                    ? plugin.paletteDarkPreview
+                    : resolvedPlugin?.manifest?.payload?.tokensDark
+                      ? Object.entries(resolvedPlugin.manifest.payload.tokensDark as Record<string, unknown>)
+                          .filter(([k, v]) => k !== '--radius' && typeof v === 'string' && v.includes('%'))
+                          .slice(0, 5)
+                          .map(([, v]) => String(v))
+                      : []
+                const supportsDualMode = Boolean(
+                  plugin.hasDarkTokens || darkSwatches.length > 0 || resolvedPlugin?.manifest?.payload?.tokensDark,
+                )
+
+                return (
+                  <div className="rounded-xl border border-violet-500/20 bg-violet-500/5 p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-violet-600 dark:text-violet-400 font-medium text-xs">
+                        <Palette className="w-4 h-4" />
+                        <span>即时主题激活</span>
+                      </div>
+                      {supportsDualMode && (
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] px-1.5 py-0 border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300"
+                        >
+                          支持深浅双模
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      将应用 {summary?.themeTokenCount ?? lightSwatches.length} 项浅色 CSS 变量
+                      {supportsDualMode ? '，并自动适配暗黑模式专属配色' : ''}
+                      {summary?.accent ? `（主强调色 ${summary.accent}）` : ''}。
+                    </p>
+                    {(lightSwatches.length > 0 || darkSwatches.length > 0) && (
+                      <div className="flex flex-wrap items-center gap-3 pt-0.5 text-[10px] text-muted-foreground">
+                        {lightSwatches.length > 0 && (
+                          <div className="flex items-center gap-1.5">
+                            <span>浅色</span>
+                            <div className="flex items-center -space-x-1">
+                              {lightSwatches.slice(0, 5).map((hsl, idx) => (
+                                <span
+                                  key={`light-${idx}`}
+                                  className="w-4 h-4 rounded-full border border-background shadow-2xs"
+                                  style={{ backgroundColor: `hsl(${hsl})` }}
+                                  title={`浅色变量: hsl(${hsl})`}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        {darkSwatches.length > 0 && (
+                          <div className="flex items-center gap-1.5">
+                            <span>深色</span>
+                            <div className="flex items-center -space-x-1">
+                              {darkSwatches.slice(0, 5).map((hsl, idx) => (
+                                <span
+                                  key={`dark-${idx}`}
+                                  className="w-4 h-4 rounded-full border border-zinc-800 shadow-2xs"
+                                  style={{ backgroundColor: `hsl(${hsl})` }}
+                                  title={`深色变量: hsl(${hsl})`}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    将应用 {summary?.themeTokenCount ?? 0} 项 CSS 颜色变量
-                    {summary?.accent ? `，主强调色设为 ${summary.accent}` : ''}。
-                  </p>
-                </div>
-              )}
+                )
+              })()}
+
+              {plugin.kind === 'search-pack' && (() => {
+                const normalizePrefix = (p: string) => {
+                  const t = String(p || '').trim()
+                  return (t.startsWith('!') ? t : `!${t}`).toLowerCase()
+                }
+                const displayPrefix = (p: string) => {
+                  const t = String(p || '').trim()
+                  return t.startsWith('!') ? t : `!${t}`
+                }
+                const incomingEngines = Array.isArray(resolvedPlugin?.manifest?.payload?.engines)
+                  ? (resolvedPlugin.manifest.payload.engines as Array<{
+                      name: string
+                      prefix: string
+                      searchUrl?: string
+                      description?: string
+                    }>)
+                  : []
+                const existingEngines = open && typeof window !== 'undefined' ? getAllSearchEngines() : []
+                const existingByPrefix = new Map(
+                  existingEngines.map((item) => [normalizePrefix(item.prefix), item]),
+                )
+                const collisions = !plugin.installedVersion
+                  ? incomingEngines
+                      .map((eng) => {
+                        const existing = existingByPrefix.get(normalizePrefix(eng.prefix))
+                        return existing ? { prefix: displayPrefix(eng.prefix), name: eng.name, existingName: existing.name } : null
+                      })
+                      .filter((v): v is { prefix: string; name: string; existingName: string } => v !== null)
+                  : []
+
+                return (
+                  <div className="rounded-xl border border-cyan-500/20 bg-cyan-500/5 p-4 space-y-2.5">
+                    <div className="flex items-center gap-2 text-cyan-600 dark:text-cyan-400 font-medium text-xs">
+                      <Search className="w-4 h-4" />
+                      <span>
+                        快捷指令包 · {summary?.engineCount ?? incomingEngines.length} 个 !前缀引擎
+                      </span>
+                    </div>
+                    {incomingEngines.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {incomingEngines.slice(0, 8).map((eng) => {
+                          const hasCollision = collisions.some(
+                            (c) => normalizePrefix(c.prefix) === normalizePrefix(eng.prefix),
+                          )
+                          return (
+                            <span
+                              key={`${eng.prefix}-${eng.name}`}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] ${
+                                hasCollision
+                                  ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                                  : 'border-border/60 bg-background/80 text-foreground'
+                              }`}
+                            >
+                              <code className="font-mono font-semibold text-cyan-600 dark:text-cyan-400">
+                                {displayPrefix(eng.prefix)}
+                              </code>
+                              <span className="truncate max-w-28">{eng.name}</span>
+                            </span>
+                          )
+                        })}
+                        {incomingEngines.length > 8 && (
+                          <span className="text-[11px] text-muted-foreground self-center">
+                            +{incomingEngines.length - 8} 个
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">
+                        安装后将立即向搜索框注册自定义 `!前缀` 快捷指令。
+                      </p>
+                    )}
+                    {collisions.length > 0 && (
+                      <div className="flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg p-2">
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                        <span>
+                          检测到 {collisions.length} 个 `!前缀` 冲突（如{' '}
+                          {collisions
+                            .slice(0, 2)
+                            .map((c) => `${c.prefix} 与「${c.existingName}」`)
+                            .join('、')}
+                          ），安装后将优先生效本包定义，可在已安装管家随时停用恢复。
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )
+              })()}
 
               {plugin.kind === 'bundle' && (
                 <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 space-y-3">
                   <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 font-medium text-xs">
                     <Boxes className="w-4 h-4" />
                     <span>
-                      组合包：一次登记 {summary?.bundleItemCount ?? plugin.bundleItems?.length ?? 0} 个成员插件
+                      组合包：一次登记 {summary?.bundleItemCount ?? (resolvedPlugin?.bundleItems ?? plugin.bundleItems)?.length ?? 0} 个成员插件
                     </span>
                   </div>
                   {bundleBlocked && (
@@ -466,9 +699,10 @@ export function PluginInstallModal({
                       <span>部分成员已失效，安装已暂停；可等待作者更新组合包或选择单独安装其余插件。</span>
                     </div>
                   )}
-                  {Array.isArray(plugin.bundleItems) && plugin.bundleItems.length > 0 && (
+                  {Array.isArray(resolvedPlugin?.bundleItems ?? plugin.bundleItems) &&
+                    (resolvedPlugin?.bundleItems ?? plugin.bundleItems)!.length > 0 && (
                     <ul className="text-xs text-muted-foreground space-y-1">
-                      {plugin.bundleItems.map((item) => (
+                      {(resolvedPlugin?.bundleItems ?? plugin.bundleItems)!.map((item) => (
                         <li key={item.slug} className="flex items-center gap-1.5 min-w-0">
                           {item.available ? (
                             <Check className="w-3 h-3 shrink-0 text-emerald-500" />

@@ -139,6 +139,8 @@ export interface WorkspacePresetPayload {
 export interface ThemePayload {
   accent?: ThemeAccent
   tokens?: Record<string, string>
+  /** 可选：深色模式独立覆盖 token（缺失时深色模式自动降级保留原暗色底） */
+  tokensDark?: Record<string, string>
 }
 
 export interface SearchEngineItem {
@@ -194,6 +196,10 @@ export interface PluginSummary {
   themeTokenCount: number
   /** 主题 5 色调色板圆点（背景/主色/次色/强调色/前景），供卡片实时预览 */
   palettePreview?: string[]
+  /** 可选：深色模式调色板预览 */
+  paletteDarkPreview?: string[]
+  /** 是否包含深色模式专属 token */
+  hasDarkTokens?: boolean
   engineCount: number
   enginePrefixes: string[]
   bundleItemCount: number
@@ -692,6 +698,53 @@ function validateWorkspacePresetPayload(payload: Record<string, unknown>, errors
   return { boards }
 }
 
+function validateThemeTokenMap(
+  rawTokens: unknown,
+  fieldName: 'tokens' | 'tokensDark',
+  errors: string[],
+): { tokens?: Record<string, string>; count: number } {
+  if (typeof rawTokens !== 'object' || Array.isArray(rawTokens)) {
+    errors.push(`payload.${fieldName} 必须是对象`)
+    return { count: 0 }
+  }
+  const raw = rawTokens as Record<string, unknown>
+  const keys = Object.keys(raw)
+  if (keys.length > PLUGIN_LIMITS.maxThemeTokens) {
+    errors.push(`payload.${fieldName} 最多 ${PLUGIN_LIMITS.maxThemeTokens} 个变量`)
+    return { count: 0 }
+  }
+  const tokens: Record<string, string> = {}
+  let count = 0
+  for (const key of keys) {
+    const value = raw[key]
+    if (typeof value !== 'string') {
+      errors.push(`payload.${fieldName}.${key} 必须是字符串`)
+      continue
+    }
+    const v = value.trim()
+    if (key === THEME_RADIUS_VAR) {
+      if (!isRadiusValue(v)) {
+        errors.push(`payload.${fieldName}.${key} 必须是 0..2rem 的数值（如 0.75rem）`)
+        continue
+      }
+    } else if ((THEME_COLOR_VARS as readonly string[]).includes(key)) {
+      if (!isHslTriple(v)) {
+        errors.push(`payload.${fieldName}.${key} 必须是 HSL 三段式（如 262 83% 58%）`)
+        continue
+      }
+    } else {
+      errors.push(`payload.${fieldName} 不支持变量 ${key}`)
+      continue
+    }
+    tokens[key] = v
+    count++
+  }
+  return {
+    tokens: Object.keys(tokens).length > 0 ? tokens : undefined,
+    count,
+  }
+}
+
 function validateThemePayload(payload: Record<string, unknown>, errors: string[]): ThemePayload {
   const out: ThemePayload = {}
   let entries = 0
@@ -705,45 +758,17 @@ function validateThemePayload(payload: Record<string, unknown>, errors: string[]
     }
   }
   if (payload.tokens !== undefined && payload.tokens !== null) {
-    if (typeof payload.tokens !== 'object' || Array.isArray(payload.tokens)) {
-      errors.push('payload.tokens 必须是对象')
-    } else {
-      const raw = payload.tokens as Record<string, unknown>
-      const keys = Object.keys(raw)
-      if (keys.length > PLUGIN_LIMITS.maxThemeTokens) {
-        errors.push(`payload.tokens 最多 ${PLUGIN_LIMITS.maxThemeTokens} 个变量`)
-      } else {
-        const tokens: Record<string, string> = {}
-        for (const key of keys) {
-          const value = raw[key]
-          if (typeof value !== 'string') {
-            errors.push(`payload.tokens.${key} 必须是字符串`)
-            continue
-          }
-          const v = value.trim()
-          if (key === THEME_RADIUS_VAR) {
-            if (!isRadiusValue(v)) {
-              errors.push(`payload.tokens.${key} 必须是 0..2rem 的数值（如 0.75rem）`)
-              continue
-            }
-          } else if ((THEME_COLOR_VARS as readonly string[]).includes(key)) {
-            if (!isHslTriple(v)) {
-              errors.push(`payload.tokens.${key} 必须是 HSL 三段式（如 262 83% 58%）`)
-              continue
-            }
-          } else {
-            errors.push(`payload.tokens 不支持变量 ${key}`)
-            continue
-          }
-          tokens[key] = v
-          entries++
-        }
-        if (Object.keys(tokens).length > 0) out.tokens = tokens
-      }
-    }
+    const parsed = validateThemeTokenMap(payload.tokens, 'tokens', errors)
+    if (parsed.tokens) out.tokens = parsed.tokens
+    entries += parsed.count
+  }
+  if (payload.tokensDark !== undefined && payload.tokensDark !== null) {
+    const parsed = validateThemeTokenMap(payload.tokensDark, 'tokensDark', errors)
+    if (parsed.tokens) out.tokensDark = parsed.tokens
+    entries += parsed.count
   }
   if (entries === 0 && errors.length === 0) {
-    errors.push('payload 至少需要 accent 或 tokens 之一')
+    errors.push('payload 至少需要 accent 或 tokens（或 tokensDark）之一')
   }
   return out
 }
@@ -1003,16 +1028,24 @@ export function summarizePluginManifest(manifest: PluginManifest): PluginSummary
   } else if (manifest.kind === 'theme') {
     const payload = manifest.payload as ThemePayload
     summary.accent = payload.accent
-    summary.themeTokenCount = payload.tokens ? Object.keys(payload.tokens).length : 0
-    if (payload.tokens) {
-      summary.palettePreview = [
-        payload.tokens['--background'],
-        payload.tokens['--primary'],
-        payload.tokens['--secondary'],
-        payload.tokens['--accent'] || payload.tokens['--muted'],
-        payload.tokens['--foreground'],
-      ].filter(Boolean) as string[]
-    }
+    const lightCount = payload.tokens ? Object.keys(payload.tokens).length : 0
+    const darkCount = payload.tokensDark ? Object.keys(payload.tokensDark).length : 0
+    summary.themeTokenCount = lightCount + darkCount
+    summary.hasDarkTokens = darkCount > 0
+    const pickPalette = (tokens?: Record<string, string>) =>
+      tokens
+        ? ([
+            tokens['--background'],
+            tokens['--primary'],
+            tokens['--secondary'],
+            tokens['--accent'] || tokens['--muted'],
+            tokens['--foreground'],
+          ].filter(Boolean) as string[])
+        : undefined
+    const lightPalette = pickPalette(payload.tokens)
+    if (lightPalette && lightPalette.length > 0) summary.palettePreview = lightPalette
+    const darkPalette = pickPalette(payload.tokensDark)
+    if (darkPalette && darkPalette.length > 0) summary.paletteDarkPreview = darkPalette
   } else if (manifest.kind === 'search-pack') {
     const payload = manifest.payload as SearchPackPayload
     summary.engineCount = payload.engines?.length ?? 0
@@ -1255,29 +1288,35 @@ export function diffPluginManifests(base: PluginManifest, target: PluginManifest
       result.hasChanges = true
     }
 
-    const baseTokens = basePayload.tokens ?? {}
-    const targetTokens = targetPayload.tokens ?? {}
     const tokenChanges: PluginDiffThemeTokenChange[] = []
-
-    for (const [key, tVal] of Object.entries(targetTokens)) {
-      if (!(key in baseTokens)) {
-        tokenChanges.push({ token: key, newValue: tVal, status: 'added' })
-        result.tokensAddedCount++
-        result.hasChanges = true
-      } else if (baseTokens[key] !== tVal) {
-        tokenChanges.push({ token: key, oldValue: baseTokens[key], newValue: tVal, status: 'modified' })
-        result.tokensModifiedCount++
-        result.hasChanges = true
+    const diffTokenGroup = (
+      baseMap: Record<string, string>,
+      targetMap: Record<string, string>,
+      prefix: string,
+    ) => {
+      for (const [key, tVal] of Object.entries(targetMap)) {
+        const tokenLabel = prefix ? `${prefix}:${key}` : key
+        if (!(key in baseMap)) {
+          tokenChanges.push({ token: tokenLabel, newValue: tVal, status: 'added' })
+          result.tokensAddedCount++
+          result.hasChanges = true
+        } else if (baseMap[key] !== tVal) {
+          tokenChanges.push({ token: tokenLabel, oldValue: baseMap[key], newValue: tVal, status: 'modified' })
+          result.tokensModifiedCount++
+          result.hasChanges = true
+        }
+      }
+      for (const [key, bVal] of Object.entries(baseMap)) {
+        if (!(key in targetMap)) {
+          tokenChanges.push({ token: prefix ? `${prefix}:${key}` : key, oldValue: bVal, status: 'removed' })
+          result.tokensRemovedCount++
+          result.hasChanges = true
+        }
       }
     }
 
-    for (const [key, bVal] of Object.entries(baseTokens)) {
-      if (!(key in targetTokens)) {
-        tokenChanges.push({ token: key, oldValue: bVal, status: 'removed' })
-        result.tokensRemovedCount++
-        result.hasChanges = true
-      }
-    }
+    diffTokenGroup(basePayload.tokens ?? {}, targetPayload.tokens ?? {}, '')
+    diffTokenGroup(basePayload.tokensDark ?? {}, targetPayload.tokensDark ?? {}, 'dark')
 
     result.tokenChanges = tokenChanges
   } else if (kind === 'search-pack' && base.kind === 'search-pack') {

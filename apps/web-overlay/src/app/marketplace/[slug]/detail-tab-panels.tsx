@@ -205,45 +205,93 @@ export function DetailTabPanels(props: DetailTabPanelsProps) {
               )}
 
               {/* theme 主题调色板展示 */}
-              {plugin.kind === 'theme' && payload && (
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                      <Palette className="w-4 h-4 text-violet-500" />
-                      <span>主题色板与变量定义</span>
-                    </h3>
-                    {payload.accent && (
-                      <Badge variant="outline" className="text-xs">
-                        强调色系: {payload.accent}
-                      </Badge>
-                    )}
-                  </div>
-
-                  {payload.tokens && Object.keys(payload.tokens).length > 0 ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                      {Object.entries(payload.tokens).map(([k, v]) => (
+              {plugin.kind === 'theme' && payload && (() => {
+                const lightEntries = payload.tokens ? Object.entries(payload.tokens as Record<string, unknown>) : []
+                const darkEntries = payload.tokensDark
+                  ? Object.entries(payload.tokensDark as Record<string, unknown>)
+                  : []
+                const renderTokenGrid = (entries: Array<[string, unknown]>, isDarkPalette = false) => (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                    {entries.map(([k, v]) => {
+                      const valStr = String(v)
+                      const isColor = k !== '--radius' && !valStr.endsWith('rem') && !valStr.endsWith('px')
+                      return (
                         <div
-                          key={k}
-                          className="rounded-xl border border-border/60 bg-card/60 p-3.5 space-y-2 flex items-center justify-between"
+                          key={`${isDarkPalette ? 'dark' : 'light'}-${k}`}
+                          className="rounded-xl border border-border/60 bg-card/60 p-3.5 space-y-2 flex items-center justify-between gap-2"
                         >
-                          <div className="space-y-0.5">
-                            <span className="font-mono text-xs text-foreground block">{k}</span>
-                            <span className="font-mono text-[10px] text-muted-foreground block">
-                              hsl({String(v)})
+                          <div className="space-y-0.5 min-w-0">
+                            <span className="font-mono text-xs text-foreground block truncate">{k}</span>
+                            <span className="font-mono text-[10px] text-muted-foreground block truncate">
+                              {isColor ? `hsl(${valStr})` : valStr}
                             </span>
                           </div>
-                          <div
-                            className="w-8 h-8 rounded-lg border border-border/80 shadow-2xs shrink-0"
-                            style={{ backgroundColor: `hsl(${String(v)})` }}
-                          />
+                          {isColor ? (
+                            <div
+                              className="w-8 h-8 rounded-lg border border-border/80 shadow-2xs shrink-0"
+                              style={{ backgroundColor: `hsl(${valStr})` }}
+                            />
+                          ) : (
+                            <div
+                              className="w-8 h-8 border border-border/80 bg-muted/60 shrink-0"
+                              style={{ borderRadius: valStr }}
+                              title={`圆角 ${valStr}`}
+                            />
+                          )}
                         </div>
-                      ))}
+                      )
+                    })}
+                  </div>
+                )
+
+                return (
+                  <div className="space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                        <Palette className="w-4 h-4 text-violet-500" />
+                        <span>主题色板与变量定义</span>
+                      </h3>
+                      <div className="flex items-center gap-1.5">
+                        {darkEntries.length > 0 && (
+                          <Badge
+                            variant="outline"
+                            className="text-xs border-violet-500/30 bg-violet-500/5 text-violet-600 dark:text-violet-300"
+                          >
+                            支持深浅双模
+                          </Badge>
+                        )}
+                        {payload.accent && (
+                          <Badge variant="outline" className="text-xs">
+                            强调色系: {payload.accent}
+                          </Badge>
+                        )}
+                      </div>
                     </div>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">未覆盖任何自定义色彩变量</p>
-                  )}
-                </div>
-              )}
+
+                    {lightEntries.length > 0 ? (
+                      <div className="space-y-2">
+                        {darkEntries.length > 0 && (
+                          <div className="text-xs font-medium text-muted-foreground">
+                            浅色模式变量 ({lightEntries.length})
+                          </div>
+                        )}
+                        {renderTokenGrid(lightEntries, false)}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">未覆盖任何自定义色彩变量</p>
+                    )}
+
+                    {darkEntries.length > 0 && (
+                      <div className="space-y-2 pt-2 border-t border-border/40">
+                        <div className="text-xs font-medium text-muted-foreground">
+                          深色模式专属变量 ({darkEntries.length})
+                        </div>
+                        {renderTokenGrid(darkEntries, true)}
+                      </div>
+                    )}
+                  </div>
+                )
+              })()}
 
               {/* search-pack 搜索引擎配置展示 */}
               {plugin.kind === 'search-pack' && payload?.engines && (

@@ -26,9 +26,9 @@ const AiPluginStudioModal = dynamic(
 )
 import { validatePlugin, publishPlugin, submitPluginVersion, fetchPluginDetail, checkPluginUrls, fetchPlugins, type HubPluginItem } from '@/lib/navhub-api'
 import { PLUGIN_MANIFEST_VERSION, type PluginKind } from '@/lib/plugins/plugin-manifest'
-import { bundlePayloadJson, filterBundleCandidates, mergeBundleCandidates, parseBundleSelection, toggleBundleMember, type BundleCandidate, type BundleMemberKind } from '@/lib/plugins/bundle-builder'
+import { bundlePayloadJson, filterBundleCandidates, isBundleMemberKind, mergeBundleCandidates, parseBundleSelection, toggleBundleMember, type BundleCandidate, type BundleMemberKind, type BundleSelectionItem } from '@/lib/plugins/bundle-builder'
 import { Badge } from '@/components/ui/badge'
-import { ArrowLeft, CheckCircle2, Sparkles, Loader2 } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Sparkles, Loader2, GitFork } from 'lucide-react'
 import { toast } from 'sonner'
 
 /** 默认把补丁位 +1，作者仍可手动改成更高的版本号 */
@@ -43,7 +43,9 @@ export default function PluginPublishPage() {
   const router = useRouter()
 
   // 编辑模式：/marketplace/publish?from=<slug>（仅作者本人可进入）
+  // 衍生模式：/marketplace/publish?remix=<slug>（基于他人插件二次创作）
   const [editingSlug, setEditingSlug] = useState<string | null>(null)
+  const [forkedFromSlug, setForkedFromSlug] = useState<string | null>(null)
   const [changelog, setChangelog] = useState('')
   const [loadingExisting, setLoadingExisting] = useState(false)
 
@@ -149,39 +151,118 @@ export default function PluginPublishPage() {
   }, [kind, bundleCandidatesLoaded, bundleCandidatesLoading, loadBundleCandidates])
 
   useEffect(() => {
-    const from = new URLSearchParams(window.location.search).get('from')
-    if (!from) return
-    let cancelled = false
-    setLoadingExisting(true)
-    void (async () => {
-      const res = await fetchPluginDetail(from)
-      if (cancelled) return
-      if (!res?.plugin) {
-        toast.error('未找到要更新的插件')
+    const sp = new URLSearchParams(window.location.search)
+    const from = sp.get('from')
+    const remix = sp.get('remix')
+    const requestedKind = sp.get('kind')
+    const itemsParam = sp.get('items')
+
+    if (from) {
+      let cancelled = false
+      setLoadingExisting(true)
+      void (async () => {
+        const res = await fetchPluginDetail(from)
+        if (cancelled) return
+        if (!res?.plugin) {
+          toast.error('未找到要更新的插件')
+          setLoadingExisting(false)
+          return
+        }
+        if (!res.plugin.isOwner) {
+          toast.error('只有插件作者可以发布新版本')
+          router.replace(`/marketplace/${encodeURIComponent(from)}`)
+          return
+        }
+        const manifest = res.plugin.manifest ?? {}
+        setEditingSlug(from)
+        setForkedFromSlug(null)
+        setKind(manifest.kind ?? res.plugin.kind)
+        setName(manifest.name ?? res.plugin.name ?? '')
+        setDescription(manifest.description ?? res.plugin.description ?? '')
+        setVersion(nextPatchVersion(manifest.version ?? res.plugin.version))
+        setAuthor(manifest.author ?? res.plugin.author ?? '')
+        setLicense(manifest.license ?? '')
+        setHomepage(manifest.homepage ?? '')
+        setTagsInput((manifest.tags ?? []).join(', '))
+        setIcon(manifest.icon ?? '')
+        setPayloadJson(JSON.stringify(manifest.payload ?? {}, null, 2))
         setLoadingExisting(false)
+      })()
+      return () => {
+        cancelled = true
+      }
+    }
+
+    if (remix) {
+      let cancelled = false
+      setLoadingExisting(true)
+      void (async () => {
+        const res = await fetchPluginDetail(remix)
+        if (cancelled) return
+        if (!res?.plugin) {
+          toast.error('未找到要衍生创作的源插件')
+          setLoadingExisting(false)
+          return
+        }
+        const manifest = res.plugin.manifest ?? {}
+        setEditingSlug(null)
+        setForkedFromSlug(res.plugin.slug)
+        setKind(manifest.kind ?? res.plugin.kind)
+        setName(`${manifest.name ?? res.plugin.name ?? res.plugin.slug} (Remix)`)
+        setDescription(manifest.description ?? res.plugin.description ?? '')
+        setVersion('1.0.0')
+        setLicense(manifest.license ?? 'MIT')
+        setHomepage(manifest.homepage ?? '')
+        setTagsInput((manifest.tags ?? []).join(', '))
+        setIcon(manifest.icon ?? '')
+        setPayloadJson(JSON.stringify(manifest.payload ?? {}, null, 2))
+        setLoadingExisting(false)
+        toast.success(`已载入「${res.plugin.name}」蓝本，您可以自由定制并发布二创版本`)
+      })()
+      return () => {
+        cancelled = true
+      }
+    }
+
+    if (requestedKind === 'bundle') {
+      let cancelled = false
+      setKind('bundle')
+      const rawSlugs = (itemsParam ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 12)
+      if (rawSlugs.length === 0) {
+        setPayloadJson(bundlePayloadJson([]))
         return
       }
-      if (!res.plugin.isOwner) {
-        toast.error('只有插件作者可以发布新版本')
-        router.replace(`/marketplace/${encodeURIComponent(from)}`)
-        return
+      setLoadingExisting(true)
+      void (async () => {
+        const details = await Promise.all(
+          rawSlugs.map((s) =>
+            fetchPluginDetail(s).catch(() => {
+              /* 个别预选成员详情不可达时忽略，保留其余有效成员 */
+              return null
+            }),
+          ),
+        )
+        if (cancelled) return
+        const members: BundleSelectionItem[] = []
+        for (const res of details) {
+          const p = res?.plugin
+          if (p && isBundleMemberKind(p.kind) && !members.some((m) => m.slug === p.slug)) {
+            members.push({ slug: p.slug, kind: p.kind })
+          }
+        }
+        setPayloadJson(bundlePayloadJson(members))
+        if (members.length > 0) {
+          toast.success(`已为您预选 ${members.length} 个组合包成员`)
+        }
+        setLoadingExisting(false)
+      })()
+      return () => {
+        cancelled = true
       }
-      const manifest = res.plugin.manifest ?? {}
-      setEditingSlug(from)
-      setKind(manifest.kind ?? res.plugin.kind)
-      setName(manifest.name ?? res.plugin.name ?? '')
-      setDescription(manifest.description ?? res.plugin.description ?? '')
-      setVersion(nextPatchVersion(manifest.version ?? res.plugin.version))
-      setAuthor(manifest.author ?? res.plugin.author ?? '')
-      setLicense(manifest.license ?? '')
-      setHomepage(manifest.homepage ?? '')
-      setTagsInput((manifest.tags ?? []).join(', '))
-      setIcon(manifest.icon ?? '')
-      setPayloadJson(JSON.stringify(manifest.payload ?? {}, null, 2))
-      setLoadingExisting(false)
-    })()
-    return () => {
-      cancelled = true
     }
   }, [router])
 
@@ -359,6 +440,7 @@ export default function PluginPublishPage() {
       homepage: homepage.trim() || undefined,
       tags: tags.length > 0 ? tags : undefined,
       icon: icon.trim() || undefined,
+      ...(forkedFromSlug ? { forkedFrom: forkedFromSlug } : {}),
       payload: parsedPayload,
     }
   }
@@ -472,13 +554,26 @@ export default function PluginPublishPage() {
                   <span>{editingSlug ? '作者更新向导' : '声明式扩展向导'}</span>
                 </div>
                 <h1 className="text-xl sm:text-2xl font-bold text-foreground">
-                  {editingSlug ? '发布新版本' : '投稿发布新插件'}
+                  {editingSlug ? '发布新版本' : forkedFromSlug ? '衍生创作并发布插件' : '投稿发布新插件'}
                 </h1>
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   {editingSlug
                     ? '版本号必须大于当前版本，类型不可变；提交后重新进入审核队列，旧语义索引会立即失效。'
                     : '按照声明式 JSON 契约分享您的网址合集、看板配置或个性化配色主题。'}
                 </p>
+                {forkedFromSlug && (
+                  <div className="mt-2 inline-flex items-center gap-2 px-3 py-1 rounded-xl border border-violet-500/30 bg-violet-500/10 text-xs text-violet-700 dark:text-violet-300">
+                    <GitFork className="w-3.5 h-3.5 shrink-0" />
+                    <span>正在基于上游插件「{forkedFromSlug}」衍生创作（提交后自动保留 Remix 署名谱系）</span>
+                    <button
+                      type="button"
+                      onClick={() => setForkedFromSlug(null)}
+                      className="underline opacity-80 hover:opacity-100 ml-1"
+                    >
+                      解除关联
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* AI 灵感辅助生成横幅 */}

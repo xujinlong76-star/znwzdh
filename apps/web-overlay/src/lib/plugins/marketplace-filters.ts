@@ -34,6 +34,9 @@ export interface MarketplaceFilterState {
   kind: string
   sort: MarketplaceSort
   q: string
+  tag?: string
+  starred?: boolean
+  installed?: boolean
 }
 
 function includes<T extends string>(values: readonly T[], value: string): value is T {
@@ -45,11 +48,18 @@ export function parseMarketplaceFilters(search: string): MarketplaceFilterState 
   const params = new URLSearchParams(search)
   const rawKind = params.get('kind')?.trim() ?? ''
   const rawSort = params.get('sort')?.trim() ?? ''
-  return {
+  const rawTag = params.get('tag')?.trim() ?? ''
+  const rawStarred = params.get('starred')?.trim() ?? ''
+  const rawInstalled = params.get('installed')?.trim() ?? ''
+  const state: MarketplaceFilterState = {
     kind: includes(MARKETPLACE_KINDS, rawKind) ? rawKind : '',
     q: params.get('q')?.trim() ?? '',
     sort: includes(MARKETPLACE_SORTS, rawSort) ? rawSort : DEFAULT_MARKETPLACE_SORT,
   }
+  if (rawTag) state.tag = rawTag
+  if (rawStarred === '1' || rawStarred === 'true') state.starred = true
+  if (rawInstalled === '1' || rawInstalled === 'true') state.installed = true
+  return state
 }
 
 /**
@@ -60,6 +70,9 @@ export function buildMarketplaceQuery(state: MarketplaceFilterState): string {
   const params = new URLSearchParams()
   if (state.kind) params.set('kind', state.kind)
   if (state.q) params.set('q', state.q)
+  if (state.tag) params.set('tag', state.tag)
+  if (state.starred) params.set('starred', '1')
+  if (state.installed) params.set('installed', '1')
   if (state.sort !== DEFAULT_MARKETPLACE_SORT) params.set('sort', state.sort)
   const qs = params.toString()
   return qs ? `?${qs}` : ''

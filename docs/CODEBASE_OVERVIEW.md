@@ -279,7 +279,7 @@ JobRunner.tick()（定时）
 | 协同与布局 | `crdt-sync.ts`、`layout-sync.ts`、`diy-layout/*`、`modular.ts` | LWW 操作日志、Lamport 插槽合并、排版算法 |
 | 体验增强 | `prefetch.ts`、`speculative-prerender.ts`、`deterministic-favicon.ts`、`keyboard-nav.ts` | 卡尔曼轨迹预取、Speculation Rules、确定性图标 |
 | 治理与安全 | `facets.ts`、`taxonomy-governance.ts`、`relations.ts`、`vault.ts`、`health-sentinel.ts` | 分面词表、治理提案、关系类型、E2EE、软 404 检测 |
-| 契约 | `mcp-schemas.ts` | 41 个 MCP 工具的 zod 入参 + 元数据（REST/OpenAPI 同源） |
+| 契约 | `mcp-schemas.ts` | 45 个 MCP 工具的 zod 入参 + 元数据（REST/OpenAPI 同源） |
 
 ### 5.2 `packages/store`：双方言 + 双索引
 
@@ -371,15 +371,15 @@ JobRunner.tick()（定时）
 
 横切关注点全部在 `server.ts`（384 行）：`onRoute` 收集 OpenAPI、`onRequest` 做请求 ID + 分级鉴权、`onSend` 做安全头 + 路由级缓存/ETag、`onResponse` 记指标、`setErrorHandler` 兜底。
 
-### 5.5 `packages/mcp`：41 个工具
+### 5.5 `packages/mcp`：45 个工具
 
-28 个 read、12 个 write、1 个 admin（其中 `run_job` 为 admin 专属，会触发全站扫描）。按域拆在 `handlers/`：
+31 个 read、13 个 write、1 个 admin（其中 `run_job` 为 admin 专属，会触发全站扫描）。按域拆在 `handlers/`：
 
 | 域 | 工具 |
 | :--- | :--- |
 | sites | `search_sites`、`get_site`、`create_site`、`update_site`、`set_status`、`batch_import`、`export_sites`、`health_check`、`refresh_site`、`delete_site` |
 | catalog | `list_categories`、`list_tags`、`get_stats`、`get_trending`、`list_collections`、`get_collection` |
-| plugins | `list_plugins`、`search_plugins`、`install_plugin`、`star_plugin`、`update_plugin` |
+| plugins | `list_plugins`、`search_plugins`、`get_plugin_detail`、`list_installed_plugins`、`validate_plugin`、`install_plugin`、`uninstall_plugin`、`star_plugin`、`update_plugin` |
 | jobs | `run_job`、`list_jobs` |
 | algorithms | `get_architecture_recipe`、`compare_technologies`、`heal_broken_site`、`find_tech_path`、`analyze_stack_compatibility`、`cluster_sites` |
 | discovery | `get_alternatives`、`resolve_wayback` |
@@ -470,7 +470,7 @@ JobRunner.tick()（定时）
 | 文档说法 | 实际代码 | 位置 |
 | :--- | :--- | :--- |
 | 「62 条 REST 路由」 | **312 个端点**（49 个路由插件，见 `docs/metrics.json` 的 `restRoutes`） | `wiki.md` §2.2（`README.md` 无此说法） |
-| MCP「15 个 / 17 个工具」 | **41 个**（28 read / 12 write / 1 admin） | `wiki.md` §7（`README.md` 无此说法） |
+| MCP「15 个 / 17 个工具」 | **45 个**（31 read / 13 write / 1 admin） | `wiki.md` §7（`README.md` 无此说法） |
 | 「19 张核心表」 | **46 张** | `wiki.md` §5.2 |
 | 「洛伦兹双曲超曲面 / 闵可夫斯基内积」 | **双模型并存，非术语不一致**：`core/src/hyperbolic.ts`（284 行）同时实现庞加莱球（`poincareDistance`、`mobiusAdd`、`expMap0`，供算法实验室面板经 `findTopAlternativesInHyperbolicSpace` 调用）与洛伦兹（`lorentzInnerProduct`、`lorentzDistance`，附双向换算 `poincareToLorentz`/`lorentzToPoincare`）；线上排序 `api/src/routes/rank.ts` 用洛伦兹距离重排并回 `manifold: "lorentz-hyperboloid"`。README §5 与 wiki §4.2 的洛伦兹说法属实（2026-11-11 核对，原行「仅庞加莱实现」为误判） | `README.md` §5、`wiki.md` §4.2 vs `core/src/hyperbolic.ts`、`api/src/routes/rank.ts` |
 | 「web 与 web-overlay 保持 100% 同步」 | **该说法现行文档已无出处**（`wiki.md` §3.1 现讲生成镜像机制，不再提 100% 同步；本表为唯一引用处）；机制是生成镜像而非人工同步：`apps/web` 由 `mirror:web` 从 overlay 生成，CI 先 vendor 再校验。2026-11-11 复测：`mirror:web` 后 `check:overlay` 通过，1153 个覆盖层文件一致；未重新生成的旧克隆会报漂移（本次实测 11 漂移 + 7 缺失，均为成长/视频线已推 main 的文件，须先 `mirror:web`）。扫描期间曾观测到的 74 漂移 + 25 缺失为历史记录 | `docs/CODEBASE_OVERVIEW.md` §10 P0、`wiki.md` §3.1 |

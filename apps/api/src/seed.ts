@@ -464,6 +464,38 @@ export async function runSeed(opts: { withEmbeddings?: boolean } = {}): Promise<
     }
   }
 
+  // 若库内尚无任何编辑精选，按 5 大插件类型初始化一组代表性精选（不覆盖管理员后续调整）
+  try {
+    const existingFeatured = await ctx.repo.listPlugins({ featured: true, status: "published", limit: 1 });
+    if (existingFeatured.total === 0) {
+      const curatedFeatured = [
+        { slug: "ai-agentic-future-bundle", rank: 100 },
+        { slug: "geek-starter-bundle", rank: 95 },
+        { slug: "ai-tools-arsenal", rank: 90 },
+        { slug: "front-end-arsenal", rank: 85 },
+        { slug: "ai-agentic-coding", rank: 80 },
+        { slug: "dev-search-arsenal", rank: 75 },
+        { slug: "ai-deep-search-pack", rank: 70 },
+        { slug: "catppuccin-mocha", rank: 65 },
+        { slug: "dracula-dark", rank: 60 },
+        { slug: "aurora-emerald", rank: 55 },
+        { slug: "devops-workbench", rank: 50 },
+        { slug: "ai-workbench", rank: 45 },
+      ];
+      for (const pick of curatedFeatured) {
+        const plugin = await ctx.repo.getPluginBySlug(pick.slug);
+        if (plugin && plugin.status === "published") {
+          await ctx.repo.setPluginFeatured(pick.slug, true, pick.rank, {
+            actor: "seed",
+            actorKind: "system",
+          });
+        }
+      }
+    }
+  } catch (err) {
+    console.warn("[seed] 编辑精选初始化跳过:", err);
+  }
+
   // 平替雷达放在最后：站点包（5845 条）此时已全部落地，目标站的可解析率最高
   const siteRows = (await ctx.repo.raw("SELECT id, url FROM sites WHERE deleted_at IS NULL")) as unknown as Array<{
     id: string;

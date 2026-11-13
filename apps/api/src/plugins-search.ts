@@ -45,7 +45,7 @@ export type { PluginSearchItem, PluginSearchResult };
  */
 function toSearchItem(p: PluginRecord, score?: number | null): PluginSearchItem {
   const item: PluginSearchItem = { ...p, summary: summarizePluginManifest(p.manifest) };
-  if (p.kind === "site-pack") delete item.manifest;
+  if (p.kind !== "theme") delete item.manifest;
   if (score !== undefined) item.score = score;
   return item;
 }
@@ -54,6 +54,7 @@ export interface SimilarPluginsResult {
   items: PluginSearchItem[];
   total: number;
   degraded: boolean;
+  fallbackUsed?: boolean;
 }
 
 function msg(err: unknown): string {
@@ -186,6 +187,7 @@ export async function similarPlugins(
   ctx: AppContext,
   slug: string,
   limit = 6,
+  opts: { allowFallback?: boolean } = {},
 ): Promise<SimilarPluginsResult> {
   const n = Math.min(20, Math.max(1, limit));
   const self = await ctx.repo.getPluginBySlug(slug);
@@ -235,8 +237,8 @@ export async function similarPlugins(
     kickWarmup(ctx);
   }
 
-  // 3. 混合融合：若两者皆无，则返回空
-  if (vectorSlugs.length === 0 && coInstallSlugs.length === 0) {
+  // 3. 混合融合：若两者皆无且未开启同类兜底，则返回空 + degraded
+  if (vectorSlugs.length === 0 && coInstallSlugs.length === 0 && !opts.allowFallback) {
     return { items: [], total: 0, degraded: !vec };
   }
 
@@ -253,12 +255,38 @@ export async function similarPlugins(
   const candidateSlugs = Array.from(rrfScores.keys());
   candidateSlugs.sort((a, b) => (rrfScores.get(b) ?? 0) - (rrfScores.get(a) ?? 0));
 
-  const rawList = await ctx.repo.getPluginsBySlugs(candidateSlugs);
+  const rawList = candidateSlugs.length > 0 ? await ctx.repo.getPluginsBySlugs(candidateSlugs) : [];
   const bySlug = new Map(rawList.map((p) => [p.slug, p]));
   const hydrated = candidateSlugs
     .map((s) => bySlug.get(s))
     .filter((p): p is PluginRecord => Boolean(p) && p!.status === "published");
 
+  let fallbackUsed = false;
+  if (opts.allowFallback && hydrated.length < n) {
+    const picked = new Set<string>([slug, ...hydrated.map((p) => p.slug)]);
+    const selfTags = new Set((self.tags ?? []).map((t) => t.toLowerCase()));
+    const pool = await ctx.repo.listPlugins({
+      status: "published",
+      kind: self.kind,
+      sort: "popular",
+      limit: Math.max(24, n * 4),
+    });
+    const scored = pool.items
+      .filter((p) => !picked.has(p.slug))
+      .map((p) => {
+        const overlap = (p.tags ?? []).reduce((acc, t) => acc + (selfTags.has(t.toLowerCase()) ? 1 : 0), 0);
+        return { p, overlap };
+      })
+      .sort((a, b) => b.overlap - a.overlap || b.p.installCount - a.p.installCount);
+    for (const entry of scored) {
+      if (hydrated.length >= n) break;
+      hydrated.push(entry.p);
+      picked.add(entry.p.slug);
+      fallbackUsed = true;
+    }
+  }
+
   const items = hydrated.slice(0, n).map((p) => toSearchItem(p));
-  return { items, total: items.length, degraded: !vec && coInstallSlugs.length > 0 ? false : !vec };
+  const degraded = !fallbackUsed && !vec && coInstallSlugs.length === 0;
+  return { items, total: items.length, degraded, ...(fallbackUsed ? { fallbackUsed: true } : {}) };
 }

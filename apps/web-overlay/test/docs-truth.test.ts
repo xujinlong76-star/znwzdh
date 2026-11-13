@@ -37,7 +37,7 @@ const METRICS = JSON.parse(read("docs/metrics.json")) as { restRoutes: number; t
 
 /** MCP_TOOL_DEFS 数组区内的工具条目（`name: "xxx"`，双引号，4 空格缩进）。 */
 function mcpToolDefs(): Array<{ name: string; scope: string }> {
-  const src = read("packages/core/src/mcp-schemas.ts");
+  const src = read("packages/core/src/mcp-schemas.ts").replace(/\r\n/g, "\n");
   const start = src.indexOf("export const MCP_TOOL_DEFS");
   const end = src.indexOf("\n];", start);
   const body = src.slice(start, end);
@@ -48,32 +48,32 @@ function mcpToolDefs(): Array<{ name: string; scope: string }> {
   return entries;
 }
 
-describe("B13-1 MCP 工具数：代码 41（28 read / 12 write / 1 admin）", () => {
-  it("MCP_TOOL_DEFS 共 41 个工具", () => {
-    expect(mcpToolDefs()).toHaveLength(41);
+describe("B13-1 MCP 工具数：代码 45（31 read / 13 write / 1 admin）", () => {
+  it("MCP_TOOL_DEFS 共 45 个工具", () => {
+    expect(mcpToolDefs()).toHaveLength(45);
   });
 
-  it("scope 分布 28 read / 12 write / 1 admin", () => {
+  it("scope 分布 31 read / 13 write / 1 admin", () => {
     const defs = mcpToolDefs();
     const count = (scope: string) => defs.filter((d) => d.scope === scope).length;
-    expect(count("read")).toBe(28);
-    expect(count("write")).toBe(12);
+    expect(count("read")).toBe(31);
+    expect(count("write")).toBe(13);
     expect(count("admin")).toBe(1);
   });
 
-  it("wiki 与概览称 41，不再称 15/17/35/32", () => {
-    expect(WIKI).toContain("41 个 MCP 标准工具");
-    expect(WIKI).toContain("41 个标准工具（28 read / 12 write / 1 admin）");
+  it("wiki 与概览称 45，不再称 15/17/35/32/41", () => {
+    expect(WIKI).toContain("45 个 MCP 标准工具");
+    expect(WIKI).toContain("45 个标准工具（31 read / 13 write / 1 admin）");
     expect(WIKI).not.toContain("15 个 MCP");
     expect(WIKI).not.toContain("17 个标准工具");
-    expect(OVERVIEW).toContain("41 个工具");
-    expect(OVERVIEW).toContain("28 个 read、12 个 write、1 个 admin");
+    expect(OVERVIEW).toContain("45 个工具");
+    expect(OVERVIEW).toContain("31 个 read、13 个 write、1 个 admin");
     expect(OVERVIEW).not.toContain("35 个工具");
     expect(OVERVIEW).not.toContain("32 个 MCP 工具");
-    expect(OVERVIEW).toContain("**41 个**（28 read / 12 write / 1 admin）");
+    expect(OVERVIEW).toContain("**45 个**（31 read / 13 write / 1 admin）");
   });
 
-  it("概览 §5.5 域表列全 41 个工具名（含此前漏掉的 6 个）", () => {
+  it("概览 §5.5 域表列全 45 个工具名（含新增插件市场工具）", () => {
     for (const name of [
       "get_collection",
       "list_favorites",
@@ -81,6 +81,10 @@ describe("B13-1 MCP 工具数：代码 41（28 read / 12 write / 1 admin）", ()
       "get_profile_summary",
       "star_plugin",
       "update_plugin",
+      "get_plugin_detail",
+      "list_installed_plugins",
+      "validate_plugin",
+      "uninstall_plugin",
     ]) {
       expect(OVERVIEW).toContain(`\`${name}\``);
     }

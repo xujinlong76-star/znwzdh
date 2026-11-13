@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
+import { JsonLd } from '@/components/json-ld'
 import { hubGet } from '@/lib/server/hub'
 import { PluginMarketBoard } from '@/components/plugin-market-board'
 import {
@@ -12,7 +13,9 @@ import {
   DEFAULT_MARKETPLACE_SORT,
   parseMarketplaceFilters,
 } from '@/lib/plugins/marketplace-filters'
-import type { HubPluginItem } from '@/lib/navhub-api'
+import type { HubPluginFacets, HubPluginItem } from '@/lib/navhub-api'
+import { marketplaceCollectionLd } from '@/lib/seo/json-ld'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 
 /**
@@ -33,7 +36,7 @@ import { pageShareMetadata } from '@/lib/seo/metadata'
  * 无筛选时才取精选与三榜（与岛内 effect 同款条件）：避免筛选视图带无关推荐。
  */
 
-type HubPluginsResponse = { items: HubPluginItem[]; total: number }
+type HubPluginsResponse = { items: HubPluginItem[]; total: number; facets?: HubPluginFacets }
 
 type RankGroups = {
   popular: HubPluginItem[]
@@ -107,15 +110,17 @@ export async function generateMetadata({
   const state = parseMarketplaceFilters(searchToString(sp))
   const shortlinkInvalid = isShortlinkInvalidNotice(sp)
   const filtered =
-    Boolean(state.kind || state.q) ||
+    Boolean(state.kind || state.q || state.tag || state.starred || state.installed) ||
     state.sort !== DEFAULT_MARKETPLACE_SORT ||
     shortlinkInvalid
   const canonical = `/marketplace${buildMarketplaceQuery(state)}`
   const title = state.q
     ? `插件市场 · 搜索「${state.q}」`
-    : state.kind
-      ? `插件市场 · ${state.kind}`
-      : '插件市场'
+    : state.tag
+      ? `插件市场 · 标签 #${state.tag}`
+      : state.kind
+        ? `插件市场 · ${state.kind}`
+        : '插件市场'
   const description = state.q
     ? `在插件市场搜索「${state.q}」的结果，包含网址包、工作台预设与主题扩展。`
     : '声明式网址包、工作台预设与个性化配色主题扩展中心'
@@ -134,8 +139,9 @@ export default async function MarketplacePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   const sp = await searchParams
-  const { kind, q, sort } = parseMarketplaceFilters(searchToString(sp))
-  const hasFilter = Boolean(q || kind) || sort !== DEFAULT_MARKETPLACE_SORT
+  const { kind, q, sort, tag, starred, installed } = parseMarketplaceFilters(searchToString(sp))
+  const hasFilter =
+    Boolean(q || kind || tag || starred || installed) || sort !== DEFAULT_MARKETPLACE_SORT
   // 短链打不开时 /s 处理器 302 到这里（?shortlink=invalid）：以前参数没人读，
   // 用户被悄悄扔到通用页、没有任何解释。只认处理器实际发出的那一个值。
   const showShortlinkInvalid = isShortlinkInvalidNotice(sp)
@@ -143,24 +149,38 @@ export default async function MarketplacePage({
   const listQuery = new URLSearchParams()
   if (kind) listQuery.set('kind', kind)
   if (q) listQuery.set('q', q)
+  if (tag) listQuery.set('tag', tag)
   listQuery.set('sort', sort)
-  // 全量种子（当前市场 64 个插件）：分页式「加载更多」是客户端追加，
+  // 列表主网格用 slim=1&facets=1 瘦身并同步拉取全市场高频标签与类型统计，既保留完整 SSR <Link> 入链，又显著压缩首屏 HTML 体积
+  listQuery.set('slim', '1')
+  listQuery.set('facets', '1')
+  // 全量种子（当前市场 64+ 个插件）：分页式「加载更多」是客户端追加，
   // 第二页起的插件卡片没有 SSR 入链（link-graph 实测 40/64 孤岛）。
   // API 单页上限 100，必须按 offset 取到 total；「加载更多」按钮在
   // items.length === total 时自然隐藏。筛选交互后仍走 24/页的分页 UX。
   listQuery.set('limit', String(MARKET_LIST_PAGE_SIZE))
 
-  const [list, featuredRes, popularRes, ratingRes, freshRes] = await Promise.all([
-    loadMarketPluginList(listQuery),
-    ...(hasFilter
+  // loadMarketPluginList reads facets from first chunk cleanly
+  const firstMeta = await hubGet<HubPluginsResponse>('/api/plugins?' + listQuery.toString(), 60)
+  let list: HubPluginsResponse | null = null
+  if (firstMeta) {
+    if (firstMeta.total > firstMeta.items.length && firstMeta.items.length >= MARKET_LIST_PAGE_SIZE) {
+      list = (await loadMarketPluginList(listQuery)) ?? firstMeta
+    } else {
+      list = firstMeta
+    }
+  }
+
+  const [featuredRes, popularRes, ratingRes, freshRes] = await Promise.all(
+    hasFilter
       ? [null, null, null, null]
       : [
-          hubGet<HubPluginsResponse>('/api/plugins?featured=true&sort=featured&limit=6', 60),
-          hubGet<HubPluginsResponse>('/api/plugins?sort=popular&limit=5', 60),
-          hubGet<HubPluginsResponse>('/api/plugins?sort=rating&limit=5', 60),
-          hubGet<HubPluginsResponse>('/api/plugins?sort=new&limit=5', 60),
-        ]),
-  ])
+          hubGet<HubPluginsResponse>('/api/plugins?featured=true&sort=featured&slim=1&limit=6', 60),
+          hubGet<HubPluginsResponse>('/api/plugins?sort=popular&slim=1&limit=5', 60),
+          hubGet<HubPluginsResponse>('/api/plugins?sort=rating&slim=1&limit=5', 60),
+          hubGet<HubPluginsResponse>('/api/plugins?sort=new&slim=1&limit=5', 60),
+        ],
+  )
 
   const rankings: RankGroups | null = popularRes && ratingRes && freshRes
     ? {
@@ -170,8 +190,13 @@ export default async function MarketplacePage({
       }
     : null
 
+  const origin = configuredSiteOrigin()
+
   return (
     <Container as="main" id="main-content">
+      {origin && !hasFilter && list && list.items.length > 0 && (
+        <JsonLd data={marketplaceCollectionLd(origin, list.items)} />
+      )}
       <div className="py-6 sm:py-10 space-y-6">
         {showShortlinkInvalid && (
           <div
@@ -190,6 +215,7 @@ export default async function MarketplacePage({
         <PluginMarketBoard
           initialItems={list ? list.items : null}
           initialTotal={list?.total ?? 0}
+          initialFacets={firstMeta?.facets ?? null}
           initialFeatured={featuredRes ? featuredRes.items : null}
           initialRankings={rankings}
         />

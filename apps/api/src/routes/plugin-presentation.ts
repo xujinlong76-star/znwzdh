@@ -121,11 +121,11 @@ export function publicPlugin(
   plugin: Record<string, any>,
   opts: { ownerView?: boolean } = {},
 ): Record<string, any> {
-  const { ownerIdentity: _ownerIdentity, pendingChangelog, ...rest } = plugin;
+  const { ownerIdentity: _ownerIdentity, pendingChangelog, pendingManifest, reviewNote, ...rest } = plugin;
   let aiAudit: { score: number; level: string; auditedAt: number } | null = null;
-  if (rest.reviewNote && typeof rest.reviewNote === "string") {
+  if (reviewNote && typeof reviewNote === "string") {
     try {
-      const parsed = JSON.parse(rest.reviewNote);
+      const parsed = JSON.parse(reviewNote);
       if (typeof parsed.score === "number") {
         aiAudit = {
           score: parsed.score,
@@ -136,6 +136,13 @@ export function publicPlugin(
     } catch {}
     // 显式降级（非静默）：审核备注不是合法 JSON：按「无审核信息」处理
   }
-  const base = opts.ownerView ? { ...rest, pendingChangelog: pendingChangelog ?? null } : rest;
+  const base = opts.ownerView
+    ? {
+        ...rest,
+        reviewNote: reviewNote ?? null,
+        pendingManifest: pendingManifest ?? null,
+        pendingChangelog: pendingChangelog ?? null,
+      }
+    : rest;
   return aiAudit ? { ...base, aiAudit } : base;
 }

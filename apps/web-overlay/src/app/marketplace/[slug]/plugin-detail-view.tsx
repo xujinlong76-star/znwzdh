@@ -22,9 +22,10 @@ import {
   createPluginShortLink,
   trackPluginEvent,
   type HubPluginItem,
-  type HubPluginAuditReport
+  type HubPluginAuditReport,
+  type HubForkedFromPluginSummary,
 } from '@/lib/navhub-api'
-import { pluginKindLabel, PLUGIN_MANIFEST_FILE_SUFFIX, comparePluginVersions } from '@/lib/plugins/plugin-manifest'
+import { pluginKindLabel, PLUGIN_MANIFEST_FILE_SUFFIX } from '@/lib/plugins/plugin-manifest'
 import { resolveInstallAction } from '@/lib/plugins/install-state'
 import type { DetailTab } from './detail-shared'
 
@@ -78,6 +79,8 @@ export default function PluginDetailView({
 }) {
   const [plugin, setPlugin] = useState<HubPluginItem | null>(initialPlugin)
   const [summary, setSummary] = useState<any>(initialSummary)
+  const [forkedFromPlugin, setForkedFromPlugin] = useState<HubForkedFromPluginSummary | null>(null)
+  const [remixes, setRemixes] = useState<HubPluginItem[]>([])
   const [loading, setLoading] = useState(!initialPlugin)
   /**
    * 服务端首屏不携带 identity（身份在 localStorage），installed/starred 一定是
@@ -259,6 +262,8 @@ export default function PluginDetailView({
       if (res && res.plugin) {
         setPlugin(res.plugin)
         setSummary(res.summary)
+        setForkedFromPlugin(res.forkedFromPlugin ?? null)
+        setRemixes(Array.isArray(res.remixes) ? res.remixes : [])
         setStarred(Boolean(res.plugin.starred))
         setStarCount(res.plugin.starCount || 0)
 
@@ -371,6 +376,7 @@ export default function PluginDetailView({
         slug: plugin.slug,
         name: plugin.name,
         tokens: payload?.tokens,
+        tokensDark: payload?.tokensDark,
         accent: payload?.accent,
       })
       // 深色下试用只记录不生效：别谎称正在试用，明说暂停、回浅色可见效果
@@ -509,16 +515,19 @@ export default function PluginDetailView({
                     协议: {plugin.license}
                   </span>
                 )}
-                {plugin.forkedFromSlug && (
+                {(forkedFromPlugin || plugin.forkedFromSlug) && (
                   <span className="text-xs text-muted-foreground flex items-center gap-1">
                     <GitFork className="w-3.5 h-3.5 text-violet-500" />
                     <span>衍生自</span>
                     <Link
-                      href={`/marketplace/${encodeURIComponent(plugin.forkedFromSlug)}`}
+                      href={`/marketplace/${encodeURIComponent(forkedFromPlugin?.slug ?? plugin.forkedFromSlug!)}`}
                       className="text-primary hover:underline font-medium"
                     >
-                      {plugin.forkedFromSlug}
+                      {forkedFromPlugin?.name ?? plugin.forkedFromSlug}
                     </Link>
+                    {forkedFromPlugin?.author && (
+                      <span className="text-muted-foreground">by {forkedFromPlugin.author}</span>
+                    )}
                   </span>
                 )}
                 {plugin.remixCount ? (
@@ -605,12 +614,13 @@ export default function PluginDetailView({
               {plugin.tags && plugin.tags.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {plugin.tags.map((tag) => (
-                    <span
+                    <Link
                       key={tag}
-                      className="text-[11px] px-2 py-0.5 rounded-md bg-muted/60 text-muted-foreground border border-border/40"
+                      href={`/marketplace?tag=${encodeURIComponent(tag)}`}
+                      className="text-[11px] px-2 py-0.5 rounded-md bg-muted/60 text-muted-foreground border border-border/40 hover:border-primary/40 hover:text-primary hover:bg-primary/5 transition-colors"
                     >
                       #{tag}
-                    </span>
+                    </Link>
                   ))}
                 </div>
               )}
@@ -641,11 +651,19 @@ export default function PluginDetailView({
                   type="button"
                   onClick={handleRemix}
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-border/70 bg-background/70 hover:bg-muted text-foreground transition-all"
-                  title="以此插件为蓝本进行二次创作与定制"
+                  title="以此插件为蓝本通过 AI 工坊进行二次创作与定制"
                 >
                   <GitFork className="w-4 h-4 text-violet-500" />
                   <span>衍生创作</span>
                 </button>
+                <Link
+                  href={`/marketplace/publish?remix=${encodeURIComponent(plugin.slug)}`}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-border/70 bg-background/70 hover:bg-muted text-foreground transition-all"
+                  title="在可视化发布台基于此插件手动修改并发布二创版本"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 text-muted-foreground" />
+                  <span>编辑器衍生</span>
+                </Link>
 
                 <button
                   type="button"
@@ -692,7 +710,10 @@ export default function PluginDetailView({
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => setStudioModalOpen(true)}
+                      onClick={() => {
+                        setStudioInitialManifest(undefined)
+                        setStudioModalOpen(true)
+                      }}
                       className="h-[34px] gap-1.5 text-xs border-primary/30 text-primary hover:bg-primary/5"
                     >
                       <Sparkles className="w-4 h-4" />
@@ -1013,6 +1034,55 @@ export default function PluginDetailView({
         />
         </div>
 
+        {/* 社区二创衍生版谱系展示 */}
+        {remixes.length > 0 && (
+          <section className="rounded-3xl border border-border/80 glass-surface p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <GitFork className="w-4 h-4 text-violet-500" />
+                <h2 className="text-sm sm:text-base font-semibold text-foreground">
+                  社区二创衍生版 ({remixes.length})
+                </h2>
+              </div>
+              <Link
+                href={`/marketplace/publish?remix=${encodeURIComponent(plugin.slug)}`}
+                className="text-xs text-primary hover:underline"
+              >
+                发布我的衍生版 →
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {remixes.slice(0, 6).map((rm) => (
+                <Link
+                  key={rm.slug}
+                  href={`/marketplace/${encodeURIComponent(rm.slug)}`}
+                  className="group rounded-2xl border border-border/70 bg-background/60 hover:bg-background hover:border-primary/40 p-3.5 transition-all flex flex-col justify-between gap-2"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-foreground group-hover:text-primary truncate">
+                        {rm.name}
+                      </span>
+                      <span className="text-[10px] font-mono text-muted-foreground shrink-0">
+                        v{rm.version}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground line-clamp-2">
+                      {rm.description || '基于上游插件的社区二次创作版本'}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between text-[10px] text-muted-foreground pt-1 border-t border-border/40">
+                    <span className="truncate">{rm.author || '社区作者'}</span>
+                    <span className="font-mono shrink-0">
+                      {rm.installCount} 安装 · ★ {rm.starCount}
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* 相似插件（语义近邻；语义未就绪时不渲染） */}
         <PluginSimilar slug={plugin.slug} />
 
@@ -1035,6 +1105,7 @@ export default function PluginDetailView({
           auditReport={auditReport}
           studioModalOpen={studioModalOpen}
           setStudioModalOpen={setStudioModalOpen}
+          studioInitialManifest={studioInitialManifest}
           loadDetail={() => void loadDetail()}
         />
 

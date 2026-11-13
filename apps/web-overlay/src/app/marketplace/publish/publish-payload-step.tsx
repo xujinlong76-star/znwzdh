@@ -8,8 +8,14 @@
  */
 'use client'
 
+import dynamic from 'next/dynamic'
 import { Activity, AlertCircle, CheckCircle2, Eye, FileCode2, Loader2, Send } from 'lucide-react'
 import { cn } from '@/lib/utils'
+
+const VisualPayloadBuilder = dynamic(
+  () => import('@/components/plugins/visual-payload-builder').then((m) => m.VisualPayloadBuilder),
+  { ssr: false },
+)
 
 export interface PublishPayloadStepProps {
   kind: string
@@ -44,14 +50,25 @@ export function PublishPayloadStep(props: PublishPayloadStepProps) {
   } = props
   return (
     <>
-            {/* 步骤 3: 声明式 JSON Payload */}
+            {/* 步骤 3: 可视化编辑器（theme / search-pack / site-pack） + 声明式 JSON Payload */}
+            {(kind === 'theme' || kind === 'search-pack' || kind === 'site-pack') && (
+              <VisualPayloadBuilder
+                kind={kind}
+                payloadJson={payloadJson}
+                onChangePayloadJson={(next) => {
+                  setPayloadJson(next)
+                  setValidationResult(null)
+                }}
+              />
+            )}
+
             <div className="space-y-2 pt-2">
               <div className="flex items-center justify-between">
                 <label htmlFor="publish-plugin-payload" className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                   <FileCode2 className="w-4 h-4 text-primary" />
                   <span>第 3 步：定义内容载荷 (payload JSON)</span>
                 </label>
-                <span className="text-[11px] text-muted-foreground">纯声明式 JSON</span>
+                <span className="text-[11px] text-muted-foreground">纯声明式 JSON（与上方编辑器双向同步）</span>
               </div>
               <textarea
                 id="publish-plugin-payload"

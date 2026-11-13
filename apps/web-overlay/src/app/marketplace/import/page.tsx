@@ -17,9 +17,17 @@ import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/use-toast'
 import { getIdentity } from '@/lib/identity'
-import { importPlugin, installPlugin } from '@/lib/navhub-api'
+import { fetchPluginDetail, importPlugin, installPlugin, validatePluginUrl } from '@/lib/navhub-api'
 import { setActiveTheme } from '@/lib/plugins/theme-runtime'
 import { stageWorkspacePreset } from '@/lib/plugins/preset-staging'
+import { registerSearchPackEngines } from '@/lib/plugins/search-pack-runtime'
+import type {
+  BundlePayload,
+  PluginManifest,
+  SearchPackPayload,
+  ThemePayload,
+  WorkspacePresetPayload,
+} from '@/lib/plugins/plugin-manifest'
 import { ArrowLeft, FileUp, Loader2, Upload, Globe } from 'lucide-react'
 
 export default function MarketplaceImportPage() {
@@ -44,15 +52,16 @@ export default function MarketplaceImportPage() {
     setFetchingUrl(true)
     setError(null)
     try {
-      const res = await fetch(url)
-      if (!res.ok) throw new Error(`HTTP ${res.status} 读取失败`)
-      const text = await res.text()
-      JSON.parse(text)
-      setJsonText(text)
+      const res = await validatePluginUrl(url)
+      if (!res.ok || !res.manifest) {
+        throw new Error(res.errors?.join('；') || res.error || '无法从指定 URL 读取有效 JSON 清单')
+      }
+      const formatted = res.rawJson ?? JSON.stringify(res.manifest, null, 2)
+      setJsonText(formatted)
       setFileName(url.split('/').pop() || 'remote-plugin.json')
-      toast({ title: '清单读取成功', description: '已成功获取远程清单并填入，请检查后上架' })
-    } catch (err: any) {
-      setError(err?.message || '无法从指定 URL 读取有效 JSON 清单')
+      toast({ title: '清单读取并校验成功', description: '已通过服务端安全抓取与格式预检并填入表单' })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '无法从指定 URL 读取有效 JSON 清单')
     } finally {
       setFetchingUrl(false)
     }
@@ -66,6 +75,32 @@ export default function MarketplaceImportPage() {
       setJsonText(await file.text())
     } catch {
       setError('文件读取失败，请重试或直接粘贴 JSON 内容')
+    }
+  }
+
+  const applyClientPluginRuntime = (pluginSlug: string, pluginName: string, m: Partial<PluginManifest>) => {
+    if (m.kind === 'theme') {
+      const payload = (m.payload ?? {}) as Partial<ThemePayload>
+      setActiveTheme({
+        slug: pluginSlug,
+        name: pluginName,
+        tokens: payload.tokens,
+        tokensDark: payload.tokensDark,
+        accent: payload.accent,
+      })
+    } else if (m.kind === 'workspace-preset' && m.payload) {
+      const preset = m.payload as WorkspacePresetPayload
+      stageWorkspacePreset(pluginSlug, pluginName, {
+        boards: preset.boards?.map((b) => ({
+          name: b.name,
+          widgets: b.widgets as unknown as Array<Record<string, unknown>>,
+        })),
+      })
+    } else if (m.kind === 'search-pack') {
+      const payload = (m.payload ?? {}) as Partial<SearchPackPayload>
+      if (Array.isArray(payload.engines)) {
+        registerSearchPackEngines(pluginSlug, payload.engines)
+      }
     }
   }
 
@@ -91,18 +126,22 @@ export default function MarketplaceImportPage() {
       if (installNow && importedSlug) {
         try {
           await installPlugin(importedSlug, identity)
-          // 客户端消费（与详情页安装弹窗同语义）：theme 立即激活；
-          // workspace-preset 暂存，由 /custom 工作台画布消费后自动落进布局
-          const meta = manifest as { kind?: string; payload?: any }
-          if (meta?.kind === 'theme') {
-            setActiveTheme({
-              slug: importedSlug,
-              name: importedName,
-              tokens: meta.payload?.tokens,
-              accent: meta.payload?.accent,
-            })
-          } else if (meta?.kind === 'workspace-preset' && meta.payload) {
-            stageWorkspacePreset(importedSlug, importedName, meta.payload)
+          const meta = manifest as Partial<PluginManifest>
+          applyClientPluginRuntime(importedSlug, importedName, meta)
+          if (meta.kind === 'bundle') {
+            const members = ((meta.payload as Partial<BundlePayload> | undefined)?.items ?? []).slice(0, 12)
+            await Promise.all(
+              members.map(async (member) => {
+                const detail = await fetchPluginDetail(member.slug, identity)
+                if (detail?.plugin?.manifest) {
+                  applyClientPluginRuntime(
+                    detail.plugin.slug,
+                    detail.plugin.name,
+                    detail.plugin.manifest as Partial<PluginManifest>,
+                  )
+                }
+              }),
+            )
           }
           installed = true
         } catch (installError) {

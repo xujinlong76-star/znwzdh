@@ -96,6 +96,10 @@ export interface PluginListFilter {
   hasPendingVersion?: boolean;
   /** 标签过滤 */
   tag?: string;
+  /** 仅返回某身份已星标的插件 */
+  starredBy?: string;
+  /** 仅返回某身份当前已安装的插件 */
+  installedBy?: string;
 }
 
 /** 作者公开页 key：身份不可逆哈希，避免把匿名 id / userId 暴露在 URL 里 */
@@ -487,6 +491,14 @@ export async function listPlugins(
   if (filter.hasPendingVersion) {
     wheres.push("p.pending_version IS NOT NULL");
   }
+  if (filter.starredBy) {
+    wheres.push("EXISTS (SELECT 1 FROM plugin_stars ps WHERE ps.plugin_id = p.id AND ps.identity = ?)");
+    params.push(filter.starredBy.trim().slice(0, 120) || "anonymous");
+  }
+  if (filter.installedBy) {
+    wheres.push("EXISTS (SELECT 1 FROM plugin_installs pi WHERE pi.plugin_id = p.id AND pi.identity = ? AND pi.removed_at IS NULL)");
+    params.push(filter.installedBy.trim().slice(0, 120) || "anonymous");
+  }
   const whereClause = wheres.length > 0 ? " WHERE " + wheres.join(" AND ") : "";
   const countRow = (await repo.raw(`SELECT COUNT(*) AS cnt FROM plugins p${whereClause}`, params))[0];
   const total = Number(countRow?.cnt ?? 0);
@@ -543,6 +555,71 @@ export async function listPluginsByOwnerKey(
   return listPlugins(repo, { ...filter, ownerKey, status: "published" });
 }
 
+export interface PluginFacets {
+  totalPublished: number;
+  byKind: Record<string, number>;
+  topTags: Array<{ tag: string; count: number }>;
+}
+
+/** 聚合已上架插件的类型计数与高频标签（供市场筛选条动态展示，不写死标签列表） */
+export async function getPluginFacets(repo: Repository): Promise<PluginFacets> {
+  const kindRows = await repo.raw(
+    "SELECT kind, COUNT(*) AS cnt FROM plugins WHERE status = 'published' GROUP BY kind",
+  );
+  const byKind: Record<string, number> = {};
+  let totalPublished = 0;
+  for (const row of kindRows) {
+    const k = String(row.kind ?? "");
+    const c = Number(row.cnt ?? 0);
+    if (k) byKind[k] = c;
+    totalPublished += c;
+  }
+
+  const tagRows = await repo.raw("SELECT tags FROM plugins WHERE status = 'published'");
+  const tagMap = new Map<string, { tag: string; count: number }>();
+  for (const row of tagRows) {
+    const parsed = parseJson<unknown>(row.tags, []);
+    if (!Array.isArray(parsed)) continue;
+    const seenInPlugin = new Set<string>();
+    for (const rawTag of parsed) {
+      const clean = String(rawTag).trim();
+      if (!clean) continue;
+      const key = clean.toLowerCase();
+      if (seenInPlugin.has(key)) continue;
+      seenInPlugin.add(key);
+      const prev = tagMap.get(key);
+      if (prev) prev.count += 1;
+      else tagMap.set(key, { tag: clean, count: 1 });
+    }
+  }
+  const topTags = [...tagMap.values()]
+    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
+    .slice(0, 24);
+  return { totalPublished, byKind, topTags };
+}
+
+/** 查询基于指定插件二创（forked_from_slug = slug）的已上架衍生插件列表 */
+export async function listPluginRemixes(
+  repo: Repository,
+  slug: string,
+  limit = 12,
+): Promise<PluginRecord[]> {
+  const cap = Math.min(48, Math.max(1, limit));
+  const rows = await repo.raw(
+    `SELECT p.*, COALESCE(r.avg_rating, 0) AS rating_avg, COALESCE(r.review_count, 0) AS review_count
+       FROM plugins p
+       LEFT JOIN (
+         SELECT plugin_id, AVG(rating) AS avg_rating, COUNT(*) AS review_count
+         FROM plugin_reviews WHERE status = 'visible' GROUP BY plugin_id
+       ) r ON r.plugin_id = p.id
+       WHERE p.forked_from_slug = ? AND p.status = 'published'
+       ORDER BY p.install_count DESC, p.star_count DESC, COALESCE(p.published_at, p.created_at) DESC
+       LIMIT ?`,
+    [slug, cap],
+  );
+  return rows.map(rowToPlugin);
+}
+
 /**
  * 更新插件内容（新 manifest 须已通过 core 校验）。
  * 已发布/已驳回/已下架的插件一律回到 pending 重审——更新不允许绕过人工审核。
@@ -585,6 +662,60 @@ export async function updatePlugin(
     action: "plugin.update",
     target: slug,
     diff: { from: existing.version, to: manifest.version, statusReset: existing.status !== "pending" },
+    ip: actor?.ip,
+  });
+  return updated;
+}
+
+/**
+ * Taps 订阅源同步时的增量版本升级：
+ * 仅允许对 source === 'tap' 且版本号严格递增的同名插件原地更新（保持 published 与既有统计，不覆写用户自建/官方种子）。
+ */
+export async function updateTapPlugin(
+  repo: Repository,
+  slug: string,
+  manifest: PluginManifest,
+  actor?: PluginActor,
+): Promise<PluginRecord> {
+  const existing = await getPluginBySlug(repo, slug);
+  if (!existing) throw new Error(`插件不存在：${slug}`);
+  if (existing.source !== "tap") {
+    throw new Error(`仅允许 Taps 订阅源更新 source='tap' 的插件（当前为 ${existing.source}）`);
+  }
+  if (existing.kind !== manifest.kind) {
+    throw new Error(`插件类型不可变：当前为 ${existing.kind}，远端为 ${manifest.kind}`);
+  }
+  if (comparePluginVersions(manifest.version, existing.version) <= 0) {
+    throw new Error(`版本号未递增：当前 ${existing.version}，远端 ${manifest.version}`);
+  }
+  await assertBundleManifestReferences(repo, manifest, slug);
+  const now = Date.now();
+  await repo.run(
+    `UPDATE plugins SET name = ?, description = ?, icon = ?, tags = ?, license = ?, homepage = ?,
+       version = ?, manifest = ?, updated_at = ?
+     WHERE slug = ?`,
+    [
+      manifest.name,
+      manifest.description,
+      manifest.icon ?? null,
+      JSON.stringify(manifest.tags ?? []),
+      manifest.license ?? null,
+      manifest.homepage ?? null,
+      manifest.version,
+      JSON.stringify(manifest),
+      now,
+      slug,
+    ],
+  );
+  await recordPluginVersion(repo, existing.id, manifest, "Taps 订阅源同步升级", now);
+  const updated = await getPluginBySlug(repo, slug);
+  if (!updated) throw new Error("Tap 更新插件后无法读回");
+  await repo.audit({
+    actor: actor?.actor ?? "tap",
+    actorKind: actor?.actorKind ?? "tap",
+    action: "plugin.tap_update",
+    target: slug,
+    diff: { from: existing.version, to: manifest.version },
     ip: actor?.ip,
   });
   return updated;

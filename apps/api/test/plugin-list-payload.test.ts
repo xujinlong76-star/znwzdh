@@ -91,8 +91,24 @@ describe("GET /api/plugins 载荷契约", () => {
     const pack = items.find((i) => i.slug === "payload-site-pack");
     expect(pack).toBeTruthy();
     expect(pack!.manifest).toBeUndefined();
+    expect(pack!.reviewNote).toBeUndefined();
+    expect(pack!.pendingManifest).toBeUndefined();
     expect(pack!.summary.siteCount).toBe(12);
     expect(pack!.summary.categoryCount).toBe(1);
+  });
+
+  it("?slim=1&facets=1：theme 也剥离 manifest 并返回动态类型/标签分面", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/plugins?limit=50&slim=1&facets=1" });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      items: Array<Record<string, any>>;
+      facets?: { totalPublished: number; byKind: Record<string, number>; topTags: Array<{ tag: string; count: number }> };
+    };
+    const theme = body.items.find((i) => i.slug === "payload-theme");
+    expect(theme!.manifest).toBeUndefined();
+    expect(body.facets).toBeTruthy();
+    expect(body.facets!.totalPublished).toBeGreaterThanOrEqual(2);
+    expect(body.facets!.topTags.some((t) => t.tag === "测试")).toBe(true);
   });
 
   it("默认：theme 的清单保留（客户端激活主题要读 payload.tokens）", async () => {

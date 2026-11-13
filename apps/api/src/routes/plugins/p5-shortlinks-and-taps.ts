@@ -13,6 +13,7 @@ import { guardedFetch, assertUrlShape, isBlockedIp } from "@navhub/ai";
 import { isIP } from "node:net";
 import { randomBytes } from "node:crypto";
 import {
+  comparePluginVersions,
   validatePluginManifestWithCatalog,
   httpUrl,
   isInternalShortLinkTarget,
@@ -310,22 +311,53 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
         truncated = pluginList.length > items.length;
         processedCount = items.length;
 
-        const existingRows = await ctx.repo.raw("SELECT name FROM plugins");
-        const existingNames = new Set<string>(
-          existingRows.map((r: Record<string, any>) => String(r.name)),
-        );
+        const existingRows = await ctx.repo.raw("SELECT name, slug, version, source, kind FROM plugins");
+        const existingByName = new Map<
+          string,
+          { slug: string; version: string; source: string; kind: string }
+        >();
+        for (const r of existingRows as Record<string, any>[]) {
+          existingByName.set(String(r.name), {
+            slug: String(r.slug),
+            version: String(r.version ?? "1.0.0"),
+            source: String(r.source ?? ""),
+            kind: String(r.kind ?? ""),
+          });
+        }
 
         const pendingIndex: IndexPluginItem[] = [];
         for (const item of items) {
           const validated = validatePluginManifestWithCatalog(item);
-          // 每一条被跳过的原因都要计数：以前 continue 什么都不留，
-          // 管理员只看到「发现 40 个、导入 3 个」，无从判断剩下 37 个是重复、不合规还是写库失败。
+          // 每一条被跳过或更新的原因都要明确计数
           if (!validated.ok) {
             rejectedInvalid += 1;
             continue;
           }
-          if (existingNames.has(validated.manifest.name)) {
-            skippedDuplicate += 1;
+          const existing = existingByName.get(validated.manifest.name);
+          if (existing) {
+            const canTapUpgrade =
+              existing.source === "tap" &&
+              existing.kind === validated.manifest.kind &&
+              comparePluginVersions(validated.manifest.version, existing.version) > 0;
+            if (!canTapUpgrade) {
+              skippedDuplicate += 1;
+              continue;
+            }
+            try {
+              const upgraded = await ctx.repo.updateTapPlugin(existing.slug, validated.manifest, {
+                actor: targetTap.name,
+                actorKind: "tap",
+                ip: req.ip,
+              });
+              existingByName.set(validated.manifest.name, {
+                ...existing,
+                version: upgraded.version,
+              });
+              pendingIndex.push(indexItemFromManifest(upgraded.slug, upgraded.manifest));
+              updatedCount += 1;
+            } catch {
+              failedWrite += 1;
+            }
             continue;
           }
 
@@ -344,8 +376,13 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
                 ip: req.ip,
               }
             );
-            // 同一份清单里的重名也要挡住（原来靠每次都查库才碰巧挡住）
-            existingNames.add(validated.manifest.name);
+            // 同一份清单里的重名若未版本递增则挡住
+            existingByName.set(validated.manifest.name, {
+              slug: imported.slug,
+              version: imported.version,
+              source: imported.source,
+              kind: imported.kind,
+            });
             pendingIndex.push(indexItemFromManifest(imported.slug, imported.manifest));
             importedCount++;
           } catch {
@@ -359,7 +396,7 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
       }
 
       targetTap.lastSyncedAt = Date.now();
-      targetTap.pluginCount = importedCount + skippedDuplicate;
+      targetTap.pluginCount = importedCount + updatedCount + skippedDuplicate;
       targetTap.updatedAt = Date.now();
       await ctx.repo.setSystemState("plugins:taps", taps);
 

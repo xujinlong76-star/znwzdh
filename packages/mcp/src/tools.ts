@@ -94,10 +94,18 @@ import {
   ListFavoritesInput,
   ListSearchHistoryInput,
   GetProfileSummaryInput,
+  GetPluginDetailInput,
+  ListInstalledPluginsInput,
+  ValidatePluginInput,
+  UninstallPluginInput,
 } from "@navhub/core";
 
 export {
   MAX_BATCH_ITEMS,
+  GetPluginDetailInput,
+  ListInstalledPluginsInput,
+  ValidatePluginInput,
+  UninstallPluginInput,
   ListFavoritesInput,
   ListSearchHistoryInput,
   GetProfileSummaryInput,

@@ -580,7 +580,7 @@ export interface PluginListResponse {
     homepage: string | null;
     version: string;
     status: string;
-    reviewNote: string | null;
+    reviewNote?: string | null;
     reviewedAt: number | null;
     source: string;
     installCount: number;

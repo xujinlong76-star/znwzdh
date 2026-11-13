@@ -105,14 +105,14 @@ afterAll(async () => {
   }
 });
 
-function tapPayload(names: string[]): string {
+function tapPayload(names: string[], version = "1.0.0"): string {
   return JSON.stringify(
     names.map((name) => ({
       manifestVersion: 1,
       kind: "theme",
       name,
       description: "远端清单条目",
-      version: "1.0.0",
+      version,
       tags: ["测试"],
       payload: { accent: "violet", tokens: { "--primary": "262 83% 58%" } },
     })),
@@ -172,11 +172,24 @@ describe("订阅源同步的同名去重", () => {
 describe("订阅源同步的条数台账", () => {
   /** 每条被处理的清单都必须落到某一个去向，不许有「凭空消失」的条目 */
   function expectLedgerBalances(body: any) {
-    expect(body.importedCount + body.skippedDuplicate + body.rejectedInvalid + body.failedWrite).toBe(
-      body.processedCount,
-    );
+    expect(
+      body.importedCount + body.updatedCount + body.skippedDuplicate + body.rejectedInvalid + body.failedWrite,
+    ).toBe(body.processedCount);
     expect(body.processedCount).toBeLessThanOrEqual(body.fetchedCount);
   }
+
+  it("source=tap 且版本号递增时走增量升级计入 updatedCount，非 tap 来源保持 skippedDuplicate", async () => {
+    hoisted.body = tapPayload(["Tap增量升级插件"], "1.0.0");
+    const first = await sync();
+    expect(first.importedCount).toBe(1);
+    expect(first.updatedCount).toBe(0);
+
+    hoisted.body = tapPayload(["Tap增量升级插件"], "1.1.0");
+    const upgraded = await sync();
+    expect(upgraded.importedCount).toBe(0);
+    expect(upgraded.updatedCount).toBe(1);
+    expectLedgerBalances(upgraded);
+  });
 
   it("上限截断的尾巴是可数的：fetched - processed 就是没处理的条数", async () => {
     hoisted.body = tapPayload(["台账甲", "台账乙", "台账丙", "台账丁", "台账戊", "台账己", "台账庚"]);

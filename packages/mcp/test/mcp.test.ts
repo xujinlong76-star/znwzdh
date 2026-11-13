@@ -74,7 +74,7 @@ afterAll(async () => {
 });
 
 describe("工具清单", () => {
-  it("包含 28 个只读工具与 13 个写工具", () => {
+  it("包含 31 个只读工具与 14 个写工具", () => {
     const read = TOOL_DEFS.filter((t) => !t.mutating);
     const write = TOOL_DEFS.filter((t) => t.mutating);
     expect(read.map((t) => t.name).sort()).toEqual([
@@ -91,6 +91,7 @@ describe("工具清单", () => {
       "get_architecture_recipe",
       "get_collection",
       "get_federated_recommendations",
+      "get_plugin_detail",
       "get_profile_summary",
       "get_site",
       "get_stats",
@@ -98,6 +99,7 @@ describe("工具清单", () => {
       "list_categories",
       "list_collections",
       "list_favorites",
+      "list_installed_plugins",
       "list_jobs",
       "list_plugins",
       "list_search_history",
@@ -106,8 +108,9 @@ describe("工具清单", () => {
       "search_plugins",
       "search_sites",
       "synthesize_agent_tool",
+      "validate_plugin",
     ]);
-    expect(write.length).toBe(13);
+    expect(write.length).toBe(14);
   });
 
   it("run_job 需要 admin 权限（触发全站扫描是危险操作）", () => {
@@ -930,6 +933,29 @@ describe("插件市场工具", () => {
     )
     expect(res.isError).toBe(true)
     expect(text(res)).toContain("不存在")
+  })
+
+  it("get_plugin_detail / list_installed_plugins / validate_plugin / uninstall_plugin 全链路", async () => {
+    const valid = payload(await handlers.validate_plugin({ manifest: makeManifest("预检包", "https://val.example.com") }, READONLY));
+    expect(valid.valid).toBe(true);
+    expect(valid.summary.siteCount).toBe(1);
+
+    const invalid = payload(await handlers.validate_plugin({ manifest: { kind: "theme", payload: {} } }, READONLY));
+    expect(invalid.valid).toBe(false);
+    expect(invalid.errors.length).toBeGreaterThan(0);
+
+    const up = await ctx.repo.createPlugin({ manifest: makeManifest("MCP 工具细查包", "https://det.example.com"), status: "published" });
+    const detail = payload(await handlers.get_plugin_detail({ slug: up.slug }, READONLY));
+    expect(detail.slug).toBe(up.slug);
+    expect(detail.manifest.kind).toBe("site-pack");
+
+    await handlers.install_plugin({ slug: up.slug }, FULL);
+    const installed = payload(await handlers.list_installed_plugins({}, FULL));
+    expect(installed.items.some((i: any) => i.slug === up.slug && i.hasUpdate === false)).toBe(true);
+
+    await expect(handlers.uninstall_plugin({ slug: up.slug }, READONLY)).rejects.toThrow(/权限/);
+    const uninst = payload(await handlers.uninstall_plugin({ slug: up.slug, removeSites: true }, FULL));
+    expect(uninst.removed).toBe(true);
   })
 });
 

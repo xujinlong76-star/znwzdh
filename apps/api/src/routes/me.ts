@@ -27,7 +27,12 @@ import { z } from "zod";
 import { createHash } from "node:crypto";
 import { generateToken, hashToken, tokenPrefixOf } from "../auth.ts";
 
-import { MAX_SEARCH_QUERY_LENGTH } from "@navhub/core";
+import {
+  comparePluginVersions,
+  MAX_SEARCH_QUERY_LENGTH,
+  summarizePluginManifest,
+  type PluginManifest,
+} from "@navhub/core";
 import { EXPORT_FAVORITES_LIMIT, EXPORT_HISTORY_LIMIT, EXPORT_SCHEMA_VERSION } from "@navhub/store";
 
 import type { AppContext } from "../context.ts";
@@ -365,7 +370,8 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       const [installs, starRows, reviewRows] = await Promise.all([
         ctx.repo.listPluginInstallsByIdentity(canonical),
         ctx.repo.raw(
-          `SELECT s.plugin_id, p.slug, p.name, p.description, s.created_at
+          `SELECT s.plugin_id, p.slug, p.kind, p.name, p.description, p.icon, p.author, p.version,
+                  p.manifest, p.install_count, p.star_count, p.tags, s.created_at
            FROM plugin_stars s
            LEFT JOIN plugins p ON p.id = s.plugin_id
            WHERE s.identity = ?
@@ -387,22 +393,59 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       return {
         ok: true,
         identity: canonical,
-        installed: installs.map((item) => ({
-          pluginId: item.install.pluginId,
-          slug: item.plugin.slug,
-          name: item.plugin.name,
-          description: item.plugin.description ?? "",
-          version: item.install.version,
-          installedAt: item.install.installedAt,
-        })),
-        starred: starRows.map((row) => ({
-          pluginId: String(row.plugin_id),
-          slug: row.slug == null ? null : String(row.slug),
-          name: row.name == null ? String(row.plugin_id) : String(row.name),
-          description: row.description == null ? "" : String(row.description),
-          category: null,
-          starredAt: Number(row.created_at ?? 0),
-        })),
+        installed: installs.map((item) => {
+          const p = item.plugin;
+          return {
+            pluginId: item.install.pluginId,
+            slug: p.slug,
+            kind: p.kind,
+            name: p.name,
+            description: p.description ?? "",
+            icon: p.icon,
+            author: p.author,
+            tags: p.tags,
+            version: item.install.version,
+            installedVersion: item.install.version,
+            latestVersion: p.version,
+            hasUpdate: comparePluginVersions(p.version, item.install.version) > 0,
+            installCount: p.installCount,
+            starCount: p.starCount,
+            ratingAvg: p.ratingAvg,
+            reviewCount: p.reviewCount,
+            installedAt: item.install.installedAt,
+            summary: summarizePluginManifest(p.manifest),
+            ...(p.kind === "theme" || p.kind === "search-pack" ? { manifest: p.manifest } : {}),
+          };
+        }),
+        starred: starRows.map((row) => {
+          let parsedManifest: PluginManifest | null = null;
+          try {
+            parsedManifest =
+              row.manifest == null
+                ? null
+                : typeof row.manifest === "string"
+                  ? JSON.parse(row.manifest)
+                  : (row.manifest as PluginManifest);
+          } catch {
+            parsedManifest = null;
+          }
+          const kind = row.kind == null ? undefined : String(row.kind);
+          return {
+            pluginId: String(row.plugin_id),
+            slug: row.slug == null ? null : String(row.slug),
+            kind,
+            name: row.name == null ? String(row.plugin_id) : String(row.name),
+            description: row.description == null ? "" : String(row.description),
+            icon: row.icon == null ? null : String(row.icon),
+            author: row.author == null ? null : String(row.author),
+            version: row.version == null ? null : String(row.version),
+            installCount: Number(row.install_count ?? 0),
+            starCount: Number(row.star_count ?? 0),
+            summary: parsedManifest ? summarizePluginManifest(parsedManifest) : undefined,
+            category: null,
+            starredAt: Number(row.created_at ?? 0),
+          };
+        }),
         reviews: reviewRows.map((row) => ({
           id: String(row.id),
           pluginId: String(row.plugin_id),

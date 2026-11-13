@@ -42,6 +42,7 @@ export interface ActiveThemeConfig {
   slug: string
   name: string
   tokens?: Record<string, string>
+  tokensDark?: Record<string, string>
   accent?: ThemeAccent
   appliedAt: number
 }
@@ -51,22 +52,28 @@ const VALID_VARS_SET = new Set<string>([...THEME_COLOR_VARS, '--radius'])
 /**
  * 将主题 tokens 注入当前 document 根节点。
  *
- * 深色模式下不注入 tokens：内联样式会压过 `.dark` 样式变量，浅色 tokens
- * （如樱花薄雾的粉白底）会让深色页变成「半深半浅」。只留 data-accent
- * （强调色 hue 深浅两用）；tokens 待切回浅色由模式观察者恢复。
+ * 深色模式下若无专属 `tokensDark` 则不注入浅色 tokens（避免「半深半浅」），
+ * 只留 data-accent（深浅两用）；若主题声明了 `tokensDark`，深色模式下注入之。
  * 调用方无需自行判断深浅：setActiveTheme / 试用 / 水合都走这一处守卫。
  */
 export function applyThemeTokens(
   tokens?: Record<string, string>,
-  accent?: ThemeAccent
+  accent?: ThemeAccent,
+  tokensDark?: Record<string, string>,
 ): void {
   if (typeof document === 'undefined') return
 
   const root = document.documentElement
 
-  // 1. 注入 CSS 变量（深色模式下跳过，见上）
+  // 1. 注入 CSS 变量（浅色走 tokens；深色仅当声明了 tokensDark 时注入）
   if (!isDarkMode() && tokens && typeof tokens === 'object') {
     for (const [key, val] of Object.entries(tokens)) {
+      if (VALID_VARS_SET.has(key) && typeof val === 'string') {
+        root.style.setProperty(key, val.trim())
+      }
+    }
+  } else if (isDarkMode() && tokensDark && typeof tokensDark === 'object') {
+    for (const [key, val] of Object.entries(tokensDark)) {
       if (VALID_VARS_SET.has(key) && typeof val === 'string') {
         root.style.setProperty(key, val.trim())
       }
@@ -78,6 +85,12 @@ export function applyThemeTokens(
   //    都消费 `[data-accent=...]`；此前的 data-theme-accent 没有对应 CSS 规则，等于无效。
   if (accent) {
     root.setAttribute('data-accent', accent)
+  }
+}
+
+function applyDarkModeTokensIfAny(tokensDark?: Record<string, string>): void {
+  if (tokensDark && Object.keys(tokensDark).length > 0) {
+    applyThemeTokens(undefined, undefined, tokensDark)
   }
 }
 
@@ -150,6 +163,7 @@ export function setActiveTheme(config: Omit<ActiveThemeConfig, 'appliedAt'>): vo
 
   // 应用新主题
   applyThemeTokens(config.tokens, config.accent)
+  applyDarkModeTokensIfAny(config.tokensDark)
 
   const fullConfig: ActiveThemeConfig = {
     ...config,
@@ -167,13 +181,13 @@ export function setActiveTheme(config: Omit<ActiveThemeConfig, 'appliedAt'>): vo
 
 /**
  * 客户端首屏初始化（水合时调用）。
- * 深色模式下 applyThemeTokens 自带守卫（tokens 不注入），只恢复 accent；
- * 同时启动深浅模式观察者，此后模式翻转自动暂停/恢复，无需各调用方操心。
+ * 深色模式下若无专属 tokensDark 则由 applyThemeTokens 守卫暂停，若有则直接应用；
+ * 同时启动深浅模式观察者，此后模式翻转自动暂停/切换/恢复。
  */
 export function initThemeRuntime(): ActiveThemeConfig | null {
   const active = getActiveTheme()
   if (active) {
-    applyThemeTokens(active.tokens, active.accent)
+    applyThemeTokens(active.tokens, active.accent, active.tokensDark)
   }
   startModeObserver()
   return active
@@ -187,6 +201,7 @@ export interface ThemeTryoutConfig {
   slug: string
   name: string
   tokens?: Record<string, string>
+  tokensDark?: Record<string, string>
   accent?: ThemeAccent
 }
 
@@ -222,7 +237,7 @@ export function startThemeTryout(config: ThemeTryoutConfig): void {
   }
 
   // 应用试用主题
-  applyThemeTokens(config.tokens, config.accent)
+  applyThemeTokens(config.tokens, config.accent, config.tokensDark)
   window.dispatchEvent(new CustomEvent('navhub_theme_tryout_changed', { detail: activeTryout }))
   // 试用开始也可能翻转暂停态（如深色下此前无存量主题）：通知主题监听者刷新
   window.dispatchEvent(new CustomEvent('navhub_theme_changed', { detail: getActiveTheme() }))
@@ -240,7 +255,7 @@ export function cancelThemeTryout(): void {
   root.removeAttribute('data-accent')
 
   if (original) {
-    applyThemeTokens(original.tokens, original.accent)
+    applyThemeTokens(original.tokens, original.accent, original.tokensDark)
   }
 
   window.dispatchEvent(new CustomEvent('navhub_theme_tryout_changed', { detail: null }))
@@ -253,6 +268,7 @@ export function commitThemeTryout(): void {
     slug: activeTryout.slug,
     name: activeTryout.name,
     tokens: activeTryout.tokens,
+    tokensDark: activeTryout.tokensDark,
     accent: activeTryout.accent,
   }
   activeTryout = null
@@ -261,7 +277,7 @@ export function commitThemeTryout(): void {
 }
 
 /* ------------------------------------------------------------------ *
- * 深浅模式跟随 (B12 后半句)：主题只在浅色模式下生效
+ * 深浅模式跟随 (B12 后半句)：无深色 token 的主题仅浅色生效
  * ------------------------------------------------------------------ */
 
 let modeObserver: MutationObserver | null = null
@@ -269,19 +285,19 @@ let lastModeDark: boolean | null = null
 
 /**
  * 当前是否有主题/试用因深色模式被暂停（派生状态，不另存标志，防漂移）。
- * 设置页、管家页、试用飘带读它来如实标注，不谎称生效。
+ * 当主题本身提供了 tokensDark 时，深色模式下可正常生效、不视为暂停。
  */
 export function isThemeSuspended(): boolean {
   if (typeof document === 'undefined') return false
   if (!isDarkMode()) return false
+  const current = activeTryout ?? getActiveTheme()
+  if (current?.tokensDark && Object.keys(current.tokensDark).length > 0) return false
   return getActiveTheme() !== null || activeTryout !== null
 }
 
 /**
- * 跟随深浅翻转：深色暂停 tokens（只清内联变量，`.dark` 接管）、浅色按当前
- * 主题/试用恢复；随后派发主题变更事件，让设置页与管家页刷新暂停文案。
- * 只改内联样式不碰 class，不会触发观察者自身循环；与深浅无关的 class
- * 变动直接跳过，不重复应用、不重复派发事件。
+ * 跟随深浅翻转：深色先清理内联浅色变量，若当前主题声明了 tokensDark 则改注深色变量；
+ * 浅色按当前主题/试用恢复；随后派发主题变更事件。
  */
 function syncThemeWithMode(): void {
   if (typeof document === 'undefined' || typeof window === 'undefined') return
@@ -291,6 +307,10 @@ function syncThemeWithMode(): void {
   const hasThemeState = getActiveTheme() !== null || activeTryout !== null
   if (dark) {
     suspendThemeTokens()
+    const current = activeTryout ?? getActiveTheme()
+    if (current?.tokensDark && Object.keys(current.tokensDark).length > 0) {
+      applyThemeTokens(undefined, current.accent, current.tokensDark)
+    }
   } else if (activeTryout) {
     applyThemeTokens(activeTryout.tokens, activeTryout.accent)
   } else {

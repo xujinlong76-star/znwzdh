@@ -34,7 +34,6 @@ import {
   ArrowUpCircle,
   ExternalLink,
   Layers,
-  Sparkles,
   Share2,
   Loader2,
   ShieldCheck,
@@ -48,6 +47,8 @@ export interface PluginCardProps {
   identity?: string
   onStatusChange?: (updated: HubPluginItem) => void
   onOpenInstallModal?: (plugin: HubPluginItem, mode: 'install' | 'uninstall' | 'upgrade') => void
+  onTagClick?: (tag: string) => void
+  activeTag?: string
 }
 
 export function PluginCard({
@@ -55,6 +56,8 @@ export function PluginCard({
   identity,
   onStatusChange,
   onOpenInstallModal,
+  onTagClick,
+  activeTag,
 }: PluginCardProps) {
   const [starred, setStarred] = useState(Boolean(plugin.starred))
   const [starCount, setStarCount] = useState(plugin.starCount || 0)
@@ -303,17 +306,35 @@ export function PluginCard({
             <span>{summary.themeTokenCount ?? 0} 项变量</span>
           </span>
           {Array.isArray(summary.palettePreview) && summary.palettePreview.length > 0 && (
-            <div className="flex items-center gap-1.5 py-0.5" title="主题 5 色调色板实时预览">
+            <div className="flex flex-wrap items-center gap-1.5 py-0.5" title="主题浅/深调色板实时预览">
               {summary.palettePreview.slice(0, 5).map((color: string, idx: number) => (
                 <span
-                  key={idx}
+                  key={`light-${idx}`}
                   data-theme-swatch={color}
                   aria-hidden="true"
                   className="w-3.5 h-3.5 rounded-full border border-black/15 dark:border-white/20 shadow-2xs shrink-0 transition-transform hover:scale-110"
-                  style={{ backgroundColor: `hsl(${color})` }}
+                  style={{ backgroundColor: color.startsWith('#') || color.includes('(') ? color : `hsl(${color})` }}
                 />
               ))}
-              <span className="text-[10px] text-muted-foreground font-mono ml-0.5">色板预览</span>
+              {Array.isArray(summary.paletteDarkPreview) && summary.paletteDarkPreview.length > 0 && (
+                <>
+                  <span className="text-[9px] text-muted-foreground px-0.5">/</span>
+                  {summary.paletteDarkPreview.slice(0, 3).map((color: string, idx: number) => (
+                    <span
+                      key={`dark-${idx}`}
+                      aria-hidden="true"
+                      className="w-3 h-3 rounded-full border border-black/20 dark:border-white/30 shadow-2xs shrink-0"
+                      style={{ backgroundColor: color.startsWith('#') || color.includes('(') ? color : `hsl(${color})` }}
+                    />
+                  ))}
+                  <span className="text-[9px] px-1 py-0.5 rounded bg-violet-500/10 text-violet-700 dark:text-violet-300 border border-violet-500/20 font-medium">
+                    双模
+                  </span>
+                </>
+              )}
+              {(!Array.isArray(summary.paletteDarkPreview) || summary.paletteDarkPreview.length === 0) && (
+                <span className="text-[10px] text-muted-foreground font-mono ml-0.5">色板预览</span>
+              )}
             </div>
           )}
         </div>
@@ -473,14 +494,35 @@ export function PluginCard({
         {/* 标签列表 */}
         {plugin.tags && plugin.tags.length > 0 && (
           <div className="flex flex-wrap gap-1 pt-1">
-            {plugin.tags.slice(0, 4).map((tag) => (
-              <span
-                key={tag}
-                className="text-[10px] px-1.5 py-0.5 rounded-md bg-muted/50 text-muted-foreground border border-border/30"
-              >
-                #{tag}
-              </span>
-            ))}
+            {plugin.tags.slice(0, 4).map((tag) => {
+              const isSelected = Boolean(activeTag && activeTag.toLowerCase() === tag.toLowerCase())
+              if (onTagClick) {
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => onTagClick(tag)}
+                    aria-pressed={isSelected}
+                    className={cn(
+                      'text-[10px] px-1.5 py-0.5 rounded-md border transition-colors cursor-pointer',
+                      isSelected
+                        ? 'bg-primary/15 text-primary border-primary/40 font-medium'
+                        : 'bg-muted/50 text-muted-foreground border-border/30 hover:text-foreground hover:bg-muted',
+                    )}
+                  >
+                    #{tag}
+                  </button>
+                )
+              }
+              return (
+                <span
+                  key={tag}
+                  className="text-[10px] px-1.5 py-0.5 rounded-md bg-muted/50 text-muted-foreground border border-border/30"
+                >
+                  #{tag}
+                </span>
+              )
+            })}
             {plugin.tags.length > 4 && (
               <span className="text-[10px] text-muted-foreground self-center">
                 +{plugin.tags.length - 4}

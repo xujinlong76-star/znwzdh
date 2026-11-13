@@ -143,18 +143,18 @@
   ];
 
   /* ---------- 持久化（只存本机：语音开关 + 拖动位置 + 收起态） ---------- */
-  var store = { voice: true, pos: null, hinted: false, closed: false };
+  var store = { voice: true, pos: null, hinted: false, closed: false, opened: false };
   try {
     var saved = JSON.parse(window.localStorage.getItem(STORE_KEY) || 'null');
     if (saved && typeof saved === 'object') {
       if (typeof saved.voice === 'boolean') store.voice = saved.voice;
       if (typeof saved.hinted === 'boolean') store.hinted = saved.hinted;
+      /* A1：opened 只有用户明确打开（点圆标/开聊天）才置 true，入场默认收起的依据 */
+      if (typeof saved.opened === 'boolean') store.opened = saved.opened;
       if (typeof saved.closed === 'boolean') store.closed = saved.closed;
       if (saved.pos && typeof saved.pos.left === 'number' && typeof saved.pos.top === 'number') store.pos = saved.pos;
     }
   } catch (e) { /* 隐私模式等场景下静默退化 */ }
-  /* P0-①：是否存过收起选择（移动端默认收起只在无保存选择时生效） */
-  var hasClosedPref = !!(saved && typeof saved === 'object' && typeof saved.closed === 'boolean');
   function persist() {
     try { window.localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) { /* 忽略 */ }
   }
@@ -164,6 +164,7 @@
     seenLevel: 0,          // 小猫上次见证到的成长等级（0 = 还没初始化过）
     seenBadges: null,      // 小猫上次见证到的已点亮徽章 id 数组（null = 还没初始化过）
     greetDay: '',          // 节日/连胜招呼当天只说一次
+    entryGreetDay: '',     // A1：入场招呼当天只说一次（此前每页加载都弹解说气泡）
     fishDay: '',           // 喂鱼计数所属日期
     fishCount: 0,          // 今日已喂小鱼干条数（上限 5）
     sat: 62,               // 饱食度 0-100，随时间衰减、喂食回升
@@ -176,6 +177,7 @@
       if (typeof sv4.seenLevel === 'number' && sv4.seenLevel >= 0) v4.seenLevel = Math.floor(sv4.seenLevel);
       if (Array.isArray(sv4.seenBadges)) v4.seenBadges = sv4.seenBadges.filter(function (x) { return typeof x === 'string'; });
       if (typeof sv4.greetDay === 'string') v4.greetDay = sv4.greetDay;
+      if (typeof sv4.entryGreetDay === 'string') v4.entryGreetDay = sv4.entryGreetDay;
       if (typeof sv4.fishDay === 'string') v4.fishDay = sv4.fishDay;
       if (typeof sv4.fishCount === 'number' && sv4.fishCount >= 0) v4.fishCount = Math.floor(sv4.fishCount);
       if (typeof sv4.sat === 'number' && isFinite(sv4.sat)) v4.sat = Math.max(0, Math.min(100, sv4.sat));
@@ -342,6 +344,12 @@
     '#xiaomaomao .xm-bubble{position:absolute;right:-4px;bottom:calc(100% + 12px);width:max-content;max-width:248px;background:var(--xm-surface);-webkit-backdrop-filter:blur(12px) saturate(1.5);backdrop-filter:blur(12px) saturate(1.5);border:1px solid var(--xm-ring);border-radius:16px;padding:8px 12px;min-height:55px;font-size:13px;line-height:1.5;color:var(--xm-accent-deep);box-shadow:var(--xm-shadow-pop);opacity:0;transform:translateY(6px) scale(.95);transform-origin:bottom right;transition:opacity .24s var(--xm-ease),transform .24s var(--xm-ease);pointer-events:none;word-break:break-word;z-index:9}' +
     '#xiaomaomao .xm-bubble.xm-show{opacity:1;transform:translateY(0) scale(1)}' +
     '#xiaomaomao .xm-bubble:after{content:"";position:absolute;right:36px;bottom:-5px;width:10px;height:10px;background:var(--xm-surface);border-right:1px solid var(--xm-ring);border-bottom:1px solid var(--xm-ring);transform:rotate(45deg)}' +
+    /* A1：气泡可关闭（SVG 关闭钮，只在气泡显示时可点）+ 猫在视口上方时气泡翻到猫下方 */
+    '#xiaomaomao .xm-bubble-x{position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;border:1px solid var(--xm-ring);background:var(--xm-solid);color:var(--xm-ink);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;pointer-events:none;box-shadow:0 2px 6px rgba(43,10,24,.18);z-index:10}' +
+    '#xiaomaomao .xm-bubble.xm-show .xm-bubble-x{pointer-events:auto}' +
+    '#xiaomaomao .xm-bubble-x svg{width:12px;height:12px;display:block}' +
+    '#xiaomaomao .xm-bubble.xm-below{bottom:auto;top:calc(100% + 12px);transform-origin:top right}' +
+    '#xiaomaomao .xm-bubble.xm-below:after{bottom:auto;top:-5px;border-right:none;border-bottom:none;border-left:1px solid var(--xm-ring);border-top:1px solid var(--xm-ring)}' +
     /* 舞台：去扫光、去辉光、去粗描边；加一枚地面影，让猫「坐」在页面上 */
     '#xiaomaomao .xm-wrap{position:relative;width:112px;height:112px}' +
     '#xiaomaomao .xm-wrap:after{content:"";position:absolute;left:10%;right:10%;bottom:-8px;height:14px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(43,10,24,.32),rgba(43,10,24,0) 70%);filter:blur(3px);z-index:0;animation:xmShadow 5.2s ease-in-out infinite;pointer-events:none}' +
@@ -535,7 +543,7 @@
   root.id = 'xiaomaomao';
   root.innerHTML =
     '<div class="xm-main-col">' +
-      '<div class="xm-bubble" aria-live="polite"></div>' +
+      '<div class="xm-bubble" aria-live="polite"><button class="xm-bubble-x" type="button" aria-label="关闭小猫提示">' + ICONS.close + '</button></div>' +
       '<div class="xm-wrap">' +
         '<div class="xm-fx"></div>' +
         '<div class="xm-zzz"><span>z</span><span>z</span><span>Z</span></div>' +
@@ -815,6 +823,10 @@
   function showBubble(text, speakIt) {
     hideControls(); /* v7：气泡与悬浮坞互斥——猫说话时坞先退场，不许两样东西一起围着猫 */
     if (root.classList.contains('xm-open')) return;
+    /* A1：猫被拖到视口上方时气泡翻到猫下方，不遮导航栏与标题 */
+    try {
+      if (root.getBoundingClientRect().top < 220) bubbleEl.classList.add('xm-below'); else bubbleEl.classList.remove('xm-below');
+    } catch (e) { /* 忽略 */ }
     window.clearTimeout(bubbleHideTimer);
     window.clearInterval(typeTimer);
     bubbleEl.classList.add('xm-show');
@@ -1317,7 +1329,7 @@
     ev.stopPropagation();
     hideControls();
     root.classList.add('xm-closed');
-    store.closed = true; persist(); /* P0-①：收起持久化，换页不再弹回 */
+    store.closed = true; store.opened = false; persist(); /* P0-①：收起持久化，换页不再弹回 */
     root.classList.remove('xm-open');
     hideBubble();
     stopSpeak();
@@ -1334,7 +1346,7 @@
   });
   root.querySelector('.xm-tab').addEventListener('click', function () {
     root.classList.remove('xm-closed');
-    store.closed = false; persist(); /* P0-①：点圆标唤回即取消收起 */
+    store.closed = false; store.opened = true; persist(); /* P0-①：点圆标唤回即取消收起 */
     markActive();
     wakeUp(false);
     setPose('waking');
@@ -1342,6 +1354,12 @@
     burst(7);
     showBubble(greeted ? '我回来啦，想找什么？' : greetingText(), true);
     window.setTimeout(function () { if (currentPose === 'waking') setPose('main'); }, 3200);
+  });
+  /* A1：气泡可关闭——此前气泡 pointer-events:none 且无关闭入口，只能等 6.5 秒自己消失 */
+  bubbleEl.querySelector('.xm-bubble-x').addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    hideBubble();
+    stopSpeak();
   });
 
   /* ---------- 聊天面板 ---------- */
@@ -1354,7 +1372,7 @@
     closeLook();
     root.classList.add('xm-open');
     root.classList.remove('xm-closed');
-    store.closed = false; persist(); /* P0-①：开聊天即唤回 */
+    store.closed = false; store.opened = true; persist(); /* P0-①：开聊天即唤回 */
     hideBubble();
     markActive();
     wakeUp(false);
@@ -2151,12 +2169,10 @@
   });
 
   /* ---------- 入场 ---------- */
-  /* P0-①：收起态入场——①用户收起过（store.closed 已持久化）则保持收起；
-     ②移动端（粗指针或窄屏）首次访问默认收起为圆标（58px，不挡输入框与按钮），
-     点圆标唤回后选择落盘、之后按用户选择走；桌面无保存选择时照常完整亮相。 */
-  var mobileDefaultClosed = false;
-  try { mobileDefaultClosed = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 640; } catch (e) { /* 忽略 */ }
-  if (store.closed || (!hasClosedPref && mobileDefaultClosed)) root.classList.add('xm-closed');
+  /* A1：默认收起为 58px 小圆标——走查证实桌面默认大图盖住详情页中部与各页按钮/计数。
+     只有用户明确打开过（store.opened，由点圆标/开聊天落盘）才完整亮相；收起过
+     （store.closed）同样保持收起。P0-① 的移动端默认收起被此规则包含，不再单列。 */
+  if (store.closed || !store.opened) root.classList.add('xm-closed');
   root.classList.add('xm-enter');
   /* v7：控件平时藏起来，新访客可能不知道猫能点——首次访问时坞自动展示一次当自我介绍
      （1.5 秒后淡入、按 3 秒规则自己收起），store.hinted 落盘，之后永不自动出 */
@@ -2175,17 +2191,21 @@
     greeted = true;
     if (!root.classList.contains('xm-open') && !root.classList.contains('xm-closed')) {
       setPose('waking');
+      /* A1：入场招呼每天只说一次——此前每页加载都弹解说气泡（6.5 秒盖住右下按钮/计数）。 */
       /* v12：850ms 招呼多半还没手势——先出气泡不读；首次手势后补读一次（且仅当气泡还在时）。 */
-      var greetText = composeGreeting();
-      showBubble(greetText, hasUserActivation());
-      if (!hasUserActivation()) {
-        var speakGreet = function () {
-          document.removeEventListener('pointerdown', speakGreet);
-          document.removeEventListener('keydown', speakGreet);
-          if (greetText && root.querySelector('.xm-bubble.xm-show')) speak(greetText);
-        };
-        document.addEventListener('pointerdown', speakGreet, { passive: true });
-        document.addEventListener('keydown', speakGreet);
+      if (v4.entryGreetDay !== todayKeyStr()) {
+        v4.entryGreetDay = todayKeyStr(); persistV4();
+        var greetText = composeGreeting();
+        showBubble(greetText, hasUserActivation());
+        if (!hasUserActivation()) {
+          var speakGreet = function () {
+            document.removeEventListener('pointerdown', speakGreet);
+            document.removeEventListener('keydown', speakGreet);
+            if (greetText && root.querySelector('.xm-bubble.xm-show')) speak(greetText);
+          };
+          document.addEventListener('pointerdown', speakGreet, { passive: true });
+          document.addEventListener('keydown', speakGreet);
+        }
       }
       window.setTimeout(function () { if (currentPose === 'waking' && !sleeping) setPose('main'); }, 3400);
     }

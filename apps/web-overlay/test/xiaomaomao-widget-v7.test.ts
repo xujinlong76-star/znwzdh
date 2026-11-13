@@ -208,18 +208,21 @@ describe("v7 不回归 v6 功能锚点", () => {
 });
 
 describe("P0-① 收起持久化 / 移动端默认收起 / 滚动贴边", () => {
-  it("收起态持久化：store 有 closed 字段，关/开都落盘", () => {
-    expect(WIDGET).toContain("var store = { voice: true, pos: null, hinted: false, closed: false };");
+  // A1 更新：store 加 opened（明确打开标记），关/开同时落盘 opened；断言按新行为改写，原因见 A1 段。
+  it("收起态持久化：store 有 closed/opened 字段，关/开都落盘", () => {
+    expect(WIDGET).toContain("var store = { voice: true, pos: null, hinted: false, closed: false, opened: false };");
     expect(WIDGET).toContain("if (typeof saved.closed === 'boolean') store.closed = saved.closed;");
-    expect(WIDGET).toContain("store.closed = true; persist();");
-    expect(WIDGET).toContain("store.closed = false; persist();");
+    expect(WIDGET).toContain("if (typeof saved.opened === 'boolean') store.opened = saved.opened;");
+    expect(WIDGET).toContain("store.closed = true; store.opened = false; persist();");
+    expect(WIDGET).toContain("store.closed = false; store.opened = true; persist();");
   });
 
-  it("入场按收起态：保存过收起则保持收起；移动端无保存选择时默认收起为圆标", () => {
-    expect(WIDGET).toContain("var hasClosedPref = !!(saved && typeof saved === 'object' && typeof saved.closed === 'boolean');");
-    expect(WIDGET).toContain("window.matchMedia('(pointer: coarse)')");
-    expect(WIDGET).toContain("window.innerWidth <= 640");
-    expect(WIDGET).toContain("if (store.closed || (!hasClosedPref && mobileDefaultClosed)) root.classList.add('xm-closed');");
+  // A1 更新：P0-① 的“移动端默认收起、桌面默认亮相”被“全端默认收起、明确打开才亮相”取代；
+  // mobileDefaultClosed / hasClosedPref 已删（走查：桌面默认大图盖住详情页中部与各页按钮/计数）。
+  it("入场默认收起：收起过或从未明确打开都进 xm-closed；移动端单列规则已删", () => {
+    expect(WIDGET).toContain("if (store.closed || !store.opened) root.classList.add('xm-closed');");
+    expect(WIDGET).not.toContain("mobileDefaultClosed");
+    expect(WIDGET).not.toContain("hasClosedPref");
   });
 
   it("滚动时贴边：滚动监听 + 5 秒无互动才贴边", () => {
@@ -232,5 +235,52 @@ describe("P0-① 收起持久化 / 移动端默认收起 / 滚动贴边", () => 
   it("收起态只有 58px 圆标可见，主列隐藏", () => {
     expect(WIDGET).toContain("#xiaomaomao.xm-closed .xm-tab{display:block}");
     expect(WIDGET).toContain("#xiaomaomao.xm-closed .xm-main-col{display:none}");
+  });
+});
+
+describe("A1 桌面默认收起 / 解说气泡治理（走查 23:40：桌面默认大图 + 每页弹解说气泡）", () => {
+  it("默认收起：无明确打开时入场即 xm-closed，点圆标/开聊天才记 opened", () => {
+    expect(WIDGET).toContain("if (store.closed || !store.opened) root.classList.add('xm-closed');");
+    expect(WIDGET).toContain("if (typeof saved.opened === 'boolean') store.opened = saved.opened;");
+    // 点圆标唤回与开聊天是仅有的两处明确打开（各一处）
+    const opens = WIDGET.split("store.closed = false; store.opened = true; persist();").length - 1;
+    expect(opens).toBe(2);
+    expect(WIDGET).toContain("store.closed = true; store.opened = false; persist();");
+  });
+
+  it("入场招呼每天只说一次：entryGreetDay 读/写/门禁齐全", () => {
+    expect(WIDGET).toContain("entryGreetDay: '',");
+    expect(WIDGET).toContain("if (typeof sv4.entryGreetDay === 'string') v4.entryGreetDay = sv4.entryGreetDay;");
+    expect(WIDGET).toContain("if (v4.entryGreetDay !== todayKeyStr()) {");
+    expect(WIDGET).toContain("v4.entryGreetDay = todayKeyStr(); persistV4();");
+  });
+
+  it("气泡可关闭：骨架里有 SVG 关闭钮，接线调 hideBubble 并停语音", () => {
+    const sk = skeleton();
+    expect(sk).toContain('class="xm-bubble-x"');
+    expect(sk).toContain('aria-label="关闭小猫提示"');
+    expect(sk).toContain("' + ICONS.close + '");
+    expect(WIDGET).toContain("bubbleEl.querySelector('.xm-bubble-x').addEventListener('click', function (ev) {");
+    expect(WIDGET).toContain("hideBubble();");
+    const at = WIDGET.indexOf("bubbleEl.querySelector('.xm-bubble-x')");
+    expect(WIDGET.slice(at, at + 220)).toContain("stopSpeak();");
+  });
+
+  it("气泡关闭钮平时点不着，只在气泡显示时可点（不挡下面内容）", () => {
+    const base = cssRule("#xiaomaomao .xm-bubble-x");
+    expect(base).toContain("pointer-events:none");
+    const shown = cssRule("#xiaomaomao .xm-bubble.xm-show .xm-bubble-x");
+    expect(shown).toContain("pointer-events:auto");
+  });
+
+  it("气泡不遮顶栏：猫在视口上方时翻到猫下方", () => {
+    const below = cssRule("#xiaomaomao .xm-bubble.xm-below");
+    expect(below).toContain("top:calc(100% + 12px)");
+    expect(below).toContain("bottom:auto");
+    const at = WIDGET.indexOf("function showBubble(text, speakIt)");
+    const slice = WIDGET.slice(at, at + 600);
+    expect(slice).toContain("root.getBoundingClientRect().top");
+    expect(slice).toContain("classList.add('xm-below')");
+    expect(slice).toContain("classList.remove('xm-below')");
   });
 });

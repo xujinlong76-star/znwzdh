@@ -83,7 +83,7 @@ export function MetricsWidget() {
 
         <div className="bg-muted/30 border border-border/40 rounded-lg p-2 flex flex-col justify-between">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>E2EE 零知识金库</span>
+            <span>E2EE 加密金库</span>
             <ShieldCheck className="w-3 h-3 text-emerald-500" />
           </div>
           <div className="font-mono text-sm font-bold text-foreground">AES-256-GCM</div>

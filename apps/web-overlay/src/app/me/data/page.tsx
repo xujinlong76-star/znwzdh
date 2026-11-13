@@ -93,7 +93,7 @@ const PRUNE_OPTIONS: ReadonlyArray<{
   },
   {
     id: 'vault',
-    label: '仅清除零知识 E2EE 金库密文',
+    label: '仅清除 E2EE 金库密文',
     description: '删除云端加密备份密文包，不影响本机已保存的明文收藏',
   },
   {

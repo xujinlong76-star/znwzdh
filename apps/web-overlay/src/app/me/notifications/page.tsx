@@ -31,6 +31,9 @@ type ViewState = 'loading' | 'ready' | 'error'
 
 const PAGE_SIZE = 20
 
+/** 邮件通知通道尚未接通：SMTP 目前只用于验证与密码重置邮件，通知邮件无发送路径；接通后再开放开关。 */
+const EMAIL_CHANNEL_CONNECTED = false
+
 function formatTime(ts: number): string {
   if (!ts) return ''
   try {
@@ -241,9 +244,12 @@ export default function NotificationsPage() {
           </div>
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm font-medium">邮件通知</p>
+              <p className="text-sm font-medium">
+                邮件通知
+                <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">即将上线</span>
+              </p>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                有新通知时同时发邮件到你的邮箱。当前站内通知仅站内送达，邮件通道接通后按此设置发送；安全类邮件（验证、密码重置）不受此开关影响。
+                有新通知时同时发邮件到你的邮箱。邮件通知即将上线：当前仅站内送达，通道接通后按此设置发送；安全类邮件（验证、密码重置）不受此开关影响。
               </p>
             </div>
             <button
@@ -251,7 +257,7 @@ export default function NotificationsPage() {
               role="switch"
               aria-checked={settings.emailNotificationsEnabled}
               aria-label="邮件通知"
-              disabled={settingsBusy || !settingsLoaded}
+              disabled={settingsBusy || !settingsLoaded || !EMAIL_CHANNEL_CONNECTED}
               onClick={() => void toggleSetting('emailNotificationsEnabled', !settings.emailNotificationsEnabled)}
               className={cn(
                 'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-border-strong transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',

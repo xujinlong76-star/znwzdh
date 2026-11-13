@@ -153,11 +153,10 @@ export function VaultPanel() {
                 <div className="p-1.5 rounded-lg bg-cyan-500/10 text-cyan-500">
                   <Lock className="w-4 h-4" />
                 </div>
-                <span>本地优先零知识 E2EE 端到端加密金库</span>
+                <span>本地优先 E2EE 端到端加密金库</span>
               </CardTitle>
               <CardDescription className="mt-1 text-xs sm:text-sm">
-                彻底解决企业内网开发资产与个人隐私书签上云的泄露隐患。采用
-                PBKDF2 派生密钥与 AES-256-GCM 认证加密，云端仅触碰不可逆密文。
+                采用 PBKDF2 派生密钥与 AES-256-GCM 认证加密，云端只存密文。
               </CardDescription>
             </div>
             <Badge
@@ -228,7 +227,7 @@ export function VaultPanel() {
               >
                 {isEncrypting
                   ? "派生密钥加密中..."
-                  : "执行 AES-256-GCM 零知识加密"}
+                  : "执行 AES-256-GCM 加密"}
               </Button>
 
               <div className="p-3 rounded-lg border border-border/50 bg-muted/30 space-y-1 text-xs">
@@ -334,7 +333,7 @@ export function VaultPanel() {
 
               <p className="text-xs text-muted-foreground leading-relaxed">
                 模拟跨端设备拉取密文后，输入主密码在本地内存还原。可故意输入错误密码测试
-                AES-GCM 认证标签防篡改防护。
+                AES-GCM 认证标签校验。
               </p>
 
               <div className="space-y-1.5">

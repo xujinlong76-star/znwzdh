@@ -111,7 +111,7 @@ export function formatVaultRestoreNotice(counts: VaultRestoreCounts): {
     }
   }
   if (gaps.length === 0) {
-    return { text: `🔓 零知识金库解密成功！已恢复 ${counts.restoredCount} 条私密收藏`, tone: 'success' }
+    return { text: `🔓 加密金库解密成功！已恢复 ${counts.restoredCount} 条私密收藏`, tone: 'success' }
   }
   return {
     text: `🔓 金库解密成功：已恢复 ${counts.restoredCount} 条私密收藏；另有 ${gaps.join('、')}，未能恢复`,

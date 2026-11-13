@@ -3,8 +3,8 @@
 /**
  * 概览页的账号卡：登录态展示资料摘要，匿名态给出登录、快照导出、健康自检与查看本机收藏。
  *
- * 匿名文案与按钮保持原文（E2E 固定断言），扩展 Local-First 匿名安全舱：
- * - 完整匿名标识展示与一键剪贴板复制；
+ * 匿名标识默认掩码展示（主动操作才显示完整标识并提示风险），扩展 Local-First 匿名安全舱：
+ * - 匿名标识掩码展示与一键剪贴板复制；
  * - 本机离线数据快照导出（.json）；
  * - 本地存储占用与健康度探测（navigator.storage.estimate）。
  */
@@ -16,6 +16,8 @@ import {
   Check,
   Copy,
   Download,
+  Eye,
+  EyeOff,
   HardDrive,
   LogIn,
   LogOut,
@@ -27,6 +29,7 @@ import type { Overview } from '@/lib/me-types'
 import { readLocalUserSettings } from '@/lib/user-settings'
 import { FAVORITES_STORAGE_KEY, parseFavorites } from '@/lib/favorites-storage'
 import { ANON_ID_STORAGE_KEY } from '@/lib/identity-keys'
+import { maskAnonId } from '@/lib/identity'
 import { LOCAL_FOLDERS_STORAGE_KEY, parseLocalFolders } from '@/lib/favorites-folders'
 import type { LocalFavorite } from '@/hooks/useFavorites'
 import { copyFailureToast, copyText } from '@/lib/clipboard'
@@ -45,6 +48,7 @@ export function AccountCard({
 }) {
   const [avatarFailed, setAvatarFailed] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [showFullId, setShowFullId] = useState(false)
   const [storageText, setStorageText] = useState<string | null>(null)
   const { toast } = useToast()
 
@@ -152,19 +156,40 @@ export function AccountCard({
               <span className="font-mono">{anonId.slice(0, 14)}…</span>）。登录后可跨设备同步，并把本机匿名数据合并到账号。
             </p>
 
-            {/* 完整匿名标识与复制 */}
+            {/* 匿名标识与复制：默认掩码展示，主动操作才显示完整标识并提示风险 */}
             <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-              <span className="text-xs text-muted-foreground">完整标识：</span>
+              <span className="text-xs text-muted-foreground">匿名标识：</span>
               <code className="anon-badge max-w-full truncate rounded-md border border-border/60 bg-muted/60 px-2 py-0.5 font-mono text-xs text-foreground/90 selection:bg-primary/20">
-                {anonId}
+                {showFullId ? anonId : maskAnonId(anonId)}
               </code>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowFullId((v) => !v)}
+                className="h-6 gap-1 px-2 text-xs hover:bg-muted"
+                aria-pressed={showFullId}
+                title={showFullId ? '隐藏完整匿名标识' : '显示完整匿名标识'}
+              >
+                {showFullId ? (
+                  <>
+                    <EyeOff className="h-3 w-3 text-muted-foreground" />
+                    <span>隐藏完整标识</span>
+                  </>
+                ) : (
+                  <>
+                    <Eye className="h-3 w-3 text-muted-foreground" />
+                    <span>显示完整标识</span>
+                  </>
+                )}
+              </Button>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 onClick={() => void copyAnonId()}
                 className="h-6 gap-1 px-2 text-xs hover:bg-muted"
-                title="复制完整匿名标识到剪贴板"
+                title="复制完整匿名标识到剪贴板（请勿分享给他人）"
               >
                 {copied ? (
                   <>
@@ -179,6 +204,11 @@ export function AccountCard({
                 )}
               </Button>
             </div>
+            {showFullId && (
+              <p className="pt-1 text-xs leading-relaxed text-amber-700 dark:text-amber-400">
+                请勿分享完整标识：他人拿到后可冒用你的身份。
+              </p>
+            )}
 
             {/* 存储健康度指示 */}
             <div className="flex flex-wrap items-center gap-3 pt-0.5 text-xs text-muted-foreground">
@@ -189,7 +219,7 @@ export function AccountCard({
               <span className="text-border" aria-hidden>·</span>
               <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
                 <ShieldCheck className="h-3 w-3" />
-                E2EE 端到端密钥受设备环境隔离
+                E2EE 端到端加密，密钥不出本机
               </span>
             </div>
           </div>

@@ -391,7 +391,7 @@ export async function importEncryptedDIYConfig(
     }
   }
   if (!parsed.cipherTextBase64 || !parsed.ivHex || !parsed.saltHex) {
-    return { ok: false, message: '无效的零知识金库密文包格式', dropped: 0, notes: [], code: 'invalid_cipher_package' }
+    return { ok: false, message: '无效的加密金库密文包格式', dropped: 0, notes: [], code: 'invalid_cipher_package' }
   }
   try {
     const decrypted = await decryptGenericPayload<HomeDIYConfig>(parsed, passphrase)
@@ -404,7 +404,7 @@ export async function importEncryptedDIYConfig(
     const applied = applyPreparedHomeDiyImport(prepared, persist)
     return {
       ok: true,
-      message: `零知识金库解密成功，配置已还原：${prepared.summary}`,
+      message: `加密金库解密成功，配置已还原：${prepared.summary}`,
       dropped: prepared.dropped,
       notes: prepared.notes,
       summary: prepared.summary,

@@ -237,7 +237,7 @@ export function EntryGroups({
       settings: `${densityLabel}密度`,
       history: typeof searchesCount === 'number' && searchesCount > 0
         ? `${searchesCount} 条记录`
-        : (s.searchHistoryEnabled ? '已开启记录' : '已暂停记录'),
+        : (s.searchHistoryEnabled ? '已开启记录' : (anonymous ? '匿名仍会记录' : '已暂停记录')),
       shortcuts: s.spotlightShortcut === 'slash' ? '仅 / 键' : s.spotlightShortcut === 'mod+k' ? '⌘K' : '⌘K 或 /',
       account: anonymous ? '未登录(临时)' : (profileReady ? '已同步' : 'Local-First'),
       vault: vaultExists ? '已初始化' : 'AES-GCM',

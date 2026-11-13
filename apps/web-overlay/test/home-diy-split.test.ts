@@ -55,7 +55,8 @@ describe("home-diy 拆分后的接线", () => {
   it("备份弹窗自带三模式与全部 handler", () => {
     const s = dialog();
     expect(s).toContain("明文 JSON 备份与迁移");
-    expect(s).toContain("零知识 E2EE 金库加密");
+    expect(s).toContain("E2EE 金库加密");
+    expect(s).not.toContain("零知识");
     expect(s).toContain("山羊胡中枢云端金库同步");
     expect(s).toContain("const handleCloudUpload");
     expect(s).toContain("const handleDecryptImportSubmit");

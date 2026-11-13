@@ -866,10 +866,10 @@ export default function FavoritesPage() {
                   <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 shadow-xs">
                     <Shield className="w-5 h-5 sm:w-6 sm:h-6" />
                   </div>
-                  <span>我的离线收藏与零知识金库</span>
+                  <span>我的离线收藏与加密金库</span>
                 </h1>
                 <p className="text-xs sm:text-sm text-muted-foreground mt-1.5 leading-relaxed">
-                  本地离线优先：收藏先存在本机，登录后自动与云端同步；也可用 AES-256-GCM 加密导出为 <code>.navhub.vault</code> 文件，密码不上云、不可逆、防篡改。
+                  本地离线优先：收藏先存在本机，登录后自动与云端同步；也可用 AES-256-GCM 加密导出为 <code>.navhub.vault</code> 文件，密码不出本机、忘记无法找回（未经第三方安全审计）。
                 </p>
               </div>
 
@@ -989,7 +989,7 @@ export default function FavoritesPage() {
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border/60 bg-background/60 text-xs text-muted-foreground">
                 <EyeOff className="w-3 h-3 text-border" />
-                零知识：密码不上云
+                密码不出本机
               </span>
             </div>
           </div>

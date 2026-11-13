@@ -545,7 +545,7 @@ export function SettingsPanel({ value, busy, idPrefix, onChange, onRestoreDefaul
         />
         <ToggleRow
           title="自动记录搜索历史"
-          hint="关闭后搜索请求不再写入云端搜索历史表"
+          hint="登录账号关闭后不再写入云端；匿名使用仍会记录，可在「数据与安全」清除"
           enabled={value.searchHistoryEnabled}
           busy={busy}
           onToggle={() => onChange({ searchHistoryEnabled: !value.searchHistoryEnabled })}

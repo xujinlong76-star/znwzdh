@@ -112,7 +112,7 @@ const hud = useAlgorithmHud()
               <span className="text-foreground font-medium">P2P Mesh 去中心化状态向量共识</span>、
               <span className="text-foreground font-medium">Shannon 文本熵防假 200 巡检</span>、
               <span className="text-foreground font-medium">0-RTT 推测性意图瞬时计算</span> 与
-              <span className="text-foreground font-medium">AES-256-GCM 零知识端到端私密金库</span>。
+              <span className="text-foreground font-medium">AES-256-GCM 端到端私密金库</span>。
             </p>
           </div>
 

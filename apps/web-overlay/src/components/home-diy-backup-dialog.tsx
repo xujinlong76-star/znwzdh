@@ -9,7 +9,7 @@
  *
  * 三种能力一应俱全：
  *   1. 明文 JSON：复制 / 下载 / 选文件导入 / 粘贴导入，外加免登 URL-Hash 分享链接；
- *   2. 零知识 E2EE：PBKDF2(100k) 派生密钥的 AES-256-GSM 密文复制 / 下载 / 解密还原；
+ *   2. E2EE：PBKDF2(100k) 派生密钥的 AES-256-GSM 密文复制 / 下载 / 解密还原；
  *   3. 中枢云端金库：端侧加密后直传，新设备同主密码一键拉取。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -235,7 +235,7 @@ export function HomeDIYBackupDialog({
     if (!vaultPassphrase.trim() || vaultPassphrase.length < 6) {
       toast({
         title: '请输入 6 位以上的主密码',
-        description: '云端同步需要主密码以执行端侧零知识加密。',
+        description: '云端同步需要主密码以执行端侧加密。',
         variant: 'destructive',
       })
       return
@@ -507,7 +507,7 @@ export function HomeDIYBackupDialog({
         return
       }
       toast({
-        title: '🔐 已复制零知识加密密文',
+        title: '🔐 已复制加密密文',
         description: '配置数据已通过 AES-256-GCM 高度认证加密。',
       })
     } catch (e: unknown) {
@@ -530,7 +530,7 @@ export function HomeDIYBackupDialog({
       a.download = `navhub-diy-vault-${new Date().toISOString().slice(0, 10)}.enc.json`
       a.click()
       URL.revokeObjectURL(url)
-      toast({ title: '💾 加密金库备份已下载', description: '已成功导出 AES-256-GCM 零知识安全密文文件。' })
+      toast({ title: '💾 加密金库备份已下载', description: '已成功导出 AES-256-GCM 加密密文文件。' })
     } catch (e: unknown) {
       toast({ title: '加密失败', description: e instanceof Error ? e.message : String(e), variant: 'destructive' })
     }
@@ -637,7 +637,7 @@ export function HomeDIYBackupDialog({
       ? '正在从云端拉取并逐条还原，完成前同步与删除不可用。'
       : isSyncingCloud
         ? '正在与云端同步或对表，完成前拉取与删除不可用。'
-        : '端侧加密后直传中枢存储，服务端零知识（无法获知内容）。新设备输入相同主密码即可一键拉取还原。'
+        : '端侧加密后直传中枢存储，服务端只存密文。新设备输入相同主密码即可一键拉取还原。'
   const cloudAbsentHint = cloudVaultKnownAbsent
     ? '云端暂无备份：设置主密码后点「加密同步至云端」建立第一份，之后这里会出现删除入口。'
     : cloudVaultMeta === null
@@ -656,7 +656,7 @@ export function HomeDIYBackupDialog({
             <span>DIY 配置漫游与备份分享</span>
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            支持导出您的排版偏好、专属分类与置顶站点，或通过零知识端到端加密安全漫游。
+            支持导出您的排版偏好、专属分类与置顶站点，或通过端到端加密安全漫游。
           </DialogDescription>
         </DialogHeader>
 
@@ -686,7 +686,7 @@ export function HomeDIYBackupDialog({
             )}
           >
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>零知识 E2EE 金库加密</span>
+            <span>E2EE 金库加密</span>
           </button>
         </div>
 
@@ -745,15 +745,15 @@ export function HomeDIYBackupDialog({
             </div>
           </div>
         ) : (
-          /* 零知识 E2EE 加密模式 */
+          /* E2EE 加密模式 */
           <div className="py-2 space-y-3.5">
             <div className="p-3 rounded-xl bg-violet-500/10 border border-violet-500/20 text-xs text-muted-foreground space-y-1">
               <div className="flex items-center gap-1.5 font-bold text-foreground">
                 <Lock className="w-3.5 h-3.5 text-violet-500" />
-                <span>端侧 AES-256-GCM 零知识安全加解密</span>
+                <span>端侧 AES-256-GCM 安全加解密</span>
               </div>
               <p className="text-[11px] leading-relaxed">
-                通过 PBKDF2 (100,000 次哈希迭代) 派生主密钥，密文包含认证防篡改标签（Auth Tag）。即使通过未加密渠道分享密文文件，无主密码任何人均无法还原。
+                通过 PBKDF2 (100,000 次哈希迭代) 派生主密钥，密文包含认证标签 (Auth Tag)，可校验内容是否被篡改。没有主密码无法还原（未经第三方安全审计）。
               </p>
             </div>
 

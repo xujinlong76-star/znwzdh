@@ -67,3 +67,16 @@ function randomId(): string {
   if (c?.randomUUID) return c.randomUUID()
   return Math.random().toString(36).slice(2) + Date.now().toString(36)
 }
+
+/**
+ * 匿名标识掩码：默认只露头尾，中间打码。
+ *
+ * 完整标识等同于身份凭证，他人拿到可冒用身份，因此界面默认不展示全文，
+ * 只在用户主动点「显示完整标识」时才露出（见 account-card.tsx）。
+ * 短标识（≤12 位）只露前 4 位，避免头尾相接把全文拼出来。
+ */
+export function maskAnonId(id: string): string {
+  if (!id) return ''
+  if (id.length <= 12) return id.slice(0, 4) + '••••'
+  return id.slice(0, 10) + '••••••••' + id.slice(-4)
+}

@@ -569,7 +569,7 @@ export function BookmarkImporter({
               </span>
               <span className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 font-medium">启发式自动归类</span>
               <span className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full bg-muted/60 text-muted-foreground border border-border/50 font-medium">
-                <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />零外泄隐私保护
+                <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />解析全程在本地
               </span>
             </div>
           </div>

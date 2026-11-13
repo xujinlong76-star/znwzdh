@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 /**
  * 云端金库管理页守卫（第 5 批）。
  *
- * 守住零知识边界（主密码不出本机、不展示密文内容）、删除两步确认，
+ * 守住加密边界（主密码不出本机、不展示密文内容）、删除两步确认，
  * 以及「本来就没有」与「已删除」两个事实不能被合并成一句成功提示。
  */
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -22,10 +22,13 @@ describe('/me/vault 云端金库', () => {
     expect(src).toContain('deleteCloudVault')
   })
 
-  it('零知识说明：主密码不出本机，服务端只存密文', () => {
+  it('加密方式说明：主密码不出本机，服务端只存密文', () => {
     const src = read('src/app/me/vault/page.tsx')
     expect(src).toContain('主密码不离开本机')
     expect(src).toContain('服务端只保存密文')
+    expect(src).toContain('加密方式说明')
+    expect(src).toContain('未经第三方安全审计')
+    expect(src).not.toContain('零知识')
     // 管理页不允许展示密文内容
     expect(src).not.toContain('vault.payload.slice')
   })

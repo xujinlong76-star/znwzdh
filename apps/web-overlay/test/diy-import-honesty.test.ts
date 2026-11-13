@@ -287,7 +287,7 @@ describe('导入与还原的文案：说清还原了什么、丢了什么', () =
     )
     expect(res.ok).toBe(true)
     expect(res.dropped).toBe(1)
-    expect(res.message).toContain('零知识金库解密成功')
+    expect(res.message).toContain('加密金库解密成功')
     expect(res.message).toContain('1 条内容因白名单或上限被丢弃/截断')
     expect(res.message).not.toContain('全量')
   })

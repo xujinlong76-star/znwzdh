@@ -25,7 +25,7 @@ const SECTIONS: Array<{ tab: string; anchor: string }> = [
   { tab: "hyperbolic", anchor: "庞加莱双曲圆盘（Poincaré Disk）平替拓扑推导" },
   { tab: "health", anchor: "Shannon 文本信息熵与防虚假 200 巡检引擎" },
   { tab: "intent", anchor: "0-RTT 推测意图预执行试验台" },
-  { tab: "vault", anchor: "本地优先零知识 E2EE 端到端加密金库" },
+  { tab: "vault", anchor: "本地优先 E2EE 端到端加密金库" },
   { tab: "graph", anchor: "技术栈知识拓扑图谱与双向 Dijkstra 寻路" },
   { tab: "visual", anchor: "视觉指纹分析与 WCAG 2.1 色彩和谐度" },
   { tab: "webmcp", anchor: "浏览器端端侧 WebMCP JSON-RPC 2.0 通信总线" },

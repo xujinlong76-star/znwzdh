@@ -90,11 +90,8 @@ const PAGES_WITH_SEARCH = [
 const ISLAND_SEARCH_PAGES = [
   { page: "src/app/tags/[slug]/page.tsx", island: "src/components/tag-results-board.tsx", marker: "<TagResultsBoard" },
   { page: "src/app/hot/page.tsx", island: "src/app/hot/hot-view.tsx", marker: "<HotView" },
-  {
-    page: "src/app/collections/[slug]/page.tsx",
-    island: "src/app/collections/[slug]/collection-detail-view.tsx",
-    marker: "<CollectionDetailView",
-  },
+  // 合集详情页不在此表：审计 §8（P1-⑦）已定删详情页多余的全局搜索框，
+  // 逃生口是岛内站内筛选 + 空态「去全站搜索」链接（见本文件末尾的豁免用例），不是无搜索。
 ];
 
 /** 这一批是站点列表页，提示文案必须点明「全部站点」（RSC 化后都在岛里）。 */
@@ -102,7 +99,8 @@ const SITE_LIST_PAGES = [
   "src/app/hot/hot-view.tsx",
   "src/app/category/[slug]/category-board.tsx",
   "src/components/tag-results-board.tsx",
-  "src/app/collections/[slug]/collection-detail-view.tsx",
+  // 合集详情页不在此表：审计 §8（P1-⑦）已定删全局搜索框，站内筛选的提示文案
+  // 本就不承诺「搜全部站点」，全站搜索走空态「去全站搜索」出口（见豁免用例）。
 ];
 
 describe("站点列表页必须有搜索入口", () => {
@@ -139,17 +137,15 @@ describe("站点列表页必须有搜索入口", () => {
     expect(src).toMatch(/<SearchPalette placeholder="[^"]*全部站点/);
   });
 
-  it("搜索面板放在列表之前（列表为空时它仍然可见）", () => {
+  it("合集详情页无全局搜索面板时，站内筛选与去全站搜索出口必须在位（审计 §8 豁免）", () => {
+    // 审计 §8（P1-⑦）已定删详情页多余的全局搜索框：本页不在 ISLAND_SEARCH_PAGES
+    // 与 SITE_LIST_PAGES 两张表里，上面「面板在列表之前」一条也不适用。
+    // 豁免的前提是逃生口在位——站内筛选 + 空态去全站搜索链接，缺一个这里就红。
     const src = overlaySource("src/app/collections/[slug]/collection-detail-view.tsx");
-    const palette = src.indexOf("<SearchPalette");
-    const empty = src.indexOf("该专题暂时没有站点");
-    // 列表变量名可能是 filteredSites（分类/关键词筛选后）——钉的是「面板在列表之前」，
-    // 不是某一个具体变量名，否则一次无关重命名就会让这条守卫失效。
-    const gridMatch = src.match(/\b(?:filteredSites|sites)\.map\(\(site\)/)
-    const grid = gridMatch ? (gridMatch.index ?? -1) : -1
-    expect(palette).toBeGreaterThan(-1);
-    expect(palette).toBeLessThan(empty);
-    expect(palette).toBeLessThan(grid);
+    expect(src).not.toContain("<SearchPalette");
+    expect(src).toContain("内极速筛选站点");
+    expect(src).toContain("去全站搜索");
+    expect(src).toContain("/search?q=${encodeURIComponent(collection.title)}");
   });
 
   it("标签页被 100 条上限截断时，给出去 /search?tag= 的分页出口（不是回目录绕路）", () => {

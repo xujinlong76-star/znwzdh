@@ -11,6 +11,7 @@ import {
   buildSampleBookmarks,
   buildStagingItems,
   classifyCategory,
+  confidenceAfterRebind,
   fingerprintUrl,
   inspectPrivacy,
   normalizeUrl,
@@ -246,6 +247,54 @@ describe('Staging：一次解析、双库分流', () => {
   })
 })
 
+describe('P1-⑪ 投稿默认不勾选', () => {
+  const publicIndex = [fingerprintUrl('https://gemini.google.com/')]
+  const parsed = parseUniversalBookmarks(
+    [
+      '<DT><H3>AI 工具</H3>',
+      '<DT><A HREF="https://gemini.google.com/?utm_source=x">Google Gemini</A>',
+      '<DT><A HREF="https://nebula-notes.app/">Nebula Notes</A>',
+      '<DT><A HREF="http://192.168.1.10/">NAS</A>',
+    ].join('\n'),
+  )
+
+  it('ready 条目默认不勾选投稿（split 与 public 模式皆然），私有仍默认勾选', () => {
+    for (const mode of ['split', 'public'] as const) {
+      const { items } = buildStagingItems(parsed.items, publicIndex, CATEGORIES, mode)
+      const ready = items.find((i) => i.status === 'ready')
+      expect(ready).toBeDefined()
+      expect(ready!.toPublic).toBe(false)
+      expect(ready!.toPrivate).toBe(mode !== 'public')
+    }
+  })
+
+  it('模式切换只关不合规项、绝不自动勾选投稿', () => {
+    const { items } = buildStagingItems(parsed.items, publicIndex, CATEGORIES, 'split')
+    const checked = items.map((i) => (i.status === 'ready' ? { ...i, toPublic: true } : i))
+    // 切到仅个人收藏：投稿全关；切到仅公共库：用户已勾的保留、私有全关
+    expect(applyMode(checked, 'private').every((i) => !i.toPublic)).toBe(true)
+    expect(applyMode(checked, 'public').find((i) => i.status === 'ready')!.toPublic).toBe(true)
+    expect(applyMode(checked, 'public').every((i) => !i.toPrivate)).toBe(true)
+    // 初始态切模式也不会把投稿勾上
+    expect(applyMode(items, 'public').every((i) => !i.toPublic)).toBe(true)
+  })
+})
+
+describe('P1-⑪ 改绑分类同步置信度', () => {
+  it('手动/批量改绑：有分类 → high，清回暂不分类 → none', () => {
+    expect(confidenceAfterRebind('none', '', 'notes-and-pkb', 'manual')).toBe('high')
+    expect(confidenceAfterRebind('medium', 'qa-communities', 'notes-and-pkb', 'manual')).toBe('high')
+    expect(confidenceAfterRebind('high', 'notes-and-pkb', '', 'manual')).toBe('none')
+  })
+
+  it('AI 改绑：换了分类 → low，同一分类只确认、不降级，清回空 → none', () => {
+    expect(confidenceAfterRebind('none', '', 'notes-and-pkb', 'ai')).toBe('low')
+    expect(confidenceAfterRebind('high', 'notes-and-pkb', 'notes-and-pkb', 'ai')).toBe('high')
+    expect(confidenceAfterRebind('medium', 'qa-communities', 'notes-and-pkb', 'ai')).toBe('low')
+    expect(confidenceAfterRebind('medium', 'notes-and-pkb', '', 'ai')).toBe('none')
+  })
+})
+
 describe('零门槛示例书签', () => {
   it('20 条示例经同一解析器后必定呈现三种状态', () => {
     const known = [
@@ -271,6 +320,24 @@ describe('零门槛示例书签', () => {
     expect(html).toContain('utm_source=bookmark')
     const parsed = parseUniversalBookmarks(html)
     expect(parsed.items.some((i) => i.href.includes('utm_'))).toBe(false)
+  })
+
+  it('P1-⑪ 示例里没有任何本地/后台地址，隐私拦截仍有 4 条、总数仍 20 条', () => {
+    const known = [
+      'https://gemini.google.com/',
+      'https://claude.ai',
+      'https://www.doubao.com/',
+      'https://kimi.moonshot.cn/',
+    ]
+    const index = known.map(fingerprintUrl)
+    const html = buildSampleBookmarks(known, index)
+    expect(html).not.toContain('localhost')
+    expect(html).not.toContain('/admin')
+    expect(html).not.toContain('127.0.0.1')
+    const parsed = parseUniversalBookmarks(html)
+    expect(parsed.items).toHaveLength(20)
+    const staged = buildStagingItems(parsed.items, index, CATEGORIES)
+    expect(staged.items.filter((i) => i.status === 'private')).toHaveLength(4)
   })
 })
 

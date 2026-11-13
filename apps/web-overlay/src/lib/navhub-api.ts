@@ -16,7 +16,7 @@
 import { isNotFound, type DegradedHandler } from './degrade'
 import { getIdentity } from './identity'
 import { enqueueClickReport, readClickOutbox, removeClickReports, type ClickOutboxEntry } from './offline-recent'
-import { readLocalUserSettings } from './user-settings'
+import { readLocalUserSettings, syncSearchHistoryCookie } from './user-settings'
 import type { HubWatchEntry, WatchCadence } from './watchlist'
 import type { PluginDiffResult, PluginManifest, PluginKind, PluginSummary } from './plugins/plugin-manifest'
 // 响应形状来自中枢契约的生成物（scripts/generate-rest-contract-types.mjs）：
@@ -454,6 +454,14 @@ export interface SearchParams {
   mode?: 'hybrid' | 'keyword' | 'semantic'
   /** 身份标识（匿名 anonId 或登录 userId），用于个性化与历史 */
   identity?: string
+  /**
+   * 是否把本次搜索记进搜索历史（本机开关）。
+   *
+   * 不传时读本机设置（readLocalUserSettings；SSR 返回默认值 true）：
+   * 匿名用户的开关只存 localStorage，服务端永远读到默认值 true，
+   * 不随请求带上就形同虚设。显式传值时以传入值为准。
+   */
+  recordSearchHistory?: boolean
 }
 
 export async function searchSites(params: SearchParams, signal?: AbortSignal): Promise<HubSearchResult> {
@@ -466,6 +474,11 @@ export async function searchSites(params: SearchParams, signal?: AbortSignal): P
   if (params.mode) query.set('mode', params.mode)
   // 兼容旧中枢：query 保留 anonId；新中枢优先读 X-Navhub-Anon-Id header（防日志泄漏）
   if (params.identity) query.set('anonId', params.identity)
+  // 本机搜索历史开关随请求带上（服务端与云端设置取 AND，关即不记）；
+  // 同时同步 SSR 用 cookie，供 /search 页服务端直出时读取。
+  const recordSearchHistory = params.recordSearchHistory ?? readLocalUserSettings().searchHistoryEnabled
+  query.set('searchHistoryEnabled', recordSearchHistory ? '1' : '0')
+  syncSearchHistoryCookie(recordSearchHistory)
   try {
     return await getJson<HubSearchResult>('/api/search?' + query.toString(), signal, anonHeaders(params.identity))
   } catch (err) {

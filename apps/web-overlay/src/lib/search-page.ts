@@ -152,6 +152,11 @@ export function searchApiPath(
     status?: 'active' | 'broken'
     category?: string | null
     facets?: Record<string, string[] | undefined>
+    /**
+     * 本机搜索历史开关（/search 页服务端直出时从 cookie 读）：
+     * 只在明确传值时才带上，不传时服务端按云端设置/默认值处理。
+     */
+    searchHistoryEnabled?: boolean
   } = {},
 ): string {
   const params = new URLSearchParams({
@@ -167,6 +172,9 @@ export function searchApiPath(
   // 中枢接受「整段 JSON 字符串」形态（GET query 的方括号嵌套不被 Fastify 默认 parser 解析）
   if (opts.facets && Object.keys(opts.facets).length > 0) {
     params.set('facets', JSON.stringify(opts.facets))
+  }
+  if (opts.searchHistoryEnabled !== undefined) {
+    params.set('searchHistoryEnabled', opts.searchHistoryEnabled ? '1' : '0')
   }
   return `/api/search?${params.toString()}`
 }

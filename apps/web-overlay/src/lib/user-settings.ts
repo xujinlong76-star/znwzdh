@@ -284,6 +284,30 @@ export function readLocalUserSettings(store?: ByteStore): UserSettingsModel {
 }
 
 /**
+ * 搜索历史开关的 SSR 同步 cookie：/search 页是服务端直出，读不到浏览器的
+ * localStorage，靠这枚 cookie 把本机开关带给服务端。值只有 0/1（用户自己
+ * 的设置），180 天有效，与默认保留期一致。
+ */
+export const SEARCH_HISTORY_COOKIE = 'navhub_search_history'
+const SEARCH_HISTORY_COOKIE_MAX_AGE = 15552000 // 180 天
+
+/** 尽力而为：cookie 不可用时只影响 SSR 取数，本机开关仍随搜索请求带上。 */
+export function syncSearchHistoryCookie(enabled: boolean): void {
+  if (typeof document === 'undefined') return
+  try {
+    const value = enabled ? '1' : '0'
+    const current = document.cookie
+      .split(';')
+      .map((part) => part.trim())
+      .find((part) => part.startsWith(SEARCH_HISTORY_COOKIE + '='))
+    if (current === `${SEARCH_HISTORY_COOKIE}=${value}`) return
+    document.cookie = `${SEARCH_HISTORY_COOKIE}=${value}; path=/; max-age=${SEARCH_HISTORY_COOKIE_MAX_AGE}; SameSite=Lax`
+  } catch {
+    // 忽略：cookie 写失败不阻断设置保存
+  }
+}
+
+/**
  * 将偏好设置补丁或完整配置写入本地存储，并触发跨组件同步事件。
  */
 export function writeLocalUserSettings(
@@ -302,6 +326,8 @@ export function writeLocalUserSettings(
       updatedAt: Date.now(),
     })
     kv.setItem(STORAGE_KEY, JSON.stringify(merged))
+    // 只在写真实本机存储时同步（测试注入替身 store 时不同步，避免假数据进 cookie）
+    if (!store) syncSearchHistoryCookie(merged.searchHistoryEnabled)
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('navhub_settings_changed', { detail: merged }))
       try {

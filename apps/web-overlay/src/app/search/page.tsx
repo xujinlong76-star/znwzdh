@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { cookies } from 'next/headers'
 import { loadSearchPage } from '@/lib/server/search'
 import { loadCategories } from '@/lib/server/categories'
 import {
@@ -71,11 +72,16 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   const tag = normalizeSearchTag(sp.tag)
   const category = normalizeSearchCategory(sp.category)
   const facets = normalizeSearchFacets(sp)
+  // 本机搜索历史开关：服务端直出读不到 localStorage，读同步 cookie；
+  // 没 cookie 时不传，服务端按云端设置/默认值处理。
+  const historyCookie = (await cookies()).get('navhub_search_history')?.value
+  const searchHistoryEnabled =
+    historyCookie === '0' ? false : historyCookie === '1' ? true : undefined
   const hasFilter = q || tag || category || Object.keys(facets).length > 0
 
   const [{ result, failed, unavailable }, facetGroups, trending, categories] = await Promise.all([
     hasFilter
-      ? loadSearchPage(q, page, tag, { category, facets })
+      ? loadSearchPage(q, page, tag, { category, facets, searchHistoryEnabled })
       : Promise.resolve({ result: null, failed: false, unavailable: [] }),
     // 分面分布按当前作用域统计：分类内只统计该分类，避免给出「点了一定空」的选项。
     // 取数失败返回 null → 整块不渲染，不阻塞结果。

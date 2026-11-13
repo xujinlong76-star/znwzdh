@@ -61,6 +61,15 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       // 画像侧「收藏站点参与重排」（T17）就永远进不了排序器。
       favoriteSiteIds: z.array(z.string()).max(200).optional(),
     }).optional(),
+    // 匿名本机开关：匿名用户的 searchHistoryEnabled 只存 localStorage，
+    // 服务端 getUserSettings 无行时永远返回默认值 true（settings.ts:178），
+    // 所以匿名用户关掉开关后服务端仍会记录。客户端把本机开关随请求带上
+    // （GET query 传 "0"/"1"，POST body 传布尔或 0/1），服务端与云端设置
+    // 取 AND：任一关都不记录——请求里的值只能关，不能替云端设置开。
+    searchHistoryEnabled: z
+      .union([z.boolean(), z.enum(["true", "false", "1", "0"]), z.literal(1), z.literal(0)])
+      .transform((v) => v === true || v === "true" || v === "1" || v === 1)
+      .optional(),
   });
 
   app.get("/api/search", { config: { rateLimit: { max: 120, timeWindow: "1 minute" }, cache: { maxAge: 20, etag: true, vary: SEARCH_VARY } } }, async (req, reply) => {
@@ -122,6 +131,9 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       telemetryEnabled = userSettings.telemetryEnabled !== false;
       if (personalizationEnabled) void refreshUserProfile(ctx, identity);
     }
+    // 请求里带的本机开关只能关、不能开：与云端设置取 AND，
+    // 登录用户云端关时，本机残留的开不能把它重新打开。
+    searchHistoryEnabled = searchHistoryEnabled && (input.searchHistoryEnabled ?? true);
 
     /**
      * 事件归属身份：search / zero_result 两行要写进 events.identity。

@@ -36,7 +36,15 @@ interface DomainItem {
 }
 
 const DOMAINS: readonly DomainItem[] = [
-  { href: '/me', label: '概览' },
+  {
+    href: '/me',
+    label: '概览',
+    subItems: [
+      { href: '/me', label: '概览' },
+      { href: '/me/all', label: '全部功能' },
+      { href: '/me/growth', label: '我的成长' },
+    ],
+  },
   {
     href: '/favorites',
     label: '内容与收藏',
@@ -106,7 +114,8 @@ export function UserCenterNav() {
           {DOMAINS.map((item) => {
             const isExact = pathname === item.href
             const isSub = item.subItems?.some((sub) => pathname === sub.href || pathname.startsWith(sub.href + '/'))
-            const active = item.href === '/me' ? isExact : isExact || isSub || pathname.startsWith(item.href + '/')
+            // C 档：概览域的子项（全部功能/我的成长）激活时，顶级胶囊也高亮。
+            const active = item.href === '/me' ? isExact || isSub : isExact || isSub || pathname.startsWith(item.href + '/')
 
             return (
               <Link

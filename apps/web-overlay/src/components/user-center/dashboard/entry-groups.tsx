@@ -189,6 +189,8 @@ export interface EntryGroupsProps {
   profileReady?: boolean
   anonymous?: boolean
   settings?: UserSettingsModel
+  /** C 档：/me/all 默认全开；概览不再渲染分组入口，默认仍只开「内容」组 */
+  defaultOpenAll?: boolean
 }
 
 export function EntryGroups({
@@ -199,10 +201,14 @@ export function EntryGroups({
   profileReady,
   anonymous,
   settings,
+  defaultOpenAll = false,
 }: EntryGroupsProps) {
   const [telemetry, setTelemetry] = useState<Record<string, string>>({})
   // B 档：次要组默认折叠，只开「内容」——首屏少 10 张卡片，找入口再展开。
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ 内容: true })
+  // C 档：/me/all 默认全开四组。
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(
+    defaultOpenAll ? { 内容: true, 偏好: true, 扩展: true, 数据: true } : { 内容: true },
+  )
 
   useEffect(() => {
     if (typeof window === 'undefined') return

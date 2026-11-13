@@ -71,10 +71,12 @@ describe('用户中心第二批页面', () => {
     expect(layout).toContain('robots: { index: false')
   })
 
-  it('概览页接个性化开关与信号清理，设置/资料/自检分别落在独立页面', () => {
+  it('用户中心接个性化开关与信号清理，设置/资料/自检分别落在独立页面', () => {
     // 本批把 /me 拆成「仪表盘 + /me/settings + /me/account」：
     // 断言原意不变，只是按职责去对应文件里找接线。
-    const overview = ['src/app/me/page.tsx', 'src/app/me/me-view.tsx', 'src/lib/me-settings-save.ts'].map(read).join('\n')
+    // C 档：个性化卡片随写路径一起搬到 /me/all（概览是启动台，不再渲染它），
+    // 所以接线改在 all-view.tsx 里找，断言本身一个字没删。
+    const overview = ['src/app/me/page.tsx', 'src/app/me/me-view.tsx', 'src/lib/me-settings-save.ts', 'src/app/me/all/all-view.tsx'].map(read).join('\n')
     const dashboard = read('src/components/user-center/dashboard/stats-grid.tsx')
     const account = read('src/app/me/account/account-view.tsx')
     const settingsHook = read('src/hooks/use-me-settings.ts')

@@ -142,16 +142,19 @@
     '长按我可以摸摸我'
   ];
 
-  /* ---------- 持久化（只存本机：语音开关 + 拖动位置） ---------- */
-  var store = { voice: true, pos: null, hinted: false };
+  /* ---------- 持久化（只存本机：语音开关 + 拖动位置 + 收起态） ---------- */
+  var store = { voice: true, pos: null, hinted: false, closed: false };
   try {
     var saved = JSON.parse(window.localStorage.getItem(STORE_KEY) || 'null');
     if (saved && typeof saved === 'object') {
       if (typeof saved.voice === 'boolean') store.voice = saved.voice;
       if (typeof saved.hinted === 'boolean') store.hinted = saved.hinted;
+      if (typeof saved.closed === 'boolean') store.closed = saved.closed;
       if (saved.pos && typeof saved.pos.left === 'number' && typeof saved.pos.top === 'number') store.pos = saved.pos;
     }
   } catch (e) { /* 隐私模式等场景下静默退化 */ }
+  /* P0-①：是否存过收起选择（移动端默认收起只在无保存选择时生效） */
+  var hasClosedPref = !!(saved && typeof saved === 'object' && typeof saved.closed === 'boolean');
   function persist() {
     try { window.localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) { /* 忽略 */ }
   }
@@ -1126,6 +1129,15 @@
   });
   root.addEventListener('pointerdown', function () { noteXmAct(); }, true);
 
+  /* P0-①：滚动时贴边——用户滚动页面即在读内容，猫若 5 秒内没被碰过就滑到边缘半藏，
+     免得固定在右下角盖住正文与按钮；悬停/轻点弹回（既有 undock），60 秒闲置贴边仍是兜底。 */
+  var SCROLL_DOCK_AFTER = 5000;
+  window.addEventListener('scroll', function () {
+    if (docked) return;
+    if (Date.now() - xmLastAct < SCROLL_DOCK_AFTER) return;
+    doDock();
+  }, { passive: true });
+
   /* ---------- v7：控件按需唤出（平时零遮挡） ----------
      参考系：Shimeji 角色本体零控件（菜单全在右键）；live2d-widget 工具栏 opacity 0、
      悬停容器才淡入且立在角色身侧；AssistiveTouch 闲置自动变淡、点开才出菜单。
@@ -1305,6 +1317,7 @@
     ev.stopPropagation();
     hideControls();
     root.classList.add('xm-closed');
+    store.closed = true; persist(); /* P0-①：收起持久化，换页不再弹回 */
     root.classList.remove('xm-open');
     hideBubble();
     stopSpeak();
@@ -1321,6 +1334,7 @@
   });
   root.querySelector('.xm-tab').addEventListener('click', function () {
     root.classList.remove('xm-closed');
+    store.closed = false; persist(); /* P0-①：点圆标唤回即取消收起 */
     markActive();
     wakeUp(false);
     setPose('waking');
@@ -1340,6 +1354,7 @@
     closeLook();
     root.classList.add('xm-open');
     root.classList.remove('xm-closed');
+    store.closed = false; persist(); /* P0-①：开聊天即唤回 */
     hideBubble();
     markActive();
     wakeUp(false);
@@ -2136,6 +2151,12 @@
   });
 
   /* ---------- 入场 ---------- */
+  /* P0-①：收起态入场——①用户收起过（store.closed 已持久化）则保持收起；
+     ②移动端（粗指针或窄屏）首次访问默认收起为圆标（58px，不挡输入框与按钮），
+     点圆标唤回后选择落盘、之后按用户选择走；桌面无保存选择时照常完整亮相。 */
+  var mobileDefaultClosed = false;
+  try { mobileDefaultClosed = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 640; } catch (e) { /* 忽略 */ }
+  if (store.closed || (!hasClosedPref && mobileDefaultClosed)) root.classList.add('xm-closed');
   root.classList.add('xm-enter');
   /* v7：控件平时藏起来，新访客可能不知道猫能点——首次访问时坞自动展示一次当自我介绍
      （1.5 秒后淡入、按 3 秒规则自己收起），store.hinted 落盘，之后永不自动出 */

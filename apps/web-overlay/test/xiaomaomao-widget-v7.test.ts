@@ -206,3 +206,31 @@ describe("v7 不回归 v6 功能锚点", () => {
     }
   });
 });
+
+describe("P0-① 收起持久化 / 移动端默认收起 / 滚动贴边", () => {
+  it("收起态持久化：store 有 closed 字段，关/开都落盘", () => {
+    expect(WIDGET).toContain("var store = { voice: true, pos: null, hinted: false, closed: false };");
+    expect(WIDGET).toContain("if (typeof saved.closed === 'boolean') store.closed = saved.closed;");
+    expect(WIDGET).toContain("store.closed = true; persist();");
+    expect(WIDGET).toContain("store.closed = false; persist();");
+  });
+
+  it("入场按收起态：保存过收起则保持收起；移动端无保存选择时默认收起为圆标", () => {
+    expect(WIDGET).toContain("var hasClosedPref = !!(saved && typeof saved === 'object' && typeof saved.closed === 'boolean');");
+    expect(WIDGET).toContain("window.matchMedia('(pointer: coarse)')");
+    expect(WIDGET).toContain("window.innerWidth <= 640");
+    expect(WIDGET).toContain("if (store.closed || (!hasClosedPref && mobileDefaultClosed)) root.classList.add('xm-closed');");
+  });
+
+  it("滚动时贴边：滚动监听 + 5 秒无互动才贴边", () => {
+    expect(WIDGET).toContain("var SCROLL_DOCK_AFTER = 5000;");
+    expect(WIDGET).toContain("window.addEventListener('scroll', function () {");
+    expect(WIDGET).toContain("if (Date.now() - xmLastAct < SCROLL_DOCK_AFTER) return;");
+    expect(WIDGET).toContain("doDock();");
+  });
+
+  it("收起态只有 58px 圆标可见，主列隐藏", () => {
+    expect(WIDGET).toContain("#xiaomaomao.xm-closed .xm-tab{display:block}");
+    expect(WIDGET).toContain("#xiaomaomao.xm-closed .xm-main-col{display:none}");
+  });
+});

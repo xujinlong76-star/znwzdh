@@ -1218,6 +1218,43 @@ export async function filterSiteIdsByFacets(
   return [...candidateSet];
 }
 
+/**
+ * 把调用方给的类目引用（id 或 slug）解析成子树 id 集。
+ *
+ * P0 ②：/search 页的分面取数直接把 URL 里的 slug（如 chat-assistants）传给
+ * listFacetsSummary，而库里 sites.category_id 存的是 registry id
+ *（reg-chat-assistants）。直接拿 slug 比 category_id 永远匹配不到，全部分面
+ * 计数成 0。解析口径与 SearchEngine.categoryWithDescendants 保持一致
+ *（id → slug → 唯一标题，子树按 anchor 前缀展开；duanju 是短剧分类的 URL
+ * 别名，库里 slug 是 short-drama）。解析不到回落到原值单值比对，保持旧行为。
+ */
+async function resolveCategorySubtreeIds(repo: Repository, ref: string): Promise<string[]> {
+  const norm = (ref ?? "").trim();
+  if (!norm) return [ref];
+  const byId = (await repo.raw("SELECT id, anchor FROM categories WHERE id = ? LIMIT 1", [norm])) as Array<{
+    id?: string;
+    anchor?: string;
+  }>;
+  let target = byId[0];
+  if (!target) {
+    const slugNorm = norm.toLowerCase() === "duanju" ? "short-drama" : norm.toLowerCase();
+    const bySlug = (await repo.raw("SELECT id, anchor FROM categories WHERE slug = ? LIMIT 1", [slugNorm])) as Array<{
+      id?: string;
+      anchor?: string;
+    }>;
+    target = bySlug[0];
+  }
+  if (!target) return [norm];
+  const ids = [String(target.id)];
+  if (target.anchor) {
+    const descendants = (await repo.raw("SELECT id AS categoryid FROM categories WHERE anchor LIKE ?", [
+      target.anchor + "/%",
+    ])) as Array<{ categoryid?: string }>;
+    for (const d of descendants) if (d.categoryid) ids.push(String(d.categoryid));
+  }
+  return [...new Set(ids)];
+}
+
 export async function listFacetsSummary(
   repo: Repository,
   filter: { categoryId?: string; tag?: string } = {},
@@ -1231,8 +1268,14 @@ export async function listFacetsSummary(
   }
 
   if (filter.categoryId) {
-    wheres.push("s.category_id = ?");
-    params.push(filter.categoryId);
+    const categoryIds = await resolveCategorySubtreeIds(repo, filter.categoryId);
+    if (categoryIds.length === 1) {
+      wheres.push("s.category_id = ?");
+      params.push(categoryIds[0]);
+    } else {
+      wheres.push(`s.category_id IN (${categoryIds.map(() => "?").join(",")})`);
+      params.push(...categoryIds);
+    }
   }
 
   let tagJoin = "";

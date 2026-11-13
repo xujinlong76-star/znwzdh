@@ -64,8 +64,17 @@ function clearHref(props: Omit<SearchFacetBarProps, 'groups'>): string {
 }
 
 export function SearchFacetBar({ groups, q, tag, category, selected }: SearchFacetBarProps) {
-  // 只展示有数据的维度：空维度画出来只是一排点不动的按钮
-  const visible = groups.filter((g) => g.options.length > 0)
+  // 只展示有数据的维度：0 条的选项点进去一定是空结果（P0 ②：分类分面曾全 0，
+  // 一排可点却全空的按钮就是误导）。已选中的 0 条选项要留着——不留用户就
+  // 没法点掉它；整组全 0 且无选中时整组不画。
+  const visible = groups
+    .map((g) => ({
+      ...g,
+      options: g.options.filter(
+        (opt) => opt.count > 0 || (selected[g.key] ?? []).includes(opt.value),
+      ),
+    }))
+    .filter((g) => g.options.length > 0)
   if (visible.length === 0) return null
 
   const selectedCount = Object.values(selected).reduce((n, v) => n + v.length, 0)

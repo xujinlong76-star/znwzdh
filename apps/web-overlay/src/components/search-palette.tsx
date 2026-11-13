@@ -16,6 +16,7 @@
 
 import { useState, useRef, useEffect, useCallback, useMemo, Fragment } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import { Input } from '@/registry/new-york/ui/input'
 import { Command, CommandList } from '@/registry/new-york/ui/command'
@@ -210,9 +211,18 @@ interface SearchPaletteProps {
   /** 类目筛选（侧栏点击类目时带入） */
   categoryId?: string
   placeholder?: string
+  /**
+   * 回车进站内结果页（P0 ②）：页内搜索框（分类页/热榜/合集/标签页/404）把面板当
+   * 「搜索框」用，回车必须一律进 /search?q=…，外部直达只发生在用户明确点
+   * 击某条结果时。默认 false：⌘K 启动器与工具栏仍是快开行为，回车打开高
+   * 亮/首条结果。显式全能命令（@引擎 词）不受此开关影响——那是用户亲手
+   * 敲的外部检索命令，行内也写明「按 Enter 直达外部搜索」。
+   */
+  enterGoesToSearchPage?: boolean
 }
 
-export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导航…（中文 / 拼音 / 语义）' }: SearchPaletteProps) {
+export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导航…（中文 / 拼音 / 语义）', enterGoesToSearchPage = false }: SearchPaletteProps) {
+  const router = useRouter()
   const [query, setQuery] = useState('')
   const [isFocused, setIsFocused] = useState(false)
   /**
@@ -1038,6 +1048,14 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
           setIsFocused(false)
           return
         }
+        // P0 ②：页内搜索框回车一律进站内结果页，不打开首条外链。
+        // 显式全能命令已在上面直达（用户亲手敲的外部检索命令），这里只拦普通查询。
+        if (enterGoesToSearchPage && query.trim()) {
+          e.preventDefault()
+          setIsFocused(false)
+          router.push(searchHref({ q: query }))
+          return
+        }
         if (navItems.length === 0) return
         // 没有高亮项时回车 = 打开第一条结果。原实现在 activeIndex === -1（默认态）
         // 直接忽略，「输完词直接回车」这个最常见的动作等于完全没反应。
@@ -1058,7 +1076,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
         inputRef.current?.blur()
       }
     },
-    [showResults, navItems.length, activeIndex, findOptionElement],
+    [showResults, navItems.length, activeIndex, findOptionElement, query, enterGoesToSearchPage, router],
   )
 
   const panel = planSearchPanel({

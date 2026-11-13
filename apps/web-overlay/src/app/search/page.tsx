@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { loadSearchPage } from '@/lib/server/search'
+import { loadCategories } from '@/lib/server/categories'
 import {
   normalizeSearchCategory,
   normalizeSearchFacets,
@@ -72,7 +73,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   const facets = normalizeSearchFacets(sp)
   const hasFilter = q || tag || category || Object.keys(facets).length > 0
 
-  const [{ result, failed, unavailable }, facetGroups, trending] = await Promise.all([
+  const [{ result, failed, unavailable }, facetGroups, trending, categories] = await Promise.all([
     hasFilter
       ? loadSearchPage(q, page, tag, { category, facets })
       : Promise.resolve({ result: null, failed: false, unavailable: [] }),
@@ -88,7 +89,13 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     hasFilter
       ? hubGet<{ hits: RankHit[] }>('/api/rank/trending?limit=6', 60)
       : Promise.resolve(null),
+    // 页头范围 chip 要显示分类中文名而不是 slug：类目表与分类页同一来源，
+    // 60s 缓存；取不到时视图回落到 slug 原值，不阻塞结果。
+    category ? loadCategories(60) : Promise.resolve(null),
   ])
+  const categoryTitle = category
+    ? (categories?.find((c) => c.slug === category || c.id === category)?.title ?? null)
+    : null
   const recommended = (trending?.hits ?? [])
     .map((h) => h.site)
     .filter((s): s is HubSite => Boolean(s))
@@ -101,6 +108,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       page={page}
       tag={tag}
       category={category}
+      categoryTitle={categoryTitle}
       facets={facets}
       facetGroups={facetGroups?.facets ?? null}
       result={result}

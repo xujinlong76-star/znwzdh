@@ -41,6 +41,16 @@ describe("搜索面板键盘导航", () => {
     expect(src).toContain("e.key === 'Escape'");
   });
 
+  it("页内搜索框回车进站内结果页，不直接打开首条外链", () => {
+    // P0 ② 回归：分类页搜索框输 AI 回车，直接在新标签页打开了 x.ai。
+    // 页内搜索框（enterGoesToSearchPage）回车必须走 /search?q=…；显式全能
+    // 命令（@引擎 词）仍直达，那是用户亲手敲的外部检索命令。
+    expect(src).toContain("enterGoesToSearchPage");
+    expect(src).toContain("router.push(searchHref({ q: query }))");
+    const board = overlaySource("src/app/category/[slug]/category-board.tsx");
+    expect(board).toContain("enterGoesToSearchPage");
+  });
+
   it("导航列表与 DOM 顺序一致：插件在前、站点命中在后", () => {
     // P1 #8：导航列表的组装从组件移进了 lib/palette-actions.ts 的
     // buildPaletteNavItems，组件只负责传各组 id；顺序的唯一来源在那里。

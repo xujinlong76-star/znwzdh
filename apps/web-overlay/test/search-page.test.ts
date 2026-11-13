@@ -185,9 +185,9 @@ describe('/search 页面契约', () => {
     expect(view).toContain('去掉筛选')
     // 隐藏域不进无障碍树，标成装饰性控件（field-names 门禁同口径）
     expect(view).toContain('<input type="hidden" name="tag" value={tag} aria-hidden="true" />')
-    // 分页与重试不得丢标签
-    expect(view).toContain('searchHref({ q, page: page - 1, tag })')
-    expect(view).toContain('searchHref({ q, page, tag })')
+    // 分页与重试不得丢标签（P0 ②：两处链接同时带上分类，标签仍在、分类也不丢）
+    expect(view).toContain('searchHref({ q, page: page - 1, tag, category: category ?? null })')
+    expect(view).toContain('searchHref({ q, page, tag, category: category ?? null })')
   })
 
   it('中枢放宽筛选时必须如实说明：全站结果不能冒充「在标签下」', () => {
@@ -313,5 +313,39 @@ describe('正交分面与分类作用域（URL 即状态）', () => {
     expect(path).toContain('facets=')
     const params = new URLSearchParams(path.split('?')[1])
     expect(JSON.parse(params.get('facets')!)).toEqual({ pricing: ['open_source'] })
+  })
+
+  it('只带分类不带关键词也是合法查询：结果要渲染，不显示空搜索占位', () => {
+    // P0 ② 回归：/search?category=chat-assistants 不带 q 时，服务端已经取到了
+    // 分类结果，但视图被 `{q === '' && !tag}` 的占位分支整个盖掉——用户看到
+    // 的只有「输入关键词开始搜索」，好像分类被忽略、没有结果。
+    const src = overlaySource('src/app/search/search-results.tsx')
+    expect(src).toContain("{q === '' && !tag && !category ? (")
+  })
+
+  it('页头显示当前分类范围，提交关键词时保留分类', () => {
+    const src = overlaySource('src/app/search/search-results.tsx')
+    expect(src).toContain('分类：{categoryTitle ?? category}')
+    expect(src).toContain('<input type="hidden" name="category" value={category}')
+    // 分类页的取数要解析出中文名：只拿 slug 当标题是半成品
+    const page = overlaySource('src/app/search/page.tsx')
+    expect(page).toContain('loadCategories(60)')
+    expect(page).toContain('categoryTitle={categoryTitle}')
+  })
+
+  it('分页、零结果出口与相关标签都不丢分类', () => {
+    const src = overlaySource('src/app/search/search-results.tsx')
+    expect(src).toContain('searchHref({ q, page: page - 1, tag, category: category ?? null })')
+    expect(src).toContain('searchHref({ q, tag, category: category ?? null })')
+    expect(src).toContain('<SearchRelatedTags tags={relatedTags} currentTag={tag} q={q} category={category} />')
+    expect(src).toContain('去掉分类筛选')
+    // 零结果文案要点名当前范围，不能只说「没有找到」
+    expect(src).toContain('且在分类「${categoryTitle ?? category}」下的站点')
+  })
+
+  it('分面栏隐藏全 0 选项（已选中的除外），整组全 0 不画', () => {
+    const src = overlaySource('src/components/search-facet-bar.tsx')
+    expect(src).toContain('opt.count > 0')
+    expect(src).toContain("(selected[g.key] ?? []).includes(opt.value)")
   })
 })

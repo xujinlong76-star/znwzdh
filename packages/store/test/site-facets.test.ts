@@ -197,6 +197,38 @@ describe("Taxonomy Phase 2: 受控分面属性 (site_facets) 与正交检索", (
     expect(freemiumOpt!.count).toBeGreaterThan(0);
   });
 
+  it("listFacetsSummary 接受分类 slug（与检索同一口径）：slug 不是 id 也能数出来", async () => {
+    // P0 ② 回归：调用方传 URL 里的 slug（chat-assistants），库里 category_id
+    // 却是 registry id（reg-chat-assistants）。旧实现直接拿 slug 比 category_id，
+    // 全部分面计数成 0——/search 页的分面栏因此一排全 0。
+    const parent = await repo.createCategory({ id: "reg-chat-assistants", title: "对话助手", slug: "chat-assistants" });
+    const child = await repo.createCategory({
+      id: "reg-chat-assistants-cn",
+      title: "国产对话助手",
+      slug: "chat-assistants-cn",
+      parentId: parent.id,
+    });
+    await repo.createSite({
+      url: "https://p0-facet-scope.example.com",
+      title: "P0 Facet Scope",
+      categoryId: child.id,
+      facets: { pricing: ["freemium"], platform: ["web"] },
+    });
+
+    // 用 slug 查父分类：子树（子分类里的站）也要算进来，与检索的展开口径一致
+    const bySlug = await repo.listFacetsSummary({ categoryId: "chat-assistants" });
+    expect(bySlug.find((f) => f.key === "pricing")?.options.find((o) => o.value === "freemium")?.count).toBe(1);
+    expect(bySlug.find((f) => f.key === "platform")?.options.find((o) => o.value === "web")?.count).toBe(1);
+
+    // 用 id 查同样能数出来（旧行为不丢）
+    const byId = await repo.listFacetsSummary({ categoryId: parent.id });
+    expect(byId.find((f) => f.key === "pricing")?.options.find((o) => o.value === "freemium")?.count).toBe(1);
+
+    // 不存在的分类：回落到原值比对，数出来是 0 而不是抛错
+    const missing = await repo.listFacetsSummary({ categoryId: "no-such-category" });
+    expect(missing.find((f) => f.key === "pricing")?.options.find((o) => o.value === "freemium")?.count).toBe(0);
+  });
+
   it("硬删除 purgeSite 级联物理清理 site_facets 关联记录", async () => {
     const cat = await repo.createCategory({ title: "临时测试" });
     const site = await repo.createSite({

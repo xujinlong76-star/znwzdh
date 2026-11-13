@@ -394,7 +394,7 @@ ${items}
             </div>
 
             {/* 站内搜索：专题只覆盖其中一部分站点，给出「直接搜全部」的出口 */}
-            <SearchPalette placeholder="不限于本专题：搜索全部站点（中文 / 拼音 / 语义）" />
+            <SearchPalette placeholder="不限于本专题：搜索全部站点（中文 / 拼音 / 语义）" enterGoesToSearchPage />
 
             {/* 跨生态技术视频联动横幅 */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-blue-500/25 bg-blue-500/5 text-xs text-foreground">

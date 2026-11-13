@@ -32,6 +32,8 @@ interface SearchResultsProps {
   tag: string | null
   /** 分类作用域（slug 或 id）：分类页「全局搜索本分类」入口透传 */
   category?: string | null
+  /** 分类展示名（/search 页按 slug/id 从中枢类目表解析；解析不到回落到 slug 原值） */
+  categoryTitle?: string | null
   /** 已生效的正交分面筛选 */
   facets?: Record<string, string[]>
   /** 分面分布（中枢 /api/facets）；null = 取数失败或未启用，整块不渲染 */
@@ -79,7 +81,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
   )
 }
 
-function FailedNotice({ q, page, tag }: { q: string; page: number; tag: string | null }) {
+function FailedNotice({ q, page, tag, category }: { q: string; page: number; tag: string | null; category?: string | null }) {
   return (
     <div
       role="status"
@@ -88,7 +90,7 @@ function FailedNotice({ q, page, tag }: { q: string; page: number; tag: string |
       <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
       <span>检索服务本次没有响应（不是「没有收录这个站点」）。稍后重试，或先按分类 / 标签浏览。</span>
       <Link
-        href={searchHref({ q, page, tag })}
+        href={searchHref({ q, page, tag, category: category ?? null })}
         className="font-medium underline underline-offset-2 hover:no-underline"
       >
         重试
@@ -248,6 +250,8 @@ function EmptyResults({
   q,
   page,
   tag,
+  category,
+  categoryTitle,
   suggestions,
   popular,
   inferredCategory,
@@ -257,6 +261,8 @@ function EmptyResults({
   q: string
   page: number
   tag: string | null
+  category?: string | null
+  categoryTitle?: string | null
   suggestions: string[]
   popular: string[]
   /** 中枢从查询里理解到的分类（如 @开发工具 / “开发工具”一词）；没有推断出来时不硬凑 */
@@ -274,7 +280,11 @@ function EmptyResults({
             ? q
               ? `没有找到与“${q}”匹配、且带标签「${tag}」的站点。`
               : `标签「${tag}」下暂时没有站点。`
-            : `没有找到与“${q}”匹配的站点。`}
+            : category
+              ? q
+                ? `没有找到与“${q}”匹配、且在分类「${categoryTitle ?? category}」下的站点。`
+                : `分类「${categoryTitle ?? category}」下暂时没有站点。`
+              : `没有找到与“${q}”匹配的站点。`}
       </p>
       {/* A11：零结果不是死胡同——两个真出口放最前（AI 找站带词自动问、
           投稿收录带词预填），再往下才是换词/热门词/全网穿透这些次要出口 */}
@@ -297,13 +307,18 @@ function EmptyResults({
       ) : null}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {page > 1 ? (
-          <Link href={searchHref({ q, tag })} className="text-xs text-primary hover:underline">
+          <Link href={searchHref({ q, tag, category: category ?? null })} className="text-xs text-primary hover:underline">
             回到第 1 页
           </Link>
         ) : null}
         {tag ? (
-          <Link href={searchHref({ q })} className="text-xs text-primary hover:underline">
+          <Link href={searchHref({ q, category: category ?? null })} className="text-xs text-primary hover:underline">
             去掉标签筛选
+          </Link>
+        ) : null}
+        {category ? (
+          <Link href={searchHref({ q, tag })} className="text-xs text-primary hover:underline">
+            去掉分类筛选
           </Link>
         ) : null}
       </div>
@@ -447,11 +462,13 @@ function Pagination({
   q,
   page,
   tag,
+  category,
   hasMore,
 }: {
   q: string
   page: number
   tag: string | null
+  category?: string | null
   hasMore: boolean
 }) {
   const pages = searchPageWindow(page, hasMore)
@@ -459,14 +476,14 @@ function Pagination({
   return (
     <nav aria-label="搜索结果分页" className="flex flex-wrap items-center gap-2 pt-2">
       {page > 1 ? (
-        <Link href={searchHref({ q, page: page - 1, tag })} className={linkClass}>
+        <Link href={searchHref({ q, page: page - 1, tag, category: category ?? null })} className={linkClass}>
           上一页
         </Link>
       ) : null}
       {pages.map((n) => (
         <Link
           key={n}
-          href={searchHref({ q, page: n, tag })}
+          href={searchHref({ q, page: n, tag, category: category ?? null })}
           aria-current={n === page ? 'page' : undefined}
           className={
             n === page
@@ -478,7 +495,7 @@ function Pagination({
         </Link>
       ))}
       {hasMore && page < searchMaxPage() ? (
-        <Link href={searchHref({ q, page: page + 1, tag })} className={linkClass}>
+        <Link href={searchHref({ q, page: page + 1, tag, category: category ?? null })} className={linkClass}>
           下一页
         </Link>
       ) : null}
@@ -490,10 +507,12 @@ function SearchRelatedTags({
   tags,
   currentTag,
   q,
+  category,
 }: {
   tags: Array<{ name: string; slug: string; count: number }>
   currentTag: string | null
   q: string
+  category?: string | null
 }) {
   const displayTags = tags.filter((t) => t.slug !== currentTag?.toLowerCase())
   if (displayTags.length === 0) return null
@@ -505,7 +524,7 @@ function SearchRelatedTags({
       {displayTags.map((t) => (
         <Link
           key={t.slug}
-          href={searchHref({ q: q || undefined, tag: t.slug })}
+          href={searchHref({ q: q || undefined, tag: t.slug, category: category ?? null })}
           className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-muted/60 hover:bg-primary/10 hover:text-primary border border-border/60 transition-colors text-muted-foreground"
           title={`${t.count} 个命中站点包含此标签`}
         >
@@ -522,6 +541,7 @@ export function SearchResults({
   page,
   tag,
   category = null,
+  categoryTitle = null,
   facets = {},
   facetGroups = null,
   result,
@@ -561,10 +581,14 @@ export function SearchResults({
       ? `“${q}” 的结果（已放宽筛选）`
       : tag
         ? `“${q}” 在标签「${tag}」下`
-        : `“${q}” 的结果`
+        : category
+          ? `“${q}” 在分类「${categoryTitle ?? category}」下`
+          : `“${q}” 的结果`
     : tag
       ? `标签「${tag}」下的站点`
-      : ''
+      : category
+        ? `分类「${categoryTitle ?? category}」下的站点`
+        : ''
 
   return (
     <>
@@ -573,7 +597,9 @@ export function SearchResults({
           <header className="space-y-3">
             <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">搜索站点</h1>
             <p className="text-sm text-muted-foreground">
-              从站内全部收录站点中检索，支持中文、拼音与语义匹配；结果是可分享、可回退的固定链接。
+              {category
+                ? `正在分类「${categoryTitle ?? category}」下检索，支持中文、拼音与语义匹配；结果是可分享、可回退的固定链接。`
+                : '从站内全部收录站点中检索，支持中文、拼音与语义匹配；结果是可分享、可回退的固定链接。'}
             </p>
             <form action="/search" method="get" role="search" className="flex items-center gap-2">
               <label htmlFor="site-search-q" className="sr-only">
@@ -597,6 +623,7 @@ export function SearchResults({
               {/* 提交关键词时保留进行中的标签筛选；要去掉标签用输入框上方的筛选条。
                   type=hidden 不进无障碍树，按装饰性控件标注，field-names 门禁同口径。 */}
               {tagApplied ? <input type="hidden" name="tag" value={tag} aria-hidden="true" /> : null}
+              {category ? <input type="hidden" name="category" value={category} aria-hidden="true" /> : null}
               <button
                 type="submit"
                 className="h-10 shrink-0 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
@@ -651,7 +678,22 @@ export function SearchResults({
                 标签：{tag}
               </span>
               <Link
-                href={searchHref({ q })}
+                href={searchHref({ q, category: category ?? null })}
+                className="inline-flex items-center gap-0.5 text-muted-foreground hover:text-foreground hover:underline"
+              >
+                去掉筛选
+                <span aria-hidden>×</span>
+              </Link>
+            </div>
+          ) : null}
+
+          {category ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 font-medium text-primary">
+                分类：{categoryTitle ?? category}
+              </span>
+              <Link
+                href={searchHref({ q, tag: tagApplied ? tag : null })}
                 className="inline-flex items-center gap-0.5 text-muted-foreground hover:text-foreground hover:underline"
               >
                 去掉筛选
@@ -676,7 +718,7 @@ export function SearchResults({
               </span>
               {tag ? (
                 <Link
-                  href={searchHref({ q })}
+                  href={searchHref({ q, category: category ?? null })}
                   className="font-medium underline underline-offset-2 hover:no-underline"
                 >
                   去掉筛选
@@ -685,7 +727,7 @@ export function SearchResults({
             </div>
           ) : null}
 
-          {q === '' && !tag ? (
+          {q === '' && !tag && !category ? (
             <section className="space-y-3 rounded-2xl border border-dashed border-border/70 bg-card/40 p-8 text-center">
               <p className="text-sm text-muted-foreground">输入关键词开始搜索；也可以先按分类或标签浏览。</p>
               <nav aria-label="浏览入口" className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs">
@@ -722,7 +764,7 @@ export function SearchResults({
                 ) : null}
               </div>
 
-              {failed ? <FailedNotice q={q} page={page} tag={tag} /> : null}
+              {failed ? <FailedNotice q={q} page={page} tag={tag} category={category} /> : null}
 
               {!failed && !filterRelaxed && inferred.length > 0 ? (
                 <p className="text-[11px] text-muted-foreground">
@@ -738,7 +780,7 @@ export function SearchResults({
               {!failed && didYouMean ? (
                 <div className="inline-flex items-center gap-1.5 rounded-lg border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs text-foreground">
                   <span>您是不是想搜：</span>
-                  <Link href={searchHref({ q: didYouMean, tag: tagApplied ? tag : null })} className="font-bold text-primary underline hover:text-primary/80">
+                  <Link href={searchHref({ q: didYouMean, tag: tagApplied ? tag : null, category: category ?? null })} className="font-bold text-primary underline hover:text-primary/80">
                     {didYouMean}
                   </Link>
                   <span>？</span>
@@ -746,7 +788,7 @@ export function SearchResults({
               ) : null}
 
               {!failed && relatedTags.length > 0 ? (
-                <SearchRelatedTags tags={relatedTags} currentTag={tag} q={q} />
+                <SearchRelatedTags tags={relatedTags} currentTag={tag} q={q} category={category} />
               ) : null}
 
               {!failed && relations.length > 0 ? <RelationBand relations={relations} externalRel={externalRel} /> : null}
@@ -764,6 +806,8 @@ export function SearchResults({
                   q={q}
                   page={page}
                   tag={tagApplied ? tag : null}
+                  category={category}
+                  categoryTitle={categoryTitle}
                   suggestions={suggestions}
                   popular={popular}
                   inferredCategory={result?.inferredCategory ?? null}
@@ -777,7 +821,7 @@ export function SearchResults({
               ) : null}
 
               {!failed && hits.length > 0 && (page > 1 || hasMore) ? (
-                <Pagination q={q} page={page} tag={tagApplied ? tag : null} hasMore={hasMore} />
+                <Pagination q={q} page={page} tag={tagApplied ? tag : null} category={category} hasMore={hasMore} />
               ) : null}
             </>
           )}

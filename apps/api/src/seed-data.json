@@ -1161,7 +1161,7 @@
       "slug": "open-source-alternatives",
       "title": "开源替代",
       "kind": "topic",
-      "description": "「开源」不再是一个类目：这里按 facets.pricing=open_source 承接，付费模式是分面属性而不是分类轴",
+      "description": "全部免费开源：不花钱的平替工具，对标热门付费产品。",
       "sites": [
         {
           "site": "https://excalidraw.com",
@@ -1194,7 +1194,7 @@
       "slug": "editors-picks",
       "title": "编辑精选",
       "kind": "topic",
-      "description": "「最新/热门」类目退役后的时效轴落地页：跨领域人工挑选，配合 /hot 排序使用",
+      "description": "编辑人工精选：跨领域挑出来的好站，按热度排序。",
       "sites": [
         "https://github.com/trending",
         "https://chat.deepseek.com",

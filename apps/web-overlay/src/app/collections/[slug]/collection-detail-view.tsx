@@ -8,14 +8,13 @@
  * 挂载期请求，避免把 SSR 内容闪成骨架屏。
  */
 
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useRef, useState, useMemo } from 'react'
 import { safeHref } from '@/lib/safe-url'
 import Link from 'next/link'
 import { FavoriteButton } from '@/components/favorite-button'
 import { fetchCollectionDetail, type HubCollection, type HubCollectionDetailSite } from '@/lib/navhub-api'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
-import { SearchPaletteLazy as SearchPalette } from '@/components/search-palette-lazy'
 import { ArrowLeft, Layers, ExternalLink, Boxes, Download, LayoutGrid, Milestone, Sparkles, MapPin, Video, ArrowRight, Search, X, Copy, Check, Star } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { SiteFavicon } from '@/components/site-favicon'
@@ -48,6 +47,15 @@ export default function CollectionDetailView({
   const [siteFilterQuery, setSiteFilterQuery] = useState('')
   const [copiedLinks, setCopiedLinks] = useState(false)
   const [batchFavoriting, setBatchFavoriting] = useState(false)
+  /** 「全部收藏」两步确认：第一下只进入待确认态，第二下才真正执行；5 秒无人确认自动撤防 */
+  const [confirmBatchFavorite, setConfirmBatchFavorite] = useState(false)
+  const confirmBatchTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (confirmBatchTimer.current) clearTimeout(confirmBatchTimer.current)
+    }
+  }, [])
 
   // 路线图阶段打卡记录（保存在本地存储）
   const [completedSiteIds, setCompletedSiteIds] = useState<Set<string>>(() => {
@@ -181,7 +189,24 @@ export default function CollectionDetailView({
       })
     } finally {
       setBatchFavoriting(false)
+      setConfirmBatchFavorite(false)
     }
+  }
+
+  /** 「全部收藏」第一下只进入待确认态（防误触），第二下才真正批量收藏 */
+  const handleBatchFavoriteClick = () => {
+    if (!confirmBatchFavorite) {
+      setConfirmBatchFavorite(true)
+      if (confirmBatchTimer.current) clearTimeout(confirmBatchTimer.current)
+      confirmBatchTimer.current = setTimeout(() => setConfirmBatchFavorite(false), 5000)
+      return
+    }
+    if (confirmBatchTimer.current) {
+      clearTimeout(confirmBatchTimer.current)
+      confirmBatchTimer.current = null
+    }
+    setConfirmBatchFavorite(false)
+    void handleBatchFavorite()
   }
 
   const handleExportBookmarks = () => {
@@ -293,12 +318,22 @@ ${items}
                   variant="outline"
                   size="sm"
                   disabled={batchFavoriting}
-                  onClick={handleBatchFavorite}
-                  className="h-7 px-2.5 text-xs inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10"
-                  title="一键将该合集所有站点加入我的收藏"
+                  onClick={handleBatchFavoriteClick}
+                  className={
+                    confirmBatchFavorite
+                      ? 'h-7 px-2.5 text-xs inline-flex items-center gap-1.5 text-white bg-amber-500 hover:bg-amber-600 border-amber-600'
+                      : 'h-7 px-2.5 text-xs inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10'
+                  }
+                  title={
+                    confirmBatchFavorite
+                      ? `再点一次确认，把这 ${unfavoritedSites.length} 个站点加入我的收藏`
+                      : '一键将该合集所有站点加入我的收藏'
+                  }
                 >
                   <Star className="w-3.5 h-3.5 fill-amber-500/20 text-amber-500" />
-                  <span className="hidden sm:inline">全部收藏 ({unfavoritedSites.length})</span>
+                  <span className="hidden sm:inline">
+                    {confirmBatchFavorite ? `确认收藏 (${unfavoritedSites.length})` : `全部收藏 (${unfavoritedSites.length})`}
+                  </span>
                 </Button>
               )}
             </div>
@@ -393,9 +428,6 @@ ${items}
               </div>
             </div>
 
-            {/* 站内搜索：专题只覆盖其中一部分站点，给出「直接搜全部」的出口 */}
-            <SearchPalette placeholder="不限于本专题：搜索全部站点（中文 / 拼音 / 语义）" enterGoesToSearchPage />
-
             {/* 跨生态技术视频联动横幅 */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-blue-500/25 bg-blue-500/5 text-xs text-foreground">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -454,11 +486,16 @@ ${items}
                 icon={Boxes}
                 iconTone="muted"
                 title="该专题暂时没有站点"
-                description="专题可能还在编排中；可以用上方搜索直接查全部站点，或回专题列表逛逛。"
+                description="专题可能还在编排中；可以去全站搜索找找，或回专题列表逛逛。"
                 action={
-                  <Button asChild size="sm" variant="outline" className="text-xs">
-                    <Link href="/collections">浏览全部专题</Link>
-                  </Button>
+                  <div className="flex items-center justify-center gap-2">
+                    <Button asChild size="sm" variant="outline" className="text-xs">
+                      <Link href={`/search?q=${encodeURIComponent(collection.title)}`}>去全站搜索</Link>
+                    </Button>
+                    <Button asChild size="sm" variant="outline" className="text-xs">
+                      <Link href="/collections">浏览全部专题</Link>
+                    </Button>
+                  </div>
                 }
               />
             ) : filteredSites.length === 0 ? (

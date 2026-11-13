@@ -119,7 +119,7 @@ export function CollectionBoard({
               <span>精选专题</span>
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground mt-1.5 leading-relaxed">
-              由站长人工策划的主题合集：AI 智能体、AI 编码、前端入门与设计工具四个方向。
+              由站长人工策划的主题合集：AI 智能体、AI 编码、前端入门、设计工具、开源替代与编辑精选六个方向。
             </p>
           </div>
           <div className="mt-5 pt-4 border-t border-border/50 flex flex-wrap items-center gap-2">

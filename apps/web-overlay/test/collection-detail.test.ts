@@ -76,6 +76,59 @@ describe("/collections 段不得有 loading.tsx（软 404 根因回归锁）", (
   });
 });
 
+describe("P1-⑦ 合集文案不得外泄内部字段（审计 §8）", () => {
+  function seedCollections(): Array<{ slug: string; title: string; description?: string | null }> {
+    const p = resolve(HERE, "..", "..", "..", "apps", "api", "src", "seed-data.json");
+    const raw = JSON.parse(readFileSync(p, "utf8")) as {
+      collections?: Array<{ slug: string; title: string; description?: string | null }>;
+    };
+    return raw.collections ?? [];
+  }
+
+  it("合集简介不含内部字段名与开发备注", () => {
+    for (const c of seedCollections()) {
+      const d = c.description ?? "";
+      expect(d).not.toContain("facets.");
+      expect(d).not.toContain("时效轴");
+      expect(d).not.toContain("类目退役");
+    }
+  });
+
+  it("开源替代与编辑精选是用户语言", () => {
+    const bySlug = new Map(seedCollections().map((c) => [c.slug, c.description ?? ""]));
+    expect(bySlug.get("open-source-alternatives")).toContain("免费开源");
+    expect(bySlug.get("editors-picks")).toContain("编辑人工精选");
+  });
+
+  it("列表导语方向数与实际专题数一致", () => {
+    const board = overlayFile("src/components/collection-board.tsx");
+    expect(board).not.toContain("四个方向");
+    expect(board).toContain("六个方向");
+  });
+
+  it("详情页只保留站内筛选，不再挂全局超级搜索", () => {
+    const view = overlayFile("src/app/collections/[slug]/collection-detail-view.tsx");
+    expect(view).not.toContain("SearchPalette");
+    expect(view).not.toContain("不限于本专题");
+    expect(view).toContain("内极速筛选站点");
+  });
+
+  it("空专题不再提已删的全局搜索，改给出全站搜索出口", () => {
+    const view = overlayFile("src/app/collections/[slug]/collection-detail-view.tsx");
+    expect(view).not.toContain("上方搜索直接查全部站点");
+    expect(view).toContain("去全站搜索");
+    expect(view).toContain("`/search?q=${encodeURIComponent(collection.title)}`");
+  });
+
+  it("「全部收藏」是两步确认：第一下只进入待确认态", () => {
+    const view = overlayFile("src/app/collections/[slug]/collection-detail-view.tsx");
+    expect(view).toContain("confirmBatchFavorite");
+    expect(view).toContain("确认收藏 (");
+    expect(view).toContain("handleBatchFavoriteClick");
+    expect(view).not.toContain("onClick={handleBatchFavorite}");
+  });
+});
+
 describe("/hot：服务端壳 + 客户端岛", () => {
   it("page 是服务端组件并挂岛，metadata 从 layout 迁回 page", () => {
     const src = overlayFile("src/app/hot/page.tsx");

@@ -59,7 +59,7 @@ describe("sampleLaplace 使用 CSPRNG", () => {
 
   it("core 与前端 overlay 镜像一致（parity-ignore  banner 除外）", () => {
     const stripBanner = (s: string) =>
-      s.replace(/^\/\/ @core-mirror:parity-ignore-start[\s\S]*?parity-ignore-end\n/, "").trim();
+      s.replace(/^\/\/ @core-mirror:parity-ignore-start[\s\S]*?parity-ignore-end\r?\n/, "").trim();
     expect(stripBanner(OVERLAY_SRC)).toBe(stripBanner(CORE_SRC));
   });
 });

@@ -49,7 +49,7 @@ describe('sync-health-card 空态引导', () => {
   const appDir = join(overlaySrcDir(), 'app')
 
   it('每一行都给了 next 引导', () => {
-    const rows = src.split('<Row\n').length - 1
+    const rows = (src.match(/<Row\r?\n/g) ?? []).length
     const hints = src.split('next={{').length - 1
     expect(rows).toBe(LABELS.length)
     expect(hints).toBe(LABELS.length)

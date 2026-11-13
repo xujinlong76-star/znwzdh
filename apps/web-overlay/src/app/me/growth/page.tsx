@@ -4,6 +4,11 @@ import { CenterPageHeader } from '@/components/user-center/center-page-header'
 import { GrowthPanel } from '@/components/user-center/growth-panel'
 import { TrendingUp } from 'lucide-react'
 
+export const metadata = {
+  title: '我的成长',
+  description: '等级、经验、连胜、任务、赛季与徽章——用本站功能攒经验，规则在页面底部。',
+}
+
 /**
  * 我的成长独立页（C 档）：成长面板从概览搬到这里独占一页。
  * 成长档案只存在本机浏览器里（localStorage，不回传服务端），

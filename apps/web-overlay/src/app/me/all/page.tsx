@@ -15,6 +15,11 @@ import type { Overview } from '@/lib/me-types'
  */
 export const dynamic = 'force-dynamic'
 
+export const metadata = {
+  title: '全部功能',
+  description: '用户中心全部功能一览：收藏、追剧清单、成长、设置与数据入口都在这里。',
+}
+
 export default async function AllPage() {
   let identity: string | null = null
   try {

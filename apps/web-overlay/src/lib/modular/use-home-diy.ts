@@ -85,6 +85,19 @@ export function useHomeDIY() {
   useEffect(() => {
     hydrateHomeDiy()
     setMounted(true)
+    // 深链：从用户中心「DIY 排版工坊」入口（/?diy=edit）过来时直接进入编排模式，
+    // 随后把参数清掉，刷新不再重复进入。
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search)
+      if (params.get('diy') === 'edit' && !getHomeDiySnapshot().isEditingLayout) {
+        setHomeDiyEditingLayout(true)
+      }
+      if (params.has('diy')) {
+        params.delete('diy')
+        const qs = params.toString()
+        window.history.replaceState(null, '', window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash)
+      }
+    }
   }, [])
 
   // 2. 动态同步强调色到文档根元素属性

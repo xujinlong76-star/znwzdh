@@ -2,12 +2,17 @@
 
 /**
  * 分组入口：替代原「更多管理入口」。
- * 与顶部子导航互补——这里按「内容 / 扩展 / 偏好 / 数据」说明每组能做什么。
+ * 与顶部子导航互补——这里按「内容 / 偏好 / 扩展 / 数据」说明每组能做什么
+ * （偏好排在扩展之前：设置与画像的打开频率远高于插件与工作空间）。
  *
  * 栅格重构（V5）：
  * 1. 严格 4 组 × 3 项 = 12 张卡片对称 Bento 矩阵，消除原先「左二右三」造成的底部留白凹陷；
  * 2. 补齐「智能书签导入 (/import)」与「快捷键与命令面板 (/me/settings#shortcuts)」；
  * 3. 注入实时遥测胶囊徽章（Live Telemetry Badges），直观展示当前状态与容量。
+ *
+ * A 档（用户中心简化）：
+ * 4. 扩展组补第 4 项「DIY 排版工坊」，深链 /?diy=edit 直达首页编排模式；
+ *    组数仍为 4，卡片总数 12 → 13，顶部计数改为动态计算。
  */
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
@@ -23,6 +28,7 @@ import {
   Search,
   Settings2,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Users,
 } from 'lucide-react'
@@ -74,6 +80,35 @@ const GROUPS: readonly GroupDefinition[] = [
     ],
   },
   {
+    title: '偏好',
+    items: [
+      {
+        href: '/preferences',
+        label: '个性化画像',
+        hint: '画像、行为信号、个人模型',
+        icon: Bot,
+        badgeKey: 'preferences',
+        defaultBadge: '画像就绪',
+      },
+      {
+        href: '/me/settings',
+        label: '全局设置',
+        hint: '搜索、密度、0-RTT、隐私',
+        icon: Settings2,
+        badgeKey: 'settings',
+        defaultBadge: '舒适密度',
+      },
+      {
+        href: '/me/settings#shortcuts',
+        label: '快捷键与命令面板',
+        hint: 'Ctrl+K / 键盘微动作',
+        icon: Command,
+        badgeKey: 'shortcuts',
+        defaultBadge: '⌘K /',
+      },
+    ],
+  },
+  {
     title: '扩展',
     items: [
       {
@@ -100,34 +135,13 @@ const GROUPS: readonly GroupDefinition[] = [
         badgeKey: 'custom',
         defaultBadge: '自由排版',
       },
-    ],
-  },
-  {
-    title: '偏好',
-    items: [
       {
-        href: '/preferences',
-        label: '偏好与 AI',
-        hint: '画像、行为信号、个人模型',
-        icon: Bot,
-        badgeKey: 'preferences',
-        defaultBadge: '画像就绪',
-      },
-      {
-        href: '/me/settings',
-        label: '全局设置',
-        hint: '搜索、密度、0-RTT、隐私',
-        icon: Settings2,
-        badgeKey: 'settings',
-        defaultBadge: '舒适密度',
-      },
-      {
-        href: '/me/settings#shortcuts',
-        label: '快捷键与命令面板',
-        hint: 'Ctrl+K / 键盘微动作',
-        icon: Command,
-        badgeKey: 'shortcuts',
-        defaultBadge: '⌘K /',
+        href: '/?diy=edit',
+        label: 'DIY 排版工坊',
+        hint: '进首页编排模式，拖拽调整模块',
+        icon: SlidersHorizontal,
+        badgeKey: 'diy',
+        defaultBadge: 'Ctrl+E',
       },
     ],
   },
@@ -219,6 +233,7 @@ export function EntryGroups({
       import: '0-RTT 解析',
       workspaces: '个人空间',
       custom: '自由排版',
+      diy: 'Ctrl+E',
     })
   }, [favoritesCount, installedPluginsCount, searchesCount, vaultExists, profileReady, anonymous, settings])
 
@@ -226,13 +241,13 @@ export function EntryGroups({
     <section aria-label="分组入口" className="rounded-2xl border border-border/70 bg-card/60 p-4 sm:p-5">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold tracking-tight">全部入口</h2>
-        <span className="text-[11px] text-muted-foreground">4 组 12 个功能域</span>
+        <span className="text-xs text-muted-foreground">{GROUPS.length} 组 {GROUPS.reduce((n, g) => n + g.items.length, 0)} 个功能域</span>
       </div>
 
       <div className="mt-3.5 grid gap-x-5 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
         {GROUPS.map((group) => (
           <div key={group.title} className="min-w-0">
-            <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               <span aria-hidden className="h-px w-3 bg-primary/50" />
               {group.title}
             </p>
@@ -251,7 +266,7 @@ export function EntryGroups({
                         </span>
                         <span className="min-w-0">
                           <span className="block truncate font-medium">{label}</span>
-                          <span aria-hidden className="block truncate text-[10px] text-muted-foreground">
+                          <span aria-hidden className="block truncate text-xs text-muted-foreground">
                             {hint}
                           </span>
                         </span>
@@ -260,7 +275,7 @@ export function EntryGroups({
                       <div className="flex shrink-0 items-center gap-1.5">
                         <span
                           data-telemetry={badgeKey}
-                          className="rounded-md border border-border/50 bg-muted/40 px-1.5 py-0.5 text-[9px] font-mono text-muted-foreground transition-colors group-hover:border-primary/30 group-hover:bg-primary/10 group-hover:text-primary"
+                          className="rounded-md border border-border/50 bg-muted/40 px-1.5 py-0.5 text-xs font-mono text-muted-foreground transition-colors group-hover:border-primary/30 group-hover:bg-primary/10 group-hover:text-primary"
                         >
                           {liveBadge}
                         </span>

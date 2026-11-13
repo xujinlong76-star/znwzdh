@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * 「我的偏好」——个性化画像的终端用户视图。
+ * 「个性化画像」——用户画像的终端用户视图。
  *
  * 系统据行为（点击/收藏/搜索）聚合出偏好并用于搜索重排；
  * 这里把它**显式呈现**给用户：看得见才谈得上信任与可控。
@@ -190,7 +190,7 @@ export default function PreferencesPage() {
       <UserCenterNav />
 
       <CenterPageHeader
-        title="我的偏好"
+        title="个性化画像"
         icon={Sparkles}
         eyebrow="个性化偏好"
         back={{ href: '/', label: '返回主页' }}
@@ -281,7 +281,7 @@ export default function PreferencesPage() {
                   {stat.label}
                 </p>
                 <p className="mt-2 break-words text-lg font-semibold tabular-nums">{stat.value}</p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">{stat.hint}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">{stat.hint}</p>
               </div>
             ))}
           </section>
@@ -293,7 +293,7 @@ export default function PreferencesPage() {
                   <FolderOpen className="h-4 w-4 shrink-0 text-primary" />
                   常浏览的类目
                 </span>
-                <span className="shrink-0 text-[11px] font-normal text-muted-foreground">
+                <span className="shrink-0 text-xs font-normal text-muted-foreground">
                   {profile!.topCategories.length} 个
                 </span>
               </h2>
@@ -319,7 +319,7 @@ export default function PreferencesPage() {
                   <Tag className="h-4 w-4 shrink-0 text-primary" />
                   关注的标签
                 </span>
-                <span className="shrink-0 text-[11px] font-normal text-muted-foreground">
+                <span className="shrink-0 text-xs font-normal text-muted-foreground">
                   {profile!.topTags.length} 个
                 </span>
               </h2>
@@ -345,7 +345,7 @@ export default function PreferencesPage() {
                   <History className="h-4 w-4 shrink-0 text-primary" />
                   最近访问过的站点
                 </span>
-                <span className="shrink-0 text-[11px] font-normal text-muted-foreground">
+                <span className="shrink-0 text-xs font-normal text-muted-foreground">
                   {profile!.visitedSiteIds.length} 个
                 </span>
               </h2>
@@ -360,7 +360,7 @@ export default function PreferencesPage() {
                   </span>
                 ))}
               </div>
-              <p className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/50 pt-3 text-[11px] text-muted-foreground">
+              <p className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/50 pt-3 text-xs text-muted-foreground">
                 <span>展示最近 {Math.min(20, profile!.visitedSiteIds.length)} 个</span>
                 <span aria-hidden>·</span>
                 <span>更新于 {new Date(profile!.updatedAt).toLocaleString('zh-CN')}</span>

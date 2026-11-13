@@ -59,7 +59,7 @@ const DOMAINS: readonly DomainItem[] = [
     href: '/preferences',
     label: '偏好与 AI',
     subItems: [
-      { href: '/preferences', label: '偏好与 AI' },
+      { href: '/preferences', label: '个性化画像' },
       { href: '/me/settings', label: '全局设置' },
     ],
   },
@@ -145,7 +145,7 @@ export function UserCenterNav() {
             {unreadText && (
               <span
                 aria-hidden
-                className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-semibold text-white shadow-sm ring-2 ring-card"
+                className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-700 px-1 text-xs font-semibold leading-none text-white shadow-sm ring-2 ring-card"
               >
                 {unreadText}
               </span>
@@ -161,7 +161,7 @@ export function UserCenterNav() {
           aria-label={`${activeDomain.label}子导航`}
           className="flex items-center gap-1.5 overflow-x-auto px-1 pt-0.5 text-xs [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          <span className="text-[11px] text-muted-foreground mr-1 shrink-0 font-medium">{activeDomain.label}:</span>
+          <span className="mr-1 shrink-0 text-xs font-medium text-muted-foreground">{activeDomain.label}:</span>
           {activeDomain.subItems.map((sub) => {
             const isSubActive = pathname === sub.href || (sub.href !== '/me' && pathname.startsWith(sub.href + '/'))
             return (
@@ -170,7 +170,7 @@ export function UserCenterNav() {
                 href={safeHref(sub.href)}
                 aria-current={isSubActive ? 'page' : undefined}
                 className={cn(
-                  'shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-medium transition-all duration-150',
+                  'shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-medium transition-all duration-150',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   isSubActive
                     ? 'bg-muted font-semibold text-foreground border border-border/80 shadow-2xs'

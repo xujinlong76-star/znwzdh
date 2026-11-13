@@ -70,6 +70,8 @@ const settingsPatchSchema = z
     spotlightShortcut: z.enum(["mod+k", "slash", "both"]).optional(),
     searchHistoryEnabled: z.boolean().optional(),
     telemetryEnabled: z.boolean().optional(),
+    notificationsEnabled: z.boolean().optional(),
+    emailNotificationsEnabled: z.boolean().optional(),
     historyRetentionDays: z.union([z.literal(30), z.literal(90), z.literal(180), z.literal(365)]).optional(),
     // 账号级主题偏好：null = 显式清除（回退全站默认/系统）
     themePreference: z.enum(["light", "dark", "system"]).nullable().optional(),

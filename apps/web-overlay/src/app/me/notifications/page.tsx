@@ -13,6 +13,9 @@ import { useToast } from '@/components/ui/use-toast'
 import { CenterPageHeader } from '@/components/user-center/center-page-header'
 import { SectionState } from '@/components/user-center/section-state'
 import { useIdentityReady } from '@/hooks/useIdentityReady'
+import { DEFAULT_USER_SETTINGS, readLocalUserSettings, type UserSettingsModel, type UserSettingsPatch } from '@/lib/user-settings'
+import { saveSettingsPatchLocal, saveSettingsPatchToCloud } from '@/lib/me-settings-save'
+import { cn } from '@/lib/utils'
 import { Bell, CheckCheck } from 'lucide-react'
 
 interface NotificationItem {
@@ -47,6 +50,15 @@ export default function NotificationsPage() {
   const [nextOffset, setNextOffset] = useState(0)
   const [loadingMore, setLoadingMore] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [settings, setSettings] = useState<UserSettingsModel>({ ...DEFAULT_USER_SETTINGS })
+  const [settingsLoaded, setSettingsLoaded] = useState(false)
+  const [settingsBusy, setSettingsBusy] = useState(false)
+
+  useEffect(() => {
+    // 本机设置只在客户端读得到：先默认值渲染，挂载后再读本机值，避免 SSR 水合不一致。
+    setSettings(readLocalUserSettings())
+    setSettingsLoaded(true)
+  }, [])
 
   const load = useCallback(async (offset: number) => {
     if (offset === 0) setState('loading')
@@ -84,7 +96,19 @@ export default function NotificationsPage() {
 
   useEffect(() => {
     // 身份未就绪先不动：此刻既不知道是否登录，也不该冒然打受保护接口。
-    if (!identityReady.ready) return
+    // 本机通知设置也得先读到，否则关掉通知的用户会先闪一次列表请求。
+    if (!identityReady.ready || !settingsLoaded) return
+    if (!settings.notificationsEnabled) {
+      // 站内通知已关：不发请求，直接呈现已暂停状态（安全类通知不受影响）。
+      void Promise.resolve().then(() => {
+        setItems([])
+        setUnread(0)
+        setHasMore(false)
+        setNextOffset(0)
+        setState('ready')
+      })
+      return
+    }
     if (identityReady.isAnonymous) {
       // 匿名无通知（通知挂在登录身份上）：直接呈现空态，**不发请求**，
       // 从源头消除 /api/me/notifications 的 401 控制台噪声。
@@ -99,7 +123,7 @@ export default function NotificationsPage() {
     }
     // 取数放微任务：effect 同步段不触碰 setState（set-state-in-effect）
     void Promise.resolve().then(() => load(0))
-  }, [load, identityReady.ready, identityReady.isAnonymous])
+  }, [load, identityReady.ready, identityReady.isAnonymous, settings.notificationsEnabled, settingsLoaded])
 
   const markRead = useCallback(
     async (id: string) => {
@@ -144,6 +168,30 @@ export default function NotificationsPage() {
     }
   }, [toast])
 
+  const toggleSetting = useCallback(
+    async (field: 'notificationsEnabled' | 'emailNotificationsEnabled', value: boolean) => {
+      if (settingsBusy) return
+      const prev = settings[field]
+      setSettings((s) => ({ ...s, [field]: value }))
+      setSettingsBusy(true)
+      try {
+        const patch: UserSettingsPatch = { [field]: value }
+        if (identityReady.isAnonymous) {
+          saveSettingsPatchLocal(patch)
+        } else {
+          await saveSettingsPatchToCloud(patch)
+        }
+        toast({ title: '通知设置已保存' })
+      } catch {
+        setSettings((s) => ({ ...s, [field]: prev }))
+        toast({ title: '保存失败', description: '通知设置没能保存，请稍后重试', variant: 'destructive' })
+      } finally {
+        setSettingsBusy(false)
+      }
+    },
+    [settings, settingsBusy, identityReady.isAnonymous, toast],
+  )
+
   return (
     <Container as="main" id="main-content" className="space-y-5 pb-8 pt-3 sm:space-y-6 sm:pb-10 sm:pt-4">
       <CenterPageHeader
@@ -161,6 +209,66 @@ export default function NotificationsPage() {
         }
       />
 
+      <section className="rounded-2xl border border-border/70 bg-card/60 p-4 sm:p-5" aria-label="通知设置">
+        <h2 className="text-sm font-semibold">通知设置</h2>
+        <div className="mt-3 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">站内通知</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                开启后，在本站内显示同步失败、备份提醒等站内消息。关闭后不再显示新通知，已有通知仍保留；安全类通知不受影响。
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.notificationsEnabled}
+              aria-label="站内通知"
+              disabled={settingsBusy || !settingsLoaded}
+              onClick={() => void toggleSetting('notificationsEnabled', !settings.notificationsEnabled)}
+              className={cn(
+                'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-border-strong transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+                settings.notificationsEnabled ? 'bg-primary' : 'bg-muted',
+              )}
+            >
+              <span
+                className={cn(
+                  'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-1 ring-border transition duration-200 ease-in-out',
+                  settings.notificationsEnabled ? 'translate-x-5' : 'translate-x-0',
+                )}
+              />
+            </button>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">邮件通知</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                有新通知时同时发邮件到你的邮箱。当前站内通知仅站内送达，邮件通道接通后按此设置发送；安全类邮件（验证、密码重置）不受此开关影响。
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.emailNotificationsEnabled}
+              aria-label="邮件通知"
+              disabled={settingsBusy || !settingsLoaded}
+              onClick={() => void toggleSetting('emailNotificationsEnabled', !settings.emailNotificationsEnabled)}
+              className={cn(
+                'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-border-strong transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+                settings.emailNotificationsEnabled ? 'bg-primary' : 'bg-muted',
+              )}
+            >
+              <span
+                className={cn(
+                  'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-1 ring-border transition duration-200 ease-in-out',
+                  settings.emailNotificationsEnabled ? 'translate-x-5' : 'translate-x-0',
+                )}
+              />
+            </button>
+          </div>
+        </div>
+      </section>
+
       {state === 'loading' && <SectionState variant="loading" rows={4} loadingLabel="正在加载通知" />}
 
       {state === 'error' && (
@@ -172,7 +280,16 @@ export default function NotificationsPage() {
         />
       )}
 
-      {state === 'ready' && items.length === 0 && (
+      {state === 'ready' && !settings.notificationsEnabled && (
+        <SectionState
+          variant="empty"
+          icon={Bell}
+          title="站内通知已暂停"
+          description="你已关闭站内通知显示；安全类通知不受影响。重新开启后，未读通知会再次出现。"
+        />
+      )}
+
+      {state === 'ready' && settings.notificationsEnabled && items.length === 0 && (
         <SectionState
           variant="empty"
           icon={Bell}
@@ -181,7 +298,7 @@ export default function NotificationsPage() {
         />
       )}
 
-      {state === 'ready' && items.length > 0 && (
+      {state === 'ready' && settings.notificationsEnabled && items.length > 0 && (
         <>
           <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/70 bg-card/60">
             {items.map((n) => (
@@ -199,8 +316,8 @@ export default function NotificationsPage() {
                       {n.title}
                     </span>
                   </span>
-                  {n.body && <span className="block text-[11px] leading-relaxed text-muted-foreground">{n.body}</span>}
-                  <span className="block text-[11px] tabular-nums text-muted-foreground">{formatTime(n.createdAt)}</span>
+                  {n.body && <span className="block text-xs leading-relaxed text-muted-foreground">{n.body}</span>}
+                  <span className="block text-xs tabular-nums text-muted-foreground">{formatTime(n.createdAt)}</span>
                 </button>
               </li>
             ))}
@@ -221,7 +338,7 @@ export default function NotificationsPage() {
               </Button>
             </div>
           )}
-          <p className="text-center text-[11px] text-muted-foreground">
+          <p className="text-center text-xs text-muted-foreground">
             通知保留在服务端，随注销一并删除；<Link href="/me/data" className="underline underline-offset-2">数据与隐私</Link> 页可管理你的全部数据。
           </p>
         </>

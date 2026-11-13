@@ -31,6 +31,10 @@ export interface UserSettingsModel {
   spotlightShortcut: SpotlightShortcutMode
   searchHistoryEnabled: boolean
   telemetryEnabled: boolean
+  /** 站内通知总开关：关后不在本站内显示新通知；安全类通知不受影响 */
+  notificationsEnabled: boolean
+  /** 邮件通知开关：有新通知时同时发邮件；安全类邮件（验证、密码重置）不受影响 */
+  emailNotificationsEnabled: boolean
   historyRetentionDays: HistoryRetentionDays
   /** 账号级主题偏好（跨设备，登录后由 UserPrefsSync 应用到 next-themes） */
   themePreference: ThemePreference
@@ -60,6 +64,8 @@ export const DEFAULT_USER_SETTINGS: UserSettingsModel = {
   spotlightShortcut: 'both',
   searchHistoryEnabled: true,
   telemetryEnabled: true,
+  notificationsEnabled: true,
+  emailNotificationsEnabled: true,
   historyRetentionDays: 180,
   themePreference: null,
   hiddenHomeModules: [],
@@ -176,6 +182,14 @@ export function normalizeUserSettings(raw?: unknown): UserSettingsModel {
       typeof s.telemetryEnabled === 'boolean'
         ? s.telemetryEnabled
         : DEFAULT_USER_SETTINGS.telemetryEnabled,
+    notificationsEnabled:
+      typeof s.notificationsEnabled === 'boolean'
+        ? s.notificationsEnabled
+        : DEFAULT_USER_SETTINGS.notificationsEnabled,
+    emailNotificationsEnabled:
+      typeof s.emailNotificationsEnabled === 'boolean'
+        ? s.emailNotificationsEnabled
+        : DEFAULT_USER_SETTINGS.emailNotificationsEnabled,
     historyRetentionDays,
     themePreference:
       s.themePreference === 'light' || s.themePreference === 'dark' || s.themePreference === 'system'

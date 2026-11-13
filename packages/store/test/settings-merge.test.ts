@@ -48,4 +48,17 @@ describe("updateUserSettings：partial patch 逐字段合并", () => {
     expect(again.searchHistoryEnabled).toBe(false);
     expect(again.telemetryEnabled).toBe(false);
   });
+
+  it("通知开关逐字段合并：显式写 false 不会被别的字段写回", async () => {
+    const after = await repo.updateUserSettings(user, { notificationsEnabled: false });
+    expect(after.notificationsEnabled).toBe(false);
+    expect(after.emailNotificationsEnabled).toBe(true);
+    const again = await repo.updateUserSettings(user, { emailNotificationsEnabled: false });
+    expect(again.notificationsEnabled).toBe(false);
+    expect(again.emailNotificationsEnabled).toBe(false);
+    // 另一字段的写入不翻转已关掉的开关
+    const third = await repo.updateUserSettings(user, { telemetryEnabled: true });
+    expect(third.notificationsEnabled).toBe(false);
+    expect(third.emailNotificationsEnabled).toBe(false);
+  });
 });

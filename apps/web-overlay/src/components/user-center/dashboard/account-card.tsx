@@ -18,9 +18,11 @@ import {
   Download,
   HardDrive,
   LogIn,
+  LogOut,
   ShieldCheck,
   User,
 } from 'lucide-react'
+import { signOut } from 'next-auth/react'
 import type { Overview } from '@/lib/me-types'
 import { readLocalUserSettings } from '@/lib/user-settings'
 import { FAVORITES_STORAGE_KEY, parseFavorites } from '@/lib/favorites-storage'
@@ -139,7 +141,7 @@ export function AccountCard({
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold tracking-tight">当前是匿名身份</h2>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 Local-First 离线安全舱
               </span>
@@ -152,8 +154,8 @@ export function AccountCard({
 
             {/* 完整匿名标识与复制 */}
             <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-              <span className="text-[11px] text-muted-foreground">完整标识：</span>
-              <code className="anon-badge max-w-full truncate rounded-md border border-border/60 bg-muted/60 px-2 py-0.5 font-mono text-[11px] text-foreground/90 selection:bg-primary/20">
+              <span className="text-xs text-muted-foreground">完整标识：</span>
+              <code className="anon-badge max-w-full truncate rounded-md border border-border/60 bg-muted/60 px-2 py-0.5 font-mono text-xs text-foreground/90 selection:bg-primary/20">
                 {anonId}
               </code>
               <Button
@@ -161,13 +163,13 @@ export function AccountCard({
                 variant="ghost"
                 size="sm"
                 onClick={() => void copyAnonId()}
-                className="h-6 gap-1 px-2 text-[11px] hover:bg-muted"
+                className="h-6 gap-1 px-2 text-xs hover:bg-muted"
                 title="复制完整匿名标识到剪贴板"
               >
                 {copied ? (
                   <>
-                    <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-                    <span className="text-emerald-600 dark:text-emerald-400">已复制</span>
+                    <Check className="h-3 w-3 text-emerald-700 dark:text-emerald-400" />
+                    <span className="text-emerald-700 dark:text-emerald-400">已复制</span>
                   </>
                 ) : (
                   <>
@@ -179,13 +181,13 @@ export function AccountCard({
             </div>
 
             {/* 存储健康度指示 */}
-            <div className="flex flex-wrap items-center gap-3 pt-0.5 text-[11px] text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-3 pt-0.5 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1">
                 <HardDrive className="h-3 w-3 text-primary/70" />
                 本地离线占用：{storageText ?? '检测中...'}
               </span>
               <span className="text-border" aria-hidden>·</span>
-              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+              <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
                 <ShieldCheck className="h-3 w-3" />
                 E2EE 端到端密钥受设备环境隔离
               </span>
@@ -248,33 +250,45 @@ export function AccountCard({
                 {name}
               </h2>
               {user?.source && (
-                <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                   {user.source}
                 </span>
               )}
-              <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                 云端同步中
               </span>
             </div>
             <p
-              className="mt-0.5 truncate text-[11px] text-muted-foreground"
+              className="mt-0.5 truncate text-xs text-muted-foreground"
               title={`${user?.email ?? '未绑定邮箱'} · 身份 ${user?.id ?? '—'}…`}
             >
               {user?.email ?? '未绑定邮箱'} · 身份 {user?.id?.slice(0, 10) ?? '—'}…
             </p>
             {storageText && (
-              <p className="mt-0.5 text-[10px] text-muted-foreground">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 本地缓存占用：{storageText}
               </p>
             )}
           </div>
         </div>
-        <Button asChild variant="outline" size="sm" className="w-full text-xs sm:w-auto">
-          <Link href="/me/account">
-            管理账号
-            <ArrowRight className="ml-1.5 h-3.5 w-3.5" aria-hidden />
-          </Link>
-        </Button>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <Button asChild variant="outline" size="sm" className="w-full text-xs sm:w-auto">
+            <Link href="/me/account">
+              管理账号
+              <ArrowRight className="ml-1.5 h-3.5 w-3.5" aria-hidden />
+            </Link>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void signOut({ callbackUrl: '/' })}
+            className="w-full text-xs sm:w-auto"
+          >
+            <LogOut className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+            退出登录
+          </Button>
+        </div>
       </div>
     </section>
   )

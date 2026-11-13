@@ -402,7 +402,7 @@ export function MePluginsView() {
                     aria-hidden
                   />
                 </div>
-                <p className="text-[11px] leading-relaxed text-muted-foreground">{hint}</p>
+                <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>
                 {typeof count === 'number' ? (
                   <p className="text-2xl font-semibold leading-none tracking-tight tabular-nums">{count}</p>
                 ) : (
@@ -460,7 +460,7 @@ export function MePluginsView() {
                       key={f.id}
                       type="button"
                       onClick={() => setKindFilter(f.id)}
-                      className={`px-2 py-1 rounded-md text-[11px] transition-colors ${
+                      className={`px-2 py-1 rounded-md text-xs transition-colors ${
                         kindFilter === f.id
                           ? 'bg-secondary text-foreground font-medium'
                           : 'text-muted-foreground hover:text-foreground'
@@ -517,14 +517,14 @@ export function MePluginsView() {
                                 >
                                   {item.name}
                                 </Link>
-                                <Badge variant="outline" className="text-[10px]">
+                                <Badge variant="outline" className="text-xs">
                                   {KIND_LABELS[item.kind] ?? item.kind}
                                 </Badge>
-                                <span className="text-[10px] font-mono text-muted-foreground">
+                                <span className="text-xs font-mono text-muted-foreground">
                                   v{item.installedVersion}
                                 </span>
                                 {item.hasUpdate && (
-                                  <Badge className="text-[10px] bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40" variant="outline">
+                                  <Badge className="text-xs bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40" variant="outline">
                                     可升级 → v{item.latestVersion}
                                   </Badge>
                                 )}
@@ -538,7 +538,7 @@ export function MePluginsView() {
                           {item.kind === 'theme' && (lightSwatches.length > 0 || darkSwatches.length > 0) && (
                             <div className="flex flex-wrap items-center gap-2 pt-0.5">
                               {lightSwatches.length > 0 && (
-                                <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">
+                                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                                   <span>浅色</span>
                                   {lightSwatches.map((hex, idx) => (
                                     <span
@@ -550,7 +550,7 @@ export function MePluginsView() {
                                 </span>
                               )}
                               {darkSwatches.length > 0 && (
-                                <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">
+                                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                                   <span>深色</span>
                                   {darkSwatches.map((hex, idx) => (
                                     <span
@@ -562,12 +562,12 @@ export function MePluginsView() {
                                 </span>
                               )}
                               {themePayload.tokensDark && (
-                                <Badge variant="outline" className="text-[10px]">
+                                <Badge variant="outline" className="text-xs">
                                   支持深浅双模
                                 </Badge>
                               )}
                               {isActiveTheme && themeSuspended && (
-                                <Badge variant="outline" className="text-[10px] text-amber-700 dark:text-amber-300">
+                                <Badge variant="outline" className="text-xs text-amber-700 dark:text-amber-300">
                                   深色模式下暂停
                                 </Badge>
                               )}
@@ -579,7 +579,7 @@ export function MePluginsView() {
                               {prefixes.length > 0 && (
                                 <div className="flex flex-wrap gap-1">
                                   {prefixes.map((prefix) => (
-                                    <Badge key={prefix} variant="outline" className="font-mono text-[10px]">
+                                    <Badge key={prefix} variant="outline" className="font-mono text-xs">
                                       {prefix}
                                     </Badge>
                                   ))}
@@ -616,7 +616,7 @@ export function MePluginsView() {
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/40">
                           <Link
                             href={safeHref(pluginDetailHref(item.slug, 'published'), '/marketplace')}
-                            className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-primary"
+                            className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary"
                           >
                             <span>查看详情</span>
                             <ExternalLink className="h-3 w-3" />
@@ -710,12 +710,12 @@ export function MePluginsView() {
                             {item.name}
                           </Link>
                           {item.kind && (
-                            <Badge variant="outline" className="text-[10px]">
+                            <Badge variant="outline" className="text-xs">
                               {KIND_LABELS[item.kind] ?? item.kind}
                             </Badge>
                           )}
                           {item.version && (
-                            <span className="text-[10px] font-mono text-muted-foreground">v{item.version}</span>
+                            <span className="text-xs font-mono text-muted-foreground">v{item.version}</span>
                           )}
                         </div>
                         {item.description && (
@@ -767,10 +767,10 @@ export function MePluginsView() {
                             >
                               {item.name}
                             </Link>
-                            <Badge variant="outline" className={`text-[10px] ${statusInfo.className}`}>
+                            <Badge variant="outline" className={`text-xs ${statusInfo.className}`}>
                               {statusInfo.label}
                             </Badge>
-                            <span className="text-[10px] font-mono text-muted-foreground">v{item.version}</span>
+                            <span className="text-xs font-mono text-muted-foreground">v{item.version}</span>
                           </div>
                           <p className="text-xs text-muted-foreground line-clamp-2">{item.description}</p>
                         </div>
@@ -790,7 +790,7 @@ export function MePluginsView() {
               <LayoutGrid className="h-4 w-4 shrink-0 text-primary" aria-hidden />
               工作台与扩展
             </h2>
-            <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
               首页模块化布局保存在你的金库（E2EE），换设备后可在工作台恢复。
             </p>
             <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -798,7 +798,7 @@ export function MePluginsView() {
                 <Link href="/custom">模块化工作台</Link>
               </Button>
               <Button asChild variant="outline" size="sm" className="w-full text-xs sm:w-auto">
-                <Link href="/preferences">偏好与 AI 配置</Link>
+                <Link href="/preferences">个性化画像配置</Link>
               </Button>
             </div>
           </section>

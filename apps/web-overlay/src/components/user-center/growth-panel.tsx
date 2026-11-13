@@ -17,6 +17,26 @@ import {
   GROWTH_UPDATED_EVENT,
   IDLE_DAILY_CAP_MINUTES,
   LEVEL_TIER_LABEL,
+  CATEGORY_NEW_XP,
+  DAILY_FIRST_XP,
+  DAILY_TASK_XP,
+  DAILY_VISIT_XP,
+  EARNBACK_BRIEF_NEED,
+  EARNBACK_MIN_STREAK,
+  EARNBACK_SITES_NEED,
+  EARNBACK_WINDOW_MS,
+  FEATURE_FIRST_EVER_XP,
+  HOMEPAGE_CLAIM_XP,
+  IDLE_XP_PER_MINUTE,
+  IDENTITY_TIER,
+  MULTIPLIER_CAP,
+  PWA_CLAIM_XP,
+  REPEAT_LIMIT,
+  REPEAT_XP,
+  SEASON_TASK_XP,
+  STREAK_BONUS_CAP,
+  USAGE_DAILY_CAP,
+  WEEKLY_TASK_XP,
   currentMultiplier,
   currentPureStreak,
   currentStreak,
@@ -113,7 +133,7 @@ export function GrowthPanel() {
               今日 <span className="font-semibold text-primary">+{todayXp(profile)}</span> 经验
             </p>
             {profile.earnBack ? (
-              <p className="mt-0.5 font-medium text-amber-600">
+              <p className="mt-0.5 font-medium text-amber-700 dark:text-amber-400">
                 连胜抢救中：{profile.earnBack.brokenStreak} 天的连胜还剩约 {earnbackHoursLeft} 小时接回
               </p>
             ) : (
@@ -238,6 +258,35 @@ export function GrowthPanel() {
       </section>
 
       <HomepageGuideCard />
+
+      <details className="rounded-2xl border border-border/70 bg-card/60 p-4 sm:p-5" aria-label="成长规则">
+        <summary className="cursor-pointer text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          成长规则：经验与倍率怎么算
+        </summary>
+        <div className="mt-3 space-y-2 text-sm text-muted-foreground">
+          <p>
+            经验来源：首次用某功能 +{FEATURE_FIRST_EVER_XP}（生涯首次）；每天首次用某功能 +{DAILY_FIRST_XP}；
+            同一功能当天第 2–{REPEAT_LIMIT} 次每次 +{REPEAT_XP}（第 {REPEAT_LIMIT + 1} 次起不再给）；
+            首次逛新分类 +{CATEGORY_NEW_XP}；每天到访 +{DAILY_VISIT_XP}；挂机每分钟 +{IDLE_XP_PER_MINUTE}，每天最多 {IDLE_DAILY_CAP_MINUTES} 分钟；
+            设为首页 +{HOMEPAGE_CLAIM_XP}；装为应用 +{PWA_CLAIM_XP}。
+          </p>
+          <p>
+            任务：日任务 +{DAILY_TASK_XP}，周任务 +{WEEKLY_TASK_XP}，赛季任务每项 +{SEASON_TASK_XP}。
+          </p>
+          <p>
+            倍率：未登录 ×{IDENTITY_TIER.base.toFixed(1)}；登录 ×{IDENTITY_TIER.member.toFixed(1)}；
+            设为首页或装为应用 ×{IDENTITY_TIER.homeOrPwa.toFixed(1)}（取高不叠加）；连胜每满 7 天 +0.1，最高 +{STREAK_BONUS_CAP.toFixed(1)}；
+            合计封顶 ×{MULTIPLIER_CAP.toFixed(1)}。
+          </p>
+          <p>
+            上限：使用类经验每天最多 {USAGE_DAILY_CAP}（任务类不计入）；每天凌晨 4 点结算前一天。
+          </p>
+          <p>
+            断签抢救：连胜 ≥{EARNBACK_MIN_STREAK} 天断签后 {EARNBACK_WINDOW_MS / 3600000} 小时内，
+            完成 {EARNBACK_BRIEF_NEED} 次简报阅读 + 打开 {EARNBACK_SITES_NEED} 个站点可接回。
+          </p>
+        </div>
+      </details>
     </div>
   )
 }

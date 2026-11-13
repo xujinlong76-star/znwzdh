@@ -116,6 +116,7 @@ export function GrowthSeasonPanel({ profile }: { profile: GrowthProfile }) {
             )}
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">{t.title}</p>
+              {t.note ? <p className="mt-0.5 text-xs text-muted-foreground">{t.note}</p> : null}
               <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
                 <div className="h-full rounded-full bg-primary/70" style={{ width: `${Math.min(100, Math.round((t.current / t.target) * 100))}%` }} />
               </div>

@@ -1271,6 +1271,8 @@ export interface TaskProgress {
   current: number
   done: boolean
   xp: number
+  /** 任务行补充说明（如 S8 共建者需官方确认收录后才计入） */
+  note?: string
 }
 
 export function weeklyTaskStatus(profile: GrowthProfile, now: Date = new Date()): TaskProgress[] {
@@ -1282,7 +1284,7 @@ export function weeklyTaskStatus(profile: GrowthProfile, now: Date = new Date())
   const briefDays = days.filter(({ day }) => (day.counts.brief_read ?? 0) > 0).length
   const tidyOps = days.reduce((s, { day }) => s + (day.counts.favorite_add ?? 0) + (day.counts.watchlist_progress ?? 0), 0)
   const maxDayXp = days.reduce((m, { day }) => Math.max(m, day.xp), 0)
-  const defs: { id: string; title: string; target: number; current: number }[] = [
+  const defs: { id: string; title: string; target: number; current: number; note?: string }[] = [
     { id: 'w1', title: '五日同行', target: 5, current: litDays },
     { id: 'w2', title: '跨界漫游', target: 4, current: catUnion.size },
     { id: 'w3', title: '有始有终', target: 3, current: Math.max(briefDays, tidyOps) },
@@ -1322,7 +1324,7 @@ export function seasonTaskStatus(profile: GrowthProfile, now: Date = new Date(),
   const sum = (fn: (d: GrowthDay) => number) => days.reduce((s, { day }) => s + fn(day), 0)
   const countDays = (fn: (d: GrowthDay) => boolean) => days.filter(({ day }) => fn(day)).length
   const catUnion = new Set(days.flatMap(({ day }) => day.categoriesVisited))
-  const defs: { id: string; title: string; target: number; current: number }[] = [
+  const defs: { id: string; title: string; target: number; current: number; note?: string }[] = [
     { id: 's1', title: '专区常客', target: 3, current: countDays((d) => d.seasonZoneVisit) },
     { id: 's2', title: '收藏成册', target: 5, current: sum((d) => d.favRewarded) },
     { id: 's3', title: '简报读者', target: 20, current: countDays((d) => (d.counts.brief_read ?? 0) > 0) },
@@ -1330,7 +1332,7 @@ export function seasonTaskStatus(profile: GrowthProfile, now: Date = new Date(),
     { id: 's5', title: 'AI 领航', target: 10, current: countDays((d) => (d.counts.ai_find ?? 0) > 0) },
     { id: 's6', title: '全境漫游', target: 10, current: catUnion.size },
     { id: 's7', title: '季内长跑', target: 14, current: seasonRunInWindow(profile, cal, now) },
-    { id: 's8', title: '共建者', target: 1, current: profile.season.contributionApproved },
+    { id: 's8', title: '共建者', target: 1, current: profile.season.contributionApproved, note: '待官方确认收录后计入' },
   ]
   return defs.map((d) => ({ ...d, done: d.current >= d.target, xp: SEASON_TASK_XP }))
 }

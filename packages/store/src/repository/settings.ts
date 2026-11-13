@@ -12,6 +12,8 @@
  *  - spotlightShortcut：全局唤醒搜索框快捷键偏好（mod+k / slash / both）
  *  - searchHistoryEnabled：是否自动记录云端搜索历史
  *  - telemetryEnabled：是否允许记录行为事件用于统计与体验优化
+ *  - notificationsEnabled：是否在本站内显示站内通知（安全类通知不受影响）
+ *  - emailNotificationsEnabled：有新通知时是否同时发邮件（安全类邮件不受影响）
  *  - historyRetentionDays：历史与行为数据自动保留天数（30 / 90 / 180 / 365）
  *
  * 缺省即「开启 + 默认体验」——旧用户没有这行记录或旧表尚未迁移 preferences_json 列时也不需要迁移回填即可安全读取。
@@ -34,6 +36,10 @@ export interface ExtendedUserPreferences {
   spotlightShortcut: SpotlightShortcutMode;
   searchHistoryEnabled: boolean;
   telemetryEnabled: boolean;
+  /** 站内通知总开关：关后不在本站内显示新通知；安全类通知不受影响 */
+  notificationsEnabled: boolean;
+  /** 邮件通知开关：有新通知时同时发邮件；安全类邮件（验证、密码重置）不受影响 */
+  emailNotificationsEnabled: boolean;
   historyRetentionDays: HistoryRetentionDays;
   /** 账号级主题偏好（跨设备）：null = 未设置过 */
   themePreference: ThemePreference;
@@ -59,6 +65,8 @@ export const DEFAULT_EXTENDED_PREFERENCES: ExtendedUserPreferences = {
   spotlightShortcut: "both",
   searchHistoryEnabled: true,
   telemetryEnabled: true,
+  notificationsEnabled: true,
+  emailNotificationsEnabled: true,
   historyRetentionDays: 180,
   themePreference: null,
   hiddenHomeModules: [],
@@ -114,6 +122,14 @@ export function parseExtendedPreferences(raw: unknown): ExtendedUserPreferences 
       typeof parsed.telemetryEnabled === "boolean"
         ? parsed.telemetryEnabled
         : DEFAULT_EXTENDED_PREFERENCES.telemetryEnabled,
+    notificationsEnabled:
+      typeof parsed.notificationsEnabled === "boolean"
+        ? parsed.notificationsEnabled
+        : DEFAULT_EXTENDED_PREFERENCES.notificationsEnabled,
+    emailNotificationsEnabled:
+      typeof parsed.emailNotificationsEnabled === "boolean"
+        ? parsed.emailNotificationsEnabled
+        : DEFAULT_EXTENDED_PREFERENCES.emailNotificationsEnabled,
     historyRetentionDays: VALID_RETENTION_DAYS.has(retention)
       ? retention
       : DEFAULT_EXTENDED_PREFERENCES.historyRetentionDays,
@@ -200,6 +216,8 @@ export async function updateUserSettings(
     spotlightShortcut: patch.spotlightShortcut ?? current.spotlightShortcut,
     searchHistoryEnabled: patch.searchHistoryEnabled ?? current.searchHistoryEnabled,
     telemetryEnabled: patch.telemetryEnabled ?? current.telemetryEnabled,
+    notificationsEnabled: patch.notificationsEnabled ?? current.notificationsEnabled,
+    emailNotificationsEnabled: patch.emailNotificationsEnabled ?? current.emailNotificationsEnabled,
     historyRetentionDays: patch.historyRetentionDays ?? current.historyRetentionDays,
     // themePreference 允许显式写 null（清除偏好），故用 !== undefined 区分「没动」与「清掉」
     themePreference: patch.themePreference !== undefined ? patch.themePreference : current.themePreference,

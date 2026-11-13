@@ -109,10 +109,11 @@ export const LOCAL_LOGO_MAP: Record<string, string> = {
   'doubao.com': '/brand-icons/doubao.png',
   'www.doubao.com': '/brand-icons/doubao.png',
   'yiyan.baidu.com': 'https://www.baidu.com/favicon.ico',
+  'wenxin.baidu.com': 'https://www.baidu.com/favicon.ico',
   'lingma.aliyun.com': 'https://img.alicdn.com/imgextra/i1/O1CN01BN6Jtc1lCfJNviV7H_!!6000000004783-2-tps-134-133.png',
   'runwayml.com': 'https://runwayml.com/icon.png',
-  'deepseek.com': 'https://chat.deepseek.com/favicon.ico',
-  'chat.deepseek.com': 'https://chat.deepseek.com/favicon.ico',
+  'deepseek.com': 'https://www.deepseek.com/favicon.ico',
+  'chat.deepseek.com': 'https://www.deepseek.com/favicon.ico',
   'klingai.com': 'https://klingai.com/favicon.ico',
   'klingai.kuaishou.com': 'https://klingai.com/favicon.ico',
   'lumalabs.ai': 'https://lumalabs.ai/favicon.ico',
@@ -279,10 +280,10 @@ export function resolveSiteIcon(
     if (lowerTitle.includes('roo code')) return 'https://github.com/RooVetGit.png?size=64'
     if (lowerTitle.includes('kimi')) return 'https://kimi.moonshot.cn/pwa-192.png'
     if (lowerTitle.includes('豆包')) return 'https://lf-flow-web-cdn.doubao.com/obj/flow-doubao/favicon/new-doubao/128x128.png'
-    if (lowerTitle.includes('文心一言')) return 'https://www.baidu.com/favicon.ico'
+    if (lowerTitle.includes('文心')) return 'https://www.baidu.com/favicon.ico'
     if (lowerTitle.includes('通义灵码')) return 'https://img.alicdn.com/imgextra/i1/O1CN01BN6Jtc1lCfJNviV7H_!!6000000004783-2-tps-134-133.png'
     if (lowerTitle.includes('runway')) return 'https://runwayml.com/icon.png'
-    if (lowerTitle.includes('deepseek')) return 'https://chat.deepseek.com/favicon.ico'
+    if (lowerTitle.includes('deepseek')) return 'https://www.deepseek.com/favicon.ico'
     if (lowerTitle.includes('copilot')) return 'https://github.com/github.png?size=64'
     if (lowerTitle.includes('gemini')) return '/assets/images/logos/gemini.svg'
     if (lowerTitle.includes('chatgpt') || lowerTitle.includes('openai')) return '/assets/images/logos/chatgpt.webp'

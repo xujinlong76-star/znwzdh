@@ -167,7 +167,7 @@ export function CategorySiteFilterBar({
             <span className="truncate">
               上方即时筛选仅覆盖<span className="font-medium text-foreground">当前这一页</span>的 {totalCount} 个站点
               {totalAcrossPages && totalAcrossPages > totalCount
-                ? `；本分类共 ${totalAcrossPages} 个，跨页请用全局检索`
+                ? `；本分类共 ${totalAcrossPages} 个在架站点，跨页请用全局检索`
                 : ''}
               。
             </span>
@@ -238,7 +238,7 @@ export function CategorySiteFilterBar({
       {/* 热门标签快选 */}
       {topTags.length > 0 && (
         <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none text-xs">
-          <span className="text-[11px] text-muted-foreground shrink-0">标签精选:</span>
+          <span className="text-[11px] text-muted-foreground shrink-0">标签精选（本页）:</span>
           {topTags.map(([tag, count]) => {
             const isSelected = selectedTag === tag
             return (

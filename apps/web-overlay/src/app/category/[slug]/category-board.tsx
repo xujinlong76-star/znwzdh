@@ -284,7 +284,7 @@ export async function CategoryBoard({
               // 不说这句，用户翻到最后一页会以为「这个分类就只有这些站点」，
               // 而实际上后面还有——只是翻页机制到不了。给一条能走通的路。
               <p className="text-xs text-amber-700 dark:text-amber-400">
-                本分类共收录 {totalInCategory} 个站点，翻页最深只到第 {deepestPage} 页（约 {deepestPage * PAGE_SIZE} 个）。
+                本分类共收录 {totalInCategory} 个在架站点，翻页最深只到第 {deepestPage} 页（约 {deepestPage * PAGE_SIZE} 个）。
                 想看剩下的，可以用下面的搜索、{isRootPage ? '下面的子分类' : '同组的其他分类'}或
                 <Link href="/tags" className="underline underline-offset-2 hover:no-underline">
                   按标签浏览
@@ -561,13 +561,13 @@ export async function CategoryBoard({
             <section className="pt-2 space-y-2">
               <h2 className="text-sm font-semibold text-foreground">相关标签</h2>
               <div className="flex flex-wrap gap-2">
-                {topTags.map(([tag, count]) => (
+                {topTags.map(([tag]) => (
                   <Link
                     key={tag}
                     href={`/tags/${encodeURIComponent(tagSlug(tag))}`}
                     className="px-2.5 py-1 rounded-full border border-border/70 text-xs text-muted-foreground hover:text-primary hover:border-primary/40 transition-colors"
                   >
-                    #{tag} <span className="font-mono">{count}</span>
+                    #{tag}
                   </Link>
                 ))}
               </div>

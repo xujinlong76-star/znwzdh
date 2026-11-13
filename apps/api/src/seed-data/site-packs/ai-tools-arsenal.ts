@@ -58,7 +58,7 @@ export const aiToolsArsenal: SeedPluginDef = {
         { url: "https://www.doubao.com/", title: "豆包", description: "字节跳动 AI 助手，日常问答与创作场景覆盖广。", category: "大模型对话助手", subCategory: "国产", tags: ["国产", "日常助手"] },
         { url: "https://chatglm.cn/", title: "智谱清言", description: "智谱 AI 对话助手，GLM 系列模型官方入口。", category: "大模型对话助手", subCategory: "国产", tags: ["国产", "GLM"] },
         { url: "https://tongyi.aliyun.com/", title: "通义千问", description: "阿里通义千问，支持多模态与长文档处理。", category: "大模型对话助手", subCategory: "国产", tags: ["国产", "阿里"] },
-        { url: "https://yiyan.baidu.com/", title: "文心一言", description: "百度文心大模型对话入口，中文知识类问答扎实。", category: "大模型对话助手", subCategory: "国产", tags: ["国产", "百度"] },
+        { url: "https://wenxin.baidu.com/", title: "文心", description: "百度文心大模型对话入口，中文知识类问答扎实。", category: "大模型对话助手", subCategory: "国产", tags: ["国产", "百度"] },
         { url: "https://xinghuo.xfyun.cn/", title: "讯飞星火", description: "科大讯飞认知大模型，语音与教育场景能力强。", category: "大模型对话助手", subCategory: "国产", tags: ["国产", "讯飞"] },
         { url: "https://yuanbao.tencent.com/", title: "腾讯元宝", description: "腾讯 AI 助手，连接微信生态与文档处理能力。", category: "大模型对话助手", subCategory: "国产", tags: ["国产", "腾讯"] },
         { url: "https://huggingface.co/", title: "Hugging Face", description: "全球最大的模型与数据集社区，开源生态中心。", category: "模型与数据集社区", subCategory: "模型社区", tags: ["Hugging Face", "开源"] },

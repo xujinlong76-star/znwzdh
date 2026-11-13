@@ -41,11 +41,11 @@ function ProgressRow({ title, current, target, done, xp }: { title: string; curr
   )
 }
 
-export function GrowthTasks({ profile }: { profile: GrowthProfile }) {
+export function GrowthTasks({ profile, favoritesCount }: { profile: GrowthProfile; favoritesCount?: number }) {
   const [chestMsg, setChestMsg] = useState<string | null>(null)
   const daily = dailyTaskStatus(profile)
   const weekly = weeklyTaskStatus(profile)
-  const rookie = rookieStatus(profile)
+  const rookie = rookieStatus(profile, new Date(), favoritesCount)
   const ret = returnPackStatus(profile)
 
   const openChest = () => {

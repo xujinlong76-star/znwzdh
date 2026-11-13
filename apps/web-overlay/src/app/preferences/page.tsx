@@ -80,6 +80,7 @@ export function ProfileBody() {
   const { toast } = useToast()
   const [identity, setIdentity] = useState('')
   const [profile, setProfile] = useState<Profile | null>(null)
+  const [windowDays, setWindowDays] = useState<number | null>(null)
   const [catTitles, setCatTitles] = useState<Record<string, string>>({})
   const [siteTitles, setSiteTitles] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(true)
@@ -97,14 +98,15 @@ export function ProfileBody() {
     inflightRef.current = id
     latestIdRef.current = id
     try {
-      const data = await hubGet<{ profile: Profile | null }>(
-        '/api/profile',
+      const data = await hubGet<{ profile: Profile | null; explain?: { windowDays?: number } }>(
+        '/api/profile?explain=1',
         undefined,
         anonHeaders(id),
       )
       if (latestIdRef.current !== id) return
       setLoadError(null)
       setProfile(data.profile)
+      setWindowDays(data.explain?.windowDays ?? null)
       if (data.profile) {
         // 类目名与站点名互不依赖：串行 await 让画像页多等一个完整往返
         const [cats, sites] = await Promise.all([
@@ -256,7 +258,7 @@ export function ProfileBody() {
           <section id="profile-summary" aria-label="画像摘要" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {[
               { icon: Search, label: '搜索次数', value: profile!.searchCount, hint: '累计参与统计' },
-              { icon: Heart, label: '收藏站点', value: profile!.favoriteSiteIds.length, hint: '参与重排' },
+              { icon: Heart, label: '收藏信号', value: profile!.favoriteSiteIds.length, hint: '画像信号 · 参与重排' },
               { icon: Clock, label: '画像更新', value: new Date(profile!.updatedAt).toLocaleDateString('zh-CN'), hint: '本地时区' },
             ].map((stat) => (
               <div
@@ -348,7 +350,7 @@ export function ProfileBody() {
                 ))}
               </div>
               <p className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/50 pt-3 text-xs text-muted-foreground">
-                <span>展示最近 {Math.min(20, profile!.visitedSiteIds.length)} 个</span>
+                <span>{windowDays ? `近 ${windowDays} 天内的访问信号，` : ''}展示最多 {Math.min(20, profile!.visitedSiteIds.length)} 个</span>
                 <span aria-hidden>·</span>
                 <span>更新于 {new Date(profile!.updatedAt).toLocaleString('zh-CN')}</span>
               </p>

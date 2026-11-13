@@ -22,6 +22,9 @@ export interface HubHealthLike {
     sites?: number
     categories?: number
     tags?: number
+    broken?: number
+    pending?: number
+    trashed?: number
   }
 }
 
@@ -91,5 +94,11 @@ export function describeHealth(
 
 function sitesLabelOf(health: HubHealthLike): string {
   const sites = countOf(health.stats?.sites)
-  return sites === null ? '站点数未知' : `收录 ${sites} 个站点`
+  if (sites === null) return '站点数未知'
+  // 口径统一（P0-③）：全库数不动，有 broken/pending 时附在架与待修复；脏值则退回只写全库数
+  const broken = countOf(health.stats?.broken)
+  const pending = countOf(health.stats?.pending)
+  if (broken === null && pending === null) return `收录 ${sites} 个站点`
+  const active = Math.max(0, sites - (broken ?? 0) - (pending ?? 0))
+  return `收录 ${sites} 个站点（在架 ${active} · 待修复 ${broken ?? 0}）`
 }

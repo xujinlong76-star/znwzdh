@@ -114,6 +114,16 @@ describe("describeHealth：拿不到的数据一律说未知", () => {
     expect(s.semanticLabel).toBe("向量 KNN 就绪");
   });
 
+  it("有 broken/pending 时如实拆出口径：全库数不动，附在架与待修复", () => {
+    const s = describeHealth({ ok: true, stats: { sites: 4851, broken: 18, pending: 0 } }, false, false);
+    expect(s.sitesLabel).toBe("收录 4851 个站点（在架 4833 · 待修复 18）");
+  });
+
+  it("broken/pending 脏值时不编拆分，退回只写全库数", () => {
+    const s = describeHealth({ ok: true, stats: { sites: 128, broken: Number.NaN } }, false, false);
+    expect(s.sitesLabel).toBe("收录 128 个站点");
+  });
+
   it("缺少 stats 时写「站点数未知」，绝不填默认数字（回归：曾用 ?? 50）", () => {
     const s = describeHealth({ ok: true }, false, false);
     expect(s.sitesLabel).toBe("站点数未知");

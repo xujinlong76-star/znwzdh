@@ -40,6 +40,7 @@ export function GrowthHeatmap({ profile }: { profile: GrowthProfile }) {
         ))}
       </div>
       <figcaption className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+        <span>近 16 周（112 天）· 空白格表示当天没有使用记录</span>
         <span>颜色越深，那天用得越多</span>
         <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-[3px] bg-sky-400/70" />冻结垫付</span>
         <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-[3px] bg-violet-400/70" />抢救接回</span>

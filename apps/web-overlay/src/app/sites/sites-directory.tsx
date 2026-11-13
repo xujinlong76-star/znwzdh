@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { hubGet } from '@/lib/server/hub'
 import { fetchPagedCatalog } from '@/lib/server/sites-catalog'
+import { lastPageCount, siteTotalsFromStats, type SiteTotals } from '@/lib/site-totals'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
 import { Breadcrumbs } from '@/components/breadcrumbs'
@@ -38,6 +39,8 @@ export type SitesPageData = {
   truncated: boolean
   /** 某一块请求失败（中枢不可用）：all 可能是空或半截，绝不能说成「共收录 N 个」 */
   failed: boolean
+  /** 中枢 /api/stats 的统一口径（全库/在架/待修复）；取不到时为 null，页头降级为只写已取条数 */
+  totals: SiteTotals | null
 }
 
 export async function loadSitesPage(): Promise<SitesPageData> {
@@ -45,14 +48,19 @@ export async function loadSitesPage(): Promise<SitesPageData> {
   // 旧写法是写死两块 1000，站点数超过 2000 会静默截断。
   // revalidate=60：目录页是爬虫面，全量列表每次渲染都要取一遍；带 60s Data Cache
   // 后重复抓取不再打穿中枢（站点上下架是低频操作，最多 60s 延迟体现）。
-  const catalog = await fetchPagedCatalog<HubSite>((offset, limit) =>
-    hubGet<HubSite[]>(`/api/sites?status=active&limit=${limit}&offset=${offset}`, 60),
-  )
+  const [catalog, stats] = await Promise.all([
+    fetchPagedCatalog<HubSite>((offset, limit) =>
+      hubGet<HubSite[]>(`/api/sites?status=active&limit=${limit}&offset=${offset}`, 60),
+    ),
+    // 总数口径（P0-③）：与 /import、/custom 同源的中枢 /api/stats；hubGet 失败返回 null，不抛错
+    hubGet<{ sites?: number; broken?: number; pending?: number }>('/api/stats', 60),
+  ])
   return {
     all: catalog.items,
     totalPages: Math.max(1, Math.ceil(catalog.items.length / SITES_PAGE_SIZE)),
     truncated: catalog.truncated,
     failed: catalog.failed,
+    totals: siteTotalsFromStats(stats),
   }
 }
 
@@ -82,7 +90,12 @@ export function sitesPageDescription(page: number): string {
 }
 
 export async function SitesDirectory({ requested, data }: { requested: number; data: SitesPageData }) {
-  const { all, totalPages, truncated, failed } = data
+  const { all, totalPages, truncated, failed, totals } = data
+  // 口径统一（P0-③）：总数以 /api/stats 为准；取不到时 totals 为 null，页头降级为只写已取条数
+  const totalsClause = totals
+    ? `全库 ${totals.total} 个站点（在架 ${totals.active} · 待修复 ${totals.broken}）`
+    : null
+  const lastCount = totals ? lastPageCount(totals.active, SITES_PAGE_SIZE) : null
   // 归一只认 sitesNormalizedPage 这一处：路由的 canonical/308 与这里的渲染必须同值，
   // 否则「元信息说第 2 页、正文渲染第 3 页」这类断档没人兜得住。
   const current = sitesNormalizedPage(requested, totalPages)
@@ -133,8 +146,8 @@ export async function SitesDirectory({ requested, data }: { requested: number; d
                 : truncated
                   ? // 取数没取完时不能写「共收录 N 个」：那个 N 是已取到的条数，不是总数。
                     // 如实说「已列出前 N 个」，并给出分类页这条不依赖整表的路径。
-                    `本站已列出前 ${all.length} 个站点（收录总数超出本次取数上限），当前第 ${current} / ${totalPages} 页，每页 ${SITES_PAGE_SIZE} 个；也可以按分类浏览完整目录。`
-                  : `本站共收录 ${all.length} 个站点，当前第 ${current} / ${totalPages} 页，每页 ${SITES_PAGE_SIZE} 个。`}
+                    `${totalsClause ? `本站${totalsClause}，本次只列出前 ${all.length} 个` : `本站已列出前 ${all.length} 个站点（收录总数超出本次取数上限）`}，当前第 ${current} / ${totalPages} 页，每页 ${SITES_PAGE_SIZE} 个；也可以按分类浏览完整目录。`
+                  : `${totalsClause ? `本站${totalsClause}` : `本站共收录 ${all.length} 个站点`}，当前第 ${current} / ${totalPages} 页，每页 ${SITES_PAGE_SIZE} 个${lastCount === null ? '' : `，最后一页 ${lastCount} 条`}。`}
             </p>
             {/* 枢纽互链：目录页同时是「按主题逛」的入口，与页脚入口互补不重复 */}
             <nav aria-label="站内目录" className="flex flex-wrap items-center gap-3 text-xs pt-1">

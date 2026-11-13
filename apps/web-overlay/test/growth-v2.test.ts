@@ -22,6 +22,7 @@ import {
   openDailyChest,
   parseGrowthProfile,
   recordDailyVisit,
+  rookieStatus,
   seasonCalendar,
   settleProfile,
   weeklyTaskStatus,
@@ -660,5 +661,33 @@ describe('复审回归第二轮（agy 聚焦复核 5 点）', () => {
     const earlyDone = settleProfile(early, new Date(2026, 8, 28, 12))
     expect(earlyDone.events.some((e) => e.detail === 'mid-800')).toBe(true)
     expect(earlyDone.profile.totalXp).toBe(25)
+  })
+})
+
+describe('收藏类进度：以当前收藏列表长度为下限（P0-③）', () => {
+  it('deriveBadges：0 次收藏事件、列表有 3 个，收藏家·铜显示 3 / 5 个站', () => {
+    const p = emptyProfile(at(11, 13))
+    const b = deriveBadges(p, at(11, 13), 3).find((x) => x.id === 'collector-1')
+    expect(b?.earned).toBe(false)
+    expect(b?.progressText).toBe('3 / 5 个站')
+  })
+
+  it('deriveBadges：列表 5 个即点亮收藏家·铜，不补发经验', () => {
+    const p = emptyProfile(at(11, 13))
+    const b = deriveBadges(p, at(11, 13), 5).find((x) => x.id === 'collector-1')
+    expect(b?.earned).toBe(true)
+    expect(p.totalXp).toBe(0)
+  })
+
+  it('rookieStatus：新手链 D5 按列表长度判定，3 个收藏即完成', () => {
+    const p = emptyProfile(at(11, 13))
+    const r = rookieStatus(p, at(11, 13), 3)
+    expect(r.tasks.find((t) => t.id === 'd5')?.done).toBe(true)
+  })
+
+  it('不传列表长度时口径不变：0 事件仍为 0 / 5', () => {
+    const p = emptyProfile(at(11, 13))
+    const b = deriveBadges(p, at(11, 13)).find((x) => x.id === 'collector-1')
+    expect(b?.progressText).toBe('0 / 5 个站')
   })
 })

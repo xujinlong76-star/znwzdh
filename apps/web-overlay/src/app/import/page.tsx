@@ -3,6 +3,8 @@ import { BookmarkImporter } from '@/components/bookmark-importer'
 import { Footer } from '@/components/footer'
 import { getFileContentWithStatus } from '@/lib/github'
 import { loadCategories } from '@/lib/server/categories'
+import { hubGet } from '@/lib/server/hub'
+import { siteTotalsFromStats } from '@/lib/site-totals'
 import {
   buildPublicIndex,
   collectHrefs,
@@ -28,7 +30,7 @@ export const revalidate = 60
 const NAVIGATION_PATH = 'src/navsphere/content/navigation.json'
 
 export default async function ImportPage() {
-  const [navResult, categoryResult] = await Promise.all([
+  const [navResult, categoryResult, statsResult] = await Promise.all([
     // 两者任一失败都只降级为「无数据」：导入页的本职是本地解析书签文件，
     // 站点/分类数据缺失只会让「归类建议」少一档，不该整页 500。
     // 两者任一失败都只降级为「无数据」：导入页的本职是本地解析书签文件，
@@ -41,10 +43,13 @@ export default async function ImportPage() {
       /* 取数失败按无分类数据处理，见上 */
       return null
     }),
+    // 计数口径（P0-③）：与 /sites、/custom 同源的中枢 /api/stats；失败只降级，不编数
+    hubGet<{ sites?: number; broken?: number; pending?: number }>('/api/stats', 60),
   ])
 
   const navigation = navResult?.data ?? null
   const index = buildPublicIndex(navigation)
+  const siteTotals = siteTotalsFromStats(statsResult)
   const categories: CategoryNode[] = (categoryResult ?? [])
     .filter((c) => Boolean(c.id))
     .map((c) => ({
@@ -62,6 +67,7 @@ export default async function ImportPage() {
           publicIndex={index.fingerprints}
           publicSampleUrls={collectHrefs(navigation, 8)}
           publicSiteCount={index.siteCount}
+          siteTotals={siteTotals}
           categories={categories}
           indexReady={navResult !== null && !navResult.degraded}
         />

@@ -1975,7 +1975,18 @@ export function computeV1LegacyBadges(profile: GrowthProfile, now: Date = new Da
   return ids
 }
 
-export function deriveBadges(profile: GrowthProfile, now: Date = new Date()): Badge[] {
+/**
+ * 收藏类进度的有效计数：以「当前收藏列表长度」为下限。
+ * 经导入/同步/种子进来的收藏不走 favorite_add 事件，rewardedFavIds 与
+ * favorite_add 计数都看不见它们，徽章「收藏家·铜」会误报 0/5（全站审计 P0-③）。
+ * 列表长度只读本机收藏，不补发经验、不降级。
+ */
+export function effectiveFavoritesCount(profile: GrowthProfile, favoritesCount?: number): number {
+  const f = (k: GrowthFeature) => profile.features[k]?.count ?? 0
+  return Math.max(profile.rewardedFavIds.length, f('favorite_add'), favoritesCount ?? 0)
+}
+
+export function deriveBadges(profile: GrowthProfile, now: Date = new Date(), favoritesCount?: number): Badge[] {
   const f = (k: GrowthFeature) => profile.features[k]?.count ?? 0
   const usedKinds = FEATURES.filter((k) => f(k) > 0).length
   const legacy = new Set(profile.legacyBadgeIds)
@@ -1984,7 +1995,7 @@ export function deriveBadges(profile: GrowthProfile, now: Date = new Date()): Ba
   const briefDays = allDays.filter((d) => (d.counts.brief_read ?? 0) > 0).length
   const dramaDays = profile.dramaDates.length
   const watchlistCount = f('watchlist_progress')
-  const effectiveFav = Math.max(profile.rewardedFavIds.length, f('favorite_add'))
+  const effectiveFav = effectiveFavoritesCount(profile, favoritesCount)
   const longest = Math.max(profile.longestStreak, currentStreak(profile, now))
   const B = (
     id: string,
@@ -2080,7 +2091,7 @@ export interface RookieTaskStatus {
   done: boolean
 }
 
-export function rookieStatus(profile: GrowthProfile, now: Date = new Date()): {
+export function rookieStatus(profile: GrowthProfile, now: Date = new Date(), favoritesCount?: number): {
   active: boolean
   chainDay: number
   tasks: RookieTaskStatus[]
@@ -2091,7 +2102,7 @@ export function rookieStatus(profile: GrowthProfile, now: Date = new Date()): {
   const age = keyDiffDays(createdKey, today)
   const chainDay = Math.min(7, Math.max(1, age + 1))
   const lifetimeWatchlistNew = Object.values(profile.days).reduce((s, d) => s + d.watchlistNew, 0)
-  const effectiveFav = Math.max(profile.rewardedFavIds.length, f('favorite_add'))
+  const effectiveFav = effectiveFavoritesCount(profile, favoritesCount)
   const anyWeekly = Object.values(profile.weeks).some((w) => w.granted.length > 0)
   const anyChest = Object.values(profile.days).some((d) => d.chestGranted)
   const tasks: RookieTaskStatus[] = [

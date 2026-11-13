@@ -45,6 +45,7 @@ import {
   type StagingItem,
   type StagingStatus,
 } from '@/lib/import-workbench'
+import type { SiteTotals } from '@/lib/site-totals'
 
 /** 「暂不分类」在 select 里的值：提交时直接省略 categoryId */
 const UNCLASSIFIED = ''
@@ -56,6 +57,8 @@ export interface BookmarkImporterProps {
   publicSampleUrls: string[]
   /** 公共库站点总数（实时派生，禁止写死） */
   publicSiteCount: number
+  /** 中枢 /api/stats 的统一口径（全库/在架/待修复）；取不到时为 null，文案降级为只写索引数 */
+  siteTotals?: SiteTotals | null
   categories: CategoryNode[]
   /** 中枢取数失败时为 false：UI 必须明说「去重未生效」 */
   indexReady: boolean
@@ -112,6 +115,7 @@ export function BookmarkImporter({
   publicIndex,
   publicSampleUrls,
   publicSiteCount,
+  siteTotals,
   categories,
   indexReady,
 }: BookmarkImporterProps) {
@@ -759,7 +763,7 @@ export function BookmarkImporter({
                     {aiClassifiedCount > 0 && <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">✨ AI 补全 {aiClassifiedCount} 条</Badge>}
                   </div>
                   <p className="text-[11px] text-muted-foreground">
-                    格式 {parseMeta?.format ?? '—'} · 公共库索引 {indexReady ? publicSiteCount : '不可用'} 站 · 识别文件夹 {parseMeta?.folders ?? 0} 个 · 批内重复丢弃 {parseMeta?.duplicates ?? 0} 条
+                    格式 {parseMeta?.format ?? '未知'} · 公共库索引 {indexReady ? (siteTotals ? siteTotals.total : publicSiteCount) : '不可用'} 站{indexReady && siteTotals ? `（在架 ${siteTotals.active} · 待修复 ${siteTotals.broken}）` : ''} · 识别文件夹 {parseMeta?.folders ?? 0} 个 · 批内重复丢弃 {parseMeta?.duplicates ?? 0} 条
                     {parseMeta?.skipped ? ` · 解析跳过 ${parseMeta.skipped} 条` : ''}
                   </p>
                 </div>

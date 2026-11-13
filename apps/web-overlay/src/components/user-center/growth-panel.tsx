@@ -54,6 +54,7 @@ import {
   type GrowthFeature,
   type GrowthProfile,
 } from '@/lib/growth'
+import { FAVORITES_STORAGE_KEY, parseFavorites } from '@/lib/favorites-storage'
 import { trackGrowthEvent } from '@/lib/growth-analytics'
 import { HomepageGuideCard } from '@/components/growth/homepage-guide'
 import { GrowthHeatmap } from '@/components/growth/growth-heatmap'
@@ -65,8 +66,18 @@ const TIER_ICONS = { paw: PawPrint, bell: Bell, fish: Fish, crown: Crown } as co
 
 export function GrowthPanel() {
   const [profile, setProfile] = useState<GrowthProfile | null>(null)
+  const [favoritesCount, setFavoritesCount] = useState<number | null>(null)
 
-  const refresh = useCallback(() => setProfile(loadGrowthProfile()), [])
+  const refresh = useCallback(() => {
+    setProfile(loadGrowthProfile())
+    // 收藏类进度以下限取「当前收藏列表长度」：经导入/同步/种子进来的收藏
+    // 不走 favorite_add 事件，徽章会误报 0/5（全站审计 P0-③）；只读本机，不补发经验
+    try {
+      setFavoritesCount(parseFavorites(localStorage.getItem(FAVORITES_STORAGE_KEY)).items.length)
+    } catch {
+      setFavoritesCount(null)
+    }
+  }, [])
 
   useEffect(() => {
     refresh()
@@ -87,7 +98,7 @@ export function GrowthPanel() {
   }
 
   const lp = levelProgress(profile.totalXp)
-  const badges = deriveBadges(profile)
+  const badges = deriveBadges(profile, new Date(), favoritesCount ?? undefined)
   const earnedBadges = badges.filter((b) => b.earned).length
   const streak = currentStreak(profile)
   const pureStreak = currentPureStreak(profile)
@@ -196,7 +207,7 @@ export function GrowthPanel() {
         </div>
       </section>
 
-      <GrowthTasks profile={profile} />
+      <GrowthTasks profile={profile} favoritesCount={favoritesCount ?? undefined} />
 
       <GrowthSeasonPanel profile={profile} />
 
@@ -242,7 +253,7 @@ export function GrowthPanel() {
                   <p className="text-xs text-muted-foreground">{meta.desc}</p>
                 </div>
                 {used ? (
-                  <span className="shrink-0 text-xs text-muted-foreground">已用 {profile.features[id]?.count} 次</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">累计已用 {profile.features[id]?.count} 次</span>
                 ) : (
                   <Link href={meta.href} className="shrink-0 rounded-lg border border-primary/40 px-2.5 py-1 text-xs font-medium text-primary">
                     去体验

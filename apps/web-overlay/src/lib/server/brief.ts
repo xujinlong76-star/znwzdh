@@ -88,10 +88,67 @@ export function formatHotValue(value: number | null | undefined): string | null 
   return String(value)
 }
 
-/** 毫秒戳 → HH:mm（展示「更新于」） */
+/** 毫秒戳 → HH:mm（展示「更新于」/「生成于」）。一律按 Asia/Shanghai 渲染，与简报的日期口径一致，不依赖服务器本地时区——服务器时区一旦不是东八区，旧写法（getHours）会把时间整体平移，甚至显示出未来的时间。 */
+const BRIEF_TIME_ZONE = 'Asia/Shanghai'
+const clockFmt = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: BRIEF_TIME_ZONE,
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
 export function formatClock(ts: number | null): string | null {
   if (!ts) return null
   const d = new Date(ts)
   if (Number.isNaN(d.getTime())) return null
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  return clockFmt.format(d)
+}
+
+export interface FoldedHotPickEntry {
+  source: string
+  sourceName: string
+  rank: number
+  hotValue: number | null
+  hotLabel: string | null
+}
+
+export interface FoldedHotPick {
+  /** 归一化标题（去空白与标点）做去重键；同题不同源的条目折成一组 */
+  key: string
+  title: string
+  url: string
+  /** 按精选原顺序排列的各源条目（首个为链接目标） */
+  entries: FoldedHotPickEntry[]
+}
+
+/** 标题归一化：只留字母与数字，去空白/标点/符号——同一话题在各平台的标题通常逐字相同，归一化后才能跨源认出是同一题。 */
+export function normalizeHotTitle(title: string): string {
+  const key = title.replace(/[^\p{L}\p{N}]/gu, '')
+  return key || title
+}
+
+/**
+ * 今日热榜精选跨源折叠：同一话题出现在多个平台时只留一行，各源热度并列展示。
+ * 顺序按精选原顺序（源注册顺序 × 源内排名），不重排、不混算总榜；
+ * 同题不同表述（标题不逐字相同）不强行合并，宁可多留一行也不错并两条。
+ */
+export function foldHotPicks(picks: HubBriefHotPick[]): FoldedHotPick[] {
+  const groups: FoldedHotPick[] = []
+  const byKey = new Map<string, FoldedHotPick>()
+  for (const pick of picks) {
+    const key = normalizeHotTitle(pick.title)
+    let group = byKey.get(key)
+    if (!group) {
+      group = { key, title: pick.title, url: pick.url, entries: [] }
+      byKey.set(key, group)
+      groups.push(group)
+    }
+    group.entries.push({
+      source: pick.source,
+      sourceName: pick.sourceName,
+      rank: pick.rank,
+      hotValue: pick.hotValue,
+      hotLabel: pick.hotLabel,
+    })
+  }
+  return groups
 }

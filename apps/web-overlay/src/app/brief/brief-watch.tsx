@@ -48,7 +48,7 @@ export default function BriefWatch() {
         <span className="inline-flex items-center gap-2">
           <Clapperboard className="h-4 w-4" aria-hidden />
           登录后，你在追的剧到更新日会出现在这里提醒你。
-          <Link href="/me/watchlist" className="text-primary hover:underline">
+          <Link href="/me/watchlist" className="font-medium text-foreground underline decoration-primary/40 underline-offset-2 hover:decoration-primary">
             去看看我的追剧清单
           </Link>
         </span>

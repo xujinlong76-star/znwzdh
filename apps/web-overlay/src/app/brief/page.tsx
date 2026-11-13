@@ -14,10 +14,12 @@ import {
   hotlistSourceEmptyCopy,
 } from '@/lib/empty-states'
 import {
+  foldHotPicks,
   formatClock,
   formatHotValue,
   loadBriefToday,
   loadHotlist,
+  type FoldedHotPick,
   type HubBriefHotPick,
   type HubHotlistSource,
 } from '@/lib/server/brief'
@@ -78,6 +80,33 @@ function HotRow({ item }: { item: HubBriefHotPick }) {
   )
 }
 
+/** 折叠后的精选行：同一话题一行，各源热度并列（无热度数的源只留源名，不编数字）。 */
+function FoldedHotRow({ group, rank }: { group: FoldedHotPick; rank: number }) {
+  return (
+    <li>
+      <a
+        href={safeHref(group.url)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex items-baseline gap-2 rounded-md px-1 py-1 hover:bg-accent transition-colors"
+      >
+        <span className="w-5 shrink-0 text-right text-xs font-semibold text-muted-foreground">{rank}</span>
+        <span className="min-w-0 flex-1 truncate text-sm">{group.title}</span>
+        {group.entries.map((entry) => {
+          const hot = formatHotValue(entry.hotValue)
+          const label = hot ?? entry.hotLabel
+          return (
+            <span key={entry.source} className="shrink-0 text-xs text-muted-foreground">
+              {entry.sourceName}
+              {label ? ` ${label}` : ''}
+            </span>
+          )
+        })}
+      </a>
+    </li>
+  )
+}
+
 function SourceColumn({ source }: { source: HubHotlistSource }) {
   const clock = formatClock(source.fetchedAt)
   return (
@@ -113,7 +142,7 @@ function SourceColumn({ source }: { source: HubHotlistSource }) {
             href={safeHref(source.homeUrl)}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+            className="inline-flex items-center gap-1 text-xs font-medium text-foreground underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
           >
             {hotlistSourceEmptyCopy(source).actionLabel}
             <ExternalLink className="h-3 w-3" aria-hidden />
@@ -130,6 +159,12 @@ export default async function BriefPage() {
   // 任一源有条目也不是空态。只有全空时才用解释 + 去 /hot 的出口代替一排死盒子。
   const hotlistVariant = hotlistEmptyVariant(hotlist)
   const hotlistCopy = hotlistVariant ? hotlistAllEmptyCopy(hotlistVariant) : null
+  // 精选快照时间：各条精选的 fetchedAt（组版前刚刷新的同一轮缓存），与下方
+  // 全网热榜的最新抓取不是同一时刻——同一话题两处热度数不同时，以各自标注的时间为准。
+  const foldedPicks = brief ? foldHotPicks(brief.hotPicks) : []
+  const picksSnapshotAt =
+    brief && brief.hotPicks.length > 0 ? Math.max(...brief.hotPicks.map((p) => p.fetchedAt)) : null
+  const picksSnapshotClock = picksSnapshotAt ? formatClock(picksSnapshotAt) : null
 
   return (
     <Container as="main" id="main-content">
@@ -151,7 +186,7 @@ export default async function BriefPage() {
             <h1 className="mb-2 text-lg font-semibold">每日简报暂时不可用</h1>
             <p className="mx-auto max-w-md text-sm text-muted-foreground">
               简报服务未启动或网络不可达，今天的热榜与新收录暂时取不到。稍后再来，或先去
-              <Link href="/hot" className="text-primary hover:underline">站内热度榜</Link>
+              <Link href="/hot" className="font-medium text-foreground underline decoration-primary/40 underline-offset-2 hover:decoration-primary">站内热度榜</Link>
               看看。
             </p>
           </section>
@@ -178,25 +213,21 @@ export default async function BriefPage() {
 
             {brief && brief.hotPicks.length > 0 ? (
               <section aria-label="今日热榜精选">
-                <h2 className="mb-3 flex items-center gap-2 text-base font-semibold">
+                <h2 className="mb-1 flex items-center gap-2 text-base font-semibold">
                   <Flame className="h-5 w-5 text-orange-500" aria-hidden /> 今日热榜精选
                 </h2>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {[...new Set(brief.hotPicks.map((p) => p.source))].map((sourceId) => {
-                    const picks = brief.hotPicks.filter((p) => p.source === sourceId)
-                    const first = picks[0]
-                    if (!first) return null
-                    return (
-                      <div key={sourceId} className="rounded-xl border bg-card p-4">
-                        <h3 className="mb-2 text-sm font-semibold">{first.sourceName}</h3>
-                        <ol className="space-y-0.5">
-                          {picks.map((pick) => (
-                            <HotRow key={`${sourceId}-${pick.rank}`} item={pick} />
-                          ))}
-                        </ol>
-                      </div>
-                    )
-                  })}
+                <p className="mb-3 text-xs text-muted-foreground">
+                  {picksSnapshotClock
+                    ? `快照于 ${picksSnapshotClock}，各源热度数为该时刻数据；下方全网热榜为最新抓取，同一话题两处数字不同是快照时间不同。`
+                    : '各源热度数为组版时刻数据；下方全网热榜为最新抓取，同一话题两处数字不同是快照时间不同。'}
+                  同一话题同时上多个平台榜时折成一行，各源热度并列展示。
+                </p>
+                <div className="rounded-xl border bg-card p-4">
+                  <ol className="space-y-0.5">
+                    {foldedPicks.map((group, i) => (
+                      <FoldedHotRow key={group.key} group={group} rank={i + 1} />
+                    ))}
+                  </ol>
                 </div>
               </section>
             ) : null}
@@ -265,7 +296,7 @@ export default async function BriefPage() {
                       {hotlist.uncovered.map((u) => (
                         <li key={u.id}>
                           {u.name}：{u.reason}（可先去
-                          <a href={safeHref(u.homeUrl)} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                          <a href={safeHref(u.homeUrl)} target="_blank" rel="noopener noreferrer" className="font-medium text-foreground underline decoration-primary/40 underline-offset-2 hover:decoration-primary">
                             官方热榜页
                           </a>
                           看）

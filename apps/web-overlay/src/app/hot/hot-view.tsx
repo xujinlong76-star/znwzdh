@@ -27,6 +27,7 @@ import { SiteFavicon } from '@/components/site-favicon'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { externalLinkRelAttr } from '@/lib/site-settings'
+import { hasAccumulatedHeat } from '@/lib/hot-ranking'
 
 export default function HotView({
   initialTrending = [],
@@ -40,6 +41,13 @@ export default function HotView({
   const externalRel = externalLinkRelAttr(useSiteViewModel()?.externalLinkRel)
   const [trending, setTrending] = useState<HubSite[]>(initialTrending)
   const [fresh, setFresh] = useState<HubSite[]>(initialFresh)
+  /**
+   * 访问量没积累出来时不画排名：榜首才 4 次、25 条为 0 的“热度榜”是假排名。
+   * 此时 trending 只按默认顺序展示为「精选站点」，不画名次徽标、不画热度数；
+   * 真实流量一到（见 lib/hot-ranking 门槛）自动恢复排名形态。
+   * 新品榜本就是按收录时间排，任何时候都不画名次与热度。
+   */
+  const hasRealHeat = hasAccumulatedHeat(trending)
   const [loading, setLoading] = useState(false)
   /**
    * 中枢不可用时，「暂无热度数据」和「中枢挂了」看起来一模一样。
@@ -152,7 +160,7 @@ export default function HotView({
     )
   }
 
-  const renderList = (sites: HubSite[]) => (
+  const renderList = (sites: HubSite[], showRank: boolean) => (
     <div
       className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 min-[1536px]:grid-cols-5! transition-all duration-200"
       style={{ gap: 'var(--density-grid-gap, 1rem)' }}
@@ -163,9 +171,11 @@ export default function HotView({
           className="relative group @container rounded-xl border border-border/70 hover:border-primary/40 bg-card/85 dark:bg-card/45 backdrop-blur-xs depth-card nav-card-glow transition-all duration-200 transform hover:-translate-y-0.5 p-[var(--density-card-padding,0.875rem)] flex flex-col justify-between shadow-2xs"
         >
           <div className="flex items-start gap-3">
-            <div className="shrink-0 pt-0.5">
-              {getRankBadge(i)}
-            </div>
+            {showRank && (
+              <div className="shrink-0 pt-0.5">
+                {getRankBadge(i)}
+              </div>
+            )}
             <a href={safeHref(site.url)} target="_blank" rel={externalRel} className="block min-w-0 flex-1">
               <div className="flex items-start gap-2.5">
                 <div className="shrink-0 w-10 h-10 rounded-lg p-1.5 bg-muted/50 dark:bg-muted/20 border border-border/50 flex items-center justify-center transition-transform duration-200 group-hover:scale-105 shadow-xs">
@@ -186,7 +196,7 @@ export default function HotView({
                     </div>
                   )}
                   <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground font-mono flex-wrap">
-                    {typeof site.visitCount === 'number' && site.visitCount > 0 && (
+                    {showRank && typeof site.visitCount === 'number' && site.visitCount > 0 && (
                       <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 font-medium">
                         {site.visitCount} 次热度
                       </span>
@@ -269,26 +279,30 @@ export default function HotView({
                 <div className="p-2 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 shadow-xs">
                   <Trophy className="w-5 h-5 sm:w-6 sm:h-6" />
                 </div>
-                <span>全站技术风向标与热度榜</span>
+                <span>{hasRealHeat ? '全站技术风向标与热度榜' : '全站技术风向标与精选站点'}</span>
               </h1>
               <p className="text-xs sm:text-sm text-muted-foreground mt-1.5 leading-relaxed">
-                按站点访问量排序展示已收录资源。当前访问量统计尚未积累，榜单暂不反映真实热度。
+                {hasRealHeat
+                  ? '按站点访问量排序展示已收录资源。'
+                  : '访问量统计尚未积累，这里按默认顺序展示已收录站点；数据积累后将按真实访问量排行。'}
               </p>
             </div>
 
             <div className="mt-5 pt-4 border-t border-border/50 flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-amber-500/25 bg-amber-500/5 text-xs text-amber-600 dark:text-amber-400">
                 <Flame className="w-3 h-3" />
-                热度榜 {loading ? '—' : trending.length} 条
+                {hasRealHeat ? '热度榜' : '精选站点'} {loading ? '—' : trending.length} 条
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-emerald-500/25 bg-emerald-500/5 text-xs text-emerald-600 dark:text-emerald-400">
                 <Sparkles className="w-3 h-3" />
                 新品 {loading ? '—' : fresh.length} 条
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border/60 bg-background/60 text-xs text-muted-foreground">
-                <Trophy className="w-3 h-3 text-border" />
-                访问量统计中，排序暂为默认顺序
-              </span>
+              {!hasRealHeat && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border/60 bg-background/60 text-xs text-muted-foreground">
+                  <Trophy className="w-3 h-3 text-border" />
+                  访问量统计中，排序暂为默认顺序
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -395,7 +409,7 @@ export default function HotView({
               <TabsList className="h-[3.25rem] p-1 rounded-xl bg-muted/40 border border-border/50">
                 <TabsTrigger value="trending" className="min-h-11 text-xs sm:text-sm gap-1.5 rounded-lg">
                   <Flame className="w-3.5 h-3.5 text-amber-500" />
-                  <span>访问量榜</span>
+                  <span>{hasRealHeat ? '访问量榜' : '精选站点'}</span>
                 </TabsTrigger>
                 <TabsTrigger value="new" className="min-h-11 text-xs sm:text-sm gap-1.5 rounded-lg">
                   <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
@@ -438,7 +452,7 @@ export default function HotView({
                   }
                 />
               ) : (
-                renderList(filteredTrending)
+                renderList(filteredTrending, hasRealHeat)
               )}
             </TabsContent>
             <TabsContent value="new" className="pt-2">
@@ -473,7 +487,7 @@ export default function HotView({
                   }
                 />
               ) : (
-                renderList(filteredFresh)
+                renderList(filteredFresh, false)
               )}
             </TabsContent>
           </Tabs>

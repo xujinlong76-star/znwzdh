@@ -4,6 +4,7 @@ import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { hubGet } from '@/lib/server/hub'
 import type { HubSite } from '@/lib/navhub-api'
+import { hasAccumulatedHeat } from '@/lib/hot-ranking'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import HotView from './hot-view'
 
@@ -19,14 +20,19 @@ import HotView from './hot-view'
  */
 
 export async function generateMetadata(): Promise<Metadata> {
+  // 访问量没积累出来时，搜索摘要也不许自称“按热度排序”（与页内 h1 同口径）。
+  const { trending } = await loadHot()
+  const description = hasAccumulatedHeat(trending)
+    ? '按热度排序的热门站点与资源'
+    : '访问量统计尚未积累，按默认顺序展示已收录站点'
   return {
     title: '今日热榜',
-    description: '按热度排序的热门站点与资源',
+    description,
     alternates: { canonical: '/hot' },
     ...(await pageShareMetadata({
       url: '/hot',
       title: '今日热榜',
-      description: '按热度排序的热门站点与资源',
+      description,
     })),
   }
 }

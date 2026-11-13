@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { formatClock, formatHotValue } from '../src/lib/server/brief'
+import { foldHotPicks, formatClock, formatHotValue, type HubBriefHotPick } from '../src/lib/server/brief'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const read = (rel: string) => readFileSync(join(here, '..', rel), 'utf8')
@@ -33,6 +33,60 @@ describe('formatHotValue', () => {
 describe('formatClock', () => {
   it('输出 HH:mm', () => {
     expect(formatClock(Date.UTC(2026, 10, 11, 1, 5))).toMatch(/^\d{2}:\d{2}$/)
+  })
+
+  it('一律按 Asia/Shanghai 渲染，不跟服务器本地时区走', () => {
+    // 01:05 UTC = 09:05 CST；16:30 UTC = 次日 00:30 CST
+    expect(formatClock(Date.UTC(2026, 10, 11, 1, 5))).toBe('09:05')
+    expect(formatClock(Date.UTC(2026, 10, 11, 16, 30))).toBe('00:30')
+    expect(formatClock(null)).toBeNull()
+    expect(formatClock(NaN)).toBeNull()
+  })
+})
+
+describe('foldHotPicks（精选跨源折叠）', () => {
+  const pick = (over: Partial<HubBriefHotPick> & { title: string }): HubBriefHotPick => ({
+    rank: 1,
+    url: 'https://example.com/a',
+    hotValue: 100,
+    hotLabel: null,
+    source: 'weibo',
+    sourceName: '微博热搜',
+    fetchedAt: 1000,
+    ...over,
+  })
+
+  it('同一标题跨源折成一行，各源热度并列、顺序不变', () => {
+    const groups = foldHotPicks([
+      pick({ title: '王忠林被查', source: 'weibo', sourceName: '微博热搜', hotValue: 1171310 }),
+      pick({ title: '另一话题', source: 'weibo', sourceName: '微博热搜', hotValue: 500 }),
+      pick({ title: '王忠林被查', source: 'baidu', sourceName: '百度热搜', hotValue: null, url: 'https://example.com/b' }),
+    ])
+    expect(groups).toHaveLength(2)
+    expect(groups[0]?.title).toBe('王忠林被查')
+    expect(groups[0]?.entries).toHaveLength(2)
+    expect(groups[0]?.entries.map((e) => e.sourceName)).toEqual(['微博热搜', '百度热搜'])
+    // 链接目标取首个条目
+    expect(groups[0]?.url).toBe('https://example.com/a')
+    expect(groups[1]?.title).toBe('另一话题')
+  })
+
+  it('标题只差空白或标点也算同一题', () => {
+    const groups = foldHotPicks([
+      pick({ title: '飞秒手术要降价了' }),
+      pick({ title: '飞秒手术要降价了！', source: 'toutiao', sourceName: '今日头条热榜' }),
+    ])
+    expect(groups).toHaveLength(1)
+    expect(groups[0]?.entries).toHaveLength(2)
+  })
+
+  it('表述不同的不强行合并，空输入返回空', () => {
+    const groups = foldHotPicks([
+      pick({ title: '话题甲' }),
+      pick({ title: '话题乙' }),
+    ])
+    expect(groups).toHaveLength(2)
+    expect(foldHotPicks([])).toEqual([])
   })
 })
 
@@ -67,6 +121,31 @@ describe('简报页源码守卫', () => {
   it('新收录区分「今日新增」与「最近收录」，不许把旧站冒充今日', () => {
     expect(page).toContain("newSitesScope === 'today'")
     expect(page).toContain('最近收录')
+  })
+
+  it('精选跨源折叠且标注快照时间（同题两处数字不同须有时间解释）', () => {
+    expect(page).toContain('foldHotPicks(brief.hotPicks)')
+    expect(page).toContain('快照于')
+    expect(page).toContain('picksSnapshotClock')
+    // 折叠后不再按源分卡片
+    expect(page).not.toContain('[...new Set(brief.hotPicks.map((p) => p.source))]')
+  })
+
+  it('简报正文链接不用裸 text-primary（重音主题下对比度不达标）', () => {
+    // 常驻态链接改前景色 + 下划线（hover 态 text-primary 不算常驻，不禁）
+    expect(page).not.toContain('text-primary hover:underline')
+    expect(page).toContain('decoration-primary/40')
+    const watch = read('src/app/brief/brief-watch.tsx')
+    expect(watch).not.toContain('text-primary hover:underline')
+    expect(watch).toContain('decoration-primary/40')
+  })
+})
+
+describe('简报时间口径守卫', () => {
+  it('formatClock 一律按 Asia/Shanghai，不跟服务器本地时区走', () => {
+    const lib = read('src/lib/server/brief.ts')
+    expect(lib).toContain("timeZone: BRIEF_TIME_ZONE")
+    expect(lib).toContain("'Asia/Shanghai'")
   })
 })
 

@@ -19,6 +19,7 @@ import { MeSettingsBody } from './me-settings-view'
 import { SettingsSearch, type SettingsTabId } from './settings-search'
 
 export type SettingsPreferencesTab = SettingsTabId
+export type { SettingsTabId }
 
 const TABS: Array<{ id: SettingsTabId; label: string; icon: typeof Settings2 }> = [
   { id: 'settings', label: '全局设置', icon: SlidersHorizontal },

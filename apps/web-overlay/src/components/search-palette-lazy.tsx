@@ -29,6 +29,7 @@ export function SearchPaletteLazy(props: {
   siteConfig?: SiteConfig
   categoryId?: string
   placeholder?: string
+  enterGoesToSearchPage?: boolean
 }) {
   return <SearchPalette {...props} />
 }

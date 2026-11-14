@@ -6,6 +6,11 @@ import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { matchesSiteTag } from '@/lib/category-tag-match'
 import { searchHref } from '@/lib/search-page'
+import {
+  activeCategoryFilters,
+  removeActiveCategoryFilter,
+  type ActiveCategoryFilterKey,
+} from '@/lib/category-active-filters'
 
 export interface CategorySubcategoryOption {
   id: string
@@ -109,6 +114,26 @@ export function CategorySiteFilterBar({
     applyFilter('', null, null)
   }
 
+  // 已生效筛选项（A6）：三个维度是交集关系，叠加时逐项列出来、可逐个清除；
+  // 只清自己那一维，其余维度保留（removeActiveCategoryFilter 是纯函数，见单测）。
+  const selectedSubcategoryTitle =
+    subcategories.find((sub) => sub.id === selectedSubcategoryId)?.title ?? null
+  const activeChips = activeCategoryFilters(
+    { query, tag: selectedTag, subcategoryId: selectedSubcategoryId },
+    selectedSubcategoryTitle,
+  )
+
+  const handleClearChip = (key: ActiveCategoryFilterKey) => {
+    const next = removeActiveCategoryFilter(
+      { query, tag: selectedTag, subcategoryId: selectedSubcategoryId },
+      key,
+    )
+    setQuery(next.query)
+    setSelectedTag(next.tag)
+    setSelectedSubcategoryId(next.subcategoryId)
+    applyFilter(next.query, next.tag, next.subcategoryId)
+  }
+
   const isFiltering = Boolean(query || selectedTag || selectedSubcategoryId)
 
   return (
@@ -157,6 +182,39 @@ export function CategorySiteFilterBar({
           )}
         </div>
       </div>
+
+      {/* 已生效筛选项（A6）：三个维度是交集（同时满足），叠加时逐项可见、
+          可逐个清除；只剩一维时只列该项，不再写“同时满足”。 */}
+      {isFiltering && (
+        <div
+          className="flex flex-wrap items-center gap-1.5 rounded-xl border border-primary/25 bg-primary/5 px-3 py-2 text-[11px]"
+          aria-label="已生效的筛选条件"
+        >
+          <span className="text-muted-foreground shrink-0">
+            已生效筛选{activeChips.length >= 2 ? '（同时满足）' : ''}：
+          </span>
+          {activeChips.map((chip) => (
+            <button
+              key={chip.key}
+              type="button"
+              onClick={() => handleClearChip(chip.key)}
+              className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-background px-2 py-0.5 font-medium text-foreground transition-colors hover:bg-muted cursor-pointer"
+              title={`清除${chip.label}`}
+              aria-label={`清除${chip.label}`}
+            >
+              <span>{chip.label}</span>
+              <X className="w-3 h-3 text-muted-foreground" aria-hidden />
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={handleReset}
+            className="text-primary hover:underline cursor-pointer font-medium ml-1"
+          >
+            全部清除
+          </button>
+        </div>
+      )}
 
       {/* 全局检索出口：本地即时筛选只覆盖当前页，跨分页必须走服务端 /search。
           不写清楚这一点，用户在大分类里搜不到第二页的站点会以为「本站没有」。 */}

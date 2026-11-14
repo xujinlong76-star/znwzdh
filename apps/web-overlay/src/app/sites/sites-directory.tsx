@@ -1,6 +1,12 @@
 import Link from 'next/link'
 import { hubGet } from '@/lib/server/hub'
 import { fetchPagedCatalog } from '@/lib/server/sites-catalog'
+import { categoryDisplayName, loadCategories, type HubCategory } from '@/lib/server/categories'
+import {
+  buildDirectoryCategoryOptions,
+  DIRECTORY_CATALOG_PAGE_SIZE,
+  type DirectoryCategoryOption,
+} from '@/lib/sites-directory-filter'
 import { lastPageCount, siteTotalsFromStats, type SiteTotals } from '@/lib/site-totals'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
@@ -28,7 +34,7 @@ import { SitesDirectoryFilterableGrid } from '@/components/sites-directory-filte
  * - `?page=1` 不拦：多余的 query 不影响裸 URL 的 canonical 归一，与分类页同一口径。
  */
 
-export const SITES_PAGE_SIZE = 60
+export const SITES_PAGE_SIZE = DIRECTORY_CATALOG_PAGE_SIZE
 /** 分页按钮最多显示几个页码（控制出链预算） */
 const MAX_PAGE_LINKS = 5
 
@@ -41,6 +47,11 @@ export type SitesPageData = {
   failed: boolean
   /** 中枢 /api/stats 的统一口径（全库/在架/待修复）；取不到时为 null，页头降级为只写已取条数 */
   totals: SiteTotals | null
+  /**
+   * 分类筛选下拉选项（A6）：只列本目录真实有站的分类，标题已消歧、带站数。
+   * 分类列表取不到时为空数组，网格端隐藏分类筛选（不拿裸 id 充数）。
+   */
+  categoryOptions: DirectoryCategoryOption[]
 }
 
 export async function loadSitesPage(): Promise<SitesPageData> {
@@ -48,19 +59,27 @@ export async function loadSitesPage(): Promise<SitesPageData> {
   // 旧写法是写死两块 1000，站点数超过 2000 会静默截断。
   // revalidate=60：目录页是爬虫面，全量列表每次渲染都要取一遍；带 60s Data Cache
   // 后重复抓取不再打穿中枢（站点上下架是低频操作，最多 60s 延迟体现）。
-  const [catalog, stats] = await Promise.all([
+  const [catalog, stats, categories] = await Promise.all([
     fetchPagedCatalog<HubSite>((offset, limit) =>
       hubGet<HubSite[]>(`/api/sites?status=active&limit=${limit}&offset=${offset}`, 60),
     ),
     // 总数口径（P0-③）：与 /import、/custom 同源的中枢 /api/stats；hubGet 失败返回 null，不抛错
     hubGet<{ sites?: number; broken?: number; pending?: number }>('/api/stats', 60),
+    // 分类下拉（A6）：只取标题用，站数按本目录实算；失败返回 null，选项置空
+    loadCategories(300),
   ])
+  // 分类选项只列本目录真实有站的分类（count>0）；标题用 categoryDisplayName
+  // 消歧（库里有 4 组同名分类，直接用 title 会撞名）。
+  const namedCategories: Array<{ id: string; title: string }> = (categories ?? []).map(
+    (c: HubCategory) => ({ id: c.id, title: categoryDisplayName(c, categories ?? []) }),
+  )
   return {
     all: catalog.items,
     totalPages: Math.max(1, Math.ceil(catalog.items.length / SITES_PAGE_SIZE)),
     truncated: catalog.truncated,
     failed: catalog.failed,
     totals: siteTotalsFromStats(stats),
+    categoryOptions: buildDirectoryCategoryOptions(catalog.items, namedCategories),
   }
 }
 
@@ -200,12 +219,15 @@ export async function SitesDirectory({ requested, data }: { requested: number; d
             </Link>
           </div>
 
-          <SitesDirectoryFilterableGrid initialSites={items} current={current} totalPages={totalPages} totalSites={all.length} />
+          <SitesDirectoryFilterableGrid initialSites={items} current={current} totalPages={totalPages} totalSites={all.length} categoryOptions={data.categoryOptions} />
 
           {/* 取数失败时 totalPages 是按半截集合算出来的，页码链接会把用户送到
-              并不存在的页（或静默夹到别的页）；只有一页时也无需分页条。 */}
+              并不存在的页（或静默夹到别的页）；只有一页时也无需分页条。
+              id="sites-server-pagination"：网格进入全量筛选模式时会把它藏起来
+              （全量模式有自己的客户端分页，两套分页绝不同时出现；清掉筛选后
+              恢复）。守卫见 test/sites-directory-filter.test.ts。 */}
           {!failed && totalPages > 1 ? (
-          <nav aria-label="站点目录分页" className="flex flex-wrap items-center gap-2 pt-2">
+          <nav id="sites-server-pagination" aria-label="站点目录分页" className="flex flex-wrap items-center gap-2 pt-2">
             {/* 翻页按钮的显隐只认当前页，不认页码窗口边缘：窗口只决定「显示哪几个
                 数字」，当前页才决定「能不能翻」。旧写法按窗口边缘判断，第 2、3 页
                 的窗口左缘恒为 1、倒数第 2、3 页的窗口右缘恒为末页，上一页 / 下一页 /

@@ -135,4 +135,12 @@ describe('P1-⑧ 邮件通知：通道未接通时开关禁用', () => {
     expect(src).toContain('即将上线')
     expect(src).toContain('disabled={settingsBusy || !settingsLoaded || !EMAIL_CHANNEL_CONNECTED}')
   })
+
+  it('A7：通道未接通时邮件开关视觉上也不得呈开启态', () => {
+    const src = read('src/app/me/notifications/page.tsx')
+    // 默认 emailNotificationsEnabled=true；此前开关按储存值渲染 bg-primary + 钮右移，
+    // 禁用态看着像已开启。视觉开启只允许在通道接通且设置开启时成立。
+    expect(src).toContain('EMAIL_CHANNEL_CONNECTED && settings.emailNotificationsEnabled')
+    expect(src).toContain('aria-checked={emailSwitchOn}')
+  })
 })

@@ -20,6 +20,7 @@ import { usePathname } from 'next/navigation'
 import { Bell } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { safeHref } from '@/lib/safe-url'
+import { findActiveDomain, isSubNavActive } from '@/lib/user-center-nav-match'
 import { useIdentityReady } from '@/hooks/useIdentityReady'
 import { useUnreadNotifications } from '@/hooks/useUnreadNotifications'
 import { unreadBadgeText } from '@/lib/notification-badge'
@@ -96,13 +97,9 @@ export function UserCenterNav() {
   const isNotificationsActive =
     pathname === NOTIFICATION_ENTRY.href || pathname.startsWith(NOTIFICATION_ENTRY.href + '/')
 
-  // 匹配当前激活的顶级领域
-  const activeDomain = DOMAINS.find((item) => {
-    if (pathname === item.href) return true
-    if (item.subItems?.some((sub) => pathname === sub.href || pathname.startsWith(sub.href + '/'))) return true
-    if (item.href !== '/me' && pathname.startsWith(item.href + '/')) return true
-    return false
-  })
+  // 匹配当前激活的顶级领域（A7：'/me' 子项只精确命中，见 lib/user-center-nav-match，
+  // 否则 /me/account、/me/history、/me/notifications 都会被错划进概览组）。
+  const activeDomain = findActiveDomain(DOMAINS, pathname)
 
   return (
     <div className="space-y-1.5">
@@ -113,7 +110,7 @@ export function UserCenterNav() {
         <div className="flex flex-1 items-center gap-1 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {DOMAINS.map((item) => {
             const isExact = pathname === item.href
-            const isSub = item.subItems?.some((sub) => pathname === sub.href || pathname.startsWith(sub.href + '/'))
+            const isSub = item.subItems?.some((sub) => isSubNavActive(sub.href, pathname))
             // C 档：概览域的子项（全部功能/我的成长）激活时，顶级胶囊也高亮。
             const active = item.href === '/me' ? isExact || isSub : isExact || isSub || pathname.startsWith(item.href + '/')
 

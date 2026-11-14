@@ -195,6 +195,11 @@ export default function NotificationsPage() {
     [settings, settingsBusy, identityReady.isAnonymous, toast],
   )
 
+  // A7：邮件通道未接通时开关禁用，视觉上也不得呈开启态。默认
+  // emailNotificationsEnabled=true，此前按储存值渲染 bg-primary + 钮右移，
+  // 禁用的开关看着像已开启。视觉开启只在通道接通且设置开启时成立。
+  const emailSwitchOn = EMAIL_CHANNEL_CONNECTED && settings.emailNotificationsEnabled
+
   return (
     <Container as="main" id="main-content" className="space-y-5 pb-8 pt-3 sm:space-y-6 sm:pb-10 sm:pt-4">
       <CenterPageHeader
@@ -255,19 +260,19 @@ export default function NotificationsPage() {
             <button
               type="button"
               role="switch"
-              aria-checked={settings.emailNotificationsEnabled}
+              aria-checked={emailSwitchOn}
               aria-label="邮件通知"
               disabled={settingsBusy || !settingsLoaded || !EMAIL_CHANNEL_CONNECTED}
               onClick={() => void toggleSetting('emailNotificationsEnabled', !settings.emailNotificationsEnabled)}
               className={cn(
                 'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-border-strong transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
-                settings.emailNotificationsEnabled ? 'bg-primary' : 'bg-muted',
+                emailSwitchOn ? 'bg-primary' : 'bg-muted',
               )}
             >
               <span
                 className={cn(
                   'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-1 ring-border transition duration-200 ease-in-out',
-                  settings.emailNotificationsEnabled ? 'translate-x-5' : 'translate-x-0',
+                  emailSwitchOn ? 'translate-x-5' : 'translate-x-0',
                 )}
               />
             </button>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useAlgorithmHud } from '../lib/algorithm-hud'
+import { useSpeculationThresholds } from '../lib/use-speculation-thresholds'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/registry/new-york/ui/tabs'
 
 const LAB_TABS = ['linucb', 'hyperbolic', 'graph', 'visual', 'webmcp', 'federated', 'speculation', 'synthesizer', 'mesh', 'health', 'intent', 'vault'] as const
@@ -50,6 +51,8 @@ import { MeshPanel } from './algorithm-lab/mesh-panel'
 export function AlgorithmLab() {
   const [activeTab, setActiveTab] = useState('linucb')
 const hud = useAlgorithmHud()
+  // 推测预渲染两档阈值：SpeculationPanel 与 TrajectoryLab 共享同一份 state（Wave B ①）。
+  const speculationThresholds = useSpeculationThresholds()
   useEffect(() => { setActiveTab((cur) => { const t = tabFromHash(); return t === cur ? cur : t }) }, [])
   useEffect(() => { const next = "#" + activeTab; if (window.location.hash !== next) window.history.replaceState(null, "", next) }, [activeTab])
   useEffect(() => { const sync = () => { setActiveTab((cur) => { const t = tabFromHash(); return t === cur ? cur : t }) }; window.addEventListener("hashchange", sync); return () => window.removeEventListener("hashchange", sync) }, [])
@@ -296,8 +299,8 @@ const hud = useAlgorithmHud()
 
         {/* ================= 10. 自适应推测性预渲染（W3C Speculation Rules） ================= */}
         <TabsContent value="speculation" forceMount className="mt-6">
-          <SpeculationPanel />
-        <TrajectoryLab />
+          <SpeculationPanel thresholds={speculationThresholds} />
+          <TrajectoryLab thresholds={speculationThresholds} />
         </TabsContent>
 
         {/* ================= 11. 动态 WebMCP 工具合成器与 SSRF 沙箱 ================= */}

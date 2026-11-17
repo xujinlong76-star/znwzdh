@@ -92,7 +92,9 @@ describe("algorithm-lab 拆分守卫", () => {
     expect(files.length).toBe(12);
     for (const f of files) {
       const body = readFileSync(resolve(PANEL_DIR, f), "utf8");
-      expect(body, f).toMatch(/export function \w+Panel\(\)/);
+      // Wave B ①：SpeculationPanel 改为接收共享 thresholds props（与 TrajectoryLab
+      // 同步），不再是无参导出；守卫只锁“每个面板文件都导出一个 Panel 函数”。
+      expect(body, f).toMatch(/export function \w+Panel\(/);
     }
   });
 
@@ -398,5 +400,49 @@ describe("算法实验室 W1-3: 金库 KDF 参数公开 + 派生耗时 + 篡改�
     expect(panel()).toContain("copyText");
     expect(panel()).toContain('from "@/lib/clipboard"');
     expect(panel()).not.toContain("navigator.clipboard");
+  });
+});
+describe("推测预渲染阈值同步（Wave B ①）", () => {
+  // 上方 SpeculationPanel 与下方 TrajectoryLab 沙箱曾各持一份本地 state
+  // （默认都是 0.82 / 0.45）：上方点 0.9，下方仍显示 0.82、规则代码不变，
+  // 沙箱标题还谎称“统一 0.82”。两档阈值只许活在共享 hook 里，由壳分发。
+  const shell = () => overlayRead("src/components/algorithm-lab.tsx");
+  const speculation = () =>
+    overlayRead("src/components/algorithm-lab/speculation-panel.tsx");
+  const trajectory = () =>
+    overlayRead("src/components/algorithm-lab/trajectory-lab.tsx");
+  const hook = () => overlayRead("src/lib/use-speculation-thresholds.ts");
+
+  it("两档阈值状态只活在共享 hook 里，壳一次调用、分发给两面板", () => {
+    expect(hook()).toContain("export function useSpeculationThresholds");
+    expect(hook()).toContain("useState(PRERENDER_CONFIDENCE_THRESHOLD)");
+    expect(hook()).toContain("useState(PREFETCH_CONFIDENCE_THRESHOLD)");
+    expect(shell()).toContain("useSpeculationThresholds()");
+    expect(shell()).toContain(
+      "<SpeculationPanel thresholds={speculationThresholds} />",
+    );
+    expect(shell()).toContain(
+      "<TrajectoryLab thresholds={speculationThresholds} />",
+    );
+  });
+
+  it("两面板不再各自持有阈值 state", () => {
+    expect(speculation()).not.toContain(
+      "useState<number>(PRERENDER_CONFIDENCE_THRESHOLD)",
+    );
+    expect(speculation()).not.toContain("useState<number>(0.45)");
+    expect(trajectory()).not.toContain(
+      "useState(PRERENDER_CONFIDENCE_THRESHOLD)",
+    );
+    expect(trajectory()).not.toContain(
+      "useState(PREFETCH_CONFIDENCE_THRESHOLD)",
+    );
+  });
+
+  it("沙箱标题不再谎称统一，改为显示当前值", () => {
+    expect(trajectory()).not.toContain("统一 0.82");
+    expect(trajectory()).toContain(
+      "预渲染阈值（当前 {prerenderThreshold.toFixed(2)}）",
+    );
   });
 });

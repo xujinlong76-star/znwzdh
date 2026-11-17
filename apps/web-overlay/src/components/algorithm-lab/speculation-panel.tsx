@@ -17,16 +17,22 @@ import {
   type SpeculationCandidate
 } from '@/lib/speculative-prerender'
 import {
-  PRERENDER_CONFIDENCE_THRESHOLD,
   SANDBOX_CANDIDATE_PATHS,
   toAbsoluteCandidates,
 } from '@/lib/trajectory-hit'
+import type { SpeculationThresholds } from '@/lib/use-speculation-thresholds'
 
 
-export function SpeculationPanel() {
+export function SpeculationPanel({ thresholds }: { thresholds: SpeculationThresholds }) {
   /* --- 模块 10：自适应推测性预渲染与 W3C 规则状态 --- */
-  const [specPrerenderThresh, setSpecPrerenderThresh] = useState<number>(PRERENDER_CONFIDENCE_THRESHOLD)
-  const [specPrefetchThresh, setSpecPrefetchThresh] = useState<number>(0.45)
+  // 两档阈值与下方 TrajectoryLab 沙箱共享（Wave B ①）：两处改同一份
+  // state，沙箱的“当前”显示、规则代码预览与候选分类才跟着变。
+  const {
+    prerenderThreshold: specPrerenderThresh,
+    setPrerenderThreshold: setSpecPrerenderThresh,
+    prefetchThreshold: specPrefetchThresh,
+    setPrefetchThreshold: setSpecPrefetchThresh,
+  } = thresholds
   const [specCandidates] = useState<SpeculationCandidate[]>([
     // 同源内部路由（路径形式；/logout、/admin 保留为安全拦截示例，永远进不了规则）。
     ...SANDBOX_CANDIDATE_PATHS.map((candidate) => ({
@@ -94,6 +100,7 @@ export function SpeculationPanel() {
                     {[0.75, 0.82, 0.9, 0.95].map((t) => (
                       <Button
                         key={t}
+                        data-testid={`speculation-threshold-${t}`}
                         size="sm"
                         variant={specPrerenderThresh === t ? 'default' : 'outline'}
                         onClick={() => setSpecPrerenderThresh(t)}
@@ -117,6 +124,7 @@ export function SpeculationPanel() {
                     {[0.35, 0.45, 0.55, 0.65].map((t) => (
                       <Button
                         key={t}
+                        data-testid={`speculation-prefetch-threshold-${t}`}
                         size="sm"
                         variant={specPrefetchThresh === t ? 'default' : 'outline'}
                         onClick={() => setSpecPrefetchThresh(t)}

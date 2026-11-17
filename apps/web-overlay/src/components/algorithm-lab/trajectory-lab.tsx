@@ -25,8 +25,6 @@ import {
   renderSpeculationRulesScript,
 } from '@/lib/speculative-prerender';
 import {
-  PREFETCH_CONFIDENCE_THRESHOLD,
-  PRERENDER_CONFIDENCE_THRESHOLD,
   SANDBOX_CANDIDATE_PATHS,
   SANDBOX_TARGET_PATHS,
   TRAJECTORY_HIT_LOG_KEY,
@@ -42,6 +40,7 @@ import {
   toAbsoluteCandidates,
 } from '@/lib/trajectory-hit';
 import type { RuleAction } from '@/lib/trajectory-hit';
+import type { SpeculationThresholds } from '@/lib/use-speculation-thresholds';
 
 type SamplePoint = { x: number; y: number; t: number };
 
@@ -184,7 +183,7 @@ function drawTrajectory(
   ctx.fill();
 }
 
-export default function TrajectoryLab() {
+export default function TrajectoryLab({ thresholds }: { thresholds: SpeculationThresholds }) {
   const sandboxRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const targetRefs = useRef(new Map<string, HTMLDivElement>());
@@ -200,8 +199,8 @@ export default function TrajectoryLab() {
   // 同源绝对地址只在挂载后拼 window.location.origin，避免水合不一致。
   const [origin, setOrigin] = useState('');
   const [isCoarse, setIsCoarse] = useState(false);
-  const [prerenderThreshold, setPrerenderThreshold] = useState(PRERENDER_CONFIDENCE_THRESHOLD);
-  const [prefetchThreshold, setPrefetchThreshold] = useState(PREFETCH_CONFIDENCE_THRESHOLD);
+  // 两档阈值与上方 SpeculationPanel 共享（Wave B ①）：两处改同一份 state。
+  const { prerenderThreshold, setPrerenderThreshold, prefetchThreshold, setPrefetchThreshold } = thresholds;
   const [live, setLive] = useState<LiveState>(IDLE_LIVE);
   const [latchedHit, setLatchedHit] = useState<LiveState | null>(null);
   const [hitLog, setHitLog] = useState<TrajectoryHitLogEntry[]>([]);
@@ -527,7 +526,7 @@ export default function TrajectoryLab() {
           置信度（实验室评分公式）：confidence = clamp(0.45 + 0.35·cosθ + 0.20·min(speed/1.0, 1), 0, 1)。
         </p>
         <div className="space-y-2">
-          <p className="text-xs font-medium">预渲染阈值（统一 0.82）</p>
+          <p className="text-xs font-medium">预渲染阈值（当前 {prerenderThreshold.toFixed(2)}）</p>
           <div className="flex flex-wrap gap-1">
             {[0.75, 0.82, 0.9, 0.95].map((value) => (
               <button

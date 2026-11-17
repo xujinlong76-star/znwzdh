@@ -11,7 +11,9 @@ const SECTIONS: Array<{ tab: string; anchor: string }> = [
   { tab: '庞加莱平替', anchor: '庞加莱双曲圆盘（Poincaré Disk）平替拓扑推导' },
   { tab: '文本熵巡检', anchor: 'Shannon 文本信息熵与防虚假 200 巡检引擎' },
   { tab: '0-RTT 推测', anchor: '0-RTT 推测意图预执行试验台' },
-  { tab: 'E2EE 金库', anchor: '本地优先零知识 E2EE 端到端加密金库' },
+  // 6920e4f1 已删“零知识”绝对词：渲染标题是“本地优先 E2EE 端到端加密金库”，
+  // 锚点须与渲染标题一致（此前旧锚点致冒烟用例在金库 tab 超时）。
+  { tab: 'E2EE 金库', anchor: '本地优先 E2EE 端到端加密金库' },
   { tab: '知识星图', anchor: '技术栈知识拓扑图谱与双向 Dijkstra 寻路' },
   { tab: '视觉指纹', anchor: '视觉指纹分析与 WCAG 2.1 色彩和谐度' },
   { tab: 'WebMCP', anchor: '浏览器端端侧 WebMCP JSON-RPC 2.0 通信总线' },
@@ -35,4 +37,31 @@ test('算法实验室：12 个实验区逐区渲染各自标志内容', async ({
   // 切回第一个，确认来回切换不丢状态/不崩
   await page.getByRole('tab', { name: /^LinUCB/ }).click();
   await expect(page.getByText(SECTIONS[0]!.anchor)).toBeVisible({ timeout: 15_000 });
+});
+test('推测预渲染阈值同步：上方改 0.9，下方沙箱同步跟随', async ({ page }) => {
+  await page.goto('/algorithms', { waitUntil: 'domcontentloaded' });
+  await awaitContentReady(page, page.getByText('前沿自适应算法与认知引擎全景测试台'));
+
+  await page.getByRole('tab', { name: /推测预渲染/ }).click();
+  await expect(page.getByText('W3C Speculation Rules 自适应推测预渲染编译器')).toBeVisible({ timeout: 15_000 });
+
+  // 默认 0.82 / 0.45；标题不再谎称“统一”
+  await expect(page.getByText('当前：预渲染 ≥ 0.82、预取 ≥ 0.45')).toBeVisible();
+  await expect(page.getByText('统一 0.82')).toHaveCount(0);
+
+  // 上方点 0.9 → 下方沙箱“当前”显示、按钮激活态、候选分类同步变化
+  await page.getByTestId('speculation-threshold-0.9').click();
+  await expect(page.getByText('当前：预渲染 ≥ 0.90')).toBeVisible();
+  await expect(page.getByTestId('trajectory-threshold-0.9')).toHaveAttribute('data-active', 'true');
+  // /admin（0.82）在 0.82 时够预渲染档，0.9 时只够预取档
+  await expect(page.getByTestId('trajectory-rule-note-admin')).toContainText('≥ 预取阈值 0.45');
+
+  // 预取阈值同理：上方点 0.65 → 下方同步，/collections（0.52）掉出预取
+  await page.getByTestId('speculation-prefetch-threshold-0.65').click();
+  await expect(page.getByText('预取 ≥ 0.65')).toBeVisible();
+  await expect(page.getByTestId('trajectory-rule-note-collections')).toContainText('< 预取阈值 0.65');
+
+  // 规则代码预览跟随：上方点 0.95，/algorithms（0.92）掉出 prerender，脚本不再含 prerender 块
+  await page.getByTestId('speculation-threshold-0.95').click();
+  await expect(page.getByTestId('trajectory-rules-script')).not.toContainText('"prerender"');
 });

@@ -23,6 +23,7 @@ import {
   type UserSettingsModel,
   type UserSettingsPatch,
 } from '@/lib/user-settings'
+import { clearManualThemeOverride } from '@/lib/theme-manual-override'
 
 export type MeSettingsState = 'loading' | 'ready' | 'anonymous' | 'error'
 
@@ -127,6 +128,11 @@ export function useMeSettings(): MeSettingsController {
       setSaveError(null)
       setLastFailedPatch(null)
       try {
+        // C1：改账号级偏好即废止本机手动覆盖——必须在写盘之前清除：
+        // 写盘会同步派发 navhub_settings_changed，晚了监听者会先读到旧标记、
+        // 把刚存的新偏好又压回去。保存失败时标记已被清除（下次会话按设置页
+        // 显示的旧偏好走，与界面口径一致）。
+        if ('themePreference' in patchValue) clearManualThemeOverride()
         if (state === 'ready') {
           const res = await fetch('/api/me/settings', {
             method: 'PATCH',

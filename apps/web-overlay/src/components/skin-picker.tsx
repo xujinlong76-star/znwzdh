@@ -182,7 +182,13 @@ export function SkinPicker({ className }: { className?: string }) {
         accent: payload.accent,
       })
       syncActive()
-      toast({ title: '皮肤已应用', description: `已启用「${name}」。` })
+      // C1：深色下主题只保存不注入（B12 守卫）——toast 不得谎称“已启用”，
+      // 如实说已保存、暂停、回浅色自动恢复。
+      if (isThemeSuspended()) {
+        toast({ title: '皮肤已保存', description: `「${name}」深色模式下暂停，回到浅色自动恢复。` })
+      } else {
+        toast({ title: '皮肤已应用', description: `已启用「${name}」。` })
+      }
       setOpen(false)
     } catch (err) {
       const message = `皮肤应用失败：${err instanceof Error ? err.message : String(err)}`
@@ -215,7 +221,12 @@ export function SkinPicker({ className }: { className?: string }) {
           <Palette className="h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-72">
+      {/*
+        C1：14 套皮肤在矮视口下会超出视口、overflow-hidden 又滚不动（390x844
+        实测前 9 项被翻到视口上方点不到，1280x800 实测尾部 4 套 + 市场链接被裁）：
+        用 Radix 的可用高度变量限高 + 菜单内滚动兜底，全部项都点得到。
+      */}
+      <DropdownMenuContent align="end" className="w-72 max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto">
         <DropdownMenuLabel className="text-xs text-muted-foreground">
           皮肤（成套主题，{themes.length > 0 ? `${themes.length} 套` : loaded ? '暂无皮肤' : '从插件市场读取'}）
         </DropdownMenuLabel>

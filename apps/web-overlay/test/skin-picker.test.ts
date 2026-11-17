@@ -370,3 +370,21 @@ describe("皮肤应用反馈：成功/失败都有 toast，触发器应用中禁
     expect(picker).toContain("isThemeIconUrl(theme.icon) ? '🎨' : (theme.icon ?? '🎨')");
   });
 });
+
+describe('C1：皮肤菜单在矮视口下可滚动、全部项点得到', () => {
+  it('菜单内容限高 + 内部滚动：14 套皮肤不靠视口高度吃饭', () => {
+    const picker = read('src/components/skin-picker.tsx')
+    // Radix 的可用高度变量：按触发器位置与视口算出菜单能占多高；overflow-y-auto 让超出的项在菜单内滚动
+    expect(picker).toContain('max-h-[var(--radix-dropdown-menu-content-available-height)]')
+    expect(picker).toContain('overflow-y-auto')
+  })
+
+  it('深色下点皮肤：toast 说已保存、不说已启用', () => {
+    const picker = read('src/components/skin-picker.tsx')
+    const chooseBody = braceBlock(picker, 'const choose = async (slug: string)')
+    expect(chooseBody).toContain("toast({ title: '皮肤已保存'")
+    expect(chooseBody).toContain('深色模式下暂停，回到浅色自动恢复')
+    expect(chooseBody).toContain('isThemeSuspended()')
+  })
+})
+

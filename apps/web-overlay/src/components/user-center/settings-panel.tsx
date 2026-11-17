@@ -481,7 +481,7 @@ export function SettingsPanel({ value, busy, idPrefix, onChange, onRestoreDefaul
             <option value="dark">始终深色</option>
           </SettingsSelect>
           <p className="text-[11px] leading-relaxed text-muted-foreground">
-            登录后在任何设备打开都会按这个偏好显示；本机工具栏的手动切换只影响当前设备。
+            登录后在任何设备打开都会按这个偏好显示；工具栏月亮是本机手动选择，点过之后一直生效，直到你在这里重新选择偏好。
           </p>
         </div>
         <div className="space-y-1.5">

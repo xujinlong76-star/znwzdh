@@ -5,8 +5,9 @@
  *
  * 两项偏好在这里生效（服务端为事实源，本机只是执行层）：
  *  - themePreference：登录后每个浏览器会话应用一次到 next-themes；
- *    之后工具栏手动切换只影响本机当前会话，不回写账号（设置页改动会经
- *    navhub_settings_changed 事件即时应用并保存到云端）。
+ *    但本机手动选择（工具栏月亮，见 lib/theme-manual-override）优先：
+ *    点过月亮之后，会话启动与设置变更都按手动值应用，直到用户在设置页
+ *    重新选择偏好（那时清除手动标记）。手动选择不回写账号。
  *  - hiddenHomeModules：写入 personal-home-modules 的本机键，首页据此
  *    在全站 features 之上叠加个人隐藏；设置页保存时同样即时刷新。
  *
@@ -18,6 +19,7 @@ import { useTheme } from 'next-themes'
 import { probeClientSession } from '@/lib/client-session'
 import { readLocalUserSettings } from '@/lib/user-settings'
 import { parseHiddenHomeModules, writeLocalHiddenHomeModules } from '@/lib/personal-home-modules'
+import { getManualThemeOverride, resolveSessionTheme } from '@/lib/theme-manual-override'
 
 export function UserPrefsSync() {
   const { setTheme } = useTheme()
@@ -27,7 +29,8 @@ export function UserPrefsSync() {
 
     const applyFromLocal = () => {
       const s = readLocalUserSettings()
-      if (s.themePreference) setTheme(s.themePreference)
+      const theme = resolveSessionTheme(s.themePreference ?? null, getManualThemeOverride())
+      if (theme) setTheme(theme)
       writeLocalHiddenHomeModules(parseHiddenHomeModules(s.hiddenHomeModules))
     }
     const onSettingsChanged = () => applyFromLocal()
@@ -53,12 +56,16 @@ export function UserPrefsSync() {
         }
         const settings = data.settings
         if (!settings) return
-        if (!alreadyApplied && settings.themePreference) {
-          setTheme(settings.themePreference)
-          try {
-            window.sessionStorage.setItem(appliedKey, '1')
-          } catch {
-            /* sessionStorage 不可用时退化为每次应用，不阻断 */
+        if (!alreadyApplied) {
+          // C1：手动覆盖优先于账号偏好（resolveSessionTheme）；无手动选择时才用账号值。
+          const theme = resolveSessionTheme(settings.themePreference ?? null, getManualThemeOverride())
+          if (theme) {
+            setTheme(theme)
+            try {
+              window.sessionStorage.setItem(appliedKey, '1')
+            } catch {
+              /* sessionStorage 不可用时退化为每次应用，不阻断 */
+            }
           }
         }
         // 模块掩码每次进站都以云端为准（它没有本机会话级的手动覆盖入口）

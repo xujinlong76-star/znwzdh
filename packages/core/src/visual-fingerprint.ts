@@ -186,31 +186,53 @@ export function analyzeVisualFingerprint(
     detectedMood = 'minimalist';
   }
 
-  // 计算和谐度得分
+  // 计算和谐度得分（连续计分，B4：旧阶梯式封顶——基础 75 + 对比度 ≥7 直接 +15
+  // + 色相跨度 <60° 再 +10，正好顶到 100 上限——让 5 个预设 4 个满分，
+  // 分数失去区分度。改成五项连续相加、最后四舍五入取整再钳制 [10,100]）。
   const recommendations: string[] = [];
-  let harmonyScore = 75;
+  // 基础分 70：五项理论满分 70 + 13.33（对比度渐近上限）+ 10（色相）+ 3（饱和层次）
+  // + 2（明度层次）≈ 98.3，刻意留出顶部分数，杜绝“默认满分”。
+  let harmonyScore = 70;
 
-  if (contrast >= 7.0) {
-    harmonyScore += 15;
-  } else if (contrast >= 4.5) {
-    harmonyScore += 10;
-  } else {
+  // 对比度项：< 4.5 扣 25（WCAG AA 不过，与旧版一致）；4.5–7 给 10（AA 档）；
+  // ≥ 7 后连续递增 10 + 5·(1 − 7/c)，边际递减、渐近 15（c = 21 时 ≈ 13.3）。
+  if (contrast < 4.5) {
     harmonyScore -= 25;
     recommendations.push(`文本对比度不足 (${contrast}:1)，未达到 WCAG AA 级标准 (4.5:1)`);
+  } else if (contrast < 7.0) {
+    harmonyScore += 10;
+  } else {
+    harmonyScore += 10 + 5 * (1 - 7 / contrast);
   }
 
-  // 色相分散度检测
+  // 色相与饱和/明度层次项：只对多色调色板计分（单色无从谈“和谐”，保持旧行为）。
   if (hsls.length >= 2) {
     const hues = hsls.map((h) => h.h).sort((a, b) => a - b);
     const maxHueDiff = hues[hues.length - 1]! - hues[0]!;
     if (maxHueDiff > 240) {
-      harmonyScore += 5; // 互补色张力
-    } else if (maxHueDiff < 60) {
-      harmonyScore += 10; // 相似色优雅
+      harmonyScore += 5; // 互补色张力（与旧版一致）
+    } else {
+      // 类似色和谐：峰值在跨度 30°（满分 10），过窄显单调、过宽显散乱，
+      // 每偏离 45° 扣 6 分，下限 0（旧版是 <60° 一刀切 +10，4 个预设因此同分）。
+      harmonyScore += Math.max(0, 10 - (6 * Math.abs(maxHueDiff - 30)) / 45);
     }
+
+    // 饱和度层次：饱和度标准差在 12 附近最佳（层次丰富又不杂乱），
+    // 过于均匀显平、过于离散显乱，每偏离 18 扣 3 分，下限 0。
+    const satMean = hsls.reduce((acc, c) => acc + c.s, 0) / hsls.length;
+    const satStd = Math.sqrt(
+      hsls.reduce((acc, c) => acc + (c.s - satMean) ** 2, 0) / hsls.length,
+    );
+    harmonyScore += Math.max(0, 3 * (1 - Math.abs(satStd - 12) / 18));
+
+    // 明度层次：明度极差在 25 附近最佳（有深浅层次），
+    // 全平（极差 ~0）显呆板、极端黑白（极差 100）显刺眼，每偏离 25 扣 2 分，下限 0。
+    const lums = hsls.map((h) => h.l);
+    const lumSpread = Math.max(...lums) - Math.min(...lums);
+    harmonyScore += Math.max(0, 2 * (1 - Math.abs(lumSpread - 25) / 25));
   }
 
-  harmonyScore = Math.max(10, Math.min(100, harmonyScore));
+  harmonyScore = Math.max(10, Math.min(100, Math.round(harmonyScore)));
 
   if (avgSat > 85 && avgLum > 85) {
     recommendations.push('高饱和高亮度并存可能造成视觉疲劳，建议引入柔和过渡灰');

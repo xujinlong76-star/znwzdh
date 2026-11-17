@@ -5,6 +5,9 @@
  * 任务发放幂等 / 赛季 SP 镜像与季中事件 / 新手链 D1 达 Lv2 / 回归包。
  * 时间全部用注入的 now 控制（本地时区构造），不依赖真实时钟。
  */
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
   assignDailySlots,
@@ -26,6 +29,7 @@ import {
   seasonCalendar,
   settleProfile,
   weeklyTaskStatus,
+  xpBreakdown,
   type GrowthProfile,
 } from '../src/lib/growth'
 
@@ -679,10 +683,12 @@ describe('收藏类进度：以当前收藏列表长度为下限（P0-③）', (
     expect(p.totalXp).toBe(0)
   })
 
-  it('rookieStatus：新手链 D5 按列表长度判定，3 个收藏即完成', () => {
+  it('rookieStatus：新手链 D5 按列表长度判定，3 个收藏即动作完成（C13：前面没做完时先不打勾）', () => {
     const p = emptyProfile(at(11, 13))
     const r = rookieStatus(p, at(11, 13), 3)
-    expect(r.tasks.find((t) => t.id === 'd5')?.done).toBe(true)
+    // C13 改规：D5 动作本身已达成，但 D1–D4 都没做，按顺序先不打勾（done 假、actionDone 真）
+    expect(r.tasks.find((t) => t.id === 'd5')?.actionDone).toBe(true)
+    expect(r.tasks.find((t) => t.id === 'd5')?.done).toBe(false)
   })
 
   it('不传列表长度时口径不变：0 事件仍为 0 / 5', () => {
@@ -691,3 +697,142 @@ describe('收藏类进度：以当前收藏列表长度为下限（P0-③）', (
     expect(b?.progressText).toBe('0 / 5 个站')
   })
 })
+
+describe('C13：经验构成明细与新手链顺序', () => {
+  // 按真实天记录字段造一天（字段表照 streakProfile 的字面量）
+  function dayRecord(xp: number, usage: number, task: number, season: number): GrowthProfile['days'][string] {
+    return {
+      xp,
+      seasonXp: season,
+      visitGranted: true,
+      usageXp: usage,
+      counts: {},
+      idleMinutes: 0,
+      sitesOpened: [],
+      categoriesVisited: [],
+      newCategories: [],
+      searchTerms: [],
+      pageVisits: [],
+      favRewarded: 0,
+      watchlistNew: 0,
+      customSiteAdded: 0,
+      dailySlots: null,
+      dailyGranted: [],
+      chestGranted: false,
+      seasonZoneVisit: false,
+      taskXp: task,
+    }
+  }
+
+  // 与 C13 复现种子一致的档案：建档 4 天前（chainDay 5），
+  // D1/D2/D4/D5 动作已做、D3（设首页/装应用）没做
+  function rookieProfile(): GrowthProfile {
+    const p = emptyProfile(at(11, 9))
+    p.createdAt = new Date(2026, 10, 5, 12).toISOString()
+    p.features = {
+      site_open: { count: 5, firstDate: '2026-11-05' },
+      brief_read: { count: 3, firstDate: '2026-11-05' },
+      favorite_add: { count: 3, firstDate: '2026-11-05' },
+      ai_find: { count: 2, firstDate: '2026-11-06' },
+      watchlist_progress: { count: 2, firstDate: '2026-11-06' },
+      category_visit: { count: 4, firstDate: '2026-11-06' },
+    }
+    p.categories = ['a', 'b']
+    return p
+  }
+
+  it('xpBreakdown：今日/总计四档按天记录实数拆分，固定档倒挤、四档恒等于总账', () => {
+    const p = emptyProfile(at(11, 9))
+    p.days[key(11, 8)] = dayRecord(80, 65, 15, 0)
+    p.days[key(11, 9)] = dayRecord(58, 40, 10, 0)
+    p.totalXp = 138
+    const bd = xpBreakdown(p, at(11, 9))
+    expect(bd.today).toEqual({ usage: 40, task: 10, season: 0, fixed: 8, total: 58 })
+    expect(bd.lifetime.usage).toBe(105)
+    expect(bd.lifetime.task).toBe(25)
+    expect(bd.lifetime.season).toBe(0)
+    expect(bd.lifetime.fixed).toBe(8)
+    expect(bd.lifetime.total).toBe(138)
+    expect(bd.lifetime.legacy).toBe(0)
+    expect(bd.lifetime.usage + bd.lifetime.task + bd.lifetime.season + bd.lifetime.fixed + bd.lifetime.legacy).toBe(bd.lifetime.total)
+  })
+
+  it('xpBreakdown：脏数据（使用类大于当日总账）时固定档钳到 0，不出负数', () => {
+    const p = emptyProfile(at(11, 9))
+    p.days[key(11, 9)] = dayRecord(10, 20, 0, 0)
+    p.totalXp = 10
+    const bd = xpBreakdown(p, at(11, 9))
+    expect(bd.today.fixed).toBe(0)
+    expect(bd.today.total).toBe(10)
+  })
+
+  it('xpBreakdown：天记录之外的差额单独记 legacy，四档 + legacy 恒等于总经验', () => {
+    const p = emptyProfile(at(11, 9))
+    p.days[key(11, 8)] = dayRecord(80, 65, 15, 0)
+    p.days[key(11, 9)] = dayRecord(58, 40, 10, 0)
+    p.totalXp = 200
+    const bd = xpBreakdown(p, at(11, 9))
+    expect(bd.lifetime.legacy).toBe(62)
+    expect(bd.lifetime.usage + bd.lifetime.task + bd.lifetime.season + bd.lifetime.fixed + bd.lifetime.legacy).toBe(200)
+  })
+
+  it('xpBreakdown：真实入账路径（到访 +5 使用类、设首页 +100 固定）四档与总账一致', () => {
+    const { profile: p1 } = recordDailyVisit(emptyProfile(at(11, 9)), at(11, 9))
+    const { profile: p2 } = claimHomepageReward(p1, at(11, 9))
+    const bd = xpBreakdown(p2, at(11, 9))
+    expect(bd.today.usage).toBe(5)
+    expect(bd.today.fixed).toBe(100)
+    expect(bd.today.total).toBe(105)
+    expect(bd.today.total).toBe(p2.totalXp)
+    expect(bd.today.usage + bd.today.task + bd.today.season + bd.today.fixed).toBe(bd.today.total)
+    expect(bd.lifetime.total).toBe(p2.totalXp)
+    expect(bd.lifetime.legacy).toBe(0)
+  })
+
+  it('新手链按顺序打勾：D4/D5 动作已做、D3 没做时不打勾，但 actionDone 如实为真', () => {
+    const r = rookieStatus(rookieProfile(), at(11, 9), 3)
+    expect(r.tasks.find((t) => t.id === 'd1')?.done).toBe(true)
+    expect(r.tasks.find((t) => t.id === 'd2')?.done).toBe(true)
+    expect(r.tasks.find((t) => t.id === 'd3')?.done).toBe(false)
+    expect(r.tasks.find((t) => t.id === 'd3')?.actionDone).toBe(false)
+    expect(r.tasks.find((t) => t.id === 'd4')?.actionDone).toBe(true)
+    expect(r.tasks.find((t) => t.id === 'd4')?.done).toBe(false)
+    expect(r.tasks.find((t) => t.id === 'd5')?.actionDone).toBe(true)
+    expect(r.tasks.find((t) => t.id === 'd5')?.done).toBe(false)
+  })
+
+  it('新手链：前面补完后，后面动作已做的天自动打勾', () => {
+    const p = rookieProfile()
+    p.homepageClaimedAt = at(11, 9).toISOString()
+    const r = rookieStatus(p, at(11, 9), 3)
+    expect(r.tasks.find((t) => t.id === 'd3')?.done).toBe(true)
+    expect(r.tasks.find((t) => t.id === 'd4')?.done).toBe(true)
+    expect(r.tasks.find((t) => t.id === 'd5')?.done).toBe(true)
+  })
+
+  it('新手链：D1 没做时，后面全都不打勾（哪怕动作已做）', () => {
+    const r = rookieStatus(emptyProfile(at(11, 13)), at(11, 13), 3)
+    expect(r.tasks.find((t) => t.id === 'd5')?.actionDone).toBe(true)
+    expect(r.tasks.every((t) => t.done === false)).toBe(true)
+  })
+})
+
+describe('C13 接线守卫（源码扫描）', () => {
+  const HERE = dirname(fileURLToPath(import.meta.url))
+  const readSrc = (rel: string) => readFileSync(resolve(HERE, '..', rel), 'utf8')
+
+  it('成长面板渲染经验构成（调用 xpBreakdown、含「总计构成」「今日构成」文案）', () => {
+    const src = readSrc('src/components/user-center/growth-panel.tsx')
+    expect(src).toContain('xpBreakdown(')
+    expect(src).toContain('总计构成')
+    expect(src).toContain('今日构成')
+  })
+
+  it('新手链渲染等候态（读 actionDone、含「等第」「按顺序完成」文案）', () => {
+    const src = readSrc('src/components/growth/growth-tasks.tsx')
+    expect(src).toContain('actionDone')
+    expect(src).toContain('等第')
+    expect(src).toContain('按顺序完成')
+  })
+})
+

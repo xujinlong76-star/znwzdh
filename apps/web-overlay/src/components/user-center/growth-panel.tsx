@@ -42,6 +42,7 @@ import {
   currentStreak,
   deriveBadges,
   dismissNoticeAction,
+  growthDayKey,
   identityMultiplier,
   levelProgress,
   levelTier,
@@ -51,6 +52,7 @@ import {
   streakBonus,
   todayIdleMinutes,
   todayXp,
+  xpBreakdown,
   type GrowthFeature,
   type GrowthProfile,
 } from '@/lib/growth'
@@ -107,6 +109,11 @@ export function GrowthPanel() {
   const tier = levelTier(lp.level)
   const TierIcon = TIER_ICONS[tier.kind]
   const mult = currentMultiplier(profile)
+  const bd = xpBreakdown(profile)
+  const todayCounts = Object.entries(profile.days[growthDayKey(new Date())]?.counts ?? {})
+    .filter(([, c]) => (c ?? 0) > 0)
+    .map(([id, c]) => ({ title: FEATURE_META[id as GrowthFeature]?.title ?? id, count: c ?? 0 }))
+    .sort((a, b) => b.count - a.count)
   const earnbackHoursLeft = profile.earnBack
     ? Math.max(0, Math.round((new Date(profile.earnBack.deadline).getTime() - Date.now()) / 3600000))
     : 0
@@ -137,12 +144,24 @@ export function GrowthPanel() {
                   <Zap className="h-3.5 w-3.5" aria-hidden /> 当前倍率 ×{mult.toFixed(1)}
                 </span>
               </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                总计构成：使用 +{bd.lifetime.usage} · 任务 +{bd.lifetime.task} · 赛季 +{bd.lifetime.season} · 固定奖励 +{bd.lifetime.fixed}
+                {bd.lifetime.legacy > 0 && ` · 旧档 +${bd.lifetime.legacy}`}
+              </p>
             </div>
           </div>
           <div className="text-right text-sm">
             <p>
               今日 <span className="font-semibold text-primary">+{todayXp(profile)}</span> 经验
             </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              今日构成：使用 +{bd.today.usage} · 任务 +{bd.today.task} · 赛季 +{bd.today.season} · 固定奖励 +{bd.today.fixed}
+            </p>
+            {todayCounts.length > 0 && (
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                今日动作：{todayCounts.map((c) => `${c.title} ×${c.count}`).join(' · ')}
+              </p>
+            )}
             {profile.earnBack ? (
               <p className="mt-0.5 font-medium text-amber-700 dark:text-amber-400">
                 连胜抢救中：{profile.earnBack.brokenStreak} 天的连胜还剩约 {earnbackHoursLeft} 小时接回

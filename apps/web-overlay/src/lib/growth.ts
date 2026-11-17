@@ -1132,6 +1132,61 @@ export function todayXp(profile: GrowthProfile, now: Date = new Date()): number 
   return profile.days[growthDayKey(now)]?.xp ?? 0
 }
 
+export interface XpBucket {
+  /** 使用类（吃倍率、计入每日 300 上限） */
+  usage: number
+  /** 任务类（日/周/赛季任务、宝箱等，不吃倍率） */
+  task: number
+  /** 赛季类（赛季等级小奖、漫游、季中里程碑） */
+  season: number
+  /** 固定奖励（设首页/装应用等一次性奖励：不进前三档） */
+  fixed: number
+  /** 当日/累计总入账 */
+  total: number
+}
+
+export interface XpBreakdown {
+  today: XpBucket
+  /** 总计：四档按天记录汇总；legacy 是天记录之外的差额（见 xpBreakdown 注释） */
+  lifetime: XpBucket & { legacy: number }
+}
+
+function xpBucketOfDay(d: GrowthDay): XpBucket {
+  // 固定档是倒挤的：总账 - 已拆分三档；脏数据时钳到 0，不出负数。
+  const fixed = Math.max(0, d.xp - d.usageXp - d.taskXp - d.seasonXp)
+  return { usage: d.usageXp, task: d.taskXp, season: d.seasonXp, fixed, total: d.xp }
+}
+
+/**
+ * 经验构成明细（C13）：按天记录里真实存着的四档拆分汇总——使用类 / 任务类 /
+ * 赛季类 / 固定奖励。今日取当日天记录；总计按全部天记录汇总，total 取档案
+ * 总经验（权威数）。天记录之外的差额（旧档案迁移时天记录不全、或时钟异常
+ * 被钳制的日子）单独记 legacy 一档，四档 + legacy 恒等于 total，绝不编数。
+ */
+export function xpBreakdown(profile: GrowthProfile, now: Date = new Date()): XpBreakdown {
+  const today = xpBucketOfDay(profile.days[growthDayKey(now)] ?? emptyDay())
+  const zero: XpBucket & { legacy: number } = { usage: 0, task: 0, season: 0, fixed: 0, total: 0, legacy: 0 }
+  const summed = Object.values(profile.days)
+    .map(xpBucketOfDay)
+    .reduce(
+      (acc, b) => ({
+        usage: acc.usage + b.usage,
+        task: acc.task + b.task,
+        season: acc.season + b.season,
+        fixed: acc.fixed + b.fixed,
+        total: acc.total + b.total,
+        legacy: 0,
+      }),
+      zero,
+    )
+  const lifetime: XpBucket & { legacy: number } = {
+    ...summed,
+    total: profile.totalXp,
+    legacy: Math.max(0, profile.totalXp - summed.total),
+  }
+  return { today, lifetime }
+}
+
 export function todayUsageXp(profile: GrowthProfile, now: Date = new Date()): number {
   return profile.days[growthDayKey(now)]?.usageXp ?? 0
 }
@@ -2089,6 +2144,12 @@ export interface RookieTaskStatus {
   id: string
   title: string
   done: boolean
+  /**
+   * 该天动作本身是否已达成（C13：done 还要求前面几天都已完成——
+   * 动作已做但前面没做完时 actionDone=true、done=false，UI 如实说明在等哪一天，
+   * 而不是把后面的天先打勾）。
+   */
+  actionDone: boolean
 }
 
 export function rookieStatus(profile: GrowthProfile, now: Date = new Date(), favoritesCount?: number): {
@@ -2105,15 +2166,24 @@ export function rookieStatus(profile: GrowthProfile, now: Date = new Date(), fav
   const effectiveFav = effectiveFavoritesCount(profile, favoritesCount)
   const anyWeekly = Object.values(profile.weeks).some((w) => w.granted.length > 0)
   const anyChest = Object.values(profile.days).some((d) => d.chestGranted)
-  const tasks: RookieTaskStatus[] = [
-    { day: 1, id: 'd1', title: '打开 1 个站、读 1 期简报、收藏 1 个站', done: f('site_open') >= 1 && f('brief_read') >= 1 && f('favorite_add') >= 1 },
-    { day: 2, id: 'd2', title: '用一次 AI 找站', done: f('ai_find') >= 1 },
-    { day: 3, id: 'd3', title: '把小站设为首页，或装为应用', done: !!profile.homepageClaimedAt || !!profile.pwaInstalledAt },
-    { day: 4, id: 'd4', title: '把 1 部剧加入追剧清单，或逛 2 个分类', done: lifetimeWatchlistNew >= 1 || profile.categories.length >= 2 },
-    { day: 5, id: 'd5', title: '收藏到 3 个站，或推进 2 次追剧进度', done: effectiveFav >= 3 || f('watchlist_progress') >= 2 },
-    { day: 6, id: 'd6', title: '看一眼自己的成长档案', done: profile.rookiePanelSeen },
-    { day: 7, id: 'd7', title: '完成 1 个每周任务，并打开 1 次全清宝箱', done: anyWeekly && anyChest },
+  // C13：新手链按顺序打勾——每项先算「动作本身做没做」，再按天顺序收紧：
+  // 只有前面几天都已完成，这一天才算完成。否则第 4、5 天的动作明明
+  // 做过了、第 3 天还没做，页面上却先打勾，看起来顺序就是错的。
+  const raw: Omit<RookieTaskStatus, 'done'>[] = [
+    { day: 1, id: 'd1', title: '打开 1 个站、读 1 期简报、收藏 1 个站', actionDone: f('site_open') >= 1 && f('brief_read') >= 1 && f('favorite_add') >= 1 },
+    { day: 2, id: 'd2', title: '用一次 AI 找站', actionDone: f('ai_find') >= 1 },
+    { day: 3, id: 'd3', title: '把小站设为首页，或装为应用', actionDone: !!profile.homepageClaimedAt || !!profile.pwaInstalledAt },
+    { day: 4, id: 'd4', title: '把 1 部剧加入追剧清单，或逛 2 个分类', actionDone: lifetimeWatchlistNew >= 1 || profile.categories.length >= 2 },
+    { day: 5, id: 'd5', title: '收藏到 3 个站，或推进 2 次追剧进度', actionDone: effectiveFav >= 3 || f('watchlist_progress') >= 2 },
+    { day: 6, id: 'd6', title: '看一眼自己的成长档案', actionDone: profile.rookiePanelSeen },
+    { day: 7, id: 'd7', title: '完成 1 个每周任务，并打开 1 次全清宝箱', actionDone: anyWeekly && anyChest },
   ]
+  let prevDone = true
+  const tasks: RookieTaskStatus[] = raw.map((t) => {
+    const done = prevDone && t.actionDone
+    prevDone = done
+    return { ...t, done }
+  })
   return { active: age >= 0 && age < 7, chainDay, tasks }
 }
 

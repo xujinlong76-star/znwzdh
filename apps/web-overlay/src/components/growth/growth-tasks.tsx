@@ -9,7 +9,7 @@
  */
 
 import { useState } from 'react'
-import { CheckCircle2, Circle, Gift, ListChecks, RotateCcw, Sprout } from 'lucide-react'
+import { CheckCircle2, Circle, Clock, Gift, ListChecks, RotateCcw, Sprout } from 'lucide-react'
 import {
   dailyTaskStatus,
   openDailyChestAction,
@@ -123,30 +123,43 @@ export function GrowthTasks({ profile, favoritesCount }: { profile: GrowthProfil
             <Sprout className="h-4 w-4 text-primary" aria-hidden /> 新手一周：第 {rookie.chainDay} 天
           </h3>
           <ul className="mt-2 space-y-1.5">
-            {rookie.tasks.map((t) => (
-              <li
-                key={t.id}
-                className={cn(
-                  'flex items-center gap-2.5 rounded-lg border px-3 py-2 text-sm',
-                  t.done
-                    ? 'border-primary/30 bg-primary/5'
-                    : t.day === rookie.chainDay
-                      ? 'border-primary/50'
-                      : 'border-border/60 opacity-70',
-                )}
-              >
-                {t.done ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-green-500" aria-hidden />
-                ) : (
-                  <Circle className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-                )}
-                <span className="shrink-0 text-xs text-muted-foreground">第 {t.day} 天</span>
-                <span>{t.title}</span>
-                {t.day === rookie.chainDay && !t.done && <span className="ml-auto shrink-0 text-xs font-medium text-primary">今天</span>}
-              </li>
-            ))}
+            {rookie.tasks.map((t) => {
+              // C13：动作已做、但前面有天没完成时不打勾——先做的动作不白做，
+              // 只是要等前面的天完成才算这一步完成；blocker 就是第一天没做完的天。
+              const blocker = !t.done && t.actionDone ? rookie.tasks.find((x) => !x.actionDone)?.day : undefined
+              return (
+                <li
+                  key={t.id}
+                  className={cn(
+                    'flex items-center gap-2.5 rounded-lg border px-3 py-2 text-sm',
+                    t.done
+                      ? 'border-primary/30 bg-primary/5'
+                      : blocker !== undefined
+                        ? 'border-amber-500/30 bg-amber-500/5'
+                        : t.day === rookie.chainDay
+                          ? 'border-primary/50'
+                          : 'border-border/60 opacity-70',
+                  )}
+                >
+                  {t.done ? (
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-green-500" aria-hidden />
+                  ) : blocker !== undefined ? (
+                    <Clock className="h-4 w-4 shrink-0 text-amber-500" aria-hidden />
+                  ) : (
+                    <Circle className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                  )}
+                  <span className="shrink-0 text-xs text-muted-foreground">第 {t.day} 天</span>
+                  <span>{t.title}</span>
+                  {blocker !== undefined ? (
+                    <span className="ml-auto shrink-0 text-xs text-muted-foreground">已做过，等第 {blocker} 天完成就打勾</span>
+                  ) : (
+                    t.day === rookie.chainDay && !t.done && <span className="ml-auto shrink-0 text-xs font-medium text-primary">今天</span>
+                  )}
+                </li>
+              )
+            })}
           </ul>
-          <p className="mt-1.5 text-xs text-muted-foreground">不用赶进度，晚几天做完也一样——这里只是告诉你这个站都能干什么。</p>
+          <p className="mt-1.5 text-xs text-muted-foreground">新手链按顺序完成：前面的没做完，后面的即使做过了也要等一等才算打勾。不用赶进度，晚几天做完也一样——这里只是告诉你这个站都能干什么。</p>
         </>
       )}
 

@@ -120,7 +120,7 @@ export function TagResultsBoard({
               </h1>
               <p className="text-xs sm:text-sm text-muted-foreground mt-1.5 leading-relaxed">
                 {tagDescription ??
-                  `基于中枢多通道检索与向量图谱，为您汇总所有归属于「${slug}」分类的优质技术资产与工具。`}
+                  `「${slug}」标签下的站点列表，按收录顺序排列，可进入详情查看简介、分类与标签。`}
               </p>
             </div>
           </div>
@@ -158,7 +158,7 @@ export function TagResultsBoard({
           <div className="min-w-0">
             <span className="font-semibold text-foreground block text-sm">想看「#{slug}」相关的实战视频教程？</span>
             <span className="text-muted-foreground text-xs block truncate">
-              本站视频中心收录 6,000+ 部开发者视频、课程讲解与项目实操
+              在视频中心按「#${slug}」检索相关视频
             </span>
           </div>
         </div>

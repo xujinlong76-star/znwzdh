@@ -74,6 +74,21 @@ describe("标签段 metadata 归属（Next title.template 截断修复的结构�
     expect(src).toContain("tagDescription");
     expect(src).toMatch(/\{tagDescription\s*\?\?/);
   });
+  it("Wave C-3：无描述标签的 hero 兜底文案按标签内容走（不再写“优质技术资产与工具”）", () => {
+    const src = overlayFile("src/components/tag-results-board.tsx");
+    // 兜底必须是标签驱动的文案：与 /tags/[slug]/page.tsx 的 metadata 兜底同款，
+    // 不能是写死的技术资产口径（短剧等非技术标签会跟着遭殃）。
+    expect(src).not.toContain("优质技术资产");
+    expect(src).toContain("标签下的站点列表，按收录顺序排列");
+  });
+
+  it("Wave C-3：视频横幅不写“6,000+ 部开发者视频”（按标签检索，不编数字）", () => {
+    const src = overlayFile("src/components/tag-results-board.tsx");
+    // 视频库总量是开发课程，与当前标签无关；横幅副行只能写按标签检索。
+    expect(src).not.toContain("6,000+");
+    expect(src).not.toContain("开发者视频");
+    expect(src).toContain("按「#${slug}」检索相关视频");
+  });
 
   it("B-8 薄标签：存活站点数 < MIN_SITES_FOR_TAG_INDEX 时 robots noindex,follow", () => {
     const src = overlayFile("src/app/tags/[slug]/page.tsx");

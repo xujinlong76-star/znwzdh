@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import type { HubSite } from '@/lib/navhub-api'
+import { useLocalSearchRecorder } from '@/lib/local-search-record'
 import { safeHref } from '@/lib/safe-url'
 import {
   SITES_DIRECTORY_SORT_LABELS,
@@ -112,6 +113,8 @@ export function SitesDirectoryFilterableGrid({
   )
 
   const displayedSites = catalogActive ? catalogPager.items : pageFilteredSites
+  // A8 走查：目录页即时筛选的查询也要进搜索历史（计数取当前展示的匹配数）
+  useLocalSearchRecorder(filterQuery, displayedSites.length)
   const selectedCategoryTitle =
     categoryOptions.find((c) => c.id === categoryId)?.title ?? null
 

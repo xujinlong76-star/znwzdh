@@ -173,6 +173,33 @@ export async function readOfflineVisits(limit = OFFLINE_RECENT_LIMIT): Promise<R
 }
 
 /**
+ * 本机足迹 → 访问历史条目（A8 走查）。
+ *
+ * 形状与 `HubVisitItem`（navhub-api.ts）同构：id/siteId/at/site 四字段，
+ * description 恒为 null（本机快照只存导航最小字段，没有简介）。
+ * 这里不用 `import type { HubVisitItem }`：navhub-api 反向 import 本文件，
+ * 类型导入虽会被擦除，但结构相同的本地类型更直白、也不怕循环。
+ *
+ * id 取列表下标：本机快照本就是去重后的站点集合，渲染时只作 React key，
+ * 不参与任何服务端操作（删除/清空走云端接口，兜底态下隐藏）。
+ */
+export interface OfflineVisitHistoryItem {
+  id: number
+  siteId: string
+  at: number
+  site: { id: string; title: string; url: string; description: null }
+}
+
+export function mapOfflineVisitsToHistoryItems(visits: RecentVisit[]): OfflineVisitHistoryItem[] {
+  return visits.map((v, i) => ({
+    id: i,
+    siteId: v.id,
+    at: v.visitedAt,
+    site: { id: v.id, title: v.title, url: v.href, description: null },
+  }))
+}
+
+/**
  * 清空本机端侧数据：快照 + 待上报出箱一起清。
  *
  * 为什么要一起清（run100）：这条函数是用户「忘记我的访问记录」与 /me/data 删除动作

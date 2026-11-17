@@ -18,6 +18,7 @@ import { copyText } from '@/lib/clipboard'
 import { CenterPageHeader } from '@/components/user-center/center-page-header'
 import { SectionState } from '@/components/user-center/section-state'
 import { fetchVisitsPage, clearProfileSignals, type HubVisitItem } from '@/lib/navhub-api'
+import { OFFLINE_RECENT_LIMIT, mapOfflineVisitsToHistoryItems, readOfflineVisits } from '@/lib/offline-recent'
 import { safeHref } from '@/lib/safe-url'
 import {
   batchCleanZeroResultSearchHistory,
@@ -98,6 +99,8 @@ export default function SearchHistoryPage() {
   const [confirmClearVisits, setConfirmClearVisits] = useState(false)
   /** 非空 = 当前展示的是离线快照（时间戳用于如实标注） */
   const [offlineSnapshotAt, setOfflineSnapshotAt] = useState<number | null>(null)
+  /** 非空 = 访问 tab 当前展示的是本机足迹快照（A8 走查），而非云端访问记录 */
+  const [offlineVisitsAt, setOfflineVisitsAt] = useState<number | null>(null)
 
   const load = useCallback(async (id: string) => {
     setIdentity(id)
@@ -235,11 +238,29 @@ export default function SearchHistoryPage() {
     })
     setVisitBusy(false)
     if (degraded || page === null) {
-      // 降级 ≠ 空：首次加载失败落 error（带重试），加载更多失败保持原列表
-      if (offset === 0) setVisitState('error')
-      else setVisitHasMore(true)
+      // 降级 ≠ 空：加载更多失败保持原列表；首次加载失败先试本机足迹兜底
+      // （A8 走查）：云端取不到时不只剩一行「云端暂时不可用」——首页「足迹」
+      // 就是同一批本机离线访问（readOfflineVisits），这里展示它并如实标注
+      // 口径（去重后的站点数，与首页一致；不是云端逐条点击数）。本机也没有
+      // 才落 error 态。
+      if (offset !== 0) {
+        setVisitHasMore(true)
+        return
+      }
+      const offline = await readOfflineVisits(OFFLINE_RECENT_LIMIT)
+      if (offline.length > 0) {
+        setVisits(mapOfflineVisitsToHistoryItems(offline))
+        setVisitTotal(offline.length)
+        setVisitHasMore(false)
+        setVisitNextOffset(0)
+        setOfflineVisitsAt(Date.now())
+        setVisitState('ready')
+      } else {
+        setVisitState('error')
+      }
       return
     }
+    setOfflineVisitsAt(null)
     setVisits((prev) => (offset === 0 ? page.items : [...prev, ...page.items]))
     setVisitTotal(page.total)
     setVisitHasMore(page.hasMore)
@@ -382,11 +403,20 @@ export default function SearchHistoryPage() {
 
           {visitState === 'ready' && (
             <>
+              {offlineVisitsAt && (
+                <p role="status" className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2 text-[11px] leading-relaxed text-amber-800 dark:text-amber-200">
+                  云端暂时取不到，正在展示本机足迹快照（截至 {new Date(offlineVisitsAt).toLocaleString('zh-CN', { hour12: false })}）。这是去重后的站点足迹，与首页「足迹」同一口径；联网后重试可获取云端访问记录。
+                </p>
+              )}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[11px] text-muted-foreground">
-                  共 {visitTotal} 条站点访问记录（用于画像与「最近访问」，不含搜索词）。
+                  {offlineVisitsAt
+                    ? `共 ${visitTotal} 个站点足迹（本机快照，去重后；与首页「足迹」同一口径）。`
+                    : `共 ${visitTotal} 条站点访问记录（用于画像与「最近访问」，不含搜索词）。`}
                 </p>
-                {visits.length > 0 && (
+                {/* 兜底态下不提供「清空访问记录」：它清的是云端记录，云端正不可用；
+                    本机足迹的清理在「数据与安全」页的本机数据管理里。 */}
+                {visits.length > 0 && !offlineVisitsAt && (
                   <Button
                     variant={confirmClearVisits ? 'destructive' : 'outline'}
                     size="sm"

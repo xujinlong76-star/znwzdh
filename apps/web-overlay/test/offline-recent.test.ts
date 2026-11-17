@@ -12,6 +12,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   CLICK_OUTBOX_LIMIT,
   clearOfflineVisits,
+  mapOfflineVisitsToHistoryItems,
   mergeOutbox,
   mergeRecentVisit,
   readClickOutbox,
@@ -155,5 +156,27 @@ describe("clearOfflineVisits 的端侧全清", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("mapOfflineVisitsToHistoryItems（A8 走查：访问历史云端兜底）", () => {
+  it("字段一一映射：标题/链接/时间原样，简介恒为 null", () => {
+    const items = mapOfflineVisitsToHistoryItems([visit("a", 100), visit("b", 50)]);
+    expect(items).toEqual([
+      { id: 0, siteId: "a", at: 100, site: { id: "a", title: "站点 a", url: "https://example.com/a", description: null } },
+      { id: 1, siteId: "b", at: 50, site: { id: "b", title: "站点 b", url: "https://example.com/b", description: null } },
+    ]);
+  });
+
+  it("空列表映射为空，不改输入", () => {
+    const input: RecentVisit[] = [];
+    expect(mapOfflineVisitsToHistoryItems(input)).toEqual([]);
+    expect(input).toEqual([]);
+  });
+
+  it("顺序原样保留（调用方已按新→旧排好），id 只作渲染 key", () => {
+    const items = mapOfflineVisitsToHistoryItems([visit("x", 9), visit("y", 8), visit("z", 7)]);
+    expect(items.map((i) => i.siteId)).toEqual(["x", "y", "z"]);
+    expect(items.map((i) => i.id)).toEqual([0, 1, 2]);
   });
 });

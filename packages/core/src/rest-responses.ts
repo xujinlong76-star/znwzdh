@@ -946,6 +946,13 @@ export const SearchHistoryBatchDeleteResponse = z.looseObject({
   removed: z.number().int(),
 });
 
+/** POST /api/search-history：只记一条搜索历史（页内筛选），不跑检索、不写 search 事件 */
+export const SearchHistoryRecordResponse = z.looseObject({
+  ok: z.literal(true),
+  /** false = 开关关了所以没记（调用方 fire-and-forget，不报错） */
+  recorded: z.boolean(),
+});
+
 /** POST /api/users/sync：OAuth upsert 后回传的账号行（不含任何令牌） */
 export const OauthUserSyncResponse = z.looseObject({
   id: z.string(),
@@ -2039,6 +2046,10 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   },
   "DELETE /api/search-history/{id}": { schema: OkResponse, name: "OkResponse" },
   "DELETE /api/search-history": { schema: OkResponse, name: "OkResponse" },
+  "POST /api/search-history": {
+    schema: SearchHistoryRecordResponse,
+    name: "SearchHistoryRecordResponse",
+  },
   "POST /api/search-history/batch-delete": {
     schema: SearchHistoryBatchDeleteResponse,
     name: "SearchHistoryBatchDeleteResponse",

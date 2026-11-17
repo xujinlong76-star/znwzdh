@@ -3,9 +3,11 @@
  *
  * 三类断言，方向各不相同：
  *
- *  A. 重复请求 / 条件请求（If-None-Match）**必须仍然各计一次搜索**。
+ *  A. 重复请求 / 条件请求（If-None-Match）**埋点必须仍然各计一次搜索**。
  *     响应缓存钩子挂在 onSend（apps/api/src/server.ts:319-344），而 onSend 是处理器
- *     跑完之后的最后一站 ⇒ 即使回 304 也只是不发 body，事件与历史照常写。
+ *     跑完之后的最后一站 ⇒ 即使回 304 也只是不发 body，事件照常写。
+ *     个人历史则不同：A8 走查去重要求同一查询 5 分钟内只刷新已有行，不新增行
+ *     （recordSearch 的去重分支）——重复请求的历史行数不再 +1，换一个查询仍会 +1。
  *     run49 收尾时把「304 命中即少计、热榜分母偏低」当成新 gap 记进账本；本用例即那笔取证，
  *     结论是该 gap 不成立并已回写证伪 —— 而且当前实现根本走不到 304：响应嵌了
  *     tookMs / channelTimings，同一查询两次字节不同（探针实测 lenA=2032 / lenB=2032 而 etag 不同），
@@ -99,7 +101,7 @@ afterAll(async () => {
 });
 
 describe("GET /api/search 的条件请求与 HEAD 探活", () => {
-  it("A. 重复请求与带 If-None-Match 的请求各计一次：缓存钩子在处理器之后，不吞埋点", async () => {
+  it("A. 重复请求与带 If-None-Match 的请求各计一次埋点、历史同查询去重：缓存钩子在处理器之后，不吞埋点", async () => {
     const q = "条件请求探针词";
     const url = searchUrl(q);
     const first = await app.inject({ method: "GET", url, headers: signed() });
@@ -115,8 +117,15 @@ describe("GET /api/search 的条件请求与 HEAD 探活", () => {
     // 304 与 200 都必须已经记过这一次（onSend 在处理器之后）；当前实现因 etag 不稳定恒回 200。
     expect([200, 304]).toContain(again.statusCode);
 
+    // 埋点仍各计一次（缓存钩子不吞事件）；历史不再各计一行——A8 走查去重：
+    // 同一查询 5 分钟内只刷新已有行（recordSearch 的 UPDATE 分支），不新增行。
     expect(await countEvents("search")).toBe(eventsBefore + 1);
-    expect(await countHistory(q)).toBe(historyBefore + 1);
+    expect(await countHistory(q)).toBe(historyBefore);
+
+    // 去重按查询分：换一个查询仍会新增一行。
+    const other = await app.inject({ method: "GET", url: searchUrl("条件请求探针词二"), headers: signed() });
+    expect(other.statusCode).toBe(200);
+    expect(await countHistory("条件请求探针词二")).toBe(1);
   });
 
   it("B. HEAD 探活不算搜索：不写 events.search、不写个人搜索历史", async () => {

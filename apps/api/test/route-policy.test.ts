@@ -152,6 +152,7 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "POST /api/plugins/validate",
   "POST /api/rank/federated",
   "POST /api/search",
+  "POST /api/search-history",
   "POST /api/search-history/batch-delete",
   "POST /api/shortlinks",
   "POST /api/sites/:id/archive",

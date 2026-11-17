@@ -13,6 +13,7 @@ import { safeHref } from '@/lib/safe-url'
 import Link from 'next/link'
 import { FavoriteButton } from '@/components/favorite-button'
 import { fetchCollectionDetail, type HubCollection, type HubCollectionDetailSite } from '@/lib/navhub-api'
+import { useLocalSearchRecorder } from '@/lib/local-search-record'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { ArrowLeft, Layers, ExternalLink, Boxes, Download, LayoutGrid, Milestone, Sparkles, MapPin, Video, ArrowRight, Search, X, Copy, Check, Star } from 'lucide-react'
@@ -93,6 +94,10 @@ export default function CollectionDetailView({
       return titleMatch || descMatch || noteMatch || urlMatch
     })
   }, [sites, siteFilterQuery])
+
+  // A8 走查：合集内即时筛选的查询也要进搜索历史（计数取当前匹配数）
+  useLocalSearchRecorder(siteFilterQuery, filteredSites.length)
+
   /**
    * 区分「专题确实下架」（404）与「中枢挂了」（5xx / 网络失败）。
    * 以前两者都渲染成「专题不存在或已下架」，一次机房抖动就让用户以为专题没了。

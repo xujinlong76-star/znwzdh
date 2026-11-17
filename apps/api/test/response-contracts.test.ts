@@ -51,6 +51,7 @@ import {
   SEARCH_HIT_CORE_FIELDS,
   SITE_CORE_FIELDS,
   SearchHistoryPageResponse,
+  SearchHistoryRecordResponse,
   SearchResponse,
   SiteListResponse,
   SitePayload,
@@ -605,6 +606,19 @@ describe("真实响应满足契约", () => {
     expectContract(SearchHistoryPageResponse, body, "GET /api/search-history（匿名）");
     expect(body.items).toEqual([]);
     expect(body.nextOffset).toBe(0);
+  });
+
+  it("POST /api/search-history：只记历史（A8 走查），真实响应对得上契约", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/search-history",
+      headers: ME_HEADERS,
+      payload: { q: "契约探针词", resultCount: 3 },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.recorded).toBe(true);
+    expectRoutedContract("POST /api/search-history", SearchHistoryRecordResponse, body);
   });
 
   it("GET /api/me：概览与设置一次取回", async () => {

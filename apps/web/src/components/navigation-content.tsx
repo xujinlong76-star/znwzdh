@@ -191,7 +191,8 @@ import {
   isSafeWallpaperUrl,
   isSafeSiteHref,
 } from '@/lib/modular/diy-presets'
-import { filterNavigationByWorkspace } from '@/lib/modular/workspace-matching'
+import { countWorkspaceSites, filterNavigationByWorkspace } from '@/lib/modular/workspace-matching'
+import { preferredScrollBehavior } from '@/lib/motion'
 import { countCategorySites } from '@/lib/modular/category-counts'
 import {
   combineAndSortCategories,
@@ -368,6 +369,19 @@ export function NavigationContent({
   const filteredNavigationItems = useMemo(
     () => filterNavigationByWorkspace(navigationData.navigationItems, activeWorkspace),
     [navigationData.navigationItems, activeWorkspace],
+  )
+
+  // 工作区切换条上的计数徽标（C6）：每个工作台覆盖多少站，切换前就能看到；
+  // 不带计数时切换条只剩 active pill 在动，首屏看不出过滤生效。
+  const workspaceCounts = useMemo(
+    () =>
+      Object.fromEntries(
+        (['all', 'dev', 'design', 'ai', 'efficiency'] as WorkspaceId[]).map((ws) => [
+          ws,
+          countWorkspaceSites(navigationData.navigationItems, ws),
+        ]),
+      ) as Record<WorkspaceId, number>,
+    [navigationData.navigationItems],
   )
 
   // 2. 自定义专属分类 → 导航形状 + 合并/重映射/隐藏/排序
@@ -602,6 +616,12 @@ export function NavigationContent({
       const toCollapse = allIds.filter((id) => !matchedCatIds.has(id))
       setCollapsedCategoryIds(toCollapse)
     }
+    // C6：过滤只作用于分类区（首屏 900px 外，第一个分类标题在约 2054px），
+    // 只改 state 的话首屏除 active pill 外看不出任何变化。切换后把分类区顶部
+    // 滚进视口（吸顶工具栏下方），让过滤结果立刻可见；滚动偏好走 lib/motion。
+    requestAnimationFrame(() => {
+      document.getElementById('category-grid')?.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'start' })
+    })
   }, [expandAllCategories, setCollapsedCategoryIds, navigationData.navigationItems])
 
   /**
@@ -813,6 +833,7 @@ export function NavigationContent({
           onOpenShortcuts={() => setIsShortcutsOpen(true)}
           activeWorkspace={activeWorkspace}
           onWorkspaceChange={handleWorkspaceChange}
+          workspaceCounts={workspaceCounts}
           selectionMode={selectionMode}
           selectedIds={selectedIds}
           visibleSiteCount={visibleSites.length}
@@ -1109,7 +1130,7 @@ export function NavigationContent({
               </p>
 
               <DiyGridDragBoundary kit={dragKit} onDragEnd={handleCategoryDragEnd}>
-              <div className="grid grid-cols-12 gap-6 sm:gap-8 items-start">
+              <div id="category-grid" className="grid scroll-mt-32 grid-cols-12 gap-6 sm:gap-8 items-start">
                 {renderedCategories.map((category, index) => {
                   const section = (
                     <NavigationCategorySection

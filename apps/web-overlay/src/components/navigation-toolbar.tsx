@@ -72,6 +72,8 @@ export interface NavigationToolbarProps {
   siteConfig: SiteConfig
   activeWorkspace: WorkspaceId
   onWorkspaceChange: (workspace: WorkspaceId) => void
+  /** 各工作台的站点计数（切换条徽标用；不传则不显示计数） */
+  workspaceCounts?: Record<WorkspaceId, number>
   onToggleSidebar: () => void
   onOpenTools: () => void
   onOpenShortcuts: () => void
@@ -86,6 +88,7 @@ export function NavigationToolbar({
   siteConfig,
   activeWorkspace,
   onWorkspaceChange,
+  workspaceCounts,
   onToggleSidebar,
   onOpenTools,
   onOpenShortcuts,
@@ -370,7 +373,7 @@ export function NavigationToolbar({
           </div>
 
           {/* 场景化工作台切换条 */}
-          <WorkspaceFilter active={activeWorkspace} onChange={onWorkspaceChange} />
+          <WorkspaceFilter active={activeWorkspace} onChange={onWorkspaceChange} counts={workspaceCounts} />
         </div>
 
   )

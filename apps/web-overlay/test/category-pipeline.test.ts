@@ -20,6 +20,7 @@ import {
   type CategoryNode,
 } from "../src/lib/modular/category-combine";
 import {
+  countWorkspaceSites,
   filterNavigationByWorkspace,
   matchesWorkspace,
   type WorkspaceMatchable,
@@ -85,6 +86,18 @@ describe("workspace-matching：场景工作台过滤", () => {
     const odd = [item("misc", "随便起的名字", { workspaces: ["ai"] })];
     expect(matchesWorkspace(odd[0]!, "ai")).toBe(true);
     expect(matchesWorkspace(odd[0]!, "dev")).toBe(false);
+  });
+
+  it("countWorkspaceSites：各工作台站点数与过滤结果一致（C6 切换条计数）", () => {
+    // 夹具：cat-a 直挂 3 + 子分类 2，cat-b 1，共 6 站
+    expect(countWorkspaceSites(tree, "all")).toBe(6);
+    expect(countWorkspaceSites(tree, "dev")).toBe(2); // GitHub + Docker 文档
+    expect(countWorkspaceSites(tree, "ai")).toBe(1); // AI 编程助手
+    expect(countWorkspaceSites(tree, "design")).toBe(1); // 壁纸站（描述含「图」）
+    expect(countWorkspaceSites(tree, "efficiency")).toBe(1); // Docker 文档（标签含「文档」）
+    expect(countWorkspaceSites([], "dev")).toBe(0);
+    // 计数随工作台变化：切换条上的数字本身就是切换可见的反馈
+    expect(countWorkspaceSites(tree, "dev")).toBeLessThan(countWorkspaceSites(tree, "all"));
   });
 });
 

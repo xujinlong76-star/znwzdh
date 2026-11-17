@@ -6,6 +6,7 @@
  * 抽成纯函数后，关键词表即契约，改动有测试兜底。
  */
 import type { WorkspaceId } from '@/components/workspace-filter'
+import { countCategorySites } from '@/lib/modular/category-counts'
 
 export type { WorkspaceId }
 
@@ -65,4 +66,22 @@ export function filterNavigationByWorkspace<T extends { items?: WorkspaceMatchab
       }
     })
     .filter(Boolean) as T[]
+}
+
+/**
+ * 某工作台下的可见站点总数 = 过滤后各分类的站点数之和（与首屏分类角标同一口径，
+ * 见 lib/modular/category-counts.ts：直接条目 + 各子分类条目）。
+ *
+ * 用途：工作区切换条上的计数徽标。C6 复现：切「研发全栈」后首屏无明显变化——
+ * 过滤只作用于 2054px 处的分类区，900px 首屏内除 active pill 外没有任何
+ * 工作区相关内容；切换条带上计数后，各工作台覆盖多少站一目了然，切换本身
+ * 在首屏就有可感知的数字变化。
+ */
+export function countWorkspaceSites<
+  T extends { items?: WorkspaceMatchable[]; subCategories?: Array<{ items?: WorkspaceMatchable[] }> },
+>(items: T[], workspace: WorkspaceId): number {
+  return filterNavigationByWorkspace(items, workspace).reduce(
+    (total, category) => total + countCategorySites(category),
+    0,
+  )
 }

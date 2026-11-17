@@ -356,3 +356,42 @@ describe("这次补上的三处静默失败", () => {
     expect(hook).toContain("reason: result.reason");
   });
 });
+
+describe('复制反馈统一（Wave C-2）：按钮反馈 + toast 双通道', () => {
+  it('站点详情页：两处复制都有 toast，失败用 copyFailureToast', () => {
+    const src = overlaySource('src/components/site-detail-view.tsx')
+    expect(src).toContain("title: '已复制链接'")
+    expect(src).toContain("title: '已复制 Markdown 引用'")
+    expect(src).toContain('copyFailureToast(result)')
+    expect(src).toContain('useToast')
+    // Markdown 按钮失败态不再隐身
+    expect(src).toContain("mdCopyFeedback.state === 'failed'")
+  })
+
+  it('收录档案阅读器与知识星图弹窗：不再无条件报喜', () => {
+    for (const file of [
+      'src/components/reader/site-archive-reader-modal.tsx',
+      'src/components/graph/knowledge-star-map-modal.tsx',
+    ]) {
+      const src = overlaySource(file)
+      expect(src, file).toContain('await copyText(')
+      expect(src, file).toContain('copyFailureToast(')
+      expect(src, file).toContain('if (!result.ok)')
+    }
+  })
+
+  it('其余用户可见复制入口：失败 toast 带手动复制指引', () => {
+    for (const file of [
+      'src/components/navigation-card.tsx',
+      'src/components/navigation-category-section.tsx',
+      'src/app/me/history/page.tsx',
+      'src/components/modular/modules/favorites-dock-widget.tsx',
+      'src/components/action-intent-card.tsx',
+      'src/components/growth/homepage-guide.tsx',
+      'src/components/architecture-recipe-card.tsx',
+    ]) {
+      const src = overlaySource(file)
+      expect(src, file).toContain('copyFailureToast(')
+    }
+  })
+})

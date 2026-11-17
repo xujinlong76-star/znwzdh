@@ -19,7 +19,8 @@ import {
   claimHomepage,
   loadGrowthProfile,
 } from '@/lib/growth'
-import { copyText } from '@/lib/clipboard'
+import { copyFailureToast, copyText } from '@/lib/clipboard'
+import { useToast } from '@/components/ui/use-toast'
 import { BROWSER_LABEL, detectBrowser, homepageSteps, type BrowserKind } from '@/lib/homepage-guide'
 import { cn } from '@/lib/utils'
 
@@ -27,6 +28,7 @@ export function HomepageGuideCard({ compact = false }: { compact?: boolean }) {
   const [kind, setKind] = useState<BrowserKind>('unknown')
   const [origin, setOrigin] = useState('')
   const [copied, setCopied] = useState(false)
+  const { toast } = useToast()
   const [canInstall, setCanInstall] = useState(false)
   const [claimed, setClaimed] = useState(false)
   const [justClaimed, setJustClaimed] = useState(0)
@@ -51,11 +53,18 @@ export function HomepageGuideCard({ compact = false }: { compact?: boolean }) {
 
   const copyUrl = async () => {
     // 走全站统一的 copyText：只有真的写入成功才显示「已复制」；
-    // 失败时不报喜——网址就显示在上方，用户可长按手动复制。
+    // 失败也给 toast（原因 + 手动复制指引），上方显示的网址仍是手动复制的兜底。。
     const result = await copyText(origin)
-    if (!result.ok) return
+    if (!result.ok) {
+      toast({
+        ...copyFailureToast(result),
+        variant: 'destructive',
+      })
+      return
+    }
     setCopied(true)
     window.setTimeout(() => setCopied(false), 2000)
+    toast({ title: '已复制网址', description: '本站网址已复制到剪贴板' })
   }
 
   const install = async () => {

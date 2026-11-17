@@ -42,7 +42,7 @@ import { useOverlayBehavior } from '@/components/ui/overlay'
 import { Input } from '@/registry/new-york/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
-import { copyText } from '@/lib/clipboard'
+import { copyFailureToast, copyText } from '@/lib/clipboard'
 
 interface KnowledgeStarMapModalProps {
   open: boolean
@@ -940,8 +940,14 @@ export function KnowledgeStarMapModal({ open, onOpenChange }: KnowledgeStarMapMo
                                 <Button
                                   size="sm"
                                   variant="ghost"
-                                  onClick={() => {
-                                    copyText(`${titleA} (${urlA}) & ${titleB} (${urlB})`)
+                                  onClick={async () => {
+                                    const result = await copyText(`${titleA} (${urlA}) & ${titleB} (${urlB})`)
+                                    if (!result.ok) {
+                                      toast.error('复制失败', {
+                                        description: copyFailureToast(result).description,
+                                      })
+                                      return
+                                    }
                                     toast.success('已复制雷同对名称与 URL')
                                   }}
                                   className="h-7 text-xs rounded-lg"

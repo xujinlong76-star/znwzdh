@@ -27,7 +27,7 @@ import { countCategorySites } from '@/lib/modular/category-counts'
 import { buildCategoryNameIndex, sanitizeSiteTags, isPollutedTag } from '@/lib/tag-hygiene'
 import type { CardDisplayMode } from '@/lib/modular/use-home-diy'
 import { useToast } from '@/components/ui/use-toast'
-import { copyText } from '@/lib/clipboard'
+import { copyFailureToast, copyText } from '@/lib/clipboard'
 import type { CategoryNode } from '@/lib/modular/category-combine'
 import type { NavigationItem, NavigationCategory, NavigationSubItem } from '@/types/navigation'
 import type { SiteConfig } from '@/types/site'
@@ -513,8 +513,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
       })
     } else {
       toast({
-        title: '复制链接失败',
-        description: res.reason,
+        ...copyFailureToast(res),
         variant: 'destructive',
       })
     }

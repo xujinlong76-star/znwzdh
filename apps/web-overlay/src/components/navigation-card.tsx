@@ -28,7 +28,7 @@ import { tagSlug } from '@/lib/seo/tag-slug'
 import { recordOfflineVisit } from '@/lib/offline-recent'
 import { getIdentity } from '@/lib/identity'
 import { reportClick } from '@/lib/navhub-api'
-import { copyText } from '@/lib/clipboard'
+import { copyFailureToast, copyText } from '@/lib/clipboard'
 import { useExternalLinkTarget } from '@/lib/user-preferences'
 
 /**
@@ -433,8 +433,7 @@ export const NavigationCard = memo(function NavigationCard({
       })
     } else {
       toast({
-        title: '复制失败',
-        description: res.reason,
+        ...copyFailureToast(res),
         variant: 'destructive',
       })
     }

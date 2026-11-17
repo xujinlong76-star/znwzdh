@@ -8,7 +8,7 @@ import Link from 'next/link'
 import { useFavorites } from '@/hooks/useFavorites'
 import { readOfflineVisits, type RecentVisit } from '@/lib/offline-recent'
 import { useToast } from '@/components/ui/use-toast'
-import { copyText } from '@/lib/clipboard'
+import { copyFailureToast, copyText } from '@/lib/clipboard'
 import { cn } from '@/lib/utils'
 import { useExternalLinkTarget } from '@/lib/user-preferences'
 
@@ -44,6 +44,11 @@ export function FavoritesDockWidget() {
     const res = await copyText(href)
     if (res.ok) {
       toast({ title: '已复制网址', description: `「${title}」链接已复制到剪贴板` })
+    } else {
+      toast({
+        ...copyFailureToast(res),
+        variant: 'destructive',
+      })
     }
   }
 

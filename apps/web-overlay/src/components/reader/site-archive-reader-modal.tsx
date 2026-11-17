@@ -33,7 +33,7 @@ import { Button } from '@/registry/new-york/ui/button'
 import { useOverlayBehavior } from '@/components/ui/overlay'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
-import { copyText } from '@/lib/clipboard'
+import { copyFailureToast, copyText } from '@/lib/clipboard'
 
 interface SiteArchiveReaderModalProps {
   site: {
@@ -152,13 +152,17 @@ export function SiteArchiveReaderModal({
   }
 
   // 复制 Markdown 格式文本
-  const handleCopyMarkdown = () => {
+  const handleCopyMarkdown = async () => {
     if (!archive) return
     const bodyText = archive.plainText || (archive as any).excerpt || ''
     const md = `# ${archive.title}\n\n> 来源: ${archive.url}\n> 归档时间: ${new Date(
       archive.capturedAt || Date.now()
     ).toLocaleString()}\n\n${bodyText}`
-    copyText(md)
+    const result = await copyText(md)
+    if (!result.ok) {
+      toast.error('复制失败', { description: copyFailureToast(result).description })
+      return
+    }
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
     toast.success('已复制纯文本 Markdown 内容')

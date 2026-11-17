@@ -69,8 +69,9 @@ import {
 } from '@/lib/site-detail-recommend'
 import { EmptyState } from '@/components/ui/empty-state'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
-import { copyText } from '@/lib/clipboard'
+import { copyFailureToast, copyText } from '@/lib/clipboard'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
+import { useToast } from '@/components/ui/use-toast'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { SiteFavicon } from '@/components/site-favicon'
 import { isBotBlockStatus, siteHealthBadge } from '@/lib/site-health'
@@ -229,6 +230,7 @@ export function SiteDetailView({
   const [notFound, setNotFound] = useState(false)
   const { copyFeedback, reportCopy } = useCopyFeedback()
   const { copyFeedback: mdCopyFeedback, reportCopy: reportMdCopy } = useCopyFeedback()
+  const { toast } = useToast()
 
   const handleCopyMarkdown = async () => {
     if (!site?.url || !site?.title) return
@@ -236,6 +238,19 @@ export function SiteDetailView({
     const citation = `[${site.title.trim()}](${site.url.trim()})${desc}`
     const result = await copyText(citation)
     reportMdCopy(result)
+    // 按钮本地反馈是可靠通道（Toaster 就绪前发出的 toast 会被丢弃），toast 是可见通道：
+    // 两处都要给，成功与失败都不许只剩一种（合集页 handleCopyLinks 同款写法）。
+    if (result.ok) {
+      toast({
+        title: '已复制 Markdown 引用',
+        description: `「${site.title.trim()}」的 Markdown 引用已复制到剪贴板`,
+      })
+    } else {
+      toast({
+        ...copyFailureToast(result),
+        variant: 'destructive',
+      })
+    }
   }
   const [notice, setNotice] = useState<DegradeNotice | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
@@ -303,6 +318,18 @@ export function SiteDetailView({
     // 只有真的写入成功才显示「已复制」；失败要看得见（见 lib/clipboard.ts）
     const result = await copyText(site.url)
     reportCopy(result)
+    // 与 handleCopyMarkdown 同款：按钮反馈 + toast 双通道，失败给原因与手动复制指引。
+    if (result.ok) {
+      toast({
+        title: '已复制链接',
+        description: `「${site.title}」链接已复制到剪贴板`,
+      })
+    } else {
+      toast({
+        ...copyFailureToast(result),
+        variant: 'destructive',
+      })
+    }
   }
 
   // 加载站点主数据（服务端已下发且未点重试时跳过，避免首屏重复请求）
@@ -726,14 +753,16 @@ export function SiteDetailView({
                 onClick={handleCopyMarkdown}
                 className="h-9 text-xs px-3 gap-1.5 font-medium shadow-2xs cursor-pointer"
                 title="复制为 Markdown 引用格式：[标题](网址) - 简介"
-                aria-label={mdCopyFeedback.state === 'copied' ? '已复制 Markdown 引用' : '复制 Markdown 引用'}
+                aria-label={mdCopyFeedback.state === 'copied' ? '已复制 Markdown 引用' : mdCopyFeedback.state === 'failed' ? '复制失败，请手动选中文字复制' : '复制 Markdown 引用'}
               >
                 {mdCopyFeedback.state === 'copied' ? (
                   <Check className="w-3.5 h-3.5 text-emerald-500" />
+                ) : mdCopyFeedback.state === 'failed' ? (
+                  <X className="w-3.5 h-3.5 text-destructive" />
                 ) : (
                   <FileText className="w-3.5 h-3.5 text-muted-foreground" />
                 )}
-                <span>{mdCopyFeedback.state === 'copied' ? '已复制引用' : '复制 Markdown'}</span>
+                <span>{mdCopyFeedback.state === 'copied' ? '已复制引用' : mdCopyFeedback.state === 'failed' ? '复制失败' : '复制 Markdown'}</span>
               </Button>
               <FavoriteButton
                 site={{

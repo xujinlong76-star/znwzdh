@@ -23,7 +23,8 @@ import {
   CheckCircle2,
 } from 'lucide-react'
 import type { ArchitectureRecipe } from '@/lib/architecture-recipe'
-import { copyText } from '@/lib/clipboard'
+import { copyFailureToast, copyText } from '@/lib/clipboard'
+import { useToast } from '@/components/ui/use-toast'
 
 interface ArchitectureRecipeCardProps {
   recipe: ArchitectureRecipe
@@ -51,6 +52,7 @@ interface RecipeScaffoldData {
 
 export function ArchitectureRecipeCard({ recipe }: ArchitectureRecipeCardProps) {
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const { toast } = useToast()
   const [scaffoldOpen, setScaffoldOpen] = useState(false)
   const [scaffoldLoading, setScaffoldLoading] = useState(false)
   const [scaffoldData, setScaffoldData] = useState<RecipeScaffoldData | null>(null)
@@ -89,6 +91,14 @@ export function ArchitectureRecipeCard({ recipe }: ArchitectureRecipeCardProps) 
     const result = await copyText(recipe.quickStartSnippet)
     setCopyState(result.ok ? 'copied' : 'failed')
     setTimeout(() => setCopyState('idle'), 2000)
+    if (result.ok) {
+      toast({ title: '已复制快速启动命令', description: '快速启动命令已复制到剪贴板' })
+    } else {
+      toast({
+        ...copyFailureToast(result),
+        variant: 'destructive',
+      })
+    }
   }
 
   const handleCopyEnv = async () => {
@@ -96,6 +106,14 @@ export function ArchitectureRecipeCard({ recipe }: ArchitectureRecipeCardProps) 
     const result = await copyText(scaffoldData.envTemplate)
     setCopyEnvState(result.ok ? 'copied' : 'failed')
     setTimeout(() => setCopyEnvState('idle'), 2000)
+    if (result.ok) {
+      toast({ title: '已复制环境变量模板', description: '环境变量模板已复制到剪贴板' })
+    } else {
+      toast({
+        ...copyFailureToast(result),
+        variant: 'destructive',
+      })
+    }
   }
 
   const handleCopyGlue = async () => {
@@ -103,6 +121,14 @@ export function ArchitectureRecipeCard({ recipe }: ArchitectureRecipeCardProps) 
     const result = await copyText(scaffoldData.glueCodeSnippet.content)
     setCopyGlueState(result.ok ? 'copied' : 'failed')
     setTimeout(() => setCopyGlueState('idle'), 2000)
+    if (result.ok) {
+      toast({ title: '已复制粘合代码', description: '粘合代码已复制到剪贴板' })
+    } else {
+      toast({
+        ...copyFailureToast(result),
+        variant: 'destructive',
+      })
+    }
   }
 
   const generatePlaybookMarkdown = () => {
@@ -158,6 +184,14 @@ export function ArchitectureRecipeCard({ recipe }: ArchitectureRecipeCardProps) 
     const res = await copyText(md)
     setCopyPlaybookState(res.ok ? 'copied' : 'failed')
     setTimeout(() => setCopyPlaybookState('idle'), 2000)
+    if (res.ok) {
+      toast({ title: '已复制实战 Playbook', description: '实战 Playbook 已复制到剪贴板' })
+    } else {
+      toast({
+        ...copyFailureToast(res),
+        variant: 'destructive',
+      })
+    }
   }
 
   const handleDownloadPlaybook = () => {

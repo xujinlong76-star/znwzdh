@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Footer } from '@/components/footer'
 import { useToast } from '@/components/ui/use-toast'
 import { useIdentityReady } from '@/hooks/useIdentityReady'
-import { copyText } from '@/lib/clipboard'
+import { copyFailureToast, copyText } from '@/lib/clipboard'
 import { CenterPageHeader } from '@/components/user-center/center-page-header'
 import { SectionState } from '@/components/user-center/section-state'
 import { fetchVisitsPage, clearProfileSignals, type HubVisitItem } from '@/lib/navhub-api'
@@ -299,8 +299,7 @@ export default function SearchHistoryPage() {
         toast({ title: '已复制搜索词', description: queryText })
       } else {
         toast({
-          title: '复制失败',
-          description: res.reason ?? '当前浏览器环境不支持剪贴板写入',
+          ...copyFailureToast(res),
           variant: 'destructive',
         })
       }

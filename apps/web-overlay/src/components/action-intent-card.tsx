@@ -16,7 +16,8 @@ import {
   Check,
   X,
 } from 'lucide-react'
-import { copyText } from '@/lib/clipboard'
+import { copyFailureToast, copyText } from '@/lib/clipboard'
+import { useToast } from '@/components/ui/use-toast'
 
 export interface ActionIntentCardData {
   isActionable: boolean
@@ -44,6 +45,7 @@ interface ActionIntentCardProps {
 
 export function ActionIntentCard({ data }: ActionIntentCardProps) {
   const [copyGuideState, setCopyGuideState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const { toast } = useToast()
 
   if (!data.isActionable || !data.primaryTool) return null
 
@@ -62,6 +64,14 @@ export function ActionIntentCard({ data }: ActionIntentCardProps) {
     const res = await copyText(text)
     setCopyGuideState(res.ok ? 'copied' : 'failed')
     setTimeout(() => setCopyGuideState('idle'), 2000)
+    if (res.ok) {
+      toast({ title: '已复制指南', description: 'AI 极速操作法指南已复制到剪贴板' })
+    } else {
+      toast({
+        ...copyFailureToast(res),
+        variant: 'destructive',
+      })
+    }
   }
 
   return (

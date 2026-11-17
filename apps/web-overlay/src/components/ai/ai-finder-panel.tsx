@@ -240,7 +240,7 @@ export function AiFinderPanel() {
       <h2 className="flex flex-wrap items-center gap-2 text-base font-bold text-foreground sm:text-lg">
         <Sparkles className="h-5 w-5 text-primary" />
         AI 智能找站
-        <span className="text-xs font-normal text-muted-foreground sm:text-sm">说一句话，给你能直接打开的网站</span>
+        <span className="text-xs font-normal text-muted-foreground sm:text-sm">说一句话，给你站内收录的网站</span>
         <Link
           href="/scenes"
           className="ml-auto inline-flex min-h-8 items-center text-xs font-medium text-primary underline-offset-4 hover:underline sm:text-sm"

@@ -118,6 +118,25 @@ describe("未配置密钥：本地降级不崩、只出站内站点", () => {
   });
 });
 
+describe("分面放宽：免费条件被放宽时如实点名", () => {
+  it("POST /api/ai/find {query:免费做 PPT} → 放宽 pricing=free，给出真 PPT 站并点名", async () => {
+    const res = await app.inject({ method: "POST", url: "/api/ai/find", payload: { query: "免费做 PPT" } });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.mode).toBe("local");
+    // 夹具里的 PPT 站都没标 pricing=free：分面把词法命中归零后放宽重试
+    expect(body.fallback).toBe("filter");
+    expect(body.relaxedFacets?.pricing).toEqual(["free"]);
+    // 放宽要点名，不能让用户以为「免费」筛选仍生效；也不再承诺每个链接都能打开
+    expect(body.notice).toContain("放宽");
+    expect(body.notice).not.toContain("都能直接打开");
+    const urls = body.recommendations.map((r: { url: string }) => r.url);
+    expect(urls).toContain(pptSiteUrl);
+    // 真 PPT 站排在前面，图片素材库这种无关站不该领衔
+    expect([pptSiteUrl, "https://slides.example.com/free"]).toContain(urls[0]);
+  });
+});
+
 describe("场景包：分步骤、只出站内站点", () => {
   it("make-ppt 场景返回步骤组，顺序与定义一致", async () => {
     const res = await app.inject({

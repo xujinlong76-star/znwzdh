@@ -28,7 +28,7 @@ export const revalidate = 300
 const INDEX_TITLE = '场景包 - 把一件事办完的网站流程'
 const CANONICAL = '/scenes'
 /** 中枢不可达时的通用描述（不带任何计数，与正常路径的合成口径分开） */
-const FALLBACK_DESCRIPTION = '把一件事按先后顺序拆成几步，每一步都给出能直接打开的网站，照着走就能办完。'
+const FALLBACK_DESCRIPTION = '把一件事按先后顺序拆成几步，每一步都给出站内收录的网站，照着走就能办完。'
 
 export async function generateMetadata(): Promise<Metadata> {
   const scenes = await loadScenes(300)
@@ -88,7 +88,7 @@ export default async function ScenesIndexPage() {
           <h1 className="text-2xl font-bold text-foreground sm:text-3xl">场景包：把一件事办完的网站流程</h1>
           <p className="max-w-3xl text-base leading-relaxed text-muted-foreground">
             很多事不是打开一个网站就能办完的：做一份 PPT 要找模板、做稿件、配素材，做一部短剧要写剧本、生图、
-            生成视频、配音剪辑再发布。场景包把这类事按先后顺序拆成几步，每一步都给出能直接打开的网站——
+            生成视频、配音剪辑再发布。场景包把这类事按先后顺序拆成几步，每一步都给出站内收录的网站——
             照着走，就能把一件事从头办到尾。
           </p>
         </header>

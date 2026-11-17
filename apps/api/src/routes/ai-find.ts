@@ -37,6 +37,30 @@ const findSchema = z.object({
 
 const FLAT_LIMIT = 6;
 
+/** 付费分面取值到中文标签（与搜索页 PRICING_VALUE_LABELS 同口径） */
+const PRICING_VALUE_LABELS: Record<string, string> = {
+  free: "完全免费",
+  freemium: "免费增值",
+  paid: "商业付费",
+  open_source: "开源免费",
+  unknown: "未标注",
+};
+
+/**
+ * 放宽点名提示（与搜索页 relaxedPricingNotice 同口径）：
+ * 检索放宽了分面筛选才给出结果时，必须点名被丢弃的条件，不能让用户
+ * 以为筛选仍生效。pricing 之外的一律给通用文案。
+ */
+function relaxationNotice(relaxedFacets?: Record<string, string[]>): string | null {
+  if (!relaxedFacets || Object.keys(relaxedFacets).length === 0) return null;
+  const pricing = relaxedFacets.pricing ?? [];
+  if (pricing.length > 0) {
+    const labels = pricing.map((v) => PRICING_VALUE_LABELS[v] ?? v);
+    return `暂无已标注为「${labels.join("、")}」的站点，已放宽付费条件显示更宽的结果；下面的站点可能包含收费站，请留意各站的付费标注。`;
+  }
+  return "已放宽部分筛选条件显示更宽的结果。";
+}
+
 interface CandidateGroup {
   label: string | null;
   sites: NavSite[];
@@ -83,6 +107,8 @@ export const aiFindRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         // 召回：场景包按步骤逐组检索（步骤顺序即建议使用顺序）；普通找站单次检索。
         const groups: CandidateGroup[] = [];
         let retrievalFailed = false;
+        let retrievalFallback: "filter" | "fuzzy" | undefined;
+        let retrievalRelaxedFacets: Record<string, string[]> | undefined;
         if (scene) {
           // 展开逻辑与 GET /api/scenes 共用 scene-resolve（同口径：策展过滤、
           // 跨步去重、每步上限），避免落地页与交互找站两条链路漂移。
@@ -92,6 +118,8 @@ export const aiFindRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         } else {
           const r = await retrieveCopilotCandidates(ctx, retrievalQueryOf(query));
           retrievalFailed = r.failed;
+          retrievalFallback = r.fallback;
+          retrievalRelaxedFacets = r.relaxedFacets;
           if (r.sites.length > 0) groups.push({ label: null, sites: r.sites.slice(0, 12) });
         }
 
@@ -190,14 +218,18 @@ export const aiFindRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
           recommendations = allSites.slice(0, FLAT_LIMIT).map(toFinder);
         }
 
-        const notice =
+        // 「每个链接都能直接打开」是无法兑现的承诺：推荐时从不验外链可达性
+        // （实测 Behance 在用户电脑上就打不开）。只说这是站内站点的直达链接。
+        const baseNotice =
           mode === "ai"
-            ? "AI 已从站内收录里为你挑好了，下面每个链接都能直接打开。"
+            ? "AI 已从站内收录里为你挑好了，下面是站内站点的直达链接。"
             : degraded === "quota"
               ? "今天的 AI 额度已用完，下面是站内检索直接匹配的结果（未经 AI 挑选）。"
               : degraded === "unconfigured"
                 ? "AI 还没配置密钥，下面是站内检索直接匹配的结果。"
                 : "AI 暂时不可用，下面是站内检索直接匹配的结果。";
+        const relaxedNote = relaxationNotice(retrievalRelaxedFacets);
+        const notice = relaxedNote ? `${baseNotice}${relaxedNote}` : baseNotice;
 
         return {
           ok: true,
@@ -209,6 +241,8 @@ export const aiFindRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
           recommendations,
           steps,
           categorySuggestions: [] as ReturnType<typeof suggestCategories>,
+          ...(retrievalFallback ? { fallback: retrievalFallback } : {}),
+          ...(retrievalRelaxedFacets ? { relaxedFacets: retrievalRelaxedFacets } : {}),
           ...(quotaInfo ? { quota: quotaInfo } : {}),
         };
       } finally {

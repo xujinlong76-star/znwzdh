@@ -85,6 +85,13 @@ interface CopilotRetrieval {
   sites: NavSite[];
   /** 检索本身失败（≠ 没有匹配），降级文案必须区分这两件事 */
   failed: boolean;
+  /**
+   * 零结果放宽标记（透传自 SearchResult）：分面过滤把词法命中归零时
+   * 引擎放宽重试并点名被丢弃的条件。调用方须把放宽如实告诉用户，
+   * 不能拿着放宽后的结果假装筛选仍生效（A3）。
+   */
+  fallback?: "filter" | "fuzzy";
+  relaxedFacets?: Record<string, string[]>;
 }
 
 export function retrievalQueryOf(message: string): string {
@@ -247,7 +254,13 @@ export async function retrieveCopilotCandidates(
     } catch {
       ordered = sites;
     }
-    return { citations: ordered.map(citationOfSite), sites: ordered, failed: false };
+    return {
+      citations: ordered.map(citationOfSite),
+      sites: ordered,
+      failed: false,
+      ...(result.fallback ? { fallback: result.fallback } : {}),
+      ...(result.relaxedFacets ? { relaxedFacets: result.relaxedFacets } : {}),
+    };
   } catch {
     return { citations: [], sites: [], failed: true };
   }

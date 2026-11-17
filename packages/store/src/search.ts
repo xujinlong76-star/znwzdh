@@ -577,7 +577,7 @@ export class SearchEngine {
      * mode="semantic" 的通道裁剪：只留语义候选。
      *
      * 为什么在**每次** runChannels 之后立刻裁，而不是融合前统一裁一次：
-     * 下面的零结果兜底按 candidates.length === 0 决定是否放宽过滤重试，
+     * 下面的零结果兜底按词法命中数（第 1 级）/候选总数（第 2 级）决定是否放宽重试，
      * 若留到融合前才裁，词法命中会让兜底判定为「有结果」而不再重试，
      * 裁完却一条不剩 —— 用户拿到零结果且没有任何放宽提示。
      */
@@ -605,8 +605,13 @@ export class SearchEngine {
     candidates = keepModeChannels(candidates);
 
     // ---- 零结果兜底（两级放宽） ----
+    // 词法命中才是「真匹配」的硬证据：语义通道 KNN 对任何输入都有输出，
+    // 候选非空 ≠ 有真匹配。实测「免费做 PPT」：分面 pricing=free 把真 PPT 站
+    // 全滤掉后词法零命中，只剩两个语义近邻（FlowCV/Behance），旧条件
+    // candidates.length === 0 永远不触发，放宽重试走不到。
+    const isLexical = (c: SearchCandidate): boolean => c.channel !== "semantic" && c.channel !== "personal";
     // 第 1 级：原查询带类目/标签/分面正向过滤 → 先怀疑是过滤器太窄，去掉正向过滤重试（负向排除关键词仍坚决保留）
-    if (candidates.length === 0 && hasFilter) {
+    if (candidates.filter(isLexical).length === 0 && hasFilter) {
       const widenedOpt: SearchQuery = { ...effectiveOpt, categoryId: undefined, tag: undefined, tags: undefined, facets: undefined };
       const widened = await this.runChannels(
         effectiveQuery,
@@ -617,7 +622,11 @@ export class SearchEngine {
         recall,
       );
       const widenedKept = keepModeChannels(widened.candidates);
-      if (widenedKept.length > 0) {
+      // 替换条件二选一：放宽后找回词法命中（主修场景）；或第一轮本就一无所有
+      // （旧行为：放宽后哪怕只有语义近邻也比零结果强，且带放宽标记）。
+      // 第一轮已有语义候选时不替换——分面内的语义结果比放宽后的更可信
+      // （用户要的就是免费，付费近邻不该混进来）。
+      if (widenedKept.filter(isLexical).length > 0 || candidates.length === 0) {
         candidates = widenedKept;
         timings = widened.timings;
         exactTotal = widened.exactTotal;
@@ -653,7 +662,7 @@ export class SearchEngine {
     // KNN 对任何输入都有输出，乱码查询的最近邻相似度也能到 0.5 上下（bge 的各向异性），
     // 基础闸门 0.4 拦不住——这里再卡一刀，宁可零结果交给 didYouMean 纠错，也不假装配对。
     // 有词法命中时不开：弱语义只是低权重补充，RRF 已有权重兜底，不该整刀剔除。
-    const lexicalHits = candidates.filter((c) => c.channel !== "semantic" && c.channel !== "personal");
+    const lexicalHits = candidates.filter(isLexical);
     if (
       lexicalHits.length === 0 &&
       this.semanticMinSimilarity > 0 &&

@@ -50,7 +50,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     // 取数失败：通用元数据（标题与索引页区分），不从 URL 段编造场景名/计数
     return {
       title: '场景包详情',
-      description: '按步骤把一件事办完的网站流程：每一步都给能直接打开的网站。',
+      description: '按步骤把一件事办完的网站流程：每一步都给站内收录的网站。',
       alternates: { canonical: sceneCanonical(safeId) },
     }
   }
@@ -115,7 +115,7 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
               <h1 className="text-2xl font-bold text-foreground sm:text-3xl">{scene.title}：全流程网站与步骤</h1>
               <p className="max-w-3xl text-base leading-relaxed text-muted-foreground">{scene.description}</p>
               <p className="text-sm text-muted-foreground">
-                共 {scene.steps.length} 步 · 本页列出 {scene.siteCount} 个能直接打开的网站（按站内真实收录匹配）
+                共 {scene.steps.length} 步 · 本页列出 {scene.siteCount} 个站内收录的网站（按站内真实收录匹配）
               </p>
               <div className="flex flex-wrap items-center gap-3">
                 <Link

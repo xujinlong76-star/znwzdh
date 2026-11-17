@@ -55,7 +55,7 @@ export const SCENE_PACKS: ScenePack[] = [
   {
     id: "make-ppt",
     title: "做 PPT",
-    description: "做一份 PPT 要连着用好几个网站：先找模板和灵感，再在线做稿件，最后配上图片与图标素材。这个场景按先后顺序，把每一步能直接打开的网站都备好了。",
+    description: "做一份 PPT 要连着用好几个网站：先找模板和灵感，再在线做稿件，最后配上图片与图标素材。这个场景按先后顺序备好了每一步要用的站内网站。",
     intro: "我要做一份 PPT",
     steps: [
       { label: "第一步：找模板与灵感", queries: ["PPT 模板", "在线设计"] },
@@ -77,7 +77,7 @@ export const SCENE_PACKS: ScenePack[] = [
   {
     id: "write-paper",
     title: "写论文",
-    description: "写论文的三个关键环节：查文献找资料、用写作工具成文与排版、最后查重与降重。每个环节都给出了能直接打开的学术与写作网站，按顺序用即可。",
+    description: "写论文的三个关键环节：查文献找资料、用写作工具成文与排版、最后查重与降重。每个环节都给出了站内收录的学术与写作网站，按顺序用即可。",
     intro: "我要写论文查文献",
     steps: [
       { label: "第一步：查文献", queries: ["文献检索", "学术论文"] },
@@ -135,7 +135,7 @@ export const SCENE_PACKS: ScenePack[] = [
   {
     id: "design-poster",
     title: "做图设计",
-    description: "做一张海报或设计图：先找灵感参考，再用在线设计工具动手做，最后补图片素材与配色。每一步的网站都可直接打开使用。",
+    description: "做一张海报或设计图：先找灵感参考，再用在线设计工具动手做，最后补图片素材与配色。每一步的网站都是站内收录的直达链接。",
     intro: "我要做一张海报图",
     steps: [
       { label: "第一步：找灵感", queries: ["设计灵感", "作品集"] },
@@ -168,7 +168,7 @@ export const SCENE_PACKS: ScenePack[] = [
   {
     id: "job-interview",
     title: "求职面试",
-    description: "求职面试的备战顺序：先刷题练手，再看面经与求职攻略，最后用 AI 模拟面试练表达。每一步都有能直接打开的网站。",
+    description: "求职面试的备战顺序：先刷题练手，再看面经与求职攻略，最后用 AI 模拟面试练表达。每一步都有站内收录的网站。",
     intro: "我在准备求职面试",
     steps: [
       { label: "第一步：刷题备战", queries: ["面试刷题", "算法刷题"] },
@@ -212,7 +212,7 @@ export const SCENE_PACKS: ScenePack[] = [
   {
     id: "photo-retouch",
     title: "修图美化",
-    description: "修图美化的常用流程：先抠图去背景，再压缩与编辑图片，最后用 AI 修图与生图补效果。每一步都有能直接打开的在线工具。",
+    description: "修图美化的常用流程：先抠图去背景，再压缩与编辑图片，最后用 AI 修图与生图补效果。每一步都有站内收录的在线工具。",
     intro: "我想修一张照片",
     steps: [
       { label: "第一步：抠图去背景", queries: ["抠图", "去背景"] },
@@ -277,7 +277,7 @@ export const SCENE_PACKS: ScenePack[] = [
   {
     id: "make-resume",
     title: "做简历",
-    description: "做简历找工作的三步：套模板做出一份简历、去招聘平台投递、刷题准备面试。每一步的网站都可直接打开。",
+    description: "做简历找工作的三步：套模板做出一份简历、去招聘平台投递、刷题准备面试。每一步的网站都是站内收录的直达链接。",
     intro: "我要做一份简历找工作",
     steps: [
       { label: "第一步：套模板做简历", queries: ["简历", "简历模板"] },
@@ -337,7 +337,7 @@ export function localReasonOf(site: Site, categoryTitle?: string): string {
   if (desc && cat) return `${desc}（${cat}）`;
   if (desc) return desc;
   if (cat) return cat;
-  return "站内收录站点，可直接打开使用";
+  return "站内收录站点";
 }
 
 export interface ModelPick {

@@ -47,7 +47,7 @@ export function sceneMetaDescription(input: SceneMetaInput): string {
     facts.push(`全程共 ${input.stepCount} 步${heads.length > 0 ? `：${heads.join(' → ')}` : ''}`)
   }
   if (input.siteCount > 0) {
-    facts.push(`每步都给能直接打开的网站（共 ${input.siteCount} 个${tops.length > 0 ? `，含 ${tops.join('、')}` : ''}）`)
+    facts.push(`每步都给站内收录的网站（共 ${input.siteCount} 个${tops.length > 0 ? `，含 ${tops.join('、')}` : ''}）`)
   }
   const factText = facts.join('；')
   if (!factText) return base.slice(0, SITE_DESCRIPTION_MAX)
@@ -64,7 +64,7 @@ export function scenesIndexDescription(input: {
   const titles = (input.sceneTitles ?? []).map((s) => s.trim()).filter(Boolean).slice(0, 6)
   let text = `共 ${input.sceneCount} 个场景包`
   if (titles.length > 0) text += `：${titles.join('、')}等`
-  text += '。每个场景都按先后顺序拆成几步，每步给出能直接打开的网站，照着走就能把一件事办完'
+  text += '。每个场景都按先后顺序拆成几步，每步给出站内收录的网站，照着走就能把一件事办完'
   if (input.totalSites > 0) text += `；全部场景合计覆盖 ${input.totalSites} 个真实收录的网站`
   return `${text}。`.slice(0, SITE_DESCRIPTION_MAX)
 }

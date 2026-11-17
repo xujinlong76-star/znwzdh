@@ -106,3 +106,80 @@ test('E2EE 金库空密码：点加密后“口令至少 6 位”紧贴按钮正
   expect(errorBox!.y).toBeLessThan(844);
   await expect(page.getByText('密封封包已生成')).toHaveCount(0);
 });
+
+test('庞加莱圆盘标签：1280px 与 360px 下 8 个标签两两不相交、不被裁切，点圆点切换锚点', async ({ page }) => {
+  // Wave B ⑥：标签默认全朝右排布时，1280px 下 9 对、360px 下 11 对包围盒相交；
+  // 修复为逐节点锚点偏移（hyperbolic-panel.tsx 的 LABEL_ANCHORS）。
+  // 注意：360px 下 tab 条需横向滚动，Playwright 常规点击 15s 超时（evaluate 点击
+  // 可绕过），属 tab 条既有问题、不在本项内；本用例先在 1280px 切好 tab 再缩视口量测。
+  const LABEL_IDS = ['react', 'vue', 'svelte', 'angular', 'fe_root', 'vscode', 'cursor', 'zed'];
+
+  type Box = { x: number; y: number; width: number; height: number };
+  const intersects = (a: Box, b: Box) =>
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+  async function labelBoxes() {
+    const out: Record<string, Box> = {};
+    for (const id of LABEL_IDS) {
+      const el = page.getByTestId(`poincare-label-${id}`);
+      await expect(el).toBeVisible();
+      const box = await el.boundingBox();
+      expect(box, `标签 ${id} 应有包围盒`).not.toBeNull();
+      out[id] = box!;
+    }
+    return out;
+  }
+  function intersectingPairs(boxes: Record<string, Box>): string[] {
+    const pairs: string[] = [];
+    for (let i = 0; i < LABEL_IDS.length; i++) {
+      for (let j = i + 1; j < LABEL_IDS.length; j++) {
+        const a = LABEL_IDS[i]!;
+        const b = LABEL_IDS[j]!;
+        if (intersects(boxes[a]!, boxes[b]!)) pairs.push(`${a}x${b}`);
+      }
+    }
+    return pairs;
+  }
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/algorithms', { waitUntil: 'domcontentloaded' });
+  await awaitContentReady(page, page.getByText('前沿自适应算法与认知引擎全景测试台'));
+  await page.getByRole('tab', { name: /庞加莱平替/ }).click();
+  await expect(page.getByText('庞加莱双曲圆盘（Poincaré Disk）平替拓扑推导')).toBeVisible({ timeout: 15_000 });
+
+  // 1280px：两两不相交
+  expect(intersectingPairs(await labelBoxes())).toEqual([]);
+
+  // 360px：缩视口后重排，两两仍不相交
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.waitForTimeout(300);
+  expect(intersectingPairs(await labelBoxes())).toEqual([]);
+
+  // 不被 overflow-hidden 祖先（Card）裁切：每个标签盒须完全落在最近的该类祖先盒内
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForTimeout(300);
+  for (const id of LABEL_IDS) {
+    const el = page.getByTestId(`poincare-label-${id}`);
+    const clipped = await el.evaluate((node) => {
+      const r = node.getBoundingClientRect();
+      let p: HTMLElement | null = node.parentElement;
+      while (p) {
+        const cs = getComputedStyle(p);
+        if (cs.overflow === 'hidden' || cs.overflowX === 'hidden' || cs.overflowY === 'hidden') {
+          const pr = p.getBoundingClientRect();
+          return (
+            r.left < pr.left - 0.5 || r.top < pr.top - 0.5 ||
+            r.right > pr.right + 0.5 || r.bottom > pr.bottom + 0.5
+          );
+        }
+        p = p.parentElement;
+      }
+      return false;
+    });
+    expect(clipped, `标签 ${id} 被祖先裁切`).toBe(false);
+  }
+
+  // 点圆点仍切换锚点
+  await page.getByTestId('poincare-node-zed').click();
+  await expect(page.getByText('当前锚点: Zed')).toBeVisible({ timeout: 5_000 });
+});

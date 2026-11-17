@@ -28,6 +28,40 @@ const TECH_NODES: TechNode[] = [
   { id: 'zed', name: 'Zed', category: '编辑器', emb: [-0.58, 0.35] },
 ]
 
+/**
+ * 圆盘标签锚点（Wave B ⑥）：四个前端框架节点与三个编辑器节点各自挤成一团，
+ * 标签默认全朝右排布时，e2e 实测 1280px 下 9 对包围盒相交、360px 下 11 对相交。
+ * 同一簇内上下左右交错；锚点只影响标签相对圆点的位置，TECH_NODES 坐标不动、
+ * 引擎 hyperbolic.ts 不动。top-far 的 28px 间隙是为 360px 下与 Angular 的
+ * 上方标签留出 10px 以上间距（两簇圆点纵向只差约 5px，标签高 22px 固定）；
+ * bottom-wide 的 12px 间隙是为 360px 下与 Zed 的右侧标签留出 4px 以上间距。
+ */
+type LabelAnchor = 'top' | 'top-far' | 'bottom' | 'bottom-wide' | 'right' | 'left-top'
+const LABEL_ANCHORS: Record<string, LabelAnchor> = {
+  react: 'right',
+  vue: 'bottom',
+  svelte: 'left-top',
+  angular: 'top',
+  fe_root: 'top-far',
+  vscode: 'top',
+  cursor: 'bottom-wide',
+  zed: 'right',
+}
+const LABEL_ANCHOR_CLASS: Record<LabelAnchor, string> = {
+  // 标签底边贴圆点顶上 6px，水平居中
+  top: 'bottom-[calc(100%+6px)] left-1/2 -translate-x-1/2',
+  // 同 top，但再抬 28px
+  'top-far': 'bottom-[calc(100%+28px)] left-1/2 -translate-x-1/2',
+  // 标签顶边贴圆点底下 6px，水平居中
+  bottom: 'top-[calc(100%+6px)] left-1/2 -translate-x-1/2',
+  // 同 bottom，但间隙 12px
+  'bottom-wide': 'top-[calc(100%+12px)] left-1/2 -translate-x-1/2',
+  // 标签左边贴圆点右边 6px，垂直居中
+  right: 'left-[calc(100%+6px)] top-1/2 -translate-y-1/2',
+  // 标签右边贴圆点左边 6px，标签底边与圆点中心齐平（避开下方 Vue.js 的标签）
+  'left-top': 'right-[calc(100%+6px)] bottom-1/2',
+}
+
 import {
   findTopAlternativesInHyperbolicSpace,
   poincareDistance,
@@ -121,7 +155,7 @@ export function HyperbolicPanel() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
                 {/* 左侧：2D 庞加莱投影圆盘示意 */}
-                <div className="relative w-full aspect-square max-w-sm mx-auto rounded-full border-2 border-violet-500/30 bg-radial from-violet-500/10 via-background to-background flex items-center justify-center p-4 shadow-inner">
+                <div data-testid="poincare-disk" className="relative w-full aspect-square max-w-sm mx-auto rounded-full border-2 border-violet-500/30 bg-radial from-violet-500/10 via-background to-background flex items-center justify-center p-4 shadow-inner">
                   {/* 同心圆辅助线 */}
                   <div className="absolute inset-4 rounded-full border border-dashed border-violet-400/20 pointer-events-none" />
                   <div className="absolute inset-16 rounded-full border border-dashed border-violet-400/20 pointer-events-none" />
@@ -129,7 +163,8 @@ export function HyperbolicPanel() {
                   <div className="text-xs text-muted-foreground absolute top-2 font-mono">||x|| = 1.0 (流形边界)</div>
                   <div className="text-xs text-muted-foreground absolute bottom-3 font-mono">Poincaré Ball Model</div>
 
-                  {/* 节点在圆盘上的投影点 */}
+                  {/* 节点在圆盘上的投影点：标签按 LABEL_ANCHORS 逐节点锚定（Wave B ⑥），
+                      圆点坐标（TECH_NODES emb）不动；标签盒两两不相交由 e2e 量测锁定 */}
                   {TECH_NODES.map((n) => {
                     const isTarget = n.id === activeTech.id
                     const left = `${50 + n.emb[0] * 42}%`
@@ -137,7 +172,8 @@ export function HyperbolicPanel() {
                     return (
                       <div
                         key={n.id}
-                        className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center gap-1.5 cursor-pointer transition-all hover:scale-125 z-10`}
+                        data-testid={`poincare-node-${n.id}`}
+                        className="absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer transition-all hover:scale-125 z-10"
                         style={{ left, top }}
                         onClick={() => setSelectedTech(n.id)}
                       >
@@ -149,7 +185,8 @@ export function HyperbolicPanel() {
                           }`}
                         />
                         <span
-                          className={`text-xs font-mono px-1.5 py-0.5 rounded shadow-2xs transition-colors ${
+                          data-testid={`poincare-label-${n.id}`}
+                          className={`absolute whitespace-nowrap text-xs font-mono px-1.5 py-0.5 rounded shadow-2xs transition-colors ${LABEL_ANCHOR_CLASS[LABEL_ANCHORS[n.id]!]} ${
                             isTarget
                               ? 'bg-violet-600 text-white font-bold'
                               : 'bg-background/90 text-foreground border border-border/60 hover:border-violet-500/40'

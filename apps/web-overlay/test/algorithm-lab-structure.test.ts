@@ -240,6 +240,43 @@ describe("庞加莱双曲面板必须用 core 引擎，不许手写距离公式"
   });
 });
 
+describe("庞加莱圆盘标签锚点（Wave B ⑥）", () => {
+  // 2026-11-17：四个前端框架节点与三个编辑器节点各自挤成一团，标签默认全朝
+  // 右排布时 e2e 实测 1280px 下 9 对、360px 下 11 对包围盒相交（后渲染的盖住
+  // 先渲染的）。修复只动本面板：给标签加逐节点锚点偏移 + whitespace-nowrap，
+  // TECH_NODES 坐标与 hyperbolic.ts 引擎一律不动；两两不相交由 e2e 量测锁定。
+  const panel = () =>
+    overlayRead("src/components/algorithm-lab/hyperbolic-panel.tsx");
+
+  it("8 个节点各有锚点，标签用 whitespace-nowrap 且带定位 testid", () => {
+    expect(panel()).toContain("LABEL_ANCHORS");
+    expect(panel()).toContain("react: 'right'");
+    expect(panel()).toContain("vue: 'bottom'");
+    expect(panel()).toContain("svelte: 'left-top'");
+    expect(panel()).toContain("angular: 'top'");
+    expect(panel()).toContain("fe_root: 'top-far'");
+    expect(panel()).toContain("vscode: 'top'");
+    expect(panel()).toContain("cursor: 'bottom-wide'");
+    expect(panel()).toContain("zed: 'right'");
+    expect(panel()).toContain("whitespace-nowrap");
+    expect(panel()).toContain("poincare-label-");
+    expect(panel()).toContain("poincare-disk");
+    // 旧布局：标签是圆点右侧 flex 行的一部分（正是重叠的根源），必须消失
+    expect(panel()).not.toContain("flex items-center gap-1.5 cursor-pointer");
+  });
+
+  it("TECH_NODES 坐标不动（锚点只移标签，不移圆点）", () => {
+    expect(panel()).toContain("emb: [0.65, 0.2]");
+    expect(panel()).toContain("emb: [0.63, 0.25]");
+    expect(panel()).toContain("emb: [0.62, 0.28]");
+    expect(panel()).toContain("emb: [0.67, 0.15]");
+    expect(panel()).toContain("emb: [0.15, 0.05]");
+    expect(panel()).toContain("emb: [-0.6, 0.3]");
+    expect(panel()).toContain("emb: [-0.62, 0.32]");
+    expect(panel()).toContain("emb: [-0.58, 0.35]");
+  });
+});
+
 describe("防虚假 200 面板必须用 core 引擎，不许手写熵 + 硬编码词表", () => {
   // 2026-11-10：此面板此前手写 calculateTextEntropy 并内联硬编码 6 个停放关键词，
   // 而 core 的 health-sentinel 是完整引擎：

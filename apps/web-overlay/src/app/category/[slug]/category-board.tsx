@@ -197,7 +197,12 @@ export async function CategoryBoard({
   const curatedRelated = resolveRelatedCategories(category, categories, counts)
   const altLabels = categoryAltLabels(category)
 
-  // 高频标签：只取本页站点里出现过的标签，链接到已有标签页
+  // 高频标签：只取本页站点里出现过的标签，按频次排序。
+  // topTags（前 5）喂给 FilterBar 做「标签精选（本页）」筛选按钮；底部
+  // 「相关标签」只放排名 6–10 的次高频标签，仍做 /tags 导航（Wave C 第 16 项）：
+  // 同一份 topTags 此前在两处各渲染一次，同一标签在同一页既是按钮又是链接
+  // （实测 3/3 分类页两处标签集合逐字相同，只差按钮带计数后缀）。
+  // 本页不同标签不足 6 个时 relatedTags 为空，底部整段不渲染。
   const tagCounts = new Map<string, number>()
   for (const site of sites) {
     for (const tag of site.tags ?? []) {
@@ -205,9 +210,11 @@ export async function CategoryBoard({
       if (tagName) tagCounts.set(tagName, (tagCounts.get(tagName) ?? 0) + 1)
     }
   }
-  const topTags = [...tagCounts.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-CN'))
-    .slice(0, TAG_LINKS)
+  const rankedTags = [...tagCounts.entries()].sort(
+    (a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-CN'),
+  )
+  const topTags = rankedTags.slice(0, TAG_LINKS)
+  const relatedTags = rankedTags.slice(TAG_LINKS, TAG_LINKS * 2).map(([tag]) => tag)
 
   const isDramaZone = category
     ? isDramaCategoryRef(category.id) || isDramaCategoryRef(category.slug) || isDramaCategoryRef(category.title)
@@ -557,11 +564,11 @@ export async function CategoryBoard({
             </section>
           ) : null}
 
-          {topTags.length > 0 ? (
+          {relatedTags.length > 0 ? (
             <section className="pt-2 space-y-2">
               <h2 className="text-sm font-semibold text-foreground">相关标签</h2>
               <div className="flex flex-wrap gap-2">
-                {topTags.map(([tag]) => (
+                {relatedTags.map((tag) => (
                   <Link
                     key={tag}
                     href={`/tags/${encodeURIComponent(tagSlug(tag))}`}

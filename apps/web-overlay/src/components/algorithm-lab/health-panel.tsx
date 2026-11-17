@@ -53,8 +53,24 @@ export function HealthPanel() {
       reason: audit.reason,
       confidence: audit.confidence,
       textLength: audit.textLength,
+      truncated: audit.truncated,
     }
   }, [healthSnippet])
+
+  // 判定信号与引擎 auditPageHealth 的分支顺序一致：关键词 → 内容量 → 熵值；
+  // 面板输入为完整文本（未传 truncated 选项），截断感知恒为 false，仅作口径说明。
+  // 2026-11-17 Wave B ②：默认停放样本 H ≈ 4.25，靠关键词检出而非熵值——
+  // 信号行就是为了让这一点在结果区一眼可见。
+  const healthSignal =
+    healthAudit.matched.length > 0
+      ? `关键词（命中 ${healthAudit.matched.length} 处停放特征词）`
+      : healthAudit.textLength < 60
+        ? '内容量（有效字符 < 60）'
+        : healthAudit.entropy < 2.0
+          ? '熵值（H < 2.0）'
+          : healthAudit.truncated
+            ? '截断感知（响应不完整，本次结论不可信）'
+            : '无异常信号'
 
   return (
     <div className="space-y-4">
@@ -113,7 +129,7 @@ export function HealthPanel() {
                     </div>
                   </div>
                   <p className="text-xs text-muted-foreground mt-3 pt-2 border-t border-border/40">
-                    正常技术站 H &ge; 3.5；空白/停放页 H &lt; 2.0
+                    字符级 Shannon 熵：空白/高度重复模板页常 H &lt; 2.0；自然文本通常 4–6。停放样本实测 H ≈ 4.25，靠停放关键词检出而非熵值。
                   </p>
                 </div>
 
@@ -154,6 +170,7 @@ export function HealthPanel() {
                     </div>
                   </div>
                   <p className="text-xs text-muted-foreground mt-3 pt-2 border-t border-border/30">{healthAudit.reason}</p>
+                  <p className="text-xs text-muted-foreground mt-2">判定信号：{healthSignal}</p>
                 </div>
               </div>
             </CardContent>

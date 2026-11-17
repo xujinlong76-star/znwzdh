@@ -65,3 +65,20 @@ test('推测预渲染阈值同步：上方改 0.9，下方沙箱同步跟随', a
   await page.getByTestId('speculation-threshold-0.95').click();
   await expect(page.getByTestId('trajectory-rules-script')).not.toContainText('"prerender"');
 });
+
+test('文本熵文案与实测一致：停放样本 H ≈ 4.25，靠关键词检出', async ({ page }) => {
+  await page.goto('/algorithms', { waitUntil: 'domcontentloaded' });
+  await awaitContentReady(page, page.getByText('前沿自适应算法与认知引擎全景测试台'));
+
+  await page.getByRole('tab', { name: /文本熵巡检/ }).click();
+  await expect(page.getByText('Shannon 文本信息熵与防虚假 200 巡检引擎')).toBeVisible({ timeout: 15_000 });
+
+  // 默认停放样本：文案不再声称停放页 H < 2.0，改说实测值与检出方式
+  await expect(page.getByText('停放样本实测 H ≈ 4.25')).toBeVisible();
+  await expect(page.getByText('靠停放关键词检出而非熵值')).toBeVisible();
+  await expect(page.getByText('停放页 H < 2.0')).toHaveCount(0);
+
+  // 默认停放样本实测 H = 4.2554，状态为疑似停放，信号行写明是关键词命中
+  await expect(page.getByText('4.2554')).toBeVisible();
+  await expect(page.getByText('判定信号：关键词')).toBeVisible();
+});

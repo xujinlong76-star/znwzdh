@@ -261,6 +261,20 @@ describe("防虚假 200 面板必须用 core 引擎，不许手写熵 + 硬编�
     expect(panel).toContain("audit.status");
   });
 
+  it("熵文案与实测一致：不再声称停放页 H < 2.0，并注明判定信号", () => {
+    const panel = overlayRead("src/components/algorithm-lab/health-panel.tsx");
+    // 2026-11-17 Wave B ②：默认停放样本实测 H = 4.2554（自然文本通常 4–6），
+    // 文案原先写「空白/停放页 H < 2.0」与演示数据自相矛盾；停放样本实际靠
+    // 19 条关键词检出（health-entropy-samples.test.ts 钉住三样本 H 值）。
+    expect(panel).not.toContain("停放页 H &lt; 2.0");
+    expect(panel).not.toContain("停放页 H < 2.0");
+    expect(panel).toContain("自然文本通常 4–6");
+    expect(panel).toContain("停放样本实测 H ≈ 4.25");
+    expect(panel).toContain("靠停放关键词检出而非熵值");
+    // 结果区注明本次是哪个信号命中（关键词 / 熵值 / 内容量 / 截断感知）
+    expect(panel).toContain("判定信号");
+  });
+
   it("core 镜像已登记 health-sentinel 且带完整关键词表", () => {
     let rootDir = HERE;
     let manifestPath = "";

@@ -56,6 +56,17 @@ export function VaultPanel() {
     null,
   );
   const [vaultError, setVaultError] = useState<string | null>(null);
+  // 报错归属：加密侧（左栏）与解密/篡改侧（右栏）各在操作按钮正下方渲染。
+  // B5：此前报错只在右栏渲染，移动端单列时空密码点加密的报错在按钮下方一屏之外。
+  const [vaultErrorSide, setVaultErrorSide] = useState<"encrypt" | "decrypt" | null>(null);
+  const reportVaultError = (side: "encrypt" | "decrypt", message: string) => {
+    setVaultErrorSide(side);
+    setVaultError(message);
+  };
+  const clearVaultError = () => {
+    setVaultError(null);
+    setVaultErrorSide(null);
+  };
   const [isEncrypting, setIsEncrypting] = useState(false);
   const [deriveMs, setDeriveMs] = useState<number | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
@@ -67,18 +78,18 @@ export function VaultPanel() {
 
   const handleEncryptVault = async () => {
     if (vaultPassword.length < 6) {
-      setVaultError("口令至少 6 位");
+      reportVaultError("encrypt", "口令至少 6 位");
       return;
     }
     setIsEncrypting(true);
-    setVaultError(null);
+    clearVaultError();
     try {
       setDeriveMs(await measureVaultDeriveMs(vaultPassword));
       const payload = await encryptVault(vaultItems, vaultPassword);
       setEncryptedPayload(payload);
       setDecryptedItems(null);
     } catch (err) {
-      setVaultError(err instanceof Error ? err.message : String(err));
+      reportVaultError("encrypt", err instanceof Error ? err.message : String(err));
     } finally {
       setIsEncrypting(false);
     }
@@ -86,16 +97,16 @@ export function VaultPanel() {
 
   const handleDecryptVault = async () => {
     if (decryptInputPassword.length < 6) {
-      setVaultError("口令至少 6 位");
+      reportVaultError("decrypt", "口令至少 6 位");
       return;
     }
     if (!encryptedPayload) return;
-    setVaultError(null);
+    clearVaultError();
     try {
       const items = await decryptVault(encryptedPayload, decryptInputPassword);
       setDecryptedItems(items);
     } catch (err) {
-      setVaultError(err instanceof Error ? err.message : String(err));
+      reportVaultError("decrypt", err instanceof Error ? err.message : String(err));
       setDecryptedItems(null);
     }
   };
@@ -109,24 +120,24 @@ export function VaultPanel() {
         2000,
       );
     } else {
-      setVaultError(`复制失败：${result.reason}`);
+      reportVaultError("encrypt", `复制失败：${result.reason}`);
     }
   };
 
   const handleTamperCiphertext = async () => {
     if (!encryptedPayload) {
-      setVaultError("请先加密生成密文包，再做篡改测试");
+      reportVaultError("decrypt", "请先加密生成密文包，再做篡改测试");
       return;
     }
     const { tampered, position, from, to } = tamperCiphertextBase64(
       encryptedPayload.cipherTextBase64,
     );
     if (position < 0) {
-      setVaultError("密文为空，无法篡改");
+      reportVaultError("decrypt", "密文为空，无法篡改");
       return;
     }
     setTamperInfo({ position, from, to });
-    setVaultError(null);
+    clearVaultError();
     setDecryptedItems(null);
     try {
       const tamperedPayload = {
@@ -135,9 +146,10 @@ export function VaultPanel() {
       };
       const items = await decryptVault(tamperedPayload, vaultPassword);
       setDecryptedItems(items);
-      setVaultError("篡改后仍能解密（异常，请检查 GCM 认证）");
+      reportVaultError("decrypt", "篡改后仍能解密（异常，请检查 GCM 认证）");
     } catch (err) {
-      setVaultError(
+      reportVaultError(
+        "decrypt",
         `篡改被拦截：密文第 ${position + 1} 位由「${from}」改为「${to}」后，用正确口令解密失败——AES-GCM 认证标签不匹配（${err instanceof Error ? err.message : String(err)}）。原始密文包未被修改，可继续正常解密。`,
       );
     }
@@ -229,6 +241,13 @@ export function VaultPanel() {
                   ? "派生密钥加密中..."
                   : "执行 AES-256-GCM 加密"}
               </Button>
+
+              {vaultError && vaultErrorSide === "encrypt" && (
+                <div className="p-3 rounded-lg border border-destructive/40 bg-destructive/15 text-xs text-destructive-text flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 shrink-0" />
+                  <span>{vaultError}</span>
+                </div>
+              )}
 
               <div className="p-3 rounded-lg border border-border/50 bg-muted/30 space-y-1 text-xs">
                 <div className="font-bold">KDF 参数（公开常量）</div>
@@ -392,7 +411,7 @@ export function VaultPanel() {
                 </div>
               )}
 
-              {vaultError && (
+              {vaultError && vaultErrorSide === "decrypt" && (
                 <div className="p-3 rounded-lg border border-destructive/40 bg-destructive/15 text-xs text-destructive-text flex items-center gap-2">
                   <ShieldAlert className="w-4 h-4 shrink-0" />
                   <span>{vaultError}</span>

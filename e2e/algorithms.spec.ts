@@ -82,3 +82,27 @@ test('文本熵文案与实测一致：停放样本 H ≈ 4.25，靠关键词检
   await expect(page.getByText('4.2554')).toBeVisible();
   await expect(page.getByText('判定信号：关键词')).toBeVisible();
 });
+
+test('E2EE 金库空密码：点加密后“口令至少 6 位”紧贴按钮正下方、无需滚动', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/algorithms', { waitUntil: 'domcontentloaded' });
+  await awaitContentReady(page, page.getByText('前沿自适应算法与认知引擎全景测试台'));
+
+  await page.getByRole('tab', { name: /E2EE 金库/ }).click();
+  await expect(page.getByText('本地优先 E2EE 端到端加密金库')).toBeVisible({ timeout: 15_000 });
+
+  // 密码框留空点加密：报错应紧贴按钮正下方（100px 内）且在视口内，同时不生成密文包
+  const encryptButton = page.getByRole('button', { name: '执行 AES-256-GCM 加密' });
+  await expect(encryptButton).toBeVisible();
+  await encryptButton.click();
+
+  const error = page.getByText('口令至少 6 位');
+  await expect(error).toBeVisible({ timeout: 5_000 });
+  const buttonBox = await encryptButton.boundingBox();
+  const errorBox = await error.boundingBox();
+  expect(buttonBox).not.toBeNull();
+  expect(errorBox).not.toBeNull();
+  expect(errorBox!.y - (buttonBox!.y + buttonBox!.height)).toBeLessThan(100);
+  expect(errorBox!.y).toBeLessThan(844);
+  await expect(page.getByText('密封封包已生成')).toHaveCount(0);
+});

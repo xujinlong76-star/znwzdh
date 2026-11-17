@@ -410,6 +410,22 @@ describe("算法实验室 W1-3: 金库 KDF 参数公开 + 派生耗时 + 篡改�
     expect(panel()).not.toContain("slice(0, 36)");
   });
 
+  it("B5：报错分栏渲染——加密侧报错在左栏按钮正下方，解密/篡改侧仍在右栏", () => {
+    // 空密码点加密时“口令至少 6 位”只在右栏渲染，移动端单列下报错在按钮一屏之外；
+    // 报错须按来源分栏：加密/复制侧归左栏、解密/篡改侧归右栏，互不串位。
+    expect(panel()).toContain('vaultErrorSide === "encrypt"');
+    expect(panel()).toContain('vaultErrorSide === "decrypt"');
+    expect(panel()).toContain('reportVaultError("encrypt", "口令至少 6 位")');
+    expect(panel()).toContain('reportVaultError("decrypt", "口令至少 6 位")');
+    // 左栏报错块紧跟加密按钮之后（在 KDF 参数块之前），右栏报错块仍在篡改信息之后
+    const encryptButtonAt = panel().indexOf("执行 AES-256-GCM 加密");
+    const leftErrorAt = panel().indexOf('vaultErrorSide === "encrypt" && (');
+    const kdfAt = panel().indexOf("KDF 参数（公开常量）");
+    expect(encryptButtonAt).toBeGreaterThan(-1);
+    expect(leftErrorAt).toBeGreaterThan(encryptButtonAt);
+    expect(kdfAt).toBeGreaterThan(leftErrorAt);
+  });
+
   it("复制走 lib/clipboard.ts 的 copyText，不直接摸 navigator.clipboard", () => {
     expect(panel()).toContain("copyText");
     expect(panel()).toContain('from "@/lib/clipboard"');

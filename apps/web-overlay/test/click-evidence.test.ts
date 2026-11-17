@@ -66,6 +66,29 @@ function okResponse() {
   return new Response('{"ok":true}', { status: 200, headers: { "Content-Type": "application/json" } });
 }
 
+/**
+ * 只给本次用例的 window 补 sessionStorage：共用的 stubBrowserEnv 不能带它——
+ * 带了会让其它 reportClick 用例也自动带上会话键，精确断言 body 形状的会多一个字段。
+ * 必须先调 stubBrowserEnv（它重建 window 对象），再补这个。
+ */
+function stubSessionStorage(value: string) {
+  const map = new Map([["navhub.search.sessionId", value]]);
+  const store = {
+    get length() {
+      return map.size;
+    },
+    key: (i: number) => [...map.keys()][i] ?? null,
+    getItem: (k: string) => (map.has(k) ? map.get(k)! : null),
+    setItem: (k: string, v: string) => {
+      map.set(k, v);
+    },
+    removeItem: (k: string) => {
+      map.delete(k);
+    },
+  };
+  (globalThis as unknown as { window: { sessionStorage: unknown } }).window.sessionStorage = store;
+}
+
 describe("buildClickEventBody", () => {
   it("只有 siteId 时不携带任何空字段", () => {
     expect(buildClickEventBody("site-1")).toEqual({ kind: "click", siteId: "site-1" });
@@ -116,6 +139,22 @@ describe("buildClickEventBody", () => {
     expect(buildClickEventBody("site-1", { eventId: "x".repeat(65) })).toEqual({ kind: "click", siteId: "site-1" });
     expect(buildClickEventBody("site-1", { eventId: "带 空格/斜杠" })).toEqual({ kind: "click", siteId: "site-1" });
   });
+
+  it("会话键 F6：合法值进 body，超界或含非法字符的被丢弃", () => {
+    expect(buildClickEventBody("site-1", { sessionId: "sess-abc-123" })).toEqual({
+      kind: "click",
+      siteId: "site-1",
+      sessionId: "sess-abc-123",
+    });
+    expect(buildClickEventBody("site-1", { sessionId: "x".repeat(65) })).toEqual({
+      kind: "click",
+      siteId: "site-1",
+    });
+    expect(buildClickEventBody("site-1", { sessionId: "带 空格/斜杠" })).toEqual({
+      kind: "click",
+      siteId: "site-1",
+    });
+  });
 });
 
 describe("newClickEventId", () => {
@@ -163,6 +202,39 @@ describe("reportClick", () => {
     reportClick("site-1", "anon-123");
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(fetchMock.mock.calls[0]![1].keepalive).toBe(true);
+  });
+
+  it("没显式给会话键时自动带上本标签页的键（F6）", async () => {
+    stubBrowserEnv();
+    stubSessionStorage("sess-tab-1");
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => okResponse());
+    vi.stubGlobal("fetch", fetchMock);
+    reportClick("site-1", "anon-123", { query: "ai", position: 1 });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const body = JSON.parse(String(fetchMock.mock.calls[0]![1].body)) as Record<string, unknown>;
+    expect(body.sessionId).toBe("sess-tab-1");
+  });
+
+  it("关掉遥测时不自动带会话键", async () => {
+    stubBrowserEnv({ telemetryEnabled: false });
+    stubSessionStorage("sess-tab-1");
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => okResponse());
+    vi.stubGlobal("fetch", fetchMock);
+    reportClick("site-1", "anon-123", { query: "ai", position: 1 });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const body = JSON.parse(String(fetchMock.mock.calls[0]![1].body)) as Record<string, unknown>;
+    expect(body.sessionId).toBeUndefined();
+  });
+
+  it("调用方显式给的会话键优先于自动生成的", async () => {
+    stubBrowserEnv();
+    stubSessionStorage("sess-tab-1");
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => okResponse());
+    vi.stubGlobal("fetch", fetchMock);
+    reportClick("site-1", "anon-123", { query: "ai", sessionId: "sess-explicit-7" });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const body = JSON.parse(String(fetchMock.mock.calls[0]![1].body)) as Record<string, unknown>;
+    expect(body.sessionId).toBe("sess-explicit-7");
   });
 
   it("调用方自带的幂等键原样使用（重试要复用同一个键）", async () => {

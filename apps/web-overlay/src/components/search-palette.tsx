@@ -933,14 +933,16 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     inputRef.current?.focus()
   }, [])
 
-  const openSite = useCallback((hit: HubSearchHit) => {
+  const openSite = useCallback((hit: HubSearchHit, position?: number) => {
     const site = hit.site
     if (!site) return
     // 把「这次命中来自哪一路」带回中枢：telemetry.ts 只有在带 query 时才更新
     // LinUCB 通道权重；只发 siteId 会让在线学习永远收不到真实反馈。
+    // position 是它在本次返回列表里的名次（1 起，F5）：鼠标点与键盘回车都走
+    // 同一个 onClick（键盘经 el.click() 触发），名次由渲染时的下标传入。
     const channel = Object.entries(hit.contributions ?? {})
       .sort((a, b) => b[1].value - a[1].value)[0]?.[0]
-    reportClick(site.id, identity, { query, channel })
+    reportClick(site.id, identity, { query, channel, position })
     // site.url 来自后端检索结果（源头是站点库），同样过安全闸：
     // 非 http(s) 一律不跳，避免 javascript: 之类的脏数据直达执行
     const url = safeHref(site.url, '')
@@ -2156,7 +2158,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
               ) : (
 
 
-                hits.map((hit) => {
+                hits.map((hit, index) => {
                   const site = hit.site
                   if (!site) return null
                   const channels = Object.keys(hit.contributions ?? {})
@@ -2169,7 +2171,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                       data-nav-index={navIndexById.get('site-' + site.id) ?? -1}
                       data-nav-item="site"
                       aria-selected={navIndexById.get('site-' + site.id) === activeIndex}
-                      onClick={() => openSite(hit)}
+                      onClick={() => openSite(hit, index + 1)}
                       className={`flex items-center gap-3 py-3 px-3 cursor-pointer ${
                         navIndexById.get('site-' + site.id) === activeIndex ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/50'
                       }`}

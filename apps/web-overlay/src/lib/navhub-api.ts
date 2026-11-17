@@ -16,6 +16,7 @@
 import { isNotFound, type DegradedHandler } from './degrade'
 import { getIdentity } from './identity'
 import { enqueueClickReport, readClickOutbox, removeClickReports, type ClickOutboxEntry } from './offline-recent'
+import { SEARCH_SESSION_HEADER, SESSION_ID_RE, getSearchSessionId } from './search-session'
 import { readLocalUserSettings } from './user-settings'
 import type { HubWatchEntry, WatchCadence } from './watchlist'
 import type { PluginDiffResult, PluginManifest, PluginKind } from './plugins/plugin-manifest'
@@ -454,6 +455,11 @@ export interface SearchParams {
   mode?: 'hybrid' | 'keyword' | 'semantic'
   /** 身份标识（匿名 anonId 或登录 userId），用于个性化与历史 */
   identity?: string
+  /**
+   * 会话键 F6（显式覆盖）：不传时 searchSites 自动带上本标签页的键；
+   * 测试或非浏览器调用方用它显式注入，非法值按「没带」处理。
+   */
+  sessionId?: string
 }
 
 export async function searchSites(params: SearchParams, signal?: AbortSignal): Promise<HubSearchResult> {
@@ -466,8 +472,25 @@ export async function searchSites(params: SearchParams, signal?: AbortSignal): P
   if (params.mode) query.set('mode', params.mode)
   // 兼容旧中枢：query 保留 anonId；新中枢优先读 X-Navhub-Anon-Id header（防日志泄漏）
   if (params.identity) query.set('anonId', params.identity)
+  // F6 会话键：只走 X-Navhub-Session-Id 头（不进 query——query 会进日志与缓存键）。
+  // 关掉遥测时不带：本地开关就是匿名用户的遥测开关，登录用户服务端另有同一闸门。
+  // 显式传的 sessionId 须过字符集校验：非法值按「没带」处理（与 eventId 同口径），
+  // 脏值不能让整次搜索降级；不传时自动取本标签页的键。
+  const explicitSessionId = params.sessionId?.trim()
+  const sessionId =
+    explicitSessionId !== undefined && explicitSessionId !== ""
+      ? SESSION_ID_RE.test(explicitSessionId)
+        ? explicitSessionId
+        : null
+      : readLocalUserSettings().telemetryEnabled
+        ? getSearchSessionId()
+        : null
+  const headers = {
+    ...anonHeaders(params.identity),
+    ...(sessionId ? { [SEARCH_SESSION_HEADER]: sessionId } : {}),
+  }
   try {
-    return await getJson<HubSearchResult>('/api/search?' + query.toString(), signal, anonHeaders(params.identity))
+    return await getJson<HubSearchResult>('/api/search?' + query.toString(), signal, headers)
   } catch (err) {
     if ((err as Error)?.name === 'AbortError') throw err
     return { hits: [], channelsUsed: [], semanticAvailable: false, tookMs: 0, degraded: true }
@@ -491,6 +514,11 @@ export interface ClickReportContext {
   eventId?: string
   /** 客户端点击时刻（毫秒）：离线补报时它才是「用户什么时候点的」 */
   clientCreatedAt?: number
+  /**
+   * 会话键 F6（显式覆盖）：不传时 reportClick 自动带上本标签页的键；
+   * 与搜索头同一串值，服务端只写进 click 事件 meta。
+   */
+  sessionId?: string
 }
 
 const CLICK_CHANNELS = new Set(['exact', 'fts', 'pinyin', 'semantic', 'personal'])
@@ -532,6 +560,9 @@ export function buildClickEventBody(
   if (typeof context?.clientCreatedAt === 'number' && Number.isFinite(context.clientCreatedAt)) {
     body.clientCreatedAt = Math.floor(context.clientCreatedAt)
   }
+  // F6 会话键：与 eventId 同口径（1–64 位 [A-Za-z0-9_-]），脏值按「没带」处理
+  const sessionId = context?.sessionId?.trim()
+  if (sessionId && CLICK_EVENT_ID_RE.test(sessionId)) body.sessionId = sessionId
   return body
 }
 
@@ -682,7 +713,17 @@ export async function flushClickOutbox(): Promise<number> {
 export function reportClick(siteId: string, identity?: string, context?: ClickReportContext): void {
   const eventId = context?.eventId?.trim() || newClickEventId()
   const clientCreatedAt = context?.clientCreatedAt ?? Date.now()
-  const body = buildClickEventBody(siteId, { ...context, eventId, clientCreatedAt })
+  // F6 会话键：调用方没显式给时自动带上本标签页的键——搜索结果点击与浏览点击
+  // 都带，同一会话的「搜了什么 → 点了什么」才能串起来；遥测关着时不带，
+  // 字符集校验在 buildClickEventBody 里（显式传的脏值同样按「没带」处理）。
+  const sessionId =
+    context?.sessionId ?? (readLocalUserSettings().telemetryEnabled ? getSearchSessionId() : null)
+  const body = buildClickEventBody(siteId, {
+    ...context,
+    eventId,
+    clientCreatedAt,
+    ...(sessionId ? { sessionId } : {}),
+  })
   ensureOutboxDrainTriggers()
   void (async () => {
     const delivered = await deliverClickEvent(body, identity)

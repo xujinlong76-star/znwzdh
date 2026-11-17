@@ -101,6 +101,12 @@ export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
       eventId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
       /** 客户端事件时刻（毫秒）：重放时保住真实点击时间，不被服务端 now() 抹平 */
       clientCreatedAt: z.number().int().positive().optional(),
+      /**
+       * 会话键 F6：与搜索头同一串值（search-session.ts），只进 click 事件 meta。
+       * 字符集在落库处与 eventId 同口径校验（非法值按「没带」处理，不 400 整条事件）；
+       * 闸门与归属身份同一条：关掉遥测的用户不留会话键。
+       */
+      sessionId: z.string().max(64).optional(),
     }).safeParse(req.body ?? {});
     if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
     const rawIdentity = requestIdentityOf(req as never);
@@ -119,8 +125,15 @@ export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
 
     const recordedIdentity = telemetryEnabled ? identity : null;
 
+    // 会话键 F6：只在遥测开着时落库（与归属身份同一闸门）；字符集与 eventId 同口径，
+    // 非法值按「没带」处理——一条脏 sessionId 不能让整条点击证据被拒。
+    const sessionId =
+      telemetryEnabled && typeof body.data.sessionId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(body.data.sessionId.trim())
+        ? body.data.sessionId.trim()
+        : undefined;
+
     const meta =
-      recordedIdentity || body.data.pluginSlug || body.data.outcome || body.data.code || body.data.position !== undefined || body.data.source
+      recordedIdentity || body.data.pluginSlug || body.data.outcome || body.data.code || body.data.position !== undefined || body.data.source || sessionId !== undefined
         ? {
             ...(recordedIdentity ? { identity: recordedIdentity } : {}),
             ...(body.data.pluginSlug ? { slug: body.data.pluginSlug } : {}),
@@ -128,6 +141,7 @@ export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
             ...(body.data.code ? { code: body.data.code } : {}),
             ...(body.data.position !== undefined ? { position: body.data.position } : {}),
             ...(body.data.source ? { source: body.data.source } : {}),
+            ...(sessionId !== undefined ? { sessionId } : {}),
           }
         : undefined;
     // 遥测事件不阻断主操作（与其余 recordEvent 调用点保持一致的容错语义）

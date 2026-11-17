@@ -204,6 +204,7 @@ export function SpotlightModal({
     (
       site: { id: string; title?: string | null; url: string; iconKey?: string | null },
       hit?: HubSearchHit,
+      position?: number,
     ) => {
       const url = safeHref(site.url, '')
       // 先过安全闸再上报：给一个根本打不开的脏 URL 记一次点击，会污染热度信号
@@ -211,7 +212,9 @@ export function SpotlightModal({
       const channel = hit
         ? Object.entries(hit.contributions ?? {}).sort((a, b) => b[1].value - a[1].value)[0]?.[0]
         : undefined
-      reportClick(site.id, identity, { query, channel })
+      // position 是它在本次返回列表里的名次（1 起，F5）：键盘回车传 selectedIndex + 1，
+      // 鼠标点传渲染下标 + 1；视频/插件行不走这里，不会混进站点名次。
+      reportClick(site.id, identity, { query, channel, position })
       // 与首页卡片、内联搜索共用同一份离线「最近访问」：从 ⌘K 打开的站点
       // 断网后也要能在本地列表里找到，否则超级控制台这条路径就漏了快照。
       recordOfflineVisit({
@@ -809,7 +812,7 @@ export function SpotlightModal({
     if (selectedIndex < totalSiteHits) {
       const hit = hits[selectedIndex]
       if (hit?.site?.url) {
-        openSite(hit.site, hit)
+        openSite(hit.site, hit, selectedIndex + 1)
         setOpen(false)
       }
     } else if (selectedIndex < totalSiteHits + totalVideoHits) {
@@ -1295,7 +1298,7 @@ export function SpotlightModal({
                       <div
                         key={hit.siteId}
                         onClick={() => {
-                          openSite(site, hit)
+                          openSite(site, hit, idx + 1)
                           setOpen(false)
                         }}
                         id={optionIdOf(idx)}

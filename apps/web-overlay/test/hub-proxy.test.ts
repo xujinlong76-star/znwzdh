@@ -218,6 +218,10 @@ describe("pickResponseHeaders", () => {
       expect(FORWARD_REQUEST_HEADERS).toContain(header);
     }
   });
+
+  it("forwards the search session header so search events keep their session key (F6)", () => {
+    expect(FORWARD_REQUEST_HEADERS).toContain("x-navhub-session-id");
+  });
 });
 
 describe("sanitizeForwardedFor", () => {

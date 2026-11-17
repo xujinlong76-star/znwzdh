@@ -33,6 +33,9 @@ export const FORWARD_REQUEST_HEADERS = [
   'x-user-id',
   'x-navhub-anon-id',
   'x-anon-id',
+  // 搜索会话键 F6（search-session.ts）：只进事件 meta，不进 Vary、不进缓存键，
+  // 丢了它搜索照常返回、只是那次搜索记不进会话——所以必须显式放行，不能靠默认拒绝。
+  'x-navhub-session-id',
 ] as const
 
 /** 可以回传给浏览器的响应头白名单（中枢会给出缓存/校验语义） */

@@ -138,6 +138,25 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     const attributedIdentity = req && identity && telemetryEnabled ? identity : null;
 
     /**
+     * 会话键 F6：前端每标签页生成一串随机串（search-session.ts，sessionStorage，
+     * 关标签页即焚），经 `X-Navhub-Session-Id` 头随搜索请求带来，只写进事件 meta。
+     *
+     * 为什么是头不是 query：anonId 当年走 query 留下的教训（navhub-api.ts:anonHeaders）
+     * ——query 会残留在浏览器历史与网关访问日志里；头不进 Vary、不进缓存键，
+     * 同一查询在不同会话仍共享同一份 20 秒缓存（响应体本身与会话无关）。
+     *
+     * 校验：只接受 1–64 位的 [A-Za-z0-9_-]（UUID 与本机回落格式都过），
+     * 非法值按「没带」处理——遥测字段绝不能让一次正常搜索 400。
+     * 闸门与归属身份同一条：关掉遥测的用户不留会话键（分母是「同意者」，见 05-metrics §5.3）。
+     * 服务端不做任何会话状态维护，只存字段；禁止与 userId 做长期映射表。
+     */
+    const rawSessionId = req?.headers["x-navhub-session-id"];
+    const sessionId =
+      req && telemetryEnabled && typeof rawSessionId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(rawSessionId.trim())
+        ? rawSessionId.trim()
+        : null;
+
+    /**
      * HEAD 只探测元信息，不是一次用户搜索。
      *
      * Fastify 的 exposeHeadRoutes 默认开启（server.ts:127），HEAD 因而复用本处理器；
@@ -192,8 +211,23 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     let suggestionsDegraded = false;
     if (q) {
       if (isFirstPage && !isProbe) {
+        // P0-1 埋点 F1–F4：响应体里已有的值原样抄进 search 事件 meta，不新增采集维度。
+        // resultCount = 本次返回命中数；tookMs = 服务端耗时；channelsUsed = 实际走过的
+        // 通道；planner 缺席即 "full"（early-exit 只在提前退出时才有值，缺席不是缺失）。
+        // F6 sessionId 只在「带了合法头且遥测开着」时出现，其余行没有这个键——
+        // 填充率按「有键的行 / 全部行」算，关掉遥测的行天然不带键，不计入分母缺口。
         await ctx.repo
-          .recordEvent("search", { query: q, identity: attributedIdentity ?? undefined })
+          .recordEvent("search", {
+            query: q,
+            identity: attributedIdentity ?? undefined,
+            meta: {
+              resultCount: result.hits.length,
+              tookMs: result.tookMs,
+              channelsUsed: result.channelsUsed,
+              planner: result.planner ?? "full",
+              ...(sessionId ? { sessionId } : {}),
+            },
+          })
           .catch(() => recordSearchWriteFailure("event_search"));
       }
       if (q.length >= 2) {

@@ -17,6 +17,7 @@ import { Fragment } from 'react'
 import { highlightParts } from '@/lib/highlight'
 import { SearchFacetBar, type FacetGroup } from '@/components/search-facet-bar'
 import { ZeroResultActions } from '@/components/search/zero-result-actions'
+import { SearchResultLink } from '@/components/search/search-result-link'
 import { AlgorithmHudBadge } from '@/components/algorithm-hud-badge'
 
 /**
@@ -101,9 +102,11 @@ function FailedNotice({ q, page, tag, category }: { q: string; page: number; tag
 
 function RelationBand({
   relations,
+  q,
   externalRel = 'nofollow noopener noreferrer',
 }: {
   relations: NonNullable<HubSearchResult['relationHits']>
+  q: string
   externalRel?: string
 }) {
   return (
@@ -140,15 +143,17 @@ function RelationBand({
                 <span className="text-[11px] text-muted-foreground">· {rel.note}</span>
               ) : null}
               {isSafeHttpUrl(site.url) ? (
-                <a
+                <SearchResultLink
+                  siteId={site.id}
                   href={safeHref(site.url)}
+                  query={q}
                   target="_blank"
                   rel={externalRel}
                   className="ml-auto inline-flex items-center gap-1 text-xs text-primary hover:underline"
                 >
                   直达
                   <ExternalLink className="h-3 w-3" aria-hidden />
-                </a>
+                </SearchResultLink>
               ) : null}
             </li>
           )
@@ -202,14 +207,16 @@ export function ResultRow({
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             {linkable ? (
-              <a
+              <SearchResultLink
+                siteId={site.id}
                 href={safeHref(site.url)}
+                query={q}
                 target="_blank"
                 rel={externalRel}
                 className="max-w-full truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
               >
                 <Highlight text={site.title} query={q} />
-              </a>
+              </SearchResultLink>
             ) : (
               <span className="max-w-full truncate text-sm font-semibold text-foreground">
                 <Highlight text={site.title} query={q} />
@@ -814,7 +821,7 @@ export function SearchResults({
                 <SearchRelatedTags tags={relatedTags} currentTag={tag} q={q} category={category} />
               ) : null}
 
-              {!failed && relations.length > 0 ? <RelationBand relations={relations} externalRel={externalRel} /> : null}
+              {!failed && relations.length > 0 ? <RelationBand relations={relations} q={q} externalRel={externalRel} /> : null}
 
               {!failed && hits.length > 0 ? (
                 <ul className="space-y-2">

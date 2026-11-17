@@ -13,7 +13,7 @@
  *  - 语义通道不可用时不给建议、不编分组，只说"暂不可用"并给重试。
  *
  * 探测做法（见 lib/smart-collections 的注释）：取最近最多 30 个未分组
- * 收藏，以各自标题向中枢发 mode=semantic 探测（不传身份——这只是本地
+ * 收藏，以各自标题+简介向中枢发 mode=semantic 探测（不传身份——这只是本地
  * 收藏的整理，不该把查询写进服务端搜索历史），命中里的其它未分组收藏
  * 就是语义近邻。4 路并发、进行中显示进度、可取消（卸载时 abort）。
  */
@@ -36,6 +36,7 @@ import {
   filterDismissedSuggestions,
   parseDismissedIds,
   serializeDismissedIds,
+  smartCollectionProbeText,
   suggestSmartCollections,
   type SuggestedCollection,
 } from '@/lib/smart-collections'
@@ -119,11 +120,15 @@ export function SmartCollectionsPanel({ items, onCreateFolder, onMoveToFolder }:
       const batch = candidates.slice(i, i + PROBE_BATCH_SIZE)
       const results = await Promise.all(
         batch.map(async (item) => {
-          // 空标题发出去也没有意义：它不参与语义近邻，只留给标签边
-          if (!item.title.trim()) return { item, res: null }
+          // 探测文本 = 标题 + 简介（站点元数据）：只拿标题当查询时，品牌名
+          // 的向量会被品牌词本身带偏，召回的都是「名字像的」而不是「意思近的」
+          // （如 ChatGPT 只召回 Chat* / *GPT，召不回 Claude / DeepSeek），
+          // 同类收藏于是被判「无相近可成组」。备注不进探测文本（私有文本）。
+          const probeText = smartCollectionProbeText(item)
+          if (!probeText) return { item, res: null }
           try {
             const res = await searchSites(
-              { q: item.title, mode: 'semantic', limit: MEANING_SEARCH_POOL_LIMIT },
+              { q: probeText, mode: 'semantic', limit: MEANING_SEARCH_POOL_LIMIT },
               controller.signal,
             )
             return { item, res }

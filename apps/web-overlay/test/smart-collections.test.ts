@@ -28,8 +28,10 @@ import {
   describeTooFewForSmartCollections,
   extractSmartKeywords,
   filterDismissedSuggestions,
+  findSharedSubstring,
   parseDismissedIds,
   serializeDismissedIds,
+  smartCollectionProbeText,
   suggestSmartCollections,
   type SmartCollectionItem,
 } from "../src/lib/smart-collections";
@@ -217,6 +219,66 @@ describe("确定性与上限：同样输入同样输出，最多 5 组、大的�
   });
 });
 
+describe("C12：同类收藏不再误判（裸标题探测漏召回 + 组名碎片）", () => {
+  it("三家对话助手：富文本近邻成组，组名是共享词串「对话」", () => {
+    const trio: SmartCollectionItem[] = [
+      {
+        siteId: "29f872e2-8934-4c61-ac05-a81ee9194735",
+        title: "ChatGPT",
+        description: "OpenAI 的对话式 AI 助手",
+      },
+      {
+        siteId: "e477ec96-6e8c-49dd-a71b-161b522718d7",
+        title: "Claude",
+        description: "Anthropic 的大语言模型对话助手，擅长长文本与代码理解",
+      },
+      {
+        siteId: "149d4682-baf1-4789-94d7-2bc85d8d9597",
+        title: "DeepSeek",
+        description: "深度求索的大模型对话与推理服务，中文表现优秀",
+      },
+    ];
+    // 富文本探测的实测近邻（见 data/c12/sem2-*.json）：ChatGPT↔Claude 互为近邻，
+    // DeepSeek→Claude；三家经 Claude 桥接成一组。
+    const neighbors = new Map<string, Set<string>>([
+      ["29f872e2-8934-4c61-ac05-a81ee9194735", new Set(["e477ec96-6e8c-49dd-a71b-161b522718d7"])],
+      ["e477ec96-6e8c-49dd-a71b-161b522718d7", new Set(["29f872e2-8934-4c61-ac05-a81ee9194735"])],
+      ["149d4682-baf1-4789-94d7-2bc85d8d9597", new Set(["e477ec96-6e8c-49dd-a71b-161b522718d7"])],
+    ]);
+    const groups = suggestSmartCollections(trio, neighbors);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]?.memberIds).toEqual([...trio.map((t) => t.siteId)].sort());
+    expect(groups[0]?.name).toBe("对话");
+    expect(groups[0]?.reasonKind).toBe("semantic");
+    expect(groups[0]?.reason).toContain("共同关键词「对话」");
+  });
+
+  it("探测文本 = 标题 + 简介，不含备注（备注是私有文本，只参与命名）", () => {
+    expect(smartCollectionProbeText({ title: "ChatGPT", description: "OpenAI 的对话式 AI 助手" })).toBe(
+      "ChatGPT OpenAI 的对话式 AI 助手",
+    );
+    expect(smartCollectionProbeText({ title: "只有标题" })).toBe("只有标题");
+    expect(smartCollectionProbeText({ title: "  ", description: "  " })).toBe("");
+  });
+
+  it("共享词串：取覆盖成员最多、再取最长的；含虚词的候选直接排除", () => {
+    const texts = [
+      "ChatGPT OpenAI 的对话式 AI 助手",
+      "Claude Anthropic 的大语言模型对话助手，擅长长文本与代码理解",
+      "DeepSeek 深度求索的大模型对话与推理服务，中文表现优秀",
+    ];
+    expect(findSharedSubstring(texts)).toBe("对话");
+    expect(findSharedSubstring(["甲的工具", "乙的工具"])).toBe("工具");
+    expect(findSharedSubstring(["GitHub", "GitLab"])).toBeNull();
+    expect(findSharedSubstring(["甲乙丙", "丁戊己", "庚辛壬"])).toBeNull();
+  });
+
+  it("关键词抽取：打头的虚词不再粘进词串", () => {
+    expect(extractSmartKeywords("的大语言模型对话助手")).toEqual(["大语言模型对话助手"]);
+    expect(extractSmartKeywords("目的")).toEqual(["目的"]);
+  });
+});
+
 describe("extractSmartKeywords：只取原样出现过的词串", () => {
   it("中文取 2 字以上词串，拉丁取词，通用词过滤掉", () => {
     expect(extractSmartKeywords("下厨房 官网 家常菜谱大全")).toEqual(["下厨房", "家常菜谱大全"]);
@@ -295,6 +357,8 @@ describe("接线守卫：收藏页真的挂上了智能整理，且只在用户�
     expect(panel).toContain("mode: 'semantic'");
     expect(panel).toContain("semanticSiteScores(");
     expect(panel).toContain("MEANING_SEARCH_POOL_LIMIT");
+    expect(panel).toContain("smartCollectionProbeText(");
+    expect(panel).not.toContain("q: item.title");
     expect(panel).not.toContain("identity");
   });
 

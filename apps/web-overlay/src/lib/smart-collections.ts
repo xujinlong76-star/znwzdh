@@ -9,7 +9,7 @@
  *
  * 1. 语义边（主信号）。浏览器里没有模型、也不建第二套 embedding
  *    （P0 #3 的决定仍在）：语义相似只能走中枢通道——对每个未分组收藏，
- *    用它的标题向 `GET /api/search?mode=semantic` 发一次探测查询，
+ *    用它的标题+简介向 `GET /api/search?mode=semantic` 发一次探测查询，
  *    命中里（contributions 有 semantic 键，见 semanticSiteScores）出现
  *    的其它未分组收藏就是它的语义近邻。A 与 B 任一方向是近邻即连边，
  *    互为近邻更强——但命名与分组都不依赖"互为"，单向也算数。
@@ -82,13 +82,71 @@ export function extractSmartKeywords(text: string): string[] {
   const seen = new Set<string>()
   const re = /[\u4e00-\u9fff]{2,}|[a-z][a-z0-9_-]{1,}/g
   for (const match of String(text ?? '').toLowerCase().matchAll(re)) {
-    const token = match[0]
+    // 中文最长词串会把打头的虚词粘进去（如「的大语言模型对话助手」）：
+    // 只剥掉打头的虚词，不动词串中间的字——「目的」「目的地」这类词不受影响。
+    const token = match[0].replace(/^[的了与及或]+/, '')
     if (token.length < 2 || SMART_KEYWORD_STOPWORDS.has(token)) continue
     if (seen.has(token)) continue
     seen.add(token)
     found.push(token)
   }
   return found
+}
+
+/** 共享词串里禁用的虚词：出现在候选里时直接排除，免得组名带上「的工具」这类碎片 */
+const SMART_SUBSTRING_FUNCTION_CHARS = new Set(['的', '了', '与', '及', '或'])
+
+/**
+ * 探测用的查询文本：标题 + 简介（都是站点元数据，中枢已有）。
+ * 注意不含备注：备注是用户私有文本，只参与命名、不参与相似度，
+ * 不能把它发给服务端。
+ */
+export function smartCollectionProbeText(item: { title: string; description?: string }): string {
+  return [item.title ?? '', item.description ?? '']
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .join(' ')
+}
+
+/**
+ * 在各成员文本里找共享词串：至少 2 个成员的文本里都出现过的中文词串。
+ * 只取成员真实文本里的子串（绝不编词），按「覆盖成员数 → 长度 → 词典序」取最优。
+ * 用途：没有共享标签/关键词时，组名仍有据可依——如三家对话助手的描述里
+ * 都有「对话」，组名就叫「对话」，而不是拿某一家的整段简介当组名。
+ */
+export function findSharedSubstring(texts: readonly string[]): string | null {
+  const counts = new Map<string, number>()
+  for (const text of texts) {
+    const runs = String(text ?? '').match(/[\u4e00-\u9fff]{2,}/g) ?? []
+    const seenInMember = new Set<string>()
+    for (const run of runs) {
+      for (let len = 2; len <= 4 && len <= run.length; len++) {
+        for (let i = 0; i + len <= run.length; i++) {
+          const sub = run.slice(i, i + len)
+          if ([...sub].some((ch) => SMART_SUBSTRING_FUNCTION_CHARS.has(ch))) continue
+          if (seenInMember.has(sub)) continue
+          seenInMember.add(sub)
+          counts.set(sub, (counts.get(sub) ?? 0) + 1)
+        }
+      }
+    }
+  }
+  let best: string | null = null
+  let bestCount = 0
+  for (const [sub, count] of counts) {
+    if (count < 2) continue
+    if (
+      count > bestCount ||
+      (count === bestCount &&
+        best !== null &&
+        (sub.length > best.length ||
+          (sub.length === best.length && sub.localeCompare(best, 'zh-CN') < 0)))
+    ) {
+      best = sub
+      bestCount = count
+    }
+  }
+  return best
 }
 
 /** 归一化标签：去空白 + 小写；空标签不算标签 */
@@ -227,7 +285,12 @@ export function suggestSmartCollections(
     )
 
     // 命名：共享标签（覆盖至少一半成员才够格当组名）> 共享关键词 >
+    // 共享词串（成员真实文本里共有的词，如三家对话助手描述里的「对话」）>
     // 组内出现过的关键词 > 无名可取则丢弃整组（不编名字）
+    // 共享词串比「拿某一家的词当组名」（allKeywords 兜底）证据更强，所以排在兜底前面。
+    const sharedSubstring = findSharedSubstring(
+      members.map((m) => [m.title, m.description ?? '', m.note ?? ''].join(' ')),
+    )
     let name: string | null = null
     let sharedTag: string | undefined
     let sharedKeyword: string | undefined
@@ -241,6 +304,9 @@ export function suggestSmartCollections(
     } else if (bestTag) {
       name = bestTag[1].display
       sharedTag = bestTag[1].display
+    } else if (sharedSubstring) {
+      name = sharedSubstring
+      sharedKeyword = sharedSubstring
     } else if (allKeywords[0]) {
       name = allKeywords[0][0]
       sharedKeyword = allKeywords[0][0]
@@ -261,7 +327,9 @@ export function suggestSmartCollections(
     }
     const reasonParts: string[] = []
     if (sharedTag) reasonParts.push(`共同标签「${sharedTag}」`)
-    else if (sharedKeyword && sharedKeywords.length > 0) reasonParts.push(`共同关键词「${sharedKeyword}」`)
+    else if (sharedKeyword && (sharedKeywords.length > 0 || sharedSubstring)) {
+      reasonParts.push(`共同关键词「${sharedKeyword}」`)
+    }
     if (hasSemantic) reasonParts.push('内容意思相近')
     const reasonKind: SmartCollectionReasonKind =
       hasSemantic && hasTag ? 'mixed' : hasTag ? 'tag' : 'semantic'

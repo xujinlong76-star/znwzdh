@@ -4,6 +4,12 @@ import React, { useState, useEffect, useRef } from 'react'
 import { FileText, Eye, Edit3, Copy, Check } from 'lucide-react'
 import { copyText } from '@/lib/clipboard'
 
+/** 首次打开时的默认便签：给新用户的上手引导，不是开发待办。
+ * 走查 C10：末行「尝试 Excalidraw 嵌入画板」是开发期残行，已删，别加回来。
+ */
+export const DEFAULT_QUICK_NOTES_CONTENT =
+  '## 🎯 极客工作台备忘\n- [x] 体验 12 栅格自适应模块化布局\n- [x] 体验主页站点 📌 一键固定到启动坞\n- [ ] 探索 GitHub 提交热力足迹';
+
 export function NotesWidget() {
   const [content, setContent] = useState('')
   const [mode, setMode] = useState<'edit' | 'preview'>('edit')
@@ -18,7 +24,7 @@ export function NotesWidget() {
       if (stored) {
         setContent(stored)
       } else {
-        setContent('## 🎯 极客工作台备忘\n- [x] 体验 12 栅格自适应模块化布局\n- [x] 体验主页站点 📌 一键固定到启动坞\n- [ ] 探索 GitHub 提交热力足迹\n- [ ] 尝试 Excalidraw 嵌入画板')
+        setContent(DEFAULT_QUICK_NOTES_CONTENT)
       }
     } catch {
       // 本地存储不可用（隐私模式 / 配额满）：草稿既读不出来也存不进去，

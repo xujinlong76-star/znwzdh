@@ -4,6 +4,7 @@ import { fetchPagedCatalog } from '@/lib/server/sites-catalog'
 import { categoryDisplayName, loadCategories, type HubCategory } from '@/lib/server/categories'
 import {
   buildDirectoryCategoryOptions,
+  compareDirectoryDefaultOrder,
   DIRECTORY_CATALOG_PAGE_SIZE,
   type DirectoryCategoryOption,
 } from '@/lib/sites-directory-filter'
@@ -68,18 +69,23 @@ export async function loadSitesPage(): Promise<SitesPageData> {
     // 分类下拉（A6）：只取标题用，站数按本目录实算；失败返回 null，选项置空
     loadCategories(300),
   ])
+  // 默认档 = 真收录顺序（createdAt 升序 + id 决胜）：中枢返回顺序是 sort 分桶 +
+  // UUID 序，在人眼里就是随机（Wave C 第 15 项）；且 trend_score 每小时重写，
+  // 默认顺序不能依赖它。这里排好序，后面的总页数 / 切片 / 分类选项全都基于它，
+  // 与 BFF `/api/sites/catalog` 同一顺序（网格筛选后也不会跳变）。
+  const ordered = [...catalog.items].sort(compareDirectoryDefaultOrder)
   // 分类选项只列本目录真实有站的分类（count>0）；标题用 categoryDisplayName
   // 消歧（库里有 4 组同名分类，直接用 title 会撞名）。
   const namedCategories: Array<{ id: string; title: string }> = (categories ?? []).map(
     (c: HubCategory) => ({ id: c.id, title: categoryDisplayName(c, categories ?? []) }),
   )
   return {
-    all: catalog.items,
-    totalPages: Math.max(1, Math.ceil(catalog.items.length / SITES_PAGE_SIZE)),
+    all: ordered,
+    totalPages: Math.max(1, Math.ceil(ordered.length / SITES_PAGE_SIZE)),
     truncated: catalog.truncated,
     failed: catalog.failed,
     totals: siteTotalsFromStats(stats),
-    categoryOptions: buildDirectoryCategoryOptions(catalog.items, namedCategories),
+    categoryOptions: buildDirectoryCategoryOptions(ordered, namedCategories),
   }
 }
 

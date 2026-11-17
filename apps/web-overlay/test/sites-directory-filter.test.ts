@@ -101,12 +101,15 @@ describe('filterDirectoryCatalog：关键词与分类是交集', () => {
 })
 
 describe('sortDirectoryCatalog：三档排序，全部稳定', () => {
-  it('默认档保持中枢原顺序', () => {
+  // Wave C 第 15 项改写：默认档不再是“中枢原顺序”——中枢 ORDER BY 是 sort 分桶 +
+  // UUID 决胜（桶内约 210 站），在人眼里就是随机；且 trend_score 每小时重写。
+  // 默认档改按真收录顺序（createdAt 升序 + id 决胜），与输入顺序无关。
+  it('默认档按真收录顺序（createdAt 升序 + id 决胜），不保持中枢原顺序', () => {
     const sites = [
       site({ id: 'b', title: 'B', createdAt: 300 }),
       site({ id: 'a', title: 'A', createdAt: 100 }),
     ]
-    expect(sortDirectoryCatalog(sites, 'default').map((s) => s.id)).toEqual(['b', 'a'])
+    expect(sortDirectoryCatalog(sites, 'default').map((s) => s.id)).toEqual(['a', 'b'])
   })
 
   it('最新档按 createdAt 倒序；并列与缺失保持原顺序（缺失按 0、最旧）', () => {

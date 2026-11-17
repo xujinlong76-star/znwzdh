@@ -10,12 +10,19 @@ import type { HubSite } from '@/lib/navhub-api'
  * 口径约定（与升级清单第 2 条的修法一致）：
  * - 关键词是子串匹配（标题 / 链接 / 描述 / 标签任一命中），与旧的本页筛选同一
  *   谓词；全量与本页共用它，不许两套谓词各说各话。
- * - 分类是精确匹配 categoryId；排序只有三档——收录顺序（中枢返回顺序）、
- *   最新收录（createdAt 倒序）、名称 A–Z（zh-CN localeCompare）。
+ * - 分类是精确匹配 categoryId；排序只有三档——收录顺序（createdAt 升序 + id 决胜，
+ *   真正的收录时间顺序，不依赖中枢返回顺序）、最新收录（createdAt 倒序）、
+ *   名称 A–Z（zh-CN localeCompare）。
  * - 「最新」不用 visitCount / trendScore：中枢这两列当前全是 0（2026-11-14
  *   实测），按它排等于随机排，不诚实；热度排序等真实访问量积累后再加。
- * - createdAt 是批量导入时间戳，大量站点共享同一毫秒：并列一律保持中枢原顺
- *   序（稳定排序），不二次猜。
+ * - createdAt 是批量导入时间戳，大量站点共享同一毫秒：并列一律按 id 升序决胜
+ *   （全序，与输入顺序无关）；缺失按 0（最旧，与 `newest` 档同一约定）。
+ * - 默认档为什么不直接用中枢返回顺序（Wave C 第 15 项）：中枢 ORDER BY 是
+ *   `sort ASC, weight DESC, trend_score DESC, id ASC`，其中 sort 是 0–72 的手工
+ *   分桶（单桶约 210 站）、weight 与 trend_score 在当前库里全是 0——桶内实际是
+ *   UUID 升序，在人眼里就是随机；且 trend_score 由 recompute_rank 每小时重写，
+ *   一旦有了真实点击/收藏信号，默认顺序每小时洗一次牌。默认档改按 createdAt
+ *   排序后，顺序只取决于站点自身数据，与取数顺序、热度任务都无关。
  * - 分页每页 60，与服务端 SITES_PAGE_SIZE 同值（只此一处定义，服务端 import 它）。
  */
 
@@ -101,8 +108,20 @@ export function filterDirectoryCatalog(
 }
 
 /**
+ * 默认档的比较器（真收录顺序）：createdAt 升序，缺失按 0（最旧，与 `newest`
+ * 档同一约定）；并列按 id 升序决胜。只读 `id` / `createdAt`，服务端 HubSite
+ * 数组也能直接用——SSR 与 BFF 由此与客户端默认档保持同一顺序。
+ */
+export function compareDirectoryDefaultOrder(
+  a: Pick<DirectoryCatalogSite, 'id' | 'createdAt'>,
+  b: Pick<DirectoryCatalogSite, 'id' | 'createdAt'>,
+): number {
+  return (a.createdAt ?? 0) - (b.createdAt ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+}
+
+/**
  * 三档排序，全部稳定（并列保持输入顺序）：
- * - default：中枢返回顺序（收录顺序），原样返回；
+ * - default：真收录顺序（createdAt 升序 + id 决胜），与输入顺序无关；
  * - newest：createdAt 倒序，缺失按 0（最旧），并列保持原顺序；
  * - name：标题 zh-CN 升序，并列保持原顺序。
  */
@@ -110,7 +129,7 @@ export function sortDirectoryCatalog(
   sites: DirectoryCatalogSite[],
   sort: SitesDirectorySort,
 ): DirectoryCatalogSite[] {
-  if (sort === 'default') return [...sites]
+  if (sort === 'default') return [...sites].sort(compareDirectoryDefaultOrder)
   const decorated = sites.map((site, index) => ({ site, index }))
   if (sort === 'newest') {
     decorated.sort(

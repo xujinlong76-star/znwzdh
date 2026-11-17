@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { hubGet } from '@/lib/server/hub'
 import { fetchPagedCatalog } from '@/lib/server/sites-catalog'
-import { stripDirectoryCatalogSite } from '@/lib/sites-directory-filter'
+import { compareDirectoryDefaultOrder, stripDirectoryCatalogSite } from '@/lib/sites-directory-filter'
 import type { HubSite } from '@/lib/navhub-api'
 
 export const runtime = 'nodejs'
@@ -33,7 +33,9 @@ export async function GET() {
     )
   }
   return NextResponse.json({
-    sites: catalog.items.map(stripDirectoryCatalogSite),
+    // 与 SSR `/sites` 同一默认顺序（真收录顺序）：否则用户一点筛选，网格顺序
+    // 就从服务端页顺序跳变成中枢返回顺序（Wave C 第 15 项）。
+    sites: [...catalog.items].sort(compareDirectoryDefaultOrder).map(stripDirectoryCatalogSite),
     total: catalog.items.length,
     truncated: catalog.truncated,
     failed: catalog.failed,

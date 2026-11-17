@@ -50,3 +50,54 @@ export function labTop3(hits: HubSearchHit[], weights: Record<string, number>): 
     .sort((a, b) => b.score - a.score || a.hit.siteId.localeCompare(b.hit.siteId))
     .slice(0, 3)
 }
+
+/** 两套 Top 3 的名次差异：供 A/B 区逐行标徽章与顶部小结（B7）。 */
+export type Top3RankDirection = 'up' | 'down' | 'same' | 'enter' | 'exit'
+
+export interface Top3RankChange {
+  siteId: string
+  /** 在另一套 Top 3 里的名次（1 起）；不在另一套 Top 3 里为 null。 */
+  otherRank: number | null
+  direction: Top3RankDirection
+}
+
+export interface Top3Diff {
+  /** 两套 Top 3 同一名次位置上站点不同的位置数（0–3）。 */
+  changedPositions: number
+  /** 按动态名次顺序：每行在静态 Top 3 里的名次变化。 */
+  dynamic: Top3RankChange[]
+  /** 按静态名次顺序：每行在动态 Top 3 里的名次变化。 */
+  static: Top3RankChange[]
+}
+
+/** 比较两套 Top 3：changedPositions 计位置不同的个数；方向按名次升降判定。 */
+export function top3Diff(staticTop: LabScoredHit[], dynamicTop: LabScoredHit[]): Top3Diff {
+  const staticRank = new Map(staticTop.map((s, i) => [s.hit.siteId, i + 1]))
+  const dynamicRank = new Map(dynamicTop.map((s, i) => [s.hit.siteId, i + 1]))
+  const rankChange = (
+    siteId: string,
+    rank: number,
+    other: number | null,
+    upWhenOtherGreater: boolean,
+  ): Top3RankChange => {
+    if (other === null) {
+      return { siteId, otherRank: null, direction: upWhenOtherGreater ? 'enter' : 'exit' }
+    }
+    // 先判相等；再看 other > rank 与 upWhenOtherGreater 是否同真假：
+    // 动态列里旧名次更大 = 从低处升上来；静态列里动态名次更大 = 掉下去了。
+    const direction: Top3RankDirection =
+      other === rank ? 'same' : (other > rank) === upWhenOtherGreater ? 'up' : 'down'
+    return { siteId, otherRank: other, direction }
+  }
+  const dynamic = dynamicTop.map((s, i) =>
+    rankChange(s.hit.siteId, i + 1, staticRank.get(s.hit.siteId) ?? null, true),
+  )
+  const stat = staticTop.map((s, i) =>
+    rankChange(s.hit.siteId, i + 1, dynamicRank.get(s.hit.siteId) ?? null, false),
+  )
+  let changedPositions = 0
+  for (let i = 0; i < 3; i++) {
+    if (staticTop[i]?.hit.siteId !== dynamicTop[i]?.hit.siteId) changedPositions++
+  }
+  return { changedPositions, dynamic, static: stat }
+}

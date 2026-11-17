@@ -183,3 +183,24 @@ test('庞加莱圆盘标签：1280px 与 360px 下 8 个标签两两不相交、
   await page.getByTestId('poincare-node-zed').click();
   await expect(page.getByText('当前锚点: Zed')).toBeVisible({ timeout: 5_000 });
 });
+
+test('LinUCB A/B 差异展示：新模型两套 Top 3 完全相同时面板明说边界（Wave B ⑦）', async ({ page }) => {
+  // 新模型下动态权重 = 静态先验 + 均匀探索项，两套 Top 3 通常相同，但面板此前
+  // 没有任何“是否相同”的提示，用户只能肉眼比对两列。B7 要求面板显式写出边界说明。
+  // 注意：e2e 库每轮从空库开始（global-setup 注释“CI 同样不播种”），searchSites 在
+  // 此环境恒返回 0 命中，两列都是“无结果”——小结仍应渲染“完全相同”；分化情形由
+  // lab-ab.test.ts 的 top3Diff 单测用真实引擎权重覆盖。断言限定在 A/B 区内
+  // （getByTestId），避免命中差分隐私面板“标出每项相对原始榜单的名次变化”一句。
+  await page.goto('/algorithms', { waitUntil: 'domcontentloaded' })
+  await awaitContentReady(page, page.getByText('前沿自适应算法与认知引擎全景测试台'))
+  await expect(page.getByText('LinUCB 情境自适应多臂融合实时推演')).toBeVisible({ timeout: 30_000 })
+
+  await page.getByRole('button', { name: '用当前查询运行对比' }).click()
+  await expect(page.getByText('静态 RRF Top 3')).toBeVisible({ timeout: 30_000 })
+
+  const summary = page.getByTestId('ab-diff-summary')
+  await expect(summary).toBeVisible({ timeout: 15_000 })
+  await expect(summary).toContainText('本次两套 Top 3 完全相同')
+  await expect(summary).toContainText('动态权重 = 静态先验 + 均匀探索项')
+  await expect(summary).toContainText('点“点击强化”后再对比')
+})

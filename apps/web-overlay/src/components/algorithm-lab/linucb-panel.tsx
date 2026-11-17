@@ -34,11 +34,31 @@ import {
   type RetrievalChannel,
 } from '@/lib/linucb'
 import { searchSites } from "@/lib/navhub-api"
-import { LAB_STATIC_WEIGHTS, labTop3, type LabScoredHit } from "@/lib/lab-ab"
+import { LAB_STATIC_WEIGHTS, labTop3, top3Diff, type LabScoredHit, type Top3RankChange } from "@/lib/lab-ab"
 import { ResultRow } from "@/app/search/search-results"
 
 
 const LINUCB_STORAGE_KEY = 'navhub.linucb.model.v1'
+
+/**
+ * A/B 名次变化徽章文案（B7）：up/down 带“旧名次→新名次”，same 只画“–”，
+ * 新入榜 / 已出榜单独标明。rank 为该行在当前列里的名次（1 起）。
+ */
+function formatAbRankBadge(change: Top3RankChange | undefined, rank: number): string {
+  if (!change) return '–'
+  switch (change.direction) {
+    case 'up':
+      return `↑ ${change.otherRank}→${rank}`
+    case 'down':
+      return `↓ ${change.otherRank}→${rank}`
+    case 'enter':
+      return '新入榜'
+    case 'exit':
+      return '已出榜'
+    default:
+      return '–'
+  }
+}
 
 function loadStoredLinUCBModel(): LinUCBModel {
   try {
@@ -119,6 +139,12 @@ setAbQuery(q);
 } catch { setAbError("检索失败，请稍后重试。");
 } finally { setAbLoading(false);
 } };
+
+  /** A/B 两套 Top 3 的名次差异：逐行徽章 + 顶部小结（B7） */
+  const abDiff = useMemo(
+    () => (abResult ? top3Diff(abResult.staticTop, abResult.dynamicTop) : null),
+    [abResult],
+  )
 
   /** 臂的点击次数（纯展示统计，与引擎状态分开维护） */
   const [armClicks, setArmClicks] = useState<Record<string, number>>({})
@@ -267,28 +293,77 @@ setAbQuery(q);
                   ))}
                 </div>
               </div>
-              {/* A/B 对比：静态 RRF vs 动态 LinUCB（本地复算） */}    <div className="space-y-3 pt-4 mt-4 border-t border-border/50">
-<div className="flex items-center justify-between gap-2 flex-wrap">
-<h4 className="font-semibold text-sm">A/B 对比：静态 RRF vs 动态 LinUCB</h4>
-<Button size="sm" variant="outline" onClick={runAbCompare} disabled={abLoading || !banditQuery.trim()}>          {abLoading ? "检索中…" : "用当前查询运行对比"}        </Button>
-</div>
-<p className="text-xs text-muted-foreground leading-relaxed">        一次检索返回的 contributions 在浏览器本地复算两套 Top 3。静态权重 exact 1.4 / fts 1.0 / pinyin 0.9 / semantic 1.15 / personal 0.3；分数 = 求和 权重/(60+名次) × 覆盖因子（1 + 0.35·log2(非 personal 通道数)）。动态侧用本面板 LinUCB 模型预测的通道权重复算同一公式。      </p>
-<p className="text-xs text-amber-600 dark:text-amber-400 leading-relaxed">        动态侧是面板本地模型，不等于全站生产权重；本面板的点击强化（奖励恒 1、无名次、无负反馈）不会写入生产 recordFeedback。      </p>      {abError && <p className="text-xs text-destructive-text">{abError}</p>}      {abChannels && (        <p className="text-xs text-muted-foreground">          本次检索参与通道：{abChannels.length ? abChannels.join("、") : "无"}          {!abChannels.includes("semantic") && "（语义通道未参与：Lite 环境无向量配置）"}        </p>      )}      {abResult ? (        <div className="grid md:grid-cols-2 gap-4">
-<div>
-<h5 className="text-xs font-semibold mb-2">静态 RRF Top 3</h5>
-<div className="space-y-2">              {abResult.staticTop.map((s, i) => (                <div key={s.hit.siteId} ref={(el) => { abRowRefs.current.set("s:" + s.hit.siteId, el) }}>
-<p className="text-xs font-mono text-muted-foreground mb-1">#{i + 1} · 本地分数 {s.score.toFixed(4)}</p>
-<ResultRow hit={s.hit} q={abQuery} />
-</div>              ))}              {abResult.staticTop.length === 0 && <p className="text-xs text-muted-foreground">无结果</p>}            </div>
-</div>
-<div>
-<h5 className="text-xs font-semibold mb-2">动态 LinUCB Top 3</h5>
-<div className="space-y-2">              {abResult.dynamicTop.map((s, i) => (                <div key={s.hit.siteId} ref={(el) => { abRowRefs.current.set("d:" + s.hit.siteId, el) }}>
-<p className="text-xs font-mono text-muted-foreground mb-1">#{i + 1} · 本地分数 {s.score.toFixed(4)}</p>
-<ResultRow hit={s.hit} q={abQuery} />
-</div>              ))}              {abResult.dynamicTop.length === 0 && <p className="text-xs text-muted-foreground">无结果</p>}            </div>
-</div>
-</div>      ) : (        !abLoading && <p className="text-xs text-muted-foreground">点击运行对比后，这里并排显示两套 Top 3。</p>      )}    </div>
+              {/* A/B 对比：静态 RRF vs 动态 LinUCB（本地复算） */}
+              <div className="space-y-3 pt-4 mt-4 border-t border-border/50">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <h4 className="font-semibold text-sm">A/B 对比：静态 RRF vs 动态 LinUCB</h4>
+                  <Button size="sm" variant="outline" onClick={runAbCompare} disabled={abLoading || !banditQuery.trim()}>
+                    {abLoading ? "检索中…" : "用当前查询运行对比"}
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  一次检索返回的 contributions 在浏览器本地复算两套 Top 3。静态权重 exact 1.4 / fts 1.0 / pinyin 0.9 / semantic 1.15 / personal 0.3；分数 = 求和 权重/(60+名次) × 覆盖因子（1 + 0.35·log2(非 personal 通道数)）。动态侧用本面板 LinUCB 模型预测的通道权重复算同一公式。
+                </p>
+                <p className="text-xs text-amber-600 dark:text-amber-400 leading-relaxed">
+                  动态侧是面板本地模型，不等于全站生产权重；本面板的点击强化（奖励恒 1、无名次、无负反馈）不会写入生产 recordFeedback。
+                </p>
+                {abError && <p className="text-xs text-destructive-text">{abError}</p>}
+                {abChannels && (
+                  <p className="text-xs text-muted-foreground">
+                    本次检索参与通道：{abChannels.length ? abChannels.join("、") : "无"}
+                    {!abChannels.includes("semantic") && "（语义通道未参与：Lite 环境无向量配置）"}
+                  </p>
+                )}
+                {abResult ? (
+                  <>
+                    {abDiff && (
+                      <p data-testid="ab-diff-summary" className="text-xs leading-relaxed rounded-lg border border-border/60 bg-muted/30 px-3 py-2">
+                        {abDiff.changedPositions === 0
+                          ? "本次两套 Top 3 完全相同——新模型未获反馈时，动态权重 = 静态先验 + 均匀探索项，点“点击强化”后再对比"
+                          : `动态 Top 3 与静态有 ${abDiff.changedPositions} 处名次变化`}
+                      </p>
+                    )}
+                    <div className="grid md:grid-cols-2 gap-4">
+                      <div>
+                        <h5 className="text-xs font-semibold mb-2">静态 RRF Top 3</h5>
+                        <div className="space-y-2">
+                          {abResult.staticTop.map((s, i) => (
+                            <div key={s.hit.siteId} ref={(el) => { abRowRefs.current.set("s:" + s.hit.siteId, el) }}>
+                              <p className="text-xs font-mono text-muted-foreground mb-1">
+                                #{i + 1} · 本地分数 {s.score.toFixed(4)}{' '}
+                                <span data-testid={`ab-badge-s-${s.hit.siteId}`} className="font-semibold text-foreground">
+                                  {formatAbRankBadge(abDiff?.static[i], i + 1)}
+                                </span>
+                              </p>
+                              <ResultRow hit={s.hit} q={abQuery} />
+                            </div>
+                          ))}
+                          {abResult.staticTop.length === 0 && <p className="text-xs text-muted-foreground">无结果</p>}
+                        </div>
+                      </div>
+                      <div>
+                        <h5 className="text-xs font-semibold mb-2">动态 LinUCB Top 3</h5>
+                        <div className="space-y-2">
+                          {abResult.dynamicTop.map((s, i) => (
+                            <div key={s.hit.siteId} ref={(el) => { abRowRefs.current.set("d:" + s.hit.siteId, el) }}>
+                              <p className="text-xs font-mono text-muted-foreground mb-1">
+                                #{i + 1} · 本地分数 {s.score.toFixed(4)}{' '}
+                                <span data-testid={`ab-badge-d-${s.hit.siteId}`} className="font-semibold text-foreground">
+                                  {formatAbRankBadge(abDiff?.dynamic[i], i + 1)}
+                                </span>
+                              </p>
+                              <ResultRow hit={s.hit} q={abQuery} />
+                            </div>
+                          ))}
+                          {abResult.dynamicTop.length === 0 && <p className="text-xs text-muted-foreground">无结果</p>}
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  !abLoading && <p className="text-xs text-muted-foreground">点击运行对比后，这里并排显示两套 Top 3。</p>
+                )}
+              </div>
 </CardContent>
           </Card>
     </div>

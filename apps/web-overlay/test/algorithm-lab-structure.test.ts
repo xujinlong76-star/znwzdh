@@ -192,6 +192,24 @@ describe("LinUCB 面板必须用真引擎，不许手工线性加权", () => {
   });
 });
 
+  it('A/B 差异展示：小结 + 逐行徽章（Wave B ⑦）', () => {
+    // 新模型下动态权重 = 静态先验 + 均匀探索项，两套 Top 3 通常完全相同；
+    // 面板此前没有任何“是否相同”的提示，用户只能肉眼比对两列。B7 要求面板
+    // 显式算差异：顶部小结 + 每行名次变化徽章（↑/↓/–/新入榜/已出榜）。
+    const panel = overlayRead('src/components/algorithm-lab/linucb-panel.tsx')
+    expect(panel).toContain('top3Diff(')
+    expect(panel).toContain('ab-diff-summary')
+    expect(panel).toContain('完全相同')
+    expect(panel).toContain('处名次变化')
+    expect(panel).toContain('新入榜')
+    expect(panel).toContain('已出榜')
+    expect(panel).toContain('ab-badge-s-')
+    expect(panel).toContain('ab-badge-d-')
+    const labAb = overlayRead('src/lib/lab-ab.ts')
+    expect(labAb).toContain('export function top3Diff')
+    expect(labAb).toContain('changedPositions')
+  })
+
 describe("庞加莱双曲面板必须用 core 引擎，不许手写距离公式", () => {
   // 2026-11-10：这个面板此前手写了 poincareDist2D，与 core 引擎有三处实质差异：
   //  1. 缺 clampToBall 边界钳制 —— 公式要求 ‖u‖<1，越界时 denom≤0 直接返回魔法值；

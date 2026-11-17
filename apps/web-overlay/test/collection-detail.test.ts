@@ -152,3 +152,29 @@ describe("/hot：服务端壳 + 客户端岛", () => {
     expect(src).toContain("describeDegrade(error, '榜单数据')");
   });
 });
+
+describe('C11 合集「导出书签」点后给反馈（2026-11-18）', () => {
+  it('导出成功弹 toast：书签已开始下载，并带专题名与站点数', () => {
+    const view = overlayFile('src/app/collections/[slug]/collection-detail-view.tsx');
+    const handler = view.slice(view.indexOf('const handleExportBookmarks'));
+    expect(handler).toContain("title: '书签已开始下载'");
+    expect(handler).toContain('collection.title');
+    expect(handler).toContain('sites.length');
+    expect(handler).toContain('请在浏览器下载列表中查看');
+  });
+
+  it('导出失败弹 destructive toast，不静默吞错', () => {
+    const view = overlayFile('src/app/collections/[slug]/collection-detail-view.tsx');
+    const handler = view.slice(view.indexOf('const handleExportBookmarks'));
+    expect(handler).toContain("title: '导出书签失败'");
+    expect(handler).toContain("variant: 'destructive'");
+    expect(handler).toMatch(/catch\s*\{[\s\S]*?toast\(/);
+  });
+
+  it('不再同步 revoke：延后释放才让成功提示说的是真话', () => {
+    const view = overlayFile('src/app/collections/[slug]/collection-detail-view.tsx');
+    const handler = view.slice(view.indexOf('const handleExportBookmarks'));
+    expect(handler).toContain('setTimeout(() => URL.revokeObjectURL(url), 1000)');
+    expect(handler).not.toMatch(/a\.click\(\)\s*\n\s*URL\.revokeObjectURL\(url\)/);
+  });
+});

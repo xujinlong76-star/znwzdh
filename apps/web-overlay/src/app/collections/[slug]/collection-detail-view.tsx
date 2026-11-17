@@ -216,16 +216,18 @@ export default function CollectionDetailView({
 
   const handleExportBookmarks = () => {
     if (!collection || sites.length === 0) return
-    const now = Math.floor(Date.now() / 1000)
-    const items = sites
-      .map(
-        (s) =>
-          `        <DT><A HREF="${s.url}" ADD_DATE="${now}">${s.title}</A>${
-            s.collectionNote || s.description ? `\n        <DD>${s.collectionNote || s.description}` : ''
-          }`,
-      )
-      .join('\n')
-    const html = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
+    const filename = `${collection.slug || 'collection'}-bookmarks.html`
+    try {
+      const now = Math.floor(Date.now() / 1000)
+      const items = sites
+        .map(
+          (s) =>
+            `        <DT><A HREF="${s.url}" ADD_DATE="${now}">${s.title}</A>${
+              s.collectionNote || s.description ? `\n        <DD>${s.collectionNote || s.description}` : ''
+            }`,
+        )
+        .join('\n')
+      const html = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
 <!-- This is an automatically generated file. -->
 <META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">
 <TITLE>${collection.title} - 山羊胡专题书签</TITLE>
@@ -236,13 +238,25 @@ export default function CollectionDetailView({
 ${items}
     </DL><p>
 </DL><p>`
-    const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${collection.slug || 'collection'}-bookmarks.html`
-    a.click()
-    URL.revokeObjectURL(url)
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename
+      a.click()
+      // 同步 revoke 可能在部分浏览器里取消刚触发的下载，延后释放才让成功提示说的是真话
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      toast({
+        title: '书签已开始下载',
+        description: `已导出「${collection.title}」全部 ${sites.length} 个站点（${filename}），请在浏览器下载列表中查看`,
+      })
+    } catch {
+      toast({
+        title: '导出书签失败',
+        description: '浏览器未能开始下载，请检查下载权限后重试',
+        variant: 'destructive',
+      })
+    }
   }
 
   const isRoadmap = collection?.kind === 'roadmap'

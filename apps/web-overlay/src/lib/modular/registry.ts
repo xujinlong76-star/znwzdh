@@ -155,7 +155,7 @@ export const WIDGET_REGISTRY: Record<string, ModularWidgetDefinition & { compone
     maxColSpan: 6,
     minRowSpan: 1,
     maxRowSpan: 2,
-    badge: 'E2EE 同步',
+    badge: '本地优先',
     component: FavoritesDockWidget,
   },
   'custom-category': {

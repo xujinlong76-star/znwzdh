@@ -206,7 +206,7 @@ export function FavoritesDockWidget() {
       </div>
 
       <div className="pt-1 text-xs text-muted-foreground text-center font-mono">
-        已集成 E2EE 本地同步
+        本地优先，登录后同步云端
       </div>
     </div>
   )

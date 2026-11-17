@@ -93,7 +93,17 @@ describe('P1-⑧ 隐私文案：不再出现无法证实的绝对词', () => {
   it('小部件与提示文案：删「零知识」', () => {
     expect(read('src/components/modular/modules/metrics-widget.tsx')).toContain('E2EE 加密金库')
     const dock = read('src/components/modular/modules/favorites-dock-widget.tsx')
-    expect(dock).toContain('已集成 E2EE 本地同步')
+    // Wave C9：收藏云端同步走明文 ops（hooks/useFavorites 的 syncFavoritesToCloud
+    // 只推 siteId/note/tags，不加密）；E2EE 只覆盖手动金库文件导出与首页布局密文
+    // 备份。工作台不得宣称同步已 E2EE——与收藏页「本地离线优先，登录后自动与云端
+    // 同步」同一口径。
+    expect(dock).toContain('本地优先，登录后同步云端')
+    expect(dock).not.toContain('已集成 E2EE 本地同步')
+    // 同一模块在模块注册表里的角标也不得挂 E2EE：改前为 'E2EE 同步'。
+    const registry = read('src/lib/modular/registry.ts')
+    const dockEntry = registry.slice(registry.indexOf("'favorites-dock'"))
+    expect(dockEntry.slice(0, 800)).toContain("badge: '本地优先'")
+    expect(registry).not.toContain("badge: 'E2EE 同步'")
     expect(dock).not.toContain('零知识')
     const vaultLib = read('src/lib/favorites-vault.ts')
     expect(vaultLib).toContain('加密金库解密成功')

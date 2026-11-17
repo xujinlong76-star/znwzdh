@@ -16,6 +16,8 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchSimilar } from '../src/lib/navhub-api'
 import {
+  countSameCategorySites,
+
   dedupeKnnAgainstRelated,
   sharedTags,
   similarityPercent,
@@ -224,4 +226,35 @@ describe('详情页接线（源码守卫）', () => {
     }
     expect(rank).toContain('similarity: m.similarity')
   })
-})
+})
+
+describe('收录档案与相似推荐口径（Wave C-4）', () => {
+  it('同分类计数只数同一 categoryId：空/空白分类不猜，缺失不计', () => {
+    const sites = [
+      { categoryId: 'cat-a' },
+      { categoryId: 'cat-a' },
+      { categoryId: 'cat-b' },
+      { categoryId: null },
+      {},
+    ]
+    expect(countSameCategorySites(sites, 'cat-a')).toBe(2)
+    expect(countSameCategorySites(sites, 'cat-b')).toBe(1)
+    expect(countSameCategorySites(sites, '')).toBe(0)
+    expect(countSameCategorySites(sites, '   ')).toBe(0)
+    expect(countSameCategorySites(sites, null)).toBe(0)
+    expect(countSameCategorySites([], 'cat-a')).toBe(0)
+  })
+
+  it('档案句「可横向对比」只在分类页可链时写：薄分类不承诺对比路径', () => {
+    const view = overlaySource('src/components/site-detail-view.tsx')
+    expect(view).toContain('该分类下另有 ${categoryCount - 1} 个同类条目')
+    expect(view).toContain("canLinkCategory ? '可横向对比' : ''")
+  })
+
+  it('相似推荐（scope=similar）标题旁贴其中同分类有几条，两处数字才能对上', () => {
+    const view = overlaySource('src/components/site-detail-view.tsx')
+    expect(view).toContain('其中 ${relatedSameCategoryCount} 个同分类')
+    expect(view).toContain("relatedScope === 'similar'")
+    expect(view).toContain('countSameCategorySites(initialRelated,')
+  })
+})

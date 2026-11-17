@@ -62,6 +62,7 @@ import {
   type SimilarSiteHit,
 } from '@/lib/navhub-api'
 import {
+  countSameCategorySites,
   dedupeKnnAgainstRelated,
   sharedTags,
   similarityPercent,
@@ -374,6 +375,13 @@ export function SiteDetailView({
   // 两路信号同源（标签是最强的语义信号，嵌入向量里同样占大头），Top 6 必然撞车；
   // 去重后 KNN 区只放服务端区没有的，让两区各有价值。
   const relatedIds = useMemo(() => new Set(initialRelated.map((s) => s.id)), [initialRelated])
+  // Wave C-4：服务端相关区在 scope='similar' 时是共享标签的站点，不是同分类
+  // 条目——档案句「另有 N 个同类条目」与这里的 6 条不是同一个集合。把其中
+  // 同分类的有几条算出来，贴在相关区标题旁，两处数字才能对上。
+  const relatedSameCategoryCount = useMemo(
+    () => countSameCategorySites(initialRelated, site?.categoryId),
+    [initialRelated, site?.categoryId],
+  )
   const knnVisible = useMemo(
     () => dedupeKnnAgainstRelated(similar, relatedIds, 6),
     [similar, relatedIds],
@@ -896,9 +904,16 @@ export function SiteDetailView({
             重复一遍只是把字数刷上去，对读者和搜索引擎都没有增量。
             这里只写页面上别处没有的事实：站内位置、收录时长、巡检状态、条目来源。
           */}
+          {/*
+            Wave C-4：「可横向对比」只在分类页可链时写——薄分类页是 404，
+            面包屑与相关区也不链，写了就是兑现不了的承诺。不可链时只陈述
+            事实（另有 N 个同类条目），不承诺对比路径。
+          */}
           <p className="text-xs leading-relaxed text-muted-foreground">
             {site.title} 位于「{category?.title ?? '未分类'}」分类
-            {categoryCount > 1 ? `，该分类下另有 ${categoryCount - 1} 个同类条目可横向对比` : ''}
+            {categoryCount > 1
+              ? `，该分类下另有 ${categoryCount - 1} 个同类条目${canLinkCategory ? '可横向对比' : ''}`
+              : ''}
             {archivedForDays !== null ? `；本条自 ${createdDay} 收录，已维护 ${archivedForDays} 天` : ''}
             {checkedDay
               ? `。最近一次可达性巡检于 ${checkedDay} 完成${site.health?.httpStatus ? `，返回 HTTP ${site.health.httpStatus}` : ''}`
@@ -1139,7 +1154,12 @@ export function SiteDetailView({
                 <span>{relatedScope === 'similar' ? '相似站点推荐' : relatedScope === 'parent' ? '同类目站点' : relatedScope === 'more' ? '更多站点' : '同分类站点'}</span>
               </h2>
               {relatedLabel && (
-                <span className="text-xs text-muted-foreground font-mono truncate">{relatedLabel}</span>
+                <span className="text-xs text-muted-foreground font-mono truncate">
+                  {relatedLabel}
+                  {relatedScope === 'similar'
+                    ? ` · 其中 ${relatedSameCategoryCount} 个同分类`
+                    : ''}
+                </span>
               )}
             </div>
             {initialRelated.length > 0 && (

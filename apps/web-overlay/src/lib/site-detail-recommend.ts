@@ -78,3 +78,24 @@ export function videoFallbackQueries(title: string, tags: unknown): string[] {
   }
   return out
 }
+
+/**
+ * 同分类计数：推荐列表里与当前站点同一分类的有几条（Wave C-4）。
+ *
+ * 详情页「收录档案」数的是同分类条目（categoryCount − 1），而服务端相关区
+ * 在 scope='similar' 时给的是共享标签的站点——两处「同类/相似」不是同一
+ * 个集合，数字也对不上。调用方把这个数贴在相关区标题旁（「其中 X 个同分
+ * 类」），读者才能把两处数字对上；categoryId 为空/缺失时返回 0，不猜。
+ */
+export function countSameCategorySites(
+  sites: readonly { categoryId?: string | null }[],
+  categoryId: string | null | undefined,
+): number {
+  const id = (categoryId ?? '').trim()
+  if (!id) return 0
+  let n = 0
+  for (const s of sites) {
+    if (s?.categoryId === id) n++
+  }
+  return n
+}

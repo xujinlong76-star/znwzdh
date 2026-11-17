@@ -58,8 +58,14 @@ describe("sampleLaplace 使用 CSPRNG", () => {
   });
 
   it("core 与前端 overlay 镜像一致（parity-ignore  banner 除外）", () => {
+    // core 事实源在 Windows 检出时是 CRLF，sync-core-mirrors.mjs 写盘时统一转 LF；
+    // 与同步守门（scripts/lib/core-mirror.mjs 的 normalize）同口径：先统一换行再比内容，
+    // 否则一次正常同步就会让本断言在 Windows 工作区误报。
     const stripBanner = (s: string) =>
-      s.replace(/^\/\/ @core-mirror:parity-ignore-start[\s\S]*?parity-ignore-end\r?\n/, "").trim();
+      s
+        .replace(/\r\n/g, "\n")
+        .replace(/^\/\/ @core-mirror:parity-ignore-start[\s\S]*?parity-ignore-end\n/, "")
+        .trim();
     expect(stripBanner(OVERLAY_SRC)).toBe(stripBanner(CORE_SRC));
   });
 });

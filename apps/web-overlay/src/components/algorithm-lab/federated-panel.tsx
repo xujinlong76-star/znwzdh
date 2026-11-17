@@ -186,7 +186,7 @@ export function FederatedPanel() {
           </Button>
         </div>
         <p className="text-[11px] text-muted-foreground">
-          每组为当前 ε 下该维加噪值（原始值 + Laplace(0, 1/ε)）的 {LDP_SAMPLE_COUNT} 次采样直方图；红色竖线标出原始值位置。
+          每组为当前 ε 下该维加噪值（原始值 + Laplace(0, 1/ε)）的 {LDP_SAMPLE_COUNT} 次采样直方图；红色竖线标出原始值位置。直方图展示的是未钳制的原始噪声分布；上方「加噪」栏的向量已按定义域钳制到 [0,1]，两者口径不同。
         </p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {ldpSamples.length === 0 && <p className="text-xs text-muted-foreground">正在采样…</p>}

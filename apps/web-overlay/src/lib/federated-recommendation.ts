@@ -54,6 +54,7 @@ export function sampleLaplace(b: number): number {
  * @param vector 用户本地特征计数或偏好向量
  * @param epsilon 隐私预算 (通常取 0.5 ~ 2.0，越小越私密、噪声越大)
  * @param sensitivity 敏感度 (单个事件对向量的最大改变量，默认 1.0)
+ * @returns 加噪后的向量，每维均钳制在特征定义域 [0,1] 内
  */
 export function privatizeVector(
   vector: number[],
@@ -67,7 +68,11 @@ export function privatizeVector(
   return vector.map((val) => {
     const noisy = val + sampleLaplace(scale);
     // 保留两位小数，避免暴露浮点指纹
-    return Math.round(noisy * 100) / 100;
+    const rounded = Math.round(noisy * 100) / 100;
+    // 钳制到定义域 [0,1]：Laplace 噪声无界，不钳制会输出定义域外的数
+    // （默认 ε=1 时 98% 以上的抽取至少一维越界，Wave B ③）。
+    // 钳制是确定性后处理（post-processing），不改变差分隐私保证。
+    return Math.min(1, Math.max(0, rounded));
   });
 }
 

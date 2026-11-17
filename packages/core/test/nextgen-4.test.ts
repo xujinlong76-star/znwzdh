@@ -206,21 +206,27 @@ describe("Next-Gen 4.0: 4. 本地差分隐私协同推荐 (Federated LDP Recomme
   });
 
   it("多个客户端脱敏向量聚合消除零均值拉普拉斯噪声 (Unbiased Estimation)", () => {
-    const base = [10, 20, 30];
+    // 钳制口径：privatizeVector 现将每维钳制到定义域 [0,1]（确定性后处理，
+    // 不改变差分隐私保证）；钳制后的噪声仅在定义域中点 0.5 处仍严格零均值，
+    // 偏离中点的值会被向 0.5 拉（有界偏差，随噪声尺度 b=1/ε 收缩）。
+    // 因此聚合无偏性改在噪声尺度远小于到边界距离的情形下验证（ε=10，b=0.1，
+    // 1000 次蒙特卡洛：两维均值偏差 |bias|≤0.003，0 违规）；
+    // 原 base [10, 20, 30] 已超出定义域，钳制后恒为 1，不再适用。
+    const base = [0.3, 0.7, 0.5];
     const contributions: number[][] = [];
 
     // 模拟 100 个客户端
     for (let i = 0; i < 100; i++) {
-      contributions.push(privatizeVector(base, 1.0, 1.0));
+      contributions.push(privatizeVector(base, 10.0, 1.0));
     }
 
     const aggregated = aggregatePrivatizedContributions(contributions);
     expect(aggregated.length).toBe(3);
     // 均值应该非常接近原始值 (大数定律)
-    expect(aggregated[0]).toBeGreaterThan(8);
-    expect(aggregated[0]).toBeLessThan(12);
-    expect(aggregated[1]).toBeGreaterThan(18);
-    expect(aggregated[1]).toBeLessThan(22);
+    expect(aggregated[0]).toBeGreaterThan(0.24);
+    expect(aggregated[0]).toBeLessThan(0.36);
+    expect(aggregated[1]).toBeGreaterThan(0.64);
+    expect(aggregated[1]).toBeLessThan(0.76);
   });
 
   it("隐私混合加权打分对候选项目进行个性化与群体趋势排序", () => {

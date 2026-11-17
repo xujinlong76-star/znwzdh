@@ -26,6 +26,7 @@ import {
   type HubForkedFromPluginSummary,
 } from '@/lib/navhub-api'
 import { pluginKindLabel, PLUGIN_MANIFEST_FILE_SUFFIX } from '@/lib/plugins/plugin-manifest'
+import { auditScoreChipLabel } from '@/lib/plugins/plugin-audit-label'
 import { resolveInstallAction } from '@/lib/plugins/install-state'
 import type { DetailTab } from './detail-shared'
 
@@ -594,7 +595,7 @@ export default function PluginDetailView({
                     title="点击查看全自动代码沙盒安全审计报告"
                   >
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                    <span className="font-semibold">{auditReport.score}分安全评级</span>
+                    <span className="font-semibold">{auditScoreChipLabel(auditReport.score, auditReport.scoreBasis)}</span>
                     {auditReport.verifiedAuthor && (
                       <span className="hidden sm:inline font-medium">· 认证作者</span>
                     )}

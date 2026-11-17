@@ -44,6 +44,8 @@ import { stageWorkspacePreset } from '@/lib/plugins/preset-staging'
 import {
   DEFAULT_MARKETPLACE_SORT,
   buildMarketplaceQuery,
+  leaderboardRanks,
+  leaderboardTieNote,
   parseMarketplaceFilters,
   type MarketplaceSort,
 } from '@/lib/plugins/marketplace-filters'
@@ -361,14 +363,14 @@ export function PluginMarketBoard({
       key: 'rating' as const,
       title: '口碑榜',
       icon: Star,
+      // 口碑只认评价与星标：安全分是另一维度的体检结论，不能借来当口碑；
+      // 无评价、无星标时写「暂无评价」，不拿版本号凑数。
       metric: (p: HubPluginItem) => {
         if ((p.reviewCount ?? 0) > 0) {
           return `${(p.ratingAvg ?? 0).toFixed(1)} ★ · ${p.reviewCount} 评`
         }
-        const parts: string[] = []
-        if (p.starCount > 0) parts.push(`${p.starCount} 星标`)
-        if (p.aiAudit?.score) parts.push(`安全 ${p.aiAudit.score} 分`)
-        return parts.length > 0 ? parts.join(' · ') : `v${p.version} · 精选`
+        if (p.starCount > 0) return `${p.starCount} 星标`
+        return '暂无评价'
       },
     },
     {
@@ -769,6 +771,10 @@ export function PluginMarketBoard({
           <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
             {rankingGroups.map((group) => {
               const rows = rankings[group.key]
+              // 并列名次（1224 制）+ 并列注明：排序键全相等时这份顺序只是发布时间兜底，
+              // 不能写成 1..5 的严格名次；有并列才挂注，无并列不打扰。
+              const ranks = leaderboardRanks(group.key, rows)
+              const tieNote = leaderboardTieNote(group.key, rows)
               const Icon = group.icon
               return (
                 <div key={group.key} className="rounded-xl border border-border/70 bg-card/60 p-4 space-y-2.5 transition-colors hover:border-border hover:bg-card">
@@ -776,6 +782,11 @@ export function PluginMarketBoard({
                     <Icon className="w-3.5 h-3.5 text-primary" />
                     {group.title}
                   </div>
+                  {tieNote && (
+                    <p className="text-[10px] text-muted-foreground" data-testid={`leaderboard-tie-note-${group.key}`} role="status">
+                      {tieNote}
+                    </p>
+                  )}
                   {rows.length === 0 ? (
                     <p className="text-[11px] text-muted-foreground py-2">暂无数据</p>
                   ) : (
@@ -787,7 +798,7 @@ export function PluginMarketBoard({
                             title={p.name}
                             className="flex items-center gap-2 rounded-md px-1.5 py-1 -mx-1.5 hover:bg-muted/60 transition-colors"
                           >
-                            <span className={`w-4 text-[11px] tabular-nums font-bold ${index === 0 ? 'text-amber-500' : index === 1 ? 'text-slate-400' : index === 2 ? 'text-orange-600/80' : 'text-muted-foreground'}`}>{index + 1}</span>
+                            <span className={`w-4 text-[11px] tabular-nums font-bold ${ranks[index] === 1 ? 'text-amber-500' : ranks[index] === 2 ? 'text-slate-400' : ranks[index] === 3 ? 'text-orange-600/80' : 'text-muted-foreground'}`}>{ranks[index]}</span>
                             <span className="text-xs font-medium truncate flex-1">{cleanLeaderboardTitle(p.name)}</span>
                             <span className="text-[10px] text-muted-foreground shrink-0">{group.metric(p)}</span>
                           </Link>

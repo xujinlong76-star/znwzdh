@@ -1,6 +1,6 @@
 # U-36 导航分片实施 — VERIFICATION.md
 
-> 分支 `u36-navigation-sharding`，基底 main `61e597a`，head **`6ea7e16`**（本文件提交时）。
+> 分支 `u36-navigation-sharding`，基底 main `61e597a`，head **`be4d8f7`**（本文件提交时）。
 > 结论：**ISSUES** —— 1–6 项全部通过，第 7 项（:3001 灰度）为 INCONCLUSIVE（代码未部署到电脑，见第 7 节；不是实现问题，须合入并同步实况树后由主聊补验）。
 > 工作区：`~/workspace/znwzdh-u36-sharding-2026-11-18`（--depth 1 克隆 main，唯一 owner；未推送）。
 
@@ -96,7 +96,7 @@
 | `489020b` | web 读路径 + 瘦身 C + 弹窗懒取 + 两页接线 + 标签失效 |
 | `d09c338` | 分片打包改二分切分（7.7s→197ms） |
 | `009661c` | 修测试夹具（replacementHistory 同源） |
-| `6ea7e16` | 修 TS2532（`pages[0]` 判空） |
+| `6ea7e16` + `be4d8f7` | 修 TS2532（6ea7e16）+ 同步镜像（be4d8f7）（`pages[0]` 判空） |
 
 新增：`apps/api/src/navigation-shards.ts`、`apps/api/test/navigation-shards.test.ts`、`apps/web-overlay/src/lib/navigation-catalog-paths.ts`、`apps/web-overlay/src/lib/navigation-catalog-read.ts`、`apps/web-overlay/test/navigation-catalog-read.test.ts`。
 修改：`apps/api/src/storage.ts`（仅写路径尾部加派生钩子，本体一行不改）、`apps/web-overlay/src/app/page.tsx`、`apps/web-overlay/src/app/exam/page.tsx`、`apps/web-overlay/src/lib/github.ts`（仅 `revalidateStorageTag` 加导航分支）、`apps/web-overlay/src/components/site-peek-dialog.tsx`（仅懒取重字段）。

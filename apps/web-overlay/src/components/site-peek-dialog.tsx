@@ -20,7 +20,7 @@ import { Badge } from '@/components/ui/badge'
 import { isSafeHttpUrl, safeHref, safeSrc, safeWindowOpen } from '@/lib/safe-url'
 import { buildWaybackSnapshotUrl } from '@/lib/wayback-resolver'
 import { siteHealthBadge } from '@/lib/site-health'
-import { probeSiteLatency, type PingResult } from '@/lib/site-ping'
+import { PING_METHOD_NOTE, probeSiteLatency, type PingResult } from '@/lib/site-ping'
 
 interface SitePeekDialogProps {
   item: NavigationSubItem | null
@@ -828,7 +828,7 @@ export function SitePeekDialog({
                     ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
                     : 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20'
                 }`}
-                title={`本机浏览器探测：${livePing.error || livePing.label}`}
+                title={`本机浏览器探测：${livePing.error || livePing.label}。${PING_METHOD_NOTE}`}
               >
                 <Activity className="w-3 h-3" />
                 <span>{livePing.label}</span>
@@ -840,7 +840,7 @@ export function SitePeekDialog({
                 disabled={isPinging}
                 onClick={handleLivePing}
                 className="min-h-11 px-2 text-[11px] gap-1 text-muted-foreground hover:text-foreground shrink-0 border-border/60"
-                title="在本地浏览器测试当前对该站点的实际访问延迟"
+                title={PING_METHOD_NOTE}
               >
                 {isPinging ? <Loader2 className="w-3 h-3 animate-spin" /> : <Activity className="w-3 h-3" />}
                 <span>{isPinging ? '测速中…' : '测速'}</span>
@@ -868,6 +868,9 @@ export function SitePeekDialog({
               </Button>
             )}
           </div>
+          {livePing ? (
+            <p className="text-[11px] leading-relaxed text-muted-foreground">{PING_METHOD_NOTE}</p>
+          ) : null}
         </div>
       </DialogContent>
     </Dialog>

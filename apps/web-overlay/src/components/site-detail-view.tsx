@@ -47,7 +47,7 @@ import {
   RefreshCw,
   type LucideIcon,
 } from 'lucide-react'
-import { probeSiteLatency, type PingResult } from '@/lib/site-ping'
+import { PING_METHOD_NOTE, probeSiteLatency, type PingResult } from '@/lib/site-ping'
 import {
   fetchSite,
   fetchSimilar,
@@ -612,7 +612,7 @@ export function SiteDetailView({
                     onClick={handleLivePing}
                     disabled={pinging}
                     className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-mono border border-border/70 bg-background/60 hover:bg-muted/60 transition-colors text-muted-foreground hover:text-foreground cursor-pointer"
-                    title="点击由浏览器向该站点发起实时轻量握手，测试您当前网络直连延迟"
+                    title={PING_METHOD_NOTE}
                   >
                     {pinging ? (
                       <>
@@ -644,6 +644,10 @@ export function SiteDetailView({
                   </button>
                 </div>
               </div>
+
+              {livePing ? (
+                <p className="text-xs text-muted-foreground">{PING_METHOD_NOTE}</p>
+              ) : null}
 
               <div className="flex items-center gap-2">
                 <a

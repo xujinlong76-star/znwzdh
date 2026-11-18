@@ -96,7 +96,9 @@
 | `489020b` | web 读路径 + 瘦身 C + 弹窗懒取 + 两页接线 + 标签失效 |
 | `d09c338` | 分片打包改二分切分（7.7s→197ms） |
 | `009661c` | 修测试夹具（replacementHistory 同源） |
-| `6ea7e16` + `be4d8f7` | 修 TS2532（6ea7e16）+ 同步镜像（be4d8f7）（`pages[0]` 判空） |
+| `6ea7e16` | 修 TS2532（`pages[0]` 判空） |
+| `be4d8f7` | 同步镜像 apps/web（tracked 的两处） |
+| `1117151` | 验收证据 VERIFICATION.md |
 
 新增：`apps/api/src/navigation-shards.ts`、`apps/api/test/navigation-shards.test.ts`、`apps/web-overlay/src/lib/navigation-catalog-paths.ts`、`apps/web-overlay/src/lib/navigation-catalog-read.ts`、`apps/web-overlay/test/navigation-catalog-read.test.ts`。
 修改：`apps/api/src/storage.ts`（仅写路径尾部加派生钩子，本体一行不改）、`apps/web-overlay/src/app/page.tsx`、`apps/web-overlay/src/app/exam/page.tsx`、`apps/web-overlay/src/lib/github.ts`（仅 `revalidateStorageTag` 加导航分支）、`apps/web-overlay/src/components/site-peek-dialog.tsx`（仅懒取重字段）。

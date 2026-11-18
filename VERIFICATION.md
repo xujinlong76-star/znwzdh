@@ -1,6 +1,6 @@
 # U-36 导航分片实施 — VERIFICATION.md
 
-> 分支 `u36-navigation-sharding`，基底 main `61e597a`，head **`be4d8f7`**（本文件提交时）。
+> 分支 `u36-navigation-sharding`，基底 main `61e597a`，代码头 **`be4d8f7`**（验证针对的代码版本；其后仅 VERIFICATION.md 文档提交，不改代码）。
 > 结论：**ISSUES** —— 1–6 项全部通过，第 7 项（:3001 灰度）为 INCONCLUSIVE（代码未部署到电脑，见第 7 节；不是实现问题，须合入并同步实况树后由主聊补验）。
 > 工作区：`~/workspace/znwzdh-u36-sharding-2026-11-18`（--depth 1 克隆 main，唯一 owner；未推送）。
 

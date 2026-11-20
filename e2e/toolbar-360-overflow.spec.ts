@@ -20,7 +20,10 @@ async function measureToolbarRow(page: Page) {
   return await page.evaluate(() => {
     const menuBtn = document.querySelector('button[aria-label="打开菜单"]');
     if (!menuBtn) return { found: false as const };
-    const row = menuBtn.closest('div.overflow-hidden');
+    // 锚点（U-263）：量的是工具组 div 本身（行宽 = 其 scrollWidth/clientWidth）。
+    // 8ebc4b08 从该 div 上去掉了 overflow-hidden，旧锚 div.overflow-hidden 再也
+    // 找不到它，m.found 恒为 false；改用 data-testid 锚定同一元素，量的对象不变。
+    const row = menuBtn.closest('[data-testid="toolbar-tool-group"]');
     if (!row) return { found: false as const };
     const boxes = [...row.querySelectorAll('button, a')]
       .filter((el) => {
@@ -75,8 +78,23 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
     });
   }
 
-  test('1280px：「今日」标签仍可见', async ({ page }) => {
+  // 订正（U-263）：「今日」标签的显示断点已由 xl（1280px）延后到 1536px——
+  // 2026-11-20 复核阻塞项 ②：1280px 档 49px 标签会把搜索容器压到只剩 18px，
+  // header-layout-guard 已断言 <1536px 只留图标；U-262 把死断点 2xl: 改为
+  // min-[1536px]: 后该行为正式生效（此前 2xl: 恒不生成，标签在所有宽度都藏着，
+  // 本用例在 87b95e27 已红）。因此 1280px 断言按钮可见、标签隐藏（图标态）；
+  // 标签在 ≥1536px 才展开的正向覆盖见下面的 1600px 用例。
+  test('1280px：「今日」按钮可见、标签为图标态（<1536px 不展开）', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    const todayBtn = page.getByRole('button', { name: '打开今日中心小窗', exact: true });
+    await expect(todayBtn).toBeVisible({ timeout: 60_000 });
+    const label = todayBtn.locator('span:not([aria-hidden])');
+    await expect(label).toBeHidden();
+  });
+
+  test('1600px：「今日」标签展开可见（≥1536px 显示，U-262 正向覆盖）', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
     await page.goto('/');
     const todayBtn = page.getByRole('button', { name: '打开今日中心小窗', exact: true });
     await expect(todayBtn).toBeVisible({ timeout: 60_000 });

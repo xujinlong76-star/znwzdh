@@ -137,7 +137,10 @@ export function NavigationToolbar({
                 </Button>
               ) : null}
             </div>
-            <div className="shrink-0 flex items-center gap-1.5">
+            {/* 工具组行宽（U-263）：<sm 用 gap-0.5，7×44 + 6×2 = 320 ≤ 336（360−24px 内边距），
+                8ebc4b08 改 gap-1.5 后行宽 344 > 336、360px 溢出；≥sm 恢复 gap-1.5 不动桌面间距。
+                data-testid 供 E2E 量行宽锚定（旧锚 div.overflow-hidden 已随同批重构移除）。 */}
+            <div data-testid="toolbar-tool-group" className="shrink-0 flex items-center gap-0.5 sm:gap-1.5">
               {/* 📅 今日中心小窗入口（A2：专注、考试提醒、简报、接力连胜统一收纳） */}
               {onOpenTodayCenter ? (
                 <Button

@@ -44,8 +44,11 @@ describe('navigation-toolbar：顶栏 Flex 布局', () => {
     expect(src).toContain('justify-between gap-3 md:h-14 md:flex-nowrap')
   })
 
-  it('右侧工具组 shrink-0 flex items-center gap-1.5（不再 basis-full + overflow-hidden 裁剪）', () => {
-    expect(src).toContain('shrink-0 flex items-center gap-1.5')
+  // 订正（U-263）：<sm 间隙从 1.5 改回 0.5——8ebc4b08 统一 gap-1.5 后工具组行宽
+  // 7×44+6×6=344 > 336（360px 可用宽），360px 溢出；gap-0.5 时 320 ≤ 336，
+  // 与 02:22 轮修复后的实测数一致；≥sm 仍为 gap-1.5，桌面间距不动。
+  it('右侧工具组 shrink-0 flex items-center gap-0.5 sm:gap-1.5（不再 basis-full + overflow-hidden 裁剪）', () => {
+    expect(src).toContain('shrink-0 flex items-center gap-0.5 sm:gap-1.5')
     expect(src).not.toContain('basis-full max-w-none md:basis-auto overflow-hidden')
   })
 

@@ -289,8 +289,9 @@ export function Sidebar({ className, navigationData, siteInfo, onClose, brandAsH
           <div className="flex flex-col min-w-0 shrink-0">
             {/* 首屏瘦身：侧边栏品牌为页面唯一 h1（主内容区大号 H1 已移除；
                 不走 sr-only 隐藏术）。侧边栏在桌面与移动抽屉各渲染一次，
-                移动抽屉传 brandAsHeading={false} 渲染为 span，保证 DOM 内
-                恰好一个 h1（复核 2026-11-20 首屏瘦身第 1 项）。 */}
+                移动抽屉传 brandAsHeading={false} 渲染为 span；移动端另有主内容区
+                品牌 h1（md:hidden）与之互斥显示——任意视口下恰好一个可见 h1，
+                DOM 内共两个 h1（复核 2026-11-20 首屏瘦身第 1 项，U-263 订正）。 */}
             {brandAsHeading ? (
               <h1 className="leading-tight font-bold text-foreground text-[14px] tracking-tight whitespace-nowrap">{siteInfo.basic.title}</h1>
             ) : (

@@ -1095,6 +1095,16 @@ export function NavigationContent({
           onOpenAiFinder={() => setToolbarAiOpen(true)}
         />
 
+        {/* 移动端品牌主标题（U-263）：首屏瘦身移除了主内容区大号 H1，侧边栏品牌成了
+            页面唯一 h1，但侧边栏在 <md 是 hidden md:block，移动端可视树里没有 h1，
+            mobile-layout 冒烟「主标题可见」失败。补一行 md:hidden 的品牌 h1，与桌面
+            侧边栏 h1 以 CSS 互斥显示——任意视口下恰好一个可见 h1。文案用同一
+            siteData.basic.title（缺省回退「山羊胡」）；不用 sr-only 隐藏术，
+            移动端用户要真能看见标题。 */}
+        <h1 className="md:hidden px-3 sm:px-6 pt-2 text-lg font-bold tracking-tight text-foreground">
+          {siteData.basic.title || '山羊胡'}
+        </h1>
+
         {/* 半屏下沉栏（Batch 3 第 12 项）：挂在这里而非工具栏内——工具栏没有
             isEditingLayout 这个 prop，编辑态隐藏无法在该文件内直接实现；
             本文件已同时持有 isEditingLayout、selectionMode、selectedIds

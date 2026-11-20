@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { ChevronRight, History, Star, Zap } from 'lucide-react'
 import { SiteFavicon } from '@/components/site-favicon'
+import { HorizontalScrollFade } from '@/components/horizontal-scroll-fade'
 import { NumberDialBadge } from '@/components/number-dial-badge'
 import { safeHref } from '@/lib/safe-url'
 import { computeSpeedDialSites } from '@/lib/speed-dial-order'
@@ -192,7 +193,13 @@ export function HomeQuickDock({
           </button>
         </div>
 
-        <div className="mt-1.5 flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
+        <HorizontalScrollFade
+          className="mt-1.5"
+          scrollClassName="flex items-center gap-1.5 pb-0.5"
+          ariaLabel="高频直达站点列表"
+          prevAriaLabel="向左滚动直达站点"
+          nextAriaLabel="向右滚动直达站点"
+        >
           {activeItems.map((item) => (
             <a
               key={`${activeTab}-${item.id}`}
@@ -224,7 +231,7 @@ export function HomeQuickDock({
               ) : null}
             </a>
           ))}
-        </div>
+        </HorizontalScrollFade>
       </section>
 
       {allDialogOpen ? (

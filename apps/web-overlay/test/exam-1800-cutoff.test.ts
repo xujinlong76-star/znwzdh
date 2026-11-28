@@ -1375,3 +1375,59 @@ describe('国考广东考区模拟核验 10:00 时刻门控（post_4985097）', 
     ).toBe('已截止')
   })
 })
+
+/** 2026-11-29 14:59:59 北京时间 = UTC 06:59:59（国考准考证截止前 1 秒） */
+const NOV_29_145959_CST = Date.UTC(2026, 10, 29, 6, 59, 59)
+/** 2026-11-29 15:00:00 北京时间 = UTC 07:00:00（国考准考证截止整点） */
+const NOV_29_150000_CST = Date.UTC(2026, 10, 29, 7, 0, 0)
+/** 2026-11-29 15:00:01 北京时间 = UTC 07:00:01（国考准考证截止后 1 秒） */
+const NOV_29_150001_CST = Date.UTC(2026, 10, 29, 7, 0, 1)
+/** 2026-11-29 23:59:59 北京时间 = UTC 15:59:59（截止日深夜：已截止，不是次日 0 点才翻） */
+const NOV_29_235959_CST = Date.UTC(2026, 10, 29, 15, 59, 59)
+
+describe('国考准考证打印 15:00 时刻门控（examNodeDeadlineLabel）', () => {
+  it('PEAK 表目标时刻为 11-29 15:00', () => {
+    expect(
+      todayNodeDeadlineMs({ exam: guokao, node: guokaoAdmit, kind: 'endsToday' }),
+    ).toBe(Date.UTC(2026, 10, 29, 7, 0, 0))
+  })
+
+  it('边界前 1 秒仍进行中：11-29 14:59:59 helper 为 null，组合文案为「进行中」', () => {
+    expect(examNodeDeadlineLabel(guokao, guokaoAdmit, NOV_29_145959_CST)).toBeNull()
+    expect(nodeDeadlineDisplayLabel(guokao, guokaoAdmit, NOV_29_145959_CST)).toBe('进行中')
+  })
+
+  it('边界整点已截止：11-29 15:00:00 helper 返回「已截止」，组合文案为「已截止」', () => {
+    expect(examNodeDeadlineLabel(guokao, guokaoAdmit, NOV_29_150000_CST)).toBe('已截止')
+    expect(nodeDeadlineDisplayLabel(guokao, guokaoAdmit, NOV_29_150000_CST)).toBe('已截止')
+  })
+
+  it('边界后 1 秒与截止日深夜已截止：15:00:01 与 23:59:59 均为「已截止」', () => {
+    expect(examNodeDeadlineLabel(guokao, guokaoAdmit, NOV_29_150001_CST)).toBe('已截止')
+    expect(examNodeDeadlineLabel(guokao, guokaoAdmit, NOV_29_235959_CST)).toBe('已截止')
+    expect(nodeDeadlineDisplayLabel(guokao, guokaoAdmit, NOV_29_150001_CST)).toBe('已截止')
+    expect(nodeDeadlineDisplayLabel(guokao, guokaoAdmit, NOV_29_235959_CST)).toBe('已截止')
+  })
+
+  it('时刻门控只在渲染层：11-29 15:00:00 起 examNodeStatus 仍为 active（日期口径不变）', () => {
+    expect(examNodeStatus(guokaoAdmit, NOV_29_150000_CST)).toBe('active')
+    expect(examNodeStatus(guokaoAdmit, NOV_29_150001_CST)).toBe('active')
+    expect(examNodeStatus(guokaoAdmit, NOV_29_235959_CST)).toBe('active')
+  })
+
+  it('回归：15:00 过后今日行 / 可办 / 下一步仍按日期口径（设计取舍，午夜才翻）', () => {
+    const byKey = new Map(
+      todayNodes(NOV_29_150000_CST).map((t) => [`${t.exam.id}:${t.node.label}`, t] as const),
+    )
+    expect(byKey.get('guokao:准考证打印')?.kind).toBe('endsToday')
+    expect(isNodeActionable(guokaoAdmit, guokao, NOV_29_150000_CST)).toBe(true)
+    expect(nextExamNode(guokao, NOV_29_150000_CST)?.label).toBe('准考证打印')
+  })
+
+  it('回归：guokaoAdmissionPhase 在 15:00 前为 last-call、15:00 整点起为 null；admissionReminderFor 同步为 null', () => {
+    expect(guokaoAdmissionPhase(NOV_29_145959_CST)).toBe('last-call')
+    expect(guokaoAdmissionPhase(NOV_29_150000_CST)).toBeNull()
+    expect(admissionReminderFor(guokao, NOV_29_145959_CST)?.phase).toBe('last-call')
+    expect(admissionReminderFor(guokao, NOV_29_150000_CST)).toBeNull()
+  })
+})

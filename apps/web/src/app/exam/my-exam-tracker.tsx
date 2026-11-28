@@ -16,6 +16,7 @@ import {
   isFollowed,
 } from '@/lib/my-exams'
 import { safeHref } from '@/lib/safe-url'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 
 const NODE_DOT_CLASS: Record<string, string> = {
   done: 'bg-muted-foreground/40',
@@ -182,13 +183,27 @@ export function MyExamTracker({ exam }: { exam: ExamInfo }) {
               )}
               {/* 带官方入口的节点（如四六级准考证打印）挂直达链接：入口
                   在 exam-calendar 常量里，岛内不写死域名；外链过 safeHref。
-                  U-237：链接在 label 外，与行文本并列、可点、不误触发勾选。 */}
+                  U-237：链接在 label 外，与行文本并列、可点、不误触发勾选。
+                  回访钩子 v1：点官方入口即记一条站内快照（id 格式
+                  `in-site:exam:<examId>:<label>`，href 定死 `/exam`，
+                  绝不用 node.url / node.portalUrl——portalUrl 与 2027 国考
+                  专题站 href 完全相同，记成它会被速拨按 href 匹配塞进
+                  「极速置顶」；且点胶囊应回到本站继续学，不是跳离本站）。
+                  复选框勾选、关注按钮、行文本点击不记。 */}
               {node.url ? (
                 <a
                   href={safeHref(node.url)}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={`${node.label}${linkCopy.ariaAction}入口（新窗口打开）`}
+                  onClick={() =>
+                    recordOfflineVisit({
+                      id: `in-site:exam:${exam.id}:${node.label}`,
+                      title: `${exam.shortName} · ${node.label}`,
+                      href: '/exam',
+                      icon: null,
+                    })
+                  }
                   className="inline-flex min-h-11 shrink-0 items-center gap-0.5 whitespace-nowrap text-sm font-medium text-sky-700 underline decoration-sky-700/40 underline-offset-2 hover:decoration-sky-700 dark:text-sky-400"
                 >
                   {linkCopy.text}
@@ -201,6 +216,14 @@ export function MyExamTracker({ exam }: { exam: ExamInfo }) {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={`${node.label}专题网站门户入口（新窗口打开）`}
+                  onClick={() =>
+                    recordOfflineVisit({
+                      id: `in-site:exam:${exam.id}:${node.label}`,
+                      title: `${exam.shortName} · ${node.label}`,
+                      href: '/exam',
+                      icon: null,
+                    })
+                  }
                   className="inline-flex min-h-11 shrink-0 items-center gap-0.5 whitespace-nowrap text-xs font-medium text-sky-700 underline decoration-sky-700/40 underline-offset-2 hover:decoration-sky-700 dark:text-sky-400"
                 >
                   专题网站门户

@@ -33,6 +33,7 @@ import {
   useIsMobileViewport,
 } from '@/components/initial-view-mode-context'
 import { buildSceneSiteIndex, registerSceneSiteIndex } from '@/lib/modular/scene-apply'
+import { buildDramaSiteIdSet } from '@/lib/drama-sites'
 import { SCENE_WORKSPACE_CHANGE_EVENT } from '@/lib/modular/scene-apply-live'
 import { useHomeDiyGrid } from '@/lib/modular/use-home-diy-grid'
 import { readDiyDragData } from '@/lib/modular/diy-drag'
@@ -876,6 +877,15 @@ export function NavigationContent({
     [visibleSites, speedDialPinnedIds, recentVisits, activeWorkspace],
   )
   const dialMap = useMemo(() => buildDialMap(dialSites), [dialSites])
+  /**
+   * 回访钩子 v1：短剧判定集由父级一次算好透传给坞（免费 + 平台两子类，
+   * 18 站，不过滤 broken）。navigationData.navigationItems 是唯一持有
+   * 导航数据的父级，坞内不 fetch、不读 navigation.json。
+   */
+  const dramaSiteIds = useMemo(
+    () => buildDramaSiteIdSet(navigationData.navigationItems),
+    [navigationData.navigationItems],
+  )
   /** 全站索引：自定义快拨位解析（id → 站点）与卡片菜单的被顶掉站名都读它 */
   const siteIndex = useMemo(
     () => new Map(visibleSites.map((s) => [s.id, s] as const)),
@@ -1438,6 +1448,8 @@ export function NavigationContent({
                       dialDigitById={mounted ? dialMap.digitById : undefined}
                       // P2-14：速拨顺序由父级 dialSites 一次算好透传，坞不再自己重算。
                       speedSites={dialSites}
+                      // 回访钩子 v1：短剧判定集同上一次算好透传。
+                      dramaSiteIds={dramaSiteIds}
                       allDialogOpen={quickDockOpen}
                       onAllDialogOpenChange={setQuickDockOpen}
                     />

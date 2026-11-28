@@ -22,7 +22,13 @@ export interface DramaCategoryLike {
   slug?: string | null
   title?: string
   items?: DramaSiteLike[]
-  subCategories?: Array<{ items?: DramaSiteLike[] }>
+  subCategories?: Array<{
+    id?: string
+    slug?: string | null
+    title?: string
+    items?: DramaSiteLike[]
+    subCategories?: Array<{ items?: DramaSiteLike[] }>
+  }>
 }
 
 export interface DramaSite {
@@ -59,6 +65,68 @@ const DRAMA_CATEGORY_REFS = new Set([
 export function isDramaCategoryRef(ref: string | null | undefined): boolean {
   const norm = (ref ?? '').trim().toLowerCase()
   return Boolean(norm && DRAMA_CATEGORY_REFS.has(norm))
+}
+
+/**
+ * 回访钩子 v1 的短剧判定集（与推荐位口径分开，见下方注释）。
+ *
+ * 只取免费 + 平台两个子类（`reg-short-drama-free` / `reg-short-drama-platform`，
+ * 含 `short-drama-free` / `short-drama-platform` 别名），创作者分发子类
+ * （`reg-short-drama-distribute`，爱奇艺号 / 优酷内容合作平台 / 抖音创作者中心 /
+ * 快手创作者服务平台）不进集合：那是给创作者投稿用的入口，不是给观众看剧的站。
+ * 无 id/slug 可分类的旧子分类按归属短剧专区计入（与 collectDramaSites 一致）。
+ *
+ * 与 collectDramaSites 的两点口径差异都是有意的：
+ *  - 不剔除 `status === 'broken'`：判定集只决定「这条最近记录是不是短剧」，
+ *    若随巡检结果剔除，角标会随巡检翻站闪烁；
+ *  - 只剔除 `enabled === false`：运营者隐藏的站不该再以短剧身份出现。
+ * 顶层 items 为空是常态（真实数据 18 站全在两个子类里），仍一并计入以防
+ * 未来分类直挂站点；去重、只认 id。
+ */
+const DRAMA_HOOK_SUBCATEGORY_REFS = new Set([
+  'short-drama-free',
+  'short-drama-platform',
+  'reg-short-drama-free',
+  'reg-short-drama-platform',
+])
+
+export function buildDramaSiteIdSet(navigationItems: unknown): ReadonlySet<string> {
+  const cats = Array.isArray(navigationItems) ? (navigationItems as DramaCategoryLike[]) : []
+  const drama = cats.find(
+    (c) => c?.id === 'duanju' || c?.id === 'reg-short-drama' || c?.slug === 'short-drama' || c?.title === '短剧',
+  )
+  if (!drama) return new Set<string>()
+  const ids = new Set<string>()
+  const push = (items: DramaSiteLike[] | undefined) => {
+    for (const it of items || []) {
+      if (!it?.id) continue
+      if (it.enabled === false) continue
+      ids.add(it.id)
+    }
+  }
+  push(drama.items)
+  for (const sub of drama.subCategories || []) {
+    const ref = (sub?.id ?? sub?.slug ?? '').trim().toLowerCase()
+    if (ref && !DRAMA_HOOK_SUBCATEGORY_REFS.has(ref)) continue
+    push(sub.items)
+    for (const nested of sub.subCategories || []) push(nested.items)
+  }
+  return ids
+}
+
+/**
+ * 最近访问里的一条记录是不是短剧站。`in-site:*`（站内考试回访等）永不算短剧；
+ * 空集 / 非法输入全为 false。判定只认 id，不认标题与 URL（抖音 / 快手 /
+ * 爱奇艺是平台站，标题不含「短剧」；关键词会误伤站名含「剧」的非短剧站）。
+ */
+export function isDramaVisit(
+  visit: { id?: string | null } | null | undefined,
+  dramaSiteIds: ReadonlySet<string> | null | undefined,
+): boolean {
+  const id = visit?.id
+  if (!id || !dramaSiteIds || dramaSiteIds.size === 0) return false
+  if (id.startsWith('in-site:')) return false
+  return dramaSiteIds.has(id)
 }
 
 /** 从 /api/home/navigation 的返回里找短剧分类并摊平其站点（去重、剔除已失效/已停用）。 */

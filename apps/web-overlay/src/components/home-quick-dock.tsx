@@ -25,6 +25,7 @@ import { SiteFavicon } from '@/components/site-favicon'
 import { HorizontalScrollFade } from '@/components/horizontal-scroll-fade'
 import { NumberDialBadge } from '@/components/number-dial-badge'
 import { safeHref } from '@/lib/safe-url'
+import { isDramaVisit } from '@/lib/drama-sites'
 import type { SpeedDialSite } from '@/lib/speed-dial-order'
 import { formatRelativeTime } from '@/lib/format-relative-time'
 import { useHomeDIY } from '@/lib/modular/use-home-diy'
@@ -69,6 +70,28 @@ export function recentVisitMeta(v: RecentVisit): string | undefined {
     : undefined
 }
 
+/**
+ * 回访钩子 v1（短剧角标 / 过滤）：纯函数，供单测与组件共用。
+ * `dramaVisitCount` 是当前最近列表里的短剧条目数（不是全库短剧站数）；
+ * `visibleRecentVisits` 在过滤开启时只留短剧条目、顺序仍按 visitedAt 倒序，
+ * 关闭时原样返回，不改顺序、不截断（截断仍由 maxInlineItems 在渲染层做）。
+ */
+export function dramaVisitCount(
+  visits: RecentVisit[],
+  dramaSiteIds: ReadonlySet<string> | undefined,
+): number {
+  return visits.filter((v) => isDramaVisit(v, dramaSiteIds)).length
+}
+
+export function visibleRecentVisits(
+  visits: RecentVisit[],
+  dramaSiteIds: ReadonlySet<string> | undefined,
+  dramaOnly: boolean,
+): RecentVisit[] {
+  if (!dramaOnly) return visits
+  return visits.filter((v) => isDramaVisit(v, dramaSiteIds))
+}
+
 export interface HomeQuickDockProps {
   dialDigitById?: ReadonlyMap<string, number | string>
   /**
@@ -79,6 +102,12 @@ export interface HomeQuickDockProps {
   speedSites: SpeedDialSite[]
   /** 首行默认最多展示数量，避免折叠换行推高首屏 */
   maxInlineItems?: number
+  /**
+   * 回访钩子 v1：短剧判定集由父级 navigation-content 一次算好透传（18 站，
+   * 免费 + 平台两子类，不过滤 broken）。坞内不 fetch、不读 navigation.json。
+   * 未传时角标与过滤都不渲染（不影响既有行为）。
+   */
+  dramaSiteIds?: ReadonlySet<string>
   /** 可选受控弹窗开关：与移动端顶行「快捷坞」入口共享同一个全部站点弹窗 */
   allDialogOpen?: boolean
   onAllDialogOpenChange?: (open: boolean) => void
@@ -96,6 +125,7 @@ export const HomeQuickDock = memo(function HomeQuickDock({
   dialDigitById,
   speedSites,
   maxInlineItems = 7,
+  dramaSiteIds,
   allDialogOpen: controlledAllDialogOpen,
   onAllDialogOpenChange,
 }: HomeQuickDockProps) {
@@ -106,6 +136,10 @@ export const HomeQuickDock = memo(function HomeQuickDock({
   const [activeTab, setActiveTab] = useState<DockTab>('speed')
   const [recentVisits, setRecentVisits] = useState<RecentVisit[]>([])
   const [recentLoaded, setRecentLoaded] = useState(false)
+  // 回访钩子 v1：短剧过滤开关（组件内 useState，默认关）。离开「最近」tab
+  // 即重置为关，避免用户切走回来误以为「我的站怎么不见了」。注意：这是独立
+  // state，不得复用切 tab 的那个 setter（接线守卫数它的出现次数）。
+  const [dramaOnly, setDramaOnly] = useState(false)
   const [internalAllDialogOpen, setInternalAllDialogOpen] = useState(false)
   const allDialogOpen = controlledAllDialogOpen ?? internalAllDialogOpen
   const setAllDialogOpen = (next: boolean) => {
@@ -117,9 +151,10 @@ export const HomeQuickDock = memo(function HomeQuickDock({
   const userChoseTabRef = useRef(false)
   const defaultTabAppliedRef = useRef(false)
 
-  // 手动切 tab 即显式选择：记下来，默认 tab 规则不再覆盖它。
+  // 手动切 tab 即显式选择：记下来，默认 tab 规则不再覆盖它；短剧过滤随之重置。
   const chooseTab = (tab: DockTab) => {
     userChoseTabRef.current = true
+    setDramaOnly(false)
     setActiveTab(tab)
   }
 
@@ -165,6 +200,13 @@ export const HomeQuickDock = memo(function HomeQuickDock({
     [mounted, recentVisits],
   )
 
+  // 回访钩子 v1：当前最近列表里的短剧条目数（不是全库 18 站）。未挂载时
+  // recentVisits 为空，计数为 0，toggle 不渲染，不污染 SSR 首帧。
+  const dramaCount = useMemo(
+    () => dramaVisitCount(recentVisits, dramaSiteIds),
+    [recentVisits, dramaSiteIds],
+  )
+
   const activeItems = useMemo(() => {
     if (activeTab === 'frequent') {
       return frequentVisits.slice(0, maxInlineItems).map((v) => ({
@@ -174,19 +216,24 @@ export const HomeQuickDock = memo(function HomeQuickDock({
         icon: v.icon ?? null,
         useDefaultIcon: undefined as boolean | undefined,
         digit: undefined as number | string | undefined,
+        isDrama: false,
         meta: v.count && v.count > 1 ? `${v.count}次` : undefined,
       }))
     }
     if (activeTab === 'recent') {
-      return recentVisits.slice(0, maxInlineItems).map((v) => ({
-        id: v.id,
-        title: v.title,
-        href: v.href,
-        icon: v.icon ?? null,
-        useDefaultIcon: undefined as boolean | undefined,
-        digit: undefined as number | string | undefined,
-        meta: recentVisitMeta(v),
-      }))
+      return visibleRecentVisits(recentVisits, dramaSiteIds, dramaOnly)
+        .slice(0, maxInlineItems)
+        .map((v) => ({
+          id: v.id,
+          title: v.title,
+          href: v.href,
+          icon: v.icon ?? null,
+          useDefaultIcon: undefined as boolean | undefined,
+          digit: undefined as number | string | undefined,
+          // 回访钩子 v1：角标只认短剧判定集；「常用」tab 的同一条记录不加角标。
+          isDrama: isDramaVisit(v, dramaSiteIds),
+          meta: recentVisitMeta(v),
+        }))
     }
     return speedSites.slice(0, maxInlineItems).map((s) => ({
       id: s.id,
@@ -195,9 +242,10 @@ export const HomeQuickDock = memo(function HomeQuickDock({
       icon: s.icon ?? null,
       useDefaultIcon: s.useDefaultIcon,
       digit: dialDigitById?.get(s.id),
+      isDrama: false,
       meta: undefined as string | undefined,
     }))
-  }, [activeTab, frequentVisits, recentVisits, speedSites, maxInlineItems, dialDigitById])
+  }, [activeTab, frequentVisits, recentVisits, speedSites, maxInlineItems, dialDigitById, dramaSiteIds, dramaOnly])
 
   if (speedSites.length === 0 && frequentVisits.length === 0 && recentVisits.length === 0) {
     return null
@@ -301,12 +349,41 @@ export const HomeQuickDock = memo(function HomeQuickDock({
                 />
               </span>
               <span className="max-w-[96px] truncate">{item.title}</span>
+              {/* 回访钩子 v1：短剧角标只在「最近」tab 的短剧胶囊上（isDrama 由
+                  recent 分支算出，其余分支恒为 false）。文案只用「短剧」二字，
+                  不借视频续播的叫法（同词两义会让用户误以为胶囊也是视频续播）。
+                  pill 加 shrink-0 防横向滚动区挤压换行。 */}
+              {item.isDrama ? (
+                <span className="shrink-0 rounded border bg-rose-500/10 px-1 text-[10px] text-rose-700 dark:text-rose-400">
+                  短剧
+                </span>
+              ) : null}
               {item.meta ? (
                 <span className="text-[10px] text-muted-foreground">{item.meta}</span>
               ) : null}
             </a>
           ))}
         </HorizontalScrollFade>
+
+        {/* 回访钩子 v1：短剧过滤 toggle。仅 activeTab === 'recent' 且
+            dramaCount > 0 时渲染（不出现「短剧 (0)」）；默认关；开启后
+            「最近」列表仅显示短剧条目（仍按 visitedAt 倒序、上限 7 条）。
+            位置在 tablist 右侧、「展开全部」左侧，不常驻占位。 */}
+        {activeTab === 'recent' && dramaCount > 0 ? (
+          <button
+            type="button"
+            aria-pressed={dramaOnly}
+            aria-label={dramaOnly ? `只看短剧，共 ${dramaCount} 条，点击显示全部最近访问` : `只看短剧，共 ${dramaCount} 条`}
+            onClick={() => setDramaOnly((v) => !v)}
+            className={`inline-flex h-7 shrink-0 items-center rounded-md border px-2 text-xs font-medium transition-colors cursor-pointer ${
+              dramaOnly
+                ? 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-400'
+                : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground'
+            }`}
+          >
+            短剧 ({dramaCount})
+          </button>
+        ) : null}
 
         <button
           type="button"
@@ -327,6 +404,7 @@ export const HomeQuickDock = memo(function HomeQuickDock({
           recentVisits={recentVisits}
           dialDigitById={dialDigitById}
           externalTarget={externalTarget}
+          dramaSiteIds={dramaSiteIds}
         />
       ) : null}
     </>

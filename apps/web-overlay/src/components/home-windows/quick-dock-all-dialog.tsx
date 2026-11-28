@@ -15,6 +15,7 @@ import {
 } from '@/registry/new-york/ui/dialog'
 import { SiteFavicon } from '@/components/site-favicon'
 import { safeHref } from '@/lib/safe-url'
+import { isDramaVisit } from '@/lib/drama-sites'
 import { recordOfflineVisit, type RecentVisit } from '@/lib/offline-recent'
 import type { SpeedDialSite } from '@/lib/speed-dial-order'
 
@@ -26,6 +27,8 @@ export interface QuickDockAllDialogProps {
   recentVisits: RecentVisit[]
   dialDigitById?: ReadonlyMap<string, number | string>
   externalTarget?: string
+  /** 回访钩子 v1：短剧判定集（与坞同口径），未传时「最近访问」区无角标。 */
+  dramaSiteIds?: ReadonlySet<string>
 }
 
 export function QuickDockAllDialog({
@@ -36,6 +39,7 @@ export function QuickDockAllDialog({
   recentVisits,
   dialDigitById,
   externalTarget = '_blank',
+  dramaSiteIds,
 }: QuickDockAllDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -151,6 +155,12 @@ export function QuickDockAllDialog({
                       className="h-4 w-4 shrink-0"
                     />
                     <span className="min-w-0 flex-1 truncate">{visit.title}</span>
+                    {/* 回访钩子 v1：与坞同款「短剧」角标，同口径（标题后、不另起一行）。 */}
+                    {isDramaVisit(visit, dramaSiteIds) ? (
+                      <span className="shrink-0 rounded border bg-rose-500/10 px-1 text-[10px] text-rose-700 dark:text-rose-400">
+                        短剧
+                      </span>
+                    ) : null}
                   </a>
                 ))}
               </div>

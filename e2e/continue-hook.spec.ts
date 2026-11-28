@@ -41,8 +41,10 @@ test.describe('回访钩子 v1：短剧角标与过滤', () => {
   test.beforeEach(async ({ page }) => {
     await seedRecentVisits(page)
     await page.goto('/')
-    // 无钉选 + 有最近访问：坞回填后默认切到「最近」tab
-    await expect(page.getByRole('button', { name: /快捷坞模式：最近/ })).toBeVisible()
+    // 无钉选 + 有最近访问：坞回填后默认切到「最近」tab。
+    // 冷启动下水合 + IDB 回读可能超过默认 15s，显式放宽到 60s（2026-11-29 首轮 E2E：
+    // E1/E4 在 15s 等待里只等到 SSR 的「极速置顶」态，E2/E3 重试时通过）。
+    await expect(page.getByRole('button', { name: /快捷坞模式：最近/ })).toBeVisible({ timeout: 60_000 })
   })
 
   test('E1：短剧胶囊带「短剧」角标 2 处，非短剧胶囊无角标', async ({ page }) => {
@@ -86,7 +88,7 @@ test.describe('回访钩子 v1：/exam 快照回访', () => {
     if (popup) await popup.close().catch(() => undefined)
 
     await page.goto('/')
-    await expect(page.getByRole('button', { name: /快捷坞模式：最近/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /快捷坞模式：最近/ })).toBeVisible({ timeout: 60_000 })
     const first = page.locator('#quick-access-tray a').first()
     await expect(first).toContainText('国考 · 准考证打印')
     // 再点一次同一节点仍为 1 条（去重合并，不新增条目）：回 /exam 再点同一链接
@@ -98,7 +100,7 @@ test.describe('回访钩子 v1：/exam 快照回访', () => {
     await page.waitForTimeout(500)
     if (popup2) await popup2.close().catch(() => undefined)
     await page.goto('/')
-    await expect(page.getByRole('button', { name: /快捷坞模式：最近/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /快捷坞模式：最近/ })).toBeVisible({ timeout: 60_000 })
     const examCapsules = page.locator('#quick-access-tray a', { hasText: '国考 · 准考证打印' })
     await expect(examCapsules).toHaveCount(1)
     await expect(page.locator('#quick-access-tray a').first()).toContainText('国考 · 准考证打印')
@@ -112,9 +114,15 @@ test.describe('回访钩子 v1：360px 移动端弹窗角标', () => {
     await seedRecentVisits(page)
     await page.goto('/')
     // 360px 下坞本体隐藏，走顶行快捷坞入口开同一个全部弹窗
-    await page.getByRole('button', { name: '快捷坞：极速置顶、常用与全部快捷站点' }).click()
+    const openButton = page.getByRole('button', { name: '快捷坞：极速置顶、常用与全部快捷站点' })
     const dialog = page.getByRole('dialog')
-    await expect(dialog.getByText('最近访问 (3)')).toBeVisible()
+    // 冷启动下点击可能落在水合完成前被吞掉（按钮 SSR 可见、但 React 尚未接管）：
+    // 轮询点按直到弹窗出现；弹窗一旦打开就不再点（它是开关，再点会关掉）。
+    await expect(async () => {
+      await openButton.click()
+      await expect(dialog).toBeVisible({ timeout: 5_000 })
+    }).toPass({ timeout: 60_000 })
+    await expect(dialog.getByText('最近访问 (3)')).toBeVisible({ timeout: 60_000 })
     const pills = dialog.locator('span:text-is("短剧")')
     await expect(pills).toHaveCount(2)
     // 角标单行：pill 高度不超过一行（约 16px + 边框），换行会翻倍

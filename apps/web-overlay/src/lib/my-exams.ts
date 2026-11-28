@@ -17,6 +17,7 @@ import {
   examStatus,
   firstExamDay,
   hasActionableNodes,
+  hasPublishedNodes,
   isNodeActionable,
   type ExamInfo,
   type ExamNode,
@@ -74,7 +75,9 @@ export function isFollowed(state: MyExamsState, examId: string): boolean {
  * 已结束且无可办节点的考试不再接受新关注（岛层按钮已禁用，这里是纵深防御：
  * 任何未来调用方都写不进死关注）；U-106：统考已过但节点仍可办时（成考 11-18
  * 的成绩查询/复核窗口）仍接受新关注，口径与岛层按钮一致（ended &&
- * !hasPendingNodes 才禁用）；已关注的仍可取消关注，保留清理出口，不删用户数据。
+ * !hasPendingNodes 才禁用）；N1：仅剩已公布节点（published）的考试同样接受
+ * 新关注（OQ-2 裁决：published 不算待办、但仍可关注；口径与岛层按钮一致）；
+ * 已关注的仍可取消关注，保留清理出口，不删用户数据。
  */
 export function toggleFollow(
   state: MyExamsState,
@@ -86,6 +89,7 @@ export function toggleFollow(
   if (
     examStatus(exam, nowMs) === 'ended' &&
     !hasActionableNodes(exam, nowMs) &&
+    !hasPublishedNodes(exam, nowMs) &&
     !isFollowed(state, examId)
   )
     return state
@@ -102,7 +106,9 @@ export function toggleFollow(
  * 不属于该考试的节点一律 no-op（调用方不需先判，状态层兜底）。
  * 已结束且无可办节点的考试勾选与取消勾选都是 no-op（岛层复选框已禁用，
  * 这里是纵深防御）；U-106：统考已过但节点仍可办时（成考查分/复核窗口）
- * 勾选放行，口径与岛层复选框一致（ended && !hasPendingNodes 才禁用）。
+ * 勾选放行，口径与岛层复选框一致（ended && !hasPendingNodes 才禁用）；
+ * N1：仅剩 published 节点的考试勾选放行（语义为「已查」标记），口径与岛层
+ * 复选框一致。
  */
 export function toggleNodeCheck(
   state: MyExamsState,
@@ -112,7 +118,12 @@ export function toggleNodeCheck(
 ): MyExamsState {
   const exam = EXAMS.find((e) => e.id === examId)
   if (!exam || !isFollowed(state, examId)) return state
-  if (examStatus(exam, nowMs) === 'ended' && !hasActionableNodes(exam, nowMs)) return state
+  if (
+    examStatus(exam, nowMs) === 'ended' &&
+    !hasActionableNodes(exam, nowMs) &&
+    !hasPublishedNodes(exam, nowMs)
+  )
+    return state
   if (!exam.nodes.some((n) => n.label === nodeLabel)) return state
   const current = state.checked[examId] ?? []
   const next = current.includes(nodeLabel)

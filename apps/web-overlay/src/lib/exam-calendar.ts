@@ -40,6 +40,13 @@ export interface ExamNode {
   endISO: string
   /** 预计日期：官方未公布确切日，状态不按日期自动翻转为「已结束」 */
   estimated?: boolean
+  /**
+   * 开放式查询通道（N1）：官方只公布开通时刻、未公布关闭日，通道公布后
+   * 持续可查。仅用于单日公布事件（startISO === endISO）：公布日前「未开始」，
+   * 公布日当天「今天」，公布日次日起恒为「已公布」，不翻「已结束」；
+   * endISO 仅作公布日锚点，不再参与状态翻转；退场规则待定（OQ-3），默认不退场。
+   */
+  openEnded?: boolean
 }
 
 export interface ExamInfo {
@@ -582,8 +589,9 @@ export const EXAMS: ExamInfo[] = [
     // 浙江 11-20 左右公布成绩与分数线、11-25–11-29 志愿确认（浙江省教育
     // 考试院《2026 年 11 月浙江教育考试历》2026-11-02，2026-11-17 复核），
     // 故列八省十三节点，不写全国单节点；其余省份时间各异或未公布，逐省核实后再补。
-    // 统考 10-17–18 已结束，条目存在只为承载成绩节点；成绩节点是单日公布事件
-    // （startISO = endISO），公布后状态翻「已结束」，detail 仍写明查询渠道；
+    // 统考 10-17–18 已结束，条目存在只为承载成绩节点；成绩查询节点是开放式
+    // 查询通道（N1，openEnded）：单日公布事件（startISO = endISO），公布日
+    // 当天「今天」、次日起恒为「已公布」，不翻「已结束」，detail 仍写明查询渠道；
     // 浙江成绩查询是例外（U-109）：11-20 只是「左右」的预计日，挂 estimated，
     // 状态恒为「预计」不翻「已结束」。
     // 浙江志愿确认是多日窗口节点（11-25–11-29），窗口内状态为进行中。
@@ -657,6 +665,7 @@ export const EXAMS: ExamInfo[] = [
         detail: '11 月 18 日 9:00 起可查（江西省教育考试院网服务大厅「成绩查询」栏目）',
         startISO: '2026-11-18',
         endISO: '2026-11-18',
+        openEnded: true,
       },
       {
         label: '江西成绩复核',
@@ -670,6 +679,7 @@ export const EXAMS: ExamInfo[] = [
         detail: '11 月 18 日 16:00 起短信推送，16:20 起官微（gdsksy）/支付宝/百度小程序可查',
         startISO: '2026-11-18',
         endISO: '2026-11-18',
+        openEnded: true,
       },
       {
         label: '广东成绩复核',
@@ -682,6 +692,7 @@ export const EXAMS: ExamInfo[] = [
         detail: '11 月 18 日 12:00 起可查（新疆教育考试院官网"新疆招生网"公众服务大厅"成绩查询"，输入身份证号、密码、短信验证码）',
         startISO: '2026-11-18',
         endISO: '2026-11-18',
+        openEnded: true,
       },
       {
         label: '新疆成绩复核',
@@ -700,6 +711,7 @@ export const EXAMS: ExamInfo[] = [
         detail: '11 月 19 日 17:00 起可查（海南省成人高考报名系统）',
         startISO: '2026-11-19',
         endISO: '2026-11-19',
+        openEnded: true,
       },
       {
         label: '天津成绩复核',
@@ -764,6 +776,7 @@ export const EXAMS: ExamInfo[] = [
         detail: '11 月 18 日 10:00 起可查（江苏省教育考试院门户网站 www.jseea.cn「招考业务」栏目「自学考试」页面）',
         startISO: '2026-11-18',
         endISO: '2026-11-18',
+        openEnded: true,
       },
       {
         label: '成绩复核',
@@ -798,6 +811,7 @@ export const EXAMS: ExamInfo[] = [
         detail: '11 月 18 日 15:00 起可查：官微小程序（gdsksy）、支付宝小程序、百度智能小程序、广东省自学考试管理系统（查合格成绩与当次违规处理情况）',
         startISO: '2026-11-18',
         endISO: '2026-11-18',
+        openEnded: true,
         url: GUANGDONG_ZIKAO_SCORE_URL,
       },
     ],
@@ -991,12 +1005,23 @@ export function examStatus(
   return 'ongoing'
 }
 
-export type ExamNodeStatus = 'done' | 'today' | 'active' | 'upcoming' | 'estimated'
+export type ExamNodeStatus = 'done' | 'today' | 'active' | 'upcoming' | 'estimated' | 'published'
 
 export function examNodeStatus(node: ExamNode, nowMs: number = Date.now()): ExamNodeStatus {
   if (node.estimated) return 'estimated'
   const toStart = daysUntil(node.startISO, nowMs)
   const toEnd = daysUntil(node.endISO, nowMs)
+  // N1：开放式查询通道（openEnded）：公布日前「未开始」，公布日当天「今天」
+  // （仍进今日行、仍算待办），公布日次日起恒为「已公布」，不翻「已结束」。
+  // 放在日期检查之前：toEnd < 0 的单日节点若走通用分支会翻 done。
+  // 与 W3 规格的分支差一处：公布日当天取 today 而非 published——
+  // 11-18 今日行「恰好 7 项」（u102）与 11-18 排序（u234）要求公布日节点
+  // 仍在今日行内；且公布日当天用户最需要看到它，次日起「已公布」才准确。
+  if (node.openEnded) {
+    if (toStart > 0) return 'upcoming'
+    if (toEnd === 0) return 'today'
+    return 'published'
+  }
   if (toEnd < 0) return 'done'
   if (toStart > 0) return 'upcoming'
   if (node.startISO === node.endISO) return 'today'
@@ -1128,6 +1153,8 @@ export function nearestExam(
  * 「下一步」挑选谓词：预计节点（estimated）在所属考试开考后不再算待办
  * ——准考证下载开考后已无意义；其余节点按状态算。时间轴的
  * examNodeStatus 不动（预计节点仍显示「预计」，不按日期翻 done）。
+ * 已公布节点（published，N1）同样不再算待办——查分公布后不需要再提醒，
+ * 但仍可关注/勾选（见 my-exams.ts）；公布日当天仍是 today，照常算待办。
  */
 export function isNodeActionable(
   node: ExamNode,
@@ -1135,6 +1162,9 @@ export function isNodeActionable(
   nowMs: number = Date.now(),
 ): boolean {
   if (node.estimated && daysUntil(exam.startISO, nowMs) <= 0) return false
+  // N1：已公布的开放式查询通道不是待办；nextTodoNode / hasActionableNodes
+  // 因此自动跳过 published 节点，无需另改。
+  if (node.openEnded && examNodeStatus(node, nowMs) === 'published') return false
   return examNodeStatus(node, nowMs) !== 'done'
 }
 
@@ -1152,6 +1182,16 @@ export function nextExamNode(exam: ExamInfo, nowMs: number = Date.now()): ExamNo
  */
 export function hasActionableNodes(exam: ExamInfo, nowMs: number = Date.now()): boolean {
   return nextExamNode(exam, nowMs) !== undefined
+}
+
+/**
+ * 该场考试是否存在已公布的开放式查询节点（N1，OQ-2 裁决）：
+ * published 不算待办（isNodeActionable 已排除），但仅剩 published 节点的
+ * 卡片仍可关注、行仍可勾选作「已查」标记——关注/勾选门控用此谓词放行。
+ * 本身不含 ended 判断，调用方与 `ended &&` 组合（与 hasPendingNodes 同款）。
+ */
+export function hasPublishedNodes(exam: ExamInfo, nowMs: number = Date.now()): boolean {
+  return exam.nodes.some((node) => examNodeStatus(node, nowMs) === 'published')
 }
 
 /** 倒计时拆分：天 / 时 / 分 / 秒（目标时刻已过则全 0） */
@@ -1178,24 +1218,28 @@ export const EXAM_NODE_STATUS_LABEL: Record<ExamNodeStatus, string> = {
   active: '进行中',
   upcoming: '未开始',
   estimated: '预计',
+  published: '已公布',
 }
 
 /**
  * 11-18 峰值日时刻截止表（渲染层专用，考试峰值日包 W9，U-144 推广）。
  *
- * 覆盖 20 个已核实目标时刻（北京时间，表项为目标日期 + 距当日 0 点的分钟数；
+ * 覆盖 16 个已核实目标时刻（北京时间，表项为目标日期 + 距当日 0 点的分钟数；
  * 毫秒值按 shanghaiMidnightMs(目标日期) + 分钟数算，与 guokaoAdmissionPhase
  * 的 15:00 截止同款算法）：
- *  - 成考江西成绩查询 11-18 09:00、成考新疆成绩查询 11-18 12:00、成考广东
- *    成绩查询 11-18 16:20（三省 detail 原文所载公告时刻；广东取 16:20
- *    小程序自查开通时刻，16:00 仅短信推送；「已截止」只指公告时刻已过，
- *    不代表查分通道关闭，永不写「已开通」「已可查」）；
+ *  - 查分行已删（N1，2026-11-29）：成考江西/新疆/广东成绩查询、江苏/广东
+ *    自考成绩查询 5 行曾在此表，现已删除——开通时刻不入 deadline 表
+ *    （U-163/U-164 定论）；6 处查分节点（含海南 11-19 17:00，从未入表）
+ *    现挂 openEnded，公布日次日起恒为「已公布」，不再显示「已截止」。
+ *    删行副作用：todayNodeDeadlineMs 对这 6 节点恒为 undefined，首页今日行
+ *    倒计时 chip 消失（符合 U-164 定论）；11-18 今日行排序改走 detail 解析
+ *    （成考广东取 detail 首个时刻 16:00 短信推送，不再是 16:20 小程序时刻，
+ *    顺序不变）；peakDayDeadlineMs 与 examNodeDeadlineLabel 对 openEnded
+ *    节点有守卫，恒返回 undefined / null，后人误加回表也不会复活「已截止」。
  *  - 京考报名 11-18 18:00、军队文职缴费 11-18 18:00（两节点 detail 原文所载截止时刻）；
- *  - 江苏自考成绩查询 11-18 10:00（查分行）、江苏自考成绩复核 11-20 17:00
- *    （截止行；复核目标日期是 11-20，绝不是 11-18——1020 分钟若配 11-18
- *    会错成 11-18 17:00，故表项必须带目标日期，不许只存分钟数）；
- *  - 广东自考成绩查询 11-18 15:00（查分行；自考 15:00，绝不是成考广东
- *    16:20、不是江苏 10:00）。
+ *  - 江苏自考成绩复核 11-20 17:00（截止行；复核目标日期是 11-20，绝不是
+ *    11-18——1020 分钟若配 11-18 会错成 11-18 17:00，故表项必须带目标日期，
+ *    不许只存分钟数）；
  *  - 上海自考成绩查询不入表（U-163 复审必改 1）：11-19 10:00 是开通时刻、
  *    不是截止时刻，且该行 kind startsToday、无 hideWhenPassed 保护，入表
  *    会在 10:00 后谎报「已截止」，与同行「可查至 12-18 16:00」自相矛盾；
@@ -1245,25 +1289,21 @@ export const EXAM_NODE_STATUS_LABEL: Record<ExamNodeStatus, string> = {
  *    12:00 绝不是新疆查分 11-18 12:00（date 不同）；江西复核 17:00 绝不是
  *    11-18 17:00。
  *
- * 不给 ExamNode 加时刻字段、不改 examNodeStatus / todayNodes：节点状态机
- * 与今日行仍是纯日期口径（todayNodes 的注释仍成立）；时刻判定只发生在
- * 渲染层，调用方用 `deadlineLabel ?? EXAM_NODE_STATUS_LABEL[status]` 取文案。
+ * 不给 ExamNode 加时刻字段、不改 todayNodes：节点状态机与今日行仍是纯日期
+ * 口径（todayNodes 的注释仍成立）；时刻判定只发生在渲染层，调用方用
+ * `deadlineLabel ?? EXAM_NODE_STATUS_LABEL[status]` 取文案。N1 例外：
+ * examNodeStatus 加 openEnded 分支（仅 6 处查分节点，日期口径本身不动）。
  * 守卫：只按 `${exam.id}:${node.label}` 查表，且节点日期须覆盖目标日期
  * （查 node.startISO / endISO），不以 label 裸匹配；其他节点一律 undefined / null。
  */
 const PEAK_DAY_DEADLINE_MINUTES: Readonly<Record<string, { date: string; minutes: number }>> = {
-  'chengkao:江西成绩查询': { date: '2026-11-18', minutes: 9 * 60 },
-  'chengkao:新疆成绩查询': { date: '2026-11-18', minutes: 12 * 60 },
-  'chengkao:广东成绩查询': { date: '2026-11-18', minutes: 16 * 60 + 20 },
   'chengkao:天津成绩复核': { date: '2026-11-19', minutes: 18 * 60 },
   'chengkao:广东成绩复核': { date: '2026-11-20', minutes: 15 * 60 },
   'chengkao:新疆成绩复核': { date: '2026-11-20', minutes: 12 * 60 },
   'chengkao:江西成绩复核': { date: '2026-11-20', minutes: 17 * 60 },
   'jingkao:报名': { date: '2026-11-18', minutes: 18 * 60 },
   'jundui-wenzhi:缴费': { date: '2026-11-18', minutes: 18 * 60 },
-  'jiangsu-zikao:成绩查询': { date: '2026-11-18', minutes: 10 * 60 },
   'jiangsu-zikao:成绩复核': { date: '2026-11-20', minutes: 17 * 60 },
-  'guangdong-zikao:成绩查询': { date: '2026-11-18', minutes: 15 * 60 },
   'chengkao:浙江志愿确认': { date: '2026-11-29', minutes: 17 * 60 },
   'chengkao:天津成绩复核结果查询': { date: '2026-11-30', minutes: 17 * 60 },
   'shengkao:上海准考证打印': { date: '2026-12-05', minutes: 18 * 60 },
@@ -1277,6 +1317,9 @@ const PEAK_DAY_DEADLINE_MINUTES: Readonly<Record<string, { date: string; minutes
 
 /** 表内节点的目标时刻（UTC 毫秒数）；表外或节点日期不覆盖目标日期的返回 undefined */
 function peakDayDeadlineMs(exam: ExamInfo, node: ExamNode): number | undefined {
+  // N1 守卫：开放式查询通道永不命中 deadline 表——即使后人误把查分行加回表，
+  // 此处仍返回 undefined（倒计时 chip 与「已截止」文案都以此为准）。
+  if (node.openEnded) return undefined
   const target = PEAK_DAY_DEADLINE_MINUTES[`${exam.id}:${node.label}`]
   if (target === undefined) return undefined
   if (node.startISO > target.date || node.endISO < target.date) return undefined
@@ -1337,6 +1380,9 @@ export function examNodeDeadlineLabel(
   node: ExamNode,
   nowMs: number = Date.now(),
 ): '已截止' | null {
+  // N1 守卫：与 peakDayDeadlineMs 的守卫同款纵深防御——openEnded 节点恒为 null，
+  // 纵使表内仍有同名行（历史遗留）也不显示「已截止」。
+  if (node.openEnded) return null
   const deadlineMs = peakDayDeadlineMs(exam, node)
   if (deadlineMs === undefined) return null
   return nowMs >= deadlineMs ? '已截止' : null

@@ -9,6 +9,7 @@ import {
   examNodeStatus,
   examStatus,
   hasActionableNodes,
+  hasPublishedNodes,
   type ExamInfo,
 } from '@/lib/exam-calendar'
 import {
@@ -23,6 +24,8 @@ const NODE_DOT_CLASS: Record<string, string> = {
   active: 'bg-emerald-500',
   upcoming: 'bg-sky-500/60',
   estimated: 'bg-amber-500/70',
+  // N1：已公布与进行中同色（仍可查），不与已结束的灰点混淆。
+  published: 'bg-emerald-500',
 }
 
 /**
@@ -87,7 +90,11 @@ export function MyExamTracker({ exam }: { exam: ExamInfo }) {
   // 时未关注用户仍可关注、已关注可继续勾选：按钮 disabled 是 ended &&
   // !hasPendingNodes && !followed（已关注者恒可取消关注），复选框是
   // ended && !hasPendingNodes；节点全过后恢复禁用。
+  // N1（OQ-2 裁决）：仅剩已公布节点（published）时同样放行——published
+  // 不算待办，但卡片仍可关注、行仍可勾选作「已查」标记；hasPublished
+  // 本身不含 ended 判断，与 hasPendingNodes 同款由调用方组合。
   const hasPendingNodes = ended && hasActionableNodes(exam, now)
+  const hasPublished = hasPublishedNodes(exam, now)
   const done = state === null ? 0 : checkedCount(state, exam)
   const checkedLabels = state === null ? [] : (state.checked[exam.id] ?? [])
 
@@ -108,7 +115,7 @@ export function MyExamTracker({ exam }: { exam: ExamInfo }) {
           {followed
             ? `我的考试 · 已完成 ${done} / ${exam.nodes.length}`
             : ended
-              ? hasPendingNodes
+              ? hasPendingNodes || hasPublished
                 ? '统考已结束，下方节点仍可办理'
                 : '本场考试已结束'
               : '关注后可逐项勾选考前清单'}
@@ -116,12 +123,12 @@ export function MyExamTracker({ exam }: { exam: ExamInfo }) {
         <button
           type="button"
           onClick={handleFollow}
-          disabled={storageBlocked !== null || (ended && !hasPendingNodes && !followed)}
+          disabled={storageBlocked !== null || (ended && !hasPendingNodes && !hasPublished && !followed)}
           aria-pressed={followed}
-          aria-label={followed ? `取消关注${exam.shortName}` : ended && !hasPendingNodes ? `${exam.shortName}已结束` : `关注${exam.shortName}`}
+          aria-label={followed ? `取消关注${exam.shortName}` : ended && !hasPendingNodes && !hasPublished ? `${exam.shortName}已结束` : `关注${exam.shortName}`}
           className="inline-flex min-h-11 items-center rounded-full border border-sky-500/25 bg-sky-500/5 px-3 py-1 text-sm font-medium text-sky-700 dark:text-sky-400"
         >
-          {followed ? '已关注' : ended && !hasPendingNodes ? '已结束' : '关注这场考试'}
+          {followed ? '已关注' : ended && !hasPendingNodes && !hasPublished ? '已结束' : '关注这场考试'}
         </button>
       </div>
       {storageBlocked ? (
@@ -153,7 +160,7 @@ export function MyExamTracker({ exam }: { exam: ExamInfo }) {
                 // 移出 label（label 内不嵌交互元素），仍是同行兄弟节点。
                 // 复选框视觉保持 20px，::after 隐形扩区到 44×44（站内 U-27 同款）。
                 <label
-                  className={`flex min-w-0 flex-1 items-start gap-2.5 ${ended && !hasPendingNodes ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+                  className={`flex min-w-0 flex-1 items-start gap-2.5 ${ended && !hasPendingNodes && !hasPublished ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                 >
                   <span className="relative mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center after:absolute after:-inset-3 after:content-['']">
                     <input
@@ -161,7 +168,7 @@ export function MyExamTracker({ exam }: { exam: ExamInfo }) {
                       checked={checked}
                       onChange={() => handleCheck(node.label)}
                       aria-label={checked ? `${node.label}已完成` : `将${node.label}标记为已完成`}
-                      disabled={ended && !hasPendingNodes}
+                      disabled={ended && !hasPendingNodes && !hasPublished}
                       className="h-5 w-5 shrink-0"
                     />
                   </span>

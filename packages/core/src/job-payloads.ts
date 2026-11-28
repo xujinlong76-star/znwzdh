@@ -98,6 +98,13 @@ export const JobPayloadSchemas = {
   drama_update_check: z.object({}).strict(),
   drama_calendar_refresh: z.object({}).strict(),
   drama_rankings_refresh: z.object({}).strict(),
+
+  mcp_audit_reconciliation: z
+    .object({
+      windowStart: z.number().int().min(0).optional(),
+      windowEnd: z.number().int().min(0).optional(),
+    })
+    .strict(),
 } as const;
 
 export type JobPayloadKind = keyof typeof JobPayloadSchemas;

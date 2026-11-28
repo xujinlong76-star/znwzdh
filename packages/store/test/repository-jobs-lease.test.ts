@@ -154,4 +154,17 @@ describe("任务 runToken 租约回归", () => {
     expect(repo.acquireJobRunnerLease("holder-b", 120_000)).toBe(true);
     repo.releaseJobRunnerLease("holder-b");
   });
+
+  it("JobRunner 租约：过期接管——旧 holder 超 TTL 后新 holder 可夺锁", async () => {
+    // 用固定 now 注入时间：先以 t0 抢锁，再由另一 holder 在 TTL 后接管。
+    const t0 = 1_000_000;
+    expect(repo.acquireJobRunnerLease("holder-a", 120_000, t0)).toBe(true);
+    expect(repo.getJobRunnerLease()?.holder).toBe("holder-a");
+    // 未过期时抢不到。
+    expect(repo.acquireJobRunnerLease("holder-b", 120_000, t0 + 60_000)).toBe(false);
+    // 超过 TTL 后可接管（须把 now 透传到底层，否则注入时间被丢弃、恒抢不到）。
+    expect(repo.acquireJobRunnerLease("holder-b", 120_000, t0 + 120_001)).toBe(true);
+    expect(repo.getJobRunnerLease()?.holder).toBe("holder-b");
+    repo.releaseJobRunnerLease("holder-b");
+  });
 });

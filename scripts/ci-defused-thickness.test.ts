@@ -24,13 +24,15 @@ describe("撤防账厚度棘轮：写侧报的道数必须等于登记表期望"
       row({ job: "test-sqlite", name: "测试（SQLite 默认方言，分片 2/3）", gateTotal: 3, ran: 3 }),
       row({ job: "test-postgres", gateTotal: 2, ran: 2 }),
       // 2026-11-09：test-web 增了 web-no-explicit-any，期望 5 → 6
-      row({ job: "test-web", gateTotal: 6, ran: 2, defused: 4 }),
+      // 2026-11-29：test-web 增了 web-no-raw-palette / web-public-asset-size，期望 6 → 8
+      row({ job: "test-web", gateTotal: 8, ran: 2, defused: 6 }),
       // 2026-11-06：test-e2e 增了 quarantine-e2e（E2E 隔离取证），期望 1 → 2
       row({ job: "test-e2e", gateTotal: 2, ran: 2 }),
       row({ job: "check-isr-live", gateTotal: 4, ran: 4 }),
       // 2026-11-07：check-web-overlay 增了 check-web-config-parity，期望 7 → 8
       // 2026-11-21：check-web-overlay 增了 check-hub-id（Batch 1 W2b hubId 校验），期望 8 → 9
-      row({ job: "check-web-overlay", gateTotal: 9, ran: 9 }),
+      // 2026-11-29：check-web-overlay 删 gate-core-mirrors（并入 gate-generated），期望 9 → 8
+      row({ job: "check-web-overlay", gateTotal: 8, ran: 8 }),
       row({ job: "docker-smoke", gateTotal: 2, ran: 2 }),
       row({ job: "audit", gateTotal: 2, ran: 2 }),
     ];
@@ -69,7 +71,8 @@ describe("撤防账厚度棘轮：写侧报的道数必须等于登记表期望"
   });
 
   it("厚账 ⇒ 说「新门禁进了 ci.yml 没进登记表」，不许反写成薄账", () => {
-    const out = thicknessFindings([row({ job: "test-web", gateTotal: 7, ran: 7 })], REG);
+    // 2026-11-29：登记表 test-web 已是 8 道，写侧报 9 道才是「多 1 道」（此前 6 道时报 7 道）。
+    const out = thicknessFindings([row({ job: "test-web", gateTotal: 9, ran: 9 })], REG);
     expect(out.findings[0].kind).toBe("fat");
     expect(out.findings[0].message).toContain("没进登记表");
   });
@@ -83,7 +86,7 @@ describe("撤防账厚度棘轮：写侧报的道数必须等于登记表期望"
     expect(out.findings.some((f) => f.kind === "thin")).toBe(false);
   });
 
-  it("矩阵分片逐实例比，不按登记表唯一计数比（26 道 ≠ 按实例求和）", () => {
+  it("矩阵分片逐实例比，不按登记表唯一计数比（33 道 ≠ 按实例求和）", () => {
     const rows = [
       row({ job: "test-sqlite", name: "片 1/3", gateTotal: 2, ran: 2 }),
       row({ job: "test-sqlite", name: "片 2/3", gateTotal: 2, ran: 2 }),
@@ -121,8 +124,8 @@ describe("撤防账厚度棘轮：写侧报的道数必须等于登记表期望"
   });
 
   it("消融：基准退回「比 ran 与期望」⇒ web 真红那轮会被多造一条假薄账", () => {
-    // 真实形状：test-web 6 道里 2 道跑过、4 道被上游红跳过——道数没错，是门禁没跑成。
-    const rows = [row({ job: "test-web", ran: 2, defused: 4, gateTotal: 6 })];
+    // 真实形状：test-web 8 道里 2 道跑过、6 道被上游红跳过——道数没错，是门禁没跑成。
+    const rows = [row({ job: "test-web", ran: 2, defused: 6, gateTotal: 8 })];
     expect(thicknessFindings(rows, REG).findings).toEqual([]);
     const naive = rows.filter((r) => r.ran !== REG.registry.find((e) => e.job === r.job)!.gates.length);
     expect(naive).toHaveLength(1);

@@ -145,7 +145,9 @@ describe("check-defused-thickness CLI：三档退出码各有各的形状", () =
     // 2026-11-07：29 → 30（check-web-overlay 的 check-web-config-parity +1）
     // 2026-11-09：30 → 31（test-web 的 web-no-explicit-any +1）
     // 2026-11-21：31 → 32（check-web-overlay 的 check-hub-id +1，Batch 1 W2b hubId 校验进 CI）
-    expect(j.registryGateTotal).toBe(32);
+    // 2026-11-29：32 → 33（test-web 的 web-no-raw-palette / web-public-asset-size +2、
+    //   check-web-overlay 的 gate-core-mirrors −1；379782c1 半份捞回补登记）
+    expect(j.registryGateTotal).toBe(33);
     expect(j.exitCode).toBe(0);
   });
 

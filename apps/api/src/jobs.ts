@@ -1145,7 +1145,8 @@ export class JobRunner {
       this.lockHeld = true;
       this.lockLost = false;
       return true;
-    } catch {
+    } catch (err) {
+      console.warn("[navhub-job] 获取 JobRunner 租约失败", { holder: this.holder, err });
       return false;
     }
   }

@@ -2004,12 +2004,12 @@ async revokeAllSessions(userId: string): Promise<number> {
   }
 
   /** JobRunner 租约（SQLite sidecar）：抢锁 / 续期 / 释放 / 读数。 */
-  acquireJobRunnerLease(holder: string, ttlMs: number): boolean {
-    return jobsRepo.acquireJobRunnerLease(this, holder, ttlMs);
+  acquireJobRunnerLease(holder: string, ttlMs: number, now = Date.now()): boolean {
+    return jobsRepo.acquireJobRunnerLease(this, holder, ttlMs, now);
   }
 
-  renewJobRunnerLease(holder: string): number {
-    return jobsRepo.renewJobRunnerLease(this, holder);
+  renewJobRunnerLease(holder: string, now = Date.now()): number {
+    return jobsRepo.renewJobRunnerLease(this, holder, now);
   }
 
   releaseJobRunnerLease(holder: string): void {

@@ -231,6 +231,15 @@ export const DEFUSED_GATES = [
         label: "显式 any 棘轮（按文件基线只减不增）",
         note: "eslint 该规则按台账 off，本步骤用 AST 语法树替代；阻断式，无 continue-on-error",
       },
+      // 2026-11-29：379782c1 半份捞回补登记（ci-gate 漂移修复；web-public-asset-size 的
+      // 脚本 scripts/check-public-asset-size.mjs 仍缺失——public/ 现有超限文件 cnki.svg
+      // 260.1 KB 未处理，脚本恢复待定夺，见进化轮底稿 W9）。
+      {
+        id: "web-no-raw-palette",
+        label: "raw palette 棘轮（按文件基线只减不增）",
+        note: "阻断式，无 continue-on-error",
+      },
+      { id: "web-public-asset-size", label: "public/ 巨型静态资源体积门禁" },
       { id: "web-build", label: "next build" },
       { id: "web-budget", label: "首屏预算硬门禁" },
       {
@@ -308,7 +317,8 @@ export const DEFUSED_GATES = [
       // 排在 vendor / check-web-overlay 之后，前一步红会把它整步 skipped，
       // 不登记就等于「配置漂移静默撤防」——正是评审要点名的问题。
       { id: "gate-config-parity", label: "check-web-config-parity（四条构建路径配置同源）" },
-      { id: "gate-core-mirrors", label: "sync-core-mirrors --check（core 镜像一致）" },
+      // 2026-11-29：gate-core-mirrors 删除——ci.yml 里独立步骤已并入 gate-generated
+      //（pnpm check:generated 内链 core-mirrors），检查本身没丢，只是登记表过期。
       { id: "gate-upstream-ref", label: "check-upstream-ref（上游 ref 存在）" },
       { id: "gate-extensions", label: "check-extensions（扩展清单 schema）" },
     ],

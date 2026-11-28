@@ -6,10 +6,13 @@
  * 保持日期口径，18:30 仍 7 项）。时刻判定只在渲染层按表查：
  *  - 新增纯函数 todayNodeDeadlineMs(item: TodayNodeItem): number | undefined
  *    （放 src/lib/exam-calendar.ts），查表 key 为 `${exam.id}:${node.label}`，
- *    只覆盖 11-18 的 7 个已核实目标时刻：成考江西成绩查询 09:00、成考新疆
- *    成绩查询 12:00、成考广东成绩查询 16:20、江苏自考成绩查询 10:00、广东自考成绩查询 15:00、京考报名 18:00、军队文职缴费
+ *    只覆盖 11-18 的 2 个已核实目标时刻：京考报名 18:00、军队文职缴费
  *    18:00（均为北京时间 2026-11-18；shanghaiMidnightMs('2026-11-18') +
- *    小时数算毫秒）。守卫：节点日期须覆盖 2026-11-18（查 node.startISO /
+ *    小时数算毫秒）。N1（2026-11-29）：原 7 项中的 5 处查分行（成考江西
+ *    09:00、新疆 12:00、广东 16:20、江苏自考 10:00、广东自考 15:00）已删表，
+ *    查分节点挂 openEnded，todayNodeDeadlineMs 恒为 undefined，
+ *    examNodeDeadlineLabel 恒为 null（见「已公布态」一节）；倒计时 chip
+ *    随删表消失（U-164 定论）。守卫：节点日期须覆盖 2026-11-18（查 node.startISO /
  *    endISO），不以 label 裸匹配；其他节点一律 undefined。
  *  - 新增纯函数 examNodeDeadlineLabel(exam, node, nowMs = Date.now()):
  *    '已截止' | null，用同一张表取目标时刻，nowMs >= 目标时刻返回
@@ -37,8 +40,8 @@
  *    仍 true、nextExamNode 仍返回报名/缴费；注释写明关注/勾选门控仍按
  *    日期口径、午夜才翻，18:00–24:00 可关注是已接受的设计取舍（与既往
  *    所有当日截止节点一致），不在本轮改；
- *  - 新增一节断言 todayNodeDeadlineMs 的七项目标时刻毫秒值、成考三省
- *    边界与日期守卫（表外 / 同 label 不同日期返回 undefined / null）。
+ *  - 新增一节断言 todayNodeDeadlineMs 的两项目标时刻毫秒值（N1 后；原七项
+ *    中的五处查分行已删表）、成考三省边界与日期守卫（表外 / 同 label 不同日期返回 undefined / null）。
  *  - 旧版文件头「ExamNode 新增截止时刻字段」「examNodeStatus 末日按时刻
  *    翻 done」的接口说明已被最终设计推翻，不再保留。
  *
@@ -115,10 +118,12 @@ import {
   examNodeDeadlineLabel,
   examNodeStatus,
   guokaoAdmissionPhase,
+  hasPublishedNodes,
   isNodeActionable,
   nextExamNode,
   todayFollowUpNodes,
   todayNodeDeadlineMs,
+  todayNodeTargetMs,
   todayNodes,
 } from '../src/lib/exam-calendar'
 
@@ -378,30 +383,41 @@ describe('门控不泄漏：没有 18:00 截止的节点不受影响', () => {
   })
 })
 
-describe('todayNodeDeadlineMs：七项目标时刻与日期守卫', () => {
-  it('七项目标时刻毫秒值：江西 09:00 / 新疆 12:00 / 广东 16:20 / 江苏自考 10:00 / 广东自考 15:00 / 京考报名与文职缴费 18:00（均为北京时间 11-18）', () => {
+describe('todayNodeDeadlineMs：两项目标时刻与日期守卫（N1 后：五处查分行已删表）', () => {
+  it('两项目标时刻毫秒值：京考报名与文职缴费 18:00（均为北京时间 11-18）；五处查分行删表后 todayNodeDeadlineMs 恒为 undefined', () => {
     const byKey = new Map(
       todayNodes(NOV_18_0800_CST).map((t) => [`${t.exam.id}:${t.node.label}`, t] as const),
     )
-    expect(todayNodeDeadlineMs(byKey.get('chengkao:江西成绩查询')!)).toBe(Date.UTC(2026, 10, 18, 1, 0, 0))
-    expect(todayNodeDeadlineMs(byKey.get('chengkao:新疆成绩查询')!)).toBe(Date.UTC(2026, 10, 18, 4, 0, 0))
-    expect(todayNodeDeadlineMs(byKey.get('chengkao:广东成绩查询')!)).toBe(Date.UTC(2026, 10, 18, 8, 20, 0))
-    expect(todayNodeDeadlineMs(byKey.get('jiangsu-zikao:成绩查询')!)).toBe(Date.UTC(2026, 10, 18, 2, 0, 0))
-    expect(todayNodeDeadlineMs(byKey.get('guangdong-zikao:成绩查询')!)).toBe(Date.UTC(2026, 10, 18, 7, 0, 0))
     expect(todayNodeDeadlineMs(byKey.get('jingkao:报名')!)).toBe(Date.UTC(2026, 10, 18, 10, 0, 0))
     expect(todayNodeDeadlineMs(byKey.get('jundui-wenzhi:缴费')!)).toBe(Date.UTC(2026, 10, 18, 10, 0, 0))
+    // N1：成考江西/新疆/广东成绩查询、江苏/广东自考成绩查询 5 行已删表
+    // （开通时刻不入 deadline 表，U-163/U-164 定论），todayNodeDeadlineMs
+    // 恒为 undefined；11-18 今日行排序改走 detail 解析（见 u234）。
+    for (const key of [
+      'chengkao:江西成绩查询',
+      'chengkao:新疆成绩查询',
+      'chengkao:广东成绩查询',
+      'jiangsu-zikao:成绩查询',
+      'guangdong-zikao:成绩查询',
+    ] as const) {
+      expect(todayNodeDeadlineMs(byKey.get(key)!)).toBeUndefined()
+    }
   })
 
-  it('成考三省边界：前 1 秒 null、目标时刻「已截止」', () => {
+  it('成考三省查分行删表后：任意时刻 examNodeDeadlineLabel 恒为 null，组合文案为状态文案「今天」（公布日当天）', () => {
     const jiangxi = chengkao.nodes.find((n) => n.label === '江西成绩查询')!
     const xinjiang = chengkao.nodes.find((n) => n.label === '新疆成绩查询')!
     const guangdong = chengkao.nodes.find((n) => n.label === '广东成绩查询')!
+    // 原开通时刻（09:00/12:00/16:20）前后均为 null，不再显示「已截止」
     expect(examNodeDeadlineLabel(chengkao, jiangxi, Date.UTC(2026, 10, 18, 0, 59, 59))).toBeNull()
-    expect(examNodeDeadlineLabel(chengkao, jiangxi, Date.UTC(2026, 10, 18, 1, 0, 0))).toBe('已截止')
+    expect(examNodeDeadlineLabel(chengkao, jiangxi, Date.UTC(2026, 10, 18, 1, 0, 0))).toBeNull()
     expect(examNodeDeadlineLabel(chengkao, xinjiang, Date.UTC(2026, 10, 18, 3, 59, 59))).toBeNull()
-    expect(examNodeDeadlineLabel(chengkao, xinjiang, Date.UTC(2026, 10, 18, 4, 0, 0))).toBe('已截止')
+    expect(examNodeDeadlineLabel(chengkao, xinjiang, Date.UTC(2026, 10, 18, 4, 0, 0))).toBeNull()
     expect(examNodeDeadlineLabel(chengkao, guangdong, Date.UTC(2026, 10, 18, 8, 19, 59))).toBeNull()
-    expect(examNodeDeadlineLabel(chengkao, guangdong, Date.UTC(2026, 10, 18, 8, 20, 0))).toBe('已截止')
+    expect(examNodeDeadlineLabel(chengkao, guangdong, Date.UTC(2026, 10, 18, 8, 20, 0))).toBeNull()
+    // 公布日当天组合文案为「今天」（openEnded 分支的 today 例外，见 N1 一节）
+    expect(nodeDeadlineDisplayLabel(chengkao, jiangxi, Date.UTC(2026, 10, 18, 1, 0, 0))).toBe('今天')
+    expect(nodeDeadlineDisplayLabel(chengkao, guangdong, Date.UTC(2026, 10, 18, 8, 20, 0))).toBe('今天')
   })
 
   it('表外节点与日期守卫：不在表里返回 undefined / null；同 label 但日期不覆盖 11-18 也不命中', () => {
@@ -468,13 +484,11 @@ describe('U-144 江苏自考两节点时刻门控（todayNodeDeadlineMs / examNo
   /** 2026-11-20 17:00:01 北京时间 = UTC 09:00:01（复核边界后 1 秒） */
   const NOV_20_170001_CST = Date.UTC(2026, 10, 20, 9, 0, 1)
 
-  it('两目标时刻毫秒值：成绩查询 11-18 10:00、成绩复核 11-20 17:00', () => {
+  it('目标时刻毫秒值：成绩复核 11-20 17:00 仍在表内；成绩查询查分行已删表（N1），todayNodeDeadlineMs 为 undefined', () => {
     const byKey18 = new Map(
       todayNodes(NOV_18_0800_CST).map((t) => [`${t.exam.id}:${t.node.label}`, t] as const),
     )
-    expect(todayNodeDeadlineMs(byKey18.get('jiangsu-zikao:成绩查询')!)).toBe(
-      Date.UTC(2026, 10, 18, 2, 0, 0),
-    )
+    expect(todayNodeDeadlineMs(byKey18.get('jiangsu-zikao:成绩查询')!)).toBeUndefined()
     const byKey20 = new Map(
       todayNodes(NOV_20_0800_CST).map((t) => [`${t.exam.id}:${t.node.label}`, t] as const),
     )
@@ -496,12 +510,13 @@ describe('U-144 江苏自考两节点时刻门控（todayNodeDeadlineMs / examNo
     expect(examNodeDeadlineLabel(jiangsu(), reviewNode(), NOV_20_165959_CST)).toBeNull()
   })
 
-  it('查分边界：09:59:59 为 null、10:00:00 整点「已截止」', () => {
+  it('查分边界（N1）：09:59:59 与 10:00:00 均为 null，不再显示「已截止」；组合文案恒为「今天」（公布日当天）', () => {
     expect(examNodeDeadlineLabel(jiangsu(), queryNode(), NOV_18_095959_CST)).toBeNull()
-    expect(examNodeDeadlineLabel(jiangsu(), queryNode(), NOV_18_100000_CST)).toBe('已截止')
-    // 查分是单日 today 节点：09:59:59 组合文案走状态文案「今天」，不是「进行中」
+    expect(examNodeDeadlineLabel(jiangsu(), queryNode(), NOV_18_100000_CST)).toBeNull()
+    // 查分是单日 today 节点：组合文案走状态文案「今天」，不是「进行中」，
+    // 10:00 整点过后也不翻「已截止」（查分行已删表 + openEnded 守卫）
     expect(nodeDeadlineDisplayLabel(jiangsu(), queryNode(), NOV_18_095959_CST)).toBe('今天')
-    expect(nodeDeadlineDisplayLabel(jiangsu(), queryNode(), NOV_18_100000_CST)).toBe('已截止')
+    expect(nodeDeadlineDisplayLabel(jiangsu(), queryNode(), NOV_18_100000_CST)).toBe('今天')
   })
 
   it('复核边界：11-20 16:59:59 为 null、17:00:00 整点「已截止」、17:00:01 仍「已截止」', () => {
@@ -542,32 +557,32 @@ describe('U-144 广东自考成绩查询时刻门控（todayNodeDeadlineMs / exa
   /** 2026-11-18 15:00:01 北京时间 = UTC 07:00:01（查分边界后 1 秒） */
   const NOV_18_150001_CST = Date.UTC(2026, 10, 18, 7, 0, 1)
 
-  it('目标时刻毫秒值：成绩查询 11-18 15:00（自考）', () => {
+  it('查分行已删表（N1）：成绩查询 11-18 15:00 不再是目标时刻，todayNodeDeadlineMs 为 undefined', () => {
     const byKey18 = new Map(
       todayNodes(NOV_18_0800_CST).map((t) => [`${t.exam.id}:${t.node.label}`, t] as const),
     )
-    expect(todayNodeDeadlineMs(byKey18.get('guangdong-zikao:成绩查询')!)).toBe(
-      Date.UTC(2026, 10, 18, 7, 0, 0),
-    )
+    expect(todayNodeDeadlineMs(byKey18.get('guangdong-zikao:成绩查询')!)).toBeUndefined()
   })
 
-  it('陷阱守卫：目标是自考 15:00，绝不是成考广东 16:20，也不是江苏 10:00', () => {
+  it('陷阱守卫（N1）：删表后 chip 目标为空，但 11-18 排序仍取 detail 时刻 15:00（不是成考广东 16:20、不是江苏 10:00）', () => {
     const byKey18 = new Map(
       todayNodes(NOV_18_0800_CST).map((t) => [`${t.exam.id}:${t.node.label}`, t] as const),
     )
-    const ms = todayNodeDeadlineMs(byKey18.get('guangdong-zikao:成绩查询')!)
-    expect(ms).toBe(Date.UTC(2026, 10, 18, 7, 0, 0))
-    expect(ms).not.toBe(Date.UTC(2026, 10, 18, 8, 20, 0))
-    expect(ms).not.toBe(Date.UTC(2026, 10, 18, 2, 0, 0))
+    const item = byKey18.get('guangdong-zikao:成绩查询')!
+    expect(todayNodeDeadlineMs(item)).toBeUndefined()
+    expect(todayNodeTargetMs(item, NOV_18_0800_CST)).toBe(Date.UTC(2026, 10, 18, 7, 0, 0))
+    expect(todayNodeTargetMs(item, NOV_18_0800_CST)).not.toBe(Date.UTC(2026, 10, 18, 8, 20, 0))
+    expect(todayNodeTargetMs(item, NOV_18_0800_CST)).not.toBe(Date.UTC(2026, 10, 18, 2, 0, 0))
   })
 
-  it('查分边界：14:59:59 为 null、15:00:00 整点「已截止」、15:00:01 仍「已截止」', () => {
+  it('查分边界（N1）：14:59:59、15:00:00、15:00:01 均为 null，不再显示「已截止」；组合文案恒为「今天」（公布日当天）', () => {
     expect(examNodeDeadlineLabel(guangdong(), queryNode(), NOV_18_145959_CST)).toBeNull()
-    expect(examNodeDeadlineLabel(guangdong(), queryNode(), NOV_18_150000_CST)).toBe('已截止')
-    expect(examNodeDeadlineLabel(guangdong(), queryNode(), NOV_18_150001_CST)).toBe('已截止')
-    // 查分是单日 today 节点：14:59:59 组合文案走状态文案「今天」，不是「进行中」
+    expect(examNodeDeadlineLabel(guangdong(), queryNode(), NOV_18_150000_CST)).toBeNull()
+    expect(examNodeDeadlineLabel(guangdong(), queryNode(), NOV_18_150001_CST)).toBeNull()
+    // 查分是单日 today 节点：组合文案走状态文案「今天」，不是「进行中」，
+    // 15:00 整点过后也不翻「已截止」（查分行已删表 + openEnded 守卫）
     expect(nodeDeadlineDisplayLabel(guangdong(), queryNode(), NOV_18_145959_CST)).toBe('今天')
-    expect(nodeDeadlineDisplayLabel(guangdong(), queryNode(), NOV_18_150000_CST)).toBe('已截止')
+    expect(nodeDeadlineDisplayLabel(guangdong(), queryNode(), NOV_18_150000_CST)).toBe('今天')
   })
 
   it('时刻门控只在渲染层：15:00 时 examNodeStatus 仍按日期口径（查分 11-18 当天 today）', () => {
@@ -695,9 +710,9 @@ describe('U-164 海南成考成绩查询时刻门控（todayNodeDeadlineMs / exa
     expect(nodeDeadlineDisplayLabel(chengkao, hainanNode(), NOV_19_170001_CST)).toBe('今天')
   })
 
-  it('时刻门控只在渲染层：17:00 时 examNodeStatus 仍按日期口径（11-19 当天 today、11-20 已 done）', () => {
+  it('时刻门控只在渲染层：17:00 时 examNodeStatus 仍按日期口径（11-19 当天 today、11-20 起「已公布」，不翻 done，N1）', () => {
     expect(examNodeStatus(hainanNode(), NOV_19_170000_CST)).toBe('today')
-    expect(examNodeStatus(hainanNode(), NOV_20_0800_CST)).toBe('done')
+    expect(examNodeStatus(hainanNode(), NOV_20_0800_CST)).toBe('published')
   })
 
   it('11-19 今日行含海南成绩查询（today，无 url）', () => {
@@ -1373,5 +1388,114 @@ describe('国考广东考区模拟核验 10:00 时刻门控（post_4985097）', 
     expect(
       examNodeDeadlineLabel(guokao, mockVerify, Date.UTC(2026, 10, 28, 15, 59, 59)),
     ).toBe('已截止')
+  })
+})
+
+describe('N1：已公布态（published）——开放式查询通道', () => {
+  const jiangsu = EXAMS.find((e) => e.id === 'jiangsu-zikao')!
+  const guangdong = EXAMS.find((e) => e.id === 'guangdong-zikao')!
+  /** 2026-11-20 08:00 北京时间 */
+  const NOV_20_0800_CST = Date.UTC(2026, 10, 20, 0, 0, 0)
+  /** 2026-11-25 08:00 北京时间（11-18 +7 天） */
+  const NOV_25_0800_CST = Date.UTC(2026, 10, 25, 0, 0, 0)
+  /** 2026-11-26 08:00 北京时间（11-19 +7 天） */
+  const NOV_26_0800_CST = Date.UTC(2026, 10, 26, 0, 0, 0)
+  /** 2026-12-18 08:00 北京时间（11-18 +30 天） */
+  const DEC_18_0800_CST = Date.UTC(2026, 11, 18, 0, 0, 0)
+  /** 2026-12-19 08:00 北京时间（11-19 +30 天） */
+  const DEC_19_0800_CST = Date.UTC(2026, 11, 19, 0, 0, 0)
+
+  // 6 处查分节点：[考试, label, 公布日前一天, 公布日, +1 天, +7 天, +30 天, 原开通时刻]
+  const CASES = [
+    { exam: chengkao, label: '江西成绩查询', before: NOV_17_0800_CST, day: NOV_18_0800_CST, plus1: NOV_19_0800_CST, plus7: NOV_25_0800_CST, plus30: DEC_18_0800_CST, targetMs: Date.UTC(2026, 10, 18, 1, 0, 0) },
+    { exam: chengkao, label: '广东成绩查询', before: NOV_17_0800_CST, day: NOV_18_0800_CST, plus1: NOV_19_0800_CST, plus7: NOV_25_0800_CST, plus30: DEC_18_0800_CST, targetMs: Date.UTC(2026, 10, 18, 8, 20, 0) },
+    { exam: chengkao, label: '新疆成绩查询', before: NOV_17_0800_CST, day: NOV_18_0800_CST, plus1: NOV_19_0800_CST, plus7: NOV_25_0800_CST, plus30: DEC_18_0800_CST, targetMs: Date.UTC(2026, 10, 18, 4, 0, 0) },
+    { exam: chengkao, label: '海南成绩查询', before: NOV_18_0800_CST, day: NOV_19_0800_CST, plus1: NOV_20_0800_CST, plus7: NOV_26_0800_CST, plus30: DEC_19_0800_CST, targetMs: Date.UTC(2026, 10, 19, 9, 0, 0) },
+    { exam: jiangsu, label: '成绩查询', before: NOV_17_0800_CST, day: NOV_18_0800_CST, plus1: NOV_19_0800_CST, plus7: NOV_25_0800_CST, plus30: DEC_18_0800_CST, targetMs: Date.UTC(2026, 10, 18, 2, 0, 0) },
+    { exam: guangdong, label: '成绩查询', before: NOV_17_0800_CST, day: NOV_18_0800_CST, plus1: NOV_19_0800_CST, plus7: NOV_25_0800_CST, plus30: DEC_18_0800_CST, targetMs: Date.UTC(2026, 10, 18, 7, 0, 0) },
+  ]
+
+  it('6 处查分节点挂 openEnded：公布日前 upcoming、公布日当天 today、次日起恒为 published（+1/+7/+30 天），文案「已公布」', () => {
+    for (const c of CASES) {
+      const node = c.exam.nodes.find((n) => n.label === c.label)!
+      expect(node.openEnded).toBe(true)
+      expect(examNodeStatus(node, c.before)).toBe('upcoming')
+      expect(examNodeStatus(node, c.day)).toBe('today')
+      expect(examNodeStatus(node, c.plus1)).toBe('published')
+      expect(examNodeStatus(node, c.plus7)).toBe('published')
+      expect(examNodeStatus(node, c.plus30)).toBe('published')
+      expect(EXAM_NODE_STATUS_LABEL[examNodeStatus(node, c.plus1)]).toBe('已公布')
+      expect(nodeDeadlineDisplayLabel(c.exam, node, c.plus1)).toBe('已公布')
+      expect(nodeDeadlineDisplayLabel(c.exam, node, c.plus30)).toBe('已公布')
+    }
+  })
+
+  it('examNodeDeadlineLabel 对 6 节点在任意时刻恒为 null（含原开通时刻整点与公布日次日）', () => {
+    for (const c of CASES) {
+      const node = c.exam.nodes.find((n) => n.label === c.label)!
+      expect(examNodeDeadlineLabel(c.exam, node, c.before)).toBeNull()
+      expect(examNodeDeadlineLabel(c.exam, node, c.day)).toBeNull()
+      expect(examNodeDeadlineLabel(c.exam, node, c.targetMs)).toBeNull()
+      expect(examNodeDeadlineLabel(c.exam, node, c.plus1)).toBeNull()
+      expect(examNodeDeadlineLabel(c.exam, node, c.plus30)).toBeNull()
+    }
+  })
+
+  it('守卫：openEnded 节点即使撞上表内同名行也不命中（合成节点借 jingkao:报名行）；对照组无守卫时命中', () => {
+    const synthetic: ExamNode = {
+      label: '报名',
+      detail: '',
+      startISO: '2026-11-18',
+      endISO: '2026-11-18',
+      openEnded: true,
+    }
+    // 对照：真实京考报名节点 18:00 整点仍命中 PEAK 表（行还在）
+    expect(todayNodeDeadlineMs({ exam: jingkao, node: jingkaoApply, kind: 'today' })).toBe(
+      Date.UTC(2026, 10, 18, 10, 0, 0),
+    )
+    expect(examNodeDeadlineLabel(jingkao, jingkaoApply, NOV_18_180000_CST)).toBe('已截止')
+    // 守卫：同名同日的 openEnded 合成节点不命中
+    expect(todayNodeDeadlineMs({ exam: jingkao, node: synthetic, kind: 'today' })).toBeUndefined()
+    expect(examNodeDeadlineLabel(jingkao, synthetic, NOV_18_180000_CST)).toBeNull()
+  })
+
+  it('hasPublishedNodes 与 isNodeActionable：11-18 全是 today 时为 false，11-19 起为 true；published 不算待办、公布日当天仍算', () => {
+    expect(hasPublishedNodes(chengkao, NOV_18_0800_CST)).toBe(false)
+    expect(hasPublishedNodes(chengkao, NOV_19_0800_CST)).toBe(true)
+    expect(hasPublishedNodes(jiangsu, NOV_19_0800_CST)).toBe(true)
+    expect(hasPublishedNodes(guangdong, NOV_19_0800_CST)).toBe(true)
+    const jiangxi = chengkao.nodes.find((n) => n.label === '江西成绩查询')!
+    expect(isNodeActionable(jiangxi, chengkao, NOV_18_0800_CST)).toBe(true)
+    expect(isNodeActionable(jiangxi, chengkao, NOV_19_0800_CST)).toBe(false)
+    // 下一步自动跳过 published 节点：11-19 成考下一步是新疆成绩复核（不是三省查分）
+    expect(nextExamNode(chengkao, NOV_19_0800_CST)?.label).toBe('新疆成绩复核')
+  })
+
+  it('published 不进今日行：11-19 今日行不再含 11-18 的 5 处查分行；11-18 当天 5 行仍在今日行（kind today）', () => {
+    const items18 = todayNodes(NOV_18_0800_CST)
+    for (const key of [
+      'chengkao:江西成绩查询',
+      'chengkao:广东成绩查询',
+      'chengkao:新疆成绩查询',
+      'jiangsu-zikao:成绩查询',
+      'guangdong-zikao:成绩查询',
+    ] as const) {
+      const hit = items18.find((t) => `${t.exam.id}:${t.node.label}` === key)
+      expect(hit?.kind).toBe('today')
+    }
+    const keys19 = new Set(
+      todayNodes(NOV_19_0800_CST).map((t) => `${t.exam.id}:${t.node.label}`),
+    )
+    for (const key of [
+      'chengkao:江西成绩查询',
+      'chengkao:广东成绩查询',
+      'chengkao:新疆成绩查询',
+      'jiangsu-zikao:成绩查询',
+      'guangdong-zikao:成绩查询',
+    ] as const) {
+      expect(keys19.has(key)).toBe(false)
+    }
+    // 海南查分行公布日当天（11-19）仍在今日行
+    expect(keys19.has('chengkao:海南成绩查询')).toBe(true)
   })
 })

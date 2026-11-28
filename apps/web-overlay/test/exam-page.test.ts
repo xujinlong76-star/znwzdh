@@ -297,7 +297,7 @@ describe('江苏自考节点（U-144）', () => {
     )
   })
 
-  it('考期已过但成绩节点未过（与成考同款例外）：11-13 时考试状态已结束，节点仍按日期翻转', () => {
+  it('考期已过但成绩节点未过（与成考同款例外）：11-13 时考试状态已结束，查分节点公布日次日起为「已公布」（N1）', () => {
     const exam = jiangsu()
     expect(examStatus(exam, NOV_13_0800_CST)).toBe('ended')
     const byLabel = new Map(exam.nodes.map((n) => [n.label, n]))
@@ -305,7 +305,7 @@ describe('江苏自考节点（U-144）', () => {
     const review = byLabel.get('成绩复核')!
     expect(examNodeStatus(query, Date.UTC(2026, 10, 17, 0, 0))).toBe('upcoming')
     expect(examNodeStatus(query, Date.UTC(2026, 10, 18, 0, 0))).toBe('today')
-    expect(examNodeStatus(query, Date.UTC(2026, 10, 19, 0, 0))).toBe('done')
+    expect(examNodeStatus(query, Date.UTC(2026, 10, 19, 0, 0))).toBe('published')
     expect(examNodeStatus(review, Date.UTC(2026, 10, 17, 0, 0))).toBe('upcoming')
     expect(examNodeStatus(review, Date.UTC(2026, 10, 18, 0, 0))).toBe('active')
     expect(examNodeStatus(review, Date.UTC(2026, 10, 20, 0, 0))).toBe('active')
@@ -355,13 +355,13 @@ describe('广东自考节点（U-144）', () => {
     )
   })
 
-  it('考期已过但成绩节点未过（与成考、江苏自考同款例外）：11-13 时考试状态已结束，节点仍按日期翻转', () => {
+  it('考期已过但成绩节点未过（与成考、江苏自考同款例外）：11-13 时考试状态已结束，查分节点公布日次日起为「已公布」（N1）', () => {
     const exam = guangdong()
     expect(examStatus(exam, NOV_13_0800_CST)).toBe('ended')
     const query = exam.nodes[0]!
     expect(examNodeStatus(query, Date.UTC(2026, 10, 17, 0, 0))).toBe('upcoming')
     expect(examNodeStatus(query, Date.UTC(2026, 10, 18, 0, 0))).toBe('today')
-    expect(examNodeStatus(query, Date.UTC(2026, 10, 19, 0, 0))).toBe('done')
+    expect(examNodeStatus(query, Date.UTC(2026, 10, 19, 0, 0))).toBe('published')
   })
 })
 

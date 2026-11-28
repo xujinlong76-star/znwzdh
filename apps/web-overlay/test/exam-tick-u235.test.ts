@@ -59,7 +59,7 @@ describe('U-235：三处 60 秒 tick 接线（源码守卫）', () => {
     expect(view).toContain('useMyExams()')
   })
 
-  it('考前清单 tracker：60 秒 tick + 清理，行文案按 tick 的 now 重算；禁用口径不动', () => {
+  it('考前清单 tracker：60 秒 tick + 清理，行文案按 tick 的 now 重算；禁用口径仍是日期口径（N1 加 !hasPublished）', () => {
     const tracker = read('src/app/exam/my-exam-tracker.tsx')
     expect(tracker).toContain('const [now, setNow] = useState(() => Date.now())')
     expect(tracker).toContain('setInterval(() => setNow(Date.now()), 60_000)')
@@ -68,9 +68,10 @@ describe('U-235：三处 60 秒 tick 接线（源码守卫）', () => {
     expect(tracker).toContain('examNodeStatus(node, now)')
     expect(tracker).toContain('hasActionableNodes(exam, now)')
     // U-106 未定：禁用仍是日期口径（ended && !hasPendingNodes），不随 18:00 翻。
-    expect(tracker).toContain('disabled={ended && !hasPendingNodes}')
+    // N1：仅剩 published 节点时仍可关注/勾选，口径加 !hasPublished。
+    expect(tracker).toContain('disabled={ended && !hasPendingNodes && !hasPublished}')
     expect(tracker).toContain(
-      'disabled={storageBlocked !== null || (ended && !hasPendingNodes && !followed)}',
+      'disabled={storageBlocked !== null || (ended && !hasPendingNodes && !hasPublished && !followed)}',
     )
   })
 

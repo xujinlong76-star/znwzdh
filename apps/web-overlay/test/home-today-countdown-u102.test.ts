@@ -22,19 +22,24 @@
  *    故以 W7 已落盘的 formatRemaining 为准。
  *
  * 行为契约（以 2026-11-18 今日行 7 项为准）：
- *  - 倒计时目标时刻取节点自身的截止时刻（北京时间）：
- *      江西成绩查询 09:00、成考广东成绩查询 16:20、新疆成绩查询 12:00、
- *      京考报名 18:00、军队文职缴费 18:00、江苏成绩查询 10:00、
- *      广东自考成绩查询 15:00（均为 11-18 当日）。
- *    成考广东取 16:20（小程序自查开通时刻；16:00 仅短信推送，不是自查开通时刻）；
- *    广东自考取 15:00（省自考委办 11-10 公告“定于 11 月 18 日 15 时公布考试成绩”），
- *    与成考广东 16:20 是两场考试、两个时刻，不得混淆。
+ *  - 倒计时目标时刻取节点自身的截止时刻（北京时间）：京考报名 18:00、
+ *    军队文职缴费 18:00（均为 11-18 当日）。N1（2026-11-29）后生产侧
+ *    仅这两行有目标时刻：5 处查分行（江西 09:00、成考广东 16:20、新疆
+ *    12:00、江苏自考 10:00、广东自考 15:00）已删表，倒计时 chip 消失；
+ *    本文件 DEADLINE_MS 仍保留 7 项，只为锁定 formatRemaining 的值级契约
+ *    （纯函数输入，与生产接线无关）；行级 chip 行为见 C3（已按删表后改写）。
+ *    历史注记：成考广东曾取 16:20（小程序自查开通时刻；16:00 仅短信推送，
+ *    不是自查开通时刻）；广东自考取 15:00（省自考委办 11-10 公告“定于
+ *    11 月 18 日 15 时公布考试成绩”），与成考广东 16:20 是两场考试、两个
+ *    时刻，不得混淆。
  *  - 截止前：行内倒计时文案为 formatRemaining 的值；截止后：文案翻
- *    「已截止」；永不写「已开通」「已可查」（江西 09:00、新疆 12:00
- *    开通均未核实，只写公告时刻）。
+ *    「已截止」（仅京考报名/文职缴费两处真截止行适用；查分行删表后无
+ *    chip，不再翻「已截止」）；永不写「已开通」「已可查」（江西 09:00、
+ *    新疆 12:00 开通均未核实，只写公告时刻）。
  *  - todayNodes 仍是日期口径（A1 守卫：不给 ExamNode 加时刻字段、不新造
  *    时刻门控函数），倒计时只是在渲染层按节点算目标时刻；18:00 过后
- *    7 项仍在今日行内（日期未过），只是文案翻为「已截止」。
+ *    7 项仍在今日行内（日期未过），京考/文职两行文案翻为「已截止」，
+ *    5 处查分行无 chip、不翻文案。
  *  - U-144 江苏成绩复核（11-20 17:00 截止，endsToday 行）：目标时刻进表，
  *    不挂 hideWhenPassed，17:00 后 chip 显示「已截止」；江苏成绩查询
  *    （11-18 10:00，today 行）：挂 hideWhenPassed，10:00 后 chip 直接消失。
@@ -66,8 +71,8 @@
  *    （A1 守卫禁止 hour/minute/deadline/cutoff），不得让 todayNodes
  *    带时刻门控；③ target 请传 ISO 字符串（可跨 RSC 序列化）。
  *  未决问题（见报告，由 coordinator 定）：①「今日截止」徽章在截止后
- *  是否保留；②查分节点「已截止」的语义（指公告时刻已过，不代表查分
- *  通道关闭）；③是否把倒计时推广到 startsToday / 其他 endsToday 节点
+ *  是否保留；②已决（N1）：查分节点不再显示「已截止」（删表 + openEnded
+ *  守卫）；③是否把倒计时推广到 startsToday / 其他 endsToday 节点
  *  （如 11-19 江西成绩复核，窗口末日 11-20 17:00）——U-144 已定其一：
  *  江苏成绩复核 11-20 17:00 进表（endsToday 行，显示「已截止」），
  *  其余推广仍未决；④ SSR 是否要直出
@@ -84,7 +89,7 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
-import { EXAMS, countdownParts, examNodeDeadlineLabel, todayNodeDeadlineMs, todayNodes } from '../src/lib/exam-calendar'
+import { EXAMS, countdownParts, examNodeDeadlineLabel, todayNodeDeadlineMs, todayNodeTargetMs, todayNodes } from '../src/lib/exam-calendar'
 import {
   HomeTodayCountdown,
   formatRemaining,
@@ -168,7 +173,10 @@ const NOV_20_145959_CST = Date.UTC(2026, 10, 20, 6, 59, 59)
 const NOV_20_1500_CST = Date.UTC(2026, 10, 20, 7, 0, 0)
 
 /** 七项节点的倒计时目标时刻（北京时间，毫秒）：取节点自身的截止/公告时刻；
- * 键为 `${exam.id}:${node.label}`——江苏与广东自考同名「成绩查询」，label 键容不下两个 */
+ * 键为 `${exam.id}:${node.label}`——江苏与广东自考同名「成绩查询」，label 键容不下两个。
+ * N1（2026-11-29）后：仅京考报名/文职缴费两行仍是生产目标时刻；5 处查分行
+ * 已删表，此处保留 7 项只为锁定 formatRemaining 的值级契约（纯函数输入），
+ * 不代表生产接线；行级 chip 行为见 C3。 */
 const DEADLINE_MS = {
   'chengkao:江西成绩查询': Date.UTC(2026, 10, 18, 1, 0, 0), // 09:00
   'chengkao:新疆成绩查询': Date.UTC(2026, 10, 18, 4, 0, 0), // 12:00
@@ -233,7 +241,7 @@ const liFor = (html: string, label: string): string => {
 /** 全文倒计时徽章个数（role="timer"，每行一个）。 */
 const timerBadgeCount = (html: string) => html.match(/role="timer"/g)?.length ?? 0
 
-describe('C1 纯函数层：formatRemaining（已存在）锁定七项目标时刻的值级契约', () => {
+describe('C1 纯函数层：formatRemaining（已存在）锁定值级契约（DEADLINE_MS 为合成输入，见上）', () => {
   it('11-18 08:00：江西剩1小时0分、新疆剩4小时0分、成考广东剩8小时20分、京考/文职剩10小时0分、江苏剩2小时0分、广东自考剩7小时0分', () => {
     expect(formatRemaining(DEADLINE_MS['chengkao:江西成绩查询'], NOV_18_0800_CST)).toBe('剩1小时0分')
     expect(formatRemaining(DEADLINE_MS['chengkao:新疆成绩查询'], NOV_18_0800_CST)).toBe('剩4小时0分')
@@ -301,7 +309,7 @@ describe('C1 纯函数层：formatRemaining（已存在）锁定七项目标时�
     }
   })
 
-  it('七项目标时刻与 todayNodes(11-18 08:00) 的 7 项一一对应（无多无少）', () => {
+  it('11-18 今日行 7 项与 DEADLINE_MS 的 7 个键一一对应（仅键集合，不含目标时刻）', () => {
     const keys = todayNodes(NOV_18_0800_CST).map((i) => `${i.exam.id}:${i.node.label}`)
     expect([...keys].sort()).toEqual(Object.keys(DEADLINE_MS).sort())
   })
@@ -362,20 +370,24 @@ describe('C2 组件层：HomeTodayCountdown（已存在）挂载前只渲染固�
 })
 
 describe('C3 行级接线：HomeTodayZone 每行挂一个倒计时徽章', () => {
-  it('11-18 08:00：7 个节点行内各一个 role="timer" 徽章，全文恰好 7 个', () => {
+  it('11-18 08:00：仅京考报名与文职缴费两行有倒计时徽章（N1 后 5 处查分行无 chip），全文恰好 2 个', () => {
     const html = unesc(renderZone(NOV_18_0800_CST))
-    expect(timerBadgeCount(html)).toBe(7)
-    for (const label of Object.keys(DEADLINE_MS)) {
+    expect(timerBadgeCount(html)).toBe(2)
+    for (const label of ['jingkao:报名', 'jundui-wenzhi:缴费'] as const) {
       expect(liFor(html, SEARCH_KEY[label] ?? label)).toContain('role="timer"')
       expect(liFor(html, SEARCH_KEY[label] ?? label)).toContain('倒计时')
     }
+    // N1：5 处查分行删表后无倒计时 chip（开通时刻不挂 deadline chip，U-164 定论）
+    for (const label of ['chengkao:江西成绩查询', 'chengkao:新疆成绩查询', 'chengkao:广东成绩查询', 'jiangsu-zikao:成绩查询', 'guangdong-zikao:成绩查询'] as const) {
+      expect(liFor(html, SEARCH_KEY[label] ?? label)).not.toContain('role="timer"')
+    }
   })
 
-  it('18:30 七项全部截止后：今日行仍在，7 个徽章仍在（SSR 占位不随截止翻文案，真实值只在挂载后翻）', () => {
+  it('18:30 两行截止后：今日行仍在，2 个徽章仍在（SSR 占位不随截止翻文案，真实值只在挂载后翻）', () => {
     const html = unesc(renderZone(NOV_18_1830_CST))
     expect(html).toContain('aria-label="今日节点"')
-    expect(timerBadgeCount(html)).toBe(7)
-    for (const label of Object.keys(DEADLINE_MS)) {
+    expect(timerBadgeCount(html)).toBe(2)
+    for (const label of ['jingkao:报名', 'jundui-wenzhi:缴费'] as const) {
       expect(liFor(html, SEARCH_KEY[label] ?? label)).toContain('role="timer"')
     }
   })
@@ -460,11 +472,12 @@ describe('C6 U-144 江苏自考两节点 chip 行为：查分行过期消失、�
     expect(formatRemaining(JIANGSU_REVIEW_DEADLINE_MS, NOV_20_1730_CST)).toBe('已截止')
   })
 
-  it('chip 目标时刻取自 todayNodeDeadlineMs（不是手写毫秒）：查分 11-18 10:00、复核 11-20 17:00', () => {
+  it('chip 目标时刻：复核取自 todayNodeDeadlineMs（11-20 17:00）；查分行已删表（N1），chip 目标为空、排序仍取 detail 10:00', () => {
     const byKey18 = new Map(
       todayNodes(NOV_18_0800_CST).map((t) => [`${t.exam.id}:${t.node.label}`, t] as const),
     )
-    expect(todayNodeDeadlineMs(byKey18.get('jiangsu-zikao:成绩查询')!)).toBe(
+    expect(todayNodeDeadlineMs(byKey18.get('jiangsu-zikao:成绩查询')!)).toBeUndefined()
+    expect(todayNodeTargetMs(byKey18.get('jiangsu-zikao:成绩查询')!, NOV_18_0800_CST)).toBe(
       Date.UTC(2026, 10, 18, 2, 0, 0),
     )
     const byKey20 = new Map(
@@ -492,11 +505,11 @@ describe('C6 U-144 江苏自考两节点 chip 行为：查分行过期消失、�
     expect(zone).toContain("kind === 'today' ? { hideWhenPassed: true }")
     const src = read('src/components/home-today-countdown.tsx')
     expect(src).toContain('if (hideWhenPassed && targetMs <= nowMs) return null')
-    // 渲染层文案：复核 16:59:59 为 null、17:00 起「已截止」；查分 09:59:59 为 null、10:00 起「已截止」
-    // （查分行挂载后按 hideWhenPassed 消失，不显示该「已截止」，见接线）。
+    // 渲染层文案：复核 16:59:59 为 null、17:00 起「已截止」；查分行已删表（N1），
+    // 09:59:59 与 10:00 均为 null（chip 挂载后按 hideWhenPassed 消失，也不显示「已截止」）。
     const jiangsu = EXAMS.find((e) => e.id === 'jiangsu-zikao')!
     expect(examNodeDeadlineLabel(jiangsu, query.node, NOV_18_095959_CST)).toBeNull()
-    expect(examNodeDeadlineLabel(jiangsu, query.node, NOV_18_1000_CST)).toBe('已截止')
+    expect(examNodeDeadlineLabel(jiangsu, query.node, NOV_18_1000_CST)).toBeNull()
     expect(examNodeDeadlineLabel(jiangsu, review.node, NOV_20_165959_CST)).toBeNull()
     expect(examNodeDeadlineLabel(jiangsu, review.node, NOV_20_1700_CST)).toBe('已截止')
   })
@@ -533,31 +546,28 @@ describe('C7 U-144 广东自考成绩查询 chip 行为：查分行过期消失�
     expect(formatRemaining(DEADLINE_MS['guangdong-zikao:成绩查询'], NOV_18_1830_CST)).toBe('已截止')
   })
 
-  it('chip 目标时刻取自 todayNodeDeadlineMs（不是手写毫秒）：查分 11-18 15:00（自考）', () => {
+  it('chip 目标时刻：查分行已删表（N1），todayNodeDeadlineMs 为 undefined；排序仍取 detail 15:00（不是成考广东 16:20、不是江苏 10:00）', () => {
     const byKey18 = new Map(
       todayNodes(NOV_18_0800_CST).map((t) => [`${t.exam.id}:${t.node.label}`, t] as const),
     )
-    expect(todayNodeDeadlineMs(byKey18.get('guangdong-zikao:成绩查询')!)).toBe(
-      Date.UTC(2026, 10, 18, 7, 0, 0),
-    )
+    const item = byKey18.get('guangdong-zikao:成绩查询')!
+    expect(todayNodeDeadlineMs(item)).toBeUndefined()
+    expect(todayNodeTargetMs(item, NOV_18_0800_CST)).toBe(Date.UTC(2026, 10, 18, 7, 0, 0))
     // 陷阱守卫：绝不是成考广东 16:20，也不是江苏 10:00
-    expect(todayNodeDeadlineMs(byKey18.get('guangdong-zikao:成绩查询')!)).not.toBe(
-      Date.UTC(2026, 10, 18, 8, 20, 0),
-    )
-    expect(todayNodeDeadlineMs(byKey18.get('guangdong-zikao:成绩查询')!)).not.toBe(
-      Date.UTC(2026, 10, 18, 2, 0, 0),
-    )
+    expect(todayNodeTargetMs(item, NOV_18_0800_CST)).not.toBe(Date.UTC(2026, 10, 18, 8, 20, 0))
+    expect(todayNodeTargetMs(item, NOV_18_0800_CST)).not.toBe(Date.UTC(2026, 10, 18, 2, 0, 0))
   })
 
-  it('hideWhenPassed 分流：查分行 kind today（过期 chip 消失）；渲染层文案 14:59:59 为 null、15:00 起「已截止」', () => {
+  it('hideWhenPassed 分流：查分行 kind today（过期 chip 消失）；渲染层文案 14:59:59 与 15:00 均为 null（查分行已删表，N1）', () => {
     const query = todayNodes(NOV_18_0800_CST).find((t) => t.exam.id === 'guangdong-zikao')!
     expect(query.node.label).toBe('成绩查询')
     expect(query.kind).toBe('today')
     // 接线与组件语义由 C3 锁定：kind today 才传 hideWhenPassed，
     // 组件内 hideWhenPassed 且目标已过直接 return null（不渲染 endedLabel）。
+    // 查分行已删表：渲染层恒为 null，不显示「已截止」。
     const guangdong = EXAMS.find((e) => e.id === 'guangdong-zikao')!
     expect(examNodeDeadlineLabel(guangdong, query.node, NOV_18_145959_CST)).toBeNull()
-    expect(examNodeDeadlineLabel(guangdong, query.node, NOV_18_1500_CST)).toBe('已截止')
+    expect(examNodeDeadlineLabel(guangdong, query.node, NOV_18_1500_CST)).toBeNull()
   })
 })
 

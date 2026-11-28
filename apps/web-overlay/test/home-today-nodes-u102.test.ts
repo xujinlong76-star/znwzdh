@@ -220,12 +220,12 @@ describe('A6：U-106 回归（11-18 成考可关注、可勾选三省查分）',
     })
   })
 
-  it('跟踪岛 disabled 口径原样不动（按钮与复选框两处，见 my-exam-tracker.tsx:79,104）', () => {
+  it('跟踪岛 disabled 口径（N1：仅剩 published 节点时仍可关注/勾选，见 my-exam-tracker.tsx:126,171）', () => {
     const island = read('src/app/exam/my-exam-tracker.tsx')
     expect(island).toContain(
-      'disabled={storageBlocked !== null || (ended && !hasPendingNodes && !followed)}',
+      'disabled={storageBlocked !== null || (ended && !hasPendingNodes && !hasPublished && !followed)}',
     )
-    expect(island).toContain('disabled={ended && !hasPendingNodes}')
+    expect(island).toContain('disabled={ended && !hasPendingNodes && !hasPublished}')
   })
 })
 

@@ -245,7 +245,7 @@ describe('T5：全量计数（防漏网/防多改）', () => {
 })
 
 describe('T6：无数据改动（数据层守卫）', () => {
-  it('十二场 id、节点总数 52、24 个 url 逐字一致；ExamNode 只新增 portalUrl（门户备用链）', () => {
+  it('十二场 id、节点总数 52、24 个 url 逐字一致；ExamNode 只新增 portalUrl（门户备用链）与 openEnded（N1 已公布态）', () => {
     expect(EXAMS.map((e) => e.id)).toEqual([
       'guokao',
       'cet',
@@ -301,7 +301,8 @@ describe('T6：无数据改动（数据层守卫）', () => {
     expect(byKey.get('chengkao:云南成绩查询')?.url).toBeUndefined()
     for (const node of EXAMS.flatMap((e) => e.nodes)) {
       for (const key of Object.keys(node)) {
-        expect(['label', 'detail', 'url', 'portalUrl', 'startISO', 'endISO', 'estimated']).toContain(key)
+        // N1：openEnded 是 deliberate 的新可选字段（6 处单日查分节点），其余字段仍锁死。
+        expect(['label', 'detail', 'url', 'portalUrl', 'startISO', 'endISO', 'estimated', 'openEnded']).toContain(key)
       }
       expect(node.label).toBeTruthy()
       expect(node.detail).toBeTruthy()

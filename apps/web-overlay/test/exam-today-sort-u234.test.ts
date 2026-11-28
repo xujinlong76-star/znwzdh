@@ -2,6 +2,9 @@
  * U-234：今日行按目标时刻排序（todayNodes 返回前按 todayNodeTargetMs 升序）。
  *  - 有 PEAK 表项按表内时刻；无表项按 detail 里当天已核实时刻；仍无时刻的沉底保原序；
  *  - startsToday 不再无条件沉底；同刻保持原相对次序；入选口径与项数不变。
+ *  - N1：查分行删表后 11-18 的 5 处查分目标改走 detail 解析（成考广东取
+ *    detail 首个时刻 16:00 短信推送，不再是 PEAK 表的 16:20 小程序时刻，
+ *    顺序不变）；其余目标时刻不变。
  */
 import { describe, expect, it } from 'vitest'
 import {
@@ -19,8 +22,8 @@ const NOV_20_0800_CST = Date.UTC(2026, 10, 20, 0, 0, 0)
 
 const key = (t: TodayNodeItem) => `${t.exam.id}:${t.node.label}`
 
-describe('U-234：11-18 今日行按时刻升序（PEAK 表时刻）', () => {
-  it('7 项顺序为江西 09:00 → 江苏 10:00 → 新疆 12:00 → 广东自考 15:00 → 广东成考 16:20 → 文职/京考 18:00 同刻保原序', () => {
+describe('U-234：11-18 今日行按时刻升序（PEAK 表 + detail 时刻）', () => {
+  it('7 项顺序为江西 09:00 → 江苏 10:00 → 新疆 12:00 → 广东自考 15:00 → 广东成考 16:00（detail 首个时刻；PEAK 查分行已删，N1）→ 文职/京考 18:00 同刻保原序', () => {
     const items = todayNodes(NOV_18_0800_CST)
     expect(items.map(key)).toEqual([
       'chengkao:江西成绩查询',
@@ -36,7 +39,7 @@ describe('U-234：11-18 今日行按时刻升序（PEAK 表时刻）', () => {
       Date.UTC(2026, 10, 18, 2, 0, 0),
       Date.UTC(2026, 10, 18, 4, 0, 0),
       Date.UTC(2026, 10, 18, 7, 0, 0),
-      Date.UTC(2026, 10, 18, 8, 20, 0),
+      Date.UTC(2026, 10, 18, 8, 0, 0),
       Date.UTC(2026, 10, 18, 10, 0, 0),
       Date.UTC(2026, 10, 18, 10, 0, 0),
     ])

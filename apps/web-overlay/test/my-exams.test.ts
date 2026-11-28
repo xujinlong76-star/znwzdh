@@ -226,17 +226,36 @@ describe('U-106：已结束但仍有可办节点时可关注、可勾选', () =>
     expect(uncheck.checked).toEqual({ chengkao: ['广东成绩查询'] })
   })
 
-  it('11-30 仍有可办节点（U-279 天津结果查询末日）；12-01 恢复禁用：节点全过后新关注与勾选都是 no-op', () => {
+  it('11-30 仍有可办节点（U-279 天津结果查询末日）；12-01 无待办但仍可关注/勾选（published，N1）：待办计数为 0，关注与勾选放行', () => {
     const empty: MyExamsState = { followed: [], checked: {} }
     // U-279：天津成绩复核结果查询 11-25→11-30，11-30 当天仍可办，下一步即该节点
     expect(hasActionableNodes(chengkao, NOV_30_0800_CST)).toBe(true)
     expect(nextTodoNode({ followed: ['chengkao'], checked: {} }, chengkao, NOV_30_0800_CST)?.label).toBe('天津成绩复核结果查询')
     expect(toggleFollow(empty, 'chengkao', NOV_30_0800_CST).followed).toEqual(['chengkao'])
-    // 12-01：全部节点已过，无可办节点，恢复禁用
+    // 12-01：全部节点已过，无可办节点（published 不算待办），下一步为空；
+    // 但 6 处查分节点仍为 published，关注与勾选放行（OQ-2 裁决）
     expect(hasActionableNodes(chengkao, DEC_01_0800_CST)).toBe(false)
-    expect(toggleFollow(empty, 'chengkao', DEC_01_0800_CST)).toBe(empty)
+    expect(nextTodoNode({ followed: ['chengkao'], checked: {} }, chengkao, DEC_01_0800_CST)).toBeUndefined()
+    expect(toggleFollow(empty, 'chengkao', DEC_01_0800_CST).followed).toEqual(['chengkao'])
     const followed: MyExamsState = { followed: ['chengkao'], checked: {} }
-    expect(toggleNodeCheck(followed, 'chengkao', '江西成绩查询', DEC_01_0800_CST)).toBe(followed)
+    expect(toggleNodeCheck(followed, 'chengkao', '江西成绩查询', DEC_01_0800_CST)).toEqual({
+      followed: ['chengkao'],
+      checked: { chengkao: ['江西成绩查询'] },
+    })
+  })
+
+  it('广东自考单节点卡片（N1）：11-19 起仅剩 published 节点，未关注仍可关注、已关注仍可勾选「成绩查询」（「已查」标记）', () => {
+    const guangdong = EXAMS.find((e) => e.id === 'guangdong-zikao')!
+    const empty: MyExamsState = { followed: [], checked: {} }
+    // 11-19：唯一节点已公布，不算待办，但关注与勾选放行
+    expect(hasActionableNodes(guangdong, NOV_19_0800_CST)).toBe(false)
+    expect(nextTodoNode({ followed: ['guangdong-zikao'], checked: {} }, guangdong, NOV_19_0800_CST)).toBeUndefined()
+    expect(toggleFollow(empty, 'guangdong-zikao', NOV_19_0800_CST).followed).toEqual(['guangdong-zikao'])
+    const followed: MyExamsState = { followed: ['guangdong-zikao'], checked: {} }
+    expect(toggleNodeCheck(followed, 'guangdong-zikao', '成绩查询', NOV_19_0800_CST)).toEqual({
+      followed: ['guangdong-zikao'],
+      checked: { 'guangdong-zikao': ['成绩查询'] },
+    })
   })
 
   it('11-30 已关注仍可取消关注（清理出口不受恢复禁用影响），勾选随状态保留', () => {
@@ -612,7 +631,7 @@ describe('成考成绩分省节点', () => {
     expect(zhejiangConfirm.detail).toContain('11 月 29 日 17:00')
   })
 
-  it('11-18 当天三省查询节点为今天，11-19 公布完成翻已结束（单日公布事件）', () => {
+  it('11-18 当天三省查询节点为今天，11-19 起为「已公布」（不翻已结束，N1）', () => {
     // 按 label 取，不按下标：复核节点插在查询节点之间，下标会错位。
     const jiangxi = chengkao.nodes.find((n) => n.label === '江西成绩查询')!
     const guangdong = chengkao.nodes.find((n) => n.label === '广东成绩查询')!
@@ -620,9 +639,9 @@ describe('成考成绩分省节点', () => {
     expect(examNodeStatus(jiangxi, NOV_18_0800_CST)).toBe('today')
     expect(examNodeStatus(guangdong, NOV_18_0800_CST)).toBe('today')
     expect(examNodeStatus(xinjiang, NOV_18_0800_CST)).toBe('today')
-    expect(examNodeStatus(jiangxi, NOV_19_0800_CST)).toBe('done')
-    expect(examNodeStatus(guangdong, NOV_19_0800_CST)).toBe('done')
-    expect(examNodeStatus(xinjiang, NOV_19_0800_CST)).toBe('done')
+    expect(examNodeStatus(jiangxi, NOV_19_0800_CST)).toBe('published')
+    expect(examNodeStatus(guangdong, NOV_19_0800_CST)).toBe('published')
+    expect(examNodeStatus(xinjiang, NOV_19_0800_CST)).toBe('published')
   })
 
   it('新疆成绩查询与复核（U-91）：查询 11-18 12:00 起、复核 11-18 12:00–11-20 12:00 走邮箱', () => {
@@ -858,13 +877,14 @@ describe('R1：已结束考试仍有可办节点时卡片不渲染裸「已结�
     // U-106（R1「禁用逻辑不动」已推翻）：统考已过但节点仍可办时按钮
     // 与复选框都不禁用；启用态文案必须是「关注…」口径，不可出现可点
     // 却写着「统考已结束」；不硬编码成考 id/日期。
+    // N1：仅剩 published 节点时仍可关注/勾选，disabled 与文案三元式均加 !hasPublished。
     expect(island).toContain(
-      'disabled={storageBlocked !== null || (ended && !hasPendingNodes && !followed)}',
+      'disabled={storageBlocked !== null || (ended && !hasPendingNodes && !hasPublished && !followed)}',
     )
-    expect(island).toContain('disabled={ended && !hasPendingNodes}')
-    expect(island).toContain("ended && !hasPendingNodes ? '已结束' : '关注这场考试'")
+    expect(island).toContain('disabled={ended && !hasPendingNodes && !hasPublished}')
+    expect(island).toContain("ended && !hasPendingNodes && !hasPublished ? '已结束' : '关注这场考试'")
     expect(island).toContain(
-      "ended && !hasPendingNodes ? `${exam.shortName}已结束` : `关注${exam.shortName}`",
+      "ended && !hasPendingNodes && !hasPublished ? `${exam.shortName}已结束` : `关注${exam.shortName}`",
     )
     expect(island).not.toContain("hasPendingNodes ? '统考已结束' : '已结束'")
     expect(island).not.toContain("'chengkao'")
@@ -873,7 +893,7 @@ describe('R1：已结束考试仍有可办节点时卡片不渲染裸「已结�
 
   it('U-106：存储不可用时关注按钮仍禁用（storageBlocked 优先于可办节点）', () => {
     const island = read('src/app/exam/my-exam-tracker.tsx')
-    expect(island).toContain('storageBlocked !== null || (ended && !hasPendingNodes && !followed)')
+    expect(island).toContain('storageBlocked !== null || (ended && !hasPendingNodes && !hasPublished && !followed)')
     expect(island).toContain('role="alert"')
   })
 })
@@ -919,10 +939,10 @@ describe('我的考试岛源码守卫', () => {
     expect(island).toContain('examStatus(exam, now)')
     expect(island).toContain("=== 'ended'")
     expect(island).toContain(
-      'disabled={storageBlocked !== null || (ended && !hasPendingNodes && !followed)}',
+      'disabled={storageBlocked !== null || (ended && !hasPendingNodes && !hasPublished && !followed)}',
     )
-    expect(island).toContain("ended && !hasPendingNodes ? '已结束' : '关注这场考试'")
-    expect(island).toContain('disabled={ended && !hasPendingNodes}')
+    expect(island).toContain("ended && !hasPendingNodes && !hasPublished ? '已结束' : '关注这场考试'")
+    expect(island).toContain('disabled={ended && !hasPendingNodes && !hasPublished}')
     expect(island).toContain('已结束')
     expect(island).toContain('本场考试已结束')
   })

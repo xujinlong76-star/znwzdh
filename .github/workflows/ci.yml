@@ -1133,6 +1133,15 @@ jobs:
     timeout-minutes: 10
     name: MCP HTTP 生产入口冒烟（真进程 + /health）
     runs-on: ubuntu-latest
+    # CI 是全新检出：data/ 下没有库，api_tokens 表为空，也没有任何人会在流水线里
+    # 签发 token。而 apps/mcp/src/http.ts 的安全底线是「既无 NAVHUB_MCP_TOKEN、
+    # api_tokens 也为空 ⇒ 没有任何可用凭据 ⇒ process.exit(2) 拒绝启动」——
+    # 这是对的实现、错的作业配置：少了凭据这一步必然拿到非 200，/health 永远起不来。
+    # 这里只给冒烟用的一次性静态 token（不是生产凭据，跑完即随 runner 销毁），
+    # 并显式把库指到 runner 临时目录，避免冒烟在检出里落一份 data/navhub.db。
+    env:
+      NAVHUB_MCP_TOKEN: ci-smoke-token
+      NAVHUB_DB_PATH: ${{ runner.temp }}/mcp-smoke.db
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6

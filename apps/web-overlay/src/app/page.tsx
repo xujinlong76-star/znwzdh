@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { NavigationContent } from "@/components/navigation-content";
+import { HomePluginSpotlight } from "@/components/home-plugin-spotlight";
 import { normalizeCardDisplayMode, type CanonicalCardDisplayMode } from "@/lib/modular/card-display-modes";
 import { computeHomeTodayBadge } from "@/lib/home-today-summary";
 import { hubGet } from "@/lib/server/hub";
@@ -91,9 +92,9 @@ const DIRECTORY_CATEGORY_LINKS = 50;
  * SSR 208 张卡。构成：RSC flight 1.87MB（46%，全量数据本就要下发）、class 属性
  * 1.14MB、内联 SVG 591KB。卡片级瘦身（5 个操作按钮复用 shadcn 基类，换成 @apply
  *
- * 2026-11-21 复测（审计 P0-1）：上述 1.87MB 已过期。导航现仅 388 站
+ * 2026-11-21 复测（审计 P0-1）：上述 1.87MB 已过期。导航现仅 392 站
  *（minified 约 85KB），dev 实测 flight 234KB、HTML 总量 1,291KB，均远低于
- * P0-1 目标（flight < 500KB）与 4,096KB 预算；全量 388 站 href 均在 flight 内。
+ * P0-1 目标（flight < 500KB）与 4,096KB 预算；全量 392 站 href 均在 flight 内。
  * 因此「首屏只下发已渲染分类、展开全部改按需 fetch」的大改造暂不做——
  * 它要新写按分类分页 API 并重构工作区筛选/场景索引/全站搜索（均依赖整树在手），
  * 还会把「展开全部」从即时揭示降级为带延迟请求。若将来站数膨胀致 flight
@@ -355,6 +356,9 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
 
   return (
     <>
+      {/* 插件精选区（M-01 要求「首页有可见区块」）2026-11-25 位置调整：从内容之前
+          移到内容之后。实测它占首屏 桌面 174px / 移动 324px（38%），把第一张站卡挤到
+          y=653；精选是「发现型」内容，排在找站结果之后更符合任务顺序。可见性不变。 */}
       <NavigationContent
       navigationData={navigationData}
       siteData={siteData}
@@ -366,6 +370,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
       pluginItems={featuredRes ? featuredRes.items : null}
       todayBadge={todayBadge}
     />
+      <HomePluginSpotlight items={featuredRes ? featuredRes.items : null} />
       {origin ? (
         <>
           <JsonLd

@@ -20,6 +20,12 @@ import {
   upstreamTimeoutMs,
 } from '@/lib/hub-proxy'
 import { hubIdentitySecret, identityFromRequest, identitySignatureHeaders, signIdentity } from '@/lib/identity-signature'
+import {
+  buildPinnedHubUrl,
+  guardedFetch,
+  hubGuardOptions,
+  SsrfBlockedError,
+} from '@/lib/ssrf-guard'
 import { decideHubRequest } from '@/lib/hub-route-policy'
 
 /**
@@ -66,7 +72,6 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
   const cleanPath = path[0] === 'api' ? path.slice(1) : path
   const method = request.method.toUpperCase()
   const normalizedBase = HUB_BASE.endsWith('/api') ? HUB_BASE.slice(0, -4) : HUB_BASE
-  const target = normalizedBase + '/api/' + cleanPath.join('/') + url.search
 
   // 能力判决（安全边界）：此前只护住 /admin/*，其余路径在枢纽「开放模式」
   // （匿名=全量 scope）下可被匿名直达——实测可下载全站备份、读 Token 名册、
@@ -98,7 +103,7 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
 
   // 会话信任委托：客户端未显式携带 Authorization 时，检查是否存在已通过 NextAuth 登录的合法管理员。
   // 若身份校验通过，自动注入服务端管理凭据转发至中枢，避免管理后台因无本地 Token 而遭遇鉴权死锁。
-  if (!headers['authorization']) {
+  if (!headers['authorization'] && policy.access !== 'public') {
     try {
       const adminCheck = await verifyAdminSession()
       if (adminCheck.ok) {
@@ -164,26 +169,47 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
   const claimed = identityFromRequest(url, hasValidBody ? rawBody : undefined, request.headers)
 
   let sessionIdentity: string | null = null
+  let sessionError: string | null = null
   try {
     const session = await auth()
     const user = session?.user as { id?: string; provider?: string } | undefined
     sessionIdentity = canonicalUserId(user) ?? null
-    // 吊销检查（P0-2）：被踢出/改密的会话经 /api/hub/* 须 401；核对不可用时 fail-open。
-    const sessionSid = (session as { sessionSid?: string } | null)?.sessionSid
-    if (typeof sessionSid === 'string' && sessionSid && sessionIdentity) {
-      const issuedAt = (session as { sessionIssuedAt?: number } | null)?.sessionIssuedAt
-      const revoked = await hubSessionRevoked(sessionSid, sessionIdentity, issuedAt).catch(() => { /* 核对失败按不可用处理，fail-open */ return null })
-      if (revoked === true) {
-        return NextResponse.json(
-          { error: '会话已被吊销，请重新登录' },
-          { status: 401, headers: { 'cache-control': 'no-store' } },
-        )
+    // public 路由只承载公开数据，失效会话降级为匿名，避免图标、合集等被连带打成 401。
+    if (user) {
+      const sessionSid = (session as { sessionSid?: string } | null)?.sessionSid
+      if (!sessionSid || !sessionIdentity) {
+        sessionIdentity = null
+        sessionError = '会话无法校验，请重新登录'
+      } else {
+        const issuedAt = (session as { sessionIssuedAt?: number } | null)?.sessionIssuedAt
+        const revoked = await hubSessionRevoked(sessionSid, sessionIdentity, issuedAt).catch(() => {
+          /* 核对失败按不可用处理：下文 fail-open，与 verifyAdminSession、登录登记
+             两处调用方一致。 */
+          return null
+        })
+        if (revoked === true) {
+          sessionIdentity = null
+          sessionError = '会话已被吊销，请重新登录'
+        } else if (revoked === null) {
+          // 核对不可用（中枢不可达，或未配 NAVHUB_IDENTITY_SECRET/管理令牌导致
+          // sessions/check 无法受信）时 fail-open：开发/E2E 环境默认不配身份密钥，
+          // 此时核对恒为 null；若按吊销处理，所有写操作都会 401，E2E 插件导入等
+          // 6 项用例即因此失败。已确认吊销的 sid 由 hubSessionRevoked 内的短 TTL
+          // 缓存继续 fail-closed 拦截，不因 fail-open 被放行。
+          console.warn('[hub-session] sessions/check unavailable, fail-open')
+        }
       }
-      if (revoked === null) console.warn('[hub-session] sessions/check unavailable, fail-open')
     }
   } catch {
-    // 会话读取失败按匿名处理：宁可按匿名域降级，也不放行会话覆盖
     sessionIdentity = null
+    sessionError = '会话无法校验，请重新登录'
+  }
+
+  if (sessionError && policy.access !== 'public') {
+    return NextResponse.json(
+      { error: sessionError },
+      { status: 401, headers: { 'cache-control': 'no-store' } },
+    )
   }
 
   const verdict = resolveHubIdentity({ sessionIdentity, claimedIdentity: claimed })
@@ -251,13 +277,29 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
   const upstreamSignal = AbortSignal.any([deadline.signal, request.signal])
 
   try {
-    const upstream = await fetch(target, {
-      method,
-      headers,
-      body,
-      cache: 'no-store',
-      signal: upstreamSignal,
-    })
+    // SSRF 2026-11-25：路径段逐段编码拼进中枢 URL，host 钉死到 HUB_BASE 的 hostname。
+    // cleanPath 来自路由 [...path]（用户可控）：'..' 段与 '//' 绝对形式在拼之前就拒，
+    // 不再用字符串拼接 + 默认跟随重定向的裸 fetch（中枢一个 302 就能把响应带离 host）。
+    // 注意：不用默认 guardedFetch——中枢本就是 localhost:8787/docker 内网主机名，
+    // 私网拦截会自断代理；hubGuardOptions 钉死 host+端口并显式放行私网。
+    // 放在 try 内：非法路径抛 SsrfBlockedError，由下方 catch 统一转 403。
+    const target = buildPinnedHubUrl(normalizedBase, cleanPath, url.search).toString()
+    const { response: upstream } = await guardedFetch(
+      target,
+      {
+        ...hubGuardOptions(normalizedBase),
+        timeoutMs,
+        // 备份下载走流式透传、不进内存；上限只拦声明长度，512MB 覆盖全量备份体量。
+        maxBytes: 512 * 1024 * 1024,
+        signal: upstreamSignal,
+      },
+      {
+        method,
+        headers,
+        body,
+        cache: 'no-store',
+      },
+    )
 
     // 写成功即失效中枢取数的 Data Cache。为什么需要：hubGet 的收录面取数带
     // revalidate=60，收藏/审核/投稿/安装之后，公开页面最多还会按窗口继续展示旧数据。
@@ -308,6 +350,15 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
     // 中枢返回空体时给 {}，避免前端 JSON.parse 炸裂
     return finish(new NextResponse(text || '{}', { status: upstream.status, headers: responseHeaders }))
   } catch (error) {
+    // SSRF 2026-11-25：非法路径段或重定向逃离钉死的 host——不是上游故障，403 明说。
+    if (error instanceof SsrfBlockedError) {
+      return finish(
+        NextResponse.json(
+          { error: '上游重定向目标不在允许范围内', code: 'hub_upstream_redirect_blocked' },
+          { status: 403, headers: { 'cache-control': 'no-store' } },
+        ),
+      )
+    }
     /**
      * 三态分不开就会说谎：合并信号后 `deadline.signal.aborted` 不再等价于「等到期限」——
      * 用户按「停止」也会走到这里，此前一律记成 504 + console.error，

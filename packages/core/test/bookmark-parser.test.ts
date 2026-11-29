@@ -6,6 +6,7 @@ import {
   parseMarkdownBookmarks,
   parseUniversalBookmarks,
   deduplicateBookmarkItems,
+  stripHtmlTags,
 } from '../src/bookmark-parser'
 
 describe('全格式书签智能解析与语义去重清洗引擎 (Universal Bookmarks Parser & Deduplication)', () => {
@@ -62,6 +63,27 @@ describe('全格式书签智能解析与语义去重清洗引擎 (Universal Book
     const aiFolder = folders.find((f) => f.title === '人工智能与算法')
     expect(aiFolder?.items).toHaveLength(1)
     expect(aiFolder?.items[0]?.title).toBe('Claude 3.7')
+  })
+
+  it('解实体只做单遍：双重转义 `&amp;lt;` 不得再解成 `<`（R7 判别项）', () => {
+    const mockHtml = `
+      <!DOCTYPE NETSCAPE-Bookmark-file-1>
+      <DL><p>
+        <DT><A HREF="https://example.com/a">A &amp;lt;tag&amp;gt; B</A>
+        <DT><A HREF="https://example.com/b">Fish &amp;amp; Chips</A>
+        <DT><A HREF="https://example.com/c">Tom &amp; Jerry &amp;nbsp; Spaced</A>
+        <DT><A HREF="https://example.com/d">It&#39;s &quot;quoted&quot;</A>
+      </DL><p>
+    `
+    const folders = parseNetscapeBookmarksHtml(mockHtml)
+    const items = folders[0]?.items ?? []
+    expect(items).toHaveLength(4)
+    // 判别项：旧链式 replace 会把 `&amp;lt;` 两次解成 `<`，单遍只解一层
+    expect(items[0]?.title).toBe('A &lt;tag&gt; B')
+    expect(items[1]?.title).toBe('Fish &amp; Chips')
+    expect(items[2]?.title).toBe('Tom & Jerry &nbsp; Spaced')
+    // pin 项：单层实体照常解，与旧链行为相同
+    expect(items[3]?.title).toBe(`It's "quoted"`)
   })
 
   it('OneTab 文本解析：正确提取 URL | 标题格式与纯 URL 格式', () => {
@@ -124,6 +146,66 @@ describe('全格式书签智能解析与语义去重清洗引擎 (Universal Book
     expect(mdResult.totalItems).toBe(1)
   })
 
+  it('Markdown 嗅探：链接探测是线性的，100KB 全 `[` 不阻塞（CodeQL #20）', () => {
+    const input = '['.repeat(100000)
+    const t0 = Date.now()
+    const result = parseUniversalBookmarks(input)
+    const elapsed = Date.now() - t0
+    expect(result.format).toBe('onetab_text')
+    // 旧正则 /\[.+?\]\(https?:\/\/.+?\)/ 在此输入上约 4 秒；线性实现应远低于此
+    expect(elapsed).toBeLessThan(1000)
+  })
+
+  it('Markdown 嗅探：多行输入下链接探测仍是线性的，1MB 多行不阻塞（CodeQL #20 返工 D1）', () => {
+    // 约 50 万行、1MB 的 `a\n` 输入：旧版行切分每行对 4 个终止符各做一次
+    // indexOf（不存在的终止符每次扫到串尾），呈 O(k·n) 近平方级增长，
+    // 实测约 5.9 秒；单遍切分应远低于此
+    const input = 'a\n'.repeat(500000)
+    const t0 = Date.now()
+    const result = parseUniversalBookmarks(input)
+    const elapsed = Date.now() - t0
+    expect(result.format).toBe('onetab_text')
+    expect(elapsed).toBeLessThan(1000)
+  })
+
+  it('Markdown 嗅探：链接探测覆盖边界形态（与旧正则等价）', () => {
+    const cases: Array<[string, 'markdown' | 'onetab_text']> = [
+      ['[Test](https://test.com)', 'markdown'],
+      ['- [Test](http://test.com)', 'markdown'],
+      ['[a](http://))', 'markdown'], // `)` 可作链接文本
+      ['[a[](http://x)', 'markdown'], // 外层 `[` 与后一个 `]` 配对
+      ['[](http://x)', 'onetab_text'], // 空文本不是链接
+      ['[a](http://)', 'onetab_text'], // URL 部分为空
+      ['[a](http://x)', 'markdown'],
+      ['[a]\n(http://x)', 'onetab_text'], // 链接不能跨行
+      ['https://plain-url.com', 'onetab_text'], // 裸 URL 不是 Markdown 链接
+      ['[a](https://x) [b](http://y)', 'markdown'],
+    ]
+    for (const [input, expected] of cases) {
+      expect(parseUniversalBookmarks(input).format).toBe(expected)
+    }
+  })
+
+  it('Markdown 嗅探：链接探测与旧正则逐字等价（定种子随机语料，CodeQL #20）', () => {
+    const oldLinkRe = /\[.+?\]\(https?:\/\/.+?\)/
+    // 定种子伪随机，保证可复现；字母表含链接构件与行终止符
+    let seed = 0xc0de20
+    const next = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0
+      return seed / 0x100000000
+    }
+    const alphabet = ['[', ']', '(', ')', 'h', 't', 'p', ':', '/', 's', 'a', ' ', '\n', '\r', 'x']
+    for (let i = 0; i < 500; i += 1) {
+      const len = 1 + Math.floor(next() * 60)
+      let input = ''
+      for (let j = 0; j < len; j += 1) input += alphabet[Math.floor(next() * alphabet.length)]
+      // 排除会触发 JSON/HTML/标题分支的输入，只比链接探测
+      if (input.includes('#') || input.includes('<') || input.startsWith('{')) continue
+      const expected = oldLinkRe.test(input) ? 'markdown' : 'onetab_text'
+      expect(parseUniversalBookmarks(input).format).toBe(expected)
+    }
+  })
+
   it('精准与弱语义查重清洗 (deduplicateBookmarkItems)', () => {
     const existing = [
       { id: '1', title: 'React 官网', href: 'https://react.dev' },
@@ -145,5 +227,53 @@ describe('全格式书签智能解析与语义去重清洗引擎 (Universal Book
     expect(result.duplicates).toHaveLength(3)
     expect(result.stats.addedCount).toBe(2)
     expect(result.stats.duplicateCount).toBe(3)
+  })
+})
+
+describe('stripHtmlTags（状态机剥标签：书签标题回退路径）', () => {
+  it('普通行内标签剥干净', () => {
+    expect(stripHtmlTags('<b>bold</b>')).toBe('bold')
+    expect(stripHtmlTags('plain text')).toBe('plain text')
+    expect(stripHtmlTags('')).toBe('')
+  })
+
+  it('引号内的 > 不闭合标签：旧正则会输出 y">kept', () => {
+    expect(stripHtmlTags('<a title="x>y">kept</a>')).toBe('kept')
+    expect(stripHtmlTags(`<a title='a>b'>kept</a>`)).toBe('kept')
+  })
+
+  it('嵌套标签删一次后不留活标签', () => {
+    const out = stripHtmlTags('<scr<script>ipt>alert(1)</scr</script>ipt>')
+    expect(out).not.toContain('<script')
+    expect(out).not.toContain('<scr')
+    expect(out).toContain('alert(1)')
+  })
+
+  it('纯文本小于号保留：a < b 不被吞掉', () => {
+    expect(stripHtmlTags('a < b > c')).toBe('a < b > c')
+  })
+
+  it('未闭合标签丢弃剩余部分', () => {
+    expect(stripHtmlTags('hello <b')).toBe('hello')
+  })
+
+  it('标题回退路径：嵌套标签标题剥干净不留活标签', () => {
+    const html = '<DL><DT><H3>Folder</H3><DL><DT><A HREF="https://example.com">x</A></DT></DL></DL>'
+    const parsed = parseNetscapeBookmarksHtml(html)
+    expect(parsed.find((f) => f.title === 'Folder')).toBeDefined()
+    const nested = '<DL><DT><A HREF="https://example.com"><scr<script>ipt>Title</scr</script>ipt></A></DT></DL>'
+    const parsedNested = parseNetscapeBookmarksHtml(nested)
+    const titles: string[] = []
+    const walk = (folders: ReturnType<typeof parseNetscapeBookmarksHtml>) => {
+      for (const f of folders) {
+        titles.push(f.title)
+        for (const item of f.items) titles.push(item.title)
+        if (f.subFolders) walk(f.subFolders)
+      }
+    }
+    walk(parsedNested)
+    expect(titles.length).toBeGreaterThan(0)
+    for (const t of titles) expect(t).not.toContain('<script')
+    expect(titles.some((t) => t.includes('Title'))).toBe(true)
   })
 })

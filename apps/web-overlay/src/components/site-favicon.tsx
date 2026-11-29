@@ -652,8 +652,8 @@ const LOCAL_LOGO_ENTRIES: ReadonlyArray<string> = [
   // 不建 'ieee.org' 裸域键）。Hugging Face Papers 不进 map（见下方
   // 'hugging face papers' 标题规则，huggingface.co 键已被 Hugging Face
   // 主站占用）。全库 383 站核对：本批 16 个 map 键各只命中 1 站，
-  // 无后缀串站。中国知网 cnki.svg 为白色反白宽版标（viewBox
-  // 0 0 2941.51×685.5，白字/白标 + 一颗橙点），宽版原样不裁；
+  // 无后缀串站。中国知网已位图化为 cnki.png（128×30，源自 2941.51×685.5
+  // 宽版矢量，白字/白标 + 一颗橙点），宽版原样不裁；
   // 浅/深两主题下白字可见靠下方 LOGO_TILE_MAP 的 'dark' 深色底块
   // （Haiper 白字标同款机制），不另起分支。
   // IEEE Xplore 仅 16×16 官方 favicon（ieeexplore.ieee.org 唯一声明），
@@ -663,7 +663,7 @@ const LOCAL_LOGO_ENTRIES: ReadonlyArray<string> = [
   // apple-touch-icon 为准（favicon.ico 100×100 PNG 未用）；Pixso 以
   // 官网首页引用的 512 品牌标缩至 128 为准（favicon.ico 仅 32×32 未用）。
   'arxiv.org=arxivp',
-  'cnki.net=cnkis',
+  'cnki.net=cnkip',
   'wanfangdata.com.cn=wanfangp',
   'webofscience.com=webofsciencep',
   'semanticscholar.org=semanticscholarp',
@@ -1465,13 +1465,13 @@ export const LOGO_TILE_MAP: Record<string, LogoTileTone> = {
   'tianyin.163.com': 'light',
   'haiper.ai': 'dark',
   'geekpark.net': 'light',
-  // 2026-11-19（C 类第 10 批 C10）：中国知网。cnki.svg 为白色反白宽版标
-  // （viewBox 0 0 2941.51×685.5，白字/白标 + 一颗橙点，SVG 内唯一 hex
+  // 2026-11-19（C 类第 10 批 C10）：中国知网。已位图化为 cnki.png（128×30，
+  // 源自 2941.51×685.5 宽版矢量：白字/白标 + 一颗橙点，原 SVG 内唯一 hex
   // 为橙点 #f29600），浅色主题下白字不可见，故给 'dark' 深色底块
   // （Haiper 白字标同款机制，统一规范 §3 深色底块例外）。
   // 底块色值来源：下方 LOGO_TILE_CLASSES.dark = 'bg-neutral-900 …'
   // （Tailwind neutral-900 #171717，代码内已有定值，非新猜色值）。
-  // 未擅自挪用 SVG 内橙点 #f29600 作底块色，也未沿用统一规范 §3
+  // 未擅自挪用源矢量内橙点 #f29600 作底块色，也未沿用统一规范 §3
   // 旧版极客公园计划值 #101828（该值为计划稿色值，落地代码未采用；
   // 极客公园落地为 'light' 块，因其落盘是黑底方块标）。如复审裁决
   // 改用橙底 #f29600 或 #101828，改一处 LOGO_TILE_CLASSES 即可。
@@ -1567,7 +1567,24 @@ export function isRemoteRawFavicon(value?: string | null): boolean {
   return false
 }
 
+const RESOLVED_ICON_CACHE = new Map<string, string>()
+
 export function resolveSiteIcon(
+  url?: string,
+  title?: string,
+  customIcon?: string | null
+): string {
+  const cacheKey = `${url ?? ''}\0${title ?? ''}\0${customIcon ?? ''}`
+  const cached = RESOLVED_ICON_CACHE.get(cacheKey)
+  if (cached !== undefined) return cached
+  const resolved = resolveSiteIconUncached(url, title, customIcon)
+  if (RESOLVED_ICON_CACHE.size < 4096) {
+    RESOLVED_ICON_CACHE.set(cacheKey, resolved)
+  }
+  return resolved
+}
+
+function resolveSiteIconUncached(
   url?: string,
   title?: string,
   customIcon?: string | null
@@ -1792,7 +1809,7 @@ export function markIconFailed(src: string): void {
   failedFaviconCache.set(src, Date.now())
 }
 
-export function SiteFavicon({
+export const SiteFavicon = React.memo(function SiteFavicon({
   title = '',
   url,
   icon,
@@ -1923,4 +1940,4 @@ export function SiteFavicon({
       )}
     </div>
   )
-}
+})

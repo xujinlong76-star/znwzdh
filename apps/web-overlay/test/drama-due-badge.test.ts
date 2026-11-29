@@ -161,7 +161,7 @@ describe('底栏「短剧」Tab：待看角标', () => {
     expect(html).toContain('aria-label="短剧，今日待看 3 部"')
   })
 
-  it('due=12：角标 9+ 封顶，aria-label 仍报真实数 12 部', () => {
+  it('due=12：角标 9+ 封顶，aria-label 仍报真实数「短剧，今日待看 12 部」', () => {
     setWatchlist(dueEntries(12))
     const html = renderNav()
     expect(html).toContain('>9+</span>')

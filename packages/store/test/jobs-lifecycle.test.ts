@@ -14,10 +14,16 @@ describe("任务取消与僵尸回收", () => {
   let db: Db;
   let repo: Repository;
 
-  const insertJob = async (id: string, status: string, attempts: number, updatedAt: number) => {
+  const insertJob = async (
+    id: string,
+    status: string,
+    attempts: number,
+    updatedAt: number,
+    runToken: string | null = "test-run-token",
+  ) => {
     await repo.run(
-      "INSERT INTO jobs (id, kind, payload, status, attempts, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
-      [id, "health_check", null, status, attempts, updatedAt, updatedAt],
+      "INSERT INTO jobs (id, kind, payload, status, attempts, created_at, updated_at, run_token) VALUES (?,?,?,?,?,?,?,?)",
+      [id, "health_check", null, status, attempts, updatedAt, updatedAt, runToken],
     );
   };
   const statusOf = async (id: string): Promise<string> =>
@@ -83,7 +89,7 @@ describe("任务取消与僵尸回收", () => {
     expect(await statusOf("cancel-running")).toBe("cancelling");
 
     // 心跳必须能看清自己处在过渡态（Runner 靠这个在取消后主动停手）
-    expect(await repo.heartbeatJob("cancel-running")).toBe("cancelling");
+    expect(await repo.heartbeatJob("cancel-running", "test-run-token")).toBe("cancelling");
 
     // 过渡态既不可重试也不可被再次认领：否则就是「假取消 → 两个执行流」。
     // 这里不能用单次 claimNextJob 断言 null —— 同一内存库前面几个用例留下了
@@ -105,31 +111,31 @@ describe("任务取消与僵尸回收", () => {
     await insertJob("settle-running", "running", 1, Date.now());
     await insertJob("settle-done", "done", 1, Date.now());
 
-    expect(await repo.settleCancellingJob("settle-ok", "cancelled", { error: "已取消", durationMs: 12 })).toBe(true);
+    expect(await repo.settleCancellingJob("settle-ok", "cancelled", { error: "已取消", durationMs: 12, runToken: "test-run-token" })).toBe(true);
     const row = await rowOf("settle-ok");
     expect(String(row.status)).toBe("cancelled");
     expect(Number(row.duration_ms)).toBe(12);
 
     // 还在跑（没确认停手）或已是终态：都不能被「迟到的收尾」改写
-    expect(await repo.settleCancellingJob("settle-running", "cancelled", {})).toBe(false);
+    expect(await repo.settleCancellingJob("settle-running", "cancelled", { runToken: "test-run-token" })).toBe(false);
     expect(await statusOf("settle-running")).toBe("running");
-    expect(await repo.settleCancellingJob("settle-done", "failed", {})).toBe(false);
+    expect(await repo.settleCancellingJob("settle-done", "failed", { runToken: "test-run-token" })).toBe(false);
     expect(await statusOf("settle-done")).toBe("done");
 
     // 收尾后恢复心跳语义：终态不再续期
-    expect(await repo.heartbeatJob("settle-ok")).toBeNull();
+    expect(await repo.heartbeatJob("settle-ok", "test-run-token")).toBeNull();
   });
 
   it("markJobCancelling 只作用于 running（预算到点的入口）", async () => {
     await insertJob("mark-running", "running", 1, Date.now());
     await insertJob("mark-done", "done", 1, Date.now());
 
-    expect(await repo.markJobCancelling("mark-running", "超出单次预算")).toBe(true);
+    expect(await repo.markJobCancelling("mark-running", "超出单次预算", "test-run-token")).toBe(true);
     expect(await statusOf("mark-running")).toBe("cancelling");
     const row = await rowOf("mark-running");
     expect(String(row.error)).toContain("超出单次预算");
 
-    expect(await repo.markJobCancelling("mark-done", "不该写")).toBe(false);
+    expect(await repo.markJobCancelling("mark-done", "不该写", "test-run-token")).toBe(false);
     expect(await statusOf("mark-done")).toBe("done");
   });
 

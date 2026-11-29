@@ -24,6 +24,10 @@ import {
   cleanTaxonomyAndDuplicates,
   normalizeSiteCreatedAt,
   migrateSiteReportsAndReviews,
+  migrateSitesPatrolIndex,
+  migrateSitesSubCategoryIndex,
+  withMigrationTransaction,
+  recordMigrationFailure,
 } from "../migrate.ts";
 
 export interface MigrationRecord {
@@ -239,7 +243,10 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     version: "20261107_clean_taxonomy_and_duplicates",
     name: "类目重构、错位纠偏与存量重复站点数据清洗",
     up: async (db: Db) => {
-      await cleanTaxonomyAndDuplicates(db);
+      // a0b00ba2 把 cleanTaxonomyAndDuplicates 的默认改成 dry-run 后，不传参会空跑：
+      // 首次执行也落不了 3 个 reg-* 叶（db-rehearse 的 countsAfter.categories 只剩 1）。
+      // 首次执行必须真写；已记账的部署不会重跑本版本，v2 干跑报告另有 dry-run 入口。
+      await cleanTaxonomyAndDuplicates(db, { dryRun: false });
     },
     checksum: "v1_clean_taxonomy_and_duplicates",
   },
@@ -301,6 +308,37 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     },
     checksum: "v1_site_reports_and_reviews",
   },
+  {
+    // 2026-11-26：sites_patrol_idx 曾被追加进 20261015_site_indexes 的语句表
+    //（已记账版本不会再跑）→ 存量库缺索引、daily health_check 全表扫。
+    // 单独版本补建；DDL 真相见 migrate.ts 的 SITES_PATROL_INDEX_DDL。
+    version: "20261126_sites_patrol_idx",
+    name: "巡检索引 sites_patrol_idx 存量库补建",
+    up: async (db: Db) => {
+      await migrateSitesPatrolIndex(db);
+    },
+    checksum: "v1_sites_patrol_idx",
+  },
+  {
+    // 2026-11-27 性能审计 P0-3：sub_category_id 无索引致 OR 谓词全表扫。
+    // DDL 真相见 migrate.ts 的 SITES_SUB_CATEGORY_INDEX_DDL；新库 schema.ts 已建，本版本给存量库补建。
+    version: "20261127_sites_sub_category_idx",
+    name: "sub_category_id 索引 sites_sub_category_idx 存量库补建",
+    up: async (db: Db) => {
+      await migrateSitesSubCategoryIndex(db);
+    },
+    checksum: "v1_sites_sub_category_idx",
+  },
+  {
+    // 旧版本已记账的部署不会重跑 20261107；新的 v2 只做无损冲突报告。
+    // cleanTaxonomyAndDuplicates 默认 dry-run，即使 force 重跑也不会删站点。
+    version: "20261126_taxonomy_dedup_safety_v2",
+    name: "重复站点无损冲突报告（默认 dry-run，不自动删除）",
+    up: async (db: Db) => {
+      await cleanTaxonomyAndDuplicates(db, { dryRun: true });
+    },
+    checksum: "v2_clean_taxonomy_and_duplicates",
+  },
 ];
 
 /**
@@ -311,28 +349,50 @@ export async function runVersionedMigrations(
   options?: { force?: boolean; migrations?: RegisteredMigration[] }
 ): Promise<{ applied: string[]; skipped: string[] }> {
   await initSchemaMigrationsTable(db);
-  const appliedSet = options?.force ? new Set<string>() : await getAppliedMigrations(db);
+  const force = options?.force === true;
   const migrationsToRun = options?.migrations ?? BUILTIN_MIGRATIONS;
 
-  const applied: string[] = [];
-  const skipped: string[] = [];
-
-  for (const m of migrationsToRun) {
-    if (appliedSet.has(m.version)) {
-      skipped.push(m.version);
-      continue;
-    }
-
-    // 执行迁移
-    await m.up(db);
-    // 写入台账
-    await recordMigration(db, {
-      version: m.version,
-      name: m.name,
-      checksum: m.checksum,
-    });
-    applied.push(m.version);
+  // 预查只是为了避免无谓地抢锁；真正的判重必须在锁内重做。两个进程可能同时
+  // 看到“未应用”，若直接各跑一次，破坏性数据迁移就会执行两遍。
+  const preliminaryApplied = force ? new Set<string>() : await getAppliedMigrations(db);
+  if (!force && migrationsToRun.every((m) => preliminaryApplied.has(m.version))) {
+    return { applied: [], skipped: migrationsToRun.map((m) => m.version) };
   }
+  let currentMigration: RegisteredMigration | undefined;
 
-  return { applied, skipped };
+  try {
+    return await withMigrationTransaction(db, async (txDb) => {
+      const tx = txDb as Db;
+      const appliedSet = force ? new Set<string>() : await getAppliedMigrations(tx);
+      const applied: string[] = [];
+      const skipped: string[] = [];
+
+      for (const m of migrationsToRun) {
+        if (appliedSet.has(m.version)) {
+          skipped.push(m.version);
+          continue;
+        }
+
+        currentMigration = m;
+        await m.up(tx);
+        // 台账与迁移同事务：up 抛错时 COMMIT 不会发生，下面的 INSERT 也不会执行。
+        await recordMigration(tx, {
+          version: m.version,
+          name: m.name,
+          checksum: m.checksum,
+        });
+        applied.push(m.version);
+        appliedSet.add(m.version);
+        currentMigration = undefined;
+      }
+
+      return { applied, skipped };
+    });
+  } catch (err) {
+    // 失败台账写在回滚后的连接上；它只是诊断记录，绝不能冒充 applied 台账。
+    if (currentMigration) {
+      await recordMigrationFailure(db, currentMigration.version, err);
+    }
+    throw err;
+  }
 }

@@ -68,10 +68,10 @@ describe('P1 #10 评审结论：底部导航已存在，不重建', () => {
     expect(src).toContain('unreadBadgeText')
   })
 
-  it('footer 为右下角浮坞预留 7rem/6rem 安全区（2026-11-22 抬升）', () => {
+  it('footer 为右下角浮坞预留 9rem/6rem 安全区（2026-11-26 抬升）', () => {
     const src = read('src/components/footer.tsx')
-    // 原 5.5rem/4.5rem 不够：右下浮坞（猫+回顶钮≈116px）会压住页脚链接，实测复现后抬到 7rem/6rem
-expect(src).toContain('pb-[calc(7rem+env(safe-area-inset-bottom,0px))]')
+    // 原 5.5rem/4.5rem 不够：右下浮坞（猫+回顶钮≈116px）会压住页脚链接，实测复现后抬到 7rem/6rem；2026-11-26 再修正：猫是独立 fixed 元素、移动端猫带顶沿 128px，7rem=112px 仍短 16px，移动端抬到 9rem
+expect(src).toContain('pb-[calc(9rem+env(safe-area-inset-bottom,0px))]')
 expect(src).toContain('lg:pb-[calc(6rem+env(safe-area-inset-bottom,0px))]')
   })
 })
@@ -166,13 +166,15 @@ describe('P1 #10 触控目标：首页常驻控件', () => {
 })
 
 describe('P1 #10 触控目标：顶部工具栏与开关', () => {
-  it('navigation-toolbar：融合瘦身后 44×44 直接按钮 6 处 + 外观浮层触发器 44×44，零 h-9 w-9 回退', () => {
+  it('navigation-toolbar：融合瘦身后 44×44 直接按钮 7 处 + 外观浮层触发器 44×44，零 h-9 w-9 回退', () => {
     const src = read('src/components/navigation-toolbar.tsx')
     // 2026-11-24 首页融合瘦身：AI 找站并入三合一搜索框，桌面微件与极客工具并入
     // 「今日与效率中心」6 标签弹窗，字号/高对比/深浅/长辈/密度收口进 AppearanceQuickPopover，
-    // 顶栏直接保留 6 处 h-11 w-11（今日效率/探索矩阵/用户中心/多选/DIY排版/移动菜单）
+    // 顶栏直接保留 7 处 h-11 w-11（今日效率/探索矩阵/热榜/用户中心/多选/DIY排版/移动菜单）
     // + 外观浮层与移动端 AA 字号各 44×44，全宽零溢出且全部维持 44px 触控目标。
-    expect(count(src, 'h-11 w-11')).toBe(6)
+    // 2026-11-25 M-02：顶栏加第 7 处 h-11 w-11 直达按钮「热榜」（探索下拉旁），
+    // 首屏/导航须有可见热榜入口；宽度账 7×44 + 6×2 = 320px ≤ 336px（360px 档）仍在预算内。
+    expect(count(src, 'h-11 w-11')).toBe(7)
     expect(src).not.toContain('h-9 w-9')
     // 收口后单行菜单项改走 min-h-11 px-2.5 text-xs rounded-lg
     // 收口后菜单触发器走 h-9 w-auto rounded-lg px-2（视觉紧凑），

@@ -25,14 +25,23 @@ const ModuleResizeHandles = dynamic(
   { ssr: false, loading: () => null },
 )
 import { useModuleWindowSize } from '@/lib/modular/module-resize-store'
-import { ChevronDown, Pin, Plus, Sparkles, Search, X, Link2, Network, Eye, EyeOff, RotateCcw } from 'lucide-react'
+import { ChevronDown, Pin, Plus, Sparkles, Search, X, Link2, Network, Eye, EyeOff, RotateCcw, Check } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/registry/new-york/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 import {
   computeAdaptiveSiteRanking,
   sortCategoryItemsWithPinned,
 } from '@/lib/modular/diy-presets'
 import { useHomeDIY } from '@/lib/modular/use-home-diy'
+import type { CategoryRankingMode } from '@/lib/modular/home-diy-storage'
+import { readVisitCounts, sortItemsByVisitFrequency, type VisitStats } from '@/lib/offline-recent'
 import { useHomeDiyGrid } from '@/lib/modular/use-home-diy-grid'
 import type { CardMoveDirection, DiyCardDragData } from '@/lib/modular/diy-drag'
 import { useFeatureMask } from '@/lib/modular/feature-mask-store'
@@ -91,7 +100,72 @@ export interface NavigationCategorySectionProps {
   dialDigitById?: ReadonlyMap<string, number>
   /** 全站标题索引（id → 标题）：卡片 ⋯ 菜单绑定快拨位时，报出被顶掉站点的站名 */
   siteTitleById?: ReadonlyMap<string, string>
+  /** 点击左侧分类进入直达聚焦视图时，直接完整展示该分类全部子分类与全部站点（不截断折叠） */
+  showCompleteContent?: boolean
+  /** 点击左侧二级分类直达时，默认选中并完整展示对应子分类 */
+  initialSelectedSubCatId?: string | null
+  /** 子分类标签切换回调（用于同步顶部聚焦面包屑与左侧栏激活态） */
+  onSubCategoryChange?: (subCatId: string | null) => void
 }
+
+/**
+ * 子分类较多的分类默认只展开第一个子类（2026-11-25 首屏优化，用户拍板「默认折叠子类」）。
+ *
+ * 背景：「AI 工具」有 17 个子分类 96 张卡，在「全部」视图下 17 组全部平铺，单个分类区块
+ * 高 4,645px（整页 42 屏）。子分类切换条（role=tablist）本来就存在，选中某个 tab 即
+ * 全量展开该组——所以「默认选中第一个子类」就能把 96 卡收成一组，其余 16 组收在切换条里，
+ * 不新增任何 UI，也不改数据。
+ *
+ * 水合安全：判定只依赖 props（category.subCategories），服务端与客户端首帧结论一致，
+ * 不读 mount / 视口 / localStorage。阈值取 8：≤8 个子类的分类保持「全部」视图不变。
+ * 筛选态、聚焦直达（initialSelectedSubCatId）、编辑态都不受影响——它们各自显式传值。
+ *
+ * 2026-11-26 孤儿行规则豁免（主聊裁决）：选中子分类后该组是全量展开的完整列表，
+ * 末行不满是自然收尾，不是布局缺陷——孤儿行断言（e2e/category-block-a11y.spec.ts）
+ * 只约束收起/限量 teaser 网格。组件侧用 data-grid-expanded 显式标记完整列表
+ * （与 data-grid-folded 互斥）；不要为凑整倍数向下切卡片，那会藏掉真实站点。
+ */
+const MANY_SUBCATEGORIES_THRESHOLD = 8
+
+function defaultSubCatIdFor(category: { subCategories?: Array<{ id: string; enabled?: boolean; items?: unknown[] }> | null }): string | null {
+  const subs = category.subCategories
+  if (!subs || subs.length <= MANY_SUBCATEGORIES_THRESHOLD) return null
+  const first = subs.find((sub) => (sub.items?.length ?? 0) > 0 && sub.enabled !== false)
+  return first ? first.id : null
+}
+
+
+/**
+ * 分类内排序方式切换（P0-B，2026-11-26）：三种模式全是已有排序，不编造：
+ *   - adaptive 自适应热度：computeAdaptiveSiteRanking（既有）；
+ *   - default 站内综合：sortCategoryItemsWithPinned（既有，置顶优先 + 收录次序）；
+ *   - frequent 我的常用：sortItemsByVisitFrequency（本机点击次数，既有数据）。
+ * 「最新收录」不在此列：首页 navigation.json 子项无收录日期字段、首页不取
+ * 中枢数据，该模式没有可排的数据，硬上就是假功能（见 diy-presets 注释）。
+ */
+export const RANKING_MODE_OPTIONS: ReadonlyArray<{
+  id: CategoryRankingMode
+  label: string
+  hint: string
+}> = [
+  { id: 'adaptive', label: '自适应热度', hint: '按热度与趋势加权' },
+  { id: 'default', label: '站内综合', hint: '置顶优先，其余按收录次序' },
+  { id: 'frequent', label: '我的常用', hint: '按本机点击次数排序' },
+]
+
+export function sortCategoryItemsByMode<T extends { id: string }>(
+  items: T[],
+  pinnedItemIds: string[],
+  mode: CategoryRankingMode,
+  visitStats: Readonly<Record<string, VisitStats>> = {},
+): T[] {
+  // P0-B + P0-D 合并：自适应分支须把 visitStats 透传给 computeAdaptiveSiteRanking，
+  // 否则频次项恒为 {}、P0-D 接通的个人频次在自适应模式下静默失效。
+  if (mode === 'adaptive') return computeAdaptiveSiteRanking(items, { pinnedItemIds, visitStats })
+  if (mode === 'frequent') return sortItemsByVisitFrequency(items, visitStats, pinnedItemIds)
+  return sortCategoryItemsWithPinned(items, pinnedItemIds)
+}
+
 
 export const NavigationCategorySection = memo(function NavigationCategorySection({
   category,
@@ -110,12 +184,22 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   cardsPerGroup = 0,
   dialDigitById,
   siteTitleById,
+  showCompleteContent = false,
+  initialSelectedSubCatId = null,
+  onSubCategoryChange,
 }: NavigationCategorySectionProps) {
   const { toast } = useToast()
   const {
     mounted,
     isEditingLayout,
-    isAdaptiveRankingEnabled,
+    rankingMode,
+    setRankingMode,
+    // P0 D：个人访问频次（navhub_visit_counts_v1），调用点传给自适应排序；
+    // 无数据时为 {}，分数全 0、稳定排序保住冷启动文件顺序。
+    // （P0-B + P0-D 合并：取 useHomeDIY 的 visitStats——与组件本地
+    // readVisitCounts() 同键同形，且挂载 + 同页事件 + 跨标签事件即时刷新，
+    // 比仅 focus 时重读更新；本地 state 已删，见下。）
+    visitStats,
     categoryOrder,
     pinnedCategoryIds,
     hiddenCategoryIds,
@@ -130,6 +214,11 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     unpinFromSpeedDial,
     quickDialSlots,
   } = useHomeDIY()
+
+  // （P0-B + P0-D 合并：本机点击次数改取 useHomeDIY 的 visitStats——与下
+  // 面原本地 readVisitCounts() 同键（navhub_visit_counts_v1）同形，且挂载 +
+  // 同页事件 + 跨标签 storage 事件即时刷新；本地 state 与 focus 重读已删，
+  // 避免与解构出的 visitStats 重名。首帧与 SSR 一致（空表 = 置顶优先原序）。）
 
   /** 自定义快拨位反查（站点 id → Ctrl+Shift+数字）：卡片 aria-keyshortcuts 用 */
   const quickDigitBySiteId = useMemo(() => {
@@ -345,11 +434,8 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
    * 主线程会被排序吃满，拖拽明显掉帧。
    */
   const sortedDirectItems = useMemo(
-    () =>
-      isAdaptiveRankingEnabled
-        ? computeAdaptiveSiteRanking(directItems, { pinnedItemIds: categoryPinnedItemIds })
-        : sortCategoryItemsWithPinned(directItems, categoryPinnedItemIds),
-    [directItems, categoryPinnedItemIds, isAdaptiveRankingEnabled]
+    () => sortCategoryItemsByMode(directItems, categoryPinnedItemIds, rankingMode, visitStats),
+    [directItems, categoryPinnedItemIds, rankingMode, visitStats]
   )
 
   /**
@@ -369,12 +455,10 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
         return {
           subCategory,
           subPinnedItemIds,
-          sortedSubItems: isAdaptiveRankingEnabled
-            ? computeAdaptiveSiteRanking(subItems, { pinnedItemIds: subPinnedItemIds })
-            : sortCategoryItemsWithPinned(subItems, subPinnedItemIds),
+          sortedSubItems: sortCategoryItemsByMode(subItems, subPinnedItemIds, rankingMode, visitStats),
         }
       }),
-    [subCats, pinnedSiteIdsByCategory, isAdaptiveRankingEnabled, bypassMaskTemporarily, isSiteHidden]
+    [subCats, pinnedSiteIdsByCategory, rankingMode, visitStats, bypassMaskTemporarily, isSiteHidden]
   )
 
   /**
@@ -403,13 +487,27 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
    * 那个按钮本来就在编辑态可用，功能没有丢，只是不再默认一次性铺开。
    * 多选态仍然解除：批量操作的前提是「看得见才能选」。
    */
-  const forceFull = selectionMode
+  const forceFull = selectionMode || Boolean(showCompleteContent)
 
   // 类目内秒级精准筛选状态
   const [filterKeyword, setFilterKeyword] = useState('')
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
-  const [selectedSubCatId, setSelectedSubCatId] = useState<string | null>(null)
+  const [selectedSubCatId, setSelectedSubCatId] = useState<string | null>(
+    initialSelectedSubCatId ?? defaultSubCatIdFor(category),
+  )
   const [isFilterOpen, setIsFilterOpen] = useState(false)
+
+  useEffect(() => {
+    setSelectedSubCatId(initialSelectedSubCatId ?? defaultSubCatIdFor(category))
+  }, [initialSelectedSubCatId, category])
+
+  const handleSelectSubCat = useCallback(
+    (nextSubCatId: string | null) => {
+      setSelectedSubCatId(nextSubCatId)
+      onSubCategoryChange?.(nextSubCatId)
+    },
+    [onSubCategoryChange],
+  )
   /**
    * 热门标签工具的 roving tabindex 游标（2026-11-09 首页 Tab 停留点收敛）。
    *
@@ -802,19 +900,21 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                         {/* 一级分类标题头 */}
                         <div className="flex items-center justify-between pb-1 border-b border-border/50">
                           <div className="flex items-center gap-2 flex-wrap">
-                            {/* 手风琴折叠展开按钮 */}
-                            <button
-                              type="button"
-                              onClick={() => toggleCollapseCategory(category.id)}
-                              /* 视觉 28px，::before 扩 44px 触摸热区——视觉变小不拿可用性换。 */
-                              className="relative -ml-1 flex h-7 w-7 items-center justify-center rounded-md p-0 text-muted-foreground transition-all before:absolute before:-inset-2 before:content-[''] hover:bg-muted/80 hover:text-foreground cursor-pointer"
-                              title={isCollapsed ? `展开「${category.title}」` : `收起「${category.title}」`}
-                              aria-label={isCollapsed ? `展开「${category.title}」` : `收起「${category.title}」`}
-                              aria-expanded={!isCollapsed}
-                              aria-controls={categoryContentId}
-                            >
-                              <ChevronDown className={cn("w-4 h-4 transition-transform duration-200", isCollapsed && "-rotate-90")} />
-                            </button>
+                            {/* 手风琴折叠展开按钮（单分类直达聚焦完整展示态不显示无意义的折叠按钮） */}
+                            {!showCompleteContent && (
+                              <button
+                                type="button"
+                                onClick={() => toggleCollapseCategory(category.id)}
+                                /* 视觉 28px，::before 扩 44px 触摸热区——视觉变小不拿可用性换。 */
+                                className="relative -ml-1 flex h-7 w-7 items-center justify-center rounded-md p-0 text-muted-foreground transition-all before:absolute before:-inset-2 before:content-[''] hover:bg-muted/80 hover:text-foreground cursor-pointer"
+                                title={isCollapsed ? `展开「${category.title}」` : `收起「${category.title}」`}
+                                aria-label={isCollapsed ? `展开「${category.title}」` : `收起「${category.title}」`}
+                                aria-expanded={!isCollapsed}
+                                aria-controls={categoryContentId}
+                              >
+                                <ChevronDown className={cn("w-4 h-4 transition-transform duration-200", isCollapsed && "-rotate-90")} />
+                              </button>
+                            )}
 
                             <span className={cn(
                               "w-1.5 h-5 rounded-full",
@@ -847,13 +947,56 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                   <span>专属私人</span>
                                 </span>
                               )}
-                              {isAdaptiveRankingEnabled && (
-                                <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-700 dark:text-violet-400 border border-violet-500/20 font-medium">
-                                  <Sparkles className="w-2.5 h-2.5" />
-                                  <span>自适应热度</span>
-                                </span>
-                              )}
                             </h2>
+                            {/* P0-B（2026-11-26）：排序方式胶囊下拉——旧胶囊只在自适应开启时
+                                出现（bg-violet-500/10 + text-violet-700，11px 单色字在 /10 底
+                                上发灰难辨），现常驻为模式切换器。配色改低饱和描边样式：
+                                翠绿半透明底 bg-emerald-500/15 + 高亮文字 text-emerald-800 /
+                                dark:text-emerald-300，实测对比度浅色 6.69:1、深色 10.35:1，
+                                均达 WCAG AA（4.5:1）；描边 border-emerald-600/40。
+                                三个选项全是已有排序（见文件头 sortCategoryItemsByMode 注释），
+                                「最新收录」无数据不设。
+                                位置注意：必须放在 h2 之外——category-section-link 守卫禁 h2 内
+                                出现 onClick（标题不得是折叠开关），下拉项的 onClick 在 h2 内
+                                会撞该守卫；放标题旁同行 flex 容器里，视觉同一行不变。 */}
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <button
+                                  type="button"
+                                  aria-label={`分类内排序方式：${RANKING_MODE_OPTIONS.find((o) => o.id === rankingMode)?.label ?? '站内综合'}，点击切换排序方式`}
+                                  className="inline-flex items-center gap-1 rounded-full border border-emerald-600/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-mono font-medium text-emerald-800 hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-300 cursor-pointer"
+                                >
+                                  <Sparkles className="h-2.5 w-2.5" />
+                                  <span>{RANKING_MODE_OPTIONS.find((o) => o.id === rankingMode)?.label ?? '站内综合'}</span>
+                                  <ChevronDown className="h-2.5 w-2.5" />
+                                </button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent
+                                align="start"
+                                className="w-56 bg-popover text-popover-foreground border border-border shadow-2xl ring-1 ring-black/5 dark:ring-white/10"
+                              >
+                                <DropdownMenuLabel className="text-[11px] text-muted-foreground font-semibold px-2 py-1">
+                                  分类内排序方式
+                                </DropdownMenuLabel>
+                                {RANKING_MODE_OPTIONS.map((opt) => (
+                                  <DropdownMenuItem
+                                    key={opt.id}
+                                    onClick={() => setRankingMode(opt.id)}
+                                    className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent"
+                                  >
+                                    {rankingMode === opt.id ? (
+                                      <Check className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                                    ) : (
+                                      <span className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                    )}
+                                    <span className="min-w-0 flex flex-col">
+                                      <span className="font-medium text-foreground">{opt.label}</span>
+                                      <span className="truncate text-[11px] text-muted-foreground">{opt.hint}</span>
+                                    </span>
+                                  </DropdownMenuItem>
+                                ))}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                             {/* 2026-11-21 要求 3：分类头两个无文字小图标补齐语义区分。
                                 原来只有裸 title（约 1s 系统延迟、键盘聚焦不显示），
                                 且两者视觉上都是「一个小方块图标」，用户分不清哪个做什么。
@@ -1101,7 +1244,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                   role="tab"
                                   aria-selected={selectedSubCatId === null}
                                   tabIndex={selectedSubCatId === null ? 0 : -1}
-                                  onClick={() => setSelectedSubCatId(null)}
+                                  onClick={() => handleSelectSubCat(null)}
                                   className={cn(
                                     /* 子分类 chip：min-h-11(44px) → h-7(28px)。这是「切换查看哪一组」的快筛，
                                            不是主操作；横向滚动 + 渐隐箭头保证可达性。 */
@@ -1120,7 +1263,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                     role="tab"
                                     aria-selected={selectedSubCatId === '__direct__'}
                                     tabIndex={selectedSubCatId === '__direct__' ? 0 : -1}
-                                    onClick={() => setSelectedSubCatId(selectedSubCatId === '__direct__' ? null : '__direct__')}
+                                    onClick={() => handleSelectSubCat(selectedSubCatId === '__direct__' ? null : '__direct__')}
                                     className={cn(
                                       /* 子分类 chip：min-h-11(44px) → h-7(28px)。这是「切换查看哪一组」的快筛，
                                            不是主操作；横向滚动 + 渐隐箭头保证可达性。 */
@@ -1144,7 +1287,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                       role="tab"
                                       aria-selected={isCurrent}
                                       tabIndex={isCurrent ? 0 : -1}
-                                      onClick={() => setSelectedSubCatId(isCurrent ? null : sub.id)}
+                                      onClick={() => handleSelectSubCat(isCurrent ? null : sub.id)}
                                       className={cn(
                                         /* 子分类 chip：min-h-11(44px) → h-7(28px)。这是「切换查看哪一组」的快筛，
                                            不是主操作；横向滚动 + 渐隐箭头保证可达性。 */
@@ -1188,6 +1331,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 data-nav-grid=""
                                 data-card-mode={normalizedCardMode}
                                 data-grid-folded={directGroup.items.length < filteredDirectItems.length ? '' : undefined}
+                                data-grid-expanded={directGroup.items.length >= filteredDirectItems.length ? '' : undefined}
                                 className={cn(effectiveGridClass, "transition-all duration-200")}
                                 style={effectiveCardModeMeta.usesDensityGap ? { gap: 'var(--density-grid-gap, 14px)' } : undefined}
                               >
@@ -1316,6 +1460,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                       data-nav-grid=""
                                       data-card-mode={normalizedCardMode}
                                       data-grid-folded={items.length < sortedSubItems.length ? '' : undefined}
+                                      data-grid-expanded={items.length >= sortedSubItems.length ? '' : undefined}
                                       className={cn(effectiveGridClass, "transition-all duration-200")}
                                       style={effectiveCardModeMeta.usesDensityGap ? { gap: 'var(--density-grid-gap, 14px)' } : undefined}
                                     >

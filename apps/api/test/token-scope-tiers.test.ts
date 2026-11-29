@@ -63,7 +63,7 @@ const headersFor = (identity: string) => ({
 // 每个请求换来源地址：令牌签发/收藏写各有独立限流桶，避免把限流 429 当授权断言失败
 let seq = 0;
 type InjectOpts = {
-  method: "GET" | "HEAD" | "POST" | "PATCH" | "DELETE";
+  method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE";
   url: string;
   headers?: Record<string, string>;
   payload?: unknown;

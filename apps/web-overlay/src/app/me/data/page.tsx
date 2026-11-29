@@ -11,12 +11,10 @@
  *     本机隔离副本在这里列出、展开对照、下载、并回收藏或显式删除。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Container } from '@/components/ui/container'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useToast } from '@/components/ui/use-toast'
 import { probeClientSession } from '@/lib/client-session'
-import { CenterPageHeader } from '@/components/user-center/center-page-header'
 import { AnonymousHint } from '@/components/user-center/anonymous-hint'
 import dynamic from 'next/dynamic'
 
@@ -276,11 +274,22 @@ export default function MeDataPage() {
       a.click()
       a.remove()
       URL.revokeObjectURL(url)
+      // A6：成功提示写清文件范围与隐私提醒。条数只读本次导出 payload 里的
+      // 真实数组长度（favorites / favoriteFolders / searchHistory.items，
+      // 与服务端 audit 记的口径同源）；形状不对时不编数字，只给提醒。
+      const searchHistory = payload.searchHistory as { items?: unknown } | undefined
+      const scopeParts: string[] = []
+      if (Array.isArray(payload.favorites)) scopeParts.push(`${payload.favorites.length} 条收藏`)
+      if (Array.isArray(payload.favoriteFolders)) scopeParts.push(`${payload.favoriteFolders.length} 个收藏夹`)
+      if (Array.isArray(searchHistory?.items)) scopeParts.push(`${searchHistory.items.length} 条搜索历史`)
+      const scopeText = scopeParts.length > 0 ? `已导出${scopeParts.join('、')}。` : ''
       toast({
         title: '导出已开始下载',
-        description: payload.growthSnapshot
-          ? 'JSON 内不含 LLM 明文密钥与金库密文；已附上本机成长快照（只存这台设备）。'
-          : 'JSON 内不含 LLM 明文密钥与金库密文；本机成长档案不可读，未附快照。',
+        description:
+          `${scopeText}文件为明文 JSON，请妥善保管，勿随意分享。` +
+          (payload.growthSnapshot
+            ? 'JSON 内不含 LLM 明文密钥与金库密文；已附上本机成长快照（只存这台设备）。'
+            : 'JSON 内不含 LLM 明文密钥与金库密文；本机成长档案不可读，未附快照。'),
       })
     } catch (err) {
       setError(err instanceof Error ? err.message : '导出失败')
@@ -447,13 +456,19 @@ export default function MeDataPage() {
   )
 
   return (
-    <Container as="main" id="main-content" className="space-y-6 pt-3 pb-8 sm:pt-4 sm:pb-10">
-      <CenterPageHeader
-        title="数据与隐私"
-        icon={ShieldCheck}
-        back={{ href: '/me', label: '用户中心' }}
-        description="你的收藏、搜索历史、画像、LLM 配置与金库元信息都归你所有：支持随时导出、从备份一键导入还原、按域精细化清理或彻底注销。"
-      />
+    // G1/G2/G6：独立大横幅 CenterPageHeader 与「← 用户中心」返回链接已移除——
+    // 本页尚未接入 UserCenterShell（壳层路由表里 /me/data 无激活 key，仍走
+    // /me/layout 的旧版吸顶导航，见 MeLayoutChrome；接壳层是壳层线的跟进项，
+    // 本线不改壳层文件），页标题只留紧凑单行；容器直接用清单口径的
+    // max-w-6xl px-4 py-4，不再套共享 Container（2xl 宽 + 大内边距）。
+    // <main id="main-content"> 由本页自己提供（无壳层 main 可借）。
+    <main id="main-content" className="mx-auto w-full max-w-6xl space-y-6 px-4 py-4">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+        <h1 className="text-lg font-semibold tracking-tight">数据与隐私</h1>
+        <p className="text-xs text-muted-foreground">
+          你的收藏、搜索历史、画像、LLM 配置与金库元信息都归你所有：支持随时导出、从备份一键导入还原、按域精细化清理或彻底注销。
+        </p>
+      </div>
 
       {/* 本机隔离区：巡检承诺「原文已整份留档、可在这里对照找回」，这一节就是那个出口。
           放在登录态判断之外 —— 匿名访客的坏数据同样只在本机，登录后云端也帮不上。 */}
@@ -496,6 +511,9 @@ export default function MeDataPage() {
             </section>
           )}
 
+          {/* A1 风险梯度（/me/data 内三段；段一「账号与登录态」在本页的对应物是
+              安全总览 + 资产清点——登录设备与令牌在 /me/account，不跨页搬）：
+              段一 · 安全总览：只读状态（安全卡 + 资产清点） */}
           {/* 数据安全（第 15 项）：页头之后、清点之前；登录态才展示云端状态 */}
           <DataSafetyCard onExport={handleExport} exporting={exporting} />
 
@@ -535,51 +553,93 @@ export default function MeDataPage() {
             </section>
           )}
 
+          {/* 段二 · 数据导出与备份：导出 + 导入（可逆操作） */}
+          {/* A3 操作行：左侧说明（含内容与格式），右侧操作按钮（窄屏自动上下堆叠）。 */}
           <section id="export-section" className="rounded-2xl border border-border/70 bg-card/60 p-4 sm:p-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <h2 className="flex items-center gap-2 text-sm font-semibold">
-                <Download className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-                导出我的数据
-              </h2>
-              <span className="text-[11px] text-muted-foreground">JSON 与书签 HTML 两种格式</span>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0 flex-1">
+                <h2 className="flex items-center gap-2 text-sm font-semibold">
+                  <Download className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+                  导出我的数据
+                </h2>
+                <p className="mt-1 text-[11px] text-muted-foreground">JSON 与书签 HTML 两种格式</p>
+                <p className="mt-3 max-w-prose text-xs leading-relaxed text-muted-foreground">
+                  包含收藏与文件夹、搜索历史、画像、设置、插件安装记录、金库版本信息。LLM 配置只保留模型与地址，
+                  不含密钥；金库只导出加密后的元信息。另含本机成长快照：成长档案只存在这台设备的浏览器里，
+                  导出时从本机读取打包进文件，导入时只作存档、不会写回服务端。
+                </p>
+                <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+                  书签文件可直接导入 Chrome / Firefox / Safari / Edge，分组按收藏夹还原。
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-col gap-2 sm:w-52">
+                <Button size="sm" className="w-full text-xs" disabled={exporting} onClick={() => void handleExport()}>
+                  {exporting ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-2 h-3.5 w-3.5" />}
+                  下载 JSON
+                </Button>
+                {/* M9 互操作：书签 HTML 是 Chrome/Firefox/Safari/Edge 都能直接导入的标准格式 */}
+                <Button asChild size="sm" variant="outline" className="w-full text-xs">
+                  <a href="/api/me/export/bookmarks.html">
+                    <Bookmark className="mr-2 h-3.5 w-3.5" />
+                    导出浏览器书签（HTML）
+                  </a>
+                </Button>
+              </div>
             </div>
-            <p className="mt-3 max-w-prose text-xs leading-relaxed text-muted-foreground">
-              包含收藏与文件夹、搜索历史、画像、设置、插件安装记录、金库版本信息。LLM 配置只保留模型与地址，
-              不含密钥；金库只导出加密后的元信息。另含本机成长快照：成长档案只存在这台设备的浏览器里，
-              导出时从本机读取打包进文件，导入时只作存档、不会写回服务端。
-            </p>
-            <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-              <Button size="sm" className="w-full text-xs sm:w-auto" disabled={exporting} onClick={() => void handleExport()}>
-                {exporting ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-2 h-3.5 w-3.5" />}
-                下载 JSON
-              </Button>
-              {/* M9 互操作：书签 HTML 是 Chrome/Firefox/Safari/Edge 都能直接导入的标准格式 */}
-              <Button asChild size="sm" variant="outline" className="w-full text-xs sm:w-auto">
-                <a href="/api/me/export/bookmarks.html">
-                  <Bookmark className="mr-2 h-3.5 w-3.5" />
-                  导出浏览器书签（HTML）
-                </a>
-              </Button>
-            </div>
-            <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
-              书签文件可直接导入 Chrome / Firefox / Safari / Edge，分组按收藏夹还原。
-            </p>
           </section>
 
           {/* 从导出的 JSON 备份一键导入恢复 */}
+          {/* A3 操作行：左侧说明，右侧操作按钮；粘贴还原是第二种输入方式，单独成行在下方。 */}
           <section className="rounded-2xl border border-border/70 bg-card/60 p-4 sm:p-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <h2 className="flex items-center gap-2 text-sm font-semibold">
-                <Upload className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-                从 JSON 备份导入与恢复
-              </h2>
-              <span className="text-[11px] text-muted-foreground">幂等合并，不覆盖已有收藏</span>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0 flex-1">
+                <h2 className="flex items-center gap-2 text-sm font-semibold">
+                  <Upload className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+                  从 JSON 备份导入与恢复
+                </h2>
+                <p className="mt-1 text-[11px] text-muted-foreground">幂等合并，不覆盖已有收藏</p>
+                <p className="mt-3 max-w-prose text-xs leading-relaxed text-muted-foreground">
+                  选择或粘贴通过上方「下载 JSON」导出的 <code className="font-mono">navhub-export-*.json</code> 文件，即可合并恢复收藏夹分组、收藏站点、搜索历史与个人偏好设置：已存在的内容不会被覆盖，
+                  搜索历史受中枢逐条写入限制，单次最多恢复一部分，剩余条数会在结果里说明并提供「继续导入剩余」按钮。
+                  备份里的本机成长快照只作存档，不会恢复到服务端——成长档案只存在这台设备的浏览器里。
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-col gap-2 sm:w-52">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  aria-label="选择备份 JSON 文件"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (!file) return
+                    const reader = new FileReader()
+                    reader.onload = () => {
+                      if (typeof reader.result === 'string') {
+                        void handleImportBackup(reader.result)
+                      }
+                    }
+                    reader.readAsText(file)
+                    e.target.value = ''
+                  }}
+                />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="w-full text-xs"
+                  disabled={importing}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  {importing ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <Upload className="mr-2 h-3.5 w-3.5" />}
+                  选择备份 JSON 文件恢复
+                </Button>
+                {/* 书签 HTML 导入按钮自带 sm:w-auto：在右列里用外层选择器压成满宽。 */}
+                <div className="w-full [&>button]:w-full [&>button]:sm:w-full">
+                  <BookmarkImportButton />
+                </div>
+              </div>
             </div>
-            <p className="mt-2 max-w-prose text-xs leading-relaxed text-muted-foreground">
-              选择或粘贴通过上方「下载 JSON」导出的 <code className="font-mono">navhub-export-*.json</code> 文件，即可合并恢复收藏夹分组、收藏站点、搜索历史与个人偏好设置：已存在的内容不会被覆盖，
-              搜索历史受中枢逐条写入限制，单次最多恢复一部分，剩余条数会在结果里说明并提供「继续导入剩余」按钮。
-              备份里的本机成长快照只作存档，不会恢复到服务端——成长档案只存在这台设备的浏览器里。
-            </p>
 
             {importResult && (
               <div
@@ -653,36 +713,6 @@ export default function MeDataPage() {
             )}
 
             <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".json,application/json"
-                aria-label="选择备份 JSON 文件"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0]
-                  if (!file) return
-                  const reader = new FileReader()
-                  reader.onload = () => {
-                    if (typeof reader.result === 'string') {
-                      void handleImportBackup(reader.result)
-                    }
-                  }
-                  reader.readAsText(file)
-                  e.target.value = ''
-                }}
-              />
-              <Button
-                size="sm"
-                variant="outline"
-                className="w-full text-xs sm:w-auto"
-                disabled={importing}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                {importing ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <Upload className="mr-2 h-3.5 w-3.5" />}
-                选择备份 JSON 文件恢复
-              </Button>
-              <BookmarkImportButton />
               <Input
                 aria-label="粘贴备份 JSON 内容"
                 value={importJsonText}
@@ -703,6 +733,9 @@ export default function MeDataPage() {
             </div>
           </section>
 
+          {/* 段三 · 危险操作区（风险递增：按域清理 → 本机管理 → 后果说明 → 注销删除）。
+              「清空数据 / 注销账号」不是两个独立操作：DELETE /api/me 一次删掉全部
+              云端数据并一并注销账号（见危险区文案），不虚构不存在的第二项操作。 */}
           {/* 按域精细化清理（解决只能全删的痛点） */}
           <section className="rounded-2xl border border-border/70 bg-card/60 p-4 sm:p-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -740,6 +773,11 @@ export default function MeDataPage() {
             </div>
           </section>
 
+          <LocalDataManager />
+
+          {/* 数据说明：删前必读的后果清单，放在危险区正前方（原在按域清理之后、
+              本机管理之前；A1 风险梯度：只读 → 可逆导出/导入 → 有损清理 →
+              危险区，说明随危险区走）。 */}
           <section className="rounded-2xl border border-border/70 bg-card/60 p-4 sm:p-5">
             <div className="flex items-center gap-2">
               <Database className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -754,13 +792,11 @@ export default function MeDataPage() {
             </ul>
           </section>
 
-          <LocalDataManager />
-
           <MeDataDangerZone deleted={false} onDeleted={() => setState('deleted')} onError={setError} />
         </>
       )}
 
       <Footer />
-    </Container>
+    </main>
   )
 }

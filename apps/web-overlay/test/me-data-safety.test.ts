@@ -145,6 +145,15 @@ describe('DataSafetyCard 四态渲染', () => {
     expect(html).toContain('该次导出完整')
   })
 
+  it('A4：上次导出主显完整绝对时间，相对时间退为副显', () => {
+    const fixture = safetyFixture()
+    const html = renderCard(fixture)
+    expect(html).toContain(
+      `上次导出 ${new Date(fixture.lastExport?.at ?? 0).toLocaleString('zh-CN', { hour12: false, timeZone: 'Asia/Shanghai' })}`,
+    )
+    expect(html).toContain('3天前')
+  })
+
   it('warning：amber 横幅 role="alert"，标题“该导一份备份了”', () => {
     const now = Date.now()
     const html = renderCard(

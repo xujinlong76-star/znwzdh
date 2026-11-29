@@ -6,15 +6,18 @@
  * 身份与资料都走既有 BFF：`GET /api/me` 取概览，`PATCH /api/me/profile` 保存资料，
  * `POST /api/me/diagnostics` 做云端 + 本机联合自检。匿名合并由 SessionSync 自动
  * 幂等完成，这里只展示已合并数量与机制说明，不提供手动合并按钮。
+ *
+ * 落点（me-consistency-1130，清单 A1）：风险三段的段一（账号与登录态）落在本页——
+ * 展示资料 → 身份与匿名数据 → 账户数据自检 → 登录设备 → API 令牌；段二
+ * （数据导出与备份）与段三（危险操作区）实际在 /me/data，本页底部的「账号数据」
+ * 卡只是指向 /me/data 的桥，不把导出/危险区搬进本页。
  */
 import { useCallback, useState } from 'react'
 import Link from 'next/link'
-import { Container } from '@/components/ui/container'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Footer } from '@/components/footer'
 import { useToast } from '@/components/ui/use-toast'
-import { CenterPageHeader } from '@/components/user-center/center-page-header'
 import { SectionState } from '@/components/user-center/section-state'
 import { useMeOverview } from '@/hooks/use-me-overview'
 import type { Overview } from '@/lib/me-types'
@@ -26,7 +29,7 @@ import {
   runClientStorageDiagnostics,
   type DiagnosticCheckItem,
 } from '@/lib/user-settings'
-import { Activity, AlertTriangle, CheckCircle2, CircleDashed, Edit3, KeyRound, Loader2, ShieldCheck, User, XCircle } from 'lucide-react'
+import { Activity, AlertTriangle, CheckCircle2, CircleDashed, Edit3, KeyRound, Loader2, ShieldCheck, XCircle } from 'lucide-react'
 
 /**
  * U-261 自检 toast 结算（纯函数，便于单测三档分支）。
@@ -108,7 +111,9 @@ export function AccountView() {
       }
       if (!res.ok || !data.user) throw new Error(data.error || '更新个人资料失败')
       setEditing(false)
-      toast({ title: '个人资料已更新' })
+      // G8 保存口径：本页资料编辑是手动保存（草稿态），不是自动保存；保存成功
+      // 给轻提示「已保存 ✓」，编辑态的草稿说明见表单内的提示文案。
+      toast({ title: '已保存 ✓', description: '个人资料已更新' })
       await reload()
     } catch (err) {
       toast({
@@ -163,15 +168,10 @@ export function AccountView() {
   }, [diagRunning, overview, toast])
 
   return (
-    <Container as="main" id="main-content" className="space-y-5 pb-8 pt-3 sm:space-y-6 sm:pb-10 sm:pt-4">
-      <CenterPageHeader
-        title="账号与身份"
-        icon={User}
-        eyebrow="账户"
-        back={{ href: '/me', label: '用户中心' }}
-        description="修改展示资料、查看身份与匿名数据合并结果，并对账户数据做一次联合自检。"
-      />
-
+    // G6 容器口径：壳层 <main> 已是 max-w-6xl px-4 py-4，本岛不再套一层
+    // Container（旧写法会嵌套 <main> 并叠加 2xl 宽容器与大内边距）；只留
+    // 一个 div 作间距容器，地标 id="main-content" 仍在本岛上。
+    <div id="main-content" className="space-y-4 sm:space-y-5">
       {state === 'loading' && (
         <SectionState variant="loading" rows={2} rowClassName="h-40" loadingLabel="正在加载账号信息" />
       )}
@@ -278,6 +278,11 @@ export function AccountView() {
                     邮箱只用于账号识别与找回参考；当前部署未配置邮件服务，不做验证回执。
                   </p>
                 </div>
+                {/* G8 保存口径：手动保存（草稿态）——修改只保存在本页，点「保存资料」
+                    才写入账号；点「取消」会丢弃未保存的修改，不自动保存。 */}
+                <p className="text-[11px] leading-relaxed text-muted-foreground sm:col-span-2">
+                  草稿未保存：修改只保存在本页，点「保存资料」才写入账号；点「取消」会丢弃未保存的修改。
+                </p>
                 <div className="flex gap-2 sm:col-span-2">
                   <Button size="sm" className="text-xs" disabled={saving} onClick={() => void saveProfile()}>
                     {saving ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : null}
@@ -387,9 +392,11 @@ export function AccountView() {
           {/* 个人 API 令牌（T20） */}
           <ApiTokensPanel />
 
-          <section className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4 sm:p-5">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-destructive-text">
-              <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden />
+          {/* 指向 /me/data 的桥（段二/段三的落点在数据页）：这张卡本身不是危险区，
+              用中性卡片样式，不套危险区的红底红框，免得把一条跳转链接误认成删除操作。 */}
+          <section className="rounded-2xl border border-border/70 bg-card/60 p-4 sm:p-5">
+            <h2 className="flex items-center gap-2 text-sm font-semibold">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-primary" aria-hidden />
               账号数据
             </h2>
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
@@ -403,6 +410,6 @@ export function AccountView() {
       )}
 
       <Footer />
-    </Container>
+    </div>
   )
 }

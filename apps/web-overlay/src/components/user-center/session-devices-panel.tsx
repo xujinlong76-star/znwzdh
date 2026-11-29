@@ -121,9 +121,15 @@ export function SessionDevicesPanel() {
       )}
 
       {devices !== null && devices.length === 0 && (
-        <p className="mt-3 rounded-xl border border-dashed border-border/60 px-3 py-4 text-center text-xs text-muted-foreground">
-          暂无可展示的设备记录（本功能上线前的旧会话不会出现在这里）。
-        </p>
+        <div className="mt-3 rounded-xl border border-dashed border-border/60 px-3 py-4 text-center">
+          <p className="text-xs text-muted-foreground">
+            暂无可展示的设备记录（本功能上线前的旧会话不会出现在这里）。
+          </p>
+          {/* G10 空态行动出口：空列表本身是正常状态，出口是重新拉取一次。 */}
+          <Button size="sm" variant="outline" className="mt-2 text-xs" onClick={() => void load()}>
+            刷新列表
+          </Button>
+        </div>
       )}
 
       {devices !== null && devices.length > 0 && (

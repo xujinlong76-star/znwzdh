@@ -14,6 +14,9 @@
  *    不许猜具体原因（未知就写“原因未知”）。
  *
  * 每项状态下标注来源小字；时间相对主显 + 绝对副显。
+ * 例外（me-consistency-1130，清单 A4）：「上次导出」与「金库 / 跨端排版更新」
+ * 时间以含月份的完整绝对时间为主显、相对时间为副显——登录记录与备份时间
+ * 不许只给「X 天前」这类相对主显；同步行的相对主显 + 绝对副显口径不变。
  * 匿名态不渲染本组件（页面只在登录态挂载它）；本机部分由 LocalDataManager 负责。
  */
 import { useCallback, useEffect, useState } from 'react'
@@ -312,7 +315,7 @@ export function DataSafetyCard({
               <p className="mt-0.5 text-[11px] leading-relaxed">
                 {lastExport?.at == null
                   ? '近一年内没有导出记录；现在导一份只要几秒，导完这里就变绿。'
-                  : `上次导出是 ${formatRelativeTime(lastExport.at, now)}，之后新增的数据还没进备份；现在导一份就能刷新。`}
+                  : `上次导出是 ${formatAbsoluteTime(lastExport.at)}（${formatRelativeTime(lastExport.at, now)}），之后新增的数据还没进备份；现在导一份就能刷新。`}
               </p>
             </div>
           )}
@@ -323,12 +326,12 @@ export function DataSafetyCard({
               value={
                 lastExport?.at == null
                   ? '近一年内没有导出记录'
-                  : `上次导出 ${formatRelativeTime(lastExport.at, now)}`
+                  : `上次导出 ${formatAbsoluteTime(lastExport.at)}`
               }
               sub={
                 lastExport?.at == null
                   ? undefined
-                  : `${formatAbsoluteTime(lastExport.at)} · 含 ${lastExport.counts?.favorites ?? 0} 条收藏` +
+                  : `${formatRelativeTime(lastExport.at, now)} · 含 ${lastExport.counts?.favorites ?? 0} 条收藏` +
                     (lastExport.truncated === true
                       ? ' · 该次导出不完整（被截断过）'
                       : lastExport.truncated === false
@@ -370,9 +373,9 @@ export function DataSafetyCard({
               }
               sub={
                 safety.sync.vault.exists && safety.sync.vault.updatedAt
-                  ? `金库更新于 ${formatRelativeTime(safety.sync.vault.updatedAt, now)}（${formatAbsoluteTime(safety.sync.vault.updatedAt)}）`
+                  ? `金库更新于 ${formatAbsoluteTime(safety.sync.vault.updatedAt)}（${formatRelativeTime(safety.sync.vault.updatedAt, now)}）`
                   : safety.sync.crdt.exists && safety.sync.crdt.updatedAt
-                    ? `跨端排版日志更新于 ${formatRelativeTime(safety.sync.crdt.updatedAt, now)}`
+                    ? `跨端排版日志更新于 ${formatAbsoluteTime(safety.sync.crdt.updatedAt)}（${formatRelativeTime(safety.sync.crdt.updatedAt, now)}）`
                     : '不用这两项不代表数据不安全'
               }
               status={safety.sync.vault.exists || safety.sync.crdt.exists ? 'ok' : 'unknown'}

@@ -90,6 +90,24 @@ describe('U-278：删除成功后停留在确认态，不立即登出跳首页',
   })
 })
 
+describe('A2/A5（me-consistency-1130）：危险区隔离与按钮文案', () => {
+  it('危险区用浅红描边隔离（语义 Token 等效于清单的 border-red-200）', () => {
+    const zone = read(DANGER_ZONE)
+    // 字面 border-red-200 是 Tailwind 调色板类，no-raw-palette 棘轮门禁禁新增；
+    // 浅色下 --destructive /25 叠卡片底约 #f8d4d4，与 red-200（#fecaca）肉眼等效。
+    // （组件注释里会提到 red-200 这个名字，故这里只断言正向的 Token 类。）
+    expect(zone).toContain('border-destructive/25')
+  })
+
+  it('按钮写明不可逆动作本身：确认注销账号并删除全部云端数据', () => {
+    const zone = read(DANGER_ZONE)
+    expect(zone).toContain('确认注销账号并删除全部云端数据')
+    // 二次确认强度不变：输入 DELETE 解锁 + 服务端 confirm 校验
+    expect(zone).toContain("confirmText.trim().toUpperCase() !== 'DELETE'")
+    expect(zone).toContain("confirm: 'DELETE'")
+  })
+})
+
 describe('U-277：toast、确认区、数据说明三处账号口径一致', () => {
   it('toast 与确认区都写“账号已一并删除”，不再出现“账号本身保留”', () => {
     const zone = read(DANGER_ZONE)

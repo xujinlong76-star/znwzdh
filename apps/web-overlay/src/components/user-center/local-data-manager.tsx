@@ -363,7 +363,9 @@ export function LocalDataManager() {
 
       toast({
         title: '已导出本机全量数据快照',
-        description: `包含 ${favorites.length} 条收藏、${customSitesCount} 个自定义网址及个性化排版方案。`,
+        // A6：条数本就是真实值（payload.meta 同源）；补一句明文提醒——文件为
+        // 明文 JSON，勿随意分享。
+        description: `包含 ${favorites.length} 条收藏、${customSitesCount} 个自定义网址及个性化排版方案。文件为明文 JSON，请妥善保管，勿随意分享。`,
       })
     } catch (err) {
       toast({

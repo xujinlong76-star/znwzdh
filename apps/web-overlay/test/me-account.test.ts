@@ -60,6 +60,16 @@ describe('/me/account 账号页', () => {
     const view = read('src/app/me/account/account-view.tsx')
     expect(view).toContain('href="/me/data"')
   })
+
+  it('G1/G2/G8：无大横幅与返回链接；手动保存口径（草稿提示 + 已保存 ✓）', () => {
+    const view = read('src/app/me/account/account-view.tsx')
+    expect(view).not.toContain('<CenterPageHeader')
+    expect(view).not.toContain("back={{ href: '/me'")
+    expect(view).toContain('已保存 ✓')
+    expect(view).toContain('草稿未保存')
+    // 页标题只以紧凑单行进壳层 hero 插槽，不再另起横幅
+    expect(read('src/app/me/account/page.tsx')).toContain('hero={')
+  })
 })
 
 /**

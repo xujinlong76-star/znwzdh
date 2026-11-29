@@ -97,6 +97,8 @@ describe('用户中心第二批页面', () => {
     // 删除动作必须受输入框解锁，不能一个按钮直接删
     expect(zone).toContain("confirmText.trim().toUpperCase() !== 'DELETE'")
     expect(src).toContain('MeDataDangerZone')
+    // A6：导出成功提示写清文件范围与隐私提醒（条数读本次导出 payload 的真实值）
+    expect(src).toContain('文件为明文 JSON，请妥善保管')
   })
 
   it('用户中心子页保持 noindex', () => {

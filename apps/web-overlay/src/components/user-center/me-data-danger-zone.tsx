@@ -101,7 +101,12 @@ export function MeDataDangerZone({
   }
 
   return (
-    <section className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4 sm:p-5">
+    // A2 危险区隔离：清单指定的浅红描边。字面 border-red-200 在本仓不可用——
+    // no-raw-palette 棘轮门禁（scripts/check-no-raw-palette.mjs）禁止新增
+    // Tailwind 调色板类；按清单「或等效浅红视觉」改用语义 Token：浅色下
+    // --destructive 为 hsl(0 72% 51%)，/25 透明度叠在卡片底上约 #f8d4d4，
+    // 与 border-red-200（#fecaca）同为浅粉红，肉眼等效；深色下沿用同 Token。
+    <section className="rounded-2xl border border-destructive/25 bg-destructive/5 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-destructive-text">
           <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
@@ -111,8 +116,13 @@ export function MeDataDangerZone({
           不可逆
         </span>
       </div>
+      {/* A5：按钮文案必须写明不可逆动作本身——本次操作删全部云端数据并一并注销
+          账号（DELETE /api/me，服务端先吊销全部会话再删账号行），不是泛指的
+          「永久删除」；此处只改文案，输入 DELETE 解锁与服务端 confirm 校验
+          的强度一律不变。 */}
       <p className="mt-3 max-w-prose text-xs leading-relaxed text-muted-foreground">
-        这是不可逆操作。输入 <span className="font-mono font-semibold text-destructive-text">DELETE</span> 解锁按钮。
+        这是不可逆操作：全部云端数据（收藏、历史、画像、LLM 配置、金库元信息、插件安装记录）将被永久删除，登录账号也将一并注销，邮箱与密码不再可用。输入{' '}
+        <span className="font-mono font-semibold text-destructive-text">DELETE</span> 解锁按钮。
       </p>
       <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
         <Input
@@ -130,7 +140,7 @@ export function MeDataDangerZone({
           onClick={() => void handleDelete()}
         >
           {deleting ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <Trash2 className="mr-2 h-3.5 w-3.5" />}
-          永久删除
+          确认注销账号并删除全部云端数据
         </Button>
       </div>
     </section>

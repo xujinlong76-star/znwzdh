@@ -486,18 +486,19 @@ export async function mergeIdentity(
              last_success_at = CASE
                WHEN last_success_at IS NULL THEN ?
                WHEN ? IS NULL THEN last_success_at
-               ELSE MAX(last_success_at, ?) END,
+               WHEN last_success_at >= ? THEN last_success_at ELSE ? END,
              last_failure_at = CASE
                WHEN last_failure_at IS NULL THEN ?
                WHEN ? IS NULL THEN last_failure_at
-               ELSE MAX(last_failure_at, ?) END,
-             last_error_code = ?, updated_at = MAX(updated_at, ?)
+               WHEN last_failure_at >= ? THEN last_failure_at ELSE ? END,
+             last_error_code = ?,
+             updated_at = CASE WHEN updated_at >= ? THEN updated_at ELSE ? END
            WHERE identity = ? AND domain = ?`,
           [
-            row.last_success_at ?? null, row.last_success_at ?? null, row.last_success_at ?? null,
-            row.last_failure_at ?? null, row.last_failure_at ?? null, row.last_failure_at ?? null,
+            row.last_success_at ?? null, row.last_success_at ?? null, row.last_success_at ?? null, row.last_success_at ?? null,
+            row.last_failure_at ?? null, row.last_failure_at ?? null, row.last_failure_at ?? null, row.last_failure_at ?? null,
             sourceFailureAt > targetFailureAt ? (row.last_error_code ?? null) : (targetRow.last_error_code ?? null),
-            row.updated_at, target, row.domain,
+            row.updated_at, row.updated_at, target, row.domain,
           ],
         );
         await repo.run("DELETE FROM user_sync_state WHERE identity = ? AND domain = ?", [source, row.domain]);

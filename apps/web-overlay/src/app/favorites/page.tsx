@@ -136,6 +136,8 @@ import {
 } from '@/lib/favorites-export-import'
 import { LINK_PACK_MAX_ITEMS } from '@/lib/link-pack'
 import { useBatchKeyboard } from '@/hooks/use-batch-keyboard'
+import { useLiveNavigationIndex } from '@/hooks/useLiveNavigationIndex'
+import { resolveFavorites } from '@/lib/favorites-live-resolve'
 import { resolveBatchKeyboardAction } from '@/lib/batch-keyboard'
 import {
   isAnyDialogOpen,
@@ -200,6 +202,9 @@ function writeLocalFolders(folders: LocalFolder[]): void {
 export default function FavoritesPage() {
   const router = useRouter()
   const favorites = useFavorites()
+  // live 回填：只在渲染层按 siteId 查 live 条目覆盖展示字段（标题/链接/图标/描述），
+  // 快照本身不动、不写盘；索引未到或拉取失败时为 null，渲染与现在一致。
+  const liveIndex = useLiveNavigationIndex()
   // 身份就绪（N1）：不再在挂载时读一次 localStorage，登录/合并/退出都会自动重取
   const identityReady = useIdentityReady()
   // 登录态（与接力卡云端同步同款判定）：只有登录用户才取云端 visits；
@@ -452,10 +457,11 @@ export default function FavoritesPage() {
     if (meaningActive) {
       // 按意思搜的顺序就是语义相关度：再按时间/标题重排会把「最像的」埋掉。
       // 仍返回一份拷贝：与旧代码一致，下游不依赖入参数组引用。
-      return [...byTriage]
+      // 主网格、待读行、冬眠行三处渲染都源自 visibleFavorites：在这里集中回填一次。
+      return resolveFavorites([...byTriage], liveIndex)
     }
-    return sortFavorites(byTriage, sortBy)
-  }, [filteredFavorites, activeFolder, sortBy, meaningActive, triageFilter])
+    return resolveFavorites(sortFavorites(byTriage, sortBy), liveIndex)
+  }, [filteredFavorites, activeFolder, sortBy, meaningActive, triageFilter, liveIndex])
   /**
    * 冬眠分区：只在默认浏览态（全部、无搜索、无夹筛选、无待读筛选、非按意思搜）
    * 生效——有筛选时分区不生效，搜到的冬眠条目直接显示在正常位置（只挂徽标），

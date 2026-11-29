@@ -445,7 +445,7 @@ function EmptyResults({
                 hit={{ siteId: site.id, score: 0, contributions: {}, site }}
                 q={q}
                 category={category}
-                facets={facets}
+                facets={{}}
                 externalRel={externalRel}
               />
             ))}

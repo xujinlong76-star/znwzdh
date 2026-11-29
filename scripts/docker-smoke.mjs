@@ -92,6 +92,10 @@ try {
     "--network-alias", "api",
     "--mount", `source=${volumeName},target=/data`,
     "-e", "NAVHUB_SESSION_SECRET=ci-docker-smoke-session-secret-0123456789abcdef0123456789abcdef",
+    "-e", "NAVHUB_ADMIN_TOKEN=ci-smoke-admin-0123456789abcdef0123456789abcdef",
+    "-e", "NAVHUB_PUBLIC_URL=http://localhost:8787",
+    "-e", "NAVHUB_ALLOW_INSECURE_LOCALHOST=1",
+    "-e", "NAVHUB_MAIL_LOG_TRANSPORT_OK=1",
     "-e", "NAVHUB_SEED_ON_START=0",
     apiImage,
   );
@@ -105,7 +109,7 @@ try {
     "--network", networkName,
     "-e", "NAVHUB_STORAGE_BASE_URL=http://api:8787",
     "-e", "NAVHUB_SESSION_SECRET=ci-docker-smoke-session-secret-0123456789abcdef0123456789abcdef",
-    "-e", "AUTH_SECRET=ci-docker-smoke-auth-secret",
+    "-e", "AUTH_SECRET=ci-smoke-auth-0123456789abcdef0123456789abcdef",
     webImage,
   );
   waitForHealth(webName, "http://127.0.0.1:3000/");

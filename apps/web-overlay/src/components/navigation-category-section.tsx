@@ -41,15 +41,14 @@ import {
 } from '@/lib/modular/diy-presets'
 import { useHomeDIY } from '@/lib/modular/use-home-diy'
 import type { CategoryRankingMode } from '@/lib/modular/home-diy-storage'
-import { readVisitCounts, sortItemsByVisitFrequency, type VisitStats } from '@/lib/offline-recent'
+import { sortItemsByVisitFrequency, type VisitStats } from '@/lib/offline-recent'
 import { useHomeDiyGrid } from '@/lib/modular/use-home-diy-grid'
 import type { CardMoveDirection, DiyCardDragData } from '@/lib/modular/diy-drag'
 import { useFeatureMask } from '@/lib/modular/feature-mask-store'
 import { countCategorySites } from '@/lib/modular/category-counts'
 import { observeGridColumns, resyncAllObservedGrids } from '@/lib/grid-column-observer'
 import { useGridColumns } from '@/hooks/usePreviewCount'
-import { previewCountForColumns } from '@/lib/preview-count'
-import { CARD_GRID, CARD_BODY, CARD_DESC } from '@/lib/responsive-grid'
+import { CARD_GRID } from '@/lib/responsive-grid'
 import {
   computePreviewCountForMode,
   getCardDisplayModeMeta,

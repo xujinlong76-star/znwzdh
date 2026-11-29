@@ -4975,14 +4975,6 @@
               ]
             }
           ]
-        },
-        {
-          "id": "reg-web-novels",
-          "title": "网络小说",
-          "description": "主流网络小说阅读与投稿平台",
-          "parentId": "reg-entertainment",
-          "enabled": true,
-          "items": []
         }
       ]
     },

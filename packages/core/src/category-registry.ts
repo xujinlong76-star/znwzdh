@@ -423,9 +423,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       { slug: "overseas-streaming", title: "海外流媒体", titleEn: "Overseas Streaming", description: "境外流媒体与区域片库", legacyTitles: ["海外流媒体"] },
       { slug: "cinema-ticketing", title: "影院票务", titleEn: "Cinema Ticketing", description: "院线、排片与购票平台", legacyTitles: ["电影院线与购票"] },
       { slug: "film-criticism", title: "影评媒体", titleEn: "Film Criticism", description: "影评刊物、行业观察与影史资料", legacyTitles: ["影视行业与影评媒体"] },
-      // 2026-11-11：基线/线上目录已有的实叶「网络小说」（8 站），权威树一直没收。
       { slug: "video-platforms", title: "视频平台", titleEn: "Video Platforms", description: "综合视频社区与中长视频平台" },
-      { slug: "web-novels", title: "网络小说", titleEn: "Web Novels", description: "主流网络小说阅读与投稿平台" },
     ],
   },
   {

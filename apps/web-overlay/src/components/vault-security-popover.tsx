@@ -60,7 +60,7 @@ export function VaultSecurityPopover() {
           type="button"
           aria-label="查看零知识金库安全说明"
           title="点击查看安全白皮书"
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border/60 bg-background/60 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-border hover:text-foreground"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border/60 bg-background/60 px-2.5 py-0.5 text-xs text-muted-foreground transition-colors hover:border-border hover:text-foreground"
         >
           <KeyRound className="size-3" aria-hidden />
           AES-256-GCM 认证加密

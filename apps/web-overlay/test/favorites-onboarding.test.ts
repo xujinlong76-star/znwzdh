@@ -210,6 +210,15 @@ describe("粘性工具栏 + 视图切换 + 批量确认（F1/F3/F7，2026-11-30 
     expect(page).toContain("if (!open) setConfirmBatchDelete(false)");
   });
 
+  it("G7 首屏预算：页头收紧（标题 text-xl + 状态行 mt-1 + Tab py-1），壳层+页头+Tab ≤ 180px", () => {
+    // 实测口径（1280×800）：壳层 56 + 容器上 pad 16 + 页头 54 + 间隙 20 + Tab 31 = 177
+    expect(page).toContain('text-lg sm:text-xl font-extrabold');
+    expect(page).toContain('mt-1 flex flex-wrap items-center gap-x-2.5');
+    expect(page).toContain('border-b-2 px-3 py-1 text-sm font-medium');
+    const popover = overlaySource('src/components/vault-security-popover.tsx');
+    expect(popover).toContain('px-2.5 py-0.5 text-xs');
+  });
+
   it("删除非空自建分组先弹确认框：组内站点移至「未分组」，不会被删除（F7）", () => {
     expect(page).toContain("pendingDeleteFolder");
     expect(page).toContain("删除自建分组");

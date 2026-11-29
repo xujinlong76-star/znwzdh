@@ -1409,7 +1409,7 @@ export default function FavoritesPage() {
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             {/* 左：精炼标题 + 轻量状态徽标行 */}
             <div className="min-w-0">
-              <h1 className="flex flex-wrap items-center gap-2 text-lg sm:text-2xl font-extrabold tracking-tight">
+              <h1 className="flex flex-wrap items-center gap-2 text-lg sm:text-xl font-extrabold tracking-tight">
                 <span className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
                   <Shield className="w-4 h-4" aria-hidden />
                 </span>
@@ -1420,7 +1420,7 @@ export default function FavoritesPage() {
                   onRetry={undefined}
                 />
               </h1>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+              <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1">
                   <Shield className="w-3 h-3" aria-hidden />
                   本地 {favorites.ready ? favorites.items.length : '—'} 条
@@ -1622,7 +1622,7 @@ export default function FavoritesPage() {
                 setActiveView(view)
                 if (view === 'plugins') setStarredCountLoaded(false)
               }}
-              className={`shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
+              className={`shrink-0 whitespace-nowrap border-b-2 px-3 py-1 text-sm font-medium transition-colors ${
                 activeView === view
                   ? 'border-slate-900 text-slate-900 dark:border-slate-100 dark:text-slate-100'
                   : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'

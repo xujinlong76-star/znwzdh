@@ -23,7 +23,8 @@ import { pluginKindLabel } from '@/lib/plugins/plugin-manifest'
 import { resolveInstallAction } from '@/lib/plugins/install-state'
 import { Globe, LayoutGrid, Palette, Boxes, AlertTriangle, Check, Trash2, Download, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
-import { failureToastOptions } from '@/lib/failure-guidance'
+import { failureDescription, failureToastOptions } from '@/lib/failure-guidance'
+import { pushPluginUndo } from '@/lib/plugin-undo'
 import { setActiveTheme, resetTheme } from '@/lib/plugins/theme-runtime'
 import {
   registerSearchPackEngines,
@@ -377,6 +378,36 @@ export function PluginInstallModal({
                 : '站点数据已保留在您的实例中'
 
         toast.success(`已卸载「${plugin.name}」`, { description: uninstallDescription })
+        // 批 F B5：弹窗内卸载同样接撤销条：撤销 = 重装直卸前的已装版本
+        // （搜索包另重注册引擎；主题不自动重新激活，与启用同口径），
+        // 并调 onSuccess 让父级列表刷新回装回的状态。
+        pushPluginUndo({
+          kind: 'plugin.uninstall',
+          label: `已卸载「${plugin.name}」`,
+          undo: async () => {
+            try {
+              const installedRes = await installPlugin(plugin.slug, effectiveIdentity, {
+                version: plugin.installedVersion ?? plugin.version,
+              })
+              if (!installedRes.success) {
+                return { ok: false, message: `撤销失败：请在市场重新安装「${plugin.name}」` }
+              }
+              if (plugin.kind === 'search-pack') {
+                try {
+                  const detail = await fetchPluginDetail(plugin.slug)
+                  const engines = detail?.plugin?.manifest?.payload?.engines
+                  if (engines) registerSearchPackEngines(plugin.slug, engines)
+                } catch {
+                  // 引擎重注册失败不否定重装本身。
+                }
+              }
+              onSuccess?.()
+              return { ok: true }
+            } catch (err) {
+              return { ok: false, message: `撤销失败：${failureDescription(err)}` }
+            }
+          },
+        })
       }
 
       onOpenChange(false)

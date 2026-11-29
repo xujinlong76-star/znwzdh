@@ -24,6 +24,15 @@ import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
 import { signIdentity } from "../src/identity-signature.ts";
+import {
+  DEFAULT_IDEMPOTENCY_TTL_MS,
+  MAX_IDEMPOTENCY_KEY_LENGTH,
+  hashRequestBody,
+  idempotencyTtlMs,
+  qualifyHttpIdempotencyKey,
+  stableStringify,
+  validateIdempotencyKey,
+} from "../src/idempotency.ts";
 
 let dir: string;
 let ctx: AppContext;
@@ -52,6 +61,22 @@ function themePack(name: string, version = "1.0.0") {
   };
 }
 
+/** HTTP 发布/版本提交夹具：site-pack（plugins-api.test.ts 已验证可 201）。 */
+function sitePack(name: string, version = "1.0.0") {
+  return {
+    manifestVersion: 1,
+    kind: "site-pack",
+    name,
+    description: "幂等键夹具网址包",
+    version,
+    tags: ["测试"],
+    payload: {
+      categories: [{ title: "插件测试类目" }],
+      sites: [{ url: `https://idem-${encodeURIComponent(name)}.example.com`, title: name }],
+    },
+  };
+}
+
 function signedHeaders(identity: string, extra: Record<string, string> = {}) {
   return {
     "x-navhub-anon-id": identity,
@@ -75,7 +100,7 @@ async function publish(name: string, identity: string, key?: string, version = "
     method: "POST",
     url: "/api/plugins",
     headers: signedHeaders(identity, key ? { "idempotency-key": key } : {}),
-    payload: themePack(name, version),
+    payload: sitePack(name, version),
   });
 }
 
@@ -116,6 +141,38 @@ afterAll(async () => {
   await app.close();
   await ctx.close();
   rmSync(dir, { recursive: true, force: true });
+});
+
+describe("幂等键 helper 纯函数", () => {
+  it("作用域化键：同三元组稳定、任一分量不同则不同", () => {
+    const a = qualifyHttpIdempotencyKey("POST /api/plugins", "alice", "k1");
+    expect(a).toMatch(/^[a-f0-9]{64}$/);
+    expect(qualifyHttpIdempotencyKey("POST /api/plugins", "alice", "k1")).toBe(a);
+    expect(qualifyHttpIdempotencyKey("POST /api/plugins/:slug/install", "alice", "k1")).not.toBe(a);
+    expect(qualifyHttpIdempotencyKey("POST /api/plugins", "bob", "k1")).not.toBe(a);
+    expect(qualifyHttpIdempotencyKey("POST /api/plugins", "alice", "k2")).not.toBe(a);
+  });
+
+  it("请求体哈希：键序无关、内容不同则不同、缺 body 按 null 计", () => {
+    expect(hashRequestBody({ a: 1, b: { c: 2, d: 3 } })).toBe(hashRequestBody({ b: { d: 3, c: 2 }, a: 1 }));
+    expect(hashRequestBody({ a: 1 })).not.toBe(hashRequestBody({ a: 2 }));
+    expect(hashRequestBody(undefined)).toBe(hashRequestBody(null));
+    expect(stableStringify({ b: 1, a: 2 })).toBe('{"a":2,"b":1}');
+  });
+
+  it("键校验：128 字符通过、129 字符拒绝、控制字符拒绝", () => {
+    expect(validateIdempotencyKey("k".repeat(MAX_IDEMPOTENCY_KEY_LENGTH))).toBeNull();
+    expect(validateIdempotencyKey("k".repeat(MAX_IDEMPOTENCY_KEY_LENGTH + 1))).toMatch(/不能超过/);
+    expect(validateIdempotencyKey("a\u0001b")).toMatch(/控制字符/);
+  });
+
+  it("TTL：默认 24 小时；环境变量合法时采用、非法时回退默认", () => {
+    expect(DEFAULT_IDEMPOTENCY_TTL_MS).toBe(24 * 60 * 60 * 1000);
+    expect(idempotencyTtlMs({})).toBe(DEFAULT_IDEMPOTENCY_TTL_MS);
+    expect(idempotencyTtlMs({ NAVHUB_IDEMPOTENCY_TTL_MS: "60000" })).toBe(60000);
+    expect(idempotencyTtlMs({ NAVHUB_IDEMPOTENCY_TTL_MS: "abc" })).toBe(DEFAULT_IDEMPOTENCY_TTL_MS);
+    expect(idempotencyTtlMs({ NAVHUB_IDEMPOTENCY_TTL_MS: "-5" })).toBe(DEFAULT_IDEMPOTENCY_TTL_MS);
+  });
 });
 
 describe("R12 缺口复现：无幂等键时重放会重复落库", () => {
@@ -161,7 +218,7 @@ describe("R12 缺口复现：无幂等键时重放会重复落库", () => {
     const slug = (JSON.parse(created.body) as { slug: string }).slug;
     const before = await countAudit("plugin.version.submit");
     const url = `/api/plugins/${slug}/versions`;
-    const body = themePack(name, "1.1.0");
+    const body = sitePack(name, "1.1.0");
     const first = await app.inject({ method: "POST", url, headers: signedHeaders(OWNER), payload: body });
     expect(first.statusCode).toBe(202);
     const second = await app.inject({ method: "POST", url, headers: signedHeaders(OWNER), payload: body });
@@ -233,7 +290,7 @@ describe("幂等键契约", () => {
     const before = await countAudit("plugin.version.submit");
     const url = `/api/plugins/${slug}/versions`;
     const key = "idem-version-same-001";
-    const body = themePack(name, "1.1.0");
+    const body = sitePack(name, "1.1.0");
     const first = await app.inject({
       method: "POST",
       url,

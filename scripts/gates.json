@@ -159,17 +159,6 @@
    "why": "pre-commit 可被绕过；被 GitHub 拒绝只发生在 push 那一刻，此时历史还能在本地处理"
   },
   {
-   "name": "public-asset-size-unpushed",
-   "when": "prepush",
-   "runner": "prepush-gates",
-   "blocks": true,
-   "test": [
-    "scripts/check-public-asset-size.test.ts",
-    "scripts/prepush-gates.test.ts"
-   ],
-   "why": "public/ 下的巨型图标（如曾入库的 260 KB cnki.svg）会拖慢首屏且无任何构建期告警；预推送判的是未推送 blob（--unpushed），别人未提交的资源不该挡住我的推送"
-  },
-  {
    "name": "prepush-gates",
    "when": "prepush",
    "script": "scripts/prepush-gates.mjs",

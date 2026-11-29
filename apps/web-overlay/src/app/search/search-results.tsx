@@ -402,7 +402,7 @@ function EmptyResults({
             {suggestions.map((item) => (
               <Link
                 key={item}
-                href={searchHref({ q: item, category, facets })}
+                href={searchHref({ q: item, category })}
                 className="rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
               >
                 {item}
@@ -418,7 +418,7 @@ function EmptyResults({
             {popular.map((item) => (
               <Link
                 key={item}
-                href={searchHref({ q: item, tag, category, facets })}
+                href={searchHref({ q: item, category })}
                 className="rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent"
               >
                 {item}
@@ -1074,7 +1074,7 @@ export function SearchResults({
                 >
                   <span>已替你纠正为：</span>
                   <Link
-                    href={searchHref({ q: correction.corrected, tag: tagApplied ? tag : null, category, facets })}
+                    href={searchHref({ q: correction.corrected, category })}
                     className="font-bold text-primary underline hover:text-primary/80"
                   >
                     {correction.corrected}
@@ -1090,7 +1090,7 @@ export function SearchResults({
               ) : !failed && didYouMean ? (
                 <div className="inline-flex items-center gap-1.5 rounded-lg border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs text-foreground">
                   <span>您是不是想搜：</span>
-                  <Link href={searchHref({ q: didYouMean, tag: tagApplied ? tag : null, category, facets })} className="font-bold text-primary underline hover:text-primary/80">
+                  <Link href={searchHref({ q: didYouMean, category })} className="font-bold text-primary underline hover:text-primary/80">
                     {didYouMean}
                   </Link>
                   <span>？</span>

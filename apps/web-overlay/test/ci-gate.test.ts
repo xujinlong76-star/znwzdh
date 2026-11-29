@@ -59,13 +59,31 @@ function runWithInjectedJob(jobLines: string[]) {
 }
 
 describe("CI 合并门禁", () => {
-  it("当前 ci.yml 通过：10 个作业聚合（含 test-responsive-pr）、逐个读结果、PG 走 test:pg:suite", () => {
+  it("当前 ci.yml 通过：11 个作业聚合（含 test-responsive-pr、mcp-http-smoke）、逐个读结果、PG 走 test:pg:suite", () => {
     const res = runGate();
     expect(res.status, res.stderr).toBe(0);
     // 2026-11-22：新增 test-responsive-pr 响应式门禁，聚合数 9 → 10
-    expect(res.stdout).toContain("聚合 10 个作业");
+    // 2026-11-28：379782c1 新增 mcp-http-smoke，聚合数 10 → 11（此前测试仍写 10，
+    //   被撤防登记漂移的 exit 1 掩盖——状态先红，stdout 断言走不到）
+    expect(res.stdout).toContain("聚合 11 个作业");
     // 手动/定时作业必须被识别并显式列出，而不是静默忽略
     expect(res.stdout).toContain("seo-audit-prod");
+  });
+
+  it("seo-audit-prod 仍保留线上首页 HTML 预算哨兵（删了无人报警，须由本测试兜底）", () => {
+    // 2026-11-29 W3：ci.yml L1037 的 `html-budget --url` 是全仓唯一量线上首页 HTML 的哨兵；
+    // 三层账里两层缺席、一层只到作业级，删了 check-ci-gate / check-gates-registry 仍全绿。
+    // 本断言只读源码文本：seo-audit-prod 作业块内必须仍有 --url 档且阈值 4096KB。
+    // 读 NAVHUB_CI_PATH（与 runGate 同口径），便于用夹具 ci.yml 做反向验证。
+    const ciPath = process.env.NAVHUB_CI_PATH || CI_FILE;
+    const src = readFileSync(ciPath, "utf8");
+    const start = src.indexOf("  seo-audit-prod:");
+    const end = src.indexOf("\n  coverage:", start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    const job = src.slice(start, end);
+    expect(job).toContain("node scripts/html-budget.mjs --url=");
+    expect(job).toContain("--max-kb=4096");
   });
 
   it("删掉 test-postgres 后必须变红（守卫不是空跑）", () => {
@@ -73,8 +91,8 @@ describe("CI 合并门禁", () => {
     tmpDirs.push(dir);
     const src = readFileSync(CI_FILE, "utf8");
     const broken = src.replace(
-      "needs: [test-sqlite, test-postgres, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage]",
-      "needs: [test-sqlite, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage]",
+      "needs: [test-sqlite, test-postgres, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke]",
+      "needs: [test-sqlite, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke]",
     );
     expect(broken).not.toBe(src);
     const target = join(dir, "ci.yml");

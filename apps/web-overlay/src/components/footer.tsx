@@ -1,7 +1,9 @@
 'use client'
 
 import Link from 'next/link'
+import React from 'react'
 import { useSiteViewModel } from '@/components/site-view-context'
+import { ELDER_MODE_LABEL, loadElderMode, setElderMode } from '@/lib/elder-mode'
 import { HOMEPAGE_CLAIM_XP } from '@/lib/growth-constants'
 import type { SiteConfig } from '@/types/site'
 
@@ -21,6 +23,20 @@ export function Footer({ siteInfo }: FooterProps) {
   const title = site?.brand || siteInfo?.basic?.title || '山羊胡'
   const footerText = site?.footerText
   const icp = site?.icp
+  // 2026-11-29 N2 页脚长辈模式文字入口：与 ElderModeToggle 同款接线
+  //（首帧读 localStorage + 订阅 navhub:elder-mode-changed 跨入口同步），
+  //开启态只变样式 + aria-pressed，文字固定「长辈模式」不改。
+  const [elderOn, setElderOn] = React.useState(false)
+
+  React.useEffect(() => {
+    setElderOn(loadElderMode(window.localStorage))
+    const sync = (event: Event) => {
+      const detail = (event as CustomEvent<{ on?: boolean }>).detail
+      if (typeof detail?.on === 'boolean') setElderOn(detail.on)
+    }
+    window.addEventListener('navhub:elder-mode-changed', sync)
+    return () => window.removeEventListener('navhub:elder-mode-changed', sync)
+  }, [])
 
   /*
    * 2026-11-22 底部安全区按浮坞实测高度抬到 6-7rem。
@@ -68,6 +84,7 @@ export function Footer({ siteInfo }: FooterProps) {
             <li><Link href="/videos" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">视频资源墙</Link></li>
             <li><Link href="/submit" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">网站投稿</Link></li>
             <li><Link href="/import" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">导入书签</Link></li>
+            <li><button type="button" aria-pressed={elderOn} aria-label={elderOn ? ELDER_MODE_LABEL.on : ELDER_MODE_LABEL.off} title={elderOn ? ELDER_MODE_LABEL.on : `${ELDER_MODE_LABEL.off}：${ELDER_MODE_LABEL.hint}`} onClick={() => setElderOn(setElderMode(!elderOn, window.localStorage))} className={`inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground ${elderOn ? 'font-medium text-primary' : ''}`}>{ELDER_MODE_LABEL.off}</button></li>
           </ul>
         </nav>
         {/* 2026-11-21 修右侧悬浮挂件遮挡版权：

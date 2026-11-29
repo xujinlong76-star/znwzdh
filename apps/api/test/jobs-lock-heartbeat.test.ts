@@ -11,6 +11,10 @@
  * 这里把「长任务」压缩到毫秒级：往 completeJob 里注入一段等待（等价于任务体很久），
  * 观察锁行的 created_at 是否在任务**进行中**被持续刷新。去掉 setInterval 心跳后
  * created_at 只会停在抢锁那一刻，本文件必红。
+ *
+ * 锁行位置（379782c 起）：SQLite 租约在主库之外的 sidecar 表 job_runner_lease
+ * （`<库>.job-runner-lease.db`），不再是 idempotency 表的 `lock:job-runner` 行；
+ * 观测一律走 `repo.getJobRunnerLease()`，不要直接读 idempotency。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -20,17 +24,11 @@ import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
 import { JobRunner } from "../src/jobs.ts";
 
-const LOCK_KEY = "lock:job-runner";
-
 let dir: string;
 let ctx: AppContext;
 
 function lockRow(): { holder: string; createdAt: number } | null {
-  const row = ctx.db.sqlite!
-    .prepare("SELECT response, created_at FROM idempotency WHERE key = ?")
-    .get(LOCK_KEY) as { response: string; created_at: number | string } | undefined;
-  if (!row) return null;
-  return { holder: row.response, createdAt: Number(row.created_at) };
+  return ctx.repo.getJobRunnerLease();
 }
 
 beforeAll(async () => {
@@ -93,10 +91,8 @@ describe("JobRunner 单实例锁心跳", () => {
    * 不能把新持有者顶掉（否则两边 forever 互抢）。
    */
   it("锁被别的实例接管后，旧持有者的心跳不会顶掉新持有者", async () => {
-    ctx.db.sqlite!.prepare("DELETE FROM idempotency WHERE key = ?").run(LOCK_KEY);
-    ctx.db.sqlite!
-      .prepare("INSERT INTO idempotency (key, response, created_at) VALUES (?,?,?)")
-      .run(LOCK_KEY, "pid-new", Date.now());
+    // 新持有者先在 sidecar 里抢到租约（旧实现写 idempotency 行，新实现不再读它）。
+    expect(await ctx.repo.acquireJobRunnerLease("pid-new", 120_000)).toBe(true);
 
     const stale = new JobRunner(ctx, { holder: "pid-old", lockHeartbeatMs: 40 });
     (stale as unknown as { lockHeld: boolean }).lockHeld = true;
@@ -104,7 +100,7 @@ describe("JobRunner 单实例锁心跳", () => {
       await (stale as unknown as { renewLock: () => Promise<void> }).renewLock();
       expect(lockRow()!.holder).toBe("pid-new");
     } finally {
-      ctx.db.sqlite!.prepare("DELETE FROM idempotency WHERE key = ?").run(LOCK_KEY);
+      await ctx.repo.releaseJobRunnerLease("pid-new");
     }
   });
 });

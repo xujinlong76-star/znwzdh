@@ -378,10 +378,11 @@ describe("单实例锁与防重入", () => {
     expect((await runner.tick()).processed).toBe(1);
   });
 
-  it("锁行在 idempotency 表且带持有者（可观测）", async () => {
-    const row = ctx.db.sqlite!.prepare("SELECT key, response FROM idempotency WHERE key = ?").get("lock:job-runner") as { response?: string } | undefined;
-    // tick 结束后锁已释放（DELETE），所以这里应该没有行——验证释放语义
-    expect(row).toBeUndefined();
+  it("锁行在 sidecar 租约表且带持有者（可观测），释放后无行", async () => {
+    // 379782c 起 SQLite 租约在 sidecar 表 job_runner_lease，不再是 idempotency
+    // 表的 `lock:job-runner` 行；tick 结束后锁已释放（DELETE），所以这里应该
+    // 没有租约——验证释放语义（直接读 idempotency 会恒为无行、断言空转）。
+    expect(ctx.repo.getJobRunnerLease()).toBeNull();
   });
 });
 

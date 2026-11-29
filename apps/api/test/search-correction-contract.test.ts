@@ -8,6 +8,8 @@
  * 3. correction 不进缓存键污染：nocorrect 在 query 串里天然分键，
  *    两次请求（带 / 不带 nocorrect）不串味；
  * 4. 事件按原查询记（热榜不被纠正词污染）：events.search 的 query 是 zhihhu。
+ * 5. 真实品牌不被静默改写（2026-11-29 进化轮）：GET /api/search?q=飞猪
+ *    零结果、无 correction、有 didYouMean「飞书」——中文错别字只建议不自动跑。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -44,6 +46,7 @@ beforeAll(async () => {
   const cat = await ctx.repo.createCategory({ title: "纠正契约" });
   await ctx.repo.createSite({ url: "https://www.zhihu.com/", title: "知乎", categoryId: cat.id, description: "中文问答社区" });
   await ctx.repo.createSite({ url: "https://github.com/", title: "GitHub", categoryId: cat.id, description: "代码托管" });
+  await ctx.repo.createSite({ url: "https://www.feishu.cn/", title: "飞书", categoryId: cat.id, description: "高效协作办公平台" });
 });
 
 afterAll(async () => {
@@ -80,6 +83,19 @@ describe("GET /api/search 自动纠正契约", () => {
       expect(body.correction).toEqual({ original: "zhihhu", corrected: "知乎", reason: "pinyin-typo" });
       expect(body.hits.map((h: { site: { title: string } | null }) => h.site?.title)).toContain("知乎");
     }
+  });
+
+  it("真实品牌 飞猪 不被静默改写为飞书：零结果、无 correction、有 didYouMean", async () => {
+    // 回归用例（2026-11-29 线上实测）：搜「飞猪」曾自动纠正为「飞书」，
+    // 15 条结果全是飞书相关、零命中页的投稿/待找/AI 找站出口全被藏起。
+    const res = await app.inject({ method: "GET", url: "/api/search?q=飞猪" });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    const parsed = SearchResponse.safeParse(body);
+    expect(parsed.success, parsed.success ? "" : JSON.stringify(parsed.error.issues)).toBe(true);
+    expect(body.hits).toHaveLength(0);
+    expect(body.correction).toBeUndefined();
+    expect(body.didYouMean).toBe("飞书");
   });
 
   it("nocorrect 分键：带参 / 不带参两次请求不串味", async () => {

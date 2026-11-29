@@ -733,7 +733,14 @@ export class SearchEngine {
           }),
         }));
         const resolved = resolveQueryCorrection(effectiveQuery, keys);
-        if (resolved) {
+        // 中文错别字（chinese-typo）不自动改写，只建议（2026-11-29 进化轮）：
+        // 2–4 字中文查询极易是真实词/品牌——「飞猪」→「飞书」距离 1，
+        // 却把阿里旅行平台改写成另一个真实品牌，还藏起零命中页的投稿/
+        // 待找/AI 找站出口；距离分不出「错别字」与「真实词」，歧义守卫
+        // 也拦不住（近邻标题更长时被长度桶剪掉）。跳过自动重跑后，
+        // correction 保持 unset，下面的 didYouMean 会给出同名建议，
+        // 真错别字一键可恢复。拉丁拼写/pinyin-typo 与别名不受影响。
+        if (resolved && resolved.reason !== "chinese-typo") {
           correction = { original: raw, corrected: resolved.corrected, reason: resolved.reason };
           // 用纠正后查询再跑一次（复用本次 filterCache；fallback 按第二次结果重算）
           const correctedExpanded = await this.expandQueryTerms(resolved.corrected);

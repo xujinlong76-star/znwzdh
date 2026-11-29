@@ -13,6 +13,9 @@
  * 5. 歧义时无 correction、有 didYouMean；
  * 6. 5000 站真实形态词典扫描：墙钟 < 10ms 且进 DP 的键数 ≤ 3000（性能断言；
  *    LIMIT 5000 截断本身是 pre-existing 已知限制，见 search.ts 注释，不在本轮修）。
+ * 7. 中文错别字（chinese-typo）不自动改写，只建议（2026-11-29 进化轮：
+ *    「飞猪」→「飞书」把真实品牌改写成另一个真实品牌，还藏起零命中页
+ *    的投稿/待找/AI 找站出口；真错别字由 didYouMean 一键恢复）。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDb, type Db } from "../src/driver.ts";
@@ -35,6 +38,7 @@ beforeAll(async () => {
     ["github", "GitHub", "https://github.com/"],
     ["jianli", "简历", "https://jianli.example.com/"],
     ["githab", "Githab", "https://githab.example.com/"],
+    ["feishu", "飞书", "https://www.feishu.cn/"],
   ];
   for (const [key, title, url] of seeds) {
     const site = await repo.createSite({ url, title, categoryId: cat.id, description: "纠正测试站点" });
@@ -69,12 +73,21 @@ describe("search() 自动纠正", () => {
     expect(result.didYouMean).toBe("哔哩哔哩");
   });
 
-  it("中文错别字 简厉 → 简历", async () => {
+  it("中文错别字 简厉 → 简历：不自动改写，只建议（2026-11-29 进化轮）", async () => {
     const result = await engine.search({ q: "简厉", limit: 10, disablePersonal: true });
-    expect(await hitTitles(result)).toContain("简历");
-    expect(result.correction).toMatchObject({ original: "简厉", corrected: "简历", reason: "chinese-typo" });
-    // 同上：纠正执行的同时 didYouMean 仍保留为原查询的建议。
+    // 中文错别字不自动跑：零结果 + 无 correction，didYouMean 给一键恢复。
+    expect(result.hits).toHaveLength(0);
+    expect(result.correction).toBeUndefined();
     expect(result.didYouMean).toBe("简历");
+  });
+
+  it("真实品牌 飞猪 不被静默改写为飞书：零结果 + 建议-only", async () => {
+    // 回归用例（2026-11-29 线上实测）：搜「飞猪」曾自动纠正为「飞书」，
+    // 15 条结果全是飞书相关、零命中页的投稿/待找/AI 找站出口全被藏起。
+    const result = await engine.search({ q: "飞猪", limit: 10, disablePersonal: true });
+    expect(result.hits).toHaveLength(0);
+    expect(result.correction).toBeUndefined();
+    expect(result.didYouMean).toBe("飞书");
   });
 
   it("别名 b站 → 哔哩哔哩（gh 本已能经拼音前缀命中，走不到纠正，故用 b站作引擎级用例）", async () => {

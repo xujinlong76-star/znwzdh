@@ -51,6 +51,12 @@ describe("typeToSearchInitialQuery：可打印首字才挂载", () => {
     expect(typeToSearchInitialQuery({ key: "k", ctrlKey: true })).toBeNull();
     expect(typeToSearchInitialQuery({ key: "K", metaKey: true })).toBeNull();
     expect(typeToSearchInitialQuery({ key: "a", altKey: true })).toBeNull();
+    expect(typeToSearchInitialQuery({ key: "@", ctrlKey: true, metaKey: true })).toBeNull();
+  });
+
+  it("AltGr（Ctrl+Alt 同真）打出的可打印字符允许直输：它是输字符不是快捷键", () => {
+    expect(typeToSearchInitialQuery({ key: "@", ctrlKey: true, altKey: true })).toBe("@");
+    expect(typeToSearchInitialQuery({ key: "€", ctrlKey: true, altKey: true })).toBe("€");
   });
 
   it("功能键返回 null：按钮原生行为已覆盖，不抢", () => {

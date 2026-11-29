@@ -241,7 +241,7 @@ export function healthDotClass(state: SiteHealthState | null | undefined): strin
 }
 
 /**
- * 状态胶囊底色/文字/边框（详情页等带底色的展示位）。文字档全部走已实测对比度的
+ * 状态胶囊底色/文字/边框（详情页等带底色的展示位）。文字档全部走公式计算对比度的
  * Token（success-foreground 5.48/10.35、pinned-foreground 5.02/11.92、
  * destructive-text 6.41/7.07），不再用 emerald-700 之类的 raw palette 类。
  * 错误档底色走 /15（不是 /10）：a11y-token-contrast 的危险文字配方要求

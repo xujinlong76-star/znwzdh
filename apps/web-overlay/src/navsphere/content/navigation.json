@@ -5431,7 +5431,7 @@
         {
           "id": "reg-store-building",
           "title": "独立站建站",
-          "description": "独立站建站平台与品牌官网搭建工具",
+          "description": "独立站建站与品牌官网搭建工具",
           "parentId": "reg-consumer-life",
           "enabled": true,
           "items": [

@@ -10,7 +10,7 @@ import { USER_DATA_DOMAINS, isRegisteredUserTable } from "../src/data-inventory.
  * 的 sqlite_master：任何带用户归属列、却既没登记也没豁免的表，测试直接红。
  * 它不替代行为测试，但能保证「新增用户表」不会静默逃出数据主权范围。
  */
-const OWNER_COLUMNS = ["user_id", "identity", "owner_identity", "alias", "canonical", "source", "target"];
+const OWNER_COLUMNS = ["user_id", "identity", "owner_identity", "owner_key", "alias", "canonical", "source", "target"];
 
 /** FTS5 / vec0 的影子表与内部表不是业务实体，不参与归属检查 */
 function isInternalTable(name: string): boolean {

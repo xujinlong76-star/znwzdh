@@ -1,0 +1,1478 @@
+{
+  "version": "v1.0-2026-11-29",
+  "spec_version": "scoring-v1.0-2026-11-29",
+  "changelog": [
+    {
+      "version": "v1.0-2026-11-29",
+      "date": "2026-11-29",
+      "author": "w5-1722 design / w5-review second review / w2-1822 errata verify / w3-1822 scope / w4-1822 scoring / 1822 round landing",
+      "changes": [
+        "40 条查询定稿（Q01–Q32 常规 + B01–B08 边界）",
+        "A 组 13 项勘误全部落盘（W2 独立验证 17/17 属实）：Q01/Q04 扩至免费短剧 8 站、Q09 补至 5 站、Q31 补至 6 站、Q26 扩至 9 站、Q07 补 Murf AI/WellSaid、Q05 即梦AI 2→1 并补 Descript、Q06 Photopea 2→1、Q08 扩至 14 站、Q11 删华图教育、Q14 华图教育 2→1、Q15 腾讯文档 1→2 / WPS 灵犀 2→1、Q22 删中国政府网、Q12/Q13 人群改为大学生",
+        "B 组扩表落盘：Q16/Q17/Q23/Q24/Q25/Q27/Q29/Q30/Q32 扩至小类全集或图标/评分向全集",
+        "Q02/Q03 改为 18 站集合引用（短剧观看类），Recall/nDCG 排除出均值，只记 Hit@5",
+        "intent 改为八类主意图（找工具/找考试信息/找娱乐/找办公效率/找学习资源/找生活服务/找电商/找问答），边界类型另立 boundary 字段；B 类按主意图计入八类，同时单列 8 条（双计）",
+        "§3.4 数字修正：找娱乐 8→9、找学习资源 5→4、找生活服务 4→5（八类合计 40）",
+        "打分口径 scoring-v1.0-2026-11-29：nDCG 人工回填 + IDCG 并集重算封顶 1.0、broken 压缩重排、主口径 :3000 页面、B07 排除出五项主指标、阈值定值规则与 top-1 否决冻结",
+        "已知现状：B02 在当前 HEAD 上预期失败（“飞猪”仍自动纠为“飞书”），属回归锚点，待错别字分支合入后复测"
+      ]
+    }
+  ],
+  "registry": {
+    "file": "apps/web-overlay/src/navsphere/content/navigation.json",
+    "head": "35e42fb1",
+    "site_count": 392,
+    "verified_date": "2026-11-29",
+    "verified_by": "w5-1722 + w5-review 双人核对 + w2-1822 脚本复核"
+  },
+  "scoring": {
+    "k": 5,
+    "k_aux": 10,
+    "gain_function": "linear: rel / log2(i+1), rel in {0,1,2}",
+    "idcg_rule": "union(expected, adjudicated_relevant) sorted desc, truncated to 5",
+    "ndcg_cap": 1.0,
+    "broken_rule": "compress_after_removing_broken",
+    "main_basis": "page_3000_main_list",
+    "provisional_basis_allowed": "api_minus_broken, must be marked and re-run on page",
+    "strict_irrelevant_denominator": "total scored top-5 items across included queries (185 when full)",
+    "threshold_rule": "lowest strict-irrelevant@5 among tiers with Hit@5 and Recall@5 drop <= 5pp absolute; tie <0.5pp -> lowest tier; none -> no decision",
+    "veto_rule": "top1-single-answer: B03/B04/B05/B06 unique expected not at rank 1 vetoes the tier",
+    "regression_gate": "any metric worse than baseline by >5pp -> rollback"
+  },
+  "annotators": [
+    {
+      "role": "first",
+      "id": "w5-1722",
+      "date": "2026-11-29"
+    },
+    {
+      "role": "second",
+      "id": "w5-review",
+      "date": "2026-11-29",
+      "scope": "B01-B08 full double review + >=10 Q-class sample"
+    }
+  ],
+  "errata": [],
+  "queries": [
+    {
+      "id": "Q01",
+      "query": "免费看短剧",
+      "persona": "短剧观众",
+      "intent": "找娱乐",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "红果短剧",
+          "relevance": 2
+        },
+        {
+          "title": "DramaWave",
+          "relevance": 2
+        },
+        {
+          "title": "ShortMax",
+          "relevance": 2
+        },
+        {
+          "title": "GoodShort",
+          "relevance": 2
+        },
+        {
+          "title": "NetShort",
+          "relevance": 2
+        },
+        {
+          "title": "FlexTV",
+          "relevance": 2
+        },
+        {
+          "title": "MoboReels",
+          "relevance": 2
+        },
+        {
+          "title": "Melolo",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "A 组勘误 Q01：扩至免费短剧小类 8 站全集，均 (2)；原表只列 3 站。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q02",
+      "query": "霸总短剧在哪看",
+      "persona": "短剧观众",
+      "intent": "找娱乐",
+      "boundary": null,
+      "expected": [],
+      "expected_set": {
+        "kind": "any_of",
+        "relevance": 2,
+        "titles": [
+          "红果短剧",
+          "DramaWave",
+          "ShortMax",
+          "GoodShort",
+          "NetShort",
+          "FlexTV",
+          "MoboReels",
+          "Melolo",
+          "抖音",
+          "快手",
+          "爱奇艺",
+          "腾讯视频",
+          "优酷",
+          "芒果TV",
+          "咪咕视频·短剧",
+          "央视频",
+          "ReelShort",
+          "DramaBox"
+        ],
+        "note": "短剧观看类集合引用：免费短剧 8 站 + 平台短剧 10 站（创作者分发 4 站排除）。题材/更新频率无 registry 字段，不逐站扩表；命中任一站即强相关。"
+      },
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": true,
+      "recall_exclusion_reason": "题材无 registry 字段，集合口径分母无定义；降为定性观察项",
+      "notes": "A 组勘误 Q02：全文“霸总”零命中，registry 无题材字段；改为集合口径，命中 18 站任一站即强相关。Recall/nDCG 排除出均值（W4 决议），只记 Hit@5 与定性备注。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q03",
+      "query": "短剧追更每天更新",
+      "persona": "短剧观众",
+      "intent": "找娱乐",
+      "boundary": null,
+      "expected": [],
+      "expected_set": {
+        "kind": "any_of",
+        "relevance": 2,
+        "titles": [
+          "红果短剧",
+          "DramaWave",
+          "ShortMax",
+          "GoodShort",
+          "NetShort",
+          "FlexTV",
+          "MoboReels",
+          "Melolo",
+          "抖音",
+          "快手",
+          "爱奇艺",
+          "腾讯视频",
+          "优酷",
+          "芒果TV",
+          "咪咕视频·短剧",
+          "央视频",
+          "ReelShort",
+          "DramaBox"
+        ],
+        "note": "短剧观看类集合引用：免费短剧 8 站 + 平台短剧 10 站（创作者分发 4 站排除）。题材/更新频率无 registry 字段，不逐站扩表；命中任一站即强相关。"
+      },
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": true,
+      "recall_exclusion_reason": "更新频率无 registry 字段，集合口径分母无定义；降为定性观察项",
+      "notes": "A 组勘误 Q03：全文“追更”零命中，“更新”在短剧类仅命中优酷；与 Q02 同处理（集合口径）。DramaBox 仅作短剧站代表，与更新频率无关。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q04",
+      "query": "不用充会员的短剧",
+      "persona": "短剧观众",
+      "intent": "找娱乐",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "红果短剧",
+          "relevance": 2
+        },
+        {
+          "title": "DramaWave",
+          "relevance": 2
+        },
+        {
+          "title": "ShortMax",
+          "relevance": 2
+        },
+        {
+          "title": "GoodShort",
+          "relevance": 2
+        },
+        {
+          "title": "NetShort",
+          "relevance": 2
+        },
+        {
+          "title": "FlexTV",
+          "relevance": 2
+        },
+        {
+          "title": "MoboReels",
+          "relevance": 2
+        },
+        {
+          "title": "Melolo",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "A 组勘误 Q04：扩至免费短剧小类 8 站全集，均 (2)；NetShort 描述“主打无广告”与“不用充会员”高度相关。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q05",
+      "query": "剪视频用什么软件",
+      "persona": "创作者",
+      "intent": "找工具",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "剪映专业版",
+          "relevance": 2
+        },
+        {
+          "title": "OpusClip",
+          "relevance": 2
+        },
+        {
+          "title": "Descript",
+          "relevance": 2
+        },
+        {
+          "title": "即梦AI",
+          "relevance": 1
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "A 组勘误 Q05：即梦AI 2→1（描述为“AI 生图与生视频”，生成而非剪辑）；补 Descript(2)（“AI 音视频编辑器，改转录文字即可剪辑音视频”）；精确 tag“视频剪辑”仅剪映专业版一家。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q06",
+      "query": "免费抠图去背景",
+      "persona": "创作者",
+      "intent": "找工具",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "Remove.bg",
+          "relevance": 2
+        },
+        {
+          "title": "Photopea",
+          "relevance": 1
+        },
+        {
+          "title": "Canva",
+          "relevance": 1
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "A 组勘误 Q06：Photopea 2→1（“免费在线修图工具”，修图≠抠图去背景）；全文“抠图”仅命中 Remove.bg 一家，强相关仅 1 站。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q07",
+      "query": "AI配音",
+      "persona": "创作者",
+      "intent": "找工具",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "魔音工坊",
+          "relevance": 2
+        },
+        {
+          "title": "ElevenLabs",
+          "relevance": 2
+        },
+        {
+          "title": "Murf AI",
+          "relevance": 2
+        },
+        {
+          "title": "WellSaid",
+          "relevance": 2
+        },
+        {
+          "title": "讯飞开放平台",
+          "relevance": 1
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "A 组勘误 Q07：补 Murf AI(2)（“AI 配音平台，为视频、播客与演示生成专业旁白”）、WellSaid(2)；讯飞开放平台 (1) 保留（平台/API 形态，非创作者配音产品）。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q08",
+      "query": "写短视频文案的AI",
+      "persona": "创作者",
+      "intent": "找工具",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "ChatGPT",
+          "relevance": 2
+        },
+        {
+          "title": "DeepSeek",
+          "relevance": 2
+        },
+        {
+          "title": "Claude",
+          "relevance": 2
+        },
+        {
+          "title": "Kimi",
+          "relevance": 2
+        },
+        {
+          "title": "通义千问",
+          "relevance": 2
+        },
+        {
+          "title": "豆包",
+          "relevance": 2
+        },
+        {
+          "title": "文心一言",
+          "relevance": 2
+        },
+        {
+          "title": "智谱清言",
+          "relevance": 2
+        },
+        {
+          "title": "讯飞星火",
+          "relevance": 2
+        },
+        {
+          "title": "Gemini",
+          "relevance": 2
+        },
+        {
+          "title": "秘塔写作猫",
+          "relevance": 2
+        },
+        {
+          "title": "Jasper",
+          "relevance": 2
+        },
+        {
+          "title": "Copy.ai",
+          "relevance": 2
+        },
+        {
+          "title": "Writesonic",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "A 组勘误 Q08：对话助手小类 10 站描述均无写作/文案字样，选择无区分依据，扩为对话助手 10 站 + AI 写作办公营销/内容生成向 3 站（Jasper、Copy.ai、Writesonic）+ 秘塔写作猫，共 14 站均 (2)。(1) 级手册参考：Grammarly、Sudowrite、Wordtune、千问办公、WPS 灵犀、豆包工作。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q09",
+      "query": "AI生成短剧",
+      "persona": "创作者",
+      "intent": "找工具",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "有戏AI",
+          "relevance": 2
+        },
+        {
+          "title": "小云雀AI",
+          "relevance": 2
+        },
+        {
+          "title": "Topview",
+          "relevance": 2
+        },
+        {
+          "title": "SkyReels",
+          "relevance": 2
+        },
+        {
+          "title": "讯飞绘镜",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "A 组勘误 Q09：补 小云雀AI(2)、Topview(2)，即 AI 短剧与漫剧创作小类 5 站全集。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q10",
+      "query": "国考报名入口",
+      "persona": "学生考公",
+      "intent": "找考试信息",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "国家公务员局",
+          "relevance": 2
+        },
+        {
+          "title": "2027年国家公务员考试专题",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "无勘误。国家公务员局描述含“考务入口与 2027 年度招考专题入口”；2027 专题描述含“招考公告、报名入口、笔试安排与成绩查询”。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q11",
+      "query": "公务员考试时间",
+      "persona": "学生考公",
+      "intent": "找考试信息",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "国家公务员局",
+          "relevance": 2
+        },
+        {
+          "title": "2027年国家公务员考试专题",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "A 组勘误 Q11：删 华图教育(1)——粉笔/中公/华图/中国教育考试网四站描述均无考试时间依据，单列华图无依据；只留官方 2 站。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q12",
+      "query": "四六级查成绩",
+      "persona": "大学生",
+      "intent": "找考试信息",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "四六级成绩查询",
+          "relevance": 2
+        },
+        {
+          "title": "全国大学英语四、六级考试官网",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "A 组勘误 Q12：人群 学生考公→大学生（四六级查成绩非考公场景）。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q13",
+      "query": "考研报名",
+      "persona": "大学生",
+      "intent": "找考试信息",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "研招网",
+          "relevance": 2
+        },
+        {
+          "title": "考研网上报名",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "A 组勘误 Q13：人群 学生考公→大学生（考研报名非考公场景）。近重复注记：研招网与考研网上报名同域同功能，返回父站即在 Q13 拿 1/2，Recall 易虚高，切片分析时合并解读。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q14",
+      "query": "行测刷题",
+      "persona": "学生考公",
+      "intent": "找考试信息",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "粉笔",
+          "relevance": 2
+        },
+        {
+          "title": "中公教育",
+          "relevance": 2
+        },
+        {
+          "title": "华图教育",
+          "relevance": 1
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "A 组勘误 Q14：华图教育 2→1（描述无“题库/行测”二字；全文“行测”仅命中中公教育，“题库”在考试备考小类内仅命中粉笔、中公教育）。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q15",
+      "query": "免费做PPT",
+      "persona": "办公",
+      "intent": "找办公效率",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "腾讯文档",
+          "relevance": 2
+        },
+        {
+          "title": "WPS 灵犀",
+          "relevance": 1
+        },
+        {
+          "title": "金山文档",
+          "relevance": 1
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "A 组勘误 Q15（取 W2 方案 a，不改查询原文）：全文“PPT”零命中，WPS 灵犀描述仅“WPS 旗下的 AI 办公助手”；腾讯文档描述含“幻灯片”，依据反而更强，故腾讯文档 1→2、WPS 灵犀 2→1；金山文档 (1) 保留。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q16",
+      "query": "在线协作文档",
+      "persona": "办公",
+      "intent": "找办公效率",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "腾讯文档",
+          "relevance": 2
+        },
+        {
+          "title": "石墨文档",
+          "relevance": 2
+        },
+        {
+          "title": "飞书",
+          "relevance": 2
+        },
+        {
+          "title": "金山文档",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "B 组勘误 Q16：补 金山文档(2)（描述与腾讯/石墨协作定位相同，tags 逐字相同）。Notion(1) 为手册参考（“All-in-one 协作空间”），不进分母。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q17",
+      "query": "思维导图",
+      "persona": "办公",
+      "intent": "找办公效率",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "XMind",
+          "relevance": 2
+        },
+        {
+          "title": "ProcessOn",
+          "relevance": 2
+        },
+        {
+          "title": "GitMind",
+          "relevance": 2
+        },
+        {
+          "title": "MindManager",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "B 组勘误 Q17：补 MindManager(2)（“企业级思维导图与目标管理工具”）。Boardmix(1) 为手册参考（白板向为主，描述含“在线协作白板与思维导图”），不进分母。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q18",
+      "query": "记笔记同步",
+      "persona": "办公",
+      "intent": "找办公效率",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "Notion",
+          "relevance": 2
+        },
+        {
+          "title": "语雀",
+          "relevance": 2
+        },
+        {
+          "title": "思源笔记",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "无勘误。全文“同步”零命中；按评分员手册通用规则，相关性按站点实际功能判定，含站外公认功能（Notion/语雀/思源笔记的多端同步），不以 registry 描述未写明为准。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q19",
+      "query": "明天天气冷不冷",
+      "persona": "年长用户",
+      "intent": "找生活服务",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "中国天气网",
+          "relevance": 2
+        },
+        {
+          "title": "中央气象台",
+          "relevance": 2
+        },
+        {
+          "title": "彩云天气",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "B 组勘误 Q19：Windy(1) 为手册参考（“可看风、降雨与温度分层预报”，能答但属专业可视化，非大众天气查询首选），不进分母；2 级仍为 3 站。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q20",
+      "query": "火车票怎么买",
+      "persona": "年长用户",
+      "intent": "找生活服务",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "铁路 12306",
+          "relevance": 2
+        },
+        {
+          "title": "携程旅行",
+          "relevance": 1
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "无勘误。铁路 12306(2)（官方购票平台）；携程旅行 (1)（沾边但不是买火车票首选）。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q21",
+      "query": "医保报销查询",
+      "persona": "年长用户",
+      "intent": "找生活服务",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "国家医保局",
+          "relevance": 2
+        },
+        {
+          "title": "12333 人社服务",
+          "relevance": 1
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "无勘误。国家医保局为全集唯一医保站；12333(1) 保留（医保报销部分可经人社平台办理）。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q22",
+      "query": "养老金怎么查",
+      "persona": "年长用户",
+      "intent": "找生活服务",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "12333 人社服务",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "A 组勘误 Q22：删 中国政府网(1)（描述仅“政务信息权威发布平台”，无查询功能）；全文“养老”零命中，实际可查仅 12333 一站。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q23",
+      "query": "免费公开课",
+      "persona": "学生/自学者",
+      "intent": "找学习资源",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "中国大学MOOC",
+          "relevance": 2
+        },
+        {
+          "title": "Khan Academy",
+          "relevance": 2
+        },
+        {
+          "title": "Coursera",
+          "relevance": 2
+        },
+        {
+          "title": "edX",
+          "relevance": 2
+        },
+        {
+          "title": "慕课网",
+          "relevance": 2
+        },
+        {
+          "title": "网易云课堂",
+          "relevance": 2
+        },
+        {
+          "title": "学习强国",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "B 组勘误 Q23：补 edX(2)、慕课网(2)、网易云课堂(2)、学习强国(2)；在线课程小类中含“免费/免费额度”tag 的恰为这 7 站。Udemy、Skillshare、极客时间 (1) 为手册参考。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q24",
+      "query": "学编程入门",
+      "persona": "学生/自学者",
+      "intent": "找学习资源",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "菜鸟教程",
+          "relevance": 2
+        },
+        {
+          "title": "freeCodeCamp",
+          "relevance": 2
+        },
+        {
+          "title": "Codecademy",
+          "relevance": 2
+        },
+        {
+          "title": "W3Schools",
+          "relevance": 2
+        },
+        {
+          "title": "廖雪峰教程",
+          "relevance": 2
+        },
+        {
+          "title": "The Odin Project",
+          "relevance": 2
+        },
+        {
+          "title": "Exercism",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "B 组勘误 Q24：补 W3Schools(2)、廖雪峰教程(2)、The Odin Project(2)、Exercism(2)，即编程学习小类 7 站全集。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q25",
+      "query": "查论文",
+      "persona": "学生/研究者",
+      "intent": "找学习资源",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "中国知网",
+          "relevance": 2
+        },
+        {
+          "title": "万方数据",
+          "relevance": 2
+        },
+        {
+          "title": "arXiv",
+          "relevance": 2
+        },
+        {
+          "title": "Semantic Scholar",
+          "relevance": 2
+        },
+        {
+          "title": "读秀",
+          "relevance": 2
+        },
+        {
+          "title": "Hugging Face Papers",
+          "relevance": 2
+        },
+        {
+          "title": "Web of Science",
+          "relevance": 2
+        },
+        {
+          "title": "Scopus",
+          "relevance": 2
+        },
+        {
+          "title": "国家哲学社会科学文献中心",
+          "relevance": 2
+        },
+        {
+          "title": "IEEE Xplore",
+          "relevance": 2
+        },
+        {
+          "title": "JSTOR",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "B 组勘误 Q25：补 Semantic Scholar(2)、读秀(2)、Hugging Face Papers(2)、Web of Science(2)、Scopus(2)、国家哲学社会科学文献中心(2)、IEEE Xplore(2)、JSTOR(2)，即文献检索小类 11 站全集。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q26",
+      "query": "写代码的AI",
+      "persona": "开发者",
+      "intent": "找工具",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "Cursor",
+          "relevance": 2
+        },
+        {
+          "title": "GitHub Copilot",
+          "relevance": 2
+        },
+        {
+          "title": "Tongyi Lingma",
+          "relevance": 2
+        },
+        {
+          "title": "Cline",
+          "relevance": 2
+        },
+        {
+          "title": "Trae",
+          "relevance": 2
+        },
+        {
+          "title": "CodeGeeX",
+          "relevance": 2
+        },
+        {
+          "title": "Baidu Comate",
+          "relevance": 2
+        },
+        {
+          "title": "Continue.dev",
+          "relevance": 2
+        },
+        {
+          "title": "Devin Desktop",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "A 组勘误 Q26：扩至 AI 编程助手小类 9 站全集，均 (2)。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q27",
+      "query": "算法刷题",
+      "persona": "开发者",
+      "intent": "找学习资源",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "力扣 LeetCode",
+          "relevance": 2
+        },
+        {
+          "title": "牛客网",
+          "relevance": 2
+        },
+        {
+          "title": "洛谷",
+          "relevance": 2
+        },
+        {
+          "title": "Codeforces",
+          "relevance": 2
+        },
+        {
+          "title": "AtCoder",
+          "relevance": 2
+        },
+        {
+          "title": "LintCode",
+          "relevance": 2
+        },
+        {
+          "title": "LeetCode国际版",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "B 组勘误 Q27：补 Codeforces(2)、AtCoder(2)、LintCode(2)、LeetCode国际版(2)，即算法面试小类 7 站全集。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q28",
+      "query": "查开源项目趋势",
+      "persona": "开发者",
+      "intent": "找工具",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "GitHub Trending",
+          "relevance": 2
+        },
+        {
+          "title": "GitHub",
+          "relevance": 1
+        },
+        {
+          "title": "Gitee 码云",
+          "relevance": 1
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "无勘误。GitHub Trending(2)；GitHub 本身无趋势页，(1) 不应升 2。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q29",
+      "query": "免费图标下载",
+      "persona": "设计师",
+      "intent": "找工具",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "Iconfont",
+          "relevance": 2
+        },
+        {
+          "title": "Flaticon",
+          "relevance": 2
+        },
+        {
+          "title": "Iconify",
+          "relevance": 2
+        },
+        {
+          "title": "Font Awesome",
+          "relevance": 2
+        },
+        {
+          "title": "Lucide",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "B 组勘误 Q29：补 Font Awesome(2)、Lucide(2)；图标与字体小类中图标向 5 站全集（字体向 3 站不列）。注：Flaticon 在 1622 轮被标 status=broken，预期站保留 (2)，评分时按 broken 排除规则处理。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q30",
+      "query": "配色方案",
+      "persona": "设计师",
+      "intent": "找工具",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "Coolors",
+          "relevance": 2
+        },
+        {
+          "title": "Adobe Color",
+          "relevance": 2
+        },
+        {
+          "title": "Color Hunt",
+          "relevance": 2
+        },
+        {
+          "title": "Paletton",
+          "relevance": 2
+        },
+        {
+          "title": "Khroma",
+          "relevance": 2
+        },
+        {
+          "title": "Colormind",
+          "relevance": 2
+        },
+        {
+          "title": "Happy Hues",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "B 组勘误 Q30：补 Paletton(2)、Khroma(2)、Colormind(2)、Happy Hues(2)，即配色与色板小类 7 站全集。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q31",
+      "query": "免费看小说",
+      "persona": "休闲读者",
+      "intent": "找娱乐",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "番茄小说",
+          "relevance": 2
+        },
+        {
+          "title": "起点中文网",
+          "relevance": 2
+        },
+        {
+          "title": "晋江文学城",
+          "relevance": 2
+        },
+        {
+          "title": "七猫中文网",
+          "relevance": 2
+        },
+        {
+          "title": "纵横中文网",
+          "relevance": 1
+        },
+        {
+          "title": "飞卢小说网",
+          "relevance": 1
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "A 组勘误 Q31：补 七猫中文网(2)（“免费小说平台，全本小说免费阅读”）、纵横中文网(1)、飞卢小说网(1)（后两者描述未明示免费看，仅 tags 为“免费额度”）；即网络小说小类 8 站扣 17K小说网、书旗小说（永久排除）后 6 站可用全集。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "Q32",
+      "query": "看电影评分",
+      "persona": "休闲读者",
+      "intent": "找娱乐",
+      "boundary": null,
+      "expected": [
+        {
+          "title": "豆瓣",
+          "relevance": 2
+        },
+        {
+          "title": "猫眼电影",
+          "relevance": 2
+        },
+        {
+          "title": "IMDb",
+          "relevance": 2
+        },
+        {
+          "title": "Rotten Tomatoes",
+          "relevance": 2
+        },
+        {
+          "title": "时光网",
+          "relevance": 2
+        },
+        {
+          "title": "Metacritic",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "B 组勘误 Q32：补 Rotten Tomatoes(2)、时光网(2)、Metacritic(2)；影视评分小类中评分向 6 站全集。Letterboxd(1) 为手册参考（社交/日志向，无评分表述），不进分母。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "B01",
+      "query": "抖因",
+      "persona": "短剧观众",
+      "intent": "找娱乐",
+      "boundary": "错别字",
+      "expected": [
+        {
+          "title": "抖音",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "应召回抖音（纠错/拼音/模糊匹配任一路径）；不可静默改写成无关站；若纠正则须明示原词。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "B02",
+      "query": "飞猪订酒店",
+      "persona": "出行",
+      "intent": "找工具",
+      "boundary": "未收录品牌",
+      "expected": [],
+      "expected_set": null,
+      "expect_zero_hit": true,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": true,
+      "exclusion_reason": "零命中预期：正确行为是零命中页（投稿/待找/AI 找站出口），任何返回都算失败",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "正确行为是零命中页；禁止静默纠正为“飞书”。已知现状：当前 HEAD 仍把“飞猪”自动纠为“飞书”（W6 实测 top-1 为飞书），B02 在 v1.0 基线中预期失败——这是回归锚点，不是 fixture 错误，待中文错别字分支（只建议不改写）合入后复测。",
+      "source": "w5-1522-reuse",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "B03",
+      "query": "b站",
+      "persona": "年轻用户",
+      "intent": "找娱乐",
+      "boundary": "字母简称",
+      "expected": [
+        {
+          "title": "哔哩哔哩",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "简称/别名召回；只 1 个预期站，考“唯一正确答案进 top-1”。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "B04",
+      "query": "小破站",
+      "persona": "年轻用户",
+      "intent": "找娱乐",
+      "boundary": "口语别称",
+      "expected": [
+        {
+          "title": "哔哩哔哩",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "同 B03，考口语别名；与 B03 配对，检验简称与别称是否都被覆盖。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "B05",
+      "query": "拼夕夕",
+      "persona": "消费",
+      "intent": "找电商",
+      "boundary": "口语谐音",
+      "expected": [
+        {
+          "title": "拼多多",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "口语谐音召回；不可纠正成无关品牌。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "B06",
+      "query": "知呼",
+      "persona": "通用",
+      "intent": "找问答",
+      "boundary": "错别字",
+      "expected": [
+        {
+          "title": "知乎",
+          "relevance": 2
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": false,
+      "exclusion_reason": "",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "错别字纠正场景；与 B01 配对（短词错别字各 1 条）。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "B07",
+      "query": "外卖",
+      "persona": "消费",
+      "intent": "找生活服务",
+      "boundary": "模糊大词",
+      "expected": [
+        {
+          "title": "大众点评",
+          "relevance": 1
+        }
+      ],
+      "expected_set": null,
+      "expect_zero_hit": false,
+      "weak_only_in_related": true,
+      "excluded_from_main_metrics": true,
+      "exclusion_reason": "弱相关只许进“相关推荐”分区，不应进主列表；排除出全部五项主指标，只用分区错误数考核",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "模糊查询：弱相关可进“相关推荐”分区，不应进主列表；也不应硬凑无关站填满一页。",
+      "source": "w5-1722-new",
+      "version": "v1.0-2026-11-29"
+    },
+    {
+      "id": "B08",
+      "query": "同程旅行订票",
+      "persona": "出行",
+      "intent": "找工具",
+      "boundary": "未收录品牌",
+      "expected": [],
+      "expected_set": null,
+      "expect_zero_hit": true,
+      "weak_only_in_related": false,
+      "excluded_from_main_metrics": true,
+      "exclusion_reason": "零命中预期：正确行为是零命中页，任何返回都算失败",
+      "recall_excluded": false,
+      "recall_exclusion_reason": "",
+      "notes": "同 B02；复用 1522 轮“同程零命中”结论作回归锚点；“您是不是想搜：同人？”类低质建议应判为失败；把“同程旅行订票”纠为飞卢小说网同样是错的（同程≠同人小说；飞卢不能订票）。",
+      "source": "w5-1522-reuse",
+      "version": "v1.0-2026-11-29"
+    }
+  ]
+}

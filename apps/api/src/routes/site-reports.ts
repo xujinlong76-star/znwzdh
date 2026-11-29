@@ -190,7 +190,7 @@ export const siteReportRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
         const site = await ctx.repo.getSite(row.site_id);
         items.push(toReport(row, site ? { title: site.title, url: site.url } : null));
       }
-      return { success: true, items, total: totalRows[0]?.n ?? 0, limit, offset };
+      return { ok: true, items, total: totalRows[0]?.n ?? 0, limit, offset };
     },
   );
 
@@ -229,7 +229,7 @@ export const siteReportRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
           diff: { reportId: id, from: row.status, to: body.data.status },
         });
       }
-      return { success: true, id, status: body.data.status };
+      return { ok: true, id, status: body.data.status };
     },
   );
 };

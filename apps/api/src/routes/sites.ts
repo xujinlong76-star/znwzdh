@@ -247,7 +247,7 @@ ${peerContext}
     const src = createHash("sha256").update(prompt).digest("hex").slice(0, 32);
     const cached = await ctx.repo.getSiteRadar(site.id, llm.provider.model, src);
     if (cached) {
-      return { success: true, radar: cached.radar, cached: true };
+      return { ok: true, radar: cached.radar, cached: true };
     }
 
     const quota = await reserveLlmQuota(ctx, identity, { source: llm.source });
@@ -282,7 +282,7 @@ ${peerContext}
         // 平替用同类真实站点；收费/门槛/优劣一律写「未知」，绝不编造
         // （旧版写死「基础免费+进阶订阅/功能全面」是拿假分析冒充真分析）。
         return {
-          success: true,
+          ok: true,
           radar: {
             summary: site.description || site.title,
             pricingType: "未知",
@@ -349,7 +349,7 @@ ${peerContext}
       }
 
       return {
-        success: true,
+        ok: true,
         radar: parsed,
         latencyMs: res.latencyMs,
         model: res.model,
@@ -359,7 +359,7 @@ ${peerContext}
       // 与解析失败分支同一口径：降级只给真实数据，收费/门槛/优劣写「未知」，
       // 不再写死「免登录可用/即开即用」这类无依据结论（与另一分支还互相矛盾）。
       return {
-        success: true,
+        ok: true,
         radar: {
           summary: site.description || site.title,
           pricingType: "未知",
@@ -886,7 +886,7 @@ ${peerContext}
     });
 
     reply.code(201);
-    return { success: true, created, duplicates, categoryDegraded: degraded, sites: createdSites };
+    return { ok: true, created, duplicates, categoryDegraded: degraded, sites: createdSites };
   });
 
   /**
@@ -1016,7 +1016,7 @@ ${bookmarkLines}
           .filter((r) => r.id);
 
         return {
-          success: true,
+          ok: true,
           results: normalized,
           model: res.model,
           latencyMs: res.latencyMs,

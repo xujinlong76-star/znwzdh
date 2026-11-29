@@ -209,7 +209,7 @@ export const pluginRoutesPart2: FastifyPluginAsync<{ ctx: AppContext }> = async 
       }
       const okCount = results.filter((r) => r.ok).length;
       return {
-        success: true,
+        ok: true,
         total: results.length,
         okCount,
         failedCount: results.length - okCount,

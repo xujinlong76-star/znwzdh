@@ -303,7 +303,7 @@ export const videoRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       const llm = await resolveLlm(ctx, identity);
       if (!llm.provider.apiKey) {
         return {
-          success: true,
+          ok: true,
           answer: mode === "summary"
             ? "已为您提取全片关键节点，点击下方时间戳可直接跳转播放："
             : `围绕「${question || "当前问题"}」为您定位到以下高相关讲解段落：`,
@@ -380,7 +380,7 @@ ${transcriptContext}
           : chunks.slice(0, 3).map((c) => ({ startSec: c.startSec, point: c.text.slice(0, 60) }));
 
         return {
-          success: true,
+          ok: true,
           answer: String(parsed?.answer || "以下是结合视频字幕为您提炼的核心解答：").trim(),
           keyPoints,
           model: res.model,
@@ -388,7 +388,7 @@ ${transcriptContext}
       } catch (err) {
         req.log.warn({ err: String(err) }, "视频 AI 伴学降级");
         return {
-          success: true,
+          ok: true,
           answer: "已根据字幕语义相似度为您定位关键讲解段落：",
           keyPoints: chunks.slice(0, 3).map((c) => ({
             startSec: c.startSec,

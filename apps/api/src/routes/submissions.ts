@@ -293,7 +293,7 @@ export const submissionRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       });
       if (!llm?.provider.apiKey) {
         return {
-          success: true,
+          ok: true,
           prefill: heuristicPrefill("系统启发式提取", `${scrapedTitle || fallbackHost} 官方网站与生产力工具。`),
           fallback: true,
         };
@@ -331,7 +331,7 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
         const quota = await reserveLlmQuota(ctx, identity, { source: llm.source });
         if (!quota.ok) {
           return {
-            success: true,
+            ok: true,
             prefill: heuristicPrefill("系统启发式提取", `${scrapedTitle || fallbackHost} 官方网站与生产力工具。`),
             fallback: true,
             aiSkipped: "quota" as const,
@@ -400,7 +400,7 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
         const iconPreview = scrapedIcon || `/api/hub/assets/icon?url=${encodeURIComponent(targetUrl)}`;
 
         return {
-          success: true,
+          ok: true,
           prefill: {
             title: String(parsed?.title || scrapedTitle || fallbackHost).trim().slice(0, 100),
             description: String(parsed?.description || scrapedDesc || "").trim().slice(0, 400),
@@ -419,7 +419,7 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
       } catch (err) {
         req.log.warn({ err: String(err) }, "投稿 AI 自动填表降级");
         return {
-          success: true,
+          ok: true,
           prefill: heuristicPrefill("", `${scrapedTitle || fallbackHost} 在线工具与资源站点。`),
           fallback: true,
         };
@@ -566,7 +566,7 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
           siteId: site.id,
         };
       });
-    return { success: true, submissions };
+    return { ok: true, submissions };
   });
 
   /**
@@ -669,7 +669,7 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
         .catch(() => { /* 待找匹配通知是附加动作：审核已提交，匹配失败不影响审核结果 */ });
     }
     return {
-      success: true,
+      ok: true,
       message: body.data.action === "approve" ? "投稿已通过并已上架" : "投稿已拒绝",
       siteId: site.id,
       // 诚实标注原因来源：AI 生成 / 通用模板 / 额度用完降级（后者带恢复时间）。
@@ -693,7 +693,7 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
     }
     const canonical = await ctx.repo.resolveIdentity(identity);
     const items = await ctx.repo.listSubmissionFeedback(canonical, 100);
-    return { success: true, items };
+    return { ok: true, items };
   });
 
 };

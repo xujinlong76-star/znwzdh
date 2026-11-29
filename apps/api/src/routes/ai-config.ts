@@ -712,7 +712,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
           });
 
         return {
-          success: true,
+          ok: true,
           layout,
           droppedTypes: validation.droppedTypes,
           // 保底布局必须让调用方知道：它不是「模型规划的结果」
@@ -920,7 +920,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
 
         const summary = summarizePluginManifest(validated.manifest);
         return {
-          success: true,
+          ok: true,
           manifest: validated.manifest,
           summary,
           rationale: parsed.rationale || "根据您的提示词规划生成",

@@ -3,9 +3,10 @@
  *
  * 这棵树是安装/富化/MCP 唯一能解析到的封闭集合，所以它自己必须先立住：
  * 1. **深度硬上限 2**——`sidebar.tsx` 只渲染两级，对标样本里没有任何可达目录用 3 层；
- * 2. **每根 ≤16 叶**——超过 16 就没法在侧栏一屏内扫完（对标中文专业站 13–19 根）；
+ * 2. **每根 ≤18 叶**——超过 18 就没法在侧栏一屏内扫完（对标中文专业站 13–19 根）；
  *    15 是 2026-11-11 为 AI 工具新叶「AI 短剧创作」抬的一格，16 是同日学习成长
  *    一次收进两个线上实叶（求职招聘、考试备考）后到达的实数；其余根仍 ≤15；
+ *    18 是 2026-11-29 为 P1 清洗新增的 4 个真实二级抬的一格（消费生活 15→17，另两叶分属办公效率与娱乐）。
  * 3. **命名规则自洽**——registry 是「人工/AI 不许造名」的依据，自己违规就是双倍违规；
  * 4. **一个旧标题只能有一个归宿**——`legacyTitles`/`altLabels` 撞车会让标题解析
  *    重新退化成「凭存储顺序挑一个」（就是今天「语言」×3 的形态）。
@@ -46,9 +47,10 @@ describe("结构", () => {
     );
   });
 
-  it("每个根 ≤16 叶", () => {
+  it("每个根 ≤18 叶", () => {
     for (const root of CATEGORY_REGISTRY_ROOTS) {
-      expect(root.leaves.length, `${root.title} 叶子数 ${root.leaves.length}`).toBeLessThanOrEqual(16);
+      // 2026-11-29：上限 16→18（主聊方案 a）——本次 P1 清洗新增 4 个真实二级（消费生活 +2：store-building、food-and-dining；另 tasks-and-todo、video-platforms），消费生活 15→17 叶，均为合法错类修正；上限仍为防失控生长的气味守卫，继续生效。
+      expect(root.leaves.length, `${root.title} 叶子数 ${root.leaves.length}`).toBeLessThanOrEqual(18);
       expect(root.leaves.length, `${root.title} 没有叶子，站点无处可挂`).toBeGreaterThan(0);
       expect(registryLeaves(root.slug)).toHaveLength(root.leaves.length);
     }

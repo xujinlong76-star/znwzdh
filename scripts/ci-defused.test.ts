@@ -782,7 +782,7 @@ describe("撤防账：backend-lint 硬化后（YAML 与登记表必须同口径�
     expect(lib.defusedCoverageProblems(block, entry)).toEqual([]);
   });
 
-  it("现状：9 个登记作业 / 33 道门禁里一个软门禁都没有（YAML 与登记表两侧都数得到）", () => {
+  it("现状：9 个登记作业 / 35 道门禁里一个软门禁都没有（YAML 与登记表两侧都数得到）", () => {
     // 两侧各数一次而不是只数一侧：只数登记表会漏「YAML 悄悄加回 flag」，只数 YAML 会漏
     // 「登记表凭空标 soft」。今天两个都是 0 —— 这正是硬化要钉住的形状。
     for (const entry of lib.DEFUSED_GATES) {

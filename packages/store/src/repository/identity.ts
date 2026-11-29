@@ -125,6 +125,21 @@ export async function mergeIdentity(
   if (previous) return previous;
 
   return repo.withTransaction(async () => {
+    // 同一 source 必须跨实例串行合并；Repository 在 PG 使用事务级 advisory lock，
+    // SQLite 则由 BEGIN IMMEDIATE 写事务提供互斥。
+    await repo.acquireAdvisoryXactLock("navhub:identity-merge:" + source);
+
+    // source 不允许被并发合并到两个不同 target。否则两次事务虽然串行，
+    // 后一次仍可能把别名改指另一个账号，造成数据归属分裂。
+    const existingAlias = await repo.raw(
+      "SELECT canonical FROM identity_aliases WHERE alias = ? LIMIT 1",
+      [source],
+    );
+    const existingCanonical = existingAlias[0] ? String(existingAlias[0].canonical) : "";
+    if (existingCanonical && existingCanonical !== target) {
+      throw new Error("该身份已合并到其他账号，拒绝重复迁移");
+    }
+
     // 事务内再查一次：并发双击时后到的事务直接返回已有结果
     const again = await findMerge(repo, source, target);
     if (again) return again;

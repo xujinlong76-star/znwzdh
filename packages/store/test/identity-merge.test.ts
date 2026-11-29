@@ -70,6 +70,24 @@ describe("身份合并：匿名数据并入登录身份", () => {
       anon,
       now,
     ]);
+
+    // 补齐此前身份合并遗漏的三个用户域：待找、自定义站点、API token。
+    await repo.run(
+      "INSERT INTO wanted_searches (id, identity, query, corrected_query, status, created_at) VALUES (?,?,?,?,?,?)",
+      ["wanted-anon", anon, "匿名待找词", null, "open", now],
+    );
+    await repo.run(
+      "INSERT INTO wanted_searches (id, identity, query, corrected_query, status, created_at) VALUES (?,?,?,?,?,?)",
+      ["wanted-user", user, "目标已有待找词", null, "open", now],
+    );
+    await repo.run(
+      "INSERT INTO user_custom_sites (id, user_id, title, url, note, sort_order, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+      ["custom-anon", anon, "匿名自定义站", "https://custom.example.com", null, 0, now, now],
+    );
+    await repo.run(
+      "INSERT INTO api_tokens (id, name, token_hash, scopes, owner_identity, created_at) VALUES (?,?,?,?,?,?)",
+      ["token-anon", "匿名令牌", "hash-anon", "read", anon, now],
+    );
   });
 
   afterAll(async () => {
@@ -83,6 +101,9 @@ describe("身份合并：匿名数据并入登录身份", () => {
     expect(result.favoritesSkipped).toBe(1);
     expect(result.foldersMoved).toBe(1);
     expect(result.searchesMoved).toBe(1);
+    expect(result.wantedSearchesMoved).toBe(1);
+    expect(result.customSitesMoved).toBe(1);
+    expect(result.apiTokensMoved).toBe(1);
     expect(result.eventsMoved).toBe(1);
     expect(result.workspacesMoved).toBe(true);
 
@@ -99,6 +120,17 @@ describe("身份合并：匿名数据并入登录身份", () => {
 
     const eventRows = await repo.raw("SELECT COUNT(*) AS c FROM events WHERE identity = ?", [user]);
     expect(Number(eventRows[0]?.c ?? 0)).toBe(1);
+
+    const wantedRows = await repo.raw("SELECT identity, query FROM wanted_searches ORDER BY query");
+    expect(wantedRows).toHaveLength(2);
+    expect(wantedRows.every((row) => String(row.identity) === user)).toBe(true);
+    expect(wantedRows.map((row) => String(row.query))).toContain("匿名待找词");
+    expect(wantedRows.map((row) => String(row.query))).toContain("目标已有待找词");
+    expect(await repo.raw("SELECT id FROM user_custom_sites WHERE user_id = ?", [anon])).toHaveLength(0);
+    expect(await repo.raw("SELECT id FROM user_custom_sites WHERE user_id = ?", [user])).toHaveLength(1);
+    expect(await repo.raw("SELECT owner_identity FROM api_tokens WHERE id = ?", ["token-anon"])).toEqual([
+      expect.objectContaining({ owner_identity: user }),
+    ]);
 
     // 验证 user_workspace_blobs 与 crdt:<identity> 已迁移至目标账号
     const wsBlobs = await repo.raw("SELECT user_id FROM user_workspace_blobs WHERE user_id LIKE ?", [`%${user}%`]);

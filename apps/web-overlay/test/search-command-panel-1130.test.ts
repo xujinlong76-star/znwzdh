@@ -6,19 +6,20 @@
  * 与边界。键盘流（Tab / `>` / Backspace / Esc 分级）与面板高度走真机验证，
  * 不在这里模拟。
  */
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { parseSpeculativeIntent } from '@/lib/speculative'
 import { parseTechComparisonQuery } from '@/lib/comparison'
 import { ZERO_RTT_TOOLS, buildPaletteActions } from '@/lib/palette-actions'
 import { BUILTIN_DIY_PRESETS } from '@/lib/modular/diy-presets'
 import { matchDiyPaletteActions } from '@/lib/modular/diy-palette-actions'
+import { ensurePinyinLoaded } from '@/lib/palette-pinyin'
 import { stripPresetEnglishSuffix } from '@/components/search/searchPanel.types'
 import {
   buildAllDiyCommandItems,
   filterCommandItems,
   mapCommandItems,
-  type CommandPaletteItem,
 } from '@/components/search/SearchCommandPanel'
+import type { CommandPaletteItem } from '@/components/search/searchPanel.types'
 
 const OPTS = { isDark: false, elderOn: false, densityLabel: '舒适' }
 
@@ -84,16 +85,34 @@ describe('mapCommandItems', () => {
 
   it('匹配到的预设行去掉「应用预设：」前缀与英文后缀', () => {
     const matched = matchDiyPaletteActions('极简', BUILTIN_DIY_PRESETS, {})
-    expect(matched.length).toBeGreaterThan(0)
+    expect(matched).toHaveLength(1)
     const items = mapCommandItems({ actions: [], diyItems: matched, tools: [] })
     const preset = items.find((i) => i.group === 'preset')
     expect(preset?.title).toBe('🧘 极简专注流')
     expect(preset?.title).not.toContain('Zen Focus')
     expect(preset?.title).not.toContain('应用预设')
   })
+
+  it('「预设」一词仍列出全部 4 个预设（旧行为保留）', () => {
+    const matched = matchDiyPaletteActions('预设', BUILTIN_DIY_PRESETS, {})
+    expect(matched).toHaveLength(4)
+    expect(matched.every((m) => m.actionId === 'preset')).toBe(true)
+  })
+
+  it('拉丁名「zen」只命中 Zen Focus 预设', () => {
+    const matched = matchDiyPaletteActions('zen', BUILTIN_DIY_PRESETS, {})
+    expect(matched).toHaveLength(1)
+    expect(matched[0]!.presetId).toBe('zen-focus')
+  })
 })
 
 describe('filterCommandItems（单字回退过滤）', () => {
+  // 拼音通道要 pinyin-pro 动态加载后才打开（面板 effect 同款加载）；
+  // 未加载时拼音断言会静默落空，所以这里先显式加载一次。
+  beforeAll(async () => {
+    await ensurePinyinLoaded()
+  })
+
   it('全量 31 条：DIY 8 + 系统 4 + 工具 19', () => {
     expect(fullCommandItems()).toHaveLength(31)
   })

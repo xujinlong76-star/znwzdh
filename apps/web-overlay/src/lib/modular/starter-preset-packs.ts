@@ -741,12 +741,21 @@ export function buildPresetSearchEngines(preset: StarterPresetPack, origin: stri
 export interface PresetPreApplySearchState {
   customEngines: InstalledSearchEngine[]
   defaultSearchEngine: SearchEngineId
+  /**
+   * 套用前的整份 HomeDIYConfig（深拷贝）。
+   * DIY 撤销栈只在内存里（hydrate 时重建为空栈），刷新/重进页面后
+   * undoHomeDiy() 必然返回 null；回滚此时靠这份备份把布局与置顶恢复回去。
+   * 只是本功能单槽位的套用前备份，不碰安全线的 WorkspaceSnapshot。
+   */
+  homeDiyConfig?: HomeDIYConfig
 }
 
 export function readPresetPreApplySearchState(): PresetPreApplySearchState {
   return {
     customEngines: getCustomSearchEngines(),
     defaultSearchEngine: readLocalUserSettings().defaultSearchEngine,
+    // HomeDIYConfig 本就是 JSON 落盘的纯数据，JSON 深拷贝即精确快照。
+    homeDiyConfig: JSON.parse(JSON.stringify(getHomeDiySnapshot().config)) as HomeDIYConfig,
   }
 }
 
@@ -760,6 +769,10 @@ function readStoredPreApplySearchState(): PresetPreApplySearchState | null {
     return {
       customEngines: parsed.customEngines,
       defaultSearchEngine: parsed.defaultSearchEngine as SearchEngineId,
+      homeDiyConfig:
+        parsed.homeDiyConfig && typeof parsed.homeDiyConfig === 'object'
+          ? (parsed.homeDiyConfig as HomeDIYConfig)
+          : undefined,
     }
   } catch {
     return null
@@ -921,16 +934,18 @@ export function applyStarterPresetPack(preset: StarterPresetPack): ApplyStarterP
 
 export interface RollbackStarterPresetResult {
   ok: boolean
-  /** 'snapshot' = 安全线快照恢复；'history' = 基线撤销 + 搜索引擎预套用备份恢复。 */
-  method: 'snapshot' | 'history' | 'none'
+  /** snapshot=安全线快照；history=内存撤销栈；backup=套用前备份（刷新后）；none=无路可退 */
+  method: 'snapshot' | 'history' | 'backup' | 'none'
   detail: string
 }
 
 /**
  * 一键回滚到套用前状态：
  * - 安全线快照 id 在手时优先走快照恢复；
- * - 否则走基线：一次 undoHomeDiy() 恢复布局与置顶，再按套用前备份恢复
- *   搜索引擎（卸载本预设注册的引擎 + 恢复默认引擎）。
+ * - 否则走基线：一次 undoHomeDiy() 恢复布局与置顶；
+ * - 刷新/重进后内存撤销栈已空（undoHomeDiy() 返回 null）时，走套用前备份：
+ *   把备份里的整份 HomeDIYConfig 重新提交回去（仍是一次 forceNewHistoryEntry），
+ *   再按套用前备份恢复搜索引擎（卸载本预设注册的引擎 + 恢复默认引擎）。
  */
 export function rollbackStarterPresetApply(
   preset: StarterPresetPack,
@@ -945,8 +960,25 @@ export function rollbackStarterPresetApply(
     // 快照恢复失败时继续走基线，不谎报已恢复。
   }
 
-  const undone = undoHomeDiy()
   const preApply = readStoredPreApplySearchState()
+  let undone = undoHomeDiy()
+  let method: 'history' | 'backup' = 'history'
+  if (!undone && preApply?.homeDiyConfig) {
+    // 刷新/重进后内存撤销栈已空：按套用前备份把整份配置提交回去。
+    // 仍是一次 forceNewHistoryEntry，之后仍可 Ctrl+Z 撤销这次恢复。
+    // 先收进局部常量：闭包里取不到 preApply.homeDiyConfig 的收窄类型。
+    const backupConfig: HomeDIYConfig = preApply.homeDiyConfig
+    const restored = commitHomeDiyConfig(
+      () => ({ ...backupConfig, updatedAt: Date.now() }),
+      { forceNewHistoryEntry: true },
+    )
+    if (restored?.ok) {
+      undone = restored
+      method = 'backup'
+      clearHomeDiySelectedItems()
+      publishSharedLayoutSync({ config: restored.config, clocks: restored.clocks })
+    }
+  }
   if (preApply) {
     unregisterSearchPackEngines(presetSearchPluginSlug(preset))
     saveCustomSearchEngines(preApply.customEngines)
@@ -979,10 +1011,13 @@ export function rollbackStarterPresetApply(
     }
     return {
       ok: true,
-      method: 'history',
-      detail: isWorkspaceSnapshotProviderAvailable()
-        ? '快照恢复未成功，已改走基线撤销（Ctrl+Z 历史 + 搜索引擎备份）回到套用前状态。'
-        : '已回滚到套用前状态（一次撤销恢复布局与置顶，搜索引擎按套用前备份恢复）。',
+      method,
+      detail:
+        method === 'backup'
+          ? '页面曾重新加载、内存撤销栈已空，已按套用前备份恢复布局与置顶，搜索引擎按套用前备份恢复。'
+          : isWorkspaceSnapshotProviderAvailable()
+            ? '快照恢复未成功，已改走基线撤销（Ctrl+Z 历史 + 搜索引擎备份）回到套用前状态。'
+            : '已回滚到套用前状态（一次撤销恢复布局与置顶，搜索引擎按套用前备份恢复）。',
     }
   }
   return { ok: false, method: 'none', detail: '没有可撤销的历史记录，回滚未生效。' }

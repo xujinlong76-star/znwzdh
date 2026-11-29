@@ -1148,6 +1148,9 @@ jobs:
       # declared"。因此这里**不许用 vitest 代替**，必须 node 直接起 + curl /health。
       - name: 启动 MCP HTTP 并探测 /health
         id: mcp-http-smoke
+        env:
+          # 仅 CI 临时进程使用的假凭据；生产环境仍必须配置真实 token。
+          NAVHUB_MCP_TOKEN: ci-smoke-only-not-production
         run: |
           node apps/mcp/src/http.ts > "$RUNNER_TEMP/mcp-http.log" 2>&1 &
           MCP_PID=$!

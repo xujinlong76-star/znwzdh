@@ -122,6 +122,12 @@ export function planGates({ contractDirty = false, scopeDirty = false } = {}) {
       run: true,
       skipReason: "",
     },
+    {
+      id: "public-asset-size-unpushed",
+      title: "未推送公共资源没有超限文件",
+      run: true,
+      skipReason: "",
+    },
   ];
 }
 
@@ -310,6 +316,7 @@ const RUNNERS = {
   "deps-integrity-prepush": runDepsIntegrityGate,
   "mock-hygiene-prepush": runMockHygieneGate,
   "a11y-token-changed": runA11yTokenGate,
+  "public-asset-size-unpushed": () => runNode(["scripts/check-public-asset-size.mjs", "--unpushed"]),
 };
 
 const FIX_HINTS = {
@@ -327,6 +334,8 @@ const FIX_HINTS = {
     "修复：node scripts/fix-mock-hygiene.mjs --apply 自动补 afterAll(() => vi.resetModules())",
   "a11y-token-changed":
     "修复：按闸门输出把违例类名改掉（border-input→border-border-strong；text-destructive→text-destructive-text；bg-destructive/10→bg-destructive/15；text-muted-foreground/N 去掉透明度变体；徽章旧配方 text-*-600→text-*-700）；豁免只认守卫 WIP_HOT_EXEMPT 显式清单",
+  "public-asset-size-unpushed":
+    "修复：压缩或替换超限资源后重新提交；运行 node scripts/check-public-asset-size.mjs --unpushed 查看未推送 blob 的超限明细",
 };
 
 /**

@@ -18,7 +18,7 @@
  */
 
 import { useEffect, useRef } from 'react'
-import { usePathname, useSearchParams } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
   AI_CHAT_USED_EVENT,
   FAVORITE_ADDED_EVENT,
@@ -56,6 +56,7 @@ declare global {
 export function GrowthTracker() {
   const pathname = usePathname()
   const searchParams = useSearchParams()
+  const router = useRouter()
   const awardedRoutes = useRef<Set<string>>(new Set())
 
   useEffect(() => {
@@ -164,7 +165,7 @@ export function GrowthTracker() {
             onClick={() => {
               void openDailyChestLazy().then((res) => {
                 if (!res || !res.ok) {
-                  window.location.href = '/me/growth?openChest=1'
+                  router.push('/me/growth?openChest=1')
                   return
                 }
                 const rewardText = res.gotCard

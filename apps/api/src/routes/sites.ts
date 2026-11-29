@@ -431,8 +431,7 @@ ${peerContext}
         fr: { name: "French", nativeName: "Français" },
       };
       if (!Object.prototype.hasOwnProperty.call(langMap, lang)) {
-        reply.code(400);
-        return { error: "不支持的目标语言", supported: Object.keys(langMap) };
+        return { ...sendError(reply, 400, undefined, "不支持的目标语言"), supported: Object.keys(langMap) };
       }
 
       const site = await findVisibleSite(req, id);

@@ -33,7 +33,7 @@ import {
   validateCanvasWidgets,
 } from "@navhub/core";
 import { canvasQualitySummary } from "@navhub/store";
-import { identityTrusted, requestIdentityOf, unauthorized, resolveCanonicalIdentity } from "./shared.ts";
+import { identityTrusted, requestIdentityOf, unauthorized, resolveCanonicalIdentity, forbidden, userDomainWriteAllowed } from "./shared.ts";
 import { replyQuotaBlocked, reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
 import type { AppContext } from "../context.ts";
 
@@ -369,6 +369,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
   });
 
   app.put("/api/user/ai/config", { config: { scope: "public" } }, async (req, reply) => {
+    if (!userDomainWriteAllowed(req as never)) return forbidden(reply, "当前令牌为只读，无法修改个人 AI 配置");
     const identity = requestIdentityOf(req as never);
     if (!identity) {
       reply.code(400);
@@ -390,6 +391,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
   });
 
   app.delete("/api/user/ai/config", { config: { scope: "public" } }, async (req, reply) => {
+    if (!userDomainWriteAllowed(req as never)) return forbidden(reply, "当前令牌为只读，无法删除个人 AI 配置");
     const identity = requestIdentityOf(req as never);
     if (!identity) {
       reply.code(400);

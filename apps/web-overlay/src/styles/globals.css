@@ -202,6 +202,10 @@
      position: sticky 的吸顶侧栏不受影响。 */
   html {
     overflow-x: clip;
+    /* 跨页防水平微抖（2026-11-30 用户中心巡检）：内容短的页（如 /me/account）
+       切到长的页（如 /me/growth）时垂直滚动条显隐会让居中容器横坐标偏移约 7–8px；
+       stable 常驻预留滚动条槽位，彻底根治跨页水平微抖。 */
+    scrollbar-gutter: stable;
   }
 }
 

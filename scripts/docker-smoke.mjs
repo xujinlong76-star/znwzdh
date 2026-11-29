@@ -22,6 +22,7 @@ const volumeName = `navhub-smoke-data-${runId}`;
 const migrationPath = "/data/navhub-smoke-migration.db";
 // 生产模式拒绝已知默认/固定测试密钥；每次冒烟运行现场生成随机密钥，绝不复用静态值。
 const smokeSessionSecret = randomBytes(32).toString("base64url");
+const smokeAuthSecret = randomBytes(32).toString("base64url");
 
 function run(command, commandArgs, { allowFailure = false, input } = {}) {
   const result = spawnSync(command, commandArgs, {
@@ -108,7 +109,7 @@ try {
     "--network", networkName,
     "-e", "NAVHUB_STORAGE_BASE_URL=http://api:8787",
     "-e", "NAVHUB_SESSION_SECRET=" + smokeSessionSecret,
-    "-e", "AUTH_SECRET=ci-docker-smoke-auth-secret",
+    "-e", "AUTH_SECRET=" + smokeAuthSecret,
     webImage,
   );
   waitForHealth(webName, "http://127.0.0.1:3000/");

@@ -4,7 +4,7 @@
   "generatedAt": "2026-11-06",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 114,
+    "docsMdDisk": 129,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
@@ -458,10 +458,88 @@
       "status": "decision"
     },
     {
+      "path": "adr/0007-local-web-build-completeness.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "adr/README.md",
       "tracked": false,
       "source": "adr-untracked",
       "status": "decision"
+    },
+    {
+      "path": "arch/arch-optimization-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "arch/closeout-round-2026-11-29.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "arch/home-payload-lazy-contract-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "arch/home-payload-reduction-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "arch/mcp-audit-reconciliation-adr-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "arch/mcp-call-metrics-adr-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "arch/mcp-egress-security-gates-adr-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "arch/next-compression-defect-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "arch/next-upgrade-16.4.6-plan-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "arch/page-payload-baseline-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "arch/sites-payload-reduction-plan-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "arch/videos-player-payload-reduction-plan-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
     },
     {
       "path": "audits/codeql-notes.md",
@@ -501,6 +579,12 @@
     },
     {
       "path": "product/PRD-首访信任-2026-11-27.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "product/feature-optimization-2026-11-28.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -609,6 +693,12 @@
     },
     {
       "path": "specs/README.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "specs/SPEC-API契约冻结-2026-11-29.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"

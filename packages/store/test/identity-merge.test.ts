@@ -121,6 +121,67 @@ describe("身份合并：匿名数据并入登录身份", () => {
     expect(overview.aliases).toContain(anon);
   });
 
+
+  it("身份合并保留追剧/考试墓碑、检查状态与同步水位", async () => {
+    const source = "anon-watch-sync-source";
+    const target = "github:watch-sync-target";
+    const now = Date.now();
+
+    await repo.run(
+      `INSERT INTO watch_entries
+       (id,user_id,drama_key,title,platform_site_id,platform_title,play_url,episode,priority,cadence,remind,last_progress_at,created_at,updated_at,deleted_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      ["watch-source", source, "drama::key", "源条目", "site", "平台", "https://source.example", 12, "high", '{"kind":"daily"}', 1, now, now, now + 100, now + 100],
+    );
+    await repo.run(
+      `INSERT INTO watch_entries
+       (id,user_id,drama_key,title,platform_site_id,platform_title,play_url,episode,priority,cadence,remind,last_progress_at,created_at,updated_at,deleted_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      ["watch-target", target, "drama::key", "目标旧条目", "site", "平台", "https://target.example", 2, "normal", '{"kind":"unknown"}', 1, now, now, now, null],
+    );
+
+    await repo.run(
+      "INSERT INTO exam_follows (id,user_id,exam_id,checked_json,created_at,updated_at,deleted_at) VALUES (?,?,?,?,?,?,?)",
+      ["exam-source", source, "exam-1", '["node-a"]', now, now + 200, null],
+    );
+    await repo.run(
+      "INSERT INTO exam_follows (id,user_id,exam_id,checked_json,created_at,updated_at,deleted_at) VALUES (?,?,?,?,?,?,?)",
+      ["exam-target", target, "exam-1", "[]", now, now, now],
+    );
+
+    await repo.run(
+      "INSERT INTO drama_check_states (user_id,drama_key,latest_episode,last_checked_at,last_error,created_at,updated_at) VALUES (?,?,?,?,?,?,?)",
+      [source, "drama::state", 18, now + 10, null, now, now + 10],
+    );
+    await repo.run(
+      "INSERT INTO user_sync_state (identity,domain,last_success_at,last_failure_at,last_error_code,updated_at) VALUES (?,?,?,?,?,?)",
+      [source, "favorites", now + 50, now + 20, "SOURCE_ERR", now + 50],
+    );
+    await repo.run(
+      "INSERT INTO user_sync_state (identity,domain,last_success_at,last_failure_at,last_error_code,updated_at) VALUES (?,?,?,?,?,?)",
+      [target, "favorites", now + 10, now + 30, "TARGET_ERR", now + 30],
+    );
+
+    await repo.mergeIdentity(source, target);
+
+    const watch = (await repo.raw("SELECT title,deleted_at FROM watch_entries WHERE user_id = ? AND drama_key = ?", [target, "drama::key"]))[0];
+    expect(String(watch!.title)).toBe("源条目");
+    expect(Number(watch!.deleted_at)).toBe(now + 100);
+    expect(await repo.raw("SELECT 1 FROM watch_entries WHERE user_id = ?", [source])).toHaveLength(0);
+
+    const exam = (await repo.raw("SELECT checked_json,deleted_at FROM exam_follows WHERE user_id = ? AND exam_id = ?", [target, "exam-1"]))[0];
+    expect(String(exam!.checked_json)).toBe('["node-a"]');
+    expect(exam!.deleted_at).toBeNull();
+
+    const drama = (await repo.raw("SELECT latest_episode FROM drama_check_states WHERE user_id = ?", [target]))[0];
+    expect(Number(drama!.latest_episode)).toBe(18);
+    const sync = (await repo.raw("SELECT last_success_at,last_failure_at,last_error_code FROM user_sync_state WHERE identity = ? AND domain = ?", [target, "favorites"]))[0];
+    expect(Number(sync!.last_success_at)).toBe(now + 50);
+    expect(Number(sync!.last_failure_at)).toBe(now + 30);
+    expect(String(sync!.last_error_code)).toBe("TARGET_ERR");
+    expect(await repo.raw("SELECT 1 FROM user_sync_state WHERE identity = ?", [source])).toHaveLength(0);
+  });
+
   it("重复合并幂等：返回首次统计，不重复搬运", async () => {
     const again = await repo.mergeIdentity(anon, user);
     expect(again.alreadyMerged).toBe(true);

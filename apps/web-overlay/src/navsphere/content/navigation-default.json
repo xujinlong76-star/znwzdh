@@ -131,10 +131,10 @@
             },
             {
               "id": "nav-03b44480b539",
-              "title": "Remove.bg",
-              "href": "https://www.remove.bg",
-              "description": "AI 一键抠图去背景",
-              "icon": "https://remove.bg/favicon.ico",
+              "title": "Remove.bg（已并入 Canva）",
+              "href": "https://www.canva.com/features/background-remover/",
+              "description": "原 remove.bg 抠图功能已并入 Canva Background Remover；去背景为 Canva Pro 付费功能，需登录，可免费试用 Pro；remove.bg 官网将于 2026-12-01 停止服务",
+              "icon": "https://www.canva.com/favicon.ico",
               "enabled": true,
               "tags": [
                 "ai",

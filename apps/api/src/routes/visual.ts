@@ -31,6 +31,7 @@ import {
 
 import { compileSpeculationRules, generateFallbackLinkTags, renderSpeculationRulesScript } from "@navhub/core";
 import type { AppContext } from "../context.ts";
+import { sendError } from "../error-envelope.ts";
 
 /**
  * WebMCP 智能体桥：注册内置工具定义，与 routes/agents.ts（/api/tools/synthesize 动态注册）
@@ -281,8 +282,7 @@ export const visualRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     }).safeParse(req.body ?? {});
 
     if (!body.success) {
-      reply.code(400);
-      return { error: "参数无效", detail: body.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", body.error.issues);
     }
 
     const report = analyzeColorPalette(body.data.palette, body.data.foreground, body.data.background);
@@ -304,18 +304,15 @@ export const visualRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
      * 开放模式（个人/NAS）保持原行为。
      */
     if (!identityAllowed(ctx, req as never)) {
-      reply.code(401);
-      return { error: "需要 Bearer token 才能调用 MCP 端点" };
+      return sendError(reply, 401, undefined, "需要 Bearer token 才能调用 MCP 端点");
     }
     // JSON-RPC 批量请求会逐项执行工具；不设上限时一个 4MB body 就能让单请求
     // 放大成数万次仓储调用。这里只做体积闸门，协议校验仍交给 handleRpc。
     if (!req.body || typeof req.body !== "object") {
-      reply.code(400);
-      return { error: "INVALID_REQUEST", message: "请求体必须是 JSON-RPC 对象" };
+      return sendError(reply, 400, "INVALID_REQUEST", "请求体必须是 JSON-RPC 对象");
     }
     if (JSON.stringify(req.body).length > 256 * 1024) {
-      reply.code(413);
-      return { error: "PAYLOAD_TOO_LARGE", message: "MCP 请求体超过 256KB 上限" };
+      return sendError(reply, 413, "PAYLOAD_TOO_LARGE", "MCP 请求体超过 256KB 上限");
     }
     // caller 决定可见工具集：公共工具 + 自己注册的私有工具
     const rpcRes = await webMcp.handleRpc(req.body as JsonRpcRequest, requestIdentityOf(req as never));

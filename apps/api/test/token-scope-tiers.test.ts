@@ -198,7 +198,7 @@ describe("favorites 档：收藏域之外一律 403", () => {
       payload: { personalizationEnabled: false },
     });
     expect(res.statusCode).toBe(403);
-    expect((res.json() as { error?: string }).error).toContain("仅可写收藏");
+    expect((res.json() as { message?: string }).message).toContain("仅可写收藏");
     const settings = await ctx.repo.getUserSettings(USER);
     expect(settings.personalizationEnabled).toBe(true);
     expect(settings.updatedAt).toBe(0);
@@ -314,7 +314,7 @@ describe("鉴权模式：favorites 只到 read 门槛，过不了实例级 write
       payload: { title: "nope" },
     });
     expect(denied.statusCode, denied.body).toBe(403);
-    expect(denied.json().error).toContain("scope");
+    expect(denied.json().message).toContain("scope");
 
     const allowed = await ginject({
       method: "POST",
@@ -354,7 +354,7 @@ describe("存量令牌与无 owner 身份不回归", () => {
         payload: { ops: [{ op: "add", siteId: siteA }] },
       });
       expect(res.statusCode).toBe(403);
-      expect((res.json() as { error?: string }).error).toContain("只读");
+      expect((res.json() as { message?: string }).message).toContain("只读");
     }
   });
 

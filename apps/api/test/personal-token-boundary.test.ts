@@ -102,7 +102,7 @@ describe("个人令牌不得越权到实例写面", () => {
       payload: { url: "https://blocked.example.com", title: "blocked", categoryId },
     });
     expect(res.statusCode).toBe(403);
-    expect(String((res.json() as { error?: string }).error)).toContain("个人令牌");
+    expect(String((res.json() as { message?: string }).message)).toContain("个人令牌");
     // 确认没有落库：403 之后不能出现「报错了但数据写进去了」
     expect(await ctx.repo.findSiteByUrl("https://blocked.example.com")).toBeNull();
   });

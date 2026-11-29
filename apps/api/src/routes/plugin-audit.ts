@@ -53,6 +53,7 @@ import { getAuditQueue, runAuditWorker } from "../audit-queue-service.ts";
 import { OutboundBudget } from "../outbound-budget.ts";
 import { safeDecodeParam, badRequest, notFound, identityTrusted, requestIdentityOf } from "./shared.ts";
 import { denyNonPublishedPlugin, isPluginVisibleToCaller } from "./plugin-presentation.ts";
+import { sendError } from "../error-envelope.ts";
 
 /** 单次体检抽样上限（防滥用：一次打几百条外部请求会伤人也伤己） */
 const MAX_SAMPLE = 100
@@ -535,12 +536,8 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
 
       const plannedProbes = Math.max(1, Math.min(sample, urls.length))
       if (!AUDIT_OUTBOUND_BUDGET.tryAcquire(plannedProbes)) {
-        reply.code(429).header("retry-after", "60")
-        return {
-          ok: false,
-          error: "outbound_budget_exhausted",
-          message: "体检出站预算已用尽，请稍后重试",
-        }
+        reply.header("retry-after", "60")
+        return sendError(reply, 429, "outbound_budget_exhausted", "体检出站预算已用尽，请稍后重试")
       }
 
       const auditIp = req.ip
@@ -592,12 +589,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
         } catch (err) {
           // 资源上限拒绝（CodeQL #134）：库函数 fail-closed 抛错，这里转 400 而非 500
           if (err instanceof PluginAuditLimitError) {
-            reply.code(400)
-            return {
-              ok: false,
-              error: "audit_limit_exceeded",
-              message: err.message,
-            }
+            return sendError(reply, 400, "audit_limit_exceeded", err.message)
           }
           throw err
         } finally {
@@ -629,7 +621,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
         .map((s) => s.trim())
         .filter(Boolean)
         .slice(0, 50)
-      if (slugs.length === 0) return reply.code(400).send({ ok: false, error: "bad_request", message: "缺少 slugs" })
+      if (slugs.length === 0) return reply.send(sendError(reply, 400, "bad_request", "缺少 slugs"));
 
       const rows = await ctx.repo.raw(
         `SELECT target, created_at, diff FROM audit_logs
@@ -682,7 +674,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     async (request, reply) => {
       const params = request.params as { slug?: string }
       const slug = params.slug ? safeDecodeParam(params.slug) : ""
-      if (!slug) return reply.code(400).send({ ok: false, error: "bad_request", message: "缺少 slug" })
+      if (!slug) return reply.send(sendError(reply, 400, "bad_request", "缺少 slug"));
       // 状态门禁（A-1 口径，R4-5）：此前只读 audit_logs、不查插件，下架/待审包
       // 的体检结论直接对外亮出。先查插件：不存在 404，不可见 404。
       const plugin = await ctx.repo.getPluginBySlug(slug)
@@ -738,10 +730,10 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const body = (request.body ?? {}) as { slug?: unknown; urls?: unknown }
       const slug = typeof body.slug === "string" ? body.slug.trim() : ""
       const urls = Array.isArray(body.urls) ? body.urls.filter((u): u is string => typeof u === "string") : []
-      if (!slug) return reply.code(400).send({ ok: false, error: "bad_request", message: "缺少 slug" })
-      if (urls.length === 0) return reply.code(400).send({ ok: false, error: "bad_request", message: "urls 不能为空" })
+      if (!slug) return reply.send(sendError(reply, 400, "bad_request", "缺少 slug"));
+      if (urls.length === 0) return reply.send(sendError(reply, 400, "bad_request", "urls 不能为空"));
       if (urls.length > MAX_SAMPLE) {
-        return reply.code(400).send({ ok: false, error: "too_many_urls", message: `一次最多 ${MAX_SAMPLE} 条` })
+        return reply.send(sendError(reply, 400, "too_many_urls", `一次最多 ${MAX_SAMPLE} 条`));
       }
       const queue = await getAuditQueue()
       const job = await queue.enqueue({ slug, urls })
@@ -765,16 +757,16 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     async (request, reply) => {
       const params = request.params as { id?: string }
       const id = params.id ? safeDecodeParam(params.id) : ""
-      if (!id) return reply.code(400).send({ ok: false, error: "bad_request", message: "缺少任务 id" })
+      if (!id) return reply.send(sendError(reply, 400, "bad_request", "缺少任务 id"));
       const queue = await getAuditQueue()
       const job = await queue.get(id)
-      if (!job) return reply.code(404).send({ ok: false, error: "not_found", message: "任务不存在" })
+      if (!job) return reply.send(sendError(reply, 404, "not_found", "任务不存在"));
       // 可见性门禁（A-1 口径）：任务记录含完整 URL 清单，所属包未上架时仅作者/
       // 管理员可读；其余一律按「任务不存在」404，不泄漏 slug 与存在性。
       // 不用 denyNonPublishedPlugin：它的 404 文案带 slug，调用方只知道任务 id。
       const plugin = await ctx.repo.getPluginBySlug(job.slug)
       if (!plugin || !isPluginVisibleToCaller(ctx, request, plugin)) {
-        return reply.code(404).send({ ok: false, error: "not_found", message: "任务不存在" })
+        return reply.send(sendError(reply, 404, "not_found", "任务不存在"));
       }
       return { ok: true, job }
     },
@@ -788,7 +780,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const id = params.id ? safeDecodeParam(params.id) : ""
       const queue = await getAuditQueue()
       const job = id ? await queue.cancel(id) : null
-      if (!job) return reply.code(404).send({ ok: false, error: "not_found", message: "任务不存在或已完成" })
+      if (!job) return reply.send(sendError(reply, 404, "not_found", "任务不存在或已完成"));
       return { ok: true, id: job.id, state: job.state }
     },
   )
@@ -801,7 +793,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const id = params.id ? safeDecodeParam(params.id) : ""
       const queue = await getAuditQueue()
       const job = id ? await queue.retry(id) : null
-      if (!job) return reply.code(409).send({ ok: false, error: "not_retryable", message: "任务不可重试（已完成或超过轮次上限）" })
+      if (!job) return reply.send(sendError(reply, 409, "not_retryable", "任务不可重试（已完成或超过轮次上限）"));
       // 重试后立刻拉起消费，避免等下一次外部触发
       void runAuditWorker(1)
       return { ok: true, id: job.id, state: job.state, cursor: job.progress.cursor }
@@ -1059,12 +1051,12 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       if (body.autoApply === true) {
         const scopes = req.auth?.scopes ?? []
         if (!scopes.includes("write") && !scopes.includes("admin")) {
-          return reply.code(403).send({
-            ok: false,
-            error: "forbidden_scope",
-            message:
-              "autoApply 会改写插件清单并自动审结，需要 write 或 admin 权限；请去掉 autoApply 仅做诊断，或改用已授权令牌",
-          })
+          return sendError(
+            reply,
+            403,
+            "forbidden_scope",
+            "autoApply 会改写插件清单并自动审结，需要 write 或 admin 权限；请去掉 autoApply 仅做诊断，或改用已授权令牌",
+          )
         }
       }
 
@@ -1106,12 +1098,12 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
          */
         const scopes = req.auth?.scopes ?? []
         if (!scopes.includes("write") && !scopes.includes("admin")) {
-          return reply.code(403).send({
-            ok: false,
-            error: "forbidden_scope",
-            message:
-              "autoAudit 会由服务端对整包发起抽样探活，需要 write 或 admin 权限；只读调用请先自行体检，再把 brokenUrls / suspiciousUrls 传进来",
-          })
+          return sendError(
+            reply,
+            403,
+            "forbidden_scope",
+            "autoAudit 会由服务端对整包发起抽样探活，需要 write 或 admin 权限；只读调用请先自行体检，再把 brokenUrls / suspiciousUrls 传进来",
+          )
         }
         // 参数顺序必须是 (value, fallback, min, max)：此前写成 (value, 1, 200, 30)
         // 导致 Math.min(30, Math.max(200, n)) 恒等于 30 —— sampleLimit 完全失效。
@@ -1128,21 +1120,14 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
           } catch (err) {
             // 资源上限拒绝（CodeQL #134）：库函数 fail-closed 抛错，这里转 400 而非 500
             if (err instanceof PluginAuditLimitError) {
-              return reply.code(400).send({
-                ok: false,
-                error: "audit_limit_exceeded",
-                message: err.message,
-              })
+              return sendError(reply, 400, "audit_limit_exceeded", err.message)
             }
             throw err
           }
         }
         if (!auditRun) {
-          return reply.code(429).header("retry-after", "60").send({
-            ok: false,
-            error: "outbound_budget_exhausted",
-            message: "体检出站预算已用尽，请稍后重试",
-          })
+          reply.header("retry-after", "60")
+          return sendError(reply, 429, "outbound_budget_exhausted", "体检出站预算已用尽，请稍后重试")
         }
         const { summary, probes } = auditRun
         recordProbeResults(probes)

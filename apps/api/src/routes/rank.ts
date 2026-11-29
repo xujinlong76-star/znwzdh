@@ -15,6 +15,7 @@ import {
 import { MAX_SEARCH_QUERY_LENGTH, privatizeVector, rankItemsWithPrivacy } from "@navhub/core";
 import { badRequest, parsePagination } from "./shared.ts";
 import type { AppContext } from "../context.ts";
+import { sendError } from "../error-envelope.ts";
 
 export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
@@ -84,8 +85,7 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
 
     const targetSite = await ctx.repo.getSite(siteId);
     if (!targetSite) {
-      reply.code(404);
-      return { error: "站点不存在" };
+      return sendError(reply, 404, undefined, "站点不存在");
     }
 
     try {
@@ -216,8 +216,7 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     }).safeParse(req.body ?? {});
 
     if (!body.success) {
-      reply.code(400);
-      return { error: "参数无效", detail: body.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", body.error.issues);
     }
 
     let candidates = body.data.candidates;

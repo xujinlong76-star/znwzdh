@@ -81,7 +81,7 @@ describe("个人令牌收藏写路径（B1）", () => {
       payload: { siteId },
     });
     expect(res.statusCode).toBe(403);
-    expect(res.json().error).toContain("只读");
+    expect(res.json().message).toContain("只读");
   });
 
   it("write 令牌：收藏落到 owner 名下，自称别人的身份头不生效", async () => {

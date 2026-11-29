@@ -6,7 +6,7 @@
  */
 import type { FastifyReply } from "fastify";
 import { clampFacetFilter, type FacetFilterResult } from "@navhub/core";
-import { requestIdOf } from "../error-envelope.ts";
+import { sendError, type ErrorEnvelope } from "../error-envelope.ts";
 import type { AppContext } from "../context.ts";
 
 /* ------------------------------------------------------------------ *
@@ -39,30 +39,21 @@ export function safeJsonParse<T>(raw: string | null | undefined, fallback: T, la
  * ------------------------------------------------------------------ */
 
 /**
- * 错误体契约（2026-11-26 起，本助手家族的过渡口径）：
- * - 这 5 个助手沿用 `error`=人话的历史契约：前端有十几处直接读 `data.error`
- *   展示，改成机器码会让「你没有权限」变成 "FORBIDDEN"；
- * - 新增 `code`（稳定机器码）与 `requestId`（与响应头 x-request-id、日志同源），
- *   新客户端可以只读 code，报障时拿 body 就能查日志；
- * - 标准包络仍是 error-envelope.ts 的 `{ error: <CODE>, message: <人话> }`
- *   （sendError 与全局兜底在用）。两家族彻底收敛要同步改那些 `data.error`
- *   消费点，单独一轮做，不混在这次可观测性改造里。
+ * 错误体契约（批 F B1 起：与 error-envelope.ts 的统一包络同一形状）。
+ *
+ * 2026-11-26 的过渡口径（`error`=人话 + `code` + `requestId`）已结束：
+ * U-474 复扫发现半数 4xx 缺 code、成功体 ok/success 两套口径，根因就是
+ * 两家族并存。本轮 5 个助手全部改走 `sendError`，返回体即统一包络
+ * `{ ok: false, error: <CODE>, code: <CODE>, message: <人话>, requestId, details? }`。
+ *
+ * 前端展示口径：`hubServerMessage`（apps/web-overlay/src/lib/navhub-api.ts）
+ * 早已优先读 `message` 再回退 `error`，展示不受 `error` 变机器码影响；
+ * 校验明细统一放 `details`（原 `detail` 单数字段随之改名，见 badRequest）。
+ * 领域附加字段（如安装冲突清单 `conflicts`、工作空间 `limit`）仍按原样摊在
+ * 包络顶层（超集），不塞进 details，现有读者不用改。
  */
-export interface RouteErrorBody {
-  /** 人话（历史契约，前端直接展示） */
-  error: string;
-  /** 机器码：NOT_FOUND / BAD_REQUEST / FORBIDDEN / UNAUTHORIZED / CONFLICT */
-  code: string;
-  /** 与响应头 x-request-id 一致（客户端自带优先） */
-  requestId: string;
-}
-
-/**
- * 404 资源不存在
- */
-export function notFound(reply: FastifyReply, message = "资源不存在"): RouteErrorBody {
-  reply.code(404);
-  return { error: message, code: "NOT_FOUND", requestId: requestIdOf(reply) };
+export function notFound(reply: FastifyReply, message = "资源不存在"): ErrorEnvelope {
+  return sendError(reply, 404, "NOT_FOUND", message);
 }
 
 /**
@@ -72,14 +63,8 @@ export function badRequest(
   reply: FastifyReply,
   message = "参数无效",
   detail?: unknown
-): RouteErrorBody & { detail?: unknown } {
-  reply.code(400);
-  return {
-    error: message,
-    code: "BAD_REQUEST",
-    requestId: requestIdOf(reply),
-    ...(detail !== undefined ? { detail } : {}),
-  };
+): ErrorEnvelope {
+  return sendError(reply, 400, "BAD_REQUEST", message, detail);
 }
 
 /**
@@ -89,26 +74,22 @@ export function conflict<T extends Record<string, unknown>>(
   reply: FastifyReply,
   message = "资源冲突",
   extra?: T
-): RouteErrorBody & Partial<T> {
-  reply.code(409);
-  return { error: message, code: "CONFLICT", requestId: requestIdOf(reply), ...(extra ?? {}) } as RouteErrorBody &
-    Partial<T>;
+): ErrorEnvelope & Partial<T> {
+  return { ...sendError(reply, 409, "CONFLICT", message), ...(extra ?? {}) } as ErrorEnvelope & Partial<T>;
 }
 
 /**
  * 403 权限不足
  */
-export function forbidden(reply: FastifyReply, message = "权限不足"): RouteErrorBody {
-  reply.code(403);
-  return { error: message, code: "FORBIDDEN", requestId: requestIdOf(reply) };
+export function forbidden(reply: FastifyReply, message = "权限不足"): ErrorEnvelope {
+  return sendError(reply, 403, "FORBIDDEN", message);
 }
 
 /**
  * 401 未授权
  */
-export function unauthorized(reply: FastifyReply, message = "未授权"): RouteErrorBody {
-  reply.code(401);
-  return { error: message, code: "UNAUTHORIZED", requestId: requestIdOf(reply) };
+export function unauthorized(reply: FastifyReply, message = "未授权"): ErrorEnvelope {
+  return sendError(reply, 401, "UNAUTHORIZED", message);
 }
 
 /**

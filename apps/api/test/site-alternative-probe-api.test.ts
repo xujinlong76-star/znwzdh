@@ -237,7 +237,7 @@ describe("普通站点平替推荐：候选必须实测后再出现在列表里"
     try {
       const res = await app.inject({ method: "POST", url: "/api/sites/not-a-site/recommend-alternative" });
       expect(res.statusCode).toBe(404);
-      expect(res.json()).toEqual({ ok: false, error: "站点不存在" });
+      expect(res.json()).toMatchObject({ ok: false, error: "NOT_FOUND", code: "NOT_FOUND", message: "站点不存在" });
       // 一个请求都不该发：既不问模型，也不替一个不存在的站点探活
       expect(fetchCalls).toEqual([]);
     } finally {

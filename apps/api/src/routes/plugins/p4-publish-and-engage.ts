@@ -35,6 +35,7 @@ import {
   publicPlugin,
   } from "../plugin-presentation.ts";
 import type { AppContext } from "../../context.ts";
+import { sendError } from "../../error-envelope.ts";
 
 /**
  * GitHub blob 链接转 raw 链接（`github.com/<owner>/<repo>/blob/<branch>/<path>`
@@ -91,8 +92,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
       }
       const validated = validatePluginManifestWithCatalog(manifestInput);
       if (!validated.ok) {
-        reply.code(400);
-        return { error: "插件清单校验失败", errors: validated.errors };
+        return sendError(reply, 400, undefined, "插件清单校验失败", validated.errors);
       }
 
       // 重名检查：如果已有同名插件，返回 409
@@ -142,7 +142,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
         reply.code(201);
         return {
           ...publicPlugin(imported),
-          success: true,
+          ok: true,
           install: installResult,
           summary: summarizePluginManifest(imported.manifest),
         };
@@ -164,8 +164,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
 
     const validated = validatePluginManifestWithCatalog(manifestInput);
     if (!validated.ok) {
-      reply.code(400);
-      return { error: "插件清单格式不合法", errors: validated.errors };
+      return sendError(reply, 400, undefined, "插件清单格式不合法", validated.errors);
     }
 
     const callerAuth = req.auth;
@@ -183,7 +182,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
       await removePluginIndex(ctx, slug);
       return {
         ...publicPlugin(updated, { ownerView: true }),
-        success: true,
+        ok: true,
         summary: summarizePluginManifest(updated.manifest),
       };
     } catch (err) {
@@ -210,8 +209,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const manifestInput = body.manifest ?? body;
       const validated = validatePluginManifestWithCatalog(manifestInput);
       if (!validated.ok) {
-        reply.code(400);
-        return { error: "插件清单格式不合法", errors: validated.errors };
+        return sendError(reply, 400, undefined, "插件清单格式不合法", validated.errors);
       }
 
       const plugin = await ctx.repo.getPluginBySlug(slug);
@@ -249,7 +247,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
             reply.code(200);
             return {
               ...publicPlugin(auditedPlugin, { ownerView: true }),
-              success: true,
+              ok: true,
               summary: summarizePluginManifest(auditedPlugin.manifest),
               audit,
             };
@@ -261,7 +259,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
         reply.code(202);
         return {
           ...publicPlugin(updated, { ownerView: true }),
-          success: true,
+          ok: true,
           summary: summarizePluginManifest(updated.manifest),
         };
       } catch (err) {
@@ -382,7 +380,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
         await removePluginIndex(ctx, slug);
       }
       return {
-        success: true,
+        ok: true,
         plugin: reviewed,
         action: body.data.action,
       };
@@ -487,7 +485,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
           }).catch((err) => console.error("[plugins] install event failed:", err));
         }
         return {
-          success: true,
+          ok: true,
           ...result,
         };
       } catch (err) {
@@ -552,7 +550,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
           meta: { slug, from: result.rolledBackFrom, to: result.rolledBackTo, sitesRemoved: result.sitesRemoved },
         }).catch((err) => console.error("[plugins] rollback event failed:", err));
         return {
-          success: true,
+          ok: true,
           ...result,
         };
       } catch (err) {
@@ -602,7 +600,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
         }).catch((err) => console.error("[plugins] uninstall event failed:", err));
       }
       return {
-        success: true,
+        ok: true,
         ...result,
         sitesRemoved: result.removedSites,
         categoriesRemoved: result.removedCategories,
@@ -657,7 +655,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
       // 扁平契约（store 层返回 { plugin, install, changed }，路由只吐客户端
       // 需要的字段）：disabled 由安装记录的 disabledAt 派生，不另设状态位。
       return {
-        success: true,
+        ok: true,
         slug: result.plugin.slug,
         version: result.plugin.version,
         disabled: result.install.disabledAt !== null,
@@ -701,7 +699,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
         // 批 B：星标按 canonical 身份记——合并后旧身份点星不再另起一行。
         const who = await ctx.repo.resolveIdentity(identity);
         const result = await ctx.repo.starPlugin(slug, who);
-        return { success: true, ...result };
+        return { ok: true, ...result };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         return badRequest(reply, message);
@@ -725,7 +723,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
         // 批 B：取消星标按 canonical 身份找记录——合并后旧身份取消不再 404。
         const who = await ctx.repo.resolveIdentity(identity);
         const result = await ctx.repo.unstarPlugin(slug, who);
-        return { success: true, ...result };
+        return { ok: true, ...result };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         return badRequest(reply, message);

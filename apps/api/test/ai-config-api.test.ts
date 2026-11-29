@@ -467,7 +467,7 @@ describe("用户级配置（个人设置）", () => {
       });
       expect(res.statusCode).toBe(200);
       const data = res.json();
-      expect(data.success).toBe(true);
+      expect(data.ok).toBe(true);
       expect(data.layout.title).toBe("全栈工程师工作台");
       expect(data.layout.widgets).toHaveLength(3);
       expect(data.layout.widgets[0].type).toBe("quick-search");
@@ -540,7 +540,7 @@ describe("用户级配置（个人设置）", () => {
       ],
     });
     expect(status).toBe(200);
-    expect(body.success).toBe(true);
+    expect(body.ok).toBe(true);
     expect(body.fallbackUsed).toBe(false);
     expect(body.droppedTypes).toEqual(["not-a-real-widget"]);
     expect(body.layout.widgets).toHaveLength(2);
@@ -563,7 +563,7 @@ describe("用户级配置（个人设置）", () => {
         { type: "", colSpan: 4, rowSpan: 1 },
       ],
     });
-    expect(body.success).toBe(true);
+    expect(body.ok).toBe(true);
     expect(body.fallbackUsed).toBe(true);
     expect(body.layout.widgets.length).toBeGreaterThan(0);
     for (const w of body.layout.widgets) {

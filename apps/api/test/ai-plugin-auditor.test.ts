@@ -360,7 +360,7 @@ describe("AI 专业级自动化插件审查与审批引擎 (AI Plugin Auditor)",
 
     expect(res.statusCode).toBe(201);
     const body = res.json();
-    expect(body.success).toBe(true);
+    expect(body.ok).toBe(true);
     expect(body.status).toBe("published");
     expect(body.audit).toBeDefined();
     expect(body.audit.decision).toBe("approve");
@@ -399,7 +399,7 @@ describe("AI 专业级自动化插件审查与审批引擎 (AI Plugin Auditor)",
     });
     expect(auditTrigger.statusCode).toBe(200);
     const result = auditTrigger.json();
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.plugin.status).toBe("published");
     expect(result.audit.decision).toBe("approve");
 
@@ -515,7 +515,7 @@ describe("AI 专业级自动化插件审查与审批引擎 (AI Plugin Auditor)",
 
     expect(versionRes.statusCode).toBe(200);
     const vBody = versionRes.json();
-    expect(vBody.success).toBe(true);
+    expect(vBody.ok).toBe(true);
     expect(vBody.status).toBe("published");
     expect(vBody.version).toBe("1.1.0");
     expect(vBody.audit.decision).toBe("approve");

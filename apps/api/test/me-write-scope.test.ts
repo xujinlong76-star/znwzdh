@@ -134,7 +134,7 @@ describe("/api/me 写面：只读令牌一律 403", () => {
       const res = await inject(c);
       const label = `${c.method} ${c.url}`;
       if (res.statusCode !== 403) failures.push(`${label} → ${res.statusCode}`);
-      else if (!String((res.json() as { error?: string }).error ?? "").includes("只读")) failures.push(`${label} → 缺只读文案`);
+      else if (!String((res.json() as { message?: string }).message ?? "").includes("只读")) failures.push(`${label} → 缺只读文案`);
     }
     expect(failures).toEqual([]);
   });
@@ -240,6 +240,6 @@ describe("/api/me 写面：只读令牌一律 403", () => {
       payload: '{"personalizationEnabled":',
     });
     expect(res.statusCode).toBe(403);
-    expect((res.json() as { error?: string }).error).toContain("只读");
+    expect((res.json() as { message?: string }).message).toContain("只读");
   });
 });

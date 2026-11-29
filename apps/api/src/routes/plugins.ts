@@ -20,11 +20,15 @@ import { pluginRoutesPart2 } from "./plugins/p2-detail-and-tools.ts";
 import { pluginRoutesPart3 } from "./plugins/p3-versions-and-reviews.ts";
 import { pluginRoutesPart4 } from "./plugins/p4-publish-and-engage.ts";
 import { pluginRoutesPart5 } from "./plugins/p5-shortlinks-and-taps.ts";
+import { registerPluginIdempotencyHooks } from "./plugin-idempotency.ts";
 
 /** 官方精选订阅源常量：随 taps 路由一起留在 p5，这里仅为保持对外导出面不变 */
 export { FEATURED_TAPS } from "./plugins/p5-shortlinks-and-taps.ts";
 
 export const pluginRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
+  // 客户端幂等键（批 F B4）：钩子必须在分段路由注册之前挂上，否则分段路由
+  // 注册时抓不到钩子栈。只作用于插件核心写端点（见 plugin-idempotency.ts）。
+  registerPluginIdempotencyHooks(app, opts.ctx);
   await pluginRoutesPart1(app, opts);
   await pluginRoutesPart2(app, opts);
   await pluginRoutesPart3(app, opts);

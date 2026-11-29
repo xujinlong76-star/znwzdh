@@ -2,7 +2,7 @@
  * lychee 两个工作流 + lychee.toml 的回归测试。
  *
  * 守四件事（方案 03 §6）：
- *   1. 两个 workflow 文件是合法 YAML；lychee.toml 是合法 TOML 且与 §6.1 逐字一致；
+ *   1. 两个 workflow 文件是合法 YAML；lychee.toml 是合法 TOML，且只包含 lychee 0.24.2 支持的配置项；
  *   2. links-pr.yml：PR 触发、--offline 只查本地文件、退出码分流写在 shell 里
  *      （2=链失败阻塞合入，1/3=配置/运行错误报维护者）；
  *   3. links-weekly.yml：北京时间周一 03:00（UTC 周日 19:00）定时、
@@ -75,13 +75,12 @@ describe("links 工作流：YAML/TOML 语法与 §6.1 配置", () => {
     expect(text).toBe(
       "# lychee.toml（PR 门禁：只拦内部链接，外部一律不查）\n" +
         "offline = true\n" +
-        "include_fragments = true # 实际为 anchor-only（不带值默认）；站内文档锚点漂移是 PR 可修的\n" +
         "max_concurrency = 16\n" +
         "format = \"json\"\n",
     );
     const parsed = parseToml(text);
     expect(parsed.offline).toBe(true);
-    expect(parsed.include_fragments).toBe(true);
+    expect(parsed).not.toHaveProperty("include_fragments");
     expect(parsed.max_concurrency).toBe(16);
     expect(parsed.format).toBe("json");
   });

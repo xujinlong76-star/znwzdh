@@ -11,6 +11,13 @@
  * - 分面 hidden 必须逐值一个 input（name=`f_${key}`、value=单值），禁止逗号 join
  *   一个 input：join 串仍能过 URL 形参检查，但值一旦含非法字符会被
  *   normalizeSearchFacets 静默丢掉，逐值是唯一可审计的写法。
+ *
+ * 22:22 救援去分面例外（W4，fix/search-zero-result-rescue-drops-facets-2026-11-29）：
+ * 四处救援 href（纠正横幅「已替你纠正为」/didYouMean、零结果「换个词试试」/
+ * 「大家在搜」）故意丢掉已选 facets 与 tag，只留 q + category——带分面零结果时
+ * 原样透传会把用户送回同一个零结果页（死循环）。这是对 U-112「不丢分面」的
+ * 有意例外，仅限这四处；分页/重试/「搜原来的」/「去掉标签筛选」/相关标签/
+ * 结果行 chip 仍按 U-112 保留 facets。本文件四条旧断言已按新口径改写。
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -138,13 +145,15 @@ describe('U-112 残留：横幅/零结果/相关标签/结果行 chip 不丢分�
   const cat = 'ai-tools'
   const facets = { pricing: ['free'] }
 
-  it('纠正横幅「已替你纠正为」：纠正后词保留 category/facets，tag 仍走 tagApplied 口径', () => {
-    expect(results).toContain(
+  it('纠正横幅「已替你纠正为」：22:22 救援去分面——纠正后词只留 category，不带 tag/facets', () => {
+    // 22:22 救援去分面例外：带分面零结果时原样透传会把用户送回同一个零结果页，
+    // 故纠正链接只留 q + category；「搜原来的」回退仍保留 facets（见下一条）。
+    expect(results).toContain('searchHref({ q: correction.corrected, category })')
+    expect(results).not.toContain(
       'searchHref({ q: correction.corrected, tag: tagApplied ? tag : null, category, facets })',
     )
-    expect(results).not.toContain(
-      'searchHref({ q: correction.corrected, tag: tagApplied ? tag : null })',
-    )
+    // 对照：searchHref 拼装函数本身未改弱——传了 facets 仍会拼出 f_*，
+    // 「丢分面」是调用点的决定（见 search-page.test.ts 同名守护）。
     const href = searchHref({ q: '笔记工具', tag: 'ai', category: cat, facets })
     expect(href).toContain('category=ai-tools')
     expect(href).toContain('f_pricing=free')
@@ -161,11 +170,13 @@ describe('U-112 残留：横幅/零结果/相关标签/结果行 chip 不丢分�
     expect(href).toContain('nocorrect=1')
   })
 
-  it('纠正横幅 didYouMean：保留 category/facets，tag 仍走 tagApplied 口径', () => {
-    expect(results).toContain(
+  it('纠正横幅 didYouMean：22:22 救援去分面——建议词只留 category，不带 tag/facets', () => {
+    // 与「已替你纠正为」同口径（见上一条）：didYouMean 只在零结果/纯语义时出现，
+    // 透传 facets 会把用户送回同一个零结果页，故只留 q + category。
+    expect(results).toContain('searchHref({ q: didYouMean, category })')
+    expect(results).not.toContain(
       'searchHref({ q: didYouMean, tag: tagApplied ? tag : null, category, facets })',
     )
-    expect(results).not.toContain('searchHref({ q: didYouMean, tag: tagApplied ? tag : null })')
   })
 
   it('零结果「去掉标签筛选」：只丢 tag，保留 category/facets', () => {
@@ -180,26 +191,29 @@ describe('U-112 残留：横幅/零结果/相关标签/结果行 chip 不丢分�
     expect(href).not.toContain('tag=')
   })
 
-  it('零结果「换个词试试」：新词保留 category/facets（!tag 守卫下本无 tag 可丢）', () => {
+  it('零结果「换个词试试」：22:22 救援去分面——新词只留 category，不带 facets', () => {
     const label = results.indexOf('换个词试试</p>')
     expect(label, 'search-results.tsx 缺少「换个词试试」').toBeGreaterThan(-1)
     const block = results.slice(label, label + 800)
-    expect(block).toContain('searchHref({ q: item, category, facets })')
+    expect(block).toContain('searchHref({ q: item, category })')
+    expect(block).not.toContain('searchHref({ q: item, category, facets })')
+    // 对照：searchHref 本身传了 facets 仍拼 f_*（调用点丢分面，函数未改弱）。
     const href = searchHref({ q: '备忘录', category: cat, facets })
     expect(href).toContain('category=ai-tools')
     expect(href).toContain('f_pricing=free')
   })
 
-  it('零结果「大家在搜」：透传 tag 保留热门词入口，不加 !tag 守卫', () => {
+  it('零结果「大家在搜」：22:22 救援去分面——热门词只留 category，不带 tag/facets', () => {
     const label = results.indexOf('大家在搜</p>')
     expect(label, 'search-results.tsx 缺少「大家在搜」').toBeGreaterThan(-1)
     const block = results.slice(label, label + 800)
-    expect(block).toContain('searchHref({ q: item, tag, category, facets })')
-    // 裁决：不加 !tag 守卫——守卫会整段隐藏热门词、丢掉发现入口；
-    // EmptyResults 的 tag 已是 tagApplied 口径（调用处传 tagApplied ? tag : null），
-    // 透传 tag 既保作用域又保入口。
+    expect(block).toContain('searchHref({ q: item, category })')
+    expect(block).not.toContain('searchHref({ q: item, tag, category, facets })')
+    // 裁决（22:22 改写）：热门词入口仍保留——不加 !tag 守卫隐藏整段；
+    // 但点选时丢掉 tag 与 facets，否则带分面零结果点热门词仍回零结果页。
+    // EmptyResults 的 tag 已是 tagApplied 口径，入口保留靠渲染条件，不靠透传。
     expect(results).toContain('{!hideGenericRecommendations && popular.length > 0 ? (')
-    // URL 口径：带 tag 点热门词，tag/category/f_* 全保留
+    // URL 口径：searchHref 本身传了 tag/facets 仍全拼（函数未改弱）。
     const href = searchHref({ q: '备忘录', tag: 'ai', category: cat, facets })
     expect(href).toContain('tag=ai')
     expect(href).toContain('category=ai-tools')

@@ -258,13 +258,17 @@ test.describe('AC-2.3 · 聚焦后 input 内容全选（断言 selectionStart/En
   }) => {
     await gotoHomeReady(page);
 
-    // 等网守监听挂上（与 first-visit-shortcut.spec.ts:41-50 同一判据）
-    await expect(page.getByRole('button', { name: /搜索站点、标签或拼音/ })).toBeVisible({
+    // 等网守监听挂上：顶栏搜索框是 role=combobox 的 input（search-palette.tsx:1890，
+    // aria-label 即占位文案），全仓没有 name 匹配 /搜索站点、标签或拼音/ 的 button
+    //（search.spec.ts:64-68，2026-11-26 实测；first-visit-shortcut.spec.ts 已不存在）。
+    // 等 input 挂载即等水合完成，网守的 keydown 监听随挂载；判据与 search.spec.ts
+    // openSearch 同款，只改就绪定位子，不动后面的全选断言。
+    await expect(page.locator('[data-search-input]')).toBeVisible({
       timeout: 60_000,
     });
     await page.waitForFunction(() => {
-      const trigger = document.querySelector('button[aria-label^="搜索站点、标签或拼音"]');
-      return !!trigger && Object.keys(trigger).some((key) => key.startsWith('__reactFiber$'));
+      const input = document.querySelector('[data-search-input]');
+      return !!input && Object.keys(input).some((key) => key.startsWith('__reactFiber$'));
     });
 
     // 先按一次把搜索框唤出来，再灌入内容。

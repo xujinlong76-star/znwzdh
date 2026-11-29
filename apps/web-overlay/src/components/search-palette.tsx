@@ -2340,6 +2340,68 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
             <span className="text-border">·</span>
             <span>按 Tab 切换模式</span>
           </div>
+          {recentDegraded && recent.length === 0 && (
+            <div className="px-3.5 py-2 text-xs text-muted-foreground flex items-center gap-1.5 bg-muted/40">
+              <Clock className="h-3 w-3" /> 最近搜索暂时不可用（服务未响应）
+            </div>
+          )}
+          {recent.length > 0 && (
+            <div>
+              <div className="px-3.5 py-2 text-xs font-medium text-muted-foreground flex items-center justify-between gap-1.5 bg-muted/40">
+                <span className="flex items-center gap-1.5">
+                  <Clock className="h-3 w-3" /> 最近搜索
+                </span>
+                {/* P3-13：一键清空，两步确认（同 /me/history）；确认文案按
+                    /me/history:6 的身份口径：当前身份是登录身份或本机匿名 id */}
+                <button
+                  type="button"
+                  aria-label={confirmClearRecent ? '确认清空最近搜索' : '清空最近搜索'}
+                  title={
+                    confirmClearRecent
+                      ? '将删除当前身份（登录身份或本机匿名 id）下的全部最近搜索'
+                      : '清空最近搜索'
+                  }
+                  onClick={() => void handleClearRecent()}
+                  className={
+                    confirmClearRecent
+                      ? 'rounded px-1.5 py-0.5 text-xs font-medium text-destructive-text hover:bg-destructive/15'
+                      : 'rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-accent/50 hover:text-foreground'
+                  }
+                >
+                  {confirmClearRecent ? '确认清空' : '清空'}
+                </button>
+              </div>
+              <div className="p-1">
+                {/* R3：行容器是 div，点选回填区与 × 按钮并列——<button> 里
+                    不能再嵌 <button>；× 命中区 32px，触屏 44px，不进 navItems */}
+                {recent.map((item) => (
+                  <div key={item.id} className="flex items-center gap-1 rounded hover:bg-accent/50">
+                    <button
+                      type="button"
+                      className="min-w-0 flex-1 text-left px-3 py-1.5 text-xs rounded text-muted-foreground hover:text-foreground flex items-center justify-between gap-2"
+                      onClick={() => setQuery(item.query)}
+                    >
+                      <span className="truncate min-w-0">{item.query}</span>
+                      <ArrowRight className="h-3 w-3 shrink-0 opacity-40" aria-hidden />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`删除最近搜索“${item.query}”`}
+                      title="删除这条最近搜索"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        void handleDeleteRecent(item)
+                      }}
+                      className="mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground pointer-coarse:h-11 pointer-coarse:w-11"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* 我的收藏（P1 #8）：空查询时展示最近 8 条收藏，打字可在结果面板里筛选 */}
           {emptyPanelFavorites.length > 0 && (
             <div className="p-2.5 bg-muted/20">

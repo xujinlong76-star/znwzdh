@@ -99,6 +99,7 @@ export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     };
 
     const maxRetries = 3;
+    let saved = false;
     for (let attempt = 0; attempt < maxRetries; attempt++) {
       const existing = await ctx.repo.getUserVault(crdtKey);
       let serverOps: CRDTOperation[] = [];
@@ -125,12 +126,15 @@ export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
       const expectedVersion = existing?.version ?? 0;
       const saveRes = await ctx.repo.saveUserVaultIfUnchanged(crdtKey, payloadStr, expectedVersion);
       if (saveRes.ok) {
+        saved = true;
         break;
       }
-      if (attempt === maxRetries - 1) {
-        // 重试耗尽后的兜底保底写入
-        await ctx.repo.saveUserVault(crdtKey, payloadStr);
-      }
+    }
+
+    if (!saved) {
+      // CAS 重试耗尽时必须保留并发写入，不得用无条件写入覆盖其他设备的操作日志。
+      reply.code(409);
+      return { ok: false, error: "同步冲突，请重试", code: "CRDT_SYNC_CONFLICT" };
     }
 
     return {

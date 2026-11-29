@@ -9,7 +9,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { parseSpeculativeIntent } from '@/lib/speculative'
 import { parseTechComparisonQuery } from '@/lib/comparison'
-import { ZERO_RTT_TOOLS, buildPaletteActions } from '@/lib/palette-actions'
+import { ZERO_RTT_TOOLS, buildPaletteActions, matchPaletteActions } from '@/lib/palette-actions'
 import { BUILTIN_DIY_PRESETS } from '@/lib/modular/diy-presets'
 import { matchDiyPaletteActions } from '@/lib/modular/diy-palette-actions'
 import { ensurePinyinLoaded } from '@/lib/palette-pinyin'
@@ -106,7 +106,7 @@ describe('mapCommandItems', () => {
   })
 })
 
-describe('filterCommandItems（单字回退过滤）', () => {
+describe('filterCommandItems（单字回退过滤）与 ≥2 字真实路径', () => {
   // 拼音通道要 pinyin-pro 动态加载后才打开（面板 effect 同款加载）；
   // 未加载时拼音断言会静默落空，所以这里先显式加载一次。
   beforeAll(async () => {
@@ -127,9 +127,17 @@ describe('filterCommandItems（单字回退过滤）', () => {
     expect(items.some((i) => i.group === 'preset' && i.title.includes('极简'))).toBe(true)
   })
 
-  it('拼音「jijian」命中极简预设（标题拼音第二通道）', () => {
-    const items = filterCommandItems(fullCommandItems(), 'jijian')
-    expect(items.some((i) => i.group === 'preset' && i.title.includes('极简'))).toBe(true)
+  it('≥2 字走面板真实路径：>极简 与 >zen 命中、>jijian 与 >as 不命中', () => {
+    // 改写原因（2026-11-30 复核 ISSUES-4，R7）：旧断言用 filterCommandItems 测
+    // 'jijian'，但面板只在过滤词为 1 字时调用 filterCommandItems；≥2 字走
+    // matchDiyPaletteActions / matchPaletteActions（search-palette.tsx
+    // commandItems）。预设名在 ≥2 字路径只按字面子串匹配、无拼音通道，这是
+    // 已知非阻塞局限，不要为让 >jijian 通过而改匹配逻辑。`>as` 不命中是因
+    // 命令标签是「深色」不是「暗色」，as 既非子串也非其拼音。
+    expect(matchDiyPaletteActions('极简', BUILTIN_DIY_PRESETS, {}).some((m) => m.presetId === 'zen-focus')).toBe(true)
+    expect(matchDiyPaletteActions('zen', BUILTIN_DIY_PRESETS, {}).some((m) => m.presetId === 'zen-focus')).toBe(true)
+    expect(matchDiyPaletteActions('jijian', BUILTIN_DIY_PRESETS, {})).toEqual([])
+    expect(matchPaletteActions('as', OPTS).some((a) => a.id === 'theme')).toBe(false)
   })
 
   it('无匹配的过滤词返回空列表（面板显示「没有匹配的命令」）', () => {

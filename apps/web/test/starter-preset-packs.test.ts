@@ -8,7 +8,8 @@
  *  2. 转换层：12 列无重叠、md/sm 断点正确派生、CustomCategory 与 widget
  *     一一对应、缺失引用安全过滤计数；
  *  3. 套用与回滚：一次提交同时改置顶 + 布局 + 搜索引擎，一次撤销回到
- *     套用前（布局与置顶走 Ctrl+Z 历史，搜索引擎按套用前备份恢复）。
+ *     套用前（同页内走 Ctrl+Z 历史；刷新后内存栈已空，走套用前备份恢复；
+ *     搜索引擎始终按套用前备份恢复）。
  *
  * 注意：vitest 是 node 环境，测试从 apps/web/test 运行（overlay 镜像）。
  * 运行前须先 `pnpm mirror:web`，否则 @/ 解析到旧镜像。
@@ -47,6 +48,7 @@ import {
   hydrateHomeDiy,
   resetHomeDiySharedState,
 } from '@/lib/modular/use-home-diy'
+import { flushHomeDiyDiskWrites, undoHomeDiy } from '@/lib/modular/home-diy-storage'
 import { isWorkspaceSnapshotProviderAvailable } from '@/lib/modular/preset-safety-bridge'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -446,6 +448,31 @@ describe('一键套用与回滚（fake window）', () => {
     expect(back.ok).toBe(true)
     expect(getHomeDiySnapshot().config.speedDialPinnedIds).toEqual(ai.pins)
     expect(getAppliedStarterPresetId()).toBe('preset-ai-explorer')
+  })
+
+  it('刷新后回滚仍生效：内存撤销栈已空时走套用前备份恢复', () => {
+    const pack = loadPresets().find((p) => p.id === 'preset-ai-explorer')!
+    const res = applyStarterPresetPack(pack)
+    expect(res.ok).toBe(true)
+    // 先把防抖的磁盘写刷盘（真实浏览器里定时器/beforeunload 会刷），
+    // 再模拟整页刷新：共享态重置后从 localStorage 重新 hydrate，撤销栈重建为空
+    flushHomeDiyDiskWrites()
+    resetHomeDiySharedState()
+    hydrateHomeDiy()
+    expect(getHomeDiySnapshot().config.speedDialPinnedIds).toEqual(pack.pins)
+    expect(undoHomeDiy()).toBeNull()
+    // 回滚必须走备份路径且恢复到套用前
+    const back = rollbackStarterPresetApply(pack, res.snapshotId)
+    expect(back.ok).toBe(true)
+    expect(back.method).toBe('backup')
+    const restored = getHomeDiySnapshot().config
+    expect(restored.speedDialPinnedIds).toEqual([])
+    expect(restored.customCategories).toEqual([])
+    expect(restored.workspaceLayoutV2).toBeUndefined()
+    expect(getCustomSearchEngines()).toEqual([])
+    expect(readLocalUserSettings().defaultSearchEngine).toBe('internal')
+    expect(getAppliedStarterPresetId()).toBeNull()
+    expect(browser.get(STARTER_PRESET_PRE_APPLY_KEY)).toBeNull()
   })
 
   it('buildNextHomeDiyConfig 是纯构造：不改旧配置对象', () => {

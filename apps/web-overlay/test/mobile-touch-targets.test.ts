@@ -110,6 +110,22 @@ describe('P1 #10 触控目标：搜索与页脚', () => {
     expect(src).toContain('className="mt-3 min-h-11"')
   })
 
+  it('search-palette：输入行 44px——输入框 h-11，三按钮 coarse 下 44×44，加载占位 h-11（2026-11-29 N1）', () => {
+    const src = read('src/components/search-palette.tsx')
+    // 输入框 38px（h-9.5）→ 44px（h-11）；行高由输入框撑起，header min-h-14（56px）不动
+    expect(src).toContain('h-11 min-w-0 flex-1')
+    expect(src).not.toContain('h-9.5')
+    // AI / 相似：细指针视觉仍 24px，coarse 下 h-11 + min-w-11 = ≥44×44 触控目标（两处）
+    expect(count(src, 'pointer-coarse:h-11 pointer-coarse:min-w-11')).toBe(2)
+    // 清空 ×：细指针视觉仍 24×24，coarse 下 h-11 w-11 = 44×44
+    expect(src).toContain('h-6 w-6 p-0 rounded-full hover:bg-muted pointer-coarse:h-11 pointer-coarse:w-11')
+    // 加载占位与已加载行同高，消除 4px 水合位移；header 高度不动
+    const toolbar = read('src/components/navigation-toolbar.tsx')
+    expect(toolbar).toContain('flex h-11 items-center gap-2 rounded-xl border border-border-strong')
+    expect(toolbar).not.toContain('flex h-10 items-center gap-2 rounded-xl border border-border-strong')
+    expect(toolbar).toContain('min-h-14')
+  })
+
   it('footer：两组语义链接与备案号链接全部 44px（2026-11-22 改 2 组布局）', () => {
     const src = read('src/components/footer.tsx')
     // 原为 17 个「·」分隔的链接，现改为 <nav> + 两个 <ul> 语义分组，

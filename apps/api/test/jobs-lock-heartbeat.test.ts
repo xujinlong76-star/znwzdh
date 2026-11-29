@@ -20,17 +20,14 @@ import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
 import { JobRunner } from "../src/jobs.ts";
 
-const LOCK_KEY = "lock:job-runner";
-
 let dir: string;
 let ctx: AppContext;
 
-function lockRow(): { holder: string; createdAt: number } | null {
-  const row = ctx.db.sqlite!
-    .prepare("SELECT response, created_at FROM idempotency WHERE key = ?")
-    .get(LOCK_KEY) as { response: string; created_at: number | string } | undefined;
-  if (!row) return null;
-  return { holder: row.response, createdAt: Number(row.created_at) };
+// 租约行在 sidecar 库 job_runner_lease 里（379782c1 起不再用 idempotency 锁行），
+// 经 Repository 读——与 JobRunner 走同一口径。
+async function lockRow(): Promise<{ holder: string; createdAt: number } | null> {
+  const lease = await ctx.repo.getJobRunnerLease();
+  return lease ? { holder: lease.holder, createdAt: lease.createdAt } : null;
 }
 
 beforeAll(async () => {
@@ -56,14 +53,14 @@ describe("JobRunner 单实例锁心跳", () => {
     let heldSinceAt = 0;
     (ctx.repo as unknown as { completeJob: (...a: unknown[]) => Promise<unknown> }).completeJob = async (...args) => {
       // 此刻锁刚被本轮抢到（任务体已完成），记下基线，然后模拟一段很长的执行
-      heldSinceAt = lockRow()!.createdAt;
+      heldSinceAt = (await lockRow())!.createdAt;
       // 心跳间隔 40ms：等到观察到 ≥3 个不同续期时间戳再收尾（上限 2s）。
       // 固定睡 300ms 在高负载下可能一次心跳都没轮到，会把「心跳存在」误判成失败。
       const distinct = new Set<number>();
       const deadline = Date.now() + 2_000;
       while (Date.now() < deadline && distinct.size < 3) {
         await new Promise((r) => setTimeout(r, 20));
-        const row = lockRow();
+        const row = await lockRow();
         if (row) {
           observed.push(row.createdAt);
           distinct.add(row.createdAt);
@@ -93,18 +90,16 @@ describe("JobRunner 单实例锁心跳", () => {
    * 不能把新持有者顶掉（否则两边 forever 互抢）。
    */
   it("锁被别的实例接管后，旧持有者的心跳不会顶掉新持有者", async () => {
-    ctx.db.sqlite!.prepare("DELETE FROM idempotency WHERE key = ?").run(LOCK_KEY);
-    ctx.db.sqlite!
-      .prepare("INSERT INTO idempotency (key, response, created_at) VALUES (?,?,?)")
-      .run(LOCK_KEY, "pid-new", Date.now());
+    // 新持有者先抢到 sidecar 租约（TTL 120s，与 JobRunner 的 LOCK_TTL_MS 同值）。
+    expect(await ctx.repo.acquireJobRunnerLease("pid-new", 120_000)).toBe(true);
 
     const stale = new JobRunner(ctx, { holder: "pid-old", lockHeartbeatMs: 40 });
     (stale as unknown as { lockHeld: boolean }).lockHeld = true;
     try {
       await (stale as unknown as { renewLock: () => Promise<void> }).renewLock();
-      expect(lockRow()!.holder).toBe("pid-new");
+      expect((await lockRow())!.holder).toBe("pid-new");
     } finally {
-      ctx.db.sqlite!.prepare("DELETE FROM idempotency WHERE key = ?").run(LOCK_KEY);
+      await ctx.repo.releaseJobRunnerLease("pid-new");
     }
   });
 });

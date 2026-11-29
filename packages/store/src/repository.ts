@@ -1938,25 +1938,30 @@ async revokeAllSessions(userId: string): Promise<number> {
     return jobsRepo.enqueueJobIfAbsent(this, kind, payload);
   }
 
-  /** 长任务进度上报（只对 running 生效，同时刷新 updated_at 供僵尸判定） */
-  async updateJobProgress(id: string, progress: { done: number; total: number }): Promise<void> {
-    return jobsRepo.updateJobProgress(this, id, progress);
+  /**
+   * 长任务进度上报（只对 running 生效，同时刷新 updated_at 供僵尸判定）。
+   * `runToken` 是认领时拿到的执行令牌：进度写回按令牌 CAS，只写自己的那次执行，
+   * 迟到的旧执行体写不进别人重跑后的行。
+   */
+  async updateJobProgress(id: string, progress: { done: number; total: number }, runToken: string): Promise<void> {
+    return jobsRepo.updateJobProgress(this, id, progress, runToken);
   }
 
-  async claimNextJob(opts: jobsRepo.ClaimJobOptions = {}): Promise<JobRecord | null> {
+  async claimNextJob(opts: jobsRepo.ClaimJobOptions = {}): Promise<jobsRepo.ClaimedJob | null> {
     return jobsRepo.claimNextJob(this, opts);
   }
 
-  async completeJob(id: string, error?: string | null, opts: { retryAt?: number | null; exhausted?: boolean; durationMs?: number } | null = null): Promise<boolean> {
+  async completeJob(id: string, error: string | null, opts: jobsRepo.JobCompletionOptions): Promise<boolean> {
     return jobsRepo.completeJob(this, id, error, opts);
   }
 
   /**
    * 执行心跳：续期并回报当前执行态。
    * `running` = 正常；`cancelling` = 已要求停手；`null` = 行已离开执行态，必须停手。
+   * `runToken` 是认领时拿到的执行令牌：只给自己的那次执行续期。
    */
-  async heartbeatJob(id: string): Promise<"running" | "cancelling" | null> {
-    return jobsRepo.heartbeatJob(this, id);
+  async heartbeatJob(id: string, runToken: string): Promise<"running" | "cancelling" | null> {
+    return jobsRepo.heartbeatJob(this, id, runToken);
   }
 
   async listJobs(status?: string, limit = 50, offset = 0, options: { cursor?: string } = {}): Promise<JobRecord[]> {
@@ -1978,15 +1983,15 @@ async revokeAllSessions(userId: string): Promise<number> {
   }
 
   /** 预算到点：由 Runner 把 running 标成「已要求停手、尚未确认」 */
-  async markJobCancelling(id: string, note: string): Promise<boolean> {
-    return jobsRepo.markJobCancelling(this, id, note);
+  async markJobCancelling(id: string, note: string, runToken: string): Promise<boolean> {
+    return jobsRepo.markJobCancelling(this, id, note, runToken);
   }
 
   /** handler 确认停手后，把 `cancelling` 收成 cancelled / failed 终态 */
   async settleCancellingJob(
     id: string,
     terminal: "cancelled" | "failed",
-    opts: { error?: string | null; durationMs?: number } = {},
+    opts: { error?: string | null; durationMs?: number; runToken: string },
   ): Promise<boolean> {
     return jobsRepo.settleCancellingJob(this, id, terminal, opts);
   }
@@ -2001,6 +2006,29 @@ async revokeAllSessions(userId: string): Promise<number> {
 
   async reapStaleJobs(timeoutMs = 15 * 60 * 1000): Promise<number> {
     return jobsRepo.reapStaleJobs(this, timeoutMs);
+  }
+
+  /**
+   * 抢 JobRunner 单例租约（同一 Db 上多个 Runner 只一个能跑任务消费）。
+   * 返回 true = 拿到租约；false = 已有别人持有且未过期，TTL 到点可被接管。
+   */
+  async acquireJobRunnerLease(holder: string, ttlMs: number): Promise<boolean> {
+    return jobsRepo.acquireJobRunnerLease(this, holder, ttlMs);
+  }
+
+  /** holder 条件续期：返回续到的行数，0 = 租约已被夺，旧 Runner 必须立即停手。 */
+  async renewJobRunnerLease(holder: string): Promise<number> {
+    return jobsRepo.renewJobRunnerLease(this, holder);
+  }
+
+  /** 只释放自己的租约，迟到的旧持有者不能删掉新持有者的锁。 */
+  async releaseJobRunnerLease(holder: string): Promise<void> {
+    jobsRepo.releaseJobRunnerLease(this, holder);
+  }
+
+  /** 协调租约读数，用于运维观测与 fencing 回归测试。 */
+  async getJobRunnerLease(): Promise<jobsRepo.JobRunnerLease | null> {
+    return jobsRepo.getJobRunnerLease(this);
   }
 
 

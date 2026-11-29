@@ -133,7 +133,22 @@ export async function mergeIdentity(
   if (previous) return previous;
 
   return repo.withTransaction(async () => {
-    // 事务内再查一次：并发双击时后到的事务直接返回已有结果
+    // 同一 source 的合并必须跨实例串行化：单实例 dbGate 不足以保护 PG 多副本。
+    // SQLite 的 BEGIN IMMEDIATE 已提供写锁；PG 由事务级 advisory lock 保护。
+    await repo.acquireAdvisoryXactLock("identity-merge:" + source);
+
+    // 等待锁期间，另一实例可能已把 source 合并到不同 target。
+    // 锁内重新解析两端并复查记录，禁止同一 source 被并发拆分到两个 canonical 身份。
+    const canonicalSource = await resolveIdentity(repo, source);
+    const canonicalTarget = await resolveIdentity(repo, target);
+    if (canonicalSource !== source) {
+      const completed = await findMerge(repo, source, canonicalSource);
+      if (completed && canonicalSource === canonicalTarget) return completed;
+      throw new Error("身份 source 已合并到其他 canonical 身份：" + canonicalSource);
+    }
+    target = canonicalTarget;
+    if (source === target) throw new Error("source 与 target 已解析为同一身份，无需合并");
+
     const again = await findMerge(repo, source, target);
     if (again) return again;
 

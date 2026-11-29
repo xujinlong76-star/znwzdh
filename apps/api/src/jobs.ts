@@ -580,7 +580,7 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
    * 官方种子同步 / 订阅源同步：**手动触发，绝不自动调度**。
    * 与 backup_restore 同款 MANUAL 声明（见其上方注释）：两者都会向插件市场
    * 写库，误加进排期表就会真的自动跑。预算按 42 个种子 / 500 条订阅清单
-   * 的逐条写库给到 5 分钟（实测同步全量种子约数秒，留足余量）。
+   * 的逐条写库给到 5 分钟（开发栈实测全量种子同步约 34 秒，留足余量）。
    */
   plugin_seed_sync: { cron: "MANUAL", timeoutMs: 300_000, maxConcurrency: 1 },
   plugin_tap_sync: { cron: "MANUAL", timeoutMs: 300_000, maxConcurrency: 1 },

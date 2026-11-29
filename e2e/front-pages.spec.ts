@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 test.describe('核心旅程 4：前台多维探索与高频核心页面冒烟测试', () => {
   test('榜单页 (/hot)：正常加载并支持热度榜与新品榜标签切换', async ({ page }) => {
     await page.goto('/hot');
-    await expect(page.getByRole('heading', { name: '全站精选风向标与趋势榜' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '全网热榜', exact: true })).toBeVisible();
 
     // 验证 Tab 切换
     const newTab = page.getByRole('tab', { name: /最新入库榜/ });

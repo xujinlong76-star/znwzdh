@@ -70,6 +70,18 @@ describe("Query Intent: parseFacetedQuery 分面修饰符提取", () => {
     expect(res.cleanedQuery).toBe("docker");
   });
 
+  it("救援词里的显式 pricing:free 算子仍精确单值（零结果救援去分面不影响词内算子）", () => {
+    // 救援链接只丢 URL 上的 f_* 分面参数，q 原样带过去；词里的 pricing:free
+    // 到中枢仍由 parseFacetedQuery 解析，精确产出一个 free
+    const res = parseFacetedQuery("笔记 pricing:free");
+    expect(res.inferredFacets).toEqual({ pricing: ["free"] });
+    expect(res.cleanedQuery).toBe("笔记");
+    // 词里同时有自然语言“免费”与显式算子也不叠加：去重后仍是单值
+    const resDup = parseFacetedQuery("免费笔记 pricing:free");
+    expect(resDup.inferredFacets).toEqual({ pricing: ["free"] });
+    expect(resDup.cleanedQuery).toBe("笔记");
+  });
+
   it("支持全组合超级检索算子解析", () => {
     const res = parseFacetedQuery('cat:design #ui 开源 -adobe "vector editor"');
     expect(res.inferredCategory).toBe("design");

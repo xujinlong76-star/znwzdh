@@ -398,3 +398,67 @@ describe('U-210：已选分面 chips 不依赖 /api/facets 分布', () => {
     expect(view).toContain('去掉分面「${chip.keyLabel}')
   })
 })
+
+describe('零结果救援去分面：救援链接不带已选分面（W4）', () => {
+  const view = overlaySource('src/app/search/search-results.tsx')
+
+  it('换个词 / 大家在搜：两处 searchHref 只传 q 与 category，不传 facets 与 tag', () => {
+    // suggestions 与 popular 共用 `href={searchHref({ q: item, category })}` 这一行
+    const calls = view.split('href={searchHref({ q: item, category })}').length - 1
+    expect(calls).toBe(2)
+    // 旧口径（:405 带 facets、:421 带 tag + facets）必须已消失
+    expect(view).not.toContain('searchHref({ q: item, category, facets })')
+    expect(view).not.toContain('searchHref({ q: item, tag, category, facets })')
+  })
+
+  it('纠错 / didYouMean：searchHref 只传 q 与 category，不带 tag 与 facets', () => {
+    expect(view).toContain('href={searchHref({ q: correction.corrected, category })}')
+    expect(view).toContain('href={searchHref({ q: didYouMean, category })}')
+    expect(view).not.toContain(
+      'searchHref({ q: correction.corrected, tag: tagApplied ? tag : null, category, facets })',
+    )
+    expect(view).not.toContain('searchHref({ q: didYouMean, tag: tagApplied ? tag : null, category, facets })')
+  })
+
+  it('4 处救援 href 在已选 facets={pricing:[paid]} 下均不含 f_pricing 与 tag', () => {
+    // 调用点根本不传 facets / tag：无论页上选了什么分面，拼出的 href 都只有 q（+ category）
+    for (const q of ['笔记', 'ai 工具', 'note']) {
+      const href = searchHref({ q, category: 'dev' })
+      expect(href, q).not.toContain('f_pricing')
+      expect(href, q).not.toContain('f_')
+      expect(href, q).not.toContain('tag=')
+    }
+    // 对照：分面是调用点传进去才出现——searchHref 本身仍会拼 f_pricing，
+    // 所以“丢分面”是调用点的决定，不是拼装函数被改弱了
+    expect(searchHref({ q: '笔记', category: 'dev', facets: { pricing: ['paid'] } })).toContain('f_pricing=paid')
+    expect(searchHref({ q: '笔记', category: 'dev', tag: 'ai' })).toContain('tag=ai')
+  })
+
+  it('无分面时救援 href 与改前一致：只含 q 与 category', () => {
+    // 改前无分面时同一调用点产出的就是这个 href；去分面只删了参数，没改拼装
+    expect(searchHref({ q: '笔记', category: 'dev' })).toBe('/search?q=%E7%AC%94%E8%AE%B0&category=dev')
+    expect(searchHref({ q: 'ai 工具', category: 'dev' })).toBe('/search?q=ai+%E5%B7%A5%E5%85%B7&category=dev')
+  })
+
+  it('热榜行标签 chip 去分面：EmptyResults 内 ResultRow 传 facets={{}}', () => {
+    // 全文件只有这一处 facets={{}}，就是零结果页热榜块内的 ResultRow 调用
+    expect(view.split('facets={{}}').length - 1).toBe(1)
+    const hot = view.slice(view.indexOf('今日热榜站点'))
+    const row = hot.slice(hot.indexOf('<ResultRow'), hot.indexOf('/>', hot.indexOf('<ResultRow')))
+    expect(row).toContain('facets={{}}')
+    // 行内标签 chip 用同一 facets 拼 href（:240 searchHref({ tag, category, facets }))：
+    // 空分面拼不出任何 f_*，点 chip 不会把 paid 分面带回搜索
+    expect(searchHref({ tag: 'ai', category: 'dev', facets: {} })).toBe('/search?tag=ai&category=dev')
+    expect(searchHref({ tag: 'ai', category: 'dev', facets: {} })).not.toContain('f_')
+  })
+
+  it('不动的仍不动：有结果页 ResultRow 与恢复类链接仍带 facets', () => {
+    // 有结果页两处 ResultRow（:553 / :1108）仍透传已选分面，行内标签 chip 行为不变
+    expect(view.split('facets={facets} externalRel={externalRel}').length - 1).toBe(2)
+    // 「回到第 1 页」与「去掉标签筛选」是恢复动作，必须保留分面（U-143）
+    expect(view).toContain('searchHref({ q, tag, category, facets })')
+    expect(view).toContain('searchHref({ q, category, facets })')
+    // 「搜原来的」同样不动：纠错回退仍带 facets + nocorrect
+    expect(view).toContain('searchHref({ q: correction.original, tag: tagApplied ? tag : null, category, facets, nocorrect: true })')
+  })
+})

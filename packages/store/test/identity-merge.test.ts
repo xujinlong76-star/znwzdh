@@ -121,6 +121,32 @@ describe("身份合并：匿名数据并入登录身份", () => {
     expect(overview.aliases).toContain(anon);
   });
 
+
+  it("身份别名链超过五跳仍解析到最终 canonical 身份", async () => {
+    const now = Date.now();
+    const chain = Array.from({ length: 8 }, (_, i) => `alias-long-${i}`);
+    for (let i = 0; i < chain.length - 1; i++) {
+      await repo.run(
+        "INSERT INTO identity_aliases (alias, canonical, created_at) VALUES (?,?,?)",
+        [chain[i], chain[i + 1], now + i],
+      );
+    }
+    expect(await repo.resolveIdentity(chain[0]!)).toBe(chain[chain.length - 1]);
+  });
+
+  it("身份别名环必须明确报错，不能静默返回错误身份", async () => {
+    const now = Date.now();
+    await repo.run(
+      "INSERT INTO identity_aliases (alias, canonical, created_at) VALUES (?,?,?)",
+      ["alias-cycle-a", "alias-cycle-b", now],
+    );
+    await repo.run(
+      "INSERT INTO identity_aliases (alias, canonical, created_at) VALUES (?,?,?)",
+      ["alias-cycle-b", "alias-cycle-a", now + 1],
+    );
+    await expect(repo.resolveIdentity("alias-cycle-a")).rejects.toThrow("身份别名链存在循环");
+  });
+
   it("重复合并幂等：返回首次统计，不重复搬运", async () => {
     const again = await repo.mergeIdentity(anon, user);
     expect(again.alreadyMerged).toBe(true);

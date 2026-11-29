@@ -343,7 +343,7 @@
    "job": "seo-audit-prod",
    "blocks": false,
    "test": "scripts/seo-audit.test.ts",
-   "why": "手动/定时作业：只跑 workflow_dispatch / schedule，不参与合并门禁（豁免必须显式登记）"
+   "why": "手动作业：只跑 workflow_dispatch，不参与合并门禁（豁免必须显式登记）"
   },
   {
    "name": "coverage",

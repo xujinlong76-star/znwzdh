@@ -1,4 +1,4 @@
-import { AsyncLocalStorage } from "node:async_hooks";
+import { getDbAccessState, isActiveTransaction, registerDbAccessAlias } from "./db-access.ts";
 import {
   type Category,
   type Collection,
@@ -160,59 +160,6 @@ function isWriteStatement(sqlText: string): boolean {
 }
 
 /**
- * 数据库访问闸门（读写锁）。
- *
- * SQLite 只有一个连接，事务一旦 BEGIN，任何在 `await` 期间插进来的普通查询
- * 都会落进这个事务；事务回滚时，普通查询的写入会被一起抹掉。
- * 事务持有写锁、普通查询持有读锁，确保「事务期间没有外部 SQL」。
- *
- * 注意：`read()` 只接受**只读**语句。调用方（`raw`/`runCount`）已按 SQL
- * 类型自动路由，写语句不会再进到这里——见 `isWriteStatement`。
- */
-class DbAccessGate {
-  private writing = false;
-  private readonly writeQueue: Array<() => void> = [];
-
-  /**
-   * 读操作零阻塞执行。
-   * SQLite WAL 模式原生支持多读并发，查询不排队、不被写锁阻断，极大提升搜索与浏览吞吐。
-   */
-  async read<T>(fn: () => Promise<T>): Promise<T> {
-    return fn();
-  }
-
-  /**
-   * 写操作 FIFO 串行互斥队列。
-   * 确保单连接/单写模型下写事务按序执行，彻底消除 SQLITE_BUSY。
-   */
-  async write<T>(fn: () => Promise<T>): Promise<T> {
-    await this.acquireWrite();
-    try {
-      return await fn();
-    } finally {
-      this.releaseWrite();
-    }
-  }
-
-  private acquireWrite(): Promise<void> {
-    if (!this.writing) {
-      this.writing = true;
-      return Promise.resolve();
-    }
-    return new Promise((resolve) => this.writeQueue.push(resolve));
-  }
-
-  private releaseWrite(): void {
-    const next = this.writeQueue.shift();
-    if (next) {
-      next();
-    } else {
-      this.writing = false;
-    }
-  }
-}
-
-/**
  * 数据仓储。
  *
  * 这一层是「NavSphere 的 JSON 世界」与「真实数据库」之间的翻译层。
@@ -234,15 +181,19 @@ export class Repository {
    * A 请求开事务后，B 请求看到计数 > 0 就会绕过 BEGIN 直接执行，
    * 其写入被并入 A 的事务 —— A 回滚时 B 已「提交」的数据一起消失。
    * AsyncLocalStorage 把判断范围收窄到「同一条异步调用链」，并发请求互不可见。
+   *
+   * 必须与 SqliteVecStore / dashboard / maintenance / search 等直读域模块共用同一
+   * AsyncLocalStorage 与同一把闸门，否则同一物理库会出现两套互不相识的锁，事务隔离失效。
+   * 由 db-access.ts 的共享 state 提供，见构造函数。
    */
-  private readonly txContext = new AsyncLocalStorage<{ inTx: boolean; pgClient?: unknown }>();
+  private readonly txContext: ReturnType<typeof getDbAccessState>["txContext"];
   /**
-   * 事务 / 普通查询互斥闸门。
+   * 事务 / 普通查询互斥闸门（复用 db-access.ts 的共享实例）。
    *
    * SQLite 只有一个连接；PostgreSQL 分支为了原子性会临时把 `db.pg` 指向独占连接。
    * 事务期间必须阻止普通查询插进同一个连接，否则事务回滚会连带丢失外部写入。
    */
-  private readonly dbGate = new DbAccessGate();
+  private readonly dbGate: ReturnType<typeof getDbAccessState>["gate"];
   /** 集合绑定（json_each / ANY）能力探测结果：null = 尚未探测 */
   private collectionBindOk: boolean | null = null;
 
@@ -253,45 +204,72 @@ export class Repository {
       get: (target, prop, receiver) => {
         if (prop === 'pg') {
           const store = this.txContext.getStore();
-          if (store?.pgClient) return store.pgClient;
+          // 只有「活跃事务」才路由到独占连接；事务结束后滞留的旧 context（active=false）
+          // 不能再借用已释放的 pgClient，必须回到 pool。
+          if (isActiveTransaction(store) && store?.pgClient) return store.pgClient;
         }
         return Reflect.get(target, prop, receiver);
       },
     });
+    // repo.db 是 PG 事务连接路由用的 Proxy。域模块若仍以 repo.db 为键，会给同一物理库
+    // 再建一套闸门/AsyncLocalStorage，事务隔离随之失效——把 Proxy 注册为原始 db 的别名，
+    // 两者共享同一 state（gate + txContext）。
+    const state = registerDbAccessAlias(this.db, db);
+    this.txContext = state.txContext;
+    this.dbGate = state.gate;
   }
 
   async withTransaction<T>(action: () => Promise<T>): Promise<T> {
-    // 真嵌套（同一异步调用链）：复用外层事务，不重复 BEGIN
-    if (this.txContext.getStore()?.inTx) return action();
+    // 真嵌套（同一异步调用链、外层事务仍活跃）：复用外层事务，不重复 BEGIN
+    if (isActiveTransaction(this.txContext.getStore())) return action();
 
     // 写锁覆盖整个 BEGIN ... COMMIT，普通查询在此期间排队
     return this.dbGate.write(() => this.runTransaction(action));
   }
 
+  /**
+   * 只重试单条语句（BEGIN / COMMIT），绝不重跑整个 action。
+   *
+   * 历史缺陷：把 BEGIN + action + COMMIT 包在同一个循环里遇到 BUSY 就整体重试，
+   * 导致 action 的副作用（外部写、发消息）被执行多次。BEGIN 失败时 action 还没跑，
+   * 可以重试；COMMIT 失败时 action 已经产生副作用，只能重试 COMMIT 本身。
+   */
+  private async execWithBusyRetry(exec: () => void): Promise<void> {
+    let lastErr: unknown = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        exec();
+        return;
+      } catch (err) {
+        lastErr = err;
+        const msg = err instanceof Error ? err.message : String(err);
+        if (!/BUSY|LOCKED/i.test(msg) || attempt === 3) throw err;
+        await new Promise((r) => setTimeout(r, 50 * 2 ** (attempt - 1)));
+      }
+    }
+    throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
+  }
+
   private async runTransaction<T>(action: () => Promise<T>): Promise<T> {
     if (this.db.dialect === "sqlite" && this.db.sqlite) {
       try { this.db.sqlite.exec("PRAGMA busy_timeout = 5000"); } catch { /* ignore */ }
-      let lastErr: unknown = null;
-      for (let attempt = 1; attempt <= 3; attempt++) {
-        try {
-          this.db.sqlite.exec("BEGIN IMMEDIATE");
-          try {
-            const result = await this.txContext.run({ inTx: true }, action);
-            this.db.sqlite.exec("COMMIT");
-            return result;
-          } catch (err) {
-            try { this.db.sqlite.exec("ROLLBACK"); } catch { /* ignore */ }
-            throw err;
-          }
-        } catch (err) {
-          lastErr = err;
-          const msg = err instanceof Error ? err.message : String(err);
-          // 只有 BUSY/LOCKED 才重试，其它错误直接抛
-          if (!/BUSY|LOCKED/i.test(msg) || attempt === 3) throw err;
-          await new Promise((r) => setTimeout(r, 50 * 2 ** (attempt - 1)));
-        }
+      // BEGIN 可重试：此刻 action 尚未执行。
+      await this.execWithBusyRetry(() => this.db.sqlite!.exec("BEGIN IMMEDIATE"));
+      // 事务上下文对象按引用被子异步链捕获；事务结束必须翻转 active，
+      // 否则延迟回调仍持有旧 context 绕过闸门，读到回滚掉的数据。
+      const ctx = { inTx: true, active: true, pgClient: undefined as unknown };
+      let result: T;
+      try {
+        result = await this.txContext.run(ctx, action);
+      } catch (err) {
+        try { this.db.sqlite.exec("ROLLBACK"); } catch { /* ignore */ }
+        throw err;
+      } finally {
+        ctx.active = false;
       }
-      throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
+      // COMMIT 只重试 COMMIT 本身；BUSY 不回滚（事务已生效，回滚反而丢失提交）。
+      await this.execWithBusyRetry(() => this.db.sqlite!.exec("COMMIT"));
+      return result;
     } else if (this.db.dialect === "pg" && this.db.pg) {
       // 必须在独占连接上跑 BEGIN/COMMIT，否则 pool 会把语句打散到不同连接，原子性丢失。
       const poolAny = this.db.pg as unknown as {
@@ -300,29 +278,39 @@ export class Repository {
       };
       if (typeof poolAny.connect === "function") {
         const client = await poolAny.connect();
+        const ctx = { inTx: true, active: true, pgClient: client as unknown };
         try {
           await client.query("BEGIN", []);
-          const result = await this.txContext.run({ inTx: true, pgClient: client }, action);
+          const result = await this.txContext.run(ctx, action);
           await client.query("COMMIT", []);
           return result;
         } catch (err) {
           try { await client.query("ROLLBACK", []); } catch { /* ignore */ }
           throw err;
         } finally {
+          ctx.active = false;
           client.release();
         }
       }
+      const ctx = { inTx: true, active: true, pgClient: undefined as unknown };
       try {
         await this.db.pg.query("BEGIN");
-        const result = await this.txContext.run({ inTx: true }, action);
+        const result = await this.txContext.run(ctx, action);
         await this.db.pg.query("COMMIT");
         return result;
       } catch (err) {
         try { await this.db.pg.query("ROLLBACK"); } catch { /* ignore */ }
         throw err;
+      } finally {
+        ctx.active = false;
       }
     }
-    return this.txContext.run({ inTx: true }, action);
+    const ctx = { inTx: true, active: true, pgClient: undefined as unknown };
+    try {
+      return await this.txContext.run(ctx, action);
+    } finally {
+      ctx.active = false;
+    }
   }
 
   /* ------------------------- 站点 ------------------------- */
@@ -1336,7 +1324,7 @@ async revokeAllSessions(userId: string): Promise<number> {
 
   async relayNotifications(limit = 50, emailSender?: notificationsRepo.NotificationEmailSender): Promise<notificationsRepo.RelayNotificationsResult> {
     // 必须拥有顶层事务边界，失败后才能完整回滚并独立记录重试。
-    if (this.txContext.getStore()?.inTx) throw new Error("relayNotifications must run outside a transaction");
+    if (isActiveTransaction(this.txContext.getStore())) throw new Error("relayNotifications must run outside a transaction");
     return notificationsRepo.relayNotifications(this, limit, emailSender);
   }
 
@@ -2392,14 +2380,14 @@ async revokeAllSessions(userId: string): Promise<number> {
    * 只读语句才走零阻塞读路径。`runCount` 名字看着像读，实际几乎都是写（DELETE/UPDATE）。
    */
   async runCount(sqlText: string, params: unknown[]): Promise<number> {
-    if (this.txContext.getStore()?.inTx) return ioRepo.runCount(this, sqlText, params);
+    if (isActiveTransaction(this.txContext.getStore())) return ioRepo.runCount(this, sqlText, params);
     const exec = () => ioRepo.runCount(this, sqlText, params);
     return isWriteStatement(sqlText) ? this.dbGate.write(exec) : this.dbGate.read(exec);
   }
 
   /** @internal repository/* 域函数使用（同上：写语句走写队列，只读走读路径） */
   async raw(sqlText: string, params: unknown[] = []): Promise<Record<string, any>[]> {
-    if (this.txContext.getStore()?.inTx) return ioRepo.raw(this, sqlText, params);
+    if (isActiveTransaction(this.txContext.getStore())) return ioRepo.raw(this, sqlText, params);
     const exec = () => ioRepo.raw(this, sqlText, params);
     return isWriteStatement(sqlText) ? this.dbGate.write(exec) : this.dbGate.read(exec);
   }
@@ -2440,7 +2428,7 @@ async revokeAllSessions(userId: string): Promise<number> {
 
   /** @internal repository/* 域函数使用 */
   async run(sqlText: string, params: unknown[] = []): Promise<void> {
-    if (this.txContext.getStore()?.inTx) return ioRepo.run(this, sqlText, params);
+    if (isActiveTransaction(this.txContext.getStore())) return ioRepo.run(this, sqlText, params);
     return this.dbGate.write(() => ioRepo.run(this, sqlText, params));
   }
 

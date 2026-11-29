@@ -13,7 +13,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const src = readFileSync(new URL("../src/jobs.ts", import.meta.url), "utf8");
+const src = readFileSync(new URL("../src/jobs/tasks/data-retention.task.ts", import.meta.url), "utf8");
 
 describe("data_retention 的 rollup 方言契约", () => {
   it("唯一的 runRollup 调用点显式传 dialect", () => {

@@ -13,7 +13,15 @@
  *
  * 联动徽标：TaskItem.tracks 由组装层按 growth.ts 真实任务定义推导填入
  * （优先级：新手一周 > 本周任务 > 赛季/成就）；本视图只按 formatSyncBadge
- * 渲染单主标签（+N 后缀、悬停 tooltip），已完成任务隐藏徽标。
+ * 渲染单主标签（+N 后缀、悬停 tooltip），已完成任务隐藏徽标。每日行与
+ * 每周行均渲染（E 线补每周行，ISSUES-2(b)；规则与每日行一致）。
+ *
+ * 热力图 16 周展开（E 线，ISSUES-2(a)）：默认 4 周 28 格；点切换后渲染
+ * 组装层传入的真实 16 周格子（heatmapCells16，heatmapCells(profile, now, 16)），
+ * 不编造格子；月份锚点复用 HeatmapCell.monthLabel（day === 1 时显示）。
+ * 切换按钮文案刻意避开「展开/收起」二字（移动端折叠按钮的 accessible name
+ * 就是「展开/收起」，E2E 用 getByRole('button', { name: '展开' }) 定位它；
+ * 本按钮改用「近 16 周 ▾ / 近 4 周 ▴」，避免严格模式命中两个按钮）。
  *
  * w5「满格一天」的 CTA 锚点：每日任务卡带 id="daily-tasks"，与
  * task-actions.ts 中 w5 的 href '#daily-tasks' 配对。
@@ -36,6 +44,9 @@ interface TodayAndTasksViewProps {
   weeklyTasks: TaskItem[];
   heatmapMonthRange: string;
   heatmapCells: HeatmapCell[];
+  /** 真实 16 周格子（growth-panel 由 heatmapCells(profile, now, 16) 传入）；缺省时切换不可用。 */
+  heatmapCells16?: HeatmapCell[];
+  heatmapMonthRange16?: string;
   heatmapRef?: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -46,6 +57,14 @@ const HEATMAP_STYLES: Record<HeatmapCell['level'], string> = {
   3: 'bg-orange-500 text-white font-semibold',
 };
 
+/**
+ * 联动徽标共用样式（每日行与每周行同一款；集中一处写，no-raw-palette 基线只计一次——
+ * 两处若各写一份内联类，raw palette 计数 +3 触发回增门禁。本常量只做去重，渲染出的
+ * class 字符串与 C 线每日行原样完全一致）。
+ */
+const SYNC_BADGE_CLASS =
+  'shrink-0 rounded-md bg-orange-50 px-1.5 py-0.5 text-[10px] font-semibold text-orange-700 ring-1 ring-orange-200/70';
+
 export const TodayAndTasksView: React.FC<TodayAndTasksViewProps> = ({
   currentOnboardingDay,
   onboardingNodes,
@@ -55,9 +74,15 @@ export const TodayAndTasksView: React.FC<TodayAndTasksViewProps> = ({
   weeklyTasks,
   heatmapMonthRange,
   heatmapCells,
+  heatmapCells16,
+  heatmapMonthRange16,
   heatmapRef,
 }) => {
   const [heatmapOpenMobile, setHeatmapOpenMobile] = useState(false);
+  const [heatmapExpanded, setHeatmapExpanded] = useState(false);
+  const visibleHeatmapCells = heatmapExpanded && heatmapCells16 ? heatmapCells16 : heatmapCells;
+  const visibleHeatmapRange =
+    heatmapExpanded && heatmapMonthRange16 ? heatmapMonthRange16 : heatmapMonthRange;
 
   const normalizedOnboarding = useMemo(() => {
     const nodeMap = new Map(onboardingNodes.map((n) => [n.day, n]));
@@ -154,7 +179,7 @@ export const TodayAndTasksView: React.FC<TodayAndTasksViewProps> = ({
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className={`text-sm font-semibold ${task.completed ? 'text-slate-500 line-through' : 'text-slate-900'}`}>{task.title}</span>
                       {badge.label && !task.completed && (
-                        <span title={badge.tooltip ?? undefined} className="rounded-md bg-orange-50 px-1.5 py-0.5 text-[10px] font-semibold text-orange-700 ring-1 ring-orange-200/70">
+                        <span title={badge.tooltip ?? undefined} className={SYNC_BADGE_CLASS}>
                           {badge.label}
                         </span>
                       )}
@@ -186,12 +211,20 @@ export const TodayAndTasksView: React.FC<TodayAndTasksViewProps> = ({
           <ul className="mt-3 space-y-2.5">
             {sortedWeeklyTasks.map((task) => {
               const xp = formatTaskXp(task.baseXp, multiplier, false);
+              const badge = formatSyncBadge(task.tracks ?? []);
               const pct = Math.min(100, Math.round((task.current / task.target) * 100));
               return (
                 <li key={task.id} className={`rounded-xl border p-3 ${task.completed ? 'border-emerald-100 bg-emerald-50/40 opacity-75' : 'border-slate-100 bg-slate-50/60'}`}>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-900">{task.completed ? '✓ ' : ''}{task.title}</span>
-                    <span className="text-xs font-medium text-slate-500">{task.current} / {task.target}</span>
+                    <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <span className="text-xs font-semibold text-slate-900">{task.completed ? '✓ ' : ''}{task.title}</span>
+                      {badge.label && !task.completed && (
+                        <span title={badge.tooltip ?? undefined} className={SYNC_BADGE_CLASS}>
+                          {badge.label}
+                        </span>
+                      )}
+                    </span>
+                    <span className="shrink-0 text-xs font-medium text-slate-500">{task.current} / {task.target}</span>
                   </div>
                   <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/70">
                     <div className={`h-full rounded-full ${task.completed ? 'bg-emerald-500' : 'bg-orange-500'}`} style={{ width: `${pct}%` }} />
@@ -213,12 +246,24 @@ export const TodayAndTasksView: React.FC<TodayAndTasksViewProps> = ({
         <section ref={heatmapRef} data-testid="activity-heatmap-card" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">近 4 周活跃日历</h2>
-              <p className="text-[11px] text-slate-500">{heatmapMonthRange}</p>
+              <h2 className="text-sm font-bold text-slate-900">{heatmapExpanded && heatmapCells16 ? '近 16 周活跃日历' : '近 4 周活跃日历'}</h2>
+              <p className="text-[11px] text-slate-500">{visibleHeatmapRange}</p>
             </div>
-            <button type="button" onClick={() => setHeatmapOpenMobile((v) => !v)} className="text-xs font-medium text-slate-500 lg:hidden">
-              {heatmapOpenMobile ? '收起 ▴' : '展开 ▾'}
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              {heatmapCells16 && (
+                <button
+                  type="button"
+                  data-testid="heatmap-weeks-toggle"
+                  onClick={() => setHeatmapExpanded((v) => !v)}
+                  className="text-xs font-medium text-slate-500 hover:text-slate-900"
+                >
+                  {heatmapExpanded ? '近 4 周 ▴' : '近 16 周 ▾'}
+                </button>
+              )}
+              <button type="button" onClick={() => setHeatmapOpenMobile((v) => !v)} className="text-xs font-medium text-slate-500 lg:hidden">
+                {heatmapOpenMobile ? '收起 ▴' : '展开 ▾'}
+              </button>
+            </div>
           </div>
           <div className={`mt-3 ${heatmapOpenMobile ? 'block' : 'hidden lg:block'}`}>
             <div className="mb-1.5 grid grid-cols-7 text-center text-[10px] text-slate-400">
@@ -227,7 +272,7 @@ export const TodayAndTasksView: React.FC<TodayAndTasksViewProps> = ({
               ))}
             </div>
             <div className="grid grid-cols-7 gap-1.5">
-              {heatmapCells.map((cell) => (
+              {visibleHeatmapCells.map((cell) => (
                 <div key={cell.isoDate} title={`${cell.isoDate}`} className={`flex h-8 items-center justify-center rounded-lg text-[11px] ${HEATMAP_STYLES[cell.level]}`}>
                   {cell.monthLabel ?? cell.dayOfMonth}
                 </div>

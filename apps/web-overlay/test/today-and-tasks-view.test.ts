@@ -94,6 +94,7 @@ function weeklyTasks(): TaskItem[] {
       completed: true,
       href: '#daily-tasks',
       ctaLabel: '去做今日任务 →',
+      tracks: ['新手第7天'],
     },
     {
       id: 'w1',
@@ -104,6 +105,7 @@ function weeklyTasks(): TaskItem[] {
       completed: false,
       href: '/?from=growth_task&highlight=explore_sites',
       ctaLabel: '去逛新站点 →',
+      tracks: ['新手第7天'],
     },
   ]
 }
@@ -115,6 +117,23 @@ function heatmapCells(): HeatmapCell[] {
       isoDate: `2026-11-${String(day).padStart(2, '0')}`,
       dayOfMonth: day,
       ...(day === 1 ? { monthLabel: '11/1' } : {}),
+      level: (day % 4) as HeatmapCell['level'],
+    }
+  })
+}
+
+/** 真实 16 周格子（2026-08-10–2026-11-29，共 112 格；每月 1 日带 monthLabel）。 */
+function heatmapCells16(): HeatmapCell[] {
+  return Array.from({ length: 112 }, (_, idx) => {
+    const dt = new Date(2026, 7, 10 + idx)
+    const month = dt.getMonth() + 1
+    const day = dt.getDate()
+    const mm = String(month).padStart(2, '0')
+    const dd = String(day).padStart(2, '0')
+    return {
+      isoDate: `2026-${mm}-${dd}`,
+      dayOfMonth: day,
+      ...(day === 1 ? { monthLabel: `${month}/1` } : {}),
       level: (day % 4) as HeatmapCell['level'],
     }
   })
@@ -210,6 +229,19 @@ describe('联动徽标', () => {
     // （来自未完成的「留个记号」）；若已完成也渲染，会出现两次
     expect(html.match(/同步 · 新手第1天/g)?.length).toBe(1)
   })
+
+  it('每周行同样渲染联动徽标（与每日行同规则：单主标签、已完成隐藏）', () => {
+    const html = render()
+    // 未完成的 w1「五日同行」带 tracks ['新手第7天']；已完成的 w5 同样带该轨，
+    // 但隐藏徽标，故「同步 · 新手第7天」在全页只出现一次（只在每周卡内）。
+    expect(html).toContain('同步 · 新手第7天')
+    expect(html.match(/同步 · 新手第7天/g)?.length).toBe(1)
+    // 每周行徽标与每日行同款式、同 tooltip 公式
+    expect(html).toContain('完成此动作将同步推进：新手第7天')
+    // 每行最多 1 个主标签：每周卡内徽标总数 = 未完成且有轨的每周任务数（仅 w1）
+    const weeklySection = html.slice(html.indexOf('data-testid="weekly-tasks-card"'))
+    expect(weeklySection.match(/同步 · /g)?.length).toBe(1)
+  })
 })
 
 describe('倍率口径（裁决 1）', () => {
@@ -238,6 +270,27 @@ describe('热力图与布局', () => {
     const html = render()
     expect(html).toContain('hidden lg:block')
     expect(html).toContain('展开 ▾')
+  })
+
+  it('16 周展开：默认 4 周 28 格 + 切换按钮，传入 16 周数据后默认仍不自动展开', () => {
+    const html = render({ heatmapCells16: heatmapCells16(), heatmapMonthRange16: '2026年8–11月' })
+    expect(html).toContain('近 4 周活跃日历')
+    expect(html).toContain('2026年11月')
+    expect(html).not.toContain('近 16 周活跃日历')
+    expect(html).not.toContain('2026年8–11月')
+    // 切换按钮在场（data-testid 定位；文案刻意避开「展开/收起」，见组件注释）
+    expect(html).toContain('data-testid="heatmap-weeks-toggle"')
+    expect(html).toContain('近 16 周 ▾')
+    // 默认只渲染 4 周格子：11/1 在场（4 周窗口内），9/1 只在 16 周窗口内、不得出现
+    expect(html).toContain('>11/1<')
+    expect(html).not.toContain('>9/1<')
+    expect(html).not.toContain('>10/1<')
+  })
+
+  it('16 周展开：未传入 heatmapCells16 时不渲染切换按钮', () => {
+    const html = render()
+    expect(html).not.toContain('data-testid="heatmap-weeks-toggle"')
+    expect(html).not.toContain('近 16 周 ▾')
   })
 
   it('data-testid 齐全、60/40 双栏、每日任务卡带 w5 锚点 id', () => {

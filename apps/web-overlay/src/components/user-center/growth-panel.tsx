@@ -361,6 +361,11 @@ export function GrowthPanel() {
   const rawHeatCells = heatmapCells(profile, new Date(), 4)
   const heatCells = toViewHeatmapCells(rawHeatCells)
   const heatMonthRange = heatmapMonthRangeOf(rawHeatCells)
+  // E 线 16 周展开（ISSUES-2(a)）：真实 16 周格子与月份区间，与 4 周同一数据源
+  // （heatmapCells(profile, now, weeks)），TodayAndTasksView 切换时复用，不编造格子。
+  const rawHeatCells16 = heatmapCells(profile, new Date(), 16)
+  const heatCells16 = toViewHeatmapCells(rawHeatCells16)
+  const heatMonthRange16 = heatmapMonthRangeOf(rawHeatCells16)
 
   const tabs: Array<{ id: GrowthTabId; label: string; badge?: string; icon: typeof ListChecks }> = [
     { id: 'today', label: '今日与任务', icon: ListChecks },
@@ -465,6 +470,8 @@ export function GrowthPanel() {
             weeklyTasks={weeklyTasks}
             heatmapMonthRange={heatMonthRange}
             heatmapCells={heatCells}
+            heatmapCells16={heatCells16}
+            heatmapMonthRange16={heatMonthRange16}
             heatmapRef={heatmapRef}
           />
 

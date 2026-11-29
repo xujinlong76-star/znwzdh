@@ -362,6 +362,79 @@ test.describe('Case 4：切 Tab 折叠 Hero', () => {
   })
 })
 
+test.describe('Case 6：16 周展开与每周任务联动徽标（E 线，ISSUES-2）', () => {
+  test('16 周展开：默认 4 周 28 格，展开后 16 周 112 格且带月份锚点，可收回', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await gotoGrowth(page)
+
+    const heatmap = page.getByTestId('activity-heatmap-card')
+    const cells = heatmap.locator('.grid.grid-cols-7').last().locator('> div')
+    const toggle = heatmap.getByTestId('heatmap-weeks-toggle')
+
+    // 默认 4 周：标题 + 28 格 + 1 个月份锚点位（11/1 是否在窗口内看日期，格数恒定）。
+    await expect(heatmap).toContainText('近 4 周活跃日历')
+    await expect(toggle).toContainText('近 16 周')
+    await expect(cells).toHaveCount(28)
+
+    await toggle.click()
+    await expect(heatmap).toContainText('近 16 周活跃日历')
+    await expect(toggle).toContainText('近 4 周')
+    await expect(cells).toHaveCount(112)
+    // 月份锚点：16 周窗口恒跨 ≥3 个月，每月 1 日格显「M/1」（如 9/1、10/1、11/1）。
+    const slashCount = await heatmap
+      .locator('.grid.grid-cols-7')
+      .last()
+      .evaluate((el) => [...el.children].filter((c) => (c.textContent ?? '').includes('/')).length)
+    expect(slashCount).toBeGreaterThanOrEqual(2)
+    await page.screenshot({ path: test.info().outputPath('case6-heatmap-16w-1280.png') })
+
+    // 可收回 4 周。
+    await toggle.click()
+    await expect(heatmap).toContainText('近 4 周活跃日历')
+    await expect(cells).toHaveCount(28)
+  })
+
+  test('每周任务联动徽标：未完成行有单主标签，已完成行隐藏', async ({ page }) => {
+    test.setTimeout(180_000)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const todayKey = growthDayKey()
+    // 与 Case 5 沉底用例同一种子：w2（跨界漫游 4/4）与 w3（有始有终 3/3）已达成；
+    // w1/w4/w5 未达成。TASK_TRACKS：w1/w4/w5 → ['新手第7天']，w2 → ['新手第4天','新手第7天']。
+    await seedProfile(page, {
+      days: {
+        [todayKey]: {
+          counts: { favorite_add: 3 },
+          categoriesVisited: ['cat-a', 'cat-b', 'cat-c', 'cat-d'],
+        },
+      },
+    })
+    await gotoGrowth(page)
+
+    const weekly = page.getByTestId('weekly-tasks-card')
+    const weeklyRows = weekly.locator('ul li')
+    await expect(weeklyRows).toHaveCount(5)
+    // 未完成的 w1/w4/w5 各 1 个主标签「同步 · 新手第7天」；已完成的 w2/w3 隐藏。
+    const badge = weekly.locator('span[title^="完成此动作将同步推进"]')
+    await expect(badge).toHaveCount(3)
+    await expect(weekly.getByText('同步 · 新手第7天')).toHaveCount(3)
+    await expect(weekly.getByText('同步 · 新手第4天')).toHaveCount(0)
+    await expect(weekly.getByText('同步 · 新手第1天')).toHaveCount(0)
+    // 每行最多 1 个主标签。
+    for (let i = 0; i < 5; i += 1) {
+      const rowBadges = await weeklyRows
+        .nth(i)
+        .locator('span[title^="完成此动作将同步推进"]')
+        .count()
+      expect(rowBadges).toBeLessThanOrEqual(1)
+    }
+    // tooltip 列出全部轨道（w1 单轨）。
+    await expect(badge.first()).toHaveAttribute('title', '完成此动作将同步推进：新手第7天')
+  })
+})
+
 test.describe('Case 5：双栏、沉底与移动端', () => {
   test('宽屏任务区双栏：weekly 在 daily 右侧 200px 开外 @desktop-only', async ({ page }) => {
     test.setTimeout(180_000)

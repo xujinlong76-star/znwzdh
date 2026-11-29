@@ -439,6 +439,14 @@ export interface PluginRecord {
   /** 双轨制 (Shadow Release)：在售版本继续服务，新版本在待审中暂存 */
   pendingVersion?: string | null;
   pendingManifest?: PluginManifest | null;
+  /** 驳回快照（B6 撤销驳回）：reject 时存下的被驳回版本/状态；无待撤销驳回时全为 NULL。
+   * rejectedManifest 为内部快照，公共序列化剥离；其余 5 列仅 ownerView 可见。 */
+  rejectedVersion?: string | null;
+  rejectedManifest?: PluginManifest | null;
+  rejectedChangelog?: string | null;
+  rejectedPrevStatus?: string | null;
+  rejectedAt?: number | null;
+  rejectedNote?: string | null;
   /** 认证作者标记 */
   authorVerified?: boolean;
   /** 衍生自哪个插件（Remix 来源） */

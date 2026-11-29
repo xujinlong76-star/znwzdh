@@ -352,7 +352,6 @@ describe('导出前 live 回填（resolveFavorites → 序列化）', () => {
     expect(html).toContain('<A HREF="https://www.remove.bg"')
     expect(html).toContain('>Remove.bg</A>')
   })
-
   it('custom_site_* 自定义链接不回填：手输的旧 remove.bg 链接原样导出', () => {
     const custom = { ...oldRemoveBg, siteId: 'custom_site_1' }
     const html = exportFavoritesToHtml([...resolveFavorites([custom], LIVE_INDEX)], folders)
@@ -369,5 +368,160 @@ describe('导出前 live 回填（resolveFavorites → 序列化）', () => {
     }
     const html = exportFavoritesToHtml([...resolveFavorites([gone], LIVE_INDEX)], folders)
     expect(html).toContain('<A HREF="https://gone.example.com/"')
+  })
+})
+
+/**
+ * 别名归一（W8 §4 测试 6/7/8，05:22 轮 W7）。
+ * 解析层：旧 href 指纹命中 MOVED_SITE_ALIASES 时 siteId 归一为新条目 id，
+ * href 保持原文件值（不改写成 Canva 链）；批内去重键仍用原始指纹。
+ */
+describe('别名归一：旧 remove.bg 链接 siteId 归一为 Canva（W8 §4 6/7/8）', () => {
+  const CANVA_ID = 'nav-03b44480b539'
+  const CANVA_HREF = 'https://www.canva.com/features/background-remover/'
+
+  it('6-HTML：旧 remove.bg 链接 → siteId 归一，href 保持原文件值', () => {
+    const html = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
+<DL><p>
+  <DT><A HREF="https://remove.bg">Remove.bg</A>
+</DL><p>`
+    const result = parseUniversalBookmarks(html)
+    expect(result.ok).toBe(true)
+    expect(result.format).toBe('html')
+    expect(result.items).toHaveLength(1)
+    expect(result.items[0]).toMatchObject({ siteId: CANVA_ID, href: 'https://remove.bg/' })
+    expect(result.items[0]!.href).not.toBe(CANVA_HREF)
+  })
+
+  it('6-HTML 尾斜杠/www 变体：https://remove.bg/ 与 https://www.remove.bg 同样命中', () => {
+    // 注：两变体指纹相同（指纹去 www/尾斜杠），同文件只留一条是批内去重行为，
+    // 故分开解析，各自断言归一命中。
+    const slashHtml = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
+<DL><p>
+  <DT><A HREF="https://remove.bg/">Remove.bg 尾斜杠</A>
+</DL><p>`
+    const slashResult = parseUniversalBookmarks(slashHtml)
+    expect(slashResult.ok).toBe(true)
+    expect(slashResult.items).toHaveLength(1)
+    expect(slashResult.items[0]).toMatchObject({ siteId: CANVA_ID, href: 'https://remove.bg/' })
+    expect(slashResult.items[0]!.href).not.toBe(CANVA_HREF)
+
+    const wwwHtml = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
+<DL><p>
+  <DT><A HREF="https://www.remove.bg">Remove.bg www</A>
+</DL><p>`
+    const wwwResult = parseUniversalBookmarks(wwwHtml)
+    expect(wwwResult.ok).toBe(true)
+    expect(wwwResult.items).toHaveLength(1)
+    expect(wwwResult.items[0]).toMatchObject({ siteId: CANVA_ID, href: 'https://www.remove.bg/' })
+    expect(wwwResult.items[0]!.href).not.toBe(CANVA_HREF)
+  })
+
+  it('6-Markdown：旧 remove.bg 链接 → siteId 归一，href 保持原文件值', () => {
+    const md = `# 书签
+## 设计
+- [Remove.bg](https://remove.bg) - AI 一键抠图
+`
+    const result = parseUniversalBookmarks(md)
+    expect(result.ok).toBe(true)
+    expect(result.format).toBe('markdown')
+    expect(result.items).toHaveLength(1)
+    expect(result.items[0]).toMatchObject({ siteId: CANVA_ID, href: 'https://remove.bg/' })
+    expect(result.items[0]!.href).not.toBe(CANVA_HREF)
+  })
+
+  it('6-JSON：旧 remove.bg 链接 → siteId 归一，href 保持原文件值', () => {
+    const json = JSON.stringify({
+      version: 1,
+      items: [{ siteId: 'bm-1a2b3c4d-10', title: 'Remove.bg', href: 'https://remove.bg' }],
+    })
+    const result = parseUniversalBookmarks(json)
+    expect(result.ok).toBe(true)
+    expect(result.format).toBe('json')
+    expect(result.items).toHaveLength(1)
+    expect(result.items[0]).toMatchObject({ siteId: CANVA_ID, href: 'https://remove.bg/' })
+    expect(result.items[0]!.href).not.toBe(CANVA_HREF)
+  })
+
+  it('6-OneTab：URL | 标题与裸 URL 两种写法都归一，href 保持原文件值', () => {
+    const textA = 'https://remove.bg | Remove.bg'
+    const resultA = parseUniversalBookmarks(textA)
+    expect(resultA.ok).toBe(true)
+    expect(resultA.format).toBe('onetab')
+    expect(resultA.items).toHaveLength(1)
+    expect(resultA.items[0]).toMatchObject({ siteId: CANVA_ID, href: 'https://remove.bg/' })
+
+    const textB = 'https://remove.bg'
+    const resultB = parseUniversalBookmarks(textB)
+    expect(resultB.ok).toBe(true)
+    expect(resultB.format).toBe('onetab')
+    expect(resultB.items).toHaveLength(1)
+    expect(resultB.items[0]).toMatchObject({ siteId: CANVA_ID, href: 'https://remove.bg/' })
+  })
+
+  it('7-JSON：文件自带旧导航 siteId（非 bm-*）同样被指纹归一覆盖，不信任文件 siteId', () => {
+    const json = JSON.stringify({
+      version: 1,
+      items: [
+        {
+          siteId: 'nav-000000000001',
+          title: 'Remove.bg',
+          href: 'https://remove.bg',
+          description: '旧备份里的已下线导航 id',
+        },
+      ],
+    })
+    const result = parseUniversalBookmarks(json)
+    expect(result.ok).toBe(true)
+    expect(result.items).toHaveLength(1)
+    expect(result.items[0]!.siteId).toBe(CANVA_ID)
+    expect(result.items[0]!.siteId).not.toBe('nav-000000000001')
+    expect(result.items[0]!.href).toBe('https://remove.bg/')
+  })
+
+  it('7-JSON custom_site_ 豁免：用户手输自定义收藏的 remove.bg 链接不归一进导航 id', () => {
+    const json = JSON.stringify({
+      version: 1,
+      items: [
+        {
+          siteId: 'custom_site_1700000000000_ab12',
+          title: '我自己的抠图',
+          href: 'https://remove.bg',
+        },
+      ],
+    })
+    const result = parseUniversalBookmarks(json)
+    expect(result.ok).toBe(true)
+    expect(result.items).toHaveLength(1)
+    expect(result.items[0]!.siteId).toBe('custom_site_1700000000000_ab12')
+    expect(result.items[0]!.href).toBe('https://remove.bg/')
+  })
+
+  it('8-非别名链接不受影响：四格式 siteId 仍为 generateBookmarkId(href)', () => {
+    const href = 'https://example.com/'
+    const expected = generateBookmarkId(href)
+
+    const html = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
+<DL><p>
+  <DT><A HREF="https://example.com/">Example</A>
+</DL><p>`
+    const htmlResult = parseUniversalBookmarks(html)
+    expect(htmlResult.items[0]!.siteId).toBe(expected)
+
+    const md = `# 书签
+- [Example](https://example.com/)
+`
+    const mdResult = parseUniversalBookmarks(md)
+    expect(mdResult.items[0]!.siteId).toBe(expected)
+
+    const json = JSON.stringify({
+      version: 1,
+      items: [{ title: 'Example', href: 'https://example.com/' }],
+    })
+    const jsonResult = parseUniversalBookmarks(json)
+    expect(jsonResult.items[0]!.siteId).toBe(expected)
+
+    const textResult = parseUniversalBookmarks('https://example.com/ | Example')
+    expect(textResult.items[0]!.siteId).toBe(expected)
   })
 })

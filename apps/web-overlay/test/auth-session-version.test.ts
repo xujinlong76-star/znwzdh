@@ -22,6 +22,12 @@ vi.mock("next-auth/providers/github", () => ({
 vi.mock("next-auth/providers/credentials", () => ({
   default: (options: Record<string, unknown>) => ({ ...options, id: "credentials" }),
 }));
+// auth.config 现在直接从 hub-session-check 取（拆出 edge 安全版，避开
+// server/hub → ssrf-guard 的 node:dns/promises 依赖）；server/hub 只是再导出，
+// 因此 mock 必须打在真正被 import 的那个模块上。
+vi.mock("../src/lib/server/hub-session-check", () => ({
+  hubSessionRevoked: mocks.hubSessionRevoked,
+}));
 vi.mock("../src/lib/server/hub", () => ({
   hubSessionRevoked: mocks.hubSessionRevoked,
 }));

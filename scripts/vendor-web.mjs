@@ -115,10 +115,23 @@ for (let attempt = 0; ; attempt++) {
   mkdirSync(stage, { recursive: true });
   try {
     // Windows GNU tar treats backslash drive paths as remote hosts.
-    const tarArgs = process.platform === "win32"
-      ? ["--force-local", "-xzf", tgz, "-C", stage.replaceAll("\\", "/")]
-      : ["-xzf", tgz, "-C", stage];
-    execFileSync("tar", tarArgs, { stdio: "inherit" });
+    // 但 Windows 自带的 bsdtar（C:\Windows\system32\tar.exe）不认 --force-local，
+    // 只认 GNU tar。两者都可能在 PATH 上（Git for Windows 装 GNU tar、系统装 bsdtar），
+    // 所以不能按平台硬选：先试带 --force-local 的 GNU 形态，不认就退回通用形态。
+    // 路径已统一成正斜杠，通用形态不会再把盘符当远端主机。
+    const outStage = stage.replaceAll("\\", "/");
+    const variations = process.platform === "win32"
+      ? [["--force-local", "-xzf", tgz, "-C", outStage], ["-xzf", tgz, "-C", outStage]]
+      : [["-xzf", tgz, "-C", outStage]];
+    let extracted = false;
+    for (const tarArgs of variations) {
+      try {
+        execFileSync("tar", tarArgs, { stdio: "inherit" });
+        extracted = true;
+        break;
+      } catch { /* 换下一种 tar 形态 */ }
+    }
+    if (!extracted) throw new Error("tar 解包失败（GNU 与 bsdtar 两种形态都不可用）");
     break;
   } catch (e) {
     if (attempt >= 1) {

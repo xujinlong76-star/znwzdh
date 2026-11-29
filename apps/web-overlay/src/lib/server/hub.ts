@@ -122,94 +122,16 @@ export async function hubGetProbe<T>(
 }
 
 /**
- * 已确认吊销的 sid 短 TTL 本地缓存（P2-4）。
+ * 会话吊销核对已拆到 `./hub-session-check`（edge 安全版）。
  *
- * 中枢 sessions/check 不可用时核对返回 null，认证调用方对所有已登录会话
- * （含 OAuth）fail-closed。缓存让「已明确吊销」在随后的中枢抖动窗口内继续
- * 返回 true；未确认吊销的会话不会因缓存被误杀。TTL 到期后重新核对，sid
- * 本身随机且带 issuedAt，缓存上限有界，不会随请求无界增长。
+ * 原因：本模块经 `@/lib/ssrf-guard` 静态 import 了 node:dns/promises、node:http、
+ * node:https、node:net、node:stream、node:zlib 六个 native 模块（SSRF 钉扎与解压
+ * 防护的本体）。而上游底座有 6 个 admin 页面声明 runtime='edge'，edge 页面会把
+ * app/admin/layout.tsx 一起编进 edge，layout 经 auth.config 读会话又要核对吊销
+ * 状态——那条链一旦经过本文件，生产构建就在 Collecting page data 阶段报
+ * "Failed to load external module node:dns/promises" 直接失败。
+ *
+ * 这里保留再导出，是为了让既有 import 点（api/hub/[...path]/route.ts、lib/auth.ts
+ * 与 6 个测试）一个字都不用改。
  */
-const REVOKED_SID_TTL_MS = 15 * 60_000
-const revokedSidCache = new Map<string, number>()
-/** 同参数并发 sessions/check 合并：只合并在飞 Promise，结算后即移除，不缓存 false/null。 */
-const inflightSessionChecks = new Map<string, Promise<boolean | null>>()
-
-function isKnownRevoked(sid: string): boolean {
-  const expiresAt = revokedSidCache.get(sid)
-  if (expiresAt === undefined) return false
-  if (expiresAt < Date.now()) {
-    revokedSidCache.delete(sid)
-    return false
-  }
-  return true
-}
-
-function rememberRevoked(sid: string): void {
-  if (revokedSidCache.size >= 2000) {
-    // 有界：淘汰最早到期的一条，避免长期运行下无界增长
-    let oldest: string | null = null
-    let min = Infinity
-    for (const [key, exp] of revokedSidCache) {
-      if (exp < min) { min = exp; oldest = key }
-    }
-    if (oldest) revokedSidCache.delete(oldest)
-  }
-  revokedSidCache.set(sid, Date.now() + REVOKED_SID_TTL_MS)
-}
-
-/** 会话吊销核对（P0-2）：调中枢 sessions/check。true=已吊销，false=未吊销，null=核对不可用。 */
-export async function hubSessionRevoked(
-  sid: string,
-  identity: string,
-  issuedAt?: number,
-  passwordVersion?: number,
-): Promise<boolean | null> {
-  // 命中「已确认吊销」缓存：即便此刻中枢不可达也要 fail-closed 拦住。
-  if (isKnownRevoked(sid)) return true
-  const inflightKey = `${sid}\0${identity}\0${issuedAt ?? ''}\0${passwordVersion ?? ''}`
-  const existing = inflightSessionChecks.get(inflightKey)
-  if (existing) return existing
-
-  const checkPromise = (async (): Promise<boolean | null> => {
-    const secret = hubIdentitySecret()
-    const headers: Record<string, string> = {
-      accept: "application/json",
-      "content-type": "application/json",
-      "x-navhub-user-id": identity,
-      ...(INTERNAL_TOKEN ? { "x-navhub-internal-token": INTERNAL_TOKEN } : {}),
-    }
-    if (secret) {
-      Object.assign(headers, await identitySignatureHeaders(secret, identity))
-    }
-    const token = process.env.NAVHUB_ADMIN_TOKEN || process.env.NAVHUB_BOOTSTRAP_TOKEN || process.env.NAVHUB_STORAGE_TOKEN
-    if (token) headers.authorization = "Bearer " + token
-    const payload: { sid: string; issuedAt?: number; passwordVersion?: number } = { sid }
-    if (typeof issuedAt === "number") payload.issuedAt = issuedAt
-    if (typeof passwordVersion === "number") payload.passwordVersion = passwordVersion
-    try {
-      const res = await fetch(HUB_BASE + "/api/me/sessions/check", {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-        cache: "no-store",
-        signal: AbortSignal.timeout(5000),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { ok?: boolean; revoked?: boolean }
-        if (data.ok) {
-          const revoked = data.revoked === true
-          if (revoked) rememberRevoked(sid)
-          return revoked
-        }
-      }
-      return null
-    } catch {
-      return null
-    }
-  })().finally(() => {
-    inflightSessionChecks.delete(inflightKey)
-  })
-
-  inflightSessionChecks.set(inflightKey, checkPromise)
-  return checkPromise
-}
+export { hubSessionRevoked } from './hub-session-check'

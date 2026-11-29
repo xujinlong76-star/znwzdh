@@ -1,6 +1,11 @@
 import type { NextAuthConfig, Session } from 'next-auth'
 import { canonicalUserId } from './me-identity'
-import { hubSessionRevoked } from './server/hub'
+// 从 hub-session-check 取而不是 ./server/hub：后者经 ssrf-guard 静态 import 了
+// node:dns/promises 等 6 个 native 模块，而本文件会被 edge 页面经 proxy.ts /
+// admin/layout.tsx 一起编进 edge 运行时 —— 一旦经过 server/hub，生产构建在
+// Collecting page data 阶段报 "Failed to load external module node:dns/promises"。
+// 拆出的 hub-session-check 只依赖 Web Crypto 与标准 fetch，Node / edge 通吃。
+import { hubSessionRevoked } from './server/hub-session-check'
 
 /**
  * 后台管理员白名单。

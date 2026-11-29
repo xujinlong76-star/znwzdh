@@ -308,7 +308,7 @@ compose 也透传了该变量，因此无网络限制的环境无需任何额外
 
 | 项 | 状态 |
 | --- | --- |
-| vendoring NavSphere 底座（commit `6ba74fa`） | ✅ [scripts/vendor-web.mjs](scripts/vendor-web.mjs) |
+| vendoring NavSphere 底座（commit `6ba74fa`） | ✅ [scripts/vendor-web.mjs](../scripts/vendor-web.mjs) |
 | `StorageAdapter` 三后端（http / github / sqlite 实现） | ✅ |
 | `src/lib/github.ts` 替换为门面（签名不变，69 处调用点零改动） | ✅ |
 | **首页读路径改为异步读中枢** | ✅ `page.tsx` 已改 |
@@ -551,7 +551,7 @@ HTML 里本来就不该出现内联脚本，验证方式是检查 layout chunk �
 
 - `apps/web-overlay/` 现为 29 个文件（新增 manifest.ts / pwa-register.tsx / layout.tsx /
   sw.js / 4 枚图标 / submissions 路由），`scripts/check-web-overlay.mjs` 校验一致
-- `scripts/gen-pwa-icons.mjs`：图标可再生（sharp 经 createRequire 锚定 apps/web 解析）
+- PWA 图标以静态资源纳入 `apps/web-overlay/public/` 版本控制；当前仓库未包含图标生成脚本
 
 ---
 

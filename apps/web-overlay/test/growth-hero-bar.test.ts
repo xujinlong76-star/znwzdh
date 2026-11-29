@@ -93,7 +93,9 @@ describe('GrowthHeroBar 契约（B 线）', () => {
   it('临门 CTA 只在剩余 XP ≤ 30 时出现，文案走 formatQuickUpgradeCta，链接复用任务自身 href', () => {
     expect(HERO).toContain('remainingXp <= 30')
     expect(HERO).toContain('formatQuickUpgradeCta(remainingXp,')
-    expect(HERO).toContain('href={quickLevelUpTask.href}')
+    // 2026-11-30 组装线：url-hygiene 门禁要求裸 href 出口过安全闸，链接仍复用
+    // 任务自身 href，只是经 safeHref（站内路径/锚点原样放行）包一层。
+    expect(HERO).toContain('href={safeHref(quickLevelUpTask.href)}')
     // 不新建链接：组件内不得出现写死的 /?from=growth_task 链接
     expect(HERO).not.toContain('from=growth_task')
   })

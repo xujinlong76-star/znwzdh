@@ -21,6 +21,7 @@
  */
 import { useState } from 'react'
 import type { GrowthMetrics, LevelConfig, TaskItem } from '../../lib/growth.types'
+import { safeHref } from '../../lib/safe-url'
 import { formatLevelPerks, formatQuickUpgradeCta } from '../../lib/growthCopy'
 
 interface GrowthHeroBarProps {
@@ -135,7 +136,7 @@ export function GrowthHeroBar({
           {shouldShowQuickCta && quickLevelUpTask && nextLevel && (
             <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between rounded-xl bg-pinned/10 px-3 py-2 ring-1 ring-pinned/30">
               <span className="text-xs text-pinned-foreground">做完 <strong>{quickLevelUpTask.title}</strong> 即可加速升级</span>
-              <a href={quickLevelUpTask.href} className="inline-flex items-center justify-center rounded-lg bg-pinned px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-pinned/90">
+              <a href={safeHref(quickLevelUpTask.href)} className="inline-flex items-center justify-center rounded-lg bg-pinned px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-pinned/90">
                 {formatQuickUpgradeCta(remainingXp, quickLevelUpTask.ctaLabel.replace(/ →$/, ''))}
               </a>
             </div>

@@ -24,6 +24,7 @@
  */
 import React, { useMemo, useState } from 'react';
 import type { HeatmapCell, OnboardingDayNode, TaskItem } from '@/lib/growth.types';
+import { safeHref } from '@/lib/safe-url';
 import { formatSyncBadge, formatTaskXp } from '@/lib/growthCopy';
 
 interface TodayAndTasksViewProps {
@@ -127,7 +128,7 @@ export const TodayAndTasksView: React.FC<TodayAndTasksViewProps> = ({
               <span className="font-semibold text-slate-900">今日破冰：</span>
               {activeOnboarding.title}
             </div>
-            <a href={activeOnboarding.href} className="shrink-0 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800">
+            <a href={safeHref(activeOnboarding.href)} className="shrink-0 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800">
               {activeOnboarding.ctaLabel}
             </a>
           </div>
@@ -165,7 +166,7 @@ export const TodayAndTasksView: React.FC<TodayAndTasksViewProps> = ({
                   {task.completed ? (
                     <span className="shrink-0 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">已完成 ✓</span>
                   ) : (
-                    <a href={task.href} className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 transition hover:border-slate-300 hover:bg-slate-50">
+                    <a href={safeHref(task.href)} className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 transition hover:border-slate-300 hover:bg-slate-50">
                       {task.ctaLabel}
                     </a>
                   )}
@@ -200,7 +201,7 @@ export const TodayAndTasksView: React.FC<TodayAndTasksViewProps> = ({
                     {task.completed ? (
                       <span className="font-medium text-emerald-700">已达成</span>
                     ) : (
-                      <a href={task.href} className="font-medium text-orange-600 hover:text-orange-700">{task.ctaLabel}</a>
+                      <a href={safeHref(task.href)} className="font-medium text-orange-600 hover:text-orange-700">{task.ctaLabel}</a>
                     )}
                   </div>
                 </li>

@@ -187,10 +187,16 @@ describe('一键直达映射完整性（task-actions）', () => {
 })
 
 describe('展示层守卫（去抽卡感 + 2026-11-21 UX 全面重构）', () => {
-  it('主界面无「挂机陪伴：前台浏览每分钟 +1 经验」大段文案，并配备无障碍专注浏览 Tooltip', () => {
+  // 2026-11-30 组装线：旧档案大卡（含 MetricHelpTip「专注浏览换算规则」）已由
+  // GrowthHeroBar 取代；专注规则改由两处承接——Hero 专注卡按真实倍率计满额奖励
+  // （focusRewardXp，公式与 awardIdleMinute 的每分钟 floor(1×倍率) 一致），
+  // 完整换算文字收进图鉴 Tab「成长规则」折叠区。断言按新行为改写。
+  it('主界面无「挂机陪伴：前台浏览每分钟 +1 经验」大段文案，专注规则收进图鉴 Tab 成长规则、Hero 专注卡按真实倍率计奖励', () => {
     const s = overlayFile('src/components/user-center/growth-panel.tsx')
     expect(s).not.toContain('挂机陪伴：前台浏览每分钟 +1 经验')
-    expect(s).toContain('专注浏览换算规则')
+    expect(s).toContain('挂机陪伴：页面开着且在前台时，每分钟')
+    expect(s).toContain('focusRewardXp')
+    expect(s).toContain('focusMinutes')
   })
 
   it('宝箱概率规则已折叠进「? 规则说明」Popover，不再是 details 大段铺开', () => {
@@ -210,17 +216,24 @@ describe('展示层守卫（去抽卡感 + 2026-11-21 UX 全面重构）', () =>
     expect(s).not.toContain('sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4')
   })
 
-  it('成长面板导出 GrowthHubTab 别名（供「成长与任务」Tab 挂载）且二级 Tab 独立于档案大卡外部', () => {
+  // 2026-11-30 组装线：旧档案大卡（data-growth-profile-card）与分段控制器
+  // （data-growth-segmented-control）已按派单移除——顶部改为 GrowthHeroBar，
+  // 二级 Tab 改为下划线式；里程碑预告大卡亦已删除。断言按新行为改写。
+  it('成长面板导出 GrowthHubTab 别名，Hero 挂载在前、二级 Tab 为下划线式且在其后，里程碑预告卡已删', () => {
     const s = overlayFile('src/components/user-center/growth-panel.tsx')
     expect(s).toContain('export const GrowthHubTab = GrowthPanel')
     expect(s).toContain('export function GrowthPanel')
-    expect(s).toContain('data-growth-profile-card="true"')
-    expect(s).toContain('data-growth-segmented-control="true"')
-    // 二级 Tab 必须在顶部档案大卡的 </section> 之外
-    const profileCloseIdx = s.indexOf('</section>', s.indexOf('data-growth-profile-card="true"'))
-    const tablistIdx = s.indexOf('data-growth-segmented-control="true"')
-    expect(profileCloseIdx).toBeGreaterThan(-1)
-    expect(tablistIdx).toBeGreaterThan(profileCloseIdx)
+    expect(s).toContain('<GrowthHeroBar')
+    expect(s).toContain("compact={activeTab !== 'today'}")
+    expect(s).toContain('border-b-2')
+    expect(s).not.toContain('data-growth-profile-card="true"')
+    expect(s).not.toContain('data-growth-segmented-control="true"')
+    expect(s).not.toContain('data-next-milestone-card')
+    // 二级 Tab 必须在 Hero 挂载之后
+    const heroIdx = s.indexOf('<GrowthHeroBar')
+    const tablistIdx = s.indexOf('role="tablist"')
+    expect(heroIdx).toBeGreaterThan(-1)
+    expect(tablistIdx).toBeGreaterThan(heroIdx)
   })
 
   it('每日三槽仅第一条未完成项使用 Primary CTA，且本周/回归任务行均接了直达按钮', () => {

@@ -503,10 +503,10 @@ export async function evaluatePluginAudit(
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
         llmDecisionValid = parsed.decision === "approve" || parsed.decision === "reject";
         llmRejected = parsed.decision === "reject";
-        if (typeof parsed.complianceScore === "number" && Number.isFinite(parsed.complianceScore)) {
+        if (llmDecisionValid && typeof parsed.complianceScore === "number" && Number.isFinite(parsed.complianceScore)) {
           complianceScore = Math.max(0, Math.min(100, Math.round(parsed.complianceScore)));
         }
-        if (typeof parsed.relevanceScore === "number" && Number.isFinite(parsed.relevanceScore)) {
+        if (llmDecisionValid && typeof parsed.relevanceScore === "number" && Number.isFinite(parsed.relevanceScore)) {
           relevanceScore = Math.max(0, Math.min(100, Math.round(parsed.relevanceScore)));
         }
       }

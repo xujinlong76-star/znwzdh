@@ -231,6 +231,10 @@ export const DEFUSED_GATES = [
         label: "显式 any 棘轮（按文件基线只减不增）",
         note: "eslint 该规则按台账 off，本步骤用 AST 语法树替代；阻断式，无 continue-on-error",
       },
+      // 2026-11-29：379782c 在 ci.yml test-web 新增这两步却没同步登记表，
+      // check-ci-gate 当场报「没登进撤防登记表」——登记按 ci.yml 步骤顺序补在这里。
+      { id: "web-no-raw-palette", label: "raw palette 棘轮（语义 Token，只减不增）" },
+      { id: "web-public-asset-size", label: "public/ 静态资源体积门禁（LIMITS 见脚本内）" },
       { id: "web-build", label: "next build" },
       { id: "web-budget", label: "首屏预算硬门禁" },
       {
@@ -303,12 +307,17 @@ export const DEFUSED_GATES = [
       { id: "gate-hub-id", label: "check-hub-id（hubId = id 且内唯一）" },
       { id: "gate-deps-integrity", label: "check-deps-integrity（依赖入口可解析）" },
       { id: "gate-video-scope", label: "typecheck-video-scope（视频作用域类型）" },
+      // 2026-11-29：379782c 在 ci.yml 新增 gate-generated（pnpm check:generated，四条生成链聚合校验），
+      // 命令形状不在 GATE_STEP_RE 里（不是 check-*.mjs），覆盖面判据推不出来——与 docker-smoke 同款理由，
+      // 登记是人为判断：不登记，它被上游跳过时撤防账里没有它，漂移又变回无声。
+      { id: "gate-generated", label: "check:generated（四条生成链聚合校验）" },
       { id: "gate-overlay", label: "check-web-overlay（覆写层与镜像同源）" },
       // 2026-11-07 九维评审 1-2：四条构建路径的配置事实源一致性。
       // 排在 vendor / check-web-overlay 之后，前一步红会把它整步 skipped，
       // 不登记就等于「配置漂移静默撤防」——正是评审要点名的问题。
       { id: "gate-config-parity", label: "check-web-config-parity（四条构建路径配置同源）" },
-      { id: "gate-core-mirrors", label: "sync-core-mirrors --check（core 镜像一致）" },
+      // 2026-11-29：gate-core-mirrors 已从 ci.yml 删除（379782c 删了 sync-core-mirrors --check 步），
+      // 登记同步删除——留着它，check-ci-gate 会报「登记表里的 id 在作业里找不到」。
       { id: "gate-upstream-ref", label: "check-upstream-ref（上游 ref 存在）" },
       { id: "gate-extensions", label: "check-extensions（扩展清单 schema）" },
     ],
@@ -325,6 +334,9 @@ export const DEFUSED_GATES = [
     gates: [
       { id: "docker-api", label: "docker build Dockerfile.api" },
       { id: "docker-web", label: "docker build Dockerfile.web" },
+      // 2026-11-29：379782c 新增 docker-runtime（node scripts/docker-smoke.mjs：启动/health/首页/迁移冒烟），
+      // 命令形状不在覆盖面判据的正则里，登记是人为判断（见本作业头注释），否则启动冒烟被跳过时无声。
+      { id: "docker-runtime", label: "启动、health、首页与迁移冒烟（docker-smoke.mjs）" },
     ],
   },
   {

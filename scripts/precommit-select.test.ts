@@ -152,13 +152,11 @@ describe("pre-commit 选测：改动 → 测试文件", { timeout: 120_000 }, ()
     // （precommit-select 就是用 execFileSync 跑生成物来断言的）。
     const files = select(["scripts/install-git-hooks.mjs"]);
     expect(files).toContain("scripts/precommit-select.test.ts");
-    // 2026-10-29 起也是 9，后续随门禁扩展（ci-gate 与 overlay-drift 引入）自然演进为 10；
-    // 2026-11-18 再 +1 为 11：新增的 pre-push-check（scripts/pre-push-check.mjs 的
-    // CI_GATE_FILES 列有 install-git-hooks.mjs）是图上的真消费者，与
-    // check-hooks-fresh.test.ts 同理，不是噪声。11 个全是门禁相关测试，无整棵泄漏。
+    // 2026-11-29 新增公共资源 pre-push runner 后，门禁依赖图多收录一份真实消费者测试；
+    // 允许上限同步增至 12，仍然远小于 scripts 测试全集，不放宽为整棵回退。
     expect(files).toContain("scripts/check-hooks-fresh.test.ts");
     expect(files).toContain("scripts/pre-push-check.test.ts");
-    expect(files.length).toBeLessThanOrEqual(11);
+    expect(files.length).toBeLessThanOrEqual(12);
   });
 
   it("目录名当词根时的噪声（词根臂）：不回整棵，内容相关测试仍在", () => {

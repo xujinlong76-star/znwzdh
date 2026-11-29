@@ -91,7 +91,7 @@ try {
     "--network", networkName,
     "--network-alias", "api",
     "--mount", `source=${volumeName},target=/data`,
-    "-e", "NAVHUB_SESSION_SECRET=ci-docker-smoke-session-secret",
+    "-e", "NAVHUB_SESSION_SECRET=ci-docker-smoke-session-secret-0123456789abcdef0123456789abcdef",
     "-e", "NAVHUB_SEED_ON_START=0",
     apiImage,
   );
@@ -104,7 +104,7 @@ try {
     "run", "-d", "--name", webName,
     "--network", networkName,
     "-e", "NAVHUB_STORAGE_BASE_URL=http://api:8787",
-    "-e", "NAVHUB_SESSION_SECRET=ci-docker-smoke-session-secret",
+    "-e", "NAVHUB_SESSION_SECRET=ci-docker-smoke-session-secret-0123456789abcdef0123456789abcdef",
     "-e", "AUTH_SECRET=ci-docker-smoke-auth-secret",
     webImage,
   );
@@ -118,7 +118,7 @@ try {
     "run", "--rm",
     "--network", networkName,
     "--mount", `source=${volumeName},target=/data`,
-    "-e", "NAVHUB_SESSION_SECRET=ci-docker-smoke-session-secret",
+    "-e", "NAVHUB_SESSION_SECRET=ci-docker-smoke-session-secret-0123456789abcdef0123456789abcdef",
     "-e", `NAVHUB_SQLITE_PATH=${migrationPath}`,
     apiImage,
     "node", "apps/api/src/migrate.ts",

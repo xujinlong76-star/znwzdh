@@ -529,8 +529,6 @@ export default function FavoritesPage() {
   // 零知识 E2EE 金库状态
   const [showVaultExport, setShowVaultExport] = useState(false)
   const [showVaultImport, setShowVaultImport] = useState(false)
-  // 「更多导出」折叠（默认收起）：导出格式按钮收进折叠，Hero 在 1024 档让出首屏给收藏列表
-  const [showMoreExport, setShowMoreExport] = useState(false)
   const [vaultPassword, setVaultPassword] = useState('')
   const [vaultPasswordConfirm, setVaultPasswordConfirm] = useState('')
   const [importPassphrase, setImportPassphrase] = useState('')
@@ -1583,7 +1581,7 @@ export default function FavoritesPage() {
           {(
             [
               ['sites', `站点收藏 (${favorites.ready ? favorites.items.length : '—'})`, '管理文件夹与私密书签'],
-              ['plugins', `星标插件${starredCount > 0 ? ` (${starredCount})` : ''}`, '插件星标独立于网站收藏'],
+              ['plugins', `星标插件${starredCount > 0 && starredCountLoaded ? ` (${starredCount})` : ''}`, '插件星标独立于网站收藏'],
               ['annotations', '我的批注', '划线批注汇总，可搜索可导出'],
               ['public', '公开导航页 (/pub)', '把收藏夹发布成只读页面'],
             ] as const

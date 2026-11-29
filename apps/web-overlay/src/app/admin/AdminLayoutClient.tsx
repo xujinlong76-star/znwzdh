@@ -139,6 +139,10 @@ const menuItems = [
       {
         title: "网址体检",
         href: "/admin/plugin-health"
+      },
+      {
+        title: "体检任务",
+        href: "/admin/plugin-health/jobs"
       }
     ]
   },

@@ -18,12 +18,19 @@
  *     包络也带：此前只有全局两处带，路由层报错在日志里对不上号）；
  *   - `retryable` 只在全局兜底里按状态码推导（5xx / 429 为 true）。
  *
- * 迁移范围：本文件落地的同时，server.ts 两个全局处理器与 keyset 改造涉及的
- * 列表路由（sites / favorites / categories / jobs / videos / audit /
- * taxonomy / me 的 visits 与 notifications）改用它；其余路由仍用旧形状，
- * 待 routes/shared.ts 的 notFound/badRequest/conflict/forbidden/
- * unauthorized 助手整体迁移时再一并切过去（那次改动会动全站测试断言，
- * 不宜混在这轮数据层改动里）。
+ * 迁移范围：M13 落地时 server.ts 两个全局处理器与 keyset 改造涉及的列表路由
+ * 先切；批 F B1（U-474）把 routes/shared.ts 的 notFound/badRequest/conflict/
+ * forbidden/unauthorized 五个助手与全部其余路由的 inline 旧形状一并切过来，
+ * 成功体同步由 success:true 收敛到 ok:true（B2）。仍在包络外的只有两类：
+ * 200 业务体里的 ok:false 诊断信号（如 /api/comparisons 的 matrix:null、
+ * /api/warmup 的 reason、连通性测试结果）与非 HTTP 的内部 verdict 值
+ * （identity-signature、llm-quota 预留结果等），它们不是错误响应，不迁移。
+ *
+ * 附加字段口径（B1）：领域附加字段（安装冲突清单 conflicts、工作空间 limit、
+ * 金库 current/hint、恢复任务 jobId/statusUrl/retryAt、额度 quota、包大小
+ * bytes/maxBytes、缩容计数）仍摊在包络顶层（超集），不塞进 details；details
+ * 只放校验明细（如 zod issues）。既有机器码值原样保留（含个别历史小写码），
+ * 只统一形状，不改码值。
  */
 import type { FastifyReply } from "fastify";
 

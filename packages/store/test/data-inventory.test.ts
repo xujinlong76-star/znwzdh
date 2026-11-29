@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDb, type Db } from "../src/driver.ts";
 import { Repository } from "../src/repository.ts";
 import { USER_DATA_DOMAINS, isRegisteredUserTable } from "../src/data-inventory.ts";
+import { pluginOwnerKey } from "../src/repository/plugins.ts";
 
 /**
  * 数据清单守卫（P1「数据主权」）。
@@ -65,6 +66,21 @@ describe("用户数据清单覆盖真实库", () => {
         expect(cols, domain.table + " 缺少归属列 " + col).toContain(col);
       }
     }
+  });
+
+
+  it("注销时按哈希 owner_key 删除插件作者档案并准确计数", async () => {
+    const identity = "github:author-profile-delete-test";
+    const ownerKey = pluginOwnerKey(identity);
+    await repo.run(
+      `INSERT INTO plugin_author_profiles (owner_key, display_name, bio, links, created_at, updated_at)
+       VALUES (?,?,?,?,?,?)`,
+      [ownerKey, "待注销作者", "作者简介", "{}", Date.now(), Date.now()],
+    );
+
+    const result = await repo.deleteUserData(identity);
+    expect(result.pluginAuthorProfile).toBe(1);
+    expect(await repo.raw("SELECT 1 AS ok FROM plugin_author_profiles WHERE owner_key = ?", [ownerKey])).toHaveLength(0);
   });
 
   it("通用删除路径只包含单列归属的 delete 域", () => {

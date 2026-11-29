@@ -132,7 +132,7 @@ export {
 export type { SessionDeviceRecord } from "./repository/sessions.ts";
 // Keyset 键值提取器（M12）：路由层据此给末行编 nextCursor。
 export { siteKeysetValues, SITE_KEYSET_KEYS } from "./repository/sites.ts";
-export { jobKeysetValues, JOB_KEYSET_KEYS } from "./repository/jobs.ts";
+export { jobKeysetValues, JOB_KEYSET_KEYS, type ClaimedJob, type JobCompletionOptions, type JobRunnerLease } from "./repository/jobs.ts";
 export { videoItemKeysetValues, VIDEO_ITEM_KEYSET_KEYS } from "./repository/videos.ts";
 export type { NotificationRecord } from "./repository/notifications.ts";
 /**
@@ -1939,24 +1939,45 @@ async revokeAllSessions(userId: string): Promise<number> {
   }
 
   /** 长任务进度上报（只对 running 生效，同时刷新 updated_at 供僵尸判定） */
-  async updateJobProgress(id: string, progress: { done: number; total: number }): Promise<void> {
-    return jobsRepo.updateJobProgress(this, id, progress);
+  async updateJobProgress(id: string, progress: { done: number; total: number }, runToken?: string): Promise<void> {
+    return jobsRepo.updateJobProgress(this, id, progress, runToken);
   }
 
-  async claimNextJob(opts: jobsRepo.ClaimJobOptions = {}): Promise<JobRecord | null> {
+  /**
+   * JobRunner 租约（379782c 的新契约）：SQLite 用主库之外的 sidecar 租约，
+   * PG 走 advisory lock（jobs.ts 里按方言分流，只在 SQLite 分支调这里）。
+   * 租约实现在 repository/jobs.ts，本包装层之前漏接，导致 jobs.ts 无法编译。
+   */
+  async acquireJobRunnerLease(holder: string, ttlMs: number): Promise<boolean> {
+    return jobsRepo.acquireJobRunnerLease(this, holder, ttlMs);
+  }
+
+  async renewJobRunnerLease(holder: string): Promise<number> {
+    return jobsRepo.renewJobRunnerLease(this, holder);
+  }
+
+  async releaseJobRunnerLease(holder: string): Promise<void> {
+    return jobsRepo.releaseJobRunnerLease(this, holder);
+  }
+
+  getJobRunnerLease(): jobsRepo.JobRunnerLease | null {
+    return jobsRepo.getJobRunnerLease(this);
+  }
+
+  async claimNextJob(opts: jobsRepo.ClaimJobOptions = {}): Promise<jobsRepo.ClaimedJob | null> {
     return jobsRepo.claimNextJob(this, opts);
   }
 
-  async completeJob(id: string, error?: string | null, opts: { retryAt?: number | null; exhausted?: boolean; durationMs?: number } | null = null): Promise<boolean> {
-    return jobsRepo.completeJob(this, id, error, opts);
+  async completeJob(id: string, error?: string | null, opts: jobsRepo.JobCompletionOptions | null = null): Promise<boolean> {
+    return jobsRepo.completeJob(this, id, error, opts ?? {});
   }
 
   /**
    * 执行心跳：续期并回报当前执行态。
    * `running` = 正常；`cancelling` = 已要求停手；`null` = 行已离开执行态，必须停手。
    */
-  async heartbeatJob(id: string): Promise<"running" | "cancelling" | null> {
-    return jobsRepo.heartbeatJob(this, id);
+  async heartbeatJob(id: string, runToken?: string): Promise<"running" | "cancelling" | null> {
+    return jobsRepo.heartbeatJob(this, id, runToken);
   }
 
   async listJobs(status?: string, limit = 50, offset = 0, options: { cursor?: string } = {}): Promise<JobRecord[]> {
@@ -1978,15 +1999,15 @@ async revokeAllSessions(userId: string): Promise<number> {
   }
 
   /** 预算到点：由 Runner 把 running 标成「已要求停手、尚未确认」 */
-  async markJobCancelling(id: string, note: string): Promise<boolean> {
-    return jobsRepo.markJobCancelling(this, id, note);
+  async markJobCancelling(id: string, note: string, runToken?: string): Promise<boolean> {
+    return jobsRepo.markJobCancelling(this, id, note, runToken);
   }
 
   /** handler 确认停手后，把 `cancelling` 收成 cancelled / failed 终态 */
   async settleCancellingJob(
     id: string,
     terminal: "cancelled" | "failed",
-    opts: { error?: string | null; durationMs?: number } = {},
+    opts: { error?: string | null; durationMs?: number; runToken?: string } = {},
   ): Promise<boolean> {
     return jobsRepo.settleCancellingJob(this, id, terminal, opts);
   }

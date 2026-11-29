@@ -104,7 +104,7 @@ function tryParseBase64(input: string): SpeculativeIntentResult | null {
     /^base64\s+\S/.test(normalized);
 
   if (explicitEncode) {
-    const raw = normalized.replace(/^(b64e:|base64e:|b64\s+|base64\s+)/, '');
+    const raw = normalized.replace(/^(b64e:\s*|base64e:\s*|b64\s+|base64\s+)/, '');
     if (!raw) return null;
     try {
       const encoded = safeBase64Encode(raw);

@@ -154,6 +154,18 @@ describe('即输即算 8 类意图回归矩阵', () => {
     expect(res?.previewValue).toBe('SGVsbG8=')
   })
 
+  it('编解码：b64e: NavHub 冒号后空格须剥离（回归：曾编出带前导空格的结果）', () => {
+    const res = parseSpeculativeIntent('b64e: NavHub')
+    expect(res?.type).toBe('base64_encode')
+    expect(res?.previewValue).toBe('TmF2SHVi')
+  })
+
+  it('编解码：b64: TmF2SHVi 走 base64_decode', () => {
+    const res = parseSpeculativeIntent('b64: TmF2SHVi')
+    expect(res?.type).toBe('base64_decode')
+    expect(res?.previewValue).toBe('NavHub')
+  })
+
   it('对比：react vs vue 走 parseTechComparisonQuery', () => {
     const matrix = parseTechComparisonQuery('react vs vue')
     expect(matrix).not.toBeNull()

@@ -151,7 +151,7 @@ describe("取消边界：执行中途停手", () => {
     const jobId = await ctx.repo.enqueueJob("plugin_seed_sync", {});
     // 手动把任务置为 running，让 updateJobProgress 的 WHERE status='running' 能命中
     // （本用例只验证 handler 的停手边界，不走 Runner 的认领流程）
-    await ctx.repo.raw("UPDATE jobs SET status = 'running', run_token = 'test-token' WHERE id = ?", [jobId]);
+    await ctx.repo.run("UPDATE jobs SET status = 'running', run_token = 'test-token' WHERE id = ?", [jobId]);
     const run = {
       jobId,
       runToken: "test-token",

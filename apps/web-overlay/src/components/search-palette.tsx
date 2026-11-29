@@ -1862,7 +1862,8 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     [activeDiscoveryTab, query],
   )
 
-  const unifiedModeHeader = (
+  // 命令模式（`>`）下隐藏模式 Tab 栏：规格 01/02 字面要求；命令态内无 Tab 可点。
+  const unifiedModeHeader = isCommandMode ? null : (
     <div className="sticky top-0 z-20 flex items-center justify-between gap-1.5 border-b border-border/70 bg-popover px-2.5 py-2">
       <div
         role="tablist"

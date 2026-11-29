@@ -1149,6 +1149,11 @@ jobs:
       - name: 启动 MCP HTTP 并探测 /health
         id: mcp-http-smoke
         run: |
+          # 全新 CI 空库 api_tokens 为空且无静态 token 时，http.ts 走“拒绝启动”分支
+          # process.exit(2)，/health 永远等不到 200（R1 机制，本地已复现）。
+          # 用一次性随机 token 走生产鉴权路径（不写死、不落盘）；/health 本身在鉴权前可达，
+          # 探针只验证进程能起来并监听，不验证鉴权本身。
+          export NAVHUB_MCP_TOKEN="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
           node apps/mcp/src/http.ts > "$RUNNER_TEMP/mcp-http.log" 2>&1 &
           MCP_PID=$!
           trap 'kill "$MCP_PID" 2>/dev/null || true' EXIT

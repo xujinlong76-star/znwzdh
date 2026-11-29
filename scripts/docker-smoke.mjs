@@ -6,6 +6,7 @@
  * repeatable startup/health/migration assertions so local and CI use identical commands.
  */
 import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 
 const args = process.argv.slice(2);
 const apiImageIndex = args.indexOf("--api-image");
@@ -19,6 +20,23 @@ const networkName = `navhub-smoke-net-${runId}`;
 const volumeName = `navhub-smoke-data-${runId}`;
 // 两个一次性容器共享 /data 卷；放在 /tmp 会让第二个容器看不到迁移结果。
 const migrationPath = "/data/navhub-smoke-migration.db";
+
+// 生产安全门（NODE_ENV=production 烘进镜像，见 Dockerfile.api），按下述顺序逐道拒绝启动：
+//  - config.ts 规则 1：NAVHUB_SESSION_SECRET 须 >=32 字符（旧冒烟字面值仅 30 字符，第一道即死）；
+//  - config.ts 规则 2e：无 NAVHUB_ADMIN_TOKEN / NAVHUB_BOOTSTRAP_TOKEN 时 loadConfig 抛错；
+//  - config.ts §6：无 SMTP 时须 NAVHUB_MAIL_LOG_TRANSPORT_OK=1；
+//  - security-readiness.ts assertIdentitySecurity：鉴权开启时须 NAVHUB_IDENTITY_SECRET（>=32 字符）。
+// 冒烟容器用一次性随机值（16 进制 48 字符，不含弱口令占位字样，仅本次运行有效，
+// 不落盘、不进仓库、不作任何真实凭据）；与 compose 的固定凭据不同，这里每次运行都重新生成。
+const sessionSecret = randomBytes(24).toString("hex");
+const bootstrapToken = randomBytes(24).toString("hex");
+const identitySecret = randomBytes(24).toString("hex");
+// API 与迁移两次启动共用同一套冒烟 env：migrate.ts 同样走 loadConfig，缺了照样拒绝启动。
+const smokeApiEnv = [
+  "-e", `NAVHUB_BOOTSTRAP_TOKEN=${bootstrapToken}`,
+  "-e", `NAVHUB_IDENTITY_SECRET=${identitySecret}`,
+  "-e", "NAVHUB_MAIL_LOG_TRANSPORT_OK=1",
+];
 
 function run(command, commandArgs, { allowFailure = false, input } = {}) {
   const result = spawnSync(command, commandArgs, {
@@ -91,8 +109,9 @@ try {
     "--network", networkName,
     "--network-alias", "api",
     "--mount", `source=${volumeName},target=/data`,
-    "-e", "NAVHUB_SESSION_SECRET=ci-docker-smoke-session-secret",
+    "-e", `NAVHUB_SESSION_SECRET=${sessionSecret}`,
     "-e", "NAVHUB_SEED_ON_START=0",
+    ...smokeApiEnv,
     apiImage,
   );
   waitForHealth(apiName, "http://127.0.0.1:8787/api/ready");
@@ -104,8 +123,10 @@ try {
     "run", "-d", "--name", webName,
     "--network", networkName,
     "-e", "NAVHUB_STORAGE_BASE_URL=http://api:8787",
-    "-e", "NAVHUB_SESSION_SECRET=ci-docker-smoke-session-secret",
-    "-e", "AUTH_SECRET=ci-docker-smoke-auth-secret",
+    "-e", `NAVHUB_SESSION_SECRET=${sessionSecret}`,
+    "-e", `AUTH_SECRET=${sessionSecret}`,
+    // 与 api 同值：BFF 用它签身份（compose 里两者必须一致），否则 SSR 取数走匿名身份。
+    "-e", `NAVHUB_IDENTITY_SECRET=${identitySecret}`,
     webImage,
   );
   waitForHealth(webName, "http://127.0.0.1:3000/");
@@ -118,8 +139,9 @@ try {
     "run", "--rm",
     "--network", networkName,
     "--mount", `source=${volumeName},target=/data`,
-    "-e", "NAVHUB_SESSION_SECRET=ci-docker-smoke-session-secret",
+    "-e", `NAVHUB_SESSION_SECRET=${sessionSecret}`,
     "-e", `NAVHUB_SQLITE_PATH=${migrationPath}`,
+    ...smokeApiEnv,
     apiImage,
     "node", "apps/api/src/migrate.ts",
   );

@@ -72,7 +72,9 @@ const getData = cache(async () => {
     loadNavigationCatalog(),
     getFileContent(SITE_PATH),
   ]);
-  return getProcessedData(navigationLoad.data as never, siteRaw as never);
+  // AC-3.1b：降级信号随数据一并透传（loadNavigationCatalog().degraded），
+  // 首页只拿它渲染降级条，不据此做 404 定性。
+  return { ...getProcessedData(navigationLoad.data as never, siteRaw as never), degraded: navigationLoad.degraded };
 });
 
 /**
@@ -331,7 +333,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
   const initialCardDisplayMode: CanonicalCardDisplayMode = normalizeCardDisplayMode(
     (await params)?.mode,
   );
-  const [{ navigationData, siteData }, directoryLinks, cinemaPoster, featuredRes] = await Promise.all([
+  const [{ navigationData, siteData, degraded }, directoryLinks, cinemaPoster, featuredRes] = await Promise.all([
     getData(),
     loadDirectoryLinks(),
     getFirstDramaPoster(),
@@ -368,6 +370,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
       initialCardDisplayMode={initialCardDisplayMode}
       cinemaInitial={cinemaInitial}
       pluginItems={featuredRes ? featuredRes.items : null}
+      degradedCatalog={degraded}
       todayBadge={todayBadge}
     />
       <HomePluginSpotlight items={featuredRes ? featuredRes.items : null} />

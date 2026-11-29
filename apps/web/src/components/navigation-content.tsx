@@ -14,6 +14,7 @@ import { NavigationCategorySection } from '@/components/navigation-category-sect
 import { LazyMountSection } from '@/components/lazy-mount-section'
 import { HomeDIYTrigger } from '@/components/home-diy-trigger'
 import { HomeCapsuleRow } from '@/components/home-capsule-row'
+import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { HomeSubtitleHint } from '@/components/home-subtitle-hint'
 import { HomeQuickDock } from '@/components/home-quick-dock'
 import type { TodayCenterTab } from '@/components/home-windows/today-center-dialog'
@@ -230,6 +231,13 @@ interface NavigationContentProps {
   pluginItems?: HubPluginItem[] | null
   /** 顶栏「📅 今日」角标摘要 */
   todayBadge?: HomeTodayBadgeSummary
+  /**
+   * AC-3.1b：服务端导航目录处于降级态（loadNavigationCatalog().degraded）。
+   * 缺省 false = 不渲染降级条。
+   */
+  degradedCatalog?: boolean
+  /** AC-3.1b：降级条「重试」回调；缺省 = window.location.reload() */
+  onRetryCatalog?: () => void
 }
 
 /**
@@ -280,6 +288,8 @@ export function NavigationContent({
   cinemaInitial,
   pluginItems = null,
   todayBadge,
+  degradedCatalog = false,
+  onRetryCatalog,
 }: NavigationContentProps) {
   const ssrCardDisplayMode = normalizeCardDisplayMode(initialCardDisplayMode)
   const isMobileViewport = useIsMobileViewport()
@@ -739,8 +749,10 @@ export function NavigationContent({
     setTodayTab('widgets')
     setTodayOpen(true)
   }, [])
-  const handleOpenAppearanceGuide = useCallback(() => {
-    setAppearanceTab('appearance')
+  // F4′（SPEC-首访信任-2026-11-27 §3.4）：外观浮层 CTA 直落 guide Tab；
+  // 默认 'appearance'，DIY 排版等既有入口不传参、行为不变。
+  const handleOpenAppearanceGuide = useCallback((tab: 'appearance' | 'guide' = 'appearance') => {
+    setAppearanceTab(tab)
     setAppearanceOpen(true)
   }, [])
   const handleOpenAiFinder = useCallback((mode?: 'ai' | 'similar', initialQuery?: string) => {
@@ -1445,6 +1457,16 @@ export function NavigationContent({
                 </>
               )}
             </div>
+          ) : null}
+
+          {/* AC-3.1b：降级条在分类流上方、Bento 之外（复用既有 HubDegradedNotice，0 新组件） */}
+          {degradedCatalog ? (
+            <HubDegradedNotice
+              notice={{ message: '导航数据暂时取不到，下面是兜底内容。', retryable: true }}
+              onRetry={onRetryCatalog ?? (() => window.location.reload())}
+              subject="首页导航"
+              className="mb-3"
+            />
           ) : null}
 
           {viewMode === 'workbench' ? (

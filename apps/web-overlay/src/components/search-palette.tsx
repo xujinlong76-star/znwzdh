@@ -740,6 +740,10 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       // 只有「焦点在搜索容器内」或「没有其它模态弹窗且未落入其它表单控件」时响应 Esc，
       // 既解决点击面板 Tab/按钮后 Esc 失效，又不劫持其它模态框的 Esc。
       if (hasOpenModal) return
+      // 输入框内的 Esc 走 onSearchKeyDown 分级处理（命令态回退 / 速览关闭 /
+      // 语法下拉关闭 / 清空 / 关闭），窗口级处理器不抢占；焦点落在面板内
+      // 其它控件（Tab、按钮）时才由这里收起面板。
+      if (activeEl === inputRef.current) return
       if (!inSearch && activeEl && activeEl !== document.body && activeEl !== document.documentElement) return
       e.preventDefault()
       e.stopPropagation()

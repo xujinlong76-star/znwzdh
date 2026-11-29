@@ -2540,46 +2540,6 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
               &quot;精确短语&quot; · pricing: / platform: / form: / language:
             </span>
           </div>
-          {syntaxMenu === 'tag' && (
-            <div className="px-3 py-2 border-b border-border/60">
-              <div className="text-[11px] font-medium text-muted-foreground mb-1.5">热门标签</div>
-              <div className="flex flex-wrap gap-1.5">
-                {hotTags
-                  .filter((tag) => !syntaxToken || tag.name.toLowerCase().includes(syntaxToken) || tag.slug.toLowerCase().includes(syntaxToken))
-                  .map((tag) => (
-                    <button
-                      key={tag.id}
-                      type="button"
-                      onClick={() => applySyntaxSelection(`#${tag.slug || tag.name}`)}
-                      className="px-2 py-0.5 rounded-full bg-muted/60 hover:bg-accent text-xs text-muted-foreground transition-colors"
-                    >
-                      #{tag.name}
-                    </button>
-                  ))}
-                {hotTags.length === 0 && <span className="text-[11px] text-muted-foreground">加载中…</span>}
-              </div>
-            </div>
-          )}
-          {syntaxMenu === 'category' && (
-            <div className="px-3 py-2 border-b border-border/60">
-              <div className="text-[11px] font-medium text-muted-foreground mb-1.5">热门分类</div>
-              <div className="flex flex-wrap gap-1.5">
-                {hotCategories
-                  .filter((cat) => !syntaxToken || cat.title.toLowerCase().includes(syntaxToken) || (cat.slug ?? '').toLowerCase().includes(syntaxToken))
-                  .map((cat) => (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => applySyntaxSelection(`@${cat.slug || cat.title}`)}
-                      className="px-2 py-0.5 rounded-full bg-muted/60 hover:bg-accent text-xs text-muted-foreground transition-colors"
-                    >
-                      @{cat.title}
-                    </button>
-                  ))}
-                {hotCategories.length === 0 && <span className="text-[11px] text-muted-foreground">加载中…</span>}
-              </div>
-            </div>
-          )}
           <div className="p-3 bg-card">
             <div className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5 mb-2">
               <Sparkles className="h-3 w-3 text-pinned" />
@@ -2658,6 +2618,46 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       {showResults && panelMode !== 'command' && !aiMode && !similarMode && (
         <div id="navhub-search-results-panel" ref={resultsPanelRef} className="fixed inset-x-3 top-[calc(3.75rem+max(env(safe-area-inset-top,0px),0px))] sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:w-[min(660px,calc(100vw-2rem))] md:w-[min(680px,calc(100vw-19rem))] mt-0 sm:mt-2.5 bg-popover text-popover-foreground border border-border rounded-xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 z-50 max-h-[min(440px,calc(100dvh-120px))] min-h-[360px] flex flex-col overflow-hidden animate-in fade-in-50 zoom-in-95 duration-150">
           {unifiedModeHeader}
+          {syntaxMenu === 'tag' && /[#@][^\s]*$/.test(query) && (
+            <div className="px-3 py-2 border-b border-border/60">
+              <div className="text-[11px] font-medium text-muted-foreground mb-1.5">热门标签</div>
+              <div className="flex flex-wrap gap-1.5">
+                {hotTags
+                  .filter((tag) => !syntaxToken || tag.name.toLowerCase().includes(syntaxToken) || tag.slug.toLowerCase().includes(syntaxToken))
+                  .map((tag) => (
+                    <button
+                      key={tag.id}
+                      type="button"
+                      onClick={() => applySyntaxSelection(`#${tag.slug || tag.name}`)}
+                      className="px-2 py-0.5 rounded-full bg-muted/60 hover:bg-accent text-xs text-muted-foreground transition-colors"
+                    >
+                      #{tag.name}
+                    </button>
+                  ))}
+                {hotTags.length === 0 && <span className="text-[11px] text-muted-foreground">加载中…</span>}
+              </div>
+            </div>
+          )}
+          {syntaxMenu === 'category' && /[#@][^\s]*$/.test(query) && (
+            <div className="px-3 py-2 border-b border-border/60">
+              <div className="text-[11px] font-medium text-muted-foreground mb-1.5">热门分类</div>
+              <div className="flex flex-wrap gap-1.5">
+                {hotCategories
+                  .filter((cat) => !syntaxToken || cat.title.toLowerCase().includes(syntaxToken) || (cat.slug ?? '').toLowerCase().includes(syntaxToken))
+                  .map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => applySyntaxSelection(`@${cat.slug || cat.title}`)}
+                      className="px-2 py-0.5 rounded-full bg-muted/60 hover:bg-accent text-xs text-muted-foreground transition-colors"
+                    >
+                      @{cat.title}
+                    </button>
+                  ))}
+                {hotCategories.length === 0 && <span className="text-[11px] text-muted-foreground">加载中…</span>}
+              </div>
+            </div>
+          )}
           {/* 智能跨模式直达微条：输网址一键查相似 / 输需求句一键 AI 找站 / 命中站点一键找同类平替 */}
           {searchIntentHint === 'similar' ? (
             <div className="px-3 py-2 bg-info/10 border-b border-info/25 flex flex-wrap items-center justify-between gap-2 text-xs">

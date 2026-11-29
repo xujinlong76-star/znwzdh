@@ -89,7 +89,7 @@ const SearchPalette = dynamic(
     ssr: false,
     loading: () => (
       <div
-        className="flex h-10 items-center gap-2 rounded-xl border border-border-strong bg-background/90 pl-3 pr-2 shadow-xs"
+        className="flex h-11 items-center gap-2 rounded-xl border border-border-strong bg-background/90 pl-3 pr-2 shadow-xs"
         aria-busy="true"
       >
         <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />

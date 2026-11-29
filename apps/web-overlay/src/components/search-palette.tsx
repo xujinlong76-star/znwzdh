@@ -1953,7 +1953,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
             skipDebounceRef.current = true
           }}
           onFocus={() => setIsFocused(true)}
-          className="h-9.5 min-w-0 flex-1 border-0 bg-transparent px-0 py-1 shadow-none focus-visible:ring-0 text-base sm:text-sm placeholder:text-[13px] sm:placeholder:text-sm [&::-webkit-search-cancel-button]:hidden"
+          className="h-11 min-w-0 flex-1 border-0 bg-transparent px-0 py-1 shadow-none focus-visible:ring-0 text-base sm:text-sm placeholder:text-[13px] sm:placeholder:text-sm [&::-webkit-search-cancel-button]:hidden"
         />
         <div className="flex shrink-0 items-center gap-1.5">
           {loading && !aiMode && !similarMode && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
@@ -1973,7 +1973,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
             aria-pressed={aiMode}
             aria-label={aiMode ? '退出 AI 模式' : '切换到 AI 模式'}
             title={aiMode ? 'AI 模式开：场景找站或回车问 AI' : 'AI 找站：场景推荐或回车直接问 AI'}
-            className={`h-6 px-1.5 rounded-full text-[11px] font-semibold gap-0.5 ${aiMode ? 'bg-violet-500/15 text-violet-600 dark:text-violet-300 ring-1 ring-violet-400/60' : 'text-muted-foreground hover:bg-muted'}`}
+            className={`h-6 px-1.5 rounded-full text-[11px] font-semibold gap-0.5 pointer-coarse:h-11 pointer-coarse:min-w-11 ${aiMode ? 'bg-violet-500/15 text-violet-600 dark:text-violet-300 ring-1 ring-violet-400/60' : 'text-muted-foreground hover:bg-muted'}`}
           >
             <Sparkles className="h-3 w-3 shrink-0" />
             <span className="md:hidden xl:inline">AI</span>
@@ -1985,13 +1985,13 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
             aria-pressed={similarMode}
             aria-label={similarMode ? '退出找相似模式' : '切换到找相似模式'}
             title={similarMode ? '找相似模式开：输入网址或站名查平替' : '找相似网站：输入网址或站名查 5 维相似平替（也可输入 sim 域名）'}
-            className={`h-6 px-1.5 rounded-full text-[11px] font-semibold gap-0.5 ${similarMode ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 ring-1 ring-sky-400/60' : 'text-muted-foreground hover:bg-muted'}`}
+            className={`h-6 px-1.5 rounded-full text-[11px] font-semibold gap-0.5 pointer-coarse:h-11 pointer-coarse:min-w-11 ${similarMode ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 ring-1 ring-sky-400/60' : 'text-muted-foreground hover:bg-muted'}`}
           >
             <Radar className="h-3 w-3 shrink-0" />
             <span className="md:hidden xl:inline">相似</span>
           </Button>
           {query && (
-            <Button variant="ghost" size="sm" onClick={() => { setQuery(''); inputRef.current?.focus() }} className="h-6 w-6 p-0 rounded-full hover:bg-muted" aria-label="清空搜索词" title="清空搜索词">
+            <Button variant="ghost" size="sm" onClick={() => { setQuery(''); inputRef.current?.focus() }} className="h-6 w-6 p-0 rounded-full hover:bg-muted pointer-coarse:h-11 pointer-coarse:w-11" aria-label="清空搜索词" title="清空搜索词">
               <X className="h-3 w-3" />
             </Button>
           )}

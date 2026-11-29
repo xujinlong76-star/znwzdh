@@ -52,6 +52,22 @@ describe("resolveQueryCorrection：别名层（B 表）", () => {
     expect(resolveQueryCorrection("bili", SITES)?.reason).toBe("alias");
   });
 
+  it("小破站 → 哔哩哔哩（口语别称，评测集 B04）", () => {
+    expect(resolveQueryCorrection("小破站", SITES)).toEqual({
+      original: "小破站",
+      corrected: "哔哩哔哩",
+      reason: "alias",
+    });
+  });
+
+  it("拼夕夕 → 拼多多（口语谐音，评测集 B05；编辑距离 2 够不着纠错阈值，只能走别名）", () => {
+    expect(resolveQueryCorrection("拼夕夕", SITES)).toEqual({
+      original: "拼夕夕",
+      corrected: "拼多多",
+      reason: "alias",
+    });
+  });
+
   it("多词逐 token 替换：gh copilot → GitHub copilot", () => {
     const res = resolveQueryCorrection("gh copilot", SITES);
     expect(res?.corrected).toBe("GitHub copilot");

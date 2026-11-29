@@ -32,6 +32,7 @@ beforeAll(async () => {
   const seeds: Array<[string, string, string]> = [
     ["zhihu", "知乎", "https://www.zhihu.com/"],
     ["bilibili", "哔哩哔哩", "https://www.bilibili.com/"],
+    ["pinduoduo", "拼多多", "https://www.pinduoduo.com/"],
     ["github", "GitHub", "https://github.com/"],
     ["jianli", "简历", "https://jianli.example.com/"],
     ["githab", "Githab", "https://githab.example.com/"],
@@ -81,6 +82,18 @@ describe("search() 自动纠正", () => {
     const result = await engine.search({ q: "b站", limit: 10, disablePersonal: true });
     expect(await hitTitles(result)).toContain("哔哩哔哩");
     expect(result.correction).toEqual({ original: "b站", corrected: "哔哩哔哩", reason: "alias" });
+  });
+
+  it("别名 小破站 → 哔哩哔哩（口语别称，评测集 B04：零召回→纠正重跑命中）", async () => {
+    const result = await engine.search({ q: "小破站", limit: 10, disablePersonal: true });
+    expect(await hitTitles(result)).toContain("哔哩哔哩");
+    expect(result.correction).toEqual({ original: "小破站", corrected: "哔哩哔哩", reason: "alias" });
+  });
+
+  it("别名 拼夕夕 → 拼多多（口语谐音，评测集 B05：零召回→纠正重跑命中）", async () => {
+    const result = await engine.search({ q: "拼夕夕", limit: 10, disablePersonal: true });
+    expect(await hitTitles(result)).toContain("拼多多");
+    expect(result.correction).toEqual({ original: "拼夕夕", corrected: "拼多多", reason: "alias" });
   });
 
   it("disableCorrection 时不纠正：zhihhu 保持零结果、无 correction", async () => {

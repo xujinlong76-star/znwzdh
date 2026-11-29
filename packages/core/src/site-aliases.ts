@@ -18,6 +18,12 @@ export const SITE_ALIASES: Readonly<Record<string, string>> = {
   bili: "哔哩哔哩",
   bilibili: "哔哩哔哩",
   "b站": "哔哩哔哩",
+  // 口语别称（2026-11-29 进化轮：语义评测集 B04/B05 零召回根因——
+  // 词法三通道全 miss、纠错阈值够不着、0.55 严格闸门兜底也拦不住；
+  // target 已核对：哔哩哔哩 / 拼多多均在种子库与 392 站 registry 内，
+  // 且两词在 registry 全文零出现、无歧义）。
+  "小破站": "哔哩哔哩",
+  "拼夕夕": "拼多多",
   zhihu: "知乎",
   mdn: "MDN Web Docs",
   xhs: "小红书",

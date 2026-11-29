@@ -122,6 +122,16 @@ export function planGates({ contractDirty = false, scopeDirty = false } = {}) {
       run: true,
       skipReason: "",
     },
+    {
+      // 2026-11-29：379782c 在 gates.json 登记了这枚门禁，planGates() 里却没有它，
+      // check-gates-registry 报「清单登记了 public-asset-size-unpushed，但 planGates() 里没有」。
+      // 只读已提交的未推送 blob（--unpushed），与 core-mirrors / 测试镜像配对同款口径：
+      // 工作区脏不脏与它无关，无条件跑。
+      id: "public-asset-size-unpushed",
+      title: "未推送的 public/ 静态资源未超体积阈值",
+      run: true,
+      skipReason: "",
+    },
   ];
 }
 
@@ -237,6 +247,14 @@ function upstreamBaseline() {
   }
 }
 
+/**
+ * public/ 体积门禁的 pre-push 档：只判未推送 blob。--unpushed 是脚本自己的模式，
+ * 这里只负责调起；阈值与 CI 全量档共用脚本内同一份 LIMITS。
+ */
+function runPublicAssetSizeUnpushedGate() {
+  runNode(["scripts/check-public-asset-size.mjs", "--unpushed"]);
+}
+
 function runCoreMirrorGate() {
   const baseline = upstreamBaseline();
   const args = ["scripts/check-core-mirrors.mjs"];
@@ -302,6 +320,7 @@ function runTestMirrorPairGate() {
 }
 
 const RUNNERS = {
+  "public-asset-size-unpushed": runPublicAssetSizeUnpushedGate,
   "rest-contracts": runContractGate,
   "scope-explicit": runScopeGate,
   "client-node-imports": runClientGraphGate,
@@ -313,6 +332,8 @@ const RUNNERS = {
 };
 
 const FIX_HINTS = {
+  "public-asset-size-unpushed":
+    "修复：图标改位图/压缩后重传；JSON 拆分或走接口下发；脚本上构建期压缩，不要直接放大文件入库（阈值见 scripts/check-public-asset-size.mjs 内 LIMITS）",
   "rest-contracts": "修复：node --experimental-strip-types scripts/generate-rest-contract-types.mjs",
   "scope-explicit": "修复：给新写路由补 config.scope（或进 IMPLICIT_SCOPE_BASELINE 并说明理由）",
   "client-node-imports":

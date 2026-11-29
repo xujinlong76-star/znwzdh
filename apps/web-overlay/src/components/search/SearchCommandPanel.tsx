@@ -121,7 +121,7 @@ export interface CommandPaletteSourceLists {
   /** DIY 操作行（空态传 `buildAllDiyCommandItems` 全量，有过滤词传匹配结果） */
   diyItems: DiyPaletteActionItem[]
   /** 极速工具（空态传 `ZERO_RTT_TOOLS` 全量，有过滤词传匹配结果） */
-  tools: PaletteToolEntry[]
+  tools: readonly PaletteToolEntry[]
 }
 
 /**
@@ -200,8 +200,8 @@ export function filterCommandItems(items: CommandPaletteItem[], filter: string):
 function CommandItemIcon({ item, isDark }: { item: CommandPaletteItem; isDark: boolean }) {
   if (item.group === 'preset') {
     return (
-      <span className="w-8 h-8 rounded-lg bg-orange-500/10 border border-orange-500/15 flex items-center justify-center shrink-0">
-        <LayoutTemplate className="h-4 w-4 text-orange-600 dark:text-orange-400" />
+      <span className="w-8 h-8 rounded-lg bg-pinned/10 border border-pinned/25 flex items-center justify-center shrink-0">
+        <LayoutTemplate className="h-4 w-4 text-pinned-foreground" />
       </span>
     )
   }
@@ -217,22 +217,22 @@ function CommandItemIcon({ item, isDark }: { item: CommandPaletteItem; isDark: b
     if (item.source.actionId === 'theme') {
       const Icon = isDark ? Sun : Moon
       return (
-        <span className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/15 flex items-center justify-center shrink-0">
-          <Icon className="h-4 w-4 text-amber-500" />
+        <span className="w-8 h-8 rounded-lg bg-pinned/10 border border-pinned/25 flex items-center justify-center shrink-0">
+          <Icon className="h-4 w-4 text-pinned" />
         </span>
       )
     }
     const Icon = SYSTEM_COMMAND_ICONS[item.source.actionId]
     return (
-      <span className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/15 flex items-center justify-center shrink-0">
-        <Icon className="h-4 w-4 text-amber-500" />
+      <span className="w-8 h-8 rounded-lg bg-pinned/10 border border-pinned/25 flex items-center justify-center shrink-0">
+        <Icon className="h-4 w-4 text-pinned" />
       </span>
     )
   }
   const Icon = PALETTE_TOOL_ICONS[item.source.kind === 'tool' ? item.source.toolId : ''] ?? Wrench
   return (
-    <span className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/15 flex items-center justify-center shrink-0">
-      <Icon className="h-4 w-4 text-emerald-500" />
+    <span className="w-8 h-8 rounded-lg bg-success/10 border border-success/25 flex items-center justify-center shrink-0">
+      <Icon className="h-4 w-4 text-success" />
     </span>
   )
 }
@@ -379,7 +379,7 @@ export function SearchCommandPanel({
     <div data-testid="search-command-panel" className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3.5 py-2">
         <span className="flex items-center gap-2 text-xs font-semibold">
-          <span className="flex h-5 w-5 items-center justify-center rounded bg-slate-900 font-mono text-[11px] font-bold text-orange-400">
+          <span className="flex h-5 w-5 items-center justify-center rounded bg-pinned/10 border border-pinned/25 font-mono text-[11px] font-bold text-pinned-foreground">
             &gt;_
           </span>
           系统命令与排版预设

@@ -121,9 +121,17 @@ import {
   buildAllDiyCommandItems,
   filterCommandItems,
   mapCommandItems,
-  type CommandPaletteItem,
 } from '@/components/search/SearchCommandPanel'
-import type { SearchCommandMode } from '@/components/search/searchPanel.types'
+import type { CommandPaletteItem, SearchCommandMode } from '@/components/search/searchPanel.types'
+
+/**
+ * 回兼容 re-export（search-command-panel-1130）：`NavDigitBadge` 与
+ * `PaletteFooterHint` 已随工具组 / 底栏搬进 `search/` 子目录，
+ * 旧导入路径（`@/components/search-palette`，如 batch1-w6-hotkey-badge
+ * 测试）仍从这里取，不改调用方。
+ */
+export { NavDigitBadge } from './search/InstantIntentCard'
+export { PaletteFooterHint } from './search/SearchCommandPanel'
 import { ensurePinyinLoaded, isLatinQuery } from '@/lib/palette-pinyin'
 import {
   matchQuicklinkCommand,

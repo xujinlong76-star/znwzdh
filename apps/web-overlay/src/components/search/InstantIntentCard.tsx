@@ -163,9 +163,9 @@ export function InstantIntentCard({
       {/* 极速工具：19 个即输即算工具，回车把示例填回输入框，即时卡片当场算出结果 */}
       {tools.length > 0 && (
         <div className="border-b border-border/60">
-          <div className="px-3.5 py-2 flex items-center gap-1.5 bg-emerald-500/5">
-            <Wrench className="h-3.5 w-3.5 text-emerald-500" />
-            <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">极速工具 · 即输即算</span>
+          <div className="px-3.5 py-2 flex items-center gap-1.5 bg-success/5">
+            <Wrench className="h-3.5 w-3.5 text-success" />
+            <span className="text-xs font-semibold text-success-foreground">极速工具 · 即输即算</span>
           </div>
           <div className="p-1.5 space-y-0.5">
             {tools.map((tool) => {
@@ -185,8 +185,8 @@ export function InstantIntentCard({
                   }`}
                 >
                   <NavDigitBadge index={idx} />
-                  <span className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/15 flex items-center justify-center shrink-0">
-                    <Icon className="h-4 w-4 text-emerald-500" />
+                  <span className="w-8 h-8 rounded-lg bg-success/10 border border-success/25 flex items-center justify-center shrink-0">
+                    <Icon className="h-4 w-4 text-success" />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium truncate">{tool.label}</span>
@@ -212,7 +212,7 @@ export function InstantIntentCard({
         </div>
       )}
       {actionIntentLoading && !actionIntentData && (
-        <div className="px-3 py-2 border-b bg-amber-500/5 flex items-center gap-2 text-xs text-amber-700 dark:text-amber-400">
+        <div className="px-3 py-2 border-b bg-pinned/5 flex items-center gap-2 text-xs text-pinned-foreground">
           <Loader2 className="w-3.5 h-3.5 animate-spin" />
           <span>正在分析实操意图并匹配王牌工具与 3 步解决方案...</span>
         </div>

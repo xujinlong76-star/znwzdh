@@ -40,6 +40,15 @@ export type {
 } from '@/lib/search-panel'
 export type { ActionIntentCardData } from '@/components/action-intent-card'
 
+/**
+ * 本地绑定（只供本文件内的 `CommandItemSource` 用）：`export type {...}
+ * from` 只做 re-export，不在文件内建立名字，不补这一行 `CommandItemSource`
+ * 里的 `DiyPaletteActionId` / `PaletteActionId` 就解析不到（TS2304，
+ * 并连带让调用方的图标索引报 TS7053）。
+ */
+import type { DiyPaletteActionId } from '@/lib/modular/diy-palette-actions'
+import type { PaletteActionId } from '@/lib/palette-actions'
+
 /** 搜索面板四状态：全站检索 / AI 找站 / 找相似 / `>` 命令模式。 */
 export type SearchCommandMode = 'search' | 'ai' | 'similar' | 'command'
 

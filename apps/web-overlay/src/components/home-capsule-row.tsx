@@ -40,7 +40,6 @@ import { useUserPreference } from '@/lib/user-preferences'
 import type { CinemaInitialData } from '@/components/home-drama-cinema'
 import type { HubPluginItem } from '@/lib/navhub-api'
 import { ONBOARDING_DISMISSED_VALUE, ONBOARDING_STORAGE_KEY } from '@/lib/onboarding'
-import { HOMEPAGE_BANNER_DISMISSED_KEY } from '@/lib/growth-lazy'
 import { cn } from '@/lib/utils'
 
 const DramaMiniDialog = dynamic(
@@ -103,12 +102,13 @@ export function HomeCapsuleRow({
       ? WORKSPACES.find((ws) => ws.id === daypart.suggested) ?? null
       : null
 
+  // F2（SPEC-首访信任-2026-11-27 §3.4）：引导键单独决定徽章显隐；
+  // 设首页键只管首页横幅，不参与该判据。读失败时 fail-open，保持入口可见。
   useEffect(() => {
     try {
       const onboardingDismissed =
         window.localStorage.getItem(ONBOARDING_STORAGE_KEY) === ONBOARDING_DISMISSED_VALUE
-      const homepageClaimed = window.localStorage.getItem(HOMEPAGE_BANNER_DISMISSED_KEY) === '1'
-      setGuidePending(!(onboardingDismissed && homepageClaimed))
+      setGuidePending(!onboardingDismissed)
     } catch {
       setGuidePending(true)
     }

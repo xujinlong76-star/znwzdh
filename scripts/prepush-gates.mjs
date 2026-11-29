@@ -14,7 +14,8 @@
  *     （2026-10-28 实测：`node:crypto` 的垫片让 /videos 首屏 +476 KB）。
  *   - core 镜像与事实源同源（scripts/check-core-mirrors.mjs）：
  *     `packages/core` 的纯算法在覆盖层有一份逐字节副本，CI 用
- *     `sync-core-mirrors --check` 守（.github/workflows/ci.yml:550）。这条闸门
+ *     `sync-core-mirrors --check` 守（.github/workflows/ci.yml:734 的 gate-generated 步骤，
+ *     经 pnpm check:generated 聚合；所属作业 check-web-overlay，ci.yml:694，作业名「覆盖层与扩展规范性检查」）。这条闸门
  *     **在工作区里查不出来**——2026-10-28 实测 HEAD 上 `webmcp-bridge` 漂移、
  *     CI 的覆盖层 job 报红，而同一个工作区里 `--check` 是绿的（修复躺在别的会话
  *     没提交）。只有读提交的版本能在这个窗口里说真话。

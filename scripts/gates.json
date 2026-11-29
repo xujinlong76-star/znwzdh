@@ -265,7 +265,7 @@
    "job": "test-web",
    "blocks": true,
    "test": "scripts/check-public-asset-size.test.ts",
-   "why": "同一枚体积门禁的 CI 兜底档：全量扫 apps/web-overlay/public（含别人未提交的文件），与 pre-push 的 --unpushed 档共用同一份 LIMITS；跑在 build 之前，不依赖构建产物。步骤级接线的事实源是 scripts/lib/ci-defused.mjs 的 web-public-asset-size"
+   "why": "同一枚体积门禁目前只有 CI 这一档：全量扫 apps/web-overlay/public（含别人未提交的文件），跑在 build 之前，不依赖构建产物。pre-push 没有这枚门禁——脚本无 --unpushed 模式，prepush-gates.mjs 的 planGates() 里也没有它（2026-11-29 fbef78cd 已删 gates.json 里虚假的 public-asset-size-unpushed 登记）。步骤级接线的事实源是 scripts/lib/ci-defused.mjs 的 web-public-asset-size"
   },
   {
    "name": "test-web",

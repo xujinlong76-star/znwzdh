@@ -3,7 +3,7 @@
  * 依赖审计例外到期校验（C-5）：防止「例外永久化」。
  *
  * 背景：pnpm-workspace.yaml:38-46 的 auditConfig.ignoreGhsas 注释写「无论如何每季度
- * （下次 2026-12-31）复核一次」，ci.yml:841 另有 --ignore 同款硬编码（双份口径）。
+ * （下次 2026-12-31）复核一次」，ci.yml:951 另有 --ignore 同款硬编码（双份口径）。
  * 全仓只有 scripts/test-telemetry.test.ts 出现过 2026-12-31（测试夹具，不是校验）。
  * 例外没有 expiresAt 自动化 → braces 发布修复版后无人被提醒摘掉 --ignore。
  *

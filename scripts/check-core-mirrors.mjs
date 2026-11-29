@@ -6,8 +6,8 @@
  * 而由它生成的 `apps/web-overlay/src/lib/webmcp-bridge.ts` 没重生成。这条漂移
  * 在本地完全看不见——`node scripts/sync-core-mirrors.mjs --check` 当时是**绿的**，
  * 因为修复正躺在另一个会话的工作区里没提交；推出去的提交却是红的，
- * 要等 20 分钟后由 CI 的「覆盖层与扩展规范性检查」job（`.github/workflows/ci.yml:550`）
- * 报出来。这就是「只有 CI 才知道」的闸门该左移的教科书案例。
+ * 要等 20 分钟后由 CI 的「覆盖层与扩展规范性检查」job（`.github/workflows/ci.yml:694`，
+ * 其中第 734 行 gate-generated 步骤经 `pnpm check:generated` 跑 `sync-core-mirrors --check`）报出来。这就是「只有 CI 才知道」的闸门该左移的教科书案例。
  *
  * 为什么读 HEAD 而不是工作区：钩子在推送前跑，推出去的是提交不是工作区；
  * 多会话并行时别人的未提交改动不该挡我的推送，也不该把我的推送判成绿。

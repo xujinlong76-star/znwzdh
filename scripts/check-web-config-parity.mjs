@@ -8,7 +8,7 @@
  *   tsconfig.json 都是物理文件，且存在四条构建路径：
  *     1) 宿主机 dev:web / 未重跑 vendor 的本地 pnpm build  → 读 apps/web/*
  *     2) pnpm verify:web（先 vendor-web.mjs）              → 读 overlay 覆写后的副本
- *     3) CI test-web（ci.yml:236 vendor → :243-256 门禁）  → 读 overlay 覆写后的副本
+ *     3) CI test-web（ci.yml:239 vendor →:243 起的三门禁）  → 读 overlay 覆写后的副本
  *     4) Docker（Dockerfile.web:57 COPY apps/web-overlay/） → 读 overlay 覆写后的副本
  *   docs/CSP-ROLLOUT.md:4 声明「代码事实源 = apps/web-overlay/next.config.js」，
  *   只对路径 2/3/4 成立；路径 1 若未刷新就会落后，改 CSP / ignoreBuildErrors

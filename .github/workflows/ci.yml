@@ -269,7 +269,8 @@ jobs:
         id: web-no-raw-palette
       # public/ 下的巨型静态资源（图标 / 大 JSON / 未压缩脚本）拖慢首屏且无构建期告警。
       # 阈值在脚本内 LIMITS（SVG 图标 50 KB / 品牌图标 120 KB / .min.js gzip 50 KB / JSON 250 KB）；
-      # 阻断式（无 continue-on-error）：与 pre-push 同源同判据，绕过钩子的提交在这里被同一口径拦下。
+      # 阻断式（无 continue-on-error）：本步骤是唯一一档——pre-push 没有同款门禁（脚本无 --unpushed 模式，
+      # prepush-gates 的 8 枚门禁里也没有它），所以绕过钩子的提交只能在这里被拦下。
       # 扫的是 apps/web-overlay/public（事实源），此时本作业尚未 vendor，故放在 build 之前。
       - run: node scripts/check-public-asset-size.mjs
         id: web-public-asset-size
@@ -284,7 +285,7 @@ jobs:
       # 预算脚本齐备、退出码齐备，就是不在主链上。这里量的是 next build 落盘的 266 份预渲染
       # HTML（`/` 是动态渲染，不在 prerender-manifest，仍由 seo-audit-prod 对线上量）。
       # 数据来自仓库自带的全量导航快照而非 PR 种子库，所以不会退化成「必然绿灯的假门禁」。
-      # 阈值 4096KB 与 docker/Dockerfile.web:76 声明的首页预算同源。
+      # 阈值 4096KB 与 docker/Dockerfile.web:77 声明的首页预算同源。
       # 首次实测最大者 server/app/videos.html 2543.5 KB、tags.html 970.8 KB——
       # 这两条在此之前没有任何门禁看过（HTML 预算只量过首页）。
       - run: node scripts/html-budget.mjs --dist --max-kb=4096

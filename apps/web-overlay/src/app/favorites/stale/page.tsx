@@ -69,11 +69,11 @@ export default function StaleFavoritesPage() {
   }
 
   // 删除不确认：favorites.remove() 已推撤销条 + 写回收站快照，
-  // 8 秒内可撤销，30 天内可在回收站恢复（旧文案说删了就回不来是错的，
+  // 5 秒内可撤销，30 天内可在回收站恢复（旧文案说删了就回不来是错的，
   // 服务端只是墓碑，已改掉）。
   const handleDelete = (item: ResurfacedFavorite) => {
     favorites.remove(item.siteId)
-    setNotice(`已删除「${item.title}」，8 秒内可撤销，也可在回收站恢复`)
+    setNotice(`已删除「${item.title}」，5 秒内可撤销，也可在回收站恢复`)
   }
 
   const handleRestore = (item: ArchivedFavoriteItem) => {

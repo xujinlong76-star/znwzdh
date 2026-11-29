@@ -253,7 +253,7 @@ export default function FavoritesTrashPage() {
           restoreLocally([row])
           setNotice(
             result.folderLost
-              ? `已恢复「${row.title}」（原收藏夹已不存在，已恢复到未分组）`
+              ? `已恢复「${row.title}」（原自建分组已不存在，已恢复到未分组）`
               : `已恢复「${row.title}」`,
           )
         } else {

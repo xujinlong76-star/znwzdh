@@ -10,10 +10,17 @@ import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { safeHref } from '@/lib/safe-url'
 import Link from 'next/link'
-import { Container } from '@/components/ui/container'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -125,7 +132,7 @@ import {
 import {
   Shield, KeyRound, CheckCircle2, AlertTriangle,
   RefreshCw, CloudOff, Search, X, Package, Folder, FolderPlus, Pencil, Trash2, Check, LogIn, ChevronUp, ChevronDown, Tag,
-  Download, FileUp, CheckSquare, Square, Layers, Zap, Inbox, Link2, Moon, Sun,
+  Download, FileUp, CheckSquare, Square, Layers, Zap, Inbox, Link2, Moon, Sun, LayoutGrid, Rows3,
 } from 'lucide-react'
 import {
   exportFavoritesToHtml,
@@ -172,11 +179,11 @@ const PublicPageManager = dynamic(
 )
 
 /**
- * 本地收藏夹的存储键（P2）。
+ * 本地自建分组的存储键（P2）。
  *
  * 刻意新开一个键而不是塞进 `navhub.favorites.v1`：那个键的结构被注释明示
- * "改了等于丢老用户收藏"，而收藏夹是衍生数据，分开存才能在出问题时只丢分组、
- * 不丢收藏。登录后云端夹子成为事实源，这个键会被清空。
+ * "改了等于丢老用户收藏"，而自建分组是衍生数据，分开存才能在出问题时只丢分组、
+ * 不丢收藏。登录后云端分组成为事实源，这个键会被清空。
  */
 const LOCAL_FOLDERS_KEY = LOCAL_FOLDERS_STORAGE_KEY
 
@@ -221,6 +228,24 @@ export default function FavoritesPage() {
   const [batchMode, setBatchMode] = useState(false)
   const [selectedSiteIds, setSelectedSiteIds] = useState<Set<string>>(new Set())
   const [batchFolderTarget, setBatchFolderTarget] = useState<string>('')
+  /** 卡片视图：网格 / 列表（F1 视图切换；偏好存本机，下次打开沿用） */
+  const [cardView, setCardView] = useState<'grid' | 'list'>(() =>
+    typeof window === 'undefined'
+      ? 'grid'
+      : window.localStorage.getItem('navhub.favorites.cardView.v1') === 'list'
+        ? 'list'
+        : 'grid',
+  )
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('navhub.favorites.cardView.v1', cardView)
+    } catch {
+      // 写不进去只丢偏好记忆，不影响视图本身
+    }
+  }, [cardView])
+  /** F7 确认框：批量删除二次确认；删除自建分组二次确认（待删分组快照） */
+  const [confirmBatchDelete, setConfirmBatchDelete] = useState(false)
+  const [pendingDeleteFolder, setPendingDeleteFolder] = useState<{ id: string; name: string; count: number } | null>(null)
   // 本页收藏的本地筛选（不联网）：收藏攒到几十个以后，「用眼睛扫网格」不是一种检索方式
   const [favoriteQuery, setFavoriteQuery] = useState('')
   // 「按意思搜」：复用中枢语义通道（mode=semantic）与本地收藏求交，再叠
@@ -234,12 +259,12 @@ export default function FavoritesPage() {
   // 的状态」，否则每次 loading 都会把「重试仍不可用」误判成首次准备中。
   const meaningSettledRef = useRef<SemanticSaveStatus>('idle')
   const meaningQuery = saveSearchMode === 'meaning' ? favoriteQuery.trim() : ''
-  // 收藏管理（云端文件夹 / 备注）：只在登录身份下出现
+  // 收藏管理（云端自建分组 / 备注）：只在登录身份下出现
   const [cloudIdentity, setCloudIdentity] = useState('')
   // 清空云端收藏是两步确认：第一次点击只把按钮变成「再次点击确认」
   const [confirmClearCloud, setConfirmClearCloud] = useState(false)
   const [folders, setFolders] = useState<HubFavoriteFolder[]>([])
-  // 本地收藏夹（P2）：匿名期与离线时的分组来源；登录同步成功后迁移到云端并清空
+  // 本地自建分组（P2）：匿名期与离线时的分组来源；登录同步成功后迁移到云端并清空
   const [localFolders, setLocalFolders] = useState<LocalFolder[]>(() =>
     typeof window === 'undefined' ? [] : readLocalFolders(),
   )
@@ -265,7 +290,7 @@ export default function FavoritesPage() {
   // 这里先排好序，再只渲染前若干条，其余按需加载。
   const [sortBy, setSortBy] = useState<FavoritesSort>('created')
   const [visibleCount, setVisibleCount] = useState(60)
-  // 待读分流：状态筛选（与收藏夹筛选正交，可叠加）；默认视图不变，永久库仍是默认落点
+  // 待读分流：状态筛选（与自建分组筛选正交，可叠加）；默认视图不变，永久库仍是默认落点
   const [triageFilter, setTriageFilter] = useState<'all' | 'inbox' | 'read' | 'permanent'>('all')
   const triageSettings = useTriageSettings()
   const [shelvedCount, setShelvedCount] = useState<number>(() =>
@@ -479,7 +504,7 @@ export default function FavoritesPage() {
   /** 渐进渲染：只渲染前 visibleCount 条，避免上千个 DOM 同时进场 */
   const renderedFavorites = awakeFavorites.slice(0, visibleCount)
 
-  /** 选中剪枝：筛选 / 切文件夹 / 冬眠分区变化后，丢掉已经不可见的选中项
+  /** 选中剪枝：筛选 / 切自建分组 / 冬眠分区变化后，丢掉已经不可见的选中项
    *（否则计数虚高，批量操作会动到用户看不到的收藏）。Ctrl+A 只选清醒 +
    * 已渲染（renderedFavorites），冬眠条目不在内——口径与 handleSelectAll 一致。 */
   useEffect(() => {
@@ -547,7 +572,7 @@ export default function FavoritesPage() {
   }, [])
 
   /**
-   * 云端结果落地：文件夹列表 + 本地成员集合整体替换。
+   * 云端结果落地：自建分组列表 + 本地成员集合整体替换。
    * 首挂载与「重试同步」必须走同一条路径——否则重试成功后界面仍显示旧数据，
    * 用户只能手动刷新（历史缺陷：重试按钮只更新了 cloudResult）。
    */
@@ -560,7 +585,7 @@ export default function FavoritesPage() {
       favorites.replaceAll(result.nextItems)
       // 墓碑来自另一台设备的删除：必须说出来，否则用户会以为本地数据「自己消失」
       if (result.remoteRemoved > 0) {
-        setSyncNote(`另一台设备删除了 ${result.remoteRemoved} 条收藏，已与云端保持一致`)
+        setSyncNote(`另一台设备删除了 ${result.remoteRemoved} 条收藏站点，已与云端保持一致`)
         setSyncStatus('success')
       }
       return true
@@ -697,12 +722,12 @@ export default function FavoritesPage() {
     setSyncLast(readSyncStatus())
   }, [])
 
-  // 本地收藏夹落盘：与收藏本体同生命周期，但独立键
+  // 本地自建分组落盘：与收藏本体同生命周期，但独立键
   useEffect(() => {
     writeLocalFolders(localFolders)
   }, [localFolders])
 
-  // 筛选 / 排序 / 收藏夹变化时回到首屏窗口：否则沿用旧窗口会让新筛选看起来「少了内容」
+  // 筛选 / 排序 / 自建分组变化时回到首屏窗口：否则沿用旧窗口会让新筛选看起来「少了内容」
   useEffect(() => {
     setVisibleCount(60)
   }, [favoriteQuery, activeFolder, sortBy])
@@ -722,7 +747,7 @@ export default function FavoritesPage() {
     void (async () => {
       const result = await runCloudSync()
       applyCloudResult(result)
-      // 云端夹子已成为事实源：把本机分组按名称合并上去（P2）
+      // 云端分组已成为事实源：把本机分组按名称合并上去（P2）
       if (result.ok && result.cloudFolders && result.nextItems) {
         await migrateLocalFolders(result.cloudFolders, result.nextItems)
       }
@@ -730,13 +755,13 @@ export default function FavoritesPage() {
   }, [runCloudSync, favorites.ready, identityReady.ready, identityReady.identity])
 
   /**
-   * 当前生效的收藏夹列表（P2）。
+   * 当前生效的自建分组列表（P2）。
    *
-   * 登录态 = 云端夹子（事实源）；匿名态 = 本地夹子。两者形状对齐到 {id,name}，
+   * 登录态 = 云端分组（事实源）；匿名态 = 本地分组。两者形状对齐到 {id,name}，
    * 渲染层不关心来源——这是"匿名也能分组"能成立的关键：不是给匿名用户另做一套 UI，
    * 而是让同一套 UI 有两个数据源。
    */
-  // 夹子管理（T14 拆分）：CRUD/重排/迁移逻辑在 hooks/use-favorites-folder-manager
+  // 分组管理（T14 拆分）：CRUD/重排/迁移逻辑在 hooks/use-favorites-folder-manager
   const folderManager = useFavoritesFolderManager({
     cloudIdentity,
     folders,
@@ -761,8 +786,8 @@ export default function FavoritesPage() {
   /**
    * 清空云端收藏（N3 接线）：两步确认，成功后连本地缓存一起清掉。
    * 只清云端不清本地会留下「本地还有、云端没了」的分裂状态，下次同步又会推回去。
-   * D7：两步确认保留，但确认后同样进撤销条 + 回收站——清空前把夹子列表
-   * 快照下来，撤销时连夹子一起恢复回来。夹子快照走 prepareClearRestore
+   * D7：两步确认保留，但确认后同样进撤销条 + 回收站——清空前把分组列表
+   * 快照下来，撤销时连分组一起恢复回来。分组快照走 prepareClearRestore
    * 登记（与 clear() 之间没有 await），clear() 本身保持无参调用——
    * identity-ready 守卫把这条接线钉死为 `favorites.clear()`。
    */
@@ -794,7 +819,7 @@ export default function FavoritesPage() {
     const targetFolder = visibleFolders.find((f) => f.id === folderId)
     const targetName = targetFolder ? targetFolder.name : '未分组'
     favorites.updateMeta(siteId, { folderId }, {
-      undoLabel: `已将 1 条收藏移至「${targetName}」`,
+      undoLabel: `已将 1 条收藏站点移至「${targetName}」`,
       undoDetail: targetName,
     })
     if (!cloudIdentity) return
@@ -887,7 +912,7 @@ export default function FavoritesPage() {
     const html = exportFavoritesToHtml(favorites.items, visibleFolders)
     const day = new Date().toISOString().slice(0, 10)
     triggerFileDownload(html, `navsphere-bookmarks-${day}.html`, 'text/html;charset=utf-8')
-    setSyncNote(`已成功导出 ${favorites.items.length} 个书签为浏览器标准 HTML 格式（支持 Chrome/Edge/Safari/Firefox 直接导入）`)
+    setSyncNote(`已成功导出 ${favorites.items.length} 个收藏站点为浏览器标准 HTML 格式（支持 Chrome/Edge/Safari/Firefox 直接导入）`)
     setSyncStatus('success')
   }
 
@@ -897,7 +922,7 @@ export default function FavoritesPage() {
     const md = exportFavoritesToMarkdown(favorites.items, visibleFolders)
     const day = new Date().toISOString().slice(0, 10)
     triggerFileDownload(md, `navsphere-bookmarks-${day}.md`, 'text/markdown;charset=utf-8')
-    setSyncNote(`已成功导出 ${favorites.items.length} 个书签为结构化 Markdown 清单（适配 Notion/Obsidian）`)
+    setSyncNote(`已成功导出 ${favorites.items.length} 个收藏站点为结构化 Markdown 清单（适配 Notion/Obsidian）`)
     setSyncStatus('success')
   }
 
@@ -927,8 +952,8 @@ export default function FavoritesPage() {
     batchBarRef.current?.querySelector('button')?.focus()
   }
 
-  // 批量移动到收藏夹（移夹进撤销栈：逐条 updateMeta 推条目，8 秒内
-  // 同 kind 合并成一条"已将 N 条收藏移至「X」"，一次撤销全回原夹）
+  // 批量移动到自建分组（移动进撤销栈：逐条 updateMeta 推条目，5 秒内
+  // 同 kind 合并成一条"已将 N 条收藏站点移至「X」"，一次撤销全回原夹）
   const handleBatchMoveFolder = async () => {
     if (selectedSiteIds.size === 0) return
     const target = batchFolderTarget || null
@@ -940,7 +965,7 @@ export default function FavoritesPage() {
     const cloudIds: string[] = []
     for (const siteId of selectedSiteIds) {
       favorites.updateMeta(siteId, { folderId: target }, {
-        undoLabel: `已将 1 条收藏移至「${targetName}」`,
+        undoLabel: `已将 1 条收藏站点移至「${targetName}」`,
         undoDetail: targetName,
       })
       if (cloudIdentity) cloudIds.push(siteId)
@@ -952,20 +977,25 @@ export default function FavoritesPage() {
       errCount = results.filter((ok) => !ok).length
     }
     setManageBusy(false)
-    setSyncNote(`已将 ${selectedSiteIds.size} 项移至「${targetName}」` + (errCount > 0 ? ` (云端有 ${errCount} 项待同步)` : ''))
+    setSyncNote(`已将 ${selectedSiteIds.size} 个收藏站点移至「${targetName}」` + (errCount > 0 ? ` (云端有 ${errCount} 项待同步)` : ''))
     setSyncStatus(errCount > 0 ? 'info' : 'success')
     setSelectedSiteIds(new Set())
     focusBatchBar()
   }
 
-  // 批量删除：不确认——逐条 favorites.remove() 各推一条撤销（8 秒内同 kind
-  // 合并成一条），撤销条 + 回收站兜底；确认框是重复设防。
+  // 批量删除：先弹确认框写清后果（F7），确认后逐条 favorites.remove() 各推
+  // 一条撤销（5 秒内同 kind 合并成一条），撤销条 + 回收站兜底。
   const handleBatchDelete = async () => {
     if (selectedSiteIds.size === 0) return
+    if (!confirmBatchDelete) {
+      setConfirmBatchDelete(true)
+      return
+    }
+    setConfirmBatchDelete(false)
     for (const siteId of selectedSiteIds) {
       favorites.remove(siteId)
     }
-    setSyncNote(`已批量移除 ${selectedSiteIds.size} 个收藏`)
+    setSyncNote(`已批量移除 ${selectedSiteIds.size} 个收藏站点`)
     setSyncStatus('success')
     setSelectedSiteIds(new Set())
     focusBatchBar()
@@ -978,7 +1008,7 @@ export default function FavoritesPage() {
     const md = exportFavoritesToMarkdown(selected, visibleFolders)
     const day = new Date().toISOString().slice(0, 10)
     triggerFileDownload(md, `navsphere-selected-${day}.md`, 'text/markdown;charset=utf-8')
-    setSyncNote(`已将选中的 ${selected.length} 个书签导出为 Markdown`)
+    setSyncNote(`已将选中的 ${selected.length} 个收藏站点导出为 Markdown`)
     setSyncStatus('success')
   }
 
@@ -989,7 +1019,7 @@ export default function FavoritesPage() {
     const html = exportFavoritesToHtml(selected, visibleFolders)
     const day = new Date().toISOString().slice(0, 10)
     triggerFileDownload(html, `navsphere-selected-${day}.html`, 'text/html;charset=utf-8')
-    setSyncNote(`已将选中的 ${selected.length} 个书签导出为 HTML`)
+    setSyncNote(`已将选中的 ${selected.length} 个收藏站点导出为 HTML`)
     setSyncStatus('success')
   }
 
@@ -1058,12 +1088,12 @@ export default function FavoritesPage() {
 
   const focusBatchMoveTarget = () => {
     if (selectedSiteIds.size === 0) {
-      setSyncNote('请先选中收藏，再按 F 聚焦移夹')
+      setSyncNote('请先选中收藏站点，再按 F 聚焦移动目标')
       setSyncStatus('info')
       return
     }
     document
-      .querySelector<HTMLElement>('select[aria-label="选择批量移动目标文件夹"]')
+      .querySelector<HTMLElement>('select[aria-label="选择批量移动目标自建分组"]')
       ?.focus()
   }
 
@@ -1151,10 +1181,10 @@ export default function FavoritesPage() {
       const result = favorites.importJson(payload)
       // importJson 报的是实际新增数（已存在的不再算进“成功添加”）
       setSyncNote(
-        `导入完成：实际新增 ${result.imported} 条书签` +
-          (result.updated > 0 ? `，更新 ${result.updated} 条已存书签` : '') +
+        `导入完成：实际新增 ${result.imported} 条收藏站点` +
+          (result.updated > 0 ? `，更新 ${result.updated} 条已存收藏站点` : '') +
           (result.alreadyExisted > 0 ? `，${result.alreadyExisted} 条已存在已跳过` : '') +
-          (foldersCreated > 0 ? `，新建 ${foldersCreated} 个分类夹` : '') +
+          (foldersCreated > 0 ? `，新建 ${foldersCreated} 个自建分组` : '') +
           (skipped > 0 ? `，跳过 ${skipped} 条重复项` : ''),
       )
       setSyncStatus('success')
@@ -1175,7 +1205,7 @@ export default function FavoritesPage() {
       }
     }
 
-    setSyncNote(`导入完成：成功添加 ${toImport.length} 条书签` + (foldersCreated > 0 ? `，新建 ${foldersCreated} 个分类夹` : '') + (skipped > 0 ? `，跳过 ${skipped} 条重复项` : ''))
+    setSyncNote(`导入完成：成功添加 ${toImport.length} 条收藏站点` + (foldersCreated > 0 ? `，新建 ${foldersCreated} 个自建分组` : '') + (skipped > 0 ? `，跳过 ${skipped} 条重复项` : ''))
     setSyncStatus('success')
 
     return {
@@ -1207,8 +1237,8 @@ export default function FavoritesPage() {
     recordCustomSiteAddedAction()
     recordGrowthEvent('favorite_add', { siteId: item.siteId })
     toast({
-      title: '已收进私密书签',
-      description: `「${item.title}」已保存在本机金库${item.folderId ? '，已归入收藏夹' : ''}。`,
+      title: '已收进私密收藏',
+      description: `「${item.title}」已保存在本机金库${item.folderId ? '，已归入自建分组' : ''}。`,
     })
     return true
   }
@@ -1231,20 +1261,20 @@ export default function FavoritesPage() {
         // 被过滤掉的残行不能藏在「已导入 N 条」背后
         setSyncNote(
           result.imported > 0
-            ? `已导入 ${result.imported} 条书签；另有 ${result.skippedInvalid} 条缺少站点标识或链接，未导入`
-            : `没有可导入的书签：${result.skippedInvalid} 条都缺少站点标识或链接`,
+            ? `已导入 ${result.imported} 条收藏站点；另有 ${result.skippedInvalid} 条缺少站点标识或链接，未导入`
+            : `没有可导入的收藏站点：${result.skippedInvalid} 条都缺少站点标识或链接`,
         )
         setSyncStatus(result.imported > 0 ? 'info' : 'error')
       } else if (result.alreadyExisted > 0 || result.updated > 0) {
         // 实际新增数才是 imported：已存在的不再冒充新增
         setSyncNote(
-          `已导入 ${result.imported} 条书签` +
-            (result.updated > 0 ? `，更新 ${result.updated} 条已存书签` : '') +
+          `已导入 ${result.imported} 条收藏站点` +
+            (result.updated > 0 ? `，更新 ${result.updated} 条已存收藏站点` : '') +
             (result.alreadyExisted > 0 ? `，${result.alreadyExisted} 条已存在，已跳过` : ''),
         )
         setSyncStatus('success')
       } else {
-        setSyncNote('已导入 ' + result.imported + ' 条书签')
+        setSyncNote('已导入 ' + result.imported + ' 条收藏站点')
         setSyncStatus('success')
       }
       setImportText('')
@@ -1282,7 +1312,7 @@ export default function FavoritesPage() {
       a.click()
       URL.revokeObjectURL(url)
 
-      setSyncNote(`🔒 成功导出已加密金库，共 ${vaultItems.length} 条收藏（AES-256-GCM 保护）`)
+      setSyncNote(`🔒 成功导出已加密金库，共 ${vaultItems.length} 条收藏站点（AES-256-GCM 保护）`)
       setSyncStatus('success')
       celebrateFirstMilestone(
         'navhub.favorites.firstVaultExportCelebrated.v1',
@@ -1368,17 +1398,15 @@ export default function FavoritesPage() {
   }
 
   return (
-    <Container as="main" id="main-content">
+    <div id="main-content">
       {/* 内容区右留 64px「小猫通道」：悬浮小猫固定在视口右下（宽 48px、距右 18px），
           本容器是全部区段的唯一外层盒子，mr-16 让它的边框盒整体避开小猫区——
           注意必须用 margin 而不是 padding：padding 不改变 getBoundingClientRect，
           内层各区原先的 pr-16 挡不住盒子层面的重叠判定，已随本次一并移除。 */}
-      <div className="py-4 sm:py-6 space-y-4 sm:space-y-5 mr-16">
-        {/* 紧凑 Header（单行/紧凑双行，高度 ~120px）：标题 + 状态徽标行 + 主动作 + 双下拉菜单。
-            删除了 Hero 内冗余的返回主页面包屑与 E2EE 副标题——顶部 UserCenterShell
-            已有「← 返回首页」。JSON 保真格式说明移入「备份与导出」菜单底部注脚。 */}
-        <div className="rounded-2xl border border-border/70 glass-surface market-hero subtle-mesh p-4 sm:p-5 shadow-xs">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="space-y-5 mr-16">
+        {/* 紧凑页头（无横幅卡片：壳层顶栏已是页头，G1）：标题 + 状态徽标行 + 主动作 + 双下拉菜单。
+            JSON 保真格式说明移入「备份与导出」菜单底部注脚。 */}
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             {/* 左：精炼标题 + 轻量状态徽标行 */}
             <div className="min-w-0">
               <h1 className="flex flex-wrap items-center gap-2 text-lg sm:text-2xl font-extrabold tracking-tight">
@@ -1440,7 +1468,7 @@ export default function FavoritesPage() {
             {/* 右：1 个主动作 + 2 个高级下拉（导入 ▾ / 备份与导出 ▾） */}
             <div className="flex flex-wrap items-center gap-2">
               {favorites.items.length === 0 ? (
-                /* 0 条时：导入书签提升为主视觉高亮按钮（当前页即可完成第一次行动） */
+                /* 0 条时：导入浏览器书签提升为主视觉高亮按钮（当前页即可完成第一次行动） */
                 <Button
                   size="sm"
                   className="h-8.5 rounded-xl text-xs gap-1.5 shadow-xs"
@@ -1452,7 +1480,7 @@ export default function FavoritesPage() {
                   }}
                 >
                   <FileUp className="w-3.5 h-3.5" aria-hidden />
-                  导入书签
+                  导入浏览器书签
                 </Button>
               ) : (
                 <Button
@@ -1549,7 +1577,7 @@ export default function FavoritesPage() {
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={handleExportHtml}>
                     <Download className="w-3.5 h-3.5 mr-2" aria-hidden />
-                    导出书签 HTML
+                    导出浏览器书签（HTML）
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={handleExportMarkdown}>
                     <Download className="w-3.5 h-3.5 mr-2" aria-hidden />
@@ -1566,22 +1594,22 @@ export default function FavoritesPage() {
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
-          </div>
         </div>
 
         {/* 工作区同级 Tab 切换栏（?view= 同步）：站点收藏 / 星标插件 / 我的批注 / 公开导航页。
+            下划线式（与壳层二级导航同款，G5），不复用一级黑底胶囊。
             星标插件与公开导航页从首屏常驻卡改为 Tab 承接——不再需要解释「两套东西」。 */}
         <div
           role="tablist"
           aria-label="收藏工作区视图"
-          className="mt-4 flex flex-wrap items-center gap-1 rounded-xl border border-border/60 bg-card/40 p-1"
+          className="flex flex-wrap items-center gap-1 border-b border-border/70"
         >
           {(
             [
-              ['sites', `站点收藏 (${favorites.ready ? favorites.items.length : '—'})`, '管理文件夹与私密书签'],
+              ['sites', `站点收藏 (${favorites.ready ? favorites.items.length : '—'})`, '管理自建分组与私密收藏'],
               ['plugins', `星标插件${starredCount > 0 ? ` (${starredCount})` : ''}`, '插件星标独立于网站收藏'],
               ['annotations', '我的批注', '划线批注汇总，可搜索可导出'],
-              ['public', '公开导航页 (/pub)', '把收藏夹发布成只读页面'],
+              ['public', '公开导航页 (/pub)', '把自建分组发布成只读页面'],
             ] as const
           ).map(([view, label, tip]) => (
             <button
@@ -1594,10 +1622,10 @@ export default function FavoritesPage() {
                 setActiveView(view)
                 if (view === 'plugins') setStarredCountLoaded(false)
               }}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
                 activeView === view
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+                  ? 'border-slate-900 text-slate-900 dark:border-slate-100 dark:text-slate-100'
+                  : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
               }`}
             >
               {label}
@@ -1787,8 +1815,8 @@ export default function FavoritesPage() {
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400 flex flex-wrap items-center gap-2">
             <span className="flex-1 min-w-0">
               {isLoggedIn
-                ? `有 ${staleById.size} 个收藏超过 90 天没打开了（按你的账号记录算），今天翻一个？`
-                : `有 ${staleById.size} 个收藏超过 90 天没打开了（按本机记录算），今天翻一个？`}
+                ? `有 ${staleById.size} 个收藏站点超过 90 天没打开了（按你的账号记录算），今天翻一个？`
+                : `有 ${staleById.size} 个收藏站点超过 90 天没打开了（按本机记录算），今天翻一个？`}
             </span>
             <Link href="/favorites/stale" className="font-medium underline underline-offset-2 hover:text-amber-800 dark:hover:text-amber-300">
               去重温
@@ -1876,7 +1904,7 @@ export default function FavoritesPage() {
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-card/50 px-3 py-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
               <Inbox className="h-3.5 w-3.5" />
-              待读分流已关闭
+              待读分流未启用
             </span>
             <span className="ml-auto" />
             <Link href="/favorites/shelved" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
@@ -1936,7 +1964,7 @@ export default function FavoritesPage() {
           </div>
         )}
 
-        {/* 公开导航页 Tab：把一个收藏夹发布成 /pub/ 只读页；未登录时区内置灰说明 */}
+        {/* 公开导航页 Tab：把一个自建分组发布成 /pub/ 只读页；未登录时区内置灰说明 */}
         {activeView === 'public' && (
           <PublicPageManager
             cloudIdentity={cloudIdentity}
@@ -1946,38 +1974,56 @@ export default function FavoritesPage() {
           />
         )}
 
-        {/* 站点收藏 Tab：移动端文件夹下拉 + 桌面双栏（左树右卡）+ 筛选 + 列表（默认视图） */}
+        {/* 站点收藏 Tab：移动端横向滑动分组标签 + 桌面双栏（左树右卡）+ 筛选 + 列表（默认视图） */}
         {activeView === 'sites' && (
         <>
-        {/* 移动端：顶部文件夹下拉选择器（桌面用左侧树，见下） */}
+        {/* 移动端：顶部横向滑动分组标签（桌面用左侧树，见下） */}
         {favorites.items.length > 0 && (
-          <div className="mb-4 lg:hidden">
-            <label htmlFor="favorites-folder-select" className="sr-only">
-              选择收藏夹
-            </label>
-            <select
-              id="favorites-folder-select"
-              value={activeFolder}
-              onChange={(e) => setActiveFolder(e.target.value)}
-              className="h-9 w-full rounded-lg border border-border/70 bg-background px-2.5 text-xs text-foreground"
+          <div
+            data-testid="favorites-folder-chips"
+            role="tablist"
+            aria-label="自建分组"
+            className="mb-4 flex gap-1.5 overflow-x-auto pb-1 no-scrollbar lg:hidden"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeFolder === 'all'}
+              onClick={() => setActiveFolder('all')}
+              className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                activeFolder === 'all'
+                  ? 'border border-primary/40 bg-primary/10 text-primary'
+                  : 'border border-border/70 text-muted-foreground hover:text-foreground'
+              }`}
             >
-              <option value="all">全部收藏 {favorites.items.length}</option>
-              {visibleFolders.map((folder) => (
-                <option key={folder.id} value={folder.id}>
-                  {folder.name} {folderCounts.get(folder.id) ?? 0}
-                </option>
-              ))}
-            </select>
+              全部收藏站点 {favorites.items.length}
+            </button>
+            {visibleFolders.map((folder) => (
+              <button
+                key={folder.id}
+                type="button"
+                role="tab"
+                aria-selected={activeFolder === folder.id}
+                onClick={() => setActiveFolder(folder.id)}
+                className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                  activeFolder === folder.id
+                    ? 'border border-primary/40 bg-primary/10 text-primary'
+                    : 'border border-border/70 text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {folder.name} {folderCounts.get(folder.id) ?? 0}
+              </button>
+            ))}
           </div>
         )}
 
-        {/* 桌面双栏工作区：左文件夹树（sticky），右筛选 + 站点卡片 */}
+        {/* 桌面双栏工作区：左自建分组树（sticky，顶栏下方），右筛选 + 站点卡片 */}
         <div className="lg:flex lg:items-start lg:gap-5">
-          {/* 左侧文件夹树（桌面）：竖排结构，选中项高亮 + 计数 + 快捷新建 */}
+          {/* 左侧自建分组树（桌面）：竖排结构，选中项高亮 + 计数 + 快捷新建 */}
           {favorites.items.length > 0 && (
             <aside
-              aria-label="收藏夹树"
-              className="hidden lg:block lg:w-52 lg:shrink-0 lg:sticky lg:top-4"
+              aria-label="自建分组树"
+              className="hidden lg:block lg:w-[230px] lg:shrink-0 lg:sticky lg:top-[4.5rem]"
             >
               <nav className="rounded-xl border border-border/70 bg-card/50 p-2 space-y-0.5">
                 <button
@@ -1991,7 +2037,7 @@ export default function FavoritesPage() {
                   }`}
                 >
                   <Folder className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                  <span className="min-w-0 flex-1 truncate">全部收藏</span>
+                  <span className="min-w-0 flex-1 truncate">全部收藏站点</span>
                   <span className="shrink-0 tabular-nums">{favorites.items.length}</span>
                 </button>
                 {visibleFolders.map((folder) => {
@@ -2008,7 +2054,7 @@ export default function FavoritesPage() {
                               if (e.key === 'Enter') void saveFolderName(folder.id)
                               if (e.key === 'Escape') setEditingFolder(null)
                             }}
-                            aria-label="收藏夹名称"
+                            aria-label="自建分组名称"
                             className="h-7 flex-1 text-[11px]"
                             autoFocus
                           />
@@ -2038,7 +2084,7 @@ export default function FavoritesPage() {
                               size="sm"
                               variant="ghost"
                               className="h-6 w-6 px-0 text-muted-foreground"
-                              aria-label={`上移收藏夹 ${folder.name}`}
+                              aria-label={`上移自建分组 ${folder.name}`}
                               onClick={() => void moveFolder(folder.id, -1)}
                             >
                               <ChevronUp className="h-2.5 w-2.5" />
@@ -2047,7 +2093,7 @@ export default function FavoritesPage() {
                               size="sm"
                               variant="ghost"
                               className="h-6 w-6 px-0 text-muted-foreground"
-                              aria-label={`下移收藏夹 ${folder.name}`}
+                              aria-label={`下移自建分组 ${folder.name}`}
                               onClick={() => void moveFolder(folder.id, 1)}
                             >
                               <ChevronDown className="h-2.5 w-2.5" />
@@ -2056,7 +2102,7 @@ export default function FavoritesPage() {
                               size="sm"
                               variant="ghost"
                               className="h-6 w-6 px-0 text-muted-foreground"
-                              aria-label={`重命名收藏夹 ${folder.name}`}
+                              aria-label={`重命名自建分组 ${folder.name}`}
                               onClick={() => {
                                 setEditingFolder(folder.id)
                                 setEditingName(folder.name)
@@ -2068,8 +2114,14 @@ export default function FavoritesPage() {
                               size="sm"
                               variant="ghost"
                               className="h-6 w-6 px-0 text-muted-foreground hover:text-destructive-text"
-                              aria-label={`删除收藏夹 ${folder.name}`}
-                              onClick={() => void removeFolder(folder.id)}
+                              aria-label={`删除自建分组 ${folder.name}`}
+                              onClick={() =>
+                                setPendingDeleteFolder({
+                                  id: folder.id,
+                                  name: folder.name,
+                                  count: folderCounts.get(folder.id) ?? 0,
+                                })
+                              }
                             >
                               <Trash2 className="h-2.5 w-2.5" />
                             </Button>
@@ -2079,7 +2131,7 @@ export default function FavoritesPage() {
                     </div>
                   )
                 })}
-                {/* 新建收藏夹：匿名建本地夹子，登录建云端夹子 */}
+                {/* 新建自建分组：匿名建本地分组，登录建云端分组 */}
                 <div className="flex items-center gap-1 border-t border-border/60 pt-2">
                   <Input
                     value={newFolderName}
@@ -2087,8 +2139,8 @@ export default function FavoritesPage() {
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') void addFolder()
                     }}
-                    placeholder="新建收藏夹"
-                    aria-label="新建收藏夹名称"
+                    placeholder="新建自建分组"
+                    aria-label="新建自建分组名称"
                     className="h-7 flex-1 text-[11px]"
                   />
                   <Button
@@ -2097,7 +2149,7 @@ export default function FavoritesPage() {
                     className="h-7 w-7 px-0 shrink-0"
                     disabled={!newFolderName.trim() || folderBusy}
                     onClick={() => void addFolder()}
-                    aria-label="创建收藏夹"
+                    aria-label="创建自建分组"
                   >
                     <FolderPlus className="h-3.5 w-3.5" />
                   </Button>
@@ -2107,7 +2159,7 @@ export default function FavoritesPage() {
               {!cloudIdentity && (
                 <p className="mt-2 flex items-start gap-1.5 text-[11px] text-muted-foreground">
                   <LogIn className="h-3 w-3 shrink-0 mt-0.5" />
-                  本地收藏夹仅存本机；登录后按名称合并到云端
+                  本地自建分组仅存本机；登录后按名称合并到云端
                 </p>
               )}
               {cloudIdentity && (
@@ -2142,7 +2194,11 @@ export default function FavoritesPage() {
 
         {/* 本地筛选条：只在确实有收藏时出现（没有收藏时不需要筛选控件） */}
         {favorites.ready && favorites.items.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 mb-4">
+          <>
+          <div
+            data-testid="favorites-toolbar"
+            className="sticky top-14 z-20 mb-4 flex flex-nowrap items-center gap-2 overflow-x-auto bg-background/95 py-1 no-scrollbar backdrop-blur-sm"
+          >
             {/* 搜索方式切换：关键词是本地全文筛选；按意思搜复用中枢语义通道， */}
             {/* 按「意思」而不是字面找回收藏（标题里没有查询词也能命中）。 */}
             <div className="flex items-center rounded-lg border border-border/60 p-0.5" role="group" aria-label="收藏搜索方式">
@@ -2151,7 +2207,7 @@ export default function FavoritesPage() {
                 aria-pressed={saveSearchMode === 'keyword'}
                 onClick={() => setSaveSearchMode('keyword')}
                 className={`h-8 rounded-md px-2.5 text-xs font-medium transition-colors ${
-                  saveSearchMode === 'keyword' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+                  saveSearchMode === 'keyword' ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 关键词
@@ -2161,7 +2217,7 @@ export default function FavoritesPage() {
                 aria-pressed={saveSearchMode === 'meaning'}
                 onClick={() => setSaveSearchMode('meaning')}
                 className={`h-8 rounded-md px-2.5 text-xs font-medium transition-colors ${
-                  saveSearchMode === 'meaning' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+                  saveSearchMode === 'meaning' ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 按意思搜
@@ -2206,9 +2262,35 @@ export default function FavoritesPage() {
               className="h-9 rounded-md border border-border/60 bg-background px-2 text-xs text-muted-foreground"
             >
               <option value="created">最近收藏</option>
-              <option value="recent">最近打开</option>
+              <option value="recent">最近访问</option>
               <option value="title">按标题</option>
             </select>
+            <div className="flex shrink-0 items-center rounded-lg border border-border/60 p-0.5" role="group" aria-label="卡片视图切换">
+              <button
+                type="button"
+                aria-pressed={cardView === 'grid'}
+                aria-label="网格视图"
+                title="网格视图"
+                onClick={() => setCardView('grid')}
+                className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
+                  cardView === 'grid' ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <LayoutGrid className="h-4 w-4" aria-hidden />
+              </button>
+              <button
+                type="button"
+                aria-pressed={cardView === 'list'}
+                aria-label="列表视图"
+                title="列表视图"
+                onClick={() => setCardView('list')}
+                className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
+                  cardView === 'list' ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <Rows3 className="h-4 w-4" aria-hidden />
+              </button>
+            </div>
             <Button
               size="sm"
               variant={batchMode ? 'default' : 'outline'}
@@ -2224,55 +2306,56 @@ export default function FavoritesPage() {
               <Layers className="w-3.5 h-3.5 mr-1" />
               {batchMode ? '退出批量' : '批量管理'}
             </Button>
-            {/* 按意思搜的状态条：语义通道的状态必须外显——静默降级成关键词 */}
-            {/* 会让用户以为拿到的是语义结果。准备中/暂不可用时本地全文匹配 */}
-            {/* 仍在下面，只是不再冒充语义结果。 */}
-            {saveSearchMode === 'meaning' && meaningQuery !== '' && (
-              <div className="w-full" role="status" aria-live="polite">
-                {meaningStatus === 'loading' && (
-                  <span className="text-xs text-muted-foreground">正在按意思找…</span>
-                )}
-                {meaningStatus === 'preparing' && (
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="text-muted-foreground">
-                      正在准备语义搜索（首次使用需下载语义模型，请稍候）——已先按关键词 / 备注匹配。
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-7 px-2 text-xs"
-                      onClick={() => setMeaningRetryToken((n) => n + 1)}
-                    >
-                      <RefreshCw className="w-3 h-3 mr-1" />
-                      重试语义搜索
-                    </Button>
-                  </div>
-                )}
-                {meaningStatus === 'unavailable' && (
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="text-muted-foreground">语义检索暂不可用，已按关键词 / 备注匹配。</span>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-7 px-2 text-xs"
-                      onClick={() => setMeaningRetryToken((n) => n + 1)}
-                    >
-                      <RefreshCw className="w-3 h-3 mr-1" />
-                      重试语义搜索
-                    </Button>
-                  </div>
-                )}
-                {meaningStatus === 'ready' && meaningMatches !== null && (
-                  <span className="text-xs text-muted-foreground">{describeMeaningReadyLine(meaningMatches)}</span>
-                )}
-              </div>
-            )}
           </div>
+          {/* 按意思搜的状态条：语义通道的状态必须外显——静默降级成关键词 */}
+          {/* 会让用户以为拿到的是语义结果。准备中/暂不可用时本地全文匹配 */}
+          {/* 仍在下面，只是不再冒充语义结果。 */}
+          {saveSearchMode === 'meaning' && meaningQuery !== '' && (
+            <div className="mb-4 w-full" role="status" aria-live="polite">
+              {meaningStatus === 'loading' && (
+                <span className="text-xs text-muted-foreground">正在按意思找…</span>
+              )}
+              {meaningStatus === 'preparing' && (
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-muted-foreground">
+                    正在准备语义搜索（首次使用需下载语义模型，请稍候）——已先按关键词 / 备注匹配。
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => setMeaningRetryToken((n) => n + 1)}
+                  >
+                    <RefreshCw className="w-3 h-3 mr-1" />
+                    重试语义搜索
+                  </Button>
+                </div>
+              )}
+              {meaningStatus === 'unavailable' && (
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-muted-foreground">语义检索暂不可用，已按关键词 / 备注匹配。</span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => setMeaningRetryToken((n) => n + 1)}
+                  >
+                    <RefreshCw className="w-3 h-3 mr-1" />
+                    重试语义搜索
+                  </Button>
+                </div>
+              )}
+              {meaningStatus === 'ready' && meaningMatches !== null && (
+                <span className="text-xs text-muted-foreground">{describeMeaningReadyLine(meaningMatches)}</span>
+              )}
+            </div>
+          )}
+          </>
         )}
 
         {/* 批量操作工具栏 */}
         {batchMode && favorites.items.length > 0 && (
-          <div ref={batchBarRef} className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border border-primary/30 bg-primary/5 mb-4 shadow-2xs">
+          <div ref={batchBarRef} className="sticky top-28 z-20 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/10 p-3 shadow-sm backdrop-blur-md">
             <div className="flex items-center gap-2">
               <Button
                 size="sm"
@@ -2311,7 +2394,7 @@ export default function FavoritesPage() {
                   }
                 }}
                 disabled={selectedSiteIds.size === 0 || manageBusy}
-                aria-label="选择批量移动目标文件夹"
+                aria-label="选择批量移动目标自建分组"
                 className="h-8 rounded-lg border border-border/70 bg-background px-2 text-xs text-foreground"
               >
                 <option value="">移至未分组</option>
@@ -2327,7 +2410,7 @@ export default function FavoritesPage() {
                 className="h-8 text-xs"
                 disabled={selectedSiteIds.size === 0 || manageBusy}
                 onClick={() => void handleBatchMoveFolder()}
-                title="确认移动（在移夹下拉框中按 Enter，快捷键 F 聚焦下拉框）"
+                title="确认移动（在移动目标下拉框中按 Enter，快捷键 F 聚焦下拉框）"
               >
                 确认移动
               </Button>
@@ -2359,10 +2442,10 @@ export default function FavoritesPage() {
                   identityReady.ready && !isLoggedIn
                     ? '横向对比只对登录用户开放，请先登录后再对比'
                     : selectedSiteIds.size < 2
-                      ? `横向对比需要选 2–4 个收藏（当前已选 ${selectedSiteIds.size} 个）`
+                      ? `横向对比需要选 2–4 个收藏站点（当前已选 ${selectedSiteIds.size} 个）`
                       : selectedSiteIds.size > 4
-                        ? `横向对比一次最多 4 个收藏（当前已选 ${selectedSiteIds.size} 个）`
-                        : '并排对照选中的 2–4 个收藏'
+                        ? `横向对比一次最多 4 个收藏站点（当前已选 ${selectedSiteIds.size} 个）`
+                        : '并排对照选中的 2–4 个收藏站点'
                 }
               >
                 横向对比
@@ -2384,7 +2467,7 @@ export default function FavoritesPage() {
                 disabled={selectedSiteIds.size === 0}
                 title={
                   selectedSiteIds.size === 0
-                    ? '请先选中至少 1 个收藏，再打包成链接包'
+                    ? '请先选中至少 1 个收藏站点，再打包成链接包'
                     : selectedSiteIds.size > LINK_PACK_MAX_ITEMS
                       ? `已选 ${selectedSiteIds.size} 个，一次最多打包 ${LINK_PACK_MAX_ITEMS} 个，打开后可分包`
                       : '把选中的收藏打包成一页清单链接分享（快捷键 L）'
@@ -2419,7 +2502,7 @@ export default function FavoritesPage() {
             <span><kbd className="px-1.5 py-0.5 rounded bg-muted border font-mono text-xs">Space</kbd> 选</span>
             <span><kbd className="px-1.5 py-0.5 rounded bg-muted border font-mono text-xs">Ctrl+A</kbd> 全选</span>
             <span><kbd className="px-1.5 py-0.5 rounded bg-muted border font-mono text-xs">E</kbd> 导出</span>
-            <span><kbd className="px-1.5 py-0.5 rounded bg-muted border font-mono text-xs">F</kbd> 移夹</span>
+            <span><kbd className="px-1.5 py-0.5 rounded bg-muted border font-mono text-xs">F</kbd> 移至分组</span>
             <span><kbd className="px-1.5 py-0.5 rounded bg-muted border font-mono text-xs">Del</kbd> 删除</span>
           </p>
         )}
@@ -2471,7 +2554,7 @@ export default function FavoritesPage() {
                       ? saveSearchMode === 'meaning' && favoriteQuery.trim() !== ''
                         ? favoriteMeaningEmptyMessage(favoriteQuery)
                         : favoriteFilterEmptyMessage(favoriteQuery)
-                      : '这个收藏夹下还没有站点'
+                      : '这个自建分组下还没有站点'
             }
             description={
               activeFolder === 'all' ? (
@@ -2481,7 +2564,7 @@ export default function FavoritesPage() {
                   <>收藏并没有丢：共 {favorites.items.length} 个都还在本机，只是当前关键词没匹配到。</>
                 )
               ) : (
-                <>切换「全部」后可以把任意收藏移动到当前收藏夹。</>
+                <>切换「全部」后可以把任意收藏站点移动到当前自建分组。</>
               )
             }
             action={
@@ -2495,7 +2578,7 @@ export default function FavoritesPage() {
                   if (triageFilter !== 'all') setTriageFilter('all')
                 }}
               >
-                查看全部收藏
+                查看全部收藏站点
               </Button>
             }
           />
@@ -2533,7 +2616,7 @@ export default function FavoritesPage() {
             ))}
           </ul>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1536px]:grid-cols-5! gap-3.5 sm:gap-4">
+          <div className={cardView === 'list' ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1536px]:grid-cols-5! gap-3.5 sm:gap-4'}>
             {renderedFavorites.map((f) => (
               <div
                 key={f.siteId}
@@ -2580,7 +2663,7 @@ export default function FavoritesPage() {
                         }
                       : () => {
                           // 主列表点卡也要记一次打开：此前只有 ⌘K / 重温 / 久未打开
-                          // 入口记 lastOpenedAt，直接点卡打开不记，「最近打开」排序
+                          // 入口记 lastOpenedAt，直接点卡打开不记，「最近访问」排序
                           // 与「好久没打开」提示都只能按残缺的本机记录算。写本机即可，
                           // 同步写是 localStorage，导航前已落盘；批量模式下点选不是
                           // 打开，不记。失败返回 false 也不拦导航（recordOpened 语义）。
@@ -2612,7 +2695,7 @@ export default function FavoritesPage() {
                         {f.title}
                       </div>
                       {f.description && (
-                        <div className="text-xs text-muted-foreground line-clamp-2 leading-relaxed mt-1">
+                        <div className={cn('text-xs text-muted-foreground line-clamp-2 leading-relaxed mt-1', cardView === 'list' && 'hidden')}>
                           {f.description}
                         </div>
                       )}
@@ -2684,7 +2767,7 @@ export default function FavoritesPage() {
                   <select
                       value={f.folderId ?? ''}
                       onChange={(e) => void assignFolder(f.siteId, e.target.value || null)}
-                      aria-label={`移动 ${f.title} 到收藏夹`}
+                      aria-label={`移动 ${f.title} 到自建分组`}
                       className="h-7 max-w-[8.5rem] rounded-md border border-border/60 bg-background px-1.5 text-[11px] text-muted-foreground"
                     >
                       <option value="">未分组</option>
@@ -3000,6 +3083,68 @@ export default function FavoritesPage() {
         </>
         )}
 
+        {/* F7：批量删除确认框（写清后果：移出收藏、可 5 秒撤销、可在回收站 30 天内恢复） */}
+        <Dialog
+          open={confirmBatchDelete}
+          onOpenChange={(open) => {
+            if (!open) setConfirmBatchDelete(false)
+          }}
+        >
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-base">批量删除 {selectedSiteIds.size} 个收藏站点？</DialogTitle>
+              <DialogDescription className="text-xs leading-relaxed">
+                选中的 {selectedSiteIds.size} 个收藏站点将移出收藏，不会立刻永久删除：5 秒内点撤销可恢复，也可在回收站 30 天内找回。
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="ghost" size="sm" onClick={() => setConfirmBatchDelete(false)}>
+                取消
+              </Button>
+              <Button size="sm" variant="destructive" onClick={() => void handleBatchDelete()}>
+                确认删除
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* F7：删除自建分组确认框（写清后果：组内站点移至「未分组」，不会被删除） */}
+        <Dialog
+          open={pendingDeleteFolder !== null}
+          onOpenChange={(open) => {
+            if (!open) setPendingDeleteFolder(null)
+          }}
+        >
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-base">
+                删除自建分组「{pendingDeleteFolder?.name ?? ''}」？
+              </DialogTitle>
+              <DialogDescription className="text-xs leading-relaxed">
+                {pendingDeleteFolder && pendingDeleteFolder.count > 0
+                  ? `分组内 ${pendingDeleteFolder.count} 个收藏站点将移至「未分组」，不会被删除。删除后 5 秒内点撤销可恢复分组，也可在回收站找回。`
+                  : '该分组是空的，删除后 5 秒内点撤销可恢复。'}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="ghost" size="sm" onClick={() => setPendingDeleteFolder(null)}>
+                取消
+              </Button>
+              <Button
+                size="sm"
+                variant="destructive"
+                onClick={() => {
+                  const target = pendingDeleteFolder
+                  setPendingDeleteFolder(null)
+                  if (target) void removeFolder(target.id)
+                }}
+              >
+                确认删除
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         {/* 导出为插件市场清单向导弹窗 */}
         {showPluginExport && (
         <ExportPluginModal
@@ -3075,6 +3220,6 @@ export default function FavoritesPage() {
       ) : null}
       </div>
       <Footer />
-    </Container>
+    </div>
   )
 }

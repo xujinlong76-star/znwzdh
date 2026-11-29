@@ -7,9 +7,9 @@
  * 一个一个点星标」，无法在当前页面完成第一次有效行动。
  *
  * 三张行动微卡（无需抬头找按钮）：
- *  1. 一键搬家（主推荐）→ 唤起现有书签导入弹层（UniversalBookmarkModal）；
+ *  1. 一键搬家（主推荐）→ 唤起现有浏览器书签导入弹层（UniversalBookmarkModal）；
  *  2. 探索发现 → 直达 /，附 [标签云] / [趋势榜] 快捷入口；
- *  3. 手动新建 → 原地弹出轻量输入框（URL + 标题 + 文件夹），存第一条私密书签。
+ *  3. 手动新建 → 原地弹出轻量输入框（URL + 标题 + 自建分组），存第一条私密收藏。
  *
  * 手动新建与站内收藏共用 LocalFavorite Schema（siteId/href/title/folderId/...），
  * 落库走 useFavorites().toggle()（与星标按钮同一入口），不新造存储通道。
@@ -102,18 +102,18 @@ export function FavoritesManualAddModal({
     if (folderId === '__new__') {
       const name = newFolderName.trim()
       if (!name) {
-        setError('请填写新收藏夹名称，或改选已有收藏夹')
+        setError('请填写新自建分组名称，或改选已有自建分组')
         return
       }
       if (!onCreateFolder) {
-        setError('当前不支持新建收藏夹，请选择已有收藏夹')
+        setError('当前不支持新建自建分组，请选择已有自建分组')
         return
       }
       setBusy(true)
       const created = await onCreateFolder(name)
       setBusy(false)
       if (!created) {
-        setError('新建收藏夹失败，请重试')
+        setError('新建自建分组失败，请重试')
         return
       }
       resolvedFolderId = created
@@ -150,17 +150,17 @@ export function FavoritesManualAddModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base">
             <Link2 className="h-4 w-4 text-primary" aria-hidden />
-            手动收藏自定义网址
+            手动收藏自定义站点
           </DialogTitle>
           <DialogDescription className="text-xs">
-            不局限于站内已收录站点：任何网址都能存进私密收藏。
+            不局限于站内已收录站点：任何网站都能存进私密收藏。
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3 py-1">
           <div className="space-y-1.5">
             <label htmlFor="manual-add-url" className="text-xs font-medium text-foreground">
-              网址 <span className="text-destructive-text">*</span>
+              站点地址 <span className="text-destructive-text">*</span>
             </label>
             <Input
               id="manual-add-url"
@@ -200,7 +200,7 @@ export function FavoritesManualAddModal({
 
           <div className="space-y-1.5">
             <label htmlFor="manual-add-folder" className="text-xs font-medium text-foreground">
-              收藏夹
+              自建分组
             </label>
             <select
               id="manual-add-folder"
@@ -211,20 +211,20 @@ export function FavoritesManualAddModal({
               }}
               className="h-9 w-full rounded-md border border-border/70 bg-background px-2 text-sm text-foreground"
             >
-              <option value="__none__">未分类</option>
+              <option value="__none__">未分组</option>
               {folders.map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.name}
                 </option>
               ))}
-              <option value="__new__">＋ 新建收藏夹…</option>
+              <option value="__new__">＋ 新建自建分组…</option>
             </select>
           </div>
 
           {folderId === '__new__' && (
             <div className="space-y-1.5">
               <label htmlFor="manual-add-new-folder" className="text-xs font-medium text-foreground">
-                新收藏夹名称
+                新自建分组名称
               </label>
               <Input
                 id="manual-add-new-folder"
@@ -282,9 +282,9 @@ export function FavoritesQuickStartEmpty({
         <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
           <Sparkles className="h-5 w-5" aria-hidden />
         </div>
-        <h2 className="text-lg font-semibold tracking-tight sm:text-xl">从这里开始收藏</h2>
+        <h2 className="text-lg font-semibold tracking-tight sm:text-xl">还没有收藏站点</h2>
         <p className="mt-1.5 text-xs text-muted-foreground sm:text-sm">
-          三种方式任选其一，30 秒内建立你的第一个零知识书签库。
+          三种方式任选其一，30 秒内建立你的第一个零知识收藏库。
         </p>
       </div>
 
@@ -311,7 +311,7 @@ export function FavoritesQuickStartEmpty({
           </span>
           <span className="text-sm font-semibold text-foreground">一键搬家</span>
           <span className="text-xs leading-relaxed text-muted-foreground">
-            导入浏览器书签 / Markdown，30 秒把 Chrome/Edge 书签搬进零知识金库。
+            导入浏览器书签 / Markdown，30 秒把 Chrome/Edge 收藏搬进零知识金库。
           </span>
           <span className="mt-auto inline-flex items-center gap-1 pt-1 text-xs font-medium text-primary">
             开始导入
@@ -330,9 +330,13 @@ export function FavoritesQuickStartEmpty({
           </span>
           <span className="text-sm font-semibold text-foreground">探索发现</span>
           <span className="text-xs leading-relaxed text-muted-foreground">
-            去主页逛逛精选站点，顺手点星标即可收进来。
+            去首页发现精选站点，顺手点星标即可收进来。
           </span>
-          <span className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
+          <span className="mt-auto inline-flex items-center gap-1 pt-1 text-xs font-medium text-primary">
+            去首页发现
+            <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" aria-hidden />
+          </span>
+          <span className="flex flex-wrap items-center gap-1.5 pt-1">
             <span className="inline-flex items-center gap-1 rounded-md border border-border/60 bg-background/60 px-1.5 py-0.5 text-[11px] text-muted-foreground">
               <Tags className="h-3 w-3" aria-hidden />
               标签云
@@ -356,10 +360,10 @@ export function FavoritesQuickStartEmpty({
           </span>
           <span className="text-sm font-semibold text-foreground">手动新建</span>
           <span className="text-xs leading-relaxed text-muted-foreground">
-            原地填写 URL + 标题 + 文件夹，立刻存进第一条私密书签。
+            原地填写 URL + 标题 + 自建分组，立刻存进第一条私密收藏。
           </span>
           <span className="mt-auto inline-flex items-center gap-1 pt-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-            ＋ 手动收藏自定义网址
+            ＋ 手动收藏自定义站点
             <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" aria-hidden />
           </span>
         </button>

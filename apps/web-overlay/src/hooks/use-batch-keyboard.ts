@@ -15,7 +15,7 @@
  * useNumberDial 的捕获监听在多选态已返回 null 会放行；捕获会抢在
  * diy-card-menu 的 Esc（捕获）和 undo-bar 的 Esc 之前，破坏优先级。
  * 命中即 preventDefault + stopImmediatePropagation：冒泡阶段截停，Esc 在
- * 批量模式内不再落到 undo-bar（撤销条等 8 秒自然消失）——一次按键只做一件事。
+ * 批量模式内不再落到 undo-bar（撤销条等 5 秒自然消失）——一次按键只做一件事。
  * 注册顺序上这招成立：本 hook 挂在页面内容里，UndoBar 挂在 layout 尾部且
  * 每次 top 变化都重挂监听，故本监听先注册、先触发（须 Playwright 实测，
  * 不能只看代码）。

@@ -1,13 +1,13 @@
 'use client'
 
 /**
- * 收藏夹管理（T14 拆分）：把 /favorites 页里约 120 行的夹子 CRUD + 重排 +
+ * 自建分组管理（T14 拆分）：把 /favorites 页里约 120 行的分组 CRUD + 重排 +
  * 本地夹上云迁移，从 1250 行的页面里抽成独立 hook。
  *
- * 页面保留：夹子列表的渲染、activeFolder 筛选状态、卡片级操作（assignFolder）。
- * 本 hook 负责：全部「改夹子」的回调与它们自己的输入状态（新建名、行内编辑名）。
+ * 页面保留：分组列表的渲染、activeFolder 筛选状态、卡片级操作（assignFolder）。
+ * 本 hook 负责：全部「改分组」的回调与它们自己的输入状态（新建名、行内编辑名）。
  *
- * 双数据源约定不变：登录态 = 云端夹子（事实源），匿名/离线 = 本地夹子
+ * 双数据源约定不变：登录态 = 云端分组（事实源），匿名/离线 = 本地分组
  * （lib/favorites-folders 的 local- 前缀键）。
  */
 import { useCallback, useState, type Dispatch, type SetStateAction } from 'react'
@@ -68,7 +68,7 @@ export function useFavoritesFolderManager(opts: {
   const [editingFolder, setEditingFolder] = useState<string | null>(null)
   const [editingName, setEditingName] = useState('')
 
-  /** 收藏夹操作统一入口：刷新列表并给出失败提示 */
+  /** 自建分组操作统一入口：刷新列表并给出失败提示 */
   const refreshFolders = useCallback(async () => {
     if (!cloudIdentity) return
     const data = await listFavorites(cloudIdentity)
@@ -79,7 +79,7 @@ export function useFavoritesFolderManager(opts: {
     const name = newFolderName.trim()
     if (!name || folderBusy) return
 
-    // 匿名 / 离线：建本地夹子（P2）。失败只可能是重名或空名，属于用户可自纠的输入问题
+    // 匿名 / 离线：建本地分组（P2）。失败只可能是重名或空名，属于用户可自纠的输入问题
     if (!cloudIdentity) {
       const result = addLocalFolder(localFolders, name, Date.now())
       if (!result.ok) {
@@ -95,7 +95,7 @@ export function useFavoritesFolderManager(opts: {
     const folder = await createFavoriteFolder(cloudIdentity, name)
     setFolderBusy(false)
     if (!folder) {
-      report('创建收藏夹失败：云端暂不可用', 'error')
+      report('创建自建分组失败：云端暂不可用', 'error')
       return
     }
     setNewFolderName('')
@@ -106,7 +106,7 @@ export function useFavoritesFolderManager(opts: {
     const name = rawName.trim()
     if (!name) return null
 
-    // 检查是否已有同名文件夹
+    // 检查是否已有同名自建分组
     const currentList = cloudIdentity ? folders : localFolders
     const existing = currentList.find((f) => f.name === name)
     if (existing) return existing.id
@@ -151,7 +151,7 @@ export function useFavoritesFolderManager(opts: {
     } else {
       const ok = await updateFavoriteFolder(cloudIdentity, folderId, { name })
       if (!ok) {
-        report('重命名收藏夹失败：云端暂不可用', 'error')
+        report('重命名自建分组失败：云端暂不可用', 'error')
         return false
       }
       setFolders((prevList) => prevList.map((f) => (f.id === folderId ? { ...f, name } : f)))
@@ -163,21 +163,21 @@ export function useFavoritesFolderManager(opts: {
       id: newUndoId(),
       batchId: newUndoBatchId(),
       kind: 'folder.rename',
-      label: `已将收藏夹重命名为「${name}」`,
+      label: `已将自建分组重命名为「${name}」`,
       createdAt: now,
       expiresAt: now + UNDO_WINDOW_MS,
       undo: async () => {
         const restored = await renameFolderDirect(folderId, fromName, false)
         return restored
           ? { ok: true }
-          : { ok: false, message: '收藏夹找不到了，重命名撤销未完成' }
+          : { ok: false, message: '自建分组找不到了，重命名撤销未完成' }
       },
     })
     return true
   }, [cloudIdentity, folders, localFolders, setFolders, setLocalFolders, report])
 
   const removeFolder = useCallback(async (folderId: string) => {
-    // 删夹前快照：夹子 + 夹内成员 siteId 列表（恢复要把成员 folderId 指回去）。
+    // 删夹前快照：分组 + 夹内成员 siteId 列表（恢复要把成员 folderId 指回去）。
     // 云端 POST /folders 生成新 id，无法保留原 id → 恢复后成员重映射到新 id；
     // 本地夹直接按原 id 恢复（D4）。
     const currentList = cloudIdentity ? folders : localFolders
@@ -195,7 +195,7 @@ export function useFavoritesFolderManager(opts: {
       .filter((f) => f.folderId === folderId)
       .map((f) => f.siteId)
 
-    // 本地夹子：只移除分组本身，条目保留（与云端语义一致）
+    // 本地分组：只移除分组本身，条目保留（与云端语义一致）
     if (!cloudIdentity) {
       setLocalFolders((prev) => removeLocalFolder(prev, folderId, favorites.items).folders)
       favorites.clearFolderForItems(memberSiteIds)
@@ -203,7 +203,7 @@ export function useFavoritesFolderManager(opts: {
     } else {
       const ok = await deleteFavoriteFolder(cloudIdentity, folderId)
       if (!ok) {
-        report('删除收藏夹失败：云端暂不可用', 'error')
+        report('删除自建分组失败：云端暂不可用', 'error')
         return
       }
       // 云端删夹事务已把夹内收藏 folder_id 置空：本地一次批量对齐即可，
@@ -216,15 +216,15 @@ export function useFavoritesFolderManager(opts: {
     // 删夹快照进回收站（夹 + 成员列表）；写不进去只报出来，不拦删除本身
     const trashed = addFolderToTrash(readTrash(), { ...folderSnapshot, memberSiteIds }, batchId, now)
     if (!writeTrash(trashed)) {
-      report('回收站写不进去，删掉的收藏夹只能靠重新创建恢复', 'error')
+      report('回收站写不进去，删掉的自建分组只能靠重新创建恢复', 'error')
     }
 
-    // 删夹进栈：撤销 = 恢复夹子 + 成员 folderId 指回去（云端是新 id）
+    // 删夹进栈：撤销 = 恢复分组 + 成员 folderId 指回去（云端是新 id）
     pushGlobalUndo({
       id: newUndoId(),
       batchId,
       kind: 'folder.delete',
-      label: `已删除收藏夹「${folder.name}」（${memberSiteIds.length} 条收藏已移至未分组）`,
+      label: `已删除自建分组「${folder.name}」（${memberSiteIds.length} 条收藏站点已移至未分组）`,
       createdAt: now,
       expiresAt: now + UNDO_WINDOW_MS,
       trashRef: { batchId, count: memberSiteIds.length },
@@ -240,7 +240,7 @@ export function useFavoritesFolderManager(opts: {
         } else {
           const created = await createFavoriteFolder(cloudIdentity, folderSnapshot.name)
           if (!created) {
-            return { ok: false, message: '云端暂不可用，收藏夹恢复未完成' }
+            return { ok: false, message: '云端暂不可用，自建分组恢复未完成' }
           }
           setFolders((prev) =>
             prev.some((f) => f.id === created.id) ? prev : [...prev, created],
@@ -257,7 +257,7 @@ export function useFavoritesFolderManager(opts: {
   }, [activeFolder, cloudIdentity, favorites, folders, localFolders, setActiveFolder, setFolders, setLocalFolders, report])
 
   /**
-   * 收藏夹上移/下移（T16）：服务端 PATCH 的 sort 字段早已建成、前端从未接线。
+   * 自建分组上移/下移（T16）：服务端 PATCH 的 sort 字段早已建成、前端从未接线。
    * 以当前位置为准整体重排（sort = 新下标），云端只 PATCH 位置真正变化的两项。
    * 移夹进栈：撤销 = 反向移一步（pushUndo=false 时不推新条目）。
    */
@@ -291,7 +291,7 @@ export function useFavoritesFolderManager(opts: {
           changed.map((f) => updateFavoriteFolder(cloudIdentity, f.id, { sort: f.sort ?? 0 })),
         )
         if (results.some((ok) => !ok)) {
-          report('收藏夹排序保存失败：云端暂不可用，稍后同步会还原', 'error')
+          report('自建分组排序保存失败：云端暂不可用，稍后同步会还原', 'error')
           await refreshFolders()
           return
         }
@@ -303,7 +303,7 @@ export function useFavoritesFolderManager(opts: {
         id: newUndoId(),
         batchId: newUndoBatchId(),
         kind: 'folder.move',
-        label: `已移动收藏夹「${folder.name}」`,
+        label: `已移动自建分组「${folder.name}」`,
         createdAt: now,
         expiresAt: now + UNDO_WINDOW_MS,
         undo: async () => {
@@ -316,9 +316,9 @@ export function useFavoritesFolderManager(opts: {
   )
 
   /**
-   * 本地收藏夹上云（P2 收尾）：登录同步成功后调用。
+   * 本地自建分组上云（P2 收尾）：登录同步成功后调用。
    *
-   * 步骤：按名称把本地夹子合并到云端（同名复用、异名新建）→ 把本地条目里的
+   * 步骤：按名称把本地分组合并到云端（同名复用、异名新建）→ 把本地条目里的
    * folderId 重映射到云端 id → 清空本地表。
    *
    * 两个容易错的点：
@@ -346,7 +346,7 @@ export function useFavoritesFolderManager(opts: {
       }
       if (mapping.size > 0) {
         setLocalFolders([])
-        report(`已把 ${mapping.size} 个本机收藏夹合并到云端` + (remapped > 0 ? `，${remapped} 条收藏的分组已更新` : ''), 'success')
+        report(`已把 ${mapping.size} 个本机自建分组合并到云端` + (remapped > 0 ? `，${remapped} 条收藏站点的分组已更新` : ''), 'success')
       }
     },
     [cloudIdentity, favorites, localFolders, setLocalFolders, report],

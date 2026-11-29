@@ -8,7 +8,7 @@ import type { Metadata } from 'next'
  */
 export const metadata: Metadata = {
   title: '已移出',
-  description: '移出待读箱的收藏：恢复到收藏夹，或放回待读箱',
+  description: '移出待读箱的收藏：恢复到自建分组，或放回待读箱',
   robots: { index: false, follow: true },
 }
 

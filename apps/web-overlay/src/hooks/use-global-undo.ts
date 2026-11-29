@@ -64,7 +64,7 @@ export interface GlobalUndoKeyState {
   canvasCanUndo: boolean
   /** feature-mask 回收站非空 */
   maskHasTrash: boolean
-  /** 全局收藏栈非空（8 秒窗口内） */
+  /** 全局收藏栈非空（5 秒窗口内） */
   favoritesHasUndo: boolean
   /** DIY 有历史可重做 */
   diyCanRedo: boolean

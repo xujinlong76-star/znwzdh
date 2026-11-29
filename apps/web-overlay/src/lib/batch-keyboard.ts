@@ -7,7 +7,7 @@
  *
  * 守卫与优先级（设计 §3.4，抄 use-global-undo.ts 的注释风格）：
  *   1. isComposing → 放行（中文组字）；
- *   2. isEventTargetTyping → 放行（搜索框、备注/标签/文件夹改名等行内输入框；
+ *   2. isEventTargetTyping → 放行（搜索框、备注/标签/自建分组改名等行内输入框；
  *      Ctrl+A 在此放行原生全选）；
  *   3. isAnyDialogOpen / isAnyMenuOpen → 放行（Spotlight、快捷键指南、速览、
  *      链接包对话框、Radix 下拉菜单）；
@@ -16,19 +16,19 @@
  *      （裸字母键平时不劫持键盘——WCAG 2.1.4 单字符快捷键冲突的既有处理思路）；
  *   6. Esc 优先级：dialog/menu 自身的 Esc → 批量 Esc（清空/退出模式）→
  *      undo-bar 的 Esc（关撤销条）。批量模式内 Esc 不再关撤销条——代价是撤销条
- *      要等 8 秒自然消失，换来「一次按键只做一件事」的确定性；
+ *      要等 5 秒自然消失，换来「一次按键只做一件事」的确定性；
  *   7. Ctrl/Cmd+Z、⌘/Ctrl+K、/、Ctrl/Cmd+J、D/B/T/?、Alt+1/2/3、Ctrl/Cmd+E、
  *      数字键一律不认领、不 stopPropagation（数字直达在多选态已自行让位，
  *      无需本函数干预）。
  *
  * 11b 已补撤销，Delete 可用（第 11 项后续 (b) 撤销栈）：
  * 首页批量 add/remove/pin 现经全局撤销栈（home.batch-add /
- * home.batch-remove / home.batch-pin，8 秒窗口、各自独立一条），
+ * home.batch-remove / home.batch-pin，5 秒窗口、各自独立一条），
  * Delete/Backspace 在多选态有选中时发 batch-remove，与收藏页同款；
  * 无选中返回 null（放行，不吞）。旧裁决 (a)（v1 首页不上键盘 Delete，
  * 因当时无撤销）已失效，见提交说明。
  * 收藏页 Delete 照常发 batch-remove（已有完整撤销：逐条 remove 进栈，
- * 8 秒内同 kind 合并成一条）。
+ * 5 秒内同 kind 合并成一条）。
  */
 
 export type BatchKeyboardSurface = 'home' | 'favorites'

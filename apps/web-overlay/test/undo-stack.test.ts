@@ -1,11 +1,11 @@
 /**
- * 全局撤销栈（第 1 层：8 秒内存撤销）。
+ * 全局撤销栈（第 1 层：5 秒内存撤销）。
  *
  * 钉死：
  *  - 空栈 pop 返回 undefined；push 后 peek 是栈顶；
  *  - 超 UNDO_STACK_MAX 丢最旧；
- *  - 同 kind 8 秒内合并（计数累加、倒计时重置、undo 先新后旧全恢复），
- *    不同 kind 不合并；超 8 秒不合并；
+ *  - 同 kind 5 秒内合并（计数累加、倒计时重置、undo 先新后旧全恢复），
+ *    不同 kind 不合并；超 5 秒不合并；
  *  - remove(id) 只清指定条；clear() 清空；过期条 pop/peek 时先剪掉。
  */
 import { describe, expect, it } from 'vitest'
@@ -35,7 +35,7 @@ function entry(overrides: Partial<UndoEntry> & { kind: UndoEntry['kind'] }): Und
   return {
     id: overrides.id ?? 'e-' + Math.random().toString(36).slice(2, 8),
     batchId: overrides.batchId ?? 'b-1',
-    label: overrides.label ?? '已删除「X」',
+    label: overrides.label ?? '已移出收藏「X」',
     createdAt: now,
     expiresAt: now + UNDO_WINDOW_MS,
     count: overrides.count ?? 1,
@@ -94,15 +94,15 @@ describe('UndoStack：基本读写', () => {
   it('过期条 pop/peek 时先剪掉（条消失 = 撤销失效，D1）', () => {
     const stack = new UndoStack()
     stack.push(entry({ kind: 'favorite.remove', id: 'old', createdAt: 1_000_000 }))
-    // 8000ms 窗口已过：peek 不到，pop 也不到
+    // 5000ms 窗口已过：peek 不到，pop 也不到
     expect(stack.peek(1_000_000 + UNDO_WINDOW_MS + 1)).toBeUndefined()
     expect(stack.pop(1_000_000 + UNDO_WINDOW_MS + 1)).toBeUndefined()
     expect(stack.size).toBe(0)
   })
 })
 
-describe('mergeUndoEntries：8 秒内同 kind 合并', () => {
-  it('同 kind 8 秒内合并：计数累加、倒计时重置回 8 秒', () => {
+describe('mergeUndoEntries：5 秒内同 kind 合并', () => {
+  it('同 kind 5 秒内合并：计数累加、倒计时重置回 5 秒', () => {
     const prev = entry({ kind: 'favorite.remove', createdAt: 1_000_000, count: 1 })
     const next = entry({ kind: 'favorite.remove', createdAt: 1_000_000 + 3000, count: 2 })
     const merged = mergeUndoEntries(prev, next)
@@ -120,13 +120,13 @@ describe('mergeUndoEntries：8 秒内同 kind 合并', () => {
     expect(mergeUndoEntries(prev, next)).toBeNull()
   })
 
-  it('超 8 秒不合并', () => {
+  it('超 5 秒不合并', () => {
     const prev = entry({ kind: 'favorite.remove', createdAt: 1_000_000 })
     const next = entry({ kind: 'favorite.remove', createdAt: 1_000_000 + UNDO_WINDOW_MS + 1 })
     expect(mergeUndoEntries(prev, next)).toBeNull()
   })
 
-  it('不可合并的 kind（改名/删夹）即使 8 秒内也不合并', () => {
+  it('不可合并的 kind（改名/删夹）即使 5 秒内也不合并', () => {
     const prev = entry({ kind: 'folder.rename', createdAt: 1_000_000 })
     const next = entry({ kind: 'folder.rename', createdAt: 1_000_001 })
     expect(mergeUndoEntries(prev, next)).toBeNull()
@@ -135,13 +135,13 @@ describe('mergeUndoEntries：8 秒内同 kind 合并', () => {
     expect(mergeUndoEntries(prevDelete, nextDelete)).toBeNull()
   })
 
-  it('push 时合并：文案变"已删除 N 条收藏"，undo 先新后旧全恢复', async () => {
+  it('push 时合并：文案变"已移出 N 条收藏站点"，undo 先新后旧全恢复', async () => {
     const stack = new UndoStack()
     const restored: string[] = []
     const first = entry({
       kind: 'favorite.remove',
       id: 'first',
-      label: '已删除「A」',
+      label: '已移出收藏「A」',
       createdAt: 1_000_000,
       undo: async () => {
         restored.push('A')
@@ -151,7 +151,7 @@ describe('mergeUndoEntries：8 秒内同 kind 合并', () => {
     const second = entry({
       kind: 'favorite.remove',
       id: 'second',
-      label: '已删除「B」',
+      label: '已移出收藏「B」',
       createdAt: 1_000_100,
       undo: async () => {
         restored.push('B')
@@ -161,7 +161,7 @@ describe('mergeUndoEntries：8 秒内同 kind 合并', () => {
     stack.push(first)
     const merged = stack.push(second)
     expect(stack.size).toBe(1)
-    expect(merged.label).toBe('已删除 2 条收藏')
+    expect(merged.label).toBe('已移出 2 条收藏站点')
     expect(merged.count).toBe(2)
     // 倒计时重置：expiresAt 取最新一条的
     expect(merged.expiresAt).toBe(1_000_100 + UNDO_WINDOW_MS)
@@ -214,16 +214,16 @@ describe('composeUndoClosures：先新后旧，两步都 ok 才算 ok', () => {
 
 describe('describeMergedUndoLabel：合并文案', () => {
   it('单条删带标题，多条只显示计数', () => {
-    expect(describeMergedUndoLabel('favorite.remove', 1, '我的站')).toBe('已删除「我的站」')
-    expect(describeMergedUndoLabel('favorite.remove', 3)).toBe('已删除 3 条收藏')
-    expect(describeMergedUndoLabel('favorite.remove-batch', 5)).toBe('已删除 5 条收藏')
+    expect(describeMergedUndoLabel('favorite.remove', 1, '我的站')).toBe('已移出收藏「我的站」')
+    expect(describeMergedUndoLabel('favorite.remove', 3)).toBe('已移出 3 条收藏站点')
+    expect(describeMergedUndoLabel('favorite.remove-batch', 5)).toBe('已移出 5 条收藏站点')
   })
 
   it('移夹合并后带目标夹名', () => {
     expect(describeMergedUndoLabel('favorite.move-folder', 3, undefined, '工作')).toBe(
-      '已将 3 条收藏移至「工作」',
+      '已将 3 条收藏站点移至「工作」',
     )
-    expect(describeMergedUndoLabel('favorite.move-folder', 2)).toBe('已移动 2 条收藏')
+    expect(describeMergedUndoLabel('favorite.move-folder', 2)).toBe('已移动 2 条收藏站点')
   })
 })
 
@@ -252,7 +252,7 @@ describe('11b 新 kind：home.batch-add / home.batch-remove / home.batch-pin', (
     expect(stack.pop(now + 100)?.id).toBe('batch-1')
   })
 
-  it('8 秒过期后 peekGlobalUndo() 为 null（条消失 = 撤销失效）', () => {
+  it('5 秒过期后 peekGlobalUndo() 为 null（条消失 = 撤销失效）', () => {
     __resetGlobalUndoForTests()
     pushGlobalUndo(entry({ kind: 'home.batch-remove', id: 'expired', createdAt: 2_000_000 }))
     expect(peekGlobalUndo(2_000_000 + UNDO_WINDOW_MS - 1)?.id).toBe('expired')
@@ -283,10 +283,10 @@ describe('11b 新 kind：home.batch-add / home.batch-remove / home.batch-pin', (
 })
 
 describe('extendTopExpiry：暂停顺延真实 deadline（B2）', () => {
-  it('暂停 8 秒以上后撤销仍成功：原 deadline 已过，顺延后 peek/pop 仍拿到条目', async () => {
+  it('暂停 5 秒以上后撤销仍成功：原 deadline 已过，顺延后 peek/pop 仍拿到条目', async () => {
     const stack = new UndoStack()
     let undone = false
-    // 条目在 T 建、原 deadline T+8000；T+2000 时暂停，剩下 6000ms
+    // 条目在 T 建、原 deadline T+5000；T+2000 时暂停，剩下 3000ms
     stack.push(
       entry({
         kind: 'favorite.remove',
@@ -299,17 +299,17 @@ describe('extendTopExpiry：暂停顺延真实 deadline（B2）', () => {
       }),
     )
     const pausedAt = 1_002_000
-    const remaining = 1_008_000 - pausedAt
-    expect(remaining).toBe(6000)
-    // 对照：不顺延的话，原 deadline（1008000）一过 peek 就拿不到（且被剪掉）
+    const remaining = 1_005_000 - pausedAt
+    expect(remaining).toBe(3000)
+    // 对照：不顺延的话，原 deadline（1005000）一过 peek 就拿不到（且被剪掉）
     const control = new UndoStack()
     control.push(entry({ kind: 'favorite.remove', id: 'control', createdAt: 1_000_000 }))
     expect(control.peek(1_012_000)).toBeUndefined()
     expect(control.size).toBe(0)
-    // 恢复时按暂停时剩下的时间顺延：deadline 变为 12000 + 6000
+    // 恢复时按暂停时剩下的时间顺延：deadline 变为 1012000 + 3000
     expect(stack.extendTopExpiry(remaining, 1_012_000)).toBe(true)
     expect(stack.peek(1_012_000)?.id).toBe('paused')
-    expect(stack.peek(1_012_000)?.expiresAt).toBe(1_018_000)
+    expect(stack.peek(1_012_000)?.expiresAt).toBe(1_015_000)
     const result = await stack.pop(1_012_000)!.undo()
     expect(result.ok).toBe(true)
     expect(undone).toBe(true)
@@ -320,12 +320,12 @@ describe('extendTopExpiry：暂停顺延真实 deadline（B2）', () => {
     expect(stack.extendTopExpiry(6000, 1_000_000)).toBe(false)
     stack.push(entry({ kind: 'favorite.remove', id: 'a', createdAt: 1_000_000 }))
     expect(stack.extendTopExpiry(6000, 1_001_000, 'other-id')).toBe(false)
-    expect(stack.peek(1_001_000)?.expiresAt).toBe(1_008_000)
+    expect(stack.peek(1_001_000)?.expiresAt).toBe(1_005_000)
     expect(stack.extendTopExpiry(6000, 1_001_000, 'a')).toBe(true)
     expect(stack.peek(1_001_000)?.expiresAt).toBe(1_007_000)
   })
 
-  it('全局单例：暂停中超 8 秒后顺延，peek 不再为 null、Ctrl+Z 的 pop 能撤', async () => {
+  it('全局单例：暂停中超 5 秒后顺延，peek 不再为 null、Ctrl+Z 的 pop 能撤', async () => {
     __resetGlobalUndoForTests()
     let undone = false
     pushGlobalUndo(
@@ -339,9 +339,9 @@ describe('extendTopExpiry：暂停顺延真实 deadline（B2）', () => {
         },
       }),
     )
-    // 不顺延的对照：原 deadline（5008000）一过就 peek 不到
+    // 不顺延的对照：原 deadline（5005000）一过就 peek 不到
     expect(peekGlobalUndo(5_009_000)).toBeNull()
-    // 重新入栈，暂停 10 秒后按剩余 6000ms 顺延
+    // 重新入栈，暂停 10 秒后按剩余 3000ms 顺延
     __resetGlobalUndoForTests()
     pushGlobalUndo(
       entry({
@@ -354,7 +354,7 @@ describe('extendTopExpiry：暂停顺延真实 deadline（B2）', () => {
         },
       }),
     )
-    expect(extendGlobalUndoExpiry(6000, 5_012_000, 'global-paused')).toBe(true)
+    expect(extendGlobalUndoExpiry(3000, 5_012_000, 'global-paused')).toBe(true)
     expect(peekGlobalUndo(5_012_000)?.id).toBe('global-paused')
     const popped = popGlobalUndo(5_012_000)
     expect(popped?.id).toBe('global-paused')

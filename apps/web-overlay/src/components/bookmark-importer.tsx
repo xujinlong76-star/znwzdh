@@ -305,7 +305,7 @@ export function BookmarkImporter({
   const [progress, setProgress] = useState<{ privateDone: number; privateTotal: number; publicDone: number; publicTotal: number; label: string } | null>(null)
   const cancelRequestedRef = useRef(false)
   const [resumeNotice, setResumeNotice] = useState<string | null>(null)
-  /** 汇总页持久撤销：8 秒 toast 过期后仍可用，删同一批 addedSiteIds（进回收站 30 天） */
+  /** 汇总页持久撤销：5 秒 toast 过期后仍可用，删同一批 addedSiteIds（进回收站 30 天） */
   const [importUndo, setImportUndo] = useState<{ label: string; count: number; updatedCount: number; run: () => Promise<{ ok: boolean; message?: string }> } | null>(null)
   const [undoDone, setUndoDone] = useState(false)
   /** 撤销完成后的文案：只有更新、没有新增时不许写“新增条目已进回收站” */
@@ -1094,7 +1094,7 @@ export function BookmarkImporter({
       : []
     const remainingPublicPlan = plan.publicItems.filter((v) => publicRemaining.some((b) => fingerprintUrl(b.url) === v.fingerprint))
 
-    // 撤销衔接（第 1 批全局撤销）：8 秒 toast 一键撤销 + 汇总页持久按钮，
+    // 撤销衔接（第 1 批全局撤销）：5 秒 toast 一键撤销 + 汇总页持久按钮，
     // 两条路径删同一批 addedSiteIds（进 30 天回收站）；改判更新的旧值
     // 进同一条撤销快照（只放内存）；公共库部分明确不可撤销。
     // 无论 privateResult.ok 与否，已写入的前缀 chunk 都可撤销：ok=false 只说明
@@ -1125,11 +1125,11 @@ export function BookmarkImporter({
         id: newUndoId(),
         batchId,
         kind: 'favorite.import-batch',
-        // 只有更新、没有新增时不许写“已导入 0 条收藏”
+        // 只有更新、没有新增时不许写“已导入 0 条收藏站点”
         label: addedCount > 0 && updatedCount > 0
-          ? `已导入 ${addedCount} 条收藏、更新 ${updatedCount} 条`
+          ? `已导入 ${addedCount} 条收藏站点、更新 ${updatedCount} 条`
           : addedCount > 0
-            ? `已导入 ${addedCount} 条收藏`
+            ? `已导入 ${addedCount} 条收藏站点`
             : `已更新 ${updatedCount} 条收藏`,
         createdAt: now,
         expiresAt: now + UNDO_WINDOW_MS,
@@ -1244,7 +1244,7 @@ export function BookmarkImporter({
     cancelRequestedRef.current = true
   }
 
-  /** 汇总页持久撤销：8 秒 toast 过期后仍可用，删同一批 addedSiteIds */
+  /** 汇总页持久撤销：5 秒 toast 过期后仍可用，删同一批 addedSiteIds */
   const undoImportFromSummary = async () => {
     if (!importUndo) return
     const result = await importUndo.run()

@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * 全局撤销条（第 1 层：8 秒内存撤销的唯一出口）。
+ * 全局撤销条（第 1 层：5 秒内存撤销的唯一出口）。
  *
  * 刻意不复用 toast：TOAST_LIMIT=1、视口右上、小字，不符合"底部、大字、
  * 大按钮"的要求；也不用 sonner。独立组件，挂在 app/layout.tsx 的
@@ -10,12 +10,12 @@
  * 行为：
  *  - 一条，不是多条：只显示栈顶；不同 kind 的新条替换旧条显示，旧条仍在
  *    栈里，Ctrl+Z 按栈顺序逐条撤；
- *  - 8 秒倒计时（顶部 3px 进度条，100ms 一跳）；悬停/聚焦暂停，
+ *  - 5 秒倒计时（顶部 3px 进度条，100ms 一跳）；悬停/聚焦暂停，
  *    切后台暂停、回来继续；到时自动消失（条消失 = 撤销失效，D1）；
  *    暂停是真暂停：暂停开始记下剩余时间，恢复时按剩余时间顺延栈顶
  *    的真实 deadline（extendGlobalUndoExpiry），暂停期间每跳也顺延
  *    一次——只停显示倒计时不够，过期判定按 wall-clock 的 expiresAt
- *    走，悬停 8 秒后条还在、栈里却已过期，点「撤销」会落空；
+ *    走，悬停 5 秒后条还在、栈里却已过期，点「撤销」会落空；
  *  - Esc 只关条，不撤销；prefers-reduced-motion 时去掉滑入动画；
  *  - role="status" aria-live="polite"，不抢焦点。
  */
@@ -92,9 +92,9 @@ export function UndoBar() {
     return subscribeGlobalUndo(refresh)
   }, [])
 
-  // 栈顶变化时倒计时重置回 8 秒。
+  // 栈顶变化时倒计时重置回 5 秒。
   // 依赖是 top 对象本身而不是 top.id：合并进栈时 mergeUndoEntries
-  // 保留旧条 id、只换新对象（expiresAt 重置回 8 秒），只盯 id 的话
+  // 保留旧条 id、只换新对象（expiresAt 重置回 5 秒），只盯 id 的话
   // 合并不会触发重置，进度条会提前走到 0%。
   useEffect(() => {
     if (!top) return

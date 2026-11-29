@@ -368,7 +368,7 @@ describe('单提交', () => {
     pushGlobalUndo(e1!)
     pushGlobalUndo(e2!)
     // 全局单例里两条都在，没被合并窗口吞掉（DIY 历史的 500ms 合并是另一层，
-    // 不影响全局栈：两批各有各的 8 秒条，各撤各的）
+    // 不影响全局栈：两批各有各的 5 秒条，各撤各的）
     expect(globalUndoDepth()).toBe(2)
     const top = popGlobalUndo()
     expect(top?.id).toBe(e2!.id)
@@ -387,7 +387,7 @@ describe('单提交', () => {
  * ------------------------------------------------------------------ */
 
 describe('逆操作：add 按 id 删', () => {
-  it('label/sublabel/count/detail 按 §2.1，窗口 8 秒', () => {
+  it('label/sublabel/count/detail 按 §2.1，窗口 5 秒', () => {
     const receipt: BatchAddReceipt = {
       categoryId: 'c1',
       categoryTitle: '我的分类',
@@ -557,7 +557,7 @@ describe('remove 越位用例（§6.3）', () => {
     )
     const api = captureHomeDiyApi()
     const receipt = api.removeSitesFromCustomCategories(['y'])
-    // 8 秒内用户手动在 C 开头插入 W
+    // 5 秒内用户手动在 C 开头插入 W
     commitHomeDiyConfig((prev) => ({
       ...prev,
       customCategories: prev.customCategories.map((c) =>
@@ -633,7 +633,7 @@ describe('R1 CAS 误伤用例（§6.2）', () => {
     __setSharedFavoritesForTests([a0, b0])
     const receipt = pinReceipt([a0, b0])
 
-    // 8 秒内用户在收藏页删了 A，又重新 pin A（新条目 createdAt T1=2000）
+    // 5 秒内用户在收藏页删了 A，又重新 pin A（新条目 createdAt T1=2000）
     const userDelete = snapshotAndRemoveLocal(['a'], 'single')
     expect(userDelete).not.toBeNull()
     expect(userDelete!.removed.map((r) => r.item.siteId)).toEqual(['a'])

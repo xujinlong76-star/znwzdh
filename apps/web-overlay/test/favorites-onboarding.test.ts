@@ -1,10 +1,10 @@
 /**
- * 0 收藏破冰空态 + 手动新建弹窗 + 文件夹整理效率（2026-11-21）。
+ * 0 收藏破冰空态 + 手动新建弹窗 + 自建分组整理效率（2026-11-21）。
  *
  * 钉死三块改造：
  *  1. 空态三卡（导入 / 探索 / 手动新建）——不再让用户抬头找按钮；
- *  2. 手动新建弹窗：URL + 标题 + 文件夹，Schema 兼容 LocalFavorite（siteId/href/title/folderId）；
- *  3. 桌面左侧文件夹树 + 移动端下拉；首次导入/首次加密备份的成长记账与克制 Toast。
+ *  2. 手动新建弹窗：URL + 标题 + 自建分组，Schema 兼容 LocalFavorite（siteId/href/title/folderId）；
+ *  3. 桌面左侧自建分组树 + 移动端横向滑动标签；首次导入/首次加密备份的成长记账与克制 Toast。
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -42,7 +42,7 @@ describe("0 收藏破冰空态：三选一快速起步卡片组", () => {
     expect(quickstart).toContain("focus-visible:ring-2");
   });
 
-  it("一键搬家卡唤起现有书签导入弹层，探索卡附标签云/趋势榜快捷入口", () => {
+  it("一键搬家卡唤起现有浏览器书签导入弹层，探索卡附标签云/趋势榜快捷入口", () => {
     expect(quickstart).toContain("onImportClick");
     expect(quickstart).toContain("标签云");
     expect(quickstart).toContain("趋势榜");
@@ -55,7 +55,7 @@ describe("手动新建自定义收藏弹窗", () => {
   const page = overlaySource("src/app/favorites/page.tsx");
   const modal = overlaySource("src/components/user-center/favorites-quickstart.tsx");
 
-  it("弹窗挂载在收藏页，支持 URL + 标题 + 文件夹三段输入", () => {
+  it("弹窗挂载在收藏页，支持 URL + 标题 + 自建分组三段输入", () => {
     expect(page).toContain("FavoritesManualAddModal");
     expect(page).toContain("showManualAdd");
     expect(modal).toContain('id="manual-add-url"');
@@ -78,28 +78,30 @@ describe("手动新建自定义收藏弹窗", () => {
     expect(modal).toContain("generateBookmarkId");
   });
 
-  it("支持在弹窗内新建收藏夹（createFolderDirectly）", () => {
+  it("支持在弹窗内新建自建分组（createFolderDirectly）", () => {
     expect(modal).toContain("onCreateFolder");
     expect(modal).toContain('__new__');
     expect(page).toContain("onCreateFolder={createFolderDirectly}");
   });
 });
 
-describe("桌面左侧文件夹树 + 移动端下拉（整理效率）", () => {
+describe("桌面左侧自建分组树 + 移动端横向滑动标签（整理效率）", () => {
   const page = overlaySource("src/app/favorites/page.tsx");
 
-  it("桌面端有竖排文件夹树：全部收藏 / 自定义文件夹 / 新建入口", () => {
-    expect(page).toContain('aria-label="收藏夹树"');
-    expect(page).toContain("hidden lg:block lg:w-52");
+  it("桌面端有竖排自建分组树：全部收藏站点 / 自定义分组 / 新建入口", () => {
+    expect(page).toContain('aria-label="自建分组树"');
+    expect(page).toContain("hidden lg:block lg:w-[230px]");
     expect(page).toContain("lg:sticky");
-    expect(page).toContain("全部收藏");
-    expect(page).toContain('aria-label="新建收藏夹名称"');
+    expect(page).toContain("全部收藏站点");
+    expect(page).toContain('aria-label="新建自建分组名称"');
   });
 
-  it("移动端折叠为顶部下拉选择器（lg:hidden）", () => {
-    expect(page).toContain("favorites-folder-select");
+  it("移动端折叠为顶部横向滑动分组标签（lg:hidden，F2 清单）", () => {
+    expect(page).toContain("favorites-folder-chips");
+    expect(page).toContain("overflow-x-auto");
+    expect(page).not.toContain("favorites-folder-select");
     expect(page).toContain("lg:hidden");
-    expect(page).toContain("选择收藏夹");
+    expect(page).not.toContain("选择收藏夹");
   });
 
   it("右侧站点卡片区含搜索 + 批量整理（min-w-0 flex-1）", () => {
@@ -112,7 +114,7 @@ describe("桌面左侧文件夹树 + 移动端下拉（整理效率）", () => {
 describe("成长系统微激励联动", () => {
   const page = overlaySource("src/app/favorites/page.tsx");
 
-  it("首次导入书签与首次加密备份触发成长记账 + 克制 Toast", () => {
+  it("首次导入浏览器书签与首次加密备份触发成长记账 + 克制 Toast", () => {
     expect(page).toContain("celebrateFirstMilestone");
     expect(page).toContain("firstImportCelebrated");
     expect(page).toContain("firstVaultExportCelebrated");
@@ -122,7 +124,7 @@ describe("成长系统微激励联动", () => {
   });
 
   it("手动新建落库成功后给 Toast 正向反馈", () => {
-    expect(page).toContain("已收进私密书签");
+    expect(page).toContain("已收进私密收藏");
     expect(page).toContain("数字方舟进度 +1");
   });
 });
@@ -157,8 +159,8 @@ describe("工作区 Tab 切换（?view= 同步）+ Header 紧凑化", () => {
     expect(page).toContain("JSON 是唯一保真格式");
   });
 
-  it("0 条时主动作是高亮「导入书签」，导出菜单置灰 + Tooltip", () => {
-    expect(page).toContain("导入书签");
+  it("0 条时主动作是高亮「导入浏览器书签」，导出菜单置灰 + Tooltip", () => {
+    expect(page).toContain("导入浏览器书签");
     expect(page).toContain("收藏至少 1 个站点后可导出");
   });
 
@@ -178,5 +180,40 @@ describe("工作区 Tab 切换（?view= 同步）+ Header 紧凑化", () => {
   it("加密技术说明收进 ? 展开（不铺满大段说明文字）", () => {
     expect(page).toContain("showCryptoHint");
     expect(page).toContain("密码不上云");
+  });
+});
+
+describe("粘性工具栏 + 视图切换 + 批量确认（F1/F3/F7，2026-11-30 清单）", () => {
+  const page = overlaySource("src/app/favorites/page.tsx");
+
+  it("单行粘性工具栏：搜索框 / 筛选 / 排序 / 视图切换在同一 sticky 行（F1）", () => {
+    expect(page).toContain("favorites-toolbar");
+    expect(page).toContain("sticky top-14");
+    expect(page).toContain("cardView");
+    expect(page).toContain("网格视图");
+    expect(page).toContain("列表视图");
+    // 视图切换偏好落本机，不走服务端
+    expect(page).toContain("navhub.favorites.cardView.v1");
+  });
+
+  it("批量操作条粘性固定在列表顶部（F3），不挤压网格", () => {
+    expect(page).toContain("sticky top-28");
+    expect(page).toContain("batchMode");
+  });
+
+  it("批量删除先弹确认框并写清后果，确认后才执行（F7）", () => {
+    expect(page).toContain("confirmBatchDelete");
+    expect(page).toContain("批量删除");
+    expect(page).toContain("5 秒内点撤销可恢复");
+    expect(page).toContain("可在回收站 30 天内找回");
+    // 确认框关闭（Esc/X）复位状态，不会下次点击直接执行
+    expect(page).toContain("if (!open) setConfirmBatchDelete(false)");
+  });
+
+  it("删除非空自建分组先弹确认框：组内站点移至「未分组」，不会被删除（F7）", () => {
+    expect(page).toContain("pendingDeleteFolder");
+    expect(page).toContain("删除自建分组");
+    expect(page).toContain("将移至「未分组」，不会被删除");
+    expect(page).toContain("removeFolder(target.id)");
   });
 });

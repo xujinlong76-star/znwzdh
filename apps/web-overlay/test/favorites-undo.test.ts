@@ -121,7 +121,7 @@ describe('删单条 → 撤销恢复原位（全字段保留）', () => {
 
     const entry = buildRemoveUndoEntry(removed!.removed, removed!.batchId)
     expect(entry).not.toBeNull()
-    expect(entry!.label).toBe('已删除「站点 c」')
+    expect(entry!.label).toBe('已移出收藏「站点 c」')
     pushGlobalUndo(entry!)
     const result = await popGlobalUndo()!.undo()
     expect(result.ok).toBe(true)
@@ -151,9 +151,9 @@ describe('删单条 → 撤销恢复原位（全字段保留）', () => {
 })
 
 describe('批量删 5 条 → 一次撤销全回', () => {
-  it('合并成一条"已删除 5 条收藏"，一次 undo 全回原位', async () => {
+  it('合并成一条"已移出 5 条收藏站点"，一次 undo 全回原位', async () => {
     seedFive()
-    // 模拟 handleBatchDelete 的逐条 remove：同 kind 8 秒内合并成一条
+    // 模拟 handleBatchDelete 的逐条 remove：同 kind 5 秒内合并成一条（F6 清单：撤销窗口 8 秒改 5 秒）
     for (const siteId of ['a', 'b', 'c', 'd', 'e']) {
       const removed = snapshotAndRemoveLocal([siteId], 'batch')
       const entry = buildRemoveUndoEntry(removed!.removed, removed!.batchId)
@@ -161,7 +161,7 @@ describe('批量删 5 条 → 一次撤销全回', () => {
     }
     const top = peekGlobalUndo()
     expect(top).not.toBeNull()
-    expect(top!.label).toBe('已删除 5 条收藏')
+    expect(top!.label).toBe('已移出 5 条收藏站点')
     expect(top!.count).toBe(5)
     expect(__getSharedFavoritesForTests()).toHaveLength(0)
     const result = await popGlobalUndo()!.undo()
@@ -197,7 +197,7 @@ describe('移夹 → 撤销回原夹', () => {
     seedFive()
     applyMetaUpdate('b', { folderId: 'folder-2' })
     applyMetaUpdate('b', { folderId: 'folder-3' })
-    // 两次移夹是两条不同 kind？不，都是 move-folder 且 8 秒内 → 合并成一条，
+    // 两次移夹是两条不同 kind？不，都是 move-folder 且 5 秒内 → 合并成一条，
     // undo 先恢复新操作再恢复旧操作，最终回到 folder-1
     expect(__getSharedFavoritesForTests().find((i) => i.siteId === 'b')!.folderId).toBe('folder-3')
     const result = await popGlobalUndo()!.undo()
@@ -213,7 +213,7 @@ describe('清空 → 全量恢复；storageBlocked 时删除与撤销都被拦',
     expect(removed!.removed).toHaveLength(5)
     expect(readTrash().items).toHaveLength(5)
     const entry = buildRemoveUndoEntry(removed!.removed, removed!.batchId)
-    expect(entry!.label).toBe('已删除 5 条收藏')
+    expect(entry!.label).toBe('已移出 5 条收藏站点')
     const result = await entry!.undo()
     expect(result.ok).toBe(true)
     expect(__getSharedFavoritesForTests().map((i) => i.siteId)).toEqual(['a', 'b', 'c', 'd', 'e'])

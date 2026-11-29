@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * 收藏夹 v1：localStorage 优先，不依赖登录。
+ * 自建分组 v1：localStorage 优先，不依赖登录。
  *
  * 演进路径（Phase 2 已就绪的服务端）：登录后把本地收藏合并到云端
  * （POST /api/favorites），之后以云端为准、本地只作离线缓存。
@@ -55,7 +55,7 @@ import {
   writeManualHibernated,
 } from '@/lib/favorites-hibernation'
 /**
- * 全局撤销（第 1 层：8 秒内存撤销）+ 回收站（第 2 层：30 天持久快照）。
+ * 全局撤销（第 1 层：5 秒内存撤销）+ 回收站（第 2 层：30 天持久快照）。
  * 删除与写回收站同一次 persist 语义内完成：先改 navhub.favorites.v1，
  * persist 成功后再把快照推进回收站键——persist 失败时回收站里不留
  * 「没删成」的快照；写回收站失败时删除仍执行，但 trashError
@@ -92,7 +92,7 @@ export interface LocalFavorite {
   note?: string
   /** 标签（T22）：≤8 个、各 ≤24 字符（写入端截断归一）；undefined = 未打标签 */
   tags?: string[]
-  /** 云端收藏夹 id（匿名/离线时为空，登录后由云端元数据合并） */
+  /** 云端自建分组 id（匿名/离线时为空，登录后由云端元数据合并） */
   folderId?: string | null
   createdAt: number
   /**
@@ -172,7 +172,7 @@ export interface UpdateMetaOpts {
   /** 撤销时刻（毫秒）：同步 add op 的 at 用它而不是 createdAt，否则 LWW
    *  会被墓碑的 updated_at 挡掉，撤销在云端活不过来 */
   restoreAt?: number
-  /** 移夹撤销条的主文案（调用方知道目标夹名时传，如 "已将 1 条收藏移至「X」"） */
+  /** 移夹撤销条的主文案（调用方知道目标夹名时传，如 "已将 1 条收藏站点移至「X」"） */
   undoLabel?: string
   /** 移夹撤销条合并用的目标夹名（批量移夹合并后重算文案用） */
   undoDetail?: string
@@ -183,9 +183,9 @@ export interface ClearOpts {
    *  同时也不写回收站快照——账号删除只清收藏本体，绝不碰回收站键
    *  navhub.favorites.trash.v1；trash 键本身绝不被清掉，旧快照保留。 */
   pushUndo?: boolean
-  /** 清空时一并被清掉的夹子快照（clearCloud 还 setFolders([]) 时传） */
+  /** 清空时一并被清掉的分组快照（clearCloud 还 setFolders([]) 时传） */
   folders?: Array<{ id: string; name: string; sort: number; createdAt: number }>
-  /** 撤销清空时把夹子恢复回去（调用方提供 setFolders/setLocalFolders 闭包） */
+  /** 撤销清空时把分组恢复回去（调用方提供 setFolders/setLocalFolders 闭包） */
   restoreFolders?: (folders: Array<{ id: string; name: string; sort: number; createdAt: number }>) => void
 }
 
@@ -202,7 +202,7 @@ export interface FavoritesApi {
   toggle: (site: Omit<LocalFavorite, 'createdAt'>) => Promise<boolean>
   remove: (siteId: string) => void
   /**
-   * 撤销最近一次可撤销操作（栈顶，8 秒窗口内）。
+   * 撤销最近一次可撤销操作（栈顶，5 秒窗口内）。
    * 无条目 / 已过期时 ok=false；条消失 = 撤销失效（D1），后备是回收站 30 天。
    */
   undoLast: () => Promise<{ ok: boolean; message?: string }>
@@ -219,7 +219,7 @@ export interface FavoritesApi {
   restoreFavorites: (
     items: Array<LocalFavorite & { index?: number }>,
   ) => { restored: string[]; skipped: string[] }
-  /** 收藏管理：更新本地缓存的文件夹/备注（云端写入由调用方 best-effort 处理） */
+  /** 收藏管理：更新本地缓存的自建分组/备注（云端写入由调用方 best-effort 处理） */
   updateMeta: (siteId: string, patch: { folderId?: string | null; note?: string | null; tags?: string[] | null; quickPrefix?: string | null; templateUrl?: string | null }, opts?: UpdateMetaOpts) => boolean
   /**
    * 记一次「从重温入口打开」：只写本机 lastOpenedAt，不置脏、不调云端。
@@ -266,7 +266,7 @@ export interface FavoritesApi {
   settledExpiredCount: number
   /** 结算时写已移出区失败的原因（有值时收藏留在原处，页面要把原因显示出来） */
   triageSettleError: string | null
-  /** 删除收藏夹后批量置空 folderId（一次持久化 + 一次脏标记，T16） */
+  /** 删除自建分组后批量置空 folderId（一次持久化 + 一次脏标记，T16） */
   clearFolderForItems: (siteIds: string[]) => boolean
   /** 登录同步成功后用云端列表整体替换本地（云端是事实源，避免删除被本地缓存复活） */
   replaceAll: (items: LocalFavorite[]) => boolean
@@ -277,11 +277,11 @@ export interface FavoritesApi {
    */
   clear: (opts?: ClearOpts) => void
   /**
-   * 为下一次 clear() 登记「撤销时连夹子一起恢复」的快照。
+   * 为下一次 clear() 登记「撤销时连分组一起恢复」的快照。
    *
    * 为什么要拆成两次调用：清空云端入口的接线被 identity-ready 守卫钉死为
    * 无参 `favorites.clear()`（见 app/favorites/page.tsx 的 clearCloud），
-   * 夹子快照不能再走 clear 的 opts 参数；改由本方法在 clear() 之前同步
+   * 分组快照不能再走 clear 的 opts 参数；改由本方法在 clear() 之前同步
    * 登记，clear() 消费一次后即失效（与 opts 混用时 opts 优先）。
    * 登记与 clear() 之间不许 await：否则别的 clear 可能先把它消费掉。
    */
@@ -299,7 +299,7 @@ export interface FavoritesApi {
   /**
    * `imported` 是本次实际新增数（第 2 批第 11 项诚实性修复：旧语义把
    * “通过校验的条数”都算成新增，已存在 100 条再导同一文件也会报
-   * “已导入 100 条”）；`updated` 是指纹已存在、字段不同而被更新的
+   * “已导入 100 条收藏站点”）；`updated` 是指纹已存在、字段不同而被更新的
    * 已存条目数；`alreadyExisted` 是已存在且内容一致被跳过的条数；
    * `addedSiteIds` 是本次新增的 siteId，供导入撤销（favorite.import-batch）用。
    * 合并键是指纹（fingerprintUrl，SSOT），siteId 生成本身不动。
@@ -625,7 +625,7 @@ export function snapshotAndRemoveLocal(
   const skippedSiteIds: string[] = []
   sharedFavorites.forEach((item, index) => {
     if (!ids.has(item.siteId)) return
-    // CAS：期望 createdAt 与现条目不一致 = 8 秒内该站已被删后重建，
+    // CAS：期望 createdAt 与现条目不一致 = 5 秒内该站已被删后重建，
     // 删旧条目的撤销不能误删新条目，跳过（不删、不进 trash）。
     if (expected?.has(item.siteId) && expected.get(item.siteId) !== item.createdAt) {
       skippedSiteIds.push(item.siteId)
@@ -748,8 +748,8 @@ export function buildRemoveUndoEntry(
   const kind = removed.length === 1 ? 'favorite.remove' : 'favorite.remove-batch'
   const label =
     removed.length === 1
-      ? `已删除「${removed[0]!.item.title}」`
-      : `已删除 ${removed.length} 条收藏`
+      ? `已移出收藏「${removed[0]!.item.title}」`
+      : `已移出 ${removed.length} 条收藏站点`
   return {
     id: newUndoId(),
     batchId,
@@ -831,7 +831,7 @@ export function applyMetaUpdate(
       const template = patch.templateUrl == null ? '' : patch.templateUrl.trim()
       merged.templateUrl = template || undefined
     }
-    // U-371：同步字段（夹子/备注/标签）变了 = 内容改动，记更新时刻，
+    // U-371：同步字段（分组/备注/标签）变了 = 内容改动，记更新时刻，
     // 同步 op 的 at 用它。quicklink 是本机私有、不推云端，不记。
     if (patch.folderId !== undefined || patch.note !== undefined || patch.tags !== undefined) {
       merged.updatedAt = Date.now()
@@ -839,7 +839,7 @@ export function applyMetaUpdate(
     return merged
   })
   const ok = persistLocalFavorites(next)
-  // 文件夹 / 备注也是待推变更：页面会 best-effort 直连云端，失败时批量同步是兜底通道
+  // 自建分组 / 备注也是待推变更：页面会 best-effort 直连云端，失败时批量同步是兜底通道
   if (!ok) return false
   markDirty([siteId])
   // 撤销恢复的条目在云端是"刚被改过的行"：同步 add op 的 at 必须用撤销
@@ -851,7 +851,7 @@ export function applyMetaUpdate(
       id: newUndoId(),
       batchId: newUndoBatchId(),
       kind: 'favorite.move-folder',
-      label: opts?.undoLabel ?? '已移动 1 条收藏',
+      label: opts?.undoLabel ?? '已移动 1 条收藏站点',
       detail: opts?.undoDetail,
       createdAt: now,
       expiresAt: now + UNDO_WINDOW_MS,
@@ -1259,7 +1259,7 @@ export function useFavorites(): FavoritesApi {
     }
   }, [persist])
 
-  /** 撤销最近一次可撤销操作（栈顶，8 秒窗口内；过期/无条目时 ok=false） */
+  /** 撤销最近一次可撤销操作（栈顶，5 秒窗口内；过期/无条目时 ok=false） */
   const undoLast = useCallback(async (): Promise<{ ok: boolean; message?: string }> => {
     const entry = popGlobalUndo()
     if (!entry) return { ok: false, message: '没有可撤销的操作' }
@@ -1271,14 +1271,14 @@ export function useFavorites(): FavoritesApi {
   }, [])
 
   /**
-   * 删除收藏夹后批量置空 folderId（T16）：一次 persist + 一次脏标记，
+   * 删除自建分组后批量置空 folderId（T16）：一次 persist + 一次脏标记，
    * 替代此前「逐条 updateMeta」的 N 次全量序列化（每次 persist 都把整份收藏
    * 重新写一遍 localStorage，条数多时是 O(N²) 字节写入）。
    */
   const clearFolderForItems = useCallback((siteIds: string[]): boolean => {
     const ids = new Set(siteIds)
     const now = Date.now()
-    // U-371：移出文件夹是内容改动，同步字段变了就记更新时刻
+    // U-371：移出自建分组是内容改动，同步字段变了就记更新时刻
     const next = sharedFavorites.map((i) => (ids.has(i.siteId) ? { ...i, folderId: null, updatedAt: now } : i))
     const ok = persist(next)
     if (ok && ids.size > 0) markDirty([...ids])
@@ -1294,7 +1294,7 @@ export function useFavorites(): FavoritesApi {
     return ok
   }, [persist])
 
-  /** 下一次 clear() 时随撤销恢复的夹子快照（prepareClearRestore 登记，clear 消费一次）。 */
+  /** 下一次 clear() 时随撤销恢复的分组快照（prepareClearRestore 登记，clear 消费一次）。 */
   const pendingClearFolderRestoreRef = useRef<{
     folders: NonNullable<ClearOpts['folders']>
     restoreFolders: NonNullable<ClearOpts['restoreFolders']>
@@ -1316,7 +1316,7 @@ export function useFavorites(): FavoritesApi {
     // 快照）走模块级 clearFavoritesLocal：pushUndo:false（账号删除）时
     // 绝不写回收站键；persist 失败时回收站里不留「没清成」的快照。
     // trash 键本身绝不被清掉：账号删除清的是收藏本体，清账号是另一回事。
-    // 夹子快照：opts 优先，否则取 prepareClearRestore 登记的一次性快照。
+    // 分组快照：opts 优先，否则取 prepareClearRestore 登记的一次性快照。
     const pendingFolderRestore = pendingClearFolderRestoreRef.current
     pendingClearFolderRestoreRef.current = null
     const result = clearFavoritesLocal(opts)
@@ -1329,7 +1329,7 @@ export function useFavorites(): FavoritesApi {
       id: newUndoId(),
       batchId,
       kind: 'favorite.remove-batch',
-      label: `已清空全部收藏（${removed.length} 条）`,
+      label: `已清空全部收藏站点（${removed.length} 条）`,
       createdAt: now,
       expiresAt: now + UNDO_WINDOW_MS,
       count: removed.length,
@@ -1408,7 +1408,7 @@ export function useFavorites(): FavoritesApi {
         })
       // 合并键是指纹（SSOT）：同一站带 utm / www / http 与不带判同一条，
       // 绝不按 siteId（原始 href 的 djb2）重复入库。siteId 生成本身不动。
-      // 同指纹已存在时：字段一致算 alreadyExisted；标题/标签/文件夹等
+      // 同指纹已存在时：字段一致算 alreadyExisted；标题/标签/自建分组等
       // 不同算 updated（原地更新已存条目，保留其 siteId/createdAt）。
       const merged: LocalFavorite[] = [...sharedFavorites]
       const byFingerprint = new Map<string, number>()
@@ -1746,7 +1746,7 @@ export interface CloudSyncResult {
   truncatedNotes: number
   /** 合并后的云端收藏；**失败时为 null**（空数组表示云端确实没有收藏） */
   cloud: HubFavorite[] | null
-  /** 云端收藏夹；失败时为 null（与 cloud 同生命周期，页面无需再发一次请求） */
+  /** 云端自建分组；失败时为 null（与 cloud 同生命周期，页面无需再发一次请求） */
   cloudFolders: HubFavoriteFolder[] | null
   /** 失败原因（可直接渲染）；ok 时为 undefined */
   error?: string

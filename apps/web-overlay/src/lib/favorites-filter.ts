@@ -94,19 +94,19 @@ export function filterByTriage<T extends TriageStatusLike>(
 /**
  * 收藏排序（纯函数，返回新数组，不改入参）。
  *
- * 排序口径与页面旧的内联比较器逐字一致，只是把「最近打开」补进来：
+ * 排序口径与页面旧的内联比较器逐字一致，只是把「最近访问」补进来：
  *  - 'created'：最近收藏在前（createdAt 倒序）。必须显式按时间戳排：
  *    数组现状依赖「toggle unshift + 云端 DESC」的隐式约定，明文导入 /
  *    金库恢复后顺序不再可信；
  *  - 'title'：按标题中文排序；
- *  - 'recent'：最近打开在前（lastOpenedAt 倒序）。没打开过的（缺字段 / 0）
+ *  - 'recent'：最近访问在前（lastOpenedAt 倒序）。没打开过的（缺字段 / 0）
  *    一律沉底，之间按 createdAt 倒序——老收藏没有打开记录是数据现实，
  *    不能把它们排在刚打开过的上面，也不能用 createdAt 冒充打开时间。
  * 未知排序值回退 'created'（与 URL 解析的非法回退同口径）。
  *
  * 为什么 lastOpenedAt 现在才够用：此前只有 ⌘K / 重温 / 久未打开入口点开
  * 才记 lastOpenedAt，主列表点卡不记（见 resurface.ts 的数据现实注释），
- * 「最近打开」排出来是残缺的。页面现已在主列表卡片点击时同步记一次，
+ * 「最近访问」排出来是残缺的。页面现已在主列表卡片点击时同步记一次，
  * 排序与记录同一轮次落地，缺口才算补上。
  */
 export interface SortableFavorite {

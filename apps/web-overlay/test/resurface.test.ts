@@ -214,7 +214,7 @@ describe('归档柜', () => {
     expect(parseArchived(raw)).toEqual([item('a')])
   })
 
-  it('带备注 / 标签 / 收藏夹的收藏归档再恢复，三样原样回来（不静默洗掉）', () => {
+  it('带备注 / 标签 / 自建分组的收藏归档再恢复，三样原样回来（不静默洗掉）', () => {
     const decorated: ResurfaceFavoriteLike = {
       ...fav('a', 200),
       note: '周末慢慢读',
@@ -240,7 +240,7 @@ describe('归档柜', () => {
     expect(restored?.folderId).toBe('folder-1')
   })
 
-  it('解析时备注 / 标签 / 收藏夹只认形状对的值，脏值丢字段不丢整条', () => {
+  it('解析时备注 / 标签 / 自建分组只认形状对的值，脏值丢字段不丢整条', () => {
     const raw = JSON.stringify([
       {
         ...item('a'),
@@ -279,11 +279,11 @@ describe('接线守卫', () => {
     expect(stale).toContain('已归档')
     expect(stale).toContain('恢复')
     // 软删除不确认：favorites.remove() 已推撤销条 + 写回收站快照，
-    // 8 秒内可撤销，30 天内可在回收站恢复——只对 handleDelete 的软删除
+    // 5 秒内可撤销，30 天内可在回收站恢复——只对 handleDelete 的软删除
     // 路径断言不含确认；不可恢复的彻底删除仍在 shelved / trash 页确认。
     const softDelete = stale.slice(stale.indexOf('handleDelete'), stale.indexOf('handleRestore'))
     expect(softDelete).not.toContain('window.confirm')
-    expect(softDelete).toContain('8 秒内可撤销')
+    expect(softDelete).toContain('5 秒内可撤销')
     expect(softDelete).toContain('回收站恢复')
     expect(stale).toContain("href=\"/favorites\"")
     const shelved = read('src/app/favorites/shelved/page.tsx')
@@ -294,7 +294,7 @@ describe('接线守卫', () => {
     expect(trash).toContain('彻底删除后无法恢复')
   })
 
-  it('恢复的 importJson 负载带备注 / 标签 / 收藏夹：归档过的收藏恢复后不丢装饰', () => {
+  it('恢复的 importJson 负载带备注 / 标签 / 自建分组：归档过的收藏恢复后不丢装饰', () => {
     const stale = read('src/app/favorites/stale/page.tsx')
     const restore = stale.slice(stale.indexOf('handleRestore'))
     expect(restore).toContain('note: item.note')

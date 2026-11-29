@@ -20,7 +20,7 @@
  * `remove` / `toggle` 在调用它之后补的（useFavorites.ts），而 `markDirty`
  * 本身是该模块的私有函数，这里调不到。所以 pin 撤销后、若在 pin 与撤销
  * 之间已经发生过一次云端同步，云端 remove op 不会再被派生（脏标记已被那
- * 次同步清掉）；8 秒内没有同步介入时，pin 时的脏标记仍在，同步按
+ * 次同步清掉）；5 秒内没有同步介入时，pin 时的脏标记仍在，同步按
  *「脏 ∩ 本地 = ∅ → remove op」正常派生。彻底修要么导出 `markDirty`、
  * 要么把它收进 `snapshotAndRemoveLocal` 内部——那是 useFavorites.ts 的
  * 改动，不在本 builder 的授权文件内，留给后续跟进。
@@ -39,7 +39,7 @@ import {
 } from '@/lib/undo-stack'
 
 /** add / remove 用的自定义副标题：DIY config 没有回收站，默认文案那句是假话 */
-export const HOME_BATCH_UNDO_SUBLABEL = '8 秒内可撤销 · Ctrl+Z 也可以'
+export const HOME_BATCH_UNDO_SUBLABEL = '5 秒内可撤销 · Ctrl+Z 也可以'
 
 const STORE_WRITE_FAILED = '本机存储写不进去，撤销未完成'
 
@@ -67,7 +67,7 @@ function baseEntry(
 
 /**
  * 批量收录的逆操作 = 按 id 从目标分类删掉本次新建的条目（§3.1）。
- * 按 id 删，不按 href / 下标删：8 秒内用户手动又加同 href 的站也不会误删。
+ * 按 id 删，不按 href / 下标删：5 秒内用户手动又加同 href 的站也不会误删。
  * 幂等：目标分类已被删 / 条目已被用户手动删 → 无命中即 ok，不报错。
  */
 export function buildHomeBatchAddUndoEntry(receipt: BatchAddReceipt): UndoEntry | null {
@@ -101,7 +101,7 @@ export function buildHomeBatchAddUndoEntry(receipt: BatchAddReceipt): UndoEntry 
  * 批量移除的逆操作 = 按原位插回（§3.2，与 insertRestoredFavorites 同款语义）。
  * 按 categoryId 分组，组内按原 index 升序 splice(Math.min(index, len), 0, item)；
  * 已在列表里的条目跳过；多分类一次提交处理全部。
- * 顺序容差（决策 3）：撤销前 8 秒内有别的插入落在恢复位置之前时，顺序至多差
+ * 顺序容差（决策 3）：撤销前 5 秒内有别的插入落在恢复位置之前时，顺序至多差
  * 一位，只保证集合完全一致，不当 bug 修。
  * 目标分类被删时整批拒绝恢复（不自动重建分类、不做部分恢复），如实报失败。
  */

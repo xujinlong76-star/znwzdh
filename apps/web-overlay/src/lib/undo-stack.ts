@@ -1,7 +1,7 @@
 /**
- * 全局撤销栈（第 1 层：8 秒内存撤销）。
+ * 全局撤销栈（第 1 层：5 秒内存撤销）。
  *
- * 分层原则：8 秒条是「内存撤销」，30 天回收站（lib/favorites-trash）是
+ * 分层原则：5 秒条是「内存撤销」，30 天回收站（lib/favorites-trash）是
  * 「持久快照」，不要混成一层。栈只活在当前标签页会话里，刷新即失；
  * 持久恢复走回收站，不走这里。
  *
@@ -9,8 +9,8 @@
  * 不序列化、不进 localStorage。
  */
 
-/** 撤销条显示窗口：8 秒，条消失 = 撤销失效（D1，文案诚实） */
-export const UNDO_WINDOW_MS = 8000
+/** 撤销条显示窗口：5 秒，条消失 = 撤销失效（D1，文案诚实） */
+export const UNDO_WINDOW_MS = 5000
 
 /** 栈深上限：收藏类逆操作含全量快照，50 太占内存 */
 export const UNDO_STACK_MAX = 20
@@ -35,19 +35,19 @@ export interface UndoEntry {
   /** 同一批操作共享 batchId */
   batchId: string
   kind: UndoableKind
-  /** 条上显示的人话，如 "已删除「XX」等 3 条收藏" */
+  /** 条上显示的人话，如 "已移出收藏「XX」等 3 条收藏站点" */
   label: string
   /** 副标题缺省时用这句通用文案 */
   sublabel?: string
   createdAt: number
-  /** createdAt + 8000，仅控制撤销条显示 */
+  /** createdAt + 5000，仅控制撤销条显示 */
   expiresAt: number
   /** 闭包只活在内存栈 */
   undo: () => Promise<{ ok: boolean; message?: string }>
   /** 仅 diy.config 有；收藏类 v1 不提供 redo */
   redo?: () => Promise<{ ok: boolean; message?: string }>
   trashRef?: { batchId: string; count: number }
-  /** 合并后的条数（如 "已删除 3 条收藏" 里的 3），单条为 1 */
+  /** 合并后的条数（如 "已移出 3 条收藏站点" 里的 3），单条为 1 */
   count?: number
   /**
    * 合并文案用的细节：move-folder 时是目标夹名。
@@ -56,7 +56,7 @@ export interface UndoEntry {
   detail?: string
 }
 
-export const UNDO_SUBLABEL = '8 秒内可撤销 · Ctrl+Z 也可以 · 回收站保留 30 天'
+export const UNDO_SUBLABEL = '5 秒内可撤销 · Ctrl+Z 也可以 · 回收站保留 30 天'
 
 function newId(): string {
   const c = globalThis.crypto as { randomUUID?: () => string } | undefined
@@ -72,7 +72,7 @@ export function newUndoBatchId(): string {
   return newId()
 }
 
-/** 可合并的 kind：同 kind、8 秒内连续发生才合并成一条 */
+/** 可合并的 kind：同 kind、5 秒内连续发生才合并成一条 */
 const MERGEABLE_KINDS: ReadonlySet<UndoableKind> = new Set([
   'favorite.remove',
   'favorite.remove-batch',
@@ -84,10 +84,10 @@ export function isMergeableKind(kind: UndoableKind): boolean {
 }
 
 /**
- * 合并两条撤销条目（同 kind 且 next.createdAt - prev.createdAt <= 8000）。
+ * 合并两条撤销条目（同 kind 且 next.createdAt - prev.createdAt <= 5000）。
  * 不可合并返回 null。合并时：
  *  - 计数累加（count 相加，缺省按 1 计）；
- *  - label 由调用方在合并后按新计数重写——这里只拼出"已删除 N 条收藏"类
+ *  - label 由调用方在合并后按新计数重写——这里只拼出"已移出 N 条收藏站点"类
  *    通用文案的计数部分太冒险：label 模板因 kind 而异，所以返回的条目
  *    保留 prev.label，调用方（UndoStack.push）负责按 kind + count 重算；
  *  - 倒计时重置：createdAt/expiresAt 取 next 的；
@@ -117,15 +117,15 @@ export function describeMergedUndoLabel(
   detail?: string,
 ): string {
   if (kind === 'favorite.remove' || kind === 'favorite.remove-batch') {
-    if (count <= 1 && title) return `已删除「${title}」`
-    return `已删除 ${count} 条收藏`
+    if (count <= 1 && title) return `已移出收藏「${title}」`
+    return `已移出 ${count} 条收藏站点`
   }
   if (kind === 'favorite.move-folder') {
-    if (detail) return `已将 ${count} 条收藏移至「${detail}」`
-    return `已移动 ${count} 条收藏`
+    if (detail) return `已将 ${count} 条收藏站点移至「${detail}」`
+    return `已移动 ${count} 条收藏站点`
   }
   if (kind === 'favorite.import-batch') {
-    return `已导入 ${count} 条收藏`
+    return `已导入 ${count} 条收藏站点`
   }
   return `已撤销 ${count} 项操作`
 }
@@ -163,7 +163,7 @@ export class UndoStack {
   }
 
   /**
-   * 入栈。同 kind、8 秒内连续发生则合并（计数累加、倒计时重置）；
+   * 入栈。同 kind、5 秒内连续发生则合并（计数累加、倒计时重置）；
    * 不同 kind 不合并，新条目压在栈顶，旧条目仍留在栈里。
    * 超 UNDO_STACK_MAX 丢最旧。
    */
@@ -215,7 +215,7 @@ export class UndoStack {
     this.entries = []
   }
 
-  /** 剪掉已过 8 秒窗口的条目（条消失 = 撤销失效，D1） */
+  /** 剪掉已过 5 秒窗口的条目（条消失 = 撤销失效，D1） */
   pruneExpired(now: number = Date.now()): number {
     const before = this.entries.length
     this.entries = this.entries.filter((e) => e.expiresAt > now)
@@ -226,7 +226,7 @@ export class UndoStack {
    * 暂停顺延：把栈顶条目的 expiresAt 重设为 now + remainingMs。
    *
    * 撤销条暂停（悬停/聚焦/切后台）时只停显示倒计时是不够的——过期
-   * 判定按 wall-clock 的 expiresAt 走，暂停 8 秒后条还在、栈里却已
+   * 判定按 wall-clock 的 expiresAt 走，暂停 5 秒后条还在、栈里却已
    * 过期，点「撤销」只能拿到「没有可撤销的操作」。暂停的真实语义是
    * 「累计可见时间」：暂停开始记下剩余时间，恢复时按剩余时间重设
    * 栈顶 deadline；暂停期间每跳也可以调一次，让 deadline 始终停在

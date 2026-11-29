@@ -35,7 +35,7 @@
  *      `syncFavoritesToCloud`（网络路径）里用，本文件不做真实网络请求，
  *      故不需要 mock 它。另注意 D1 在 builder 头注里记的一点：
  *      `snapshotAndRemoveLocal` 内部并不 `markDirty`，本文件断言到的脏
- *      标记来自 pin 时 `addFavoritesLocal` 内的 `markDirty`——8 秒内无
+ *      标记来自 pin 时 `addFavoritesLocal` 内的 `markDirty`——5 秒内无
  *      同步介入时同步按「脏 ∩ 本地 = ∅ → remove op」派生；若 pin 与撤销
  *      之间已同步过，remove op 不会再派生（彻底修需导出 `markDirty` 或
  *      收进 `snapshotAndRemoveLocal` 内，那是 `useFavorites.ts` 的改动，
@@ -291,7 +291,7 @@ function buildAddEntryLocal(receipt: BatchAddReceipt): UndoEntry {
     batchId: newUndoBatchId(),
     kind: 'home.batch-add',
     label: `已收录 ${receipt.addedCount} 个站点至「${receipt.categoryTitle}」`,
-    sublabel: '8 秒内可撤销 · Ctrl+Z 也可以',
+    sublabel: '5 秒内可撤销 · Ctrl+Z 也可以',
     count: receipt.addedCount,
     detail: receipt.categoryTitle,
     createdAt: now,
@@ -321,7 +321,7 @@ function buildRemoveEntryLocal(receipt: BatchRemoveReceipt): UndoEntry {
     batchId: newUndoBatchId(),
     kind: 'home.batch-remove',
     label: `已从专属分类移除 ${receipt.removedCount} 个站点`,
-    sublabel: '8 秒内可撤销 · Ctrl+Z 也可以',
+    sublabel: '5 秒内可撤销 · Ctrl+Z 也可以',
     count: receipt.removedCount,
     detail: receipt.removed[0]?.categoryId,
     createdAt: now,
@@ -541,7 +541,7 @@ describe('§6.4 批量移除 → Ctrl+Z', () => {
   it('撤销前有别的插入：集合一致、顺序至多差一位（R3 / §6.3，手工条目）', async () => {
     const receipt = batchRemove(['y'])
     expect(catIds()).toEqual(['x', 'z'])
-    // 8 秒内用户手动在分类开头插入 W
+    // 5 秒内用户手动在分类开头插入 W
     commitHomeDiyConfig((prev) => ({
       ...prev,
       customCategories: prev.customCategories.map((cat) =>
@@ -609,7 +609,7 @@ describe('§6.4 批量固定 → Ctrl+Z', () => {
     // markDirty 是模块私有函数，脏键是其唯一可观测写出；getIdentity 只在
     // syncFavoritesToCloud（网络路径）里用，本文件不做真实网络请求。
     // 注意：这组脏标记来自 pin 时 addFavoritesLocal 内的 markDirty，
-    // undo 本身不补 markDirty——8 秒内无同步介入时成立（见文件头注释 3）。
+    // undo 本身不补 markDirty——5 秒内无同步介入时成立（见文件头注释 3）。
     expect(readDirty(browser)).toEqual(expect.arrayContaining(['s1', 's2']))
     // 回收站里只有这两站的快照
     expect(readTrash().items.map((i) => i.siteId).sort()).toEqual(['s1', 's2'])

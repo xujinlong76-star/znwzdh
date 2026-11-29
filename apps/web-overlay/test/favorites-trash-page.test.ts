@@ -50,9 +50,9 @@ describe('回收站页：入口齐全', () => {
     expect(trashPage).toContain('siteGone')
   })
 
-  it('原收藏夹已不存在时恢复到未分组并说清楚', () => {
+  it('原自建分组已不存在时恢复到未分组并说清楚', () => {
     expect(trashPage).toContain('folderLost')
-    expect(trashPage).toContain('原收藏夹已不存在，已恢复到未分组')
+    expect(trashPage).toContain('原自建分组已不存在，已恢复到未分组')
   })
 
   it('打开页面只剪枝视图，挂载 effect 不写回回收站', () => {
@@ -80,18 +80,24 @@ describe('回收站页：彻底删除仍有确认', () => {
 })
 
 describe('旧文案清零：任何删除确认框里不再出现"删除后无法恢复"', () => {
-  it('stale/page 的删除确认已去掉，文案改为"8 秒内可撤销，也可在回收站恢复"', () => {
+  it('stale/page 的删除确认已去掉，文案改为"5 秒内可撤销，也可在回收站恢复"', () => {
     const stale = overlaySource('src/app/favorites/stale/page.tsx')
     expect(stale).not.toContain('删除后无法恢复')
     expect(stale).not.toContain("window.confirm('确定要删除收藏")
-    expect(stale).toContain('8 秒内可撤销，也可在回收站恢复')
+    expect(stale).toContain('5 秒内可撤销，也可在回收站恢复')
     expect(stale).toContain('已归档「')
     expect(stale).toContain('可在回收站恢复')
   })
 
-  it('favorites/page 的批量删除确认已去掉（改为执行 + 8 秒条 + 回收站）', () => {
+  // F7 清单（2026-11-30）：批量删除从「不确认」改为先弹确认框并写清后果，
+  // 确认后才执行 + 5 秒撤销条 + 回收站兜底；stale 页的「确认已去掉」不受影响。
+  it('favorites/page 的批量删除先弹确认框（写清后果，确认后执行 + 5 秒条 + 回收站）', () => {
     const page = overlaySource('src/app/favorites/page.tsx')
     expect(page).not.toContain('确定要删除选中的')
+    expect(page).toContain('confirmBatchDelete')
+    expect(page).toContain('批量删除')
+    expect(page).toContain('5 秒内点撤销可恢复')
+    expect(page).toContain('可在回收站 30 天内找回')
     expect(page).toContain('🗑 回收站')
     expect(page).toContain('/favorites/trash')
     // 清空仍保留两步确认（D7），但确认后同样进撤销条 + 回收站
@@ -106,6 +112,6 @@ describe('旧文案清零：任何删除确认框里不再出现"删除后无法
     expect(bar).toContain('UNDO_SUBLABEL')
     // 副标题字面在 undo-stack.ts 里钉死
     const stack = overlaySource('src/lib/undo-stack.ts')
-    expect(stack).toContain("UNDO_SUBLABEL = '8 秒内可撤销 · Ctrl+Z 也可以 · 回收站保留 30 天'")
+    expect(stack).toContain("UNDO_SUBLABEL = '5 秒内可撤销 · Ctrl+Z 也可以 · 回收站保留 30 天'")
   })
 })

@@ -37,6 +37,7 @@ import {
 let dir: string;
 let ctx: AppContext;
 let app: Awaited<ReturnType<typeof buildServer>>;
+let adminToken: string;
 
 const BOOTSTRAP = "hs-bootstrap-token-please-rotate";
 const SECRET = "hs-identity-secret-please-rotate";
@@ -135,6 +136,16 @@ beforeAll(async () => {
     { actor: OWNER, actorKind: "identity" },
   );
   await ctx.repo.installPlugin(SLUG, REVIEWER, { actor: REVIEWER, actorKind: "identity" });
+
+  // 管理员导入端点用的令牌（POST /api/plugins/import 走 admin scope）
+  const minted = await app.inject({
+    method: "POST",
+    url: "/api/tokens",
+    payload: { name: "idem-admin", scopes: "admin" },
+    headers: { authorization: `Bearer ${BOOTSTRAP}` },
+  });
+  expect(minted.statusCode).toBe(201);
+  adminToken = minted.json().token as string;
 });
 
 afterAll(async () => {
@@ -330,6 +341,28 @@ describe("幂等键契约", () => {
     expect(second.statusCode).toBe(200);
     expect(second.body).toBe(first.body);
     expect((await countAudit("plugin.install")) - before).toBe(1);
+  });
+
+  it("同键重放导入提交 → 只落库一行，第二次响应与首次一致", async () => {
+    const name = "幂等契约-导入同键";
+    const key = "idem-import-same-001";
+    const headers = { authorization: `Bearer ${adminToken}`, "idempotency-key": key };
+    const first = await app.inject({
+      method: "POST",
+      url: "/api/plugins/import",
+      headers,
+      payload: sitePack(name),
+    });
+    expect(first.statusCode).toBe(201);
+    const second = await app.inject({
+      method: "POST",
+      url: "/api/plugins/import",
+      headers,
+      payload: sitePack(name),
+    });
+    expect(second.statusCode).toBe(201);
+    expect(second.body).toBe(first.body);
+    expect(await countPluginsByName(name)).toBe(1);
   });
 
   it("异键 → 新操作：发布两次落库两行", async () => {

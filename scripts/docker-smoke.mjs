@@ -6,6 +6,7 @@
  * repeatable startup/health/migration assertions so local and CI use identical commands.
  */
 import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 
 const args = process.argv.slice(2);
 const apiImageIndex = args.indexOf("--api-image");
@@ -19,6 +20,9 @@ const networkName = `navhub-smoke-net-${runId}`;
 const volumeName = `navhub-smoke-data-${runId}`;
 // 两个一次性容器共享 /data 卷；放在 /tmp 会让第二个容器看不到迁移结果。
 const migrationPath = "/data/navhub-smoke-migration.db";
+// 生产模式拒绝已知默认/固定测试密钥；每次冒烟运行现场生成随机密钥，绝不复用静态值。
+const smokeSessionSecret = randomBytes(32).toString("base64url");
+const smokeAuthSecret = randomBytes(32).toString("base64url");
 
 function run(command, commandArgs, { allowFailure = false, input } = {}) {
   const result = spawnSync(command, commandArgs, {
@@ -91,7 +95,7 @@ try {
     "--network", networkName,
     "--network-alias", "api",
     "--mount", `source=${volumeName},target=/data`,
-    "-e", "NAVHUB_SESSION_SECRET=ci-docker-smoke-session-secret",
+    "-e", "NAVHUB_SESSION_SECRET=" + smokeSessionSecret,
     "-e", "NAVHUB_SEED_ON_START=0",
     apiImage,
   );
@@ -104,8 +108,8 @@ try {
     "run", "-d", "--name", webName,
     "--network", networkName,
     "-e", "NAVHUB_STORAGE_BASE_URL=http://api:8787",
-    "-e", "NAVHUB_SESSION_SECRET=ci-docker-smoke-session-secret",
-    "-e", "AUTH_SECRET=ci-docker-smoke-auth-secret",
+    "-e", "NAVHUB_SESSION_SECRET=" + smokeSessionSecret,
+    "-e", "AUTH_SECRET=" + smokeAuthSecret,
     webImage,
   );
   waitForHealth(webName, "http://127.0.0.1:3000/");
@@ -118,7 +122,7 @@ try {
     "run", "--rm",
     "--network", networkName,
     "--mount", `source=${volumeName},target=/data`,
-    "-e", "NAVHUB_SESSION_SECRET=ci-docker-smoke-session-secret",
+    "-e", "NAVHUB_SESSION_SECRET=" + smokeSessionSecret,
     "-e", `NAVHUB_SQLITE_PATH=${migrationPath}`,
     apiImage,
     "node", "apps/api/src/migrate.ts",

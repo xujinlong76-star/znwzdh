@@ -105,6 +105,12 @@ export function planGates({ contractDirty = false, scopeDirty = false } = {}) {
       skipReason: "",
     },
     {
+      id: "public-asset-size-unpushed",
+      title: "未推送的公共静态资源不超体积上限",
+      run: true,
+      skipReason: "",
+    },
+    {
       id: "deps-integrity-prepush",
       title: "依赖未被装残",
       run: true,
@@ -187,6 +193,10 @@ function runClientGraphGate() {
  * 依赖完整性：pre-commit 只看本次提交，pre-push 时再扫一遍全仓。
  * 装残的包会让几百个测试套件同时报「找不到模块」，推送前认出来比推上去再红便宜。
  */
+function runPublicAssetSizeGate() {
+  runNode(["scripts/check-public-asset-size.mjs", "--unpushed"]);
+}
+
 function runDepsIntegrityGate() {
   runNode(["scripts/check-deps-integrity.mjs"]);
 }
@@ -307,6 +317,7 @@ const RUNNERS = {
   "client-node-imports": runClientGraphGate,
   "core-mirrors": runCoreMirrorGate,
   "test-mirror-pairs": runTestMirrorPairGate,
+  "public-asset-size-unpushed": runPublicAssetSizeGate,
   "deps-integrity-prepush": runDepsIntegrityGate,
   "mock-hygiene-prepush": runMockHygieneGate,
   "a11y-token-changed": runA11yTokenGate,
@@ -321,6 +332,8 @@ const FIX_HINTS = {
     "修复：node scripts/sync-core-mirrors.mjs 重新生成镜像，并把 core 事实源与两份镜像一起提交（只改事实源不重生成 = 前端在跑旧算法）",
   "test-mirror-pairs":
     "修复：node scripts/vendor-web.mjs 重生成 apps/web/test 那份，然后把 overlay 与镜像**同批提交**（只提交 overlay 侧 = HEAD 上两份守卫互相矛盾，CI 因先跑 vendor-web 看不见）",
+  "public-asset-size-unpushed":
+    "修复：压缩或拆分超限的 public 资源；本门禁只检查尚未推送的 blob，见 scripts/check-public-asset-size.mjs 的阈值。",
   "deps-integrity-prepush":
     "修复：这是安装被中断留下的、与代码无关。先看有没有进程占着这些目录，然后 npm pack <name>@<version> 解压补缺失文件（别覆盖占用中的 .node），或确认无安装进程后 pnpm install --frozen-lockfile",
   "mock-hygiene-prepush":

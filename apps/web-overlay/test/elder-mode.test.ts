@@ -333,4 +333,20 @@ describe("长辈模式开关接线（源码守卫：组件需 DOM，无法挂载
     // 跨组件同步靠事件：别的入口切了开关，本开关靠监听即时跟上
     expect(toggle).toContain("detail?.on");
   });
+
+  it("页脚有长辈模式文字入口（2026-11-29 N2）", () => {
+    const footer = readFileSync(join(ROOT, "src/components/footer.tsx"), "utf8");
+    expect(footer).toContain("from '@/lib/elder-mode'");
+    expect(footer).toContain("ELDER_MODE_LABEL.off");
+    expect(footer).toContain("aria-pressed={elderOn}");
+    expect(footer).toContain("setElderMode(!elderOn, window.localStorage)");
+    expect(footer).toContain("window.addEventListener('navhub:elder-mode-changed'");
+    expect(footer).toContain("window.removeEventListener('navhub:elder-mode-changed'");
+    // 入口落在页脚导航内、第 2 组末尾（「导入书签」之后），且保持 36px 触控约定
+    const nav = footer.slice(footer.indexOf('<nav aria-label="页脚导航"'), footer.indexOf("</nav>"));
+    expect(nav).toContain("导入书签");
+    expect(nav.indexOf("{ELDER_MODE_LABEL.off}")).toBeGreaterThan(nav.indexOf("导入书签"));
+    expect(nav).toContain('<button type="button"');
+    expect(nav).toContain("min-h-9");
+  });
 });

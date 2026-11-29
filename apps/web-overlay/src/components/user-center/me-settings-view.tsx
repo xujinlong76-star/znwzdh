@@ -7,11 +7,9 @@
  * 登录态写云端，匿名态写本机；登录后的首次读取会把本机这一份补交到云端
  * （见 use-me-settings 的 `updatedAt === 0` 分支），本机改动失败时在这里常驻提示并可重试。
  */
-import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { useToast } from '@/components/ui/use-toast'
-import { CheckCircle2, Loader2, Settings2 } from 'lucide-react'
-import { CenterPageHeader } from '@/components/user-center/center-page-header'
+import { CheckCircle2, Loader2 } from 'lucide-react'
 import { AnonymousHintInline } from '@/components/user-center/anonymous-hint'
 import { SectionState } from '@/components/user-center/section-state'
 import { SettingsPanel } from '@/components/user-center/settings-panel'
@@ -26,7 +24,16 @@ export function MeSettingsView() {
   const handleChange = async (patch: UserSettingsPatch, successTitle?: string) => {
     const ok = await controller.patch(patch)
     if (ok) {
-      toast({ title: successTitle ?? '偏好设置已保存并校验通过' })
+      // G8：自动保存统一轻提示「已保存 ✓」，具体改动放描述里。
+      // R6：仅首页模块显隐需刷新已打开的首页标签页（首页只在挂载时读一次掩码，
+      // navigation-content.tsx 的 personalHidden 无监听），其余项即时生效。
+      const needsHomeRefresh = 'hiddenHomeModules' in patch
+      toast({
+        title: '已保存 ✓',
+        description: needsHomeRefresh
+          ? `${successTitle ?? '首页模块显示已更新'}；其他已打开的首页标签页刷新后生效。`
+          : successTitle,
+      })
       return
     }
     toast({
@@ -39,7 +46,7 @@ export function MeSettingsView() {
   const handleRetrySave = async () => {
     const ok = await controller.retrySave()
     if (ok) {
-      toast({ title: '已重试成功，偏好设置已保存' })
+      toast({ title: '已保存 ✓', description: '重试成功' })
       return
     }
     toast({ title: '仍然没保存上', description: '原因见页面内的失败提示，稍后可再重试', variant: 'destructive' })
@@ -59,14 +66,15 @@ export function MeSettingsView() {
   }
 
   return (
-    <Container as="main" id="main-content" className="space-y-5 pb-8 pt-3 sm:space-y-6 sm:pb-10 sm:pt-4">
-      <CenterPageHeader
-        title="设置"
-        icon={Settings2}
-        eyebrow="导航与隐私"
-        back={{ href: '/me', label: '用户中心' }}
-        description="默认搜索引擎、卡片密度、主题外观、0-RTT、快捷键、历史保留与遥测开关都在这里统一管理。"
-      />
+    <div id="main-content" className="mx-auto w-full max-w-6xl space-y-5 px-4 py-4">
+      {/* G6：/me/settings 未接入 UserCenterShell，页内自带 max-w-6xl 容器，与壳层页同口径 */}
+      {/* G1：壳层已接顶栏，页内不再挂大标题横幅，只留紧凑标题行 */}
+      <div className="space-y-1">
+        <h1 className="text-base font-semibold">设置</h1>
+        <p className="text-xs text-muted-foreground">
+          默认搜索引擎、卡片密度、主题外观、0-RTT、快捷键、历史保留与遥测开关都在这里统一管理。
+        </p>
+      </div>
 
       {notice && (
         <div
@@ -140,6 +148,6 @@ export function MeSettingsView() {
       )}
 
       <Footer />
-    </Container>
+    </div>
   )
 }

@@ -108,6 +108,10 @@ export function LlmUsageCard() {
       </h2>
       <UsageRow label="调用次数" used={usage.calls} limit={usage.limits.calls} />
       <UsageRow label="Token" used={usage.tokens} limit={usage.limits.tokens} />
+      <p className="text-[11px] leading-relaxed text-muted-foreground">
+        这是 24 小时滚动窗口的用量，只统计你这个身份的调用：到顶后本次 AI
+        请求会被拦下并提示额度用完，等窗口滚动过去自动恢复，不会悄悄透支。
+      </p>
     </section>
   )
 }

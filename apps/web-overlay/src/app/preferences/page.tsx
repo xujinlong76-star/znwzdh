@@ -14,7 +14,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/use-toast'
@@ -30,7 +29,6 @@ import {
 import { Sparkles, RotateCcw, Tag, FolderOpen, History, Search, Heart, Clock, ShieldAlert, Bot, Settings2 } from 'lucide-react'
 import { UserLlmConfigCard } from '@/components/ai/user-llm-config-card'
 import { LlmUsageCard } from '@/components/ai/llm-usage-card'
-import { CenterPageHeader } from '@/components/user-center/center-page-header'
 import { EmptyState } from '@/components/ui/empty-state'
 
 interface Profile {
@@ -191,29 +189,33 @@ export default function PreferencesPage() {
   const degrade = loadError === null ? null : profileDegradeNotice(loadError)
 
   return (
-    <Container as="main" id="main-content" className="space-y-5 pb-8 pt-3 sm:space-y-6 sm:pb-10 sm:pt-4">
-      <CenterPageHeader
-        title="我的偏好"
-        icon={Sparkles}
-        eyebrow="个性化偏好"
-        description="搜索会根据你的浏览与收藏做轻量个性化重排。这里是系统据你的行为推断出的内容——看得见，才可以控制。"
-        actions={
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-            <Button variant="outline" size="sm" asChild className="w-full text-xs sm:w-auto">
-              <Link href="/me">
-                <Settings2 className="mr-2 h-4 w-4" />
-                全局导航与隐私设置
-              </Link>
-            </Button>
-            <Button variant="outline" size="sm" asChild className="w-full text-xs sm:w-auto">
-              <Link href="/me/history">
-                <History className="mr-2 h-4 w-4" />
-                管理搜索历史
-              </Link>
-            </Button>
-          </div>
-        }
-      />
+    <div id="main-content" className="space-y-5">
+      {/* G1：壳层已接顶栏，页内不再挂大标题横幅，只留紧凑标题行 */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <h1 className="flex items-center gap-2 text-base font-semibold">
+            <Sparkles className="h-4 w-4 text-primary" aria-hidden />
+            我的偏好
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            搜索会根据你的浏览与收藏做轻量个性化重排。这里是系统据你的行为推断出的内容——看得见，才可以控制。
+          </p>
+        </div>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <Button variant="outline" size="sm" asChild className="w-full text-xs sm:w-auto">
+            <Link href="/me">
+              <Settings2 className="mr-2 h-4 w-4" />
+              全局导航与隐私设置
+            </Link>
+          </Button>
+          <Button variant="outline" size="sm" asChild className="w-full text-xs sm:w-auto">
+            <Link href="/me/history">
+              <History className="mr-2 h-4 w-4" />
+              管理搜索历史
+            </Link>
+          </Button>
+        </div>
+      </div>
 
       {view === 'loading' ? (
         <div aria-busy="true" aria-live="polite" aria-label="正在加载偏好" className="space-y-4">
@@ -424,6 +426,6 @@ export default function PreferencesPage() {
       </section>
 
       <Footer />
-    </Container>
+    </div>
   )
 }

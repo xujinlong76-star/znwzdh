@@ -56,6 +56,11 @@ export function UserLlmConfigCard() {
   const identityRef = useRef('')
   const [view, setView] = useState<HubUserLlmConfigView | null>(null)
   const [form, setForm] = useState<LlmFormValue>(defaultForm())
+  /** R3：高级自定义默认折叠；点「使用我的模型」时才展开 */
+  const [advancedOpen, setAdvancedOpen] = useState(false)
+  /** G8：上次落盘的表单快照，与 form 比对出草稿态（手动保存口径） */
+  const [savedForm, setSavedForm] = useState<LlmFormValue>(defaultForm())
+  const dirty = JSON.stringify(form) !== JSON.stringify(savedForm)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
@@ -79,7 +84,7 @@ export function UserLlmConfigCard() {
       const res = await fetchUserLlmConfig(id)
       setView(res.config)
       if (res.config.configured) {
-        setForm({
+        const next: LlmFormValue = {
           enabled: res.config.enabled,
           name: res.config.name,
           baseUrl: res.config.baseUrl,
@@ -91,10 +96,14 @@ export function UserLlmConfigCard() {
           jsonMode: res.config.jsonMode,
           thinking: res.config.thinking ?? true,
           allowPrivateNetwork: false,
-        })
+        }
+        setForm(next)
+        setSavedForm(next)
         setEditing(true)
       } else {
-        setForm(defaultForm(res.config.system))
+        const next = defaultForm(res.config.system)
+        setForm(next)
+        setSavedForm(next)
       }
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : String(err))
@@ -130,7 +139,7 @@ export function UserLlmConfigCard() {
     setTestResult(null)
     try {
       await saveUserLlmConfig(identityRef.current, payload())
-      toast({ title: '已保存', description: '个人模型配置已生效（仅影响你自己的 AI 请求）。' })
+      toast({ title: '已保存 ✓', description: '个人模型配置已生效（仅影响你自己的 AI 请求）。' })
       setForm((f) => ({ ...f, apiKey: '' }))
       await load(identityRef.current)
     } catch (err) {
@@ -192,7 +201,9 @@ export function UserLlmConfigCard() {
       setView(res.config)
       setEditing(false)
       setTestResult(null)
-      setForm(defaultForm(res.config.system))
+      const next = defaultForm(res.config.system)
+      setForm(next)
+      setSavedForm(next)
       toast({ title: '已恢复跟随系统', description: '个人配置已删除。' })
     } catch (err) {
       toast({
@@ -236,6 +247,11 @@ export function UserLlmConfigCard() {
         </div>
       </div>
 
+      {/* R5 边界说明（以实查代码为准：/api/user/ai/chat 只收当次消息，不带历史/分类/页面信息，不读私有数据，不联网抓取） */}
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        边界：试聊每次只发你当前输入的一句话，不带历史对话，也不带分类与所在页面信息；不读取收藏、密码、金库等私有数据；模型不联网查资料，只按已有知识回答。
+      </p>
+
       {loading ? (
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -254,65 +270,97 @@ export function UserLlmConfigCard() {
           <p className="text-xs text-muted-foreground">
             你可以为当前身份单独配置模型（接口地址、模型 ID、密钥）。不配置或清除后，自动跟随系统默认。
           </p>
-          <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setEditing(true)
+              setAdvancedOpen(true)
+            }}
+          >
             <Bot className="mr-2 h-3.5 w-3.5" />
             使用我的模型
           </Button>
         </div>
       ) : (
         <div className="space-y-4">
-          <LlmConfigFields
-            value={form}
-            onChange={setForm}
-            apiKeyMasked={view?.configured && view.hasApiKey ? view.apiKeyMasked : ''}
-            showEnabled={false}
-            showAllowPrivateNetwork={false}
-          />
-          <p className="text-xs text-muted-foreground">
-            个人配置仅影响以你的身份发起的 AI 请求；密钥加密存储，仅显示掩码。
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" onClick={() => void handleSave()} disabled={saving}>
-              {saving ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-2 h-3.5 w-3.5" />}
-              保存
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => void handleTest()} disabled={testing}>
-              {testing ? (
-                <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <RefreshCw className="mr-2 h-3.5 w-3.5" />
+          {/* R3 高级自定义层：默认折叠；输出控制（温度 / 最大输出 Tokens / JSON 输出策略 / 深度思考）用既有字段，不另造「输出风格 / 提示词模板」（全仓无此实现） */}
+          <details
+            open={advancedOpen}
+            onToggle={(e) => setAdvancedOpen(e.currentTarget.open)}
+            className="rounded-lg border border-border/70 bg-muted/20 p-3"
+          >
+            <summary className="cursor-pointer select-none text-xs font-semibold">
+              高级自定义
+              <span className="ml-2 font-normal text-muted-foreground">
+                接口地址、模型 ID、密钥与输出控制
+              </span>
+              {dirty && (
+                <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                  草稿：有未保存的更改
+                </span>
               )}
-              测试连接
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => void handleReset()}
-              disabled={!view?.configured}
-            >
-              恢复跟随系统
-            </Button>
-          </div>
-
-          {testResult && (
-            <div
-              className={
-                'rounded-md border p-2.5 text-xs ' +
-                (testResult.ok
-                  ? 'border-emerald-500/30 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400'
-                  : 'border-destructive/30 bg-destructive/5 text-destructive-text')
-              }
-            >
-              <div className="flex items-center gap-1.5 font-medium">
-                {testResult.ok ? <CheckCircle2 className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
-                {testResult.ok ? `连通成功 · ${testResult.latencyMs}ms` : '连通失败'}
-              </div>
-              <p className="mt-1 text-muted-foreground">
-                {testResult.ok
-                  ? `模型 ${testResult.model} · 回复：${testResult.replyPreview || '(空)'}`
-                  : testResult.error}
+            </summary>
+            <div className="mt-3 space-y-4">
+              <LlmConfigFields
+                value={form}
+                onChange={setForm}
+                apiKeyMasked={view?.configured && view.hasApiKey ? view.apiKeyMasked : ''}
+                showEnabled={false}
+                showAllowPrivateNetwork={false}
+              />
+              <p className="text-xs text-muted-foreground">
+                个人配置仅影响以你的身份发起的 AI 请求；密钥加密存储，仅显示掩码。
               </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button size="sm" onClick={() => void handleSave()} disabled={saving}>
+                  {saving ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-2 h-3.5 w-3.5" />}
+                  保存
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => void handleTest()} disabled={testing}>
+                  {testing ? (
+                    <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw className="mr-2 h-3.5 w-3.5" />
+                  )}
+                  测试连接
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void handleReset()}
+                  disabled={!view?.configured}
+                >
+                  恢复跟随系统
+                </Button>
+              </div>
+
+              {testResult && (
+                <div
+                  className={
+                    'rounded-md border p-2.5 text-xs ' +
+                    (testResult.ok
+                      ? 'border-emerald-500/30 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400'
+                      : 'border-destructive/30 bg-destructive/5 text-destructive-text')
+                  }
+                >
+                  <div className="flex items-center gap-1.5 font-medium">
+                    {testResult.ok ? <CheckCircle2 className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
+                    {testResult.ok ? `连通成功 · ${testResult.latencyMs}ms` : '连通失败'}
+                  </div>
+                  <p className="mt-1 text-muted-foreground">
+                    {testResult.ok
+                      ? `模型 ${testResult.model} · 回复：${testResult.replyPreview || '(空)'}`
+                      : testResult.error}
+                  </p>
+                </div>
+              )}
             </div>
+          </details>
+          {!advancedOpen && view?.configured && (
+            <p className="text-xs text-muted-foreground">
+              当前个人配置：{view.name} · {view.model}。展开「高级自定义」可修改。
+            </p>
           )}
         </div>
       )}

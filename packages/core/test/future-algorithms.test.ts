@@ -422,7 +422,7 @@ describe('前沿算法进阶改造测试套件', () => {
     });
   });
 
-  describe('0-RTT 推测执行新语法微解析器 (Cron, JWT, Curl)', () => {
+  describe('即输即算新语法微解析器 (Cron, JWT, Curl)', () => {
     it('应当解析并用自然语言解释 Cron 表达式', () => {
       const resEvery5 = parseSpeculativeIntent('*/5 * * * *');
       expect(resEvery5?.type).toBe('cron');

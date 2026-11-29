@@ -460,15 +460,15 @@
       "icon": "https://dribbble.com/favicon.ico"
     },
     {
-      "url": "https://www.remove.bg",
-      "title": "Remove.bg",
-      "description": "AI 一键抠图去背景",
+      "url": "https://www.canva.com/features/background-remover/",
+      "title": "Remove.bg（已并入 Canva）",
+      "description": "原 remove.bg 抠图功能已并入 Canva Background Remover；去背景为 Canva Pro 付费功能，需登录，可免费试用 Pro；remove.bg 官网将于 2026-12-01 停止服务",
       "categorySlug": "ui-assets",
       "tags": [
         "抠图",
         "AI"
       ],
-      "icon": "https://remove.bg/favicon.ico"
+      "icon": "https://www.canva.com/favicon.ico"
     },
     {
       "url": "https://developer.mozilla.org/zh-CN",
@@ -1690,7 +1690,8 @@
       "categorySlug": "ui-assets",
       "tags": [
         "设计",
-        "修图"
+        "修图",
+        "抠图"
       ],
       "icon": "https://www.photopea.com/favicon.ico"
     },
@@ -1848,8 +1849,8 @@
           "sort": 3
         },
         {
-          "site": "https://www.remove.bg",
-          "note": "高精度一键 AI 自动抠图与背景擦除工具",
+          "site": "https://www.canva.com/features/background-remover/",
+          "note": "原 remove.bg 抠图已并入 Canva Background Remover（Canva Pro 付费功能）",
           "sort": 4
         },
         {

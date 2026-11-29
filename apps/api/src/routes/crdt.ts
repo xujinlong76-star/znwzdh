@@ -5,7 +5,7 @@
  */
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { identityTrusted, requestIdentityOf, resolveCanonicalIdentity } from "./shared.ts";
+import { identityTrusted, requestIdentityOf, resolveCanonicalIdentity, userDomainWriteAllowed, forbidden } from "./shared.ts";
 import {
   compactOperationLogs,
   mergeOperationLogs,
@@ -58,6 +58,7 @@ export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const rawIdentity = requestIdentityOf(req as never);
     if (!rawIdentity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
     if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    if (!userDomainWriteAllowed(req as never)) return forbidden(reply, "当前 API 令牌缺少 write 权限");
     // 写入落 canonical：否则会在 `crdt:<旧id>` 另起一行孤儿日志
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
     const body = z.object({
@@ -149,6 +150,7 @@ export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const rawIdentity = requestIdentityOf(req as never);
     if (!rawIdentity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
     if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    if (!userDomainWriteAllowed(req as never)) return forbidden(reply, "当前 API 令牌缺少 write 权限");
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
     const crdtKey = "crdt:" + identity;
     // 删除前先读现状：审计记录要能区分「删掉了 N 条操作」与「本来就没有日志」。

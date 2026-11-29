@@ -15,7 +15,7 @@ import { hasImpl, pairMirrorDrift, planGates } from "./prepush-gates.mjs";
  * 测试镜像配对同因：`10e38d3a`（mobile-nav）与 `d7cf72d6`（sync-health-card）两次「只提交 overlay 侧守卫」
  * 都过了工作区口径的闸，HEAD 上留下两份自相矛盾的守卫副本，而 CI 先跑 vendor-web 把它盖掉了。
  */
-const REF_GATES = ["client-node-imports", "core-mirrors", "test-mirror-pairs", "deps-integrity-prepush", "mock-hygiene-prepush", "a11y-token-changed"];
+const REF_GATES = ["client-node-imports", "core-mirrors", "test-mirror-pairs", "public-asset-size-unpushed", "deps-integrity-prepush", "mock-hygiene-prepush", "a11y-token-changed"];
 
 describe("planGates：干净就查，脏就跳过并说明", () => {
   it("工作区干净时所有闸门都跑", () => {

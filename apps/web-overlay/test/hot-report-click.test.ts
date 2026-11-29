@@ -14,8 +14,9 @@ import { join } from 'node:path'
  * handleLinkClick 一致：reportClick(site.id, getIdentity(), { position })，
  * position 取卡片在当前榜单里的名次（1 起，与左上角名次徽章一致）。
  * reportClick 是 fire-and-forget，失败静默落端侧出箱，永不阻塞跳转；
- * 详情页挂载时不另外上报（site-detail-view.tsx 无 reportClick），
- * 这里是 /hot → 详情的唯一一次上报，不会重复计数。
+ * 详情页的出站点击是同一旅程的第二阶段（site-detail-view.tsx 的
+ * handleOutboundClick 只在两个出站锚点上报「真去了官网」），与这里
+ * 「进详情」的一次上报是漏斗两阶段计数，不是重复计数。
  *
  * 诚实边界（与 skin-picker.test.ts 的 P1-9 复核结论同口径）：本仓库
  * vitest 是 node 环境，无 jsdom / @testing-library/react，直接 import

@@ -60,11 +60,13 @@ import {
   fetchSiteCollections,
   fetchSiteHealthHistory,
   fetchSiteAlternatives,
+  reportClick,
   type HubSite,
   type HubSiteRelation,
   type HubCollection,
   type HealthCheckPoint,
 } from '@/lib/navhub-api'
+import { getIdentity } from '@/lib/identity'
 import { useFavorites } from '@/hooks/useFavorites'
 import { buildCompareHref, mergeCompareCandidates, toggleComparePick } from '@/lib/compare'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -317,6 +319,21 @@ export function SiteDetailView({
     // 只有真的写入成功才显示「已复制」；失败要看得见（见 lib/clipboard.ts）
     const result = await copyText(site.url)
     reportCopy(result)
+  }
+
+  /**
+   * 出站点击上报（/hot 冷启动 P17 · A 半边）。
+   *
+   * 漏斗两阶段计数（有意为之，不是重复计数）：卡片点击只证明「进了详情」，
+   * 这里的出站点击才证明「真去了官网」——两者都计入 visits7d，与现有
+   * trendScore 口径一致；日后若要拆分入口/出站权重，另起一轮，不在本轮加字段。
+   * 上报是 fire-and-forget（keepalive，失败落端侧出箱），不阻塞、不延迟、
+   * 不弹提示；只加 onClick，不动 href/target/rel/文案；不带 position，
+   * 详情页无榜单名次。
+   */
+  const handleOutboundClick = () => {
+    if (!site?.id) return
+    reportClick(site.id, getIdentity())
   }
 
   // 加载站点主数据（服务端已下发且未点重试时跳过，避免首屏重复请求）
@@ -722,6 +739,7 @@ export function SiteDetailView({
                   href={safeHref(site.url)}
                   target="_blank"
                   rel={externalRel}
+                  onClick={handleOutboundClick}
                   className="text-xs sm:text-sm text-primary hover:underline break-all font-mono"
                 >
                   {site.url}
@@ -821,7 +839,7 @@ export function SiteDetailView({
           <div className="pt-4 border-t border-border/50 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <Button asChild size="sm" className="h-9 text-xs px-4 gap-1.5 shadow-xs font-semibold">
-                <a href={safeHref(site.url)} target="_blank" rel={externalRel}>
+                <a href={safeHref(site.url)} target="_blank" rel={externalRel} onClick={handleOutboundClick}>
                   <span>立即直达官方主站</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>

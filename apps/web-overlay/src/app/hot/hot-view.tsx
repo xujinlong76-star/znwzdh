@@ -357,8 +357,9 @@ export default function HotView({
    * fire-and-forget，失败静默落端侧出箱，永不阻塞跳转。
    * position 取卡片在当前榜单里的位置（1 起），仅用于点击上报，
    * 不在页面上展示名次（名次徽章已移除）。
-   * 详情页挂载时不另外上报（site-detail-view.tsx 无 reportClick），
-   * 这里是 /hot → 详情的唯一一次上报，不会重复计数。
+   * 详情页的出站点击是同一旅程的第二阶段（site-detail-view.tsx 的
+   * handleOutboundClick 只在两个出站锚点上报「真去了官网」），与这里
+   * 「进详情」的一次上报是漏斗两阶段计数，不是重复计数。
    */
   const handleSiteClick = (site: HubSite, position: number) => {
     reportClick(site.id, getIdentity(), { position })
@@ -791,7 +792,28 @@ export default function HotView({
               </div>
             </div>
             <TabsContent value="trending" className="pt-2">
-              {trending.length === 0 ? (
+              {/* P17 冷启动去假存真：总热度未达门槛时，访问量榜不渲染精选静态排序
+                  冒充热度排名，改显式空态（W4 句式）+ 口径说明 + 一个动作；
+                  取数失败 / 真空榜仍走下面原有的两条空态分支。 */}
+              {heatMode === 'cold' && trending.length > 0 ? (
+                <EmptyState
+                  icon={Flame}
+                  iconTone="warning"
+                  title="热度统计采集中——近 7 天暂无点击数据"
+                  description="访问量榜按近 7 天出站点击统计热度；Top 10 站点总热度达到 50 后自动切换为实时热榜。在此之前不生成排名。"
+                  action={
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="text-xs min-h-11"
+                      onClick={() => changeTab('new')}
+                    >
+                      看最新入库榜
+                    </Button>
+                  }
+                />
+              ) : trending.length === 0 ? (
                 <EmptyState
                   icon={Flame}
                   iconTone="warning"

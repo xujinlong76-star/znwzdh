@@ -7,7 +7,7 @@ import type { HubSite, HubPluginItem } from '@/lib/navhub-api'
 import type { PluginRankGroups } from '@/lib/plugins/marketplace-rankings'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { normalizeSearchQuery } from '@/lib/search-page'
-import { parseDomain } from '@/lib/rank-mode'
+import { parseDomain, resolveHeatMode } from '@/lib/rank-mode'
 import HotView from './hot-view'
 
 /**
@@ -125,13 +125,16 @@ export default async function HotPage({
   // 非法 tab 回落 trending；fq 走 normalizeSearchQuery 口径（截断 256）。
   // canonical 仍固定 /hot，?fq=/?tab= 变体由 canonical 收敛，无需新增 robots 规则。
   const tabParam = Array.isArray(sp.tab) ? sp.tab[0] : sp.tab
-  const initialTab = tabParam === 'new' ? 'new' : tabParam === 'plugins' ? 'plugins' : 'trending'
   const initialFilterQuery = normalizeSearchQuery(sp.fq)
   // 2026-11-21：?domain= 领域分榜的首帧值（非法值由 parseDomain 归一到 all）
   const domainParam = Array.isArray(sp.domain) ? sp.domain[0] : sp.domain
   const initialDomain = parseDomain(domainParam)
   const { trending, fresh, recomputedAt, degraded, pluginRankings, pluginDegraded, categoryNames } =
     await loadHot()
+  // P17 冷启动默认 tab：无 ?tab= 且 Top10 总热度未达门槛（resolveHeatMode 得 cold）
+  // 时，默认看「最新入库榜」——新站收录是当前唯一真实流动的信号；?tab= 显式值
+  // 优先；热度达标自动回落「访问量榜」。initialTab 须在 loadHot 之后算（要 trending）。
+  const initialTab = tabParam === 'new' ? 'new' : tabParam === 'plugins' ? 'plugins' : resolveHeatMode(trending) === 'cold' ? 'new' : 'trending'
   return (
     <>
       <PageShell as="main" id="main-content" width="list">

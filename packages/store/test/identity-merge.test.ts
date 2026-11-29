@@ -121,6 +121,39 @@ describe("身份合并：匿名数据并入登录身份", () => {
     expect(overview.aliases).toContain(anon);
   });
 
+
+  it("身份合并迁移插件作品归属与哈希作者档案", async () => {
+    const source = "anon-plugin-owner-source";
+    const target = "github:plugin-owner-target";
+    const pluginId = "plugin-owner-merge-case";
+    const now = Date.now();
+    const sourceKey = (await import("../src/repository/plugins.ts")).pluginOwnerKey(source);
+    const targetKey = (await import("../src/repository/plugins.ts")).pluginOwnerKey(target);
+
+    await repo.run(
+      `INSERT INTO plugins (id, slug, kind, name, version, manifest, status, owner_identity, owner_key, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+      [pluginId, "owner-merge-case", "site-pack", "作者归属迁移测试", "1.0.0", "{}", "published", source, sourceKey, now, now],
+    );
+    await repo.run(
+      `INSERT INTO plugin_author_profiles (owner_key, display_name, bio, avatar, links, donate_url, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?)`,
+      [sourceKey, "源作者", "作者简介", null, JSON.stringify({ github: "https://github.com/source" }), null, now, now],
+    );
+
+    await repo.mergeIdentity(source, target);
+
+    const plugin = (await repo.raw("SELECT owner_identity, owner_key FROM plugins WHERE id = ?", [pluginId]))[0];
+    expect(String(plugin!.owner_identity)).toBe(target);
+    expect(String(plugin!.owner_key)).toBe(targetKey);
+    const profile = (await repo.raw("SELECT display_name, bio, links FROM plugin_author_profiles WHERE owner_key = ?", [targetKey]))[0];
+    expect(profile).toBeTruthy();
+    expect(String(profile!.display_name)).toBe("源作者");
+    expect(String(profile!.bio)).toBe("作者简介");
+    expect(String(profile!.links)).toContain("github");
+    expect(await repo.raw("SELECT 1 AS ok FROM plugin_author_profiles WHERE owner_key = ?", [sourceKey])).toHaveLength(0);
+  });
+
   it("重复合并幂等：返回首次统计，不重复搬运", async () => {
     const again = await repo.mergeIdentity(anon, user);
     expect(again.alreadyMerged).toBe(true);

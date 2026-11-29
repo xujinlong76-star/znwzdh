@@ -38,7 +38,19 @@ function overlayJson(rel: string): Record<string, any> {
   return JSON.parse(overlaySource(rel)) as Record<string, any>;
 }
 
-describe("内容源：site.json basic.tagline", () => {
+/**
+ * 构建期基线：site.json basic.tagline。
+ *
+ * 注意口径（2026-11-29 16:22 轮浏览器实测钉死）：运行时 siteData 不是读这个
+ * 文件——`getFileContent` 经 STORAGE_ADAPTER=http 读中枢，中枢值优先；本文件
+ * 只是中枢不可达/返回空时的构建期基线（见 github.ts baselineSite）。中枢
+ * basic 当前没有 tagline 字段，所以线上实际渲染的是中枢 description
+ * （「AI 原生的网址导航 —— 支持中文语义检索、拼音与关键词混合召回」）。
+ * 想让新句真正上首屏，须由用户在管理后台「站点设置」里把中枢 tagline
+ * 改成同一句（或调 POST /api/site），不能只改本文件。以下断言只守基线：
+ * 基线 tagline 必须是新句，且 SEO 描述仍走合成（description <60 字）。
+ */
+describe("构建期基线：site.json basic.tagline", () => {
   it("tagline 就是常驻价值主张句，且在 schema 上限（120 字）内", () => {
     const site = overlayJson("src/navsphere/content/site.json");
     expect(site.basic.tagline).toBe(HOME_VALUE_PROP);

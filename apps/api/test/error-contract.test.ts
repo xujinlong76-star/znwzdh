@@ -18,6 +18,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildServer } from "../src/server.ts";
+import { errorCodeForStatus, isRetryableStatus } from "../src/error-envelope.ts";
+import { badRequest, conflict, forbidden, notFound, unauthorized } from "../src/routes/shared.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
 
@@ -79,5 +81,122 @@ describe("业务错误：不泄漏内部细节", () => {
     expect(r.statusCode).toBeLessThan(500);
     expect(r.body).not.toContain("at Object.");
     expect(r.body).not.toContain("node_modules");
+  });
+});
+
+describe("shared.ts 助手：统一包络形状（B1 单元）", () => {
+  // sendError 只用 reply.code() 与 reply.request.id：最小 mock 足够覆盖。
+  function mockReply(requestId = "req-test-1") {
+    let status = 200;
+    const reply = {
+      get statusCode() {
+        return status;
+      },
+      code(s: number) {
+        status = s;
+        return reply;
+      },
+      request: { id: requestId },
+    };
+    return reply as unknown as import("fastify").FastifyReply;
+  }
+
+  it("notFound：404 + NOT_FOUND + 默认文案 + requestId", () => {
+    const reply = mockReply();
+    const body = notFound(reply);
+    expect(reply.statusCode).toBe(404);
+    expect(body).toMatchObject({ ok: false, error: "NOT_FOUND", code: "NOT_FOUND" });
+    expect(body.message).toBe("资源不存在");
+    expect(body.requestId).toBe("req-test-1");
+  });
+
+  it("badRequest：400 + BAD_REQUEST + details 原样透传", () => {
+    const reply = mockReply();
+    const issues = [{ path: ["name"], message: "Required" }];
+    const body = badRequest(reply, "参数无效", issues);
+    expect(reply.statusCode).toBe(400);
+    expect(body).toMatchObject({ ok: false, error: "BAD_REQUEST", code: "BAD_REQUEST", message: "参数无效" });
+    expect(body.details).toEqual(issues);
+  });
+
+  it("conflict：409 + CONFLICT + 附加字段留在包络顶层", () => {
+    const reply = mockReply();
+    const body = conflict(reply, "资源冲突", { existingCount: 5, incomingCount: 3 });
+    expect(reply.statusCode).toBe(409);
+    expect(body).toMatchObject({ ok: false, error: "CONFLICT", code: "CONFLICT", message: "资源冲突" });
+    expect(body.existingCount).toBe(5);
+    expect(body.incomingCount).toBe(3);
+  });
+
+  it("forbidden / unauthorized：403 FORBIDDEN 与 401 UNAUTHORIZED", () => {
+    const r1 = mockReply();
+    expect(forbidden(r1)).toMatchObject({ ok: false, error: "FORBIDDEN", code: "FORBIDDEN" });
+    expect(r1.statusCode).toBe(403);
+    const r2 = mockReply();
+    expect(unauthorized(r2)).toMatchObject({ ok: false, error: "UNAUTHORIZED", code: "UNAUTHORIZED" });
+    expect(r2.statusCode).toBe(401);
+  });
+});
+
+describe("代表性路由：统一包络（B1 真实请求）", () => {
+  it("400：非法搜索参数 → BAD_REQUEST + ok:false + requestId，且不重试", async () => {
+    const r = await app.inject({ method: "GET", url: "/api/search?limit=9999" });
+    expect(r.statusCode).toBe(400);
+    const body = r.json();
+    expect(body).toMatchObject({ ok: false, error: "BAD_REQUEST", code: "BAD_REQUEST" });
+    expect(body.message).toBe("参数无效");
+    expect(typeof body.requestId).toBe("string");
+    expect(body.requestId.length).toBeGreaterThan(0);
+    expect(body.retryable).toBeUndefined();
+  });
+
+  it("401：未登录问收藏 → UNAUTHORIZED + 人话 message", async () => {
+    const r = await app.inject({ method: "GET", url: "/api/ask/status" });
+    expect(r.statusCode).toBe(401);
+    const body = r.json();
+    expect(body).toMatchObject({ ok: false, error: "UNAUTHORIZED", code: "UNAUTHORIZED" });
+    expect(body.message).toContain("登录");
+    expect(typeof body.requestId).toBe("string");
+  });
+
+  it("404：不存在的站点 → NOT_FOUND + ok:false + requestId", async () => {
+    const r = await app.inject({ method: "GET", url: "/api/sites/nav-000000000000" });
+    expect(r.statusCode).toBe(404);
+    const body = r.json();
+    expect(body).toMatchObject({ ok: false, error: "NOT_FOUND", code: "NOT_FOUND" });
+    expect(body.message).toContain("不存在");
+    expect(typeof body.requestId).toBe("string");
+  });
+
+  it("409：金库版本冲突 → VAULT_CLEARED + current/hint 留在顶层", async () => {
+    const r = await app.inject({
+      method: "PUT",
+      url: "/api/vault/sync",
+      headers: { "x-navhub-anon-id": "anon-err-contract-0001" },
+      payload: { payload: "cipher-local", version: 3 },
+    });
+    expect(r.statusCode).toBe(409);
+    const body = r.json();
+    expect(body).toMatchObject({ ok: false, error: "VAULT_CLEARED", code: "VAULT_CLEARED" });
+    expect(body.message).toContain("已被清除");
+    expect(body.current).toBeNull();
+    expect(typeof body.hint).toBe("string");
+    expect(typeof body.requestId).toBe("string");
+  });
+});
+
+describe("retryable 与默认码语义（B1）", () => {
+  it("只有 5xx 与 429 值得重试", () => {
+    for (const s of [500, 502, 503]) expect(isRetryableStatus(s)).toBe(true);
+    expect(isRetryableStatus(429)).toBe(true);
+    for (const s of [400, 401, 403, 404, 409, 413, 422]) expect(isRetryableStatus(s)).toBe(false);
+  });
+
+  it("默认码：502/503/413 有专属码，未知状态回 INTERNAL_ERROR", () => {
+    expect(errorCodeForStatus(502)).toBe("BAD_GATEWAY");
+    expect(errorCodeForStatus(503)).toBe("SERVICE_UNAVAILABLE");
+    expect(errorCodeForStatus(413)).toBe("PAYLOAD_TOO_LARGE");
+    expect(errorCodeForStatus(499)).toBe("INTERNAL_ERROR");
+    expect(errorCodeForStatus(400)).toBe("BAD_REQUEST");
   });
 });

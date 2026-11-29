@@ -62,7 +62,8 @@ describe("云端金库 409 原因分流", () => {
     const body = res.json();
     expect(body.code).toBe("VAULT_CLEARED");
     expect(body.current).toBeNull();
-    expect(body.error).toContain("已被清除");
+    expect(body.error).toBe("VAULT_CLEARED");
+    expect(body.message).toContain("已被清除");
     // hint 面向 API 调用方：既要说清 version=0 是前置条件，也要说清重建产物是 v1，
     // 否则调用方会把 0 当成「第一版」回显给用户（客户端文案曾经就这么错过）。
     expect(body.hint).toContain("version=0");
@@ -85,7 +86,8 @@ describe("云端金库 409 原因分流", () => {
     const body = stale.json();
     expect(body.code).toBe("VERSION_CONFLICT");
     expect(body.current).toMatchObject({ version: 1 });
-    expect(body.error).toContain("已被其它设备更新");
+    expect(body.error).toBe("VERSION_CONFLICT");
+    expect(body.message).toContain("已被其它设备更新");
     expect(body.hint).toContain("拉取");
     expect(stale.headers.etag).toBe('"1"');
 

@@ -510,6 +510,7 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
     await ctx.repo.recordEvent("submission", { siteId: site.id, categoryId: category.id }).catch(() => {
       // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
     });
+    reply.code(201);
     return { ok: true, message: "投稿已提交，等待审核。审核结果与原因说明将在「用户中心 → 收录反馈」展示", siteId: site.id };
   });
 

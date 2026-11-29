@@ -298,7 +298,8 @@ describe("check-ci-gate 第 7 项：撤防账接线", () => {
     // 2026-11-21：check-web-overlay 新增 gate-hub-id（Batch 1 W2b hubId 校验）→ 32。
     // 2026-11-29：test-web 新增 web-no-raw-palette / web-public-asset-size（+2）、
     //   check-web-overlay 删 gate-core-mirrors（−1）→ 33。
-    expect(res.out).toContain("撤防账已接线（9 个作业 / 33 道门禁");
+    // 2026-11-29：test-web 新增 web-html-budget、check-web-overlay 新增 gate-generated（+2）→ 35。
+    expect(res.out).toContain("撤防账已接线（9 个作业 / 35 道门禁");
     expect(source().split("run: node scripts/ci-defused-gates.mjs").length - 1).toBe(9);
   });
 

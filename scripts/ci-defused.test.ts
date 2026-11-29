@@ -403,6 +403,28 @@ describe("撤防账：接线（对真实 ci.yml 的作业片段派生夹具）",
     );
   });
 
+  it("html-budget 形状的步骤没登记 ⇒ 覆盖面红（2026-11-29 盲区补齐）", () => {
+    // web-html-budget 是 `node scripts/html-budget.mjs` 形状：此前 GATE_STEP_RE
+    // 只认 check-*.mjs，判据根本看不见它；扩正则后，从登记表里删掉它必须当场红。
+    const base = entryOf("test-web");
+    const entry = { ...base, gates: (base.gates ?? []).filter((g) => g.id !== "web-html-budget") };
+    expect(base.gates?.some((g) => g.id === "web-html-budget"), "前置：登记表里应有 web-html-budget").toBe(true);
+    expect(lib.defusedCoverageProblems(jobBlock("test-web"), entry).join("\n")).toContain(
+      "没登进 test-web 的撤防登记表",
+    );
+  });
+
+  it("pnpm check:* 形状的步骤没登记 ⇒ 覆盖面红（2026-11-29 盲区补齐）", () => {
+    // gate-generated 是 `pnpm check:generated` 形状：此前 GATE_STEP_RE 没有
+    // pnpm check:* 分支，判据看不见它；扩正则后，从登记表里删掉它必须当场红。
+    const base = entryOf("check-web-overlay");
+    const entry = { ...base, gates: (base.gates ?? []).filter((g) => g.id !== "gate-generated") };
+    expect(base.gates?.some((g) => g.id === "gate-generated"), "前置：登记表里应有 gate-generated").toBe(true);
+    expect(lib.defusedCoverageProblems(jobBlock("check-web-overlay"), entry).join("\n")).toContain(
+      "没登进 check-web-overlay 的撤防登记表",
+    );
+  });
+
   it("补进登记表 ⇒ 覆盖面转绿（证明判据不是「凡新步骤都红」）", () => {
     const base = entryOf("check-web-overlay");
     const entry = { ...base, gates: [...(base.gates ?? []), { id: "gate-brand", label: "品牌新门禁" }] };
@@ -457,6 +479,34 @@ describe("撤防账：判据自证（逐条拆掉，对应用例必须转红）"
     expect(patched.defusedCoverageProblems(exempt, entryOf("check-web-overlay")).join("\n")).toContain(
       "check-brand-soft.mjs",
     );
+  });
+
+  it("拆掉 html-budget / pnpm check:* 分支 ⇒ 两步重新变盲区（上面两条转绿即自证）", async () => {
+    // 判据被拆掉后：真实作业片段里已登记的两步不再被认作门禁 ⇒ 覆盖面空；
+    // 再注入一道同形状未登记步骤也不报——证明上面两条「没登记就红」是判据在起作用，不是漏判。
+    const patchedHtml = await importPatchedLib("(?:check-[a-z0-9-]+|html-budget)", "check-[a-z0-9-]+", "no-html-budget");
+    expect(patchedHtml.defusedCoverageProblems(jobBlock("test-web"), entryOf("test-web"))).toEqual([]);
+    const injectedHtml = jobBlock("test-web").replace(
+      "      - run: node scripts/check-bundle-budget.mjs\n",
+      "      - run: node scripts/html-budget.mjs --dist --max-kb=512\n        id: web-html-budget-extra\n      - run: node scripts/check-bundle-budget.mjs\n",
+    );
+    expect(lib.defusedCoverageProblems(injectedHtml, entryOf("test-web")).join("\n")).toContain(
+      "没登进 test-web 的撤防登记表",
+    );
+    expect(patchedHtml.defusedCoverageProblems(injectedHtml, entryOf("test-web"))).toEqual([]);
+
+    const patchedCheck = await importPatchedLib("|(?:pnpm (?:run )?check:[a-z0-9-]+)", "", "no-pnpm-check");
+    expect(patchedCheck.defusedCoverageProblems(jobBlock("check-web-overlay"), entryOf("check-web-overlay"))).toEqual(
+      [],
+    );
+    const injectedCheck = jobBlock("check-web-overlay").replace(
+      "      - run: node scripts/check-extensions.mjs\n",
+      "      - run: pnpm check:generated\n        id: gate-generated-extra\n      - run: node scripts/check-extensions.mjs\n",
+    );
+    expect(lib.defusedCoverageProblems(injectedCheck, entryOf("check-web-overlay")).join("\n")).toContain(
+      "没登进 check-web-overlay 的撤防登记表",
+    );
+    expect(patchedCheck.defusedCoverageProblems(injectedCheck, entryOf("check-web-overlay"))).toEqual([]);
   });
 
   it("拆掉「读数步骤必须在门禁之后」⇒ 搬到家门口也算通过", async () => {
@@ -563,7 +613,7 @@ describe("撤防账：CLI（ci-defused-gates.mjs）", () => {
       NAVHUB_STEP_CONCLUSIONS: JSON.stringify(conclusionsOf(entryOf("test-web"))),
     });
     expect(res.status, res.out).toBe(0);
-    expect(res.out).toContain("8 道门禁全部跑过");
+    expect(res.out).toContain("9 道门禁全部跑过");
     expect(res.out).not.toContain("::warning");
   });
 
@@ -580,7 +630,7 @@ describe("撤防账：CLI（ci-defused-gates.mjs）", () => {
     );
     expect(res.status, res.out).toBe(0);
     expect(res.out).toContain("::notice title=CI 门禁撤防::");
-    expect(res.out).toContain("8 道门禁全部跑过");
+    expect(res.out).toContain("9 道门禁全部跑过");
     const summary = readFileSync(summaryPath, "utf8").replace(/\r\n/g, "\n");
     expect(summary).toContain("撤防账 · test-web");
     expect(summary).toContain("`web-isr`"); // 跑过的门禁 id 逐个列出来，才算「判过」的证据
@@ -866,13 +916,13 @@ describe("撤防账：从日志读回（parseDefusedTrace / renderDefusedTable�
       .join("\n");
   }
 
-  it("绿色一轮的日志 ⇒ 读出 8 道全跑过、0 道撤防、准备步骤 2 个在册", () => {
+  it("绿色一轮的日志 ⇒ 读出 9 道全跑过、0 道撤防、准备步骤 2 个在册", () => {
     const t = lib.parseDefusedTrace(asRawLog(cliText("test-web")));
     expect(t.found).toBe(true);
     expect(t.job).toBe("test-web");
-    expect(t.gateTotal).toBe(8);
+    expect(t.gateTotal).toBe(9);
     expect(t.defused).toBe(0);
-    expect(t.ran).toBe(8);
+    expect(t.ran).toBe(9);
     expect(t.envTotal).toBe(2);
     expect(t.green).toBe(true);
     expect(t.ids).toEqual([]);
@@ -888,11 +938,11 @@ describe("撤防账：从日志读回（parseDefusedTrace / renderDefusedTable�
     );
     const t = lib.parseDefusedTrace(log);
     expect(t.found).toBe(true);
-    expect(t.gateTotal).toBe(8);
+    expect(t.gateTotal).toBe(9);
     expect(t.defused).toBe(4);
-    // 8 道减 4 道没跑成 = web-typecheck（判红）+ web-no-explicit-any / web-no-raw-palette /
-    // web-public-asset-size（跑过）
-    expect(t.ran).toBe(4);
+    // 9 道减 4 道没跑成 = web-typecheck（判红）+ web-no-explicit-any / web-no-raw-palette /
+    // web-public-asset-size / web-html-budget（跑过）
+    expect(t.ran).toBe(5);
     expect(t.ids).toEqual(["web-lint", "web-build", "web-budget", "web-isr"]);
     expect(t.blocker).toBe("web-typecheck");
     expect(t.blockerKind).toBe("判红");
@@ -1081,11 +1131,11 @@ describe("撤防账：从日志读回（parseDefusedTrace / renderDefusedTable�
       .map((l) => l.replace("::notice title=CI 门禁撤防::", "##[notice]"))
       .join("\n");
     // 这条夹具是「CLI 原文 → runner 改写」的等价变换，措辞仍跟着写侧走
-    expect(rendered).toMatch(/^##\[notice\]test-web 8 道门禁全部跑过（在册准备步骤 2 个）$/);
+    expect(rendered).toMatch(/^##\[notice\]test-web 9 道门禁全部跑过（在册准备步骤 2 个）$/);
     const t = lib.parseDefusedTrace(`${rendered}\n2026-10-30T05:47:20.2345147Z Post job cleanup.`);
     expect(t.found).toBe(true);
     expect(t.green).toBe(true);
-    expect(t.gateTotal).toBe(8);
+    expect(t.gateTotal).toBe(9);
     expect(t.envTotal).toBe(2);
   });
 

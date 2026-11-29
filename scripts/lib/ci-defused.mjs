@@ -30,9 +30,12 @@ import { parseWorkflow, splitJobSteps, stripYamlCommentLines } from "./ci-workfl
  * 「这一步在判定对错」的形状：命令本身是门禁脚本 / 类型检查 / lint / 构建 / 测试。
  * 刻意不含安装、vendor、seed、启动服务这类**准备步骤**——它们红不红由作业结论说话，
  * 它们的价值在本库里是「挡住别人的那一步」（env 登记表）。
+ * 含 `html-budget`（预算脚本族）与 `pnpm check:*`（聚合校验入口）：
+ * 2026-11-29 实测这两类形状此前不在判据里，test-web 的 web-html-budget 与
+ * check-web-overlay 的 gate-generated 因此是覆盖面盲区（删了也不报）。
  */
 export const GATE_STEP_RE =
-  /(?:node\s+scripts\/check-[a-z0-9-]+\.mjs)|(?:\btsc\b[^\n]*--noEmit)|(?:\beslint\b)|(?:pnpm run typecheck)|(?:pnpm test)|(?:--filter \S+ build)/;
+  /(?:node\s+scripts\/(?:check-[a-z0-9-]+|html-budget)\.mjs)|(?:\btsc\b[^\n]*--noEmit)|(?:\beslint\b)|(?:pnpm run typecheck)|(?:pnpm test)|(?:--filter \S+ build)|(?:pnpm (?:run )?check:[a-z0-9-]+)/;
 
 /**
  * 「整前端类型判定」的唯一落点（2026-10-30 实测，run131）。
@@ -242,6 +245,9 @@ export const DEFUSED_GATES = [
       { id: "web-public-asset-size", label: "public/ 巨型静态资源体积门禁" },
       { id: "web-build", label: "next build" },
       { id: "web-budget", label: "首屏预算硬门禁" },
+      // 2026-11-29：此前 GATE_STEP_RE 不含 html-budget 形状，这一步是覆盖面盲区
+      //（删了也不报）；判据扩正则后补登记，gates 8→9。
+      { id: "web-html-budget", label: "首屏 HTML 预算硬门禁（--dist，266 份预渲染 HTML）" },
       {
         id: "web-isr",
         label: "ISR 路由硬门禁",
@@ -312,6 +318,10 @@ export const DEFUSED_GATES = [
       { id: "gate-hub-id", label: "check-hub-id（hubId = id 且内唯一）" },
       { id: "gate-deps-integrity", label: "check-deps-integrity（依赖入口可解析）" },
       { id: "gate-video-scope", label: "typecheck-video-scope（视频作用域类型）" },
+      // 2026-11-29：前身 gate-core-mirrors 已并入此聚合入口（见下方删除注释）；
+      // 聚合入口本身此前不在 GATE_STEP_RE 里（`pnpm check:*` 形状）、也未登记，
+      // 删了也不报，现补登记，gates 8→9。
+      { id: "gate-generated", label: "生成链聚合校验（core 镜像 / 路由策略 / REST 契约 / overlay→web）" },
       { id: "gate-overlay", label: "check-web-overlay（覆写层与镜像同源）" },
       // 2026-11-07 九维评审 1-2：四条构建路径的配置事实源一致性。
       // 排在 vendor / check-web-overlay 之后，前一步红会把它整步 skipped，

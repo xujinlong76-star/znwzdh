@@ -199,6 +199,27 @@ export function isFailingHealthState(state: SiteHealthState | null | undefined):
 }
 
 /**
+ * 主卡片是否展示健康徽标（2026-11-30 P1 数据卫生）。
+ *
+ * 探针位于受限网络，单点延迟不是站点对用户慢的证据：2026-11-29 实测，
+ * 前端分类 130/160 个已巡检站被标「响应较慢/缓慢」（81%），Next.js
+ * 1303ms、React 1850ms、Vue 1375ms、TypeScript 1201ms、Claude 3512ms
+ * 均中招；ChatGPT 与 SolidJS 因探针 10s 超时被标「近期检测异常」——
+ * 全是探针侧误报，不是站点对用户不可达/慢。
+ *
+ * 响应较慢/缓慢与检测异常只进详情页/速览弹窗（有完整「HTTP code ·
+ * latency · 巡检日期」上下文），不在主卡片外显；主卡片只留硬事实档
+ * （已失效、疑似反爬/停放/软 404/内容过薄）与快速可访问。详情页与
+ * 速览弹窗不受本函数影响；「只看失效」过滤口径也不动。
+ */
+export function showHealthBadgeOnCard(state: SiteHealthState | null | undefined): boolean {
+  if (!state) return false
+  if (state.state === 'anomaly') return false
+  if (state.state === 'accessible' && state.latencyMs != null && state.latencyMs > LATENCY_SLOW_MS) return false
+  return true
+}
+
+/**
  * 徽标悬停 title（§7 写死）：`HTTP <code> · <latency>ms · 巡检于 <YYYY-MM-DD>`；
  * 延迟无值时不写延迟段；无状态码时写 `近期检测异常 · 巡检于 <YYYY-MM-DD>`；
  * 未巡检返回 null（无徽标、无 title）。

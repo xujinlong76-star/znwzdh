@@ -599,7 +599,7 @@ export default function HotView({
 
           <div className="relative z-10 space-y-3">
             {/* 2026-11-21：原此处是「← 返回主页 / 站点榜单」，
-                与页面顶部 Breadcrumbs（首页 > 趋势榜单）重复。按 IA 收敛原则
+                与页面顶部 Breadcrumbs（首页 > 热榜）重复。按 IA 收敛原则
                 只保留一处返回入口——面包屑已完整表达层级，这里是冗余。 */}
 
             <div className="max-w-2xl">

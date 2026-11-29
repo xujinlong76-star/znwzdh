@@ -1932,23 +1932,6 @@ async revokeAllSessions(userId: string): Promise<number> {
 
   /* ------------------------- 任务队列 ------------------------- */
 
-  /** SQLite JobRunner 的独立租约：不经过主库写门禁，长事务期间仍可按时续期。 */
-  async acquireJobRunnerLease(holder: string, ttlMs: number, now = Date.now()): Promise<boolean> {
-    return jobsRepo.acquireJobRunnerLease(this, holder, ttlMs, now);
-  }
-
-  async renewJobRunnerLease(holder: string, now = Date.now()): Promise<number> {
-    return jobsRepo.renewJobRunnerLease(this, holder, now);
-  }
-
-  async releaseJobRunnerLease(holder: string): Promise<void> {
-    jobsRepo.releaseJobRunnerLease(this, holder);
-  }
-
-  async getJobRunnerLease(): Promise<jobsRepo.JobRunnerLease | null> {
-    return jobsRepo.getJobRunnerLease(this);
-  }
-
   async enqueueJob(kind: string, payload: unknown): Promise<string> {
     return jobsRepo.enqueueJob(this, kind, payload);
   }

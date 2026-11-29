@@ -2269,7 +2269,7 @@ async revokeAllSessions(userId: string): Promise<number> {
     identity: string,
     input: { rating: number; title?: string | null; content?: string | null },
     actor?: pluginsRepo.PluginActor,
-  ): Promise<pluginsRepo.PluginReviewRecord> {
+  ): Promise<{ review: pluginsRepo.PluginReviewRecord; created: boolean }> {
     return pluginsRepo.createPluginReview(this, slug, identity, input, actor);
   }
 

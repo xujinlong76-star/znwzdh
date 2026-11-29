@@ -355,7 +355,9 @@ describe("插件市场 API 全链路", () => {
     });
     expect(okRes.statusCode).toBe(201);
     const okBody = okRes.json();
-    expect(okBody.success).toBe(true);
+    // B7：成功信号改走 ok:true（与 B2 口径一致），并显式区分新建 created:true
+    expect(okBody.ok).toBe(true);
+    expect(okBody.created).toBe(true);
     expect(okBody.review.rating).toBe(5);
     expect(okBody.stats.reviewCount).toBe(1);
     expect(okBody.stats.avgRating).toBe(5);

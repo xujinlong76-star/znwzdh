@@ -305,19 +305,21 @@ describe.skipIf(!ctx)("跨方言：PostgreSQL 核心行为与 SQLite 一致", ()
       ctx!.repo.mergeIdentity(source, targetA),
       ctx!.repo.mergeIdentity(source, targetB),
     ]);
-    const fulfilled = outcomes.filter((item): item is PromiseFulfilledResult<Awaited<ReturnType<typeof ctx.repo.mergeIdentity>>> => item.status === "fulfilled");
+    const fulfilled = outcomes.filter((item) => item.status === "fulfilled");
     const rejected = outcomes.filter((item) => item.status === "rejected");
 
     expect(fulfilled).toHaveLength(1);
     expect(rejected).toHaveLength(1);
     expect(String((rejected[0] as PromiseRejectedResult).reason)).toContain("已合并到其他 canonical 身份");
+    const winner = fulfilled[0];
+    if (!winner || winner.status !== "fulfilled") throw new Error("并发身份合并没有唯一成功者");
 
     const alias = await ctx!.repo.raw(
       "SELECT canonical FROM identity_aliases WHERE alias = ? LIMIT 1",
       [source],
     );
     expect(alias).toHaveLength(1);
-    expect(String(alias[0]!.canonical)).toBe(fulfilled[0]!.value.target);
+    expect(String(alias[0]!.canonical)).toBe(winner.value.target);
 
     const mergeRows = await ctx!.repo.raw(
       "SELECT COUNT(*) AS count FROM identity_merges WHERE source = ?",

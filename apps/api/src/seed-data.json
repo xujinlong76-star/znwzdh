@@ -1566,7 +1566,7 @@
       "url": "https://www.jjwxc.net",
       "title": "晋江文学城",
       "description": "女性向网络文学平台，原创言情小说集中",
-      "categorySlug": "web-novels",
+      "categorySlug": "web-novels-reading",
       "tags": [
         "小说",
         "言情"
@@ -1577,7 +1577,7 @@
       "url": "https://fanqie.com",
       "title": "番茄小说",
       "description": "免费网络小说阅读平台，热门连载更新快",
-      "categorySlug": "web-novels",
+      "categorySlug": "web-novels-reading",
       "tags": [
         "小说",
         "免费"
@@ -1588,7 +1588,7 @@
       "url": "https://www.zongheng.com",
       "title": "纵横中文网",
       "description": "网络文学平台，男频玄幻与都市小说多",
-      "categorySlug": "web-novels",
+      "categorySlug": "web-novels-reading",
       "tags": [
         "小说",
         "男频"

@@ -45,6 +45,21 @@ export const MOVED_SITE_ALIASES: Readonly<Record<string, string>> = {
   'remove.bg': 'nav-6f5f8bed5bfb',
 }
 
+/**
+ * 解析层复用：旧 href → 已下线站点的新条目 id，未命中返回 undefined。
+ * 内部做 `fingerprintUrl(href)` 再去尾斜杠后查 `MOVED_SITE_ALIASES`
+ *（根路径指纹带一个 `/`，如 `remove.bg/`，表键统一写无斜杠形态）。
+ * 只返回目标 id，不改写 href；`resolveFavorite` 的渲染回填语义不动。
+ */
+export function resolveMovedSiteId(
+  href: string,
+  aliases: Readonly<Record<string, string>> = MOVED_SITE_ALIASES,
+): string | undefined {
+  const fingerprint = fingerprintUrl(href ?? '').replace(/\/+$/, '')
+  if (!fingerprint) return undefined
+  return aliases[fingerprint]
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

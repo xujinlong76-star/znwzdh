@@ -296,7 +296,9 @@ describe("check-ci-gate 第 7 项：撤防账接线", () => {
     // 2026-11-07 九维评审 1-2：check-web-overlay 新增 gate-config-parity（四条构建路径配置同源）→ 30。
     // 2026-11-09：test-web 新增 web-no-explicit-any（显式 any 棘轮进 CI）→ 31。
     // 2026-11-21：check-web-overlay 新增 gate-hub-id（Batch 1 W2b hubId 校验）→ 32。
-    expect(res.out).toContain("撤防账已接线（9 个作业 / 32 道门禁");
+    // 2026-11-29：379782c 登记收敛——test-web +2（web-no-raw-palette / web-public-asset-size）、
+    // check-web-overlay 删 gate-core-mirrors 补 gate-generated（±0）、docker-smoke +1（docker-runtime）→ 35。
+    expect(res.out).toContain("撤防账已接线（9 个作业 / 35 道门禁");
     expect(source().split("run: node scripts/ci-defused-gates.mjs").length - 1).toBe(9);
   });
 

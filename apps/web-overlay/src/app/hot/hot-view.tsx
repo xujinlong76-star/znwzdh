@@ -1,9 +1,13 @@
 'use client'
 
 /**
- * 榜单页客户端岛：热度榜 / 新品榜。
- * 热度分来自中枢 recompute_rank 任务（Phase 3 落地；
- * 未重算时按 visit_count 兜底，不会空白）。
+ * 榜单页客户端岛：全网热榜 / 新品榜 / 插件排行。
+ *
+ * 2026-11-29 真实热榜轮：trending 页签的数据源从站内站点排行
+ * （/api/rank/trending）切为全网平台热榜（/api/hotlist，五源各 50 条）。
+ * 行实体由 HubSite 变为 HubHotlistItem，渲染走 ./hotlist-section
+ * （复用 /brief 的 SourceColumn/HotRow 模式）；热词行不做 reportClick
+ * 上报（热词是外站内容、点开即离站，无站内点击可统计）。
  *
  * 首屏数据由服务端 page 下发（站点卡片的 `/site/{id}` 内链必须进 SSR
  * HTML）；本岛只负责降级提示与重试。首帧已有数据时跳过挂载期请求，
@@ -19,19 +23,18 @@ import { useEffect, useState, useMemo } from 'react'
 import { safeHref } from '@/lib/safe-url'
 import Link from 'next/link'
 import { FavoriteButton } from '@/components/favorite-button'
-import { fetchNewSites, fetchTrendingMeta, fetchPlugins, reportClick, type HubSite, type HubPluginItem } from '@/lib/navhub-api'
+import { fetchNewSites, fetchHotlist, fetchPlugins, reportClick, type HubSite, type HubPluginItem } from '@/lib/navhub-api'
+import type { HubHotlist } from '@/lib/server/brief'
 import { rankingMetric, type PluginRankGroups } from '@/lib/plugins/marketplace-rankings'
+import { startHotlistPoller } from '@/lib/hot-polling'
+import HotlistSection from './hotlist-section'
+import { filterHotlist, formatHotlistClock, hotlistTotalCount, isHotlistStale } from '@/lib/hotlist-view'
+import { formatFreshness } from '@/lib/relative-time'
 import {
-  RANK_DOMAINS,
   curatedBadge,
-  filterByDomain,
-  parseDomain,
   resolveHeatMode,
-  sortCurated,
-  type RankDomain,
 } from '@/lib/rank-mode'
 import { filterAllRankGroups, shouldMergeInstallRanks } from '@/lib/plugins/rank-eligibility'
-import { freshnessClass, freshnessLabel, freshnessLevel } from '@/lib/rank-freshness'
 import { filterDisplayTags, normalizeTag } from '@/lib/tag-hygiene'
 import {
   PLUGIN_KIND_CLASS,
@@ -39,13 +42,12 @@ import {
   inferPluginKind,
   pluginHighlight,
 } from '@/lib/plugins/plugin-kind'
-import { formatAbsoluteTime } from '@/lib/format-relative-time'
 import { useLocalSearchRecorder } from '@/lib/local-search-record'
 import { getIdentity } from '@/lib/identity'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
-import { Flame, Sparkles, Trophy, ExternalLink, Search, X, Video, ArrowRight, Clock, TrendingUp, Star, Puzzle } from 'lucide-react'
+import { Flame, Sparkles, Trophy, ExternalLink, Search, X, Video, ArrowRight, TrendingUp, Star, Puzzle } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
 import { DensityToggle } from '@/components/density-toggle'
 import { SiteFavicon } from '@/components/site-favicon'
@@ -57,19 +59,22 @@ import { normalizeSearchQuery } from '@/lib/search-page'
 export default function HotView({
   initialTrending = [],
   initialFresh = [],
-  recomputedAt: initialRecomputedAt = null,
+  initialHotlist = null,
   degraded = false,
   initialPluginRankings = { trending: [], popular: [], rating: [], fresh: [] },
   pluginDegraded = false,
   initialTab = 'trending',
   initialFilterQuery = '',
-  initialDomain = 'all',
   categoryNames = [],
 }: {
+  /**
+   * 站内排行（/api/rank/trending）：2026-11-29 起不再渲染成榜单，
+   * 只供冷/热双态判定（新品卡片的徽标口径）与 degraded 判定。
+   */
   initialTrending?: HubSite[]
   initialFresh?: HubSite[]
-  /** 上次热度重算时刻（epoch 毫秒）；null = 尚无重算记录，不显示、不编造 */
-  recomputedAt?: number | null
+  /** 全网热榜（/api/hotlist）：trending 页签的数据源；null = 中枢不可达（失败，不是空） */
+  initialHotlist?: HubHotlist | null
   degraded?: boolean
   /** 插件排行四组（P2-10）：与市场首页同口径（trending/popular/rating/fresh） */
   initialPluginRankings?: PluginRankGroups
@@ -79,8 +84,6 @@ export default function HotView({
   initialTab?: 'trending' | 'new' | 'plugins'
   /** U-239：服务端从 ?fq= 读回的首帧筛选词，消掉深链先全量再过滤 */
   initialFilterQuery?: string
-  /** 2026-11-21：服务端从 ?domain= 读回的首帧领域，消掉深链先全部再切换 */
-  initialDomain?: string
   /**
    * 全站分类名（一级 + 二级），用于卡片标签清洗。
    *
@@ -91,10 +94,9 @@ export default function HotView({
   categoryNames?: readonly string[]
 }) {
   const externalRel = externalLinkRelAttr(useSiteViewModel()?.externalLinkRel)
-  const [trending, setTrending] = useState<HubSite[]>(initialTrending)
+  const [hotlist, setHotlist] = useState<HubHotlist | null>(initialHotlist)
   const [fresh, setFresh] = useState<HubSite[]>(initialFresh)
   const [pluginRankings, setPluginRankings] = useState<PluginRankGroups>(initialPluginRankings)
-  const [recomputedAt, setRecomputedAt] = useState<number | null>(initialRecomputedAt ?? null)
   const [loading, setLoading] = useState(false)
   /**
    * 中枢不可用时，「暂无热度数据」和「中枢挂了」看起来一模一样。
@@ -107,23 +109,12 @@ export default function HotView({
   const [reloadToken, setReloadToken] = useState(0)
   /**
    * 榜单页签写进 URL（?tab=new / ?tab=plugins）：点开站点再返回、刷新、分享链接都能停在同一榜。
-   * 原来 defaultValue 只存在 Radix 内部，返回即回到「访问量榜」。
+   * 原来 defaultValue 只存在 Radix 内部，返回即回到「全网热榜」。
    * U-240：首帧页签由服务端 page.tsx 从 ?tab= 读回作初值（initialTab），
    * 挂载 effect 只负责 popstate 同步，不再晚一拍改 tab。
    */
   const [tab, setTab] = useState<'trending' | 'new' | 'plugins'>(initialTab)
   const [filterQuery, setFilterQuery] = useState(initialFilterQuery)
-  /**
-   * 领域分榜（2026-11-21）。
-   *
-   * 解决的问题是"文不对题"：标题写"技术风向标"，列表里却混着 KPL、
-   * 蓝领招聘、政务通报这种泛生活站——因为冷启动时排序退化成数据库
-   * 插入顺序，什么站先入库就排前面。领域胶囊让想看技术内容的开发者
-   * 一键隔离掉不相关类目。
-   *
-   * 状态同步到 URL ?domain=，刷新/分享能停在同一个视图（与 ?tab= 同口径）。
-   */
-  const [domain, setDomain] = useState<RankDomain>(() => parseDomain(initialDomain))
   /** U-239：fq 读回完成前不写回 URL，免得把进页的 ?fq= 冲掉（照抄 /drama 的 filterReady 守门）。 */
   const [fqReady, setFqReady] = useState(false)
 
@@ -161,25 +152,25 @@ export default function HotView({
       filterDisplayTags(site.tags, categoryIndex, { maxTags: 2 })
   }, [categoryIndex])
 
-  const heatMode = useMemo(() => resolveHeatMode(trending), [trending])
+  /**
+   * 冷/热双态（2026-11-21）：只供新品卡片的徽标口径（冷启动不展示
+   * "1 次热度"这种极小值，改展示开源/编辑推荐等领域元数据）。
+   * 判定输入仍是站内排行 initialTrending（不随榜单切换重算；
+   * 全网热榜没有 visit_count，不参与判定）。
+   */
+  const heatMode = useMemo(() => resolveHeatMode(initialTrending), [initialTrending])
 
-  /** 先按领域过滤，冷启动态再套精选排序 */
-  const domainTrending = useMemo(() => {
-    const scoped = filterByDomain(trending, domain)
-    return heatMode === 'cold' ? sortCurated(scoped) : scoped
-  }, [trending, domain, heatMode])
-
-  const filteredTrending = useMemo(() => {
-    if (!filterQuery.trim()) return domainTrending
-    const q = filterQuery.trim().toLowerCase()
-    return domainTrending.filter((s) => {
-      const titleMatch = s.title.toLowerCase().includes(q)
-      const descMatch = (s.description ?? '').toLowerCase().includes(q)
-      const urlMatch = (s.url ?? '').toLowerCase().includes(q)
-      const tagMatch = (s.tags ?? []).some((t) => t.toLowerCase().includes(q))
-      return titleMatch || descMatch || urlMatch || tagMatch
-    })
-  }, [trending, filterQuery])
+  /** 全网热榜整榜条目数（五源各 50 条时为 250）；筛选后的条目数另计 */
+  const hotlistTotal = hotlistTotalCount(hotlist)
+  const filteredHotlist = useMemo(
+    () => (hotlist ? filterHotlist(hotlist, filterQuery) : null),
+    [hotlist, filterQuery],
+  )
+  const filteredHotlistTotal = hotlistTotalCount(filteredHotlist)
+  /** 页眉更新时间戳（W6）：显式展示 generatedAt（真实抓取时刻）与相对时间；
+      generatedAt 为 null 时两者都为 null，不编造时间。 */
+  const hotlistGeneratedClock = formatHotlistClock(hotlist?.generatedAt ?? null)
+  const hotlistGeneratedFresh = hotlist?.generatedAt != null ? formatFreshness(hotlist.generatedAt) : null
 
   const filteredFresh = useMemo(() => {
     if (!filterQuery.trim()) return fresh
@@ -238,7 +229,7 @@ export default function HotView({
   // 本机榜单筛选的查询也要进搜索历史（计数取当前 tab 的匹配数）
   useLocalSearchRecorder(
     filterQuery,
-    tab === 'trending' ? filteredTrending.length : tab === 'new' ? filteredFresh.length : filteredPluginTotal,
+    tab === 'trending' ? filteredHotlistTotal : tab === 'new' ? filteredFresh.length : filteredPluginTotal,
   )
   useEffect(() => {
     // U-239：挂载读回 ?tab= 与 ?fq=；同一个 popstate 同步两者，后退时
@@ -281,22 +272,6 @@ export default function HotView({
     window.history.replaceState(window.history.state, '', next)
   }
 
-  /**
-   * 切换领域并写回 URL ?domain=（2026-11-21）。
-   *
-   * 与 changeTab 同口径：replaceState 不产生历史记录、保留其它参数、
-   * 'all' 时 delete 掉参数不留残留。
-   */
-  const changeDomain = (next: RankDomain) => {
-    setDomain(next)
-    const params = new URLSearchParams(window.location.search)
-    if (next === 'all') params.delete('domain')
-    else params.set('domain', next)
-    const qs = params.toString()
-    const target = window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash
-    window.history.replaceState(window.history.state, '', target)
-  }
-
   const reload = () => setReloadToken((n) => n + 1)
 
   useEffect(() => {
@@ -310,7 +285,8 @@ export default function HotView({
     }
     // 失败标记：degrade() 把失败吞成空兜底，.then 收到空数组时分不清
     // 「真取回 0 条」还是「失败兜底」；每路独立回调记一笔才分得清。
-    const failed = { trending: false, fresh: false, pt: false, pp: false, pr: false, pf: false }
+    // 全网热榜一路的兜底是 null（不是空数组），同样靠标记区分。
+    const failed = { hotlist: false, fresh: false, pt: false, pp: false, pr: false, pf: false }
     const markFailed =
       (key: keyof typeof failed) =>
       (error: unknown): void => {
@@ -318,21 +294,19 @@ export default function HotView({
         onDegraded(error)
       }
     void Promise.all([
-      fetchTrendingMeta(30, markFailed('trending')),
+      fetchHotlist(markFailed('hotlist')),
       fetchNewSites(30, markFailed('fresh')),
       // 插件排行四组：与服务端 loadHot 同口径（sort + limit=5），失败降级为空数组
       fetchPlugins({ sort: 'trending', limit: 5 }, markFailed('pt')),
       fetchPlugins({ sort: 'popular', limit: 5 }, markFailed('pp')),
       fetchPlugins({ sort: 'rating', limit: 5 }, markFailed('pr')),
       fetchPlugins({ sort: 'new', limit: 5 }, markFailed('pf')),
-    ]).then(([t, f, pt, pp, pr, pf]) => {
+    ]).then(([hl, f, pt, pp, pr, pf]) => {
       if (cancelled) return
       // 失败一路不覆盖旧榜（只亮 notice）；成功一路正常覆盖，哪怕取回 0 条
       // ——真空与故障空靠失败标记区分，不靠「空不空」猜。
-      if (!failed.trending) {
-        setTrending(t.sites)
-        if (t.recomputedAt != null) setRecomputedAt(t.recomputedAt)
-      }
+      // 热榜整体换榜：generatedAt 随榜一起换，无单独的时间戳写回。
+      if (!failed.hotlist && hl !== null) setHotlist(hl)
       if (!failed.fresh) setFresh(f)
       setPluginRankings((prev) => ({
         trending: failed.pt ? prev.trending : pt.items,
@@ -346,6 +320,24 @@ export default function HotView({
       cancelled = true
     }
   }, [reloadToken])
+
+  /**
+   * 全网热榜 30 秒客户端轮询（2026-11-29，复用 polling 分支方案 C 骨架，
+   * 取数一路从 fetchTrendingMeta 换成 fetchHotlist）。
+   * 可见才轮询、成功才换榜（generatedAt 随榜一起换）、失败静默旧榜不动、
+   * 在途不叠加；调度逻辑在 lib/hot-polling.ts（可单测），这里只接
+   * 真实浏览器 API。服务端 revalidate=300 不动。
+   */
+  useEffect(() => {
+    const stop = startHotlistPoller({
+      fetchHotlist,
+      onUpdate: (next) => setHotlist(next),
+      isVisible: () => document.visibilityState === 'visible',
+      addVisibilityListener: (fn) => document.addEventListener('visibilitychange', fn),
+      removeVisibilityListener: (fn) => document.removeEventListener('visibilitychange', fn),
+    })
+    return stop
+  }, [])
 
   /**
    * 榜单页点击上报：卡片标题内链、直达按钮两处共用同一口径，
@@ -613,68 +605,33 @@ export default function HotView({
                 <div className="p-2 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 shadow-xs">
                   <Trophy className="w-5 h-5 sm:w-6 sm:h-6" />
                 </div>
-                <span>{heatMode === 'live' ? '全站技术风向标与热度榜' : '全站精选风向标与趋势榜'}</span>
+                <span>全网热榜</span>
               </h1>
-              {/* 2026-11-21 双态标题：冷启动时诚实改写定位，不假装有热度 */}
+              {/* 2026-11-29 真实热榜轮：trending 页签已切为全网平台热榜，
+                  不再是站内排行——标题与副文案去掉「编辑部精选」类口径，
+                  如实说明来源、更新频率与并列展示口径。 */}
               <p className="text-xs sm:text-sm text-muted-foreground mt-1.5 leading-relaxed">
-                {heatMode === 'live'
-                  ? '按站点真实访问量与趋势分排序，附趋势变化与热度值。'
-                  : '编辑部按开源属性、收录质量与近期新增精选排序；真实热度仍在积累，达到门槛后自动切换为实时热榜。'}
-                另附插件市场四组排行（飙升 / 安装 / 口碑 / 新作），点开即进插件市场。
+                每小时从微博、百度、头条、抖音、B站汇总一次；只列标题与链接，点任意条目直达原平台。各源热度口径不同，只并列展示、不混算总榜。
+                另附站内新品榜与插件市场四组排行（飙升 / 安装 / 口碑 / 新作），点开即进插件市场。
               </p>
             </div>
 
             <div className="mt-5 pt-4 border-t border-border/50 flex flex-wrap items-center gap-2">
-              {/* 2026-11-21 领域分榜胶囊：让想看技术风向标的开发者一键隔离泛生活类目 */}
-              <div
-                role="group"
-                aria-label="领域筛选"
-                /* 2026-11-21 移动端：5 个胶囊在 360px 下换行会挤压状态徽标，
-                   改为横滚 + 两端 mask-image 渐变提示「还有更多」。
-                   sm 起恢复换行（空间够，换行比滚动更省一次操作）。 */
-                className="no-scrollbar flex w-full snap-x items-center gap-1.5 overflow-x-auto pb-1 max-sm:[mask-image:linear-gradient(to_right,transparent_0,black_12px,black_calc(100%-12px),transparent_100%)] sm:flex-wrap sm:overflow-visible sm:[mask-image:none]"
-              >
-                {RANK_DOMAINS.map((d) => (
-                  <button
-                    key={d.id}
-                    type="button"
-                    onClick={() => changeDomain(d.id)}
-                    aria-pressed={domain === d.id}
-                    className={
-                      domain === d.id
-                        ? 'inline-flex items-center rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-                        : 'inline-flex items-center rounded-full border border-border/60 bg-background/60 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-                    }
-                  >
-                    {d.label}
-                  </button>
-                ))}
-              </div>
-              {/* 2026-11-21 冷启动/实时 双态徽标：诚实告知当前榜单性质 */}
-              <span
-                className={
-                  heatMode === 'live'
-                    ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-emerald-500/25 bg-emerald-500/[0.06] text-xs font-medium text-emerald-700 dark:text-emerald-400'
-                    : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border/60 bg-background/60 text-xs font-medium text-muted-foreground'
-                }
-              >
-                <Flame className="w-3 h-3" />
-                {heatMode === 'live' ? '实时热度排序' : '编辑部精选排序 · 真实热度积累中'}
-              </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-amber-500/25 bg-amber-500/5 text-xs text-amber-700 dark:text-amber-400">
                 <Flame className="w-3 h-3" />
-                热度榜 {loading ? '—' : trending.length} 条
+                全网热榜 {loading ? '—' : hotlistTotal} 条
               </span>
-              {/* 2026-11-21 时效分级：旧实现无差别中性灰，导致"今日热榜"配"4 天前重算"
-                  毫无警示。现按 <6h / 6-24h / >24h 三档分级，超 24h 用琥珀色明示已过期。 */}
-              {tab === 'trending' && recomputedAt != null && (
+              {/* 页眉更新时间戳：带真实更新时间（HH:mm + 相对时间），
+                  不写「刚刚更新」糊弄；generatedAt 为 null（从未成功抓取过）
+                  时不显示、不编造，下方 trending 页签出诚实空态。 */}
+              {hotlist?.generatedAt != null && hotlistGeneratedClock !== null && (
                 <span
-                  title={`热度重算于 ${formatAbsoluteTime(recomputedAt)}`}
-                  className={freshnessClass(freshnessLevel(recomputedAt))}
-                  role={freshnessLevel(recomputedAt) === 'stale' ? 'status' : undefined}
+                  title={`全网热榜上次成功抓取于 ${hotlistGeneratedClock}`}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border/60 bg-background/60 text-xs text-muted-foreground"
                 >
-                  <Clock className="w-3 h-3" />
-                  {freshnessLabel(freshnessLevel(recomputedAt), recomputedAt)}
+                  <Flame className="w-3 h-3" />
+                  更新于 {hotlistGeneratedClock}
+                  {hotlistGeneratedFresh ? ` · ${hotlistGeneratedFresh === '刚刚' ? '刚刚' : `${hotlistGeneratedFresh}更新`}` : ''}
                 </span>
               )}
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-emerald-500/25 bg-emerald-500/5 text-xs text-emerald-700 dark:text-emerald-400">
@@ -687,14 +644,22 @@ export default function HotView({
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border/60 bg-background/60 text-xs text-muted-foreground">
                 <TrendingUp className="w-3 h-3" />
-                {/* 2026-11-21：原为"访问量统计中，排序暂为默认顺序"——
-                    与新加的"编辑部精选排序"徽标重复，且"默认顺序"已不准确
-                    （冷启动态现在走精选权重排序）。改为按态说明。 */}
-                {heatMode === 'live' ? '按真实访问量与趋势分排序' : '按精选权重排序'}
+                各源只并列展示、不混算总榜
               </span>
             </div>
           </div>
         </div>
+
+        {/* W6 空态兜底：整榜龄超 60 分钟，明确提示「数据可能不是最新」，
+            并给出最近一次成功抓取时间；只在 trending 页签显示。 */}
+        {tab === 'trending' && hotlist?.generatedAt != null && isHotlistStale(hotlist.generatedAt) && (
+          <div
+            role="status"
+            className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs leading-relaxed text-amber-800 dark:text-amber-300"
+          >
+            数据可能不是最新：最近一次成功抓取是{hotlistGeneratedFresh}（{hotlistGeneratedClock}），此后暂无更新，请以各源官方榜单为准。
+          </div>
+        )}
 
         {/* 2026-11-21 首屏瘦身：原此处有一个"全站搜索大框"，与下方"榜单内筛选框"
             在 200px 内上下堆叠，形成双搜索框冲突。全站检索已由顶部全局导航与
@@ -704,7 +669,7 @@ export default function HotView({
         {notice && <HubDegradedNotice notice={notice} onRetry={reload} />}
 
         {/* 榜单内即时筛选器 */}
-        {!loading && (trending.length > 0 || fresh.length > 0 || pluginTotal > 0) && (
+        {!loading && (hotlistTotal > 0 || fresh.length > 0 || pluginTotal > 0) && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-muted/30 border border-border/60 rounded-xl p-2.5">
             <div className="relative flex-1">
               <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -719,11 +684,13 @@ export default function HotView({
                 value={filterQuery}
                 onChange={(e) => setFilterQuery(e.target.value)}
                 placeholder={
-                  tab === 'plugins'
-                    ? '在插件排行中极速筛选插件（名称、简介、标签）...'
-                    : '筛选当前榜单（名称、标签、域名）...'
+                  tab === 'trending'
+                    ? '在全网热榜中筛选热词（标题、平台）...'
+                    : tab === 'plugins'
+                      ? '在插件排行中极速筛选插件（名称、简介、标签）...'
+                      : '筛选当前榜单（名称、标签、域名）...'
                 }
-                aria-label={tab === 'plugins' ? '在插件排行中筛选插件' : '在当前榜单中筛选站点'}
+                aria-label={tab === 'trending' ? '在全网热榜中筛选热词' : tab === 'plugins' ? '在插件排行中筛选插件' : '在当前榜单中筛选站点'}
                 className="w-full min-h-11 text-xs bg-background/80 border border-border/60 focus:border-primary/50 focus:ring-1 focus:ring-primary/20 rounded-lg pl-8 pr-8 py-1.5 outline-none transition-colors"
               />
               {/* 清空筛选 ×：18px 的 × 视觉不变，::after 把点击区无形扩到 46px
@@ -757,7 +724,7 @@ export default function HotView({
             <span aria-hidden className="shrink-0 text-border">·</span>
             <div className="shrink-0 pl-3 text-[11px] text-muted-foreground">
               {tab === 'trending' ? (
-                <>显示 <span className="font-mono font-semibold text-foreground">{filteredTrending.length}</span> / {trending.length} 个站点</>
+                <>显示 <span className="font-mono font-semibold text-foreground">{filteredHotlistTotal}</span> / {hotlistTotal} 条热词</>
               ) : tab === 'new' ? (
                 <>显示 <span className="font-mono font-semibold text-foreground">{filteredFresh.length}</span> / {fresh.length} 个站点</>
               ) : (
@@ -804,7 +771,7 @@ export default function HotView({
               <TabsList className="h-[3.25rem] p-1 rounded-xl bg-muted/40 border border-border/50">
                 <TabsTrigger value="trending" className="min-h-11 text-xs sm:text-sm gap-1.5 rounded-lg">
                   <Flame className="w-3.5 h-3.5 text-amber-500" />
-                  <span>访问量榜</span>
+                  <span>全网热榜</span>
                 </TabsTrigger>
                 <TabsTrigger value="new" className="min-h-11 text-xs sm:text-sm gap-1.5 rounded-lg">
                   <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
@@ -820,38 +787,36 @@ export default function HotView({
               </div>
             </div>
             <TabsContent value="trending" className="pt-2">
-              {trending.length === 0 ? (
+              {/* 2026-11-29 真实热榜轮：trending 页签渲染全网平台热榜
+                  （./hotlist-section），不再是站内站点卡片。
+                  hotlist 为 null = 中枢不可达（失败），走降级提示 + 重试，
+                  不渲染空态冒充内容；全源皆空时由 HotlistSection 出诚实空态。 */}
+              {hotlist === null ? (
                 <EmptyState
                   icon={Flame}
                   iconTone="warning"
-                  title={notice ? '本次未能取回榜单数据' : '暂无访问量数据'}
-                  description="访问量统计尚未积累，当前不生成排名；可先浏览全部站点，或稍后再来看看。"
-                  action={
-                    <Button asChild size="sm" variant="outline" className="text-xs min-h-11">
-                      <Link href="/">去主页浏览全部站点</Link>
-                    </Button>
-                  }
-                />
-              ) : filteredTrending.length === 0 ? (
-                <EmptyState
-                  icon={Search}
-                  iconTone="muted"
-                  title="未找到匹配的榜单站点"
-                  description={`未搜索到包含 “${filterQuery}” 的热门站点`}
+                  title={notice ? '本次未能取回全网热榜' : '全网热榜暂时不可用'}
+                  description="热榜服务未启动或网络不可达，全网热榜暂时取不到；最新入库榜与插件排行不受影响，也可以先去那里看看。"
                   action={
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
                       className="text-xs min-h-11"
-                      onClick={() => setFilterQuery('')}
+                      onClick={reload}
                     >
-                      清空筛选条件
+                      重试
                     </Button>
                   }
                 />
-              ) : (
-                renderList(filteredTrending)
+              ) : filteredHotlist === null ? null : (
+                <HotlistSection
+                  hotlist={hotlist}
+                  filteredHotlist={filteredHotlist}
+                  filterQuery={filterQuery}
+                  onClearFilter={() => setFilterQuery('')}
+                  onGoNewTab={() => changeTab('new')}
+                />
               )}
             </TabsContent>
             <TabsContent value="new" className="pt-2">
@@ -938,7 +903,7 @@ export default function HotView({
         )}
 
         {/* 2026-11-21：站点榜底部轻量导流条（替代原先 forceMount 铺满的插件四榜）。
-            只在站点榜（trending/new）显示；已在插件 tab 时不再重复导流。 */}
+            只在全网热榜/新品榜（trending/new）显示；已在插件 tab 时不再重复导流。 */}
         {tab !== 'plugins' && pluginTotal > 0 && (
           <Link
             href="/hot?tab=plugins"

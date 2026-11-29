@@ -92,10 +92,18 @@ describe("U-239：挂载读回 + popstate 同步 fq", () => {
 
 describe("U-239：清空路径零改动，清空后无 fq 残留", () => {
   const src = overlaySource("src/app/hot/hot-view.tsx");
+  const sectionSrc = overlaySource("src/app/hot/hotlist-section.tsx");
 
   it("输入框 × + 三处空态「清空筛选条件」都只 setFilterQuery('')", () => {
-    expect(src.match(/清空筛选条件/g)).toHaveLength(3);
+    // 2026-11-29 真实热榜轮：trending 页签的筛空态搬进 hotlist-section.tsx，
+    // 「清空筛选条件」三处仍在——hot-view 两处（新品 / 插件）+ section 一处（热词），
+    // setFilterQuery('') 四处仍在 hot-view（输入框 ×、传给 section 的
+    // onClearFilter、新品空态、插件空态），section 里只调 onClearFilter。
+    expect(src.match(/清空筛选条件/g)).toHaveLength(2);
+    expect(sectionSrc.match(/清空筛选条件/g)).toHaveLength(1);
     expect(src.match(/setFilterQuery\(''\)/g)).toHaveLength(4);
+    expect(sectionSrc).toContain("onClick={onClearFilter}");
+    expect(sectionSrc).not.toContain("setFilterQuery");
     // 全文件仅一处 delete('fq')，且在写回 effect 里——清空按钮处没有直接操作 URL，
     // 四处 setFilterQuery('') 均不在 delete('fq') 附近，清空只靠写回 effect 自动删参。
     const clearSites = [...src.matchAll(/setFilterQuery\(''\)/g)].map((m) => m.index ?? 0);

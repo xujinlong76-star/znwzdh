@@ -53,11 +53,11 @@ describe("/hot：榜单取不回来时要说出来", () => {
 
   it("把降级原因接回页面（两个榜单都要挂回调）", () => {
     expect(hot).toContain("describeDegrade(error, '榜单数据')");
-    // 91 轮（082984e7）起客户端重试改走 fetchTrendingMeta：重取时要同步更新
-    // 「上次热度重算时间」。U-197 起两路改走逐路失败标记回调 markFailed，
-    // 其内部仍调用 onDegraded（降级意图不变），只是多记一笔失败标记，
-    // 失败一路才不覆盖旧榜；断言跟随接线改回调名，意图保留。
-    expect(hot).toContain("fetchTrendingMeta(30, markFailed('trending'))");
+    // 2026-11-29 真实热榜轮起客户端重试的 trending 腿改走 fetchHotlist：
+    // 重取整榜（含 generatedAt 一起换）。U-197 起两路改走逐路失败标记回调
+    // markFailed，其内部仍调用 onDegraded（降级意图不变），只是多记一笔
+    // 失败标记，失败一路才不覆盖旧榜；断言跟随接线改回调名，意图保留。
+    expect(hot).toContain("fetchHotlist(markFailed('hotlist'))");
     expect(hot).toContain("fetchNewSites(30, markFailed('fresh'))");
     // markFailed 内部必须仍调 onDegraded：只改回调名不丢降级提示
     expect(hot).toContain("onDegraded(error)");
@@ -70,7 +70,7 @@ describe("/hot：榜单取不回来时要说出来", () => {
   });
 
   it("空状态区分「取不回来」与「暂无数据」", () => {
-    expect(hot).toContain("notice ? '本次未能取回榜单数据' : '暂无访问量数据'");
+    expect(hot).toContain("notice ? '本次未能取回全网热榜' : '全网热榜暂时不可用'");
     expect(hot).toContain("notice ? '本次未能取回新入库数据' : '暂无新入库数据'");
   });
 });

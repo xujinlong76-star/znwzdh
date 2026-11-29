@@ -18,6 +18,7 @@ import { getIdentity } from './identity'
 import { enqueueClickReport, readClickOutbox, removeClickReports, type ClickOutboxEntry } from './offline-recent'
 import { readLocalUserSettings } from './user-settings'
 import type { HubWatchEntry, WatchCadence } from './watchlist'
+import type { HubHotlist } from './server/brief'
 import type { PluginDiffResult, PluginManifest, PluginKind } from './plugins/plugin-manifest'
 // 响应形状来自中枢契约的生成物（scripts/generate-rest-contract-types.mjs）：
 // 手抄一份接口曾经是最大的漂移面——中枢改了字段，前端照旧编译通过、运行时 undefined。
@@ -870,6 +871,18 @@ export async function fetchNewSites(limit = 20, onDegraded?: DegradedHandler): P
     },
     onDegraded,
   )
+}
+
+/**
+ * 全网热榜（GET /api/hotlist，/hot trending 页签的客户端取数）。
+ *
+ * 返回 null = 中枢不可达（失败），与「取回但全空」区分开：null 时调用方
+ * 亮降级提示并保留旧榜；取回的 HubHotlist 即使全源 0 条也是事实，照常换榜。
+ * 类型复用服务端 lib/server/brief.ts 的 HubHotlist（type-only 导入，
+ * 编译期擦除，不把服务端 hub 取数拖进浏览器包）。
+ */
+export async function fetchHotlist(onDegraded?: DegradedHandler): Promise<HubHotlist | null> {
+  return degrade(null, () => getJson<HubHotlist>('/api/hotlist'), onDegraded)
 }
 
 /** 双曲平替推理的单条命中 */

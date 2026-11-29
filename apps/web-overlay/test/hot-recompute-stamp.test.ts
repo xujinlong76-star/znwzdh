@@ -3,13 +3,19 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /**
- * /hot 热度榜「真实重算时间」戳（口径 B：读 recompute_rank 事件流）。
+ * /hot 全网热榜「真实更新时间」戳（2026-11-29 真实热榜轮）。
+ *
+ * 旧口径已退役：trending 页签的数据源从站内排行（/api/rank/trending）
+ * 切为全网平台热榜（/api/hotlist），站内排行重算时刻 recomputedAt
+ * 不再取、不再透传、不再显示——热榜的时间戳改为中枢抓取时刻
+ * generatedAt（每源另有 fetchedAt 副行）。
  *
  * 锁住四件事：
- * 1. 服务端 page.tsx 把 trending 响应的 recomputedAt 透传给 HotView；
- * 2. HotView 只在热度 tab 显示「热度分 X 分钟前重算」，新品 tab 不显示；
- * 3. recomputedAt 为 null（尚无重算记录）时不显示、不编造时间；
- * 4. 客户端重试刷新走 fetchTrendingMeta，时间戳随之更新。
+ * 1. 服务端 page.tsx 取 loadHotlist 并把整榜透传给 HotView；
+ * 2. HotView 页眉显示「更新于 HH:mm · X 分钟前更新」（带真实更新时间，
+ *    不写「刚刚更新」糊弄）；generatedAt 为 null 时不显示、不编造；
+ * 3. 龄超 60 分钟显示「数据可能不是最新」提示条；
+ * 4. 客户端重试与 30 秒轮询走 fetchHotlist，整榜一起换（含 generatedAt）。
  *
  * 诚实边界（与 hot-report-click.test.ts 同口径）：本仓库 vitest 是 node
  * 环境，无 jsdom / @testing-library/react，直接 import .tsx 渲染点按
@@ -22,50 +28,49 @@ const HOT_PAGE = join(import.meta.dirname, '..', 'src', 'app', 'hot', 'page.tsx'
 const view = readFileSync(HOT_VIEW, 'utf8')
 const page = readFileSync(HOT_PAGE, 'utf8')
 
-describe('/hot 热度重算时间戳接线', () => {
-  it('page.tsx：loadHot 取 trending 响应的 recomputedAt 并透传给 HotView', () => {
-    expect(page).toContain("hubGet<{ hits: RankHit[]; recomputedAt?: number | null }>('/api/rank/trending?limit=30', 60)")
-    expect(page).toContain('recomputedAt: trendingRes?.recomputedAt ?? null')
-    // P2-10 起 HotView 多了插件排行两个 prop，JSX 随之换行；U-239+U-240
-    // 又加 initialTab / initialFilterQuery 两个首帧初值 prop；透传本身不变
-    expect(page).toContain(
-      `<HotView
-          initialTrending={trending}
-          initialFresh={fresh}
-          recomputedAt={recomputedAt}
-          degraded={degraded}
-          initialPluginRankings={pluginRankings}
-          pluginDegraded={pluginDegraded}
-          initialTab={initialTab}
-          initialFilterQuery={initialFilterQuery}
-          initialDomain={initialDomain}
-          categoryNames={categoryNames}
-        />`,
-    )
+/** 去掉注释再断言文案：历史说明注释里可以提旧口径，渲染文案里不行。 */
+function stripComments(src: string): string {
+  return src
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:'"\\])\/\/.*$/gm, '$1')
+}
+
+describe('/hot 全网热榜更新时间戳接线', () => {
+  it('page.tsx：loadHot 取 loadHotlist 并透传给 HotView，revalidate 对齐 300', () => {
+    expect(page).toContain('loadHotlist()')
+    expect(page).toContain('initialHotlist={hotlist}')
+    expect(page).toMatch(/export const revalidate = 300/)
   })
 
-  it('HotView 声明 recomputedAt 可选 prop，null = 尚无重算记录', () => {
-    expect(view).toContain('recomputedAt: initialRecomputedAt = null')
-    expect(view).toContain('/** 上次热度重算时刻（epoch 毫秒）；null = 尚无重算记录，不显示、不编造 */')
-    expect(view).toContain('recomputedAt?: number | null')
+  it('HotView 声明 initialHotlist 可选 prop，null = 中枢不可达（失败，不是空）', () => {
+    expect(view).toContain('initialHotlist?: HubHotlist | null')
+    expect(view).toContain('const [hotlist, setHotlist] = useState<HubHotlist | null>(initialHotlist)')
   })
 
-  it('时间戳只在热度 tab 显示：条件同时要求 tab 与非 null', () => {
-    expect(view).toContain("tab === 'trending' && recomputedAt != null")
-    // 2026-11-21 时效分级：<6h/6-24h/>24h 三档，超 24h 用琥珀色明示已过期，
-    // 文案由 freshnessLabel 统一生成（不再是固定「热度分X重算」）
-    expect(view).toContain('freshnessClass(freshnessLevel(recomputedAt))')
-    expect(view).toContain('freshnessLabel(freshnessLevel(recomputedAt), recomputedAt)')
-    // 新品 tab 的内容区（TabsContent value="new"）之后不应再出现时间戳文案
-    const newTabIdx = view.indexOf('<TabsContent value="new"')
-    expect(newTabIdx).toBeGreaterThan(-1)
-    expect(view.slice(newTabIdx)).not.toContain('重算')
+  it('时间戳只在热榜语境显示：页眉「更新于 HH:mm · X 分钟前更新」，generatedAt 为 null 时不显示', () => {
+    expect(view).toContain('更新于 {hotlistGeneratedClock}')
+    expect(view).toContain("hotlist?.generatedAt != null && hotlistGeneratedClock !== null")
+    expect(view).toContain('formatFreshness(hotlist.generatedAt)')
+    // 不写「刚刚更新」糊弄：相对时间只作补充，真实 HH:mm 必须在场
+    expect(stripComments(view)).not.toContain('刚刚更新')
   })
 
-  it('客户端重试刷新走 fetchTrendingMeta，时间戳随之更新', () => {
-    // U-197 起重试走逐路失败标记回调（markFailed），不再共用 onDegraded
-    expect(view).toContain("fetchTrendingMeta(30, markFailed('trending'))")
-    expect(view).toContain('setRecomputedAt(t.recomputedAt)')
-    expect(view).toContain('setTrending(t.sites)')
+  it('站内排行重算戳已退役：全文件无 recomputedAt / fetchTrendingMeta', () => {
+    expect(stripComments(view)).not.toContain('recomputedAt')
+    expect(stripComments(view)).not.toContain('fetchTrendingMeta')
+    expect(stripComments(page)).not.toContain('recomputedAt')
+  })
+
+  it('龄超 60 分钟显示「数据可能不是最新」提示条，只在 trending 页签显示', () => {
+    expect(view).toContain("tab === 'trending' && hotlist?.generatedAt != null && isHotlistStale(hotlist.generatedAt)")
+    expect(view).toContain('数据可能不是最新')
+  })
+
+  it('客户端重试与轮询走 fetchHotlist，整榜一起换（含 generatedAt，无单独时间戳写回）', () => {
+    expect(view).toContain("fetchHotlist(markFailed('hotlist'))")
+    expect(view).toContain('if (!failed.hotlist && hl !== null) setHotlist(hl)')
+    expect(view).toContain('startHotlistPoller')
+    expect(view).toContain('onUpdate: (next) => setHotlist(next)')
+    expect(stripComments(view)).not.toContain('setRecomputedAt')
   })
 })

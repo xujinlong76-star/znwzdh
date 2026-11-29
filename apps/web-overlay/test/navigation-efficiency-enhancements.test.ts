@@ -200,7 +200,9 @@ describe('导航效率增强与用户体验治理', () => {
   it('榜单页 HotView 具备榜内即时筛选、ExternalLink 官网直达与热门技术视频联动', () => {
     const src = loadSource('src/app/hot/hot-view.tsx')
     expect(src).toContain('filterQuery')
-    expect(src).toContain('filteredTrending')
+    // 2026-11-29 真实热榜轮：trending 页签的筛选对象从站内站点（filteredTrending）
+    // 换成全网热词（filteredHotlistTotal）；新品榜仍为 filteredFresh
+    expect(src).toContain('filteredHotlistTotal')
     expect(src).toContain('filteredFresh')
     expect(src).toContain('ExternalLink')
     expect(src).toContain('/videos')

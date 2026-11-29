@@ -3,11 +3,11 @@ import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { hubGet } from '@/lib/server/hub'
+import { loadHotlist } from '@/lib/server/brief'
 import type { HubSite, HubPluginItem } from '@/lib/navhub-api'
 import type { PluginRankGroups } from '@/lib/plugins/marketplace-rankings'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { normalizeSearchQuery } from '@/lib/search-page'
-import { parseDomain } from '@/lib/rank-mode'
 import HotView from './hot-view'
 
 /**
@@ -17,24 +17,26 @@ import HotView from './hot-view'
  * useEffect 取数，爬虫首轮只看到骨架屏。取数顺带把 metadata 从 layout
  * 收回 page（layout 只剩骨架，已删除）。
  *
- * revalidate=60：与中枢 /api/rank/* 的 maxAge 对齐；/hot 是爬虫面，
- * 缓存让重复抓取不再每次打穿中枢排序查询。
+ * revalidate=300：与 /api/hotlist、/api/brief/today 的服务端取数
+ * （lib/server/brief.ts loadHotlist/loadBriefToday 默认 300）对齐；
+ * 热榜每小时才抓一次，300 秒缓存不丢新鲜度。/hot 是爬虫面，
+ * 缓存让重复抓取不再每次打穿中枢。
  */
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
     title: '今日热榜',
-    description: '按热度排序的热门站点与插件排行',
+    description: '全网热榜（微博/百度/头条/抖音/B站）每小时汇总一次，另附站内新品榜与插件排行',
     alternates: { canonical: '/hot' },
     ...(await pageShareMetadata({
       url: '/hot',
       title: '今日热榜',
-      description: '按热度排序的热门站点与插件排行',
+      description: '全网热榜（微博/百度/头条/抖音/B站）每小时汇总一次，另附站内新品榜与插件排行',
     })),
   }
 }
 
-export const revalidate = 60
+export const revalidate = 300
 
 type RankHit = { site: HubSite }
 
@@ -57,8 +59,13 @@ async function loadHot() {
     pluginRatingRes,
     pluginFreshRes,
     categoriesRes,
+    // 2026-11-29 真实热榜轮：trending 页签的数据源从站内排行切为
+    // 全网平台热榜（只读 loadHotlist，不改 lib/server/brief.ts）。
+    // trending 一路仍取：initialTrending 供 HotView 算冷/热双态
+    // （新品卡片的徽标口径）与 degraded 判定，不再渲染成榜单。
+    hotlist,
   ] = await Promise.all([
-      hubGet<{ hits: RankHit[]; recomputedAt?: number | null }>('/api/rank/trending?limit=30', 60),
+      hubGet<{ hits: RankHit[] }>('/api/rank/trending?limit=30', 60),
       hubGet<{ hits: RankHit[] }>('/api/rank/new?limit=30', 60),
       hubGet<HubPluginsResponse>(`/api/plugins?sort=trending&limit=${PLUGIN_RANK_LIMIT}`, 60),
       hubGet<HubPluginsResponse>(`/api/plugins?sort=popular&limit=${PLUGIN_RANK_LIMIT}`, 60),
@@ -71,6 +78,7 @@ async function loadHot() {
         '/api/categories',
         3600,
       ),
+      loadHotlist(),
     ])
   /**
    * 收集全部分类名（一级 + 二级）供卡片标签清洗使用。
@@ -96,8 +104,9 @@ async function loadHot() {
   return {
     trending: pick(trendingRes),
     fresh: pick(freshRes),
-    // 上次热度重算时刻：无事件行时 null，前端不显示、不编造
-    recomputedAt: trendingRes?.recomputedAt ?? null,
+    // 全网热榜（trending 页签的新数据源）：中枢不可达时为 null，
+    // 是失败不是空，HotView 走降级提示 + 重试，不渲染空态冒充内容
+    hotlist,
     degraded: trendingRes === null || freshRes === null,
     pluginRankings: {
       trending: pickPlugins(pluginTrendingRes),
@@ -127,10 +136,7 @@ export default async function HotPage({
   const tabParam = Array.isArray(sp.tab) ? sp.tab[0] : sp.tab
   const initialTab = tabParam === 'new' ? 'new' : tabParam === 'plugins' ? 'plugins' : 'trending'
   const initialFilterQuery = normalizeSearchQuery(sp.fq)
-  // 2026-11-21：?domain= 领域分榜的首帧值（非法值由 parseDomain 归一到 all）
-  const domainParam = Array.isArray(sp.domain) ? sp.domain[0] : sp.domain
-  const initialDomain = parseDomain(domainParam)
-  const { trending, fresh, recomputedAt, degraded, pluginRankings, pluginDegraded, categoryNames } =
+  const { trending, fresh, hotlist, degraded, pluginRankings, pluginDegraded, categoryNames } =
     await loadHot()
   return (
     <Container as="main" id="main-content">
@@ -138,19 +144,18 @@ export default async function HotPage({
         <Breadcrumbs
           items={[
             { label: '首页', path: '/' },
-            { label: '趋势榜单', path: '/hot' },
+            { label: '全网热榜', path: '/hot' },
           ]}
         />
         <HotView
           initialTrending={trending}
           initialFresh={fresh}
-          recomputedAt={recomputedAt}
+          initialHotlist={hotlist}
           degraded={degraded}
           initialPluginRankings={pluginRankings}
           pluginDegraded={pluginDegraded}
           initialTab={initialTab}
           initialFilterQuery={initialFilterQuery}
-          initialDomain={initialDomain}
           categoryNames={categoryNames}
         />
       </div>

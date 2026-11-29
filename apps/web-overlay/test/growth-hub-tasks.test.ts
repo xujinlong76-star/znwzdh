@@ -3,7 +3,9 @@
  *  - 追剧分支设门：无短剧历史的档案，核心槽主选与备选均为 AI 任务且互不相同；
  *    有短剧历史的档案，短剧任务可作为主选或备选出现。
  *  - 一键直达映射完整性：每个任务 id 要么有映射，要么在明确的无按钮清单
- *    （s1/d6/d7）内；每个 href 均为已核实的站内真实路由。
+ *    （s1/d6/d7）内；每个 href 均为已核实的站内真实路由（唯一例外：w5
+ *   「满格一天」按 2026-11-30 CTA 动词分化改为页内锚点 #daily-tasks，
+ *    锚点目标由 TodayAndTasksView 的 id="daily-tasks" 承接，见下）。
  *  - 展示层守卫：挂机大段文案已弱化为注脚、宝箱概率已折叠进 Popover、
  *    新手一周为横向步骤条、GrowthHubTab 别名导出存在。
  * 时间全部用注入的 now 控制，不依赖真实时钟。
@@ -153,9 +155,21 @@ describe('一键直达映射完整性（task-actions）', () => {
   })
 
   it('每个映射的 href 均为已核实的站内真实路由（且携带 from=growth_task 语义上下文）', () => {
-    for (const [_id, a] of Object.entries(TASK_ACTIONS)) {
-      expect(REAL_PATHNAMES.has(pathnameOf(a.href))).toBe(true)
-      expect(a.href).toContain('from=growth_task')
+    for (const [id, a] of Object.entries(TASK_ACTIONS)) {
+      // 例外（2026-11-30 C 线 CTA 动词分化，按派单裁决）：w5「满格一天」不再
+      // 撞链去首页，改为页内锚点 #daily-tasks（聚焦未完成今日任务）。锚点
+      // 不是路由、不进 REAL_PATHNAMES，也不带 from=growth_task（本页内跳转
+      // 无需跨页语义上下文）；但锚点目标必须真实存在——TodayAndTasksView
+      // 的每日任务卡带 id="daily-tasks"，此处断言锁住该配对，锚点悬空即失败。
+      if (id === 'w5') {
+        expect(a.href).toBe('#daily-tasks')
+        expect(overlayFile('src/components/growth/TodayAndTasksView.tsx')).toContain(
+          'id="daily-tasks"',
+        )
+      } else {
+        expect(REAL_PATHNAMES.has(pathnameOf(a.href))).toBe(true)
+        expect(a.href).toContain('from=growth_task')
+      }
       expect(a.cta.length).toBeGreaterThan(0)
     }
     for (const [_metric, a] of Object.entries(EVENT_METRIC_ACTIONS)) {

@@ -47,7 +47,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <LayoutSyncAnnouncer />
         {/* 插件市场（components/plugins/** 与市场/后台页）使用 sonner 通知通道；
             没有这个挂载点，toast 调用会被静默丢弃 */}
-        <SonnerToaster richColors position="top-center" />
+        {/* 批 F B12：closeButton 让每条 toast 都有键盘可达的关闭按钮（缺省
+            Sonner toast 只能等自动消失或点 action，键盘用户关不掉）。 */}
+        <SonnerToaster richColors position="top-center" closeButton />
       </PredictivePrefetchProvider>
     </SessionProvider>
   )

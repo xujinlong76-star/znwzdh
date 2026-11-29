@@ -16,6 +16,7 @@ import { ADMIN_NOTIFICATION_IDENTITY } from "../notifications.ts";
 import { safeJsonParse, identityTrusted, requestIdentityOf, submissionNumber } from "./shared.ts";
 
 import type { AppContext } from "../context.ts";
+import { sendError } from "../error-envelope.ts";
 
 /**
  * 额度拒绝的结构化信息，与 `LlmQuotaError.toResponseBody().quota` 同口径。
@@ -194,8 +195,7 @@ export const submissionRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       };
       const parsedUrl = httpUrl().safeParse(String(raw.url ?? "").trim());
       if (!parsedUrl.success) {
-        reply.code(400);
-        return { success: false, message: "请输入合法的 http/https 网址" };
+        return { ...sendError(reply, 400, undefined, "请输入合法的 http/https 网址"), success: false };
       }
 
       const targetUrl = parsedUrl.data;
@@ -445,7 +445,7 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
       subCategoryId: z.string().nullable().optional(),
       submitterNote: z.string().max(500).nullable().optional(),
     }).safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { success: false, message: "请填写完整的投稿信息" }; }
+    if (!body.success) { return { ...sendError(reply, 400, undefined, "请填写完整的投稿信息"), success: false }; }
 
     // URL 规范化后再查重/入库：findSiteByUrl 内部按 canonicalizeUrl 比对，但
     // createSite 若写原始串（大小写、utm_ 追踪参数、尾斜杠），第二次以另一种
@@ -453,19 +453,17 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
     const canonicalUrl = canonicalizeUrl(body.data.url);
     const dup = await ctx.repo.findSiteByUrl(canonicalUrl);
     if (dup) {
-      reply.code(409);
-      return { success: false, message: "该网址已存在", siteId: dup.id };
+      return { ...sendError(reply, 409, undefined, "该网址已存在"), success: false, siteId: dup.id };
     }
 
     const category = await ctx.repo.getCategory(body.data.categoryId);
-    if (!category) { reply.code(400); return { success: false, message: "投稿类目不存在" }; }
+    if (!category) { return { ...sendError(reply, 400, undefined, "投稿类目不存在"), success: false }; }
     // 子类必须属于所选主分类：prefill 路径已做父子一致性校验，手工投稿也要同口径，
     // 否则可构造 categoryId=A + subCategoryId=B子类 的跨类目脏数据。
     if (body.data.subCategoryId) {
       const sub = await ctx.repo.getCategory(body.data.subCategoryId);
       if (!sub || sub.parentId !== body.data.categoryId) {
-        reply.code(400);
-        return { success: false, message: "子类目不属于所选主分类" };
+        return { ...sendError(reply, 400, undefined, "子类目不属于所选主分类"), success: false };
       }
     }
 
@@ -474,8 +472,7 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
     const rawIdentity = identityTrusted(ctx, req) ? requestIdentityOf(identityRequest) : null;
     const identity = rawIdentity ? await ctx.repo.resolveIdentity(rawIdentity) : null;
     if (rawIdentity === ADMIN_NOTIFICATION_IDENTITY || identity === ADMIN_NOTIFICATION_IDENTITY) {
-      reply.code(403);
-      return { success: false, message: "保留身份不能投稿" };
+      return { ...sendError(reply, 403, undefined, "保留身份不能投稿"), success: false };
     }
     // 归属允许匿名身份：收录反馈页用 getIdentity() 查询，未登录投稿者的身份就是
     // anon-*，排除它会让投稿主力永远看不到自己的审核汇报。body 自称身份已被
@@ -513,8 +510,7 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
     await ctx.repo.recordEvent("submission", { siteId: site.id, categoryId: category.id }).catch(() => {
       // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
     });
-    reply.code(201);
-    return { success: true, message: "投稿已提交，等待审核。审核结果与原因说明将在「用户中心 → 收录反馈」展示", siteId: site.id };
+    return { ok: true, message: "投稿已提交，等待审核。审核结果与原因说明将在「用户中心 → 收录反馈」展示", siteId: site.id };
   });
 
   /* --------------------- 投稿审核（收编中枢） --------------------- */
@@ -533,7 +529,7 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
     const statusMap: Record<string, string | undefined> = {
       pending: "pending", approved: "active", rejected: "archived", all: undefined,
     };
-    if (!(requested in statusMap)) { reply.code(400); return { success: false, message: "无效的状态筛选" }; }
+    if (!(requested in statusMap)) { return { ...sendError(reply, 400, undefined, "无效的状态筛选"), success: false }; }
     const siteStatus = statusMap[requested];
     // 精准按 source=submission 过滤，避免全站站点 >200 时投稿被截断
     const sites = await ctx.repo.listSites({
@@ -582,7 +578,7 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
   app.patch("/api/submissions/:number", { config: { scope: "admin" } }, async (req, reply) => {
     const { number } = req.params as { number: string };
     const body = SubmissionReviewInput.safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { success: false, message: "无效的操作" }; }
+    if (!body.success) { return { ...sendError(reply, 400, undefined, "无效的操作"), success: false }; }
 
     // 优先按真实 siteId 匹配；若未匹配且传入的是纯数字编号，回退按 djb2 哈希编号查找。
     // 这条回退只服务旧客户端（新前端直接拿列表里的 siteId）。
@@ -604,17 +600,16 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
         );
         const matched = rows.map((r) => String(r.id)).filter((id) => submissionNumber(id) === wanted);
         if (matched.length > 1) {
-          reply.code(409);
           return {
+            ...sendError(reply, 409, undefined, "投稿编号存在冲突，请改用站点 siteId 重试"),
             success: false,
-            message: "投稿编号存在冲突，请改用站点 siteId 重试",
             siteIds: matched,
           };
         }
         site = matched.length === 1 ? await ctx.repo.getSite(matched[0]!) : null;
       }
     }
-    if (!site) { reply.code(404); return { success: false, message: "投稿不存在" }; }
+    if (!site) { return { ...sendError(reply, 404, undefined, "投稿不存在"), success: false }; }
 
     const nextStatus = body.data.action === "approve" ? "active" : "archived";
     const siteId = site.id;
@@ -663,7 +658,7 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
       }
       return current;
     });
-    if (!reviewed) { reply.code(404); return { success: false, message: "投稿不存在" }; }
+    if (!reviewed) { return { ...sendError(reply, 404, undefined, "投稿不存在"), success: false }; }
     if (body.data.action === "approve") {
       await indexSite(ctx, reviewed.id, reviewed.title, reviewed.description ?? null, reviewed.url);
       // 待找匹配通知（搜索容错纠错 · 出口一，v1 只钩投稿审核通过）：
@@ -691,12 +686,10 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
   app.get("/api/submissions/feedback", { config: { scope: "public", rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
     const identity = requestIdentityOf(req as never);
     if (!identity) {
-      reply.code(400);
-      return { success: false, message: "缺少 userId 或 anonId" };
+      return { ...sendError(reply, 400, undefined, "缺少 userId 或 anonId"), success: false };
     }
     if (!identityTrusted(ctx, req as never)) {
-      reply.code(401);
-      return { success: false, message: "需要 Bearer token" };
+      return { ...sendError(reply, 401, undefined, "需要 Bearer <redacted>"), success: false };
     }
     const canonical = await ctx.repo.resolveIdentity(identity);
     const items = await ctx.repo.listSubmissionFeedback(canonical, 100);

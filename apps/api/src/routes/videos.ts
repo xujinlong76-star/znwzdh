@@ -238,8 +238,7 @@ export const videoRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
   app.get("/api/videos/:id", { config: { scope: "read", cache: { maxAge: 30, etag: true } } }, async (req, reply) => {
     const params = z.object({ id: z.string().min(1).max(200) }).safeParse(req.params ?? {});
     if (!params.success) {
-      reply.code(400);
-      return { error: "参数无效", detail: params.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", params.error.issues);
     }
 
     const id = params.data.id;
@@ -256,8 +255,7 @@ export const videoRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
     const doc = await readVideosData(ctx);
     const found = rowsFromDocument(doc).find((r) => r.id === id);
     if (!found) {
-      reply.code(404);
-      return { error: "视频条目不存在", id };
+      return { ...sendError(reply, 404, undefined, "视频条目不存在", undefined), id: id };
     }
     reply.header("X-Video-Source", "kv");
     return { source: "kv", item: toApiItem(found, true) };
@@ -292,8 +290,7 @@ export const videoRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
         : [];
 
       if (chunks.length === 0) {
-        reply.code(400);
-        return { error: "缺少视频字幕片段" };
+        return sendError(reply, 400, undefined, "缺少视频字幕片段");
       }
 
       const mode = body.mode === "summary" ? "summary" : "qa";

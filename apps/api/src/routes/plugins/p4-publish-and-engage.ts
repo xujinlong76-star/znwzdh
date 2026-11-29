@@ -35,6 +35,7 @@ import {
   publicPlugin,
   } from "../plugin-presentation.ts";
 import type { AppContext } from "../../context.ts";
+import { sendError } from "../../error-envelope.ts";
 
 /**
  * GitHub blob 链接转 raw 链接（`github.com/<owner>/<repo>/blob/<branch>/<path>`
@@ -91,8 +92,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
       }
       const validated = validatePluginManifestWithCatalog(manifestInput);
       if (!validated.ok) {
-        reply.code(400);
-        return { error: "插件清单校验失败", errors: validated.errors };
+        return sendError(reply, 400, undefined, "插件清单校验失败", validated.errors);
       }
 
       // 重名检查：如果已有同名插件，返回 409
@@ -164,8 +164,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
 
     const validated = validatePluginManifestWithCatalog(manifestInput);
     if (!validated.ok) {
-      reply.code(400);
-      return { error: "插件清单格式不合法", errors: validated.errors };
+      return sendError(reply, 400, undefined, "插件清单格式不合法", validated.errors);
     }
 
     const callerAuth = req.auth;
@@ -210,8 +209,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const manifestInput = body.manifest ?? body;
       const validated = validatePluginManifestWithCatalog(manifestInput);
       if (!validated.ok) {
-        reply.code(400);
-        return { error: "插件清单格式不合法", errors: validated.errors };
+        return sendError(reply, 400, undefined, "插件清单格式不合法", validated.errors);
       }
 
       const plugin = await ctx.repo.getPluginBySlug(slug);

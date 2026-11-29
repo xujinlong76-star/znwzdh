@@ -15,6 +15,8 @@ import {
   type WorkspaceMember,
   type WorkspaceRole,
 } from "@navhub/core";
+import { sendError } from "../error-envelope.ts";
+import type { ErrorEnvelope } from "../error-envelope.ts";
 
 /**
  * 单身份自定义空间上限（预设空间另算）。
@@ -27,10 +29,14 @@ const MAX_CUSTOM_WORKSPACES = 20
 /** 工作区/成员名册单个 blob 的字节上限（正常量级是 KB 级，512KB 已是宽裕上限） */
 const MAX_WORKSPACE_BLOB_BYTES = 512 * 1024
 
-function blobTooLarge(reply: FastifyReply, bytes: number): { error: string; bytes: number; maxBytes: number } {
-  reply.code(413)
+function blobTooLarge(reply: FastifyReply, bytes: number): { bytes: number; maxBytes: number } & ErrorEnvelope {
   return {
-    error: `工作空间数据超过单包上限（${bytes} > ${MAX_WORKSPACE_BLOB_BYTES} 字节）`,
+    ...sendError(
+      reply,
+      413,
+      undefined,
+      `工作空间数据超过单包上限（${bytes} > ${MAX_WORKSPACE_BLOB_BYTES} 字节）`,
+    ),
     bytes,
     maxBytes: MAX_WORKSPACE_BLOB_BYTES,
   }
@@ -202,8 +208,7 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
 
     const parsed = schema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      reply.code(400);
-      return { error: "参数无效", detail: parsed.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", parsed.error.issues);
     }
 
     const now = Date.now();
@@ -311,8 +316,7 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
 
     const parsed = schema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      reply.code(400);
-      return { error: "参数无效", detail: parsed.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", parsed.error.issues);
     }
 
     const customKey = membersKey(identity, wsId);
@@ -402,8 +406,7 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
 
     const targetMember = members.find((m) => m.userId === userId);
     if (targetMember?.role === "owner") {
-      reply.code(400);
-      return { error: "空间所有者 (Owner) 不可被移除" };
+      return sendError(reply, 400, undefined, "空间所有者 (Owner) 不可被移除");
     }
 
     members = members.filter((m) => m.userId !== userId);

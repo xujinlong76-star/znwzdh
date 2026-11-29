@@ -7,6 +7,7 @@
  * 延后到父级 ready 之后，改变注册顺序）。
  */
 import type { FastifyPluginAsync } from "fastify";
+import { sendError } from "../../error-envelope.ts";
 import {
   executeAutoAuditAndPublish,
   evaluatePluginAudit,
@@ -458,11 +459,7 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
 
       const validated = validatePluginManifestWithCatalog(manifestInput);
       if (!validated.ok) {
-        reply.code(400);
-        return {
-          error: "插件清单校验失败",
-          errors: validated.errors,
-        };
+        return sendError(reply, 400, undefined, "插件清单校验失败", validated.errors);
       }
 
       if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");

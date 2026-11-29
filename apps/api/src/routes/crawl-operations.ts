@@ -18,6 +18,7 @@ import {
   saveCrawlAiModerationPolicy,
   CrawlModerationPolicyInputSchema,
 } from "../crawl-moderation-policy.ts";
+import { sendError } from "../error-envelope.ts";
 
 /** 对正式金标集做稳定抽样：相同数据集重复运行时选中相同样本。 */
 export function selectGoldEvaluationSample<T extends Record<string, unknown>>(rows: readonly T[], limit = 20): T[] {
@@ -226,7 +227,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     const parsed = z.object({
       days: z.coerce.number().int().min(1).max(90).default(30),
     }).safeParse(req.query ?? {});
-    if (!parsed.success) { reply.code(400); return { ok: false, error: "审核分析时间范围无效" }; }
+    if (!parsed.success) { return sendError(reply, 400, undefined, "审核分析时间范围无效"); }
     const since = Date.now() - parsed.data.days * 24 * 60 * 60_000;
     const rows = await ctx.repo.raw(
       `SELECT COALESCE(model, '(未标记模型)') AS model,
@@ -271,7 +272,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       limit: z.coerce.number().int().min(1).max(100).default(50),
       offset: z.coerce.number().int().min(0).max(100_000).default(0),
     }).safeParse(req.query ?? {});
-    if (!parsed.success) { reply.code(400); return { ok: false, error: "审核队列筛选参数无效" }; }
+    if (!parsed.success) { return sendError(reply, 400, undefined, "审核队列筛选参数无效"); }
     const items = await listSiteDiscoveryCandidates(ctx.repo, parsed.data);
     const total = await countSiteDiscoveryCandidates(ctx.repo, parsed.data.status);
     return { ok: true, items: items.map(item => {
@@ -290,7 +291,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       limit: z.coerce.number().int().min(1).max(100).default(50),
       offset: z.coerce.number().int().min(0).max(100_000).default(0),
     }).safeParse(req.query ?? {});
-    if (!parsed.success) { reply.code(400); return { ok: false, error: "审核历史筛选参数无效" }; }
+    if (!parsed.success) { return sendError(reply, 400, undefined, "审核历史筛选参数无效"); }
     const items = await listCrawlAiModerationDecisions(ctx.repo, parsed.data);
     return { ok: true, items: items.map(row => ({
       id: String(row.id), candidateId: String(row.candidate_id),
@@ -310,7 +311,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     const params = z.object({ id: z.string().min(1).max(64) }).safeParse(req.params ?? {});
     const body = z.object({ decision: z.enum(["approve","reject"]), reason: z.string().trim().max(1000).optional() })
       .refine(v => v.decision !== "reject" || Boolean(v.reason?.trim()), "驳回时必须填写原因").safeParse(req.body ?? {});
-    if (!params.success || !body.success) { reply.code(400); return { ok:false,error:"审核参数无效",details:!params.success?params.error.issues:(body.error?.issues ?? []) }; }
+    if (!params.success || !body.success) { return sendError(reply, 400, undefined, "审核参数无效", !params.success?params.error.issues:(body.error?.issues ?? [])); }
     const reviewer = String(req.auth.actor ?? "admin");
     const result = await ctx.repo.withTransaction(async () => {
       const current = await getSiteDiscoveryCandidateForUpdate(ctx.repo, params.data.id);
@@ -358,7 +359,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     { config: { scope: "admin", rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (req, reply) => {
       const body = z.object({ limit: z.coerce.number().int().min(1).max(100).default(20) }).safeParse(req.body ?? {});
-      if (!body.success) { reply.code(400); return { ok: false, error: "抽样数量必须为 1–100" }; }
+      if (!body.success) { return sendError(reply, 400, undefined, "抽样数量必须为 1–100"); }
       const rows = await ctx.repo.raw(
         "SELECT id,url,title,description,category_id,source,evidence_json,discovered_at FROM site_discovery_candidates WHERE status = 'pending' ORDER BY discovered_at DESC,id ASC LIMIT 5000",
       );
@@ -429,9 +430,9 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     { config: { scope: "admin", rateLimit: { max: 60, timeWindow: "1 minute" } } },
     async (req, reply) => {
       const params = z.object({ id: z.string().min(1).max(64) }).safeParse(req.params ?? {});
-      if (!params.success) { reply.code(400); return { ok: false, error: "候选 ID 无效" }; }
+      if (!params.success) { return sendError(reply, 400, undefined, "候选 ID 无效"); }
       const candidate = await getSiteDiscoveryCandidateForUpdate(ctx.repo, params.data.id);
-      if (!candidate) { reply.code(404); return { ok: false, error: "采集候选不存在" }; }
+      if (!candidate) { return sendError(reply, 404, undefined, "采集候选不存在"); }
       const evidence = candidate.evidence ?? {};
       const excerptValue = [evidence.sanitizedExcerpt, evidence.excerpt, evidence.bodyExcerpt, evidence.contentExcerpt]
         .find(value => typeof value === "string" && value.trim()) as string | undefined;
@@ -439,7 +440,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       const description = redactGoldText(candidate.description ?? undefined, 1000);
       const sanitizedExcerpt = redactGoldText(excerptValue, 3000);
       if (!title && !description && !sanitizedExcerpt) {
-        reply.code(422); return { ok: false, error: "候选缺少可用于人工判断的标题、描述或摘要" };
+        return sendError(reply, 422, undefined, "候选缺少可用于人工判断的标题、描述或摘要");
       }
       const sourceFingerprint = "candidate:" + createHash("sha256").update(candidate.id).digest("hex");
       const actor = String(req.auth.actor ?? "admin");
@@ -610,7 +611,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     const parsed = z.object({
       limit: z.coerce.number().int().min(1).max(4999).default(1000),
     }).safeParse(req.query ?? {});
-    if (!parsed.success) { reply.code(400); return { ok: false, error: "金标导出参数无效" }; }
+    if (!parsed.success) { return sendError(reply, 400, undefined, "金标导出参数无效"); }
     const rows = await listCrawlModerationGoldCases(ctx.repo, {
       status: "gold_ready", limit: parsed.data.limit + 1, offset: 0,
     });
@@ -666,21 +667,21 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     { config: { scope: "admin", rateLimit: { max: 2, timeWindow: "1 minute" } } },
     async (req, reply) => {
       const body = z.object({ limit: z.coerce.number().int().min(1).max(20).default(20), providerIndex: z.coerce.number().int().min(0).max(5).default(0) }).safeParse(req.body ?? {});
-      if (!body.success) { reply.code(400); return { ok: false, error: "自动评测样本数必须为 1–20" }; }
+      if (!body.success) { return sendError(reply, 400, undefined, "自动评测样本数必须为 1–20"); }
       const countRows = await ctx.repo.raw("SELECT COUNT(*) AS total FROM crawl_moderation_gold_cases WHERE status='gold_ready'");
       const total = Number(countRows[0]?.total ?? 0);
-      if (!total) { reply.code(409); return { ok: false, error: "尚无正式金标样本，暂不能自动评测" }; }
+      if (!total) { return sendError(reply, 409, undefined, "尚无正式金标样本，暂不能自动评测"); }
       const goldRows = await listCrawlModerationGoldCases(ctx.repo, { status: "gold_ready", limit: 5000, offset: 0 });
       const gold = goldRows.filter(row => ["approve","reject","review"].includes(String(row.final_label)) &&
         (row.final_risk === true || row.final_risk === false || row.final_risk === 0 || row.final_risk === 1) &&
         (row.title != null || row.description != null || row.sanitized_excerpt != null));
-      if (!gold.length) { reply.code(409); return { ok: false, error: "正式金标样本缺少可供模型判断的脱敏文本" }; }
+      if (!gold.length) { return sendError(reply, 409, undefined, "正式金标样本缺少可供模型判断的脱敏文本"); }
       const selected = selectGoldEvaluationSample(gold, body.data.limit);
       const evaluationId = randomUUID();
       const resolved = await resolveLlm(ctx);
       const configured = [{ provider: resolved.provider, source: resolved.source }, ...resolved.fallbacks.map(provider => ({ provider, source: "fallback" }))].filter(item => llmProviderReady(item.provider));
       const selectedProvider = configured[body.data.providerIndex];
-      if (!selectedProvider) { reply.code(409); return { ok: false, error: "所选模型不可用或配置已变更，请刷新模型列表" }; }
+      if (!selectedProvider) { return sendError(reply, 409, undefined, "所选模型不可用或配置已变更，请刷新模型列表"); }
       const provider = selectedProvider.provider;
       // 固定本轮实际模型和来源，避免同一评测集混入不同模型或错误计入备用池用量。
       const evaluationResolved = { ...resolved, provider, source: selectedProvider.source as LlmSource, fallbacks: [] };
@@ -733,9 +734,9 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       const usage = summarizeModerationEvaluationUsage(usageRows[0] ?? {});
       if (quotaBlockedBody) return { ...quotaBlockedBody, id: evaluationId, usage };
       if (failed || predictions.length !== selected.length) {
-        reply.code(502); return { ok: false, id: evaluationId, error: "自动评测未完整完成，未保存不完整指标", selected: selected.length, completed: predictions.length, failed, usage };
+        return { ...sendError(reply, 502, undefined, "自动评测未完整完成，未保存不完整指标", undefined), id: evaluationId, selected: selected.length, completed: predictions.length, failed: failed, usage: usage };
       }
-      if (actualModels.size !== 1) { reply.code(409); return { ok: false, id: evaluationId, error: "本轮模型标识不一致，已阻止混合模型评测", models: [...actualModels], usage }; }
+      if (actualModels.size !== 1) { return { ...sendError(reply, 409, undefined, "本轮模型标识不一致，已阻止混合模型评测", undefined), id: evaluationId, models: [...actualModels], usage: usage }; }
       const predictionMap = new Map(predictions.map(item => [item.id,item]));
       const cases = selected.map(row => {
         const prediction = predictionMap.get(String(row.id));
@@ -828,8 +829,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
   app.put("/api/admin/crawl-moderation/policy", { config: { scope: "admin", cache: { maxAge: 0 } } }, async (req, reply) => {
     const parsed = CrawlModerationPolicyInputSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      reply.code(400);
-      return { ok: false, error: "策略参数无效", detail: parsed.error.issues };
+      return sendError(reply, 400, undefined, "策略参数无效", parsed.error.issues);
     }
     const policy = await saveCrawlAiModerationPolicy(ctx, parsed.data, String(req.auth.actor ?? "admin"), req.ip);
     return { ok: true, policy };

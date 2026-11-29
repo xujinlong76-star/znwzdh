@@ -23,6 +23,7 @@ import { webMcp } from "./visual.ts";
 import type { AppContext } from "../context.ts";
 import { identityAllowed, requestIdentityOf } from "./shared.ts";
 import { scopeSatisfies } from "../auth.ts";
+import { sendError } from "../error-envelope.ts";
 
 /** 动态 REST 工具允许的方法；HEAD/OPTIONS/TRACE 不注册，避免无意义的合成工具。 */
 const REST_METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
@@ -123,8 +124,7 @@ export const agentRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
     }).safeParse(req.body ?? {});
 
     if (!body.success) {
-      reply.code(400);
-      return { error: "参数无效", detail: body.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", body.error.issues);
     }
 
     const payload = compileSpeculationRules(body.data.candidates, {
@@ -148,7 +148,7 @@ export const agentRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
    */
   app.post("/api/tools/synthesize", { config: { scope: "public" } }, async (req, reply) => {
     // 公共写入面：开放模式保持可用；开启鉴权后必须带有效 token（防注册表被匿名滥用）。
-    if (!identityAllowed(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    if (!identityAllowed(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     /**
      * 注册工具 = 写进程级共享状态。鉴权模式下只允许 write/admin：
      * 只读令牌若能注册，就等价于把「任意 URL/方法」注入到所有客户端可见的工具表，
@@ -157,8 +157,7 @@ export const agentRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
     if (ctx.config.authRequired) {
       const scopes = req.auth?.scopes ?? [];
       if (!scopeSatisfies(scopes, "write")) {
-        reply.code(403);
-        return { error: "注册动态工具需要 write 权限（当前令牌不足）" };
+        return sendError(reply, 403, undefined, "注册动态工具需要 write 权限（当前令牌不足）");
       }
     }
     // 私有工具按注册者隔离：同一 owner 才能覆盖同名工具，其他人既看不到也调不到。
@@ -192,21 +191,21 @@ export const agentRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
     }).safeParse(req.body ?? {});
 
     if (!body.success) {
-      reply.code(400);
-      return { error: "参数无效", detail: body.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", body.error.issues);
     }
 
     if (body.data.kind === "site_search" && body.data.siteSearchSpec) {
       const syn = synthesizeSiteSearchTool(body.data.siteSearchSpec);
       const reg = webMcp.registerOwnedTool(syn.definition, (p) => syn.handler(p), owner);
       if (!reg.ok) {
-        reply.code(reg.reason === "conflict" ? 409 : 429);
-        return {
-          error:
-            reg.reason === "conflict"
-              ? "同名工具已被其他身份注册（工具名在同一实例内必须唯一）"
-              : "工具注册表已满（上限 " + webMcp.maxToolCount + "），请联系管理员清理",
-        };
+        return sendError(
+          reply,
+          reg.reason === "conflict" ? 409 : 429,
+          undefined,
+          reg.reason === "conflict"
+            ? "同名工具已被其他身份注册（工具名在同一实例内必须唯一）"
+            : "工具注册表已满（上限 " + webMcp.maxToolCount + "），请联系管理员清理",
+        );
       }
       return {
         ok: true,
@@ -247,19 +246,19 @@ export const agentRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
 
     if (body.data.restSpec) {
       if (!isSupportedRestSpec(body.data.restSpec)) {
-        reply.code(400);
-        return { error: "动态 REST 工具仅支持 GET/POST/PUT/PATCH/DELETE 请求" };
+        return sendError(reply, 400, undefined, "动态 REST 工具仅支持 GET/POST/PUT/PATCH/DELETE 请求");
       }
       const syn = synthesizeRestTool(body.data.restSpec, { fetchFn: guardedToolFetch });
       const reg = webMcp.registerOwnedTool(syn.definition, (p) => syn.handler(p), owner);
       if (!reg.ok) {
-        reply.code(reg.reason === "conflict" ? 409 : 429);
-        return {
-          error:
-            reg.reason === "conflict"
-              ? "同名工具已被其他身份注册（工具名在同一实例内必须唯一）"
-              : "工具注册表已满（上限 " + webMcp.maxToolCount + "），请联系管理员清理",
-        };
+        return sendError(
+          reply,
+          reg.reason === "conflict" ? 409 : 429,
+          undefined,
+          reg.reason === "conflict"
+            ? "同名工具已被其他身份注册（工具名在同一实例内必须唯一）"
+            : "工具注册表已满（上限 " + webMcp.maxToolCount + "），请联系管理员清理",
+        );
       }
       return {
         ok: true,
@@ -270,8 +269,7 @@ export const agentRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       };
     }
 
-    reply.code(400);
-    return { error: "缺少 restSpec、siteSearchSpec 或 openApiSpec 有效配置" };
+    return sendError(reply, 400, undefined, "缺少 restSpec、siteSearchSpec 或 openApiSpec 有效配置");
   });
 
   /**
@@ -288,7 +286,7 @@ export const agentRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
 
   app.post("/api/p2p/signal", { config: { scope: "public", rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 60, timeWindow: "1 minute" } } }, async (req, reply) => {
     // 公共写入面：开放模式保持可用；开启鉴权后必须带有效 token。
-    if (!identityAllowed(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    if (!identityAllowed(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     const body = z.object({
       nodeId: z.string().min(1).max(128),
       message: z.object({
@@ -302,8 +300,7 @@ export const agentRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
     }).safeParse(req.body ?? {});
 
     if (!body.success) {
-      reply.code(400);
-      return { error: "参数无效", detail: body.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", body.error.issues);
     }
 
     let node = p2pBrokerNodes.get(body.data.nodeId);
@@ -320,8 +317,7 @@ export const agentRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
         }
       }
       if (p2pBrokerNodes.size >= MAX_P2P_NODES) {
-        reply.code(429);
-        return { error: "信令节点已满（上限 " + MAX_P2P_NODES + "），请稍后重试" };
+        return sendError(reply, 429, undefined, "信令节点已满（上限 " + MAX_P2P_NODES + "），请稍后重试");
       }
       node = new P2PMeshNode(body.data.nodeId);
       p2pBrokerNodes.set(body.data.nodeId, node);

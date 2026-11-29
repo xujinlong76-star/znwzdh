@@ -75,7 +75,7 @@ export function conflict<T extends Record<string, unknown>>(
   message = "资源冲突",
   extra?: T
 ): ErrorEnvelope & Partial<T> {
-  return { ...sendError(reply, 409, "CONFLICT", message), ...(extra ?? {}) };
+  return { ...sendError(reply, 409, "CONFLICT", message), ...(extra ?? {}) } as ErrorEnvelope & Partial<T>;
 }
 
 /**

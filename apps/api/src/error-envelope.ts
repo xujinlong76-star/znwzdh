@@ -44,6 +44,8 @@ export const ERROR_CODE_BY_STATUS: Record<number, string> = {
   422: "UNPROCESSABLE_ENTITY",
   429: "RATE_LIMITED",
   500: "INTERNAL_ERROR",
+  502: "BAD_GATEWAY",
+  503: "SERVICE_UNAVAILABLE",
 };
 
 /** 状态码 → 默认机器码；未知状态一律 INTERNAL_ERROR。 */
@@ -69,6 +71,8 @@ export interface ErrorEnvelope {
   details?: unknown;
   /** 是否值得重试；路由层不知道时省略。 */
   retryable?: boolean;
+  /** 业务附加字段（current/hint/conflicts 等）与通用 Record<string, unknown> 兼容。 */
+  [key: string]: unknown;
 }
 
 export function buildErrorEnvelope(input: {

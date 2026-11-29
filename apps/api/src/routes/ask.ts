@@ -21,6 +21,7 @@
  *    动画，也不要让未校验的引用先行出场。
  */
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { sendError } from "../error-envelope.ts";
 import { z } from "zod";
 import { isUpstreamCancelNotice, LlmError } from "@navhub/ai";
 import type { CopilotFrame } from "@navhub/core";
@@ -142,12 +143,8 @@ export async function requireAskIdentity(
   return resolveCanonicalIdentity(ctx, identity);
 }
 
-function unauthorizedBody() {
-  return {
-    ok: false,
-    error: "UNAUTHORIZED",
-    message: "问问我的收藏只对登录用户开放，请先登录后再提问。",
-  };
+function unauthorizedBody(reply: FastifyReply) {
+  return sendError(reply, 401, "UNAUTHORIZED", "问问我的收藏只对登录用户开放，请先登录后再提问。");
 }
 
 export const askRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -162,7 +159,7 @@ export const askRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
     { config: { scope: "public", rateLimit: { max: 60, timeWindow: "1 minute" } } },
     async (req, reply) => {
       const identity = await requireAskIdentity(ctx, req, reply);
-      if (!identity) return unauthorizedBody();
+      if (!identity) return unauthorizedBody(reply);
       const favorites = await ctx.repo.listFavorites(identity);
       const sites = await ctx.repo.getSitesByIds(favorites.map((f) => f.siteId));
       const titles: string[] = [];
@@ -189,18 +186,14 @@ export const askRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
     async (req, reply) => {
       const parsed = askSchema.safeParse(req.body);
       if (!parsed.success) {
-        reply.code(400);
-        return {
-          error: "INVALID_REQUEST",
-          message: parsed.error.issues[0]?.message || "请求参数错误",
-        };
+        return sendError(reply, 400, "INVALID_REQUEST", parsed.error.issues[0]?.message || "请求参数错误");
       }
       const question = parsed.data.question.trim();
       const history = sanitizeAskHistory(parsed.data.history);
       const startedAt = Date.now();
 
       const identity = await requireAskIdentity(ctx, req, reply);
-      if (!identity) return unauthorizedBody();
+      if (!identity) return unauthorizedBody(reply);
 
       const llm = await resolveLlm(ctx, identity);
       const quota = await reserveLlmQuota(ctx, identity, { source: llm.source });

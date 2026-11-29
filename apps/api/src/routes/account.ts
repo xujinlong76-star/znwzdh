@@ -17,6 +17,7 @@ import { z } from "zod";
 import { generateToken, hashPassword, hashToken, validatePassword } from "@navhub/core";
 
 import type { AppContext } from "../context.ts";
+import { sendError } from "../error-envelope.ts";
 
 /** 令牌有效期：验证链接 24h，重置链接 1h（重置窗口越短越安全） */
 const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
@@ -184,18 +185,15 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         })
         .safeParse(req.body);
       if (!body.success) {
-        reply.code(400);
-        return { error: "参数无效", detail: body.error.issues };
+        return sendError(reply, 400, undefined, "参数无效", body.error.issues);
       }
       const email = body.data.email.trim().toLowerCase();
       const pwError = validatePassword(body.data.password);
       if (pwError) {
-        reply.code(400);
-        return { error: pwError };
+        return sendError(reply, 400, undefined, pwError);
       }
       if (!EMAIL_RE.test(email)) {
-        reply.code(400);
-        return { error: "邮箱格式不正确" };
+        return sendError(reply, 400, undefined, "邮箱格式不正确");
       }
 
       const result = await ctx.repo.createUserWithPassword({
@@ -226,11 +224,10 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
           invalid_email: "邮箱格式不正确",
           invalid_password: "密码不符合要求",
         };
-        reply.code(409);
         if (taken) {
-          return { error: "该标识不可用，请更换或直接登录 / 找回密码" };
+          return sendError(reply, 409, undefined, "该标识不可用，请更换或直接登录 / 找回密码");
         }
-        return { error: messages[result.reason] ?? "注册失败" };
+        return sendError(reply, 409, undefined, messages[result.reason] ?? "注册失败");
       }
 
       // 发验证邮件（失败不阻断注册，用户可走「重新发送」）
@@ -271,8 +268,7 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         .object({ token: z.string().min(1).max(512) })
         .safeParse(req.body);
       if (!body.success) {
-        reply.code(400);
-        return { error: "参数无效" };
+        return sendError(reply, 400, undefined, "参数无效");
       }
       // 令牌哈希无法反查用户，故先按哈希找到候选行，再校验归属
       const row = (
@@ -282,8 +278,7 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         )
       )[0];
       if (!row) {
-        reply.code(400);
-        return { error: "验证链接无效或已失效" };
+        return sendError(reply, 400, undefined, "验证链接无效或已失效");
       }
       const consumed = await ctx.repo.consumeAuthToken({
         userId: String(row.user_id),
@@ -291,13 +286,11 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         tokenHash: hashToken(body.data.token),
       });
       if (!consumed) {
-        reply.code(400);
-        return { error: "验证链接无效或已使用" };
+        return sendError(reply, 400, undefined, "验证链接无效或已使用");
       }
       const verified = await ctx.repo.setUserEmailVerified(String(row.user_id));
       if (!verified) {
-        reply.code(500);
-        return { error: "验证状态更新失败" };
+        return sendError(reply, 500, undefined, "验证状态更新失败");
       }
       await ctx.repo.audit({
         actor: String(row.user_id),
@@ -318,8 +311,7 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         .object({ email: z.string().min(1).max(200) })
         .safeParse(req.body);
       if (!body.success) {
-        reply.code(400);
-        return { error: "参数无效" };
+        return sendError(reply, 400, undefined, "参数无效");
       }
       const email = body.data.email.trim().toLowerCase();
       const user = await ctx.repo.findUserByEmail(email);
@@ -368,8 +360,7 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         .object({ email: z.string().min(1).max(200) })
         .safeParse(req.body);
       if (!body.success) {
-        reply.code(400);
-        return { error: "参数无效" };
+        return sendError(reply, 400, undefined, "参数无效");
       }
       const email = body.data.email.trim().toLowerCase();
       const user = await ctx.repo.findUserByEmail(email);
@@ -416,13 +407,11 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         })
         .safeParse(req.body);
       if (!body.success) {
-        reply.code(400);
-        return { error: "参数无效" };
+        return sendError(reply, 400, undefined, "参数无效");
       }
       const pwError = validatePassword(body.data.password);
       if (pwError) {
-        reply.code(400);
-        return { error: pwError };
+        return sendError(reply, 400, undefined, pwError);
       }
       const tokenHash = hashToken(body.data.token);
       const row = (
@@ -432,8 +421,7 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         )
       )[0];
       if (!row) {
-        reply.code(400);
-        return { error: "重置链接无效或已失效" };
+        return sendError(reply, 400, undefined, "重置链接无效或已失效");
       }
       const rawUserId = String(row.user_id);
       let sessionsRevoked: number;
@@ -470,8 +458,7 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         });
       } catch (err) {
         if (err instanceof PasswordResetRejectedError) {
-          reply.code(400);
-          return { error: err.message };
+          return sendError(reply, 400, undefined, err.message);
         }
         // 审计必须放在事务回滚之后，且不能盖住 fail-closed 的 500 响应。
         await ctx.repo.audit({
@@ -483,8 +470,7 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         }).catch(() => {
           // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
         });
-        reply.code(500);
-        return { error: "密码重置失败，请稍后重试" };
+        return sendError(reply, 500, undefined, "密码重置失败，请稍后重试");
       }
       await ctx.repo.audit({
         actor: rawUserId,
@@ -510,16 +496,14 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         })
         .safeParse(req.body);
       if (!body.success) {
-        reply.code(400);
-        return { error: "参数无效" };
+        return sendError(reply, 400, undefined, "参数无效");
       }
       // 返回 null = 用户不存在或密码错误（不区分，防账号枚举）；
       // next-auth 的 authorize 收到 null 即登录失败。
       // 失败计数先查：已锁定的标识不再查密码（M15），避免锁定期间继续烧 scrypt。
       const identifier = body.data.identifier.trim();
       if (isLoginLocked(identifier, Date.now())) {
-        reply.code(429);
-        return { error: "登录失败次数过多，请 15 分钟后再试" };
+        return sendError(reply, 429, undefined, "登录失败次数过多，请 15 分钟后再试");
       }
       const user = await ctx.repo.verifyUserPassword(identifier, body.data.password);
       if (!user) {
@@ -537,8 +521,7 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
           .catch(() => {
             // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
           });
-        reply.code(401);
-        return { error: "邮箱/用户名或密码错误" };
+        return sendError(reply, 401, undefined, "邮箱/用户名或密码错误");
       }
       clearLoginFailures(identifier);
       await ctx.repo.audit({
@@ -570,8 +553,7 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       ? String((req.query as { email?: string }).email ?? "").trim().toLowerCase()
       : "";
     if (!email) {
-      reply.code(400);
-      return { error: "缺少 email" };
+      return sendError(reply, 400, undefined, "缺少 email");
     }
     // 账号枚举防护（2026-11-06 深扫 S-6）：
     // 旧实现返回 verified / registered 两个布尔，是精确的账号存在性 + 验证状态

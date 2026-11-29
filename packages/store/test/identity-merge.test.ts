@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDb, type Db } from "../src/driver.ts";
 import { Repository } from "../src/repository.ts";
+import { pluginOwnerKey } from "../src/repository/plugins.ts";
 
 /**
  * 匿名 -> 登录身份合并的回归。
@@ -63,6 +64,12 @@ describe("身份合并：匿名数据并入登录身份", () => {
     ]);
     await repo.saveUserVault("crdt:" + anon, JSON.stringify({ ops: ["op-1"] }));
 
+    // 插件作者资料使用身份哈希，不可直接按原始 identity 迁移/删除。
+    await repo.upsertPluginAuthorProfile(anon, {
+      displayName: "匿名作者档案",
+      bio: "用于验证身份合并后作者资料仍可见",
+    });
+
     // 投稿归属：合并后审核通知与注销都按 canonical 身份查它
     submissionSiteId = s1.id;
     await repo.run("INSERT INTO submission_owners (site_id, identity, created_at) VALUES (?,?,?)", [
@@ -113,6 +120,13 @@ describe("身份合并：匿名数据并入登录身份", () => {
     const ownerRows = await repo.raw("SELECT identity FROM submission_owners WHERE site_id = ?", [submissionSiteId]);
     expect(ownerRows.map((r) => String(r.identity))).toEqual([user]);
 
+    // 作者档案与插件作品的 owner_key 必须从匿名身份哈希迁到 canonical 哈希。
+    const sourceOwnerKey = pluginOwnerKey(anon);
+    const targetOwnerKey = pluginOwnerKey(user);
+    expect(await repo.raw("SELECT 1 AS ok FROM plugin_author_profiles WHERE owner_key = ?", [sourceOwnerKey])).toHaveLength(0);
+    expect(await repo.raw("SELECT 1 AS ok FROM plugin_author_profiles WHERE owner_key = ?", [targetOwnerKey])).toHaveLength(1);
+    expect(await repo.raw("SELECT 1 AS ok FROM plugins WHERE owner_identity = ?", [anon])).toHaveLength(0);
+
     expect(await repo.getUserProfile(anon)).toBeNull();
     expect(await repo.resolveIdentity(anon)).toBe(user);
 
@@ -126,5 +140,19 @@ describe("身份合并：匿名数据并入登录身份", () => {
     expect(again.alreadyMerged).toBe(true);
     expect(again.favoritesMoved).toBe(2);
     expect(await repo.listFavorites(user)).toHaveLength(3);
+  });
+
+  it("注销时按 pluginOwnerKey 哈希删除作者档案", async () => {
+    const identity = "github:author-profile-delete";
+    await repo.upsertPluginAuthorProfile(identity, {
+      displayName: "待删除作者",
+      bio: "注销时必须清除",
+    });
+    const ownerKey = pluginOwnerKey(identity);
+    expect(await repo.raw("SELECT 1 AS ok FROM plugin_author_profiles WHERE owner_key = ?", [ownerKey])).toHaveLength(1);
+
+    const counts = await repo.deleteUserData(identity);
+    expect(counts.pluginAuthorProfile).toBe(1);
+    expect(await repo.raw("SELECT 1 AS ok FROM plugin_author_profiles WHERE owner_key = ?", [ownerKey])).toHaveLength(0);
   });
 });

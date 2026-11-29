@@ -150,7 +150,7 @@ describe("AI 模型配置管理端接口（/api/admin/ai/config）", () => {
     });
     expect(testRes.statusCode).toBe(400);
     const body = testRes.json();
-    expect(body.error).toContain("受保护网段");
+    expect(body.message).toContain("受保护网段");
   });
 });
 
@@ -164,10 +164,10 @@ describe("A7：SSRF 拦截报错人话化（给自救路径，不削弱校验）
     expect(res.statusCode).toBe(400);
     const body = res.json();
     expect(body.code).toBe("ssrf");
-    expect(body.error).toContain("允许内网接口地址（本地 Ollama 等）");
-    expect(body.error).toContain("NAVHUB_LLM_ALLOW_PRIVATE=true");
+    expect(body.message).toContain("允许内网接口地址（本地 Ollama 等）");
+    expect(body.message).toContain("NAVHUB_LLM_ALLOW_PRIVATE=true");
     // 原始信息保留，便于排查
-    expect(body.error).toContain("受保护网段");
+    expect(body.message).toContain("受保护网段");
   });
 
   it("管理端保存被拦：同样给出自救路径，且配置没有被存下", async () => {
@@ -182,7 +182,7 @@ describe("A7：SSRF 拦截报错人话化（给自救路径，不削弱校验）
       },
     });
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toContain("NAVHUB_LLM_ALLOW_PRIVATE=true");
+    expect(res.json().message).toContain("NAVHUB_LLM_ALLOW_PRIVATE=true");
   });
 
   it("用户级保存被拦：明说个人配置不支持内网，不给环境变量误导", async () => {
@@ -193,9 +193,9 @@ describe("A7：SSRF 拦截报错人话化（给自救路径，不削弱校验）
     });
     expect(res.statusCode).toBe(400);
     const body = res.json();
-    expect(body.error).toContain("不支持内网");
-    expect(body.error).toContain("公网");
-    expect(body.error).not.toContain("NAVHUB_LLM_ALLOW_PRIVATE");
+    expect(body.message).toContain("不支持内网");
+    expect(body.message).toContain("公网");
+    expect(body.message).not.toContain("NAVHUB_LLM_ALLOW_PRIVATE");
   });
 
   it("用户级测试被拦：同口径人话", async () => {
@@ -205,7 +205,7 @@ describe("A7：SSRF 拦截报错人话化（给自救路径，不削弱校验）
       payload: { baseUrl: "http://192.168.1.10:8000/v1", model: "llama3", apiKey: "sk-user-local" },
     });
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toContain("不支持内网");
+    expect(res.json().message).toContain("不支持内网");
   });
 });
 

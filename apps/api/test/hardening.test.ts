@@ -68,13 +68,13 @@ describe("检索参数校验：非法参数必须 4xx", () => {
   it("GET /api/search?limit=9999 → 400（此前 200 + error 体，前端会当结果解析）", async () => {
     const res = await app.inject({ method: "GET", url: "/api/search?limit=9999" });
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toBe("参数无效");
+    expect(res.json().message).toBe("参数无效");
   });
 
   it("POST /api/search {limit:0} → 400", async () => {
     const res = await app.inject({ method: "POST", url: "/api/search", payload: { q: "ai", limit: 0 } });
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toBe("参数无效");
+    expect(res.json().message).toBe("参数无效");
   });
 });
 

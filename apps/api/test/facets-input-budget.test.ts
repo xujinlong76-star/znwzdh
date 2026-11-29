@@ -65,7 +65,7 @@ describe("facets 入参预算", () => {
   it("非法 JSON 回 400，而不是静默返回未过滤全量", async () => {
     const res = await app.inject({ method: "GET", url: `/api/sites?facets=${encodeURIComponent('{pricing:')}` });
     expect(res.statusCode).toBe(400);
-    expect(String(res.json().detail)).toContain("facets");
+    expect(String(res.json().details)).toContain("facets");
     // 对照：同一非法输入在修复前是 200 + 两条站点（free 与 paid 都回来）
     const all = await app.inject({ method: "GET", url: "/api/sites" });
     expect(all.json().length).toBe(2);
@@ -79,7 +79,7 @@ describe("facets 入参预算", () => {
       url: `/api/sites?facets=${encodeURIComponent(JSON.stringify(tooMany))}`,
     });
     expect(res.statusCode).toBe(400);
-    expect(String(res.json().detail)).toContain(String(FACET_MAX_KEYS));
+    expect(String(res.json().details)).toContain(String(FACET_MAX_KEYS));
   });
 
   it("单键值数超预算回 400（GET 的 JSON 字符串分支同样受限）", async () => {
@@ -178,7 +178,7 @@ describe("facets 预算三处统一（存储写入 / 列表过滤 / 检索过滤
       url: `/api/sites?facets=${encodeURIComponent(JSON.stringify({ pricing: [""] }))}`,
     });
     expect(list.statusCode).toBe(400);
-    expect(String(list.json().detail)).toContain("pricing");
+    expect(String(list.json().details)).toContain("pricing");
 
     const search = await app.inject({
       method: "POST",

@@ -113,7 +113,7 @@ describe("/api/me/profile 邮箱绑定（T3）", () => {
       payload: { email: "taken@example.com" },
     });
     expect(conflict.statusCode).toBe(409);
-    expect(conflict.json().error).toContain("已绑定其他账号");
+    expect(conflict.json().message).toContain("已绑定其他账号");
   });
 
   it("非法邮箱格式 -> 400", async () => {
@@ -532,7 +532,7 @@ describe("/api/me/merge", () => {
       payload: { anonId: ANON },
     });
     expect(res.statusCode).toBe(401);
-    expect(res.json().error).toContain("匿名身份签名");
+    expect(res.json().message).toContain("匿名身份签名");
   });
 
   it("签名齐全 -> 合并匿名数据并返回统计", async () => {

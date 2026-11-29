@@ -174,7 +174,7 @@ describe("第四轮安全与逻辑缺陷守卫", () => {
       payload: { reason: "x".repeat(501) },
     });
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toContain("500");
+    expect(res.json().message).toContain("500");
   });
 
   it("POST /api/backup/restore 过滤危险伪协议链接并记录 audit 审计", async () => {

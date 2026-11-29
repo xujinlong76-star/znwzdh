@@ -120,7 +120,7 @@ describe("POST /api/workspaces 配额与单包上限", () => {
       payload: { name: "第 21 个空间" },
     });
     expect(denied.statusCode).toBe(409);
-    expect(String(denied.json().error)).toContain("上限");
+    expect(String(denied.json().message)).toContain("上限");
 
     // 预设空间仍然可见，且自定义空间没有多写一条
     const list = await app.inject({ method: "GET", url: "/api/workspaces", headers: H });

@@ -107,7 +107,7 @@ describe("投稿 prefill：自动采集 + 自动选分类契约", () => {
       fallback?: boolean;
       prefill: Record<string, unknown>;
     };
-    expect(body.success).toBe(true);
+    expect(body.ok).toBe(true);
     expect(body.fallback).toBe(true);
     // 分类判断不了必须留空，绝不默认塞分类树第一个
     expect(body.prefill.category).toBe("");

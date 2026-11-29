@@ -57,21 +57,21 @@ describe("POST /api/sites 只接受叶子", () => {
     const root = await ctx.repo.getCategoryBySlug("ai-tools");
     const res = await createSite({ url: "https://attach-root.example.com/", title: "挂根的站", categoryId: root!.id });
     expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/一级根/);
-    expect(res.body.error).toMatch(/AI 编程助手/);
+    expect(res.body.message).toMatch(/一级根/);
+    expect(res.body.message).toMatch(/AI 编程助手/);
     expect(await ctx.repo.findSiteByUrl("https://attach-root.example.com/")).toBeNull();
   });
 
   it("根下没有叶子时给出「先建叶子」的指路而不是空列表", async () => {
     const res = await createSite({ url: "https://attach-bare.example.com/", title: "空根", categoryId: "bare-root" });
     expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/下还没有子类目/);
+    expect(res.body.message).toMatch(/下还没有子类目/);
   });
 
   it("不存在的类目也被拒：写入口不再造悬空 category_id", async () => {
     const res = await createSite({ url: "https://attach-ghost.example.com/", title: "幽灵类目", categoryId: "cat-does-not-exist" });
     expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/不存在/);
+    expect(res.body.message).toMatch(/不存在/);
   });
 
   it("传 slug 能建，但落库的是解析后的真实 id", async () => {

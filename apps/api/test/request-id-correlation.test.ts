@@ -77,7 +77,7 @@ describe("requestId 与响应头一致（客户端 id 能查到日志）", () =>
     expect(body.requestId).toBe(RID);
   });
 
-  it("routes/shared 的 notFound() 助手：error 仍保留人话，新增 code 与 requestId", async () => {
+  it("routes/shared 的 notFound() 助手：error 为机器码、message 为人话，带 code 与 requestId", async () => {
     const res = await app.inject({
       method: "GET",
       url: "/api/categories/by-slug/definitely-not-a-category",
@@ -86,8 +86,9 @@ describe("requestId 与响应头一致（客户端 id 能查到日志）", () =>
     expect(res.statusCode).toBe(404);
     expect(res.headers["x-request-id"]).toBe(RID);
     const body = res.json();
-    // 历史契约：error 是前端直接展示的人话，不能改成机器码
-    expect(body.error).toBe("类目不存在");
+    // B1 契约：error/code 为机器码，人话只放 message
+    expect(body.error).toBe("NOT_FOUND");
+    expect(body.message).toBe("类目不存在");
     expect(body.code).toBe("NOT_FOUND");
     expect(body.requestId).toBe(RID);
   });

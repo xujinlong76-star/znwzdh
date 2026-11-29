@@ -84,6 +84,14 @@ export const JobPayloadSchemas = {
 
   plugin_url_health: z.object({}).strict(),
 
+  plugin_seed_sync: z.object({}).strict(),
+
+  plugin_tap_sync: z
+    .object({
+      tapId: z.string().min(1).max(200),
+    })
+    .strict(),
+
   user_data_audit: z.object({}).strict(),
 
   backup_restore: z

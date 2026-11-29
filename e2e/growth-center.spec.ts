@@ -302,6 +302,12 @@ test.describe('Case 3：等级读数与权益预览同源（levelConfigs.json，
     await seedProfile(page, { totalXp: 45 })
     await gotoGrowth(page)
 
+    // 首访到访 +5 XP 是异步结算：先等 Hero 稳定在结算后 50 / 60 XP 再读剩余数；
+    // 否则可能读到结算前的 45（剩余 15），而 CTA 随后会变成 10，造成竞态误败
+    // （2026-11-30 最终确认轮实测复现：error-context 显示 50 / 60 XP 与
+    // 「差 10 XP 升级 · 去读简报 →」，而用例在等「差 15 XP 升级」）。
+    await expect(page.getByTestId('growth-hero-bar')).toContainText('50 / 60 XP')
+
     const hero = page.getByTestId('growth-hero-bar')
     const heroText = (await hero.innerText()).replace(/\s+/g, ' ')
     const remaining = Number(heroText.match(/还差 (\d+) XP 升至/)![1])

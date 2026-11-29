@@ -222,6 +222,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       // 注意：它与「协作文档」「笔记与知识库」概念重叠（11 站里既有腾讯文档/飞书，
       // 也有 Notion/Obsidian 等笔记工具）——线上叶子就是这么合着用的，先如实收进树；
       // 拆成两叶是动用户可见目录的大手术，留待以后单独决策，不在本轮顺手拆。
+      { slug: "tasks-and-todo", title: "任务管理与待办", titleEn: "Tasks & To-do", description: "待办清单、任务管理与日程提醒" },
       { slug: "online-docs", title: "在线文档与表格", titleEn: "Online Docs", description: "多人协作的在线文档、表格与知识库" },
     ],
   },
@@ -413,6 +414,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       { slug: "cinema-ticketing", title: "影院票务", titleEn: "Cinema Ticketing", description: "院线、排片与购票平台", legacyTitles: ["电影院线与购票"] },
       { slug: "film-criticism", title: "影评媒体", titleEn: "Film Criticism", description: "影评刊物、行业观察与影史资料", legacyTitles: ["影视行业与影评媒体"] },
       // 2026-11-11：基线/线上目录已有的实叶「网络小说」（8 站），权威树一直没收。
+      { slug: "video-platforms", title: "视频平台", titleEn: "Video Platforms", description: "综合视频社区与中长视频平台" },
       { slug: "web-novels", title: "网络小说", titleEn: "Web Novels", description: "主流网络小说阅读与投稿平台" },
     ],
   },
@@ -464,6 +466,9 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       // 2026-11-11：基线/线上目录已有的实叶「跨境电商」（7 站），权威树一直没收。
       // 注意与「跨境海淘」概念重叠（海淘即面向消费者的跨境电商）；线上叶子就是这么用的，
       // 先如实收进树，拆/合是动用户可见目录的决定，留待以后单独决策。
+      // P1: 新增叶子（导航同步）
+      { slug: "store-building", title: "独立站建站", titleEn: "Store Building", description: "独立站建站与品牌官网搭建工具" },
+      { slug: "food-and-dining", title: "美食与餐饮", titleEn: "Food & Dining", description: "餐厅、外卖与美食点评平台" },
       { slug: "cross-border-ecommerce", title: "跨境电商", titleEn: "Cross-border Ecommerce", description: "海外购物平台与跨境卖货、开店入口" },
     ],
   },

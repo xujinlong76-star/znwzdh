@@ -3473,6 +3473,29 @@
       "enabled": true,
       "subCategories": [
         {
+          "id": "reg-tasks-and-todo",
+          "title": "任务管理与待办",
+          "description": "待办清单、任务管理与日程提醒",
+          "parentId": "reg-office-productivity",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-ea5931e503b0",
+              "hubId": "nav-ea5931e503b0",
+              "title": "Todoist",
+              "href": "https://todoist.com",
+              "description": "跨平台待办清单与任务管理，支持项目分组、提醒与协作",
+              "icon": "https://todoist.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "待办",
+                "任务管理"
+              ]
+            }
+          ]
+        },
+        {
           "id": "reg-mindmaps-and-boards",
           "title": "思维导图与白板",
           "description": "思维导图、流程图与在线白板",
@@ -3766,20 +3789,6 @@
                 "笔记",
                 "双链"
               ]
-            },
-            {
-              "id": "nav-ea5931e503b0",
-              "hubId": "nav-ea5931e503b0",
-              "title": "Todoist",
-              "href": "https://todoist.com",
-              "description": "跨平台待办清单与任务管理，支持项目分组、提醒与协作",
-              "icon": "https://todoist.com/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "待办",
-                "任务管理"
-              ]
             }
           ]
         }
@@ -3905,20 +3914,6 @@
           "parentId": "reg-learning-growth",
           "enabled": true,
           "items": [
-            {
-              "id": "nav-851b8e2cbc38",
-              "hubId": "nav-851b8e2cbc38",
-              "title": "哔哩哔哩",
-              "href": "https://www.bilibili.com",
-              "description": "国内视频社区，技术课程与学习资源丰富，学习内容需站内搜索",
-              "icon": "https://bilibili.com/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "视频",
-                "课程"
-              ]
-            },
             {
               "id": "nav-c32ae6fc9d92",
               "hubId": "nav-c32ae6fc9d92",
@@ -4696,6 +4691,29 @@
       "enabled": true,
       "subCategories": [
         {
+          "id": "reg-video-platforms",
+          "title": "视频平台",
+          "description": "综合视频社区与中长视频平台",
+          "parentId": "reg-entertainment",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-851b8e2cbc38",
+              "hubId": "nav-851b8e2cbc38",
+              "title": "哔哩哔哩",
+              "href": "https://www.bilibili.com",
+              "description": "国内视频社区，技术课程与学习资源丰富，学习内容需站内搜索",
+              "icon": "https://bilibili.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "视频",
+                "课程"
+              ]
+            }
+          ]
+        },
+        {
           "id": "reg-ratings-and-reviews",
           "title": "影视评分",
           "description": "评分榜单、片单与影视资料库",
@@ -5053,6 +5071,29 @@
           ]
         },
         {
+          "id": "reg-food-and-dining",
+          "title": "美食与餐饮",
+          "description": "餐厅、外卖与美食点评平台",
+          "parentId": "reg-consumer-life",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-7c389f967df0",
+              "hubId": "nav-7c389f967df0",
+              "title": "大众点评",
+              "href": "https://www.dianping.com",
+              "description": "本地生活消费指南",
+              "icon": "https://www.dianping.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "餐厅预订",
+                "休闲娱乐"
+              ]
+            }
+          ]
+        },
+        {
           "id": "reg-transit-and-mobility",
           "title": "交通与出行",
           "description": "票务、地图导航、通勤与物流",
@@ -5127,20 +5168,6 @@
                 "免费",
                 "打车服务",
                 "网约车"
-              ]
-            },
-            {
-              "id": "nav-7c389f967df0",
-              "hubId": "nav-7c389f967df0",
-              "title": "大众点评",
-              "href": "https://www.dianping.com",
-              "description": "本地生活消费指南",
-              "icon": "https://www.dianping.com/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "免费",
-                "餐厅预订",
-                "休闲娱乐"
               ]
             },
             {
@@ -5398,7 +5425,16 @@
                 "海淘",
                 "拍卖"
               ]
-            },
+            }
+          ]
+        },
+        {
+          "id": "reg-store-building",
+          "title": "独立站建站",
+          "description": "独立站建站平台与品牌官网搭建工具",
+          "parentId": "reg-consumer-life",
+          "enabled": true,
+          "items": [
             {
               "id": "nav-26a7f821637c",
               "hubId": "nav-26a7f821637c",

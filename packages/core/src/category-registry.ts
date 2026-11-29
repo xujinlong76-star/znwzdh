@@ -81,6 +81,10 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       // 注册标题取合规短名「AI 短剧创作」（5.5 单位；原标题 9.5 单位超 7 单位上限，
       // 且「漫剧」是口语缩写）；线上标题走 legacyTitles 继续解析，不改用户已见的目录名。
       { slug: "ai-drama-creation", title: "AI 短剧创作", titleEn: "AI Drama Creation", description: "从剧本到成片的 AI 短剧、AI 漫剧一站式创作平台", legacyTitles: ["AI 短剧与漫剧创作"] },
+      // 2026-11-29 P1 清洗切片 3：AI 视频剪辑与编辑（3 站）、AI 图像编辑（1 站）为真实错类修正。
+      // 注册标题取合规短名（「AI 视频剪辑与编辑」8.5 单位超 7 单位上限）；线上标题走 legacyTitles 继续解析。
+      { slug: "ai-video-editing", title: "AI 视频剪辑", titleEn: "AI Video Editing", description: "AI 驱动的视频剪辑、重构、短视频生产工具", legacyTitles: ["AI 视频剪辑与编辑"] },
+      { slug: "ai-image-editing", title: "AI 图像编辑", titleEn: "AI Image Editing", description: "AI 驱动的图像编辑、抠图、后期处理工具" },
     ],
   },
   {
@@ -194,6 +198,10 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       { slug: "three-d-and-ar", title: "3D 与 AR 设计", titleEn: "3D & AR Design", description: "三维、动效与沉浸式设计工具", legacyTitles: ["3D 与动效设计", "3D 与 AR/VR 设计"] },
       { slug: "design-blogs", title: "设计博客案例", titleEn: "Design Blogs & Cases", description: "设计媒体、团队博客与案例库", legacyTitles: ["网页与交互评审", "设计资讯与学习", "设计团队博客与案例库"] },
       { slug: "user-research", title: "用研与可用性", titleEn: "User Research & Usability", description: "调研方法、可用性测试与研究资讯", altLabels: ["用户体验"], legacyTitles: ["用户体验调研方法"] },
+      // 2026-11-29 P1 清洗切片 3：在线设计与图片工具（4 站）、专业设计软件（1 站）为真实错类修正。
+      // 注册标题取合规短名（「在线设计与图片工具」9 单位超 7 单位上限）；线上标题走 legacyTitles 继续解析。
+      { slug: "online-design-tools", title: "在线设计工具", titleEn: "Online Design Tools", description: "浏览器端在线设计、修图、压缩、格式转换工具", legacyTitles: ["在线设计与图片工具"] },
+      { slug: "professional-design-software", title: "专业设计软件", titleEn: "Professional Design Software", description: "专业级桌面/云端设计软件（矢量、排版、3D 等）" },
     ],
   },
   {
@@ -272,6 +280,8 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       // 移过来，cn-daily-navigation 包的「求职招聘」类目此后解析到本叶（与线上位置一致）。
       { slug: "job-hunting", title: "求职招聘", titleEn: "Job Hunting", description: "主流招聘平台与在线简历制作工具" },
       { slug: "exam-prep", title: "考试备考", titleEn: "Exam Prep", description: "公务员、考研等考试的官方报名入口与备考平台" },
+      // 2026-11-29 P1 清洗切片 3：网络小说与阅读（8 站，影音娱乐网络小说整组错类移入）。
+      { slug: "web-novels-reading", title: "网络小说与阅读", titleEn: "Web Novels Reading", description: "网络小说阅读、投稿、连载平台" },
     ],
   },
   {

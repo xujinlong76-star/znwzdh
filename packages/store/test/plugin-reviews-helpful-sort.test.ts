@@ -39,7 +39,9 @@ async function makePublished(slug: string) {
 
 async function installAndReview(slug: string, identity: string, rating: number) {
   await repo.installPlugin(slug, identity);
-  return repo.createPluginReview(slug, identity, { rating, content: `${identity} 的 ${rating} 星评价` });
+  // B7：createPluginReview 返回 { review, created }，此处只取评价记录。
+  const { review } = await repo.createPluginReview(slug, identity, { rating, content: `${identity} 的 ${rating} 星评价` });
+  return review;
 }
 
 beforeAll(async () => {

@@ -21,6 +21,7 @@ import {
   normalizeSearchQuery,
   normalizeSearchTag,
   overLimitSearchPage,
+  relaxedPricingNotice,
   searchApiPath,
   searchHref,
   searchMaxPage,
@@ -142,6 +143,19 @@ describe('/search 的 URL 状态', () => {
     ).toEqual(['付费模式「free」', '场景「dev / ai」', 'unknownKey「x」'])
     // 空数组的分面轴不产出条件，否则会渲染成「平台「」」这种空话
     expect(inferredConditionLabels({ inferredFacets: { platform: [] } })).toEqual([])
+  })
+
+  it('放宽点名：pricing 多值展开时逐值说清被丢弃的条件', () => {
+    expect(relaxedPricingNotice(undefined)).toBeNull()
+    expect(relaxedPricingNotice({})).toBeNull()
+    expect(relaxedPricingNotice({ pricing: ['free'] })).toBe(
+      '暂无已标注为「完全免费」的站点，已放宽付费条件显示更宽的结果；下面的站点可能包含收费站，请留意各站的付费标注。',
+    )
+    // 裸「免费」推断展开为 [free, freemium] 后，放宽点名须同时报出两值
+    expect(relaxedPricingNotice({ pricing: ['free', 'freemium'] })).toBe(
+      '暂无已标注为「完全免费、免费增值」的站点，已放宽付费条件显示更宽的结果；下面的站点可能包含收费站，请留意各站的付费标注。',
+    )
+    expect(relaxedPricingNotice({ platform: ['web'] })).toBeNull()
   })
 })
 

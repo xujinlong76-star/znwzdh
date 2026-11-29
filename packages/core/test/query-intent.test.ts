@@ -10,7 +10,57 @@ describe("Query Intent: parseFacetedQuery 分面修饰符提取", () => {
 
     const res2 = parseFacetedQuery("免费 协同文档");
     expect(res2.cleanedQuery).toBe("协同文档");
-    expect(res2.inferredFacets).toEqual({ pricing: ["free"] });
+    // 裸「免费」是口语泛指「不用付钱能用」，同时覆盖 free 与 freemium（Q06 根因）。
+    expect(res2.inferredFacets).toEqual({ pricing: ["free", "freemium"] });
+  });
+
+  it("「完全免费」是严格口径：只推 free，不展开 freemium", () => {
+    const res = parseFacetedQuery("完全免费 抠图");
+    expect(res.cleanedQuery).toBe("抠图");
+    expect(res.inferredFacets).toEqual({ pricing: ["free"] });
+  });
+
+  it("「免费增值」不被裸「免费」规则先截走", () => {
+    const res = parseFacetedQuery("免费增值 工具");
+    expect(res.cleanedQuery).toBe("工具");
+    expect(res.inferredFacets).toEqual({ pricing: ["freemium"] });
+  });
+
+  it("Q06：「免费抠图去背景」推断 free + freemium，核心词保留", () => {
+    const res = parseFacetedQuery("免费抠图去背景");
+    expect(res.cleanedQuery).toBe("抠图去背景");
+    expect(res.inferredFacets).toEqual({ pricing: ["free", "freemium"] });
+    // matchedModifiers 与 inferredFacets 口径一致，不丢展开值
+    const pricingMod = res.matchedModifiers.find((m) => m.facetKey === "pricing");
+    expect(pricingMod?.facetValues).toEqual(["free", "freemium"]);
+  });
+
+  it("英文 free 同样展开、completely free 严格", () => {
+    expect(parseFacetedQuery("free photo editor").inferredFacets).toEqual({
+      pricing: ["free", "freemium"],
+    });
+    expect(parseFacetedQuery("completely free tools").inferredFacets).toEqual({
+      pricing: ["free"],
+    });
+  });
+
+  it("显式 pricing:free 算子锁定该轴：单独精确、同现不展开", () => {
+    expect(parseFacetedQuery("pricing:free 抠图").inferredFacets).toEqual({
+      pricing: ["free"],
+    });
+    // 显式算子已锁定 pricing，裸「免费」不得再改写该轴
+    expect(parseFacetedQuery("pricing:free 免费抠图").inferredFacets).toEqual({
+      pricing: ["free"],
+    });
+    expect(parseFacetedQuery("pricing:freemium 免费抠图").inferredFacets).toEqual({
+      pricing: ["freemium"],
+    });
+  });
+
+  it("「开源 免费」组合：pricing 键内 OR 展开", () => {
+    const res = parseFacetedQuery("开源 免费 抠图");
+    expect(res.cleanedQuery).toBe("抠图");
+    expect(res.inferredFacets).toEqual({ pricing: ["open_source", "free", "freemium"] });
   });
 
   it("提取平台分面修饰符（mac / windows / web）", () => {

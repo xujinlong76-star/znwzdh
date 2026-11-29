@@ -7,6 +7,12 @@ export interface FacetIntentRule {
   pattern: RegExp;
   facetKey: string;
   facetValue: string;
+  /**
+   * 推断值多于一个时展开的全部值；缺省为 [facetValue]。
+   * 例：口语「免费」指「不用付钱能用」，应同时覆盖 free 与 freemium
+   * （Q06 根因：只推 free 会把真实形态为 freemium 的站整批筛掉）。
+   */
+  facetValues?: string[];
   label: string;
 }
 
@@ -14,6 +20,8 @@ export interface MatchedFacetModifier {
   word: string;
   facetKey: string;
   facetValue: string;
+  /** 与 facetValue 对应的展开值（缺省为 [facetValue]）；与 inferredFacets 保持一致。 */
+  facetValues?: string[];
   label: string;
 }
 
@@ -49,10 +57,18 @@ const STRUCTURED_FACET_KEYS: Record<string, string> = {
  */
 export const FACET_INTENT_RULES: FacetIntentRule[] = [
   // 计费分面 (Pricing)
+  // 顺序即优先级，且「长词先于短词」：含「免费」的长词必须先匹配，否则
+  // 「免费增值」会被裸「免费」规则先截走（Q06 轮核查出的潜伏 bug）。
   { pattern: /(?:开源|open[- ]?source)/i, facetKey: "pricing", facetValue: "open_source", label: "开源免费" },
-  { pattern: /(?:完全免费|免费|\bfree\b)/i, facetKey: "pricing", facetValue: "free", label: "免费" },
-  { pattern: /(?:商业付费|商业版|付费|收费|\bpaid\b)/i, facetKey: "pricing", facetValue: "paid", label: "商业付费" },
+  // 「完全免费」是用户明示的严格口径，只推 free，不展开 freemium。
+  { pattern: /(?:完全免费|completely free)/i, facetKey: "pricing", facetValue: "free", label: "完全免费" },
   { pattern: /(?:免费增值|\bfreemium\b)/i, facetKey: "pricing", facetValue: "freemium", label: "免费增值" },
+  // 裸「免费」/ free 是口语泛指「不用付钱能用」，同时覆盖 free 与 freemium：
+  // 站内绝大多数「免费」产品真实形态是 freemium（免费层 + 付费档），只推
+  // free 会把 Remove.bg / Photopea / Canva 等预期站整批筛掉（Q06 零召回根因）。
+  // 显式 pricing:free 算子不受影响，仍走精确单值筛选。
+  { pattern: /(?:免费|\bfree\b)/i, facetKey: "pricing", facetValue: "free", facetValues: ["free", "freemium"], label: "免费" },
+  { pattern: /(?:商业付费|商业版|付费|收费|\bpaid\b)/i, facetKey: "pricing", facetValue: "paid", label: "商业付费" },
 
   // 运行平台分面 (Platform)
   { pattern: /(?:macOS|苹果端|\bmac\b)/i, facetKey: "platform", facetValue: "macos", label: "macOS" },
@@ -120,6 +136,9 @@ export function parseFacetedQuery(raw: string): ParsedFacetedQuery {
   });
 
   // 4. 显式键值分面语法: pricing:open_source, platform:macos, form:cli 等
+  // 显式算子是用户有意写出的精确筛选：它锁定的分面轴不受第 6 步自然语言
+  // 规则改写（例：pricing:free 与裸「免费」同现时仍只推 [free]，不展开）。
+  const explicitFacetKeys = new Set<string>();
   working = working.replace(
     /(?:^|\s)(pricing|platform|form|language|lang|计费|平台|形态|语言):([a-zA-Z0-9_\u4e00-\u9fa5\-]+)(?=\s|$)/gi,
     (_, rawKey, rawVal) => {
@@ -128,6 +147,7 @@ export function parseFacetedQuery(raw: string): ParsedFacetedQuery {
       const cur = inferredFacets[k] || [];
       if (!cur.includes(v)) cur.push(v);
       inferredFacets[k] = cur;
+      explicitFacetKeys.add(k);
       matchedModifiers.push({
         word: `${rawKey}:${rawVal}`,
         facetKey: k,
@@ -146,23 +166,29 @@ export function parseFacetedQuery(raw: string): ParsedFacetedQuery {
   });
 
   // 6. 受控自然语言分面修饰符规则
+  // 显式算子已锁定的轴跳过：自然语言修饰符不得改写用户有意写出的精确筛选。
   for (const rule of FACET_INTENT_RULES) {
+    if (explicitFacetKeys.has(rule.facetKey)) continue;
     const match = rule.pattern.exec(working);
     if (!match) continue;
 
     const matchedWord = match[0];
+    const values = rule.facetValues ?? [rule.facetValue];
     matchedModifiers.push({
       word: matchedWord,
       facetKey: rule.facetKey,
       facetValue: rule.facetValue,
+      facetValues: values,
       label: rule.label,
     });
 
     const currentList = inferredFacets[rule.facetKey] || [];
-    if (!currentList.includes(rule.facetValue)) {
-      currentList.push(rule.facetValue);
-      inferredFacets[rule.facetKey] = currentList;
+    for (const v of values) {
+      if (!currentList.includes(v)) {
+        currentList.push(v);
+      }
     }
+    inferredFacets[rule.facetKey] = currentList;
 
     // 从工作字符串中安全剔除该修饰符
     working = working.replace(rule.pattern, " ");

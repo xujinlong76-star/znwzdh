@@ -9,12 +9,14 @@
 
 ## 目录
 
-1. [第 2 类：HTML 过滤 / 多字符清洗 / 转义](#1-第2类html过滤多字符清洗转义)
+1. [第 2 类：HTML 过滤 / 多字符清洗 / 转义](#section-1-html-filter)
 2. [插件与来源校验](#2-插件与来源校验)
 3. [ReDoS（正则灾难性回溯）](#3-redos正则灾难性回溯)
-4. [URL / 主机校验](#4-url主机校验)
+4. [URL / 主机校验](#section-4-url-host)
 
 ---
+
+<a id="section-1-html-filter"></a>
 
 ## 1. 第 2 类：HTML 过滤 / 多字符清洗 / 转义
 
@@ -328,6 +330,8 @@ export function normalizeBaseUrl(raw: string): string {
 - 行为不变：`chatCompletionsUrl` 三组既有断言（无斜杠 / 尾斜杠 / 完整终点）继续通过；`generateImage` / `createVideoTask` / `pollVideoTask` 用 mock fetch 断言拼接出的 endpoint 与旧行为一致（含尾斜杠输入）。
 
 ---
+
+<a id="section-4-url-host"></a>
 
 ## 4. URL / 主机校验
 

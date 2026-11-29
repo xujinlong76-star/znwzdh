@@ -10,7 +10,7 @@
  *
  * 非空性：去掉任何一个 `.max()`，对应用例的 400 会变成 200/500，本文件失败。
  */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -125,6 +125,42 @@ describe("标签上限（enrich.ts / 站点批量导入）", () => {
 });
 
 describe("CRDT 操作数与站点关系数上限", () => {
+
+  it("CAS 连续冲突时返回 409，绝不退化为无条件覆盖写入", async () => {
+    const cas = vi.spyOn(ctx.repo, "saveUserVaultIfUnchanged").mockResolvedValue({
+      ok: false,
+      conflict: true,
+      current: { version: 1, updatedAt: 1 },
+    });
+    const unconditionalSave = vi.spyOn(ctx.repo, "saveUserVault");
+    try {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/crdt/sync?userId=cas-conflict-user",
+        payload: {
+          operations: [{
+            id: "op-cas-conflict",
+            type: "SET_CATEGORY_PIN",
+            entityId: "c1",
+            payload: {},
+            timestamp: 1,
+            clientId: "test-client",
+          }],
+        },
+      });
+      expect(cas).toHaveBeenCalledTimes(3);
+      expect(unconditionalSave).not.toHaveBeenCalled();
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toMatchObject({
+        ok: false,
+        code: "CRDT_SYNC_CONFLICT",
+      });
+    } finally {
+      cas.mockRestore();
+      unconditionalSave.mockRestore();
+    }
+  });
+
   it("crdt/sync 201 个操作 → 400", async () => {
     const res = await app.inject({
       method: "POST",

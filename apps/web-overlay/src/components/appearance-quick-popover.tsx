@@ -17,7 +17,7 @@ import { ElderModeToggle } from '@/components/elder-mode-toggle'
 import { DensityToggle } from '@/components/density-toggle'
 
 export interface AppearanceQuickPopoverProps {
-  onOpenAppearanceGuide?: () => void
+  onOpenAppearanceGuide?: (tab?: 'appearance' | 'guide') => void
 }
 
 export function AppearanceQuickPopover({
@@ -95,7 +95,7 @@ export function AppearanceQuickPopover({
             type="button"
             onClick={() => {
               setOpen(false)
-              onOpenAppearanceGuide()
+              onOpenAppearanceGuide('guide')
             }}
             className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/20 transition-colors cursor-pointer"
           >

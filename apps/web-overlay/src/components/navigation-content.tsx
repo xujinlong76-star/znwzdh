@@ -739,8 +739,10 @@ export function NavigationContent({
     setTodayTab('widgets')
     setTodayOpen(true)
   }, [])
-  const handleOpenAppearanceGuide = useCallback(() => {
-    setAppearanceTab('appearance')
+  // F4′（SPEC-首访信任-2026-11-27 §3.4）：外观浮层 CTA 直落 guide Tab；
+  // 默认 'appearance'，DIY 排版等既有入口不传参、行为不变。
+  const handleOpenAppearanceGuide = useCallback((tab: 'appearance' | 'guide' = 'appearance') => {
+    setAppearanceTab(tab)
     setAppearanceOpen(true)
   }, [])
   const handleOpenAiFinder = useCallback((mode?: 'ai' | 'similar', initialQuery?: string) => {

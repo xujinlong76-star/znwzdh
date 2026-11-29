@@ -129,7 +129,7 @@ export interface NavigationToolbarProps {
   pinnedWidgetCount?: number
   onOpenTodayCenter?: () => void
   onOpenWidgetBox?: () => void
-  onOpenAppearanceGuide?: () => void
+  onOpenAppearanceGuide?: (tab?: 'appearance' | 'guide') => void
   onOpenAiFinder?: (mode?: 'ai' | 'similar', initialQuery?: string) => void
   unreadNotifications?: number
 }

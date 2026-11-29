@@ -299,10 +299,12 @@ export interface FavoritesApi {
   /**
    * `imported` 是本次实际新增数（第 2 批第 11 项诚实性修复：旧语义把
    * “通过校验的条数”都算成新增，已存在 100 条再导同一文件也会报
-   * “已导入 100 条”）；`updated` 是指纹已存在、字段不同而被更新的
-   * 已存条目数；`alreadyExisted` 是已存在且内容一致被跳过的条数；
+   * “已导入 100 条”）；`updated` 是已存在、字段不同而被更新的
+   * 已存条目数（指纹命中整对象更新；仅 siteId 命中时只合并用户字段，
+   * 展示字段不动）；`alreadyExisted` 是已存在且内容一致被跳过的条数；
    * `addedSiteIds` 是本次新增的 siteId，供导入撤销（favorite.import-batch）用。
-   * 合并键是指纹（fingerprintUrl，SSOT），siteId 生成本身不动。
+   * 合并键是指纹优先、siteId 兜底（fingerprintUrl，SSOT）；仅 siteId 命中时
+   * 不碰展示字段，见下方合并分支。siteId 生成本身不动。
    */
   importJson: (json: string) => {
     ok: boolean
@@ -1408,10 +1410,14 @@ export function useFavorites(): FavoritesApi {
           // （哪怕是别的设备导出的）也不能把一条旧收藏塞进 24 小时箱。
           return { ...i, note, tags: seen.size > 0 ? [...seen] : undefined, ...quicklinkFields, triageStatus: undefined, triageAt: undefined, updatedAt: updatedAtOf(i) }
         })
-      // 合并键是指纹（SSOT）：同一站带 utm / www / http 与不带判同一条，
-      // 绝不按 siteId（原始 href 的 djb2）重复入库。siteId 生成本身不动。
-      // 同指纹已存在时：字段一致算 alreadyExisted；标题/标签/文件夹等
-      // 不同算 updated（原地更新已存条目，保留其 siteId/createdAt）。
+      // 合并键是指纹优先、siteId 兜底（SSOT 是指纹）：同一站带 utm / www /
+      // http 与不带判同一条，绝不按 siteId（原始 href 的 djb2）重复入库。
+      // siteId 生成本身不动。两档合并：
+      // - 指纹命中：同一条 URL，字段一致算 alreadyExisted；标题/标签/
+      //   文件夹等不同算 updated（原地更新已存条目，保留其 siteId/createdAt）。
+      // - 仅 siteId 命中：href 已不同（站点改链 / 旧备份里的旧链），文件里
+      //   的展示字段不可信，不接受旧值覆盖已存好链；只做用户字段的非破坏
+      //   合并，缺失值不清已存值；无用户字段变化时算 alreadyExisted。
       const merged: LocalFavorite[] = [...sharedFavorites]
       const byFingerprint = new Map<string, number>()
       const bySiteId = new Map<string, number>()
@@ -1435,21 +1441,55 @@ export function useFavorites(): FavoritesApi {
         (a.tags ?? []).join('\u0001') === (b.tags ?? []).join('\u0001') &&
         (a.quickPrefix ?? '') === (b.quickPrefix ?? '') &&
         (a.templateUrl ?? '') === (b.templateUrl ?? '')
+      // 仅 siteId 命中时的用户字段非破坏合并：只取导入条目里「有值」的用户字段，
+      // 缺失值（undefined / 空串 / null folderId）不清已存值；展示字段
+      // （title/href/icon/description）一律不动，triage 分流状态也不动。
+      // 无用户字段变化时返回 null，调用方按 alreadyExisted 计（不刷 updatedAt）。
+      const mergeSiteIdOnlyUserFields = (existing: LocalFavorite, item: LocalFavorite): Partial<LocalFavorite> | null => {
+        const patch: Partial<LocalFavorite> = {}
+        const note = typeof item.note === 'string' ? item.note : ''
+        if (note.length > 0 && note !== (existing.note ?? '')) patch.note = note
+        const incomingTags = Array.isArray(item.tags) && item.tags.length > 0 ? item.tags : null
+        if (incomingTags && incomingTags.join('\u0001') !== (existing.tags ?? []).join('\u0001')) patch.tags = incomingTags
+        if (typeof item.folderId === 'string' && item.folderId.length > 0 && item.folderId !== (existing.folderId ?? null)) patch.folderId = item.folderId
+        // 快捷链接是成对字段：只有导入带模板时才整体接管（前缀随模板走），
+        // 否则保留已存一对；模板相同且前缀相同则不动。
+        if (typeof item.templateUrl === 'string' && item.templateUrl.length > 0) {
+          if (item.templateUrl !== (existing.templateUrl ?? '') || (item.quickPrefix ?? '') !== (existing.quickPrefix ?? '')) {
+            patch.templateUrl = item.templateUrl
+            patch.quickPrefix = item.quickPrefix
+          }
+        }
+        return Object.keys(patch).length > 0 ? patch : null
+      }
       for (const item of valid) {
         const fp = fingerprintUrl(item.href)
         if (!fp) {
           extraSkippedInvalid++
           continue
         }
-        const at = byFingerprint.get(fp) ?? bySiteId.get(item.siteId)
+        const fingerprintAt = byFingerprint.get(fp)
+        const at = fingerprintAt ?? bySiteId.get(item.siteId)
         if (at !== undefined) {
           const existing = merged[at]!
           if (sameFields(existing, item)) {
             alreadyExisted++
-          } else {
+          } else if (fingerprintAt !== undefined) {
+            // 指纹命中：同一条 URL，按既有语义整对象覆盖（仅保留 siteId/createdAt）。
             // U-371：导入覆盖了已存条目 = 此刻的一次内容改动，记更新时刻
             merged[at] = { ...existing, ...item, siteId: existing.siteId, createdAt: existing.createdAt, updatedAt: Date.now() }
             updated++
+          } else {
+            // 仅 siteId 命中：href 已不同，文件里的展示字段不可信，不覆盖已存好链。
+            // （remove.bg 2026-12-01 下线是首例：旧备份 href 仍是 remove.bg，
+            //  本分支不改 href；显示层靠 favorites-live-resolve 回填。）
+            const userPatch = mergeSiteIdOnlyUserFields(existing, item)
+            if (userPatch === null) {
+              alreadyExisted++
+            } else {
+              merged[at] = { ...existing, ...userPatch, updatedAt: Date.now() }
+              updated++
+            }
           }
           continue
         }

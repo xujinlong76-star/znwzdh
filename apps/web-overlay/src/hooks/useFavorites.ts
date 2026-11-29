@@ -295,7 +295,7 @@ export interface FavoritesApi {
    * （配额满时原数据其实没留住，那句承诺会让用户以为还能找回）。
    */
   resetLocal: () => { backedUp: boolean }
-  exportJson: () => string
+  exportJson: (resolvedItems?: readonly LocalFavorite[]) => string
   /**
    * `imported` 是本次实际新增数（第 2 批第 11 项诚实性修复：旧语义把
    * “通过校验的条数”都算成新增，已存在 100 条再导同一文件也会报
@@ -1347,8 +1347,10 @@ export function useFavorites(): FavoritesApi {
    * 导出 v1 不带分流字段（已定）：triageStatus / triageAt 是本机流转状态，
    * 导出文件是旧存量——导入时一律进 permanent，带出去没有意义。
    */
-  const exportJson = useCallback(() => {
-    const items = sharedFavorites.map((f) => {
+  const exportJson = useCallback((resolvedItems?: readonly LocalFavorite[]) => {
+    // 调用方可传回填后的副本（如导出前 resolveFavorites 的结果）；缺省仍用内存快照。
+    // 只读不写盘：回填副本只进序列化，不回写 sharedFavorites。
+    const items = (resolvedItems ?? sharedFavorites).map((f) => {
       const copy = { ...f }
       delete copy.triageStatus
       delete copy.triageAt

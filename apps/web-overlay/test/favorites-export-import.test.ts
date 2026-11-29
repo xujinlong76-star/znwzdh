@@ -6,6 +6,7 @@ import {
   generateBookmarkId,
   sanitizeBookmarkUrl,
 } from '../src/lib/favorites-export-import'
+import { buildLiveIndex, resolveFavorites } from '../src/lib/favorites-live-resolve'
 
 describe('Universal Bookmarks Export & Import Engine', () => {
   const sampleFolders = [
@@ -296,5 +297,77 @@ https://dup.example.com/ 第二标题`
       expect(result.skippedCount).toBe(1)
       expect(result.droppedDuplicates ?? []).toHaveLength(0)
     })
+  })
+})
+
+/**
+ * 导出前 live 回填：收藏页 7 处导出（JSON/HTML/MD/批量×2/金库/插件清单）
+ * 序列化前先 resolveFavorites；只把回填副本喂给序列化器，不写盘。
+ * 旧 Remove.bg 快照（2026-12-01 停服）必须已是 Canva 深链。
+ */
+describe('导出前 live 回填（resolveFavorites → 序列化）', () => {
+  const folders = [{ id: 'f1', name: '开发工具' }]
+
+  const CANVA_ENTRY = {
+    id: 'nav-03b44480b539',
+    title: 'Remove.bg（已并入 Canva）',
+    href: 'https://www.canva.com/features/background-remover/',
+    icon: 'https://www.canva.com/favicon.ico',
+    description: '原 remove.bg 抠图功能已并入 Canva Background Remover；Canva Pro 付费功能，需登录，可免费试用',
+  }
+  const LIVE_INDEX = buildLiveIndex([CANVA_ENTRY])
+
+  const oldRemoveBg = {
+    siteId: 'nav-03b44480b539',
+    title: 'Remove.bg',
+    href: 'https://www.remove.bg',
+    icon: 'https://remove.bg/favicon.ico',
+    description: 'AI 一键抠图去背景',
+    folderId: 'f1',
+    tags: ['设计'],
+    note: '抠图备用',
+    createdAt: 1700000000000,
+  }
+
+  it('HTML 导出：已回填的旧 Remove.bg 写 Canva 深链与新标题，不含旧链', () => {
+    const html = exportFavoritesToHtml([...resolveFavorites([oldRemoveBg], LIVE_INDEX)], folders)
+    expect(html).toContain('<A HREF="https://www.canva.com/features/background-remover/"')
+    expect(html).toContain('>Remove.bg（已并入 Canva）</A>')
+    expect(html).toContain('ICON="https://www.canva.com/favicon.ico"')
+    expect(html).toContain('原 remove.bg 抠图功能已并入 Canva')
+    expect(html).not.toContain('https://www.remove.bg')
+    expect(html).not.toContain('https://remove.bg/favicon.ico')
+  })
+
+  it('Markdown 导出：同上，链接与标题均为 live 值，备注/标签保留', () => {
+    const md = exportFavoritesToMarkdown([...resolveFavorites([oldRemoveBg], LIVE_INDEX)], folders)
+    expect(md).toContain('- [Remove.bg（已并入 Canva）](https://www.canva.com/features/background-remover/)')
+    expect(md).toContain('*(备注: 抠图备用)*')
+    expect(md).toContain('[#设计]')
+    expect(md).not.toContain('https://www.remove.bg')
+  })
+
+  it('索引为 null 时回退快照：导出仍含旧链（与改动前一致，文案另行注明）', () => {
+    const html = exportFavoritesToHtml([...resolveFavorites([oldRemoveBg], null)], folders)
+    expect(html).toContain('<A HREF="https://www.remove.bg"')
+    expect(html).toContain('>Remove.bg</A>')
+  })
+
+  it('custom_site_* 自定义链接不回填：手输的旧 remove.bg 链接原样导出', () => {
+    const custom = { ...oldRemoveBg, siteId: 'custom_site_1' }
+    const html = exportFavoritesToHtml([...resolveFavorites([custom], LIVE_INDEX)], folders)
+    expect(html).toContain('<A HREF="https://www.remove.bg"')
+    expect(html).toContain('>Remove.bg</A>')
+  })
+
+  it('未命中 live 的条目原样导出，不静默删除', () => {
+    const gone = {
+      siteId: 'nav-gone',
+      title: '已下架站',
+      href: 'https://gone.example.com/',
+      createdAt: 1700000000000,
+    }
+    const html = exportFavoritesToHtml([...resolveFavorites([gone], LIVE_INDEX)], folders)
+    expect(html).toContain('<A HREF="https://gone.example.com/"')
   })
 })

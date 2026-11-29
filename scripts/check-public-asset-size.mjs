@@ -19,8 +19,9 @@
  * LIMITS（1 KB = 1024 B，与 check-bundle-budget.mjs 的 kb() 同口径）：
  *   阈值出处是 ci.yml 里 web-public-asset-size 步骤的注释（379782c 写步骤时留下
  *   的设计）；每个阈值都卡在当前树的最大值之上（品牌图标 120 KB > 现存最大
- *   chinatax.png 98.8 KB；JSON 250 KB > drama-media.json 211 KiB；SVG 50 KB >
- *   w3c.svg 42.4 KB），即这枚门禁在当前 main 上是绿的——红只会来自新增的巨型文件。
+ *   chinatax.png 98.8 KB，品牌 svg w3c.svg 42.4 KB 亦按 120 KB 判；JSON 250 KB >
+ *   drama-media.json 211 KiB；SVG 50 KB > 品牌目录外的 logo.svg 1.6 KB），
+ *   即这枚门禁在当前 main 上是绿的——红只会来自新增的巨型文件。
  *   - brand-icons/** 一律 120 KB（目录规则优先于扩展名规则：品牌 svg 也按 120 KB 判）
  *   - **\/*.svg（品牌目录之外）50 KB
  *   - **\/*.min.js：gzip 后 50 KB（量的是传输体积，不是磁盘体积）

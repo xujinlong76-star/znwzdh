@@ -13,7 +13,7 @@ async function openSearch(page: Page) {
   return input;
 }
 
-test.describe('核心旅程 1：首页检索与 0-RTT 意图微部件', () => {
+test.describe('核心旅程 1：首页检索与即输即算意图微部件', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
   });

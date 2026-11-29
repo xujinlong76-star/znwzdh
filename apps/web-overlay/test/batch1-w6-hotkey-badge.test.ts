@@ -44,6 +44,13 @@ function overlayRoot(): string {
 
 const ROOT = overlayRoot()
 const paletteSrc = readFileSync(join(ROOT, 'src/components/search-palette.tsx'), 'utf8')
+/**
+ * 即输即算收敛后的新家（search-command-panel-1130）：工具组徽标与底部提示
+ * 行已随 InstantIntentCard / SearchCommandPanel 搬进 `search/` 子目录，
+ * 源码守卫要两处一起读，只读 paletteSrc 会漏数。
+ */
+const instantSrc = readFileSync(join(ROOT, 'src/components/search/InstantIntentCard.tsx'), 'utf8')
+const commandPanelSrc = readFileSync(join(ROOT, 'src/components/search/SearchCommandPanel.tsx'), 'utf8')
 
 /** renderToString 的 HTML 去标签后即 textContent（单遍状态机：单次正则对嵌套标签会拼活，见 html-text.ts）。 */
 const textOf = (html: string) => stripHtmlTags(html)
@@ -89,31 +96,48 @@ describe('NavDigitBadge（D3：徽标）', () => {
   })
 
   it('源码守卫：9 组结果行（建议/快捷链接/DIY/场景/收藏/操作/工具/插件/站点）各挂一个徽标', () => {
-    expect(paletteSrc.match(/<NavDigitBadge index=/g)?.length).toBe(9)
-    expect(paletteSrc).toContain("if (index < 0 || index > 9) return null")
-    expect(paletteSrc).toContain("const digit = index === 9 ? '0' : String(index + 1)")
+    // 2026-11-30 search-command-panel-1130：工具组收敛进 InstantIntentCard，
+    // 它的徽标随文件搬走，9 组之和须两处一起数（8 在 palette + 1 在 InstantIntentCard）；
+    // 徽标组件本身的守卫逻辑（index 越界 return null、9 显示 0）也随之搬走。
+    const countIn = (src: string) => src.match(/<NavDigitBadge index=/g)?.length ?? 0
+    expect(countIn(paletteSrc) + countIn(instantSrc)).toBe(9)
+    expect(countIn(paletteSrc)).toBe(8)
+    expect(countIn(instantSrc)).toBe(1)
+    expect(instantSrc).toContain("if (index < 0 || index > 9) return null")
+    expect(instantSrc).toContain("const digit = index === 9 ? '0' : String(index + 1)")
   })
 })
 
 describe('PaletteFooterHint（D3：底部提示行文案逐字）', () => {
-  it('文案一字不差：↑↓ 选择 · Enter 打开 · Alt+1–0 直达前 10 条 · Esc 关闭', () => {
-    const text = textOf(renderToString(createElement(PaletteFooterHint)))
-    expect(text).toBe('↑↓ 选择 · Enter 打开 · Alt+1–0 直达前 10 条 · Esc 关闭')
+  // 2026-11-30 search-command-panel-1130（R7 按新行为改写）：派单 P0-4 要求
+  // 提示行补上 Tab / Space 说明，派单底部提示条定稿为
+  // `↑↓ 选择 · Enter 打开 · Tab 切模式 · > 跑命令 · Esc 关闭`；
+  // 本实现另按 P0-4 加了 `Space 速览 ·` 一段；`Alt+1–0 直达` 不再占
+  // 提示行篇幅（Alt+数字直达功能本身未动，接线守卫见下），en dash 随之消失。
+  it('文案一字不差：↑↓ 选择 · Enter 打开 · Tab 切模式 · Space 速览 · > 跑命令 · Esc 关闭', () => {
+    // renderToString 把 `>` 转成 `&gt;`，stripHtmlTags 不解码，先归一化再比。
+    const text = textOf(renderToString(createElement(PaletteFooterHint))).replaceAll('&gt;', '>')
+    expect(text).toBe('↑↓ 选择 · Enter 打开 · Tab 切模式 · Space 速览 · > 跑命令 · Esc 关闭')
   })
 
-  it('标点是全角 ·（U+00B7）与 en dash –（U+2013），不是半角点与连字符', () => {
-    const text = textOf(renderToString(createElement(PaletteFooterHint)))
-    // 三个 · 分隔出四段
-    expect(text.split('·')).toHaveLength(4)
-    // dash 从渲染文本里取位置，不依赖测试里手打的字符
-    const dash = text[text.indexOf('Alt+1') + 5]!
-    expect(dash.charCodeAt(0)).toBe(0x2013)
+  it('标点是全角 ·（U+00B7），不是半角点与连字符', () => {
+    const text = textOf(renderToString(createElement(PaletteFooterHint))).replaceAll('&gt;', '>')
+    // 五个 · 分隔出六段
+    expect(text.split('·')).toHaveLength(6)
+    expect(text).not.toContain(' - ')
     expect(text).not.toContain('Alt+1-0')
   })
 
-  it('源码守卫：底部提示行只此一处；Alt+1–0 的 kbd 只出现一次（另一次在上方注释里）', () => {
-    expect(paletteSrc.match(/<PaletteFooterHint \/>/g)?.length).toBe(1)
-    expect(paletteSrc.match(/>Alt\+1–0</g)?.length).toBe(1)
+  it('源码守卫：底部提示行在 SearchCommandPanel 内只此一处；新段 Tab / Space / > 各在 JSX 里', () => {
+    expect(commandPanelSrc.match(/<PaletteFooterHint commandMode/g)?.length).toBe(1)
+    // 提示行是 chip('键') + {' '}文案拼出来的，断言 JSX 片段而非整句
+    //（整句只在上方注释里，注释不能当守卫）。
+    expect(commandPanelSrc).toContain("{chip('Tab')}")
+    expect(commandPanelSrc).toContain('切模式')
+    expect(commandPanelSrc).toContain("{chip('Space')}")
+    expect(commandPanelSrc).toContain('速览')
+    expect(commandPanelSrc).toContain("{chip('>')}")
+    expect(commandPanelSrc).toContain('跑命令')
   })
 })
 
@@ -123,7 +147,10 @@ describe('onSearchKeyDown 的 Alt+数字分支（D1/D2 接线守卫）', () => {
     // W6b 补丁 3：Alt 分支先经 altDigitFromKeyOrCode(e.key, e.code) 取数字
     // （macOS e.code 回退），再调 altDigitTargetIndex(digit, …)
     const altAt = paletteSrc.indexOf('altDigitFromKeyOrCode(e.key, e.code)')
-    const enterAt = paletteSrc.indexOf("if (e.key === 'Enter') {")
+    // 2026-11-30 search-command-panel-1130：`>` 命令态的 Enter 分支在
+    // Alt 分支之前（命令态先分流），这里要的结果态 Enter 须从 altAt
+    // 之后找，否则第一次命中是命令态的 Enter。
+    const enterAt = paletteSrc.indexOf("if (e.key === 'Enter') {", altAt)
     expect(arrowAt).toBeGreaterThan(-1)
     expect(altAt).toBeGreaterThan(arrowAt)
     expect(enterAt).toBeGreaterThan(altAt)
@@ -135,7 +162,8 @@ describe('onSearchKeyDown 的 Alt+数字分支（D1/D2 接线守卫）', () => {
 
   it('命中后与 Enter 打开同一行：先滚进可视区再点真实元素（与 Enter 分支同款）', () => {
     const altAt = paletteSrc.indexOf('altDigitFromKeyOrCode(e.key, e.code)')
-    const enterAt = paletteSrc.indexOf("if (e.key === 'Enter') {")
+    // 同上：结果态 Enter 在 altAt 之后找（命令态 Enter 在前，不取它）。
+    const enterAt = paletteSrc.indexOf("if (e.key === 'Enter') {", altAt)
     const segment = paletteSrc.slice(altAt, enterAt)
     expect(segment).toContain('const el = findOptionElement(target)')
     expect(segment).toContain("el.scrollIntoView({ block: 'nearest' })")

@@ -2,7 +2,8 @@
  * 搜索框 AI 模式守卫（T8）。
  *
  * 锁住三件事，任何一项被删掉都会让 AI 模式失效或撒谎：
- *  1. 搜索框里有 AI 切换按钮（aria-pressed 标明开/关），点它进模式；
+ *  1. 输入框右侧没有 AI 切换按钮——入口收敛到顶栏模式 Tab 与行首
+ *     `?` / `ai ` 前缀（2026-11-30 按规格改写：输入框右侧去重，按钮已删）；
  *  2. AI 模式下回车直接问 AI 找站（openCopilot 带整句查询），而不是
  *     打开第一条站内结果；空查询不发；
  *  3. 模式有记忆（localStorage）与键盘入口（行首 `?` / `ai ` 前缀，
@@ -64,10 +65,15 @@ describe('模式记忆 read/writeSearchAiMode', () => {
 describe('SearchPalette 接线（源码守卫）', () => {
   const src = overlaySource('src/components/search-palette.tsx')
 
-  it('搜索框里有 AI 切换按钮（aria-pressed 标明开/关）', () => {
-    expect(src).toContain('aria-pressed={aiMode}')
-    expect(src).toContain('切换到 AI 模式')
-    expect(src).toContain('toggleAiMode')
+  it('输入框右侧无 AI 切换按钮（入口收敛到顶栏 Tab + ?/ai 前缀）', () => {
+    // 改写原因（2026-11-30，R7）：规格要求输入框右侧去重，分支有意删掉了
+    // 输入框右侧的 AI 切换按钮（aria-pressed={aiMode} / toggleAiMode）；
+    // AI 入口只剩顶栏模式 Tab 与行首 `?` / `ai ` 前缀。断言按新行为改写，不删除。
+    expect(src).not.toContain('aria-pressed={aiMode}')
+    expect(src).not.toContain('切换到 AI 模式')
+    expect(src).not.toContain('toggleAiMode')
+    expect(src).toContain("selectDiscoveryTab('ai')")
+    expect(src).toContain('AI 找站')
   })
 
   it('AI 模式下回车问 AI 找站（整句查询发给 openCopilot），空查询不发', () => {

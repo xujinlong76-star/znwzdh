@@ -4,20 +4,22 @@ import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 
 /**
- * 首屏副标题提示（首屏瘦身）：
- * 主内容区不再渲染大号 H1 标题块（品牌 h1 已移到左侧边栏），副标题只在两种
- * 场景下以单行轻量条出现，且可关闭：
- *   - 首次访问（本机未记录到访过）
- *   - 搜索框聚焦（输入中需要一点上下文提示）
- * 关闭后写入本机，不再出现（首次访问与搜索聚焦均不再触发）。
+ * 首屏副标题提示（常驻价值主张，2026-11-29 16:22 进化轮）：
+ * 主内容区不再渲染大号 H1 标题块（品牌 h1 已移到左侧边栏），副标题以单行
+ * 轻量条常驻在搜索框下方、可关闭，讲清本站是干什么的——「说一句话，AI
+ * 帮你找到对的网站」。此前（2026-11-21 首屏瘦身）它只在首次访问出现 6 秒
+ * 即自动收起：回访用户首屏没有任何价值主张文案，新用户唯一一次读到的定位
+ * 介绍还可能走回退链吐出过时的上游描述句（设计书签站口径），等于 3 秒内
+ * 讲不清「与普通导航有何不同、该怎么开始」。常驻后：
+ *   - 未聚焦搜索时显示 tagline（内容源 basic.tagline，缺省见下）；
+ *   - 搜索框聚焦时切为操作提示（输入中需要一点上下文提示）；
+ *   - X 按钮永久关闭（写 dismissed 键），关闭后两种场景均不再出现。
+ * 不恢复大 Hero 横幅（2026-11-21 首屏瘦身决策不变）；文案不写站数
+ * （290 / 388 / 392 三口径未对齐，写数字即可能被证伪）。
  * 搜索聚焦通过 document focusin/focusout 监听识别：聚焦元素为 placeholder
  * 或 aria-label 含「搜索」的输入框时即视为搜索聚焦（不改顶栏搜索组件）。
- * 首访再削（2026-11-21）：提示条退为无边框纯文本行（占位 24px，旧 42px），
- * 且首次访问展示 6 秒后自动平滑收起到 0 高（稳态与回访同高）；收起不写
- * dismissed 键，搜索聚焦的提示功能不受影响。
  */
 const DISMISSED_KEY = 'navhub:subtitle-hint-dismissed'
-const VISITED_KEY = 'navhub:visited'
 
 function isSearchInput(el: Element | null): boolean {
   if (!el) return false
@@ -28,39 +30,19 @@ function isSearchInput(el: Element | null): boolean {
   return placeholder.includes('搜索') || ariaLabel.includes('搜索')
 }
 
+export const HOME_VALUE_PROP = '说一句话，AI 帮你找到对的网站'
+
 export function HomeSubtitleHint({ tagline }: { tagline?: string }) {
   const [mounted, setMounted] = useState(false)
   const [dismissed, setDismissed] = useState(true)
-  // 首次访问只判定一次（懒初始化，渲染时读本机）：StrictMode 会两次调用 effect，
-  // 若在 effect 里先写 visited 再重读，第二次会误判为「非首次」导致提示不出现。
-  // 这里在首帧渲染时就定下 isFirstVisit，effect 只负责把 visited 落盘（供下次访问用），
-  // 不再重读重算。SSR 时 window 不存在，返回 false（反正 mounted 前不渲染，无水合差）。
-  const [isFirstVisit] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false
-    try {
-      return window.localStorage.getItem(VISITED_KEY) !== '1'
-    } catch {
-      return false
-    }
-  })
   const [searchFocused, setSearchFocused] = useState(false)
-  // 首次访问提示 6 秒后自动收起（平滑过渡到 0 高，不再占首屏高度）：
-  // 新用户有 6 秒读完这句短提示（默认标语约 18 字、分类描述约 50 字均够读）；
-  // 收起只针对首次访问展示，搜索聚焦时不收（渲染条件里 searchFocused 会覆盖），
-  // 且不写 dismissed 键——下次访问靠 visited 键本来就不再展示，搜索聚焦的
-  // 提示功能也得以保留。X 按钮仍是永久关闭（写 dismissed 键）。
-  const [autoHidden, setAutoHidden] = useState(false)
 
   useEffect(() => {
     setMounted(true)
     try {
       setDismissed(window.localStorage.getItem(DISMISSED_KEY) === '1')
-      // 首次访问落盘（供下次访问判定用）；本次的 isFirstVisit 已由懒初始化定下，不重读
-      if (isFirstVisit) {
-        window.localStorage.setItem(VISITED_KEY, '1')
-      }
     } catch {
-      // 存储受限时默认不展示（不打扰），搜索聚焦仍可触发
+      // 存储受限时默认展示（不打扰），搜索聚焦仍可触发
       setDismissed(false)
     }
 
@@ -74,13 +56,11 @@ export function HomeSubtitleHint({ tagline }: { tagline?: string }) {
     document.addEventListener('focusout', onFocusOut)
     // 若挂载时搜索框已聚焦（如 / 快捷键刚呼出），补一次初始判定
     setSearchFocused(isSearchInput(document.activeElement))
-    const autoHideTimer = window.setTimeout(() => setAutoHidden(true), 6000)
     return () => {
-      window.clearTimeout(autoHideTimer)
       document.removeEventListener('focusin', onFocusIn)
       document.removeEventListener('focusout', onFocusOut)
     }
-  }, [isFirstVisit])
+  }, [])
 
   const dismiss = () => {
     setDismissed(true)
@@ -92,34 +72,25 @@ export function HomeSubtitleHint({ tagline }: { tagline?: string }) {
   }
 
   if (!mounted || dismissed) return null
-  if (!isFirstVisit && !searchFocused) return null
-  // 自动收起只压首次访问展示；搜索聚焦时照常出现（不受 autoHidden 影响）
-  const collapsed = autoHidden && !searchFocused
 
-  // 提示条轻量化 + 6 秒自动收起（2026-11-21）：
-  // 本地：带边框卡片 → 无边框无底色纯文本行（约 20px，关闭钮悬停显形）；
-  // main：6 秒后自动收起（max-h/opacity/margin 平滑过渡 500ms 到 0 高），
-  // 稳态首访与回访同高，引导价值保留在前 6 秒与搜索聚焦时。
+  // 常驻单行轻量条（约 20px，无边框无底色纯文本行，关闭钮悬停显形）：
+  // 未聚焦时是价值主张，聚焦搜索时切为操作提示。
   return (
     <div
       role="note"
       aria-label="副标题提示"
-      aria-hidden={collapsed || undefined}
-      className={`group/hint overflow-hidden transition-all duration-500 ease-in-out ${
-        collapsed ? 'mb-0 max-h-0 opacity-0' : 'mb-1.5 max-h-8 opacity-100'
-      }`}
+      className="group/hint mb-1.5 max-h-8 overflow-hidden opacity-100"
     >
       <div className="flex items-center gap-2 px-0.5 text-xs leading-5 text-muted-foreground">
         <span className="min-w-0 flex-1 truncate">
           {searchFocused
             ? '输入关键词快速找站，支持拼音与语义；按 / 呼出超级搜索，按 Esc 收起。'
-            : (tagline || 'AI 原生智能网址导航与研发效率中枢')}
+            : (tagline || HOME_VALUE_PROP)}
         </span>
         <button
           type="button"
           onClick={dismiss}
           aria-label="关闭副标题提示"
-          tabIndex={collapsed ? -1 : undefined}
           className="inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover/hint:opacity-100"
         >
           <X className="h-3 w-3" />

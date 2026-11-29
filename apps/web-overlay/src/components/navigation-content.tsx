@@ -2106,7 +2106,7 @@ export function NavigationContent({
               点击单分类直达时一并自动收起，聚焦当前分类内容。 */}
           {!isCategoryFocused && (
             <HomeSubtitleHint
-              tagline={homeControl.basic.tagline || siteData.basic.description || 'AI 原生智能网址导航与研发效率中枢'}
+              tagline={homeControl.basic.tagline || siteData.basic.description || '说一句话，AI 帮你找到对的网站'}
             />
           )}
 

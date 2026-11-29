@@ -43,7 +43,7 @@ export async function getPluginSyncJobStatus(
   jobId: string,
 ): Promise<Record<string, unknown>> {
   const rows = await ctx.repo.raw(
-    "SELECT id, kind, status, error, progress_done, progress_total, created_at, updated_at, duration_ms FROM jobs WHERE id = ? LIMIT 1",
+    "SELECT id, kind, status, error, progress_done, progress_total, attempts, next_run_at, created_at, updated_at, duration_ms FROM jobs WHERE id = ? LIMIT 1",
     [jobId],
   );
   const row = rows[0] as
@@ -54,6 +54,8 @@ export async function getPluginSyncJobStatus(
         error: unknown;
         progress_done: unknown;
         progress_total: unknown;
+        attempts: unknown;
+        next_run_at: unknown;
         created_at: unknown;
         updated_at: unknown;
         duration_ms: unknown;
@@ -78,6 +80,15 @@ export async function getPluginSyncJobStatus(
     jobId: String(row.id),
     status,
     progress: { done: Number(row.progress_done ?? 0), total: Number(row.progress_total ?? 0) },
+    /**
+     * 已尝试次数与下次自动重试时间。Runner 的重试状态机（见 completeJob）：
+     * 未耗尽的失败不写 'retrying'，而是把行写回 'pending' + error + next_run_at
+     * （下次退避时间）——所以「pending + error 非空 + attempts>0」就是
+     * 「首败、等自动重试」，不是「还没跑」。'retrying' 只出现在事件总线推送里，
+     * 库里没有这一态；这里如实报库值，不另造映射（与 /api/jobs、backup 口径一致）。
+     */
+    attempts: Number(row.attempts ?? 0),
+    nextRunAt: row.next_run_at == null ? null : Number(row.next_run_at),
     startedAt: Number(row.created_at ?? 0),
     finishedAt: finished ? Number(row.updated_at ?? 0) : null,
     /**

@@ -1,5 +1,6 @@
 import type { Repository } from "../repository.ts";
 import { randomUUID } from "node:crypto";
+import { pluginOwnerKey } from "./plugins.ts";
 
 function escapeLikePrefix(value: string): string {
   return value.replace(/[\\%_]/g, (ch) => "\\" + ch);
@@ -383,6 +384,69 @@ export async function mergeIdentity(
     // 7) E2EE 金库：服务端无明文，无法合并；保留源密文并交由前端二选一
     const sourceVault = await repo.raw("SELECT 1 AS ok FROM user_vault_sync WHERE user_id = ? LIMIT 1", [source]);
     stats.vaultNeedsChoice = Boolean(sourceVault[0]);
+
+    // 7.5) 插件作者身份与作者档案：owner_key 是 pluginOwnerKey(identity) 的不可逆哈希，
+    //      不能按原始 identity 直接搬迁。插件作品与作者公开档案必须同步切换到 canonical key。
+    const sourceOwnerKey = pluginOwnerKey(source);
+    const targetOwnerKey = pluginOwnerKey(target);
+    await repo.run(
+      "UPDATE plugins SET owner_identity = ?, owner_key = ? WHERE owner_identity = ?",
+      [target, targetOwnerKey, source],
+    );
+
+    const sourceAuthorProfile = (
+      await repo.raw("SELECT * FROM plugin_author_profiles WHERE owner_key = ? LIMIT 1", [sourceOwnerKey])
+    )[0];
+    if (sourceAuthorProfile) {
+      const targetAuthorProfile = (
+        await repo.raw("SELECT * FROM plugin_author_profiles WHERE owner_key = ? LIMIT 1", [targetOwnerKey])
+      )[0];
+      if (!targetAuthorProfile) {
+        await repo.run("UPDATE plugin_author_profiles SET owner_key = ? WHERE owner_key = ?", [
+          targetOwnerKey,
+          sourceOwnerKey,
+        ]);
+      } else {
+        // 两个账号都有作者档案时，以目标档案为主；目标字段为空时才继承源字段。
+        // links 是 JSON map，按同一「目标优先」规则合并，避免丢失源账号已填写的链接。
+        const parseLinks = (raw: unknown): Record<string, unknown> => {
+          if (typeof raw !== "string" || !raw) return {};
+          try {
+            const value = JSON.parse(raw) as unknown;
+            return value && typeof value === "object" && !Array.isArray(value)
+              ? value as Record<string, unknown>
+              : {};
+          } catch {
+            return {};
+          }
+        };
+        const mergedLinks = {
+          ...parseLinks(sourceAuthorProfile.links),
+          ...parseLinks(targetAuthorProfile.links),
+        };
+        const preferTarget = (key: string): unknown =>
+          targetAuthorProfile[key] != null && String(targetAuthorProfile[key]).trim() !== ""
+            ? targetAuthorProfile[key]
+            : sourceAuthorProfile[key] ?? null;
+        await repo.run(
+          `UPDATE plugin_author_profiles
+             SET display_name = ?, bio = ?, avatar = ?, links = ?, donate_url = ?,
+                 created_at = ?, updated_at = ?
+           WHERE owner_key = ?`,
+          [
+            preferTarget("display_name"),
+            preferTarget("bio"),
+            preferTarget("avatar"),
+            JSON.stringify(mergedLinks),
+            preferTarget("donate_url"),
+            Math.min(Number(sourceAuthorProfile.created_at ?? Date.now()), Number(targetAuthorProfile.created_at ?? Date.now())),
+            Math.max(Number(sourceAuthorProfile.updated_at ?? 0), Number(targetAuthorProfile.updated_at ?? 0)),
+            targetOwnerKey,
+          ],
+        );
+        await repo.run("DELETE FROM plugin_author_profiles WHERE owner_key = ?", [sourceOwnerKey]);
+      }
+    }
 
     // 8) 插件安装/星标/评价：按复合主键去重，并精确维护 plugins.install_count / star_count 守恒：
     //    - 源身份当初安装/星标时已对 plugins 表执行过 +1；

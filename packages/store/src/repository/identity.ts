@@ -384,6 +384,50 @@ export async function mergeIdentity(
     const sourceVault = await repo.raw("SELECT 1 AS ok FROM user_vault_sync WHERE user_id = ? LIMIT 1", [source]);
     stats.vaultNeedsChoice = Boolean(sourceVault[0]);
 
+    // 7.8) 公开页、对照快照/分享：这些记录以 owner_identity 归属，
+    //      身份合并后必须迁移，否则新账号的管理列表会丢失；公开 slug 与冻结副本保持不变。
+    await repo.run("UPDATE public_pages SET owner_identity = ? WHERE owner_identity = ?", [target, source]);
+    await repo.run("UPDATE comparison_snapshots SET owner_identity = ? WHERE owner_identity = ?", [target, source]);
+    await repo.run("UPDATE comparison_snapshot_shares SET owner_identity = ? WHERE owner_identity = ?", [target, source]);
+
+    // 站点价格有 UNIQUE(owner_identity, site_id)：源/目标同站冲突时保留 updated_at 较新的记录，
+    // 不允许直接 UPDATE 导致唯一键异常，也不丢失较新的价格信息。
+    const sourcePrices = await repo.raw("SELECT * FROM site_prices WHERE owner_identity = ?", [source]);
+    for (const price of sourcePrices) {
+      const targetPrice = (
+        await repo.raw(
+          "SELECT * FROM site_prices WHERE owner_identity = ? AND site_id = ? LIMIT 1",
+          [target, price.site_id],
+        )
+      )[0];
+      if (!targetPrice) {
+        await repo.run("UPDATE site_prices SET owner_identity = ? WHERE id = ?", [target, price.id]);
+        continue;
+      }
+      if (Number(price.updated_at ?? 0) > Number(targetPrice.updated_at ?? 0)) {
+        await repo.run(
+          `UPDATE site_prices
+             SET amount_minor = ?, currency = ?, period = ?, free_tier_limit = ?,
+                 source_type = ?, source_url = ?, verified_at = ?, created_at = ?, updated_at = ?
+           WHERE id = ?`,
+          [
+            price.amount_minor,
+            price.currency,
+            price.period,
+            price.free_tier_limit ?? null,
+            price.source_type,
+            price.source_url ?? null,
+            price.verified_at,
+            Math.min(Number(price.created_at ?? Date.now()), Number(targetPrice.created_at ?? Date.now())),
+            price.updated_at,
+            targetPrice.id,
+          ],
+        );
+      }
+      // 目标行存在时，合并结果只保留一条价格记录（较新者胜出）。
+      await repo.run("DELETE FROM site_prices WHERE id = ?", [price.id]);
+    }
+
     // 8) 插件安装/星标/评价：按复合主键去重，并精确维护 plugins.install_count / star_count 守恒：
     //    - 源身份当初安装/星标时已对 plugins 表执行过 +1；
     //    - 若目标尚无该记录（changes > 0）：直接迁入，随后源行删除，活跃总数一增一减保持不变；

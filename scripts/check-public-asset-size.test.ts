@@ -1,185 +1,236 @@
 /**
- * `check-public-asset-size.mjs` 的判据用例。
+ * `check-public-asset-size.mjs` 的用例。
  *
- * 这枚门禁锁的是「多大算超限」，与 prepush-gates.test.ts 锁的「跑不跑 / 脏了跳不跳」
- * 是两个层面：前者是阈值判定本身，后者是调度决策。判据零覆盖时，把 `brandIconSvgKb`
- * 从 50 改成 500 或把比较写成 `kb > 5000`，门禁照样「跑起来、退出 0」，看起来一切正常。
- *
- * 关键约束：脚本 `:18` 把扫描根写死成 `resolve(process.cwd(), "apps/web-overlay/public")`，
- * 不读参数也不读环境变量。所以每个用例都在 mkdtemp 出来的临时目录里造出同构的
- * `apps/web-overlay/public/...`，再用**绝对脚本路径** + `cwd: tmpdir` 起子进程
- * （cwd 变了，相对路径就找不到脚本了）。这样测的是仓库里那份真脚本，不复制、不 mock。
- *
- * 阈值口径（脚本 `:24-29`，本文件只读不改）：
- *   brandIconSvgKb 50 / brandIconAnyKb 120 / minJsGzipKb 50 / jsonKb 250
+ * 这枚门禁的来历：379782c 在 ci.yml 与 gates.json 里登记了它，却漏提交了脚本
+ * 本身——仓库里只有「步骤 + 清单」，没有执行体，test-web 一旦跑到这一步就会
+ * 倒在文件不存在上。这里用真实文件与真实 git 仓库钉住它的行为，包括它最容易
+ * 退化成空转的三个地方：
+ *   1) LIMITS 只有一份：CI 全量档与 pre-push --unpushed 档共用同一张表——
+ *      两档判据分裂时，一档收紧另一档还在放行，没人看得出来；
+ *   2) .min.js 量的是 gzip 后大小，不是磁盘大小（可压缩内容再大也传不出去多少）；
+ *   3) --unpushed 只判未推送 blob：已推送的大文件每次 push 都报一遍，
+ *      只会把钩子变成噪音（与 check-large-files.mjs 同一条口径）。
+ * 另外钉住「不在 LIMITS 里的类型不判」：239 KB 的普通 .js（xiaomaomao.js
+ * 前例）不是 .min.js，扩口径要先补 LIMITS 与测试，不要悄悄加规则。
  */
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { fileURLToPath } from "node:url";
+import { afterAll, describe, expect, it } from "vitest";
+import {
+  LIMITS,
+  PUBLIC_REL,
+  checkEntries,
+  limitFor,
+} from "./check-public-asset-size.mjs";
 
-// 在模块加载时取仓库根（此时 cwd 还是仓库根，后面的用例只改子进程的 cwd）。
-const REPO_ROOT = process.cwd();
-const SCRIPT = resolve(REPO_ROOT, "scripts", "check-public-asset-size.mjs");
-const SOURCE = readFileSync(SCRIPT, "utf8");
-const PUBLIC_REL = join("apps", "web-overlay", "public");
-
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const SCRIPT = join(ROOT, "scripts", "check-public-asset-size.mjs");
 const KB = 1024;
-const tempDirs: string[] = [];
 
-afterEach(() => {
+const tempDirs: string[] = [];
+afterAll(() => {
   for (const dir of tempDirs.splice(0)) {
     try {
       rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
     } catch {
-      // Windows 上偶发 EBUSY（文件句柄未释放）：临时目录留给系统清理，不影响断言
+      // Windows 上偶发 EBUSY（git 句柄未释放）：临时目录留给系统清理，不影响断言
     }
   }
 });
 
-function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "navhub-public-asset-"));
+function tempDir(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
   tempDirs.push(dir);
   return dir;
 }
 
-/** 造一个只含指定文件的 public/ 目录；键是相对 public/ 的 POSIX 路径。 */
-function makePublic(files: Record<string, Buffer>): string {
-  const cwd = tempDir();
-  const pub = join(cwd, PUBLIC_REL);
-  mkdirSync(pub, { recursive: true });
+function run(args: string[], cwd = ROOT) {
+  const res = spawnSync(process.execPath, [SCRIPT, ...args], {
+    cwd,
+    encoding: "utf8",
+  });
+  return { status: res.status ?? -1, out: `${res.stdout ?? ""}${res.stderr ?? ""}` };
+}
+
+function git(cwd: string, args: string[]): string {
+  return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+}
+
+/** 在临时目录里搭一个带 public/ 布局的真实 git 仓库（无 remote = 全部未推送）。 */
+function makeRepo(): string {
+  const dir = tempDir("navhub-public-asset-");
+  git(dir, ["init", "-q"]);
+  git(dir, ["config", "user.email", "guard@test.local"]);
+  git(dir, ["config", "user.name", "guard-test"]);
+  git(dir, ["config", "commit.gpgsign", "false"]);
+  mkdirSync(join(dir, PUBLIC_REL, "brand-icons"), { recursive: true });
+  writeFileSync(join(dir, "README.md"), "seed\n");
+  git(dir, ["add", "README.md"]);
+  git(dir, ["commit", "-q", "-m", "init"]);
+  return dir;
+}
+
+function commitFile(repo: string, rel: string, content: string | Buffer): void {
+  const full = join(repo, rel);
+  mkdirSync(dirname(full), { recursive: true });
+  writeFileSync(full, content);
+  git(repo, ["add", rel]);
+  git(repo, ["commit", "-q", "-m", `add ${rel}`]);
+}
+
+/** 磁盘档夹具：按给定文件表建一个 public/ 目录（相对路径 → 内容）。 */
+function publicFixture(files: Record<string, string | Buffer>): string {
+  const dir = tempDir("navhub-public-asset-disk-");
   for (const [rel, content] of Object.entries(files)) {
-    const full = join(pub, ...rel.split("/"));
+    const full = join(dir, rel);
     mkdirSync(dirname(full), { recursive: true });
     writeFileSync(full, content);
   }
-  return cwd;
+  return dir;
 }
 
-function run(cwd: string): { code: number | null; out: string } {
-  const r = spawnSync(process.execPath, [SCRIPT], { cwd, encoding: "utf8" });
-  return { code: r.status, out: `${r.stdout}${r.stderr}` };
-}
-
-describe("通过路径", () => {
-  it("空 public 目录：exit 0，报出扫描 0 个文件", () => {
-    const { code, out } = run(makePublic({}));
-    expect(code, out).toBe(0);
-    expect(out).toContain("已扫描 0 个文件");
-    expect(out).toContain("0 项超限");
+describe("public-asset-size：LIMITS（CI 全量档与 --unpushed 档共用一份）", () => {
+  it("四档阈值与 ci.yml 注释一致：SVG 50 KB / 品牌图标 120 KB / .min.js gzip 50 KB / JSON 250 KB", () => {
+    expect(LIMITS.svgBytes).toBe(50 * KB);
+    expect(LIMITS.brandIconsBytes).toBe(120 * KB);
+    expect(LIMITS.minJsGzipBytes).toBe(50 * KB);
+    expect(LIMITS.jsonBytes).toBe(250 * KB);
   });
 
-  it("只有合规小文件：exit 0，扫描数按实际文件数报（不虚报）", () => {
-    const { code, out } = run(
-      makePublic({
-        "logo.svg": Buffer.alloc(10 * KB, 0x41),
-        "nested/deep/note.json": Buffer.alloc(20 * KB, 0x42),
-        "app.min.js": Buffer.from("a".repeat(10 * KB)),
-      }),
-    );
-    expect(code, out).toBe(0);
-    expect(out).toContain("已扫描 3 个文件");
-    expect(out).toContain("0 项超限");
-  });
-});
-
-describe("brand-icons 阈值", () => {
-  it("brand-icons 下的 SVG 超过 50 KB：exit 1，报 SVG 图标上限", () => {
-    const { code, out } = run(makePublic({ "brand-icons/x.svg": Buffer.alloc(60 * KB, 0x3c) }));
-    expect(code, out).toBe(1);
-    expect(out).toContain("SVG 图标上限");
-    expect(out).toContain("brand-icons/x.svg");
-    expect(out).toContain("50 KB");
-  });
-
-  it("brand-icons 下的 SVG 49 KB：在阈值内，exit 0", () => {
-    const { code, out } = run(makePublic({ "brand-icons/x.svg": Buffer.alloc(49 * KB, 0x3c) }));
-    expect(code, out).toBe(0);
-    expect(out).toContain("0 项超限");
+  it("品牌目录规则优先于扩展名规则：brand-icons 下的 svg 按 120 KB 判，不按 50 KB", () => {
+    expect(limitFor("brand-icons/w3c.svg")).toEqual({
+      limitBytes: 120 * KB,
+      rule: "品牌图标 120 KB",
+      measured: "size",
+    });
+    expect(limitFor("logo.svg")).toEqual({
+      limitBytes: 50 * KB,
+      rule: "SVG 图标 50 KB",
+      measured: "size",
+    });
+    expect(limitFor("app.min.js")).toEqual({
+      limitBytes: 50 * KB,
+      rule: ".min.js gzip 50 KB",
+      measured: "gzip",
+    });
+    expect(limitFor("data.json")).toEqual({
+      limitBytes: 250 * KB,
+      rule: "JSON 250 KB",
+      measured: "size",
+    });
   });
 
-  it("brand-icons 下的非 SVG 超过 120 KB：exit 1，报品牌图标上限", () => {
-    const { code, out } = run(makePublic({ "brand-icons/x.png": Buffer.alloc(130 * KB, 0x89) }));
-    expect(code, out).toBe(1);
-    expect(out).toContain("品牌图标上限");
-    expect(out).toContain("120 KB");
-    // 非 SVG 不该走 50 KB 那条分支
-    expect(out).not.toContain("SVG 图标上限");
+  it("不在 LIMITS 里的类型不判：png / 普通 .js / ico 都返回 null", () => {
+    expect(limitFor("og-default.png")).toBeNull();
+    expect(limitFor("xiaomaomao.js")).toBeNull();
+    expect(limitFor("favicon.ico")).toBeNull();
   });
 
-  it("brand-icons 下的非 SVG 110 KB：在阈值内，exit 0", () => {
-    const { code, out } = run(makePublic({ "brand-icons/x.png": Buffer.alloc(110 * KB, 0x89) }));
-    expect(code, out).toBe(0);
-    expect(out).toContain("0 项超限");
-  });
-
-  it("SVG 同时超过 50 KB 和 120 KB 时只报一条（else if 语义，不重复计数）", () => {
-    const { code, out } = run(makePublic({ "brand-icons/huge.svg": Buffer.alloc(200 * KB, 0x3c) }));
-    expect(code, out).toBe(1);
-    expect(out).toContain("SVG 图标上限");
-    expect(out).not.toContain("品牌图标上限");
-    expect(out.split("\n").filter((l) => l.includes("huge.svg"))).toHaveLength(1);
+  it("checkEntries：恰好等于阈值通过，超 1 字节才红；.min.js 看 gzip 不看磁盘大小", () => {
+    expect(checkEntries([{ path: "a.svg", sizeBytes: 50 * KB }])).toEqual([]);
+    expect(checkEntries([{ path: "a.svg", sizeBytes: 50 * KB + 1 }]).length).toBe(1);
+    // 磁盘 60 KB 但 gzip 只有 1 KB 的 .min.js 必须通过（传的是压缩后体积）
+    expect(
+      checkEntries([{ path: "a.min.js", sizeBytes: 60 * KB, gzipBytes: 1 * KB }]),
+    ).toEqual([]);
+    expect(
+      checkEntries([{ path: "a.min.js", sizeBytes: 60 * KB, gzipBytes: 50 * KB + 1 }]),
+    ).toHaveLength(1);
   });
 });
 
-describe(".min.js 按 gzip 后体积判定", () => {
-  it("高重复内容：体积 60 KB 但 gzip 后极小，exit 0", () => {
-    const { code, out } = run(makePublic({ "app.min.js": Buffer.from("a".repeat(60 * KB)) }));
-    expect(code, out).toBe(0);
-    expect(out).toContain("0 项超限");
+describe("public-asset-size：磁盘档（CI 全量扫）", () => {
+  it("仓库现状：真实 public/ 全量扫通过、0 违例", () => {
+    const res = run([]);
+    expect(res.status, res.out).toBe(0);
+    expect(res.out).toContain("0 违例");
   });
 
-  it("不可压缩内容：gzip 后仍超 50 KB，exit 1 并报压缩脚本上限", () => {
-    const { code, out } = run(makePublic({ "heavy.min.js": randomBytes(60 * KB) }));
-    expect(code, out).toBe(1);
-    expect(out).toContain("压缩脚本上限");
-    expect(out).toContain("heavy.min.js");
-    expect(out).toContain("gzip");
+  it("四类违例都真抓：超限 svg / JSON / 品牌图标 / gzip 超限 .min.js 各点名", () => {
+    const dir = publicFixture({
+      "ok.svg": "<svg>" + "x".repeat(1000) + "</svg>",
+      "big.svg": "<svg>" + "x".repeat(60 * KB) + "</svg>",
+      "big.json": "[" + "1".repeat(300 * KB) + "]",
+      "brand-icons/big.png": Buffer.concat([Buffer.from("\x89PNG"), Buffer.alloc(130 * KB)]),
+      // 随机内容压不下去：gzip 后仍 > 50 KB，才是真超限；可压缩内容不算
+      "big.min.js": Buffer.concat([Buffer.from('var a="'), randomBytes(60 * KB), Buffer.from('";')]),
+      "small.min.js": 'var a="' + "y".repeat(60 * KB) + '";',
+    });
+    const res = run(["--root", dir]);
+    expect(res.status, res.out).toBe(1);
+    for (const name of ["big.svg", "big.json", "brand-icons/big.png", "big.min.js"]) {
+      expect(res.out).toContain(name);
+    }
+    expect(res.out).not.toContain("ok.svg");
+    expect(res.out).not.toContain("small.min.js");
   });
-});
 
-describe("JSON 阈值", () => {
-  it("260 KB：exit 1，报 JSON 资源上限", () => {
-    const { code, out } = run(makePublic({ "data.json": Buffer.alloc(260 * KB, 0x20) }));
-    expect(code, out).toBe(1);
-    expect(out).toContain("JSON 资源上限");
-    expect(out).toContain("250 KB");
+  it("普通 .js 再大也不判：239 KB 的 xiaomaomao.js 前例必须通过", () => {
+    const dir = publicFixture({ "plain.js": "// " + "z".repeat(300 * KB) });
+    const res = run(["--root", dir]);
+    expect(res.status, res.out).toBe(0);
+    expect(res.out).toContain("0 违例");
   });
 
-  it("240 KB：在阈值内，exit 0", () => {
-    const { code, out } = run(makePublic({ "data.json": Buffer.alloc(240 * KB, 0x20) }));
-    expect(code, out).toBe(0);
-    expect(out).toContain("0 项超限");
-  });
-});
-
-describe("根目录缺失", () => {
-  it("public/ 不存在时 exit 1，明说目录不存在（不退化成「没文件=通过」）", () => {
-    const cwd = tempDir();
-    const { code, out } = run(cwd);
-    expect(code, out).toBe(1);
-    expect(out).toContain("目录不存在");
-    expect(out).toContain("apps");
-    expect(out).not.toContain("0 项超限");
+  it("参数错误与目录不存在 ⇒ rc 2（取证失败不等同于通过）", () => {
+    expect(run(["--bogus"]).status).toBe(2);
+    expect(run(["--root", join(tempDir("navhub-public-asset-missing-"), "nope")]).status).toBe(2);
   });
 });
 
-describe("阈值锁（源码级钉子）", () => {
-  // 用正则锚数字而不是 toContain：本仓已有教训——toContain("brandIconSvgKb: 50")
-  // 在把值改成「50 后面加后缀」时仍然绿，钉不住真正的数。
-  it("四条阈值数字与脚本里的一致", () => {
-    expect(SOURCE).toMatch(/brandIconSvgKb:\s*50\b/);
-    expect(SOURCE).toMatch(/brandIconAnyKb:\s*120\b/);
-    expect(SOURCE).toMatch(/minJsGzipKb:\s*50\b/);
-    expect(SOURCE).toMatch(/jsonKb:\s*250\b/);
+describe("public-asset-size：--unpushed 档（pre-push 只判未推送 blob）", () => {
+  it("未推送提交里的超限 svg 被拦住，输出点名文件", () => {
+    const repo = makeRepo();
+    commitFile(repo, `${PUBLIC_REL}/big.svg`, "<svg>" + "x".repeat(60 * KB) + "</svg>");
+    const res = run(["--unpushed"], repo);
+    expect(res.status, res.out).toBe(1);
+    expect(res.out).toContain("big.svg");
+    expect(res.out).toContain("未推送 blob");
   });
 
-  it("四条判定真的引用 LIMITS（不是各写一份字面量，否则改 LIMITS 不会红）", () => {
-    expect(SOURCE).toMatch(/kb > LIMITS\.brandIconSvgKb/);
-    expect(SOURCE).toMatch(/kb > LIMITS\.brandIconAnyKb/);
-    expect(SOURCE).toMatch(/gzKb > LIMITS\.minJsGzipKb/);
-    expect(SOURCE).toMatch(/kb > LIMITS\.jsonKb/);
+  it("同一文件被 remote 覆盖后不再拦：已推送的大文件不是本次推送的账", () => {
+    const repo = makeRepo();
+    commitFile(repo, `${PUBLIC_REL}/big.svg`, "<svg>" + "x".repeat(60 * KB) + "</svg>");
+    // 模拟已推送：给 HEAD 挂一个 remote-tracking ref，rev-list --not --remotes 即覆盖它
+    git(repo, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    const res = run(["--unpushed"], repo);
+    expect(res.status, res.out).toBe(0);
+    expect(res.out).toContain("0 违例");
+  });
+
+  it("未推送提交里 public/ 之外的超限文件不判：只看 public/ 前缀", () => {
+    const repo = makeRepo();
+    commitFile(repo, "docs/big.svg", "<svg>" + "x".repeat(60 * KB) + "</svg>");
+    const res = run(["--unpushed"], repo);
+    expect(res.status, res.out).toBe(0);
+  });
+
+  it("不在 git 仓库里跑 --unpushed ⇒ rc 2", () => {
+    const dir = tempDir("navhub-public-asset-nogit-");
+    const res = run(["--unpushed"], dir);
+    expect(res.status).toBe(2);
+  });
+});
+
+describe("public-asset-size：接线（脚本存在且两处登记指得到它）", () => {
+  it("脚本文件存在；ci.yml 的 test-web 步骤与 gates.json 两处登记都指向它", async () => {
+    expect(existsSync(SCRIPT)).toBe(true);
+    const { readFileSync } = await import("node:fs");
+    const ci = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
+    expect(ci).toContain("node scripts/check-public-asset-size.mjs");
+    expect(ci).toContain("id: web-public-asset-size");
+    const gates = JSON.parse(readFileSync(join(ROOT, "scripts/gates.json"), "utf8")) as {
+      gates: { name: string; test?: string | string[] }[];
+    };
+    for (const name of ["public-asset-size-unpushed", "public-asset-size"]) {
+      const gate = gates.gates.find((g) => g.name === name);
+      expect(gate, `gates.json 缺 ${name}`).toBeDefined();
+      const tests = Array.isArray(gate!.test) ? gate!.test : [gate!.test];
+      expect(tests).toContain("scripts/check-public-asset-size.test.ts");
+    }
   });
 });

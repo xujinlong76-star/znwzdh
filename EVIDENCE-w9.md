@@ -47,4 +47,4 @@
 
 - 定向测试：`apps/web-overlay/test/site-favicon-iconbatch-remaining-w9.test.ts`，经 `node scripts/generate-web-mirror.mjs`（写入 3 个文件：`pexels.png`、接线后 `site-favicon.tsx`、更新后测试）在 `apps/web/test/` 镜像上跑——**16/16 通过**（`node_modules/.bin/vitest run apps/web/test/site-favicon-iconbatch-remaining-w9.test.ts`）。注意：`apps/web/*` 是 gitignored 的生成镜像，不进提交；overlay 原文件才是提交物。
 - Typecheck：`node scripts/typecheck.mjs`——55 个既存错误，全在 `apps/api`（52）/`packages/ai`（2）/`packages/store`（1），本组文件零新增；`node scripts/check-frontend-typecheck.mjs`——5 个既存错误，全在 `src/lib/palette-pinyin.ts`（缺 `pinyin-pro` 模块），本组文件零新增。
-- 390px 双主题渲染：`w9-render-390.png`（本文件同目录；Pillow 合成，390px 宽，浅色/深色两行，图标 48px）。目视结论：Paletton 彩色色轮、Colormind 深底色点、Photopea 青绿白字标、Happy Hues 珊瑚红笑脸——浅/深双主题均清晰；Khroma 纯黑标浅色可见、深色不可见；Pexels 黑字标浅色可见、深色几乎不可见——后两者为已注明的已知局限，留待统一处理轮。
+- 390px 双主题渲染：`results/w9-render-390.png`（仓库根目录 results/ 下；Pillow 合成，390px 宽，浅色/深色两行，图标 48px）。目视结论：Paletton 彩色色轮、Colormind 深底色点、Photopea 青绿白字标、Happy Hues 珊瑚红笑脸——浅/深双主题均清晰；Khroma 纯黑标浅色可见、深色不可见；Pexels 黑字标浅色可见、深色几乎不可见——后两者为已注明的已知局限，留待统一处理轮。

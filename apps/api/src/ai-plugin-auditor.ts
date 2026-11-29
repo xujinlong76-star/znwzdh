@@ -498,7 +498,11 @@ export async function evaluatePluginAudit(
       auditModel = chatRes.model || resolved.provider.model || "unknown-model";
 
       const parsed = JSON.parse(chatRes.content.match(/\{[\s\S]*\}/)?.[0] || chatRes.content);
-      if (parsed && typeof parsed === "object" && parsed.decision === "reject") {
+      const decisionIsValid =
+        parsed !== null &&
+        typeof parsed === "object" &&
+        (parsed.decision === "approve" || parsed.decision === "reject");
+      if (decisionIsValid && parsed.decision === "reject") {
         llmRejected = true;
       }
       if (typeof parsed.complianceScore === "number") {
@@ -515,9 +519,9 @@ export async function evaluatePluginAudit(
           if (typeof s === "string" && s.trim()) suggestions.push(s.trim());
         }
       }
-      // 「调用成功」不等于「审理发生」：两个维度都拿到分才算。
-      // 旧实现在这里不检查，模型回一句散文也能带着 95 的假初值过审。
-      llmReviewed = complianceScore !== null && relevanceScore !== null;
+      // 「调用成功」不等于「审理发生」：必须同时有两个有效分数和明确的最终裁决。
+      // 缺失/未知 decision 时不能把模型输出解释为 approve；一律转人工复核。
+      llmReviewed = decisionIsValid && complianceScore !== null && relevanceScore !== null;
       if (!llmReviewed) reviewSkipped = "error";
     }
   } catch {

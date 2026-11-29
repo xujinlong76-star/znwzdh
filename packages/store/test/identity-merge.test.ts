@@ -121,6 +121,67 @@ describe("身份合并：匿名数据并入登录身份", () => {
     expect(overview.aliases).toContain(anon);
   });
 
+
+  it("身份合并迁移公开页、对照快照/分享与价格记录", async () => {
+    const source = "anon-owned-pages-source";
+    const target = "github:owned-pages-target";
+    const now = Date.now();
+
+    await repo.run(
+      `INSERT INTO public_pages (id, slug, owner_identity, title, description, folder_id, status, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+      ["page-merge-case", "page-merge-case", source, "公开页", null, null, "published", now, now],
+    );
+    await repo.run(
+      `INSERT INTO comparison_snapshots (id, owner_identity, site_ids, snapshot_json, created_at)
+       VALUES (?,?,?,?,?)`,
+      ["snapshot-merge-case", source, "[]", "{}", now],
+    );
+    await repo.run(
+      `INSERT INTO comparison_snapshot_shares (id, snapshot_id, owner_identity, slug, published_fields, published_json, status, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+      ["share-merge-case", "snapshot-merge-case", source, "share-merge-case", "[]", "[]", "published", now, now],
+    );
+
+    // 源账号较新的价格应覆盖目标；目标账号较新的价格应保留。
+    await repo.run(
+      `INSERT INTO site_prices (id, owner_identity, site_id, amount_minor, currency, period, source_type, verified_at, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      ["price-source-new", source, "site-price-new", 2000, "USD", "month", "manual", now + 20, now, now + 20],
+    );
+    await repo.run(
+      `INSERT INTO site_prices (id, owner_identity, site_id, amount_minor, currency, period, source_type, verified_at, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      ["price-target-old", target, "site-price-new", 1000, "USD", "month", "manual", now, now, now],
+    );
+    await repo.run(
+      `INSERT INTO site_prices (id, owner_identity, site_id, amount_minor, currency, period, source_type, verified_at, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      ["price-source-old", source, "site-price-old", 3000, "USD", "month", "manual", now, now, now],
+    );
+    await repo.run(
+      `INSERT INTO site_prices (id, owner_identity, site_id, amount_minor, currency, period, source_type, verified_at, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      ["price-target-new", target, "site-price-old", 4000, "USD", "month", "manual", now + 30, now, now + 30],
+    );
+
+    await repo.mergeIdentity(source, target);
+
+    for (const table of ["public_pages", "comparison_snapshots", "comparison_snapshot_shares"]) {
+      const rows = await repo.raw(`SELECT owner_identity FROM ${table} WHERE owner_identity = ?`, [target]);
+      expect(rows.length, table).toBeGreaterThan(0);
+    }
+    expect(await repo.raw("SELECT 1 FROM public_pages WHERE owner_identity = ?", [source])).toHaveLength(0);
+    expect(await repo.raw("SELECT 1 FROM comparison_snapshots WHERE owner_identity = ?", [source])).toHaveLength(0);
+    expect(await repo.raw("SELECT 1 FROM comparison_snapshot_shares WHERE owner_identity = ?", [source])).toHaveLength(0);
+
+    const prices = await repo.raw("SELECT site_id, amount_minor FROM site_prices WHERE owner_identity = ? ORDER BY site_id", [target]);
+    expect(prices).toHaveLength(2);
+    expect(Number(prices.find((row) => row.site_id === "site-price-new")!.amount_minor)).toBe(2000);
+    expect(Number(prices.find((row) => row.site_id === "site-price-old")!.amount_minor)).toBe(4000);
+    expect(await repo.raw("SELECT 1 FROM site_prices WHERE owner_identity = ?", [source])).toHaveLength(0);
+  });
+
   it("重复合并幂等：返回首次统计，不重复搬运", async () => {
     const again = await repo.mergeIdentity(anon, user);
     expect(again.alreadyMerged).toBe(true);

@@ -23,7 +23,13 @@ export interface ClaimedJob extends JobRecord {
 }
 
 export interface JobCompletionOptions {
-  runToken: string;
+  /**
+   * 认领时拿到的执行代次。JobRunner 一律传它（fencing：迟到的旧执行体写不回终态）。
+   * 可选：379782c 之前不存在 runToken，旧调用方（路由/测试/直接插库的行，
+   * 其 run_token 为 NULL）不传时 CAS 只按 status 判定，不因 token 对不上而静默失败。
+   * 传了就必须命中——`AND run_token = ?` 只在有 token 时才拼进 SQL。
+   */
+  runToken?: string;
   retryAt?: number | null;
   exhausted?: boolean;
   durationMs?: number;
@@ -153,17 +159,29 @@ export function getJobRunnerLease(repo: Repository): JobRunnerLease | null {
  * 不返回影响行数：调用方（任务自身）已经知道自己该不该报进度，
  * 为一次 UPDATE 再补一次 SELECT 不划算。
  */
+/**
+ * 有 runToken 才加 `AND run_token = ?` 的 CAS 后缀：无 token 的旧调用（行上
+ * run_token 为 NULL）不能拿 `run_token = NULL` 去比——SQL 里 `= NULL` 恒为
+ * NULL，写操作会静默 0 行。无 token 时只按 status 判定（379782c 之前的语义）。
+ */
+function runTokenCas(runToken: string | undefined): { sql: string; params: unknown[] } {
+  return runToken === undefined
+    ? { sql: "", params: [] }
+    : { sql: " AND run_token = ?", params: [runToken] };
+}
+
 export async function updateJobProgress(
   repo: Repository,
   id: string,
   progress: { done: number; total: number },
-  runToken: string,
+  runToken?: string,
 ): Promise<void> {
   const done = Math.max(0, Math.floor(progress.done));
   const total = Math.max(0, Math.floor(progress.total));
+  const cas = runTokenCas(runToken);
   await repo.run(
-    "UPDATE jobs SET progress_done = ?, progress_total = ?, updated_at = ? WHERE id = ? AND status = 'running' AND run_token = ?",
-    [done, total, Date.now(), id, runToken],
+    "UPDATE jobs SET progress_done = ?, progress_total = ?, updated_at = ? WHERE id = ? AND status = 'running'" + cas.sql,
+    [done, total, Date.now(), id, ...cas.params],
   );
 }
 
@@ -281,7 +299,7 @@ export async function completeJob(
   repo: Repository,
   id: string,
   error: string | null | undefined,
-  opts: JobCompletionOptions,
+  opts: JobCompletionOptions = {},
 ): Promise<boolean> {
   const now = Date.now();
   /**
@@ -293,16 +311,17 @@ export async function completeJob(
   // CAS 到 running：任务被取消 / 被 reaper 回收 / 已被另一个实例接管后，
   // 迟到的执行结果不得再改写终态。旧实现无条件 UPDATE，一个跑超时的 handler
   // 醒来后能把 cancelled 覆盖成 done，甚至把别人重跑后的 failed 改回 done。
+  const cas = runTokenCas(opts?.runToken);
   if (error && !opts.exhausted && opts.retryAt) {
     const rows = await repo.raw(
-      "UPDATE jobs SET status = 'pending', error = ?, next_run_at = ?, updated_at = ?, duration_ms = ?, run_token = NULL WHERE id = ? AND status = 'running' AND run_token = ? RETURNING id",
-      [error, opts.retryAt, now, durationMs, id, opts.runToken],
+      "UPDATE jobs SET status = 'pending', error = ?, next_run_at = ?, updated_at = ?, duration_ms = ?, run_token = NULL WHERE id = ? AND status = 'running'" + cas.sql + " RETURNING id",
+      [error, opts.retryAt, now, durationMs, id, ...cas.params],
     );
     return rows.length > 0;
   }
   const rows = await repo.raw(
-    "UPDATE jobs SET status = ?, error = ?, next_run_at = NULL, updated_at = ?, duration_ms = ?, run_token = NULL WHERE id = ? AND status = 'running' AND run_token = ? RETURNING id",
-    [error ? "failed" : "done", error ?? null, now, durationMs, id, opts.runToken],
+    "UPDATE jobs SET status = ?, error = ?, next_run_at = NULL, updated_at = ?, duration_ms = ?, run_token = NULL WHERE id = ? AND status = 'running'" + cas.sql + " RETURNING id",
+    [error ? "failed" : "done", error ?? null, now, durationMs, id, ...cas.params],
   );
   return rows.length > 0;
 }
@@ -332,10 +351,11 @@ export async function completeJob(
  * 旧代码的 `=== "sqlite"` 在 libsql 上会掉进 pg 分支取 `db.pg` 而抛错，
  * 调用方的 catch 把它吞掉——等于 libsql 部署上任务心跳从未生效过。
  */
-export async function heartbeatJob(repo: Repository, id: string, runToken: string): Promise<"running" | "cancelling" | null> {
+export async function heartbeatJob(repo: Repository, id: string, runToken?: string): Promise<"running" | "cancelling" | null> {
+  const cas = runTokenCas(runToken);
   const rows = await repo.raw(
-    "UPDATE jobs SET updated_at = ? WHERE id = ? AND status IN ('running', 'cancelling') AND run_token = ? RETURNING status",
-    [Date.now(), id, runToken],
+    "UPDATE jobs SET updated_at = ? WHERE id = ? AND status IN ('running', 'cancelling')" + cas.sql + " RETURNING status",
+    [Date.now(), id, ...cas.params],
   );
   const status = String(rows[0]?.status ?? "");
   return status === "running" || status === "cancelling" ? status : null;
@@ -450,10 +470,11 @@ export async function cancelJob(repo: Repository, id: string): Promise<"cancelle
  * 语义相同——执行体可能仍在跑，不能提前写终态。
  * CAS 条件要求 `running`：任务已被用户取消（`cancelling`）时不覆盖对方的原因。
  */
-export async function markJobCancelling(repo: Repository, id: string, note: string, runToken: string): Promise<boolean> {
+export async function markJobCancelling(repo: Repository, id: string, note: string, runToken?: string): Promise<boolean> {
+  const cas = runTokenCas(runToken);
   const rows = await repo.raw(
-    "UPDATE jobs SET status = 'cancelling', error = ?, updated_at = ? WHERE id = ? AND status = 'running' AND run_token = ? RETURNING id",
-    [note, Date.now(), id, runToken],
+    "UPDATE jobs SET status = 'cancelling', error = ?, updated_at = ? WHERE id = ? AND status = 'running'" + cas.sql + " RETURNING id",
+    [note, Date.now(), id, ...cas.params],
   );
   return rows.length > 0;
 }
@@ -470,7 +491,7 @@ export async function settleCancellingJob(
   repo: Repository,
   id: string,
   terminal: "cancelled" | "failed",
-  opts: { error?: string | null; durationMs?: number; runToken: string },
+  opts: { error?: string | null; durationMs?: number; runToken?: string } = {},
 ): Promise<boolean> {
   const now = Date.now();
   const sets: string[] = ["status = ?"];
@@ -485,9 +506,10 @@ export async function settleCancellingJob(
   }
   sets.push("updated_at = ?", "run_token = NULL");
   params.push(now);
+  const cas = runTokenCas(opts.runToken);
   const rows = await repo.raw(
-    "UPDATE jobs SET " + sets.join(", ") + " WHERE id = ? AND status = 'cancelling' AND run_token = ? RETURNING id",
-    [...params, id, opts.runToken],
+    "UPDATE jobs SET " + sets.join(", ") + " WHERE id = ? AND status = 'cancelling'" + cas.sql + " RETURNING id",
+    [...params, id, ...cas.params],
   );
   return rows.length > 0;
 }

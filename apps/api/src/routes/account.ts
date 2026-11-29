@@ -17,6 +17,7 @@ import { z } from "zod";
 import { generateToken, hashPassword, hashToken, validatePassword } from "@navhub/core";
 
 import type { AppContext } from "../context.ts";
+import { sendRateLimited } from "../error-envelope.ts";
 
 /** 令牌有效期：验证链接 24h，重置链接 1h（重置窗口越短越安全） */
 const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
@@ -78,6 +79,16 @@ function isLoginLocked(identifier: string, now: number): boolean {
     return false;
   }
   return entry.count >= LOGIN_FAIL_MAX;
+}
+
+/**
+ * 锁定还剩多少秒（B9）：从 loginFailures 里 firstAt + 15 分钟窗口实算，
+ * 不是写死的 900——刚被锁与快解锁时客户端拿到的等待时间不一样。
+ */
+function loginLockRemainingSeconds(identifier: string, now: number): number {
+  const entry = loginFailures.get(loginFailureKey(identifier));
+  if (!entry) return 0;
+  return Math.max(1, Math.ceil((entry.firstAt + LOGIN_FAIL_WINDOW_MS - now) / 1000));
 }
 
 /** 记一次失败；返回累计次数（到阈值时调用方记锁定审计） */
@@ -518,8 +529,12 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       // 失败计数先查：已锁定的标识不再查密码（M15），避免锁定期间继续烧 scrypt。
       const identifier = body.data.identifier.trim();
       if (isLoginLocked(identifier, Date.now())) {
-        reply.code(429);
-        return { error: "登录失败次数过多，请 15 分钟后再试" };
+        // B9：锁定也是 429，走统一包络；Retry-After 与 quota 里是锁里剩下的真实秒数
+        const retryAfterSeconds = loginLockRemainingSeconds(identifier, Date.now());
+        return sendRateLimited(reply, {
+          message: "登录失败次数过多，请 15 分钟后再试",
+          quota: { limit: LOGIN_FAIL_MAX, remaining: 0, retryAfterSeconds, resetAfterSeconds: retryAfterSeconds },
+        });
       }
       const user = await ctx.repo.verifyUserPassword(identifier, body.data.password);
       if (!user) {

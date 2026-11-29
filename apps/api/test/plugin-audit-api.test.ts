@@ -195,8 +195,20 @@ describe("POST /api/plugins/:slug/audit", () => {
         payload: { limit: 100, timeoutMs: 500 },
       });
       expect(denied.statusCode).toBe(429);
-      expect(denied.headers["retry-after"]).toBe("60");
-      expect(denied.json().error).toBe("outbound_budget_exhausted");
+      const deniedBody = denied.json();
+      expect(deniedBody.ok).toBe(false);
+      expect(deniedBody.error).toBe("outbound_budget_exhausted");
+      expect(deniedBody.code).toBe("outbound_budget_exhausted");
+      expect(deniedBody.message).toContain("体检出站预算已用尽");
+      expect(typeof deniedBody.requestId).toBe("string");
+      expect(deniedBody.requestId.length).toBeGreaterThan(0);
+      expect(deniedBody.retryable).toBe(true);
+      // B9：Retry-After 是预算窗口真实剩余秒数（≤60s 窗口），不再是写死的 60；
+      // quota 取自预算实例快照：6×100 条恰好用尽 600 额度
+      expect(Number(denied.headers["retry-after"])).toBe(deniedBody.quota.retryAfterSeconds);
+      expect(deniedBody.quota).toMatchObject({ limit: 600, used: 600, remaining: 0 });
+      expect(deniedBody.quota.resetAfterSeconds).toBeGreaterThan(0);
+      expect(deniedBody.quota.resetAfterSeconds).toBeLessThanOrEqual(60);
     } finally {
       resetPluginAuditBudgetForTests();
     }

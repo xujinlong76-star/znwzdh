@@ -26,6 +26,9 @@ export interface IdentityMergeStats {
   examFollowsMoved: number;
   foldersMoved: number;
   searchesMoved: number;
+  wantedSearchesMoved: number;
+  customSitesMoved: number;
+  apiTokensMoved: number;
   eventsMoved: number;
   pluginsMoved: number;
   starsMoved: number;
@@ -84,6 +87,9 @@ function parseStats(raw: unknown): IdentityMergeStats | null {
       examFollowsMoved: Number(parsed.examFollowsMoved ?? 0),
       foldersMoved: Number(parsed.foldersMoved ?? 0),
       searchesMoved: Number(parsed.searchesMoved ?? 0),
+      wantedSearchesMoved: Number(parsed.wantedSearchesMoved ?? 0),
+      customSitesMoved: Number(parsed.customSitesMoved ?? 0),
+      apiTokensMoved: Number(parsed.apiTokensMoved ?? 0),
       eventsMoved: Number(parsed.eventsMoved ?? 0),
       pluginsMoved: Number(parsed.pluginsMoved ?? 0),
       starsMoved: Number(parsed.starsMoved ?? 0),
@@ -135,6 +141,9 @@ export async function mergeIdentity(
       examFollowsMoved: 0,
       foldersMoved: 0,
       searchesMoved: 0,
+      wantedSearchesMoved: 0,
+      customSitesMoved: 0,
+      apiTokensMoved: 0,
       eventsMoved: 0,
       pluginsMoved: 0,
       starsMoved: 0,
@@ -227,6 +236,37 @@ export async function mergeIdentity(
       "UPDATE search_history SET user_id = ? WHERE user_id = ?",
       [target, source],
     );
+
+    // 3.1) 待找查询：identity/query 有唯一约束。先迁入目标尚不存在的查询，
+    //      再删除源身份全部记录；重叠查询保留目标记录，避免唯一键冲突。
+    const wantedRows = await repo.raw(
+      "SELECT id, query, corrected_query, status, notified_site_id, notified_at, created_at FROM wanted_searches WHERE identity = ?",
+      [source],
+    );
+    for (const row of wantedRows) {
+      const inserted = await repo.runCount(
+        `INSERT INTO wanted_searches (id, identity, query, corrected_query, status, notified_site_id, notified_at, created_at)
+         VALUES (?,?,?,?,?,?,?,?)
+         ON CONFLICT (identity, query) DO NOTHING`,
+        [randomUUID(), target, String(row.query), row.corrected_query ?? null, String(row.status ?? "open"),
+          row.notified_site_id ?? null, row.notified_at ?? null, Number(row.created_at ?? Date.now())],
+      );
+      if (inserted > 0) stats.wantedSearchesMoved++;
+    }
+    await repo.run("DELETE FROM wanted_searches WHERE identity = ?", [source]);
+
+    // 3.2) 自定义站点以全局唯一 id 归属，直接迁移 user_id。
+    stats.customSitesMoved = await repo.runCount(
+      "UPDATE user_custom_sites SET user_id = ? WHERE user_id = ?",
+      [target, source],
+    );
+
+    // 3.3) API token 必须随身份迁移，否则旧 token 仍有效但目标账号无法管理/吊销。
+    stats.apiTokensMoved = await repo.runCount(
+      "UPDATE api_tokens SET owner_identity = ? WHERE owner_identity = ?",
+      [target, source],
+    );
+
     stats.eventsMoved = await repo.runCount(
       "UPDATE events SET identity = ? WHERE identity = ?",
       [target, source],

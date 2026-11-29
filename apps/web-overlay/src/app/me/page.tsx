@@ -1,6 +1,7 @@
 import { auth } from '@/lib/auth'
 import { canonicalUserId } from '@/lib/me-identity'
 import { fetchMeOverview } from '@/lib/server/me-overview'
+import { AppUserCenterShell } from '@/components/user-center/user-center-shell'
 import { MeView } from './me-view'
 import type { Overview } from '@/lib/me-types'
 
@@ -33,5 +34,9 @@ export default async function MePage() {
 
   const overview: Overview | null = identity ? await fetchMeOverview(identity) : null
 
-  return <MeView initialOverview={overview} />
+  return (
+    <AppUserCenterShell>
+      <MeView initialOverview={overview} />
+    </AppUserCenterShell>
+  )
 }

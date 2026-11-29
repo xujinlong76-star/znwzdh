@@ -6,7 +6,7 @@
  * 与正文中大面积的 OnboardingCard + 顶部遮挡的 HomepageBanner 设首页引导统一收拢，
  * 用时点击弹出、用完关闭。
  */
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Bookmark, Cat, Check, Compass, Palette, SlidersHorizontal, Sparkles } from 'lucide-react'
 import {
   Dialog,
@@ -36,6 +36,7 @@ import {
   loadGrowthProfile,
 } from '@/lib/growth-lazy'
 import { useToast } from '@/components/ui/use-toast'
+import { focusSearchInputWhenReady } from '@/components/search/global-spotlight-gateway'
 
 interface XiaomaomaoBridge {
   getState?: () => { alwaysDynamic: boolean; closed: boolean; play: boolean }
@@ -64,6 +65,24 @@ export function AppearanceGuideDialog({
   const { toast } = useToast()
   const [tab, setTab] = useState<'appearance' | 'guide'>(defaultTab)
   const [claimedHomepage, setClaimedHomepage] = useState(false)
+  // AC-1.3 DEFECT-2：本次关闭是否由「试试搜索」触发。关弹窗时 Radix 会把焦点
+  // 归还到弹窗内元素（onCloseAutoFocus），须按该标记 preventDefault 挡住，
+  // 否则刚送进搜索框的焦点会被夺回。
+  const searchIntentRef = useRef(false)
+
+  // 「试试搜索」注入点（AC-1.3）：先置标记 → 关弹窗解焦点陷阱 → rAF（跨组件
+  // 卸载存活）→ 派发 navhub:focus-search → focusSearchInputWhenReady 等 input
+  // 出现再 focus/select。直接在弹窗内 querySelector().focus() 会被焦点陷阱夺回，
+  // 且冷启动时 input 尚未挂载（LazySearchPalette 首帧只渲染占位）。
+  const handleRequestSearch = useCallback(() => {
+    searchIntentRef.current = true
+    onOpenChange(false)
+    requestAnimationFrame(() => {
+      window.dispatchEvent(new CustomEvent('navhub:focus-search', { detail: { ai: false } }))
+      focusSearchInputWhenReady()
+      searchIntentRef.current = false
+    })
+  }, [onOpenChange])
   const [hcAnnouncement, setHcAnnouncement] = useState('')
   const [catState, setCatState] = useState<{
     available: boolean
@@ -138,7 +157,15 @@ export function AppearanceGuideDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="min-w-0 max-w-[calc(100vw-1.5rem)] sm:max-w-[560px] w-[calc(100vw-1.5rem)] max-h-[84vh] flex flex-col gap-3 p-4 sm:p-5 overflow-hidden">
+      <DialogContent
+        className="min-w-0 max-w-[calc(100vw-1.5rem)] sm:max-w-[560px] w-[calc(100vw-1.5rem)] max-h-[84vh] flex flex-col gap-3 p-4 sm:p-5 overflow-hidden"
+        onCloseAutoFocus={(event) => {
+          if (searchIntentRef.current) {
+            event.preventDefault()
+            searchIntentRef.current = false
+          }
+        }}
+      >
         <DialogHeader className="shrink-0 pr-6 text-left">
           <DialogTitle className="flex items-center gap-2 text-base font-bold">
             <SlidersHorizontal className="h-4 w-4 text-primary" />
@@ -353,7 +380,7 @@ export function AppearanceGuideDialog({
               </div>
 
               <div className="[&>div]:mb-0">
-                <OnboardingCard />
+                <OnboardingCard requestSearch={handleRequestSearch} />
               </div>
             </TabsContent>
           </div>

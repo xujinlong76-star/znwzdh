@@ -19,7 +19,12 @@ const SpotlightModal = dynamic(
  * 面板是 dynamic(ssr:false) 且在顶栏里常渲染，chunk 加载已在进行中——这里只需等
  * input 出现再聚焦，不用、也不应再触发一次挂载。
  */
-function focusSearchInputWhenReady() {
+/**
+ * 导出给外观向导弹窗复用（AC-1.3 DEFECT-2）：弹窗内「试试搜索」须先关弹窗
+ * 解 Radix 焦点陷阱，再等 input 出现聚焦；只派发 navhub:focus-search 在
+ * 面板 chunk 未加载时无人收听（见上方注释）。
+ */
+export function focusSearchInputWhenReady() {
   const tryFocus = () => {
     const input = document.querySelector<HTMLInputElement>('[data-search-input]')
     if (!input) return false

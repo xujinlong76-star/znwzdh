@@ -60,7 +60,7 @@ function getOnboardingDismissedSnapshot(): boolean {
   }
 }
 
-export function OnboardingCard() {
+export function OnboardingCard({ requestSearch }: { requestSearch?: () => void } = {}) {
   const dismissed = useSyncExternalStore(
     subscribeOnboardingDismissed,
     getOnboardingDismissedSnapshot,
@@ -148,7 +148,12 @@ export function OnboardingCard() {
             variant="outline"
             className="mt-2 min-h-11 gap-1 text-xs"
             onClick={() => {
-              // 不实现全局快捷键分发：直接聚焦搜索输入框，语义等价且更可靠
+              // 宿主注入优先：弹窗内点按须先关弹窗解 Radix 焦点陷阱、再等 input 挂载聚焦；
+              // 直接 focus 在弹窗打开时会被焦点陷阱夺回（DEFECT-2）。无注入时退化为直接聚焦。
+              if (requestSearch) {
+                requestSearch()
+                return
+              }
               const input = document.querySelector<HTMLInputElement>('input[data-search-input]')
               input?.focus()
             }}

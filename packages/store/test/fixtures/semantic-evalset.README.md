@@ -136,3 +136,24 @@ W5 原写 22 条有误（短剧观众按 4 条算且 Q12/Q13 人群未修正）�
   POST 限流 120/分钟，40 条须节流）；显式传 `limit=10`；API 不回显 `similarity`；
   唯一可观测闸门量是 `channelTimings.semanticFiltered`；不带任何身份头；
   API 默认返回 broken 站，须按 `hit.site.status` 过滤并先定死压缩规则（见上）。
+
+## 已知现状（2026-11-29 19:22 轮裁定后基线记录，W7）
+
+- 裁定后基线（`scoring-v1.0-2026-11-29`，fixture `v1.0-2026-11-29`；基底
+  `fixture_registry_head: 35e42fb1c`，页面实跑 `live_head: bb08aab6`，双 HEAD 见 W1 清单 §0）：
+  - API 口径（暂代）：Hit@5 81.1%、MRR 0.717、Recall@5 51.5%、**nDCG@5（裁定回填）0.704**、
+    **严格无关率@5 30.9%（50/162）**。
+  - 页面口径（主口径）：Hit@5 75.7%、MRR 0.669、Recall@5 40.6%、**nDCG@5 0.582**、
+    **严格无关率@5 40.7%（61/150）**。
+  - 与 expected-only 对照：裁定只改变 nDCG（API 0.588→0.704，+0.116）与严格无关率（首次算出）；
+    Hit/MRR/Recall 按 frozen expected 定义，不受裁定影响，故与 18:22 数字相同。
+- 零命中回归门 **0/2，不通过**（API 与页面一致，预期内）：B02 误纠飞猪→飞书、B08 语义硬凑；
+  一票否决**否决**（API 与页面一致）：B04/B05 空列表、B06 top-1 非知乎（页面口径知乎变 broken）。
+- 页面与 API 差值主因是 broken 快照漂移，不是语义变差：18:22→19:31 之间 34 站
+  active→broken 翻转，75 站次 expected 站进页面“不可用”分区；页面 top-5 与 API top-5
+  相同仅 9/40。**PR #208 合入、broken 标志纠正后，两套口径基线必须重跑；当前数字只在
+  各自快照下可比，不得跨快照直接比。**
+- 口径冲突未决（须协调人裁决）：W1 清单 §3 的 IDCG 规则（expected 全部按 2 级排前）与
+  本 README/W4（并集池按 relevance 降序）冲突；本轮主口径数按 README/W4，W1 规则值
+  仅作对照（API 0.685、页面 0.563）。裁定文件与重算脚本见
+  `hidden_files/evolution-round-2026-11-29-1922-adjudication/`（`BASELINE-ADJUDICATED.md`）。

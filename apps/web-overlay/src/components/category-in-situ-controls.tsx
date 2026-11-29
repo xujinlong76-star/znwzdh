@@ -14,7 +14,7 @@ import { removeFeatureFromMask } from '@/lib/modular/feature-mask-store'
 import { useModuleWindowSize } from '@/lib/modular/module-resize-store'
 import type { CardDisplayMode } from '@/lib/modular/home-diy-storage'
 import { getCardDisplayModeMeta } from '@/lib/modular/card-display-modes'
-import { useToast } from '@/components/ui/use-toast'
+import { toast } from '@/components/ui/use-toast'
 import { cn } from '@/lib/utils'
 
 /**
@@ -81,7 +81,6 @@ export function CategoryInSituControls({
     categoryDensityOverrides,
     setCategoryDensityOverride,
   } = useHomeDIY()
-  const { toast } = useToast()
   const { colSpan, heightPx, isCustomSized, setSize, resetSize } = useModuleWindowSize(
     `cat:${categoryId}`,
     { colSpan: 12 }
@@ -226,7 +225,7 @@ export function CategoryInSituControls({
   }
 
   return (
-    <div data-category-in-situ="" className="flex items-center gap-1 bg-background/90 dark:bg-card/90 backdrop-blur-md px-2 py-0.5 rounded-full border border-border/80 shadow-xs animate-in fade-in zoom-in-95 duration-150">
+    <div data-category-in-situ="" className="flex flex-wrap items-center gap-0.5 sm:gap-1 max-w-full bg-background/90 dark:bg-card/90 backdrop-blur-md px-1.5 sm:px-2 py-0.5 rounded-2xl sm:rounded-full border border-border/80 shadow-xs animate-in fade-in zoom-in-95 duration-150">
       {dragEnabled && DragGrip ? (
         <DragGrip categoryId={categoryId} isCustom={isCustom} title={title} />
       ) : (

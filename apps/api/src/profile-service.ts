@@ -72,9 +72,14 @@ export async function refreshUserProfile(ctx: AppContext, identity: string): Pro
       ctx.repo.countSearches(identity),
     ]);
     // 用户清理过「收藏信号」：早于水位的收藏不再作为画像素材（收藏本身仍然保留）
-    const favoriteSignals = settings.favoriteSignalCutoff > 0
+    // 同时过滤已从 sites 表软删的孤儿站点，确保 /preferences 收藏数与 /me、/favorites 口径一致
+    const rawFavSignals = settings.favoriteSignalCutoff > 0
       ? favorites.filter((f) => f.createdAt > settings.favoriteSignalCutoff)
       : favorites;
+    const validSiteMap = rawFavSignals.length > 0
+      ? await ctx.repo.getSitesByIds([...new Set(rawFavSignals.map((f) => f.siteId))])
+      : new Map();
+    const favoriteSignals = rawFavSignals.filter((f) => validSiteMap.has(f.siteId));
     const built = buildProfile(events, { now });
     await ctx.repo.saveUserProfile(identity, {
       topCategories: built.topCategories ?? [],

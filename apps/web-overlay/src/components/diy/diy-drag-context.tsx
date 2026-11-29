@@ -12,7 +12,63 @@
  */
 'use client'
 
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useSyncExternalStore } from 'react'
+
+/**
+ * Phase 3：悬停合并文件夹热区目标（模块级外部存储）。
+ * 使用 useSyncExternalStore 按 nodeId 精确订阅布尔值，确保 4,500+ 站点下
+ * 悬停计时器触发高亮时仅重渲染 1 个目标卡片，零无关分类重渲染。
+ */
+export interface DiyMergeTargetState {
+  nodeId: string
+  nodeKind: 'site' | 'folder'
+  containerId: string
+}
+
+let currentMergeTarget: DiyMergeTargetState | null = null
+const mergeListeners = new Set<() => void>()
+
+export function setDiyMergeTarget(next: DiyMergeTargetState | null): void {
+  if (
+    currentMergeTarget?.nodeId === next?.nodeId &&
+    currentMergeTarget?.nodeKind === next?.nodeKind &&
+    currentMergeTarget?.containerId === next?.containerId
+  ) {
+    return
+  }
+  currentMergeTarget = next
+  for (const listener of mergeListeners) listener()
+}
+
+export function getDiyMergeTarget(): DiyMergeTargetState | null {
+  return currentMergeTarget
+}
+
+function subscribeMergeTarget(listener: () => void): () => void {
+  mergeListeners.add(listener)
+  return () => {
+    mergeListeners.delete(listener)
+  }
+}
+
+export function useIsDiyMergeTarget(nodeId: string | undefined): boolean {
+  return useSyncExternalStore(
+    subscribeMergeTarget,
+    () => Boolean(nodeId && currentMergeTarget?.nodeId === nodeId),
+    () => false,
+  )
+}
+
+/**
+ * Bento 异形卡 CSS Grid 跨列/跨行类（配合父容器 `@container` + `grid-flow-dense`）：
+ * 仅在容器真实宽度 >= 420px（必为 ≥2 列网格）时才启用 col-span-2；
+ * 当外层区块缩窄至 390px 移动单列或 4/12 窄区块（<420px）时，自动降级为 col-span-1，严禁撑破边框或横向溢出。
+ */
+export function bentoSpanGridClass(span: '1x1' | '2x1' | '2x2' | undefined): string {
+  if (span === '2x2') return '@[420px]:col-span-2 @[420px]:row-span-2'
+  if (span === '2x1') return '@[420px]:col-span-2'
+  return ''
+}
 
 /**
  * 拖拽手柄的 ref 回调：重型层（DiyDraggableCard）从 useDraggable 拿到
@@ -42,4 +98,16 @@ export const DiyDragActiveContext = createContext<boolean>(false)
 /** 卡片操作区调用：当前是否有拖拽正在进行 */
 export function useDiyDragActive(): boolean {
   return useContext(DiyDragActiveContext)
+}
+
+/**
+ * 共享重型 diy-drag-kit 模块上下文：
+ * 由顶层 NavigationContent 进入 DIY 时动态 import 一次并下发，
+ * 避免 18+ 个 NavigationCategorySection 各自触发重复 import() + setState 二次整树重渲染。
+ */
+export type SharedDiyDragKit = typeof import('./diy-drag-kit')
+export const DiyDragKitContext = createContext<SharedDiyDragKit | null>(null)
+
+export function useSharedDiyDragKit(): SharedDiyDragKit | null {
+  return useContext(DiyDragKitContext)
 }

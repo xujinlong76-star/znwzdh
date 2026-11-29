@@ -122,19 +122,17 @@ export async function hubGetProbe<T>(
 }
 
 /**
- * 已确认吊销的 sid 短 TTL 本地缓存（P2-4：吊销核对 fail-open 的安全缺口）。
+ * 已确认吊销的 sid 短 TTL 本地缓存（P2-4）。
  *
- * 背景：中枢 sessions/check 不可用时核对返回 null，三处调用方（admin 会话、hub 代理、
- * 登录登记）一致 fail-open 放行——这是避免中枢抖动导致全员登出的知情权衡。但代价是
- * 「刚被踢出/改密的会话，恰逢中枢短暂不可达」窗口内仍能访问高权限接口。
- *
- * 这里用有界 TTL 缓存记住「中枢曾明确判为已吊销」的 sid：一旦确认吊销，即便随后中枢
- * 不可达，也在 TTL 内继续返回 true（fail-closed 只针对已确认吊销的会话，不误伤普通
- * 管理员，不引入全员锁死的新故障面）。TTL 到期后重新核对；sid 本身随机且带 issuedAt，
- * 缓存上限有界，不会随请求无界增长。
+ * 中枢 sessions/check 不可用时核对返回 null，认证调用方对所有已登录会话
+ * （含 OAuth）fail-closed。缓存让「已明确吊销」在随后的中枢抖动窗口内继续
+ * 返回 true；未确认吊销的会话不会因缓存被误杀。TTL 到期后重新核对，sid
+ * 本身随机且带 issuedAt，缓存上限有界，不会随请求无界增长。
  */
 const REVOKED_SID_TTL_MS = 15 * 60_000
 const revokedSidCache = new Map<string, number>()
+/** 同参数并发 sessions/check 合并：只合并在飞 Promise，结算后即移除，不缓存 false/null。 */
+const inflightSessionChecks = new Map<string, Promise<boolean | null>>()
 
 function isKnownRevoked(sid: string): boolean {
   const expiresAt = revokedSidCache.get(sid)
@@ -160,40 +158,58 @@ function rememberRevoked(sid: string): void {
 }
 
 /** 会话吊销核对（P0-2）：调中枢 sessions/check。true=已吊销，false=未吊销，null=核对不可用。 */
-export async function hubSessionRevoked(sid: string, identity: string, issuedAt?: number): Promise<boolean | null> {
+export async function hubSessionRevoked(
+  sid: string,
+  identity: string,
+  issuedAt?: number,
+  passwordVersion?: number,
+): Promise<boolean | null> {
   // 命中「已确认吊销」缓存：即便此刻中枢不可达也要 fail-closed 拦住。
   if (isKnownRevoked(sid)) return true
-  const secret = hubIdentitySecret()
-  const headers: Record<string, string> = {
-    accept: "application/json",
-    "content-type": "application/json",
-    "x-navhub-user-id": identity,
-  }
-  if (secret) {
-    Object.assign(headers, await identitySignatureHeaders(secret, identity))
-  }
-  const token = process.env.NAVHUB_ADMIN_TOKEN || process.env.NAVHUB_BOOTSTRAP_TOKEN || process.env.NAVHUB_STORAGE_TOKEN
-  if (token) headers.authorization = "Bearer " + token
-  const payload: { sid: string; issuedAt?: number } = { sid }
-  if (typeof issuedAt === "number") payload.issuedAt = issuedAt
-  try {
-    const res = await fetch(HUB_BASE + "/api/me/sessions/check", {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-      cache: "no-store",
-      signal: AbortSignal.timeout(5000),
-    });
-    if (res.ok) {
-      const data = (await res.json()) as { ok?: boolean; revoked?: boolean }
-      if (data.ok) {
-        const revoked = data.revoked === true
-        if (revoked) rememberRevoked(sid)
-        return revoked
-      }
+  const inflightKey = `${sid}\0${identity}\0${issuedAt ?? ''}\0${passwordVersion ?? ''}`
+  const existing = inflightSessionChecks.get(inflightKey)
+  if (existing) return existing
+
+  const checkPromise = (async (): Promise<boolean | null> => {
+    const secret = hubIdentitySecret()
+    const headers: Record<string, string> = {
+      accept: "application/json",
+      "content-type": "application/json",
+      "x-navhub-user-id": identity,
+      ...(INTERNAL_TOKEN ? { "x-navhub-internal-token": INTERNAL_TOKEN } : {}),
     }
-    return null
-  } catch {
-    return null
-  }
+    if (secret) {
+      Object.assign(headers, await identitySignatureHeaders(secret, identity))
+    }
+    const token = process.env.NAVHUB_ADMIN_TOKEN || process.env.NAVHUB_BOOTSTRAP_TOKEN || process.env.NAVHUB_STORAGE_TOKEN
+    if (token) headers.authorization = "Bearer " + token
+    const payload: { sid: string; issuedAt?: number; passwordVersion?: number } = { sid }
+    if (typeof issuedAt === "number") payload.issuedAt = issuedAt
+    if (typeof passwordVersion === "number") payload.passwordVersion = passwordVersion
+    try {
+      const res = await fetch(HUB_BASE + "/api/me/sessions/check", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(payload),
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { ok?: boolean; revoked?: boolean }
+        if (data.ok) {
+          const revoked = data.revoked === true
+          if (revoked) rememberRevoked(sid)
+          return revoked
+        }
+      }
+      return null
+    } catch {
+      return null
+    }
+  })().finally(() => {
+    inflightSessionChecks.delete(inflightKey)
+  })
+
+  inflightSessionChecks.set(inflightKey, checkPromise)
+  return checkPromise
 }

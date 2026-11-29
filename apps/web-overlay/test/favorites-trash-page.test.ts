@@ -55,6 +55,17 @@ describe('回收站页：入口齐全', () => {
     expect(trashPage).toContain('原收藏夹已不存在，已恢复到未分组')
   })
 
+  it('打开页面只剪枝视图，挂载 effect 不写回回收站', () => {
+    const refreshCloudAt = trashPage.indexOf('const refreshCloud')
+    const effectAt = trashPage.indexOf('useEffect(() => {', refreshCloudAt)
+    const effectEnd = trashPage.indexOf('}, [refreshCloud, refreshLocal])', effectAt)
+    expect(effectAt).toBeGreaterThan(refreshCloudAt)
+    expect(effectEnd).toBeGreaterThan(effectAt)
+    const mountEffect = trashPage.slice(effectAt, effectEnd)
+    expect(mountEffect).toContain('setLocalState(pruneExpiredTrash(readTrash()))')
+    expect(mountEffect).not.toContain('writeTrash(')
+  })
+
   it('登录后以云端墓碑列表为准；本地多余条目只在有成功同步记录时丢弃并出提示', () => {
     expect(trashPage).toContain('readSyncStatus')
     expect(trashPage).toContain('仅本机')

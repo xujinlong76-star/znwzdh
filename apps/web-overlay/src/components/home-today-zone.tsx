@@ -213,13 +213,13 @@ export function HomeTodayZone({ nowMs = Date.now() }: HomeTodayZoneProps) {
                         href={safeHref(nextNode.url)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-11 min-w-0 flex-1 items-center gap-1 text-sm font-medium text-sky-700 hover:underline dark:text-sky-400"
+                        className="inline-flex min-h-11 basis-full sm:basis-auto sm:min-w-[14rem] sm:flex-1 items-center gap-1 text-sm font-medium text-sky-700 hover:underline dark:text-sky-400"
                       >
                         下一步：{nextNode.label} · {nextNode.detail}
                         <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden />
                       </a>
                     ) : (
-                      <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+                      <p className="basis-full sm:basis-auto sm:min-w-[14rem] sm:flex-1 text-sm text-muted-foreground">
                         下一步：{nextNode.label} · {nextNode.detail}
                       </p>
                     )

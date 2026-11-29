@@ -178,8 +178,8 @@ describe("check-health-coverage：SLO 计算", () => {
     ];
     const j = JSON.parse(run([`--db=${buildDb(sites)}`, "--json"]).out);
     const b = j.metrics.budget;
-    expect(b.dailyLimit).toBe(100);
-    expect(b.backfillPerDay + b.refreshPerDay).toBe(100);
+    expect(b.dailyLimit).toBe(240);
+    expect(b.backfillPerDay + b.refreshPerDay).toBe(240);
     expect(b.daysToClearUnchecked).toBe(Math.ceil(101 / b.backfillPerDay));
     expect(b.daysToRefreshAll).toBe(Math.ceil(100 / b.refreshPerDay));
     // 两条 SLO 同时满足所需预算必须高于「只做复核」的下限

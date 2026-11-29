@@ -83,7 +83,8 @@ const TITLE_OFF = '高对比：加深文字与边框，关闭后恢复';
 /** 工具栏开关：aria-label 关闭态「高对比」/ 开启态「高对比已开启」，前缀锚定两者都命中 */
 const HC_BUTTON = 'button';
 const CAT = '#xiaomaomao';
-const APPEARANCE_BTN = '打开外观排版与新手向导小窗';
+/** 工具栏外观聚合浮层触发钮的可访问名（2026-11-27 现状；旧的外观向导小窗入口名已不存在） */
+const APPEARANCE_BTN = '打开外观与阅读设置';
 /** 「外观与阅读」浮层触发按钮（P1-4 顶栏瘦身后，高对比开关收进该浮层内） */
 const APPEARANCE_POPOVER_BTN = '打开外观与阅读设置';
 
@@ -293,6 +294,39 @@ async function expectKeyContrasts(page: Page, mode: string): Promise<void> {
 }
 
 test.describe('高对比开关主流程', () => {
+  test('键盘：懒加载外观入口保持焦点，Enter 打开且 Escape 关闭后焦点归还', async ({ page }) => {
+    await gotoHome(page);
+    const trigger = page.getByRole('button', { name: APPEARANCE_POPOVER_BTN });
+    let delayChunks = false;
+    let releaseChunks: (() => void) | undefined;
+    const chunkGate = new Promise<void>((resolve) => {
+      releaseChunks = resolve;
+    });
+    await page.route('**/*.js', async (route) => {
+      if (delayChunks) await chunkGate;
+      await route.continue();
+    });
+
+    await trigger.focus();
+    delayChunks = true;
+    try {
+      await page.keyboard.press('Enter');
+      await expect(trigger).toHaveAttribute('aria-busy', 'true', { timeout: 10_000 });
+      await expect(trigger).toBeFocused();
+    } finally {
+      delayChunks = false;
+      releaseChunks?.();
+    }
+
+    await expect(hcButton(page)).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() =>
+      page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))),
+    ).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(hcButton(page)).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  });
+
   test('浅色：开 → 对比度 ≥4.5 → 刷新仍开 → 关恢复普通态', async ({ page }) => {
     test.setTimeout(180_000);
     const hydrationErrors = collectHydrationErrors(page);

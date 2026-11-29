@@ -24,17 +24,17 @@ import {
 } from "@/registry/new-york/ui/card"
 import { Alert, AlertDescription } from "@/registry/new-york/ui/alert"
 import { Loader2, CheckCircle, XCircle, Send, Globe, FileText, Tag, Sparkles } from 'lucide-react'
-import type { NavigationData, NavigationItem, NavigationCategory } from '@/types/navigation'
+import type { SubmitCategoryOption, SubmitCategoryOptions, SubmitSubCategoryOption } from '@/lib/submit-category-options'
 import type { SubmissionData, SubmissionResponse } from '@/types/submission'
 
 interface SubmissionFormProps {
-    navigationData: NavigationData
+    categoryOptions: SubmitCategoryOptions
     /** A11：从搜索零结果带词跳来时的预填（只作表单初始值，用户可改；非法值由 parseSubmitPrefill 事先滤掉） */
     initialTitle?: string
     initialUrl?: string
 }
 
-export function SubmissionForm({ navigationData, initialTitle, initialUrl }: SubmissionFormProps) {
+export function SubmissionForm({ categoryOptions, initialTitle, initialUrl }: SubmissionFormProps) {
     const [formData, setFormData] = useState<SubmissionData>({
         title: initialTitle ?? '',
         url: initialUrl ?? '',
@@ -44,7 +44,7 @@ export function SubmissionForm({ navigationData, initialTitle, initialUrl }: Sub
         submitterNote: ''
     })
 
-    const [subCategories, setSubCategories] = useState<NavigationCategory[]>([])
+    const [subCategories, setSubCategories] = useState<SubmitSubCategoryOption[]>([])
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [isAiPrefilling, setIsAiPrefilling] = useState(false)
     const [result, setResult] = useState<SubmissionResponse | null>(null)
@@ -85,7 +85,7 @@ export function SubmissionForm({ navigationData, initialTitle, initialUrl }: Sub
         // 新一轮识别先清上一轮增强态：识别失败时不留旧 icon/查重提示误导用户
         setAiEnhance(null)
         try {
-            const categoriesPayload = navigationData.navigationItems
+            const categoriesPayload = categoryOptions.navigationItems
                 .filter((item) => item.enabled !== false)
                 .map((item) => ({
                     id: item.id,
@@ -169,13 +169,12 @@ export function SubmissionForm({ navigationData, initialTitle, initialUrl }: Sub
             if (autoTimerRef.current) clearTimeout(autoTimerRef.current)
         }
         // handleAiPrefill 每次渲染重建，不进依赖：防抖只跟 URL 走
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [formData.url])
 
     // 当主分类变化时，更新子分类列表
     useEffect(() => {
         if (formData.category) {
-            const selectedCategory = navigationData.navigationItems.find(
+            const selectedCategory = categoryOptions.navigationItems.find(
                 item => item.id === formData.category
             )
             if (selectedCategory?.subCategories && selectedCategory.subCategories.length > 0) {
@@ -187,7 +186,7 @@ export function SubmissionForm({ navigationData, initialTitle, initialUrl }: Sub
         } else {
             setSubCategories([])
         }
-    }, [formData.category, navigationData])
+    }, [formData.category, categoryOptions])
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
@@ -355,7 +354,6 @@ export function SubmissionForm({ navigationData, initialTitle, initialUrl }: Sub
                         {(aiEnhance?.checkedUrl === formData.url.trim() && aiEnhance?.icon) || (isAiPrefilling && formData.url.trim()) ? (
                             <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                 {aiEnhance?.icon ? (
-                                    // eslint-disable-next-line @next/next/no-img-element -- 外链图标预览用 img，next/image 不支持任意远端域
                                     <img
                                         src={aiEnhance.icon}
                                         alt="站点图标预览"
@@ -404,7 +402,7 @@ export function SubmissionForm({ navigationData, initialTitle, initialUrl }: Sub
                                     ? [{ category: formData.category, subcategory: formData.subcategory, reason: '当前选择' }, ...aiEnhance.candidates]
                                     : aiEnhance.candidates
                                 ).map((cand, i) => {
-                                    const cat = navigationData.navigationItems.find((it) => it.id === cand.category)
+                                    const cat = categoryOptions.navigationItems.find((it) => it.id === cand.category)
                                     const sub = cat?.subCategories?.find((s) => s.id === cand.subcategory)
                                     const active = formData.category === cand.category && (formData.subcategory || '') === (cand.subcategory || '')
                                     return (
@@ -440,9 +438,9 @@ export function SubmissionForm({ navigationData, initialTitle, initialUrl }: Sub
                                     <SelectValue placeholder="选择所属分类" />
                                 </SelectTrigger>
                                 <SelectContent className="rounded-xl border-border/70 shadow-lg">
-                                    {navigationData.navigationItems
+                                    {categoryOptions.navigationItems
                                         .filter(item => item.enabled !== false)
-                                        .map((item: NavigationItem) => (
+                                        .map((item: SubmitCategoryOption) => (
                                             <SelectItem key={item.id} value={item.id} className="text-xs sm:text-sm">
                                                 {item.title}
                                             </SelectItem>
@@ -466,7 +464,7 @@ export function SubmissionForm({ navigationData, initialTitle, initialUrl }: Sub
                                     <SelectContent className="rounded-xl border-border/70 shadow-lg">
                                         {subCategories
                                             .filter(sub => sub.enabled !== false)
-                                            .map((sub: NavigationCategory) => (
+                                            .map((sub: SubmitSubCategoryOption) => (
                                                 <SelectItem key={sub.id} value={sub.id} className="text-xs sm:text-sm">
                                                     {sub.title}
                                                 </SelectItem>

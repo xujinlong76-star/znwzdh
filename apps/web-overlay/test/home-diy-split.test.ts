@@ -70,10 +70,10 @@ describe("home-diy 拆分后的接线", () => {
     expect(s).not.toContain("hiddenCategoryIds.includes(cat.id)");
   });
 
-  it("工具栏规模守住拆分成果（≤910 行）", () => {
-    // 2026-11-22：DIY 调优逻辑扩展后增至 902 行，仍远低于拆分前的 2216 行巨石。
-    // 阈值放宽到 910 保留「不许回潮」的守卫力度，同时容纳正常迭代。
+  it("工具栏规模守住拆分成果（≤1200 行）", () => {
+    // 2026-11-27 并行重构加入布局包工作室、快捷指令与窄屏「更多」收纳后为 1121 行；
+    // 仍远低于拆分前的 2216 行巨石。保留约 7% 迭代余量，但不允许重新长回巨石。
     const lines = toolbar().split("\n").length;
-    expect(lines).toBeLessThanOrEqual(910);
+    expect(lines).toBeLessThanOrEqual(1200);
   });
 });

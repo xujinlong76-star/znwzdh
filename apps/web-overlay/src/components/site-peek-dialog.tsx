@@ -21,7 +21,7 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { isSafeHttpUrl, safeHref, safeSrc, safeWindowOpen } from '@/lib/safe-url'
 import { buildWaybackSnapshotUrl } from '@/lib/wayback-resolver'
-import { siteHealthState, siteHealthTitle } from '@/lib/site-health'
+import { healthDotClass, siteHealthState, siteHealthTitle } from '@/lib/site-health'
 import { probeSiteLatency, type PingResult } from '@/lib/site-ping'
 
 interface SitePeekDialogProps {
@@ -299,8 +299,8 @@ export function SitePeekDialog({
         onCloseAutoFocus={onCloseAutoFocus}
         className="w-[calc(100%-2rem)] max-w-2xl max-h-[calc(100dvh-2.5rem)] overflow-y-auto p-4 sm:p-7 glass-surface subtle-mesh border-border/80 shadow-2xl rounded-2xl">
         <DialogHeader className="space-y-3 pb-3 border-b border-border/50 pr-8 sm:pr-10">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
-            <div className="flex items-center gap-3.5 min-w-0">
+          <div className="flex flex-col gap-3 min-w-0">
+            <div className="flex items-start gap-3.5 min-w-0">
               <div className="w-11 h-11 p-2 rounded-xl bg-muted/60 border border-border/60 shadow-xs flex-shrink-0 flex items-center justify-center">
                 <SiteFavicon
                   title={item.title}
@@ -310,7 +310,7 @@ export function SitePeekDialog({
                   className="w-full h-full object-contain"
                 />
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <DialogTitle className="text-lg sm:text-xl font-bold flex flex-wrap items-center gap-2 break-words">
                   <span>{item.title}</span>
                   {liveMetrics?.openSource && (
@@ -330,7 +330,7 @@ export function SitePeekDialog({
                 </DialogDescription>
               </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+            <div className="flex flex-wrap items-center gap-2">
               {/**
                 * 键盘/读屏用户的等价入口：卡片上的置顶、收藏按钮已退出 Tab 序列
                 * （整卡只保留主链接一个停留点），必须在这里给出同样的动作，
@@ -911,22 +911,19 @@ export function SitePeekDialog({
                 className="flex items-center gap-1.5 font-mono"
                 title={siteHealthTitle(item.health) ?? '服务端远端巡检结果'}
               >
-                <span
-                  className={`w-2 h-2 rounded-full ${healthState.tone === 'ok' ? 'bg-emerald-500 animate-pulse' : healthState.tone === 'error' ? 'bg-rose-500' : 'bg-amber-500'}`}
-                />
+                <span className={`w-2 h-2 rounded-full ${healthDotClass(healthState)}`} />
                 <span>{healthState.label}</span>
-                {healthState.latencyMs != null && <span>({healthState.latencyMs}ms)</span>}
               </div>
             )}
 
             {/* 本地测速探针 */}
             {livePing ? (
-              <span
-                className={`inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-full border ${
-                  livePing.reachable
-                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
-                    : 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20'
-                }`}
+                <span
+                  className={`inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-full border ${
+                    livePing.reachable
+                      ? 'bg-success/10 text-success-foreground border-success/20'
+                      : 'bg-destructive/15 text-destructive-text border-destructive/20'
+                  }`}
                 title={`本机浏览器探测：${livePing.error || livePing.label}`}
               >
                 <Activity className="w-3 h-3" />

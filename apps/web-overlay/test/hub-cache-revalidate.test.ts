@@ -93,11 +93,19 @@ describe('写侧接线（route.ts 结构 + 顺序）', () => {
   const ROUTE = codeOnly(readFileSync(overlayFile('src/app/api/hub/[...path]/route.ts'), 'utf8'))
 
   it('失效判在上游 fetch 之后，且用同一份标签常量', () => {
-    // SSRF 2026-11-25：上游出站由裸 fetch 改走 guardedFetch（host 钉死 + 逐跳校验），
-    // 顺序断言（失效判在上游调用之后）跟随新调用形态，意图不变。
+    /**
+     * 2026-11-28（W32）：原断言锚 `await fetch(target`，已随 SSRF 收口失效——
+     * hub route 现在走 `const { response: upstream } = await guardedFetch(`（HEAD 与
+     * 工作树同为 0 命中，不是本轮引入）。断言真正要守的行为是：
+     *   ① 上游取数必须经守卫出口，不得出现裸 fetch(；
+     *   ② 失效判必须排在取数之后（先拿到 upstream.status 才谈失效）。
+     * 因此改为「guardedFetch 存在 + 无裸 fetch」+ 以 guardedFetch 为位置基准。
+     */
     const atFetch = ROUTE.indexOf('await guardedFetch(')
     const atInvalidate = ROUTE.indexOf('revalidateTag(HUB_CACHE_TAG')
     expect(atFetch).toBeGreaterThan(-1)
+    // 不得绕过 SSRF 守卫直连上游：codeOnly 已剥注释，命中即真实调用
+    expect(ROUTE).not.toMatch(/(?:^|[^.\w])await\s+fetch\(/m)
     expect(atInvalidate).toBeGreaterThan(atFetch)
     expect(ROUTE).toMatch(/shouldInvalidateAfter\(method,\s*upstream\.status\)/)
     expect(ROUTE).toContain("from '@/lib/server/hub-cache'")

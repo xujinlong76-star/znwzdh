@@ -1441,7 +1441,7 @@ export async function getDetailedSiteRelations(
             targetUrl: sourceSite.url,
             relationType: r.relationType,
             isFreeOrOpenSource: false,
-            note: r.note ? `[反向引用] ${r.note}` : undefined,
+            note: "互为同类平替",
             confidence: r.confidence,
             createdAt: r.createdAt,
             updatedAt: r.updatedAt,

@@ -12,13 +12,15 @@
 import { commitHomeDiyConfig, getHomeDiySnapshot } from './home-diy-storage'
 import { browserDiySnapshotStorage, saveDiySnapshot } from './diy-snapshots'
 import { fetchInstalledPlugins } from '@/lib/navhub-api'
+import { SCENE_WORKSPACE_CHANGE_EVENT } from './scene-events'
 import { getActiveTheme, isDarkMode, resetTheme, setActiveTheme } from '@/lib/plugins/theme-runtime'
 import type { ThemeEnsureDeps } from '@/lib/plugins/theme-ensure'
 import { publishSharedLayoutSync } from './use-home-diy-grid'
 import type { SceneApplyDeps } from './scene-apply'
 import { getRegisteredSceneSiteIndex } from './scene-apply'
 
-export const SCENE_WORKSPACE_CHANGE_EVENT = 'navhub:scene-workspace-change'
+// 兼容旧引用：常量定义已移至 ./scene-events（无运行时逻辑）。
+export { SCENE_WORKSPACE_CHANGE_EVENT } from './scene-events'
 
 export function dispatchSceneWorkspaceChange(
   filter: 'all' | 'dev' | 'design' | 'ai' | 'efficiency',

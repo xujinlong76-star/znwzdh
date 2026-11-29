@@ -328,6 +328,7 @@ type FavoritesSnapshot = {
 
 let sharedFavorites: LocalFavorite[] = []
 let sharedBlocked: string | null = null
+let sharedFavoriteIdSet: Set<string> = new Set()
 let favoritesSnapshot: FavoritesSnapshot = {
   items: sharedFavorites,
   blocked: sharedBlocked,
@@ -336,7 +337,29 @@ let favoritesSnapshot: FavoritesSnapshot = {
   trashError: null,
 }
 let favoritesInitialized = false
+let favoritesGlobalListenersBound = false
 const favoritesListeners = new Set<() => void>()
+
+function ensureFavoritesInitialized(): void {
+  if (typeof window === 'undefined') return
+  if (!favoritesInitialized) {
+    favoritesInitialized = true
+    const loaded = loadLocal()
+    const settled = settleFavoritesOnLoad(loaded.items, loaded.blocked)
+    applyLocalFavorites({
+      items: settled.items,
+      blocked: loaded.blocked,
+      settledExpiredCount: settled.expiredCount,
+      triageSettleError: settled.error,
+    })
+  }
+  if (!favoritesGlobalListenersBound) {
+    favoritesGlobalListenersBound = true
+    const refresh = () => applyLocalFavorites(loadLocal())
+    window.addEventListener('navhub_workbench_updated', refresh)
+    window.addEventListener('storage', refresh)
+  }
+}
 
 /**
  * 唯一写入口：更新模块状态并同步通知所有订阅实例。
@@ -353,6 +376,7 @@ function applyLocalFavorites(next: {
 }) {
   sharedFavorites = next.items
   sharedBlocked = next.blocked
+  sharedFavoriteIdSet = new Set(next.items.map((i) => i.siteId))
   favoritesSnapshot = {
     items: next.items,
     blocked: next.blocked,
@@ -361,6 +385,58 @@ function applyLocalFavorites(next: {
     trashError: next.trashError ?? favoritesSnapshot.trashError,
   }
   for (const listener of favoritesListeners) listener()
+}
+
+/** 卡片专用细粒度订阅：仅当当前 siteId 的收藏布尔态变化时触发重渲染（0 重复 listener、0 readTrash 读盘） */
+export function useIsFavorite(siteId: string): boolean {
+  useEffect(() => {
+    ensureFavoritesInitialized()
+  }, [])
+  return useSyncExternalStore(
+    subscribeFavorites,
+    () => sharedFavoriteIdSet.has(siteId),
+    () => false,
+  )
+}
+
+/** 同步读取当前存储阻塞提示（供轻量 FavoriteButton 命令式点击检查） */
+export function getFavoritesStorageBlocked(): string | null {
+  ensureFavoritesInitialized()
+  return sharedBlocked
+}
+
+/** 命令式切换单站收藏（与 useFavorites().toggle 完全同源，不订阅全量列表） */
+export async function toggleFavoriteSite(
+  site: Omit<LocalFavorite, 'createdAt'>,
+): Promise<boolean> {
+  ensureFavoritesInitialized()
+  if (sharedBlocked) return sharedFavoriteIdSet.has(site.siteId)
+  const current = sharedFavorites
+  const existed = sharedFavoriteIdSet.has(site.siteId)
+  const now = Date.now()
+  const fresh: LocalFavorite = readTriageSettings().enabled
+    ? enterInbox({ ...site, createdAt: now, updatedAt: now }, now)
+    : { ...site, createdAt: now, updatedAt: now }
+  if (existed) {
+    const removed = snapshotAndRemoveLocal([site.siteId], 'single')
+    if (!removed) return existed
+    const entry = buildRemoveUndoEntry(removed.removed, removed.batchId)
+    if (entry) pushGlobalUndo(entry)
+    markDirty([site.siteId])
+    const identity = getIdentity()
+    if (identity) await removeFavorite(identity, site.siteId)
+    return !existed
+  }
+  const next = [fresh, ...current]
+  applyLocalFavorites({ items: next, blocked: sharedBlocked })
+  if (!saveLocal(next)) return existed
+  recordGrowthEvent('favorite_add', { siteId: site.siteId })
+  markDirty([site.siteId])
+  const identity = getIdentity()
+  if (identity) {
+    await addFavorite(identity, site.siteId)
+  }
+  return !existed
 }
 
 /** 写回收站失败时把原因记进快照（页面必须显示出来，不能静默） */
@@ -887,30 +963,12 @@ export function useFavorites(): FavoritesApi {
   const trashCount = trashItems.length
 
   useEffect(() => {
-    if (!favoritesInitialized) {
-      favoritesInitialized = true
-      // 初始化读盘后跑一次到期结算（打开时结算，不靠后台任务；SSR 不跑）：
-      // 过期项分区进已移出区、survivors 原样返回，一次 persist。
-      // 所有消费方共用同一份已结算的模块状态。
-      const loaded = loadLocal()
-      const settled = settleFavoritesOnLoad(loaded.items, loaded.blocked)
-      applyLocalFavorites({
-        items: settled.items,
-        blocked: loaded.blocked,
-        settledExpiredCount: settled.expiredCount,
-        triageSettleError: settled.error,
-      })
-    }
+    ensureFavoritesInitialized()
     setReady(true)
-    const refresh = () => applyLocalFavorites(loadLocal())
     const refreshTrash = () => setTrashVersion((v) => v + 1)
-    window.addEventListener('navhub_workbench_updated', refresh)
-    window.addEventListener('storage', refresh)
     window.addEventListener('storage', refreshTrash)
     window.addEventListener('navhub_trash_updated', refreshTrash)
     return () => {
-      window.removeEventListener('navhub_workbench_updated', refresh)
-      window.removeEventListener('storage', refresh)
       window.removeEventListener('storage', refreshTrash)
       window.removeEventListener('navhub_trash_updated', refreshTrash)
     }
@@ -1756,7 +1814,7 @@ export async function syncFavoritesToCloud(): Promise<CloudSyncResult> {
   // 登录用户走批量同步：一次请求提交 ops 并取回增量（含墓碑）。
   // 匿名用户保持旧的逐条端点——新端点只接受会话派生身份，匿名调它必然 401。
   if (!identity.startsWith('anon-')) {
-    const since = readSyncCursor(identity)
+    const since = local.length === 0 ? 0 : readSyncCursor(identity)
     /**
      * 一次性迁移：脏键从未写过且本地非空 → 本次按全量推一次。
      * 否则 since=0 的全量合并会把「云端没有的本地条目」从本地删掉、

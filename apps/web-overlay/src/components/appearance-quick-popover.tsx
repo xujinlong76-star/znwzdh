@@ -17,13 +17,16 @@ import { ElderModeToggle } from '@/components/elder-mode-toggle'
 import { DensityToggle } from '@/components/density-toggle'
 
 export interface AppearanceQuickPopoverProps {
-  onOpenAppearanceGuide?: () => void
+  /** F4′：可选 tab，缺省 'appearance'；传 'guide' 时弹窗直接落在新手向导 Tab */
+  onOpenAppearanceGuide?: (tab?: 'appearance' | 'guide') => void
+  defaultOpen?: boolean
 }
 
 export function AppearanceQuickPopover({
   onOpenAppearanceGuide,
+  defaultOpen = false,
 }: AppearanceQuickPopoverProps) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -95,7 +98,9 @@ export function AppearanceQuickPopover({
             type="button"
             onClick={() => {
               setOpen(false)
-              onOpenAppearanceGuide()
+              // F4′（AC-1.1d）：文案承诺「新手向导」，就必须直接落到 guide Tab，
+              // 不能再让用户自己再点一次 Tab（旧行为是恒落 appearance）。
+              onOpenAppearanceGuide('guide')
             }}
             className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/20 transition-colors cursor-pointer"
           >

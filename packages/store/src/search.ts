@@ -5,6 +5,8 @@ import {
   predictArmWeights,
   updateDiscountedArmReward,
   computeDwellTimeReward,
+  isValidDwellSeconds,
+  isValidLinUCBReward,
   fuse,
   type LinUCBModel,
   type RetrievalChannel,
@@ -328,12 +330,21 @@ export class SearchEngine {
   ): void {
     const q = (query ?? "").trim();
     if (!q) return;
+    // 必须在 dwell -> reward 映射之前拦截非法时长；否则 ±Infinity 会分别被
+    // 钳成 1.5 或 -0.5，NaN 也可能绕过后续奖励范围检查。
+    if (
+      rewardOrDwell?.reward === undefined &&
+      rewardOrDwell?.dwellSeconds !== undefined &&
+      !isValidDwellSeconds(rewardOrDwell.dwellSeconds)
+    ) return;
     const reward =
       rewardOrDwell?.reward !== undefined
         ? rewardOrDwell.reward
         : rewardOrDwell?.dwellSeconds !== undefined
           ? computeDwellTimeReward(rewardOrDwell.dwellSeconds, rewardOrDwell.interactionType ?? "click")
           : 1.0;
+    // 公开遥测或其它调用方传入 NaN/Infinity/越界值时静默丢弃，绝不能污染全局模型。
+    if (!isValidLinUCBReward(reward)) return;
     updateDiscountedArmReward(this.linucbModel, channel, q, reward, 0.98);
     this.feedbackCount++;
     // 每 10 次交互反馈自动进行一次轻量后台落库

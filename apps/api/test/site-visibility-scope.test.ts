@@ -170,6 +170,42 @@ describe("站点列表：pending/archived 只对管理面可见", () => {
   });
 });
 
+describe("站点列表：按 id 批量查询", () => {
+  it("A read：按请求顺序返回、去重，并忽略不存在与不可见 id", async () => {
+    const res = await appA.inject({
+      method: "GET",
+      url: `/api/sites?ids=${idsA.activeId}&ids=missing&ids=${idsA.pendingId}&ids=${idsA.activeId}&ids=${idsA.archivedId}`,
+      headers: { authorization: "Bearer " + readToken },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(urlsOf(res)).toEqual(["https://visible.example.com"]);
+  });
+
+  it("B 管理：批量查询保留请求顺序并返回未发布站点", async () => {
+    const res = await appB.inject({
+      method: "GET",
+      url: `/api/sites?ids=${idsB.archivedId}&ids=${idsB.activeId}&ids=${idsB.pendingId}`,
+      headers: { authorization: "Bearer " + BOOTSTRAP },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(urlsOf(res)).toEqual([
+      "https://archived.example.com",
+      "https://visible.example.com",
+      "https://pending.example.com",
+    ]);
+  });
+
+  it("空 ids 返回空数组，不退回默认分页", async () => {
+    const res = await appA.inject({
+      method: "GET",
+      url: "/api/sites?ids=",
+      headers: { authorization: "Bearer " + readToken },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(urlsOf(res)).toEqual([]);
+  });
+});
+
 describe("站点详情与书签导出：同一可见性口径（P1-2）", () => {
   it("A 鉴权 + read 令牌：pending/archived 详情 404（此前凭 id 可绕过列表过滤直读）", async () => {
     for (const id of [idsA.pendingId, idsA.archivedId]) {

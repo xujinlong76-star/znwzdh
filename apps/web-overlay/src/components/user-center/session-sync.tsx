@@ -29,9 +29,15 @@ export function SessionSync() {
       const announceReady = (identity?: string | null) => {
         if (announced || cancelled) return
         announced = true
+        const resolved = identity === undefined ? getIdentity() : identity
+        try {
+          ;(window as unknown as { __navhubIdentityReady?: boolean }).__navhubIdentityReady = true
+        } catch {
+          // 忽略
+        }
         window.dispatchEvent(
           new CustomEvent('navhub_identity_ready', {
-            detail: { identity: identity === undefined ? getIdentity() : identity },
+            detail: { identity: resolved },
           }),
         )
       }

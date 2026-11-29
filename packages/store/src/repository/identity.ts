@@ -496,7 +496,7 @@ export async function getUserCenterOverview(repo: Repository, identity: string):
 
   const countRow = (await repo.raw(
     `SELECT
-       (SELECT COUNT(*) FROM favorites WHERE user_id = ? AND deleted_at IS NULL) AS favorites,
+       (SELECT COUNT(*) FROM favorites f INNER JOIN sites s ON s.id = f.site_id AND s.deleted_at IS NULL WHERE f.user_id = ? AND f.deleted_at IS NULL) AS favorites,
        (SELECT COUNT(*) FROM favorite_folders WHERE user_id = ?) AS folders,
        (SELECT COUNT(*) FROM search_history WHERE user_id = ?) AS searches,
        (SELECT COUNT(*) FROM plugin_installs WHERE identity = ? AND removed_at IS NULL) AS active_installs,

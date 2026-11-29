@@ -28,7 +28,7 @@ export type { McpHostConfig };
 export interface McpHostContext {
   repo: Repository;
   search: SearchEngine;
-  embedding: EmbeddingService;
+  embedding: EmbeddingService | null;
   vectors: VectorStore;
   config: McpHostConfig;
   capabilities?: { mcp: string[]; embed: string[] };

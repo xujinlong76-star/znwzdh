@@ -156,13 +156,8 @@ export default function FavoritesTrashPage() {
   }, [loggedIn])
 
   useEffect(() => {
-    // 打开时剪枝一次（写回即删，不弹确认；只剪本地视图）
-    const trash = readTrash()
-    const pruned = pruneExpiredTrash(trash)
-    if (pruned.items.length !== trash.items.length || pruned.folders.length !== trash.folders.length) {
-      writeTrash(pruned)
-    }
-    setLocalState(pruned)
+    // 打开时只剪本地视图；过期条目不写盘，避免其他标签页的回收站被静默清空。
+    setLocalState(pruneExpiredTrash(readTrash()))
     void refreshCloud()
     const onTrashUpdated = () => refreshLocal()
     window.addEventListener('navhub_trash_updated', onTrashUpdated)

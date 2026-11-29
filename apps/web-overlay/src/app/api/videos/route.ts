@@ -9,8 +9,8 @@ import {
 } from '@/lib/video-pagination'
 import { mutateVideoLibrary } from '@/lib/video-library-store'
 import { isVideoShrinkBlock } from '@/lib/video-write-guard'
-import { signIcon } from '@/lib/media-proxy'
-import type { NavigationItem, NavigationData, NavigationSubItem } from '@/types/navigation'
+import { signCategory, signIcon } from '@/lib/media-proxy'
+import type { NavigationItem, NavigationCategory, NavigationData, NavigationSubItem } from '@/types/navigation'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -41,6 +41,53 @@ function compactCategory(cat: NavigationItem): NavigationItem {
   }
 }
 
+/**
+ * /videos 分类卡片按需投影（view=card）。
+ *
+ * 三层消费面白名单，按「谁读什么」从调用点反推：
+ *   ITEM_TOP   video-card.tsx 读的条目顶层字段（含 mediaProxyIconUrl，B 站封面必走预签代理）
+ *   CARD_VC    video-card.tsx / video-content.tsx 读的 videoConfig 子字段
+ *   CAT_TOP / SUB_TOP  分类与子分类壳，items 由投影重建
+ * 已知丢弃：videoConfig 的脏键 p（不在 VideoConfig 类型里）、stats 的
+ * likes/coins/favorites/danmaku（另 4 处采集/评分消费方不在 /videos 渲染路径，走完整响应）。
+ * publishedAt 原样透传（string / undefined 混存），不 Date.parse、不给默认值。
+ */
+const CARD_ITEM_TOP = ['id', 'title', 'href', 'description', 'icon', 'tags', 'enabled', 'mediaProxyIconUrl'] as const
+const CARD_VC_KEYS = ['type', 'sourceType', 'durationSec', 'author', 'stats', 'subCategoryTitle', 'tags', 'difficulty', 'publishedAt'] as const
+const CARD_CAT_TOP = ['id', 'title', 'description', 'icon', 'enabled', 'totalCount'] as const
+const CARD_SUB_TOP = ['id', 'title', 'description', 'totalCount'] as const
+
+function projectCardItem(it: NavigationSubItem): NavigationSubItem {
+  const out: Record<string, unknown> = {}
+  for (const k of CARD_ITEM_TOP) if (it[k] !== undefined) out[k] = it[k]
+  if (it.videoConfig) {
+    const vc: Record<string, unknown> = {}
+    for (const k of CARD_VC_KEYS) {
+      if (k === 'stats') {
+        const views = it.videoConfig.stats?.views
+        if (views !== undefined) vc.stats = { views }
+      } else if (it.videoConfig[k] !== undefined) {
+        vc[k] = it.videoConfig[k]
+      }
+    }
+    if (Object.keys(vc).length) out.videoConfig = vc
+  }
+  return out as unknown as NavigationSubItem
+}
+
+function projectCardCategory(cat: NavigationItem): NavigationItem {
+  const out: Record<string, unknown> = {}
+  for (const k of CARD_CAT_TOP) if (cat[k] !== undefined) out[k] = cat[k]
+  out.items = (cat.items || []).map(projectCardItem)
+  out.subCategories = (cat.subCategories || []).map((sub) => {
+    const s: Record<string, unknown> = {}
+    for (const k of CARD_SUB_TOP) if (sub[k] !== undefined) s[k] = sub[k]
+    s.items = (sub.items || []).map(projectCardItem)
+    return s
+  })
+  return out as unknown as NavigationItem
+}
+
 /** 为管理端看板提供极轻量概要视图（剥离长描述与视频重度字段，保留条目与保鲜度用于图表与看板展示） */
 function summarizeCategory(cat: NavigationItem): NavigationItem {
   const summarizeItem = (it: NavigationSubItem): NavigationSubItem => ({
@@ -65,6 +112,44 @@ function summarizeCategory(cat: NavigationItem): NavigationItem {
   };
 }
 
+
+/** 播放列表索引：只保留树形结构与 videoConfig 存在性，不含重字段/封面（视图按需取详情）。 */
+type PlaylistIndexItem = Pick<NavigationSubItem, 'id' | 'title' | 'enabled'> & { hasVideoConfig: boolean }
+type PlaylistIndexCategory = Pick<NavigationItem, 'id' | 'title' | 'enabled'> & {
+  items?: PlaylistIndexItem[]
+  subCategories?: Array<Pick<NavigationCategory, 'id' | 'title' | 'enabled'> & { items?: PlaylistIndexItem[] }>
+}
+
+function toPlaylistIndex(categories: NavigationItem[]): PlaylistIndexCategory[] {
+  const project = (it: NavigationSubItem): PlaylistIndexItem => ({
+    id: it.id,
+    title: it.title,
+    enabled: it.enabled,
+    hasVideoConfig: !!it.videoConfig,
+  })
+  return categories.map((cat) => ({
+    id: cat.id,
+    title: cat.title,
+    enabled: cat.enabled,
+    items: (cat.items || []).map(project),
+    subCategories: (cat.subCategories || []).map((sub) => ({
+      id: sub.id,
+      title: sub.title,
+      enabled: sub.enabled,
+      items: (sub.items || []).map(project),
+    })),
+  }))
+}
+
+function findVideoById(categories: NavigationItem[], id: string): NavigationSubItem | null {
+  for (const cat of categories) {
+    for (const it of cat.items || []) if (it.id === id) return it
+    for (const sub of cat.subCategories || []) {
+      for (const it of sub.items || []) if (it.id === id) return it
+    }
+  }
+  return null
+}
 
 function pageCategory(cat: NavigationItem, offset: number, limit: number): NavigationItem {
   return {
@@ -107,6 +192,38 @@ export async function GET(request: Request) {
         const categories: NavigationItem[] = Array.isArray(data?.navigationItems)
             ? data.navigationItems
             : []
+
+        // 播放器 opt-in：精确 id 详情 / view=index 树骨架。默认响应形状逐字不变。
+        const videoId = searchParams.get('id')
+        if (videoId) {
+            return NextResponse.json({ item: findVideoById(categories, videoId) })
+        }
+        if (searchParams.get('view') === 'index') {
+            return NextResponse.json({ navigationItems: toPlaylistIndex(categories) })
+        }
+
+        // 分类卡片按需视图：只下发一个分类的卡片渲染字段，wire 从 1.7MB 级压到 ~110KB。
+        // 顺序纪律：必须先 signCategory 生成 mediaProxyIconUrl，再做白名单投影——
+        // 反序会先剥掉 icon，令 signIcon 因 !icon 早退，静默破图（B 站封面必走预签代理）。
+        if (searchParams.get('view') === 'card') {
+            const cardCategoryId = searchParams.get('categoryId')
+            if (!cardCategoryId) {
+                return NextResponse.json(
+                    { error: 'categoryId is required for view=card', required: ['categoryId'] },
+                    { status: 400 },
+                )
+            }
+            const target = categories.find(c => c.id === cardCategoryId)
+            if (!target) {
+                return NextResponse.json(
+                    { error: 'category not found', categoryId: cardCategoryId },
+                    { status: 404 },
+                )
+            }
+            const signed = signCategory(target)
+            const projected = projectCardCategory(signed)
+            return NextResponse.json({ navigationItems: [projected] })
+        }
 
         const summary = searchParams.get('summary') === '1'
         const compact = searchParams.get('compact') === '1'

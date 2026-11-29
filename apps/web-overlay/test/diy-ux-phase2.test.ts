@@ -91,12 +91,16 @@ describe("工具栏文案与无障碍", () => {
     expect(src).toContain("setIsBackupOpen(true)");
   });
 
-  it("完成按钮不在横向滚动区里：滚动只发生在左侧控制簇", () => {
+  it("完成按钮不在横向滚动区里：窄屏低频工具收进「更多」，主操作固定可见", () => {
     const src = overlayFile("src/components/home-diy-toolbar.tsx");
-    expect(src).toContain("overflow-x-auto no-scrollbar min-w-0 flex-1");
-    expect(src).not.toContain(
-      "'flex items-center justify-between gap-2 overflow-x-auto no-scrollbar'",
-    );
+    // 并行重构不再让整条工具栏横滚：左侧簇溢出隐藏，低频工具按断点收进「更多」，
+    // 右侧撤销/重做/完成簇 shrink-0，因此「完成」不会被滚出视野。
+    expect(src).toContain("min-w-0 flex-1 overflow-hidden");
+    expect(src).toContain('data-testid="diy-toolbar-more"');
+    expect(src).toContain('aria-label="更多排版工具"');
+    expect(src).toContain("flex items-center gap-0.5 sm:gap-1 shrink-0 ml-auto");
+    expect(src).toContain('data-testid="diy-btn-done"');
+    expect(src).not.toContain("overflow-x-auto");
   });
 
   it("强调色圆点 36px 视觉 + ::after 扩至 44px 命中区，且带 aria-pressed（P1 #10 2026-11-13 升级）", () => {

@@ -93,16 +93,23 @@ export function SearchBar({ navigationData, onSearch, searchResults, searchQuery
   // 呼出键（⌘K / 「/」）由 SpotlightModal 一处处理：这里是 /videos 的内联筛选框，
   // 再挂一个 keydown 只会与弹窗抢同一次按键（详见 search-palette 的同名注释）。
   useEffect(() => {
+    if (!isFocused) return
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      if (document.activeElement !== inputRef.current) return
+      if (event.key !== 'Escape' && event.key !== 'Esc' && event.code !== 'Escape' && event.keyCode !== 27) return
+      const activeEl = document.activeElement
+      const inSearch = Boolean(activeEl && searchRef.current?.contains(activeEl))
+      const hasOpenModal = Boolean(document.querySelector('[role="dialog"][data-state="open"]'))
+      if (hasOpenModal) return
+      if (!inSearch && activeEl && activeEl !== document.body && activeEl !== document.documentElement) return
+      event.preventDefault()
+      event.stopPropagation()
       setIsFocused(false)
       inputRef.current?.blur()
     }
 
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [])
+  }, [isFocused])
 
   const renderBadges = (channels?: string[]) => {
     if (!channels || channels.length === 0) return null

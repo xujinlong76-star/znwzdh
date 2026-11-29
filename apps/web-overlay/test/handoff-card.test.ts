@@ -142,7 +142,7 @@ describe('守卫：空态 / 未登录 / 拉取失败时整块不渲染', () => {
 
 describe('守卫：匿名不请求云端、不自己写 CRDT 同步', () => {
   it('组件内没有任何 fetch / 云端端点调用（云端接线是 D 组 props 插口）', () => {
-    expect(card).not.toContain('fetch(')
+    expect(card).not.toMatch(/\bfetch\s*\(/)
     expect(card).not.toContain('/api/crdt')
     expect(card).not.toContain('/api/me/')
     expect(card).not.toContain('dispatchOp')

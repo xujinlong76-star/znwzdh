@@ -198,7 +198,14 @@ describe('源码守卫（接线与诚实文案）', () => {
 
   it('父级把全量 all 当 searchableSites 传下来，并传 truncated/failed', () => {
     expect(dirSrc).not.toBeNull()
-    expect(dirSrc).toContain('searchableSites={all}')
+    // 契约变更：父级传的是六字段投影结果（具体新名字，不放宽成正则/not.toContain）。
+    expect(dirSrc).toContain('searchableSites={projectSearchableSites(all)}')
+    // 投影函数体必须真的取六字段；改成 return all as never（全量透传）必须变红。
+    expect(dirSrc).toContain('id: site.id')
+    expect(dirSrc).toContain('iconKey: site.iconKey')
+    expect(dirSrc).toContain('tags: site.tags')
+    // 词边界：多空格/换 as unknown as 都逃不掉（原 not.toContain 子串会静默失效）。
+    expect(dirSrc).not.toMatch(/\bas\s+never\b/)
     expect(dirSrc).toContain('truncated={truncated}')
     expect(dirSrc).toContain('failed={failed}')
     // 分页逻辑与 canonical 口径不动：只改网格这一个调用点。

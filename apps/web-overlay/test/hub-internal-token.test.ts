@@ -85,6 +85,31 @@ describe("hubGet / hubGetProbe 附带豁免凭据", () => {
     expect(seen[0]!.headers["x-navhub-internal-token"]).toBe(TOKEN);
   });
 
+  it("会话核对作为服务间调用也携带豁免凭据", async () => {
+    process.env.NAVHUB_INTERNAL_TOKEN = TOKEN;
+    reply = { status: 200, ok: true, body: { ok: true, revoked: false } };
+    const { hubSessionRevoked } = await loadHub();
+    expect(await hubSessionRevoked("sid-12345678", "github:octocat", Date.now())).toBe(false);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.url).toContain("/api/me/sessions/check");
+    expect(seen[0]!.headers["x-navhub-internal-token"]).toBe(TOKEN);
+  });
+
+  it("同参数并发调用 hubSessionRevoked 仅发 1 次 sessions/check，结算后下一次重新核对", async () => {
+    process.env.NAVHUB_INTERNAL_TOKEN = TOKEN;
+    reply = { status: 200, ok: true, body: { ok: true, revoked: false } };
+    const { hubSessionRevoked } = await loadHub();
+    const [a, b, c] = await Promise.all([
+      hubSessionRevoked("sid-coalesce", "github:octocat", 123, 1),
+      hubSessionRevoked("sid-coalesce", "github:octocat", 123, 1),
+      hubSessionRevoked("sid-coalesce", "github:octocat", 123, 1),
+    ]);
+    expect([a, b, c]).toEqual([false, false, false]);
+    expect(seen).toHaveLength(1);
+    expect(await hubSessionRevoked("sid-coalesce", "github:octocat", 123, 1)).toBe(false);
+    expect(seen).toHaveLength(2);
+  });
+
   it("429 仍判 failed：豁免只是不吃额度，不改变失败三分法", async () => {
     process.env.NAVHUB_INTERNAL_TOKEN = TOKEN;
     reply = { status: 429, ok: false, body: null };

@@ -24,14 +24,31 @@ import { test, expect, type Page, type Locator } from '@playwright/test';
  *     跨组件联动的判据改为 viewMode→工作台：外观向导小窗里的 ViewModeToggle
  *     切「沉浸工作台」，navigation-content 当场渲染「模块化工作台主页」。
  *   - hybrid 与 classic 在新首屏渲染完全一致，不再断言 classic。
- *   - DIY 静态入口 pill 已撤，编排态入口改为外观向导小窗内「开启 DIY」。
+ *   - DIY 静态入口 pill 已撤；编排态入口现为工具栏 DIY 一键开关（data-testid="diy-toggle-btn"），
+ *     点击直达编辑态，不再经外观小窗二次跳转。注意本文件多数用例走的是**外观小窗**
+ *     入口（openAppearanceDialog），那是为了验证 viewMode 跨组件联动，与 DIY 无关，不要换成 DIY 开关。
  */
 
-/** 打开外观向导小窗（工具栏常驻图标钮 → appearance 页签默认打开）。 */
+/**
+ * 打开外观向导小窗并**确保落在「外观与排版」Tab**。
+ *
+ * 2026-11-28 现状：浮层 CTA 已按 F4′（AC-1.1d）改成语义化传 `'guide'` ——
+ * 文案承诺「新手向导」，就直接落到「新手向导与设首页」Tab，不再让用户再点一次。
+ * 但本文件要验证的是 **viewMode 跨组件联动**，控件 ViewModeToggle 在「外观与排版」Tab 里，
+ * 所以这里必须显式切回 appearance，不能依赖小窗的默认 Tab（否则会把功能用例测废）。
+ * 这也是 SPEC AC-1.1 与 AC-1.1d 抢同一 CTA 的现场体现（见 W21 报告 B-1）。
+ */
 async function openAppearanceDialog(page: Page) {
-  await page.getByRole('button', { name: '打开外观排版与新手向导小窗' }).click();
+  // 顶栏外观入口是可访问名「打开外观与阅读设置」的浮层按钮；浮层里再点
+  // 「皮肤、壁纸、新手向导与 DIY 排版」CTA 才打开外观向导小窗（两段式，2026-11-27 现状）。
+  await page.getByRole('button', { name: '打开外观与阅读设置' }).first().click();
+  await page.getByRole('button', { name: '皮肤、壁纸、新手向导与 DIY 排版' }).click();
   const dialog = page.getByRole('dialog', { name: '外观排版与新手向导' });
   await expect(dialog).toBeVisible();
+  // F4′ 落地后 CTA 固定落 guide；本文件需要 appearance 里的 ViewModeToggle，显式切过去。
+  const appearanceTab = dialog.getByRole('tab', { name: '外观与排版' });
+  await appearanceTab.click();
+  await expect(appearanceTab).toHaveAttribute('aria-selected', 'true');
   return dialog;
 }
 

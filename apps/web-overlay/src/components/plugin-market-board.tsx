@@ -20,6 +20,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
@@ -41,6 +42,10 @@ const PluginTapsModal = dynamic(
 const AiPluginStudioModal = dynamic(
   () => import('@/components/plugins/ai-plugin-studio-modal').then((m) => m.AiPluginStudioModal),
   { ssr: false }
+)
+const MarketplaceLocalPacksSection = dynamic(
+  () => import('@/components/plugins/marketplace-local-packs-section').then((m) => m.MarketplaceLocalPacksSection),
+  { ssr: false, loading: () => null }
 )
 import { stageWorkspacePreset } from '@/lib/plugins/preset-staging'
 import { rankingMetric } from '@/lib/plugins/marketplace-rankings'
@@ -163,6 +168,7 @@ export function PluginMarketBoard({
   initialRankings,
   initialQ = '',
 }: PluginMarketBoardProps) {
+  const router = useRouter()
   const identity = useMemo(() => getIdentity(), [])
   // 列表三态（loading / error / empty）共用一份快照：取数失败时不写空兜底
   // （见 applyMarketplaceListLoad），首屏失败改立 loadFailed，由失败态接管列表区。
@@ -558,7 +564,7 @@ export function PluginMarketBoard({
             <div
               role="group"
               aria-label="市场操作"
-              className="flex gap-2 overflow-x-auto pb-1 shrink-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0"
+              className="flex gap-2 overflow-x-auto pb-1 shrink-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-sm:[mask-image:linear-gradient(to_right,black_90%,transparent_100%)] pr-4 sm:pr-0"
             >
               <Button asChild size="sm" variant="outline" className={`h-8 gap-1.5 text-xs justify-center shrink-0 ${HERO_BUTTON_FOCUS_VISIBLE}`}>
                 <Link href="/marketplace/installed">
@@ -570,6 +576,8 @@ export function PluginMarketBoard({
                 size="sm"
                 variant="outline"
                 onClick={() => setTapsModalOpen(true)}
+                title="扩展订阅源管理（类似 Homebrew Taps 第三方源）"
+                aria-label="订阅源（Taps 订阅源）"
                 className={`h-8 gap-1.5 text-xs justify-center shrink-0 border-indigo-500/30 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-500/10 ${HERO_BUTTON_FOCUS_VISIBLE}`}
               >
                 <Radio className="w-3.5 h-3.5" />
@@ -604,7 +612,7 @@ export function PluginMarketBoard({
           </div>
 
           {/* 精选专题集胶囊：移动端横滑一行（P2-15 的一部分），≥sm 恢复换行 */}
-          <div className="mt-5 pt-4 border-t border-border/50 flex flex-nowrap overflow-x-auto items-center gap-1.5 sm:flex-wrap sm:gap-2 sm:overflow-visible">
+          <div className="mt-5 pt-4 border-t border-border/50 flex flex-nowrap overflow-x-auto items-center gap-1.5 sm:flex-wrap sm:gap-2 sm:overflow-visible [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-sm:[mask-image:linear-gradient(to_right,black_90%,transparent_100%)] pr-4 sm:pr-0">
             <span className="text-xs text-muted-foreground flex items-center gap-1 mr-1 shrink-0">
               <Flame className="w-3 h-3 text-amber-500" />
               精选专题：
@@ -617,9 +625,9 @@ export function PluginMarketBoard({
                   type="button"
                   aria-pressed={isTopicActive}
                   onClick={() => handleTopicClick(topic)}
-                  className={`px-2.5 py-1 rounded-full text-xs transition-all shrink-0 ${
+                  className={`px-2.5 py-1 rounded-full text-xs transition-all shrink-0 cursor-pointer ${
                     isTopicActive
-                      ? 'bg-primary text-primary-foreground font-semibold shadow-xs ring-2 ring-primary/20'
+                      ? '!bg-primary !text-primary-foreground border border-primary font-semibold shadow-xs ring-2 ring-primary/20'
                       : 'bg-background/70 hover:bg-background text-muted-foreground hover:text-foreground border border-border/60 hover:border-border hover:-translate-y-px'
                   }`}
                 >
@@ -634,7 +642,7 @@ export function PluginMarketBoard({
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-card/40 p-2 backdrop-blur-xs">
           <select
             aria-label="按类型筛选"
-            className="h-8 rounded-md border border-border-strong bg-background px-2 text-base sm:text-sm"
+            className="h-9 sm:h-8 py-1.5 leading-normal rounded-md border border-border-strong bg-background px-2 text-base sm:text-sm"
             value={kind}
             onChange={(e) => setKind(e.target.value)}
           >
@@ -650,7 +658,7 @@ export function PluginMarketBoard({
           </select>
           <select
             aria-label="排序方式"
-            className="h-8 rounded-md border border-border-strong bg-background px-2 text-base sm:text-sm"
+            className="h-9 sm:h-8 py-1.5 leading-normal rounded-md border border-border-strong bg-background px-2 text-base sm:text-sm"
             value={sort}
             onChange={(e) => setSort(e.target.value as MarketplaceSort)}
           >
@@ -831,6 +839,9 @@ export function PluginMarketBoard({
 
         {notice && !list.loadFailed && <HubDegradedNotice notice={notice} onRetry={reload} subject="插件市场" />}
 
+        {/* Phase 3 模块 D：用户在 DIY 工坊保存的本地声明式布局插件包（按需懒加载） */}
+        {!hasFilter && <MarketplaceLocalPacksSection />}
+
         {!hasFilter && featured.length > 0 && (
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-3">
@@ -1006,15 +1017,24 @@ export function PluginMarketBoard({
           </>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 min-[1536px]:grid-cols-4! gap-4">
-            {list.items.map((p) => (
-              <PluginCard
-                key={p.id}
-                plugin={p}
-                identity={identity}
-                onStatusChange={patchItem}
-                onOpenInstallModal={handleOpenInstallModal}
-              />
-            ))}
+            {(() => {
+              const featuredIds =
+                !hasFilter && featured.length > 0
+                  ? new Set(featured.slice(0, 6).map((f) => f.id))
+                  : null
+              const gridItems = featuredIds
+                ? list.items.filter((p) => !featuredIds.has(p.id))
+                : list.items
+              return (gridItems.length > 0 ? gridItems : list.items).map((p) => (
+                <PluginCard
+                  key={p.id}
+                  plugin={p}
+                  identity={identity}
+                  onStatusChange={patchItem}
+                  onOpenInstallModal={handleOpenInstallModal}
+                />
+              ))
+            })()}
           </div>
         )}
 

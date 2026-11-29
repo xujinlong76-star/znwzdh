@@ -20,6 +20,7 @@
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
@@ -47,6 +48,12 @@ import {
   type HistoryRetentionDays,
 } from '@/lib/user-settings'
 import { contentDensityOf } from '@/lib/user-preferences'
+import {
+  XIAOMAOMAO_ENABLED_CHANGED_EVENT,
+  XIAOMAOMAO_ENABLED_STORAGE_KEY,
+  loadXiaomaomaoEnabled,
+  setXiaomaomaoEnabled,
+} from '@/lib/xiaomaomao-pref'
 import { cn } from '@/lib/utils'
 import { CenterPageHeader } from '@/components/user-center/center-page-header'
 import { SectionState } from '@/components/user-center/section-state'
@@ -55,7 +62,7 @@ import { StatsGrid } from '@/components/user-center/dashboard/stats-grid'
 import { QuickActions } from '@/components/user-center/dashboard/quick-actions'
 import { SyncHealthCard } from '@/components/user-center/dashboard/sync-health-card'
 import { PersonalizationCard } from '@/components/user-center/dashboard/personalization-card'
-import { RecentActivity, type ActivityItem } from '@/components/user-center/dashboard/recent-activity'
+import type { ActivityItem } from '@/components/user-center/dashboard/recent-activity'
 import {
   currentStreak,
   dailyTaskStatus,
@@ -75,6 +82,77 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ArrowRight, CheckCircle2, ChevronDown, Gift, RefreshCw, Settings2, User } from 'lucide-react'
+
+const RecentActivity = dynamic(
+  () => import('@/components/user-center/dashboard/recent-activity').then((m) => m.RecentActivity),
+  {
+    ssr: false,
+    loading: () => <p className="p-4 text-xs text-muted-foreground" role="status">正在加载最近操作…</p>,
+  },
+)
+
+function DeferredRecentActivity({ items }: { items: ActivityItem[] }) {
+  const hostRef = useRef<HTMLDivElement>(null)
+  const focusOnLoadRef = useRef(false)
+  const [ready, setReady] = useState(false)
+
+  const handleReady = useCallback(() => {
+    if (!focusOnLoadRef.current) return
+    focusOnLoadRef.current = false
+    hostRef.current?.focus()
+  }, [])
+
+  useEffect(() => {
+    if (ready) return
+    if (typeof IntersectionObserver === 'undefined') {
+      setReady(true)
+      return
+    }
+    const host = hostRef.current
+    if (!host) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setReady(true)
+          observer.disconnect()
+        }
+      },
+      { rootMargin: '600px' },
+    )
+    observer.observe(host)
+    return () => observer.disconnect()
+  }, [ready])
+
+  const load = () => {
+    focusOnLoadRef.current = true
+    setReady(true)
+  }
+
+  return (
+    <div
+      ref={hostRef}
+      className="min-w-0 min-h-[240px] lg:col-span-5"
+      role="region"
+      aria-label="最近操作"
+      tabIndex={ready ? -1 : undefined}
+    >
+      {ready ? (
+        <RecentActivity items={items} onReady={handleReady} />
+      ) : (
+        <div className="flex h-full min-h-[240px] flex-col justify-center gap-2 rounded-2xl border border-border/70 bg-muted/20 p-5">
+          <h2 className="text-sm font-semibold">最近操作</h2>
+          <button
+            type="button"
+            onClick={load}
+            className="min-h-11 self-start rounded-lg border border-border/70 px-3 text-xs font-medium transition-colors hover:bg-muted/60"
+          >
+            加载最近操作
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
 
 /** 设置面板：原地即时交互控件（In-Place Controls），完整表单可前往 /me/settings */
 // 单选组方向键：遵循 WAI-ARIA 单选组模式——方向键在组内移动并选中，
@@ -112,6 +190,28 @@ function SettingsSummary({
   onPatch?: (patch: UserSettingsPatch) => void
   busy?: boolean
 }) {
+  const [catEnabled, setCatEnabled] = useState(true)
+  useEffect(() => {
+    setCatEnabled(loadXiaomaomaoEnabled())
+    const sync = () => setCatEnabled(loadXiaomaomaoEnabled())
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key && ev.key !== XIAOMAOMAO_ENABLED_STORAGE_KEY) return
+      sync()
+    }
+    window.addEventListener(XIAOMAOMAO_ENABLED_CHANGED_EVENT, sync)
+    window.addEventListener('storage', onStorage)
+    return () => {
+      window.removeEventListener(XIAOMAOMAO_ENABLED_CHANGED_EVENT, sync)
+      window.removeEventListener('storage', onStorage)
+    }
+  }, [])
+
+  const toggleCatEnabled = () => {
+    const next = !catEnabled
+    setXiaomaomaoEnabled(next)
+    setCatEnabled(next)
+  }
+
   return (
     <section className="flex h-full flex-col rounded-2xl border border-border/70 bg-card/75 p-4 shadow-xs sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -279,7 +379,7 @@ function SettingsSummary({
               disabled={busy || !onPatch}
               onClick={() => onPatch?.({ speculativeZeroRttEnabled: !settings.speculativeZeroRttEnabled })}
               className={cn(
-                'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-border-strong transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+                'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-border-strong transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:after:absolute pointer-coarse:after:-inset-y-2.5 pointer-coarse:after:content-[\'\']',
                 settings.speculativeZeroRttEnabled ? 'bg-primary' : 'bg-muted',
               )}
             >
@@ -287,6 +387,42 @@ function SettingsSummary({
                 className={cn(
                   'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out',
                   settings.speculativeZeroRttEnabled ? 'translate-x-5' : 'translate-x-0',
+                )}
+              />
+            </button>
+          </div>
+        </div>
+
+        {/* 桌面小猫猫全局显隐（关闭后全站彻底隐藏小猫猫与右侧 < 唤出箭头） */}
+        <div className="flex flex-col justify-between gap-2 rounded-xl border border-border/60 bg-background/50 p-3 sm:col-span-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-muted-foreground font-medium">桌面小猫猫</span>
+            <span className="text-[10px] text-muted-foreground font-mono">
+              {catEnabled ? '显示中' : '已关闭'}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[11px] leading-snug text-muted-foreground">
+              {catEnabled
+                ? '已开启：页面收起后仅在最右侧中间显示 < 方向箭头，可随时唤出。'
+                : '已关闭：全站任何页面均不显示小猫猫与右侧唤出箭头。'}
+            </span>
+            <button
+              type="button"
+              role="switch"
+              data-testid="me-xiaomaomao-toggle"
+              aria-checked={catEnabled}
+              aria-label="桌面小猫猫显示开关"
+              onClick={toggleCatEnabled}
+              className={cn(
+                'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-border-strong transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 pointer-coarse:after:absolute pointer-coarse:after:-inset-y-2.5 pointer-coarse:after:content-[\'\']',
+                catEnabled ? 'bg-primary' : 'bg-muted',
+              )}
+            >
+              <span
+                className={cn(
+                  'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out',
+                  catEnabled ? 'translate-x-5' : 'translate-x-0',
                 )}
               />
             </button>
@@ -729,9 +865,7 @@ export function MeView({ initialOverview }: { initialOverview: MeOverview | null
                 onClearSignal={(kind) => void clearSignal(kind)}
               />
             </div>
-            <div className="min-w-0 lg:col-span-5">
-              <RecentActivity items={activity} />
-            </div>
+            <DeferredRecentActivity items={activity} />
           </div>
 
           {/* 2026-11-21 结构重构：成长系统已迁至 /me/growth 独立 Tab，

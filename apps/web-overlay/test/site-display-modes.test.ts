@@ -276,7 +276,13 @@ describe('持久化清洗、Zod 校验与快捷指令对 11 种展示模式的�
 
 describe('无头交互壳（SiteItemShell）与升级版可视化模式切换面板守卫', () => {
   it('顶栏 NavigationToolbar、外观弹窗 AppearanceGuideDialog 与 DIY 工具栏共用同一状态源', () => {
-    expect(overlaySource('src/components/navigation-toolbar.tsx')).toContain('<SiteDisplayModeSwitcher')
+    const toolbar = overlaySource('src/components/navigation-toolbar.tsx')
+    expect(toolbar).toContain('<LazySiteDisplayModeSwitcher')
+    expect(toolbar).toContain("const loadSiteDisplayModeSwitcher = () =>\n  import('@/components/site-display-mode-switcher').then((m) => m.SiteDisplayModeSwitcher)");
+    expect(toolbar).toContain('dynamic(loadSiteDisplayModeSwitcher, { ssr: false })');
+    expect(toolbar).toContain('<SiteDisplayModeSwitcher defaultOpen />');
+    expect(toolbar).toContain('aria-busy={requested}');
+    expect(overlaySource('src/components/site-display-mode-switcher.tsx')).toContain('useState(defaultOpen)')
     expect(overlaySource('src/components/home-windows/appearance-guide-dialog.tsx')).toContain(
       '<SiteDisplayModeSwitcher variant="inline"',
     )

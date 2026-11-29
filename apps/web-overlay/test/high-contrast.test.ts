@@ -318,7 +318,7 @@ describe("HIGH_CONTRAST_PREPAINT_SCRIPT：真跑一遍水合前脚本（node:vm 
     const script = highContrast.HIGH_CONTRAST_PREPAINT_SCRIPT as string;
     expect(script).toContain(highContrast.HIGH_CONTRAST_STORAGE_KEY as string);
     expect(script).toContain("data-high-contrast");
-    expect(script).not.toContain("fetch(");
+    expect(script).not.toMatch(/\bfetch\s*\(/);
     expect(script).not.toContain("eval(");
     expect(script).not.toContain("localStorage.setItem");
   });
@@ -398,9 +398,14 @@ describe("工具栏挂载（源码守卫）：2026-11-24 外观与阅读聚合�
   const toolbar = readFileSync(join(ROOT, "src/components/navigation-toolbar.tsx"), "utf8");
   const popover = readFileSync(join(ROOT, "src/components/appearance-quick-popover.tsx"), "utf8");
 
-  it("工具栏挂载 AppearanceQuickPopover，浮层内按顺序集成字号 / 高对比 / 深浅主题", () => {
-    expect(toolbar).toContain("import { AppearanceQuickPopover } from '@/components/appearance-quick-popover'");
-    expect(toolbar).toContain("<AppearanceQuickPopover");
+  it("工具栏按需加载 AppearanceQuickPopover，首次点击直接打开浮层", () => {
+    expect(toolbar).toContain("const loadAppearanceQuickPopover = () =>\n  import('@/components/appearance-quick-popover').then((m) => m.AppearanceQuickPopover)");
+    expect(toolbar).toContain("dynamic(loadAppearanceQuickPopover, { ssr: false })");
+    expect(toolbar).toContain("<LazyAppearanceQuickPopover");
+    expect(toolbar).toContain("aria-busy={requested}");
+    expect(toolbar).toContain("void loadAppearanceQuickPopover().then(");
+    expect(toolbar).toContain("if (ready)");
+    expect(toolbar).toContain("<AppearanceQuickPopover\n        defaultOpen");
     expect(popover).toContain("import { HighContrastToggle } from '@/components/high-contrast-toggle'");
     expect(popover).toContain("<HighContrastToggle />");
     const fontSizeAt = popover.indexOf("<FontSizeToggle />");

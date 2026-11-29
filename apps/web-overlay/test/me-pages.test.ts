@@ -43,11 +43,17 @@ describe('用户中心第二批页面', () => {
     expect(existsSync(join(ROOT, rel)), 'BFF 必须是可选 catch-all，否则 GET /api/me 会 404').toBe(true)
     const src = read(rel)
     expect(src).toContain("path[0] === 'sync'")
-    // SSRF 2026-11-25：裸字符串拼接（const suffix / HUB_BASE + '/api/me' + suffix）
-    // 已改走 buildPinnedHubUrl + guardedFetch——path 段逐段编码、host 钉死到
-    // HUB_BASE、重定向逃离即 403。守卫跟随新接线，意图（BFF 转发到中枢 /api/me*）不变。
+    /**
+     * 2026-11-28（W32）：原断言锚 `const suffix = path.length > 0`，已随 SSRF 收口
+     * 失效——BFF 不再手拼 `HUB_BASE + '/api/me' + suffix`，改为
+     * `buildPinnedHubUrl(HUB_BASE, ['me', ...path], request.nextUrl.search || '')`
+     * （HEAD 与工作树同为 0 命中）。断言要守的行为是「子路径逐段拼进中枢 URL、
+     * 且不靠字符串拼接直连」，因此改为断 pinned URL 构造 + guardedFetch 出口，
+     * 并反向禁止旧的 `HUB_BASE + '/api/me' + suffix` 拼法回潮。
+     */
     expect(src).toContain("buildPinnedHubUrl(HUB_BASE, ['me', ...path]")
-    expect(src).toContain('guardedFetch(')
+    expect(src).toContain('await guardedFetch(')
+    expect(src).not.toMatch(/HUB_BASE\s*\+\s*['"]\/api\/me['"]\s*\+\s*suffix/)
   })
 
   it('搜索历史页有地标、分页与删除接线', () => {

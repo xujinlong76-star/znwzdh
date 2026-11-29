@@ -82,7 +82,7 @@ describe("一键 Wayback 链接 buildDeadLinkWaybackUrl", () => {
 
   it("纯函数：不发网络请求，链接本身就是恢复动作", () => {
     const src = overlayFile("src/lib/dead-link.ts");
-    expect(src).not.toContain("fetch(");
+    expect(src).not.toMatch(/\bfetch\s*\(/);
     expect(src).not.toContain("archive.org/api");
     expect(src).not.toContain("availability");
   });
@@ -194,6 +194,7 @@ describe("接线守卫：卡片徽标已恢复（03 §4.1，2026-11-20 hubId 打
   it("新代码没有显式 any（pre-commit 门禁）", () => {
     const src = overlayFile("src/lib/dead-link.ts");
     expect(src).not.toMatch(/:\s*any\b/);
-    expect(src).not.toContain("as any");
+    // 词边界：多空格也逃不掉（原 not.toContain("as any") 子串会静默失效）。
+    expect(src).not.toMatch(/\bas\s+any\b/);
   });
 });

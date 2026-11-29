@@ -74,7 +74,7 @@ pnpm audit --prod --audit-level high
 
 注意：
 - 现有 overrides 台账（`pnpm-workspace.yaml` §64–86）已有 brace-expansion、
-  nanoid、sharp、undici、body-parser、next 16.4.5、tinypool、postcss、ws、
+  nanoid、sharp、undici、body-parser、next 16.4.6、tinypool、postcss、ws、
   nodemailer、fast-uri、qs、ip-address、zod 等钉版；新加的 override 要同步
   写进台账（复核到期日统一取季度末）。
 - 若某条旧 override 的上游已发修复版且本轮升级覆盖了它，**顺手解除**（删 override

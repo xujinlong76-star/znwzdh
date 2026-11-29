@@ -434,6 +434,13 @@ export const Sidebar = memo(function Sidebar({
     [sidebarWidth, viewportMaxWidth]
   )
 
+  const effectiveSidebarWidth =
+    sidebarWidth !== null
+      ? Math.min(sidebarWidth, viewportMaxWidth)
+      : viewportMaxWidth < 256
+        ? viewportMaxWidth
+        : null
+
   return (
     <div
       data-sidebar-collapsed={collapsed ? 'true' : 'false'}
@@ -441,8 +448,8 @@ export const Sidebar = memo(function Sidebar({
         !onClose
           ? collapsed
             ? { width: '64px' }
-            : sidebarWidth
-              ? { width: `${sidebarWidth}px` }
+            : effectiveSidebarWidth
+              ? { width: `${effectiveSidebarWidth}px` }
               : undefined
           : undefined
       }
@@ -458,11 +465,11 @@ export const Sidebar = memo(function Sidebar({
           type="button"
           role="slider"
           aria-label="调整侧边导航栏宽度"
-          aria-valuenow={sidebarWidth ?? 256}
+          aria-valuenow={effectiveSidebarWidth ?? 256}
           aria-valuemin={180}
           aria-valuemax={viewportMaxWidth}
           aria-orientation="horizontal"
-          aria-valuetext={`${sidebarWidth ?? 256} 像素`}
+          aria-valuetext={`${effectiveSidebarWidth ?? 256} 像素`}
           data-sidebar-resizer=""
           onPointerDown={handleSidebarResizeStart}
           onDoubleClick={handleSidebarResetWidth}
@@ -749,7 +756,11 @@ export const Sidebar = memo(function Sidebar({
                     isExpanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
                   )}
                 >
-                  <div className="mt-0.5 mb-1 ml-4 pl-2.5 border-l border-border/60 space-y-0.5 overflow-hidden">
+                  <div
+                    aria-hidden={!isExpanded}
+                    inert={!isExpanded}
+                    className="mt-0.5 mb-1 ml-4 pl-2.5 border-l border-border/60 space-y-0.5 overflow-hidden"
+                  >
                     {visibleSubCategories.map((subCategory) => {
                       const subCount = subCategory.items?.length || 0;
                       const isSubActive = focusedCategoryId === category.id && focusedSubCategoryId === subCategory.id;

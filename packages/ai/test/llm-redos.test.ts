@@ -11,19 +11,45 @@
  * 注意：本文件故意不出现旧正则字面量（用硬编码期望值作等价性 oracle），
  * 避免测试本身再被同一 CodeQL 规则扫出。
  */
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import {
   chatCompletionsUrl,
   createVideoTask,
   generateImage,
-  isUpstreamCancelNotice,
   LlmError,
   MAX_BASE_URL_LENGTH,
   normalizeBaseUrl,
   pollVideoTask,
-  stripTrailingCancelPunct,
   stripTrailingSlashes,
 } from "../src/llm.ts";
+
+// 连接级 SSRF 重写后，LLM 出口在调用注入的 fetchImpl 之前先经
+// `assertLlmEndpoint` → `resolveAndCheck` 做真实 DNS 解析（packages/ai/src/llm.ts:433）。
+// 用例里的 `https://api.example.com`、`https://media.example.com` 在本机/无外网环境
+// 解析不了，会在桩 fetch 生效前就抛 LlmError("ssrf")——这不是被测行为，属测试债。
+// 仿 ssrf-policy.test.ts 的受控 DNS 桩：把这些主机名钉成公网 IP，让门禁通过，
+// 从而使真正被测的「多尾斜杠 endpoint 拼接」走得到 fetchImpl。其余主机名照常解析。
+vi.mock("node:dns/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:dns/promises")>();
+  const controlled = new Map<string, Array<{ address: string; family: number }>>([
+    ["api.example.com", [{ address: "93.184.216.34", family: 4 }]],
+    ["media.example.com", [{ address: "93.184.216.35", family: 4 }]],
+  ]);
+  return {
+    ...actual,
+    lookup: (hostname: string, options?: unknown) => {
+      const answer = controlled.get(hostname);
+      if (answer) return Promise.resolve(answer);
+      return actual.lookup(hostname, options as never);
+    },
+  };
+});
+
+// mock 卫生（mock-hygiene 门禁）：isolate:false 下 vi.mock 跨文件驻留 worker 模块缓存，
+// 不清理会把 node:dns 桩带给后续测试文件（同 ai.test.ts / ssrf-policy.test.ts 的做法）。
+afterAll(() => {
+  vi.resetModules();
+});
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -91,64 +117,6 @@ describe("ReDoS 对抗：恶意串现快速完成", () => {
     }
     expect(caught).toBeInstanceOf(LlmError);
     expect((caught as LlmError).code).toBe("config");
-  });
-});
-
-describe("stripTrailingCancelPunct：与旧尾部标点剥离逐字符等价", () => {
-  it("边界用例输出与旧实现一致", () => {
-    const cases: Array<[input: string, expected: string]> = [
-      ["用户已取消。。。", "用户已取消"],
-      ["用户已取消。！？ \n\t", "用户已取消"],
-      ["用户已取消a", "用户已取消a"],
-      ["。。。", ""],
-      ["", ""],
-      ["abc 。 def", "abc 。 def"],
-      ["abc\u00A0", "abc"],
-      ["abc\u3000。", "abc"],
-      ["a/b/c", "a/b/c"],
-      ["用户已取消。" + "。".repeat(100) + "x", "用户已取消。" + "。".repeat(100) + "x"],
-    ];
-    for (const [input, expected] of cases) {
-      expect(stripTrailingCancelPunct(input)).toBe(expected);
-    }
-  });
-});
-
-describe("isUpstreamCancelNotice：取消哨兵判定不变 + 对抗输入线性完成", () => {
-  it("带尾部标点/空白的取消提示仍命中，含标点的非提示仍不命中", () => {
-    const yes = [
-      "用户已取消",
-      "用户已取消。。。",
-      "用户已取消。！？",
-      "  用户已取消  ",
-      "user cancelled...",
-      "User Cancelled!",
-      "request canceled？？",
-    ];
-    for (const s of yes) expect(isUpstreamCancelNotice(s)).toBe(true);
-    const no = [
-      "用户已取消啊",
-      "用户已取消x",
-      "长回答里解释用户已取消是正常内容",
-      "用户已取消" + "啊".repeat(30),
-      "",
-      "。。。",
-    ];
-    for (const s of no) expect(isUpstreamCancelNotice(s)).toBe(false);
-  });
-
-  it("3 万个 。 后接非标点：线性扫描瞬时完成（旧实现 N=20000 时已 2747ms）", () => {
-    const adversarial = "。".repeat(30000) + "a";
-    const start = Date.now();
-    expect(isUpstreamCancelNotice(adversarial)).toBe(false);
-    expect(Date.now() - start).toBeLessThan(1000);
-  });
-
-  it("取消提示 + 3 万个尾部 。：仍命中且瞬时完成", () => {
-    const adversarial = "用户已取消" + "。".repeat(30000);
-    const start = Date.now();
-    expect(isUpstreamCancelNotice(adversarial)).toBe(true);
-    expect(Date.now() - start).toBeLessThan(1000);
   });
 });
 

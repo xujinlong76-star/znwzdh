@@ -52,6 +52,7 @@ export function AccountCard({
   anonymous: boolean
 }) {
   const [avatarFailed, setAvatarFailed] = useState(false)
+  const [avatarLoaded, setAvatarLoaded] = useState(false)
   const [copied, setCopied] = useState(false)
   const [storageText, setStorageText] = useState<string | null>(null)
   const [watchlistCount, setWatchlistCount] = useState<number>(0)
@@ -346,20 +347,25 @@ export function AccountCard({
       />
       <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-3.5">
-          {user?.avatar && !avatarFailed ? (
-            <img
-              src={user.avatar}
-              alt=""
-              referrerPolicy="no-referrer"
-              loading="lazy"
-              onError={() => setAvatarFailed(true)}
-              className="h-12 w-12 shrink-0 rounded-full border border-border/70 bg-background object-cover ring-2 ring-primary/15"
-            />
-          ) : (
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-gradient-to-br from-primary/15 to-primary/5 text-sm font-semibold text-primary ring-2 ring-primary/10">
+          <div className="relative h-12 w-12 shrink-0">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full border border-primary/20 bg-gradient-to-br from-primary/15 to-primary/5 text-sm font-semibold text-primary ring-2 ring-primary/10">
               {initial || <User className="h-4 w-4" aria-hidden />}
             </span>
-          )}
+            {user?.avatar && !avatarFailed && (
+              <img
+                src={user.avatar}
+                alt=""
+                referrerPolicy="no-referrer"
+                loading="eager"
+                onLoad={() => setAvatarLoaded(true)}
+                onError={() => setAvatarFailed(true)}
+                className={cn(
+                  'absolute inset-0 h-12 w-12 rounded-full border border-border/70 bg-background object-cover ring-2 ring-primary/15 transition-opacity duration-200',
+                  avatarLoaded ? 'opacity-100' : 'opacity-0',
+                )}
+              />
+            )}
+          </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="truncate text-sm font-semibold" title={name}>
@@ -367,18 +373,22 @@ export function AccountCard({
               </h2>
               {user?.source && (
                 <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                  {user.source}
+                  {user.source === 'credentials' ? '邮箱密码' : user.source === 'github' ? 'GitHub' : user.source}
                 </span>
               )}
               <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
                 云端同步中
               </span>
             </div>
-            <p
-              className="mt-0.5 truncate text-[11px] text-muted-foreground"
-              title={`${user?.email ?? '未绑定邮箱'} · 身份 ${user?.id ?? '—'}…`}
-            >
-              {user?.email ?? '未绑定邮箱'} · 身份 {user?.id?.slice(0, 10) ?? '—'}…
+            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+              {(() => {
+                const emailPart = user?.email ?? '未绑定邮箱'
+                const rawId = user?.id ?? ''
+                const colonAt = rawId.indexOf(':')
+                const shortId = colonAt > -1 ? rawId.slice(colonAt + 1, colonAt + 9) : rawId.slice(0, 8)
+                const sourceLabel = user?.source === 'credentials' ? '邮箱登录' : user?.source === 'github' ? 'GitHub 登录' : '已认证账号'
+                return shortId ? `${emailPart} · ${sourceLabel} (${shortId})` : `${emailPart} · ${sourceLabel}`
+              })()}
             </p>
             {storageText && (
               <p className="mt-0.5 text-[10px] text-muted-foreground">

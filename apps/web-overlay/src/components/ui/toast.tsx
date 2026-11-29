@@ -14,7 +14,8 @@ const ToastViewport = React.forwardRef<
   <ToastPrimitives.Viewport
     ref={ref}
     className={cn(
-      "fixed top-0 z-[100] flex max-h-screen w-full flex-col-reverse p-4 sm:bottom-0 sm:right-0 sm:top-auto sm:flex-col md:max-w-[420px]",
+      // DIY 编辑态自动上移至右上角顶栏下方，彻底避免遮挡底部悬浮 DIY 工具栏的撤销/重做/完成按钮
+      "fixed top-0 z-[100] flex max-h-screen w-full flex-col-reverse p-4 sm:bottom-0 sm:right-0 sm:top-auto sm:flex-col md:max-w-[420px] [[data-diy-editing='true']_&]:sm:top-16 [[data-diy-editing='true']_&]:sm:bottom-auto",
       className
     )}
     {...props}

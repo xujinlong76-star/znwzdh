@@ -72,7 +72,10 @@ const getData = cache(async () => {
     loadNavigationCatalog(),
     getFileContent(SITE_PATH),
   ]);
-  return getProcessedData(navigationLoad.data as never, siteRaw as never);
+  // F3（SPEC §3.1）：`degraded` 只在这里并入返回对象，不改 data-loader 的返回类型
+  // （避免一个布尔值引发下游连锁改签名）；其余 `getData()` 调用点只解构 `siteData`，
+  // 多出的字段对它们无影响。
+  return { ...getProcessedData(navigationLoad.data as never, siteRaw as never), degraded: navigationLoad.degraded };
 });
 
 /**
@@ -284,7 +287,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const seo = await getHomeSeo();
 
   return {
-    title: seo.title,
+    title: { absolute: seo.title },
     description: seo.description,
     // canonical 只写相对路径，交给 metadataBase 解析成绝对地址；
     // RSS 用 alternates.types 声明，聚合器与浏览器扩展据此自动发现 feed
@@ -331,7 +334,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
   const initialCardDisplayMode: CanonicalCardDisplayMode = normalizeCardDisplayMode(
     (await params)?.mode,
   );
-  const [{ navigationData, siteData }, directoryLinks, cinemaPoster, featuredRes] = await Promise.all([
+  const [{ navigationData, siteData, degraded }, directoryLinks, cinemaPoster, featuredRes] = await Promise.all([
     getData(),
     loadDirectoryLinks(),
     getFirstDramaPoster(),
@@ -360,17 +363,18 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
           移到内容之后。实测它占首屏 桌面 174px / 移动 324px（38%），把第一张站卡挤到
           y=653；精选是「发现型」内容，排在找站结果之后更符合任务顺序。可见性不变。 */}
       <NavigationContent
-      navigationData={navigationData}
-      siteData={siteData}
-      directoryLinks={directoryLinks}
-      cardsPerGroup={homeCardsPerGroup()}
-      initialCategoryLimit={homeInitialSsrCategories()}
-      initialCardDisplayMode={initialCardDisplayMode}
-      cinemaInitial={cinemaInitial}
-      pluginItems={featuredRes ? featuredRes.items : null}
-      todayBadge={todayBadge}
-    />
-      <HomePluginSpotlight items={featuredRes ? featuredRes.items : null} />
+        navigationData={navigationData}
+        siteData={siteData}
+        directoryLinks={directoryLinks}
+        cardsPerGroup={homeCardsPerGroup()}
+        initialCategoryLimit={homeInitialSsrCategories()}
+        initialCardDisplayMode={initialCardDisplayMode}
+        cinemaInitial={cinemaInitial}
+        pluginItems={featuredRes ? featuredRes.items : null}
+        pluginSpotlight={<HomePluginSpotlight items={featuredRes ? featuredRes.items : null} />}
+        todayBadge={todayBadge}
+        degradedCatalog={degraded}
+      />
       {origin ? (
         <>
           <JsonLd

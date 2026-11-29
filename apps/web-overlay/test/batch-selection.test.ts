@@ -216,12 +216,12 @@ describe("源码守卫：入口真的存在，且默认行为不被改变", () =
     expect(toolbar).toContain("aria-pressed={selectionMode}");
     expect(toolbar).toMatch(/onClick=\{(on)?[Tt]oggleSelectMode\}/);
     expect(src).toContain("onSelectAll={selectAllVisible}");
-    // 两个卡片渲染点（一级分类 + 二级分类）都要进入多选：两处都调用共用的
-    // renderSiteCard helper，helper 内只写一次 selectable/onToggleSelect，
-    // 所以两个调用点都经由它进入多选。
+    // 分类区块已统一为一个 NavigationCard 调用点（一级分类、二级分类与文件夹
+    // 共用 resolveBlockItemNodes 的渲染结果），多选状态在该入口一次性传入。
+    expect(countOccurrences(section, "<NavigationCard")).toBe(1);
     expect(countOccurrences(section, "selectable={selectionMode}")).toBe(1);
+    expect(countOccurrences(section, "selected={selectedIdSet.has(item.id)}")).toBe(1);
     expect(countOccurrences(section, "onToggleSelect={toggleSelectOne}")).toBe(1);
-    expect(countOccurrences(section, "renderSiteCard(item, {")).toBe(2);
     // 列表变化后剪枝，避免导出到用户已经看不见的站点
     // （P1-2：剪枝随选中态一起抽进 use-site-selection hook；守卫改查 hook 源 + 消费接线）
     const hook = overlaySource("src/lib/modular/use-site-selection.ts");
@@ -231,26 +231,41 @@ describe("源码守卫：入口真的存在，且默认行为不被改变", () =
 
   it("卡片：多选模式下点击不导航，只切换选中；三个显示模式都要一致", () => {
     const src = overlaySource("src/components/navigation-card.tsx");
+    const controller = overlaySource("src/components/site-item-shell.tsx");
     expect(src).toContain("selectable?: boolean");
     expect(src).toContain("selected?: boolean");
     expect(src).toContain("onToggleSelect?: (siteId: string) => void");
-    expect(src).toContain("if (!selectable) {");
-    expect(src).toContain("e.preventDefault()");
-    expect(src).toContain("onToggleSelect?.(item.id)");
-    // 紧凑 / 标准 / 丰富 三个分支都要挂上（漏一个就会「有的卡片点了没用」）
-    expect(countOccurrences(src, "onClick={handleLinkClick}")).toBe(3);
-    expect(countOccurrences(src, "data-navhub-site-id={item.id}")).toBe(3);
-    expect(countOccurrences(src, "data-navhub-selected={selected ? 'true' : undefined}")).toBe(3);
+    // 交互已收进共享 controller；NavigationCard 只负责把多选状态注入。
+    expect(src).toMatch(/selectable,\s*selected,\s*onToggleSelect,?\s*bentoSpan,/);
+    expect(controller).toContain("e.preventDefault()");
+    expect(controller).toContain("onToggleSelect?.(item.id)");
+    // 紧凑 / 标准 / 丰富三个 SiteCard 分支都接同一个点击处理器；
+    // Bento 大卡另有自己的覆盖层，同样使用 controller 处理器。
+    expect(
+      countOccurrences(src, "onClick={handleLinkClick}") +
+        countOccurrences(src, "onClick: handleLinkClick,") +
+        countOccurrences(src, "onClick={controller.handleLinkClick}") +
+        countOccurrences(src, "onClick: controller.handleLinkClick,"),
+    ).toBe(4);
+    expect(
+      countOccurrences(src, "data-navhub-site-id={item.id}") +
+        countOccurrences(src, "'data-navhub-site-id': item.id,"),
+    ).toBe(4);
+    expect(
+      countOccurrences(src, "data-navhub-selected={selected ? 'true' : undefined}") +
+        countOccurrences(src, "'data-navhub-selected': selected ? 'true' : undefined,"),
+    ).toBe(3);
   });
 
   it("默认（非多选）模式必须不受影响：没有 selectable 时直接放行", () => {
-    const src = overlaySource("src/components/navigation-card.tsx");
-    // 非多选时只记录离线最近访问，不阻断导航；多选才 preventDefault
-    const idx = src.indexOf("const handleLinkClick");
+    const controller = overlaySource("src/components/site-item-shell.tsx");
+    // 非多选时只记录离线最近访问，不阻断导航；多选才 preventDefault。
+    const idx = controller.indexOf("const handleLinkClick");
     expect(idx).toBeGreaterThan(-1);
-    const body = src.slice(idx, idx + 420);
+    const end = controller.indexOf("const handleDetailClick", idx);
+    const body = controller.slice(idx, end);
     expect(body).toContain("if (!selectable) {");
-    expect(body.indexOf("if (!selectable) {")).toBeLessThan(body.indexOf("preventDefault"));
+    expect(body.indexOf("if (!selectable) {")).toBeLessThan(body.indexOf("preventDefault", body.indexOf("if (!selectable) {")));
   });
 });
 

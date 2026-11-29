@@ -148,13 +148,33 @@ describe("接线守则：读不出来就拒绝写入，并且要让用户知道"
   });
 
   it("所有能触发收藏写入的入口都要先检查 storageBlocked", () => {
-    for (const rel of ["src/components/favorite-button.tsx", "src/components/search-palette.tsx"]) {
+    const entries = [
+      {
+        rel: "src/components/favorite-button.tsx",
+        check: "getFavoritesStorageBlocked()",
+        writes: ["toggleFavoriteSite(site)"],
+        reason: "description: storageBlocked",
+      },
+      {
+        rel: "src/components/search-palette.tsx",
+        check: "favorites.storageBlocked",
+        writes: ["favorites.toggle("],
+        reason: "description: favorites.storageBlocked",
+      },
+    ];
+    for (const { rel, check, writes, reason } of entries) {
       const src = read(rel);
-      expect(src, rel).toContain("storageBlocked");
-      const checkAt = src.indexOf("storageBlocked");
-      const writeAt = src.indexOf("favorites.toggle");
-      expect(writeAt, `${rel} 里没有找到 favorites.toggle`).toBeGreaterThan(-1);
-      expect(checkAt, `${rel} 的检查必须在写入之前`).toBeLessThan(writeAt);
+      const checkAt = src.indexOf(check);
+      expect(checkAt, `${rel} 里没有找到 storageBlocked 检查`).toBeGreaterThan(-1);
+      expect(src, `${rel} 必须把阻塞原因显示出来`).toContain(reason);
+      for (const write of writes) {
+        const writeAts = [...src.matchAll(new RegExp(write.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"))]
+          .map((match) => match.index);
+        expect(writeAts.length, `${rel} 里没有找到 ${write}`).toBeGreaterThan(0);
+        for (const writeAt of writeAts) {
+          expect(checkAt, `${rel} 的检查必须在 ${write} 之前`).toBeLessThan(writeAt);
+        }
+      }
     }
   });
 });

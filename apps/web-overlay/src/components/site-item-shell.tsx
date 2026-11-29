@@ -1,8 +1,9 @@
 'use client'
 
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import { useRef, type ReactNode, type RefObject } from 'react'
-import { GripVertical, Info } from 'lucide-react'
+import { Check, EyeOff, GripVertical, Info } from 'lucide-react'
 import type { NavigationSubItem } from '@/types/navigation'
 import { resolveSiteThumbnail, type SiteThumbnail } from '@/lib/site-thumbnails'
 import {
@@ -13,9 +14,16 @@ import {
 } from '@/lib/modular/card-display-modes'
 import { DIY_DRAG_INSTRUCTIONS_ID, type CardMoveDirection } from '@/lib/modular/diy-drag'
 import { useDiyDragActive, useDiyDragHandleRef } from '@/components/diy/diy-drag-context'
-import { DiyCardMenu } from '@/components/diy/diy-card-menu'
-import { useFeatureMask } from '@/lib/modular/feature-mask-store'
-import { useToast } from '@/components/ui/use-toast'
+const DiyCardMenu = dynamic(
+  () => import('@/components/diy/diy-card-menu').then((m) => m.DiyCardMenu),
+  { ssr: false, loading: () => null },
+)
+import {
+  removeFeatureFromMask,
+  useCardFeatureMask,
+  type CardElementsMask,
+} from '@/lib/modular/feature-mask-store'
+import { toast } from '@/components/ui/use-toast'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Button } from '@/registry/new-york/ui/button'
 import { pinSiteToWorkbench } from '@/lib/modular/workbench-bridge'
@@ -32,6 +40,7 @@ import { getIdentity } from '@/lib/identity'
 import { reportClick } from '@/lib/navhub-api'
 import { copyText } from '@/lib/clipboard'
 import { safeHref } from '@/lib/safe-url'
+import { isSafeHttpUrl, type SiteCardSpan, type SiteQuickLink } from '@/lib/modular/workspace-layout-v2'
 import { cn } from '@/lib/utils'
 
 export interface UseSiteItemControllerParams {
@@ -44,6 +53,15 @@ export interface UseSiteItemControllerParams {
   selectable?: boolean
   selected?: boolean
   onToggleSelect?: (siteId: string) => void
+  /** Phase 3：单卡 Bento 尺寸、可选快捷子链与切换回调 */
+  bentoSpan?: SiteCardSpan
+  customQuickLinks?: SiteQuickLink[]
+  onChangeBentoSpan?: (span: SiteCardSpan, siteId?: string, containerId?: string, title?: string) => void
+  /** Phase 3：DIY 多选态与修饰键点选回调 */
+  isDiySelected?: boolean
+  onDiySelectClick?: (e: React.MouseEvent, siteId?: string, containerId?: string) => void
+  /** Phase 3：是否正处于悬停合并文件夹热区高亮态 */
+  isMergeTarget?: boolean
   keyboardHintId?: string
   isEditingLayout?: boolean
   isSpeedDialPinned?: boolean
@@ -80,7 +98,7 @@ export interface SiteItemController {
   showDragHandle: boolean
   dragHandleRef: ReturnType<typeof useDiyDragHandleRef>
   keyboardDragActive: boolean
-  effectiveCardElements: ReturnType<typeof useFeatureMask>['effectiveCardElements']
+  effectiveCardElements: CardElementsMask
   tooltipsHidden: boolean
   handleLinkClick: (e: React.MouseEvent) => void
   handleDetailClick: (e: React.MouseEvent) => void
@@ -95,6 +113,7 @@ export interface SiteItemController {
   handleMenuMove: (direction: CardMoveDirection) => void
   onPeek?: (item: NavigationSubItem) => void
   renderDragControls: (sizeClass: string) => ReactNode
+  renderEditCapsule: () => ReactNode
   detailAction: (sizeClass: string) => ReactNode
 }
 
@@ -119,6 +138,12 @@ export function useSiteItemController({
   selectable = false,
   selected = false,
   onToggleSelect,
+  bentoSpan = '1x1',
+  customQuickLinks,
+  onChangeBentoSpan,
+  isDiySelected = false,
+  onDiySelectClick,
+  isMergeTarget = false,
   keyboardHintId,
   isEditingLayout: propIsEditingLayout,
   isSpeedDialPinned = false,
@@ -133,9 +158,8 @@ export function useSiteItemController({
   siteTitleById,
 }: UseSiteItemControllerParams): SiteItemController {
   const linkTarget = useExternalLinkTarget(propLinkTarget)
-  const { toast } = useToast()
   const isEditingLayout = propIsEditingLayout ?? isDraggable
-  const { effectiveCardElements, isFeatureHidden, removeFeature } = useFeatureMask()
+  const { effectiveCardElements, tooltipsHidden } = useCardFeatureMask()
   const dragHandleRef = useDiyDragHandleRef()
   const showDragHandle = isDraggable && dragHandleRef !== null
   const keyboardDragActive = useDiyDragActive()
@@ -154,12 +178,12 @@ export function useSiteItemController({
     ...(quickDialDigit ? [`Ctrl+Shift+${quickDialDigit}`] : []),
   ].join(' ')
 
-  const selectionClass = !selectable
-    ? ''
-    : cn(
-        'cursor-pointer ring-2 ring-primary/25 hover:ring-primary/45',
-        selected && 'ring-primary/70 border-primary/60 bg-primary/5',
-      )
+  const selectionClass = cn(
+    selectable && 'cursor-pointer ring-2 ring-primary/25 hover:ring-primary/45',
+    selectable && selected && 'ring-primary/70 border-primary/60 bg-primary/5',
+    isEditingLayout && isDiySelected && 'ring-2 ring-info border-info bg-info/[0.06] shadow-sm',
+    isEditingLayout && isMergeTarget && 'scale-[1.03] ring-2 ring-info border-solid border-info bg-info/10 shadow-lg z-20',
+  )
 
   const handleMenuMove = (direction: CardMoveDirection) => {
     onMoveCard?.(item.id, direction)
@@ -177,7 +201,7 @@ export function useSiteItemController({
       e.preventDefault()
       e.stopPropagation()
     }
-    removeFeature({
+    removeFeatureFromMask({
       id: `site:${item.id}`,
       level: 'L3_SITE',
       title: item.title,
@@ -203,6 +227,14 @@ export function useSiteItemController({
   }
 
   const handleLinkClick = (e: React.MouseEvent) => {
+    if (isEditingLayout) {
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.metaKey || e.ctrlKey || e.shiftKey) {
+        onDiySelectClick?.(e, item.id, sourceCategoryId)
+      }
+      return
+    }
     if (!selectable) {
       recordOfflineVisit({ id: item.id, title: item.title, href: item.href, icon: item.icon })
       reportClick(item.id, getIdentity())
@@ -214,6 +246,11 @@ export function useSiteItemController({
   }
 
   const handleDetailClick = (e: React.MouseEvent) => {
+    if (isEditingLayout) {
+      e.preventDefault()
+      e.stopPropagation()
+      return
+    }
     if (!selectable) return
     e.preventDefault()
     e.stopPropagation()
@@ -221,6 +258,11 @@ export function useSiteItemController({
   }
 
   const handleTagClick = (e: React.MouseEvent) => {
+    if (isEditingLayout) {
+      e.preventDefault()
+      e.stopPropagation()
+      return
+    }
     if (!selectable) return
     e.preventDefault()
     e.stopPropagation()
@@ -353,42 +395,138 @@ export function useSiteItemController({
     }
   }
 
-  const renderDragControls = (sizeClass: string) => (
-    <>
-      {showDragHandle && dragHandleRef && (
-        <button
-          type="button"
-          tabIndex={-1}
-          data-card-action=""
-          data-diy-drag-handle=""
-          ref={dragHandleRef}
-          style={{ touchAction: 'none' }}
-          className={cn(
-            sizeClass,
-            'inline-flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
-          )}
-          title="拖动排序（按住拖动；键盘：聚焦后按空格开始，方向键移动，回车放下，Esc 取消）"
-          aria-label={`拖动排序：${item.title}`}
-          aria-describedby={DIY_DRAG_INSTRUCTIONS_ID}
+  // Phase 1 卡片编辑态净化：不再在卡片内部常驻挤占标题的拖拽手柄/更多图标，
+  // 改为整卡直接可拖 + 悬停/聚焦时右上角浮现轻量迷你胶囊条（见 SiteItemShell）。
+  const renderDragControls = (sizeClass: string) =>
+    isEditingLayout ? null : (
+      <>
+        {showDragHandle && dragHandleRef && (
+          <button
+            type="button"
+            tabIndex={-1}
+            data-card-action=""
+            data-diy-drag-handle=""
+            ref={dragHandleRef}
+            style={{ touchAction: 'none' }}
+            className={cn(
+              sizeClass,
+              'inline-flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
+            )}
+            title="拖动排序（按住拖动；键盘：聚焦后按空格开始，方向键移动，回车放下，Esc 取消）"
+            aria-label={`拖动排序：${item.title}`}
+            aria-describedby={DIY_DRAG_INSTRUCTIONS_ID}
+          >
+            <GripVertical className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </>
+    )
+
+  const renderEditCapsule = () =>
+    isEditingLayout ? (
+      <>
+        {isMergeTarget && (
+          <div
+            data-testid="merge-intent-badge"
+            className="pointer-events-none absolute -top-3.5 left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-full bg-primary px-2.5 py-0.5 text-[10px] font-semibold text-primary-foreground shadow-lg ring-2 ring-background animate-in zoom-in-95 duration-150"
+          >
+            松手合并为文件夹
+          </div>
+        )}
+        <div
+          data-diy-card-capsule="true"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          className="pointer-events-none absolute bottom-[calc(100%-3px)] right-1.5 z-40 flex items-center gap-0.5 rounded-full border border-border bg-popover px-1 py-0.5 shadow-lg opacity-0 transition-opacity duration-150 group-hover/card:pointer-events-auto group-hover/card:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100"
         >
-          <GripVertical className="h-3.5 w-3.5" />
-        </button>
-      )}
-      {isEditingLayout && onMoveCard && (
-        <DiyCardMenu
-          title={item.title}
-          index={cardIndex}
-          total={cardTotal}
-          onMove={handleMenuMove}
-          onCopy={() => void handleCopyLink()}
-          onDelete={() => handlePruneSite()}
-          sizeClass={sizeClass}
-          siteId={item.id}
-          siteTitleById={siteTitleById}
-        />
-      )}
-    </>
-  )
+          {onDiySelectClick && (
+            <button
+              type="button"
+              tabIndex={-1}
+              data-card-action=""
+              data-testid="card-action-select"
+              aria-pressed={isDiySelected}
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                onDiySelectClick(e, item.id, sourceCategoryId)
+              }}
+              title={isDiySelected ? '取消选中此卡片' : '选中卡片（也可 Ctrl+单击 或 按住 Alt 拖框批量选）'}
+              aria-label={isDiySelected ? `取消选中：${item.title}` : `选中站点：${item.title}`}
+              className={cn(
+                'inline-flex h-5 w-5 items-center justify-center rounded-full border transition-colors cursor-pointer mr-0.5',
+                isDiySelected
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border/80 bg-background text-muted-foreground hover:border-info hover:text-info-foreground',
+              )}
+            >
+              <Check className="h-3 w-3" strokeWidth={3} />
+            </button>
+          )}
+          {onChangeBentoSpan && (
+            <div
+              role="group"
+              aria-label="切换卡片尺寸"
+              className="flex items-center gap-0.5 border-r border-border/60 pr-1 mr-0.5"
+            >
+              {(['1x1', '2x1', '2x2'] as const).map((spanOpt) => (
+                <button
+                  key={spanOpt}
+                  type="button"
+                  tabIndex={-1}
+                  data-card-action=""
+                  data-testid={`card-span-${spanOpt}`}
+                  aria-pressed={bentoSpan === spanOpt}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    onChangeBentoSpan(spanOpt, item.id, sourceCategoryId, item.title)
+                  }}
+                  title={`切换为 ${spanOpt.replace('x', '×')} Bento 形态`}
+                  className={cn(
+                    'inline-flex h-5 items-center justify-center rounded-full px-1.5 font-mono text-[10px] font-semibold transition-colors cursor-pointer',
+                    bentoSpan === spanOpt
+                      ? 'bg-primary text-primary-foreground shadow-2xs'
+                      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                  )}
+                >
+                  {spanOpt.replace('x', '×')}
+                </button>
+              ))}
+            </div>
+          )}
+          {onMoveCard && (
+            <DiyCardMenu
+              title={item.title}
+              index={cardIndex}
+              total={cardTotal}
+              onMove={handleMenuMove}
+              onCopy={() => void handleCopyLink()}
+              onDelete={() => handlePruneSite()}
+              sizeClass="h-6 w-6 rounded-full"
+              siteId={item.id}
+              siteTitleById={siteTitleById}
+            />
+          )}
+          <button
+            type="button"
+            tabIndex={-1}
+            data-card-action=""
+            data-testid="card-action-hide"
+            onClick={handlePruneSite}
+            title="隐藏至回收站（可 Ctrl+Z 撤销或随时还原）"
+            aria-label={`隐藏站点：${item.title}`}
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-destructive-text transition-colors hover:bg-destructive/15 cursor-pointer"
+          >
+            <EyeOff className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </>
+    ) : null
+
+  // 过滤安全的自定义直达子链（仅 http/https，最多 3 条）
+  const safeCustomQuickLinks = (customQuickLinks || []).filter((l) => isSafeHttpUrl(l.url)).slice(0, 3)
+  void safeCustomQuickLinks
 
   const detailAction = (sizeClass: string) =>
     hasSiteDetail ? (
@@ -437,7 +575,7 @@ export function useSiteItemController({
     dragHandleRef,
     keyboardDragActive,
     effectiveCardElements,
-    tooltipsHidden: isFeatureHidden('feat:tooltips'),
+    tooltipsHidden,
     handleLinkClick,
     handleDetailClick,
     handleTagClick,
@@ -451,6 +589,7 @@ export function useSiteItemController({
     handleMenuMove,
     onPeek,
     renderDragControls,
+    renderEditCapsule,
     detailAction,
   }
 }
@@ -494,25 +633,34 @@ export function SiteItemShell({
     selectable,
     selected,
     selectionClass,
+    isEditingLayout,
     dialKeyshortcuts,
     keyboardHintId,
     tooltipsHidden,
     handleLinkClick,
     handleKeyDown,
     handleActionsKeyDown,
+    renderEditCapsule,
   } = controller
 
   const diyHandleStyle: ViewModeDiyHandleStyle = VIEW_MODE_REGISTRY[mode].diyCompatible.handleStyle
 
   const surface = (
     <div
+      data-testid="site-card"
+      data-site-id={item.id}
       data-navhub-site-id={item.id}
       data-navhub-selected={selected ? 'true' : undefined}
       data-card-variant={mode}
       data-diy-handle-style={diyHandleStyle}
-      className={cn(className, selectionClass)}
+      className={cn(
+        className,
+        selectionClass,
+        isEditingLayout && 'overflow-visible! border-dashed border-primary/35 select-none',
+      )}
       onKeyDown={handleActionsKeyDown}
     >
+      {renderEditCapsule()}
       <a
         href={safeHref(item.href)}
         target={linkTarget}
@@ -537,7 +685,7 @@ export function SiteItemShell({
     </div>
   )
 
-  if (!withTooltip) return surface
+  if (!withTooltip || isEditingLayout) return surface
 
   return (
     <Tooltip>
@@ -557,7 +705,7 @@ export function SiteItemShell({
   )
 }
 
-/** 共享站点标题：普通收录站可直达 `/site/{id}`，自建合成站渲染纯文本 */
+/** 共享站点标题：普通收录站可直达 `/site/{id}`，自建合成站或 DIY 编辑态渲染纯文本避免拦截拖拽 */
 export function SiteItemTitle({
   controller,
   className,
@@ -565,11 +713,12 @@ export function SiteItemTitle({
   controller: SiteItemController
   className: string
 }) {
-  if (controller.hasSiteDetail) {
+  if (controller.hasSiteDetail && !controller.isEditingLayout) {
     return (
       <Link
         href={controller.siteDetailHref}
         prefetch={false}
+        draggable={false}
         onClick={controller.handleDetailClick}
         tabIndex={-1}
         title={controller.item.title}

@@ -326,7 +326,6 @@ function computeLocalTargetReport(
   }
   const targetTokens = extractTokens(siteBlob(target))
   const targetOpenSource = isOpenSourceSite(target)
-  const targetDomain = registrableDomain(target.url)
 
   const relById = new Map<string, HubSiteRelation>()
   const relByHost = new Map<string, HubSiteRelation>()

@@ -35,7 +35,7 @@ const DOCK = 'nav[aria-label="半屏快捷操作"]';
 const CLOSE_BTN = 'button[aria-label="关闭半屏下沉栏"]';
 const HOT_LINK = 'a[aria-label="热度趋势榜"]';
 const CAT = '#xiaomaomao';
-const APPEARANCE_BTN = '打开外观排版与新手向导小窗';
+const APPEARANCE_BTN = '打开外观与阅读设置';
 
 async function gotoHome(page: Page, width: number, height = 900): Promise<void> {
   await page.setViewportSize({ width, height });
@@ -47,7 +47,8 @@ async function gotoHome(page: Page, width: number, height = 900): Promise<void> 
 
 async function expectDockVisible(page: Page): Promise<void> {
   await expect(page.locator(DOCK)).toBeVisible({ timeout: 60_000 });
-  // 首页已加载且工具栏已挂载的证明（工具栏外观按钮在 700/900px 下是常驻图标钮）；
+  // 首页已加载且工具栏已挂载的证明（工具栏外观按钮在 700/900px 下是常驻图标钮，
+  // 可访问名是「打开外观与阅读设置」——它是浮层触发器，不是旧的外观向导小窗入口）；
   // 旧门条件「等 DIY 入口 pill」已随 44394500 撤掉，不再等待。
   await expect(page.getByRole('button', { name: APPEARANCE_BTN })).toBeVisible({ timeout: 30_000 });
   // 入场动画（xm-enter .32s）落定，避免量到动画中途的几何

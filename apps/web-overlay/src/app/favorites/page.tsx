@@ -249,7 +249,7 @@ export default function FavoritesPage() {
   const [activeView, setActiveView] = useState<FavoritesView>('sites')
   /** 星标插件计数（Tab 角标用）：StarredPluginsSection 取数后回传 */
   const [starredCount, setStarredCount] = useState(0)
-  const [starredCountLoaded, setStarredCountLoaded] = useState(false)
+  const [, setStarredCountLoaded] = useState(false)
   const [noteEditor, setNoteEditor] = useState<string | null>(null)
   const [noteDraft, setNoteDraft] = useState('')
   // 标签编辑器（T22）：逗号分隔输入，保存时归一（≤8 个、各 ≤24 字符）
@@ -529,8 +529,6 @@ export default function FavoritesPage() {
   // 零知识 E2EE 金库状态
   const [showVaultExport, setShowVaultExport] = useState(false)
   const [showVaultImport, setShowVaultImport] = useState(false)
-  // 「更多导出」折叠（默认收起）：导出格式按钮收进折叠，Hero 在 1024 档让出首屏给收藏列表
-  const [showMoreExport, setShowMoreExport] = useState(false)
   const [vaultPassword, setVaultPassword] = useState('')
   const [vaultPasswordConfirm, setVaultPasswordConfirm] = useState('')
   const [importPassphrase, setImportPassphrase] = useState('')
@@ -2909,31 +2907,6 @@ export default function FavoritesPage() {
           </div>
         )}
 
-        {/* 首屏重排（2026-11-21）：以下三区移到收藏列表之后——收藏工作区（筛选条 + 列表/空态）
-            必须在三档视口首屏直接可见；三区功能不变，只是位置在列表下方：
-            星标分区（P1-6）、智能整理（P1 #6）、公开导航页（含 /pub 预览卡，Batch 3 第 6 项）。 */}
-        {/* P1-6 星标 ≠ 收藏：星标插件不在收藏模型里，常驻分区直接列出来，
-            0 星标也不藏——空态本身就是「星标在哪」的解释；入口指向
-            /marketplace?starred=1（星标列表）与 /me/plugins（插件中心）。 */}
-        <StarredPluginsSection />
-
-        {/* 智能整理（P1 #6）：只给建议，用户点「采用」后才建夹、才移动——绝不自动应用 */}
-        {favorites.items.length > 0 && (
-          <SmartCollectionsPanel
-            items={favorites.items}
-            onCreateFolder={createFolderDirectly}
-            onMoveToFolder={assignFolder}
-          />
-        )}
-
-        {/* 公开导航页（Batch 3 第 6 项）：把一个收藏夹发布成 /pub/ 只读页；未登录时区内置灰说明 */}
-        <PublicPageManager
-          cloudIdentity={cloudIdentity}
-          folders={visibleFolders}
-          activeFolder={activeFolder}
-          activeFolderCount={activeFolder === 'all' ? favorites.items.length : (folderCounts.get(activeFolder) ?? 0)}
-        />
-
         {/* 冬眠收藏：只在默认浏览态分区。条目没有删、没有移出，只是沉到这里；点标题打开一次就能唤醒。 */}
         {hibernatingFavorites.length > 0 && (
           <section className="mt-6 rounded-xl border border-border/70 bg-muted/30 p-4" aria-label="冬眠收藏">
@@ -3010,15 +2983,18 @@ export default function FavoritesPage() {
           </div>
         )}
 
-        <div className="mt-8 text-xs text-muted-foreground">
-          {/* 匿名风险提示只在工作区上方保留一条（可关闭），底部只留导航链接，
-              不再复读「当前为匿名身份……」——避免同一页出现 3 处重复警告。 */}
-          {cloudIdentity && (
-            <span>收藏已与云端同步（换设备登录即可看到），本机缓存用于离线与快速打开。</span>
-          )}
-          <Link href="/tags" className="mx-1 text-primary hover:underline">去标签云看看</Link>
-          或
-          <Link href="/hot" className="mx-1 text-primary hover:underline">浏览热度榜</Link>
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/50 bg-card/40 px-4 py-3 text-xs text-muted-foreground">
+          {/* 匿名风险提示只在工作区上方保留一条（可关闭），底部只留同步说明与导航链接 */}
+          <span>
+            {cloudIdentity
+              ? '云端同步与本机加密收藏相互补充：若本机为空将自动全量拉取云端收藏，可随时切换右上角加密保险箱。'
+              : '当前收藏保存在本机浏览器存储中，登录后可与云端同步。'}
+          </span>
+          <span className="shrink-0">
+            <Link href="/tags" className="mx-1 text-primary hover:underline">去标签云看看</Link>
+            或
+            <Link href="/hot" className="mx-1 text-primary hover:underline">浏览热度榜</Link>
+          </span>
         </div>
 
           </div>

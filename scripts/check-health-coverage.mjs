@@ -57,12 +57,12 @@ const SLO = {
 
 /** 与 apps/api/src/jobs.ts 的 DEFAULT_CRON_SCHEDULES 同源，允许 env 覆盖 */
 const dailyBudget = (() => {
-  const raw = Number(process.env.NAVHUB_HEALTH_LIMIT ?? 100);
-  return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 100;
+  const raw = Number(process.env.NAVHUB_HEALTH_LIMIT ?? 240);
+  return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 240;
 })();
 const backfillShare = (() => {
-  const raw = Number(process.env.NAVHUB_HEALTH_BACKFILL_SHARE ?? 0.5);
-  return Number.isFinite(raw) ? Math.min(1, Math.max(0, raw)) : 0.5;
+  const raw = Number(process.env.NAVHUB_HEALTH_BACKFILL_SHARE ?? 0.25);
+  return Number.isFinite(raw) ? Math.min(1, Math.max(0, raw)) : 0.25;
 })();
 
 if (!existsSync(dbPath)) {

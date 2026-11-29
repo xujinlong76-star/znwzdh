@@ -1,0 +1,225 @@
+import { describe, expect, it } from 'vitest'
+import {
+  extractSiteFromFolderInLayout,
+  isSafeHttpUrl,
+  mergeSiteIntoTargetInLayout,
+  migrateLayoutToV2,
+  moveBatchSitesInLayout,
+  packSitesToFolderInLayout,
+  renameFolderInLayout,
+  resolveBlockItemNodes,
+  restoreFolderFromTrashInLayout,
+  setSiteSpanInLayout,
+  trashFolderInLayout,
+} from '@/lib/modular/workspace-layout-v2'
+import {
+  applyLayoutPackAppendMerge,
+  applyLayoutPackOverwrite,
+  buildDeclarativeLayoutPackV2,
+  decodeLayoutPackInput,
+  encodeLayoutPackShareCode,
+  validateDeclarativeLayoutPackV2,
+} from '@/lib/modular/declarative-layout-pack'
+import { canMergeDragNodes, classifyCardHoverZone } from '@/lib/modular/diy-drag'
+
+describe('DIY Phase 3: Bento 异形卡、微型文件夹、批量移动与声明式插件包', () => {
+  const baseLayout = () =>
+    migrateLayoutToV2(
+      {
+        version: 1,
+        categoryOrder: ['ai-tools', 'frontend'],
+        siteOrderByCategory: {
+          'ai-tools': ['s1', 's2', 's3', 's4'],
+          frontend: ['f1', 'f2'],
+        },
+      },
+      { catalogCategoryIds: ['ai-tools', 'frontend'] },
+    )
+
+  it('向后兼容旧版 siteOrder 并支持 1x1 / 2x1 / 2x2 异形卡切换', () => {
+    const v2 = baseLayout()
+    const nodes = resolveBlockItemNodes(v2.blockOverrides['ai-tools'], ['s1', 's2', 's3', 's4'])
+    expect(nodes.every((n) => n.kind === 'site' && n.span === '1x1')).toBe(true)
+
+    const updated = setSiteSpanInLayout(v2, 'ai-tools', 's1', '2x2', ['s1', 's2', 's3', 's4'])
+    expect(updated).not.toBeNull()
+    const after = resolveBlockItemNodes(updated!.blockOverrides['ai-tools'], ['s1', 's2', 's3', 's4'])
+    expect(after[0]).toMatchObject({ kind: 'site', siteId: 's1', span: '2x2' })
+    // 幂等迁移保留 itemOrder 与 span
+    const remigrated = migrateLayoutToV2(updated)
+    expect(remigrated.blockOverrides['ai-tools']?.itemOrder?.[0]).toMatchObject({
+      kind: 'site',
+      siteId: 's1',
+      span: '2x2',
+    })
+  })
+
+  it('25% / 50% / 25% 意图分区与防套娃红线', () => {
+    const rect = { left: 100, width: 200 }
+    expect(classifyCardHoverZone(120, rect)).toBe('left')
+    expect(classifyCardHoverZone(200, rect)).toBe('center')
+    expect(classifyCardHoverZone(280, rect)).toBe('right')
+    expect(canMergeDragNodes('site', 'site')).toBe(true)
+    expect(canMergeDragNodes('site', 'folder')).toBe(true)
+    expect(canMergeDragNodes('folder', 'folder')).toBe(false)
+    expect(canMergeDragNodes('folder', 'site')).toBe(false)
+  })
+
+  it('悬停合并为微型文件夹、重命名、移出自动解散（<=1）与回收站原位还原', () => {
+    const v2 = baseLayout()
+    // 卡片 s1 合并到 s2
+    const merged = mergeSiteIntoTargetInLayout(v2, {
+      sourceSiteId: 's1',
+      sourceContainerId: 'ai-tools',
+      targetContainerId: 'ai-tools',
+      targetNodeId: 's2',
+      sourceDisplayedIds: ['s1', 's2', 's3', 's4'],
+      targetDisplayedIds: ['s1', 's2', 's3', 's4'],
+      defaultFolderTitle: '大模型组',
+      folderId: 'folder_test_1',
+    })
+    expect(merged?.created).toBe(true)
+    const nodesAfterMerge = merged!.layout.blockOverrides['ai-tools']?.itemOrder || []
+    expect(nodesAfterMerge[0]).toMatchObject({
+      kind: 'folder',
+      id: 'folder_test_1',
+      title: '大模型组',
+      siteIds: ['s2', 's1'],
+    })
+
+    // 追加第三张卡 s3 进同一文件夹
+    const appended = mergeSiteIntoTargetInLayout(merged!.layout, {
+      sourceSiteId: 's3',
+      sourceContainerId: 'ai-tools',
+      targetContainerId: 'ai-tools',
+      targetNodeId: 'folder_test_1',
+      sourceDisplayedIds: ['s2', 's1', 's3', 's4'],
+      targetDisplayedIds: ['s2', 's1', 's3', 's4'],
+    })
+    expect(appended?.created).toBe(false)
+    expect(appended!.layout.blockOverrides['ai-tools']?.itemOrder?.[0]).toMatchObject({
+      kind: 'folder',
+      siteIds: ['s2', 's1', 's3'],
+    })
+
+    // 重命名
+    const renamed = renameFolderInLayout(appended!.layout, 'ai-tools', 'folder_test_1', '常用AI')
+    expect(renamed!.blockOverrides['ai-tools']?.itemOrder?.[0]).toMatchObject({ title: '常用AI' })
+
+    // 软删除文件夹至回收站并原位还原
+    const trashed = trashFolderInLayout(renamed!, 'ai-tools', 'folder_test_1')
+    expect(trashed!.trash.some((t) => t.id === 'folder_test_1' && t.type === 'folder')).toBe(true)
+    const restored = restoreFolderFromTrashInLayout(trashed!, 'folder_test_1')
+    expect(restored!.blockOverrides['ai-tools']?.itemOrder?.[0]).toMatchObject({
+      kind: 'folder',
+      id: 'folder_test_1',
+      title: '常用AI',
+      siteIds: ['s2', 's1', 's3'],
+    })
+
+    // 连续移出 2 张卡 → 剩余 1 张卡时自动解散文件夹
+    const ex1 = extractSiteFromFolderInLayout(restored!, 'ai-tools', 'folder_test_1', 's3')
+    expect(ex1?.dissolved).toBe(false)
+    const ex2 = extractSiteFromFolderInLayout(ex1!.layout, 'ai-tools', 'folder_test_1', 's1')
+    expect(ex2?.dissolved).toBe(true)
+    expect(ex2!.layout.blockOverrides['ai-tools']?.itemOrder?.every((n) => n.kind === 'site')).toBe(true)
+  })
+
+  it('批量打包文件夹与跨分类原子批量移动保持相对顺序', () => {
+    const v2 = baseLayout()
+    const sourceMap = new Map([
+      ['s1', { containerId: 'ai-tools', displayedIds: ['s1', 's2', 's3', 's4'] }],
+      ['s2', { containerId: 'ai-tools', displayedIds: ['s1', 's2', 's3', 's4'] }],
+      ['s3', { containerId: 'ai-tools', displayedIds: ['s1', 's2', 's3', 's4'] }],
+    ])
+
+    const moved = moveBatchSitesInLayout(v2, {
+      siteIds: ['s1', 's2', 's3'],
+      sourceContainerMap: sourceMap,
+      targetContainerId: 'frontend',
+      targetIndex: 1,
+      targetDisplayedIds: ['f1', 'f2'],
+    })
+    expect(moved!.blockOverrides['frontend']?.siteOrder).toEqual(['f1', 's1', 's2', 's3', 'f2'])
+    expect(moved!.blockOverrides['ai-tools']?.siteOrder).toEqual(['s4'])
+
+    const packed = packSitesToFolderInLayout(v2, {
+      targetContainerId: 'ai-tools',
+      siteIds: ['s1', 's3'],
+      sourceContainerMap: sourceMap,
+      targetDisplayedIds: ['s1', 's2', 's3', 's4'],
+      title: '批量包',
+      folderId: 'folder_batch',
+    })
+    expect(packed!.layout.blockOverrides['ai-tools']?.itemOrder?.[0]).toMatchObject({
+      kind: 'folder',
+      id: 'folder_batch',
+      siteIds: ['s1', 's3'],
+    })
+  })
+
+  it('声明式插件包导出剥离 trash、拦截 javascript: XSS 并支持覆盖与追加合并双模式', async () => {
+    const v2 = setSiteSpanInLayout(baseLayout(), 'ai-tools', 's1', '2x1', ['s1', 's2', 's3', 's4'])!
+    const withFolder = mergeSiteIntoTargetInLayout(v2, {
+      sourceSiteId: 's3',
+      sourceContainerId: 'ai-tools',
+      targetContainerId: 'ai-tools',
+      targetNodeId: 's2',
+      sourceDisplayedIds: ['s1', 's2', 's3', 's4'],
+      targetDisplayedIds: ['s1', 's2', 's3', 's4'],
+      folderId: 'folder_pack_1',
+    })!.layout
+
+    const pack = buildDeclarativeLayoutPackV2({
+      layout: {
+        ...withFolder,
+        trash: [{ id: 'stale', type: 'site', title: '垃圾', deletedAt: Date.now() }],
+      },
+      name: '全栈工作台',
+      inlineCustomSites: {
+        custom_1: { title: 'MDN', url: 'https://developer.mozilla.org/' },
+      },
+    })
+
+    expect('trash' in pack.layout).toBe(false)
+    expect(pack.meta.stats).toEqual({ blockCount: 2, folderCount: 1, bentoCardCount: 1 })
+
+    // 分享码编解码往返一致
+    const code = await encodeLayoutPackShareCode(pack)
+    const decoded = await decodeLayoutPackInput(code)
+    expect(decoded.ok).toBe(true)
+
+    // XSS 协议严格拦截
+    expect(isSafeHttpUrl('javascript:alert(1)')).toBe(false)
+    const badPack = validateDeclarativeLayoutPackV2({
+      ...pack,
+      inlineCustomSites: {
+        evil: { title: 'XSS', url: 'javascript:alert(1)' },
+      },
+    })
+    expect(badPack.ok).toBe(false)
+    if (!badPack.ok) {
+      expect(badPack.errors.some((e) => e.includes('安全拦截'))).toBe(true)
+    }
+
+    // 覆盖应用 vs 追加合并（冲突 block.id 与 folder.id 自动重映射）
+    const current = baseLayout()
+    const overwritten = applyLayoutPackOverwrite(current, pack)
+    expect(overwritten.layout.blockOverrides['ai-tools']?.itemOrder?.some((n) => n.kind === 'folder')).toBe(true)
+
+    const appended = applyLayoutPackAppendMerge(
+      overwritten.layout,
+      pack,
+      [
+        { id: 'ai-tools', type: 'category' },
+        { id: 'frontend', type: 'category' },
+      ],
+    )
+    expect(appended.layout.breakpoints.lg.length).toBe(4)
+    expect(appended.addedCustomCategories.length).toBe(2)
+    // 追加块的 y 坐标严格位于原画布最大 y+h 之下
+    const originalMaxBottom = overwritten.layout.breakpoints.lg.reduce((m, b) => Math.max(m, b.y + b.h), 0)
+    const appendedBlocks = appended.layout.breakpoints.lg.filter((b) => b.id.startsWith('custom_pack_'))
+    expect(appendedBlocks.every((b) => b.y >= originalMaxBottom)).toBe(true)
+  })
+})

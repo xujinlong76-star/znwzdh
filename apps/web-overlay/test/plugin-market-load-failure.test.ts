@@ -53,6 +53,19 @@ function overlayFile(rel: string): string {
   return readFileSync(hit, 'utf8')
 }
 
+// board 的客户端导航与本地编排 hook 在 SSR 测试中不需要 Next 运行时；
+// 只替换外部边界，hero / 筛选器 / 三态列表仍由真实组件渲染。
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: () => {}, replace: () => {}, prefetch: () => {} }),
+}))
+
+vi.mock('@/lib/modular/use-home-diy', () => ({
+  useHomeDIY: () => ({
+    applyDeclarativeLayoutPack: () => {},
+    categoryOrder: [],
+  }),
+}))
+
 // next/link 在 node 测试环境没有 Next 运行时：替成直通 <a>，只保留 href/文案。
 vi.mock('next/link', async () => {
   const React = await import('react')

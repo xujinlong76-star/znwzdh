@@ -78,12 +78,13 @@ export function HomeDIYTrigger({ hideStaticButton = false }: { hideStaticButton?
   }, [])
 
   useEffect(() => {
+    if (hideStaticButton || isEditingLayout) return
     window.addEventListener('scroll', checkScroll, { passive: true })
     return () => {
       window.removeEventListener('scroll', checkScroll)
       if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current)
     }
-  }, [checkScroll])
+  }, [checkScroll, hideStaticButton, isEditingLayout])
 
   // 编辑态由 HUD 接管，静息入口（FAB 与分享确认框）必须让位，否则两个浮层会
   // 叠在同一位置；但存储告警条例外：配额失败恰恰发生在编辑态（拖拽、改配置

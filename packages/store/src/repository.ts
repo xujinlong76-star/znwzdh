@@ -1292,9 +1292,9 @@ async savedPluginEmbeddings(filter?: {
     return sessionsRepo.upsertSessionActivity(this, input);
   }
 
-/** 会话是否已被用户踢出；无行且有整体吊销记录即已吊销（revoked_users 兜底） */
-async isSessionRevoked(token: string, userId?: string, issuedAt?: number): Promise<boolean> {
-  return sessionsRepo.isSessionRevoked(this, token, userId, issuedAt);
+/** 会话是否已被用户踢出；无行且有整体吊销记录即已吊销（revoked_users 兜底）；passwordVersion 先于会话行校验 */
+async isSessionRevoked(token: string, userId?: string, issuedAt?: number, passwordVersion?: number): Promise<boolean> {
+  return sessionsRepo.isSessionRevoked(this, token, userId, issuedAt, passwordVersion);
   }
 
   /** 设备列表：未吊销且未过期的会话，按最近活跃排序 */
@@ -1302,15 +1302,30 @@ async isSessionRevoked(token: string, userId?: string, issuedAt?: number): Promi
     return sessionsRepo.listSessionDevices(this, userId);
   }
 
+  /** 按 users.id 及 raw / credentials / provider 全部别名列设备（兼容 legacy OAuth 会话） */
+  async listSessionDevicesForUser(userId: string): Promise<SessionDeviceRecord[]> {
+    return sessionsRepo.listSessionDevicesForUser(this, userId);
+  }
+
   /** 踢出设备；跨用户 token 无效返回 false */
   async revokeSessionDevice(userId: string, token: string): Promise<boolean> {
     return sessionsRepo.revokeSessionDevice(this, userId, token);
+  }
+
+  /** 按用户全部身份别名踢出单个设备，兼容 legacy raw / credentials / provider 会话 */
+  async revokeSessionDeviceForUser(userId: string, token: string): Promise<boolean> {
+    return sessionsRepo.revokeSessionDeviceForUser(this, userId, token);
   }
 
 /** 整体吊销（P0-2）：吊销全部已登记会话并写 revoked_users 兜底行，返回吊销数。 */
 async revokeAllSessions(userId: string): Promise<number> {
   return sessionsRepo.revokeAllSessions(this, userId);
 }
+
+  /** 按 users.id 吊销 raw / credentials / canonical provider 等全部别名会话 */
+  async revokeAllSessionsForUser(userId: string): Promise<number> {
+    return sessionsRepo.revokeAllSessionsForUser(this, userId);
+  }
 
   /* --------------------------- 站内通知（T13） --------------------------- */
 
@@ -1916,6 +1931,23 @@ async revokeAllSessions(userId: string): Promise<number> {
 
 
   /* ------------------------- 任务队列 ------------------------- */
+
+  /** SQLite JobRunner 的独立租约：不经过主库写门禁，长事务期间仍可按时续期。 */
+  async acquireJobRunnerLease(holder: string, ttlMs: number, now = Date.now()): Promise<boolean> {
+    return jobsRepo.acquireJobRunnerLease(this, holder, ttlMs, now);
+  }
+
+  async renewJobRunnerLease(holder: string, now = Date.now()): Promise<number> {
+    return jobsRepo.renewJobRunnerLease(this, holder, now);
+  }
+
+  async releaseJobRunnerLease(holder: string): Promise<void> {
+    jobsRepo.releaseJobRunnerLease(this, holder);
+  }
+
+  async getJobRunnerLease(): Promise<jobsRepo.JobRunnerLease | null> {
+    return jobsRepo.getJobRunnerLease(this);
+  }
 
   async enqueueJob(kind: string, payload: unknown): Promise<string> {
     return jobsRepo.enqueueJob(this, kind, payload);

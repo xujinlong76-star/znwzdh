@@ -44,6 +44,19 @@ function overlayFile(rel: string): string {
   return readFileSync(hit, 'utf8')
 }
 
+// board 的客户端导航与本地编排 hook 在 SSR 测试中不需要 Next 运行时；
+// 只替换外部边界，hero / 筛选器 / 三态列表仍由真实组件渲染。
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: () => {}, replace: () => {}, prefetch: () => {} }),
+}))
+
+vi.mock('@/lib/modular/use-home-diy', () => ({
+  useHomeDIY: () => ({
+    applyDeclarativeLayoutPack: () => {},
+    categoryOrder: [],
+  }),
+}))
+
 // next/link 在 node 测试环境没有 Next 运行时：替成直通 <a>，只保留 href/文案。
 vi.mock('next/link', async () => {
   const React = await import('react')
@@ -219,12 +232,12 @@ describe('P3-7 空态盒子有横向 padding，390px 下文案不贴虚线边', 
   it('空态盒子带 px-6：文案与虚线边框之间有 24px 缓冲', () => {
     const html = renderBoardHtmlWith([], 0)
     expect(html).toContain('市场还空着')
-    expect(html).toContain('px-6 py-14 text-center border border-dashed')
+    expect(html).toContain('px-6 py-14 text-center border border-dashed border-border/70 rounded-2xl space-y-3')
   })
 
   it('有数据时不渲染空态盒子（padding 只落在空态上）', () => {
     const html = renderBoardHtml()
-    expect(html).not.toContain('py-14 text-center border border-dashed')
+    expect(html).not.toContain('px-6 py-14 text-center border border-dashed border-border/70 rounded-2xl space-y-3')
   })
 })
 

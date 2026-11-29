@@ -59,6 +59,15 @@ function seedHtml(dir, files) {
   }
 }
 
+/** 在 dir 下造 name → 任意内容的 .html（用于植入 provenance 探针）。 */
+function seedHtmlContent(dir, files) {
+  for (const [name, content] of Object.entries(files)) {
+    const full = join(dir, name);
+    mkdirSync(join(full, ".."), { recursive: true });
+    writeFileSync(full, content);
+  }
+}
+
 describe("html-budget --dist 产物模式", () => {
   it("最大者未超预算时退出 0，--json 报文件数与最大文件", () => {
     const dir = makeTmp();
@@ -136,6 +145,115 @@ describe("html-budget --dist 产物模式", () => {
     const r = run(["--dist", `--dist=${dir}`, "--max-kb=0"]);
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("--max-kb 必须是正数");
+  });
+});
+
+describe("html-budget --dist 数据来源判据（provenance）", () => {
+  it("① 含 degradedCatalog\":true + 小体积 → EXIT=0、输出含 ⚠、verdict=degraded", () => {
+    const dir = makeTmp();
+    seedHtmlContent(dir, {
+      "index.html": 'xx"degradedCatalog":true' + "x".repeat(512),
+    });
+    const r = run(["--dist", `--dist=${dir}`, "--max-kb=4096", "--json"]);
+    expect(r.status).toBe(0);
+    const out = JSON.parse(r.stdout);
+    expect(out.ok).toBe(true);
+    expect(out.provenance.verdict).toBe("degraded");
+    expect(out.provenance.degradedFlag).toBe(true);
+    // 非 --json 模式必须多打一行 ⚠ 说明数据贫化。
+    const plain = run(["--dist", `--dist=${dir}`, "--max-kb=4096"]);
+    expect(plain.stdout).toContain("⚠");
+    expect(plain.stdout).toContain("数据贫化/不可判定构建");
+  });
+
+  it("② 同上加 --require-live-data → EXIT=1", () => {
+    const dir = makeTmp();
+    seedHtmlContent(dir, {
+      "index.html": 'xx"degradedCatalog":true' + "x".repeat(512),
+    });
+    const r = run([
+      "--dist",
+      `--dist=${dir}`,
+      "--max-kb=4096",
+      "--require-live-data",
+      "--json",
+    ]);
+    expect(r.status).toBe(1);
+    const plain = run(["--dist", `--dist=${dir}`, "--max-kb=4096", "--require-live-data"]);
+    expect(plain.stdout).toContain("--require-live-data 要求真实数据构建");
+  });
+
+  it("③ 含 1200 个 hubId 且无 degradedFlag → verdict=live、无 ⚠", () => {
+    const dir = makeTmp();
+    const sites = Array.from({ length: 1200 }, () => '"hubId":"nav-x"').join(",");
+    seedHtmlContent(dir, { "index.html": sites });
+    const r = run(["--dist", `--dist=${dir}`, "--max-kb=4096", "--json"]);
+    expect(r.status).toBe(0);
+    const out = JSON.parse(r.stdout);
+    expect(out.provenance.verdict).toBe("live");
+    expect(out.provenance.sites).toBe(1200);
+    expect(out.provenance.degradedFlag).toBe(false);
+    const plain = run(["--dist", `--dist=${dir}`, "--max-kb=4096"]);
+    expect(plain.stdout).not.toContain("⚠");
+  });
+
+  it("④ 无任何探针 → verdict=unknown、EXIT=0", () => {
+    const dir = makeTmp();
+    seedHtml(dir, { "a.html": 512, "b.html": 256 });
+    const r = run(["--dist", `--dist=${dir}`, "--max-kb=4096", "--json"]);
+    expect(r.status).toBe(0);
+    const out = JSON.parse(r.stdout);
+    expect(out.provenance.verdict).toBe("unknown");
+    expect(out.provenance.sites).toBe(0);
+    expect(out.ok).toBe(true);
+    const plain = run(["--dist", `--dist=${dir}`, "--max-kb=4096"]);
+    expect(plain.stdout).toContain("⚠");
+  });
+
+  it("⑤ live 且超预算 → EXIT=1（体积优先）", () => {
+    const dir = makeTmp();
+    const sites = Array.from({ length: 1200 }, () => '"hubId":"nav-x"').join(",");
+    seedHtmlContent(dir, { "big.html": sites + "x".repeat(8 * 1024) });
+    const r = run(["--dist", `--dist=${dir}`, "--max-kb=1", "--json"]);
+    expect(r.status).toBe(1);
+    const out = JSON.parse(r.stdout);
+    expect(out.provenance.verdict).toBe("live");
+    expect(out.ok).toBe(false);
+  });
+
+  it("⑦ RSC flight 转义形态（\\\"hubId\\\":\\\"）同样能数到站点与兜底标记", () => {
+    // 真实 next build 产物是 RSC flight 流：内部引号被序列化成 \"，
+    // 裸字面量 "hubId":" 数不到。夹具须按产物真实形态写，否则守卫会伪绿。
+    const dir = makeTmp();
+    const sites = Array.from({ length: 1200 }, () => '\\"hubId\\":\\"nav-x\\"').join(",");
+    seedHtmlContent(
+      dir,
+      { "index.html": sites + ',\\"degradedCatalog\\":true' },
+    );
+    const r = run(["--dist", `--dist=${dir}`, "--max-kb=4096", "--json"]);
+    expect(r.status).toBe(0);
+    const out = JSON.parse(r.stdout);
+    expect(out.provenance.sites).toBe(1200);
+    expect(out.provenance.degradedFlag).toBe(true);
+    // 兜底标记优先：即便站点数够，仍判 degraded。
+    expect(out.provenance.verdict).toBe("degraded");
+  });
+
+  it("⑥ --min-sites 自定义阈值：站点数低于阈值判 degraded", () => {
+    const dir = makeTmp();
+    const sites = Array.from({ length: 50 }, () => '"hubId":"nav-x"').join(",");
+    seedHtmlContent(dir, { "index.html": sites });
+    const r = run([
+      "--dist",
+      `--dist=${dir}`,
+      "--max-kb=4096",
+      "--min-sites=100",
+      "--json",
+    ]);
+    expect(r.status).toBe(0);
+    const out = JSON.parse(r.stdout);
+    expect(out.provenance.verdict).toBe("degraded");
+    expect(out.provenance.minSites).toBe(100);
   });
 });
 

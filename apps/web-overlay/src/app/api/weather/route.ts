@@ -4,6 +4,7 @@ import {
   guardedFetch,
   readTextLimited,
 } from '@/lib/ssrf-guard'
+import { envPositiveInt } from '@/lib/stream-budget'
 import {
   WEATHER_CITIES,
   airQualityUrlPath,
@@ -65,6 +66,7 @@ interface CacheEntry {
 
 const cache = new Map<string, CacheEntry>()
 const rateBuckets = new Map<string, { windowStart: number; used: number }>()
+const globalRateBucket = { windowStart: 0, used: 0 }
 
 function cachePut(key: string, entry: CacheEntry): void {
   if (cache.size >= MAX_ENTRIES) {
@@ -75,26 +77,45 @@ function cachePut(key: string, entry: CacheEntry): void {
 }
 
 function clientKey(request: Request): string {
+  const realIp = request.headers.get('x-real-ip')?.trim()
+  if (realIp) return realIp.slice(0, 64)
   const forwarded = request.headers.get('x-forwarded-for')
-  const first = forwarded?.split(',')[0]?.trim()
-  return first || request.headers.get('x-real-ip') || 'unknown'
+  const parts = forwarded?.split(',').map((s) => s.trim()).filter(Boolean)
+  const client = parts && parts.length > 0 ? parts[parts.length - 1] : undefined
+  return (client || 'unknown').slice(0, 64)
 }
 
 function rateLimited(key: string): boolean {
   const now = Date.now()
+  if (now - globalRateBucket.windowStart >= RATE_WINDOW_MS) {
+    globalRateBucket.windowStart = now
+    globalRateBucket.used = 1
+  } else {
+    globalRateBucket.used++
+  }
+  const globalMax = envPositiveInt(
+    'NAVHUB_WEATHER_GLOBAL_MAX_PER_MIN',
+    process.env.NODE_ENV === 'test' ? 10_000 : 300,
+  )
   const bucket = rateBuckets.get(key)
   if (!bucket || now - bucket.windowStart >= RATE_WINDOW_MS) {
     if (rateBuckets.size >= 2_000) {
       for (const [k, v] of rateBuckets) {
         if (now - v.windowStart >= RATE_WINDOW_MS) rateBuckets.delete(k)
       }
-      if (rateBuckets.size >= 2_000) rateBuckets.clear()
+      if (rateBuckets.size >= 2_000) {
+        let toDrop = Math.ceil(rateBuckets.size * 0.2)
+        for (const k of rateBuckets.keys()) {
+          if (toDrop-- <= 0) break
+          rateBuckets.delete(k)
+        }
+      }
     }
     rateBuckets.set(key, { windowStart: now, used: 1 })
-    return false
+    return globalRateBucket.used > globalMax
   }
   bucket.used++
-  return bucket.used > RATE_MAX
+  return bucket.used > RATE_MAX || globalRateBucket.used > globalMax
 }
 
 function fail(reason: string, message: string, status: number) {
@@ -271,7 +292,10 @@ export async function GET(request: Request) {
     )
   }
 
-  const weatherResult = await fetchJson(`${WEATHER_ORIGIN}${forecastUrlPath(city, days)}`)
+  const [weatherResult, air] = await Promise.all([
+    fetchJson(`${WEATHER_ORIGIN}${forecastUrlPath(city, days)}`),
+    fetchJson(`${AIR_ORIGIN}${airQualityUrlPath(city)}`),
+  ])
   if (!weatherResult.ok) {
     // 旧观测仍比「查不到」有用，但必须挂着 stale 说明，不能冒充实时
     return staleResponse(hit) ?? fail(weatherResult.reason, weatherResult.message, 502)
@@ -329,8 +353,7 @@ export async function GET(request: Request) {
     qweatherConfigured: qweatherConfigured(),
   }
 
-  // 空气指数单独取：它挂了只让 AQI 变未知，不该把整张天气卡判死
-  const air = await fetchJson(`${AIR_ORIGIN}${airQualityUrlPath(city)}`)
+  // 空气指数与气温并行拉取：它挂了只让 AQI 变未知，不该把整张天气卡判死
   if (air.ok) {
     const airCurrent = (air.data.current && typeof air.data.current === 'object' ? air.data.current : {}) as Record<string, unknown>
     const aqi = numOrNull(airCurrent.us_aqi)

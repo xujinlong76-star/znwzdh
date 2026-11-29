@@ -214,7 +214,14 @@ function isEditableTarget(target: EventTarget | null): boolean {
  *   裸 mod+K 走 topSearchHotkeyMatches。两判据互斥，同一按键不会同时
  *   聚焦顶栏又开弹窗。
  */
-export function topSearchHotkeyMatches(event: KeyboardEvent): boolean {
+export function topSearchHotkeyMatches(
+  event: KeyboardEvent,
+  mode: SpotlightShortcutMode = 'both',
+): boolean {
+  // 裁决 B（SPEC §3.2）：偏好「仅 /」的用户的 mod+K 必须不被顶栏截获——
+  // 既不聚焦也不 preventDefault，交回浏览器默认（Chrome 地址栏搜索），
+  // 否则界面写着「仅 /」却在偷按键，又是界面在说假话。
+  if (mode === 'slash') return false
   const key = typeof event.key === 'string' ? event.key : ''
   // Shift+K 不算：那是开超级搜索的键；e.shiftKey 时 key 仍是 'k'（小写 k
   // 还是大写 K 取决于浏览器），所以必须显式排除 shift。

@@ -74,7 +74,11 @@ describe("FloatingQuickNav（退役）：组件与事件桥均已删除，源码
     expect(storage).not.toContain("dispatchDiyEditingLayout");
     expect(storage).not.toContain("diy-editing-event");
     expect(storage).toMatch(/export function setHomeDiyEditingLayout\(next: boolean\)/);
-    expect(storage).toContain("commitSharedState({ isEditingLayout: next })");
+    // 进入编排仍走共享状态提交；退出时还要清理运行态，避免拖拽/大纲/选择残留。
+    expect(storage).toContain("commitSharedState({ isEditingLayout: true })");
+    expect(storage).toMatch(
+      /if \(!next\) \{\s*commitSharedState\(\{\s*isEditingLayout: false,[\s\S]*?selectedItems: \[\],[\s\S]*?lastSelectedItem: null,/,
+    );
   });
 
   it("三键功能仍有替代入口：回顶在命令面板，搜索在顶栏，微工具在首页抽屉", () => {

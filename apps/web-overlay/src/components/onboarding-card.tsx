@@ -7,8 +7,9 @@
  * 立刻关掉，甚至直接离开。这里做成**内容区顶部的一张卡片**：
  *   - 不遮挡任何内容，滚过去就看不见了；
  *   - 每步都能真的点进去（导入 / 搜索 / 收藏），不是纯文字说明；
- *   - 关掉后写 localStorage，设置页（/me/settings）有「重新查看新手引导」
- *     入口可清除该键重看（B11；键名见 lib/onboarding.ts，两边共用一把键）。
+ *   - 关掉后写 localStorage，设置页（/me/settings）的「新手引导」入口
+ *     可清除该键并回首页，再从首页顶栏「DIY 排版 → 外观与向导」打开
+ *     （B11；键名见 lib/onboarding.ts，两边共用一把键）。
  *
  * 只讲三件「不知道就等于白来」的事：
  *   1. 可以把浏览器书签整包导入（大多数新用户的第一诉求）；
@@ -60,7 +61,20 @@ function getOnboardingDismissedSnapshot(): boolean {
   }
 }
 
-export function OnboardingCard() {
+export interface OnboardingCardProps {
+  /**
+   * 「试试搜索」的焦点移交实现（可选）。
+   *
+   * 为什么需要注入口：本卡片会被放进自带**焦点陷阱**的宿主里（唯一现役宿主是
+   * `appearance-guide-dialog.tsx` 的 Radix Dialog）。那种容器下就地 `focus()` 一定失败——
+   * 焦点会被容器抢回（W39 实测：`activeIsInput:false`、`activeTag:'button'`）。
+   * 而「先关容器、再移交焦点」的时序只有宿主知道自己怎么关，组件内部无法通用化，
+   * 所以留一个回调让宿主接管；不传时保持历史行为（就地聚焦顶栏搜索框）。
+   */
+  onRequestSearch?: () => void
+}
+
+export function OnboardingCard({ onRequestSearch }: OnboardingCardProps = {}) {
   const dismissed = useSyncExternalStore(
     subscribeOnboardingDismissed,
     getOnboardingDismissedSnapshot,
@@ -90,6 +104,19 @@ export function OnboardingCard() {
   }
 
   if (dismissed) return null
+
+  /*
+   * 「试试搜索」的焦点移交。缺省分支保持历史行为（就地聚焦顶栏搜索框），
+   * 宿主注入了 onRequestSearch 时交给宿主——原因见 OnboardingCardProps 注释：
+   * 带焦点陷阱的宿主里就地 focus() 必被抢回，必须先关宿主再移交。
+   */
+  const requestSearch =
+    onRequestSearch ??
+    (() => {
+      // 不实现全局快捷键分发：直接聚焦搜索输入框，语义等价且更可靠
+      const input = document.querySelector<HTMLInputElement>('input[data-search-input]')
+      input?.focus()
+    })
 
   return (
     <section
@@ -147,11 +174,7 @@ export function OnboardingCard() {
             size="sm"
             variant="outline"
             className="mt-2 min-h-11 gap-1 text-xs"
-            onClick={() => {
-              // 不实现全局快捷键分发：直接聚焦搜索输入框，语义等价且更可靠
-              const input = document.querySelector<HTMLInputElement>('input[data-search-input]')
-              input?.focus()
-            }}
+            onClick={requestSearch}
           >
             试试搜索
             <ArrowRight className="h-3 w-3" />

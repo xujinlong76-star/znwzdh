@@ -40,7 +40,6 @@ import { useUserPreference } from '@/lib/user-preferences'
 import type { CinemaInitialData } from '@/components/home-drama-cinema'
 import type { HubPluginItem } from '@/lib/navhub-api'
 import { ONBOARDING_DISMISSED_VALUE, ONBOARDING_STORAGE_KEY } from '@/lib/onboarding'
-import { HOMEPAGE_BANNER_DISMISSED_KEY } from '@/lib/growth-lazy'
 import { cn } from '@/lib/utils'
 
 const DramaMiniDialog = dynamic(
@@ -105,11 +104,15 @@ export function HomeCapsuleRow({
 
   useEffect(() => {
     try {
+      // F2（SPEC §3.4 / AC-1.4）：徽章显隐只由引导键单独决定。
+      // 设首页键 HOMEPAGE_BANNER_DISMISSED_KEY 只管首页横幅，不再参与该判据
+      // （旧的 `!(onboardingDismissed && homepageClaimed)` 让「已设首页但没关引导」
+      // 的人看不到徽章，两键 AND 且语义相反）。
       const onboardingDismissed =
         window.localStorage.getItem(ONBOARDING_STORAGE_KEY) === ONBOARDING_DISMISSED_VALUE
-      const homepageClaimed = window.localStorage.getItem(HOMEPAGE_BANNER_DISMISSED_KEY) === '1'
-      setGuidePending(!(onboardingDismissed && homepageClaimed))
+      setGuidePending(!onboardingDismissed)
     } catch {
+      // fail-open（不得倒退成静默隐藏）：localStorage 读失败时照常显示徽章
       setGuidePending(true)
     }
   }, [])

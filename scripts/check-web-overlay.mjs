@@ -69,7 +69,7 @@ const STAGED = process.argv.includes("--staged");
  */
 function collectStagedRels() {
   try {
-    const out = execFileSync("git", ["diff", "--cached", "--name-only", "--diff-filter=ACMR"], {
+    const out = execFileSync("git", ["diff", "--cached", "--no-renames", "--name-only", "--diff-filter=ACDMR"], {
       cwd: ROOT,
       encoding: "utf8",
     });
@@ -108,22 +108,35 @@ function hasHeadBlob(path) {
   }
 }
 
+function isIgnored(path) {
+  try {
+    execFileSync("git", ["check-ignore", "-q", "--", path], { cwd: ROOT, stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function diffStagedIndex() {
   const drifted = [];
   const missing = [];
+  const orphaned = [];
   for (const rel of stagedRels) {
     const overlayPath = `apps/web-overlay/${rel}`;
     const webPath = `apps/web/${rel}`;
     const overlayBlob = readIndexBlob(overlayPath);
-    if (!overlayBlob) continue;
     const webBlob = readIndexBlob(webPath);
-    if (!webBlob) {
-      if (hasHeadBlob(webPath)) missing.push(rel);
-      continue;
+    if (overlayBlob && !webBlob) {
+      // apps/web 的生成镜像按仓库规则不入库；未跟踪且未忽略的缺失才是漏暂存。
+      if (!hasHeadBlob(webPath) && isIgnored(webPath)) continue;
+      missing.push(rel);
+    } else if (!overlayBlob && webBlob) {
+      orphaned.push(rel);
+    } else if (overlayBlob && webBlob && !sameContent(overlayBlob, webBlob)) {
+      drifted.push({ rel, kind: "暂存区内容不一致" });
     }
-    if (!sameContent(overlayBlob, webBlob)) drifted.push({ rel, kind: "暂存区内容不一致" });
   }
-  return { drifted, missing };
+  return { drifted, missing, orphaned };
 }
 
 function diffHint(rel) {
@@ -154,6 +167,7 @@ const scopedDrifted = stagedDiff
 const scopedMissing = stagedDiff
   ? stagedDiff.missing
   : missing.filter((rel) => inScope(rel));
+const scopedOrphaned = stagedDiff?.orphaned ?? [];
 const outOfScope = STAGED
   ? drifted.filter((d) => !inScope(d.rel)).length + missing.filter((rel) => !inScope(rel)).length
   : 0;
@@ -172,10 +186,14 @@ for (const rel of relsToReport) {
   const kind = driftByRel.get(rel);
   if (kind) console.error("[check] 内容漂移: " + rel + "（" + kind + "）\n" + diffHint(rel));
 }
+for (const rel of scopedOrphaned) {
+  console.error("[check] apps/web-overlay 缺少文件（暂存区留下孤儿镜像）: " + rel);
+  console.error("[check] 修复：把该文件同步回 apps/web-overlay，或从本次暂存中移除 apps/web 对应文件");
+}
 if (STAGED) {
   console.log(
     `[check] --staged：本次提交涉及 ${stagedRels === null ? "（无 git，按全仓库处理）" : stagedRels.size} 个 overlay/web 路径，` +
-      `其中漂移 ${scopedDrifted.length} 个、缺失 ${scopedMissing.length} 个`,
+      `其中漂移 ${scopedDrifted.length} 个、缺失 ${scopedMissing.length} 个、孤儿 ${scopedOrphaned.length} 个`,
   );
   if (outOfScope > 0) {
     console.log(`[check] 另有 ${outOfScope} 个仓库级漂移不在本次提交范围（留给 CI 与对应会话处理，不阻断本次提交）`);
@@ -254,6 +272,11 @@ if (reverseCandidates.length > 0) {
     if (reverseCandidates.length > 30) console.warn(`[check] ……还有 ${reverseCandidates.length - 30} 个未列出`);
     console.warn("[check] 确诊：node scripts/sync-web-overlay.mjs（需联网拉上游 tarball）");
   }
+}
+
+if (scopedOrphaned.length > 0) {
+  console.error(`[check] 失败：${scopedOrphaned.length} 个 apps/web 文件在暂存区没有 overlay 对应文件。`);
+  process.exit(1);
 }
 
 if (scopedDrifted.length > 0 || scopedMissing.length > 0) {

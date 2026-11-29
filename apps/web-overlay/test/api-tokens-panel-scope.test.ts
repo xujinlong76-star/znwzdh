@@ -110,7 +110,9 @@ describe('服务端：用户域写守卫按域放行', () => {
     // 没有一处漏写域、也没有一处写成别的域。
     const sites = favorites.match(/userDomainWriteAllowed\(req as never, "favorites"\)/g) ?? []
     expect(sites.length).toBe(11)
-    expect(favorites).not.toContain('userDomainWriteAllowed(req as never)')
+    // 特殊：合法调用本身就是 `userDomainWriteAllowed(req as never, "favorites")`（带域），
+    // 不能一刀切禁 as never；这里只禁「漏写域参数」的调用形态，并用词边界堵住空格逃逸。
+    expect(favorites).not.toMatch(/userDomainWriteAllowed\s*\(\s*req\s+as\s+never\s*\)/)
   })
 
   it('me.ts 钩子按路径选域：favorites/sync 走 favorites，其余写面走 write', () => {

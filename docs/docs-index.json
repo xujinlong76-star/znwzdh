@@ -4,12 +4,12 @@
   "generatedAt": "2026-11-06",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 105,
+    "docsMdDisk": 114,
     "docsMdGitTracked": 87,
-    "docsMdUntrackedAdr": 4,
+    "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
     "deliverablesMdReports": 20,
-    "scriptsCheckMjs": 46
+    "scriptsCheckMjs": 50
   },
   "notes": [
     "任务书给的 docs/ 87 份 = git 已跟踪口径（GIT_TRACKED_DOCS 常量，2026-11-06 git ls-files 实测）；本索引以磁盘全量为登记口径，逐份标注 tracked，不伪造 87。",
@@ -197,6 +197,12 @@
       "path": "PLUGIN-MARKET-ENHANCEMENTS-2026-10-19.md",
       "tracked": true,
       "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "PRODUCT-OPTIMIZATION-DECISIONS-2026-11-27.md",
+      "tracked": false,
+      "source": "disk-extra",
       "status": "historical"
     },
     {
@@ -434,6 +440,24 @@
       "status": "decision"
     },
     {
+      "path": "adr/0004-hub-gateway-path-whitelist-vs-ssrf-guard.md",
+      "tracked": false,
+      "source": "adr-untracked",
+      "status": "decision"
+    },
+    {
+      "path": "adr/0005-web-overlay-source-of-truth-and-mirror-boundary.md",
+      "tracked": false,
+      "source": "adr-untracked",
+      "status": "decision"
+    },
+    {
+      "path": "adr/0006-job-runner-single-writer-convergence.md",
+      "tracked": false,
+      "source": "adr-untracked",
+      "status": "decision"
+    },
+    {
       "path": "adr/README.md",
       "tracked": false,
       "source": "adr-untracked",
@@ -452,6 +476,12 @@
       "status": "historical"
     },
     {
+      "path": "design/diy-bento-recheck-2026-11-27.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "evolution-round-2026-11-20-1722-w7-u290.md",
       "tracked": false,
       "source": "disk-extra",
@@ -467,6 +497,12 @@
       "path": "navigation-enhancement-plan.md",
       "tracked": true,
       "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "product/PRD-首访信任-2026-11-27.md",
+      "tracked": false,
+      "source": "disk-extra",
       "status": "historical"
     },
     {
@@ -570,6 +606,24 @@
       "tracked": true,
       "source": "git-tracked",
       "status": "current"
+    },
+    {
+      "path": "specs/README.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "specs/SPEC-资源体积门禁与cnki处置-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "specs/SPEC-首访信任-2026-11-27.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
     },
     {
       "path": "wiki/01-architecture.md",
@@ -750,6 +804,10 @@
         "purpose": "首屏 JS 预算：从构建产物静态统计路由初始 chunk（扣除异步 chunk / polyfills）"
       },
       {
+        "file": "check-public-asset-size.mjs",
+        "purpose": "P0-5 公共静态资源单文件体积门禁：brand-icons SVG ≤50KB / 其他 ≤120KB、min.js gzip ≤50KB、json ≤250KB"
+      },
+      {
         "file": "check-cleanup-coverage.mjs",
         "purpose": "清理动作覆盖每条出口（登记制 CLEANUP_RULES），尤其提前 return 绕过 finally"
       },
@@ -831,7 +889,7 @@
       },
       {
         "file": "check-root-hygiene.mjs",
-        "purpose": "根目录卫生门禁：检查被 git 跟踪的根目录条目，命中 diag-/measure-/verify-/shot-/probe- 一次性脚本、*-notes.md 过程笔记或 *-evidence/ 验证据目录即报错；--strict 用于 CI，防止临时产物再堆回仓库根目录"
+        "purpose": "根目录卫生门禁：检查已跟踪及未跟踪且未被忽略的根目录条目，命中 diag-/measure-/verify-/shot-/probe- 一次性脚本、*-notes.md 过程笔记或 *-evidence/ 验证据目录即报错；--strict 用于 CI，防止临时产物再堆回仓库根目录"
       },
       {
         "file": "check-frontend-typecheck.mjs",
@@ -876,6 +934,18 @@
       {
         "file": "check-a11y-token-changed.mjs",
         "purpose": "冷区 a11y token 变更门禁：pre-push 只扫改动 overlay 文件，防新引入冷区 a11y token 违例"
+      },
+      {
+        "file": "check-hub-id.mjs",
+        "purpose": "hubId 映射门禁：hubId 与导航 id 不一致或重复即失败，缺失仅告警；可传 --hub-list 交叉校验中枢 id 与归一化 URL"
+      },
+      {
+        "file": "check-no-raw-palette.mjs",
+        "purpose": "raw palette 棘轮守卫：按文件基线限制 overlay 源码中的 Tailwind 彩色调色板类只减不增，防绕过语义 Token 与高对比模式"
+      },
+      {
+        "file": "check-root-hygiene.test.mjs",
+        "purpose": "根目录卫生门禁单测：锁定未跟踪探针文件纳入扫描、目录折叠与永久 scripts 探针放行规则"
       }
     ]
   }

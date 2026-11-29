@@ -29,9 +29,20 @@ export const profileRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     // 身份合并后旧 id 仍可能发请求：读画像也要落到 canonical，否则返回空画像
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
     const profile = await ctx.repo.getUserProfile(identity);
+    const visitedIds = Array.isArray(profile?.visitedSiteIds) ? profile.visitedSiteIds.slice(0, 20) : [];
+    const visitedSiteTitles: Record<string, string> = {};
+    if (visitedIds.length > 0) {
+      const siteMap = await ctx.repo.getSitesByIds(visitedIds);
+      for (const id of visitedIds) {
+        const site = siteMap.get(id);
+        if (site && site.status !== "archived" && site.status !== "pending") {
+          visitedSiteTitles[id] = site.title;
+        }
+      }
+    }
     const query = (req.query ?? {}) as Record<string, unknown>;
     const wantExplain = query.explain === "1" || query.explain === "true";
-    if (!wantExplain) return { profile };
+    if (!wantExplain) return { profile, visitedSiteTitles };
 
     const [settings, counts] = await Promise.all([
       ctx.repo.getUserSettings(identity),
@@ -39,6 +50,7 @@ export const profileRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     ]);
     return {
       profile,
+      visitedSiteTitles,
       explain: {
         windowDays: Math.round(PROFILE_WINDOW_MS / 86_400_000),
         personalizationEnabled: settings.personalizationEnabled,

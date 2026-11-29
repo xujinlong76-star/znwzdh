@@ -1,5 +1,7 @@
 'use client'
 
+import { useEffect } from 'react'
+
 /**
  * 最近操作（M10）：只展示动作与时间，不含 IP 与内部差异。
  * 辅助信息，取数失败时不打断主面板。
@@ -40,7 +42,11 @@ function relativeTime(ts: number): string {
   return `${Math.floor(diff / 86_400_000)} 天前`
 }
 
-export function RecentActivity({ items }: { items: ActivityItem[] }) {
+export function RecentActivity({ items, onReady }: { items: ActivityItem[]; onReady?: () => void }) {
+  useEffect(() => {
+    onReady?.()
+  }, [onReady])
+
   return (
     <section className="flex h-full flex-col rounded-2xl border border-border/70 bg-card/60 p-4 sm:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">

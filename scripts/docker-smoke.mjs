@@ -34,8 +34,20 @@ const migrationPath = "/data/navhub-smoke-migration.db";
  * 少任何一条，冒烟就在「容器根本起不来」这一步红，而不是在做它该做的事（验镜像能跑）。
  */
 const SMOKE_SESSION_SECRET = "ci-docker-smoke-session-secret-0123456789abcdef";
+// 身份签名密钥：镜像里 NODE_ENV=production，config.ts 默认开鉴权
+//（NAVHUB_AUTH_REQUIRED 未设时跟随 isProd=true），security-readiness.ts
+// 要求鉴权开启时必须配 ≥32 字符的 NAVHUB_IDENTITY_SECRET，否则 api 容器
+// 启动即 throw（main CI docker-smoke 实测：exited unhealthy）。
+// 与 NAVHUB_SESSION_SECRET 同款做法：一次性固定串、只活在冒烟容器里。
+// 不走「关鉴权 + NAVHUB_ALLOW_UNSIGNED_IDENTITY=1」——那会把生产鉴权路径
+// 从冒烟覆盖里拿掉；也不走仓库 secrets：gh secret list 确认仓库未配
+// NAVHUB_IDENTITY_SECRET，且冒烟不需要真实密钥。
+// api 与 web 必须用同一值：web 代理（identity-signature.ts）用它给身份
+// 签 HMAC，中枢用它验签，两边不一致会 401。
+const SMOKE_IDENTITY_SECRET = "ci-docker-smoke-identity-secret-0123456789abcdef";
 const apiEnv = [
   `NAVHUB_SESSION_SECRET=${SMOKE_SESSION_SECRET}`,
+  `NAVHUB_IDENTITY_SECRET=${SMOKE_IDENTITY_SECRET}`,
   "NAVHUB_ADMIN_TOKEN=ci-docker-smoke-admin-token-0123456789abcdef",
   "NAVHUB_PUBLIC_URL=http://localhost:8787",
   "NAVHUB_ALLOW_INSECURE_LOCALHOST=1",
@@ -130,6 +142,9 @@ try {
     // web 侧只校验 secret 存在（apps/web-overlay/src/lib/auth.config.ts:77），
     // 仍与 api 用同一份，免得两容器签名密钥不一致。
     "-e", `NAVHUB_SESSION_SECRET=${SMOKE_SESSION_SECRET}`,
+    // 身份签名密钥必须与 api 同值：web 代理（identity-signature.ts）用它
+    // 给 userId/anonId 签 HMAC，中枢验签；不一致则签名校验 401。
+    "-e", `NAVHUB_IDENTITY_SECRET=${SMOKE_IDENTITY_SECRET}`,
     "-e", "AUTH_SECRET=ci-docker-smoke-auth-secret-0123456789abcdef",
     webImage,
   );

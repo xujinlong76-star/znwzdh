@@ -244,6 +244,11 @@ interface SearchPaletteProps {
   autoFocus?: boolean
   /** 快捷键在 chunk 到达前发出的 AI / 相似模式意图。 */
   initialDiscoveryMode?: 'ai' | 'similar'
+  /**
+   * 首字直输（type-to-search）：轻量搜索入口（按钮占位）收到可打印首字时，
+   * 把该字符作为面板挂载后的初始查询，首字不丢。未传时与现状一致（空查询）。
+   */
+  initialQuery?: string
   /** 三合一搜索窗「大窗工作台 / VS 深度横评」回调，由首页顶栏透传打开 AiFinderDialog */
   onOpenDiscoveryDialog?: (mode?: 'ai' | 'similar', initialQuery?: string) => void
 }
@@ -298,8 +303,8 @@ export function PaletteFooterHint() {
   )
 }
 
-export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导航…（中文 / 拼音 / 语义）（按 / 快速搜索）', autoFocus = false, initialDiscoveryMode, onOpenDiscoveryDialog }: SearchPaletteProps) {
-  const [query, setQuery] = useState('')
+export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导航…（中文 / 拼音 / 语义）（按 / 快速搜索）', autoFocus = false, initialDiscoveryMode, initialQuery, onOpenDiscoveryDialog }: SearchPaletteProps) {
+  const [query, setQuery] = useState(initialQuery ?? '')
   const [isFocused, setIsFocused] = useState(false)
   /**
    * 三合一融合搜索模式（站内检索 / AI 找站 / 找相似）：

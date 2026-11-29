@@ -58,6 +58,7 @@ import { useInitialViewMode } from '@/components/initial-view-mode-context'
 import { getCardDisplayModeMeta } from '@/lib/modular/card-display-modes'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { typeToSearchInitialQuery } from '@/lib/search-type-to-search'
 import { trackDiyEvent } from '@/lib/diy-telemetry'
 import { summarizeSelection } from '@/lib/selection'
 
@@ -111,6 +112,12 @@ function LazySearchPalette({
 }) {
   const [mounted, setMounted] = useState(false)
   const [discoveryMode, setDiscoveryMode] = useState<'ai' | 'similar'>()
+  /**
+   * 首字直输（type-to-search）：按钮占位态收到可打印首字时，把该字符存下来随挂载
+   * 透传给面板的 initialQuery，首字不丢。点击 / 快捷键挂载时为 undefined，
+   * 面板行为与现状一致（空查询）。
+   */
+  const [pendingQuery, setPendingQuery] = useState<string>()
 
   useEffect(() => {
     const onFocusSearch = (event: Event) => {
@@ -130,6 +137,7 @@ function LazySearchPalette({
         onOpenDiscoveryDialog={onOpenDiscoveryDialog}
         autoFocus
         initialDiscoveryMode={discoveryMode}
+        initialQuery={pendingQuery}
       />
     )
   }
@@ -138,6 +146,14 @@ function LazySearchPalette({
     <button
       type="button"
       onClick={() => setMounted(true)}
+      onKeyDown={(event) => {
+        // 首字直输：可打印首字直接挂载面板并把该字作为初始查询；'/' 与修饰键
+        // 组合交给全局快捷键网守（开弹窗 / 聚焦），这里不抢。
+        const firstChar = typeToSearchInitialQuery(event)
+        if (firstChar === null) return
+        setPendingQuery(firstChar)
+        setMounted(true)
+      }}
       className="flex h-10 w-full items-center gap-2 rounded-xl border border-border-strong bg-background/90 pl-3 pr-2 text-left shadow-xs transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
       aria-label={placeholder}
     >

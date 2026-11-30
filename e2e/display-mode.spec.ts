@@ -236,16 +236,38 @@ async function openPanel(page: Page) {
   await expect(panel).toBeVisible({ timeout: 15_000 })
 }
 
-/** 点骨架选项：确认后关闭面板，网格 layout 跟着变。 */
+/** 点骨架选项：确认后关闭面板，网格 layout 跟着变。
+ * 点按带重试（2026-11-30 全量轮：锚点用例在滚到 900px 后点 layout-opt
+ * 时遇到按钮 10s 内一直 not stable + detached——面板刚开时的 Floating
+ * UI 重定位/开场动画会让按钮短暂抖动，极少数情况下点按会撞上内容重挂；
+ * 点按失败就先确认面板还开着（关了就重开）再点，最多 3 次。 */
 async function selectLayout(page: Page, layout: string) {
-  await page.getByTestId(`layout-opt-${layout}`).click()
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const panel = page.getByTestId('display-panel')
+    if (!(await panel.isVisible().catch(() => false))) await openPanel(page)
+    try {
+      await page.getByTestId(`layout-opt-${layout}`).click({ timeout: 10_000 })
+      break
+    } catch (e) {
+      if (attempt === 2) throw e
+    }
+  }
   await expect(page.getByTestId('display-panel')).toBeHidden({ timeout: 10_000 })
   await expectGrid(page, { layout })
 }
 
-/** 点质感选项：确认后面板保持打开，网格 surface 跟着变。 */
+/** 点质感选项：确认后面板保持打开，网格 surface 跟着变（点按重试同上）。 */
 async function selectSurface(page: Page, surface: string) {
-  await page.getByTestId(`surface-opt-${surface}`).click()
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const panel = page.getByTestId('display-panel')
+    if (!(await panel.isVisible().catch(() => false))) await openPanel(page)
+    try {
+      await page.getByTestId(`surface-opt-${surface}`).click({ timeout: 10_000 })
+      break
+    } catch (e) {
+      if (attempt === 2) throw e
+    }
+  }
   await expect(page.getByTestId('display-panel')).toBeVisible({ timeout: 15_000 })
   await expectGrid(page, { surface })
 }

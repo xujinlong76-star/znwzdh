@@ -14,6 +14,7 @@ import {
   isPreviewDraftActive,
   startPreviewDraft,
 } from '@/lib/modular/preview-draft'
+import type { PresetInstallInput } from '@/lib/modular/layout-import-plan'
 import type { WorkspaceState } from '@/lib/modular/use-modular-layout'
 
 const KNOWN_TYPES = ['clock', 'weather', 'quick-notes']
@@ -56,8 +57,8 @@ const PRESET_JSON = JSON.stringify({
   ],
 })
 
-function presetFromJson() {
-  return JSON.parse(PRESET_JSON) as { boards: Array<{ name: string; widgets: unknown[] } | null> }
+function presetFromJson(): PresetInstallInput {
+  return JSON.parse(PRESET_JSON) as PresetInstallInput
 }
 
 afterEach(() => {

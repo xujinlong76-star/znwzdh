@@ -119,6 +119,7 @@ function calendarData(): DramaCalendarResponse {
         month: 12,
         label: "12月",
         overdue: false,
+        status: "upcoming",
         items: [
           { title: DUP_TITLE, reservations: 8, rawLabel: "预计12月上线" },
           { title: DUP_TITLE, reservations: 7, rawLabel: "预计12月上线" },
@@ -134,6 +135,8 @@ function calendarData(): DramaCalendarResponse {
       { title: DUP_TITLE, lastLabel: "预计11月20日上线", lastDate: "2026-11-29", at: Date.parse("2026-11-23T08:00:00+08:00") },
       { title: DUP_TITLE, lastLabel: "预计11月18日上线", lastDate: "2026-11-29", at: Date.parse("2026-11-22T08:00:00+08:00") },
     ],
+    scheduleConflicts: [],
+    delayed: [],
     recentChanges: [],
   };
 }

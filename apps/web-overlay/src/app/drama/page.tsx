@@ -43,11 +43,14 @@ const getDramaData = cache(async (): Promise<DramaPageData> => {
 export async function generateMetadata(): Promise<Metadata> {
   // 与页面同取数（React cache 去重，同一请求只读一次导航）：文案里的平台数
   // 跟随 collectDramaSites 的实际条数，补站不再让数字漂移（U-282/U-265）。
+  // 只计观众入口（audience）：片方与创作者入口另有专区，不计入这里
+  // （2026-11-30 短剧重构 P1-1，与 DramaContent 页头计数同口径）。
   const { sites } = await getDramaData();
+  const audienceCount = sites.filter((s) => s.group !== "creators").length;
   return {
     title: "短剧专区",
     description:
-      `短剧平台入口与热门剧追剧清单：红果、抖音、快手等 ${sites.length} 个平台；部分平台的短剧只在 App 内播，榜单页与频道页链接不是正片。`,
+      `短剧平台入口与热门剧追剧清单：红果、抖音、快手等 ${audienceCount} 个平台；部分平台的短剧只在 App 内播，榜单页与频道页链接不是正片。`,
   };
 }
 

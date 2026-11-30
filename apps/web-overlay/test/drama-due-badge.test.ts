@@ -129,7 +129,7 @@ function renderNav(): string {
 }
 
 function renderDrama(): string {
-  return renderToString(createElement(DramaContent, { sites: SITES, dramas: [] }))
+  return renderToString(createElement(DramaContent, { sites: SITES }))
 }
 
 describe('底栏「短剧」Tab：待看角标', () => {

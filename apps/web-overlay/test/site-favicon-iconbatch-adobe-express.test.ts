@@ -9,7 +9,7 @@ import { resolveSiteIcon } from '../src/components/site-favicon'
  * 新增条目：navigation.json AI 工具 > AI 图像编辑，Adobe Express，
  * href https://www.adobe.com/express/spotlight/feature/image/remove-background，
  * 免费在线一键去背景、导出透明 PNG（remove.bg 2026-12-01 下线后的免费平替，
- * 与已并入 Canva 的 Remove.bg、Photopea 同为「抠图」入口）。
+ * 与改由 Pixlr 承接的 Remove.bg、Photopea 同为「抠图」入口）。
  *
  * 规则：www.adobe.com 与 Firefly / Illustrator 共享 adobe.com，hostname map
  * 无法区分（map 里无 adobe.com 键），仿 Firefly 先例走 map 前标题规则。

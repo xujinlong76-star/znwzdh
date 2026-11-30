@@ -4,7 +4,7 @@ import { fingerprintUrl } from './import-workbench'
  * 收藏快照 live 回填（渲染时，不写盘）。
  *
  * 背景：LocalFavorite 存的是收藏时刻的标题/href/图标快照，条目改链/改名/
- * 换图标后旧收藏仍指向旧值（remove.bg 2026-12-01 下线并入 Canva 是首例）。
+ * 换图标后旧收藏仍指向旧值（remove.bg 2026-12-01 下线改由 Pixlr 承接是首例）。
  * 本模块只做纯函数换算：给定 live 条目索引，把收藏的展示字段换成 live 值，
  * 查不到就原样返回快照；备注/标签/文件夹/时间戳/快捷链接/待读分流一律不动。
  *

@@ -38,6 +38,8 @@ export interface FavoriteDisplayFields {
  * 键是 `fingerprintUrl` 的输出（协议无关、去 www/尾斜杠/追踪参数）。
  * 覆盖两类 siteId 命名空间都 join 不上的收藏：浏览器导入的 `bm-*` 收藏
  * （siteId 由旧 href 算出，与导航 id 无关），以及无 siteId 的极老条目。
+ * 查表时先指纹精确匹配、再 host-only 回退（见 `resolveMovedSiteId`），
+ * 故同一服务的子路径/语言页/非追踪 query 无需逐条加键。
  * 新的下线迁移发生时往这里加一行；别名表只增不改旧映射。
  */
 export const MOVED_SITE_ALIASES: Readonly<Record<string, string>> = {
@@ -66,8 +68,14 @@ export function resolveMovedSiteIdById(siteId: string): string {
 
 /**
  * 解析层复用：旧 href → 已下线站点的新条目 id，未命中返回 undefined。
- * 内部做 `fingerprintUrl(href)` 再去尾斜杠后查 `MOVED_SITE_ALIASES`
- *（根路径指纹带一个 `/`，如 `remove.bg/`，表键统一写无斜杠形态）。
+ * 匹配分两级：① 指纹精确命中（根路径指纹带一个 `/`，如 `remove.bg/`，
+ * 表键统一写无斜杠形态，查表前先抹掉尾斜杠）；② host-only 回退——
+ * 指纹的 host 段与表键完整相等时命中，覆盖同一服务的子路径/语言页/
+ * 非追踪 query（如 `remove.bg/remove-background`、`/zh`、`?lang=zh`）。
+ * 回退只认完整 host：`remove.bg.evil.com`、`notremove.bg`、子域
+ * `sub.remove.bg` 均不命中。目录条目以 host 标识服务（导航站粒度，
+ * 不是 URL 规范化）；同一 host 下两个不同工具须另补路径前缀别名，
+ * 不得靠 host 回退区分。
  * 只返回目标 id，不改写 href；`resolveFavorite` 的渲染回填语义不动。
  */
 export function resolveMovedSiteId(
@@ -76,7 +84,12 @@ export function resolveMovedSiteId(
 ): string | undefined {
   const fingerprint = fingerprintUrl(href ?? '').replace(/\/+$/, '')
   if (!fingerprint) return undefined
-  return aliases[fingerprint]
+  const exact = aliases[fingerprint]
+  if (exact) return exact
+  // host-only 回退：指纹形如 host[port]path[?query]，取 `/`/`?` 前一段
+  // 再剥非默认端口，剩下的才是完整 host；按完整 host 相等匹配。
+  const host = fingerprint.split(/[/?]/, 1)[0]?.replace(/:\d+$/, '') ?? ''
+  return host ? aliases[host] : undefined
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -151,10 +164,9 @@ export function resolveFavorite<T extends FavoriteDisplayFields>(
   if (favorite.siteId.startsWith('custom_site_')) return favorite
   let live = index.get(favorite.siteId)
   if (!live) {
-    // 根路径指纹带一个 '/'（fingerprintUrl 对 '/' 不剥离，如 'remove.bg/'）：
-    // 查表前先抹掉尾斜杠，别名表键统一写无斜杠形态。
-    const fingerprint = fingerprintUrl(favorite.href ?? '').replace(/\/+$/, '')
-    const targetId = fingerprint ? aliases[fingerprint] : undefined
+    // 旧 href 查别名表：指纹精确命中 → host-only 回退（见 resolveMovedSiteId），
+    // 根路径与子路径/语言页/非追踪 query 共用同一入口，不再各写一份查表逻辑。
+    const targetId = resolveMovedSiteId(favorite.href, aliases)
     if (targetId) live = index.get(targetId)
   }
   if (!live) return favorite

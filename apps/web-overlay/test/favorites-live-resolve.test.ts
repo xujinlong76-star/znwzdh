@@ -7,6 +7,7 @@ import {
   flattenNavigationItems,
   resolveFavorite,
   resolveFavorites,
+  resolveMovedSiteId,
   resolveMovedSiteIdById,
   type FavoriteDisplayFields,
   type LiveSiteEntry,
@@ -306,5 +307,82 @@ describe('resolveMovedSiteIdById（下线迁移 id 归一）', () => {
     expect(resolveMovedSiteIdById('nav-6f5f8bed5bfb')).toBe('nav-6f5f8bed5bfb')
     expect(resolveMovedSiteIdById('nav-other')).toBe('nav-other')
     expect(resolveMovedSiteIdById('')).toBe('')
+  })
+})
+
+/**
+ * F5：子路径 host-only 回退（2026-11-30 18:22 轮）。
+ * 目录条目以 host 标识服务：同一服务的子路径/语言页/非追踪 query 一律
+ * 归一到根条目；回退只认完整 host，绝不 substring。
+ */
+describe('resolveMovedSiteId（host-only 回退）', () => {
+  it('根路径回归：精确命中不变', () => {
+    expect(resolveMovedSiteId('https://remove.bg')).toBe('nav-6f5f8bed5bfb')
+    expect(resolveMovedSiteId('https://www.remove.bg/')).toBe('nav-6f5f8bed5bfb')
+    expect(resolveMovedSiteId('http://www.remove.bg')).toBe('nav-6f5f8bed5bfb')
+  })
+
+  it('子路径：工具页归一到 Pixlr', () => {
+    expect(resolveMovedSiteId('https://www.remove.bg/remove-background')).toBe('nav-6f5f8bed5bfb')
+    expect(resolveMovedSiteId('https://remove.bg/remove-background/')).toBe('nav-6f5f8bed5bfb')
+  })
+
+  it('语言页与非追踪 query：同属同一服务，归一到 Pixlr', () => {
+    expect(resolveMovedSiteId('https://remove.bg/zh')).toBe('nav-6f5f8bed5bfb')
+    expect(resolveMovedSiteId('https://remove.bg/?lang=zh')).toBe('nav-6f5f8bed5bfb')
+    expect(resolveMovedSiteId('https://remove.bg/pricing')).toBe('nav-6f5f8bed5bfb')
+  })
+
+  it('后缀 host 不误伤：完整 host 相等才命中', () => {
+    expect(resolveMovedSiteId('https://remove.bg.evil.com/remove-background')).toBeUndefined()
+    expect(resolveMovedSiteId('https://notremove.bg/')).toBeUndefined()
+    expect(resolveMovedSiteId('https://sub.remove.bg/')).toBeUndefined()
+    expect(resolveMovedSiteId('https://example.com/')).toBeUndefined()
+  })
+
+  it('空串与非法 URL 返回 undefined', () => {
+    expect(resolveMovedSiteId('')).toBeUndefined()
+    expect(resolveMovedSiteId('not a url')).toBeUndefined()
+  })
+})
+
+describe('resolveFavorite 子路径归一（F5）', () => {
+  it('浏览器导入的 bm-* 子页收藏按 host 回退显示为 Pixlr', () => {
+    for (const href of [
+      'https://www.remove.bg/remove-background',
+      'https://remove.bg/zh',
+      'https://remove.bg/?lang=zh',
+    ]) {
+      const imported = fav({ siteId: 'bm-777-16', title: 'Remove.bg', href })
+      expect(resolveFavorite(imported, INDEX).href).toBe('https://pixlr.com/remove-background')
+    }
+  })
+
+  it('自定义链接 custom_site_* 的子路径仍豁免，不回填', () => {
+    const custom = fav({
+      siteId: 'custom_site_1700000000000_ab12',
+      title: '我自己的抠图',
+      href: 'https://www.remove.bg/remove-background',
+    })
+    expect(resolveFavorite(custom, INDEX)).toBe(custom)
+  })
+})
+
+describe('parseUniversalBookmarks 子路径归一（F5）', () => {
+  it('浏览器导入的 remove.bg 子页书签按 host 回退归一到 Pixlr，href 保持原值', () => {
+    const json = JSON.stringify({
+      version: 1,
+      items: [
+        { siteId: 'bm-aaa-10', title: 'Remove BG 工具页', href: 'https://www.remove.bg/remove-background' },
+        { siteId: 'bm-bbb-10', title: 'Remove BG 中文页', href: 'https://remove.bg/zh' },
+        { siteId: 'bm-ccc-10', title: 'Remove BG 语言参数', href: 'https://remove.bg/?lang=zh' },
+      ],
+    })
+    const parsed = parseUniversalBookmarks(json)
+    expect(parsed.ok).toBe(true)
+    expect(parsed.items).toHaveLength(3)
+    for (const item of parsed.items) expect(item.siteId).toBe('nav-6f5f8bed5bfb')
+    expect(parsed.items[0]!.href).toContain('/remove-background')
+    expect(parsed.items[1]!.href).toContain('/zh')
   })
 })

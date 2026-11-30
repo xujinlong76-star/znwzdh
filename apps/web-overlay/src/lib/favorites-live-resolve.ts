@@ -46,6 +46,25 @@ export const MOVED_SITE_ALIASES: Readonly<Record<string, string>> = {
 }
 
 /**
+ * 已下线站点的旧导航 id → 新条目 id（MOVED_SITE_ALIASES 的 id 版）。
+ * 用途：收藏去重/心形态判定只认 siteId 时，旧 id 与新 id 必须算同一站，
+ * 否则已有旧 remove.bg 收藏的用户再 pin Pixlr 会收出两行完全相同的 Pixlr。
+ * 新的下线迁移发生时往这里加一行；只增不改旧映射。
+ */
+export const MOVED_SITE_ID_ALIASES: Readonly<Record<string, string>> = {
+  // remove.bg 2026-12-01 停止服务，旧导航 id 改由 Pixlr Remove BG 承接。
+  'nav-03b44480b539': 'nav-6f5f8bed5bfb',
+}
+
+/**
+ * siteId 归一：已下线站点的旧 id 映射到新条目 id，未命中原样返回。
+ * 与 resolveMovedSiteId（href 指纹版）互补：一个管 id、一个管 href。
+ */
+export function resolveMovedSiteIdById(siteId: string): string {
+  return MOVED_SITE_ID_ALIASES[siteId] ?? siteId
+}
+
+/**
  * 解析层复用：旧 href → 已下线站点的新条目 id，未命中返回 undefined。
  * 内部做 `fingerprintUrl(href)` 再去尾斜杠后查 `MOVED_SITE_ALIASES`
  *（根路径指纹带一个 `/`，如 `remove.bg/`，表键统一写无斜杠形态）。

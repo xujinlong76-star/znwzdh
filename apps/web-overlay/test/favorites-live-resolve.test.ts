@@ -7,6 +7,7 @@ import {
   flattenNavigationItems,
   resolveFavorite,
   resolveFavorites,
+  resolveMovedSiteIdById,
   type FavoriteDisplayFields,
   type LiveSiteEntry,
 } from '../src/lib/favorites-live-resolve'
@@ -293,5 +294,17 @@ describe('归一后条目经 resolveFavorites 显示（W8 §4 9）', () => {
     const out = resolveFavorites(items, null)
     expect(out).toBe(items)
     expect(out[0]).toMatchObject({ siteId: 'nav-6f5f8bed5bfb', href: 'https://remove.bg/' })
+  })
+})
+
+describe('resolveMovedSiteIdById（下线迁移 id 归一）', () => {
+  it('旧 remove.bg id 归一到 Pixlr', () => {
+    expect(resolveMovedSiteIdById('nav-03b44480b539')).toBe('nav-6f5f8bed5bfb')
+  })
+
+  it('未迁移的 id 原样返回', () => {
+    expect(resolveMovedSiteIdById('nav-6f5f8bed5bfb')).toBe('nav-6f5f8bed5bfb')
+    expect(resolveMovedSiteIdById('nav-other')).toBe('nav-other')
+    expect(resolveMovedSiteIdById('')).toBe('')
   })
 })

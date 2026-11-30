@@ -172,6 +172,9 @@ describe("DramaRankingsSection（统一 JSON）", () => {
     expect(html).toContain("曼陀罗");
     expect(html).toContain("10638万热度");
     expect(html).toContain("历史峰值·待复核");
+    // 2026-11-30 真机复核 ISSUE-2：徽章须有悬停说明（title 非空），文案按
+    // 6675b4e9 原样补回（C 线收敛时删掉的 title）。
+    expect(html).toContain('title="这是源站历史峰值、不是当日热度，数字待源站复核"');
     // 全页只此一行是峰值：王妈（普通热度）与只拼热度剧行不贴徽章。
     expect(html.match(/历史峰值·待复核/g)?.length).toBe(1);
   });

@@ -161,14 +161,17 @@ describe("/drama 页（统一 JSON）：P1-5/P1-6/文案收敛/P2-4", () => {
     expect(html).toContain("漫剧");
   });
 
-  it("“我的追剧”角标数字取自真实追剧数据：在追 2 部 · 明日开播 1 部", () => {
+  // 2026-11-30 真机复核 ISSUE-1（R7 只改断言形状）：在追计全部非完结条目
+  // （含预约态），2 平台 + 1 预约 = 3 部；明日开播仍只计预约态且 premiereDate
+  // 为明天 = 1 部。
+  it("“我的追剧”角标数字取自真实追剧数据：在追 3 部 · 明日开播 1 部", () => {
     watchlistState.entries = [
       platformEntry("王妈在顾家当保姆后全家只会搞笑了"),
       platformEntry("家里家外"),
       reservedEntry("明日开播剧", TOMORROW),
     ];
     const html = render();
-    expect(html).toContain("在追 2 部 · 明日开播 1 部");
+    expect(html).toContain("在追 3 部 · 明日开播 1 部");
   });
 
   it("口径说明全页只剩徽章一处：旧分散文案删除，徽章悬停文案只出现一次", () => {

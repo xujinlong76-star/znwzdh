@@ -32,7 +32,7 @@ import {
  * 与 live 的差异（预期、非 bug）：统一 JSON 是每日快照、live 是实时；
  * 快照自 2026-11-30 起带 isPeakMetric 口径标注（原始 metric 文本含
  * “最高热度”的行，E 线补进统一 JSON），峰值行贴「历史峰值·待复核」
- * 徽章；不带评分/分享/详情页链接以外的来源字段——差异清单见 C 线回报。
+ * 徽章（带 title 悬停说明，2026-11-30 真机复核 ISSUE-2：C 线文案收敛时删掉的旧版说明按 6675b4e9 原样补回）；不带评分/分享/详情页链接以外的来源字段——差异清单见 C 线回报。
  */
 
 const TABS = [
@@ -102,7 +102,10 @@ function RankingRow({
   return (
     // 榜单行不设 id 锚点：续季互链只锚到热门剧网格的卡片（id=`drama-${dr_ id}`），
     // 同一部剧在榜单与网格各出现一次时锚点必须唯一。
-    <li className="flex items-start gap-3 rounded-xl border border-zinc-200 bg-white p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+    // min-w-0：grid item 默认 min-width:auto 会按最长不换行标题（truncate 的
+    // nowrap 全文宽）把轨道顶宽，390 视口溢出 7px（2026-11-30 真机复核 ISSUE-3
+    // 实测：行宽 381 > 轨道 358；只给行加 min-width:0 后 docScrollWidth 397→390）。
+    <li className="flex min-w-0 items-start gap-3 rounded-xl border border-zinc-200 bg-white p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
       <span
         aria-label={`第 ${position} 名`}
         className={
@@ -127,7 +130,10 @@ function RankingRow({
             </span>
           )}
           {drama.chart?.isPeakMetric === true && (
-            <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            <span
+              className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+              title="这是源站历史峰值、不是当日热度，数字待源站复核"
+            >
               历史峰值·待复核
             </span>
           )}

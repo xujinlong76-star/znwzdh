@@ -82,6 +82,25 @@ describe("derivePricing 覆盖表优先", () => {
     expect(derivePricing({ url: "https://hongguoduanju.com" }, empty).source).toBe("unknown");
     expect(lookupPricingOverride("https://hongguoduanju.com", empty)).toBeNull();
   });
+  it("Pixlr 覆盖表键与条目 href 一致：深链命中 override 而非仅靠 tags 兜底", () => {
+    // 回归：键曾写作裸 host "pixlr.com"，pricingOverrideKey 对
+    // https://pixlr.com/remove-background 算出 "pixlr.com/remove-background"，
+    // 覆盖条目是死的，全靠 tags "免费额度" 命中 freemium 规则兜底。
+    expect(lookupPricingOverride("https://pixlr.com/remove-background", PRICING_OVERRIDES)?.title).toBe(
+      "Pixlr Remove BG",
+    );
+    const r = derivePricing(
+      {
+        url: "https://pixlr.com/remove-background",
+        title: "Pixlr Remove BG",
+        description: "免费在线 AI 抠图去背景",
+        tags: ["免费额度", "ai", "抠图"],
+      },
+      PRICING_OVERRIDES,
+    );
+    expect(r.value).toBe("freemium");
+    expect(r.source).toBe("override");
+  });
 });
 
 describe("derivePricing 强信号规则（收紧版）", () => {

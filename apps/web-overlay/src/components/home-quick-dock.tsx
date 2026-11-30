@@ -106,6 +106,9 @@ export const HomeQuickDock = memo(function HomeQuickDock({
   const [activeTab, setActiveTab] = useState<DockTab>('speed')
   const [recentVisits, setRecentVisits] = useState<RecentVisit[]>([])
   const [recentLoaded, setRecentLoaded] = useState(false)
+  // 读盘失败 ≠ 空：失败时 recentLoaded 照常翻 true（不阻断展示），
+  // 但空态指引不得出现，弹窗 dataLoaded 由此门控。
+  const [recentError, setRecentError] = useState(false)
   const [internalAllDialogOpen, setInternalAllDialogOpen] = useState(false)
   const allDialogOpen = controlledAllDialogOpen ?? internalAllDialogOpen
   const setAllDialogOpen = (next: boolean) => {
@@ -132,11 +135,15 @@ export const HomeQuickDock = memo(function HomeQuickDock({
           if (!cancelled) {
             setRecentVisits(rows)
             setRecentLoaded(true)
+            setRecentError(false)
           }
         })
         .catch(() => {
-          // 离线存储不可用时不阻断直达坞展示
-          if (!cancelled) setRecentLoaded(true)
+          // 离线存储不可用时不阻断直达坞展示；但读失败≠空，空态指引不得出现
+          if (!cancelled) {
+            setRecentLoaded(true)
+            setRecentError(true)
+          }
         })
     }
     sync()
@@ -327,6 +334,7 @@ export const HomeQuickDock = memo(function HomeQuickDock({
           recentVisits={recentVisits}
           dialDigitById={dialDigitById}
           externalTarget={externalTarget}
+          dataLoaded={mounted && recentLoaded && !recentError}
         />
       ) : null}
     </>

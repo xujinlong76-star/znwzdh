@@ -33,6 +33,7 @@ import {
   FavoritesListResponse,
   FavoriteUpdateResponse,
   HealthResponse,
+  ImportHealthProbeResponse,
   InstalledPluginsResponse,
   LinkHealthOverviewResponse,
   LinkHealthVisibilityResponse,
@@ -77,6 +78,7 @@ import type { TagWithCount } from "@navhub/store";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
+import { setImportHealthProbeOverride } from "../src/routes/import-health.ts";
 import { analyzeCoverage, parseAllowlist } from "../../../scripts/lib/rest-contract-coverage.mjs";
 
 let dir: string;
@@ -844,6 +846,40 @@ describe("写路由真实响应满足契约（状态码 + 形状）", () => {
   const WRITE_HEADERS = { "x-navhub-user-id": WRITE_IDENTITY };
   const ADMIN_HEADERS = { authorization: "Bearer " + ADMIN_TOKEN };
   let writeSiteId = "";
+
+  it("POST /api/import/health-probe：注入假探活跑真实响应，死链/反爬/私密跳过都满足契约", async () => {
+    // 假探活只覆盖三档：200 正常、404 死链；私密 URL 由端点隐私门拦截，假探活收不到它。
+    setImportHealthProbeOverride(async (url) => {
+      if (url.includes("gone")) {
+        return { grade: "dead", ok: false, status: 404, latencyMs: 90, reason: "HTTP 404：页面不存在或已下线", checkedAt: 1_792_581_464_978 };
+      }
+      return { grade: "verified", ok: true, status: 200, latencyMs: 120, reason: "内容检测通过", checkedAt: 1_792_581_464_978 };
+    });
+    try {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/import/health-probe",
+        payload: {
+          items: [
+            { id: "bm-ok", url: "https://ok.example/" },
+            { id: "bm-gone", url: "https://gone.example/" },
+            { id: "bm-private", url: "http://192.168.1.10:8080/admin?token=xxx" },
+          ],
+        },
+      });
+      expect(res.statusCode).toBe(200);
+      expectRoutedContract("POST /api/import/health-probe", ImportHealthProbeResponse, res.json());
+      const body = res.json() as {
+        results: Array<{ id: string; state: string; checkedAt: number | null }>;
+        summary: { accessible: number; dead: number; unchecked: number; privateSkipped: number };
+      };
+      expect(body.results.map((r) => r.state)).toEqual(["accessible", "dead", "unchecked"]);
+      expect(body.summary).toMatchObject({ accessible: 1, dead: 1, unchecked: 1, privateSkipped: 1 });
+      expect(body.results[2]!.checkedAt).toBeNull();
+    } finally {
+      setImportHealthProbeOverride(null);
+    }
+  });
 
   it("POST /api/sites（201）与 PATCH /api/sites/{id}（200）共用 SitePayload", async () => {
     const created = await app.inject({

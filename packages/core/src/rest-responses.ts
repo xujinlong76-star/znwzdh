@@ -2623,6 +2623,48 @@ export const AdminAiPricesResponse = z.looseObject({
   legacyUnitPriceRmb: z.number().nullable(),
 });
 
+/** POST /api/import/health-probe：导入体检批量探活（2026-11-30 commit 2）。
+ * 单条结果形状与前端 ImportBookmarkHealth 逐字同源（state / httpStatus /
+ * latencyMs / checkedAt / reason）；state 取值含 'unchecked'（私密跳过与
+ * 预算用尽都落这里，checkedAt 为 null）。慢是前端展示档（accessible +
+ * latencyMs > 3000ms），不在服务端单列，故 summary 里没有 slow。 */
+export const ImportHealthProbeResultPayload = z.looseObject({
+  id: z.string(),
+  url: z.string(),
+  state: z.enum([
+    "accessible",
+    "dead",
+    "suspect-bot",
+    "suspect-parked",
+    "suspect-soft404",
+    "suspect-thin",
+    "anomaly",
+    "unchecked",
+  ]),
+  httpStatus: z.number().nullable(),
+  latencyMs: z.number().nullable(),
+  checkedAt: z.number().nullable(),
+  reason: z.string(),
+});
+
+export const ImportHealthProbeResponse = z.looseObject({
+  ok: z.boolean(),
+  received: z.number(),
+  probed: z.number(),
+  privateSkipped: z.number(),
+  results: z.array(ImportHealthProbeResultPayload),
+  summary: z.looseObject({
+    received: z.number(),
+    probed: z.number(),
+    privateSkipped: z.number(),
+    accessible: z.number(),
+    dead: z.number(),
+    suspect: z.number(),
+    bot: z.number(),
+    unchecked: z.number(),
+  }),
+});
+
 export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "GET /api/health": { schema: HealthResponse, name: "HealthResponse" },
   "GET /api/search": { schema: SearchResponse, name: "SearchResponse" },
@@ -2892,6 +2934,7 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "POST /api/me/wanted": { schema: MeWantedSearchItemResponse, name: "MeWantedSearchItemResponse" },
   "DELETE /api/me/wanted/{id}": { schema: MeWantedSearchDeleteResponse, name: "MeWantedSearchDeleteResponse" },
   "POST /api/me/import": { schema: MeImportResponse, name: "MeImportResponse" },
+  "POST /api/import/health-probe": { schema: ImportHealthProbeResponse, name: "ImportHealthProbeResponse" },
   "DELETE /api/profile": { schema: ProfileResetResponse, name: "ProfileResetResponse" },
   "DELETE /api/profile/signals/{kind}": {
     schema: ProfileSignalClearResponse,

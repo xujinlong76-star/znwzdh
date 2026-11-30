@@ -438,20 +438,26 @@ export interface StagingItem {
 }
 
 /* ------------------------------------------------------------------ *
- * 5b. 管道内规范条目（commit 1）：ParsedUniversalItem → ImportBookmarkItem → StagingItem / VaultItem
+ * 5b. 管道内规范条目（commit 1）+ 体检结果（commit 2）               *
  *                                                                     *
  * ImportBookmarkItem 是导入管道内唯一的规范条目：解析层只产
  * ParsedUniversalItem（语法），入口处一次转换为 ImportBookmarkItem
  * （语义 + 体检 + 加密 + 来源），出口处再映射为 StagingItem（分流
  * 展示）/ VaultItem（加密信封落库）。去重键只有 fingerprintUrl 这一
  * 套（本文件 :51 的 SSOT），不造第三套去重键。commit 2（探针）填
- * health、commit 6（加密上锁）填 encryption，字段先行占位。        *
+ * health、commit 6（加密上锁）填 encryption，字段先行占位。
+ * 体检形状按侦察报告 §6.2（state / httpStatus / latencyMs / checkedAt /
+ * reason），与 commit 1（B 线）的 ImportBookmarkHealth 逐字同源——
+ * 组装后只留这一份定义，字段名不改。服务端端点
+ * POST /api/import/health-probe 回的也是这个形状，前端收到后按指纹
+ * 直接挂到条目上。
+ * ------------------------------------------------------------------ */
  * ------------------------------------------------------------------ */
 
 /** 探针状态：复用 site-health.ts 的 SiteHealthState 命名；未检时为 'unchecked' */
 export type ImportHealthState = SiteHealthStateName | 'unchecked'
 
-/** 每条的体检结果（commit 2 由服务端探针填入；commit 1 只给默认值） */
+/** 每条的体检结果（commit 2 由服务端探针填入；未体检时见 createUncheckedHealth） */
 export interface ImportBookmarkHealth {
   state: ImportHealthState
   httpStatus: number | null
@@ -460,6 +466,11 @@ export interface ImportBookmarkHealth {
   checkedAt: number | null
   /** 未检 / 异常时面向用户的原因；已检正常时为空串 */
   reason: string
+}
+
+/** 未体检的默认值：state 'unchecked'，其余探针字段全空（commit 2 版，带 reason 参数；commit 1 的无参版与之同默认值，已合一） */
+export function createUncheckedHealth(reason = '未体检'): ImportBookmarkHealth {
+  return { state: 'unchecked', httpStatus: null, latencyMs: null, checkedAt: null, reason }
 }
 
 export type ImportEncryptionStatus = 'plain' | 'pending-lock' | 'locked'
@@ -586,11 +597,6 @@ export function applyMode(items: StagingItem[], mode: ImportMode): StagingItem[]
 /* ------------------------------------------------------------------ *
  * 5c. 规范条目转换（commit 1）：入口一次转换，出口双映射              *
  * ------------------------------------------------------------------ */
-
-/** 未体检的默认值：state 'unchecked'，其余探针字段全空 */
-export function createUncheckedHealth(): ImportBookmarkHealth {
-  return { state: 'unchecked', httpStatus: null, latencyMs: null, checkedAt: null, reason: '未体检' }
-}
 
 /** 未上锁的默认值：明文个人收藏，不进加密信封 */
 export function createPlainEncryption(): ImportBookmarkEncryption {

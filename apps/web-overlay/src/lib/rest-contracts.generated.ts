@@ -3466,6 +3466,38 @@ export interface MeImportResponse {
 }
 
 /**
+ * POST /api/import/health-probe
+ */
+export interface ImportHealthProbeResponse {
+  ok: boolean;
+  received: number;
+  probed: number;
+  privateSkipped: number;
+  results: ({
+    id: string;
+    url: string;
+    state: "accessible" | "dead" | "suspect-bot" | "suspect-parked" | "suspect-soft404" | "suspect-thin" | "anomaly" | "unchecked";
+    httpStatus: number | null;
+    latencyMs: number | null;
+    checkedAt: number | null;
+    reason: string;
+    [key: string]: unknown;
+  })[];
+  summary: {
+    received: number;
+    probed: number;
+    privateSkipped: number;
+    accessible: number;
+    dead: number;
+    suspect: number;
+    bot: number;
+    unchecked: number;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+/**
  * DELETE /api/profile
  */
 export interface ProfileResetResponse {
@@ -3742,6 +3774,7 @@ export interface RestContractRoutes {
   "POST /api/events": OkResponse;
   "POST /api/favorites": FavoriteCreateResponse;
   "POST /api/favorites/folders": FavoriteFolderPayload;
+  "POST /api/import/health-probe": ImportHealthProbeResponse;
   "POST /api/jobs": JobEnqueuedResponse;
   "POST /api/jobs/prune": JobPruneResponse;
   "POST /api/jobs/{id}/cancel": JobCancelResponse;

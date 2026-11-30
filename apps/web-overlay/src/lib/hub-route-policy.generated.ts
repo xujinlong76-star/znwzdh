@@ -156,6 +156,7 @@ export const HUB_ROUTES: readonly HubRouteEntry[] = [
   { method: "GET", path: "/api/graph/path", scope: "public" },
   { method: "GET", path: "/api/health", scope: "public" },
   { method: "GET", path: "/api/hotlist", scope: "public" },
+  { method: "POST", path: "/api/import/health-probe", scope: "public" },
   { method: "GET", path: "/api/intent/action", scope: "public" },
   { method: "GET", path: "/api/jobs", scope: "read" },
   { method: "POST", path: "/api/jobs", scope: "write" },

@@ -510,10 +510,15 @@ test.describe('display-mode: migration (V2 hydration)', () => {
       cookies: [{ name: VIEW_MODE_COOKIE, value: 'list' }],
     })
     // 网格属性（V2）与渲染卡片（旧风格，两层读同一批旧源）须一致。
+    // 窄视口例外：V2 网格仍是 list，但卡片走有意的移动端降级
+    // （resolveEffectiveViewMode：<640px 时 list → standard，不改保存的偏好；
+    // 见 card-display-modes.ts 与窄容器用例注释），故 data-card-mode
+    // 与卡片 variant 在窄视口为 standard，宽视口为 list。
     await expectGrid(page, { layout: 'list', surface: 'minimal', density: 'compact' })
-    await expect(page.locator('#main-content')).toHaveAttribute('data-card-mode', 'list')
+    const expectedMode = (page.viewportSize()?.width ?? 1440) < 640 ? 'standard' : 'list'
+    await expect(page.locator('#main-content')).toHaveAttribute('data-card-mode', expectedMode)
     await expect(
-      page.locator('[data-navhub-site-id][data-card-variant="list"]').first(),
+      page.locator(`[data-navhub-site-id][data-card-variant="${expectedMode}"]`).first(),
     ).toBeVisible()
     // 字段偏好从 mask 迁入 V2：简介关 → 首网格无简介节点；标签仍在。
     expect(await fieldCount(page, '.nav-site-desc')).toBe(0)
@@ -540,8 +545,11 @@ test.describe('display-mode: migration (V2 hydration)', () => {
     })
     // Cookie 是 SSR 权威：V2 迁移与旧风格水合（hydrateHomeDiy 的
     // authoritativeMode）都以 Cookie 为准，两层一致为 list。
+    // 窄视口例外同上：V2 网格仍是 list，卡片 data-card-mode 按
+    // resolveEffectiveViewMode 降级为 standard（偏好本身仍是 list）。
     await expectGrid(page, { layout: 'list', surface: 'minimal', density: 'standard' })
-    await expect(page.locator('#main-content')).toHaveAttribute('data-card-mode', 'list')
+    const expectedMode = (page.viewportSize()?.width ?? 1440) < 640 ? 'standard' : 'list'
+    await expect(page.locator('#main-content')).toHaveAttribute('data-card-mode', expectedMode)
   })
 
   test('真实路径：legacy 密度键 navhub_content_density=spacious → relaxed', async ({
@@ -639,6 +647,16 @@ test.describe('display-mode: field retreat (launchpad / directory)', () => {
     expect(converged, '种子导航在收敛窗口内未生效').toBe(true)
     await waitForHomeReady(page)
     await expectGrid(page, { layout: 'card', surface: 'minimal', density: 'standard' })
+    // 基线计数须在列数观察者写回后取：首绘时 gridCols 仍为 0，
+    // previewLimit 回落到 cardsPerGroup（全 6 项）；观察者写回后才按
+    // 列数×行数折叠（窄视口 1 列 × 2 行 = 2 项）。若抢在写回前取
+    // descBefore/tagsBefore（6），切回后读到的却是折叠态（2），
+    // round-trip 断言会误报为“偏好丢失”。等 data-grid-cols 写回再测，
+    // 基线与切回后同为折叠态，断言只验“偏好无损”本身（探针实测：
+    // 写回前 6 项 / 写回后 2 项，见 verify-logs/display-layered-1130/probe-narrow.json）。
+    await expect
+      .poll(async () => firstGrid(page).getAttribute('data-grid-cols'), { timeout: 30_000 })
+      .not.toBeNull()
   })
 
   test('切 launchpad 后简介与标签为 0、开关置灰；切回 card 后恢复（偏好无损）', async ({
@@ -772,9 +790,14 @@ test.describe('display-mode: narrow container + columns', () => {
     if (width >= 1024) {
       expect(launchpadCols.reported).toBeGreaterThan(cardCols.reported)
     } else {
-      // 390px：card 1 列（grid-cols-1 基线），launchpad 3 列（grid-cols-3 基线）。
+      // 390px：card 1 列（grid-cols-1 基线）；launchpad 2 列，不是 3 列：
+      // launchpad 的窄模板是 icon-wall narrowGridClass
+      // 'grid grid-cols-2 gap-2.5 @sm:grid-cols-3'，@sm 指容器 ≥640px，
+      // 390px 视口下主区容器仅 390px 宽，@sm 不生效，基线 grid-cols-2 生效
+      // （探针实测：gridW 340px、模板 '165px 165px'、data-grid-cols=2）。
+      // launchpad（2）仍多于 card（1），“多于 card”的意图不变。
       expect(cardCols.reported).toBe(1)
-      expect(launchpadCols.reported).toBe(3)
+      expect(launchpadCols.reported).toBe(2)
     }
 
     await openPanel(page)

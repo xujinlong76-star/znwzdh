@@ -288,6 +288,14 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     const card0 = firstBlock.getByTestId('site-card').nth(0);
     const card2 = firstBlock.getByTestId('site-card').nth(2);
 
+    // 拖前先把目标卡滚入视口：探针 probe-11trace-r1 实测 card2 盒 y=883..1008，
+    // 落点 (296,946) 在 844 高视口外，拖中页面自动滚动幅度决定成败
+    // （scrollY 32/37px → 拖拽无操作、77px → 成功），3 次取样 2 败。
+    // 与 2-files R4 的 1.1-mobile 同根因同修法（该线修后连过 4 轮）。
+    // 断言不动；smoothDragTo 随后重读 fresh 盒坐标。
+    await card2.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+
     await smoothDragTo(page, card0, card2, {
       targetPosition: { xRatio: 0.8, yRatio: 0.5 },
     });

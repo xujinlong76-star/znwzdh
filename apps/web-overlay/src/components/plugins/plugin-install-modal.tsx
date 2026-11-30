@@ -12,12 +12,9 @@ import {
 } from '@/lib/navhub-api'
 import {
   Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
+import { AccessibleDialogContent } from '@/components/ui/accessible-dialog'
 import { Badge } from '@/components/ui/badge'
 import { pluginKindLabel } from '@/lib/plugins/plugin-manifest'
 import { resolveInstallAction } from '@/lib/plugins/install-state'
@@ -441,27 +438,29 @@ export function PluginInstallModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md p-4 sm:p-6">
-        <DialogHeader>
+      <AccessibleDialogContent
+        className="max-w-md p-4 sm:p-6"
+        eyebrow={
           <div className="flex items-center gap-2">
             <Badge variant="outline" className="text-xs">
               {pluginKindLabel(plugin.kind)}
             </Badge>
             <span className="text-xs font-mono text-muted-foreground">v{plugin.version}</span>
           </div>
-          <DialogTitle className="text-lg font-semibold pt-1">
-            {mode === 'uninstall'
-              ? `确认卸载「${plugin.name}」`
-              : `确认${isUpdate ? '更新' : '安装'}「${plugin.name}」`}
-          </DialogTitle>
-          <DialogDescription className="text-xs leading-relaxed text-muted-foreground">
-            {mode === 'uninstall'
-              ? '卸载后您可以随时在插件市场重新安装。'
-              : isUpdate
-                ? '将增量导入新版本内容（等价 URL 去重，不覆盖或删除您已有的数据）：'
-                : '请确认以下将要引入的数据变更与生效范围：'}
-          </DialogDescription>
-        </DialogHeader>
+        }
+        title={
+          mode === 'uninstall'
+            ? `确认卸载「${plugin.name}」`
+            : `确认${isUpdate ? '更新' : '安装'}「${plugin.name}」`
+        }
+        description={
+          mode === 'uninstall'
+            ? '卸载后您可以随时在插件市场重新安装。'
+            : isUpdate
+              ? '将增量导入新版本内容（等价 URL 去重，不覆盖或删除您已有的数据）：'
+              : '请确认以下将要引入的数据变更与生效范围：'
+        }
+      >
 
         {/* 详情影响说明 */}
         <div className="py-3 space-y-3">
@@ -825,7 +824,7 @@ export function PluginInstallModal({
           </button>
           </div>
         </DialogFooter>
-      </DialogContent>
+      </AccessibleDialogContent>
     </Dialog>
   )
 }

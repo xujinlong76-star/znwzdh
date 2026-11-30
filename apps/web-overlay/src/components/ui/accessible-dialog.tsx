@@ -65,6 +65,8 @@ export interface AccessibleDialogContentProps
   description?: React.ReactNode
   /** 标题上方的眉题（如种类徽章 + 版本号），渲染在标题之前。 */
   eyebrow?: React.ReactNode
+  /** 标题栏（DialogHeader）的额外类名，如底部分隔线；缺省用标准样式。 */
+  headerClassName?: string
   /**
    * 打开时的初始焦点：'first'（缺省，内容里首个可聚焦元素，找不到则回落
    * Radix 默认聚焦内容本身）；'content'（聚焦内容容器）；'close'（聚焦
@@ -91,6 +93,7 @@ const AccessibleDialogContent = React.forwardRef<
       title,
       description,
       eyebrow,
+      headerClassName,
       initialFocus = 'first',
       initialFocusSelector,
       returnFocusTo,
@@ -185,7 +188,7 @@ const AccessibleDialogContent = React.forwardRef<
           onCloseAutoFocus={handleCloseAutoFocus}
           {...props}
         >
-          <DialogHeader>
+          <DialogHeader className={headerClassName}>
             {eyebrow}
             <DialogTitle>{title}</DialogTitle>
             {description ? (

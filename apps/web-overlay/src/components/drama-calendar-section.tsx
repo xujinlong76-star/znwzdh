@@ -206,9 +206,8 @@ function CalendarBody({ data }: { data: DramaCalendarResponse }) {
               <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {data.recentlyDropped.map((item, idx) => (
                   <li
-                    // 同一剧名掉榜→重回榜→再掉榜时 dropped 里会累积多条同名记录
-                    // （buildCalendarSnapshot 不对 dropped 去重），裸剧名作 key
-                    // 必然撞车（实测「早安，林思忆」）；下标后缀保证唯一。
+                    // 同名剧在快照里理论上已去重（buildCalendarSnapshot 按归一化
+                    // 剧名只留最新一条），但仍保留下标后缀防撞车。
                     key={`${item.title}-${idx}`}
                     className="rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 p-3 shadow-sm"
                   >
@@ -221,6 +220,36 @@ function CalendarBody({ data }: { data: DramaCalendarResponse }) {
                 ))}
               </ul>
             </div>
+          )}
+
+          {data.scheduleConflicts.length > 0 && (
+            <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
+              档期冲突已按待播档期仲裁（不记为刚开播）：
+              {data.scheduleConflicts.map((c) => (
+                <span key={c.title} className="block">
+                  《{c.title}》{c.resolution}
+                </span>
+              ))}
+            </p>
+          )}
+
+          {data.delayed.length > 0 && (
+            <details className="mt-6">
+              <summary className="cursor-pointer text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                延期未播（{data.delayed.length} 部）：预计月份已过，未确认开播
+              </summary>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-zinc-600 dark:text-zinc-400">
+                {data.delayed.map((item, idx) => (
+                  <li key={`${item.title}-${idx}`}>
+                    《{item.title}》原定 {item.expectedMonth} 上线
+                    {item.lastLabel ? `（上次在榜：${item.lastLabel}）` : ""}
+                    <span className="ml-2 inline-flex align-middle">
+                      <ReserveButton title={item.title} premiereDate={null} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
 
           {data.expired.length > 0 && (

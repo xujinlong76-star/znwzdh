@@ -31,8 +31,10 @@ vi.mock("@/hooks/useWatchlist", () => ({
     entries: watchlistState.entries,
     storageBlocked: watchlistState.storageBlocked,
     isWatching: () => false,
+    findByTitle: () => undefined,
     findByPlatformAndTitle: () => undefined,
     add: () => null,
+    addReserved: () => null,
     setEpisode: () => false,
     update: () => false,
     dismissToday: () => false,
@@ -101,6 +103,21 @@ function rankingData(status: "ok" | "stale"): DramaRankingsResponse {
             genre: null,
             actors: [],
           },
+          {
+            rank: 3,
+            title: "好雨知时节",
+            key: "好雨知时节",
+            detailUrl: "https://www.soduanju.com/duanju/haoyuzhishijie.html",
+            metric: 8485,
+            metricLabel: "最高热度",
+            rating: null,
+            favorites: null,
+            shares: null,
+            likes: null,
+            totalEpisodes: null,
+            genre: null,
+            actors: [],
+          },
         ],
       },
       {
@@ -153,6 +170,27 @@ describe("DramaRankingsSection", () => {
     expect(html.match(/评分 [\d.]+/g)?.length).toBe(1);
   });
 
+  it("榜单每行都有追剧按钮（预约态：平台待确认）", () => {
+    rankingsState.kind = "ready";
+    rankingsState.data = rankingData("ok");
+    watchlistState.entries = [];
+    const html = render();
+    // 预约态按钮的 title 证明走了 addReserved 口径，不是平台态。
+    expect(html).toContain("追剧");
+    expect(html).toContain("先按剧名预约追剧，平台待确认");
+  });
+
+  it("最高热度行贴历史峰值徽章、数字原样保留，榜单加口径说明", () => {
+    rankingsState.kind = "ready";
+    rankingsState.data = rankingData("ok");
+    watchlistState.entries = [];
+    const html = render();
+    expect(html).toContain("好雨知时节");
+    expect(html).toContain("8485万最高热度");
+    expect(html).toContain("历史峰值·待复核");
+    expect(html).toContain("本榜按榜单公布的数值重排");
+  });
+
   it("在追的剧贴“在追”角标", () => {
     rankingsState.kind = "ready";
     rankingsState.data = rankingData("ok");
@@ -174,6 +212,8 @@ describe("DramaRankingsSection", () => {
     ];
     const html = render();
     expect(html).toContain("在追");
+    // 已在追的行追剧按钮置灰，不再重复加。
+    expect(html).toContain("已在追剧清单里");
   });
 
   it("stale 时如实写展示上一日快照", () => {

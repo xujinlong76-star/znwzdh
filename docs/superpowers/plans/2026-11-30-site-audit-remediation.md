@@ -93,4 +93,4 @@
 - [x] 不改变预算；安全拆分后首页余量仍不足 10%，原始差额与限制写入 `docs/reports/site-audit-2026-11-30.md`，该性能目标保留未完成。
 - [x] 浏览器发现既有首次聚焦时 Tooltip 挂载重建链接的问题：独立回归 RED 后固定组件层级，GREEN 保留原节点、焦点和 Space 速览；MobileNav 水合修复后四档矩阵连同收藏/焦点最终 11 passed。
 - [x] 最终构建发现全局导航带入完整模式注册表；先以独立打包测试 RED，再抽离轻量模式 ID 事实源，定向 48 passed；重新构建消除 `/pack` 超预算，不提高预算。
-- [ ] 复核工作树只包含本批文件，运行最终检查，逐文件 stage、commit、TLS1.2 push。
+- [x] 复核工作树只包含本批 55 个文件，最终全量 1249 files /15653 passed（PG 跳过不计覆盖），逐文件 stage、正常钩子 commit；实现 `54490523` 已以 TLS 配置 push 到 `github/feat/site-audit-1130`，ls-remote 核对远端与本地 SHA 一致；不合并、不部署。

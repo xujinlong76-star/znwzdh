@@ -277,6 +277,42 @@ viewport         首卡 top       占比     完整卡    列数     孤儿组  
 
 当前环境没有可用子代理/独立审查工具，不能把自审写成测试工程师或独立 reviewer 结论。仅推独立功能分支，不自动合并主分支，不部署线上。
 
+### 提交与共享仓库核对
+
+使用 `tmp/stage-site-audit.ps1` 的固定文件清单逐项暂存：55 个文件；脚本验证目录、分支、空索引、文件存在及清单与暂存集完全一致，未使用 `git add -A`。没有纳入生成的 `apps/web`、临时文件、数据库、构建或浏览器产物。执行命令：
+
+```powershell
+& ([scriptblock]::Create((Get-Content -Raw -Encoding utf8 tmp/stage-site-audit.ps1)))
+git commit -F tmp/site-audit-commit-message.txt
+```
+
+均 exit 0。实现提交为 `544905236149ff07b5e140e2fa2b93dc0212ed0a`；原始统计 `55 files changed, 37049 insertions(+), 152 deletions(-)`，其中质量清单为脚本生成的 35667 行，不能把它算成手写业务代码。正常运行全部提交钩子，没有跳过验证；暂存 overlay 路径漂移/缺失/孤儿均为 0，语法检查 `45 个文件，0 错误`，依赖完整性 `894 个包全部入口可解析`。
+
+提交后 `git status --short --untracked-files=all` 无输出，工作树干净；复跑原预算门禁：
+
+```powershell
+$env:NEXT_DIST_DIR='.next-audit-ready'
+node scripts/check-bundle-budget.mjs
+```
+
+exit 0，原始结论 `[bundle] 全部路由在预算内`。此检查复用前述最终构建，不声称提交后重新构建；业务源码与构建时一致。
+
+```powershell
+git -c http.version=TLSv1.2 -c http.sslVersion=tlsv1.2 push -u github feat/site-audit-1130
+git -c http.version=TLSv1.2 -c http.sslVersion=tlsv1.2 ls-remote github refs/heads/feat/site-audit-1130
+```
+
+均 exit 0。首次推送输出 `[new branch] feat/site-audit-1130 -> feat/site-audit-1130`，远端核对原始输出：
+
+```text
+544905236149ff07b5e140e2fa2b93dc0212ed0a refs/heads/feat/site-audit-1130
+remote HEAD equals local HEAD: 544905236149ff07b5e140e2fa2b93dc0212ed0a
+```
+
+保留用户指定的 `http.version=TLSv1.2` 会产生 `unknown value given to http.version: 'TLSv1.2'` 警告，因为该配置控制 HTTP 而不是 TLS 版本；同一命令额外使用正确的 `http.sslVersion=tlsv1.2`，未更改全局 Git 配置。推送钩子没有跳过：路由权限 `1 file /16 passed`，客户端闭包 Node 内建引用 0，已提交契约/core/测试镜像同源；无障碍 token 检查 `1166 个改动文件，0 处新引入违例（119706ms）`，公共资源体积超限 0，最终 `[pre-push-gates] 通过`。
+
+实现分支已共享，但未创建 PR、未合并、未部署；当前没有 `gh` 工具，也没有独立 reviewer 或远端 CI 完成证据。GitHub 返回的 PR 创建入口为 `https://github.com/xujinlong76-star/znwzdh/pull/new/feat/site-audit-1130`，它不是已存在的 PR。此后仅补充本节与计划勾选记录的文档提交；实现 SHA 用于定位上述验证源码，不做文档提交 SHA 的递归自引用。
+
 合并/上线前仍需独立审查者与 store 方言、门禁领域负责人核对；本地通过不能替代远端 `ci-passed`。本批跨域中首访事件的 API、存储迁移、前端调用是同一契约闭环，必须一起评审；未改 package/lockfile/全局 Vitest 配置。PR 建议按契约、UI/性能、巡检/门禁分组审读，生成的质量明细不作为手写 diff 计数。
 
 后续执行顺序与边界：

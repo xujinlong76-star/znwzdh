@@ -2,7 +2,6 @@
 
 import dynamic from "next/dynamic";
 import type { DramaSite } from "@/lib/drama-sites";
-import type { DramaFeatured } from "@/lib/drama-featured";
 
 /**
  * /drama 也走“客户端岛”：DramaContent 含互动（关注按钮、弹窗菜单），
@@ -32,10 +31,8 @@ const DramaContent = dynamic(
 
 export function DramaContentLazy({
   sites,
-  dramas,
 }: {
   sites: DramaSite[];
-  dramas: DramaFeatured[];
 }) {
-  return <DramaContent sites={sites} dramas={dramas} />;
+  return <DramaContent sites={sites} />;
 }

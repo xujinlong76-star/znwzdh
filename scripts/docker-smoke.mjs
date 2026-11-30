@@ -150,6 +150,8 @@ try {
     // migrate 只调 loadConfig()，不跑 assertSecurityConstraints；给最小集即可，
     // 不把开放模式声明与邮件 opt-in 带进这个一次性迁移容器。
     "-e", `NAVHUB_SESSION_SECRET=${SMOKE_SESSION_SECRET}`,
+    // 生产配置断言要求独立管理凭据；迁移容器也会加载生产配置，因此沿用一次性冒烟 token。
+    "-e", "NAVHUB_ADMIN_TOKEN=ci-docker-smoke-admin-token-0123456789abcdef",
     "-e", `NAVHUB_SQLITE_PATH=${migrationPath}`,
     apiImage,
     "node", "apps/api/src/migrate.ts",

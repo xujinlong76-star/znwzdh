@@ -319,7 +319,7 @@ export function DisplayPanelContent({
               return (
                 <div key={field.key} className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <div className={cn('text-xs font-medium', disabled ? 'text-muted-foreground/60' : 'text-foreground')}>
+                    <div className={cn('text-xs font-medium', disabled ? 'text-muted-foreground' : 'text-foreground')}>
                       {field.name}
                     </div>
                     <div className="truncate text-[10px] text-muted-foreground">

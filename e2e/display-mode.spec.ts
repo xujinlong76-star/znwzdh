@@ -115,12 +115,32 @@ async function readNavigationJson(
   }
 }
 
-/** PUT 中枢 /api/storage（写路径口径见 videos-smoke.spec.ts:73）。 */
-async function putNavigationJson(req: APIRequestContext, content: unknown): Promise<void> {
+/** PUT 中枢 /api/storage（写路径口径见 videos-smoke.spec.ts:73）。
+ * opts.confirmShrink：种子是 60 条对基线 392 条的整包替换，库里已有
+ * 基线数据时缩水守卫（navigation_shrink_requires_confirmation）会
+ * 409；种子写入带确认旗标 + 真实条数重试是守卫自身的重试协议
+ * （navsphere.ts:149-161），只用于隔离的 E2E 库。 */
+async function putNavigationJson(
+  req: APIRequestContext,
+  content: unknown,
+  opts?: { confirmShrink?: boolean; expectedCount?: number },
+): Promise<void> {
   const res = await req.put(`${apiBase()}/api/storage`, {
-    data: { path: NAVIGATION_PATH, content: JSON.stringify(content) },
+    data: {
+      path: NAVIGATION_PATH,
+      content: JSON.stringify(content),
+      ...(opts?.confirmShrink
+        ? { confirmLargeDeletion: true, expectedCount: opts.expectedCount }
+        : {}),
+    },
   })
   expect(res.status(), `导航数据写入失败: ${await res.text()}`).toBe(200)
+}
+
+function countSeedSites(seed: Record<string, unknown>): number {
+  const items = seed.navigationItems as Array<{ items?: unknown[] }> | undefined
+  if (!Array.isArray(items)) return 0
+  return items.reduce((n, c) => n + (Array.isArray(c.items) ? c.items.length : 0), 0)
 }
 
 /**
@@ -219,14 +239,31 @@ async function selectDensity(page: Page, label: '紧凑' | '标准' | '宽松') 
  */
 async function openWithStorage(
   page: Page,
-  seed: { localStorage?: Record<string, string>; cookies?: Array<{ name: string; value: string }> },
+  seed: {
+    localStorage?: Record<string, string>
+    cookies?: Array<{ name: string; value: string }>
+    /**
+     * 先删的键。真实路径（旧键汇聚迁移）必须带上 DISPLAY_V2_KEY：
+     * 裸 goto 一次就会让水合走路径 B 持久化一份默认 V2（card × minimal /
+     * standard，persist=true），之后再种旧键只会走路径 A（已有 V2 就采
+     * 用、不读旧键），旧键汇聚永远测不到——2026-11-30 电脑实测：
+     * 不清 V2 时网格恒为 card/standard（`<html>` 密度却是 dense，偏好
+     * 本身读到了）；清掉后水合走路径 B，网格正确出 list/minimal/compact。
+     * V2 注入用例不用清（它们直接覆盖 V2 键本身）。
+     */
+    clearKeys?: string[]
+  },
 ) {
-  if (seed.localStorage) {
-    await page.addInitScript((entries: Record<string, string>) => {
-      for (const [key, value] of Object.entries(entries)) {
-        window.localStorage.setItem(key, value)
-      }
-    }, seed.localStorage)
+  if (seed.clearKeys?.length || seed.localStorage) {
+    await page.addInitScript(
+      (args: { clearKeys: string[]; entries: Record<string, string> }) => {
+        for (const key of args.clearKeys) window.localStorage.removeItem(key)
+        for (const [key, value] of Object.entries(args.entries)) {
+          window.localStorage.setItem(key, value)
+        }
+      },
+      { clearKeys: seed.clearKeys ?? [], entries: seed.localStorage ?? {} },
+    )
   }
   if (seed.cookies) {
     // 主机取 baseURL（配置里 PLAYWRIGHT_BASE_URL 优先于 TEST_BASE_URL）。
@@ -308,7 +345,11 @@ let originalNavigation: { present: boolean; content: unknown } | null = null
 test.beforeAll(async ({ request }) => {
   test.setTimeout(240_000)
   originalNavigation = await readNavigationJson(request)
-  await putNavigationJson(request, buildSeedNavigation())
+  const seed = buildSeedNavigation()
+  await putNavigationJson(request, seed, {
+    confirmShrink: true,
+    expectedCount: countSeedSites(seed),
+  })
   // 本文件内第一个 page 由各用例自建；这里用 request 侧的轮询哨兵页收敛。
   // （收敛断言本身在首个用例的 waitForHomeReady 之后再做一次：若种子未
   // 可见，用例会因 SEED_MARKER 不可见而失败，而不是静默测基线数据。）
@@ -397,6 +438,8 @@ test.describe('display-mode: migration (V2 hydration)', () => {
     page,
   }) => {
     await openWithStorage(page, {
+      // 先清 V2：否则 beforeEach 的裸 goto 已落盘默认 V2，旧键被路径 A 忽略。
+      clearKeys: [DISPLAY_V2_KEY],
       localStorage: {
         // DIY v3：validator 要求 viewMode 或 version 元数据，缺一不可。
         [DIY_V3_KEY]: JSON.stringify({
@@ -435,6 +478,8 @@ test.describe('display-mode: migration (V2 hydration)', () => {
 
   test('真实路径：Cookie 优先于 DIY v3（Cookie list vs DIY standard）', async ({ page }) => {
     await openWithStorage(page, {
+      // 先清 V2：否则 beforeEach 的裸 goto 已落盘默认 V2，旧键被路径 A 忽略。
+      clearKeys: [DISPLAY_V2_KEY],
       localStorage: {
         [DIY_V3_KEY]: JSON.stringify({
           version: 3,
@@ -457,6 +502,8 @@ test.describe('display-mode: migration (V2 hydration)', () => {
     // 只种 legacy 键（不种 navhub_user_settings）：readUserPreferences 在
     // 从未保存过偏好（updatedAt===0）时把旧键当作初值读入。
     await openWithStorage(page, {
+      // 先清 V2：否则 beforeEach 的裸 goto 已落盘默认 V2，旧键被路径 A 忽略。
+      clearKeys: [DISPLAY_V2_KEY],
       localStorage: {
         [DIY_V3_KEY]: JSON.stringify({
           version: 3,

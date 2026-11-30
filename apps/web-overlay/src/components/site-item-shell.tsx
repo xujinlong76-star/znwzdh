@@ -23,6 +23,7 @@ import {
   useCardFeatureMask,
   type CardElementsMask,
 } from '@/lib/modular/feature-mask-store'
+import { siteHealthState, type SiteHealthState } from '@/lib/site-health'
 import { toast } from '@/components/ui/use-toast'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Button } from '@/registry/new-york/ui/button'
@@ -100,6 +101,12 @@ export interface SiteItemController {
   keyboardDragActive: boolean
   effectiveCardElements: CardElementsMask
   tooltipsHidden: boolean
+  /**
+   * 展示视图分层（Phase 2）：巡检健康分级（null = 未巡检）。
+   * 供变体渲染健康圆点（launchpad/directory 的 dot、list 窄容器的 dot）；
+   * 内联三形态仍用 navigation-card.tsx 本地算的 healthState 画徽标。
+   */
+  healthState: SiteHealthState | null
   handleLinkClick: (e: React.MouseEvent) => void
   handleDetailClick: (e: React.MouseEvent) => void
   handleTagClick: (e: React.MouseEvent) => void
@@ -167,6 +174,7 @@ export function useSiteItemController({
 
   const hostname = extractDisplayHostname(item.href)
   const thumbnail = resolveSiteThumbnail(item)
+  const healthState = siteHealthState(item.health)
   const topAlternative = item.relations?.find((r) => r.relationType === 'alternative')
   const hasSiteDetail = !item.id.startsWith('custom_site_')
   const siteDetailHref = `/site/${encodeURIComponent(item.id)}`
@@ -576,6 +584,7 @@ export function useSiteItemController({
     keyboardDragActive,
     effectiveCardElements,
     tooltipsHidden,
+    healthState,
     handleLinkClick,
     handleDetailClick,
     handleTagClick,

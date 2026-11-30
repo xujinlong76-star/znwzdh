@@ -80,9 +80,11 @@ const TITLE_INNER_LINK =
   'block text-sm font-semibold tracking-tight text-foreground truncate pr-8 pointer-events-auto transition-colors hover:text-primary hover:underline underline-offset-4'
 
 const DESC: Record<SiteCardVariant, string> = {
-  grid: 'text-xs text-muted-foreground line-clamp-2 leading-relaxed mt-1',
-  row: 'block text-xs text-muted-foreground truncate',
-  compact: 'block text-xs text-muted-foreground truncate',
+  // nav-site-desc：展示分层字段钩子（E2E 按它数简介；display-mode.css 按
+  // 网格 data-layout 覆盖 clamp：card 2 行、editorial 3 行）。
+  grid: 'nav-site-desc text-xs text-muted-foreground line-clamp-2 leading-relaxed mt-1',
+  row: 'nav-site-desc block text-xs text-muted-foreground truncate',
+  compact: 'nav-site-desc block text-xs text-muted-foreground truncate',
 }
 
 const LINK: Record<SiteCardVariant, string> = {
@@ -104,6 +106,7 @@ export function SiteCard({
   onTitleClick,
   title,
   description,
+  descriptionClassName,
   icon,
   meta,
   actions,
@@ -131,6 +134,12 @@ export function SiteCard({
   onTitleClick?: (e: MouseEvent<HTMLAnchorElement>) => void
   title: string
   description?: string | null
+  /**
+   * 描述行数覆盖（展示分层 Phase 2）：默认沿用 DESC（grid 2 行）；editorial
+   * 骨架（rich）传 'line-clamp-3'，cn（tailwind-merge）会以它为准覆盖
+   * line-clamp-2。card 骨架不传，保持 2 行。
+   */
+  descriptionClassName?: string
   icon?: ReactNode
   /** 元数据行：热度 / 标签 / 健康徽标 / 计数…（样式由调用方节点自带） */
   meta?: ReactNode
@@ -248,7 +257,7 @@ export function SiteCard({
         {iconNode}
         <div className="min-w-0 flex-1">
           {titleRow}
-          {description ? <div className={DESC.grid}>{description}</div> : null}
+          {description ? <div className={cn(DESC.grid, descriptionClassName)}>{description}</div> : null}
           {meta ? (
             <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground font-mono flex-wrap">
               {meta}
@@ -348,6 +357,10 @@ export function SiteCard({
           ) : (
             <span className={cn(TITLE.compact, titleClassName)}>{title}</span>
           )}
+          {/* 简介（2026-11-30 追加，William 定性：渲染层给 compact 补简介，
+              与 resolver 的 list descLines 1 对齐）：单行内联、truncate
+              截断；无 description 时不渲染节点（下方无描述单测钉住）。 */}
+          {description ? <span className={cn(DESC.compact, 'min-w-0 flex-1')}>{description}</span> : null}
           {/* 标题右侧附属槽（置顶 Pin / 星数 / 健康徽标）：容器不吞点击，内容自理 */}
           {titleExtra ? <div className="flex shrink-0 items-center gap-1.5">{titleExtra}</div> : null}
         </div>
@@ -371,6 +384,7 @@ export function SiteCard({
           <span className={cn(TITLE.compact, titleClassName)}>{title}</span>
         </span>
       )}
+      {description ? <span className={cn(DESC.compact, 'min-w-0 flex-1')}>{description}</span> : null}
       {meta ? <span className="shrink-0 text-xs text-muted-foreground">{meta}</span> : null}
       {actions ? <div className={ACTIONS.compact}>{actions}</div> : null}
     </div>

@@ -40,6 +40,10 @@ export interface CardElementsMask {
   showTags: boolean // 是否显示 #标签
   showQuickLookBadge: boolean // 是否显示 Space 速览角标
   showPinnedBadge: boolean // 是否显示 📌 已置顶 / 自适应热度角标
+  // 展示视图分层（Phase 2 新增）：是否显示健康状态。旧版掩码没有这一维，
+  // resolver 的 healthMode（badge/dot/none）是派生渲染态，偏好本身落在这里，
+  // 与 showDescription/showTags 同口径（默认 true，脏值回退 true）。
+  showHealth: boolean // 是否显示站点健康徽标 / 健康圆点
 }
 
 export interface FeatureMaskState {
@@ -152,6 +156,14 @@ export const L3_MICRO_CATALOG: readonly (FeatureCatalogDefinition & {
     parentTitle: 'L3 卡片内部微结构',
   },
   {
+    id: 'micro:showHealth',
+    elementKey: 'showHealth',
+    level: 'L3_MICRO',
+    title: '站点健康状态',
+    description: '显示站点巡检健康徽标（卡片/清单/社论）或健康圆点（启动台/目录）；关闭后不渲染任何健康信息',
+    parentTitle: 'L3 卡片内部微结构',
+  },
+  {
     id: 'micro:showQuickLookBadge',
     elementKey: 'showQuickLookBadge',
     level: 'L3_MICRO',
@@ -212,6 +224,7 @@ export const DEFAULT_CARD_ELEMENTS: CardElementsMask = {
   showTags: true,
   showQuickLookBadge: true,
   showPinnedBadge: true,
+  showHealth: true,
 }
 
 export const DEFAULT_FEATURE_MASK_STATE: FeatureMaskState = {
@@ -329,6 +342,8 @@ function sanitizeLoadedState(raw: unknown): FeatureMaskState {
     showTags: typeof ce.showTags === 'boolean' ? ce.showTags : true,
     showQuickLookBadge: typeof ce.showQuickLookBadge === 'boolean' ? ce.showQuickLookBadge : true,
     showPinnedBadge: typeof ce.showPinnedBadge === 'boolean' ? ce.showPinnedBadge : true,
+    // 旧版掩码没有 showHealth：缺省/脏值一律回退 true（与 V2 字段口径一致）。
+    showHealth: typeof ce.showHealth === 'boolean' ? ce.showHealth : true,
   }
 
   const trashBin: TrashItem[] = Array.isArray(obj.trashBin)

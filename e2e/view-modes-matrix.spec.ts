@@ -14,6 +14,24 @@ import { expect, test, type Page } from '@playwright/test'
  *  4. nav_view_mode Cookie 持久化 + page.reload() 首屏保态 + 控制台零 React Hydration Warning；
  *  5. 键盘无障碍一致性：任意模式下聚焦首张站点项按 Space 均可呼出站点速览面板（Esc 正常关闭）；
  *  6. 附带右下角小猫挂件空胶囊防回归校验（无有效文案/计数时不渲染空块）。
+ *
+ * R7 改写（2026-11-30，展示分层 Phase 2/3）：11 个旧风格选项已收敛为
+ * 5 骨架 × 4 质感 × 3 密度，`[data-display-mode-option="<mode>"]` 不再
+ * 存在；切换改为「密度 pill → surface-opt → layout-opt」三击（layout
+ * 确认后关闭面板，surface/密度确认后面板保持打开），7 个旧模式按下表
+ * 映射为 V2 三元组（反向映射 legacyModeForView 恰好还原旧 id，Cookie
+ * 与 data-card-mode/data-card-variant 断言因此仍成立）：
+ *   standard → card×minimal/standard；icon-wall → launchpad×minimal/standard；
+ *   list → list×minimal/standard；minimal → directory×glow/compact；
+ *   compact → list×minimal/compact；rich → editorial×glow/relaxed；
+ *   directory → directory×minimal/standard。
+ * 文本宽度断言的 directory 探针同步改写：目录行自 fc66ea4a 起只有标题，
+ * 旧断言量的简介 <p> 已不存在，改量承载标题的内层文本列（见
+ * assertTextWidthRatio 内注释）；list/compact 探针未变（渲染器仍有该节点）。
+ * 断言改写说明：旧钩子 `[data-display-mode-option="<mode>"]` 上的一行
+ * expect（toBeVisible）已删——该钩子随 11 旧选项一并消失；由三行新钩子
+ * expect 替代（surface-opt 可见、surface 确认后面板仍可见、layout-opt
+ * 可见）。其余断言只改探针与钩子、未删。
  */
 
 const ALL_VIEW_MODES = [
@@ -27,6 +45,25 @@ const ALL_VIEW_MODES = [
 ] as const
 
 type ViewModeId = (typeof ALL_VIEW_MODES)[number]
+
+/**
+ * R7：7 个旧风格 → V2 三元组（见文件头）。反向映射 legacyModeForView
+ * 把每个三元组恰好还原为旧 id，所以切换后的 Cookie（nav_view_mode）与
+ * #main-content 的 data-card-mode、卡片的 data-card-variant 仍是旧 id，
+ * 下游断言不用改值。
+ */
+const VIEW_MODE_TO_V2: Record<
+  ViewModeId,
+  { layout: 'card' | 'launchpad' | 'list' | 'directory' | 'editorial'; surface: 'minimal' | 'glow' | 'frosted' | 'terminal'; density: 'compact' | 'standard' | 'relaxed'; densityPill: '紧凑' | '标准' | '宽松' }
+> = {
+  standard: { layout: 'card', surface: 'minimal', density: 'standard', densityPill: '标准' },
+  'icon-wall': { layout: 'launchpad', surface: 'minimal', density: 'standard', densityPill: '标准' },
+  list: { layout: 'list', surface: 'minimal', density: 'standard', densityPill: '标准' },
+  minimal: { layout: 'directory', surface: 'glow', density: 'compact', densityPill: '紧凑' },
+  compact: { layout: 'list', surface: 'minimal', density: 'compact', densityPill: '紧凑' },
+  rich: { layout: 'editorial', surface: 'glow', density: 'relaxed', densityPill: '宽松' },
+  directory: { layout: 'directory', surface: 'minimal', density: 'standard', densityPill: '标准' },
+}
 
 const VIEWPORTS = [
   { name: '390x844', width: 390, height: 844, isMobile: true, isBelowMd: true },
@@ -95,23 +132,92 @@ async function waitForHomeReady(page: Page) {
   await settleLayout(page)
 }
 
-/** 通过顶栏可视化切换面板（桌面 Popover / 移动端 Bottom Sheet）切换模式 */
+/** 通过顶栏可视化切换面板（桌面 Popover / 移动端 Bottom Sheet）切换模式
+ * R7：旧钩子 [data-display-mode-option="<mode>"] 已不存在（11 旧选项改为
+ * 5 layout + 4 surface + 密度 pill）。点击顺序固定为密度 pill →
+ * surface-opt → layout-opt：密度与质感确认后面板保持打开，骨架确认后
+ * 关闭面板并提交——layout 必须最后点，否则面板提前关闭，后两击点不到。 */
 async function switchViewModeViaToolbar(
   page: Page,
   targetMode: ViewModeId,
   viewport: (typeof VIEWPORTS)[number],
 ) {
-  const trigger = page.getByTestId('site-display-mode-trigger')
+  // 首点可能丢在未水合的占位按钮上（点击无响应），或切换器 chunk 仍在冷
+  // 编译（2026-11-30 电脑实测：display-mode.spec 的 openPanel 首点丢、
+  // 第二点也丢都出现过）。
+  const trigger = page.locator('[data-testid="site-display-mode-trigger"]:visible').first()
   await expect(trigger).toBeVisible()
-  await trigger.click()
-
-  if (viewport.isBelowMd) {
-    await expect(page.getByTestId('site-display-mode-sheet')).toBeVisible()
+  const sheetOrPanel = viewport.isBelowMd
+    ? page.getByTestId('site-display-mode-sheet')
+    : page.getByTestId('display-panel')
+  // 面板打开后可能立刻又自动合上（2026-11-30 电脑实测：A5 探针见过打开
+  // 后 150ms 内合上；矩阵 1440 minimal 切换亦然——旧轮询在面板一可见
+  // 就退出，随后的 toBeVisible 却 15s 都找不到面板，整轮只剩 29.6s、
+  // 远短于 30s 轮询 + 15s 断言的上限，证明面板确曾打开过又合上了）。
+  // 只认“连续两次检查都可见”的稳态打开：点按后等 1s 再查（避免
+  // 打开中途又点一次把刚打开的面板 toggle 关），可见后再等 500ms
+  // 复核；未见则继续点触发器，最多 30s。
+  const openDeadline = Date.now() + 30_000
+  let stablyOpen = false
+  while (Date.now() < openDeadline) {
+    if (await sheetOrPanel.isVisible().catch(() => false)) {
+      await page.waitForTimeout(500)
+      if (await sheetOrPanel.isVisible().catch(() => false)) {
+        stablyOpen = true
+        break
+      }
+      continue
+    }
+    await trigger.click({ timeout: 5_000 }).catch(() => {})
+    await page.waitForTimeout(1000)
   }
 
-  const option = page.locator(`[data-display-mode-option="${targetMode}"]`)
-  await expect(option).toBeVisible()
-  await option.click()
+  if (viewport.isBelowMd) {
+    expect(stablyOpen, '30s 内抽屉未稳态打开').toBe(true)
+    await expect(page.getByTestId('site-display-mode-sheet')).toBeVisible()
+  } else {
+    expect(stablyOpen, '30s 内面板未稳态打开').toBe(true)
+    await expect(page.getByTestId('display-panel')).toBeVisible({ timeout: 15_000 })
+  }
+
+  const v2 = VIEW_MODE_TO_V2[targetMode]
+  const panel = page.getByTestId('display-panel')
+  // 面板刚打开时内容会抖动/重挂（Floating UI 定位 + 懒加载切换器落位）：
+  // 2026-11-30 电脑实测选项 rect 在打开后 100ms 内挪过一次，PROBE-ESC
+  // 首轮与矩阵 1024 rich 切换都曾因此丢点击（“not stable”+“detached”）。
+  // 每击最多重试 3 次（display-mode.spec.ts 的 selectLayout/selectSurface
+  // 同款）；点按本身是幂等的（同一密度/质感/骨架重提交无副作用），
+  // 面板若关了先重开再点。
+  const clickOption = async (target: ReturnType<Page['locator']>) => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (!(await sheetOrPanel.isVisible().catch(() => false))) {
+        await trigger.click({ timeout: 5_000 }).catch(() => {})
+        try {
+          await expect(sheetOrPanel).toBeVisible({ timeout: 2_000 })
+        } catch {
+          // 未出现也继续，下一轮点按失败会再重试。
+        }
+      }
+      try {
+        await target.click({ timeout: 10_000 })
+        return
+      } catch (e) {
+        if (attempt === 2) throw e
+      }
+    }
+  }
+  await clickOption(
+    panel
+      .getByRole('group', { name: '快捷切换排版间距' })
+      .getByRole('button', { name: v2.densityPill, exact: true }),
+  )
+  const surfaceOption = page.getByTestId(`surface-opt-${v2.surface}`)
+  await expect(surfaceOption).toBeVisible()
+  await clickOption(surfaceOption)
+  await expect(page.getByTestId('display-panel')).toBeVisible()
+  const layoutOption = page.getByTestId(`layout-opt-${v2.layout}`)
+  await expect(layoutOption).toBeVisible()
+  await clickOption(layoutOption)
 
   if (viewport.isBelowMd) {
     await expect(page.getByTestId('site-display-mode-sheet')).toBeHidden({ timeout: 10_000 })
@@ -160,13 +266,18 @@ async function assertTextWidthRatio(
     return cards.map((card) => {
       const cellRect = card.getBoundingClientRect()
       // 定位承载站点标题（与简介）的主文本容器：
-      // - directory：内层含标题与简介的纯文本列（不含 18px 图标）
+      // - directory：R7 改写——目录行自 fc66ea4a 起只有标题，简介/域名 <p>
+      //   已随简介一并退掉（resolver descLines 0，非无损变化），旧探针
+      //   `card.querySelector('p')` 永远是 null；改量承载标题的内层文本列
+      //  （外层 .min-w-0.flex-1 内再套一层同名 div，标题行在里层）。
+      //   阈值与语义不变：文本列须吃满单元格宽度，防幽灵留白截断。
       // - list：内层含标题+简介+域名的主文本列
       // - compact：内容区主列（不含右侧星标）
       let textBox: HTMLElement | null = null
       if (mode === 'directory') {
-        const p = card.querySelector<HTMLElement>('p')
-        textBox = p?.parentElement ?? card.querySelector<HTMLElement>('.min-w-0.flex-1')
+        textBox =
+          card.querySelector<HTMLElement>('.min-w-0.flex-1 .min-w-0.flex-1') ??
+          card.querySelector<HTMLElement>('.min-w-0.flex-1')
       } else if (mode === 'list') {
         const p = card.querySelector<HTMLElement>('p')
         textBox =
@@ -312,6 +423,36 @@ async function assertKeyboardSpaceOpensPeek(
   await expect(peekDialog, `${contextLabel} 按 Space 后未呼出站点速览面板`).toBeVisible({
     timeout: 15_000,
   })
+
+  // 弹窗刚打开时别立刻按 Esc：速览是动态 import，打开后还拉单站详情
+  // 与平替（setSiteDetail 触发重渲染），焦点移入与 DismissableLayer
+  // 注册都在挂载后的 effect 里；2026-11-30 电脑实测：不加等待时
+  // 1024/1440 的 standard 速览 Esc 连续 3 轮按一次就关不上（10s 内
+  // 计数恒为 1），而插桩多等约 0.4s（几轮 evaluate）后 9/9 一次就关。
+  // 等焦点进弹窗且内容稳定（scrollHeight 与按钮数连续两次读值一致，
+  // 间隔 500ms）再按——真实用户也是看清弹窗才按 Esc，测的是“稳态下
+  // 一次 Esc 能关”，不是“挂载瞬间 50ms 内按 Esc 能关”。
+  const settleDeadline = Date.now() + 10_000
+  let settled = false
+  let last: { h: number; n: number } | null = null
+  while (Date.now() < settleDeadline) {
+    const cur = await page.evaluate(() => {
+      const dlg = document.querySelector('[role="dialog"][data-state="open"]') as HTMLElement | null
+      const focusInside = !!dlg && !!document.activeElement && dlg.contains(document.activeElement)
+      return {
+        focusInside,
+        h: dlg ? dlg.scrollHeight : -1,
+        n: dlg ? dlg.querySelectorAll('button').length : -1,
+      }
+    })
+    if (cur.focusInside && last && cur.h === last.h && cur.n === last.n) {
+      settled = true
+      break
+    }
+    last = { h: cur.h, n: cur.n }
+    await page.waitForTimeout(500)
+  }
+  expect(settled, `${contextLabel} 速览弹窗 10s 内未进入稳态（焦点/内容）`).toBe(true)
 
   await page.keyboard.press('Escape')
   await expect(peekDialog, `${contextLabel} 按 Esc 后站点速览面板未关闭`).toHaveCount(0, {

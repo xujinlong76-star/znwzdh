@@ -1,0 +1,38 @@
+/**
+ * 布局缩略图样式（Phase 2，与 LayoutThumbnail.tsx 同目录）。
+ * 40×28px SVG + 4 段 densityScore 示意条；颜色走 Tailwind 语义类，
+ * 本文件只定几何（尺寸 / 间距 / 圆角），不立第二套颜色真相源。
+ */
+.layout-thumbnail {
+  display: inline-flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.layout-thumbnail-svg {
+  height: 28px;
+  width: 40px;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.layout-thumbnail-density {
+  display: flex;
+  gap: 2px;
+  width: 40px;
+}
+
+.layout-thumbnail-density-seg {
+  height: 3px;
+  flex: 1;
+  border-radius: 9999px;
+}
+
+.layout-thumbnail-density-seg-filled {
+  background-color: var(--primary);
+}
+
+.layout-thumbnail-density-seg-empty {
+  background-color: color-mix(in oklab, var(--muted-foreground) 30%, transparent);
+}

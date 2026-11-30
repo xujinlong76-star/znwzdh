@@ -30,6 +30,10 @@ const PARSER = readFileSync(
   fileURLToPath(new URL('../src/lib/favorites-export-import.ts', import.meta.url)),
   'utf8',
 )
+const ROLLBACK = readFileSync(
+  fileURLToPath(new URL('../src/lib/import-rollback-snapshot.ts', import.meta.url)),
+  'utf8',
+)
 
 /** 只留代码，注释里的提及不算命中 */
 function codeOnly(source: string): string {
@@ -37,6 +41,7 @@ function codeOnly(source: string): string {
 }
 
 const CODE = codeOnly(IMPORTER)
+const ROLLBACK_CODE = codeOnly(ROLLBACK)
 
 describe('向导步骤机与无障碍', () => {
   it('4 步步骤条存在，当前步 aria-current="step"，不可点击跳步前进', () => {
@@ -224,5 +229,61 @@ describe('隐私红线与快照', () => {
     expect(IMPORTER).toContain('IMPORT_WIZARD_RESUME_KEY')
     expect(IMPORTER).toContain('文件原文未保存')
     expect(IMPORTER).not.toContain('sessionStorage.setItem(IMPORT_WIZARD_RESUME_KEY, JSON.stringify({ version: 1, mode, rawText')
+  })
+})
+
+describe('落库前回滚快照（commit 5 基线回退版）', () => {
+  it('executeImport 在任何写入前建回滚点：快照调用点在个人收藏写入之前', () => {
+    expect(IMPORTER).toContain('prepareImportRollbackPoint(')
+    expect(IMPORTER).toContain('const prepared = await prepareImportRollbackPoint(')
+    expect(IMPORTER).toContain('IMPORT_ROLLBACK_LABEL')
+    // 调用点顺序：建快照在 writePrivate 之前（公共投稿也在其后）
+    expect(IMPORTER.indexOf('const prepared = await prepareImportRollbackPoint(')).toBeLessThan(
+      IMPORTER.indexOf('await writePrivate(toPrivate,'),
+    )
+  })
+
+  it('无快照不落库：建不出来就 setError 并 return，不执行写入', () => {
+    expect(IMPORTER).toContain('if (!prepared.ok)')
+    expect(IMPORTER).toContain('setError(prepared.reason)')
+    expect(IMPORTER).toContain('readCurrentFoldersForRollback()')
+  })
+
+  it('Step 4 确认区明示降级状态：基线文案在场，绝不写成已接入工作区快照', () => {
+    expect(IMPORTER).toContain('IMPORT_ROLLBACK_BASELINE_NOTICE')
+    expect(IMPORTER).toContain('isImportRollbackProviderAvailable()')
+    expect(IMPORTER).not.toContain('已接入工作区快照')
+  })
+
+  it('汇总页有回滚快照恢复入口：按实际层级写文案 + “恢复到导入前”按钮', () => {
+    expect(IMPORTER).toContain('describeImportRollbackTier(rollbackPoint.tier)')
+    expect(IMPORTER).toContain('恢复到导入前（回滚快照）')
+    expect(IMPORTER).toContain('restoreImportRollbackSnapshot(rollbackPoint)')
+    expect(IMPORTER).toContain('restoreImportRollback')
+  })
+
+  it('不自造第二套快照系统：无 SnapshotTrigger / before_bookmark_import / WorkspaceState', () => {
+    expect(IMPORTER).not.toContain('before_bookmark_import')
+    expect(IMPORTER).not.toContain('SnapshotTrigger')
+    expect(IMPORTER).not.toContain('WorkspaceState')
+    expect(IMPORTER).not.toContain('PreviewSession')
+    expect(IMPORTER).not.toContain('computePreviewDraft')
+    expect(ROLLBACK_CODE).not.toContain('before_bookmark_import')
+    expect(ROLLBACK_CODE).not.toContain('SnapshotTrigger')
+    expect(ROLLBACK_CODE).not.toContain('interface WorkspaceState')
+    expect(ROLLBACK_CODE).not.toContain('PreviewSession')
+    expect(ROLLBACK_CODE).not.toContain('computePreviewDraft')
+  })
+
+  it('桥接只委托不伪造：读 window.__navhubWorkspaceSnapshots，无提供方走基线', () => {
+    expect(ROLLBACK).toContain('window.__navhubWorkspaceSnapshots')
+    expect(ROLLBACK).toContain('takeSnapshot')
+    expect(ROLLBACK).toContain('restoreSnapshot')
+    expect(ROLLBACK).toContain('绝不伪造快照 id')
+    // 独立库，不混用收藏同步发件箱的库
+    expect(ROLLBACK).toContain('navhub_import_rollback_v1')
+    expect(ROLLBACK).not.toContain('navhub_favorites_sync_v1')
+    // 只存收藏口径 payload + 指纹摘要，不存原始文件
+    expect(ROLLBACK).toContain('绝不存原始文件')
   })
 })

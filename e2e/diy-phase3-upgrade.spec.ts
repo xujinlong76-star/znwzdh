@@ -161,6 +161,20 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     // 切到窄屏单列（390px）验证 2x2 自动降级不撑破边框、无横向溢出
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(350);
+    // R7：降级是异步的（视口变化 → RGL 重排 + 卡片降级渲染），固定 350ms
+    // 睡眠后立即量测会在负载高时撞上未降级中间态（验证第 1 轮 chromium：
+    // 卡右缘 588px vs 区块右缘 382px）；改为轮询等降级落地再断言，
+    // 断言本身不变，超时未落地仍失败（不掩盖真不降级的产品 bug）。
+    await expect
+      .poll(
+        async () => {
+          const cardBox = (await card2x1.boundingBox())!;
+          const blkBox = (await block.boundingBox())!;
+          return cardBox.x + cardBox.width <= blkBox.x + blkBox.width + 4;
+        },
+        { timeout: 10_000 },
+      )
+      .toBe(true);
     const narrowCardBox = (await card2x1.boundingBox())!;
     const narrowBlockBox = (await block.boundingBox())!;
     expect(narrowCardBox.x + narrowCardBox.width).toBeLessThanOrEqual(narrowBlockBox.x + narrowBlockBox.width + 4);

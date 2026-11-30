@@ -206,8 +206,14 @@ async function visibleFieldCount(page: Page, selector: '.nav-site-desc' | '.nav-
 }
 
 async function openPanel(page: Page) {
-  await page.getByTestId('display-trigger').click()
-  await expect(page.getByTestId('display-panel')).toBeVisible({ timeout: 15_000 })
+  const panel = page.getByTestId('display-panel')
+  if (await panel.isVisible().catch(() => false)) return
+  // 触发器是懒加载占位（navigation-toolbar.tsx:164-179）：首击
+  // site-display-mode-trigger（占位按钮与真按钮同 testid）才挂载真切换器
+  // 并以 defaultOpen 打开面板；display-trigger 只在真切换器内，首屏不
+  // 存在，直接点它永远超时——此前 13 个桌面用例全卡在这里（与 y 崩溃无关）。
+  await page.getByTestId('site-display-mode-trigger').click()
+  await expect(panel).toBeVisible({ timeout: 15_000 })
 }
 
 /** 点骨架选项：确认后关闭面板，网格 layout 跟着变。 */
@@ -788,20 +794,43 @@ test.describe('display-mode: scroll anchor', () => {
 
     // 滚到中部，抓一个视口内锚点（吸顶栏下方、视口中部）。
     await page.evaluate(() => window.scrollTo({ top: 900, behavior: 'instant' }))
-    const anchor = await page.evaluate(() => {
-      const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-site-id]'))
-      const found = cards.find((el) => {
-        const r = el.getBoundingClientRect()
-        return r.top >= 150 && r.top <= 500 && r.bottom > 0
+    // .cv-auto-section（content-visibility: auto）滚入视口后需一帧以上才展开
+    // 渲染，同步 evaluate 读到的卡片 rect 还是占位/零尺寸——轮询到锚点出现
+    // 且连续两次读值稳定再取，避免读到展开中的中间态。
+    const findAnchor = () =>
+      page.evaluate(() => {
+        const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-site-id]'))
+        const found = cards.find((el) => {
+          const r = el.getBoundingClientRect()
+          return r.top >= 150 && r.top <= 500 && r.bottom > 0
+        })
+        if (!found) return null
+        const rect = found.getBoundingClientRect()
+        return {
+          siteId: found.getAttribute('data-site-id')!,
+          viewportTop: rect.top,
+          scrollY: window.scrollY,
+        }
       })
-      if (!found) return null
-      const rect = found.getBoundingClientRect()
-      return {
-        siteId: found.getAttribute('data-site-id')!,
-        viewportTop: rect.top,
-        scrollY: window.scrollY,
+    let anchor: { siteId: string; viewportTop: number; scrollY: number } | null = null
+    const anchorDeadline = Date.now() + 10_000
+    while (Date.now() < anchorDeadline) {
+      const first = await findAnchor()
+      if (first) {
+        await page.waitForTimeout(250)
+        const second = await findAnchor()
+        if (
+          second &&
+          second.siteId === first.siteId &&
+          Math.abs(second.viewportTop - first.viewportTop) <= 1
+        ) {
+          anchor = second
+          break
+        }
+      } else {
+        await page.waitForTimeout(200)
       }
-    })
+    }
     expect(anchor, '中部未找到可作锚点的视口内卡片').not.toBeNull()
     // 列数读法不滚屏（false）：滚屏会移动页面、破坏锚点位置；
     // repeat(N, …) 解析器在视口外模板上同样成立。

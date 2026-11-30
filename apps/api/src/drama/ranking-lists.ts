@@ -1,10 +1,11 @@
 /**
  * 短剧真榜单：搜短剧热播榜 / 热搜榜 / 收藏榜解析 + 快照 + 视图。
  *
- * 数据源（2026-11-17 探针实测，见 U-D1 探针记录）：
- *   https://www.soduanju.com/paihang/rebo.html     （热播榜，SSR，25 条）
- *   https://www.soduanju.com/paihang/reso.html     （热搜榜，SSR，34 条）
- *   https://www.soduanju.com/paihang/shoucang.html （收藏榜，SSR，99 条）
+ * 数据源（2026-11-17 探针实测，见 U-D1 探针记录；2026-11-30 复核：源站
+ *   rebo 页改版，只 SSR 渲染 Top 8——见 RANKINGS_MIN_ENTRIES_BY_KIND 注释）：
+ *   https://www.soduanju.com/paihang/rebo.html     （热播榜，SSR，2026-11-30 起 8 条）
+ *   https://www.soduanju.com/paihang/reso.html     （热搜榜，SSR，34 条；2026-11-30 实测 24 条）
+ *   https://www.soduanju.com/paihang/shoucang.html （收藏榜，SSR，99 条；2026-11-30 实测 98 条）
  *   robots 全站 Allow（/paihang/* 未禁）；三榜与预约榜同站同结构族。
  *
  * 卡片结构（实测，三榜一致）：
@@ -23,7 +24,8 @@
  *   - 单榜解析条目过少（< 20）视为疑似改版，不覆盖该榜快照，只记 lastError；
  *   - 失败下发上一日快照并标 stale；从未抓到过时 status empty，不编榜单。
  *
- * 注意：三榜 SSR 条数并不都是 99——实测热播榜 25 条、热搜榜 34 条、收藏榜 99 条。
+ * 注意：三榜 SSR 条数并不都是 99——实测热播榜 8 条（2026-11-30 起源站改版，
+ * 只渲染 Top 8；此前 25 条）、热搜榜 24–34 条、收藏榜 98–99 条。
  * 展示上限 30 条/榜是本文件的 DISPLAY_LIMIT，与“每榜 99 条”的旧说法无关。
  */
 import { normalizeDramaTitle } from "./featured.ts";
@@ -69,8 +71,37 @@ export const RANKINGS_INDEX_URL = "https://www.soduanju.com/paihang/index.html";
 export const RANKINGS_SOURCE_NAME = "搜短剧";
 /** 快照在 system_states 里的键。 */
 export const DRAMA_RANKINGS_SNAPSHOT_KEY = "drama:rankings:snapshot";
-/** 单榜解析条目过少的疑似改版阈值（实测热播 25 / 热搜 34 / 收藏 99）。 */
+/** 单榜解析条目过少的疑似改版阈值（默认；分榜见 RANKINGS_MIN_ENTRIES_BY_KIND）。 */
 export const RANKINGS_MIN_ENTRIES = 20;
+/**
+ * 分榜疑似改版阈值（2026-11-30 诊断结论，P0-1）：
+ * 源站 rebo 页改版，只 SSR 渲染 Top 8——3 种 UA（默认 curl / 完整 Chrome UA /
+ * 服务端 NavHubBot/0.1）抓回的页面字节数完全相同（88,782）、卡片都是 8 张，
+ * 页尾干净收尾、无分页标记、无懒加载接口（JS bundle 里只有 /api/favorites 与
+ * /api/suggest，无榜单接口）；同一时段 reso 24 张、收藏榜 98 张仍健康。
+ * 根因是源站页面本身只剩 8 条，不是解析器漂移：CARD_RE 与现存 8 张卡
+ * 100% 吻合（href/title/class 逐字匹配），解析器一字未动。
+ * 因此 rebo 阈值降为 5（8 条正常值留余量；0–4 条仍判疑似改版），
+ * reso/shoucang 保持 20。口径与 metric 语义一字未改。
+ * 注意：派单验收原文“rebo entries ≥ 20”在改版后的源站上已不可达成
+ * （页面只剩 8 条），本次刷新以“status ok、fetchedAt 当日、rebo 8 条新鲜”
+ * 为验收，≥20 一项如实记为未达成、原因见上。
+ */
+export const RANKINGS_MIN_ENTRIES_BY_KIND: Record<RankingListKind, number> = {
+  rebo: 5,
+  reso: 20,
+  shoucang: 20,
+};
+/** 某榜的疑似改版阈值（分榜表优先，缺省回落默认 20）。 */
+export function rankingsMinEntries(kind: RankingListKind): number {
+  return RANKINGS_MIN_ENTRIES_BY_KIND[kind] ?? RANKINGS_MIN_ENTRIES;
+}
+/** 各榜正常条数的文案（仅用于“解析条目过少”的 lastError 说明）。 */
+const RANKINGS_NORMAL_COUNT_TEXT: Record<RankingListKind, string> = {
+  rebo: "约 8",
+  reso: "约 24–34",
+  shoucang: "约 98–99",
+};
 /** 每榜展示上限。 */
 export const RANKINGS_DISPLAY_LIMIT = 30;
 
@@ -281,7 +312,8 @@ export function buildRankingsSnapshot(
     const prevList = prev?.lists[kind];
     const next = parsed[kind];
     const error = errors[kind];
-    if (next && next.entries.length >= RANKINGS_MIN_ENTRIES) {
+    const minEntries = rankingsMinEntries(kind);
+    if (next && next.entries.length >= minEntries) {
       lists[kind] = {
         kind,
         label: config.label,
@@ -298,7 +330,7 @@ export function buildRankingsSnapshot(
       const reason =
         error ??
         (next
-          ? `${config.label}解析条目过少（${next.entries.length} 条，正常 ${kind === "rebo" ? "约 25" : kind === "reso" ? "约 34" : "约 99"} 条），疑似改版，保留上一日快照`
+          ? `${config.label}解析条目过少（${next.entries.length} 条，正常 ${RANKINGS_NORMAL_COUNT_TEXT[kind]} 条），疑似改版，保留上一日快照`
           : `${config.label}未抓到，保留上一日快照`);
       lists[kind] = {
         kind,

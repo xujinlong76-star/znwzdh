@@ -121,17 +121,23 @@ function pad2(n: number): string {
 }
 
 /**
- * 把“预计 M 月（D 日）”解析成年份。
+ * 把“预计 M 月（D 日）”解析成年份——滑动窗口规则。
  *
- * 规则：月份 >= 抓取当月 → 当年；月份只落后 1 个月 → 仍算当年（日期已过，
- * 由视图层标为过期/待确认，而不是伪装成明年）；落后 2 个月以上 → 次年
- * （如 11 月看到“预计 2 月”，是明年 2 月的计划）。
+ * 规则：月份 >= 抓取当月 → 当年；月份落后 1~2 个月 → 仍算当年（日期已过，
+ * 由视图层标为过期/待确认，清洗侧转 delayed，而不是伪装成明年）；
+ * 落后超过 2 个月 → 次年（如 11 月看到“预计 2 月”，是明年 2 月的计划）。
  * 反例警示：11 月看到“预计 10 月”若滚到次年 10 月，会把已过期的档期
  * 伪装成未来，是编数据。
+ *
+ * 改写原因（2026-11-30，短剧重构 P0-2，REPORT.md 裁决 4）：
+ * 旧规则是“落后 1 个月算当年、落后 ≥2 个月算次年”，在“落后恰好 2 个月”
+ * 上与清洗脚本 scripts/adaptDramas.ts 的滑动窗口不一致（规格判当年
+ * delayed、旧代码判次年远期）。裁决采用滑动窗口，两处须同一规则、
+ * 不许两套逻辑并存，故此处同步改写；回归锚点是本文件的 resolveYear 单测。
  */
 export function resolveYear(month: number, fetchedAt: number): number {
   const { year, month: nowMonth } = shanghaiParts(fetchedAt);
-  if (month >= nowMonth || nowMonth - month <= 1) return year;
+  if (month >= nowMonth || nowMonth - month <= 2) return year;
   return year + 1;
 }
 

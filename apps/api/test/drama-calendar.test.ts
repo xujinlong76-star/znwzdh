@@ -101,14 +101,20 @@ describe("parseYuyueList", () => {
     expect(parseYuyueList(html, NOW)).toHaveLength(1);
   });
 
-  it("年份规则：只落后 1 个月算当年（过期），落后更多算次年", () => {
+  // R7 改写（2026-11-30，短剧重构 P0-2）：resolveYear 改为滑动窗口规则后，
+  // “落后恰好 2 个月”从次年改判当年（超期转 delayed，不伪装成明年远期）。
+  // 旧断言只覆盖落后 1 个月（10 月→当年）与落后 9 个月（2 月→次年），
+  // 新增落后 2 个月（9 月→2026-09-05）锚定新边界；旧两条断言原值保留。
+  it("年份规则（滑动窗口）：落后 1~2 个月算当年（过期），落后超 2 个月算次年", () => {
     const html = yuyueHtml([
       card("上月剧", "预告 / 10万人预约 / 预计10月5日上线"),
+      card("两月前剧", "预告 / 10万人预约 / 预计9月5日上线"),
       card("明年剧", "预告 / 10万人预约 / 预计2月5日上线"),
     ]);
     const entries = parseYuyueList(html, NOW);
     expect(entries[0]?.premiereDate).toBe("2026-10-05");
-    expect(entries[1]?.premiereDate).toBe("2027-02-05");
+    expect(entries[1]?.premiereDate).toBe("2026-09-05");
+    expect(entries[2]?.premiereDate).toBe("2027-02-05");
   });
 
   it("空页面返回空数组", () => {

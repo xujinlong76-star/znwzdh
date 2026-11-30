@@ -11,7 +11,8 @@ import {
   buildRankingsSnapshot,
   extractRankingsDateModified,
   parseRankingList,
-  RANKINGS_MIN_ENTRIES,
+  rankingsMinEntries,
+  RANKINGS_MIN_ENTRIES_BY_KIND,
   type DramaRankingsSnapshot,
   type RankingEntry,
 } from "../src/drama/ranking-lists.ts";
@@ -273,6 +274,10 @@ describe("buildRankingsSnapshot", () => {
     expect(next.lists.shoucang.sourceDateModified).toBeNull();
   });
 
+  // R7 改写（2026-11-30，短剧重构 P0-1）：源站 rebo 页改版只剩 Top 8 条，
+  // rebo 疑似改版阈值从统一 20 降为分榜 5。旧用例用 rebo 5 条判“过少”，
+  // 新阈值下 5 条算成功，故把“过少”输入改为 4 条；reso 仍用 20 阈值，
+  // 另补一条 reso 5 条判过少的断言，锚定分榜差异。
   it("单榜解析过少时只保留该榜上一轮快照、记 lastError，其余榜照常更新", () => {
     const prev = buildRankingsSnapshot(
       null,
@@ -288,7 +293,7 @@ describe("buildRankingsSnapshot", () => {
     const next = buildRankingsSnapshot(
       prev,
       {
-        rebo: { entries: manyEntries(5, "rebo"), droppedTitles: 0 },
+        rebo: { entries: manyEntries(4, "rebo"), droppedTitles: 0 },
         reso: { entries: manyEntries(34, "reso"), droppedTitles: 0 },
         shoucang: { entries: manyEntries(99, "shoucang"), droppedTitles: 0 },
       },
@@ -300,6 +305,38 @@ describe("buildRankingsSnapshot", () => {
     expect(next.lists.rebo.lastError).toMatch(/解析条目过少/);
     expect(next.lists.rebo.lastOkAt).toBe(1000);
     expect(next.lists.reso.lastError).toBeNull();
+  });
+
+  it("分榜阈值：reso 5 条仍算过少（阈值 20），rebo 5 条算成功（阈值 5）", () => {
+    // 阈值定义本身也锚定：rebo 5 / reso 20 / shoucang 20。
+    expect(rankingsMinEntries("rebo")).toBe(5);
+    expect(rankingsMinEntries("reso")).toBe(20);
+    expect(RANKINGS_MIN_ENTRIES_BY_KIND.shoucang).toBe(20);
+    const prev = buildRankingsSnapshot(
+      null,
+      {
+        rebo: { entries: manyEntries(8, "rebo"), droppedTitles: 0 },
+        reso: { entries: manyEntries(34, "reso"), droppedTitles: 0 },
+        shoucang: { entries: manyEntries(99, "shoucang"), droppedTitles: 0 },
+      },
+      1000,
+      {},
+      {},
+    );
+    const next = buildRankingsSnapshot(
+      prev,
+      {
+        rebo: { entries: manyEntries(5, "rebo"), droppedTitles: 0 },
+        reso: { entries: manyEntries(5, "reso"), droppedTitles: 0 },
+      },
+      2000,
+      {},
+      {},
+    );
+    expect(next.lists.rebo.entries).toHaveLength(5);
+    expect(next.lists.rebo.lastError).toBeNull();
+    expect(next.lists.reso.entries).toHaveLength(34);
+    expect(next.lists.reso.lastError).toMatch(/解析条目过少/);
   });
 
   it("单榜抓取失败（parsed 为 null）时保留上一轮、记失败原因", () => {
@@ -327,16 +364,24 @@ describe("buildRankingsSnapshot", () => {
     expect(next.lists.shoucang.lastError).toMatch(/未抓到/);
   });
 
-  it(`阈值边界：恰好 ${RANKINGS_MIN_ENTRIES} 条算成功`, () => {
+  // R7 改写（2026-11-30，短剧重构 P0-1）：阈值改为分榜（rebo 5 / reso 20 /
+  // shoucang 20）后，旧用例“rebo 恰好 20 条算成功”不再是边界。
+  // 改为分榜边界：rebo 恰好 5 条算成功、reso 恰好 20 条算成功。
+  it("阈值边界（分榜）：rebo 恰好 5 条、reso 恰好 20 条算成功", () => {
     const next = buildRankingsSnapshot(
       null,
-      { rebo: { entries: manyEntries(20, "rebo"), droppedTitles: 0 } },
+      {
+        rebo: { entries: manyEntries(5, "rebo"), droppedTitles: 0 },
+        reso: { entries: manyEntries(20, "reso"), droppedTitles: 0 },
+      },
       1000,
       {},
       {},
     );
     expect(next.lists.rebo.lastError).toBeNull();
-    expect(next.lists.rebo.entries).toHaveLength(20);
+    expect(next.lists.rebo.entries).toHaveLength(5);
+    expect(next.lists.reso.lastError).toBeNull();
+    expect(next.lists.reso.entries).toHaveLength(20);
   });
 });
 

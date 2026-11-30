@@ -88,6 +88,16 @@ import {
   pushGlobalUndo,
 } from '@/lib/undo-stack'
 import {
+  describeImportRollbackTier,
+  IMPORT_ROLLBACK_BASELINE_NOTICE,
+  IMPORT_ROLLBACK_LABEL,
+  IMPORT_ROLLBACK_WORKSPACE_NOTICE,
+  isImportRollbackProviderAvailable,
+  prepareImportRollbackPoint,
+  restoreImportRollbackSnapshot,
+  type ImportRollbackPoint,
+} from '@/lib/import-rollback-snapshot'
+import {
   SOCIAL_PLATFORMS,
   SOCIAL_PLATFORM_BY_ID,
   parseSocialSaves,
@@ -330,6 +340,10 @@ export function BookmarkImporter({
   const [resumeNotice, setResumeNotice] = useState<string | null>(null)
   /** 汇总页持久撤销：8 秒 toast 过期后仍可用，删同一批 addedSiteIds（进回收站 30 天） */
   const [importUndo, setImportUndo] = useState<{ label: string; count: number; updatedCount: number; run: () => Promise<{ ok: boolean; message?: string }> } | null>(null)
+  /** 落库前回滚快照点：executeImport 在任何写入前建立；建不出来则一条也不写 */
+  const [rollbackPoint, setRollbackPoint] = useState<ImportRollbackPoint | null>(null)
+  /** 回滚快照恢复后的结果文案（成功 / 文件夹恢复失败）；null = 尚未恢复 */
+  const [rollbackRestoreMessage, setRollbackRestoreMessage] = useState<string | null>(null)
   const [undoDone, setUndoDone] = useState(false)
   /** 撤销完成后的文案：只有更新、没有新增时不许写“新增条目已进回收站” */
   const [undoDoneText, setUndoDoneText] = useState<string | null>(null)
@@ -656,6 +670,8 @@ export function BookmarkImporter({
     setHealthFilter('all')
     setProgress(null)
     setImportUndo(null)
+    setRollbackPoint(null)
+    setRollbackRestoreMessage(null)
     setUndoDone(false)
     setUndoDoneText(null)
     setResumeNotice(null)
@@ -937,6 +953,18 @@ export function BookmarkImporter({
   }
 
   /**
+   * 导入前读当前文件夹：读不出来返回 null，调用方按「快照建不出来」拦住落库。
+   * （parseLocalFolders 本身不抛：损坏的夹子列表按空处理；这里只防 getItem 抛错。）
+   */
+  const readCurrentFoldersForRollback = (): LocalFolder[] | null => {
+    try {
+      return parseLocalFolders(window.localStorage.getItem(LOCAL_FOLDERS_STORAGE_KEY))
+    } catch {
+      return null
+    }
+  }
+
+  /**
    * 个人收藏写入：每 100 条一次 importJson（总协调人决策 3），chunk 间
    * requestAnimationFrame 让出主线程更新进度；取消只在 chunk 边界生效，
    * 已写入的不回滚。返回实际新增/更新/跳过数与 addedSiteIds（撤销用），
@@ -1083,6 +1111,23 @@ export function BookmarkImporter({
     setIsImporting(true)
     setError(null)
     cancelRequestedRef.current = false
+    // 落库前必打回滚快照（铁律）：先抓导入前收藏全量快照，抓不出来一条也不写。
+    // 只有个人收藏写入才需要快照；纯公共投稿不碰本地收藏，不设回滚点。
+    if (toPrivate.length > 0) {
+      const prepared = await prepareImportRollbackPoint(
+        IMPORT_ROLLBACK_LABEL,
+        favorites.items,
+        readCurrentFoldersForRollback(),
+      )
+      if (!prepared.ok) {
+        setError(prepared.reason)
+        setIsImporting(false)
+        setProgress(null)
+        return
+      }
+      setRollbackPoint(prepared.point)
+      setRollbackRestoreMessage(null)
+    }
     const publicBatches = Math.max(1, Math.ceil(toImport.length / 50))
     setProgress({ privateDone: 0, privateTotal: toPrivate.length, publicDone: 0, publicTotal: publicBatches, label: '正在提交公共库…' })
 
@@ -1350,6 +1395,44 @@ export function BookmarkImporter({
     } else {
       setError(result.message ?? '撤销失败')
     }
+  }
+
+  /** 汇总页“恢复到导入前”：用落库前回滚快照整体恢复收藏 + 文件夹。
+   * 复用既有撤销原语（删新增进回收站 + importJson 恢复旧值），同步脏标记
+   * 与 8 秒撤销同一口径；快照只提供「导入前那份全量」，不另写恢复路径。
+   * 已点过 8 秒撤销（undoDone）时不再展示本入口，见汇总页条件。 */
+  const restoreImportRollback = async () => {
+    if (!rollbackPoint || !importResult || isImporting) return
+    const restored = await restoreImportRollbackSnapshot(rollbackPoint)
+    if (!restored.ok) {
+      setError(restored.error)
+      return
+    }
+    if (importResult.addedSiteIds.length > 0) {
+      const removed = snapshotAndRemoveLocal(importResult.addedSiteIds, 'batch')
+      if (!removed) {
+        setError('本机存储不可用，恢复未完成')
+        return
+      }
+    }
+    const back = favorites.importJson(JSON.stringify({ version: 1, items: restored.snapshot.favorites }))
+    if (!back.ok) {
+      setError('新增条目已删除，但导入前收藏恢复失败')
+      return
+    }
+    try {
+      window.localStorage.setItem(LOCAL_FOLDERS_STORAGE_KEY, serializeLocalFolders(restored.snapshot.folders))
+    } catch {
+      setImportUndo(null)
+      setRollbackRestoreMessage('收藏已恢复到导入前，但文件夹恢复失败（本机存储不可用），请手动检查分组。')
+      return
+    }
+    setImportUndo(null)
+    setRollbackRestoreMessage(
+      restored.restoredFrom === 'workspace'
+        ? '已通过工作区快照恢复到导入前状态。'
+        : '已恢复到导入前状态（本地基线回滚快照）。',
+    )
   }
 
   const downloadRemaining = () => {
@@ -1848,6 +1931,9 @@ export function BookmarkImporter({
                 {dedupReport ? `，${dedupReport.totalParsed - confirmPlan.totalSelected} 条将被跳过（已存在 / 重复 / 无效）` : ''}。
                 执行开始后不可再改选择；取消只停在 chunk 边界，不回滚已写入。
               </p>
+              <p className="leading-relaxed text-muted-foreground">
+                {isImportRollbackProviderAvailable() ? IMPORT_ROLLBACK_WORKSPACE_NOTICE : IMPORT_ROLLBACK_BASELINE_NOTICE}
+              </p>
               {confirmPlan.totalSelected === 0 && dedupReport && (
                 <p className="leading-relaxed font-semibold text-foreground">
                   没有新增内容：{dedupReport.totalParsed} 条均已存在。确认后直接出全跳过汇总，不执行导入。
@@ -2001,6 +2087,20 @@ export function BookmarkImporter({
                       <Download className="w-3.5 h-3.5" aria-hidden="true" />下载剩余清单
                     </Button>
                   </div>
+                </div>
+              )}
+              {/* 落库前回滚快照：只有真实写过个人收藏才有回滚点；已撤销过的不再展示 */}
+              {rollbackPoint && !undoDone && (importResult.privateImported > 0 || importResult.privateUpdated > 0) && (
+                <div className="space-y-2 rounded-lg border border-border/60 bg-background/40 p-2.5">
+                  <p className="leading-relaxed">{describeImportRollbackTier(rollbackPoint.tier)}</p>
+                  {!rollbackRestoreMessage && (
+                    <Button type="button" size="sm" variant="outline" onClick={restoreImportRollback} className="h-9 text-xs rounded-lg w-full sm:w-auto">
+                      恢复到导入前（回滚快照）
+                    </Button>
+                  )}
+                  {rollbackRestoreMessage && (
+                    <p className="leading-relaxed font-semibold">{rollbackRestoreMessage}</p>
+                  )}
                 </div>
               )}
               <div className="flex flex-wrap gap-2 pt-1">

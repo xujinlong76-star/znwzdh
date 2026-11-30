@@ -133,7 +133,7 @@ const WIZARD_STEPS: Array<{ step: WizardStep; title: string; hint: string }> = [
   { step: 1, title: '选择来源', hint: '文件 / 粘贴 / 示例' },
   { step: 2, title: '解析预览', hint: '解析结果一览' },
   { step: 3, title: '去重与选择', hint: '去重报告与改判' },
-  { step: 4, title: '确认与导入', hint: '冻结清单后执行' },
+  { step: 4, title: '加密上锁', hint: '口令 + 恢复密钥，信封进云端金库' },
 ]
 
 const VERDICT_META: Record<DedupVerdict, { label: string; className: string }> = {
@@ -1830,7 +1830,7 @@ export function BookmarkImporter({
             </div>
           )}
 
-          {/* Step 4：确认与导入 —— 数字全部来自冻结清单 / 同一份 DedupReport，不另算 */}
+          {/* Step 4：加密上锁 —— 数字全部来自冻结清单 / 同一份 DedupReport，不另算 */}
           {step === 4 && !importResult && !isImporting && confirmPlan && (
             <div className="p-4 rounded-xl border border-border/80 bg-background/50 text-xs space-y-3" role="status">
               <p className="font-bold text-sm text-foreground">确认导入</p>
@@ -2259,7 +2259,7 @@ export function BookmarkImporter({
               )}
               {step === 3 && (
                 <Button type="button" size="sm" onClick={() => setStep(4)} className="h-9 text-xs rounded-lg w-full sm:w-auto">
-                  {counts.privateSelected + counts.publicSelected === 0 ? '下一步：查看全跳过汇总' : '下一步：确认与导入'}
+                  {counts.privateSelected + counts.publicSelected === 0 ? '下一步：查看全跳过汇总' : '下一步：加密上锁'}
                 </Button>
               )}
             </span>

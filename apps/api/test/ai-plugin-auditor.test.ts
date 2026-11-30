@@ -179,6 +179,29 @@ describe("AI 专业级自动化插件审查与审批引擎 (AI Plugin Auditor)",
     expect(res.llmReviewed).toBe(true);
   });
 
+  it("模型缺少合法 decision 或返回未知 decision：高分也必须转人工复核", async () => {
+    for (const decision of [undefined, "approved", "publish"]) {
+      const payload: Record<string, unknown> = {
+        complianceScore: 99,
+        relevanceScore: 99,
+        rationale: "模型给出高分，但没有合法裁决字段。",
+      };
+      if (decision !== undefined) payload.decision = decision;
+      stubReply = { status: 200, content: JSON.stringify(payload) };
+
+      const res = await evaluatePluginAudit(ctx, {
+        ...validSitePack,
+        name: "模型裁决字段异常测试包",
+      });
+      expect(res.decision).toBe("pending_review");
+      expect(res.llmReviewed).toBe(false);
+      expect(res.reviewSkipped).toBe("error");
+      expect(res.dimensionScores.compliance).toBeNull();
+      expect(res.dimensionScores.relevance).toBeNull();
+      expect(res.scoreBasis).toBe("static_plus_probe");
+    }
+  }, SLOW_AUDIT_MS);
+
   it("模型返回不可解析内容：算「未审理」，不能靠假初值过审", async () => {
     stubReply = { status: 200, content: "这个插件看起来不错，建议通过。" };
     const res = await evaluatePluginAudit(ctx, { ...validSitePack, name: "模型说胡话测试包" });

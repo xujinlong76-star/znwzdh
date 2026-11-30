@@ -12,6 +12,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { gzipSync } from "node:zlib";
 
 const SCRIPT = resolve("scripts/check-bundle-budget.mjs");
 
@@ -104,6 +105,16 @@ globalThis.__RSC_MANIFEST["/hot/page"] = { clientModules: {
       const byRoute = Object.fromEntries(json.routes.map((r: { route: string; bytes: number }) => [r.route, r.bytes]));
       expect(byRoute["/"]).toBe(3000); // framework 1000 + root 2000
       expect(byRoute["/hot"]).toBe(3000); // framework 1000 + hot 1500 + shared 500
+      // W8-01：同一份产物同时产出两个对照口径（去框架 / gzip），门禁仍只认 bytes
+      const rowOf = (route: string) => json.routes.find((r: { route: string }) => r.route === route);
+      expect(rowOf("/").bytesPageOnly).toBe(2000); // 只 root，不含 framework
+      expect(rowOf("/hot").bytesPageOnly).toBe(2000); // hot 1500 + shared 500
+      expect(rowOf("/").bytesGzip).toBe(gzipSync(bytes(1000)).length + gzipSync(bytes(2000)).length);
+      expect(rowOf("/hot").bytesGzip).toBe(
+        gzipSync(bytes(1000)).length + gzipSync(bytes(1500)).length + gzipSync(bytes(500)).length,
+      );
+      expect(json.metrics.gate).toBe("bytes");
+      expect(Object.keys(json.metrics.definitions).sort()).toEqual(["bytes", "bytesGzip", "bytesPageOnly"]);
       expect(json.violations).toEqual([]);
       expect(code).toBe(0);
     } finally {
@@ -274,6 +285,10 @@ describe("check-bundle-budget：webpack 兼容", () => {
       const byRoute = Object.fromEntries(json.routes.map((r: { route: string; bytes: number }) => [r.route, r.bytes]));
       expect(byRoute["/"]).toBe(700); // lazy 被全局 loadable 排除
       expect(byRoute["/hot"]).toBe(1000);
+      // webpack 产物不区分框架 chunk：bytesPageOnly 退回 bytes（口径定义里写明）
+      const rowOf = (route: string) => json.routes.find((r: { route: string }) => r.route === route);
+      expect(rowOf("/").bytesPageOnly).toBe(700);
+      expect(rowOf("/hot").bytesPageOnly).toBe(1000);
       expect(code).toBe(0);
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -384,6 +399,9 @@ describe("check-bundle-budget：--report 只读建议", () => {
       expect(out).toContain("可下调（实测比预算低 5% 以上；棘轮只降不升，这条要人工决定）（1 条）");
       expect(out).toContain("- /hot：实测 ");
       expect(out).toContain("产物出处：提交 ");
+      // W8-01：文本报告同样输出口径仲裁；夹具数与雷达值差两个量级，结论是未仲裁
+      expect(out).toContain("口径仲裁（同一份产物，三个数；雷达观测 694863 B");
+      expect(out).toContain("结论：未仲裁");
       expect(readFileSync(join(root, "scripts/bundle-budget.json"), "utf8")).toBe(before);
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -412,6 +430,17 @@ describe("check-bundle-budget：--report 只读建议", () => {
       expect(json.provenance.bundleDirty).toBe(0);
       expect(json.provenance.bundleDirtyPaths).toEqual([]);
       expect(json.provenance.stale).toBe(false);
+      // W8-01：--report --json 带口径定义与仲裁块；夹具数（/ 门禁 9500 B、去框架 8500 B、
+      // gzip 约几十 B）与雷达值 694,863 B 差两个量级，两个候选都落不进 ±5%， verdict 必须是未仲裁
+      expect(json.metrics.gate).toBe("bytes");
+      expect(json.metrics.radarObserved).toEqual({
+        route: "/",
+        bytes: 694863,
+        source: "upgrade-radar 310 轮（取数来源未登记）",
+      });
+      expect(json.metrics.arbitration.route).toBe("/");
+      expect(json.metrics.arbitration.gateBytes).toBe(9500);
+      expect(json.metrics.arbitration.verdict).toBe("unresolved");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

@@ -39,6 +39,7 @@ import {
   handleDramaCalendarRefresh,
   handleDramaRankingsRefresh,
   handlePluginUrlHealth,
+  handleVideoHarvest,
   runRetentionMainPhase,
   previewRetentionSideEffects,
   applyRetentionSideEffects,
@@ -59,6 +60,7 @@ export {
   handleDramaCalendarRefresh,
   handleDramaRankingsRefresh,
   handlePluginUrlHealth,
+  handleVideoHarvest,
   previewDataRetention,
 };
 
@@ -145,9 +147,9 @@ export interface PatrolSelection {
   depth: { unchecked: number; checked: number };
 }
 
-export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation";
+export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "video_harvest";
 
-export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation"];
+export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "video_harvest"];
 
 /** data_retention 任务的参数：mode 决定走哪条路，apply 决定是否真的动手 */
 export interface DataRetentionPayload {
@@ -225,6 +227,10 @@ export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   { kind: "drama_rankings_refresh", intervalMs: 86_400_000 },
   // MCP 审计/配额双写对账（ADR-0010）：每天 5 点校验 quota==audit，差异告警 + 过期 key 清理
   { kind: "mcp_audit_reconciliation", intervalMs: 86_400_000 },
+  // 视频采集（W4-05）：每 6 小时触发 web 端 /api/cron/video-harvest 一轮，
+  // 与此前 GitHub Actions video-harvest.yml 的 `17 */6 * * *` 同频；触发收敛后
+  // 唯一自动触发就是本条（workflow 的 schedule 已停用，只留手动 dispatch）。
+  { kind: "video_harvest", intervalMs: 6 * 3600_000 },
 ];
 
 /**
@@ -537,7 +543,7 @@ export interface JobSchedulePolicy {
  * kind 声明得像已排期、实际根本不在排期表），读声明会得到与运行时相反的结论。
  *
  * 一致性规则由 `test/upgrade-batch1.test.ts` 的「排期声明与实际间隔一致」守卫锁定：
- *   1h→HOURLY、4h→X4H、1d→DAILY（或 DAILY3AM / DAILY4AM / DAILY5AM）、7d→WEEKLY；
+ *   1h→HOURLY、4h→X4H、6h→X6H、1d→DAILY（或 DAILY3AM / DAILY4AM / DAILY5AM）、7d→WEEKLY；
  *   不在排期表里的 kind 必须写 NOT_SCHEDULED（= 绝不自动入队），手动专属写 MANUAL。
  * 注意：DAILY3AM/4AM/5AM 里的小时是**名义值**——运行时按「距上次入队满 24h」触发，
  * 并不在固定时刻，保留别名只是为了管理端展示的可读性。
@@ -570,6 +576,9 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
   drama_calendar_refresh: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
   drama_rankings_refresh: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
   mcp_audit_reconciliation: { cron: "DAILY5AM", timeoutMs: 300_000, maxConcurrency: 1 },
+  // 视频采集：6h 一轮（X6H），预算 10 分钟（触发超时 540s + 事件落库余量）；
+  // 采集本身是 web 端执行，本任务只触发 + 记事件，预算到点即标 cancelling。
+  video_harvest: { cron: "X6H", timeoutMs: 600_000, maxConcurrency: 1 },
 };
 
 /**
@@ -617,6 +626,7 @@ const CRON_EXPRS = {
   X30MIN: "\u002a/30 \u002a \u002a \u002a \u002a",
   HOURLY: "0 \u002a \u002a \u002a \u002a",
   X4H: "0 \u002a/4 \u002a \u002a \u002a",
+  X6H: "0 \u002a/6 \u002a \u002a \u002a",
   DAILY: "0 0 \u002a \u002a \u002a",
   DAILY3AM: "0 3 \u002a \u002a \u002a",
   DAILY4AM: "0 4 \u002a \u002a \u002a",
@@ -788,7 +798,7 @@ export class JobRunner {
     this.budgetOverrides = opts.budgetOverrides;
     this.taskRegistry = new TaskRegistry();
     /**
-     * 执行分派的**唯一**事实源（ARC-02 收口）：14 个 kind 全部在此登记。
+     * 执行分派的**唯一**事实源（ARC-02 收口）：20 个 kind 全部在此登记。
      * 此前注册表只登记 4 个 kind，而 process() 另有一套 switch 覆盖 12 个分支——
      * 新增 kind 要改两处，漏改一处就会出现「注册了不执行」或「执行了没登记」的漂移。
      * 构造函数末尾的覆盖断言会把这种漂移变成启动即失败。
@@ -846,6 +856,9 @@ export class JobRunner {
     });
     this.taskRegistry.register("drama_rankings_refresh", async () => {
       await this.runDramaRankingsRefresh();
+    });
+    this.taskRegistry.register("video_harvest", async ({ payload }) => {
+      await this.runVideoHarvest((payload ?? {}) as { dryRun?: boolean; categoryId?: string; mode?: "hybrid" | "policy" | "autonomous" });
     });
     this.taskRegistry.register("backup_restore", async ({ payload, run }) => {
       // jobId 由 Runner 通过执行句柄注入而不是放在 payload 里：入队时还拿不到 id
@@ -1788,6 +1801,19 @@ export class JobRunner {
   private async runDramaRankingsRefresh(): Promise<void> {
     // 与 runDramaCalendarRefresh 同口径：summary 由 handler 内部落库，调用方不消费。
     await handleDramaRankingsRefresh(this.ctx);
+  }
+
+  /**
+   * 视频采集（W4-05）：只触发 web 端 cron 路由 + 记事件流，采集执行在 web 侧。
+   * 前置（NAVHUB_WEB_ORIGIN/NAVHUB_SITE_URL + CRON_SECRET）缺失时 handler 抛错，
+   * 走 JobRunner 的失败重试（MAX_JOB_ATTEMPTS=3）与重试耗尽告警，不静默跳过。
+   */
+  private async runVideoHarvest(payload: {
+    dryRun?: boolean;
+    categoryId?: string;
+    mode?: "hybrid" | "policy" | "autonomous";
+  }): Promise<void> {
+    return handleVideoHarvest(this.ctx, payload);
   }
 
   /**

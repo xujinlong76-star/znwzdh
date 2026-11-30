@@ -117,6 +117,7 @@ describe("cron 调度语义", () => {
     const ALLOWED_BY_INTERVAL: Array<{ ms: number; aliases: string[] }> = [
       { ms: 3_600_000, aliases: ["HOURLY"] },
       { ms: 4 * 3_600_000, aliases: ["X4H"] },
+      { ms: 6 * 3_600_000, aliases: ["X6H"] },
       { ms: 86_400_000, aliases: ["DAILY", "DAILY3AM", "DAILY4AM", "DAILY5AM"] },
       { ms: 7 * 86_400_000, aliases: ["WEEKLY"] },
     ];

@@ -17,10 +17,10 @@ export const runtime = 'nodejs'
 /**
  * 定时自动化采集与过时内容轮换 Cron 端点
  *
- * 接入方式：
- * 1. Vercel Cron: 配置 vercel.json 自动定期唤起；
- * 2. GitHub Actions Scheduled Workflow: curl -H "Authorization: Bearer $CRON_SECRET" ...
- * 3. 宿主机 crontab / Linux 定时器。
+ * 触发归属（W4-05，2026-11-30）：唯一自动触发是中枢 JobRunner 的 `video_harvest`
+ * （`apps/api/src/jobs.ts`，每 6 小时一轮；调度与重试归中枢，执行在本路由）。
+ * `.github/workflows/video-harvest.yml` 只留 workflow_dispatch 手动兜底；
+ * Vercel Cron / 宿主机 crontab 不再是触发方——三选一已收敛，不要再加第二路调度。
  *
  * 升级说明：此前本路由是三个采集入口里唯一**不取租约锁**的——cron 与手动任务
  * 可以并行跑两轮全量采集，只靠 ifVersion 冲突重放兜底（重放 = 重跑全部上游搜索）。

@@ -99,6 +99,14 @@ export const JobPayloadSchemas = {
   drama_calendar_refresh: z.object({}).strict(),
   drama_rankings_refresh: z.object({}).strict(),
 
+  video_harvest: z
+    .object({
+      dryRun: z.boolean().optional(),
+      categoryId: z.string().min(1).max(200).optional(),
+      mode: z.enum(["hybrid", "policy", "autonomous"]).optional(),
+    })
+    .strict(),
+
   mcp_audit_reconciliation: z
     .object({
       windowStart: z.number().int().min(0).optional(),

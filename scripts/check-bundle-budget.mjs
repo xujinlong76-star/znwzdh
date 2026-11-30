@@ -11,6 +11,18 @@
  *     扣除异步 chunk 与只对旧浏览器下发的 polyfills；
  *   - 数值为未压缩字节数（gzip 后约为 1/3）。
  *
+ * 口径统一（W8-01，2026-11-30）：同一份生产产物，一次测量，输出三个数——
+ *   - `bytes`（门禁口径，唯一判据）：未压缩初始 JS，含 rootMainFiles 框架运行时；
+ *   - `bytesPageOnly`（对照口径 A）：同一 chunk 集去掉框架运行时的未压缩字节；
+ *   - `bytesGzip`（对照口径 B）：同一 chunk 集逐文件 gzip（level 6）后的字节和。
+ * 背景：雷达 310 轮报 `/` 694,863 B，与预算文件 2026-11-24 实测 1,415,505 B
+ * 差约 2 倍，两数来源不同、从未对齐，无法用「压缩与否」解释（gzip 约为 1/3）。
+ * `--report` 据此对 `/` 做仲裁：两个候选口径哪个落在雷达值 ±5% 内，哪个就是
+ * 雷达口径；两个都不落，结论写「未仲裁」，雷达须登记取数来源——本脚本不猜。
+ * 仲裁结论未定之前，预算文件只认门禁口径 `bytes`（见 bundle-budget.json `_metrics`）。
+ * 数字仲裁本身须 CI 干净构建验证：本机跑不出干净生产构建时，只落地口径与脚本，
+ * 不编造「哪个为准」的结论。
+ *
  * 两种构建产物的取数方式（Next 16 起 Turbopack 是唯一打包器，产物结构全变）：
  *
  *   A. webpack（Next ≤15，历史兼容）：
@@ -56,6 +68,7 @@
  * 报数，只是不挡路。
  */
 import { readFileSync, statSync, existsSync, writeFileSync, readdirSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { annotationLine, MAX_ANNOTATIONS } from "./vitest-github-reporter.mjs";
@@ -157,14 +170,43 @@ function fileSize(rel) {
   }
 }
 
-function sumBytes(files, skip) {
-  let total = 0;
-  for (const f of files) {
-    const disk = toDisk(f);
-    if (skip?.has(disk)) continue;
-    total += fileSize(disk);
+/**
+ * 逐文件 gzip 体积（level 6，与传输口径同档），按磁盘路径缓存：
+ * 同一个共享 chunk 会被几十条路由共用，只压一次，否则 --report 要多花几倍时间。
+ */
+const gzipSizeCache = new Map();
+function fileGzipSize(rel) {
+  const hit = gzipSizeCache.get(rel);
+  if (hit !== undefined) return hit;
+  let n = 0;
+  try {
+    n = gzipSync(readFileSync(join(appDir, rel)), { level: 6 }).length;
+  } catch {
+    n = 0; // 缺失文件与 fileSize 同口径：不致命，计 0
   }
-  return total;
+  gzipSizeCache.set(rel, n);
+  return n;
+}
+
+/**
+ * 同一份 chunk 集产三个数（W8-01 口径统一）：
+ *   - bytes：门禁口径（未压缩，含框架）——唯一判据；
+ *   - bytesPageOnly：去框架口径；frameworkFiles 为 null（webpack 产物不区分框架）
+ *     时退回 bytes，并在口径定义里写明该退化；
+ *   - bytesGzip：同一 chunk 集逐文件 gzip 之和（传输口径）。
+ */
+function measureFiles(files, frameworkFiles) {
+  const fw = frameworkFiles ? new Set(frameworkFiles) : null;
+  let bytes = 0;
+  let pageOnly = 0;
+  let gzip = 0;
+  for (const f of files) {
+    const s = fileSize(f);
+    bytes += s;
+    if (fw === null || !fw.has(f)) pageOnly += s;
+    gzip += fileGzipSize(f);
+  }
+  return { bytes, bytesPageOnly: fw === null ? bytes : pageOnly, bytesGzip: gzip, chunkCount: files.length };
 }
 
 // ---------------------------------------------------------------------------
@@ -188,7 +230,9 @@ function collectWebpack() {
   for (const [route, files] of Object.entries(manifest.pages ?? {})) {
     if (!route.endsWith("/page")) continue;
     const url = route.replace(/^\/app/, "").replace(/\/page$/, "") || "/";
-    rows.push({ route: url, bytes: sumBytes(files, asyncChunks) });
+    // webpack 产物不区分框架 chunk：bytesPageOnly 退回 bytes（见 measureFiles）
+    const diskFiles = files.map(toDisk).filter((f) => !asyncChunks.has(f));
+    rows.push({ route: url, ...measureFiles(diskFiles, null) });
   }
   return { bundler: "webpack", rows };
 }
@@ -246,7 +290,8 @@ function collectTurbopack() {
         for (const c of info.chunks ?? []) chunks.add(toDisk(c));
       }
     }
-    rows.push({ route: url, bytes: sumBytes([...chunks], asyncChunks) });
+    const diskFiles = [...chunks].filter((f) => !asyncChunks.has(f));
+    rows.push({ route: url, ...measureFiles(diskFiles, framework) });
   }
   return { bundler: "turbopack", rows };
 }
@@ -486,6 +531,51 @@ if (!collected) {
 const rows = collected?.rows ?? [];
 rows.sort((a, b) => b.bytes - a.bytes);
 
+// ---------------------------------------------------------------------------
+// 口径仲裁（W8-01）：同一份产物、同一 chunk 集的三个数 + 雷达观测值的比对
+// ---------------------------------------------------------------------------
+
+/** 雷达 310 轮报的 `/` 数值；取数来源未登记，这里只当「待解释的观测值」，不当真理 */
+const RADAR_OBSERVED = { route: "/", bytes: 694_863, source: "upgrade-radar 310 轮（取数来源未登记）" };
+
+const METRIC_DEFINITIONS = {
+  bytes: "门禁口径（唯一判据）：未压缩初始 JS 字节，含 rootMainFiles 框架运行时，扣异步 chunk。",
+  bytesPageOnly: "对照口径 A：同一 chunk 集去掉框架运行时的未压缩字节（webpack 产物不区分框架，退回 bytes）。",
+  bytesGzip: "对照口径 B：同一 chunk 集逐文件 gzip（level 6）后的字节和（传输口径）。",
+};
+
+/**
+ * 仲裁 `/`：两个候选口径哪个落在雷达值 ±5% 内，哪个就是雷达口径；
+ * 两个都不落 → verdict "unresolved"，雷达须登记取数来源，本脚本不猜。
+ * 匹配阈值 5% 是「同一构建、同一 chunk 集」的合理抖动带（chunk 内容不变时
+ * gzip 大小逐字节确定，±5% 只容 chunk 划分/框架版本的微差）。
+ */
+function arbitrateMetrics(allRows) {
+  const home = allRows.find((r) => r.route === "/");
+  if (!home) return null;
+  const relDiff = (n) => Math.abs(n - RADAR_OBSERVED.bytes) / RADAR_OBSERVED.bytes;
+  const candidates = [
+    { key: "bytesPageOnly", label: "去框架口径", value: home.bytesPageOnly, relDiff: relDiff(home.bytesPageOnly) },
+    { key: "bytesGzip", label: "gzip 传输口径", value: home.bytesGzip, relDiff: relDiff(home.bytesGzip) },
+  ];
+  const match = candidates.filter((c) => c.relDiff <= 0.05).sort((a, b) => a.relDiff - b.relDiff)[0] ?? null;
+  return {
+    route: RADAR_OBSERVED.route,
+    observed: RADAR_OBSERVED,
+    gateBytes: home.bytes,
+    candidates,
+    verdict: match ? match.key : "unresolved",
+  };
+}
+
+const arbitration = arbitrateMetrics(rows);
+const metricsBlock = {
+  gate: "bytes",
+  definitions: METRIC_DEFINITIONS,
+  radarObserved: RADAR_OBSERVED,
+  arbitration,
+};
+
 const violations = [];
 for (const r of rows) {
   const limit = budgets.routes?.[r.route] ?? budgets.default;
@@ -563,6 +653,7 @@ function runReport(meta) {
           violations,
           report: d,
           headroom: HEADROOM,
+          metrics: metricsBlock,
         },
         null,
         2,
@@ -597,6 +688,23 @@ function runReport(meta) {
       ? `\n下一步：提交当前改动 → 重新 build → node scripts/check-bundle-budget.mjs --raise --reason="为什么必须上调"`
       : `\n下一步：没有需要上调的路由；补条目与收紧请按上面的数字手改 bundle-budget.json（一次一批，别和代码改动混在一个提交里）`,
   );
+  // 口径仲裁（W8-01）：只读，不影响门禁结论
+  if (arbitration) {
+    const a = arbitration;
+    console.log(`\n口径仲裁（同一份产物，三个数；雷达观测 ${a.observed.bytes} B，来源 ${a.observed.source}）`);
+    console.log(`  - / 门禁口径 bytes：${kb(a.gateBytes)}（${a.gateBytes} B）`);
+    for (const c of a.candidates) {
+      console.log(
+        `  - / ${c.label} ${c.key}：${kb(c.value)}（${c.value} B），与雷达值偏差 ${(c.relDiff * 100).toFixed(1)}%`,
+      );
+    }
+    if (a.verdict === "unresolved") {
+      console.log("  - 结论：未仲裁——两个候选口径与雷达值偏差均 >5%，雷达须登记取数来源；预算仍只认门禁口径");
+    } else {
+      const hit = a.candidates.find((c) => c.key === a.verdict);
+      console.log(`  - 结论：雷达口径 ≈ ${hit.label}（${hit.key}），偏差 ${(hit.relDiff * 100).toFixed(1)}%——门禁仍只认 bytes，雷达此后采被钉死的口径`);
+    }
+  }
 }
 
 /**
@@ -749,7 +857,7 @@ if (reportMode) {
 } else if (raiseMode) {
   runRaise(provenanceLines());
 } else if (jsonMode) {
-  console.log(JSON.stringify({ distDir, bundler: collected.bundler, routes: rows, violations }, null, 2));
+  console.log(JSON.stringify({ distDir, bundler: collected.bundler, routes: rows, violations, metrics: metricsBlock }, null, 2));
 } else {
   console.log(`[bundle] 构建目录：apps/web/${distDir}（打包器 ${collected.bundler}，未压缩字节）`);
   for (const r of rows.slice(0, 10)) {

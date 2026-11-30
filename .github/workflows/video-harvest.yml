@@ -1,20 +1,19 @@
 name: video-harvest
 
-# 为什么需要这个文件：
-#   `apps/web-overlay/src/app/api/cron/video-harvest` 一直存在，但仓库里**没有任何
-#   调度器在调它**（无 vercel.json、无 workflow 引用）。所谓「定时自动采集」
-#   实际上一次都不会发生，只有人工点按钮才跑。
+# 触发归属（W4-05，2026-11-30）：自动调度已收敛到中枢 JobRunner——
+# `apps/api/src/jobs.ts` 的 `video_harvest`（DEFAULT_CRON_SCHEDULES 每 6 小时一轮，
+# 与此前这里的 `17 */6 * * *` 同频），重试与事件流同样归中枢（MAX_JOB_ATTEMPTS=3）。
+# 本文件只留 workflow_dispatch 手动兜底（中枢停机/排障时人工补跑一轮）；schedule
+# 已停用——两个调度器并存会让触发间隔从 6 小时变成约 3 小时（相位不同），且 web 端
+# 租约只能防并发、不能把「多触发一轮」变成「没触发」。
+# 恢复自动调度的唯一正确做法是修中枢排期，不是把这里的 schedule 加回来。
+# 前置：api 须以 NAVHUB_JOBS_ENABLED != 0 长期运行（main.ts 默认开启）。
 #
 # 前置 secrets（在仓库 Settings → Secrets 配置）：
 #   NAVHUB_SITE_URL  站点根地址，例如 https://navhub.example.com（不带尾斜杠）
 #   CRON_SECRET      与服务端 CRON_SECRET 一致；未配置时服务端会 fail-closed 返回 503
-#
-# 时间选 :17 而不是整点：GitHub Actions 的 schedule 在整点最拥堵，
-# 延迟可达十几分钟，错峰更稳定。
 
 on:
-  schedule:
-    - cron: '17 */6 * * *'      # 每 6 小时一次
   workflow_dispatch:
     inputs:
       dryRun:

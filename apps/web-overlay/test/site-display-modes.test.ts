@@ -206,12 +206,22 @@ describe('Cookie + localStorage 双写零闪烁 SSR 契约（view-mode-cookie）
 
     const vmSrc = overlaySource('src/app/vm/[mode]/page.tsx')
     expect(vmSrc).toContain('generateStaticParams')
-    // 默认导出仍与首页同源；generateMetadata 改成显式包装，让 route-titles 守卫
-    // 能看到可见的标题来源（单纯重导出扫不到），title/description 仍取首页运行时值。
-    expect(vmSrc).toContain('export { default } from "../../page"')
+    // W8-02 轻量变体：不再重导出首页 default（重导出会把 NavigationContent
+    // 拉进变体路由的模块图，变体 chunk 与首页同量、拆分等于没拆）；标题仍与首页
+    // 同源（getHomeSeo 搜索口径），route-titles 守卫看得见的来源仍在。
+    expect(vmSrc).not.toContain('export { default } from "../../page"')
+    expect(vmSrc).not.toContain('from "../../page"')
+    // 守卫只拦模块图（import 行），不拦注释里的解释性文字
+    expect(vmSrc).not.toMatch(/^import[^\n]*navigation-content/m)
+    expect(vmSrc).not.toMatch(/^import[^\n]*NavigationContent/m)
+    expect(vmSrc).toContain('VmLightContent')
+    expect(vmSrc).toContain('initialCardDisplayMode={initialCardDisplayMode}')
     expect(vmSrc).toContain('export async function generateMetadata')
-    expect(vmSrc).toContain('title: base.title')
-    expect(vmSrc).toContain('description: base.description')
+    expect(vmSrc).toContain('title: seo.title')
+    expect(vmSrc).toContain('description: seo.description')
+    expect(vmSrc).toContain('export const revalidate = 60')
+    // 变体不读 cookies()（读了就动态化、ISR 作废）：只查代码行，注释里的解释性文字除外
+    expect(vmSrc.replace(/\/\*[\s\S]*?\*\//g, '')).not.toContain('await cookies()')
 
     const storageSrc = overlaySource('src/lib/modular/home-diy-storage.ts')
     expect(storageSrc).toContain('writeViewModeCookie(next.cardDisplayMode)')

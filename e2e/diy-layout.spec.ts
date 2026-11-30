@@ -783,6 +783,14 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     const dstBefore = await getCardIdsInBlock(dstBlock);
     expect(srcBefore.length).toBeGreaterThanOrEqual(4);
 
+    // 框选前先滚回顶部再读几何：expandAllSubgroups 的 click 会把页面自动滚到
+    // 537px（探针 probe-marquee-r1/r2 实测：expand 前 scrollY=0，expand 后=537），
+    // 之后 boundingBox（视口相对坐标）读到的框选起点 y=-121 已在视口外，
+    // mouse.down 落不到页面上、marquee-box 根本不出现。滚回顶部后起点 (294,416)
+    // 落在区块空白 SECTION 上、框选正常出现（探针 r2：marquee-box=1，选中 2 张）。
+    // 断言与超时不动；读几何前滚、与批量拖拽前已有的 scrollTo 同款。
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
+    await page.waitForTimeout(300);
     // 1) 从源区块左上角内边距空白区拉框覆盖前 2+ 张卡片
     const srcBlockBox = (await srcBlock.boundingBox())!;
     const card0Box = (await srcBlock.getByTestId('site-card').nth(0).boundingBox())!;

@@ -290,6 +290,17 @@
    "why": "同一枚体积门禁的 CI 兜底档：全量扫 apps/web-overlay/public（含别人未提交的文件），与 pre-push 的 --unpushed 档共用同一份 LIMITS；跑在 build 之前，不依赖构建产物。步骤级接线的事实源是 scripts/lib/ci-defused.mjs 的 web-public-asset-size"
   },
   {
+   "name": "pseudo-guards",
+   "when": "ci",
+   "job": "test-web",
+   "blocks": true,
+   "test": [
+    "scripts/check-pseudo-guards.test.mjs",
+    "scripts/prepush-gates.test.ts"
+   ],
+   "why": "伪守卫静态棘轮（W147/W179）：扫描测试源码里读源码文本做断言的结构性恒绿/恒红守卫（indexOf 顺序 / 剥注释后只在注释 / 常量自证），全量测试跑绿不代表它们能拦住回归；静态判据圈成基线只许减不许增。verify.mjs 也真跑同一脚本；步骤级接线见 ci-defused.mjs 的 web-pseudo-guards"
+  },
+  {
    "name": "test-web",
    "when": "ci",
    "job": "test-web",

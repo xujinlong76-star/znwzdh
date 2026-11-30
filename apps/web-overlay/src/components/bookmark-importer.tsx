@@ -41,6 +41,7 @@ import {
   buildStagingItems,
   fingerprintUrl,
   platformShortcut,
+  splitOutboundItems,
   type CategoryNode,
   type Confidence,
   type ImportBookmarkHealth,
@@ -308,6 +309,8 @@ export function BookmarkImporter({
   const [healthProbeProgress, setHealthProbeProgress] = useState<{ done: number; total: number } | null>(null)
   const [healthProbeError, setHealthProbeError] = useState<string | null>(null)
   const [healthFilter, setHealthFilter] = useState<ImportHealthBucket | 'all'>('all')
+  /** 上一次 AI 归类时因隐私门留在本地、未发给 LLM 的条数（为 0 时徽章不显示） */
+  const [aiLocalOnlyCount, setAiLocalOnlyCount] = useState(0)
   const [importResult, setImportResult] = useState<ImportResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -829,7 +832,13 @@ export function BookmarkImporter({
       ? categoryOptions
       : [{ slug: item.suggestedCategorySlug, label: categoryOptions.find((o) => o.slug === item.suggestedCategorySlug)?.label ?? '暂不分类（导入后再归类）' }]
 
-  /** AI 批量归类：失败只保留已完成部分，绝不把失败说成成功 */
+  /**
+   * AI 批量归类：失败只保留已完成部分，绝不把失败说成成功。
+   * 隐私门（铁律「隐私链接不出端」）：先经 `splitOutboundItems` 分流，
+   * 只有 `outbound` 进 `/api/hub/sites/batch-classify` 的 fetch 体；
+   * `localOnly` 的私密项不发送、不重算——它们的分类建议只来自入 staging
+   * 时的本地 `classifyCategory`，用户在 Step 3 的手动改判也不被覆盖。
+   */
   const handleAiBatchClassify = async () => {
     if (items.length === 0 || isAiClassifying) return
     setIsAiClassifying(true)
@@ -840,8 +849,11 @@ export function BookmarkImporter({
       const chunkSize = 30
       const targets = items.filter((b) => b.toPrivate || b.toPublic)
       const listToProcess = targets.length > 0 ? targets : items
-      for (let i = 0; i < listToProcess.length; i += chunkSize) {
-        const chunk = listToProcess.slice(i, i + chunkSize)
+      // 隐私门：私密项只走本地，绝不进下面任何一次 fetch 体
+      const { outbound, localOnly } = splitOutboundItems(listToProcess)
+      setAiLocalOnlyCount(localOnly.length)
+      for (let i = 0; i < outbound.length; i += chunkSize) {
+        const chunk = outbound.slice(i, i + chunkSize)
         const res = await fetch('/api/hub/sites/batch-classify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -2021,6 +2033,7 @@ export function BookmarkImporter({
                     <Badge variant="secondary" className="font-mono bg-muted/80 px-2 py-0.5 rounded-full">个人收藏 {counts.privateSelected}</Badge>
                     <Badge variant="secondary" className="font-mono bg-muted/80 px-2 py-0.5 rounded-full">公共投稿 {counts.publicSelected}</Badge>
                     {aiClassifiedCount > 0 && <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">✨ AI 补全 {aiClassifiedCount} 条</Badge>}
+                    {aiLocalOnlyCount > 0 && <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400">🔒 {aiLocalOnlyCount} 条私密仅本地归类，未发给 AI</Badge>}
                   </div>
                   <p className="text-[11px] text-muted-foreground">
                     格式 {parseMeta?.format ?? '—'} · 公共库索引 {indexReady ? publicSiteCount : '不可用'} 站 · 识别文件夹 {parseMeta?.folders ?? 0} 个 · 批内重复丢弃 {parseMeta?.duplicates ?? 0} 条

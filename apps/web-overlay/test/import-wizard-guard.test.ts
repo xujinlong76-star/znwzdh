@@ -22,6 +22,10 @@ const REPORT = readFileSync(
   fileURLToPath(new URL('../src/lib/import-dedup-report.ts', import.meta.url)),
   'utf8',
 )
+const WORKBENCH = readFileSync(
+  fileURLToPath(new URL('../src/lib/import-workbench.ts', import.meta.url)),
+  'utf8',
+)
 const UNDO = readFileSync(
   fileURLToPath(new URL('../src/lib/undo-stack.ts', import.meta.url)),
   'utf8',
@@ -211,6 +215,38 @@ describe('汇总页诚实', () => {
   it('2xx 读不出条数仍记未确认（沿用旧台账口径）', () => {
     expect(IMPORTER).toContain('unconfirmedCount += chunk.length')
     expect(IMPORTER).toContain('未能确认')
+  })
+})
+
+describe('隐私门：私密 URL 不得出端（commit 3，铁律「隐私链接不出端」）', () => {
+  it('AI 归类先经 splitOutboundItems 分流：fetch 体只吃 outbound 分片', () => {
+    expect(IMPORTER).toContain('splitOutboundItems')
+    expect(IMPORTER).toContain('splitOutboundItems(listToProcess)')
+    expect(IMPORTER).toContain('const { outbound, localOnly } = splitOutboundItems(listToProcess)')
+    // 分片循环的输入必须是 outbound，不许再直接切未分流的 listToProcess
+    expect(IMPORTER).toContain('outbound.slice(i, i + chunkSize)')
+    expect(IMPORTER).not.toContain('listToProcess.slice(i, i + chunkSize)')
+    // fetch 体仍按原口径拼 chunk（非私密项行为不变），且体里不许出现 localOnly
+    expect(IMPORTER).toContain("fetch('/api/hub/sites/batch-classify'")
+    expect(IMPORTER).toContain('items: chunk.map((b) => ({ id: b.id, title: b.title, url: b.url, folder: b.folder }))')
+    expect(IMPORTER).not.toContain('localOnly.map')
+    expect(IMPORTER).not.toContain('localOnly.slice')
+  })
+
+  it('私密项留在本地：AI 按钮后徽章如实报出未发给 AI 的条数', () => {
+    expect(IMPORTER).toContain('aiLocalOnlyCount')
+    expect(IMPORTER).toContain('setAiLocalOnlyCount(localOnly.length)')
+    expect(IMPORTER).toContain('条私密仅本地归类，未发给 AI')
+  })
+
+  it('门是 commit 2 可复用的 helper：探针 hook 点写明在 import-workbench，不发明探针端点', () => {
+    expect(WORKBENCH).toContain('export function splitOutboundItems')
+    expect(WORKBENCH).toContain('export function isOutboundSafe')
+    expect(WORKBENCH).toContain('commit 2')
+    expect(WORKBENCH).toContain('未检·私密')
+    // 本 commit 不建探针端点：向导里不许出现探针 fetch
+    expect(IMPORTER).not.toContain('probeCandidates')
+    expect(IMPORTER).not.toContain('/api/hub/sites/batch-probe')
   })
 })
 

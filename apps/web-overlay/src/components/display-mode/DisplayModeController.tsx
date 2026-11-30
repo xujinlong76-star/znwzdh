@@ -233,23 +233,34 @@ export function DisplayModeController({
   /** 提交后把滚动锚点推回原视口位置（双 rAF：等 React 提交 + 布局完成）。
    *  2026-11-30 电脑实测：一次回正会残留 -13.5px——双 rAF 时锚点上方
    *  的 `.cv-auto-section`（content-visibility: auto）仍是占位高度，
-   *  回正滚动后它们才展开成真实高度、把锚点又顶上去 13.5px；因此回正
-   *  后 180ms / 360ms 再各补一刀（restoreAnchor 自带 |delta|<1 时不动，
-   *  残留已消时补刀是空操作），最多两刀；新提交先取消旧补刀。 */
+   *  回正滚动后它们才展开成真实高度、把锚点又顶上去 13.5px；沉降台阶
+   *  是离散的、可落在固定 180ms/360ms 补刀窗口之后（Phase D 复现：
+   *  残留 25.75px，容差 3px），固定两刀覆盖不完全。因此补刀改自适应：
+   *  每 120ms 补一刀并重读残留（restore 返回回正后残留），连续两次
+   *  残留 <1px（约 240ms 无台阶）才算滚动稳定、停刀；3s 上限兜底
+   *  （超时停刀、不无限轮询；残留已消时补刀是空操作）。新提交先取消旧补刀。 */
   const restoreScrollAnchor = useCallback(
     (anchor: { siteId: string; viewportTop: number } | null) => {
       if (!anchor) return
       cancelAnchorSettleTimer()
+      const startedAt = Date.now()
+      let stableTicks = 0
+      const tick = () => {
+        const residual = restoreAnchor(anchor)
+        if (residual === null || residual < 1) {
+          stableTicks += 1
+        } else {
+          stableTicks = 0
+        }
+        if (stableTicks >= 2 || Date.now() - startedAt >= 3000) {
+          anchorSettleTimerRef.current = null
+          return
+        }
+        anchorSettleTimerRef.current = setTimeout(tick, 120)
+      }
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(() => {
-          restoreAnchor(anchor)
-          anchorSettleTimerRef.current = setTimeout(() => {
-            restoreAnchor(anchor)
-            anchorSettleTimerRef.current = setTimeout(() => {
-              restoreAnchor(anchor)
-              anchorSettleTimerRef.current = null
-            }, 180)
-          }, 180)
+          tick()
         })
       })
     },

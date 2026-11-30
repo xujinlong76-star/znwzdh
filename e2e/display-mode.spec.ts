@@ -799,7 +799,11 @@ test.describe('display-mode: bottom sheet @touch', () => {
     expect(box!.height, '抽屉高度须固定在 46vh 附近').toBeGreaterThan(844 * 0.46 - 6)
     expect(box!.height, '抽屉高度须固定在 46vh 附近').toBeLessThan(844 * 0.46 + 6)
     const boxAgain = await panel.boundingBox()
-    expect(boxAgain?.height).toBe(box!.height)
+    // 两次 boundingBox().height 用 toBeCloseTo 而非 toBe：同一布局的
+    // 两次读值也会有浮点尾差（Phase D 实测 388.234375 vs
+    // 388.2343444824219，相差约 3e-5px），严格相等是过度断言；
+    // toBeCloseTo(x, 0) 允许 |差| < 0.5px，0.5px 内即同一几何。
+    expect(boxAgain?.height).toBeCloseTo(box!.height, 0)
 
     // 轻触上半屏（抽屉外的遮罩区）：收起抽屉，且不穿透到底层元素。
     await page.touchscreen.tap(195, 160)

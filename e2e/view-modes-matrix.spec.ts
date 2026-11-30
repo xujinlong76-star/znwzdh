@@ -28,7 +28,10 @@ import { expect, test, type Page } from '@playwright/test'
  * 文本宽度断言的 directory 探针同步改写：目录行自 fc66ea4a 起只有标题，
  * 旧断言量的简介 <p> 已不存在，改量承载标题的内层文本列（见
  * assertTextWidthRatio 内注释）；list/compact 探针未变（渲染器仍有该节点）。
- * 断言本身一条未删，只改探针与钩子。
+ * 断言改写说明：旧钩子 `[data-display-mode-option="<mode>"]` 上的一行
+ * expect（toBeVisible）已删——该钩子随 11 旧选项一并消失；由三行新钩子
+ * expect 替代（surface-opt 可见、surface 确认后面板仍可见、layout-opt
+ * 可见）。其余断言只改探针与钩子、未删。
  */
 
 const ALL_VIEW_MODES = [

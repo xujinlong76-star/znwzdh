@@ -55,21 +55,31 @@ export function useScrollAnchor(options?: { stickyOffset?: number }) {
     return null
   }, [stickyOffset])
 
-  const restore = useCallback((anchor: ScrollAnchor | null) => {
-    if (!anchor || typeof window === 'undefined' || typeof document === 'undefined') return
+  /**
+   * 把锚点卡片推回抓取时的视口位置（瞬时滚动）。
+   * 返回回正后的残留 |delta|（px）；锚点/元素不存在时返回 null。
+   * 调用方（DisplayModeController 的自适应沉降补刀）据此判断锚点是否
+   * 已稳定：残留 <1px 才算稳，否则继续补刀——固定时延的补刀覆盖不了
+   * 落在窗口之后的 .cv-auto-section 沉降台阶（Phase D 复现残留 25.75px）。
+   */
+  const restore = useCallback((anchor: ScrollAnchor | null): number | null => {
+    if (!anchor || typeof window === 'undefined' || typeof document === 'undefined') return null
     const escaped =
       typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
         ? CSS.escape(anchor.siteId)
         : anchor.siteId.replace(/["\\]/g, '\\$&')
     const el = document.querySelector(`[data-site-id="${escaped}"]`)
-    if (!el) return
+    if (!el) return null
     const delta = el.getBoundingClientRect().top - anchor.viewportTop
-    if (Math.abs(delta) < 1) return
+    if (Math.abs(delta) < 1) return Math.abs(delta)
     // 瞬时回正：behavior 必须用 'instant'——'auto' 会跟随 CSS
     // scroll-behavior（<html data-scroll-behavior="smooth"> 下就是 smooth，
     // 2026-11-30 电脑实测：332px 回正滚动在 52ms 时还在半途 scrollY=593、
     // 122ms 才到 568，动画会跟沉降补刀打架）；不用 scrollIntoView。
     window.scrollBy({ top: delta, behavior: 'instant' })
+    // 回正后立刻重读残留：getBoundingClientRect 是同步布局读值，
+    // instant 滚动后的位置已反映在本次读值里。
+    return Math.abs(el.getBoundingClientRect().top - anchor.viewportTop)
   }, [])
 
   return { capture, restore }

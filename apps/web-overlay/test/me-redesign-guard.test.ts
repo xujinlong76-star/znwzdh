@@ -72,12 +72,16 @@ describe('用户中心（/me）重新设计守卫', () => {
     expect(entries).toContain('grid gap-3 md:grid-cols-2')
   })
 
-  it('成长中心采用独立 4 标签分段控制器、3 列 33 徽章零孤儿卡、筛选置顶与自适应 4/16 周热力图', () => {
+  // 2026-11-30 组装线：分段控制器改下划线式、默认 Tab id 由 'tasks' 改为 'today'、
+  // 里程碑预告大卡已删（升级提示只剩 Hero 内一行）；徽章网格与热力图断言不变。
+  it('成长中心采用下划线式 4 标签、Hero 折叠、3 列 33 徽章零孤儿卡、筛选置顶与自适应 4/16 周热力图', () => {
     const panel = read('src/components/user-center/growth-panel.tsx')
     expect(panel).toContain('role="tablist"')
-    expect(panel).toContain('data-growth-segmented-control="true"')
-    expect(panel).toContain('data-next-milestone-card="true"')
-    expect(panel).toContain("activeTab === 'tasks'")
+    expect(panel).toContain('border-b-2')
+    expect(panel).toContain("compact={activeTab !== 'today'}")
+    expect(panel).not.toContain('data-growth-segmented-control="true"')
+    expect(panel).not.toContain('data-next-milestone-card')
+    expect(panel).toContain("activeTab === 'today'")
     expect(panel).toContain("activeTab === 'season'")
     expect(panel).toContain("activeTab === 'badges'")
     expect(panel).toContain("activeTab === 'guide'")

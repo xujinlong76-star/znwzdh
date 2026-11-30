@@ -22,6 +22,17 @@ describe("taxonomy 迁移数据安全", () => {
     await db.close();
   });
 
+  it("显式执行分类种子迁移时创建全部注册类目", async () => {
+    const result = await cleanTaxonomyAndDuplicates(db, { dryRun: false });
+    expect(result.categoriesCreated).toBe(3);
+    const rows = await repo.raw(
+      "SELECT id, enabled FROM categories WHERE id IN (?,?,?) ORDER BY id",
+      ["reg-ai-hardware-and-embodied", "reg-inference-and-deployment", "reg-prompt-engineering"],
+    );
+    expect(rows).toHaveLength(3);
+    expect(rows.every((row) => row.enabled === 1 || row.enabled === true)).toBe(true);
+  });
+
   it("canonical key 保留 www/scheme/query/端口；默认 dry-run，显式合并后才写完整 alias", async () => {
     expect(taxonomyCanonicalUrlKey("https://www.Example.com/path/?utm_source=x#frag")).toBe("https://www.example.com/path");
     expect(taxonomyCanonicalUrlKey("https://example.com/path")).not.toBe(taxonomyCanonicalUrlKey("https://www.example.com/path"));

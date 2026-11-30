@@ -113,8 +113,11 @@ export const vaultRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
    * AAD 域隔离沿用信封内自带的 navhub:e2ee:v{version}:{purpose}，服务端不自造 AAD。
    * 上限与现有 vault PUT 同为 512KB（序列化后 envelope JSON 的字节数），不放宽。
    * 路由级限流 30 次/分钟，与 vault PUT 同口径。
+   * scope 显式声明 public（route-policy 门禁：新写路由不许漏写进隐式基线；
+   * 真正的闸在处理器内 identityTrusted + userDomainWriteAllowed，与
+   * PUT /api/vault/sync 同级，只写调用者自己的导入信封）。
    */
-  app.post("/api/vault/import-sync", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
+  app.post("/api/vault/import-sync", { config: { scope: "public", rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：自建令牌 v1 只发 read，写自己的数据需 write scope
     if (!userDomainWriteAllowed(req as never)) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }

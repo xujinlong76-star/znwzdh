@@ -215,8 +215,12 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     // 才翻转为 2x2（探针实测：刷新后 localStorage 已是 2x2、DOM 仍为 1x1，稍后
     // 才翻转；R6 重载轮卡在 15s 默认超时内未翻转）。断言本身不变（仍要求 2x2），
     // 只把等待从默认 15s 放宽到 60s 轮询；永不翻转仍失败。
+    // R7-chrome 补记：刷新后重渲染会瞬时卸掉卡片节点，getAttribute 此时抛错
+    // （10s 超时，等不到元素），抛错会终结轮询——该轮测试总耗时仅 46.4s，
+    // 60s 轮询根本没跑满。改成抛错时返回 null，让轮询把“瞬时脱离 DOM”当作
+    // “还没翻转”继续等满 60s；断言值与超时预算都不变，永不翻转仍失败。
     await expect
-      .poll(async () => persistedCard.getAttribute('data-bento-span'), { timeout: 60_000 })
+      .poll(async () => persistedCard.getAttribute('data-bento-span').catch(() => null), { timeout: 60_000 })
       .toBe('2x2');
   });
 

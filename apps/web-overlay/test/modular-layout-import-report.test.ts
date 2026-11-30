@@ -322,7 +322,10 @@ describe('接线：台账必须真的被界面读出来', () => {
       expect(canvas, banned).not.toContain(banned)
     }
     // 详情页以前连返回值都不读；现在走动态直装接缝，但台账仍必须被读出来
-    expect(detail).toContain('const { report, persisted } = await installWidgetPresetDirect(preset, mode)')
+    // B 线改写（新行为）：直装返回新增 snapshotBackup / snapshotBackupFailed
+    // （写前快照 + 10 秒撤销条），解构随之扩展；台账照读，不删断言。
+    expect(detail).toContain('const { report, persisted, snapshotBackup, snapshotBackupFailed } =')
+    expect(detail).toContain('await installWidgetPresetDirect(preset, mode, { pluginSlug: plugin.slug })')
     expect(detail).toContain('formatLayoutReport(report, `工作台预设「${plugin.name}」`)')
     expect(detail).toContain('toast.warning(notice.text)')
   })

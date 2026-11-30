@@ -42,6 +42,12 @@ export const WORKSPACE_SNAPSHOT_RESTORE_AUTO_BACKUP_PREFIX = '恢复前自动备
 export const WORKSPACE_SNAPSHOT_INSTALL_AUTO_BACKUP_KEEP = 2
 /** 恢复前自动备份只保留最新这么多份；与安装前自动备份分开记账 */
 export const WORKSPACE_SNAPSHOT_RESTORE_AUTO_BACKUP_KEEP = 2
+/**
+ * B 线：时光机锁定上限——最多同时锁定 5 条。被锁定的快照永不被
+ * FIFO（MAX_COUNT 截断）与自动备份 keep-2 记账挤掉；锁状态随快照
+ * 记录存（`pinned` 字段），解锁后恢复正常淘汰。
+ */
+export const WORKSPACE_SNAPSHOT_MAX_PINNED = 5
 
 export type WorkspaceSnapshotSource = 'manual' | 'install-auto' | 'restore-auto'
 
@@ -53,6 +59,11 @@ export interface WorkspaceSnapshot {
   source: WorkspaceSnapshotSource
   /** install-auto 来源才带：装了哪个插件前备的份 */
   pluginSlug?: string
+  /**
+   * B 线：时光机锁定。被锁定的永不被 FIFO / keep-2 记账挤掉；
+   * 未锁定（undefined/false）时正常淘汰。旧记录无此字段，读作未锁定。
+   */
+  pinned?: boolean
 }
 
 /** 测试可注入的最小存储面：localStorage 的子集 + 键枚举（同 diy-snapshots） */
@@ -123,7 +134,8 @@ function parseSnapshotList(raw: string | null): WorkspaceSnapshot[] {
         typeof e.name === 'string' &&
         typeof e.createdAt === 'number' &&
         isWorkspaceState(e.state) &&
-        (e.source === 'manual' || e.source === 'install-auto' || e.source === 'restore-auto'),
+        (e.source === 'manual' || e.source === 'install-auto' || e.source === 'restore-auto') &&
+        (e.pinned === undefined || typeof e.pinned === 'boolean'),
     )
   } catch {
     return []
@@ -203,12 +215,26 @@ export function saveWorkspaceSnapshot(
     if (!entry.name.startsWith(rule.prefix)) continue
     let keptAuto = 0
     list = list.filter((e) => {
+      // B 线：被锁定的自动备份不计入 keep-2、也不被挤掉
+      if (e.pinned) return true
       if (!e.name.startsWith(rule.prefix)) return true
       keptAuto += 1
       return keptAuto <= rule.keep
     })
   }
-  list = list.slice(0, WORKSPACE_SNAPSHOT_MAX_COUNT)
+  // B 线：MAX_COUNT 截断同样放过被锁定的——按原时间倒序过滤：
+  // 锁定项全留，未锁定项只留最新的 (MAX_COUNT - 锁定数) 份。
+  // 注意不能先把锁定项排到前面再按 createdAt 重排：同毫秒创建的
+  // 快照 createdAt 相同，重排会打乱时间序，导致 keep-2 计数时把
+  // 最旧的未锁定项算成「最新」而误删新项（实测翻车）。
+  const pinnedCount = list.filter((e) => e.pinned).length
+  const keepUnpinned = Math.max(0, WORKSPACE_SNAPSHOT_MAX_COUNT - pinnedCount)
+  let keptUnpinned = 0
+  list = list.filter((e) => {
+    if (e.pinned) return true
+    keptUnpinned += 1
+    return keptUnpinned <= keepUnpinned
+  })
   return writeSnapshotList(storage, list) ? entry : null
 }
 
@@ -232,6 +258,36 @@ export function saveRestoreAutoBackup(
   return saveWorkspaceSnapshot(storage, state, WORKSPACE_SNAPSHOT_RESTORE_AUTO_BACKUP_PREFIX, {
     source: 'restore-auto',
   })
+}
+
+/** B 线：当前已锁定的条数（纯列表口径，UI 与存储共用同一上限判定） */
+export function countPinnedSnapshots(list: WorkspaceSnapshot[]): number {
+  return list.filter((s) => s.pinned).length
+}
+
+/**
+ * B 线：锁定 / 解锁一条快照。锁状态随记录持久化。
+ * 锁定第 6 条时返回 false（不改写），调用方须如实提示「最多锁定 5 条」；
+ * 解锁与锁定不存在的 id（后者）同样返回 false。
+ */
+export function setWorkspaceSnapshotPinned(
+  storage: WorkspaceSnapshotStorage,
+  id: string,
+  pinned: boolean,
+): boolean {
+  const list = readSnapshotList(storage)
+  const target = list.find((s) => s.id === id)
+  if (!target) return false
+  if (pinned && !target.pinned && countPinnedSnapshots(list) >= WORKSPACE_SNAPSHOT_MAX_PINNED) {
+    return false
+  }
+  const next = list.map((s) => {
+    if (s.id !== id) return s
+    if (pinned) return { ...s, pinned: true }
+    const { pinned: _dropped, ...rest } = s
+    return rest
+  })
+  return writeSnapshotList(storage, next)
 }
 
 /** 删除一个版本；不存在或写不进去返回 false */

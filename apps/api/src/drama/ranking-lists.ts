@@ -22,6 +22,14 @@
  *   - 标题长度 < 2 的疑似截断行丢弃并计数（12 月名单“不”字单字标题就是这类脏数据）；
  *   - 单榜解析条目过少（< 20）视为疑似改版，不覆盖该榜快照，只记 lastError；
  *   - 失败下发上一日快照并标 stale；从未抓到过时 status empty，不编榜单。
+ *   - 口径拆分（2026-11-30 短剧重构 P0-5，见 REPORT.md §3）：卡片左下角浮层
+ *     的主数字有热度 / 热搜 / 最高热度三种口径，旧视图原样按源站顺序出榜，
+ *     致 4946万热度的 #1 后面跟着 8485万最高热度的 #11——同榜内数字不可比。
+ *     视图层按 metricLabel 拆口径：热搜值移出热播榜、并入热搜榜视图；每榜
+ *     内按真实数值降序重排并重编名次；“最高热度”是历史峰值、不是当日热度，
+ *     行上保留原文 metricLabel、前端另贴“历史峰值·待复核”徽章，不得冒充
+ *     当日热度。与构建时清洗（adaptDramas.ts Step A）同口径：峰值同样按数值
+ *     参与重排并记录待校验——验收锚点即统一口径后好雨 8485万 #1、王妈 4946万 #2。
  *
  * 注意：三榜 SSR 条数并不都是 99——实测热播榜 25 条、热搜榜 34 条、收藏榜 99 条。
  * 展示上限 30 条/榜是本文件的 DISPLAY_LIMIT，与“每榜 99 条”的旧说法无关。
@@ -331,7 +339,13 @@ export interface RankingListView {
   fetchedAt: number | null;
   sourceDateModified: string | null;
   lastError: string | null;
-  /** 前 30 部（榜单原文顺序）。 */
+  /** 本轮丢弃的疑似截断行数（快照原值透传；此前视图漏发，前端读到 undefined）。 */
+  droppedTitles: number;
+  /**
+   * 前 30 部（同口径按真实数值降序重排后；见 buildDramaRankingsView）。
+   * 每行保留原文 metricLabel：热度 / 热搜 / 最高热度（历史峰值·待复核）/
+   * 收藏——行口径以它为准，不得只看榜名。
+   */
   entries: RankingEntry[];
 }
 
@@ -344,13 +358,84 @@ export interface DramaRankingsView {
   lists: RankingListView[];
 }
 
-/** 由快照算出 /drama 展示用的视图（纯函数）。 */
+/** 主数字的口径分类（由卡片原文 metricLabel 判定）。 */
+export type RankingMetricKind = "heat" | "search" | "peak" | "favorites";
+
+/**
+ * metricLabel → 口径：热度 / 热搜 / 最高热度（历史峰值）/ 收藏。
+ * label 缺失或未知时回退到所在榜的原生口径（旧快照/脏数据不断链）。
+ */
+export function rankingMetricKind(
+  metricLabel: string | null,
+  fallbackKind: RankingListKind,
+): RankingMetricKind {
+  if (metricLabel === "热度") return "heat";
+  if (metricLabel === "热搜") return "search";
+  if (metricLabel === "最高热度") return "peak";
+  if (metricLabel === "收藏") return "favorites";
+  return fallbackKind === "rebo" ? "heat" : fallbackKind === "reso" ? "search" : "favorites";
+}
+
+/** 同口径按真实数值降序重排并重编名次（metric 为 null 的沉底，不编数）。 */
+function rerankByMetric(entries: RankingEntry[]): RankingEntry[] {
+  return entries
+    .map((e, i) => ({ e, i }))
+    .sort((a, b) => {
+      const av = a.e.metric ?? -1;
+      const bv = b.e.metric ?? -1;
+      if (bv !== av) return bv - av;
+      return a.i - b.i;
+    })
+    .map(({ e }, idx) => ({ ...e, rank: idx + 1 }));
+}
+
+/**
+ * 由快照算出 /drama 展示用的视图（纯函数）。
+ *
+ * 口径拆分（2026-11-30 短剧重构 P0-5）：
+ * - 热播榜：只留热度 + 最高热度行，热搜行移出（并入热搜榜）；榜内按数值
+ *   降序重排——好雨 8485万最高热度 #1、王妈 4946万热度 #2（实测锚点）；
+ * - 热搜榜：原生热搜行 + 热播榜移入的热搜行（同 key 去重、留数值大的），
+ *   再加原生最高热度行（峰值，行上标口径），同按数值重排；
+ * - 收藏榜：收藏 + 最高热度行，按数值重排；
+ * - “最高热度”行全程保留原文 metricLabel：它是历史峰值、不是当日热度，
+ *   前端另贴徽章；排序只按数值，不把峰值伪装成当日热度。
+ * 快照本身不动（entries 仍是源站顺序），重排只发生在视图层。
+ */
 export function buildDramaRankingsView(
   snapshot: DramaRankingsSnapshot | null,
 ): DramaRankingsView {
+  const reboList = snapshot?.lists.rebo;
+  const resoList = snapshot?.lists.reso;
+  const shoucangList = snapshot?.lists.shoucang;
+  const reboEntries = reboList?.entries ?? [];
+  const movedSearch: RankingEntry[] = [];
+  const reboKept: RankingEntry[] = [];
+  for (const entry of reboEntries) {
+    if (rankingMetricKind(entry.metricLabel, "rebo") === "search") {
+      movedSearch.push(entry);
+    } else {
+      reboKept.push(entry);
+    }
+  }
+  const resoMerged = new Map<string, RankingEntry>();
+  for (const entry of resoList?.entries ?? []) {
+    resoMerged.set(entry.key, entry);
+  }
+  for (const entry of movedSearch) {
+    const prev = resoMerged.get(entry.key);
+    if (!prev || (entry.metric ?? -1) > (prev.metric ?? -1)) {
+      resoMerged.set(entry.key, entry);
+    }
+  }
+  const viewEntries: Record<RankingListKind, RankingEntry[]> = {
+    rebo: rerankByMetric(reboKept).slice(0, RANKINGS_DISPLAY_LIMIT),
+    reso: rerankByMetric([...resoMerged.values()]).slice(0, RANKINGS_DISPLAY_LIMIT),
+    shoucang: rerankByMetric(shoucangList?.entries ?? []).slice(0, RANKINGS_DISPLAY_LIMIT),
+  };
   const lists: RankingListView[] = RANKING_LISTS.map((config) => {
     const list = snapshot?.lists[config.kind];
-    const entries = (list?.entries ?? []).slice(0, RANKINGS_DISPLAY_LIMIT);
+    const entries = viewEntries[config.kind];
     const status: RankingListView["status"] =
       !list || list.entries.length === 0
         ? "empty"
@@ -367,6 +452,7 @@ export function buildDramaRankingsView(
       fetchedAt: list?.fetchedAt ?? null,
       sourceDateModified: list?.sourceDateModified ?? null,
       lastError: list?.lastError ?? null,
+      droppedTitles: list?.droppedTitles ?? 0,
       entries,
     };
   });

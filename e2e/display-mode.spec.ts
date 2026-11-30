@@ -1,0 +1,871 @@
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
+
+/**
+ * 展示视图分层 · E2E 契约（规格 6，研究报告 §7）。
+ *
+ * 六组用例：① 迁移 ② Popover 预览 ③ 字段退让 ④ 窄容器/抽屉 ⑤ 锚点
+ * ⑥ 其余契约（密度/质感/键盘/Cookie/终端前缀/恢复默认）。
+ * 与报告不一致处以报告为准，偏差见各用例注释。
+ *
+ * ── I6：首页数据的 mock 方案（三选一，已定，见下） ──
+ * 首页是 ISR（`revalidate = 60`，`app/page.tsx`），导航数据由服务端
+ * `hubGet` 直读中枢、随 SSR 下发；浏览器首屏不另发导航请求。
+ * 因此规格 6 建议的 page.route 拦截 /api/sites 拦不到首页数据
+ * （报告 §7.3 已证伪：`api/sites` 只在管理页与 /preferences 出现）。
+ * 三个候选的取舍：
+ *  (a) global-setup 的独立 E2E 库——库是整轮共享的，在 global-setup 里
+ *      播种会污染同一轮的全部 spec，否决；
+ *  (b) PUT /api/storage 直写（`e2e/first-visit-module-toggle.spec.ts`
+ *      的注释先例）——中枢直写 + 轮询收敛，写→断言→还原全在本文件内，
+ *      不污染其它 spec，**采用**；
+ *  (c) page.route 拦截 /api/navigation（`e2e/admin-sitelist.spec.ts:59`
+ *      的先例）——只对 /admin/sitelist 页有效，首页浏览器根本不请求它，
+ *      否决。
+ * 60 条 mock = 10 分类 × 6 站点（`buildSeedNavigation`），种子前读原值、
+ * afterAll 写回（原值缺失时写回仓库基线文件内容，同值等价），写后与还原
+ * 后都轮询收敛（Data Cache 在 E2E 下已关、`NAVHUB_STORAGE_REVALIDATE_S=0`，
+ * 余下收敛窗口主要是 ISR 60s + RSC 缓存，预算 150s，同 first-visit 口径）。
+ *
+ * ── 迁移组双路径（报告 §7.2 第 1 条） ──
+ * (a) 测试便利路径：向 `navhub:display-mode:v2` 注入旧形 payload
+ *     `{version: 2, global: {style, density?, showDesc?, ...}}`，走
+ *     `hydrateDisplayMode` 路径 A（`migrateDisplayConfig(existing.global)`）。
+ *     断言只认 V2 解析出的视图（网格 data-*）——注意：路径 A 不回写旧
+ *     风格渲染（`use-display-mode.ts` 的水合不调 `setCardDisplayMode`），
+ *     仅注 V2 键时网格属性与渲染卡片会分叉（V2 说 list、卡片仍按 DIY
+ *     默认 standard 渲染）。这是 Phase B 水合缺口（已报，不在本阶段改
+ *     Phase B 模块）；便利路径不断言卡片形态，只断言迁移出的 V2 视图。
+ * (b) 真实路径：直接种三处旧键 + Cookie（DIY v3、用户偏好、feature
+ *     mask、nav_view_mode），走路径 B 汇聚迁移；两层读同一批旧源，
+ *     网格属性与渲染卡片一致，断言两者。
+ * 三套键全认（真实 kebab id、规格蛇形英文键、中文显示名，见 migrate.ts
+ * 的 STYLE_KEY_TO_ID；大小写/空白先 trim 再 lower 归一）。
+ *
+ * ── 项目/指针口径（报告 §7.3） ──
+ * 悬停用例限定非触屏（本文件用 `test.use({ hasTouch: false })` 显式限定；
+ * 触屏 project 的 grep 也会把它们排除在外）。
+ * 移动端真触屏用例在 `@touch` describe 里，只跑在新增的 `mobile-touch`
+ * project（`playwright.config.ts`：390×844 + `isMobile: true` +
+ * `hasTouch: true`；其它三个 project 以 `grepInvert: /@touch/` 排除）。
+ * reducedMotion 只在锚点组用例级启用（`test.use({ reducedMotion: 'reduce' })`），
+ * 配置层不自动给。
+ * `page.clock` 只在预览组用，且在水合与弹窗展开后才 `install()`。
+ */
+
+test.setTimeout(180_000)
+
+const NAVIGATION_PATH = 'src/navsphere/content/navigation.json'
+const DISPLAY_V2_KEY = 'navhub:display-mode:v2'
+const DIY_V3_KEY = 'navhub_home_diy_config_v3'
+const USER_SETTINGS_KEY = 'navhub_user_settings'
+const LEGACY_DENSITY_KEY = 'navhub_content_density'
+const FEATURE_MASK_KEY = 'navhub_feature_mask_v1'
+const VIEW_MODE_COOKIE = 'nav_view_mode'
+
+/** 缓存收敛窗口：ISR 60s + RSC 缓存，留余量（同 first-visit 口径）。 */
+const CONVERGE_MS = 150_000
+const POLL_STEP_MS = 5_000
+
+function apiBase(): string {
+  return `http://localhost:${Number(process.env.NAVHUB_API_PORT || 8787)}`
+}
+
+/** 60 条 mock：10 分类 × 6 站点，全部带简介 + 2 标签（字段计数可定）。 */
+function buildSeedNavigation(): Record<string, unknown> {
+  const navigationItems = Array.from({ length: 10 }, (_, ci) => {
+    const cat = String(ci + 1).padStart(2, '0')
+    return {
+      id: `e2e-display-cat-${cat}`,
+      title: `E2E 展示 ${cat}`,
+      icon: 'Code',
+      description: '',
+      enabled: true,
+      items: Array.from({ length: 6 }, (_, si) => {
+        const site = String(si + 1).padStart(2, '0')
+        const id = `e2e-display-site-${cat}-${site}`
+        return {
+          id,
+          hubId: id,
+          title: `E2E 站点 ${cat}-${site}`,
+          href: `https://e2e-display-${cat}-${site}.example.com`,
+          description: `E2E 展示站点 ${cat}-${site} 的简介文本`,
+          enabled: true,
+          tags: ['e2e', '展示'],
+        }
+      }),
+      subCategories: [],
+    }
+  })
+  return { navigationItems }
+}
+
+const SEED_MARKER = 'E2E 站点 01-01'
+
+async function readNavigationJson(
+  req: APIRequestContext,
+): Promise<{ present: boolean; content: unknown }> {
+  const res = await req.get(`${apiBase()}/api/storage?path=${encodeURIComponent(NAVIGATION_PATH)}`)
+  if (res.status() !== 200) return { present: false, content: null }
+  const body = (await res.json()) as { content?: unknown } | Record<string, unknown>
+  const raw = (body as { content?: unknown }).content ?? null
+  if (raw === null || raw === undefined) return { present: false, content: null }
+  return {
+    present: true,
+    content: typeof raw === 'string' ? (JSON.parse(raw) as unknown) : raw,
+  }
+}
+
+/** PUT 中枢 /api/storage（写路径口径见 videos-smoke.spec.ts:73）。 */
+async function putNavigationJson(req: APIRequestContext, content: unknown): Promise<void> {
+  const res = await req.put(`${apiBase()}/api/storage`, {
+    data: { path: NAVIGATION_PATH, content: JSON.stringify(content) },
+  })
+  expect(res.status(), `导航数据写入失败: ${await res.text()}`).toBe(200)
+}
+
+/**
+ * 跨缓存窗口轮询：每次重新 goto（SSR 结果受 ISR 与 RSC 缓存影响，重导航
+ * 最贴近真实用户「刷新就看新值」的路径；同 first-visit-module-toggle 套路）。
+ */
+async function waitForHomeMarker(
+  page: Page,
+  text: string,
+  shouldExist: boolean,
+  timeoutMs: number = CONVERGE_MS,
+): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    try {
+      await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 30_000 })
+      const count = await page.getByText(text, { exact: false }).count()
+      const grids = await page.locator('.nav-site-grid').count()
+      if (shouldExist ? count > 0 : count === 0 && grids > 0) return true
+    } catch {
+      // 冷编译/导航超时都只算一次未命中，继续轮询。
+    }
+    await page.waitForTimeout(POLL_STEP_MS)
+  }
+  return false
+}
+
+/** 等首页水合、首批网格与卡片渲染就绪。 */
+async function waitForHomeReady(page: Page) {
+  await expect(page.getByTestId('site-display-mode-trigger')).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator('.nav-site-grid').first()).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator('[data-site-id]').first()).toBeVisible({ timeout: 60_000 })
+}
+
+const firstGrid = (page: Page) => page.locator('.nav-site-grid').first()
+
+async function gridAttrs(page: Page) {
+  const grid = firstGrid(page)
+  return {
+    layout: await grid.getAttribute('data-layout'),
+    surface: await grid.getAttribute('data-surface'),
+    density: await grid.getAttribute('data-density'),
+  }
+}
+
+async function expectGrid(
+  page: Page,
+  expected: { layout?: string; surface?: string; density?: string },
+) {
+  await expect
+    .poll(async () => gridAttrs(page), { timeout: 30_000 })
+    .toMatchObject(expected)
+}
+
+/** 首个网格内某类字段节点的 DOM 个数（count() 不受 display:none 影响，见 display-mode.css 注释）。 */
+async function fieldCount(page: Page, selector: '.nav-site-desc' | '.nav-site-tags') {
+  return firstGrid(page).locator(selector).count()
+}
+
+/** 首个网格内某类字段节点的可见个数（display:none 的不计入）。 */
+async function visibleFieldCount(page: Page, selector: '.nav-site-desc' | '.nav-site-tags') {
+  return firstGrid(page).locator(`${selector}:visible`).count()
+}
+
+async function openPanel(page: Page) {
+  await page.getByTestId('display-trigger').click()
+  await expect(page.getByTestId('display-panel')).toBeVisible({ timeout: 15_000 })
+}
+
+/** 点骨架选项：确认后关闭面板，网格 layout 跟着变。 */
+async function selectLayout(page: Page, layout: string) {
+  await page.getByTestId(`layout-opt-${layout}`).click()
+  await expect(page.getByTestId('display-panel')).toBeHidden({ timeout: 10_000 })
+  await expectGrid(page, { layout })
+}
+
+/** 点质感选项：确认后面板保持打开，网格 surface 跟着变。 */
+async function selectSurface(page: Page, surface: string) {
+  await page.getByTestId(`surface-opt-${surface}`).click()
+  await expect(page.getByTestId('display-panel')).toBeVisible({ timeout: 15_000 })
+  await expectGrid(page, { surface })
+}
+
+/** 点间距 pill（面板内「快捷切换排版间距」组）：提交后不关闭面板。 */
+async function selectDensity(page: Page, label: '紧凑' | '标准' | '宽松') {
+  await page
+    .getByRole('group', { name: '快捷切换排版间距' })
+    .getByRole('button', { name: label, exact: true })
+    .click()
+}
+
+/**
+ * 启动前向 localStorage 注存储 + 向浏览器注 Cookie，再进首页。
+ * localStorage 经 addInitScript 在应用脚本执行前写入（水合读到的就是种子值）；
+ * Cookie 走 context.addCookies（domain 取 baseURL 主机，本地默认 localhost）。
+ */
+async function openWithStorage(
+  page: Page,
+  seed: { localStorage?: Record<string, string>; cookies?: Array<{ name: string; value: string }> },
+) {
+  if (seed.localStorage) {
+    await page.addInitScript((entries: Record<string, string>) => {
+      for (const [key, value] of Object.entries(entries)) {
+        window.localStorage.setItem(key, value)
+      }
+    }, seed.localStorage)
+  }
+  if (seed.cookies) {
+    // 主机取 baseURL（配置里 PLAYWRIGHT_BASE_URL 优先于 TEST_BASE_URL）。
+    const host = new URL(
+      process.env.PLAYWRIGHT_BASE_URL || process.env.PLAYWRIGHT_TEST_BASE_URL || 'http://localhost:3000',
+    ).hostname
+    await page.context().addCookies(
+      seed.cookies.map((c) => ({ ...c, domain: host, path: '/' })),
+    )
+  }
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  await waitForHomeReady(page)
+}
+
+/**
+ * `parseGridTemplateColumnCount` 的测试侧复刻（源头
+ * `apps/web-overlay/src/lib/grid-column-observer.ts`，同一算法）：
+ * 优先识别 `repeat(N, …)`；否则按括号层级统计顶层轨道数。
+ * 视口外卡片挂 `content-visibility: auto` 时 Chromium 返回未展开的模板串
+ * （如 `repeat(5, minmax(0px, 1fr))`），直接 `split(' ')` 会把 3 个空格
+ * 分词误判为 3 列——测试侧同样不用 split。
+ */
+function parseGridTemplateColumnCount(template: string | null | undefined): number {
+  const raw = (template || '').trim()
+  if (!raw || raw === 'none') return 0
+  const repeatMatch = /^repeat\(\s*(\d+)\s*,/i.exec(raw)
+  if (repeatMatch) {
+    const n = Number(repeatMatch[1])
+    return Number.isFinite(n) && n > 0 ? n : 0
+  }
+  let depth = 0
+  let count = 0
+  let inToken = false
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i]!
+    if (ch === '(') {
+      depth++
+      if (!inToken) {
+        inToken = true
+        count++
+      }
+    } else if (ch === ')') {
+      depth = Math.max(0, depth - 1)
+    } else if (/\s/.test(ch)) {
+      if (depth === 0) inToken = false
+    } else if (!inToken) {
+      inToken = true
+      count++
+    }
+  }
+  return count
+}
+
+/** 首个网格的列数：观察者写回的 data-grid-cols 与实测模板解析的交叉核对。
+ * scrollIntoView 默认 true（视口外模板未展开时滚进来再读）；锚点用例传
+ * false——滚屏会移动页面、破坏锚点位置，那时只靠 repeat(N, …) 解析器。 */
+async function gridColumnCounts(page: Page, scrollIntoView = true) {
+  // 先把网格滚进视口：content-visibility: auto 下视口外模板未展开，
+  // 滚进来后 getComputedStyle 才返回像素序列。
+  if (scrollIntoView) await firstGrid(page).scrollIntoViewIfNeeded()
+  await expect
+    .poll(async () => firstGrid(page).getAttribute('data-grid-cols'), { timeout: 30_000 })
+    .not.toBeNull()
+  const reportedAttr = await firstGrid(page).getAttribute('data-grid-cols')
+  const template = await page.evaluate(() => {
+    const grid = document.querySelector('.nav-site-grid')
+    return grid ? getComputedStyle(grid).gridTemplateColumns : null
+  })
+  return {
+    reported: reportedAttr === null ? 0 : Number(reportedAttr),
+    parsed: parseGridTemplateColumnCount(template),
+  }
+}
+
+/* 种子导航：整文件共享（beforeAll 写、afterAll 还原），各用例另有自己的
+   localStorage/Cookie 种子（互不干扰：服务端种子只定站点数据，浏览器种子只定视图偏好）。 */
+let originalNavigation: { present: boolean; content: unknown } | null = null
+
+test.beforeAll(async ({ request }) => {
+  test.setTimeout(240_000)
+  originalNavigation = await readNavigationJson(request)
+  await putNavigationJson(request, buildSeedNavigation())
+  // 本文件内第一个 page 由各用例自建；这里用 request 侧的轮询哨兵页收敛。
+  // （收敛断言本身在首个用例的 waitForHomeReady 之后再做一次：若种子未
+  // 可见，用例会因 SEED_MARKER 不可见而失败，而不是静默测基线数据。）
+})
+
+test.afterAll(async ({ request }) => {
+  test.setTimeout(240_000)
+  if (originalNavigation?.present) {
+    await putNavigationJson(request, originalNavigation.content)
+  } else {
+    // 中枢原本没有导航数据（全新 E2E 库走基线兜底）：写回仓库基线文件内容，
+    // 与「缺失→基线」同值等价，避免库里残留种子影响后续轮次。
+    const { readFileSync } = await import('node:fs')
+    const { resolve } = await import('node:path')
+    const baseline = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'apps/web-overlay/src/navsphere/content/navigation.json'), 'utf-8'),
+    ) as unknown
+    await putNavigationJson(request, baseline)
+  }
+})
+
+test.describe('display-mode: migration (V2 hydration)', () => {
+  test.beforeEach(async ({ page }) => {
+    // 种子收敛哨兵：每个用例先确认首页确实在跑种子导航（60 条 mock），
+    // 而不是 ISR 窗口内的旧基线数据。
+    const converged = await waitForHomeMarker(page, SEED_MARKER, true, CONVERGE_MS)
+    expect(converged, '种子导航在收敛窗口内未生效（仍是旧基线数据）').toBe(true)
+    await waitForHomeReady(page)
+  })
+
+  test('V2 键注入蛇形旧形 compact_bar → list × minimal / compact', async ({ page }) => {
+    // 便利路径：V2 键内直接放旧形对象（路径 A）。只断言 V2 解析出的视图，
+    // 不断言卡片形态（见文件头：路径 A 不回写旧风格渲染）。
+    await openWithStorage(page, {
+      localStorage: {
+        [DISPLAY_V2_KEY]: JSON.stringify({
+          version: 2,
+          global: { style: 'compact_bar', density: 'standard', showDesc: true, showTags: true },
+        }),
+      },
+    })
+    await expectGrid(page, { layout: 'list', surface: 'minimal', density: 'compact' })
+  })
+
+  test('V2 键注入中文名「极客清单」→ list × minimal / standard', async ({ page }) => {
+    await openWithStorage(page, {
+      localStorage: {
+        [DISPLAY_V2_KEY]: JSON.stringify({
+          version: 2,
+          global: { style: '极客清单' },
+        }),
+      },
+    })
+    await expectGrid(page, { layout: 'list', surface: 'minimal', density: 'standard' })
+  })
+
+  test('V2 键注入中文名「紧凑条形」+ density normal → 仍为 compact（特殊保护）', async ({
+    page,
+  }) => {
+    await openWithStorage(page, {
+      localStorage: {
+        [DISPLAY_V2_KEY]: JSON.stringify({
+          version: 2,
+          global: { style: '紧凑条形', density: 'normal' },
+        }),
+      },
+    })
+    await expectGrid(page, { layout: 'list', surface: 'minimal', density: 'compact' })
+  })
+
+  test('V2 键注入 kebab id standard + 显式 relaxed → card × minimal / relaxed', async ({
+    page,
+  }) => {
+    await openWithStorage(page, {
+      localStorage: {
+        [DISPLAY_V2_KEY]: JSON.stringify({
+          version: 2,
+          global: { style: 'standard', density: 'relaxed' },
+        }),
+      },
+    })
+    await expectGrid(page, { layout: 'card', surface: 'minimal', density: 'relaxed' })
+  })
+
+  test('真实路径：三处旧键 + Cookie 汇聚迁移（list + 密度 compact + 简介关）', async ({
+    page,
+  }) => {
+    await openWithStorage(page, {
+      localStorage: {
+        // DIY v3：validator 要求 viewMode 或 version 元数据，缺一不可。
+        [DIY_V3_KEY]: JSON.stringify({
+          version: 3,
+          viewMode: 'hybrid',
+          cardDisplayMode: 'list',
+          updatedAt: 1,
+        }),
+        [USER_SETTINGS_KEY]: JSON.stringify({ cardDensity: 'compact' }),
+        [FEATURE_MASK_KEY]: JSON.stringify({
+          cardElements: {
+            showDescription: false,
+            showTags: true,
+            showQuickLookBadge: true,
+            showPinnedBadge: true,
+            showHealth: true,
+          },
+        }),
+      },
+      cookies: [{ name: VIEW_MODE_COOKIE, value: 'list' }],
+    })
+    // 网格属性（V2）与渲染卡片（旧风格，两层读同一批旧源）须一致。
+    await expectGrid(page, { layout: 'list', surface: 'minimal', density: 'compact' })
+    await expect(page.locator('#main-content')).toHaveAttribute('data-card-mode', 'list')
+    await expect(
+      page.locator('[data-navhub-site-id][data-card-variant="list"]').first(),
+    ).toBeVisible()
+    // 字段偏好从 mask 迁入 V2：简介关 → 首网格无简介节点；标签仍在。
+    expect(await fieldCount(page, '.nav-site-desc')).toBe(0)
+    expect(await fieldCount(page, '.nav-site-tags')).toBeGreaterThan(0)
+    // 面板开关只认偏好值：简介开关显示为关（不是置灰）。
+    await openPanel(page)
+    await expect(page.getByTestId('field-toggle-desc')).toHaveAttribute('aria-checked', 'false')
+    await expect(page.getByTestId('field-toggle-desc')).toBeEnabled()
+  })
+
+  test('真实路径：Cookie 优先于 DIY v3（Cookie list vs DIY standard）', async ({ page }) => {
+    await openWithStorage(page, {
+      localStorage: {
+        [DIY_V3_KEY]: JSON.stringify({
+          version: 3,
+          viewMode: 'hybrid',
+          cardDisplayMode: 'standard',
+          updatedAt: 1,
+        }),
+      },
+      cookies: [{ name: VIEW_MODE_COOKIE, value: 'list' }],
+    })
+    // Cookie 是 SSR 权威：V2 迁移与旧风格水合（hydrateHomeDiy 的
+    // authoritativeMode）都以 Cookie 为准，两层一致为 list。
+    await expectGrid(page, { layout: 'list', surface: 'minimal', density: 'standard' })
+    await expect(page.locator('#main-content')).toHaveAttribute('data-card-mode', 'list')
+  })
+
+  test('真实路径：legacy 密度键 navhub_content_density=spacious → relaxed', async ({
+    page,
+  }) => {
+    // 只种 legacy 键（不种 navhub_user_settings）：readUserPreferences 在
+    // 从未保存过偏好（updatedAt===0）时把旧键当作初值读入。
+    await openWithStorage(page, {
+      localStorage: {
+        [DIY_V3_KEY]: JSON.stringify({
+          version: 3,
+          viewMode: 'hybrid',
+          cardDisplayMode: 'standard',
+          updatedAt: 1,
+        }),
+        [LEGACY_DENSITY_KEY]: 'spacious',
+      },
+    })
+    await expectGrid(page, { layout: 'card', surface: 'minimal', density: 'relaxed' })
+  })
+})
+
+test.describe('display-mode: popover preview (hover clock)', () => {
+  // 悬停用例限定非触屏 project（hasTouch: false）。
+  test.use({ hasTouch: false })
+
+  test.beforeEach(async ({ page }) => {
+    // 悬停只在桌面 Popover 上测：<768px 走 Sheet，无 hover 预览、无「预览：…」标题。
+    test.skip(
+      (page.viewportSize()?.width ?? 1440) < 768,
+      'hover 预览只在桌面 Popover 上测（<768px 走 Sheet）',
+    )
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    const converged = await waitForHomeMarker(page, SEED_MARKER, true, CONVERGE_MS)
+    expect(converged, '种子导航在收敛窗口内未生效').toBe(true)
+    await waitForHomeReady(page)
+    await expectGrid(page, { layout: 'card', surface: 'minimal', density: 'standard' })
+  })
+
+  test('hover 120ms 进入预览、离开 80ms 回退、预览不落盘', async ({ page }) => {
+    await openPanel(page)
+    const launchpadOpt = page.getByTestId('layout-opt-launchpad')
+    await expect(launchpadOpt).toBeVisible()
+
+    // page.clock 在水合与弹窗展开后才安装（此前安装会冻住水合定时器）。
+    await page.clock.install()
+    await launchpadOpt.hover()
+    // 预览已武装（面板标题立即显示），但网格尚未切换：120ms 定时器未到。
+    await expect(page.getByText('预览：启动台')).toBeVisible()
+    expect((await gridAttrs(page)).layout).toBe('card')
+    await page.clock.runFor(150)
+    await expectGrid(page, { layout: 'launchpad' })
+
+    // 离开面板：80ms 缓冲回退，不是立即清除。
+    await page.mouse.move(5, 5)
+    await page.clock.runFor(50)
+    expect((await gridAttrs(page)).layout).toBe('launchpad')
+    await page.clock.runFor(100)
+    await expectGrid(page, { layout: 'card' })
+
+    // 预览永不落盘：V2 键仍是提交态 card，Cookie 仍是 standard。
+    const stored = await page.evaluate(() => {
+      const raw = window.localStorage.getItem('navhub:display-mode:v2')
+      return raw ? (JSON.parse(raw) as { global?: { layout?: string } }) : null
+    })
+    expect(stored?.global?.layout).toBe('card')
+    expect(await page.evaluate(() => document.cookie)).toContain('nav_view_mode=standard')
+  })
+
+  test('Esc 立即回退预览并关闭面板', async ({ page }) => {
+    await openPanel(page)
+    const launchpadOpt = page.getByTestId('layout-opt-launchpad')
+    await page.clock.install()
+    await launchpadOpt.hover()
+    await page.clock.runFor(150)
+    await expectGrid(page, { layout: 'launchpad' })
+
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('display-panel')).toBeHidden({ timeout: 10_000 })
+    // Esc 是同步清除，不用再等时钟。
+    await expectGrid(page, { layout: 'card' })
+  })
+})
+
+test.describe('display-mode: field retreat (launchpad / directory)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    const converged = await waitForHomeMarker(page, SEED_MARKER, true, CONVERGE_MS)
+    expect(converged, '种子导航在收敛窗口内未生效').toBe(true)
+    await waitForHomeReady(page)
+    await expectGrid(page, { layout: 'card', surface: 'minimal', density: 'standard' })
+  })
+
+  test('切 launchpad 后简介与标签为 0、开关置灰；切回 card 后恢复（偏好无损）', async ({
+    page,
+  }) => {
+    const descBefore = await fieldCount(page, '.nav-site-desc')
+    const tagsBefore = await fieldCount(page, '.nav-site-tags')
+    expect(descBefore, 'card 下首网格应有简介节点').toBeGreaterThan(0)
+    expect(tagsBefore, 'card 下首网格应有标签节点').toBeGreaterThan(0)
+
+    await openPanel(page)
+    await selectLayout(page, 'launchpad')
+    expect(await fieldCount(page, '.nav-site-desc')).toBe(0)
+    expect(await fieldCount(page, '.nav-site-tags')).toBe(0)
+
+    // 骨架能力缺失导致置灰（与用户是否关掉字段无关——关掉≠置灰）；
+    // 健康在所有骨架上都有渲染形态，永不因骨架置灰。
+    await openPanel(page)
+    await expect(page.getByTestId('field-toggle-desc')).toBeDisabled()
+    await expect(page.getByTestId('field-toggle-tags')).toBeDisabled()
+    await expect(page.getByTestId('field-toggle-health')).toBeEnabled()
+    // 开关只认偏好值：切到 launchpad 时简介开关仍显示为开。
+    await expect(page.getByTestId('field-toggle-desc')).toHaveAttribute('aria-checked', 'true')
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('display-panel')).toBeHidden({ timeout: 10_000 })
+
+    await openPanel(page)
+    await selectLayout(page, 'card')
+    expect(await fieldCount(page, '.nav-site-desc')).toBe(descBefore)
+    expect(await fieldCount(page, '.nav-site-tags')).toBe(tagsBefore)
+    await openPanel(page)
+    await expect(page.getByTestId('field-toggle-desc')).toBeEnabled()
+    await expect(page.getByTestId('field-toggle-tags')).toBeEnabled()
+  })
+
+  test('字段开关本身驱动渲染：card 下关简介 → 简介为 0、标签仍在；再开恢复', async ({
+    page,
+  }) => {
+    const tagsBefore = await fieldCount(page, '.nav-site-tags')
+    expect(tagsBefore).toBeGreaterThan(0)
+
+    await openPanel(page)
+    await page.getByTestId('field-toggle-desc').click()
+    await expect(page.getByTestId('field-toggle-desc')).toHaveAttribute('aria-checked', 'false')
+    expect(await fieldCount(page, '.nav-site-desc')).toBe(0)
+    expect(await fieldCount(page, '.nav-site-tags')).toBe(tagsBefore)
+
+    await page.getByTestId('field-toggle-desc').click()
+    await expect(page.getByTestId('field-toggle-desc')).toHaveAttribute('aria-checked', 'true')
+    expect(await fieldCount(page, '.nav-site-desc')).toBeGreaterThan(0)
+  })
+
+  test('directory 只有标题：简介/标签为 0、卡片仍在', async ({ page }) => {
+    // fc66ea4a directory title-only：简介/域名行随简介一并退掉
+    // （resolver descLines 0；已知非无损变化，旧目录行曾显示简介/域名）。
+    await openPanel(page)
+    await selectLayout(page, 'directory')
+    expect(await fieldCount(page, '.nav-site-desc')).toBe(0)
+    expect(await fieldCount(page, '.nav-site-tags')).toBe(0)
+    expect(await firstGrid(page).locator('[data-site-id]').count()).toBeGreaterThan(0)
+  })
+
+  test('list（有简介）简介计数：标准密度走 ListRowItemView', async ({ page }) => {
+    // 任务 8 定性：layout=list 的规范渲染器是 ListRowItemView（有简介），
+    // E2E 按 list（有简介）测简介计数。旧 compact 分支（navigation-card.tsx
+    // 的 compact 档）仍可达——list×minimal/compact 反向映射为旧 compact，
+    // 该分支不向 SiteCard 传 description、SiteCard compact 亦不渲染简介，
+    // 只有 hover Tooltip 里有一行简介文本；resolver 的 list descLines 1
+    // 在 compact 密度变体上不成立，属残留不一致（见最终报告，不在此改）。
+    await openPanel(page)
+    await selectLayout(page, 'list')
+    // <640px 视口 list 自动降级为 card（mobileFallbackId，不改保存值）；
+    // 宽视口渲染 list 本体。
+    const expectedMode = (page.viewportSize()?.width ?? 1440) < 640 ? 'standard' : 'list'
+    await expect(page.locator('#main-content')).toHaveAttribute('data-card-mode', expectedMode)
+    expect(await fieldCount(page, '.nav-site-desc')).toBeGreaterThan(0)
+    expect(await fieldCount(page, '.nav-site-tags')).toBeGreaterThan(0)
+  })
+})
+
+test.describe('display-mode: narrow container + columns', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    const converged = await waitForHomeMarker(page, SEED_MARKER, true, CONVERGE_MS)
+    expect(converged, '种子导航在收敛窗口内未生效').toBe(true)
+    await waitForHomeReady(page)
+    await expectGrid(page, { layout: 'card', surface: 'minimal', density: 'standard' })
+  })
+
+  test('列数读法：data-grid-cols 与模板解析一致；launchpad 列数多于 card；list 单列', async ({
+    page,
+  }) => {
+    const width = page.viewportSize()?.width ?? 1440
+    const cardCols = await gridColumnCounts(page)
+    expect(cardCols.reported, 'data-grid-cols 未写回').toBeGreaterThan(0)
+    expect(cardCols.parsed, '模板解析与观察者写回不一致').toBe(cardCols.reported)
+
+    await openPanel(page)
+    await selectLayout(page, 'launchpad')
+    const launchpadCols = await gridColumnCounts(page)
+    expect(launchpadCols.parsed).toBe(launchpadCols.reported)
+    if (width >= 1024) {
+      expect(launchpadCols.reported).toBeGreaterThan(cardCols.reported)
+    } else {
+      // 390px：card 1 列（grid-cols-1 基线），launchpad 3 列（grid-cols-3 基线）。
+      expect(cardCols.reported).toBe(1)
+      expect(launchpadCols.reported).toBe(3)
+    }
+
+    await openPanel(page)
+    await selectLayout(page, 'list')
+    const listCols = await gridColumnCounts(page)
+    expect(listCols.parsed).toBe(listCols.reported)
+    expect(listCols.reported).toBe(1)
+  })
+
+  test('窄容器：390px 下 list 标签在 DOM 里但不可见（容器规则隐标签）', async ({ page }) => {
+    test.skip(
+      (page.viewportSize()?.width ?? 1440) >= 640,
+      '窄容器规则只在 <640px 容器内生效，本用例只跑窄视口',
+    )
+    await openPanel(page)
+    await selectLayout(page, 'list')
+    // 网格仍是 list（resolver 不做视口降级），卡片按 mobileFallback 渲染为
+    // standard（带标签节点），但 @container site-grid (max-width: 639px)
+    // 规则把标签 display:none：DOM 有、可见无。
+    await expectGrid(page, { layout: 'list' })
+    expect(await fieldCount(page, '.nav-site-tags')).toBeGreaterThan(0)
+    expect(await visibleFieldCount(page, '.nav-site-tags')).toBe(0)
+  })
+})
+
+test.describe('display-mode: bottom sheet @touch', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    const converged = await waitForHomeMarker(page, SEED_MARKER, true, CONVERGE_MS)
+    expect(converged, '种子导航在收敛窗口内未生效').toBe(true)
+    await waitForHomeReady(page)
+    await expectGrid(page, { layout: 'card', surface: 'minimal', density: 'standard' })
+  })
+
+  test('抽屉几何固定在 46vh、顶部高于 35% 视口；轻触上半屏收起且不穿透', async ({
+    page,
+  }) => {
+    const viewport = page.viewportSize()
+    expect(viewport?.width).toBe(390)
+    expect(viewport?.height).toBe(844)
+
+    await page.getByTestId('site-display-mode-trigger').tap()
+    const panel = page.getByTestId('display-panel')
+    await expect(panel).toBeVisible({ timeout: 15_000 })
+
+    // 预览区几何须固定：Sheet 是 h-[46vh] 定高（AdaptiveContainer），
+    // 不是随内容伸缩的 max-h。
+    const box = await panel.boundingBox()
+    expect(box, '抽屉无几何').not.toBeNull()
+    expect(box!.y, '抽屉顶部须高于 35% 视口高').toBeGreaterThan(844 * 0.35)
+    expect(box!.height, '抽屉高度须固定在 46vh 附近').toBeGreaterThan(844 * 0.46 - 6)
+    expect(box!.height, '抽屉高度须固定在 46vh 附近').toBeLessThan(844 * 0.46 + 6)
+    const boxAgain = await panel.boundingBox()
+    expect(boxAgain?.height).toBe(box!.height)
+
+    // 轻触上半屏（抽屉外的遮罩区）：收起抽屉，且不穿透到底层元素。
+    await page.touchscreen.tap(195, 160)
+    await expect(panel).toBeHidden({ timeout: 10_000 })
+    expect(page.url()).not.toContain('/site/')
+    await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0)
+    // 焦点回到触发器（Radix onCloseAutoFocus + restoreTriggerFocus）：
+    // 若轻触穿透到底层卡片/搜索框，焦点会落在别的元素上。
+    await expect(page.getByTestId('site-display-mode-trigger')).toBeFocused()
+  })
+
+  test('触屏点选骨架提交：点 layout-opt-list 即切换并收起抽屉', async ({ page }) => {
+    await page.getByTestId('site-display-mode-trigger').tap()
+    await expect(page.getByTestId('display-panel')).toBeVisible({ timeout: 15_000 })
+    await page.getByTestId('layout-opt-list').tap()
+    await expect(page.getByTestId('display-panel')).toBeHidden({ timeout: 10_000 })
+    await expectGrid(page, { layout: 'list' })
+  })
+})
+
+test.describe('display-mode: scroll anchor', () => {
+  // reducedMotion 只在用例级启用（配置层不自动给）。
+  test.use({ reducedMotion: 'reduce' })
+
+  test('切换骨架后锚点卡片回到原视口位置（规避 smooth 滚动）', async ({ page }) => {
+    test.skip(
+      (page.viewportSize()?.width ?? 1440) < 768,
+      '锚点回正只在桌面端测：移动 Sheet 的滚动锁定时序与桌面 Popover 不同',
+    )
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    const converged = await waitForHomeMarker(page, SEED_MARKER, true, CONVERGE_MS)
+    expect(converged, '种子导航在收敛窗口内未生效').toBe(true)
+    await waitForHomeReady(page)
+    await expectGrid(page, { layout: 'card', surface: 'minimal', density: 'standard' })
+
+    const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight)
+    test.skip(pageHeight < 1600, `页面高度 ${pageHeight}px < 1600，锚点无滚动空间`)
+
+    // 滚到中部，抓一个视口内锚点（吸顶栏下方、视口中部）。
+    await page.evaluate(() => window.scrollTo({ top: 900, behavior: 'instant' }))
+    const anchor = await page.evaluate(() => {
+      const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-site-id]'))
+      const found = cards.find((el) => {
+        const r = el.getBoundingClientRect()
+        return r.top >= 150 && r.top <= 500 && r.bottom > 0
+      })
+      if (!found) return null
+      const rect = found.getBoundingClientRect()
+      return {
+        siteId: found.getAttribute('data-site-id')!,
+        viewportTop: rect.top,
+        scrollY: window.scrollY,
+      }
+    })
+    expect(anchor, '中部未找到可作锚点的视口内卡片').not.toBeNull()
+    // 列数读法不滚屏（false）：滚屏会移动页面、破坏锚点位置；
+    // repeat(N, …) 解析器在视口外模板上同样成立。
+    const colsBefore = (await gridColumnCounts(page, false)).reported
+
+    await openPanel(page)
+    await selectLayout(page, 'launchpad')
+    // 等滚动稳定：连续两次读 scrollY 不变。
+    await expect
+      .poll(
+        async () => {
+          const a = await page.evaluate(() => window.scrollY)
+          await page.waitForTimeout(120)
+          const b = await page.evaluate(() => window.scrollY)
+          return Math.abs(a - b) < 1
+        },
+        { timeout: 15_000 },
+      )
+      .toBe(true)
+
+    // 布局确实重排过（列数变了），锚点仍回到原视口位置：回正不是「没动」。
+    // 列数读法同样不滚屏（false），否则读完列数页面已被滚走。
+    const colsAfter = (await gridColumnCounts(page, false)).reported
+    expect(colsAfter).not.toBe(colsBefore)
+    const topAfter = await page.evaluate((siteId) => {
+      const el = document.querySelector<HTMLElement>(`[data-site-id="${CSS.escape(siteId)}"]`)
+      return el ? el.getBoundingClientRect().top : null
+    }, anchor!.siteId)
+    expect(topAfter, '锚点卡片未回到原视口位置').not.toBeNull()
+    expect(Math.abs(topAfter! - anchor!.viewportTop)).toBeLessThanOrEqual(3)
+  })
+})
+
+test.describe('display-mode: density / surface / keyboard / persistence', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    const converged = await waitForHomeMarker(page, SEED_MARKER, true, CONVERGE_MS)
+    expect(converged, '种子导航在收敛窗口内未生效').toBe(true)
+    await waitForHomeReady(page)
+    await expectGrid(page, { layout: 'card', surface: 'minimal', density: 'standard' })
+  })
+
+  test('间距 pill 提交密度：网格 data-density 与 <html> data-density 联动', async ({
+    page,
+  }) => {
+    await openPanel(page)
+    await selectDensity(page, '紧凑')
+    await expectGrid(page, { density: 'compact' })
+    await expect(page.locator('html')).toHaveAttribute('data-density', 'dense')
+    await selectDensity(page, '宽松')
+    await expectGrid(page, { density: 'relaxed' })
+    await expect(page.locator('html')).toHaveAttribute('data-density', 'spacious')
+  })
+
+  test('质感提交后面板保持打开、骨架不变；恢复默认一键回 card × minimal / standard', async ({
+    page,
+  }) => {
+    await openPanel(page)
+    await selectSurface(page, 'glow')
+    await expectGrid(page, { layout: 'card', surface: 'glow', density: 'standard' })
+
+    await page.getByRole('button', { name: '恢复默认' }).click()
+    await expectGrid(page, { layout: 'card', surface: 'minimal', density: 'standard' })
+    await expect(page.locator('html')).toHaveAttribute('data-density', 'comfortable')
+    await expect(page.getByTestId('field-toggle-desc')).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByTestId('field-toggle-tags')).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByTestId('field-toggle-health')).toHaveAttribute('aria-checked', 'true')
+  })
+
+  test('键盘：方向键漫游触发预览、Enter 确认关闭面板', async ({ page }) => {
+    test.skip(
+      (page.viewportSize()?.width ?? 1440) < 768,
+      '键盘漫游断言依赖桌面 Popover 的「预览：…」标题（Sheet 内无此标题）',
+    )
+    await openPanel(page)
+    // 打开面板时游标自动对准当前骨架并聚焦（控制器 open effect）。
+    await expect
+      .poll(async () => page.evaluate(() => document.activeElement?.getAttribute('data-testid')), {
+        timeout: 15_000,
+      })
+      .toBe('layout-opt-card')
+    await page.keyboard.press('ArrowDown')
+    await expect(page.getByTestId('layout-opt-launchpad')).toBeFocused()
+    await expect(page.getByText('预览：启动台')).toBeVisible()
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('display-panel')).toBeHidden({ timeout: 10_000 })
+    await expectGrid(page, { layout: 'launchpad' })
+  })
+
+  test('Cookie 持久化：editorial × glow 提交后 nav_view_mode=rich，reload 后保持', async ({
+    page,
+  }) => {
+    await openPanel(page)
+    await selectSurface(page, 'glow')
+    await selectLayout(page, 'editorial')
+    expect(await page.evaluate(() => document.cookie)).toContain('nav_view_mode=rich')
+    await expect(page.locator('#main-content')).toHaveAttribute('data-card-mode', 'rich')
+
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await waitForHomeReady(page)
+    // 密度未动过：editorial × glow / standard（不是 relaxed）。
+    await expectGrid(page, { layout: 'editorial', surface: 'glow', density: 'standard' })
+    await expect(page.locator('#main-content')).toHaveAttribute('data-card-mode', 'rich')
+  })
+
+  test('终端质感：list × terminal 卡片标题前有 ">_ " 前缀', async ({ page }) => {
+    await openPanel(page)
+    await selectSurface(page, 'terminal')
+    await selectLayout(page, 'list')
+    await expectGrid(page, { layout: 'list', surface: 'terminal' })
+    // TerminalRowItemView 的新增样式：标题前 ">_ " 前缀（旧的 › 字形保留）。
+    await expect(firstGrid(page).locator('[data-site-id]').first()).toContainText('>_')
+  })
+})

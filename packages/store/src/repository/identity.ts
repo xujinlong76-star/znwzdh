@@ -232,6 +232,50 @@ export async function mergeIdentity(
       [target, source],
     );
 
+    // 3.1) 待找查询：identity/query 有唯一约束，重复词合并时保留通知状态与最早创建时间。
+    const wantedRows = await repo.raw("SELECT * FROM wanted_searches WHERE identity = ?", [source]);
+    for (const row of wantedRows) {
+      const targetRow = (await repo.raw(
+        "SELECT * FROM wanted_searches WHERE identity = ? AND query = ? LIMIT 1",
+        [target, row.query],
+      ))[0];
+      if (!targetRow) {
+        await repo.run("UPDATE wanted_searches SET identity = ? WHERE id = ?", [target, row.id]);
+      } else {
+        const sourceStatus = String(row.status ?? "open");
+        const targetStatus = String(targetRow.status ?? "open");
+        const mergedStatus = targetStatus !== "open" ? targetStatus : sourceStatus;
+        const notifiedAtValues = [row.notified_at, targetRow.notified_at]
+          .filter((value) => value != null).map(Number);
+        await repo.run(
+          `UPDATE wanted_searches SET
+             corrected_query = COALESCE(corrected_query, ?),
+             status = ?,
+             notified_site_id = COALESCE(notified_site_id, ?),
+             notified_at = ?,
+             created_at = ?
+           WHERE identity = ? AND query = ?`,
+          [
+            row.corrected_query ?? null,
+            mergedStatus,
+            row.notified_site_id ?? null,
+            notifiedAtValues.length ? Math.max(...notifiedAtValues) : null,
+            Math.min(Number(row.created_at ?? Date.now()), Number(targetRow.created_at ?? Date.now())),
+            target,
+            row.query,
+          ],
+        );
+        await repo.run("DELETE FROM wanted_searches WHERE id = ?", [row.id]);
+      }
+    }
+
+    // 3.2) 用户自定义站点：id 全局唯一，直接迁移归属。
+    await repo.run("UPDATE user_custom_sites SET user_id = ? WHERE user_id = ?", [target, source]);
+
+    // 3.3) 个人 API Token：迁移 owner_identity，保留 token_hash、scope、吊销/过期状态。
+    //      令牌本身不重新签发，避免身份合并改变凭据安全属性。
+    await repo.run("UPDATE api_tokens SET owner_identity = ? WHERE owner_identity = ?", [target, source]);
+
     // 3.5) 通知与未投递的 outbox：别名解析后只按 canonical 身份读取/投递，
     //      源身份的行不改归属就会永远读不到、邮件/推送也会继续发往旧地址。
     await repo.run("UPDATE notifications SET identity = ? WHERE identity = ?", [target, source]);

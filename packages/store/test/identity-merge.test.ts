@@ -182,6 +182,59 @@ describe("身份合并：匿名数据并入登录身份", () => {
     expect(await repo.raw("SELECT 1 FROM user_sync_state WHERE identity = ?", [source])).toHaveLength(0);
   });
 
+  it("身份合并迁移待找、自定义站点与个人 API Token", async () => {
+    const source = "anon-owned-domains-source";
+    const target = "github:owned-domains-target";
+    const now = Date.now();
+
+    await repo.run(
+      "INSERT INTO wanted_searches (id,identity,query,corrected_query,status,notified_site_id,notified_at,created_at) VALUES (?,?,?,?,?,?,?,?)",
+      ["wanted-source-1", source, "AI绘图", "AI图像生成", "notified", "site-a", now + 20, now],
+    );
+    await repo.run(
+      "INSERT INTO wanted_searches (id,identity,query,corrected_query,status,notified_site_id,notified_at,created_at) VALUES (?,?,?,?,?,?,?,?)",
+      ["wanted-target-1", target, "AI绘图", null, "open", null, null, now + 10],
+    );
+    await repo.run(
+      "INSERT INTO wanted_searches (id,identity,query,status,created_at) VALUES (?,?,?,?,?)",
+      ["wanted-source-2", source, "AI视频", "open", now + 5],
+    );
+    await repo.run(
+      "INSERT INTO user_custom_sites (id,user_id,title,url,note,sort_order,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)",
+      ["custom-source-1", source, "我的工具", "https://tool.example", "保留备注", 4, now, now],
+    );
+    await repo.run(
+      "INSERT INTO api_tokens (id,name,token_hash,scopes,owner_identity,last_used_at,expires_at,created_at,revoked_at,rotated_at,token_prefix) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+      ["token-source-1", "只读令牌", "hash-owned-domain-1", "read", source, now, now + 10000, now, null, null, "nh_test"],
+    );
+
+    await repo.mergeIdentity(source, target);
+
+    const wanted = await repo.raw(
+      "SELECT id,identity,query,status,corrected_query,notified_site_id,notified_at,created_at FROM wanted_searches WHERE identity = ? ORDER BY query",
+      [target],
+    );
+    expect(wanted).toHaveLength(2);
+    const mergedWanted = wanted.find((row) => String(row.query) === "AI绘图");
+    expect(String(mergedWanted?.status)).toBe("notified");
+    expect(String(mergedWanted?.corrected_query)).toBe("AI图像生成");
+    expect(String(mergedWanted?.notified_site_id)).toBe("site-a");
+    expect(Number(mergedWanted?.notified_at)).toBe(now + 20);
+    expect(Number(mergedWanted?.created_at)).toBe(now);
+    expect(await repo.raw("SELECT 1 FROM wanted_searches WHERE identity = ?", [source])).toHaveLength(0);
+
+    const custom = (await repo.raw("SELECT user_id,title,note FROM user_custom_sites WHERE id = ?", ["custom-source-1"]))[0];
+    expect(String(custom?.user_id)).toBe(target);
+    expect(String(custom?.title)).toBe("我的工具");
+    expect(String(custom?.note)).toBe("保留备注");
+
+    const token = (await repo.raw("SELECT owner_identity,scopes,revoked_at,token_hash FROM api_tokens WHERE id = ?", ["token-source-1"]))[0];
+    expect(String(token?.owner_identity)).toBe(target);
+    expect(String(token?.scopes)).toBe("read");
+    expect(token?.revoked_at).toBeNull();
+    expect(String(token?.token_hash)).toBe("hash-owned-domain-1");
+  });
+
   it("重复合并幂等：返回首次统计，不重复搬运", async () => {
     const again = await repo.mergeIdentity(anon, user);
     expect(again.alreadyMerged).toBe(true);

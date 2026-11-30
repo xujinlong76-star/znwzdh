@@ -12,6 +12,8 @@
  */
 
 import type { ParsedUniversalItem } from './favorites-export-import'
+import type { SiteHealthStateName } from './site-health'
+import type { VaultItem } from './vault'
 
 /* ------------------------------------------------------------------ *
  * 1. URL 规范化                                                        *
@@ -435,6 +437,82 @@ export interface StagingItem {
   toPublic: boolean
 }
 
+/* ------------------------------------------------------------------ *
+ * 5b. 管道内规范条目（commit 1）：ParsedUniversalItem → ImportBookmarkItem → StagingItem / VaultItem
+ *                                                                     *
+ * ImportBookmarkItem 是导入管道内唯一的规范条目：解析层只产
+ * ParsedUniversalItem（语法），入口处一次转换为 ImportBookmarkItem
+ * （语义 + 体检 + 加密 + 来源），出口处再映射为 StagingItem（分流
+ * 展示）/ VaultItem（加密信封落库）。去重键只有 fingerprintUrl 这一
+ * 套（本文件 :51 的 SSOT），不造第三套去重键。commit 2（探针）填
+ * health、commit 6（加密上锁）填 encryption，字段先行占位。        *
+ * ------------------------------------------------------------------ */
+
+/** 探针状态：复用 site-health.ts 的 SiteHealthState 命名；未检时为 'unchecked' */
+export type ImportHealthState = SiteHealthStateName | 'unchecked'
+
+/** 每条的体检结果（commit 2 由服务端探针填入；commit 1 只给默认值） */
+export interface ImportBookmarkHealth {
+  state: ImportHealthState
+  httpStatus: number | null
+  latencyMs: number | null
+  /** 巡检完成时间（毫秒 epoch）；null = 未检 */
+  checkedAt: number | null
+  /** 未检 / 异常时面向用户的原因；已检正常时为空串 */
+  reason: string
+}
+
+export type ImportEncryptionStatus = 'plain' | 'pending-lock' | 'locked'
+
+/** 加密归属（commit 6 落库时填入；commit 1 只给默认值） */
+export interface ImportBookmarkEncryption {
+  /** 是否进加密信封（否则进明文个人收藏） */
+  encrypted: boolean
+  /** 所属信封 id；未上锁时为 null */
+  envelopeId: string | null
+  status: ImportEncryptionStatus
+}
+
+/**
+ * 来源引用：失败行下载（social-import-failures.txt 同款机制）用。
+ * 格式见 formatImportFailureLine：`【文件名】第 N 行：原因（原文摘录）`。
+ * 解析器不给行号时 line 为 null，只留文件名 / 摘录。
+ */
+export interface ImportSourceRef {
+  fileName: string
+  line: number | null
+  excerpt?: string
+}
+
+/** 管道内唯一规范条目：解析产物 + 归类 + 隐私 + 体检 + 加密 + 来源 */
+export interface ImportBookmarkItem {
+  id: string
+  title: string
+  /** 规范化后的 URL（展示与提交都用它） */
+  url: string
+  originalUrl: string
+  /** 去重唯一键：fingerprintUrl(originalUrl)，与解析/报告/入库三方同一口径 */
+  fingerprint: string
+  folder?: string
+  description?: string
+  note?: string
+  tags: string[]
+  icon?: string
+  quickPrefix?: string
+  templateUrl?: string
+  createdAt?: number
+  rootSlug: string
+  rootTitle: string
+  suggestedCategorySlug: string
+  confidence: Confidence
+  privacy: PrivacyVerdict
+  /** 隐私/内网时恒为 true，公共投稿在任何步骤都不可勾选 */
+  publicLocked: boolean
+  health: ImportBookmarkHealth
+  encryption: ImportBookmarkEncryption
+  sourceRef: ImportSourceRef
+}
+
 export interface StagingResult {
   items: StagingItem[]
   /** 同一批次内按指纹去重丢掉的条数，必须报给用户 */
@@ -503,6 +581,185 @@ export function applyMode(items: StagingItem[], mode: ImportMode): StagingItem[]
     toPrivate: mode !== 'public',
     toPublic: mode !== 'private' && !item.publicLocked,
   }))
+}
+
+/* ------------------------------------------------------------------ *
+ * 5c. 规范条目转换（commit 1）：入口一次转换，出口双映射              *
+ * ------------------------------------------------------------------ */
+
+/** 未体检的默认值：state 'unchecked'，其余探针字段全空 */
+export function createUncheckedHealth(): ImportBookmarkHealth {
+  return { state: 'unchecked', httpStatus: null, latencyMs: null, checkedAt: null, reason: '未体检' }
+}
+
+/** 未上锁的默认值：明文个人收藏，不进加密信封 */
+export function createPlainEncryption(): ImportBookmarkEncryption {
+  return { encrypted: false, envelopeId: null, status: 'plain' }
+}
+
+/**
+ * 入口转换：ParsedUniversalItem → ImportBookmarkItem（一次完成）。
+ * 归类 / 隐私 / URL 规范化 / 指纹都在这里算好，下游（去重报告、
+ * StagingItem、VaultItem）只读本条目，不再重算、不再各自解析原文。
+ */
+export function toImportBookmarkItem(
+  raw: ParsedUniversalItem,
+  categories: CategoryNode[] = [],
+  sourceRef?: ImportSourceRef,
+): ImportBookmarkItem {
+  const url = normalizeUrl(raw.href) || raw.href
+  const fingerprint = fingerprintUrl(raw.href)
+  const privacy = inspectPrivacy(url)
+  const guess = classifyCategory(
+    { title: raw.title, url, folder: raw.folderName, tags: raw.tags },
+    categories,
+  )
+  return {
+    id: raw.siteId || `bm-${fingerprint}`,
+    title: raw.title,
+    url,
+    originalUrl: raw.href,
+    fingerprint,
+    folder: raw.folderName,
+    description: raw.description,
+    note: raw.note,
+    tags: raw.tags ?? [],
+    icon: raw.icon,
+    quickPrefix: raw.quickPrefix,
+    templateUrl: raw.templateUrl,
+    createdAt: raw.createdAt,
+    rootSlug: guess.rootSlug,
+    rootTitle: guess.rootTitle,
+    suggestedCategorySlug: guess.suggestedCategorySlug,
+    confidence: guess.confidence,
+    privacy,
+    publicLocked: privacy.blocked,
+    health: createUncheckedHealth(),
+    encryption: createPlainEncryption(),
+    sourceRef: sourceRef ?? { fileName: '', line: null },
+  }
+}
+
+export interface ToImportBookmarkItemsOptions {
+  /** 批量来源文件名（多文件导入时逐个点名用）；粘贴/示例导入时不填 */
+  fileName?: string
+  /** 逐条来源引用（行号/摘录）；返回 undefined 时回退到 fileName 默认 */
+  sourceRefFor?: (raw: ParsedUniversalItem, index: number) => ImportSourceRef | undefined
+}
+
+/**
+ * 批量入口转换：1:1 转换，不丢条、不重排。批内重复的去重是下游
+ * buildDedupReport / toStagingItems 的职责（intra-file-dup 要可见、可
+ * 改判），这里不提前丢，否则报告里看不到重复条。
+ */
+export function toImportBookmarkItems(
+  parsed: ParsedUniversalItem[],
+  categories: CategoryNode[] = [],
+  options: ToImportBookmarkItemsOptions = {},
+): ImportBookmarkItem[] {
+  return parsed.map((raw, index) => {
+    const ref =
+      options.sourceRefFor?.(raw, index) ??
+      (options.fileName ? { fileName: options.fileName, line: null } : undefined)
+    return toImportBookmarkItem(raw, categories, ref)
+  })
+}
+
+/**
+ * 出口映射之一：ImportBookmarkItem → StagingItem（分流展示用）。
+ * 语义与 buildStagingItems 的逐条判定一致（隐私 > 已收录 > 就绪），
+ * 区别是这里不重算归类/隐私，只读条目已有字段；duplicated 由调用方
+ * 按公共库索引判定后传入。
+ */
+export function toStagingItem(
+  item: ImportBookmarkItem,
+  options: { mode: ImportMode; duplicated: boolean },
+): StagingItem {
+  const status: StagingStatus = item.privacy.blocked
+    ? 'private'
+    : options.duplicated
+      ? 'duplicate'
+      : 'ready'
+  const publicLocked = status !== 'ready'
+  return {
+    id: item.id,
+    title: item.title,
+    url: item.url,
+    originalUrl: item.originalUrl,
+    folder: item.folder,
+    description: item.description,
+    tags: item.tags,
+    rootSlug: item.rootSlug,
+    rootTitle: item.rootTitle,
+    suggestedCategorySlug: item.suggestedCategorySlug,
+    confidence: item.confidence,
+    status,
+    privacyReason: item.privacy.reason || (options.duplicated ? '公共导航库已收录' : ''),
+    publicLocked,
+    toPrivate: options.mode !== 'public',
+    toPublic: options.mode !== 'private' && !publicLocked,
+  }
+}
+
+/**
+ * 批量出口映射：ImportBookmarkItem[] → StagingResult。
+ * 与 buildStagingItems 同口径：批内按指纹去重（首条保留，重复计入
+ * skippedDuplicates）、公共库索引 null 时 dedupeUnavailable。
+ */
+export function toStagingItems(
+  items: ImportBookmarkItem[],
+  publicIndex: string[] | null,
+  mode: ImportMode = 'split',
+): StagingResult {
+  const index = publicIndex === null ? null : new Set(publicIndex)
+  const seen = new Set<string>()
+  let skippedDuplicates = 0
+  const out: StagingItem[] = []
+  for (const item of items) {
+    const key = item.fingerprint || item.url
+    if (seen.has(key)) {
+      skippedDuplicates++
+      continue
+    }
+    seen.add(key)
+    const duplicated = index !== null && item.fingerprint !== '' && index.has(item.fingerprint)
+    out.push(toStagingItem(item, { mode, duplicated }))
+  }
+  return { items: out, skippedDuplicates, dedupeUnavailable: index === null }
+}
+
+/**
+ * 出口映射之二：ImportBookmarkItem → VaultItem（加密信封落库用，
+ * commit 6）。category 取建议叶子 slug；隐私拦截条 isInternal=true；
+ * quickPrefix / templateUrl 只随 JSON 保真透传（与解析层同一口径）。
+ */
+export function toVaultItem(item: ImportBookmarkItem): VaultItem {
+  return {
+    id: item.id,
+    title: item.title,
+    url: item.url,
+    ...(item.description ? { description: item.description } : {}),
+    ...(item.tags.length > 0 ? { tags: item.tags } : {}),
+    ...(item.suggestedCategorySlug ? { category: item.suggestedCategorySlug } : {}),
+    isInternal: item.privacy.blocked,
+    ...(item.createdAt !== undefined ? { createdAt: item.createdAt } : {}),
+    ...(item.quickPrefix ? { quickPrefix: item.quickPrefix } : {}),
+    ...(item.templateUrl ? { templateUrl: item.templateUrl } : {}),
+  }
+}
+
+/**
+ * 失败行文本：social-import-failures.txt 同款格式
+ * `第 N 行：原因（原文摘录）`，前面可带 `【文件名】`。
+ * 行号缺失时不写「第 N 行」，只留文件名 + 原因 + 摘录。
+ */
+export function formatImportFailureLine(sourceRef: ImportSourceRef, reason: string): string {
+  const file = sourceRef.fileName ? `【${sourceRef.fileName}】` : ''
+  const excerpt = sourceRef.excerpt ? `（${sourceRef.excerpt}）` : ''
+  if (sourceRef.line !== null && sourceRef.line !== undefined) {
+    return `${file}第 ${sourceRef.line} 行：${reason}${excerpt}`
+  }
+  return file ? `${file}${reason}${excerpt}` : `${reason}${excerpt}`
 }
 
 /* ------------------------------------------------------------------ *

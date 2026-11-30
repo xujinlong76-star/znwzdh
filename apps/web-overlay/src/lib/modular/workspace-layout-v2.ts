@@ -1850,6 +1850,38 @@ export function restoreFolderFromTrashInLayout(
 }
 
 /** 批量原子移动多张卡片至目标分类的指定索引（保持原相对顺序，单次撤销） */
+/**
+ * 合并“已存顺序”与“当前传入列表”：渲染窗口只是视图切片，绝不能当成容器
+ * 的全量顺序写回——否则一次跨容器移动会把窗口外的站点永久挤出顺序表
+ * （1.2/3.3 实测：7 站子组只剩窗口 4 项 + 移入 1 项 = 5 项，3 站丢位）。
+ *
+ * 规则（纯函数、可单测）：
+ * - 以 stored 为准排在前，current 里 stored 没有的 id 按 current 顺序追加；
+ * - 渲染的全量列表本就按 stored 排（sortCategoryItemsWithOrder 的 remainder
+ *   语义），所以共享 id 的相对顺序与 stored 一致，合并不会打乱顺序；
+ * - stored 为空时退回 current（首访无已存顺序时，传入列表就是唯一可用列表）。
+ */
+export function mergeSiteOrderWithStored(
+  stored: readonly string[],
+  current: readonly string[],
+): string[] {
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const id of stored) {
+    if (id && !seen.has(id)) {
+      seen.add(id)
+      out.push(id)
+    }
+  }
+  for (const id of current) {
+    if (id && !seen.has(id)) {
+      seen.add(id)
+      out.push(id)
+    }
+  }
+  return out
+}
+
 export function moveBatchSitesInLayout(
   layout: WorkspaceLayoutV2,
   params: {
@@ -1883,7 +1915,12 @@ export function moveBatchSitesInLayout(
     if (info && info.containerId !== params.targetContainerId && !touched.has(info.containerId)) {
       touched.add(info.containerId)
       const srcOverride = layout.blockOverrides[info.containerId]
-      const srcNodes = resolveBlockItemNodes(srcOverride, info.displayedIds)
+      // 传入的 displayedIds 可能只是折叠渲染窗口：先与已存全量顺序合并再解析
+      // 节点，否则窗口外的站点会被当成“已不存在”从源容器顺序里清掉（1.2/3.3 同根因）。
+      const storedSrcOrder =
+        srcOverride?.siteOrder ?? flattenItemNodesToSiteOrder(srcOverride?.itemOrder ?? [])
+      const fullSrcDisplayed = mergeSiteOrderWithStored(storedSrcOrder, info.displayedIds)
+      const srcNodes = resolveBlockItemNodes(srcOverride, fullSrcDisplayed)
       const cleaned = removeSiteIdsFromNodes(srcNodes, removeSet)
       nextOverrides[info.containerId] = {
         ...(srcOverride || {}),
@@ -1895,9 +1932,23 @@ export function moveBatchSitesInLayout(
 
   // 目标容器：移除旧位置后按原相对顺序在 targetIndex 一次性插入
   const targetOverride = layout.blockOverrides[params.targetContainerId]
-  const targetNodes = resolveBlockItemNodes(targetOverride, params.targetDisplayedIds)
+  const storedTargetOrder =
+    targetOverride?.siteOrder ?? flattenItemNodesToSiteOrder(targetOverride?.itemOrder ?? [])
+  const fullTargetDisplayed = mergeSiteOrderWithStored(storedTargetOrder, params.targetDisplayedIds)
+  const targetNodes = resolveBlockItemNodes(targetOverride, fullTargetDisplayed)
   const cleanedTarget = removeSiteIdsFromNodes(targetNodes, removeSet)
-  const clampedIdx = Math.max(0, Math.min(params.targetIndex, cleanedTarget.length))
+  // targetIndex 是“传入列表里的落点卡下标”（窗口坐标与全量坐标指向同一张卡）：
+  // 先找到这张卡，再换算它在合并后全量列表里的节点位置，避免窗口下标错位插入。
+  const targetCardId = params.targetDisplayedIds[params.targetIndex]
+  const targetNodeIdx = targetCardId
+    ? cleanedTarget.findIndex((n) =>
+        n.kind === 'site' ? n.siteId === targetCardId : n.siteIds.includes(targetCardId),
+      )
+    : -1
+  const clampedIdx =
+    targetNodeIdx >= 0
+      ? targetNodeIdx
+      : Math.max(0, Math.min(params.targetIndex, cleanedTarget.length))
   const insertedNodes: SiteItemNode[] = uniqueIds.map((sid) => {
     const meta = preservedNodeMeta.get(sid)
     return meta

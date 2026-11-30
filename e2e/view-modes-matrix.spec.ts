@@ -139,12 +139,31 @@ async function switchViewModeViaToolbar(
   targetMode: ViewModeId,
   viewport: (typeof VIEWPORTS)[number],
 ) {
-  const trigger = page.getByTestId('site-display-mode-trigger')
+  // 首点可能丢在未水合的占位按钮上（点击无响应），或切换器 chunk 仍在冷
+  // 编译（2026-11-30 电脑实测：display-mode.spec 的 openPanel 首点丢、
+  // 第二点也丢都出现过）——轮询点按直到面板/抽屉出现（占位点的 requested
+  // 守卫使重复点按无害；每次点按前都先看是否已出现，避免把刚打开的又点关）。
+  const trigger = page.locator('[data-testid="site-display-mode-trigger"]:visible').first()
   await expect(trigger).toBeVisible()
-  await trigger.click()
+  const sheetOrPanel = viewport.isBelowMd
+    ? page.getByTestId('site-display-mode-sheet')
+    : page.getByTestId('display-panel')
+  const deadline = Date.now() + 30_000
+  while (Date.now() < deadline) {
+    if (await sheetOrPanel.isVisible().catch(() => false)) break
+    await trigger.click({ timeout: 5_000 }).catch(() => {})
+    try {
+      await expect(sheetOrPanel).toBeVisible({ timeout: 2_000 })
+      break
+    } catch {
+      // 未出现，继续轮询。
+    }
+  }
 
   if (viewport.isBelowMd) {
     await expect(page.getByTestId('site-display-mode-sheet')).toBeVisible()
+  } else {
+    await expect(page.getByTestId('display-panel')).toBeVisible({ timeout: 15_000 })
   }
 
   const v2 = VIEW_MODE_TO_V2[targetMode]

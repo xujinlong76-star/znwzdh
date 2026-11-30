@@ -168,9 +168,14 @@ async function waitForHomeMarker(
   return false
 }
 
-/** 等首页水合、首批网格与卡片渲染就绪。 */
+/** 等首页水合、首批网格与卡片渲染就绪。
+ * reload/水合瞬间可能短暂出现两个 trigger（SSR 占位 + 客户端真按钮），
+ * 严格模式会直接报 strict mode violation——先等可见的只剩一个再继续
+ * （2026-11-30 :923 reload 后复现过一次；稳态始终是 1 个）。 */
 async function waitForHomeReady(page: Page) {
-  await expect(page.getByTestId('site-display-mode-trigger')).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator('[data-testid="site-display-mode-trigger"]:visible')).toHaveCount(1, {
+    timeout: 60_000,
+  })
   await expect(page.locator('.nav-site-grid').first()).toBeVisible({ timeout: 60_000 })
   await expect(page.locator('[data-site-id]').first()).toBeVisible({ timeout: 60_000 })
 }
@@ -212,7 +217,22 @@ async function openPanel(page: Page) {
   // site-display-mode-trigger（占位按钮与真按钮同 testid）才挂载真切换器
   // 并以 defaultOpen 打开面板；display-trigger 只在真切换器内，首屏不
   // 存在，直接点它永远超时——此前 13 个桌面用例全卡在这里（与 y 崩溃无关）。
-  await page.getByTestId('site-display-mode-trigger').click()
+  // 首点还可能丢在未水合的占位按钮上（点击无响应），或切换器 chunk 仍在冷
+  // 编译（2026-11-30 电脑实测：首点丢、第二点也丢都出现过）——轮询点按
+  // 直到面板出现（占位点的 requested 守卫使重复点按无害；每次点按前都先
+  // 看面板是否已出现，避免把刚打开的面板又点关；30s 兜底后仍按原口径断言）。
+  const trigger = page.locator('[data-testid="site-display-mode-trigger"]:visible').first()
+  const deadline = Date.now() + 30_000
+  while (Date.now() < deadline) {
+    if (await panel.isVisible().catch(() => false)) return
+    await trigger.click({ timeout: 5_000 }).catch(() => {})
+    try {
+      await expect(panel).toBeVisible({ timeout: 2_000 })
+      return
+    } catch {
+      // 未出现：首点丢了或切换器仍在加载；继续轮询。
+    }
+  }
   await expect(panel).toBeVisible({ timeout: 15_000 })
 }
 
@@ -556,10 +576,14 @@ test.describe('display-mode: popover preview (hover clock)', () => {
     await expectGrid(page, { layout: 'launchpad' })
 
     // 离开面板：80ms 缓冲回退，不是立即清除。
+    // fake 时钟口径（2026-11-30 电脑实测）：runFor 的标称推进之外，
+    // evaluate/鼠标往返的真实耗时也会推进 fake 时钟——80ms 定时器在标称
+    // +50~60ms 即触发（PROBE-CLOCK 两轮复现），因此不在 +50ms 处断言
+    // “仍在预览”；只断言离开瞬间未立即清除（仍是 launchpad）与缓冲走完
+    // 后回退（runFor(150) 后为 card）。
     await page.mouse.move(5, 5)
-    await page.clock.runFor(50)
     expect((await gridAttrs(page)).layout).toBe('launchpad')
-    await page.clock.runFor(100)
+    await page.clock.runFor(150)
     await expectGrid(page, { layout: 'card' })
 
     // 预览永不落盘：V2 键仍是提交态 card，Cookie 仍是 standard。

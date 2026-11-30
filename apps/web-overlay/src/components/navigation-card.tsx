@@ -1565,21 +1565,30 @@ export const NavigationCard = memo(function NavigationCard({
           />
   )
 
-  if (!engaged || isEditingLayout || tooltipsHidden) {
+  // 焦点保持：Tooltip 包裹层须常驻——此前 `!engaged` 时返回裸卡片，首次
+  // focus/pointerEnter 置 engaged 后整卡从 SiteCard 换成 Tooltip 包裹，
+  // React 在父级同位置看到元素类型变化会卸载整棵卡片 DOM 再重建，
+  // 刚聚焦的覆盖层 <a> 随之脱离文档、焦点掉回 BODY，键盘漫游（Tab 到卡
+  // 片按 Space 速览）永远到不了下一步。改成常驻 Tooltip 包裹、只懒挂
+  // TooltipContent（Portal，与卡片 DOM 无关）与 actionBar（卡内插入，
+  // 不动覆盖层 <a>），与 compact/rich 分支的无条件包裹一致。
+  if (isEditingLayout || tooltipsHidden) {
     return standardSiteCard
   }
 
   return (
     <Tooltip>
       <TooltipTrigger asChild>{standardSiteCard}</TooltipTrigger>
-      <TooltipContent
-        side="bottom"
-        align="center"
-        sideOffset={8}
-        className="max-w-[280px] max-h-40 overflow-y-auto text-xs sm:text-sm"
-      >
-        <p>{item.description || item.title}</p>
-      </TooltipContent>
+      {engaged ? (
+        <TooltipContent
+          side="bottom"
+          align="center"
+          sideOffset={8}
+          className="max-w-[280px] max-h-40 overflow-y-auto text-xs sm:text-sm"
+        >
+          <p>{item.description || item.title}</p>
+        </TooltipContent>
+      ) : null}
     </Tooltip>
   )
 })

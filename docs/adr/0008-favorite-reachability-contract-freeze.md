@@ -1,6 +1,6 @@
-# ADR-0008 · 收藏可达性小批的 API/Schema 契约冻结（不新增端点 · 一个 kind + 一个可选字段 · 幂等有缺口待裁决）
+# ADR-0008 · 收藏可达性小批的 API/Schema 契约冻结（不新增端点 · 一个 kind + 一个可选字段 · 幂等走无 siteId 部分唯一索引）
 
-- **状态**：accepted（2026-11-30，架构裁定；实施由前端 + 后端按文件所有权落地）
+- **状态**：accepted（2026-11-30 冻结；2026-12-01 补裁决缺口 A = 选项 3，总管批准。实施由前端 + 后端 + 存储按文件所有权落地）
 - **上游**：W142（总管派单，契约冻结只读研究）、W141（会议方向②）、SPEC `docs/specs/SPEC-收藏可达性-2026-11-30.md`（v2）
 - **取证时点**：2026-11-30 13:4x，`HEAD=d8bf8eaf`，只读，未改任何源码、未 commit/push。
 
@@ -36,6 +36,7 @@
 - 深链预填已实现：`apps/web-overlay/src/app/ask/page.tsx:17-29`（`?q=` → `initialQ`，`slice(0, 500)` 与 `askSchema.question.max(500)` 对齐）。
 - **结论**：入口补齐是纯前端 `<Link href="/ask">`，**不新增端点、不改 Schema、不动生成链**。
 - **权限边界（必须写进 UI 契约）**：`POST /api/ask` 对匿名一律 401（`apps/api/src/routes/ask.ts:11-12` 注释 + 路由内身份判定），收藏 <5 条不开放（`ASK_MIN_FAVORITES = 5`，`:51`）。所以入口可以常显，但落地页必须自己处理「未登录 / 收藏不足」两态——这属 UI 状态规范，不属 API 契约。
+
 ### 3. 首访埋点：唯一实质契约改动（且有幂等缺口）
 
 **为什么不能复用现成 kind**：现有 `EVENT_KINDS`（`apps/api/src/routes/telemetry.ts:36-54`）只有 `click/favorite/unfavorite/impression/dismiss/plugin_*/vault_*/diy_*/settings_handoff/click_delivery` 十一组，**没有任何 first-visit 类事件**：`git grep -n 'first_visit|session_start' -- apps/web-overlay/src` 0 命中，`apps/api/src` 亦 0 命中。北极星（首访成功导航率）当前不可计算。
@@ -124,13 +125,25 @@ CREATE UNIQUE INDEX IF NOT EXISTS events_event_id_uniq
 
 同理「有结果搜索」路径的 `success` 事件也没 `siteId`（只有 `query`）；只有「打开站点详情」那条带 `siteId`。也就是说：**同一个 kind 的两条分支，一条受索引保护、一条不受**，这是最容易漏测的形态。
 
-**结论与三个选项（我建议选 2，需总管拍板，因为它是 DDL 变更）**：
+**三个候选（已裁决，2026-12-01）**：
 
 1. **给首访事件硬塞一个合成 `siteId`**（如 `'__session__'`）来蹭现有索引 —— **否决**：语义污染，`site_id` 会被后续漏斗查询当真站点连表，且 `bumpVisit` 分支只对 `click` 生效但查询侧不会知道。
-2. **（建议）把幂等键收进 `meta` 后由应用层保证**：客户端以 `sessionId` 为幂等键生成 `eventId = 'fv-' + sessionId`（`^[A-Za-z0-9_-]{1,64}$` 内），并**依赖 `recordEvent` 的 `meta LIKE` 预筛**去重——但注意该预筛被 `if (eventId && payload.siteId && eventDay !== null)`（`events.ts:84`）挡住，无 `siteId` 直接跳过。**所以选项 2 实际要求扩展预筛条件**（把 `payload.siteId` 从守卫里去掉，改用 `kind + event_day + meta LIKE`），属后端实现改动，须单独评审 + 回归。
-3. **新增部分唯一索引**：`ON events(kind, event_id, event_day) WHERE event_id IS NOT NULL AND site_id IS NULL` —— 干净，但要动 `migrate.ts` 的版本化迁移（老库走新版本号，新库 `driver.ts` DDL 不动）。**PG/SQLite 双方言都支持部分索引，可行**，代价是一次迁移 + `packages/store` 回归。
+2. **把幂等键收进 `meta` 后由应用层保证**：客户端以 `sessionId` 为幂等键生成 `eventId = 'fv-' + sessionId`（`^[A-Za-z0-9_-]{1,64}$` 内），依赖 `recordEvent` 的 `meta LIKE` 预筛去重——但该预筛被 `if (eventId && payload.siteId && eventDay !== null)`（`events.ts:84`）挡住，无 `siteId` 直接跳过。**它要求改业务判定逻辑（去掉 `payload.siteId` 守卫）**，等于把「有没有 siteId」这条语义从存储层挪走，影响所有现存调用方。**否决**：修复面比缺陷本身大。
+3. **（采用）新增无 `siteId` 的部分唯一索引**：
+   ```sql
+   CREATE UNIQUE INDEX IF NOT EXISTS events_event_id_nosite_uniq
+     ON events(kind, event_id, event_day)
+     WHERE event_id IS NOT NULL AND site_id IS NULL
+   ```
+   与现有 `events_event_id_uniq`（`migrate.ts:727`，条件 `site_id` 参与键）**互补而不重叠**：带 `siteId` 的事件走旧索引，首访这类无站点的事件走新索引，两边的键都不再出现「NULL 不互斥」的空洞。PG / SQLite 双方言都支持部分索引（已有先例：`users_email_unique_idx`，`migrate.ts:717`）。
 
-**未决状态**：本 ADR 冻结的是「事件字典 + 请求字段」这两个**必须现在定**的部分；**幂等实现方式（选项 2 / 3）待总管裁决**，裁决前 `first_visit_navigation` **不得合入**（否则分母可被重放灌水，北极星从一开始就是错的）。
+**裁决状态：选项 3 已定（2026-12-01，架构裁定 + 总管批准）。** 落地约束三条：
+
+- 走 `packages/store/src/migrations/schema-migrations.ts` 的**新版本号**（不动 `migrate.ts:727` 的既有条目，也不改 `driver.ts` 的新库 DDL——新库同样经由迁移补齐，避免两处定义漂移）；
+- 迁移必须**幂等可重放**（`IF NOT EXISTS`），且在建索引前先清理可能存在的历史重复行，否则 `CREATE UNIQUE INDEX` 会失败并回滚整个版本；
+- 回滚：`DROP INDEX IF EXISTS events_event_id_nosite_uniq`，**不动数据行**——索引只是约束，删掉即回到当前行为，已落库事件全部保留。
+
+**落地前 `first_visit_navigation` 仍不得合入**（否则无 siteId 的事件没有幂等保护，分母会被端侧重放灌水，北极星从一开始就是错的）。索引迁移与事件字典**必须同一批提交**，不允许「先上埋点、索引下个迭代补」。
 
 **补充（同一缺口也打在 SPEC 的 AC-T2 上）**：SPEC `docs/specs/SPEC-收藏可达性-2026-11-30.md:65` 的 AC-T2 写「同一 `sessionId` 重复上报两次只落 1 行」，并把它归给 `eventId` 幂等（`:153` `replayed`）。按上面 `migrate.ts:727` 的索引键，**这条 AC 对无 `siteId` 的首访事件当前必然失败**——它不是「待实现」，而是「按现设计不可实现」。冻结时必须把 AC-T2 改成依赖缺口 A 的裁决结果，否则测试工程师会写出一个恒红的断言。
 
@@ -142,9 +155,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS events_event_id_uniq
 
 ## 代价 / 回滚 / 影响面
 
-- **代价**：后端 `telemetry.ts` 一处 2 行改动（1 个 kind + 1 个字段）+ 1 行 meta 条件；前端新增 `lib/visit-session.ts`（复用/生成 `navhub_crdt_client_id`）+ 两处上报调用 + 常量数组；若选选项 3 再加一次 store 迁移。
+- **代价**：后端 `telemetry.ts` 一处 2 行改动（1 个 kind + 1 个字段）+ 1 行 meta 条件；前端新增 `lib/visit-session.ts`（复用/生成 `navhub_crdt_client_id`）+ 两处上报调用 + 常量数组；选项 3 已定，故必含一次 store 迁移（新版本号 + 部分唯一索引 + 历史重复清理）。
 - **回滚**：从 `EVENT_KINDS` 删 `first_visit_navigation`、schema/meta 删 `sessionId`、前端删上报。**历史 events 行保留**（审计数据不删）；灰度期用 `kind = 'first_visit_navigation'` 查残留消费方。
-- **影响面**：`apps/api/src/routes/telemetry.ts`、`apps/web-overlay/src/lib/navhub-api.ts`、新增 `lib/visit-session.ts`、`packages/store/src/migrate.ts`（仅选项 3）。守卫测试三处（`home-diy-vault-telemetry-guard.test.ts:126/149`、`me-overview-settings-parity-guard.test.ts:223`、`plugin-funnel-denominator-guard.test.ts:259`）都是 `toContain` 逐值检查，**追加 kind 不会让它们变红**（已实测：6 个相关套件 106 个测试全绿）。
+- **影响面**：`apps/api/src/routes/telemetry.ts`、`apps/web-overlay/src/lib/navhub-api.ts`、新增 `lib/visit-session.ts`、`packages/store/src/migrations/schema-migrations.ts`（缺口 A 选项 3 的索引迁移）。守卫测试三处（`home-diy-vault-telemetry-guard.test.ts:126/149`、`me-overview-settings-parity-guard.test.ts:223`、`plugin-funnel-denominator-guard.test.ts:259`）都是 `toContain` 逐值检查，**追加 kind 不会让它们变红**（已实测：6 个相关套件 106 个测试全绿）。
 - **不新增依赖、不新增表、不新增路由。**
 
 ## 本次实测证据

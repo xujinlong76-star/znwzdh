@@ -4,10 +4,10 @@
  * 映射与隐私门是纯函数，离线单测；端点本身用 buildServer + probeOverride
  *（verify.ts 的 probeOverride 同款模式）注入假探活，不触网。
  *
- * 锁的三条口径（侦察报告 §4.2 + 任务书）：
- *  1. 死链 = 跑过巡检 + ok === false + 404/410/451/5xx；401/403/429 与
- *     无状态码不算死链（5xx 按任务书走旧口径，与 core probe-policy 的
- *     server-error 口径有分歧，见 isImportDeadLinkStatus 注释）。
+ * 锁的三条口径（侦察报告 §4.2 + 任务书，经组装裁决核对项 3 调整）：
+ *  1. 死链 = 跑过巡检 + ok === false + 404/410/451；5xx 与无状态码不算死链
+ *     （5xx 按 core probe-policy 落 anomaly——「5xx 判死」是其记载过的两次事故；
+ *     无状态码按任务书与总线一致落 anomaly；见 isImportDeadLinkStatus 注释）。
  *  2. 私密 URL 跳过服务端探针并标「未检·私密」，绝不出端——假探活会
  *     记录每一次调用，私密 URL 一次都不能出现。
  *  3. 慢 ≠ 死：超时/预算用尽落 unchecked/anomaly，不进 dead。
@@ -46,12 +46,12 @@ function probeOf(
   return { grade, ok: grade === "verified", latencyMs: 120, reason: "实测结论", checkedAt: CHECKED_AT, ...extra };
 }
 
-describe("导入体检分档映射（dead-link 旧口径）", () => {
-  it("死链状态码：404/410/451/5xx 才算死链", () => {
-    for (const status of [404, 410, 451, 500, 502, 503, 599]) {
+describe("导入体检分档映射（组装裁决口径）", () => {
+  it("死链状态码：404/410/451 才算死链；5xx 与无状态码不算", () => {
+    for (const status of [404, 410, 451]) {
       expect(isImportDeadLinkStatus(status), `HTTP ${status}`).toBe(true);
     }
-    for (const status of [200, 301, 400, 401, 403, 408, 429, null, undefined]) {
+    for (const status of [200, 301, 400, 401, 403, 408, 429, 500, 502, 503, 599, null, undefined]) {
       expect(isImportDeadLinkStatus(status), `HTTP ${String(status)}`).toBe(false);
     }
   });
@@ -78,15 +78,21 @@ describe("导入体检分档映射（dead-link 旧口径）", () => {
     expect(parked.reason).toBe("疑似停放页");
   });
 
-  it("单次 404/410/451 是死链；5xx 按旧口径也是死链", () => {
-    for (const status of [404, 410, 451, 500, 503]) {
-      const grade = status >= 500 ? "unverified" : "dead";
+  it("单次 404/410/451 是死链；5xx 按裁决口径落疑似（不算死链）", () => {
+    for (const status of [404, 410, 451]) {
       const r = probeResultToImportHealth("bm-x", `https://s${status}.example/`, probed(`https://s${status}.example/`, {
-        grade, gradeReason: `HTTP ${status}`, status, checkedAt: CHECKED_AT,
+        grade: "dead", gradeReason: `HTTP ${status}`, status, checkedAt: CHECKED_AT,
       }));
       expect(r.state, `HTTP ${status}`).toBe("dead");
       expect(r.httpStatus).toBe(status);
       expect(r.checkedAt).toBe(CHECKED_AT);
+    }
+    for (const status of [500, 503]) {
+      const r = probeResultToImportHealth("bm-x", `https://s${status}.example/`, probed(`https://s${status}.example/`, {
+        grade: "unverified", gradeReason: `HTTP ${status}`, status, checkedAt: CHECKED_AT,
+      }));
+      expect(r.state, `HTTP ${status}`).toBe("anomaly");
+      expect(r.httpStatus).toBe(status);
     }
   });
 
@@ -239,7 +245,8 @@ describe("POST /api/import/health-probe（注入端到端）", () => {
       "bm-ok", "bm-gone", "bm-waf", "bm-parked", "bm-down", "bm-slow", "bm-private",
     ]);
     expect(data.results.map((r) => r.state)).toEqual([
-      "accessible", "dead", "suspect-bot", "suspect-parked", "dead", "anomaly", "unchecked",
+      // bm-down 是 503：组装裁决口径下 5xx 不算死链，落 anomaly（与 bm-slow 同档）
+      "accessible", "dead", "suspect-bot", "suspect-parked", "anomaly", "anomaly", "unchecked",
     ]);
     const priv = data.results[6]!;
     expect(priv.checkedAt).toBeNull();
@@ -247,7 +254,7 @@ describe("POST /api/import/health-probe（注入端到端）", () => {
     expect(priv.reason).toContain("未检·私密");
     expect(data.summary).toMatchObject({
       received: 7, probed: 6, privateSkipped: 1,
-      accessible: 1, dead: 2, suspect: 2, bot: 1, unchecked: 1,
+      accessible: 1, dead: 1, suspect: 3, bot: 1, unchecked: 1,
     });
     // 私密 URL 一次都没进探针：假探活的调用记录里没有它
     expect(calls).not.toContain("http://192.168.1.10:8080/admin?token=xxx");

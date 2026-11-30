@@ -73,23 +73,30 @@ export function privateImportHealth(id: string, url: string, privacyReason: stri
  * ------------------------------------------------------------------ */
 
 /**
- * 旧口径的死链状态码（dead-link.ts 头注释 + site-health.ts isDeadLinkStatus）：
- * 跑过巡检 + ok === false + 404/410/451/5xx 才算死链；401/403/429 反爬与
- * 无状态码的探测失败都不算。
+ * 导入体检死链状态码（组装裁决，2026-11-30 核对项 3；唯一开关见本函数 +
+ * probeResultToImportHealth，import 体检不再有第二处状态码改判）。
  *
- * 已知分歧（组装时裁决）：core 的 probe-policy 把 5xx 定为 server-error /
- * unverified（「5xx 判死」是它记载过的两次事故之一），与本旧口径冲突。
- * 本端点按任务书与侦察报告 §4.2 的明示口径走（5xx → dead），分支只有下面
- * 这一处，改一行即可切到 probe-policy 口径（5xx → anomaly/疑似）。
+ * 裁决口径：只有 404/410/451 算死链；5xx 不算死链，落 anomaly（疑似·检测异常）；
+ * 无状态码（含 DNS 解析失败）不算死链，落 anomaly。
+ *
+ * 裁决理由（三方对齐）：
+ * - 5xx：core probe-policy 把 5xx 定为 server-error / unverified，并记载
+ *   「5xx 判死」是两次事故；总线 site-health.ts 对单次 5xx 也只给
+ *   suspect-server-error（已失效要连续失败 >= 2 次）。import 体检是单次探活，
+ *   没有连续失败证据，单次 5xx 判死与两边都冲突，故不采纳任务书旧口径的 5xx。
+ * - 无状态码：任务书「无状态码→anomaly」与总线 site-health.ts（ok === false
+ *   且无状态码 → anomaly）一致，保留。core probe-policy 的 DNS→dead 不采纳：
+ *   同样因为 import 是单次探活——域名解析失败可能是本地网络问题，单次证据
+ *   不足以判死；grade dead 且无状态码时仍落 anomaly（reason 原文点名 DNS 原因）。
+ * - 404/410/451：三方一致（core CONFIRMED_GONE_STATUSES、总线、任务书），保留。
+ *
+ * 总线 site-health.ts 的 isDeadLinkStatus 仍含 5xx：那是总线自己的口径，
+ * 已失效档另有「连续失败 >= 2 次」硬条件兜底，单次 5xx 到不了 dead；不是
+ * import 体检的第二开关，故本次不改（改总线口径是全站行为变更，超出组装范围）。
  */
 export function isImportDeadLinkStatus(httpStatus: number | null | undefined): boolean {
   if (httpStatus == null) return false;
-  return (
-    httpStatus === 404 ||
-    httpStatus === 410 ||
-    httpStatus === 451 ||
-    (httpStatus >= 500 && httpStatus <= 599)
-  );
+  return httpStatus === 404 || httpStatus === 410 || httpStatus === 451;
 }
 
 /**
@@ -97,7 +104,7 @@ export function isImportDeadLinkStatus(httpStatus: number | null | undefined): b
  *  - verified → accessible（reason 为空串：已检正常不写原因）
  *  - blocked → suspect-bot（反爬）
  *  - suspicious → suspect-parked（停放/软 404/内容过薄都在此档，reason 原文区分）
- *  - dead / unverified + 死链状态码 → dead（404/410/451/5xx，旧口径）
+ *  - dead / unverified + 死链状态码 → dead（404/410/451；5xx 与无状态码不算，见上）
  *  - 其余（超时、无状态码、DNS 解析失败、其它 4xx）→ anomaly（检测异常，疑似档）
  *  - probePending（预算用尽）→ unchecked（本次没结论，checkedAt 为 null）
  */

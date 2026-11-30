@@ -353,6 +353,10 @@ export function SiteCard({
           ) : (
             <span className={cn(TITLE.compact, titleClassName)}>{title}</span>
           )}
+          {/* 简介（2026-11-30 追加，William 定性：渲染层给 compact 补简介，
+              与 resolver 的 list descLines 1 对齐）：单行内联、truncate
+              截断；无 description 时不渲染节点（下方无描述单测钉住）。 */}
+          {description ? <span className={cn(DESC.compact, 'min-w-0 flex-1')}>{description}</span> : null}
           {/* 标题右侧附属槽（置顶 Pin / 星数 / 健康徽标）：容器不吞点击，内容自理 */}
           {titleExtra ? <div className="flex shrink-0 items-center gap-1.5">{titleExtra}</div> : null}
         </div>
@@ -376,6 +380,7 @@ export function SiteCard({
           <span className={cn(TITLE.compact, titleClassName)}>{title}</span>
         </span>
       )}
+      {description ? <span className={cn(DESC.compact, 'min-w-0 flex-1')}>{description}</span> : null}
       {meta ? <span className="shrink-0 text-xs text-muted-foreground">{meta}</span> : null}
       {actions ? <div className={ACTIONS.compact}>{actions}</div> : null}
     </div>

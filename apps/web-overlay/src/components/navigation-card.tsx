@@ -836,6 +836,12 @@ export const NavigationCard = memo(function NavigationCard({
         }
         iconWrapClassName="relative flex-shrink-0 w-5 h-5 flex items-center justify-center transition-transform duration-[--duration-fast] group-hover/card:scale-105"
         title={item.title}
+        // 2026-11-30 追加（William 定性：渲染层给 compact 补简介，不降 resolver）：
+        // list×minimal/compact 反向映射为旧 compact；compact 分支现向 SiteCard
+        // 传 description，SiteCard compact 变体在单行内联渲染简介（truncate
+        // 单行，与 resolver 的 list descLines 1 对齐）。showDescription 关
+        // 时不传，简介节点不渲染（字段开关仍驱动渲染）。
+        description={effectiveCardElements.showDescription ? item.description || '\u00A0' : undefined}
         href={hasSiteDetail && !isEditingLayout ? siteDetailHref : undefined}
         onTitleClick={handleDetailClick}
         titleLinkProps={{

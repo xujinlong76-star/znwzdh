@@ -702,12 +702,11 @@ test.describe('display-mode: field retreat (launchpad / directory)', () => {
   })
 
   test('list（有简介）简介计数：标准密度走 ListRowItemView', async ({ page }) => {
-    // 任务 8 定性：layout=list 的规范渲染器是 ListRowItemView（有简介），
-    // E2E 按 list（有简介）测简介计数。旧 compact 分支（navigation-card.tsx
-    // 的 compact 档）仍可达——list×minimal/compact 反向映射为旧 compact，
-    // 该分支不向 SiteCard 传 description、SiteCard compact 亦不渲染简介，
-    // 只有 hover Tooltip 里有一行简介文本；resolver 的 list descLines 1
-    // 在 compact 密度变体上不成立，属残留不一致（见最终报告，不在此改）。
+    // 2026-11-30 追加（William 定性：渲染层给 compact 补简介，不降
+    // resolver）：list×minimal/compact 反向映射为旧 compact，compact
+    // 分支现向 SiteCard 传 description、SiteCard compact 变体在单行内
+    // 渲染简介（truncate 单行，与 resolver 的 list descLines 1 对齐）；
+    // 旧「compact 不渲染简介」的残留不一致已消除（见下一用例）。
     await openPanel(page)
     await selectLayout(page, 'list')
     // <640px 视口 list 自动降级为 card（mobileFallbackId，不改保存值）；
@@ -716,6 +715,36 @@ test.describe('display-mode: field retreat (launchpad / directory)', () => {
     await expect(page.locator('#main-content')).toHaveAttribute('data-card-mode', expectedMode)
     expect(await fieldCount(page, '.nav-site-desc')).toBeGreaterThan(0)
     expect(await fieldCount(page, '.nav-site-tags')).toBeGreaterThan(0)
+  })
+
+  test('list×compact 简介仍渲染且单行（resolver descLines 1）', async ({ page }) => {
+    // 2026-11-30 追加（William 定性：渲染层给 compact 补简介，不降
+    // resolver）：切 list 骨架 + 紧凑密度（list×minimal/compact 反向
+    // 映射为旧 compact），简介须为可见 DOM 节点且单行截断。
+    const width = page.viewportSize()?.width ?? 1440
+    test.skip(width < 640, '窄视口 list 自动降级为 card（mobileFallbackId），compact 单行断言不适用')
+    await openPanel(page)
+    await selectLayout(page, 'list')
+    await openPanel(page)
+    await selectDensity(page, '紧凑')
+    await expectGrid(page, { layout: 'list', surface: 'minimal', density: 'compact' })
+    expect(await fieldCount(page, '.nav-site-desc')).toBeGreaterThan(0)
+    // 单行：truncate（white-space nowrap + text-overflow ellipsis），
+    // 与 resolver 的 list descLines 1 对齐。
+    const firstDescStyle = await firstGrid(page)
+      .locator('.nav-site-desc')
+      .first()
+      .evaluate((el) => {
+        const cs = getComputedStyle(el)
+        return { whiteSpace: cs.whiteSpace, textOverflow: cs.textOverflow }
+      })
+    expect(firstDescStyle.whiteSpace).toBe('nowrap')
+    expect(firstDescStyle.textOverflow).toBe('ellipsis')
+    // 至少一个简介是非空真实文案（不是 '\u00A0' 占位）：
+    const nonBlank = await firstGrid(page)
+      .locator('.nav-site-desc')
+      .evaluateAll((els) => els.filter((el) => (el.textContent ?? '').trim().length > 0).length)
+    expect(nonBlank).toBeGreaterThan(0)
   })
 })
 

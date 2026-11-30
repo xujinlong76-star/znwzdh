@@ -3,6 +3,11 @@
  *
  * 验收口径：题材筛选与搜剧名可叠加；日历标题无题材、只参与搜剧名；
  * 空结果返回空数组（调用方如实写“这个题材暂无收录”，不拿别的题材凑数）。
+ *
+ * 计数口径（2026-11-30 短剧重构 P1-3，R7 改写）：chips 只计主网格
+ * （热门剧真人区）的题材——旧口径把三榜条目的题材也加进来，致“爱情
+ * （31）”点开后主网格 0 部。榜单条目仍在筛选时于次级列表展示，但不进
+ * chip 数字；漫剧（/manju/）不在主网格里，也不进 chips。
  */
 import { describe, expect, it } from "vitest";
 import {
@@ -17,12 +22,12 @@ import type {
   DramaRankingsResponse,
 } from "../src/lib/rest-contracts.generated";
 
-function featured(title: string, genres?: string[]): DramaFeatured {
+function featured(title: string, genres?: string[], url = "https://example.com/drama"): DramaFeatured {
   return {
     title,
     platformSiteId: "nav-557388e01d50",
     platformTitle: "红果短剧",
-    url: "https://example.com/drama",
+    url,
     linkNote: "剧目页",
     episodesKnown: null,
     totalEpisodes: null,
@@ -100,10 +105,12 @@ function calendar(): DramaCalendarResponse {
       { date: "2026-11-30", label: "11月30日", items: [{ title: "他深情侵入2", premiereDate: "2026-11-30", reservations: 100, rawLabel: "预告" }] },
     ],
     monthPending: [
-      { month: 12, label: "12月", overdue: false, items: [{ title: "雾锁情迷2", reservations: 50, rawLabel: "预告" }] },
+      { month: 12, label: "12月", overdue: false, status: "upcoming", items: [{ title: "雾锁情迷2", reservations: 50, rawLabel: "预告" }] },
     ],
     expired: [],
     recentlyDropped: [],
+    scheduleConflicts: [],
+    delayed: [],
     recentChanges: [],
   };
 }
@@ -139,17 +146,17 @@ describe("dramaTitleMatches", () => {
 });
 
 describe("dramaGenreOptions", () => {
-  it("题材并集按次数倒序；日历标题不进 chips", () => {
-    const options = dramaGenreOptions(DRAMAS, rankings());
-    expect(options).toEqual([
-      { name: "玄幻", count: 3 },
+  it("chips 只计主网格真人区：榜单条目与漫剧都不进 chips", () => {
+    // 榜单里玄幻 +1、喜剧 +1（旧口径会算进来）；漫剧的玄幻也不计。
+    const comic = featured("和离后我带女儿横扫魔域", ["玄幻"], "https://www.soduanju.com/manju/helihou.html");
+    expect(dramaGenreOptions([...DRAMAS, comic])).toEqual([
+      { name: "玄幻", count: 2 },
       { name: "恋爱", count: 1 },
-      { name: "喜剧", count: 1 },
     ]);
   });
 
-  it("榜单未加载时只用热门 18 的题材", () => {
-    expect(dramaGenreOptions(DRAMAS, null)).toEqual([
+  it("只用热门剧的题材：点 chip 的数字与主网格结果数一致", () => {
+    expect(dramaGenreOptions(DRAMAS)).toEqual([
       { name: "玄幻", count: 2 },
       { name: "恋爱", count: 1 },
     ]);

@@ -5,6 +5,7 @@ import { useDramaRankings } from "@/hooks/useDramaData";
 import { useWatchlist } from "@/hooks/useWatchlist";
 import { normalizeDramaTitle } from "@/lib/watchlist";
 import { safeHref } from "@/lib/safe-url";
+import { WatchlistAddButton } from "@/components/watchlist-add-button";
 import type { DramaRankingsResponse } from "@/lib/rest-contracts.generated";
 
 /** 一条榜单记录（与 GET /api/drama/rankings 的 entries[] 同形）。 */
@@ -62,6 +63,10 @@ function RankingRow({
   watching: boolean;
 }) {
   const top3 = entry.rank <= 3;
+  // 口径标注（2026-11-30 短剧重构 P0-5）：“最高热度”是源站历史峰值、
+  // 不是当日热度——后端已按公布数值重排，这里贴徽章、数字原样保留，
+  // 不把峰值当成当日热度读。热度 / 热搜 / 收藏行不贴徽章。
+  const isPeak = entry.metricLabel === "最高热度";
   return (
     <li className="flex items-start gap-3 rounded-xl border border-zinc-200 bg-white p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
       <span
@@ -90,6 +95,11 @@ function RankingRow({
               在追
             </span>
           )}
+          {isPeak && (
+            <span className="shrink-0 rounded-full bg-pinned/10 px-2 py-0.5 text-[11px] font-medium text-pinned-foreground" title="这是源站历史峰值、不是当日热度，数字待源站复核">
+              历史峰值·待复核
+            </span>
+          )}
           {entry.genre && (
             <span className="shrink-0 rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
               {entry.genre}
@@ -102,6 +112,9 @@ function RankingRow({
             : "热度未公布"}
           {secondaryText(entry) ? ` · ${secondaryText(entry)}` : ""}
         </p>
+      </div>
+      <div className="shrink-0">
+        <WatchlistAddButton reserved defaultTitle={entry.title} disabled={watching} />
       </div>
     </li>
   );
@@ -197,6 +210,12 @@ function RankingsBody({
               {list.status === "stale" && (
                 <p className="mt-3 text-sm text-amber-800 dark:text-amber-200">
                   {list.label}今日未更新，展示上一日快照。
+                </p>
+              )}
+              {list.entries.some((e) => e.metricLabel === "最高热度") && (
+                <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
+                  本榜按榜单公布的数值重排；标“历史峰值·待复核”的行是源站历史峰值、
+                  不是当日热度，数字待源站复核。
                 </p>
               )}
               <ol className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

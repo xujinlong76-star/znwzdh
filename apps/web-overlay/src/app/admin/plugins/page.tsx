@@ -44,6 +44,7 @@ import { PluginDiffView } from '@/components/plugins/plugin-diff-view'
 import { EmptyState } from '@/components/ui/empty-state'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
+import { pushPluginUndo } from '@/lib/plugin-undo'
 import { Badge } from '@/components/ui/badge'
 import {
   Dialog,
@@ -693,6 +694,26 @@ export default function AdminPluginsPage() {
     setRowBusyKey(key, '下架中…')
     try {
       await reviewPlugin(plugin.slug, 'delist')
+      // 批 F B5：下架接撤销条——撤销 = approve 恢复上架（仓库层 reviewPlugin
+      // 的 approve 接受 delisted/quarantined/rejected），须校验回 published
+      // 才算撤销成功，否则报失败让管理员手动处理。
+      pushPluginUndo({
+        kind: 'plugin.delist',
+        label: `已下架「${plugin.name}」`,
+        undo: async () => {
+          try {
+            const res = await reviewPlugin(plugin.slug, 'approve')
+            if (res.plugin?.status !== 'published') {
+              return { ok: false, message: '撤销失败：插件未恢复上架，请在管理台手动通过审核' }
+            }
+            void loadList()
+            focusStatusTab('published')
+            return { ok: true }
+          } catch (err) {
+            return { ok: false, message: `撤销失败：${err instanceof Error ? err.message : String(err)}` }
+          }
+        },
+      })
       toast.success(`已下架「${plugin.name}」`)
       void loadList()
     } catch (err) {
@@ -716,6 +737,25 @@ export default function AdminPluginsPage() {
     setRowBusyKey(key, '隔离中…')
     try {
       await reviewPlugin(plugin.slug, 'quarantine', '累计举报，管理员人工隔离')
+      // 批 F B5：隔离接撤销条——撤销 = approve 审核解封恢复上架，须校验回
+      // published 才算撤销成功（与下架同口径）。
+      pushPluginUndo({
+        kind: 'plugin.quarantine',
+        label: `已隔离「${plugin.name}」`,
+        undo: async () => {
+          try {
+            const res = await reviewPlugin(plugin.slug, 'approve')
+            if (res.plugin?.status !== 'published') {
+              return { ok: false, message: '撤销失败：插件未恢复上架，请在管理台手动通过审核' }
+            }
+            void loadList()
+            focusStatusTab('published')
+            return { ok: true }
+          } catch (err) {
+            return { ok: false, message: `撤销失败：${err instanceof Error ? err.message : String(err)}` }
+          }
+        },
+      })
       toast.success(`已隔离「${plugin.name}」`)
       void loadList()
     } catch (err) {

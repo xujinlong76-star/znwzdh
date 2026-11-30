@@ -387,6 +387,8 @@ export const HUB_ROUTES: readonly HubRouteEntry[] = [
   { method: "POST", path: "/api/user/ai/config/test", scope: "public" },
   { method: "POST", path: "/api/user/ai/plugin/generate", scope: "public" },
   { method: "POST", path: "/api/users/sync", scope: "public" },
+  { method: "GET", path: "/api/vault/import-sync", scope: "public" },
+  { method: "POST", path: "/api/vault/import-sync", scope: "public" },
   { method: "DELETE", path: "/api/vault/sync", scope: "public" },
   { method: "GET", path: "/api/vault/sync", scope: "public" },
   { method: "PUT", path: "/api/vault/sync", scope: "public" },

@@ -16,6 +16,8 @@ import {
   migrateVaultV1ToV2,
   normalizeRecoveryKey,
   parseVaultEnvelopeVersion,
+  RECOVERY_KEY_ENTROPY_BYTES,
+  RECOVERY_KEY_LENGTH_CHARS,
   rotateVaultKey,
   VAULT_V2_KDF_ITERATIONS,
   type EncryptedVaultEnvelope,
@@ -89,6 +91,28 @@ describe('v2 金库信封：DEK + 双路径包裹 + 恢复密钥 + 600k KDF', ()
     expect(recoveryKey).toBe(given);
     const decrypted = await decryptVaultV2WithRecoveryKey(envelope, given);
     expect(decrypted.length).toBe(2);
+  });
+
+  it('恢复密钥规格钉死：32 符号 Crockford 字母表、15 字节熵 = 120 比特、24 字符', () => {
+    // 派单规格逐项核对（commit 6 Step 4 恢复密钥实现核对）：
+    // - 字母表恰为 32 符号 Crockford（排除 I/L/O/U），顺序逐字一致；
+    // - 15 字节熵按 5 比特精确分组：24 字符 × 5 比特 = 120 比特，
+    //   恰好编满、无填充、无需拒绝采样；
+    // - I4 标注：「24 字符」为待确认假设（24 比特方案已被实现否决、熵太低），
+    //   见 vault.ts 恢复密钥节注释；此处只钉实现口径，不写成用户定案。
+    expect(CROCKFORD_ALPHABET).toBe('0123456789ABCDEFGHJKMNPQRSTVWXYZ');
+    expect(CROCKFORD_ALPHABET.length).toBe(32);
+    expect(RECOVERY_KEY_ENTROPY_BYTES).toBe(15);
+    expect(RECOVERY_KEY_LENGTH_CHARS).toBe(24);
+    expect(RECOVERY_KEY_ENTROPY_BYTES * 8).toBe(RECOVERY_KEY_LENGTH_CHARS * 5);
+    const keys = new Set(Array.from({ length: 20 }, () => generateRecoveryKey()));
+    expect(keys.size).toBe(20);
+    for (const key of keys) {
+      expect(key.length).toBe(24);
+      for (const ch of key) {
+        expect(CROCKFORD_ALPHABET.includes(ch)).toBe(true);
+      }
+    }
   });
 
   it('恢复密钥格式：分组展示、归一化与非法格式校验', () => {

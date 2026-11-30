@@ -43,14 +43,14 @@ import {
  * 1. 步骤机（镜像 bookmark-importer.tsx:120-126，原样不动）           *
  * ------------------------------------------------------------------ */
 
-/** 向导步骤：1 选择来源 / 2 解析预览 / 3 去重与选择 / 4 确认与导入 */
+/** 向导步骤：1 选择来源 / 2 解析预览 / 3 去重与选择 / 4 加密上锁 */
 export type WizardStep = 1 | 2 | 3 | 4
 
 export const WIZARD_STEPS: Array<{ step: WizardStep; title: string; hint: string }> = [
   { step: 1, title: '选择来源', hint: '文件 / 粘贴 / 示例' },
   { step: 2, title: '解析预览', hint: '解析结果一览' },
   { step: 3, title: '去重与选择', hint: '去重报告与改判' },
-  { step: 4, title: '确认与导入', hint: '冻结清单后执行' },
+  { step: 4, title: '加密上锁', hint: '口令 + 恢复密钥，信封进云端金库' },
 ]
 
 /** 步骤总数（步骤条 / 守卫共用，不许在别处再写死 4） */

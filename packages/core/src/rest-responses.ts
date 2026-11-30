@@ -2665,6 +2665,56 @@ export const ImportHealthProbeResponse = z.looseObject({
   }),
 });
 
+/**
+ * POST /api/vault/import-sync：导入 E2EE 加密信封同步成功回执。
+ * 409 冲突回执不走本契约（ErrorResponse + current/conflictSnapshotId，见路由）。
+ */
+export const ImportVaultSyncResponse = z.looseObject({
+  ok: z.literal(true),
+  revision: z.number().int().describe("保存后的新 revision（后端强制 +1）"),
+  updatedAt: z.number().int(),
+  envelopeVersion: z.number().int().describe("信封版本（v2 = 2），与同步 revision 是两回事"),
+});
+
+/** 导入信封 v2 全量 JSON（与 POST 入参 envelope 的 zod 校验同形）。 */
+export const ImportVaultEnvelopeSchema = z.looseObject({
+  version: z.literal(2),
+  cipherTextBase64: z.string(),
+  ivHex: z.string(),
+  itemCount: z.number().int(),
+  updatedAt: z.number().int(),
+  dekAlg: z.literal("AES-256-GCM"),
+  kdf: z.object({
+    name: z.literal("PBKDF2"),
+    hash: z.literal("SHA-256"),
+    iterations: z.number().int(),
+  }),
+  wrappedDek: z.object({
+    password: z.object({
+      saltHex: z.string(),
+      ivHex: z.string(),
+      cipherTextBase64: z.string(),
+    }),
+    recovery: z.object({
+      saltHex: z.string(),
+      ivHex: z.string(),
+      cipherTextBase64: z.string(),
+    }),
+  }),
+});
+
+/**
+ * GET /api/vault/import-sync：拉取当前导入信封成功回执。
+ * 无信封/已墓碑不走本契约（404 + code IMPORT_VAULT_CLEARED，见路由）。
+ */
+export const ImportVaultSyncGetResponse = z.looseObject({
+  ok: z.literal(true),
+  envelope: ImportVaultEnvelopeSchema.describe("当前导入信封（EncryptedVaultEnvelope v2 全量 JSON）"),
+  revision: z.number().int().describe("同步 revision（后端乐观并发计数，与信封版本是两回事）"),
+  envelopeVersion: z.number().int().describe("信封版本（v2 = 2）"),
+  updatedAt: z.number().int(),
+});
+
 export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "GET /api/health": { schema: HealthResponse, name: "HealthResponse" },
   "GET /api/search": { schema: SearchResponse, name: "SearchResponse" },
@@ -2972,4 +3022,7 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "POST /api/account/forgot-password": { schema: OkMessageResponse, name: "OkMessageResponse" },
   "POST /api/account/reset-password": { schema: OkMessageResponse, name: "OkMessageResponse" },
   "POST /api/account/login": { schema: AccountLoginResponse, name: "AccountLoginResponse" },
+  // 导入 E2EE 加密信封同步（commit 6 Step 4）：成功回执固定四字段
+  "POST /api/vault/import-sync": { schema: ImportVaultSyncResponse, name: "ImportVaultSyncResponse" },
+  "GET /api/vault/import-sync": { schema: ImportVaultSyncGetResponse, name: "ImportVaultSyncGetResponse" },
 };

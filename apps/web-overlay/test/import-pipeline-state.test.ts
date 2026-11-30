@@ -444,7 +444,7 @@ describe('步骤机镜像守卫：lib 与组件的 WIZARD_STEPS 必须一致', (
       { step: 1, title: '选择来源', hint: '文件 / 粘贴 / 示例' },
       { step: 2, title: '解析预览', hint: '解析结果一览' },
       { step: 3, title: '去重与选择', hint: '去重报告与改判' },
-      { step: 4, title: '确认与导入', hint: '冻结清单后执行' },
+      { step: 4, title: '加密上锁', hint: '口令 + 恢复密钥，信封进云端金库' },
     ])
     for (const { title, hint } of WIZARD_STEPS) {
       expect(IMPORTER_SRC).toContain(`title: '${title}'`)

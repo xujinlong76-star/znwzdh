@@ -14,6 +14,21 @@ import { expect, test, type Page } from '@playwright/test'
  *  4. nav_view_mode Cookie 持久化 + page.reload() 首屏保态 + 控制台零 React Hydration Warning；
  *  5. 键盘无障碍一致性：任意模式下聚焦首张站点项按 Space 均可呼出站点速览面板（Esc 正常关闭）；
  *  6. 附带右下角小猫挂件空胶囊防回归校验（无有效文案/计数时不渲染空块）。
+ *
+ * R7 改写（2026-11-30，展示分层 Phase 2/3）：11 个旧风格选项已收敛为
+ * 5 骨架 × 4 质感 × 3 密度，`[data-display-mode-option="<mode>"]` 不再
+ * 存在；切换改为「密度 pill → surface-opt → layout-opt」三击（layout
+ * 确认后关闭面板，surface/密度确认后面板保持打开），7 个旧模式按下表
+ * 映射为 V2 三元组（反向映射 legacyModeForView 恰好还原旧 id，Cookie
+ * 与 data-card-mode/data-card-variant 断言因此仍成立）：
+ *   standard → card×minimal/standard；icon-wall → launchpad×minimal/standard；
+ *   list → list×minimal/standard；minimal → directory×glow/compact；
+ *   compact → list×minimal/compact；rich → editorial×glow/relaxed；
+ *   directory → directory×minimal/standard。
+ * 文本宽度断言的 directory 探针同步改写：目录行自 fc66ea4a 起只有标题，
+ * 旧断言量的简介 <p> 已不存在，改量承载标题的内层文本列（见
+ * assertTextWidthRatio 内注释）；list/compact 探针未变（渲染器仍有该节点）。
+ * 断言本身一条未删，只改探针与钩子。
  */
 
 const ALL_VIEW_MODES = [
@@ -27,6 +42,25 @@ const ALL_VIEW_MODES = [
 ] as const
 
 type ViewModeId = (typeof ALL_VIEW_MODES)[number]
+
+/**
+ * R7：7 个旧风格 → V2 三元组（见文件头）。反向映射 legacyModeForView
+ * 把每个三元组恰好还原为旧 id，所以切换后的 Cookie（nav_view_mode）与
+ * #main-content 的 data-card-mode、卡片的 data-card-variant 仍是旧 id，
+ * 下游断言不用改值。
+ */
+const VIEW_MODE_TO_V2: Record<
+  ViewModeId,
+  { layout: 'card' | 'launchpad' | 'list' | 'directory' | 'editorial'; surface: 'minimal' | 'glow' | 'frosted' | 'terminal'; density: 'compact' | 'standard' | 'relaxed'; densityPill: '紧凑' | '标准' | '宽松' }
+> = {
+  standard: { layout: 'card', surface: 'minimal', density: 'standard', densityPill: '标准' },
+  'icon-wall': { layout: 'launchpad', surface: 'minimal', density: 'standard', densityPill: '标准' },
+  list: { layout: 'list', surface: 'minimal', density: 'standard', densityPill: '标准' },
+  minimal: { layout: 'directory', surface: 'glow', density: 'compact', densityPill: '紧凑' },
+  compact: { layout: 'list', surface: 'minimal', density: 'compact', densityPill: '紧凑' },
+  rich: { layout: 'editorial', surface: 'glow', density: 'relaxed', densityPill: '宽松' },
+  directory: { layout: 'directory', surface: 'minimal', density: 'standard', densityPill: '标准' },
+}
 
 const VIEWPORTS = [
   { name: '390x844', width: 390, height: 844, isMobile: true, isBelowMd: true },
@@ -95,7 +129,11 @@ async function waitForHomeReady(page: Page) {
   await settleLayout(page)
 }
 
-/** 通过顶栏可视化切换面板（桌面 Popover / 移动端 Bottom Sheet）切换模式 */
+/** 通过顶栏可视化切换面板（桌面 Popover / 移动端 Bottom Sheet）切换模式
+ * R7：旧钩子 [data-display-mode-option="<mode>"] 已不存在（11 旧选项改为
+ * 5 layout + 4 surface + 密度 pill）。点击顺序固定为密度 pill →
+ * surface-opt → layout-opt：密度与质感确认后面板保持打开，骨架确认后
+ * 关闭面板并提交——layout 必须最后点，否则面板提前关闭，后两击点不到。 */
 async function switchViewModeViaToolbar(
   page: Page,
   targetMode: ViewModeId,
@@ -109,9 +147,19 @@ async function switchViewModeViaToolbar(
     await expect(page.getByTestId('site-display-mode-sheet')).toBeVisible()
   }
 
-  const option = page.locator(`[data-display-mode-option="${targetMode}"]`)
-  await expect(option).toBeVisible()
-  await option.click()
+  const v2 = VIEW_MODE_TO_V2[targetMode]
+  const panel = page.getByTestId('display-panel')
+  await panel
+    .getByRole('group', { name: '快捷切换排版间距' })
+    .getByRole('button', { name: v2.densityPill, exact: true })
+    .click()
+  const surfaceOption = page.getByTestId(`surface-opt-${v2.surface}`)
+  await expect(surfaceOption).toBeVisible()
+  await surfaceOption.click()
+  await expect(page.getByTestId('display-panel')).toBeVisible()
+  const layoutOption = page.getByTestId(`layout-opt-${v2.layout}`)
+  await expect(layoutOption).toBeVisible()
+  await layoutOption.click()
 
   if (viewport.isBelowMd) {
     await expect(page.getByTestId('site-display-mode-sheet')).toBeHidden({ timeout: 10_000 })
@@ -160,13 +208,18 @@ async function assertTextWidthRatio(
     return cards.map((card) => {
       const cellRect = card.getBoundingClientRect()
       // 定位承载站点标题（与简介）的主文本容器：
-      // - directory：内层含标题与简介的纯文本列（不含 18px 图标）
+      // - directory：R7 改写——目录行自 fc66ea4a 起只有标题，简介/域名 <p>
+      //   已随简介一并退掉（resolver descLines 0，非无损变化），旧探针
+      //   `card.querySelector('p')` 永远是 null；改量承载标题的内层文本列
+      //  （外层 .min-w-0.flex-1 内再套一层同名 div，标题行在里层）。
+      //   阈值与语义不变：文本列须吃满单元格宽度，防幽灵留白截断。
       // - list：内层含标题+简介+域名的主文本列
       // - compact：内容区主列（不含右侧星标）
       let textBox: HTMLElement | null = null
       if (mode === 'directory') {
-        const p = card.querySelector<HTMLElement>('p')
-        textBox = p?.parentElement ?? card.querySelector<HTMLElement>('.min-w-0.flex-1')
+        textBox =
+          card.querySelector<HTMLElement>('.min-w-0.flex-1 .min-w-0.flex-1') ??
+          card.querySelector<HTMLElement>('.min-w-0.flex-1')
       } else if (mode === 'list') {
         const p = card.querySelector<HTMLElement>('p')
         textBox =

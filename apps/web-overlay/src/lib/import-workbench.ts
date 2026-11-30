@@ -115,6 +115,12 @@ function isPrivateHost(hostname: string): boolean {
 /**
  * 纯前端隐私拦截。命中任意一条即锁死「提交公共库」，但允许写入个人收藏。
  * 宁可误拦（用户可手动复核），不可漏放（公共库一旦写入即不可撤回）。
+ *
+ * 本函数是隐私门唯一家（home）：服务端 `apps/api/src/routes/import-privacy-gate.ts`
+ * 的 `isPrivateImportUrl` 是其同构副本（前端生产镜像不能跨包 import，服务端
+ * 反向 import overlay 也没有先例，复制是架构使然）。两边的一致性由
+ * `scripts/import-privacy-parity.test.ts` 用同一组 URL 矩阵守卫，改动任一
+ * 边必须同步另一边并跑通该测试。
  */
 export function inspectPrivacy(raw: string): PrivacyVerdict {
   let url: URL

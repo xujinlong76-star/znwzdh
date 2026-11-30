@@ -14,7 +14,9 @@
  * 3. 隐私门（服务端第二道）：私密 URL 在进探针前就被 `isPrivateImportUrl`
  *    拦下，返回「未检·私密」，绝不发请求、不进探针缓存、不进日志。
  *    规则与前端 `import-workbench.ts` 的 `inspectPrivacy` 同口径（9 类），
- *    改动须双边同步；`guardedFetch` 的 SSRF 守卫是第三道（防 DNS 重绑定）。
+ *    实现已归一到 `./import-privacy-gate.ts`（唯一家在前端，服务端是同构
+ *    副本，一致性由 `scripts/import-privacy-parity.test.ts` 守卫；改动须
+ *    双边同步）；`guardedFetch` 的 SSRF 守卫是第三道（防 DNS 重绑定）。
  *
  * 只读计算型端点：不读库、不写任何业务表（探针缓存文件写入除外，与
  * health-audit 的探针调用同款）。scope public，见 route-policy.test.ts
@@ -26,6 +28,9 @@ import { isBotBlockedStatus } from "@navhub/core";
 import { probeCandidateUrl, probeCandidates, type CandidateProbe, type StructuredReplacementCandidate } from "../candidate-probe.ts";
 import type { AppContext } from "../context.ts";
 import { badRequest } from "./shared.ts";
+import { isPrivateImportUrl } from "./import-privacy-gate.ts";
+// 保持旧导入路径可用：既有测试仍从本文件 import { isPrivateImportUrl }
+export { isPrivateImportUrl };
 
 /** 单批上限：与前端 AI 归类 chunk（30 条）对齐；超限直接 400，不静默截断 */
 export const IMPORT_HEALTH_PROBE_MAX_ITEMS = 30;
@@ -56,84 +61,6 @@ export interface ImportHealthProbeResult {
   checkedAt: number | null;
   /** 未检 / 异常时面向用户的原因；已检正常（accessible）时为空串 */
   reason: string;
-}
-
-/* ------------------------------------------------------------------ *
- * 隐私门（服务端）：与前端 inspectPrivacy 同口径，见文件头第 3 条     *
- * ------------------------------------------------------------------ */
-
-const SENSITIVE_PARAM = /token|secret|auth|session|passwd|password|credential|api[-_]?key|access[-_]?key|signature|jwt|sid/i;
-const PRIVATE_PATH = /^\/(admin|dashboard|console|private|internal|wp-admin|account|settings|manage|backoffice)(\/|$)/i;
-const PRIVATE_DOC = /(^|\.)(docs\.google\.com|drive\.google\.com|feishu\.cn|larksuite\.com|yuque\.com|notion\.so|shimo\.im)$/i;
-
-function isPrivateImportHost(hostname: string): boolean {
-  const h = hostname.toLowerCase().replace(/^\[/, "").replace(/\]$/, "");
-  if (h === "localhost" || h === "::1" || h.endsWith(".localhost")) return true;
-  for (const suffix of [".internal", ".local", ".lan", ".home.arpa", ".test", ".invalid"]) {
-    if (h.endsWith(suffix)) return true;
-  }
-  // 单标签主机名（router / nas / gitlab）只存在于内网或 hosts 映射
-  if (!h.includes(".") && !h.includes(":")) return true;
-  const v4 = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (v4) {
-    const a = Number(v4[1]);
-    const b = Number(v4[2]);
-    const c = Number(v4[3]);
-    if (
-      a === 10 || a === 127 || a === 0 ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 192 && b === 0 && c === 2) ||
-      (a === 198 && (b === 18 || b === 19)) ||
-      (a === 203 && b === 0 && c === 113)
-    ) return true;
-  }
-  // IPv6 ULA / link-local
-  if (/^(fc|fd|fe80)/i.test(h)) return true;
-  return false;
-}
-
-/**
- * 服务端隐私拦截：与前端 `inspectPrivacy` 同口径（内网/本地、URL 内嵌账号密码、
- * 敏感查询参数、Fragment 凭证、后台路径、协作文档、非标准端口、非网页协议、
- * 无法解析的链接，共 9 类）。命中任意一条即跳过探针，不发请求。
- */
-export function isPrivateImportUrl(raw: string): { blocked: boolean; reason: string } {
-  let url: URL;
-  try {
-    url = new URL(raw.trim());
-  } catch {
-    return { blocked: true, reason: "无法解析的链接" };
-  }
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
-    return { blocked: true, reason: `非网页协议（${url.protocol}）` };
-  }
-  if (isPrivateImportHost(url.hostname)) {
-    return { blocked: true, reason: "内网 / 本地地址" };
-  }
-  if (url.username || url.password) {
-    return { blocked: true, reason: "URL 内嵌账号密码" };
-  }
-  for (const [key] of Array.from(url.searchParams.entries())) {
-    if (SENSITIVE_PARAM.test(key)) {
-      return { blocked: true, reason: `查询参数疑似鉴权凭证（${key}）` };
-    }
-  }
-  if (SENSITIVE_PARAM.test(url.hash) && /[=:]/.test(url.hash)) {
-    return { blocked: true, reason: "Fragment 内含鉴权凭证" };
-  }
-  if (PRIVATE_PATH.test(url.pathname)) {
-    return { blocked: true, reason: "疑似后台 / 管理页面" };
-  }
-  if (PRIVATE_DOC.test(url.hostname)) {
-    return { blocked: true, reason: "疑似个人协作文档" };
-  }
-  if (url.port && !["80", "443", ""].includes(url.port) && /\.(com|cn|org|net)$/i.test(url.hostname)) {
-    return { blocked: true, reason: `非标准端口（:${url.port}）` };
-  }
-  return { blocked: false, reason: "" };
 }
 
 /** 私密跳过结果：checkedAt 为 null（本次没探），reason 点名「未检·私密」 */

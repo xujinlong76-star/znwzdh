@@ -358,6 +358,8 @@ export interface UseDisplayModeResult {
   /** 悬停预览：density 会被剥掉（密度预览只走 data-density 属性通道）。 */
   setPreview: (patch: DisplayConfigPatch | null) => void
   clearPreview: () => void
+  /** 一键恢复默认：一次提交（一个 V2 写回 + 一次 legacy 同步），不拆成多次提交。 */
+  resetToDefault: () => void
 }
 
 /**
@@ -470,6 +472,21 @@ export function useDisplayMode(categoryId?: string | null): UseDisplayModeResult
     setHomeDiyPreview(null)
   }, [])
 
+  const resetToDefault = useCallback(() => {
+    const next: DisplayConfigV2 = {
+      ...DEFAULT_DISPLAY_CONFIG,
+      fields: { ...DEFAULT_DISPLAY_CONFIG.fields },
+    }
+    setStoreState({ ...storeState, global: next, previewPatch: null }, true)
+    setHomeDiyPreview(null)
+    // 一次 legacy 同步：card×minimal/standard → standard；密度回 comfortable。
+    setCardDisplayMode('standard')
+    setContentDensity('comfortable')
+    toggleCardElementMask('showDescription', true)
+    toggleCardElementMask('showTags', true)
+    toggleCardElementMask('showHealth', true)
+  }, [setCardDisplayMode, setContentDensity])
+
   return {
     config: state.global,
     resolved,
@@ -481,5 +498,6 @@ export function useDisplayMode(categoryId?: string | null): UseDisplayModeResult
     setField,
     setPreview,
     clearPreview,
+    resetToDefault,
   }
 }

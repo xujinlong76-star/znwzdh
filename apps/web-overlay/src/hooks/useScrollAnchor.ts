@@ -15,7 +15,8 @@ import { useCallback } from 'react'
  * - 回正必须规避 `scroll-behavior: smooth`：`<html
  *   data-scroll-behavior="smooth">`（app/layout.tsx:159）会让
  *   scrollIntoView/scrollTo 平滑滚动，锚点回正要瞬时完成——用
- *   `behavior: 'auto'` 的 scrollBy，不用 smooth。
+ *   `behavior: 'instant'` 的 scrollBy（'auto' 会跟随 CSS，实测是平滑
+ *   动画；见 restore 注释）。
  * - stickyOffset 实测值 101（I7，2026-11-30 电脑 Chrome 实测，见下）。
  *   首页吸顶栈只有顶栏一层：分类快捷跳转栏（CategoryQuickJumpBar，
  *   `static lg:sticky top-14`）在首页以 `md:hidden` 挂载
@@ -64,8 +65,11 @@ export function useScrollAnchor(options?: { stickyOffset?: number }) {
     if (!el) return
     const delta = el.getBoundingClientRect().top - anchor.viewportTop
     if (Math.abs(delta) < 1) return
-    // 瞬时回正：behavior 'auto' 规避 smooth 滚动；不用 scrollIntoView。
-    window.scrollBy({ top: delta, behavior: 'auto' })
+    // 瞬时回正：behavior 必须用 'instant'——'auto' 会跟随 CSS
+    // scroll-behavior（<html data-scroll-behavior="smooth"> 下就是 smooth，
+    // 2026-11-30 电脑实测：332px 回正滚动在 52ms 时还在半途 scrollY=593、
+    // 122ms 才到 568，动画会跟沉降补刀打架）；不用 scrollIntoView。
+    window.scrollBy({ top: delta, behavior: 'instant' })
   }, [])
 
   return { capture, restore }

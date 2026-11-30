@@ -498,26 +498,31 @@ export async function evaluatePluginAudit(
       auditModel = chatRes.model || resolved.provider.model || "unknown-model";
 
       const parsed = JSON.parse(chatRes.content.match(/\{[\s\S]*\}/)?.[0] || chatRes.content);
-      if (parsed && typeof parsed === "object" && parsed.decision === "reject") {
+      const validDecision =
+        parsed && typeof parsed === "object" &&
+        (parsed.decision === "approve" || parsed.decision === "reject");
+      if (validDecision && parsed.decision === "reject") {
         llmRejected = true;
       }
-      if (typeof parsed.complianceScore === "number") {
+      // 模型输出必须包含受支持的最终裁决。缺失/未知裁决即使附带高分，
+      // 也不能视为完成合规审理，更不能用这些分数触发自动上架。
+      if (validDecision && typeof parsed.complianceScore === "number" && Number.isFinite(parsed.complianceScore)) {
         complianceScore = Math.max(0, Math.min(100, Math.round(parsed.complianceScore)));
       }
-      if (typeof parsed.relevanceScore === "number") {
+      if (validDecision && typeof parsed.relevanceScore === "number" && Number.isFinite(parsed.relevanceScore)) {
         relevanceScore = Math.max(0, Math.min(100, Math.round(parsed.relevanceScore)));
       }
-      if (typeof parsed.rationale === "string" && parsed.rationale.trim()) {
+      if (validDecision && typeof parsed.rationale === "string" && parsed.rationale.trim()) {
         aiRationale = parsed.rationale.trim();
       }
-      if (Array.isArray(parsed.suggestions)) {
+      if (validDecision && Array.isArray(parsed.suggestions)) {
         for (const s of parsed.suggestions) {
           if (typeof s === "string" && s.trim()) suggestions.push(s.trim());
         }
       }
-      // 「调用成功」不等于「审理发生」：两个维度都拿到分才算。
-      // 旧实现在这里不检查，模型回一句散文也能带着 95 的假初值过审。
-      llmReviewed = complianceScore !== null && relevanceScore !== null;
+      // reject 是明确负面裁决；approve 必须同时具备两个有效维度分数。
+      llmReviewed = validDecision &&
+        (parsed.decision === "reject" || (complianceScore !== null && relevanceScore !== null));
       if (!llmReviewed) reviewSkipped = "error";
     }
   } catch {

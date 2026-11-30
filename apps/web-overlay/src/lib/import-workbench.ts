@@ -151,6 +151,51 @@ export function inspectPrivacy(raw: string): PrivacyVerdict {
 }
 
 /* ------------------------------------------------------------------ *
+ * 2b. 外发隐私门：导入流里任何一次出端发送前的唯一分流点                *
+ * ------------------------------------------------------------------ */
+
+/**
+ * 一次外发分流的结果。`outbound` 是唯一允许进入 fetch 体的集合；
+ * `localOnly` 绝不出端，只走本地 `classifyCategory`（其分类建议在
+ * `buildStagingItems` 入 staging 时已由本地归类给出，本门不重算、
+ * 也不覆盖用户在 Step 3 的手动改判）。
+ */
+export interface OutboundSplit<T> {
+  /** 非私密项：可外发（AI 归类 / 健康探针的唯一合法输入） */
+  outbound: T[]
+  /** 私密项：只走本地，绝不出端 */
+  localOnly: T[]
+}
+
+/** 单条 URL 是否可出端：`inspectPrivacy` 的 9 类规则全部放行才算可出端 */
+export function isOutboundSafe(raw: string): boolean {
+  return !inspectPrivacy(raw).blocked
+}
+
+/**
+ * 外发隐私门：按 `inspectPrivacy` 把待发送条目一分为二。判定用的是
+ * `item.url`——即最终会进入 fetch 体的那个字符串（staging 已规范化，
+ * 追踪参数与 hash 均已剥离，体里不会出现比判定口径更多的原文）。
+ *
+ * 已接线（commit 3）：`bookmark-importer.tsx` 的 `handleAiBatchClassify`
+ * 只把 `outbound` 发给 `/api/hub/sites/batch-classify`。
+ *
+ * 预留 hook 点（commit 2 健康探针，不在本 commit 建端点）：
+ * 探针的目标集合只能是 `splitOutboundItems(items).outbound`；
+ * `localOnly` 的条目跳过服务端探针、在体检步标注「未检·私密」，
+ * 绝不把它们的 URL 发给探针端点。探针端点落盘后再接线，门本身不用改。
+ */
+export function splitOutboundItems<T extends { url: string }>(items: readonly T[]): OutboundSplit<T> {
+  const outbound: T[] = []
+  const localOnly: T[] = []
+  for (const item of items) {
+    if (isOutboundSafe(item.url)) outbound.push(item)
+    else localOnly.push(item)
+  }
+  return { outbound, localOnly }
+}
+
+/* ------------------------------------------------------------------ *
  * 3. 公共导航库索引（服务端生成紧凑指纹数组，避免把 2MB 目录塞进浏览器） *
  * ------------------------------------------------------------------ */
 

@@ -43,10 +43,24 @@ import {
   platformShortcut,
   type CategoryNode,
   type Confidence,
+  type ImportBookmarkHealth,
   type ImportMode,
   type StagingItem,
   type StagingStatus,
 } from '@/lib/import-workbench'
+import {
+  IMPORT_HEALTH_PROBE_CHUNK_SIZE,
+  IMPORT_HEALTH_PROBE_ENDPOINT,
+  applyImportHealthResults,
+  splitProbeTargets,
+  summarizeImportHealth,
+} from '@/lib/import-health-probe'
+import {
+  IMPORT_HEALTH_BUCKET_META,
+  importHealthBucket,
+  type ImportHealthBucket,
+} from '@/lib/site-health'
+import type { ImportHealthProbeResponse } from '@/lib/rest-contracts.generated'
 import {
   IMPORT_MAX_FILE_BYTES,
   IMPORT_MAX_ITEMS,
@@ -288,6 +302,12 @@ export function BookmarkImporter({
   const [isImporting, setIsImporting] = useState(false)
   const [isAiClassifying, setIsAiClassifying] = useState(false)
   const [aiClassifiedCount, setAiClassifiedCount] = useState(0)
+  /** Step 2 健康体检：按指纹挂的体检结果（StagingItem 的 id 按位置生成会漂移，指纹不漂移） */
+  const [healthByFingerprint, setHealthByFingerprint] = useState<Record<string, ImportBookmarkHealth>>({})
+  const [isHealthProbing, setIsHealthProbing] = useState(false)
+  const [healthProbeProgress, setHealthProbeProgress] = useState<{ done: number; total: number } | null>(null)
+  const [healthProbeError, setHealthProbeError] = useState<string | null>(null)
+  const [healthFilter, setHealthFilter] = useState<ImportHealthBucket | 'all'>('all')
   const [importResult, setImportResult] = useState<ImportResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -626,6 +646,11 @@ export function BookmarkImporter({
     setPreviewPage(1)
     setVerdictFilter('all')
     setFolderFilter('all')
+    setHealthByFingerprint({})
+    setIsHealthProbing(false)
+    setHealthProbeProgress(null)
+    setHealthProbeError(null)
+    setHealthFilter('all')
     setProgress(null)
     setImportUndo(null)
     setUndoDone(false)
@@ -722,6 +747,14 @@ export function BookmarkImporter({
     }
   }, [items])
 
+  /** Step 2 体检汇总：按当前条目派生，未体检的条目按「未检」计 */
+  const healthSummary = useMemo(() => summarizeImportHealth(items, healthByFingerprint), [items, healthByFingerprint])
+  /** 本地标注「未检·私密」的条数（私密链接不出端，仅本地标注） */
+  const healthPrivateSkipped = useMemo(
+    () => items.filter((b) => healthByFingerprint[fingerprintUrl(b.url) || b.url]?.reason.startsWith('未检·私密')).length,
+    [items, healthByFingerprint],
+  )
+
   /** 报告按条目 id 查 verdict（表格行徽标与改判按钮的来源）：行 id 就是
    *  保留条的报告 id；按指纹查会让后出现的 dup 覆盖保留条 */
   const reportItemById = useMemo(() => {
@@ -738,7 +771,7 @@ export function BookmarkImporter({
     [items],
   )
 
-  /** 预览过滤：搜索（标题/URL/文件夹子串）+ verdict 分组 + 文件夹 + 状态，四者叠加 */
+  /** 预览过滤：搜索（标题/URL/文件夹子串）+ verdict 分组 + 文件夹 + 状态 + 体检分档，五者叠加 */
   const filteredItems = useMemo(() => {
     const q = previewSearch.trim().toLowerCase()
     return items.filter((b) => {
@@ -749,9 +782,13 @@ export function BookmarkImporter({
       }
       if (folderFilter !== 'all' && (b.folder ?? '未分组') !== folderFilter) return false
       if (statusFilter !== 'all' && b.status !== statusFilter) return false
+      if (healthFilter !== 'all') {
+        const health = healthByFingerprint[fingerprintUrl(b.url) || b.url]
+        if (importHealthBucket(health) !== healthFilter) return false
+      }
       return true
     })
-  }, [items, previewSearch, verdictFilter, folderFilter, statusFilter, reportItemById])
+  }, [items, previewSearch, verdictFilter, folderFilter, statusFilter, healthFilter, healthByFingerprint, reportItemById])
 
   /** 分页每页 50 条：总数、页数、当前页范围全部由同一份 items 派生 */
   const pageCount = Math.max(1, Math.ceil(filteredItems.length / IMPORT_PREVIEW_PAGE_SIZE))
@@ -842,6 +879,48 @@ export function BookmarkImporter({
       setError('AI 批量归类请求超时或繁忙，已保留已完成的分类建议。')
     } finally {
       setIsAiClassifying(false)
+    }
+  }
+
+  /**
+   * Step 2 健康体检：服务端批量探针，分批回推进度。
+   *
+   * 隐私门在外发前（`splitProbeTargets`）：私密 URL 只在本地标「未检·私密」，
+   * 绝不进请求体；服务端还有第二道门。单批失败只保留已完成部分、不中断
+   * 整个体检（与 AI 归类同款口径）；体检不卡步骤：未体检也能进 Step 3。
+   */
+  const handleHealthProbe = async () => {
+    if (items.length === 0 || isHealthProbing) return
+    setIsHealthProbing(true)
+    setHealthProbeError(null)
+    try {
+      const { probe, privateByFingerprint } = splitProbeTargets(items.map((b) => ({ id: b.id, url: b.url })))
+      if (privateByFingerprint.size > 0) {
+        setHealthByFingerprint((prev) => ({ ...prev, ...Object.fromEntries(privateByFingerprint) }))
+      }
+      const total = probe.length
+      setHealthProbeProgress({ done: 0, total })
+      let done = 0
+      for (let i = 0; i < probe.length; i += IMPORT_HEALTH_PROBE_CHUNK_SIZE) {
+        const chunk = probe.slice(i, i + IMPORT_HEALTH_PROBE_CHUNK_SIZE)
+        const res = await fetch(IMPORT_HEALTH_PROBE_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: chunk }),
+        })
+        if (res.ok) {
+          const data = await res.json().catch(() => null) as ImportHealthProbeResponse | null
+          if (data && Array.isArray(data.results)) {
+            setHealthByFingerprint((prev) => applyImportHealthResults(prev, data.results))
+          }
+        }
+        done += chunk.length
+        setHealthProbeProgress({ done, total })
+      }
+    } catch {
+      setHealthProbeError('体检请求超时或繁忙，已保留已完成的体检结果。')
+    } finally {
+      setIsHealthProbing(false)
     }
   }
 
@@ -1971,6 +2050,41 @@ export function BookmarkImporter({
                 </div>
               </div>
 
+              {/* 健康体检（Step 2，Step 3 复核时仍可按分档筛选）：服务端批量探针，分档展示；私密链接不出端 */}
+              {(step === 2 || step === 3) && items.length > 0 && (
+                <div className="space-y-2 rounded-xl border border-border/70 bg-background/40 p-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {step === 2 && (
+                      <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5 rounded-lg" disabled={isHealthProbing || isImporting} onClick={handleHealthProbe}>
+                        {isHealthProbing ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />}
+                        <span>{isHealthProbing ? `体检中 ${healthProbeProgress ? `${healthProbeProgress.done}/${healthProbeProgress.total}` : '…'}` : '体检链接健康'}</span>
+                      </Button>
+                    )}
+                    {healthSummary.checked > 0 || healthPrivateSkipped > 0 ? (
+                      <div className="flex flex-wrap gap-1.5" role="group" aria-label="按体检分档筛选">
+                        {(Object.keys(IMPORT_HEALTH_BUCKET_META) as ImportHealthBucket[]).map((bucket) => {
+                          const count = healthSummary.counts[bucket]
+                          if (count === 0) return null
+                          return (
+                            <button key={bucket} type="button" aria-pressed={healthFilter === bucket}
+                              onClick={() => { setHealthFilter(healthFilter === bucket ? 'all' : bucket); setPreviewPage(1) }}
+                              className={`inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-full border ${IMPORT_HEALTH_BUCKET_META[bucket].className} ${healthFilter === bucket ? 'ring-2 ring-primary' : ''}`}>
+                              {IMPORT_HEALTH_BUCKET_META[bucket].label} {count}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    ) : (
+                      <span className="text-[11px] text-muted-foreground">点「体检链接健康」批量探活：死链 / 疑似 / 慢 / 反爬分档展示，慢 ≠ 死，超时只标疑似 / 未检。</span>
+                    )}
+                  </div>
+                  {healthPrivateSkipped > 0 && (
+                    <p className="text-[11px] text-muted-foreground">私密链接不出端：已跳过 {healthPrivateSkipped} 条，仅在本地标注「未检·私密」。</p>
+                  )}
+                  {healthProbeError && <p className="text-[11px] text-destructive-text">{healthProbeError}</p>}
+                </div>
+              )}
+
               {/* 去重报告（Step 3）：数字全部来自 DedupReport.counts，点分组即过滤表格 */}
               {step === 3 && dedupReport && (
                 <div className="space-y-2">
@@ -2098,6 +2212,15 @@ export function BookmarkImporter({
                             {b.status === 'private' && <Lock className="w-2.5 h-2.5" aria-hidden="true" />}{STATUS_META[b.status].label}
                           </span>
                           {(() => { const v = reportItemById.get(b.id); return v ? (<span className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border ${VERDICT_META[v.verdict].className}`}>{VERDICT_META[v.verdict].label}</span>) : null })()}
+                          {(() => {
+                            const h = healthByFingerprint[fingerprintUrl(b.url) || b.url]
+                            if (!h) return null
+                            const bucket = importHealthBucket(h)
+                            const meta = IMPORT_HEALTH_BUCKET_META[bucket]
+                            const detail = h.reason ? `：${h.reason}` : ''
+                            const latency = bucket === 'slow' && h.latencyMs != null ? ` ${h.latencyMs}ms` : ''
+                            return <span title={`${meta.label}${detail}`} className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border ${meta.className}`}>{meta.label}{latency}</span>
+                          })()}
                           <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted/80 text-muted-foreground border border-border/50">{CONFIDENCE_META[b.confidence]}</span>
                           {b.folder && <span className="text-[10px] text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded truncate max-w-[8rem]">{b.folder}</span>}
                         </div>

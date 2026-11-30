@@ -6,6 +6,9 @@
  * 体检结果按指纹挂（StagingItem 的 id 按位置生成会漂移，指纹不漂移）。
  */
 import { describe, expect, it } from "vitest";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   IMPORT_HEALTH_PROBE_CHUNK_SIZE,
   applyImportHealthResults,
@@ -127,8 +130,7 @@ describe("体检结果按指纹合并", () => {
   });
 });
 
-describe("体检汇总分档", () => {
-  it("死链/疑似/慢/反爬/未检/可访问六档计数；没有 health 的条目按未检计", () => {
+describe("体检汇总分档", () => {  it("死链/疑似/慢/反爬/未检/可访问六档计数；没有 health 的条目按未检计", () => {
     const items = [
       { url: "https://dead.example/" },
       { url: "https://suspect.example/" },
@@ -150,5 +152,35 @@ describe("体检汇总分档", () => {
     expect(summary.total).toBe(7);
     expect(summary.checked).toBe(5);
     expect(summary.counts).toEqual({ dead: 1, suspect: 1, slow: 1, bot: 1, unchecked: 2, ok: 1 });
+  });
+});
+
+describe("接线守卫：体检 handler 先分流、再外发（源码级）", () => {
+  const HERE = dirname(fileURLToPath(import.meta.url));
+
+  function overlayFile(rel: string): string {
+    const candidates = [resolve(HERE, "..", rel), resolve(HERE, "..", "..", "web-overlay", rel)];
+    const hit = candidates.find((p) => p.replace(/\\/g, "/").includes("/web-overlay/") && existsSync(p));
+    if (!hit) throw new Error("无法定位 overlay 文件 " + rel);
+    return readFileSync(hit, "utf8");
+  }
+
+  it("bookmark-importer 的体检外发必经 splitProbeTargets，且请求体只装分流后的 chunk", () => {
+    const src = overlayFile("src/components/bookmark-importer.tsx");
+    // 分流调用在 fetch 之前：splitProbeTargets 的结果才进请求体
+    const splitAt = src.indexOf("splitProbeTargets(items.map");
+    // 注意：IMPORT_HEALTH_PROBE_ENDPOINT 的 import 行在文件顶部，
+    // 这里要锚定真正的 fetch 调用位置
+    const fetchAt = src.indexOf("fetch(IMPORT_HEALTH_PROBE_ENDPOINT");
+    expect(splitAt).toBeGreaterThan(-1);
+    expect(fetchAt).toBeGreaterThan(splitAt);
+    expect(src).toContain("body: JSON.stringify({ items: chunk })");
+    // 私密跳过先本地标注（不出端），不依赖服务端第二道门
+    expect(src).toContain("privateByFingerprint");
+    expect(src).toContain("未检·私密");
+    // Step 2 才有体检按钮；行内徽标与分档汇总复用 site-health 的分档口径
+    expect(src).toContain("体检链接健康");
+    expect(src).toContain("importHealthBucket(");
+    expect(src).toContain("IMPORT_HEALTH_BUCKET_META");
   });
 });

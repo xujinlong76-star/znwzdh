@@ -109,6 +109,22 @@ async function enterDiyMode(page: Page) {
   await expect(page.locator('[data-bento-canvas="rgl"]')).toBeVisible({ timeout: 20_000 });
 }
 
+/**
+ * 展开区块内全部折叠子分组（“展开全部 N 个”）：编辑态下子分组只渲染窗口内
+ * 的卡片（navigation-category-section :1828，data-grid-folded），
+ * getCardIdsInBlock 读到的是渲染数不是真实数——跨块拖拽后目标组总数明明
+ * 已 +1（截图里“展开全部 8 个”→“9 个”），渲染数却被窗口顶住不动。
+ * 计数断言前先全部展开，让 DOM 反映真实列表；不改断言本身。
+ */
+async function expandAllSubgroups(page: Page, block: Locator) {
+  for (let i = 0; i < 12; i++) {
+    const btn = block.getByRole('button', { name: /展开全部/ }).first();
+    if ((await btn.count()) === 0) return;
+    await btn.click({ timeout: 5_000 }).catch(() => undefined);
+    await page.waitForTimeout(250);
+  }
+}
+
 async function getCardIdsInBlock(block: Locator): Promise<string[]> {
   return block.getByTestId('site-card').evaluateAll((els) =>
     els.map((el) => el.getAttribute('data-site-id') || el.textContent?.trim() || '')
@@ -319,6 +335,10 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     const sourceBlock = page.getByTestId('layout-block').nth(0);
     const targetBlock = page.getByTestId('layout-block').nth(1);
 
+    await expandAllSubgroups(page, sourceBlock);
+    await expandAllSubgroups(page, targetBlock);
+    await waitForBlocksSettled(page, sourceBlock, targetBlock);
+
     const srcBefore = await getCardIdsInBlock(sourceBlock);
     const dstBefore = await getCardIdsInBlock(targetBlock);
     const draggedSiteId = srcBefore[0];
@@ -329,6 +349,10 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
       targetBlock.getByTestId('site-card').nth(0),
       { targetPosition: { xRatio: 0.2, yRatio: 0.5 }, steps: 24 }
     );
+
+    await expandAllSubgroups(page, sourceBlock);
+    await expandAllSubgroups(page, targetBlock);
+    await waitForBlocksSettled(page, sourceBlock, targetBlock);
 
     const srcAfter = await getCardIdsInBlock(sourceBlock);
     const dstAfter = await getCardIdsInBlock(targetBlock);

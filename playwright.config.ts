@@ -58,6 +58,8 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         channel: isCI ? undefined : 'chrome',
       },
+      // 触屏用例（标题含 @touch）只跑在 mobile-touch project。
+      grepInvert: /@touch/,
     },
     {
       name: 'desktop-chromium',
@@ -66,6 +68,7 @@ export default defineConfig({
         viewport: { width: 1440, height: 900 },
         channel: isCI ? undefined : 'chrome',
       },
+      grepInvert: /@touch/,
     },
     {
       name: 'mobile-narrow',
@@ -77,8 +80,23 @@ export default defineConfig({
         hasTouch: false,
         channel: isCI ? undefined : 'chrome',
       },
-      // 自动跳过显式标记为仅限宽屏 12 列的用例（标题含 @desktop-only）
-      grepInvert: /@desktop-only/,
+      // 自动跳过显式标记为仅限宽屏 12 列的用例（标题含 @desktop-only）与触屏用例（@touch）
+      grepInvert: /@desktop-only|@touch/,
+    },
+    {
+      // 真触屏移动端（展示分层 E2E 用）：390x844 + isMobile + hasTouch。
+      // mobile-narrow 是 Desktop Chrome + 390 视口（isMobile: false,
+      // hasTouch: false），touchscreen.tap 与触屏语义须由本 project 覆盖。
+      // 只跑标题含 @touch 的用例（其它 spec 不受影响）。
+      name: 'mobile-touch',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+        channel: isCI ? undefined : 'chrome',
+      },
+      grep: /@touch/,
     },
   ],
   webServer: isProdE2E

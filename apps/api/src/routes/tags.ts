@@ -26,15 +26,16 @@ export const tagRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       const q = (req.query ?? {}) as Record<string, string>;
       const minCount = Number(q.minCount);
       const group = typeof q.group === "string" && q.group.trim() ? q.group.trim() : undefined;
-      // limit 此前被静默忽略（web 端 tag-cloud 传了 limit=100 从未生效，report §七-4）。
-      // 不分页会让标签云一次拉满全量标签；上限 200 防 SSR 一次拉爆。
+      // limit 此前被静默忽略（web 端 tag-cloud 传了 limit=100 从未生效，report §七-4），
+      // 之后补的是「取全量再 slice」——真库实测每次仍要算满 2258 条（143ms 裸 SQL）。
+      // 现在把 limit 下沉进 SQL：标签云只要 top-N，没必要 materialize 全量再丢。
       const lim = Number(q.limit);
       const limit = Number.isFinite(lim) && lim > 0 ? Math.min(200, Math.trunc(lim)) : undefined;
-      const tags = await ctx.repo.listTagsWithCounts(
+      return ctx.repo.listTagsWithCounts(
         Number.isFinite(minCount) && minCount > 0 ? minCount : 1,
         group,
+        limit,
       );
-      return typeof limit === "number" ? tags.slice(0, limit) : tags;
     }
   );
 

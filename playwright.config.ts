@@ -34,7 +34,9 @@ export default defineConfig({
   expect: {
     timeout: 15_000,
   },
-  fullyParallel: false,
+  fullyParallel: true, // 2026-11-30 E2E 超时根因修复：false 时分片按文件粒度切分（实测 761/444），
+  // true 时按用例粒度切分（实测 603/602，4 分片 302/302/301/300）。全仓无 describe.serial，
+  // workers=1 下文件内仍串行，顺序依赖风险低；验证须以分支 CI 全量跑一次为准。
   forbidOnly: isCI,
   retries: isCI ? 2 : 0,
   workers: 1, // 单 Worker 避免本地 SQLite 锁争用与拖拽/框选焦点抖动

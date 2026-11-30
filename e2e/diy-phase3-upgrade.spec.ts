@@ -89,6 +89,23 @@ async function getCardIdsInBlock(block: Locator): Promise<string[]> {
 }
 
 /**
+ * 展开区块内全部折叠子分组（“展开全部 N 个”）：编辑态下子分组只渲染窗口内
+ * 的卡片（navigation-category-section，data-grid-folded，窗口 = 真实列数 × 2，
+ * 窄屏 390px 下每组只渲染 2 张），getCardIdsInBlock 读到的是渲染数不是真实数。
+ * 3.3-mobile：批量移入的卡片数据已落库（toast 3 张、目标组 19 站点 = 16+3），
+ * 但落在窗口外，读目标组断言失败；移动后先全部展开，让 DOM 反映真实列表。
+ * 不改断言本身。（与 e2e/diy-workshop-acceptance.spec.ts 1.2 同款 helper）
+ */
+async function expandAllSubgroups(page: Page, block: Locator) {
+  for (let i = 0; i < 12; i++) {
+    const btn = block.getByRole('button', { name: /展开全部/ }).first();
+    if ((await btn.count()) === 0) return;
+    await btn.click({ timeout: 5_000 }).catch(() => undefined);
+    await page.waitForTimeout(250);
+  }
+}
+
+/**
  * 拖到目标卡片中心并悬停等待合并意图激活（与 e2e/diy-layout.spec.ts 的
  * dragAndHoverToMerge 同款）：只靠固定 holdMs 就松手不可靠——指针进入中心
  * 热区才启动 400ms 计时器，sortable 让位会把目标卡移走导致计时器重启；
@@ -274,6 +291,11 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     // 通过批处理浮条一键移至第 2 个分类（原子单步历史）
     await batchBar.getByTestId('batch-btn-move').click();
     await page.getByTestId(`batch-move-target-${targetBlockId}`).click();
+
+    // R7：移动后先展开两组的全部子分组再计数（见 expandAllSubgroups 注释）：
+    // 窄屏下每组只渲染窗口内卡片，移入的卡片可能落在窗口外，读到的不是真实列表。
+    await expandAllSubgroups(page, block0);
+    await expandAllSubgroups(page, block1);
 
     await expect.poll(async () => getCardIdsInBlock(block0)).not.toContain(pickedIds[0]);
     const after1 = await getCardIdsInBlock(block1);

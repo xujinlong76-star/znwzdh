@@ -184,6 +184,52 @@ describe("导入信封墓碑 30 天语义（经路由复活 + 仓储清理）", 
   });
 });
 
+describe("GET /api/vault/import-sync 拉取当前信封（三态）", () => {
+  const ID_GET = "anon-import-sync-get-0001";
+  const H_GET = { "x-navhub-anon-id": ID_GET };
+  const ID_GET_NONE = "anon-import-sync-get-none-0001";
+  const H_GET_NONE = { "x-navhub-anon-id": ID_GET_NONE };
+  const ID_GET_TOMB = "anon-import-sync-get-tomb-0001";
+  const H_GET_TOMB = { "x-navhub-anon-id": ID_GET_TOMB };
+
+  const get = (headers: Record<string, string>) =>
+    app.inject({ method: "GET", url: "/api/vault/import-sync", headers });
+
+  it("有信封 → 200，信封与 POST 的一致、revision 与 etag 一致", async () => {
+    const saved = await post(H_GET, { envelope: makeEnvelope(7), expectedRevision: 0 });
+    expect(saved.statusCode).toBe(200);
+    const res = await get(H_GET);
+    expect(res.statusCode).toBe(200);
+    expect(res.headers.etag).toBe('"1"');
+    const body = res.json();
+    expect(body).toMatchObject({ ok: true, revision: 1, envelopeVersion: 2 });
+    expect(body.envelope).toMatchObject({ version: 2, itemCount: 7, dekAlg: "AES-256-GCM" });
+    expect(body.envelope.wrappedDek.recovery.cipherTextBase64).toBe("REVG");
+  });
+
+  it("无信封 → 404 IMPORT_VAULT_CLEARED，current null、revision null", async () => {
+    const res = await get(H_GET_NONE);
+    expect(res.statusCode).toBe(404);
+    const body = res.json();
+    expect(body.code).toBe("IMPORT_VAULT_CLEARED");
+    expect(body.current).toBeNull();
+    expect(body.revision).toBeNull();
+  });
+
+  it("已墓碑 → 404 IMPORT_VAULT_CLEARED，附墓碑 revision", async () => {
+    const saved = await post(H_GET_TOMB, { envelope: makeEnvelope(2), expectedRevision: 0 });
+    expect(saved.statusCode).toBe(200);
+    const del = await ctx.repo.deleteImportVaultEnvelope(ID_GET_TOMB);
+    expect(del).toMatchObject({ tombstoned: true, revision: 2 });
+    const res = await get(H_GET_TOMB);
+    expect(res.statusCode).toBe(404);
+    const body = res.json();
+    expect(body.code).toBe("IMPORT_VAULT_CLEARED");
+    expect(body.current).toBeNull();
+    expect(body.revision).toBe(2);
+  });
+});
+
 describe("导入信封仓储乐观并发", () => {
   it("同一 expectedRevision 双写竞胜唯一", async () => {
     await ctx.repo.saveImportVaultEnvelope(ID_REPO, JSON.stringify(makeEnvelope(1)), 2, 0);

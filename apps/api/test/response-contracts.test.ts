@@ -33,6 +33,7 @@ import {
   FavoritesListResponse,
   FavoriteUpdateResponse,
   HealthResponse,
+  ImportVaultSyncGetResponse,
   ImportVaultSyncResponse,
   InstalledPluginsResponse,
   LinkHealthOverviewResponse,
@@ -922,6 +923,40 @@ describe("写路由真实响应满足契约（状态码 + 形状）", () => {
     expect(res.statusCode).toBe(200);
     expectRoutedContract("POST /api/vault/import-sync", ImportVaultSyncResponse, res.json());
     expect(res.json()).toMatchObject({ ok: true, revision: 1, envelopeVersion: 2 });
+  });
+
+  it("GET /api/vault/import-sync：拉取当前导入信封成功回执满足契约", async () => {
+    // 先 POST 一份真实信封，再 GET 拉取：只锁成功回执与
+    // ImportVaultSyncGetResponse 契约一致；无信封/墓碑 404 由
+    // vault-import-sync.test.ts 的三态测试覆盖。
+    const headers = { "x-navhub-anon-id": "contract-import-vault-get-user" };
+    const saved = await app.inject({
+      method: "POST",
+      url: "/api/vault/import-sync",
+      headers,
+      payload: {
+        envelope: {
+          version: 2,
+          cipherTextBase64: "QUJD",
+          ivHex: "00112233445566778899aabb",
+          itemCount: 3,
+          updatedAt: 1700000000000,
+          dekAlg: "AES-256-GCM",
+          kdf: { name: "PBKDF2", hash: "SHA-256", iterations: 600000 },
+          wrappedDek: {
+            password: { saltHex: "00112233445566778899aabbccddeeff", ivHex: "00112233445566778899aabb", cipherTextBase64: "QUJD" },
+            recovery: { saltHex: "ffeeddccbbaa99887766554433221100", ivHex: "00112233445566778899aabb", cipherTextBase64: "REVG" },
+          },
+        },
+        expectedRevision: 0,
+      },
+    });
+    expect(saved.statusCode).toBe(200);
+    const res = await app.inject({ method: "GET", url: "/api/vault/import-sync", headers });
+    expect(res.statusCode).toBe(200);
+    expectRoutedContract("GET /api/vault/import-sync", ImportVaultSyncGetResponse, res.json());
+    expect(res.json()).toMatchObject({ ok: true, revision: 1, envelopeVersion: 2 });
+    expect(res.json().envelope).toMatchObject({ version: 2, itemCount: 3 });
   });
 
   it("插件安装（POST）与卸载（DELETE 别名 / POST）以及星标", async () => {

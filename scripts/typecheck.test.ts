@@ -1,7 +1,9 @@
 /**
- * TS 7 分离门禁守卫（P3）：
+ * 类型检查门禁守卫（2026-11-30 锁回 5.9.3，W1-04 选 A）：
  *   - 门禁只跑 @navhub/*，不应把前端 navsphere 或 overlay 误算进来；
- *   - 门禁用 typescript7 别名，lint/工具仍必须是 typescript 5.9.3；
+ *   - 门禁与 lint/工具统一用 typescript 5.9.3，`typescript7` 别名已删除
+ *     （此前别名包遮蔽根 `.bin/tsc`，见 W1-01；typescript-eslint 的 peer
+ *     仍要求 <6.1，见 W1-04 / CI #1955）；
  *   - verify 与 CI（test-sqlite 的 pnpm run typecheck）复用同一脚本。
  * U-385（2026-11-21 钩子瘦身）：全量 typecheck 已移出本地 pre-commit，
  * 全量只在 CI 跑——pre-commit 模板里不再有 `node scripts/typecheck.mjs`
@@ -17,7 +19,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SCRIPT = join(ROOT, "scripts/typecheck.mjs");
 
-describe("TS 7 类型检查门禁（scripts/typecheck.mjs）", () => {
+describe("类型检查门禁（scripts/typecheck.mjs，TypeScript 5.9.3）", () => {
   it("只发现 @navhub/* 包，不包含前端 navsphere", () => {
     const out = execFileSync(process.execPath, [SCRIPT, "--list"], { encoding: "utf8", cwd: ROOT });
     const names = out
@@ -29,11 +31,14 @@ describe("TS 7 类型检查门禁（scripts/typecheck.mjs）", () => {
     expect(names).not.toContain("navsphere");
   });
 
-  it("门禁用 TS 7，lint/工具仍锁 TS 5.9.3", () => {
+  it("门禁与 lint/工具统一锁 TS 5.9.3，typescript7 别名已删除", () => {
     const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
     expect(pkg.scripts.typecheck).toBe("node scripts/typecheck.mjs");
-    expect(pkg.devDependencies.typescript7).toBe("npm:typescript@7.0.2");
+    expect(pkg.devDependencies.typescript7).toBeUndefined();
     expect(pkg.devDependencies.typescript).toBe("5.9.3");
+    const script = readFileSync(SCRIPT, "utf8");
+    expect(script).toContain("node_modules/typescript/bin/tsc");
+    expect(script).not.toContain("typescript7");
   });
 
   it("verify 与 CI 复用同一门禁脚本；pre-commit 不再跑全量 typecheck（U-385）", () => {

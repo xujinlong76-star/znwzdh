@@ -1,11 +1,17 @@
 #!/usr/bin/env node
 /**
- * TS 7 类型检查门禁（P3）：只用 TS 7 native 跑 @navhub/* 的 `tsc --noEmit`。
+ * 类型检查门禁：只用 TypeScript 5.9.3 跑 @navhub/* 的 `tsc --noEmit`。
  *
- * 为什么单独装 `typescript7` 别名：
- *   - TS 7 native 没有 compiler API，typescript-eslint 的 peer 仍要求 <6.1；
- *   - 各包清单继续 pin typescript 5.9.3，lint / Next / 构建工具保持原样；
- *   - 门禁编译器与工具链编译器分离，才能在不牺牲 lint 的前提下拿到 native 提速。
+ * 2026-11-30 裁决（W1-04 选 A 锁回 5.9.3，顺带解 W1-01）：
+ *   - 此前门禁曾用 TS 7 别名（npm:typescript@7.0.2，native）提速
+ *     约 7×，但 typescript-eslint 的 peer 仍要求 typescript <6.1，CI #1955
+ *     九败同源；且别名包与根 `typescript` 同时提供 `tsc` bin，pnpm 提升时
+ *     别名包赢了根 `.bin/tsc`，根下任何裸 `tsc` 实际跑的都是 TS 7。
+ *   - 锁回后门禁与 lint / Next / 构建工具统一用 5.9.3，TS 7 别名
+ *     已删除，根 `.bin/tsc` 即 5.9.3，不再有 bin 冲突。代价是门禁由约 8.5s
+ *     回到约 60s（5.9.3 全量，旧机实测；本机高负载下实测约 224s，见 lane 笔记）；
+ *     TS 7 迁移待 typescript-eslint 支持 TS 7 后再裁决，冻结任何
+ *     Dependabot 的 TS 大组升级。
  *
  * 用法：
  *   node scripts/typecheck.mjs          # 逐包 typecheck
@@ -17,10 +23,10 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const TSC = join(ROOT, "node_modules/typescript7/bin/tsc");
+const TSC = join(ROOT, "node_modules/typescript/bin/tsc");
 
 if (!existsSync(TSC)) {
-  console.error("[typecheck] 未找到 typescript7，请先 pnpm install");
+  console.error("[typecheck] 未找到 typescript，请先 pnpm install");
   process.exit(1);
 }
 
@@ -76,4 +82,4 @@ if (failed > 0) {
   console.error(`[typecheck] 失败：${failed}/${packages.length} 个包（${seconds}s）`);
   process.exit(1);
 }
-console.log(`[typecheck] 通过：${packages.length} 个包（${seconds}s，TypeScript 7.0.2 native）`);
+console.log(`[typecheck] 通过：${packages.length} 个包（${seconds}s，TypeScript 5.9.3）`);

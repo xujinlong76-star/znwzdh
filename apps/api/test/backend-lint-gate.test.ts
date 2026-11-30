@@ -13,12 +13,12 @@
  *
  * 2026-11-01 工作流那一步的 `continue-on-error` 已撤掉 ⇒ 现在两步都会判红也会挡路。
  * 这份测试没有因此失去价值，它补的是另一半：**逐条 message 明细**。CI 那一步只给
- * `pnpm run lint:backend` 的退出码，而 pnpm 递归把两个包的输出混在一处；这里断言的是
+ * `pnpm run lint:backend` 的退出码，而 pnpm 递归把五个包的输出混在一处；这里断言的是
  * message 数组，红了能直接看到是哪条规则、哪个文件哪一列。两处松绑任一处都会红，
  * 所以第 5 项那条配对判据继续留着（方向已从「逼第二通道」变成「别让两处口径分叉」）。
  *
  * 用编程式 ESLint 而不是 shell 出 `pnpm lint:backend`：跑的是同一份 eslint.config.mjs
- * 与同一组包，省掉一次 pnpm 递归（实测两个包合计约 7 秒），且断言的是 message 明细。
+ * 与同一组包，省掉一次 pnpm 递归（实测五个包合计约 7 秒），且断言的是 message 明细。
  */
 import { describe, expect, it } from "vitest";
 import { ESLint } from "eslint";
@@ -31,6 +31,9 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "
 const TARGETS = [
   { name: "@navhub/api", cwd: resolve(REPO_ROOT, "apps/api") },
   { name: "@navhub/store", cwd: resolve(REPO_ROOT, "packages/store") },
+  { name: "@navhub/ai", cwd: resolve(REPO_ROOT, "packages/ai") },
+  { name: "@navhub/core", cwd: resolve(REPO_ROOT, "packages/core") },
+  { name: "@navhub/mcp", cwd: resolve(REPO_ROOT, "packages/mcp") },
 ];
 
 describe("后端 lint 在阻塞作业里同样把关", () => {

@@ -245,6 +245,15 @@ function runStandardTier() {
   gate("后端 lint（store）", "node", ["node_modules/eslint/bin/eslint.js", ".", "--max-warnings", "0"], lintShouldRun, {
     cwd: "packages/store",
   });
+  gate("后端 lint（ai）", "node", ["node_modules/eslint/bin/eslint.js", ".", "--max-warnings", "0"], lintShouldRun, {
+    cwd: "packages/ai",
+  });
+  gate("后端 lint（core）", "node", ["node_modules/eslint/bin/eslint.js", ".", "--max-warnings", "0"], lintShouldRun, {
+    cwd: "packages/core",
+  });
+  gate("后端 lint（mcp）", "node", ["node_modules/eslint/bin/eslint.js", ".", "--max-warnings", "0"], lintShouldRun, {
+    cwd: "packages/mcp",
+  });
   gate("类型检查", "node", ["scripts/typecheck.mjs"], touches("apps/api/") || touches("packages/"));
   // 组件 props 契约（零依赖静态分析，见该脚本头注释）：当前基线为 0 处问题，
   // 因此这里不做基线豁免——任何一条都是真的不一致（改名漏改调用方 / 死字段）。

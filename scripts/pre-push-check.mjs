@@ -44,7 +44,7 @@
  *      （eslint 只活在 `node_modules/.pnpm/eslint@…`，根只剩 `.bin` 垫片），
  *      且各包的 eslint 配置要 import `typescript-eslint`，必须有包自己的
  *      `node_modules`（pnpm 隔离布局）才能解析。
- *   D7. 后端 typecheck 的口径是 `node scripts/typecheck.mjs`（TS 7 native，逐包跑
+ *   D7. 后端 typecheck 的口径是 `node scripts/typecheck.mjs`（TS 5.9.3，逐包跑
  *      @navhub/* 的 `tsc --noEmit`），不是对 apps/api 单独跑 tsc。
  *   D8. 前端 lint：改动 overlay 源码时只对改动文件跑 scoped eslint
  *      （`eslint <改动文件...> --max-warnings 316`，cwd=apps/web-overlay）；
@@ -665,7 +665,7 @@ export function planChecks(mapping, changed, { root, full = false } = {}) {
     },
     {
       id: "backend-typecheck",
-      title: "后端类型检查（TS 7，逐包 @navhub/*）",
+      title: "后端类型检查（TS 5.9.3，逐包 @navhub/*）",
       run: apiChanged || pkgChanged || fTier,
       skipReason: apiChanged || pkgChanged || fTier ? "" : "本次推送未改动 apps/api/、packages/",
       cmd: ["node", "scripts/typecheck.mjs"],

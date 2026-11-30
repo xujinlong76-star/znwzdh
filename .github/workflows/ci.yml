@@ -92,8 +92,9 @@ jobs:
       # 覆盖层比对在 check-web-overlay 作业里单独跑（全新检出需先 vendor，见那里）
       - run: pnpm run typecheck
         id: typecheck
-      # 后端 ESLint（方案 P1-8）：apps/api / packages/store 的三条规则早已升为 error，
-      # 两个包的 lint 脚本都带 `--max-warnings 0`，所以这一步**会判红也会挡路**。
+      # 后端 ESLint（方案 P1-8）：apps/api / packages/store / packages/ai /
+      # packages/core / packages/mcp 的三条规则早已升为 error，
+      # 五个包的 lint 脚本都带 `--max-warnings 0`，所以这一步**会判红也会挡路**。
       # 2026-11-01 撤掉这里的 continue-on-error：它的前提（「首轮只开 warning、告警不挡门禁」）
       # 在 2026-10-25 就过期了，留着只会让 CI 与本地对同一次改动给出相反结论——
       # 1f34cc1 的 2 个 error 就是那样在 CI 全绿、本地必红的。

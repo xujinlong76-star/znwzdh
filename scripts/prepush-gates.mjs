@@ -35,19 +35,13 @@
  *     上 main 是第五次出现）。这枚闸门只扫本次推送改动的 overlay 源码文件，
  *     与守卫的 5 条冷区禁令同款正则，<1s；基线语义与 core 镜像那枚同款。
  *
- *   - 公共静态资源体积（scripts/check-public-asset-size.mjs --unpushed）：
- *     public/ 下的巨型图标（曾入库 260 KB 的 cnki.svg）会拖慢首屏，而 tsc/eslint/build
- *     全绿、没有任何构建期告警。用 `--unpushed` 而不是全量扫工作区，理由与下面那段
- *     同一族：读的是要推出去的 blob，别人未提交的巨型资源不该挡住我（P0-5 契约裁决 A）。
- *
  * 为什么不无条件跑前两枚：本仓库长期多会话并行，工作区里常有别人未提交的半成品。
  * 这两枚检查的是**工作区**，而推送出去的是**提交**。两者不一致时跑出来的红
  * 与本次推送无关，只会冤枉人。所以每枚闸门只看自己相关的路径：
  * 干净 → 与推送内容一致，跑；有未提交改动 → 明确跳过并说明（CI 全量兜底），不阻塞。
  *
- * 读 HEAD 的那一族没有这个包袱：它们读的是提交内容（= 正要推出去的东西），
- * 别人的未提交改动进不了它们的视野，所以无条件跑——core 镜像、测试镜像配对、
- * 依赖完整性、mock 卫生、a11y token、公共静态资源体积（--unpushed）都属于这一族。
+ * 后两枚没有这个包袱：它们读的是 HEAD 的提交内容（= 正要推出去的东西），
+ * 别人的未提交改动进不了它们的视野，所以无条件跑。
  *
  * 退出码：0 = 通过或按规则跳过，1 = 闸门失败。
  */
@@ -73,8 +67,6 @@ const MIRROR_SIDES = {
  * 每枚闸门的执行计划。dirty = 相关路径存在未提交改动（工作区 ≠ HEAD）。
  * 纯函数：跳过语义（「不阻塞、但说清楚为什么」）在这里可测。
  * `unconditional` 的闸门只看提交内容，dirty 与它无关，所以恒跑。
- * 注意现在只剩两枚脏敏闸门（rest-contracts / scope-explicit）：
- * public-asset-size 自 2026-11-28 改用 `--unpushed` 读未推送 blob 后归入恒跑那一族。
  */
 export function planGates({ contractDirty = false, scopeDirty = false } = {}) {
   return [
@@ -132,7 +124,7 @@ export function planGates({ contractDirty = false, scopeDirty = false } = {}) {
     },
     {
       id: "public-asset-size-unpushed",
-      title: "公共静态资源未超体积上限（未推送内容）",
+      title: "未推送公共资源没有超限文件",
       run: true,
       skipReason: "",
     },
@@ -251,20 +243,6 @@ function upstreamBaseline() {
   }
 }
 
-/**
- * 公共静态资源单文件体积（P0-5）：判**未推送 blob**，不扫工作区。
- *
- * 为什么不是全量扫 apps/web-overlay/public：扫的是工作区、推出去的是提交，两者不一致时
- * 跑出来的红与本次推送无关，只会冤枉人——本仓长期多会话并行，别人未提交的巨型资源
- * 会挡住我的推送。`--unpushed` 只读 `git rev-list --objects HEAD --not --remotes` 的
- * blob，别人的脏文件进不了视野，也能抓住「多次提交累积」的超限文件。
- * 判据与阈值在目标脚本内（SVG 图标 50 KB / brand-icons 任意格式 120 KB /
- * .min.js gzip 50 KB / JSON 250 KB），这里只负责接线与失败归因。
- */
-function runPublicAssetSizeGate() {
-  runNode(["scripts/check-public-asset-size.mjs", "--unpushed"]);
-}
-
 function runCoreMirrorGate() {
   const baseline = upstreamBaseline();
   const args = ["scripts/check-core-mirrors.mjs"];
@@ -330,14 +308,15 @@ function runTestMirrorPairGate() {
 }
 
 const RUNNERS = {
-  "rest-contracts": runContractGate,  "scope-explicit": runScopeGate,
+  "rest-contracts": runContractGate,
+  "scope-explicit": runScopeGate,
   "client-node-imports": runClientGraphGate,
   "core-mirrors": runCoreMirrorGate,
   "test-mirror-pairs": runTestMirrorPairGate,
   "deps-integrity-prepush": runDepsIntegrityGate,
   "mock-hygiene-prepush": runMockHygieneGate,
   "a11y-token-changed": runA11yTokenGate,
-  "public-asset-size-unpushed": runPublicAssetSizeGate,
+  "public-asset-size-unpushed": () => runNode(["scripts/check-public-asset-size.mjs", "--unpushed"]),
 };
 
 const FIX_HINTS = {
@@ -356,7 +335,7 @@ const FIX_HINTS = {
   "a11y-token-changed":
     "修复：按闸门输出把违例类名改掉（border-input→border-border-strong；text-destructive→text-destructive-text；bg-destructive/10→bg-destructive/15；text-muted-foreground/N 去掉透明度变体；徽章旧配方 text-*-600→text-*-700）；豁免只认守卫 WIP_HOT_EXEMPT 显式清单",
   "public-asset-size-unpushed":
-    "修复：把超限资源换成合适格式（宽版矢量标 → 128px 宽 PNG）或压缩体积；阈值表在 scripts/check-public-asset-size.mjs 顶部 LIMITS",
+    "修复：压缩或替换超限资源后重新提交；运行 node scripts/check-public-asset-size.mjs --unpushed 查看未推送 blob 的超限明细",
 };
 
 /**

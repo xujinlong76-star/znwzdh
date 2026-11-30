@@ -1,0 +1,32 @@
+[WebServer] [navhub] 警告：开放模式（NAVHUB_AUTH_REQUIRED=false）——匿名请求默认拥有 read/write/admin 全部 scope，且未配置 NAVHUB_IDENTITY_SECRET 时任何请求可自称任意身份；仅限本机开发使用，请勿把 8787 暴露到局域网或公网；生产部署请设 NAVHUB_AUTH_REQUIRED=1 并配置 ≥32 字符的 NAVHUB_IDENTITY_SECRET。
+[WebServer] [context] 警告：库里没有站点（sites=0），/hot、搜索、新品榜将全空；请跑 pnpm seed（见 baseline.ts）
+[WebServer] [storage] 中枢返回了数据但内容为空，回退到构建期基线: src/navsphere/content/navigation.json
+
+Running 1 test using 1 worker
+
+  x  1 [mobile-narrow] › e2e\diy-layout.spec.ts:216:3 › DIY 排版工坊 - Phase 1 › 1.1 同分类内自由拖拽排序并持久化生效 (9.2s)
+
+
+  1) [mobile-narrow] › e2e\diy-layout.spec.ts:216:3 › DIY 排版工坊 - Phase 1 › 1.1 同分类内自由拖拽排序并持久化生效 ────
+
+    Error: expect(received).not.toBe(expected) // Object.is equality
+
+    Expected: not "nav-da02af4f6414"
+
+      229 |
+      230 |     const reordered = await getCardIdsInBlock(firstBlock);
+    > 231 |     expect(reordered[0]).not.toBe(initialOrder[0]);
+          |                              ^
+      232 |     expect(reordered.indexOf(initialOrder[0])).toBeGreaterThanOrEqual(2);
+      233 |
+      234 |     await page.waitForTimeout(450);
+        at C:\Users\88\Desktop\web-diy-e2e-1130\e2e\diy-layout.spec.ts:231:30
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\diy-layout-DIY-排版工坊---Phase-1-1-1-同分类内自由拖拽排序并持久化生效-mobile-narrow\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\diy-layout-DIY-排版工坊---Phase-1-1-1-同分类内自由拖拽排序并持久化生效-mobile-narrow\error-context.md
+
+  1 failed
+    [mobile-narrow] › e2e\diy-layout.spec.ts:216:3 › DIY 排版工坊 - Phase 1 › 1.1 同分类内自由拖拽排序并持久化生效 ─────

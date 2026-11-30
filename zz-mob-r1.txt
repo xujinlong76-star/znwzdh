@@ -1,0 +1,217 @@
+[WebServer] [navhub] 警告：开放模式（NAVHUB_AUTH_REQUIRED=false）——匿名请求默认拥有 read/write/admin 全部 scope，且未配置 NAVHUB_IDENTITY_SECRET 时任何请求可自称任意身份；仅限本机开发使用，请勿把 8787 暴露到局域网或公网；生产部署请设 NAVHUB_AUTH_REQUIRED=1 并配置 ≥32 字符的 NAVHUB_IDENTITY_SECRET。
+[WebServer] [context] 警告：库里没有站点（sites=0），/hot、搜索、新品榜将全空；请跑 pnpm seed（见 baseline.ts）
+[WebServer] [storage] 中枢返回了数据但内容为空，回退到构建期基线: src/navsphere/content/navigation.json
+
+Running 1 test using 1 worker
+
+[WebServer] [storage] 中枢返回了数据但内容为空，回退到构建期基线: src/navsphere/content/navigation.json
+PROBE_BEFORE {
+ "initialOrder": [
+  "nav-da02af4f6414",
+  "nav-9336ef9971b1",
+  "nav-b6079f993ed2",
+  "nav-8a13a0d53f1b",
+  "nav-3a7b360cd001",
+  "nav-2685c645b208",
+  "nav-c9117d4ee05c",
+  "nav-6599732737b8",
+  "nav-e7027bfb74ad",
+  "nav-0bc5477b0ff7"
+ ],
+ "probeBefore": {
+  "blockId": "reg-ai-tools",
+  "type": "category",
+  "w": "4",
+  "viewport": {
+   "w": 390,
+   "h": 844
+  },
+  "cards": [
+   {
+    "id": "nav-da02af4f6414",
+    "container": "reg-chat-assistants",
+    "rect": {
+     "x": 26,
+     "y": 618,
+     "w": 338,
+     "h": 106
+    }
+   },
+   {
+    "id": "nav-9336ef9971b1",
+    "container": "reg-chat-assistants",
+    "rect": {
+     "x": 26,
+     "y": 738,
+     "w": 338,
+     "h": 106
+    }
+   },
+   {
+    "id": "nav-b6079f993ed2",
+    "container": "reg-chat-assistants",
+    "rect": {
+     "x": 26,
+     "y": 857,
+     "w": 338,
+     "h": 125
+    }
+   },
+   {
+    "id": "nav-8a13a0d53f1b",
+    "container": "reg-chat-assistants",
+    "rect": {
+     "x": 26,
+     "y": 996,
+     "w": 338,
+     "h": 106
+    }
+   },
+   {
+    "id": "nav-3a7b360cd001",
+    "container": "reg-chat-assistants",
+    "rect": {
+     "x": 26,
+     "y": 1116,
+     "w": 338,
+     "h": 106
+    }
+   },
+   {
+    "id": "nav-2685c645b208",
+    "container": "reg-chat-assistants",
+    "rect": {
+     "x": 26,
+     "y": 1235,
+     "w": 338,
+     "h": 106
+    }
+   },
+   {
+    "id": "nav-c9117d4ee05c",
+    "container": "reg-chat-assistants",
+    "rect": {
+     "x": 26,
+     "y": 1355,
+     "w": 338,
+     "h": 106
+    }
+   },
+   {
+    "id": "nav-6599732737b8",
+    "container": "reg-chat-assistants",
+    "rect": {
+     "x": 26,
+     "y": 1474,
+     "w": 338,
+     "h": 106
+    }
+   },
+   {
+    "id": "nav-e7027bfb74ad",
+    "container": "reg-chat-assistants",
+    "rect": {
+     "x": 26,
+     "y": 1594,
+     "w": 338,
+     "h": 106
+    }
+   },
+   {
+    "id": "nav-0bc5477b0ff7",
+    "container": "reg-chat-assistants",
+    "rect": {
+     "x": 26,
+     "y": 1713,
+     "w": 338,
+     "h": 125
+    }
+   }
+  ],
+  "toggles": [],
+  "grids": [
+   "1"
+  ]
+ }
+}
+PAGE_CONSOLE [DIY-DBG-OVER] {"src":"nav-da02af4f6414","tgt":{"kind":"card","site":"nav-da02af4f6414","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-MOVE] {"x":195,"y":671,"tgt":{"kind":"card","site":"nav-da02af4f6414","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-MOVE] {"x":202,"y":672,"tgt":{"kind":"card","site":"nav-da02af4f6414","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-MOVE] {"x":205,"y":673,"tgt":{"kind":"card","site":"nav-da02af4f6414","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-OVER] {"src":"nav-da02af4f6414","tgt":{"kind":"card","site":"nav-9336ef9971b1","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-MOVE] {"x":210,"y":686,"tgt":{"kind":"card","site":"nav-9336ef9971b1","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-MOVE] {"x":215,"y":700,"tgt":{"kind":"card","site":"nav-9336ef9971b1","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-MOVE] {"x":220,"y":714,"tgt":{"kind":"card","site":"nav-9336ef9971b1","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-MOVE] {"x":225,"y":728,"tgt":{"kind":"card","site":"nav-9336ef9971b1","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-OVER] {"src":"nav-da02af4f6414","tgt":{"kind":"card","site":"nav-b6079f993ed2","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-MOVE] {"x":230,"y":741,"tgt":{"kind":"card","site":"nav-b6079f993ed2","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-MOVE] {"x":235,"y":755,"tgt":{"kind":"card","site":"nav-b6079f993ed2","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-MOVE] {"x":241,"y":769,"tgt":{"kind":"card","site":"nav-b6079f993ed2","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-MOVE] {"x":246,"y":782,"tgt":{"kind":"card","site":"nav-b6079f993ed2","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-MOVE] {"x":251,"y":796,"tgt":{"kind":"card","site":"nav-b6079f993ed2","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-OVER] {"src":"nav-da02af4f6414","tgt":{"kind":"card","site":"nav-8a13a0d53f1b","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-MOVE] {"x":256,"y":810,"tgt":{"kind":"card","site":"nav-8a13a0d53f1b","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-OVER] {"src":"nav-da02af4f6414","tgt":{"kind":"card","site":"nav-3a7b360cd001","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-MOVE] {"x":261,"y":824,"tgt":{"kind":"card","site":"nav-3a7b360cd001","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-MOVE] {"x":266,"y":837,"tgt":{"kind":"card","site":"nav-3a7b360cd001","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-MOVE] {"x":271,"y":851,"tgt":{"kind":"card","site":"nav-3a7b360cd001","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-OVER] {"src":"nav-da02af4f6414","tgt":{"kind":"card","site":"nav-2685c645b208","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-MOVE] {"x":276,"y":865,"tgt":{"kind":"card","site":"nav-2685c645b208","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-MOVE] {"x":281,"y":878,"tgt":{"kind":"card","site":"nav-2685c645b208","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-OVER] {"src":"nav-da02af4f6414","tgt":{"kind":"category","id":"reg-ai-tools"}}
+PAGE_CONSOLE [DIY-DBG-OVER] {"src":"nav-da02af4f6414","tgt":{"kind":"card","site":"nav-c9117d4ee05c","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-MOVE] {"x":286,"y":892,"tgt":{"kind":"card","site":"nav-c9117d4ee05c","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-MOVE] {"x":291,"y":906,"tgt":{"kind":"card","site":"nav-c9117d4ee05c","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-OVER] {"src":"nav-da02af4f6414","tgt":{"kind":"category","id":"reg-ai-tools"}}
+PAGE_CONSOLE [DIY-DBG-OVER] {"src":"nav-da02af4f6414","tgt":{"kind":"card","site":"nav-6599732737b8","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-END] {"src":"nav-da02af4f6414","srcContainer":"reg-chat-assistants","rawTarget":{"kind":"card","site":"nav-6599732737b8","container":"reg-chat-assistants"},"projection":{"index":0,"initialIndex":0,"group":"reg-chat-assistants","initialGroup":"reg-chat-assistants"},"lastRecorded":{"kind":"card","site":"nav-6599732737b8","container":"reg-chat-assistants"},"effective":{"kind":"card","site":"nav-6599732737b8","container":"reg-chat-assistants"}}
+PAGE_CONSOLE [DIY-DBG-PLAN] {"action":"reorder","containerId":"reg-chat-assistants","orderedIds":["nav-9336ef9971b1","nav-b6079f993ed2","nav-8a13a0d53f1b","nav-3a7b360cd001","nav-2685c645b208","nav-c9117d4ee05c","nav-6599732737b8","nav-da02af4f6414","nav-e7027bfb74ad","nav-0bc5477b0ff7"],"fromIndex":0,"toIndex":7}
+PROBE_AFTER {
+ "initialOrder": [
+  "nav-da02af4f6414",
+  "nav-9336ef9971b1",
+  "nav-b6079f993ed2",
+  "nav-8a13a0d53f1b",
+  "nav-3a7b360cd001",
+  "nav-2685c645b208",
+  "nav-c9117d4ee05c",
+  "nav-6599732737b8",
+  "nav-e7027bfb74ad",
+  "nav-0bc5477b0ff7"
+ ],
+ "reordered": [
+  "nav-9336ef9971b1",
+  "nav-b6079f993ed2",
+  "nav-8a13a0d53f1b",
+  "nav-3a7b360cd001",
+  "nav-2685c645b208",
+  "nav-c9117d4ee05c",
+  "nav-6599732737b8",
+  "nav-da02af4f6414",
+  "nav-e7027bfb74ad",
+  "nav-0bc5477b0ff7"
+ ],
+ "probeAfter": {
+  "siteOrder": {
+   "reg-chat-assistants": [
+    "nav-9336ef9971b1",
+    "nav-b6079f993ed2",
+    "nav-8a13a0d53f1b",
+    "nav-3a7b360cd001",
+    "nav-2685c645b208",
+    "nav-c9117d4ee05c",
+    "nav-6599732737b8",
+    "nav-da02af4f6414",
+    "nav-e7027bfb74ad",
+    "nav-0bc5477b0ff7"
+   ]
+  },
+  "blockOverrideKeys": [
+   "reg-chat-assistants"
+  ],
+  "inDomAnywhere": 1
+ }
+}
+  ok 1 [desktop-chromium] › e2e\zz-debug-mobile.spec.ts:84:3 › DEBUG mobile drag probe › debug 1.1-mobile probe (19.6s)
+
+  1 passed (1.1m)

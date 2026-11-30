@@ -1,0 +1,247 @@
+#!/usr/bin/env node
+/**
+ * 伪守卫静态门禁（W147：把 W135 的三条判据做成 CI 检查）。
+ *
+ * 背景：本仓有 509 个测试文件同时含 readFileSync + toContain。这类「读源码文本」
+ * 断言里有一批是结构性恒绿/恒红的伪守卫——全量测试跑绿也不代表它们能拦住回归。
+ * 人工逐个变异不现实，先用静态判据把高危集圈出来，作为棘轮门禁（只许减不许增）。
+ *
+ * 三条判据（正则/逻辑原文见 CRITERIA 注释）：
+ *   C1 indexOf 相对顺序：断言两个字面量在文本里的先后。对源码文本做这种断言是
+ *      伪守卫——CSS 层叠只认样式表内规则顺序，与 class 属性里的字面量先后无关；
+ *      正确等价重写会误红，删掉真规则也能靠换位置假绿（W121 实证）。
+ *      其中断言对象是 renderToString 产物的，是 DOM 兄弟顺序契约，属合法，不算高危。
+ *   C2 剥注释后标识符只在注释里：expect(stripComments(x)).toContain("lit")，但 lit
+ *      在被测源码里只出现在注释中 → 恒红（或断言原文则恒绿）。掩码器必须保留字符串
+ *      与 JSX 文本，只去注释，否则会把正常文案误报（W135 实证）。
+ *   C3 常量自证：expect(UPPER_CONST).toContain(...) 且该常量是测试内写死的字面量
+ *      （右侧无函数调用）→ 源码怎么改都不影响。
+ *
+ * 门禁语义（不为了绿而放宽）：
+ *   - C1 高危（源码文本顺序）与 C1 总数：棘轮基线，当前集合 ⊆ 基线集合；新增即红。
+ *     现有登记是技术债，只许减不许增。
+ *   - C2 / C3：恒为 0，任何新增命中即红（当前严格口径命中就是 0）。
+ *
+ * 用法：
+ *   node scripts/check-pseudo-guards.mjs            # CI 检查（默认）
+ *   node scripts/check-pseudo-guards.mjs --json     # 机器可读
+ *   node scripts/check-pseudo-guards.mjs --baseline # 重新生成棘轮基线（仅授权时手工跑）
+ */
+import { readdirSync, readFileSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const BASELINE = join(ROOT, "scripts", "fixtures", "pseudo-guard-ratchet.json");
+const AS_JSON = process.argv.includes("--json");
+const WRITE_BASELINE = process.argv.includes("--baseline");
+
+/* ---------- 收集集口径：与 vitest.config.ts include 一致 ---------- */
+function walk(dir, out = []) {
+  if (!existsSync(dir)) return out;
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    if (["node_modules", ".git", ".cache", "coverage", "dist", ".next", ".next-wire"].includes(e.name)) continue;
+    const p = join(dir, e.name);
+    if (e.isDirectory()) walk(p, out);
+    else if (/\.test\.(ts|tsx|mjs|js)$/.test(e.name)) out.push(relative(ROOT, p).replace(/\\/g, "/"));
+  }
+  return out;
+}
+export function isCollected(p) {
+  if (p === "scripts/check-pseudo-guards.test.mjs") return false; // 判据自检文件：其 indexOf 字面量是测试夹具，不是被审计断言
+  if (p.startsWith("apps/web-overlay/test/")) return false; // overlay/test 不在 include
+  if (p.startsWith("apps/web/scripts/")) return false;        // 上游遗留
+  if (p === "apps/web/test/video-live-harvest-check.test.ts") return false; // 默认排除
+  return (
+    (p.startsWith("packages/") && p.includes("/test/")) ||
+    p.startsWith("apps/api/test/") ||
+    p.startsWith("apps/web/test/") ||
+    p.startsWith("apps/web-overlay/scripts/") ||
+    p.startsWith("scripts/")
+  );
+}
+
+/* ---------- 判据 ---------- */
+// C1：indexOf(a) 与 indexOf(b) 的相对大小断言
+export const C1_RE = /\.indexOf\s*\(([^)]*)\)\s*\)\s*\.\s*to(BeLessThan|BeGreaterThan)\s*\(\s*[^)]*\.indexOf\s*\(([^)]*)\)/;
+// C2：读源码的 helper 变量（剥注释后断言）
+const C2_HELPER_RE = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:stripComments|code|maskNonCode|codeOnly|rawCode)\s*\(/g;
+const C2_ASSERT_RE = /expect\s*\(\s*([A-Za-z_$][\w$]*)\s*\)\s*\.\s*toContain\s*\(\s*['"`]([^'"`]{2,80})['"`]/g;
+// C3：常量自证
+const C3_ASSERT_RE = /expect\s*\(\s*([A-Z][A-Z0-9_]{2,})\s*\)\s*\.\s*toContain/g;
+
+/** 只去注释、保留字符串与 JSX 文本的掩码器（导出供测试用） */
+export function stripCommentsOnly(s) {
+  let out = "";
+  let i = 0;
+  let st = "code";
+  while (i < s.length) {
+    const c = s[i], n = s[i + 1];
+    if (st === "code") {
+      if (c === "/" && n === "*") { out += "  "; i += 2; st = "block"; continue; }
+      if (c === "/" && n === "/") { out += "  "; i += 2; st = "line"; continue; }
+      if (c === "'" || c === '"' || c === "`") { out += c; i++; st = c; continue; }
+      out += c; i++; continue;
+    }
+    if (st === "line") { if (c === "\n") { out += "\n"; st = "code"; } else out += " "; i++; continue; }
+    if (st === "block") { if (c === "*" && n === "/") { out += "  "; i += 2; st = "code"; continue; } out += c === "\n" ? "\n" : " "; i++; continue; }
+    out += c;
+    if (c === "\\") { out += n ?? ""; i += 2; continue; }
+    if (c === st) st = "code";
+    i++;
+  }
+  return out;
+}
+
+/** 解析测试里 read 的源码文件（用于 C2） */
+function resolveSources(testFile, src) {
+  const testDir = dirname(join(ROOT, testFile));
+  const rels = [...src.matchAll(/['"`]([^'"`]*\.(?:tsx|ts|mjs|css))['"`]/g)]
+    .map((x) => x[1]).filter((r) => !/\.test\./.test(r));
+  const out = [];
+  for (const rel of rels) {
+    const cands = [join(testDir, rel), join(ROOT, "apps", "web-overlay", rel), join(ROOT, "apps", "web", rel), join(ROOT, rel)];
+    const hit = cands.find((p) => existsSync(p));
+    if (hit && !out.some((o) => o.p === hit)) out.push({ p: hit, rel });
+  }
+  return out;
+}
+
+/** 判定某条 C1 断言的断言对象性质：sourceText（高危）/ renderedHtml（合法）/ ambiguous */
+export function classifyC1(lineText, fileSrc, lineIdx) {
+  const varName = lineText.match(/([A-Za-z_$][\w$]*)\.indexOf/)?.[1] ?? "";
+  const def = fileSrc.match(new RegExp("(?:const|let|var)\\s+" + varName + "\\b[^=]*=\\s*([^;\\n]{0,180})"))?.[1] ?? "";
+  if (/renderToString|createElement|\.html\b|res\.body|response\.body/.test(def)) return { kind: "renderedHtml", def };
+  if (/readFileSync|overlayFile|overlaySource|\bread\s*\(|\bsrc\s*\(|code\s*\(|\.tsx['"]|\.ts['"]/.test(def)) return { kind: "sourceText", def };
+  const lines = fileSrc.split(/\r?\n/);
+  const before = lines.slice(Math.max(0, lineIdx - 40), lineIdx).join("\n");
+  if (/readFileSync|overlayFile|overlaySource/.test(before)) return { kind: "sourceText", def };
+  return { kind: "ambiguous", def };
+}
+
+/** 稳定键：文件 + 两个被比较的字面量（去掉引号，避免格式变化导致假增） */
+function keyOf(file, a, b) {
+  const norm = (s) => s.trim().replace(/^['"`]|['"`]$/g, "");
+  return `${file}::${norm(a)}::${norm(b)}`;
+}
+
+export function scan() {
+  const files = walk(ROOT).filter(isCollected).filter((f) => {
+    try {
+      const s = readFileSync(join(ROOT, f), "utf8");
+      return /readFileSync\s*\(/.test(s) && /\.toContain\s*\(/.test(s);
+    } catch { return false; }
+  });
+
+  const c1 = [];
+  const c2 = [];
+  const c3 = [];
+  for (const f of files) {
+    const src = readFileSync(join(ROOT, f), "utf8");
+    const lines = src.split(/\r?\n/);
+    lines.forEach((l, i) => {
+      const m = l.match(C1_RE);
+      if (!m) return;
+      const cls = classifyC1(l.trim(), src, i);
+      c1.push({ file: f, line: i + 1, key: keyOf(f, m[1], m[3]), kind: cls.kind, text: l.trim().slice(0, 160) });
+    });
+
+    const helpers = new Set([...src.matchAll(C2_HELPER_RE)].map((m) => m[1]));
+    if (helpers.size) {
+      const sources = resolveSources(f, src).map((s) => {
+        const full = readFileSync(s.p, "utf8");
+        return { rel: s.rel, full, stripped: stripCommentsOnly(full) };
+      });
+      for (const m of src.matchAll(C2_ASSERT_RE)) {
+        if (!helpers.has(m[1])) continue;
+        const lit = m[2];
+        if (sources.some((s) => s.full.includes(lit)) && !sources.some((s) => s.stripped.includes(lit))) {
+          const line = src.slice(0, m.index).split("\n").length;
+          c2.push({ file: f, line, lit });
+        }
+      }
+    }
+
+    lines.forEach((l, i) => {
+      const m = l.match(C3_ASSERT_RE);
+      if (!m) return;
+      const d = src.match(new RegExp("(?:const|let|var)\\s+" + m[1] + "\\b\\s*(?::[^=]+)?=\\s*([^;\\n]+)"));
+      if (!d) return;
+      const rhs = d[1].trim();
+      if (/\w\s*\(/.test(rhs)) return; // 由 helper 派生，非写死常量
+      if (/^['"`]|^\[|^\{/.test(rhs)) c3.push({ file: f, line: i + 1, text: l.trim().slice(0, 150) });
+    });
+  }
+
+  return {
+    targetFiles: files.length,
+    c1: { total: c1.length, high: c1.filter((x) => x.kind === "sourceText"), html: c1.filter((x) => x.kind === "renderedHtml"), ambiguous: c1.filter((x) => x.kind === "ambiguous") },
+    c2,
+    c3,
+  };
+}
+
+function main() {
+  const r = scan();
+  if (WRITE_BASELINE) {
+    const baseline = {
+      note: "伪守卫棘轮基线（只许减不许增）。c1HighKeys 为源码文本 indexOf 相对顺序的技术债登记；c2/c3 恒为 0。",
+      targetFiles: r.targetFiles,
+      c1Total: r.c1.total,
+      c1ReSource: C1_RE.source,
+      c1HighKeys: r.c1.high.map((x) => x.key).sort(),
+    };
+    mkdirSync(dirname(BASELINE), { recursive: true });
+    writeFileSync(BASELINE, JSON.stringify(baseline, null, 2) + "\n", "utf8");
+    console.log(`[pseudo-guard] 基线已写入 ${relative(ROOT, BASELINE)}：c1Total=${baseline.c1Total} c1HighKeys=${baseline.c1HighKeys.length}`);
+    process.exit(0);
+  }
+
+  const problems = [];
+  let baseline = null;
+  if (existsSync(BASELINE)) {
+    try { baseline = JSON.parse(readFileSync(BASELINE, "utf8")); }
+    catch { problems.push("棘轮基线 JSON 解析失败"); }
+  } else {
+    problems.push("缺少棘轮基线 scripts/fixtures/pseudo-guard-ratchet.json（跑 --baseline 生成）");
+  }
+
+  if (baseline) {
+    // 判据本身不许被悄悄放宽：正则字面量变化即红（防止把 C1_RE 改坏让命中归零骗绿）
+    if (baseline.c1ReSource && baseline.c1ReSource !== C1_RE.source) {
+      problems.push("C1 判据正则被改动（基线 " + JSON.stringify(baseline.c1ReSource) + " / 当前 " + JSON.stringify(C1_RE.source) + "），禁止放宽判据");
+    }
+    const curHigh = new Set(r.c1.high.map((x) => x.key));
+    const baseHigh = new Set(baseline.c1HighKeys ?? []);
+    const added = [...curHigh].filter((k) => !baseHigh.has(k));
+    const removed = [...baseHigh].filter((k) => !curHigh.has(k));
+    if (added.length) problems.push(`新增 C1 高危断言 ${added.length} 条（棘轮只许减不许增）：\n    ${added.join("\n    ")}`);
+    if (r.c1.total > (baseline.c1Total ?? Infinity)) problems.push(`C1 候选总数 ${r.c1.total} 超过基线 ${baseline.c1Total}`);
+    if (r.c2.length > 0) problems.push(`C2 剥注释后标识符只在注释：新增 ${r.c2.length} 条`);
+    if (r.c3.length > 0) problems.push(`C3 常量自证：新增 ${r.c3.length} 条`);
+    if (removed.length && !AS_JSON) console.log(`[pseudo-guard] 已消除 ${removed.length} 条历史高危（基线可在下次 --baseline 收紧）`);
+  }
+
+  const summary = {
+    ok: problems.length === 0,
+    targetFiles: r.targetFiles,
+    c1Total: r.c1.total,
+    c1High: r.c1.high.length,
+    c1RenderedHtml: r.c1.html.length,
+    c1Ambiguous: r.c1.ambiguous.length,
+    c2: r.c2.length,
+    c3: r.c3.length,
+    problems,
+  };
+  if (AS_JSON) {
+    console.log(JSON.stringify({ ...summary, high: r.c1.high.map((x) => `${x.file}:${x.line}`) }, null, 2));
+  } else {
+    console.log(`[pseudo-guard] 扫描 ${r.targetFiles} 个文件：C1 候选 ${r.c1.total}（高危 ${r.c1.high.length} / DOM顺序 ${r.c1.html.length} / 待判 ${r.c1.ambiguous.length}），C2 ${r.c2.length}，C3 ${r.c3.length}`);
+    for (const p of problems) console.error("[pseudo-guard] FAIL: " + p);
+    console.log(problems.length === 0 ? "[pseudo-guard] OK 伪守卫棘轮未恶化" : `[pseudo-guard] FAIL ${problems.length} 项`);
+  }
+  process.exit(problems.length === 0 ? 0 : 1);
+}
+
+const invokedDirectly = process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (invokedDirectly) main();

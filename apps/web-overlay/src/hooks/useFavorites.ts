@@ -301,7 +301,7 @@ export interface FavoritesApi {
    * （配额满时原数据其实没留住，那句承诺会让用户以为还能找回）。
    */
   resetLocal: () => { backedUp: boolean }
-  exportJson: (resolvedItems?: readonly LocalFavorite[]) => string
+  exportJson: (resolvedItems?: readonly LocalFavorite[], staleSnapshot?: boolean) => string
   /**
    * `imported` 是本次实际新增数（第 2 批第 11 项诚实性修复：旧语义把
    * “通过校验的条数”都算成新增，已存在 100 条再导同一文件也会报
@@ -1373,7 +1373,7 @@ export function useFavorites(): FavoritesApi {
    * 导出 v1 不带分流字段（已定）：triageStatus / triageAt 是本机流转状态，
    * 导出文件是旧存量——导入时一律进 permanent，带出去没有意义。
    */
-  const exportJson = useCallback((resolvedItems?: readonly LocalFavorite[]) => {
+  const exportJson = useCallback((resolvedItems?: readonly LocalFavorite[], staleSnapshot = false) => {
     // 调用方可传回填后的副本（如导出前 resolveFavorites 的结果）；缺省仍用内存快照。
     // 只读不写盘：回填副本只进序列化，不回写 sharedFavorites。
     const items = (resolvedItems ?? sharedFavorites).map((f) => {
@@ -1382,7 +1382,12 @@ export function useFavorites(): FavoritesApi {
       delete copy.triageAt
       return copy
     })
-    return JSON.stringify({ version: 1, items }, null, 2)
+    // staleSnapshot 只在导航索引未就绪（原始快照）时出现：新鲜导出与改动前字节一致。
+    return JSON.stringify(
+      staleSnapshot ? { version: 1, staleSnapshot: true, items } : { version: 1, items },
+      null,
+      2,
+    )
   }, [])
 
   const importJson = useCallback((json: string) => {

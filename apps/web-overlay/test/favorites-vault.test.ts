@@ -282,7 +282,7 @@ describe('导出前 live 回填（resolveFavorites → favoritesToVaultItems）'
 describe('源码守卫：7 处导出都先回填再序列化', () => {
   it('收藏页导出调用点全部走 resolvedForExport，绝不直接序列化原始快照', () => {
     const src = overlaySource('src/app/favorites/page.tsx')
-    expect(src).toContain('favorites.exportJson(resolvedForExport(favorites.items))')
+    expect(src).toContain('favorites.exportJson(resolvedForExport(favorites.items), !liveIndex)')
     expect(src).toContain('exportFavoritesToHtml(resolvedForExport(favorites.items), visibleFolders)')
     expect(src).toContain('exportFavoritesToMarkdown(resolvedForExport(favorites.items), visibleFolders)')
     expect(src).toContain('exportFavoritesToMarkdown(resolvedForExport(selected), visibleFolders)')
@@ -296,7 +296,21 @@ describe('源码守卫：7 处导出都先回填再序列化', () => {
 
   it('exportJson 接受回填副本入参，缺省仍用内存快照', () => {
     const hook = overlaySource('src/hooks/useFavorites.ts')
-    expect(hook).toContain('exportJson = useCallback((resolvedItems?: readonly LocalFavorite[])')
+    expect(hook).toContain('exportJson = useCallback((resolvedItems?: readonly LocalFavorite[], staleSnapshot')
     expect(hook).toContain('(resolvedItems ?? sharedFavorites).map((f) => {')
+  })
+
+  it('F3：JSON 导出传 stale 标记并写提示', () => {
+    const src = overlaySource('src/app/favorites/page.tsx')
+    expect(src).toContain('favorites.exportJson(resolvedForExport(favorites.items), !liveIndex)')
+    expect(src).toContain('setSyncNote(`已成功导出 ${favorites.items.length} 个收藏为 JSON${exportStaleNote}`)')
+    expect(src).toContain("setSyncStatus('success')")
+  })
+
+  it('F3：网址包文案与 payload 双标注 stale', () => {
+    const src = overlaySource('src/app/favorites/page.tsx')
+    expect(src).toContain('`包含 ${favorites.items.length} 个优质网站的精选收藏包，由山羊胡用户本地一键导出。${exportStaleNote}`')
+    expect(src).toContain('...(liveIndex ? {} : { staleSnapshot: true })')
+    expect(src).toContain('resolvedForExport(favorites.items).map((item) => ({')
   })
 })

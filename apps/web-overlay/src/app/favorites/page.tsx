@@ -879,13 +879,15 @@ export default function FavoritesPage() {
   }, [favorites])
 
   const handleExportPlain = () => {
-    const blob = new Blob([favorites.exportJson(resolvedForExport(favorites.items))], { type: 'application/json' })
+    const blob = new Blob([favorites.exportJson(resolvedForExport(favorites.items), !liveIndex)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
     a.download = 'navhub-favorites.json'
     a.click()
     URL.revokeObjectURL(url)
+    setSyncNote(`已成功导出 ${favorites.items.length} 个收藏为 JSON${exportStaleNote}`)
+    setSyncStatus('success')
   }
 
   // 一键将收藏导出为标准网址包插件清单向导 (site-pack)
@@ -3020,9 +3022,10 @@ export default function FavoritesPage() {
           onOpenChange={setShowPluginExport}
           kind="site-pack"
           defaultName="我的精选收藏包"
-          defaultDescription={`包含 ${favorites.items.length} 个优质网站的精选收藏包，由山羊胡用户本地一键导出。`}
+          defaultDescription={`包含 ${favorites.items.length} 个优质网站的精选收藏包，由山羊胡用户本地一键导出。${exportStaleNote}`}
           defaultTags={['收藏', '网址包', '精选']}
           payload={{
+            ...(liveIndex ? {} : { staleSnapshot: true }),
             categories: [
               { title: '精选收藏', description: '用户个人精选网址收藏合集' },
             ],

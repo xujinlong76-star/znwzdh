@@ -16,7 +16,7 @@
       "totalEpisodes": 82,
       "externalUrl": "https://www.soduanju.com/duanju/qingyouduzhong.html",
       "chart": {
-        "rank": 24,
+        "rank": 33,
         "metricType": "heat",
         "metricValue": 47980000,
         "favorites": 96,
@@ -37,7 +37,7 @@
       "totalEpisodes": 75,
       "externalUrl": "https://www.soduanju.com/duanju/renxiahunhunlaodiewoyiluqingyun.html",
       "chart": {
-        "rank": 25,
+        "rank": 34,
         "metricType": "heat",
         "metricValue": 47150000,
         "favorites": 92,
@@ -58,7 +58,7 @@
       "totalEpisodes": 108,
       "externalUrl": "https://www.soduanju.com/duanju/wodepopowozhaozhe.html",
       "chart": {
-        "rank": 26,
+        "rank": 35,
         "metricType": "heat",
         "metricValue": 46130000,
         "favorites": 123,
@@ -79,7 +79,7 @@
       "totalEpisodes": 64,
       "externalUrl": "https://www.soduanju.com/duanju/maidiaoyanglaofangnatianwochonghuoxinsheng.html",
       "chart": {
-        "rank": 27,
+        "rank": 36,
         "metricType": "heat",
         "metricValue": 46070000,
         "favorites": 71,
@@ -100,7 +100,7 @@
       "totalEpisodes": 66,
       "externalUrl": "https://www.soduanju.com/duanju/mupingziguihoubeihuangjiachongshangtiandierji.html",
       "chart": {
-        "rank": 28,
+        "rank": 37,
         "metricType": "heat",
         "metricValue": 45820000,
         "favorites": 229,
@@ -121,7 +121,7 @@
       "totalEpisodes": 86,
       "externalUrl": "https://www.soduanju.com/duanju/wangmazaigujiadangbaomuhouquanjiazhihuigaoxiaole.html",
       "chart": {
-        "rank": 29,
+        "rank": 38,
         "metricType": "heat",
         "metricValue": 45780000,
         "favorites": 367,
@@ -142,7 +142,7 @@
       "totalEpisodes": 66,
       "externalUrl": "https://www.soduanju.com/duanju/guifeiduowoshuyinzhonghuoyishiwoburenle.html",
       "chart": {
-        "rank": 30,
+        "rank": 39,
         "metricType": "heat",
         "metricValue": 45750000,
         "favorites": 32,
@@ -163,11 +163,77 @@
       "totalEpisodes": 72,
       "externalUrl": "https://www.soduanju.com/duanju/qianjinguilaitabazhuanzhibufu.html",
       "chart": {
-        "rank": 31,
+        "rank": 40,
         "metricType": "heat",
         "metricValue": 45670000,
         "favorites": 104,
         "likes": 233
+      }
+    },
+    {
+      "id": "dr_dfa7fac4ae",
+      "title": "曼陀罗",
+      "normalizedBaseTitle": "曼陀罗",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 85,
+      "externalUrl": "https://www.soduanju.com/duanju/mantuoluo.html",
+      "chart": {
+        "rank": 19,
+        "metricType": "heat",
+        "metricValue": 106380000,
+        "isPeakMetric": true,
+        "favorites": 762,
+        "likes": 1363
+      }
+    },
+    {
+      "id": "dr_4ebdec3080",
+      "title": "幸得相遇离婚时",
+      "normalizedBaseTitle": "幸得相遇离婚时",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 81,
+      "externalUrl": "https://www.soduanju.com/duanju/xingdexiangyulihunshi.html",
+      "chart": {
+        "rank": 31,
+        "metricType": "heat",
+        "metricValue": 92980000,
+        "isPeakMetric": true,
+        "favorites": 701,
+        "likes": 1171
+      }
+    },
+    {
+      "id": "dr_257f983899",
+      "title": "婚后恋爱法则",
+      "normalizedBaseTitle": "婚后恋爱法则",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 82,
+      "externalUrl": "https://www.soduanju.com/duanju/hunhoulianaifaze.html",
+      "chart": {
+        "rank": 32,
+        "metricType": "heat",
+        "metricValue": 80200000,
+        "isPeakMetric": true,
+        "favorites": 383,
+        "likes": 680
       }
     },
     {
@@ -391,27 +457,6 @@
       }
     },
     {
-      "id": "dr_257f983899",
-      "title": "婚后恋爱法则",
-      "normalizedBaseTitle": "婚后恋爱法则",
-      "season": 1,
-      "format": "live_action",
-      "platforms": [],
-      "monetization": "unknown",
-      "genres": [
-        "爱情"
-      ],
-      "totalEpisodes": 82,
-      "externalUrl": "https://www.soduanju.com/duanju/hunhoulianaifaze.html",
-      "chart": {
-        "rank": 23,
-        "metricType": "heat",
-        "metricValue": 80200000,
-        "favorites": 383,
-        "likes": 680
-      }
-    },
-    {
       "id": "dr_9df455e234",
       "title": "举报我堆杂物，我反手搬走电梯",
       "normalizedBaseTitle": "举报我堆杂物，我反手搬走电梯",
@@ -449,27 +494,6 @@
         "metricType": "search_index",
         "metricValue": 836000,
         "likes": 174
-      }
-    },
-    {
-      "id": "dr_dfa7fac4ae",
-      "title": "曼陀罗",
-      "normalizedBaseTitle": "曼陀罗",
-      "season": 1,
-      "format": "live_action",
-      "platforms": [],
-      "monetization": "unknown",
-      "genres": [
-        "爱情"
-      ],
-      "totalEpisodes": 85,
-      "externalUrl": "https://www.soduanju.com/duanju/mantuoluo.html",
-      "chart": {
-        "rank": 15,
-        "metricType": "heat",
-        "metricValue": 106380000,
-        "favorites": 762,
-        "likes": 1363
       }
     },
     {
@@ -593,27 +617,6 @@
       }
     },
     {
-      "id": "dr_4ebdec3080",
-      "title": "幸得相遇离婚时",
-      "normalizedBaseTitle": "幸得相遇离婚时",
-      "season": 1,
-      "format": "live_action",
-      "platforms": [],
-      "monetization": "unknown",
-      "genres": [
-        "爱情"
-      ],
-      "totalEpisodes": 81,
-      "externalUrl": "https://www.soduanju.com/duanju/xingdexiangyulihunshi.html",
-      "chart": {
-        "rank": 19,
-        "metricType": "heat",
-        "metricValue": 92980000,
-        "favorites": 701,
-        "likes": 1171
-      }
-    },
-    {
       "id": "dr_08038d4234",
       "title": "从此星河不相逢",
       "normalizedBaseTitle": "从此星河不相逢",
@@ -654,213 +657,6 @@
       }
     },
     {
-      "id": "dr_a3521609f9",
-      "title": "好一个乖乖女",
-      "normalizedBaseTitle": "好一个乖乖女",
-      "season": 1,
-      "format": "live_action",
-      "platforms": [],
-      "monetization": "unknown",
-      "genres": [
-        "爱情"
-      ],
-      "totalEpisodes": 88,
-      "externalUrl": "https://www.soduanju.com/duanju/haoyigeguaiguainv.html",
-      "chart": {
-        "rank": 4,
-        "metricType": "heat",
-        "metricValue": 138660000,
-        "favorites": 1897,
-        "likes": 3721
-      }
-    },
-    {
-      "id": "dr_df08b52fca",
-      "title": "盛夏芬德拉",
-      "normalizedBaseTitle": "盛夏芬德拉",
-      "season": 1,
-      "format": "live_action",
-      "platforms": [],
-      "monetization": "unknown",
-      "genres": [
-        "爱情"
-      ],
-      "totalEpisodes": 82,
-      "externalUrl": "https://www.soduanju.com/duanju/shengxiafendela.html",
-      "chart": {
-        "rank": 7,
-        "metricType": "heat",
-        "metricValue": 123470000,
-        "favorites": 1321,
-        "likes": 2387
-      }
-    },
-    {
-      "id": "dr_aec87832cd",
-      "title": "十八岁太奶奶驾到，重整家族荣耀",
-      "normalizedBaseTitle": "十八岁太奶奶驾到，重整家族荣耀",
-      "season": 1,
-      "format": "live_action",
-      "platforms": [],
-      "monetization": "unknown",
-      "genres": [
-        "豪门家族"
-      ],
-      "totalEpisodes": 90,
-      "externalUrl": "https://www.soduanju.com/duanju/shibasuitainainaijiadaochongzhengjiazurongyao.html",
-      "chart": {
-        "rank": 20,
-        "metricType": "heat",
-        "metricValue": 86250000,
-        "favorites": 1300,
-        "likes": 2591
-      }
-    },
-    {
-      "id": "dr_6b524a95e6",
-      "title": "请君入我怀",
-      "normalizedBaseTitle": "请君入我怀",
-      "season": 1,
-      "format": "live_action",
-      "platforms": [],
-      "monetization": "unknown",
-      "genres": [
-        "爱情"
-      ],
-      "totalEpisodes": 62,
-      "externalUrl": "https://www.soduanju.com/duanju/qingjunruwohuai.html",
-      "chart": {
-        "rank": 10,
-        "metricType": "heat",
-        "metricValue": 118520000,
-        "favorites": 1260,
-        "likes": 2240
-      }
-    },
-    {
-      "id": "dr_09e959f45a",
-      "title": "十八岁太奶奶驾到，重整家族荣耀第二部",
-      "normalizedBaseTitle": "十八岁太奶奶驾到，重整家族荣耀第二部",
-      "season": 1,
-      "format": "live_action",
-      "platforms": [],
-      "monetization": "unknown",
-      "genres": [
-        "豪门家族"
-      ],
-      "totalEpisodes": 100,
-      "externalUrl": "https://www.soduanju.com/duanju/shibasuitainainaijiadaochongzhengjiazurongyaodierbu.html",
-      "chart": {
-        "rank": 11,
-        "metricType": "heat",
-        "metricValue": 115650000,
-        "favorites": 1249,
-        "likes": 3043
-      }
-    },
-    {
-      "id": "dr_b5e8984076",
-      "title": "念念有词",
-      "normalizedBaseTitle": "念念有词",
-      "season": 1,
-      "format": "live_action",
-      "platforms": [],
-      "monetization": "unknown",
-      "genres": [
-        "爱情"
-      ],
-      "totalEpisodes": 92,
-      "externalUrl": "https://www.soduanju.com/duanju/niannianyouci.html",
-      "chart": {
-        "rank": 17,
-        "metricType": "heat",
-        "metricValue": 100310000,
-        "favorites": 1227,
-        "likes": 2589
-      }
-    },
-    {
-      "id": "dr_d3e7cddf00",
-      "title": "闪婚后，傅先生马甲藏不住了",
-      "normalizedBaseTitle": "闪婚后，傅先生马甲藏不住了",
-      "season": 1,
-      "format": "live_action",
-      "platforms": [],
-      "monetization": "unknown",
-      "genres": [
-        "爱情"
-      ],
-      "totalEpisodes": 100,
-      "externalUrl": "https://www.soduanju.com/duanju/shanhunhoufuxianshengmajiacangbuzhule.html",
-      "chart": {
-        "rank": 32,
-        "metricType": "heat",
-        "metricValue": 11070000,
-        "likes": 1015
-      }
-    },
-    {
-      "id": "dr_c1438edbcd",
-      "title": "家里家外",
-      "normalizedBaseTitle": "家里家外",
-      "season": 1,
-      "format": "live_action",
-      "platforms": [],
-      "monetization": "unknown",
-      "genres": [
-        "年代"
-      ],
-      "totalEpisodes": 79,
-      "externalUrl": "https://www.soduanju.com/duanju/jialijiawai.html",
-      "chart": {
-        "rank": 3,
-        "metricType": "heat",
-        "metricValue": 149690000,
-        "favorites": 1097,
-        "likes": 2148
-      }
-    },
-    {
-      "id": "dr_62b0ef2769",
-      "title": "咱家剑宗团宠小师妹",
-      "normalizedBaseTitle": "咱家剑宗团宠小师妹",
-      "season": 1,
-      "format": "comic_long",
-      "platforms": [],
-      "monetization": "unknown",
-      "genres": [
-        "玄幻"
-      ],
-      "totalEpisodes": 300,
-      "externalUrl": "https://www.soduanju.com/duanju/zajiajianzongtuanchongxiaoshimei.html",
-      "chart": {
-        "rank": 33,
-        "metricType": "heat",
-        "metricValue": 10860000,
-        "likes": 2688
-      }
-    },
-    {
-      "id": "dr_9f7f99a9c1",
-      "title": "万妖图录传第一季",
-      "normalizedBaseTitle": "万妖图录传",
-      "season": 1,
-      "format": "live_action",
-      "platforms": [],
-      "monetization": "unknown",
-      "genres": [
-        "古风"
-      ],
-      "totalEpisodes": 81,
-      "externalUrl": "https://www.soduanju.com/duanju/wanyaotuluchuandiyiji.html",
-      "chart": {
-        "rank": 34,
-        "metricType": "heat",
-        "metricValue": 10560000,
-        "likes": 945
-      }
-    },
-    {
       "id": "dr_944f3cbbb6",
       "title": "十八岁太奶奶驾到，重整家族荣耀第三部",
       "normalizedBaseTitle": "十八岁太奶奶驾到，重整家族荣耀第三部",
@@ -877,92 +673,9 @@
         "rank": 1,
         "metricType": "heat",
         "metricValue": 201640000,
+        "isPeakMetric": true,
         "favorites": 1053,
         "likes": 2814
-      }
-    },
-    {
-      "id": "dr_9483dc156a",
-      "title": "穿书富家妯娌，我和闺蜜齐上阵",
-      "normalizedBaseTitle": "穿书富家妯娌，我和闺蜜齐上阵",
-      "season": 1,
-      "format": "live_action",
-      "platforms": [],
-      "monetization": "unknown",
-      "genres": [
-        "爱情"
-      ],
-      "totalEpisodes": 100,
-      "externalUrl": "https://www.soduanju.com/duanju/chuanshufujiazhouliwoheguimiqishangzhen.html",
-      "chart": {
-        "rank": 22,
-        "metricType": "heat",
-        "metricValue": 80240000,
-        "favorites": 1049,
-        "likes": 2421
-      }
-    },
-    {
-      "id": "dr_88f6260457",
-      "title": "夫人她专治不服",
-      "normalizedBaseTitle": "夫人她专治不服",
-      "season": 1,
-      "format": "live_action",
-      "platforms": [],
-      "monetization": "unknown",
-      "genres": [
-        "爱情"
-      ],
-      "totalEpisodes": 69,
-      "externalUrl": "https://www.soduanju.com/duanju/furentazhuanzhibufu.html",
-      "chart": {
-        "rank": 13,
-        "metricType": "heat",
-        "metricValue": 109850000,
-        "favorites": 993,
-        "likes": 1881
-      }
-    },
-    {
-      "id": "dr_d4a366291e",
-      "title": "糟糕，和闺蜜一起穿书后把反派玩儿坏了",
-      "normalizedBaseTitle": "糟糕，和闺蜜一起穿书后把反派玩儿坏了",
-      "season": 1,
-      "format": "live_action",
-      "platforms": [],
-      "monetization": "unknown",
-      "genres": [
-        "爱情"
-      ],
-      "totalEpisodes": 75,
-      "externalUrl": "https://www.soduanju.com/duanju/zaogaoheguimiyiqichuanshuhoubafanpaiwanerhuaile.html",
-      "chart": {
-        "rank": 6,
-        "metricType": "heat",
-        "metricValue": 124280000,
-        "favorites": 990,
-        "likes": 2050
-      }
-    },
-    {
-      "id": "dr_52a8879639",
-      "title": "少夫人来自东北",
-      "normalizedBaseTitle": "少夫人来自东北",
-      "season": 1,
-      "format": "live_action",
-      "platforms": [],
-      "monetization": "unknown",
-      "genres": [
-        "爱情"
-      ],
-      "totalEpisodes": 80,
-      "externalUrl": "https://www.soduanju.com/duanju/shaofurenlaizidongbei.html",
-      "chart": {
-        "rank": 9,
-        "metricType": "heat",
-        "metricValue": 118840000,
-        "favorites": 950,
-        "likes": 1888
       }
     },
     {
@@ -982,76 +695,37 @@
         "rank": 2,
         "metricType": "heat",
         "metricValue": 176020000,
+        "isPeakMetric": true,
         "favorites": 918,
         "likes": 2490
       }
     },
     {
-      "id": "dr_56b3e76e47",
-      "title": "咱家剑宗团宠小师妹第二季",
-      "normalizedBaseTitle": "咱家剑宗团宠小师妹",
-      "season": 2,
-      "format": "comic_long",
-      "platforms": [],
-      "monetization": "unknown",
-      "genres": [
-        "玄幻"
-      ],
-      "totalEpisodes": 666,
-      "externalUrl": "https://www.soduanju.com/duanju/zajiajianzongtuanchongxiaoshimeidierji.html",
-      "chart": {
-        "rank": 35,
-        "metricType": "heat",
-        "metricValue": 8640000,
-        "likes": 4147
-      }
-    },
-    {
-      "id": "dr_7167d29fec",
-      "title": "昼以继夜",
-      "normalizedBaseTitle": "昼以继夜",
+      "id": "dr_c1438edbcd",
+      "title": "家里家外",
+      "normalizedBaseTitle": "家里家外",
       "season": 1,
       "format": "live_action",
       "platforms": [],
       "monetization": "unknown",
       "genres": [
-        "成长"
+        "年代"
       ],
-      "totalEpisodes": 100,
-      "externalUrl": "https://www.soduanju.com/duanju/zhouyijiye.html",
+      "totalEpisodes": 79,
+      "externalUrl": "https://www.soduanju.com/duanju/jialijiawai.html",
       "chart": {
-        "rank": 16,
+        "rank": 3,
         "metricType": "heat",
-        "metricValue": 105090000,
-        "favorites": 855,
-        "likes": 1824
+        "metricValue": 149690000,
+        "isPeakMetric": true,
+        "favorites": 1097,
+        "likes": 2148
       }
     },
     {
-      "id": "dr_564fccbc3c",
-      "title": "一品布衣",
-      "normalizedBaseTitle": "一品布衣",
-      "season": 1,
-      "format": "live_action",
-      "platforms": [],
-      "monetization": "unknown",
-      "genres": [
-        "古风"
-      ],
-      "totalEpisodes": 105,
-      "externalUrl": "https://www.soduanju.com/duanju/yipinbuyi.html",
-      "chart": {
-        "rank": 21,
-        "metricType": "heat",
-        "metricValue": 85140000,
-        "favorites": 850,
-        "likes": 1688
-      }
-    },
-    {
-      "id": "dr_fbb1217e96",
-      "title": "完蛋我养的小白脸是大佬",
-      "normalizedBaseTitle": "完蛋我养的小白脸是大佬",
+      "id": "dr_a3521609f9",
+      "title": "好一个乖乖女",
+      "normalizedBaseTitle": "好一个乖乖女",
       "season": 1,
       "format": "live_action",
       "platforms": [],
@@ -1059,13 +733,37 @@
       "genres": [
         "爱情"
       ],
-      "totalEpisodes": 75,
-      "externalUrl": "https://www.soduanju.com/duanju/wandanwoyangdexiaobailianshidalao.html",
+      "totalEpisodes": 88,
+      "externalUrl": "https://www.soduanju.com/duanju/haoyigeguaiguainv.html",
       "chart": {
-        "rank": 36,
+        "rank": 4,
         "metricType": "heat",
-        "metricValue": 8270000,
-        "likes": 1023
+        "metricValue": 138660000,
+        "isPeakMetric": true,
+        "favorites": 1897,
+        "likes": 3721
+      }
+    },
+    {
+      "id": "dr_bb4e86dab5",
+      "title": "云渺1：我修仙多年强亿点怎么了",
+      "normalizedBaseTitle": "云渺1我修仙多年强亿点怎么了",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "玄幻"
+      ],
+      "totalEpisodes": 77,
+      "externalUrl": "https://www.soduanju.com/duanju/yunmiao1woxiuxianduonianqiangyidianzenmele.html",
+      "chart": {
+        "rank": 5,
+        "metricType": "heat",
+        "metricValue": 128440000,
+        "isPeakMetric": true,
+        "favorites": 706,
+        "likes": 943
       }
     },
     {
@@ -1082,37 +780,18 @@
       "totalEpisodes": 77,
       "externalUrl": "https://www.soduanju.com/duanju/furentazhuanzhibufu3zhijiangmenzhuoxu.html",
       "chart": {
-        "rank": 5,
+        "rank": 6,
         "metricType": "heat",
         "metricValue": 125670000,
+        "isPeakMetric": true,
         "favorites": 810,
         "likes": 1617
       }
     },
     {
-      "id": "dr_e9cc5b0741",
-      "title": "糯糯下山，师兄们都慌了",
-      "normalizedBaseTitle": "糯糯下山，师兄们都慌了",
-      "season": 1,
-      "format": "live_action",
-      "platforms": [],
-      "monetization": "unknown",
-      "genres": [
-        "玄幻"
-      ],
-      "totalEpisodes": 63,
-      "externalUrl": "https://www.soduanju.com/duanju/nuonuoxiashanshixiongmendouhuangle.html",
-      "chart": {
-        "rank": 37,
-        "metricType": "heat",
-        "metricValue": 8040000,
-        "likes": 913
-      }
-    },
-    {
-      "id": "dr_c36a14de75",
-      "title": "深情诱引",
-      "normalizedBaseTitle": "深情诱引",
+      "id": "dr_d4a366291e",
+      "title": "糟糕，和闺蜜一起穿书后把反派玩儿坏了",
+      "normalizedBaseTitle": "糟糕，和闺蜜一起穿书后把反派玩儿坏了",
       "season": 1,
       "format": "live_action",
       "platforms": [],
@@ -1120,41 +799,21 @@
       "genres": [
         "爱情"
       ],
-      "totalEpisodes": 99,
-      "externalUrl": "https://www.soduanju.com/duanju/shenqingyouyin.html",
+      "totalEpisodes": 75,
+      "externalUrl": "https://www.soduanju.com/duanju/zaogaoheguimiyiqichuanshuhoubafanpaiwanerhuaile.html",
       "chart": {
-        "rank": 38,
+        "rank": 7,
         "metricType": "heat",
-        "metricValue": 8030000,
-        "likes": 1250
+        "metricValue": 124280000,
+        "isPeakMetric": true,
+        "favorites": 990,
+        "likes": 2050
       }
     },
     {
-      "id": "dr_ca3f9fb918",
-      "title": "和离后我带女儿横扫魔域",
-      "normalizedBaseTitle": "和离后我带女儿横扫魔域",
-      "season": 1,
-      "format": "comic_long",
-      "platforms": [
-        "红果"
-      ],
-      "monetization": "unknown",
-      "genres": [
-        "玄幻"
-      ],
-      "totalEpisodes": 1000,
-      "externalUrl": "https://www.soduanju.com/duanju/helihouwodainverhengsaomoyu.html",
-      "chart": {
-        "rank": 39,
-        "metricType": "heat",
-        "metricValue": 8020000,
-        "likes": 3082
-      }
-    },
-    {
-      "id": "dr_906e07fba4",
-      "title": "错嫁有喜",
-      "normalizedBaseTitle": "错嫁有喜",
+      "id": "dr_df08b52fca",
+      "title": "盛夏芬德拉",
+      "normalizedBaseTitle": "盛夏芬德拉",
       "season": 1,
       "format": "live_action",
       "platforms": [],
@@ -1162,34 +821,15 @@
       "genres": [
         "爱情"
       ],
-      "totalEpisodes": 85,
-      "externalUrl": "https://www.soduanju.com/duanju/cuojiayouxi.html",
+      "totalEpisodes": 82,
+      "externalUrl": "https://www.soduanju.com/duanju/shengxiafendela.html",
       "chart": {
-        "rank": 14,
+        "rank": 8,
         "metricType": "heat",
-        "metricValue": 108030000,
-        "favorites": 795,
-        "likes": 1672
-      }
-    },
-    {
-      "id": "dr_3b1988d4e0",
-      "title": "聚宝仙盆之杂灵根才是真BOSS",
-      "normalizedBaseTitle": "聚宝仙盆之杂灵根才是真BOSS",
-      "season": 1,
-      "format": "live_action",
-      "platforms": [],
-      "monetization": "unknown",
-      "genres": [
-        "玄幻"
-      ],
-      "totalEpisodes": 99,
-      "externalUrl": "https://www.soduanju.com/duanju/jubaoxianpenzhizalinggencaishizhen.html",
-      "chart": {
-        "rank": 40,
-        "metricType": "heat",
-        "metricValue": 7930000,
-        "likes": 1077
+        "metricValue": 123470000,
+        "isPeakMetric": true,
+        "favorites": 1321,
+        "likes": 2387
       }
     },
     {
@@ -1206,11 +846,122 @@
       "totalEpisodes": 111,
       "externalUrl": "https://www.soduanju.com/duanju/jialijiawai2.html",
       "chart": {
-        "rank": 8,
+        "rank": 9,
         "metricType": "heat",
         "metricValue": 119890000,
+        "isPeakMetric": true,
         "favorites": 792,
         "likes": 2120
+      }
+    },
+    {
+      "id": "dr_fe3678950d",
+      "title": "穿书富家妯娌，我和闺蜜齐上阵2",
+      "normalizedBaseTitle": "穿书富家妯娌，我和闺蜜齐上阵",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 96,
+      "externalUrl": "https://www.soduanju.com/duanju/chuanshufujiazhouliwoheguimiqishangzhen2.html",
+      "chart": {
+        "rank": 10,
+        "metricType": "heat",
+        "metricValue": 118970000,
+        "isPeakMetric": true,
+        "favorites": 536,
+        "likes": 1303
+      }
+    },
+    {
+      "id": "dr_52a8879639",
+      "title": "少夫人来自东北",
+      "normalizedBaseTitle": "少夫人来自东北",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 80,
+      "externalUrl": "https://www.soduanju.com/duanju/shaofurenlaizidongbei.html",
+      "chart": {
+        "rank": 11,
+        "metricType": "heat",
+        "metricValue": 118840000,
+        "isPeakMetric": true,
+        "favorites": 950,
+        "likes": 1888
+      }
+    },
+    {
+      "id": "dr_6b524a95e6",
+      "title": "请君入我怀",
+      "normalizedBaseTitle": "请君入我怀",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 62,
+      "externalUrl": "https://www.soduanju.com/duanju/qingjunruwohuai.html",
+      "chart": {
+        "rank": 12,
+        "metricType": "heat",
+        "metricValue": 118520000,
+        "isPeakMetric": true,
+        "favorites": 1260,
+        "likes": 2240
+      }
+    },
+    {
+      "id": "dr_d87be8e6b4",
+      "title": "少夫人来自东北2",
+      "normalizedBaseTitle": "少夫人来自东北",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 97,
+      "externalUrl": "https://www.soduanju.com/duanju/shaofurenlaizidongbei2.html",
+      "chart": {
+        "rank": 13,
+        "metricType": "heat",
+        "metricValue": 118520000,
+        "isPeakMetric": true,
+        "favorites": 514,
+        "likes": 1133
+      }
+    },
+    {
+      "id": "dr_09e959f45a",
+      "title": "十八岁太奶奶驾到，重整家族荣耀第二部",
+      "normalizedBaseTitle": "十八岁太奶奶驾到，重整家族荣耀第二部",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "豪门家族"
+      ],
+      "totalEpisodes": 100,
+      "externalUrl": "https://www.soduanju.com/duanju/shibasuitainainaijiadaochongzhengjiazurongyaodierbu.html",
+      "chart": {
+        "rank": 14,
+        "metricType": "heat",
+        "metricValue": 115650000,
+        "isPeakMetric": true,
+        "favorites": 1249,
+        "likes": 3043
       }
     },
     {
@@ -1227,31 +978,276 @@
       "totalEpisodes": 82,
       "externalUrl": "https://www.soduanju.com/duanju/qianjinmou.html",
       "chart": {
-        "rank": 12,
+        "rank": 15,
         "metricType": "heat",
         "metricValue": 113340000,
+        "isPeakMetric": true,
         "favorites": 785,
         "likes": 1510
       }
     },
     {
-      "id": "dr_4533231fce",
-      "title": "归墟第一季",
-      "normalizedBaseTitle": "归墟",
+      "id": "dr_88f6260457",
+      "title": "夫人她专治不服",
+      "normalizedBaseTitle": "夫人她专治不服",
       "season": 1,
       "format": "live_action",
       "platforms": [],
       "monetization": "unknown",
       "genres": [
-        "灾难"
+        "爱情"
       ],
-      "totalEpisodes": 12,
-      "externalUrl": "https://www.soduanju.com/duanju/guixudiyiji.html",
+      "totalEpisodes": 69,
+      "externalUrl": "https://www.soduanju.com/duanju/furentazhuanzhibufu.html",
       "chart": {
-        "rank": 41,
+        "rank": 16,
         "metricType": "heat",
-        "metricValue": 7760000,
-        "likes": 399
+        "metricValue": 109850000,
+        "isPeakMetric": true,
+        "favorites": 993,
+        "likes": 1881
+      }
+    },
+    {
+      "id": "dr_906e07fba4",
+      "title": "错嫁有喜",
+      "normalizedBaseTitle": "错嫁有喜",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 85,
+      "externalUrl": "https://www.soduanju.com/duanju/cuojiayouxi.html",
+      "chart": {
+        "rank": 17,
+        "metricType": "heat",
+        "metricValue": 108030000,
+        "isPeakMetric": true,
+        "favorites": 795,
+        "likes": 1672
+      }
+    },
+    {
+      "id": "dr_3268322fcf",
+      "title": "那年冬至",
+      "normalizedBaseTitle": "那年冬至",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 81,
+      "externalUrl": "https://www.soduanju.com/duanju/naniandongzhi.html",
+      "chart": {
+        "rank": 18,
+        "metricType": "heat",
+        "metricValue": 106510000,
+        "isPeakMetric": true,
+        "favorites": 703,
+        "likes": 1401
+      }
+    },
+    {
+      "id": "dr_7167d29fec",
+      "title": "昼以继夜",
+      "normalizedBaseTitle": "昼以继夜",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "成长"
+      ],
+      "totalEpisodes": 100,
+      "externalUrl": "https://www.soduanju.com/duanju/zhouyijiye.html",
+      "chart": {
+        "rank": 20,
+        "metricType": "heat",
+        "metricValue": 105090000,
+        "isPeakMetric": true,
+        "favorites": 855,
+        "likes": 1824
+      }
+    },
+    {
+      "id": "dr_4310ab2e46",
+      "title": "夫人她专治不服2",
+      "normalizedBaseTitle": "夫人她专治不服",
+      "season": 2,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 79,
+      "externalUrl": "https://www.soduanju.com/duanju/furentazhuanzhibufu2.html",
+      "chart": {
+        "rank": 21,
+        "metricType": "heat",
+        "metricValue": 104830000,
+        "isPeakMetric": true,
+        "favorites": 512,
+        "likes": 1106
+      }
+    },
+    {
+      "id": "dr_635a59dc58",
+      "title": "红糖姜汁",
+      "normalizedBaseTitle": "红糖姜汁",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 83,
+      "externalUrl": "https://www.soduanju.com/duanju/hongtangjiangzhi.html",
+      "chart": {
+        "rank": 22,
+        "metricType": "heat",
+        "metricValue": 104570000,
+        "isPeakMetric": true,
+        "favorites": 568,
+        "likes": 1127
+      }
+    },
+    {
+      "id": "dr_b5e8984076",
+      "title": "念念有词",
+      "normalizedBaseTitle": "念念有词",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 92,
+      "externalUrl": "https://www.soduanju.com/duanju/niannianyouci.html",
+      "chart": {
+        "rank": 23,
+        "metricType": "heat",
+        "metricValue": 100310000,
+        "isPeakMetric": true,
+        "favorites": 1227,
+        "likes": 2589
+      }
+    },
+    {
+      "id": "dr_fe30fbc206",
+      "title": "姐，他真是我姐夫",
+      "normalizedBaseTitle": "姐，他真是我姐夫",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 76,
+      "externalUrl": "https://www.soduanju.com/duanju/jietazhenshiwojiefu.html",
+      "chart": {
+        "rank": 24,
+        "metricType": "heat",
+        "metricValue": 99890000,
+        "isPeakMetric": true,
+        "favorites": 630,
+        "likes": 1294
+      }
+    },
+    {
+      "id": "dr_3d6f8dab07",
+      "title": "老公请和我恋爱吧",
+      "normalizedBaseTitle": "老公请和我恋爱吧",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 86,
+      "externalUrl": "https://www.soduanju.com/duanju/laogongqinghewolianaiba.html",
+      "chart": {
+        "rank": 25,
+        "metricType": "heat",
+        "metricValue": 99430000,
+        "isPeakMetric": true,
+        "favorites": 666,
+        "likes": 1391
+      }
+    },
+    {
+      "id": "dr_2cc43448b1",
+      "title": "时光和你都很美",
+      "normalizedBaseTitle": "时光和你都很美",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 70,
+      "externalUrl": "https://www.soduanju.com/duanju/shiguanghenidouhenmei.html",
+      "chart": {
+        "rank": 26,
+        "metricType": "heat",
+        "metricValue": 99240000,
+        "isPeakMetric": true,
+        "favorites": 530,
+        "likes": 866
+      }
+    },
+    {
+      "id": "dr_d716e97902",
+      "title": "荒年全村啃树皮，我有系统满仓肉",
+      "normalizedBaseTitle": "荒年全村啃树皮，我有系统满仓肉",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "逆袭"
+      ],
+      "totalEpisodes": 76,
+      "externalUrl": "https://www.soduanju.com/duanju/huangnianquancunkenshupiwoyouxitongmancangrou.html",
+      "chart": {
+        "rank": 27,
+        "metricType": "heat",
+        "metricValue": 98930000,
+        "isPeakMetric": true,
+        "favorites": 737,
+        "likes": 1443
+      }
+    },
+    {
+      "id": "dr_c141c11e80",
+      "title": "朝阳似我",
+      "normalizedBaseTitle": "朝阳似我",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 81,
+      "externalUrl": "https://www.soduanju.com/duanju/zhaoyangshiwo.html",
+      "chart": {
+        "rank": 28,
+        "metricType": "heat",
+        "metricValue": 95900000,
+        "isPeakMetric": true,
+        "favorites": 623,
+        "likes": 1090
       }
     },
     {
@@ -1268,11 +1264,34 @@
       "totalEpisodes": 68,
       "externalUrl": "https://www.soduanju.com/duanju/yijiasankouzaitongban.html",
       "chart": {
-        "rank": 18,
+        "rank": 29,
         "metricType": "heat",
         "metricValue": 93590000,
+        "isPeakMetric": true,
         "favorites": 763,
         "likes": 1745
+      }
+    },
+    {
+      "id": "dr_0dfb384330",
+      "title": "心动还请告诉我",
+      "normalizedBaseTitle": "心动还请告诉我",
+      "season": 1,
+      "format": "live_action",
+      "platforms": [],
+      "monetization": "unknown",
+      "genres": [
+        "爱情"
+      ],
+      "totalEpisodes": 85,
+      "externalUrl": "https://www.soduanju.com/duanju/xindonghaiqinggaosuwo.html",
+      "chart": {
+        "rank": 30,
+        "metricType": "heat",
+        "metricValue": 93440000,
+        "isPeakMetric": true,
+        "favorites": 693,
+        "likes": 1330
       }
     },
     {
@@ -1290,6 +1309,22 @@
       ],
       "totalEpisodes": 102,
       "externalUrl": "https://zh.wikipedia.org/wiki/%E5%8D%81%E5%85%AB%E6%AD%B2%E5%A4%AA%E5%A5%B6%E5%A5%B6%E9%A7%95%E5%88%B0%EF%BC%8C%E9%87%8D%E6%95%B4%E5%AE%B6%E6%97%8F%E6%A6%AE%E8%80%80"
+    },
+    {
+      "id": "dr_ca3f9fb918",
+      "title": "和离后我带女儿横扫魔域",
+      "normalizedBaseTitle": "和离后我带女儿横扫魔域",
+      "season": 1,
+      "format": "comic_long",
+      "platforms": [
+        "红果"
+      ],
+      "monetization": "unknown",
+      "genres": [
+        "玄幻"
+      ],
+      "totalEpisodes": 1000,
+      "externalUrl": "https://www.soduanju.com/manju/helihouwodainverhengsaomoyu.html"
     },
     {
       "id": "dr_86e9265884",

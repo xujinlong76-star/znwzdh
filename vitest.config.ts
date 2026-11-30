@@ -68,10 +68,20 @@ export default defineConfig({
     // Dailymotion/TED/YouTube 真网，断言只有「有结果或有失败」，
     // 在默认套件里既慢又不稳定。手动触发：
     //   RUN_LIVE_HARVEST=1 pnpm vitest run apps/web/test/video-live-harvest-check.test.ts
+    // scripts/adaptDramas.test.ts 是 node:test 风格（import test from 'node:test'），
+    // vitest 不收集 node:test 的注册表：2026-11-30 实测 `pnpm vitest run
+    // scripts/adaptDramas.test.ts` 报 "No test suite found in file"，0 tests、
+    // suite FAIL；且 include 含 "scripts/**/*.test.ts"，不排除会让默认套件
+    // 每次多一个失败文件。规范跑法是 node --test scripts/adaptDramas.test.ts
+    // （Node 24 原生，14 组全绿），见该文件头注释。
     exclude:
       process.env.RUN_LIVE_HARVEST === "1"
-        ? defaultExclude
-        : [...defaultExclude, "apps/web/test/video-live-harvest-check.test.ts"],
+        ? [...defaultExclude, "scripts/adaptDramas.test.ts"]
+        : [
+            ...defaultExclude,
+            "apps/web/test/video-live-harvest-check.test.ts",
+            "scripts/adaptDramas.test.ts",
+          ],
     environment: "node",
     testTimeout: 30_000,
     hookTimeout: 60_000,

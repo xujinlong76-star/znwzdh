@@ -30,8 +30,9 @@ import {
  * 其它季在行内互链，点开清掉页内筛选、滚到对应季的卡片。
  *
  * 与 live 的差异（预期、非 bug）：统一 JSON 是每日快照、live 是实时；
- * 快照不带“最高热度”口径标注（峰值徽章暂无数据可贴）、不带评分/分享/
- * 详情页链接以外的来源字段——差异清单见 C 线回报。
+ * 快照自 2026-11-30 起带 isPeakMetric 口径标注（原始 metric 文本含
+ * “最高热度”的行，E 线补进统一 JSON），峰值行贴「历史峰值·待复核」
+ * 徽章；不带评分/分享/详情页链接以外的来源字段——差异清单见 C 线回报。
  */
 
 const TABS = [
@@ -123,6 +124,11 @@ function RankingRow({
           {(drama.genres ?? []).length > 0 && (
             <span className="shrink-0 rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
               {drama.genres[0]}
+            </span>
+          )}
+          {drama.chart?.isPeakMetric === true && (
+            <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+              历史峰值·待复核
             </span>
           )}
         </p>

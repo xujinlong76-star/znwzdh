@@ -88,6 +88,15 @@ test('2. 榜单口径拆分：热搜值剥离热播榜，且同口径按真实�
 
   // 异常报告记录了 2 条榜单口径告警（最高热度 + 热搜值）
   assert.equal(report.anomalies.chartMetricSplits.length, 2);
+
+  // 2026-11-30 E 线：统一 JSON 须携带峰值区分字段——原始 metric 文本含
+  // “最高热度”的行（好雨 8485万最高热度）chart.isPeakMetric 为 true，
+  // 普通热度行（王妈 4946万热度）与热搜行不写该字段；前端据此贴
+  // 「历史峰值·待复核」徽章，非峰值行不贴。
+  assert.equal(heatBoard[0].chart?.isPeakMetric, true);
+  assert.equal(heatBoard[1].chart?.isPeakMetric, undefined);
+  assert.equal(searchBoard[0].chart?.isPeakMetric, undefined);
+  assert.equal(dramas.filter((d) => d.chart?.isPeakMetric === true).length, 1);
 });
 
 test('3. 同源异名重复条目合并去重（别叫姐姐2 / 别叫姐姐第二季）', () => {

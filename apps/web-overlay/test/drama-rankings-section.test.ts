@@ -4,9 +4,11 @@
  * P2-4 后榜单区的数据源是 GET /api/drama/unified 的每日快照，不再拉
  * 三路 live：本文件按 R7 改写——旧固件（搜短剧 live 榜单的王妈 5001万
  * 热度 / 好雨 8485万最高热度 / 评分 / 分享）已随数据源切换失效，
- * 改为统一 JSON 形状的固件；“历史峰值·待复核”徽章随之退役——统一
- * JSON 不带 metricLabel（最高热度口径标注），快照里无数据可贴，
- * 不是前端漏贴（待 A 线把口径标注写进统一 JSON 后再恢复，见 C 线回报）。
+ * 改为统一 JSON 形状的固件；“历史峰值·待复核”徽章曾随之退役（统一
+ * JSON 不带 metricLabel，快照里无数据可贴，不是前端漏贴，见 C 线回报）。
+ * 2026-11-30 E 线：adaptDramas 已把峰值口径写进统一 JSON
+ * （chart.isPeakMetric，原始 metric 文本含“最高热度”的行才有），
+ * 徽章随之恢复——本文件改钉：有标记的行贴徽章、无标记的行不贴。
  *
  * 渲染层只测，不走真实网络：useWatchlist 用 vi.mock 注入固定数据；
  * 统一数据由调用方以 prop 传入（组件不再自己拉三路 live），fetch 不跑
@@ -135,15 +137,43 @@ describe("DramaRankingsSection（统一 JSON）", () => {
     expect(html).toContain("先按剧名预约追剧，平台待确认");
   });
 
-  it("统一 JSON 无最高热度口径标注：数字原样保留、不贴峰值徽章", () => {
+  it("无峰值标记的热播行不贴峰值徽章：数字原样保留", () => {
     watchlistState.entries = [];
     const html = render({ kind: "ready", data: unifiedData() });
     // 热搜榜首卡不在默认热播 Tab 里（切 Tab 是客户端交互，SSR 只验热播 Tab）；
-    // 热播榜数字原样保留、不编口径文案；峰值徽章无数据可贴、不得凭空出现。
+    // 热播榜数字原样保留、不编口径文案；固件里热播行均无 isPeakMetric
+    // 标记，峰值徽章不得凭空出现（2026-11-30 E 线 R7 改写：徽章已恢复，
+    // 但只贴给带标记的行，见下一条）。
     expect(html).toContain("5001万热度");
     expect(html).toContain("热搜榜");
     expect(html).not.toContain("历史峰值");
     expect(html).not.toContain("最高热度");
+  });
+
+  it("峰值行贴「历史峰值·待复核」徽章、非峰值行不贴", () => {
+    watchlistState.entries = [];
+    const data = unifiedData();
+    // 曼陀罗是 D 线核实的峰值行（reso #1，10638万最高热度）：统一 JSON
+    // 里它是 heat 口径 + isPeakMetric（原始 metric 文本含“最高热度”），
+    // 故放在默认热播 Tab 的固件里验 SSR 渲染；王妈行（普通热度）与
+    // 只拼热度剧行不带标记，对照组。
+    data.items.push(
+      drama({
+        id: "dr_eeeeeeeeee",
+        title: "曼陀罗",
+        normalizedBaseTitle: "曼陀罗",
+        genres: ["爱情"],
+        totalEpisodes: 96,
+        externalUrl: "https://www.soduanju.com/duanju/mantuoluo.html",
+        chart: { rank: 1, metricType: "heat", metricValue: 106380000, isPeakMetric: true },
+      }),
+    );
+    const html = render({ kind: "ready", data });
+    expect(html).toContain("曼陀罗");
+    expect(html).toContain("10638万热度");
+    expect(html).toContain("历史峰值·待复核");
+    // 全页只此一行是峰值：王妈（普通热度）与只拼热度剧行不贴徽章。
+    expect(html.match(/历史峰值·待复核/g)?.length).toBe(1);
   });
 
   it("续季互链：S1 卡上能看到 S2", () => {

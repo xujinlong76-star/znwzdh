@@ -3611,6 +3611,17 @@ export interface AccountLoginResponse {
   [key: string]: unknown;
 }
 
+/**
+ * POST /api/vault/import-sync
+ */
+export interface ImportVaultSyncResponse {
+  ok: true;
+  revision: number;
+  updatedAt: number;
+  envelopeVersion: number;
+  [key: string]: unknown;
+}
+
 /** 路由键 -> 响应类型（前端按端点取类型，避免自己再抄一份接口） */
 export interface RestContractRoutes {
   "DELETE /api/admin/client-errors": OkResponse;
@@ -3794,6 +3805,7 @@ export interface RestContractRoutes {
   "POST /api/tokens/{id}/rotate": ApiTokenIssueResponse;
   "POST /api/trash/{id}/restore": SitePayload;
   "POST /api/users/sync": OauthUserSyncResponse;
+  "POST /api/vault/import-sync": ImportVaultSyncResponse;
   "POST /api/vitals": undefined;
   "POST /api/warmup": WarmupResponse;
   "POST /api/workspaces": WorkspaceCreateResponse;

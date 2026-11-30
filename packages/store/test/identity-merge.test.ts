@@ -154,6 +154,11 @@ describe("身份合并：匿名数据并入登录身份", () => {
       [source, "drama::state", 18, now + 10, null, now, now + 10],
     );
     await repo.run(
+      "INSERT INTO exam_follows (id,user_id,exam_id,checked_json,created_at,updated_at,deleted_at) VALUES (?,?,?,?,?,?,?)",
+      ["exam-source-tombstone", source, "exam-2", '["node-b"]', now, now + 300, now + 300],
+    );
+
+    await repo.run(
       "INSERT INTO user_sync_state (identity,domain,last_success_at,last_failure_at,last_error_code,updated_at) VALUES (?,?,?,?,?,?)",
       [source, "favorites", now + 50, now + 20, "SOURCE_ERR", now + 50],
     );

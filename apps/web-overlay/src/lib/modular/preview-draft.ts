@@ -39,7 +39,8 @@ export function cloneWorkspaceState(state: WorkspaceState): WorkspaceState {
   return JSON.parse(JSON.stringify(state)) as WorkspaceState
 }
 
-function normalizeBase(base: WorkspaceState): WorkspaceState {
+/** 归一化工作台状态：boards 不是数组、activeBoardId 不是字符串时落到空态，不抛错 */
+export function normalizeWorkspaceState(base: WorkspaceState): WorkspaceState {
   const raw = (base ?? {}) as Partial<WorkspaceState>
   const boards = Array.isArray(raw.boards) ? raw.boards : []
   const activeBoardId = typeof raw.activeBoardId === 'string' ? raw.activeBoardId : ''
@@ -83,7 +84,7 @@ export function computePreviewDraft(
   mode: 'append' | 'replace',
   isKnownType: (type: string) => boolean,
 ): PreviewDraftResult {
-  const safeBase = normalizeBase(base)
+  const safeBase = normalizeWorkspaceState(base)
   const plan = planPresetInstall(preset, isKnownType)
   const report = plan.report
   if (!report.ok) {
@@ -191,7 +192,7 @@ export function startPreviewDraft(
   if (!result.report.ok) return null
   const session: PreviewSession = {
     draft: result.draft,
-    base: cloneWorkspaceState(base),
+    base: normalizeWorkspaceState(base),
     mode,
     pluginSlug,
     report: result.report,

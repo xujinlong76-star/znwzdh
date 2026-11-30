@@ -808,7 +808,7 @@ export function PluginInstallModal({
                         }`}
                       >
                         <div>覆盖当前工作台</div>
-                        <div className="text-[10px] text-muted-foreground">覆盖前自动备份，可在工作台「时光机」里恢复本机布局（跨会话有效）；本次会话内也可按 Ctrl+Z 撤销</div>
+                        <div className="text-[10px] text-muted-foreground">覆盖前自动备份，可在工作台「时光机」里恢复本机布局（跨会话有效）；撤销请用 10 秒撤销条或工作台「时光机」恢复</div>
                       </button>
                     </div>
                   </div>

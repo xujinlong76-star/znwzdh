@@ -41,8 +41,8 @@ export interface FavoriteDisplayFields {
  * 新的下线迁移发生时往这里加一行；别名表只增不改旧映射。
  */
 export const MOVED_SITE_ALIASES: Readonly<Record<string, string>> = {
-  // remove.bg 2026-12-01 停止服务，抠图并入 Canva Background Remover。
-  'remove.bg': 'nav-03b44480b539',
+  // remove.bg 2026-12-01 停止服务，抠图改由 Pixlr Remove BG 承接。
+  'remove.bg': 'nav-6f5f8bed5bfb',
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

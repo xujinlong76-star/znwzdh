@@ -26,12 +26,12 @@ function overlayJson(rel: string): unknown {
   return JSON.parse(readFileSync(hit, 'utf8')) as unknown
 }
 
-const CANVA_ENTRY: LiveSiteEntry = {
-  id: 'nav-03b44480b539',
-  title: 'Remove.bg（已并入 Canva）',
-  href: 'https://www.canva.com/features/background-remover/',
-  icon: 'https://www.canva.com/favicon.ico',
-  description: '原 remove.bg 抠图功能已并入 Canva Background Remover；去背景为 Canva Pro 付费功能，需登录，可免费试用 Pro；remove.bg 官网将于 2026-12-01 停止服务',
+const PIXLR_ENTRY: LiveSiteEntry = {
+  id: 'nav-6f5f8bed5bfb',
+  title: 'Pixlr Remove BG',
+  href: 'https://pixlr.com/remove-background',
+  icon: 'https://pixlr.com/favicon.ico',
+  description: '免费在线 AI 抠图去背景',
 }
 
 const OTHER_ENTRY: LiveSiteEntry = {
@@ -48,7 +48,7 @@ const NO_ICON_ENTRY: LiveSiteEntry = {
   href: 'https://noicon.example.com/',
 }
 
-const INDEX = buildLiveIndex([CANVA_ENTRY, OTHER_ENTRY, NO_ICON_ENTRY])
+const INDEX = buildLiveIndex([PIXLR_ENTRY, OTHER_ENTRY, NO_ICON_ENTRY])
 
 const fav = (over: Partial<FavoriteDisplayFields> & { siteId: string }): FavoriteDisplayFields => ({
   title: '旧标题',
@@ -79,17 +79,17 @@ describe('flattenNavigationItems', () => {
           id: 'reg-a',
           title: '分类 A',
           subCategories: [
-            { id: 'sub-a', items: [CANVA_ENTRY, OTHER_ENTRY] },
+            { id: 'sub-a', items: [PIXLR_ENTRY, OTHER_ENTRY] },
             { id: 'sub-b', items: [NO_ICON_ENTRY] },
           ],
         },
       ],
     })
-    expect(entries.map((e) => e.id)).toEqual(['nav-03b44480b539', 'nav-other', 'nav-no-icon'])
+    expect(entries.map((e) => e.id)).toEqual(['nav-6f5f8bed5bfb', 'nav-other', 'nav-no-icon'])
   })
 
   it('兼容平铺数组与 { items } 包裹', () => {
-    expect(flattenNavigationItems([CANVA_ENTRY]).map((e) => e.id)).toEqual(['nav-03b44480b539'])
+    expect(flattenNavigationItems([PIXLR_ENTRY]).map((e) => e.id)).toEqual(['nav-6f5f8bed5bfb'])
     expect(flattenNavigationItems({ items: [OTHER_ENTRY] }).map((e) => e.id)).toEqual(['nav-other'])
   })
 
@@ -102,15 +102,15 @@ describe('flattenNavigationItems', () => {
               items: [
                 { ...OTHER_ENTRY, enabled: false },
                 { id: 'bad', title: '缺链接' },
-                CANVA_ENTRY,
-                { ...CANVA_ENTRY, title: '重复 id 改名版' },
+                PIXLR_ENTRY,
+                { ...PIXLR_ENTRY, title: '重复 id 改名版' },
               ],
             },
           ],
         },
       ],
     })
-    expect(entries).toEqual([CANVA_ENTRY])
+    expect(entries).toEqual([PIXLR_ENTRY])
   })
 })
 
@@ -120,10 +120,10 @@ describe('resolveFavorite', () => {
     const resolved = resolveFavorite(old, INDEX)
     expect(resolved).toMatchObject({
       siteId: 'nav-03b44480b539',
-      title: 'Remove.bg（已并入 Canva）',
-      href: 'https://www.canva.com/features/background-remover/',
-      icon: 'https://www.canva.com/favicon.ico',
-      description: expect.stringContaining('Canva Pro'),
+      title: 'Pixlr Remove BG',
+      href: 'https://pixlr.com/remove-background',
+      icon: 'https://pixlr.com/favicon.ico',
+      description: '免费在线 AI 抠图去背景',
       note: '抠图备用',
       tags: ['设计'],
       folderId: 'folder-1',
@@ -139,7 +139,7 @@ describe('resolveFavorite', () => {
       href: 'https://www.remove.bg',
       icon: 'https://remove.bg/favicon.ico',
     })
-    expect(resolveFavorite(imported, INDEX).href).toBe('https://www.canva.com/features/background-remover/')
+    expect(resolveFavorite(imported, INDEX).href).toBe('https://pixlr.com/remove-background')
   })
 
   it('别名命中容忍 www/尾斜杠/追踪参数等 href 变体', () => {
@@ -150,7 +150,7 @@ describe('resolveFavorite', () => {
     ]) {
       const imported = fav({ siteId: 'bm-999-16', title: 'Remove.bg', href })
       expect(resolveFavorite(imported, INDEX).href).toBe(
-        'https://www.canva.com/features/background-remover/',
+        'https://pixlr.com/remove-background',
       )
     }
   })
@@ -192,11 +192,11 @@ describe('resolveFavorite', () => {
 
   it('快照已是 live 值：返回同一对象，不产生新引用', () => {
     const current = fav({
-      siteId: 'nav-03b44480b539',
-      title: 'Remove.bg（已并入 Canva）',
-      href: 'https://www.canva.com/features/background-remover/',
-      icon: 'https://www.canva.com/favicon.ico',
-      description: CANVA_ENTRY.description,
+      siteId: 'nav-6f5f8bed5bfb',
+      title: 'Pixlr Remove BG',
+      href: 'https://pixlr.com/remove-background',
+      icon: 'https://pixlr.com/favicon.ico',
+      description: PIXLR_ENTRY.description,
     })
     expect(resolveFavorite(current, INDEX)).toBe(current)
   })
@@ -208,7 +208,7 @@ describe('resolveFavorites', () => {
     const gone = fav({ siteId: 'nav-gone', title: '已下架站', href: 'https://gone.example.com/' })
     const out = resolveFavorites([old, gone], INDEX)
     expect(out[0]).not.toBe(old)
-    expect(out[0]?.href).toBe('https://www.canva.com/features/background-remover/')
+    expect(out[0]?.href).toBe('https://pixlr.com/remove-background')
     expect(out[1]).toBe(gone)
   })
 
@@ -219,18 +219,18 @@ describe('resolveFavorites', () => {
   })
 })
 
-describe('真实 navigation.json 端到端（本基底 392 站）', () => {
-  it('旧 Remove.bg 收藏按真实数据解析到 Canva 深链', () => {
+describe('真实 navigation.json 端到端（本基底 393 站）', () => {
+  it('旧 Remove.bg 收藏按真实数据解析到 Pixlr', () => {
     const nav = overlayJson('src/navsphere/content/navigation.json')
     const entries = flattenNavigationItems(nav)
-    expect(entries.length).toBe(392)
+    expect(entries.length).toBe(393)
     const index = buildLiveIndex(entries)
     const resolved = resolveFavorite(OLD_REMOVE_BG(), index)
     expect(resolved).toMatchObject({
-      title: 'Remove.bg（已并入 Canva）',
-      href: 'https://www.canva.com/features/background-remover/',
-      icon: 'https://www.canva.com/favicon.ico',
+      title: 'Pixlr Remove BG',
+      href: 'https://pixlr.com/remove-background',
+      icon: 'https://pixlr.com/favicon.ico',
     })
-    expect(resolved.description).toContain('Canva Pro')
+    expect(resolved.description).toBe('免费在线 AI 抠图去背景')
   })
 })

@@ -9,13 +9,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockVerifyAdmin } = vi.hoisted(() => ({
-  mockVerifyAdmin: vi.fn(async () => ({ ok: true as const, githubToken: '' })),
+  // 返回类型写成 ok:true / ok:false 的联合：拒绝分支的用例要 mockResolvedValue({ ok: false, ... })。
+  mockVerifyAdmin: vi.fn(
+    async (): Promise<
+      | { ok: true; githubToken: string }
+      | { ok: false; error: string; status: number }
+    > => ({ ok: true as const, githubToken: '' }),
+  ),
 }))
 vi.mock('@/lib/auth', () => ({ verifyAdminSession: mockVerifyAdmin }))
 
 const { mockCommitFile, mockGetFileContent } = vi.hoisted(() => ({
   mockCommitFile: vi.fn(async () => undefined),
-  mockGetFileContent: vi.fn(async () => ({ navigationItems: [] })),
+  // 夹具是完整导航文档：解析值类型不要从空数组推断成 navigationItems: never[]。
+  mockGetFileContent: vi.fn(async (): Promise<unknown> => ({ navigationItems: [] })),
 }))
 vi.mock('@/lib/github', () => ({
   commitFile: mockCommitFile,

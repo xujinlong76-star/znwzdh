@@ -23,7 +23,8 @@ const MAX_REPORTED_IDS = 20
  */
 function logInvalidNavigationItems(
   rawBody: unknown,
-  issues: Array<{ path: Array<string | number> }>,
+  // zod 的 $ZodIssue.path 是 PropertyKey[]（可能含 symbol），不要收窄成 (string | number)[]。
+  issues: Array<{ path: Array<PropertyKey> }>,
 ): void {
   const items = (rawBody as { navigationItems?: Array<{ id?: unknown }> } | null)
     ?.navigationItems

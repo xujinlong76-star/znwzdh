@@ -313,6 +313,8 @@ CREATE INDEX IF NOT EXISTS events_created_idx ON events(created_at);
 CREATE INDEX IF NOT EXISTS events_search_idx ON events(kind, created_at, query);
 -- 注意：events_identity_idx 不在此处创建——旧库还没有 identity 列（由 migrateColumns 补齐），
 -- DDL 先于列迁移执行会 "no such column" 导致整个 exec 失败。由 migrateSiteIndexes 在列迁移后创建。
+-- W106 events_identity_query_site_idx(identity, query, site_id) 同理：引用 identity 列，
+-- 不放 DDL，由版本迁移 20261129_events_replay_index 在列迁移之后建（新库/存量库同一路径）。
 
 CREATE TABLE IF NOT EXISTS health_checks (
   id INTEGER PRIMARY KEY AUTOINCREMENT, site_id TEXT NOT NULL, checked_at INTEGER NOT NULL,

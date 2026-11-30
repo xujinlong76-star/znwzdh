@@ -1,0 +1,79 @@
+name: IndexNow 全站提交
+
+# 为什么需要这个文件：
+#   应用运行时已有 IndexNow 自动推送链——video-harvest cron（每 6h）
+#   → submitHarvestIndexNow()（apps/web-overlay/src/lib/video-harvest-service.ts:155）
+#   → submitUrlsToIndexNow()（apps/web/src/lib/video-seo.ts:644），但它只推
+#   **新增视频落地页**，站点/分类/标签/合集等全站 sitemap 页从不主动推。
+#   本文件补一条低频全站兜底：把两个 sitemap 的全部 URL 推给 IndexNow。
+#
+# 为什么是定时而不是「部署成功后」：
+#   仓库里 7 个 workflow 全是 CI / cron / lint / e2e，没有部署 workflow
+#   （部署由外部平台完成，仓库无 deploy 钩子可挂）。定时是唯一可靠的自动时机。
+#
+# 为什么不阻塞发布：
+#   这是完全独立的 workflow，不进 ci.yml 的 ci-passed.needs，任何失败都与
+#   PR / 发布门禁无关；无 key 时优雅跳过，不报错。
+
+on:
+  schedule:
+    - cron: '23 3 * * 1'        # 每周一 03:23 UTC（北京 11:23），分钟错峰避开整点拥堵
+  workflow_dispatch:
+    inputs:
+      dryRun:
+        description: '只演练不提交（先看 sitemap 清单）'
+        type: boolean
+        default: false
+
+# 与 ci.yml / video-harvest.yml 一致：只需触发脚本，不需要仓库令牌权限
+permissions:
+  contents: none
+
+concurrency:
+  group: indexnow
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+
+      # 站点地址是公开值，走 vars（与 ci.yml 口径一致）；key 是敏感值，走 Secrets。
+      # 缺任一项就优雅跳过：站点未正式上线 / 未配 key 时不应让定时任务变红，
+      # 更不应提交一批会被 403 的 URL。
+      - name: 检查配置（无 key 优雅跳过）
+        id: config
+        env:
+          SITE: ${{ vars.NAVHUB_SITE_URL }}
+          KEY: ${{ secrets.NAVHUB_INDEXNOW_KEY }}
+        run: |
+          if [ -z "${SITE:-}" ] || [ -z "${KEY:-}" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "⏭️ 跳过 IndexNow：缺少 vars.NAVHUB_SITE_URL 或 secrets.NAVHUB_INDEXNOW_KEY（未配置时优雅跳过，不报错）"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "✅ IndexNow 配置齐全，准备提交"
+          fi
+
+      # 手动勾选 dryRun 时只演练：脚本读两个 sitemap、打印 URL 数与样本，不发请求。
+      - name: dry-run 验证链路（手动演练）
+        if: steps.config.outputs.skip == 'false' && inputs.dryRun == true
+        env:
+          NAVHUB_SITE_URL: ${{ vars.NAVHUB_SITE_URL }}
+          NAVHUB_INDEXNOW_KEY: ${{ secrets.NAVHUB_INDEXNOW_KEY }}
+        run: node scripts/indexnow-submit.mjs --dry-run
+
+      # 真提交：indexnow-submit.mjs 的 keyLocation 恒指运行时路由 /indexnow-key.txt，
+      # 不依赖构建期 rewrite，站点改 env 重启即生效；两个 sitemap 覆盖全站。
+      # 失败会让本 workflow 变红（可观测），但与发布门禁无关——本作业不在 ci-passed.needs。
+      - name: 全站提交
+        if: steps.config.outputs.skip == 'false' && inputs.dryRun != true
+        env:
+          NAVHUB_SITE_URL: ${{ vars.NAVHUB_SITE_URL }}
+          NAVHUB_INDEXNOW_KEY: ${{ secrets.NAVHUB_INDEXNOW_KEY }}
+        run: node scripts/indexnow-submit.mjs

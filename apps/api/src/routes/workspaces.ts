@@ -39,9 +39,9 @@ function blobTooLarge(reply: FastifyReply, bytes: number): { error: string; byte
 const DEFAULT_WORKSPACES: Workspace[] = [
   {
     id: "ws-personal",
-    name: "个人私有空间",
+    name: "个人空间",
     slug: "personal",
-    description: "您的专属私密导航空间，仅本人可见",
+    description: "仅本人可见的私密导航空间",
     type: "personal",
     role: "owner",
     icon: "user",
@@ -52,9 +52,9 @@ const DEFAULT_WORKSPACES: Workspace[] = [
   },
   {
     id: "ws-team-shared",
-    name: "全员团队公共空间",
+    name: "团队空间",
     slug: "team-shared",
-    description: "团队成员共享的企业知识与站点导航中心",
+    description: "团队成员共享的站点与知识导航",
     type: "team",
     role: "maintainer",
     icon: "users",
@@ -139,22 +139,33 @@ function membersKey(identity: string, wsId: string): string {
   return `ws_members:${identity}:${wsId}`;
 }
 
-/**
- * 解析当前身份在目标空间中的角色。
- *
- * 默认空间是演示/共享数据；自定义空间只存在于创建者的 vault 里，因此
- * 非创建者拿不到角色，成员接口必须返回 404，避免跨空间 IDOR。
- */
-async function resolveWorkspaceRole(
+function defaultMembersForWorkspace(
+  wsId: string,
+  identity: string,
+  createdAt: number,
+): WorkspaceMember[] {
+  if (wsId === "ws-team-shared") return [...DEFAULT_MEMBERS];
+  return [
+    {
+      userId: identity || "usr-owner",
+      username: "当前用户",
+      role: "owner",
+      joinedAt: createdAt,
+    },
+  ];
+}
+
+async function resolveWorkspaceMeta(
   ctx: AppContext,
   identity: string,
   wsId: string,
-): Promise<WorkspaceRole | null> {
+): Promise<{ role: WorkspaceRole; createdAt: number } | null> {
   const preset = DEFAULT_WORKSPACES.find((workspace) => workspace.id === wsId);
-  if (preset) return preset.role;
+  if (preset) return { role: preset.role, createdAt: preset.createdAt };
 
   const custom = await loadCustomWorkspaces(ctx, identity);
-  return custom.find((workspace) => workspace.id === wsId)?.role ?? null;
+  const found = custom.find((workspace) => workspace.id === wsId);
+  return found ? { role: found.role, createdAt: found.createdAt } : null;
 }
 
 export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -174,7 +185,23 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       customWorkspaces = await loadCustomWorkspaces(ctx, identity);
     }
 
-    const items = [...DEFAULT_WORKSPACES, ...customWorkspaces];
+    const baseItems = [...DEFAULT_WORKSPACES, ...customWorkspaces];
+    const items = await Promise.all(
+      baseItems.map(async (ws) => {
+        if (!identity) return ws;
+        const stored = await ctx.repo.getWorkspaceBlob(membersKey(identity, ws.id));
+        if (!stored?.payload) return ws;
+        try {
+          const parsed = JSON.parse(stored.payload);
+          if (Array.isArray(parsed)) {
+            return { ...ws, memberCount: parsed.length };
+          }
+        } catch {
+          // 显式降级：损坏的名册仍沿用空间默认人数
+        }
+        return ws;
+      }),
+    );
     return { ok: true, items };
   });
 
@@ -207,7 +234,12 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     }
 
     const now = Date.now();
-    const slug = parsed.data.slug || parsed.data.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 32);
+    const rawSlug = parsed.data.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 32);
+    const slug = parsed.data.slug || rawSlug || `ws-${randomBytes(3).toString("hex")}`;
     const newWs: Workspace = {
       id: `ws-${now}-${randomBytes(4).toString("hex")}`,
       name: parsed.data.name.trim(),
@@ -248,6 +280,119 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
   });
 
   /**
+   * 更新自定义工作空间名称或说明
+   */
+  app.patch("/api/workspaces/:id", {
+    config: {
+      scope: "public",
+      rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 20, timeWindow: "1 minute" },
+    },
+  }, async (req, reply) => {
+    const rawIdentity = requestIdentityOf(req as never);
+    if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
+    if (!rawIdentity) return unauthorized(reply, "缺少 userId 或 anonId");
+    const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
+
+    const wsId = (req.params as { id: string }).id;
+    if (DEFAULT_WORKSPACES.some((w) => w.id === wsId)) {
+      reply.code(400);
+      return { error: "默认空间不可重命名或修改" };
+    }
+
+    const schema = z.object({
+      name: z.string().trim().min(1).max(64).optional(),
+      description: z.string().trim().max(200).optional(),
+    });
+    const parsed = schema.safeParse(req.body ?? {});
+    if (!parsed.success || (parsed.data.name === undefined && parsed.data.description === undefined)) {
+      reply.code(400);
+      return { error: "参数无效", detail: parsed.success ? [] : parsed.error.issues };
+    }
+
+    const list = await loadCustomWorkspaces(ctx, identity);
+    const idx = list.findIndex((w) => w.id === wsId);
+    if (idx < 0) return notFound(reply, "工作空间不存在或无权访问");
+
+    const current = list[idx]!;
+    if (!checkWorkspacePermission(current.role, "manage_members")) {
+      return forbidden(reply, "无权修改该空间设置");
+    }
+
+    const updated: Workspace = {
+      ...current,
+      name: parsed.data.name ?? current.name,
+      description:
+        parsed.data.description !== undefined
+          ? (parsed.data.description || undefined)
+          : current.description,
+      updatedAt: Date.now(),
+    };
+    list[idx] = updated;
+
+    const payload = JSON.stringify(list);
+    const payloadBytes = Buffer.byteLength(payload);
+    if (payloadBytes > MAX_WORKSPACE_BLOB_BYTES) return blobTooLarge(reply, payloadBytes);
+    await ctx.repo.saveWorkspaceBlob("workspaces:" + identity, payload);
+
+    await ctx.repo.audit({
+      actor: identity || "anonymous",
+      actorKind: "user",
+      action: "workspace:update",
+      target: wsId,
+      diff: { name: updated.name },
+      ip: req.ip,
+    });
+
+    return { ok: true, workspace: updated };
+  });
+
+  /**
+   * 删除自定义工作空间
+   */
+  app.delete("/api/workspaces/:id", {
+    config: {
+      scope: "public",
+      rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 20, timeWindow: "1 minute" },
+    },
+  }, async (req, reply) => {
+    const rawIdentity = requestIdentityOf(req as never);
+    if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
+    if (!rawIdentity) return unauthorized(reply, "缺少 userId 或 anonId");
+    const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
+
+    const wsId = (req.params as { id: string }).id;
+    if (DEFAULT_WORKSPACES.some((w) => w.id === wsId)) {
+      reply.code(400);
+      return { error: "默认空间不可删除" };
+    }
+
+    const list = await loadCustomWorkspaces(ctx, identity);
+    const current = list.find((w) => w.id === wsId);
+    if (!current) return notFound(reply, "工作空间不存在或无权访问");
+    if (current.role !== "owner") {
+      return forbidden(reply, "仅空间所有者可删除该空间");
+    }
+
+    const nextList = list.filter((w) => w.id !== wsId);
+    const payload = JSON.stringify(nextList);
+    const payloadBytes = Buffer.byteLength(payload);
+    if (payloadBytes > MAX_WORKSPACE_BLOB_BYTES) return blobTooLarge(reply, payloadBytes);
+    await ctx.repo.saveWorkspaceBlob("workspaces:" + identity, payload);
+    await ctx.repo.saveWorkspaceBlob(membersKey(identity, wsId), "[]");
+
+    await ctx.repo.audit({
+      actor: identity || "anonymous",
+      actorKind: "user",
+      action: "workspace:delete",
+      target: wsId,
+      diff: { name: current.name },
+      ip: req.ip,
+    });
+
+    return { ok: true, deletedId: wsId };
+  });
+
+  /**
    * 获取指定工作空间的成员列表与 RBAC 角色
    */
   app.get("/api/workspaces/:id/members", { config: { scope: "public" } }, async (req, reply) => {
@@ -258,10 +403,11 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
 
     const params = req.params as { id: string };
     const wsId = params.id;
-    const role = await resolveWorkspaceRole(ctx, identity, wsId);
-    if (!role) return notFound(reply, "工作空间不存在或无权访问");
+    const meta = await resolveWorkspaceMeta(ctx, identity, wsId);
+    if (!meta) return notFound(reply, "工作空间不存在或无权访问");
+    const role = meta.role;
 
-    let members = [...DEFAULT_MEMBERS];
+    let members = defaultMembersForWorkspace(wsId, identity, meta.createdAt);
     const customKey = membersKey(identity, wsId);
     const stored = await ctx.repo.getWorkspaceBlob(customKey);
     if (stored?.payload) {
@@ -297,8 +443,9 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
 
     const params = req.params as { id: string };
     const wsId = params.id;
-    const actorRole = await resolveWorkspaceRole(ctx, identity, wsId);
-    if (!actorRole) return notFound(reply, "工作空间不存在或无权访问");
+    const meta = await resolveWorkspaceMeta(ctx, identity, wsId);
+    if (!meta) return notFound(reply, "工作空间不存在或无权访问");
+    const actorRole = meta.role;
     if (!checkWorkspacePermission(actorRole, "manage_members")) {
       return forbidden(reply, "无权管理该空间成员");
     }
@@ -316,7 +463,7 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     }
 
     const customKey = membersKey(identity, wsId);
-    let members = [...DEFAULT_MEMBERS];
+    let members = defaultMembersForWorkspace(wsId, identity, meta.createdAt);
     const stored = await ctx.repo.getWorkspaceBlob(customKey);
     if (stored?.payload) {
       try {
@@ -382,14 +529,15 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
 
     const params = req.params as { id: string; userId: string };
     const { id: wsId, userId } = params;
-    const actorRole = await resolveWorkspaceRole(ctx, identity, wsId);
-    if (!actorRole) return notFound(reply, "工作空间不存在或无权访问");
+    const meta = await resolveWorkspaceMeta(ctx, identity, wsId);
+    if (!meta) return notFound(reply, "工作空间不存在或无权访问");
+    const actorRole = meta.role;
     if (!checkWorkspacePermission(actorRole, "manage_members")) {
       return forbidden(reply, "无权管理该空间成员");
     }
 
     const customKey = membersKey(identity, wsId);
-    let members = [...DEFAULT_MEMBERS];
+    let members = defaultMembersForWorkspace(wsId, identity, meta.createdAt);
     const stored = await ctx.repo.getWorkspaceBlob(customKey);
     if (stored?.payload) {
       try {

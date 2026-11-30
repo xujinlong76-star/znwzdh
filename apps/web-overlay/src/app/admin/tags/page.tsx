@@ -20,6 +20,7 @@ import { LoadErrorNotice } from '@/components/admin/load-error-notice'
 import { describeLoadFailure, emptyStateText } from '@/lib/admin-load-failure'
 import { newRequestGate, settleLatest, type RequestGate } from '@/lib/latest-request'
 import { hubGet, hubSend } from '@/lib/navhub-api'
+import { useToast } from '@/components/ui/use-toast'
 
 interface TagRow {
   id: string
@@ -45,6 +46,7 @@ const COMMON_GROUPS = [
 ]
 
 export default function AdminTagsPage() {
+  const { toast } = useToast()
   const [tags, setTags] = useState<TagRow[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState('')
@@ -199,7 +201,7 @@ export default function AdminTagsPage() {
                             <span>{alias}</span>
                             <button
                               type="button"
-                              onClick={() => void removeAlias(t, alias, setBusyId, load)}
+                              onClick={() => void removeAlias(t, alias, setBusyId, load, toast)}
                               className="text-muted-foreground hover:text-destructive-text text-[10px] ml-0.5 font-bold"
                               title="移除此别名"
                             >
@@ -212,7 +214,7 @@ export default function AdminTagsPage() {
                       )}
                       <button
                         type="button"
-                        onClick={() => void addAlias(t, setBusyId, load)}
+                        onClick={() => void addAlias(t, setBusyId, load, toast)}
                         className="text-xs text-primary hover:underline px-1 py-0.5"
                         title="添加概念别名"
                       >
@@ -226,7 +228,7 @@ export default function AdminTagsPage() {
                       size="sm"
                       variant="ghost"
                       disabled={busyId === t.id}
-                      onClick={() => void editTagAttributes(t, setBusyId, load)}
+                      onClick={() => void editTagAttributes(t, setBusyId, load, toast)}
                     >
                       属性
                     </Button>
@@ -234,7 +236,7 @@ export default function AdminTagsPage() {
                       size="sm"
                       variant="ghost"
                       disabled={busyId === t.id}
-                      onClick={() => void renameTag(t, setBusyId, load)}
+                      onClick={() => void renameTag(t, setBusyId, load, toast)}
                     >
                       更名
                     </Button>
@@ -242,7 +244,7 @@ export default function AdminTagsPage() {
                       size="sm"
                       variant="ghost"
                       disabled={busyId === t.id}
-                      onClick={() => void mergeTag(t, tags, setBusyId, load)}
+                      onClick={() => void mergeTag(t, tags, setBusyId, load, toast)}
                     >
                       合并
                     </Button>
@@ -251,7 +253,7 @@ export default function AdminTagsPage() {
                       variant="ghost"
                       className="text-destructive-text hover:text-destructive-text"
                       disabled={busyId === t.id}
-                      onClick={() => void deleteTag(t, setBusyId, load)}
+                      onClick={() => void deleteTag(t, setBusyId, load, toast)}
                     >
                       删除
                     </Button>
@@ -285,7 +287,10 @@ export default function AdminTagsPage() {
 
 /* ----------------------------- helpers ----------------------------- */
 
-async function editTagAttributes(tag: TagRow, setBusyId: (id: string | null) => void, load: () => void) {
+/** 模块级动作函数拿不到 hook，toast 由调用方注入（与组件内 useToast 同一个 store） */
+type ToastFn = ReturnType<typeof useToast>['toast']
+
+async function editTagAttributes(tag: TagRow, setBusyId: (id: string | null) => void, load: () => void, toast: ToastFn) {
   const currentGroup = tag.group || 'topic'
   const nextGroup = window.prompt(
     '设置标签维度分组 (如: topic / platform / pricing / scene / form)',
@@ -304,79 +309,79 @@ async function editTagAttributes(tag: TagRow, setBusyId: (id: string | null) => 
       color: nextColor.trim() || null,
     })
   } catch (e) {
-    window.alert('更新属性失败：' + String(e))
+    toast({ variant: 'destructive', title: '更新属性失败', description: String(e) })
   } finally {
     setBusyId(null)
     load()
   }
 }
 
-async function addAlias(tag: TagRow, setBusyId: (id: string | null) => void, load: () => void) {
+async function addAlias(tag: TagRow, setBusyId: (id: string | null) => void, load: () => void, toast: ToastFn) {
   const alias = window.prompt(`为标签「${tag.name}」添加概念别名 (例如: 缩写/英文名/同义词):`, '')
   if (!alias || !alias.trim()) return
   setBusyId(tag.id)
   try {
     await hubSend(`/api/tags/${tag.id}/aliases`, 'POST', { alias: alias.trim() })
   } catch (e) {
-    window.alert('添加别名失败：' + String(e))
+    toast({ variant: 'destructive', title: '添加别名失败', description: String(e) })
   } finally {
     setBusyId(null)
     load()
   }
 }
 
-async function removeAlias(tag: TagRow, alias: string, setBusyId: (id: string | null) => void, load: () => void) {
+async function removeAlias(tag: TagRow, alias: string, setBusyId: (id: string | null) => void, load: () => void, toast: ToastFn) {
   if (!window.confirm(`确认解除别名「${alias}」与标签「${tag.name}」的绑定？`)) return
   setBusyId(tag.id)
   try {
     await hubSend(`/api/tags/${tag.id}/aliases/${encodeURIComponent(alias)}`, 'DELETE')
   } catch (e) {
-    window.alert('移除别名失败：' + String(e))
+    toast({ variant: 'destructive', title: '移除别名失败', description: String(e) })
   } finally {
     setBusyId(null)
     load()
   }
 }
 
-async function renameTag(tag: TagRow, setBusyId: (id: string | null) => void, load: () => void) {
+async function renameTag(tag: TagRow, setBusyId: (id: string | null) => void, load: () => void, toast: ToastFn) {
   const next = window.prompt('重命名标签', tag.name)
   if (!next || next.trim() === tag.name || next.trim() === '') return
   setBusyId(tag.id)
   try {
     await hubSend('/api/tags/' + tag.id, 'PATCH', { name: next.trim() })
   } catch (e) {
-    window.alert('重命名失败：' + String(e))
+    toast({ variant: 'destructive', title: '重命名失败', description: String(e) })
   } finally {
     setBusyId(null)
     load()
   }
 }
 
-async function deleteTag(tag: TagRow, setBusyId: (id: string | null) => void, load: () => void) {
+async function deleteTag(tag: TagRow, setBusyId: (id: string | null) => void, load: () => void, toast: ToastFn) {
   if (!window.confirm('确认删除标签「' + tag.name + '」？将解除所有引用，不影响站点。')) return
   setBusyId(tag.id)
   try {
     await hubSend('/api/tags/' + tag.id, 'DELETE')
   } catch (e) {
-    window.alert('删除失败：' + String(e))
+    toast({ variant: 'destructive', title: '删除失败', description: String(e) })
   } finally {
     setBusyId(null)
     load()
   }
 }
 
-async function mergeTag(tag: TagRow, tags: TagRow[], setBusyId: (id: string | null) => void, load: () => void) {
+async function mergeTag(tag: TagRow, tags: TagRow[], setBusyId: (id: string | null) => void, load: () => void, toast: ToastFn) {
   const target = window.prompt('将「' + tag.name + '」合并到哪个目标标签 Id？（填目标 id）', '')
   if (!target || target.trim() === '' || target.trim() === tag.id) return
   if (!tags.find((t) => t.id === target.trim())) {
-    window.alert('目标标签不存在')
+    toast({ title: '目标标签不存在' })
     return
   }
   setBusyId(tag.id)
   try {
     await hubSend('/api/tags/merge', 'POST', { sourceId: tag.id, targetId: target.trim() })
   } catch (e) {
-    window.alert('合并失败：' + String(e))
+    toast({ variant: 'destructive', title: '合并失败', description: String(e) })
   } finally {
     setBusyId(null)
     load()

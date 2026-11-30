@@ -170,6 +170,17 @@
    "why": "public/ 下的巨型图标（如曾入库的 260 KB cnki.svg）会拖慢首屏且无任何构建期告警；预推送判的是未推送 blob（--unpushed），别人未提交的资源不该挡住我的推送"
   },
   {
+   "name": "pg-suite",
+   "when": "prepush",
+   "runner": "prepush-gates",
+   "blocks": true,
+   "test": [
+    "scripts/check-pg-suite.test.ts",
+    "scripts/prepush-gates.test.ts"
+   ],
+   "why": "PG 跨方言是唯一不随 next build 修复消失的稳定红（test-postgres 长期红在 pnpm test:pg:suite），而 PG 套件在无 NAVHUB_TEST_DATABASE_URL 时整体 skip，本地一直全绿。本门禁左移本机可确定复刻的静态接线（e2e 清单登记 / runRollup dialect 调用点 / JobRunner 复用）；有连接串则跑与 CI 同入口的真 PG 套件；无连接串时显式打印真 PG 未跑 + 覆盖不到什么，不把 skip 伪装成通过，CI 的 test-postgres 仍不可取消"
+  },
+  {
    "name": "prepush-gates",
    "when": "prepush",
    "script": "scripts/prepush-gates.mjs",

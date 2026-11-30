@@ -1,22 +1,22 @@
 {
   "_note": "由 scripts/gen-docs-metrics.mjs 生成；--check 进 verify/CI 防漂移。文档引用数字请指向本文件，不要再手写。",
-  "generatedAt": "2026-11-28T01:50:47.939Z",
+  "generatedAt": "2026-11-29T14:56:45.061Z",
   "source": {
     "apps/api/src": {
-      "files": 182,
-      "lines": 50833
+      "files": 183,
+      "lines": 51190
     },
     "apps/web-overlay/src": {
-      "files": 1140,
-      "lines": 283294
+      "files": 1153,
+      "lines": 286471
     },
     "packages/core/src": {
       "files": 92,
-      "lines": 25745
+      "lines": 25768
     },
     "packages/store/src": {
-      "files": 77,
-      "lines": 29194
+      "files": 78,
+      "lines": 29426
     },
     "packages/ai/src": {
       "files": 12,
@@ -27,29 +27,29 @@
       "lines": 2340
     },
     "scripts": {
-      "files": 261,
-      "lines": 62177
+      "files": 265,
+      "lines": 63138
     }
   },
   "scriptsIndex": {
-    "files": 261,
-    "topLevelMjs": 142,
-    "topLevelCheckMjs": 50
+    "files": 265,
+    "topLevelMjs": 144,
+    "topLevelCheckMjs": 51
   },
   "restRoutes": 389,
-  "bffRoutes": 56,
-  "pages": 94,
-  "testFiles": 1968,
+  "bffRoutes": 58,
+  "pages": 95,
+  "testFiles": 2013,
   "vitestCollected": {
     "note": "apps/web-overlay/test 是镜像双份，vitest 只收集 apps/web/test",
     "collectedApprox": 641
   },
   "tables": 55,
   "ci": {
-    "jobs": 12,
-    "steps": 124,
-    "lines": 1158
+    "jobs": 13,
+    "steps": 130,
+    "lines": 1224
   },
-  "docsMd": 113,
+  "docsMd": 129,
   "node": "v24.22.2"
 }

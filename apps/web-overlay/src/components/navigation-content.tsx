@@ -34,6 +34,7 @@ import {
 } from '@/components/initial-view-mode-context'
 import { buildSceneSiteIndex, registerSceneSiteIndex } from '@/lib/modular/scene-apply'
 import { SCENE_WORKSPACE_CHANGE_EVENT } from '@/lib/modular/scene-events'
+import { readActiveWorkspaceId, writeWorkspaceViewFilter } from '@/lib/workspace-prefs'
 import { useHomeDiyGrid } from '@/lib/modular/use-home-diy-grid'
 import { readDiyDragData } from '@/lib/modular/diy-drag'
 import { DiyDragKitContext } from '@/components/diy/diy-drag-context'
@@ -794,6 +795,7 @@ export function NavigationContent({
   // 分发时全局 hook 直接调 undoLastFeatureRemove + 分类双写。
 
   const handleWorkspaceChange = useCallback((nextWorkspace: WorkspaceId) => {
+    writeWorkspaceViewFilter(readActiveWorkspaceId() ?? 'ws-personal', nextWorkspace)
     startTransition(() => {
       setFocusedQuickDrawerOpen(false)
       setFocusedCategoryId(null)

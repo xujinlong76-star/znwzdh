@@ -93,6 +93,8 @@ POST /api/events | 公开遥测：写事件会改变 /api/me counts.events 与�
 POST /api/vitals | 204 无响应体由 OpenAPI 结构断言覆盖；写入会污染事件表
 POST /api/errors | 同上（进程内聚合 + events 明细），在 client-errors 用例覆盖
 POST /api/workspaces | 需要登录身份与 workspace blob，在 workspaces 路由用例覆盖
+PATCH /api/workspaces/{id} | 需要自定义空间所有权/管理权限与 workspace blob，在 workspaces 路由用例覆盖
+DELETE /api/workspaces/{id} | 同上（默认空间受保护，仅 Owner 可删除自定义空间）
 POST /api/workspaces/{id}/members | 需要 RBAC 角色前置，在 workspaces 用例覆盖
 DELETE /api/workspaces/{id}/members/{userId} | 同上（Owner 不可移除）
 POST /api/speculation/rules | 纯函数编译结果，在 speculation 单测覆盖，无需启动 HTTP 栈
@@ -110,12 +112,12 @@ PATCH /api/me/custom-sites/{id} | 同上：me-custom-sites.test.ts 覆盖改名�
 DELETE /api/me/custom-sites/{id} | 同上：me-custom-sites.test.ts 覆盖删除与删后清单
 POST /api/me/custom-sites/reorder | 同上：me-custom-sites.test.ts 覆盖全集重排与非全集 400
 
-# —— 对照快照/分享与站点价格/验证（Batch 4 Phase 2）：响应形状由各自路由用例覆盖 ——
-POST /api/compare/snapshots | 对照快照新建；由 compare-snapshots.test.ts 覆盖响应形状（快照视图 + 201），本文件建快照会改变快照列表
-POST /api/compare/snapshots/{id}/publish | 对照分享发布；由 compare-share-api.test.ts 覆盖响应形状（share + url + 201），发布会产生公开分享行
-PATCH /api/compare/shares/{slug} | 对照分享上下线；由 compare-share-api.test.ts 覆盖响应形状（shareView）
-DELETE /api/compare/shares/{slug} | 对照分享删除；由 compare-share-api.test.ts 覆盖，删除会改变分享行
-POST /api/sites/{id}/price | 价格写入；由 price-api.test.ts 覆盖响应形状（priceView），写库会改变站点价格状态
-DELETE /api/sites/{id}/price | 价格删除；由 price-api.test.ts 覆盖响应形状（{ deleted } 幂等）
-POST /api/sites/{id}/price/scrape | 定价页抓取；由 price-api.test.ts 覆盖响应形状（候选 + confirmToken），契约测试禁止出站抓取
-POST /api/sites/{id}/verify | 刷新验证；由 verify-api.test.ts 覆盖响应形状（202 pending / 200 置灰 + 轮询 done），会发起外部探活
+# —— 对照快照/分享与站点价格/验证（Batch 4 Phase 2：各自路由测试已用 zod schema 校验真实响应）——
+POST /api/compare/snapshots | 对照快照新建；compare-snapshots.test.ts 用 ComparisonSnapshotCreateResponse.safeParse 校验真实响应体（201），本文件建快照会改变快照列表
+POST /api/compare/snapshots/{id}/publish | compare-share-api.test.ts 用 ComparisonSharePublishResponse.safeParse 校验（share + url + 201），发布会产生公开分享行
+PATCH /api/compare/shares/{slug} | compare-share-api.test.ts 用 ComparisonShareUpdateResponse.safeParse 校验（shareView），会改变分享状态
+DELETE /api/compare/shares/{slug} | compare-share-api.test.ts 用 OkResponse.safeParse 校验删除回执，会改变分享行
+POST /api/sites/{id}/price | price-api.test.ts 用 SitePriceUpsertResponse.safeParse 校验（priceView），写库会改变站点价格状态
+DELETE /api/sites/{id}/price | price-api.test.ts 用 SitePriceDeleteResponse.safeParse 校验删除回执（deleted 幂等）
+POST /api/sites/{id}/price/scrape | price-api.test.ts 用 PriceScrapeResponse.safeParse 校验（候选 + confirmToken + message），契约测试禁止出站抓取
+POST /api/sites/{id}/verify | verify-api.test.ts 用 SiteVerifyResponse.safeParse 校验（202 pending / 200 置灰），会发起外部探活

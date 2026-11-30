@@ -26,6 +26,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ComparisonSharePublishResponse, ComparisonShareUpdateResponse, OkResponse } from "@navhub/core";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
@@ -43,6 +44,12 @@ const OTHER = "user-2";
 const userHeaders = { "x-navhub-user-id": USER };
 const otherHeaders = { "x-navhub-user-id": OTHER };
 const anonHeaders = { "x-navhub-anon-id": "anon-1" };
+
+/** 响应契约守卫：safeParse 失败时把 zod issue 原文打出来 */
+function expectContract(schema: { safeParse: (v: unknown) => any }, body: unknown, label: string): void {
+  const parsed = schema.safeParse(body);
+  expect(parsed.success, label + " 不满足响应契约：" + (parsed.success ? "" : JSON.stringify(parsed.error.issues))).toBe(true);
+}
 
 const CANARY = "CANARY-PRIVATE-NOTE-7f3a9c2e";
 const ALL_FIELDS = ["pricing", "platform", "form", "maintenance", "price"];
@@ -247,6 +254,7 @@ describe("§4.5-4 下线即 404，重发产生新 slug", () => {
     });
     expect(off.statusCode).toBe(200);
     expect(off.json().share.status).toBe("unpublished");
+    expectContract(ComparisonShareUpdateResponse, off.json(), "PATCH /api/compare/shares/{slug}");
 
     // 新请求直读，不走缓存
     const gone = await readPublic(slug);
@@ -445,6 +453,7 @@ describe("发布响应形态与缓存", () => {
     const body = res.json();
     expect(body.ok).toBe(true);
     expect(body.share.url).toBe(`/pub/compare/${body.share.slug}`);
+    expectContract(ComparisonSharePublishResponse, body, "POST /api/compare/snapshots/{id}/publish");
     expect(body.share.fields).toEqual(["pricing", "form"]);
     expect(typeof body.share.createdAt).toBe("number");
     expect(body.share).not.toHaveProperty("owner_identity");
@@ -491,6 +500,7 @@ describe("删除与 slug 永不复用", () => {
     expect(del.statusCode).toBe(200);
     expect(del.json().ok).toBe(true);
     expect((await readPublic(slug)).statusCode).toBe(404);
+    expectContract(OkResponse, del.json(), "DELETE /api/compare/shares/{slug}");
     const delAgain = await app.inject({
       method: "DELETE",
       url: `/api/compare/shares/${encodeURIComponent(slug)}`,

@@ -11,5 +11,6 @@
 | [0005](0005-web-overlay-source-of-truth-and-mirror-boundary.md) | apps/web-overlay 是唯一事实源，apps/web 是生成镜像 | accepted | 2026-11-27 |
 | [0006](0006-job-runner-single-writer-convergence.md) | 定时任务单写者不变量：租约 + runToken fencing 已闭环 | accepted | 2026-11-27 |
 | [0007](0007-local-web-build-completeness.md) | 本地前端构建的完整性判据与 origin 双路径 | proposed | 2026-11-28 |
+| [0008](0008-favorite-reachability-contract-freeze.md) | 收藏可达性小批契约冻结：不新增端点 + 两个 kind + sessionId（幂等缺口待裁决） | accepted | 2026-11-30 |
 
 **对应方案条目**：0001 → P-5 / B-13（多实例语义无 ADR）；0002 → A-4；0003 → T-1；0004 → 架构/BFF 白名单等价性工单；0005 → overlay 边界工单；0006 → 定时任务双跑工单。

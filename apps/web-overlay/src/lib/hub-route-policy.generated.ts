@@ -397,6 +397,8 @@ export const HUB_ROUTES: readonly HubRouteEntry[] = [
   { method: "POST", path: "/api/warmup", scope: "write" },
   { method: "GET", path: "/api/workspaces", scope: "public" },
   { method: "POST", path: "/api/workspaces", scope: "public" },
+  { method: "DELETE", path: "/api/workspaces/:id", scope: "public" },
+  { method: "PATCH", path: "/api/workspaces/:id", scope: "public" },
   { method: "GET", path: "/api/workspaces/:id/members", scope: "public" },
   { method: "POST", path: "/api/workspaces/:id/members", scope: "public" },
   { method: "DELETE", path: "/api/workspaces/:id/members/:userId", scope: "public" },

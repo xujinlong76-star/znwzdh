@@ -29,6 +29,7 @@ import {
   withMigrationTransaction,
   recordMigrationFailure,
 } from "../migrate.ts";
+import { migrateEventsReplayIndex } from "./events-replay.ts";
 
 export interface MigrationRecord {
   version: string;
@@ -338,6 +339,16 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       await cleanTaxonomyAndDuplicates(db, { dryRun: true });
     },
     checksum: "v2_clean_taxonomy_and_duplicates",
+  },
+  {
+    // W106：LinUCB 冷启动回放索引。纯索引、无损、可回滚，
+    // 为「WHERE identity=? AND query=? AND site_id=?」提供 seek 路径。
+    version: "20261129_events_replay_index",
+    name: "行为事件回放复合索引 events_identity_query_site_idx",
+    up: async (db: Db) => {
+      await migrateEventsReplayIndex(db);
+    },
+    checksum: "v1_events_replay_index",
   },
 ];
 

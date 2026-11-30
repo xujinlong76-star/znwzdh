@@ -1315,6 +1315,13 @@ export const WorkspaceCreateResponse = z.looseObject({
   workspace: WorkspacePayload,
 });
 
+export const WorkspaceUpdateResponse = WorkspaceCreateResponse;
+
+export const WorkspaceDeleteResponse = z.looseObject({
+  ok: z.literal(true),
+  deletedId: z.string(),
+});
+
 /** POST/DELETE /api/workspaces/{id}/members 共用名册回执 */
 export const WorkspaceMembersResponse = z.looseObject({
   ok: z.literal(true),
@@ -2515,7 +2522,7 @@ export const SiteReportKind = z.enum([
   "other",
 ]);
 
-export const SiteReportSource = z.enum(["site-detail", "search"]);
+export const SiteReportSource = z.enum(["site-detail", "search", "peek"]);
 
 export const SiteReportStatus = z.enum(["open", "in_progress", "resolved", "rejected"]);
 
@@ -2913,6 +2920,8 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
 
   /* 团队空间（名册写回执） */
   "POST /api/workspaces": { schema: WorkspaceCreateResponse, name: "WorkspaceCreateResponse", status: "201" },
+  "PATCH /api/workspaces/{id}": { schema: WorkspaceUpdateResponse, name: "WorkspaceUpdateResponse" },
+  "DELETE /api/workspaces/{id}": { schema: WorkspaceDeleteResponse, name: "WorkspaceDeleteResponse" },
   "POST /api/workspaces/{id}/members": {
     schema: WorkspaceMembersResponse,
     name: "WorkspaceMembersResponse",

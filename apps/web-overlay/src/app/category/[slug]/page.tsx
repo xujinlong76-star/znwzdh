@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound, permanentRedirect } from 'next/navigation'
-import { safeDecodeParam } from '@/lib/server/route-params'
+import { decodeParamOrNull } from '@/lib/server/route-params'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
@@ -68,7 +68,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params
-  const safeRef = safeDecodeParam(slug)
+  const safeRef = decodeParamOrNull(slug)
   if (!safeRef) notFound()
 
   const data = await loadCategoryPage(safeRef, 1)
@@ -114,7 +114,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function CategoryDetailPage({ params }: PageProps) {
   const { slug } = await params
-  const safeRef = safeDecodeParam(slug)
+  const safeRef = decodeParamOrNull(slug)
   if (!safeRef) notFound()
 
   const data = await loadCategoryPage(safeRef, 1)

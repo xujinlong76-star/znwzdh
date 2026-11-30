@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound, permanentRedirect } from 'next/navigation'
-import { safeDecodeParam } from '@/lib/server/route-params'
+import { decodeParamOrNull } from '@/lib/server/route-params'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import { categoryHref, isCategoryUuidRef, isHiddenCategory } from '@/lib/seo/category-url'
@@ -53,7 +53,7 @@ function parsePageSegment(raw: string | undefined): number | null {
 }
 
 async function resolve(ref: string, n: number) {
-  const safeRef = safeDecodeParam(ref)
+  const safeRef = decodeParamOrNull(ref)
   if (!safeRef) notFound()
   // 深页码先过「请求本身成不成立」这道闸：中枢 /api/search 的 offset 上限是 1000，
   // PAGE_SIZE=60 时第 18 页起一定被 zod 挡成 400，hubGet 再把 4xx 归为 null。

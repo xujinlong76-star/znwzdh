@@ -45,8 +45,8 @@ auditConfig:
   ignoreGhsas:
     - GHSA-vfj7-8cjw-p6xm
 
-# zod 已全仓统一到 v4（2026-10-19 升级）：@hookform/resolvers 同步升到 5.x
-# （v5 的 peer 覆盖 zod ^3.25 || ^4），此前的 v3 override 与「前端只支持 v3」
+# zod 已全仓统一到 v4（2026-10-19 升级）：@hookform/resolvers 同步升到 7.x
+# （v7 的 peer 仍覆盖 zod ^3.25 || ^4，实测 7.0.6），此前的 v3 override 与「前端只支持 v3」
 # 的约束随之解除，不再需要 overrides 钉版本。若未来再出现大版本分裂，
 # 在这里恢复 override 前先读 docs/UPGRADE-PROPOSAL-V3-2026-10-19.md 的实测记录。
 minimumReleaseAgeExclude: []

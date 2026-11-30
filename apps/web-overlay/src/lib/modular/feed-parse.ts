@@ -316,7 +316,7 @@ export function parseFeed(xml: string, opts: { maxItems?: number } = {}): Parsed
  * 时间缺失返回 null 而不是「刚刚」：把没有时间的条目说成刚刚，等于给用户一个
  * 永远在冒新的假动态流。
  */
-export function relativeTime(iso: string | null, now: number = Date.now()): string | null {
+export function relativeTimeFromIso(iso: string | null, now: number = Date.now()): string | null {
   if (!iso) return null;
   const ts = Date.parse(iso);
   if (!Number.isFinite(ts)) return null;

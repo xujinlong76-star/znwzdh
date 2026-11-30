@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { safeDecodeParam } from '@/lib/server/route-params'
+import { decodeParamOrNull } from '@/lib/server/route-params'
 import { AUTHOR_KEY_RE, loadPluginAuthor } from '@/lib/server/plugin-author'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
@@ -22,7 +22,7 @@ export async function generateMetadata({
   params: Promise<{ key: string }>
 }): Promise<Metadata> {
   const { key } = await params
-  const safeKey = safeDecodeParam(key)
+  const safeKey = decodeParamOrNull(key)
   if (!safeKey || !AUTHOR_KEY_RE.test(safeKey)) notFound()
 
   const probe = await loadPluginAuthor(safeKey)
@@ -60,7 +60,7 @@ export default async function PluginAuthorPage({
   params: Promise<{ key: string }>
 }) {
   const { key } = await params
-  const safeKey = safeDecodeParam(key)
+  const safeKey = decodeParamOrNull(key)
   if (!safeKey || !AUTHOR_KEY_RE.test(safeKey)) notFound()
 
   const probe = await loadPluginAuthor(safeKey)

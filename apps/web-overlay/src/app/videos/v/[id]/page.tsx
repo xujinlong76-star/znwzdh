@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { loadVideoCatalog, loadVideoCategoryByIdentifier } from '@/lib/video-catalog-read'
-import { safeDecodeParam } from '@/lib/server/route-params'
+import { decodeParamOrNull } from '@/lib/server/route-params'
 import { safeHref, safeSrc } from '@/lib/safe-url'
 import { jsonLdScript } from '@/lib/seo/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
@@ -90,7 +90,7 @@ function matchInCategory(cat: NavigationData["navigationItems"][number], safeId:
 }
 
 async function loadVideoContext(rawId: string): Promise<MatchedVideoContext | null> {
-  const safeId = safeDecodeParam(rawId)
+  const safeId = decodeParamOrNull(rawId)
   if (!safeId) return null
 
   // 分片优先：idmap 把标识定位到单个分类分片时只读那一片（详情页原本是

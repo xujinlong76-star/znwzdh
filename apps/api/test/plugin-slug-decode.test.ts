@@ -1,7 +1,7 @@
 /**
  * 路径参数解码口径（2026-10-25 run47）。
  *
- * 后端 lint 的两个「未使用导入」error 不是随手多写的一行：`safeDecodeParam` 被引进
+ * 后端 lint 的两个「未使用导入」error 不是随手多写的一行：`decodeParamLenient` 被引进
  * `plugin-audit.ts` / `plugin-overlap.ts` 却没接上调用点，于是这两条路由一直在用裸
  * `decodeURIComponent`。Node 对畸形百分号编码（`%zz`）抛 URIError，Fastify 折成 500 ——
  * 一个访客可控的 slug 就能打出服务端错误，而 CI 因为该步带 continue-on-error 从未报过。

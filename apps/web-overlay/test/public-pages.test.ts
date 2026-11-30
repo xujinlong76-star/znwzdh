@@ -16,7 +16,7 @@ import {
  *
  * 钉住三处跨层口径，改一处就要改另一处：
  * - slug 校验与中枢 SLUG_PATTERN 同口径（见 apps/api/src/routes/public-pages.ts）；
- * - 标题 slug 化与中枢 slugifyPublicPageTitle 同口径；
+ * - 标题 slug 化走 `@navhub/core` 唯一事实源（W3-06 合一后不再两处各一份）；
  * - 条目过滤与中枢 resolvePublicPageItems 同口径：只留仍存在且 active 的站。
  */
 describe('isValidPublicPageSlug', () => {

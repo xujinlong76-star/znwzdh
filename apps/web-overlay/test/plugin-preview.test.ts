@@ -61,8 +61,8 @@ describe('预览路由：跳过 SSR 404 且 noindex', () => {
     expect(src).toContain('<PluginDetailView slug={safeSlug} />')
   })
 
-  it('参数解码走 safeDecodeParam', () => {
-    expect(src).toContain('safeDecodeParam')
+  it('参数解码走 decodeParamOrNull', () => {
+    expect(src).toContain('decodeParamOrNull')
     expect(src).not.toMatch(/decodeURIComponent\s*\(/)
   })
 

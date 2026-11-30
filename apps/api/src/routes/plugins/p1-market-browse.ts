@@ -16,7 +16,7 @@ import {
   comparePluginVersions,
   canonicalJsonStringify,
   } from "@navhub/core";
-import { safeDecodeParam,
+import { decodeParamLenient,
   badRequest,
   identityTrusted,
   notFound,
@@ -512,7 +512,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
     "/api/plugins/:slug/featured",
     { config: { scope: "write" } },
     async (req, reply) => {
-      const slug = safeDecodeParam((req.params as { slug: string }).slug);
+      const slug = decodeParamLenient((req.params as { slug: string }).slug);
       const body = (req.body ?? {}) as { featured?: unknown; rank?: unknown };
       if (typeof body.featured !== "boolean") return badRequest(reply, "featured 必须为布尔值");
       const rank = typeof body.rank === "number" && Number.isFinite(body.rank) ? body.rank : 0;

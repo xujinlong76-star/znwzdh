@@ -19,9 +19,9 @@ import { ADMIN_NOTIFICATION_IDENTITY } from "../../notifications.ts";
 import {
   validatePluginManifestWithCatalog,
   summarizePluginManifest,
-  parseSiteUrl,
+  toRawGithubUrl,
   } from "@navhub/core";
-import { safeDecodeParam,
+import { decodeParamLenient,
   badRequest,
   conflict,
   forbidden,
@@ -35,22 +35,6 @@ import {
   publicPlugin,
   } from "../plugin-presentation.ts";
 import type { AppContext } from "../../context.ts";
-
-/**
- * GitHub blob 链接转 raw 链接（`github.com/<owner>/<repo>/blob/<branch>/<path>`
- * → `raw.githubusercontent.com/<owner>/<repo>/<branch>/<path>`）。
- *
- * 主机名必须用 URL 解析判定（`parseSiteUrl`），不用子串 includes：子串
- * 匹配会被 `github.com.evil.com` 或查询串里的 `github.com/` 绕过，旧实现
- * 还会把首次出现的子串换成 raw 域、把请求送到攻击者主机。非 blob 链接
- * 或非 github.com 主机返回 null（调用方保留原 URL，照常走 SSRF 守卫取数）。
- */
-export function toRawGithubUrl(raw: string): string | null {
-  const u = parseSiteUrl(raw);
-  if (!u || u.hostname.toLowerCase() !== "github.com") return null;
-  if (!u.pathname.includes("/blob/")) return null;
-  return `https://raw.githubusercontent.com${u.pathname.replace("/blob/", "/")}${u.search}${u.hash}`;
-}
 
 export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
@@ -205,7 +189,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
     "/api/plugins/:slug/versions",
     { config: { scope: "public", rateLimit: { max: 10, timeWindow: "1 hour" } } },
     async (req, reply) => {
-      const slug = safeDecodeParam((req.params as { slug: string }).slug);
+      const slug = decodeParamLenient((req.params as { slug: string }).slug);
       const body = (req.body ?? {}) as { manifest?: unknown; changelog?: unknown } & Record<string, unknown>;
       const manifestInput = body.manifest ?? body;
       const validated = validatePluginManifestWithCatalog(manifestInput);

@@ -1,5 +1,5 @@
 import { ImageResponse } from 'next/og'
-import { safeDecodeParam } from '@/lib/server/route-params'
+import { decodeParamOrNull } from '@/lib/server/route-params'
 import { OG_IMAGE_CONTENT_TYPE, OG_IMAGE_SIZE, ogBestLabel, ogSlugLabel } from '@/lib/seo/og-text'
 import { ogBrandLabel, ogShareCard } from '@/lib/seo/og-card'
 import { loadSceneDetail } from '@/lib/server/scenes'
@@ -19,7 +19,7 @@ export const alt = '山羊胡场景包分享卡片'
 
 export default async function OpenGraphImage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const safeId = safeDecodeParam(id) ?? id
+  const safeId = decodeParamOrNull(id) ?? id
   const probe = await loadSceneDetail(safeId, 3600)
   const scene = probe.status === 'ok' ? probe.data.scene : null
   const brand = await ogBrandLabel()

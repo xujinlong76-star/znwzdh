@@ -349,7 +349,9 @@ export function canSeeUnpublishedSites(
   return false;
 }
 
-export function safeDecodeParam(raw: string): string {
+/** 路由参数解码（宽容版）：解码失败返回原串。注意与前端 `decodeParamOrNull` 契约相反
+ *（前端失败返回 null、调用方 notFound()）；两端同名不同义曾并存（W3-06），现按契约改名区分。 */
+export function decodeParamLenient(raw: string): string {
   try {
     return decodeURIComponent(raw);
   } catch {

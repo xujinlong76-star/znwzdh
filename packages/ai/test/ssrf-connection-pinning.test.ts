@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { EventEmitter } from "node:events";
 import http from "node:http";
 import https from "node:https";
@@ -15,74 +15,173 @@ import {
   type PinnedAddress,
 } from "../src/ssrf.ts";
 
-/**
- * 自签证书（CN=localhost，SAN=DNS:localhost,IP:127.0.0.1，100 年期）。
- *
- * 为什么内联而不再运行时调 openssl：CI 与部分开发机没有 openssl 二进制，
- * 旧实现用 `execFile('openssl', ['req','-x509',...])` 现场签证书，导致本文件
- * 的 2 条 SNI/证书校验用例在没有 openssl 的机器上直接失败——被测的是测试
- * 环境而非 ssrf.ts。改成常量后，证书来源固定、测试不再依赖任何外部二进制。
- *
- * 生成方式（一次性，仅备查；日常跑测试不需要重跑）：
- *   openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 36500 \
- *     -subj '/CN=localhost' \
- *     -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' \
- *     -addext 'basicConstraints=critical,CA:TRUE' \
- *     -addext 'keyUsage=critical,digitalSignature,keyEncipherment,keyCertSign' \
- *     -keyout key.pem -out cert.pem
- * 证书是自签且仅用于本地回环测试，私钥公开写入测试文件不构成机密泄露。
- */
-const TLS_TEST_KEY = `-----BEGIN PRIVATE KEY-----
-MIIEvwIBADANBgkqhkiG9w0BAQEFAASCBKkwggSlAgEAAoIBAQDTE2INdUsP1514
-okwOyJLY7rytZ46ACEwjMmL8WJHtHrZtjD5b3gK4/z3YbH2WXh7gkLcQQgDCLYcl
-wS6M+prFs+NI1SHD1LLPSqymBewaH3D13lSI/5l7TPV6kyFtu1cIV4ODKLfqAthF
-/unPujy/ocusjRxCXT6joYNp9mLckBwdQhCTWMtI7ilnVTn3gVID7uw1q6cWhmD0
-xQpCxYEngdjfKLrmua1oVMxUTVuIwhpsLs74tqgNVIOddXBYLQjgBO3R1jT9U58e
-mjRTjh/eiGW2eA0O11zFi/UtK3j24eNJij8xmc8OysHgulYW8FOloUnBQcnOfm0I
-ceQJ1sV/AgMBAAECggEABa5r4TjbAF4pWunjajJz4WrroS88Yq3WfswIZgpsQxmk
-h2ZS914ObLRSEdU5vCZkZl7+zm04YAGhtZ5xhlHogJHK+FbkRcUf2vyDkSRvqnRW
-Mgf99oIKu4riwJ3dNHrqaMsSOyGJcb8J2zh1SqYUpIPSW56guBiSaw0Z4GxFVPJv
-imZSiZDVMVRpktSSQn5o+KpoyySPZPNxZQHvT06jkckZBwUe2TQSeHv97rzBOAbD
-w/Kug3Pq4vdQX7Acp7tVU+P2KLDA+b5mHXQygQ4QNFgvqFq/xgUodkBKMRSYoUe3
-f0r9yQvEPjPbm6ytfe77hSieCjilI3dL2cqbOmA5oQKBgQDvWN84IbV04eFB/Chq
-zIqDfLYI5tYlLItQ7AbCqsqZB6CdqucGE8p1NGY04RHNWi24QCMOSGl5g8sC9tbM
-4R22YCzbdGPNnMhg0ltTLaeSvMbEqrFfF2ZPvctjy8yYpsjwE6CaUBcR3LbPMKzC
-9rj4kGLptkn7pryo79YbTbmjAwKBgQDhwvRqKlP9Rbqh3mIOk+/rG1bcsnu+EQr5
-6OnFYbX9iphCu8gcZWB20OPKt+wIjciomWex3c7fwF16/Z+/7qTv7V8H0kjyVZrv
-86yZkKFKBmqNz6KriG5eYsgM0+egL4oI1TBO9i71zHnaX+cXrl6eZn5YqjcsLhRL
-xmbPjuoM1QKBgQDJlpK7Vjjc7vqodtcbzJbFVB6FtNacjL3yNDklcHAfH7t50F2w
-Uq7stGt5Ei/KQ6/KRcrA1uBvRj+QiZI1EU3TM4HUfF0q6mgilEny7rr67iCDuDiY
-HL9BXluV/CqgT6lh+0YDcn1bwAgAzcBUnTUBtap5qdz6JV808nvklzxJPQKBgQCB
-dzqQ82ss8GLh1tTmxUGt0wTSFWzPB5kCzeXZsnoaRvOgOW29kwlpucsYArdSBHUQ
-8sA7iRbMy9UP5ghJmgJuMPLxWk9I4XyzpErT2dQUzm8mme8QbXHVoNJWQOMwwnJn
-NFK6xYUSoksyxxKQSwep0N8d26c+J8Kt3b4xwyRHbQKBgQCcLikwZFQYPOOdQfjv
-0/sSX3K/IwJf+L6asPvFZIQZkJ/J6zwLr74Ar0OypQRcNWmC71KmxW1tTEWrRmsp
-1fJ9Qpl8URHrmwFMrUZlp6qKfN3O5njEbebhHi9Kod8hyl+HfAMNTklmTSqN1PDU
-AjOaVspGh6G/nQgiLl06Ztl9ZQ==
------END PRIVATE KEY-----
-`;
+/* ------------------------------------------------------------------ */
+/* 自签测试证书：运行时现生现用（S-06）。                               */
+/*                                                                     */
+/* 旧实现把 RSA-2048 CA 私钥 + 自签证书以 PEM 常量写进仓库。虽然只是   */
+/* 测试夹具、也只用于本地回环，但 CA:TRUE 的私钥进了 git 历史就洗不掉， */
+/* 任何拿到它的人都能签发一张受害方信任的 localhost 证书。现在每次运行 */
+/* 都用纯 node:crypto 现场生成：generateKeyPairSync 产密钥对，再手写  */
+/* 最小 DER 编码拼一枚自签 X.509（CN=localhost、SAN 覆盖测试域名、     */
+/* basicConstraints CA:TRUE、keyUsage 含 keyCertSign、10 年有效期），   */
+/* 私钥只存在内存，从不落盘、不进仓库。                                */
+/* 不调 openssl：CI 与部分开发机没有 openssl 二进制，旧的               */
+/* execFile("openssl", ...) 方案曾把 TLS 用例直接变成失败。            */
+/* ------------------------------------------------------------------ */
 
-const TLS_TEST_CERT = `-----BEGIN CERTIFICATE-----
-MIIDNzCCAh+gAwIBAgIUdeUyukVveMVu8MHxvPVtJ1vSryowDQYJKoZIhvcNAQEL
-BQAwFDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MTEyNzE4MjMyN1oYDzIxMjYx
-MTAzMTgyMzI3WjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwggEiMA0GCSqGSIb3DQEB
-AQUAA4IBDwAwggEKAoIBAQDTE2INdUsP1514okwOyJLY7rytZ46ACEwjMmL8WJHt
-HrZtjD5b3gK4/z3YbH2WXh7gkLcQQgDCLYclwS6M+prFs+NI1SHD1LLPSqymBewa
-H3D13lSI/5l7TPV6kyFtu1cIV4ODKLfqAthF/unPujy/ocusjRxCXT6joYNp9mLc
-kBwdQhCTWMtI7ilnVTn3gVID7uw1q6cWhmD0xQpCxYEngdjfKLrmua1oVMxUTVuI
-whpsLs74tqgNVIOddXBYLQjgBO3R1jT9U58emjRTjh/eiGW2eA0O11zFi/UtK3j2
-4eNJij8xmc8OysHgulYW8FOloUnBQcnOfm0IceQJ1sV/AgMBAAGjfzB9MB0GA1Ud
-DgQWBBSODfqxkU9kqDDL4QH75WigQw2DwjAfBgNVHSMEGDAWgBSODfqxkU9kqDDL
-4QH75WigQw2DwjAaBgNVHREEEzARgglsb2NhbGhvc3SHBH8AAAEwDwYDVR0TAQH/
-BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAqQwDQYJKoZIhvcNAQELBQADggEBAHDAh8VE
-4cTVg8eyJbnlf7I5ayiampz+PH8yqTr+F2hIrCa1u1WrB0cI7vcKJluH4iepwhzT
-0dntdFhhbbC+ftDI53PEOUBD+/VQZHE9bt7zPjtAbuZZTVFpMTrbRf0nTJVHd5mo
-6PoZ3uCHv09RgJBg/VGuK5i3cwtRQ5w/tpFW2aGP4rbkMoGr88sjR7nj/Gd2kaQG
-kMbxeAWc09KQlGEF/pnswBt9BoySJQzSp1CkgcLSKVpDaVe7AF6+xF+1PF40VyID
-hpSz8k90TFh9t2T7IjjtggeGo2Fd01J8jmHwW4kUjjV6c9Bv2hgeGYRt1TGkiKXI
-WBRTPU5gBOZ4P8Y=
------END CERTIFICATE-----
-`;
+function derLength(n: number): Buffer {
+  if (n < 0x80) return Buffer.from([n]);
+  const bytes: number[] = [];
+  let v = n;
+  while (v > 0) {
+    bytes.unshift(v & 0xff);
+    v >>= 8;
+  }
+  return Buffer.from([0x80 | bytes.length, ...bytes]);
+}
+
+function derTlv(tag: number, content: Buffer): Buffer {
+  return Buffer.concat([Buffer.from([tag]), derLength(content.length), content]);
+}
+
+function derOid(oid: string): Buffer {
+  const arcs = oid.split(".").map(Number);
+  const first = Buffer.from([40 * (arcs[0] ?? 0) + (arcs[1] ?? 0)]);
+  const rest: number[] = [];
+  for (const arc of arcs.slice(2)) {
+    const chunks: number[] = [arc & 0x7f];
+    let v = arc >> 7;
+    while (v > 0) {
+      chunks.unshift((v & 0x7f) | 0x80);
+      v >>= 7;
+    }
+    rest.push(...chunks);
+  }
+  return derTlv(0x06, Buffer.concat([first, Buffer.from(rest)]));
+}
+
+function derUtf8String(value: string): Buffer {
+  return derTlv(0x0c, Buffer.from(value, "utf8"));
+}
+
+function derUtcTime(date: Date): Buffer {
+  const p = (n: number) => String(n).padStart(2, "0");
+  const text =
+    `${String(date.getUTCFullYear()).slice(2)}${p(date.getUTCMonth() + 1)}${p(date.getUTCDate())}` +
+    `${p(date.getUTCHours())}${p(date.getUTCMinutes())}${p(date.getUTCSeconds())}Z`;
+  return derTlv(0x17, Buffer.from(text, "ascii"));
+}
+
+function derName(commonName: string): Buffer {
+  return derTlv(
+    0x30,
+    derTlv(
+      0x31,
+      derTlv(0x30, Buffer.concat([derOid("2.5.4.3"), derUtf8String(commonName)])),
+    ),
+  );
+}
+
+function derPem(label: string, der: Buffer): string {
+  const b64 = der.toString("base64");
+  const lines = b64.match(/.{1,64}/g) ?? [];
+  return `-----BEGIN ${label}-----\n${lines.join("\n")}\n-----END ${label}-----\n`;
+}
+
+/**
+ * 生成一枚自签测试证书（CN=localhost）及配套私钥。
+ * dnsNames/ipAddresses 进 SAN；返回 PEM 字符串，仅供本次测试进程使用。
+ */
+function generateLocalhostTestCert(
+  dnsNames: string[],
+  ipAddresses: string[],
+): { key: string; cert: string } {
+  const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const keyPem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+  const spkiDer = publicKey.export({ type: "spki", format: "der" });
+  const signatureAlgorithm = derTlv(
+    0x30,
+    Buffer.concat([derOid("1.2.840.113549.1.1.11"), derTlv(0x05, Buffer.alloc(0))]),
+  );
+  const serialBytes = randomBytes(8);
+  const serial = derTlv(
+    0x02,
+    (serialBytes[0] ?? 0) >= 0x80
+      ? Buffer.concat([Buffer.from([0]), serialBytes])
+      : serialBytes,
+  );
+  const now = new Date();
+  const notAfter = new Date(now.getTime() + 10 * 365 * 24 * 60 * 60 * 1000);
+  const validity = derTlv(
+    0x30,
+    Buffer.concat([
+      derUtcTime(new Date(now.getTime() - 24 * 60 * 60 * 1000)),
+      derUtcTime(notAfter),
+    ]),
+  );
+  const sanEntries: Buffer[] = [];
+  for (const name of dnsNames) sanEntries.push(derTlv(0x82, Buffer.from(name, "ascii")));
+  for (const ip of ipAddresses) {
+    sanEntries.push(derTlv(0x87, Buffer.from(ip.split(".").map(Number))));
+  }
+  const extensions = derTlv(
+    0x30,
+    Buffer.concat([
+      derTlv(
+        0x30,
+        Buffer.concat([
+          derOid("2.5.29.19"),
+          derTlv(0x01, Buffer.from([0xff])),
+          derTlv(0x04, derTlv(0x30, derTlv(0x01, Buffer.from([0xff])))),
+        ]),
+      ),
+      derTlv(
+        0x30,
+        Buffer.concat([
+          derOid("2.5.29.15"),
+          derTlv(0x01, Buffer.from([0xff])),
+          derTlv(0x04, derTlv(0x03, Buffer.from([0x02, 0xa4]))),
+        ]),
+      ),
+      derTlv(
+        0x30,
+        Buffer.concat([
+          derOid("2.5.29.17"),
+          derTlv(0x04, derTlv(0x30, Buffer.concat(sanEntries))),
+        ]),
+      ),
+    ]),
+  );
+  const tbs = derTlv(
+    0x30,
+    Buffer.concat([
+      derTlv(0xa0, derTlv(0x02, Buffer.from([2]))),
+      serial,
+      signatureAlgorithm,
+      derName("localhost"),
+      validity,
+      derName("localhost"),
+      spkiDer,
+      derTlv(0xa3, extensions),
+    ]),
+  );
+  const signature = sign("sha256", tbs, privateKey);
+  const certDer = derTlv(
+    0x30,
+    Buffer.concat([
+      tbs,
+      signatureAlgorithm,
+      derTlv(0x03, Buffer.concat([Buffer.from([0]), signature])),
+    ]),
+  );
+  return { key: keyPem, cert: derPem("CERTIFICATE", certDer) };
+}
+
+// 每次运行现生现用：私钥只存在内存，不落盘、不进仓库。
+const { key: TLS_TEST_KEY, cert: TLS_TEST_CERT } = generateLocalhostTestCert(
+  ["localhost"],
+  ["127.0.0.1"],
+);
 const dns = vi.hoisted(() => ({
   calls: 0,
   byHost: new Map<string, Array<{ address: string; family: number }>>(),

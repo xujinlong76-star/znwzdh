@@ -1,5 +1,5 @@
 import { ImageResponse } from 'next/og'
-import { safeDecodeParam } from '@/lib/server/route-params'
+import { decodeParamOrNull } from '@/lib/server/route-params'
 import { loadPluginDetail } from '@/lib/server/plugin-detail'
 import { OG_IMAGE_CONTENT_TYPE, OG_IMAGE_SIZE, ogAscii } from '@/lib/seo/og-text'
 import { ogBrandLabel, ogShareCard } from '@/lib/seo/og-card'
@@ -60,7 +60,7 @@ async function loadCardData(slug: string): Promise<CardData | null> {
 
 export default async function OpenGraphImage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const safeSlug = safeDecodeParam(slug) ?? slug
+  const safeSlug = decodeParamOrNull(slug) ?? slug
   const data = await loadCardData(safeSlug)
   const brand = await ogBrandLabel()
 

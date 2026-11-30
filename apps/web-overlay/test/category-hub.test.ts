@@ -37,7 +37,7 @@ describe('分类页结构', () => {
     const board = overlayFile(BOARD)
     expect(page).not.toContain("'use client'")
     expect(board).not.toContain("'use client'")
-    expect(page).toContain('safeDecodeParam')
+    expect(page).toContain('decodeParamOrNull')
     expect(page).toContain('notFound()')
     // 站点内链在主体视图里渲染（page.tsx 只是壳）
     expect(board).toContain('/site/${encodeURIComponent(site.id)}')
@@ -110,7 +110,7 @@ describe('分类页结构', () => {
   it('sitemap 接入达标分类条目', () => {
     const src = overlayFile('src/app/sitemap.ts')
     expect(src).toContain('categoryEntries')
-    expect(src).toContain('countCategorySites')
+    expect(src).toContain('countSitesByCategoryId')
     expect(src).toContain('/api/categories')
   })
 

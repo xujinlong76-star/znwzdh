@@ -237,7 +237,7 @@ const nextConfig = {
         .map((s) => s.trim())
         .filter(Boolean),
     },
-    optimizePackageImports: ["lucide-react", "date-fns", "lodash"],
+    optimizePackageImports: ["lucide-react", "date-fns"],
     // 关闭 Windows 本地开发时 Turbopack 的持久化磁盘缓存，规避 RocksDB .sst 文件被并发删除导致的 Rust panic 中断
     turbopackFileSystemCacheForDev: false,
   },

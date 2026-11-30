@@ -51,7 +51,7 @@ import {
 import { probeMetricsPrometheus, probeMetricsSummary, recordProbeResults } from "../probe-metrics-buffer.ts";
 import { getAuditQueue, runAuditWorker } from "../audit-queue-service.ts";
 import { OutboundBudget } from "../outbound-budget.ts";
-import { safeDecodeParam, badRequest, notFound, identityTrusted, requestIdentityOf } from "./shared.ts";
+import { decodeParamLenient, badRequest, notFound, identityTrusted, requestIdentityOf } from "./shared.ts";
 import { denyNonPublishedPlugin, isPluginVisibleToCaller } from "./plugin-presentation.ts";
 
 /** 单次体检抽样上限（防滥用：一次打几百条外部请求会伤人也伤己） */
@@ -510,7 +510,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       },
     },
     async (req, reply) => {
-      const slug = safeDecodeParam((req.params as { slug: string }).slug)
+      const slug = decodeParamLenient((req.params as { slug: string }).slug)
       const plugin = await ctx.repo.getPluginBySlug(slug)
       if (!plugin) return notFound(reply, `插件不存在: ${slug}`)
       // 状态门禁（A-1 口径，R4-2）：非 published 仅作者/管理员可体检，
@@ -681,7 +681,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     { config: { scope: "read", rateLimit: { max: 120, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const params = request.params as { slug?: string }
-      const slug = params.slug ? safeDecodeParam(params.slug) : ""
+      const slug = params.slug ? decodeParamLenient(params.slug) : ""
       if (!slug) return reply.code(400).send({ ok: false, error: "bad_request", message: "缺少 slug" })
       // 状态门禁（A-1 口径，R4-5）：此前只读 audit_logs、不查插件，下架/待审包
       // 的体检结论直接对外亮出。先查插件：不存在 404，不可见 404。
@@ -764,7 +764,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     { config: { scope: "read", rateLimit: { max: 120, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const params = request.params as { id?: string }
-      const id = params.id ? safeDecodeParam(params.id) : ""
+      const id = params.id ? decodeParamLenient(params.id) : ""
       if (!id) return reply.code(400).send({ ok: false, error: "bad_request", message: "缺少任务 id" })
       const queue = await getAuditQueue()
       const job = await queue.get(id)
@@ -785,7 +785,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     { config: { scope: "write", rateLimit: { max: 30, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const params = request.params as { id?: string }
-      const id = params.id ? safeDecodeParam(params.id) : ""
+      const id = params.id ? decodeParamLenient(params.id) : ""
       const queue = await getAuditQueue()
       const job = id ? await queue.cancel(id) : null
       if (!job) return reply.code(404).send({ ok: false, error: "not_found", message: "任务不存在或已完成" })
@@ -798,7 +798,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     { config: { scope: "write", rateLimit: { max: 30, timeWindow: "1 minute" } } },
     async (request, reply) => {
       const params = request.params as { id?: string }
-      const id = params.id ? safeDecodeParam(params.id) : ""
+      const id = params.id ? decodeParamLenient(params.id) : ""
       const queue = await getAuditQueue()
       const job = id ? await queue.retry(id) : null
       if (!job) return reply.code(409).send({ ok: false, error: "not_retryable", message: "任务不可重试（已完成或超过轮次上限）" })
@@ -960,7 +960,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     "/api/plugins/:slug/url-health",
     { config: { scope: "public", rateLimit: { max: 120, timeWindow: "1 minute" } } },
     async (req, reply) => {
-      const slug = safeDecodeParam((req.params as { slug: string }).slug)
+      const slug = decodeParamLenient((req.params as { slug: string }).slug)
       const plugin = await ctx.repo.getPluginBySlug(slug)
       if (!plugin) return notFound(reply, `插件不存在: ${slug}`)
       // 状态门禁（A-1 口径，R4-5）：非 published 仅作者/管理员可见，
@@ -1031,7 +1031,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     "/api/plugins/:slug/ai-heal",
     { config: { scope: "read", rateLimit: { max: 20, timeWindow: "1 minute" } } },
     async (req, reply) => {
-      const slug = safeDecodeParam((req.params as { slug: string }).slug)
+      const slug = decodeParamLenient((req.params as { slug: string }).slug)
       const plugin = await ctx.repo.getPluginBySlug(slug)
       if (!plugin) return notFound(reply, `插件不存在: ${slug}`)
       // 状态门禁（A-1 口径，R4-3）：非 published 仅作者/管理员可用，
@@ -1698,7 +1698,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     "/api/plugins/:slug/apply-health-fix",
     { config: { scope: "admin" } },
     async (req, reply) => {
-      const slug = safeDecodeParam((req.params as { slug: string }).slug)
+      const slug = decodeParamLenient((req.params as { slug: string }).slug)
       const plugin = await ctx.repo.getPluginBySlug(slug)
       if (!plugin) return notFound(reply, `插件不存在: ${slug}`)
       if (plugin.manifest.kind !== "site-pack") {
@@ -1856,7 +1856,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     "/api/plugins/:slug/url-health/history",
     { config: { scope: "read", rateLimit: { max: 120, timeWindow: "1 minute" } } },
     async (req, reply) => {
-      const slug = safeDecodeParam((req.params as { slug: string }).slug)
+      const slug = decodeParamLenient((req.params as { slug: string }).slug)
       const plugin = await ctx.repo.getPluginBySlug(slug)
       if (!plugin) return notFound(reply, `插件不存在: ${slug}`)
       // 状态门禁（A-1 口径，R4-5）：非 published 仅作者/管理员可见，
@@ -1941,7 +1941,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     "/api/plugins/:slug/url-deep-diagnose",
     { config: { scope: "read", rateLimit: { max: 30, timeWindow: "1 minute" } } },
     async (req, reply) => {
-      const slug = safeDecodeParam((req.params as { slug: string }).slug)
+      const slug = decodeParamLenient((req.params as { slug: string }).slug)
       const plugin = await ctx.repo.getPluginBySlug(slug)
       if (!plugin) return notFound(reply, `插件不存在: ${slug}`)
       // 状态门禁（A-1 口径，R4-5）：packUrls.has(targetUrl) 是单 URL 归属预言机，

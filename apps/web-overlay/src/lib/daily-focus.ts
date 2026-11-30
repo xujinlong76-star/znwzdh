@@ -34,7 +34,8 @@ export interface DailyFocus {
   updatedAt: number
 }
 
-/** 本地日期键（YYYY-MM-DD）。用本地时区，不用 UTC——「今天」是用户的日子。 */
+/** 本地日期键（YYYY-MM-DD）。用本地时区，不用 UTC——「今天」是用户的日子。
+ * 唯一事实源（W3-06）：growth-lazy.ts 曾逐字复制了一份，现改为从这里 import 并 re-export。 */
 export function todayKey(now = new Date()): string {
   const y = now.getFullYear()
   const m = String(now.getMonth() + 1).padStart(2, '0')

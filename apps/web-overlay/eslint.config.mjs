@@ -1,4 +1,9 @@
 ﻿import { defineConfig } from "eslint/config";
+// 注意（W1-09）：不要在 apps/web-overlay 目录里直接跑 eslint。
+// overlay 不是独立 workspace 包（pnpm-workspace.yaml 显式排除），它没有自己
+// 的 node_modules，根目录也没有 eslint——直接跑会报 ERR_MODULE_NOT_FOUND。
+// lint 的执行面是镜像生成的 apps/web：`pnpm --filter navsphere exec eslint .`
+//（CI 前端门禁同款），改配置只改本文件，跑之前先 `pnpm mirror:web` 同步。
 import nextCoreWebVitals from "eslint-config-next/core-web-vitals";
 import nextTypescript from "eslint-config-next/typescript";
 import path from "node:path";

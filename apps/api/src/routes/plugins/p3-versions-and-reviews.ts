@@ -19,7 +19,7 @@ import {
   summarizePluginManifest,
   diffPluginManifests,
   } from "@navhub/core";
-import { safeDecodeParam,
+import { decodeParamLenient,
   badRequest,
   conflict,
   forbidden,
@@ -555,7 +555,7 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
     { config: { scope: "public", rateLimit: { max: 20, timeWindow: "1 hour" } } },
     async (req, reply) => {
       const rawSlug = (req.params as { slug: string }).slug;
-      const slug = safeDecodeParam(rawSlug);
+      const slug = decodeParamLenient(rawSlug);
       const plugin = await ctx.repo.getPluginBySlug(slug);
       if (!plugin) return notFound(reply, `插件不存在: ${slug}`);
 

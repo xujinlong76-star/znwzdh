@@ -12,7 +12,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertCircle, Clock, ExternalLink, RefreshCw, Rss, Settings2 } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
 import { safeHref } from '@/lib/safe-url'
-import { relativeTime, type ParsedFeedItem } from '@/lib/modular/feed-parse'
+import { relativeTimeFromIso, type ParsedFeedItem } from '@/lib/modular/feed-parse'
 
 interface RssFeedWidgetProps {
   config?: {
@@ -232,7 +232,7 @@ export function RssFeedWidget({ config }: RssFeedWidgetProps) {
               )}
               <span className="flex items-center gap-0.5 shrink-0">
                 <Clock className="w-2.5 h-2.5" />
-                {relativeTime(item.publishedAt) ?? '无时间标记'}
+                {relativeTimeFromIso(item.publishedAt) ?? '无时间标记'}
               </span>
             </div>
           )

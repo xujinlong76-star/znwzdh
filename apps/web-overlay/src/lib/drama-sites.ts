@@ -106,7 +106,7 @@ export function collectDramaSites(navigationItems: unknown): DramaSite[] {
  * 节点（items/subCategories 任意嵌套）。找不到分类返回 null，调用方不显示
  * 数字——绝不拿写死数字或 0 顶替，数字漂移就该没有数字而不是错数字。
  */
-export function countCategorySites(
+export function countCategorySitesInTree(
   navigationItems: unknown,
   categoryId: string,
   categoryTitle?: string,

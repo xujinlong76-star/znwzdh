@@ -14,7 +14,7 @@ import {
   decodeEntities,
   looksLikeFeed,
   parseFeed,
-  relativeTime,
+  relativeTimeFromIso,
   stripTags,
   toPlainText,
 } from "../src/lib/modular/feed-parse";
@@ -177,26 +177,26 @@ describe("parseFeed：三种源格式都按真实字段解析", () => {
   });
 });
 
-describe("relativeTime：没有时间就说没有", () => {
+describe("relativeTimeFromIso：没有时间就说没有", () => {
   const now = Date.parse("2026-10-10T12:00:00Z");
   const ago = (ms: number) => new Date(now - ms).toISOString();
 
   it("null / 非法时间返回 null，不返回「刚刚」", () => {
-    expect(relativeTime(null, now)).toBeNull();
-    expect(relativeTime("not-a-date", now)).toBeNull();
+    expect(relativeTimeFromIso(null, now)).toBeNull();
+    expect(relativeTimeFromIso("not-a-date", now)).toBeNull();
   });
 
   it("分档：刚刚 / 分钟 / 小时 / 天 / 月 / 年", () => {
-    expect(relativeTime(ago(30_000), now)).toBe("刚刚");
-    expect(relativeTime(ago(5 * 60_000), now)).toBe("5 分钟前");
-    expect(relativeTime(ago(3 * 3_600_000), now)).toBe("3 小时前");
-    expect(relativeTime(ago(10 * 86_400_000), now)).toBe("10 天前");
-    expect(relativeTime(ago(70 * 86_400_000), now)).toBe("2 个月前");
-    expect(relativeTime(ago(400 * 86_400_000), now)).toBe("1 年前");
+    expect(relativeTimeFromIso(ago(30_000), now)).toBe("刚刚");
+    expect(relativeTimeFromIso(ago(5 * 60_000), now)).toBe("5 分钟前");
+    expect(relativeTimeFromIso(ago(3 * 3_600_000), now)).toBe("3 小时前");
+    expect(relativeTimeFromIso(ago(10 * 86_400_000), now)).toBe("10 天前");
+    expect(relativeTimeFromIso(ago(70 * 86_400_000), now)).toBe("2 个月前");
+    expect(relativeTimeFromIso(ago(400 * 86_400_000), now)).toBe("1 年前");
   });
 
   it("未来时间按 0 处理，显示刚刚而不是负数", () => {
-    expect(relativeTime(ago(-600_000), now)).toBe("刚刚");
+    expect(relativeTimeFromIso(ago(-600_000), now)).toBe("刚刚");
   });
 });
 

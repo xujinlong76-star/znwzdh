@@ -17,7 +17,7 @@ import {
   comparePluginVersions,
   type PluginManifest,
 } from "@navhub/core";
-import { safeDecodeParam,
+import { decodeParamLenient,
   badRequest,
   requestIdentityOf,
   isAdminScope,
@@ -231,7 +231,7 @@ export const pluginRoutesPart2: FastifyPluginAsync<{ ctx: AppContext }> = async 
     { config: { scope: "public" } },
     async (req, reply) => {
       const rawSlug = (req.params as { slug: string }).slug;
-      const slug = safeDecodeParam(rawSlug);
+      const slug = decodeParamLenient(rawSlug);
       const plugin = await ctx.repo.getPluginBySlug(slug);
       if (!plugin) return notFound(reply, `插件不存在: ${slug}`);
 
@@ -323,7 +323,7 @@ export const pluginRoutesPart2: FastifyPluginAsync<{ ctx: AppContext }> = async 
     { config: { scope: "public", cache: { maxAge: 300, etag: true } } },
     async (req, reply) => {
       const rawSlug = (req.params as { slug: string }).slug;
-      const slug = safeDecodeParam(rawSlug);
+      const slug = decodeParamLenient(rawSlug);
       const q = req.query as Record<string, string | undefined>;
       const metric = q.metric?.toLowerCase().trim() || "version";
       const customLabel = q.label?.trim() || "山羊胡";
@@ -363,7 +363,7 @@ export const pluginRoutesPart2: FastifyPluginAsync<{ ctx: AppContext }> = async 
     { config: { scope: "public", cache: { maxAge: 0 } } },
     async (req, reply) => {
       const rawSlug = (req.params as { slug: string }).slug;
-      const slug = safeDecodeParam(rawSlug);
+      const slug = decodeParamLenient(rawSlug);
       const plugin = await ctx.repo.getPluginBySlug(slug);
       if (!plugin || plugin.status !== "published") {
         return notFound(reply, `插件未上架或不存在: ${slug}`);

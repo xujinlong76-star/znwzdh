@@ -3,7 +3,7 @@ import {
   STATIC_PATHS,
   categoryEntries,
   collectionEntries,
-  countCategorySites,
+  countSitesByCategoryId,
   sceneEntries,
   siteEntries,
   staticEntries,
@@ -24,9 +24,9 @@ describe('staticEntries', () => {
   })
 })
 
-describe('countCategorySites', () => {
+describe('countSitesByCategoryId', () => {
   it('只按主指针计数并跳过停用站点：副指针在浏览侧不可见，计入会超过子叶之和', () => {
-    const counts = countCategorySites([
+    const counts = countSitesByCategoryId([
       { id: 'a', categoryId: 'parent', subCategoryId: 'child' },
       { id: 'b', categoryId: 'parent', subCategoryId: 'child' },
       { id: 'c', categoryId: 'parent', subCategoryId: null },
@@ -45,7 +45,7 @@ describe('categoryEntries', () => {
   it('只收录 enabled 且达到阈值的分类，URL 用 slug、没有 slug 才退回 id', () => {
     // 分类门槛已按权威树分档（MIN_SITES_FOR_CATEGORY_INDEX = 12）：
     // 达标样本必须 ≥12，薄样本保持 4 以验证淘汰逻辑。
-    const counts = countCategorySites([
+    const counts = countSitesByCategoryId([
       ...Array.from({ length: 12 }, (_, i) => ({ id: `s${i}`, categoryId: 'ok' })),
       ...Array.from({ length: 4 }, (_, i) => ({ id: `t${i}`, categoryId: 'thin' })),
       ...Array.from({ length: 12 }, (_, i) => ({ id: `u${i}`, categoryId: 'cat-uncategorized' })),
@@ -71,7 +71,7 @@ describe('categoryEntries', () => {
   })
 
   it('分类没有 updatedAt 时不伪造 lastModified', () => {
-    const counts = countCategorySites(
+    const counts = countSitesByCategoryId(
       // 必须达到分类门槛（12），否则条目会被阈值过滤掉，测不到 lastModified 分支
       Array.from({ length: 12 }, (_, i) => ({ id: `s${i}`, categoryId: 'ok' })),
     )

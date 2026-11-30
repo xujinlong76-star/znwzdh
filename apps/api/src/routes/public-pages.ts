@@ -21,6 +21,7 @@ import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { badRequest, created, notFound, resolveCanonicalIdentity, requestIdentityOf, userDomainWriteAllowed, identityTrusted } from "./shared.ts";
 import { sendError } from "../error-envelope.ts";
+import { slugifyPublicPageTitle } from "@navhub/core"; // 标题 slug 化唯一事实源（W3-06；曾与前端各一份逐字重复）
 import type { AppContext } from "../context.ts";
 import type { PublicPage } from "@navhub/store";
 
@@ -56,18 +57,6 @@ function publicView(page: PublicPage) {
   };
 }
 
-/**
- * 标题 slug 化：中文标题 slug 化后为空是常态，兜底 'nav' 再拼随机后缀，
- * 不把标题原文（可能含隐私信息）塞进 slug。
- */
-export function slugifyPublicPageTitle(title: string): string {
-  const base = title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 32);
-  return base || "nav";
-}
 
 function randomSuffix(): string {
   return randomUUID().replace(/-/g, "").slice(0, 6);

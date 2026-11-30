@@ -6,7 +6,7 @@
  *  - 右侧热播榜：短剧分类内站点按编辑推荐顺序（分类 sort 即编辑序）呈现，
  *    脚注如实标注口径——全站真实热度统计尚在积累，不冒充播放量榜单；
  *  - 下方 4 张分类横幅（同为 AI 生成图）做分类入口卡。横幅上的站数不写死，
- *    而是从同一份导航数据实时数出来（@/lib/drama-sites 的 countCategorySites，
+ *    而是从同一份导航数据实时数出来（@/lib/drama-sites 的 countCategorySitesInTree，
  *    口径与分类页一致），收录增减后数字自动跟上，不再漂移。
  *    海报是通用装饰图，不贴「热播」徽标——徽标会暗示对应具体剧集热播，而点开
  *    只是分类页；榜单拉取失败时如实说「暂时拉不到」，不一直写「加载中…」。
@@ -32,7 +32,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ChevronLeft, ChevronRight, Clapperboard, Flame, Play } from 'lucide-react'
-import { collectDramaSites, countCategorySites, type DramaPoster, type DramaSite } from '@/lib/drama-sites'
+import { collectDramaSites, countCategorySitesInTree, type DramaPoster, type DramaSite } from '@/lib/drama-sites'
 import { safeHref } from '@/lib/safe-url'
 import { WatchlistAddButton } from '@/components/watchlist-add-button'
 import { useWatchlist } from '@/hooks/useWatchlist'
@@ -153,7 +153,7 @@ export function HomeDramaCinema({ initial }: { initial?: CinemaInitialData }) {
         // 收集口径在 @/lib/drama-sites：已确认失效（broken）的站不上推荐位（A10）
         setDramaSites(collectDramaSites(data.navigationItems))
         // 横幅站数与分类页同口径实时数；数不到就不显示数字，不编数
-        setAiToolsCount(countCategorySites(data.navigationItems, 'reg-ai-tools', 'AI 工具'))
+        setAiToolsCount(countCategorySitesInTree(data.navigationItems, 'reg-ai-tools', 'AI 工具'))
         setNavStatus('done')
       })
       .catch(() => {

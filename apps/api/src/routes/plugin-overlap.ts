@@ -17,7 +17,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { canonicalizeUrl, type SitePackPayload } from "@navhub/core";
 import type { AppContext } from "../context.ts";
-import { safeDecodeParam, badRequest, notFound } from "./shared.ts";
+import { decodeParamLenient, badRequest, notFound } from "./shared.ts";
 import { denyNonPublishedPlugin } from "./plugin-presentation.ts";
 
 /**
@@ -105,7 +105,7 @@ export const pluginOverlapRoutes: FastifyPluginAsync<{ ctx: AppContext }> = asyn
     "/api/plugins/:slug/overlap",
     { config: { scope: "public", rateLimit: { max: 60, timeWindow: "1 minute" } } },
     async (req, reply) => {
-      const slug = safeDecodeParam((req.params as { slug: string }).slug);
+      const slug = decodeParamLenient((req.params as { slug: string }).slug);
       const plugin = await ctx.repo.getPluginBySlug(slug);
       if (!plugin) return notFound(reply, `插件不存在: ${slug}`);
       // 状态门禁（A-1 口径，R4-5）：declared/existing 计数 + 已在库 URL 样例

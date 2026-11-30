@@ -1,5 +1,5 @@
 import { ImageResponse } from 'next/og'
-import { safeDecodeParam } from '@/lib/server/route-params'
+import { decodeParamOrNull } from '@/lib/server/route-params'
 import { categoryUrlKey } from '@/lib/seo/category-url'
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
 import { OG_IMAGE_CONTENT_TYPE, OG_IMAGE_SIZE, ogBestLabel, ogSlugLabel } from '@/lib/seo/og-text'
@@ -48,7 +48,7 @@ async function loadCardData(ref: string) {
 
 export default async function OpenGraphImage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const safeSlug = safeDecodeParam(slug) ?? slug
+  const safeSlug = decodeParamOrNull(slug) ?? slug
   const data = await loadCardData(safeSlug)
   const brand = await ogBrandLabel()
   const hero = data ? ogBestLabel([data.titleEn, data.asciiKey]) || 'CATEGORY' : 'CATEGORY'

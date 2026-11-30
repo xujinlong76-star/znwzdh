@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { safeDecodeParam } from '@/lib/server/route-params'
+import { decodeParamOrNull } from '@/lib/server/route-params'
 import { loadPluginDetail } from '@/lib/server/plugin-detail'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
@@ -38,7 +38,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>
 }): Promise<Metadata> {
   const { slug } = await params
-  const safeSlug = safeDecodeParam(slug)
+  const safeSlug = decodeParamOrNull(slug)
   if (!safeSlug) notFound()
 
   const probe = await loadPluginDetail(safeSlug)
@@ -89,7 +89,7 @@ export default async function PluginDetailPage({
   params: Promise<{ slug: string }>
 }) {
   const { slug } = await params
-  const safeSlug = safeDecodeParam(slug)
+  const safeSlug = decodeParamOrNull(slug)
   if (!safeSlug) notFound()
 
   const probe = await loadPluginDetail(safeSlug)

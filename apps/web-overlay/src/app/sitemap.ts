@@ -7,7 +7,7 @@ import { pluginSitemapEntries, authorSitemapEntries, type SitemapPluginRef } fro
 import {
   categoryEntries,
   collectionEntries,
-  countCategorySites,
+  countSitesByCategoryId,
   sceneEntries,
   siteEntries,
   staticEntries,
@@ -180,11 +180,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...siteEntries(origin, sites ?? []),
     ...tagEntries(origin, tags ?? [], MIN_SITES_FOR_TAG_INDEX),
     // 根页也要进 sitemap：新树里它是一级导航入口，站点数来自子树聚合。
-    // 直接把 countCategorySites 的原始计数喂进去，18 个根会全被门槛挡掉。
+    // 直接把 countSitesByCategoryId 的原始计数喂进去，18 个根会全被门槛挡掉。
     ...categoryEntries(
       origin,
       categories ?? [],
-      descendantSiteCounts(categories ?? [], countCategorySites(sites ?? [])),
+      descendantSiteCounts(categories ?? [], countSitesByCategoryId(sites ?? [])),
       MIN_SITES_FOR_CATEGORY_INDEX,
     ),
     ...collectionEntries(origin, collections ?? []),

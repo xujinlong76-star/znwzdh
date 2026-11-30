@@ -26,7 +26,7 @@ export function reachabilityTone(rate: number | null | undefined): {
 }
 
 /** 时间戳 → 「3 天前」这类短相对时间；未来时间与非法值都按「刚刚」处理 */
-export function relativeTime(from: number, now = Date.now()): string {
+export function relativeTimeFromTimestamp(from: number, now = Date.now()): string {
   const diff = now - from
   if (!Number.isFinite(diff) || diff < 60_000) return '刚刚'
   const minutes = Math.floor(diff / 60_000)

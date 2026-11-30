@@ -4,7 +4,7 @@ import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { hubGet } from '@/lib/server/hub'
-import { safeDecodeParam } from '@/lib/server/route-params'
+import { decodeParamOrNull } from '@/lib/server/route-params'
 import type { HubSite } from '@/lib/navhub-api'
 import { TagResultsBoard } from '@/components/tag-results-board'
 import { RelatedTags } from '@/components/related-tags'
@@ -100,7 +100,7 @@ async function loadTagPage(slug: string) {
  */
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
-  const safeSlug = safeDecodeParam(slug)
+  const safeSlug = decodeParamOrNull(slug)
   if (!safeSlug) notFound()
   const { res, sites, tagRes } = await loadTagPage(safeSlug)
   const name = tagRes?.tag?.name ?? safeSlug
@@ -133,7 +133,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function TagDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const safeSlug = safeDecodeParam(slug)
+  const safeSlug = decodeParamOrNull(slug)
   if (!safeSlug) notFound()
   const { res, sites, tagRes, related } = await loadTagPage(safeSlug)
   const canonicalSlug = tagRes?.tag?.slug ?? resolveCanonicalTagSlug(safeSlug) ?? safeSlug

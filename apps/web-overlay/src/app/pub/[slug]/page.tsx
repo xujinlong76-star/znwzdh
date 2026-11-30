@@ -8,7 +8,7 @@ import { JsonLd } from '@/components/json-ld'
 import { SiteFavicon } from '@/components/site-favicon'
 import { EmptyState } from '@/components/ui/empty-state'
 import { hubGetProbe } from '@/lib/server/hub'
-import { safeDecodeParam } from '@/lib/server/route-params'
+import { decodeParamOrNull } from '@/lib/server/route-params'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
@@ -55,7 +55,7 @@ async function loadPublicPage(slug: string) {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
-  const safeSlug = safeDecodeParam(slug)
+  const safeSlug = decodeParamOrNull(slug)
   if (!safeSlug) notFound()
   const probe = await loadPublicPage(safeSlug)
   // 404 判定放 metadata 管线：layout/page 渲染体里抛 notFound() 会被
@@ -95,7 +95,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function PublicPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const safeSlug = safeDecodeParam(slug)
+  const safeSlug = decodeParamOrNull(slug)
   if (!safeSlug) notFound()
   const probe = await loadPublicPage(safeSlug)
   if (probe.status === 'miss') notFound()

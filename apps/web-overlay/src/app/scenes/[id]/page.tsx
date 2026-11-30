@@ -7,7 +7,7 @@ import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
 import { loadSceneDetail, loadScenes, type HubSceneDetail } from '@/lib/server/scenes'
-import { safeDecodeParam } from '@/lib/server/route-params'
+import { decodeParamOrNull } from '@/lib/server/route-params'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
@@ -42,7 +42,7 @@ function sceneCanonical(id: string): string {
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params
-  const safeId = safeDecodeParam(id)
+  const safeId = decodeParamOrNull(id)
   if (!safeId) notFound()
   const probe = await loadSceneDetail(safeId)
   if (probe.status === 'miss') notFound()
@@ -75,7 +75,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function SceneDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const safeId = safeDecodeParam(id)
+  const safeId = decodeParamOrNull(id)
   if (!safeId) notFound()
   const probe = await loadSceneDetail(safeId)
   if (probe.status === 'miss') notFound()

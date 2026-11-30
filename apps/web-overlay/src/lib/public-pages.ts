@@ -58,18 +58,12 @@ export function normalizePublicPageSlugInput(raw: string): string {
 }
 
 /**
- * 标题 slug 化（客户端预览用）：与中枢 slugifyPublicPageTitle 同口径。
+ * 标题 slug 化（客户端预览用）：实现在 `@navhub/core`（唯一事实源，W3-06；
+ * 曾与中枢各一份逐字重复，改一处就要改另一处）。这里只 re-export，调用点不用动。
  * 中文标题 slug 化后为空是常态，兜底 'nav'；最终 slug 由服务端拼随机后缀、
  * 落库前再查重——客户端只做预览，不承诺可用。
  */
-export function slugifyPublicPageTitle(title: string): string {
-  const base = title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 32)
-  return base || 'nav'
-}
+export { slugifyPublicPageTitle } from '@navhub/core'
 
 export function publicPageUrl(slug: string, origin?: string): string {
   const base = origin ?? (typeof window === 'undefined' ? '' : window.location.origin)

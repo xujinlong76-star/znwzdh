@@ -2,7 +2,7 @@
  * 类目站点数的后代聚合（纯函数，页面与 sitemap 共用）。
  *
  * 上游给的计数都按**单个类目自身**统计：中枢 `/api/categories/counts` 是
- * `GROUP BY category_id`，sitemap 侧的 `countCategorySites` 同理。新树里站点只挂
+ * `GROUP BY category_id`，sitemap 侧的 `countSitesByCategoryId` 同理。新树里站点只挂
  * 叶子（G2：一级根只做导航不承载站点），所以直接用那份原始计数，18 个一级根会
  * 全部读成 0 站——根页、首页目录带、`/category` 总览会一致地把每个根判成薄分类。
  *

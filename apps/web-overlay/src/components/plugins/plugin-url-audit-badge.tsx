@@ -15,7 +15,7 @@ import { useEffect, useState } from 'react'
 import { Gauge } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { hubGet } from '@/lib/navhub-api'
-import { reachabilityTone, relativeTime } from '@/lib/plugins/url-audit-badge'
+import { reachabilityTone, relativeTimeFromTimestamp } from '@/lib/plugins/url-audit-badge'
 
 interface AuditSnapshot {
   checked: boolean
@@ -53,7 +53,7 @@ export function PluginUrlAuditBadge({ slug, className }: { slug: string; classNa
   const declared = snapshot.declared ?? 0
   const broken = snapshot.brokenCount ?? 0
   const blocked = snapshot.blockedCount ?? 0
-  const when = snapshot.auditedAt ? relativeTime(snapshot.auditedAt) : ''
+  const when = snapshot.auditedAt ? relativeTimeFromTimestamp(snapshot.auditedAt) : ''
 
   const tooltip =
     `最近一次抽样体检：${sampled}/${declared} 条，本机测得可达率 ${tone.label}` +

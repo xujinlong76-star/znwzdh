@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { safeDecodeParam } from "@/lib/server/route-params";
+import { decodeParamOrNull } from "@/lib/server/route-params";
 
 /**
  * 动态路由参数解码（2026-10-21 软 404/500 治理的基础件）。
@@ -11,7 +11,7 @@ import { safeDecodeParam } from "@/lib/server/route-params";
  * 这类畸形输入会抛 URIError，把一次爬虫探测变成 500。这里锁死：
  *   - 坏输入返回 null（调用方 notFound()），绝不抛错；
  *   - 只解码一次（不把 %2525 解成 %）；
- *   - 每个带动态段的服务端页面都走 safeDecodeParam，而不是自己 decode。
+ *   - 每个带动态段的服务端页面都走 decodeParamOrNull，而不是自己 decode。
  */
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -23,29 +23,29 @@ function overlayFile(rel: string): string {
   return readFileSync(hit, "utf8");
 }
 
-describe("safeDecodeParam", () => {
+describe("decodeParamOrNull", () => {
   it("正常参数原样返回（ASCII 与已解码中文）", () => {
-    expect(safeDecodeParam("ai-coding")).toBe("ai-coding");
-    expect(safeDecodeParam("开源")).toBe("开源");
+    expect(decodeParamOrNull("ai-coding")).toBe("ai-coding");
+    expect(decodeParamOrNull("开源")).toBe("开源");
   });
 
   it("百分号编码只解码一次", () => {
-    expect(safeDecodeParam("%E5%BC%80%E6%BA%90")).toBe("开源");
+    expect(decodeParamOrNull("%E5%BC%80%E6%BA%90")).toBe("开源");
     // 双重编码不会二次解码（调用方拿到的仍是编码后的字面量）
-    expect(safeDecodeParam("%2525")).toBe("%25");
+    expect(decodeParamOrNull("%2525")).toBe("%25");
   });
 
   it("畸形编码返回 null 而不是抛 URIError", () => {
     for (const bad of ["%", "%E0%A4%A", "%ZZ", "%C3"]) {
-      expect(() => safeDecodeParam(bad)).not.toThrow();
-      expect(safeDecodeParam(bad)).toBeNull();
+      expect(() => decodeParamOrNull(bad)).not.toThrow();
+      expect(decodeParamOrNull(bad)).toBeNull();
     }
   });
 
   it("空值/空串返回 null（空动态段不应被当成合法资源名）", () => {
-    expect(safeDecodeParam("")).toBeNull();
-    expect(safeDecodeParam(null)).toBeNull();
-    expect(safeDecodeParam(undefined)).toBeNull();
+    expect(decodeParamOrNull("")).toBeNull();
+    expect(decodeParamOrNull(null)).toBeNull();
+    expect(decodeParamOrNull(undefined)).toBeNull();
   });
 });
 
@@ -62,9 +62,9 @@ describe("动态段服务端页面统一走解码入口", () => {
     "src/app/marketplace/author/[key]/page.tsx",
   ];
 
-  it.each(dynamicPages)("%s 使用 safeDecodeParam 且没有裸 decodeURIComponent", (rel) => {
+  it.each(dynamicPages)("%s 使用 decodeParamOrNull 且没有裸 decodeURIComponent", (rel) => {
     const src = overlayFile(rel);
-    expect(src).toContain("safeDecodeParam");
+    expect(src).toContain("decodeParamOrNull");
     // 辅助函数本身当然用 decodeURIComponent；页面里出现就是绕过了守卫
     expect(src).not.toMatch(/decodeURIComponent\s*\(/);
   });

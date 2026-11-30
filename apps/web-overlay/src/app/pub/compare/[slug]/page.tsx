@@ -6,7 +6,7 @@ import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { EmptyState } from '@/components/ui/empty-state'
 import { hubGetProbe } from '@/lib/server/hub'
-import { safeDecodeParam } from '@/lib/server/route-params'
+import { decodeParamOrNull } from '@/lib/server/route-params'
 import { safeHref } from '@/lib/safe-url'
 import { cn } from '@/lib/utils'
 import {
@@ -71,7 +71,7 @@ function formatFrozenDate(createdAt: number): string {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
-  const safeSlug = safeDecodeParam(slug)
+  const safeSlug = decodeParamOrNull(slug)
   if (!safeSlug) notFound()
   const probe = await loadCompareShare(safeSlug)
   // 404 判定放 metadata 管线：layout/page 渲染体里抛 notFound() 会被
@@ -123,7 +123,7 @@ function FrozenCellValue({ cell, dimensionKey }: { cell: ComparisonCell; dimensi
 
 export default async function CompareSharePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const safeSlug = safeDecodeParam(slug)
+  const safeSlug = decodeParamOrNull(slug)
   if (!safeSlug) notFound()
   const probe = await loadCompareShare(safeSlug)
   if (probe.status === 'miss') notFound()

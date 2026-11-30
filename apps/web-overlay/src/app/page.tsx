@@ -7,7 +7,7 @@ import { hubGet } from "@/lib/server/hub";
 import type { HubPluginItem } from "@/lib/navhub-api";
 import { Metadata } from "next/types";
 import { getProcessedData } from "@/lib/data-loader";
-import { collectDramaSites, countCategorySites } from "@/lib/drama-sites";
+import { collectDramaSites, countCategorySitesInTree } from "@/lib/drama-sites";
 import { getFirstDramaPoster } from "@/lib/server/cinema-media";
 import type { CinemaInitialData } from "@/components/home-drama-cinema";
 import { getFileContent } from "@/lib/github";
@@ -350,7 +350,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
     poster: cinemaPoster,
     dramaSites: Array.isArray(navigationItems) ? collectDramaSites(navigationItems) : [],
     aiToolsCount: Array.isArray(navigationItems)
-      ? countCategorySites(navigationItems, "reg-ai-tools", "AI 工具")
+      ? countCategorySitesInTree(navigationItems, "reg-ai-tools", "AI 工具")
       : null,
     navStatus: Array.isArray(navigationItems) ? "done" : "failed",
   };

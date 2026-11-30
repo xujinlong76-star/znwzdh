@@ -1,6 +1,6 @@
 import { Container } from '@/components/ui/container'
 import { Breadcrumbs } from '@/components/breadcrumbs'
-import { safeDecodeParam } from '@/lib/server/route-params'
+import { decodeParamOrNull } from '@/lib/server/route-params'
 
 /**
  * 作者页只挂服务端面包屑；title/description/canonical 由 page.tsx 提供。
@@ -14,7 +14,7 @@ export default async function MarketplaceAuthorLayout({
   params: Promise<{ key: string }>
 }) {
   const { key } = await params
-  const safeKey = safeDecodeParam(key)
+  const safeKey = decodeParamOrNull(key)
   return (
     <>
       <Container className="pt-4">

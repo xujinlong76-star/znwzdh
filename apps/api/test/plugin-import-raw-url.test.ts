@@ -1,11 +1,11 @@
 /**
- * toRawGithubUrl（p4 插件导入）：blob 链接转 raw 只认 github.com 主机名。
- * 与 overlay 的 safe-url.test.ts 同逻辑（两处各一份实现，各自测）。
+ * toRawGithubUrl（core 唯一事实源，W3-06）：blob 链接转 raw 只认 github.com 主机名。
+ * 与 overlay 的 safe-url.test.ts 同逻辑（实现只在 core 一份，两侧各自测 re-export 链）。
  */
 import { describe, expect, it } from "vitest";
-import { toRawGithubUrl } from "../src/routes/plugins/p4-publish-and-engage.ts";
+import { toRawGithubUrl } from "@navhub/core";
 
-describe("toRawGithubUrl（API 侧）", () => {
+describe("toRawGithubUrl（core 唯一事实源）", () => {
   it("标准 blob 链接正确转 raw", () => {
     expect(toRawGithubUrl("https://github.com/o/r/blob/main/x.json")).toBe(
       "https://raw.githubusercontent.com/o/r/main/x.json",

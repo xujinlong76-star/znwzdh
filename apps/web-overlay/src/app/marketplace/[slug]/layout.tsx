@@ -1,6 +1,6 @@
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { softwareApplicationLd } from '@/lib/seo/json-ld'
-import { safeDecodeParam } from '@/lib/server/route-params'
+import { decodeParamOrNull } from '@/lib/server/route-params'
 import { loadPluginDetail } from '@/lib/server/plugin-detail'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
@@ -30,7 +30,7 @@ export default async function MarketplaceDetailLayout({
   params: Promise<{ slug: string }>
 }) {
   const { slug } = await params
-  const safeSlug = safeDecodeParam(slug)
+  const safeSlug = decodeParamOrNull(slug)
   const meta = safeSlug ? await loadPluginMeta(safeSlug) : null
   const origin = configuredSiteOrigin()
   return (

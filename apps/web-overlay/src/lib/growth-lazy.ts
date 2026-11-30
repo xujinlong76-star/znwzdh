@@ -15,12 +15,18 @@
  *
  * 本模块零值 import（只 import type + growth-season 配置常量），
  * 绝不静态 import growth.ts；类型全部 import type，不占字节。
+ * 唯一例外是 todayKey：它唯一的事实源是 lib/daily-focus（零依赖的纯函数
+ * 叶子模块，W3-06 合一后 growth-lazy 不再自备副本，只从这里 import 并
+ * re-export；daily-focus 不 import growth 侧任何东西，无循环）。
  * /me 侧的重型面板（growth-panel / growth-tasks / growth-season-panel /
  * homepage-guide / growth-heatmap）仍直接 import growth.ts——它们不在首屏
  * 同步集里，把它们也搬进门面等于把整座引擎再搬回来。
  */
 
 import { SEASON_EPOCH_KEY, SEASON_LENGTH_DAYS } from './growth-season'
+import { todayKey } from './daily-focus'
+
+export { todayKey }
 import type {
   AwardOpts,
   DayState,
@@ -55,13 +61,7 @@ export const HOMEPAGE_BANNER_DISMISSED_KEY = 'navhub.growth.homepageBannerDismis
 /** 设为首页一次性奖励（自 growth.ts 逐字搬入，rebase 合流时补进门面） */
 export const HOMEPAGE_CLAIM_XP = 100
 
-/* ---------------- 日期 key 纯函数（自 growth.ts 逐字搬入） ---------------- */
-
-export function todayKey(d: Date = new Date()): string {
-  const m = `${d.getMonth() + 1}`.padStart(2, '0')
-  const day = `${d.getDate()}`.padStart(2, '0')
-  return `${d.getFullYear()}-${m}-${day}`
-}
+/* ---------------- 日期 key 纯函数（todayKey 唯一事实源见 ./daily-focus） ---------------- */
 
 /**
  * 成长日 key：本地时区 04:00 切日——04:00 前的时刻归前一个成长日。

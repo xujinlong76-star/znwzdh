@@ -135,7 +135,7 @@ export function tagEntries(
 }
 
 /** 分类计数：只按主指针（category_id），与类目页 search、/api/categories/counts 同口径 */
-export function countCategorySites(sites: SiteRef[]): Map<string, number> {
+export function countSitesByCategoryId(sites: SiteRef[]): Map<string, number> {
   const counts = new Map<string, number>()
   for (const site of sites ?? []) {
     // 停用站点在 search 里不可见，不能凑分类达标数；否则 sitemap 会提交

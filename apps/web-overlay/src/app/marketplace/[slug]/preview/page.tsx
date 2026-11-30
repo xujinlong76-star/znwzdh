@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { safeDecodeParam } from '@/lib/server/route-params'
+import { decodeParamOrNull } from '@/lib/server/route-params'
 import PluginDetailView from '../plugin-detail-view'
 
 /**
@@ -26,7 +26,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>
 }): Promise<Metadata> {
   const { slug } = await params
-  if (!safeDecodeParam(slug)) notFound()
+  if (!decodeParamOrNull(slug)) notFound()
   return {
     title: '插件预览',
     description: '仅作者与管理员可见的插件预览',
@@ -40,7 +40,7 @@ export default async function PluginPreviewPage({
   params: Promise<{ slug: string }>
 }) {
   const { slug } = await params
-  const safeSlug = safeDecodeParam(slug)
+  const safeSlug = decodeParamOrNull(slug)
   if (!safeSlug) notFound()
   return <PluginDetailView slug={safeSlug} />
 }

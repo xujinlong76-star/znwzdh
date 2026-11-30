@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { hubGetProbe } from '@/lib/server/hub'
 import { hubGet } from '@/lib/server/hub'
-import { safeDecodeParam } from '@/lib/server/route-params'
+import { decodeParamOrNull } from '@/lib/server/route-params'
 import { SiteDetailView } from '@/components/site-detail-view'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import type { Crumb } from '@/lib/seo/json-ld'
@@ -66,7 +66,7 @@ export async function generateStaticParams() {
 const RELATED_LIMIT = 6
 
 async function loadSite(id: string) {
-  const safeId = safeDecodeParam(id)
+  const safeId = decodeParamOrNull(id)
   if (!safeId) return { safeId, probe: { status: 'failed' as const } }
   const probe = await hubGetProbe<HubSite>('/api/sites/' + encodeURIComponent(safeId), 60)
   // 这里**不要**试图用 `connection()` 把降级渲染标成不可缓存。

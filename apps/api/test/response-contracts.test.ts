@@ -33,6 +33,7 @@ import {
   FavoritesListResponse,
   FavoriteUpdateResponse,
   HealthResponse,
+  ImportVaultSyncResponse,
   InstalledPluginsResponse,
   LinkHealthOverviewResponse,
   LinkHealthVisibilityResponse,
@@ -891,6 +892,36 @@ describe("写路由真实响应满足契约（状态码 + 形状）", () => {
     const rows = list.items.filter((i: { query: string }) => i.query === "契约探针");
     expect(rows.length).toBe(1);
     expect(rows[0].resultCount).toBe(7);
+  });
+
+  it("POST /api/vault/import-sync：导入 E2EE 信封同步成功回执满足契约", async () => {
+    // 与追剧/收藏同步不同：本文件直接跑真实响应，所以不进豁免清单。
+    // 完整行为（409 快照/墓碑/上限）由 vault-import-sync.test.ts 覆盖，
+    // 这里只锁成功回执与 ImportVaultSyncResponse 契约一致。
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/vault/import-sync",
+      headers: { "x-navhub-anon-id": "contract-import-vault-user" },
+      payload: {
+        envelope: {
+          version: 2,
+          cipherTextBase64: "QUJD",
+          ivHex: "00112233445566778899aabb",
+          itemCount: 3,
+          updatedAt: 1700000000000,
+          dekAlg: "AES-256-GCM",
+          kdf: { name: "PBKDF2", hash: "SHA-256", iterations: 600000 },
+          wrappedDek: {
+            password: { saltHex: "00112233445566778899aabbccddeeff", ivHex: "00112233445566778899aabb", cipherTextBase64: "QUJD" },
+            recovery: { saltHex: "ffeeddccbbaa99887766554433221100", ivHex: "00112233445566778899aabb", cipherTextBase64: "REVG" },
+          },
+        },
+        expectedRevision: 0,
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    expectRoutedContract("POST /api/vault/import-sync", ImportVaultSyncResponse, res.json());
+    expect(res.json()).toMatchObject({ ok: true, revision: 1, envelopeVersion: 2 });
   });
 
   it("插件安装（POST）与卸载（DELETE 别名 / POST）以及星标", async () => {

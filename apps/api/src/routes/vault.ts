@@ -207,6 +207,48 @@ export const vaultRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
   });
 
   /**
+   * 拉取当前导入 E2EE 加密信封（commit 6 Step 4 换设备解密验证用）。
+   *
+   * 与 POST 同表 user_import_vault_sync、同口径：
+   *  - 有信封且未墓碑 → 200，信封全量 JSON + revision + etag；
+   *  - 无行或已墓碑 → 404 + code IMPORT_VAULT_CLEARED（与 POST 的
+   *    「无行带正 revision」同一机读码；墓碑行附 revision 供客户端识别
+   *    「删」是一次更新而不是丢数据）；
+   *  - 身份形状与 GET /api/vault/sync 一致（读路径不设路由级限流，
+   *    与 vault GET 同口径；写路径的 30/min 只拦写放大）。
+   * 服务端只存密文 envelope，不解析、不解密；解密在换设备端用口令/
+   * 恢复密钥路径完成。
+   */
+  app.get("/api/vault/import-sync", async (req, reply) => {
+    const rawIdentity = requestIdentityOf(req as never);
+    if (!rawIdentity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
+    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    // 拉取同样落 canonical：旧 id 的信封不能在新 id 下看起来「丢了」
+    const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
+    const record = await ctx.repo.getImportVaultEnvelope(identity);
+    if (!record || record.deletedAt !== null) {
+      reply.code(404);
+      return {
+        error: record
+          ? "云端导入信封已被清除：本机 revision 对应的云端备份已不存在"
+          : "云端没有导入信封：尚未完成一次加密上锁",
+        code: "IMPORT_VAULT_CLEARED",
+        current: null,
+        revision: record ? record.revision : null,
+        hint: "请先在本机完成一次加密上锁（Step 4），再到换设备拉取验证",
+      };
+    }
+    reply.header("etag", `"${record.revision}"`);
+    return {
+      ok: true,
+      envelope: JSON.parse(record.envelope) as unknown,
+      revision: record.revision,
+      envelopeVersion: record.envelopeVersion,
+      updatedAt: record.updatedAt,
+    };
+  });
+
+  /**
    * 清除云端金库。
    */
   app.delete("/api/vault/sync", async (req, reply) => {

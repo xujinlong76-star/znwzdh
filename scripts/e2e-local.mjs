@@ -57,6 +57,7 @@ if (!pair) {
 }
 
 console.log(`[e2e-local] 使用端口：Web ${pair.web} / API ${pair.api}`)
+console.log(`[e2e-local] PLAYWRIGHT_BASE_URL=http://127.0.0.1:${pair.web}`)
 console.log('[e2e-local] 若上一个 E2E 被强杀，data/e2e/navhub-e2e.db 可能仍被占用；')
 console.log('[e2e-local] 那时 e2e-web-server 会重试 20 次后报错，请按提示清理残留进程。')
 
@@ -70,11 +71,12 @@ const child = spawn(process.execPath, ['node_modules/@playwright/test/cli.js', .
     ...process.env,
     NAVHUB_WEB_PORT: String(pair.web),
     NAVHUB_API_PORT: String(pair.api),
-    // 显式覆盖 baseURL：配置里 BASE_URL 会读 NAVHUB_WEB_PORT，但若外部环境
-    // 已设了 PLAYWRIGHT_TEST_BASE_URL（指向某个运行中的站点），它会优先于端口，
-    // 那就变成「对着别人的服务器跑用例」——这里清掉，保证测的是本次启动的进程。
     PLAYWRIGHT_TEST_BASE_URL: '',
-    // 本机冷启动（turbopack 首次编译 + 另一套开发栈抢 CPU）常常超过配置默认的
+    // DIY 等 spec 用自己的 BASE_URL 常量读 PLAYWRIGHT_BASE_URL（不读配置的 baseURL），
+    // 不设它就会连默认的 :3000——即使 Web 实际起在别的端口。两处口径一致，
+    // 都指向本次启动的 Web 进程；同时覆盖掉外部传入的旧值，避免对着别人的服务器跑用例。
+    PLAYWRIGHT_BASE_URL: `http://127.0.0.1:${pair.web}`,
+    PLAYWRIGHT_TEST_BASE_URL: `http://127.0.0.1:${pair.web}`,
     // 120 秒；CI 上不会走到这里（它直接用 `playwright test`）。可用同名环境变量覆盖。
     NAVHUB_E2E_SERVER_TIMEOUT: process.env.NAVHUB_E2E_SERVER_TIMEOUT || '300000',
     // 独立输出目录：Next 16 按输出目录加单实例锁，与别的会话共用 .next-e2e 时

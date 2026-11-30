@@ -3,6 +3,7 @@ import {
   extractSiteFromFolderInLayout,
   isSafeHttpUrl,
   mergeSiteIntoTargetInLayout,
+  mergeSiteOrderWithStored,
   migrateLayoutToV2,
   moveBatchSitesInLayout,
   packSitesToFolderInLayout,
@@ -221,5 +222,61 @@ describe('DIY Phase 3: Bento 异形卡、微型文件夹、批量移动与声明
     const originalMaxBottom = overwritten.layout.breakpoints.lg.reduce((m, b) => Math.max(m, b.y + b.h), 0)
     const appendedBlocks = appended.layout.breakpoints.lg.filter((b) => b.id.startsWith('custom_pack_'))
     expect(appendedBlocks.every((b) => b.y >= originalMaxBottom)).toBe(true)
+  })
+})
+
+describe('DIY 1.2/3.3：折叠窗口绝不能当成容器全量顺序写回', () => {
+  it('mergeSiteOrderWithStored：已存为准在前、传入独有 id 追加，不丢不乱序', () => {
+    expect(mergeSiteOrderWithStored(['a', 'b', 'c'], ['b', 'c', 'd'])).toEqual(['a', 'b', 'c', 'd'])
+    expect(mergeSiteOrderWithStored([], ['a', 'b'])).toEqual(['a', 'b'])
+    expect(mergeSiteOrderWithStored(['a', 'b'], [])).toEqual(['a', 'b'])
+    expect(mergeSiteOrderWithStored(['a', 'b', 'a'], ['b', 'c', 'c'])).toEqual(['a', 'b', 'c'])
+  })
+
+  it('moveBatchSitesInLayout：传入折叠窗口时仍保留窗口外的已存站点并按落点卡换算索引', () => {
+    const v2 = migrateLayoutToV2(
+      {
+        version: 1,
+        categoryOrder: ['ai-tools', 'frontend'],
+        siteOrderByCategory: {
+          'ai-tools': ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10'],
+          frontend: ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7'],
+        },
+      },
+      { catalogCategoryIds: ['ai-tools', 'frontend'] },
+    )
+    // 模拟 1.2/3.3 实测：目标子组 7 站只渲染窗口 4 项，落点卡 f2 在窗口下标 1；
+    // 源容器 10 站只传窗口 4 项。旧实现会把目标写回 4+2=6 项、源写回 4-2=2 项。
+    const moved = moveBatchSitesInLayout(v2, {
+      siteIds: ['s1', 's2'],
+      sourceContainerMap: new Map([
+        ['s1', { containerId: 'ai-tools', displayedIds: ['s1', 's2', 's3', 's4'] }],
+        ['s2', { containerId: 'ai-tools', displayedIds: ['s1', 's2', 's3', 's4'] }],
+      ]),
+      targetContainerId: 'frontend',
+      targetIndex: 1,
+      targetDisplayedIds: ['f1', 'f2', 'f3', 'f4'],
+    })
+    expect(moved!.blockOverrides['frontend']?.siteOrder).toEqual([
+      'f1',
+      's1',
+      's2',
+      'f2',
+      'f3',
+      'f4',
+      'f5',
+      'f6',
+      'f7',
+    ])
+    expect(moved!.blockOverrides['ai-tools']?.siteOrder).toEqual([
+      's3',
+      's4',
+      's5',
+      's6',
+      's7',
+      's8',
+      's9',
+      's10',
+    ])
   })
 })

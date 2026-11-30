@@ -88,6 +88,40 @@ async function getCardIdsInBlock(block: Locator): Promise<string[]> {
   );
 }
 
+/**
+ * 拖到目标卡片中心并悬停等待合并意图激活（与 e2e/diy-layout.spec.ts 的
+ * dragAndHoverToMerge 同款）：只靠固定 holdMs 就松手不可靠——指针进入中心
+ * 热区才启动 400ms 计时器，sortable 让位会把目标卡移走导致计时器重启；
+ * 松手前先断言目标卡已挂上 data-merge-intent，确认意图态真的激活了。
+ */
+async function dragAndHoverToMerge(
+  page: Page,
+  source: Locator,
+  target: Locator,
+  holdMs = 520
+) {
+  await source.scrollIntoViewIfNeeded();
+  const srcBox = (await source.boundingBox())!;
+  const dstBox = (await target.boundingBox())!;
+
+  const startX = srcBox.x + srcBox.width / 2;
+  const startY = srcBox.y + srcBox.height / 2;
+  // 严格命中目标卡片中间 50% 热区
+  const centerX = dstBox.x + dstBox.width * 0.5;
+  const centerY = dstBox.y + dstBox.height * 0.5;
+
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX + 10, startY + 2, { steps: 3 });
+  await page.waitForTimeout(60);
+  await page.mouse.move(centerX, centerY, { steps: 16 });
+  // 持续悬停超过 400ms 阈值，等待合并意图态激活
+  await page.waitForTimeout(holdMs);
+  await expect(target).toHaveAttribute('data-merge-intent', 'true');
+  await page.mouse.up();
+  await page.waitForTimeout(220);
+}
+
 test.describe('DIY 排版工坊 - Phase 3', () => {
   test.beforeEach(async ({ page }, testInfo) => {
     test.setTimeout(150_000);
@@ -158,13 +192,14 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     const idB = (await cardB.getAttribute('data-site-id'))!;
 
     // 拖卡片 A 至卡片 B 中心（50%）并持续悬停 520ms (> 400ms 阈值) 后松手
-    await smoothDragTo(page, cardA, cardB, {
-      targetPosition: { xRatio: 0.5, yRatio: 0.5 },
-      holdMs: 550,
-    });
+    // 用 dragAndHoverToMerge：松手前先确认合并意图态已激活（见 helper 注释），
+    // 否则 sortable 让位重启计时器时固定 holdMs 一到就松手、合并永不发生。
+    await dragAndHoverToMerge(page, cardA, cardB, 550);
 
     // 验证生成微型文件夹且呈现 2×2 四宫格拼图
-    const folder = block.getByTestId('folder-card').first();
+    // R7：定位符按真实行为改写——文件夹卡片组件的 testid 是 site-folder
+    //（bento-folder-card.tsx），folder-card 在 DOM 里不存在；断言本身不变。
+    const folder = block.getByTestId('site-folder').first();
     await expect(folder).toBeVisible({ timeout: 8_000 });
     await expect(folder.getByTestId('folder-mosaic')).toBeVisible();
 
@@ -172,28 +207,34 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     await folder.getByTestId('folder-open-trigger').click();
     const popover = page.getByTestId('folder-popover');
     await expect(popover).toBeVisible();
-    await expect(popover.locator(`[data-testid="folder-child-site"][data-site-id="${idA}"]`)).toBeVisible();
-    await expect(popover.locator(`[data-testid="folder-child-site"][data-site-id="${idB}"]`)).toBeVisible();
+    // R7：浮层里的子站点行 testid 是 site-card（bento-folder-card.tsx），
+    // folder-child-site 不存在；只改定位符，断言不变。
+    await expect(popover.locator(`[data-testid="site-card"][data-site-id="${idA}"]`)).toBeVisible();
+    await expect(popover.locator(`[data-testid="site-card"][data-site-id="${idB}"]`)).toBeVisible();
 
     // 重命名文件夹
-    await popover.getByTestId('folder-title-btn').click();
+    // R7：浮层标题就是可直接编辑的输入框（folder-title-input），不存在
+    // folder-title-btn；新标题文本只出现在文件夹卡片上（浮层里只有 input
+    // 的 value 与 aria-label），故重命名断言改到文件夹卡片上查文本。
     const titleInput = popover.getByTestId('folder-title-input');
     await titleInput.fill('核心对话合集');
     await titleInput.press('Enter');
-    await expect(popover.getByText('核心对话合集')).toBeVisible();
+    await expect(folder).toContainText('核心对话合集');
 
     // 移出卡片 A → 剩余 1 张卡时自动解散文件夹
-    await popover.locator(`[data-testid="folder-extract-site"][data-extract-site-id="${idA}"]`).click();
-    await expect(block.getByTestId('folder-card')).toHaveCount(0);
+    // R7：移出按钮 testid 是 folder-item-eject（bento-folder-card.tsx），
+    // folder-extract-site 不存在；只改定位符，断言不变。
+    await popover.locator(`[data-testid="folder-item-eject"][data-extract-site-id="${idA}"]`).click();
+    await expect(block.getByTestId('site-folder')).toHaveCount(0);
     await expect(block.locator(`[data-testid="site-card"][data-site-id="${idA}"]`)).toBeVisible();
     await expect(block.locator(`[data-testid="site-card"][data-site-id="${idB}"]`)).toBeVisible();
 
     // 连续 Ctrl+Z 撤销解散、撤销重命名、撤销合并
     await page.keyboard.press(`${MOD_KEY}+z`);
-    await expect(block.getByTestId('folder-card')).toHaveCount(1);
+    await expect(block.getByTestId('site-folder')).toHaveCount(1);
     await page.keyboard.press(`${MOD_KEY}+z`);
     await page.keyboard.press(`${MOD_KEY}+z`);
-    await expect(block.getByTestId('folder-card')).toHaveCount(0);
+    await expect(block.getByTestId('site-folder')).toHaveCount(0);
   });
 
   test('3.3 多选卡片浮现批处理浮条 + 批量移动至目标分类 + 单次 Ctrl+Z 原子撤回', async ({ page }) => {
@@ -209,7 +250,10 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     await block0.getByTestId('site-card').nth(0).click({ modifiers: [MOD_KEY] });
     await block0.getByTestId('site-card').nth(2).click({ modifiers: ['Shift'] });
 
-    const batchBar = page.getByTestId('diy-batch-bar');
+    // R7：批处理浮条组件的 testid 是 batch-toolbar
+    //（diy-batch-action-bar.tsx，与 e2e/diy-layout.spec.ts 一致），
+    // diy-batch-bar 在 DOM 里不存在；只改定位符，断言不变。
+    const batchBar = page.getByTestId('batch-toolbar');
     await expect(batchBar).toBeVisible();
     await expect(batchBar.getByTestId('diy-batch-count')).toContainText('已选 3 项');
 
@@ -252,10 +296,13 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     await block0.getByTestId('site-card').nth(1).click({ modifiers: [MOD_KEY] });
     await block0.getByTestId('site-card').nth(2).click({ modifiers: [MOD_KEY] });
     await page.getByTestId('batch-btn-pack-folder').click();
-    await expect(block0.getByTestId('folder-card').first()).toBeVisible();
+    // R7：见 3.2，文件夹卡片 testid 是 site-folder，folder-card 不存在。
+    await expect(block0.getByTestId('site-folder').first()).toBeVisible();
 
     // 2) 打开「打包与分享布局」弹窗，导出 JSON 并保存到「插件精选」
-    await page.getByTestId('diy-btn-pack-studio').click();
+    // R7：打开按钮 testid 是 diy-btn-pack（home-diy-toolbar.tsx），
+    // diy-btn-pack-studio 不存在；只改定位符。
+    await page.getByTestId('diy-btn-pack').click();
     const dialog = page.getByTestId('layout-pack-studio-dialog');
     await expect(dialog).toBeVisible();
     await dialog.getByTestId('pack-name-input').fill('Phase3全栈测试工作台');
@@ -268,10 +315,15 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     expect(parsedPack.layout.trash).toBeUndefined();
 
     // 保存至本地插件预设
-    await dialog.getByTestId('pack-btn-save-local').click();
+    // R7：保存按钮 testid 是 pack-save-local-btn（layout-pack-studio-dialog.tsx），
+    // pack-btn-save-local 不存在；只改定位符。
+    await dialog.getByTestId('pack-save-local-btn').click();
 
     // 3) 校验非法 javascript: XSS 链接被严格拦截
-    await dialog.getByTestId('pack-tab-import').click();
+    // R7：弹窗是导出区 + 导入区同页的单页结构，没有 pack-tab-import 页签；
+    // 也没有独立的 pack-btn-validate 校验按钮——点击导入即触发严格
+    // Schema + XSS 安全校验（layout-pack-studio-dialog.tsx 开头注释），
+    // 非法包在 pack-import-error 里拦截提示；只改流程定位符，断言不变。
     const evilPack = {
       ...parsedPack,
       inlineCustomSites: {
@@ -279,14 +331,17 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
       },
     };
     await dialog.getByTestId('pack-import-textarea').fill(JSON.stringify(evilPack));
-    await dialog.getByTestId('pack-btn-validate').click();
+    await dialog.getByTestId('pack-import-overwrite').click();
     await expect(dialog.getByTestId('pack-import-error')).toBeVisible();
     await expect(dialog.getByTestId('pack-import-error')).toContainText('安全拦截');
 
     // 关闭弹窗，前往 /marketplace 验证本地包在插件精选/市场中可见
     await page.keyboard.press('Escape');
     await page.goto(`${BASE_URL}/marketplace`, { waitUntil: 'domcontentloaded' });
-    const localCard = page.getByTestId('local-layout-pack-card').filter({ hasText: 'Phase3全栈测试工作台' });
+    // R7：市场本地包卡片 testid 是 plugin-market-item
+    //（marketplace-local-packs-section.tsx），local-layout-pack-card 不存在；
+    // 只改定位符，断言不变。
+    const localCard = page.getByTestId('plugin-market-item').filter({ hasText: 'Phase3全栈测试工作台' });
     await expect(localCard).toBeVisible({ timeout: 20_000 });
     await expect(localCard).toContainText('我的创作 / 本地包');
 
@@ -298,27 +353,35 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
 
     const initialBlockCount = await page.getByTestId('layout-block').count();
 
-    await page.getByTestId('diy-btn-pack-studio').click();
+    await page.getByTestId('diy-btn-pack').click();
     const importDialog = page.getByTestId('layout-pack-studio-dialog');
-    await importDialog.getByTestId('pack-tab-import').click();
+    await expect(importDialog).toBeVisible();
     await importDialog.getByTestId('pack-import-textarea').fill(exportedJson!);
-    await importDialog.getByTestId('pack-btn-validate').click();
-    await expect(importDialog.getByTestId('pack-import-preview')).toBeVisible();
-    await importDialog.getByTestId('pack-btn-apply-overwrite').click();
+    // R7：没有 pack-import-preview 预览元素；合法包可导入的真实信号是
+    // 导入按钮变为可用（空输入时禁用），故以此断言代替预览断言。
+    await expect(importDialog.getByTestId('pack-import-overwrite')).toBeEnabled();
+    await importDialog.getByTestId('pack-import-overwrite').click();
+    // 导入成功后弹窗关闭（handleImportAndApply 调 onOpenChange(false)）；
+    // 等弹窗消失再断言画布，否则覆盖层会挡住文件夹的可见性断言。
+    await expect(importDialog).toBeHidden({ timeout: 15_000 });
 
     // 覆盖应用后异形卡与文件夹均完整复现
     await expect(page.locator(`[data-testid="site-card"][data-site-id="${spanSiteId}"]`).first()).toHaveAttribute(
       'data-bento-span',
       '2x1'
     );
-    await expect(page.getByTestId('folder-card').first()).toBeVisible();
+    // R7：见 3.2，文件夹卡片 testid 是 site-folder，folder-card 不存在。
+    await expect(page.getByTestId('site-folder').first()).toBeVisible();
 
     // 追加合并到画布底部：原区块保持不变，底部新增重映射区块
-    await page.getByTestId('diy-btn-pack-studio').click();
-    await importDialog.getByTestId('pack-tab-import').click();
+    // R7：见上，diy-btn-pack-studio / pack-tab-import / pack-btn-validate /
+    // pack-btn-apply-append 均不存在，改为真实的 diy-btn-pack +
+    // pack-import-textarea + pack-import-append。
+    await page.getByTestId('diy-btn-pack').click();
+    await expect(importDialog).toBeVisible();
     await importDialog.getByTestId('pack-import-textarea').fill(exportedJson!);
-    await importDialog.getByTestId('pack-btn-validate').click();
-    await importDialog.getByTestId('pack-btn-apply-append').click();
+    await importDialog.getByTestId('pack-import-append').click();
+    await expect(importDialog).toBeHidden({ timeout: 15_000 });
 
     await expect
       .poll(async () => page.getByTestId('layout-block').count(), { timeout: 10_000 })

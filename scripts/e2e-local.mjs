@@ -19,25 +19,38 @@
  * 刻意**不做**的：不自动杀进程。占用端口的可能是同事正在跑的开发栈，
  * 按端口猜测并 kill 的代价太高；检测到长期占用时只报出端口，由人决定。
  */
-import { createServer } from 'node:net'
+import { createConnection } from 'node:net'
 import { spawn } from 'node:child_process'
 
-/** 端口是否可绑定（能绑上就说明没人监听；用完立刻释放） */
+/**
+ * 端口是否空闲（连接检测：连得上说明有人监听=被占，连不上/拒绝=空闲）。
+ *
+ * 为什么不用 bind 检测：Windows 上 SO_REUSEADDR 让 bind 对已监听端口也报
+ * 成功，旧实现会把别的开发栈占着的 3200/8900 误判为空闲，Playwright 起栈
+ * 随即报端口冲突。连接检测直接问「有人在听吗」，不受此影响；超时 1 秒
+ * 兜底，避免半开连接挂住扫描。
+ */
 function isFree(port) {
   return new Promise((resolve) => {
-    const server = createServer()
-    server.unref()
-    server.on('error', () => resolve(false))
-    server.listen(port, '127.0.0.1', () => {
-      server.close(() => resolve(true))
-    })
+    let done = false
+    const finish = (free) => {
+      if (done) return
+      done = true
+      socket.destroy()
+      resolve(free)
+    }
+    const socket = createConnection({ host: '127.0.0.1', port })
+    socket.unref()
+    socket.once('connect', () => finish(false))
+    socket.once('error', () => finish(true))
+    socket.setTimeout(1000, () => finish(true))
   })
 }
 
 /**
  * 找一对空闲端口。
  *
- * Web 与 API 的起始点刻意错开：两者都要能绑上才算这一对可用，
+ * Web 与 API 的起始点刻意错开：两者都要连不上才算这一对可用，
  * 避免「Web 端口空着但 API 端口被占」导致 Playwright 起来后才失败。
  * 扫描上限 200 个，够避开常见的开发栈与代理端口。
  */
@@ -57,6 +70,7 @@ if (!pair) {
 }
 
 console.log(`[e2e-local] 使用端口：Web ${pair.web} / API ${pair.api}`)
+console.log(`[e2e-local] PLAYWRIGHT_BASE_URL=http://127.0.0.1:${pair.web}`)
 console.log('[e2e-local] 若上一个 E2E 被强杀，data/e2e/navhub-e2e.db 可能仍被占用；')
 console.log('[e2e-local] 那时 e2e-web-server 会重试 20 次后报错，请按提示清理残留进程。')
 
@@ -70,11 +84,12 @@ const child = spawn(process.execPath, ['node_modules/@playwright/test/cli.js', .
     ...process.env,
     NAVHUB_WEB_PORT: String(pair.web),
     NAVHUB_API_PORT: String(pair.api),
-    // 显式覆盖 baseURL：配置里 BASE_URL 会读 NAVHUB_WEB_PORT，但若外部环境
-    // 已设了 PLAYWRIGHT_TEST_BASE_URL（指向某个运行中的站点），它会优先于端口，
-    // 那就变成「对着别人的服务器跑用例」——这里清掉，保证测的是本次启动的进程。
     PLAYWRIGHT_TEST_BASE_URL: '',
-    // 本机冷启动（turbopack 首次编译 + 另一套开发栈抢 CPU）常常超过配置默认的
+    // DIY 等 spec 用自己的 BASE_URL 常量读 PLAYWRIGHT_BASE_URL（不读配置的 baseURL），
+    // 不设它就会连默认的 :3000——即使 Web 实际起在别的端口。两处口径一致，
+    // 都指向本次启动的 Web 进程；同时覆盖掉外部传入的旧值，避免对着别人的服务器跑用例。
+    PLAYWRIGHT_BASE_URL: `http://127.0.0.1:${pair.web}`,
+    PLAYWRIGHT_TEST_BASE_URL: `http://127.0.0.1:${pair.web}`,
     // 120 秒；CI 上不会走到这里（它直接用 `playwright test`）。可用同名环境变量覆盖。
     NAVHUB_E2E_SERVER_TIMEOUT: process.env.NAVHUB_E2E_SERVER_TIMEOUT || '300000',
     // 独立输出目录：Next 16 按输出目录加单实例锁，与别的会话共用 .next-e2e 时

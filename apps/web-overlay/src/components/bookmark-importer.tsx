@@ -996,7 +996,12 @@ export function BookmarkImporter({
           body: JSON.stringify({ items: chunk }),
         })
         if (res.ok) {
-          const data = await res.json().catch(() => null) as ImportHealthProbeResponse | null
+          // 单批响应解析失败只丢这一批：外层循环继续跑下一批，已完成的体检结果已保留；
+          // res.ok 已判定过，这里只剩 body 不是合法 JSON 的可能，不应中断整个体检。
+          const data = await res.json().catch(() => {
+            /* 体检分批响应解析失败：丢这一批即可，循环继续下一批，已完成结果已保留 */
+            return null
+          }) as ImportHealthProbeResponse | null
           if (data && Array.isArray(data.results)) {
             setHealthByFingerprint((prev) => applyImportHealthResults(prev, data.results))
           }
@@ -1427,18 +1432,48 @@ export function BookmarkImporter({
     )
   }
 
-  /** 恢复密钥打印：新窗口只印密钥本身，不印其它页面内容 */
+  /** 恢复密钥打印：隐藏 iframe 只印密钥本身，不印其它页面内容 */
   const handleLockPrintKey = () => {
     if (!lockRecoveryKey) return
-    const w = window.open('', '_blank', 'width=480,height=360')
-    if (!w) {
+    // 不用 window.open：noopener 会让 Chrome 返回 null、拿不到窗口句柄写文档，
+    // 不加 noopener 又过不了全仓 window.open 守卫；改用同页隐藏 iframe 调 print，
+    // 无新窗口、无 opener、无弹窗拦截。文档用 DOM API 搭建，不用 document.write
+    //（全仓禁 HTML 字符串写入点，见 video-pip-html-sink）。
+    const iframe = document.createElement('iframe')
+    iframe.style.position = 'fixed'
+    iframe.style.width = '0'
+    iframe.style.height = '0'
+    iframe.style.border = '0'
+    iframe.setAttribute('aria-hidden', 'true')
+    document.body.appendChild(iframe)
+    const doc = iframe.contentDocument
+    const win = iframe.contentWindow
+    if (!doc || !win) {
+      iframe.remove()
       setLockError('浏览器拦截了打印窗口，请先下载恢复密钥保存')
       return
     }
-    w.document.write(`<!doctype html><title>NavHub 导入恢复密钥</title><body style="font-family:monospace;padding:24px"><h1>NavHub 导入恢复密钥</h1><p style="font-size:20px;letter-spacing:2px">${formatRecoveryKey(lockRecoveryKey)}</p><p>只在生成时显示一次，请妥善保存。忘口令时凭它开锁云端导入信封；丢了就打不开。</p></body>`)
-    w.document.close()
-    w.focus()
-    w.print()
+    const title = doc.createElement('title')
+    title.textContent = 'NavHub 导入恢复密钥'
+    doc.head.appendChild(title)
+    doc.body.style.fontFamily = 'monospace'
+    doc.body.style.padding = '24px'
+    const heading = doc.createElement('h1')
+    heading.textContent = 'NavHub 导入恢复密钥'
+    doc.body.appendChild(heading)
+    const keyLine = doc.createElement('p')
+    keyLine.style.fontSize = '20px'
+    keyLine.style.letterSpacing = '2px'
+    keyLine.textContent = formatRecoveryKey(lockRecoveryKey)
+    doc.body.appendChild(keyLine)
+    const tip = doc.createElement('p')
+    tip.textContent = '只在生成时显示一次，请妥善保存。忘口令时凭它开锁云端导入信封；丢了就打不开。'
+    doc.body.appendChild(tip)
+    win.focus()
+    win.print()
+    const cleanup = () => iframe.remove()
+    win.addEventListener('afterprint', cleanup, { once: true })
+    window.setTimeout(cleanup, 60_000)
   }
 
   /** 拉取验证：GET 云端信封，用恢复密钥解密，比对条数与本机一致才算验证通过 */
@@ -2270,7 +2305,7 @@ export function BookmarkImporter({
                     </p>
                   )}
                   {lockPhase === 'conflict' && lockConflict && (
-                    <div className="space-y-2 rounded-lg border border-amber-500/25 bg-amber-500/10 p-2.5 text-amber-700 dark:text-amber-300">
+                    <div className="space-y-2 rounded-lg border border-pinned/25 bg-pinned/10 p-2.5 text-pinned-foreground">
                       <p className="leading-relaxed font-semibold">云端导入信封已被其它设备更新</p>
                       <p className="leading-relaxed">{IMPORT_VAULT_CONFLICT_COPY}</p>
                       <p className="leading-relaxed">
@@ -2285,7 +2320,7 @@ export function BookmarkImporter({
                     </div>
                   )}
                   {lockPhase === 'tooLarge' && lockTooLarge && (
-                    <div className="space-y-2 rounded-lg border border-amber-500/25 bg-amber-500/10 p-2.5 text-amber-700 dark:text-amber-300">
+                    <div className="space-y-2 rounded-lg border border-pinned/25 bg-pinned/10 p-2.5 text-pinned-foreground">
                       <p className="leading-relaxed font-semibold">导入信封超过 512KB 上限</p>
                       <p className="leading-relaxed">{IMPORT_VAULT_TOO_LARGE_COPY}</p>
                       {lockTooLarge.sizeBytes !== undefined && (
@@ -2297,7 +2332,7 @@ export function BookmarkImporter({
                     </div>
                   )}
                   {lockPhase === 'error' && lockError && (
-                    <div className="space-y-2 rounded-lg border border-red-500/25 bg-red-500/10 p-2.5 text-red-700 dark:text-red-400">
+                    <div className="space-y-2 rounded-lg border border-destructive/25 bg-destructive/10 p-2.5 text-destructive-text">
                       <p className="leading-relaxed font-semibold">上锁失败：{lockError}</p>
                       <div className="flex flex-wrap gap-2">
                         {lockCleared && (
@@ -2532,7 +2567,7 @@ export function BookmarkImporter({
                     <Badge variant="secondary" className="font-mono bg-muted/80 px-2 py-0.5 rounded-full">个人收藏 {counts.privateSelected}</Badge>
                     <Badge variant="secondary" className="font-mono bg-muted/80 px-2 py-0.5 rounded-full">公共投稿 {counts.publicSelected}</Badge>
                     {aiClassifiedCount > 0 && <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">✨ AI 补全 {aiClassifiedCount} 条</Badge>}
-                    {aiLocalOnlyCount > 0 && <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400">🔒 {aiLocalOnlyCount} 条私密仅本地归类，未发给 AI</Badge>}
+                    {aiLocalOnlyCount > 0 && <Badge variant="outline" className="border-pinned/30 bg-pinned/10 text-pinned-foreground">🔒 {aiLocalOnlyCount} 条私密仅本地归类，未发给 AI</Badge>}
                   </div>
                   <p className="text-[11px] text-muted-foreground">
                     格式 {parseMeta?.format ?? '—'} · 公共库索引 {indexReady ? publicSiteCount : '不可用'} 站 · 识别文件夹 {parseMeta?.folders ?? 0} 个 · 批内重复丢弃 {parseMeta?.duplicates ?? 0} 条

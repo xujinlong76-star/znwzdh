@@ -48,12 +48,9 @@ import { pushPluginUndo } from '@/lib/plugin-undo'
 import { Badge } from '@/components/ui/badge'
 import {
   Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
+import { AccessibleDialogContent } from '@/components/ui/accessible-dialog'
 import {
   ArrowLeft,
   Radio,
@@ -1575,20 +1572,19 @@ export default function AdminPluginsPage() {
 
         {/* 驳回理由输入弹窗 */}
         <Dialog open={rejectModalOpen} onOpenChange={setRejectModalOpen}>
-          <DialogContent className="max-w-md p-6">
-            <DialogHeader>
-              <DialogTitle className="text-base font-semibold text-foreground">
-                {rejectPluginItem?.pendingVersion
-                  ? `驳回新版本 v${rejectPluginItem.pendingVersion}「${rejectPluginItem.name}」`
-                  : `驳回插件「${rejectPluginItem?.name}」`}
-              </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground pt-1">
-                {rejectPluginItem?.pendingVersion
-                  ? '只驳回这个待审新版本，线上已上架的当前版本不受影响。请向作者说明驳回原因。'
-                  : '请向作者说明驳回原因（如：格式错误、包含死链、类目不合理等）。'}
-              </DialogDescription>
-            </DialogHeader>
-
+          <AccessibleDialogContent
+            className="max-w-md p-6"
+            title={
+              rejectPluginItem?.pendingVersion
+                ? `驳回新版本 v${rejectPluginItem.pendingVersion}「${rejectPluginItem.name}」`
+                : `驳回插件「${rejectPluginItem?.name}」`
+            }
+            description={
+              rejectPluginItem?.pendingVersion
+                ? '只驳回这个待审新版本，线上已上架的当前版本不受影响。请向作者说明驳回原因。'
+                : '请向作者说明驳回原因（如：格式错误、包含死链、类目不合理等）。'
+            }
+          >
             <div className="py-3 space-y-1.5">
               <label htmlFor="admin-reject-note" className="text-xs font-medium text-foreground block">
                 驳回备注（可选，最多 500 字）：
@@ -1627,14 +1623,15 @@ export default function AdminPluginsPage() {
                 </span>
               </button>
             </DialogFooter>
-          </DialogContent>
+          </AccessibleDialogContent>
         </Dialog>
 
         {/* 清单与差异审查弹窗 */}
         <Dialog open={auditModalOpen} onOpenChange={setAuditModalOpen}>
-          <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle className="text-base flex items-center gap-2">
+          <AccessibleDialogContent
+            className="sm:max-w-2xl max-h-[85vh] overflow-y-auto"
+            title={
+              <span className="flex items-center gap-2">
                 <FileCode className="w-4 h-4 text-primary" />
                 <span>
                   审查{auditPluginItem?.pendingVersion ? '待审新版本' : '待上架插件'}：
@@ -1643,12 +1640,10 @@ export default function AdminPluginsPage() {
                 <span className="text-xs font-mono text-muted-foreground px-2 py-0.5 rounded bg-muted">
                   v{auditPluginItem?.pendingVersion ?? auditPluginItem?.version}
                 </span>
-              </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">
-                比对该插件与此前已发布版本清单的增量差异，审查是否存在安全隐患或越权变更。
-              </DialogDescription>
-            </DialogHeader>
-
+              </span>
+            }
+            description="比对该插件与此前已发布版本清单的增量差异，审查是否存在安全隐患或越权变更。"
+          >
             {auditPluginItem && (
               <div className="space-y-4 py-2">
                 {/* 概览指标 */}
@@ -1782,22 +1777,21 @@ export default function AdminPluginsPage() {
                 </button>
               </div>
             </DialogFooter>
-          </DialogContent>
+          </AccessibleDialogContent>
         </Dialog>
 
         {/* 官方资源同步结果弹窗 */}
         <Dialog open={syncModalOpen} onOpenChange={setSyncModalOpen}>
-          <DialogContent className="max-w-md">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-base">
+          <AccessibleDialogContent
+            className="max-w-md"
+            title={
+              <span className="flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-amber-500" />
                 <span>官方插件资源同步完成</span>
-              </DialogTitle>
-              <DialogDescription className="text-xs">
-                山羊胡已完成与代码库最新官方资源目录的增量同步。
-              </DialogDescription>
-            </DialogHeader>
-
+              </span>
+            }
+            description="山羊胡已完成与代码库最新官方资源目录的增量同步。"
+          >
             {syncResult && (
               <div className="space-y-3 py-2 text-xs">
                 <div className="grid grid-cols-4 gap-2 text-center">
@@ -1849,7 +1843,7 @@ export default function AdminPluginsPage() {
                 知道了
               </button>
             </DialogFooter>
-          </DialogContent>
+          </AccessibleDialogContent>
         </Dialog>
 
         {/* 底部导航 */}

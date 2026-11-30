@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
-import { encryptVaultV2, type VaultItem } from "@navhub/core";
+import { encryptVaultV2, decryptVaultV2WithRecoveryKey, type VaultItem } from "@navhub/core";
 import { IMPORT_VAULT_TOMBSTONE_TTL_MS } from "@navhub/store";
 
 const ID = "anon-import-sync-0001";
@@ -240,6 +240,51 @@ describe("导入信封仓储乐观并发", () => {
     expect([w1.ok, w2.ok].filter(Boolean)).toHaveLength(1);
     expect((await ctx.repo.getImportVaultEnvelope(ID_REPO))?.revision).toBe(2);
   });
+});
+
+describe("端到端：1000 条锁 → POST 落库 → GET 拉取 → 恢复密钥解密（commit 6 Step 4）", () => {
+  const ID_E2E = "anon-import-sync-e2e-0001";
+  const H_E2E = { "x-navhub-anon-id": ID_E2E };
+  const e2eItems = (n: number): VaultItem[] =>
+    Array.from({ length: n }, (_, i) => ({
+      id: `bm-${i}`,
+      title: `示例书签标题 ${i} 常用网站收藏`,
+      url: `https://example-${i}.com/some/path/to/page?x=1`,
+      description: "这是一条中等长度的书签描述，用于估算真实导入体积。",
+      tags: ["工具", "收藏"],
+      category: "常用",
+      createdAt: 1700000000000 + i,
+    }));
+
+  it("解密后明文与原文一致（1000 条，在 512KB 内）", async () => {
+    const original = e2eItems(1000);
+    const { envelope, recoveryKey } = await encryptVaultV2(original, "e2e-passphrase-123");
+    const bytes = Buffer.byteLength(JSON.stringify(envelope), "utf8");
+    // eslint-disable-next-line no-console
+    console.info(`[import-vault-e2e] items=1000 envelopeJsonBytes=${bytes} limit=${LIMIT} over=${bytes > LIMIT}`);
+    expect(bytes).toBeLessThan(LIMIT);
+    const saved = await post(H_E2E, { envelope, expectedRevision: 0 });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json()).toMatchObject({ ok: true, revision: 1, envelopeVersion: 2 });
+    // 换设备拉取：GET 回的信封与 POST 的是同一份（revision 一致）
+    const fetched = await app.inject({ method: "GET", url: "/api/vault/import-sync", headers: H_E2E });
+    expect(fetched.statusCode).toBe(200);
+    expect(fetched.json()).toMatchObject({ ok: true, revision: 1, envelopeVersion: 2 });
+    expect(fetched.json().envelope.itemCount).toBe(1000);
+    // 恢复密钥路径解密：明文与原文逐条一致
+    const decrypted = await decryptVaultV2WithRecoveryKey(fetched.json().envelope, recoveryKey);
+    expect(decrypted).toEqual(original);
+  }, 60000);
+
+  it("5000 条全量本次不做端到端：信封超限约 3.7 倍（只量体积，不 POST）", async () => {
+    // 上限 512KB 不改、分片不擅自做：5000 条全量 E2E 本次做不了，
+    // 分片/压缩/增量三选项已汇报给协调者定夺。此处只留实测数作证据。
+    const { envelope } = await encryptVaultV2(e2eItems(5000), "e2e-passphrase-123");
+    const bytes = Buffer.byteLength(JSON.stringify(envelope), "utf8");
+    // eslint-disable-next-line no-console
+    console.info(`[import-vault-e2e] items=5000 envelopeJsonBytes=${bytes} limit=${LIMIT} over=${bytes > LIMIT}`);
+    expect(bytes).toBeGreaterThan(LIMIT);
+  }, 60000);
 });
 
 describe("真实信封体积实测（encryptVaultV2 真加密）", () => {

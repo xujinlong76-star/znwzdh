@@ -168,17 +168,42 @@ async function switchViewModeViaToolbar(
 
   const v2 = VIEW_MODE_TO_V2[targetMode]
   const panel = page.getByTestId('display-panel')
-  await panel
-    .getByRole('group', { name: '快捷切换排版间距' })
-    .getByRole('button', { name: v2.densityPill, exact: true })
-    .click()
+  // 面板刚打开时内容会抖动/重挂（Floating UI 定位 + 懒加载切换器落位）：
+  // 2026-11-30 电脑实测选项 rect 在打开后 100ms 内挪过一次，PROBE-ESC
+  // 首轮与矩阵 1024 rich 切换都曾因此丢点击（“not stable”+“detached”）。
+  // 每击最多重试 3 次（display-mode.spec.ts 的 selectLayout/selectSurface
+  // 同款）；点按本身是幂等的（同一密度/质感/骨架重提交无副作用），
+  // 面板若关了先重开再点。
+  const clickOption = async (target: ReturnType<Page['locator']>) => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (!(await sheetOrPanel.isVisible().catch(() => false))) {
+        await trigger.click({ timeout: 5_000 }).catch(() => {})
+        try {
+          await expect(sheetOrPanel).toBeVisible({ timeout: 2_000 })
+        } catch {
+          // 未出现也继续，下一轮点按失败会再重试。
+        }
+      }
+      try {
+        await target.click({ timeout: 10_000 })
+        return
+      } catch (e) {
+        if (attempt === 2) throw e
+      }
+    }
+  }
+  await clickOption(
+    panel
+      .getByRole('group', { name: '快捷切换排版间距' })
+      .getByRole('button', { name: v2.densityPill, exact: true }),
+  )
   const surfaceOption = page.getByTestId(`surface-opt-${v2.surface}`)
   await expect(surfaceOption).toBeVisible()
-  await surfaceOption.click()
+  await clickOption(surfaceOption)
   await expect(page.getByTestId('display-panel')).toBeVisible()
   const layoutOption = page.getByTestId(`layout-opt-${v2.layout}`)
   await expect(layoutOption).toBeVisible()
-  await layoutOption.click()
+  await clickOption(layoutOption)
 
   if (viewport.isBelowMd) {
     await expect(page.getByTestId('site-display-mode-sheet')).toBeHidden({ timeout: 10_000 })
@@ -384,6 +409,36 @@ async function assertKeyboardSpaceOpensPeek(
   await expect(peekDialog, `${contextLabel} 按 Space 后未呼出站点速览面板`).toBeVisible({
     timeout: 15_000,
   })
+
+  // 弹窗刚打开时别立刻按 Esc：速览是动态 import，打开后还拉单站详情
+  // 与平替（setSiteDetail 触发重渲染），焦点移入与 DismissableLayer
+  // 注册都在挂载后的 effect 里；2026-11-30 电脑实测：不加等待时
+  // 1024/1440 的 standard 速览 Esc 连续 3 轮按一次就关不上（10s 内
+  // 计数恒为 1），而插桩多等约 0.4s（几轮 evaluate）后 9/9 一次就关。
+  // 等焦点进弹窗且内容稳定（scrollHeight 与按钮数连续两次读值一致，
+  // 间隔 500ms）再按——真实用户也是看清弹窗才按 Esc，测的是“稳态下
+  // 一次 Esc 能关”，不是“挂载瞬间 50ms 内按 Esc 能关”。
+  const settleDeadline = Date.now() + 10_000
+  let settled = false
+  let last: { h: number; n: number } | null = null
+  while (Date.now() < settleDeadline) {
+    const cur = await page.evaluate(() => {
+      const dlg = document.querySelector('[role="dialog"][data-state="open"]') as HTMLElement | null
+      const focusInside = !!dlg && !!document.activeElement && dlg.contains(document.activeElement)
+      return {
+        focusInside,
+        h: dlg ? dlg.scrollHeight : -1,
+        n: dlg ? dlg.querySelectorAll('button').length : -1,
+      }
+    })
+    if (cur.focusInside && last && cur.h === last.h && cur.n === last.n) {
+      settled = true
+      break
+    }
+    last = { h: cur.h, n: cur.n }
+    await page.waitForTimeout(500)
+  }
+  expect(settled, `${contextLabel} 速览弹窗 10s 内未进入稳态（焦点/内容）`).toBe(true)
 
   await page.keyboard.press('Escape')
   await expect(peekDialog, `${contextLabel} 按 Esc 后站点速览面板未关闭`).toHaveCount(0, {

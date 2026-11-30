@@ -20,8 +20,7 @@
  * 改了同一判定）；WATCHLIST_STORAGE_KEY 不改，不复活旧 key。
  */
 import type { UnifiedDrama } from "./drama-unified";
-import { isDramaIdKey } from "./drama-unified";
-import { normalizeDramaTitle, type WatchEntry } from "./watchlist";
+import { isDramaIdKey, normalizeDramaTitle, type WatchEntry } from "./watchlist";
 
 /** 去掉全部标点、空白与书名号，只留字母数字与汉字：写法差异的兜底比对。 */
 export function stripTitlePunctuation(title: string): string {

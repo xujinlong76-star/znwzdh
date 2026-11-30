@@ -104,7 +104,7 @@ function setWatchlist(
 const SITES = [{ id: 'nav-hongguo', title: '红果短剧', href: 'https://www.hongguo.com' }]
 
 function renderDrama(): string {
-  return renderToString(createElement(DramaContent, { sites: SITES, dramas: [] }))
+  return renderToString(createElement(DramaContent, { sites: SITES }))
 }
 
 function renderStrip(): string {

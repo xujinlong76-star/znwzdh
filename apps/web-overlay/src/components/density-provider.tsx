@@ -59,6 +59,15 @@ const DENSITY_META: Record<ContentDensity, { label: string; description: string;
 const DensityContext = createContext<DensityContextValue | null>(null)
 
 /**
+ * 登录态缓存：水合时已探过会话，setDensity 直接用它，免得每次切换都先等一次会话
+ * 探测。重负载下一次探测可达数秒 —— 慢的那次 PATCH 会比用户随后在设置页的写入
+ * 更晚落盘，把新值冲回旧值（fix-run-2 实测：切换后 4.7s 才落盘，冲掉了设置页
+ * 刚写的 compact）。未知（水合未完成）时才现探并缓存结果；登录/登出都走整页
+ * 跳转、模块状态随文档重载而重置，不会拿旧缓存跨会话。
+ */
+let loggedInCache: boolean | null = null
+
+/**
  * 密度改动双写云端（I4 修复）。
  *
  * 断点：`setDensity` 只经 `updateUserPreferences` 写 localStorage，登录态下也从不发
@@ -70,8 +79,14 @@ const DensityContext = createContext<DensityContextValue | null>(null)
 function syncDensityToCloud(next: ContentDensity): void {
   void (async () => {
     try {
-      const probe = await probeClientSession()
-      if (probe.kind !== 'ok' || !probe.session.user?.id) return
+      let loggedIn = loggedInCache
+      if (loggedIn === null) {
+        const probe = await probeClientSession()
+        if (probe.kind !== 'ok') return
+        loggedIn = !!probe.session.user?.id
+        loggedInCache = loggedIn
+      }
+      if (!loggedIn) return
       await saveSettingsPatchToCloud({ cardDensity: cardDensityOf(next) })
     } catch {
       /* 云端同步失败不阻断切换：本地已是新值 */
@@ -91,7 +106,9 @@ function syncDensityToCloud(next: ContentDensity): void {
 async function hydrateDensityFromCloud(): Promise<void> {
   try {
     const probe = await probeClientSession()
-    if (probe.kind !== 'ok' || !probe.session.user?.id) return
+    if (probe.kind !== 'ok') return
+    loggedInCache = !!probe.session.user?.id
+    if (!loggedInCache) return
     const localBefore = readUserPreferences()
     const res = await fetch('/api/me/settings', { cache: 'no-store' })
     if (!res.ok) return

@@ -83,8 +83,8 @@ async function guideBadgeCount(page: Page): Promise<number> {
   await expect(trigger).toBeVisible({ timeout: 60_000 });
   await trigger.click();
   const badge = page.getByRole('menuitem', { name: '向导与设首页', exact: true });
-  // 展开后给一点挂载时间，读一次当帧数量
-  await page.waitForTimeout(400);
+  // W2-04：固定 400ms 改条件等待——下拉菜单挂载（任一 menuitem 可见）后再读数量。
+  await page.getByRole('menuitem').first().waitFor({ state: 'visible', timeout: 10_000 });
   const count = await badge.count();
   await page.keyboard.press('Escape');
   return count;

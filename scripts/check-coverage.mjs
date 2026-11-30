@@ -11,8 +11,13 @@
  * 阈值单一事实源为仓库根 coverage-thresholds.json（docs/TESTING-STRATEGY.md §3.2）。
  *
  * 口径（必须与 vitest.config.ts 的 coverage 段保持一致）：
- *   - provider v8，include = apps/api/src 与 packages 下各包的 src（glob 见 vitest.config.ts）
- *   - apps/web 是 vendored 上游底座，不纳入统计
+ *   - provider v8，include = apps/api/src 与 packages 下各包的 src
+ *     + apps/web/src（W2-02，2026-11-30 起纳入统计）
+ *   - apps/web 是 vendored 上游底座，**只出数、不设门禁**（reportOnly）：
+ *     它单独成行打印、参与 --zero 清单，但不计入全局 totals、不参与
+ *     任何阈值判定；全局与分区域 floor 仍只对 apps/api + packages 计。
+ *     前端 floor 待凭实测数另定，见 coverage-thresholds.json 的
+ *     reportOnlyAreas 标注。
  *   - all 开启（vitest 默认），因此**没被任何测试 import 到的文件也会以 0% 计入**
  *     ——这正是我们要的信号：上一轮靠人工静态比对才发现的零覆盖写端点，
  *     以后看这个数字就能发现。
@@ -39,13 +44,16 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const COVERAGE_DIR = resolve(REPO_ROOT, "coverage");
 const SUMMARY_FILE = resolve(COVERAGE_DIR, "coverage-summary.json");
 
-/** 覆盖率归属分组：按源码路径前缀切分，顺序即打印顺序 */
+/** 覆盖率归属分组：按源码路径前缀切分，顺序即打印顺序。
+ *  reportOnly 的区域只出数：单独成行打印，但不计入全局 totals、不参与阈值判定。 */
 const AREAS = [
   { name: "apps/api", prefix: "apps/api/src/" },
   { name: "packages/core", prefix: "packages/core/src/" },
   { name: "packages/store", prefix: "packages/store/src/" },
   { name: "packages/ai", prefix: "packages/ai/src/" },
   { name: "packages/mcp", prefix: "packages/mcp/src/" },
+  // W2-02（2026-11-30）：apps/web 只出数不设门禁；floor 待凭实测数另定。
+  { name: "apps/web", prefix: "apps/web/src/", reportOnly: true },
 ];
 
 const args = process.argv.slice(2);
@@ -92,8 +100,15 @@ const summary = JSON.parse(readFileSync(SUMMARY_FILE, "utf8"));
 const norm = (p) => p.replace(/\\/g, "/");
 const rel = (p) => {
   const n = norm(p);
-  const at = n.indexOf("/apps/api/") >= 0 ? n.indexOf("/apps/api/") : n.indexOf("/packages/");
-  return at >= 0 ? n.slice(at + 1) : n;
+  // W2-02（2026-11-30 补）：锚点必须覆盖全部 AREAS 前缀。此前只认 /apps/api/ 与
+  // /packages/，apps/web/src/** 的 1248 个文件全落进“(其他)”、apps/web 行
+  // 0 文件却显示 100%，且“(其他)”计入设门禁 totals，等于是把前端稀释进了门禁。
+  const anchors = ["/apps/api/", "/apps/web/", "/packages/"];
+  for (const a of anchors) {
+    const at = n.indexOf(a);
+    if (at >= 0) return n.slice(at + 1);
+  }
+  return n;
 };
 
 const pct = (n) => `${n.toFixed(2)}%`;
@@ -127,9 +142,12 @@ for (const [file, data] of Object.entries(summary)) {
 
 const ratio = (c) => (c.total === 0 ? 100 : (c.covered / c.total) * 100);
 const rows = [
-  ...AREAS.map((a) => ({ area: a.name, ...buckets.get(a.name) })),
+  ...AREAS.map((a) => ({ area: a.name, reportOnly: Boolean(a.reportOnly), ...buckets.get(a.name) })),
   ...(other.files > 0 ? [{ area: "(其他)", ...other }] : []),
 ];
+// 全局 totals 与阈值判定只对设门禁的区域计；reportOnly 区域（apps/web）只单行打印。
+// “(其他)”同样不计——未归类文件不得稀释或拉低门禁数字（只打印行与 --zero 清单）。
+const gatedRows = rows.filter((r) => !r.reportOnly && r.area !== "(其他)");
 
 const jsonMode = has("--json");
 if (jsonMode) {
@@ -141,9 +159,9 @@ if (jsonMode) {
           ["lines", "functions", "branches"].map((k) => [
             k,
             {
-              pct: Number(ratio({ total: rows.reduce((s, r) => s + r[k].total, 0), covered: rows.reduce((s, r) => s + r[k].covered, 0) }).toFixed(2)),
-              total: rows.reduce((s, r) => s + r[k].total, 0),
-              covered: rows.reduce((s, r) => s + r[k].covered, 0),
+              pct: Number(ratio({ total: gatedRows.reduce((s, r) => s + r[k].total, 0), covered: gatedRows.reduce((s, r) => s + r[k].covered, 0) }).toFixed(2)),
+              total: gatedRows.reduce((s, r) => s + r[k].total, 0),
+              covered: gatedRows.reduce((s, r) => s + r[k].covered, 0),
             },
           ]),
         ),
@@ -162,7 +180,7 @@ if (jsonMode) {
   );
 } else {
   console.log(`[coverage] 产物目录：${COVERAGE_DIR}`);
-  console.log("[coverage] 口径：apps/api/src + packages/*/src（apps/web 为 vendored 底座，不计入）\n");
+  console.log("[coverage] 口径：apps/api/src + packages/*/src（设门禁）；apps/web/src 只出数、不设门禁\n");
   console.log("  区域                 文件数   零覆盖   lines      functions  branches");
   for (const r of rows) {
     console.log(
@@ -171,15 +189,15 @@ if (jsonMode) {
     );
   }
   const totalOf = (k) => ({
-    total: rows.reduce((s, r) => s + r[k].total, 0),
-    covered: rows.reduce((s, r) => s + r[k].covered, 0),
+    total: gatedRows.reduce((s, r) => s + r[k].total, 0),
+    covered: gatedRows.reduce((s, r) => s + r[k].covered, 0),
   });
   const L = totalOf("lines");
   const F = totalOf("functions");
   const B = totalOf("branches");
   console.log(
-    `\n  总体                 ${String(rows.reduce((s, r) => s + r.files, 0)).padStart(6)} ` +
-      `${String(zeros.length).padStart(7)}   ${pct(ratio(L)).padStart(8)}   ${pct(ratio(F)).padStart(8)}   ${pct(ratio(B)).padStart(8)}`,
+    `\n  总体（设门禁区域合计，不含只出数的 apps/web）${String(gatedRows.reduce((s, r) => s + r.files, 0)).padStart(6)} ` +
+      `${String(gatedRows.reduce((s, r) => s + r.zeroFiles.length, 0)).padStart(7)}   ${pct(ratio(L)).padStart(8)}   ${pct(ratio(F)).padStart(8)}   ${pct(ratio(B)).padStart(8)}`,
   );
   console.log(
     `  （明细：lines ${L.covered}/${L.total}，functions ${F.covered}/${F.total}，branches ${B.covered}/${B.total}）`,
@@ -202,7 +220,7 @@ const check = (name, max, key) => {
     console.error(`[coverage] --max-${key} 需要一个数字，收到：${flag(`--max-${key}`)}`);
     process.exit(2);
   }
-  const c = { total: rows.reduce((s, r) => s + r[key === "lines" ? "lines" : "functions"].total, 0), covered: rows.reduce((s, r) => s + r[key === "lines" ? "lines" : "functions"].covered, 0) };
+  const c = { total: gatedRows.reduce((s, r) => s + r[key === "lines" ? "lines" : "functions"].total, 0), covered: gatedRows.reduce((s, r) => s + r[key === "lines" ? "lines" : "functions"].covered, 0) };
   const actual = ratio(c);
   if (actual < max) failures.push(`${name} ${pct(actual)} < 阈值 ${pct(max)}`);
 };
@@ -220,7 +238,7 @@ if (thresholdsPath) {
   let t;
   try { t = JSON.parse(readFileSync(full, "utf8")); }
   catch (e) { console.error(`[coverage] 阈值文件解析失败：${e.message}`); process.exit(2); }
-  const totalOf = (k) => ({ total: rows.reduce((s, r) => s + r[k].total, 0), covered: rows.reduce((s, r) => s + r[k].covered, 0) });
+  const totalOf = (k) => ({ total: gatedRows.reduce((s, r) => s + r[k].total, 0), covered: gatedRows.reduce((s, r) => s + r[k].covered, 0) });
   const keymap = { lines: "lines", functions: "functions", branches: "branches", statements: "lines" };
   const fail = (name, actual, min) => failures.push(`${name} ${pct(actual)} < floor ${pct(min)}`);
   if (t.global) {

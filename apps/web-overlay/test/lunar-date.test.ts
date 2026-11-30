@@ -7,8 +7,12 @@
  *    固定 Asia/Shanghai 渲染（U-424 P0），锚点按北京中午构造，在任何
  *    TZ 下结果相同——本文件默认档（UTC）测的就是它。
  * 2. 精确入口 `formatLunarDateExact` 在东八区走 lunar-javascript
- *    （官方口径），其余时区回落 Intl。东八区断言只在
- *    `getTimezoneOffset() === -480` 时跑：`TZ=Asia/Shanghai pnpm vitest run test/lunar-date.test.ts`。
+ *    （官方口径），其余时区回落 Intl。两档都在本文件内显式切时区测：
+ *    `Asia/Shanghai` 档与 `America/New_York` 档各自由 beforeAll 设
+ *    `process.env.TZ`（Node 运行期改 TZ 即时生效，已实测）、afterAll
+ *    恢复原值；不再用 `it.skipIf(!IN_PLUS_8)` 按运行环境跳过
+ *    （W2-07，2026-11-30）。时区恢复写在 afterAll，避免 TZ 泄漏到
+ *    同 worker 的后续测试文件（isolate:false）。
  * 3. 已知偏差钉死：ICU 把 2027 正月初一算成 2 月 7 日（朔在
  *    2 月 6 日 23:56 北京时，擦着午夜），官方农历（香港天文台、
  *    国务院国办发明电〔2026〕10 号）是 2 月 6 日。同步入口在
@@ -21,14 +25,29 @@
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   formatLunarDate,
   formatLunarDateExact,
   lunarPartsFromLibrary,
 } from '@/lib/lunar-date'
 
-const IN_PLUS_8 = new Date().getTimezoneOffset() === -480
+/**
+ * 显式切时区（W2-07）：Node 运行期改 process.env.TZ 即时生效
+ * （getTimezoneOffset() 随之变），用完必须在 afterAll 恢复原值，
+ * 否则 TZ 会泄漏到同 worker 的后续测试文件（isolate:false）。
+ */
+const ORIGINAL_TZ = process.env.TZ
+function useTimezone(tz: string | undefined) {
+  beforeAll(() => {
+    if (tz === undefined) delete process.env.TZ
+    else process.env.TZ = tz
+  })
+  afterAll(() => {
+    if (ORIGINAL_TZ === undefined) delete process.env.TZ
+    else process.env.TZ = ORIGINAL_TZ
+  })
+}
 
 /**
  * 北京中午构造（UTC 04:00 = CST 12:00），避开午夜边界与夏令时切换日。
@@ -67,28 +86,34 @@ describe('2027 正月：ICU 与官方农历的已知偏差（钉死）', () => {
     // 2027-02-06 在它眼里既是腊月三十、也是除夕。
     expect(formatLunarDate(noon(2027, 2, 6))).toBe('农历腊月三十 · 除夕')
   })
+})
+
+describe('精确入口在非东八区回落 Intl，与同步入口一致', () => {
+  useTimezone('America/New_York')
 
   it('非东八区时精确入口回落 Intl，与同步入口一致', async () => {
-    if (IN_PLUS_8) return
     await expect(formatLunarDateExact(noon(2026, 2, 17))).resolves.toBe('农历正月初一 · 春节')
   })
 })
 
 describe('formatLunarDateExact（东八区官方口径）', () => {
-  it.skipIf(!IN_PLUS_8)('2027-02-06 是正月初一 · 春节（官方农历）', async () => {
+  // 时区由本 describe 显式切到东八区，不再按运行环境 skip（W2-07）。
+  useTimezone('Asia/Shanghai')
+
+  it('2027-02-06 是正月初一 · 春节（官方农历）', async () => {
     await expect(formatLunarDateExact(noon(2027, 2, 6))).resolves.toBe('农历正月初一 · 春节')
   })
 
-  it.skipIf(!IN_PLUS_8)('2027-02-05 是腊月廿九 · 除夕', async () => {
+  it('2027-02-05 是腊月廿九 · 除夕', async () => {
     await expect(formatLunarDateExact(noon(2027, 2, 5))).resolves.toBe('农历腊月廿九 · 除夕')
   })
 
-  it.skipIf(!IN_PLUS_8)('2027-03-07 是正月三十，次日恢复二月初一', async () => {
+  it('2027-03-07 是正月三十，次日恢复二月初一', async () => {
     await expect(formatLunarDateExact(noon(2027, 3, 7))).resolves.toBe('农历正月三十')
     await expect(formatLunarDateExact(noon(2027, 3, 8))).resolves.toBe('农历二月初一')
   })
 
-  it.skipIf(!IN_PLUS_8)('lunar-javascript 源与 Intl 源在 2026 年锚点一致', async () => {
+  it('lunar-javascript 源与 Intl 源在 2026 年锚点一致', async () => {
     const parts = await lunarPartsFromLibrary(noon(2026, 2, 17))
     expect(parts).toEqual({ month: 1, day: 1, leap: false })
   })

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { expectStays } from './wait-helpers';
 
 /**
  * SPEC-首访信任-2026-11-27（v2）· AC-2.2b 浏览器级断言（W26 新增，只加测试）。
@@ -97,9 +98,9 @@ test.describe('AC-2.2b · 偏好 slash：mod+K 不聚焦顶栏、不 preventDefa
     const prevented = await pressModKAndReadPrevented(page);
     expect(prevented, 'slash 档不得 preventDefault（交回浏览器默认）').toBe(false);
 
-    // 给懒挂载/延迟聚焦留一个观察窗：这段时间里都不该有搜索框成为焦点
-    await page.waitForTimeout(1_500);
-    expect(await searchInputIsFocused(page), 'slash 档不得把焦点送进顶栏搜索框').toBe(false);
+    // 给懒挂载/延迟聚焦留一个观察窗：这段时间里都不该有搜索框成为焦点。
+    // W2-04：固定 1.5s 睡后断言改持续断言 soak——窗内每 100ms 采样，焦点一旦落入立刻失败。
+    await expectStays(page, async () => !(await searchInputIsFocused(page)), 1500, 'slash 档观察窗内搜索框不得获得焦点');
     // 同时不得有任意 textbox 被脚本抢焦（防止别的监听者顶替）
     const activeTag = await page.evaluate(() => {
       const a = document.activeElement as HTMLElement | null;

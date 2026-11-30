@@ -15,7 +15,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
@@ -61,6 +61,15 @@ let app: Awaited<ReturnType<typeof buildServer>>;
 const USER = "github:brief-tester";
 
 beforeAll(async () => {
+  // W2-07（2026-11-30）：固定时钟——本文件多处用 Date.now() 构造相对时间
+  // 与日期键（briefDateKey），真实时钟会在午夜边界与不同日期跑出不同结果。
+  // 冻结在北京时间 2026-11-30 12:00，fixture 与断言共用同一时刻；afterAll
+  // 恢复真时钟，避免泄漏到同 worker 的后续测试文件（isolate:false）。
+  // 只 fake Date、不碰定时器：app.inject（light-my-request）靠 setImmediate
+  // 派发请求，全量 fake 会把 inject 冻住、全部用例 30s 超时（2026-11-30
+  // me-exams-sync 实测：16 用例中 12 个 inject 用例超时，原文件 23s 全绿）。
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-30T04:00:00.000Z"));
   dir = mkdtempSync(join(tmpdir(), "navhub-brief-"));
   ctx = await createContext(loadConfig({ mode: "lite", sqlitePath: join(dir, "api.db"), corsOrigins: ["*"] }));
   app = await buildServer(ctx);
@@ -183,6 +192,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  vi.useRealTimers(); // W2-07：恢复真时钟（见 beforeAll 固定时钟注释）
   if (app) await app.close();
   if (ctx) await ctx.close();
   if (dir) rmSync(dir, { recursive: true, force: true });

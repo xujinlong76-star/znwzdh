@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
+import { waitForBoxSettled, waitForScrollSettled } from './wait-helpers'
 
 // 第 1 件（只验只报，不动 xiaomaomao.js）：
 // 桌面 1920x1080 实查右下角小猫挂件是否盖住底部栏 DIY 入口、回到顶部、
@@ -75,7 +76,8 @@ test('小猫挂件遮挡与闲置贴边现状测量（桌面 1920x1080）', asyn
   await page.addInitScript(() => { document.documentElement.style.scrollBehavior = 'auto' })
   await page.goto('/')
   await page.waitForLoadState('networkidle')
-  await page.waitForTimeout(5000)
+  // W2-04：删固定 5s——下一行 toBeAttached({ timeout: 60_000 }) 已是条件等待，
+  // 且 U-260 注释自认“networkidle+5s 到不了”，5s 本来就没起作用。
 
   // U-260 前置（2026-11-21），两点：
   // (1) 等挂件 attach：lazyOnload 脚本在冷编译下注入晚，本地 1920px 实测
@@ -94,7 +96,7 @@ test('小猫挂件遮挡与闲置贴边现状测量（桌面 1920x1080）', asyn
       () => !document.querySelector('#xiaomaomao')?.classList.contains('xm-closed'),
       { timeout: 10_000 },
     )
-    await page.waitForTimeout(600) // 入场动画（xm-enter .32s）落定
+    await waitForBoxSettled(page.locator('#xiaomaomao')) // 入场动画落定：box 稳定即返回
   }
 
   const fixed = await fixedElements(page)
@@ -110,7 +112,7 @@ test('小猫挂件遮挡与闲置贴边现状测量（桌面 1920x1080）', asyn
   // 但更符合按钮真实出现条件。首页只有一个「回到顶部」按钮（FloatingQuickNav，
   // ScrollToTop 只挂在 /videos），全页取不会撞 strict-mode。
   await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' as ScrollBehavior }))
-  await page.waitForTimeout(1200)
+  await waitForScrollSettled(page) // 滚到底后滚动落定再量几何
   // U-260 续（2026-11-21）：292937a2 已撤掉全局底部悬浮工具栏，首页不再有
   // 「回到顶部」按钮（只剩 /videos 的 ScrollToTop）；对不存在的定位器调
   // boundingBox() 会等满 30 秒默认超时才抛错，白白烧掉本用例 240 秒预算
@@ -135,7 +137,7 @@ test('小猫挂件遮挡与闲置贴边现状测量（桌面 1920x1080）', asyn
   await page.screenshot({ path: 'test-results/home-cinema.png' })
   // Escape 没关上时改点右上角 ×（小窗开着时背后内容 aria-hidden，须确保关窗后再量闲置）
   await page.keyboard.press('Escape')
-  await page.waitForTimeout(400)
+  // W2-04：删固定 400ms——下一行 toHaveCount(0, { timeout: 10_000 }) 已是条件等待。
   if (await cinemaDialog.count()) {
     await cinemaDialog.getByRole('button', { name: 'Close' }).click()
   }
@@ -150,6 +152,7 @@ test('小猫挂件遮挡与闲置贴边现状测量（桌面 1920x1080）', asyn
   }
 
   await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' as ScrollBehavior }))
+  // W2-04 保留：65 秒不是“等状态”，闲置时长本身就是被测行为（60 秒闲置后贴边半藏）。
   await page.waitForTimeout(65_000)
   const catAfter = await findCat(page)
   const fixedAfter = await fixedElements(page)

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { waitForDiyPersisted, waitForScrollSettled } from './wait-helpers'
 
 /**
  * DIY 排版工坊 Phase 1 端到端验收测试：
@@ -89,6 +90,7 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     expect(box2).not.toBeNull()
 
     // 拖拽第 1 张卡片到第 3 张卡片位置
+    const persistedBefore = await page.evaluate(() => localStorage.getItem('navhub_home_diy_config_v3'))
     await dragBetween(page, box0!, box2!)
 
     const afterIds = await cards.evaluateAll((els) =>
@@ -99,7 +101,10 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
 
     // 验证 Ctrl+Z 撤销精确回滚
     await page.keyboard.press('Control+z')
-    await page.waitForTimeout(250)
+    // W2-04：固定 250ms 改条件等待——前 3 张顺序回到拖拽前即返回。
+    await expect.poll(async () => cards.evaluateAll((els) =>
+      els.slice(0, 3).map((e) => e.getAttribute('data-diy-draggable') || ''),
+    ), { timeout: 10_000 }).toEqual(beforeIds)
     const undoneIds = await cards.evaluateAll((els) =>
       els.slice(0, 3).map((e) => e.getAttribute('data-diy-draggable') || ''),
     )
@@ -107,14 +112,18 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
 
     // 验证 Ctrl+Shift+Z 重做精确恢复
     await page.keyboard.press('Control+Shift+Z')
-    await page.waitForTimeout(250)
+    // W2-04：固定 250ms 改条件等待——前 3 张顺序恢复拖拽后即返回。
+    await expect.poll(async () => cards.evaluateAll((els) =>
+      els.slice(0, 3).map((e) => e.getAttribute('data-diy-draggable') || ''),
+    ), { timeout: 10_000 }).toEqual(afterIds)
     const redoneIds = await cards.evaluateAll((els) =>
       els.slice(0, 3).map((e) => e.getAttribute('data-diy-draggable') || ''),
     )
     expect(redoneIds).toEqual(afterIds)
 
     // 刷新页面验证持久化落盘生效（等待客户端 hydrateHomeDiy 完成 localStorage 复原）
-    await page.waitForTimeout(500)
+    // W2-04：固定 500ms 改条件等待——防抖落盘写进 localStorage 即返回。
+    await waitForDiyPersisted(page, persistedBefore)
     await page.reload({ waitUntil: 'networkidle' })
     await expect
       .poll(
@@ -142,7 +151,8 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     const allSubTab = page.locator('section').first().getByRole('tab', { name: /^全部/ }).first()
     if (await allSubTab.isVisible().catch(() => false)) {
       await allSubTab.click()
-      await page.waitForTimeout(250)
+      // W2-04：固定 250ms 改条件等待——「全部」子视图渲染出多个相邻网格即返回。
+      await expect.poll(async () => page.locator('[data-nav-grid]').count(), { timeout: 10_000 }).toBeGreaterThan(1)
     }
 
     await enterDiyMode(page)
@@ -160,7 +170,7 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     // 滚动到源组末尾与目标组头部交界处，确保源卡片和目标卡片同时处于视口内
     await targetCards.nth(1).scrollIntoViewIfNeeded()
     await page.evaluate(() => window.scrollBy(0, -180))
-    await page.waitForTimeout(200)
+    await waitForScrollSettled(page) // W2-04：滚动落定（替代固定 200ms）
 
     const sourceCard = sourceCards.last()
     const targetCard = targetCards.nth(1)

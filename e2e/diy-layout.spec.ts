@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { test, expect, type Page, type Locator } from '@playwright/test';
+import { waitForBoxSettled, waitForDiyPersisted, waitForScrollSettled } from './wait-helpers';
 
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000';
 // 兼容本地 macOS 与 GitHub Actions Linux CI 的快捷键修饰符
@@ -48,7 +49,7 @@ async function smoothDragTo(
   await page.mouse.move(endX, endY, { steps: options?.steps ?? 18 });
   await page.waitForTimeout(options?.holdMs ?? 150);
   await page.mouse.up();
-  await page.waitForTimeout(250);
+  await waitForBoxSettled(source); // W2-04：落点后布局落定（替代固定 250ms）
 }
 
 /** 按相对像素位移平滑拖拽（适用于 RGL 区块移位与边缘缩放手柄） */
@@ -73,7 +74,7 @@ async function smoothDragByDelta(
   await page.mouse.move(startX + deltaX, startY + deltaY, { steps });
   await page.waitForTimeout(150);
   await page.mouse.up();
-  await page.waitForTimeout(280);
+  await waitForBoxSettled(handle); // W2-04：落点后布局落定（替代固定 280ms）
 }
 
 async function enterDiyMode(page: Page) {
@@ -85,7 +86,8 @@ async function enterDiyMode(page: Page) {
   if (await hydratedPill.count().catch(() => 0)) {
     await hydratedPill.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
   } else {
-    await page.waitForTimeout(800);
+    // W2-04：固定 800ms 改条件等待——DIY 开关按钮可见即水合完成。
+    await page.getByTestId('diy-toggle-btn').first().waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
   }
 
   const toggleBtn = page.getByTestId('diy-toggle-btn').first();
@@ -130,16 +132,16 @@ async function arrangeFirstTwoSideBySide(page: Page) {
   await expect
     .poll(async () => Number(await blockA.getAttribute('data-bento-w')), { timeout: 5_000 })
     .toBeLessThanOrEqual(7);
-  await page.waitForTimeout(350);
+  await waitForBoxSettled(blockA); // W2-04：缩放过渡落定（替代固定 350ms）
 
   // 2) 将区块 B 顶部滚到视口上方（避开右中侧边缘 tab 与底部工具栏），再缩放为 6 列
   await blockB.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' as ScrollBehavior }));
-  await page.waitForTimeout(200);
+  await waitForScrollSettled(page); // W2-04：滚动落定（替代固定 200ms）
   await smoothDragByDelta(page, blockB.getByTestId('block-resize-e'), halfWidthDelta, 0);
   await expect
     .poll(async () => Number(await blockB.getAttribute('data-bento-w')), { timeout: 5_000 })
     .toBeLessThanOrEqual(7);
-  await page.waitForTimeout(350);
+  await waitForBoxSettled(blockB); // W2-04：缩放过渡落定（替代固定 350ms）
 
   const resizedBoxA = (await blockA.boundingBox())!;
   const resizedBoxB = (await blockB.boundingBox())!;
@@ -150,7 +152,7 @@ async function arrangeFirstTwoSideBySide(page: Page) {
     await page.getByTestId('diy-btn-outline').click();
     await expect(page.locator('[data-bento-canvas="rgl"]')).toHaveAttribute('data-bento-outline', 'true');
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
-    await page.waitForTimeout(350);
+    await waitForScrollSettled(page); // W2-04：滚动落定（替代固定 350ms）
 
     for (let attempt = 0; attempt < 2; attempt++) {
       const oBoxA = (await blockA.boundingBox())!;
@@ -168,13 +170,13 @@ async function arrangeFirstTwoSideBySide(page: Page) {
         targetTopY - (hBBox.y + hBBox.height / 2),
         20
       );
-      await page.waitForTimeout(250);
+      await waitForBoxSettled(blockB); // W2-04：拖拽后布局落定（替代固定 250ms）
     }
 
     await page.getByTestId('diy-btn-outline').click();
     await expect(page.locator('[data-bento-canvas="rgl"]')).toHaveAttribute('data-bento-outline', 'false');
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
-    await page.waitForTimeout(450);
+    await waitForScrollSettled(page); // W2-04：滚动落定（替代固定 450ms）
   }
 
   const finalA = (await blockA.boundingBox())!;
@@ -223,6 +225,7 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     const card0 = firstBlock.getByTestId('site-card').nth(0);
     const card2 = firstBlock.getByTestId('site-card').nth(2);
 
+    const persistedBefore = await page.evaluate((key) => localStorage.getItem(key), LAYOUT_STORAGE_KEY);
     await smoothDragTo(page, card0, card2, {
       targetPosition: { xRatio: 0.8, yRatio: 0.5 },
     });
@@ -231,7 +234,8 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     expect(reordered[0]).not.toBe(initialOrder[0]);
     expect(reordered.indexOf(initialOrder[0])).toBeGreaterThanOrEqual(2);
 
-    await page.waitForTimeout(450);
+    // W2-04：固定 450ms 改条件等待——防抖落盘（300ms）写进 localStorage 即返回。
+    await waitForDiyPersisted(page, persistedBefore);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect
       .poll(async () => (await getCardIdsInBlock(page.getByTestId('layout-block').first())).slice(0, 3), {
@@ -407,6 +411,7 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
     await expect(page.getByTestId('layout-block').first()).toBeVisible({ timeout: 25_000 });
     await enterDiyMode(page);
 
+    const persistedBeforeArrange = await page.evaluate((key) => localStorage.getItem(key), LAYOUT_STORAGE_KEY);
     await arrangeFirstTwoSideBySide(page);
 
     const blockA = page.getByTestId('layout-block').nth(0);
@@ -417,7 +422,8 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
     expect(Math.abs(boxA.y - boxB.y)).toBeLessThan(16);
     expect(boxB.x).toBeGreaterThanOrEqual(boxA.x + boxA.width - 4);
 
-    await page.waitForTimeout(450);
+    // W2-04：固定 450ms 改条件等待——防抖落盘写进 localStorage 即返回。
+    await waitForDiyPersisted(page, persistedBeforeArrange);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect
       .poll(async () => page.getByTestId('layout-block').nth(0).getAttribute('data-bento-w'), {
@@ -526,7 +532,7 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
       })
       .toBe('lg');
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.waitForTimeout(250);
+    await waitForScrollSettled(page); // W2-04：滚动落定（替代固定 250ms）
 
     const restoredA = (await blockA.boundingBox())!;
     const restoredB = (await blockB.boundingBox())!;
@@ -567,7 +573,7 @@ async function dragAndHoverToMerge(
   await page.waitForTimeout(holdMs);
   await expect(target).toHaveAttribute('data-merge-intent', 'true');
   await page.mouse.up();
-  await page.waitForTimeout(220);
+  await waitForBoxSettled(target); // W2-04：落点后布局落定（替代固定 220ms）
 }
 
 // ============================================================================
@@ -608,10 +614,12 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     expect(bentoBox.height).toBeGreaterThan(baseBox.height * 1.6);
 
     // 2) 拖拽异形卡调序并验证刷新持久化
+    const persistedBeforeBento = await page.evaluate((key) => localStorage.getItem(key), LAYOUT_STORAGE_KEY);
     await smoothDragTo(page, card0Active, block.getByTestId('site-card').nth(2), {
       targetPosition: { xRatio: 0.85, yRatio: 0.5 },
     });
-    await page.waitForTimeout(450);
+    // W2-04：固定 450ms 改条件等待——防抖落盘写进 localStorage 即返回。
+    await waitForDiyPersisted(page, persistedBeforeBento);
     await page.reload({ waitUntil: 'domcontentloaded' });
     const persistedCard = page
       .locator(`[data-testid="site-card"][data-site-id="${card0Id}"]`)
@@ -620,7 +628,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
 
     // 3) 切换至窄视口（单列容器），验证 2x2 自动降级不撑破所属区块边框
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.waitForTimeout(350);
+    await waitForBoxSettled(page.getByTestId('layout-block').first()); // W2-04：视口切换后重排落定（替代固定 350ms）
 
     const narrowBlockBox = (await page.getByTestId('layout-block').first().boundingBox())!;
     const narrowCardBox = (await persistedCard.boundingBox())!;
@@ -728,7 +736,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
 
     // 2) 拖动任意一张已选卡片至右侧目标分组，中途校验 DragOverlay 计数徽章
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
-    await page.waitForTimeout(200);
+    await waitForScrollSettled(page); // W2-04：滚动落定（替代固定 200ms）
     const dragAnchor = srcBlock
       .locator('[data-testid="site-card"][data-selected="true"]')
       .first();
@@ -740,7 +748,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     await page.mouse.move(anchorBox.x + anchorBox.width / 2, anchorBox.y + anchorBox.height / 2);
     await page.mouse.down();
     await page.mouse.move(anchorBox.x + anchorBox.width / 2 + 12, anchorBox.y + 10, { steps: 4 });
-    await page.waitForTimeout(80);
+    // W2-04：删固定 80ms——下一行 toContainText 自带等待。
     await expect(page.getByTestId('drag-overlay-badge')).toContainText(
       String(selectedIds.length)
     );
@@ -750,7 +758,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     });
     await page.waitForTimeout(150);
     await page.mouse.up();
-    await page.waitForTimeout(250);
+    await waitForBoxSettled(dstBlock); // W2-04：落点后布局落定（替代固定 250ms）
 
     // 校验所有选中项一次性移入目标分类且保持相对顺序
     const srcAfter = await getCardIdsInBlock(srcBlock);

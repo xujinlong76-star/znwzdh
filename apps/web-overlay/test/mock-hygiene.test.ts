@@ -15,6 +15,11 @@ import { fileURLToPath } from 'node:url'
  *   1. 使用 vi.mock( 的测试文件必须出现 vi.resetModules()（afterAll 清缓存）；
  *   2. 写 process.env.X = 的测试文件必须存在 afterAll 钩子（有清理挂载点），
  *      或显式标注 `// mock-hygiene: exempt` 豁免。
+ *   3. 用 vi.stubEnv(/vi.stubGlobal( 的测试文件必须出现 vi.unstubAllEnvs()/
+ *      vi.unstubAllGlobals()（W2-03，2026-11-30 补：此前 2 个文件漏清理）。
+ *   4. 用 vi.spyOn( 的测试文件必须出现 vi.restoreAllMocks() 或 .mockRestore()
+ *      （W2-03，2026-11-30 补：此前 4 个文件在 beforeEach 里静默 console
+ *      后从不恢复，同 worker 的后续文件跟着失声）。
  * 特例豁免：包内 mock 自身模块（vi.mock 指向测试文件同目录的相对路径且文件
  * 内已有 afterEach 恢复）不强制——本守卫只对「跨包/跨模块」mock 提要求，
  * 通过排除以 './' 或 '../' 开头的相对目标近似判定。
@@ -30,16 +35,25 @@ const SCAN_DIRS = [
   'packages/mcp/test',
   'packages/store/test',
   'packages/core/test',
+  // W2-03（2026-11-30）：vitest include 含 scripts/**/*.test.*，扫描集须同口径。
+  'scripts',
 ].filter((d) => existsSync(resolve(ROOT, d)))
 
 function testFiles(): string[] {
   const out: string[] = []
-  for (const dir of SCAN_DIRS) {
-    const abs = resolve(ROOT, dir)
-    for (const f of readdirSync(abs)) {
-      if (f.endsWith('.test.ts')) out.push(join(dir, f))
+  // 递归走：scripts/ 的测试在 scripts/test/ 子目录，顶层 readdir 扫不到。
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(resolve(ROOT, dir), { withFileTypes: true })) {
+      const rel = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        if (entry.name === 'node_modules') continue
+        walk(rel)
+        continue
+      }
+      if (rel.endsWith('.test.ts') || rel.endsWith('.test.mjs')) out.push(rel)
     }
   }
+  for (const dir of SCAN_DIRS) walk(dir)
   return out
 }
 
@@ -98,6 +112,30 @@ describe('测试文件 mock 卫生（isolate:false 重启前提）', () => {
       if (!/\bafterAll\b/.test(src)) offenders.push(rel)
     }
     expect(offenders, '改写 process.env 但没有 afterAll 清理钩子的文件').toEqual([])
+  })
+
+  it('用 vi.stubEnv/vi.stubGlobal 的测试文件必须带 unstub 清理', () => {
+    const offenders: string[] = []
+    for (const rel of trackedTestFiles()) {
+      const src = readFileSync(resolve(ROOT, rel), 'utf8')
+      if (src.includes('mock-hygiene: exempt')) continue
+      if (!src.includes('vi.stubEnv(') && !src.includes('vi.stubGlobal(')) continue
+      if (src.includes('vi.unstubAllEnvs()') || src.includes('vi.unstubAllGlobals()')) continue
+      offenders.push(rel)
+    }
+    expect(offenders, 'vi.stubEnv/vi.stubGlobal 后缺少 unstub 清理的文件').toEqual([])
+  })
+
+  it('用 vi.spyOn 的测试文件必须带 restore 清理', () => {
+    const offenders: string[] = []
+    for (const rel of trackedTestFiles()) {
+      const src = readFileSync(resolve(ROOT, rel), 'utf8')
+      if (src.includes('mock-hygiene: exempt')) continue
+      if (!src.includes('vi.spyOn(')) continue
+      if (src.includes('vi.restoreAllMocks()') || src.includes('.mockRestore()')) continue
+      offenders.push(rel)
+    }
+    expect(offenders, 'vi.spyOn 后缺少 restore 清理的文件').toEqual([])
   })
 
   it('扫描集覆盖了仓库的全部测试目录', () => {

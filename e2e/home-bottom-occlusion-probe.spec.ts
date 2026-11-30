@@ -48,7 +48,8 @@ test('页脚版权行滚到底后是否被小猫盖住', async ({ page }) => {
   })
   await page.goto('/')
   await page.waitForLoadState('networkidle')
-  await page.waitForTimeout(5000)
+  // W2-04：固定 5s 改条件等待——下一步量取的 #xiaomaomao 挂载即返回，不必等满。
+  await expect(page.locator('#xiaomaomao')).toBeAttached({ timeout: 60_000 })
 
   const reached = await scrollToRealBottom(page)
   const cat = await catRect(page)
@@ -78,7 +79,8 @@ test('短剧小窗内「进入短剧专区」与小猫的重叠测量', async ({
   await page.addInitScript(() => { document.documentElement.style.scrollBehavior = 'auto' })
   await page.goto('/')
   await page.waitForLoadState('networkidle')
-  await page.waitForTimeout(5000)
+  // W2-04：固定 5s 改条件等待——下一步量取的 #xiaomaomao 挂载即返回，不必等满。
+  await expect(page.locator('#xiaomaomao')).toBeAttached({ timeout: 60_000 })
 
   const cat = await catRect(page)
   // 44394500 后影院区入口不在首屏流中：点微胶囊开短剧小窗，链接在小窗内

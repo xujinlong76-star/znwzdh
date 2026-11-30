@@ -22,7 +22,11 @@ test('品牌图标：豆包本地图标加载成功且无本地图标 404', asyn
   })
   await page.goto('/')
   await page.waitForLoadState('networkidle')
-  await page.waitForTimeout(3000)
+  // W2-04：固定 3s 改条件等待——豆包图标加载完成（complete 且有宽）即返回。
+  await expect.poll(async () => page.evaluate(() => {
+    const img = document.querySelector('img[alt="豆包 图标"]') as HTMLImageElement | null
+    return img ? img.complete && img.naturalWidth > 0 : false
+  }), { timeout: 15_000 }).toBe(true)
 
   const doubao = await page.evaluate(() => {
     const img = document.querySelector('img[alt="豆包 图标"]') as HTMLImageElement | null

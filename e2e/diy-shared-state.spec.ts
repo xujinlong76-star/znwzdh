@@ -58,7 +58,8 @@ async function closeAppearanceDialog(page: Page) {
   // 导致小窗没关上——而小窗开着时 Radix 会把背后内容 aria-hidden，
   // getByRole 找不到工作台标题。没关上时改点右上角 ×（同一 onOpenChange）。
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(400);
+  // W2-04：固定 400ms 改条件等待——2 秒内 dialog 消失即返回，超时则走下面的 Close 兜底。
+  await page.waitForFunction(() => document.querySelector('[role="dialog"]') === null, { timeout: 2000 }).catch(() => {});
   if (await dialog.count()) {
     await dialog.getByRole('button', { name: 'Close' }).click();
   }

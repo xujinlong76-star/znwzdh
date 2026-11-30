@@ -88,11 +88,16 @@ export default defineConfig({
     //    lint 规则，再按 worker 分组灰度。详见 docs/NEXT-STEPS-PLAN D2。
     execArgv: [`--max-old-space-size=${budget.heapMB}`],
     coverage: {
-      // 覆盖率只统计本仓库自己维护的后端与核心包源码：
+      // 覆盖率统计本仓库自己维护的后端与核心包源码，外加前端 apps/web/src
+      // 的「只出数、不设门禁」上报（W2-02，2026-11-30）：
       // apps/web 是 vendored 的上游底座（apps/web/src 由 overlay 生成），
-      // 把它算进来只会稀释数字且无意义，故不纳入。
+      // 但站内大量业务逻辑（搜索、收藏、考试节点、热榜视图、猫挂件）实际跑
+      // 在这一层；688 个前端测试文件此前无任何覆盖率数字，无法发现前端零
+      // 覆盖文件。先把 apps/web/src/** 纳入统计、只出数；全局与分区域 floor
+      // 仍只对 apps/api + packages 计（见 scripts/check-coverage.mjs 的
+      // reportOnly 口径），下一轮凭实测数再定前端 floor。
       provider: "v8",
-      include: ["apps/api/src/**", "packages/*/src/**"],
+      include: ["apps/api/src/**", "packages/*/src/**", "apps/web/src/**"],
       exclude: ["**/*.d.ts", "**/*.test.ts", "**/node_modules/**"],
       // reporter 组合：
       // - text          : 终端可读摘要（跑完立刻能看）

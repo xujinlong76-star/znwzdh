@@ -762,14 +762,19 @@ jobs:
 
   test-e2e:
     timeout-minutes: 30
-    # 12.3 分钟是 CI 的最长杆。按 spec 分两片并行（每片仍 workers=1，
-    # 保持「本地 SQLite 不并发写」这一前提不变）。
-    name: 浏览器 E2E 自动化测试（Playwright，分片 ${{ matrix.shard }}/2）
+    # W2-05（2026-11-30）：E2E 全量 1205 个用例（playwright --list 实测：
+    # desktop-chrome 407 + desktop-chromium 407 + mobile-narrow 391，56 个 spec；
+    # 旧注释的 12.3 分钟最长杆已过期）。两分片时单分片约 602 用例、workers=1、
+    # retries=2，墙钟逼近 30 分钟 timeout。改为四分片并行（每片仍 workers=1，
+    # 保持「本地 SQLite 不并发写」这一前提不变；各分片独立 runner/checkout/DB，
+    # 互不影响；quarantine 仍只跑分片 1）。timeout-minutes 保持 30 不动（不掩盖超时）。
+    # 根因定位仍未完成（#1969 取消的 job 日志无权读取）；四分片是缓解、不是定因。
+    name: 浏览器 E2E 自动化测试（Playwright，分片 ${{ matrix.shard }}/4）
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
@@ -801,7 +806,7 @@ jobs:
           # --grep-invert @quarantine（TESTING-STRATEGY §4.3）：带 @quarantine tag 的用例
           # 不进主门禁 —— 主 E2E 的红必须只指向真回归，否则长期 flake 会淹没新问题。
           # 隔离用例由独立作业 test-e2e-quarantine 继续跑（continue-on-error），仍留证据。
-          PLAYWRIGHT_JUNIT_OUTPUT_NAME=junit-e2e-${{ matrix.shard }}.xml pnpm test:e2e --grep-invert @quarantine --shard=${{ matrix.shard }}/2 --reporter=list --reporter=junit 2>&1 | tee /tmp/e2e.log
+          PLAYWRIGHT_JUNIT_OUTPUT_NAME=junit-e2e-${{ matrix.shard }}.xml pnpm test:e2e --grep-invert @quarantine --shard=${{ matrix.shard }}/4 --reporter=list --reporter=junit 2>&1 | tee /tmp/e2e.log
           rc=${PIPESTATUS[0]}
           set -e
           if [ "$rc" != "0" ]; then

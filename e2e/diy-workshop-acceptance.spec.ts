@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
+import { waitForBoxSettled, waitForDiyPersisted, waitForScrollSettled } from './wait-helpers';
 
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000';
 // 兼容本地 macOS 与 GitHub Actions Linux CI 的快捷键修饰符
@@ -46,7 +47,7 @@ async function smoothDragTo(
   await page.mouse.move(endX, endY, { steps: options?.steps ?? 18 });
   await page.waitForTimeout(options?.holdMs ?? 150);
   await page.mouse.up();
-  await page.waitForTimeout(250);
+  await waitForBoxSettled(source); // W2-04：落点后布局落定（替代固定 250ms）
 }
 
 /** 按相对像素位移平滑拖拽（适用于 RGL 区块移位与边缘缩放手柄） */
@@ -71,7 +72,7 @@ async function smoothDragByDelta(
   await page.mouse.move(startX + deltaX, startY + deltaY, { steps });
   await page.waitForTimeout(150);
   await page.mouse.up();
-  await page.waitForTimeout(280);
+  await waitForBoxSettled(handle); // W2-04：落点后布局落定（替代固定 280ms）
 }
 
 async function enterDiyMode(page: Page) {
@@ -83,7 +84,8 @@ async function enterDiyMode(page: Page) {
   if (await hydratedPill.count().catch(() => 0)) {
     await hydratedPill.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
   } else {
-    await page.waitForTimeout(800);
+    // W2-04：固定 800ms 改条件等待——DIY 开关按钮可见即水合完成。
+    await page.getByTestId('diy-toggle-btn').first().waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
   }
 
   const toggleBtn = page.getByTestId('diy-toggle-btn').first();
@@ -138,7 +140,7 @@ async function arrangeFirstTwoSideBySide(page: Page) {
     await page.getByTestId('diy-btn-outline').click();
     await expect(page.locator('[data-bento-canvas="rgl"]')).toHaveAttribute('data-bento-outline', 'true');
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.waitForTimeout(250);
+    await waitForScrollSettled(page); // W2-04：滚动落定（替代固定 250ms）
 
     const oBoxA = (await blockA.boundingBox())!;
     const handleB = blockB.getByTestId('block-drag-handle');
@@ -157,7 +159,7 @@ async function arrangeFirstTwoSideBySide(page: Page) {
     await page.getByTestId('diy-btn-outline').click();
     await expect(page.locator('[data-bento-canvas="rgl"]')).toHaveAttribute('data-bento-outline', 'false');
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.waitForTimeout(300);
+    await waitForScrollSettled(page); // W2-04：滚动落定（替代固定 300ms）
   }
 }
 
@@ -201,6 +203,7 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     const card2 = firstBlock.getByTestId('site-card').nth(2);
 
     // 将第 1 张卡片拖到第 3 张卡片右侧
+    const persistedBefore = await page.evaluate((key) => localStorage.getItem(key), LAYOUT_STORAGE_KEY);
     await smoothDragTo(page, card0, card2, {
       targetPosition: { xRatio: 0.8, yRatio: 0.5 },
     });
@@ -209,8 +212,8 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     expect(reordered[0]).not.toBe(initialOrder[0]);
     expect(reordered.indexOf(initialOrder[0])).toBeGreaterThanOrEqual(2);
 
-    // 等待防抖落盘（300ms）后刷新页面验证持久化
-    await page.waitForTimeout(450);
+    // W2-04：固定 450ms 改条件等待——防抖落盘（300ms）写进 localStorage 即返回。
+    await waitForDiyPersisted(page, persistedBefore);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect
       .poll(async () => (await getCardIdsInBlock(page.getByTestId('layout-block').first())).slice(0, 3), {
@@ -400,6 +403,7 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
     await expect(page.getByTestId('layout-block').first()).toBeVisible({ timeout: 25_000 });
     await enterDiyMode(page);
 
+    const persistedBeforeArrange = await page.evaluate((key) => localStorage.getItem(key), LAYOUT_STORAGE_KEY);
     await arrangeFirstTwoSideBySide(page);
 
     const blockA = page.getByTestId('layout-block').nth(0);
@@ -411,8 +415,8 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
     expect(Math.abs(boxA.y - boxB.y)).toBeLessThan(16);
     expect(boxB.x).toBeGreaterThanOrEqual(boxA.x + boxA.width - 4);
 
-    // 刷新页面确认并排布局持久化
-    await page.waitForTimeout(450);
+    // W2-04：固定 450ms 改条件等待——防抖落盘写进 localStorage 即返回。
+    await waitForDiyPersisted(page, persistedBeforeArrange);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect
       .poll(async () => page.getByTestId('layout-block').nth(0).getAttribute('data-bento-w'), {
@@ -530,7 +534,7 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
       })
       .toBe('lg');
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.waitForTimeout(250);
+    await waitForScrollSettled(page); // W2-04：滚动落定（替代固定 250ms）
 
     const restoredA = (await blockA.boundingBox())!;
     const restoredB = (await blockB.boundingBox())!;

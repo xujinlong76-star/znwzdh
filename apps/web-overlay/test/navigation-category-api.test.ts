@@ -7,7 +7,7 @@
  *  3. 定位失败（分片缺失/撕裂/不存在 id）→ 404 且不用空分类冒充；
  *  4. 静态段 category 优先于动态 [id]：category 不是任何现存分类 id，老路由 /api/navigation/<id> 行为不变。
  */
-import { describe, expect, it, vi, beforeEach, afterAll, beforeAll } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach, afterAll, beforeAll } from "vitest";
 import { createServer, type Server } from "node:http";
 import { invalidateContentCache } from "@/lib/github";
 import {
@@ -135,6 +135,14 @@ beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "info").mockImplementation(() => {});
+});
+
+// W2-03（2026-11-30）：beforeEach 里 spyOn 的 console 方法与 vi.stubEnv
+// 必须逐用例恢复，否则 isolate:false 下会泄漏到同 worker 的后续测试文件
+//（console 持续静默、环境变量残留）。
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe("/api/navigation/category/[id] 分片单读接口", () => {

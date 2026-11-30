@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { expectStays, waitForBoxSettled, waitForScrollSettled } from './wait-helpers'
 
 // P1-1：手机端小猫猫挂件盖住市场搜索框右端（390×844，coarse pointer）。
 // 修复在 apps/web-overlay/public/xiaomaomao/xiaomaomao.js：
@@ -43,7 +44,7 @@ async function waitForCat(page: Page, marketParked = false) {
     await expect(page.locator('#xiaomaomao')).toHaveClass(/xm-closed/)
     await expect(page.locator('#xiaomaomao')).toHaveClass(/xm-parked/)
   }
-  await page.waitForTimeout(2000)
+  await waitForBoxSettled(page.locator('#xiaomaomao')) // 入场动画落定：box 稳定即返回
 }
 
 async function scrollToRealBottom(page: Page) {
@@ -177,7 +178,9 @@ test('首页 390px：招呼遵守遮挡门控，主动气泡 5 秒内消失且�
   const seenAt = Date.now()
   await expect(bubble).not.toHaveClass(/xm-show/, { timeout: 6000 })
   expect(Date.now() - seenAt, '单次气泡应自出现起 5 秒内消失').toBeLessThan(5000)
-  await page.waitForTimeout(8000)
+  // W2-04：固定 8s 睡眠改持续断言 soak——8 秒观察窗内每 100ms 采样一次，
+  // 气泡一旦重现立刻失败；睡后断言只能证明最后一刻的状态。
+  await expectStays(page, async () => !(await bubble.evaluate((el) => el.classList.contains('xm-show'))), 8000, '气泡在 8 秒观察窗内不得重现')
   await expect(bubble).not.toHaveClass(/xm-show/)
   await expect(page.locator('#xiaomaomao')).toBeVisible()
 })
@@ -248,7 +251,7 @@ test('市场页 390px：滚过搜索行露出圆标入口，点圆标可唤回�
 
   // S-1：滚过搜索行后，收起的圆标应露出来（仍收起态，可唤回）
   await page.evaluate(() => window.scrollTo({ top: 400, behavior: 'instant' as ScrollBehavior }))
-  await page.waitForTimeout(600)
+  await waitForScrollSettled(page)
   const tab = page.getByLabel('叫出小猫猫')
   await expect(tab).toBeVisible()
   const tabBox = await tab.boundingBox()
@@ -319,8 +322,8 @@ test('市场页 390px：快速下滚回顶（450ms 内）收起位移不算小�
   await page.evaluate(() => window.scrollTo({ top: 200, behavior: 'instant' as ScrollBehavior }))
   await page.waitForTimeout(50)
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }))
-  // 等收起滑动走完（.45s + 余量），再断言终态
-  await page.waitForTimeout(1500)
+  // 等收起滑动走完（.45s + 余量），再断言终态：box 稳定即滑动结束
+  await waitForBoxSettled(page.locator('#xiaomaomao'))
 
   const cat = await page.locator('#xiaomaomao').boundingBox()
   expect(cat, '应找到 #xiaomaomao').toBeTruthy()

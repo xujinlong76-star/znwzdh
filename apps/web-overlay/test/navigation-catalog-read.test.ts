@@ -11,7 +11,7 @@
  *   6. 单个分类按需读：只读该分类的片，不碰整包与其他分类；
  *   7. 路径常量钉子（与中枢 navigation-shards.ts 必须逐字一致）。
  */
-import { describe, expect, it, vi, beforeEach, afterAll, beforeAll } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach, afterAll, beforeAll } from "vitest";
 import { createServer, type Server } from "node:http";
 import { invalidateContentCache } from "@/lib/github";
 import {
@@ -163,6 +163,14 @@ beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "info").mockImplementation(() => {});
+});
+
+// W2-03（2026-11-30）：beforeEach 里 spyOn 的 console 方法与 vi.stubEnv
+// 必须逐用例恢复，否则 isolate:false 下会泄漏到同 worker 的后续测试文件
+//（console 持续静默、环境变量残留）。
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe("loadNavigationCatalog", () => {

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { waitForBoxSettled } from './wait-helpers';
 
 /**
  * 半屏下沉栏 HalfScreenDock（Batch 3 第 12 项）BLOCK 修复的 E2E 回归。
@@ -51,8 +52,8 @@ async function expectDockVisible(page: Page): Promise<void> {
   // 可访问名是「打开外观与阅读设置」——它是浮层触发器，不是旧的外观向导小窗入口）；
   // 旧门条件「等 DIY 入口 pill」已随 44394500 撤掉，不再等待。
   await expect(page.getByRole('button', { name: APPEARANCE_BTN })).toBeVisible({ timeout: 30_000 });
-  // 入场动画（xm-enter .32s）落定，避免量到动画中途的几何
-  await page.waitForTimeout(600);
+  // 入场动画（xm-enter .32s）落定，避免量到动画中途的几何：box 稳定即返回
+  await waitForBoxSettled(page.locator(CAT));
 }
 
 /** 中心点命中判定：返回命中元素描述 + 是否落在目标内 / 猫内 / 快捷坞内 */
@@ -138,7 +139,7 @@ test.describe('半屏下沉栏遮挡回归（BLOCK 修复）', () => {
         () => !document.querySelector('#xiaomaomao')?.classList.contains('xm-closed'),
         { timeout: 10_000 },
       );
-      await page.waitForTimeout(600); // 入场动画（xm-enter .32s）落定
+      await waitForBoxSettled(page.locator(CAT)); // 入场动画落定：box 稳定即返回
     }
     const cat = page.locator(`${CAT} .xm-stage`);
     const before = await page.locator(CAT).boundingBox();
@@ -165,7 +166,7 @@ test.describe('半屏下沉栏遮挡回归（BLOCK 修复）', () => {
     // 入场动画 xmPop（.32s，根节点 scale+translateY）落定后再量几何：
     // 否则量到动画中途的 boundingBox，x/y 会差零点几 px 而误报
     //（2026-11-16 实测：两次失败分别差 0.52px / 1.14px，均刚过 0.5px 阈值）
-    await page.waitForTimeout(500);
+    await waitForBoxSettled(page.locator(CAT));
     const after = await page.locator(CAT).boundingBox();
     expect(after!.x).toBeCloseTo(dragged!.x, 0);
     expect(after!.y).toBeCloseTo(dragged!.y, 0);
@@ -186,7 +187,7 @@ test.describe('半屏下沉栏遮挡回归（BLOCK 修复）', () => {
         () => !document.querySelector('#xiaomaomao')?.classList.contains('xm-closed'),
         { timeout: 10_000 },
       );
-      await page.waitForTimeout(600); // 入场动画（xm-enter .32s）落定
+      await waitForBoxSettled(page.locator(CAT)); // 入场动画落定：box 稳定即返回
     }
     // 桌面悬停唤出悬浮坞，再点聊天钮开面板。注意不用 page.hover('.xm-stage')：
     // .xm-stage 带无限 xmFloat 浮动动画，Playwright 的 hover 要等元素 stable，
@@ -202,7 +203,7 @@ test.describe('半屏下沉栏遮挡回归（BLOCK 修复）', () => {
     await page.locator(`${CAT} .xm-chat-btn`).click({ timeout: 10_000 });
     const panel = page.locator(`${CAT} .xm-panel`);
     await expect(panel).toBeVisible({ timeout: 10_000 });
-    await page.waitForTimeout(400); // xmPanelIn .24s 入场动画落定后再量几何
+    await waitForBoxSettled(panel); // xmPanelIn .24s 入场动画落定后再量几何：box 稳定即返回
     const box = await panel.boundingBox();
     expect(box).not.toBeNull();
     expect(box!.x, '面板左缘不出视口').toBeGreaterThanOrEqual(0);
@@ -233,7 +234,7 @@ test.describe('半屏下沉栏遮挡回归（BLOCK 修复）', () => {
         () => !document.querySelector('#xiaomaomao')?.classList.contains('xm-closed'),
         { timeout: 10_000 },
       );
-      await page.waitForTimeout(600); // 入场动画（xm-enter .32s）落定
+      await waitForBoxSettled(page.locator(CAT)); // 入场动画落定：box 稳定即返回
     }
     // 不动鼠标、不碰键盘：60 秒后猫应横向贴边（只写 transform，不动 bottom）
     await page.waitForFunction(

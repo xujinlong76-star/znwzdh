@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { waitForScrollSettled } from './wait-helpers'
 
 /**
  * 全站多视口自适应验收矩阵（2026-11-21）。
@@ -285,7 +286,7 @@ for (const vp of ACTIVE_VIEWPORTS) {
 
         // 滚到底：浮坞不得压住页脚版权文本
         await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
-        await page.waitForTimeout(300)
+        await waitForScrollSettled(page)
 
         const dockBottom = await rectOf(page, '[data-testid="global-floating-dock"]')
         const catBottom = await rectOf(page, '#xiaomaomao')

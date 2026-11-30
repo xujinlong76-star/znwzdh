@@ -1,5 +1,7 @@
 {
   "_note": "覆盖率阈值单一事实源（docs/TESTING-STRATEGY.md §3.2）。由 2026-11-06 W0 全量实测生成，stage=W1 表示「钉住现状、只升不降」。每两周的收紧必须是独立 PR，禁止在功能 PR 里悄悄调低。",
+  "reportOnlyAreas": ["apps/web"],
+  "_reportOnlyNote": "W2-02（2026-11-30）：apps/web/src 已纳入 vitest 覆盖率统计与 check-coverage.mjs 的分区域打印，但只出数、不设门禁——不计入全局 totals、不参与阈值判定；前端 floor 待凭实测数另定，此处不设数字，避免无基线的假门禁。",
   "stage": "W1",
   "generatedAt": "2026-11-06T00:00:00+08:00",
   "baseline": {

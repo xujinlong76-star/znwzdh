@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
+import { waitForBoxSettled } from './wait-helpers';
 import {
   calculateContrastRatio,
   getRelativeLuminance,
@@ -120,7 +121,7 @@ async function gotoHome(page: Page, width = 1280, height = 900): Promise<void> {
   // 首页已加载且工具栏已挂载的证明（half-screen-dock.spec.ts 同款门条件）
   await expect(page.getByRole('button', { name: APPEARANCE_BTN })).toBeVisible({ timeout: 30_000 });
   // 入场动画（xm-enter .32s）落定，避免量到动画中途的几何/样式
-  await page.waitForTimeout(600);
+  await waitForBoxSettled(page.locator(CAT)); // 入场动画落定：box 稳定即返回
 }
 
 /** 全新干净态：清掉高对比键（与主题键），重载让首屏按默认态渲染 */
@@ -137,7 +138,7 @@ async function gotoHomeClean(page: Page): Promise<void> {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForLoadState('load', { timeout: 120_000 }).catch(() => {});
   await expect(page.locator(CAT)).toBeAttached({ timeout: 60_000 });
-  await page.waitForTimeout(600);
+  await waitForBoxSettled(page.locator(CAT)); // 入场动画落定：box 稳定即返回
 }
 
 /** 深色档预置（dark-mode-smoke.spec.ts 同款）：先拿同源再写 theme=dark 再重进 */
@@ -154,7 +155,7 @@ async function gotoHomeDark(page: Page): Promise<void> {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.waitForLoadState('load', { timeout: 120_000 }).catch(() => {});
   await expect(page.locator(CAT)).toBeAttached({ timeout: 60_000 });
-  await page.waitForTimeout(600);
+  await waitForBoxSettled(page.locator(CAT)); // 入场动画落定：box 稳定即返回
   // 深色真实生效的证明：body 背景亮度 < 0.5（不是只看 html 有 .dark 类）
   const bg = await readColors(page, page.locator('body'));
   expect(
@@ -349,7 +350,7 @@ test.describe('高对比开关主流程', () => {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForLoadState('load', { timeout: 120_000 }).catch(() => {});
     await expect(page.locator(CAT)).toBeAttached({ timeout: 60_000 });
-    await page.waitForTimeout(600);
+    await waitForBoxSettled(page.locator(CAT)); // 入场动画落定：box 稳定即返回
     // 刷新会销毁页面 JS 上下文：armChangedEvents 装的监听与 __hcEvents
     // 一并消失，关闭事件若不重装就录不到（lastChangedDetail 得 undefined，
     // 文末 on:false 断言必超时）。刷新后重装，只录刷新后的事件。
@@ -384,7 +385,7 @@ test.describe('高对比开关主流程', () => {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForLoadState('load', { timeout: 120_000 }).catch(() => {});
     await expect(page.locator(CAT)).toBeAttached({ timeout: 60_000 });
-    await page.waitForTimeout(600);
+    await waitForBoxSettled(page.locator(CAT)); // 入场动画落定：box 稳定即返回
     await openAppearancePopover(page);
     await expectHighContrastOn(page);
     await expectKeyContrasts(page, '深色开启（刷新后）');

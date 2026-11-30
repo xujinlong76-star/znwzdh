@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { waitForBoxSettled, waitForDiyPersisted, waitForScrollSettled } from './wait-helpers'
 
 /**
  * DIY 排版工坊 Phase 2 端到端验收测试（12 列 Bento 自由画布 + 双层引擎协同）：
@@ -169,18 +170,22 @@ test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画
     expect(blockBId).toBeTruthy()
 
     // 1) 通过属性检查器将区块 A 与区块 B 均缩为 6 列（并排放置）
+    const persistedBefore = await page.evaluate(() => localStorage.getItem('navhub_home_diy_config_v3'))
     await page.locator(`[data-testid="bento-inspect-${blockAId}"]`).click()
     await expect(page.locator('[data-testid="diy-block-inspector"]')).toBeVisible()
     await page.locator('[data-testid="inspector-width-6"]').click()
-    await page.waitForTimeout(250)
+    // W2-04：固定 250ms 改条件等待——A 宽度属性落到 6 即返回。
+    await expect.poll(async () => page.locator(`[data-bento-block-id="${blockAId}"]`).getAttribute('data-bento-w'), { timeout: 10_000 }).toBe('6')
 
     await page.locator(`[data-testid="bento-inspect-${blockBId}"]`).click()
     await page.locator('[data-testid="inspector-width-6"]').click()
-    await page.waitForTimeout(300)
+    // W2-04：固定 300ms 改条件等待——B 宽度属性落到 6 即返回。
+    await expect.poll(async () => page.locator(`[data-bento-block-id="${blockBId}"]`).getAttribute('data-bento-w'), { timeout: 10_000 }).toBe('6')
 
     // 关闭检查器方便拖拽 B 到 A 右侧（若自动吸附已并排则直接校验，否则拖到 A 右侧）
     await page.getByRole('button', { name: '关闭属性检查器' }).click()
-    await page.waitForTimeout(200)
+    // W2-04：固定 200ms 改条件等待——检查器关闭即返回。
+    await expect(page.locator('[data-testid="diy-block-inspector"]')).toHaveCount(0, { timeout: 10_000 })
 
     const blockALoc = page.locator(`[data-bento-block-id="${blockAId}"]`)
     const blockBLoc = page.locator(`[data-bento-block-id="${blockBId}"]`)
@@ -214,19 +219,25 @@ test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画
 
     // 2) 验证 Ctrl+Z 撤销（B 宽度/坐标回退）与 Ctrl+Shift+Z 重做恢复
     await page.keyboard.press('Control+z')
-    await page.waitForTimeout(300)
+    // W2-04：固定 300ms 改条件等待——撤销后的宽度/坐标落定即返回。
+    await expect.poll(async () => {
+      const w = await blockBLoc.getAttribute('data-bento-w')
+      const x = await blockBLoc.getAttribute('data-bento-x')
+      return w !== '6' || x === '0'
+    }, { timeout: 10_000 }).toBe(true)
     const afterUndoW = await blockBLoc.getAttribute('data-bento-w')
     const afterUndoX = await blockBLoc.getAttribute('data-bento-x')
     expect(afterUndoW !== '6' || afterUndoX === '0').toBe(true)
 
     await page.keyboard.press('Control+Shift+Z')
-    await page.waitForTimeout(300)
-    expect(await blockBLoc.getAttribute('data-bento-w')).toBe('6')
+    // W2-04：固定 300ms 改条件等待——重做后宽度回到 6 即返回。
+    await expect.poll(async () => blockBLoc.getAttribute('data-bento-w'), { timeout: 10_000 }).toBe('6')
 
     // 3) 退出编辑态并刷新页面，验证静态浏览态（Zero-RGL）持久化保持双列并排
-    await page.waitForTimeout(500)
+    await waitForBoxSettled(blockBLoc) // W2-04：重做后布局落定（替代固定 500ms）
     await page.locator('[data-testid="diy-btn-done"]').click()
-    await page.waitForTimeout(450)
+    // W2-04：固定 450ms 改条件等待——防抖落盘写进 localStorage 即返回。
+    await waitForDiyPersisted(page, persistedBefore)
     await page.reload({ waitUntil: 'networkidle' })
 
     await expect
@@ -293,7 +304,8 @@ test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画
     await page.locator(`[data-testid="bento-inspect-${blockBId}"]`).click()
     await page.locator('[data-testid="inspector-width-6"]').click()
     await page.getByRole('button', { name: '关闭属性检查器' }).click()
-    await page.waitForTimeout(250)
+    // W2-04：固定 250ms 改条件等待——检查器关闭即返回。
+    await expect(page.locator('[data-testid="diy-block-inspector"]')).toHaveCount(0, { timeout: 10_000 })
 
     const blockALoc = page.locator(`[data-bento-block-id="${blockAId}"]`)
     const blockBLoc = page.locator(`[data-bento-block-id="${blockBId}"]`)
@@ -305,7 +317,7 @@ test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画
       await outlineToggle.click()
       await expect(page.locator('[data-bento-canvas="rgl"]')).toHaveAttribute('data-bento-outline', 'true')
       await page.evaluate(() => window.scrollTo(0, 0))
-      await page.waitForTimeout(250)
+      await waitForScrollSettled(page) // W2-04：滚动落定（替代固定 250ms）
       const oA = await page.locator(`[data-bento-outline-card="${blockAId}"]`).boundingBox()
       const oB = await page.locator(`[data-bento-outline-card="${blockBId}"]`).boundingBox()
       expect(oA).not.toBeNull()
@@ -317,11 +329,11 @@ test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画
       )
       await outlineToggle.click()
       await expect(page.locator('[data-bento-canvas="rgl"]')).toHaveAttribute('data-bento-outline', 'false')
-      await page.waitForTimeout(300)
+      await waitForBoxSettled(blockALoc) // W2-04：退出大纲后布局落定（替代固定 300ms）
     }
 
     await page.evaluate(() => window.scrollTo(0, 0))
-    await page.waitForTimeout(200)
+    await waitForScrollSettled(page) // W2-04：滚动落定（替代固定 200ms）
 
     const boxA = await blockALoc.boundingBox()
     const boxB = await blockBLoc.boundingBox()

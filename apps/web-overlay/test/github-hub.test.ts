@@ -6,7 +6,7 @@
  *   2. 成功结果进微缓存，invalidateContentCache 后精确失效；
  *   3. 中枢返回 null（文件从未写入过）-> 静默回退基线，零日志。
  */
-import { describe, expect, it, vi, beforeEach, afterAll, beforeAll } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach, afterAll, beforeAll } from "vitest";
 import { createServer, type Server } from "node:http";
 import { getFileContent, invalidateContentCache } from "@/lib/github";
 
@@ -59,6 +59,14 @@ beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "info").mockImplementation(() => {});
+});
+
+// W2-03（2026-11-30）：beforeEach 里 spyOn 的 console 方法与 vi.stubEnv
+// 必须逐用例恢复，否则 isolate:false 下会泄漏到同 worker 的后续测试文件
+//（console 持续静默、环境变量残留）。
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe("中枢在线", () => {

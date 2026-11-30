@@ -36,7 +36,13 @@ for (const vp of VIEWPORTS) {
 
     for (let i = 0; i < count; i++) {
       await tabs.nth(i).click()
-      await page.waitForTimeout(400)
+      // W2-04：固定 400ms 改条件等待——面板文字长度达标即返回。
+      await expect.poll(async () => page.evaluate(() => {
+        const panel =
+          document.querySelector('[role="tabpanel"][data-state="active"]') ??
+          document.querySelector('[role="tabpanel"]')
+        return panel?.textContent?.trim().length ?? 0
+      }), { timeout: 10_000 }).toBeGreaterThan(50)
 
       const panelText = await page.evaluate(() => {
         const panel =
@@ -68,7 +74,8 @@ test('一键对比剧本存在且可点击', async ({ page }) => {
 
   // 点一个剧本：应填入词条并自动出 A/B 结果
   await page.getByRole('button', { name: /全拼检索/ }).click()
-  await page.waitForTimeout(2500)
+  // W2-04：固定 2.5s 改条件等待——A/B 对比文字出现即返回。
+  await expect.poll(async () => page.evaluate(() => /静态 RRF Top 3/.test(document.body.textContent ?? '')), { timeout: 10_000 }).toBe(true)
   const hasAb = await page.evaluate(() => /静态 RRF Top 3/.test(document.body.textContent ?? ''))
   expect(hasAb, '点击剧本后应自动渲染 A/B 对比').toBe(true)
 })

@@ -10,6 +10,7 @@
  * 「后端收到了什么」，UI 提示属于另一层。
  */
 import { test, expect, type Page } from '@playwright/test'
+import { expectStays } from './wait-helpers'
 
 const NAV = {
   navigationItems: [
@@ -128,8 +129,8 @@ test.describe('管理端站点列表：写路径', () => {
     // 校验发生在本地：不应发出任何写请求
     // toast 在 DOM 里有两份（可见的 body + aria-live 通知区），用 first 避免 strict 冲突
     await expect(page.getByText('请填写必填字段').first()).toBeVisible({ timeout: 10_000 })
-    await page.waitForTimeout(800)
-    expect(captured(), '缺必填字段时不应提交').toBeNull()
+    // W2-04：固定 800ms 睡后断言改持续断言 soak——窗内一旦提交立刻失败。
+    await expectStays(page, async () => captured() === null, 800, '缺必填字段时 800ms 内不得提交')
   })
 
   test('删除站点：确认后整包提交，且被删条目不再出现', async ({ page }) => {

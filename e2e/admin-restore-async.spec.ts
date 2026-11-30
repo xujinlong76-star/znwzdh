@@ -15,6 +15,7 @@
  * 只 mock 传输层，断言请求与页面事实，不断言 toast。
  */
 import { test, expect, type Page } from '@playwright/test'
+import { expectStays } from './wait-helpers'
 import { loginViaAdmin } from './helpers'
 
 /**
@@ -206,8 +207,8 @@ test.describe('恢复冷备：后台任务路径', () => {
     expect(sent.categories).toHaveLength(1)
     // 终态后不应再轮询
     const hitsAtDone = recorded.statusHits
-    await page.waitForTimeout(3500)
-    expect(calls().statusHits).toBe(hitsAtDone)
+    // W2-04：固定 3.5s 睡后断言改持续断言 soak——窗口内每 100ms 采样，轮询一旦再涨立刻失败。
+    await expectStays(page, async () => calls().statusHits === hitsAtDone, 3500, '终态后轮询计数不得再涨')
   })
 
   test('失败态说清「已处理 N 条、已写入的会保留」，绝不声称回滚', async ({ page }) => {
@@ -266,8 +267,8 @@ test.describe('恢复冷备：后台任务路径', () => {
 
     // 等两轮轮询间隔，计数不应再涨
     const before = calls().statusHits
-    await page.waitForTimeout(4000)
-    expect(calls().statusHits).toBe(before)
+    // W2-04：固定 4s 睡后断言改持续断言 soak（同上）。
+    await expectStays(page, async () => calls().statusHits === before, 4000, '离开本页后轮询计数不得再涨')
 
     // 还能接回来
     await page.getByRole('button', { name: '继续查看进度' }).click()

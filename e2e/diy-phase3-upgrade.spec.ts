@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
+import { waitForBoxSettled, waitForDiyPersisted } from './wait-helpers';
 
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000';
 const MOD_KEY = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -28,7 +29,8 @@ async function enterDiyMode(page: Page) {
   if (await hydratedPill.count().catch(() => 0)) {
     await hydratedPill.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
   } else {
-    await page.waitForTimeout(800);
+    // W2-04：固定 800ms 改条件等待——DIY 开关按钮可见即水合完成。
+    await page.getByTestId('diy-toggle-btn').first().waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
   }
 
   const toggleBtn = page.getByTestId('diy-toggle-btn').first();
@@ -79,7 +81,7 @@ async function smoothDragTo(
   await page.mouse.move(endX, endY, { steps: options?.steps ?? 16 });
   await page.waitForTimeout(options?.holdMs ?? 150);
   await page.mouse.up();
-  await page.waitForTimeout(250);
+  await waitForBoxSettled(source); // W2-04：落点后布局落定（替代固定 250ms）
 }
 
 async function getCardIdsInBlock(block: Locator): Promise<string[]> {
@@ -126,7 +128,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
 
     // 切到窄屏单列（390px）验证 2x2 自动降级不撑破边框、无横向溢出
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.waitForTimeout(350);
+    await waitForBoxSettled(block); // W2-04：视口切换后重排落定（替代固定 350ms）
     const narrowCardBox = (await card2x1.boundingBox())!;
     const narrowBlockBox = (await block.boundingBox())!;
     expect(narrowCardBox.x + narrowCardBox.width).toBeLessThanOrEqual(narrowBlockBox.x + narrowBlockBox.width + 4);
@@ -137,11 +139,13 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
 
     // 切回宽屏并拖拽异形卡重排，刷新页面确认 2x2 与新顺序均持久化
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.waitForTimeout(350);
+    await waitForBoxSettled(block); // W2-04：视口切换后重排落定（替代固定 350ms）
+    const persistedBeforeBento = await page.evaluate((key) => localStorage.getItem(key), LAYOUT_STORAGE_KEY);
     await smoothDragTo(page, card2x1, block.getByTestId('site-card').nth(2), {
       targetPosition: { xRatio: 0.85, yRatio: 0.5 },
     });
-    await page.waitForTimeout(450);
+    // W2-04：固定 450ms 改条件等待——防抖落盘写进 localStorage 即返回。
+    await waitForDiyPersisted(page, persistedBeforeBento);
 
     await page.reload({ waitUntil: 'domcontentloaded' });
     const persistedCard = page.locator(`[data-testid="site-card"][data-site-id="${firstId}"]`).first();

@@ -14,8 +14,8 @@ import {
  * importJson 两档合并：指纹命中整对象更新，仅 siteId 命中时只合并用户字段。
  *
  * 背景：站点改链后，旧备份里的条目 siteId 与已存条目相同、href 却不同
- * （remove.bg 2026-12-01 下线并入 Canva 是首例：旧备份 href 仍是
- * remove.bg，已存好链是 Canva 深链）。旧语义对「仅 siteId 命中」也走
+ * （remove.bg 2026-12-01 下线改由 Pixlr 承接是首例：旧备份 href 仍是
+ * remove.bg，已存好链是 Pixlr 链）。旧语义对「仅 siteId 命中」也走
  * 整对象展开覆盖，会把好链写回死链，并把导入缺失的 note/tags/快捷链接
  * 以 undefined 清掉。本文件钉死新语义；指纹命中分支保持原样。
  *
@@ -23,11 +23,11 @@ import {
  * renderToString 拿 hook 本体；importJson 只依赖模块级共享状态与 localStorage）。
  */
 
-const CANVA_ID = 'nav-03b44480b539'
-const CANVA_HREF = 'https://www.canva.com/features/background-remover/'
-const CANVA_TITLE = 'Remove.bg（已并入 Canva）'
-const CANVA_ICON = 'https://www.canva.com/favicon.ico'
-const CANVA_DESC = 'Canva Pro 抠图，需登录，可免费试用'
+const PIXLR_ID = 'nav-6f5f8bed5bfb'
+const PIXLR_HREF = 'https://pixlr.com/remove-background'
+const PIXLR_TITLE = 'Pixlr Remove BG'
+const PIXLR_ICON = 'https://pixlr.com/favicon.ico'
+const PIXLR_DESC = '免费在线 AI 抠图去背景'
 
 const globals = globalThis as unknown as { window?: unknown; localStorage?: unknown }
 
@@ -67,13 +67,13 @@ function importPayload(items: Array<Record<string, unknown>>): string {
   return JSON.stringify({ version: 1, items })
 }
 
-function canvaFavorite(overrides: Partial<LocalFavorite> = {}): LocalFavorite {
+function pixlrFavorite(overrides: Partial<LocalFavorite> = {}): LocalFavorite {
   return {
-    siteId: CANVA_ID,
-    title: CANVA_TITLE,
-    href: CANVA_HREF,
-    icon: CANVA_ICON,
-    description: CANVA_DESC,
+    siteId: PIXLR_ID,
+    title: PIXLR_TITLE,
+    href: PIXLR_HREF,
+    icon: PIXLR_ICON,
+    description: PIXLR_DESC,
     createdAt: 1000,
     updatedAt: 1000,
     ...overrides,
@@ -82,7 +82,7 @@ function canvaFavorite(overrides: Partial<LocalFavorite> = {}): LocalFavorite {
 
 function staleRemoveBgItem(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    siteId: CANVA_ID,
+    siteId: PIXLR_ID,
     title: 'Remove.bg',
     href: 'https://www.remove.bg/',
     icon: 'https://www.remove.bg/favicon.ico',
@@ -95,7 +95,7 @@ function staleRemoveBgItem(overrides: Record<string, unknown> = {}): Record<stri
 describe('importJson：仅 siteId 命中时不碰展示字段，只合并用户字段', () => {
   it('旧备份不覆盖已存好链：href/标题/图标/描述不动，计 alreadyExisted，不刷 updatedAt', () => {
     __resetFavoritesForTests()
-    __setSharedFavoritesForTests([canvaFavorite()])
+    __setSharedFavoritesForTests([pixlrFavorite()])
     installStorage()
     try {
       const api = captureApi()
@@ -106,11 +106,11 @@ describe('importJson：仅 siteId 命中时不碰展示字段，只合并用户�
       expect(res.alreadyExisted).toBe(1)
       const stored = __getSharedFavoritesForTests()
       expect(stored).toHaveLength(1)
-      expect(stored[0]?.siteId).toBe(CANVA_ID)
-      expect(stored[0]?.href).toBe(CANVA_HREF)
-      expect(stored[0]?.title).toBe(CANVA_TITLE)
-      expect(stored[0]?.icon).toBe(CANVA_ICON)
-      expect(stored[0]?.description).toBe(CANVA_DESC)
+      expect(stored[0]?.siteId).toBe(PIXLR_ID)
+      expect(stored[0]?.href).toBe(PIXLR_HREF)
+      expect(stored[0]?.title).toBe(PIXLR_TITLE)
+      expect(stored[0]?.icon).toBe(PIXLR_ICON)
+      expect(stored[0]?.description).toBe(PIXLR_DESC)
       expect(stored[0]?.createdAt).toBe(1000)
       expect(stored[0]?.updatedAt).toBe(1000)
     } finally {
@@ -122,7 +122,7 @@ describe('importJson：仅 siteId 命中时不碰展示字段，只合并用户�
 
   it('导入带用户字段时只合并用户字段：note/tags/folderId 更新，展示字段不动', () => {
     __resetFavoritesForTests()
-    __setSharedFavoritesForTests([canvaFavorite()])
+    __setSharedFavoritesForTests([pixlrFavorite()])
     installStorage()
     try {
       const api = captureApi()
@@ -133,8 +133,8 @@ describe('importJson：仅 siteId 命中时不碰展示字段，只合并用户�
       expect(res.updated).toBe(1)
       expect(res.alreadyExisted).toBe(0)
       const stored = __getSharedFavoritesForTests()
-      expect(stored[0]?.href).toBe(CANVA_HREF)
-      expect(stored[0]?.title).toBe(CANVA_TITLE)
+      expect(stored[0]?.href).toBe(PIXLR_HREF)
+      expect(stored[0]?.title).toBe(PIXLR_TITLE)
       expect(stored[0]?.note).toBe('抠图备用')
       expect(stored[0]?.tags).toEqual(['设计'])
       expect(stored[0]?.folderId).toBe('f1')
@@ -149,7 +149,7 @@ describe('importJson：仅 siteId 命中时不碰展示字段，只合并用户�
   it('导入缺失的用户字段不清已存值：note 缺失、folderId 为 null、tags 缺失时原值保留', () => {
     __resetFavoritesForTests()
     __setSharedFavoritesForTests([
-      canvaFavorite({ note: '别动我', tags: ['旧标签'], folderId: 'old-folder' }),
+      pixlrFavorite({ note: '别动我', tags: ['旧标签'], folderId: 'old-folder' }),
     ])
     installStorage()
     try {
@@ -163,7 +163,7 @@ describe('importJson：仅 siteId 命中时不碰展示字段，只合并用户�
       expect(stored[0]?.note).toBe('别动我')
       expect(stored[0]?.tags).toEqual(['旧标签'])
       expect(stored[0]?.folderId).toBe('old-folder')
-      expect(stored[0]?.href).toBe(CANVA_HREF)
+      expect(stored[0]?.href).toBe(PIXLR_HREF)
       expect(stored[0]?.updatedAt).toBe(1000)
     } finally {
       delete globals.window
@@ -175,7 +175,7 @@ describe('importJson：仅 siteId 命中时不碰展示字段，只合并用户�
   it('快捷链接成对接管：导入带模板时替换一对，无模板时保留已存一对', () => {
     __resetFavoritesForTests()
     __setSharedFavoritesForTests([
-      canvaFavorite({ quickPrefix: 'gh', templateUrl: 'https://github.com/search?q={q}' }),
+      pixlrFavorite({ quickPrefix: 'gh', templateUrl: 'https://github.com/search?q={q}' }),
     ])
     installStorage()
     try {
@@ -189,7 +189,7 @@ describe('importJson：仅 siteId 命中时不碰展示字段，只合并用户�
       let stored = __getSharedFavoritesForTests()
       expect(stored[0]?.templateUrl).toBe('https://example.com/s?q={q}')
       expect(stored[0]?.quickPrefix).toBe('ex')
-      expect(stored[0]?.href).toBe(CANVA_HREF)
+      expect(stored[0]?.href).toBe(PIXLR_HREF)
 
       const withoutTemplate = api.importJson(importPayload([staleRemoveBgItem()]))
       expect(withoutTemplate.alreadyExisted).toBe(1)
@@ -205,7 +205,7 @@ describe('importJson：仅 siteId 命中时不碰展示字段，只合并用户�
 
   it('重导入同一仅 siteId 文件：第二次为 alreadyExisted，updatedAt 不再变', () => {
     __resetFavoritesForTests()
-    __setSharedFavoritesForTests([canvaFavorite()])
+    __setSharedFavoritesForTests([pixlrFavorite()])
     installStorage()
     try {
       const api = captureApi()
@@ -219,7 +219,7 @@ describe('importJson：仅 siteId 命中时不碰展示字段，只合并用户�
       expect(second.updated).toBe(0)
       expect(second.alreadyExisted).toBe(1)
       expect(__getSharedFavoritesForTests()[0]?.updatedAt).toBe(updatedAtAfterFirst)
-      expect(__getSharedFavoritesForTests()[0]?.href).toBe(CANVA_HREF)
+      expect(__getSharedFavoritesForTests()[0]?.href).toBe(PIXLR_HREF)
     } finally {
       delete globals.window
       delete globals.localStorage
@@ -262,7 +262,7 @@ describe('importJson：仅 siteId 命中时不碰展示字段，只合并用户�
       expect(res.imported).toBe(1)
       const stored = __getSharedFavoritesForTests()
       expect(stored).toHaveLength(1)
-      expect(stored[0]?.siteId).toBe(CANVA_ID)
+      expect(stored[0]?.siteId).toBe(PIXLR_ID)
       // href 保持文件原值：改链是渲染层回填（favorites-live-resolve）的事，
       // importJson 不在存储层拼新链。
       expect(stored[0]?.href).toBe('https://www.remove.bg/')

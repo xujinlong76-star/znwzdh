@@ -303,19 +303,19 @@ https://dup.example.com/ 第二标题`
 /**
  * 导出前 live 回填：收藏页 7 处导出（JSON/HTML/MD/批量×2/金库/插件清单）
  * 序列化前先 resolveFavorites；只把回填副本喂给序列化器，不写盘。
- * 旧 Remove.bg 快照（2026-12-01 停服）必须已是 Canva 深链。
+ * 旧 Remove.bg 快照（2026-12-01 停服）必须已是 Pixlr 链。
  */
 describe('导出前 live 回填（resolveFavorites → 序列化）', () => {
   const folders = [{ id: 'f1', name: '开发工具' }]
 
-  const CANVA_ENTRY = {
-    id: 'nav-03b44480b539',
-    title: 'Remove.bg（已并入 Canva）',
-    href: 'https://www.canva.com/features/background-remover/',
-    icon: 'https://www.canva.com/favicon.ico',
-    description: '原 remove.bg 抠图功能已并入 Canva Background Remover；Canva Pro 付费功能，需登录，可免费试用',
+  const PIXLR_ENTRY = {
+    id: 'nav-6f5f8bed5bfb',
+    title: 'Pixlr Remove BG',
+    href: 'https://pixlr.com/remove-background',
+    icon: 'https://pixlr.com/favicon.ico',
+    description: '免费在线 AI 抠图去背景',
   }
-  const LIVE_INDEX = buildLiveIndex([CANVA_ENTRY])
+  const LIVE_INDEX = buildLiveIndex([PIXLR_ENTRY])
 
   const oldRemoveBg = {
     siteId: 'nav-03b44480b539',
@@ -329,19 +329,19 @@ describe('导出前 live 回填（resolveFavorites → 序列化）', () => {
     createdAt: 1700000000000,
   }
 
-  it('HTML 导出：已回填的旧 Remove.bg 写 Canva 深链与新标题，不含旧链', () => {
+  it('HTML 导出：已回填的旧 Remove.bg 写 Pixlr 链与新标题，不含旧链', () => {
     const html = exportFavoritesToHtml([...resolveFavorites([oldRemoveBg], LIVE_INDEX)], folders)
-    expect(html).toContain('<A HREF="https://www.canva.com/features/background-remover/"')
-    expect(html).toContain('>Remove.bg（已并入 Canva）</A>')
-    expect(html).toContain('ICON="https://www.canva.com/favicon.ico"')
-    expect(html).toContain('原 remove.bg 抠图功能已并入 Canva')
+    expect(html).toContain('<A HREF="https://pixlr.com/remove-background"')
+    expect(html).toContain('>Pixlr Remove BG</A>')
+    expect(html).toContain('ICON="https://pixlr.com/favicon.ico"')
+    expect(html).toContain('免费在线 AI 抠图去背景')
     expect(html).not.toContain('https://www.remove.bg')
     expect(html).not.toContain('https://remove.bg/favicon.ico')
   })
 
   it('Markdown 导出：同上，链接与标题均为 live 值，备注/标签保留', () => {
     const md = exportFavoritesToMarkdown([...resolveFavorites([oldRemoveBg], LIVE_INDEX)], folders)
-    expect(md).toContain('- [Remove.bg（已并入 Canva）](https://www.canva.com/features/background-remover/)')
+    expect(md).toContain('- [Pixlr Remove BG](https://pixlr.com/remove-background)')
     expect(md).toContain('*(备注: 抠图备用)*')
     expect(md).toContain('[#设计]')
     expect(md).not.toContain('https://www.remove.bg')

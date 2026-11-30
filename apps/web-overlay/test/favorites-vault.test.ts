@@ -236,17 +236,17 @@ describe('源码守卫：金库还原与导入不许再报「假完整」', () =
 /**
  * 导出前 live 回填：金库导出序列化前先 resolveFavorites；只把回填副本
  * 喂给 favoritesToVaultItems，不写盘。旧 Remove.bg 快照（2026-12-01 停服）
- * 进金库时必须已是 Canva 深链。
+ * 进金库时必须已是 Pixlr 链。
  */
 describe('导出前 live 回填（resolveFavorites → favoritesToVaultItems）', () => {
-  const CANVA_ENTRY = {
-    id: 'nav-03b44480b539',
-    title: 'Remove.bg（已并入 Canva）',
-    href: 'https://www.canva.com/features/background-remover/',
-    icon: 'https://www.canva.com/favicon.ico',
-    description: '原 remove.bg 抠图功能已并入 Canva Background Remover；Canva Pro 付费功能，需登录，可免费试用',
+  const PIXLR_ENTRY = {
+    id: 'nav-6f5f8bed5bfb',
+    title: 'Pixlr Remove BG',
+    href: 'https://pixlr.com/remove-background',
+    icon: 'https://pixlr.com/favicon.ico',
+    description: '免费在线 AI 抠图去背景',
   }
-  const LIVE_INDEX = buildLiveIndex([CANVA_ENTRY])
+  const LIVE_INDEX = buildLiveIndex([PIXLR_ENTRY])
 
   const oldRemoveBg = {
     siteId: 'nav-03b44480b539',
@@ -258,16 +258,16 @@ describe('导出前 live 回填（resolveFavorites → favoritesToVaultItems）'
     createdAt: 1700000000000,
   }
 
-  it('旧 Remove.bg 收藏进金库时已是 Canva 深链，id 与用户字段不变', () => {
+  it('旧 Remove.bg 收藏进金库时已是 Pixlr 链，id 与用户字段不变', () => {
     const items = favoritesToVaultItems([...resolveFavorites([oldRemoveBg], LIVE_INDEX)])
     expect(items).toHaveLength(1)
     expect(items[0]).toMatchObject({
       id: 'nav-03b44480b539',
-      title: 'Remove.bg（已并入 Canva）',
-      url: 'https://www.canva.com/features/background-remover/',
-      description: '原 remove.bg 抠图功能已并入 Canva Background Remover；Canva Pro 付费功能，需登录，可免费试用',
+      title: 'Pixlr Remove BG',
+      url: 'https://pixlr.com/remove-background',
+      description: '免费在线 AI 抠图去背景',
       category: '抠图备用',
-      tags: ['https://www.canva.com/favicon.ico'],
+      tags: ['https://pixlr.com/favicon.ico'],
       createdAt: 1700000000000,
     })
   })

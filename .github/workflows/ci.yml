@@ -762,14 +762,16 @@ jobs:
 
   test-e2e:
     timeout-minutes: 30
-    # 12.3 分钟是 CI 的最长杆。按 spec 分两片并行（每片仍 workers=1，
-    # 保持「本地 SQLite 不并发写」这一前提不变）。
-    name: 浏览器 E2E 自动化测试（Playwright，分片 ${{ matrix.shard }}/2）
+    # 2026-11-30 E2E 超时根因修复：套件已涨到约 1205 次执行，2 分片下最重片
+    # 实测 761 条、按 #208 均耗时约 41 分钟，30 分钟作业上限内跑不完。
+    # 改 4 分片 + fullyParallel:true（按用例粒度切分，实测 302/302/301/300），
+    # 最重片约 16 分钟。timeout-minutes 保持 30 不动；「12.3 分钟是最长杆」基线已过期。
+    name: 浏览器 E2E 自动化测试（Playwright，分片 ${{ matrix.shard }}/4）
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
@@ -801,7 +803,7 @@ jobs:
           # --grep-invert @quarantine（TESTING-STRATEGY §4.3）：带 @quarantine tag 的用例
           # 不进主门禁 —— 主 E2E 的红必须只指向真回归，否则长期 flake 会淹没新问题。
           # 隔离用例由独立作业 test-e2e-quarantine 继续跑（continue-on-error），仍留证据。
-          PLAYWRIGHT_JUNIT_OUTPUT_NAME=junit-e2e-${{ matrix.shard }}.xml pnpm test:e2e --grep-invert @quarantine --shard=${{ matrix.shard }}/2 --reporter=list --reporter=junit 2>&1 | tee /tmp/e2e.log
+          PLAYWRIGHT_JUNIT_OUTPUT_NAME=junit-e2e-${{ matrix.shard }}.xml pnpm test:e2e --grep-invert @quarantine --shard=${{ matrix.shard }}/4 --reporter=list --reporter=junit 2>&1 | tee /tmp/e2e.log
           rc=${PIPESTATUS[0]}
           set -e
           if [ "$rc" != "0" ]; then

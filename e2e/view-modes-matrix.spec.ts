@@ -141,28 +141,39 @@ async function switchViewModeViaToolbar(
 ) {
   // 首点可能丢在未水合的占位按钮上（点击无响应），或切换器 chunk 仍在冷
   // 编译（2026-11-30 电脑实测：display-mode.spec 的 openPanel 首点丢、
-  // 第二点也丢都出现过）——轮询点按直到面板/抽屉出现（占位点的 requested
-  // 守卫使重复点按无害；每次点按前都先看是否已出现，避免把刚打开的又点关）。
+  // 第二点也丢都出现过）。
   const trigger = page.locator('[data-testid="site-display-mode-trigger"]:visible').first()
   await expect(trigger).toBeVisible()
   const sheetOrPanel = viewport.isBelowMd
     ? page.getByTestId('site-display-mode-sheet')
     : page.getByTestId('display-panel')
-  const deadline = Date.now() + 30_000
-  while (Date.now() < deadline) {
-    if (await sheetOrPanel.isVisible().catch(() => false)) break
-    await trigger.click({ timeout: 5_000 }).catch(() => {})
-    try {
-      await expect(sheetOrPanel).toBeVisible({ timeout: 2_000 })
-      break
-    } catch {
-      // 未出现，继续轮询。
+  // 面板打开后可能立刻又自动合上（2026-11-30 电脑实测：A5 探针见过打开
+  // 后 150ms 内合上；矩阵 1440 minimal 切换亦然——旧轮询在面板一可见
+  // 就退出，随后的 toBeVisible 却 15s 都找不到面板，整轮只剩 29.6s、
+  // 远短于 30s 轮询 + 15s 断言的上限，证明面板确曾打开过又合上了）。
+  // 只认“连续两次检查都可见”的稳态打开：点按后等 1s 再查（避免
+  // 打开中途又点一次把刚打开的面板 toggle 关），可见后再等 500ms
+  // 复核；未见则继续点触发器，最多 30s。
+  const openDeadline = Date.now() + 30_000
+  let stablyOpen = false
+  while (Date.now() < openDeadline) {
+    if (await sheetOrPanel.isVisible().catch(() => false)) {
+      await page.waitForTimeout(500)
+      if (await sheetOrPanel.isVisible().catch(() => false)) {
+        stablyOpen = true
+        break
+      }
+      continue
     }
+    await trigger.click({ timeout: 5_000 }).catch(() => {})
+    await page.waitForTimeout(1000)
   }
 
   if (viewport.isBelowMd) {
+    expect(stablyOpen, '30s 内抽屉未稳态打开').toBe(true)
     await expect(page.getByTestId('site-display-mode-sheet')).toBeVisible()
   } else {
+    expect(stablyOpen, '30s 内面板未稳态打开').toBe(true)
     await expect(page.getByTestId('display-panel')).toBeVisible({ timeout: 15_000 })
   }
 

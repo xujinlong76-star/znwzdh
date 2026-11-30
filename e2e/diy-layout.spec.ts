@@ -261,19 +261,22 @@ async function arrangeFirstTwoSideBySide(page: Page) {
   expect(Math.abs(finalA.y - finalB.y)).toBeLessThanOrEqual(20);
   expect(finalB.x).toBeGreaterThan(finalA.x + 100);
 
+  // 计数口径归一化：折叠子分组只渲染窗口卡片，getCardIdsInBlock 读到的是渲染数
+  // 不是真实成员数（1.2 曾因此 8→8、3.3 批量落位 8→8）；展开全部子分组后
+  // 再放行，后续计数断言读到的才是真实成员数。只改 helper、不动任何断言。
+  // 展开必须放在最后的滚回顶部之前：展开点击会把页面滚下去（实测 scrollY=537，
+  // 块顶跑到视口上方 y=-308），若滚回顶部先执行，arrange 结束时 scrollY≠0，
+  // 后续卡片拖拽起手点落在视口外、拖拽中触发 115px 自动滚动，2.3 因此失败。
+  await expandAllSubgroups(page, blockA);
+  await expandAllSubgroups(page, blockB);
+  await waitForBlocksSettled(page, blockA, blockB);
+
   // 归一化滚动位置：第 2 步的 scrollIntoView 会把页面滚下去（实测 scrollY≈1181，
   // 两块随之跑到视口上方、boundingBox.y 为负）；后续用例若直接按视口坐标起手
   // （3.3 框选、2.3 卡片拖拽的 scrollIntoView），会落到画布外或触发整页滚动
   // （2.3 曾因此出现 |Δy|=2349 的跳变）。统一起手点：滚回顶部再放行。
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
   await page.waitForTimeout(200);
-  await waitForBlocksSettled(page, blockA, blockB);
-
-  // 计数口径归一化：折叠子分组只渲染窗口卡片，getCardIdsInBlock 读到的是渲染数
-  // 不是真实成员数（1.2 曾因此 8→8、3.3 批量落位 8→8）；展开全部子分组后
-  // 再放行，后续计数断言读到的才是真实成员数。只改 helper、不动任何断言。
-  await expandAllSubgroups(page, blockA);
-  await expandAllSubgroups(page, blockB);
   await waitForBlocksSettled(page, blockA, blockB);
 }
 

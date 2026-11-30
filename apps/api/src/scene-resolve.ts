@@ -68,25 +68,31 @@ export async function resolveSceneGroups(ctx: AppContext, scene: ScenePack): Pro
       sites.push(s);
       return true;
     };
-    // 1. 锚点先占位：只认库里真实存在、在门控内、在用的站点；取不到不拖垮本步。
+    // 1 & 2. 单步内并行拉取锚点与全部 queries，按原定义顺序归并，严格保持去重与回落口径一致。
     const pins = (step.pins ?? []).slice(0, 2);
-    if (pins.length > 0) {
-      try {
-        const pinned = await ctx.repo.getSitesByIds(pins);
-        for (const id of pins) {
-          const s = pinned.get(id);
-          if (!s || s.status !== "active") continue;
-          if (allowed && !allowed.has(s.categoryId)) continue;
-          take(s);
-        }
-      } catch {
-        /* 锚点取不到不拖垮本步：走正常召回 */
+    const [pinned, queryResults] = await Promise.all([
+      pins.length > 0
+        ? ctx.repo.getSitesByIds(pins).catch(() => {
+            /* 锚点取不到不拖垮本步：走正常召回 */
+            return null;
+          })
+        : Promise.resolve(null),
+      Promise.all(
+        step.queries.map((q) =>
+          retrieveCopilotCandidates(ctx, retrievalQueryOf(q), { pinCategory: false, lexicalOnly: true }),
+        ),
+      ),
+    ]);
+    if (pinned) {
+      for (const id of pins) {
+        const s = pinned.get(id);
+        if (!s || s.status !== "active") continue;
+        if (allowed && !allowed.has(s.categoryId)) continue;
+        take(s);
       }
     }
-    // 2. 按 queries 召回（与 ai/find 同一套检索参数）。
     const perQuery: NavSite[][] = [];
-    for (const q of step.queries) {
-      const r = await retrieveCopilotCandidates(ctx, retrievalQueryOf(q), { pinCategory: false, lexicalOnly: true });
+    for (const r of queryResults) {
       if (r.failed) retrievalFailed = true;
       perQuery.push(r.sites);
     }

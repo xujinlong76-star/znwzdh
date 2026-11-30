@@ -91,6 +91,15 @@ describe('确定性渐变徽标与自适应 Favicon 生成管线 (Deterministic 
     expect(resolveSiteIcon('https://framer.com', 'Framer')).toBe('/brand-icons/framer.webp')
     expect(resolveSiteIcon('https://producthunt.com', 'Product Hunt')).toBe('/brand-icons/producthunt.webp')
 
+    // W7-04（2026-11-30 代码修复）：4 站在导航文件与库两层均无图标，本地
+    // 文件早已落盘（md5 见 deterministic-favicon.ts 注释），前端 map 早有
+    // 这 4 键；core 侧补齐后快照写回与种子导入才会产出本地 icon_key。
+    // navigation.json 的 icon 字段保持为空（R1 刻意清空远端热链），不双写。
+    expect(resolveSiteIcon('https://www.opus.pro', 'OpusClip', '')).toBe('/brand-icons/opusclip.png')
+    expect(resolveSiteIcon('https://www.photopea.com', 'Photopea', '')).toBe('/brand-icons/photopea.png')
+    expect(resolveSiteIcon('https://www.khroma.co', 'Khroma', '')).toBe('/brand-icons/khroma.png')
+    expect(resolveSiteIcon('https://www.happyhues.co', 'Happy Hues', '')).toBe('/brand-icons/happyhues.png')
+
     // 3. 通用域名直取站点自身 favicon（历史上的 icon.horse CDN 已移除：不再外泄浏览记录）
     expect(resolveSiteIcon('https://github.com/features/copilot', 'GitHub Copilot')).toBe('https://github.com/favicon.ico')
     expect(resolveSiteIcon('https://bilibili.com', '哔哩哔哩')).toBe('https://bilibili.com/favicon.ico')

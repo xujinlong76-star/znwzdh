@@ -234,7 +234,7 @@
   "evidence": "官网设免费层与付费档",
   "title": "Viggle AI"
  },
- "kling.ai": {
+ "klingai.com": {
   "pricing": "freemium",
   "evidence": "官网设免费额度与付费档",
   "title": "Kling AI"
@@ -613,11 +613,6 @@
   "pricing": "free",
   "evidence": "问答社区免费使用",
   "title": "SegmentFault"
- },
- "xie.infoq.cn": {
-  "pricing": "free",
-  "evidence": "开发者社区免费使用",
-  "title": "InfoQ 开发者社区"
  },
  "developer.mozilla.org": {
   "pricing": "free",

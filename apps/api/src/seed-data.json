@@ -507,7 +507,7 @@
       "url": "https://www.bilibili.com",
       "title": "哔哩哔哩",
       "description": "国内视频社区，技术课程与学习资源丰富",
-      "categorySlug": "online-courses",
+      "categorySlug": "video-platforms",
       "tags": [
         "视频",
         "课程"
@@ -1687,12 +1687,12 @@
       "url": "https://www.photopea.com",
       "title": "Photopea",
       "description": "免费在线图片编辑器，支持 PSD 与图层操作",
-      "categorySlug": "ui-assets",
+      "categorySlug": "online-design-tools",
       "tags": [
         "设计",
         "修图"
       ],
-      "icon": "https://www.photopea.com/favicon.ico"
+      "icon": "/brand-icons/photopea.png"
     },
     {
       "url": "https://www.libreoffice.org",

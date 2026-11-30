@@ -214,6 +214,17 @@ export const LOCAL_LOGO_MAP: Record<string, string> = {
   'ui-cloud.com': '/brand-icons/UICloud.webp',
   'ads.google.com': '/brand-icons/gads.webp',
   'analytics.google.com': '/brand-icons/analytics.webp',
+  // 2026-11-30 代码修复 W7-04：4 站在导航文件与库两层均无图标。本地文件早已
+  // 落盘且有 curl 实测 provenance（见 site-favicon.tsx W9/W10 注释，md5 已核对）：
+  // opusclip.png c48623e0…、photopea.png edb41c65…、khroma.png 4cd5d47d…、
+  // happyhues.png 43924ea5…。前端 map 早有这 4 键，core 侧补齐后快照写回与
+  // 种子导入的 resolveSiteIcon 才会产出本地 icon_key，不再回落远端 favicon。
+  // navigation.json 的 icon 字段保持为空（R1 c5cd3f28 刻意清空远端热链），
+  // 以 map 为唯一事实源，不双写。
+  'opus.pro': '/brand-icons/opusclip.png',
+  'photopea.com': '/brand-icons/photopea.png',
+  'khroma.co': '/brand-icons/khroma.png',
+  'happyhues.co': '/brand-icons/happyhues.png',
 }
 
 /**

@@ -129,3 +129,22 @@ describe("导航 392 站全量推导（数据完整性基线）", () => {
     expect(unknownTitles).toEqual([]);
   });
 });
+
+describe("W7-05 覆盖表键与站表对齐（2026-11-30 代码修复）", () => {
+  it("可灵 AI 用当前主域 klingai.com 入表，旧域 kling.ai 键已改走", () => {
+    expect(PRICING_OVERRIDES["klingai.com"]).toEqual({
+      pricing: "freemium",
+      evidence: "官网设免费额度与付费档",
+      title: "Kling AI",
+    });
+    expect("kling.ai" in PRICING_OVERRIDES).toBe(false);
+    expect(lookupPricingOverride("https://klingai.com", PRICING_OVERRIDES)?.pricing).toBe("freemium");
+    expect(lookupPricingOverride("https://kling.ai", PRICING_OVERRIDES)).toBeNull();
+  });
+
+  it("xie.infoq.cn 已删：站表里只有 infoq.cn，该键永无站点命中", () => {
+    expect("xie.infoq.cn" in PRICING_OVERRIDES).toBe(false);
+    expect(lookupPricingOverride("https://xie.infoq.cn", PRICING_OVERRIDES)).toBeNull();
+    expect(lookupPricingOverride("https://www.infoq.cn", PRICING_OVERRIDES)?.pricing).toBe("free");
+  });
+});

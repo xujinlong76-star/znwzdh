@@ -427,6 +427,75 @@ export class SearchEngine {
   }
 
   /**
+   * 纠正词典的进程内存缓存（W8-05）。
+   *
+   * 零结果路径原本每次现算：3 次 5000 行全表读（纠正用 5 列 + didYouMean
+   * 用标题 + 标签名），同一查询在纠正与建议两分支里还各读一次。词典与查询
+   * 无关（全库标题/拼音/标签），一次构建可供所有查询复用。
+   *
+   * 新鲜度两道防线：60s TTL（与 expansionCache / categoryTreeCache 同口径）
+   * + 写时失效 `invalidateCorrectionDictionary()`（站点/标签写方法经
+   * Repository.onSiteOrTagWrite 挂接，见 apps/api context.ts；未挂接时只靠 TTL）。
+   * LIMIT 5000 截断仍是 pre-existing 已知限制（库超 5000 站时部分站永远纠不到），
+   * 本轮不动，只把「每次现算」改成「每分钟最多一算」。
+   */
+  private correctionDictCache: {
+    at: number;
+    siteRows: Array<{
+      id?: string;
+      title?: string;
+      url?: string;
+      pinyinfull?: string;
+      pinyininitials?: string;
+    }>;
+    tagNames: string[];
+  } | null = null;
+  private static readonly CORRECTION_DICT_TTL_MS = 60_000;
+
+  /** 站点/标签写路径调用：清空纠正词典缓存，下次零结果搜索立即重建。 */
+  invalidateCorrectionDictionary(): void {
+    this.correctionDictCache = null;
+  }
+
+  /**
+   * 取纠正词典（缓存命中直接返回，否则一次读齐站点 5 列 + 标签名）。
+   * 两分支（纠正 resolve + didYouMean 建议）共用同一份，不再各读各的。
+   */
+  private async loadCorrectionDictionary(): Promise<{
+    siteRows: Array<{
+      id?: string;
+      title?: string;
+      url?: string;
+      pinyinfull?: string;
+      pinyininitials?: string;
+    }>;
+    tagNames: string[];
+  }> {
+    const cached = this.correctionDictCache;
+    if (cached && Date.now() - cached.at < SearchEngine.CORRECTION_DICT_TTL_MS) return cached;
+    const [siteRows, tagRows] = await Promise.all([
+      this.rawRows(
+        `SELECT id, title, url, pinyin_full AS pinyinfull, pinyin_initials AS pinyininitials FROM sites WHERE deleted_at IS NULL AND enabled = ${this.enabled} LIMIT 5000`,
+        [],
+      ) as unknown as Array<{
+        id?: string;
+        title?: string;
+        url?: string;
+        pinyinfull?: string;
+        pinyininitials?: string;
+      }>,
+      this.rawRows(`SELECT name FROM tags LIMIT 5000`, []) as unknown as Array<{ name?: string }>,
+    ]);
+    const dict = {
+      at: Date.now(),
+      siteRows,
+      tagNames: tagRows.map((r) => r.name || ""),
+    };
+    this.correctionDictCache = dict;
+    return dict;
+  }
+
+  /**
    * 基于 tag_aliases 与 categories.alt_labels 的同义词/知识图谱查询扩展
    */
   private async expandQueryTerms(raw: string): Promise<string[]> {
@@ -697,31 +766,19 @@ export class SearchEngine {
     // pinyin_full 是标题+描述整串连写（无分隔符），做键时退回整串——
     // 标题部分的拼音由 pinyin_initials（写入期只取标题）兜底。
     // 已知继承缺口：LIMIT 5000 是 pre-existing 截断，库超 5000 站时部分站
-    // 永远纠不到；v1 接受并记录，修复（内存缓存词典 + 写时失效）列为后续项。
+    // 永远纠不到；v1 接受并记录。W8-05 已落地「内存缓存词典 + 写时失效」
+    // （loadCorrectionDictionary / invalidateCorrectionDictionary），
+    // LIMIT 5000 本身仍是截断，不在本轮动。
     let correction: SearchResult["correction"];
-    let correctionSiteRows: Array<{
-      id?: string;
-      title?: string;
-      url?: string;
-      pinyinfull?: string;
-      pinyininitials?: string;
-    }> | null = null;
     // 别名（gh/bili 这类 2 字母简称）绕过最小长度门：core 内别名本就先于
     // 长度护栏判定，store 层若先卡长度，别名路径永远不可达。
     const aliasHit = resolveSiteAlias(effectiveQuery) ?? resolveSiteAliasesPerToken(effectiveQuery);
     if ((candidates.length === 0 || semanticOnly) && !q.disableCorrection && (effectiveQuery.length >= suggestMinLen || aliasHit)) {
       try {
-        const rows = (await this.rawRows(
-          `SELECT id, title, url, pinyin_full AS pinyinfull, pinyin_initials AS pinyininitials FROM sites WHERE deleted_at IS NULL AND enabled = ${this.enabled} LIMIT 5000`,
-          []
-        )) as unknown as Array<{
-          id?: string;
-          title?: string;
-          url?: string;
-          pinyinfull?: string;
-          pinyininitials?: string;
-        }>;
-        correctionSiteRows = rows;
+        // W8-05：词典走进程内存缓存（loadCorrectionDictionary），同一窗口内
+        // 多次零结果搜索只建一次；写时失效见 invalidateCorrectionDictionary。
+        const dict = await this.loadCorrectionDictionary();
+        const rows = dict.siteRows;
         const keys = rows.map((r) => ({
           siteId: r.id,
           title: r.title || "",
@@ -735,44 +792,16 @@ export class SearchEngine {
         const resolved = resolveQueryCorrection(effectiveQuery, keys);
         if (resolved) {
           correction = { original: raw, corrected: resolved.corrected, reason: resolved.reason };
-          // 用纠正后查询再跑一次（复用本次 filterCache；fallback 按第二次结果重算）
+          // 用纠正后查询再跑一次（复用本次 filterCache）。
+          // W8-05：纠正后重跑上限 1 次——此前另有「放宽过滤」「模糊」两次重跑，
+          // 与纠正前已有的两级放宽（见上）重复，且每次重跑都重算全部通道；
+          // 纠正 + 错类目仍零结果时，只留 correction 横幅，不再放宽找回。
           const correctedExpanded = await this.expandQueryTerms(resolved.corrected);
           const second = await this.runChannels(resolved.corrected, effectiveOpt, false, correctedExpanded, filterCache, recall);
-          let secondCandidates = keepModeChannels(second.candidates);
-          let secondTimings = second.timings;
-          let secondFallback: SearchResult["fallback"];
-          if (secondCandidates.length === 0 && hasFilter) {
-            const widened = await this.runChannels(
-              resolved.corrected,
-              { ...effectiveOpt, categoryId: undefined, tag: undefined, tags: undefined, facets: undefined },
-              false,
-              correctedExpanded,
-              filterCache,
-              recall,
-            );
-            const kept = keepModeChannels(widened.candidates);
-            if (kept.length > 0) {
-              secondCandidates = kept;
-              secondTimings = widened.timings;
-              secondFallback = "filter";
-              if (effectiveOpt.facets && Object.keys(effectiveOpt.facets).length > 0) {
-                relaxedFacets = effectiveOpt.facets;
-              }
-            }
-          }
-          if (secondCandidates.length === 0) {
-            const widened = await this.runChannels(resolved.corrected, effectiveOpt, true, correctedExpanded, filterCache, recall);
-            const kept = keepModeChannels(widened.candidates);
-            if (kept.length > 0) {
-              secondCandidates = kept;
-              secondTimings = widened.timings;
-              secondFallback = "fuzzy";
-            }
-          }
+          const secondCandidates = keepModeChannels(second.candidates);
           if (secondCandidates.length > 0) {
             candidates = secondCandidates;
-            timings = secondTimings;
-            fallback = secondFallback;
+            timings = second.timings;
             lexicalHits = candidates.filter((c) => c.channel !== "semantic" && c.channel !== "personal");
             semanticOnly = candidates.length > 0 && lexicalHits.length === 0;
           }
@@ -790,31 +819,21 @@ export class SearchEngine {
     // 不看纠正重跑后的 candidates/semanticOnly（见上）。
     if (suggestionNeeded && effectiveQuery.length >= suggestMinLen) {
       try {
-        const siteRows =
-          correctionSiteRows ??
-          ((await this.rawRows(
-            `SELECT title FROM sites WHERE deleted_at IS NULL AND enabled = ${this.enabled} LIMIT 5000`,
-            []
-          )) as unknown as Array<{ title?: string }>);
-        const tagRows = (await this.rawRows(
-          `SELECT name FROM tags LIMIT 5000`,
-          []
-        )) as unknown as Array<{ name?: string }>;
+        // W8-05：与纠正分支共用同一份缓存词典，不再另读标题表 + 标签表。
+        const { siteRows, tagNames } = await this.loadCorrectionDictionary();
         const dict = buildSpellingDictionary([
           ...siteRows.map((r) => r.title || ""),
-          ...tagRows.map((r) => r.name || ""),
+          ...tagNames,
         ]);
         // 拼音键 → 标题映射：建议算在拼音键上时（如 zhihhu→zhihu），
         // 前端要看到标题「知乎」而不是拼音串；拼音键本身也要进词典。
         const pinyinDisplay = new Map<string, string>();
-        if (correctionSiteRows) {
-          for (const r of correctionSiteRows) {
-            const title = (r.title || "").trim();
-            if (!title) continue;
-            for (const k of [r.pinyinfull, r.pinyininitials]) {
-              const norm = (k || "").trim().toLowerCase();
-              if (norm && norm !== title.toLowerCase()) pinyinDisplay.set(norm, title);
-            }
+        for (const r of siteRows) {
+          const title = (r.title || "").trim();
+          if (!title) continue;
+          for (const k of [r.pinyinfull, r.pinyininitials]) {
+            const norm = (k || "").trim().toLowerCase();
+            if (norm && norm !== title.toLowerCase()) pinyinDisplay.set(norm, title);
           }
         }
         const suggestion = findDidYouMeanSuggestion(effectiveQuery, [...dict, ...pinyinDisplay.keys()], 2);

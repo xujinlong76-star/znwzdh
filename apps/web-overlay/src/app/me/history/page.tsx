@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Container } from '@/components/ui/container'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Footer } from '@/components/footer'
@@ -111,6 +112,19 @@ export default function SearchHistoryPage() {
   const [offlineSnapshotAt, setOfflineSnapshotAt] = useState<number | null>(null)
   /** A5：当前身份的最新值（ref 形式，供在途请求的归属比对） */
   const identityRef = useRef('')
+
+  /**
+   * Radix Tabs 的 onValueChange（点击与方向键切换都走这里，与 /hot 同范式）：
+   * 方向键由 Radix 的 roving tabindex 接管；切 tab 时清各路「已武装、待第二击
+   * 确认」态（U-145 / A2 / U-400 / 访问侧），避免武装态跨 tab 残留。
+   */
+  const handleTabChange = useCallback((next: string) => {
+    setConfirmDeleteId(null)
+    setConfirmClear(false)
+    setConfirmCleanZero(false)
+    setConfirmClearVisits(false)
+    setTab(next as 'searches' | 'visits')
+  }, [])
 
   const load = useCallback(async (id: string) => {
     setIdentity(id)
@@ -437,167 +451,27 @@ export default function SearchHistoryPage() {
       <HandoffCardWithCloud showMoreLink={false} />
 
       {/* 双 tab（T23）：搜索历史 / 访问历史。访问历史来自服务端 click 流水，
-          与搜索历史一样都是「用户自己的行为数据」。 */}
-      <div role="tablist" aria-label="历史类型" className="flex w-full gap-1.5 sm:w-auto">
+          与搜索历史一样都是「用户自己的行为数据」。
+          W5-02：手写 tablist 改 Radix Tabs（与 /hot 同范式）：方向键切换与
+          roving tabindex 由 Radix 接管，不再手写 role="tab" + onClick；
+          两个面板是同页内两块 TabsContent（见下），不再用 tab === … 条件渲染。 */}
+      <Tabs value={tab} onValueChange={handleTabChange}>
+      <TabsList aria-label="历史类型" className="flex w-full gap-1.5 sm:w-auto">
         {(
           [
             ['searches', '搜索历史'],
             ['visits', '访问历史'],
           ] as const
         ).map(([key, label]) => (
-          <button
+          <TabsTrigger
             key={key}
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => {
-              // U-145：切 tab 清武装，避免武装态跨 tab 残留。
-              setConfirmDeleteId(null)
-              // A2：同款清「清空全部」武装——页头操作栏是搜索历史专属，
-              // 武装态若跨 tab 残留，在访问 tab 点「确认清空全部」会删搜索历史。
-              setConfirmClear(false)
-              // U-400：同款清零结果清理武装，避免武装态跨 tab 残留。
-              setConfirmCleanZero(false)
-              // 访问侧同款：切 tab 清「清空访问记录」武装，避免武装态跨 tab 残留。
-              setConfirmClearVisits(false)
-              setTab(key)
-            }}
-            className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-              tab === key
-                ? 'border-primary/40 bg-primary/10 text-primary'
-                : 'border-border/60 bg-background/60 text-muted-foreground hover:text-foreground'
-            }`}
+            value={key}
+            className="rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors border-border/60 bg-background/60 text-muted-foreground hover:text-foreground data-[state=active]:border-primary/40 data-[state=active]:bg-primary/10 data-[state=active]:text-primary"
           >
             {label}
-          </button>
+          </TabsTrigger>
         ))}
-      </div>
-
-      {/* A4：搜索取数态不得绑架访问 tab——搜索 loading 时访问 tab
-          不应显示「正在加载搜索历史」骨架，访问分支自有 visitState。 */}
-      {tab === 'searches' && state === 'loading' && <SectionState variant="loading" rows={4} loadingLabel="正在加载搜索历史" />}
-
-      {tab === 'searches' && offlineSnapshotAt && state === 'ready' && (
-        <p role="status" className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2 text-[11px] leading-relaxed text-amber-800 dark:text-amber-200">
-          云端暂时取不到，正在展示本机离线快照（截至 {new Date(offlineSnapshotAt).toLocaleString('zh-CN', { hour12: false, timeZone: 'Asia/Shanghai' })}）。这不是实时数据，联网后重试可获取最新记录。
-        </p>
-      )}
-
-      {/* 匿名身份也有云端历史（绑定本浏览器身份）：如实说明归属，避免「这是谁的记录」的疑惑 */}
-      {state === 'ready' && identity.startsWith('anon-') && (
-        <p className="rounded-xl border border-dashed border-border/70 bg-card/50 px-3.5 py-2 text-[11px] leading-relaxed text-muted-foreground">
-          当前为匿名身份：这些历史绑定本浏览器的匿名标识，只用于「最近搜索」与画像；登录后会自动合并到账号。
-        </p>
-      )}
-
-      {/* A4：访问分支只认 tab 与 visitState，不再要求搜索 state === 'ready'——
-          搜索取数失败/加载中时，访问 tab 仍可正常渲染与重试。 */}
-      {tab === 'visits' && (
-        <>
-          {visitState === 'loading' && <SectionState variant="loading" rows={4} loadingLabel="正在加载访问历史" />}
-
-          {visitState === 'error' && (
-            <SectionState
-              variant="error"
-              title="访问记录暂时取不到"
-              description="云端暂时不可用，这不代表记录被清空——恢复后会原样回来。"
-              onRetry={() => void loadVisits(0)}
-            />
-          )}
-
-          {visitState === 'ready' && (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] text-muted-foreground">
-                  共 {visitTotal} 条站点访问记录（用于画像与「最近访问」，不含搜索词）。
-                </p>
-                {visits.length > 0 && (
-                  <Button
-                    variant={confirmClearVisits ? 'destructive' : 'outline'}
-                    size="sm"
-                    className="w-full text-xs sm:w-auto"
-                    disabled={visitBusy}
-                    onClick={() => void clearVisits()}
-                  >
-                    <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                    {confirmClearVisits ? '确认清空访问记录' : '清空访问记录'}
-                  </Button>
-                )}
-              </div>
-
-              {/* A7：访问 tab 检索框（站名/链接）+ 范围说明，与搜索 tab 同口径。 */}
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
-                <Input
-                  aria-label="筛选访问历史"
-                  value={visitKeyword}
-                  onChange={(e) => setVisitKeyword(e.target.value)}
-                  placeholder="输入站名或链接筛选访问记录…"
-                  className="h-9 pl-8 text-xs"
-                />
-              </div>
-              {isVisitFiltering && (
-                <p className="text-[11px] text-muted-foreground">
-                  仅检索已加载的 {visits.length} 条，加载更多可扩大检索范围
-                </p>
-              )}
-
-              {visits.length === 0 ? (
-                <SectionState
-                  variant="empty"
-                  icon={History}
-                  title="还没有站点访问记录"
-                  description="浏览站点后这里会按时间列出最近访问（只记录站点点击，不含搜索内容）。"
-                />
-              ) : filteredVisits.length === 0 ? (
-                <section className="rounded-2xl border border-dashed border-border/70 bg-card/40 p-8 text-center text-xs text-muted-foreground">
-                  当前筛选条件下没有匹配的访问记录。
-                </section>
-              ) : (
-                <>
-                  <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/70 bg-card/60">
-                    {filteredVisits.map((v) => (
-                      <li key={v.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                        <div className="min-w-0 flex-1">
-                          {v.site ? (
-                            <a
-                              href={safeHref(v.site.url)}
-                              target="_blank"
-                              rel="noopener noreferrer nofollow"
-                              className="block truncate text-xs font-medium hover:text-primary hover:underline"
-                              title={v.site.title}
-                            >
-                              {v.site.title}
-                            </a>
-                          ) : (
-                            <span className="block truncate text-xs font-medium text-muted-foreground" title="站点已不在库">
-                              （站点已不在中枢）
-                            </span>
-                          )}
-                          {v.site?.url && <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{v.site.url}</p>}
-                        </div>
-                        <time
-                          dateTime={new Date(v.at).toISOString()}
-                          className="shrink-0 text-[11px] tabular-nums text-muted-foreground"
-                        >
-                          {formatTime(v.at)}
-                        </time>
-                      </li>
-                    ))}
-                  </ul>
-                  {visitHasMore && (
-                    <div className="flex justify-center pt-1">
-                      <Button variant="outline" size="sm" className="text-xs" disabled={visitBusy} onClick={() => void loadVisits(visitNextOffset)}>
-                        {visitBusy ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : null}
-                        加载更多
-                      </Button>
-                    </div>
-                  )}
-                </>
-              )}
-            </>
-          )}
-        </>
-      )}
+      </TabsList>
 
       {state === 'no-identity' && (
         <section className="rounded-2xl border border-dashed border-border/70 bg-card/50 p-6 text-sm leading-relaxed text-muted-foreground">
@@ -605,9 +479,27 @@ export default function SearchHistoryPage() {
         </section>
       )}
 
+      {/* A4：搜索取数态不得绑架访问 tab——搜索 loading 时访问 tab
+          不应显示「正在加载搜索历史」骨架，访问分支自有 visitState。 */}
+      {/* 匿名身份也有云端历史（绑定本浏览器身份）：如实说明归属，避免「这是谁的记录」的疑惑 */}
+      {state === 'ready' && identity.startsWith('anon-') && (
+        <p className="rounded-xl border border-dashed border-border/70 bg-card/50 px-3.5 py-2 text-[11px] leading-relaxed text-muted-foreground">
+          当前为匿名身份：这些历史绑定本浏览器的匿名标识，只用于「最近搜索」与画像；登录后会自动合并到账号。
+        </p>
+      )}
+
+      <TabsContent value="searches" className="mt-0">
+      {state === 'loading' && <SectionState variant="loading" rows={4} loadingLabel="正在加载搜索历史" />}
+
+      {offlineSnapshotAt && state === 'ready' && (
+        <p role="status" className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2 text-[11px] leading-relaxed text-amber-800 dark:text-amber-200">
+          云端暂时取不到，正在展示本机离线快照（截至 {new Date(offlineSnapshotAt).toLocaleString('zh-CN', { hour12: false, timeZone: 'Asia/Shanghai' })}）。这不是实时数据，联网后重试可获取最新记录。
+        </p>
+      )}
+
       {/* A4：搜索 error 只在搜索 tab 下展示——访问 tab 下应由访问分支
           自己的 error 态（带 loadVisits 重试）接管，而非搜索的重试入口。 */}
-      {tab === 'searches' && state === 'error' && (
+      {state === 'error' && (
         <SectionState
           variant="error"
           title="历史记录暂时取不到"
@@ -616,7 +508,7 @@ export default function SearchHistoryPage() {
         />
       )}
 
-      {tab === 'searches' && state === 'ready' && items.length === 0 && (
+      {state === 'ready' && items.length === 0 && (
         <SectionState
           variant="empty"
           icon={Search}
@@ -625,7 +517,7 @@ export default function SearchHistoryPage() {
         />
       )}
 
-      {tab === 'searches' && state === 'ready' && items.length > 0 && (
+      {state === 'ready' && items.length > 0 && (
         <>
           {/* 检索与状态筛选工具栏 */}
           <div className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-card/60 p-3 sm:flex-row sm:items-center sm:justify-between">
@@ -766,7 +658,7 @@ export default function SearchHistoryPage() {
         </>
       )}
 
-      {tab === 'searches' && state === 'ready' && hasMore && (
+      {state === 'ready' && hasMore && (
         <div className="flex justify-center">
           <Button
             variant="outline"
@@ -780,6 +672,117 @@ export default function SearchHistoryPage() {
           </Button>
         </div>
       )}
+
+      </TabsContent>
+
+      {/* A4：访问分支只认 tab 与 visitState，不再要求搜索 state === 'ready'——
+          搜索取数失败/加载中时，访问 tab 仍可正常渲染与重试。 */}
+      <TabsContent value="visits" className="mt-0">
+        {visitState === 'loading' && <SectionState variant="loading" rows={4} loadingLabel="正在加载访问历史" />}
+
+        {visitState === 'error' && (
+          <SectionState
+            variant="error"
+            title="访问记录暂时取不到"
+            description="云端暂时不可用，这不代表记录被清空——恢复后会原样回来。"
+            onRetry={() => void loadVisits(0)}
+          />
+        )}
+
+        {visitState === 'ready' && (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] text-muted-foreground">
+                共 {visitTotal} 条站点访问记录（用于画像与「最近访问」，不含搜索词）。
+              </p>
+              {visits.length > 0 && (
+                <Button
+                  variant={confirmClearVisits ? 'destructive' : 'outline'}
+                  size="sm"
+                  className="w-full text-xs sm:w-auto"
+                  disabled={visitBusy}
+                  onClick={() => void clearVisits()}
+                >
+                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                  {confirmClearVisits ? '确认清空访问记录' : '清空访问记录'}
+                </Button>
+              )}
+            </div>
+
+            {/* A7：访问 tab 检索框（站名/链接）+ 范围说明，与搜索 tab 同口径。 */}
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+              <Input
+                aria-label="筛选访问历史"
+                value={visitKeyword}
+                onChange={(e) => setVisitKeyword(e.target.value)}
+                placeholder="输入站名或链接筛选访问记录…"
+                className="h-9 pl-8 text-xs"
+              />
+            </div>
+            {isVisitFiltering && (
+              <p className="text-[11px] text-muted-foreground">
+                仅检索已加载的 {visits.length} 条，加载更多可扩大检索范围
+              </p>
+            )}
+
+            {visits.length === 0 ? (
+              <SectionState
+                variant="empty"
+                icon={History}
+                title="还没有站点访问记录"
+                description="浏览站点后这里会按时间列出最近访问（只记录站点点击，不含搜索内容）。"
+              />
+            ) : filteredVisits.length === 0 ? (
+              <section className="rounded-2xl border border-dashed border-border/70 bg-card/40 p-8 text-center text-xs text-muted-foreground">
+                当前筛选条件下没有匹配的访问记录。
+              </section>
+            ) : (
+              <>
+                <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/70 bg-card/60">
+                  {filteredVisits.map((v) => (
+                    <li key={v.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                      <div className="min-w-0 flex-1">
+                        {v.site ? (
+                          <a
+                            href={safeHref(v.site.url)}
+                            target="_blank"
+                            rel="noopener noreferrer nofollow"
+                            className="block truncate text-xs font-medium hover:text-primary hover:underline"
+                            title={v.site.title}
+                          >
+                            {v.site.title}
+                          </a>
+                        ) : (
+                          <span className="block truncate text-xs font-medium text-muted-foreground" title="站点已不在库">
+                            （站点已不在中枢）
+                          </span>
+                        )}
+                        {v.site?.url && <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{v.site.url}</p>}
+                      </div>
+                      <time
+                        dateTime={new Date(v.at).toISOString()}
+                        className="shrink-0 text-[11px] tabular-nums text-muted-foreground"
+                      >
+                        {formatTime(v.at)}
+                      </time>
+                    </li>
+                  ))}
+                </ul>
+                {visitHasMore && (
+                  <div className="flex justify-center pt-1">
+                    <Button variant="outline" size="sm" className="text-xs" disabled={visitBusy} onClick={() => void loadVisits(visitNextOffset)}>
+                      {visitBusy ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : null}
+                      加载更多
+                    </Button>
+                  </div>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </TabsContent>
+      </Tabs>
 
       <Footer />
     </Container>

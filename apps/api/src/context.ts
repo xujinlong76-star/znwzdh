@@ -190,6 +190,10 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
     { semanticMinSimilarity: config.search.semanticMinSimilarity },
   );
 
+  // W8-05：站点/标签写时失效搜索纠正词典缓存（Repository.onSiteOrTagWrite 钩子）；
+  // 未写时词典只靠 60s TTL 兜底，见 SearchEngine.loadCorrectionDictionary。
+  repo.onSiteOrTagWrite = () => search.invalidateCorrectionDictionary();
+
   try {
     await search.initLinUCB();
   } catch (err) {

@@ -49,7 +49,9 @@ export default function VideosAdminPage() {
     const { toast } = useToast()
 
     const { data: items = [], error, isLoading, mutate } = useSWR<NavigationItem[]>(
-        '/api/videos?summary=1',
+        // W8-06：默认 GET 只回全树 20 条；管理端列表要整包，显式带 limit
+        //（每分类 1000，上限远超现最大分类 290 条）。
+        '/api/videos?summary=1&limit=1000',
         fetcher,
         {
             fallbackData: [],

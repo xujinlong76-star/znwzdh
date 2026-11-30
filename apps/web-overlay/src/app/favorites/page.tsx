@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation'
 import { safeHref } from '@/lib/safe-url'
 import Link from 'next/link'
 import { Container } from '@/components/ui/container'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
@@ -247,6 +248,16 @@ export default function FavoritesPage() {
   const [activeFolder, setActiveFolder] = useState<string>('all')
   /** 工作区 Tab（?view= 同步）：站点收藏 / 星标插件 / 我的批注 / 公开导航页 */
   const [activeView, setActiveView] = useState<FavoritesView>('sites')
+  /**
+   * Radix Tabs 的 onValueChange（点击与方向键切换都走这里，与 /hot 同范式）：
+   * 方向键由 Radix 的 roving tabindex 接管，触发时只清星标插件的计数加载态，
+   * ?view= 同步仍由下方监听 activeView 的 effect 统一写回 URL。
+   */
+  const handleViewChange = useCallback((next: string) => {
+    const view = next as FavoritesView
+    setActiveView(view)
+    if (view === 'plugins') setStarredCountLoaded(false)
+  }, [])
   /** 星标插件计数（Tab 角标用）：StarredPluginsSection 取数后回传 */
   const [starredCount, setStarredCount] = useState(0)
   const [, setStarredCountLoaded] = useState(false)
@@ -1572,9 +1583,11 @@ export default function FavoritesPage() {
         </div>
 
         {/* 工作区同级 Tab 切换栏（?view= 同步）：站点收藏 / 星标插件 / 我的批注 / 公开导航页。
-            星标插件与公开导航页从首屏常驻卡改为 Tab 承接——不再需要解释「两套东西」。 */}
-        <div
-          role="tablist"
+            星标插件与公开导航页从首屏常驻卡改为 Tab 承接——不再需要解释「两套东西」。
+            W5-01：手写 tablist 改 Radix Tabs（与 /hot 同范式）：方向键切换与
+            roving tabindex 由 Radix 接管，不再手写 role="tab" + onClick。 */}
+        <Tabs value={activeView} onValueChange={handleViewChange}>
+        <TabsList
           aria-label="收藏工作区视图"
           className="mt-4 flex flex-wrap items-center gap-1 rounded-xl border border-border/60 bg-card/40 p-1"
         >
@@ -1586,26 +1599,16 @@ export default function FavoritesPage() {
               ['public', '公开导航页 (/pub)', '把收藏夹发布成只读页面'],
             ] as const
           ).map(([view, label, tip]) => (
-            <button
+            <TabsTrigger
               key={view}
-              type="button"
-              role="tab"
-              aria-selected={activeView === view}
+              value={view}
               title={tip}
-              onClick={() => {
-                setActiveView(view)
-                if (view === 'plugins') setStarredCountLoaded(false)
-              }}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                activeView === view
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-              }`}
+              className="rounded-lg px-3 py-1.5 text-xs font-medium transition-colors text-muted-foreground hover:bg-accent hover:text-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs"
             >
               {label}
-            </button>
+            </TabsTrigger>
           ))}
-        </div>
+        </TabsList>
 
         {/* 我的批注：Tab 承接（直达 /me/annotations 完整页） */}
 
@@ -1759,16 +1762,16 @@ export default function FavoritesPage() {
         )}
 
         {/* 星标插件 Tab：插件星标独立于网站收藏（P1-6），由 Tab 承接而非首屏常驻卡 */}
-        {activeView === 'plugins' && (
+        <TabsContent value="plugins" className="mt-0">
           <StarredPluginsSection
             onCountChange={(total) => {
               setStarredCount(total)
               setStarredCountLoaded(true)
             }}
           />
-        )}
+        </TabsContent>
         {/* 我的批注 Tab：直达完整批注页（划线批注按收藏聚合，可搜索可导出） */}
-        {activeView === 'annotations' && (
+        <TabsContent value="annotations" className="mt-0">
           <section
             aria-label="我的批注"
             className="rounded-xl border border-border/70 bg-card/50 p-6 text-center"
@@ -1781,7 +1784,7 @@ export default function FavoritesPage() {
               <Link href="/me/annotations">前往我的批注页</Link>
             </Button>
           </section>
-        )}
+        </TabsContent>
 
         {/* 好久没打开：超过 90 天没有记录到的打开的收藏，给一条回访入口，
             而不是让它们在列表里悄悄变旧（徽标在每张卡的日期旁）。 */}
@@ -1939,18 +1942,17 @@ export default function FavoritesPage() {
         )}
 
         {/* 公开导航页 Tab：把一个收藏夹发布成 /pub/ 只读页；未登录时区内置灰说明 */}
-        {activeView === 'public' && (
+        <TabsContent value="public" className="mt-0">
           <PublicPageManager
             cloudIdentity={cloudIdentity}
             folders={visibleFolders}
             activeFolder={activeFolder}
             activeFolderCount={activeFolder === 'all' ? favorites.items.length : (folderCounts.get(activeFolder) ?? 0)}
           />
-        )}
+        </TabsContent>
 
         {/* 站点收藏 Tab：移动端文件夹下拉 + 桌面双栏（左树右卡）+ 筛选 + 列表（默认视图） */}
-        {activeView === 'sites' && (
-        <>
+        <TabsContent value="sites" className="mt-0">
         {/* 移动端：顶部文件夹下拉选择器（桌面用左侧树，见下） */}
         {favorites.items.length > 0 && (
           <div className="mb-4 lg:hidden">
@@ -2999,8 +3001,8 @@ export default function FavoritesPage() {
 
           </div>
         </div>
-        </>
-        )}
+        </TabsContent>
+        </Tabs>
 
         {/* 导出为插件市场清单向导弹窗 */}
         {showPluginExport && (

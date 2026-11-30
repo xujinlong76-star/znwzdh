@@ -175,6 +175,19 @@ export class Repository {
   /** @internal token 触点节流表：供 repository/tokens 使用 */
   readonly tokenTouchAt = new Map<string, number>();
   /**
+   * 站点/标签写失效钩子（W8-05）：SearchEngine 的纠正词典缓存靠它写时失效。
+   * 由应用装配层（apps/api context.ts）在创建 SearchEngine 后挂接
+   * `repo.onSiteOrTagWrite = () => search.invalidateCorrectionDictionary()`；
+   * 未挂接时无操作，词典只靠 60s TTL 兜底。触发点见下方各站点/标签写方法
+   * （成功返回后调用；抛错不触发）。
+   */
+  onSiteOrTagWrite?: () => void;
+
+  /** W8-05：站点/标签写成功后通知纠正词典失效（未挂接时无操作）。 */
+  private notifySiteOrTagWrite(): void {
+    this.onSiteOrTagWrite?.();
+  }
+  /**
    * 「当前异步上下文已在事务内」标记。
    *
    * 不能用实例上的计数器（原 `txDepth`）判断嵌套：那是**跨请求共享**的状态，
@@ -384,11 +397,15 @@ export class Repository {
   }
 
   async createSite(input: SiteInput): Promise<Site> {
-    return sitesRepo.createSite(this, input);
+    const site = await sitesRepo.createSite(this, input);
+    this.notifySiteOrTagWrite();
+    return site;
   }
 
   async createSiteWithId(input: SiteInput & { id: string }): Promise<Site> {
-    return sitesRepo.createSiteWithId(this, input);
+    const site = await sitesRepo.createSiteWithId(this, input);
+    this.notifySiteOrTagWrite();
+    return site;
   }
 
   /**
@@ -399,11 +416,15 @@ export class Repository {
     inputs: Array<SiteInput & { id: string; createdAt?: number }>,
     options: { hydrate?: boolean } = {},
   ): Promise<{ count: number; sites: Site[] }> {
-    return sitesRepo.insertSitesBulk(this, inputs, options);
+    const result = await sitesRepo.insertSitesBulk(this, inputs, options);
+    this.notifySiteOrTagWrite();
+    return result;
   }
 
   async updateSite(id: string, patch: Partial<SiteInput>): Promise<Site | null> {
-    return sitesRepo.updateSite(this, id, patch);
+    const site = await sitesRepo.updateSite(this, id, patch);
+    this.notifySiteOrTagWrite();
+    return site;
   }
 
 /**
@@ -412,11 +433,15 @@ export class Repository {
    * 不等价的部分（有意）：不重写 title / description / metadata，也不返回整行。
    */
   async reindexSiteSearch(rows: sitesRepo.SiteSearchIndexInput[]): Promise<number> {
-    return sitesRepo.reindexSiteSearch(this, rows);
+    const count = await sitesRepo.reindexSiteSearch(this, rows);
+    this.notifySiteOrTagWrite();
+    return count;
   }
 
   async deleteSite(id: string): Promise<boolean> {
-    return sitesRepo.deleteSite(this, id);
+    const deleted = await sitesRepo.deleteSite(this, id);
+    this.notifySiteOrTagWrite();
+    return deleted;
   }
 
   /** 快照写回（P1-2）：先 diff，再按「更新 / 复活 / 新增 / 软删」四类批量落库 */
@@ -425,23 +450,33 @@ export class Repository {
   }
 
   async updateSitesFromSnapshot(rows: sitesRepo.SnapshotSiteWrite[]): Promise<number> {
-    return sitesRepo.updateSitesFromSnapshot(this, rows);
+    const count = await sitesRepo.updateSitesFromSnapshot(this, rows);
+    this.notifySiteOrTagWrite();
+    return count;
   }
 
   async reviveSitesFromSnapshot(rows: sitesRepo.SnapshotSiteWrite[]): Promise<number> {
-    return sitesRepo.reviveSitesFromSnapshot(this, rows);
+    const count = await sitesRepo.reviveSitesFromSnapshot(this, rows);
+    this.notifySiteOrTagWrite();
+    return count;
   }
 
   async softDeleteSites(ids: string[]): Promise<number> {
-    return sitesRepo.softDeleteSites(this, ids);
+    const count = await sitesRepo.softDeleteSites(this, ids);
+    this.notifySiteOrTagWrite();
+    return count;
   }
 
   async restoreSite(id: string): Promise<Site | null> {
-    return sitesRepo.restoreSite(this, id);
+    const site = await sitesRepo.restoreSite(this, id);
+    this.notifySiteOrTagWrite();
+    return site;
   }
 
   async purgeSite(id: string): Promise<boolean> {
-    return sitesRepo.purgeSite(this, id);
+    const purged = await sitesRepo.purgeSite(this, id);
+    this.notifySiteOrTagWrite();
+    return purged;
   }
 
   async listDeletedSites(limit = 100): Promise<Site[]> {
@@ -453,7 +488,8 @@ export class Repository {
   }
 
   async setSiteTags(siteId: string, tagNames: string[]): Promise<void> {
-    return sitesRepo.setSiteTags(this, siteId, tagNames);
+    await sitesRepo.setSiteTags(this, siteId, tagNames);
+    this.notifySiteOrTagWrite();
   }
 
   async setSiteFacets(siteId: string, facets: Record<string, string[] | string | null | undefined>): Promise<void> {
@@ -520,7 +556,9 @@ export class Repository {
 
   /** @internal repository/* 域函数使用 */
   async upsertTag(name: string, slug: string, group = "topic"): Promise<string> {
-    return sitesRepo.upsertTag(this, name, slug, group);
+    const id = await sitesRepo.upsertTag(this, name, slug, group);
+    this.notifySiteOrTagWrite();
+    return id;
   }
 
 

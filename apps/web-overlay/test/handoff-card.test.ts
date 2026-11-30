@@ -67,7 +67,9 @@ describe('接线：首页与 /me/history 复用同一云端外壳', () => {
     expect(hasImport(historyPage, '@/components/handoff-card-with-cloud')).toBe(true)
     expect(historyPage).toContain('<HandoffCardWithCloud showMoreLink={false} />')
     const cardAt = historyPage.indexOf('<HandoffCardWithCloud showMoreLink={false} />')
-    const tabsAt = historyPage.indexOf('role="tablist"')
+    // W5-02：手写 tablist 已换成 Radix TabsList（role="tablist" 由 Radix 运行时
+    // 生成，源码里不再出现），外壳仍在 TabsList 之前。
+    const tabsAt = historyPage.indexOf('<TabsList')
     expect(cardAt).toBeGreaterThan(-1)
     expect(tabsAt).toBeGreaterThan(cardAt)
   })

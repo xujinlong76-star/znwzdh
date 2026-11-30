@@ -17,6 +17,11 @@ describe("Search Intelligence: 分面意图、标签检索与同义词扩展", (
 
     const cat = await repo.createCategory({ title: "开发与设计" });
     catId = cat.id;
+    // W8-05：SearchEngine 的纠正词典是进程内存缓存（60s TTL），写时失效靠
+    // Repository.onSiteOrTagWrite 钩子——生产由 apps/api context.ts 挂接，
+    // 直接构造引擎的测试也要同款挂接，否则本文件内新建的站点（如「字体」）
+    // 在 TTL 窗口内进不了词典，纠错建议会丢。
+    repo.onSiteOrTagWrite = () => search.invalidateCorrectionDictionary();
 
     // 1. 创建带分面属性的开源站点
     const penpot = await repo.createSite({

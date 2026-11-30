@@ -17,12 +17,11 @@
 // （2026-11-10 实测）。auth 只在下方 getWriteToken 异步回调里用，改动态导入。
 // 构建期即内联的基线数据（NavSphere 自带），用作中枢不可用时的兜底。
 // 注意：这是「内容兜底」而不是「配置兜底」—— 正常情况下数据来自中枢。
-import baselineNavigation from "@/navsphere/content/navigation.json";
-import baselineSite from "@/navsphere/content/site.json";
-import baselineVideos from "@/navsphere/content/videos.json";
-// resource-metadata.json 也必须有基线：调用方会执行 `metadata.metadata.unshift(...)`，
-// 一旦拿到空对象就会抛 "Cannot read properties of undefined (reading 'unshift')"。
-import baselineResourceMetadata from "@/navsphere/content/resource-metadata.json";
+// W8-09：基线改懒加载——此前 4 个静态 import 让 github.ts 被首页与各页
+// import 时 server 启动即解析全部基线并常驻内存（其中 videos.json 实测
+// 2,930,685 B，约 2.9MB）；改为 baselineFor 里的 await import() 后，只在
+// 降级路径（中枢不可用/返回空）触发，正常请求不付解析成本。动态 import
+// 同样走模块缓存，多次降级只解析一次。
 import {
   createStorageAdapter,
   resolveAdapterKind,
@@ -185,13 +184,19 @@ function hasMetadataArray(data: unknown): boolean {
 }
 
 /**
- * 按文件类型取构建期内联的基线。
+ * 按文件类型取构建期内联的基线（W8-09：懒加载，只在降级路径触发）。
+ *
+ * resource-metadata.json 也必须有基线：调用方会执行
+ * `metadata.metadata.unshift(...)`，一旦拿到空对象就会抛
+ * "Cannot read properties of undefined (reading 'unshift')"。
  */
-function baselineFor(name: string): unknown | undefined {
-  if (name === "navigation.json" || name === "navigation-default.json") return baselineNavigation;
-  if (name === "site.json") return baselineSite;
-  if (name === "videos.json") return baselineVideos;
-  if (name === "resource-metadata.json") return baselineResourceMetadata;
+async function baselineFor(name: string): Promise<unknown | undefined> {
+  if (name === "navigation.json" || name === "navigation-default.json")
+    return (await import("@/navsphere/content/navigation.json")).default;
+  if (name === "site.json") return (await import("@/navsphere/content/site.json")).default;
+  if (name === "videos.json") return (await import("@/navsphere/content/videos.json")).default;
+  if (name === "resource-metadata.json")
+    return (await import("@/navsphere/content/resource-metadata.json")).default;
   return undefined;
 }
 
@@ -201,8 +206,10 @@ const CACHE_TTL_MS = 2500; // 2.5 秒极速微缓存
 const FAILURE_TTL_MS = 1_000;
 
 function getCacheTtlForPath(path: string): number {
-  // videos.json 达 12.4MB，每次重新网络拉取与 JSON 解析耗费数秒；
-  // 写入时 commitFile 会显式 invalidateContentCache，因此缓存 60 秒既安全又极致流畅
+  // videos.json 实测约 2.9MB（仓库内 2,930,685 B，2026-11-30 实测；旧注释称
+  // 12.4MB 已过期——该数或是中枢侧文件，两者未区分），每次重新网络拉取与
+  // JSON 解析耗费数秒；写入时 commitFile 会显式 invalidateContentCache，
+  // 因此缓存 60 秒既安全又极致流畅
   if (path.endsWith("videos.json")) return 60_000;
   return CACHE_TTL_MS;
 }
@@ -232,7 +239,7 @@ export async function getFileContentWithStatus<T = any>(path: string): Promise<{
   }
 
   // 单飞防击穿：若当前文件已有在途读取请求，后续并发读取合并复用同一 Promise，
-  // 杜绝 12MB 的 videos.json 在多路由并发时触发惊群效应与 HTTP 超时。
+  // 杜绝 2.9MB 的 videos.json 在多路由并发时触发惊群效应与 HTTP 超时。
   const existingInflight = inflightReads.get(path);
   if (existingInflight) {
     return (await existingInflight) as { data: T; degraded: boolean };
@@ -240,7 +247,7 @@ export async function getFileContentWithStatus<T = any>(path: string): Promise<{
 
   const doRead = async (): Promise<{ data: T; degraded: boolean }> => {
     const name = basename(path);
-    const baseline = baselineFor(name);
+    const baseline = await baselineFor(name);
 
     try {
       const data = await getAdapter().read(path);

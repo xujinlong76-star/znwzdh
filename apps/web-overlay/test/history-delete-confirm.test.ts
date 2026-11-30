@@ -95,7 +95,7 @@ describe('U-145：单条删除两步确认', () => {
   })
 
   it('断言 5：切 tab 时清武装', () => {
-    const tabIdx = PAGE.indexOf('setTab(key)')
+    const tabIdx = PAGE.indexOf("setTab(next as 'searches' | 'visits')")
     expect(tabIdx, 'tab 切换应存在').toBeGreaterThanOrEqual(0)
     const before = PAGE.slice(Math.max(0, tabIdx - 400), tabIdx)
     // 窗口 400：切 tab 处理器随武装复位项增多而变长（访问侧 setConfirmClearVisits(false)），
@@ -142,30 +142,41 @@ function visitLoadMoreBlock(src: string): string {
   return src.slice(start, end)
 }
 
-/** tab 切换 onClick 体：从 role="tab" 的 onClick 起截到 setTab(key) 之后。 */
+/** tab 切换处理器体：Radix Tabs 的 onValueChange 回调（handleTabChange）。 */
 function tabSwitchHandler(src: string): string {
-  const tabIdx = src.indexOf('setTab(key)')
+  const start = src.indexOf('const handleTabChange = useCallback')
+  expect(start, 'tab 切换处理器应存在').toBeGreaterThanOrEqual(0)
+  const tabIdx = src.indexOf("setTab(next as 'searches' | 'visits')", start)
   expect(tabIdx, 'tab 切换应存在').toBeGreaterThanOrEqual(0)
-  const start = src.lastIndexOf('onClick', tabIdx)
-  return src.slice(start, tabIdx + 'setTab(key)'.length)
+  return src.slice(start, tabIdx + "setTab(next as 'searches' | 'visits')".length)
 }
 
 describe('U-228：访问 tab 下不出现搜索历史「加载更多」', () => {
-  it('断言 1：底部搜索加载更多块的渲染条件含 tab === \'searches\'', () => {
+  it('断言 1：底部搜索加载更多块在 searches 面板内（访问 tab 下不渲染）', () => {
     const block = bottomSearchLoadMoreBlock(PAGE)
-    expect(block).toContain("tab === 'searches'")
     expect(block).toContain("state === 'ready' && hasMore")
     expect(block).toContain('onClick={() => void loadMore()}')
+    // W5-02：面板改 Radix TabsContent 后，归属不再由 tab === 'searches' 条件
+    // 写在块上，而由块落在 <TabsContent value="searches"> 内保证。
+    const searchesAt = PAGE.indexOf('<TabsContent value="searches"')
+    const visitsAt = PAGE.indexOf('<TabsContent value="visits"')
+    const blockAt = PAGE.indexOf("state === 'ready' && hasMore")
+    expect(searchesAt, '搜索面板应存在').toBeGreaterThanOrEqual(0)
+    expect(blockAt, '搜索加载更多块应在搜索面板内').toBeGreaterThan(searchesAt)
+    expect(blockAt).toBeLessThan(visitsAt)
   })
 
   it('断言 2：搜索 tab 下唯一加载更多——访问块守 visitHasMore 且接 loadVisits', () => {
     const visitBlock = visitLoadMoreBlock(PAGE)
     expect(visitBlock).toContain('onClick={() => void loadVisits(visitNextOffset)}')
     expect(visitBlock).not.toContain('loadMore()')
-    // 访问块在 visits 分支内：其前最近的 tab 分支条件是 visits。
+    // 访问块在 visits 面板内：其位置落在 <TabsContent value="visits"> 之后
+    //（W5-02：面板改 Radix TabsContent 后，归属由位置保证，不再由
+    // tab === 'visits' 条件写在块上）。
     const visitIdx = PAGE.indexOf('visitHasMore && (')
-    const visitsBranch = PAGE.lastIndexOf("tab === 'visits'", visitIdx)
-    expect(visitsBranch, '访问块应在 visits 分支内').toBeGreaterThanOrEqual(0)
+    const visitsAt = PAGE.indexOf('<TabsContent value="visits"')
+    expect(visitsAt, '访问块应在 visits 面板内').toBeGreaterThanOrEqual(0)
+    expect(visitIdx).toBeGreaterThan(visitsAt)
     // 两按钮各守各的 hasMore：搜索块用 hasMore，访问块用 visitHasMore。
     expect(bottomSearchLoadMoreBlock(PAGE)).toContain('hasMore')
     expect(bottomSearchLoadMoreBlock(PAGE)).not.toContain('visitHasMore')
@@ -174,7 +185,7 @@ describe('U-228：访问 tab 下不出现搜索历史「加载更多」', () => 
   it('断言 3：切 tab 不丢另一 tab 已加载数据（只清武装 + 切 tab，无重置）', () => {
     const handler = tabSwitchHandler(PAGE)
     expect(handler).toContain('setConfirmDeleteId(null)')
-    expect(handler).toContain('setTab(key)')
+    expect(handler).toContain("setTab(next as 'searches' | 'visits')")
     expect(handler).not.toContain('setItems([])')
     expect(handler).not.toContain('setVisits([])')
     expect(handler).not.toContain('setHasMore(false)')
@@ -186,11 +197,15 @@ describe('U-228：访问 tab 下不出现搜索历史「加载更多」', () => 
 describe('U-193 方案①：筛选态下按钮不藏、只改文案 + 检索范围说明', () => {
   it('断言 1：检索框下方有范围说明文案，N 为已加载动态条数', () => {
     expect(PAGE).toContain('仅检索已加载的 {items.length} 条，加载更多可扩大检索范围')
-    // 文案在搜索 tab 分支内（检索工具栏之后、列表之前）。
-    const branchIdx = PAGE.indexOf("tab === 'searches' && state === 'ready' && items.length > 0")
+    // 文案在搜索面板内（检索工具栏之后、列表之前）。
+    // W5-02：面板改 Radix TabsContent 后，归属由块落在
+    // <TabsContent value="searches"> 内保证，不再由 tab === 'searches' 条件写在块上。
+    const searchesAt = PAGE.indexOf('<TabsContent value="searches"')
+    const visitsAt = PAGE.indexOf('<TabsContent value="visits"')
     const noteIdx = PAGE.indexOf('仅检索已加载的 {items.length} 条')
-    expect(branchIdx, '搜索分支应存在').toBeGreaterThanOrEqual(0)
-    expect(noteIdx, '范围说明应在搜索分支内').toBeGreaterThan(branchIdx)
+    expect(searchesAt, '搜索面板应存在').toBeGreaterThanOrEqual(0)
+    expect(noteIdx, '范围说明应在搜索面板内').toBeGreaterThan(searchesAt)
+    expect(noteIdx).toBeLessThan(visitsAt)
   })
 
   it('断言 2：筛选态（keyword 非空或 filterMode 非 all）下按钮文案为扩大检索范围', () => {
@@ -225,7 +240,7 @@ describe('A2：页头清理/清空操作栏只属于搜索 tab', () => {
     const handler = tabSwitchHandler(PAGE)
     expect(handler).toContain('setConfirmDeleteId(null)')
     expect(handler).toContain('setConfirmClear(false)')
-    expect(handler).toContain('setTab(key)')
+    expect(handler).toContain("setTab(next as 'searches' | 'visits')")
   })
 })
 
@@ -415,7 +430,7 @@ describe('访问历史清空两步确认（clearVisits 与 clearAll 同构）', 
     expect(handler).toContain('setConfirmDeleteId(null)')
     expect(handler).toContain('setConfirmClear(false)')
     expect(handler).toContain('setConfirmClearVisits(false)')
-    expect(handler).toContain('setTab(key)')
+    expect(handler).toContain("setTab(next as 'searches' | 'visits')")
   })
 
   it('断言 6：回归面——搜索清空 clearAll 与单条删除仍是两步确认', () => {
@@ -500,7 +515,7 @@ describe('U-400：零结果批量清理两步确认 + 全账号范围文案', ()
     const handler = tabSwitchHandler(PAGE)
     expect(handler).toContain('setConfirmCleanZero(false)')
     expect(handler).toContain('setConfirmClear(false)')
-    expect(handler).toContain('setTab(key)')
+    expect(handler).toContain("setTab(next as 'searches' | 'visits')")
   })
 
   it('断言 6：服务端语义不变——仍走 filter=zero_results 全账号清理，不加 LIMIT', () => {

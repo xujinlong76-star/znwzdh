@@ -162,6 +162,38 @@ function pageCategory(cat: NavigationItem, offset: number, limit: number): Navig
   }
 }
 
+/** 默认 GET 的总量上限（W8-06）：不传 limit/cursor 时全树最多返回这么多条。 */
+const DEFAULT_LIMIT = 20
+
+/**
+ * 默认 GET 的总量分页（W8-06）：按分类顺序填满 budget 为止，其余分类留空壳，
+ * 响应仍是分类树形状（X-Total-Items 仍报全库总数，调用方可知还有更多）。
+ * 与 pageCategory 的区别：pageCategory 是「每分类各取 limit 条」（显式 limit
+ * 的既有语义，不动）；这里是「全树共取 budget 条」，只用于默认分支。
+ * offset 在默认分支里是全局跳过条数。
+ */
+function pageCategoriesTotal(cats: NavigationItem[], offset: number, budget: number): NavigationItem[] {
+  let skipped = offset
+  let remaining = budget
+  const takeFrom = (items: NavigationSubItem[] | undefined): NavigationSubItem[] => {
+    const list = items || []
+    if (remaining <= 0) return []
+    const skip = Math.min(skipped, list.length)
+    const take = Math.min(remaining, list.length - skip)
+    skipped -= skip
+    remaining -= take
+    return list.slice(skip, skip + take)
+  }
+  return cats.map((cat) => ({
+    ...cat,
+    items: takeFrom(cat.items),
+    subCategories: (cat.subCategories || []).map((sub) => ({
+      ...sub,
+      items: takeFrom(sub.items),
+    })),
+  }))
+}
+
 
 function parseCount(raw: string | null): number | undefined {
   if (raw === null) return undefined
@@ -173,11 +205,14 @@ function parseCount(raw: string | null): number | undefined {
 /**
  * 读取视频库。
  *
- * 查询参数（全部可选，不传时行为与历史逐字一致）：
+ * 查询参数（全部可选）：
  *   - `compact=1`    剥离 `chapters` / `transcript`（单条最大字段）。列表页只需要标题/封面/作者。
  *   - `categoryId=`  只返回指定分类，便于管理端按分类加载。
  *   - `limit` / `offset`  对**每个分类内**的条目分页（结构与消费方解析方式保持一致，
  *     不把分类本身拍平成一维列表）。
+ *   - 默认（无 limit/cursor）：W8-06 起全树最多返回 20 条（DEFAULT_LIMIT），
+ *     不再整包透传；需要整包的调用方显式传 limit（video-content 全量搜索池与
+ *     admin 概览 summary=1 均已如此）。`id=` / `view=index|card` / `q=` 分支不受影响。
  *
  * 为什么不默认精简：`/videos` 的播放页需要完整章节树，默认裁剪会让那些页面拿到空章节。
  * 需要省的调用方显式带 `compact=1`。
@@ -243,6 +278,12 @@ export async function GET(request: Request) {
         const totalItems = countItems(categories)
 
         const searchQuery = (searchParams.get('q') || searchParams.get('search'))?.trim().toLowerCase()
+        // W8-06：q= 仍走全树扫描（fallback，已写明）——中枢没有视频全文索引：
+        // 中枢 GET /api/videos 的 listQuerySchema 无 q 参数（只支持
+        // categoryId/platform/healthStatus + SQL 分页），中枢 /api/search
+        // 只索引站点（sites 表），videos.json 的条目不在其中。等中枢补了
+        // 视频 FTS（q 参数），本分支应改调中枢索引；在此之前扫描结果仍
+        // 以 limit（默认 20）截断，不整包下发。
         if (searchQuery) {
             const matches: NavigationSubItem[] = []
             for (const cat of categories) {
@@ -305,6 +346,12 @@ export async function GET(request: Request) {
             })
         } else if (limit !== undefined) {
             selected = selected.map(c => pageCategory(c, offset, limit))
+        } else {
+            // W8-06：默认 GET 不再整包透传——无 limit/cursor 时全树最多 20 条
+            // （DEFAULT_LIMIT；此前无参调用一次下发 2265 条、约 2.9MB）。
+            // 整包仍是显式 opt-in：调用方传 limit（video-content 的全量搜索池
+            // 与 admin 概览的 summary=1 均已显式带 limit，见调用点注释）。
+            selected = pageCategoriesTotal(selected, offset, DEFAULT_LIMIT)
         }
 
         return NextResponse.json(

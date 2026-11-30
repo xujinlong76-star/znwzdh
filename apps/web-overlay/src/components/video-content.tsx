@@ -97,7 +97,9 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
 
     const handleHarvestCompleted = async () => {
         try {
-            const res = await fetch('/api/videos?compact=1')
+            // W8-06：默认 GET 只回全树 20 条；这里是客户端搜索用的全量池，
+            // 必须显式带 limit（每分类 1000，上限远超现最大分类 290 条）才拿得到整包。
+            const res = await fetch('/api/videos?compact=1&limit=1000')
             if (res.ok) {
                 const data = await res.json()
                 if (data && Array.isArray(data.navigationItems) && data.navigationItems.length > 0) {
@@ -130,7 +132,9 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
     const loadFullCatalog = useCallback(async (): Promise<NavigationData | null> => {
         if (fullCatalogLoadedRef.current && fullCatalogRef.current) return fullCatalogRef.current
         if (fullLoadPromiseRef.current) return fullLoadPromiseRef.current
-        const task = fetch('/api/videos?compact=1')
+        // W8-06：默认 GET 只回全树 20 条；这里是客户端搜索用的全量池，
+        // 必须显式带 limit（每分类 1000，上限远超现最大分类 290 条）才拿得到整包。
+        const task = fetch('/api/videos?compact=1&limit=1000')
             .then(async (res) => {
                 if (!res.ok) return null
                 const data = (await res.json()) as NavigationData

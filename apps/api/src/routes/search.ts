@@ -109,6 +109,13 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     return runSearch(parsed.data, facetFilter.facets, req);
   });
 
+  // W8-05 取舍（POST 仍 no-store，不给 20s HTTP 缓存）：
+  // 锁测试 search-cache-vary.test.ts ⑤ 钉死「POST 搜索不缓存」——POST 响应带
+  // 个性化结果且附带写事件（recordEvent/recordSearch），进 HTTP 缓存会在
+  // 同机多身份间串结果；onSend 钩子对非 GET/HEAD 一律 no-store。
+  // 零结果路径的成本改由 store 层纠正词典缓存承担（GET/POST 同享，60s TTL +
+  // 写时失效），POST 另有限流 120/min（严于 GET 的 600/min）。如未来要改
+  // POST 缓存口径，须先推翻锁测试 ⑤，不可只改这里。
   app.post("/api/search", { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (req, reply) => {
     const parsed = searchBody.safeParse(req.body ?? {});
     if (!parsed.success) return badRequest(reply, "参数无效", parsed.error.issues);

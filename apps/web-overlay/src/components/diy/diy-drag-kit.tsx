@@ -371,25 +371,6 @@ export function DiyDragProvider({
   const handleDragMove = useCallback(
     (event: DragMoveEvent) => {
       const pos = event.operation.position?.current
-      // TEMP-DBG: trace dragMove (revert before final commit)
-      if (typeof window !== 'undefined' && (window as unknown as { __DIY_DBG__?: boolean }).__DIY_DBG__ && pos) {
-        const t = readDiyDragData(event.operation.target)
-        console.log(
-          '[DIY-DBG-MOVE]',
-          JSON.stringify({
-            x: Math.round(pos.x),
-            y: Math.round(pos.y),
-            tgt:
-              t?.kind === 'card'
-                ? { kind: 'card', site: t.siteId, container: t.containerId ?? t.sourceCategoryId }
-                : t?.kind === 'category'
-                  ? { kind: 'category', id: t.categoryId }
-                  : t
-                    ? { kind: t.kind }
-                    : null,
-          }),
-        )
-      }
       if (!pos) return
       evaluateMergeHotzoneAt(pos.x, pos.y, event.operation.target as never)
     },
@@ -403,23 +384,6 @@ export function DiyDragProvider({
     }
     const source = readDiyDragData(event.operation.source)
     const target = readDiyDragData(event.operation.target)
-    // TEMP-DBG: trace dragOver target resolution (revert before final commit)
-    if (typeof window !== 'undefined' && (window as unknown as { __DIY_DBG__?: boolean }).__DIY_DBG__) {
-      console.log(
-        '[DIY-DBG-OVER]',
-        JSON.stringify({
-          src: source?.kind === 'card' ? source.siteId : source?.kind,
-          tgt:
-            target?.kind === 'card'
-              ? { kind: 'card', site: target.siteId, container: target.containerId ?? target.sourceCategoryId }
-              : target?.kind === 'category'
-                ? { kind: 'category', id: target.categoryId }
-                : target
-                  ? { kind: target.kind }
-                  : null,
-        }),
-      )
-    }
     if (!source || !target) return
     if (source.kind === 'card') {
       if (target.kind === 'card' && (target.nodeId ?? target.siteId) !== (source.nodeId ?? source.siteId)) {
@@ -479,37 +443,6 @@ export function DiyDragProvider({
             (rawTarget.kind === 'card' && (rawTarget.nodeId ?? rawTarget.siteId) !== sourceNodeId))
             ? rawTarget
             : lastRecordedTarget
-        // TEMP-DBG: trace dragEnd resolution (revert before final commit)
-        if (typeof window !== 'undefined' && (window as unknown as { __DIY_DBG__?: boolean }).__DIY_DBG__) {
-          console.log(
-            '[DIY-DBG-END]',
-            JSON.stringify({
-              src: source.siteId,
-              srcContainer: sourceContainerId,
-              rawTarget:
-                rawTarget?.kind === 'card'
-                  ? { kind: 'card', site: rawTarget.siteId, container: rawTarget.containerId ?? rawTarget.sourceCategoryId }
-                  : rawTarget?.kind === 'category'
-                    ? { kind: 'category', id: rawTarget.categoryId }
-                    : rawTarget
-                      ? { kind: rawTarget.kind }
-                      : null,
-              projection,
-              lastRecorded:
-                lastRecordedTarget?.kind === 'card'
-                  ? { kind: 'card', site: lastRecordedTarget.siteId, container: lastRecordedTarget.containerId ?? lastRecordedTarget.sourceCategoryId }
-                  : lastRecordedTarget?.kind === 'category'
-                    ? { kind: 'category', id: lastRecordedTarget.categoryId }
-                    : null,
-              effective:
-                effectiveTarget?.kind === 'card'
-                  ? { kind: 'card', site: effectiveTarget.siteId, container: effectiveTarget.containerId ?? effectiveTarget.sourceCategoryId }
-                  : effectiveTarget?.kind === 'category'
-                    ? { kind: 'category', id: effectiveTarget.categoryId }
-                    : null,
-            }),
-          )
-        }
 
         // 0. Phase 3 悬停合并意图：在目标卡片/文件夹中心热区持续驻留 >=400ms 后松手 → 原子合并
         if (
@@ -582,7 +515,22 @@ export function DiyDragProvider({
                 ? Math.max(0, targetDisplayed.indexOf(effectiveTarget.siteId))
                 : 0
             const sourceContainerMap = new Map<string, { containerId: string; displayedIds: readonly string[] }>()
+            // 源容器列表优先用拖拽锚点的全量 displayedSiteIds：DOM 查询只能拿到
+            // 折叠渲染窗口，用窗口当全量写回会丢站（1.2/3.3 同根因）。多容器选中
+            // 时只有锚点所在容器有全量，其余容器仍用 DOM 窗口（写回层会再与已存
+            // 全量顺序合并兜底）。
+            const anchorContainerId =
+              draggedSnapshot?.containerId ?? draggedSnapshot?.sourceCategoryId ?? ''
+            const anchorFullIds =
+              draggedSnapshot?.displayedSiteIds ?? draggedSnapshot?.displayedIds ?? []
             for (const sel of getHomeDiySelectionSnapshot().selectedItems) {
+              if (sel.blockId === anchorContainerId && anchorFullIds.length > 0) {
+                sourceContainerMap.set(sel.itemId, {
+                  containerId: sel.blockId,
+                  displayedIds: anchorFullIds,
+                })
+                continue
+              }
               const containerIds = Array.from(
                 document.querySelectorAll<HTMLElement>(
                   `[data-diy-container="${CSS.escape(sel.blockId)}"][data-dnd-card]`,
@@ -637,10 +585,6 @@ export function DiyDragProvider({
           const fromIdx = source.displayedIds.indexOf(sourceNodeId)
           const clampedTo = Math.max(0, Math.min(projection.index, source.displayedIds.length - 1))
           if (fromIdx !== -1 && fromIdx !== clampedTo) {
-            // TEMP-DBG: trace projected same-group reorder (revert before final commit)
-            if (typeof window !== 'undefined' && (window as unknown as { __DIY_DBG__?: boolean }).__DIY_DBG__) {
-              console.log('[DIY-DBG-PROJECTED]', JSON.stringify({ fromIdx, clampedTo, projection }))
-            }
             const nextOrder = [...source.displayedIds]
             const [moved] = nextOrder.splice(fromIdx, 1)
             nextOrder.splice(clampedTo, 0, moved)
@@ -682,10 +626,6 @@ export function DiyDragProvider({
             isEditing: isEditingLayout,
             targetHasSite,
           })
-          // TEMP-DBG: trace plan (revert before final commit)
-          if (typeof window !== 'undefined' && (window as unknown as { __DIY_DBG__?: boolean }).__DIY_DBG__) {
-            console.log('[DIY-DBG-PLAN]', JSON.stringify(plan))
-          }
 
           if (plan.action === 'reorder') {
             if (source.displayedSiteIds) {

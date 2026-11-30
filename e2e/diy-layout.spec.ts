@@ -268,6 +268,13 @@ async function arrangeFirstTwoSideBySide(page: Page) {
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
   await page.waitForTimeout(200);
   await waitForBlocksSettled(page, blockA, blockB);
+
+  // 计数口径归一化：折叠子分组只渲染窗口卡片，getCardIdsInBlock 读到的是渲染数
+  // 不是真实成员数（1.2 曾因此 8→8、3.3 批量落位 8→8）；展开全部子分组后
+  // 再放行，后续计数断言读到的才是真实成员数。只改 helper、不动任何断言。
+  await expandAllSubgroups(page, blockA);
+  await expandAllSubgroups(page, blockB);
+  await waitForBlocksSettled(page, blockA, blockB);
 }
 
 /** 在首跳前清理本地存储（用 sessionStorage 守卫，保证测试内 reload() 时持久化不被清空） */

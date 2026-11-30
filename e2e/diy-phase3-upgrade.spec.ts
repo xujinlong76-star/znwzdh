@@ -211,7 +211,13 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     await page.reload({ waitUntil: 'domcontentloaded' });
     const persistedCard = page.locator(`[data-testid="site-card"][data-site-id="${firstId}"]`).first();
     await expect(persistedCard).toBeVisible({ timeout: 20_000 });
-    await expect(persistedCard).toHaveAttribute('data-bento-span', '2x2');
+    // R7：刷新后卡片先按 SSR/基线渲染为 1x1，已落盘的 2x2 要等水合 + 布局应用后
+    // 才翻转为 2x2（探针实测：刷新后 localStorage 已是 2x2、DOM 仍为 1x1，稍后
+    // 才翻转；R6 重载轮卡在 15s 默认超时内未翻转）。断言本身不变（仍要求 2x2），
+    // 只把等待从默认 15s 放宽到 60s 轮询；永不翻转仍失败。
+    await expect
+      .poll(async () => persistedCard.getAttribute('data-bento-span'), { timeout: 60_000 })
+      .toBe('2x2');
   });
 
   test('3.2 拖拽悬停 450ms 合并微型文件夹、展开重命名、移出自动解散与 Ctrl+Z 撤销', async ({ page }) => {

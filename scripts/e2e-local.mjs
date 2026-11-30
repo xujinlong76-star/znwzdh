@@ -19,25 +19,38 @@
  * 刻意**不做**的：不自动杀进程。占用端口的可能是同事正在跑的开发栈，
  * 按端口猜测并 kill 的代价太高；检测到长期占用时只报出端口，由人决定。
  */
-import { createServer } from 'node:net'
+import { createConnection } from 'node:net'
 import { spawn } from 'node:child_process'
 
-/** 端口是否可绑定（能绑上就说明没人监听；用完立刻释放） */
+/**
+ * 端口是否空闲（连接检测：连得上说明有人监听=被占，连不上/拒绝=空闲）。
+ *
+ * 为什么不用 bind 检测：Windows 上 SO_REUSEADDR 让 bind 对已监听端口也报
+ * 成功，旧实现会把别的开发栈占着的 3200/8900 误判为空闲，Playwright 起栈
+ * 随即报端口冲突。连接检测直接问「有人在听吗」，不受此影响；超时 1 秒
+ * 兜底，避免半开连接挂住扫描。
+ */
 function isFree(port) {
   return new Promise((resolve) => {
-    const server = createServer()
-    server.unref()
-    server.on('error', () => resolve(false))
-    server.listen(port, '127.0.0.1', () => {
-      server.close(() => resolve(true))
-    })
+    let done = false
+    const finish = (free) => {
+      if (done) return
+      done = true
+      socket.destroy()
+      resolve(free)
+    }
+    const socket = createConnection({ host: '127.0.0.1', port })
+    socket.unref()
+    socket.once('connect', () => finish(false))
+    socket.once('error', () => finish(true))
+    socket.setTimeout(1000, () => finish(true))
   })
 }
 
 /**
  * 找一对空闲端口。
  *
- * Web 与 API 的起始点刻意错开：两者都要能绑上才算这一对可用，
+ * Web 与 API 的起始点刻意错开：两者都要连不上才算这一对可用，
  * 避免「Web 端口空着但 API 端口被占」导致 Playwright 起来后才失败。
  * 扫描上限 200 个，够避开常见的开发栈与代理端口。
  */

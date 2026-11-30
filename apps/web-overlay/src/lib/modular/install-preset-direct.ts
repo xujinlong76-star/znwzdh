@@ -12,7 +12,7 @@ import { planPresetInstall } from './layout-import-plan'
 import { STORAGE_KEY } from './layout-storage'
 import { backupCorruptPayload } from './workspace-storage'
 import { browserWorkspaceSnapshotStorage, type WorkspaceSnapshot } from './workspace-snapshots'
-import { snapshotBeforeWrite } from './snapshot-before-write'
+import { snapshotBeforeWrite, decideSnapshotBeforeWrite } from './snapshot-before-write'
 
 export interface DirectPresetInstallResult {
   report: LayoutImportReport
@@ -86,9 +86,10 @@ export async function installWidgetPresetDirect(
   // B 线 Snapshot-Before-Write：状态变更前抓当前 state 深拷贝。
   // 只有解析出旧看板时才有可备的份：全新空工作台无旧布局可丢，不抓；
   // 损坏的旧布局已由 backupCorruptPayload 另行留现场，也不重复抓。
+  // 抓不抓先问判定表（install-direct：true；判 false 时跳过抓快照）。
   let snapshotBackup: WorkspaceSnapshot | null = null
   let snapshotBackupFailed = false
-  if (!stored.corruptRaw && stored.boards.length > 0) {
+  if (decideSnapshotBeforeWrite('install-direct').snapshot && !stored.corruptRaw && stored.boards.length > 0) {
     const storage = browserWorkspaceSnapshotStorage()
     snapshotBackup = storage
       ? snapshotBeforeWrite(

@@ -85,6 +85,27 @@ describe('decideSnapshotBeforeWrite（报告 §6.4 触发点）', () => {
       expect(SNAPSHOT_TRIGGER_LABELS[action]).toBeTruthy()
     }
   })
+
+  it('判定表覆盖全部触发动作：每个动作都有明确的 snapshot 与理由', () => {
+    // 新动作加进 SnapshotTriggerAction 时须同步登记判定，否则这里失败
+    const allActions: SnapshotTriggerAction[] = [
+      'install-direct',
+      'install-hook',
+      'import-replace',
+      'import-append',
+      'apply-template',
+      'reset-default',
+      'pin-dock',
+      'pin-favorite-only',
+      'ai-install',
+      'drag-resize',
+    ]
+    for (const action of allActions) {
+      const decision = decideSnapshotBeforeWrite(action)
+      expect(typeof decision.snapshot).toBe('boolean')
+      expect(decision.reason).toBeTruthy()
+    }
+  })
 })
 
 describe('snapshotBeforeWrite', () => {

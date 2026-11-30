@@ -9,6 +9,14 @@
  * 写盘失败时 `snapshotBeforeWrite` 返回 null，调用方如实提示，
  * 不抛错、不静默丢数据（快照写失败不阻断本次写入本身：没有快照
  * 至多是丢了一次回滚机会，拦下写入才是丢数据）。
+ *
+ * 判定函数 `decideSnapshotBeforeWrite` 由各生产调用点在抓快照前咨询，
+ * 是触发点判定的唯一事实源：`install-preset-direct`（install-direct）、
+ * `workbench-bridge`（pin-dock）、hook 内 `applyTemplate`（apply-template，
+ * reset-default 经此委托、判定同为 true）、`importLayoutJson`
+ * （import-replace / import-append）、`installWidgetPreset`（install-hook，
+ * AI 生成布局走同一函数、ai-install 判定同为 true）。某动作被判 false
+ * 时调用点直接跳过抓快照（append / 纯收藏写 / 拖拽不调抓快照函数）。
  */
 import {
   saveInstallAutoBackup,

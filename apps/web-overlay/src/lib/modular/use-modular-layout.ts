@@ -14,6 +14,7 @@ import {
   saveInstallAutoBackup,
   type WorkspaceSnapshot,
 } from './workspace-snapshots'
+import { decideSnapshotBeforeWrite } from './snapshot-before-write'
 
 export type { Board } from './layout-import-plan'
 
@@ -479,8 +480,10 @@ export function useModularLayout() {
     (templateId: string, snapshotLabel = '套用模板') => {
       const tpl = PRESET_TEMPLATES.find((t) => t.id === templateId)
       if (!tpl) return
-      // B 线：整板覆盖，写前先抓 install-auto 快照
-      takePreWriteSnapshot(snapshotLabel)
+      // B 线：整板覆盖，写前先抓 install-auto 快照。
+      // 抓不抓先问判定表（apply-template：true；reset-default 经此委托，
+      // 判定同为 true；判 false 时跳过抓快照）。
+      if (decideSnapshotBeforeWrite('apply-template').snapshot) takePreWriteSnapshot(snapshotLabel)
       const newWidgets: WidgetInstance[] = tpl.widgets.map((w, idx) => ({
         ...w,
         id: `widget-${w.type}-${Date.now()}-${idx}`,
@@ -582,7 +585,11 @@ export function useModularLayout() {
 
     // B 线：replace 分支整板覆盖，写前先抓 install-auto 快照；
     // append 只追加、不丢旧板，不抓（撤销栈已覆盖）。
-    if (plan.mode === 'replace') takePreWriteSnapshot('导入配置（覆盖）')
+    // 抓不抓问判定表：replace→import-replace（true），append→import-append（false）。
+    const shouldSnapshot = decideSnapshotBeforeWrite(
+      plan.mode === 'replace' ? 'import-replace' : 'import-append',
+    ).snapshot
+    if (shouldSnapshot) takePreWriteSnapshot('导入配置（覆盖）')
     const prevBoards = boardsRef.current
     const nextBoards = plan.mode === 'replace' ? plan.boards : [...prevBoards, ...plan.boards]
     if (plan.mode === 'replace') {
@@ -654,8 +661,10 @@ export function useModularLayout() {
       const report = plan.report
       if (!report.ok) return report
 
-      // B 线：画布内消费暂存预设，写前先抓 install-auto 快照
-      takePreWriteSnapshot('安装预设')
+      // B 线：画布内消费暂存预设，写前先抓 install-auto 快照。
+      // 抓不抓先问判定表（install-hook：true；AI 生成布局走同一函数，
+      // ai-install 判定同为 true；判 false 时跳过抓快照）。
+      if (decideSnapshotBeforeWrite('install-hook').snapshot) takePreWriteSnapshot('安装预设')
       const prevBoards = boardsRef.current
       const nextBoards = mode === 'replace' ? plan.boards : [...prevBoards, ...plan.boards]
 

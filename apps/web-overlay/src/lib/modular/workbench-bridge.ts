@@ -6,7 +6,7 @@ import type { Board } from './use-modular-layout'
 import { FAVORITES_STORAGE_KEY } from '@/lib/favorites-storage'
 import { addFavoritesLocal, type LocalFavorite } from '@/hooks/useFavorites'
 import { browserWorkspaceSnapshotStorage } from './workspace-snapshots'
-import { snapshotBeforeWrite } from './snapshot-before-write'
+import { snapshotBeforeWrite, decideSnapshotBeforeWrite } from './snapshot-before-write'
 
 export interface PinSitePayload {
   siteId: string
@@ -110,16 +110,19 @@ export function pinSiteToWorkbench(site: PinSitePayload): {
               // B 线 Snapshot-Before-Write：只在「补 dock 改 boards」时快照，
               // 纯收藏写不快照。快照在改 boards 之前抓，失败不阻断固定、
               // 但要如实报给调用方（snapshotBackupFailed）。
+              // 抓不抓先问判定表（pin-dock：true；判 false 时跳过抓快照）。
               const storage = browserWorkspaceSnapshotStorage()
-              if (storage) {
-                const before = snapshotBeforeWrite(storage, {
-                  version: 2,
-                  activeBoardId: workspace.activeBoardId || workspace.boards[0]?.id || '',
-                  boards: JSON.parse(JSON.stringify(workspace.boards)),
-                })
-                snapshotBackupFailed = before === null
-              } else {
-                snapshotBackupFailed = true
+              if (decideSnapshotBeforeWrite('pin-dock').snapshot) {
+                if (storage) {
+                  const before = snapshotBeforeWrite(storage, {
+                    version: 2,
+                    activeBoardId: workspace.activeBoardId || workspace.boards[0]?.id || '',
+                    boards: JSON.parse(JSON.stringify(workspace.boards)),
+                  })
+                  snapshotBackupFailed = before === null
+                } else {
+                  snapshotBackupFailed = true
+                }
               }
               // 自动补充一个启动坞模块到第一行
               const newDockWidget = createFavoritesDockInstance()

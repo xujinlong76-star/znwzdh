@@ -522,7 +522,7 @@ export async function evaluatePluginAudit(
       }
       // 「调用成功」不等于「审理发生」：两个维度都拿到分才算。
       // 旧实现在这里不检查，模型回一句散文也能带着 95 的假初值过审。
-      llmReviewed = llmDecision === "approve" && complianceScore !== null && relevanceScore !== null;
+      llmReviewed = llmDecision !== null && complianceScore !== null && relevanceScore !== null;
       if (!llmReviewed) reviewSkipped = "error";
     }
   } catch {

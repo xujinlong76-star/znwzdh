@@ -34,6 +34,10 @@ const ROLLBACK = readFileSync(
   fileURLToPath(new URL('../src/lib/import-rollback-snapshot.ts', import.meta.url)),
   'utf8',
 )
+const LOCK = readFileSync(
+  fileURLToPath(new URL('../src/lib/import-vault-lock.ts', import.meta.url)),
+  'utf8',
+)
 
 /** 只留代码，注释里的提及不算命中 */
 function codeOnly(source: string): string {
@@ -285,5 +289,72 @@ describe('落库前回滚快照（commit 5 基线回退版）', () => {
     expect(ROLLBACK).not.toContain('navhub_favorites_sync_v1')
     // 只存收藏口径 payload + 指纹摘要，不存原始文件
     expect(ROLLBACK).toContain('绝不存原始文件')
+  })
+})
+
+describe('Step 4 加密上锁（commit 6）', () => {
+  it('第 4 步已改名加密上锁：步骤机与下一步按钮同改', () => {
+    expect(IMPORTER).toContain("title: '加密上锁'")
+    expect(IMPORTER).toContain("hint: '口令 + 恢复密钥，信封进云端金库'")
+    expect(IMPORTER).toContain('下一步：加密上锁')
+    expect(IMPORTER).not.toContain("title: '确认与导入'")
+  })
+
+  it('上锁链路接线齐全：口令强度 → 信封生成 → POST/GET import-sync', () => {
+    expect(IMPORTER).toContain('getVaultPasswordStrength(')
+    expect(IMPORTER).toContain('buildImportVaultItems(')
+    expect(IMPORTER).toContain('encryptVaultV2(')
+    expect(IMPORTER).toContain('saveImportVaultEnvelope(')
+    expect(IMPORTER).toContain('fetchImportVaultEnvelope(')
+    // 成功后拉取验证用恢复密钥解密，不是只信 POST 200
+    expect(IMPORTER).toContain('decryptVaultV2WithRecoveryKey(')
+    // 成功后清理回滚快照只清过期/超量（prune），在用的回滚点留给汇总页恢复入口
+    expect(IMPORTER).toContain('pruneImportRollbackSnapshots(')
+    expect(IMPORTER).not.toContain('deleteImportRollbackSnapshot(')
+  })
+
+  it('恢复密钥一次性展示：6-6-6-6 分组 + 下载/打印，同步成功后隐藏全文', () => {
+    expect(IMPORTER).toContain('formatRecoveryKey(')
+    expect(IMPORTER).toContain('下载恢复密钥')
+    expect(IMPORTER).toContain('打印恢复密钥')
+    expect(IMPORTER).toContain('我已下载或抄存恢复密钥')
+    expect(IMPORTER).toContain('已隐藏全文')
+    expect(LOCK).toContain('只在生成时显示一次')
+    expect(LOCK).toContain('不再全文显示')
+  })
+
+  it('I5 承诺边界：文案含边界表述，且不含本地已加密的断言', () => {
+    expect(IMPORTER).toContain('IMPORT_VAULT_LOCK_BOUNDARY_COPY')
+    expect(LOCK).toContain('加密覆盖的是本次导入的信封')
+    expect(LOCK).toContain('同步到云端金库')
+    expect(LOCK).toContain('本地收藏')
+    expect(LOCK).toContain('仍为明文')
+    expect(LOCK).toContain('不会因本次导入而自动变加密')
+    // 禁语只许出现在「禁止这样写」的注释里：去注释后断言
+    expect(codeOnly(IMPORTER)).not.toContain('本地收藏已加密')
+    expect(codeOnly(IMPORTER)).not.toContain('导入即加密落库')
+    expect(codeOnly(LOCK)).not.toContain('本地收藏已加密')
+    expect(codeOnly(LOCK)).not.toContain('导入即加密落库')
+  })
+
+  it('409 冲突有处理入口：current.envelope + conflictSnapshotId，不只弹通用错误', () => {
+    expect(IMPORTER).toContain('IMPORT_VERSION_CONFLICT')
+    expect(IMPORTER).toContain('conflictSnapshotId')
+    expect(IMPORTER).toContain('以本机为准覆盖云端')
+    expect(LOCK).toContain('拉取云端信封')
+    expect(LOCK).toContain('快照')
+  })
+
+  it('413 超限有指引：512KB 上限 + 约 1370 条 + 分批', () => {
+    expect(IMPORTER).toContain('IMPORT_VAULT_TOO_LARGE_COPY')
+    expect(LOCK).toContain('512KB')
+    expect(LOCK).toContain('1370')
+    expect(LOCK).toContain('分批')
+  })
+
+  it('上锁失败/跳过不拦本地导入：确认导入块仍在，跳过是显式选择', () => {
+    expect(IMPORTER).toContain('确认导入')
+    expect(IMPORTER).toContain('跳过加密上锁')
+    expect(IMPORTER).toContain('已跳过加密上锁：本次只做本地导入，云端不存信封。')
   })
 })

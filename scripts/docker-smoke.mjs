@@ -38,6 +38,7 @@ const migrationPath = "/data/navhub-smoke-migration.db";
  *   - 身份签名：生产默认开鉴权，server.ts:133 的 assertIdentitySecurity 要求
  *     配 ≥32 字符的 NAVHUB_IDENTITY_SECRET；本脚本每次运行生成一次性随机
  *     48 字符（16 进制），api 与 web 用同一值（见下）。
+ *   - 迁移容器（migrate.ts）同样调 loadConfig()，故复用同一份 apiEnv，不另给最小集。
  * 少任何一条，冒烟就在「容器根本起不来」这一步红，而不是在做它该做的事（验镜像能跑）。
  */
 const SMOKE_SESSION_SECRET = "ci-docker-smoke-session-secret-0123456789abcdef";
@@ -165,9 +166,12 @@ try {
     "run", "--rm",
     "--network", networkName,
     "--mount", `source=${volumeName},target=/data`,
-    // migrate 只调 loadConfig()，不跑 assertSecurityConstraints；给最小集即可，
-    // 不把回环声明与邮件 opt-in 带进这个一次性迁移容器。
-    "-e", `NAVHUB_SESSION_SECRET=${SMOKE_SESSION_SECRET}`,
+    // migrate.ts:12 调 loadConfig()，而 loadConfig() 在 config.ts:734 跑
+    // assertSecurityConstraints()——迁移容器也要过全套生产断言，不能只给最小集：
+    // 缺 NAVHUB_ADMIN_TOKEN 时在 config.ts:471 throw；只补 admin token 还会在
+    // config.ts:583 因未配 SMTP/邮件 opt-in throw（分支 CI 实测）。所以复用同一份
+    // apiEnv；多给的 IDENTITY_SECRET 等对 migrate 无害（只被 loadConfig 读到）。
+    ...asEnvArgs(apiEnv),
     "-e", `NAVHUB_SQLITE_PATH=${migrationPath}`,
     apiImage,
     "node", "apps/api/src/migrate.ts",

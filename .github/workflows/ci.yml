@@ -768,6 +768,14 @@ jobs:
     # 最重片约 16 分钟。timeout-minutes 保持 30 不动；「12.3 分钟是最长杆」基线已过期。
     name: 浏览器 E2E 自动化测试（Playwright，分片 ${{ matrix.shard }}/4）
     runs-on: ubuntu-latest
+    env:
+      # 2026-11-30 E2E 超时根因修复：恢复设计意图——PR 门禁只跑 390 + 1366 两档。
+      # responsive-matrix.spec.ts 未设 RESPONSIVE_TIER 时默认全 6 档，单文件占
+      # 588 次执行（45.7%）；PR 档约 66 条/project，可砍约 390 执行。
+      # 6 视口全量仍在 responsive-nightly.yml 跑（自设 nightly）；test-responsive-pr
+      # 作业经 run-responsive.mjs 自设 pr，不受影响。隔离取证步骤不受影响
+      #（responsive-matrix.spec.ts 内无 @quarantine 用例）。
+      RESPONSIVE_TIER: pr
     strategy:
       fail-fast: false
       matrix:

@@ -123,15 +123,16 @@ test.describe('触屏卡片操作栏（2026-12-01 进化轮）', () => {
     // 计算样式上可点（pointer-events: auto），不只是视觉可见
     expect(await bar.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('auto');
 
-    // 点速览：点击应被按钮消费（preventDefault + stopPropagation），不穿透到整卡外链。
-    // 注：点击后速览对话框应打开，但该断言在 E2E 并行负载下不稳定——三轮实测里同一用例
-    // 1 次打开成功、其余均 20s 内未出现（trace 证实 click 已完成、无新请求、无新标签页，
-    // 对话框挂载本身未触发）；键盘 Space 打开速览的路径已有 card-keyboard.spec.ts 覆盖。
-    // 点击穿透到外链是本轮修复要防的回归（栏挂载后按钮必须真实接住点击），故此处只断言消费，
-    // 对话框的点击路径问题记入轮次笔记作下一轮候选，不在此处用不稳定断言锁死。
+    // 点速览：点击应被按钮消费（preventDefault + stopPropagation），不穿透到整卡外链，
+    // 且对话框应在首击即打开。2026-12-01 根因修复前：标准卡 engaged 翻转会把根元素
+    // 从 SiteCard 换成 Tooltip，React 卸载重挂吞掉落在 down→up 之间的 click，
+    // 对话框 20 秒内不出现（上轮三轮实测 1/3 成功）；修后根类型不变，首击必开。
+    // 点击穿透到外链是上轮修复要防的回归（栏挂载后按钮必须真实接住点击），此处不断言
+    // 消费而不断言对话框——对话框打开本身即证明点击被按钮消费。
     const urlBefore = page.url();
     const pagesBefore = page.context().pages().length;
     await bar.getByRole('button', { name: /速览与行动：/ }).click();
+    await expect(page.getByRole('dialog'), '首击速览应打开对话框').toBeVisible({ timeout: 20_000 });
     expect(page.context().pages()).toHaveLength(pagesBefore);
     expect(page.url()).toBe(urlBefore);
   });

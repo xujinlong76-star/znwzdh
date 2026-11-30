@@ -15,7 +15,11 @@
  * 点按实测；浏览器里的点按复核见轮次笔记）。断言：
  * 1) 标准卡挂载门含触屏分支，且口径与 globals.css 兜底逐字一致；
  * 2) 富卡挂载门仍无 engaged（不回退）；
- * 3) 桌面语义（hover 显隐、pointerenter/onFocus 接合）原样保留。
+ * 3) 桌面语义（hover 显隐、pointerenter/onFocus 接合）原样保留；
+ * 4) 2026-12-01 追加：三变体 Tooltip 包裹门均不含 engaged——标准卡旧门
+ *    `!engaged || ...` 会在首次点按置位 engaged 时把根元素从 SiteCard 换成
+ *    Tooltip，React 卸载重挂吞掉落在 down→up 之间的 click（触屏首 tap 几乎
+ *    必中），速览对话框 20 秒内不出现；修后根类型在首次交互前后不变。
  */
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -66,8 +70,21 @@ describe('触屏卡片操作栏挂载守卫', () => {
     // 桌面接合路径仍在：pointerenter 与 focus 置位 engaged
     expect(src).toContain('onPointerEnter: engaged ? undefined : () => setEngaged(true),')
     expect(src).toContain('onFocus: engaged ? undefined : () => setEngaged(true),')
-    // Tooltip 提示仍只跟 engaged（触屏不包 Tooltip，避免点按闪提示）
-    expect(src).toContain('if (!engaged || isEditingLayout || tooltipsHidden) {')
+    // Tooltip 包裹不再跟 engaged（2026-12-01 根因修复）：engaged 由本次点按
+    // 自身置位，若翻转改变根元素类型，React 卸载重挂会吞掉首击；包裹门只看
+    // 编辑态与 tooltipsHidden，与富卡/紧凑卡同口径
+    expect(src).not.toContain('if (!engaged || isEditingLayout || tooltipsHidden) {')
+  })
+
+  it('三变体 Tooltip 包裹口径一致：根类型在首次交互前后不变（防首击被吞）', () => {
+    const src = card()
+    // 紧凑卡 / 富卡单行门、标准卡多行门，均为 isEditingLayout || tooltipsHidden
+    const oneLineGates = src.match(/if \(isEditingLayout \|\| tooltipsHidden\) return (compactCard|richCard)/g) || []
+    expect(oneLineGates.length).toBe(2)
+    expect(src).toContain('if (isEditingLayout || tooltipsHidden) {\n    return standardSiteCard')
+    // 任一包裹门里不得出现 engaged，避免首交互换根
+    expect(src).not.toContain('!engaged || isEditingLayout')
+    expect(src).not.toContain('!engaged || tooltipsHidden')
   })
 
   it('CSS 兜底与源码口径锁步：globals.css 仍有同一媒体查询的操作栏兜底', () => {

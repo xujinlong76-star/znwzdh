@@ -1589,7 +1589,12 @@ export const NavigationCard = memo(function NavigationCard({
           />
   )
 
-  if (!engaged || isEditingLayout || tooltipsHidden) {
+  // 2026-12-01 进化轮：Tooltip 包裹不得跟 engaged 挂钩。engaged 由本次点按
+  // 自身的 pointerenter/focus 置位，若翻转改变根元素类型（SiteCard → Tooltip），
+  // React 会卸载整卡重挂，落在 down→up 之间的提交会把 click 派给最近公共祖先，
+  // 速览/置顶/收藏等首击被静默吞掉（触屏首 tap 几乎必中）。与富卡/紧凑卡同口径：
+  // 只看编辑态与 tooltipsHidden，根类型在首次交互前后保持不变。
+  if (isEditingLayout || tooltipsHidden) {
     return standardSiteCard
   }
 

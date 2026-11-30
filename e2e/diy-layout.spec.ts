@@ -600,6 +600,12 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
       })
       .toBe('sm');
 
+    // bp 翻为 sm 不等于 RGL 落稳：探针 probe-settle-r1 实测 B.y 恒为 853（按 A 高
+    // 432 排布），而 A 在翻转后仍在长高（R3 失败时 A 底 874.8、R4 时 936.4），
+    // 立即量测会撞上 B 未随之下移的中间态（R3-chromium 与 R4-chrome 同签名 :605）。
+    // 等两块盒稳定再量；断言与 -4 容差不动。
+    await waitForBlocksSettled(page, blockA, blockB);
+
     const mobileA = (await blockA.boundingBox())!;
     const mobileB = (await blockB.boundingBox())!;
     expect(mobileB.y).toBeGreaterThanOrEqual(mobileA.y + mobileA.height - 4);

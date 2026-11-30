@@ -136,6 +136,52 @@ async function waitForBlocksSettled(page: Page, blockA: Locator, blockB: Locator
   }
 }
 
+/**
+ * 若批量栏可见（上一次缩放误触拉出了框选），先取消全选：残留选区会把后续
+ * “单卡拖拽”变成“批量拖拽”，导致 1.2 的数量断言按 3 张而不是 1 张算。
+ */
+async function clearBatchSelectionIfAny(page: Page) {
+  const batchBar = page.getByTestId('batch-toolbar');
+  if (!(await batchBar.isVisible().catch(() => false))) return;
+  const cancelBtn = page.getByRole('button', { name: '取消全选' });
+  if ((await cancelBtn.count()) > 0) {
+    await cancelBtn.first().click({ timeout: 3_000 }).catch(() => {});
+    await page.waitForTimeout(200);
+  }
+}
+
+/** 手动短轮询 data-bento-w（重试循环内用，避免 expect.poll 抛错打断重试） */
+async function blockWidthAtMost(page: Page, block: Locator, maxW: number, timeoutMs: number) {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    const w = Number(await block.getAttribute('data-bento-w'));
+    if (w <= maxW) return true;
+    await page.waitForTimeout(200);
+  }
+  return false;
+}
+
+/**
+ * 把单个区块缩为 6 列（拖 E 手柄半宽）。
+ *
+ * 实测抖动源：手柄坐标在布局未稳时读到的是旧位置，mouse.down 落到手柄外、
+ * 空白容器上会拉出框选（3 张卡被选中、批量栏弹出），data-bento-w 纹丝不动
+ * （1.2/2.3 曾因此在 15s 轮询里一直读到 12）。对策：先等稳定再拖，
+ * 失败则清掉误触选区、重测手柄位置再拖，最多 3 次；三次都不成就按原口径报错。
+ */
+async function resizeBlockHalf(page: Page, block: Locator, other: Locator) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await clearBatchSelectionIfAny(page);
+    await waitForBlocksSettled(page, block, other);
+    const box = (await block.boundingBox())!;
+    await smoothDragByDelta(page, block.getByTestId('block-resize-e'), -(box.width * 0.5), 0);
+    if (await blockWidthAtMost(page, block, 7, 5_000)) return;
+  }
+  await expect
+    .poll(async () => Number(await block.getAttribute('data-bento-w')), { timeout: 15_000 })
+    .toBeLessThanOrEqual(7);
+}
+
 /** 将前两块设为 6+6 左右并排（优先直接用右侧边缩放手柄 e，再拖块 B 抓手到块 A 右侧） */
 async function arrangeFirstTwoSideBySide(page: Page) {
   const blockA = page.getByTestId('layout-block').nth(0);
@@ -144,23 +190,16 @@ async function arrangeFirstTwoSideBySide(page: Page) {
   await expect(blockB).toBeVisible({ timeout: 15_000 });
 
   const initialBoxA = (await blockA.boundingBox())!;
-  const halfWidthDelta = -(initialBoxA.width * 0.5);
 
   // 1) 缩放区块 A 为 6 列，并等待 AutoHeightObserver (120ms debounce) 稳定后再定位区块 B
-  await smoothDragByDelta(page, blockA.getByTestId('block-resize-e'), halfWidthDelta, 0);
-  await expect
-    .poll(async () => Number(await blockA.getAttribute('data-bento-w')), { timeout: 15_000 })
-    .toBeLessThanOrEqual(7);
+  await resizeBlockHalf(page, blockA, blockB);
   await page.waitForTimeout(350);
   await waitForBlocksSettled(page, blockA, blockB);
 
   // 2) 将区块 B 顶部滚到视口上方（避开右中侧边缘 tab 与底部工具栏），再缩放为 6 列
   await blockB.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' as ScrollBehavior }));
   await page.waitForTimeout(200);
-  await smoothDragByDelta(page, blockB.getByTestId('block-resize-e'), halfWidthDelta, 0);
-  await expect
-    .poll(async () => Number(await blockB.getAttribute('data-bento-w')), { timeout: 15_000 })
-    .toBeLessThanOrEqual(7);
+  await resizeBlockHalf(page, blockB, blockA);
   await page.waitForTimeout(350);
   await waitForBlocksSettled(page, blockA, blockB);
 
@@ -205,6 +244,14 @@ async function arrangeFirstTwoSideBySide(page: Page) {
   const finalB = (await blockB.boundingBox())!;
   expect(Math.abs(finalA.y - finalB.y)).toBeLessThanOrEqual(20);
   expect(finalB.x).toBeGreaterThan(finalA.x + 100);
+
+  // 归一化滚动位置：第 2 步的 scrollIntoView 会把页面滚下去（实测 scrollY≈1181，
+  // 两块随之跑到视口上方、boundingBox.y 为负）；后续用例若直接按视口坐标起手
+  // （3.3 框选、2.3 卡片拖拽的 scrollIntoView），会落到画布外或触发整页滚动
+  // （2.3 曾因此出现 |Δy|=2349 的跳变）。统一起手点：滚回顶部再放行。
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
+  await page.waitForTimeout(200);
+  await waitForBlocksSettled(page, blockA, blockB);
 }
 
 /** 在首跳前清理本地存储（用 sessionStorage 守卫，保证测试内 reload() 时持久化不被清空） */
@@ -734,6 +781,11 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     expect(srcBefore.length).toBeGreaterThanOrEqual(4);
 
     // 1) 从源区块左上角内边距空白区拉框覆盖前 2+ 张卡片
+    // 先把源区块滚回视口：arrange 之后若页面仍停留在滚动位置，boundingBox
+    // 是视口相对坐标、起手点会是负值（实测 y=-765），落到画布外框选永不启动。
+    await srcBlock.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' as ScrollBehavior }));
+    await page.waitForTimeout(200);
+    await waitForBlocksSettled(page, srcBlock, dstBlock);
     const srcBlockBox = (await srcBlock.boundingBox())!;
     const card0Box = (await srcBlock.getByTestId('site-card').nth(0).boundingBox())!;
     const card1Box = (await srcBlock.getByTestId('site-card').nth(1).boundingBox())!;

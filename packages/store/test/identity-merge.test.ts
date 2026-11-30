@@ -235,6 +235,45 @@ describe("身份合并：匿名数据并入登录身份", () => {
     expect(String(token?.token_hash)).toBe("hash-owned-domain-1");
   });
 
+  it("身份合并迁移插件评价有用投票并去重维护计数", async () => {
+    const source = "anon-helpful-vote-source";
+    const target = "github:helpful-vote-target";
+    const now = Date.now();
+
+    await repo.run(
+      `INSERT INTO plugin_reviews
+       (id,plugin_id,identity,rating,installed_version,status,helpful_count,created_at,updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+      ["review-helpful-merge", "plugin-helpful-merge", "review-author", 5, "1.0.0", "visible", 3, now, now],
+    );
+    // 源与目标都投过同一条评价，合并后应只保留一票；另一张源票应正常迁移。
+    await repo.run(
+      "INSERT INTO plugin_review_helpful_votes (review_id,identity,created_at) VALUES (?,?,?)",
+      ["review-helpful-merge", source, now],
+    );
+    await repo.run(
+      "INSERT INTO plugin_review_helpful_votes (review_id,identity,created_at) VALUES (?,?,?)",
+      ["review-helpful-merge", target, now + 1],
+    );
+    await repo.run(
+      "INSERT INTO plugin_review_helpful_votes (review_id,identity,created_at) VALUES (?,?,?)",
+      ["review-helpful-merge", "other-voter", now + 2],
+    );
+    await repo.mergeIdentity(source, target);
+
+    const votes = await repo.raw(
+      "SELECT identity FROM plugin_review_helpful_votes WHERE review_id = ? ORDER BY identity",
+      ["review-helpful-merge"],
+    );
+    expect(votes.map((row) => String(row.identity))).toEqual([target, "other-voter"].sort());
+    const review = (await repo.raw(
+      "SELECT helpful_count FROM plugin_reviews WHERE id = ?",
+      ["review-helpful-merge"],
+    ))[0];
+    expect(Number(review?.helpful_count)).toBe(2);
+    expect(await repo.raw("SELECT 1 FROM plugin_review_helpful_votes WHERE identity = ?", [source])).toHaveLength(0);
+  });
+
   it("重复合并幂等：返回首次统计，不重复搬运", async () => {
     const again = await repo.mergeIdentity(anon, user);
     expect(again.alreadyMerged).toBe(true);

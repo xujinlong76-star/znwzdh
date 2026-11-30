@@ -452,7 +452,6 @@ export interface StagingItem {
  * POST /api/import/health-probe 回的也是这个形状，前端收到后按指纹
  * 直接挂到条目上。
  * ------------------------------------------------------------------ */
- * ------------------------------------------------------------------ */
 
 /** 探针状态：复用 site-health.ts 的 SiteHealthState 命名；未检时为 'unchecked' */
 export type ImportHealthState = SiteHealthStateName | 'unchecked'

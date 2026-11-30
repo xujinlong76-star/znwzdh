@@ -10,7 +10,7 @@
  * “有新集”只数在追剧：已完结的剧最新集数再大也不是“新集”。
  */
 import type { WatchEntry } from "./watchlist";
-import { isReservedEntry } from "./watchlist";
+import { dramaKeyFor, isReservedEntry } from "./watchlist";
 import {
   episodesWatchedThisWeek,
   type WatchProgressLogEntry,
@@ -45,7 +45,7 @@ export function computeDramaWatchStats(
     checkStates.size === 0
       ? null
       : trackingEntries.filter((e) => {
-          const state = checkStates.get(e.key);
+          const state = dramaCheckStateFor(e, checkStates);
           return (
             state !== undefined &&
             state.latestEpisode !== null &&
@@ -57,6 +57,22 @@ export function computeDramaWatchStats(
     watchedThisWeek: episodesWatchedThisWeek(progressLog, now),
     hasNew,
   };
+}
+
+/**
+ * 取某条目的服务端新集检查状态：先按条目 key 查；P1-7 迁移后条目 key
+ * 已是 dr_ id，而检查状态仍按旧平台键（platformSiteId::归一化剧名）
+ * 索引——有平台时按平台 + 剧名回查旧键，查不到才返回 undefined。
+ * 预约态（无平台）本来就没有检查基线，不回查。
+ */
+export function dramaCheckStateFor(
+  entry: WatchEntry,
+  checkStates: ReadonlyMap<string, DramaCheckState>,
+): DramaCheckState | undefined {
+  const direct = checkStates.get(entry.key);
+  if (direct !== undefined) return direct;
+  if (!entry.platformSiteId) return undefined;
+  return checkStates.get(dramaKeyFor(entry.platformSiteId, entry.title));
 }
 
 /** 清单行“已更至第 X 集”文案：有基线才有数；无基线时调用方按 featured 检查决定是否写“未查到最新集数”。 */

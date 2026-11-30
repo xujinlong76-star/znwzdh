@@ -51,12 +51,23 @@ export async function loadSearchPage(
   // 无 q（纯标签/分类浏览）不取；取数失败（hubGet 返回 null）只隐藏分区。
   // 超时 5s（hubGet 默认 10s 太长，插件慢查询不得拖住整页首屏）；
   // revalidate=0 不挂 Data Cache（中枢自有 20s 缓存，search.ts 头部口径）。
-  const [result, plugins] = await Promise.all([
+  //
+  // broken 补取同样并进这一路（2026-12-01）：它只依赖 q/page/tag/category/facets
+  //（调用前全已知），不依赖主搜索结果——主结果只在取回后用于标题去重。
+  // 串行时暖页 total 要多付一次 broken 耗时（中枢 tookMs 331–578ms 实测）；
+  // 并行后页 total 取三路最大值。主查询失败时会多发一次无用调用
+  //（hubGet 失败返回 null，取回后丢弃即可），可接受。
+  const [result, plugins, broken] = await Promise.all([
     hubGet<HubSearchResult>(
       searchApiPath(q, page, tag, { category: opts.category, facets: opts.facets, nocorrect: opts.nocorrect }),
     ),
     q && page === 1
       ? hubGet<HubPluginSearchResponse>(`/api/plugins/search?q=${encodeURIComponent(q)}&limit=5`, 0, 5000)
+      : Promise.resolve(null),
+    page === 1 && q
+      ? hubGet<HubSearchResult>(
+          searchApiPath(q, page, tag, { status: 'broken', category: opts.category, facets: opts.facets }),
+        )
       : Promise.resolve(null),
   ])
   const failed = result === null
@@ -68,9 +79,6 @@ export async function loadSearchPage(
   // 主结果有字面命中、但用户要找的正是那个被误判的站点。按标题去重，
   // 避免同一站点在正常结果与巡检分区各出现一次（如 Cursor 的两条记录）。
   if (!failed && page === 1 && q) {
-    const broken = await hubGet<HubSearchResult>(
-      searchApiPath(q, page, tag, { status: 'broken', category: opts.category, facets: opts.facets }),
-    )
     const shownTitles = new Set(
       result.hits.map((hit) => hit.site?.title.trim().toLowerCase()).filter((title): title is string => !!title),
     )

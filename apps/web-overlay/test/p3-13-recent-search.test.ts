@@ -155,9 +155,19 @@ describe('接线：SearchPalette 最近搜索可单条删除 + 一键清空', ()
     expect(palette).toContain('e.stopPropagation()')
   })
 
-  it('× 不进 navItems（最近行只在空查询面板，不在结果键盘导航列表里）', () => {
+  it('× 不进 navItems（删除按钮不在键盘导航里；最近行只进空面板导航、不进结果导航）', () => {
+    // #4（2026-11-30）：空面板两区行（最近搜索 + 大家都在搜）进统一扁平
+    // 键盘导航表，但只在空面板分支里；结果分支仍不含最近/热词行，单条删除
+    // × 按钮（handleDeleteRecent）始终不进导航表。旧断言「navItems 全块
+    // 不含 recent」随 #4 作废，改按分支断言。
     const navBlock = palette.slice(palette.indexOf('const navItems = useMemo'), palette.indexOf('const navIndexById'))
-    expect(navBlock).not.toContain('recent')
+    const resultsBranch = navBlock.slice(0, navBlock.indexOf('if (!isEmptyPanelOpen)'))
+    expect(resultsBranch).not.toContain('recent')
+    expect(resultsBranch).not.toContain('hot-')
+    expect(navBlock).toContain("kind: 'recent' as const")
+    expect(navBlock).toContain("kind: 'hot' as const")
+    expect(navBlock).not.toContain('handleDeleteRecent')
+    expect(navBlock).not.toContain('删除最近搜索')
   })
 
   it('建议层的 history 仍传查询词数组（RecentSearchItem 需先 map 回 query）', () => {

@@ -63,7 +63,6 @@ function overlaySource(rel: string): string {
 
 const PALETTE = 'src/components/search-palette.tsx'
 const FETCHER = 'src/lib/hotwords-fetch.ts'
-const DROPDOWN = 'src/lib/search-dropdown.ts'
 
 const POOL8 = ['考研', '短剧', 'AI 办公', '小说', '壁纸', '音乐', '电影', '天气']
 

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { AppUserCenterShell } from '@/components/user-center/user-center-shell'
 import { MePluginsView } from './me-plugins-view'
 
 /**
@@ -11,5 +12,9 @@ export const metadata: Metadata = {
 }
 
 export default function MePluginsPage() {
-  return <MePluginsView />
+  return (
+    <AppUserCenterShell>
+      <MePluginsView />
+    </AppUserCenterShell>
+  )
 }

@@ -33,9 +33,28 @@ describe('用户中心第二批页面', () => {
       expect(nav).toContain(href)
     }
     expect(nav).toContain('aria-current')
-    expect(read('src/app/me/layout.tsx')).toContain('<UserCenterNav />')
-    expect(read('src/app/favorites/page.tsx')).toContain('<UserCenterNav />')
-    expect(read('src/app/preferences/page.tsx')).toContain('<UserCenterNav />')
+    // 2026-11-30 用户中心壳层：6 个一级页面改由 UserCenterShell / AppUserCenterShell
+    // 提供统一顶栏（路由表见 src/config/userCenterNav.ts），旧版 UserCenterNav
+    // 只保留给尚未接入壳层的 /me/* 子路由（成长、历史、数据等）与 /me/layout
+    // 的 MeLayoutChrome 分流。下列页面源码里不再出现 <UserCenterNav />。
+    expect(read('src/app/me/layout.tsx')).toContain('MeLayoutChrome')
+    expect(read('src/app/me/page.tsx')).toContain('<AppUserCenterShell')
+    expect(read('src/app/me/plugins/page.tsx')).toContain('<AppUserCenterShell')
+    expect(read('src/app/me/account/page.tsx')).toContain('<AppUserCenterShell')
+    expect(read('src/app/favorites/layout.tsx')).toContain('<AppUserCenterShell')
+    expect(read('src/app/preferences/layout.tsx')).toContain('<AppUserCenterShell')
+    for (const rel of [
+      'src/app/me/page.tsx',
+      'src/app/me/plugins/page.tsx',
+      'src/app/me/account/page.tsx',
+      'src/app/favorites/page.tsx',
+      'src/app/favorites/shelved/page.tsx',
+      'src/app/favorites/stale/page.tsx',
+      'src/app/favorites/trash/page.tsx',
+      'src/app/preferences/page.tsx',
+    ]) {
+      expect(read(rel), `${rel} 不得再渲染旧版导航（壳层已接管顶栏）`).not.toContain('<UserCenterNav />')
+    }
   })
 
   it('BFF 同时覆盖 /api/me 本身与子路径（可选 catch-all）', () => {

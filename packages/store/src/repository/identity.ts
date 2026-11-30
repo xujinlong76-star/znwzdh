@@ -637,6 +637,29 @@ export async function mergeIdentity(
     }
     await repo.run("DELETE FROM plugin_reviews WHERE identity = ?", [source]);
 
+    // 8.5) 插件评价「有用」投票：按 (review_id, identity) 去重迁移。
+    //      投票计数存于 plugin_reviews.helpful_count；源/目标对同一评价都投过时，
+    //      合并成一票并同步减 1，避免显示计数大于实际去重投票数。
+    const helpfulVotes = await repo.raw(
+      "SELECT review_id, created_at FROM plugin_review_helpful_votes WHERE identity = ?",
+      [source],
+    );
+    for (const vote of helpfulVotes) {
+      const inserted = await repo.runCount(
+        `INSERT INTO plugin_review_helpful_votes (review_id, identity, created_at)
+         VALUES (?,?,?)
+         ON CONFLICT (review_id, identity) DO NOTHING`,
+        [vote.review_id, target, vote.created_at],
+      );
+      if (inserted === 0) {
+        await repo.run(
+          "UPDATE plugin_reviews SET helpful_count = CASE WHEN helpful_count > 0 THEN helpful_count - 1 ELSE 0 END WHERE id = ?",
+          [vote.review_id],
+        );
+      }
+    }
+    await repo.run("DELETE FROM plugin_review_helpful_votes WHERE identity = ?", [source]);
+
     // 9) 写别名与合并记录（同一 source/target 只有一条）
     await repo.run(
       `INSERT INTO identity_aliases (alias, canonical, created_at) VALUES (?,?,?)

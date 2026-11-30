@@ -159,7 +159,7 @@ function saveLocal(items: LocalFavorite[]): boolean {
     window.localStorage.setItem(KEY, JSON.stringify(items))
     return true
   } catch {
-    // 存储满 / 隐私模式：内存态仍然有效，刷新丢失。
+    // 存储满 / 隐私模式：调用方必须保留原共享态，不发布未落盘的变更。
     // 返回 false 让调用方按「写盘失败」处理——绝不能让调用方以为已落盘，
     // 否则本机与云端会静默分叉（见 settleFavoritesOnLoad）。
     return false
@@ -381,8 +381,8 @@ function applyLocalFavorites(next: {
     items: next.items,
     blocked: next.blocked,
     settledExpiredCount: next.settledExpiredCount ?? favoritesSnapshot.settledExpiredCount,
-    triageSettleError: next.triageSettleError ?? favoritesSnapshot.triageSettleError,
-    trashError: next.trashError ?? favoritesSnapshot.trashError,
+    triageSettleError: next.triageSettleError === undefined ? favoritesSnapshot.triageSettleError : next.triageSettleError,
+    trashError: next.trashError === undefined ? favoritesSnapshot.trashError : next.trashError,
   }
   for (const listener of favoritesListeners) listener()
 }
@@ -520,8 +520,9 @@ export function __resetRestoreAtForTests(): void {
  */
 function persistLocalFavorites(next: LocalFavorite[]): boolean {
   if (sharedBlocked) return false
+  if (!saveLocal(next)) return false
   applyLocalFavorites({ items: next, blocked: sharedBlocked })
-  return saveLocal(next)
+  return true
 }
 
 /**
@@ -978,10 +979,10 @@ export function useFavorites(): FavoritesApi {
     (next: LocalFavorite[]) => {
       // 读不出来就不写：宁可这次改动不生效，也不能覆盖掉用户原有的收藏
       if (storageBlocked) return false
+      // 先落盘再发布共享态；失败时订阅者与磁盘都保留原数据，允许安全重试。
+      if (!saveLocal(next)) return false
       applyLocalFavorites({ items: next, blocked: storageBlocked })
-      // 写盘失败也要如实返回 false：调用方据此决定是否置脏 / 调云端，
-      // 否则本机没落盘却推了云端变更，两端分叉。
-      return saveLocal(next)
+      return true
     },
     [storageBlocked],
   )

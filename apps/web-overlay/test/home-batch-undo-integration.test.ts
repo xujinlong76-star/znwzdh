@@ -646,10 +646,10 @@ describe('§6.4 存储写失败', () => {
     expect(r.receipt).toBeNull()
     // 失败不推条目：全局栈里没有任何与这次 pin 相关的条目
     expect(peekGlobalUndo()).toBeNull()
-    // 内存优先：persistLocalFavorites 先更新内存再落盘，saveLocal 抛错只让
-    // 它返回 false——内存里已有 s1（刷新即失），这是 saveLocal 注释里写明
-    // 的语义，不是「写成功」：ok:false + receipt null 才是调用方看到的失败。
-    expect(favIds()).toEqual(['s1'])
+    // 收藏写失败不生效：不能发布未落盘的 s1，也不能留下待同步或回收站副作用。
+    expect(favIds()).toEqual([])
+    expect(readDirty(browser)).toEqual([])
+    expect(readTrash().items).toEqual([])
     // 字节不动：收藏键一次也没落盘，刷新后读到的还是空（无残留）
     expect(browser.get(FAV_KEY)).toBeNull()
   })

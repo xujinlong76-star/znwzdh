@@ -48,6 +48,7 @@ import {
   isDragHandleFocused,
   isEventTargetTyping,
 } from '@/lib/keyboard-guards'
+import { useMediaQueryMatch } from '@/components/initial-view-mode-context'
 
 /**
  * 视觉缩略图（P1 #9：视觉卡片——缩略图一半）。
@@ -300,6 +301,13 @@ export const NavigationCard = memo(function NavigationCard({
   const isDiySelected = propIsDiySelected || storeDiySelected
   const isMergeTarget = useIsDiyMergeTarget(effectiveEditing ? item.id : undefined)
   const [engaged, setEngaged] = useState(false)
+  // 触屏默认已接合（2026-12-01 进化轮）：标准卡操作栏只在 engaged 后才挂载，
+  // 而触屏上首次点按既触发 pointerenter 接合、又命中整卡外链直接跳走，
+  // 操作栏实际不可达。口径与 globals.css 的 .nav-card-actionbar 兜底
+  // `@media (hover: none), (any-pointer: coarse)` 完全一致：CSS 负责
+  // “挂载后可见”，这里负责“触屏上挂载”。水合安全：useMediaQueryMatch
+  // 在 SSR 与首帧水合返回 false，挂载后才对齐，桌面端行为零变化。
+  const isCoarsePointer = useMediaQueryMatch('(hover: none), (any-pointer: coarse)')
   const controller = useSiteItemController({
     item,
     onPeek,
@@ -1465,7 +1473,7 @@ export const NavigationCard = memo(function NavigationCard({
               </>
             }
             actionBar={
-              isEditingLayout || !engaged ? undefined : (
+              isEditingLayout || (!engaged && !isCoarsePointer) ? undefined : (
               <div
                 className="nav-card-actionbar flex items-center gap-0.5 px-1.5 pt-1.5 pb-1 bg-card/98 dark:bg-card/95 before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-border before:to-transparent transition-opacity duration-[--duration-fast] pointer-events-none opacity-0 group-hover/card:opacity-100 group-hover/card:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto"
               >

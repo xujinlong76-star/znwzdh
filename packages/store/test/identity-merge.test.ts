@@ -178,6 +178,15 @@ describe("身份合并：匿名数据并入登录身份", () => {
     expect(String(exam!.checked_json)).toBe('["node-a"]');
     expect(exam!.deleted_at).toBeNull();
 
+    // 源身份中更晚的删除墓碑必须迁移；不能被旧的“只搬活记录”逻辑丢弃。
+    const examTombstone = (await repo.raw(
+      "SELECT checked_json,updated_at,deleted_at FROM exam_follows WHERE user_id = ? AND exam_id = ?",
+      [target, "exam-2"],
+    ))[0];
+    expect(String(examTombstone!.checked_json)).toBe('["node-b"]');
+    expect(Number(examTombstone!.updated_at)).toBe(now + 300);
+    expect(Number(examTombstone!.deleted_at)).toBe(now + 300);
+
     const drama = (await repo.raw("SELECT latest_episode FROM drama_check_states WHERE user_id = ?", [target]))[0];
     expect(Number(drama!.latest_episode)).toBe(18);
     const sync = (await repo.raw("SELECT last_success_at,last_failure_at,last_error_code FROM user_sync_state WHERE identity = ? AND domain = ?", [target, "favorites"]))[0];

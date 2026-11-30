@@ -323,6 +323,14 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     const card0 = firstBlock.getByTestId('site-card').nth(0);
     const card2 = firstBlock.getByTestId('site-card').nth(2);
 
+    // R7：拖拽前先把目标卡滚入视口（smoothDragTo 不自行滚动）：窄屏下单个
+    // 分组 9 张卡高于视口，card2 常在视口外，拖拽中途触发自动滚动会让落点
+    // 漂移到下一分类（R4-mobile：ChatGPT 被移至前端开发而非同组重排；
+    // R1-chromium 同症，均为 indexOf(initialOrder[0]) === -1）。先滚动再拖，
+    // 拖拽本身与断言不变。
+    await card2.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+
     // 将第 1 张卡片拖到第 3 张卡片右侧
     await smoothDragTo(page, card0, card2, {
       targetPosition: { xRatio: 0.8, yRatio: 0.5 },

@@ -48,7 +48,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: "短剧专区",
     description:
-      `短剧平台入口与热门剧追剧清单：红果、抖音、快手等 ${audienceCount} 个平台；部分平台的短剧只在 App 内播，榜单页与频道页链接不是正片。`,
+      `短剧平台入口与热门剧追剧清单：红果、抖音、快手等 ${audienceCount} 个平台；部分平台的短剧只在 App 内播。`,
   };
 }
 

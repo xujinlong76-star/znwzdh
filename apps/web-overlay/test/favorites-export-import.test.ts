@@ -374,11 +374,11 @@ describe('导出前 live 回填（resolveFavorites → 序列化）', () => {
 /**
  * 别名归一（W8 §4 测试 6/7/8，05:22 轮 W7）。
  * 解析层：旧 href 指纹命中 MOVED_SITE_ALIASES 时 siteId 归一为新条目 id，
- * href 保持原文件值（不改写成 Canva 链）；批内去重键仍用原始指纹。
+ * href 保持原文件值（不改写成 Pixlr 链）；批内去重键仍用原始指纹。
  */
-describe('别名归一：旧 remove.bg 链接 siteId 归一为 Canva（W8 §4 6/7/8）', () => {
-  const CANVA_ID = 'nav-03b44480b539'
-  const CANVA_HREF = 'https://www.canva.com/features/background-remover/'
+describe('别名归一：旧 remove.bg 链接 siteId 归一为 Pixlr（W8 §4 6/7/8）', () => {
+  const PIXLR_ID = 'nav-6f5f8bed5bfb'
+  const PIXLR_HREF = 'https://pixlr.com/remove-background'
 
   it('6-HTML：旧 remove.bg 链接 → siteId 归一，href 保持原文件值', () => {
     const html = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
@@ -389,8 +389,8 @@ describe('别名归一：旧 remove.bg 链接 siteId 归一为 Canva（W8 §4 6/
     expect(result.ok).toBe(true)
     expect(result.format).toBe('html')
     expect(result.items).toHaveLength(1)
-    expect(result.items[0]).toMatchObject({ siteId: CANVA_ID, href: 'https://remove.bg/' })
-    expect(result.items[0]!.href).not.toBe(CANVA_HREF)
+    expect(result.items[0]).toMatchObject({ siteId: PIXLR_ID, href: 'https://remove.bg/' })
+    expect(result.items[0]!.href).not.toBe(PIXLR_HREF)
   })
 
   it('6-HTML 尾斜杠/www 变体：https://remove.bg/ 与 https://www.remove.bg 同样命中', () => {
@@ -403,8 +403,8 @@ describe('别名归一：旧 remove.bg 链接 siteId 归一为 Canva（W8 §4 6/
     const slashResult = parseUniversalBookmarks(slashHtml)
     expect(slashResult.ok).toBe(true)
     expect(slashResult.items).toHaveLength(1)
-    expect(slashResult.items[0]).toMatchObject({ siteId: CANVA_ID, href: 'https://remove.bg/' })
-    expect(slashResult.items[0]!.href).not.toBe(CANVA_HREF)
+    expect(slashResult.items[0]).toMatchObject({ siteId: PIXLR_ID, href: 'https://remove.bg/' })
+    expect(slashResult.items[0]!.href).not.toBe(PIXLR_HREF)
 
     const wwwHtml = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
 <DL><p>
@@ -413,8 +413,8 @@ describe('别名归一：旧 remove.bg 链接 siteId 归一为 Canva（W8 §4 6/
     const wwwResult = parseUniversalBookmarks(wwwHtml)
     expect(wwwResult.ok).toBe(true)
     expect(wwwResult.items).toHaveLength(1)
-    expect(wwwResult.items[0]).toMatchObject({ siteId: CANVA_ID, href: 'https://www.remove.bg/' })
-    expect(wwwResult.items[0]!.href).not.toBe(CANVA_HREF)
+    expect(wwwResult.items[0]).toMatchObject({ siteId: PIXLR_ID, href: 'https://www.remove.bg/' })
+    expect(wwwResult.items[0]!.href).not.toBe(PIXLR_HREF)
   })
 
   it('6-Markdown：旧 remove.bg 链接 → siteId 归一，href 保持原文件值', () => {
@@ -426,8 +426,8 @@ describe('别名归一：旧 remove.bg 链接 siteId 归一为 Canva（W8 §4 6/
     expect(result.ok).toBe(true)
     expect(result.format).toBe('markdown')
     expect(result.items).toHaveLength(1)
-    expect(result.items[0]).toMatchObject({ siteId: CANVA_ID, href: 'https://remove.bg/' })
-    expect(result.items[0]!.href).not.toBe(CANVA_HREF)
+    expect(result.items[0]).toMatchObject({ siteId: PIXLR_ID, href: 'https://remove.bg/' })
+    expect(result.items[0]!.href).not.toBe(PIXLR_HREF)
   })
 
   it('6-JSON：旧 remove.bg 链接 → siteId 归一，href 保持原文件值', () => {
@@ -439,8 +439,8 @@ describe('别名归一：旧 remove.bg 链接 siteId 归一为 Canva（W8 §4 6/
     expect(result.ok).toBe(true)
     expect(result.format).toBe('json')
     expect(result.items).toHaveLength(1)
-    expect(result.items[0]).toMatchObject({ siteId: CANVA_ID, href: 'https://remove.bg/' })
-    expect(result.items[0]!.href).not.toBe(CANVA_HREF)
+    expect(result.items[0]).toMatchObject({ siteId: PIXLR_ID, href: 'https://remove.bg/' })
+    expect(result.items[0]!.href).not.toBe(PIXLR_HREF)
   })
 
   it('6-OneTab：URL | 标题与裸 URL 两种写法都归一，href 保持原文件值', () => {
@@ -449,14 +449,14 @@ describe('别名归一：旧 remove.bg 链接 siteId 归一为 Canva（W8 §4 6/
     expect(resultA.ok).toBe(true)
     expect(resultA.format).toBe('onetab')
     expect(resultA.items).toHaveLength(1)
-    expect(resultA.items[0]).toMatchObject({ siteId: CANVA_ID, href: 'https://remove.bg/' })
+    expect(resultA.items[0]).toMatchObject({ siteId: PIXLR_ID, href: 'https://remove.bg/' })
 
     const textB = 'https://remove.bg'
     const resultB = parseUniversalBookmarks(textB)
     expect(resultB.ok).toBe(true)
     expect(resultB.format).toBe('onetab')
     expect(resultB.items).toHaveLength(1)
-    expect(resultB.items[0]).toMatchObject({ siteId: CANVA_ID, href: 'https://remove.bg/' })
+    expect(resultB.items[0]).toMatchObject({ siteId: PIXLR_ID, href: 'https://remove.bg/' })
   })
 
   it('7-JSON：文件自带旧导航 siteId（非 bm-*）同样被指纹归一覆盖，不信任文件 siteId', () => {
@@ -474,7 +474,7 @@ describe('别名归一：旧 remove.bg 链接 siteId 归一为 Canva（W8 §4 6/
     const result = parseUniversalBookmarks(json)
     expect(result.ok).toBe(true)
     expect(result.items).toHaveLength(1)
-    expect(result.items[0]!.siteId).toBe(CANVA_ID)
+    expect(result.items[0]!.siteId).toBe(PIXLR_ID)
     expect(result.items[0]!.siteId).not.toBe('nav-000000000001')
     expect(result.items[0]!.href).toBe('https://remove.bg/')
   })

@@ -238,7 +238,7 @@ describe('真实 navigation.json 端到端（本基底 393 站）', () => {
 
 /**
  * 别名归一后条目的渲染（W8 §4 测试 9，05:22 轮 W7）。
- * 归一产物（新 siteId + 旧 href）经 resolveFavorites 显示为 Canva；
+ * 归一产物（新 siteId + 旧 href）经 resolveFavorites 显示为 Pixlr；
  * live 索引为空时原样返回旧 href（离线降级回归，不静默改写、不删除）。
  */
 describe('归一后条目经 resolveFavorites 显示（W8 §4 9）', () => {
@@ -260,24 +260,24 @@ describe('归一后条目经 resolveFavorites 显示（W8 §4 9）', () => {
     expect(parsed.ok).toBe(true)
     expect(parsed.items).toHaveLength(1)
     // 解析层已归一：siteId 是新导航 id，href 仍是旧文件值。
-    expect(parsed.items[0]!.siteId).toBe('nav-03b44480b539')
+    expect(parsed.items[0]!.siteId).toBe('nav-6f5f8bed5bfb')
     expect(parsed.items[0]!.href).toBe('https://remove.bg/')
     return parsed.items
   }
 
-  it('9：归一后条目经 resolveFavorites 显示为 Canva，siteId 不变、用户字段保留', () => {
+  it('9：归一后条目经 resolveFavorites 显示为 Pixlr，siteId 不变、用户字段保留', () => {
     const items = normalizedFromParse()
     const out = resolveFavorites(items, INDEX)
     expect(out).toHaveLength(1)
     expect(out[0]).toMatchObject({
-      siteId: 'nav-03b44480b539',
-      title: 'Remove.bg（已并入 Canva）',
-      href: 'https://www.canva.com/features/background-remover/',
-      icon: 'https://www.canva.com/favicon.ico',
+      siteId: 'nav-6f5f8bed5bfb',
+      title: 'Pixlr Remove BG',
+      href: 'https://pixlr.com/remove-background',
+      icon: 'https://pixlr.com/favicon.ico',
       note: '抠图备用',
       tags: ['设计'],
     })
-    expect(out[0]!.description).toContain('Canva Pro')
+    expect(out[0]!.description).toBe('免费在线 AI 抠图去背景')
     expect(out[0]).not.toBe(items[0])
   })
 
@@ -285,13 +285,13 @@ describe('归一后条目经 resolveFavorites 显示（W8 §4 9）', () => {
     const items = normalizedFromParse()
     const out = resolveFavorites(items, new Map())
     expect(out).toBe(items)
-    expect(out[0]).toMatchObject({ siteId: 'nav-03b44480b539', href: 'https://remove.bg/' })
+    expect(out[0]).toMatchObject({ siteId: 'nav-6f5f8bed5bfb', href: 'https://remove.bg/' })
   })
 
   it('9-离线降级：live 索引为 null（未加载/拉取失败）时原样返回旧 href', () => {
     const items = normalizedFromParse()
     const out = resolveFavorites(items, null)
     expect(out).toBe(items)
-    expect(out[0]).toMatchObject({ siteId: 'nav-03b44480b539', href: 'https://remove.bg/' })
+    expect(out[0]).toMatchObject({ siteId: 'nav-6f5f8bed5bfb', href: 'https://remove.bg/' })
   })
 })

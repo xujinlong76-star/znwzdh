@@ -85,6 +85,7 @@ export function DisplayModeController({
   const surfaceOptionRefs = useRef<Array<HTMLButtonElement | null>>([])
   const previewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const restoreTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const anchorSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // 水合安全：挂载前消费服务端 Cookie 注入的初始模式，确保顶栏按钮文案与 SSR 100% 一致
   const currentMode = mounted
@@ -126,6 +127,13 @@ export function DisplayModeController({
     }
   }, [])
 
+  const cancelAnchorSettleTimer = useCallback(() => {
+    if (anchorSettleTimerRef.current !== null) {
+      clearTimeout(anchorSettleTimerRef.current)
+      anchorSettleTimerRef.current = null
+    }
+  }, [])
+
   const clearPreviewNow = useCallback(() => {
     cancelPreviewTimer()
     cancelRestoreTimer()
@@ -150,9 +158,10 @@ export function DisplayModeController({
     return () => {
       cancelPreviewTimer()
       cancelRestoreTimer()
+      cancelAnchorSettleTimer()
       setHomeDiyPreview(null)
     }
-  }, [cancelPreviewTimer, cancelRestoreTimer])
+  }, [cancelPreviewTimer, cancelRestoreTimer, cancelAnchorSettleTimer])
 
   // 打开面板时把两组键盘漫游游标对准当前已提交的骨架/质感
   useEffect(() => {
@@ -221,15 +230,30 @@ export function DisplayModeController({
     }, PREVIEW_RESTORE_DELAY_MS)
   }, [cancelPreviewTimer, display])
 
-  /** 提交后把滚动锚点推回原视口位置（双 rAF：等 React 提交 + 布局完成）。 */
+  /** 提交后把滚动锚点推回原视口位置（双 rAF：等 React 提交 + 布局完成）。
+   *  2026-11-30 电脑实测：一次回正会残留 -13.5px——双 rAF 时锚点上方
+   *  的 `.cv-auto-section`（content-visibility: auto）仍是占位高度，
+   *  回正滚动后它们才展开成真实高度、把锚点又顶上去 13.5px；因此回正
+   *  后 180ms / 360ms 再各补一刀（restoreAnchor 自带 |delta|<1 时不动，
+   *  残留已消时补刀是空操作），最多两刀；新提交先取消旧补刀。 */
   const restoreScrollAnchor = useCallback(
     (anchor: { siteId: string; viewportTop: number } | null) => {
       if (!anchor) return
+      cancelAnchorSettleTimer()
       window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(() => restoreAnchor(anchor))
+        window.requestAnimationFrame(() => {
+          restoreAnchor(anchor)
+          anchorSettleTimerRef.current = setTimeout(() => {
+            restoreAnchor(anchor)
+            anchorSettleTimerRef.current = setTimeout(() => {
+              restoreAnchor(anchor)
+              anchorSettleTimerRef.current = null
+            }, 180)
+          }, 180)
+        })
       })
     },
-    [restoreAnchor],
+    [cancelAnchorSettleTimer, restoreAnchor],
   )
 
   const handleSelectLayout = useCallback(

@@ -95,8 +95,12 @@ describe('B12 迁移：插件市场侧 Dialog 走共享封装', () => {
     const src = overlaySource(rel)
     expect(src).toContain('AccessibleDialogContent')
     expect(src).not.toContain('<DialogContent')
-    expect(src).not.toContain('DialogContent,')
-    expect(src).not.toContain('DialogContent }')
+    // R7 改写（2026-11-30）：旧断言 `not.toContain('DialogContent,')` /
+    // `not.toContain('DialogContent }')` 会把新引入本身
+    // `import { AccessibleDialogContent }` 当成命中——'AccessibleDialogContent }'
+    // 含 'DialogContent }' 子串，6 个已迁移弹窗因此假红。改用词界正则，
+    // 只拦独立的 DialogContent 标识符，不拦 AccessibleDialogContent。
+    expect(src).not.toMatch(/\bDialogContent[,}]/)
   })
 
   it('detail-modals 不再用 registry 的 dialog（两套 Dialog 收敛到 ui 封装）', () => {

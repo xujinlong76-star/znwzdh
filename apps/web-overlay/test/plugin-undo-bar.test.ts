@@ -173,7 +173,11 @@ describe('B5 接入：插件市场 destructive 操作走 pushPluginUndo', () => 
   it('回滚与指定版本安装接撤销：时间轴重装回滚前版本', () => {
     expect(timeline).toContain('pushPluginUndo')
     expect(timeline).toContain("kind: 'plugin.rollback'")
-    expect(timeline).toContain("kind: 'plugin.version-install'")
+    // R7 改写（2026-11-30）：version-install 的 kind 经 pushVersionUndo
+    // 参数传入（pushVersionUndo('plugin.version-install', …)，撤销为重装
+    // 操作前版本 + 重应用其清单），不在 pushPluginUndo 对象字面量里写
+    // `kind: '...'`；旧断言按对象字面量形状写故假红。断言调用点实参。
+    expect(timeline).toContain("pushVersionUndo('plugin.version-install'")
   })
 
   it('下架 / 隔离接撤销：管理台以 approve 恢复上架', () => {

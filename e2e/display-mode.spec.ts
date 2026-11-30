@@ -843,12 +843,18 @@ test.describe('display-mode: scroll anchor', () => {
     // .cv-auto-section（content-visibility: auto）滚入视口后需一帧以上才展开
     // 渲染，同步 evaluate 读到的卡片 rect 还是占位/零尺寸——轮询到锚点出现
     // 且连续两次读值稳定再取，避免读到展开中的中间态。
+    // 取锚口径必须与应用的 useScrollAnchor.capture 完全一致（首个
+    // bottom > 101 且 top 在视口内的卡片，见 useScrollAnchor.ts）：
+    // 2026-11-30 电脑实测，测试此前取的是视口中部卡片（top ∈ [150,500]），
+    // 而应用锚的是顶部首张可见卡——两卡分属不同分类，切换骨架后两卡间距
+    // 本身会变 12~37px（行高/段间距随骨架变），只锚其一时另一卡不可能
+    // 回到原位（实测残留恒为 -13.5/-12/-37）；断言必须量应用所锚的那张卡。
     const findAnchor = () =>
       page.evaluate(() => {
         const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-site-id]'))
         const found = cards.find((el) => {
           const r = el.getBoundingClientRect()
-          return r.top >= 150 && r.top <= 500 && r.bottom > 0
+          return r.bottom > 101 && r.top < window.innerHeight
         })
         if (!found) return null
         const rect = found.getBoundingClientRect()

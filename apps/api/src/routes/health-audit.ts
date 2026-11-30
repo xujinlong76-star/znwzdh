@@ -13,6 +13,7 @@ import {
   runAutonomousHealing,
   httpUrl,
   SiteAuditApplyInput,
+  type Site,
   type SiteHealthAuditSummary,
   type SiteHealthAuditIssue,
 } from "@navhub/core";
@@ -24,6 +25,71 @@ import { probeCandidates, type StructuredReplacementCandidate } from "../candida
 import { requestIdentityOf, identityTrusted } from "./shared.ts";
 import type { AppContext } from "../context.ts";
 
+/**
+ * 从全量站点构建健康度摘要与自愈提案（report 与 scan 共享同一口径）。
+ *
+ * - 归档站点（archived）代表运营已明确处置，不计入总基数与异常数；
+ * - 按 categoryId 预索引活跃站点，将大库（5,000+ 站）同分类平替查找从 O(B×N) 降为 O(N)。
+ */
+function buildHealthAuditSummary(allSites: Site[]): SiteHealthAuditSummary {
+  const sites = allSites.filter((s) => s.status !== "archived");
+  const totalSites = sites.length;
+  const activeSites: Site[] = [];
+  const brokenSites: Site[] = [];
+  const activeByCategory = new Map<string, Site[]>();
+
+  for (const s of sites) {
+    if (s.status === "active") {
+      activeSites.push(s);
+      const bucket = activeByCategory.get(s.categoryId);
+      if (bucket) bucket.push(s);
+      else activeByCategory.set(s.categoryId, [s]);
+    } else if (s.status === "broken") {
+      brokenSites.push(s);
+    }
+  }
+
+  const issues: SiteHealthAuditIssue[] = [];
+  for (const site of brokenSites) {
+    const categoryPeers = activeByCategory.get(site.categoryId) ?? [];
+    const peers = categoryPeers.filter((p) => p.id !== site.id);
+    const healing = runAutonomousHealing({
+      siteId: site.id,
+      url: site.url,
+      title: site.title,
+      categoryId: site.categoryId,
+      tags: site.tags,
+      availablePeers: peers,
+    });
+
+    issues.push({
+      siteId: site.id,
+      url: site.url,
+      title: site.title,
+      status: "broken",
+      cause: healing.diagnosis.cause,
+      severity: healing.diagnosis.severity,
+      description: healing.diagnosis.description,
+      diagnosedAt: healing.diagnosedAt,
+      waybackRecoveryUrl: healing.waybackFallbackUrl,
+      suggestedReplacements: healing.suggestedReplacements,
+      recommendedAction: healing.recommendedAction,
+      autoResolvable: healing.autoResolvable,
+    });
+  }
+
+  const healthScore = totalSites === 0 ? 100 : Math.round((activeSites.length / totalSites) * 100);
+
+  return {
+    scannedAt: Date.now(),
+    totalSites,
+    activeCount: activeSites.length,
+    brokenCount: brokenSites.length,
+    healthScore,
+    issues,
+  };
+}
+
 export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -31,57 +97,9 @@ export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
    * 1. 获取全站健康度评分与自愈提案
    */
   app.get("/api/admin/audit/report", { config: { scope: "read" } }, async () => {
-    const allSites = await ctx.repo.listSites({ limit: 500 });
-    // 归档 = 运营已经决定不要了（dismiss、或平替到站内既有条目）：它既不该继续占着
-    // 「待治愈」，也不该把健康分永久压住。此前把 archived 也算作异常，导致 dismiss
-    // 点了等于没点、健康分永远上不去。
-    const sites = allSites.filter((s) => s.status !== "archived");
-    const totalSites = sites.length;
-    const activeSites = sites.filter((s) => s.status === "active");
-    const brokenSites = sites.filter((s) => s.status === "broken");
-
-    const issues: SiteHealthAuditIssue[] = [];
-
-    for (const site of brokenSites) {
-      const peers = sites.filter(
-        (p) => p.categoryId === site.categoryId && p.id !== site.id && p.status === "active"
-      );
-      const healing = runAutonomousHealing({
-        siteId: site.id,
-        url: site.url,
-        title: site.title,
-        categoryId: site.categoryId,
-        tags: site.tags,
-        availablePeers: peers,
-      });
-
-      issues.push({
-        siteId: site.id,
-        url: site.url,
-        title: site.title,
-        status: site.status as any,
-        cause: healing.diagnosis.cause,
-        severity: healing.diagnosis.severity,
-        description: healing.diagnosis.description,
-        diagnosedAt: healing.diagnosedAt,
-        waybackRecoveryUrl: healing.waybackFallbackUrl,
-        suggestedReplacements: healing.suggestedReplacements,
-        recommendedAction: healing.recommendedAction,
-        autoResolvable: healing.autoResolvable,
-      });
-    }
-
-    const healthScore = totalSites === 0 ? 100 : Math.round((activeSites.length / totalSites) * 100);
-
-    const summary: SiteHealthAuditSummary = {
-      scannedAt: Date.now(),
-      totalSites,
-      activeCount: activeSites.length,
-      brokenCount: brokenSites.length,
-      healthScore,
-      issues,
-    };
-
+    // 改用全量非分页读取（跳过 facets 聚合），消除此前 limit: 500 对大库的静默截断。
+    const allSites = await ctx.repo.listAllSites(undefined, { facets: false });
+    const summary = buildHealthAuditSummary(allSites);
     return { ok: true, summary };
   });
 
@@ -89,64 +107,22 @@ export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
    * 2. 触发一次站点自治巡检
    */
   app.post("/api/admin/audit/scan", { config: { scope: "write" } }, async (req) => {
-    const allSites = await ctx.repo.listSites({ limit: 100 });
-    // 与报告同一口径：已归档的不参与巡检（见 GET /api/admin/audit/report 的说明）
-    const sites = allSites.filter((s) => s.status !== "archived");
-    const totalSites = sites.length;
-    const activeSites = sites.filter((s) => s.status === "active");
-    const brokenSites = sites.filter((s) => s.status === "broken");
-
-    const issues: SiteHealthAuditIssue[] = [];
-    for (const site of brokenSites) {
-      const peers = sites.filter(
-        (p) => p.categoryId === site.categoryId && p.id !== site.id && p.status === "active"
-      );
-      const healing = runAutonomousHealing({
-        siteId: site.id,
-        url: site.url,
-        title: site.title,
-        categoryId: site.categoryId,
-        tags: site.tags,
-        availablePeers: peers,
-      });
-
-      issues.push({
-        siteId: site.id,
-        url: site.url,
-        title: site.title,
-        status: site.status as any,
-        cause: healing.diagnosis.cause,
-        severity: healing.diagnosis.severity,
-        description: healing.diagnosis.description,
-        diagnosedAt: healing.diagnosedAt,
-        waybackRecoveryUrl: healing.waybackFallbackUrl,
-        suggestedReplacements: healing.suggestedReplacements,
-        recommendedAction: healing.recommendedAction,
-        autoResolvable: healing.autoResolvable,
-      });
-    }
+    // 与 report 保持同一全量口径，消除此前 limit: 100 导致的漏检。
+    const allSites = await ctx.repo.listAllSites(undefined, { facets: false });
+    const summary = buildHealthAuditSummary(allSites);
 
     await ctx.repo.audit({
       ip: req.ip,
       actor: req.auth.actor,
       actorKind: req.auth.kind,
       action: "audit.site_health_scan",
-      diff: { totalSites, brokenFound: brokenSites.length },
+      diff: { totalSites: summary.totalSites, brokenFound: summary.brokenCount },
     });
-
-    const healthScore = totalSites === 0 ? 100 : Math.round((activeSites.length / totalSites) * 100);
 
     return {
       ok: true,
-      scanned: totalSites,
-      summary: {
-        scannedAt: Date.now(),
-        totalSites,
-        activeCount: activeSites.length,
-        brokenCount: brokenSites.length,
-        healthScore,
-        issues,
-      },
+      scanned: summary.totalSites,
+      summary,
     };
   });
 

@@ -69,33 +69,33 @@ class FakeObjectStore {
     const req = new FakeRequest<void>()
     this.rows.set(String(value[this.keyPath]), value)
     req.succeed(undefined)
-    return req as unknown as IDBRequest<void>
+    return req
   }
 
   get(key: string): FakeRequest<Record<string, unknown> | undefined> {
     const req = new FakeRequest<Record<string, unknown> | undefined>()
     req.succeed(this.rows.get(key))
-    return req as unknown as IDBRequest<Record<string, unknown> | undefined>
+    return req
   }
 
   getAll(): FakeRequest<Record<string, unknown>[]> {
     const req = new FakeRequest<Record<string, unknown>[]>()
     req.succeed([...this.rows.values()])
-    return req as unknown as IDBRequest<Record<string, unknown>[]>
+    return req
   }
 
   delete(key: string): FakeRequest<void> {
     const req = new FakeRequest<void>()
     this.rows.delete(key)
     req.succeed(undefined)
-    return req as unknown as IDBRequest<void>
+    return req
   }
 
   clear(): FakeRequest<void> {
     const req = new FakeRequest<void>()
     this.rows.clear()
     req.succeed(undefined)
-    return req as unknown as IDBRequest<void>
+    return req
   }
 }
 
@@ -137,7 +137,7 @@ class FakeIDBFactory {
       req.result = this.db
       req.onsuccess?.({ target: req })
     })
-    return req as unknown as IDBRequest<FakeDatabase>
+    return req
   }
 }
 
@@ -237,7 +237,7 @@ describe('prepareImportRollbackPoint：提供方委托 + 基线回退', () => {
       folderCount: 1,
       digest: res.point.snapshot.fingerprint.digest,
     })
-    expect('favorites' in (list[0] as Record<string, unknown>)).toBe(false)
+    expect('favorites' in (list[0] as unknown as Record<string, unknown>)).toBe(false)
   })
 
   it('IndexedDB 不可用（deps null）：memory 层，快照仍在内存里可读回', async () => {

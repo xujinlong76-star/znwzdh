@@ -8,7 +8,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, statSync } f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { generateMirror } from "../generate-web-mirror.mjs";
+import { generateMirror, STALE_MIRROR_FILES } from "../generate-web-mirror.mjs";
 import { diffOverlay } from "../lib/overlay-drift.mjs";
 
 let root;
@@ -82,5 +82,38 @@ describe("generate-web-mirror", () => {
     expect(errors).toEqual([]);
     expect(existsSync(join(web, "upstream-only.txt"))).toBe(true);
     expect(diffOverlay({ overlayDir: overlay, targetDir: web })).toMatchObject({ missing: [], drifted: [] });
+  });
+
+  it("deletes allow-listed stale mirror files and reports them (W3-02/W3-03/W3-04)", () => {
+    for (const rel of STALE_MIRROR_FILES) write(join("web", rel), "stale residue\n");
+    const { deleted, errors } = generateMirror({ source: overlay, target: web });
+    expect(errors).toEqual([]);
+    expect(deleted).toBe(STALE_MIRROR_FILES.length);
+    for (const rel of STALE_MIRROR_FILES) expect(existsSync(join(web, rel))).toBe(false);
+    // 清单外的上游底座文件不受影响
+    expect(existsSync(join(web, "upstream-only.txt"))).toBe(true);
+    // 第二次运行无残留可删，幂等
+    expect(generateMirror({ source: overlay, target: web }).deleted).toBe(0);
+  });
+
+  it("does not delete a stale-listed path that overlay adopted", () => {
+    const rel = "src/app/api/site-config/route.ts";
+    expect(STALE_MIRROR_FILES).toContain(rel);
+    write(join("overlay", rel), "adopted by overlay\n");
+    write(join("web", rel), "old residue\n");
+    const { deleted, errors } = generateMirror({ source: overlay, target: web });
+    expect(errors).toEqual([]);
+    expect(deleted).toBe(0);
+    expect(existsSync(join(web, rel))).toBe(true);
+  });
+
+  it("prunes parent dirs left empty by stale deletion", () => {
+    write("web/src/app/api/site-config/route.ts", "stale residue\n");
+    const { deleted } = generateMirror({ source: overlay, target: web });
+    expect(deleted).toBe(1);
+    expect(existsSync(join(web, "src/app/api/site-config"))).toBe(false);
+    expect(existsSync(join(web, "src/app"))).toBe(false);
+    // 非空的上级目录保留
+    expect(existsSync(join(web, "src/a.ts"))).toBe(true);
   });
 });

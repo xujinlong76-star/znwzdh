@@ -180,10 +180,11 @@ const menuItems = [
       {
         title: "资源管理",
         href: "/admin/resources"
-      }, {
-        title: "网站图标下载",
-        href: "/admin/resources/download"
       }
+      // W3-02（2026-11-30）：「网站图标下载」子项已删——目标路由不在
+      // overlay 里，目标页是旧镜像残留（未跟踪、0 引用），已随镜像删除步
+      // 清理，留着即死链。如需恢复该工具页，另立项恢复进 overlay，不在
+      // 本轮只删死链的范围内。
     ]
   },
   {

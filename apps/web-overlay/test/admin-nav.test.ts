@@ -18,11 +18,14 @@ import { describe, expect, it } from "vitest";
 
 /** 上游底座自带、overlay 不持有源码的管理页 */
 const UPSTREAM_ADMIN_ROUTES = new Set([
-  "/admin/resources/download",
   "/admin/site",
   "/admin/submissions",
   "/admin/videos",
 ]);
+// 注意：/admin/resources/download 曾在这里（以为是上游页），2026-11-30 W3-02
+// 核实为旧镜像残留（未跟踪、0 引用、非上游底座）、已随镜像删除步清理，
+// AdminLayoutClient 的对应子项同步删除——留在这里会掩盖「菜单链向不存在
+// 的路由」的回归。
 // 注意：/admin/data 曾在这里（上游占位、overlay 无源码），2026-11-11 A9 落地后
 // overlay 自带 page.tsx，已从白名单移除——留在这里会掩盖「overlay 删了页
 // 面、测试还以为上游兜底」的回归。

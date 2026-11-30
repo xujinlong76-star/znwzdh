@@ -22,14 +22,11 @@ const __dirname = path.dirname(__filename);
  */
 const VENDOR_ONLY_FILES = [
   "src/app/admin/data/page.tsx",
-  "src/app/admin/navigation/\\[id\\]/categories/\\[categoryId\\]/items/page.tsx",
-  "src/app/admin/navigation/\\[id\\]/categories/page.tsx",
-  "src/app/admin/navigation/\\[id\\]/items/page.tsx",
-  "src/app/admin/navigation/\\[id\\]/page.tsx",
-  "src/app/admin/navigation/\\[id\\]/subcategory/\\[subId\\]/page.tsx",
-  "src/app/admin/navigation/components/IconPicker.tsx",
-  "src/app/admin/navigation/components/IconUploader.tsx",
-  "src/app/admin/navigation/components/NavigationCard.tsx",
+  // 2026-11-30 W3-01/W3-02/W3-03：以下 8 条已从本清单移除——
+  // 导航 [id] 5 页已恢复进 overlay（不再是 vendor-only，须正常 lint），
+  // NavigationCard 同为 overlay 自有文件；IconPicker/IconUploader 是
+  // 0 引用的死文件，已随镜像删除步清理。清单只留「web 里有、overlay
+  // 没有」的上游残留。
   "src/app/admin/submissions/page.tsx",
   "src/app/api/auth/\\[...nextauth\\]/config.ts",
   "src/app/api/favicon-im/route.ts",

@@ -3561,7 +3561,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                             })
                           }}
                         >
-                          <Star className={'h-4 w-4 ' + (faved ? 'fill-yellow-400 text-yellow-400' : 'text-muted-foreground')} />
+                          <Star className={'h-4 w-4 ' + (faved ? 'fill-primary text-primary' : 'text-muted-foreground')} />
                         </button>
                       </div>
                       </div>

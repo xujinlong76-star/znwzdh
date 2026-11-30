@@ -212,6 +212,10 @@ function runStandardTier() {
   // 手写数字长期漂移（778 文件 vs 实际 1000+、654 测试文件 vs 937），没有任何脚本核对。
   // 秒级静态计数，漂移即红；数字统一由 docs/metrics.json 生成，文档只引用不手写。
   run("文档数字一致性", "node", ["scripts/gen-docs-metrics.mjs", "--check"]);
+  // 任务类型 × 手动入口 × 调度档位对照表：由 jobs.ts 与 admin/jobs 页面生成，
+  // 写回 docs/wiki/09-run-and-test.md 的 BEGIN/END 节。改 JOB_KINDS / KIND_CONFIG
+  // 而不重跑生成器时这里判红；sha 行在 --check 里归一化，不会每 commit 假红。
+  run("任务类型对照表", "node", ["scripts/gen-job-kind-matrix.mjs", "--check"]);
   // 治理三合一 2026-11-06 深扫 T-6/C-2/C-5：计划项落地证据 / 配置面登记棘轮 / 审计例外到期。
   // 合成一步避免护栏膨胀，失败时子门禁逐条打印。
   // 实测价值：并行会话曾把 FTS P0 修复覆盖回 COUNT(*)，是这一步把它抓回来的。

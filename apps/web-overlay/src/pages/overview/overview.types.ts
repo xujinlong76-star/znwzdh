@@ -62,8 +62,13 @@ export interface OverviewPageData {
     avatarUrl?: string
     /** 如：xu***@example.com */
     emailMasked: string
-    /** 如：2026-10-12 */
-    joinedDate: string
+    /**
+     * 如：2026-10-12；无来源时为 null（/api/me 的 user 只有
+     * id/username/email/avatar/source，生成契约与 PATCH /api/me/profile 均无
+     * createdAt；绝不用成长档案创建时间冒充注册时间）。hero 只在非空时渲染
+     * 「加入于」，为空时只显示邮箱。
+     */
+    joinedDate: string | null
     /** 如：/me/account#profile */
     profileEditHref: string
   }

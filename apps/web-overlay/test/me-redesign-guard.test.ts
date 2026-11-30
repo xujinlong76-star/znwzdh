@@ -14,9 +14,13 @@ const read = (rel: string) => readFileSync(join(overlayRoot(), rel), 'utf8')
 
 describe('用户中心（/me）重新设计守卫', () => {
   it('顶部导航采用高不透明吸顶防透字，且移动端滚动蒙版收口在内层防止按钮被铃铛分割线裁切', () => {
-    const layout = read('src/app/me/layout.tsx')
-    expect(layout).toContain('bg-background/95 backdrop-blur-md')
-    expect(layout).toContain('border-b border-border/50')
+    // 2026-11-30 接线线按新行为改写（R7）：壳层线 a8a8d490 把 /me 的吸顶子导航
+    // 从 layout.tsx 拆到 me-layout-chrome.tsx（MeLayoutChrome），layout.tsx 只剩
+    // <MeLayoutChrome> 转发；吸顶类名本身未变，只是换了落点，故断言跟随落点改读
+    // me-layout-chrome.tsx，不断言不删。
+    const chrome = read('src/components/user-center/me-layout-chrome.tsx')
+    expect(chrome).toContain('bg-background/95 backdrop-blur-md')
+    expect(chrome).toContain('border-b border-border/50')
 
     const nav = read('src/components/user-center/user-center-nav.tsx')
     expect(nav).toContain('bg-card/95')

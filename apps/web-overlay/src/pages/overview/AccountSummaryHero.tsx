@@ -43,7 +43,7 @@ export function AccountSummaryHero({ user, currentLevel }: AccountSummaryHeroPro
             </span>
           </div>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">
-            {user.emailMasked} · 加入于 {user.joinedDate}
+            {user.joinedDate ? `${user.emailMasked} · 加入于 ${user.joinedDate}` : user.emailMasked}
           </p>
         </div>
       </div>

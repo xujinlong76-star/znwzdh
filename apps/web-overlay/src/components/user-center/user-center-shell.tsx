@@ -51,9 +51,14 @@ export interface UserCenterShellProps {
   children: React.ReactNode
 }
 
-function defaultRenderLink({ href, children, ...rest }: RenderLinkProps) {
+/**
+ * 注意：React 19 对「把含 key 的 props 对象展开进 JSX」会报开发期警告
+ * （react.dev/link/spreading-key）。key 必须从 rest 里先解出来、再显式传
+ * key={key}，不能留在 {...rest} 里。
+ */
+function defaultRenderLink({ href, children, key, ...rest }: RenderLinkProps) {
   return (
-    <a href={href} {...rest}>
+    <a href={href} key={key} {...rest}>
       {children}
     </a>
   )
@@ -199,8 +204,8 @@ export function AppUserCenterShell(props: Omit<UserCenterShellProps, 'pathname' 
     <UserCenterShell
       {...props}
       pathname={pathname}
-      renderLink={({ href, children, ...rest }: RenderLinkProps) => (
-        <Link href={href} {...rest}>
+      renderLink={({ href, children, key, ...rest }: RenderLinkProps) => (
+        <Link href={href} key={key} {...rest}>
           {children}
         </Link>
       )}

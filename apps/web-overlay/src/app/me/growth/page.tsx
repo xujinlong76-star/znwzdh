@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { Container } from '@/components/ui/container'
+import { AppUserCenterShell } from '@/components/user-center/user-center-shell'
 import { GrowthPanelLazy } from '@/components/user-center/growth-panel-lazy'
 
 /**
@@ -13,6 +13,11 @@ import { GrowthPanelLazy } from '@/components/user-center/growth-panel-lazy'
  * 2026-11-30（B 线，P0-3）：删掉大标题横幅（含重复的返回链接）；顶栏导航激活态
  * 已明确当前位置。路由文件只保留经 GrowthPanelLazy 的挂载逻辑。
  * （注释内亦不出现被删组件名与返回文案，以便 grep 守卫直接判定本页无残留。）
+ *
+ * 2026-11-30（接线线）：接入 UserCenterShell（与 /me 概览同一顶栏；旧版
+ * UserCenterNav 由 MeLayoutChrome 的 SHELL_OWNED_KEYS 分流掉，不再双顶栏）。
+ * 外层 Container 已去掉——壳层自带 uc-main-container；间距（底部浮坞留白、
+ * 右侧浮坞留白、main-content 锚点）原样保留在内层 div 上。
  */
 export const metadata: Metadata = {
   title: '成长与任务 · 用户中心',
@@ -21,12 +26,13 @@ export const metadata: Metadata = {
 
 export default function MeGrowthPage() {
   return (
-    <Container
-      as="main"
-      id="main-content"
-      className="space-y-4 pb-28 pt-3 sm:space-y-5 sm:pb-24 sm:pt-4 md:pr-20 lg:pr-20 xl:pr-12"
-    >
-      <GrowthPanelLazy />
-    </Container>
+    <AppUserCenterShell>
+      <div
+        id="main-content"
+        className="space-y-4 pb-28 pt-1 sm:space-y-5 sm:pb-24 sm:pt-2 md:pr-20 lg:pr-20 xl:pr-12"
+      >
+        <GrowthPanelLazy />
+      </div>
+    </AppUserCenterShell>
   )
 }

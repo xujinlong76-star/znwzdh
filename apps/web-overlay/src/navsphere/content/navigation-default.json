@@ -130,11 +130,11 @@
               ]
             },
             {
-              "id": "nav-03b44480b539",
-              "title": "Remove.bg",
-              "href": "https://www.remove.bg",
-              "description": "AI 一键抠图去背景",
-              "icon": "https://remove.bg/favicon.ico",
+              "id": "nav-6f5f8bed5bfb",
+              "title": "Pixlr Remove BG",
+              "href": "https://pixlr.com/remove-background",
+              "description": "免费在线 AI 抠图去背景",
+              "icon": "https://pixlr.com/favicon.ico",
               "enabled": true,
               "tags": [
                 "ai",

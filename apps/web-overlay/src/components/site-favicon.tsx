@@ -395,7 +395,7 @@ const LOCAL_LOGO_ENTRIES: ReadonlyArray<string> = [
   'trae.cn=traep',
   // 2026-11-18（C 类第 2 批 c2g1–c2g7）：元宝搜索 / 秘塔搜索 / 天工AI搜索 /
   // Pika / Viggle AI / Genmo / Vidu / Krea / Deep Dream Generator /
-  // Remove.bg / 魔搭 ModelScope / 百度飞桨 / Stability AI / Mistral AI /
+  // Pixlr / 魔搭 ModelScope / 百度飞桨 / Stability AI / Mistral AI /
   // Meta AI Developers / Gitee AI / Flowise / Apify / Devin Desktop / Topview。
   // 20 站 icon 均为远端 …/favicon.ico，被 isRemoteRawFavicon 拦截，map 生效，
   // navigation.json 不动。Devin 的 icon 字段写的是 windsurf.ai 的 favicon
@@ -412,7 +412,7 @@ const LOCAL_LOGO_ENTRIES: ReadonlyArray<string> = [
   'vidu.cn=vidus',
   'krea.ai=kreap',
   'deepdreamgenerator.com=deepdreamgeneratorp',
-  'remove.bg=removebgp',
+  'pixlr.com=pixlrp',
   'modelscope.cn=modelscopep',
   'paddlepaddle.org.cn=paddlepaddlep',
   'stability.ai=stabilityp',

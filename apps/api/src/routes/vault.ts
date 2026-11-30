@@ -9,6 +9,9 @@ import {identityTrusted, resolveCanonicalIdentity, requestIdentityOf, userDomain
 
 import type { AppContext } from "../context.ts";
 
+/** 导入信封上限：与现有 vault PUT 同为 512KB（序列化后 envelope JSON 的字节数），不放宽。 */
+const IMPORT_VAULT_MAX_BYTES = 512 * 1024;
+
 export const vaultRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -95,6 +98,112 @@ export const vaultRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
     }
     reply.header("etag", `"${result.version}"`);
     return { ok: true, version: result.version, updatedAt: result.updatedAt };
+  });
+
+  /**
+   * 推送导入 E2EE 加密信封到云端（commit 6 Step 4）。
+   *
+   * 与 PUT /api/vault/sync 分表：DIY 配置已占用 user_vault_sync 的单行槽位，
+   * 导入信封（EncryptedVaultEnvelope v2 全量 JSON）存 user_import_vault_sync，
+   * 绝不互相覆盖（R6）。
+   *
+   * 请求体：{ envelope: EncryptedVaultEnvelope v2, expectedRevision?: number }。
+   * 响应含新 revision；版本冲突先写冲突快照（服务端现行信封原样存一份，
+   * 供客户端合并/恢复）再回 409，绝不只回空 409。
+   * AAD 域隔离沿用信封内自带的 navhub:e2ee:v{version}:{purpose}，服务端不自造 AAD。
+   * 上限与现有 vault PUT 同为 512KB（序列化后 envelope JSON 的字节数），不放宽。
+   * 路由级限流 30 次/分钟，与 vault PUT 同口径。
+   */
+  app.post("/api/vault/import-sync", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const rawIdentity = requestIdentityOf(req as never);
+    // 个人令牌写守卫（T20）：自建令牌 v1 只发 read，写自己的数据需 write scope
+    if (!userDomainWriteAllowed(req as never)) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
+    if (!rawIdentity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
+    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    // 写入同样落 canonical：旧 id 推上来的密文不能另起一行
+    const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
+    const wrappedDekSchema = z.object({
+      saltHex: z.string().regex(/^[0-9a-fA-F]+$/),
+      ivHex: z.string().regex(/^[0-9a-fA-F]+$/),
+      cipherTextBase64: z.string().min(1),
+    });
+    const body = z.object({
+      envelope: z.object({
+        version: z.literal(2),
+        cipherTextBase64: z.string().min(1),
+        ivHex: z.string().regex(/^[0-9a-fA-F]+$/),
+        itemCount: z.number().int().min(0),
+        updatedAt: z.number().int(),
+        dekAlg: z.literal("AES-256-GCM"),
+        // KDF 参数以信封自带为准；范围与 commit 4 的 assertVaultKdfParams 一致（1..2_000_000），
+        // 服务端不另起一套密码学参数。
+        kdf: z.object({
+          name: z.literal("PBKDF2"),
+          hash: z.literal("SHA-256"),
+          iterations: z.number().int().min(1).max(2_000_000),
+        }),
+        wrappedDek: z.object({
+          password: wrappedDekSchema,
+          recovery: wrappedDekSchema,
+        }),
+      }),
+      expectedRevision: z.number().int().min(0).optional(),
+    }).safeParse(req.body ?? {});
+    if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+
+    const envelopeJson = JSON.stringify(body.data.envelope);
+    const sizeBytes = Buffer.byteLength(envelopeJson, "utf8");
+    if (sizeBytes > IMPORT_VAULT_MAX_BYTES) {
+      reply.code(413);
+      return {
+        error: "导入信封超过 512KB 上限",
+        code: "PAYLOAD_TOO_LARGE",
+        limitBytes: IMPORT_VAULT_MAX_BYTES,
+        sizeBytes,
+        hint: "请分片同步，或先在客户端压缩/拆分后再推送；上限与现有 vault PUT 一致，不放宽",
+      };
+    }
+
+    const result = await ctx.repo.saveImportVaultEnvelope(
+      identity,
+      envelopeJson,
+      body.data.envelope.version,
+      body.data.expectedRevision,
+    );
+    if (!result.ok) {
+      reply.code(409);
+      if (!result.current) {
+        return {
+          error: "云端导入信封已被清除：本机 revision 对应的云端备份已不存在",
+          code: "IMPORT_VAULT_CLEARED",
+          current: null,
+          hint: "如确认以本机导入结果重建云端信封，请以 expectedRevision=0（表示期望云端为空）重新推送；重建后的第一版是 revision 1",
+        };
+      }
+      // 409 之前先写冲突快照：服务端现行信封原样存一份，客户端凭
+      // conflictSnapshotId 恢复、凭 current.envelope 合并。
+      const snapshot = await ctx.repo.saveImportVaultConflictSnapshot(
+        identity,
+        result.current.envelope,
+        result.current.revision,
+      );
+      reply.header("etag", `"${result.current.revision}"`);
+      return {
+        error: "版本冲突：云端导入信封已被其它设备更新",
+        code: "IMPORT_VERSION_CONFLICT",
+        current: {
+          revision: result.current.revision,
+          envelopeVersion: result.current.envelopeVersion,
+          envelope: JSON.parse(result.current.envelope) as unknown,
+          updatedAt: result.current.updatedAt,
+          deletedAt: result.current.deletedAt,
+        },
+        conflictSnapshotId: snapshot.id,
+        hint: "请先用返回的 current.envelope 与本机合并，再以返回的 revision 重新推送；冲突快照已存服务端",
+      };
+    }
+    reply.header("etag", `"${result.revision}"`);
+    return { ok: true, revision: result.revision, updatedAt: result.updatedAt, envelopeVersion: body.data.envelope.version };
   });
 
   /**

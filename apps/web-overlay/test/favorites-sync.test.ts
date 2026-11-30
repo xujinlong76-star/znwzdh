@@ -25,6 +25,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { syncFavoritesToCloud, applyFavoriteDelta } from "../src/hooks/useFavorites";
 import { mergeCloudFavorites } from "../src/lib/favorites-merge";
+import type { HubFavoriteSyncItem } from "../src/lib/navhub-api";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -929,3 +930,98 @@ describe("待读分流：云端合并保留本机分流字段", () => {
     expect(tombstoned.some((i) => i.siteId === "a")).toBe(false);
   });
 });
+
+describe('下线迁移双行去重：增量同步（2026-11-30 19:22 轮）', () => {
+  const OLD_ID = 'nav-03b44480b539'
+  const NEW_ID = 'nav-6f5f8bed5bfb'
+
+  it('同批旧 id + 新 id 两次 add 只产一行 canonical id', () => {
+    const updated = applyFavoriteDelta(
+      [{ siteId: OLD_ID, title: 'Remove.bg', href: 'https://remove.bg/', createdAt: 100 }],
+      [
+        {
+          id: 'fav-old',
+          siteId: OLD_ID,
+          folderId: null,
+          note: '旧备注',
+          tags: ['旧'],
+          createdAt: 100,
+          updatedAt: 500,
+          site: { title: 'Remove.bg', url: 'https://remove.bg/' } as unknown as HubFavoriteSyncItem["site"],
+        },
+        {
+          id: 'fav-new',
+          siteId: NEW_ID,
+          folderId: null,
+          note: '新备注',
+          tags: ['新'],
+          createdAt: 200,
+          updatedAt: 300,
+          site: { title: 'Pixlr Remove BG', url: 'https://pixlr.com/remove-background/' } as unknown as HubFavoriteSyncItem["site"],
+        },
+      ],
+    )
+    expect(updated).toHaveLength(1)
+    expect(updated[0]).toMatchObject({
+      siteId: NEW_ID,
+      note: '旧备注',
+      title: 'Pixlr Remove BG',
+      href: 'https://pixlr.com/remove-background/',
+    })
+    expect(updated[0]?.tags).toEqual(['旧', '新'])
+  })
+
+  it('本地只有旧 id 行时，新 id 的增量 add 直接归一，不产第二行', () => {
+    const updated = applyFavoriteDelta(
+      [
+        {
+          siteId: OLD_ID,
+          title: 'Remove.bg',
+          href: 'https://remove.bg/',
+          createdAt: 100,
+          note: '本地备注',
+        },
+      ],
+      [
+        {
+          id: 'fav-new',
+          siteId: NEW_ID,
+          folderId: null,
+          note: '新备注',
+          createdAt: 200,
+          updatedAt: 300,
+          site: { title: 'Pixlr Remove BG', url: 'https://pixlr.com/remove-background/' } as unknown as HubFavoriteSyncItem["site"],
+        },
+      ],
+    )
+    expect(updated).toHaveLength(1)
+    expect(updated[0]?.siteId).toBe(NEW_ID)
+    // 增量语义是云端行整体覆盖本地行：备注取云端新值
+    expect(updated[0]?.note).toBe('新备注')
+  })
+
+  it('旧 id 墓碑删掉已归一到新 id 的本地行', () => {
+    const tombstoned = applyFavoriteDelta(
+      [
+        {
+          siteId: NEW_ID,
+          title: 'Pixlr Remove BG',
+          href: 'https://pixlr.com/remove-background/',
+          createdAt: 200,
+        },
+      ],
+      [
+        {
+          id: 'fav-old',
+          siteId: OLD_ID,
+          folderId: null,
+          note: null,
+          createdAt: 100,
+          deletedAt: 900,
+          site: null,
+        },
+      ],
+    )
+    expect(tombstoned).toEqual([])
+  })
+})

@@ -76,3 +76,77 @@ describe('mergeCloudFavorites', () => {
     expect(merged).toEqual([])
   })
 })
+
+/**
+ * 下线迁移双行去重（2026-11-30 19:22 轮）：云端同时持有旧 id 行与新 id 行时
+ * 只产一行 canonical id；胜者按水位（服务端 updatedAt），展示字段取 canonical 行快照。
+ */
+describe('mergeCloudFavorites 下线迁移双行去重', () => {
+  const OLD_ID = 'nav-03b44480b539'
+  const NEW_ID = 'nav-6f5f8bed5bfb'
+  const oldRow = () =>
+    remote({
+      siteId: OLD_ID,
+      note: '旧备注',
+      tags: ['旧'],
+      folderId: 'folder-old',
+      createdAt: 100,
+      updatedAt: 500,
+      site: { title: 'Remove.bg', url: 'https://remove.bg/', description: '旧站' },
+    })
+  const newRow = () =>
+    remote({
+      siteId: NEW_ID,
+      note: '新备注',
+      tags: ['新'],
+      folderId: null,
+      createdAt: 200,
+      updatedAt: 300,
+      site: { title: 'Pixlr Remove BG', url: 'https://pixlr.com/remove-background/', description: '新站' },
+    })
+
+  it('旧 id 行 + 新 id 行合并为一行：siteId 写 canonical，用户字段取水位胜者，展示字段取新站快照', () => {
+    const merged = mergeCloudFavorites([] as LocalFavoriteLike[], [oldRow(), newRow()])
+    expect(merged).toHaveLength(1)
+    expect(merged[0]).toMatchObject({
+      siteId: NEW_ID,
+      note: '旧备注',
+      folderId: 'folder-old',
+      title: 'Pixlr Remove BG',
+      href: 'https://pixlr.com/remove-background/',
+    })
+    // 标签取并集（胜者在前），不是胜者独占
+    expect(merged[0]?.tags).toEqual(['旧', '新'])
+  })
+
+  it('云端只有新 id、本地只有旧 id 时，旧行用户字段不丢', () => {
+    const merged = mergeCloudFavorites(
+      [
+        local({
+          siteId: OLD_ID,
+          note: '本地备注',
+          tags: ['本地'],
+          quickPrefix: 'gh',
+          templateUrl: 'https://github.com/search?q={q}',
+        }),
+      ],
+      [remote({ siteId: NEW_ID, note: null, tags: null, folderId: null, createdAt: 200, updatedAt: 300 })],
+    )
+    expect(merged).toHaveLength(1)
+    expect(merged[0]).toMatchObject({
+      siteId: NEW_ID,
+      note: '本地备注',
+      quickPrefix: 'gh',
+      templateUrl: 'https://github.com/search?q={q}',
+    })
+    expect(merged[0]?.tags).toEqual(['本地'])
+  })
+
+  it('双行去重与云端返回顺序无关', () => {
+    const a = mergeCloudFavorites([] as LocalFavoriteLike[], [oldRow(), newRow()])
+    const b = mergeCloudFavorites([] as LocalFavoriteLike[], [newRow(), oldRow()])
+    expect(a).toEqual(b)
+    expect(a).toHaveLength(1)
+    expect(a[0]?.siteId).toBe(NEW_ID)
+  })
+})

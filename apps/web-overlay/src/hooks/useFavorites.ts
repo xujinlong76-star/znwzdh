@@ -22,7 +22,12 @@ import {
 } from '@/lib/navhub-api'
 import { describeDegrade } from '@/lib/degrade'
 import { recordGrowthEvent } from '@/lib/growth-lazy'
-import { mergeCloudFavorites } from '@/lib/favorites-merge'
+import {
+  mergeCloudFavorites,
+  mergeCloudRows,
+  fillLocalGaps,
+  type CloudFavoriteLike,
+} from '@/lib/favorites-merge'
 import { fingerprintUrl } from '@/lib/import-workbench'
 import { normalizeQuicklinkPrefix, validateQuicklink } from '@/lib/quicklinks'
 import { getIdentity } from '@/lib/identity'
@@ -1734,31 +1739,86 @@ function writeSyncCursor(identity: string, version: number): void {
 }
 
 /**
+ * 把本地行转成云端行形态，供同批重复 delta 合并时复用 mergeCloudRows。
+ * 本地 only 字段（quickPrefix/templateUrl/分流/lastOpenedAt）不在云端行里，
+ * 合并时由 mergeCloudRows 的 cached spread 保留。
+ * site 故意写 null：本地快照只是展示回退（已由 cached 参数兜底），不能冒充
+ * 云端站点快照去抢展示字段——否则上一个 delta 的旧站快照会压住本行的新站快照。
+ */
+function toCloudRow(item: LocalFavorite): CloudFavoriteLike {
+  return {
+    siteId: item.siteId,
+    folderId: item.folderId ?? null,
+    note: item.note ?? null,
+    tags: item.tags ?? null,
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt,
+    site: null,
+  }
+}
+
+/**
  * 增量应用（M1）：服务端返回「自 since 以来变化的行，含墓碑」。
  *
  * 与 mergeCloudFavorites 的关键差别：后者是「云端全集覆盖本地」，用在增量上
  * 会把本地尚未推送的条目误删。这里只按 siteId upsert / delete，绝不整体替换。
  * 落本地走白名单字段：墓碑行残留的 note/folderId 是删除前的旧值，不能写回。
+ *
+ * 下线迁移去重（2026-11-30 19:22 轮）：增量行与本地行一律按 canonical siteId
+ * 归一（resolveMovedSiteIdById）再 upsert / delete，否则多设备同步后同一站
+ * 在本地出现新旧两行。同一批次里同一 canonical id 出现两次 add（多分片拼接
+ * 会把同一行的两个版本拼进来）时按 mergeCloudRows 合并，不产第二行；墓碑
+ * 按 canonical id 删，旧 id 的墓碑能删掉已归一到新 id 的本地行，删除优先于合并。
  */
 export function applyFavoriteDelta(
   local: LocalFavorite[],
   delta: HubFavoriteSyncItem[],
 ): LocalFavorite[] {
-  const map = new Map(local.map((item) => [item.siteId, item]))
-  const fresh: LocalFavorite[] = []
-  for (const remote of delta) {
-    if (remote.deletedAt != null) {
-      map.delete(remote.siteId)
+  // 本地索引按 canonical id 建键（与 mergeCloudFavorites 同口径）：本地仍存
+  // 旧 id 的行也能被云端新 id 的增量/墓碑命中。本地自身新旧两行并存时以旧 id
+  // 行为底（它的字段最需要迁移保护），新行只填空。
+  const map = new Map<string, LocalFavorite>()
+  for (const item of local) {
+    const key = resolveMovedSiteIdById(item.siteId)
+    const prev = map.get(key)
+    if (!prev) {
+      map.set(key, item)
       continue
     }
-    const cached = map.get(remote.siteId)
+    const prevMigrated = resolveMovedSiteIdById(prev.siteId) !== prev.siteId
+    const itemMigrated = resolveMovedSiteIdById(item.siteId) !== item.siteId
+    map.set(
+      key,
+      itemMigrated && !prevMigrated ? fillLocalGaps(item, prev) : fillLocalGaps(prev, item),
+    )
+  }
+  // 本批次内由 delta 行新建/改写过的 canonical id；同批再次出现时走合并而非覆盖。
+  const fresh = new Map<string, LocalFavorite>()
+  const touchedByDelta = new Set<string>()
+  for (const remote of delta) {
+    const canonicalId = resolveMovedSiteIdById(remote.siteId)
+    if (remote.deletedAt != null) {
+      map.delete(canonicalId)
+      fresh.delete(canonicalId)
+      touchedByDelta.delete(canonicalId)
+      continue
+    }
+    const cached = map.get(canonicalId) ?? fresh.get(canonicalId)
+    if (cached && touchedByDelta.has(canonicalId)) {
+      const merged = mergeCloudRows(canonicalId, [toCloudRow(cached), remote], cached)
+      if (merged) {
+        if (map.has(canonicalId)) map.set(canonicalId, merged)
+        else fresh.set(canonicalId, merged)
+      }
+      continue
+    }
     const href = remote.site?.url ?? cached?.href ?? ''
     // 站点已被硬删除且本地也没有展示信息：无法渲染，跳过
     if (!href) continue
     const next: LocalFavorite = {
-      ...(cached ?? { siteId: remote.siteId }),
-      siteId: remote.siteId,
-      title: remote.site?.title ?? cached?.title ?? remote.siteId,
+      ...(cached ?? { siteId: canonicalId }),
+      siteId: canonicalId,
+      title: remote.site?.title ?? cached?.title ?? canonicalId,
       href,
       icon: cached?.icon,
       description: remote.site?.description ?? cached?.description,
@@ -1770,10 +1830,11 @@ export function applyFavoriteDelta(
       // 云端没给时保留本地值，别回退到 createdAt 把水位洗旧。
       updatedAt: remote.updatedAt ?? cached?.updatedAt ?? cached?.createdAt,
     }
-    if (cached) map.set(remote.siteId, next)
-    else fresh.push(next)
+    if (cached) map.set(canonicalId, next)
+    else fresh.set(canonicalId, next)
+    touchedByDelta.add(canonicalId)
   }
-  return fresh.length > 0 ? [...fresh, ...map.values()] : [...map.values()]
+  return fresh.size > 0 ? [...fresh.values(), ...map.values()] : [...map.values()]
 }
 
 /**
@@ -2006,15 +2067,34 @@ export async function syncFavoritesToCloud(): Promise<CloudSyncResult> {
     // 覆盖掉就等于「败方改动静默丢失」，脏标记留着也没东西可重试。
     // 把跳过条目的同步前本地值原样放回（仍脏着，下次同步会重推；用户再改
     // 一次会刷新 updatedAt，之后就能赢下 LWW）。
-    const skippedLocal = new Map(local.filter((f) => skippedIds.includes(f.siteId)).map((f) => [f.siteId, f]))
+    // skipped-restore 同样按 canonical id 建键：nextItems 里的行已是 canonical id，
+    // 本地被跳过的改动若还挂在旧 id 上，不归一就查不到，U-371 保护失效。
+    // present 也按 canonical id 算，否则同一行会被 map 恢复一次、循环又推一次。
+    const skippedLocal = new Map<string, LocalFavorite>()
+    for (const f of local) {
+      if (!skippedIds.includes(f.siteId)) continue
+      const key = resolveMovedSiteIdById(f.siteId)
+      const prev = skippedLocal.get(key)
+      if (!prev) {
+        skippedLocal.set(key, f)
+        continue
+      }
+      const prevMigrated = resolveMovedSiteIdById(prev.siteId) !== prev.siteId
+      const itemMigrated = resolveMovedSiteIdById(f.siteId) !== f.siteId
+      skippedLocal.set(
+        key,
+        itemMigrated && !prevMigrated ? fillLocalGaps(f, prev) : fillLocalGaps(prev, f),
+      )
+    }
     if (skippedLocal.size > 0) {
       nextItems = nextItems.map((item) => skippedLocal.get(item.siteId) ?? item)
       // 云端墓碑（另一台设备删的、且比本机改动新）会把条目从 nextItems 里
       // 拿掉：同样放回，否则本机改动从界面上消失、脏标记却还在——用户连
       // 「被覆盖的是哪条」都看不到，更谈不上再改一次重试。
-      const present = new Set(nextItems.map((i) => i.siteId))
+      const present = new Set(nextItems.map((i) => resolveMovedSiteIdById(i.siteId)))
       for (const f of local) {
-        if (skippedLocal.has(f.siteId) && !present.has(f.siteId)) nextItems.push(f)
+        const key = resolveMovedSiteIdById(f.siteId)
+        if (skippedLocal.has(key) && !present.has(key)) nextItems.push(f)
       }
     }
     // U-371：只清已确认应用的 op。被跳过的 op 保留脏标记，下次同步仍会

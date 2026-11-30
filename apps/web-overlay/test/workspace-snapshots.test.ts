@@ -288,6 +288,24 @@ describe('restoreWorkspaceSnapshot', () => {
     expect(storage.getItem(STORAGE_KEY)).toBe(before)
   })
 
+  it('恢复失败时刚写的「恢复前自动备份」被清理，列表无残留', () => {
+    const storage = makeStorage()
+    const current = validState()
+    const saved = saveWorkspaceSnapshot(storage, validState(), 'v1')!
+    const failing: WorkspaceWorkbenchIO = {
+      readCurrentState: () => current,
+      applyState: () => false,
+    }
+    const res = restoreWorkspaceSnapshot(storage, failing, saved.id)
+    expect(res.ok).toBe(false)
+    // 备份写成功过（当前有存量可备），但 applyState 失败 → 备份被删，
+    // 列表里只剩原本那份手动快照，没有 source 为 restore-auto 的残留
+    expect(listWorkspaceSnapshots(storage)).toHaveLength(1)
+    expect(listWorkspaceSnapshots(storage)[0]!.id).toBe(saved.id)
+    expect(listWorkspaceSnapshots(storage).filter((s) => s.source === 'restore-auto')).toHaveLength(0)
+    expect(getWorkspaceSnapshot(storage, saved.id)).not.toBeNull()
+  })
+
   it('恢复不存在的 id 返回 ok:false；自动备份写失败不阻断恢复但 backup 为 null', () => {
     const storage = makeStorage()
     const workbench = browserWorkspaceWorkbenchIO(storage)

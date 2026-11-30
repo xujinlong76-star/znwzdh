@@ -385,7 +385,9 @@ export type RestoreWorkspaceSnapshotResult =
  * 一键恢复：先把当前 state 自动存为「恢复前自动备份」，再经提交路径
  * 写进快照 state。自动备份写失败（配额满）不阻断恢复，但 `backup`
  * 为 null、调用方须如实提示；提交路径返回 false 时恢复失败，
- * live state 未改动。恢复本身不删除快照，可反复恢复。
+ * live state 未改动，且刚写的恢复前自动备份一并清理——它备的是
+ * 一次没发生的恢复，留着是无效残留（列表里会多一条指着失败恢复的备份）。
+ * 恢复本身不删除快照，可反复恢复。
  */
 export function restoreWorkspaceSnapshot(
   storage: WorkspaceSnapshotStorage,
@@ -397,6 +399,8 @@ export function restoreWorkspaceSnapshot(
   const current = workbench.readCurrentState()
   const backup = current ? saveRestoreAutoBackup(storage, current) : null
   if (!workbench.applyState(read.state)) {
+    // 恢复失败：删掉刚写的那份恢复前自动备份，不留无效残留
+    if (backup) deleteWorkspaceSnapshot(storage, backup.id)
     return { ok: false, reason: '恢复写入失败，当前工作台未改动' }
   }
   return { ok: true, snapshot: read.snapshot, backup }

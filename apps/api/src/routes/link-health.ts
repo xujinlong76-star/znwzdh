@@ -43,7 +43,9 @@ export const linkHealthRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
 
   app.get("/api/admin/link-health", { config: { scope: "admin" } }, async () => {
     const [sites, patrol] = await Promise.all([
-      ctx.repo.listSites({ limit: 1000 }),
+      // 全量口径（与 health-audit 一致）：listSites 默认上限 1000，库超 1000 站
+      // 时尾部站点会静默丢出总览，totalSites 与 brokenCount 自相矛盾。
+      ctx.repo.listAllSites(undefined, { facets: false }),
       ctx.repo.countSitesByPatrolState().catch(() => ({ unchecked: 0, checked: 0 })),
     ]);
 
@@ -56,9 +58,14 @@ export const linkHealthRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       (s) => s.status === "broken" || (s.health?.lastCheckedAt != null && s.health?.ok === false),
     );
 
+    // 批量取最近巡检（一条窗口函数 SQL）：此前逐站 recentHealthChecks 是 N+1。
+    const recentBySite = await ctx.repo
+      .recentHealthChecksBySiteIds(candidates.map((s) => s.id), STREAK_SCAN_LIMIT)
+      .catch(() => new Map<string, Array<{ ok: boolean; checkedAt: number; error: string | null }>>());
+
     const items = [];
     for (const site of candidates) {
-      const recent = await ctx.repo.recentHealthChecks(site.id, STREAK_SCAN_LIMIT).catch(() => []);
+      const recent = recentBySite.get(site.id) ?? [];
       let consecutiveFailures = 0;
       for (const r of recent) {
         if (r.ok) break;
@@ -121,12 +128,12 @@ export const linkHealthRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     const { siteIds, visible } = parsed.data;
     const uniqueIds = [...new Set(siteIds)];
 
+    // 一次批量取回全部目标站：此前循环内逐条 getSite 是 N+1。
+    const existing = await ctx.repo.getSitesByIds(uniqueIds);
+
     const results = [];
     for (const siteId of uniqueIds) {
-      const site = await ctx.repo.getSite(siteId).catch(() => {
-        // 可选读取：读不到按缺省值处理，调用方已处理空值。
-        return null;
-      });
+      const site = existing.get(siteId) ?? null;
       if (!site) {
         results.push({ siteId, ok: false, reason: "not_found" });
         continue;

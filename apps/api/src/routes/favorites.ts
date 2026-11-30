@@ -338,15 +338,19 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       const canonical = await resolveCanonicalIdentity(ctx, identity);
       const body = z.object({ siteIds: z.array(z.string().min(1)).min(1).max(200) }).safeParse(req.body ?? {});
       if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+      const uniqueIds = [...new Set(body.data.siteIds)];
+      // 一次批量取回全部目标站：此前循环内逐条 getSite 是 N+1；去重后重复
+      // id 只恢复、只回执一次，不再对同一站发两次写。
+      const siteMap = await ctx.repo.getSitesByIds(uniqueIds);
       const restored: string[] = [];
       const failed: Array<{ siteId: string; error: string }> = [];
-      for (const siteId of body.data.siteIds) {
+      for (const siteId of uniqueIds) {
         const trashed = await ctx.repo.getTrashedFavorite(canonical, siteId);
         if (!trashed) {
           failed.push({ siteId, error: "回收站里没有这条收藏" });
           continue;
         }
-        const site = await ctx.repo.getSite(siteId);
+        const site = siteMap.get(siteId);
         if (!site) {
           failed.push({ siteId, error: "原站点已不存在，无法恢复" });
           continue;

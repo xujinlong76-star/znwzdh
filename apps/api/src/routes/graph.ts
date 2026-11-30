@@ -163,7 +163,13 @@ export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       // 同类推荐、health-audit 邻居、AI 建议）都按 status:"active" 取数，唯独这里
       // 不带状态过滤，等于把「待审投稿」和「已归档」一起贴到公开星图上——
       // 投稿默认进待审队列之后，这条就是审核台的抽屉被反着拉开。
-      const sites = await ctx.repo.listSites({ limit: 1000, status: "active" });
+      // 全量取 active 再截 1000：listSites 硬钳 limit ≤ 1000，传 1001 也探不出
+      // 溢出，truncated 会恒为 false；listAllSites 是快照层同款全量口径。
+      const allActive = (await ctx.repo.listAllSites(undefined, { facets: false })).filter(
+        (s) => s.status === "active",
+      );
+      const truncated = allActive.length > 1000;
+      const sites = allActive.slice(0, 1000);
       const categories = await ctx.repo.listCategories();
 
       const nodes: Array<SiteKnowledgeNode & { label: string; category?: string; size?: number }> = [];
@@ -174,7 +180,7 @@ export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       const categoryMap = new Map<string, string>();
       for (const cat of categories) {
         const catNodeId = `cat_${cat.id}`;
-        const catTitle = (cat as any).title || (cat as any).name || cat.id;
+        const catTitle = cat.title || cat.id;
         categoryMap.set(cat.id, catTitle);
         if (!nodeIds.has(catNodeId)) {
           nodeIds.add(catNodeId);
@@ -273,6 +279,8 @@ export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
         ok: true,
         mesh,
         ...mesh,
+        // 渲染上限 1000 后的溢出信号：调用方据此知道星图被截断，而非全量。
+        truncated,
       };
     } catch (err: any) {
       app.log.error(err, "Failed to build knowledge mesh");
@@ -293,10 +301,14 @@ export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
     { config: { scope: "public", rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 60, timeWindow: "1 minute" }, cache: { maxAge: 30, etag: true } } },
     async (req, reply) => {
     try {
-      const sites = await ctx.repo.listSites({ limit: 1000, status: "active" });
+      // 全量取 active 再查重：listSites 上限 1000 会把 1000 名之后的 active 站
+      // 静默排除在扫描之外，scannedCount 与 truncated 同时失真。
+      const sites = (await ctx.repo.listAllSites(undefined, { facets: false })).filter(
+        (s) => s.status === "active",
+      );
       const categories = await ctx.repo.listCategories();
       const catMap = new Map<string, string>(
-        categories.map((c) => [c.id, (c as any).title || (c as any).name || c.id])
+        categories.map((c) => [c.id, c.title || c.id])
       );
 
       const { pairs: rawPairs, truncated } = analyzeDuplicates(sites, catMap);

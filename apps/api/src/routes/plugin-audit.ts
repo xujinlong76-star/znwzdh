@@ -817,9 +817,16 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       // 可见性过滤（A-1 口径，与 url-health/summary 同口径）：只留调用方可见的
       // 包的任务；缺失/未上架包的任务按「不存在」处理，不泄漏存在性。
       // 先过滤再截 20 条，免得不可见任务占掉可见任务的名额。
+      // 批量取包（一条 WHERE slug IN）：此前逐任务 getPluginBySlug 是 N+1。
+      const uniqueSlugs = [...new Set(jobs.map((j) => j.slug))]
+      const pluginMap = new Map(
+        (await ctx.repo.getPluginsBySlugs(uniqueSlugs)).map((p) => [p.slug, p]),
+      )
       const visible: typeof jobs = []
       for (const j of jobs) {
-        const plugin = await ctx.repo.getPluginBySlug(j.slug)
+        // 短路：已凑满 20 条可见任务就提前终止，后面的任务本来也会被 slice 掉。
+        if (visible.length >= 20) break
+        const plugin = pluginMap.get(j.slug)
         if (plugin && isPluginVisibleToCaller(ctx, request, plugin)) visible.push(j)
       }
       // 列表只回摘要：results 可能与 urls 同长（200 条），列出来会把响应撑大
@@ -942,8 +949,13 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
 
       // 状态门禁（A-1 口径，R4-5）：过滤掉调用方不可见的非 published slug。
       // 缺失与从未体检无法区分，故过滤不泄漏存在性。
-      for (const slug of Object.keys(summaries)) {
-        const plugin = await ctx.repo.getPluginBySlug(slug)
+      // 批量取包（一条 WHERE slug IN）：此前逐 slug getPluginBySlug 是 N+1。
+      const uniqueSlugs = [...new Set(Object.keys(summaries))]
+      const pluginMap = new Map(
+        (await ctx.repo.getPluginsBySlugs(uniqueSlugs)).map((p) => [p.slug, p]),
+      )
+      for (const slug of uniqueSlugs) {
+        const plugin = pluginMap.get(slug)
         if (!plugin || !isPluginVisibleToCaller(ctx, request, plugin)) {
           delete summaries[slug]
         }

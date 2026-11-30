@@ -805,6 +805,14 @@ async savedPluginEmbeddings(filter?: {
     return healthRepo.recentHealthChecks(this, siteId, limit);
   }
 
+  /** 批量取若干站点最近 N 次巡检（新→旧），一次 SQL 完成，消除清单页 N+1 */
+  async recentHealthChecksBySiteIds(
+    siteIds: string[],
+    limit = 5,
+  ): Promise<Map<string, Array<{ ok: boolean; checkedAt: number; error: string | null }>>> {
+    return healthRepo.recentHealthChecksBySiteIds(this, siteIds, limit);
+  }
+
   /** 某站点持久连续失败计数（sites.consecutive_failures，事实源） */
   async getConsecutiveFailures(siteId: string): Promise<number> {
     return healthRepo.getSiteConsecutiveFailures(this, siteId);

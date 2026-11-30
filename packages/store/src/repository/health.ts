@@ -108,6 +108,48 @@ export async function recentHealthChecks(
 }
 
 /**
+ * 批量取若干站点最近 N 次巡检结果（新→旧），一次 SQL 完成。
+ *
+ * link-health 清单页此前对每个候选站各发一条 recentHealthChecks（N+1）：
+ * 坏站一多就是几百条往返。窗口函数按 site_id 分区取前 N 条，与逐站查询
+ * 同一条排序口径（checked_at DESC，id DESC 作并列决胜）；siteIds 按
+ * SQL_IN_CHUNK（500）分片，避免绑参超限。sqlite 与 pg 均支持窗口函数。
+ */
+export async function recentHealthChecksBySiteIds(
+  repo: Repository,
+  siteIds: string[],
+  limit = 5,
+): Promise<Map<string, Array<{ ok: boolean; checkedAt: number; error: string | null }>>> {
+  const out = new Map<string, Array<{ ok: boolean; checkedAt: number; error: string | null }>>();
+  const unique = Array.from(new Set(siteIds.filter(Boolean)));
+  if (unique.length === 0) return out;
+  const per = Math.min(Math.max(Math.floor(limit) || 1, 1), 100);
+  for (let i = 0; i < unique.length; i += 500) {
+    const chunk = unique.slice(i, i + 500);
+    const placeholders = chunk.map(() => "?").join(", ");
+    const rows = await repo.raw(
+      `SELECT site_id, ok, checked_at, error FROM (
+         SELECT site_id, ok, checked_at, error, id,
+                ROW_NUMBER() OVER (PARTITION BY site_id ORDER BY checked_at DESC, id DESC) AS rn
+           FROM health_checks WHERE site_id IN (${placeholders})
+       ) WHERE rn <= ? ORDER BY site_id ASC, checked_at DESC, id DESC`,
+      [...chunk, per],
+    );
+    for (const r of rows) {
+      const id = String(r.site_id);
+      const list = out.get(id) ?? [];
+      list.push({
+        ok: r.ok === null || r.ok === undefined ? false : Boolean(r.ok),
+        checkedAt: Number(r.checked_at ?? 0),
+        error: r.error === null || r.error === undefined ? null : String(r.error),
+      });
+      out.set(id, list);
+    }
+  }
+  return out;
+}
+
+/**
  * 删除 before 之前的巡检历史，返回删除条数。
  *
  * 这张表每个站点每天一行，长期只增不删；它不承载用户内容，

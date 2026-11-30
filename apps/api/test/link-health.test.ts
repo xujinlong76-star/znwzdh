@@ -223,6 +223,59 @@ describe("推荐位口径：broken 不进榜单与精选", () => {
   });
 });
 
+describe("超 1,000 站口径：全量计数与批量可见性", () => {
+  it("totalSites 计入全部 live 站且 totalSites >= brokenCount；批量可见性对重复 id 只算一次", async () => {
+    // 1005 站：listSites 上限 1000 会把尾部 5 站丢出总览，totalSites 与
+    // brokenCount 自相矛盾；全量口径下 totalSites 必须 ≥ 1005。
+    const bulkIds: string[] = [];
+    for (let i = 0; i < 1005; i++) {
+      const site = await ctx.repo.createSite({
+        url: `https://bulk-${i}.example.com`,
+        title: `批量站 ${i}`,
+        description: "批量口径站",
+        categoryId: "cat-life",
+        tags: [],
+      });
+      bulkIds.push(site.id);
+    }
+    // 其中 3 站标 broken（连败 3 次达阈值）
+    for (const id of bulkIds.slice(0, 3)) {
+      await failPatrol(id, 503, "HTTP 503", false);
+      await failPatrol(id, 503, "HTTP 503", false);
+      await failPatrol(id, 503, "HTTP 503", true);
+    }
+
+    const res = await app.inject({ method: "GET", url: "/api/admin/link-health" });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.summary.totalSites).toBeGreaterThanOrEqual(1005);
+    expect(body.summary.totalSites).toBeGreaterThanOrEqual(body.summary.brokenCount);
+    expect(body.summary.brokenCount).toBeGreaterThanOrEqual(3);
+    const listed = new Set(body.items.map((i: { siteId: string }) => i.siteId));
+    for (const id of bulkIds.slice(0, 3)) expect(listed.has(id)).toBe(true);
+
+    // 批量可见性：重复 id 只算一次（一次 getSitesByIds + 去重循环）
+    const hide = await app.inject({
+      method: "POST",
+      url: "/api/admin/link-health/visibility",
+      payload: { siteIds: [bulkIds[0], bulkIds[0], bulkIds[1]], visible: false },
+    });
+    expect(hide.statusCode).toBe(200);
+    expect(hide.json().updated).toBe(2);
+    expect(hide.json().results).toHaveLength(2);
+    expect((await ctx.repo.getSite(bulkIds[0]!))?.enabled).toBe(false);
+    expect((await ctx.repo.getSite(bulkIds[1]!))?.enabled).toBe(false);
+
+    const show = await app.inject({
+      method: "POST",
+      url: "/api/admin/link-health/visibility",
+      payload: { siteIds: [bulkIds[0], bulkIds[1]], visible: true },
+    });
+    expect(show.json().updated).toBe(2);
+    expect((await ctx.repo.getSite(bulkIds[0]!))?.enabled).toBe(true);
+  }, 120_000);
+});
+
 describe("鉴权模式 scope 门禁", () => {
   it("匿名 401、read token 403、admin token 200", async () => {
     const anon = await authApp.inject({ method: "GET", url: "/api/admin/link-health" });

@@ -437,6 +437,103 @@ describe("buildDramaRankingsView", () => {
     expect(view.lists.every((l) => l.status === "empty" && l.entries.length === 0)).toBe(true);
     expect(view.fetchedAt).toBeNull();
   });
+
+  it("视图透传 droppedTitles（契约要求，前端据此写截断行提示）", () => {
+    const view = buildDramaRankingsView(snapshotWith({ rebo: 25, reso: 34, shoucang: 99 }));
+    expect(view.lists.find((l) => l.kind === "rebo")?.droppedTitles).toBe(0);
+  });
+});
+
+/**
+ * 口径拆分（2026-11-30 短剧重构 P0-5，数值取自 2026-11-30 live 快照实测）。
+ * rebo 原始顺序：王妈 4946万热度 #1、好雨 8485万最高热度 #11、3 条热搜值
+ * （88.5 / 102 / 88.4 万）混排在 #6 / #12 / #20。
+ */
+describe("buildDramaRankingsView 口径拆分", () => {
+  function liveSnapshot(): DramaRankingsSnapshot {
+    const lists = {} as DramaRankingsSnapshot["lists"];
+    const mk = (
+      kind: "rebo" | "reso" | "shoucang",
+      rows: Array<{ title: string; metric: number; metricLabel: string }>,
+    ): void => {
+      lists[kind] = {
+        kind,
+        label: kind,
+        sourceUrl: `https://example.invalid/${kind}`,
+        sourceName: kind,
+        fetchedAt: 1000,
+        sourceDateModified: null,
+        entries: rows.map((r, i) =>
+          entry({ title: r.title, rank: i + 1, metric: r.metric, metricLabel: r.metricLabel }),
+        ),
+        droppedTitles: 0,
+        lastError: null,
+        lastOkAt: 1000,
+      };
+    };
+    mk("rebo", [
+      { title: "王妈在顾家当保姆后全家只会搞笑了", metric: 4946, metricLabel: "热度" },
+      { title: "认下混混老爹，我一路青云", metric: 4941, metricLabel: "热度" },
+      { title: "我成全嫡孙抗旨退婚，他却慌了", metric: 88.5, metricLabel: "热搜" },
+      { title: "好雨知时节", metric: 8485, metricLabel: "最高热度" },
+      { title: "都市无敌霸主", metric: 102, metricLabel: "热搜" },
+      { title: "妈咪受辱，大小姐回国掀翻全场", metric: 88.4, metricLabel: "热搜" },
+    ]);
+    mk("reso", [
+      { title: "候鸟南渡", metric: 178, metricLabel: "热搜" },
+      { title: "曼陀罗", metric: 10638, metricLabel: "最高热度" },
+    ]);
+    mk("shoucang", [
+      { title: "好一个乖乖女", metric: 13866, metricLabel: "最高热度" },
+      { title: "闪婚后，傅先生马甲藏不住了", metric: 1107, metricLabel: "收藏" },
+      { title: "家里家外", metric: 14969, metricLabel: "最高热度" },
+    ]);
+    return { version: 1, source: "soduanju-rankings", fetchedAt: 1000, lists };
+  }
+
+  it("统一口径后好雨 #1、王妈 #2；热搜值移出热播榜", () => {
+    const view = buildDramaRankingsView(liveSnapshot());
+    const rebo = view.lists.find((l) => l.kind === "rebo");
+    expect(rebo?.entries.map((e) => e.title)).toEqual([
+      "好雨知时节",
+      "王妈在顾家当保姆后全家只会搞笑了",
+      "认下混混老爹，我一路青云",
+    ]);
+    expect(rebo?.entries[0]).toMatchObject({ rank: 1, metric: 8485, metricLabel: "最高热度" });
+    expect(rebo?.entries[1]).toMatchObject({ rank: 2, metric: 4946, metricLabel: "热度" });
+    expect(rebo?.entries.some((e) => e.metricLabel === "热搜")).toBe(false);
+  });
+
+  it("热搜值拆入热搜榜视图并按数值重排；峰值行保留原文口径", () => {
+    const view = buildDramaRankingsView(liveSnapshot());
+    const reso = view.lists.find((l) => l.kind === "reso");
+    expect(reso?.entries.map((e) => e.title)).toEqual([
+      "曼陀罗",
+      "候鸟南渡",
+      "都市无敌霸主",
+      "我成全嫡孙抗旨退婚，他却慌了",
+      "妈咪受辱，大小姐回国掀翻全场",
+    ]);
+    expect(reso?.entries.map((e) => e.rank)).toEqual([1, 2, 3, 4, 5]);
+    expect(reso?.entries[0]).toMatchObject({ metric: 10638, metricLabel: "最高热度" });
+    expect(reso?.entries[2]).toMatchObject({ metric: 102, metricLabel: "热搜" });
+  });
+
+  it("收藏榜按数值重排；metric 为 null 的沉底", () => {
+    const snap = liveSnapshot();
+    snap.lists.shoucang.entries.push(
+      entry({ title: "无数字剧", rank: 99, metric: null, metricLabel: null }),
+    );
+    const view = buildDramaRankingsView(snap);
+    const shoucang = view.lists.find((l) => l.kind === "shoucang");
+    expect(shoucang?.entries.map((e) => e.title)).toEqual([
+      "家里家外",
+      "好一个乖乖女",
+      "闪婚后，傅先生马甲藏不住了",
+      "无数字剧",
+    ]);
+    expect(shoucang?.entries[3]?.rank).toBe(4);
+  });
 });
 
 import { afterAll, beforeAll } from "vitest";

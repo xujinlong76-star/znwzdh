@@ -14,6 +14,7 @@ import {
   isPreviewDraftActive,
   startPreviewDraft,
 } from '@/lib/modular/preview-draft'
+import { applyPreviewToggles } from '@/lib/modular/preview-toggles'
 import type { PresetInstallInput } from '@/lib/modular/layout-import-plan'
 import type { WorkspaceState } from '@/lib/modular/use-modular-layout'
 
@@ -177,6 +178,46 @@ describe('computePreviewDraft', () => {
     )
     expect(draft.boards.map((b) => b.name)).toEqual(['同名', '同名（2）'])
     expect(renamedBoards).toBe(1)
+  })
+
+  it('replace：新板 id 与 base 板 id 相同也不丢板（对 base 去重后重命名）', () => {
+    const FIXED_TS = 1780000000000
+    vi.spyOn(Date, 'now').mockReturnValue(FIXED_TS)
+    const collidingId = `board-preset-${FIXED_TS}-0`
+    const base: WorkspaceState = {
+      version: 2,
+      activeBoardId: collidingId,
+      boards: [{ id: collidingId, name: '旧工作台', widgets: [widget('w-old', 'clock')] }],
+    }
+    const { draft, report, renamedBoards } = computePreviewDraft(
+      { boards: [{ name: '预设看板 1', widgets: [{ type: 'clock' }] }] },
+      base,
+      'replace',
+      isKnownType,
+    )
+    expect(report.ok).toBe(true)
+    expect(report.importedBoards).toBe(1)
+    // plan 生成的首块新板 id 本是 board-preset-<ts>-0，与 base 撞上；
+    // 去重后 draft 里仍有这块板（改了 id），不是被静默丢掉
+    expect(draft.boards).toHaveLength(1)
+    expect(draft.boards[0]!.id).toBe(`${collidingId}-dup-2`)
+    expect(draft.boards[0]!.widgets).toHaveLength(1)
+    expect(draft.activeBoardId).toBe(draft.boards[0]!.id)
+    expect(renamedBoards).toBe(1)
+    // 下游计入正确：applyPreviewToggles 以 id 判新板，重命名后这块板
+    // 不再被当成 base 板跳过，importedBoards 仍为 1
+    const toggled = applyPreviewToggles({
+      draft,
+      report,
+      base,
+      mode: 'replace',
+      disabledWidgetIds: new Set(),
+    })
+    expect(toggled.report.ok).toBe(true)
+    expect(toggled.report.importedBoards).toBe(1)
+    expect(toggled.report.importedWidgets).toBe(1)
+    expect(toggled.draft.boards).toHaveLength(1)
+    expect(toggled.draft.boards[0]!.id).toBe(`${collidingId}-dup-2`)
   })
 })
 

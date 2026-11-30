@@ -72,7 +72,9 @@ function renameBoardName(name: string, takenNames: Set<string>): { name: string;
  *   （`planPresetInstall` 生成的 `board-preset-<ts>-<idx>` 在同毫秒内
  *   两次安装会撞上，见测试），绝不丢板、绝不覆盖旧板。
  * - replace：draft 只有新看板；base 原样留在 `PreviewSession.base` 里，
- *   提交前取消即丢弃 draft，live state 无需恢复。
+ *   提交前取消即丢弃 draft，live state 无需恢复。新板 id 与 base 撞上
+ *   时同样重命名去重——`applyPreviewToggles` 以 id 是否在 base 中判定
+ *   新板，撞上的新板会被当成 base 板直接跳过、静默丢板。
  * - `report.ok` 为假：draft 是 base 的深拷贝，activeBoardId 也不动。
  * - 两种模式下 `ok` 为真时 draft 的 activeBoardId 都是第一块新看板，
  *   与 `installWidgetPreset` / `installWidgetPresetDirect` 提交后的
@@ -91,12 +93,15 @@ export function computePreviewDraft(
     return { draft: cloneWorkspaceState(safeBase), report, droppedWidgets: report.droppedWidgets, renamedBoards: 0 }
   }
 
-  // replace 模式下 base 被整批丢弃，冲突集合只含新板之间互撞；
-  // append 模式下先占住 base 的 id/名/widget id，再逐个去重。
+  // 板 id 两个模式都先占住 base：replace 下 base 虽被整批丢弃，
+  // `applyPreviewToggles` 仍以 id 是否在 base 中判定新板——新板 id
+  // 撞上 base id 会被当成 base 板直接跳过、静默丢板（与文件头
+  // 「绝不丢板」冲突）。名与 widget id 只在 append 下占 base：
+  // replace 下 base 已丢弃，名字不再冲突、widget id 只须新板之间去重。
   const takenIds = new Set(safeBase.boards.map((b) => b.id))
   const takenNames = new Set(safeBase.boards.map((b) => b.name))
   const takenWidgetIds = new Set(safeBase.boards.flatMap((b) => b.widgets.map((w) => w.id)))
-  const seenIds = mode === 'replace' ? new Set<string>() : takenIds
+  const seenIds = new Set(takenIds)
   const seenNames = mode === 'replace' ? new Set<string>() : takenNames
   const seenWidgetIds = mode === 'replace' ? new Set<string>() : takenWidgetIds
   let renamedBoards = 0

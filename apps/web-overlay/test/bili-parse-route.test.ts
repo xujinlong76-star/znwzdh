@@ -14,6 +14,15 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+/**
+ * W4-04：POST 只认管理员。`@/lib/auth` 整模块定桩，默认放行（`ok: true`），
+ * 需要测拒绝分支的用例在 `loadRoute` 里改 `adminOk` / `adminStatus`。
+ */
+const { mockVerifyAdmin } = vi.hoisted(() => ({
+  mockVerifyAdmin: vi.fn(async () => ({ ok: true as const, githubToken: '' })),
+}))
+vi.mock('@/lib/auth', () => ({ verifyAdminSession: mockVerifyAdmin }))
+
 const HERE = dirname(fileURLToPath(import.meta.url))
 /** overlay 与 apps/web 两份布局下都指向包根 */
 const ROOT = resolve(HERE, '..')
@@ -52,9 +61,18 @@ function okResult(input: ParseInput): StubResult {
 }
 
 /** 阈值在模块加载时读取，所以每个用例都要重新定桩再重新 import */
-async function loadRoute(env: Record<string, string> = {}) {
+async function loadRoute(
+  env: Record<string, string> = {},
+  admin: { ok: boolean; status?: number } = { ok: true },
+) {
   for (const key of ENV_KEYS) delete process.env[key]
   Object.assign(process.env, env)
+  mockVerifyAdmin.mockReset()
+  mockVerifyAdmin.mockResolvedValue(
+    admin.ok
+      ? { ok: true as const, githubToken: '' }
+      : { ok: false as const, error: admin.status === 403 ? 'Forbidden' : 'Unauthorized', status: admin.status ?? 401 },
+  )
 
   const resolveMock = vi.fn(async (input: ParseInput) => okResult(input))
   vi.doMock(PARSER, () => ({ resolveBilibiliHdStream: resolveMock }))
@@ -120,10 +138,17 @@ describe('GET：access_key 不再从 query 收', () => {
 describe('POST：凭据走请求体', () => {
   it('body 里的 accessKey 原样交给解析器，响应一律 no-store', async () => {
     const { POST, resolveMock } = await loadRoute()
+    // 注意：路由在 finally 里把 input 上的 accessKey 置空（用完即弃），所以
+    // 这里要在解析器被调用的那一刻取值，而不是事后读 mock 的入参引用。
+    let seenKey: unknown
+    resolveMock.mockImplementationOnce(async (input: ParseInput) => {
+      seenKey = input.accessKey
+      return okResult(input)
+    })
     const res = await POST(post({ bvid: 'BV1MmUSB5Efw', access_key: 'visitor_secret' }))
     expect(res.status).toBe(200)
     expect(res.headers.get('Cache-Control')).toBe('no-store')
-    expect((resolveMock.mock.calls[0]?.[0] as ParseInput).accessKey).toBe('visitor_secret')
+    expect(seenKey).toBe('visitor_secret')
   })
 
   it('不带 key 的解析可以进私有缓存', async () => {
@@ -139,6 +164,71 @@ describe('POST：凭据走请求体', () => {
     const missing = await POST(post({}))
     expect(missing.status).toBe(400)
     expect(((await missing.json()) as { code?: string }).code).toBe('missing_target')
+  })
+})
+
+describe('POST：仅管理员（W4-04）', () => {
+  const SECRET = 'visitor_secret_key_9f27'
+
+  it('匿名 POST 直接 401，一次上游都不碰', async () => {
+    const { POST, resolveMock } = await loadRoute({}, { ok: false, status: 401 })
+    const res = await POST(post({ bvid: 'BV1MmUSB5Efw', access_key: SECRET }))
+    expect(res.status).toBe(401)
+    expect(((await res.json()) as { code?: string }).code).toBe('unauthorized')
+    expect(resolveMock, '拒绝发生在进解析链之前，凭据连解析器都不该进').not.toHaveBeenCalled()
+  })
+
+  it('登录但非管理员 POST 给 403', async () => {
+    const { POST, resolveMock } = await loadRoute({}, { ok: false, status: 403 })
+    const res = await POST(post({ bvid: 'BV1MmUSB5Efw' }))
+    expect(res.status).toBe(403)
+    expect(((await res.json()) as { code?: string }).code).toBe('forbidden')
+    expect(resolveMock).not.toHaveBeenCalled()
+  })
+
+  it('匿名 POST 不消耗预算：被拒后同一 IP 的 GET 照常 200', async () => {
+    const { GET, POST } = await loadRoute({ NAVHUB_BILI_PARSE_MAX_PER_MIN: '1' }, { ok: false })
+    expect((await POST(post({ bvid: 'BV1' }))).status).toBe(401)
+    // 鉴权在预算之前——上面那次 401 没吃额度，这里还能拿到唯一的名额
+    expect((await GET(get('/api/videos/bili-parse?bvid=BV1'))).status).toBe(200)
+  })
+
+  it('带 access_key 的成功请求不落日志：三路 console 都见不到凭据原文', async () => {
+    const seen: string[] = []
+    const spies = (['log', 'error', 'warn'] as const).map((level) =>
+      vi.spyOn(console, level).mockImplementation((...args: unknown[]) => {
+        seen.push(args.map(String).join(' '))
+      }),
+    )
+    try {
+      const { POST } = await loadRoute()
+      const res = await POST(post({ bvid: 'BV1MmUSB5Efw', access_key: SECRET }))
+      expect(res.status).toBe(200)
+      expect(seen.join('\n'), '凭据原文不得出现在任何 console 输出里').not.toContain(SECRET)
+    } finally {
+      spies.forEach((s) => s.mockRestore())
+    }
+  })
+
+  it('上游报错里夹带凭据原文时，响应先脱敏再回客户端', async () => {
+    const { POST, resolveMock } = await loadRoute()
+    resolveMock.mockRejectedValueOnce(
+      new Error(`上游失败：https://api.example.com/play?access_key=${SECRET}&bvid=BV1`),
+    )
+    const seen: string[] = []
+    const spy = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+      seen.push(args.map(String).join(' '))
+    })
+    try {
+      const res = await POST(post({ bvid: 'BV1MmUSB5Efw', access_key: SECRET }))
+      expect(res.status).toBe(400)
+      const body = (await res.json()) as { error?: string }
+      expect(body.error ?? '').not.toContain(SECRET)
+      expect(body.error).toContain('[已脱敏]')
+      expect(seen.join('\n')).not.toContain(SECRET)
+    } finally {
+      spy.mockRestore()
+    }
   })
 })
 
@@ -194,7 +284,7 @@ describe('出站预算：按调用方限流 + 进程并发', () => {
   })
 })
 
-describe('契约：播放器发出去的形状，路由必须原样收得住', () => {
+describe('契约：播放器发出去的形状，路由必须原样收得住（W4-04 新约）', () => {
   const PLAYER = 'src/components/video-bilibili-hd-player.tsx'
   const ROUTE_SRC = 'src/app/api/videos/bili-parse/route.ts'
 
@@ -221,7 +311,27 @@ describe('契约：播放器发出去的形状，路由必须原样收得住', (
     return keys.filter((key) => !routeSrc.includes(`body.${key}`))
   }
 
-  it('播放器发的每个字段都被路由读取——多塞或改名的字段不会静默丢掉', () => {
+  it('无凭据时走 GET：query 里只有解析参数，绝无 access_key', () => {
+    const src = read(PLAYER)
+    // GET 分支用 URLSearchParams 组装，且只放解析参数
+    for (const key of ['bvid', 'aid', 'cid', 'p', 'engine', 'forceRefresh']) {
+      expect(src).toContain(`params.set('${key}'`)
+    }
+    expect(src).not.toMatch(/params\.set\(['"]access_?[Kk]ey['"]/)
+    expect(src).toContain('fetch(`/api/videos/bili-parse?${params.toString()}`')
+  })
+
+  it('有凭据时才走 POST：key 只进 body，URL 是裸路径', () => {
+    const src = read(PLAYER)
+    expect(src).toContain('payload.accessKey = accessKey.trim()')
+    expect(src).toContain("method: 'POST'")
+    // POST 那条 fetch 的 URL 必须是裸路径，不能带 query
+    const postFetches = [...src.matchAll(/fetch\(`\/api\/videos\/bili-parse`[^`]*\)/g)].map((m) => m[0])
+    expect(postFetches.length, 'POST 分支应恰好有一条裸路径 fetch').toBe(1)
+    expect(src).not.toMatch(/fetch\(`\/api\/videos\/bili-parse\?[^`]*access_?[Kk]ey/)
+  })
+
+  it('POST 分支发的每个字段都被路由读取——多塞或改名的字段不会静默丢掉', () => {
     const keys = sentBodyKeys(read(PLAYER))
     expect(keys, '至少该发出这些解析参数').toEqual(
       expect.arrayContaining(['accessKey', 'aid', 'bvid', 'cid', 'engine', 'forceRefresh', 'p']),
@@ -229,18 +339,6 @@ describe('契约：播放器发出去的形状，路由必须原样收得住', (
     expect(unreadKeys(read(ROUTE_SRC), keys)).toEqual([])
     // 扫描机没瞎：路由没读的字段必须被点名
     expect(unreadKeys(read(ROUTE_SRC), [...keys, 'sneaky'])).toEqual(['sneaky'])
-  })
-
-  it('解析请求的 URL 不带 query——凭据只可能出现在 body 里', () => {
-    const src = read(PLAYER)
-    const urls = [...src.matchAll(/fetch\(\s*[`'"](\/api\/videos\/bili-parse[^`'"]*)[`'"]/g)].map((m) => m[1])
-    expect(urls, '播放器应当只发一条 bili-parse 请求').toHaveLength(1)
-    expect(urls[0]).toBe('/api/videos/bili-parse')
-    // 扫描机没瞎：把 key 塞回 query 的写法会被同一条规则抓到
-    const leaked = 'fetch(`/api/videos/bili-parse?bvid=BV1&access_key=secret`)'
-    const hit = /fetch\(\s*[`'"](\/api\/videos\/bili-parse[^`'"]*)[`'"]/.exec(leaked)
-    expect(hit?.[1] ?? '').toContain('access_key')
-    expect(src).toContain("method: 'POST'")
   })
 
   it('被预算拦下时如实区分「你太快」与「大家都挤」，而不是静默切成内嵌', async () => {

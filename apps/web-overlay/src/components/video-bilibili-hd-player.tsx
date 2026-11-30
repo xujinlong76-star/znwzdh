@@ -178,26 +178,48 @@ export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, Vid
 
     // 凭据走请求体，不进 URL：query 会留在浏览器历史与反代/服务端访问日志里，
     // 而 access_key 等同于用户的 B 站登录态。
-    const payload: Record<string, unknown> = { p: Math.max(1, p) }
-    if (bvid) payload.bvid = bvid
-    if (aid) payload.aid = aid
-    if (cid) payload.cid = cid
-    if (accessKey.trim()) {
+    //
+    // W4-04：POST 已收紧为管理员接口——无凭据的匿名播放改走 GET（同路由的
+    // 匿名读口，参数与 POST 对齐）；只有用户真的填了 accessKey 时才走 POST，
+    // 匿名访客填 key 会收到 401 并按老路切官方内嵌（见下方 catch）。
+    const hasKey = accessKey.trim().length > 0
+    const parseRequest: Promise<Response> = (() => {
+      if (!hasKey) {
+        const params = new URLSearchParams()
+        if (bvid) params.set('bvid', bvid)
+        if (aid) params.set('aid', aid)
+        if (cid) params.set('cid', cid)
+        params.set('p', String(Math.max(1, p)))
+        if (selectedEngine && selectedEngine !== 'auto') {
+          params.set('engine', selectedEngine)
+        }
+        if (refreshTick > 0) {
+          params.set('forceRefresh', 'true')
+        }
+        return fetch(`/api/videos/bili-parse?${params.toString()}`, {
+          signal: controller.signal,
+        })
+      }
+      const payload: Record<string, unknown> = { p: Math.max(1, p) }
+      if (bvid) payload.bvid = bvid
+      if (aid) payload.aid = aid
+      if (cid) payload.cid = cid
       payload.accessKey = accessKey.trim()
-    }
-    if (selectedEngine && selectedEngine !== 'auto') {
-      payload.engine = selectedEngine
-    }
-    if (refreshTick > 0) {
-      payload.forceRefresh = true
-    }
+      if (selectedEngine && selectedEngine !== 'auto') {
+        payload.engine = selectedEngine
+      }
+      if (refreshTick > 0) {
+        payload.forceRefresh = true
+      }
+      return fetch(`/api/videos/bili-parse`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      })
+    })()
 
-    fetch(`/api/videos/bili-parse`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
-    })
+    parseRequest
       .then(async res => {
         if (!res.ok) {
           if (res.status === 429 || res.status === 503) {

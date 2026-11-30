@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
 import { commitFile, getFileContent } from '@/lib/github'
+import {
+  formatZodIssues,
+  navigationItemPatchSchema,
+} from '@/lib/navigation-write.schema'
 import type { NavigationData, NavigationItem } from '@/types/navigation'
 
 export const runtime = 'nodejs'
@@ -35,7 +39,21 @@ export async function PUT(
       return new Response(authCheck.error, { status: authCheck.status })
     }
 
-    const updatedItem: NavigationItem = await request.json()
+    // W4-06：补丁体先过 zod 白名单再合并。旧实现直接
+    // `{...existingItem, ...updatedItem}`，body 里多余的键（拼错的字段、
+    // `harvestPolicy`、`totalCount` 等）会静默透传入库；id 由路由参数定死，
+    // 合并时强制覆盖，body 里的 id 改不了目标类目。
+    const rawBody: unknown = await request.json().catch(() => undefined)
+    const parsed = navigationItemPatchSchema.safeParse(rawBody)
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: '请求体校验失败', details: formatZodIssues(parsed.error) },
+        { status: 400 }
+      )
+    }
+    // 桥接：zod 输出与 `NavigationItem` 的唯一类型差是 `enabled` 在写侧可选
+    // （现存 392 条与管理端表单并非处处显式写它），运行时形状已由 schema 钉死。
+    const updatedItem = parsed.data as unknown as Partial<NavigationItem>
     const data = await getFileContent('src/navsphere/content/navigation.json') as NavigationData
 
     // 确保更新的导航项包含所有必需的字段

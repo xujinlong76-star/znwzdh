@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
 import { commitFile, getFileContent } from '@/lib/github'
+import {
+  formatZodIssues,
+  navigationCategoryIdSchema,
+} from '@/lib/navigation-write.schema'
 import type { NavigationData } from '@/types/navigation'
 
 export const runtime = 'nodejs'
@@ -16,10 +20,16 @@ export async function DELETE(
       return new Response(authCheck.error, { status: authCheck.status })
     }
 
-    const { categoryId } = await request.json()
-    if (!categoryId) {
-      return NextResponse.json({ error: 'Category ID is required' }, { status: 400 })
+    // W4-06：`categoryId` 先过 zod（缺失/空串/非字符串直接 400），再进存在性检查。
+    const rawBody: unknown = await request.json().catch(() => undefined)
+    const parsed = navigationCategoryIdSchema.safeParse(rawBody)
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: '请求体校验失败', details: formatZodIssues(parsed.error) },
+        { status: 400 }
+      )
     }
+    const { categoryId } = parsed.data
 
     const data = await getFileContent('src/navsphere/content/navigation.json') as NavigationData
 

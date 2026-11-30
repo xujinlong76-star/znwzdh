@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
 import { commitFile, getFileContent } from '@/lib/github'
+import {
+  formatZodIssues,
+  navigationItemPatchSchema,
+} from '@/lib/navigation-write.schema'
 import type { NavigationData, NavigationItem } from '@/types/navigation'
 
 export const runtime = 'nodejs'
@@ -16,7 +20,18 @@ export async function PUT(
       return new Response(authCheck.error, { status: authCheck.status })
     }
 
-    const updatedItem: NavigationItem = await request.json()
+    // W4-06：与 `navigation/[id]` PUT 同款白名单——旧实现同样是
+    // `{...existingItem, ...updatedItem}` 裸合并，多余字段直写入库。
+    const rawBody: unknown = await request.json().catch(() => undefined)
+    const parsed = navigationItemPatchSchema.safeParse(rawBody)
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: '请求体校验失败', details: formatZodIssues(parsed.error) },
+        { status: 400 }
+      )
+    }
+    // 桥接：zod 输出与 `NavigationItem` 的类型差只在子项 `enabled` 写侧可选。
+    const updatedItem = parsed.data as unknown as NavigationItem
     const data = await getFileContent('src/navsphere/content/navigation.json') as NavigationData
 
     // 确保更新的导航项包含所有必需的字段

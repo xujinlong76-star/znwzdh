@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
 import { commitFile, getFileContent } from '@/lib/github'
+import {
+  formatZodIssues,
+  navigationDataSchema,
+} from '@/lib/navigation-write.schema'
 import type { NavigationData, NavigationItem } from '@/types/navigation'
 
 export const runtime = 'nodejs'
@@ -10,6 +14,34 @@ const NAVIGATION_FILE_PATH = 'src/navsphere/content/navigation.json'
 
 /** 出错时一行日志最多列几个 id —— 再多不属于日志，属于附件 */
 const MAX_REPORTED_IDS = 20
+
+/**
+ * zod 拒收时的错误日志：沿用 `validateAndSaveNavigationData` 的旧口径——只报
+ * 「N 个类目结构不合法（前 20 个可疑项 id …）」，标题/描述/URL 等内容一律不进
+ * 日志（`navigation-save-log.test.ts` 钉住这条线）。响应状态是 400 而不是旧
+ * 的 500：结构不合法是调用方错误，不是服务端错误。
+ */
+function logInvalidNavigationItems(
+  rawBody: unknown,
+  issues: Array<{ path: Array<string | number> }>,
+): void {
+  const items = (rawBody as { navigationItems?: Array<{ id?: unknown }> } | null)
+    ?.navigationItems
+  const badIdx = new Set<number>()
+  for (const issue of issues) {
+    if (issue.path[0] === 'navigationItems' && typeof issue.path[1] === 'number') {
+      badIdx.add(issue.path[1])
+    }
+  }
+  const reported = [...badIdx].slice(0, MAX_REPORTED_IDS).map((i) => {
+    const id = Array.isArray(items) ? items[i]?.id : undefined
+    return typeof id === 'string' && id ? id : '(无 id)'
+  })
+  console.error(
+    `Invalid navigation items: ${badIdx.size} 个类目结构不合法` +
+      `（${reported.join(', ')}${badIdx.size > reported.length ? ' …' : ''}）`,
+  )
+}
 
 export async function GET() {
   try {
@@ -109,8 +141,22 @@ export async function POST(request: Request) {
       return new Response(authCheck.error, { status: authCheck.status })
     }
 
-    const data = await request.json()
-    await validateAndSaveNavigationData(data, authCheck.githubToken || undefined)
+    // W4-06：整包先过 zod 白名单再进原有的结构校验。非法 JSON / 未知顶层键 /
+    // 缺标题的子项都在这里 400，不再走到 commitFile；校验通过后仍走
+    // validateAndSaveNavigationData 的逐项检查与体量摘要日志。
+    const rawBody: unknown = await request.json().catch(() => undefined)
+    const parsed = navigationDataSchema.safeParse(rawBody)
+    if (!parsed.success) {
+      logInvalidNavigationItems(rawBody, parsed.error.issues)
+      return NextResponse.json(
+        { error: '请求体校验失败', details: formatZodIssues(parsed.error) },
+        { status: 400 }
+      )
+    }
+    const data = parsed.data
+    // 桥接：zod 输出与 `NavigationData` 的唯一类型差是子项 `enabled` 在写侧可选，
+    // 运行时形状已由 schema 钉死（见 [id] PUT 同款注释）。
+    await validateAndSaveNavigationData(data as unknown as NavigationData, authCheck.githubToken || undefined)
 
     return NextResponse.json({ success: true })
   } catch (error) {
@@ -132,8 +178,18 @@ export async function PUT(request: Request) {
       return new Response(authCheck.error, { status: authCheck.status })
     }
 
-    const data = await request.json()
-    await validateAndSaveNavigationData(data, authCheck.githubToken || undefined)
+    const rawBody: unknown = await request.json().catch(() => undefined)
+    const parsed = navigationDataSchema.safeParse(rawBody)
+    if (!parsed.success) {
+      logInvalidNavigationItems(rawBody, parsed.error.issues)
+      return NextResponse.json(
+        { error: '请求体校验失败', details: formatZodIssues(parsed.error) },
+        { status: 400 }
+      )
+    }
+    const data = parsed.data
+    // 桥接：同 POST（zod 输出与 `NavigationData` 的类型差只在子项 `enabled` 可选）。
+    await validateAndSaveNavigationData(data as unknown as NavigationData, authCheck.githubToken || undefined)
 
     return NextResponse.json({ success: true })
   } catch (error) {

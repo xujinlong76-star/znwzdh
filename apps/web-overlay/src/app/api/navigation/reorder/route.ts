@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
 import { commitFile, getFileContent } from '@/lib/github'
+import {
+  formatZodIssues,
+  navigationReorderSchema,
+} from '@/lib/navigation-write.schema'
 import type { NavigationData } from '@/types/navigation'
 
 export const runtime = 'nodejs'
@@ -12,7 +16,17 @@ export async function POST(request: Request) {
       return new Response(authCheck.error, { status: authCheck.status })
     }
 
-    const { sourceIndex, destinationIndex } = await request.json()
+    // W4-06：下标先过 zod（非整数/负数直接 400），再进越界检查。
+    // `itemId` 是管理端拖拽回调自带的冗余字段，schema 收下但忽略。
+    const rawBody: unknown = await request.json().catch(() => undefined)
+    const parsed = navigationReorderSchema.safeParse(rawBody)
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: '请求体校验失败', details: formatZodIssues(parsed.error) },
+        { status: 400 }
+      )
+    }
+    const { sourceIndex, destinationIndex } = parsed.data
 
     // 获取当前导航数据
     const data = await getFileContent('src/navsphere/content/navigation.json') as NavigationData

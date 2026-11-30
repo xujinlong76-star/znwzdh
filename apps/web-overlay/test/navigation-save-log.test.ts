@@ -147,8 +147,10 @@ describe('结构不合法：仍然拒收，但日志只给可定位的 id', () =
     // 只让 cat-1 缺 title：其余保持合法，验证「按 id 指认」而不是「打一坨」
     delete (data.navigationItems[1] as { title?: string }).title
     const res = await post(data)
-    expect(res.status).toBe(500)
-    expect(await res.json()).toMatchObject({ error: 'Failed to save navigation data' })
+    // W4-06：结构不合法是调用方错误，zod 拒收改回 400（旧实现走到 500）；
+    // 日志口径不变——仍只报计数 + 可疑项 id，不打整包。
+    expect(res.status).toBe(400)
+    expect(await res.json()).toMatchObject({ error: '请求体校验失败' })
     expect(commitFile).not.toHaveBeenCalled()
     expect(logs, '校验没过就不该记一次“保存”').toEqual([])
     const all = [...logs, ...errors].join('\n')
@@ -167,7 +169,8 @@ describe('结构不合法：仍然拒收，但日志只给可定位的 id', () =
       })),
     }
     const res = await post(data)
-    expect(res.status).toBe(500)
+    // W4-06：同上，500 → 400；计数 + 截断 + 不打内容的日志断言原样保留。
+    expect(res.status).toBe(400)
     const all = [...logs, ...errors].join('\n')
     expect(all).toContain('21 个类目结构不合法')
     expect(all).toContain('cat-19')

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { verifyAdminSession } from '@/lib/auth'
 import { resolveBilibiliHdStream, type BilibiliHdParseInput } from '@/lib/video-bilibili-hd-parser'
 import {
   envPositiveInt,
@@ -12,18 +13,24 @@ export const dynamic = 'force-dynamic'
 /**
  * 出站预算（与 /api/videos/bili-stream 同一套原语）。
  *
- * 这是一条**匿名可访问的出站通道**：一次解析最多顺序打 6 个上游
- （星之阁 / 米人 / B 站 WBI / 免登录 / PC / Android）。没有闸门时，任何人
+ * 这是一条**匿名可访问的出站通道**（GET）：一次解析最多顺序打 6 个上游
+ * （星之阁 / 米人 / B 站 WBI / 免登录 / PC / Android）。没有闸门时，任何人
  * 都能把本站当免费解析代理，而**出口 IP 被目标站拉黑的是我们**——
  * 真实用户随后看到的是「全都解析失败」。
  * 并发额度同时也在保护进程：每个在飞的解析都占着一个 Node 连接与上游配额。
+ *
+ * POST 自 W4-04 起只认管理员（与同目录 resolve/history/seo-index/harvest
+ * 一致）：请求体里能带调用方自己的 B 站 `access_key`，而那等同于登录态——
+ * 匿名通道代传他人凭据去第三方解析站，是凭据外泄与滥用两头风险。匿名播放
+ * 不走 POST，改走无凭据的 GET（播放器见 `video-bilibili-hd-player.tsx`）。
  */
 const PARSE_BUDGET = new StreamBudget({
   maxConcurrent: envPositiveInt('NAVHUB_BILI_PARSE_MAX_CONCURRENT', 8),
   maxPerWindow: envPositiveInt(
     'NAVHUB_BILI_PARSE_MAX_PER_MIN',
     // 测试进程放宽，避免同套件用例互吃额度（要测拒绝分支时显式用环境变量收紧）
-    process.env.NODE_ENV === 'test' ? 10_000 : 12
+    // W4-04 收紧：12 → 8/分钟/调用方（POST 收归管理员后，匿名滥用只剩 GET 一路）
+    process.env.NODE_ENV === 'test' ? 10_000 : 8
   ),
   windowMs: 60_000,
 })
@@ -36,7 +43,8 @@ const GLOBAL_PARSE_BUDGET = new StreamBudget({
   maxConcurrent: envPositiveInt('NAVHUB_BILI_PARSE_GLOBAL_MAX_CONCURRENT', 16),
   maxPerWindow: envPositiveInt(
     'NAVHUB_BILI_PARSE_GLOBAL_MAX_PER_MIN',
-    process.env.NODE_ENV === 'test' ? 10_000 : 240
+    // W4-04 收紧：240 → 120/分钟/进程（与按调用方额度同比例收）
+    process.env.NODE_ENV === 'test' ? 10_000 : 120
   ),
   windowMs: 60_000,
 })
@@ -150,31 +158,53 @@ export async function GET(request: NextRequest) {
 }
 
 /**
- * POST /api/videos/bili-parse
+ * POST /api/videos/bili-parse — 仅管理员（W4-04）。
  * Body: { url?: string, bvid?: string, aid?: string, cid?: string, p?: number, accessKey?: string, forceRefresh?: boolean }
  *
  * `accessKey` 走请求体。注意：**默认不会把它交给第三方解析站**
  * （`resolveOutboundAccessKey`），需要部署显式 `NAVHUB_BILI_FORWARD_USER_KEY=1`；
  * 被拦下时结果带 `accessKeyIgnored: true`，界面据此如实提示。
+ *
+ * 凭据处置（W4-04）：`accessKey` 只活在本次请求的 `input` 对象里，用完在
+ * `finally` 置空；本路由不打任何含 body 的日志；上游错误信息里万一夹带了
+ * 凭据原文（例如含 `access_key=` 的出站 URL），回客户端前先脱敏。
  */
 export async function POST(request: NextRequest) {
+  // 鉴权先于预算：匿名请求直接 401，不消耗也不占用任何解析额度。
+  const authCheck = await verifyAdminSession()
+  if (!authCheck.ok) {
+    return NextResponse.json(
+      {
+        ok: false,
+        code: authCheck.status === 401 ? 'unauthorized' : 'forbidden',
+        error: authCheck.status === 401 ? '请先登录管理员账号' : '无权执行该操作',
+      },
+      { status: authCheck.status },
+    )
+  }
+
   const denial = acquireParseBudget(request)
   if (denial) return denied(denial)
 
+  // 本次请求的凭据原文只存这里，finally 里置空；catch 里回给客户端的
+  // 错误信息先过一遍脱敏，`access_key` 原文与 URL 编码形态都不得外泄。
+  let accessKey: string | undefined
+  let input: BilibiliHdParseInput | undefined
   try {
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
-    const input: BilibiliHdParseInput = {
+    accessKey =
+      typeof body.access_key === 'string'
+        ? body.access_key
+        : typeof body.accessKey === 'string'
+          ? body.accessKey
+          : undefined
+    input = {
       url: typeof body.url === 'string' ? body.url : undefined,
       bvid: typeof body.bvid === 'string' ? body.bvid : undefined,
       aid: typeof body.aid === 'string' || typeof body.aid === 'number' ? body.aid : undefined,
       cid: typeof body.cid === 'string' || typeof body.cid === 'number' ? body.cid : undefined,
       p: parsePositiveInt(body.p, 1),
-      accessKey:
-        typeof body.access_key === 'string'
-          ? body.access_key
-          : typeof body.accessKey === 'string'
-            ? body.accessKey
-            : undefined,
+      accessKey,
       preferredEngine:
         typeof body.preferredEngine === 'string'
           ? (body.preferredEngine as any)
@@ -201,12 +231,22 @@ export async function POST(request: NextRequest) {
       },
     })
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'B 站高清视频解析失败'
+    let message = err instanceof Error ? err.message : 'B 站高清视频解析失败'
+    if (accessKey) {
+      message = message
+        .split(accessKey)
+        .join('[已脱敏]')
+        .split(encodeURIComponent(accessKey))
+        .join('[已脱敏]')
+    }
     return NextResponse.json(
       { ok: false, code: 'parse_failed', error: message },
       { status: 400 }
     )
   } finally {
+    // 用完即弃：请求级对象上的凭据引用清掉，不留在内存里等 GC 以外的人翻
+    if (input) input.accessKey = undefined
+    accessKey = undefined
     PARSE_BUDGET.release()
     GLOBAL_PARSE_BUDGET.release()
   }

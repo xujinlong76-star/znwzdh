@@ -12,6 +12,7 @@
  */
 
 import type { ParsedUniversalItem } from './favorites-export-import'
+import type { SiteHealthStateName } from './site-health'
 
 /* ------------------------------------------------------------------ *
  * 1. URL 规范化                                                        *
@@ -433,6 +434,35 @@ export interface StagingItem {
   publicLocked: boolean
   toPrivate: boolean
   toPublic: boolean
+}
+
+/* ------------------------------------------------------------------ *
+ * 5b. 体检结果（commit 2）：每条的健康状态                            *
+ *                                                                     *
+ * 形状按侦察报告 §6.2（state / httpStatus / latencyMs / checkedAt /    *
+ * reason），与 commit 1（B 线，分支 fix/import-pipeline-types-1130）   *
+ * 的 ImportBookmarkHealth 逐字同源——组装时只留一份定义，字段名不改。  *
+ * 服务端端点 POST /api/import/health-probe 回的也是这个形状，前端     *
+ * 收到后按指纹直接挂到条目上。                                        *
+ * ------------------------------------------------------------------ */
+
+/** 探针状态：复用 site-health.ts 的 SiteHealthState 命名；未检时为 'unchecked' */
+export type ImportHealthState = SiteHealthStateName | 'unchecked'
+
+/** 每条的体检结果（commit 2 由服务端探针填入；未体检时见 createUncheckedHealth） */
+export interface ImportBookmarkHealth {
+  state: ImportHealthState
+  httpStatus: number | null
+  latencyMs: number | null
+  /** 巡检完成时间（毫秒 epoch）；null = 未检 */
+  checkedAt: number | null
+  /** 未检 / 异常时面向用户的原因；已检正常时为空串 */
+  reason: string
+}
+
+/** 未体检的默认值：state 'unchecked'，其余探针字段全空 */
+export function createUncheckedHealth(reason = '未体检'): ImportBookmarkHealth {
+  return { state: 'unchecked', httpStatus: null, latencyMs: null, checkedAt: null, reason }
 }
 
 export interface StagingResult {

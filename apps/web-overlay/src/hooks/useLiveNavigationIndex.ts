@@ -27,7 +27,10 @@ function loadLiveIndex(): Promise<Map<string, LiveSiteEntry> | null> {
         const entries = flattenNavigationItems(data)
         return entries.length > 0 ? buildLiveIndex(entries) : null
       })
-      .catch(() => null)
+      .catch(() => {
+        // 导航 live 索引是尽力而为的增强：取不到时回落快照，调用方已处理 null，不应抛错打断渲染。
+        return null
+      })
   }
   return cachedIndexPromise
 }

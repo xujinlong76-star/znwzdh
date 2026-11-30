@@ -24,8 +24,11 @@
  *
  * I1 结论（研究报告 §9 缺口，2026-11-30 实查 navigation-card.tsx 全文）：
  * - compact 分支（:785-993）无标签渲染：该分支不传 tags，且 SiteCard
- *   本身没有 tags 入参（site-card.tsx 全文无 tags）；compact 只有
- *   简介单行 + 健康徽章。
+ *   本身没有 tags 入参（site-card.tsx 全文无 tags）；compact 可见 DOM
+ *   也无简介——该分支不传 description 给 SiteCard（SiteCard 仅
+ *   description 有值时才渲染 .nav-site-desc），简介只在 hover 时的
+ *   TooltipContent 内（:973-977，Radix 未打开时不渲染）；可见的只有
+ *   标题 + 健康徽章。
  * - rich 分支（:994-1272）有标签渲染：:1118 `item.tags?.slice(0, 2)`，
  *   受 effectiveCardElements.showTags 门控。
  * 因此 list×minimal/compact（compact 旧风格）的 maxTags 0 与现状一致，

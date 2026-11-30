@@ -124,7 +124,10 @@ export function LayoutThumbnail({
                 <rect x={x + 4.5} y="13" width="8.5" height="1.2" rx="0.6" className={soft} />
                 <rect x={x + 4.5} y="15.5" width="9" height="1.2" rx="0.6" className={soft} />
                 <rect x={x + 4.5} y="19.5" width="4" height="1.8" rx="0.9" className={soft} />
-                <circle cx={x + 13.5} cy={y + 20.4} r="1" className={soft} />
+                {/* 复制粘贴修复（52bdf491d 自 directory 分支带入未定义 y）：editorial
+                    卡片 rect 为 y=3 height=22（卡内 y 3–25），cy=23.4 即 3+20.4，
+                    落点卡内右下（r=1 时 22.4–24.4 不出界），与 cx={x + 13.5} 对称。 */}
+                <circle cx={x + 13.5} cy={23.4} r="1" className={soft} />
               </g>
             ))}
           </>

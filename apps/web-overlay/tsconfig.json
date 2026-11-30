@@ -63,8 +63,6 @@
     // 具名条目会让 Next.js 每次换 NEXT_DIST_DIR 时自动修改 tsconfig，
     // 导致 overlay 与 web 镜像漂移——只用通配符，一劳永逸。
     ".next*/types/**/*.ts",
-    ".next*/dev/types/**/*.ts",
-    ".next*/types/**/*.ts",
     ".next*/dev/types/**/*.ts"
   ],
   "exclude": [

@@ -326,6 +326,36 @@ describe("鉴权模式：favorites 只到 read 门槛，过不了实例级 write
   });
 });
 
+describe("个人 AI 接口：必须具备 write scope", () => {
+  it("只读与 favorites token 均不能调用个人 AI 配置和模型消耗接口", async () => {
+    const cases: InjectOpts[] = [
+      { method: "PUT", url: "/api/user/ai/config", payload: {} },
+      { method: "DELETE", url: "/api/user/ai/config" },
+      { method: "POST", url: "/api/user/ai/config/test", payload: {} },
+      { method: "POST", url: "/api/user/ai/chat", payload: {} },
+      { method: "POST", url: "/api/user/ai/canvas/generate", payload: {} },
+      { method: "POST", url: "/api/user/ai/plugin/generate", payload: {} },
+    ];
+    for (const token of [readToken, favToken]) {
+      for (const request of cases) {
+        const res = await inject({ ...request, headers: bearer(token) });
+        expect(res.statusCode, `${request.method} ${request.url}: ${res.body}`).toBe(403);
+      }
+    }
+  });
+
+  it("write token 能通过 scope 门槛，后续仍由参数校验决定结果", async () => {
+    const res = await inject({
+      method: "PUT",
+      url: "/api/user/ai/config",
+      headers: bearer(writeToken),
+      payload: {},
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.statusCode).not.toBe(403);
+  });
+});
+
 describe("存量令牌与无 owner 身份不回归", () => {
   it("验收 12：存量 write 令牌仍是全量写", async () => {
     const patched = await inject({

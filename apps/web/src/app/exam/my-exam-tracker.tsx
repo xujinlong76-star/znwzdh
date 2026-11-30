@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, Download } from 'lucide-react'
 import { useMyExams } from '@/hooks/useMyExams'
 import {
   EXAM_NODE_STATUS_LABEL,
@@ -11,6 +11,7 @@ import {
   hasActionableNodes,
   type ExamInfo,
 } from '@/lib/exam-calendar'
+import { ICS_DISCLOSURE_LINES } from '@/lib/exam-ics'
 import {
   checkedCount,
   isFollowed,
@@ -129,6 +130,29 @@ export function MyExamTracker({ exam }: { exam: ExamInfo }) {
           {storageBlocked}
         </p>
       ) : null}
+      {/*
+        .ics 导出（2026-11-30 PoC）：订阅 feed 地址即下载地址，
+        /api/exams/calendar.ics?exam=<id> 请求时实时生成，全日事项、
+        预计日期不进 feed、无 VALARM。披露三句与 feed 内 DESCRIPTION
+        共用 ICS_DISCLOSURE_LINES 同一常量，不各写一份。
+      */}
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <a
+          href={`/api/exams/calendar.ics?exam=${exam.id}`}
+          download={`${exam.id}.ics`}
+          aria-label={`导出${exam.shortName}日历（.ics，可导入或订阅到日历应用）`}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border/60 bg-background/60 px-3 py-1 text-sm font-medium text-foreground hover:border-sky-500/40"
+        >
+          <Download className="h-4 w-4" aria-hidden />
+          导出日历（.ics）
+        </a>
+        <span className="text-xs text-muted-foreground">
+          订阅地址与下载地址相同；Google 日历订阅后请手动设提醒。
+        </span>
+      </div>
+      <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+        {ICS_DISCLOSURE_LINES.join('')}
+      </p>
       <ol className="mt-3 space-y-2.5">
         {exam.nodes.map((node) => {
           const status = examNodeStatus(node, now)

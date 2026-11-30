@@ -58,7 +58,10 @@ function focusFirstFocusable(content: HTMLElement): boolean {
 }
 
 export interface AccessibleDialogContentProps
-  extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> {
+  extends Omit<
+    React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>,
+    'title'
+  > {
   /** 必填：读屏的 aria-labelledby 来源，不许出现无标题对话框。 */
   title: React.ReactNode
   /** 可选：有则接 aria-describedby；无则不渲染（不编造隐藏文案）。 */

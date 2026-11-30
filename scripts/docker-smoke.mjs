@@ -6,6 +6,7 @@
  * repeatable startup/health/migration assertions so local and CI use identical commands.
  */
 import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 
 const args = process.argv.slice(2);
 const apiImageIndex = args.indexOf("--api-image");
@@ -34,8 +35,10 @@ const migrationPath = "/data/navhub-smoke-migration.db";
  * 少任何一条，冒烟就在「容器根本起不来」这一步红，而不是在做它该做的事（验镜像能跑）。
  */
 const SMOKE_SESSION_SECRET = "ci-docker-smoke-session-secret-0123456789abcdef";
+const SMOKE_IDENTITY_SECRET = randomBytes(24).toString("hex");
 const apiEnv = [
   `NAVHUB_SESSION_SECRET=${SMOKE_SESSION_SECRET}`,
+  `NAVHUB_IDENTITY_SECRET=${SMOKE_IDENTITY_SECRET}`,
   "NAVHUB_ADMIN_TOKEN=ci-docker-smoke-admin-token-0123456789abcdef",
   "NAVHUB_PUBLIC_URL=http://localhost:8787",
   "NAVHUB_ALLOW_INSECURE_LOCALHOST=1",
@@ -130,6 +133,7 @@ try {
     // web 侧只校验 secret 存在（apps/web-overlay/src/lib/auth.config.ts:77），
     // 仍与 api 用同一份，免得两容器签名密钥不一致。
     "-e", `NAVHUB_SESSION_SECRET=${SMOKE_SESSION_SECRET}`,
+    "-e", `NAVHUB_IDENTITY_SECRET=${SMOKE_IDENTITY_SECRET}`,
     "-e", "AUTH_SECRET=ci-docker-smoke-auth-secret-0123456789abcdef",
     webImage,
   );
@@ -146,6 +150,8 @@ try {
     // migrate 只调 loadConfig()，不跑 assertSecurityConstraints；给最小集即可，
     // 不把开放模式声明与邮件 opt-in 带进这个一次性迁移容器。
     "-e", `NAVHUB_SESSION_SECRET=${SMOKE_SESSION_SECRET}`,
+    // 生产配置断言要求独立管理凭据；迁移容器也会加载生产配置，因此沿用一次性冒烟 token。
+    "-e", "NAVHUB_ADMIN_TOKEN=ci-docker-smoke-admin-token-0123456789abcdef",
     "-e", `NAVHUB_SQLITE_PATH=${migrationPath}`,
     apiImage,
     "node", "apps/api/src/migrate.ts",

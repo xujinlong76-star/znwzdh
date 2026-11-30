@@ -16,8 +16,16 @@ import { useCallback } from 'react'
  *   data-scroll-behavior="smooth">`（app/layout.tsx:159）会让
  *   scrollIntoView/scrollTo 平滑滚动，锚点回正要瞬时完成——用
  *   `behavior: 'auto'` 的 scrollBy，不用 smooth。
- * - stickyOffset 暂取 64 为常量：吸顶栈总高度（顶栏 + 分类快捷跳转栏
- *   `sticky top-14`=56px 叠加）未经实测，待 Phase C 实测 I7 后再校准。
+ * - stickyOffset 实测值 101（I7，2026-11-30 电脑 Chrome 实测，见下）。
+ *   首页吸顶栈只有顶栏一层：分类快捷跳转栏（CategoryQuickJumpBar，
+ *   `static lg:sticky top-14`）在首页以 `md:hidden` 挂载
+ *   （navigation-content.tsx:1999），≥768px 时 display:none 从不吸顶；
+ *   <768px 时它是 static、随页面滚走（实测高 61px），也不遮挡。
+ *   顶栏（HEADER.sticky top-0，min-h-14 + 1px 底边）实测：
+ *   1440×900 滚动后高 57px；390×844 换行成两行，高 101px。
+ *   单一常量取两者最大值 101——桌面端略保守（57~101px 间的可见卡不
+ *   被抓为锚点，改抓下一张），移动端恰好盖住换行后的顶栏；取 57 则
+ *   移动端会把顶栏下的卡误抓为锚点。
  */
 export interface ScrollAnchor {
   /** 锚点卡片的 data-site-id（注意：不要动 [data-site-id]，只读它）。 */
@@ -27,8 +35,9 @@ export interface ScrollAnchor {
 }
 
 export function useScrollAnchor(options?: { stickyOffset?: number }) {
-  // I7：吸顶栈总高度待 Phase C 实测，当前常量 64 只是占位。
-  const stickyOffset = options?.stickyOffset ?? 64
+  // I7 已实测（2026-11-30）：101 = max(桌面顶栏 57, 移动顶栏 101)，
+  // 桌面 QJB 不吸顶（md:hidden）、移动 QJB 是 static，均不计入。
+  const stickyOffset = options?.stickyOffset ?? 101
 
   const capture = useCallback((): ScrollAnchor | null => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return null

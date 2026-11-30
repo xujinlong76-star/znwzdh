@@ -59,6 +59,21 @@ export interface SettingsHydration {
 }
 
 /**
+ * 比较两份设置的“内容”（除 updatedAt 外）是否一致。
+ *
+ * 修补自身的回包写回也会打上新 updatedAt，所以循环修补的“是否又被改过”
+ * 不能按时间戳比（会误判成用户又切换了而空转），只能按内容比。
+ */
+function settingsContentEquals(a: UserSettingsModel, b: UserSettingsModel): boolean {
+  const strip = (s: UserSettingsModel): Record<string, unknown> => {
+    const out: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(s)) if (k !== 'updatedAt') out[k] = v
+    return out
+  }
+  return JSON.stringify(strip(a)) === JSON.stringify(strip(b))
+}
+
+/**
  * 把「云端读回来的设置」落到本机之前的唯一口径。
  *
  * 之前这段判定只在 /me/settings 的 load 里，而 /me、/me/account、/me/plugins
@@ -93,10 +108,25 @@ export async function hydrateSettingsFromCloud(
     // 挂载云端旧值还会把本机打回去。以守卫信号为准，不重读 updatedAt
     // 判断（本次上传自己的写回也会打新时间戳，会误判）。
     if (migrated.staleWriteBackSkipped) {
-      const freshAfterUpload = readUserPreferences()
-      const repaired = await saveSettingsPatchToCloud(freshAfterUpload, {
-        baseUpdatedAt: freshAfterUpload.updatedAt,
+      // 循环修补（残余窗口收尾，2026-12-01 repair-race 探针复现）：
+      // 修补 PATCH 飞行途中用户若又切换，修补体已是切换前的值；若它比切换
+      // 的 PATCH 更晚落盘，云端会被打回切换前的值（本机仍是新值，下次挂载
+      // 云端旧值还会把本机打回去）。修补返回后重读本机：内容与刚发出的修
+      // 补体不一致，就按最新本机值再修一次，直到一致或达到上限（3 次）。
+      // 上限是防御性的：正常一次修补即收敛；上限到仍以最后一次修补为准，
+      // 不抛错（切换本身已生效，云端由下次水合继续补齐）。
+      let sent = readUserPreferences()
+      let repaired = await saveSettingsPatchToCloud(sent, {
+        baseUpdatedAt: sent.updatedAt,
       })
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const fresh = readUserPreferences()
+        if (settingsContentEquals(fresh, sent)) break
+        sent = fresh
+        repaired = await saveSettingsPatchToCloud(sent, {
+          baseUpdatedAt: sent.updatedAt,
+        })
+      }
       trackSettingsHandoffEvent('success')
       return { settings: repaired.finalSettings, handoff: 'uploaded', notice: SETTINGS_HANDOFF_NOTICE, error: null }
     }

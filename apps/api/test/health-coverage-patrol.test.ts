@@ -225,3 +225,18 @@ describe("4-2 未知状态不得被瞬时抖动降级（验收标准 3 的失败
     expect(meta.projectedDaysToFullCoverage).toBe(0);
   });
 });
+
+it('JobRunner 不得二次重排仓储的推荐补探和逾期 broken 复核优先级', async () => {
+  const now = Date.now();
+  insertSite({ id: 'audit-featured', url: 'https://featured.example.com', sort: 999, lastCheckedAt: null, createdAt: now });
+  insertSite({ id: 'audit-overdue', url: 'https://overdue.example.com', sort: 999, lastCheckedAt: now - 20 * DAY, createdAt: now - 100 * DAY });
+  insertSite({ id: 'audit-broken', url: 'https://broken.example.com', sort: 999, status: 'broken', lastCheckedAt: now - 8 * DAY, createdAt: now - 100 * DAY });
+  ctx.db.sqlite!.prepare("UPDATE sites SET featured = 1 WHERE id = 'audit-featured'").run();
+  try {
+    const runner = new JobRunner(ctx, { intervalMs: 1000 });
+    const selection = await (runner as any).patrolTargets(4);
+    expect(selection.targets.slice(0, 3).map((site: { id: string }) => site.id)).toEqual(['audit-featured', 'audit-broken', 'audit-overdue']);
+  } finally {
+    ctx.db.sqlite!.prepare("DELETE FROM sites WHERE id IN ('audit-featured','audit-overdue','audit-broken')").run();
+  }
+});

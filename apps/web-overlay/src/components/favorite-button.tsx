@@ -56,7 +56,14 @@ export const FavoriteButton = memo(function FavoriteButton({
         }
         const wasFaved = faved
         void toggleFavoriteSite(site).then((nowFaved) => {
-          if (nowFaved === wasFaved) return
+          if (nowFaved === wasFaved) {
+            toast({
+              title: '这一下没能保存',
+              description: getFavoritesStorageBlocked() ?? '浏览器本地存储写入失败，请检查存储空间或隐私设置后重试。',
+              variant: 'destructive',
+            })
+            return
+          }
           toast({
             title: nowFaved
               ? `已收藏${site.title ? '：' + site.title : ''}`

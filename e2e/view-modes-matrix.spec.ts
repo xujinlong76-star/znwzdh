@@ -77,7 +77,12 @@ async function waitForHomeReady(page: Page) {
   })
   const searchInput = page.locator('[data-search-input]')
   if (!(await searchInput.isVisible())) {
-    await page.getByRole('button', { name: /搜索站点、标签或拼音/ }).click()
+    const searchTrigger = page.getByRole('button', { name: /搜索站点、标签或拼音/ })
+    // SSR 已可见不等于 React 已接管；先等懒加载入口水合，再执行真实点击。
+    await expect.poll(() => searchTrigger.evaluate(el =>
+      Object.keys(el).some(key => key.startsWith('__reactFiber$')),
+    ), { timeout: 60_000 }).toBe(true)
+    await searchTrigger.click()
   }
   await expect(searchInput).toBeVisible({ timeout: 60_000 })
   await page.waitForFunction(() => {

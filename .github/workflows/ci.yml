@@ -246,11 +246,11 @@ jobs:
       - run: pnpm --filter navsphere exec tsc --noEmit
         id: web-typecheck
       # Next 16 移除了 `next lint`（eslint-config-next@16 改为扁平配置 + ESLint CLI）。
-      # 2026-11-07 起棘轮门禁（--max-warnings 316 = 2026-11-07 实测基线）：vendor-only 文件
+      # 自研源码 unused 告警已清零；vendor-only 文件由 eslint 配置显式排除。
       # 已在 eslint.config.mjs ignores 登记排除（20 个，方括号目录需转义）；
       # react-hooks v6 族按台账显式降级；unused-vars 棘轮不许新增。
-      # 目标：unused-codemod epic 清零后降为 --max-warnings 0。
-      - run: pnpm --filter navsphere exec eslint . --max-warnings 316
+      # 本轮实测警告清零，统一 --max-warnings 0 阻断后续回增。
+      - run: pnpm --filter navsphere exec eslint . --max-warnings 0
         id: web-lint
       # 显式 any 棘轮（2026-11-09 补 CI）：eslint 的 no-explicit-any 仍按台账 off
       # （存量 289 处属独立类型工程，开规则会一次冒出 289 条存量噪音），改由本步骤用
@@ -497,6 +497,16 @@ jobs:
               "$(grep -c '技术面契约不达标' /tmp/isr-live.log || true)"
             exit "$rc"
           fi
+      - name: PR 真实 HTTP SEO 审计
+        id: seo-http
+        run: node scripts/seo-audit.mjs --base=http://localhost:3000 --limit=250 --retries=2 --json > /tmp/seo-audit-pr.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ always() }}
+        with:
+          name: seo-audit-pr
+          path: /tmp/seo-audit-pr.json
+          if-no-files-found: warn
+          retention-days: 14
       # sitemap 族下限（与上一步 --live 的 --sitemap-min-* 同值）：link-graph 的
       # --from-sitemap 只保证分母非空，sitemap 若只剩首页，分母非空且可达率仍可能
       # 100% —— 这是「空分母」之外的第二种同义反复。族下限把它变成显式红灯。

@@ -10,8 +10,6 @@ import { buildVideoEmbedUrlForSeo } from '@/lib/video-seo'
 import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-platform-registry'
 import {
   chapterStartSec,
-  type NavigationItem,
-  type NavigationCategory,
   type NavigationSubItem,
   type VideoChapter,
   type VideoMirrorSource,
@@ -153,7 +151,6 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
     const [selectedVideo, setSelectedVideo] = useState<NavigationSubItem | null>(initialVideo)
     const [playlistIndex, setPlaylistIndex] = useState<PlaylistIndexCategory[] | null>(null)
     const [playlistError, setPlaylistError] = useState(false)
-    const [isSwitchingVideo, setIsSwitchingVideo] = useState(false)
     const detailAbortRef = useRef<AbortController | null>(null)
     // ?t= 直达秒数：挂在初始 selectedVideo 的详情副作用之前一次性交接，
     // 与旧版「默认选片 effect 读 URL 写 ref」语义一致。
@@ -410,9 +407,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
 
     const selectByIndexItem = useCallback(async (entry: PlaylistIndexItem | undefined) => {
         if (!entry) return
-        setIsSwitchingVideo(true)
         const full = await loadVideoDetail(entry.id)
-        setIsSwitchingVideo(false)
         if (full) handleSelectVideo(full)
     }, [loadVideoDetail, handleSelectVideo])
 

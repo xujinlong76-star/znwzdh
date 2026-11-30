@@ -79,9 +79,18 @@ export async function recordEvent(
     : now;
   // 日桶：与 event_id 一起进部分唯一索引（见 migrate.ts 的 events_event_id_uniq）。
   // 只在这里算，保证「预筛看到的窗口」和「索引看到的事件日」是同一个数。
-  const eventDay = eventId && payload.siteId ? Math.floor(created / EVENT_DAY_MS) : null;
+  const eventDay = eventId && (payload.siteId || kind === "first_visit_navigation") ? Math.floor(created / EVENT_DAY_MS) : null;
 
-  if (eventId && payload.siteId && eventDay !== null) {
+  // 首访的成功阶段可能来自搜索（无 siteId）或直达（有 siteId），去重作用域不能按站点拆开。
+  if (kind === "first_visit_navigation" && eventId && eventDay !== null) {
+    const duplicate = await repo.raw(
+      "SELECT id FROM events WHERE kind = ? AND event_id = ? AND event_day = ? LIMIT 1",
+      [kind, eventId, eventDay],
+    ).catch(() => []);
+    if (duplicate.length) return false;
+  }
+
+  if (kind !== "first_visit_navigation" && eventId && payload.siteId && eventDay !== null) {
     // 双方言通用的老路子（见 settings.ts:117）：LIKE 预筛 + 应用层解析。
     // 预筛条件把候选集压到「同一站点、同一个日桶内的同类事件」，`events_site_idx` 能吃上；
     // eventId 已过字符集白名单，不会把 `%`/`_` 带进 LIKE 模式。

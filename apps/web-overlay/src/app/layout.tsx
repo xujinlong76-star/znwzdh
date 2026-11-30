@@ -15,6 +15,7 @@ import {
   SessionSync,
   UserPrefsSync,
   WebVitalsReporter,
+  FirstVisitTracker,
 } from '@/components/shell-background'
 import MobileNav from '@/components/mobile-nav'
 import { XiaomaomaoLoader } from '@/components/xiaomaomao-loader'
@@ -281,6 +282,7 @@ export default async function RootLayout({
         <InstallPrompt />
         {/* RUM：NEXT_PUBLIC_RUM=1 时采集 LCP/INP/CLS/TTFB，默认关闭 */}
         <WebVitalsReporter />
+        <FirstVisitTracker />
         <ThemeProvider
           attribute="class"
           defaultTheme={resolveDefaultTheme(settings)}

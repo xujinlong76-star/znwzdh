@@ -15,7 +15,7 @@ import {
   VALID_CARD_DISPLAY_MODES,
   type CanonicalCardDisplayMode,
   type CardDisplayMode,
-} from './card-display-modes'
+} from './view-mode-ids'
 
 export const NAV_VIEW_MODE_COOKIE = 'nav_view_mode'
 export const NAV_VIEW_MODE_COOKIE_MAX_AGE_S = 31536000 // 1 year

@@ -707,6 +707,9 @@ export function MeView({ initialOverview }: { initialOverview: MeOverview | null
         description="账号身份、收藏、历史、插件、个性化偏好与数据管理，从这里统一进入。"
         actions={
           <>
+            <Link href="/ask" className="inline-flex min-h-11 items-center rounded-xl border border-border/70 px-3 text-xs font-medium hover:bg-muted">
+              问问我的收藏
+            </Link>
             <ThemeQuickToggle />
           </>
         }

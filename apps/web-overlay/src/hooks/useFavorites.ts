@@ -428,8 +428,8 @@ export async function toggleFavoriteSite(
     return !existed
   }
   const next = [fresh, ...current]
-  applyLocalFavorites({ items: next, blocked: sharedBlocked })
   if (!saveLocal(next)) return existed
+  applyLocalFavorites({ items: next, blocked: sharedBlocked })
   recordGrowthEvent('favorite_add', { siteId: site.siteId })
   markDirty([site.siteId])
   const identity = getIdentity()

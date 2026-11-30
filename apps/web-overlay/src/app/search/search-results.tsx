@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowRight, ExternalLink, Search, Sparkles, MonitorPlay,
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { SiteFavicon } from '@/components/site-favicon'
+import { FavoriteButton } from '@/components/favorite-button'
 import { isSafeHttpUrl, safeHref } from '@/lib/safe-url'
 import {
   SEARCH_QUERY_MAX_LENGTH,
@@ -257,17 +258,26 @@ export function ResultRow({
             <AlgorithmHudBadge contributions={hit.contributions} />
           </div>
         </div>
-        {linkable ? (
-          <a
-            href={safeHref(site.url)}
-            target="_blank"
-            rel={externalRel}
-            className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border/70 px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            直达
-            <ExternalLink className="h-3 w-3" aria-hidden />
-          </a>
-        ) : null}
+        <div className="flex shrink-0 flex-col items-center gap-1 sm:flex-row">
+          <FavoriteButton site={{
+            siteId: site.id,
+            title: site.title,
+            href: site.url,
+            icon: site.iconKey ?? undefined,
+            description: site.description ?? undefined,
+          }} />
+          {linkable ? (
+            <a
+              href={safeHref(site.url)}
+              target="_blank"
+              rel={externalRel}
+              className="inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-md border border-border/70 px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              直达
+              <ExternalLink className="h-3 w-3" aria-hidden />
+            </a>
+          ) : null}
+        </div>
       </div>
     </li>
   )

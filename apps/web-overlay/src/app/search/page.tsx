@@ -17,6 +17,7 @@ import { readSiteSettings } from '@/lib/site-config-source'
 import { externalLinkRelAttr } from '@/lib/site-settings'
 import type { HubSite } from '@/lib/navhub-api'
 import { SearchResults } from './search-results'
+import { FirstVisitTracker } from '@/components/shell-background'
 
 type RankHit = { site: HubSite }
 
@@ -138,21 +139,24 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   const externalRel = externalLinkRelAttr((await readSiteSettings()).navigation.externalLinkRel)
 
   return (
-    <SearchResults
-      q={q}
-      page={page}
-      tag={tag}
-      category={category}
-      categoryName={categoryName}
-      facets={facets}
-      facetGroups={facetGroups?.facets ?? null}
-      result={result}
-      failed={failed}
-      unavailable={unavailable}
-      plugins={plugins}
-      recommended={recommended}
-      hotwords={hotwordsData?.hotwords ?? []}
-      externalRel={externalRel}
-    />
+    <>
+      {!failed && (result?.hits?.length ?? 0) > 0 ? <FirstVisitTracker successfulSearch /> : null}
+      <SearchResults
+        q={q}
+        page={page}
+        tag={tag}
+        category={category}
+        categoryName={categoryName}
+        facets={facets}
+        facetGroups={facetGroups?.facets ?? null}
+        result={result}
+        failed={failed}
+        unavailable={unavailable}
+        plugins={plugins}
+        recommended={recommended}
+        hotwords={hotwordsData?.hotwords ?? []}
+        externalRel={externalRel}
+      />
+    </>
   )
 }

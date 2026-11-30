@@ -32,6 +32,7 @@ import { useUnreadNotifications } from '@/hooks/useUnreadNotifications'
 import { useWatchlist } from '@/hooks/useWatchlist'
 import { unreadBadgeText } from '@/lib/notification-badge'
 import { partitionWatchlist } from '@/lib/watchlist'
+import { parseViewModeCookie } from '@/lib/modular/view-mode-cookie'
 
 const ITEMS = [
   { href: '/', label: '首页', Icon: Home },
@@ -44,9 +45,13 @@ const ITEMS = [
   { href: '/me', label: '我的', Icon: User },
 ] as const
 
-/** 高亮判定：根路径只认精确匹配；其余精确或前缀匹配（/category/xxx 也点亮分类） */
+/** 首页内部模式重写与浏览器 / 同义；其他入口精确或前缀匹配。 */
 function isActive(href: string, pathname: string): boolean {
-  if (href === '/') return pathname === '/'
+  if (href === '/') {
+    // Cookie 重写时 SSR 读到 /vm/[mode]，浏览器仍是 /；两边必须输出相同属性。
+    const mode = pathname.match(/^\/vm\/([^/]+)\/?$/)?.[1]
+    return pathname === '/' || Boolean(mode && parseViewModeCookie(mode))
+  }
   return pathname === href || pathname.startsWith(href + '/')
 }
 

@@ -1,8 +1,8 @@
 /**
  * 厚度棘轮判据自证（`scripts/lib/ci-defused-thickness.mjs`）。
  *
- * 两类真实数据都进来了：
- *  - 齐账的一轮（run 41025959764 的逐作业读数）⇒ 棘轮上线不得自造第一红；
+ * 两类数据都进来了：
+ *  - 基于 run 41025959764 形状、随登记表演进的齐账合成夹具（不是历史原始读数）；
  *  - 账确实薄的一轮（run 40983034925：`test-sqlite` 报 2 道，而 `backend-lint` 是 2026-10-30 才登记的）
  *    ⇒ 必须靠 `comparable` 闸门只提示不判红，否则「读历史轮」每轮都假告。
  */
@@ -18,7 +18,7 @@ function row(over: Record<string, unknown>) {
 }
 
 describe("撤防账厚度棘轮：写侧报的道数必须等于登记表期望", () => {
-  it("真实齐账轮 ⇒ 一条发现都没有（上线时不许自己造红）", () => {
+  it("与当前登记表齐账的夹具 ⇒ 一条发现都没有（上线时不许自己造红）", () => {
     const rows = [
       row({ job: "test-sqlite", name: "测试（SQLite 默认方言，分片 1/3）", gateTotal: 3, ran: 3 }),
       row({ job: "test-sqlite", name: "测试（SQLite 默认方言，分片 2/3）", gateTotal: 3, ran: 3 }),
@@ -29,7 +29,8 @@ describe("撤防账厚度棘轮：写侧报的道数必须等于登记表期望"
       row({ job: "test-web", gateTotal: 8, ran: 3, defused: 5 }),
       // 2026-11-06：test-e2e 增了 quarantine-e2e（E2E 隔离取证），期望 1 → 2
       row({ job: "test-e2e", gateTotal: 2, ran: 2 }),
-      row({ job: "check-isr-live", gateTotal: 4, ran: 4 }),
+      // 2026-11-30：真实 HTTP SEO 门禁 seo-http，4 → 5。
+      row({ job: "check-isr-live", gateTotal: 5, ran: 5 }),
       // 2026-11-07：check-web-overlay 增了 check-web-config-parity，期望 7 → 8
       // 2026-11-21：check-web-overlay 增了 check-hub-id（Batch 1 W2b hubId 校验），期望 8 → 9
       // 任务 #10：check:generated 聚合入口替换独立 core mirror 检查，期望仍为 9
@@ -133,7 +134,7 @@ describe("撤防账厚度棘轮：写侧报的道数必须等于登记表期望"
     expect(naive).toHaveLength(1);
   });
 
-  it("登记表唯一合计仍是 35（改登记表要连带改这里的期望）", () => {
+  it("登记表唯一合计是 36（改登记表要连带改这里的期望）", () => {
     // 2026-11-06：26 → 29。增量为三处，逐一说明，避免「数字对不上就随手改大」：
     //   +1 coverage 作业的 2 道（vitest-coverage / coverage-threshold）→ +2
     //   +1 test-e2e 的 quarantine-e2e（E2E 隔离用例取证，不阻塞但必须进读数）→ +1
@@ -145,6 +146,7 @@ describe("撤防账厚度棘轮：写侧报的道数必须等于登记表期望"
     // W48（ci.yml 改动后账没同步）：34 → 35。test-web +2（web-no-raw-palette、
     // web-public-asset-size）、docker-smoke +1（docker-runtime）、check-web-overlay +1
     // （gate-generated）、独立 gate-core-mirrors -1（被聚合覆盖）⇒ +2+1+1-1 = +1。
-    expect(DEFUSED_GATES.reduce((s, e) => s + (e.gates ?? []).length, 0)).toBe(35);
+    // 2026-11-30：35 → 36（check-isr-live 的 seo-http +1）。
+    expect(DEFUSED_GATES.reduce((s, e) => s + (e.gates ?? []).length, 0)).toBe(36);
   });
 });

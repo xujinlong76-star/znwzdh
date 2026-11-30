@@ -17,7 +17,7 @@
 import { EventEmitter } from "node:events";
 import { randomUUID } from "node:crypto";
 import { readFile, stat, unlink } from "node:fs/promises";
-import { canonicalizeUrl, CONSECUTIVE_FAILURES_THRESHOLD, runAutonomousHealing, planPatrol } from "@navhub/core";
+import { canonicalizeUrl, CONSECUTIVE_FAILURES_THRESHOLD, runAutonomousHealing } from "@navhub/core";
 import { chunkList } from "@navhub/store";
 import type { AppContext } from "./context.ts";
 import { assertRestoreStagingPath } from "./restore-staging.ts";
@@ -1695,9 +1695,9 @@ export class JobRunner {
    *        排到已探测站点之后 —— 未探测集合没有年龄可算，套寿命模型本身无意义。
    *
    * 现在的口径：
-   *   - 补探队列：`last_checked_at IS NULL`，SQL 层按「老站点优先」排，
+   *   - 补探队列：`last_checked_at IS NULL`，SQL 层按推荐、热门、未探测类目优先排，
    *     不再经过 `planPatrol`（未知状态没有年龄可算，套寿命模型是无意义的）；
-   *   - 复核队列：已探测站点按最久未查排序，再过一遍 `planPatrol` 保留风险语义；
+   *   - 复核队列：逾期优先、同层 broken 复核优先，再按最久未查排序；
    *   - 两边各有配额，任一队列不足时把剩余名额让给另一边。
    *
    * 配额是显式的，因为两条 SLO 会互相挤占：已探测集合要在 7 天内轮完一遍，
@@ -1717,17 +1717,8 @@ export class JobRunner {
     ]);
 
     const backfill = unchecked.slice(0, backfillQuota);
-    const byId = new Map(stalest.map((s) => [s.id, s]));
-    const refresh = planPatrol(
-      stalest.map((s) => ({
-        siteId: s.id,
-        lastCheckedAt: s.health?.lastCheckedAt ?? null,
-        createdAt: s.createdAt ?? null,
-      })),
-    )
-      .map((entry) => byId.get(entry.siteId))
-      .filter((s): s is SiteRow => Boolean(s))
-      .slice(0, quotaTotal - backfill.length);
+    // SQL 已定义完整优先级；再按寿命模型重排会抹掉 broken/逾期的显式层级。
+    const refresh = stalest.slice(0, quotaTotal - backfill.length);
 
     // 复核队列不够（新库/全部未探测）时把剩余名额让给补探；反之亦然。
     const shortfall = quotaTotal - backfill.length - refresh.length;

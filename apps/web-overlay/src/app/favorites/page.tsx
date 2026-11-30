@@ -1441,6 +1441,9 @@ export default function FavoritesPage() {
 
             {/* 右：1 个主动作 + 2 个高级下拉（导入 ▾ / 备份与导出 ▾） */}
             <div className="flex flex-wrap items-center gap-2">
+              <Link href="/ask" className="inline-flex min-h-11 items-center rounded-xl border border-border/70 px-3 text-xs font-medium hover:bg-muted">
+                问问我的收藏
+              </Link>
               {favorites.items.length === 0 ? (
                 /* 0 条时：导入书签提升为主视觉高亮按钮（当前页即可完成第一次行动） */
                 <Button

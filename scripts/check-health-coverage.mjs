@@ -4,7 +4,7 @@
  *
  * 问题：收录刷新是**分钟级**（apps/web/src/app/sitemap.ts:41 `revalidate = 300`），
  * 而健康判定是**天级**（apps/api/src/jobs.ts 的 DEFAULT_CRON_SCHEDULES：
- * health_check 每 24h 一轮、每轮 limit=100）。实测库 4839 条活跃站点里
+ * health_check 每 24h 一轮；当前默认每轮 limit=240）。历史实测库 4839 条活跃站点里
  * 4258 条 `last_checked_at IS NULL` —— 一个站点从失效到被移出收录，
  * 时延由「多久轮到它一次」决定，而这个时延此前没有任何指标、也没有上限。
  *
@@ -13,7 +13,7 @@
  *      ① 已探测样本中 `lastCheckedAt` 超过 7×24h 的比例 ≤5%
  *      ② 单类目未探测占比 ≤20%
  *      ③ `status=active AND health_ok IS NULL` 的站点不得在证据不足时被降级
- *         （落成可判定的不变量：broken 必须有「最近 3 次巡检全失败」作为依据）
+ *         （现行阈值：巡检降级 broken 必须有「最近 2 次巡检全失败」作为依据；手工标记另计）
  *   2. 按当前日预算投影「清空未知状态还要多久」，把两条 SLO 抢同一个预算的
  *      算术摆出来（不再靠猜）；
  *   3. `--check` 只对**不变量**判红。SLO 差额是已知积压、不是代码缺陷，
@@ -30,6 +30,7 @@
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
+import { SITE_AUDIT_SCOPES, sitePopulation } from './lib/site-audit-data.mjs';
 
 const ROOT = resolve(process.cwd());
 const requireFromRoot = createRequire(import.meta.url);
@@ -111,8 +112,9 @@ const base = one(
           SUM(CASE WHEN last_checked_at IS NULL THEN 1 ELSE 0 END) AS unchecked,
           SUM(CASE WHEN last_checked_at IS NOT NULL THEN 1 ELSE 0 END) AS checked,
           SUM(CASE WHEN last_checked_at IS NOT NULL AND health_ok IS NULL THEN 1 ELSE 0 END) AS inconsistent
-     FROM sites WHERE deleted_at IS NULL AND enabled = 1`,
+     FROM sites WHERE ${SITE_AUDIT_SCOPES.patrol}`,
 );
+const population = sitePopulation(db);
 const total = Number(base.total ?? 0);
 const unchecked = Number(base.unchecked ?? 0);
 const checked = Number(base.checked ?? 0);
@@ -185,7 +187,7 @@ if (hasHealthChecks) {
     `SELECT id, url, status, health_ok, last_checked_at
        FROM sites WHERE deleted_at IS NULL AND status = 'broken' ORDER BY id ASC`,
   )) {
-    if (Number(row.health_ok) !== 0) {
+    if (row.health_ok === null || Number(row.health_ok) !== 0) {
       // health_ok 为 1/NULL 却被标 broken：只有手工 setStatus 会这样，不归本条判据管
       manualBroken += 1;
       continue;
@@ -225,6 +227,9 @@ const metrics = {
   total,
   active: Number(base.active ?? 0),
   broken: Number(base.broken ?? 0),
+  byStatus: population.byStatus,
+  otherStatus: total - Number(base.active ?? 0) - Number(base.broken ?? 0),
+  definitions: SITE_AUDIT_SCOPES,
   checked,
   unchecked,
   coveragePct: pct(checked, total),
@@ -291,7 +296,7 @@ if (asJson) {
 } else {
   console.log(`[health-coverage] 库：${dbPath}`);
   console.log(
-    `[health-coverage] 活跃站点 ${total}（active ${metrics.active} / broken ${metrics.broken}）｜已探测 ${checked}｜未探测 ${unchecked}`,
+    `[health-coverage] 启用站点 ${total}（active ${metrics.active} / broken ${metrics.broken} / 其他 ${metrics.otherStatus}）｜已探测 ${checked}｜未探测 ${unchecked}`,
   );
   console.log(
     `[health-coverage] 覆盖率 ${metrics.coveragePct}%｜未探测占比 ${metrics.untestedRatePct}%`,

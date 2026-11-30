@@ -291,6 +291,7 @@ export const DEFUSED_GATES = [
     gates: [
       { id: "isr-build", label: "next build（构建期给 origin）" },
       { id: "isr-live", label: "ISR 线上抽查 --live（三层契约 + sitemap 族下限）" },
+      { id: "seo-http", label: "PR 真实 HTTP SEO 审计（metadata / canonical / OG / JSON-LD）" },
       { id: "isr-linkgraph", label: "站内链接图的 sitemap 族下限" },
       { id: "isr-rate-limit", label: "限流豁免集成检查（小额度中枢四阶段）" },
     ],

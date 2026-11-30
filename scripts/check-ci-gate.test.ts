@@ -300,7 +300,8 @@ describe("check-ci-gate 第 7 项：撤防账接线", () => {
     // Docker 启动/迁移 docker-runtime（+1）；独立 core mirror 检查被聚合入口覆盖（-1）→ 34。
     // W48：test-web +2（no-raw-palette / public-asset-size）、docker-smoke +1、check-web-overlay +1、
     // 独立 gate-core-mirrors -1（被 gate-generated 聚合覆盖）⇒ 35。
-    expect(res.out).toContain("撤防账已接线（9 个作业 / 35 道门禁");
+    // 2026-11-30：check-isr-live 新增真实 HTTP SEO（seo-http）⇒ 36。
+    expect(res.out).toContain("撤防账已接线（9 个作业 / 36 道门禁");
     expect(source().split("run: node scripts/ci-defused-gates.mjs").length - 1).toBe(9);
   });
 
@@ -378,7 +379,7 @@ describe("check-ci-gate 第 7 项：撤防账接线", () => {
     // 刻意不登记的 seo-audit-prod（手动/定时作业，多一处红不阻塞合并）。
     // 把 test-web 那一步的形状搬过去 ⇒ 必须点名，而不是让「脚本自己发的 ::warning」
     // 成为唯一线索（注解这轮 REST 实测读不到，能机器读的是作业日志）。
-    const withRogue = editStep("node scripts/seo-audit.mjs", (step) => [
+    const withRogue = editStep('node scripts/seo-audit.mjs --base="$NAVHUB_SITE_URL"', (step) => [
       ...step,
       "      - name: 撤防账（没跑成的门禁要点名）",
       "        id: defused-gates",
@@ -398,7 +399,7 @@ describe("check-ci-gate 第 7 项：撤防账接线", () => {
     // 与第 6 项「遥测判定先剥 YAML 注释」同一条铁律：解释口径的注释常提到脚本名。
     // 反向也要成立——否则「给某作业写一行注释」就能骗过门禁。
     // 钉在未登记的作业上：登记表里有它的话，这条断言就成了空断言。
-    const annotated = editStep("node scripts/seo-audit.mjs", (step) => [
+    const annotated = editStep('node scripts/seo-audit.mjs --base="$NAVHUB_SITE_URL"', (step) => [
       "      # 撤防账见 scripts/ci-defused-gates.mjs（本作业刻意不登记）",
       ...step,
     ]);

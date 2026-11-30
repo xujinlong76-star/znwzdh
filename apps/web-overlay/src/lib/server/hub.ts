@@ -8,7 +8,6 @@
  * 代理 `/api/auth/*`，`/api/hub/*` 走运行时 route 转发。服务端应当直接访问中枢。
  */
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
-import { hubIdentitySecret, identitySignatureHeaders } from '@/lib/identity-signature'
 import { buildHubUrl } from '@/lib/ssrf-guard'
 
 const HUB_BASE = (

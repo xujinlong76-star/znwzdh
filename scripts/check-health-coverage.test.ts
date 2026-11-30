@@ -117,6 +117,15 @@ afterAll(() => {
 });
 
 describe("check-health-coverage：SLO 计算", () => {
+  it("启用分母保留其他状态并显式列出，不误称全部 active", () => {
+    const db = buildDb([{ id: 'pending', status: 'pending', lastCheckedAt: null }]);
+    const res = run([`--db=${db}`, '--json']);
+    const report = JSON.parse(res.out);
+    expect(report.metrics.byStatus).toEqual({ pending: 1 });
+    expect(report.metrics.total).toBe(1);
+    expect(report.metrics.active).toBe(0);
+    expect(report.metrics.otherStatus).toBe(1);
+  });
   it("干净夹具：覆盖率、新鲜度、类目占比三项可复算", () => {
     const now = Date.now();
     const sites: SiteSeed[] = [];
@@ -247,6 +256,13 @@ describe("check-health-coverage：--check 只判不变量，--strict 才判 SLO"
     const j = JSON.parse(res.out);
     expect(j.metrics.invariants.demotionViolations).toEqual([]);
     expect(j.metrics.invariants.manualBroken).toBe(1);
+  });
+
+  it("从未巡检的手工 broken，NULL 不等于失败，不应要求不存在的失败历史", () => {
+    const db = buildDb([{ id: 'manual-null', status: 'broken', lastCheckedAt: null, healthOk: null }]);
+    const res = run([`--db=${db}`, '--check', '--json']);
+    expect(res.status).toBe(0);
+    expect(JSON.parse(res.out).metrics.invariants.manualBroken).toBe(1);
   });
 
   it("巡检历史超过 180 天被保留策略清空 ⇒ 单列 evidenceExpired，不判红", () => {

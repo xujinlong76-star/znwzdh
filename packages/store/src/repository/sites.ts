@@ -233,16 +233,20 @@ function clampPatrolLimit(limit: number): number {
  * 之后 —— 未探测集合没有年龄可算，套寿命模型本身无意义，所以本函数直接
  * 按 SQL 排，不经过 `planPatrol`。
  *
- * 排序沿用 `scripts/self-healing-agent.mjs:157-158` 的既有口径：
- * 未探测优先，同为未探测时按创建时间升序（先补录老站点），id 决胜保证可复现。
- * 这里不需要 `CASE WHEN` —— 队列本身已经只含未探测站点。
+ * 推荐/热门先补探，其后优先整类目尚无探测证据的站点，最后按年龄与 id 稳定补齐。
+ * 无候选池截断：每次查的是整个未探测集合，已探测后自然退出这条队列。
  */
 export async function listUncheckedSites(repo: Repository, limit = 100): Promise<Site[]> {
   const rows = await repo.raw(
     SELECT_SITES_BASE_SQL +
       " WHERE s.deleted_at IS NULL AND s.enabled = " + repo.enabledLiteral +
       " AND s.last_checked_at IS NULL" +
-      " ORDER BY s.created_at ASC, s.id ASC LIMIT ?",
+      " ORDER BY CASE WHEN s.featured = " + repo.enabledLiteral + " THEN 0" +
+      " WHEN s.visit_count > 0 OR s.trend_score > 0 THEN 1" +
+      " WHEN NOT EXISTS (SELECT 1 FROM sites checked WHERE checked.category_id = s.category_id" +
+      " AND checked.deleted_at IS NULL AND checked.enabled = " + repo.enabledLiteral +
+      " AND checked.last_checked_at IS NOT NULL) THEN 2 ELSE 3 END," +
+      " s.visit_count DESC, s.trend_score DESC, s.created_at ASC, s.id ASC LIMIT ?",
     [clampPatrolLimit(limit)],
   );
   // facets: false —— 巡检只读 id/url/status/health，分面聚合的代价与站点数成正比。
@@ -262,8 +266,10 @@ export async function listStalestCheckedSites(repo: Repository, limit = 100): Pr
     SELECT_SITES_BASE_SQL +
       " WHERE s.deleted_at IS NULL AND s.enabled = " + repo.enabledLiteral +
       " AND s.last_checked_at IS NOT NULL" +
-      " ORDER BY s.last_checked_at ASC, s.id ASC LIMIT ?",
-    [clampPatrolLimit(limit)],
+      " ORDER BY CASE WHEN s.last_checked_at < ? THEN 0 ELSE 1 END," +
+      " CASE WHEN s.status = 'broken' THEN 0 ELSE 1 END," +
+      " s.last_checked_at ASC, s.featured DESC, s.visit_count DESC, s.id ASC LIMIT ?",
+    [Date.now() - 7 * 86_400_000, clampPatrolLimit(limit)],
   );
   return hydrateSites(repo, rows, { facets: false });
 }

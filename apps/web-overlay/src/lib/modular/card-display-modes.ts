@@ -21,50 +21,9 @@ import {
   CARD_GRID_TERMINAL,
 } from '../responsive-grid'
 
-export type CanonicalCardDisplayMode =
-  | 'standard'
-  | 'bento'
-  | 'glass-dock'
-  | 'magazine'
-  | 'rich'
-  | 'icon-wall'
-  | 'terminal'
-  | 'list'
-  | 'compact'
-  | 'directory'
-  | 'minimal'
-
-/** 包含历史别名 `'mini-chip'`（运行时与保存路径均兼容并归一为 `'minimal'`） */
-export type CardDisplayMode = CanonicalCardDisplayMode | 'mini-chip'
-
-export const VIEW_MODE_IDS: readonly CanonicalCardDisplayMode[] = [
-  'standard',
-  'bento',
-  'glass-dock',
-  'magazine',
-  'rich',
-  'icon-wall',
-  'terminal',
-  'list',
-  'compact',
-  'directory',
-  'minimal',
-] as const
-
-export const VALID_CARD_DISPLAY_MODES: readonly CardDisplayMode[] = [
-  'standard',
-  'bento',
-  'glass-dock',
-  'magazine',
-  'rich',
-  'icon-wall',
-  'terminal',
-  'list',
-  'compact',
-  'directory',
-  'minimal',
-  'mini-chip',
-] as const
+import { normalizeCardDisplayMode, type CanonicalCardDisplayMode, type CardDisplayMode } from './view-mode-ids'
+export { VIEW_MODE_IDS, VALID_CARD_DISPLAY_MODES, normalizeCardDisplayMode } from './view-mode-ids'
+export type { CanonicalCardDisplayMode, CardDisplayMode } from './view-mode-ids'
 
 export type ViewModeGroup = 'featured' | 'visual' | 'productivity' | 'dense'
 
@@ -461,14 +420,6 @@ export const CARD_DISPLAY_MODE_OPTIONS: readonly ViewModeConfig[] = [
   VIEW_MODE_REGISTRY.directory,
   VIEW_MODE_REGISTRY.minimal,
 ] as const
-
-/** 规范化任意卡片展示模式值（兼容历史 `'mini-chip'` 别名与非法值回退 `'standard'`） */
-export function normalizeCardDisplayMode(mode?: string | null): CanonicalCardDisplayMode {
-  if (!mode) return 'standard'
-  if (mode === 'mini-chip') return 'minimal'
-  if (mode in VIEW_MODE_REGISTRY) return mode as CanonicalCardDisplayMode
-  return 'standard'
-}
 
 /** 读取模式元数据 */
 export function getCardDisplayModeMeta(mode?: string | null): ViewModeConfig {

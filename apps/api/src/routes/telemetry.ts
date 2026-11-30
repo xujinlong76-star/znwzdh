@@ -51,6 +51,7 @@ export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
      * 有了它，「点击 → 落库」的分母才不再只能靠 visit_count 为 0 反推。
      */
     "click_delivery",
+    "first_visit_navigation",
   ] as const;
 
   /** outcome 词表（有界）：每条分支的成败，与各 kind 组合后仍能一笔画出漏斗 */
@@ -101,10 +102,17 @@ export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
        * 字符集与长度必须受限：它会被拼进 `meta LIKE ?` 的匹配模式。
        */
       eventId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
+      sessionId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
       /** 客户端事件时刻（毫秒）：重放时保住真实点击时间，不被服务端 now() 抹平 */
       clientCreatedAt: z.number().int().positive().optional(),
     }).safeParse(req.body ?? {});
     if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+    if (body.data.kind === "first_visit_navigation" &&
+      (!body.data.sessionId || !body.data.eventId ||
+        (body.data.outcome !== "empty" && body.data.outcome !== "success"))) {
+      reply.code(400);
+      return { error: "首访事件需要 sessionId、eventId 与 empty/success 阶段" };
+    }
     const rawIdentity = requestIdentityOf(req as never);
     if (rawIdentity && !identityTrusted(ctx, req as never)) {
       reply.code(401);
@@ -125,7 +133,7 @@ export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
     const recordedIdentity = telemetryEnabled ? identity : null;
 
     const meta =
-      recordedIdentity || body.data.pluginSlug || body.data.outcome || body.data.code || body.data.position !== undefined || body.data.source
+      recordedIdentity || body.data.pluginSlug || body.data.outcome || body.data.code || body.data.position !== undefined || body.data.source || body.data.sessionId
         ? {
             ...(recordedIdentity ? { identity: recordedIdentity } : {}),
             ...(body.data.pluginSlug ? { slug: body.data.pluginSlug } : {}),
@@ -133,6 +141,7 @@ export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
             ...(body.data.code ? { code: body.data.code } : {}),
             ...(body.data.position !== undefined ? { position: body.data.position } : {}),
             ...(body.data.source ? { source: body.data.source } : {}),
+            ...(body.data.sessionId ? { sessionId: body.data.sessionId } : {}),
           }
         : undefined;
     // 遥测事件不阻断主操作（与其余 recordEvent 调用点保持一致的容错语义）

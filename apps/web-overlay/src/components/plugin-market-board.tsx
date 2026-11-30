@@ -20,7 +20,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
@@ -168,7 +167,6 @@ export function PluginMarketBoard({
   initialRankings,
   initialQ = '',
 }: PluginMarketBoardProps) {
-  const router = useRouter()
   const identity = useMemo(() => getIdentity(), [])
   // 列表三态（loading / error / empty）共用一份快照：取数失败时不写空兜底
   // （见 applyMarketplaceListLoad），首屏失败改立 loadFailed，由失败态接管列表区。

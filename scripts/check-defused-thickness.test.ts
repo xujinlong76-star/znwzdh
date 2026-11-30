@@ -148,7 +148,8 @@ describe("check-defused-thickness CLI：三档退出码各有各的形状", () =
     // 任务 #10：补登 raw palette、聚合生成链与 Docker 运行冒烟，移除被聚合的独立 core mirror → 34
     // W48：test-web +2（no-raw-palette / public-asset-size）、docker-smoke +1、check-web-overlay +1、
     // 独立 gate-core-mirrors -1（被 gate-generated 聚合覆盖）⇒ 35
-    expect(j.registryGateTotal).toBe(35);
+    // 2026-11-30：check-isr-live 新增 seo-http，35 → 36。
+    expect(j.registryGateTotal).toBe(36);
     expect(j.exitCode).toBe(0);
   });
 

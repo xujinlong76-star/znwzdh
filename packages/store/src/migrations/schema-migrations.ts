@@ -10,6 +10,7 @@
 
 import { createHash } from "node:crypto";
 import type { Db } from "../driver.ts";
+import { migrateFirstVisitEvents } from "./first-visit-events.ts";
 import {
   migrateColumns,
   dedupeUserEmails,
@@ -338,6 +339,12 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       await cleanTaxonomyAndDuplicates(db, { dryRun: true });
     },
     checksum: "v2_clean_taxonomy_and_duplicates",
+  },
+  {
+    version: "20261130_first_visit_event_id_day",
+    name: "首访会话阶段事件的跨站点同日幂等约束",
+    up: migrateFirstVisitEvents,
+    checksum: "v1_first_visit_event_id_day",
   },
 ];
 

@@ -13,6 +13,11 @@
  */
 import dynamic from 'next/dynamic'
 
+export const FirstVisitTracker = dynamic(
+  () => import('@/components/first-visit-tracker').then((m) => m.FirstVisitTracker),
+  { ssr: false, loading: () => null },
+)
+
 export const SessionSync = dynamic(
   () => import('@/components/user-center/session-sync').then((m) => m.SessionSync),
   { ssr: false, loading: () => null },

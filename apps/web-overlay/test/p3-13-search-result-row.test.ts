@@ -64,6 +64,13 @@ function renderRow(url: string): string {
 }
 
 describe('P3-13：结果行标题是站内详情，站外链接是次级「直达」', () => {
+  it('站点结果行提供原生可聚焦的独立收藏按钮', () => {
+    const html = renderRow('https://foo.example.com')
+    expect(html).toMatch(/<button[^>]*aria-label="收藏：Foo Site"/)
+    expect(html).not.toMatch(/<button[^>]*tabindex="-1"/)
+    expect(html).not.toContain('data-card-action')
+  })
+
   it('标题链进站内详情 /site/:id，标题文本在该链内', () => {
     const html = renderRow('https://foo.example.com')
     expect(html).toContain('href="/site/site-foo"')

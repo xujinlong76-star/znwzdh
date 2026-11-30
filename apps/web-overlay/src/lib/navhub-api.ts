@@ -694,6 +694,7 @@ export async function flushClickOutbox(): Promise<number> {
 
 /** 点击上报（fire-and-forget，失败落端侧出箱，永不冒泡到页面逻辑） */
 export function reportClick(siteId: string, identity?: string, context?: ClickReportContext): void {
+  reportFirstVisitNavigation('success', 'site_open')
   const eventId = context?.eventId?.trim() || newClickEventId()
   const clientCreatedAt = context?.clientCreatedAt ?? Date.now()
   const body = buildClickEventBody(siteId, { ...context, eventId, clientCreatedAt })
@@ -722,6 +723,21 @@ export function reportClick(siteId: string, identity?: string, context?: ClickRe
   void flushClickOutbox().catch(() => {
     // 出箱刷新失败留待下次触发：fire-and-forget，失败不该冒泡到页面逻辑
   })
+}
+
+/** 首访漏斗严格遵从遥测开关；先投递基线，再投递成功，服务端按阶段键幂等。 */
+export function reportFirstVisitNavigation(outcome: 'empty' | 'success', code?: 'search_results' | 'site_open'): void {
+  if (typeof window === 'undefined' || !readLocalUserSettings().telemetryEnabled) return
+  void (async () => {
+    const { firstVisitEvent } = await import('@/lib/visit-session')
+    const baseline = await firstVisitEvent('empty')
+    if (!baseline || !readLocalUserSettings().telemetryEnabled) return
+    if (!(await deliverClickEvent(baseline, getIdentity() ?? undefined))) return
+    if (outcome === 'success' && readLocalUserSettings().telemetryEnabled) {
+      const success = await firstVisitEvent(outcome, code)
+      if (success) await deliverClickEvent(success, getIdentity() ?? undefined)
+    }
+  })().catch(() => { /* 可观测性失败不能影响导航。 */ })
 }
 
 /* ------------------------------ 标签 ------------------------------ */
@@ -4516,4 +4532,3 @@ export async function generateAiPlugin(params: AiPluginGenerateParams): Promise<
     effectiveIdentity ? anonHeaders(effectiveIdentity) : undefined,
   )
 }
-

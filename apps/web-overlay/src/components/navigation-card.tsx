@@ -30,7 +30,11 @@ import { isSafeHttpUrl, type SiteCardSpan, type SiteQuickLink } from '@/lib/modu
 import { toast } from "@/components/ui/use-toast"
 import { useIsDiyItemSelected, type CardDisplayMode } from '@/lib/modular/use-home-diy'
 import { normalizeCardDisplayMode } from '@/lib/modular/card-display-modes'
-import { NavigationCardVariant } from '@/components/navigation-card-variants'
+// 默认 standard 卡片不下载另外八种展示壳；选中模式时才加载。
+// 保留 SSR：持久化模式与 /vm/[mode] 的首份 HTML 仍有真实站点链接。
+const NavigationCardVariant = dynamic(
+  () => import('@/components/navigation-card-variants').then((m) => m.NavigationCardVariant),
+)
 import { useSiteItemController } from '@/components/site-item-shell'
 import { useCardFeatureMask } from '@/lib/modular/feature-mask-store'
 import { cn } from '@/lib/utils'
@@ -1268,8 +1272,8 @@ export const NavigationCard = memo(function NavigationCard({
   // SiteCard grid（D1 接受 grid 默认排布，不逐像素对齐旧标准卡）；键盘漫游、
   // 埋点、多选、隐藏/置顶/钉坞、收藏、Tooltip、健康徽标全部经槽位留在本文件，
   // 行为零改动。覆盖层附加属性（ref/键盘/快捷键/预取/peer）经 overlayProps 透传。
-  // 标准网格卡片：未交互（hover/focus）前跳过 35+ 隐藏操作栏 DOM 节点与 Radix Tooltip 树，
-  // 首次 pointerEnter / focus 即时挂载（<1ms），兼顾极速滚动/零卡顿与完整键鼠无障碍交互。
+  // 标准网格卡片：未交互（hover/focus）前跳过隐藏操作栏与 TooltipContent。
+  // Tooltip/Trigger 层级保持稳定，避免首次 focus 时重建主链接并丢失键盘焦点。
   const standardSiteCard = (
     <SiteCard
       variant="grid"
@@ -1581,22 +1585,24 @@ export const NavigationCard = memo(function NavigationCard({
           />
   )
 
-  if (!engaged || isEditingLayout || tooltipsHidden) {
+  if (isEditingLayout || tooltipsHidden) {
     return standardSiteCard
   }
 
   return (
     <Tooltip>
       <TooltipTrigger asChild>{standardSiteCard}</TooltipTrigger>
-      <TooltipContent
-        side="bottom"
-        align="center"
-        sideOffset={8}
-        className="max-w-[280px] max-h-40 overflow-y-auto text-xs sm:text-sm"
-      >
-        <p>{item.description || item.title}</p>
-        <p className="text-xs text-muted-foreground pt-1 border-t mt-1">💡 聚焦时按 Space 空格键呼出沙箱速览与微动作</p>
-      </TooltipContent>
+      {engaged ? (
+        <TooltipContent
+          side="bottom"
+          align="center"
+          sideOffset={8}
+          className="max-w-[280px] max-h-40 overflow-y-auto text-xs sm:text-sm"
+        >
+          <p>{item.description || item.title}</p>
+          <p className="text-xs text-muted-foreground pt-1 border-t mt-1">💡 聚焦时按 Space 空格键呼出沙箱速览与微动作</p>
+        </TooltipContent>
+      ) : null}
     </Tooltip>
   )
 })

@@ -840,9 +840,19 @@ test.describe('display-mode: scroll anchor', () => {
 
     // 滚到中部，抓一个视口内锚点（吸顶栏下方、视口中部）。
     await page.evaluate(() => window.scrollTo({ top: 900, behavior: 'instant' }))
-    // .cv-auto-section（content-visibility: auto）滚入视口后需一帧以上才展开
-    // 渲染，同步 evaluate 读到的卡片 rect 还是占位/零尺寸——轮询到锚点出现
-    // 且连续两次读值稳定再取，避免读到展开中的中间态。
+    // 先开面板再取锚：.cv-auto-section（content-visibility: auto）的
+    // 展开是离散台阶式的——滚入视口后各分段在约 1~4s 内先后由占位尺寸
+    // 展开为真实高度，每步之间卡片位置能稳定数百毫秒；2026-11-30 电脑
+    // 实测（PROBE-A5）：锚点卡 e2e-display-site-03-05 在面板打开后
+    // 1.2s 才从 50.75 一步跳到 24.75（-26px），而 header 高（57）与
+    // scrollY（900）全程不变。旧写法在面板打开前取锚、两次读值只隔
+    // 250ms，正好落在台阶间的稳定空隙里，取到的是展开前的旧值
+    // 50.75；应用在提交时才 capture，读到的是已展开的 24.75，回正
+    // 本身是准的（插桩 delta 0.25），测试却拿旧值比对出 -26/-37
+    // 的假残留。所以取锚必须等面板打开（懒加载切换器完成、展开走完
+    // 大半程）之后，且两次读值间隔拉到 1s——台阶若落在这 1s 内，
+    // 两次读值必不一致、轮询重试；只有完整 1s 无台阶才采信。
+    await openPanel(page)
     // 取锚口径必须与应用的 useScrollAnchor.capture 完全一致（首个
     // bottom > 101 且 top 在视口内的卡片，见 useScrollAnchor.ts）：
     // 2026-11-30 电脑实测，测试此前取的是视口中部卡片（top ∈ [150,500]），
@@ -865,11 +875,11 @@ test.describe('display-mode: scroll anchor', () => {
         }
       })
     let anchor: { siteId: string; viewportTop: number; scrollY: number } | null = null
-    const anchorDeadline = Date.now() + 10_000
+    const anchorDeadline = Date.now() + 15_000
     while (Date.now() < anchorDeadline) {
       const first = await findAnchor()
       if (first) {
-        await page.waitForTimeout(250)
+        await page.waitForTimeout(1000)
         const second = await findAnchor()
         if (
           second &&
@@ -888,7 +898,6 @@ test.describe('display-mode: scroll anchor', () => {
     // repeat(N, …) 解析器在视口外模板上同样成立。
     const colsBefore = (await gridColumnCounts(page, false)).reported
 
-    await openPanel(page)
     await selectLayout(page, 'launchpad')
     // 等滚动稳定：连续两次读 scrollY 不变。
     await expect

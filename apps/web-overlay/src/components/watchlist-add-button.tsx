@@ -154,6 +154,7 @@ export function WatchlistAddButton({
   variant = 'light',
   reserved = false,
   disabled = false,
+  dramaId,
 }: {
   /**
    * 平台态必填；预约态（reserved）不传——榜单/日历剧没有平台信息，
@@ -172,6 +173,11 @@ export function WatchlistAddButton({
   reserved?: boolean
   /** 调用方置灰：已在追的剧不再重复加（榜单行“在追”时置灰）。 */
   disabled?: boolean
+  /**
+   * P1-7：统一 JSON 的 dr_ 哈希 id。给了就用 dr_ 作新条目的键（新写入
+   * 只认 dr_ id）；不给沿用旧键口径（平台键 / reserved:: 键）。
+   */
+  dramaId?: string
 }) {
   const watchlist = useWatchlist()
   const [open, setOpen] = useState(false)
@@ -204,7 +210,7 @@ export function WatchlistAddButton({
 
   const submit = () => {
     if (reserved) {
-      const entry = watchlist.addReserved(title)
+      const entry = watchlist.addReserved(title, undefined, dramaId)
       if (entry) {
         setAdded(entry.title)
         setOpen(false)
@@ -217,6 +223,7 @@ export function WatchlistAddButton({
       episode: fields.episode,
       cadence: fields.cadence,
       priority: fields.priority,
+      dramaId,
     })
     if (entry) {
       setAdded(entry.title)

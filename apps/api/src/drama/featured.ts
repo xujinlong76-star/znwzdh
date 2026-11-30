@@ -59,6 +59,24 @@ export function isReservedDramaKey(key: string): boolean {
  return key.startsWith(RESERVED_KEY_PREFIX);
 }
 
+/**
+ * dr_ 哈希追剧主键的形状（2026-11-30 短剧重构 P1-7，与前端
+ * lib/watchlist.ts 的 isDramaIdKey 同口径）：scripts/adaptDramas.ts
+ * 的 makeStableId 产出 `dr_` + sha1(canonicalKey) 前 10 位。
+ */
+export function isDramaIdKey(key: string): boolean {
+ return /^dr_[0-9a-f]{10}$/.test(key);
+}
+
+/**
+ * 是否预约态条目（P1-7）：旧预约键 reserved::，或 dr_ 键 + 无平台
+ * （预约键迁到 dr_ 后的形态，平台待确认的语义不变）。与前端
+ * lib/watchlist.ts 的 isReservedEntry 同判定。
+ */
+export function isReservedWatchKey(key: string, platformSiteId: string): boolean {
+ return isReservedDramaKey(key) || (isDramaIdKey(key) && platformSiteId === "");
+}
+
 const CHECK_KINDS: ReadonlySet<string> = new Set([
  "migu-list",
  "wikipedia",

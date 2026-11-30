@@ -17,11 +17,20 @@ const LEGACY_STORAGE_KEY = 'navhub_modular_layout_v1'
 /** 撤销栈深度上限：一次拖拽/缩放只算一步，25 步足够回退整段编辑 */
 const HISTORY_LIMIT = 25
 
-interface StoredWorkspaceState {
+export interface StoredWorkspaceState {
   version: number
   activeBoardId: string
   boards: Board[]
 }
+
+/**
+ * 落盘形工作台状态的公开名：与 `StoredWorkspaceState` 同一类型，
+ * 绝不另定义第四份。注意 `packages/core/src/modular.ts:510` 的
+ * `ModularWorkspaceState` 是另一类型（`ModularBoardData[]`），前端不得
+ * import 它；`install-preset-direct.ts` 里的内联 `StoredWorkspace`
+ * 是旧的第三份，新增代码一律用本别名，不再复制。
+ */
+export type WorkspaceState = StoredWorkspaceState
 
 export function useModularLayout() {
   const [boards, setBoards] = useState<Board[]>([])

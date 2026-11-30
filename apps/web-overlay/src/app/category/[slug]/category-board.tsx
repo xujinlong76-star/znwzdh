@@ -29,7 +29,7 @@ import {
 } from '@/lib/plugins/marketplace-categories'
 import type { HubSite } from '@/lib/navhub-api'
 import { findDocCategoryHitByRef, loadNavigationDoc } from '@/lib/navigation-catalog-read'
-import { REGISTRY_BY_SLUG } from '@navhub/core'
+import { REGISTRY_BY_SLUG_SNAPSHOT as REGISTRY_BY_SLUG } from '@/lib/category-registry-snapshot'
 import type { NavigationItem, NavigationSubItem } from '@/types/navigation'
 import {
   categoryAltLabels,

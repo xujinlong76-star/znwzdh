@@ -47,7 +47,7 @@ import {
   NAVIGATION_INDEX_PATH,
 } from "@/lib/navigation-catalog-paths";
 import type { NavigationCategory, NavigationData, NavigationItem, NavigationSubItem } from "@/types/navigation";
-import { CATEGORY_REGISTRY_ROOTS, registryId } from "@navhub/core";
+import { CATEGORY_REGISTRY_ROOT_SLUGS, registryId } from "@/lib/category-registry-snapshot";
 import baselineNavigation from "@/navsphere/content/navigation.json";
 
 export type NavigationReadMode = "shard" | "doc";
@@ -359,6 +359,9 @@ export function findDocCategoryHitByRef(doc: NavigationData, ref: string): DocCa
  *
  * 只在分片确实缺某个权威树根时才读整包——分片齐备时不碰整包（U-36 的
  * 「分片齐备不碰整包」测试仍成立）。门控用权威树根（静态表，无 I/O）：
+ * 根表取自 lib/category-registry-snapshot（core 的快照）：web 运行时不得
+ * import @navhub/core——生产镜像里没有 packages/core，直接 import 会让
+ * docker build 报 Module not found（2026-11-30 C 线实测）。
  * 只要任一根的 reg-<slug> 不在拼装结果里，就认为分片滞后，读整包补齐。
  * 合入后中枢重跑种子、分片补上该根，门控自然关闭，不再读整包。
  * 只补一级分类（不改已拼好的分片内容、不动条数校验——校验在拼装时已过）。
@@ -368,7 +371,7 @@ export async function repairCatalogWithDoc(
 ): Promise<NavigationCatalogLoad> {
   if (load.mode !== "shard" || load.degraded) return load;
   const present = new Set(load.data.navigationItems.map((c) => c.id));
-  const missingRoots = CATEGORY_REGISTRY_ROOTS.filter((r) => !present.has(registryId(r.slug)));
+  const missingRoots = CATEGORY_REGISTRY_ROOT_SLUGS.filter((slug) => !present.has(registryId(slug)));
   if (missingRoots.length === 0) return load;
   const doc = await loadNavigationDoc();
   if (!doc) return load;

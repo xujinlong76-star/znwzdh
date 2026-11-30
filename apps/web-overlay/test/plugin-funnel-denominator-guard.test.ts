@@ -245,7 +245,7 @@ describe('绕道钉子：接口路径与 click 类型只允许出现在包装函
 
   it('包装函数里 click 上报排在 sendJson 之前', () => {
     const api = readFileSync(overlayFile('src/lib/navhub-api.ts'), 'utf8');
-    for (const kind of ['plugin_install_click', 'plugin_uninstall_click']) {
+    for (const kind of ['plugin_install_click', 'plugin_uninstall_click', 'plugin_rollback_click']) {
       const at = api.indexOf(`trackPluginEvent('${kind}'`);
       expect(at, `navhub-api.ts 里没有 ${kind}`).toBeGreaterThan(-1);
       const tail = api.slice(at);
@@ -259,7 +259,7 @@ describe('绕道钉子：接口路径与 click 类型只允许出现在包装函
     const start = server.indexOf('const EVENT_KINDS = [');
     expect(start).toBeGreaterThan(-1);
     const list = server.slice(start, server.indexOf(']', start));
-    for (const kind of ['plugin_install_click', 'plugin_uninstall_click']) {
+    for (const kind of ['plugin_install_click', 'plugin_uninstall_click', 'plugin_rollback_click']) {
       expect(list, `服务端未登记 kind：${kind}`).toContain(kind);
     }
   });

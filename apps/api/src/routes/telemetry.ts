@@ -36,7 +36,7 @@ export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
   const EVENT_KINDS = [
     "click", "favorite", "unfavorite", "impression", "dismiss",
     // 插件市场漏斗（浏览 → 安装点击 → 安装成功/卸载在服务端路由补记）
-    "plugin_view", "plugin_install_click", "plugin_uninstall_click", "plugin_share",
+    "plugin_view", "plugin_install_click", "plugin_uninstall_click", "plugin_rollback_click", "plugin_share",
     // 云端金库漏斗：对表（分母）/ 推送 / 拉取解密 / 永久删除
     "vault_status", "vault_sync", "vault_pull", "vault_delete",
     // DIY 入口漏斗（U-155）：外观点击=分母、开启=分子、Ctrl+E=快捷键使用占比

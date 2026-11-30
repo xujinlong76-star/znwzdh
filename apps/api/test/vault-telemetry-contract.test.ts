@@ -98,6 +98,21 @@ describe("vault_* 事件被白名单接受", () => {
   });
 });
 
+describe("plugin_rollback_click 在白名单内（前端在发，服务端必须收）", () => {
+  // W176：前端 navhub-api.ts:2654 已调用 trackPluginEvent('plugin_rollback_click', ...)，
+  // 但旧服务端 EVENT_KINDS 未登记 → 每条都是 400 静默丢弃。这里钉住它必须被接受。
+  it("plugin_rollback_click → 200，meta 带 slug 与 outcome", async () => {
+    const res = await post({ kind: "plugin_rollback_click", pluginSlug: "demo-plugin", outcome: "success" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ ok: true });
+    const row = await lastEvent("plugin_rollback_click");
+    expect(String(row.identity)).toContain(ID);
+    const meta = JSON.parse(String(row.meta));
+    expect(meta.slug).toBe("demo-plugin");
+    expect(meta.outcome).toBe("success");
+  });
+});
+
 describe("违约即拒（schema 就是产品契约）", () => {
   it("未登记的 kind 仍然 400：新事件名必须两侧一起加", async () => {
     const res = await post({ kind: "vault_reset", outcome: "success" });

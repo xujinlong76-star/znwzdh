@@ -7,8 +7,10 @@
  *  - 渲染半：FrequentVisitsRow 给 topFrequentVisits 排好的 6 条 → 行里 6 项都在、
  *    顺序即频次顺序，不多不少（不补推荐、不补兜底）；给空清单 → 渲染为空串；
  *  - SSR 半：renderToString(<HomeFrequentVisits />) 为空串；
- *  - 接线守卫：navigation-content 在 <HomeRecentVisits /> 之后、分类网格之前
- *    挂了该行；容器读全量快照再排频次（不是只读最近 6 条）；源码无 speedDial、
+ *  - HomeQuickDock 接线守卫（W178 正名）：navigation-content 在 mod:speed-dial
+ *    之后、分类网格之前挂载三合一 dock（常用访问已并入其 frequent 页签）；
+ *    HomeFrequentVisits 独立组件当前未挂载，其可达性不在本文件覆盖范围内；
+ *    容器读全量快照再排频次（不是只读最近 6 条）；源码无 speedDial、
  *    无 QuickAccessTray；点击走记快照 + 上报的老链路；
  *    布局守卫：360px 两列（grid-cols-2）、触点 min-h-11（44px）。
  *
@@ -124,7 +126,13 @@ describe('SSR 半：容器首帧不渲染该行（无 hydration 风险）', () =
   })
 })
 
-describe('接线守卫：首页在最近访问行之后、分类网格之前挂了该行', () => {
+/**
+   * W178 正名：此块只守卫 HomeQuickDock 的挂载位置与「常用」页签数据源接线，
+   * **不证明 HomeFrequentVisits 独立组件可达**——该组件当前只定义、未挂载
+   * （见 home-quick-dock.tsx:5 的合并说明；常用访问已并入 dock 的 frequent 页签）。
+   * 独立组件的可达性需真浏览器 E2E，node 环境测不了，缺口如实见文件头。
+   */
+  describe('HomeQuickDock 接线守卫：在速拨之后、分类网格之前挂载，且频繁访问页签有数据源', () => {
   it('navigation-content 通过三合一 HomeQuickDock（含 topFrequentVisits）在分类网格之前呈现常用直达', () => {
     const src = readSrc('src/components/navigation-content.tsx')
     const dockSrc = readSrc('src/components/home-quick-dock.tsx')

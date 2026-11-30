@@ -273,6 +273,10 @@ jobs:
       # 扫的是 apps/web-overlay/public（事实源），此时本作业尚未 vendor，故放在 build 之前。
       - run: node scripts/check-public-asset-size.mjs
         id: web-public-asset-size
+      # 伪守卫静态棘轮（W147/W179）：扫测试源码里的结构性恒绿/恒红断言（C1/C2/C3），
+      # 高危集只许减不许增；无需构建产物，放在 build 之前反馈更快。
+      - run: node scripts/check-pseudo-guards.mjs
+        id: web-pseudo-guards
       - run: pnpm --filter navsphere build
         id: web-build
       # 首屏 JS 预算硬门禁：build 产物已就绪。阈值在 scripts/bundle-budget.json，

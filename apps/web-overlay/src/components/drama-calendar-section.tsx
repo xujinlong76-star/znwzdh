@@ -86,7 +86,7 @@ function CalendarCard({
     <li
       className={
         rescheduled && highlightRescheduled
-          ? "rounded-xl border border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30 p-3 shadow-sm"
+          ? "rounded-xl border border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40 p-3 shadow-sm"
           : "rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 p-3 shadow-sm"
       }
     >

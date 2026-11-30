@@ -8,7 +8,9 @@
  *  - 续季分组只按 item.normalizedBaseTitle（构建时已算好）聚组，
  *    组内按 item.season（构建时已算好）排序；
  *  - 形态只读 item.format；题材只读 item.genres 原值（构建时已归一）；
- *  - 榜单只读 item.chart 的 metricType / rank / metricValue / favorites；
+ *  - 榜单只读 item.chart 的 metricType / rank / metricValue / favorites /
+ *    isPeakMetric（历史峰值标记，2026-11-30 E 线：原始 metric 文本含
+ *    “最高热度”的行才有，榜单区据此贴「历史峰值·待复核」徽章）；
  *  - 排播只读 item.schedule 的 status / releaseDate / expectedMonth /
  *    previousDate / leftReserveListAt。
  * 字典的唯一实现仍在 scripts/adaptDramas.ts，前端不得有副本。
@@ -34,6 +36,8 @@ export interface UnifiedDrama {
     rank: number;
     metricType: "heat" | "search_index";
     metricValue: number;
+    /** 历史峰值标记：原始 metric 文本含“最高热度”时为 true（见 scripts/adaptDramas.ts）。 */
+    isPeakMetric?: boolean;
     favorites?: number;
     likes?: number;
   };

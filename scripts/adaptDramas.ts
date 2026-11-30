@@ -62,6 +62,12 @@ export interface Drama {
     rank: number;
     metricType: 'heat' | 'search_index';
     metricValue: number;
+    /**
+     * 历史峰值标记（2026-11-30 E 线）：原始 metric 文本含“最高热度”时为 true——
+     * 该行数字是历史峰值、不是当日热度；前端据此贴「历史峰值·待复核」徽章。
+     * 非峰值行不写该字段（与 favorites/likes 的缺失省略口径一致）。
+     */
+    isPeakMetric?: boolean;
     favorites?: number;
     likes?: number;
   };
@@ -413,6 +419,11 @@ export function adaptAndCleanDramas(params: {
     const inferredMetricType: 'heat' | 'search_index' =
       item.metricType ?? (/热搜/.test(rawMetric) ? 'search_index' : 'heat');
     const metricValue = item.metricValue ?? parseChineseNumber(rawMetric) ?? 0;
+    // 峰值识别与口径拆分同一正则、同一行：原始 metric 文本含“最高热度”
+    // 即历史峰值（2026-11-30 E 线）。标记跟随最终落库的 chart 行——
+    // 同一剧名跨榜重复时后一行覆盖 chart，isPeakMetric 随之覆写，
+    // 徽章永远只描述该行数字本身的口径，不跨行继承。
+    const isPeakMetric = /最高热度/.test(rawMetric);
 
     if (/热搜/.test(rawMetric)) {
       anomalies.chartMetricSplits.push({
@@ -421,7 +432,7 @@ export function adaptAndCleanDramas(params: {
         assignedTo: 'search_index',
         note: '从热播榜自动拆入热搜榜，避免口径混排',
       });
-    } else if (/最高热度/.test(rawMetric)) {
+    } else if (isPeakMetric) {
       anomalies.chartMetricSplits.push({
         title: drama.title,
         rawMetric,
@@ -434,6 +445,7 @@ export function adaptAndCleanDramas(params: {
       rank: item.rank ?? 999,
       metricType: inferredMetricType,
       metricValue,
+      isPeakMetric: isPeakMetric || undefined,
       favorites: parseChineseNumber(item.favorites),
       likes: parseChineseNumber(item.likes),
     };

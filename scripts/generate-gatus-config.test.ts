@@ -269,7 +269,12 @@ describe("generate-gatus-config：产物不入库（§5）", () => {
 });
 
 describe("generate-gatus-config：真实导航 JSON（只读断言）", () => {
-  it("392 站全量生成通过，报告数字与实测一致", () => {
+  // 2026-11-30 E 线 R7 改写：短剧重构 P1-1 补微信短剧（https://channels.weixin.qq.com/，
+  // 短剧 > 平台短剧）进导航库，基线 392→393；新站为 https 且带证书条件，
+  // https 与 withCertificateCondition 同步 389→390；http 3、groups 14、
+  // loose/slow/suffixedNames 0 未动。实测：node scripts/generate-gatus-config.mjs
+  // --input apps/web-overlay/src/navsphere/content/navigation.json --json。
+  it("393 站全量生成通过，报告数字与实测一致", () => {
     const root = mkdtempSync(join(tmpdir(), "navhub-gatus-real-"));
     try {
       const output = join(root, "gatus-config.yaml");
@@ -282,12 +287,12 @@ describe("generate-gatus-config：真实导航 JSON（只读断言）", () => {
       ]);
       expect(code, out).toBe(0);
       const report = JSON.parse(out);
-      expect(report.total).toBe(392);
-      expect(report.https).toBe(389);
+      expect(report.total).toBe(393);
+      expect(report.https).toBe(390);
       expect(report.http).toBe(3);
       expect(report.groups).toBe(14);
-      expect(report.withCertificateCondition).toBe(389);
-      expect(report.withDomainCondition).toBe(392);
+      expect(report.withCertificateCondition).toBe(390);
+      expect(report.withDomainCondition).toBe(393);
       expect(report.loose).toBe(0);
       expect(report.slow).toBe(0);
       expect(report.suffixedNames).toBe(0);
@@ -315,9 +320,10 @@ describe("generate-gatus-config：真实导航 JSON（只读断言）", () => {
       ]);
       expect(code, out).toBe(0);
       const parsed = parseWithPyYaml(readFileSync(output, "utf8"));
-      expect(parsed.endpoints).toHaveLength(392);
+      // 2026-11-30 E 线 R7 改写：同上，P1-1 补微信短剧致端点 392→393。
+      expect(parsed.endpoints).toHaveLength(393);
       const names = new Set(parsed.endpoints.map((e: any) => `${e.group}\0${e.name}`));
-      expect(names.size).toBe(392);
+      expect(names.size).toBe(393);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

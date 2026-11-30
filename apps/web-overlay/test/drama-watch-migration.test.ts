@@ -128,10 +128,11 @@ describe("buildDramaMigration：真实快照对照", () => {
     expect(unmigrated[0].reason).toContain("已被另一条旧记录认领");
   });
 
-  it("9 组续季关联逐组可迁：每组的 S1 与续季都落到各自的 dr_ id", () => {
+  // 2026-11-30 E 线：重跑导出后 9→10（新增 少夫人来自东北2、夫人她专治不服2 两条续季关联）。
+  it("10 组续季关联逐组可迁：每组的 S1 与续季都落到各自的 dr_ id", () => {
     const withS1 = new Set(ITEMS.filter((d) => d.season === 1).map((d) => d.normalizedBaseTitle));
     const linked = ITEMS.filter((d) => d.season > 1 && withS1.has(d.normalizedBaseTitle));
-    expect(linked.length).toBe(9);
+    expect(linked.length).toBe(10);
     const entries = linked.map((d) => entry({ title: d.title }));
     const { mapping, unmigrated } = buildDramaMigration(entries, ITEMS);
     expect(unmigrated).toEqual([]);

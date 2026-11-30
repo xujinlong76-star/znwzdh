@@ -73,19 +73,21 @@ describe("dr_ id 形状", () => {
 });
 
 describe("续季分组（只用 normalizedBaseTitle / season 既有字段）", () => {
-  it("真实快照：10 组多季，9 条续季有关联 S1", () => {
+  it("真实快照：10 组多季，10 条续季有关联 S1", () => {
     const groups = groupSequels(SNAPSHOT.items);
     const multi = [...groups.values()].filter((g) => g.length > 1);
     expect(multi.length).toBe(10);
     // 续季关联数（A 线 cleaning-report 的 sequelLinkedCount 口径）：
     // season > 1 且同 base 有 S1 的条目数。
+    // 2026-11-30 E 线：重跑导出后 9→10，新增 少夫人来自东北2、夫人她专治不服2
+    // 两条续季关联（P0-5 视图按 metric 重排取 top-30 后带入，净 +1）。
     const withS1 = new Set(
       SNAPSHOT.items.filter((d) => d.season === 1).map((d) => d.normalizedBaseTitle),
     );
     const linked = SNAPSHOT.items.filter(
       (d) => d.season > 1 && withS1.has(d.normalizedBaseTitle),
     );
-    expect(linked.length).toBe(9);
+    expect(linked.length).toBe(10);
   });
 
   it("王妈 S1/S2 互链、家里家外三季成组", () => {
@@ -107,11 +109,14 @@ describe("续季分组（只用 normalizedBaseTitle / season 既有字段）", (
 });
 
 describe("榜单派生（只读 chart 既有字段）", () => {
-  it("真实快照：热播 41 / 热搜 21 / 有收藏数 31", () => {
+  it("真实快照：热播 40 / 热搜 21 / 有收藏数 40", () => {
+    // 2026-11-30 E 线：重跑导出后热播 41→40（和离后我带女儿横扫魔域 802万
+    // 低于 P0-5 视图 top-30 截断，丢 chart；另 12 进 12 出净 -1）、有收藏数
+    // 31→40（新入榜的 12 条峰值行均带 favorites，+12/-3 净 +9）；热搜 21 不变。
     const { heat, search, favorites } = deriveUnifiedRankings(SNAPSHOT.items);
-    expect(heat.length).toBe(41);
+    expect(heat.length).toBe(40);
     expect(search.length).toBe(21);
-    expect(favorites.length).toBe(31);
+    expect(favorites.length).toBe(40);
     expect(heat[0].title).toBe("十八岁太奶奶驾到，重整家族荣耀第三部");
     expect(heat[0].chart?.rank).toBe(1);
     expect(search[0].title).toBe("候鸟南渡");
@@ -181,9 +186,11 @@ describe("排播派生（只读 schedule 既有字段）", () => {
 });
 
 describe("题材 chips 与过滤（只计主网格真人区）", () => {
-  it("真实快照：爱情 27 居首，漫剧不进 chips", () => {
+  it("真实快照：爱情 33 居首，漫剧不进 chips", () => {
     const options = unifiedGenreOptions(SNAPSHOT.items);
-    expect(options[0]).toEqual({ name: "爱情", count: 27 });
+    // 2026-11-30 E 线：重跑导出后爱情 27→33（P0-5 视图重排带入的 12 条峰值行
+    // 多为爱情题材）；仍居首，漫剧题材奇幻仍不进 chips。
+    expect(options[0]).toEqual({ name: "爱情", count: 33 });
     // 漫剧才有的题材（奇幻只在漫剧里）不进 chips。
     expect(options.some((o) => o.name === "奇幻")).toBe(false);
   });
@@ -193,9 +200,11 @@ describe("题材 chips 与过滤（只计主网格真人区）", () => {
       "王妈在顾家当保姆后全家只会搞笑了",
       "王妈在顾家当保姆后全家只会搞笑了第二季",
     ]);
-    expect(filterUnifiedDramas(SNAPSHOT.items, "", "爱情", "all").length).toBe(27);
-    expect(filterUnifiedDramas(SNAPSHOT.items, "", "", "comic_long").length).toBe(9);
-    expect(filterUnifiedDramas(SNAPSHOT.items, "", "", "live_action").length).toBe(152);
+    // 2026-11-30 E 线：重跑导出后爱情 27→33、漫剧 9→7（咱家剑宗团宠小师妹
+    // 两季出榜）、真人 152→154（统一总数仍 161）。
+    expect(filterUnifiedDramas(SNAPSHOT.items, "", "爱情", "all").length).toBe(33);
+    expect(filterUnifiedDramas(SNAPSHOT.items, "", "", "comic_long").length).toBe(7);
+    expect(filterUnifiedDramas(SNAPSHOT.items, "", "", "live_action").length).toBe(154);
     expect(filterUnifiedDramas(SNAPSHOT.items, "不存在的剧", "", "all")).toEqual([]);
   });
 });

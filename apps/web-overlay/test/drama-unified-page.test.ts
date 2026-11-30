@@ -155,7 +155,8 @@ describe("/drama 页（统一 JSON）：P1-5/P1-6/文案收敛/P2-4", () => {
     expect(html).toContain('id="drama-search"');
     expect(html).toContain("按题材筛选");
     expect(html).toContain("按形态筛选");
-    expect(html).toContain("爱情（27）");
+    // 2026-11-30 E 线：重跑导出后爱情 27→33（P0-5 视图重排带入的峰值行多为爱情题材）。
+    expect(html).toContain("爱情（33）");
     expect(html).toContain("真人短剧");
     expect(html).toContain("漫剧");
   });
@@ -194,10 +195,11 @@ describe("/drama 页（统一 JSON）：P1-5/P1-6/文案收敛/P2-4", () => {
     expect(html).toContain("同系列");
   });
 
-  it("榜单/漫剧/日历/平台区齐全：热播 41、漫剧 9 部、改档雷达与月份 Tab 在位", () => {
+  // 2026-11-30 E 线：重跑导出后热播 41→40、漫剧 9→7（见 drama-unified.test.ts 同源注释）。
+  it("榜单/漫剧/日历/平台区齐全：热播 40、漫剧 7 部、改档雷达与月份 Tab 在位", () => {
     watchlistState.entries = [];
     const html = render();
-    expect(html).toContain("热播榜（41）");
+    expect(html).toContain("热播榜（40）");
     expect(html).toContain("十八岁太奶奶驾到，重整家族荣耀第三部");
     expect(html).toContain("漫剧区");
     expect(html).toContain("悍妻当家，靠美食扶起一家软骨头");

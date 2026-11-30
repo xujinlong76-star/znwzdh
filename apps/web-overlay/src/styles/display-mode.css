@@ -91,9 +91,15 @@
  * - glow：品牌微光——主色 color-mix 光晕，只在静息态加一层淡光，不动
  *   卡片自身的 hover 阴影。
  * - frosted：毛玻璃——backdrop-filter: blur(12px) + 半透明卡面。
- *   I3 未决：SiteCard 的 glass 面经 :root[data-has-wallpaper="true"]
- *   才开毛玻璃，但该属性的设置点未定位；网格级 frosted 暂不设壁纸门控，
- *   待 I3 确认后再补门控。
+ *   I3 已决（2026-11-30 实查）：`data-has-wallpaper` 的设置点在
+ *   `<main id="main-content">`（navigation-content.tsx:1785，挂载后
+ *   有自定义壁纸且 URL 过白名单时才置 'true'），不在 `:root` 上——
+ *   `:root[data-has-wallpaper="true"]` 写法永远匹配不到，门控须写成
+ *   `#main-content[data-has-wallpaper="true"]` 后代选择器（与
+ *   globals.css:976 的 `[data-has-wallpaper="true"] .nav-card-deferred`
+ *   同款写法）。只有 backdrop-filter 进门控（GPU 合成层成本所在，
+ *   与 SiteCard glass 面「无壁纸不开毛玻璃」同理）；半透明卡面不进
+ *   门控，frosted 在无壁纸时仍是半透明表面，只是不开模糊。
  * - terminal：基线，终端形态（等宽字体、">_ " 前缀、3px 指示条）已在
  *   TerminalRowItemView 的 markup 里，不由网格 CSS 再造。
  * ------------------------------------------------------------------ */
@@ -108,9 +114,13 @@
 }
 
 .nav-site-grid[data-surface="frosted"] > [data-site-id] {
+  background-color: color-mix(in oklab, var(--nh-card) 72%, transparent);
+}
+
+/* I3 门控：只有自定义壁纸开启时才开毛玻璃（见上）。 */
+#main-content[data-has-wallpaper="true"] .nav-site-grid[data-surface="frosted"] > [data-site-id] {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  background-color: color-mix(in oklab, var(--nh-card) 72%, transparent);
 }
 
 .nav-site-grid[data-surface="terminal"] {

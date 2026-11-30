@@ -62,8 +62,8 @@ export function rotateHotwords(
   if (pool.length === 0) return []
   if (pool.length <= size) return pool
   const pageCount = Math.ceil(pool.length / size)
-  const safePage = Number.isFinite(page) ? Math.trunc(page) : 0
-  const index = ((safePage % pageCount) + pageCount) % pageCount
+  const safePage = Number.isFinite(page) ? Math.max(0, Math.trunc(page)) : 0
+  const index = safePage % pageCount
   return pool.slice(index * size, index * size + size)
 }
 

@@ -19,7 +19,7 @@ import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { Input } from '@/registry/new-york/ui/input'
 import { Command, CommandList } from '@/registry/new-york/ui/command'
-import { Search, X, Star, Clock, Loader2, Sparkles, Layers, GitCompare, Zap, ArrowRight, GitFork, Store, Download, ExternalLink, PencilLine, Share2, Upload, RotateCcw, LayoutTemplate, Sun, Moon, Accessibility, Plus, Wrench, Calculator, Braces, Binary, Link2, KeyRound, Timer, Terminal, Hash, Globe, Network, Palette, CalendarDays, Regex, Scale, Activity, Ruler, Fingerprint, Radar, Maximize2 } from 'lucide-react'
+import { Search, X, Star, Clock, Loader2, Sparkles, Layers, GitCompare, Zap, ArrowRight, GitFork, Store, Download, ExternalLink, PencilLine, Share2, Upload, RotateCcw, LayoutTemplate, Sun, Moon, Accessibility, Plus, Wrench, Calculator, Braces, Binary, Link2, KeyRound, Timer, Terminal, Hash, Globe, Network, Palette, CalendarDays, Regex, Scale, Activity, Ruler, Fingerprint, Radar, Maximize2, TrendingUp, RefreshCw } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
 import {
   searchSites,
@@ -46,6 +46,13 @@ import {
   toRecentSearchItems,
   type RecentSearchItem,
 } from '@/lib/recent-search'
+import {
+  HOTWORD_PAGE_SIZE,
+  buildSearchDropdownSections,
+  hotwordPageCount,
+  hotwordRotateAnnouncement,
+} from '@/lib/search-dropdown'
+import { fetchHotwords } from '@/lib/hotwords-fetch'
 import { pluginKindLabel } from '@/lib/plugins/plugin-manifest'
 import { OFFLINE_RECENT_LIMIT, buildMruNormBySiteId, recordOfflineVisit, readOfflineVisits, splitRecentVisitsForBoost, type RecentVisit } from '@/lib/offline-recent'
 import { highlightParts } from '@/lib/highlight'
@@ -445,6 +452,13 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
   const [recentDegraded, setRecentDegraded] = useState(false)
   /** 清空最近搜索的两步确认是否已 armed（同 /me/history「清空全部」→「确认清空全部」） */
   const [confirmClearRecent, setConfirmClearRecent] = useState(false)
+  /** #4「大家都在搜」：热词池（GET /api/search/hotwords，前 8 条真查询词），
+      空面板打开时取一次并缓存当次会话（hotwordsFetchedRef 守卫），换批纯
+      本地轮换、零请求；取数失败/空池时整组隐藏、不提示。 */
+  const [hotwords, setHotwords] = useState<string[]>([])
+  const [hotPage, setHotPage] = useState(0)
+  /** 换批后的读屏播报（只播报一次批号，不报全部词；见下方 sr-only status 区）。 */
+  const [hotAnnouncement, setHotAnnouncement] = useState('')
   /** 知识图谱对标与实体关联方案命中 */
   const [relationHits, setRelationHits] = useState<HubSiteRelation[]>([])
   /** 智能析取到的分面筛选意图 */
@@ -480,7 +494,10 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
   const [retryToken, setRetryToken] = useState(0)
   const searchRef = useRef<HTMLDivElement>(null)
   const resultsPanelRef = useRef<HTMLDivElement>(null)
+  const suggestPanelRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  /** 热词当次会话只取一次（面板常驻挂载，ref 守卫即会话缓存）。 */
+  const hotwordsFetchedRef = useRef(false)
   useEffect(() => {
     if (!autoFocus) return
     setIsFocused(true)
@@ -768,6 +785,14 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
 
       setConfirmClearRecent(false)
       void refreshRecent()
+      // #4 热词：空面板打开时取一次并缓存当次会话（ref 守卫，不阻塞首屏，
+      // Palette 已懒挂载；失败返回 []，整组隐藏、不提示）。
+      if (!hotwordsFetchedRef.current) {
+        hotwordsFetchedRef.current = true
+        void fetchHotwords().then((words) => {
+          setHotwords(words)
+        })
+      }
     }
   }, [isFocused, query, refreshRecent])
 
@@ -1405,12 +1430,34 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     [query, recent, allCollections, suggestions],
   )
 
+  /** #4 下拉两区组合：最近搜索（上限 8）+ 大家都在搜（当页 4 条，已排重）。 */
+  const dropdownSections = useMemo(
+    () =>
+      buildSearchDropdownSections({
+        recent: recent.map((item) => item.query),
+        hotwords,
+        hotPage,
+        hotPageSize: HOTWORD_PAGE_SIZE,
+      }),
+    [recent, hotwords, hotPage],
+  )
+  /** 热词总页数（按排重后池子动态算）：1 页时藏换一批按钮。 */
+  const hotPageTotal = hotwordPageCount(dropdownSections.hotTotal, HOTWORD_PAGE_SIZE)
+
   /** 采纳一条建议：历史 / 相关搜索行把词填回输入框（面板不关闭，可继续改）；
       专题行是 Link 直接进专题页，不走这里。 */
   const applySuggestion = useCallback((value: string) => {
     setQuery(value)
     inputRef.current?.focus()
   }, [])
+
+  /** #4 换一批：只改本地页码 state、不发新请求（轮换是纯本地计算）；
+      换批后 live region 播报一次批号（见 hotwordRotateAnnouncement）。 */
+  const handleRotateHotwords = useCallback(() => {
+    const next = hotPage + 1
+    setHotPage(next)
+    setHotAnnouncement(hotwordRotateAnnouncement(next, hotPageTotal))
+  }, [hotPage, hotPageTotal])
 
   const openSite = useCallback((hit: HubSearchHit) => {
     const site = hit.site
@@ -1473,21 +1520,31 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
   const relatedStartIndex = rankedHits.exact.length + rankedHits.keyword.length
   const exactSiteFirst = rankedHits.exact.length > 0
 
+  /** 空面板行（最近搜索 + 大家都在搜）同样进统一扁平键盘导航表：
+      ↑↓ 在两区行里线性移动、首尾循环；组头与「换一批」「清空」按钮不进
+      循环（按钮用 Tab 到达）。有查询时走既有 buildPaletteNavItems。 */
+  const isEmptyPanelOpen = isFocused && !query.trim() && !aiMode && !similarMode
   const navItems = useMemo(() => {
-    if (!showResults) return [] as Array<{ id: string; kind: 'plugin' | 'site' | 'diy' | 'suggestion' | 'favorite' | 'action' | 'tool' | 'quicklink' }>
-    return buildPaletteNavItems({
-      suggestionIds: suggestionGroups.flatMap((g) => g.items.map((s) => `suggestion-${s.key}`)),
-      quicklinkIds: matchedPaletteQuicklinks.map((q) => q.key),
-      diyIds: matchedDiyActions.map((d) => `diy-${d.key}`),
-      sceneIds: matchedSceneActions.map((s) => `scene-${s.key}`),
-      favoriteIds: matchedPaletteFavorites.map((f) => `favorite-${f.siteId}`),
-      actionIds: matchedPaletteActions.map((a) => `action-${a.id}`),
-      toolIds: matchedPaletteTools.map((t) => `tool-${t.id}`),
-      pluginIds: pluginItems.map((p) => `plugin-${p.id}`),
-      siteIds: displayHits.map((h) => `site-${h.siteId}`),
-      sitesFirst: exactSiteFirst,
-    })
-  }, [showResults, suggestionGroups, matchedPaletteQuicklinks, matchedDiyActions, matchedSceneActions, matchedPaletteFavorites, matchedPaletteActions, matchedPaletteTools, pluginItems, displayHits, exactSiteFirst])
+    if (showResults) {
+      return buildPaletteNavItems({
+        suggestionIds: suggestionGroups.flatMap((g) => g.items.map((s) => `suggestion-${s.key}`)),
+        quicklinkIds: matchedPaletteQuicklinks.map((q) => q.key),
+        diyIds: matchedDiyActions.map((d) => `diy-${d.key}`),
+        sceneIds: matchedSceneActions.map((s) => `scene-${s.key}`),
+        favoriteIds: matchedPaletteFavorites.map((f) => `favorite-${f.siteId}`),
+        actionIds: matchedPaletteActions.map((a) => `action-${a.id}`),
+        toolIds: matchedPaletteTools.map((t) => `tool-${t.id}`),
+        pluginIds: pluginItems.map((p) => `plugin-${p.id}`),
+        siteIds: displayHits.map((h) => `site-${h.siteId}`),
+        sitesFirst: exactSiteFirst,
+      })
+    }
+    if (!isEmptyPanelOpen) return [] as Array<{ id: string; kind: 'recent' | 'hot' }>
+    return [
+      ...dropdownSections.recent.map((word) => ({ id: `recent-${word}`, kind: 'recent' as const })),
+      ...dropdownSections.hot.map((word) => ({ id: `hot-${word}`, kind: 'hot' as const })),
+    ]
+  }, [showResults, isEmptyPanelOpen, dropdownSections, suggestionGroups, matchedPaletteQuicklinks, matchedDiyActions, matchedSceneActions, matchedPaletteFavorites, matchedPaletteActions, matchedPaletteTools, pluginItems, displayHits, exactSiteFirst])
 
   const navIndexById = useMemo(() => {
     const map = new Map<string, number>()
@@ -1498,15 +1555,19 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
   // 查询词或结果集变化后，旧高亮可能指向另一条站点：归零比「跳到第 5 条」更可预期
   useEffect(() => {
     setActiveIndex(-1)
+    setHotAnnouncement('')
   }, [query])
 
   useEffect(() => {
     if (activeIndex >= navItems.length) setActiveIndex(-1)
   }, [activeIndex, navItems.length])
 
-  /** 按扁平索引找真实行（插件是 Link、站点是 cmdk Item，二者 id 生成方式不同） */
+  /** 按扁平索引找真实行（插件是 Link、站点是 cmdk Item，二者 id 生成方式不同；
+      空面板行在 suggest 面板里找，结果面板行在 results 面板里找） */
   const findOptionElement = useCallback((index: number) => {
-    return resultsPanelRef.current?.querySelector<HTMLElement>(`[data-nav-index="${index}"]`) ?? null
+    return resultsPanelRef.current?.querySelector<HTMLElement>(`[data-nav-index="${index}"]`)
+      ?? suggestPanelRef.current?.querySelector<HTMLElement>(`[data-nav-index="${index}"]`)
+      ?? null
   }, [])
 
   /** 把高亮项滚进可视区（结果面板自身可滚动，浏览器默认只滚外层） */
@@ -1558,7 +1619,29 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
         setSimilarSubmitReq((prev) => ({ query: q, resetTrail: true, seq: (prev?.seq ?? 0) + 1 }))
         return
       }
-      if (!showResults) return
+      if (!showResults) {
+        // 空面板：↑↓ 在最近搜索 + 大家都在搜两区行里循环；回车采纳高亮行
+        // （setQuery 回填，与点选同行为）；无高亮时回车不做任何事。
+        if (!isEmptyPanelOpen || navItems.length === 0) return
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault()
+          setActiveIndex((prev) => {
+            if (e.key === 'ArrowDown') return prev < 0 ? 0 : (prev + 1) % navItems.length
+            return prev <= 0 ? navItems.length - 1 : prev - 1
+          })
+          return
+        }
+        if (e.key === 'Enter') {
+          if (activeIndex < 0) return
+          const el = findOptionElement(activeIndex)
+          if (el) {
+            e.preventDefault()
+            el.click()
+          }
+          return
+        }
+        return
+      }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         if (navItems.length === 0) return
         e.preventDefault()
@@ -1643,7 +1726,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
         inputRef.current?.blur()
       }
     },
-    [showResults, navItems.length, activeIndex, findOptionElement, aiMode, similarMode, query, quicklinkMatch, openQuicklink, toast],
+    [showResults, isEmptyPanelOpen, navItems.length, activeIndex, findOptionElement, aiMode, similarMode, query, quicklinkMatch, openQuicklink, toast],
   )
 
   const panel = planSearchPanel({
@@ -2068,7 +2151,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
               : displayHits.length > 0 || pluginItems.length > 0 || matchedPaletteFavorites.length > 0 || matchedPaletteActions.length > 0 || matchedPaletteTools.length > 0
                 ? `找到 ${displayHits.length + pluginItems.length + matchedPaletteFavorites.length + matchedPaletteActions.length + matchedPaletteTools.length} 条结果`
                 : '没有找到匹配结果'
-            : ''}
+            : hotAnnouncement}
       </p>
 
       {isFocused && (aiMode || similarMode) && (
@@ -2121,7 +2204,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       )}
 
       {isFocused && !aiMode && !similarMode && !query.trim() && (
-        <div id="navhub-search-suggest-panel" className="fixed inset-x-3 top-[calc(3.75rem+max(env(safe-area-inset-top,0px),0px))] sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:w-[min(660px,calc(100vw-2rem))] md:w-[min(680px,calc(100vw-19rem))] mt-0 sm:mt-2.5 bg-popover text-popover-foreground border border-border rounded-xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 z-50 max-h-[min(75vh,calc(100dvh-120px))] overflow-y-auto divide-y divide-border/60 animate-in fade-in-50 zoom-in-95 duration-150">
+        <div id="navhub-search-suggest-panel" ref={suggestPanelRef} className="fixed inset-x-3 top-[calc(3.75rem+max(env(safe-area-inset-top,0px),0px))] sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:w-[min(660px,calc(100vw-2rem))] md:w-[min(680px,calc(100vw-19rem))] mt-0 sm:mt-2.5 bg-popover text-popover-foreground border border-border rounded-xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 z-50 max-h-[min(75vh,calc(100dvh-120px))] overflow-y-auto divide-y divide-border/60 animate-in fade-in-50 zoom-in-95 duration-150">
           {unifiedModeHeader}
           {/* 融合快启条：在默认空面板顶部一键直达 AI 场景找站或热门站点找相似 */}
           <div className="p-2.5 bg-gradient-to-r from-primary/6 via-transparent to-sky-500/6 space-y-2">
@@ -2395,12 +2478,18 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
               </div>
               <div className="p-1">
                 {/* R3：行容器是 div，点选回填区与 × 按钮并列——<button> 里
-                    不能再嵌 <button>；× 命中区 32px，触屏 44px，不进 navItems */}
+                    不能再嵌 <button>；× 命中区 32px，触屏 44px；回填行进
+                    navItems（↑↓ 可达），× 按钮不进导航表。 */}
                 {recent.map((item) => (
                   <div key={item.id} className="flex items-center gap-1 rounded hover:bg-accent/50">
                     <button
                       type="button"
-                      className="min-w-0 flex-1 text-left px-3 py-1.5 text-xs rounded text-muted-foreground hover:text-foreground flex items-center justify-between gap-2"
+                      role="option"
+                      id={`navhub-search-opt-${navIndexById.get(`recent-${item.query}`) ?? -1}`}
+                      data-nav-index={navIndexById.get(`recent-${item.query}`) ?? -1}
+                      data-nav-item="recent"
+                      aria-selected={(navIndexById.get(`recent-${item.query}`) ?? -1) === activeIndex}
+                      className={`min-w-0 flex-1 text-left px-3 py-1.5 text-xs rounded text-muted-foreground hover:text-foreground flex items-center justify-between gap-2 ${(navIndexById.get(`recent-${item.query}`) ?? -1) === activeIndex ? 'bg-accent text-accent-foreground' : ''}`}
                       onClick={() => setQuery(item.query)}
                     >
                       <span className="truncate min-w-0">{item.query}</span>
@@ -2419,6 +2508,48 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                       <X className="h-3.5 w-3.5" aria-hidden />
                     </button>
                   </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* #4「大家都在搜」：最近搜索组之后；取数失败/空池时整组隐藏不提示；
+              池 ≤4 条（总页数 1）时藏换一批按钮；热词行进统一扁平键盘导航表、
+              组头 role="group"；点击沿用最近搜索的 setQuery 回填。 */}
+          {dropdownSections.hot.length > 0 && (
+            <div role="group" aria-label="大家都在搜">
+              <div className="px-3.5 py-2 text-xs font-medium text-muted-foreground flex items-center justify-between gap-1.5 bg-muted/40">
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <TrendingUp className="h-3 w-3 shrink-0" aria-hidden /> 大家都在搜
+                </span>
+                {hotPageTotal > 1 && (
+                  <button
+                    type="button"
+                    aria-label="换一批，大家都在搜"
+                    title="换一批"
+                    onClick={handleRotateHotwords}
+                    className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded px-3 text-xs font-medium text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden /> 换一批
+                  </button>
+                )}
+              </div>
+              <div className="p-1">
+                {dropdownSections.hot.map((word) => (
+                  <button
+                    key={word}
+                    type="button"
+                    role="option"
+                    className={`flex min-h-11 w-full items-center justify-between gap-2 rounded px-3 py-2.5 text-left text-sm text-muted-foreground hover:text-foreground ${(navIndexById.get(`hot-${word}`) ?? -1) === activeIndex ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/50'}`}
+                    id={`navhub-search-opt-${navIndexById.get(`hot-${word}`) ?? -1}`}
+                    data-nav-index={navIndexById.get(`hot-${word}`) ?? -1}
+                    data-nav-item="hot"
+                    aria-selected={(navIndexById.get(`hot-${word}`) ?? -1) === activeIndex}
+                    onClick={() => setQuery(word)}
+                  >
+                    <span className="truncate min-w-0">{word}</span>
+                    <ArrowRight className="h-3 w-3 shrink-0 opacity-40" aria-hidden />
+                  </button>
                 ))}
               </div>
             </div>

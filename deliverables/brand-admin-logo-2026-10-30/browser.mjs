@@ -14,6 +14,12 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const BASE = 'http://127.0.0.1:3420'
+// S-02：管理员口令不再写进脚本，改读环境变量 NAVHUB_ADMIN_PASSWORD；未设置即
+// 拒绝运行。涉事口令须由用户轮换（本脚本只改代码，不轮换口令）。
+const ADMIN_PASSWORD = process.env.NAVHUB_ADMIN_PASSWORD
+if (!ADMIN_PASSWORD) {
+  throw new Error('[navhub] 请设置环境变量 NAVHUB_ADMIN_PASSWORD 后再运行本脚本（口令不再写进脚本）。')
+}
 const OUT = join(process.cwd(), 'deliverables/brand-admin-logo-2026-10-30')
 mkdirSync(OUT, { recursive: true })
 const LOGO = '/icons/icon-192.png'
@@ -56,7 +62,7 @@ page.on('pageerror', (err) => pageErrors.push(err.message))
 try {
   const csrf = await (await context.request.get(BASE + '/api/auth/csrf')).json()
   const login = await context.request.post(BASE + '/api/auth/callback/credentials', {
-    form: { csrfToken: csrf.csrfToken, username: 'admin', password: 'sk-ai6-admin', callbackUrl: BASE + '/admin' },
+    form: { csrfToken: csrf.csrfToken, username: 'admin', password: ADMIN_PASSWORD, callbackUrl: BASE + '/admin' },
   })
   assert('凭证登录成功（管理端会话可用）', login.status() === 200 || login.status() === 302, { status: login.status() })
   const session = await (await context.request.get(BASE + '/api/auth/session')).json()

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi, afterAll } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi, afterAll } from "vitest";
 import type { Session } from "next-auth";
 import { encode } from "next-auth/jwt";
 
@@ -10,10 +10,22 @@ vi.mock("next/headers", () => ({
   headers: mocks.headers,
 }));
 
-import { authSecret } from "../src/lib/auth.config";
-import { readRequestSessionGovernance } from "../src/lib/session-governance";
+// S-03：auth.config 缺 secret 即拒启，不再有回退值可静态导入；session-governance
+// 本身也静态导入 auth.config，因此两个模块都在 beforeAll 配好 secret 后动态导入。
+// （静态 import 会在用例收集期就求值 auth.config，那时还没有 secret，直接抛错。）
+let secret = "";
+let readRequestSessionGovernance: typeof import("../src/lib/session-governance").readRequestSessionGovernance;
 
-const secret = authSecret;
+beforeAll(async () => {
+  (process.env as Record<string, string | undefined>).AUTH_SECRET = "s".repeat(40);
+  (process.env as Record<string, string | undefined>).NODE_ENV = "test";
+  // isolate:false 下同 worker 可能已缓存其它环境加载的 auth.config，先清掉再导。
+  vi.resetModules();
+  const mod = await import("../src/lib/auth.config");
+  secret = mod.authSecret;
+  readRequestSessionGovernance = (await import("../src/lib/session-governance"))
+    .readRequestSessionGovernance;
+});
 const session = {
   user: { id: "admin", name: "管理员" },
   expires: new Date(Date.now() + 60_000).toISOString(),

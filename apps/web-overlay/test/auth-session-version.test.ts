@@ -60,6 +60,7 @@ const envKeys = [
   "NAVHUB_API_BASE_URL",
   "NAVHUB_AUTH_REQUIRED",
   "NAVHUB_ALLOW_DEFAULT_PASSWORD",
+  "NAVHUB_TOKEN_STORE_KEY",
   "GITHUB_CLIENT_ID",
   "GITHUB_CLIENT_SECRET",
 ] as const;
@@ -268,5 +269,117 @@ describe("credentials 口令版本会话链", () => {
     mocks.governance = { sid: "admin-sid", issuedAt: 123 };
     mocks.hubSessionRevoked.mockResolvedValueOnce(null);
     await expect(mod.verifyAdminSession()).resolves.toMatchObject({ ok: false, status: 401 });
+  });
+});
+
+describe("S-04：bypass 与默认口令已删除，空口令任何环境都拒绝", () => {
+  type AuthorizeFn = (
+    credentials: Record<string, string>,
+    request: Record<string, unknown>
+  ) => Promise<Record<string, unknown> | null>;
+
+  async function loadProvider(): Promise<AuthorizeFn> {
+    const mod = await loadAuth();
+    const provider = mod.authOptions.providers[0] as unknown as { authorize: AuthorizeFn };
+    return provider.authorize;
+  }
+
+  beforeEach(() => {
+    // API 登录通道打桩为 401：断言目标是「默认口令/bypass 不再放行」，不应依赖
+    // 真实中枢，也不应让 fetch 真的去连 http://hub.test。
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ ok: false }), {
+          status: 401,
+          headers: { "content-type": "application/json" },
+        })
+      )
+    );
+  });
+
+  it("bypass='true' 不再放行（开发环境 + 废弃开关置 1 也不行）", async () => {
+    const authorize = await loadProvider();
+    setEnv("NAVHUB_ALLOW_DEFAULT_PASSWORD", "1");
+    await expect(
+      authorize({ bypass: "true", username: "admin", password: "" }, {})
+    ).resolves.toBeNull();
+    await expect(
+      authorize({ bypass: "true", username: "admin", password: "admin123" }, {})
+    ).resolves.toBeNull();
+  });
+
+  it("默认口令（admin / admin123 / navhub / 123456）一律拒绝", async () => {
+    const authorize = await loadProvider();
+    for (const password of ["admin", "admin123", "navhub", "123456"]) {
+      await expect(authorize({ username: "admin", password }, {})).resolves.toBeNull();
+    }
+  });
+
+  it("空口令任何环境都拒绝（留空即登录已删除）", async () => {
+    const authorize = await loadProvider();
+    await expect(authorize({ username: "admin", password: "" }, {})).resolves.toBeNull();
+    await expect(authorize({ username: "admin", password: "   " }, {})).resolves.toBeNull();
+    await expect(authorize({ username: "", password: "" }, {})).resolves.toBeNull();
+  });
+
+  it("配置了环境变量管理员密码时，合法口令仍可登录（现有合法登录不受损）", async () => {
+    const authorize = await loadProvider();
+    setEnv("NAVHUB_ADMIN_PASSWORD", "correct-horse-battery-staple");
+    await expect(
+      authorize({ username: "admin", password: "correct-horse-battery-staple" }, {})
+    ).resolves.toMatchObject({ id: "admin", email: "admin@navhub.local" });
+    await expect(
+      authorize({ username: "admin", password: "wrong-password" }, {})
+    ).resolves.toBeNull();
+  });
+});
+
+describe("S-05：auth.ts 的 jwt 回调同样不得默认 sub='admin'", () => {
+  it("user 无 id 且 token 无 sub → 返回 null（拒发 token）", async () => {
+    const mod = await loadAuth();
+    const { jwt } = callbacks(mod);
+    await expect(
+      jwt({ token: {}, user: { role: "user" }, account: { provider: "credentials" } })
+    ).resolves.toBeNull();
+  });
+
+  it("user 有 id → sub 取 user.id，不写 admin", async () => {
+    const mod = await loadAuth();
+    const { jwt } = callbacks(mod);
+    const token = await jwt({
+      token: { sub: "old-sub" },
+      user: { id: "user-1", role: "user", passwordVersion: 7 },
+      account: { provider: "credentials" },
+    });
+    expect(token).toMatchObject({ sub: "user-1" });
+  });
+});
+
+describe("S-03：服务端令牌仓改用独立密钥（与会话密钥分离）", () => {
+  it("配了 NAVHUB_TOKEN_STORE_KEY 时令牌可加密存取", async () => {
+    setEnv("NAVHUB_TOKEN_STORE_KEY", "t".repeat(40));
+    const mod = await loadAuth();
+    const { jwt } = callbacks(mod);
+    const token = await jwt({
+      token: { sub: "user-1" },
+      user: { id: "user-1", role: "user" },
+      account: { provider: "github", access_token: "ghp-test-token-value" },
+    });
+    expect(token).not.toBeNull();
+    expect(mod.getServerGithubToken("user-1")).toBe("ghp-test-token-value");
+    expect(mod.getServerGithubToken("other-user")).toBeUndefined();
+  });
+
+  it("未配独立密钥时用进程内一次性随机密钥，同一进程内仍可存取", async () => {
+    const mod = await loadAuth();
+    const { jwt } = callbacks(mod);
+    const token = await jwt({
+      token: { sub: "user-2" },
+      user: { id: "user-2", role: "user" },
+      account: { provider: "github", access_token: "ghp-test-token-value-2" },
+    });
+    expect(token).not.toBeNull();
+    expect(mod.getServerGithubToken("user-2")).toBe("ghp-test-token-value-2");
   });
 });

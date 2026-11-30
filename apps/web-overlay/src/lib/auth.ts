@@ -50,8 +50,14 @@ class EncryptedServerTokenStore {
 
   private getEncryptionKey(): Buffer {
     if (!this.keyCache) {
-      const secret = authSecret || 'navhub-token-storage-default-key'
-      this.keyCache = scryptSync(secret, 'navhub-oauth-server-token-salt', 32)
+      // S-03：令牌仓密钥与会话密钥（authSecret）分离。优先读独立环境变量
+      // NAVHUB_TOKEN_STORE_KEY；未配时用进程内一次性随机密钥——令牌仓只在内存里
+      // 存活（24h TTL，进程重启即清空），随机密钥已足够；仓库内不再保留任何
+      // 写死密钥，也不再拿会话 secret 派生。
+      const storeSecret = process.env.NAVHUB_TOKEN_STORE_KEY?.trim()
+      this.keyCache = storeSecret
+        ? scryptSync(storeSecret, 'navhub-oauth-server-token-salt', 32)
+        : randomBytes(32)
     }
     return this.keyCache
   }
@@ -147,44 +153,20 @@ const providers: NextAuthConfig['providers'] = [
     credentials: {
       username: { label: '账号/身份', type: 'text' },
       password: { label: '管理密码或 Token', type: 'password' },
-      bypass: { label: '快捷通道', type: 'hidden' },
     },
     async authorize(credentials) {
-      const isDev = process.env.NODE_ENV !== 'production'
-      const authRequired =
-        process.env.NAVHUB_AUTH_REQUIRED === 'true' || process.env.NAVHUB_AUTH_REQUIRED === '1'
-
-      // 生产环境绝对禁止不安全登录（Fail-Closed 原则）
-      const allowInsecureLogin =
-        isDev &&
-        (process.env.NAVHUB_ALLOW_DEFAULT_PASSWORD === '1' ||
-          process.env.NAVHUB_ALLOW_DEFAULT_PASSWORD === 'true' ||
-          !authRequired)
-      if (!isDev && allowInsecureLogin) {
-        console.warn(
-          '[navhub][安全警告] 生产环境开启了不安全登录通道（NAVHUB_ALLOW_DEFAULT_PASSWORD）：' +
-            '快捷登录与默认口令可用。请尽快配置 NAVHUB_ADMIN_PASSWORD 并移除该开关。'
-        )
-      }
-
-      // 1. 本地单机 / 开发调试快速登录通道
-      if (credentials?.bypass === 'true') {
-        if (allowInsecureLogin) {
-          return {
-            id: 'admin',
-            name: '本地管理员',
-            email: 'admin@navhub.local',
-            image: '/icons/icon-192.png',
-            role: 'admin',
-          }
-        }
-      }
-
+      // S-04（2026-11-30 codefix-auth）：bypass 快捷登录通道与默认口令表已删除。
+      // 曾有的 allowInsecureLogin 总闸（NODE_ENV !== 'production'）与
+      // NAVHUB_ALLOW_DEFAULT_PASSWORD 开关一并废弃；其后的生产警告分支恒为假
+      // （死代码）也随之删除。空口令在任何环境都直接拒绝。
       const rawUsername = typeof credentials?.username === 'string' ? credentials.username.trim() : ''
       const rawPassword = typeof credentials?.password === 'string' ? credentials.password.trim() : ''
       const username = rawUsername || 'admin'
 
-      // 2. 环境变量管理员密码校验 (NAVHUB_ADMIN_PASSWORD / ADMIN_PASSWORD)
+      // 空口令在任何环境都拒绝：不允许「留空即登录」。
+      if (!rawPassword) return null
+
+      // 1. 环境变量管理员密码校验 (NAVHUB_ADMIN_PASSWORD / ADMIN_PASSWORD)
       // P0-6：timingSafeEqual 替代裸 ===，防时序泄露（普通用户口令链路已做到，管理员通道此前是裸比较）
       const envAdminPassword = process.env.NAVHUB_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD
       if (envAdminPassword && timingSafeEq(rawPassword, envAdminPassword)) {
@@ -197,7 +179,7 @@ const providers: NextAuthConfig['providers'] = [
         }
       }
 
-      // 3. API Token / Master Token 静态凭证比对
+      // 2. API Token / Master Token 静态凭证比对
       const validTokens = [
         process.env.NAVHUB_ADMIN_TOKEN,
         process.env.NAVHUB_STORAGE_TOKEN,
@@ -215,12 +197,12 @@ const providers: NextAuthConfig['providers'] = [
         }
       }
 
-      // 4. 真实用户凭证登录（邮箱/用户名 + 密码）
+      // 3. 真实用户凭证登录（邮箱/用户名 + 密码）
       //
       // 此前 credentials provider 只认环境变量管理员口令与静态 token，
       // 普通用户无法用注册的邮箱+密码登录（password_hash 列从未被使用）。
       // 这里改为：未命中管理员通道时，调 API 中枢的 /api/account/login 校验
-      // 注册用户的 scrypt 口令。API 不可达时不阻断，继续落到默认口令分支（保持旧行为）。
+      // 注册用户的 scrypt 口令。API 不可达时直接拒绝（默认口令兜底已删除，S-04）。
       if (rawUsername && rawPassword) {
         const apiBase =
           process.env.NAVHUB_STORAGE_BASE_URL ||
@@ -248,23 +230,7 @@ const providers: NextAuthConfig['providers'] = [
             }
           }
         } catch {
-          // API 不可达：不阻断，落到下面的默认口令分支（保持历史行为）
-        }
-      }
-
-      // 5. 默认口令开箱即用支持——同样受 allowInsecureLogin 总闸管辖
-      if (!envAdminPassword && validTokens.length === 0) {
-        if (allowInsecureLogin) {
-          const allowedDefaults = ['admin', 'admin123', 'navhub', '123456']
-          if (allowedDefaults.includes(rawPassword) || (!rawPassword && (isDev || !authRequired))) {
-            return {
-              id: 'admin',
-              name: username || '山羊胡管理员',
-              email: 'admin@navhub.local',
-              image: '/icons/icon-192.png',
-              role: 'admin',
-            }
-          }
+          // API 不可达：直接拒绝（默认口令兜底已删除，S-04）。
         }
       }
 
@@ -305,7 +271,9 @@ export const authOptions = {
       if (account?.provider) token.provider = account.provider
       if (user) {
         token.role = (user as { role?: string }).role
-        token.sub = user.id || token.sub || 'admin'
+        // S-05：sub 缺失时不得默认成 'admin'，缺失即拒发 token。
+        token.sub = user.id || token.sub
+        if (!token.sub) return null
         const passwordVersion = (user as { passwordVersion?: number }).passwordVersion
         if (typeof passwordVersion === 'number' && Number.isInteger(passwordVersion) && passwordVersion >= 0) {
           token.passwordVersion = passwordVersion

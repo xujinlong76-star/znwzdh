@@ -690,6 +690,26 @@ describe("生产配置硬校验与批量查询回归", () => {
     expect([...map.keys()].sort()).toEqual([s1.id, s2.id].sort());
     expect(map.get(s1.id)?.tags).toContain("t1");
   });
+
+  it("S-01：NODE_ENV 未设置或非法值时 loadConfig 拒绝启动（不再等同于开发开放模式）", () => {
+    const prev = process.env.NODE_ENV;
+    try {
+      delete process.env.NODE_ENV;
+      expect(() => loadConfig()).toThrow(/NODE_ENV/);
+      process.env.NODE_ENV = "staging";
+      expect(() => loadConfig()).toThrow(/NODE_ENV/);
+      process.env.NODE_ENV = "";
+      expect(() => loadConfig()).toThrow(/NODE_ENV/);
+      // development / test 正常加载（production 的其它硬校验由上一个用例覆盖）
+      for (const env of ["development", "test"]) {
+        process.env.NODE_ENV = env;
+        expect(() => loadConfig()).not.toThrow();
+      }
+    } finally {
+      if (prev === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = prev;
+    }
+  });
 });
 
 describe("identity 路由收紧（鉴权开启后拒绝纯匿名调用）", () => {

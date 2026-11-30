@@ -23,7 +23,8 @@ import { verifyAdminSession } from '@/lib/auth'
  *   2. 来不及配也不要放宽本守卫——生产启动日志会打印
  *      「未配置 NAVHUB_ADMIN_IDS：管理员入口将拒绝全部请求」，
  *      看到即说明「还没配」已被观测到，后台 403 是预期的安全默认而非故障；
- *   3. 本地开发（NODE_ENV !== production）未配白名单仍放行，不影响既有开发流程。
+ *   3. 本地开发（NODE_ENV=development）未配白名单仍放行，不影响既有开发流程；
+ *      测试环境（NODE_ENV=test）不再享受该豁免，未配白名单即拒绝（2026-11-30 S-01）。
  */
 export interface AdminGuardResult {
   ok: boolean

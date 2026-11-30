@@ -176,7 +176,7 @@ STUB_PORT=8929 node deliverables/ai6-cost-2026-10-30/harness/stub-llm.mjs &
   NAVHUB_LLM_MODEL=stub-model-1 NAVHUB_LLM_ALLOW_PRIVATE=1 node src/main.ts) &
 # 3) 隔离前端
 (cd apps/web && NEXT_PUBLIC_API_URL=http://127.0.0.1:8920 NEXT_DIST_DIR=.next-ai6 \
-  NAVHUB_ADMIN_PASSWORD=sk-ai6-admin AUTH_SECRET=ai6-local-only-secret-0123456789abcdef \
+  NAVHUB_ADMIN_PASSWORD="$NAVHUB_ADMIN_PASSWORD" AUTH_SECRET=ai6-local-only-secret-0123456789abcdef \
   AUTH_TRUST_HOST=true npx next dev -p 3420) &
 # 4) 浏览器验证（需要本机 Chrome）
 node deliverables/ai6-cost-2026-10-30/harness/browser.mjs

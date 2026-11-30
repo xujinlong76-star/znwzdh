@@ -609,6 +609,17 @@ export type ConfigOverrides = Partial<
 };
 
 export function loadConfig(overrides: ConfigOverrides = {}): AppConfig {
+  // S-01 启动期校验：authRequired 等多处安全默认值跟随 NODE_ENV，且旧代码把
+  // 「未设置」等同于开发（authRequired 默认 false = API 开放模式）。NODE_ENV
+  // 必须显式为 production / development / test 三值之一，未设置或非法值拒绝启动。
+  const nodeEnv = process.env.NODE_ENV;
+  if (nodeEnv !== "production" && nodeEnv !== "development" && nodeEnv !== "test") {
+    throw new Error(
+      `[navhub] NODE_ENV 必须显式设置为 production / development / test 之一，未设置或非法值拒绝启动` +
+        `（当前值：${nodeEnv ?? "未设置"}）。「未设置」不再等同于开发环境。`
+    );
+  }
+
   const mode = env("NAVHUB_MODE", "lite") as NavHubMode;
   if (mode !== "lite" && mode !== "standard") {
     throw new Error(`NAVHUB_MODE 只能是 lite 或 standard，收到: ${mode}`);
@@ -676,6 +687,8 @@ export function loadConfig(overrides: ConfigOverrides = {}): AppConfig {
 
     // 2026-11-09 S-2：默认值跟随 NODE_ENV。生产默认开鉴权，开发/测试保持开放，
     // 避免「升级即 401」也避免「上线即裸奔」。存量 NAS 部署需按迁移说明显式降级。
+    // 2026-11-30 S-01：NODE_ENV 未设置或非法值时 loadConfig 入口已直接抛错，
+    // 「未设置」不再落到开发开放模式。
     authRequired: bool("NAVHUB_AUTH_REQUIRED", isProd),
     bootstrapToken: process.env.NAVHUB_BOOTSTRAP_TOKEN || null,
     identitySecret: process.env.NAVHUB_IDENTITY_SECRET || null,

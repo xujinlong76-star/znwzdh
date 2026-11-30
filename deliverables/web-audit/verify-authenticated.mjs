@@ -3,9 +3,10 @@
 // 背景：本次审计的 7 项修复全部围绕「匿名态」，已登录路径按设计原样保留
 // （只在匿名时拦截请求）。因此登录态必须单独回归，否则「修好了匿名」可能
 // 掩盖「把登录态也拦掉了」。仓库没有 e2e 账号夹具，这里走产品自带的
-// 凭证通道：`authorize()` 的快捷通道（bypass）只在
-// `NAVHUB_ALLOW_DEFAULT_PASSWORD=1` 时于生产运行时开启——验证时用该开关
+// 凭证通道：用环境变量 NAVHUB_ADMIN_PASSWORD 提供的真实管理员口令登录
+// （bypass 快捷通道与默认口令已于 2026-11-30 删除，不再可用）。
 // 起一个临时实例（:3213），登出即销毁，不写库、不伪造签名。
+// S-02：口令不再写进脚本；涉事口令须由用户轮换（本脚本只改代码，不轮换口令）。
 //
 // 断言：
 //   1. 三个受保护接口在登录后返回 200：/api/me/llm-usage、/api/me/notifications、
@@ -17,6 +18,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const BASE = process.env.NAVHUB_AUDIT_BASE || 'http://127.0.0.1:3213';
+// S-02：管理员口令改读环境变量 NAVHUB_ADMIN_PASSWORD，未设置即拒绝运行。
+const ADMIN_PASSWORD = process.env.NAVHUB_ADMIN_PASSWORD;
+if (!ADMIN_PASSWORD) {
+  throw new Error('[navhub] 请设置环境变量 NAVHUB_ADMIN_PASSWORD 后再运行本脚本（口令不再写进脚本）。');
+}
 const OUT = 'deliverables/web-audit';
 const SHOTS = path.join(OUT, 'shots');
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -54,8 +60,7 @@ try {
     form: {
       csrfToken,
       username: 'audit-admin',
-      password: 'admin123',
-      bypass: 'true',
+      password: ADMIN_PASSWORD,
       callbackUrl: `${BASE}/`,
     },
     maxRedirects: 0,

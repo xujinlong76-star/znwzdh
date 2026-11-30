@@ -85,7 +85,7 @@ overlay → `apps/web` 镜像已同步（`node scripts/check-web-overlay.mjs`：
   NAVHUB_SQLITE_PATH="<repo>/data/ai6/navhub.db" NAVHUB_EMBEDDING_ENABLED=0 node src/main.ts)
 # 隔离前端
 (cd apps/web && NEXT_PUBLIC_API_URL=http://127.0.0.1:8920 NEXT_DIST_DIR=.next-ai6 \
-  NAVHUB_ADMIN_PASSWORD=sk-ai6-admin AUTH_SECRET=dev-secret AUTH_TRUST_HOST=true npx next dev -p 3420)
+  NAVHUB_ADMIN_PASSWORD="$NAVHUB_ADMIN_PASSWORD" AUTH_SECRET=dev-secret AUTH_TRUST_HOST=true npx next dev -p 3420)
 # 验证
 node deliverables/brand-admin-logo-2026-10-30/browser.mjs
 ```

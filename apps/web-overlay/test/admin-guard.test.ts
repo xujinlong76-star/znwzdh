@@ -218,14 +218,15 @@ describe('口径唯一性：admin-guard 不得再自带第二份白名单', () =
     expect(src).toContain('status: 401')
   })
 
-  it('verifyAdminSession 只在非生产环境豁免未配置白名单（判定下沉到 auth.config）', () => {
+  it('verifyAdminSession 只在开发环境豁免未配置白名单（判定下沉到 auth.config）', () => {
     const auth = readFileSync(resolve(ROOT, 'src/lib/auth.ts'), 'utf8')
     const config = readFileSync(resolve(ROOT, 'src/lib/auth.config.ts'), 'utf8')
     // 401/403 的区分仍在 auth.ts，放行矩阵只有一份
     expect(auth).toContain('isAdminAccessAllowed(user)')
     expect(auth).toContain("error: 'Unauthorized', status: 401")
     expect(auth).toContain("error: 'Forbidden', status: 403")
-    expect(config).toContain("const IS_NON_PRODUCTION = process.env.NODE_ENV !== 'production'")
+    // S-01：仅显式 development 算「非生产」；测试环境不再享受开发豁免
+    expect(config).toContain("const IS_NON_PRODUCTION = process.env.NODE_ENV === 'development'")
     expect(config).toContain('if (ADMIN_IDS.length === 0) return IS_NON_PRODUCTION')
   })
 

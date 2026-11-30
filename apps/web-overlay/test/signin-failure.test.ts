@@ -170,10 +170,10 @@ describe("成功判定：HTTP 200 也可能是失败", () => {
     expect(isSignInSuccess(undefined)).toBe(false);
   });
 
-  it("登录页两个入口都用同一判定，不再只看 res.ok", () => {
+  it("登录页凭证入口用同一判定，不再只看 res.ok", () => {
     const src = pageSource();
     expect(src).not.toContain("if (res?.ok)");
-    expect((src.match(/isSignInSuccess\(res\)/g) || []).length).toBe(2);
+    expect((src.match(/isSignInSuccess\(res\)/g) || []).length).toBe(1);
   });
 });
 
@@ -192,26 +192,28 @@ describe("登录页接线", () => {
   it("兜底分支不再「只停止加载、不说话」", () => {
     const src = pageSource();
     expect(src).not.toMatch(/else\s*\{\s*setIsLoading\(false\)\s*\}/);
-    expect(src).not.toMatch(/else\s*\{\s*setIsBypassLoading\(false\)\s*\}/);
   });
 
-  it("每次「停止加载」都必须配一句解释（两个提交入口都一样）", () => {
+  it("每次「停止加载」都必须配一句解释（凭证提交入口）", () => {
     const src = pageSource();
-    const cred = src.slice(src.indexOf("const handleCredentialsSignIn"), src.indexOf("const handleBypassSignIn"));
-    const bypass = src.slice(src.indexOf("const handleBypassSignIn"), src.indexOf("const hasGithub"));
-    for (const [name, body, stop] of [
-      ["handleCredentialsSignIn", cred, /setIsLoading\(false\)/g],
-      ["handleBypassSignIn", bypass, /setIsBypassLoading\(false\)/g],
-    ] as const) {
-      const stops = (body.match(stop) || []).length;
-      const explains = (body.match(/setErrorMessage\((notice|describeSignInFailure)/g) || []).length;
-      expect(stops, `${name} 里没有失败分支？`).toBeGreaterThan(0);
-      expect(explains, `${name}：${stops} 次停止加载只有 ${explains} 次给出了说明`).toBe(stops);
-    }
+    const cred = src.slice(
+      src.indexOf("const handleCredentialsSignIn"),
+      src.indexOf("const handleGithubSignIn")
+    );
+    const stops = (cred.match(/setIsLoading\(false\)/g) || []).length;
+    const explains = (cred.match(/setErrorMessage\((notice|describeSignInFailure)/g) || []).length;
+    expect(stops, "handleCredentialsSignIn 里没有失败分支？").toBeGreaterThan(0);
+    expect(explains, `handleCredentialsSignIn：${stops} 次停止加载只有 ${explains} 次给出了说明`).toBe(stops);
   });
 
-  it("快捷登录被拒时说「本机没开免密」，其它原因照实说", () => {
+  it("快捷登录通道已删除（S-04）：页面不再含 bypass 入口与默认口令提示", () => {
     const src = pageSource();
-    expect(src).toContain("notice.userInput ? '本地快捷登录未启用，请输入管理密码' : notice.message");
+    expect(src).not.toContain("handleBypassSignIn");
+    expect(src).not.toContain("isBypassLoading");
+    expect(src).not.toContain("bypass");
+    expect(src).not.toContain("快捷通道");
+    expect(src).not.toContain("一键进入");
+    expect(src).not.toContain("admin123");
+    expect(src).not.toContain("本地快捷登录未启用");
   });
 });

@@ -5,7 +5,7 @@
  * 判据全部来自真实 DOM 文本与真实接口响应，不做源码断言。
  *
  * 流程：
- *  1. 凭证登录（NAVHUB_ADMIN_PASSWORD=sk-ai6-admin）
+ *  1. 凭证登录（NAVHUB_ADMIN_PASSWORD="$NAVHUB_ADMIN_PASSWORD"）
  *  2. 单价簿：空行保存 → 重复模型 → 负单价 → 合法保存（stub-model-1 / 0.002 / 0.006）
  *  3. 配置页：接上假上游（私网开关打开），stub-model-1 测试连接成功；改 stub-model-2 再测一次
  *     ⇒ 造出「有价 1 次 + 无价 1 次」的用量样本
@@ -18,6 +18,11 @@ import { join } from 'node:path'
 
 const WEB = 'http://127.0.0.1:3420'
 const HUB = 'http://127.0.0.1:8920'
+// S-02：管理员口令改读环境变量 NAVHUB_ADMIN_PASSWORD，未设置即拒绝运行。
+const ADMIN_PASSWORD = process.env.NAVHUB_ADMIN_PASSWORD
+if (!ADMIN_PASSWORD) {
+  throw new Error('[navhub] 请设置环境变量 NAVHUB_ADMIN_PASSWORD 后再运行本脚本（口令不再写进脚本）。')
+}
 const OUT = join(process.cwd(), 'deliverables/ai6-cost-2026-10-30/results')
 const evidence = { startedAt: new Date().toISOString(), steps: [], assertions: [], errors: [] }
 
@@ -43,7 +48,7 @@ async function main() {
   // ---------- 1. 登录 ----------
   await page.goto(WEB + '/auth/signin?callbackUrl=%2Fadmin%2Fai', { waitUntil: 'domcontentloaded', timeout: 180_000 })
   await page.waitForSelector('#password', { timeout: 180_000 })
-  await page.fill('#password', 'sk-ai6-admin')
+  await page.fill('#password', ADMIN_PASSWORD)
   await page.getByRole('button', { name: /登\s*录/ }).click()
   await page.waitForURL(/\/admin\/ai/, { timeout: 60_000 })
   await page.waitForSelector('text=AI 模型中枢与效能管理', { timeout: 180_000 })

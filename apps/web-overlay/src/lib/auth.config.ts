@@ -14,17 +14,43 @@ import { hubSessionRevoked } from './server/hub-session-check'
  * 提交写仓库，属横向越权。这里改为必须命中白名单才放行。
  * 配置方式（逗号分隔，支持 GitHub 登录名或邮箱）：
  *   NAVHUB_ADMIN_IDS=your-github-login,you@example.com
- * 未配置时的策略：生产环境一律拒绝（fail-closed），仅开发环境放行以便本地调试。
+ * 未配置时的策略：生产与测试环境一律拒绝（fail-closed），仅显式开发环境
+ * （NODE_ENV=development）放行以便本地调试。NODE_ENV 未设置或非法值时
+ * 模块导入即抛错（见下方 S-01 校验），「未设置」不再等同于开发环境。
  */
 const ADMIN_IDS = (process.env.NAVHUB_ADMIN_IDS || '')
   .split(',')
   .map((s) => s.trim().toLowerCase())
   .filter(Boolean)
 /**
- * 「非生产」而不是「development」：本地用 `node` 直跑时 NODE_ENV 常常是 undefined，
- * 与 verifyAdminSession 的既有豁免口径（`NODE_ENV !== 'production'`）保持一致。
+ * 显式开发环境才算「非生产」：NODE_ENV 未设置时不再默认为开发（S-01）。
+ * 启动期校验已保证 NODE_ENV 只能是 production / development / test 三值之一，
+ * 因此这里 `=== 'development'` 与旧的 `!== 'production'` 在合法输入下唯一的区别
+ * 是测试环境：测试也不再享受开发豁免，未配白名单即拒绝。
  */
-const IS_NON_PRODUCTION = process.env.NODE_ENV !== 'production'
+const IS_NON_PRODUCTION = process.env.NODE_ENV === 'development'
+
+/**
+ * S-01 启动期校验：NODE_ENV 是四处安全门的唯一区分依据（白名单空缺口径、
+ * 会话密钥回退、默认口令/bypass 总闸、API authRequired 默认值），且旧代码把
+ * 「未设置」等同于「开发」——裸 `node` 直跑或漏配一次即全部 fail-open。
+ * 因此 NODE_ENV 必须显式为 production / development / test 三值之一，否则
+ * 拒绝启动。`next build` 期（NEXT_PHASE）豁免：构建期不持有 secret、不跑服务，
+ * 且 Next 会自行置 NODE_ENV=production；运行期绝无豁免。
+ */
+const IS_NEXT_BUILD = process.env.NEXT_PHASE === 'phase-production-build'
+if (
+  !IS_NEXT_BUILD &&
+  process.env.NODE_ENV !== 'production' &&
+  process.env.NODE_ENV !== 'development' &&
+  process.env.NODE_ENV !== 'test'
+) {
+  throw new Error(
+    '[navhub] NODE_ENV 必须显式设置为 production / development / test 之一，' +
+      `未设置或非法值拒绝启动（当前值：${process.env.NODE_ENV ?? '未设置'}）。` +
+      '「未设置」不再等同于开发环境：裸 node 直跑、漏配一次即全部安全门 fail-open。'
+  )
+}
 
 export function isAdminIdentity(identity?: string | null): boolean {
   if (!identity) return false
@@ -56,37 +82,40 @@ export function isAdminAccessAllowed(user: AdminUserLike | null | undefined): bo
 }
 
 /**
- * 安全 Secret 解析器。
+ * 安全 Secret 解析器（S-03）。
  *
  * 历史行为：缺失显式 AUTH_SECRET 时静默回退到写死在仓库里的开发密钥。
  * 风险：生产环境如此回退 = session 签名密钥公开可查，任何人可伪造管理员
  * session cookie 直接登录后台（升级改造方案 P0-1）。
  *
- * 现在的策略：
- * - 开发环境（NODE_ENV !== 'production'）保留原回退，本地行为完全不变；
- * - `next build` 期（NEXT_PHASE=phase-production-build）不抛错——构建期
- *   不持有 secret 是常态，运行时才强制；
- * - 生产运行期（next start / node 直跑）四个来源全部缺失时直接抛错——
- *   拒绝启动好过带着公开密钥裸奔。
+ * 现在的策略（2026-11-30 codefix-auth：回退值已从仓库删除）：
+ * - 任何运行环境（生产 / 开发 / 测试）缺失显式 secret 一律抛错拒启——
+ *   开发环境同样必配，请在 `.env.local` 里放一段随机值（见 .env.example）；
+ * - `next build` 期（NEXT_PHASE=phase-production-build）豁免：构建期
+ *   不持有 secret 是常态，运行时才强制；构建期用一次性随机值占位，该值只
+ *   参与构建期模块求值，永不签发真实会话；
+ * - 服务端令牌仓不再复用本密钥：见 lib/auth.ts 的 EncryptedServerTokenStore，
+ *   它改用独立环境变量 NAVHUB_TOKEN_STORE_KEY（未配时用进程内一次性随机密钥）。
  */
-const DEV_FALLBACK_SECRET = 'navhub-session-secret-dev-default-32-chars-long-auth-key'
-const IS_PRODUCTION = process.env.NODE_ENV === 'production'
-// next build 期间 Next 会置该变量；此阶段不强制 secret（见上方注释）
-const IS_NEXT_BUILD = process.env.NEXT_PHASE === 'phase-production-build'
-
 const explicitSecret =
   process.env.AUTH_SECRET ||
   process.env.NEXTAUTH_SECRET ||
   process.env.NAVHUB_SESSION_SECRET
 
-if (IS_PRODUCTION && !IS_NEXT_BUILD && !explicitSecret) {
+// 构建期一次性随机占位：只为让构建期模块求值通过，永不用于签发会话。
+const buildOnlySecret = IS_NEXT_BUILD
+  ? `build-only-${globalThis.crypto.randomUUID()}${globalThis.crypto.randomUUID()}`
+  : null
+
+if (!explicitSecret && !buildOnlySecret) {
   throw new Error(
-    '[navhub] 生产环境必须显式设置 AUTH_SECRET（或 NEXTAUTH_SECRET / NAVHUB_SESSION_SECRET，>=32 字符随机值）。' +
-      '已拒绝使用仓库内的开发回退密钥启动——该值公开可查，会导致 session 可被伪造签发。'
+    '[navhub] 必须显式设置 AUTH_SECRET（或 NEXTAUTH_SECRET / NAVHUB_SESSION_SECRET，>=32 字符随机值）。' +
+      '开发环境同样必配（写进 .env.local，不要提交进仓库）。' +
+      '缺失 secret 即拒绝启动——仓库内不再保留任何回退密钥。'
   )
 }
 
-export const authSecret = explicitSecret || DEV_FALLBACK_SECRET
+export const authSecret = explicitSecret ?? buildOnlySecret ?? ''
 
 if (!process.env.AUTH_SECRET) {
   process.env.AUTH_SECRET = authSecret
@@ -138,7 +167,10 @@ export const authConfig = {
       if (user) {
         // 与 lib/auth.ts 保持一致：不把 role 默认成 'admin'（否则等于绕过白名单）。
         token.role = (user as { role?: string }).role
-        token.sub = user.id || token.sub || 'admin'
+        // S-05：sub 缺失时不得默认成 'admin'——缺失身份应拒绝签发，而不是默认
+        // 成最高权限身份。user.id 与既有 token.sub 都缺失时返回 null（拒发 token）。
+        token.sub = user.id || token.sub
+        if (!token.sub) return null
         token.issuedAt = Date.now()
         const passwordVersion = (user as { passwordVersion?: number }).passwordVersion
         if (typeof passwordVersion === 'number' && Number.isInteger(passwordVersion) && passwordVersion >= 0) {

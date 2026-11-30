@@ -1445,7 +1445,10 @@ async function cleanTaxonomyAndDuplicatesInTransaction(
       const existing = await read("SELECT id FROM categories WHERE id = ? OR slug = ?", [cat.id, cat.slug]);
       if (existing.length === 0) {
         await write(
-          "INSERT INTO categories (id, anchor, parent_id, title, slug, description, sort, enabled, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'registry', ?, ?)",
+          // enabled 在 PG 是 BOOLEAN、SQLite 是 INTEGER：字面量 TRUE 两边都合法，
+          // 字面量 1 只在 SQLite 合法，PG 会报 "column enabled is of type boolean
+          // but expression is of type integer"（main CI test-postgres 实测）。
+          "INSERT INTO categories (id, anchor, parent_id, title, slug, description, sort, enabled, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, TRUE, 'registry', ?, ?)",
           [cat.id, cat.anchor, cat.parentId, cat.title, cat.slug, cat.description, cat.sort, now, now]
         );
         if (!dryRun) categoriesCreated++;

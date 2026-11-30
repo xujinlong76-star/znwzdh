@@ -1,11 +1,15 @@
 import { test, expect, type Page } from '@playwright/test';
 
 async function openSearch(page: Page) {
-  const trigger = page.getByRole('button', { name: /搜索站点、标签或拼音/ });
-  await expect(trigger).toBeVisible();
-  await trigger.click();
+  // 顶栏搜索框是 SSR 真输入框（[data-ssr-search-input]），首帧即在；
+  // 首字输入即开始向面板交接（chunk 就绪时挂载，initialQuery 承接已输的词），
+  // 不再经过 button 占位点击 + 懒挂载等待。
+  const ssrInput = page.locator('[data-ssr-search-input]');
+  await expect(ssrInput).toBeVisible();
+  await ssrInput.click();
+  await ssrInput.pressSequentially('a');
   const input = page.locator('[data-search-input]');
-  await expect(input).toBeVisible();
+  await expect(input).toBeVisible({ timeout: 10_000 });
   await page.waitForFunction(() => {
     const el = document.querySelector('[data-search-input]');
     return !!el && Object.keys(el).some((key) => key.startsWith('__reactFiber$'));
@@ -55,21 +59,21 @@ test.describe('核心旅程 1：首页检索与 0-RTT 意图微部件', () => {
 });
 
 test.describe('冷启动搜索快捷键：首访第一次 ⌘K 不应静默失灵', () => {
-  test('冷启动直接按 ⌘/Ctrl+K，懒挂载的顶栏搜索框应出现并获得焦点', async ({ page }) => {
-    // 刚 goto 完不做任何点击/等待交互：顶栏搜索框此时是 ssr:false 的懒占位 button，
-    // [data-search-input] 还不在 DOM 里——这正是此前静默失灵的触发条件。
+  test('冷启动直接按 ⌘/Ctrl+K，SSR 搜索框首帧即在并直接获得焦点', async ({ page }) => {
+    // 刚 goto 完不做任何点击/等待交互：顶栏搜索框此时是 SSR 真输入框，
+    // [data-search-input] 还不在 DOM 里——这正是此前静默失灵的触发条件，
+    // 现在 ⌘K 直接聚焦 SSR 输入框，不再经过 5 秒 MutationObserver 等待。
     await page.goto('/');
-    // 等 React 水合把全局网守的 keydown 监听挂上（网守在 useEffect 里注册）。
-    // 仍不点击搜索框，[data-search-input] 保持未挂载——测的正是兜底路径。
-    await expect(page.getByRole('button', { name: /搜索站点、标签或拼音/ })).toBeVisible();
-    await page.waitForFunction(() => {
-      const trigger = document.querySelector('button[aria-label^="搜索站点、标签或拼音"]');
-      return !!trigger && Object.keys(trigger).some((key) => key.startsWith('__reactFiber$'));
-    });
+    const ssrInput = page.locator('[data-ssr-search-input]');
+    await expect(ssrInput).toBeVisible();
     await page.keyboard.press('ControlOrMeta+k');
+    await expect(ssrInput).toBeFocused();
+    // 首字输入即向面板交接：chunk 就绪即挂载，查询词完整保留
+    await page.keyboard.type('d');
     const input = page.locator('[data-search-input]');
     await expect(input).toBeVisible({ timeout: 10_000 });
     await expect(input).toBeFocused();
+    await expect(input).toHaveValue('d');
   });
 
   test('按 Esc 关闭搜索结果面板与 AI 找站面板，不再遮挡下方工作区切换', async ({ page }) => {

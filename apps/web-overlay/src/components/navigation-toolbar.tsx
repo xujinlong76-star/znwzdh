@@ -7,7 +7,7 @@
  *   3. 探索矩阵升级为分组 2 列网格大菜单（零超长滚动，与侧栏唯一收口）；
  *   4. 外观与阅读聚合浮层（🎨 深浅主题 / 字号 / 高对比 / 长辈模式 / 密度），移动端保留一键 AA 字号与 DIY 排版。
  */
-import { memo, useEffect, useState, type ReactNode } from 'react'
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { Button } from '@/registry/new-york/ui/button'
 import {
@@ -111,6 +111,29 @@ function LazySearchPalette({
 }) {
   const [mounted, setMounted] = useState(false)
   const [discoveryMode, setDiscoveryMode] = useState<'ai' | 'similar'>()
+  /** SSR 输入框里已输的查询词：面板挂载时经 initialQuery 承接。 */
+  const [ssrQuery, setSsrQuery] = useState('')
+  /**
+   * 面板 chunk 是否已就绪：只有就绪时才把输入交给面板。chunk 加载中换 input
+   * 会丢按键——未就绪时留在 SSR 输入框里继续打字，回车则走原生提交到 /search，
+   * 查询词在哪条路都不丢。
+   */
+  const [chunkReady, setChunkReady] = useState(false)
+  const isComposingRef = useRef(false)
+  const preloadStartedRef = useRef(false)
+  const ssrInputRef = useRef<HTMLInputElement>(null)
+
+  /** 只预热 chunk，不挂载：Tab 路过聚焦也不弹面板。 */
+  const preloadPalette = () => {
+    if (preloadStartedRef.current) return
+    preloadStartedRef.current = true
+    void import('@/components/search-palette').then(
+      () => setChunkReady(true),
+      () => {
+        preloadStartedRef.current = false
+      },
+    )
+  }
 
   useEffect(() => {
     const onFocusSearch = (event: Event) => {
@@ -122,6 +145,17 @@ function LazySearchPalette({
     return () => window.removeEventListener('navhub:focus-search', onFocusSearch)
   }, [])
 
+  /**
+   * chunk 后就绪的交接：用户已在 SSR 输入框里打了字、且输入框仍聚焦时，
+   * chunk 一到就把整词交给面板（initialQuery 承接）。只在聚焦时交接——
+   * 用户已点走就别把焦点抢回来。
+   */
+  useEffect(() => {
+    if (chunkReady && ssrQuery && !mounted && document.activeElement === ssrInputRef.current) {
+      setMounted(true)
+    }
+  }, [chunkReady, ssrQuery, mounted])
+
   if (mounted) {
     return (
       <SearchPalette
@@ -129,20 +163,57 @@ function LazySearchPalette({
         placeholder={placeholder}
         onOpenDiscoveryDialog={onOpenDiscoveryDialog}
         autoFocus
+        initialQuery={ssrQuery || undefined}
         initialDiscoveryMode={discoveryMode}
       />
     )
   }
 
   return (
-    <button
-      type="button"
-      onClick={() => setMounted(true)}
-      className="flex h-10 w-full items-center gap-2 rounded-xl border border-border-strong bg-background/90 pl-3 pr-2 text-left shadow-xs transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-      aria-label={placeholder}
+    <form
+      method="get"
+      action="/search"
+      role="search"
+      className="flex h-10 w-full items-center gap-2 rounded-xl border border-border-strong bg-background/90 pl-3 pr-2 shadow-xs transition-colors hover:border-primary/40 focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/50"
+      onSubmit={(event) => {
+        // chunk 已就绪：拦截原生提交，把已输的词交给面板；
+        // 未就绪：放行原生提交到 /search?q=，查询词不丢。
+        if (chunkReady) {
+          event.preventDefault()
+          setMounted(true)
+        }
+      }}
     >
       <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{placeholder}</span>
+      <input
+        data-ssr-search-input
+        ref={ssrInputRef}
+        name="q"
+        type="search"
+        inputMode="search"
+        enterKeyHint="search"
+        autoCapitalize="off"
+        autoCorrect="off"
+        spellCheck={false}
+        aria-label={placeholder}
+        placeholder={placeholder}
+        value={ssrQuery}
+        onFocus={preloadPalette}
+        onChange={(event) => {
+          const value = event.target.value
+          setSsrQuery(value)
+          // 组词中不交接（等组词结束）；chunk 未就绪不交接（留在本输入框继续打字）。
+          if (!isComposingRef.current && chunkReady) setMounted(true)
+        }}
+        onCompositionStart={() => {
+          isComposingRef.current = true
+        }}
+        onCompositionEnd={(event) => {
+          isComposingRef.current = false
+          if (chunkReady && event.currentTarget.value) setMounted(true)
+        }}
+        className="h-full min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+      />
       <span className="hidden shrink-0 items-center gap-1.5 text-[11px] font-semibold text-muted-foreground sm:inline-flex">
         <span className="inline-flex h-6 items-center gap-0.5 rounded-full px-1.5">
           <Sparkles className="h-3 w-3" aria-hidden="true" />
@@ -153,7 +224,7 @@ function LazySearchPalette({
           <span>相似</span>
         </span>
       </span>
-    </button>
+    </form>
   )
 }
 

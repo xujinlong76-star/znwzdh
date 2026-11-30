@@ -242,6 +242,8 @@ interface SearchPaletteProps {
   placeholder?: string
   /** 按需挂载后自动聚焦，承接轻量搜索入口的点击与 / 快捷键。 */
   autoFocus?: boolean
+  /** SSR 轻量输入框里已输的查询词：面板挂载时直接承接，避免首字丢失。 */
+  initialQuery?: string
   /** 快捷键在 chunk 到达前发出的 AI / 相似模式意图。 */
   initialDiscoveryMode?: 'ai' | 'similar'
   /** 三合一搜索窗「大窗工作台 / VS 深度横评」回调，由首页顶栏透传打开 AiFinderDialog */
@@ -298,8 +300,8 @@ export function PaletteFooterHint() {
   )
 }
 
-export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导航…（中文 / 拼音 / 语义）（按 / 快速搜索）', autoFocus = false, initialDiscoveryMode, onOpenDiscoveryDialog }: SearchPaletteProps) {
-  const [query, setQuery] = useState('')
+export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导航…（中文 / 拼音 / 语义）（按 / 快速搜索）', autoFocus = false, initialQuery, initialDiscoveryMode, onOpenDiscoveryDialog }: SearchPaletteProps) {
+  const [query, setQuery] = useState(initialQuery ?? '')
   const [isFocused, setIsFocused] = useState(false)
   /**
    * 三合一融合搜索模式（站内检索 / AI 找站 / 找相似）：

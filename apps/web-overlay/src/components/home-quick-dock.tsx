@@ -69,6 +69,18 @@ export function recentVisitMeta(v: RecentVisit): string | undefined {
     : undefined
 }
 
+/**
+ * 「常用/最近」tab 的空态文案（回访坞零数据兜底，a 档）。
+ * 只讲机制、不编数据、不补推荐：告诉新用户“常点/点开的站会出现在这里”，
+ * 而不是留一个空白胶囊区或一个点不开的禁用项。speed tab 没有空态
+ * （速拨站表由父级透传，空时整坞由外壳 return null 处理，见下）。
+ */
+export function dockEmptyStateCopy(tab: DockTab): string | undefined {
+  if (tab === 'frequent') return '还没有常用站点 — 常点的站会出现在这里'
+  if (tab === 'recent') return '还没有最近访问 — 点开的站会出现在这里，仅保存在本机'
+  return undefined
+}
+
 export interface HomeQuickDockProps {
   dialDigitById?: ReadonlyMap<string, number | string>
   /**
@@ -205,6 +217,14 @@ export const HomeQuickDock = memo(function HomeQuickDock({
 
   const activeMode = DOCK_MODE_META[activeTab]
 
+  // 空态兜底（a 档）：挂载且本机快照读完后，常用/最近 tab 为空才露文案。
+  // 读完前（recentLoaded=false）保持空白，与今日行为一致，不闪“暂无”；
+  // SSR 首帧 mounted=false，文案不进首帧 HTML。
+  const emptyStateCopy =
+    mounted && recentLoaded && activeItems.length === 0
+      ? dockEmptyStateCopy(activeTab)
+      : undefined
+
   return (
     <>
       <section
@@ -239,7 +259,9 @@ export const HomeQuickDock = memo(function HomeQuickDock({
               </DropdownMenuRadioItem>
               <DropdownMenuRadioItem
                 value="frequent"
-                disabled={!mounted || frequentVisits.length === 0}
+                // 空态兜底：挂载后即便无数据也可点开，切到空 tab 看指引文案；
+                // 首帧（未挂载）仍禁用，SSR HTML 不变。
+                disabled={!mounted}
                 className="flex items-center gap-2.5 px-2 py-2 text-xs rounded-md cursor-pointer hover:bg-accent"
               >
                 <Star className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -247,7 +269,8 @@ export const HomeQuickDock = memo(function HomeQuickDock({
               </DropdownMenuRadioItem>
               <DropdownMenuRadioItem
                 value="recent"
-                disabled={!mounted || recentVisits.length === 0}
+                // 空态兜底：同上，挂载后空 tab 可点开看指引。
+                disabled={!mounted}
                 className="flex items-center gap-2.5 px-2 py-2 text-xs rounded-md cursor-pointer hover:bg-accent"
               >
                 <History className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -306,6 +329,14 @@ export const HomeQuickDock = memo(function HomeQuickDock({
               ) : null}
             </a>
           ))}
+          {emptyStateCopy ? (
+            <span
+              aria-live="off"
+              className="inline-flex h-8 shrink-0 items-center px-2 text-xs text-muted-foreground"
+            >
+              {emptyStateCopy}
+            </span>
+          ) : null}
         </HorizontalScrollFade>
 
         <button

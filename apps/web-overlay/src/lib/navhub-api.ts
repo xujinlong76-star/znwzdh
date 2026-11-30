@@ -18,6 +18,7 @@ import { getIdentity } from './identity'
 import { enqueueClickReport, readClickOutbox, removeClickReports, type ClickOutboxEntry } from './offline-recent'
 import { readLocalUserSettings } from './user-settings'
 import type { HubWatchEntry, WatchCadence } from './watchlist'
+import type { EncryptedVaultEnvelope } from './vault'
 import type { PluginDiffResult, PluginManifest, PluginKind } from './plugins/plugin-manifest'
 // 响应形状来自中枢契约的生成物（scripts/generate-rest-contract-types.mjs）：
 // 手抄一份接口曾经是最大的漂移面——中枢改了字段，前端照旧编译通过、运行时 undefined。
@@ -29,7 +30,6 @@ import type {
   CollectionListResponse,
   CollectionPayload,
   FavoritesListResponse,
-  ImportVaultSyncGetResponse,
   InstalledPluginsResponse,
   PluginInstallResponse,
   PluginStarResponse,
@@ -1967,8 +1967,12 @@ export async function saveCloudVault(
 
 /* ------------------------ 导入 E2EE 加密信封同步 ------------------------ */
 
-/** 导入信封（EncryptedVaultEnvelope v2 全量 JSON，取自生成的 REST 契约）。 */
-export type ImportVaultEnvelope = ImportVaultSyncGetResponse['envelope']
+/** 导入信封：以 `@/lib/vault` 的原生类型为准（生产者口径）。
+ * 注意：不要改成生成的 ImportVaultSyncGetResponse['envelope']——
+ * 生成器把 zod looseObject 译成带 `[key: string]: unknown` 索引签名的
+ * 类型，原生信封没有该签名，传参会报 TS2345。fetch 侧回的生成类型
+ * 往原生类型收窄是允许的（解密入口只认原生类型）。 */
+export type ImportVaultEnvelope = EncryptedVaultEnvelope
 
 /**
  * 服务端 POST /api/vault/import-sync 在 409 里给的机读码。

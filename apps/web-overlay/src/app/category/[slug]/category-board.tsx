@@ -266,7 +266,9 @@ export async function CategoryBoard({
   return (
     <>
       <Container as="main" id="main-content">
-        <div className="py-6 sm:py-10 max-w-5xl mx-auto space-y-6">
+        {/* 内栏 5xl→6xl（同行设计 P0-7）：列表型页宽屏两侧各约 448px 空白收窄，行卡 2 列行宽 508→约 564px；
+            移动端纵距 py-6→py-3、space-y-6→space-y-3（P0-2），sm 起恢复原值。 */}
+        <div className="py-3 sm:py-10 max-w-6xl mx-auto space-y-3 sm:space-y-6">
           <Breadcrumbs
             jsonLd={indexable}
             items={[
@@ -282,10 +284,11 @@ export async function CategoryBoard({
           />
 
           <header className="space-y-2">
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
+            <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-foreground">
               {name}
             </h1>
-            <p className="text-sm text-muted-foreground">
+            {/* 移动端描述钳 2 行（P0-2 头部预算）：全文在 sm 起完整显示，390 不再被长描述吃掉首屏 */}
+            <p className="line-clamp-2 text-sm text-muted-foreground sm:line-clamp-none">
               {degraded
                 ? '分类数据暂时不可用，已降级展示；请稍后刷新重试。'
                 : category?.description ??
@@ -306,7 +309,8 @@ export async function CategoryBoard({
                 。
               </p>
             ) : null}
-            <nav aria-label="站内目录" className="flex flex-wrap items-center gap-3 text-xs pt-1">
+            {/* 移动端互链轨单行横滑（P0-2）：此前 flex-wrap 在 390 折成两行多占约 20px */}
+            <nav aria-label="站内目录" className="flex flex-nowrap items-center gap-3 overflow-x-auto text-xs pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>a]:shrink-0 [&>a]:whitespace-nowrap sm:flex-wrap sm:overflow-visible">
               <Link href="/category" className="text-primary hover:underline">
                 全部分类
               </Link>
@@ -369,10 +373,11 @@ export async function CategoryBoard({
               platformCount={platformDramaCount}
             />
           ) : (
-            /* 跨生态：精选技术视频推荐 */
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground">
+            /* 跨生态：精选技术视频推荐。移动端紧凑化（P0-2）：单行横排 + 减内边距，
+               两张推广卡此前在 390 各占约 118px，是首屏 0 卡的主因之一；桌面保持原样。 */
+            <div className="flex items-center justify-between gap-2 p-2.5 sm:gap-3 sm:p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="p-2 rounded-lg bg-primary/10 text-primary shrink-0">
+                <span className="hidden p-2 rounded-lg bg-primary/10 text-primary shrink-0 sm:block">
                   <MonitorPlay className="w-4 h-4" />
                 </span>
                 <div className="min-w-0">
@@ -398,14 +403,14 @@ export async function CategoryBoard({
           <section
             data-testid="category-related-plugins"
             aria-label="相关插件"
-            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground"
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 sm:gap-3 sm:p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground"
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="min-w-0">
                 <span className="font-semibold text-foreground block text-sm">
                   「{name}」也可以一键安装
                 </span>
-                <span className="text-muted-foreground text-xs block">
+                <span className="text-muted-foreground text-xs block truncate sm:whitespace-normal">
                   插件市场有声明式网址包、工作台预设与主题扩展，无可执行代码
                 </span>
               </span>
@@ -436,7 +441,8 @@ export async function CategoryBoard({
                 <span className="text-xs font-semibold text-muted-foreground">包含子分类目录 ({related.length})</span>
                 <Link href="/category" className="text-xs text-primary hover:underline">查看全部分类</Link>
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              {/* 移动端子分类轨单行横滑（P0-2）：根分类子分类多时此前折 3–4 行 */}
+              <div className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>a]:shrink-0 [&>a]:whitespace-nowrap sm:flex-wrap sm:overflow-visible sm:pb-0">
                 {related.map((sub) => (
                   <Link
                     key={sub.id}
@@ -486,12 +492,17 @@ export async function CategoryBoard({
                     href={`/site/${encodeURIComponent(site.id)}`}
                     className="flex items-center gap-3 min-w-0 flex-1 py-0.5"
                   >
-                    <SiteFavicon
-                      title={site.title}
-                      url={site.url}
-                      icon={site.iconKey ?? undefined}
-                      className="w-6 h-6 rounded-md object-contain shrink-0"
-                    />
+                    {/* 行卡图标 24→32（同行设计 P0-5）：32×32 圆角 8 muted/40 底，favicon 24px 居中，
+                        无图时首字母徽标 14px；行高由文字两行决定，图标盒不撑高行卡 */}
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted/40">
+                      <SiteFavicon
+                        title={site.title}
+                        url={site.url}
+                        icon={site.iconKey ?? undefined}
+                        className="w-6 h-6 rounded-md object-contain"
+                        monogramSizeClassName="text-sm"
+                      />
+                    </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5 min-w-0">
                         <span className="text-sm font-medium text-foreground truncate group-hover:text-primary transition-colors">

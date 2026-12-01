@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useTransition, useId } from 'react'
-import { Search, X, MonitorPlay, ArrowRight, Layers } from 'lucide-react'
+import { Search, X, MonitorPlay, ArrowRight, Layers, ChevronDown } from 'lucide-react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { HorizontalScrollFade } from '@/components/horizontal-scroll-fade'
@@ -46,6 +46,10 @@ export function CategorySiteFilterBar({
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
   const [selectedSubcategoryId, setSelectedSubcategoryId] = useState<string | null>(null)
   const [matchedCount, setMatchedCount] = useState(totalCount)
+  // 移动端（<640）筛选默认折叠为单行横滑 pill 条（同行设计 P0-2）：
+  // 此前搜索框+全局检索出口+分区行+标签行在 390 纵向堆约 200px，分类页首屏 0 卡。
+  // 折叠态保留全部快选 pill（横滑可达）与计数，展开钮展开全量筛选；桌面端恒展开。
+  const [mobileExpanded, setMobileExpanded] = useState(false)
   const [, startTransition] = useTransition()
   const filterInputId = useId()
   // 页内即时筛选的查询也要进搜索历史（停手 800ms 记一次，计数取当前匹配数）
@@ -115,8 +119,89 @@ export function CategorySiteFilterBar({
 
   const isFiltering = Boolean(query || selectedTag || selectedSubcategoryId)
 
+  // 分区/标签快选按钮抽成渲染函数：移动端折叠条与展开态两行共用同一份按钮与选中态，
+  // 不复制两套 JSX（复制会让两处选中样式迟早漂移）。
+  const renderSubcategoryButtons = () => (
+    <>
+      <button
+        type="button"
+        onClick={() => handleSubcategoryClick(null)}
+        className={cn(
+          'px-2.5 py-1 rounded-lg text-[11px] shrink-0 transition-colors cursor-pointer flex items-center gap-1 border',
+          selectedSubcategoryId === null
+            ? 'bg-primary text-primary-foreground border-primary font-medium shadow-2xs'
+            : 'bg-muted/40 text-muted-foreground hover:text-foreground border-border/60 hover:bg-muted',
+        )}
+      >
+        <span>全部</span>
+        <span
+          className={cn(
+            'text-[10px] font-mono',
+            selectedSubcategoryId === null ? 'text-primary-foreground/80' : 'text-muted-foreground',
+          )}
+        >
+          {totalCount}
+        </span>
+      </button>
+      {subcategories.map((sub) => {
+        const isSelected = selectedSubcategoryId === sub.id
+        return (
+          <button
+            key={sub.id}
+            type="button"
+            onClick={() => handleSubcategoryClick(sub.id)}
+            className={cn(
+              'px-2.5 py-1 rounded-lg text-[11px] shrink-0 transition-colors cursor-pointer flex items-center gap-1 border',
+              isSelected
+                ? 'bg-primary text-primary-foreground border-primary font-medium shadow-2xs'
+                : 'bg-muted/40 text-muted-foreground hover:text-foreground border-border/60 hover:bg-muted',
+            )}
+          >
+            <span>{sub.title}</span>
+            <span
+              className={cn(
+                'text-[10px] font-mono',
+                isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground',
+              )}
+            >
+              {sub.count}
+            </span>
+          </button>
+        )
+      })}
+    </>
+  )
+
+  const renderTagButtons = () => (
+    <>
+      {topTags.map(([tag, count]) => {
+        const isSelected = selectedTag === tag
+        return (
+          <button
+            key={tag}
+            type="button"
+            onClick={() => handleTagClick(tag)}
+            className={cn(
+              'px-2 py-0.5 rounded-md text-[11px] shrink-0 transition-colors cursor-pointer flex items-center gap-1 border',
+              isSelected
+                ? 'bg-primary text-primary-foreground border-primary font-medium shadow-2xs'
+                : 'bg-muted/40 text-muted-foreground hover:text-foreground border-border/60 hover:bg-muted'
+            )}
+          >
+            <span>#{tag}</span>
+            <span className={cn('text-[10px] font-mono', isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
+              {count}
+            </span>
+          </button>
+        )
+      })}
+    </>
+  )
+
+  const hasQuickPills = subcategories.length > 0 || topTags.length > 0
+
   return (
-    <div className="space-y-3 pt-2 pb-1">
+    <div className="space-y-2 pt-1 pb-1 sm:space-y-3 sm:pt-2">
       {/* 搜索与统计栏 */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
         <div className="relative flex-1">
@@ -166,6 +251,35 @@ export function CategorySiteFilterBar({
         </div>
       </div>
 
+      {/* 移动端折叠态（P0-2）：单行横滑 pill 条（分区+标签快选合并横滑）+ 展开钮，高 ≤40px。
+          无快选 pill 时只留展开钮（全局检索出口在展开态里，移动端不许够不着）。 */}
+      {!mobileExpanded && (hasQuickPills || categorySlug) ? (
+        <div className="flex items-center gap-1.5 sm:hidden">
+          {hasQuickPills ? (
+            <HorizontalScrollFade
+              className="min-w-0 flex-1"
+              scrollClassName="flex items-center gap-1.5 text-xs"
+              ariaLabel="筛选快选"
+              showArrows={false}
+            >
+              {subcategories.length > 0 ? renderSubcategoryButtons() : null}
+              {topTags.length > 0 ? renderTagButtons() : null}
+            </HorizontalScrollFade>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => setMobileExpanded(true)}
+            aria-expanded={false}
+            className="ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-border/60 bg-muted/40 px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted cursor-pointer"
+          >
+            筛选
+            <ChevronDown className="h-3 w-3" aria-hidden />
+          </button>
+        </div>
+      ) : null}
+
+      {/* 全量筛选区：桌面恒显；移动端仅展开态显示（折叠态 display:none，不进 Tab 序） */}
+      <div className={cn('space-y-2 sm:space-y-3', mobileExpanded ? 'block' : 'hidden sm:block')}>
       {/* 全局检索出口：本地即时筛选只覆盖当前页，跨分页必须走服务端 /search。
           不写清楚这一点，用户在大分类里搜不到第二页的站点会以为「本站没有」。 */}
       {categorySlug ? (
@@ -198,52 +312,7 @@ export function CategorySiteFilterBar({
           showArrows={false}
         >
           <span className="text-[11px] text-muted-foreground shrink-0">分区筛选:</span>
-          <button
-            type="button"
-            onClick={() => handleSubcategoryClick(null)}
-            className={cn(
-              'px-2.5 py-1 rounded-lg text-[11px] shrink-0 transition-colors cursor-pointer flex items-center gap-1 border',
-              selectedSubcategoryId === null
-                ? 'bg-primary text-primary-foreground border-primary font-medium shadow-2xs'
-                : 'bg-muted/40 text-muted-foreground hover:text-foreground border-border/60 hover:bg-muted',
-            )}
-          >
-            <span>全部</span>
-            <span
-              className={cn(
-                'text-[10px] font-mono',
-                selectedSubcategoryId === null ? 'text-primary-foreground/80' : 'text-muted-foreground',
-              )}
-            >
-              {totalCount}
-            </span>
-          </button>
-          {subcategories.map((sub) => {
-            const isSelected = selectedSubcategoryId === sub.id
-            return (
-              <button
-                key={sub.id}
-                type="button"
-                onClick={() => handleSubcategoryClick(sub.id)}
-                className={cn(
-                  'px-2.5 py-1 rounded-lg text-[11px] shrink-0 transition-colors cursor-pointer flex items-center gap-1 border',
-                  isSelected
-                    ? 'bg-primary text-primary-foreground border-primary font-medium shadow-2xs'
-                    : 'bg-muted/40 text-muted-foreground hover:text-foreground border-border/60 hover:bg-muted',
-                )}
-              >
-                <span>{sub.title}</span>
-                <span
-                  className={cn(
-                    'text-[10px] font-mono',
-                    isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground',
-                  )}
-                >
-                  {sub.count}
-                </span>
-              </button>
-            )
-          })}
+          {renderSubcategoryButtons()}
         </HorizontalScrollFade>
       )}
 
@@ -255,29 +324,22 @@ export function CategorySiteFilterBar({
           showArrows={false}
         >
           <span className="text-[11px] text-muted-foreground shrink-0">标签精选:</span>
-          {topTags.map(([tag, count]) => {
-            const isSelected = selectedTag === tag
-            return (
-              <button
-                key={tag}
-                type="button"
-                onClick={() => handleTagClick(tag)}
-                className={cn(
-                  'px-2 py-0.5 rounded-md text-[11px] shrink-0 transition-colors cursor-pointer flex items-center gap-1 border',
-                  isSelected
-                    ? 'bg-primary text-primary-foreground border-primary font-medium shadow-2xs'
-                    : 'bg-muted/40 text-muted-foreground hover:text-foreground border-border/60 hover:bg-muted'
-                )}
-              >
-                <span>#{tag}</span>
-                <span className={cn('text-[10px] font-mono', isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
-                  {count}
-                </span>
-              </button>
-            )
-          })}
+          {renderTagButtons()}
         </HorizontalScrollFade>
       )}
+
+      {mobileExpanded ? (
+        <button
+          type="button"
+          onClick={() => setMobileExpanded(false)}
+          aria-expanded={true}
+          className="inline-flex items-center gap-0.5 rounded-lg border border-border/60 bg-muted/40 px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted cursor-pointer sm:hidden"
+        >
+          收起筛选
+          <ChevronDown className="h-3 w-3 rotate-180" aria-hidden />
+        </button>
+      ) : null}
+      </div>
 
       {/* 筛选零结果动态提示区（初始由 DOM 隐藏） */}
       <div

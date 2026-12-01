@@ -58,10 +58,12 @@ describe("PageShell 页面框架", () => {
     for (const rel of ["src/app/category/page.tsx", "src/app/sites/sites-directory.tsx"]) {
       const src = overlayFile(rel);
       expect(src).toContain("<PageHeader");
-      expect(src, `${rel} 的 h1 帧已收进 PageHeader`).not.toContain("text-2xl sm:text-3xl font-extrabold");
+      expect(src, `${rel} 的 h1 帧已收进 PageHeader`).not.toContain("text-xl sm:text-3xl font-extrabold");
     }
     const shell = overlayFile("src/components/page-shell.tsx");
-    expect(shell).toContain("text-2xl sm:text-3xl font-extrabold");
+    // 同行设计 P0-2（2026-12-02）：移动端 h1 24→20px（text-2xl→text-xl），sm 起 30px 不变；
+    // 断言随新行为改写，单源口径不变。
+    expect(shell).toContain("text-xl sm:text-3xl font-extrabold");
     expect(shell).toContain("aria-label=\"站内目录\"");
   });
 

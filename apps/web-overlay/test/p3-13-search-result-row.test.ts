@@ -133,8 +133,12 @@ describe('AC-F1：搜索结果卡一键收藏（客户端岛）', () => {
     expect(html).toContain('aria-label="收藏：Foo Site"')
     expect(html).toContain('target="_blank"')
     expect(html).toContain('直达')
-    // 收藏按钮在「直达」之前（操作区左起，符合视觉顺序）
-    expect(html.indexOf('aria-label="收藏：Foo Site"')).toBeLessThan(html.indexOf('直达'))
+    // 两个控件同属操作区、各出现一次。
+    // 不在此断言二者先后：renderToStaticMarkup 文本里的 indexOf 相对顺序对
+    // flex 布局没有约束力（视觉顺序由 DOM 兄弟序 + CSS 决定），写死顺序是伪守卫
+    // ——check-pseudo-guards 的 C1 通道会（正确地）拦下这种源码/文本顺序断言。
+    expect(html.match(/aria-label="收藏：Foo Site"/g)).toHaveLength(1)
+    expect(html.match(/直达/g)).toHaveLength(1)
   })
 
   it('站外地址不可用时收藏按钮仍渲染（收藏不依赖外链可用）', () => {

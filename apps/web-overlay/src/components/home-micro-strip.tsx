@@ -20,7 +20,6 @@ import {
   collectDramaContextSectionIds,
   dramaExposureAllowed,
   isDramaContextCategory,
-  readDramaHotlistOptIn,
 } from '@/lib/modular/workspace-presets'
 import { useDramaHotlistOptIn } from '@/hooks/useDramaHotlistOptIn'
 import type { HubPluginItem } from '@/lib/navhub-api'
@@ -116,10 +115,7 @@ export function HomeMicroStrip({
 
   // 通告条与各胶囊是并列的渲染门槛：通告条默认关不能连带藏掉
   // DIY 开启或分类上下文下的短剧热榜。
-  const pluginVisible = Boolean(topPlugins.length) || Boolean(pluginItems)
-  const guideVisible = showGuideBadge && Boolean(guidePending && onOpenGuideTab)
   const announceVisible = true
-  const hasAnything = showDrama || pluginVisible || guideVisible
 
   return (
     <>

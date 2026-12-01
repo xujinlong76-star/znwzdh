@@ -18,6 +18,7 @@ import { join } from "node:path";
 import { createContext, loadConfig, type AppContext } from "@navhub/api";
 import { retrieveAskCandidates } from "../../../apps/api/src/ask-retrieval.ts";
 import { createHandlers } from "../src/handlers.ts";
+import type { McpHostContext } from "../src/host-context.ts";
 import type { McpScope, ToolContext } from "../src/tools.ts";
 
 let dir: string;
@@ -171,6 +172,21 @@ describe("MCP search_favorites", () => {
     expect(rest.hasMore).toBe(false);
     expect(rest.results[0].siteId).not.toBe(first.results[0].siteId);
     expect(rest.results[0].siteId).not.toBe(first.results[1].siteId);
+  });
+
+  it("embedding 为 null 时降级为纯词法：命中来自词法路、semanticAvailable=false", async () => {
+    // 契约落地：McpHostContext.embedding 放宽为 EmbeddingService | null。
+    // 这里用真实的 repo/向量上下文，仅把 embedding 置 null，端到端走
+    // search_favorites 入口，钉住「模型缺失 → 退化为无语义通道」的降级语义。
+    const nullHandlers = createHandlers({ ...ctx, embedding: null } as McpHostContext);
+    const out = payload(await nullHandlers.search_favorites({ query: "追剧" }, alice()));
+    expect(out.count).toBe(1);
+    expect(out.results[0].title).toBe("免费短剧大全");
+    expect(out.results[0].matchedBy.lexical).toBe(1);
+    expect(out.results[0].matchedBy.semantic).toBeUndefined();
+    expect(out.semanticAvailable).toBe(false);
+    expect(out.lexicalCount).toBe(1);
+    expect(out.semanticCount).toBe(0);
   });
 
   it("与 retrieveAskCandidates 词法同义（同一批夹具、同一查询，命中集合一致）", async () => {

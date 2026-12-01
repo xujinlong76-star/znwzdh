@@ -19,7 +19,7 @@ const SpotlightModal = dynamic(
  * 面板是 dynamic(ssr:false) 且在顶栏里常渲染，chunk 加载已在进行中——这里只需等
  * input 出现再聚焦，不用、也不应再触发一次挂载。
  */
-function focusSearchInputWhenReady() {
+export function focusSearchInputWhenReady() {
   const tryFocus = () => {
     const input = document.querySelector<HTMLInputElement>('[data-search-input]')
     if (!input) return false
@@ -60,7 +60,7 @@ export function GlobalSpotlightGateway({
       // 2026-11-20 搜索快捷键分流（William 点名）：Ctrl/⌘+K 不再开超级搜索弹窗，
       // 改为聚焦顶栏搜索框（data-search-input）；超级搜索弹窗改由 Ctrl/⌘+Shift+K
       // （或 /）触发。顶栏搜索框不存在时（极少数无顶栏的页面）不拦截，让按键落空。
-      if (topSearchHotkeyMatches(e)) {
+      if (topSearchHotkeyMatches(e, shortcutMode)) {
         const input = document.querySelector<HTMLInputElement>('[data-search-input]')
         if (input) {
           e.preventDefault()

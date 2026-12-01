@@ -121,7 +121,7 @@ function matchToken(token: string, haystack: string): boolean {
   )
 }
 
-import { isLatinQuery, matchPinyin, type PinyinKeys } from './palette-pinyin'
+import { matchPinyin, type PinyinKeys } from './palette-pinyin'
 
 /**
  * 容错匹配：查询词与候选文本是否「算命中」。

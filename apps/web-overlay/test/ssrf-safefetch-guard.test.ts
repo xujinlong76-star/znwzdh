@@ -41,7 +41,8 @@ describe('safeFetch 五道防线', () => {
   it('权威层: 严格域名白名单 + 受控重定向 + 超时体积', () => {
     expect(AI).toContain('allowedHosts')
     expect(AI).toContain('isHostAllowed')
-    expect(AI).toMatch(/redirect:\s*['"]manual['"]/)
+    expect(AI).toContain('rawRequest')
+    expect(AI).toMatch(/for \(let hop = 0; hop <= maxRedirects; hop\+\+\)/)
     expect(AI).toContain('maxBytes')
     expect(AI).toContain('maxRedirects')
   })
@@ -58,6 +59,15 @@ describe('safeFetch 五道防线', () => {
     expect(WEB).toContain('export function isHostAllowed')
     expect(WEB).toContain('::ffff:')
   })
+  it('web 层: 原生 HTTP(S) lookup 钉扎、SNI 且禁止 socket 复用', () => {
+    expect(WEB).toContain("import http from 'node:http'")
+    expect(WEB).toContain("import https from 'node:https'")
+    expect(WEB).toContain('export function pinnedLookup')
+    expect(WEB).toContain('lookup: pinnedLookup')
+    expect(WEB).toContain('servername: hostname')
+    expect(WEB).toContain('agent: false')
+    expect(WEB).not.toMatch(/await fetch\(/)
+  })
 })
 
 describe('8 个原告警站点已迁移到 safeFetch', () => {
@@ -65,7 +75,7 @@ describe('8 个原告警站点已迁移到 safeFetch', () => {
     ['apps/api/src/routes/assets.ts', 'safeFetch'],
     ['apps/web-overlay/src/app/api/resource/route.ts', 'safeFetch'],
     ['apps/web-overlay/src/app/api/media/proxy/route.ts', 'safeFetch'],
-    ['apps/web-overlay/src/lib/video-multi-platform-harvester.ts', 'safeFetch'],
+    ['apps/web-overlay/src/lib/video-multi-platform-harvester.ts', 'guardedFetch'],
   ]
   for (const [file, token] of sites) {
     it(`${file} 使用 ${token}`, () => {
@@ -94,9 +104,12 @@ describe('8 个原告警站点已迁移到 safeFetch', () => {
     expect(route).toContain('isSafeBitmapPayload')
   })
 
-  it('harvester 声明平台域名白名单', () => {
+  it('harvester 声明平台域名白名单，且注入 fetch 也先过 guardedFetchVia', () => {
     const h = readRepo('apps/web-overlay/src/lib/video-multi-platform-harvester.ts')
     expect(h).toContain('VIDEO_FETCH_HOST_ALLOWLIST')
+    expect(h).toContain('guardedFetchVia(')
+    expect(h).toContain("from './ssrf-guard'")
+    expect(h).toMatch(/return impl\(url, \{[\s\S]*?redirect: 'manual'/)
   })
 
   it('脚本校验本地基地址 Origin（SSH 类污点收敛）', () => {

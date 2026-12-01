@@ -99,14 +99,27 @@ describe("PWA: 离线阅读接线", () => {
   })
 
   it("普通点击卡片会记录最近访问，多选点击不记录", () => {
-    const src = overlaySource("src/components/navigation-card.tsx")
+    // 点击与离线记录已收进共享 controller；NavigationCard 三档均复用该处理器。
+    const src = overlaySource("src/components/site-item-shell.tsx")
+    const card = overlaySource("src/components/navigation-card.tsx")
     const idx = src.indexOf("const handleLinkClick")
-    const body = src.slice(idx, idx + 420)
+    expect(idx).toBeGreaterThan(-1)
+    const body = src.slice(idx, src.indexOf("const handleDetailClick", idx))
     const guard = body.indexOf("if (!selectable) {")
     const record = body.indexOf("recordOfflineVisit(")
-    const prevent = body.indexOf("preventDefault()")
+    const prevent = body.indexOf("preventDefault", guard)
     expect(guard).toBeGreaterThan(-1)
     expect(record).toBeGreaterThan(guard)
     expect(prevent).toBeGreaterThan(record)
+    /**
+     * 2026-11-28（W32）：原断言要求 controller 形态 = 2、裸 handleLinkClick = 2，
+     * 这是「迁移进行中」的历史快照。迁移完成后四个渲染档全部改走共享 controller
+     * （实测：bento :651、compact :791、rich :1000、standard :1278），裸形态 0 处。
+     * 断言要守的行为是「每个可点入口都经共享处理器，没有档位绕开 controller」，
+     * 因此改成：四档各接一次 + 裸处理器必须为 0（绕开 controller 就红）。
+     */
+    expect((card.match(/onClick=\{controller\.handleLinkClick\}|onClick: controller\.handleLinkClick,/g) ?? []).length).toBe(4)
+    // 裸 handleLinkClick 若回潮，说明有档位绕开了「多选不记录」的共享判定
+    expect((card.match(/onClick=\{handleLinkClick\}|onClick: handleLinkClick,/g) ?? []).length).toBe(0)
   })
 })

@@ -46,3 +46,15 @@ describe('收藏页：重试同步与首挂载共用落地路径', () => {
     expect(src).toMatch(/重试同步[\s\S]{0,300}applyCloudResult\(result\)|applyCloudResult\(result\)[\s\S]{0,300}重试同步/)
   })
 })
+
+describe('下线迁移：旧 id 与新 id 去重（remove.bg → Pixlr）', () => {
+  const src = read('src/hooks/useFavorites.ts')
+
+  it('共享 id 集合存归一后 id', () => {
+    expect(src).toContain('resolveMovedSiteIdById(i.siteId)')
+  })
+
+  it('useIsFavorite 按归一后 id 查集合', () => {
+    expect(src).toContain('resolveMovedSiteIdById(siteId)')
+  })
+})

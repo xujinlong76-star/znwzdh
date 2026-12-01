@@ -270,7 +270,20 @@ export const Sidebar = memo(function Sidebar({
 
   useEffect(() => {
     try {
-      if (window.localStorage?.getItem(SIDEBAR_COLLAPSED_KEY) === '1') {
+      const saved = window.localStorage?.getItem(SIDEBAR_COLLAPSED_KEY)
+      if (saved === '1') {
+        setIsCollapsed(true)
+        return
+      }
+      if (saved === '0') return
+      /**
+       * 没有显式选择时按宽度给默认值（2026-12-01 UI 实测）：
+       * 1440 下侧栏固定吃 256px、主区只剩 1184；1024–1279 更紧（侧栏被钳到
+       * 244，主区 ~780 只剩三列）。窄桌面默认收成 64px 图标栏，把宽度还给内容；
+       * ≥1280 保持展开（与改动前一致）。用户一旦点过开关就写 '0'/'1'，此后
+       * 无论视口多宽都尊重用户的显式选择。
+       */
+      if (window.matchMedia('(max-width: 1279px)').matches) {
         setIsCollapsed(true)
       }
     } catch {
@@ -434,6 +447,13 @@ export const Sidebar = memo(function Sidebar({
     [sidebarWidth, viewportMaxWidth]
   )
 
+  const effectiveSidebarWidth =
+    sidebarWidth !== null
+      ? Math.min(sidebarWidth, viewportMaxWidth)
+      : viewportMaxWidth < 256
+        ? viewportMaxWidth
+        : null
+
   return (
     <div
       data-sidebar-collapsed={collapsed ? 'true' : 'false'}
@@ -441,8 +461,8 @@ export const Sidebar = memo(function Sidebar({
         !onClose
           ? collapsed
             ? { width: '64px' }
-            : sidebarWidth
-              ? { width: `${sidebarWidth}px` }
+            : effectiveSidebarWidth
+              ? { width: `${effectiveSidebarWidth}px` }
               : undefined
           : undefined
       }
@@ -458,11 +478,11 @@ export const Sidebar = memo(function Sidebar({
           type="button"
           role="slider"
           aria-label="调整侧边导航栏宽度"
-          aria-valuenow={sidebarWidth ?? 256}
+          aria-valuenow={effectiveSidebarWidth ?? 256}
           aria-valuemin={180}
           aria-valuemax={viewportMaxWidth}
           aria-orientation="horizontal"
-          aria-valuetext={`${sidebarWidth ?? 256} 像素`}
+          aria-valuetext={`${effectiveSidebarWidth ?? 256} 像素`}
           data-sidebar-resizer=""
           onPointerDown={handleSidebarResizeStart}
           onDoubleClick={handleSidebarResetWidth}
@@ -749,7 +769,11 @@ export const Sidebar = memo(function Sidebar({
                     isExpanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
                   )}
                 >
-                  <div className="mt-0.5 mb-1 ml-4 pl-2.5 border-l border-border/60 space-y-0.5 overflow-hidden">
+                  <div
+                    aria-hidden={!isExpanded}
+                    inert={!isExpanded}
+                    className="mt-0.5 mb-1 ml-4 pl-2.5 border-l border-border/60 space-y-0.5 overflow-hidden"
+                  >
                     {visibleSubCategories.map((subCategory) => {
                       const subCount = subCategory.items?.length || 0;
                       const isSubActive = focusedCategoryId === category.id && focusedSubCategoryId === subCategory.id;

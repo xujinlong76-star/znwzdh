@@ -27,5 +27,5 @@ export default function MarketplaceLayout({ children }: { children: React.ReactN
   //   （含安全区），合计 168px > 156px，版权行与备案链接滚到底也完整可见可点。
   //   ≥640px 页脚三段底垫已够（底栏 56px / 半屏下沉栏 4.5rem），猫侧另有 P2-16
   //   避让，不再加垫。
-  return <div className="market-touch pb-[calc(5rem+env(safe-area-inset-bottom,0px))] sm:pb-0">{children}</div>
+  return <div className="market-touch overflow-x-clip pb-[calc(5rem+env(safe-area-inset-bottom,0px))] sm:pb-0">{children}</div>
 }

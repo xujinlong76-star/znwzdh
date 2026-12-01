@@ -142,6 +142,52 @@ export function hotlistSourceStatusLabel(status: 'ok' | 'stale' | 'empty'): stri
 }
 
 /**
+ * 首页分类区空态的判定（SPEC-首访信任 §4「文案红律」/ AC-3.1a）。
+ *
+ * 三种状态必须可区分，禁止用一句「暂无匹配站点」概括一切：
+ *   - `'none'`       不渲染空态：有分类，**或**正处于降级态（降级时数据没来，
+ *                    不是用户隐藏也不是真空库——只能由降级条解释，空态文案
+ *                    不得作为唯一解释。降级 + 空分类同时发生 ⇒ 只保留降级条）。
+ *   - `'hidden-all'` 用户把分类全隐藏了 → 「当前所有分类已被隐藏」+ 恢复钮。
+ *   - `'empty-all'`  没隐藏但工作台下无匹配 → 「…或工作台下暂无匹配站点」+ 查看全部。
+ *
+ * 为什么抽成纯函数：`vitest.config.ts:75` 是 `environment: "node"`、无 jsdom
+ * （SPEC §6.5①），`NavigationContent` 是一整个客户端页渲染不了。判定本身是
+ * 无副作用的三元映射，抽出来就能在 node 里逐格断言真值表。
+ *
+ * 注意（如实记录）：本函数目前**尚未被** `navigation-content.tsx` 调用——那里
+ * 仍是等价的内联条件 `{!degradedCatalog && sortedCategories.length === 0 && (…)}`
+ * 加 `allCategoriesHidden` 三目。接线属于改生产源码，不在测试职责内。因此本函数
+ * 与源码内联实现的一致性由 `test/first-visit-trust.test.ts` 的源码守卫同步钉住：
+ * 两者一起漂移才会红，只改一边就会红——这是本文件在此处的唯一意义。
+ */
+export type HomeCategoryEmptyKind = 'none' | 'hidden-all' | 'empty-all'
+
+export interface HomeCategoryEmptyInput {
+  /** 服务端导航目录降级（loadNavigationCatalog().degraded） */
+  degradedCatalog: boolean
+  /** 当前工作台下可见分类数（sortedCategories.length） */
+  sortedCategoriesLength: number
+  /** 用户的隐藏掩码是否已吃掉全部分类（allCategoriesHidden） */
+  allCategoriesHidden: boolean
+}
+
+export function homeCategoryEmptyKind(input: HomeCategoryEmptyInput): HomeCategoryEmptyKind {
+  const { degradedCatalog, sortedCategoriesLength, allCategoriesHidden } = input
+  // 降级优先：降级时「分类为空」不代表真空，必须交给降级条解释
+  if (degradedCatalog) return 'none'
+  if (sortedCategoriesLength > 0) return 'none'
+  return allCategoriesHidden ? 'hidden-all' : 'empty-all'
+}
+
+/** 空态主文案（与 navigation-content.tsx 内联文案逐字一致，见上面的说明） */
+export function homeCategoryEmptyCopy(kind: HomeCategoryEmptyKind): string | null {
+  if (kind === 'hidden-all') return '当前所有分类已被隐藏'
+  if (kind === 'empty-all') return '当前所有分类已被隐藏或工作台下暂无匹配站点'
+  return null
+}
+
+/**
  * 全 stale 页级过期横幅文案（W4 第一步）：整榜在显示旧缓存时，写明最近一次
  * 成功抓取的相对时间（generatedAt 经 formatFreshness 算出，与各列副行同口径），
  * 不谎称实时。generatedAt 为 null 时不编造时间，明说时间未知。

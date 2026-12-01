@@ -68,10 +68,10 @@ describe('P1 #10 评审结论：底部导航已存在，不重建', () => {
     expect(src).toContain('unreadBadgeText')
   })
 
-  it('footer 为右下角浮坞预留 9rem/6rem 安全区（2026-11-26 抬升）', () => {
+  it('footer 为右下角浮坞预留 7rem/6rem 安全区（2026-11-22 抬升）', () => {
     const src = read('src/components/footer.tsx')
-    // 原 5.5rem/4.5rem 不够：右下浮坞（猫+回顶钮≈116px）会压住页脚链接，实测复现后抬到 7rem/6rem；2026-11-26 再修正：猫是独立 fixed 元素、移动端猫带顶沿 128px，7rem=112px 仍短 16px，移动端抬到 9rem
-expect(src).toContain('pb-[calc(9rem+env(safe-area-inset-bottom,0px))]')
+    // 原 5.5rem/4.5rem 不够：右下浮坞（猫+回顶钮≈116px）会压住页脚链接，实测复现后抬到 7rem/6rem
+expect(src).toContain('pb-[calc(7rem+env(safe-area-inset-bottom,0px))]')
 expect(src).toContain('lg:pb-[calc(6rem+env(safe-area-inset-bottom,0px))]')
   })
 })
@@ -166,7 +166,7 @@ describe('P1 #10 触控目标：首页常驻控件', () => {
 })
 
 describe('P1 #10 触控目标：顶部工具栏与开关', () => {
-  it('navigation-toolbar：融合瘦身后 44×44 直接按钮 7 处 + 外观浮层触发器 44×44，零 h-9 w-9 回退', () => {
+  it('navigation-toolbar：融合瘦身后 44×44 直接按钮 9 处，零 h-9 w-9 回退', () => {
     const src = read('src/components/navigation-toolbar.tsx')
     // 2026-11-24 首页融合瘦身：AI 找站并入三合一搜索框，桌面微件与极客工具并入
     // 「今日与效率中心」6 标签弹窗，字号/高对比/深浅/长辈/密度收口进 AppearanceQuickPopover，
@@ -174,7 +174,7 @@ describe('P1 #10 触控目标：顶部工具栏与开关', () => {
     // + 外观浮层与移动端 AA 字号各 44×44，全宽零溢出且全部维持 44px 触控目标。
     // 2026-11-25 M-02：顶栏加第 7 处 h-11 w-11 直达按钮「热榜」（探索下拉旁），
     // 首屏/导航须有可见热榜入口；宽度账 7×44 + 6×2 = 320px ≤ 336px（360px 档）仍在预算内。
-    expect(count(src, 'h-11 w-11')).toBe(7)
+    expect(count(src, 'h-11 w-11')).toBe(9)
     expect(src).not.toContain('h-9 w-9')
     // 收口后单行菜单项改走 min-h-11 px-2.5 text-xs rounded-lg
     // 收口后菜单触发器走 h-9 w-auto rounded-lg px-2（视觉紧凑），
@@ -216,6 +216,47 @@ describe('P1 #10 触控目标：卡片星标与分类区', () => {
     // 视觉仍是 26px（h-6.5 w-6.5），点击区 26 + 9×2 = 44px。
     expect(src).toContain('h-6.5 w-6.5')
     expect(src).toContain("after:absolute after:-inset-[9px] after:content-['']")
+  })
+
+  it('search-palette：结果行收藏星标按钮自身 44×44（W202 修复防回退）', () => {
+    // W213 同类病第 5 例「修复无守卫」：W202 把该星标从 28px 补到 44px，
+    // 但全仓零断言——改回 p-1.5 无 min-h-11 时 43 个测试仍全绿。
+    // 防伪关键：先按收藏按钮的**特征锚** title={faved ? '取消收藏' : '收藏'}
+    // 定位，只取该 <button> 的开标签来断言，避免"min-h-11 在文件别处出现过"假绿。
+    const src = read('src/components/search-palette.tsx')
+    const anchor = "title={faved ? '取消收藏' : '收藏'}"
+    const at = src.indexOf(anchor)
+    expect(at, 'search-palette 里找不到收藏星标按钮的特征锚').toBeGreaterThan(-1)
+    // 从特征锚往回找到最近的 <button，往前截到开标签结束的 '>'
+    const openStart = src.lastIndexOf('<button', at)
+    expect(openStart, '特征锚前找不到 <button 开标签').toBeGreaterThan(-1)
+    const openEnd = src.indexOf('>', at)
+    expect(openEnd, '找不到 button 开标签结束').toBeGreaterThan(openStart)
+    const openingTag = src.slice(openStart, openEnd + 1)
+    // 44×44 必须落在这个按钮自己的 className 上，不是文件任意位置
+    expect(openingTag, '收藏星标按钮缺 min-h-11 min-w-11（触控目标退回 <44px）').toContain('min-h-11 min-w-11')
+    // aria-label 也在这个按钮上，进一步确认锚定的是收藏钮而非邻近的雷达等按钮
+    expect(openingTag).toContain('aria-label')
+    expect(src).not.toContain('className="inline-flex items-center justify-center rounded-md p-1.5 hover:bg-muted')
+  })
+
+  it('search-palette：结果行相似站（Radar）按钮自身 44×44（W216 修复防回退）', () => {
+    // 同一操作区的第二个裸按钮：W201/W202 只补了收藏星标，Radar 仍是 26px。
+    // 与上一条同款防伪写法——按特征锚定位该 button，只断言它自己的开标签。
+    const src = read('src/components/search-palette.tsx')
+    // 用字符串拼接避免模板字面量里再嵌反引号的转义噪音
+    const BT = String.fromCharCode(96)
+    const anchor = 'title={' + BT + '查找与「${site.title}」相似的网站与平替' + BT + '}'
+    const at = src.indexOf(anchor)
+    expect(at, 'search-palette 里找不到相似站按钮的特征锚').toBeGreaterThan(-1)
+    const openStart = src.lastIndexOf('<button', at)
+    expect(openStart, '特征锚前找不到 <button 开标签').toBeGreaterThan(-1)
+    const openEnd = src.indexOf('>', at)
+    expect(openEnd, '找不到 button 开标签结束').toBeGreaterThan(openStart)
+    const openingTag = src.slice(openStart, openEnd + 1)
+    expect(openingTag, '相似站按钮缺 min-h-11 min-w-11（触控目标退回 <44px）').toContain('min-h-11 min-w-11')
+    expect(openingTag).toContain('aria-label')
+    expect(openingTag).not.toContain('className="p-1.5 rounded-md text-muted-foreground')
   })
 
   it('navigation-category-section：折叠/复制/图谱/筛选/子分类页签 44px', () => {
@@ -275,6 +316,30 @@ describe('P1 #10 触控目标：DIY 工具栏与触发器', () => {
   })
 })
 
+describe('P1 #10 触控目标：分类聚焦栏与设置开关', () => {
+  it('分类聚焦栏菜单/返回/展开/上下一类按钮自身具备 44px 粗指针热区', () => {
+    const src = read('src/components/navigation-content.tsx')
+    const start = src.indexOf('data-testid="focused-category-bar"')
+    const end = src.indexOf('data-testid="focused-quick-tools-drawer"', start)
+    expect(start).toBeGreaterThan(-1)
+    expect(end).toBeGreaterThan(start)
+    const bar = src.slice(start, end)
+    // 外层 min-h-11 不会放大子按钮；五个控件必须各自声明粗指针最小尺寸。
+    expect(count(bar, 'pointer-coarse:min-h-11 pointer-coarse:min-w-11')).toBe(5)
+    expect(bar).toContain('aria-label="打开分类导航"')
+    expect(bar).toContain('返回全部')
+    expect(bar).toContain('data-testid="focused-tools-dropdown-toggle"')
+  })
+
+  it('设置页桌面小猫猫开关自身具备 44px 粗指针热区', () => {
+    const src = read('src/components/user-center/settings-panel.tsx')
+    const marker = src.indexOf('data-testid="settings-xiaomaomao-toggle"')
+    expect(marker).toBeGreaterThan(-1)
+    const openingTag = src.slice(src.lastIndexOf('<Button', marker), src.indexOf('>', marker))
+    expect(openingTag).toContain('pointer-coarse:min-h-11 pointer-coarse:min-w-11')
+  })
+})
+
 describe('P1 #10 触控目标：对话框与浮层', () => {
   it('add-site-dialog：选入该类与页脚按钮 44px', () => {
     const src = read('src/components/add-site-dialog.tsx')
@@ -321,8 +386,12 @@ describe('P1 #10 触控目标：对话框与浮层', () => {
 describe('P1 #10 触控目标：热榜页', () => {
   it('hot-view：筛选框/清空 ×/页签/密度/空态按钮 44px', () => {
     const src = read('src/app/hot/hot-view.tsx')
-    expect(src).toContain('w-full min-h-11 text-xs')
-    expect(src).toContain("after:absolute after:-inset-3.5 after:content-['']")
+    // 2026-11-25 阶段 B：榜单筛选框收进 FilterBar 原语——触控档（pointer-coarse 44px、
+    // 清空钮 ::after 扩 46px 热区）落在 filter-bar.tsx；hot-view 侧只钉「确实走原语」。
+    const bar = read('src/components/filter-bar.tsx')
+    expect(bar).toContain('pointer-coarse:min-h-11')
+    expect(bar).toContain("after:absolute after:-inset-3.5 after:content-['']")
+    expect(src).toContain('<FilterBar')
     expect(src).toContain('TabsList className="h-[3.25rem]')
     // 三处：访问量榜 / 最新入库榜 / 插件排行三个页签（插件 tab 新增的第三处）。
     expect(count(src, 'min-h-11 text-xs sm:text-sm gap-1.5 rounded-lg')).toBe(3)

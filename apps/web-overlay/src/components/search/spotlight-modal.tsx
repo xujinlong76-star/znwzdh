@@ -269,7 +269,7 @@ export function SpotlightModal({
       // 改为关闭弹窗并聚焦顶栏搜索框（data-search-input）。网守在弹窗挂载后
       // 已卸载监听，所以这里也要接，否则弹窗一旦打开过、Ctrl+K 就再无响应。
       // 聚焦用 rAF 推迟到弹窗关闭的焦点还原之后，否则会被还原抢回去。
-      if (topSearchHotkeyMatches(e)) {
+      if (topSearchHotkeyMatches(e, shortcutMode)) {
         e.preventDefault()
         setOpen(false)
         requestAnimationFrame(() => {
@@ -828,7 +828,7 @@ export function SpotlightModal({
         // onDegraded 标记请求真的没到中枢：响应体里的 degraded 还可能是服务端关键词回退
         searchPlugins({ q: trimmed, limit: 3 }, () => {
           pluginSearchFailed = true
-        }).catch(() => {
+        }, ac.signal).catch(() => {
           pluginSearchFailed = true
           return null
         }),

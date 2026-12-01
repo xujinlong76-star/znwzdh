@@ -199,7 +199,7 @@ export const HomeQuickDock = memo(function HomeQuickDock({
     }))
   }, [activeTab, frequentVisits, recentVisits, speedSites, maxInlineItems, dialDigitById])
 
-  if (speedSites.length === 0 && frequentVisits.length === 0 && recentVisits.length === 0) {
+  if (!allDialogOpen && speedSites.length === 0 && frequentVisits.length === 0 && recentVisits.length === 0) {
     return null
   }
 

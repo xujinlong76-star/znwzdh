@@ -760,8 +760,16 @@ if (reportMode) {
   if (rows.length > 10) console.log(`  … 其余 ${rows.length - 10} 条路由见 --json`);
 }
 
+/*
+ * 三态结论（verdict）：pass=无超限 / fail=超限且干净树（exit 1）/ skipped=超限但脏树跳过硬门禁。
+ * 存在的唯一理由：历史上末行无条件打印「预算内」结论，脏树超限时也会打，
+ * 读日志的人（含 CI 摘要与 AI）会把最后一行当结论，吞掉真实超限。结论只在此处统一输出。
+ */
+let verdict = "pass";
+
 // violations 是按「写入前的预算」算的：--raise 成功后再报一遍超限，等于自己否定刚写的基线
 if (violations.length > 0 && !reportMode && !raiseMode) {
+  verdict = "fail";
   console.error(`\n[bundle] ${violations.length} 条路由超出预算：`);
   for (const v of violations) console.error(`  - ${v.route}: ${kb(v.bytes)} > ${kb(v.limit)}`);
   // --json 的 stdout 要被机器解析，注解行（走 stdout）在该模式下必须闭嘴；
@@ -782,6 +790,7 @@ if (violations.length > 0 && !reportMode && !raiseMode) {
   // 脏树判定：重新取一次 provenance（provenanceLines() 的结果不在此作用域）
   const dirtyProv = treeProvenance();
   if (dirtyProv.bundleDirty > 0) {
+    verdict = "skipped";
     console.error(`[bundle] ⚠ 首屏源码脏 ${dirtyProv.bundleDirty} 个文件，产物包含未提交改动——跳过硬门禁（改为警告）。`);
     console.error("[bundle] 干净树上重跑即可获得真实预算判定：git stash && pnpm --filter navsphere build && node scripts/check-bundle-budget.mjs");
   } else {
@@ -789,5 +798,9 @@ if (violations.length > 0 && !reportMode && !raiseMode) {
     process.exit(1);
   }
 }
-if (!jsonMode && !reportMode && !raiseMode) console.log("[bundle] 全部路由在预算内");
+if (!jsonMode && !reportMode && !raiseMode) {
+  if (verdict === "pass") console.log("[bundle] 全部路由在预算内");
+  else if (verdict === "skipped") console.log("[bundle] ⚠ 未判定：脏树跳过硬门禁（超预算路由仍列在上方）");
+  // verdict === "fail" 在上面已 process.exit(1)，不会走到这里；不打印「全部在预算内」
+}
 

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { revalidateTag } from 'next/cache'
 import { auth, verifyAdminSession } from '@/lib/auth'
+import { readRequestSessionGovernance } from '@/lib/session-governance'
 import { canonicalUserId } from '@/lib/me-identity'
 import { HUB_CACHE_TAG, shouldInvalidateAfter } from '@/lib/server/hub-cache'
 import { hubSessionRevoked } from '@/lib/server/hub'
@@ -11,11 +12,16 @@ import {
 } from '@/lib/hub-identity-guard'
 import {
   FORWARD_REQUEST_HEADERS,
+  MAX_UPSTREAM_RESPONSE_BYTES,
+  UpstreamBodyTooLargeError,
   createDeadline,
+  decodeBody,
   isNullBodyStatus,
   isStreamingContentType,
   isTextContentType,
+  limitResponseStream,
   pickResponseHeaders,
+  readBodyLimited,
   sanitizeForwardedFor,
   upstreamTimeoutMs,
 } from '@/lib/hub-proxy'
@@ -85,12 +91,13 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
       { status: 403, headers: { 'cache-control': 'no-store' } },
     )
   }
+  let adminGate: Awaited<ReturnType<typeof verifyAdminSession>> | null = null
   if (policy.access === 'admin') {
-    const gate = await verifyAdminSession()
-    if (!gate.ok) {
+    adminGate = await verifyAdminSession()
+    if (!adminGate.ok) {
       return NextResponse.json(
-        { error: gate.error ?? '需要管理员身份', code: 'HUB_ROUTE_FORBIDDEN' },
-        { status: gate.status ?? 403, headers: { 'cache-control': 'no-store' } },
+        { error: adminGate.error ?? '需要管理员身份', code: 'HUB_ROUTE_FORBIDDEN' },
+        { status: adminGate.status ?? 403, headers: { 'cache-control': 'no-store' } },
       )
     }
   }
@@ -101,12 +108,14 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
     if (v) headers[h] = v
   }
 
-  // 会话信任委托：客户端未显式携带 Authorization 时，检查是否存在已通过 NextAuth 登录的合法管理员。
-  // 若身份校验通过，自动注入服务端管理凭据转发至中枢，避免管理后台因无本地 Token 而遭遇鉴权死锁。
+  // 会话信任委托：客户端未显式携带 Authorization 时，复用或校验是否存在合法管理员会话。
+  // 同一请求内只调用一次 verifyAdminSession，避免重复扇出到中枢 sessions/check。
   if (!headers['authorization'] && policy.access !== 'public') {
     try {
-      const adminCheck = await verifyAdminSession()
-      if (adminCheck.ok) {
+      if (adminGate === null) {
+        adminGate = await verifyAdminSession()
+      }
+      if (adminGate.ok) {
         // 只用「专用的上游凭据」委派，绝不回落到会话签名密钥。
         // NAVHUB_SESSION_SECRET / AUTH_SECRET 是签名/加密会话用的密钥，
         // 一旦被当作中枢管理凭据复用，泄漏即等价于管理员直达中枢。
@@ -132,24 +141,21 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
   if (xff) headers['x-forwarded-for'] = xff
 
   const hasBody = method !== 'GET' && method !== 'HEAD'
-  // 先看声明长度：request.text() 会把整个请求体读进内存，事后再判 1MB 上限
-  // 等于先让任意大包把进程内存打满（chunked 无 content-length 时靠下面的兜底）。
+  // 请求体在读取过程中按字节计量，不能先完整缓冲再判上限。
   const bodyLimit = bodyLimitFor(cleanPath)
+  let rawBody: string | undefined
   if (hasBody) {
-    const declared = Number(request.headers.get('content-length') ?? '')
-    if (Number.isFinite(declared) && declared > bodyLimit) {
-      return NextResponse.json(
-        { error: `请求体过大（上限 ${Math.round(bodyLimit / 1024 / 1024)}MB）` },
-        { status: 413, headers: { 'cache-control': 'no-store' } },
-      )
+    try {
+      rawBody = decodeBody(await readBodyLimited(request.body, bodyLimit, request.headers))
+    } catch (error) {
+      if (error instanceof UpstreamBodyTooLargeError) {
+        return NextResponse.json(
+          { error: `请求体过大（上限 ${Math.round(bodyLimit / 1024 / 1024)}MB）` },
+          { status: 413, headers: { 'cache-control': 'no-store' } },
+        )
+      }
+      throw error
     }
-  }
-  const rawBody = hasBody ? await request.text() : undefined
-  if (rawBody && rawBody.length > bodyLimit) {
-    return NextResponse.json(
-      { error: `请求体过大（上限 ${Math.round(bodyLimit / 1024 / 1024)}MB）` },
-      { status: 413, headers: { 'cache-control': 'no-store' } },
-    )
   }
   const hasValidBody = hasBody && typeof rawBody === 'string' && rawBody.trim().length > 0
   const body = hasValidBody ? rawBody : undefined
@@ -171,38 +177,47 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
   let sessionIdentity: string | null = null
   let sessionError: string | null = null
   try {
-    const session = await auth()
-    const user = session?.user as { id?: string; provider?: string } | undefined
-    sessionIdentity = canonicalUserId(user) ?? null
-    // public 路由只承载公开数据，失效会话降级为匿名，避免图标、合集等被连带打成 401。
-    if (user) {
-      const sessionSid = (session as { sessionSid?: string } | null)?.sessionSid
-      if (!sessionSid || !sessionIdentity) {
-        sessionIdentity = null
-        sessionError = '会话无法校验，请重新登录'
-      } else {
-        const issuedAt = (session as { sessionIssuedAt?: number } | null)?.sessionIssuedAt
-        const revoked = await hubSessionRevoked(sessionSid, sessionIdentity, issuedAt).catch(() => {
-          /* 核对失败按不可用处理：下文 fail-open，与 verifyAdminSession、登录登记
-             两处调用方一致。 */
-          return null
-        })
-        if (revoked === true) {
+    // 若前面 verifyAdminSession() 已在本次请求内完成会话与吊销核对且返回了 session，直接复用，
+    // 避免同一请求内再额外打 2 次 auth()/sessions/check。
+    const prechecked = adminGate?.ok && 'session' in adminGate && adminGate.session
+      ? (adminGate as { session: { user?: { id?: string; provider?: string } }; user?: { id?: string; provider?: string } })
+      : null
+    if (prechecked) {
+      sessionIdentity = canonicalUserId(prechecked.user ?? prechecked.session?.user) ?? null
+    } else {
+      const session = await auth()
+      const user = session?.user as { id?: string; provider?: string } | undefined
+      sessionIdentity = canonicalUserId(user) ?? null
+      // 吊销检查（P0-2）：管理面会话无法核验时须 401。public 路由只承载公开数据，
+      // 治理失败时降级为匿名，避免一个失效会话把图标、合集等公共资源全部打成 401。
+      if (user) {
+        const { sid: sessionSid, issuedAt, passwordVersion } = await readRequestSessionGovernance(session)
+        if (!sessionSid || !sessionIdentity) {
           sessionIdentity = null
-          sessionError = '会话已被吊销，请重新登录'
-        } else if (revoked === null) {
-          // 核对不可用（中枢不可达，或未配 NAVHUB_IDENTITY_SECRET/管理令牌导致
-          // sessions/check 无法受信）时 fail-open：开发/E2E 环境默认不配身份密钥，
-          // 此时核对恒为 null；若按吊销处理，所有写操作都会 401，E2E 插件导入等
-          // 6 项用例即因此失败。已确认吊销的 sid 由 hubSessionRevoked 内的短 TTL
-          // 缓存继续 fail-closed 拦截，不因 fail-open 被放行。
-          console.warn('[hub-session] sessions/check unavailable, fail-open')
+          sessionError = '会话无法校验，请重新登录'
+        } else {
+          const revoked = await hubSessionRevoked(sessionSid, sessionIdentity, issuedAt, passwordVersion).catch(() => {
+            /* 核对失败按不可用处理：已配身份密钥时在下文 fail-closed，未配密钥时仅网关公共/降级路径 fail-open。 */
+            return null
+          })
+          if (revoked === true) {
+            sessionIdentity = null
+            sessionError = '会话已被吊销，请重新登录'
+          } else if (revoked === null) {
+            if (identitySecret !== null) {
+              sessionError = '会话无法核验，请重新登录'
+              sessionIdentity = null
+              console.warn('[hub-session] sessions/check unavailable while identity secret configured, fail-closed')
+            } else {
+              console.warn('[hub-session] sessions/check unavailable, fail-open')
+            }
+          }
         }
       }
     }
   } catch {
+    // 会话读取失败按匿名处理：宁可按匿名域降级，也不放行会话覆盖
     sessionIdentity = null
-    sessionError = '会话无法校验，请重新登录'
   }
 
   if (sessionError && policy.access !== 'public') {
@@ -245,8 +260,15 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
   }
 
   if (identitySecret && resolvedIdentity) {
-    // v1 + v2 双发：v2 带时间戳/nonce 由新中枢做重放防护，v1 留给还没升级的中枢
-    Object.assign(headers, await identitySignatureHeaders(identitySecret, resolvedIdentity))
+    // v3 绑定 user/anon 用途；v1/v2 继续双发以兼容尚未升级的中枢。
+    Object.assign(
+      headers,
+      await identitySignatureHeaders(
+        identitySecret,
+        resolvedIdentity,
+        verdict.kind === 'anon' ? 'x-navhub-anon' : 'x-navhub-identity',
+      ),
+    )
   }
 
   /** 统一出口：匿名请求附加绑定 cookie（共享设备防串号） */
@@ -319,7 +341,7 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
       // 长连接：立刻解除定时器，否则推流会在超时后被 abort 掐断
       deadline.clear()
       return finish(
-        new Response(upstream.body, {
+        new Response(limitResponseStream(upstream.body, MAX_UPSTREAM_RESPONSE_BYTES, upstream.headers), {
           status: upstream.status,
           headers: {
             ...pickResponseHeaders(upstream.headers),
@@ -341,12 +363,14 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
 
     // 二进制响应按字节透传：走 .text() 会按 UTF-8 解码把内容解码坏
     if (!isTextContentType(contentType)) {
+      const bytes = await readBodyLimited(upstream.body, MAX_UPSTREAM_RESPONSE_BYTES, upstream.headers)
       return finish(
-        new NextResponse(await upstream.arrayBuffer(), { status: upstream.status, headers: responseHeaders }),
+        new Response(bytes as BodyInit, { status: upstream.status, headers: responseHeaders }),
       )
     }
 
-    const text = await upstream.text()
+    const bytes = await readBodyLimited(upstream.body, MAX_UPSTREAM_RESPONSE_BYTES, upstream.headers)
+    const text = decodeBody(bytes)
     // 中枢返回空体时给 {}，避免前端 JSON.parse 炸裂
     return finish(new NextResponse(text || '{}', { status: upstream.status, headers: responseHeaders }))
   } catch (error) {
@@ -356,6 +380,14 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
         NextResponse.json(
           { error: '上游重定向目标不在允许范围内', code: 'hub_upstream_redirect_blocked' },
           { status: 403, headers: { 'cache-control': 'no-store' } },
+        ),
+      )
+    }
+    if (error instanceof UpstreamBodyTooLargeError) {
+      return finish(
+        NextResponse.json(
+          { error: '中枢响应体超过代理上限', code: 'hub_upstream_too_large', retryable: false },
+          { status: 502, headers: { 'cache-control': 'no-store' } },
         ),
       )
     }

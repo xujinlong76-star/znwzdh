@@ -74,9 +74,9 @@ describe("配方文件结构", () => {
 });
 
 describe("配方仍指向存在的代码（这条不跑测试，只查文件与片段）", () => {
-  it.each(recipes.map((r, i) => [r.name ?? `#${i + 1}`, r] as const))(
-    "%s：file 存在，from 恰好出现一次",
-    (_name, r) => {
+  for (const [i, r] of recipes.entries()) {
+    const title = `${r.name ?? `#${i + 1}`}：file 存在，from 恰好出现一次`;
+    const check = (r: Recipe) => {
       const file = resolve(ROOT, String(r.file));
       expect(existsSync(file), `源文件不存在：${r.file}`).toBe(true);
       const raw = readFileSync(file, "utf8");
@@ -108,8 +108,9 @@ describe("配方仍指向存在的代码（这条不跑测试，只查文件与�
       }
       const count = text.split(String(r.from)).length - 1;
       expect(count, `--from 在 ${r.file} 里出现 ${count} 次（必须恰好 1 次）`).toBe(1);
-    },
-  );
+    };
+    it(title, () => check(r));
+  }
 
   it.each(recipes.map((r, i) => [r.name ?? `#${i + 1}`, r] as const))(
     "%s：test 文件存在",

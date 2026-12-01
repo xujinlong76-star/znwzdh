@@ -21,7 +21,9 @@
  * 绝不编数。首屏不阻塞：页面骨架先出，天气数据随后到（C-5）。
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import {
+  ArrowLeft,
   CloudFog,
   CloudLightning,
   CloudRain,
@@ -42,6 +44,7 @@ import { saveSettingsPatchToCloud } from '@/lib/me-settings-save'
 import {
   WEATHER_CITIES,
   ageLabel,
+  aqiAdvice,
   aqiLevel,
   describeWeatherCode,
   formatTemp,
@@ -89,12 +92,12 @@ const REASON_HINT: Record<string, string> = {
 
 function WeatherGlyph({ kind, className }: { kind: WeatherIconKind; className?: string }) {
   const cls = className ?? 'w-4 h-4'
-  if (kind === 'sun') return <Sun className={`${cls} text-amber-500`} />
-  if (kind === 'rain') return <CloudRain className={`${cls} text-blue-500`} />
-  if (kind === 'snow') return <CloudSnow className={`${cls} text-sky-400`} />
+  if (kind === 'sun') return <Sun className={`${cls} text-pinned`} />
+  if (kind === 'rain') return <CloudRain className={`${cls} text-info`} />
+  if (kind === 'snow') return <CloudSnow className={`${cls} text-info`} />
   if (kind === 'fog') return <CloudFog className={`${cls} text-slate-400`} />
-  if (kind === 'storm') return <CloudLightning className={`${cls} text-violet-500`} />
-  return <CloudSun className={`${cls} text-sky-500`} />
+  if (kind === 'storm') return <CloudLightning className={`${cls} text-category`} />
+  return <CloudSun className={`${cls} text-info`} />
 }
 
 function tempOrDash(value: number | null | undefined, unit: WeatherUnit): string {
@@ -117,6 +120,29 @@ function builtinPreference(key: string): WeatherCityPreference | null {
 
 const DEFAULT_PREFERENCE: WeatherCityPreference = builtinPreference('shanghai')!
 
+let inflightMeSettings: Promise<{ weatherCity?: unknown; tempUnit?: unknown } | null> | null = null
+let inflightMeSettingsAt = 0
+
+function fetchMeSettingsShared(): Promise<{ weatherCity?: unknown; tempUnit?: unknown } | null> {
+  const now = Date.now()
+  if (inflightMeSettings && now - inflightMeSettingsAt < 1500) {
+    return inflightMeSettings
+  }
+  inflightMeSettingsAt = now
+  inflightMeSettings = fetch('/api/me/settings', { cache: 'no-store' })
+    .then(async (res) => {
+      if (!res.ok) return null
+      const data = (await res.json()) as { settings?: { weatherCity?: unknown; tempUnit?: unknown } }
+      return data.settings ?? null
+    })
+    .catch(() => {
+      // 设置只是城市偏好的补充来源：拉不到就返回 null，由调用方回退到 localStorage 里的偏好，
+      // 不缓存失败结果，下次调用会按 1.5s 去重窗口重新尝试。
+      return null
+    })
+  return inflightMeSettings
+}
+
 function coordsClose(a: WeatherCityPreference, b: { latitude: number; longitude: number }): boolean {
   return Math.abs(a.latitude - b.latitude) < 0.05 && Math.abs(a.longitude - b.longitude) < 0.05
 }
@@ -125,9 +151,9 @@ export function WeatherPage() {
   const [pref, setPref] = useState<WeatherCityPreference>(DEFAULT_PREFERENCE)
   const [state, setState] = useState<PageState>({ kind: 'loading' })
   const [refreshing, setRefreshing] = useState(false)
-  // 温度单位不是内存态：初始值读账号偏好本机快照（缺省 °C），切换后写回
-  // 本机 + 账号同步，刷新后保持（P1-5）。
-  const [unit, setUnit] = useState<WeatherUnit>(() => readLocalUserSettings().tempUnit)
+  // 温度单位不是内存态：SSR 首帧固定 'celsius' 防 Hydration Mismatch，
+  // 挂载后在 useEffect 中读取 readLocalUserSettings().tempUnit 并同步云端偏好（P1-5）。
+  const [unit, setUnit] = useState<WeatherUnit>('celsius')
   const [query, setQuery] = useState('')
   const [candidates, setCandidates] = useState<SearchCandidate[]>([])
   const [searching, setSearching] = useState(false)
@@ -138,6 +164,7 @@ export function WeatherPage() {
   // 用户在本页亲手切过单位后，挂载时那次云端取数不再回写：取数是进页面时
   // 发出的，云端值可能比用户刚切的新值旧，回写会把新选择吞掉。
   const unitTouchedRef = useRef(false)
+  const searchBoxRef = useRef<HTMLElement | null>(null)
   const reqId = useRef(0)
   const abortRef = useRef<AbortController | null>(null)
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -145,7 +172,7 @@ export function WeatherPage() {
   const prefRef = useRef(pref)
   prefRef.current = pref
 
-  const load = useCallback(async (cityId: string, fresh: boolean, retried = false) => {
+  const load = useCallback(async (cityId: string, fresh: boolean, retried = false, cityMeta?: WeatherCityPreference) => {
     const id = ++reqId.current
     abortRef.current?.abort()
     const controller = new AbortController()
@@ -164,8 +191,8 @@ export function WeatherPage() {
       if (!res.ok || body.ok !== true) {
         const reason = typeof body.reason === 'string' ? body.reason : `http_${res.status}`
         // 搜索 id 过期是可自愈的：用存下的城市名重新搜索、按坐标匹配同一城市再取新 id
-        if (reason === 'unknown_city' && !retried && prefRef.current.id === cityId) {
-          const stored = prefRef.current
+        const stored = cityMeta ?? prefRef.current
+        if (reason === 'unknown_city' && !retried && stored.id === cityId) {
           try {
             const sres = await fetch(`/api/weather/search?q=${encodeURIComponent(stored.name)}`, {
               cache: 'no-store',
@@ -187,8 +214,9 @@ export function WeatherPage() {
                 longitude: match.longitude,
               }
               persistPreference(next)
+              prefRef.current = next
               setPref(next)
-              await load(match.id, fresh, true)
+              await load(match.id, fresh, true, next)
               return
             }
           } catch {
@@ -215,8 +243,15 @@ export function WeatherPage() {
     }
   }, [])
 
-  // 初始城市：URL ?city= > 本机偏好 > 账号偏好（本地快照）> 登录时云端 > 上海
+  // 初始城市与单位：合并单次 /api/me/settings 请求，避免重复并发取数与写库；
+  // 先水合本机温度单位，再按 URL ?city= > 本机偏好 > 账号偏好 > 默认上海 确定城市。
   useEffect(() => {
+    let cancelled = false
+    const localSettings = readLocalUserSettings()
+    if (!unitTouchedRef.current) {
+      setUnit(localSettings.tempUnit)
+    }
+
     const params = new URLSearchParams(window.location.search)
     const urlCity = (params.get('city') ?? '').trim()
     let initial: WeatherCityPreference | null = null
@@ -231,65 +266,68 @@ export function WeatherPage() {
     if (!initial) initial = readWeatherCityPreference()
     if (!initial) {
       try {
-        initial = normalizeWeatherCityPreference(readLocalUserSettings().weatherCity)
+        initial = normalizeWeatherCityPreference(localSettings.weatherCity)
       } catch {
         initial = null
       }
     }
     if (!initial) initial = DEFAULT_PREFERENCE
+    prefRef.current = initial
     setPref(initial)
     setQuery(initial.name)
-    void load(initial.id, false)
-    // 登录且本机没有任何偏好时，向云端取一次账号城市（失败就静默用默认）
-    if (!readWeatherCityPreference() && isLoggedIn()) {
+    void load(initial.id, false, false, initial)
+
+    // 登录用户单次合并读取云端 weatherCity + tempUnit（StrictMode 下复用同一在飞请求）
+    if (isLoggedIn()) {
       void (async () => {
         try {
-          const res = await fetch('/api/me/settings', { cache: 'no-store' })
-          if (!res.ok) return
-          const data = (await res.json()) as { settings?: { weatherCity?: unknown } }
-          const cloud = normalizeWeatherCityPreference(data.settings?.weatherCity)
-          if (cloud && !readWeatherCityPreference()) {
-            writeWeatherCityPreference(cloud)
-            setPref(cloud)
-            setQuery(cloud.name)
-            void load(cloud.id, false)
+          const settings = await fetchMeSettingsShared()
+          if (!settings || cancelled) return
+          if (!readWeatherCityPreference()) {
+            const cloud = normalizeWeatherCityPreference(settings.weatherCity)
+            if (cloud && !readWeatherCityPreference() && !cancelled) {
+              writeWeatherCityPreference(cloud)
+              prefRef.current = cloud
+              setPref(cloud)
+              setQuery(cloud.name)
+              if (cloud.id !== initial!.id) {
+                void load(cloud.id, false, false, cloud)
+              }
+            }
+          }
+          const cloudUnit = normalizeUnit(settings.tempUnit)
+          if (!cancelled && !unitTouchedRef.current) {
+            if (cloudUnit !== readLocalUserSettings().tempUnit) {
+              try {
+                writeLocalUserSettings({ tempUnit: cloudUnit })
+              } catch {
+                // 本机写失败不阻断：本次显示仍用云端单位
+              }
+            }
+            setUnit(cloudUnit)
           }
         } catch {
-          // 云端取不到不阻断：本机默认城市照常用
+          // 云端取不到不阻断：本机默认照常用
         }
       })()
     }
-    return () => abortRef.current?.abort()
-  }, [])
-
-  // 温度单位：账号偏好 > 本机 > 默认 °C。登录时向云端取一次账号单位并写回
-  // 本机快照（失败就静默用本机值）；未登录只用本机快照。
-  useEffect(() => {
-    if (!isLoggedIn()) return
-    let cancelled = false
-    void (async () => {
-      try {
-        const res = await fetch('/api/me/settings', { cache: 'no-store' })
-        if (!res.ok || cancelled) return
-        const data = (await res.json()) as { settings?: { tempUnit?: unknown } }
-        const cloudUnit = normalizeUnit(data.settings?.tempUnit)
-        if (cancelled || unitTouchedRef.current) return
-        if (cloudUnit !== readLocalUserSettings().tempUnit) {
-          try {
-            writeLocalUserSettings({ tempUnit: cloudUnit })
-          } catch {
-            // 本机写失败不阻断：本次显示仍用云端单位
-          }
-          setUnit(cloudUnit)
-        }
-      } catch {
-        // 云端取不到不阻断：本机单位照常用
-      }
-    })()
     return () => {
       cancelled = true
+      abortRef.current?.abort()
     }
-  }, [])
+  }, [load])
+
+  // 点击搜索区域外部时收起下拉（包含「没有找到这个城市」空结果提示），避免挡住下方快捷城市按钮
+  useEffect(() => {
+    if (!dropdownOpen) return
+    const onPointerDown = (e: MouseEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    return () => document.removeEventListener('mousedown', onPointerDown)
+  }, [dropdownOpen])
 
   function persistUnit(next: WeatherUnit) {
     unitTouchedRef.current = true
@@ -407,19 +445,29 @@ export function WeatherPage() {
   const days = payload?.days ?? []
   const hourly = payload?.hourly ?? []
   const level = aqiLevel(payload?.aqi ?? null)
+  const advice = aqiAdvice(payload?.aqi ?? null)
   const condition = describeWeatherCode(current?.code ?? null)
   const wind = windLabel(current?.windDirectionDeg ?? null, current?.windSpeedKmh ?? null)
   const pollutants = payload?.aqiPollutants ?? null
 
   return (
     <main id="main-content" className="mx-auto w-full max-w-3xl px-4 py-6 space-y-5">
-      <header className="space-y-1">
+      <header className="space-y-2">
+        <div>
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border/60 bg-card/70 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>返回首页</span>
+          </Link>
+        </div>
         <h1 className="text-2xl font-bold text-foreground">天气</h1>
         <p className="text-sm text-muted-foreground">实时天气、24 小时逐小时预报、7 日预报与空气质量。</p>
       </header>
 
       {/* 城市搜索：中文或拼音，候选 ≤10 条；搜索不可用时下方 8 城快选仍可用 */}
-      <section aria-label="城市搜索" className="relative">
+      <section ref={searchBoxRef} aria-label="城市搜索" className="relative">
         <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 focus-within:ring-2 focus-within:ring-primary/40">
           <Search className="w-4 h-4 text-muted-foreground shrink-0" />
           <input
@@ -486,7 +534,7 @@ export function WeatherPage() {
             ))}
           </ul>
         )}
-        {searchNote && <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">{searchNote}</p>}
+        {searchNote && <p className="mt-1 text-[11px] text-pinned-foreground">{searchNote}</p>}
         <div className="mt-2 flex flex-wrap gap-1.5">
           {Object.values(WEATHER_CITIES).map((c) => (
             <button
@@ -509,7 +557,7 @@ export function WeatherPage() {
       {payload?.stale && (
         <div
           role="status"
-          className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-300"
+          className="rounded-xl border border-pinned/40 bg-pinned/10 px-3 py-2 text-sm text-pinned-foreground"
         >
           本次刷新未成功，以下是 {ageLabel(payload.staleAt ?? payload.fetchedAt)}的历史观测（2 小时内），可能与当前天气不符。
         </div>
@@ -535,7 +583,7 @@ export function WeatherPage() {
 
       {state.kind === 'error' && (
         <div className="rounded-2xl border border-border bg-card p-5 flex flex-col items-center gap-2 text-center">
-          <TriangleAlert className="w-5 h-5 text-amber-500" />
+          <TriangleAlert className="w-5 h-5 text-pinned" />
           <p className="text-sm text-foreground font-medium">天气服务暂时不可用</p>
           <p className="text-xs text-muted-foreground leading-relaxed">{state.message}</p>
           <p className="text-xs text-muted-foreground leading-relaxed">
@@ -556,7 +604,7 @@ export function WeatherPage() {
           <section aria-label="实况" className="rounded-2xl border border-border bg-card p-5">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0">
+                <div className="w-14 h-14 rounded-2xl bg-pinned/10 border border-pinned/20 flex items-center justify-center shrink-0">
                   <WeatherGlyph kind={condition.kind} className="w-7 h-7" />
                 </div>
                 <div className="min-w-0">
@@ -595,13 +643,13 @@ export function WeatherPage() {
             <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
               <div className="rounded-lg bg-muted/30 border border-border/30 px-2.5 py-2">
                 <div className="flex items-center gap-1 text-muted-foreground">
-                  <Thermometer className="w-3 h-3 text-orange-500" /> 体感
+                  <Thermometer className="w-3 h-3 text-pinned" /> 体感
                 </div>
                 <div className="mt-0.5 font-mono font-medium text-foreground">{tempOrDash(current?.feelsLikeC, unit)}</div>
               </div>
               <div className="rounded-lg bg-muted/30 border border-border/30 px-2.5 py-2">
                 <div className="flex items-center gap-1 text-muted-foreground">
-                  <Droplets className="w-3 h-3 text-sky-500" /> 湿度
+                  <Droplets className="w-3 h-3 text-info" /> 湿度
                 </div>
                 <div className="mt-0.5 font-mono font-medium text-foreground">
                   {current?.humidity === null || current === null ? '—' : `${Math.round(current.humidity)}%`}
@@ -609,13 +657,13 @@ export function WeatherPage() {
               </div>
               <div className="rounded-lg bg-muted/30 border border-border/30 px-2.5 py-2">
                 <div className="flex items-center gap-1 text-muted-foreground">
-                  <Wind className="w-3 h-3 text-teal-500" /> 风力
+                  <Wind className="w-3 h-3 text-success" /> 风力
                 </div>
                 <div className="mt-0.5 font-medium text-foreground">{wind ?? '—'}</div>
               </div>
               <div className="rounded-lg bg-muted/30 border border-border/30 px-2.5 py-2">
                 <div className="flex items-center gap-1 text-muted-foreground">
-                  <Droplets className="w-3 h-3 text-blue-500" /> 降水
+                  <Droplets className="w-3 h-3 text-info" /> 降水
                 </div>
                 <div className="mt-0.5 font-medium text-foreground">
                   {current?.precipMm === null || current === null
@@ -647,11 +695,11 @@ export function WeatherPage() {
                       <span className="text-muted-foreground font-mono">{hourLabel(h.time)}</span>
                       <WeatherGlyph kind={hc.kind} className="w-4 h-4" />
                       <span className="font-mono font-medium text-foreground">{tempOrDash(h.tempC, unit)}</span>
-                      <span className="text-sky-600 dark:text-sky-400 font-mono">
+                      <span className="text-info-foreground font-mono">
                         {h.precipProb === null ? '—' : `${Math.round(h.precipProb)}%`}
                       </span>
                       {((h.precipProb ?? 0) > 0 || (h.precipMm ?? 0) > 0) && h.precipMm !== null ? (
-                        <span className="text-sky-600 dark:text-sky-400 font-mono">{`${h.precipMm} mm`}</span>
+                        <span className="text-info-foreground font-mono">{`${h.precipMm} mm`}</span>
                       ) : null}
                       <span className="text-muted-foreground font-mono">
                         {h.windSpeedKmh === null ? '—' : `风 ${Math.round(h.windSpeedKmh)} km/h`}
@@ -688,7 +736,7 @@ export function WeatherPage() {
                           <WeatherGlyph kind={dc.kind} className="w-4 h-4 shrink-0" />
                           <span className="text-foreground truncate">{dc.label}</span>
                         </span>
-                        <span className="hidden sm:flex items-center gap-1 text-xs text-sky-600 dark:text-sky-400 shrink-0">
+                        <span className="hidden sm:flex items-center gap-1 text-xs text-info-foreground shrink-0">
                           <Droplets className="w-3 h-3" />
                           {d.precipProbMax === null ? '—' : `${Math.round(d.precipProbMax)}%`}
                           {d.precipSumMm !== null ? ` · ${d.precipSumMm} mm` : ''}
@@ -725,10 +773,10 @@ export function WeatherPage() {
                   <span
                     className={`text-sm border px-2 py-0.5 rounded-full font-mono ${
                       level?.tone === 'good'
-                        ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
+                        ? 'text-success-foreground bg-success/10 border-success/20'
                         : level?.tone === 'moderate'
-                          ? 'text-amber-700 dark:text-amber-400 bg-amber-500/10 border-amber-500/20'
-                          : 'text-rose-700 dark:text-rose-400 bg-rose-500/10 border-rose-500/20'
+                          ? 'text-pinned-foreground bg-pinned/10 border-pinned/20'
+                          : 'text-destructive-text bg-destructive/15 border-destructive/20'
                     }`}
                     title="美国 EPA AQI 口径，由空气质量上游单独提供"
                   >
@@ -736,6 +784,7 @@ export function WeatherPage() {
                   </span>
                   <span className="text-xs text-muted-foreground">美国 EPA 口径</span>
                 </div>
+                {advice ? <p className="mt-2 text-xs text-muted-foreground">{advice}</p> : null}
                 <div className="mt-3 grid grid-cols-3 sm:grid-cols-6 gap-2 text-xs">
                   {(
                     [
@@ -779,13 +828,9 @@ export function WeatherPage() {
           (CC BY 4.0)
         </p>
         <p>本站不提供灾害预警，极端天气请以气象部门发布为准。</p>
-        <p>
-          备用源和风天气：
-          {payload?.qweatherConfigured
-            ? '已配置'
-            : '未配置（需站长在控制台配置后可用）'}
-          。主源 Open-Meteo 免费免 key；无 key 时核心天气不受影响。
-        </p>
+        {payload?.qweatherConfigured && (
+          <p>已启用和风天气备用源协同保障，无备用源时核心天气由 Open-Meteo 提供。</p>
+        )}
       </footer>
     </main>
   )

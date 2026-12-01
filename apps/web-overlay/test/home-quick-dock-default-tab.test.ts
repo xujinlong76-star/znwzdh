@@ -28,6 +28,7 @@ import type { RecentVisit } from '../src/lib/offline-recent'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const DOCK_SRC = readFileSync(join(HERE, '..', 'src', 'components', 'home-quick-dock.tsx'), 'utf8')
+const NAV_SRC = readFileSync(join(HERE, '..', 'src', 'components', 'navigation-content.tsx'), 'utf8')
 
 const NOW = Date.now()
 const MIN = 60_000
@@ -102,11 +103,12 @@ describe('SSR 半：首帧仍默认「极速置顶」，空站表仍为空串', 
     for (const s of ['site-a', 'site-b', 'site-c']) expect(html).toContain(`${s}站`)
   })
 
-  it('空站表 → 渲染为空串（整坞不存在）', () => {
+  it('关闭态空站表 → 整坞不存在；受控弹窗打开时保留宿主', () => {
     const html = renderToString(
       createElement(HomeQuickDock, { speedSites: [] }),
     )
     expect(html).toBe('')
+    expect(DOCK_SRC).toContain('if (!allDialogOpen && speedSites.length === 0 && frequentVisits.length === 0 && recentVisits.length === 0)')
   })
 })
 
@@ -136,6 +138,13 @@ describe('接线守卫：默认 tab 只做一次、手动选择不被覆盖、�
     expect(DOCK_SRC).toContain('meta: recentVisitMeta(v)')
     expect(DOCK_SRC).toContain('digit: dialDigitById?.get(s.id)')
     expect(DOCK_SRC.match(/digit: undefined as number \| string \| undefined/g)?.length).toBe(2)
+  })
+
+  it('模块隐藏时移动入口一起隐藏，并清掉可能残留的弹窗开关', () => {
+    expect(NAV_SRC).toContain("const speedDialHidden = isModuleHidden('mod:speed-dial')")
+    expect(NAV_SRC).toContain('if (speedDialHidden) setQuickDockOpen(false)')
+    expect(NAV_SRC).toContain('onOpenQuickDock={speedDialHidden ? undefined : () => setQuickDockOpen(true)}')
+    expect(NAV_SRC).toContain('{!speedDialHidden && (')
   })
 
   it('三模式顺序固定：极速置顶 / 常用 / 最近', () => {

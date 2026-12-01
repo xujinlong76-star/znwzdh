@@ -460,15 +460,15 @@
       "icon": "https://dribbble.com/favicon.ico"
     },
     {
-      "url": "https://www.remove.bg",
-      "title": "Remove.bg",
-      "description": "AI 一键抠图去背景",
+      "url": "https://pixlr.com/remove-background",
+      "title": "Pixlr Remove BG",
+      "description": "免费在线 AI 抠图去背景",
       "categorySlug": "ui-assets",
       "tags": [
         "抠图",
         "AI"
       ],
-      "icon": "https://remove.bg/favicon.ico"
+      "icon": "https://pixlr.com/favicon.ico"
     },
     {
       "url": "https://developer.mozilla.org/zh-CN",
@@ -1566,7 +1566,7 @@
       "url": "https://www.jjwxc.net",
       "title": "晋江文学城",
       "description": "女性向网络文学平台，原创言情小说集中",
-      "categorySlug": "web-novels",
+      "categorySlug": "web-novels-reading",
       "tags": [
         "小说",
         "言情"
@@ -1577,7 +1577,7 @@
       "url": "https://fanqie.com",
       "title": "番茄小说",
       "description": "免费网络小说阅读平台，热门连载更新快",
-      "categorySlug": "web-novels",
+      "categorySlug": "web-novels-reading",
       "tags": [
         "小说",
         "免费"
@@ -1588,7 +1588,7 @@
       "url": "https://www.zongheng.com",
       "title": "纵横中文网",
       "description": "网络文学平台，男频玄幻与都市小说多",
-      "categorySlug": "web-novels",
+      "categorySlug": "web-novels-reading",
       "tags": [
         "小说",
         "男频"
@@ -1848,8 +1848,8 @@
           "sort": 3
         },
         {
-          "site": "https://www.remove.bg",
-          "note": "高精度一键 AI 自动抠图与背景擦除工具",
+          "site": "https://pixlr.com/remove-background",
+          "note": "免费在线 AI 一键抠图与背景擦除工具",
           "sort": 4
         },
         {

@@ -56,34 +56,44 @@ export function processNavigationSubItem(item: NavigationSubItemRaw): Navigation
         }
     }
 
-    return {
+    /**
+     * 首屏 payload 瘦身（2026-12-01 实测，首页 RSC 2,296KB → 1,483KB，-35%）：
+     *
+     * React Flight 对**显式写出的 undefined 字段**会序列化成 `"key":"$undefined"`
+     * （11–25 字节/条），而 4,823 条站点里这些键几乎全为空：
+     *   useDefaultIcon / videoConfig / health 三键合计 ~410KB
+     *   hubId === id 的重复副本（两个 36 位 UUID）~183KB
+     *   enabled: true（默认值）~68KB
+     * 三者对消费方都没有信息量：`!== false`、truthy、`hubId ?? id` 都已把
+     * 「缺省」当「默认」，所以这里改成**缺省即省略**，不再写 undefined。
+     * 渲染逻辑不变：卡片、速览弹窗、筛选读到的值与改动前一致。
+     */
+    const processed: NavigationSubItem = {
         id: item.id,
         title: item.title,
         href: item.href,
-        description: item.description,
-        icon: item.icon,
-        useDefaultIcon: item.useDefaultIcon,
-        enabled: item.enabled,
-        // 2026-10-21 放行 tags：navigation.json 的条目一直带着（导航站自己的
-        // taxonomy），此前白名单裁掉它，首页 rich 卡片 #tag 芯片永远没数据。
-        tags: item.tags,
-        // 透传巡检健康状态：此前白名单把它裁掉，速览弹窗的健康提示
-        // （site-peek-dialog.tsx）永远看不到 health；卡片上的死链徽标
-        // 已于 2026-11-12 移除，不再消费本字段（见 dead-link.ts 文件头）。
-        // 没有该字段时仍为 undefined，不影响其它渲染。
-        // 首屏瘦身（2026-11-25 实测）：4823 条站点记录里每条都带一个全空的
-        // health 对象 {ok:false,httpStatus:null,latencyMs:null,redirectTo:null,error:null,
-        // lastCheckedAt:null}，合计 527KB（RSC flight 2.03MB 的 26%）。
-        // siteHealthState()（site-health.ts:106）对 lastCheckedAt 为空的输入直接返回 null
-        //（无徽标、无 title、不进「只看失效」筛选），所以「未巡检」的 health 在任何
-        // 消费方眼里都等价于「不存在」。这里只在真有巡检事实时才透传，省掉纯零值。
-        health: item.health?.lastCheckedAt ? item.health : undefined,
-        // 透传中枢站点 id（03 §2.3 步骤 2）：与 health 同款原样透传，
-        // 不做转换、不做归一化；hubId = id（情况一，W1 实测），
-        // 卡片健康徽标靠它把分片条目与中枢巡检 health 对上。
-        hubId: item.hubId,
-        videoConfig
     }
+    // 2026-10-21 放行 tags：navigation.json 的条目一直带着（导航站自己的
+    // taxonomy），此前白名单裁掉它，首页 rich 卡片 #tag 芯片永远没数据。
+    if (item.description !== undefined) processed.description = item.description
+    if (item.icon !== undefined) processed.icon = item.icon
+    if (item.tags !== undefined) processed.tags = item.tags
+    /**
+     * 透传巡检健康状态：此前白名单把它裁掉，速览弹窗的健康提示
+     * （site-peek-dialog.tsx）永远看不到 health；卡片上的死链徽标
+     * 已于 2026-11-12 移除，不再消费本字段（见 dead-link.ts 文件头）。
+     * 首屏瘦身（2026-11-25 实测）：4823 条站点记录里每条都带一个全空的
+     * health 对象，合计 527KB。siteHealthState() 对 lastCheckedAt 为空的
+     * 输入直接返回 null，所以「未巡检」等价于「不存在」。
+     */
+    if (item.health?.lastCheckedAt) processed.health = item.health
+    // 透传中枢站点 id：hubId = id（情况一，W1 实测）时不再重复写一份 36 位
+    // UUID，消费方按 `hubId ?? id` 取；只有真出现「不同 id」时才带上。
+    if (item.hubId && item.hubId !== item.id) processed.hubId = item.hubId
+    if (item.enabled === false) processed.enabled = false
+    if (item.useDefaultIcon !== undefined) processed.useDefaultIcon = item.useDefaultIcon
+    if (videoConfig) processed.videoConfig = videoConfig
+    return processed
 }
 
 export function processNavigationData(navigationDataRaw: NavigationDataRaw): NavigationData {

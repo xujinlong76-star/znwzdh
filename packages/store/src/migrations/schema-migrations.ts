@@ -29,6 +29,8 @@ import {
   withMigrationTransaction,
   recordMigrationFailure,
 } from "../migrate.ts";
+import { migrateEventsReplayIndex } from "./events-replay.ts";
+import { migrateEventsNullSiteIdempotency } from "./events-null-site-idempotency.ts";
 
 export interface MigrationRecord {
   version: string;
@@ -338,6 +340,26 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       await cleanTaxonomyAndDuplicates(db, { dryRun: true });
     },
     checksum: "v2_clean_taxonomy_and_duplicates",
+  },
+  {
+    // W106：LinUCB 冷启动回放索引。纯索引、无损、可回滚，
+    // 为「WHERE identity=? AND query=? AND site_id=?」提供 seek 路径。
+    version: "20261129_events_replay_index",
+    name: "行为事件回放复合索引 events_identity_query_site_idx",
+    up: async (db: Db) => {
+      await migrateEventsReplayIndex(db);
+    },
+    checksum: "v1_events_replay_index",
+  },
+  {
+    // W208：幂等缺口 A（选项 3）——site_id IS NULL 事件的部分唯一索引。
+    // 迁移前探测存量重复，有重复则拒绝建索引并报明细，绝不自动删数据。
+    version: "20261201_events_event_id_null_site_uniq",
+    name: "site_id IS NULL 事件幂等唯一索引 events_event_id_null_site_uniq",
+    up: async (db: Db) => {
+      await migrateEventsNullSiteIdempotency(db);
+    },
+    checksum: "v1_events_null_site_idempotency",
   },
 ];
 

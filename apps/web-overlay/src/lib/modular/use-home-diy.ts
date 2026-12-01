@@ -26,25 +26,63 @@ import { encodeVersionedShareLink, type ShareLinkOutcome } from '@/lib/diy-share
 import { createCustomSiteId } from '@/lib/modular/custom-site-input'
 import type { CanonicalCardDisplayMode } from './card-display-modes'
 import {
+  applyOutlineDragCommitToLayout,
+  applyRglCommitToLayout,
+  batchSyncAutoHeightsInLayout,
+  extractSiteFromFolderInLayout,
+  mergeSiteIntoTargetInLayout,
+  migrateLayoutToV2,
+  moveBatchSitesInLayout,
+  packBlocksSideBySide,
+  packSitesToFolderInLayout,
+  renameFolderInLayout,
+  reorderBlockItemNodesInLayout,
+  restoreBlockInLayout,
+  restoreFolderFromTrashInLayout,
+  setSiteSpanInLayout,
+  syncLayoutWithCategoryOrder,
+  trashBlockInLayout,
+  trashFolderInLayout,
+  updateBlockInLayout,
+  WORKSPACE_GRID_COLS,
+  type ActiveDragLayer,
+  type AvailableWorkspaceBlock,
+  type BlockUpdatePatch,
+  type LayoutCompactType,
+  type RglCommittedItem,
+  type SelectedDiyItem,
+  type SiteCardSpan,
+  type WorkspaceBreakpointKey,
+  type WorkspaceLayoutV2,
+} from './workspace-layout-v2'
+import {
   DEFAULT_CONFIG,
   applyRemoteHomeDiyConfig,
   claimHomeDiyHistoryStep,
+  clearHomeDiySelectedItems,
   commitHomeDiyConfig,
   confirmHomeDiyShare,
   dismissHomeDiyShare,
   dismissHomeDiyStorageWarning,
   flushHomeDiyDiskWrites,
   getEffectiveSlotClocks,
+  getHomeDiySelectionSnapshot,
   getHomeDiySnapshot,
   getServerHomeDiySnapshot,
   hydrateHomeDiy,
   redoHomeDiy,
   resolveDiyDataAccent,
   resolveRankingMode,
+  setHomeDiyActiveDragLayer,
   setHomeDiyEditingLayout,
+  setHomeDiyOutlineMode,
+  setHomeDiySelectedBlockId,
+  setHomeDiySelectedItems,
   stageHomeDiyPendingShare,
   STORAGE_CLOCKS_KEY,
   subscribeHomeDiy,
+  subscribeHomeDiySelection,
+  toggleHomeDiySelectedItem,
   undoHomeDiy,
   type AccentColor,
   type CanvasBackground,
@@ -132,6 +170,8 @@ export interface BatchAddReceipt {
   added: Array<{ id: string; href: string; title: string }>
   addedCount: number
   duplicateCount: number
+  /** 目标分类已不存在时未执行的条数；与存储失败分开记账 */
+  missingCount: number
   failedCount: number
 }
 
@@ -152,8 +192,125 @@ export interface BatchRemoveReceipt {
    */
   failedCount: number
 }
+// ---------------------------------------------------------------------------
+// 细粒度 DIY 选择器与全局共享外部存储（消除数百张卡片/区块重复订阅与重复监听）
+// ---------------------------------------------------------------------------
+
+/** 细粒度订阅当前活跃拖拽层级（供 DiyDraggableCard 使用，0 副作用、0 listener） */
+export function useDiyActiveDragLayer(): ActiveDragLayer {
+  return useSyncExternalStore(
+    subscribeHomeDiy,
+    () => getHomeDiySnapshot().activeDragLayer,
+    () => 'none' as ActiveDragLayer,
+  )
+}
+
+const SERVER_SELECTION_SNAPSHOT: {
+  selectedItems: SelectedDiyItem[]
+  lastSelectedItem: SelectedDiyItem | null
+} = {
+  selectedItems: [],
+  lastSelectedItem: null,
+}
+
+let cachedSelectedSnapshotRef: readonly SelectedDiyItem[] | null = null
+let cachedSelectedIdSet: Set<string> = new Set()
+
+function getSelectedDiyIdSet(): Set<string> {
+  const cur = getHomeDiySelectionSnapshot().selectedItems
+  if (cur !== cachedSelectedSnapshotRef) {
+    cachedSelectedSnapshotRef = cur
+    cachedSelectedIdSet = new Set(cur.map((it) => it.itemId))
+  }
+  return cachedSelectedIdSet
+}
+
+/** 细粒度订阅 DIY 多选列表（仅 DiyBatchActionBar 等需要列表的浮层订阅，不触发主画布/分类重渲染） */
+export function useDiySelectedItems(): SelectedDiyItem[] {
+  return useSyncExternalStore(
+    subscribeHomeDiySelection,
+    () => getHomeDiySelectionSnapshot().selectedItems,
+    () => SERVER_SELECTION_SNAPSHOT.selectedItems,
+  )
+}
+
+/** 细粒度订阅单卡是否处于 DIY 多选态（Ctrl+Click / 框选时仅重渲染变更的卡片，零全局风暴） */
+export function useIsDiyItemSelected(itemId: string | undefined): boolean {
+  return useSyncExternalStore(
+    subscribeHomeDiySelection,
+    () => Boolean(itemId && getSelectedDiyIdSet().has(itemId)),
+    () => false,
+  )
+}
+
+// 共享 visitStats 外部存储：全页不论挂了多少个 useHomeDIY，只读一次 localStorage、只挂 1 组事件监听
+const SERVER_VISIT_STATS: VisitStatsMap = {}
+let sharedVisitStats: VisitStatsMap = SERVER_VISIT_STATS
+let visitStatsBound = false
+const visitStatsListeners = new Set<() => void>()
+
+function bindVisitStatsOnce(): void {
+  if (visitStatsBound || typeof window === 'undefined') return
+  visitStatsBound = true
+  sharedVisitStats = readVisitStats()
+  const refresh = () => {
+    sharedVisitStats = readVisitStats()
+    for (const l of visitStatsListeners) l()
+  }
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === VISIT_COUNTS_KEY) refresh()
+  }
+  window.addEventListener(VISIT_COUNTS_UPDATED_EVENT, refresh)
+  window.addEventListener('storage', onStorage)
+}
+
+function subscribeSharedVisitStats(listener: () => void): () => void {
+  bindVisitStatsOnce()
+  visitStatsListeners.add(listener)
+  return () => {
+    visitStatsListeners.delete(listener)
+  }
+}
+
+let accentListenerBound = false
+let lastAppliedAccentKey: string | null = null
+
+function syncAccentOnce(accentColor: AccentColor): void {
+  if (typeof document === 'undefined') return
+  const applyAccent = () => {
+    const accent = resolveDiyDataAccent(getHomeDiySnapshot().config.accentColor, getActiveTheme()?.accent)
+    const key = accent ?? ''
+    if (lastAppliedAccentKey === key) return
+    lastAppliedAccentKey = key
+    if (accent) document.documentElement.setAttribute('data-accent', accent)
+    else document.documentElement.removeAttribute('data-accent')
+  }
+  const nextAccent = resolveDiyDataAccent(accentColor, getActiveTheme()?.accent)
+  const nextKey = nextAccent ?? ''
+  if (lastAppliedAccentKey !== nextKey) {
+    lastAppliedAccentKey = nextKey
+    if (nextAccent) document.documentElement.setAttribute('data-accent', nextAccent)
+    else document.documentElement.removeAttribute('data-accent')
+  }
+  if (!accentListenerBound && typeof window !== 'undefined') {
+    accentListenerBound = true
+    window.addEventListener('navhub_theme_changed', applyAccent)
+  }
+}
+
 export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
-  const { config, history, isEditingLayout, storageWarning, pendingShare } = useSyncExternalStore(
+  const {
+    config,
+    history,
+    isEditingLayout,
+    activeDragLayer,
+    outlineMode,
+    selectedBlockId,
+    selectedItems,
+    lastSelectedItem,
+    storageWarning,
+    pendingShare,
+  } = useSyncExternalStore(
     subscribeHomeDiy,
     getHomeDiySnapshot,
     // SSR/hydration 首帧必须钉死默认值；客户端快照可能已被 hydrateHomeDiy()
@@ -170,46 +327,16 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
     setMounted(true)
   }, [initialCardDisplayMode])
 
-  // 1.1 个人访问频次（P0 D）：自适应排序的 visitStats 来源。
-  //     首帧 {}（SSR 与水合首帧一致，顺序即文件顺序）；挂载后读一次
-  //     localStorage，之后靠 bumpVisitCount 的同页事件与跨标签 storage
-  //     事件即时刷新——点击后不用等刷新就重排。
-  const [visitStats, setVisitStats] = useState<VisitStatsMap>({})
-  useEffect(() => {
-    if (!mounted) return
-    const refresh = () => setVisitStats(readVisitStats())
-    refresh()
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === VISIT_COUNTS_KEY) refresh()
-    }
-    window.addEventListener(VISIT_COUNTS_UPDATED_EVENT, refresh)
-    window.addEventListener('storage', onStorage)
-    return () => {
-      window.removeEventListener(VISIT_COUNTS_UPDATED_EVENT, refresh)
-      window.removeEventListener('storage', onStorage)
-    }
-  }, [mounted])
+  // 1.1 个人访问频次（P0 D）：全页共享单例外部存储，零重复读盘与重复 window 监听
+  const visitStats = useSyncExternalStore(
+    subscribeSharedVisitStats,
+    () => (mounted ? sharedVisitStats : SERVER_VISIT_STATS),
+    () => SERVER_VISIT_STATS,
+  )
 
-  // 2. 动态同步强调色到文档根元素属性
-  // 皮肤 accent 优先（resolveDiyDataAccent）：当前有带 accent 的插件皮肤
-  // 时，data-accent 归 theme-runtime 所有，这里不写——否则场景切换后
-  // DIY 提交触发本 effect，会把皮肤 accent 盖回 DIY 旧值（守卫测试覆盖）。
-  // 主题变化时也要重算：resetTheme() 会移除 data-accent，皮肤切换/试用
-  // 结束同样改 data-accent；只等 accentColor 变化的话，reset 后要到下次
-  // 配置变更 DIY 强调色才恢复。监听 navhub_theme_changed（theme-runtime
-  // 派发的同页事件，setActiveTheme/resetTheme/试用都派发），回调里用同一
-  // 裁决重写回 data-accent；服务端渲染路径不跑（typeof window 守卫）。
+  // 2. 动态同步强调色到文档根元素属性（全页去重，仅绑定一次 navhub_theme_changed）
   useEffect(() => {
-    if (typeof document === 'undefined') return
-    const applyAccent = () => {
-      const accent = resolveDiyDataAccent(config.accentColor, getActiveTheme()?.accent)
-      if (accent) document.documentElement.setAttribute('data-accent', accent)
-      else document.documentElement.removeAttribute('data-accent')
-    }
-    applyAccent()
-    if (typeof window === 'undefined') return undefined
-    window.addEventListener('navhub_theme_changed', applyAccent)
-    return () => window.removeEventListener('navhub_theme_changed', applyAccent)
+    syncAccentOnce(config.accentColor)
   }, [config.accentColor])
 
   // 3. 持久化 + 跨标签广播（撤销历史已挪进共享状态，见本文件顶部说明）
@@ -493,6 +620,10 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
           : result.enableAdaptiveRanking
             ? 'adaptive'
             : 'default'
+      const baseV2 = prev.workspaceLayoutV2
+      const syncedV2 = baseV2
+        ? syncLayoutWithCategoryOrder(baseV2, result.categoryOrder, result.collapsedCategoryIds)
+        : undefined
       return {
         ...prev,
         speedDialPinnedIds: result.speedDialPinnedIds,
@@ -501,13 +632,14 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
         collapsedCategoryIds: result.collapsedCategoryIds,
         enableAdaptiveRanking: nextMode === 'adaptive',
         rankingMode: nextMode,
+        ...(syncedV2 ? { workspaceLayoutV2: syncedV2 } : {}),
         updatedAt: Date.now(),
       }
     })
     return result
   }, [persistConfig])
 
-  // 16. 重置分类排序与显隐
+  // 16. 重置分类排序与显隐（同步重置 V2 12列画布为默认全宽通栏，保证左右侧边栏与画布同源恢复）
   const resetCategoryLayout = useCallback(() => {
     persistConfig((prev) => ({
       ...prev,
@@ -515,6 +647,7 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
       pinnedCategoryIds: [],
       hiddenCategoryIds: [],
       pinnedSiteIdsByCategory: {},
+      workspaceLayoutV2: undefined,
       updatedAt: Date.now(),
     }))
   }, [persistConfig])
@@ -588,10 +721,11 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
    * 返回值是调用方弹提示的唯一依据：
    *  - `added`：真的写进了分类；
    *  - `duplicate`：分类里已有同 id / 同 href 的条目（不是失败，但不该说「已添加」）；
+   *  - `missing`：目标分类已不存在，没有产生改动，也不是存储故障；
    *  - `failed`：写盘失败（隐私模式 / 配额满），改动只在内存里，刷新即消失。
    */
   const addSiteToCustomCategory = useCallback(
-    (categoryId: string, site: CustomCategoryItem): 'added' | 'duplicate' | 'failed' => {
+    (categoryId: string, site: CustomCategoryItem): 'added' | 'duplicate' | 'missing' | 'failed' => {
       const outcome = { value: 'added' as 'added' | 'duplicate' | 'missing' }
       const result = persistConfig((prev) => {
         const target = prev.customCategories.find((cat) => cat.id === categoryId)
@@ -611,7 +745,7 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
           updatedAt: Date.now(),
         }
       })
-      if (!result.ok || outcome.value === 'missing') return 'failed'
+      if (!result.ok) return 'failed'
       return outcome.value
     },
     [persistConfig],
@@ -656,10 +790,14 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
     ): BatchAddReceipt => {
       const added: BatchAddReceipt['added'] = []
       let duplicateCount = 0
+      let missingCount = 0
       let categoryTitle = ''
       const result = persistConfig((prev) => {
         const target = prev.customCategories.find((cat) => cat.id === categoryId)
-        if (!target) return prev
+        if (!target) {
+          missingCount = sites.length
+          return prev
+        }
         categoryTitle = target.title
         const nextItems = [...target.items]
         for (const site of sites) {
@@ -692,6 +830,7 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
           added: [],
           addedCount: 0,
           duplicateCount,
+          missingCount,
           failedCount: added.length,
         }
       }
@@ -701,6 +840,7 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
         added,
         addedCount: added.length,
         duplicateCount,
+        missingCount,
         failedCount: 0,
       }
     },
@@ -958,6 +1098,729 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
     }))
   }, [persistConfig])
 
+  // Phase 1：分类/子分类内自由拖拽排序（单步原子提交，支持 Ctrl+Z 撤销 / Ctrl+Shift+Z 重做与跨标签同步）
+  const reorderSiteInCategory = useCallback((containerId: string, orderedSiteIds: string[]) => {
+    if (!containerId || orderedSiteIds.length === 0) return
+    persistConfig((prev) => {
+      const prevOrderMap = prev.siteOrderByCategory || {}
+      const current = prevOrderMap[containerId] || []
+      if (current.length === orderedSiteIds.length && current.every((id, i) => id === orderedSiteIds[i])) {
+        return prev
+      }
+      // 若属于自定义分类，同步更新 customCategories 内部 items 顺序以保持一致性
+      const customIdx = prev.customCategories.findIndex((c) => c.id === containerId)
+      const nextCustomCategories =
+        customIdx >= 0
+          ? prev.customCategories.map((c, idx) => {
+              if (idx !== customIdx) return c
+              const itemById = new Map(c.items.map((item) => [item.id, item]))
+              const reordered: CustomCategoryItem[] = []
+              for (const id of orderedSiteIds) {
+                const hit = itemById.get(id)
+                if (hit) {
+                  reordered.push(hit)
+                  itemById.delete(id)
+                }
+              }
+              for (const rest of itemById.values()) reordered.push(rest)
+              return { ...c, items: reordered }
+            })
+          : prev.customCategories
+
+      return {
+        ...prev,
+        siteOrderByCategory: {
+          ...prevOrderMap,
+          [containerId]: [...orderedSiteIds],
+        },
+        customCategories: nextCustomCategories,
+        updatedAt: Date.now(),
+      }
+    })
+  }, [persistConfig])
+
+  // Phase 1：跨分类精准落位移动（原子提交：更新归类映射 + 源/目标容器排序列表，一步撤销/重做）
+  const moveSiteToCategoryAtIndex = useCallback(
+    (params: {
+      siteId: string
+      sourceContainerId: string
+      targetCategoryId: string
+      targetContainerId?: string
+      targetIndex: number
+      sourceDisplayedIds?: string[]
+      targetDisplayedIds?: string[]
+    }) => {
+      const {
+        siteId,
+        sourceContainerId,
+        targetCategoryId,
+        targetContainerId = targetCategoryId,
+        targetIndex,
+        sourceDisplayedIds,
+        targetDisplayedIds,
+      } = params
+      if (!siteId || !targetCategoryId) return
+      persistConfig((prev) => {
+        const prevOrderMap = prev.siteOrderByCategory || {}
+        const nextOrderMap: Record<string, string[]> = { ...prevOrderMap }
+
+        // 从源容器排序列表中移除被拖走的卡片
+        const baseSourceOrder = sourceDisplayedIds ?? prevOrderMap[sourceContainerId]
+        if (sourceContainerId && baseSourceOrder && baseSourceOrder.length > 0) {
+          const filtered = baseSourceOrder.filter((id) => id !== siteId)
+          nextOrderMap[sourceContainerId] = filtered
+        }
+
+        // 在目标容器的精确索引位置插入该卡片
+        const baseTargetOrder = (targetDisplayedIds ?? prevOrderMap[targetContainerId] ?? []).filter(
+          (id) => id !== siteId,
+        )
+        const clampedIndex = Math.max(0, Math.min(targetIndex, baseTargetOrder.length))
+        const nextTargetOrder = [...baseTargetOrder]
+        nextTargetOrder.splice(clampedIndex, 0, siteId)
+        nextOrderMap[targetContainerId] = nextTargetOrder
+
+        return {
+          ...prev,
+          siteCategoryOverrides: {
+            ...prev.siteCategoryOverrides,
+            [siteId]: targetCategoryId,
+          },
+          siteOrderByCategory: nextOrderMap,
+          ...(prev.workspaceLayoutV2
+            ? {
+                workspaceLayoutV2:
+                  moveBatchSitesInLayout(prev.workspaceLayoutV2, {
+                    siteIds: [siteId],
+                    sourceContainerMap: new Map([
+                      [
+                        siteId,
+                        {
+                          containerId: sourceContainerId,
+                          displayedIds: baseSourceOrder ?? [siteId],
+                        },
+                      ],
+                    ]),
+                    targetContainerId,
+                    targetIndex: clampedIndex,
+                    targetDisplayedIds: baseTargetOrder,
+                  }) ?? prev.workspaceLayoutV2,
+              }
+            : {}),
+          updatedAt: Date.now(),
+        }
+      })
+    },
+    [persistConfig],
+  )
+
+  // Phase 2：12 列 Bento 自由画布原子操作（写入同一份撤销栈 + BroadcastChannel 多标签页协同）
+  const setActiveDragLayer = useCallback((layer: ActiveDragLayer) => {
+    setHomeDiyActiveDragLayer(layer)
+  }, [])
+
+  const setOutlineMode = useCallback((enabled: boolean) => {
+    setHomeDiyOutlineMode(enabled)
+  }, [])
+
+  const toggleOutlineMode = useCallback(() => {
+    const cur = getHomeDiySnapshot().outlineMode
+    setHomeDiyOutlineMode(!cur)
+  }, [])
+
+  const setSelectedBlockId = useCallback((blockId: string | null) => {
+    setHomeDiySelectedBlockId(blockId)
+  }, [])
+
+  const commitWorkspaceBreakpointLayout = useCallback(
+    (
+      bp: WorkspaceBreakpointKey,
+      committed: readonly RglCommittedItem[],
+      available: readonly AvailableWorkspaceBlock[],
+      options: { markFixedScrollForId?: string } = {},
+    ): boolean => {
+      let didChange = false
+      const result = commitHomeDiyConfig(
+        (prev) => {
+          const baseV2: WorkspaceLayoutV2 =
+            prev.workspaceLayoutV2 ??
+            migrateLayoutToV2(prev, {
+              catalogCategoryIds: available.map((a) => a.id),
+            })
+          const nextV2 = applyRglCommitToLayout(baseV2, bp, committed, available, options)
+          if (!nextV2) return prev
+          didChange = true
+          // 同步将 lg 断点下的分类顺序折回 categoryOrder，保持侧边栏/大纲/旧预设同源
+          const nextCategoryOrder =
+            bp === 'lg'
+              ? nextV2.breakpoints.lg
+                  .filter((b) => b.type === 'category' || b.type === 'custom_group')
+                  .map((b) => b.id)
+              : prev.categoryOrder
+          return {
+            ...prev,
+            categoryOrder: nextCategoryOrder,
+            workspaceLayoutV2: nextV2,
+            updatedAt: Date.now(),
+          }
+        },
+        { forceNewHistoryEntry: true },
+      )
+      if (result.ok) publishToOtherTabs(result)
+      return didChange
+    },
+    [publishToOtherTabs],
+  )
+
+  const updateWorkspaceBlock = useCallback(
+    (
+      bp: WorkspaceBreakpointKey,
+      blockId: string,
+      patch: BlockUpdatePatch,
+      available: readonly AvailableWorkspaceBlock[],
+    ): boolean => {
+      let didChange = false
+      const result = commitHomeDiyConfig(
+        (prev) => {
+          const baseV2: WorkspaceLayoutV2 =
+            prev.workspaceLayoutV2 ??
+            migrateLayoutToV2(prev, {
+              catalogCategoryIds: available.map((a) => a.id),
+            })
+          const nextV2 = updateBlockInLayout(baseV2, bp, blockId, patch, available)
+          if (!nextV2) return prev
+          didChange = true
+          return {
+            ...prev,
+            workspaceLayoutV2: nextV2,
+            updatedAt: Date.now(),
+          }
+        },
+        { forceNewHistoryEntry: true },
+      )
+      if (result.ok) publishToOtherTabs(result)
+      return didChange
+    },
+    [publishToOtherTabs],
+  )
+
+  /** 大纲全景态拖拽提交：按新视觉行序重建真实展开高度坐标，同步侧边栏分类顺序，零变动不污染撤销栈 */
+  const commitOutlineBreakpointLayout = useCallback(
+    (
+      bp: WorkspaceBreakpointKey,
+      committedOutline: readonly RglCommittedItem[],
+      available: readonly AvailableWorkspaceBlock[],
+    ): boolean => {
+      let didChange = false
+      const result = commitHomeDiyConfig(
+        (prev) => {
+          const baseV2: WorkspaceLayoutV2 =
+            prev.workspaceLayoutV2 ??
+            migrateLayoutToV2(prev, {
+              catalogCategoryIds: available.map((a) => a.id),
+            })
+          const nextV2 = applyOutlineDragCommitToLayout(baseV2, bp, committedOutline, available)
+          if (!nextV2) return prev
+          didChange = true
+          const nextCategoryOrder =
+            bp === 'lg'
+              ? nextV2.breakpoints.lg
+                  .filter((b) => b.type === 'category' || b.type === 'custom_group')
+                  .map((b) => b.id)
+              : prev.categoryOrder
+          return {
+            ...prev,
+            categoryOrder: nextCategoryOrder,
+            workspaceLayoutV2: nextV2,
+            updatedAt: Date.now(),
+          }
+        },
+        { forceNewHistoryEntry: true },
+      )
+      if (result.ok && didChange) publishToOtherTabs(result)
+      return didChange
+    },
+    [publishToOtherTabs],
+  )
+
+  /** 内容自适应高度同步（heightMode: 'auto'）：不压入撤销栈，不污染用户历史记录 */
+  const syncBlockAutoHeight = useCallback(
+    (
+      bp: WorkspaceBreakpointKey,
+      blockId: string,
+      nextH: number,
+      available: readonly AvailableWorkspaceBlock[],
+    ) => {
+      const result = commitHomeDiyConfig(
+        (prev) => {
+          const baseV2: WorkspaceLayoutV2 =
+            prev.workspaceLayoutV2 ??
+            migrateLayoutToV2(prev, {
+              catalogCategoryIds: available.map((a) => a.id),
+            })
+          const existing = baseV2.breakpoints[bp].find((b) => b.id === blockId)
+          if (existing && (existing.heightMode === 'fixed-scroll' || existing.h === nextH)) {
+            return prev
+          }
+          const nextV2 = updateBlockInLayout(baseV2, bp, blockId, { h: nextH }, available)
+          if (!nextV2) return prev
+          return {
+            ...prev,
+            workspaceLayoutV2: nextV2,
+            updatedAt: Date.now(),
+          }
+        },
+        { pushHistory: false },
+      )
+      if (result.ok) publishToOtherTabs(result)
+    },
+    [publishToOtherTabs],
+  )
+
+  /** 批量内容自适应高度同步：单次原子更新，彻底消除 12+ 区块级联落盘与整页重渲染风暴 */
+  const syncBlockAutoHeightsBatch = useCallback(
+    (
+      bp: WorkspaceBreakpointKey,
+      updates: ReadonlyArray<{ blockId: string; nextH: number }>,
+      available: readonly AvailableWorkspaceBlock[],
+    ) => {
+      if (updates.length === 0) return
+      let didChange = false
+      const result = commitHomeDiyConfig(
+        (prev) => {
+          const baseV2: WorkspaceLayoutV2 =
+            prev.workspaceLayoutV2 ??
+            migrateLayoutToV2(prev, {
+              catalogCategoryIds: available.map((a) => a.id),
+            })
+          const nextV2 = batchSyncAutoHeightsInLayout(baseV2, bp, updates, available)
+          if (!nextV2) return prev
+          didChange = true
+          return {
+            ...prev,
+            workspaceLayoutV2: nextV2,
+            updatedAt: Date.now(),
+          }
+        },
+        { pushHistory: false },
+      )
+      if (result.ok && didChange) publishToOtherTabs(result)
+    },
+    [publishToOtherTabs],
+  )
+
+  const setWorkspaceCompactType = useCallback(
+    (compactType: LayoutCompactType, available: readonly AvailableWorkspaceBlock[] = []) => {
+      const result = commitHomeDiyConfig(
+        (prev) => {
+          const baseV2: WorkspaceLayoutV2 =
+            prev.workspaceLayoutV2 ??
+            migrateLayoutToV2(prev, {
+              catalogCategoryIds: available.map((a) => a.id),
+            })
+          if (baseV2.gridConfig.compactType === compactType) return prev
+          const nextBreakpoints =
+            compactType === 'vertical'
+              ? {
+                  lg: packBlocksSideBySide(baseV2.breakpoints.lg, WORKSPACE_GRID_COLS.lg),
+                  md: packBlocksSideBySide(baseV2.breakpoints.md, WORKSPACE_GRID_COLS.md),
+                  sm: baseV2.breakpoints.sm,
+                }
+              : baseV2.breakpoints
+          return {
+            ...prev,
+            workspaceLayoutV2: {
+              ...baseV2,
+              breakpoints: nextBreakpoints,
+              gridConfig: {
+                ...baseV2.gridConfig,
+                compactType,
+              },
+            },
+            updatedAt: Date.now(),
+          }
+        },
+        { forceNewHistoryEntry: true },
+      )
+      if (result.ok) publishToOtherTabs(result)
+    },
+    [publishToOtherTabs],
+  )
+
+  const trashWorkspaceBlock = useCallback(
+    (blockId: string, title: string, available: readonly AvailableWorkspaceBlock[]) => {
+      const result = commitHomeDiyConfig(
+        (prev) => {
+          const baseV2: WorkspaceLayoutV2 =
+            prev.workspaceLayoutV2 ??
+            migrateLayoutToV2(prev, {
+              catalogCategoryIds: available.map((a) => a.id),
+            })
+          const nextV2 = trashBlockInLayout(baseV2, blockId, title, available)
+          const nextHidden = prev.hiddenCategoryIds.includes(blockId)
+            ? prev.hiddenCategoryIds
+            : [...prev.hiddenCategoryIds, blockId]
+          return {
+            ...prev,
+            hiddenCategoryIds: nextHidden,
+            workspaceLayoutV2: nextV2,
+            updatedAt: Date.now(),
+          }
+        },
+        { forceNewHistoryEntry: true },
+      )
+      if (result.ok) publishToOtherTabs(result)
+      setHomeDiySelectedBlockId(null)
+    },
+    [publishToOtherTabs],
+  )
+
+  const restoreWorkspaceBlock = useCallback(
+    (blockId: string) => {
+      const result = commitHomeDiyConfig(
+        (prev) => {
+          const baseV2 = prev.workspaceLayoutV2
+          const nextV2 = baseV2 ? restoreBlockInLayout(baseV2, blockId) : undefined
+          return {
+            ...prev,
+            hiddenCategoryIds: prev.hiddenCategoryIds.filter((id) => id !== blockId),
+            ...(nextV2 ? { workspaceLayoutV2: nextV2 } : {}),
+            updatedAt: Date.now(),
+          }
+        },
+        { forceNewHistoryEntry: true },
+      )
+      if (result.ok) publishToOtherTabs(result)
+    },
+    [publishToOtherTabs],
+  )
+
+  /* ------------------------------------------------------------------ *
+   * Phase 3：异形卡变形、微型文件夹、多选批处理与声明式插件包（全部单步原子撤销）
+   * ------------------------------------------------------------------ */
+
+  const setSelectedItems = useCallback((items: SelectedDiyItem[], last?: SelectedDiyItem | null) => {
+    setHomeDiySelectedItems(items, last)
+  }, [])
+
+  const toggleSelectedItem = useCallback((item: SelectedDiyItem) => {
+    toggleHomeDiySelectedItem(item)
+  }, [])
+
+  const selectRangeInContainer = useCallback((blockId: string, targetItemId: string, orderedIds: readonly string[]) => {
+    const snap = getHomeDiySnapshot()
+    const anchor = snap.lastSelectedItem
+    if (!anchor || anchor.blockId !== blockId) {
+      toggleHomeDiySelectedItem({ blockId, itemId: targetItemId })
+      return
+    }
+    const startIdx = orderedIds.indexOf(anchor.itemId)
+    const endIdx = orderedIds.indexOf(targetItemId)
+    if (startIdx === -1 || endIdx === -1) {
+      toggleHomeDiySelectedItem({ blockId, itemId: targetItemId })
+      return
+    }
+    const lo = Math.min(startIdx, endIdx)
+    const hi = Math.max(startIdx, endIdx)
+    const rangeItems: SelectedDiyItem[] = orderedIds.slice(lo, hi + 1).map((itemId) => ({ blockId, itemId }))
+    setHomeDiySelectedItems([...snap.selectedItems, ...rangeItems], { blockId, itemId: targetItemId })
+  }, [])
+
+  const clearSelectedItems = useCallback(() => {
+    clearHomeDiySelectedItems()
+  }, [])
+
+  const setSiteCardSpan = useCallback(
+    (containerId: string, siteId: string, span: SiteCardSpan, displayedSiteIds: readonly string[]): boolean => {
+      let changed = false
+      const result = commitHomeDiyConfig(
+        (prev) => {
+          const baseV2 = prev.workspaceLayoutV2 ?? migrateLayoutToV2(prev)
+          const nextV2 = setSiteSpanInLayout(baseV2, containerId, siteId, span, displayedSiteIds)
+          if (!nextV2) return prev
+          changed = true
+          return {
+            ...prev,
+            workspaceLayoutV2: nextV2,
+            updatedAt: Date.now(),
+          }
+        },
+        { forceNewHistoryEntry: true },
+      )
+      if (result.ok && changed) publishToOtherTabs(result)
+      return changed
+    },
+    [publishToOtherTabs],
+  )
+
+  const reorderBlockItemNodes = useCallback(
+    (containerId: string, orderedNodeIds: readonly string[], displayedSiteIds: readonly string[]): boolean => {
+      let changed = false
+      const result = commitHomeDiyConfig(
+        (prev) => {
+          const baseV2 = prev.workspaceLayoutV2 ?? migrateLayoutToV2(prev)
+          const nextV2 = reorderBlockItemNodesInLayout(baseV2, containerId, orderedNodeIds, displayedSiteIds)
+          if (!nextV2) return prev
+          changed = true
+          const nextSiteOrder = nextV2.blockOverrides[containerId]?.siteOrder
+          return {
+            ...prev,
+            siteOrderByCategory: nextSiteOrder
+              ? { ...(prev.siteOrderByCategory || {}), [containerId]: nextSiteOrder }
+              : prev.siteOrderByCategory,
+            workspaceLayoutV2: nextV2,
+            updatedAt: Date.now(),
+          }
+        },
+        { forceNewHistoryEntry: true },
+      )
+      if (result.ok && changed) publishToOtherTabs(result)
+      return changed
+    },
+    [publishToOtherTabs],
+  )
+
+  const mergeSiteIntoTarget = useCallback(
+    (params: {
+      sourceSiteId: string
+      sourceContainerId: string
+      targetCategoryId?: string
+      targetContainerId: string
+      targetNodeId: string
+      sourceDisplayedIds: readonly string[]
+      targetDisplayedIds: readonly string[]
+      defaultFolderTitle?: string
+    }): { folderId: string; created: boolean } | null => {
+      let outcome: { folderId: string; created: boolean } | null = null
+      const result = commitHomeDiyConfig(
+        (prev) => {
+          const baseV2 = prev.workspaceLayoutV2 ?? migrateLayoutToV2(prev)
+          const merged = mergeSiteIntoTargetInLayout(baseV2, params)
+          if (!merged) return prev
+          outcome = { folderId: merged.folderId, created: merged.created }
+          const nextOrderMap = { ...(prev.siteOrderByCategory || {}) }
+          const nextTargetSiteOrder = merged.layout.blockOverrides[params.targetContainerId]?.siteOrder
+          if (nextTargetSiteOrder) nextOrderMap[params.targetContainerId] = nextTargetSiteOrder
+          const nextSourceSiteOrder = merged.layout.blockOverrides[params.sourceContainerId]?.siteOrder
+          if (nextSourceSiteOrder) nextOrderMap[params.sourceContainerId] = nextSourceSiteOrder
+
+          const nextOverrides =
+            params.targetCategoryId && params.sourceContainerId !== params.targetContainerId
+              ? { ...prev.siteCategoryOverrides, [params.sourceSiteId]: params.targetCategoryId }
+              : prev.siteCategoryOverrides
+
+          return {
+            ...prev,
+            siteCategoryOverrides: nextOverrides,
+            siteOrderByCategory: nextOrderMap,
+            workspaceLayoutV2: merged.layout,
+            updatedAt: Date.now(),
+          }
+        },
+        { forceNewHistoryEntry: true },
+      )
+      if (result.ok && outcome) publishToOtherTabs(result)
+      return outcome
+    },
+    [publishToOtherTabs],
+  )
+
+  const packSitesToFolder = useCallback(
+    (params: {
+      targetCategoryId: string
+      targetContainerId: string
+      siteIds: readonly string[]
+      sourceContainerMap: ReadonlyMap<string, { containerId: string; displayedIds: readonly string[] }>
+      targetDisplayedIds: readonly string[]
+      title?: string
+    }): string | null => {
+      let createdFolderId: string | null = null
+      const result = commitHomeDiyConfig(
+        (prev) => {
+          const baseV2 = prev.workspaceLayoutV2 ?? migrateLayoutToV2(prev)
+          const packed = packSitesToFolderInLayout(baseV2, params)
+          if (!packed) return prev
+          createdFolderId = packed.folderId
+          const nextCategoryOverrides = { ...prev.siteCategoryOverrides }
+          for (const sid of params.siteIds) {
+            const info = params.sourceContainerMap.get(sid)
+            if (info && info.containerId !== params.targetContainerId) {
+              nextCategoryOverrides[sid] = params.targetCategoryId
+            }
+          }
+          const nextOrderMap = { ...(prev.siteOrderByCategory || {}) }
+          for (const [cid, ov] of Object.entries(packed.layout.blockOverrides)) {
+            if (ov.siteOrder) nextOrderMap[cid] = ov.siteOrder
+          }
+          return {
+            ...prev,
+            siteCategoryOverrides: nextCategoryOverrides,
+            siteOrderByCategory: nextOrderMap,
+            workspaceLayoutV2: packed.layout,
+            updatedAt: Date.now(),
+          }
+        },
+        { forceNewHistoryEntry: true },
+      )
+      if (result.ok && createdFolderId) {
+        clearHomeDiySelectedItems()
+        publishToOtherTabs(result)
+      }
+      return createdFolderId
+    },
+    [publishToOtherTabs],
+  )
+
+  const renameFolder = useCallback(
+    (containerId: string, folderId: string, nextTitle: string): boolean => {
+      let changed = false
+      const result = commitHomeDiyConfig(
+        (prev) => {
+          const baseV2 = prev.workspaceLayoutV2
+          if (!baseV2) return prev
+          const nextV2 = renameFolderInLayout(baseV2, containerId, folderId, nextTitle)
+          if (!nextV2) return prev
+          changed = true
+          return {
+            ...prev,
+            workspaceLayoutV2: nextV2,
+            updatedAt: Date.now(),
+          }
+        },
+        { forceNewHistoryEntry: true },
+      )
+      if (result.ok && changed) publishToOtherTabs(result)
+      return changed
+    },
+    [publishToOtherTabs],
+  )
+
+  const extractSiteFromFolder = useCallback(
+    (containerId: string, folderId: string, siteId: string): { dissolved: boolean } | null => {
+      let out: { dissolved: boolean } | null = null
+      const result = commitHomeDiyConfig(
+        (prev) => {
+          const baseV2 = prev.workspaceLayoutV2
+          if (!baseV2) return prev
+          const extracted = extractSiteFromFolderInLayout(baseV2, containerId, folderId, siteId)
+          if (!extracted) return prev
+          out = { dissolved: extracted.dissolved }
+          const nextSiteOrder = extracted.layout.blockOverrides[containerId]?.siteOrder
+          return {
+            ...prev,
+            siteOrderByCategory: nextSiteOrder
+              ? { ...(prev.siteOrderByCategory || {}), [containerId]: nextSiteOrder }
+              : prev.siteOrderByCategory,
+            workspaceLayoutV2: extracted.layout,
+            updatedAt: Date.now(),
+          }
+        },
+        { forceNewHistoryEntry: true },
+      )
+      if (result.ok && out) publishToOtherTabs(result)
+      return out
+    },
+    [publishToOtherTabs],
+  )
+
+  const trashFolder = useCallback(
+    (containerId: string, folderId: string): boolean => {
+      let changed = false
+      const result = commitHomeDiyConfig(
+        (prev) => {
+          const baseV2 = prev.workspaceLayoutV2
+          if (!baseV2) return prev
+          const nextV2 = trashFolderInLayout(baseV2, containerId, folderId)
+          if (!nextV2) return prev
+          changed = true
+          return {
+            ...prev,
+            workspaceLayoutV2: nextV2,
+            updatedAt: Date.now(),
+          }
+        },
+        { forceNewHistoryEntry: true },
+      )
+      if (result.ok && changed) publishToOtherTabs(result)
+      return changed
+    },
+    [publishToOtherTabs],
+  )
+
+  const restoreFolderFromTrash = useCallback(
+    (folderId: string): boolean => {
+      let changed = false
+      const result = commitHomeDiyConfig(
+        (prev) => {
+          const baseV2 = prev.workspaceLayoutV2
+          if (!baseV2) return prev
+          const nextV2 = restoreFolderFromTrashInLayout(baseV2, folderId)
+          if (!nextV2) return prev
+          changed = true
+          return {
+            ...prev,
+            workspaceLayoutV2: nextV2,
+            updatedAt: Date.now(),
+          }
+        },
+        { forceNewHistoryEntry: true },
+      )
+      if (result.ok && changed) publishToOtherTabs(result)
+      return changed
+    },
+    [publishToOtherTabs],
+  )
+
+  const moveBatchSitesToCategory = useCallback(
+    (params: {
+      siteIds: readonly string[]
+      sourceContainerMap: ReadonlyMap<string, { containerId: string; displayedIds: readonly string[] }>
+      targetCategoryId: string
+      targetContainerId?: string
+      targetIndex: number
+      targetDisplayedIds: readonly string[]
+    }): boolean => {
+      const targetContainerId = params.targetContainerId ?? params.targetCategoryId
+      let changed = false
+      const result = commitHomeDiyConfig(
+        (prev) => {
+          const baseV2 = prev.workspaceLayoutV2 ?? migrateLayoutToV2(prev)
+          const nextV2 = moveBatchSitesInLayout(baseV2, {
+            siteIds: params.siteIds,
+            sourceContainerMap: params.sourceContainerMap,
+            targetContainerId,
+            targetIndex: params.targetIndex,
+            targetDisplayedIds: params.targetDisplayedIds,
+          })
+          if (!nextV2) return prev
+          changed = true
+          const nextCategoryOverrides = { ...prev.siteCategoryOverrides }
+          for (const sid of params.siteIds) {
+            nextCategoryOverrides[sid] = params.targetCategoryId
+          }
+          const nextOrderMap = { ...(prev.siteOrderByCategory || {}) }
+          for (const [cid, ov] of Object.entries(nextV2.blockOverrides)) {
+            if (ov.siteOrder) nextOrderMap[cid] = ov.siteOrder
+          }
+          return {
+            ...prev,
+            siteCategoryOverrides: nextCategoryOverrides,
+            siteOrderByCategory: nextOrderMap,
+            workspaceLayoutV2: nextV2,
+            updatedAt: Date.now(),
+          }
+        },
+        { forceNewHistoryEntry: true },
+      )
+      if (result.ok && changed) {
+        clearHomeDiySelectedItems()
+        publishToOtherTabs(result)
+      }
+      return changed
+    },
+    [publishToOtherTabs],
+  )
+
   const resetSiteCategoryOverrides = useCallback(() => {
     persistConfig((prev) => ({
       ...prev,
@@ -1011,11 +1874,46 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
   return {
     config,
     reclassifySite,
+    reorderSiteInCategory,
+    moveSiteToCategoryAtIndex,
     resetSiteCategoryOverrides,
     setCustomWallpaper,
     setAestheticSliders,
     exportPresetToUrlHash,
     siteCategoryOverrides: config.siteCategoryOverrides || {},
+    siteOrderByCategory: config.siteOrderByCategory || {},
+    blockOverrides: config.blockOverrides || {},
+    workspaceLayoutV2: config.workspaceLayoutV2,
+    activeDragLayer,
+    setActiveDragLayer,
+    outlineMode,
+    setOutlineMode,
+    toggleOutlineMode,
+    selectedBlockId,
+    setSelectedBlockId,
+    selectedItems,
+    lastSelectedItem,
+    setSelectedItems,
+    toggleSelectedItem,
+    selectRangeInContainer,
+    clearSelectedItems,
+    setSiteCardSpan,
+    reorderBlockItemNodes,
+    mergeSiteIntoTarget,
+    packSitesToFolder,
+    renameFolder,
+    extractSiteFromFolder,
+    trashFolder,
+    restoreFolderFromTrash,
+    moveBatchSitesToCategory,
+    commitWorkspaceBreakpointLayout,
+    commitOutlineBreakpointLayout,
+    updateWorkspaceBlock,
+    syncBlockAutoHeight,
+    syncBlockAutoHeightsBatch,
+    setWorkspaceCompactType,
+    trashWorkspaceBlock,
+    restoreWorkspaceBlock,
     customWallpaperUrl: config.customWallpaperUrl || '',
     glassmorphismBlur: config.glassmorphismBlur ?? 12,
     // P1 可读性下限：读取端同样 clamp 0.88——旧配置/旧分享链接可能存着 0.2 或 0.85，读到即抬到 0.88

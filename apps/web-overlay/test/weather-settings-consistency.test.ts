@@ -97,14 +97,15 @@ describe('温度单位偏好 tempUnit：与 weatherCity 同款一致性（P1-5�
 })
 
 describe('/weather 页与挂件单位同源：偏好 tempUnit 是唯一来源（P1-5）', () => {
-  it('/weather 页初始读偏好、切换写回本机 + 账号同步', () => {
+  it('/weather 页水合安全初始值 + 挂载读偏好、切换写回本机 + 账号同步', () => {
     const src = readFileSync(join(ROOT, 'src/app/weather/weather-page.tsx'), 'utf8')
-    expect(src).toContain('readLocalUserSettings().tempUnit')
+    expect(src).toContain('readLocalUserSettings()')
+    expect(src).toContain('tempUnit')
     expect(src).toContain('writeLocalUserSettings({ tempUnit')
     expect(src).toContain('saveSettingsPatchToCloud({ tempUnit')
-    // 不再是纯内存态：useState 初始值必须来自偏好
-    expect(src).toContain('useState<WeatherUnit>(() => readLocalUserSettings().tempUnit)')
-    expect(src).not.toContain("useState<WeatherUnit>('celsius')")
+    // 水合安全：SSR 渲染期不直接读 localStorage，挂载后在 effect 中水合 tempUnit
+    expect(src).toContain("useState<WeatherUnit>('celsius')")
+    expect(src).not.toContain('useState<WeatherUnit>(() => readLocalUserSettings().tempUnit)')
   })
 
   it('挂件读偏好 tempUnit，齿轮 config.unit 只作采纳、不另存一份值', () => {

@@ -397,6 +397,7 @@ describe('逆操作：add 按 id 删', () => {
       ],
       addedCount: 2,
       duplicateCount: 0,
+      missingCount: 0,
       failedCount: 0,
     }
     const entry = buildHomeBatchAddUndoEntry(receipt)

@@ -40,7 +40,6 @@ import { useUserPreference } from '@/lib/user-preferences'
 import type { CinemaInitialData } from '@/components/home-drama-cinema'
 import type { HubPluginItem } from '@/lib/navhub-api'
 import { ONBOARDING_DISMISSED_VALUE, ONBOARDING_STORAGE_KEY } from '@/lib/onboarding'
-import { HOMEPAGE_BANNER_DISMISSED_KEY } from '@/lib/growth-lazy'
 import { cn } from '@/lib/utils'
 
 const DramaMiniDialog = dynamic(
@@ -105,11 +104,15 @@ export function HomeCapsuleRow({
 
   useEffect(() => {
     try {
+      // F2（SPEC §3.4 / AC-1.4）：徽章显隐只由引导键单独决定。
+      // 设首页键 HOMEPAGE_BANNER_DISMISSED_KEY 只管首页横幅，不再参与该判据
+      // （旧的 `!(onboardingDismissed && homepageClaimed)` 让「已设首页但没关引导」
+      // 的人看不到徽章，两键 AND 且语义相反）。
       const onboardingDismissed =
         window.localStorage.getItem(ONBOARDING_STORAGE_KEY) === ONBOARDING_DISMISSED_VALUE
-      const homepageClaimed = window.localStorage.getItem(HOMEPAGE_BANNER_DISMISSED_KEY) === '1'
-      setGuidePending(!(onboardingDismissed && homepageClaimed))
+      setGuidePending(!onboardingDismissed)
     } catch {
+      // fail-open（不得倒退成静默隐藏）：localStorage 读失败时照常显示徽章
       setGuidePending(true)
     }
   }, [])
@@ -150,8 +153,8 @@ export function HomeCapsuleRow({
   return (
     <>
       {/* P2-5 移动端首屏瘦身融合（<md）：品牌主标题与工作区/快捷下拉合为单行，立省 ~48px */}
-      <div className="flex items-center justify-between gap-2 pb-1.5 md:hidden">
-        <p role="heading" aria-level={1} className="truncate text-lg font-bold tracking-tight text-foreground">
+      <div className="flex items-center justify-between gap-2 pb-0.5 sm:pb-1 md:hidden">
+        <p role="heading" aria-level={1} className="truncate text-base font-bold tracking-tight text-foreground">
           山羊胡导航
         </p>
         <div className="flex items-center gap-1.5">
@@ -159,7 +162,7 @@ export function HomeCapsuleRow({
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="inline-flex h-8 pointer-coarse:h-11 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-2xs transition-opacity hover:opacity-95 cursor-pointer"
+              className="inline-flex h-8 pointer-coarse:h-10 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-2xs transition-opacity hover:opacity-95 cursor-pointer"
               aria-label="切换工作区与快捷功能"
             >
               <ActiveWsIcon className="h-3.5 w-3.5 shrink-0" />

@@ -3,6 +3,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import { readOfflineVisits, type RecentVisit } from '@/lib/offline-recent'
 import { useFavorites } from '@/hooks/useFavorites'
+import { useLiveNavigationIndex } from '@/hooks/useLiveNavigationIndex'
+import { resolveFavorites } from '@/lib/favorites-live-resolve'
 import { SiteFavicon } from '@/components/site-favicon'
 import { safeHref } from '@/lib/safe-url'
 import { Button } from '@/registry/new-york/ui/button'
@@ -18,6 +20,8 @@ interface QuickAccessTrayProps {
 export function QuickAccessTray({ className }: QuickAccessTrayProps) {
   const { toast } = useToast()
   const { items: favorites = [], remove } = useFavorites()
+  // live 回填：只覆盖置顶收藏的展示字段；最近访问是事实记录，不改写。
+  const liveIndex = useLiveNavigationIndex()
   const [recentVisits, setRecentVisits] = useState<RecentVisit[]>([])
   const [isOpen, setIsOpen] = useState(true)
   const [mounted, setMounted] = useState(false)
@@ -63,7 +67,7 @@ export function QuickAccessTray({ className }: QuickAccessTrayProps) {
   if (!mounted) return null
 
   // 综合展示列表：置顶收藏在前，最近访问（去重后）在后
-  const favList = Array.isArray(favorites) ? favorites : []
+  const favList = Array.isArray(favorites) ? resolveFavorites(favorites, liveIndex) : []
   const recentList = Array.isArray(recentVisits) ? recentVisits : []
   const favoriteIds = new Set(favList.map(f => f.siteId))
   const dedupedRecent = recentList.filter(r => !favoriteIds.has(r.id))

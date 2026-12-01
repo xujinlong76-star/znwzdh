@@ -18,11 +18,19 @@
  * 默认目录：apps/web/.next/server/app（仓库根运行），退到 .next/server/app；
  * 两个都不存在时明确报错退出 1，绝不静默放行。
  *
+ * 数据来源判据（provenance）：数据贫化构建下体积天然变小，只看字节会
+ * 误判「通过」。--dist 除量体积外，还从产物抽取三类探针：
+ *   degradedCatalog":true → 兜底数据标记；"hubId":" → 站点数；
+ *   "videoConfig": → 视频数（各文件计数取全产物最大值）。
+ * 三态 verdict=live|degraded|unknown；--require-live-data 可让非 live 直接失败。
+ *   node scripts/html-budget.mjs --dist --max-kb=4096 --require-live-data
+ *   node scripts/html-budget.mjs --dist --min-sites=1000 --json
+ *
  * 注意：量的是**解压后**的 HTML 字节数（fetch 自动解压）。CDN 压缩率另计，
  * 这里盯的是解析与传输前的原始载荷，与 RSC 序列化膨胀直接相关。
  */
 
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
 const args = process.argv.slice(2);
@@ -32,11 +40,17 @@ const valueOf = (name) => {
 };
 
 const maxKb = Number(valueOf("max-kb") ?? process.env.HTML_BUDGET_KB ?? 4096);
+const minSites = Number(valueOf("min-sites") ?? 1000);
 const json = args.includes("--json");
+const requireLiveData = args.includes("--require-live-data");
 const timeoutMs = Number(process.env.HTML_BUDGET_TIMEOUT_MS ?? 30_000);
 
 if (!Number.isFinite(maxKb) || maxKb <= 0) {
   console.error("✖ --max-kb 必须是正数");
+  process.exit(1);
+}
+if (!Number.isFinite(minSites) || minSites < 0) {
+  console.error("✖ --min-sites 必须是非负数");
   process.exit(1);
 }
 
@@ -55,14 +69,35 @@ if (distFlag !== null) {
     process.exit(1);
   }
 
-  // 递归收全部 *.html（预渲染页）；只量文件字节，不读内容。
+  // 递归收全部 *.html（预渲染页）：体积仍以 statSync 字节为准；
+  // 同时每个文件只读一次内容，抽取数据来源探针（兜底标记 / 站点数 / 视频数）。
   const files = [];
+  let degradedFlag = false;
+  let sites = 0;
+  let videos = 0;
+  const countOccurrences = (text, needle) => {
+    let n = 0;
+    let pos = 0;
+    while ((pos = text.indexOf(needle, pos)) !== -1) {
+      n += 1;
+      pos += needle.length;
+    }
+    return n;
+  };
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, entry.name);
       if (entry.isDirectory()) walk(full);
       else if (entry.isFile() && entry.name.endsWith(".html")) {
-        files.push({ rel: relative(distDir, full), bytes: statSync(full).size });
+        const bytes = statSync(full).size;
+        const content = readFileSync(full, "utf8");
+        // RSC flight 产物把内部引号序列化成 \"（如 \"hubId\":\"nav-x\"）；
+        // 先归一化成未转义形态，夹具的裸字面量与真实产物的转义形态都能数到。
+        const normalized = content.replace(/\\"/g, '"');
+        if (normalized.includes('degradedCatalog":true')) degradedFlag = true;
+        sites = Math.max(sites, countOccurrences(normalized, '"hubId":"'));
+        videos = Math.max(videos, countOccurrences(normalized, '"videoConfig":'));
+        files.push({ rel: relative(distDir, full), bytes });
       }
     }
   };
@@ -73,12 +108,21 @@ if (distFlag !== null) {
     process.exit(1);
   }
 
+  // 三态判据：无探针=unknown；兜底标记或站点数不足=degraded；否则 live。
+  let verdict;
+  if (!degradedFlag && sites === 0 && videos === 0) verdict = "unknown";
+  else if (degradedFlag || sites < minSites) verdict = "degraded";
+  else verdict = "live";
+  const liveOk = verdict === "live";
+
   files.sort((a, b) => b.bytes - a.bytes);
   const top = files.slice(0, 3);
   const max = top[0];
   const maxKbActual = Number((max.bytes / 1024).toFixed(1));
   const budgetBytes = Math.round(maxKb * 1024);
   const ok = max.bytes <= budgetBytes;
+  const exitCode = !ok || (requireLiveData && !liveOk) ? 1 : 0;
+  const provenance = { verdict, sites, videos, degradedFlag, minSites, requireLiveData };
 
   if (json) {
     console.log(
@@ -91,6 +135,7 @@ if (distFlag !== null) {
         maxKb: maxKbActual,
         budgetKb: maxKb,
         ok,
+        provenance,
       }),
     );
   } else {
@@ -100,8 +145,18 @@ if (distFlag !== null) {
     for (const f of top) {
       console.log(`    ${f.rel} → ${(f.bytes / 1024).toFixed(1)} KB`);
     }
+    if (!liveOk) {
+      console.log(
+        `⚠ 本次为数据贫化/不可判定构建，产物站点 ${sites} 条（阈值 ${minSites}），体积判定不可作为真实数据下的验收证据`,
+      );
+    }
+    if (requireLiveData && !liveOk) {
+      console.log(
+        `✖ --require-live-data 要求真实数据构建，但本次 verdict=${verdict}（站点 ${sites} 条，阈值 ${minSites}）`,
+      );
+    }
   }
-  process.exit(ok ? 0 : 1);
+  process.exit(exitCode);
 }
 
 const url = valueOf("url") ?? process.env.NAVHUB_SITE_URL ?? "";

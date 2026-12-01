@@ -5,8 +5,17 @@
  * 搜索结果里的经纬度只是展示信息，回传给天气接口的只能是不透明 id。
  *
  * DNS 被桩成公网 IP：SSRF 防护的三层校验照跑，但不依赖测试机的解析结果。
+ *
+ * 路由通过 guardedFetch 走 node:http/https，不经过 globalThis.fetch；
+ * 因此在测试边界替换 guardedFetch 打桩，真实 SSRF 校验逻辑照跑。
  */
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { guardedFetch } from '@/lib/ssrf-guard';
+
+vi.mock('@/lib/ssrf-guard', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/ssrf-guard')>();
+  return { ...actual, guardedFetch: vi.fn() };
+});
 
 vi.mock("node:dns/promises", () => ({
   lookup: vi.fn(async () => [{ address: "93.184.216.34" }]),
@@ -15,7 +24,6 @@ vi.mock("node:dns/promises", () => ({
 type FetchCall = { url: string };
 
 const calls: FetchCall[] = [];
-let originalFetch: typeof globalThis.fetch;
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(typeof body === "string" ? body : JSON.stringify(body), {
@@ -25,13 +33,12 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 function stubUpstream(handler: (url: string) => Response | Error): void {
-  globalThis.fetch = (async (input: RequestInfo | URL) => {
-    const url = String(input);
+  vi.mocked(guardedFetch).mockImplementation(async (url) => {
     calls.push({ url });
     const out = handler(url);
     if (out instanceof Error) throw out;
-    return out;
-  }) as typeof globalThis.fetch;
+    return { response: out, finalUrl: url };
+  });
 }
 
 const NANJING_GEO = {
@@ -81,11 +88,6 @@ async function getSearch(query: string, headers?: Record<string, string>) {
 
 beforeEach(() => {
   calls.length = 0;
-  originalFetch = globalThis.fetch;
-});
-
-afterEach(() => {
-  globalThis.fetch = originalFetch;
 });
 
 describe("/api/weather/search：关键词进，候选出", () => {
@@ -186,6 +188,56 @@ describe("/api/weather/search：关键词进，候选出", () => {
     expect(calls.length).toBeGreaterThan(0);
     expect(calls.every((c) => new URL(c.url).host === "geocoding-api.open-meteo.com")).toBe(true);
     expect(calls.every((c) => c.url.includes("name="))).toBe(true);
+  });
+
+  it("最右 XFF 提取：轮换伪造最左 IP 仍共享同一末段限流桶并触发 429", async () => {
+    stubUpstream(() => jsonResponse(NANJING_GEO));
+    let limitedStatus = 0;
+    let limitedBody: Record<string, any> | null = null;
+    for (let i = 0; i < 25; i++) {
+      const res = await getSearch(`?q=苏州${i}`, {
+        "x-forwarded-for": `198.51.100.${i}, 203.0.113.88`,
+      });
+      if (res.body.reason === "rate_limited") {
+        limitedStatus = res.status;
+        limitedBody = res.body;
+        break;
+      }
+    }
+    expect(limitedStatus).toBe(429);
+    expect(limitedBody?.reason).toBe("rate_limited");
+  });
+
+  it("进程级全局兜底预算：轮换伪造 X-Real-IP 与 XFF 仍触发 429", async () => {
+    try {
+      process.env.NAVHUB_WEATHER_SEARCH_GLOBAL_MAX_PER_MIN = "5";
+      vi.resetModules();
+      const ssrfMod = await import("@/lib/ssrf-guard");
+      vi.mocked(ssrfMod.guardedFetch).mockImplementation(async (url) => {
+        calls.push({ url });
+        return { response: jsonResponse(NANJING_GEO), finalUrl: url };
+      });
+      const freshRoute = await import("../src/app/api/weather/search/route");
+      const statuses: number[] = [];
+      let blockedReason: unknown;
+      for (let i = 0; i < 6; i++) {
+        const req = new Request(`http://localhost/api/weather/search?q=杭州${i}`, {
+          headers: {
+            "x-real-ip": `198.51.102.${i + 1}`,
+            "x-forwarded-for": `203.0.115.${i + 1}`,
+          },
+        });
+        const res = await freshRoute.GET(req);
+        statuses.push(res.status);
+        if (res.status === 429) {
+          blockedReason = ((await res.json()) as Record<string, unknown>).reason;
+        }
+      }
+      expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
+      expect(blockedReason).toBe("rate_limited");
+    } finally {
+      delete process.env.NAVHUB_WEATHER_SEARCH_GLOBAL_MAX_PER_MIN;
+    }
   });
 });
 

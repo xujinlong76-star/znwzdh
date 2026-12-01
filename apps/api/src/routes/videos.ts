@@ -29,7 +29,8 @@ import { readVideosData } from "../storage.ts";
 import { flattenVideoCatalog, resolveVideoStoreMode } from "../video-catalog.ts";
 import { resolveLlm } from "../llm-config.ts";
 import { callLlm } from "../llm-usage.ts";
-import { safeJsonParse, markCursorPaginationDeprecated } from "./shared.ts";
+import { replyQuotaBlocked, reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
+import { identityTrusted, markCursorPaginationDeprecated, requestIdentityOf, safeJsonParse } from "./shared.ts";
 
 /** 单页上限：与 repository 内部上限一致，避免调用方传 10000 把响应撑爆 */
 const MAX_LIMIT = 200;
@@ -301,7 +302,8 @@ export const videoRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
         .map((c) => `[startSec=${c.startSec}] ${c.text}`)
         .join("\n");
 
-      const llm = await resolveLlm(ctx);
+      const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
+      const llm = await resolveLlm(ctx, identity);
       if (!llm.provider.apiKey) {
         return {
           success: true,
@@ -315,6 +317,9 @@ export const videoRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
           fallback: true,
         };
       }
+
+      const quota = await reserveLlmQuota(ctx, identity, { source: llm.source });
+      if (!quota.ok) return replyQuotaBlocked(reply, quota.error);
 
       const prompt =
         mode === "summary"
@@ -347,6 +352,7 @@ ${transcriptContext}
       try {
         const res = await callLlm(ctx, llm, {
           scenario: "video_copilot",
+          identity,
           messages: [{ role: "user", content: prompt }],
           json: true,
           thinking: false,
@@ -393,6 +399,8 @@ ${transcriptContext}
           })),
           fallback: true,
         };
+      } finally {
+        await settleLlmQuota(ctx, quota.hold);
       }
     }
   );

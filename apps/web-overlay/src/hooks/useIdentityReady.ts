@@ -44,7 +44,10 @@ function detailIdentity(event: Event): string | null | undefined {
 
 export function useIdentityReady(timeoutMs = 3000): IdentityReadyState {
   const [identity, setIdentity] = useState<string | null>(() => readIdentity())
-  const [ready, setReady] = useState(false)
+  const [ready, setReady] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false
+    return Boolean((window as unknown as { __navhubIdentityReady?: boolean }).__navhubIdentityReady)
+  })
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null

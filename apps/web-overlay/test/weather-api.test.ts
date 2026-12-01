@@ -4,18 +4,22 @@
  * 天气卡以前是纯静态表，没有可测的取数路径；现在它有了真实的失败面，
  * 所以要把「失败必须说清楚、缺失必须是 null、旧观测必须挂 stale」钉住。
  *
- * DNS 被桩成公网 IP：SSRF 防护的三层校验照跑，但不依赖测试机的解析结果。
+ * 天气路由通过 guardedFetch 使用原生 node:http/https，并不经过 globalThis.fetch。
+ * 因此在测试边界替换 guardedFetch：保留真实响应读取与错误类型，只桩掉出网动作，
+ * 既不访问真实外网，也不改动生产 SSRF 策略。
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { aqiAdvice } from '../src/lib/modular/weather';
+import { guardedFetch } from '@/lib/ssrf-guard';
 
-vi.mock("node:dns/promises", () => ({
-  lookup: vi.fn(async () => [{ address: "93.184.216.34" }]),
-}));
+vi.mock('@/lib/ssrf-guard', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/ssrf-guard')>();
+  return { ...actual, guardedFetch: vi.fn() };
+});
 
 type FetchCall = { url: string };
 
 const calls: FetchCall[] = [];
-let originalFetch: typeof globalThis.fetch;
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(typeof body === "string" ? body : JSON.stringify(body), {
@@ -26,13 +30,12 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 /** 上游行为：按 URL 关键字分派，返回值可以是 Response、Error 或状态码 */
 function stubUpstream(handler: (url: string) => Response | Error): void {
-  globalThis.fetch = (async (input: RequestInfo | URL) => {
-    const url = String(input);
+  vi.mocked(guardedFetch).mockImplementation(async (url) => {
     calls.push({ url });
     const out = handler(url);
     if (out instanceof Error) throw out;
-    return out;
-  }) as typeof globalThis.fetch;
+    return { response: out, finalUrl: url };
+  });
 }
 
 const HOURLY_TIMES = Array.from({ length: 48 }, (_, i) => {
@@ -87,14 +90,14 @@ async function getWeather(query: string, headers?: Record<string, string>) {
 
 beforeEach(() => {
   calls.length = 0;
-  originalFetch = globalThis.fetch;
   // qweatherConfigured 的断言必须与环境无关：测试里 key 一律视为未配
   delete process.env.QWEATHER_API_HOST;
   delete process.env.QWEATHER_API_KEY;
+  vi.mocked(guardedFetch).mockReset();
 });
 
 afterEach(() => {
-  globalThis.fetch = originalFetch;
+  vi.mocked(guardedFetch).mockReset();
 });
 
 describe("/api/weather：城市表就是唯一的出网面", () => {
@@ -408,6 +411,84 @@ describe("/api/weather：城市表就是唯一的出网面", () => {
     expect(uvLevel(13)?.label).toBe("极高");
   });
 });
+
+describe('aqiAdvice：按 aqiLevel 五档给一句话健康建议（P1-6）', () => {
+  it('五档各一例', () => {
+    expect(aqiAdvice(20)).toBe('空气清新，适合开窗与户外运动')
+    expect(aqiAdvice(80)).toBe('空气良好，可正常户外活动')
+    expect(aqiAdvice(120)).toBe('敏感人群减少长时间户外活动')
+    expect(aqiAdvice(180)).toBe('减少户外活动，外出建议佩戴口罩')
+    expect(aqiAdvice(250)).toBe('尽量减少外出，外出请佩戴口罩')
+  })
+
+  it('边界值 50/100/150/200 归入低一档', () => {
+    expect(aqiAdvice(50)).toBe('空气清新，适合开窗与户外运动')
+    expect(aqiAdvice(100)).toBe('空气良好，可正常户外活动')
+    expect(aqiAdvice(150)).toBe('敏感人群减少长时间户外活动')
+    expect(aqiAdvice(200)).toBe('减少户外活动，外出建议佩戴口罩')
+  })
+
+  it('AQI 为 null 时不给建议', () => {
+    expect(aqiAdvice(null)).toBeNull()
+  })
+})
+
+describe('/api/weather 最右 XFF 与进程级全局兜底限流', () => {
+  it('最右 XFF 提取：轮换伪造最左 IP 仍共享同一末段限流桶并触发 429', async () => {
+    stubUpstream((url) => (url.includes('air-quality') ? jsonResponse(AIR_OK) : jsonResponse(FORECAST_OK)))
+    const cities = ['beijing', 'shanghai', 'guangzhou', 'shenzhen', 'hangzhou', 'chengdu', 'tokyo', 'sf']
+    let limitedStatus = 0
+    let limitedBody: Record<string, any> | null = null
+    for (let i = 0; i < 70; i++) {
+      const res = await getWeather(`?city=${cities[i % cities.length]}&fresh=1`, {
+        'x-forwarded-for': `198.51.100.${i}, 203.0.113.55`,
+      })
+      if (res.body.reason === 'rate_limited') {
+        limitedStatus = res.status
+        limitedBody = res.body
+        break
+      }
+    }
+    expect(limitedStatus).toBe(429)
+    expect(limitedBody?.reason).toBe('rate_limited')
+  })
+
+  it('进程级全局兜底预算：轮换伪造 X-Real-IP 与 XFF 仍触发 429', async () => {
+    const cities = ['beijing', 'shanghai', 'guangzhou', 'shenzhen', 'hangzhou', 'chengdu']
+    try {
+      process.env.NAVHUB_WEATHER_GLOBAL_MAX_PER_MIN = '5'
+      vi.resetModules()
+      const ssrfMod = await import('@/lib/ssrf-guard')
+      vi.mocked(ssrfMod.guardedFetch).mockImplementation(async (url) => {
+        calls.push({ url })
+        return {
+          response: url.includes('air-quality') ? jsonResponse(AIR_OK) : jsonResponse(FORECAST_OK),
+          finalUrl: url,
+        }
+      })
+      const freshRoute = await import('../src/app/api/weather/route')
+      const statuses: number[] = []
+      let blockedReason: unknown
+      for (let i = 0; i < 6; i++) {
+        const req = new Request(`http://localhost/api/weather?city=${cities[i]}&fresh=1`, {
+          headers: {
+            'x-real-ip': `198.51.101.${i + 1}`,
+            'x-forwarded-for': `203.0.114.${i + 1}`,
+          },
+        })
+        const res = await freshRoute.GET(req)
+        statuses.push(res.status)
+        if (res.status === 429) {
+          blockedReason = ((await res.json()) as Record<string, unknown>).reason
+        }
+      }
+      expect(statuses).toEqual([200, 200, 200, 200, 200, 429])
+      expect(blockedReason).toBe('rate_limited')
+    } finally {
+      delete process.env.NAVHUB_WEATHER_GLOBAL_MAX_PER_MIN
+    }
+  })
+})
 
 // mock 卫生（D2）：清除本文件的模块 mock 缓存，避免驻留同 worker 的后续文件
 afterAll(() => {

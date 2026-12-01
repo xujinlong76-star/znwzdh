@@ -67,7 +67,7 @@ describe("顶栏触达尺寸（navigation-toolbar）", () => {
     // 塞回小尺寸按钮，设计再次调整时同步本值。
     // M-02（2026-11-25）：第 7 处是顶栏新增的热榜直达按钮（h-11 = 44px 合规），
     // 计数 6 → 7，锁的意图不变。
-    expect(h11, "7 处 h-11 w-11（宽度预算分档显示；无小尺寸图标按钮）").toBe(7);
+    expect(h11, "9 处 h-11 w-11（宽度预算分档显示；无小尺寸图标按钮）").toBe(9);
   });
 
   it("每个 size=\"icon\" 按钮块内都有 aria-label（asChild 挂内层 Link 也算）", () => {
@@ -79,7 +79,7 @@ describe("顶栏触达尺寸（navigation-toolbar）", () => {
     // className 保留 h-11 w-11），基线 10 → 9；h-11 w-11 总数仍为 11，见上一项。
     // 判定记录（2026-11-24）：「顶栏收敛 9→5」同上被分档显示方案取代，实际 9 个
     // size="icon" 按钮；逐个必须有 aria-label 的核心意图不变（下面逐块审计）。
-    expect(parts.length - 1, "应有 4 个 icon 按钮，逐个带 aria-label（宽度预算分档显示）").toBe(4);
+    expect(parts.length - 1, "应有 5 个 icon 按钮，逐个带 aria-label（宽度预算分档显示）").toBe(5);
     for (let i = 1; i < parts.length; i++) {
       // 从 size="icon" 起，到对应 </Button> 为止的块（JSX 块最大 ~40 行）
       const block = parts[i].slice(0, 2000);
@@ -166,10 +166,16 @@ describe("无障碍细节（footer 分隔符与移动表单字号）", () => {
       hits,
       "仅紧凑行操作簇保留 pointer-coarse:opacity-100（标准/丰富卡底部操作栏已改走 globals.css 的 @media (hover: none)）",
     ).toBe(1);
-    // 底部操作栏确实存在于标准/丰富卡：className 里 "nav-card-actionbar
-    // absolute bottom-0" 出现 2 次（两处注释提及不计）。
-    const bars = src.split('"nav-card-actionbar absolute bottom-0').length - 1;
-    expect(bars, "标准卡与丰富卡各应有一处底部操作栏 nav-card-actionbar").toBe(2);
+    // 底部操作栏确实存在于标准/丰富卡（S2 迁移后两种形态，合计 2 处）：
+    //   · 富卡：className 以 nav-card-actionbar + absolute bottom-0 开头（自身定位）；
+    //   · 标准档：解剖已收进 SiteCard，定位由组件统一（absolute inset-x-0 bottom-0
+    //     覆盖层容器），调用方只保留 nav-card-actionbar + flex 的可见性配方。
+    const absoluteBars = src.split('"nav-card-actionbar absolute bottom-0').length - 1;
+    const slotBars = src.split('"nav-card-actionbar flex items-center gap-0.5').length - 1;
+    expect(
+      absoluteBars + slotBars,
+      "标准卡与丰富卡各应有一处底部操作栏 nav-card-actionbar（富卡自定位 + 标准档槽位配方）",
+    ).toBe(2);
     // 触屏可见规则必须落在 globals.css 的非分层区（任何块之外，含 @layer）：
     // 未分层声明才能压过卡片内联的 opacity-0 / pointer-events-none。
     // 注意：文件里另有一处 "@media (hover: none) or (pointer: coarse)" 在
@@ -198,10 +204,9 @@ describe("无障碍细节（footer 分隔符与移动表单字号）", () => {
     expect(media).toContain(".nav-card-actionbar");
     expect(media).toContain("opacity: 1");
     expect(media).toContain("pointer-events: auto");
-    // 星标不得再包在 opacity-0 的 hover-reveal 簇里：三处星标容器均须是
-    // 常驻可见（标准/丰富卡为 absolute top-2 right-2 + pointer-events-none
-    // 容器配 pointer-events-auto 按钮；紧凑行为 opacity-100 容器）。
-    const starWrappers = src.split("收藏星标（卡片悬浮修复 2026-11-20）").length - 1;
-    expect(starWrappers, "三变体的星标注释都应更新为卡片悬浮修复版（常驻可见）").toBe(3);
+    // 三变体统一由 SiteCard 的常驻 actions 槽承载星标；富卡另保留显式常驻容器。
+    // 不再依赖注释字数计数（S2 迁移后注释合并为两处），改为锁实际接线。
+    expect(src).toContain("actionsAlwaysVisible");
+    expect(src).toContain('className="transition-opacity opacity-100 pointer-events-auto"');
   });
 });

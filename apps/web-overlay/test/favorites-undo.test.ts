@@ -307,7 +307,9 @@ describe('接线守卫：replaceAll 不经过撤销路径；hook 回调推栈', 
   })
 
   it('toggle 的取消分支与 remove 都走 snapshotAndRemoveLocal + 推栈', () => {
-    expect(hookSrc).toContain("snapshotAndRemoveLocal([site.siteId], 'single')")
+    // 下线迁移：取消分支按已存行的真实 siteId 删除（storedId，旧 id 与新 id
+    // 归一后可能不同），仍走 snapshotAndRemoveLocal + 推栈，接线不变。
+    expect(hookSrc).toContain("snapshotAndRemoveLocal([storedId], 'single')")
     expect(hookSrc).toContain("snapshotAndRemoveLocal([siteId], 'single')")
     expect(hookSrc).toContain('buildRemoveUndoEntry')
     expect(hookSrc).toContain('pushGlobalUndo(entry)')
@@ -355,15 +357,17 @@ describe('接线守卫：replaceAll 不经过撤销路径；hook 回调推栈', 
 describe('回收站键本身：useFavorites 初始化时剪枝', () => {
   it('初始化接入本地回收站视图；过期剪枝不写存储、不压撤销历史', () => {
     const hookSrc = overlaySource('src/hooks/useFavorites.ts')
-    const hookStart = hookSrc.indexOf('export function useFavorites')
-    const effectStart = hookSrc.indexOf('useEffect(() => {', hookStart)
-    const effectEnd = hookSrc.indexOf('}, [])', effectStart)
-    expect(effectStart).toBeGreaterThan(hookStart)
-    expect(effectEnd).toBeGreaterThan(effectStart)
-    const initBody = hookSrc.slice(effectStart, effectEnd)
+    const initStart = hookSrc.indexOf('function ensureFavoritesInitialized')
+    const initEnd = hookSrc.indexOf('function applyLocalFavorites', initStart)
+    expect(initStart).toBeGreaterThan(-1)
+    expect(initEnd).toBeGreaterThan(initStart)
+    const initBody = hookSrc.slice(initStart, initEnd)
     expect(initBody).not.toContain('writeTrash')
-    expect(initBody).not.toContain('pruneExpiredTrash')
+    expect(initBody).not.toContain('pushGlobalUndo')
 
+    const hookStart = hookSrc.indexOf('export function useFavorites')
+    const effectBody = hookSrc.slice(hookStart, hookSrc.indexOf('const persist = useCallback', hookStart))
+    expect(effectBody).toContain('ensureFavoritesInitialized()')
     const viewBody = hookSrc.slice(
       hookSrc.indexOf('const trashItems = useMemo'),
       hookSrc.indexOf('const trashCount'),
@@ -385,8 +389,9 @@ describe('回收站键本身：useFavorites 初始化时剪枝', () => {
     window.localStorage.setItem = setItem
 
     vi.resetModules()
-    const { useFavorites } = await import('@/hooks/useFavorites')
+    const { getFavoritesStorageBlocked, useFavorites } = await import('@/hooks/useFavorites')
     const { peekGlobalUndo } = await import('@/lib/undo-stack')
+    getFavoritesStorageBlocked()
 
     let visibleIds: string[] = []
     function TrashProbe() {

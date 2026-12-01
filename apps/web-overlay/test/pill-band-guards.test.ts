@@ -74,9 +74,30 @@ describe("Step 2：移动端顶行收纳", () => {
   it("顶行「快捷坞」入口与坞内「展开全部」共用同一个受控弹窗", () => {
     expect(ROW).toContain("onOpenQuickDock");
     expect(ROW).toContain("快捷坞");
-    expect(NAV).toContain("onOpenQuickDock={() => setQuickDockOpen(true)}");
+    // 2026-11-28（W30）：源码把入口改成了「模块隐藏时禁用」的收紧写法
+    //   onOpenQuickDock={speedDialHidden ? undefined : () => setQuickDockOpen(true)}
+    // 断整串字面量会让「行为等价的收紧」误红，故改为断不变量：
+    //   ① 入口属性存在；② 它仍指向同一个受控开关 setQuickDockOpen(true)。
+    // `[^}]*` 收口到 JSX 属性右花括号：条件表达式内部没有 `}`，两种写法都能匹配，
+    // 但 setQuickDockOpen(false) 或换成别的 setter 仍会红（语义没被放过）。
+    expect(NAV).toContain("onOpenQuickDock=");
+    expect(NAV).toMatch(/onOpenQuickDock=\{[^}]*setQuickDockOpen\(true\)/);
     expect(NAV).toContain("allDialogOpen={quickDockOpen}");
     expect(DOCK).toContain("onAllDialogOpenChange");
+  });
+
+  it("顶行「快捷坞」入口必须经 speedDialHidden 门控（隐藏时禁用，而非直接打开）", () => {
+    // 2026-11-28（W60 补防）：上一版只断言 setter 指向 setQuickDockOpen(true)，
+    // 把 `speedDialHidden ? undefined : ...` 整段删掉仍 8/8 全绿——真假绿。
+    // 这里断「结构不变量」而非整串字面量：允许空白/换行微调，
+    // 但 JSX 属性表达式必须同时满足
+    //   ① 条件变量就是 speedDialHidden（不接受常量 / 别的变量 / 取反）
+    //   ② 真分支给 undefined（禁用入口）
+    //   ③ 假分支才调 setQuickDockOpen(true)
+    const gate = NAV.match(/onOpenQuickDock=\{([^}]*)\}/)?.[1];
+    expect(gate, "NAV 里找不到 onOpenQuickDock={...} 属性表达式").toBeDefined();
+    expect(gate).toMatch(/^\s*speedDialHidden\s*\?\s*undefined\s*:/);
+    expect(gate).toMatch(/:\s*\(\s*\)\s*=>\s*setQuickDockOpen\(true\)/);
   });
 });
 

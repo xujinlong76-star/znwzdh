@@ -60,6 +60,6 @@ describe("LLM 网关唯一出口", () => {
   it("调用方通过 chatCompletion/chatStream 进入网关", () => {
     const enrich = readFileSync(join(ROOT, "packages/ai/src/enrich.ts"), "utf8");
     expect(enrich).toContain("chatCompletion(");
-    expect(enrich).not.toContain("fetch(llm.baseUrl");
+    expect(enrich).not.toMatch(/\bfetch\s*\(\s*llm\.baseUrl/);
   });
 });

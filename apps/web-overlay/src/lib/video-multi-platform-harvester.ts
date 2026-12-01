@@ -26,7 +26,7 @@ import {
 } from './video-harvest-guard'
 import { enrichVideoItemSeo } from './video-seo'
 import { stripHtmlTags } from './html-text'
-import { guardedFetch, isProbablySafeUrl, safeFetch } from './ssrf-guard'
+import { guardedFetch, isProbablySafeUrl } from './ssrf-guard'
 
 /**
  * 视频抓取允许的固定平台域名白名单（2026-11-21）。

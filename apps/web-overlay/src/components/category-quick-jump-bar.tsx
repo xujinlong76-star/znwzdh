@@ -113,7 +113,7 @@ export function CategoryQuickJumpBar({
     <nav
       aria-label="分类快捷直达"
       className={cn(
-        "sticky top-14 z-20 bg-background/90 dark:bg-background/85 backdrop-blur-md border-b border-border/40 py-1.5 px-3 sm:px-6 shadow-2xs transition-all",
+        "static lg:sticky top-14 z-20 bg-background/90 dark:bg-background/85 backdrop-blur-md border-b border-border/40 py-1.5 px-3 sm:px-6 shadow-2xs transition-all",
         className
       )}
     >

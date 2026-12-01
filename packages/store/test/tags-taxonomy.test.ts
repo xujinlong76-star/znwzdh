@@ -66,6 +66,33 @@ describe("Taxonomy Phase 1: 多维标签治理与概念别名 (SKOS)", () => {
     expect(formTags.some((t) => t.id === aiTag!.id)).toBe(false);
   });
 
+  it("listTagsWithCounts 的 limit 下沉到 SQL 后与「取全量再截断」等价", async () => {
+    const cat = await repo.createCategory({ title: "限流等价性" });
+    for (const name of ["标签甲", "标签乙", "标签丙", "标签丁"]) {
+      await repo.createSite({
+        url: `https://example.com/${encodeURIComponent(name)}`,
+        title: name,
+        categoryId: cat.id,
+        tags: [name],
+        status: "active",
+      });
+    }
+
+    const all = await repo.listTagsWithCounts();
+    const top3 = await repo.listTagsWithCounts(1, undefined, 3);
+    // 排序口径必须一致：SQL LIMIT 拿到的就是全量结果的前 N 条（含 id 顺序）
+    expect(top3.map((t) => t.id)).toEqual(all.slice(0, 3).map((t) => t.id));
+    // limit 不影响计数与别名映射
+    expect(top3.map((t) => t.count)).toEqual(all.slice(0, 3).map((t) => t.count));
+    // group 与 limit 组合：先按维度过滤再截断
+    const formAll = await repo.listTagsWithCounts(1, "form");
+    const formTop1 = await repo.listTagsWithCounts(1, "form", 1);
+    expect(formTop1.map((t) => t.id)).toEqual(formAll.slice(0, 1).map((t) => t.id));
+    // limit=0 / 负数视为「不分页」，与旧行为一致（旧实现是 slice(0, n)，0 会返回空——
+    // 路由层已把非正数归一成 undefined，故 store 侧按不分页处理）
+    expect((await repo.listTagsWithCounts(1, undefined, 0)).length).toBe(all.length);
+  });
+
   it("支持为标签绑定与解绑概念别名 (SKOS altLabels)", async () => {
     const tags = await repo.listTagsWithCounts();
     const aiTag = tags.find((t) => t.name === "人工智能")!;

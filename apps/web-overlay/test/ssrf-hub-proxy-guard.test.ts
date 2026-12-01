@@ -16,7 +16,7 @@
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
-import { createServer } from 'node:http'
+import http, { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -62,10 +62,6 @@ const BILI_ROUTE = codeOnly(
 )
 
 const LOCALHOST_RESOLVES_LOOPBACK = [{ address: '127.0.0.1', family: 4 }]
-
-function stubFetchOk(body = '{"ok":true}') {
-  return vi.fn(async (_url: unknown, _init?: RequestInit) => new Response(body, { status: 200 }))
-}
 
 beforeEach(() => {
   lookupMock.mockReset()
@@ -116,90 +112,131 @@ describe('guardedFetch：host/端口逐跳钉死', () => {
   })
 
   it('钉死的中枢 host 放行：http 明文钉到已校验 IP + Host 头保留原域名', async () => {
-    const fetchMock = stubFetchOk()
-    vi.stubGlobal('fetch', fetchMock)
-    const { response } = await guardedFetch('http://localhost:8787/api/search?q=x', {
-      ...hubGuardOptions('http://localhost:8787'),
-      timeoutMs: 5000,
-      maxBytes: 1024,
+    // 新架构（2026-11-27）用 node:http + lookup 连接级钉扎，不再改写 URL 到全局 fetch。
+    // 用真实本地服务 + http.request spy 验证：连接 IP 被钉成 127.0.0.1、Host 头保留原域名。
+    const server = createServer((req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ host: req.headers.host, url: req.url }))
     })
-    expect(response.status).toBe(200)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    // http 明文：请求 URL 被改写为已校验的 127.0.0.1，Host 头仍是原域名
-    expect(String(fetchMock.mock.calls[0]?.[0])).toBe('http://127.0.0.1:8787/api/search?q=x')
-    const headers = fetchMock.mock.calls[0]?.[1]?.headers as Record<string, string>
-    expect(headers['Host']).toBe('localhost:8787')
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const port = (server.address() as AddressInfo).port
+    const originalRequest = http.request
+    let seenOptions: http.RequestOptions | undefined
+    const spy = vi.spyOn(http, 'request').mockImplementation(((options: http.RequestOptions, cb?: (res: http.IncomingMessage) => void) => {
+      seenOptions = options
+      return originalRequest(options, cb)
+    }) as typeof http.request)
+    try {
+      const { response } = await guardedFetch(`http://localhost:${port}/api/search?q=x`, {
+        ...hubGuardOptions(`http://localhost:${port}`),
+        allowedPorts: [port, 80, 443],
+        timeoutMs: 5000,
+        maxBytes: 1024,
+      })
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({ host: `localhost:${port}`, url: '/api/search?q=x' })
+      // 连接层钉到已校验 IP（lookup 回调返回 127.0.0.1），Host 头保留原域名
+      expect(seenOptions?.hostname).toBe('localhost')
+      expect(typeof seenOptions?.lookup).toBe('function')
+      // RequestOptions['headers'] 还可能是 raw 头数组（http.request 的数组分支），
+      // 该分支没有 Host 语义；先用类型谓词收窄到对象分支，再断言 Host 头原样保留。
+      function isOutgoingHeaders(
+        headers: http.RequestOptions['headers'],
+      ): headers is http.OutgoingHttpHeaders {
+        return !!headers && !Array.isArray(headers)
+      }
+      const sentHeaders = seenOptions?.headers
+      if (!isOutgoingHeaders(sentHeaders)) {
+        throw new Error('http.request 的 headers 不应是 raw 头数组或空值')
+      }
+      expect(sentHeaders.host).toBe(`localhost:${port}`)
+      expect(spy).toHaveBeenCalledTimes(1)
+    } finally {
+      spy.mockRestore()
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    }
   })
 
   it('同 host 重定向跟随、跨 host 重定向即拦（且只发一次请求）', async () => {
-    const fetchMock = vi.fn(async (input: unknown) => {
-      if (String(input).includes('127.0.0.1:8787/api/search')) {
-        return new Response(null, {
-          status: 302,
-          headers: { location: 'http://evil.example/steal' },
-        })
-      }
-      return new Response('{}', { status: 200 })
+    // 新架构：本地服务发 302 到 evil.example，guardedFetch 下一跳 host 校验即拦。
+    let requests = 0
+    const server = createServer((_req, res) => {
+      requests++
+      res.writeHead(302, { location: 'http://evil.example/steal' })
+      res.end()
     })
-    vi.stubGlobal('fetch', fetchMock)
-    await expect(
-      guardedFetch('http://localhost:8787/api/search?q=x', {
-        ...hubGuardOptions('http://localhost:8787'),
-        timeoutMs: 5000,
-      }),
-    ).rejects.toThrow(/不在域名白名单内/)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const port = (server.address() as AddressInfo).port
+    try {
+      await expect(
+        guardedFetch(`http://localhost:${port}/api/search?q=x`, {
+          ...hubGuardOptions(`http://localhost:${port}`),
+          allowedPorts: [port, 80, 443],
+          timeoutMs: 5000,
+        }),
+      ).rejects.toThrow(/不在域名白名单内/)
+      expect(requests).toBe(1)
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    }
   })
 
   it('同 host 重定向正常跟随到底', async () => {
-    const fetchMock = vi.fn(async (input: unknown) => {
-      if (String(input).includes('/api/search')) {
-        return new Response(null, {
-          status: 302,
-          headers: { location: 'http://localhost:8787/api/other' },
-        })
+    // 新架构：本地服务同 host 302 到 /api/other，guardedFetch 跟到底并返回 finalUrl。
+    const server = createServer((req, res) => {
+      if (req.url?.startsWith('/api/search')) {
+        res.writeHead(302, { location: `/api/other` })
+        res.end()
+        return
       }
-      return new Response('{"ok":true}', { status: 200 })
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end('{"ok":true}')
     })
-    vi.stubGlobal('fetch', fetchMock)
-    const { response, finalUrl } = await guardedFetch('http://localhost:8787/api/search?q=x', {
-      ...hubGuardOptions('http://localhost:8787'),
-      timeoutMs: 5000,
-    })
-    expect(response.status).toBe(200)
-    expect(finalUrl).toBe('http://localhost:8787/api/other')
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const port = (server.address() as AddressInfo).port
+    try {
+      const { response, finalUrl } = await guardedFetch(`http://localhost:${port}/api/search?q=x`, {
+        ...hubGuardOptions(`http://localhost:${port}`),
+        allowedPorts: [port, 80, 443],
+        timeoutMs: 5000,
+      })
+      expect(response.status).toBe(200)
+      expect(await response.json()).toEqual({ ok: true })
+      expect(finalUrl).toBe(`http://localhost:${port}/api/other`)
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    }
   })
 })
 
 describe('guardedFetch：外部取消信号穿透到上游', () => {
   it('调用方 abort ⇒ 上游 fetch 立刻 AbortError（hub 代理的「停止」按钮依赖这一路）', async () => {
-    vi.stubGlobal(
-      'fetch',
-      (_input: unknown, init?: RequestInit) =>
-        new Promise<Response>((_resolve, reject) => {
-          init?.signal?.addEventListener('abort', () =>
-            reject(new DOMException('The operation was aborted', 'AbortError')),
-          )
-        }),
-    )
+    // 新架构：真实本地服务故意不响应，调用方 abort 应立刻中断 node:http 请求。
+    const server = createServer(() => { /* 永不响应，靠 abort 打断 */ })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const port = (server.address() as AddressInfo).port
     const client = new AbortController()
-    const pending = guardedFetch('http://localhost:8787/api/ask', {
-      ...hubGuardOptions('http://localhost:8787'),
-      timeoutMs: 10_000,
-      signal: client.signal,
-    })
-    // 还没 abort 时它确实挂着——否则这条用例什么都没证明
-    const racedWhilePending = await Promise.race([
-      pending.then(
-        () => 'resolved' as const,
-        () => 'rejected' as const,
-      ),
-      new Promise((r) => setTimeout(() => r('pending' as const), 50)),
-    ])
-    expect(racedWhilePending).toBe('pending')
-    client.abort()
-    await expect(pending).rejects.toThrow(/abort/i)
+    try {
+      const pending = guardedFetch(`http://localhost:${port}/api/ask`, {
+        ...hubGuardOptions(`http://localhost:${port}`),
+        allowedPorts: [port, 80, 443],
+        timeoutMs: 10_000,
+        signal: client.signal,
+      })
+      // 还没 abort 时它确实挂着——否则这条用例什么都没证明
+      const racedWhilePending = await Promise.race([
+        pending.then(
+          () => 'resolved' as const,
+          () => 'rejected' as const,
+        ),
+        new Promise((r) => setTimeout(() => r('pending' as const), 50)),
+      ])
+      expect(racedWhilePending).toBe('pending')
+      client.abort()
+      await expect(pending).rejects.toThrow(/abort/i)
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    }
   })
 })
 
@@ -247,7 +284,7 @@ describe('guardedFetch：解析到多 IP 时连接失败换下一个候选', () 
         timeoutMs: 5000,
         maxBytes: 1024,
       }),
-    ).rejects.toThrow(/fetch failed/)
+    ).rejects.toThrow(/ECONNREFUSED|connect/)
   })
 })
 
@@ -343,28 +380,28 @@ describe('源码级调用关系：七处 sink 走守卫出口', () => {
     expect(HUB_ROUTE).toContain('hubGuardOptions(')
     expect(HUB_ROUTE).toContain('hub_upstream_redirect_blocked')
     expect(HUB_ROUTE).toMatch(/signal:\s*upstreamSignal/)
-    expect(HUB_ROUTE).not.toContain('await fetch(target')
+    expect(HUB_ROUTE).not.toMatch(/\bawait\s+fetch\s*\(\s*target\b/)
   })
 
   it('me 代理：guardedFetch + host 钉死，不再裸 fetch（固定路径三处不动）', () => {
     expect(ME_ROUTE).toContain('guardedFetch(')
     expect(ME_ROUTE).toContain('buildPinnedHubUrl(')
     expect(ME_ROUTE).toContain('hubGuardOptions(')
-    expect(ME_ROUTE).not.toContain('await fetch(target')
+    expect(ME_ROUTE).not.toMatch(/\bawait\s+fetch\s*\(\s*target\b/)
   })
 
   it('search：guardedFetch + host 钉死，不再裸 fetch', () => {
     expect(SEARCH_ROUTE).toContain('guardedFetch(')
     expect(SEARCH_ROUTE).toContain('buildPinnedHubUrl(')
     expect(SEARCH_ROUTE).toContain('hubGuardOptions(')
-    expect(SEARCH_ROUTE).not.toContain('await fetch(targetUrl')
+    expect(SEARCH_ROUTE).not.toMatch(/\bawait\s+fetch\s*\(\s*targetUrl\b/)
   })
 
   it('submissions 列表：status 白名单 + guardedFetch，不再裸 fetch', () => {
     expect(SUBMISSIONS_ROUTE).toContain('ALLOWED_SUBMISSION_STATUS')
     expect(SUBMISSIONS_ROUTE).toContain('guardedFetch(')
     expect(SUBMISSIONS_ROUTE).toContain('hubGuardOptions(')
-    expect(SUBMISSIONS_ROUTE).not.toContain('await fetch(url.toString()')
+    expect(SUBMISSIONS_ROUTE).not.toMatch(/\bawait\s+fetch\s*\(\s*url\.toString\s*\(/)
   })
 
   it('submissions [number]：PATCH 入口 + 三个 helper 各自校验编号，GitHub 路径编码', () => {
@@ -379,7 +416,7 @@ describe('源码级调用关系：七处 sink 走守卫出口', () => {
 
   it('hub.ts：hubGet/hubGetProbe 拼 URL 前校验 + 钉死 host', () => {
     expect(HUB_LIB).toContain('buildHubUrl(')
-    expect(HUB_LIB).not.toContain('fetch(`${HUB_BASE}${path}`')
+    expect(HUB_LIB).not.toMatch(/\bfetch\s*\(\s*`\$\{HUB_BASE\}\$\{path\}`/)
   })
 
   it('bili-stream：路由内联白名单补齐，流式仍走手动 fetch、不走 safeFetch', () => {

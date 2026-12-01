@@ -173,6 +173,37 @@ describe("POST /api/sites/:id/reports", () => {
     expect(after?.status).toBe(before?.status);
   });
 
+  /**
+   * W123：首页速览弹窗上报 source="peek"。
+   * 三条断言钉住「新增枚举值真的可用」而非「常量改了但没生效」：
+   *   1) POST 成功（不是 400）；2) 落库 SELECT 回读就是 'peek'；
+   *   3) 非法值仍 400 —— enum 没被放宽成任意字符串。
+   */
+  it('source="peek" 上报成功（201）且落库回读为 peek', async () => {
+    const res = await inject({
+      method: "POST",
+      url: `/api/sites/${encodeURIComponent(siteId)}/reports`,
+      payload: { ...validBody, detail: "首页速览弹窗上报：定价信息过期。", source: "peek" },
+    });
+    expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+    const { id } = res.json() as { id?: string };
+    expect(typeof id).toBe("string");
+    const rows = (await ctx.repo.raw("SELECT source FROM site_reports WHERE id = ?", [id])) as Array<{
+      source: string;
+    }>;
+    expect(rows).toHaveLength(1);
+    expect(rows[0].source).toBe("peek");
+  });
+
+  it('source="nope" 仍被 400 拒绝（enum 未放宽为任意字符串）', async () => {
+    const res = await inject({
+      method: "POST",
+      url: `/api/sites/${encodeURIComponent(siteId)}/reports`,
+      payload: { ...validBody, detail: "非法来源值应当被拒绝。", source: "nope" },
+    });
+    expect(res.statusCode, JSON.stringify(res.json())).toBe(400);
+  });
+
   it("同一 IP 1 小时内超过 10 次 → 429", async () => {
     const ip = "10.96.7.7";
     for (let i = 0; i < 10; i++) {

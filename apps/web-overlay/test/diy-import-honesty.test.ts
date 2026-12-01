@@ -652,15 +652,15 @@ describe('分享链接接收侧：被吃掉的内容挂到横幅上', () => {
 describe('收录站点：写盘失败不能报成功', () => {
   const read = (rel: string) => readFileSync(resolve(HERE, '..', rel), 'utf8')
 
-  it('addSiteToCustomCategory 返回 added / duplicate / failed 三态', () => {
+  it('addSiteToCustomCategory 返回 added / duplicate / missing / failed 四态', () => {
     const src = read('src/lib/modular/use-home-diy.ts')
-    expect(src).toContain("'added' | 'duplicate' | 'failed'")
+    expect(src).toContain("'added' | 'duplicate' | 'missing' | 'failed'")
     expect(src).toContain('if (!result.ok) return')
     // persistConfig 必须把落盘结果交回调用方（原实现直接丢弃）
     expect(src).toContain('return result')
   })
 
-  it('目标分类不存在时返回 failed，且不写入空历史', () => {
+  it('目标分类不存在时返回 missing，且不伪装成存储失败或空历史', () => {
     const src = read('src/lib/modular/use-home-diy.ts')
     const start = src.indexOf('const addSiteToCustomCategory')
     const end = src.indexOf('// 20.', start)
@@ -668,11 +668,23 @@ describe('收录站点：写盘失败不能报成功', () => {
     expect(end).toBeGreaterThan(start)
     const body = src.slice(start, end)
     expect(body).toMatch(/if \(!target\) \{[\s\S]*?outcome\.value = 'missing'[\s\S]*?return prev/)
-    expect(body).toContain("if (!result.ok || outcome.value === 'missing') return 'failed'")
+    expect(body).toContain("if (!result.ok) return 'failed'")
+    expect(body).toContain('return outcome.value')
+  })
+
+  it('批量收录把分类缺失单独记账，不再报「已收录 0 个」', () => {
+    const src = read('src/lib/modular/use-home-diy.ts')
+    expect(src).toContain('missingCount = sites.length')
+    expect(src).toMatch(/missingCount: number/)
+    const caller = read('src/components/navigation-content.tsx')
+    expect(caller).toContain('if (receipt.missingCount > 0)')
+    expect(caller).toContain('个站点均未收录')
   })
 
   it('单条收录与批量收录都按真实结果提示', () => {
     const src = read('src/components/navigation-content.tsx')
+    expect(src).toContain("if (outcome === 'missing')")
+    expect(src).toContain('分类已不存在')
     expect(src).toContain("if (outcome === 'failed')")
     expect(src).toContain('这一下没能保存')
     // 批量收录 11b（5bedc9d）后不再逐站循环计数（旧 `let failed = 0` 已删）：
@@ -685,6 +697,8 @@ describe('收录站点：写盘失败不能报成功', () => {
     // 拖拽落点处理随 DRAG-2 迁移进 diy-drag-kit.tsx 的 provider（旧 section
     // 里的 HTML5 onDrop 已删除）；失败/重复区分逻辑在 kit 的 handleDragEnd。
     const src = read('src/components/diy/diy-drag-kit.tsx')
+    expect(src).toContain("if (outcome === 'missing')")
+    expect(src).toContain('目标分类已不存在')
     expect(src).toContain("if (outcome === 'failed')")
   })
 })

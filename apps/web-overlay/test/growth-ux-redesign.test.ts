@@ -20,7 +20,21 @@ describe('/me/growth UX 全面重构守卫（任务一～任务五）', () => {
     expect(nav).toContain("const isGrowthPage = pathname === '/me/growth' || pathname.startsWith('/me/growth/')")
     expect(nav).toContain("const showGrowthDot = item.href === '/me/growth' && growthAlert && !isGrowthPage")
     expect(nav).toContain('activeEl.scrollIntoView')
-    expect(nav).toContain('px-2 py-1.5 text-xs font-medium transition-all duration-200 md:px-2.5 lg:px-3')
+
+    // 首页入口的紧凑排版：钉语义而不是钉整串 class 字面量。
+    // 实测 768–1280px 需要更紧的基准内边距才不裁切「安全与数据」，
+    // 所以断言的是「窄屏基准 px-1.5 + sm 起 px-2 的响应式递进」这一意图，
+    // 而不是某个具体的 md:/lg: 台阶值。
+    const homeLink = nav.match(/href="\/"[\s\S]{0,400}?className="([^"]*)"/)
+    expect(homeLink, '未找到返回首页入口的 className').not.toBeNull()
+    const homeClass = homeLink![1]
+    expect(homeClass, `首页入口窄屏基准应使用更紧的 px-1.5：${homeClass}`).toMatch(/(?:^|\s)px-1\.5(?:\s|$)/)
+    expect(homeClass, `首页入口应在 sm 断点递进到 px-2：${homeClass}`).toMatch(/(?:^|\s)sm:px-2(?:\s|$)/)
+    for (const cls of ['py-1.5', 'text-xs', 'font-medium', 'transition-all', 'duration-200']) {
+      expect(homeClass, `首页入口缺少 ${cls}：${homeClass}`).toContain(cls)
+    }
+    // 768–1280px 截断的根因之一是固定宽度，这里锁住「不许出现 w-[NNpx]」
+    expect(homeClass, `首页入口不得使用固定宽度（会在 768–1280px 截断）：${homeClass}`).not.toMatch(/(?:^|\s)w-\[[^\]]*px\]/)
 
     const cat = read('public/xiaomaomao/xiaomaomao.js')
     expect(cat).toContain('#xiaomaomao.xm-me-safe')

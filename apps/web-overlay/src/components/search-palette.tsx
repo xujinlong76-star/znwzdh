@@ -240,6 +240,10 @@ interface SearchPaletteProps {
   /** 类目筛选（侧栏点击类目时带入） */
   categoryId?: string
   placeholder?: string
+  /** 按需挂载后自动聚焦，承接轻量搜索入口的点击与 / 快捷键。 */
+  autoFocus?: boolean
+  /** 快捷键在 chunk 到达前发出的 AI / 相似模式意图。 */
+  initialDiscoveryMode?: 'ai' | 'similar'
   /** 三合一搜索窗「大窗工作台 / VS 深度横评」回调，由首页顶栏透传打开 AiFinderDialog */
   onOpenDiscoveryDialog?: (mode?: 'ai' | 'similar', initialQuery?: string) => void
 }
@@ -259,6 +263,31 @@ export function NavDigitBadge({ index }: { index: number }) {
     >
       {digit}
     </kbd>
+  )
+}
+
+/**
+ * 检索语法常驻提示（2026-11-29）：`#标签` / `@分类` / `-词` 三件套此前只在
+ * 结果页（app/search/search-results.tsx）有说明，⌘K 面板里从没出现过——不写出来
+ * 没人会去试一个不知道存在的语法。挂在面板 header 之下、输入框之外：不遮挡输入，
+ * 也不参与卡片的悬浮显隐。纯提示，不加交互（可点的示例放在零结果引导里）。
+ */
+export function PaletteSyntaxHint() {
+  return (
+    <p
+      data-search-syntax-hint=""
+      className="flex flex-wrap items-center gap-x-1 gap-y-0.5 border-b border-border/60 bg-muted/20 px-3 py-1 text-xs text-muted-foreground"
+    >
+      <span className="shrink-0">语法：</span>
+      <kbd className="rounded border border-border/70 bg-background px-1 font-mono">#标签</kbd>
+      <span>限定范围</span>
+      <span aria-hidden="true">·</span>
+      <kbd className="rounded border border-border/70 bg-background px-1 font-mono">@分类</kbd>
+      <span>限定类目</span>
+      <span aria-hidden="true">·</span>
+      <kbd className="rounded border border-border/70 bg-background px-1 font-mono">-词</kbd>
+      <span>排除关键词</span>
+    </p>
   )
 }
 
@@ -294,7 +323,7 @@ export function PaletteFooterHint() {
   )
 }
 
-export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导航…（中文 / 拼音 / 语义）（按 / 快速搜索）', onOpenDiscoveryDialog }: SearchPaletteProps) {
+export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导航…（中文 / 拼音 / 语义）（按 / 快速搜索）', autoFocus = false, initialDiscoveryMode, onOpenDiscoveryDialog }: SearchPaletteProps) {
   const [query, setQuery] = useState('')
   const [isFocused, setIsFocused] = useState(false)
   /**
@@ -303,8 +332,10 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
    *   - `similarMode`：SimilarSites 级 5 维找相似平替（支持 sim / 相似 前缀与回车直查）；
    *   - 两者均关时为默认「全站检索」。
    */
-  const [aiMode, setAiMode] = useState<boolean>(() => readSearchAiMode())
-  const [similarMode, setSimilarMode] = useState<boolean>(false)
+  const [aiMode, setAiMode] = useState<boolean>(() =>
+    initialDiscoveryMode ? initialDiscoveryMode === 'ai' : readSearchAiMode(),
+  )
+  const [similarMode, setSimilarMode] = useState<boolean>(() => initialDiscoveryMode === 'similar')
   const [aiAutoRun, setAiAutoRun] = useState<{ query: string; sceneId?: string; seq: number } | null>(null)
   const [similarSubmitReq, setSimilarSubmitReq] = useState<{ query: string; resetTrail?: boolean; seq: number } | null>(null)
   const similarKeyNavRef = useRef<((key: 'ArrowDown' | 'ArrowUp' | 'Enter') => boolean) | null>(null)
@@ -470,6 +501,12 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
   const searchRef = useRef<HTMLDivElement>(null)
   const resultsPanelRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (!autoFocus) return
+    setIsFocused(true)
+    const frame = requestAnimationFrame(() => inputRef.current?.focus())
+    return () => cancelAnimationFrame(frame)
+  }, [autoFocus])
   /**
    * 外部请求聚焦（2026-11-21）：裸 / 快捷键与 ?scene= 深链都走这个事件，
    * 而不是各自去摸 DOM 找 input——本组件是 dynamic({ ssr:false }) 挂载的，
@@ -770,8 +807,15 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
   useEffect(() => {
     if (!isFocused) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' && e.code !== 'Escape') return
-      if (document.activeElement !== inputRef.current) return
+      const isEsc = e.key === 'Escape' || e.key === 'Esc' || e.code === 'Escape' || e.keyCode === 27
+      if (!isEsc) return
+      const activeEl = document.activeElement
+      const inSearch = Boolean(activeEl && searchRef.current?.contains(activeEl))
+      const hasOpenModal = Boolean(document.querySelector('[role="dialog"][data-state="open"]'))
+      // 只有「焦点在搜索容器内」或「没有其它模态弹窗且未落入其它表单控件」时响应 Esc，
+      // 既解决点击面板 Tab/按钮后 Esc 失效，又不劫持其它模态框的 Esc。
+      if (hasOpenModal) return
+      if (!inSearch && activeEl && activeEl !== document.body && activeEl !== document.documentElement) return
       e.preventDefault()
       e.stopPropagation()
       setIsFocused(false)
@@ -844,7 +888,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       let pluginRequestFailed = false
       void searchPlugins({ q, limit: 5 }, () => {
         pluginRequestFailed = true
-      })
+      }, controller.signal)
         .then((res) => {
           if (controller.signal.aborted || activeQueryRef.current !== q) return
           const status = searchChannelStatus({
@@ -891,9 +935,11 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
           setLoading(false)
           setDegraded(true)
         })
-    }, 200)
+    }, delay)
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current)
+      abortRef.current?.abort()
+      moreAbortRef.current?.abort()
     }
   }, [query, categoryId, identity, retryToken, nocorrectQuery])
 
@@ -1497,8 +1543,9 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       // 不 preventDefault。写法照抄 batch-keyboard.ts 与 cmdk 源码守卫
       // 的同一条件（isComposing || keyCode === 229）。
       if (e.nativeEvent.isComposing || e.keyCode === 229) return
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' || e.key === 'Esc' || e.code === 'Escape' || e.keyCode === 27) {
         e.preventDefault()
+        e.stopPropagation()
         setIsFocused(false)
         inputRef.current?.blur()
         return
@@ -1646,6 +1693,19 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     () => (activeDiscoveryTab === 'search' ? detectDiscoveryIntent(query) : null),
     [activeDiscoveryTab, query],
   )
+
+  /**
+   * 零结果引导里三个语法芯片的统一行为：把算子骨架追加到现有查询词末尾并聚焦输入框，
+   * 用户接着打标签/类目/排除词即可。不直接替换查询词——那不是用户想要的，
+   * 无提示地清掉他已经打过的词更糟。
+   */
+  const appendSyntaxOperator = (op: '#' | '@' | '-') => {
+    setQuery((prev) => {
+      const base = prev.trimEnd()
+      return base ? `${base} ${op}` : op
+    })
+    inputRef.current?.focus()
+  }
 
   const unifiedModeHeader = (
     <div className="sticky top-0 z-20 flex items-center justify-between gap-1.5 border-b border-border/70 bg-popover px-2.5 py-2">
@@ -1821,7 +1881,19 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
   )
 
   return (
-    <div ref={searchRef} className="relative w-full max-w-2xl min-w-0 mx-auto">
+    <div
+      ref={searchRef}
+      className="relative w-full max-w-2xl min-w-0 mx-auto"
+      onKeyDown={(e) => {
+        if (!isFocused) return
+        if (e.key !== 'Escape' && e.key !== 'Esc' && e.code !== 'Escape' && e.keyCode !== 27) return
+        if (document.querySelector('[role="dialog"][data-state="open"]')) return
+        e.preventDefault()
+        e.stopPropagation()
+        setIsFocused(false)
+        inputRef.current?.blur()
+      }}
+    >
       {/* DIY「导入」的文件选择框 */}
       <input
         ref={diyImportInputRef}
@@ -2084,6 +2156,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       {isFocused && !aiMode && !similarMode && !query.trim() && (
         <div id="navhub-search-suggest-panel" className="fixed inset-x-3 top-[calc(3.75rem+max(env(safe-area-inset-top,0px),0px))] sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:w-[min(660px,calc(100vw-2rem))] md:w-[min(680px,calc(100vw-19rem))] mt-0 sm:mt-2.5 bg-popover text-popover-foreground border border-border rounded-xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 z-50 max-h-[min(75vh,calc(100dvh-120px))] overflow-y-auto divide-y divide-border/60 animate-in fade-in-50 zoom-in-95 duration-150">
           {unifiedModeHeader}
+          <PaletteSyntaxHint />
           {/* 融合快启条：在默认空面板顶部一键直达 AI 场景找站或热门站点找相似 */}
           <div className="p-2.5 bg-gradient-to-r from-primary/6 via-transparent to-sky-500/6 space-y-2">
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -2387,14 +2460,14 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
 
           <div className="p-3 bg-card">
             <div className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5 mb-2">
-              <Sparkles className="h-3 w-3 text-amber-500" />
+              <Sparkles className="h-3 w-3 text-pinned" />
               下一代认知推测与架构探索（点击立即体验）
             </div>
 
             <div className="space-y-2">
               <div>
                 <div className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
-                  <GitCompare className="h-2.5 w-2.5 text-blue-500" /> 竞品选型多维判胜矩阵
+                  <GitCompare className="h-2.5 w-2.5 text-info" /> 竞品选型多维判胜矩阵
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {[
@@ -2405,7 +2478,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                     <button
                       key={chip.q}
                       onClick={() => setQuery(chip.q)}
-                      className="px-2 py-0.5 rounded text-xs bg-blue-500/10 text-blue-700 dark:text-blue-400 hover:bg-blue-500/20 border border-blue-500/20 transition-colors"
+                      className="px-2 py-0.5 rounded text-xs bg-info/10 text-info-foreground hover:bg-info/20 border border-info/25 transition-colors"
                     >
                       {chip.label}
                     </button>
@@ -2415,7 +2488,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
 
               <div>
                 <div className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
-                  <Layers className="h-2.5 w-2.5 text-purple-500" /> Graph-RAG 技术栈蓝图配方
+                  <Layers className="h-2.5 w-2.5 text-category" /> Graph-RAG 技术栈蓝图配方
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {[
@@ -2425,7 +2498,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                     <button
                       key={chip.q}
                       onClick={() => setQuery(chip.q)}
-                      className="px-2 py-0.5 rounded text-xs bg-purple-500/10 text-purple-700 dark:text-purple-400 hover:bg-purple-500/20 border border-purple-500/20 transition-colors"
+                      className="px-2 py-0.5 rounded text-xs bg-category/10 text-category-foreground hover:bg-category/20 border border-category/25 transition-colors"
                     >
                       {chip.label}
                     </button>
@@ -2435,7 +2508,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
 
               <div>
                 <div className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
-                  <Zap className="h-2.5 w-2.5 text-emerald-500" /> 0-RTT 端侧推测执行
+                  <Zap className="h-2.5 w-2.5 text-success" /> 0-RTT 端侧推测执行
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {[
@@ -2450,7 +2523,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                     <button
                       key={chip.q}
                       onClick={() => setQuery(chip.q)}
-                      className="px-2 py-0.5 rounded text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20 border border-emerald-500/20 transition-colors font-mono"
+                      className="px-2 py-0.5 rounded text-xs bg-success/10 text-success-foreground hover:bg-success/20 border border-success/25 transition-colors font-mono"
                     >
                       {chip.label}
                     </button>
@@ -2465,11 +2538,12 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       {showResults && !aiMode && !similarMode && (
         <div id="navhub-search-results-panel" ref={resultsPanelRef} className="fixed inset-x-3 top-[calc(3.75rem+max(env(safe-area-inset-top,0px),0px))] sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:w-[min(660px,calc(100vw-2rem))] md:w-[min(680px,calc(100vw-19rem))] mt-0 sm:mt-2.5 bg-popover text-popover-foreground border border-border rounded-xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 z-50 max-h-[min(75vh,calc(100dvh-120px))] flex flex-col overflow-hidden animate-in fade-in-50 zoom-in-95 duration-150">
           {unifiedModeHeader}
+          <PaletteSyntaxHint />
           {/* 智能跨模式直达微条：输网址一键查相似 / 输需求句一键 AI 找站 / 命中站点一键找同类平替 */}
           {searchIntentHint === 'similar' ? (
-            <div className="px-3 py-2 bg-sky-500/10 border-b border-sky-500/25 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="px-3 py-2 bg-info/10 border-b border-info/25 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="text-foreground truncate">
-                <Radar className="mr-1 inline h-3.5 w-3.5 text-sky-700 dark:text-sky-300" />
+                <Radar className="mr-1 inline h-3.5 w-3.5 text-info-foreground" />
                 检测到网址/域名「<strong className="font-semibold">{query.trim()}</strong>」
               </span>
               <button
@@ -2482,9 +2556,9 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
               </button>
             </div>
           ) : searchIntentHint === 'ai' ? (
-            <div className="px-3 py-2 bg-violet-500/10 border-b border-violet-500/25 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="px-3 py-2 bg-category/10 border-b border-category/25 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="text-foreground truncate">
-                <Sparkles className="mr-1 inline h-3.5 w-3.5 text-violet-700 dark:text-violet-300" />
+                <Sparkles className="mr-1 inline h-3.5 w-3.5 text-category-foreground" />
                 检测到任务需求句，可让 AI 直接匹配站单
               </span>
               <button
@@ -3072,12 +3146,12 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                   ))}
                 </div>
               )}
-              {/* 知识图谱对标与实体方案推荐 (Phase 3 知识图谱联动) */}
+              {/* 知识图谱关联对标推荐 (Phase 3 知识图谱联动) */}
               {relationHits.length > 0 && (
                 <div className="p-3 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border-b border-amber-500/20">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400 mb-2">
                     <GitFork className="w-3.5 h-3.5 text-amber-500" />
-                    <span>知识图谱对标方案推荐：为您找到 “{query}” 的开源/平替选项</span>
+                    <span>知识图谱关联对标：与 “{query}” 互为同类对标</span>
                   </div>
                   <div className="space-y-2">
                     {relationHits.map((rel) => (
@@ -3090,20 +3164,13 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                             <span className="font-semibold text-xs sm:text-sm text-foreground truncate">
                               {rel.sourceSite?.title || '推荐站点'}
                             </span>
-                            {rel.isFreeOrOpenSource && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold border border-emerald-500/20 flex-shrink-0">
-                                开源/免费
-                              </span>
-                            )}
                             <span className="text-[11px] text-muted-foreground truncate">
-                              对标 {rel.targetTitle}
+                              与 {rel.targetTitle} 互为对标
                             </span>
                           </div>
-                          {rel.note && (
-                            <p className="text-xs text-muted-foreground truncate mt-0.5">
-                              💡 {rel.note}
-                            </p>
-                          )}
+                          <p className="text-xs text-muted-foreground truncate mt-0.5">
+                            {rel.sourceSite?.description || `与 ${rel.targetTitle} 属于同类对标工具`}
+                          </p>
                         </div>
                         <div className="flex items-center gap-1 flex-shrink-0">
                           {rel.sourceSite && (
@@ -3173,6 +3240,39 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                 <div className="py-6 px-3 text-center">
                   <div className="text-muted-foreground text-sm">{panel.title}</div>
                   <div className="text-xs text-muted-foreground mt-1">{panel.hint}</div>
+                  {/* 零结果时把语法摆到台面上：空态是用户最可能换写法的时刻。
+                      三条都可点：把对应算子的骨架接到当前查询词末尾并聚焦输入框，
+                      不清空用户已经打过的词（那不是他要的）。 */}
+                  <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-muted-foreground">
+                    <span className="shrink-0">换个写法试试：</span>
+                    <button
+                      type="button"
+                      onClick={() => appendSyntaxOperator('@')}
+                      className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background px-2 py-0.5 hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
+                      title="只按类目限定，例如 @开发工具"
+                    >
+                      <kbd className="font-mono">@分类</kbd>
+                      <span>限定类目</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => appendSyntaxOperator('#')}
+                      className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background px-2 py-0.5 hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
+                      title="在查询里用 #标签 限定范围"
+                    >
+                      <kbd className="font-mono">#标签</kbd>
+                      <span>限定范围</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => appendSyntaxOperator('-')}
+                      className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background px-2 py-0.5 hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
+                      title="用 -词 把不想要的结果排除掉，例如 笔记 -广告"
+                    >
+                      <kbd className="font-mono">-词</kbd>
+                      <span>排除关键词</span>
+                    </button>
+                  </div>
                   {correction ? (
                     <div
                       role="status"
@@ -3427,7 +3527,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                       <div className="flex shrink-0 items-center gap-1">
                         <button
                           type="button"
-                          className="p-1.5 rounded-md text-muted-foreground hover:bg-primary/10 hover:text-primary transition-colors cursor-pointer"
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 text-muted-foreground hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer"
                           title={`查找与「${site.title}」相似的网站与平替`}
                           aria-label={`查找与 ${site.title} 相似的网站`}
                           onClick={(e) => {
@@ -3445,7 +3545,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                         </button>
                         <button
                           type="button"
-                          className="p-1.5 rounded-md hover:bg-muted cursor-pointer"
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                           title={faved ? '取消收藏' : '收藏'}
                           aria-label={faved ? `取消收藏 ${site.title}` : `收藏 ${site.title}`}
                           onClick={(e) => {
@@ -3461,7 +3561,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                             })
                           }}
                         >
-                          <Star className={'h-4 w-4 ' + (faved ? 'fill-yellow-400 text-yellow-400' : 'text-muted-foreground')} />
+                          <Star className={'h-4 w-4 ' + (faved ? 'fill-primary text-primary' : 'text-muted-foreground')} />
                         </button>
                       </div>
                       </div>

@@ -39,11 +39,16 @@ type GridRecord = {
 const observed = new Map<Element, GridRecord>()
 let observer: ResizeObserver | null = null
 let densityWatcher: MutationObserver | null = null
+let cachedGapPx: number | null = null
 
 function readGapPx(el: HTMLDivElement): number {
+  if (cachedGapPx !== null) return cachedGapPx
   try {
     const parsed = parseFloat(getComputedStyle(el).columnGap)
-    if (Number.isFinite(parsed) && parsed >= 0) return parsed
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      cachedGapPx = parsed
+      return parsed
+    }
   } catch {
     // 读不到时用内联样式的 fallback（gap: var(--density-grid-gap, 14px)）。
   }
@@ -122,6 +127,7 @@ function ensureObserver(): ResizeObserver {
 function ensureDensityWatcher(): void {
   if (densityWatcher || typeof MutationObserver === 'undefined' || typeof document === 'undefined') return
   densityWatcher = new MutationObserver(() => {
+    cachedGapPx = null
     for (const rec of observed.values()) {
       rec.gapPx = readGapPx(rec.el)
       syncOne(rec)
@@ -130,20 +136,31 @@ function ensureDensityWatcher(): void {
   densityWatcher.observe(document.documentElement, { attributes: true, attributeFilter: ['data-density'] })
 }
 
+let resyncRafId: number | null = null
+
 /**
  * 网格 className 因卡片展示模式切换而改变时，容器宽度不变（ResizeObserver 不触发），
  * 需主动重算一次所有已观测网格的真实列数，确保预览行数与列数实时对齐、零孤儿行。
+ * 使用单帧 rAF 合批：多个分区同帧挂载/切换时只执行 1 次全量扫描，消除 36× 同步回流风暴。
  */
 export function resyncAllObservedGrids(): void {
-  for (const rec of observed.values()) {
-    rec.gapPx = readGapPx(rec.el)
-    syncOne(rec)
-  }
+  if (typeof window === 'undefined') return
+  if (resyncRafId !== null) return
+  resyncRafId = window.requestAnimationFrame(() => {
+    resyncRafId = null
+    cachedGapPx = null
+    for (const rec of observed.values()) {
+      rec.gapPx = readGapPx(rec.el)
+      syncOne(rec)
+    }
+  })
 }
 
 /**
  * 观测一个导航网格，把真实列数写进 data-grid-cols。返回取消观测函数
- *（供 React 19 ref callback 作 cleanup）。无 ResizeObserver 环境时同步写一次。
+ *（供 React 19 ref callback 作 cleanup）。
+ * 性能护栏：交给共享 ResizeObserver 在下一帧统一批量测算，避免在 React commit / 滚动挂载阶段
+ * 逐个调用 getComputedStyle() 引发连续强制同步重排（Layout Thrashing）。
  */
 export function observeGridColumns(el: HTMLDivElement): () => void {
   if (typeof ResizeObserver === 'undefined') {
@@ -151,10 +168,9 @@ export function observeGridColumns(el: HTMLDivElement): () => void {
     syncOne(rec)
     return () => {}
   }
-  const rec: GridRecord = { el, gapPx: readGapPx(el) }
+  const rec: GridRecord = { el, gapPx: cachedGapPx ?? 14 }
   observed.set(el, rec)
   ensureDensityWatcher()
-  syncOne(rec)
   ensureObserver().observe(el)
   return () => {
     observed.delete(el)

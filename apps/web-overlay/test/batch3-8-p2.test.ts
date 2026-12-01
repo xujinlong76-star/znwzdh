@@ -77,7 +77,7 @@ describe('/offline 标题过滤：三个分区共用同一查询，不调搜索�
     expect(src).toContain('OfflineRecentList query={query}')
     // 不调搜索接口：无 fetch 调用、无 '/api/search' 字面量
     //（文件头注释里「不调 /api/search」是约束说明，不算调用）
-    expect(src).not.toContain('fetch(')
+    expect(src).not.toMatch(/\bfetch\s*\(/)
     expect(src).not.toContain("'/api/search'")
     expect(src).not.toContain('"/api/search"')
     expect(src).not.toContain('已下载')
@@ -96,12 +96,12 @@ describe('/offline 标题过滤：三个分区共用同一查询，不调搜索�
     expect(sections).toContain('matchesOfflineTitle(f.title, query)')
     expect(sections).toContain('matchesOfflineTitle(row.title, query)')
     expect(sections).toContain('没有标题包含')
-    expect(sections).not.toContain('fetch(')
+    expect(sections).not.toMatch(/\bfetch\s*\(/)
     expect(sections).not.toContain("'/api/search'")
     const recent = overlaySource('src/components/offline-recent-list.tsx')
     expect(recent).toContain('matchesOfflineTitle(v.title, query)')
     expect(recent).toContain('没有标题包含')
-    expect(recent).not.toContain('fetch(')
+    expect(recent).not.toMatch(/\bfetch\s*\(/)
     expect(recent).not.toContain("'/api/search'")
   })
 })
@@ -109,7 +109,12 @@ describe('/offline 标题过滤：三个分区共用同一查询，不调搜索�
 describe('data-prefetch-target 认领：Provider 扫描优先处理带标记的卡片链接', () => {
   it('navigation-card 三处标记都在（外站卡片链接），未被删除', () => {
     const card = overlaySource('src/components/navigation-card.tsx')
-    expect((card.match(/data-prefetch-target="true"/g) ?? []).length).toBe(3)
+    // S2 迁移（2026-11-26）：标准档经 SiteCard overlayProps 传（对象字面量形态），
+    // 紧凑/富卡仍是 JSX 属性形态——两种接线合计 3 处。
+    const hits =
+      (card.match(/data-prefetch-target="true"/g) ?? []).length +
+      (card.match(/'data-prefetch-target': 'true'/g) ?? []).length
+    expect(hits).toBe(3)
   })
 
   it('Provider 的 A0 扫描先扫标记链接、再补位普通 http 链接，仍只取前 12 个', () => {

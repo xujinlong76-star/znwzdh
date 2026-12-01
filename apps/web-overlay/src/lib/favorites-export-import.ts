@@ -13,6 +13,7 @@
 
 import { validateQuicklink } from './quicklinks'
 import { fingerprintUrl } from './import-workbench'
+import { resolveMovedSiteId } from './favorites-live-resolve'
 import { stripHtmlTags } from './html-text'
 
 export interface ExportFolder {
@@ -297,9 +298,16 @@ export function parseUniversalBookmarks(content: string, limit = 5000): ParseRes
             skipped++
             continue
           }
+          // 别名归一（W8 §4 第 3 步）：旧 href 指纹命中已下线站点时，siteId
+          // 归一为新条目 id，href 保持原文件值；批内去重键仍用原始指纹。
+          // 文件自带 custom_site_* 的用户手输自定义收藏豁免，不归一。
+          const movedSiteId =
+            typeof r.siteId === 'string' && r.siteId.startsWith('custom_site_')
+              ? undefined
+              : resolveMovedSiteId(href)
           if (seenFingerprints.has(fp)) {
             droppedDuplicates.push({
-              siteId: r.siteId || generateBookmarkId(href),
+              siteId: movedSiteId ?? (r.siteId || generateBookmarkId(href)),
               title: title.slice(0, 200),
               href,
               description: r.description ? String(r.description).slice(0, 300) : undefined,
@@ -332,7 +340,7 @@ export function parseUniversalBookmarks(content: string, limit = 5000): ParseRes
           seenFingerprints.add(fp)
 
           items.push({
-            siteId: r.siteId || generateBookmarkId(href),
+            siteId: movedSiteId ?? (r.siteId || generateBookmarkId(href)),
             title: title.slice(0, 200),
             href,
             description: r.description ? String(r.description).slice(0, 300) : undefined,
@@ -406,9 +414,12 @@ export function parseUniversalBookmarks(content: string, limit = 5000): ParseRes
           skipped++
           continue
         }
+        // 别名归一：旧 href 指纹命中已下线站点时 siteId 归一为新条目 id，
+        // href 保持原文件值；批内去重键仍用原始指纹。
+        const movedSiteId = resolveMovedSiteId(href)
         if (seenFingerprints.has(fp)) {
           droppedDuplicates.push({
-            siteId: generateBookmarkId(href),
+            siteId: movedSiteId ?? generateBookmarkId(href),
             title: title.slice(0, 200),
             href,
             folderName: currentFolder,
@@ -420,7 +431,7 @@ export function parseUniversalBookmarks(content: string, limit = 5000): ParseRes
         seenFingerprints.add(fp)
 
         items.push({
-          siteId: generateBookmarkId(href),
+          siteId: movedSiteId ?? generateBookmarkId(href),
           title: title.slice(0, 200),
           href,
           folderName: currentFolder,
@@ -482,9 +493,12 @@ export function parseUniversalBookmarks(content: string, limit = 5000): ParseRes
           skipped++
           continue
         }
+        // 别名归一：旧 href 指纹命中已下线站点时 siteId 归一为新条目 id，
+        // href 保持原文件值；批内去重键仍用原始指纹。
+        const movedSiteId = resolveMovedSiteId(href)
         if (seenFingerprints.has(fp)) {
           droppedDuplicates.push({
-            siteId: generateBookmarkId(href),
+            siteId: movedSiteId ?? generateBookmarkId(href),
             title: title.slice(0, 200),
             href,
             description: desc,
@@ -496,7 +510,7 @@ export function parseUniversalBookmarks(content: string, limit = 5000): ParseRes
         seenFingerprints.add(fp)
 
         items.push({
-          siteId: generateBookmarkId(href),
+          siteId: movedSiteId ?? generateBookmarkId(href),
           title: title.slice(0, 200),
           href,
           description: desc,
@@ -553,10 +567,13 @@ export function parseUniversalBookmarks(content: string, limit = 5000): ParseRes
 
       const clean = sanitizeBookmarkUrl(href)
       const fp = fingerprintUrl(clean)
+      // 别名归一：旧 href 指纹命中已下线站点时 siteId 归一为新条目 id，
+      // href 保持原文件值；批内去重键仍用原始指纹。
+      const movedSiteId = resolveMovedSiteId(clean)
       if (clean && fp && !seenFingerprints.has(fp)) {
         seenFingerprints.add(fp)
         items.push({
-          siteId: generateBookmarkId(clean),
+          siteId: movedSiteId ?? generateBookmarkId(clean),
           title: (title || clean).slice(0, 200),
           href: clean,
           createdAt: Date.now(),
@@ -569,7 +586,7 @@ export function parseUniversalBookmarks(content: string, limit = 5000): ParseRes
         // 格式 A 的重复条：记入 droppedDuplicates 后直接下一行——不能再
         // 掉进格式 B，否则同一条会在 skipped 里再被数一次
         droppedDuplicates.push({
-          siteId: generateBookmarkId(clean),
+          siteId: movedSiteId ?? generateBookmarkId(clean),
           title: (title || clean).slice(0, 200),
           href: clean,
           createdAt: Date.now(),
@@ -583,11 +600,13 @@ export function parseUniversalBookmarks(content: string, limit = 5000): ParseRes
     if (urlMatch) {
       const clean = sanitizeBookmarkUrl(urlMatch[1])
       const fp = fingerprintUrl(clean)
+      // 别名归一：同格式 A。
+      const movedSiteId = resolveMovedSiteId(clean)
       if (clean && fp && !seenFingerprints.has(fp)) {
         seenFingerprints.add(fp)
         const rest = lineTrim.replace(urlMatch[1], '').trim()
         items.push({
-          siteId: generateBookmarkId(clean),
+          siteId: movedSiteId ?? generateBookmarkId(clean),
           title: (rest || clean).slice(0, 200),
           href: clean,
           createdAt: Date.now(),
@@ -596,7 +615,7 @@ export function parseUniversalBookmarks(content: string, limit = 5000): ParseRes
       } else if (clean && fp) {
         const rest = lineTrim.replace(urlMatch[1], '').trim()
         droppedDuplicates.push({
-          siteId: generateBookmarkId(clean),
+          siteId: movedSiteId ?? generateBookmarkId(clean),
           title: (rest || clean).slice(0, 200),
           href: clean,
           createdAt: Date.now(),

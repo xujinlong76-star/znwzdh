@@ -4,12 +4,12 @@
   "generatedAt": "2026-11-06",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 105,
+    "docsMdDisk": 149,
     "docsMdGitTracked": 87,
-    "docsMdUntrackedAdr": 4,
+    "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
     "deliverablesMdReports": 20,
-    "scriptsCheckMjs": 46
+    "scriptsCheckMjs": 55
   },
   "notes": [
     "任务书给的 docs/ 87 份 = git 已跟踪口径（GIT_TRACKED_DOCS 常量，2026-11-06 git ls-files 实测）；本索引以磁盘全量为登记口径，逐份标注 tracked，不伪造 87。",
@@ -96,6 +96,12 @@
       "tracked": true,
       "source": "git-tracked",
       "status": "current"
+    },
+    {
+      "path": "CI-DOCKER-SMOKE-RUNBOOK.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
     },
     {
       "path": "CODE-EXECUTION-ISOLATION-2026-11-01.md",
@@ -200,9 +206,21 @@
       "status": "historical"
     },
     {
+      "path": "PRODUCT-OPTIMIZATION-DECISIONS-2026-11-27.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "PROJECT-PROGRESS-SCAN-2026-10-28.md",
       "tracked": true,
       "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "QA-收藏可达性测试计划-W147.md",
+      "tracked": false,
+      "source": "disk-extra",
       "status": "historical"
     },
     {
@@ -434,10 +452,124 @@
       "status": "decision"
     },
     {
+      "path": "adr/0004-hub-gateway-path-whitelist-vs-ssrf-guard.md",
+      "tracked": false,
+      "source": "adr-untracked",
+      "status": "decision"
+    },
+    {
+      "path": "adr/0005-web-overlay-source-of-truth-and-mirror-boundary.md",
+      "tracked": false,
+      "source": "adr-untracked",
+      "status": "decision"
+    },
+    {
+      "path": "adr/0006-job-runner-single-writer-convergence.md",
+      "tracked": false,
+      "source": "adr-untracked",
+      "status": "decision"
+    },
+    {
+      "path": "adr/0007-local-web-build-completeness.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "adr/0008-favorite-reachability-contract-freeze.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "adr/0009-pg-vector-rehydrate.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "adr/0010-request-body-contract-single-source.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "adr/README.md",
       "tracked": false,
       "source": "adr-untracked",
       "status": "decision"
+    },
+    {
+      "path": "arch/arch-optimization-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "arch/closeout-round-2026-11-29.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "arch/home-payload-lazy-contract-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "arch/home-payload-reduction-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "arch/mcp-audit-reconciliation-adr-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "arch/mcp-call-metrics-adr-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "arch/mcp-egress-security-gates-adr-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "arch/next-compression-defect-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "arch/next-upgrade-16.4.6-plan-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "arch/page-payload-baseline-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "arch/sites-payload-reduction-plan-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "arch/videos-player-payload-reduction-plan-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
     },
     {
       "path": "audits/codeql-notes.md",
@@ -449,6 +581,36 @@
       "path": "competitor-walkthrough/README.md",
       "tracked": true,
       "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "contracts/first-visit-navigation-telemetry-2026-11-30.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "design/diy-bento-recheck-2026-11-27.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "design/favorite-fill-primary-review-2026-12-01.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "design/feedback-report-spec-2026-11-29.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "design/w205-visual-review-2026-12-01.md",
+      "tracked": false,
+      "source": "disk-extra",
       "status": "historical"
     },
     {
@@ -467,6 +629,18 @@
       "path": "navigation-enhancement-plan.md",
       "tracked": true,
       "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "product/PRD-首访信任-2026-11-27.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "product/feature-optimization-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
       "status": "historical"
     },
     {
@@ -518,7 +692,19 @@
       "status": "historical"
     },
     {
+      "path": "seo/ASK-ENTRY-SEO-PLAN-2026-11-30.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "proposal"
+    },
+    {
       "path": "seo/CURRENT.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "seo/FIRST-VISIT-TELEMETRY-SEO-VERIFY-2026-11-30.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -528,6 +714,12 @@
       "tracked": true,
       "source": "git-tracked",
       "status": "current"
+    },
+    {
+      "path": "seo/SEO-DEEP-RESEARCH-PLAN-2026-11-30.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "proposal"
     },
     {
       "path": "seo/SEO-OPTIMIZATION-PLAN-2026-10-20.md",
@@ -554,6 +746,12 @@
       "status": "proposal"
     },
     {
+      "path": "seo/SITE-DESC-THICKEN-ASK-ENTRY-CHECKLIST-2026-12-01.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "seo/TECHNICAL-SEO-AUDIT-2026-10-20.md",
       "tracked": true,
       "source": "git-tracked",
@@ -566,10 +764,76 @@
       "status": "current"
     },
     {
+      "path": "seo/site-descriptions-batch1.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "seo/site-descriptions-batch2.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "seo/site-descriptions-batch3.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "seo/site-descriptions-batch4.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "seo/site-descriptions-orphans.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "seo/tag-descriptions-draft.md",
       "tracked": true,
       "source": "git-tracked",
       "status": "current"
+    },
+    {
+      "path": "specs/CHECK-收藏可达性-2026-11-30.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "specs/README.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "specs/SPEC-API契约冻结-2026-11-29.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "specs/SPEC-收藏可达性-2026-11-30.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "specs/SPEC-资源体积门禁与cnki处置-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "specs/SPEC-首访信任-2026-11-27.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
     },
     {
       "path": "wiki/01-architecture.md",
@@ -750,6 +1014,10 @@
         "purpose": "首屏 JS 预算：从构建产物静态统计路由初始 chunk（扣除异步 chunk / polyfills）"
       },
       {
+        "file": "check-public-asset-size.mjs",
+        "purpose": "P0-5 公共静态资源单文件体积门禁：brand-icons SVG ≤50KB / 其他 ≤120KB、min.js gzip ≤50KB、json ≤250KB"
+      },
+      {
         "file": "check-cleanup-coverage.mjs",
         "purpose": "清理动作覆盖每条出口（登记制 CLEANUP_RULES），尤其提前 return 绕过 finally"
       },
@@ -831,7 +1099,7 @@
       },
       {
         "file": "check-root-hygiene.mjs",
-        "purpose": "根目录卫生门禁：检查被 git 跟踪的根目录条目，命中 diag-/measure-/verify-/shot-/probe- 一次性脚本、*-notes.md 过程笔记或 *-evidence/ 验证据目录即报错；--strict 用于 CI，防止临时产物再堆回仓库根目录"
+        "purpose": "根目录卫生门禁：检查已跟踪及未跟踪且未被忽略的根目录条目，命中 diag-/measure-/verify-/shot-/probe- 一次性脚本、*-notes.md 过程笔记或 *-evidence/ 验证据目录即报错；--strict 用于 CI，防止临时产物再堆回仓库根目录"
       },
       {
         "file": "check-frontend-typecheck.mjs",
@@ -876,6 +1144,38 @@
       {
         "file": "check-a11y-token-changed.mjs",
         "purpose": "冷区 a11y token 变更门禁：pre-push 只扫改动 overlay 文件，防新引入冷区 a11y token 违例"
+      },
+      {
+        "file": "check-hub-id.mjs",
+        "purpose": "hubId 映射门禁：hubId 与导航 id 不一致或重复即失败，缺失仅告警；可传 --hub-list 交叉校验中枢 id 与归一化 URL"
+      },
+      {
+        "file": "check-no-raw-palette.mjs",
+        "purpose": "raw palette 棘轮守卫：按文件基线限制 overlay 源码中的 Tailwind 彩色调色板类只减不增，防绕过语义 Token 与高对比模式"
+      },
+      {
+        "file": "check-root-hygiene.test.mjs",
+        "purpose": "根目录卫生门禁单测：锁定未跟踪探针文件纳入扫描、目录折叠与永久 scripts 探针放行规则"
+      },
+      {
+        "file": "check-pg-suite.mjs",
+        "purpose": "PG 跨方言 pre-push 左移门禁：无 PG 时只跑三条静态接线（e2e 清单登记 / runRollup 传 dialect / JobRunner 复用），并显式打印 SKIP 与覆盖不到什么；有 NAVHUB_TEST_DATABASE_URL 时才真跑 test:pg:suite"
+      },
+      {
+        "file": "check-pseudo-guards.mjs",
+        "purpose": "伪守卫静态棘轮（W147）：扫 509 个测试文件，圈出读源码文本的结构性恒绿/恒红断言（C1 indexOf 顺序高危 / C2 剥注释后只在注释 / C3 常量自证），高危集与 C1 总数只许减不许增，C2/C3 恒为 0"
+      },
+      {
+        "file": "check-pseudo-guards.test.mjs",
+        "purpose": "伪守卫门禁单测（自执行 node 脚本，非 vitest 套件）：钉住三条判据的分类与收集集口径，防掩码器误杀或高危集漏判"
+      },
+      {
+        "file": "check-comment-only-assertions.mjs",
+        "purpose": "W178 假绿守卫门禁：抓断言只靠源码注释通过的 toContain（与 pseudo-guards C2 互补，C2 抓剥注释后恒红，本门禁抓原文假绿），棘轮只许减不许增"
+      },
+      {
+        "file": "check-comment-only-assertions.test.mjs",
+        "purpose": "W178 假绿守卫门禁单测（自执行 node 脚本，非 vitest 套件）：钉住原始读取变量识别与去注释比对判据"
       }
     ]
   }

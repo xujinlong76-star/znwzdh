@@ -99,10 +99,14 @@ export function WeatherWidget({ config }: WeatherWidgetProps) {
   const resolved = resolveCityKey(config?.city)
   const city = WEATHER_CITIES[resolved.key]!
   // 单一来源：温度单位偏好 tempUnit（本机快照 + 账号同步），与 /weather 页同源。
-  // 页面切换后写偏好，挂件下次打开即读新值；刷新后保持，缺省 °C。
-  const [prefUnit, setPrefUnit] = useState<WeatherUnit>(() => readLocalUserSettings().tempUnit)
+  // SSR 首帧固定 'celsius' 防 Hydration Mismatch，挂载后同步本机 tempUnit（P1-5）。
+  const [prefUnit, setPrefUnit] = useState<WeatherUnit>('celsius')
   const [unitOverride, setUnitOverride] = useState<WeatherUnit | null>(null)
   const unit = unitOverride ?? prefUnit
+
+  useEffect(() => {
+    setPrefUnit(readLocalUserSettings().tempUnit)
+  }, [])
 
   function persistTempUnit(next: WeatherUnit) {
     setPrefUnit(next)
@@ -356,7 +360,7 @@ export function WeatherWidget({ config }: WeatherWidgetProps) {
                     <span className="text-muted-foreground font-mono">{hourLabel(h.time)}</span>
                     <WeatherGlyph kind={hc.kind} className="w-3 h-3" />
                     <span className="font-mono font-medium text-foreground">{tempOrDash(h.tempC, unit)}</span>
-                    <span className="text-sky-600 dark:text-sky-400 font-mono">
+                    <span className="text-info-foreground font-mono">
                       {h.precipProb === null ? '—' : `${Math.round(h.precipProb)}%`}
                     </span>
                   </a>

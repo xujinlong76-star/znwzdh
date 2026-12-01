@@ -385,7 +385,7 @@ describe('接线守卫：入口与页面真的挂上了', () => {
   it('链接包与精选合集是两回事：不碰服务端 collections 路由', () => {
     const lib = overlaySource('src/lib/link-pack.ts')
     expect(lib).not.toContain('/api/collections')
-    expect(lib).not.toContain('fetch(')
+    expect(lib).not.toMatch(/\bfetch\s*\(/)
     const page = overlaySource('src/app/pack/page.tsx')
     expect(page).not.toContain('/api/collections')
   })

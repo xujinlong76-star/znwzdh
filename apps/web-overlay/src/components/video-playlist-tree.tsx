@@ -10,10 +10,24 @@ import { cn } from '@/lib/utils'
 import { ChevronDown, ChevronRight, PlayCircle } from 'lucide-react'
 import type { NavigationCategory, NavigationItem, NavigationSubItem } from '@/types/navigation'
 
+/** 播放列表索引条目（/api/videos?view=index）：只含展示所需字段与 videoConfig 存在性标记。 */
+export type PlaylistIndexItem = Pick<NavigationSubItem, 'id' | 'title' | 'enabled'> & { hasVideoConfig: boolean }
+export type PlaylistIndexSubCategory = Pick<NavigationCategory, 'id' | 'title' | 'enabled'> & { items?: PlaylistIndexItem[] }
+export type PlaylistIndexCategory = Pick<NavigationItem, 'id' | 'title' | 'enabled'> & {
+  items?: PlaylistIndexItem[]
+  subCategories?: PlaylistIndexSubCategory[]
+}
+type TreeItem = NavigationSubItem | PlaylistIndexItem
+type TreeCategory = NavigationItem | PlaylistIndexCategory
+
+function itemHasVideo(item: TreeItem): boolean {
+  return 'hasVideoConfig' in item ? item.hasVideoConfig : !!item.videoConfig
+}
+
 interface VideoPlaylistTreeProps {
-  navigationItems: NavigationItem[]
+  navigationItems: TreeCategory[]
   selectedVideo: NavigationSubItem | null
-  onSelectVideo: (video: NavigationSubItem) => void
+  onSelectVideo: (video: TreeItem) => void
   expandedCategories: Set<string>
   onToggleCategory: (categoryId: string) => void
   expandedSubCategories: Set<string>
@@ -29,9 +43,9 @@ export function VideoPlaylistTree({
   expandedSubCategories,
   onToggleSubCategory,
 }: VideoPlaylistTreeProps) {
-  const renderVideoItem = (item: NavigationSubItem) => {
+  const renderVideoItem = (item: TreeItem) => {
     const isSelected = selectedVideo?.id === item.id
-    const hasVideoConfig = !!item.videoConfig
+    const hasVideoConfig = itemHasVideo(item)
 
     return (
       <button
@@ -54,7 +68,7 @@ export function VideoPlaylistTree({
     )
   }
 
-  const renderSubCategory = (sub: NavigationCategory) => {
+  const renderSubCategory = (sub: NavigationCategory | PlaylistIndexSubCategory) => {
     const isExpanded = expandedSubCategories.has(sub.id)
     const videoItems = (sub.items || []).filter(item => item.enabled !== false)
 
@@ -83,7 +97,7 @@ export function VideoPlaylistTree({
     )
   }
 
-  const renderCategory = (category: NavigationItem) => {
+  const renderCategory = (category: TreeCategory) => {
     const isExpanded = expandedCategories.has(category.id)
     const hasSubCategories = category.subCategories && category.subCategories.length > 0
     const directItems = (category.items || []).filter(item => item.enabled !== false)

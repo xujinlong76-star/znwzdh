@@ -5,6 +5,7 @@ import {
   guardedFetch,
   readTextLimited,
 } from '@/lib/ssrf-guard'
+import { envPositiveInt } from '@/lib/stream-budget'
 import {
   WEATHER_CITIES,
   WEATHER_CITY_PINYIN,
@@ -57,28 +58,48 @@ interface SearchCacheEntry {
 
 const searchCache = new Map<string, SearchCacheEntry>()
 const rateBuckets = new Map<string, { windowStart: number; used: number }>()
+const globalRateBucket = { windowStart: 0, used: 0 }
 
 function clientKey(request: Request): string {
+  const realIp = request.headers.get('x-real-ip')?.trim()
+  if (realIp) return realIp.slice(0, 64)
   const forwarded = request.headers.get('x-forwarded-for')
-  const first = forwarded?.split(',')[0]?.trim()
-  return first || request.headers.get('x-real-ip') || 'unknown'
+  const parts = forwarded?.split(',').map((s) => s.trim()).filter(Boolean)
+  const client = parts && parts.length > 0 ? parts[parts.length - 1] : undefined
+  return (client || 'unknown').slice(0, 64)
 }
 
 function rateLimited(key: string): boolean {
   const now = Date.now()
+  if (now - globalRateBucket.windowStart >= RATE_WINDOW_MS) {
+    globalRateBucket.windowStart = now
+    globalRateBucket.used = 1
+  } else {
+    globalRateBucket.used++
+  }
+  const globalMax = envPositiveInt(
+    'NAVHUB_WEATHER_SEARCH_GLOBAL_MAX_PER_MIN',
+    process.env.NODE_ENV === 'test' ? 10_000 : 120,
+  )
   const bucket = rateBuckets.get(key)
   if (!bucket || now - bucket.windowStart >= RATE_WINDOW_MS) {
     if (rateBuckets.size >= 2_000) {
       for (const [k, v] of rateBuckets) {
         if (now - v.windowStart >= RATE_WINDOW_MS) rateBuckets.delete(k)
       }
-      if (rateBuckets.size >= 2_000) rateBuckets.clear()
+      if (rateBuckets.size >= 2_000) {
+        let toDrop = Math.ceil(rateBuckets.size * 0.2)
+        for (const k of rateBuckets.keys()) {
+          if (toDrop-- <= 0) break
+          rateBuckets.delete(k)
+        }
+      }
     }
     rateBuckets.set(key, { windowStart: now, used: 1 })
-    return false
+    return globalRateBucket.used > globalMax
   }
   bucket.used++
-  return bucket.used > RATE_MAX
+  return bucket.used > RATE_MAX || globalRateBucket.used > globalMax
 }
 
 function fail(reason: string, message: string, status: number) {
@@ -167,8 +188,15 @@ function builtinMatches(query: string): SearchCandidate[] {
   return out
 }
 
+function sanitizeGeoText(raw: unknown): string {
+  const text = typeof raw === 'string' ? raw.trim() : ''
+  if (!text) return ''
+  // GeoNames 部分译名带 "南靖臺灣省 or 台灣省" 别名拼接，取主名并清洗冗余后缀
+  return text.split(/\s+or\s+/i)[0]!.trim()
+}
+
 function toCandidate(raw: Record<string, unknown>): SearchCandidate | null {
-  const name = typeof raw.name === 'string' ? raw.name : ''
+  const name = sanitizeGeoText(raw.name)
   const latitude = numOrNull(raw.latitude)
   const longitude = numOrNull(raw.longitude)
   const timezone = typeof raw.timezone === 'string' ? raw.timezone : ''
@@ -176,7 +204,7 @@ function toCandidate(raw: Record<string, unknown>): SearchCandidate | null {
   const city: WeatherCity = {
     key: `geo:${latitude},${longitude}`,
     name,
-    region: typeof raw.admin1 === 'string' ? raw.admin1 : '',
+    region: sanitizeGeoText(raw.admin1),
     latitude,
     longitude,
     timezone,
@@ -212,6 +240,19 @@ export async function GET(request: Request) {
   const cacheKey = q.toLowerCase()
   const cached = searchCache.get(cacheKey)
   if (cached && Date.now() - cached.at < SEARCH_TTL_MS) {
+    // 命中 24h 搜索缓存时回填活跃城市注册表（capped 200 条），避免 geo-* ID 已被淘汰导致 /api/weather 报 unknown_city 死循环
+    for (const c of cached.results) {
+      if (!c.builtin) {
+        registerSearchedCity(c.id, {
+          key: `geo:${c.latitude},${c.longitude}`,
+          name: c.name,
+          region: c.region,
+          latitude: c.latitude,
+          longitude: c.longitude,
+          timezone: c.timezone,
+        })
+      }
+    }
     return NextResponse.json(
       { ok: true, results: cached.results, cached: true },
       { headers: { 'Cache-Control': 'no-store' } },

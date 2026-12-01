@@ -1,8 +1,7 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import type { NavigationData } from '@/types/navigation'
-import type { SiteConfig } from '@/types/site'
+import type { NavigationSubItem } from '@/types/navigation'
 
 /**
  * /videos/player 首屏预算超 28 KB：VideoPlayerPage（1692 行，静态拉入播放器
@@ -27,11 +26,22 @@ const VideoPlayerPage = dynamic(
 )
 
 export function VideoPlayerPageLazy({
-  navigationData,
-  siteData,
+  initialVideo,
+  faviconUrl,
+  initialCategoryId,
+  initialSubCategoryId,
 }: {
-  navigationData: NavigationData
-  siteData: SiteConfig
+  initialVideo: NavigationSubItem | null
+  faviconUrl?: string
+  initialCategoryId?: string
+  initialSubCategoryId?: string
 }) {
-  return <VideoPlayerPage navigationData={navigationData} siteData={siteData} />
+  return (
+    <VideoPlayerPage
+      initialVideo={initialVideo}
+      faviconUrl={faviconUrl}
+      initialCategoryId={initialCategoryId}
+      initialSubCategoryId={initialSubCategoryId}
+    />
+  )
 }

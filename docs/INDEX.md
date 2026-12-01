@@ -38,6 +38,17 @@
 | 改 B 站高清解析、动第三方凭据或匿名出站通道 | [`BILI-PARSE-CREDENTIAL-BUDGET-2026-11-01.md`](BILI-PARSE-CREDENTIAL-BUDGET-2026-11-01.md) | 现行 |
 | 代码在哪、模块怎么分 | [`CODEBASE_OVERVIEW.md`](CODEBASE_OVERVIEW.md)、[`CODEBASE_FILE_INDEX.md`](CODEBASE_FILE_INDEX.md)、[`wiki/`](wiki/) | 现行 |
 | UI 颜色/间距/组件用法 | [`DESIGN-SYSTEM.md`](DESIGN-SYSTEM.md) | 现行 |
+| 大需求立项规格（PRD + 契约 + 设计冻结） | [`specs/`](specs/)（`SPEC-<功能名>-<YYYY-MM-DD>.md`） | 现行 |
+
+## 立项规格（现行）
+
+> 每个大需求的立项规格唯一落盘地是 [`specs/`](specs/)，命名 `SPEC-<功能名>-<YYYY-MM-DD>.md`，六节必填。
+> 日常开发群开工前必须读取对应文件，**无规格不得开工**（约定见 [`specs/README.md`](specs/README.md)）。
+> 签字栏三签齐（架构师契约 / 总管范围排期 / 测试工程师 AC 可测性）才视为立项完成。
+
+| 规格 | 主题 | 签字状态 |
+|---|---|---|
+| [`specs/SPEC-首访信任-2026-11-27.md`](specs/SPEC-首访信任-2026-11-27.md) | 首访信任：F1 死开关 / F2 徽章关不掉 / F3 首页无降级态 / F4′ CTA 落错 Tab | 架构师 ✅ ｜ 总管 ✅ ｜ 测试工程师 **待签** |
 
 ## 架构与代码地图（现行）
 

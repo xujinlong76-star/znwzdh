@@ -21,8 +21,13 @@ describe("首页：子分类较多的分类默认只展开第一个子类", () =
   });
 
   it("selectedSubCatId 初值走 defaultSubCatIdFor，且显式 initialSelectedSubCatId 优先", () => {
-    expect(src).toContain("initialSelectedSubCatId ?? defaultSubCatIdFor(category)");
-    // 聚焦直达（显式传子类）与编辑态不受默认折叠影响
-    expect(src).toMatch(/useEffect\(\(\) => \{\s*setSelectedSubCatId\(initialSelectedSubCatId \?\? defaultSubCatIdFor\(category\)\)/);
+    // 并行重构把 helper 结果缓存为 defaultSubCatId，避免渲染与 effect 各算一次。
+    expect(src).toContain("const defaultSubCatId = defaultSubCatIdFor(category)");
+    expect(src).toContain("initialSelectedSubCatId ?? defaultSubCatId");
+    // 只在分类或显式直达目标变化时重置，普通父级重渲染不应把用户选择覆盖回默认子类。
+    expect(src).toMatch(
+      /if \(prevCatIdRef\.current !== category\.id \|\| prevInitialSubRef\.current !== initialSelectedSubCatId\) \{\s*prevCatIdRef\.current = category\.id\s*prevInitialSubRef\.current = initialSelectedSubCatId\s*setSelectedSubCatId\(initialSelectedSubCatId \?\? defaultSubCatId\)/,
+    );
+    expect(src).toContain("[category.id, initialSelectedSubCatId, defaultSubCatId]");
   });
 });

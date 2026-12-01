@@ -31,7 +31,8 @@ import {
 } from '@/registry/new-york/ui/dialog'
 import { Input } from '@/registry/new-york/ui/input'
 import { cn } from '@/lib/utils'
-import { useToast } from '@/components/ui/use-toast'
+import { toast } from '@/components/ui/use-toast'
+import { useHomeDIY } from '@/lib/modular/use-home-diy'
 import {
   useFeatureMask,
   L1_MODULE_CATALOG,
@@ -88,27 +89,27 @@ const LEVEL_BADGE_META: Record<
   { label: string; className: string }
 > = {
   L1_MODULE: {
-    label: 'L1 全局模块',
+    label: '页面模块',
     className: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-500/25',
   },
   L2_CATEGORY: {
-    label: 'L2 一级大类',
+    label: '一级分类',
     className: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/25',
   },
   L2_SUBCATEGORY: {
-    label: 'L2 二级子分类',
+    label: '二级子分类',
     className: 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/25',
   },
   L3_SITE: {
-    label: 'L3 单个站点',
+    label: '单个站点',
     className: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25',
   },
   L3_MICRO: {
-    label: 'L3 卡片微元素',
+    label: '卡片元素',
     className: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25',
   },
   L4_FEATURE: {
-    label: 'L4 交互特性',
+    label: '交互功能',
     className: 'bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/25',
   },
 }
@@ -149,7 +150,11 @@ export function HomeDIYOutlineDialog({
   expandAllCategories,
   setHiddenCategories,
 }: HomeDIYOutlineDialogProps) {
-  const { toast } = useToast()
+  const { workspaceLayoutV2, restoreFolderFromTrash } = useHomeDIY()
+  const trashedFolders = useMemo(
+    () => (workspaceLayoutV2?.trash || []).filter((t) => t.type === 'folder' && t.folderSnapshot),
+    [workspaceLayoutV2?.trash],
+  )
   const [activeTab, setActiveTab] = useState<OutlineDialogTab>(initialTab)
   const [searchQuery, setSearchQuery] = useState('')
 
@@ -256,10 +261,10 @@ export function HomeDIYOutlineDialog({
         <DialogHeader className="pb-2.5 border-b border-border/50 pr-8 sm:pr-6">
           <DialogTitle className="flex items-center gap-2 text-base font-bold">
             <Layers className="w-5 h-5 text-indigo-500" />
-            <span>全景功能矩阵与时间轴恢复中心</span>
+            <span>排版大纲与回收站</span>
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            不可变基础配置 + 用户差异掩码层 + 时间轴回收站：自由裁剪任意模块、分类、站点或微元素，随时零丢失一键还原。
+            调整分类顺序、开关首页模块与卡片显示元素；所有隐藏的分类、文件夹和站点都保存在回收站，随时可一键还原。
           </DialogDescription>
 
           {/* 3-Tab 导航切换栏 */}
@@ -268,30 +273,37 @@ export function HomeDIYOutlineDialog({
               type="button"
               onClick={() => setActiveTab('outline')}
               className={cn(
-                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border',
+                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer border',
                 activeTab === 'outline'
                   ? 'bg-primary text-primary-foreground border-primary shadow-2xs'
                   : 'bg-muted/40 text-muted-foreground hover:text-foreground border-border/50'
               )}
             >
               <Layers className="w-3.5 h-3.5" />
-              <span>分类大纲编排 ({allCategoryIds.length})</span>
+              <span>分类大纲排序 ({allCategoryIds.length})</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('matrix')}
               className={cn(
-                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border',
+                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer border',
                 activeTab === 'matrix'
                   ? 'bg-primary text-primary-foreground border-primary shadow-2xs'
                   : 'bg-muted/40 text-muted-foreground hover:text-foreground border-border/50'
               )}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>全景功能矩阵开关</span>
+              <span>模块与元素开关</span>
               {totalPrunedCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-amber-500/20 text-amber-700 dark:text-amber-300">
-                  已裁剪 {totalPrunedCount}
+                <span
+                  className={cn(
+                    'px-1.5 py-0.2 rounded-full text-[10px] font-mono',
+                    activeTab === 'matrix'
+                      ? 'bg-white/20 text-white'
+                      : 'bg-amber-500/20 text-amber-700 dark:text-amber-300',
+                  )}
+                >
+                  已隐藏 {totalPrunedCount}
                 </span>
               )}
             </button>
@@ -299,14 +311,14 @@ export function HomeDIYOutlineDialog({
               type="button"
               onClick={() => setActiveTab('trash')}
               className={cn(
-                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border',
+                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer border',
                 activeTab === 'trash'
                   ? 'bg-primary text-primary-foreground border-primary shadow-2xs'
                   : 'bg-muted/40 text-muted-foreground hover:text-foreground border-border/50'
               )}
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>🗑️ 已删减功能回收站 ({trashBin.length})</span>
+              <span>回收站 ({trashBin.length + trashedFolders.length})</span>
             </button>
           </div>
         </DialogHeader>
@@ -908,7 +920,7 @@ export function HomeDIYOutlineDialog({
                   className="h-7 px-2.5 text-xs gap-1"
                 >
                   <Undo2 className="w-3.5 h-3.5" />
-                  <span>↩ 撤销上一步</span>
+                  <span>撤销上一步</span>
                 </Button>
                 <Button
                   type="button"
@@ -919,27 +931,72 @@ export function HomeDIYOutlineDialog({
                   className="h-7 px-2.5 text-xs gap-1 border-primary/40 text-primary hover:bg-primary/10"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>🔄 全部恢复默认</span>
+                  <span>全部恢复默认</span>
                 </Button>
               </div>
             </div>
 
-            {trashBin.length === 0 ? (
+            {trashBin.length === 0 && trashedFolders.length === 0 ? (
               <div className="py-12 text-center space-y-2 border border-dashed border-border/60 rounded-xl bg-muted/15">
                 <Check className="w-7 h-7 text-emerald-500 mx-auto" />
-                <p className="text-xs font-semibold text-foreground">时间轴回收站为空，全站所有模块与站点均完整呈现</p>
+                <p className="text-xs font-semibold text-foreground">回收站为空，全站所有模块与站点均完整呈现</p>
                 <p className="text-[11px] text-muted-foreground">
-                  您可以在「全景功能矩阵开关」或页面编排态中自由隐藏任意不常用的模块、分类或单站点。
+                  您可以在「模块与元素开关」或 DIY 排版模式下隐藏任意不常用的模块、分类或单站点。
                 </p>
               </div>
             ) : (
               <div className="space-y-1.5">
+                {trashedFolders.map((folderItem) => (
+                  <div
+                    key={folderItem.id}
+                    data-testid="trash-folder-item"
+                    className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-primary/30 bg-primary/5 hover:border-primary/60 transition-colors text-xs"
+                  >
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-medium border shrink-0 bg-primary/10 text-primary border-primary/25">
+                          微型文件夹
+                        </span>
+                        <span className="font-semibold text-foreground truncate">{folderItem.title}</span>
+                        <span className="text-[10px] font-mono text-muted-foreground">
+                          · 含 {folderItem.folderSnapshot?.folder.siteIds.length ?? 0} 个站点 · 隐藏于{' '}
+                          {formatRelativeDeletedTime(folderItem.deletedAt)}
+                        </span>
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      data-testid="trash-restore-btn"
+                      onClick={() => {
+                        if (restoreFolderFromTrash(folderItem.id)) {
+                          toast({
+                            title: `✨ 已原位还原文件夹「${folderItem.title}」`,
+                            description: '内部站点顺序已完整恢复',
+                          })
+                        }
+                      }}
+                      className="h-7 px-2.5 text-xs rounded-lg gap-1 border-primary/40 text-primary hover:bg-primary/10 shrink-0"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>还原文件夹</span>
+                    </Button>
+                  </div>
+                ))}
                 {trashBin.map((item) => {
                   const badge = LEVEL_BADGE_META[item.level] || LEVEL_BADGE_META.L1_MODULE
+                  // 把旧版 `所属分类 (reg-xxx)` 中的原始 slug 翻译为人类可读分类名
+                  const prettyParent = item.parentTitle
+                    ? item.parentTitle.replace(/所属分类\s*\(([^)]+)\)/, (_, slug: string) => {
+                        const readable = categoryTitleMap[slug.trim()]
+                        return readable ? `所属分类：${readable}` : `所属分类：${slug.trim()}`
+                      })
+                    : undefined
                   return (
                     <div
                       key={item.id}
-                      className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-border/70 bg-card/85 hover:border-primary/40 transition-all text-xs"
+                      className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-border/70 bg-card/85 hover:border-primary/40 transition-colors text-xs"
                     >
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -953,15 +1010,13 @@ export function HomeDIYOutlineDialog({
                           </span>
                           <span className="font-semibold text-foreground truncate">{item.title}</span>
                           <span className="text-[10px] font-mono text-muted-foreground">
-                            · 删除于 {formatRelativeDeletedTime(item.deletedAt)}
-                            {/* feature-mask trashBin 本身无过期（D8）：显示"无到期"，
-                                不要默默给 DIY 回收站加过期——收藏回收站的 30 天不适用这里 */}
-                            {' · 还剩：无到期'}
+                            · 隐藏于 {formatRelativeDeletedTime(item.deletedAt)}
+                            {' · 永久保留'}
                           </span>
                         </div>
-                        {item.parentTitle && (
+                        {prettyParent && (
                           <div className="text-[11px] text-muted-foreground truncate">
-                            原属位置：{item.parentTitle}
+                            原属位置：{prettyParent}
                           </div>
                         )}
                       </div>
@@ -969,6 +1024,7 @@ export function HomeDIYOutlineDialog({
                         type="button"
                         variant="outline"
                         size="sm"
+                        data-testid="trash-restore-btn"
                         onClick={() => handleRestoreTrashItem(item.id)}
                         className="h-7 px-2.5 text-xs rounded-lg gap-1 border-primary/40 text-primary hover:bg-primary/10 shrink-0"
                       >
@@ -985,30 +1041,35 @@ export function HomeDIYOutlineDialog({
 
         <DialogFooter className="border-t border-border/40 pt-3 flex items-center justify-between sm:justify-between">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => collapseAllCategories(allCategoryIds)}
-              className="text-xs text-muted-foreground hover:text-foreground h-7 px-2"
-            >
-              全部收起
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={expandAllCategories}
-              className="text-xs text-muted-foreground hover:text-foreground h-7 px-2"
-            >
-              全部展开
-            </Button>
+            {activeTab === 'outline' && (
+              <>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => collapseAllCategories(allCategoryIds)}
+                  className="text-xs text-muted-foreground hover:text-foreground h-7 px-2"
+                >
+                  全部收起
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={expandAllCategories}
+                  className="text-xs text-muted-foreground hover:text-foreground h-7 px-2"
+                >
+                  全部展开
+                </Button>
+              </>
+            )}
             {(hiddenCategoryIds.length > 0 || totalPrunedCount > 0) && (
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={handleRestoreAllEverywhere}
-                className="text-xs text-primary h-7 px-2"
+                className="text-xs text-primary h-7 px-2 gap-1"
               >
-                🔄 恢复全部隐藏与删减 ({Math.max(hiddenCategoryIds.length, totalPrunedCount)})
+                <RotateCcw className="w-3 h-3" />
+                <span>恢复全部隐藏 ({Math.max(hiddenCategoryIds.length, totalPrunedCount)})</span>
               </Button>
             )}
           </div>

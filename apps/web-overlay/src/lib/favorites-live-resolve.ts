@@ -1,0 +1,197 @@
+import { fingerprintUrl } from './import-workbench'
+
+/**
+ * 收藏快照 live 回填（渲染时，不写盘）。
+ *
+ * 背景：LocalFavorite 存的是收藏时刻的标题/href/图标快照，条目改链/改名/
+ * 换图标后旧收藏仍指向旧值（remove.bg 2026-12-01 下线改由 Pixlr 承接是首例）。
+ * 本模块只做纯函数换算：给定 live 条目索引，把收藏的展示字段换成 live 值，
+ * 查不到就原样返回快照；备注/标签/文件夹/时间戳/快捷链接/待读分流一律不动。
+ *
+ * 边界（W4 竞品与场景结论）：
+ * - `custom_site_*` 自定义链接绝不回填：那是用户亲手输入的 URL，覆盖等于
+ *   替用户改数据且不可逆；最多由调用方另做建议式提醒。
+ * - 最近使用（历史）不回填：历史是事实记录，不改写。
+ * - 条目已删（live 查不到）：原样返回快照，不静默删除、不跳首页。
+ */
+
+/** live 条目在回填里用到的最小字段。 */
+export interface LiveSiteEntry {
+  id: string
+  title: string
+  href: string
+  icon?: string
+  description?: string
+}
+
+/** 回填能覆盖的展示字段：LocalFavorite 满足该结构。 */
+export interface FavoriteDisplayFields {
+  siteId: string
+  title: string
+  href: string
+  icon?: string
+  description?: string
+}
+
+/**
+ * 已下线站点的旧 href 指纹 → 新条目 id。
+ * 键是 `fingerprintUrl` 的输出（协议无关、去 www/尾斜杠/追踪参数）。
+ * 覆盖两类 siteId 命名空间都 join 不上的收藏：浏览器导入的 `bm-*` 收藏
+ * （siteId 由旧 href 算出，与导航 id 无关），以及无 siteId 的极老条目。
+ * 新的下线迁移发生时往这里加一行；别名表只增不改旧映射。
+ */
+export const MOVED_SITE_ALIASES: Readonly<Record<string, string>> = {
+  // remove.bg 2026-12-01 停止服务，抠图改由 Pixlr Remove BG 承接。
+  'remove.bg': 'nav-6f5f8bed5bfb',
+}
+
+/**
+ * 已下线站点的旧导航 id → 新条目 id（MOVED_SITE_ALIASES 的 id 版）。
+ * 用途：收藏去重/心形态判定只认 siteId 时，旧 id 与新 id 必须算同一站，
+ * 否则已有旧 remove.bg 收藏的用户再 pin Pixlr 会收出两行完全相同的 Pixlr。
+ * 新的下线迁移发生时往这里加一行；只增不改旧映射。
+ */
+export const MOVED_SITE_ID_ALIASES: Readonly<Record<string, string>> = {
+  // remove.bg 2026-12-01 停止服务，旧导航 id 改由 Pixlr Remove BG 承接。
+  'nav-03b44480b539': 'nav-6f5f8bed5bfb',
+}
+
+/**
+ * siteId 归一：已下线站点的旧 id 映射到新条目 id，未命中原样返回。
+ * 与 resolveMovedSiteId（href 指纹版）互补：一个管 id、一个管 href。
+ */
+export function resolveMovedSiteIdById(siteId: string): string {
+  return MOVED_SITE_ID_ALIASES[siteId] ?? siteId
+}
+
+/**
+ * 解析层复用：旧 href → 已下线站点的新条目 id，未命中返回 undefined。
+ * 内部做 `fingerprintUrl(href)` 再去尾斜杠后查 `MOVED_SITE_ALIASES`
+ *（根路径指纹带一个 `/`，如 `remove.bg/`，表键统一写无斜杠形态）。
+ * 只返回目标 id，不改写 href；`resolveFavorite` 的渲染回填语义不动。
+ */
+export function resolveMovedSiteId(
+  href: string,
+  aliases: Readonly<Record<string, string>> = MOVED_SITE_ALIASES,
+): string | undefined {
+  const fingerprint = fingerprintUrl(href ?? '').replace(/\/+$/, '')
+  if (!fingerprint) return undefined
+  return aliases[fingerprint]
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function asSiteEntry(value: unknown): LiveSiteEntry | null {
+  if (!isRecord(value)) return null
+  if (value.enabled === false) return null
+  const id = value.id
+  const title = value.title
+  const href = value.href
+  if (typeof id !== 'string' || id === '') return null
+  if (typeof title !== 'string' || title === '') return null
+  if (typeof href !== 'string' || href === '') return null
+  const entry: LiveSiteEntry = { id, title, href }
+  if (typeof value.icon === 'string' && value.icon !== '') entry.icon = value.icon
+  if (typeof value.description === 'string' && value.description !== '') entry.description = value.description
+  return entry
+}
+
+/**
+ * 把 `/api/home/navigation` 的返回体展平成站点列表。
+ * 容忍三种形状：平铺站点数组 / `{ items }` / `{ navigationItems: [一级类目] }`
+ * （一级类目下是 `subCategories[].items`，也兼容类目直挂 `items`）。
+ * 跳过 `enabled === false` 与缺 id/title/href 的条目；同 id 只保留第一条。
+ */
+export function flattenNavigationItems(data: unknown): LiveSiteEntry[] {
+  const out: LiveSiteEntry[] = []
+  const seen = new Set<string>()
+  const push = (entry: LiveSiteEntry | null) => {
+    if (!entry || seen.has(entry.id)) return
+    seen.add(entry.id)
+    out.push(entry)
+  }
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      for (const item of value) walk(item)
+      return
+    }
+    if (!isRecord(value)) return
+    const site = asSiteEntry(value)
+    if (site) {
+      push(site)
+      return
+    }
+    // 类目节点：先子分类、再直挂站点，两路都走。
+    if (Array.isArray(value.subCategories)) walk(value.subCategories)
+    if (Array.isArray(value.items)) walk(value.items)
+    if (Array.isArray(value.navigationItems)) walk(value.navigationItems)
+  }
+  walk(data)
+  return out
+}
+
+export function buildLiveIndex(entries: readonly LiveSiteEntry[]): Map<string, LiveSiteEntry> {
+  return new Map(entries.map((entry) => [entry.id, entry]))
+}
+
+/**
+ * 解析一条收藏：live 命中则覆盖展示字段，否则原样返回同一对象。
+ *
+ * 匹配顺序：① siteId 直查 live 索引；② 旧 href 指纹查别名表 → 新 siteId 再查索引。
+ * 自定义链接（`custom_site_*`）直接跳过，不参与任何匹配。
+ */
+export function resolveFavorite<T extends FavoriteDisplayFields>(
+  favorite: T,
+  index: Map<string, LiveSiteEntry> | null,
+  aliases: Readonly<Record<string, string>> = MOVED_SITE_ALIASES,
+): T {
+  if (!index || !favorite || typeof favorite.siteId !== 'string') return favorite
+  if (favorite.siteId.startsWith('custom_site_')) return favorite
+  let live = index.get(favorite.siteId)
+  if (!live) {
+    // 根路径指纹带一个 '/'（fingerprintUrl 对 '/' 不剥离，如 'remove.bg/'）：
+    // 查表前先抹掉尾斜杠，别名表键统一写无斜杠形态。
+    const fingerprint = fingerprintUrl(favorite.href ?? '').replace(/\/+$/, '')
+    const targetId = fingerprint ? aliases[fingerprint] : undefined
+    if (targetId) live = index.get(targetId)
+  }
+  if (!live) return favorite
+  const nextIcon = live.icon ?? favorite.icon
+  const nextDescription = live.description ?? favorite.description
+  if (
+    live.title === favorite.title &&
+    live.href === favorite.href &&
+    nextIcon === favorite.icon &&
+    nextDescription === favorite.description
+  ) {
+    return favorite
+  }
+  return {
+    ...favorite,
+    title: live.title,
+    href: live.href,
+    icon: nextIcon,
+    description: nextDescription,
+  }
+}
+
+/**
+ * 批量解析：索引为空时返回原数组；没有任何一条变化时也返回原数组引用，
+ * 避免下游 useMemo 因引用变化无谓重算。
+ */
+export function resolveFavorites<T extends FavoriteDisplayFields>(
+  favorites: readonly T[],
+  index: Map<string, LiveSiteEntry> | null,
+  aliases: Readonly<Record<string, string>> = MOVED_SITE_ALIASES,
+): readonly T[] {
+  if (!index || favorites.length === 0) return favorites
+  let changed = false
+  const out = favorites.map((favorite) => {
+    const resolved = resolveFavorite(favorite, index, aliases)
+    if (resolved !== favorite) changed = true
+    return resolved
+  })
+  return changed ? out : favorites
+}

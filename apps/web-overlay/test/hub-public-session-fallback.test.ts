@@ -1,12 +1,17 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "next-auth";
 import { NextRequest } from "next/server";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 
+/**
+ * 同 hub-session-fail-closed.test.ts：ssrf-guard 重写为 node:http + pinnedLookup 之后，
+ * `vi.stubGlobal('fetch')` 打不到连接层，改用真实本地中枢桩服务断言上游实际收到的请求。
+ */
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
   verifyAdminSession: vi.fn(),
   hubSessionRevoked: vi.fn(),
-  fetch: vi.fn(),
   getToken: vi.fn(),
 }));
 
@@ -31,6 +36,14 @@ let session: Session | null = null;
 const savedEnv = new Map<string, string | undefined>();
 const envKeys = ["NODE_ENV", "AUTH_SECRET", "NAVHUB_STORAGE_BASE_URL", "NAVHUB_IDENTITY_SECRET"] as const;
 
+interface CapturedRequest {
+  method: string;
+  url: string;
+  headers: Record<string, string | string[] | undefined>;
+}
+let hubRequests: CapturedRequest[] = [];
+let hubServer: Server | undefined;
+
 function setEnv(key: string, value: string | undefined) {
   if (value === undefined) delete (process.env as Record<string, string | undefined>)[key];
   else (process.env as Record<string, string | undefined>)[key] = value;
@@ -54,42 +67,47 @@ function context(path: string[]) {
 }
 
 beforeAll(async () => {
+  // 先起桩服务拿端口，再固化 NAVHUB_STORAGE_BASE_URL（路由 import 时就读走）
+  hubServer = createServer((req: IncomingMessage, res: ServerResponse) => {
+    hubRequests.push({ method: req.method ?? "", url: req.url ?? "", headers: req.headers });
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ ok: true }));
+  });
+  await new Promise<void>((resolve) => hubServer!.listen(0, "127.0.0.1", resolve));
+  const port = (hubServer.address() as AddressInfo).port;
+
   for (const key of envKeys) {
     savedEnv.set(key, process.env[key]);
     setEnv(key, undefined);
   }
   setEnv("NODE_ENV", "test");
   setEnv("AUTH_SECRET", "s".repeat(40));
-  // HUB_BASE 用 127.0.0.1 字面 IP 而不用 hub.test 这类假域名：guardedFetch 会对
-  // hub 主机做真实 DNS 解析；hub.test 在本机解析器上返回 198.18.18.88（通配），
-  // 在 CI（GitHub DNS）上 NXDOMAIN → SsrfBlockedError → 路由回 403，测试在
-  // 本地过、CI 挂。127.0.0.1 是字面 IP，resolveAndCheckAddresses 直接返回、
-  // 不走 DNS，所有环境行为一致。fetch 本就被 mock，不会真连 8787。
-  setEnv("NAVHUB_STORAGE_BASE_URL", "http://127.0.0.1:8787");
+  setEnv("NAVHUB_STORAGE_BASE_URL", `http://127.0.0.1:${port}`);
   setEnv("NAVHUB_IDENTITY_SECRET", "i".repeat(40));
   route = await import("../src/app/api/hub/[...path]/route");
 });
 
 beforeEach(() => {
   session = null;
+  hubRequests = [];
   mocks.auth.mockReset().mockImplementation(async () => session);
   mocks.verifyAdminSession.mockReset().mockResolvedValue({ ok: true });
   mocks.hubSessionRevoked.mockReset().mockResolvedValue(false);
   mocks.getToken.mockReset().mockResolvedValue({ sub: "oauth-user", sid: "oauth-sid", issuedAt: 123, passwordVersion: 1 });
-  mocks.fetch.mockReset().mockResolvedValue(new Response(JSON.stringify({ ok: true }), {
-    status: 200,
-    headers: { "content-type": "application/json" },
-  }));
-  vi.stubGlobal("fetch", mocks.fetch);
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-afterAll(() => {
+afterAll(async () => {
   for (const [key, value] of savedEnv) setEnv(key, value);
   vi.resetModules();
+  if (hubServer) {
+    hubServer.closeAllConnections?.();
+    await new Promise<void>((resolve) => hubServer!.close(() => resolve()));
+    hubServer = undefined;
+  }
 });
 
 describe("/api/hub public 路由会话降级", () => {
@@ -101,8 +119,10 @@ describe("/api/hub public 路由会话降级", () => {
     const response = await route.GET(request("collections"), context(["collections"]));
 
     expect(response.status).toBe(200);
-    const headers = mocks.fetch.mock.calls[0]?.[1]?.headers as Record<string, string>;
-    expect(headers["x-navhub-user-id"]).toBeUndefined();
+    // 真实建连到了桩服务：只有一条请求，且没有注入任何登录身份头
+    expect(hubRequests).toHaveLength(1);
+    expect(hubRequests[0].url).toBe("/api/collections");
+    expect(hubRequests[0].headers["x-navhub-user-id"]).toBeUndefined();
   });
 
   it("会话被吊销时搜索历史降级为匿名身份", async () => {
@@ -115,9 +135,10 @@ describe("/api/hub public 路由会话降级", () => {
     );
 
     expect(response.status).toBe(200);
-    const headers = mocks.fetch.mock.calls[0]?.[1]?.headers as Record<string, string>;
-    expect(headers["x-navhub-anon-id"]).toBe("anon-public12");
-    expect(headers["x-navhub-user-id"]).toBeUndefined();
+    expect(hubRequests).toHaveLength(1);
+    expect(hubRequests[0].url).toBe("/api/search-history?limit=8");
+    expect(hubRequests[0].headers["x-navhub-anon-id"]).toBe("anon-public12");
+    expect(hubRequests[0].headers["x-navhub-user-id"]).toBeUndefined();
   });
 
   it("管理面会话被吊销时仍然 401，不降级放行", async () => {
@@ -127,6 +148,7 @@ describe("/api/hub public 路由会话降级", () => {
     const response = await route.GET(request("admin/audit"), context(["admin", "audit"]));
 
     expect(response.status).toBe(401);
-    expect(mocks.fetch).not.toHaveBeenCalled();
+    // 桩服务零请求：拒绝发生在转发之前，不是「转发了但上游拒」
+    expect(hubRequests).toHaveLength(0);
   });
 });

@@ -1441,7 +1441,7 @@ export async function getDetailedSiteRelations(
             targetUrl: sourceSite.url,
             relationType: r.relationType,
             isFreeOrOpenSource: false,
-            note: r.note ? `[反向引用] ${r.note}` : undefined,
+            note: "互为同类平替",
             confidence: r.confidence,
             createdAt: r.createdAt,
             updatedAt: r.updatedAt,
@@ -1559,14 +1559,21 @@ export async function findRelationsByQuery(
   if (!norm || (norm.length < 2 && !/[\u4e00-\u9fff]/.test(norm))) return [];
   const pattern = containsLike(norm);
 
+  // 形状：从 site_relations 出发扫（真库只有 33 行），再用 EXISTS 逐行判来源站点未删除。
+  // 此前写成 `site_relations JOIN sites` + WHERE s.deleted_at IS NULL：优化器会拿
+  // sites_patrol_idx(deleted_at) 当驱动表，把 4807 个存活站点逐个回查 site_relations，
+  // 只为在一张 33 行的表里找 LIKE 命中——实测 18–22ms/次，全浪费在 4807 次索引探测上。
+  // 改成「小表驱动 + EXISTS(PK 探测)」后 0.2–0.6ms/次（同一批查询词，全量命中集逐行比对一致）。
+  // 末尾补 sr.id 兜底排序：confidence 大量并列（真库 33 行里 31 行命中 %o% 且 confidence 全等），
+  // 原来的并列顺序由执行计划决定，换计划会换掉「取哪 3 条」；固定 tiebreak 让结果稳定、可缓存。
   const rows = await repo.raw(
     `SELECT sr.*
        FROM site_relations sr
-       JOIN sites s ON s.id = sr.source_site_id
       WHERE (lower(sr.target_title) LIKE ? ESCAPE '!' OR lower(sr.target_url) LIKE ? ESCAPE '!')
-        AND s.deleted_at IS NULL
+        AND EXISTS (SELECT 1 FROM sites s WHERE s.id = sr.source_site_id AND s.deleted_at IS NULL)
       ORDER BY (CASE WHEN sr.relation_type = 'alternative' THEN 1 ELSE 2 END) ASC,
-               sr.confidence DESC
+               sr.confidence DESC,
+               sr.id ASC
       LIMIT ?`,
     [pattern, pattern, limit]
   );

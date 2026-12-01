@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { isBlockedIp as coreBlockedIp } from '../../../packages/ai/src/ssrf'
-import { isBlockedIp as webBlockedIp } from '../src/lib/ssrf-guard'
+import {
+  isAlwaysBlockedIp as coreAlwaysBlockedIp,
+  isBlockedIp as coreBlockedIp,
+  isHostAllowed as coreHostAllowed,
+} from '../../../packages/ai/src/ssrf'
+import {
+  isAlwaysBlockedIp as webAlwaysBlockedIp,
+  isBlockedIp as webBlockedIp,
+  isHostAllowed as webHostAllowed,
+} from '../src/lib/ssrf-guard'
 
 /**
  * SSRF 防护有两份运行时副本（packages/ai 与 apps/web）。
- * 两份实现可以结构不同，但「哪些地址必须拦（含非法非 IP 字符串 fail-closed）」不能漂移。
+ * 两份实现可以结构不同，但「哪些地址必须拦（含非法非 IP 字符串 fail-closed）」与白名单判定不能漂移。
  */
 const IPS = [
   '0.0.0.0',
@@ -45,5 +53,41 @@ const IPS = [
 describe('SSRF 双副本行为一致', () => {
   it.each(IPS)('%s 的拦截结论一致', (ip) => {
     expect(webBlockedIp(ip)).toBe(coreBlockedIp(ip))
+  })
+})
+
+describe('isAlwaysBlockedIp 行为一致', () => {
+  const ALWAYS_BLOCKED_CASES = [
+    '169.254.169.254',
+    '100.100.100.200',
+    '127.0.0.1',
+    '::1',
+    '::ffff:169.254.169.254',
+    '8.8.8.8',
+    'not-an-ip',
+  ]
+
+  it.each(ALWAYS_BLOCKED_CASES)('%s 的无条件阻断结论一致', (ip) => {
+    expect(webAlwaysBlockedIp(ip)).toBe(coreAlwaysBlockedIp(ip))
+  })
+})
+
+describe('isHostAllowed 行为一致（含 IPv6 方括号与通配符）', () => {
+  const HOST_CASES: Array<[string, readonly string[] | undefined]> = [
+    ['[::1]', ['::1']],
+    ['[2001:db8::1]', ['2001:db8::1']],
+    ['[::1]', ['[::1]']],
+    ['API.Open-Meteo.com.', ['api.open-meteo.com']],
+    ['sub.example.com', ['.example.com']],
+    ['sub.example.com', ['*.example.com']],
+    ['example.com', ['.example.com']],
+    ['example.com', ['*.example.com']],
+    ['evil-example.com', ['.example.com']],
+    ['example.com', undefined],
+    ['example.com', []],
+  ]
+
+  it.each(HOST_CASES)('host=%s allowedHosts=%j 判定一致', (host, allowedHosts) => {
+    expect(webHostAllowed(host, allowedHosts)).toBe(coreHostAllowed(host, allowedHosts))
   })
 })

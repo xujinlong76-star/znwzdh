@@ -83,6 +83,12 @@ describe('分类头密度下拉按需加载（Bundle 第二刀）', () => {
     expect(controls).toContain('aria-label="针对此类目调整窗口尺寸与卡片形态"')
     expect(controls).toContain('useModuleWindowSize(')
     expect(controls).toContain('currentDensity')
+    expect(controls).toContain('isCustomSized')
+    expect(controls).toContain('rounded-full transition-colors')
+  })
+
+  it('触发按钮自身保持 44×44 触控目标', () => {
+    const controls = read('src/components/category-in-situ-controls.tsx')
     expect(controls).toContain('h-11 w-11 rounded-full transition-colors')
   })
 })

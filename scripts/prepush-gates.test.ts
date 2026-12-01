@@ -14,8 +14,18 @@ import { hasImpl, pairMirrorDrift, planGates } from "./prepush-gates.mjs";
  * core 镜像这枚尤其不能按工作区判——2026-10-28 它就是「工作区绿、HEAD 红」的形态。
  * 测试镜像配对同因：`10e38d3a`（mobile-nav）与 `d7cf72d6`（sync-health-card）两次「只提交 overlay 侧守卫」
  * 都过了工作区口径的闸，HEAD 上留下两份自相矛盾的守卫副本，而 CI 先跑 vendor-web 把它盖掉了。
+ *
+ * 与上面相反的第三类：**脏敏闸门**——`rest-contracts` / `scope-explicit`。
+ * 它们检查的是**工作区**，而推送出去的是**提交内容**；两者不一致时跑出来的红与本次
+ * 推送无关，只会冤枉人（同一设计哲学见 `scripts/prepush-gates.mjs:38-44`）。
+ * 所以它们必须按 dirty 跳过、并说清理由，**绝不能**加进下面这份 `REF_GATES`。
+ *
+ * `public-asset-size-unpushed` 曾经属于这一类（W48 的 `run: !assetDirty`），2026-11-28
+ * 按 P0-5 契约裁决 A 改为 `--unpushed`：它读的是未推送 blob，不是工作区，dirty 与它
+ * 无关，因此归入下面这份「无条件跑」名单。这两族的划分依据是**读工作区还是读提交**，
+ * 不是「重不重要」——判错了会得到「别人的脏文件挡住我的推送」或「静默跳过」两种事故。
  */
-const REF_GATES = ["client-node-imports", "core-mirrors", "test-mirror-pairs", "deps-integrity-prepush", "mock-hygiene-prepush", "a11y-token-changed"];
+const REF_GATES = ["client-node-imports", "core-mirrors", "test-mirror-pairs", "deps-integrity-prepush", "mock-hygiene-prepush", "a11y-token-changed", "public-asset-size-unpushed", "pg-suite"];
 
 describe("planGates：干净就查，脏就跳过并说明", () => {
   it("工作区干净时所有闸门都跑", () => {
@@ -30,6 +40,8 @@ describe("planGates：干净就查，脏就跳过并说明", () => {
   });
 
   it("相关路径有未提交改动时跳过，并给出原因与兜底", () => {
+    // 只剩两枚脏敏闸门（rest-contracts / scope-explicit）：public-asset-size 自
+    // 2026-11-28 改 --unpushed 后读未推送 blob，已归入 REF_GATES，不再按 dirty 跳过。
     const plan = planGates({ contractDirty: true, scopeDirty: true });
     for (const gate of plan) {
       if (REF_GATES.includes(gate.id)) continue;
@@ -47,7 +59,7 @@ describe("planGates：干净就查，脏就跳过并说明", () => {
     expect(plan.find((gate) => gate.id === "scope-explicit")!.run).toBe(true);
   });
 
-  it("读 HEAD 的闸门无条件跑：前两道再脏也不能把它们带成静默跳过", () => {
+  it("读 HEAD/未推送 blob 的闸门无条件跑：前两道再脏也不能把它们带成静默跳过", () => {
     const plan = planGates({ contractDirty: true, scopeDirty: true });
     for (const id of REF_GATES) {
       const gate = plan.find((g) => g.id === id)!;
@@ -70,6 +82,47 @@ describe("planGates：干净就查，脏就跳过并说明", () => {
     for (const gate of planGates()) {
       expect(gate.title.length).toBeGreaterThan(3);
     }
+  });
+
+  it("public-asset-size-unpushed 的 runner 与 fixHint 都齐（漏一个钩子就 TypeError 或打印 undefined）", () => {
+    expect(hasImpl("public-asset-size-unpushed")).toBe(true);
+  });
+
+  it("体积门禁无条件跑：契约与 scope 全脏也不带它跳过（读的是未推送 blob，不是工作区）", () => {
+    // P0-5 契约裁决 A（2026-11-28）：`run: true` 是刻意的，与 core-mirrors 同族。
+    // W48 曾用 `run: !assetDirty` 的脏跳过语义，被契约明确否决——
+    // 别人改过 public/ 我就永远得不到这道检查。这里反向钉死「无条件跑」。
+    const g = planGates({ contractDirty: true, scopeDirty: true }).find(
+      (x) => x.id === "public-asset-size-unpushed",
+    );
+    expect(g).toBeDefined();
+    expect(g!.run).toBe(true);
+    expect(g!.skipReason).toBe("");
+    expect(REF_GATES).toContain("public-asset-size-unpushed");
+  });
+
+  it("体积门禁默认参数下也跑（调用方漏传不会静默跳过）", () => {
+    const g = planGates({}).find((x) => x.id === "public-asset-size-unpushed");
+    expect(g).toBeDefined();
+    expect(g!.run).toBe(true);
+    expect(g!.skipReason).toBe("");
+  });
+
+  it("体积门禁的 id 已按契约改名：旧的 public-asset-size 不再出现在计划里", () => {
+    // 防「gates.json 登记了新 id、planGates 里还是旧 id」的单向不匹配。
+    const ids = planGates().map((x) => x.id);
+    expect(ids).not.toContain("public-asset-size");
+    expect(ids).toContain("public-asset-size-unpushed");
+  });
+
+  it("pg-suite 无条件跑：它是读源码/真库的判据，不受工作区脏状态影响", () => {
+    // W101：PG 跨方言是唯一不随 build 修复消失的稳定红，绝不能像旧脏敏闸门那样跳过。
+    const g = planGates({ contractDirty: true, scopeDirty: true }).find((x) => x.id === "pg-suite");
+    expect(g).toBeDefined();
+    expect(g!.run).toBe(true);
+    expect(g!.skipReason).toBe("");
+    expect(REF_GATES).toContain("pg-suite");
+    expect(hasImpl("pg-suite")).toBe(true);
   });
 });
 

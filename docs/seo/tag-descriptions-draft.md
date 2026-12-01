@@ -5,6 +5,243 @@
 
 | 标签 | 站点数 | 描述 |
 | --- | --- | --- |
+| AI 视频 | 24 | 文本或图片生成视频的模型与创作平台合集，覆盖可灵、Vidu、Sora、Runway、海螺等文生视频模型，以及 HeyGen、Synthesia 的数字人播报、OpusClip 的切片重排与 CapCut 的成片剪辑，适合做短视频、广告片与教学演示时按生成/口播/后期分工选型。 |
+| RAG 架构 | 17 | 检索增强生成的框架与编排层合集，覆盖 LlamaIndex、Haystack、RAGFlow、Dify 的流水线搭建，Unstructured 的文档解析，以及 Chroma、Qdrant、Milvus、LanceDB、Weaviate 各自的 MCP 接入。适合要把私有文档接进大模型的工程场景，从文档切分到召回链路都有对应工具。 |
+| 向量检索 | 15 | 向量数据库与检索层的接口入口，以 Chroma、Qdrant、Milvus、LanceDB、Weaviate 为主，配套各自的 MCP Server 与官方文档，另有 Unstructured 处理非结构化数据。相比「RAG 架构」偏框架编排，这一批聚焦索引结构、相似度查询与向量存储本身。 |
+| AI 智能体 | 13 | 多智能体框架与 MCP 生态目录合集，覆盖 AutoGen、MetaGPT、ChatDev、TaskingAI 的角色协同与流程编排，以及 MCP 官方主页、Reference Servers、Smithery、Glama、PulseMCP、mcp.so 等工具发现入口。适合要搭建多角色协作流程或寻找现成 MCP 工具时先来这里。 |
+| 大模型对话助手 | 13 | 主流大模型的官方对话入口，覆盖 Gemini、Grok、Mistral Le Chat、HuggingChat、Perplexity，以及国内的文心一言、智谱清言、腾讯元宝、讯飞星火、豆包、通义千问、Kimi。适合按中文能力、长文本、实时信息等侧重横向比较后选一个主力使用。 |
+| AI 编程 | 12 | AI 编程工具与 IDE 合集，覆盖 Cursor、Windsurf、Trae、Zed 这类原生 AI 编辑器，GitHub Copilot、Supermaven 的补全插件，Cline、Roo Code、Goose 的自主 Agent 形态，以及 Claude Desktop 与 Bolt.new 的浏览器全栈开发。适合按补全、Agent 自动执行、浏览器端三种工作方式挑一个。 |
+| 论文资讯与学习 | 12 | AI 研究动态与论文跟进入口，覆盖 OpenAI、Anthropic、Google DeepMind、Meta AI 的官方博客与研究发布，Hugging Face Papers 的每日热门论文榜，The Batch、Import AI 的周报解读，以及机器之心、量子位的中文产业报道。适合跟进模型发布与研究进展时按官方、媒体、周报三条线订阅。 |
+| 聊天助手 | 11 | 自托管与开源 AI 对话客户端合集，覆盖 Open-WebUI、LobeChat、LibreChat、NextChat、Chatbox、Cherry Studio、Jan 的本地部署方案，AnythingLLM 的私有知识库组合，以及 ChatGPT GPTs 生态与 Phind、You.com 的现成服务。适合想自己掌控数据、把对话前端接到自有模型上的场景。 |
+| 对话 AI | 11 | 开发者向的 AI 对话与问答工作台，覆盖 Phind 的编程技术问答、You.com 的自选模型搜索、Claude.ai 的推理对话、ChatGPT GPTs 的自定义工具平台，以及 Open-WebUI、LobeChat、LibreChat 等开源前端。与「聊天助手」成员高度重合，此处侧重对话产品的差异化能力对比。 |
+| 向量库与 RAG 应用 | 11 | 向量数据库与 RAG 应用框架的组合清单，覆盖 Pinecone、Weaviate、Qdrant、Milvus、Chroma、pgvector 六种存储选型（含托管与嵌入式差异），以及 LangChain、LlamaIndex、Dify、FastGPT、RAGFlow 的编排框架。适合从零搭知识库应用时先定存储、再定框架。 |
+| 语音克隆与变声 | 10 | 语音合成、克隆与变声工具合集，覆盖 RVC、so-vits-svc、CosyVoice、Coqui TTS 的开源克隆与歌声转换，Voice.ai、Voicemod 的实时变声，FakeYou、Uberduck 的在线配音，Murf AI 的多语种商用合成与 Speechify 的文本朗读。适合配音、翻唱与无障碍阅读场景按用途挑选。 |
+| 模型微调与训练平台 | 10 | 大模型微调与训练工具链合集，覆盖 LLaMA-Factory、Axolotl 的一站式训练，Unsloth、PEFT、QLoRA 的参数高效微调，TRL 的强化学习对齐流程，MLflow、Weights & Biases 的实验追踪，以及 Modal、RunPod 的弹性 GPU 算力。适合从数据准备到训练部署走完整链路。 |
+| 智能问答 | 10 | 面向知识获取的 AI 问答与检索工具合集，覆盖 360 纳米搜索、百度 AI 伙伴、知乎直答的中文问答，Exa、Felo、Genspark 的语义检索与自动成稿，NotebookLM 的私有文档研究，腾讯 ima.copilot 的公众号语料，以及 ChatPDF、Humata 的文档对话。按公开检索与私有文档两类使用。 |
+| 具身智能与机器人 | 10 | 机器人软件栈与仿真环境合集，覆盖 ROS 的操作系统层、Gazebo、MuJoCo、Isaac Sim、CARLA、Habitat-Lab 的仿真平台、Gymnasium 的强化学习接口，以及 Boston Dynamics、Figure AI、宇树科技的硬件厂商官网。适合机器人控制、自动驾驶与具身 AI 研究时按仿真与实机两条线选。 |
+| AI 安全与对齐研究 | 10 | AI 安全、对齐与护栏工具合集，覆盖 Anthropic、OpenAI 的安全研究专栏，Alignment Forum、LessWrong 的专业讨论社区，NIST AI 的风险管理框架与 Partnership on AI 的行业协作，OWASP LLM Top 10 的风险清单，以及 Guardrails AI、NeMo Guardrails 的输出约束框架。适合做安全评审或护栏落地时对照。 |
+| AI 数据标注与数据集服务 | 10 | 训练数据生产与标注平台合集，覆盖 Label Studio、Universal Data Tool 的开源标注，Labelbox、Scale AI、Appen、Toloka、Snorkel AI 的商业标注与众包服务，Prodigy 的脚本化标注，以及 Hugging Face Datasets、DagsHub 的数据集托管。适合按自建与外包、人工与程序化两条轴选方案。 |
+| AI 写作 | 10 | AI 辅助写作与演示制作工具合集，覆盖 Sudowrite 的小说创作、Rytr 的营销文案、WPS AI 的办公文档，Tome、Beautiful.ai、讯飞智文、美图设计室、万兴智演 的 PPT 与课件生成，笔灵 AI 的中文写作，以及句易网的广告文案合规检测。适合写稿、做汇报与投放前查敏感词。 |
+| WASM 与 rust | 10 | WebAssembly 运行时、工具链与 Rust 前端生态合集，覆盖 Bytecode Alliance 与 WASI 标准、Binaryen 与 WABT 的编译工具，Trunk、Sycamore 的 Rust 前端方案，Extism 的跨语言插件系统，以及 Pyodide、Blazor、CheerpJ 把 Python、C#、Java 带进浏览器的实现。适合评估浏览器端高性能与多语言复用。 |
+| 模型与数据集社区 | 9 | 开源模型与数据集的托管与分发平台合集，覆盖 Hugging Face Models、魔搭 ModelScope、Kaggle、阿里云天池，Civitai 的 Stable Diffusion 模型分享，LM Studio 的本地模型管理，Replicate 的一行 API 推理，OpenRouter 的多模型统一调用，DagsHub 的数据版本管理。适合找权重、跑推理与做对比。 |
+| 流媒体 | 9 | 海外流媒体平台入口合集，覆盖 Netflix、Max（HBO）、Hulu、Prime Video、Apple TV+、Paramount+、Peacock 七家主流订阅服务，MUBI 的策展式艺术电影，以及 WeTV、爱奇艺国际版的华语内容出海版本。适合按片库归属、独播剧与字幕语言选择订阅组合。 |
+| 代码补全 | 9 | 代码补全与编辑器内 AI 助手合集，覆盖 GitHub Copilot、Supermaven 的补全插件，Cursor、Windsurf、Trae、Zed 的内置 AI 编辑能力，Cline、Roo Code、Goose 的自主执行形态，以及 Claude Desktop 与 Bolt.new。相比「AI 编程」，这一批更聚焦行内补全与编辑器集成深度。 |
+| AI 搜索 | 13 | AI 搜索引擎与答案引擎合集，覆盖 Perplexity、秘塔、天工、360 纳米搜索、百度 AI 伙伴的中文与英文检索，Exa 的神经语义 API、Felo 的跨语言思维导图输出、Genspark 的实时综述页生成，NotebookLM 与腾讯 ima.copilot 的私有语料检索，以及 ChatPDF、Humata 的文档问答。适合按公开网络与私有文档两类检索需求选。 |
+| 工作流 | 15 | 自动化编排与低代码工作流合集，覆盖 Budibase 的低代码应用搭建、Copy.ai 的营销批量产出，AutoGen、MetaGPT、ChatDev、TaskingAI、Superagent 的多智能体流程编排，以及 MCP 官方主页、Reference Servers、Smithery、Glama、PulseMCP、mcp.so 等工具发现入口。适合把多步骤任务串成可复用流程。 |
+| AI 绘图 | 8 | AI 图像生成与后期处理工具合集，覆盖 Midjourney、Leonardo.AI、Playground AI、堆友 AI 的文生图，Black Forest Labs 的 FLUX 开源模型，Magnific AI 的超分与细节重绘，PromptHero 的提示词检索，以及 Fontjoy 的字体搭配。适合按生成、放大、找提示词三段分工使用。 |
+| AI 教育与企业落地 | 9 | AI 学习课程与企业培训入口合集，覆盖 DeepLearning.AI、Hugging Face Learn、Kaggle Learn 的免费课程，Microsoft Learn 与 Generative AI for Beginners 的入门路径，Udacity 的付费学位，以及百度 AI Studio 的国内实训平台。适合入门或给团队做 AI 能力建设时按路径选。 |
+| AI 写作与办公 | 9 | AI 辅助写作与会议记录工具合集，覆盖 Grammarly、DeepL Write、QuillBot 的英文润色改写，Jasper、Copy.ai 的营销文案批量生成，Notion AI 的笔记内写作，秘塔写作猫与笔灵 AI 的中文写作，以及 Otter.ai、讯飞听见的会议转写。适合按写稿、润色、录音转文字三类任务挑工具。 |
+| AI 产品评测与导航站 | 9 | AI 产品目录与工具导航合集，覆盖 Futurepedia、FutureTools、Toolify、TopAI.tools、There's An AI For That 的 AI 工具索引，Product Hunt AI 的新品榜单，AlternativeTo 的同类软件替代查询，以及 AI Valley、AI 工具集的中文导航。适合要找某个用途的 AI 工具时横向浏览多个目录交叉比对。 |
+| AI 搜索与知识 | 9 | 面向科研与知识工作的 AI 检索工具合集，覆盖 Google 学术、Semantic Scholar、中国知网的文献检索，Connected Papers、ResearchRabbit 的引文关系图谱，Consensus、Elicit 的论文结论提取，以及天工 AI、秘塔 AI 搜索的通用问答。适合做文献综述或找某个领域的代表论文。 |
+| 办公协同 | 9 | AI 辅助办公与演示产出工具合集，覆盖 WPS AI 的文档表格演示，Tome、Beautiful.ai、讯飞智文、美图设计室、万兴智演的 PPT 与课件生成，Sudowrite、Rytr、笔灵 AI 的文稿创作，以及句易网的广告文案合规检测。适合日常写文档、做汇报与投放前自查。 |
+| 智能办公 | 9 | 面向日常办公场景的 AI 工具合集，与「办公协同」成员一致，覆盖 WPS AI 的文档处理、Tome 与 Beautiful.ai 的演示生成、讯飞智文与美图设计室的 PPT 制作、Sudowrite 与笔灵 AI 的内容创作，以及句易网的文案合规检测。此处侧重单人效率场景下的使用顺序。 |
+| AI 音频与语音 | 8 | AI 音频处理与语音生成工具合集，覆盖 ElevenLabs、PlayHT、Resemble AI 的语音合成与克隆，Descript、Adobe Podcast 的录音编辑与降噪，Podcastle 的播客录制，Whisper 的语音转写，以及 Udio 的音乐生成。适合做播客、配音与音频后期时按录制、合成、编辑三段选。 |
+| 评测与基准榜单 | 8 | 大模型评测与能力榜单合集，覆盖 LMArena 的人类偏好对战、Open LLM Leaderboard 的开源模型排行、HELM 的多维度评测框架、Artificial Analysis 的速度价格对比，以及 EvalPlus、LiveCodeBench、SWE-bench 的代码能力基准与 Vals AI 的行业评测。适合选型前查模型在具体任务上的实测表现。 |
+| 加密货币 | 8 | 加密货币交易与行情查询平台合集，覆盖币安、欧易 OKX、Coinbase、Kraken、HTX 五家交易所，CoinMarketCap、CoinGecko 的行情与市值数据，以及 CoinDesk 的行业新闻。适合查币价、看交易所差异与跟进市场动态时使用。 |
+| 效率工具 | 8 | 编辑器与终端侧的效率工具合集，覆盖 Cursor、Windsurf、Trae、Zed 的 AI 编辑器，Supermaven 的补全插件，Claude Desktop 与 Goose 的桌面助手，以及 Bolt.new 的浏览器开发环境。与「AI 编程」「代码补全」成员有交叉，此处按日常编码效率而非专项能力归类。 |
+| 云游戏 | 7 | 云游戏平台入口合集，覆盖 GeForce NOW、Amazon Luna、Xbox Cloud Gaming 的海外服务，腾讯 START、网易云游戏、咪咕快游的国内平台，以及 Xbox 官方主页的订阅说明。适合没有高性能显卡或想在多设备间切换时按游戏库与地区可用性选择。 |
+| 短链 | 6 | 短链接生成与管理系统合集，覆盖 YOURLS 的自建方案、Polr 的开源引擎、Dub 的开源链接管理，Short.io 的自定义域名与团队协作，TinyURL、v.gd 的免注册即用服务。适合按是否需要自有域名、是否需要访问统计来选。 |
+| 图片查看器 | 5 | Windows 平台的本地图片查看工具合集，覆盖 IrfanView 的格式兼容与批量处理、XnView MP 的批量改名与格式转换、FastStone 的全屏浏览与截图、Honeyview 的高速加载、ImageGlass 的现代界面与开源实现。适合替代系统自带看图工具、或需要批量整理图片时选。 |
+| 数据集 | 5 | 机器学习数据集托管与检索平台合集，覆盖 Hugging Face Datasets 的开源数据集仓库、Kaggle 的竞赛数据集、Papers with Code 的论文配套数据、OpenXLab 的国内数据集平台，以及 Hugging Face 主站的模型与数据一体入口。适合训练前找现成数据或对照公开基准。 |
+| 看图 | 5 | 本地图片浏览工具合集，与「图片查看器」为同一批 Windows 看图软件：IrfanView、XnView MP、FastStone、Honeyview、ImageGlass。此处按「打开即看」的日常使用场景归类，需要批量改名或格式转换时用「图片查看器」那组更完整的说明。 |
+| 精选推荐 | 5 | 消费维权与权威信息查询入口合集，覆盖全国 12315 平台的投诉举报、中国消费者协会的消费指引、黑猫投诉的商家纠纷记录，以及美国 CDC、FDA 的公共卫生与食品药品信息。适合遇到消费纠纷或查权威健康信息时找官方渠道。 |
+| 播客托管 | 5 | 播客托管与分发平台合集，覆盖 Spotify for Podcasters 的一站式托管分发、Buzzsprout 与 Transistor 的独立托管与统计、Podbean 的商用方案，以及小宇宙 Studio 的国内分发。适合按受众地区、是否需要 RSS 自定义与数据统计来选。 |
+| 校园招聘 | 5 | 应届生求职与校招信息平台合集，覆盖前程无忧、智联招聘的校园频道，应届生求职网与应届毕业生网的校招日历与笔试经验，以及海投网的企业宣讲会信息。适合毕业季查宣讲行程、投递进度与面试经验。 |
+| 关系型 | 4 | 关系型数据库与服务端入口合集，覆盖 PostgreSQL、MySQL、MariaDB 三套主流开源数据库的官方站点，以及 PostgreSQL MCP Server 这一把数据库能力暴露给 AI 智能体的接入层。适合选型或查文档时按许可证、生态与扩展能力对比。 |
+| 文献管理 | 4 | 学术文献管理工具合集，覆盖 Zotero 的开源方案与浏览器插件、Mendeley 的 PDF 标注与云同步、EndNote 的期刊格式库、Paperpile 的 Google Docs 集成。适合写论文时要管理参考文献、批量导入题录与自动生成引文格式。 |
+| 显卡 | 4 | 显卡驱动与监控工具合集，覆盖 NVIDIA、AMD 的官方驱动下载页，GPU-Z 的显卡参数与温度监控，MSI Afterburner 的超频与风扇曲线调节。适合装机验卡、排查驱动问题或调优时使用。 |
+| 向量库 | 4 | 向量数据库选型入口合集，覆盖 Milvus 的分布式大规模方案、Qdrant 的 Rust 高性能实现、Weaviate 的内置混合检索、Pinecone 的全托管服务。与「向量库与 RAG 应用」相比这批只有纯存储层，不含上层的应用框架。 |
+| 职业资格 | 4 | 职业资格考试培训与报名入口合集，覆盖中国人事考试网的官方报名与成绩查询，233 网校、环球网校的课程与题库，嗨学网的建工与财会类培训。适合考证前确认报名时间、找系统课程与刷题。 |
+| 设计灵感 | 4 | AI 图像生成与视觉素材工具合集，覆盖 Black Forest Labs 的 FLUX 开源模型、Playground AI 的在线生成、Magnific AI 的超分与细节重绘，以及 Fontjoy 的字体搭配生成。与「AI 绘图」成员有重合，此处侧重找视觉参考与素材而非完整生产流程。 |
+| BT | 4 | BT 下载客户端合集，覆盖 qBittorrent 的无广告开源方案、Transmission 的轻量跨平台实现、Motrix 的全能下载器，以及 Free Download Manager 的 HTTP 与 BT 混合下载。适合按是否需要做种管理、限速与远程控制来选。 |
+| 书签 | 4 | 书签管理与稍后读工具合集，覆盖 Raindrop 的跨平台书签收集、floccus 的浏览器书签同步、linkding 的自托管方案、wallabag 的自托管稍后读。适合想把收藏从浏览器里搬出来、在多设备间同步或自建服务时选。 |
+| 灵活用工 | 4 | 兼职与灵活就业平台合集，覆盖兼职猫的短期兼职信息、鱼泡网的蓝领用工、好活与金柚网的灵活用工合规与结算服务。适合找兼职、或企业需要合规处理临时用工与报酬发放时参考。 |
+| SRE | 4 | 站点可靠性工程资源合集，覆盖 Google SRE 官方站点与《Google SRE》书籍全文、Awesome SRE 的工具与文档精选列表，以及 Rootly 的故障响应与复盘平台。适合建立运维规范、设计告警体系或做事故复盘时查阅。 |
+| Windows | 4 | Windows 平台本地工具合集，与「图片查看器」为同一批看图软件（IrfanView、XnView MP、FastStone、Honeyview），此处按操作系统归类。需要更完整的格式兼容与批量处理说明请看「图片查看器」那条。 |
+| 深度学习 | 3 | 深度学习入门资源与数据集平台合集，覆盖 Kaggle Datasets 的公开数据集、Papers with Code 的论文与实现对照、OpenXLab 的国内模型与数据平台。适合刚开始做深度学习项目时找数据、找基线实现与看 SOTA 排行。 |
+| 简历 | 9 | 简历制作与模板平台合集，覆盖超级简历、乔布简历、五百丁简历、简历本的中文模板与在线编辑，Resume.io、FlowCV、Reactive Resume 的英文简历与开源方案，以及 Monster 的招聘方对接。适合按中文/英文、是否要 ATS 友好格式来选。 |
+| 社交 | 8 | 主流社交平台入口合集，覆盖 Facebook、Instagram、LinkedIn、X 的海外平台，微博的中文公开社交，以及 Soul、探探、陌陌的陌生人社交应用。适合做社媒运营、找行业人脉或了解不同社交产品的定位差异。 |
+| 音效 | 8 | 音效素材库与音频处理工具合集，覆盖 Freesound、BBC Sound Effects、ZapSplat、SoundBible 的免费音效下载，Mixkit 的视频配乐，爱给网与站长素材的中文素材站，以及 Voicemod 的实时变声。适合给视频配环境音、做播客片头时找素材。 |
+| 插画 | 8 | 插画素材与在线插画工具合集，覆盖 unDraw、Storyset、Blush、Open Peeps、DrawKit 的开源可商用插画，Iconscout 的图标插画一体库，以及涂鸦王国、米画师的中文插画社区与约稿平台。适合做 UI 配图、找可商用素材或约稿定制。 |
+| PostgreSQL | 8 | PostgreSQL 生态入口合集，覆盖官方站点与文档、pgAdmin 的图形管理、pgBackRest 的备份恢复、pgvector 的向量扩展，Supabase 与 Neon 的托管服务，以及 PostgreSQL MCP Server 供 AI 智能体访问。适合选托管、配备份或做向量检索扩展时查。 |
+| Figma | 7 | Figma 设计协作生态合集，覆盖 Figma Community 的社区资源与插件、Figma REST API 与插件文档的开发入口、FigJam 的协作白板，Anima 的设计转代码、Tokens Studio 的设计令牌管理，以及 Untitled UI 的组件库。适合搭设计系统或做设计交付自动化。 |
+| SEO | 7 | SEO 工具与站长数据平台合集，覆盖 Google Search Console 的官方收录数据、Ahrefs、SEMrush、Moz 的外链与关键词研究，爱站网、站长之家的中文 SEO 查询，以及 Writesonic 的 SEO 内容生成。适合做关键词选词、外链分析与收录监控。 |
+| 论文 | 7 | 论文检索与学术资源平台合集，覆盖 arXiv 的预印本、Papers with Code 的论文与代码对照、Hugging Face Papers 的每日热门榜、Connected Papers 的引文图谱，百度学术的中文聚合，以及法律图书馆的法规文献。适合科研检索与跟进前沿。 |
+| Steam | 7 | Steam 平台与游戏数据工具合集，覆盖 Steam 商店与社区、SteamDB 的数据库查询、SteamCharts 的在线人数趋势、SteamSpy 的销量估算、Gamalytic 的市场数据，以及 Steam 特惠的价格追踪。适合查游戏数据、看历史最低价或做市场分析。 |
+| 人力资源 | 7 | 人力资源服务与 HR SaaS 平台合集，覆盖前程无忧的招聘、万宝盛华与任仕达、德科 Adecco 的人力外包，中国人力资源开发网的行业资讯，薪人薪事的 HR 系统，以及金柚网的灵活用工结算。适合企业招人、做薪酬外包或处理灵活用工合规。 |
+| 论坛 | 7 | 综合与垂类论坛社区合集，覆盖 Reddit 与 r/programming 的英文社区、NeoGAF 与 ResetEra 的游戏讨论，百度贴吧的中文综合社区、3DM 论坛的单机游戏，以及爱卡汽车的汽车论坛。适合按话题找活跃社区提问或潜水。 |
+| 有声书 | 6 | 有声书与听书平台合集，覆盖 Audible 的英文有声书、喜马拉雅与蜻蜓 FM 的中文综合音频、懒人听书的有声小说、掌阅与番茄小说的电子书转有声。适合通勤或做家务时听书、按语种与内容类型选择平台。 |
+| 写作 | 6 | 写作工具与文本编辑器合集，覆盖 Typora 的 Markdown 所见即所得、StackEdit 的浏览器端编辑，秘塔写作猫的中文润色校对，简书的内容发布社区，以及 Writesonic 的 AI 内容生成。适合按「本地写作 / 在线发布 / AI 辅助」三种场景挑。 |
+| 硬件 | 6 | 硬件参数查询与整机品牌入口合集，覆盖 AIDA64、HWiNFO 的硬件检测与温度监控，华硕 ROG、微星 MSI、Alienware 的游戏本与整机，以及 Makeblock 的创客硬件。适合装机验机、查参数或选游戏本时参考。 |
+| 建站 | 5 | 建站平台合集，覆盖 Wix、Squarespace、Webflow 的可视化建站与设计自由度差异，Strikingly 的单页站点，以及凡科建站的中文模板方案。适合不写代码搭官网、落地页或作品集时按设计自由度与成本选择。 |
+| 设计 | 10 | 设计资源与学习平台合集，覆盖稿定设计、创客贴的中文在线设计模板，字由的字体授权管理，Recraft 的 AI 图形生成，虎课网、勤学网、高高手的在线课程，特赞的设计服务对接，以及 doyoudo 的教程。适合做平面物料、学软件或找设计外包。 |
+| Google | 9 | Google 产品与开发资源入口合集，覆盖 Google AI Studio 的模型调用、Gemini 的对话入口、Google ML Crash Course 的免费课程、Google Design 的设计规范，Angular 的前端框架、Google Workspace 的办公套件、Google 文档与日历，以及 Google SRE 的运维实践。适合找官方文档与工具入口。 |
+| Redis | 5 | Redis 生态入口合集，覆盖官方站点与文档、RedisInsight 的图形化管理与性能分析、Redisson 的 Java 客户端，以及 Redis MCP Server 供 AI 智能体直接读写缓存。适合查命令用法、监控实例或给智能体接缓存层。 |
+| 质量 | 5 | 代码质量与消费质量两条线，覆盖 SonarQube、Code Climate、DeepSource 的静态分析与质量门禁，以及中国质量万里行、中国质量新闻网的消费品质量监督信息。按「代码」或「商品」两类质量场景取用。 |
+| Web | 5 | Web 开发基础文档与教程合集，覆盖 MDN Web Docs 的权威 API 参考、web.dev 的现代 Web 最佳实践、W3Schools 与 W3School 中文版的入门教程，以及 PHP 官方文档。适合查标准、补基础或给新人找学习路径。 |
+| 零代码 | 5 | 零代码与低代码搭建平台合集，覆盖明道云、简道云的表单流程搭建，凡科建站、上线了的网站快速搭建，以及 Zapier 的跨应用自动化串联。适合不写代码就搭内部系统、活动页或自动化流程。 |
+| macOS | 5 | macOS 平台效率工具合集，覆盖 Raycast 的启动器与扩展生态、Alfred 的工作流自动化、Bear 的 Markdown 笔记、CleanShot X 的截图录屏，以及 Final Cut Pro 的专业视频剪辑。适合新机配置或找系统原生能力的替代方案。 |
+| 百度 | 5 | 百度旗下产品入口合集，覆盖百度网盘的文件存储分享、百度输入法、百家号的内容发布、好看视频的短视频，以及文心一言的大模型对话。适合找百度生态内的具体服务入口。 |
+| 开发 | 5 | 开发者服务与工具合集，覆盖 JetBrains 的 IDE 全家桶、IT-Tools 的在线开发小工具集，以及实现网、猿急送、程序员客栈的开发者接单与外包对接平台。适合找工具或寻找兼职项目。 |
+| Linux | 5 | Linux 发行版与技术资源合集，覆盖 Ubuntu 中文官网、Debian、Fedora 三个主流发行版，Linux 内核官网的开发与版本信息，以及 Linux 命令搜索的速查工具。适合选发行版、查内核状态或忘命令时翻。 |
+| Markdown | 5 | Markdown 编辑器与协作工具合集，覆盖 Typora 的所见即所得本地编辑、StackEdit 的浏览器端编辑、HackMD 的多人实时协作，以及 Bear 的笔记式写作。适合按离线/在线、单人/协作来选。 |
+| Tailwind | 5 | Tailwind CSS 生态合集，覆盖 Tailwind CSS 官方站点与文档、Flowbite 与 Headless UI 的组件库、shadcn/ui 的可复制组件方案。适合搭设计系统、找现成组件或查工具类用法。 |
+| 入门 | 5 | 编程与运维入门教程合集，覆盖 MDN 学习区的 Web 基础、W3Schools 与菜鸟教程的多语言入门、Minikube 的 Kubernetes 本地实践，以及 AISafety.info 的 AI 安全概念入门。适合零基础起步时按方向选一份跟完。 |
+| 白板 | 5 | 在线白板与协作画布工具合集，覆盖 Miro 的通用协作白板、FigJam 的设计协作、Excalidraw 的手绘风格开源方案、Boardmix 博思白板的中文方案，以及 Heptabase 的知识卡片式笔记。适合做远程讨论、流程梳理或知识整理。 |
+| 开源模型 | 5 | 开源模型查询与体验入口合集，覆盖 Open LLM Leaderboard 的开源模型排行、Kaggle Datasets 与 OpenXLab 的模型数据资源、Papers with Code 的论文与实现对照，以及 Le Chat 的 Mistral 开源模型体验入口。适合选开源模型前先看实测排名。 |
+| 薪酬 | 5 | 薪酬查询与调研数据平台合集，覆盖 Levels.fyi 的科技行业薪资透明度数据、Payscale 与 Salary.com 的岗位薪酬区间，Robert Walters 的年度薪酬调查报告，以及薪人薪事的 HR 薪酬管理。适合谈薪前查区间或 HR 做薪酬体系。 |
+| 编辑 | 4 | 本地文件编辑与处理工具合集，覆盖福昕 PDF 与 PDF-XChange 的 PDF 编辑批注、FontForge 的字体编辑，以及 PicPick 的截图标注。适合处理 PDF 合同、改字体或做带标注的截图时用。 |
+| 镜像 | 4 | 系统镜像与包管理镜像合集，覆盖 Windows 10、Windows 11 的官方下载入口，Macrium Reflect 的磁盘镜像备份，以及 npmmirror 的国内 npm 镜像加速。适合装机、做系统备份或解决 npm 下载慢。 |
+| 低代码 | 4 | 低代码开发平台合集，覆盖 Appsmith 的开源内部工具搭建、腾讯云微搭的中文方案、Dify 的 AI 应用编排，以及 Flowise 的可视化 LLM 流程搭建。相比「零代码」偏表单与建站，这批面向有开发能力的内部系统与 AI 应用。 |
+| 安全 | 4 | Web 安全检测与防护工具合集，覆盖 OWASP Top 10 的风险清单、Mozilla Observatory 的站点安全配置检测、SonarQube 的代码安全检查，以及火绒安全的终端防护。适合做安全基线自查或终端加固。 |
+| 抖音 | 4 | 抖音创作与运营平台合集，覆盖抖音主站的浏览入口、抖音创作服务中心的作品管理与数据分析、抖音直播的开播工具，以及巨量百应的电商带货选品。适合内容创作者做发布、看数据与带货。 |
+| 设计令牌 | 4 | 设计令牌（Design Tokens）工具链合集，覆盖 Style Dictionary 的多端令牌编译、Tokens Studio 的 Figma 令牌管理、Specify 的令牌同步服务，以及 Panda CSS 的样式令牌化方案。适合建跨设计与代码的统一变量体系。 |
+| 国内 | 4 | 国内云服务与代码托管入口合集，覆盖阿里云、腾讯云的云计算服务，Gitee 码云的代码托管，以及魔搭 ModelScope 的模型社区。适合选国内云厂商、托管代码或找中文模型资源。 |
+| 转换 | 4 | 文件与数据转换工具合集，覆盖 Smallpdf 与 iLovePDF 的 PDF 转 Word/图片、Epoch Converter 的时间戳转换、Transform 的数据格式转换。适合临时转格式又不想装软件时用。 |
+| 腾讯官方 | 4 | 腾讯官方产品与服务平台合集，覆盖微信视频号创作者中心、腾讯问卷的调研工具、腾讯兔小巢的用户反馈系统，以及王者荣耀的官方站点。适合找腾讯生态的具体服务入口。 |
+| 格式转换 | 4 | 文件格式转换工具合集，覆盖 CloudConvert 与 Convertio 的在线格式互转、格式工厂的本地批量转换、OpenRefine 的数据清洗与格式规范化。适合批量转音视频/文档，或整理杂乱表格数据。 |
+| 测速 | 4 | 网络与磁盘性能测试工具合集，覆盖 Speedtest、Fast.com、测速网的网络带宽测试，以及 CrystalDiskMark 的磁盘读写测试。适合排查网速慢或验证新硬盘性能。 |
+| 阅读 | 4 | 本地阅读器与电子书平台合集，覆盖 SumatraPDF 的轻量 PDF 阅读、豆瓣阅读与掌阅的电子书平台，以及单读的内容阅读应用。适合按「本地文档」或「电子书订阅」两类需求选。 |
+| 预印本 | 4 | 学术预印本平台合集，覆盖 bioRxiv 与 medRxiv 的生物学与医学预印本、PsyArXiv 的心理学预印本，以及中国科技论文在线的国内预印本平台。适合在正式发表前抢先看最新研究或投递自己的稿子。 |
+| 英雄联盟 | 4 | 英雄联盟数据查询与官方入口合集，覆盖 OP.GG、U.GG 的英雄胜率与对局数据查询，腾讯游戏与英雄联盟官方网站的版本公告、赛事与下载。适合查英雄强度、看版本改动或找官方活动。 |
+| 商用 | 4 | 可商用素材库合集，覆盖 Adobe Fonts 的字体订阅与授权、Font Squirrel 的免费商用字体、Icons8 的图标与插画、Textures.com 的纹理贴图。适合做商用设计前确认授权范围，避免字体与素材侵权。 |
+| 高性能 | 4 | 高性能 Web 框架与服务端组件合集，覆盖 Actix Web 的 Rust 框架、Fastify 与 Echo 的 Node/Go 方案、Dragonfly 的高吞吐内存存储。适合对延迟与并发有硬要求的服务端选型。 |
+| 设计系统 | 4 | 设计系统搭建与参考合集，覆盖 Design Systems 的方法论与案例库、Open Props 的 CSS 变量体系、Semi Design 的字节系组件库，以及 Supernova 的设计系统文档与代码同步工具。适合从零建组件库或给现有系统补规范。 |
+| 快手 | 4 | 快手创作与商业化平台合集，覆盖快手创作者服务平台的数据与变现、快手直播的开播工具、磁力引擎的广告投放，以及可灵 AI 的视频生成模型。适合在快手做内容、投广告或用其视频生成能力。 |
+| 灵感 | 4 | 设计灵感与素材采集工具合集，覆盖 Dribbble 的 UI 作品、Designspiration 的视觉参考、Pinterest 的图片收藏，以及 flomo 的碎片想法记录。适合做设计前找参考或随时记录灵感。 |
+| 英文写作 | 4 | 英文写作辅助工具合集，覆盖 Grammarly 的语法检查与风格建议、DeepL Write 的改写润色、Hemingway Editor 的可读性简化、ProWritingAid 的深度写作分析。适合写英文邮件、论文或博客时逐层打磨。 |
+| 北美 | 4 | 北美本地生活与华人社区入口合集，覆盖 DoorDash 的外卖配送、Yelp 的商户评价、一亩三分地的留学与求职社区，以及世界日报的华人新闻。适合在北美生活或准备留学时找本地服务与信息。 |
+| GraphQL | 4 | GraphQL 生态合集，覆盖官方规范与文档、Apollo Client 的前端数据层、urql 的轻量客户端，以及 Insomnia 的 API 调试。适合搭 GraphQL 服务或调试查询时使用。 |
+| Shell | 4 | Shell 配置与命令查询工具合集，覆盖 Oh My Zsh 与 bash-it 两套启动脚本框架、 explainshell 的命令参数逐段解释，以及 nicknisi dotfiles 的可直接套用的配置范例。适合优化终端体验或看不懂某条命令时查。 |
+| GitHub | 4 | GitHub 平台功能入口合集，覆盖 GitHub Actions 的 CI/CD 配置、GitHub CLI 的命令行操作、GitHub Projects 的项目看板，以及 GitHub 搜索的高级语法。适合做自动化流水线或在 GitHub 上精准找代码。 |
+| 流程图 | 4 | 流程图与线框图工具合集，覆盖 ProcessOn 的中文在线绘图、Lucidchart 的专业图表协作、Whimsical 的快速线框与流程，以及 Excalidraw 的手绘风格开源方案。适合画业务流程、系统架构或产品原型。 |
+| 隐私 | 4 | 隐私保护工具合集，覆盖 Proton 的加密邮箱与 VPN、AdGuard 的广告与追踪拦截、BleachBit 的系统痕迹清理，以及 Plausible 的隐私友好统计。适合想减少追踪、或给站点换掉侵入式分析工具。 |
+| 图表 | 4 | 数据可视化库与图表工具合集，覆盖 Apache ECharts 的全能图表库、Chart.js 的轻量方案、Plotly 的科研级交互图表，以及网易数读的数据新闻参考。适合做后台看板、数据报告或找可视化表达灵感。 |
+| 思维导图 | 4 | 思维导图与大纲工具合集，覆盖 XMind 的专业导图、MindMeister 的在线协作、ProcessOn 的中文在线绘图，以及幕布的大纲转导图。适合做知识梳理、会议记录或方案拆解。 |
+| 全栈框架 | 4 | 全栈 Web 框架合集，覆盖 Next.js 的 React 全栈方案、Django 的 Python 一体化框架、Ruby on Rails 的约定优于配置，以及 Enhance.dev 的 Web Components 路线。适合新项目选型时按语言生态与技术偏好对比。 |
+| 前端 | 4 | 前端学习与工具资源合集，覆盖 MDN Web Docs 的标准参考、Smashing Magazine 的深度文章、W3School 中文版的入门教程，以及 v0 的 AI 生成界面。适合补基础、跟前沿或快速出原型。 |
+| 依赖 | 4 | 包管理与依赖分析工具合集，覆盖 pnpm 与 Yarn 的包管理方案、Bundlephobia 的包体积查询、Libraries.io 的依赖健康度与许可证检查。适合优化打包体积或审计依赖风险。 |
+| 运行时 | 4 | JavaScript 与容器运行时合集，覆盖 Node.js 官方站点与运行时、Bun 的高性能一体化方案、containerd 的容器运行时。适合选运行时、对比性能或部署容器时参考。 |
+| 桌面端 | 4 | 桌面应用与远程工具合集，覆盖 Electron 的跨平台桌面开发、AnyDesk 的远程桌面、VMware Workstation Pro 的虚拟机，以及 LM Studio 的本地模型运行。适合做桌面端选型或远程办公。 |
+| 抓包 | 4 | 网络抓包与调试工具合集，覆盖 Wireshark 的底层协议分析、mitmproxy 的可编程 HTTPS 代理、Charles 与 Fiddler 的 HTTP 调试。适合排查接口问题、分析加密流量或做移动端调试。 |
+| 边缘计算 | 4 | 边缘计算平台与框架合集，覆盖 Cloudflare 与 Cloudflare Workers 的边缘运行时、Hono 的轻量边缘 Web 框架、OpenFaaS 的函数计算平台。适合把服务部署到离用户更近的节点、降低延迟。 |
+| 交互设计 | 4 | 交互设计与动效工具合集，覆盖 Apple Human Interface Guidelines 的平台设计规范、Interaction Design Foundation 的系统教程、Framer 的高保真交互原型，以及 Spline 的三维交互设计。适合做产品交互方案或补设计理论基础。 |
+| 无代码 | 4 | 无代码应用搭建平台合集，覆盖 Bubble 的全功能 Web 应用、Coda 的文档表格混合、NocoBase 的开源方案、Construct 的游戏与交互制作。与「零代码」为同类概念，此处侧重可承载更复杂逻辑的方案。 |
+| 专业 | 4 | 专业级工具软件合集，覆盖 AIDA64 的硬件诊断、OmniFocus 的 GTD 任务管理、Streamline 的图标素材库、VMware Workstation Pro 的虚拟机。适合按各自领域需要专业深度而非轻量替代时选用。 |
+| 多语种 | 4 | 多语种内容与语音工具合集，覆盖 CosyVoice、PlayHT 的多语言语音合成、Appen 的多语种数据标注服务，以及国际在线的多语种学习资源。适合做多语言配音、数据采集或语言学习。 |
+| 华为 | 4 | 华为生态产品与服务入口合集，覆盖华为商城的产品购买、华为应用市场的应用分发、华为广告的投放平台，以及鲲鹏社区的开发者生态与算力资源。适合找华为终端产品或做鸿蒙与鲲鹏生态开发。 |
+| 组件 | 4 | UI 组件与素材库合集，覆盖 Untitled UI 的 Figma 组件库、Uiverse 的开源 UI 元素、Component Gallery 的组件模式参考，以及 Builder.io 的可视化组件搭建。适合做设计系统、找现成组件或对比不同实现。 |
+| 扩展 | 4 | 浏览器扩展开发与生态合集，覆盖 Chrome 扩展官方文档、MDN WebExtensions 的跨浏览器 API 参考、Plasmo 的扩展开发框架，以及 pgvector 这一 PostgreSQL 扩展。适合开发浏览器插件或给数据库加能力。 |
+| 基准 | 4 | 模型与仿真评测基准合集，覆盖 Open LLM Leaderboard 的开源模型排行、EvalPlus 与 SWE-bench 的代码能力评测、Habitat-Lab 的具身智能任务基准。适合选型前查模型在具体任务上的量化表现。 |
+| 营销 | 4 | 营销内容生产与行业资源合集，覆盖 Jasper、Copy.ai 的营销文案批量生成，梅花网的营销案例与行业资讯，馒头商学院的营销课程。适合做投放素材、找同行案例或补营销方法论。 |
+| nodejs | 4 | Node.js 生态入口合集，覆盖 Node.js 官方站点与文档、Crawlee 的爬虫框架，以及相关的运行时与工具链。适合查 API、搭服务端或做数据抓取。 |
+| CNCF | 4 | 云原生计算基金会生态合集，覆盖 CNCF 的官方项目全景与毕业标准、CloudEvents 的事件规范、Flux 的 GitOps 持续交付、WasmEdge 的边缘 WebAssembly 运行时。适合选云原生组件或查项目成熟度。 |
+| 格式化 | 4 | 代码与数据格式化工具合集，覆盖 Prettier 及其在线 Playground 的代码格式化、JSON Formatter 的 JSON 美化校验、FormatJS 的国际化格式化。适合统一代码风格或调试 JSON。 |
+| 移动端 | 4 | 移动端开发与数据分析工具合集，覆盖 React Native 的跨平台框架、Mobbin 的移动端界面参考库、友盟+ 的移动统计数据，以及扫描全能王的文档扫描。适合做 App 开发、找界面参考或看数据。 |
+| 前沿 | 4 | 前沿科技资讯与媒体合集，覆盖 OpenAI Blog、Google DeepMind 的官方研究发布，环球科学的科普报道，雷峰网的科技产业新闻。适合跟进 AI 与前沿技术的动态。 |
+| 指标 | 4 | 度量指标体系与监控工具合集，覆盖 Core Web Vitals 的前端性能指标、Prometheus 的监控与告警、Code Climate 的代码质量指标，以及 OECD 的宏观统计数据。适合建监控体系或查行业基准值。 |
+| 性价比 | 4 | 高性价比服务与工具合集，覆盖 Hetzner 的低价云服务器、Grafana Tempo 的开源链路追踪、Artificial Analysis 的模型性价比对比，以及拼多多的低价电商。适合控成本选型或做采购比价。 |
+| SaaS | 4 | SaaS 服务与商业化平台合集，覆盖 Datadog、New Relic 的监控 SaaS，微盟的电商 SaaS，薪人薪事的人力 SaaS。适合选企业级 SaaS 或了解同类产品的功能边界。 |
+| 客户端 | 4 | 数据库与 Git 的桌面客户端合集，覆盖 DBeaver 的通用数据库客户端、TablePlus 的多库管理、GitKraken 与 Fork 的 Git 图形客户端。适合不想用命令行时做数据库查询与版本管理。 |
+| 目录 | 3 | 资源目录与聚合站合集，覆盖 1001 Fonts 的免费字体索引、AI Valley 与 There's An AI For That 的 AI 工具目录。适合按类别批量浏览候选资源再逐个打开。 |
+| 看板 | 3 | 看板与项目管理工具合集，覆盖 Trello 的经典卡片看板、GitHub Projects 的代码仓库集成、ToolJet 的内部工具搭建。适合做任务可视化与轻量项目管理。 |
+| 代理 | 3 | 代理与反向代理工具合集，覆盖 Nginx 的反向代理与负载均衡、Charles 的抓包代理，以及 Devin Desktop 的桌面代理客户端。适合配网关、调试接口或做本地代理。 |
+| 组件库 | 3 | 前端组件库合集，覆盖 Element Plus 与 Naive UI 的 Vue 组件库、Tailwind UI 的官方组件模板。适合搭后台系统时选一套现成的组件体系。 |
+| 终端 | 3 | 终端内的 AI 编程与命令行工具合集，覆盖 Aider 的终端内代码修改、Claude Code 的命令行自主编程，以及华为广告这一误标项。适合在终端里直接完成代码修改与 Git 操作。 |
+| 购票 | 3 | 票务购买平台合集，覆盖铁路 12306 的火车票、Fandango 与 Atom Tickets 的美国电影票。适合国内出行购票或在美国看电影时用。 |
+| 众包 | 3 | 众包与灵活用工平台合集，覆盖 Appen、Toloka 的数据标注众包，好活的灵活用工结算。适合组织大规模人工标注或处理临时用工。 |
+| 任务 | 3 | 任务管理与评测任务平台合集，覆盖 Linear 的项目任务管理、Up For Grabs 的开源任务认领、Vals AI 的模型评测任务。适合管团队任务或找开源贡献机会。 |
+| 背景音乐 | 3 | 免版税背景音乐素材库合集，覆盖 Bensound、Uppbeat 的免费商用配乐，淘声网的中文音效与配乐素材。适合给视频、播客配 BGM 时找可商用音乐。 |
+| Web 框架 | 3 | 服务端 Web 框架合集，覆盖 Express 的 Node.js 经典框架、Gin 的 Go 高性能框架、ASP.NET Core 的微软跨平台方案。适合按语言生态与服务端需求选型。 |
+| 分析 | 3 | 数据分析与站点统计工具合集，覆盖 Plausible 的隐私友好统计、佰腾专利的专利检索分析，以及 Import AI 的行业分析周报。适合做站点流量统计或行业研究。 |
+| 天气 | 3 | 天气查询应用与平台合集，覆盖 AccuWeather 的国际天气数据、墨迹天气与 2345 天气王的中文天气服务。适合日常查天气或接入天气数据。 |
+| JVM | 3 | JVM 生态与 Kotlin 工具合集，覆盖 Kotlin 官方站点、MCP Kotlin SDK 的智能体接入、Micronaut 的 JVM 微服务框架。适合做 JVM 服务端开发或给 Kotlin 项目接 MCP。 |
+| 谷歌 | 3 | Google 办公与协作产品合集，覆盖 Google Drive 的云存储、Google Keep 的轻量笔记、Google Meet 的视频会议。与「Google」那条相比这批只列办公协作产品。 |
+| 全栈 | 3 | 全栈 Web 框架合集，覆盖 SvelteKit、Remix 的现代全栈方案、Leptos 的 Rust 全栈框架。适合按语言与技术偏好选全栈框架。 |
+| 大宗商品 | 3 | 大宗商品行情与资讯平台合集，覆盖上海期货交易所的官方行情、生意社的商品价格数据、对冲研投的行业研究。适合做商品行情跟踪或产业研究。 |
+| 资产管理 | 3 | 资产管理与记账工具合集，覆盖中国东方资产、中国信达的资产管理公司官网，以及钱迹的个人记账应用。适合了解不良资产处置机构或做个人财务记录。 |
+| 教育部官方 | 3 | 教育部直属服务入口合集，覆盖中国留学网的学历认证与留学服务、中国研究生招生信息网的考研报名与调剂、中国科技论文在线的学术发布。适合办留学认证、考研报名或发论文。 |
+| 专栏 | 3 | 专栏内容与知识付费平台合集，覆盖知乎专栏的长文写作、极客时间的技术课程、Psychology Today 的心理学专栏。适合写深度文章或找系统课程。 |
+| npm | 3 | npm 包管理与相关工具合集，覆盖 npm 官方文档、MCP 的 TypeScript SDK，以及 Nginx Proxy Manager 这一网关管理面板，辅助排查包安装与网关配置问题。 |
+| 文件 | 3 | 本地文件查找与管理工具合集，覆盖 Everything 的瞬时文件名搜索、Listary 的快速定位与启动、Convertio 的在线格式转换。适合在 Windows 上快速找文件或临时转格式。 |
+| 3D | 3 | 3D 内容生产与素材合集，覆盖 Luma AI 的 3D 重建与生成、Poly Haven 的免费 HDRI 与材质、React Three Fiber 的 Web 3D 开发。适合做三维素材或网页 3D 交互。 |
+| 方法论 | 3 | 软件工程方法论与规范合集，覆盖 Design Systems 的设计系统方法、Martin Fowler 的架构与重构文章、The Twelve-Factor App 的云原生应用原则。适合建工程规范或做架构决策时参考。 |
+| 生成 | 3 | 内容生成工具合集，覆盖 Midjourney 的图像生成、Suno 的音乐生成、草料二维码的码生成。适合快速产出图片、音乐或二维码等成品素材。 |
+| 名企校招 | 3 | 名企校园招聘入口合集，覆盖前程无忧的校招频道、国家大学生就业服务平台（24365）的官方岗位、赛码网的在线笔试。适合应届生投递大厂或准备校招笔试。 |
+| PWA | 3 | 渐进式 Web 应用（PWA）开发合集，覆盖 Progressive Web Apps 的官方指南、PWABuilder 的一键打包、Vite PWA 的构建插件。适合把网站做成可安装的离线应用。 |
+| JetBrains | 3 | JetBrains 产品与工具合集，覆盖 Hyperskill 的编程学习平台、TeamCity 的 CI/CD 服务、YouTrack 的问题追踪。适合自建持续集成或做项目缺陷管理。 |
+| Vite | 3 | Vite 构建生态合集，覆盖 Vite 官方站点、Vite PWA 的离线能力插件、WXT 的浏览器扩展开发框架。适合搭现代前端工程或做扩展开发。 |
+| OLAP | 3 | OLAP 分析型数据库合集，覆盖 ClickHouse 的列式高性能方案、Apache Doris 的实时数仓、DuckDB 的嵌入式分析库。适合做实时报表、日志分析或本地数据分析。 |
+| Newsletter | 3 | 邮件通讯（Newsletter）发布平台合集，覆盖 Substack 的内容订阅与付费、beehiiv 的增长工具、Buttondown 的轻量方案。适合运营订阅邮件或做付费内容。 |
+| 小程序 | 3 | 小程序与跨端开发平台合集，覆盖 uni-app 的多端编译、腾讯云微搭的低代码小程序、上线了的快速建站。适合一套代码发布到小程序与 H5。 |
+| 发行版 | 3 | Linux 发行版入口合集，覆盖 Ubuntu 中文官网、Debian 的稳定版、Fedora 的新特性。与「Linux」那条相比这批只列发行版本身。 |
+| 开源工具 | 3 | 开源工具合集，覆盖 Blender 的三维建模与渲染、OpenRefine 的数据清洗、Zotero 的文献管理。适合找特定用途的开源替代方案，按各自领域直接选用。 |
+| 磁盘 | 3 | 磁盘空间分析与加密工具合集，覆盖 TreeSize Free 与 WizTree 的目录占用扫描、VeraCrypt 的磁盘加密。适合清理爆满的硬盘或加密敏感数据。 |
+| 扫描 | 3 | 扫描与探测工具合集，覆盖 Nmap 的网络端口与服务探测、扫描全能王的文档扫描识别、有道云笔记的资料归档。适合做网络巡检或把纸质文档电子化。 |
+| Mock | 3 | 接口 Mock 与 API 设计工具合集，覆盖 Mockoon 的本地 Mock 服务、JSON Server 的快速假接口、Stoplight 的 API 设计与文档。适合前后端并行开发时先定接口再联调。 |
+| 包管理 | 3 | 包管理与制品仓库工具合集，覆盖 Helm 的 Kubernetes 包管理、npm 官方文档、npmmirror 的国内镜像加速。适合部署云原生应用或解决依赖下载慢。 |
+| 同行评议 | 3 | 学术期刊与同行评议平台合集，覆盖 Nature、Wiley Online Library 的期刊投稿与论文库，PubPeer 的论文质疑与评议讨论。适合投稿选刊或核查论文可信度。 |
+| 生成器 | 3 | 在线生成小工具合集，覆盖 Favicon.io 的站点图标生成、UUID Tools 的唯一标识生成、gitignore.io 的忽略规则生成。适合开发时临时生成配置或资源文件。 |
+| MDN | 3 | MDN 官方文档的分主题入口合集，覆盖 CSS 动画教程、WebExtensions 的扩展 API、学习区的系统教程。适合按具体技术主题查 MDN，而不是从首页逐层找。 |
+| 恢复 | 3 | 数据恢复与磁盘工具合集，覆盖 DiskGenius 的分区恢复、EaseUS 的文件恢复、TestDisk 与 PhotoRec 的开源恢复方案。适合误删文件或分区损坏时抢救数据。 |
+| 模型库 | 3 | 开源模型托管与检索平台合集，覆盖 Hugging Face 主站、Hugging Face Models 的权重检索、魔搭 ModelScope 的国内模型社区。适合按任务与许可证找可直接下载的模型。 |
+| 分区 | 3 | 磁盘分区管理工具合集，与「恢复」为同一批工具：DiskGenius 的分区调整、EaseUS 的分区克隆、TestDisk 的分区表修复。适合扩容、迁移系统盘或修复损坏的分区表。 |
+| 沟通 | 3 | 团队沟通与状态同步工具合集，覆盖 Slack 的团队频道沟通、Discord 的社群语音、Statuspage 的对外服务状态页。适合搭团队 IM 或向用户公示服务可用性。 |
+| Hugging Face | 3 | Hugging Face 平台的专项入口合集，覆盖 Learn 的官方课程、HuggingChat 的对话体验、Text Generation Inference 的自托管推理服务。适合学习或部署开源模型时按用途直达。 |
+| 代码 | 3 | 代码相关的评测与示例资源合集，覆盖 OpenAI Cookbook 的官方示例代码、Papers with Code 的论文配套实现、EvalPlus 的代码能力评测。适合找可跑的示例或对照评测结果。 |
+| Atlassian | 3 | Atlassian 产品与设计资源合集，覆盖 Bitbucket 的代码托管、Atlassian Design System 的组件规范、Pragmatic drag and drop 的拖拽库。适合使用 Atlassian 技术栈或参考其设计体系。 |
+| 导航 | 3 | 导航与代码检索入口合集，覆盖 Sourcegraph 的跨仓库代码搜索、百度地图的出行导航，以及 Toolify 的 AI 工具导航。适合按「代码导航」或「出行导航」两类场景取用。 |
+| 顶刊 | 3 | 国际顶级学术期刊入口合集，覆盖 Nature、Science、Cell 三大刊的官方站点与论文检索。适合跟进顶级期刊的最新研究或投稿前了解刊物定位。 |
+| 框架 | 3 | 开发框架合集，覆盖 Laravel 的 PHP 全栈框架、LangChain 的 LLM 应用框架、Serverless Framework 的无服务器部署。三者分属不同领域，按项目技术栈选取。 |
+| 对齐 | 3 | AI 对齐研究与训练工具合集，覆盖 Alignment Forum 的对齐讨论、Anthropic Research 的安全研究发布、TRL 的强化学习对齐训练库。适合做对齐研究或落地 RLHF 流程。 |
+| 高可用 | 3 | 高可用架构与运维资源合集，覆盖 Erlang 的并发与容错语言、HAProxy 的负载均衡、High Scalability 的架构案例分析。适合设计容错系统或排查负载均衡问题。 |
+| 本地生活 | 3 | 本地生活服务平台合集，覆盖美团的到店与外卖、饿了么的外卖配送、抖音来客的本地商家经营。适合找周边服务或做本地商家运营。 |
+| 活动 | 3 | 开源活动与线下活动平台合集，覆盖 Google Summer of Code 与 Hacktoberfest 的开源贡献活动、活动行的活动发布与报名。适合参与开源项目或组织线下活动。 |
+| 启动脚本 | 3 | Shell 启动脚本配置合集，覆盖 Oh My Zsh 与 bash-it 两套框架、nicknisi dotfiles 的可直接套用配置。适合快速配置终端环境或参考他人的 dotfiles 写法。 |
+| 配色 | 3 | 配色方案生成工具合集，覆盖 Coolors 的快速配色、Adobe Color 的色轮与主题提取、Paletton 的配色理论演示。适合做设计配色或生成品牌色板。 |
+| 排名 | 3 | 排名榜单查询合集，覆盖 LMArena 的大模型对战排名、QS 与 THE 的世界大学排名。适合选模型或查院校排名时看权威榜单。 |
+| TanStack | 3 | TanStack 系列库合集，覆盖 TanStack Query 的数据请求与缓存、TanStack Start 的全栈框架、TanStack Store 的状态管理。适合 React 生态项目按需选用。 |
+| 编辑器 | 3 | 代码编辑器合集，覆盖 Visual Studio Code 的主流方案、Sublime Text 的轻量高速、Devin Desktop 的 AI 编辑器。适合按性能与扩展生态选编辑器。 |
+| 通用 | 3 | 用途宽泛的工具合集，覆盖 Python 官方站点、Super User 的技术问答、Figure AI 的人形机器人。三者领域不同，此处按「不属于更具体标签」归类，逐项按需取用。 |
+| 动效 | 3 | 界面动效设计与制作工具合集，覆盖 Rive 的交互式动效、Jitter 的 UI 动效设计、Motion 的动画库。适合做微交互或给产品加交互动画。 |
+| OpenAI | 3 | OpenAI 产品与研究入口合集，覆盖 Sora 与 OpenAI Sora 的视频生成、OpenAI Safety 的安全研究发布。适合找 OpenAI 的视频生成能力或了解其安全治理。 |
+| 时间追踪 | 3 | 时间追踪与效率分析工具合集，覆盖 Toggl Track 的工时记录、Clockify 的团队计时、RescueTime 的自动效率分析。适合自由职业者记工时或团队做时间审计。 |
+| JavaScript | 3 | JavaScript 生态资源合集，覆盖 D3.js 的数据可视化、TC39 提案清单的语言演进、npm 文档的包管理。适合查语言特性演进或做数据可视化。 |
+| 练习 | 3 | 编程练习与算法刷题平台合集，覆盖 LeetCode 的面试题库、Codewars 的段位式练习、Exercism 的导师制练习。适合刷题面试或系统练一门新语言。 |
+| 仿真 | 3 | 机器人仿真环境合集，覆盖 CARLA 的自动驾驶仿真、Gazebo 的通用机器人仿真、MuJoCo 的物理引擎。适合训练机器人控制算法时按场景选仿真器。 |
+| 云端 | 3 | 云端开发环境与 CI 服务合集，覆盖 GitHub Codespaces 与 Gitpod 的云端 IDE、CircleCI 的持续集成。适合免本地配置直接开发或搭流水线。 |
+| OpenAPI | 3 | OpenAPI 规范与工具合集，覆盖 OpenAPI Initiative 的规范维护、OpenAPI 规范文档、Swagger Editor 的在线编辑与校验。适合设计 REST 接口契约或生成文档。 |
+| GameJam | 3 | 游戏开发活动与作品平台合集，覆盖 Global Game Jam 与 Ludum Dare 的限时开发活动、itch.io 的独立游戏发布。适合参加游戏创作比赛或找独立游戏。 |
+| 微信 | 3 | 微信产品与开放平台入口合集，覆盖微信主站、微信公众平台的公众号与小程序管理、微信输入法。适合做公众号运营或小程序开发。 |
+| 日历 | 3 | 日历与日程管理工具合集，覆盖 Google 日历、Outlook 日历的企业日程，滴答清单的待办与日程整合。适合做团队日程协同或个人时间管理。 |
+| SSR | 3 | 服务端渲染框架合集，覆盖 Next.js 的 React SSR 方案、Enhance.dev 的 Web Components SSR、AnalogJS 的 Angular 方案。适合按前端技术栈选 SSR 实现。 |
+| 代码搜索 | 3 | 跨仓库代码搜索工具合集，覆盖 Sourcegraph 的代码搜索与 Cody 助手、grep.app 的开源项目正则搜索。适合在大量仓库里找具体实现或参考写法。 |
+| 告警 | 3 | 监控告警工具合集，覆盖 Grafana 的指标可视化与告警、PagerDuty 的告警编排与值班、Uptime Kuma 的自托管可用性监控。适合搭监控体系或配告警分级。 |
+| GCP | 3 | Google Cloud 服务入口合集，覆盖 Google Cloud 主站、Cloud Functions 的无服务器函数、Google Cloud 架构中心的方案参考。适合用 GCP 部署或查架构最佳实践。 |
+| 构建 | 3 | 前端构建工具合集，覆盖 webpack 的经典打包、Vite 的现代开发服务器、Style Dictionary 的令牌编译。适合搭工程化流程或迁移构建链。 |
+| 驱动 | 3 | 硬件驱动下载入口合集，覆盖 NVIDIA、AMD、Intel 三家的官方驱动下载页。适合装机后找驱动或排查显卡问题。 |
+| 部署 | 3 | 部署与镜像工具合集，覆盖 Docker Hub 的镜像仓库、Vercel 的前端部署、Clonezilla 的系统克隆部署。适合容器化部署或批量装机。 |
+| 机器人 | 3 | 机器人开发与硬件合集，覆盖 ROS 的操作系统、Gazebo 的仿真环境、Makeblock 的创客硬件。适合入门机器人开发或做教学项目。 |
+| 直播带货 | 3 | 直播电商平台与数据工具合集，覆盖淘宝直播的带货开播、微信视频号创作者中心的内容发布、蝉妈妈的直播数据与选品。适合做直播带货或分析竞品数据。 |
+| 编排 | 3 | 编排工具合集，覆盖 Kubernetes 的容器编排、LangChain 与 LangGraph 的 LLM 流程编排。分属基础设施与 AI 应用两类，按场景选用。 |
+| CSS-in-JS | 3 | CSS-in-JS 方案合集，覆盖 styled-components 的经典实现、Emotion 的高性能方案、Linaria 的零运行时编译。适合 React 项目选样式方案时对比运行时开销。 |
+| 网址缩短 | 3 | 短链接服务合集，覆盖 TinyURL 的免注册即用、Short.io 的自定义域名与统计、v.gd 的访问统计。与「短链」那条相比这批偏对外服务而非自建。 |
+| 对话 | 3 | 主流对话助手入口合集，覆盖 ChatGPT 与 Claude 两个通用助手，以及 Honoring Choices 这一医疗预立医嘱对话工具。适合日常问答或按特定领域需求使用。 |
+| Docker | 3 | Docker 相关入口合集，覆盖 Docker 官方站点、Docker 文档的镜像与容器参考，以及 linkding 这一可容器化自部署的书签服务。适合学容器或自建服务。 |
+| 索引 | 3 | 资源索引站与检索框架合集，覆盖 Design Systems Repo 与 Httpster 的设计资源索引、LlamaIndex 的数据索引框架。适合找设计参考或搭检索应用。 |
+| 工业设计 | 3 | 工业设计作品与社区合集，覆盖 Behance 的作品集展示、Core77 的工业设计媒体与奖项、Abduzeedo 的视觉灵感。适合找设计参考或发布作品。 |
+| 文件管理 | 3 | 桌面文件管理器合集，覆盖 Total Commander 的双栏经典方案、Double Commander 的开源替代、Files 的现代 Windows 资源管理器。适合替代系统文件管理器。 |
+| 速查 | 3 | 开发速查与文档聚合工具合集，覆盖 DevDocs 的多语言文档聚合、Devhints 的速查表、tldr 的命令示例简化。适合记不住 API 或命令参数时快速查。 |
+| i18n | 3 | 国际化（i18n）方案合集，覆盖 i18next 的通用方案、react-i18next 的 React 绑定、Vue I18n 的 Vue 方案。适合做多语言站点或应用时选实现。 |
+| 阿里 | 3 | 阿里巴巴产品与资源入口合集，覆盖通义千问的大模型对话、阿里云盘的存储、阿里巴巴普惠体的免费商用字体。适合用阿里生态服务或找可商用字体。 |
+| 视频剪辑 | 3 | 视频剪辑软件合集，覆盖 CapCut 的跨平台剪辑、剪映专业版的国内方案、DaVinci Resolve 的专业调色与剪辑。适合按免费/专业、国内/国际来选。 |
+| 区块链 | 3 | 区块链资讯与行情平台合集，覆盖 CoinMarketCap 的币价与市值、巴比特与金色财经的中文行业资讯。适合查行情或跟进区块链行业动态。 |
+| JSON | 3 | JSON 处理工具合集，覆盖 JSON Formatter 的在线格式化校验、JSON Hero 的可视化浏览、jq 的命令行处理。适合格式化、排查结构或脚本处理 JSON。 |
+| PHP | 3 | PHP 生态入口合集，覆盖 PHP 官方文档、Laravel 的现代框架、YOURLS 的自建短链应用。适合做 PHP 服务端开发或找可自建的开源应用。 |
+| 选型 | 3 | 技术选型对比工具合集，覆盖 AlternativeTo 的同类软件替代查询、Artificial Analysis 的模型性能价格对比、CNCF Landscape 的云原生项目全景。适合做技术选型时横向比较。 |
+| 苹果 | 3 | Apple 生态产品与服务入口合集，覆盖 iCloud 的云同步、Apple 官方下载的系统与工具、iWork 的办公套件。适合找 Apple 官方服务或软件下载。 |
+| 增强 | 3 | 内容增强与系统增强工具合集，覆盖 Topaz Labs 的图像视频超分、Krea 的 AI 图像增强、Microsoft PowerToys 的 Windows 系统增强。适合提升素材画质或优化系统操作。 |
+| 创作者后台 | 3 | 内容创作者的管理后台合集，覆盖 YouTube Studio 的视频管理与数据、小宇宙 Studio 的播客发布、微信视频号创作者中心的作品管理。适合多平台发布时统一管理。 |
 | 开源 | 123 | 开源软件与自托管方案合集，覆盖开发工具、效率软件、设计素材与系统工具，多数可自行部署，适合想自己掌控数据、愿意折腾的用户。 |
 | 国产 | 34 | 国内团队出品的站点，覆盖大模型对话、办公文档、网盘、远程控制与输入法，中文支持与访问速度通常更好，适合优先考虑本土服务的场景。 |
 | 轻量 | 22 | 体积小、依赖少的工具集合，覆盖框架、编辑器、截图与系统清理，启动快、占资源低，适合配置一般或不想装重型软件的环境。 |
@@ -179,7 +416,7 @@
 | 博物馆与文博 | 14 | 博物馆与文博机构站点，覆盖馆藏检索、线上展览与文物资料，做研究或看展前可以先行浏览。 |
 | 变现与内容平台 | 14 | 内容变现与创作者平台，覆盖广告分成、知识付费与 MCN 机构，签约前看清分成与版权条款。 |
 | 咨询 | 14 | 咨询与专业服务入口，覆盖心理咨询、法律与管理咨询，选择时核对执业资质。 |
-| 大模型对话助手 | 14 | 通用大模型对话产品，覆盖国内外主流助手，按推理能力、上下文长度与价格挑选。 |
+
 | 播客 | 14 | 播客与音频内容站点，覆盖节目平台、录制与剪辑工具，做节目时录制与分发可以分开选。 |
 | 数据平台与热点 | 14 | 热点与选题数据平台，覆盖趋势榜单、舆情与关键词热度，写选题前先用数据验证需求。 |
 | 文化 | 14 | 文化类站点合集，覆盖饮食、汽车与地域文化内容，适合做背景阅读而非查具体数据。 |
@@ -200,7 +437,7 @@
 | 数学 | 13 | 数学学习与工具站点，覆盖教材、题库与计算工具，做题卡住时先看推导再看答案。 |
 | 构建工具与工程化 | 13 | 前端构建与工程化工具，覆盖打包器、脚手架与规范检查，升级前先看破坏性变更。 |
 | 核心框架与元框架 | 13 | 前端核心框架与元框架，覆盖 React、Vue、Next 等生态，选型时对比渲染模式与生态成熟度。 |
-| 流媒体 | 13 | 流媒体平台入口，覆盖影视、音乐与直播订阅，注意地区限制与订阅叠加成本。 |
+
 | 海外券商与全球市场 | 13 | 海外券商与全球市场入口，覆盖港美股开户与行情，涉及跨境资金时先确认合规路径。 |
 | 海外医疗与学术文献 | 13 | 海外医学文献与临床资源，覆盖期刊数据库与诊疗指南，查证据等级时优先看系统综述。 |
 | 游戏媒体与评测 | 13 | 游戏媒体与评测站点，覆盖评分、试玩与行业新闻，买游戏前多看几家评测。 |
@@ -264,7 +501,7 @@
 | 规则 | 12 | 运动规则与竞赛规程站点，覆盖各项目规则、判罚说明与赛事章程，看比赛争议时可对照原文。 |
 | 视频影音 | 12 | 长视频平台与影音资源，覆盖剧集、电影与纪录片，注意版权区域与清晰度选项。 |
 | 记账与个人财务 | 12 | 记账与个人财务工具，覆盖流水记录、预算与报表，坚持记三个月比频繁换工具更有用。 |
-| 论文资讯与学习 | 12 | 论文资讯与学习资源，覆盖前沿论文解读、课程与综述，追进展时先看引用量再读全文。 |
+
 | 证券公司与行情软件 | 12 | 证券公司官网与行情软件，覆盖开户、交易与研报，选券商时对比佣金、两融与系统稳定性。 |
 | 购买比价与折扣追踪 | 12 | 游戏购买比价与折扣追踪，覆盖多平台价格、史低与促销日历，买前先看是否锁区。 |
 | 赛事 | 12 | 赛事信息与赛程站点，覆盖电竞赛事与体育联赛，查时间与对阵时以官方赛程为准。 |

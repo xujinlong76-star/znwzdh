@@ -97,11 +97,7 @@ describe('favorites 同步引擎', () => {
   })
 
   it('服务端 5xx 走退避重试，首次失败不立即标红', async () => {
-    let calls = 0
-    const push = vi.fn(async () => {
-      calls += 1
-      return { ok: false, errorKind: 'server_5xx' as const }
-    })
+    const push = vi.fn(async () => ({ ok: false, errorKind: 'server_5xx' as const }))
     const engine = createFavoritesSyncEngine({ isAuthed: () => true, push })
     await engine.enqueue(mkMutation('a'))
     await engine.flush()

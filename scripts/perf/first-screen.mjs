@@ -16,7 +16,8 @@
  *   - fullyVisibleCards 完全落在视口内的卡片数（不含被裁切的）
  *   - visibleRows       可见卡片行数
  *   - cols              真实列数（读 data-grid-cols，ResizeObserver 写入）
- *   - orphanGroups      卡片数不是列数整倍数的分组数（应为 0）
+ *   - orphanGroups      收起/限量 teaser 网格（data-grid-folded）中卡片数不是列数
+ *                       整倍数的分组数（应为 0）；完整展开组按主聊裁决豁免
  *
  * 用法：
  *   node scripts/perf/first-screen.mjs
@@ -26,6 +27,7 @@
 
 import { chromium } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
 
 function parseArgs(argv) {
   const args = { base: process.env.NAVHUB_BASE_URL || 'http://127.0.0.1:3111', viewports: null, json: null }
@@ -50,6 +52,27 @@ function parseArgs(argv) {
   return args
 }
 
+/**
+ * 纯函数：给定网格摘要，计算「孤儿组」数。导出以便回归测试无需真实浏览器。
+ *
+ * 口径与 e2e/category-block-a11y.spec.ts:49-70 严格同源：
+ *   - 只统计收起/限量 teaser 网格（data-grid-folded），完整展开组（data-grid-expanded）
+ *     按 2026-11-26 主聊裁决豁免——末行不满是自然收尾，不是布局缺陷；
+ *   - 只检查达到预览上限（cols * 2）的分组，少于该数的自然收尾不算孤儿；
+ *   - cols 为 0（属性还没落地）时返回 0，避免在中间态上误判。
+ *
+ * @param {{folded: boolean, cardCount: number}[]} grids
+ * @param {number} cols
+ * @returns {number}
+ */
+export function countOrphanGroups(grids, cols) {
+  if (!cols) return 0
+  const previewTarget = cols * 2
+  return grids.filter(
+    (g) => g.folded && g.cardCount > 0 && g.cardCount >= previewTarget && g.cardCount % cols !== 0,
+  ).length
+}
+
 /** 在页面里跑一次度量，返回该视口的首屏指标。 */
 async function measure(page, viewport) {
   await page.setViewportSize({ width: viewport.width, height: viewport.height })
@@ -65,7 +88,13 @@ async function measure(page, viewport) {
     { timeout: 15_000 },
   )
 
-  return page.evaluate(() => {
+  // cols 写入后 React 还要再渲染一帧才按新列数切片卡片；只等属性会在
+  // 「cols 已更新、卡片数还是旧值」的中间态抓到假孤儿。对齐 e2e:45-47 等两帧。
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  )
+
+  const raw = await page.evaluate(() => {
     const vh = window.innerHeight
     const cards = Array.from(document.querySelectorAll('.nav-card-deferred'))
     const first = cards[0]?.getBoundingClientRect()
@@ -79,14 +108,16 @@ async function measure(page, viewport) {
       (a, b) => a - b,
     )
 
-    const grids = Array.from(document.querySelectorAll('[data-nav-grid]')).filter(
-      (g) => g.querySelectorAll(':scope > .nav-card-deferred').length > 0,
-    )
-    const cols = grids[0] ? Number(grids[0].dataset.gridCols) || 0 : 0
-    const orphanGroups = cols
-      ? grids.filter((g) => g.querySelectorAll(':scope > .nav-card-deferred').length % cols !== 0)
-          .length
-      : 0
+    const allGrids = Array.from(document.querySelectorAll('[data-nav-grid]'))
+    const cols = Number(allGrids[0]?.dataset.gridCols) || 0
+    // 只取有卡片的网格摘要；folded/expanded 标记在 Node 侧用纯函数判定，
+    // 让孤儿组口径可被单元测试锁定，不再依赖真实浏览器。
+    const grids = allGrids
+      .filter((g) => g.querySelectorAll(':scope > .nav-card-deferred').length > 0)
+      .map((g) => ({
+        folded: g.hasAttribute('data-grid-folded'),
+        cardCount: g.querySelectorAll(':scope > .nav-card-deferred').length,
+      }))
 
     return {
       firstCardTop: first ? Math.round(first.top) : null,
@@ -94,11 +125,14 @@ async function measure(page, viewport) {
       fullyVisibleCards: fullyVisible,
       visibleRows: rows.length,
       cols,
-      orphanGroups,
+      grids,
       horizontalOverflow:
         document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
     }
   })
+
+  const { grids, ...rest } = raw
+  return { ...rest, orphanGroups: countOrphanGroups(grids, raw.cols) }
 }
 
 /**
@@ -182,7 +216,12 @@ async function main() {
   if (broken) process.exitCode = 1
 }
 
-main().catch((err) => {
-  console.error('[first-screen] 失败：', err)
-  process.exitCode = 1
-})
+// 仅在「直接执行本文件」时跑主流程；被测试 import 时只暴露纯函数，
+// 避免测试进程也去启动浏览器 / 打真实站点。
+const invokedUrl = process.argv[1] ? pathToFileURL(process.argv[1]).href : ''
+if (invokedUrl === import.meta.url) {
+  main().catch((err) => {
+    console.error('[first-screen] 失败：', err)
+    process.exitCode = 1
+  })
+}

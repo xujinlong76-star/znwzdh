@@ -41,8 +41,9 @@ describe("搜索面板键盘导航", () => {
     expect(src).toContain("e.key === 'Escape'");
   });
 
-  it("失焦后不拦截其它弹窗的 Escape", () => {
-    expect(src).toContain("if (document.activeElement !== inputRef.current) return");
+  it("不拦截其它模态弹窗的 Escape，且在搜索面板打开态可正常收起", () => {
+    expect(src).toContain("hasOpenModal");
+    expect(src).toContain("searchRef.current?.contains");
   });
 
   it("导航列表与 DOM 顺序一致：插件在前、站点命中在后", () => {

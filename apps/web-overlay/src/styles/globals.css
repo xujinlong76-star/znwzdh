@@ -29,7 +29,7 @@
 
 /* app 路由树：一级目录（被 .gitignore 的 apps/web/src/app/* 忽略）+ 二级特殊子树。 */
 @source '../app/{actions,admin,algorithms,ask,auth,brief,category,collections,compare,components,custom,drama,exam,favorites,feed.xml,fonts,graph,hot,import,me,offline,pack,preferences,pub,s,scenes,search,similar,site,sites,styles,submit,tags,types,vm,weather}/**/*.{js,ts,jsx,tsx,mdx}';
-@source '../app/api/{admin,auth,cron,csp-report,extension,favicon,favicon-im,health,hub,me,media,navigation,og,resource,rss,site,site-config,similar,submissions,videos,weather,website-metadata}/**/*.{js,ts,jsx,tsx,mdx}';
+@source '../app/api/{admin,auth,cron,csp-report,extension,favicon,favicon-im,health,hub,me,media,navigation,og,resource,revalidate,rss,site,site-config,similar,submissions,videos,weather,website-metadata}/**/*.{js,ts,jsx,tsx,mdx}';
 @source '../app/videos/{player,v,feed.xml,sitemap.xml}/**/*.{js,ts,jsx,tsx,mdx}';
 @source '../app/admin/data/**/*.{js,ts,jsx,tsx,mdx}';
 /* `data/` 目录名被 .gitignore 的通配规则剪枝，必须指到目录内部才能扫到 */
@@ -93,6 +93,10 @@
 
   /* P2-8：信息蓝（blue-500 #3b82f6），供光晕/极光等装饰色走 Token。 */
   --color-info: hsl(var(--info));
+  /* 信息蓝的「文字」专用档（与作装饰底色的 --info 分离，照抄 --destructive-text）：
+     --info 是 blue-500，当小字用对白仅 3.68:1 不过 AA，故 chip/横幅文字一律走
+     text-info-foreground。类名 text-info-foreground。 */
+  --color-info-foreground: hsl(var(--info-foreground));
 
   --color-muted: hsl(var(--muted));
   --color-muted-foreground: hsl(var(--muted-foreground));
@@ -301,6 +305,9 @@
     --category: 239 84% 67%; /* indigo-500 */
     --category-foreground: 245 58% 51%; /* indigo-700 */
     --info: 217 91% 60%; /* blue-500 #3b82f6（P2-8 光晕/极光装饰色） */
+    /* 信息蓝文字档（浅）：blue-700 #1D4ED8 对白 6.66:1（--info 当文字用仅 3.68:1）。
+       2026-11-25 P2-6：搜索面板 chip/横幅的 text-blue-700 类迁到 text-info-foreground。 */
+    --info-foreground: 224 76% 48%;
     --border: 240 5.9% 90%;
     --input: 240 5.9% 90%;
     /* 控件边界加强档：#8F8F99，对白 3.22:1（WCAG 1.4.11 ≥3:1）。
@@ -404,6 +411,8 @@
     --pinned-foreground: 43 96% 56%; /* amber-400 */
     --success-foreground: 158 64% 52%; /* emerald-400 */
     --category-foreground: 234 89% 74%; /* indigo-400 */
+    /* 信息蓝文字档（深）：blue-400 #60A5FA 对深底 7.84:1。 */
+    --info-foreground: 213 94% 68%;
     --border: 240 3.7% 15.9%;
     --input: 240 3.7% 15.9%;
     /* 控件边界加强档（深）：#66666E，对深底 3.17:1（≥3:1）。
@@ -699,7 +708,9 @@
 
   .nav-card-glow {
     position: relative;
-    transition: all var(--duration-base) var(--ease-out);
+    transition: border-color var(--duration-base) var(--ease-out),
+      box-shadow var(--duration-base) var(--ease-out),
+      transform var(--duration-base) var(--ease-out);
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -770,6 +781,12 @@
   .nav-card-deferred {
     content-visibility: auto;
     contain-intrinsic-size: auto 92px;
+  }
+
+  /* DIY 编辑态关闭单卡 content-visibility（它会隐式启用 contain: paint 裁切卡外浮层），
+     确保卡片顶边外上方的悬浮编辑胶囊与左上角蓝底白钩角标完整显示零裁切。 */
+  [data-diy-editing="true"] .nav-card-deferred {
+    content-visibility: visible;
   }
 
   .depth-card {
@@ -940,7 +957,7 @@
    刻意写在任何 @layer 之外：未分层声明优先于全部分层工具类，与上面
    移动字号同一机制，opacity: 1 与 pointer-events: auto 能压过卡片内联
    的 opacity-0 / pointer-events-none。 */
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .nav-card-actionbar {
     opacity: 1;
     pointer-events: auto;
@@ -954,6 +971,11 @@
    --card-alpha 由 navigation-content.tsx 注入（JS 侧已 clamp 0.88~1.0）。 */
 .nav-card-deferred {
   background-color: hsl(var(--card) / var(--card-alpha, 0.88));
+}
+
+[data-has-wallpaper="true"] .nav-card-deferred {
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
 /* F4 补充：热区 navigation-card.tsx 仍有两处 text-muted-foreground/90 透明度变体
@@ -1023,4 +1045,15 @@ html[data-pruned~="feat:keyboard-hint"] [data-feature-id="feat:keyboard-hint"] {
    按照常穿透到弹窗，不影响弹窗的模态行为。 */
 [data-sonner-toast] {
   pointer-events: auto;
+}
+
+/* DIY 排版编辑态免打扰隔离：编辑画布时暂时隐退小猫猫挂件/右侧边缘箭头与右下角回顶浮坞，
+   彻底消除对 12 列画布右侧缩放手柄（block-resize-e/se）及移动端底部「✓ 完成」按钮的遮挡。
+   退出编辑态立即自动恢复，不修改任何用户偏好配置。 */
+html[data-diy-editing="true"] #xiaomaomao,
+html[data-diy-editing="true"] .xm-tab,
+html[data-diy-editing="true"] [data-testid="global-floating-dock"] {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
 }

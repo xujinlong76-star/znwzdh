@@ -320,6 +320,10 @@ export function filterDisplayTags(
   return typeof maxTags === 'number' && maxTags > 0 ? result.slice(0, maxTags) : result
 }
 
+// 两级 WeakMap 缓存（按 categoryNames -> item 引用缓存清洗结果）：
+// 既避免每帧重复计算 Levenshtein 编辑距离，又保持对象引用稳定让 React.memo(NavigationCard) 100% 命中。
+const sanitizeCache = new WeakMap<ReadonlySet<string>, WeakMap<object, unknown>>()
+
 /**
  * 生成一个 tags 已清洗的浅拷贝，供卡片直接消费。
  * 站点对象里没有 tags 时原样返回，避免为每条记录都分配新对象。
@@ -331,6 +335,23 @@ export function sanitizeSiteTags<T extends object>(
 ): T {
   const tags = (item as { tags?: unknown }).tags
   if (!Array.isArray(tags)) return item
+  if (!options) {
+    let byItem = sanitizeCache.get(categoryNames)
+    if (byItem && byItem.has(item)) {
+      return byItem.get(item) as T
+    }
+    const cleaned = filterDisplayTags(tags as readonly string[], categoryNames)
+    const result =
+      cleaned.length === tags.length && cleaned.every((t, i) => t === tags[i])
+        ? item
+        : ({ ...item, tags: cleaned } as T)
+    if (!byItem) {
+      byItem = new WeakMap<object, unknown>()
+      sanitizeCache.set(categoryNames, byItem)
+    }
+    byItem.set(item, result)
+    return result
+  }
   const cleaned = filterDisplayTags(tags as readonly string[], categoryNames, options)
   if (cleaned.length === tags.length && cleaned.every((t, i) => t === tags[i])) {
     return item

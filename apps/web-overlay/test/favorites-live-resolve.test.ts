@@ -1,0 +1,310 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import {
+  buildLiveIndex,
+  flattenNavigationItems,
+  resolveFavorite,
+  resolveFavorites,
+  resolveMovedSiteIdById,
+  type FavoriteDisplayFields,
+  type LiveSiteEntry,
+} from '../src/lib/favorites-live-resolve'
+import { parseUniversalBookmarks } from '../src/lib/favorites-export-import'
+
+/**
+ * 收藏快照 live 回填（渲染时，不写盘）。
+ * 回归重点：旧收藏在条目改链/改名后仍指向旧值；回填只覆盖展示字段，
+ * 查不到就原样返回，自定义链接与最近使用绝不碰。
+ */
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+
+function overlayJson(rel: string): unknown {
+  const candidates = [resolve(HERE, '..', rel), resolve(HERE, '..', '..', 'web-overlay', rel)]
+  const hit = candidates.find((p) => p.replace(/\\/g, '/').includes('/web-overlay/') && existsSync(p))
+  if (!hit) throw new Error('无法定位 overlay 文件 ' + rel)
+  return JSON.parse(readFileSync(hit, 'utf8')) as unknown
+}
+
+const PIXLR_ENTRY: LiveSiteEntry = {
+  id: 'nav-6f5f8bed5bfb',
+  title: 'Pixlr Remove BG',
+  href: 'https://pixlr.com/remove-background',
+  icon: 'https://pixlr.com/favicon.ico',
+  description: '免费在线 AI 抠图去背景',
+}
+
+const OTHER_ENTRY: LiveSiteEntry = {
+  id: 'nav-other',
+  title: '某站新名',
+  href: 'https://example.com/new',
+  icon: 'https://example.com/favicon.ico',
+  description: '新描述',
+}
+
+const NO_ICON_ENTRY: LiveSiteEntry = {
+  id: 'nav-no-icon',
+  title: '无图标站',
+  href: 'https://noicon.example.com/',
+}
+
+const INDEX = buildLiveIndex([PIXLR_ENTRY, OTHER_ENTRY, NO_ICON_ENTRY])
+
+const fav = (over: Partial<FavoriteDisplayFields> & { siteId: string }): FavoriteDisplayFields => ({
+  title: '旧标题',
+  href: 'https://old.example.com/',
+  icon: 'https://old.example.com/favicon.ico',
+  description: '旧描述',
+  ...over,
+})
+
+const OLD_REMOVE_BG = (): FavoriteDisplayFields =>
+  fav({
+    siteId: 'nav-03b44480b539',
+    title: 'Remove.bg',
+    href: 'https://www.remove.bg',
+    icon: 'https://remove.bg/favicon.ico',
+    description: 'AI 一键抠图去背景',
+    note: '抠图备用',
+    tags: ['设计'],
+    folderId: 'folder-1',
+    createdAt: 1700000000000,
+  } as FavoriteDisplayFields & { note: string; tags: string[]; folderId: string; createdAt: number })
+
+describe('flattenNavigationItems', () => {
+  it('展平 navigationItems → subCategories → items 三层', () => {
+    const entries = flattenNavigationItems({
+      navigationItems: [
+        {
+          id: 'reg-a',
+          title: '分类 A',
+          subCategories: [
+            { id: 'sub-a', items: [PIXLR_ENTRY, OTHER_ENTRY] },
+            { id: 'sub-b', items: [NO_ICON_ENTRY] },
+          ],
+        },
+      ],
+    })
+    expect(entries.map((e) => e.id)).toEqual(['nav-6f5f8bed5bfb', 'nav-other', 'nav-no-icon'])
+  })
+
+  it('兼容平铺数组与 { items } 包裹', () => {
+    expect(flattenNavigationItems([PIXLR_ENTRY]).map((e) => e.id)).toEqual(['nav-6f5f8bed5bfb'])
+    expect(flattenNavigationItems({ items: [OTHER_ENTRY] }).map((e) => e.id)).toEqual(['nav-other'])
+  })
+
+  it('跳过 enabled=false 与缺 id/title/href 的条目，同 id 只留第一条', () => {
+    const entries = flattenNavigationItems({
+      navigationItems: [
+        {
+          subCategories: [
+            {
+              items: [
+                { ...OTHER_ENTRY, enabled: false },
+                { id: 'bad', title: '缺链接' },
+                PIXLR_ENTRY,
+                { ...PIXLR_ENTRY, title: '重复 id 改名版' },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+    expect(entries).toEqual([PIXLR_ENTRY])
+  })
+})
+
+describe('resolveFavorite', () => {
+  it('siteId 命中：旧快照换成 live 标题/链接/图标/描述，用户字段原样保留', () => {
+    const old = OLD_REMOVE_BG()
+    const resolved = resolveFavorite(old, INDEX)
+    expect(resolved).toMatchObject({
+      siteId: 'nav-03b44480b539',
+      title: 'Pixlr Remove BG',
+      href: 'https://pixlr.com/remove-background',
+      icon: 'https://pixlr.com/favicon.ico',
+      description: '免费在线 AI 抠图去背景',
+      note: '抠图备用',
+      tags: ['设计'],
+      folderId: 'folder-1',
+      createdAt: 1700000000000,
+    })
+    expect(resolved).not.toBe(old)
+  })
+
+  it('别名命中：浏览器导入的 bm-* 收藏按旧 href 指纹找到新条目', () => {
+    const imported = fav({
+      siteId: 'bm-12345678-16',
+      title: 'Remove.bg',
+      href: 'https://www.remove.bg',
+      icon: 'https://remove.bg/favicon.ico',
+    })
+    expect(resolveFavorite(imported, INDEX).href).toBe('https://pixlr.com/remove-background')
+  })
+
+  it('别名命中容忍 www/尾斜杠/追踪参数等 href 变体', () => {
+    for (const href of [
+      'https://remove.bg/',
+      'http://www.remove.bg',
+      'https://www.remove.bg/?utm_source=nav',
+    ]) {
+      const imported = fav({ siteId: 'bm-999-16', title: 'Remove.bg', href })
+      expect(resolveFavorite(imported, INDEX).href).toBe(
+        'https://pixlr.com/remove-background',
+      )
+    }
+  })
+
+  it('自定义链接 custom_site_* 绝不回填，哪怕 href 是已下线域名', () => {
+    const custom = fav({
+      siteId: 'custom_site_1700000000000_ab12',
+      title: '我自己的抠图',
+      href: 'https://www.remove.bg',
+    })
+    expect(resolveFavorite(custom, INDEX)).toBe(custom)
+  })
+
+  it('live 查不到：原样返回同一对象，不删不改', () => {
+    const gone = fav({ siteId: 'nav-gone', title: '已下架站', href: 'https://gone.example.com/' })
+    expect(resolveFavorite(gone, INDEX)).toBe(gone)
+  })
+
+  it('索引为空（未加载/拉取失败/离线）：原样返回同一对象', () => {
+    const old = OLD_REMOVE_BG()
+    expect(resolveFavorite(old, null)).toBe(old)
+  })
+
+  it('live 条目缺图标/描述时保留快照值，不洗成 undefined', () => {
+    const old = fav({
+      siteId: 'nav-no-icon',
+      title: '旧名',
+      href: 'https://old.example.com/',
+      icon: 'https://old.example.com/favicon.ico',
+      description: '旧描述',
+    })
+    expect(resolveFavorite(old, INDEX)).toMatchObject({
+      title: '无图标站',
+      href: 'https://noicon.example.com/',
+      icon: 'https://old.example.com/favicon.ico',
+      description: '旧描述',
+    })
+  })
+
+  it('快照已是 live 值：返回同一对象，不产生新引用', () => {
+    const current = fav({
+      siteId: 'nav-6f5f8bed5bfb',
+      title: 'Pixlr Remove BG',
+      href: 'https://pixlr.com/remove-background',
+      icon: 'https://pixlr.com/favicon.ico',
+      description: PIXLR_ENTRY.description,
+    })
+    expect(resolveFavorite(current, INDEX)).toBe(current)
+  })
+})
+
+describe('resolveFavorites', () => {
+  it('混合列表：变的换新引用，不变的保持原引用', () => {
+    const old = OLD_REMOVE_BG()
+    const gone = fav({ siteId: 'nav-gone', title: '已下架站', href: 'https://gone.example.com/' })
+    const out = resolveFavorites([old, gone], INDEX)
+    expect(out[0]).not.toBe(old)
+    expect(out[0]?.href).toBe('https://pixlr.com/remove-background')
+    expect(out[1]).toBe(gone)
+  })
+
+  it('索引为空或列表为空：返回原数组引用，不触发下游重算', () => {
+    const list = [OLD_REMOVE_BG()]
+    expect(resolveFavorites(list, null)).toBe(list)
+    expect(resolveFavorites([], INDEX)).toEqual([])
+  })
+})
+
+describe('真实 navigation.json 端到端（本基底 393 站）', () => {
+  it('旧 Remove.bg 收藏按真实数据解析到 Pixlr', () => {
+    const nav = overlayJson('src/navsphere/content/navigation.json')
+    const entries = flattenNavigationItems(nav)
+    expect(entries.length).toBe(393)
+    const index = buildLiveIndex(entries)
+    const resolved = resolveFavorite(OLD_REMOVE_BG(), index)
+    expect(resolved).toMatchObject({
+      title: 'Pixlr Remove BG',
+      href: 'https://pixlr.com/remove-background',
+      icon: 'https://pixlr.com/favicon.ico',
+    })
+    expect(resolved.description).toBe('免费在线 AI 抠图去背景')
+  })
+})
+
+/**
+ * 别名归一后条目的渲染（W8 §4 测试 9，05:22 轮 W7）。
+ * 归一产物（新 siteId + 旧 href）经 resolveFavorites 显示为 Pixlr；
+ * live 索引为空时原样返回旧 href（离线降级回归，不静默改写、不删除）。
+ */
+describe('归一后条目经 resolveFavorites 显示（W8 §4 9）', () => {
+  const normalizedFromParse = () => {
+    const json = JSON.stringify({
+      version: 1,
+      items: [
+        {
+          siteId: 'bm-1a2b3c4d-10',
+          title: 'Remove.bg',
+          href: 'https://remove.bg',
+          description: 'AI 一键抠图去背景',
+          note: '抠图备用',
+          tags: ['设计'],
+        },
+      ],
+    })
+    const parsed = parseUniversalBookmarks(json)
+    expect(parsed.ok).toBe(true)
+    expect(parsed.items).toHaveLength(1)
+    // 解析层已归一：siteId 是新导航 id，href 仍是旧文件值。
+    expect(parsed.items[0]!.siteId).toBe('nav-6f5f8bed5bfb')
+    expect(parsed.items[0]!.href).toBe('https://remove.bg/')
+    return parsed.items
+  }
+
+  it('9：归一后条目经 resolveFavorites 显示为 Pixlr，siteId 不变、用户字段保留', () => {
+    const items = normalizedFromParse()
+    const out = resolveFavorites(items, INDEX)
+    expect(out).toHaveLength(1)
+    expect(out[0]).toMatchObject({
+      siteId: 'nav-6f5f8bed5bfb',
+      title: 'Pixlr Remove BG',
+      href: 'https://pixlr.com/remove-background',
+      icon: 'https://pixlr.com/favicon.ico',
+      note: '抠图备用',
+      tags: ['设计'],
+    })
+    expect(out[0]!.description).toBe('免费在线 AI 抠图去背景')
+    expect(out[0]).not.toBe(items[0])
+  })
+
+  it('9-离线降级：live 索引为空 Map 时原样返回旧 href，不改写不删除', () => {
+    const items = normalizedFromParse()
+    const out = resolveFavorites(items, new Map())
+    expect(out).toBe(items)
+    expect(out[0]).toMatchObject({ siteId: 'nav-6f5f8bed5bfb', href: 'https://remove.bg/' })
+  })
+
+  it('9-离线降级：live 索引为 null（未加载/拉取失败）时原样返回旧 href', () => {
+    const items = normalizedFromParse()
+    const out = resolveFavorites(items, null)
+    expect(out).toBe(items)
+    expect(out[0]).toMatchObject({ siteId: 'nav-6f5f8bed5bfb', href: 'https://remove.bg/' })
+  })
+})
+
+describe('resolveMovedSiteIdById（下线迁移 id 归一）', () => {
+  it('旧 remove.bg id 归一到 Pixlr', () => {
+    expect(resolveMovedSiteIdById('nav-03b44480b539')).toBe('nav-6f5f8bed5bfb')
+  })
+
+  it('未迁移的 id 原样返回', () => {
+    expect(resolveMovedSiteIdById('nav-6f5f8bed5bfb')).toBe('nav-6f5f8bed5bfb')
+    expect(resolveMovedSiteIdById('nav-other')).toBe('nav-other')
+    expect(resolveMovedSiteIdById('')).toBe('')
+  })
+})

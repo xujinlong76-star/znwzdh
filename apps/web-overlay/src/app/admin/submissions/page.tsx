@@ -35,6 +35,7 @@ import {
 } from "@/registry/new-york/ui/table"
 import { Badge } from "@/registry/new-york/ui/badge"
 import { safeHref } from '@/lib/safe-url'
+import { useToast } from '@/components/ui/use-toast'
 import {
     Loader2,
     CheckCircle,
@@ -50,6 +51,7 @@ import {
 import type { SubmissionIssue } from '@/types/submission'
 
 export default function SubmissionsPage() {
+    const { toast } = useToast()
     const [submissions, setSubmissions] = useState<SubmissionIssue[]>([])
     const [loading, setLoading] = useState(true)
     const [activeTab, setActiveTab] = useState('pending')
@@ -91,10 +93,10 @@ export default function SubmissionsPage() {
                 fetchSubmissions(activeTab)
                 setShowDetailDialog(false)
             } else {
-                alert(data.message)
+                toast({ title: String(data.message ?? '操作失败') })
             }
         } catch (error) {
-            alert('操作失败，请重试')
+            toast({ variant: 'destructive', title: '操作失败，请重试', description: error instanceof Error ? error.message : String(error) })
         } finally {
             setActionLoading(false)
         }
@@ -116,10 +118,10 @@ export default function SubmissionsPage() {
                 setShowDetailDialog(false)
                 setRejectReason('')
             } else {
-                alert(data.message)
+                toast({ title: String(data.message ?? '操作失败') })
             }
         } catch (error) {
-            alert('操作失败，请重试')
+            toast({ variant: 'destructive', title: '操作失败，请重试', description: error instanceof Error ? error.message : String(error) })
         } finally {
             setActionLoading(false)
         }

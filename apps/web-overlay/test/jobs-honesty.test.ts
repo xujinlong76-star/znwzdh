@@ -111,9 +111,64 @@ describe("SSE 解析失败：不许再说「实时推流已就绪」", () => {
 describe("入队失败：不能毫无反馈", () => {
   it("触发任务失败会告诉用户（与同页面的取消 / 重试一致）", () => {
     const src = code();
-    expect(src).toContain("alert('触发任务失败: '");
-    // 三层失败反馈必须都在：加载、入队、取消 / 重试
-    expect((src.match(/alert\(/g) || []).length).toBeGreaterThanOrEqual(3);
+    // 2026-11-29：页面反馈从阻塞式 alert 改为 useToast（Toaster 已挂在 admin/layout.tsx）。
+    // 守的是「失败必须有可见反馈」这条行为，不是某个具体 API：
+    // 三个动作（入队 / 取消 / 重试）各自都要抛出一条 destructive toast 并带原因。
+    expect(src).toContain("title: '触发任务失败'");
+    expect(src).toContain("title: '取消任务失败'");
+    expect(src).toContain("title: '重试任务失败'");
+    // 失败原因不许丢：三条都必须把 err 的 message 作为 description 交出去
+    expect((src.match(/description: err instanceof Error \? err\.message : String\(err\)/g) || []).length)
+      .toBeGreaterThanOrEqual(3);
+    // 旧写法必须真的消失（防止有人把 alert 留在旁边并行两套反馈）
+    expect(src).not.toContain("alert('触发任务失败: '");
+  });
+});
+
+describe("admin/jobs 快捷入队覆盖全部 JOB_KINDS", () => {
+  const EXPECTED_KINDS = [
+    "health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing",
+    "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance",
+    "user_data_audit", "backup_restore", "hotlist_refresh", "daily_brief",
+    "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh",
+    "plugin_url_health", "mcp_audit_reconciliation",
+  ] as const;
+
+  /** 取 KIND_CONFIG 的键（真实任务入口，不靠文本 grep 命中注释） */
+  function kindEntries(): string[] {
+    const src = code();
+    const start = src.indexOf("const KIND_CONFIG");
+    const body = src.slice(start, src.indexOf("const STATUS_MAP", start));
+    return [...body.matchAll(/^  ([a-z_]+): \{$/gm)].map((m) => m[1]);
+  }
+
+  it("19 个 kind 全部有入口（KIND_CONFIG 与 Runner 一一对应）", () => {
+    const keys = kindEntries();
+    expect(keys).toEqual([...EXPECTED_KINDS]);
+    expect(keys).toHaveLength(19);
+  });
+
+  it("backup_restore 不裸入队，改走冷备恢复向导", () => {
+    const src = code();
+    expect(src).toContain("if (kind === 'backup_restore')");
+    expect(src).toContain("'/admin/data/restore'");
+    // 判据必须是「拦截发生在裸 POST 之前」这件事本身，不是某个标识符的出现：
+    // MANUAL_ONLY_KINDS 只活在后端 jobs.ts，前端页面里它只出现在注释中，
+    // 而 code() 会剥掉注释 —— 断言它等于断言注释，永远不可能通过。
+    const guardAt = src.indexOf("if (kind === 'backup_restore')");
+    const postAt = src.indexOf("hubSend('/api/hub/jobs', 'POST'");
+    expect(guardAt).toBeGreaterThan(-1);
+    expect(postAt).toBeGreaterThan(-1);
+    expect(guardAt).toBeLessThan(postAt);
+    // 拦截必须真的 return，否则会穿到下面的 setEnqueuing 走正常入队
+    const guardBlock = src.slice(guardAt, postAt);
+    expect(guardBlock).toContain("return");
+  });
+
+  it("每个入口都经统一 enqueue 走 POST /api/hub/jobs（页面按钮真的能触发）", () => {
+    const src = code();
+    expect(src).toContain("onClick={() => void enqueue(kind)}");
+    expect(src).toContain("hubSend('/api/hub/jobs', 'POST'");
   });
 });
 

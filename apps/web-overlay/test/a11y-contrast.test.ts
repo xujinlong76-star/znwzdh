@@ -378,8 +378,21 @@ describe('rose/sky 残留 32 处：正文小字 -600→-700 配 dark:-400', () =
     expect(widget).not.toContain('text-rose-600')
   })
 
-  it('分类区移除按钮与收起提示：R24/S8，浅色 -700 配 dark:-400', () => {
-    expect(categorySection).toContain('text-[11px] font-medium text-rose-700 dark:text-rose-400 bg-rose-500/10')
+  it('分类区移除入口与收起提示：W31 后台重构后改断行为不变量', () => {
+    // R24/S8 原锁的是子分类头部的 rose-700 药丸按钮（HEAD
+    // navigation-category-section.tsx:1414 的 text-[11px] font-medium
+    // text-rose-700 dark:text-rose-400 bg-rose-500/10）。W31 的 WIP 把
+    // 子分类隐藏入口收进 CategoryInSituControls（isSubcategory 态 →
+    // handleHide → toggleHideCategory），药丸整体删除、rose 配方随之消失
+    // ——不是配色回退，是入口迁移。断不变量：
+    // ① 子分类仍渲染 in-situ 控制簇且带 isSubcategory；
+    // ② 隐藏行为仍在（toggleHideCategory）；
+    // ③ 冷区不留 rose/sky -600 残留。
+    expect(categorySection).toContain('<CategoryInSituControls')
+    expect(categorySection).toContain('isSubcategory')
+    const inSitu = overlayFile('src/components/category-in-situ-controls.tsx')
+    expect(inSitu).toContain('if (isSubcategory) {')
+    expect(inSitu).toContain('toggleHideCategory(categoryId)')
     expect(categorySection).toContain('bg-sky-500/10 text-sky-700 dark:text-sky-400 border border-sky-500/20')
     expect(categorySection).not.toContain('text-rose-600')
     expect(categorySection).not.toContain('text-sky-600')
@@ -522,8 +535,16 @@ describe('rose/sky 第二档 21 处：管理后台/纯图标/大字 -600→-700 
     // P1-15（2026-11-21）：卡片删除钮由 rose-700 改为语义 token text-destructive-text。
     // destructive-text 浅色 #BA1C1C（hsl 0 74% 42%）白底 6.42:1、深色 #F37272 深底 7.07:1，
     // 均超 AA 4.5:1，与 rose-700（6.29:1）等效；dark: 变体由 token 自身处理，不再单写。
+    // W31 修正：HEAD 里三档删除钮都写成 isEditingLayout 三元，`? 分支` 逐字重复 3 次；
+    // 工作树把紧凑档那一处合并成单一 class（不可点击时不渲染按钮，见
+    // navigation-card.tsx 的 renderDragControls/actionBar 条件），语义等价。
+    // 断不变量：三档各有一个“隐藏此站点”按钮，且 hover 均为 destructive。
     expect(navCard).toContain('"text-destructive-text hover:text-destructive-text hover:bg-destructive/15"')
-    expect(navCard.split('\n').filter((l) => l.includes('text-destructive-text hover:text-destructive-text'))).toHaveLength(3)
+    const hideButtons = [
+      ...navCard.matchAll(/<Button[\s\S]{0,900}?title="🙈 隐藏此站点[^"]*"[\s\S]{0,900}?>/g),
+    ]
+    expect(hideButtons).toHaveLength(3)
+    for (const b of hideButtons) expect(b[0]).toContain('hover:text-destructive-text')
     expect(navCard).not.toContain('text-rose-600')
     expect(spotlight2).toContain('bg-rose-500/10 text-rose-700 dark:text-rose-400 flex items-center justify-center shrink-0')
     expect(pluginsPage).toContain("tone: 'text-sky-700 dark:text-sky-400'")

@@ -3,7 +3,7 @@
  *
  * 半切换否决 / 脏场景否决 / 回滚 / 删除回落 / 深色暂停 / data-accent
  * 优先全部走可注入的假 deps；DOM 行为（data-accent 的最终落点）按
- * 仓库惯例补源码守卫：use-home-diy 的 effect 必须经
+ * 仓库惯例补源码守卫：use-home-diy 的 syncAccentOnce 必须经
  * resolveDiyDataAccent 裁决，皮肤 accent 优先于 DIY accentColor。
  */
 import { describe, expect, it } from 'vitest'
@@ -526,8 +526,10 @@ describe('深色暂停与 data-accent 优先', () => {
     expect(resolveDiyDataAccent('rose', 'ocean')).toBe('ocean')
     expect(resolveDiyDataAccent('rose', 'violet')).toBe('violet')
     expect(resolveDiyDataAccent('rose', null)).toBe('rose')
+    expect(resolveDiyDataAccent('rose', '')).toBe('rose')
     expect(resolveDiyDataAccent('default', null)).toBeNull()
     expect(resolveDiyDataAccent('default', undefined)).toBeNull()
+    expect(resolveDiyDataAccent('default', 'ocean')).toBe('ocean')
   })
 
   it('切场景后布局 accentColor 与皮肤 accent 对齐（可映射时）', async () => {
@@ -548,32 +550,55 @@ describe('深色暂停与 data-accent 优先', () => {
     expect(world.diy.accentColor).toBe('violet')
   })
 
-  it('源码守卫：use-home-diy 的 data-accent effect 必须经 resolveDiyDataAccent 裁决', () => {
+  it('源码守卫：syncAccentOnce 必须经 resolveDiyDataAccent 裁决，effect 只负责触发', () => {
     const source = readFileSync(
       fileURLToPath(new URL('../src/lib/modular/use-home-diy.ts', import.meta.url)),
       'utf8',
     )
-    expect(source).toContain('resolveDiyDataAccent(config.accentColor')
-    // effect 里不许再有直接拿 config.accentColor 写 data-accent 的旁路
+    const syncStart = source.indexOf('function syncAccentOnce(')
+    const syncEnd = source.indexOf('export function useHomeDIY(', syncStart)
+    expect(syncStart).toBeGreaterThan(-1)
+    expect(syncEnd).toBeGreaterThan(syncStart)
+    const sync = source.slice(syncStart, syncEnd)
+    // 初次落点用当前组件值；主题事件回调读最新共享快照，避免闭包停留在旧强调色。
+    expect(sync).toContain('resolveDiyDataAccent(accentColor, getActiveTheme()?.accent)')
+    expect(sync).toContain('resolveDiyDataAccent(getHomeDiySnapshot().config.accentColor, getActiveTheme()?.accent)')
+    expect(sync).toContain("document.documentElement.setAttribute('data-accent', accent)")
+    expect(sync).toContain("document.documentElement.removeAttribute('data-accent')")
+    const effect = source.slice(syncEnd).match(/useEffect\(\(\) => \{([\s\S]*?)\}, \[config\.accentColor\]\)/)?.[1] ?? ''
+    expect(effect).toContain('syncAccentOnce(config.accentColor)')
+    // 两条裁决路径之外不许再有直接拿 config.accentColor 写 data-accent 的旁路。
     expect(source).not.toMatch(/setAttribute\('data-accent', config\.accentColor\)/)
   })
 
-  it('reset 后 DIY 强调色立即恢复：use-home-diy 监听 navhub_theme_changed 重算 data-accent，卸载时清理', () => {
+  it('reset 后 DIY 强调色立即恢复：全页单例监听主题事件并重算 data-accent', () => {
     const source = readFileSync(
       fileURLToPath(new URL('../src/lib/modular/use-home-diy.ts', import.meta.url)),
       'utf8',
     )
-    expect(source).toContain("window.addEventListener('navhub_theme_changed'")
-    expect(source).toContain("window.removeEventListener('navhub_theme_changed'")
-    // 监听回调里仍走同一裁决：reset 后 getActiveTheme() 为 null → 回到 DIY 值
-    expect(source).toContain('resolveDiyDataAccent(config.accentColor, getActiveTheme()?.accent)')
-    // 服务端渲染路径不跑监听
-    expect(source).toContain("typeof window === 'undefined'")
+    const syncStart = source.indexOf('function syncAccentOnce(')
+    const syncEnd = source.indexOf('export function useHomeDIY(', syncStart)
+    expect(syncStart).toBeGreaterThan(-1)
+    expect(syncEnd).toBeGreaterThan(syncStart)
+    const sync = source.slice(syncStart, syncEnd)
+    // 监听归模块级单例所有，不随某个组件 effect 卸载；否则最后一个组件卸载会
+    // 让仍存活的其他订阅者收不到 resetTheme 事件。重复调用只绑定一次。
+    expect(source).toContain('let accentListenerBound = false')
+    expect(source).toContain('let lastAppliedAccentKey: string | null = null')
+    expect(sync).toContain("if (!accentListenerBound && typeof window !== 'undefined')")
+    expect(sync).toContain('accentListenerBound = true')
+    expect(sync.match(/window\.addEventListener\('navhub_theme_changed', applyAccent\)/g)).toHaveLength(1)
+    expect(sync).toContain("window.addEventListener('navhub_theme_changed', applyAccent)")
+    expect(sync).not.toContain("window.removeEventListener('navhub_theme_changed'")
+    // 回调仍走同一裁决：reset 后 getActiveTheme() 为 null → 回到最新 DIY 值。
+    expect(sync).toContain('resolveDiyDataAccent(getHomeDiySnapshot().config.accentColor, getActiveTheme()?.accent)')
+    // 服务端没有 document，直接退出，不接触 DOM 或绑定监听。
+    expect(sync).toContain("if (typeof document === 'undefined') return")
     const runtime = readFileSync(
       fileURLToPath(new URL('../src/lib/plugins/theme-runtime.ts', import.meta.url)),
       'utf8',
     )
-    // resetTheme 必须派发该事件，否则重算永远不会被触发
+    // resetTheme 必须派发该事件，否则重算永远不会被触发。
     const resetAt = runtime.indexOf('export function resetTheme()')
     expect(resetAt).toBeGreaterThan(-1)
     expect(runtime.slice(resetAt, resetAt + 1200)).toContain("new CustomEvent('navhub_theme_changed'")

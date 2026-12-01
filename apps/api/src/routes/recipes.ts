@@ -33,8 +33,9 @@ import { guardedFetch } from "@navhub/ai";
 import { indexSite } from "../index-site.ts";
 import { resolveLlm } from "../llm-config.ts";
 import { callLlm } from "../llm-usage.ts";
+import { replyQuotaBlocked, reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
 import type { AppContext } from "../context.ts";
-import { safeJsonParse } from "./shared.ts";
+import { identityTrusted, requestIdentityOf, safeJsonParse } from "./shared.ts";
 
 /** 动态配方候选（与 /api/ai/find 同一立场：模型只能在站内候选里挑） */
 interface RecipeCandidate {
@@ -173,7 +174,16 @@ export const recipeRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
    * 解决痛点：用户搜索任意业务/开发/创作场景（如“跨境电商出海”、“短视频创作”、“独立开发变现”）时，
    * 不再受限于 3 条静态预设，而是自动结合站内真实馆藏合成端到端分阶段工具链配方。
    */
-  app.get("/api/recipes", { config: { scope: "public", cache: { maxAge: 300, etag: true } } }, async (req) => {
+  app.get(
+    "/api/recipes",
+    {
+      config: {
+        scope: "public",
+        cache: { maxAge: 300, etag: true },
+        rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 30, timeWindow: "1 minute" },
+      },
+    },
+    async (req, reply) => {
     const queryObj = (req.query ?? {}) as Record<string, string>;
     const q = String(queryObj.q ?? "").trim();
     if (!q) {
@@ -187,11 +197,13 @@ export const recipeRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     const normKey = q.toLowerCase();
 
     // 当查询长度 >= 2 且配置了有效 AI 密钥时，结合馆藏检索动态合成场景工作流配方
-    const llm = await resolveLlm(ctx);
+    const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
+    const llm = await resolveLlm(ctx, identity);
     if (q.length < 2 || !llm.provider.apiKey) {
       return { item: null, items: [] };
     }
 
+    let quotaHold: Awaited<ReturnType<typeof reserveLlmQuota>> | null = null;
     try {
       const searchRes = await ctx.search.search({ q, limit: 15, statuses: ["active"] });
       const hitIds = [...new Set((searchRes.hits ?? []).map((h) => h.siteId))];
@@ -222,6 +234,9 @@ export const recipeRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       if (cached) {
         return { item: cached, items: [cached], aiGenerated: true, cached: true };
       }
+
+      quotaHold = await reserveLlmQuota(ctx, identity, { source: llm.source });
+      if (!quotaHold.ok) return replyQuotaBlocked(reply, quotaHold.error);
 
       const prompt = `你是全球顶尖的场景化工具链架构师。用户搜索场景需求：「${q}」。
 请结合以下站内工具，定制一套包含 3 个阶段的精炼「场景工作流配方 (ArchitectureRecipe)」。
@@ -258,6 +273,7 @@ ${candidateContext}
 
       const res = await callLlm(ctx, llm, {
         scenario: "dynamic_recipe",
+        identity,
         messages: [{ role: "user", content: prompt }],
         json: true,
         thinking: false,
@@ -296,6 +312,8 @@ ${candidateContext}
       }
     } catch (err) {
       req.log.warn({ err: String(err), q }, "动态 AI 场景配方合成降级");
+    } finally {
+      if (quotaHold?.ok) await settleLlmQuota(ctx, quotaHold.hold);
     }
 
     return { item: null, items: [] };
@@ -306,7 +324,16 @@ ${candidateContext}
    * 解决痛点：用户输入任意两个工具对比（如 "ChatGPT vs Claude", "Notion vs Obsidian", "DeepSeek vs Kimi"）时，
    * 不再受限于 6 条预设，实时生成结构化优劣势、开源/收费协议与多维胜负裁决。
    */
-  app.get("/api/comparisons", { config: { scope: "public", cache: { maxAge: 300, etag: true } } }, async (req) => {
+  app.get(
+    "/api/comparisons",
+    {
+      config: {
+        scope: "public",
+        cache: { maxAge: 300, etag: true },
+        rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 30, timeWindow: "1 minute" },
+      },
+    },
+    async (req, reply) => {
     const q = String((req.query as Record<string, string>)?.q ?? "").trim();
     if (!q) {
       return { ok: false, matrix: null };
@@ -331,6 +358,7 @@ ${candidateContext}
     // 双向共用一条：[a,b] 排序后拼 key，"A vs B" 与 "B vs A" 命中同一份矩阵
     const pairKey = [rawA.toLowerCase(), rawB.toLowerCase()].sort().join("__vs__");
 
+    let quotaHold: Awaited<ReturnType<typeof reserveLlmQuota>> | null = null;
     try {
       const [resA, resB] = await Promise.all([
         ctx.search.search({ q: rawA, limit: 2, statuses: ["active"] }),
@@ -360,7 +388,8 @@ ${candidateContext}
         ? `${hitB.title} (${hitB.url}): ${hitB.description || ""}`
         : rawB;
 
-      const llm = await resolveLlm(ctx);
+      const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
+      const llm = await resolveLlm(ctx, identity);
       // P2-5 第 3 步：无 Key 不再回空，改为回结构化对照表本身（不调模型，
       // 不读 LLM 缓存——结构化表是纯函数，现场算即可）。
       if (!llm.provider.apiKey) {
@@ -391,10 +420,14 @@ ${candidateContext}
         dynamicComparisonCache.delete(cacheKey);
       }
 
+      quotaHold = await reserveLlmQuota(ctx, identity, { source: llm.source });
+      if (!quotaHold.ok) return replyQuotaBlocked(reply, quotaHold.error);
+
       const prompt = buildDynamicComparisonPrompt(rawA, rawB, context, infoA, infoB);
 
       const res = await callLlm(ctx, llm, {
         scenario: "dynamic_comparison",
+        identity,
         messages: [{ role: "user", content: prompt }],
         json: true,
         thinking: false,
@@ -437,6 +470,8 @@ ${candidateContext}
       }
     } catch (err) {
       req.log.warn({ err: String(err), q }, "动态 AI 竞品对比合成降级");
+    } finally {
+      if (quotaHold?.ok) await settleLlmQuota(ctx, quotaHold.hold);
     }
 
     return { ok: false, matrix: null };
@@ -739,7 +774,8 @@ ${candidateContext}
         return { ok: true, cached: true, ...cached };
       }
 
-      const llm = await resolveLlm(ctx);
+      const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
+      const llm = await resolveLlm(ctx, identity);
       if (!llm.provider.apiKey) {
         reply.code(503);
         return { ok: false, error: "AI 服务尚未就绪" };
@@ -782,9 +818,13 @@ ${toolSummary}
   ]
 }`;
 
+      const quota = await reserveLlmQuota(ctx, identity, { source: llm.source, estimatedTokens: 2048 });
+      if (!quota.ok) return replyQuotaBlocked(reply, quota.error);
+
       try {
         const res = await callLlm(ctx, llm, {
           scenario: "recipe_scaffold",
+          identity,
           messages: [{ role: "user", content: prompt }],
           json: true,
           thinking: false,
@@ -827,6 +867,8 @@ ${toolSummary}
       } catch (err: any) {
         reply.code(500);
         return { ok: false, error: "生成实战脚手架失败: " + (err?.message || String(err)) };
+      } finally {
+        await settleLlmQuota(ctx, quota.hold);
       }
     }
   );
@@ -917,15 +959,20 @@ ${candidateContext}
         return { ok: true, cached: true, ...cached };
       }
 
-      const llm = await resolveLlm(ctx);
+      const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
+      const llm = await resolveLlm(ctx, identity);
       if (!llm.provider.apiKey) {
         reply.code(503);
         return { ok: false, error: "AI 服务尚未就绪" };
       }
 
+      const quota = await reserveLlmQuota(ctx, identity, { source: llm.source });
+      if (!quota.ok) return replyQuotaBlocked(reply, quota.error);
+
       try {
         const res = await callLlm(ctx, llm, {
           scenario: "intent_action",
+          identity,
           messages: [{ role: "user", content: prompt }],
           json: true,
           thinking: false,
@@ -1007,6 +1054,8 @@ ${candidateContext}
       } catch (err: any) {
         reply.code(500);
         return { ok: false, error: "意图解析失败: " + (err?.message || String(err)) };
+      } finally {
+        await settleLlmQuota(ctx, quota.hold);
       }
     }
   );

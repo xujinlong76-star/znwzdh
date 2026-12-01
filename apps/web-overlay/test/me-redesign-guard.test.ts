@@ -41,6 +41,23 @@ describe('用户中心（/me）重新设计守卫', () => {
     expect(readyBlock.indexOf('<GrowthBanner')).toBeGreaterThan(readyBlock.indexOf('<EntryGroups'))
   })
 
+  it('最近操作接近视口才下载，并提供键盘与读屏可用的显式加载入口', () => {
+    const view = read('src/app/me/me-view.tsx')
+    expect(view).toContain("import('@/components/user-center/dashboard/recent-activity')")
+    expect(view).toContain("new IntersectionObserver(")
+    expect(view).toContain("{ rootMargin: '600px' }")
+    expect(view).toContain('aria-label="最近操作"')
+    expect(view).toContain('加载最近操作')
+    expect(view).toContain('onClick={load}')
+    expect(view).toContain('const handleReady = useCallback(() => {')
+    expect(view).toContain('hostRef.current?.focus()')
+    expect(view).toContain('<RecentActivity items={items} onReady={handleReady} />')
+
+    const recent = read('src/components/user-center/dashboard/recent-activity.tsx')
+    expect(recent).toContain('onReady?: () => void')
+    expect(recent).toContain('onReady?.()')
+  })
+
   it('匿名身份卡采用实线 Bento 样式并融合本机资产速览，不重复打印两遍匿名 ID', () => {
     const card = read('src/components/user-center/dashboard/account-card.tsx')
     expect(card).not.toContain('border-dashed')

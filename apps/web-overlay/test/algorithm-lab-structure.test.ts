@@ -390,7 +390,7 @@ describe("算法实验室 W1-2：LDP ε 滑块 + 分布对比 + 加噪排序", (
   });
 
   it("面板零网络请求：不含 fetch/axios/XMLHttpRequest", () => {
-    expect(panel()).not.toContain("fetch(");
+    expect(panel()).not.toMatch(/\bfetch\s*\(/);
     expect(panel()).not.toContain("axios");
     expect(panel()).not.toContain("XMLHttpRequest");
   });

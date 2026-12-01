@@ -17,6 +17,7 @@ import { ScrollArea } from '@/registry/new-york/ui/scroll-area'
 import { formatDuration } from '@/lib/video-format'
 import { Camera, Check, Copy, Download, Play, Sparkles, Captions, Upload } from 'lucide-react'
 import { highlightCaptionSegments, type CaptionSource } from '@/lib/video-caption-store'
+import type { PlaylistIndexItem } from '@/components/video-playlist-tree'
 import {
   chapterStartSec,
   type NavigationSubItem,
@@ -44,9 +45,11 @@ interface VideoPlayerSidePanelProps {
   setActiveTab: (tab: VideoPlayerTab) => void
   /** 「列表」tab 的内容（由 VideoPlaylistTree 渲染，展开状态归父组件） */
   playlist: ReactNode
-  allVideos: NavigationSubItem[]
+  /** 播放列表索引条目（只有 id/title/enabled/hasVideoConfig），用于列表计数与历史按 id 查找。 */
+  allVideos: PlaylistIndexItem[]
   selectedVideo: NavigationSubItem | null
-  setSelectedVideo: (video: NavigationSubItem | null) => void
+  /** 按视频 id 选中完整条目（历史/索引点击用；父组件负责按 id 取回含 videoConfig 的完整条目）。 */
+  onSelectVideoById: (id: string) => void
   chapters: VideoChapter[]
   aiSummary: VideoAISummary | null
   isLoadingAI: boolean
@@ -77,7 +80,7 @@ interface VideoPlayerSidePanelProps {
 export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
   const {
     activeTab, setActiveTab, playlist, allVideos, selectedVideo,
-    setSelectedVideo, chapters, aiSummary, isLoadingAI, handleSeekToChapter, handleCopyCode,
+    onSelectVideoById, chapters, aiSummary, isLoadingAI, handleSeekToChapter, handleCopyCode,
     handleOpenSandbox, copiedCodeId, chapterSeekSec, setChapterSeekSec, mindmapRoot,
     codeMilestones, danmakuList, transcriptList, filteredTranscript,
     transcriptSearchQuery, setTranscriptSearchQuery, handleExportTranscript, captionSource,
@@ -430,10 +433,7 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                                     historyList.map(h => (
                                         <button
                                             key={h.videoId}
-                                            onClick={() => {
-                                                const target = allVideos.find(v => v.id === h.videoId)
-                                                if (target) setSelectedVideo(target)
-                                            }}
+                                            onClick={() => onSelectVideoById(h.videoId)}
                                             className="w-full text-left p-2.5 rounded-lg border border-border/50 bg-card hover:bg-accent/50 transition-all text-xs space-y-1.5"
                                         >
                                             <p className="font-medium line-clamp-1 text-foreground">{h.title}</p>

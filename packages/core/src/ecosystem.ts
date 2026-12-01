@@ -57,6 +57,8 @@ export const ECOSYSTEM_MAP: Record<string, EnhancedSiteData> = {
     ],
     relations: [
       { targetTitle: "Ollama", targetUrl: "https://ollama.com", relationType: "alternative", isFreeOrOpenSource: true, note: "本地离线私有化运行大模型" },
+      { targetTitle: "ChatGPT", targetUrl: "https://chatgpt.com", relationType: "alternative", isFreeOrOpenSource: false, note: "通用对话与多模态闭源旗舰" },
+      { targetTitle: "Claude", targetUrl: "https://claude.ai", relationType: "alternative", isFreeOrOpenSource: false, note: "长上下文与代码编程闭源旗舰" },
     ],
     liveMetrics: { openSource: true },
   },

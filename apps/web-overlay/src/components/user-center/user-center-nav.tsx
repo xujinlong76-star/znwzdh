@@ -34,16 +34,18 @@ interface SubNavItem {
 interface DomainItem {
   href: string
   label: string
+  shortLabel: string
   subItems?: readonly SubNavItem[]
 }
 
 const DOMAINS: readonly DomainItem[] = [
-  { href: '/me', label: '概览' },
+  { href: '/me', label: '概览', shortLabel: '概览' },
   // 2026-11-21 结构重构：成长系统从 /me 概览底部迁至此独立 Tab。
-  { href: '/me/growth', label: '成长与任务' },
+  { href: '/me/growth', label: '成长与任务', shortLabel: '成长' },
   {
     href: '/favorites',
     label: '内容与收藏',
+    shortLabel: '收藏',
     subItems: [
       { href: '/favorites', label: '收藏与文件夹' },
       { href: '/me/watchlist', label: '追剧清单' },
@@ -56,6 +58,7 @@ const DOMAINS: readonly DomainItem[] = [
   {
     href: '/me/plugins',
     label: '扩展与工作台',
+    shortLabel: '扩展',
     subItems: [
       { href: '/me/plugins', label: '插件中心' },
       { href: '/me/workspaces', label: '工作空间' },
@@ -64,6 +67,7 @@ const DOMAINS: readonly DomainItem[] = [
   {
     href: '/preferences',
     label: '偏好与 AI',
+    shortLabel: '偏好',
     subItems: [
       { href: '/preferences', label: '偏好与 AI' },
       { href: '/me/settings', label: '全局设置' },
@@ -72,6 +76,7 @@ const DOMAINS: readonly DomainItem[] = [
   {
     href: '/me/account',
     label: '安全与数据',
+    shortLabel: '安全',
     subItems: [
       { href: '/me/account', label: '账号资料' },
       { href: '/me/vault', label: '云端金库' },
@@ -150,7 +155,7 @@ export function UserCenterNav() {
             href="/"
             aria-label="返回首页"
             title="返回首页"
-            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2 py-1.5 text-xs font-medium text-foreground/75 transition-all duration-200 hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-1.5 sm:px-2 py-1.5 text-xs font-medium text-foreground/75 transition-all duration-200 hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden />
             <span className="hidden lg:inline">返回首页</span>
@@ -159,7 +164,7 @@ export function UserCenterNav() {
         </div>
         <div
           ref={scrollContainerRef}
-          className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto pr-4 sm:gap-1 sm:pr-0 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent_100%)]"
+          className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto pr-4 sm:gap-1 sm:pr-0 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-sm:[mask-image:linear-gradient(to_right,black_92%,transparent_100%)]"
         >
           {DOMAINS.map((item) => {
             const isExact = pathname === item.href
@@ -175,14 +180,15 @@ export function UserCenterNav() {
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'relative shrink-0 whitespace-nowrap rounded-xl px-2 py-1.5 text-xs font-medium transition-all duration-200 md:px-2.5 lg:px-3',
+                  'relative shrink-0 whitespace-nowrap rounded-xl px-1.5 py-1.5 text-xs font-medium transition-all duration-200 sm:px-2 md:px-2.5 lg:px-3',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
                   active
                     ? 'bg-primary text-primary-foreground shadow-sm'
                     : 'text-foreground/75 hover:bg-muted/70 hover:text-foreground',
                 )}
               >
-                {item.label}
+                <span className="sm:hidden">{item.shortLabel}</span>
+                <span className="hidden sm:inline">{item.label}</span>
                 {showGrowthDot && (
                   <>
                     <span

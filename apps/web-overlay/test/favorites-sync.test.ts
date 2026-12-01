@@ -262,14 +262,16 @@ describe("登录用户：一次批量同步", () => {
     }
   });
 
-  it("本机为空但已有游标：仍拉一次增量（否则永不知云端新增）", async () => {
+  it("本机为空时强制全量合并（since=0），把云端旧收藏拉回来", async () => {
     installStorage({ "navhub.userId": "user-1", "navhub.favorites.sync.v1.user-1": "500" });
     const calls = stubFetch([200], { 200: batchBody([{ siteId: "remote-new" }], 600) });
     const r = await syncFavoritesToCloud();
     expect(calls.length).toBe(1);
     const payload = JSON.parse(calls[0].body ?? "{}") as { ops: unknown[]; since: number };
     expect(payload.ops).toHaveLength(0);
-    expect(payload.since).toBe(500);
+    // 本机为空 = 清过缓存或新设备登录：若沿用旧游标 500，游标之前推送的云端老收藏
+    // 永远拉不回来，用户会以为收藏全丢了。本地没有条目可被覆盖删除，全量合并是安全的。
+    expect(payload.since).toBe(0);
     expect(r.nextItems?.map((i) => i.siteId)).toEqual(["remote-new"]);
   });
 

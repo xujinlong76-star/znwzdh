@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import type { NavigationSubItem, SiteAction, SiteLiveMetrics, SiteRelation } from '@/types/navigation'
 import {
   Dialog,
@@ -14,6 +14,7 @@ import { SiteFavicon } from '@/components/site-favicon'
 import { ExternalLink, Star, Sparkles, Zap, ArrowRight, Eye, EyeOff, Search, AlertTriangle, Orbit, History, Pin, Copy, FileText, Activity, Check, Loader2 } from 'lucide-react'
 import { useToast } from '@/components/ui/use-toast'
 import { copyText } from '@/lib/clipboard'
+import { collectOtherDialogRoots, shouldDialogHandleEscape } from '@/lib/keyboard-guards'
 import { pinSiteToWorkbench } from '@/lib/modular/workbench-bridge'
 import { useFeatureMask } from '@/lib/modular/feature-mask-store'
 import { Button } from '@/registry/new-york/ui/button'
@@ -65,6 +66,45 @@ export function SitePeekDialog({
   const { removeFeature } = useFeatureMask()
   const [actionInputs, setActionInputs] = useState<Record<string, string>>({})
   const [showIframe, setShowIframe] = useState(false)
+
+  const contentRef = useRef<HTMLDivElement | null>(null)
+  // onOpenChange 由调用方内联传入、身份每轮都变：用 ref 存，布局 effect 只挂一次
+  const onOpenChangeRef = useRef(onOpenChange)
+  useEffect(() => {
+    onOpenChangeRef.current = onOpenChange
+  }, [onOpenChange])
+
+  /**
+   * Escape 兜底（布局 effect，绘制前同步挂上）。
+   *
+   * Radix DismissableLayer 的 Escape 监听在两轮 passive effect 之后才挂上
+   * （先注册 layer，再重渲染挂监听）；弹窗刚可见、监听未挂上的窗口里按
+   * Escape 会丢键，弹窗关不掉——E2E 里时有时无的 flake 与真人快按同源。
+   * 本监听在挂载提交时即存在，绘制后按 Escape 必有接应；Radix 监听挂上后，
+   * 本监听先执行、关闭后 stopPropagation，Radix 不再重复关闭。关闭走同一
+   * onOpenChange(false)，焦点归还（onCloseAutoFocus）不受影响。
+   * 只认领不属于别的对话框的键：之上再开浮层时让对方先关（判定见
+   * lib/keyboard-guards.ts 的 shouldDialogHandleEscape）。
+   */
+  useLayoutEffect(() => {
+    if (!open) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (
+        !shouldDialogHandleEscape(
+          e.target,
+          contentRef.current,
+          collectOtherDialogRoots(contentRef.current),
+        )
+      )
+        return
+      e.preventDefault()
+      e.stopPropagation()
+      onOpenChangeRef.current(false)
+    }
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => document.removeEventListener('keydown', onKeyDown, true)
+  }, [open])
 
   // P1-20：速览弹窗补齐卡片上 <640px 被藏起的两项（工作台固定、隐藏站点）。
   // 复制链接本就已在弹窗里；这两项与卡片按钮同源（同一 pinSiteToWorkbench /
@@ -378,6 +418,7 @@ export function SitePeekDialog({
       }}
     >
       <DialogContent
+        ref={contentRef}
         onCloseAutoFocus={onCloseAutoFocus}
         className="w-[calc(100%-2rem)] max-w-2xl max-h-[calc(100dvh-2.5rem)] overflow-y-auto p-4 sm:p-7 glass-surface subtle-mesh border-border/80 shadow-2xl rounded-2xl">
         <DialogHeader className="space-y-3 pb-3 border-b border-border/50 pr-8 sm:pr-10">

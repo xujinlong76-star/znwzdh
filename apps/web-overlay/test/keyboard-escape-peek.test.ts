@@ -119,4 +119,16 @@ describe("接线守卫：两处 Escape 处理都走同一份认领判定", () =>
     expect(stopAt).toBeGreaterThan(guardAt);
     expect(overlay.slice(guardAt, stopAt)).toContain("return");
   });
+
+  it("速览弹窗有布局 effect 的 Escape 兜底（H2：绘制前挂上，不等 Radix）", () => {
+    const dialog = overlaySource("src/components/site-peek-dialog.tsx");
+    expect(dialog).toContain("useLayoutEffect");
+    expect(dialog).toContain("shouldDialogHandleEscape");
+    expect(dialog).toContain("collectOtherDialogRoots");
+    // 兜底挂在 DialogContent 的 ref 上，关闭走同一 onOpenChange(false)
+    expect(dialog).toContain("ref={contentRef}");
+    expect(dialog).toContain("onOpenChangeRef.current(false)");
+    // 布局 effect 只依赖 open（回调走 ref，不因调用方内联箭头反复重挂）
+    expect(dialog).toMatch(/useLayoutEffect\(\(\) => \{[\s\S]*?\}, \[open\]\)/);
+  });
 });

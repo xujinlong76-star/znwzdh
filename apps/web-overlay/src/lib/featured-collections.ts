@@ -269,7 +269,7 @@ export const FEATURED_COLLECTION_EDITORIALS: FeaturedCollectionEditorial[] = [
     correctionHref: correctionIssueUrl("设计速查工具箱"),
     acts: [
       { id: "act-1", title: "第一幕 · 做设计", description: "先做设计：协同设计、图标与配色。", siteUrls: ["https://figma.com", "https://iconify.design", "https://coolors.co"] },
-      { id: "act-2", title: "第二幕 · 字体与图片", description: "再修图找字：免费字体、抠图与在线修图。", siteUrls: ["https://fonts.google.com", "https://www.remove.bg", "https://www.photopea.com"] },
+      { id: "act-2", title: "第二幕 · 字体与图片", description: "再修图找字：免费字体、抠图与在线修图。", siteUrls: ["https://fonts.google.com", "https://pixlr.com/remove-background", "https://www.photopea.com"] },
     ],
   },
   {

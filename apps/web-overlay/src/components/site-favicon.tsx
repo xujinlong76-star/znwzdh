@@ -395,7 +395,7 @@ const LOCAL_LOGO_ENTRIES: ReadonlyArray<string> = [
   'trae.cn=traep',
   // 2026-11-18（C 类第 2 批 c2g1–c2g7）：元宝搜索 / 秘塔搜索 / 天工AI搜索 /
   // Pika / Viggle AI / Genmo / Vidu / Krea / Deep Dream Generator /
-  // Remove.bg / 魔搭 ModelScope / 百度飞桨 / Stability AI / Mistral AI /
+  // Pixlr / 魔搭 ModelScope / 百度飞桨 / Stability AI / Mistral AI /
   // Meta AI Developers / Gitee AI / Flowise / Apify / Devin Desktop / Topview。
   // 20 站 icon 均为远端 …/favicon.ico，被 isRemoteRawFavicon 拦截，map 生效，
   // navigation.json 不动。Devin 的 icon 字段写的是 windsurf.ai 的 favicon
@@ -412,7 +412,7 @@ const LOCAL_LOGO_ENTRIES: ReadonlyArray<string> = [
   'vidu.cn=vidus',
   'krea.ai=kreap',
   'deepdreamgenerator.com=deepdreamgeneratorp',
-  'remove.bg=removebgp',
+  'pixlr.com=pixlrp',
   'modelscope.cn=modelscopep',
   'paddlepaddle.org.cn=paddlepaddlep',
   'stability.ai=stabilityp',
@@ -1644,6 +1644,19 @@ function resolveSiteIconUncached(
     // Illustrator 的同类规则见第 2 批（标题含 illustrator）。
     const lowerTitle = (title || '').toLowerCase()
     if (lowerTitle.includes('firefly')) return '/brand-icons/firefly.png'
+    // 2026-11-30（进化轮 01:22，新增 Adobe Express 背景移除条目）：
+    // Adobe Express 与 Firefly / Illustrator 同为 adobe.com，hostname map
+    // 无法区分（map 里无 adobe.com 键，见上方 Firefly 规则）；仿 Firefly /
+    // Illustrator 先例走 map 前标题规则。必须用 'adobe express' 全词——
+    // 裸 'express' 会误伤 Express.js（navigation.json 另有 Express 一站，
+    // expressjs.com，走 'expressjs.com=expresss' 键）。全库核对：标题含
+    // 'adobe express' 仅新增的 Adobe Express 一站。图标源为 App Store
+    // CDN 1024×1024 原图（Adobe Express 应用图标，品红 Xd 字标 + 深紫底），
+    // LANCZOS 缩至 128×128 落盘 adobe-express.png（5,307 B）；navigation.json
+    // 的 icon 字段为 https://www.adobe.com/favicon.ico，被 isRemoteRawFavicon
+    // 拦截后回落本规则。深紫底在深色主题下对比度弱属已知局限，留待深色底块
+    // 统一处理轮（同 Adobe Color / devin.svg 等黑标类别），不加白底。
+    if (lowerTitle.includes('adobe express')) return '/brand-icons/adobe-express.png'
     // 2026-11-17（图标 A 类第 2 批 a2b，独立复审裁决 (a)）：Adobe Illustrator
     // 与 Firefly 去 www 后同为 adobe.com，hostname map 无法区分；且 map 里
     // 已无 adobe.com 键（第 1 批整行删除）。本规则与 Firefly 规则一样必须

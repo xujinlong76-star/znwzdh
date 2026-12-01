@@ -22,6 +22,11 @@ export const SITE_ALIASES: Readonly<Record<string, string>> = {
   mdn: "MDN Web Docs",
   xhs: "小红书",
   stackoverflow: "Stack Overflow",
+  // 下线迁移桥接（2026-12-01 remove.bg 停服并入 Canva）：搜旧名纠到平替
+  // Pixlr Remove BG（混合分支 9a729d0b 1 换 1 替换；target 已在种子标题里）。
+  // 另收无点拼写 removebg；Adobe Express 是第二入口，不进一对一别名表。
+  "remove.bg": "Pixlr Remove BG",
+  removebg: "Pixlr Remove BG",
 };
 
 /**

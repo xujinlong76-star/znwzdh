@@ -136,6 +136,8 @@ import {
 } from '@/lib/favorites-export-import'
 import { LINK_PACK_MAX_ITEMS } from '@/lib/link-pack'
 import { useBatchKeyboard } from '@/hooks/use-batch-keyboard'
+import { useLiveNavigationIndex } from '@/hooks/useLiveNavigationIndex'
+import { resolveFavorites } from '@/lib/favorites-live-resolve'
 import { resolveBatchKeyboardAction } from '@/lib/batch-keyboard'
 import {
   isAnyDialogOpen,
@@ -200,6 +202,14 @@ function writeLocalFolders(folders: LocalFolder[]): void {
 export default function FavoritesPage() {
   const router = useRouter()
   const favorites = useFavorites()
+  // live 回填：只在渲染层按 siteId 查 live 条目覆盖展示字段（标题/链接/图标/描述），
+  // 快照本身不动、不写盘；索引未到或拉取失败时为 null，渲染与现在一致。
+  const liveIndex = useLiveNavigationIndex()
+  // 导出前 live 回填：只把回填副本喂给序列化器，绝不回写本地存储；
+  // 索引未到时 resolveFavorites 原样返回快照，与改动前一致。
+  const resolvedForExport = (items: readonly LocalFavorite[]) => [...resolveFavorites(items, liveIndex)]
+  // 索引未就绪时导出文案诚实注明本次为原始快照。
+  const exportStaleNote = liveIndex ? '' : '（导航索引未就绪，本次导出为原始快照）'
   // 身份就绪（N1）：不再在挂载时读一次 localStorage，登录/合并/退出都会自动重取
   const identityReady = useIdentityReady()
   // 登录态（与接力卡云端同步同款判定）：只有登录用户才取云端 visits；
@@ -452,10 +462,11 @@ export default function FavoritesPage() {
     if (meaningActive) {
       // 按意思搜的顺序就是语义相关度：再按时间/标题重排会把「最像的」埋掉。
       // 仍返回一份拷贝：与旧代码一致，下游不依赖入参数组引用。
-      return [...byTriage]
+      // 主网格、待读行、冬眠行三处渲染都源自 visibleFavorites：在这里集中回填一次。
+      return resolveFavorites([...byTriage], liveIndex)
     }
-    return sortFavorites(byTriage, sortBy)
-  }, [filteredFavorites, activeFolder, sortBy, meaningActive, triageFilter])
+    return resolveFavorites(sortFavorites(byTriage, sortBy), liveIndex)
+  }, [filteredFavorites, activeFolder, sortBy, meaningActive, triageFilter, liveIndex])
   /**
    * 冬眠分区：只在默认浏览态（全部、无搜索、无夹筛选、无待读筛选、非按意思搜）
    * 生效——有筛选时分区不生效，搜到的冬眠条目直接显示在正常位置（只挂徽标），
@@ -868,7 +879,7 @@ export default function FavoritesPage() {
   }, [favorites])
 
   const handleExportPlain = () => {
-    const blob = new Blob([favorites.exportJson()], { type: 'application/json' })
+    const blob = new Blob([favorites.exportJson(resolvedForExport(favorites.items))], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
@@ -885,20 +896,20 @@ export default function FavoritesPage() {
   // 一键导出为浏览器标准 Netscape Bookmarks HTML
   const handleExportHtml = () => {
     if (favorites.items.length === 0) return
-    const html = exportFavoritesToHtml(favorites.items, visibleFolders)
+    const html = exportFavoritesToHtml(resolvedForExport(favorites.items), visibleFolders)
     const day = new Date().toISOString().slice(0, 10)
     triggerFileDownload(html, `navsphere-bookmarks-${day}.html`, 'text/html;charset=utf-8')
-    setSyncNote(`已成功导出 ${favorites.items.length} 个书签为浏览器标准 HTML 格式（支持 Chrome/Edge/Safari/Firefox 直接导入）`)
+    setSyncNote(`已成功导出 ${favorites.items.length} 个书签为浏览器标准 HTML 格式（支持 Chrome/Edge/Safari/Firefox 直接导入）${exportStaleNote}`)
     setSyncStatus('success')
   }
 
   // 一键导出为结构化 Markdown
   const handleExportMarkdown = () => {
     if (favorites.items.length === 0) return
-    const md = exportFavoritesToMarkdown(favorites.items, visibleFolders)
+    const md = exportFavoritesToMarkdown(resolvedForExport(favorites.items), visibleFolders)
     const day = new Date().toISOString().slice(0, 10)
     triggerFileDownload(md, `navsphere-bookmarks-${day}.md`, 'text/markdown;charset=utf-8')
-    setSyncNote(`已成功导出 ${favorites.items.length} 个书签为结构化 Markdown 清单（适配 Notion/Obsidian）`)
+    setSyncNote(`已成功导出 ${favorites.items.length} 个书签为结构化 Markdown 清单（适配 Notion/Obsidian）${exportStaleNote}`)
     setSyncStatus('success')
   }
 
@@ -976,10 +987,10 @@ export default function FavoritesPage() {
   const handleBatchExportMarkdown = () => {
     const selected = favorites.items.filter((f) => selectedSiteIds.has(f.siteId))
     if (selected.length === 0) return
-    const md = exportFavoritesToMarkdown(selected, visibleFolders)
+    const md = exportFavoritesToMarkdown(resolvedForExport(selected), visibleFolders)
     const day = new Date().toISOString().slice(0, 10)
     triggerFileDownload(md, `navsphere-selected-${day}.md`, 'text/markdown;charset=utf-8')
-    setSyncNote(`已将选中的 ${selected.length} 个书签导出为 Markdown`)
+    setSyncNote(`已将选中的 ${selected.length} 个书签导出为 Markdown${exportStaleNote}`)
     setSyncStatus('success')
   }
 
@@ -987,10 +998,10 @@ export default function FavoritesPage() {
   const handleBatchExportHtml = () => {
     const selected = favorites.items.filter((f) => selectedSiteIds.has(f.siteId))
     if (selected.length === 0) return
-    const html = exportFavoritesToHtml(selected, visibleFolders)
+    const html = exportFavoritesToHtml(resolvedForExport(selected), visibleFolders)
     const day = new Date().toISOString().slice(0, 10)
     triggerFileDownload(html, `navsphere-selected-${day}.html`, 'text/html;charset=utf-8')
-    setSyncNote(`已将选中的 ${selected.length} 个书签导出为 HTML`)
+    setSyncNote(`已将选中的 ${selected.length} 个书签导出为 HTML${exportStaleNote}`)
     setSyncStatus('success')
   }
 
@@ -1271,7 +1282,7 @@ export default function FavoritesPage() {
 
     setVaultLoading(true)
     try {
-      const vaultItems = favoritesToVaultItems(favorites.items)
+      const vaultItems = favoritesToVaultItems(resolvedForExport(favorites.items))
       const payload = await encryptVault(vaultItems, vaultPassword)
       const blob = new Blob([JSON.stringify(payload, null, 2)], {
         type: 'application/octet-stream',
@@ -1283,7 +1294,7 @@ export default function FavoritesPage() {
       a.click()
       URL.revokeObjectURL(url)
 
-      setSyncNote(`🔒 成功导出已加密金库，共 ${vaultItems.length} 条收藏（AES-256-GCM 保护）`)
+      setSyncNote(`🔒 成功导出已加密金库，共 ${vaultItems.length} 条收藏（AES-256-GCM 保护）${exportStaleNote}`)
       setSyncStatus('success')
       celebrateFirstMilestone(
         'navhub.favorites.firstVaultExportCelebrated.v1',
@@ -3015,7 +3026,7 @@ export default function FavoritesPage() {
             categories: [
               { title: '精选收藏', description: '用户个人精选网址收藏合集' },
             ],
-            sites: favorites.items.map((item) => ({
+            sites: resolvedForExport(favorites.items).map((item) => ({
               url: item.href,
               title: item.title,
               description: item.description || '',

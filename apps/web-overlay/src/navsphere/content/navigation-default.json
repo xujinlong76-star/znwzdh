@@ -130,15 +130,28 @@
               ]
             },
             {
-              "id": "nav-03b44480b539",
-              "title": "Remove.bg",
-              "href": "https://www.remove.bg",
-              "description": "AI 一键抠图去背景",
-              "icon": "https://remove.bg/favicon.ico",
+              "id": "nav-6f5f8bed5bfb",
+              "title": "Pixlr Remove BG",
+              "href": "https://pixlr.com/remove-background",
+              "description": "免费在线 AI 抠图去背景",
+              "icon": "https://pixlr.com/favicon.ico",
               "enabled": true,
               "tags": [
                 "ai",
                 "抠图"
+              ]
+            },
+            {
+              "id": "nav-913f742a0d26",
+              "title": "Adobe Express",
+              "href": "https://www.adobe.com/express/spotlight/feature/image/remove-background",
+              "description": "Adobe 免费在线去背景工具，一键抠图并导出透明 PNG；无需安装，首次使用免登录，多次使用后可能需登录 Adobe 账号",
+              "icon": "https://www.adobe.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "抠图",
+                "免费",
+                "AI"
               ]
             }
           ]

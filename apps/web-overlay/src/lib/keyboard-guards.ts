@@ -97,3 +97,52 @@ export function isDragHandleFocused(
   const active = doc.activeElement as HTMLElement | null
   return Boolean(active?.hasAttribute?.('data-diy-drag-handle'))
 }
+
+/**
+ * 收集页面上已打开的其它对话框根节点（本层除外）。
+ *
+ * 口径与 isAnyDialogOpen 同源：role=dialog / alertdialog、未 aria-hidden、
+ * 未被 display:none 藏起（小猫猫挂件关闭态面板只满足 display:none 一条，
+ * 不排除会把它误认成打开的对话框）。
+ */
+export function collectOtherDialogRoots(
+  ownRoot: Element | null,
+  doc: Document | undefined = typeof document !== 'undefined' ? document : undefined,
+): Element[] {
+  if (!doc || !ownRoot) return []
+  const nodes = doc.querySelectorAll(
+    '[role="dialog"]:not([aria-hidden="true"]), [role="alertdialog"]:not([aria-hidden="true"])',
+  )
+  return Array.from(nodes).filter((el) => el !== ownRoot && !isHiddenByDisplay(el, doc))
+}
+
+/**
+ * 本层对话框是否应认领这次 Escape（纯判定，可单测）。
+ *
+ * 背景（2026-12-01 速览弹窗 Esc 关不掉）：页面上同时存在两套 Escape 监听，
+ * 都挂在 document 捕获阶段，先注册者先执行——
+ *   1. useOverlayBehavior（overlay.tsx）：任一手写浮层打开时挂上，Escape 时
+ *      无条件 stopPropagation + preventDefault，只关 overlayStack 顶层；
+ *   2. Radix DismissableLayer：速览弹窗的 Escape 监听，且需两轮 passive
+ *      effect 才挂上（先注册 layer，再重渲染挂监听）。
+ * 于是两个丢键窗口：① 另一浮层开着时，overlay 的监听先执行，把本应关速览
+ * 的 Escape 吃掉；② 速览刚可见、Radix 监听未挂上时按 Escape，键直接丢了。
+ *
+ * 判定规则（顶层优先，不抢不吞）：
+ *   - ownRoot 未挂载：不认领；
+ *   - target 不是节点（document / 焦点尚在 body、自动聚焦未完成）：不属于
+ *     别的对话框，认领——这正是窗口 ②；
+ *   - target 落在别的已打开对话框里：让对方先关，本层不认领——这正是窗口 ①；
+ *   - 其余（落在自己层内、或不属于任何对话框）：认领。
+ */
+export function shouldDialogHandleEscape(
+  target: EventTarget | null,
+  ownRoot: { contains(node: Node | null): boolean } | null,
+  otherRoots: ReadonlyArray<{ contains(node: Node | null): boolean }>,
+): boolean {
+  if (!ownRoot) return false
+  const node = target as Node | null
+  if (!node || typeof node.nodeType !== 'number') return true
+  if (otherRoots.some((root) => root.contains(node))) return false
+  return true
+}

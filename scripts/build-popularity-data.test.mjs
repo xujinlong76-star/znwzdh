@@ -3,7 +3,8 @@ import { buildPopularityData, parseCsv } from "./build-popularity-data.mjs";
 
 /**
  * 知名度数据生成器校验测试（方案 A）：id 唯一、分数 0–100、与 navigation.json 对齐、
- * 无证据站 score=0 且 source 为空、pin 只落在存在的站上。
+ * 无证据站 score=0 且 source=no_public_rank_evidence@…（已评估口径，裁决 2026-12-02）、
+ * pin 只落在存在的站上。
  */
 
 const HEADER = "site_id,href,composite_score,score_tier,evidence_refs";
@@ -21,7 +22,7 @@ function csv(rows) {
 }
 
 describe("buildPopularityData", () => {
-  it("正常编译：有分站带 source，空分站 score=0 且 source 为空", () => {
+  it("正常编译：有分站带 source，空分站 score=0 且 source 标记已评估无证据", () => {
     const { errors, data } = buildPopularityData(
       csv([
         "nav-a,https://a.example,80.5,T2_top1k,tranco:X;majestic:2026-12-01",
@@ -33,7 +34,7 @@ describe("buildPopularityData", () => {
     expect(errors).toEqual([]);
     expect(data.entries).toEqual([
       { id: "nav-a", url: "https://a.example", score: 80.5, tier: "T2_top1k", source: "tranco:X;majestic:2026-12-01" },
-      { id: "nav-b", url: "https://b.example", score: 0, tier: "T0_no_evidence", source: "" },
+      { id: "nav-b", url: "https://b.example", score: 0, tier: "T0_no_evidence", source: "no_public_rank_evidence@tranco:X" },
     ]);
   });
 

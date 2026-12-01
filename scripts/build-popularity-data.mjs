@@ -8,7 +8,9 @@
  *
  * 校验（任一失败即非零退出，不写文件）：
  *   - site_id 唯一、非空；
- *   - composite_score 为空 = 无公开证据 → score 0、source 空串（与「未评估」同态）；
+ *   - composite_score 为空 = 已评估但无公开排名证据 → score 0、
+ *     source = no_public_rank_evidence@<evidence_refs>（协调者裁决 2026-12-02：
+ *     与「未评估」区分——未评估只发生在数据文件未回填时，source 为 NULL）；
  *     非空必须是 0–100 的有限数；
  *   - 与 navigation.json 站集对齐：CSV 多出的 id、navigation.json 缺失的 id 逐项报错。
  *
@@ -35,6 +37,7 @@ export const OUT_PATH = join(ROOT, "apps", "api", "src", "popularity-data.json")
  * 培训机构（华图/中公/粉笔/新东方在线）不 pin，按知名度排。
  */
 export const EDITORIAL_PINS = {
+  // 考试备考官方 8 站（C-31/C-32）
   "nav-9e4479deb10f": "研招网（官方报名入口）",
   "nav-310cb47c7ebb": "考研网上报名（官方报名入口）",
   "nav-7465492db41a": "2027年国家公务员考试专题（国家公务员局官方专题）",
@@ -43,6 +46,19 @@ export const EDITORIAL_PINS = {
   "nav-aa744c865a4c": "全国大学英语四、六级考试官网（官方）",
   "nav-1675e073090f": "四六级成绩查询（官方查询入口）",
   "nav-0e97e3d46aa7": "中央机关公开遴选和公开选调专题（官方专题）",
+  // 政务办事叶官方站（数据线 2026-12-02：官方入口叶的官方站，逐个列明）
+  "nav-9091518d1b44": "中国政府网（国务院官方门户）",
+  "nav-d798930a89ac": "国家网信办举报中心（官方举报入口）",
+  "nav-5cf3891dd34c": "国家信访局（官方信访入口）",
+  "nav-84cb66fcdde7": "公安部（官方政务入口）",
+  "nav-7260145fc032": "国家税务局（官方办税入口）",
+  "nav-afd6d4d87e3a": "国家医保局（官方医保入口）",
+  "nav-e75c46240bd4": "国家林业和草原局（官方政务入口）",
+  "nav-e37f051563b4": "12333 人社服务（官方社保入口）",
+  "nav-f2314bb899c1": "生态环境部（官方政务入口）",
+  "nav-04935b9c3b6a": "全国排污许可证管理信息平台（官方申报入口）",
+  "nav-fa7d39d1fec0": "学习强国（官方学习平台）",
+  // 国家政务服务平台（本轮新增站）：id 由导航构建按规范化 URL 派生，构建后在此补登
 };
 
 /** 极简 CSV 解析：支持双引号包裹与 "" 转义（分数 CSV 的 evidence_refs 含分号，标题可能含逗号）。 */
@@ -112,8 +128,10 @@ export function buildPopularityData(csvText, navDoc, { version, generatedAt, pin
         continue;
       }
       source = evidence;
+    } else {
+      // 已评估、无公开排名证据（裁决 2026-12-02）：source 显式标记，与「未评估」（未回填）区分
+      source = evidence ? `no_public_rank_evidence@${evidence}` : "no_public_rank_evidence";
     }
-    // 无证据站：score=0 且 source 为空，与「未评估」同态（区别于「评估过但分低」靠 tier 保留）
     const entry = { id, url, score, tier, source };
     if (pins[id]) entry.pin = true;
     entries.push(entry);
@@ -134,7 +152,7 @@ export function buildPopularityData(csvText, navDoc, { version, generatedAt, pin
       version,
       generatedAt,
       source: "popularity-scores.csv（Tranco/Majestic/Umbrella/CrUX/CommonCrawl 合成 composite_score，口径见 02-popularity-methodology.md）",
-      scoreScale: "0-100；score=0 且 source 为空 = 无公开证据/未评估",
+      scoreScale: "0-100；score=0 且 source=no_public_rank_evidence@… = 已评估、无公开排名证据（叶内排尾）；source 为空仅表示数据文件未回填",
       pins,
       entries,
     },
@@ -163,7 +181,7 @@ function main(argv) {
   }
   const rendered = JSON.stringify(data, null, 2) + "\n";
   const pinned = data.entries.filter((e) => e.pin).length;
-  const noEvidence = data.entries.filter((e) => e.source === "").length;
+  const noEvidence = data.entries.filter((e) => e.source.startsWith("no_public_rank_evidence")).length;
   if (args.check) {
     const current = existsSync(OUT_PATH) ? readFileSync(OUT_PATH, "utf8") : "";
     if (current !== rendered) {

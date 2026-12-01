@@ -55,12 +55,19 @@ export function aggregateRoot(leafAggregates) {
   return sum / (1 + Math.log(m));
 }
 
+export const L1_MAX_DISPLACEMENT = 2;
+
 /**
  * L1 滞回排序：相邻交换、相对分差 >20% 才动、pinnedLast 恒定末位。
+ * 单根位移上限（协调者裁决 2026-12-02）：任一根相对其锚点位置（currentOrder
+ * 中的下标，pinnedLast 除外）的位移不得超过 maxDisplacement；会突破上限的
+ * 交换不执行。锚点由调用方给出（现导航根序 + 新激活根按注册表 sort 插入）。
  * 返回 { order, swaps: [{a,b,aggA,aggB}] }。
  */
-export function hysteresisOrder(currentOrder, aggregates, pinnedLast = PINNED_LAST_ROOT) {
+export function hysteresisOrder(currentOrder, aggregates, pinnedLast = PINNED_LAST_ROOT, maxDisplacement = L1_MAX_DISPLACEMENT) {
   const order = currentOrder.filter((slug) => slug !== pinnedLast);
+  const anchor = new Map(order.map((slug, i) => [slug, i]));
+  const withinCap = (slug, nextIndex) => Math.abs(nextIndex - anchor.get(slug)) <= maxDisplacement;
   const swaps = [];
   let moved = true;
   let guard = 0;
@@ -72,7 +79,7 @@ export function hysteresisOrder(currentOrder, aggregates, pinnedLast = PINNED_LA
       const aggA = aggregates.get(a) ?? 0;
       const aggB = aggregates.get(b) ?? 0;
       const rel = aggA > 0 ? (aggB - aggA) / aggA : aggB > 0 ? Infinity : 0;
-      if (rel > L1_HYSTERESIS) {
+      if (rel > L1_HYSTERESIS && withinCap(b, i) && withinCap(a, i + 1)) {
         order[i] = b;
         order[i + 1] = a;
         swaps.push({ up: b, down: a, aggUp: aggB, aggDown: aggA, relativeGap: rel });

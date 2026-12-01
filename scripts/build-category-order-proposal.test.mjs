@@ -51,6 +51,14 @@ describe("hysteresisOrder", () => {
     expect(swaps).toHaveLength(1);
   });
 
+  it("单根位移上限 2：强根最多上移 2 位（裁决 2026-12-02）", () => {
+    // e 分数碾压：无上限时会一路换到队首；上限 2 后只能到下标 2
+    const agg = new Map([["a", 1], ["b", 1], ["c", 1], ["d", 1], ["e", 100], ["short-drama", 999]]);
+    const { order } = hysteresisOrder(["a", "b", "c", "d", "e", "short-drama"], agg);
+    expect(order).toEqual(["a", "b", "e", "c", "d", "short-drama"]);
+    expect(Math.abs(order.indexOf("a") - 0)).toBeLessThanOrEqual(2);
+  });
+
   it("只做相邻交换：远距离高分根逐格上移，每步都过 20% 门槛", () => {
     const agg = new Map([["a", 100], ["b", 110], ["c", 200], ["short-drama", 0]]);
     const { order, swaps } = hysteresisOrder(["a", "b", "c", "short-drama"], agg);

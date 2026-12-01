@@ -1941,7 +1941,7 @@ export function openDailyChest(
 
 /* ---------------- 徽章（v2 整合：套系化 + 旧章并轨） ---------------- */
 
-/** 成就徽章字形键（2026-12-01 重设计：emoji → lucide 字形 + 金属章体，见 badge-icon.tsx） */
+/** 成就徽章字形键（2026-12-01 D 风格：emoji → lucide 字形 + 极简线条章体，见 badge-icon.tsx） */
 export type BadgeIconId =
   | 'paw'
   | 'compass'

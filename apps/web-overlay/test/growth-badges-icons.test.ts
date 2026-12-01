@@ -1,6 +1,7 @@
 /**
- * 成就徽章图标重设计（2026-12-01）断言：
- * emoji → lucide 字形 + 金属章体。只锁设计字段（icon/tier/rank/rankMax）
+ * 成就徽章图标 D 风格（2026-12-01）断言：
+ * emoji → lucide 字形 + 极简线条章体（透明底细线圆环 + 墨色字形，阶梯只靠
+ * 环线宽/环色与盘下圆点）。只锁设计字段（icon/tier/rank/rankMax）
  * 与渲染契约；获得条件（earned / 进度）一字未改，另由 rich 档案回归 32/33。
  */
 import { describe, expect, it } from 'vitest'
@@ -11,6 +12,7 @@ import {
   emptyProfile,
   growthDayKey,
   type Badge,
+  type BadgeTier,
   type GrowthProfile,
 } from '../src/lib/growth'
 import { BADGE_ICON_IDS, BadgeIcon } from '../src/components/user-center/badge-icon'
@@ -165,28 +167,72 @@ describe('成就徽章图标重设计：33 枚全量设计字段', () => {
   })
 })
 
-describe('BadgeIcon 渲染契约', () => {
-  it('已解锁金章：渲染 SVG 金盘；未解锁：灰盘虚线边、无金盘 Token', () => {
+describe('BadgeIcon 渲染契约（D 极简线条）', () => {
+  it('已解锁金章：透明底细线环 2.6px + 墨色字形，无渐变无阴影；未解锁：浅灰虚线环 + 淡色字形', () => {
     const earned = renderToString(
       createElement(BadgeIcon, { icon: 'flame', tier: 'gold', rank: 3, rankMax: 6, earned: true }),
     )
     expect(earned, '应渲染 lucide svg').toContain('<svg')
-    expect(earned, '金盘渐变应引 Token').toContain('var(--badge-metal-gold-from)')
-    expect(earned, '金盘渐变').toContain('linear-gradient')
+    expect(earned, '金环应引 Token').toContain('var(--badge-line-gold)')
+    expect(earned, '金环线宽 2.6px').toContain('2.6px solid var(--badge-line-gold)')
+    expect(earned, '字形应为墨色').toContain('var(--badge-line-ink)')
+    expect(earned, 'D 风格不得有渐变盘底').not.toContain('linear-gradient')
+    expect(earned, 'D 风格不得有阴影辉光').not.toContain('box-shadow')
+    expect(earned, 'D 风格不得引 A 版金属 Token').not.toContain('var(--badge-metal-')
     expect(earned, '章体应 aria-hidden（名称由卡片标题提供）').toContain('aria-hidden="true"')
+    expect(earned, '字形应为细线 1.6').toContain('stroke-width="1.6"')
     const locked = renderToString(
       createElement(BadgeIcon, { icon: 'flame', tier: 'gold', rank: 3, rankMax: 6, earned: false }),
     )
     expect(locked, '未解锁应为虚线边').toContain('border-dashed')
-    expect(locked, '未解锁不得引金属 Token').not.toContain('var(--badge-metal-')
+    expect(locked, '未解锁环应为浅灰 Token').toContain('var(--badge-line-locked-ring)')
+    expect(locked, '未解锁字形应为淡色').toContain('var(--badge-line-locked-ink)')
+    expect(locked, '未解锁不得引本阶环色').not.toContain('var(--badge-line-gold)')
     expect(locked, '未解锁仍渲染 svg 字形').toContain('<svg')
   })
 
-  it('阶数圆点：rankMax 个点、已解锁前 rank 个实色', () => {
+  it('环线宽按阶梯区分：铜 1.5 / 银 2 / 金 2.6 / 粉 2；传说双环（外环 1px offset 5px）', () => {
+    const widths: Array<[BadgeTier, string]> = [
+      ['bronze', '1.5px solid var(--badge-line-bronze)'],
+      ['silver', '2px solid var(--badge-line-silver)'],
+      ['gold', '2.6px solid var(--badge-line-gold)'],
+      ['starter', '2px solid var(--badge-line-starter)'],
+      ['legend', '2px solid var(--badge-line-legend)'],
+    ]
+    for (const [tier, border] of widths) {
+      const html = renderToString(
+        createElement(BadgeIcon, { icon: 'star', tier, rank: 1, rankMax: 1, earned: true }),
+      )
+      expect(html, `${tier} 环线宽`).toContain(border)
+    }
+    const legend = renderToString(
+      createElement(BadgeIcon, { icon: 'book', tier: 'legend', rank: 1, rankMax: 1, earned: true }),
+    )
+    expect(legend, '传说应有 1px 外环').toContain('outline:1px solid var(--badge-line-legend)')
+    expect(legend, '传说外环 offset 5px').toContain('outline-offset:5px')
+    const gold = renderToString(
+      createElement(BadgeIcon, { icon: 'star', tier: 'gold', rank: 1, rankMax: 1, earned: true }),
+    )
+    expect(gold, '非传说不得有外环').not.toContain('outline:')
+  })
+
+  it('阶数圆点：rankMax 个点、已解锁前 rank 个实色、其余空心；单枚也画 1 个点', () => {
     const html = renderToString(
       createElement(BadgeIcon, { icon: 'star', tier: 'silver', rank: 2, rankMax: 3, earned: true }),
     )
-    expect(html.match(/rounded-full/g)?.length ?? 0, '应有 3 个圆点').toBeGreaterThanOrEqual(3)
-    expect(html, '第 3 个点应弱化').toContain('opacity-30')
+    expect(html.match(/rounded-full/g)?.length ?? 0, '盘体 + 3 个圆点').toBe(4)
+    expect(html, '已点亮的点应为环色实心').toContain('var(--badge-line-silver)')
+    expect(html, '未点亮的点应为空心描边').toContain('var(--badge-line-dot-empty)')
+    const single = renderToString(
+      createElement(BadgeIcon, { icon: 'paw', tier: 'starter', rank: 1, rankMax: 1, earned: true }),
+    )
+    expect(single.match(/rounded-full/g)?.length ?? 0, '单枚也应有 1 个圆点').toBe(2)
+    expect(single, '单枚圆点应为粉色实心').toContain('var(--badge-line-starter)')
+    const lockedSingle = renderToString(
+      createElement(BadgeIcon, { icon: 'crown', tier: 'legend', rank: 1, rankMax: 1, earned: false }),
+    )
+    expect(lockedSingle.match(/rounded-full/g)?.length ?? 0, '未解锁单枚也应有 1 个圆点').toBe(2)
+    expect(lockedSingle, '未解锁圆点应为空心').toContain('var(--badge-line-dot-empty)')
+    expect(lockedSingle, '未解锁圆点不得引环色').not.toContain('var(--badge-line-legend)')
   })
 })

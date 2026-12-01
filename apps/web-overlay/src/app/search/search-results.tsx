@@ -708,8 +708,11 @@ function SearchRelatedTags({
   const displayTags = tags.filter((t) => t.slug !== currentTag?.toLowerCase())
   if (displayTags.length === 0) return null
   return (
-    <div className="flex flex-wrap items-center gap-1.5 pt-1 pb-1">
-      <span className="text-xs text-muted-foreground font-medium mr-1 flex items-center gap-1">
+    // 移动端首屏（P0-2）：相关主题 chips 在 390 折 3 行（86px），把搜索首条
+    // 顶到 454px、首屏完整仅 2 条；窄屏单行横滑（与站内其它横滑条同形态），
+    // sm 起恢复折行。chips 全部可横滑到达，不裁剪。
+    <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pt-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>a]:shrink-0 [&>a]:whitespace-nowrap sm:flex-wrap sm:overflow-visible">
+      <span className="text-xs text-muted-foreground font-medium mr-1 flex shrink-0 items-center gap-1">
         相关主题:
       </span>
       {displayTags.map((t) => (
@@ -838,10 +841,11 @@ export function SearchResults({
   return (
     <>
       <Container as="main" id="main-content">
-        <div className="mx-auto max-w-4xl space-y-6 py-6 sm:py-10">
-          <header className="space-y-3">
-            <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">搜索站点</h1>
-            <p className="text-sm text-muted-foreground">
+        {/* 内栏 4xl→5xl（同行设计 P0-7）；移动端纵距压缩（P0-2），sm 起恢复原值。 */}
+        <div className="mx-auto max-w-5xl space-y-3 py-3 sm:space-y-6 sm:py-10">
+          <header className="space-y-2 sm:space-y-3">
+            <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-3xl">搜索站点</h1>
+            <p className="line-clamp-2 text-sm text-muted-foreground sm:line-clamp-none">
               {category
                 ? `在分类「${categoryName}」中检索，支持中文、拼音与语义匹配；结果是可分享、可回退的固定链接。`
                 : '从站内全部收录站点中检索，支持中文、拼音与语义匹配；结果是可分享、可回退的固定链接。'}
@@ -907,9 +911,10 @@ export function SearchResults({
           ) : null}
 
           {q && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-blue-500/25 bg-blue-500/5 text-xs text-foreground">
+            /* 移动端紧凑化（P0-2）：推广卡单行横排，不再把搜索结果顶出首屏 */
+            <div className="flex items-center justify-between gap-2 p-2.5 sm:gap-3 sm:p-3.5 rounded-xl border border-blue-500/25 bg-blue-500/5 text-xs text-foreground">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-400 flex items-center justify-center shrink-0">
+                <div className="hidden w-8 h-8 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-400 sm:flex items-center justify-center shrink-0">
                   <MonitorPlay className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">

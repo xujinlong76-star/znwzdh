@@ -523,7 +523,7 @@ export function GrowthPanel() {
                   className={cn(
                     'rounded-md px-1.5 py-0.5 font-mono text-[10px] tabular-nums',
                     selected
-                      ? 'bg-primary-foreground/15 text-primary-foreground'
+                      ? 'bg-black/15 text-primary-foreground'
                       : 'bg-muted/80 text-muted-foreground',
                   )}
                 >

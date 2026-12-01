@@ -15,26 +15,34 @@ export interface SiteFaviconProps {
    * 仍会让浏览器推迟一次解码调度，而这张图常常就是该页的 LCP 元素。
    */
   eager?: boolean
+  /**
+   * 无图时首字母徽标的字号类（默认 text-xs=12px，配 24–28px 小盒）。
+   * 32px 行卡图标盒传 text-sm=14px（同行设计 P0-5），避免大盒小字。
+   */
+  monogramSizeClassName?: string
 }
 
 /* P2-1：渐变色板 Token 化——from/to 只引 globals.css 的 --gradient-brand-*-from/to，
-   textColor 只引 --color-on-gradient；hex 值只出现在 globals.css 的 Token 定义处，
-   本文件无裸 hex。深色模式沿用同值（白字在渐变上浅深对比度相同）。 */
+   hex 值只出现在 globals.css 的 Token 定义处，本文件无裸 hex。
+   字色按组实测取优（同行设计 P0-5）：此前 16 组全用白字，亮渐变上最差仅 1.98:1；
+   现 01–14 用深字 --color-on-gradient-dark、15/16 用白字 --color-on-gradient，
+   16 组最差（from/to/中点取最小）均 ≥4.5:1（verify-logs/peer-design-1201/contrast-check.mjs 实测）。
+   深色模式沿用同值（渐变底块浅深同色，字色对比度相同）。 */
 export const PRESET_GRADIENTS = [
-  { from: 'var(--gradient-brand-01-from)', to: 'var(--gradient-brand-01-to)', textColor: 'var(--color-on-gradient)' }, // 蓝紫极光
-  { from: 'var(--gradient-brand-02-from)', to: 'var(--gradient-brand-02-to)', textColor: 'var(--color-on-gradient)' }, // 蔚蓝海流
-  { from: 'var(--gradient-brand-03-from)', to: 'var(--gradient-brand-03-to)', textColor: 'var(--color-on-gradient)' }, // 极光翡翠
-  { from: 'var(--gradient-brand-04-from)', to: 'var(--gradient-brand-04-to)', textColor: 'var(--color-on-gradient)' }, // 暖阳晚霞
-  { from: 'var(--gradient-brand-05-from)', to: 'var(--gradient-brand-05-to)', textColor: 'var(--color-on-gradient)' }, // 霓虹浆果
-  { from: 'var(--gradient-brand-06-from)', to: 'var(--gradient-brand-06-to)', textColor: 'var(--color-on-gradient)' }, // 赛博电光
-  { from: 'var(--gradient-brand-07-from)', to: 'var(--gradient-brand-07-to)', textColor: 'var(--color-on-gradient)' }, // 春晓青柠
-  { from: 'var(--gradient-brand-08-from)', to: 'var(--gradient-brand-08-to)', textColor: 'var(--color-on-gradient)' }, // 珊瑚朝霞
-  { from: 'var(--gradient-brand-09-from)', to: 'var(--gradient-brand-09-to)', textColor: 'var(--color-on-gradient)' }, // 幻境晶体
-  { from: 'var(--gradient-brand-10-from)', to: 'var(--gradient-brand-10-to)', textColor: 'var(--color-on-gradient)' }, // 深邃星空
-  { from: 'var(--gradient-brand-11-from)', to: 'var(--gradient-brand-11-to)', textColor: 'var(--color-on-gradient)' }, // 浅滩清波
-  { from: 'var(--gradient-brand-12-from)', to: 'var(--gradient-brand-12-to)', textColor: 'var(--color-on-gradient)' }, // 幻彩紫晶
-  { from: 'var(--gradient-brand-13-from)', to: 'var(--gradient-brand-13-to)', textColor: 'var(--color-on-gradient)' }, // 熔岩烈焰
-  { from: 'var(--gradient-brand-14-from)', to: 'var(--gradient-brand-14-to)', textColor: 'var(--color-on-gradient)' }, // 森林薄雾
+  { from: 'var(--gradient-brand-01-from)', to: 'var(--gradient-brand-01-to)', textColor: 'var(--color-on-gradient-dark)' }, // 蓝紫极光
+  { from: 'var(--gradient-brand-02-from)', to: 'var(--gradient-brand-02-to)', textColor: 'var(--color-on-gradient-dark)' }, // 蔚蓝海流
+  { from: 'var(--gradient-brand-03-from)', to: 'var(--gradient-brand-03-to)', textColor: 'var(--color-on-gradient-dark)' }, // 极光翡翠
+  { from: 'var(--gradient-brand-04-from)', to: 'var(--gradient-brand-04-to)', textColor: 'var(--color-on-gradient-dark)' }, // 暖阳晚霞
+  { from: 'var(--gradient-brand-05-from)', to: 'var(--gradient-brand-05-to)', textColor: 'var(--color-on-gradient-dark)' }, // 霓虹浆果
+  { from: 'var(--gradient-brand-06-from)', to: 'var(--gradient-brand-06-to)', textColor: 'var(--color-on-gradient-dark)' }, // 赛博电光
+  { from: 'var(--gradient-brand-07-from)', to: 'var(--gradient-brand-07-to)', textColor: 'var(--color-on-gradient-dark)' }, // 春晓青柠
+  { from: 'var(--gradient-brand-08-from)', to: 'var(--gradient-brand-08-to)', textColor: 'var(--color-on-gradient-dark)' }, // 珊瑚朝霞
+  { from: 'var(--gradient-brand-09-from)', to: 'var(--gradient-brand-09-to)', textColor: 'var(--color-on-gradient-dark)' }, // 幻境晶体
+  { from: 'var(--gradient-brand-10-from)', to: 'var(--gradient-brand-10-to)', textColor: 'var(--color-on-gradient-dark)' }, // 深邃星空
+  { from: 'var(--gradient-brand-11-from)', to: 'var(--gradient-brand-11-to)', textColor: 'var(--color-on-gradient-dark)' }, // 浅滩清波
+  { from: 'var(--gradient-brand-12-from)', to: 'var(--gradient-brand-12-to)', textColor: 'var(--color-on-gradient-dark)' }, // 幻彩紫晶
+  { from: 'var(--gradient-brand-13-from)', to: 'var(--gradient-brand-13-to)', textColor: 'var(--color-on-gradient-dark)' }, // 熔岩烈焰
+  { from: 'var(--gradient-brand-14-from)', to: 'var(--gradient-brand-14-to)', textColor: 'var(--color-on-gradient-dark)' }, // 森林薄雾
   { from: 'var(--gradient-brand-15-from)', to: 'var(--gradient-brand-15-to)', textColor: 'var(--color-on-gradient)' }, // 钛金属辉光
   { from: 'var(--gradient-brand-16-from)', to: 'var(--gradient-brand-16-to)', textColor: 'var(--color-on-gradient)' }, // 极夜苍穹
 ] as const
@@ -1829,6 +1837,7 @@ export const SiteFavicon = React.memo(function SiteFavicon({
   useDefaultIcon = false,
   className = 'w-full h-full object-contain',
   eager = false,
+  monogramSizeClassName = 'text-xs',
 }: SiteFaviconProps) {
   const [imgError, setImgError] = useState(false)
   const [imgLoaded, setImgLoaded] = useState(false)
@@ -1899,7 +1908,7 @@ export const SiteFavicon = React.memo(function SiteFavicon({
       {/* 底层（Layer 1）：图片未加载完成或加载失败时立即呈现确定性彩色首字母徽标，杜绝空白占位；真实图标就绪后卸载以防透明图透底 */}
       {(!shouldRenderImg || !imgLoaded) && (
         <div
-          className="absolute inset-0 flex items-center justify-center font-bold text-xs rounded-xs shadow-[inset_0_1px_1px_rgba(255,255,255,0.4),0_1px_2px_rgba(0,0,0,0.15)] ring-1 ring-white/20 dark:ring-white/10"
+          className={cn('absolute inset-0 flex items-center justify-center font-bold rounded-xs shadow-[inset_0_1px_1px_rgba(255,255,255,0.4),0_1px_2px_rgba(0,0,0,0.15)] ring-1 ring-white/20 dark:ring-white/10', monogramSizeClassName)}
           style={{
             background: gradient.cssGradient,
             color: gradient.textColor,

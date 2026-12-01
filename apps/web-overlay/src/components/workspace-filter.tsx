@@ -88,7 +88,7 @@ export function WorkspaceFilter({ active, onChange, counts }: WorkspaceFilterPro
               <Icon className="w-3.5 h-3.5" />
               <span>{ws.label}</span>
               {counts && counts[ws.id] !== undefined && (
-                <span className={`text-xs ml-0.5 px-1.5 py-0.5 rounded-full font-mono ${isActive ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-background/80 text-muted-foreground border border-border/40'}`}>
+                <span className={`text-xs ml-0.5 px-1.5 py-0.5 rounded-full font-mono ${isActive ? 'bg-black/15 text-primary-foreground' : 'bg-background/80 text-muted-foreground border border-border/40'}`}>
                   {counts[ws.id]}
                 </span>
               )}

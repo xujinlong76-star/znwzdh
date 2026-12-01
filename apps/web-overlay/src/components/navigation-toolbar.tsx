@@ -7,7 +7,7 @@
  *   3. 探索矩阵升级为分组 2 列网格大菜单（零超长滚动，与侧栏唯一收口）；
  *   4. 外观与阅读聚合浮层（🎨 深浅主题 / 字号 / 高对比 / 长辈模式 / 密度），移动端保留一键 AA 字号与 DIY 排版。
  */
-import { memo, useEffect, useState, type ReactNode } from 'react'
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { Button } from '@/registry/new-york/ui/button'
 import {
@@ -305,6 +305,30 @@ export const NavigationToolbar = memo(function NavigationToolbar({
   // （工具钮暂时让位），顶栏恒 56px 单行；此前搜索行+工具行双行 95px，首页 390 首卡距顶 293px。
   // 搜索面板本体始终挂载（CSS 显隐），'/' 快捷键与聚焦事件监听不因收起而丢失。
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
+  // F2（2026-12-02）：390 工具簇横滑边缘渐隐提示。渐隐层是 pointer-events-none
+  // 的绝对定位渐变（只画、不吃点击——同行 Future Tools 曾有渐变遮罩挡 pill
+  // 点击的前车之鉴）；只在该侧仍可滚动时出现，滑到底自动消失。
+  const clusterRef = useRef<HTMLDivElement>(null)
+  const [clusterFade, setClusterFade] = useState({ left: false, right: false })
+  useEffect(() => {
+    const el = clusterRef.current
+    if (!el) return
+    const check = () => {
+      const left = el.scrollLeft > 4
+      const right = el.scrollLeft < el.scrollWidth - el.clientWidth - 4
+      setClusterFade((prev) => (prev.left === left && prev.right === right ? prev : { left, right }))
+    }
+    check()
+    el.addEventListener('scroll', check, { passive: true })
+    window.addEventListener('resize', check)
+    const ro = new ResizeObserver(check)
+    ro.observe(el)
+    return () => {
+      el.removeEventListener('scroll', check)
+      window.removeEventListener('resize', check)
+      ro.disconnect()
+    }
+  }, [mobileSearchOpen])
   const openMobileSearch = () => {
     setMobileSearchOpen(true)
     // 面板是懒加载块：展开后连发两次聚焦事件（立即 + 350ms 后），覆盖 chunk 未就绪的一帧；
@@ -376,14 +400,22 @@ export const NavigationToolbar = memo(function NavigationToolbar({
         {/* 右侧工具组（2026-11-24 融合瘦身）：
             360px/390px 移动端行内固定 7 个 44px 按钮（今日 / 探索 / 热榜 / 字号 / 外观 / DIY 排版 / 菜单），
             7×44 + 6×2 = 320px ≤ 336px，宽裕零溢出；桌面端仅保留 7 组核心控台。 */}
+        {/* F2：外层 relative 包装承接边缘渐隐（渐隐层须在滚动容器之外，
+            否则 absolute 会随内容一起滚走）；滚动容器本体只管横滑。 */}
         <div
+          className={cn(
+            'relative max-sm:min-w-0 max-sm:flex-1 sm:shrink-0',
+            mobileSearchOpen && 'max-sm:hidden',
+          )}
+        >
+        <div
+          ref={clusterRef}
           data-testid="nav-toolbar-actions"
           className={cn(
             // 移动端工具簇横滑（P0-6 宽度账）：7 钮 ×44 + 间距 = 320px，与品牌/搜索/展示钮
             // 同行必然顶出 366px 内容宽（实测 scrollWidth 504）。单行化靠簇内横滑兜底，
             // 菜单钮 order-first 恒在可视首位；sm 起恢复 shrink-0 右对齐不滚动。
-            'flex items-center justify-end max-sm:min-w-0 max-sm:flex-1 max-sm:flex-nowrap max-sm:justify-start max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden sm:shrink-0 sm:flex-wrap',
-            mobileSearchOpen && 'max-sm:hidden',
+            'flex items-center justify-end max-sm:flex-nowrap max-sm:justify-start max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden sm:flex-wrap',
           )}
         >
           <div data-testid="toolbar-button-row" className="shrink-0 flex items-center gap-0.5 sm:gap-1.5">
@@ -739,6 +771,23 @@ export const NavigationToolbar = memo(function NavigationToolbar({
               <Menu className="h-4 w-4" />
             </Button>
           </div>
+        </div>
+          {/* F2 边缘渐隐：pointer-events-none 恒定不挡点击；仅 <640 且该侧可滚时渲染。
+              渐变终点用 background/90 与顶栏 bg-background/85 底色衔接。 */}
+          {clusterFade.left ? (
+            <span
+              aria-hidden="true"
+              data-testid="toolbar-cluster-fade-left"
+              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-background/90 to-transparent sm:hidden"
+            />
+          ) : null}
+          {clusterFade.right ? (
+            <span
+              aria-hidden="true"
+              data-testid="toolbar-cluster-fade-right"
+              className="pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-gradient-to-l from-background/90 to-transparent sm:hidden"
+            />
+          ) : null}
         </div>
       </div>
     </header>

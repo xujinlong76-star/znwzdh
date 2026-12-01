@@ -190,6 +190,7 @@ export const SearchResponse = z.looseObject({
       semanticMs: z.number(),
       skippedSemantic: z.boolean(),
       semanticFiltered: z.number().int(),
+      semanticTimedOut: z.boolean().optional(),
     })
     .optional(),
   inferredFacets: z.record(z.string(), z.array(z.string())).optional(),
@@ -209,6 +210,12 @@ export const SearchResponse = z.looseObject({
   suggestions: z.array(z.string()).optional(),
   popular: z.array(z.string()).optional(),
   suggestionsDegraded: z.literal(true).optional(),
+  /**
+   * 空结果种子兜底标记：零结果且真实榜单为空时，后端用 curated 热词种子
+   * 补足 suggestions/popular，本字段为 true；真实榜单恢复后种子自动退场、
+   * 字段缺席（与 suggestionsDegraded 同口径的 literal(true)）。
+   */
+  suggestionsSeeded: z.literal(true).optional(),
   relationHits: z.array(MatchedSiteRelationPayload).optional(),
 });
 
@@ -228,6 +235,8 @@ export const SearchHotwordsResponse = z.looseObject({
   /** 最多 8 条热词（路由 slice(0, 8) 截断） */
   hotwords: z.array(z.string()),
   suggestionsDegraded: z.literal(true).optional(),
+  /** 真实榜单为空时 hotwords 由 curated 热词种子补足（与 SearchResponse 同口径） */
+  suggestionsSeeded: z.literal(true).optional(),
 });
 
 /* ------------------------------------------------------------------ *

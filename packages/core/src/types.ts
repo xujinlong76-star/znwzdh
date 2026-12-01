@@ -402,6 +402,12 @@ export interface SearchResult {
     skippedSemantic: boolean;
     /** 被相似度闸门剔除的向量命中数（闸门关闭时恒为 0） */
     semanticFiltered: number;
+    /**
+     * 语义通道是否因超时被丢弃：runChannels 给整条 channelSemantic 包
+     * 1500ms Promise.race，超时只丢本次请求的语义候选（mode=semantic 豁免）。
+     * early-exit（语义未跑）与未超时的请求上字段缺席。
+     */
+    semanticTimedOut?: boolean;
   };
   /** 自动从查询中提取到的分面修饰符意图 */
   inferredFacets?: Record<string, string[]>;

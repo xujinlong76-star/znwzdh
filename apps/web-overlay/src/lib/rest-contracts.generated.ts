@@ -155,6 +155,7 @@ export interface SearchResponse {
     semanticMs: number;
     skippedSemantic: boolean;
     semanticFiltered: number;
+    semanticTimedOut?: boolean;
   };
   inferredFacets?: Record<string, string[]>;
   inferredTag?: string;
@@ -170,6 +171,7 @@ export interface SearchResponse {
   suggestions?: string[];
   popular?: string[];
   suggestionsDegraded?: true;
+  suggestionsSeeded?: true;
   relationHits?: ({
     targetTitle: string;
     targetUrl: string;
@@ -221,6 +223,7 @@ export interface SearchResponse {
 export interface SearchHotwordsResponse {
   hotwords: string[];
   suggestionsDegraded?: true;
+  suggestionsSeeded?: true;
   [key: string]: unknown;
 }
 

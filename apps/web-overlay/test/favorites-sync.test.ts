@@ -1000,7 +1000,10 @@ describe('下线迁移双行去重：增量同步（2026-11-30 19:22 轮）', ()
     expect(updated[0]?.note).toBe('新备注')
   })
 
-  it('旧 id 墓碑删掉已归一到新 id 的本地行', () => {
+  it('旧 id 墓碑（同批无 canonical 墓碑）不删已归一到新 id 的本地行', () => {
+    // P0（2026-12-01 16:22 轮）：迁移清理只推 remove(旧 id)，真删除一定
+    // 同时带 canonical 墓碑；单条旧 id 墓碑是清理不是删除，忽略——
+    // 否则跨设备增量同步只拉到 OLD 墓碑时收藏永久丢失。见 T-G3③。
     const tombstoned = applyFavoriteDelta(
       [
         {
@@ -1022,6 +1025,7 @@ describe('下线迁移双行去重：增量同步（2026-11-30 19:22 轮）', ()
         },
       ],
     )
-    expect(tombstoned).toEqual([])
+    expect(tombstoned).toHaveLength(1)
+    expect(tombstoned[0]?.siteId).toBe(NEW_ID)
   })
 })

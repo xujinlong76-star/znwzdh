@@ -137,7 +137,12 @@ import {
 import { LINK_PACK_MAX_ITEMS } from '@/lib/link-pack'
 import { useBatchKeyboard } from '@/hooks/use-batch-keyboard'
 import { useLiveNavigationIndex } from '@/hooks/useLiveNavigationIndex'
-import { resolveFavorites } from '@/lib/favorites-live-resolve'
+import {
+  dismissMovedNoticeAliases,
+  findMovedFavorites,
+  readDismissedMovedNoticeAliases,
+  resolveFavorites,
+} from '@/lib/favorites-live-resolve'
 import { resolveBatchKeyboardAction } from '@/lib/batch-keyboard'
 import {
   isAnyDialogOpen,
@@ -283,6 +288,11 @@ export default function FavoritesPage() {
     typeof window === 'undefined' ? 0 : readShelvedFavorites().length,
   )
   const [triageBannerDismissed, setTriageBannerDismissed] = useState(false)
+  // S1 已迁移弱提示的关闭集合（按别名键持久化）：新迁移别名出现时键不同，横幅重新出现。
+  // SSR 首帧读不到 localStorage 时为空集，客户端挂载后按真实值重算，不记为已关闭。
+  const [movedNoticeDismissed, setMovedNoticeDismissed] = useState<Set<string>>(() =>
+    readDismissedMovedNoticeAliases(),
+  )
   useEffect(() => {
     const refresh = () => setShelvedCount(readShelvedFavorites().length)
     refresh()
@@ -452,7 +462,12 @@ export default function FavoritesPage() {
     }
     return bySiteId
   }, [meaningActive, meaningMatches])
-  const visibleFavorites = useMemo(() => {
+  /**
+   * 当前可见视图的原始行（回填前快照）：夹/待读/排序/按意思搜后的顺序。
+   * 主网格、待读行、冬眠行三处渲染都源自它；S1 弱提示也在它上面判定——
+   * 必须用原始行（回填后 href 已是新值，href 归一就查不到了）。
+   */
+  const visibleRawFavorites = useMemo(() => {
     const byFolder =
       activeFolder === 'all' ? filteredFavorites : filteredFavorites.filter((f) => (f.folderId ?? '') === activeFolder)
     // 待读状态与 folderId 正交：夹筛选之后再叠加状态过滤
@@ -462,11 +477,33 @@ export default function FavoritesPage() {
     if (meaningActive) {
       // 按意思搜的顺序就是语义相关度：再按时间/标题重排会把「最像的」埋掉。
       // 仍返回一份拷贝：与旧代码一致，下游不依赖入参数组引用。
-      // 主网格、待读行、冬眠行三处渲染都源自 visibleFavorites：在这里集中回填一次。
-      return resolveFavorites([...byTriage], liveIndex)
+      return [...byTriage]
     }
-    return resolveFavorites(sortFavorites(byTriage, sortBy), liveIndex)
-  }, [filteredFavorites, activeFolder, sortBy, meaningActive, triageFilter, liveIndex])
+    return sortFavorites(byTriage, sortBy)
+  }, [filteredFavorites, activeFolder, sortBy, meaningActive, triageFilter])
+  /** 主网格、待读行、冬眠行三处渲染都源自 visibleFavorites：在这里集中回填一次。 */
+  const visibleFavorites = useMemo(
+    () => resolveFavorites(visibleRawFavorites, liveIndex),
+    [visibleRawFavorites, liveIndex],
+  )
+  /**
+   * S1 已迁移弱提示：当前可见视图里未关闭的已迁移行（见 findMovedFavorites）。
+   * 索引未就绪时 findMovedFavorites 返回空，横幅隐藏但不记为已关闭——
+   * 索引到了若还有已迁移行，横幅会再出现；视图里不再有已迁移行时同样自然消失。
+   */
+  const visibleMovedFavorites = useMemo(
+    () =>
+      findMovedFavorites(visibleRawFavorites, liveIndex).filter(
+        (moved) => !movedNoticeDismissed.has(moved.aliasKey),
+      ),
+    [visibleRawFavorites, liveIndex, movedNoticeDismissed],
+  )
+  /** 点「知道了」：把当前可见的已迁移别名键持久化关闭（新别名不受影响）。 */
+  const dismissMovedNotice = useCallback(() => {
+    const keys = [...new Set(visibleMovedFavorites.map((moved) => moved.aliasKey))]
+    dismissMovedNoticeAliases(keys)
+    setMovedNoticeDismissed((prev) => new Set([...prev, ...keys]))
+  }, [visibleMovedFavorites])
   /**
    * 冬眠分区：只在默认浏览态（全部、无搜索、无夹筛选、无待读筛选、非按意思搜）
    * 生效——有筛选时分区不生效，搜到的冬眠条目直接显示在正常位置（只挂徽标），
@@ -879,13 +916,15 @@ export default function FavoritesPage() {
   }, [favorites])
 
   const handleExportPlain = () => {
-    const blob = new Blob([favorites.exportJson(resolvedForExport(favorites.items))], { type: 'application/json' })
+    const blob = new Blob([favorites.exportJson(resolvedForExport(favorites.items), !liveIndex)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
     a.download = 'navhub-favorites.json'
     a.click()
     URL.revokeObjectURL(url)
+    setSyncNote(`已成功导出 ${favorites.items.length} 个收藏为 JSON${exportStaleNote}`)
+    setSyncStatus('success')
   }
 
   // 一键将收藏导出为标准网址包插件清单向导 (site-pack)
@@ -1828,6 +1867,26 @@ export default function FavoritesPage() {
             <button
               type="button"
               onClick={() => setTriageBannerDismissed(true)}
+              className="font-medium underline underline-offset-2"
+            >
+              知道了
+            </button>
+          </div>
+        )}
+
+        {/* S1 已迁移弱提示：当前可见视图里有已迁移收藏时出现一条；
+            点「知道了」按别名键持久化关闭，新迁移别名出现时再显示；
+            索引未就绪 / 视图里不再有已迁移行时隐藏，不记为已关闭。 */}
+        {visibleMovedFavorites.length > 0 && (
+          <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 p-3 text-xs text-sky-700 dark:text-sky-400 flex flex-wrap items-center gap-2">
+            <span className="flex-1 min-w-0">
+              {visibleMovedFavorites.length === 1
+                ? 'remove.bg 已停止服务，这条收藏已为你更新为 Pixlr Remove BG（原链接已失效）。'
+                : `remove.bg 已停止服务，${visibleMovedFavorites.length} 条收藏已为你更新为 Pixlr Remove BG（原链接已失效）。`}
+            </span>
+            <button
+              type="button"
+              onClick={dismissMovedNotice}
               className="font-medium underline underline-offset-2"
             >
               知道了
@@ -3020,9 +3079,10 @@ export default function FavoritesPage() {
           onOpenChange={setShowPluginExport}
           kind="site-pack"
           defaultName="我的精选收藏包"
-          defaultDescription={`包含 ${favorites.items.length} 个优质网站的精选收藏包，由山羊胡用户本地一键导出。`}
+          defaultDescription={`包含 ${favorites.items.length} 个优质网站的精选收藏包，由山羊胡用户本地一键导出。${exportStaleNote}`}
           defaultTags={['收藏', '网址包', '精选']}
           payload={{
+            ...(liveIndex ? {} : { staleSnapshot: true }),
             categories: [
               { title: '精选收藏', description: '用户个人精选网址收藏合集' },
             ],

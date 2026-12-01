@@ -6,6 +6,7 @@ import {
   __resetFavoritesForTests,
   __setSharedFavoritesForTests,
   type FavoritesApi,
+  type LocalFavorite,
 } from '../src/hooks/useFavorites'
 
 /**
@@ -55,8 +56,8 @@ function captureApi(): FavoritesApi {
   return api
 }
 
-function importPayload(items: Array<Record<string, unknown>>): string {
-  return JSON.stringify({ version: 1, items })
+function importPayload(items: Array<Record<string, unknown>>, opts?: { stale?: boolean }): string {
+  return JSON.stringify(opts?.stale ? { version: 1, staleSnapshot: true, items } : { version: 1, items })
 }
 
 describe('B-5：importJson 不再把未落盘的 chunk 报成成功', () => {
@@ -140,6 +141,107 @@ describe('B-5：importJson 不再把未落盘的 chunk 报成成功', () => {
       expect(second.error).toBe('本地存储不可用')
       // 磁盘仍是第一次的结果：失败的 chunk 没有覆盖、没有谎报
       expect(store[FAVORITES_KEY]).toBe(diskAfterFirst)
+    } finally {
+      delete globals.window
+      delete globals.localStorage
+      __resetFavoritesForTests()
+    }
+  })
+})
+
+describe('F3：exportJson stale 快照标记', () => {
+  const sampleItems: LocalFavorite[] = [
+    { siteId: 'x1', title: '站 1', href: 'https://example.com/x1', createdAt: 1 },
+    { siteId: 'x2', title: '站 2', href: 'https://example.com/x2', createdAt: 2, triageStatus: 'inbox', triageAt: 2 },
+  ]
+
+  it('stale 时顶层带 staleSnapshot:true，items 原样且仍剥离分流字段', () => {
+    __resetFavoritesForTests()
+    __setSharedFavoritesForTests([])
+    installStorage({})
+    try {
+      const api = captureApi()
+      const parsed = JSON.parse(api.exportJson(sampleItems, true)) as {
+        version: number
+        staleSnapshot?: boolean
+        items: Array<Record<string, unknown>>
+      }
+      expect(parsed.version).toBe(1)
+      expect(parsed.staleSnapshot).toBe(true)
+      expect(parsed.items).toHaveLength(2)
+      expect(parsed.items[0]?.siteId).toBe('x1')
+      expect(parsed.items[1]?.siteId).toBe('x2')
+      // stale 标记不破坏分流字段剥离（与 triage :341 同口径）
+      for (const item of parsed.items) {
+        expect(item).not.toHaveProperty('triageStatus')
+        expect(item).not.toHaveProperty('triageAt')
+      }
+    } finally {
+      delete globals.window
+      delete globals.localStorage
+      __resetFavoritesForTests()
+    }
+  })
+
+  it('新鲜导出与改动前一致：无 staleSnapshot 键', () => {
+    __resetFavoritesForTests()
+    __setSharedFavoritesForTests([])
+    installStorage({})
+    try {
+      const api = captureApi()
+      for (const stale of [undefined, false] as const) {
+        const parsed = JSON.parse(api.exportJson(sampleItems, stale)) as Record<string, unknown>
+        expect(Object.hasOwn(parsed, 'staleSnapshot')).toBe(false)
+        expect(parsed.version).toBe(1)
+        expect((parsed.items as unknown[]).length).toBe(2)
+      }
+    } finally {
+      delete globals.window
+      delete globals.localStorage
+      __resetFavoritesForTests()
+    }
+  })
+
+  it('含 staleSnapshot 的文件正常导入，计数与无标记文件一致', () => {
+    const row = { siteId: 'x1', title: '站 1', href: 'https://example.com/x1', createdAt: 1 }
+    const runOnce = (json: string) => {
+      __resetFavoritesForTests()
+      __setSharedFavoritesForTests([])
+      const store = installStorage({})
+      try {
+        const api = captureApi()
+        const res = api.importJson(json)
+        return { res, disk: store[FAVORITES_KEY] as string | undefined }
+      } finally {
+        delete globals.window
+        delete globals.localStorage
+        __resetFavoritesForTests()
+      }
+    }
+    const plain = runOnce(importPayload([row]))
+    expect(plain.res.ok).toBe(true)
+    expect(plain.res.imported).toBe(1)
+    const stale = runOnce(importPayload([row], { stale: true }))
+    expect(stale.res.ok).toBe(true)
+    expect(stale.res.imported).toBe(plain.res.imported)
+    expect(stale.res.updated).toBe(plain.res.updated)
+    expect(stale.res.alreadyExisted).toBe(plain.res.alreadyExisted)
+    // 标记只在文件顶层，不进条目、不落盘
+    expect(stale.disk).not.toContain('staleSnapshot')
+    expect(stale.disk).toContain('x1')
+  })
+
+  it('数组形态旧文件同样正常导入', () => {
+    __resetFavoritesForTests()
+    __setSharedFavoritesForTests([])
+    installStorage({})
+    try {
+      const api = captureApi()
+      const res = api.importJson(
+        JSON.stringify([{ siteId: 'x1', title: '站 1', href: 'https://example.com/x1', createdAt: 1 }]),
+      )
+      expect(res.ok).toBe(true)
+      expect(res.imported).toBe(1)
     } finally {
       delete globals.window
       delete globals.localStorage

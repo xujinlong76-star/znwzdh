@@ -1,3 +1,5 @@
+import { resolveMovedSiteIdById } from './favorites-live-resolve'
+
 /**
  * 登录后的收藏合并：**以云端成员集合为准**。
  *
@@ -5,8 +7,11 @@
  * 于是「在另一台设备删掉的收藏」会在本机再次被推回，删除永远无法传播。
  * 这里把云端当事实源：只保留云端仍存在的条目；本地仅补齐图标等展示字段。
  *
- * 注意 folderId / note 必须严格采用云端值：云端 null 表示用户主动移出文件夹/清空备注，
- * 用 `??` 回退到本地会把已清除的字段重新变回来。
+ * 注意 folderId / note 严格采用云端值：同 id 行云端 null 表示用户主动移出文件夹/清空备注，
+ * 用 `??` 回退到本地会把已清除的字段重新变回来（单测锁定）。
+ * 例外只在下线迁移：本地旧 id 行、云端只有新 id 行时，新行 null 不是“清除过”
+ * 而是“从未带过”（另一台设备 pin 新站时根本没机会带上旧行字段），此时用旧行值填空，
+ * 见 mergeCloudRows 的 cached 填空分支。
  */
 export interface CloudFavoriteSiteLike {
   title: string
@@ -50,34 +55,168 @@ export interface LocalFavoriteLike {
   triageAt?: number
 }
 
+/** 水位：云端行最后更新时间（服务端时钟）；缺失回退 createdAt。比较只用云端行自带时间戳，绝不用 Date.now() 现造。
+ * 例外（S3，2026-12-01 17:22 轮）：toCloudRow 转换的本地行不带 updatedAt——本地 updatedAt 是本机
+ * Date.now() 写入的，不可当水位；此时回退 createdAt，云端行几乎总赢。 */
+function waterlineOf(row: CloudFavoriteLike): number {
+  return row.updatedAt ?? row.createdAt
+}
+
+/**
+ * 同组云端行的胜者：水位最新者；平局取 canonical id 行；再平局取 siteId 字典序最大者。
+ * 平局裁决与到达顺序无关（服务端分片拼接顺序不稳定，不能当依据）。
+ */
+function pickWinner(canonicalId: string, rows: readonly CloudFavoriteLike[]): CloudFavoriteLike {
+  return rows.reduce((best, row) => {
+    const bestLine = waterlineOf(best)
+    const rowLine = waterlineOf(row)
+    if (rowLine !== bestLine) return rowLine > bestLine ? row : best
+    const bestCanonical = best.siteId === canonicalId
+    const rowCanonical = row.siteId === canonicalId
+    if (bestCanonical !== rowCanonical) return rowCanonical ? row : best
+    return row.siteId > best.siteId ? row : best
+  })
+}
+
+function firstNonEmptyString(values: readonly (string | null | undefined)[]): string | undefined {
+  return values.find((v): v is string => typeof v === 'string' && v.length > 0)
+}
+
+/** 集合型字段取并集（胜者在前，去重保序）；全组都没有标签时返回 undefined，不造空数组。 */
+function unionTags(rows: readonly CloudFavoriteLike[]): string[] | undefined {
+  let out: string[] | null = null
+  for (const row of rows) {
+    if (row.tags == null) continue
+    out ??= []
+    for (const tag of row.tags) if (!out.includes(tag)) out.push(tag)
+  }
+  return out ?? undefined
+}
+
+/**
+ * 本地同站两行并存时（导入造成；toggle/add 已按 canonical 去重不会产生），
+ * 以 base 为底、extra 只填 base 缺失的字段，避免静默丢字段。
+ * siteId/createdAt/updatedAt 不参与填空：它们是行的身份与水位，不是可合并字段。
+ */
+export function fillLocalGaps<T extends LocalFavoriteLike>(base: T, extra: T): T {
+  const out = { ...base }
+  for (const key of Object.keys(extra) as (keyof T)[]) {
+    if (key === 'siteId' || key === 'createdAt' || key === 'updatedAt') continue
+    if (out[key] === undefined && extra[key] !== undefined) {
+      ;(out as Record<string, unknown>)[key as string] = extra[key]
+    }
+  }
+  return out
+}
+
+/**
+ * 把同一 canonical siteId 的多行云端行合并成一行（下线迁移双行去重）。
+ *
+ * 场景：A 设备持有旧 remove.bg 收藏（未迁移），B 设备 pin Pixlr；服务端按 siteId
+ * upsert，云端同时持有旧 id 行与新 id 行；不归一，收藏页会出现两行 Pixlr。
+ * 单行组与旧行为完全一致（siteId 写 canonical id 除外）。
+ *
+ * 合并规则（按字段分，不整行一刀切）：
+ * - 展示字段（title/href/description）：canonical id 行优先——它是 live 站点的快照；
+ *   胜者行是旧站快照时不再用它（否则一行 Pixlr 挂着已死的 remove.bg 链接）。
+ * - 标量用户字段（note）：胜者（水位最新）非空优先；胜者为空时败者填空（空不胜非空）。
+ * - 集合字段（tags）：并集，只加不减；删标签须走显式 delta，不靠“新行没这个 tag”推断。
+ * - folderId：胜者优先，胜者为 null 时败者填空。
+ * - createdAt/updatedAt：取胜者行（沿用既有回退链）。
+ * - 本地 only 字段（quickPrefix/templateUrl/分流/icon/lastOpenedAt）：沿用 spread 保留。
+ * - cached 填空只在“本地行是迁移前旧 id 行”时生效：同 id 行云端 null 就是已清除，
+ *   不得回退本地（单测锁定）；旧 id 行的云端新行从未带过这些字段，null 不代表清除。
+ *
+ * 已知边缘（明示，不静默）：若用户在新 id 行上主动清空过备注，gap-fill 会把旧行备注
+ * 复活。取舍：静默丢数据比复活一条备注更坏；彻底区分需服务端“清除”标记，不在本轮。
+ * 云端旧行本轮不清（留下一轮推 remove op 墓碑清理）；合并是幂等的，每次同步自愈。
+ */
+export function mergeCloudRows<T extends LocalFavoriteLike>(
+  canonicalId: string,
+  rows: readonly CloudFavoriteLike[],
+  cached?: T,
+): T | null {
+  if (rows.length === 0) return null
+  const winner = pickWinner(canonicalId, rows)
+  const canonicalRow = rows.find((row) => row.siteId === canonicalId)
+  // 展示字段按 canonical 行 → 胜者行 → 其余行的顺序取第一个非空快照。
+  const siteOrder =
+    canonicalRow && canonicalRow !== winner
+      ? [canonicalRow, winner, ...rows.filter((row) => row !== canonicalRow && row !== winner)]
+      : [winner, ...rows.filter((row) => row !== winner)]
+  const site = siteOrder.map((row) => row.site).find((s) => s != null) ?? null
+  const href = site?.url ?? cached?.href ?? ''
+  // 站点已被硬删除且本地也没有展示信息：无法渲染，直接跳过
+  if (!href) return null
+  const cachedIsMigrated =
+    cached !== undefined && resolveMovedSiteIdById(cached.siteId) !== cached.siteId
+  const note =
+    firstNonEmptyString([winner.note, ...rows.filter((row) => row !== winner).map((row) => row.note)]) ??
+    (cachedIsMigrated ? firstNonEmptyString([cached?.note]) : undefined)
+  const tags =
+    unionTags([winner, ...rows.filter((row) => row !== winner)]) ??
+    (cachedIsMigrated ? cached?.tags : undefined)
+  const folderId =
+    winner.folderId ??
+    rows
+      .filter((row) => row !== winner)
+      .map((row) => row.folderId)
+      .find((v) => v != null) ??
+    (cachedIsMigrated ? cached?.folderId : undefined) ??
+    null
+  return {
+    ...(cached ?? {}),
+    siteId: canonicalId,
+    title: site?.title ?? cached?.title ?? canonicalId,
+    href,
+    // 云端不返回图标：本地缓存有就保留
+    icon: cached?.icon,
+    description: site?.description ?? cached?.description,
+    note,
+    tags,
+    folderId,
+    createdAt: winner.createdAt || cached?.createdAt || Date.now(),
+    // U-371：云端行的更新时刻带回本地（全量合并后它就是本条的水位）；
+    // 云端没给时保留本地值，别回退到 createdAt 把水位洗旧。
+    updatedAt: winner.updatedAt ?? cached?.updatedAt ?? cached?.createdAt,
+  } as T
+}
+
 export function mergeCloudFavorites<T extends LocalFavoriteLike>(
   local: T[],
   cloud: CloudFavoriteLike[],
 ): T[] {
-  const localById = new Map(local.map((item) => [item.siteId, item]))
-  const merged: T[] = []
+  // 本地索引按 canonical id 建键：本地仍存旧 id 的行也能命中云端新 id 行，
+  // 旧行的备注/快捷链接等本地字段不再丢失。本地自身新旧两行并存时以旧 id 行为底
+  // （它的字段最需要迁移保护），新行只填空。
+  const localById = new Map<string, T>()
+  for (const item of local) {
+    const key = resolveMovedSiteIdById(item.siteId)
+    const prev = localById.get(key)
+    if (!prev) {
+      localById.set(key, item)
+      continue
+    }
+    const prevMigrated = resolveMovedSiteIdById(prev.siteId) !== prev.siteId
+    const itemMigrated = resolveMovedSiteIdById(item.siteId) !== item.siteId
+    localById.set(
+      key,
+      itemMigrated && !prevMigrated ? fillLocalGaps(item, prev) : fillLocalGaps(prev, item),
+    )
+  }
+  // 云端行按 canonical id 分组：下线迁移后云端可能同时持有旧 id 行与新 id 行，
+  // 同组只产一行；输出顺序按各组首次出现，单行组与旧行为完全一致。
+  const groups = new Map<string, CloudFavoriteLike[]>()
   for (const remote of cloud) {
-    const cached = localById.get(remote.siteId)
-    const href = remote.site?.url ?? cached?.href ?? ''
-    // 站点已被硬删除且本地也没有展示信息：无法渲染，直接跳过
-    if (!href) continue
-    merged.push({
-      ...(cached ?? {}),
-      siteId: remote.siteId,
-      title: remote.site?.title ?? cached?.title ?? remote.siteId,
-      href,
-      // 云端不返回图标：本地缓存有就保留
-      icon: cached?.icon,
-      description: remote.site?.description ?? cached?.description,
-      // 云端权威字段：null 就是「已清除」，不能回退本地
-      note: remote.note ?? undefined,
-      tags: remote.tags ?? undefined,
-      folderId: remote.folderId,
-      createdAt: remote.createdAt || cached?.createdAt || Date.now(),
-      // U-371：云端行的更新时刻带回本地（全量合并后它就是本条的水位）；
-      // 云端没给时保留本地值，别回退到 createdAt 把水位洗旧。
-      updatedAt: remote.updatedAt ?? cached?.updatedAt ?? cached?.createdAt,
-    } as T)
+    const key = resolveMovedSiteIdById(remote.siteId)
+    const group = groups.get(key)
+    if (group) group.push(remote)
+    else groups.set(key, [remote])
+  }
+  const merged: T[] = []
+  for (const [canonicalId, rows] of groups) {
+    const row = mergeCloudRows(canonicalId, rows, localById.get(canonicalId))
+    if (row) merged.push(row)
   }
   return merged
 }

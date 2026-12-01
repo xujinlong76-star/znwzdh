@@ -15,6 +15,7 @@ import {
   edgeCapsuleText,
   graphContentBox,
   nodeRadiusForDegree,
+  shouldShowEdgeCapsule,
   truncateGraphLabel,
 } from "../src/lib/graph-polish";
 
@@ -175,4 +176,34 @@ describe("边胶囊文案", () => {
     expect(zh).toBeGreaterThan(shortEn);
     expect(zh).toBeGreaterThan(0);
   });
+});
+
+describe("边胶囊浮现（P2-1 平替雷达）", () => {
+  const base = {
+    edgeKey: "db_a→db_b",
+    hoveredEdgeKey: null as string | null,
+    isConnectedToFocus: true,
+    isRadarCenterFocus: false,
+  }
+
+  it("普通聚焦：关联边亮胶囊", () => {
+    expect(shouldShowEdgeCapsule(base)).toBe(true)
+  })
+
+  it("雷达中心聚焦：不自动亮边（23 条边不再同时挤在中点环上）", () => {
+    expect(shouldShowEdgeCapsule({ ...base, isRadarCenterFocus: true })).toBe(false)
+  })
+
+  it("雷达里 hover 某条边：只亮那一条", () => {
+    expect(
+      shouldShowEdgeCapsule({ ...base, isRadarCenterFocus: true, hoveredEdgeKey: "db_a→db_b" }),
+    ).toBe(true)
+    expect(
+      shouldShowEdgeCapsule({ ...base, isRadarCenterFocus: true, hoveredEdgeKey: "db_a→db_c" }),
+    ).toBe(false)
+  })
+
+  it("不关联也不 hover：不亮", () => {
+    expect(shouldShowEdgeCapsule({ ...base, isConnectedToFocus: false })).toBe(false)
+  })
 });

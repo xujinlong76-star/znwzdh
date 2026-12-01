@@ -8,7 +8,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 const OUT_DIR = 'deliverables/evidence'
-const BASE = 'http://localhost:3000'
+// W270：base 由 runner 通过环境变量注入（独立高位端口，避开 3000/3005/8787）。
+// 单独跑时仍可用旧默认 3000，但无人值守场景一律由 runner 传 BASE。
+const BASE = process.env.BASE || 'http://localhost:3000'
 
 const browser = await chromium.launch({ headless: true })
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })

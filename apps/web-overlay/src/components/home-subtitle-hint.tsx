@@ -105,7 +105,7 @@ export function HomeSubtitleHint({ tagline }: { tagline?: string }) {
       role="note"
       aria-label="副标题提示"
       aria-hidden={collapsed || undefined}
-      className={`group/hint overflow-hidden transition-all duration-500 ease-in-out ${
+      className={`group/hint hidden overflow-hidden transition-all duration-500 ease-in-out sm:block ${
         collapsed ? 'mb-0 max-h-0 opacity-0' : 'mb-1.5 max-h-8 opacity-100'
       }`}
     >

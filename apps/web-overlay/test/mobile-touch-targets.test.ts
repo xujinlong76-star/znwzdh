@@ -218,6 +218,47 @@ describe('P1 #10 触控目标：卡片星标与分类区', () => {
     expect(src).toContain("after:absolute after:-inset-[9px] after:content-['']")
   })
 
+  it('search-palette：结果行收藏星标按钮自身 44×44（W202 修复防回退）', () => {
+    // W213 同类病第 5 例「修复无守卫」：W202 把该星标从 28px 补到 44px，
+    // 但全仓零断言——改回 p-1.5 无 min-h-11 时 43 个测试仍全绿。
+    // 防伪关键：先按收藏按钮的**特征锚** title={faved ? '取消收藏' : '收藏'}
+    // 定位，只取该 <button> 的开标签来断言，避免"min-h-11 在文件别处出现过"假绿。
+    const src = read('src/components/search-palette.tsx')
+    const anchor = "title={faved ? '取消收藏' : '收藏'}"
+    const at = src.indexOf(anchor)
+    expect(at, 'search-palette 里找不到收藏星标按钮的特征锚').toBeGreaterThan(-1)
+    // 从特征锚往回找到最近的 <button，往前截到开标签结束的 '>'
+    const openStart = src.lastIndexOf('<button', at)
+    expect(openStart, '特征锚前找不到 <button 开标签').toBeGreaterThan(-1)
+    const openEnd = src.indexOf('>', at)
+    expect(openEnd, '找不到 button 开标签结束').toBeGreaterThan(openStart)
+    const openingTag = src.slice(openStart, openEnd + 1)
+    // 44×44 必须落在这个按钮自己的 className 上，不是文件任意位置
+    expect(openingTag, '收藏星标按钮缺 min-h-11 min-w-11（触控目标退回 <44px）').toContain('min-h-11 min-w-11')
+    // aria-label 也在这个按钮上，进一步确认锚定的是收藏钮而非邻近的雷达等按钮
+    expect(openingTag).toContain('aria-label')
+    expect(src).not.toContain('className="inline-flex items-center justify-center rounded-md p-1.5 hover:bg-muted')
+  })
+
+  it('search-palette：结果行相似站（Radar）按钮自身 44×44（W216 修复防回退）', () => {
+    // 同一操作区的第二个裸按钮：W201/W202 只补了收藏星标，Radar 仍是 26px。
+    // 与上一条同款防伪写法——按特征锚定位该 button，只断言它自己的开标签。
+    const src = read('src/components/search-palette.tsx')
+    // 用字符串拼接避免模板字面量里再嵌反引号的转义噪音
+    const BT = String.fromCharCode(96)
+    const anchor = 'title={' + BT + '查找与「${site.title}」相似的网站与平替' + BT + '}'
+    const at = src.indexOf(anchor)
+    expect(at, 'search-palette 里找不到相似站按钮的特征锚').toBeGreaterThan(-1)
+    const openStart = src.lastIndexOf('<button', at)
+    expect(openStart, '特征锚前找不到 <button 开标签').toBeGreaterThan(-1)
+    const openEnd = src.indexOf('>', at)
+    expect(openEnd, '找不到 button 开标签结束').toBeGreaterThan(openStart)
+    const openingTag = src.slice(openStart, openEnd + 1)
+    expect(openingTag, '相似站按钮缺 min-h-11 min-w-11（触控目标退回 <44px）').toContain('min-h-11 min-w-11')
+    expect(openingTag).toContain('aria-label')
+    expect(openingTag).not.toContain('className="p-1.5 rounded-md text-muted-foreground')
+  })
+
   it('navigation-category-section：折叠/复制/图谱/筛选/子分类页签 44px', () => {
     const src = read('src/components/navigation-category-section.tsx')
     // 2026-11-21：折叠钮视觉 28px（h-7 w-7），::before 扩 44px 触摸热区

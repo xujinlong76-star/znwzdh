@@ -2870,7 +2870,7 @@ export interface SiteReportsListResponse {
     kindLabels: string[];
     detail: string;
     contact: string | null;
-    source: "site-detail" | "search";
+    source: "site-detail" | "search" | "peek";
     status: "open" | "in_progress" | "resolved" | "rejected";
     createdAt: number;
   })[];
@@ -3539,6 +3539,37 @@ export interface WorkspaceCreateResponse {
 }
 
 /**
+ * PATCH /api/workspaces/{id}
+ */
+export interface WorkspaceUpdateResponse {
+  ok: true;
+  workspace: {
+    id: string;
+    name: string;
+    slug: string;
+    description?: string;
+    type: "personal" | "team";
+    role: "owner" | "maintainer" | "member" | "viewer";
+    icon?: string;
+    memberCount: number;
+    isDefault?: boolean;
+    createdAt: number;
+    updatedAt: number;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+/**
+ * DELETE /api/workspaces/{id}
+ */
+export interface WorkspaceDeleteResponse {
+  ok: true;
+  deletedId: string;
+  [key: string]: unknown;
+}
+
+/**
  * POST /api/workspaces/{id}/members
  * DELETE /api/workspaces/{id}/members/{userId}
  */
@@ -3642,6 +3673,7 @@ export interface RestContractRoutes {
   "DELETE /api/tags/{id}/aliases/{alias}": OkResponse;
   "DELETE /api/tokens/{id}": undefined;
   "DELETE /api/trash/{id}": undefined;
+  "DELETE /api/workspaces/{id}": WorkspaceDeleteResponse;
   "DELETE /api/workspaces/{id}/members/{userId}": WorkspaceMembersResponse;
   "GET /api/admin/ai/prices": AdminAiPricesResponse;
   "GET /api/admin/link-health": LinkHealthOverviewResponse;
@@ -3718,6 +3750,7 @@ export interface RestContractRoutes {
   "PATCH /api/submissions/{number}": SubmissionReviewResponse;
   "PATCH /api/tags/{id}": OkResponse;
   "PATCH /api/tokens/{id}": ApiTokenPayload;
+  "PATCH /api/workspaces/{id}": WorkspaceUpdateResponse;
   "POST /api/account/forgot-password": OkMessageResponse;
   "POST /api/account/login": AccountLoginResponse;
   "POST /api/account/register": AccountRegisterResponse;

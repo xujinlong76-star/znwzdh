@@ -23,7 +23,7 @@ export const SITE_REPORT_KINDS = [
 
 export type SiteReportKind = (typeof SITE_REPORT_KINDS)[number];
 
-export const SITE_REPORT_SOURCES = ["site-detail", "search"] as const;
+export const SITE_REPORT_SOURCES = ["site-detail", "search", "peek"] as const;
 
 export type SiteReportSource = (typeof SITE_REPORT_SOURCES)[number];
 

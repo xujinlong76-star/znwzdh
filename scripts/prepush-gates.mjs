@@ -40,6 +40,12 @@
  *     全绿、没有任何构建期告警。用 `--unpushed` 而不是全量扫工作区，理由与下面那段
  *     同一族：读的是要推出去的 blob，别人未提交的巨型资源不该挡住我（P0-5 契约裁决 A）。
  *
+ *   - PG 跨方言套件（scripts/check-pg-suite.mjs，W101）：test-postgres 是唯一"不随
+ *     next build 修复消失"的稳定红，而 PG 套件在无 NAVHUB_TEST_DATABASE_URL 时整体
+ *     skip，本地一直全绿。这道门禁把本机能确定复刻的静态部分（e2e 清单登记、runRollup
+ *     dialect 调用点、JobRunner 复用）先左移；设了连接串就直接跑真 PG 套件（与 CI 同入口）。
+ *     没连接串时它显式打印"真 PG 未跑 + 覆盖不到什么"，绝不把 skip 伪装成通过。
+ *
  * 为什么不无条件跑前两枚：本仓库长期多会话并行，工作区里常有别人未提交的半成品。
  * 这两枚检查的是**工作区**，而推送出去的是**提交**。两者不一致时跑出来的红
  * 与本次推送无关，只会冤枉人。所以每枚闸门只看自己相关的路径：
@@ -133,6 +139,12 @@ export function planGates({ contractDirty = false, scopeDirty = false } = {}) {
     {
       id: "public-asset-size-unpushed",
       title: "公共静态资源未超体积上限（未推送内容）",
+      run: true,
+      skipReason: "",
+    },
+    {
+      id: "pg-suite",
+      title: "PG 跨方言套件接线（有连接串则跑真库）",
       run: true,
       skipReason: "",
     },
@@ -265,6 +277,14 @@ function runPublicAssetSizeGate() {
   runNode(["scripts/check-public-asset-size.mjs", "--unpushed"]);
 }
 
+/**
+ * PG 跨方言套件（W101）：脚本内部按有无 NAVHUB_TEST_DATABASE_URL 分两档，
+ * 无连接串时静态判据照跑并显式声明"真 PG 未跑 + 覆盖不到什么"（不是静默通过）。
+ */
+function runPgSuiteGate() {
+  runNode(["scripts/check-pg-suite.mjs"]);
+}
+
 function runCoreMirrorGate() {
   const baseline = upstreamBaseline();
   const args = ["scripts/check-core-mirrors.mjs"];
@@ -338,6 +358,7 @@ const RUNNERS = {
   "mock-hygiene-prepush": runMockHygieneGate,
   "a11y-token-changed": runA11yTokenGate,
   "public-asset-size-unpushed": runPublicAssetSizeGate,
+  "pg-suite": runPgSuiteGate,
 };
 
 const FIX_HINTS = {
@@ -357,6 +378,8 @@ const FIX_HINTS = {
     "修复：按闸门输出把违例类名改掉（border-input→border-border-strong；text-destructive→text-destructive-text；bg-destructive/10→bg-destructive/15；text-muted-foreground/N 去掉透明度变体；徽章旧配方 text-*-600→text-*-700）；豁免只认守卫 WIP_HOT_EXEMPT 显式清单",
   "public-asset-size-unpushed":
     "修复：把超限资源换成合适格式（宽版矢量标 → 128px 宽 PNG）或压缩体积；阈值表在 scripts/check-public-asset-size.mjs 顶部 LIMITS",
+  "pg-suite":
+    "修复：静态部分按输出补——新 e2e 套件登记进 scripts/run-pg-suite.mjs、runRollup 调用点显式传 dialect、JobRunner 复用模块实现；要跑真 PG 则设置 NAVHUB_TEST_DATABASE_URL（docker run -p 5432 -e POSTGRES_USER=navhub -e POSTGRES_PASSWORD=navhub -e POSTGRES_DB=navhub_test pgvector/pgvector:pg17）",
 };
 
 /**

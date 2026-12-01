@@ -284,7 +284,11 @@ export function SiteCard({
               'absolute top-2 right-2 flex items-center gap-1 transition-opacity',
               actionsAlwaysVisible
                 ? 'opacity-100'
-                : 'opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100',
+                : // 触屏（pointer: coarse）没有 hover：只靠 sm:group-hover 会让收藏/置顶
+                  // 在平板与大屏触屏上永远不可见（首页卡片实测复现，2026-11-29）。
+                  // pointer-coarse 常显必须排在 sm:opacity-0 之后才能赢回来，
+                  // pointer-events 同步常开，否则「看得见点不动」。
+                  'opacity-80 sm:opacity-0 sm:pointer-events-none sm:group-hover:opacity-100 sm:group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto pointer-coarse:opacity-100 pointer-coarse:pointer-events-auto any-pointer-coarse:opacity-100 any-pointer-coarse:pointer-events-auto',
               hasOverlay ? 'z-20' : 'z-10',
             )}
           >

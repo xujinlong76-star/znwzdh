@@ -243,7 +243,7 @@ const DELIVERABLES_REPORTS = [
   "web-overlay-audit-2026-11-06.md"
 ];
 
-/** 30 个 check-*.mjs 的真实用途（逐份读文件头注释 / 源码确认）。 */
+/** check-*.mjs 的真实用途（逐份读文件头注释 / 源码确认；2026-11-29 补 check-pg-suite.mjs）。 */
 const CHECK_SCRIPTS = [
   ["check-isr-routes.mjs", "ISR 路由门禁：构建产物 + --live 线上形态抽查，防 Next 16 读 searchParams 触发 DYNAMIC_SERVER_USAGE 500"],
   ["check-upstream-ref.mjs", "上游底座 ref 一致性：DEFAULT_REF / Dockerfile ARG / UPSTREAM.md / compose build arg 四处同源"],
@@ -296,6 +296,11 @@ const CHECK_SCRIPTS = [
   ["check-hub-id.mjs", "hubId 映射门禁：hubId 与导航 id 不一致或重复即失败，缺失仅告警；可传 --hub-list 交叉校验中枢 id 与归一化 URL"],
   ["check-no-raw-palette.mjs", "raw palette 棘轮守卫：按文件基线限制 overlay 源码中的 Tailwind 彩色调色板类只减不增，防绕过语义 Token 与高对比模式"],
   ["check-root-hygiene.test.mjs", "根目录卫生门禁单测：锁定未跟踪探针文件纳入扫描、目录折叠与永久 scripts 探针放行规则"],
+  ["check-pg-suite.mjs", "PG 跨方言 pre-push 左移门禁：无 PG 时只跑三条静态接线（e2e 清单登记 / runRollup 传 dialect / JobRunner 复用），并显式打印 SKIP 与覆盖不到什么；有 NAVHUB_TEST_DATABASE_URL 时才真跑 test:pg:suite"],
+  ["check-pseudo-guards.mjs", "伪守卫静态棘轮（W147）：扫 509 个测试文件，圈出读源码文本的结构性恒绿/恒红断言（C1 indexOf 顺序高危 / C2 剥注释后只在注释 / C3 常量自证），高危集与 C1 总数只许减不许增，C2/C3 恒为 0"],
+  ["check-pseudo-guards.test.mjs", "伪守卫门禁单测（自执行 node 脚本，非 vitest 套件）：钉住三条判据的分类与收集集口径，防掩码器误杀或高危集漏判"],
+  ["check-comment-only-assertions.mjs", "W178 假绿守卫门禁：抓断言只靠源码注释通过的 toContain（与 pseudo-guards C2 互补，C2 抓剥注释后恒红，本门禁抓原文假绿），棘轮只许减不许增"],
+  ["check-comment-only-assertions.test.mjs", "W178 假绿守卫门禁单测（自执行 node 脚本，非 vitest 套件）：钉住原始读取变量识别与去注释比对判据"],
 ];
 
 // ---------------- 动态枚举 docs/ 下的 .md ----------------

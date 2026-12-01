@@ -22,11 +22,18 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ComparisonSnapshotCreateResponse } from "@navhub/core";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
 import { diffComparisonSnapshots } from "../src/routes/compare-snapshots.ts";
 import type { ComparisonSnapshot } from "@navhub/store";
+
+/** 响应契约守卫：safeParse 失败时把 zod issue 原文打出来 */
+function expectContract(schema: { safeParse: (v: unknown) => any }, body: unknown, label: string): void {
+  const parsed = schema.safeParse(body);
+  expect(parsed.success, label + " 不满足响应契约：" + (parsed.success ? "" : JSON.stringify(parsed.error.issues))).toBe(true);
+}
 
 let dir: string;
 let ctx: AppContext;
@@ -171,6 +178,7 @@ describe("保存：201 + 与 GET /api/compare 逐格一致", () => {
     const body = saved.json();
     expect(body.ok).toBe(true);
     expect(body.snapshot.siteIds).toEqual([siteAId, siteBId]);
+    expectContract(ComparisonSnapshotCreateResponse, body, "POST /api/compare/snapshots");
     expect(typeof body.snapshot.id).toBe("string");
     expect(typeof body.snapshot.createdAt).toBe("number");
     expect(body.snapshot).not.toHaveProperty("owner_identity");

@@ -4,12 +4,12 @@
   "generatedAt": "2026-11-06",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 129,
+    "docsMdDisk": 149,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
     "deliverablesMdReports": 20,
-    "scriptsCheckMjs": 50
+    "scriptsCheckMjs": 55
   },
   "notes": [
     "任务书给的 docs/ 87 份 = git 已跟踪口径（GIT_TRACKED_DOCS 常量，2026-11-06 git ls-files 实测）；本索引以磁盘全量为登记口径，逐份标注 tracked，不伪造 87。",
@@ -96,6 +96,12 @@
       "tracked": true,
       "source": "git-tracked",
       "status": "current"
+    },
+    {
+      "path": "CI-DOCKER-SMOKE-RUNBOOK.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
     },
     {
       "path": "CODE-EXECUTION-ISOLATION-2026-11-01.md",
@@ -209,6 +215,12 @@
       "path": "PROJECT-PROGRESS-SCAN-2026-10-28.md",
       "tracked": true,
       "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "QA-收藏可达性测试计划-W147.md",
+      "tracked": false,
+      "source": "disk-extra",
       "status": "historical"
     },
     {
@@ -464,6 +476,24 @@
       "status": "historical"
     },
     {
+      "path": "adr/0008-favorite-reachability-contract-freeze.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "adr/0009-pg-vector-rehydrate.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "adr/0010-request-body-contract-single-source.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "adr/README.md",
       "tracked": false,
       "source": "adr-untracked",
@@ -554,7 +584,31 @@
       "status": "historical"
     },
     {
+      "path": "contracts/first-visit-navigation-telemetry-2026-11-30.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "design/diy-bento-recheck-2026-11-27.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "design/favorite-fill-primary-review-2026-12-01.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "design/feedback-report-spec-2026-11-29.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "design/w205-visual-review-2026-12-01.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -638,7 +692,19 @@
       "status": "historical"
     },
     {
+      "path": "seo/ASK-ENTRY-SEO-PLAN-2026-11-30.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "proposal"
+    },
+    {
       "path": "seo/CURRENT.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "seo/FIRST-VISIT-TELEMETRY-SEO-VERIFY-2026-11-30.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -648,6 +714,12 @@
       "tracked": true,
       "source": "git-tracked",
       "status": "current"
+    },
+    {
+      "path": "seo/SEO-DEEP-RESEARCH-PLAN-2026-11-30.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "proposal"
     },
     {
       "path": "seo/SEO-OPTIMIZATION-PLAN-2026-10-20.md",
@@ -674,6 +746,12 @@
       "status": "proposal"
     },
     {
+      "path": "seo/SITE-DESC-THICKEN-ASK-ENTRY-CHECKLIST-2026-12-01.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "seo/TECHNICAL-SEO-AUDIT-2026-10-20.md",
       "tracked": true,
       "source": "git-tracked",
@@ -686,10 +764,46 @@
       "status": "current"
     },
     {
+      "path": "seo/site-descriptions-batch1.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "seo/site-descriptions-batch2.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "seo/site-descriptions-batch3.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "seo/site-descriptions-batch4.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "seo/site-descriptions-orphans.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "seo/tag-descriptions-draft.md",
       "tracked": true,
       "source": "git-tracked",
       "status": "current"
+    },
+    {
+      "path": "specs/CHECK-收藏可达性-2026-11-30.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
     },
     {
       "path": "specs/README.md",
@@ -699,6 +813,12 @@
     },
     {
       "path": "specs/SPEC-API契约冻结-2026-11-29.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "specs/SPEC-收藏可达性-2026-11-30.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -1036,6 +1156,26 @@
       {
         "file": "check-root-hygiene.test.mjs",
         "purpose": "根目录卫生门禁单测：锁定未跟踪探针文件纳入扫描、目录折叠与永久 scripts 探针放行规则"
+      },
+      {
+        "file": "check-pg-suite.mjs",
+        "purpose": "PG 跨方言 pre-push 左移门禁：无 PG 时只跑三条静态接线（e2e 清单登记 / runRollup 传 dialect / JobRunner 复用），并显式打印 SKIP 与覆盖不到什么；有 NAVHUB_TEST_DATABASE_URL 时才真跑 test:pg:suite"
+      },
+      {
+        "file": "check-pseudo-guards.mjs",
+        "purpose": "伪守卫静态棘轮（W147）：扫 509 个测试文件，圈出读源码文本的结构性恒绿/恒红断言（C1 indexOf 顺序高危 / C2 剥注释后只在注释 / C3 常量自证），高危集与 C1 总数只许减不许增，C2/C3 恒为 0"
+      },
+      {
+        "file": "check-pseudo-guards.test.mjs",
+        "purpose": "伪守卫门禁单测（自执行 node 脚本，非 vitest 套件）：钉住三条判据的分类与收集集口径，防掩码器误杀或高危集漏判"
+      },
+      {
+        "file": "check-comment-only-assertions.mjs",
+        "purpose": "W178 假绿守卫门禁：抓断言只靠源码注释通过的 toContain（与 pseudo-guards C2 互补，C2 抓剥注释后恒红，本门禁抓原文假绿），棘轮只许减不许增"
+      },
+      {
+        "file": "check-comment-only-assertions.test.mjs",
+        "purpose": "W178 假绿守卫门禁单测（自执行 node 脚本，非 vitest 套件）：钉住原始读取变量识别与去注释比对判据"
       }
     ]
   }

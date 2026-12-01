@@ -35,6 +35,7 @@ import { hubGet, hubSend } from '@/lib/navhub-api'
 import { describeDegrade } from '@/lib/degrade'
 import { telemetryState } from '@/lib/telemetry-status'
 import { NotificationDeliveryPanel } from '@/components/admin/notification-delivery-panel'
+import { useToast } from '@/components/ui/use-toast'
 
 interface Job {
   id: string
@@ -121,6 +122,51 @@ const KIND_CONFIG: Record<
     desc: '扫描待审超 SLA、插件举报与评价举报，只写告警审计，不自动下架',
     icon: Wrench,
   },
+  user_data_audit: {
+    label: '用户数据审计',
+    desc: '扫描用户留存与数据归属，只读审计不改动',
+    icon: ShieldAlert,
+  },
+  backup_restore: {
+    label: '备份恢复（不可逆）',
+    desc: '整库恢复属不可逆操作，点击前往冷备恢复三步向导',
+    icon: History,
+  },
+  hotlist_refresh: {
+    label: '热门榜刷新',
+    desc: '刷新热门站点榜单的排序与权重',
+    icon: Zap,
+  },
+  daily_brief: {
+    label: '每日简报',
+    desc: '生成站点与内容的每日运营简报',
+    icon: Clock,
+  },
+  drama_update_check: {
+    label: '剧集更新检查',
+    desc: '检查追剧列表的剧集更新并落通知',
+    icon: RefreshCw,
+  },
+  drama_calendar_refresh: {
+    label: '剧集日历刷新',
+    desc: '刷新追剧日历的排期与播出状态',
+    icon: Activity,
+  },
+  drama_rankings_refresh: {
+    label: '剧集榜单刷新',
+    desc: '刷新剧集热度榜单与排名',
+    icon: Zap,
+  },
+  plugin_url_health: {
+    label: '插件链接健康',
+    desc: '巡检插件官网与下载链接的可用性',
+    icon: Activity,
+  },
+  mcp_audit_reconciliation: {
+    label: 'MCP 审计对账',
+    desc: '对账 MCP 调用审计与事件账，只读核对',
+    icon: ShieldAlert,
+  },
 }
 
 const STATUS_MAP: Record<
@@ -138,6 +184,7 @@ const STATUS_MAP: Record<
 }
 
 export default function AdminJobsPage() {
+  const { toast } = useToast()
   const [jobs, setJobs] = useState<Job[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<unknown>(null)
@@ -290,6 +337,13 @@ export default function AdminJobsPage() {
   }, [load])
 
   const enqueue = async (kind: string) => {
+    // backup_restore 是手动专属（MANUAL_ONLY_KINDS）的不可逆任务：裸 POST 缺
+    // stagingPath 会被 payload 契约挡在 400，且没有正规 staging 计划可恢复。
+    // 唯一合法入口是冷备恢复三步向导（预演 → 勾选 → /api/backup/restore/async）。
+    if (kind === 'backup_restore') {
+      window.location.assign('/admin/data/restore')
+      return
+    }
     setEnqueuing(kind)
     try {
       const needsSite = kind === 'refetch_metadata' || kind === 'site_self_healing'
@@ -300,7 +354,11 @@ export default function AdminJobsPage() {
     } catch (err) {
       // 以前只 console.error：点「触发」后列表毫无变化，用户会以为按钮坏了
       console.error('[jobs] 入队失败:', err)
-      alert('触发任务失败: ' + (err instanceof Error ? err.message : String(err)))
+      toast({
+        variant: 'destructive',
+        title: '触发任务失败',
+        description: err instanceof Error ? err.message : String(err),
+      })
     } finally {
       setEnqueuing(null)
     }
@@ -360,7 +418,11 @@ export default function AdminJobsPage() {
       setJobs((prev) => prev.map((j) => (j.id === jobId ? { ...j, status: next } : j)))
     } catch (err) {
       console.error('[jobs] 取消任务失败:', err)
-      alert('取消任务失败: ' + (err instanceof Error ? err.message : String(err)))
+      toast({
+        variant: 'destructive',
+        title: '取消任务失败',
+        description: err instanceof Error ? err.message : String(err),
+      })
     } finally {
       setActingJobId(null)
     }
@@ -377,7 +439,11 @@ export default function AdminJobsPage() {
       }
     } catch (err) {
       console.error('[jobs] 重试任务失败:', err)
-      alert('重试任务失败: ' + (err instanceof Error ? err.message : String(err)))
+      toast({
+        variant: 'destructive',
+        title: '重试任务失败',
+        description: err instanceof Error ? err.message : String(err),
+      })
     } finally {
       setActingJobId(null)
     }
@@ -391,11 +457,15 @@ export default function AdminJobsPage() {
         olderThanDays: 7,
         statuses: ['done', 'failed', 'cancelled'],
       })
-      alert('已成功清理 ' + res.pruned + ' 条历史任务记录')
+      toast({ title: '已成功清理 ' + res.pruned + ' 条历史任务记录' })
       await load()
     } catch (err) {
       console.error('[jobs] 清理历史任务失败:', err)
-      alert('清理失败: ' + (err instanceof Error ? err.message : String(err)))
+      toast({
+        variant: 'destructive',
+        title: '清理失败',
+        description: err instanceof Error ? err.message : String(err),
+      })
     } finally {
       setPruning(false)
     }

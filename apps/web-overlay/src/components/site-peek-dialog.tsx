@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  DialogFooter,
 } from '@/components/ui/dialog'
 import { SiteFavicon } from '@/components/site-favicon'
 import { ExternalLink, Star, Sparkles, Zap, ArrowRight, Eye, EyeOff, Search, AlertTriangle, Orbit, History, Pin, Copy, FileText, Activity, Check, Loader2 } from 'lucide-react'
@@ -23,6 +24,14 @@ import { isSafeHttpUrl, safeHref, safeSrc, safeWindowOpen } from '@/lib/safe-url
 import { buildWaybackSnapshotUrl } from '@/lib/wayback-resolver'
 import { healthDotClass, siteHealthState, siteHealthTitle } from '@/lib/site-health'
 import { probeSiteLatency, type PingResult } from '@/lib/site-ping'
+import {
+  reportSiteIssue,
+  SITE_REPORT_DETAIL_MAX,
+  SITE_REPORT_DETAIL_MIN,
+  SITE_REPORT_KIND_LABELS,
+  SITE_REPORT_KINDS,
+  type SiteReportKind,
+} from '@/lib/site-report'
 
 interface SitePeekDialogProps {
   item: NavigationSubItem | null
@@ -98,11 +107,22 @@ export function SitePeekDialog({
   }>>([])
   const [livePing, setLivePing] = useState<PingResult | null>(null)
   const [isPinging, setIsPinging] = useState(false)
+  /**
+   * 本机标记：只表示「这台设备上标过该站异常」，用于刷新后仍能提示；
+   * 它**不代表**平台已收到反馈——真正的上报走 reportSiteIssue（见 submitBrokenReport）。
+   */
   const [hasReportedBroken, setHasReportedBroken] = useState(() => {
     try {
       return typeof window !== 'undefined' && Boolean(window.localStorage.getItem(`navhub:reported-broken:${item?.id ?? ''}`))
     } catch { return false }
   })
+  /** 反馈表单是否展开（原地展开，不新开弹窗、不跳页） */
+  const [reportFormOpen, setReportFormOpen] = useState(false)
+  const [reportKinds, setReportKinds] = useState<SiteReportKind[]>(['dead-link'])
+  const [reportDetail, setReportDetail] = useState('')
+  const [reportContact, setReportContact] = useState('')
+  const [reportSubmitting, setReportSubmitting] = useState(false)
+  const [reportError, setReportError] = useState<string | null>(null)
   const [radar, setRadar] = useState<{
     summary: string
     pricingType: string
@@ -174,6 +194,13 @@ export function SitePeekDialog({
       setLivePing(null)
       setIsPinging(false)
       setHasReportedBroken(false)
+      // 关窗即清空反馈表单：换一个站点时不能带着上一个站的说明
+      setReportFormOpen(false)
+      setReportKinds(['dead-link'])
+      setReportDetail('')
+      setReportContact('')
+      setReportSubmitting(false)
+      setReportError(null)
       setRadar(null)
       setRadarLoading(false)
       setRadarLoaded(false)
@@ -181,7 +208,13 @@ export function SitePeekDialog({
       setVisualLoading(false)
       setSiteDetail(null)
       return
-    }    let cancelled = false
+    }
+    // 打开某个站时读回它在本机的标记（上面刚清成 false；不读回等于本机标记形同虚设）
+    try {
+      const marked = window.localStorage.getItem(`navhub:reported-broken:${item.id}`)
+      if (marked) setHasReportedBroken(true)
+    } catch { /* 读不到本机存储就当没标记 */ }
+    let cancelled = false
     // U-36：按站懒取重字段（actions/relations/liveMetrics/workspaces）
     fetch(`/api/hub/sites/${encodeURIComponent(item.id)}`)
       .then((r) => (r.ok ? r.json() : null))
@@ -257,19 +290,68 @@ export function SitePeekDialog({
     }
   }
 
-  const handleReportBroken = () => {
-    if (hasReportedBroken) return
+  /** 本机标记（刷新不丢）。它只影响这台设备的提示，不等于平台收到了反馈。 */
+  const markBrokenLocally = () => {
     setHasReportedBroken(true)
-    // 诚实口径：站内没有站点反馈上报接口，这个动作只是本机标记（并持久化，
-    // 刷新不丢）。旧文案谎称「系统已记录、正在调取备用镜像」——平台根本
-    // 收不到。平台侧的全站链接复查由自动巡检承担，这里如实告知用户。
     try {
       window.localStorage.setItem(`navhub:reported-broken:${item?.id ?? ''}`, String(Date.now()))
     } catch { /* 写不进本机存储则仅本次会话有效 */ }
-    toast({
-      title: '已在本机标记该站点异常',
-      description: '标记只存在这台设备上；平台的自动巡检会定期复查全站链接，下方平替推荐可以先顶上。',
-    })
+  }
+
+  /**
+   * 点「反馈失效」：原地展开上报表单。
+   * 接口硬约束是 detail 5–2000 字 + kinds ≥1，一键直提在契约上不成立，
+   * 所以这里不替用户编造理由，只把表单展开，由用户补一句具体情况。
+   */
+  const handleReportBroken = () => {
+    setReportError(null)
+    setReportKinds(['dead-link'])
+    setReportDetail('')
+    setReportContact('')
+    setReportFormOpen(true)
+  }
+
+  const toggleReportKind = (kind: SiteReportKind) => {
+    setReportKinds((prev) =>
+      prev.includes(kind) ? prev.filter((k) => k !== kind) : [...prev, kind],
+    )
+  }
+
+  const cancelReport = () => {
+    if (reportSubmitting) return
+    setReportFormOpen(false)
+    setReportError(null)
+  }
+
+  /**
+   * 真正上报：失败时表单不关、已填内容保留、原地显示后端 err.message（429 透传）。
+   * 成功才收起表单并 toast；本机标记同时写上，用于下次打开时的本地提示。
+   */
+  const submitBrokenReport = async (e?: React.FormEvent) => {
+    e?.preventDefault()
+    if (!item?.id || reportSubmitting) return
+    setReportSubmitting(true)
+    setReportError(null)
+    try {
+      await reportSiteIssue({
+        siteId: item.id,
+        kinds: reportKinds,
+        detail: reportDetail,
+        contact: reportContact || undefined,
+        source: 'peek',
+      })
+      markBrokenLocally()
+      setReportFormOpen(false)
+      toast({
+        title: '已提交到平台，等待人工复核',
+        description: '复核通过后会修正该站点的信息；本站也已在你这台设备上标记为异常。',
+      })
+    } catch (err) {
+      // 不关表单、不清内容：用户刚写的说明还在，改一处就能重提
+      setReportError(err instanceof Error ? err.message : '提交失败，请稍后再试')
+    } finally {
+      setReportSubmitting(false)
+    }
   }
 
   const handleActionSubmit = (action: SiteAction, e?: React.FormEvent) => {
@@ -943,28 +1025,118 @@ export function SitePeekDialog({
               </Button>
             )}
 
-            {/* 反馈失效按钮：点击后在原位变成确认态「已收到失效反馈」；
-                收到的是本机标记（见 handleReportBroken 的诚实口径注释），
-                toast 与上方横幅会同时讲清标记只存本机、平台靠自动巡检复查。 */}
-            {hasReportedBroken ? (
-              <span className="text-[11px] text-amber-700 dark:text-amber-400 font-medium flex items-center gap-1 px-1">
-                <Check className="w-3 h-3 text-emerald-500" />
-                <span>已收到失效反馈</span>
-              </span>
-            ) : (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleReportBroken}
-                className="min-h-11 px-2 text-[11px] gap-1 text-muted-foreground hover:text-destructive-text hover:border-destructive/40 shrink-0 border-border/60"
-                title="向平台反馈该网站打不开、连接超时或死链"
+            {/* 反馈失效：点开在原地展开上报表单（不新开弹窗、不跳页），
+                真正调 reportSiteIssue 上报平台。左侧小字只是「本机标记」，
+                与「已提交平台」是两件事，文案上必须分开说。 */}
+            {hasReportedBroken && (
+              <span
+                className="text-[11px] text-muted-foreground flex items-center gap-1 px-1"
+                title="本机标记：只在这台设备上记过该站异常，不代表平台已收到反馈"
               >
-                <AlertTriangle className="w-3 h-3" />
-                <span>反馈失效</span>
-              </Button>
+                <Check className="w-3 h-3 text-emerald-500" />
+                <span>本机已标记</span>
+              </span>
             )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={reportFormOpen ? cancelReport : handleReportBroken}
+              aria-expanded={reportFormOpen}
+              aria-controls="site-peek-report-form"
+              className="min-h-11 px-2 text-[11px] gap-1 text-muted-foreground hover:text-destructive-text hover:border-destructive/40 shrink-0 border-border/60"
+              title="向平台反馈该网站打不开、连接超时或死链"
+            >
+              <AlertTriangle className="w-3 h-3" />
+              <span>{reportFormOpen ? '收起反馈' : '反馈失效'}</span>
+            </Button>
           </div>
         </div>
+
+        {/* 失效反馈表单（原地展开，不新开弹窗）：契约要求 kinds ≥1 且 detail 5–2000 字，
+            所以必须让用户自己写一句具体情况，不能一键直提。 */}
+        {reportFormOpen && (
+          <form
+            id="site-peek-report-form"
+            onSubmit={submitBrokenReport}
+            className="mt-3 rounded-xl border border-border/70 bg-muted/20 p-3 sm:p-4 space-y-3"
+          >
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              提交后会进入平台人工复核队列，不会立刻改数据。你写的具体情况越具体，复核越快。
+            </p>
+            <fieldset>
+              <legend className="text-xs font-medium mb-1.5">问题类型（可多选）</legend>
+              <div className="flex flex-wrap gap-1.5">
+                {SITE_REPORT_KINDS.map((kind) => (
+                  <label
+                    key={kind}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-border/70 px-2.5 py-1 text-[11px] cursor-pointer hover:bg-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={reportKinds.includes(kind)}
+                      onChange={() => toggleReportKind(kind)}
+                      className="accent-primary"
+                    />
+                    {SITE_REPORT_KIND_LABELS[kind]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <div className="space-y-1">
+              <label htmlFor="site-peek-report-detail" className="text-xs font-medium">
+                具体情况
+              </label>
+              <textarea
+                id="site-peek-report-detail"
+                value={reportDetail}
+                onChange={(e) => setReportDetail(e.target.value)}
+                rows={3}
+                maxLength={SITE_REPORT_DETAIL_MAX}
+                aria-describedby="site-peek-report-detail-hint"
+                placeholder={`请具体说明哪里不对（${SITE_REPORT_DETAIL_MIN}–${SITE_REPORT_DETAIL_MAX} 字），比如：点开是 404 / 一直连接超时…`}
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+              <p id="site-peek-report-detail-hint" className="text-[11px] text-muted-foreground text-right">
+                {reportDetail.trim().length}/{SITE_REPORT_DETAIL_MAX} 字（至少 {SITE_REPORT_DETAIL_MIN} 字）
+              </p>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="site-peek-report-contact" className="text-xs font-medium">
+                联系方式（可选）
+              </label>
+              <input
+                id="site-peek-report-contact"
+                type="text"
+                value={reportContact}
+                onChange={(e) => setReportContact(e.target.value)}
+                maxLength={200}
+                placeholder="邮箱或其它联系方式，方便我们追问"
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            </div>
+            {reportError && (
+              <p role="alert" className="text-xs text-destructive-text">
+                {reportError}
+              </p>
+            )}
+            <DialogFooter className="gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={cancelReport}
+                disabled={reportSubmitting}
+                className="min-h-11 cursor-pointer"
+              >
+                取消
+              </Button>
+              <Button type="submit" size="sm" disabled={reportSubmitting} className="min-h-11 cursor-pointer gap-1.5">
+                {reportSubmitting && <Loader2 className="w-3 h-3 animate-spin" />}
+                {reportSubmitting ? '提交中…' : '提交到平台'}
+              </Button>
+            </DialogFooter>
+          </form>
+        )}
       </DialogContent>
     </Dialog>
   )

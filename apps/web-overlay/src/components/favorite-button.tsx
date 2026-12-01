@@ -65,7 +65,7 @@ export const FavoriteButton = memo(function FavoriteButton({
         })
       }}
     >
-      <Star className={(cardAction ? 'w-3.5 h-3.5 ' : 'h-4 w-4 ') + (faved ? 'fill-yellow-400 text-yellow-400' : 'text-muted-foreground')} />
+      <Star className={(cardAction ? 'w-3.5 h-3.5 ' : 'h-4 w-4 ') + (faved ? 'fill-primary text-primary' : 'text-muted-foreground')} />
     </button>
   )
 })

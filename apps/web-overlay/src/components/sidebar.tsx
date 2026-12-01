@@ -270,7 +270,20 @@ export const Sidebar = memo(function Sidebar({
 
   useEffect(() => {
     try {
-      if (window.localStorage?.getItem(SIDEBAR_COLLAPSED_KEY) === '1') {
+      const saved = window.localStorage?.getItem(SIDEBAR_COLLAPSED_KEY)
+      if (saved === '1') {
+        setIsCollapsed(true)
+        return
+      }
+      if (saved === '0') return
+      /**
+       * 没有显式选择时按宽度给默认值（2026-12-01 UI 实测）：
+       * 1440 下侧栏固定吃 256px、主区只剩 1184；1024–1279 更紧（侧栏被钳到
+       * 244，主区 ~780 只剩三列）。窄桌面默认收成 64px 图标栏，把宽度还给内容；
+       * ≥1280 保持展开（与改动前一致）。用户一旦点过开关就写 '0'/'1'，此后
+       * 无论视口多宽都尊重用户的显式选择。
+       */
+      if (window.matchMedia('(max-width: 1279px)').matches) {
         setIsCollapsed(true)
       }
     } catch {

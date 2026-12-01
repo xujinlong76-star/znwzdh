@@ -34,6 +34,7 @@ import {
 } from '@/components/initial-view-mode-context'
 import { buildSceneSiteIndex, registerSceneSiteIndex } from '@/lib/modular/scene-apply'
 import { SCENE_WORKSPACE_CHANGE_EVENT } from '@/lib/modular/scene-events'
+import { readActiveWorkspaceId, writeWorkspaceViewFilter } from '@/lib/workspace-prefs'
 import { useHomeDiyGrid } from '@/lib/modular/use-home-diy-grid'
 import { readDiyDragData } from '@/lib/modular/diy-drag'
 import { DiyDragKitContext } from '@/components/diy/diy-drag-context'
@@ -794,6 +795,7 @@ export function NavigationContent({
   // 分发时全局 hook 直接调 undoLastFeatureRemove + 分类双写。
 
   const handleWorkspaceChange = useCallback((nextWorkspace: WorkspaceId) => {
+    writeWorkspaceViewFilter(readActiveWorkspaceId() ?? 'ws-personal', nextWorkspace)
     startTransition(() => {
       setFocusedQuickDrawerOpen(false)
       setFocusedCategoryId(null)
@@ -1737,7 +1739,7 @@ export function NavigationContent({
   return (
     <InitialViewModeProvider value={ssrCardDisplayMode}>
     <div className="flex flex-col md:flex-row min-h-screen">
-      <nav aria-label="站点分类导航" className="hidden md:block relative z-20">
+      <nav aria-label="站点分类导航" className="hidden lg:block relative z-20">
         <Sidebar
           navigationData={sidebarNavigationData}
           siteInfo={siteData}
@@ -1749,7 +1751,7 @@ export function NavigationContent({
       </nav>
 
       <div className={cn(
-        "fixed inset-0 z-50 md:hidden",
+        "fixed inset-0 z-50 lg:hidden",
         isSidebarOpen ? "opacity-100" : "opacity-0 pointer-events-none"
       )}>
         <div
@@ -1853,7 +1855,7 @@ export function NavigationContent({
                   type="button"
                   onClick={handleToggleSidebar}
                   aria-label="打开分类导航"
-                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-background text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11 md:hidden cursor-pointer"
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-background text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11 lg:hidden cursor-pointer"
                 >
                   <Menu className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -1997,7 +1999,7 @@ export function NavigationContent({
         {viewMode !== 'workbench' && !isCategoryFocused && sortedCategories.length > 0 && !isModuleHidden('mod:workspace-bar') && (
           <div data-feature-id="mod:workspace-bar" className="relative">
             <CategoryQuickJumpBar
-              className="md:hidden"
+              className="hidden sm:block lg:hidden"
               categories={sortedCategories.map((cat) => ({
                 id: cat.id,
                 title: cat.title,
@@ -2016,7 +2018,7 @@ export function NavigationContent({
           </div>
         )}
 
-        <div className="px-3 sm:px-6 md:px-8 pt-2 sm:pt-2 pb-8 flex-1">
+        <div className="px-3 sm:px-6 md:px-8 pt-1 sm:pt-2 pb-8 flex-1">
           {/* 增量掩码与时间轴回收站快捷感知条（当用户存在已删减功能或处于 DIY 编辑态时呈现） */}
           {(totalPrunedCount > 0 || isEditingLayout) && (
             <div
@@ -2113,7 +2115,7 @@ export function NavigationContent({
           {/* P1-3 首屏再瘦身（2026-11-24）：未聚焦单分类时正常展示工作区与高频直达坞；
               点击具体分类后自动收起此行，通过 focused-category-bar 的「快捷栏 ▾」下拉按钮按需展开。 */}
           {viewMode !== 'workbench' && !isCategoryFocused ? (
-            <div className="mb-2">
+            <div className="mb-0 sm:mb-2">
               {renderHomeQuickToolsRow()}
             </div>
           ) : null}

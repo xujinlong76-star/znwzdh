@@ -96,14 +96,12 @@ describe("成长规则区（升级第 12 条）", () => {
     expect(header).toContain("已领取的老用户保留 ×1.5，不收回");
   });
 
-  it("引导卡/引导条/页脚不再承诺设首页给加速", () => {
+  // 引导条（homepage-banner）已于 2026-12-01 删除，其文案断言并入引导卡与页脚。
+  it("引导卡/页脚不再承诺设首页给加速", () => {
     const guide = readOverlay("src/components/growth/homepage-guide.tsx");
     expect(guide).not.toContain("并开启 ×1.5 加速");
     expect(guide).not.toContain("设置好可领 +{HOMEPAGE_CLAIM_XP} 经验并开启");
     expect(guide).toContain("不带倍率");
-    const banner = readOverlay("src/components/growth/homepage-banner.tsx");
-    expect(banner).not.toContain("开启经验加速");
-    expect(banner).toContain("还能领 {HOMEPAGE_CLAIM_XP} 经验");
     const footer = readOverlay("src/components/footer.tsx");
     expect(footer).not.toContain("领经验加速");
     expect(footer).toContain("设为首页领 +{HOMEPAGE_CLAIM_XP} 经验");

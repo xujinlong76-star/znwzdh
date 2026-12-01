@@ -115,6 +115,7 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "DELETE /api/sites/:id/price",
   "DELETE /api/user/ai/config",
   "DELETE /api/vault/sync",
+  "DELETE /api/workspaces/:id",
   "DELETE /api/workspaces/:id/members/:userId",
   // 对照表分享（Batch 4 Phase 2 P2-4）：上下线只改调用者自己的分享，
   // 与上 DELETE 处同口径（匿名 401、跨 owner 404）。
@@ -125,6 +126,7 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "PATCH /api/me/settings",
   // 公开导航页（Batch 3 第 6 项）：上下线只改调用者自己的发布关系（见上 DELETE 处注释）。
   "PATCH /api/public-pages/:slug",
+  "PATCH /api/workspaces/:id",
   "POST /api/account/forgot-password",
   "POST /api/account/login",
   "POST /api/account/register",

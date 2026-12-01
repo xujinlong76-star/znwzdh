@@ -308,8 +308,8 @@ export const NavigationToolbar = memo(function NavigationToolbar({
           : "sticky top-0 bg-background/85 dark:bg-background/80 backdrop-blur-md z-30 px-3 sm:px-6 pt-[max(env(safe-area-inset-top,0px),0px)] border-b border-border/40 shadow-2xs"
       )}
     >
-      <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1 lg:h-14 lg:py-0 lg:flex-nowrap">
-        <div className="flex flex-1 min-w-[260px] max-w-[880px] items-center gap-1.5 transition-all duration-300 ease-out">
+      <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-0.5 sm:gap-y-1 sm:py-1 lg:h-14 lg:py-0 lg:flex-nowrap">
+        <div className="flex flex-1 min-w-[200px] sm:min-w-[260px] max-w-[880px] items-center gap-1.5 transition-all duration-300 ease-out">
           <div className="flex-1 min-w-0">
             {/* 山羊胡三合一融合检索引擎（全站检索 × AI 找站 × 找相似） */}
             <LazySearchPalette
@@ -669,7 +669,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
             <Button
               variant="ghost"
               size="icon"
-              className="h-11 w-11 rounded-lg md:hidden text-muted-foreground hover:text-foreground"
+              className="h-11 w-11 rounded-lg lg:hidden text-muted-foreground hover:text-foreground"
               onClick={() => onToggleSidebar()}
               title="打开菜单"
               aria-label="打开菜单"

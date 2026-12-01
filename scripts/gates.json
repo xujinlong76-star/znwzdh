@@ -170,6 +170,17 @@
    "why": "public/ 下的巨型图标（如曾入库的 260 KB cnki.svg）会拖慢首屏且无任何构建期告警；预推送判的是未推送 blob（--unpushed），别人未提交的资源不该挡住我的推送"
   },
   {
+   "name": "pg-suite",
+   "when": "prepush",
+   "runner": "prepush-gates",
+   "blocks": true,
+   "test": [
+    "scripts/check-pg-suite.test.ts",
+    "scripts/prepush-gates.test.ts"
+   ],
+   "why": "PG 跨方言是唯一不随 next build 修复消失的稳定红（test-postgres 长期红在 pnpm test:pg:suite），而 PG 套件在无 NAVHUB_TEST_DATABASE_URL 时整体 skip，本地一直全绿。本门禁左移本机可确定复刻的静态接线（e2e 清单登记 / runRollup dialect 调用点 / JobRunner 复用）；有连接串则跑与 CI 同入口的真 PG 套件；无连接串时显式打印真 PG 未跑 + 覆盖不到什么，不把 skip 伪装成通过，CI 的 test-postgres 仍不可取消"
+  },
+  {
    "name": "prepush-gates",
    "when": "prepush",
    "script": "scripts/prepush-gates.mjs",
@@ -277,6 +288,25 @@
    "blocks": true,
    "test": "scripts/check-public-asset-size.test.ts",
    "why": "同一枚体积门禁的 CI 兜底档：全量扫 apps/web-overlay/public（含别人未提交的文件），与 pre-push 的 --unpushed 档共用同一份 LIMITS；跑在 build 之前，不依赖构建产物。步骤级接线的事实源是 scripts/lib/ci-defused.mjs 的 web-public-asset-size"
+  },
+  {
+   "name": "pseudo-guards",
+   "when": "ci",
+   "job": "test-web",
+   "blocks": true,
+   "test": [
+    "scripts/check-pseudo-guards.test.mjs",
+    "scripts/prepush-gates.test.ts"
+   ],
+   "why": "伪守卫静态棘轮（W147/W179）：扫描测试源码里读源码文本做断言的结构性恒绿/恒红守卫（indexOf 顺序 / 剥注释后只在注释 / 常量自证），全量测试跑绿不代表它们能拦住回归；静态判据圈成基线只许减不许增。verify.mjs 也真跑同一脚本；步骤级接线见 ci-defused.mjs 的 web-pseudo-guards"
+  },
+  {
+   "name": "comment-only-assertions",
+   "when": "ci",
+   "job": "test-web",
+   "blocks": true,
+   "test": "scripts/check-comment-only-assertions.test.mjs",
+   "why": "注释常量假绿棘轮（W178/W199）：抓 expect(rawSrc).toContain(X) 里 X 只在源码注释出现、剥注释后不存在的恒绿断言（与 pseudo-guards 的 C2 互补：C2 抓剥注释后恒红，本门禁抓原文假绿）。全量测试跑绿不代表这条断言证明过行为；判据圈成基线只许减不许增。verify.mjs 也真跑同一脚本；步骤级接线见 ci-defused.mjs 的 web-comment-only"
   },
   {
    "name": "test-web",

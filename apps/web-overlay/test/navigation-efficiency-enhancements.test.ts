@@ -241,7 +241,11 @@ describe('导航效率增强与用户体验治理', () => {
     expect(src).toContain('handleReportBroken')
     expect(src).toContain('反馈失效')
     expect(src).toContain('测速')
-    expect(src).toContain('已收到失效反馈')
+    // W124：旧文案「已收到失效反馈」是谎报（当时平台根本收不到）。
+    // 现在是真上报 reportSiteIssue，本机标记与平台提交分开讲，锁新语义。
+    expect(src).not.toContain('已收到失效反馈')
+    expect(src).toContain('本机已标记')
+    expect(src).toContain('提交到平台')
     expect(src).toContain('Activity')
   })
 

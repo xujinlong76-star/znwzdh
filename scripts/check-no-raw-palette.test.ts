@@ -5,7 +5,8 @@
  * 存量 raw palette 类不清，但新文件出现、或既有文件条数回增必须拦下。这里钉住
  * 三件最容易退化成空转的事：
  *   1) 计数口径只认字符串字面量——注释/标识符里的类名不算（迁移说明可引用旧类名）；
- *   2) 新增文件 / 回增判红，条数下降只提示不判红；
+ *   2) 新增文件 / 回增判红；条数下降在**全量/CI**判红（W230，逼人收紧基线），
+ *      在 --staged（pre-commit）仍只提示不判红（不误伤并行提交）；
  *   3) 守卫真的接进了 pre-commit 且在门禁清单里登记——脚本存在但没接线等于没做。
  */
 import { spawnSync } from 'node:child_process';
@@ -128,8 +129,32 @@ describe('端到端（--update-baseline → 拦回增/新增 → 认可下降）
     writeSource(root, 'new-file.ts', 'export const ok = "bg-success";\n');
     writeSource(root, 'a.ts', 'export const ok = "bg-success";\n');
     const shrunk = run(root);
-    expect(shrunk.code).toBe(0);
+    expect(shrunk.code).toBe(1);
     expect(shrunk.out).toContain('已清零');
+  });
+
+  it('staged 模式下降仍 exit 0（W230 前置二：palette 自己的 staged 断言，不靠别脚本类比）', () => {
+    const root = tempRoot();
+    // stagedScan 读 git 索引，必须把临时目录做成 git 仓库并提交初始态
+    spawnSync('git', ['-C', root, 'init', '-q']);
+    spawnSync('git', ['-C', root, 'config', 'user.email', 't@t']);
+    spawnSync('git', ['-C', root, 'config', 'user.name', 't']);
+    writeSource(root, 'a.ts', 'const a = "bg-emerald-500";\nconst b = "text-blue-700";\n');
+    spawnSync('git', ['-C', root, 'add', '.']);
+    spawnSync('git', ['-C', root, 'commit', '-qm', 'init']);
+    expect(run(root, ['--update-baseline']).code).toBe(0); // 基线记 a.ts:2
+
+    // 工作区与暂存集都改成只剩 1 处：全量判红，staged 只提示
+    writeSource(root, 'a.ts', 'const a = "bg-emerald-500";\n');
+    spawnSync('git', ['-C', root, 'add', '.']);
+    const full = run(root);
+    expect(full.code).toBe(1);
+    expect(full.out).toContain('基线可收紧（count<base）');
+
+    const staged = run(root, ['--staged']);
+    expect(staged.code).toBe(0);
+    expect(staged.out).toContain('已减少');
+    expect(staged.out).not.toContain('基线可收紧');
   });
 
   it('基线文件缺失按取证失败处理（不得退化成通过）', () => {

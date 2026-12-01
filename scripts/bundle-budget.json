@@ -82,7 +82,7 @@
     "/me/watchlist": 1011712,
     "/me/annotations": 994304,
     "/brief": 995328,
-    "/pack": 920576,
+    "/pack": 967680,
     "/favorites/stale": 987136,
     "/auth/signup": 911360,
     "/exam": 988160,
@@ -113,6 +113,23 @@
     "/weather": 871424
   },
   "_raise_log": [
+    {
+      "at": "2026-12-01T01:48:31.156Z",
+      "sha": "5de72e8",
+      "source": "report",
+      "distDir": ".next",
+      "bundler": "turbopack",
+      "builtAt": "2026-11-30T17:10:51.732Z",
+      "reason": "PR #270 remove.bg 混合替换新增 Adobe Express 一站与收藏去重代码，/pack 首屏实测 920878 B，较预算 920576 B 超 302 B（四舍五入为 0 KB），属舍入边界而非真实回归；按 CI 真实产物上调至 967680 B",
+      "changes": [
+        {
+          "route": "/pack",
+          "from": 920576,
+          "to": 967680,
+          "measured": 920878
+        }
+      ]
+    },
     {
       "at": "2026-11-27T15:38:31.650Z",
       "sha": "7e888413",

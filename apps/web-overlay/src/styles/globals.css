@@ -957,7 +957,7 @@
    刻意写在任何 @layer 之外：未分层声明优先于全部分层工具类，与上面
    移动字号同一机制，opacity: 1 与 pointer-events: auto 能压过卡片内联
    的 opacity-0 / pointer-events-none。 */
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .nav-card-actionbar {
     opacity: 1;
     pointer-events: auto;

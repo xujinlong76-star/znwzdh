@@ -4031,6 +4031,24 @@ export async function createWorkspace(data: {
   return sendJson<{ ok: boolean; workspace: HubWorkspace }>('/api/workspaces', 'POST', data)
 }
 
+export async function updateWorkspace(
+  id: string,
+  data: { name?: string; description?: string },
+): Promise<{ ok: boolean; workspace: HubWorkspace }> {
+  return sendJson<{ ok: boolean; workspace: HubWorkspace }>(
+    `/api/workspaces/${encodeURIComponent(id)}`,
+    'PATCH',
+    data,
+  )
+}
+
+export async function deleteWorkspace(id: string): Promise<{ ok: boolean; deletedId: string }> {
+  return sendJson<{ ok: boolean; deletedId: string }>(
+    `/api/workspaces/${encodeURIComponent(id)}`,
+    'DELETE',
+  )
+}
+
 export async function fetchWorkspaceMembers(id: string): Promise<{
   ok: boolean
   workspaceId: string

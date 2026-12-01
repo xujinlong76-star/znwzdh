@@ -27,6 +27,17 @@ function overlayFile(rel: string): string {
   return readFileSync(hit, "utf8");
 }
 
+/** 把渲染 HTML 的 class 属性精确分词成令牌集合（子串蒙混如 xxx-extra 不会命中） */
+function classTokens(html: string): Set<string> {
+  const tokens = new Set<string>();
+  const re = /class="([^"]*)"/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html))) {
+    for (const t of m[1].split(/\s+/)) if (t) tokens.add(t);
+  }
+  return tokens;
+}
+
 describe("SiteCard 结构收编", () => {
   it("hot 网格卡走 SiteCard grid，不再自绘卡片壳", () => {
     const src = overlayFile("src/app/hot/hot-view.tsx");
@@ -313,6 +324,54 @@ describe("S1 首页迁移槽位（2026-11-26 施工单 P0-1 §3）", () => {
       }),
     );
     expect(hoverFade).toContain("sm:group-hover:opacity-100");
+  });
+
+  it("触屏常显操作区：class 令牌齐备（pointer-coarse + any-pointer-coarse 成对）", () => {
+    // W121 伪守卫改造：旧断言比的是 class 属性里的字符串先后，CSS 层叠只由
+    // 样式表里规则的先后决定，与 class 属性顺序无关——把两个类名挪个位置，
+    // 渲染结果一模一样，旧断言却从 true 变 false（误杀正确写法、又拦不住真问题）。
+    // 新判据：对渲染出的 class 做**精确分词**，要求两套触屏语义的 opacity 与
+    // pointer-events 令牌成对出现。Set 成员是整词匹配，写 "…opacity-100-extra"
+    // 不会命中，杜绝子串蒙混。
+    const html = renderToString(
+      createElement(SiteCard, {
+        variant: "grid",
+        title: "触屏站",
+        actions: createElement("button", null, "星标"),
+      }),
+    );
+    const tokens = classTokens(html);
+    // 纯触屏（主输入即触屏，pointer: coarse）
+    expect(tokens.has("pointer-coarse:opacity-100"), "粗指针常显缺失").toBe(true);
+    expect(tokens.has("pointer-coarse:pointer-events-auto"), "粗指针可点缺失").toBe(true);
+    // 触屏笔记本（主输入是鼠标但另有触屏，pointer:fine / any-pointer:coarse）
+    expect(tokens.has("any-pointer-coarse:opacity-100"), "触屏本常显缺失").toBe(true);
+    expect(tokens.has("any-pointer-coarse:pointer-events-auto"), "触屏本可点缺失").toBe(true);
+    // 桌面语义不许被顺手删掉
+    expect(tokens.has("sm:opacity-0"), "桌面隐藏规则缺失").toBe(true);
+    expect(tokens.has("sm:group-hover:opacity-100"), "桌面悬浮显形缺失").toBe(true);
+    expect(tokens.has("focus-within:opacity-100"), "键盘聚焦显形缺失").toBe(true);
+  });
+
+  it("globals.css 兜底：.nav-card-actionbar 同时覆盖 hover:none 与 any-pointer:coarse", () => {
+    // W121 缺口 A：底部操作栏兜底只有 (hover: none)，触屏笔记本 hover:hover
+    // 命中不到 → 操作栏不常显。这里解析样式表里的 @media 条件特性集合，
+    // 按逗号切成精确项再比对整项成员（不是子串 toContain）。
+    const css = overlayFile("src/styles/globals.css");
+    const re = /@media\s+([^{]+)\{[^}]*\.nav-card-actionbar\s*\{([^}]*)\}/g;
+    let m: RegExpExecArray | null;
+    let found = false;
+    while ((m = re.exec(css))) {
+      found = true;
+      const features = m[1].split(",").map((x) => x.trim().replace(/\s+/g, " "));
+      // 纯触屏与触屏笔记本两条兜底都必须存在，缺一即红
+      expect(features.includes("(hover: none)"), "缺少 (hover: none) 兜底").toBe(true);
+      expect(features.includes("(any-pointer: coarse)"), "缺少 (any-pointer: coarse) 兜底").toBe(true);
+      const body = m[2];
+      expect(/\bopacity\s*:\s*1\s*;/.test(body), "兜底未把操作栏设为可见").toBe(true);
+      expect(/\bpointer-events\s*:\s*auto\s*;/.test(body), "兜底未把操作栏设为可点").toBe(true);
+    }
+    expect(found, "找不到 .nav-card-actionbar 的 @media 兜底块").toBe(true);
   });
 
   it("decorations 装饰层独立 z 序、不吞点击", () => {

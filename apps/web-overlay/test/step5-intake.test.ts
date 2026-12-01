@@ -7,9 +7,17 @@
  * 口径红线（W1 核实）：
  *   - 正式版 Step 5 ≠ 预览版 Step 5 Preview：描述不得写预览版参数
  *     （600B/27B/92 层等）、不得写成开源；价格与基准分不进描述。
- *   - href 用官网首页 https://www.stepfun.com/（R4：/step-5 页内容未直读成功，
- *     curl 仅证实 200 且与首页同体积，疑似 SPA 同壳；首页已直读验证，头条即 Step 5）。
- *   - icon 为 ""（www.stepfun.com/favicon.ico 实测 404，无真实品牌图标，绝不用占位图）。
+ *   - href 用官网 /step-5 专页 https://www.stepfun.com/step-5
+ *     （04:22 轮 W2 VERIFIED：生产 JS 包路由表有独立路由
+ *     {path:"step-5"}、独立组件与完整中英文案，首页与导航均直链
+ *     /step-5；新京报证实 Step 5 正式版 2026-12-01 发布。验证基于
+ *     JS 包证据，browser.open 第 4 次失败、无渲染截图——href 修改
+ *     不阻塞，见 W2 笔记 §5 局限说明。03:22 轮 R4 退路 href 首页
+ *     自本轮起作废）。
+ *   - icon 为官方站标 https://www.stepfun.com/step_favicon.svg
+ *     （04:22 轮 W2 核实：官网 head 内 rel=icon 声明，200 / 773 B；
+ *     白色 glyph 透明底，浅色主题下靠 LOGO_TILE_MAP 深色底块展示；
+ *     favicon.ico 确认 404。03:22 轮 icon:"" 旧口径自本轮起作废）。
  *   - URL 可达性不由本测试发实网请求：curl 200 已在实施笔记中记录
  *     （首页与 /step-5 均为 200）；本测试只断言 URL 格式与域名。
  */
@@ -70,19 +78,19 @@ describe('Step 5 收录（2026-12-02 03:22 轮）', () => {
       id: 'nav-a8bd7aae16778767',
       hubId: 'nav-a8bd7aae16778767',
       title: 'Step 5',
-      href: 'https://www.stepfun.com/',
+      href: 'https://www.stepfun.com/step-5',
       description:
         '阶跃星辰新一代旗舰基座模型，面向 AI 编程、软件工程与智能体任务，支持 100 万 Token 上下文。',
-      icon: '',
+      icon: 'https://www.stepfun.com/step_favicon.svg',
       enabled: true,
       tags: ['大模型', '智能体', '编程'],
     })
   })
 
-  it('href 为 stepfun.com 官方域的 https 链接', () => {
+  it('href 为 stepfun.com 官方域 /step-5 专页的 https 链接', () => {
     const nav = overlayJson('src/navsphere/content/navigation.json') as Nav
     const entry = modelsItems(nav).find((i) => i.title === 'Step 5')
-    expect(entry?.href).toMatch(/^https:\/\/www\.stepfun\.com\/$/)
+    expect(entry?.href).toMatch(/^https:\/\/www\.stepfun\.com\/step-5$/)
   })
 
   it('描述不含预览版参数、开源与价格表述', () => {
@@ -98,7 +106,7 @@ describe('Step 5 收录（2026-12-02 03:22 轮）', () => {
     const nav = overlayJson('src/navsphere/content/navigation.json') as Nav
     const items = allItems(nav)
     expect(items.filter((i) => i.title === 'Step 5').length).toBe(1)
-    expect(items.filter((i) => i.href === 'https://www.stepfun.com/').length).toBe(1)
+    expect(items.filter((i) => i.href === 'https://www.stepfun.com/step-5').length).toBe(1)
     expect(items.filter((i) => i.id === 'nav-a8bd7aae16778767').length).toBe(1)
   })
 })

@@ -1449,7 +1449,7 @@ export const NavigationCard = memo(function NavigationCard({
 
                 {/* 标签栏（原样保留；原 mt-auto 锁底改由 SiteCard 统一排布接管） */}
                 {effectiveCardElements.showTags && (
-                  <div className="pt-2.5 flex items-center gap-1 flex-wrap min-h-[1.75rem]">
+                  <div className="pt-1.5 flex items-center gap-1 flex-wrap min-h-[1.375rem]">
                     {item.tags?.slice(0, 2).map((tag) => (
                       <Link
                         key={tag}

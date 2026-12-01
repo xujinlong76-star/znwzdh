@@ -1142,15 +1142,15 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     isResizingSelf ? "transition-none! select-none!" : "transition-[border-color,box-shadow] duration-200",
     !embeddedInBento && sectionColSpanClass,
     embeddedInBento && bentoBlock?.heightMode === 'fixed-scroll' && "h-full",
-    isModuleCustomSized && !isPinned && !isEditingLayout && !embeddedInBento && "p-2 sm:p-4 rounded-2xl border border-border/70 bg-card/55 shadow-2xs",
-    embeddedInBento && !isEditingLayout && !isPinned && "p-2 sm:p-4 rounded-2xl border border-border/55 bg-card/55",
-    isPinned && "p-2 sm:p-4 rounded-2xl bg-primary/3 border border-primary/20 depth-surface",
+    isModuleCustomSized && !isPinned && !isEditingLayout && !embeddedInBento && "p-2 sm:p-4 xl:p-3 2xl:p-4 rounded-2xl border border-border/70 bg-card/55 shadow-2xs",
+    embeddedInBento && !isEditingLayout && !isPinned && "p-2 sm:p-4 xl:p-3 2xl:p-4 rounded-2xl border border-border/55 bg-card/55",
+    isPinned && "p-2 sm:p-4 xl:p-3 2xl:p-4 rounded-2xl bg-primary/3 border border-primary/20 depth-surface",
     isEditingLayout &&
       !embeddedInBento &&
       (isBlockSelected
-        ? "p-2 sm:p-4 rounded-2xl border-2 border-primary bg-primary/[0.04] ring-2 ring-primary/25 shadow-md"
-        : "p-2 sm:p-4 rounded-2xl border-2 border-dashed border-primary/35 bg-muted/20"),
-    isEditingLayout && embeddedInBento && "p-2 sm:p-4",
+        ? "p-2 sm:p-4 xl:p-3 2xl:p-4 rounded-2xl border-2 border-primary bg-primary/[0.04] ring-2 ring-primary/25 shadow-md"
+        : "p-2 sm:p-4 xl:p-3 2xl:p-4 rounded-2xl border-2 border-dashed border-primary/35 bg-muted/20"),
+    isEditingLayout && embeddedInBento && "p-2 sm:p-4 xl:p-3 2xl:p-4",
     isCategoryDropTarget && "ring-2 ring-emerald-500 bg-emerald-500/10 rounded-2xl border-emerald-500/60"
   )
 

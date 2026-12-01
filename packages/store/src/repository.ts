@@ -49,6 +49,7 @@ import * as llmPriceRepo from "./repository/llm-prices.ts";
 import * as llmQuotaRepo from "./repository/llm-quota.ts";
 import * as navVersionRepo from "./repository/nav-version.ts";
 import * as healthRepo from "./repository/health.ts";
+import * as popularityRepo from "./repository/popularity.ts";
 import * as tagsRepo from "./repository/tags.ts";
 import * as favoritesRepo from "./repository/favorites.ts";
 import * as watchlistRepo from "./repository/watchlist.ts";
@@ -900,6 +901,16 @@ async savedPluginEmbeddings(filter?: {
 
   async setTrendScores(scores: Array<{ id: string; trendScore: number }>): Promise<void> {
     return healthRepo.setTrendScores(this, scores);
+  }
+
+  /** 知名度回填（方案 A）：id 优先、规范化 URL 次之，只写 popularity 三列，幂等 */
+  async applyPopularityScores(entries: popularityRepo.PopularityEntry[]): Promise<popularityRepo.PopularityApplyResult> {
+    return popularityRepo.applyPopularityScores(this, entries);
+  }
+
+  /** 按回填前的回滚快照恢复 popularity 三列 */
+  async restorePopularityScores(rollback: popularityRepo.PopularityRollbackRow[]): Promise<number> {
+    return popularityRepo.restorePopularityScores(this, rollback);
   }
 
 

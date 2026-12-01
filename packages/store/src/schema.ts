@@ -63,6 +63,14 @@ export const sites = sqliteTable("sites", {
   /** 热度分（recompute_rank 任务重算；浏览排序的第二键） */
   trendScore: real("trend_score").notNull().default(0),
 
+  /* ---- 知名度（方案 A，2026-12-01：版本化数据文件回填，见 popularity-data.json） ---- */
+  /** 外部知名度分 0–100（Tranco/Majestic/CrUX 等合成）；0 = 未评估/无公开证据 */
+  popularityScore: real("popularity_score").notNull().default(0),
+  /** 知名度来源明细（信号与抓取日期）；NULL/空 = 未评估，与「评估过但分低」可区分 */
+  popularitySource: text("popularity_source"),
+  /** editorial pin：官方入口叶内排 popularity 之前（编辑意图，非知名度结果） */
+  popularityPin: integer("popularity_pin", { mode: "boolean" }).notNull().default(false),
+
   /* ---- 检索线索（写入期预计算，查询期零成本） ---- */
   /** CJK 二元分词后的 FTS 语料 */
   ftsTokens: text("fts_tokens").notNull().default(""),

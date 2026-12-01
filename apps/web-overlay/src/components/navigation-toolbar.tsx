@@ -26,6 +26,7 @@ import {
   Tags,
   Wrench,
   Menu,
+  X,
   Network,
   Upload,
   Cpu,
@@ -300,6 +301,18 @@ export const NavigationToolbar = memo(function NavigationToolbar({
 }: NavigationToolbarProps) {
   const hasTodayAlert = Boolean(todayBadge && (todayBadge.urgentCount > 0 || todayBadge.todayCount > 0))
   const { resolvedTheme, setTheme } = useTheme()
+  // 移动端顶栏单行化（同行设计 P0-6）：<640 时搜索收为 40×40 图标钮，点开后搜索框占满整行
+  // （工具钮暂时让位），顶栏恒 56px 单行；此前搜索行+工具行双行 95px，首页 390 首卡距顶 293px。
+  // 搜索面板本体始终挂载（CSS 显隐），'/' 快捷键与聚焦事件监听不因收起而丢失。
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
+  const openMobileSearch = () => {
+    setMobileSearchOpen(true)
+    // 面板是懒加载块：展开后连发两次聚焦事件（立即 + 350ms 后），覆盖 chunk 未就绪的一帧；
+    // 面板就绪后用户点输入框同样可聚焦，事件只是把键盘一步到位。
+    const focus = () => window.dispatchEvent(new CustomEvent('navhub:focus-search'))
+    requestAnimationFrame(focus)
+    window.setTimeout(focus, 350)
+  }
   return (
     <header
       className={cn(
@@ -308,9 +321,34 @@ export const NavigationToolbar = memo(function NavigationToolbar({
           : "sticky top-0 bg-background/85 dark:bg-background/80 backdrop-blur-md z-30 px-3 sm:px-6 pt-[max(env(safe-area-inset-top,0px),0px)] border-b border-border/40 shadow-2xs"
       )}
     >
-      <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-0.5 sm:gap-y-1 sm:py-1 lg:h-14 lg:py-0 lg:flex-nowrap">
-        <div className="flex flex-1 min-w-[200px] sm:min-w-[260px] max-w-[880px] items-center gap-1.5 transition-all duration-300 ease-out">
-          <div className="flex-1 min-w-0">
+      <div className="flex h-14 flex-nowrap items-center justify-between gap-x-2 sm:h-auto sm:min-h-14 sm:flex-wrap sm:gap-x-3 sm:gap-y-1 sm:py-1 lg:h-14 lg:flex-nowrap lg:py-0">
+        <div
+          className={cn(
+            'flex items-center gap-1.5 transition-all duration-300 ease-out',
+            mobileSearchOpen
+              ? 'min-w-0 flex-1 sm:min-w-[260px] sm:max-w-[880px]'
+              : 'shrink-0 sm:flex-1 sm:min-w-[260px] sm:max-w-[880px]',
+          )}
+        >
+          {/* 移动端品牌（侧栏品牌 h1 在抽屉里，390 首屏此前无品牌露出） */}
+          {!mobileSearchOpen ? (
+            <span className="max-w-[76px] truncate text-sm font-bold tracking-tight text-foreground sm:hidden">
+              {siteConfig.basic.title || '山羊胡网'}
+            </span>
+          ) : null}
+          {/* 移动端搜索图标钮：40×40，点开 Spotlight 搜索行（P0-6） */}
+          {!mobileSearchOpen ? (
+            <button
+              type="button"
+              onClick={openMobileSearch}
+              aria-label="打开搜索"
+              aria-expanded={false}
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border-strong bg-background text-muted-foreground transition-colors hover:text-foreground sm:hidden cursor-pointer"
+            >
+              <Search className="h-4.5 w-4.5" aria-hidden />
+            </button>
+          ) : null}
+          <div className={cn('min-w-0 flex-1', mobileSearchOpen ? 'block' : 'hidden sm:block')}>
             {/* 山羊胡三合一融合检索引擎（全站检索 × AI 找站 × 找相似） */}
             <LazySearchPalette
               siteConfig={siteConfig}
@@ -318,14 +356,30 @@ export const NavigationToolbar = memo(function NavigationToolbar({
               onOpenDiscoveryDialog={onOpenAiFinder}
             />
           </div>
-          {/* 网址展示风格自由切换（7 大主流模式） */}
-          <LazySiteDisplayModeSwitcher />
+          {mobileSearchOpen ? (
+            <button
+              type="button"
+              onClick={() => setMobileSearchOpen(false)}
+              aria-label="收起搜索"
+              aria-expanded={true}
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:text-foreground sm:hidden cursor-pointer"
+            >
+              <X className="h-4.5 w-4.5" aria-hidden />
+            </button>
+          ) : null}
+          {/* 网址展示风格自由切换（7 大主流模式）：移动端搜索展开时让位给搜索框 */}
+          <span className={cn(mobileSearchOpen && 'max-sm:hidden')}>
+            <LazySiteDisplayModeSwitcher />
+          </span>
         </div>
 
         {/* 右侧工具组（2026-11-24 融合瘦身）：
             360px/390px 移动端行内固定 7 个 44px 按钮（今日 / 探索 / 热榜 / 字号 / 外观 / DIY 排版 / 菜单），
             7×44 + 6×2 = 320px ≤ 336px，宽裕零溢出；桌面端仅保留 7 组核心控台。 */}
-        <div data-testid="nav-toolbar-actions" className="flex shrink-0 flex-wrap items-center justify-end">
+        <div
+          data-testid="nav-toolbar-actions"
+          className={cn('flex shrink-0 flex-wrap items-center justify-end', mobileSearchOpen && 'max-sm:hidden')}
+        >
           <div data-testid="toolbar-button-row" className="shrink-0 flex items-center gap-0.5 sm:gap-1.5">
             {/* 📅 效率三合一入口（今日中心 + 桌面小组件盒 + 极客微工具箱统一收纳） */}
             {onOpenTodayCenter ? (

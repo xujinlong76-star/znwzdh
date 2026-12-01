@@ -220,6 +220,10 @@ function runStandardTier() {
   // 恒绿/恒红守卫，靠静态判据圈成基线（C1 顺序 / C2 剥注释后只在注释 / C3 常量自证）。
   // 只许减不许增；这里真跑脚本本体，不用 vitest（其 .test.mjs 是自执行 node 脚本）。
   run("伪守卫棘轮", "node", ["scripts/check-pseudo-guards.mjs"]);
+  // 注释常量假绿棘轮（W178/W199）：与上一道互补——C2 抓「剥注释后恒红」，本门禁抓
+  // 「原文假绿」：expect(rawSrc).toContain("X") 里的 X 只活在源码注释里，断言恒绿却没证明任何行为。
+  // 同样只许减不许增；这里真跑脚本本体，与 CI 的 web-comment-only 同口径、不得只登记不接线。
+  run("注释常量假绿棘轮", "node", ["scripts/check-comment-only-assertions.mjs"]);
   // 治理三合一 2026-11-06 深扫 T-6/C-2/C-5：计划项落地证据 / 配置面登记棘轮 / 审计例外到期。
   // 合成一步避免护栏膨胀，失败时子门禁逐条打印。
   // 实测价值：并行会话曾把 FTS P0 修复覆盖回 COUNT(*)，是这一步把它抓回来的。

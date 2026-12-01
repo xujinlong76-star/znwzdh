@@ -38,7 +38,7 @@ function snapshot(jobs: unknown[], headSha: string | null = SAME) {
 
 const GREEN = snapshot([
   row({ job: "test-sqlite", name: "测试（SQLite 默认方言，分片 1/3）" }),
-  row({ job: "test-web", name: "前端门禁", gateTotal: 8, ran: 3, defused: 5, conclusion: "failure" }),
+  row({ job: "test-web", name: "前端门禁", gateTotal: 10, ran: 6, defused: 4, conclusion: "failure" }),
   row({ job: "check-web-overlay", name: "覆盖层规范", gateTotal: 9, ran: 9 }),
 ]);
 
@@ -148,15 +148,16 @@ describe("check-defused-thickness CLI：三档退出码各有各的形状", () =
     // 任务 #10：补登 raw palette、聚合生成链与 Docker 运行冒烟，移除被聚合的独立 core mirror → 34
     // W48：test-web +2（no-raw-palette / public-asset-size）、docker-smoke +1、check-web-overlay +1、
     // 独立 gate-core-mirrors -1（被 gate-generated 聚合覆盖）⇒ 35
-    expect(j.registryGateTotal).toBe(35);
+    // W199：test-web 再加 web-pseudo-guards / web-comment-only（+2）⇒ 37
+    expect(j.registryGateTotal).toBe(37);
     expect(j.exitCode).toBe(0);
   });
 
   it("消融：判据改用 ran 与期望比 ⇒ web 真红那轮会被误报成薄账（基准必须是写侧报的总数）", async () => {
     const { rc } = await run(["--from", "-"], GREEN, LOCAL);
     expect(rc).toBe(0);
-    // 同一份数据，若拿 ran 当基准：test-web 期望 7、ran 2 ⇒ 假红一条
-    const naive = 7 - 2;
+    // 同一份数据，若拿 ran 当基准：test-web 期望 10、ran 6 ⇒ 假红一条
+    const naive = 10 - 6;
     expect(naive).toBeGreaterThan(0);
   });
 });

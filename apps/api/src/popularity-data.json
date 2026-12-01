@@ -1,0 +1,2777 @@
+{
+  "version": "2026-12-01.1",
+  "generatedAt": "2026-12-01",
+  "source": "popularity-scores.csv（Tranco/Majestic/Umbrella/CrUX/CommonCrawl 合成 composite_score，口径见 02-popularity-methodology.md）",
+  "scoreScale": "0-100；score=0 且 source 为空 = 无公开证据/未评估",
+  "pins": {
+    "nav-9e4479deb10f": "研招网（官方报名入口）",
+    "nav-310cb47c7ebb": "考研网上报名（官方报名入口）",
+    "nav-7465492db41a": "2027年国家公务员考试专题（国家公务员局官方专题）",
+    "nav-e0fd05b63d6d": "中国教育考试网（教育部教育考试院）",
+    "nav-c6c24bd6dc9e": "国家公务员局（官方招考发布主体）",
+    "nav-aa744c865a4c": "全国大学英语四、六级考试官网（官方）",
+    "nav-1675e073090f": "四六级成绩查询（官方查询入口）",
+    "nav-0e97e3d46aa7": "中央机关公开遴选和公开选调专题（官方专题）"
+  },
+  "entries": [
+    {
+      "id": "nav-0040b04719f7",
+      "url": "https://hub.docker.com",
+      "score": 34.07,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-00856e5c8f88",
+      "url": "https://www.yidui.net",
+      "score": 0,
+      "tier": "T0_no_evidence",
+      "source": ""
+    },
+    {
+      "id": "nav-00f5d4de983c",
+      "url": "https://www.python.org/",
+      "score": 57.02,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-0227fcccf382",
+      "url": "https://openlibrary.org",
+      "score": 44.25,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-0365d68bd857",
+      "url": "https://www.naiveui.com",
+      "score": 18.73,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-037d194bcc9a5df7",
+      "url": "https://www.portainer.io",
+      "score": 30.79,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-0416888d17ba",
+      "url": "https://www.rancher.com",
+      "score": 33.69,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-045f8a557d74",
+      "url": "https://kimi.moonshot.cn/",
+      "score": 13.11,
+      "tier": "T6_beyond1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-04935b9c3b6a",
+      "url": "https://permit.mee.gov.cn",
+      "score": 19.43,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-05184cfbc178",
+      "url": "https://www.coze.cn",
+      "score": 40.06,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-05c14d1da7a2",
+      "url": "https://leetcode.cn",
+      "score": 47.82,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-05dadcde2045",
+      "url": "https://go-zero.dev/",
+      "score": 17.13,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-060035543d7b57c0",
+      "url": "https://www.iconfont.cn",
+      "score": 40.96,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-0627c7db33ef",
+      "url": "https://www.xfyun.cn/",
+      "score": 38.27,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-08be4730969b",
+      "url": "https://helm.sh/",
+      "score": 34.89,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-0ab4df3bab56",
+      "url": "https://huggingface.co/papers/trending",
+      "score": 53.71,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-0ad9342c1e31",
+      "url": "https://redis.io/",
+      "score": 46.91,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-0ad94ff7e2cf",
+      "url": "https://logseq.com",
+      "score": 29.13,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-0b22dcd111c1",
+      "url": "https://www.iso.org/standards.html",
+      "score": 43.42,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-0b76eb465501",
+      "url": "https://www.xiaoyunque.com/",
+      "score": 32,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-0bc5477b0ff7",
+      "url": "https://gemini.google.com",
+      "score": 62.02,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-0c2be6ab8fb0",
+      "url": "https://tinypng.com",
+      "score": 44.59,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-0d1818fd483a",
+      "url": "https://www.codegeex.cn",
+      "score": 26.26,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-0d580284dc30",
+      "url": "https://www.vip.com",
+      "score": 39.06,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-0e1d7c09e2d4",
+      "url": "https://mydramawave.com",
+      "score": 45.4,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-0e2bdd7b85b5",
+      "url": "https://www.khroma.co",
+      "score": 26.56,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-0e8c6b634b1e",
+      "url": "https://www.wanfangdata.com.cn",
+      "score": 40.8,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-0e97e3d46aa7",
+      "url": "http://subb.scs.gov.cn/lx2027",
+      "score": 13.84,
+      "tier": "T6_beyond1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov",
+      "pin": true
+    },
+    {
+      "id": "nav-0f7f3bcd29f5",
+      "url": "https://www.shein.com",
+      "score": 56.74,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-10fac05d53d0",
+      "url": "https://www.soulapp.cn",
+      "score": 39.76,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-131fa935d813",
+      "url": "https://spring.io/projects/spring-boot",
+      "score": 31.19,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-143d3322fdd3",
+      "url": "https://www.mongodb.com/",
+      "score": 48.44,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-152aee459038",
+      "url": "https://viggle.ai",
+      "score": 34.96,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-15c56bbff0dd",
+      "url": "https://www.loudly.com",
+      "score": 22.78,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-1675e073090f",
+      "url": "https://cet.neea.edu.cn/cet",
+      "score": 15.07,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov",
+      "pin": true
+    },
+    {
+      "id": "nav-186e99992a26",
+      "url": "https://unsplash.com",
+      "score": 57.23,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-1910b08f0746",
+      "url": "https://www.liaoxuefeng.com",
+      "score": 31.23,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-1924d27a118b",
+      "url": "https://boomy.com",
+      "score": 27.12,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-192a544535c8",
+      "url": "https://moark.com",
+      "score": 21.23,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-193880f6c388",
+      "url": "https://www.mgtv.com",
+      "score": 48.27,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-1b68b82128af",
+      "url": "https://www.aliyun.com/",
+      "score": 67.81,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-1b91a11a69f5",
+      "url": "https://elevenlabs.io",
+      "score": 50.74,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-1bfe0d776459",
+      "url": "https://typemovie.art/",
+      "score": 14.95,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-1dc7b78588aa",
+      "url": "https://www.akamai.com/",
+      "score": 48.76,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-1e33fd386038",
+      "url": "https://www.siteinspire.com",
+      "score": 27.66,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-1f210e7486a2",
+      "url": "https://archive.org",
+      "score": 64.06,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-1fac4a7503a0",
+      "url": "https://modelscope.cn",
+      "score": 41,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-205506d136ca",
+      "url": "https://www.grammarly.com",
+      "score": 60.77,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-211fca1bfa4d",
+      "url": "https://www.pinduoduo.com",
+      "score": 46.85,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-22d8a9ca8c1f",
+      "url": "https://www.wordtune.com",
+      "score": 33.13,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-240d7ed2bb28",
+      "url": "https://www.zhihu.com",
+      "score": 55.44,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-242b3358fa0c",
+      "url": "https://fonts.adobe.com",
+      "score": 35.31,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-244e42296c5c",
+      "url": "https://javaguide.cn",
+      "score": 21.2,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-24dd8c461f0f",
+      "url": "https://www.shorttv.live/",
+      "score": 40.93,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-262fee5ace4d",
+      "url": "https://www.dafont.com",
+      "score": 54.98,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-26449b88dbf1",
+      "url": "https://www.ebay.com",
+      "score": 70.65,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-2684f4944505",
+      "url": "https://www.wondercv.com",
+      "score": 32.48,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-2685c645b208",
+      "url": "https://www.doubao.com",
+      "score": 59.51,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-26a7f821637c",
+      "url": "https://www.shopify.com",
+      "score": 63.88,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-26bfddc112e2",
+      "url": "https://kubernetes.io",
+      "score": 46.73,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-26ece0510f52",
+      "url": "https://www.doubao.com/work",
+      "score": 49.51,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-27e91d940e7f",
+      "url": "https://chakra-ui.com",
+      "score": 24.74,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-28db7169d6e6",
+      "url": "https://coolors.co",
+      "score": 40.1,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-29bea3ce4550",
+      "url": "https://www.taobao.com",
+      "score": 67.56,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-29fe65079680",
+      "url": "https://podman.io/",
+      "score": 32.69,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-2a75026be228",
+      "url": "https://m.yangshipin.cn/",
+      "score": 17.64,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-2a81142b8988",
+      "url": "https://min.io/",
+      "score": 34.44,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-2ad61b208d04",
+      "url": "https://www.tmall.com",
+      "score": 49.23,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-2ae5dace30b1",
+      "url": "https://qwenwork.cn/",
+      "score": 35.39,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-2c2083b1a75c",
+      "url": "https://creator.iqiyi.com/",
+      "score": 38.43,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-2d8a8dfb1c48",
+      "url": "https://www.pulumi.com/",
+      "score": 32.62,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-2de6e995764d",
+      "url": "https://youxi.fullpeace.net",
+      "score": 30.72,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-2e727d29bc5d",
+      "url": "https://haiper.ai",
+      "score": 23.58,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-2f62960d9c79",
+      "url": "https://www.lintcode.com",
+      "score": 16.85,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-30ec12229b4a",
+      "url": "https://krea.ai",
+      "score": 37.51,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-3104e8afb902",
+      "url": "https://paletton.com",
+      "score": 32.48,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-310cb47c7ebb",
+      "url": "https://yz.chsi.com.cn/yzwb/",
+      "score": 42.5,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov",
+      "pin": true
+    },
+    {
+      "id": "nav-31cba38935381184",
+      "url": "https://learn.microsoft.com/zh-cn/",
+      "score": 54.88,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-32d3e66e715d",
+      "url": "https://segmentfault.com",
+      "score": 38.29,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-33032489bff7",
+      "url": "https://dumate.baidu.com/app",
+      "score": 39.82,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-33126b9d8bd3",
+      "url": "https://npmjs.com",
+      "score": 52.64,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-3328def7415c",
+      "url": "https://www.cnki.net",
+      "score": 49.04,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-33bb6ab211fd",
+      "url": "https://www.flaticon.com",
+      "score": 50.76,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-33fd24586389",
+      "url": "https://www.reelshort.com",
+      "score": 40.96,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-34f7f3f7e468",
+      "url": "https://www.topview.ai",
+      "score": 35.14,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-34ff72968e25",
+      "url": "https://shopee.com",
+      "score": 43.2,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-3585516fe941",
+      "url": "https://www.500d.me",
+      "score": 24.35,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-358837656548",
+      "url": "https://study.163.com",
+      "score": 22.08,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-36fec9ad3e59",
+      "url": "https://cloudflare.com",
+      "score": 82.63,
+      "tier": "T1_top100",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-3974490e2cda",
+      "url": "https://www.happyhues.co",
+      "score": 16.68,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-3a7b360cd001",
+      "url": "https://qianwen.aliyun.com",
+      "score": 43.45,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-3aaff8ada1bc",
+      "url": "https://expressjs.com/",
+      "score": 37.58,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-3bf8887798d1",
+      "url": "https://comate.baidu.com",
+      "score": 56.25,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-3c1be50acf30",
+      "url": "https://www.dramaboxdb.com",
+      "score": 45.36,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-3f4b76d9cbfd",
+      "url": "https://www.amap.com",
+      "score": 54.92,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-3fa1f550b73f",
+      "url": "https://www.flextv.cc",
+      "score": 29.35,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-40aaadb9680c",
+      "url": "https://developer.hashicorp.com/terraform",
+      "score": 20.81,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-42968eaf9722",
+      "url": "https://continue.dev",
+      "score": 29.31,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-43e27b209ff8",
+      "url": "https://www.cloudflare.com/products/pages/",
+      "score": 72.63,
+      "tier": "T1_top100",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-44471e5904f3",
+      "url": "https://www.yuque.com",
+      "score": 51.05,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-447e161761d8",
+      "url": "https://leetcode.com",
+      "score": 46.99,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-4480dc0e6242",
+      "url": "https://www.mysql.com/",
+      "score": 54.11,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-4537a5e836ce",
+      "url": "https://github.com/cline/cline",
+      "score": 68.26,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-463d715e368b",
+      "url": "https://www.geekpark.net",
+      "score": 31.43,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-4704c4aecc5a",
+      "url": "https://esbuild.github.io",
+      "score": 55.66,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-49db980929af",
+      "url": "https://www.lagou.com",
+      "score": 34.86,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-49dd02f32bdb",
+      "url": "https://cp.kuaishou.com/",
+      "score": 25.34,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-4a30fe52e2b4",
+      "url": "https://metaso.cn/",
+      "score": 37.39,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-4ac24710e562",
+      "url": "https://speechify.com",
+      "score": 41.18,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-4b84df8924b5",
+      "url": "https://mantine.dev",
+      "score": 22.19,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-4bbc476c6a05",
+      "url": "https://docs.qq.com",
+      "score": 44.2,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-4ca5d219ba78",
+      "url": "https://coolify.io",
+      "score": 29.81,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-4cadd46f4b26",
+      "url": "https://www.luogu.com.cn",
+      "score": 43.43,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-4d8f2a6c91e3",
+      "url": "https://melolo.com",
+      "score": 17.69,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-501cf67096a2",
+      "url": "https://www.processon.com/",
+      "score": 38.87,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-502e75a2e52c",
+      "url": "https://www.huxiu.com",
+      "score": 38.01,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-507f520c3bf3",
+      "url": "https://stackoverflow.com",
+      "score": 56.07,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-508848075e00",
+      "url": "https://www.gutenberg.org",
+      "score": 49.64,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-509733179a52",
+      "url": "https://www.java.com/",
+      "score": 47.51,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-50edd79acc4e",
+      "url": "https://b3log.org/siyuan",
+      "score": 17.49,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-523ff7ca16c3",
+      "url": "https://gogs.io/getting-started/introduction",
+      "score": 19.24,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-52a3b8a50c0f",
+      "url": "https://www.jiayuan.com",
+      "score": 31.46,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-536bfabaa406",
+      "url": "https://www.kuaishou.com",
+      "score": 51.42,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-536ff253de93",
+      "url": "https://gitmind.com/",
+      "score": 26.81,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-5377e0424a7f",
+      "url": "https://www.photopea.com",
+      "score": 45.37,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-537fa070679f",
+      "url": "https://lingxi.kdocs.cn/",
+      "score": 36.1,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-53af79a5b97a",
+      "url": "https://www.qiniu.com/",
+      "score": 41.24,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-541673d083aa",
+      "url": "https://www.nlc.cn",
+      "score": 34.27,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-557388e01d50",
+      "url": "https://hongguoduanju.com/",
+      "score": 44.63,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-55a843da50d7",
+      "url": "https://github.com/QwenLM/Qwen3",
+      "score": 68.26,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-55baf56ce162",
+      "url": "https://cloud.tencent.com/",
+      "score": 46.68,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-5606e02108f9",
+      "url": "https://www.adobe.com/products/illustrator.html",
+      "score": 57.72,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-56a9382beb8c",
+      "url": "https://www.klingai.com/app/",
+      "score": 36.78,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-57c110a3244f",
+      "url": "https://colormind.io",
+      "score": 22.4,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-57df6bb7f011",
+      "url": "https://www.semanticscholar.org",
+      "score": 50.57,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-580fd8ce2d9e",
+      "url": "https://aws.amazon.com/waf/",
+      "score": 55.03,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-586dea85165c",
+      "url": "https://bitbucket.org",
+      "score": 52.53,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-58e16fa14d13",
+      "url": "https://laravel.com/",
+      "score": 45.33,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-59d422f6f2b9",
+      "url": "https://xiezuocat.com",
+      "score": 27.54,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-5a28d33c0f9f",
+      "url": "https://rollupjs.org",
+      "score": 26.67,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-5a4ab6142e65",
+      "url": "https://www.csdn.net",
+      "score": 51.5,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-5b90a3301077",
+      "url": "https://www.zhaopin.com",
+      "score": 46.46,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-5c19b7c118cb",
+      "url": "https://www.qidian.com",
+      "score": 53.35,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-5cf3891dd34c",
+      "url": "https://www.gjxfj.gov.cn",
+      "score": 29.36,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-5e352ab7c838",
+      "url": "https://www.v2ex.com",
+      "score": 51.74,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-5fd04f3f3311",
+      "url": "https://www.icourse163.org",
+      "score": 39.51,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-6080a9435a89",
+      "url": "https://www.metacritic.com",
+      "score": 46.38,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-60bb52f1114d",
+      "url": "https://weather.com.cn",
+      "score": 43.7,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-61b79edab557",
+      "url": "https://vite.dev",
+      "score": 35.24,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-63b511531390",
+      "url": "https://www.sudowrite.com",
+      "score": 32.07,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-65135fcca883",
+      "url": "https://lingma.aliyun.com",
+      "score": 43.45,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-6599732737b8",
+      "url": "https://chatglm.cn",
+      "score": 37.35,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-65e32dabe8c3",
+      "url": "https://github.com/vllm-project/vllm",
+      "score": 68.26,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-6649c4e5e1b6",
+      "url": "https://creativemarket.com",
+      "score": 39.9,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-66656a411883",
+      "url": "https://www.behance.net",
+      "score": 58.12,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-66b7052d8910",
+      "url": "https://www.weibo.com",
+      "score": 68.32,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-670db0796ecc",
+      "url": "https://www.jimoapp.com",
+      "score": 0,
+      "tier": "T0_no_evidence",
+      "source": ""
+    },
+    {
+      "id": "nav-671b7c7d713e",
+      "url": "https://www.suning.com",
+      "score": 40.43,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-675c7a57840e",
+      "url": "https://www.iqiyi.com",
+      "score": 52.71,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-6b73f63473a9",
+      "url": "https://zhidao.baidu.com",
+      "score": 41.17,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-6b7a84a89e85",
+      "url": "https://github.com",
+      "score": 78.26,
+      "tier": "T1_top100",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-6b8b45c286e3",
+      "url": "https://fastify.dev",
+      "score": 25.22,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-6c112160b49c",
+      "url": "https://writesonic.com",
+      "score": 38.46,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-6c22d8dc6a1b",
+      "url": "https://moyin.com",
+      "score": 27.24,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-6db724ca3b43",
+      "url": "https://hailuoai.com",
+      "score": 32.17,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-6e8829c1f092",
+      "url": "https://nestjs.com/",
+      "score": 29.81,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-6e95fda33796",
+      "url": "https://uiverse.io",
+      "score": 31.36,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-6f2be0ca78f1",
+      "url": "https://docs.docker.com/compose/",
+      "score": 29.36,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-6f36c8bb7920",
+      "url": "https://gitee.com",
+      "score": 57.73,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-6f5f8bed5bfb",
+      "url": "https://pixlr.com/remove-background",
+      "score": 32.72,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-707afdb954d8",
+      "url": "https://www.zongheng.com",
+      "score": 34.85,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-714d7353be11",
+      "url": "https://dify.ai",
+      "score": 35.19,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-719582542a72",
+      "url": "https://colorhunt.co",
+      "score": 35.87,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-719d72399e4f",
+      "url": "https://www.nowcoder.com",
+      "score": 48.24,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-71c0be21ab3e",
+      "url": "https://www.qimao.com",
+      "score": 34.16,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-7260145fc032",
+      "url": "https://www.chinatax.gov.cn",
+      "score": 43.08,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-7303368fd060",
+      "url": "https://zeabur.com",
+      "score": 29.55,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-73a19732a7a809f3",
+      "url": "https://www.nomadproject.io",
+      "score": 21.12,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-73fd5e66eea6",
+      "url": "https://www.adobe.com/products/firefly.html",
+      "score": 57.72,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-7465492db41a",
+      "url": "http://bm.scs.gov.cn/kl2027",
+      "score": 40.68,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov",
+      "pin": true
+    },
+    {
+      "id": "nav-74ad124ca53c",
+      "url": "https://obsidian.md",
+      "score": 48.75,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-74ea21e67bf9",
+      "url": "https://www.radix-ui.com",
+      "score": 28.89,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-75486766407b",
+      "url": "https://www.beatoven.ai",
+      "score": 26.46,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-75ee959a6fca",
+      "url": "https://ui.shadcn.com",
+      "score": 22.54,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-76126d553f44",
+      "url": "https://affine.pro",
+      "score": 28.48,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-76a36b42b1daf644",
+      "url": "https://www.caiyunapp.com/weather",
+      "score": 18.84,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-7737a063c21c",
+      "url": "https://www.mtime.com",
+      "score": 33.84,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-77567d3ce3a0",
+      "url": "https://nodejs.org/",
+      "score": 52.36,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-7911357c524f",
+      "url": "https://openai.com/",
+      "score": 72.64,
+      "tier": "T1_top100",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-79558c4e0514",
+      "url": "https://www.didiglobal.com",
+      "score": 48.16,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-7c389f967df0",
+      "url": "https://www.dianping.com",
+      "score": 45.83,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-7df4aa1cb97f",
+      "url": "https://codeforces.com",
+      "score": 56.39,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-7f0740a202d9",
+      "url": "https://www.temu.com",
+      "score": 67.27,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-80a70d35025c",
+      "url": "https://www.rust-lang.org/",
+      "score": 43.53,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-82e4beb88f5b",
+      "url": "https://flowiseai.com",
+      "score": 25.53,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-8477ee9ea720",
+      "url": "https://www.runoob.com",
+      "score": 51.51,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-84cb66fcdde7",
+      "url": "https://www.mps.gov.cn",
+      "score": 51.3,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-8511e58fd60c",
+      "url": "https://maoyan.com",
+      "score": 35.49,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-851b8e2cbc38",
+      "url": "https://www.bilibili.com",
+      "score": 68.04,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-8589adf0fa18",
+      "url": "https://orm.drizzle.team",
+      "score": 12.88,
+      "tier": "T6_beyond1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-8652182b18e7",
+      "url": "https://v.qq.com",
+      "score": 61.2,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-87ce93944653",
+      "url": "https://exercism.org",
+      "score": 33.81,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-87e88de1f698",
+      "url": "https://www.wellsaid.io",
+      "score": 24.71,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-8911782fce1c",
+      "url": "https://www.duxiu.com",
+      "score": 30.39,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-89b5df73125e",
+      "url": "https://boardmix.cn/",
+      "score": 30.46,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-89bde19a0875",
+      "url": "https://www.ncpssd.org",
+      "score": 24.82,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-8a13a0d53f1b",
+      "url": "https://www.kimi.com",
+      "score": 55.62,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-8a80d9483c93",
+      "url": "https://www.notion.com",
+      "score": 54.5,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-8aa78c99ac0e",
+      "url": "https://weixin.qq.com/",
+      "score": 41.6,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-8aca4a15bb97",
+      "url": "https://www.jd.com/?cu=true",
+      "score": 63.7,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-8cf2ddc041b7",
+      "url": "https://bun.sh",
+      "score": 31.6,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-8d6140ddc03d",
+      "url": "https://netshort.com",
+      "score": 46.34,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-8d6ff451461a",
+      "url": "https://pika.art",
+      "score": 34.73,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-8d8365c62578",
+      "url": "https://www.make.com",
+      "score": 43.07,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-8d8c02444fdf",
+      "url": "https://www.xiaohongshu.com",
+      "score": 63.57,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-8ec89effc595",
+      "url": "https://www.fenbi.com",
+      "score": 35.66,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-8ee7dd8ec36a",
+      "url": "https://www.alipay.com/",
+      "score": 53.3,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-8efae44c2141",
+      "url": "https://www.udemy.com",
+      "score": 50.55,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-8f13b112f07a",
+      "url": "https://www.mindmanager.com/",
+      "score": 30.85,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-8f3af80ff09f",
+      "url": "https://storybook.js.org",
+      "score": 18.29,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-8fe06df4f9be",
+      "url": "https://coding.net",
+      "score": 30.41,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-9091518d1b44",
+      "url": "https://www.gov.cn",
+      "score": 49.98,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-90f676a0dbba",
+      "url": "https://www.vidu.cn",
+      "score": 28.32,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-913f742a0d26",
+      "url": "https://www.adobe.com/express/spotlight/feature/image/remove-background",
+      "score": 57.72,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-91ca151d887a",
+      "url": "https://storyblocks.com",
+      "score": 34.57,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-91d93ca93df4",
+      "url": "https://miro.com",
+      "score": 49.52,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-92a457b294f1",
+      "url": "https://fonts.google.com",
+      "score": 34.5,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-9336ef9971b1",
+      "url": "https://chat.deepseek.com",
+      "score": 53.66,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-93e53e23ce8a",
+      "url": "https://go.dev/",
+      "score": 46.76,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-93efc6a224fa",
+      "url": "https://dribbble.com",
+      "score": 53.14,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-94404995d9c7",
+      "url": "https://github.com/trending",
+      "score": 68.26,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-94e2b6dc31b5",
+      "url": "https://cursor.com",
+      "score": 60.07,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-954482b2c674",
+      "url": "https://www.pinterest.com",
+      "score": 76.33,
+      "tier": "T1_top100",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-954d60ae7ad3",
+      "url": "https://shimo.im",
+      "score": 39.27,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-9564f66ddc16",
+      "url": "https://huggingface.co",
+      "score": 63.71,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-95d39aca99e9",
+      "url": "https://www.zhipin.com",
+      "score": 52.53,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-97e35520cd1f",
+      "url": "https://ant.design",
+      "score": 33.19,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-98ba57cc6a01",
+      "url": "https://color.adobe.com",
+      "score": 27.02,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-99311b7d5a66",
+      "url": "https://www.offcn.com",
+      "score": 35.91,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-9af59dc14453",
+      "url": "https://www.xmind.cn/",
+      "score": 29.95,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-9b096de8b698",
+      "url": "https://www.17k.com",
+      "score": 29.61,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-9bb1c20d7dfc",
+      "url": "https://www.scopus.com",
+      "score": 50.83,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-9cd7d59b9a54",
+      "url": "https://www.khanacademy.org",
+      "score": 49.75,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-9d3e930967bf",
+      "url": "https://www.youku.com",
+      "score": 55.86,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-9d5b5b2b1cec",
+      "url": "https://so.qq.com",
+      "score": 54.06,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-9dcbc81296d5",
+      "url": "https://notebook.google.com",
+      "score": 52.6,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-9e4479deb10f",
+      "url": "https://yz.chsi.com.cn",
+      "score": 42.5,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov",
+      "pin": true
+    },
+    {
+      "id": "nav-9e9db2e08ffe",
+      "url": "https://suno.com",
+      "score": 58.81,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-9f71b1c650cf",
+      "url": "https://www.f5.com/",
+      "score": 61.49,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-9f7a344d7cbe",
+      "url": "https://www.jasper.ai",
+      "score": 38.34,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-9f9aa4dddd80",
+      "url": "https://lumalabs.ai/app",
+      "score": 26.22,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-a0c1389236a7",
+      "url": "https://www.1688.com",
+      "score": 59.84,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-a1115612fa68",
+      "url": "https://www.kdocs.cn",
+      "score": 58.31,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-a17eed02d986",
+      "url": "https://creator.douyin.com/",
+      "score": 42.75,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-a1e12a334e55",
+      "url": "https://www.imdb.com",
+      "score": 69.24,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-a2d257aac372",
+      "url": "https://www.moboreels.com",
+      "score": 33.52,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-a2f4ad00b6cc2208",
+      "url": "https://www.openshift.com",
+      "score": 39.48,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-a39bc922bb9e",
+      "url": "https://www.descript.com",
+      "score": 39.27,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-a55e0bb23d0b",
+      "url": "https://www.perplexity.ai/",
+      "score": 55.8,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-a61ae5a351d4",
+      "url": "https://docs.python.org/3/",
+      "score": 35.43,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-a867c19af98c",
+      "url": "https://registry.npmmirror.com",
+      "score": 20.03,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-a86aaf7153ec",
+      "url": "https://www.shuqi.com",
+      "score": 31.47,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-a8b086fab667",
+      "url": "https://codeup.aliyun.com",
+      "score": 33.27,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-a8cb4c370926",
+      "url": "https://roadmap.sh",
+      "score": 32.21,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-a9aaf6a90a40",
+      "url": "https://n8n.io",
+      "score": 44.14,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-aa744c865a4c",
+      "url": "https://cet.neea.edu.cn/",
+      "score": 15.07,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov",
+      "pin": true
+    },
+    {
+      "id": "nav-ab01045dcb29",
+      "url": "https://www.postgresql.org/",
+      "score": 52.99,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-ae0df63eb94c",
+      "url": "https://ollama.com",
+      "score": 49.22,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-ae659901bcda",
+      "url": "https://www.workbuddy.cn/",
+      "score": 52.93,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-afd6d4d87e3a",
+      "url": "https://www.nhsa.gov.cn",
+      "score": 33.17,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-b0837c2ee567",
+      "url": "https://www.udio.com",
+      "score": 33.74,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-b0ac61074c51",
+      "url": "https://www.douban.com",
+      "score": 59.54,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-b142882485da",
+      "url": "https://www.redhat.com/en/ansible-collaborative",
+      "score": 42.95,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-b220d784d62a",
+      "url": "https://figma.com",
+      "score": 64.15,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-b26a8d3266d8",
+      "url": "https://www.feishu.cn",
+      "score": 60.45,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-b5cb3d37773a",
+      "url": "https://stability.ai/",
+      "score": 39.09,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-b6079f993ed2",
+      "url": "https://claude.ai",
+      "score": 67.61,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-b65ebed2b9ad",
+      "url": "https://jimeng.jianying.com",
+      "score": 40.58,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-b8d9c5887738",
+      "url": "https://go.dev/doc/",
+      "score": 36.76,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-b9b2d2b2e7f8",
+      "url": "https://iconify.design",
+      "score": 40.89,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-b9cd3b2bc578",
+      "url": "https://www.edx.org",
+      "score": 45.54,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-b9f548cae8ed",
+      "url": "https://webpack.js.org",
+      "score": 33.26,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-ba05aba02c2c",
+      "url": "https://www.canva.com",
+      "score": 69.26,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-bad514336826",
+      "url": "https://www.jjwxc.net",
+      "score": 43.21,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-bb6600ff3c9d",
+      "url": "https://penpot.app",
+      "score": 32.97,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-bbdff16b81a9",
+      "url": "https://www.rottentomatoes.com",
+      "score": 48.72,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-bd7aa388347c",
+      "url": "https://arxiv.org",
+      "score": 67.14,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-be6ae4abe9ef",
+      "url": "https://fontawesome.com",
+      "score": 53.12,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-be6e65140a3f",
+      "url": "https://sourcehut.org",
+      "score": 24.24,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-bf794ea816c3",
+      "url": "https://midjourney.com",
+      "score": 56.92,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-bf9742bb3a8e",
+      "url": "https://tantanapp.com",
+      "score": 35.57,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-c0439e70977b",
+      "url": "https://www.liepin.com",
+      "score": 43.94,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-c0c8b539d7c7",
+      "url": "https://mubert.com",
+      "score": 29.9,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-c0e3676b2ff2",
+      "url": "https://www.huaweicloud.com/",
+      "score": 47.76,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-c13afe195cf1",
+      "url": "https://www.w3.org/standards/",
+      "score": 48.93,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-c183d6301851",
+      "url": "https://helpx.adobe.com/xd/desktop.html",
+      "score": 40.68,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-c250c4733925",
+      "url": "https://www.faloo.com",
+      "score": 34.39,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-c2e0738817c7",
+      "url": "https://www.baihe.com",
+      "score": 28.78,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-c30b0b7ed721",
+      "url": "https://openai.com/dall-e-3",
+      "score": 62.64,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-c32ae6fc9d92",
+      "url": "https://www.coursera.org",
+      "score": 54.63,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-c3f5c97b0cfe",
+      "url": "https://letterboxd.com",
+      "score": 63.42,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-c4670df71778",
+      "url": "https://www.capcut.cn/",
+      "score": 36.3,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-c4a923505682",
+      "url": "https://www.windy.com",
+      "score": 51.98,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-c4aa035078dc",
+      "url": "https://pixso.cn",
+      "score": 29.36,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-c50b8f31263b",
+      "url": "https://www.cmread.com/yuekan/drama/index.html",
+      "score": 18.24,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-c52c89f12a4a",
+      "url": "https://soundraw.io",
+      "score": 31.15,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-c5e4b03ce4a1",
+      "url": "https://sspai.com",
+      "score": 37.08,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-c6c24bd6dc9e",
+      "url": "http://www.scs.gov.cn/gkIndex.html",
+      "score": 23.84,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov",
+      "pin": true
+    },
+    {
+      "id": "nav-c731fcdf3886",
+      "url": "https://www.36kr.com",
+      "score": 45.05,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-c78272fc0703",
+      "url": "https://squoosh.app",
+      "score": 36.39,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-c79fd62efe2a",
+      "url": "https://www.tldraw.com",
+      "score": 31.88,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-c8edc7dd0b67",
+      "url": "https://gitlab.com",
+      "score": 59.55,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-c9117d4ee05c",
+      "url": "https://wenxin.baidu.com",
+      "score": 35.03,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-c9cbdb490e60",
+      "url": "https://www.djangoproject.com/",
+      "score": 40.86,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-c9eec176581c",
+      "url": "https://www.webofscience.com",
+      "score": 44.72,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-cbb9bce93713",
+      "url": "https://www.codecademy.com",
+      "score": 43.49,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-cbf14ad1ea1b",
+      "url": "https://docs.oracle.com/en/java/javase/",
+      "score": 45.93,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-cea4a7424e2c",
+      "url": "https://www.tiangong.cn/",
+      "score": 31.21,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-cec162baa7e6",
+      "url": "https://www.trae.cn",
+      "score": 47.47,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-cfff99198322",
+      "url": "https://www.yto.net.cn",
+      "score": 31.37,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-d07e68208f1e",
+      "url": "https://www.infoq.cn",
+      "score": 35.54,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-d14a60261f69",
+      "url": "https://www.istockphoto.com",
+      "score": 51.72,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-d1a6cc9e4dd8",
+      "url": "https://www.skyreels.ai/",
+      "score": 19.39,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-d1f0a39199dc",
+      "url": "https://gitcode.com",
+      "score": 49.16,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-d24d2d6546fe",
+      "url": "https://csdiy.wiki",
+      "score": 27.28,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-d3df48a5371e",
+      "url": "https://developer.mozilla.org",
+      "score": 36.09,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-d519870cfd13",
+      "url": "https://app.diagrams.net",
+      "score": 35.96,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-d5235454e4b3",
+      "url": "https://www.awwwards.com",
+      "score": 44.64,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-d798930a89ac",
+      "url": "https://www.12377.cn",
+      "score": 40.29,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-d9f255845165",
+      "url": "https://www.12306.cn",
+      "score": 43.8,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-da02af4f6414",
+      "url": "https://chatgpt.com",
+      "score": 73.16,
+      "tier": "T1_top100",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-da4fc876df85",
+      "url": "https://www.w3schools.com",
+      "score": 52.94,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-dc8979d4afcd",
+      "url": "https://juejin.cn",
+      "score": 52,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-dd4ce203358a",
+      "url": "https://www.sketch.com",
+      "score": 39.22,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-dd5ba3e3ccee",
+      "url": "https://www.aliexpress.com",
+      "score": 67.35,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-ddfd26e7aee2",
+      "url": "https://runway.com",
+      "score": 40.83,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-de1ad54d0872",
+      "url": "https://apify.com",
+      "score": 40.05,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-de3563796222",
+      "url": "https://appflowy.com/",
+      "score": 24.25,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-e0fd05b63d6d",
+      "url": "https://www.neea.edu.cn/",
+      "score": 37.15,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov",
+      "pin": true
+    },
+    {
+      "id": "nav-e1b397fc3214",
+      "url": "https://vercel.com",
+      "score": 51.06,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-e1f94cbcac9a",
+      "url": "https://www.goodshort.com",
+      "score": 37.59,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-e2bde7061bc2",
+      "url": "https://datatracker.ietf.org/",
+      "score": 23.37,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-e37f051563b4",
+      "url": "https://www.12333.gov.cn/",
+      "score": 34.18,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-e3899db34178",
+      "url": "https://pixabay.com",
+      "score": 66.84,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-e3e4640ff31f",
+      "url": "https://www.skillshare.com",
+      "score": 38.17,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-e4d55a8be74f",
+      "url": "https://www.aiva.ai",
+      "score": 30.29,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-e5763f7061cd",
+      "url": "https://www.amazon.com",
+      "score": 79.26,
+      "tier": "T1_top100",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-e5cdec7f7e3b",
+      "url": "https://www.51job.com",
+      "score": 45.38,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-e644d80e0326",
+      "url": "https://deepdreamgenerator.com",
+      "score": 31.96,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-e64e60f5614c",
+      "url": "https://tianyin.163.com/",
+      "score": 42.95,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-e7027bfb74ad",
+      "url": "https://xinghuo.xfyun.cn",
+      "score": 28.27,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-e75c46240bd4",
+      "url": "https://www.forestry.gov.cn",
+      "score": 34.02,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-e77f8bc65f4b",
+      "url": "https://www.ctrip.com",
+      "score": 49.44,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-e7f533e4d7cd",
+      "url": "https://time.geekbang.org/",
+      "score": 19.34,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-e810cc001ccf",
+      "url": "https://www.opus.pro",
+      "score": 35.83,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-e85ffe7e04f6",
+      "url": "https://www.douyin.com",
+      "score": 63.31,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-e86e62a25ee1",
+      "url": "https://www.jstor.org",
+      "score": 54.67,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-e8931ffa1ac0",
+      "url": "https://www.imooc.com/",
+      "score": 37.26,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-ea146f992973",
+      "url": "https://www.koolearn.com",
+      "score": 33.31,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-ea54fb1dc6d7",
+      "url": "https://leonardo.ai",
+      "score": 40.05,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-ea5931e503b0",
+      "url": "https://todoist.com",
+      "score": 45.44,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-ea641c51f989",
+      "url": "https://genmo.ai",
+      "score": 25.08,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-eacbada04668",
+      "url": "https://ieeexplore.ieee.org/",
+      "score": 46.22,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-eb7a325c0b59",
+      "url": "https://mixkit.co",
+      "score": 36.66,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-ec57d26d0bcb",
+      "url": "https://github.com/features/copilot",
+      "score": 68.26,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-ecbadcf00f06",
+      "url": "https://www.naturalreaders.com",
+      "score": 35.4,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-ed251f6c67d3",
+      "url": "https://www.huatu.com",
+      "score": 36.63,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-ee365c798f88",
+      "url": "https://element-plus.org",
+      "score": 29.66,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-ee398c68f878",
+      "url": "https://devin.ai/desktop",
+      "score": 30.99,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-ee52036a9e8f",
+      "url": "https://mobbin.com",
+      "score": 34.43,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-ee616ea65ac4",
+      "url": "https://dev.meta.ai/",
+      "score": 26.95,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-ef7766bee06d",
+      "url": "https://atcoder.jp",
+      "score": 40.83,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-f0098dd6ea2f",
+      "url": "https://www.paddlepaddle.org.cn/",
+      "score": 28.81,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-f2314bb899c1",
+      "url": "https://www.mee.gov.cn",
+      "score": 39.1,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-f2524c211cef",
+      "url": "https://www.freecodecamp.org",
+      "score": 43.19,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-f31870fed982",
+      "url": "https://www.ifanr.com",
+      "score": 33.83,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-f3af8752e1cb",
+      "url": "https://mistral.ai/",
+      "score": 43.85,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-f46ea0410157",
+      "url": "https://github.com/langchain-ai/langgraph",
+      "score": 68.26,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-f52f8ac5f6ef",
+      "url": "https://www.pexels.com",
+      "score": 56.3,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-f653aea738ca",
+      "url": "https://map.baidu.com",
+      "score": 53.91,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-f76396799087",
+      "url": "https://www.theodinproject.com",
+      "score": 26.87,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-f8381fa7fe59",
+      "url": "https://lucide.dev",
+      "score": 33.56,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-f8c966c919a4",
+      "url": "https://zh.wikipedia.org",
+      "score": 60.1,
+      "tier": "T2_top1k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-f969b96580c7",
+      "url": "https://www.copy.ai",
+      "score": 38.9,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-f98a0120c1d4",
+      "url": "https://www.fanqienovel.com",
+      "score": 47.8,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-fa7d39d1fec0",
+      "url": "https://www.xuexi.cn/",
+      "score": 41.94,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-fb872ac80733",
+      "url": "https://om.youku.com/",
+      "score": 41.58,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-fc4808a9bd0d",
+      "url": "https://excalidraw.com",
+      "score": 39.24,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-fcb48253fc41",
+      "url": "https://www.nmc.cn",
+      "score": 34.49,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-fd12551ae243",
+      "url": "https://turborepo.dev",
+      "score": 24.4,
+      "tier": "T5_top1m",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-fd71b93480c0",
+      "url": "https://www.sf-express.com",
+      "score": 42.99,
+      "tier": "T3_top10k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-ff38a522ca4c",
+      "url": "https://murf.ai",
+      "score": 34.03,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    },
+    {
+      "id": "nav-ffc4fffbcce5",
+      "url": "https://www.imperva.com/",
+      "score": 38.07,
+      "tier": "T4_top100k",
+      "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+    }
+  ]
+}

@@ -1,0 +1,180 @@
+#!/usr/bin/env node
+/**
+ * 知名度数据文件生成器（方案 A，2026-12-01）。
+ *
+ * 把分数 CSV（Tranco/Majestic/Umbrella/CrUX/CommonCrawl 合成 composite_score，
+ * 口径见证据目录 02-popularity-methodology.md）编译为入仓的版本化数据文件
+ * apps/api/src/popularity-data.json，供 seed 回填写入 sites.popularity_* 列。
+ *
+ * 校验（任一失败即非零退出，不写文件）：
+ *   - site_id 唯一、非空；
+ *   - composite_score 为空 = 无公开证据 → score 0、source 空串（与「未评估」同态）；
+ *     非空必须是 0–100 的有限数；
+ *   - 与 navigation.json 站集对齐：CSV 多出的 id、navigation.json 缺失的 id 逐项报错。
+ *
+ * editorial pin：官方入口叶（如考试备考的官方报名站）须排在培训机构之前，
+ * 这是编辑意图而非知名度结果。pin 清单在下方 EDITORIAL_PINS 显式维护，
+ * 生成时校验 pin 的 id 必须存在于站集；pin 站在叶内排 popularity 之前
+ * （排序键见 packages/core/src/ranking.ts compareSitesByPopularityRank）。
+ *
+ * 用法：
+ *   node scripts/build-popularity-data.mjs --csv <popularity-scores.csv> [--version 2026-12-01.1] [--date 2026-12-01] [--check]
+ *   --check 只校验并与现文件比对（不一致退出 1），不写盘。
+ */
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+export const NAV_PATH = join(ROOT, "apps", "web-overlay", "src", "navsphere", "content", "navigation.json");
+export const OUT_PATH = join(ROOT, "apps", "api", "src", "popularity-data.json");
+
+/**
+ * editorial pin 样例（考试备考官方站，taxonomy 审计 C-31/C-32：官方报名与查询 8 站）。
+ * 理由：官方报名入口须保持权威感、不与培训广告混排（01 机制报告 §4.2）。
+ * 培训机构（华图/中公/粉笔/新东方在线）不 pin，按知名度排。
+ */
+export const EDITORIAL_PINS = {
+  "nav-9e4479deb10f": "研招网（官方报名入口）",
+  "nav-310cb47c7ebb": "考研网上报名（官方报名入口）",
+  "nav-7465492db41a": "2027年国家公务员考试专题（国家公务员局官方专题）",
+  "nav-e0fd05b63d6d": "中国教育考试网（教育部教育考试院）",
+  "nav-c6c24bd6dc9e": "国家公务员局（官方招考发布主体）",
+  "nav-aa744c865a4c": "全国大学英语四、六级考试官网（官方）",
+  "nav-1675e073090f": "四六级成绩查询（官方查询入口）",
+  "nav-0e97e3d46aa7": "中央机关公开遴选和公开选调专题（官方专题）",
+};
+
+/** 极简 CSV 解析：支持双引号包裹与 "" 转义（分数 CSV 的 evidence_refs 含分号，标题可能含逗号）。 */
+export function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; } else inQuotes = false;
+      } else field += ch;
+    } else if (ch === '"') inQuotes = true;
+    else if (ch === ",") { row.push(field); field = ""; }
+    else if (ch === "\n") { row.push(field); field = ""; rows.push(row); row = []; }
+    else if (ch !== "\r") field += ch;
+  }
+  if (field !== "" || row.length > 0) { row.push(field); rows.push(row); }
+  return rows.filter((r) => r.length > 1 || (r[0] ?? "") !== "");
+}
+
+export function collectNavSiteIds(doc) {
+  const ids = [];
+  for (const cat of doc?.navigationItems ?? []) {
+    for (const it of cat?.items ?? []) ids.push(it?.id);
+    for (const sc of cat?.subCategories ?? []) {
+      for (const it of sc?.items ?? []) ids.push(it?.id);
+    }
+  }
+  return ids;
+}
+
+/**
+ * 纯校验+编译（不写盘）。返回 { errors: string[], data }；errors 非空时 data 为 null。
+ */
+export function buildPopularityData(csvText, navDoc, { version, generatedAt, pins = EDITORIAL_PINS }) {
+  const errors = [];
+  const rows = parseCsv(csvText);
+  if (rows.length < 2) return { errors: ["CSV 无数据行"], data: null };
+  const header = rows[0].map((h) => h.trim());
+  const col = (name) => header.indexOf(name);
+  for (const required of ["site_id", "href", "composite_score", "score_tier", "evidence_refs"]) {
+    if (col(required) === -1) errors.push(`CSV 缺列: ${required}`);
+  }
+  if (errors.length > 0) return { errors, data: null };
+
+  const entries = [];
+  const seen = new Set();
+  for (const r of rows.slice(1)) {
+    const id = (r[col("site_id")] ?? "").trim();
+    const url = (r[col("href")] ?? "").trim();
+    const rawScore = (r[col("composite_score")] ?? "").trim();
+    const tier = (r[col("score_tier")] ?? "").trim();
+    const evidence = (r[col("evidence_refs")] ?? "").trim();
+    if (!id) { errors.push("存在空 site_id 行"); continue; }
+    if (seen.has(id)) { errors.push(`site_id 重复: ${id}`); continue; }
+    seen.add(id);
+    if (!url) errors.push(`${id}: href 为空`);
+    let score = 0;
+    let source = "";
+    if (rawScore !== "") {
+      score = Number(rawScore);
+      if (!Number.isFinite(score) || score < 0 || score > 100) {
+        errors.push(`${id}: composite_score 非法（须 0–100）: ${rawScore}`);
+        continue;
+      }
+      source = evidence;
+    }
+    // 无证据站：score=0 且 source 为空，与「未评估」同态（区别于「评估过但分低」靠 tier 保留）
+    const entry = { id, url, score, tier, source };
+    if (pins[id]) entry.pin = true;
+    entries.push(entry);
+  }
+
+  const navIds = new Set(collectNavSiteIds(navDoc));
+  for (const id of seen) if (!navIds.has(id)) errors.push(`CSV 有、navigation.json 无: ${id}`);
+  for (const id of navIds) if (!seen.has(id)) errors.push(`navigation.json 有、CSV 无: ${id}`);
+  for (const pinId of Object.keys(pins)) {
+    if (!seen.has(pinId)) errors.push(`EDITORIAL_PINS 指向不存在的站: ${pinId}`);
+  }
+  if (errors.length > 0) return { errors, data: null };
+
+  entries.sort((a, b) => (a.id < b.id ? -1 : 1));
+  return {
+    errors,
+    data: {
+      version,
+      generatedAt,
+      source: "popularity-scores.csv（Tranco/Majestic/Umbrella/CrUX/CommonCrawl 合成 composite_score，口径见 02-popularity-methodology.md）",
+      scoreScale: "0-100；score=0 且 source 为空 = 无公开证据/未评估",
+      pins,
+      entries,
+    },
+  };
+}
+
+function main(argv) {
+  const args = { version: "2026-12-01.1", date: "2026-12-01", check: false, csv: null };
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--csv") args.csv = argv[++i];
+    else if (argv[i] === "--version") args.version = argv[++i];
+    else if (argv[i] === "--date") args.date = argv[++i];
+    else if (argv[i] === "--check") args.check = true;
+  }
+  if (!args.csv) {
+    console.error("用法: node scripts/build-popularity-data.mjs --csv <popularity-scores.csv> [--version X] [--date YYYY-MM-DD] [--check]");
+    process.exit(2);
+  }
+  const csvText = readFileSync(args.csv, "utf8");
+  const navDoc = JSON.parse(readFileSync(NAV_PATH, "utf8"));
+  const { errors, data } = buildPopularityData(csvText, navDoc, { version: args.version, generatedAt: args.date });
+  if (errors.length > 0) {
+    console.error(`校验失败（${errors.length} 项）：`);
+    for (const e of errors) console.error("  - " + e);
+    process.exit(1);
+  }
+  const rendered = JSON.stringify(data, null, 2) + "\n";
+  const pinned = data.entries.filter((e) => e.pin).length;
+  const noEvidence = data.entries.filter((e) => e.source === "").length;
+  if (args.check) {
+    const current = existsSync(OUT_PATH) ? readFileSync(OUT_PATH, "utf8") : "";
+    if (current !== rendered) {
+      console.error("popularity-data.json 与 CSV 生成结果不一致，请重跑生成器");
+      process.exit(1);
+    }
+    console.log(`check 通过：${data.entries.length} 站（pin ${pinned}，无证据 ${noEvidence}），与现文件一致`);
+    return;
+  }
+  writeFileSync(OUT_PATH, rendered);
+  console.log(`已写 ${OUT_PATH}：${data.entries.length} 站（pin ${pinned}，无证据 ${noEvidence}），version=${data.version}`);
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main(process.argv.slice(2));

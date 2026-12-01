@@ -47,6 +47,23 @@ const apiEnv = [
 ];
 const asEnvArgs = (pairs) => pairs.flatMap((pair) => ["-e", pair]);
 
+// --- 分阶段自描述（只加可观察性，不改任何判据/阈值/步骤语义）---
+// GitHub Actions 工作流注解：::error title=TITLE::MESSAGE —— 进 check-runs
+// annotations，无 token 时匿名可读，是 CI 失败定因的唯一跨机通道。
+let currentStage = "setup";
+let stageStartedAt = Date.now();
+function markStage(name) {
+  const now = Date.now();
+  console.log(`[docker-smoke] stage=${currentStage} elapsed=${now - stageStartedAt}ms`);
+  currentStage = name;
+  stageStartedAt = now;
+}
+function annotateError(stage, message) {
+  // GitHub 注解转义：% → %25、\r → %0D、\n → %0A（否则消息里的换行会截断注解）
+  const escaped = String(message).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+  console.error(`::error title=docker-smoke·${stage}::${escaped}`);
+}
+
 function run(command, commandArgs, { allowFailure = false, input } = {}) {
   const result = spawnSync(command, commandArgs, {
     cwd: process.cwd(),
@@ -111,8 +128,10 @@ function assertHealthPayload(text, label) {
 }
 
 try {
+  markStage("setup");
   docker("network", "create", networkName);
   docker("volume", "create", volumeName);
+  markStage("api-start");
   docker(
     "run", "-d", "--name", apiName,
     "--network", networkName,
@@ -127,6 +146,7 @@ try {
   const ready = docker("exec", apiName, "curl", "-fsS", "http://127.0.0.1:8787/api/ready").text.trim();
   assertHealthPayload(ready, "API /api/ready");
 
+  markStage("web-start");
   docker(
     "run", "-d", "--name", webName,
     "--network", networkName,
@@ -139,11 +159,13 @@ try {
     webImage,
   );
   waitForHealth(webName, "http://127.0.0.1:3000/");
+  markStage("homepage");
   const home = docker("exec", webName, "curl", "-fsS", "--max-time", "10", "http://127.0.0.1:3000/").text;
   if (!home.includes("<html")) throw new Error("Web homepage did not return HTML");
 
   // A second, isolated SQLite database proves the image can apply migrations from an
   // empty file. The entrypoint deliberately skips seeding for an explicit command.
+  markStage("migrate");
   const migrated = docker(
     "run", "--rm",
     "--network", networkName,
@@ -158,6 +180,7 @@ try {
   if (!/migrat|迁移|schema|表/i.test(migrated.text)) {
     console.log("[docker-smoke] migrate command exited 0 without a matching log line; verifying schema next");
   }
+  markStage("schema");
   const schema = docker(
     "run", "--rm",
     "--mount", `source=${volumeName},target=/data`,
@@ -171,9 +194,12 @@ try {
       "if(!n)throw new Error('migration produced no tables');console.log('tables='+n);db.close();",
   );
   if (!/tables=[1-9]\d*/.test(schema.text)) throw new Error("migration schema verification failed");
+  markStage("done");
   console.log("[docker-smoke] API ready + Web home + empty-database migration passed");
 } catch (error) {
-  console.error(`[docker-smoke] ${error instanceof Error ? error.message : String(error)}`);
+  const message = error instanceof Error ? error.message : String(error);
+  annotateError(currentStage, message);
+  console.error(`[docker-smoke] ${message}`);
   for (const name of [apiName, webName]) {
     const logs = run("docker", ["logs", "--tail", "120", name], { allowFailure: true });
     if (logs.text) console.error(`[docker-smoke] logs for ${name}:\n${logs.text}`);

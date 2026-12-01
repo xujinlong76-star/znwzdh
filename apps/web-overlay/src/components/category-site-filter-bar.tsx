@@ -137,7 +137,7 @@ export function CategorySiteFilterBar({
         <span
           className={cn(
             'text-[10px] font-mono',
-            selectedSubcategoryId === null ? 'text-primary-foreground/80' : 'text-muted-foreground',
+            selectedSubcategoryId === null ? 'text-primary-foreground' : 'text-muted-foreground',
           )}
         >
           {totalCount}
@@ -161,7 +161,7 @@ export function CategorySiteFilterBar({
             <span
               className={cn(
                 'text-[10px] font-mono',
-                isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground',
+                isSelected ? 'text-primary-foreground' : 'text-muted-foreground',
               )}
             >
               {sub.count}
@@ -189,7 +189,7 @@ export function CategorySiteFilterBar({
             )}
           >
             <span>#{tag}</span>
-            <span className={cn('text-[10px] font-mono', isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
+            <span className={cn('text-[10px] font-mono', isSelected ? 'text-primary-foreground' : 'text-muted-foreground')}>
               {count}
             </span>
           </button>

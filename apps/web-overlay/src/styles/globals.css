@@ -862,26 +862,30 @@
     --link: 346 84% 42%; /* 与 --primary 同值，浅色已达标（5.97:1） */
   }
 
+  /* F4（2026-12-02）：ocean/sky/latte 的 --primary 明度下调，使激活 pill
+     （primary-foreground 对 primary）≥4.5:1——旧值 3.84/4.28/3.31 均不过 AA，
+     且三皮肤此前不在 a11y 守卫 ACCENTS 内（盲区）。--ring 随 primary 同步
+     （对白 4.9 档、对深底 4.0 档，均 ≥3）。文字色仍走 --link（值不变）。 */
   :root[data-accent="ocean"], [data-accent="ocean"] {
-    --primary: 205 85% 45%;
+    --primary: 205 85% 40%; /* L 45→40：pill 3.84→4.69:1 */
     --primary-foreground: 210 40% 98%;
-    --ring: 205 85% 45%;
-    --link: 205 85% 39%; /* 浅色 --primary 作文字仅 4.02:1，L 45→39 提至 5.12:1 */
+    --ring: 205 85% 40%;
+    --link: 205 85% 39%; /* 链接文字 5.12:1（值不变） */
   }
 
   :root[data-accent="sky"], [data-accent="sky"],
   :root[data-accent="system-blue"], [data-accent="system-blue"] {
-    --primary: 212 95% 48%;
+    --primary: 212 95% 45%; /* L 48→45：pill 4.28→4.80:1 */
     --primary-foreground: 210 40% 98%;
-    --ring: 212 95% 48%;
-    --link: 212 95% 44%; /* 浅色 --primary 作文字仅 4.48:1，L 48→44 提至 5.18:1 */
+    --ring: 212 95% 45%;
+    --link: 212 95% 44%; /* 链接文字 5.18:1（值不变） */
   }
 
   :root[data-accent="latte"], [data-accent="latte"] {
-    --primary: 28 80% 46%;
+    --primary: 28 80% 37%; /* L 46→37：pill 3.31→4.85:1 */
     --primary-foreground: 210 40% 98%;
-    --ring: 28 80% 46%;
-    --link: 28 80% 37%; /* 浅色 --primary 作文字仅 3.46:1，L 46→37 提至 5.06:1 */
+    --ring: 28 80% 37%;
+    --link: 28 80% 37%; /* 链接文字 5.06:1（值不变，与 primary 同 L） */
   }
 
   /* 链接文字深色档：上方 [data-accent] 块不分浅深，--link 的深色值须另起
@@ -905,15 +909,15 @@
   }
 
   .dark[data-accent="ocean"] {
-    --link: 205 85% 46%; /* 深色 --primary 4.95:1 虽过线但余量薄，L 45→46 提至 5.15:1 */
+    --link: 205 85% 46%; /* 深色链接文字 5.15:1（值不变；--primary 作底色已下调至 40%，文字不走 primary） */
   }
 
   .dark[data-accent="sky"], .dark[data-accent="system-blue"] {
-    --link: 212 95% 52%; /* 深色 --primary 作文字仅 4.44:1，L 48→52 提至 5.04:1 */
+    --link: 212 95% 52%; /* 深色链接文字 5.04:1（值不变） */
   }
 
   .dark[data-accent="latte"] {
-    --link: 28 80% 46%; /* 与 --primary 同值，深色已达标（5.75:1） */
+    --link: 28 80% 46%; /* 深色链接文字 5.75:1（值不变；--primary 作底色已下调至 37%） */
   }
 }
 @layer utilities {

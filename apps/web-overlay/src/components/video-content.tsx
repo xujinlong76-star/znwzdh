@@ -881,7 +881,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                 <span className={cn(
                                     "font-mono text-[11px] px-1.5 py-0.2 rounded-full",
                                     activeCategoryId === null
-                                        ? "bg-primary-foreground/20 text-primary-foreground font-bold"
+                                        ? "bg-black/15 text-primary-foreground font-bold"
                                         : "opacity-75"
                                 )}>
                                     {videoStats.videos}
@@ -906,7 +906,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                         <span className={cn(
                                             "font-mono text-[11px] px-1.5 py-0.2 rounded-full",
                                             isCurrentActive
-                                                ? "bg-primary-foreground/20 text-primary-foreground font-bold"
+                                                ? "bg-black/15 text-primary-foreground font-bold"
                                                 : "opacity-75"
                                         )}>
                                             {chip.count}

@@ -54,6 +54,7 @@ import {
   removeManualHibernated,
   writeManualHibernated,
 } from '@/lib/favorites-hibernation'
+import { resolveMovedSiteIdById } from '@/lib/favorites-live-resolve'
 /**
  * 全局撤销（第 1 层：8 秒内存撤销）+ 回收站（第 2 层：30 天持久快照）。
  * 删除与写回收站同一次 persist 语义内完成：先改 navhub.favorites.v1，
@@ -295,14 +296,16 @@ export interface FavoritesApi {
    * （配额满时原数据其实没留住，那句承诺会让用户以为还能找回）。
    */
   resetLocal: () => { backedUp: boolean }
-  exportJson: () => string
+  exportJson: (resolvedItems?: readonly LocalFavorite[]) => string
   /**
    * `imported` 是本次实际新增数（第 2 批第 11 项诚实性修复：旧语义把
    * “通过校验的条数”都算成新增，已存在 100 条再导同一文件也会报
-   * “已导入 100 条”）；`updated` 是指纹已存在、字段不同而被更新的
-   * 已存条目数；`alreadyExisted` 是已存在且内容一致被跳过的条数；
+   * “已导入 100 条”）；`updated` 是已存在、字段不同而被更新的
+   * 已存条目数（指纹命中整对象更新；仅 siteId 命中时只合并用户字段，
+   * 展示字段不动）；`alreadyExisted` 是已存在且内容一致被跳过的条数；
    * `addedSiteIds` 是本次新增的 siteId，供导入撤销（favorite.import-batch）用。
-   * 合并键是指纹（fingerprintUrl，SSOT），siteId 生成本身不动。
+   * 合并键是指纹优先、siteId 兜底（fingerprintUrl，SSOT）；仅 siteId 命中时
+   * 不碰展示字段，见下方合并分支。siteId 生成本身不动。
    */
   importJson: (json: string) => {
     ok: boolean
@@ -376,7 +379,10 @@ function applyLocalFavorites(next: {
 }) {
   sharedFavorites = next.items
   sharedBlocked = next.blocked
-  sharedFavoriteIdSet = new Set(next.items.map((i) => i.siteId))
+  // 去重/心形态用的 id 集合存归一后 id：已下线站点的旧 id（如 remove.bg 的
+  // nav-03b44480b539）与新 id（Pixlr 的 nav-6f5f8bed5bfb）算同一站，
+  // 否则旧收藏用户再 pin 新站会收出两行完全相同的卡片。
+  sharedFavoriteIdSet = new Set(next.items.map((i) => resolveMovedSiteIdById(i.siteId)))
   favoritesSnapshot = {
     items: next.items,
     blocked: next.blocked,
@@ -394,7 +400,7 @@ export function useIsFavorite(siteId: string): boolean {
   }, [])
   return useSyncExternalStore(
     subscribeFavorites,
-    () => sharedFavoriteIdSet.has(siteId),
+    () => sharedFavoriteIdSet.has(resolveMovedSiteIdById(siteId)),
     () => false,
   )
 }
@@ -410,21 +416,26 @@ export async function toggleFavoriteSite(
   site: Omit<LocalFavorite, 'createdAt'>,
 ): Promise<boolean> {
   ensureFavoritesInitialized()
-  if (sharedBlocked) return sharedFavoriteIdSet.has(site.siteId)
+  if (sharedBlocked) return sharedFavoriteIdSet.has(resolveMovedSiteIdById(site.siteId))
   const current = sharedFavorites
-  const existed = sharedFavoriteIdSet.has(site.siteId)
+  const canonicalId = resolveMovedSiteIdById(site.siteId)
+  const existed = sharedFavoriteIdSet.has(canonicalId)
   const now = Date.now()
   const fresh: LocalFavorite = readTriageSettings().enabled
     ? enterInbox({ ...site, createdAt: now, updatedAt: now }, now)
     : { ...site, createdAt: now, updatedAt: now }
   if (existed) {
-    const removed = snapshotAndRemoveLocal([site.siteId], 'single')
+    // 下线迁移：已存的可能是旧 id（如 remove.bg 的 nav-03b44480b539），
+    // 删除必须按已存行的真实 siteId，否则删不到行、界面留下一行重复 Pixlr。
+    const stored = current.find((i) => resolveMovedSiteIdById(i.siteId) === canonicalId)
+    const storedId = stored?.siteId ?? site.siteId
+    const removed = snapshotAndRemoveLocal([storedId], 'single')
     if (!removed) return existed
     const entry = buildRemoveUndoEntry(removed.removed, removed.batchId)
     if (entry) pushGlobalUndo(entry)
-    markDirty([site.siteId])
+    markDirty([storedId])
     const identity = getIdentity()
-    if (identity) await removeFavorite(identity, site.siteId)
+    if (identity) await removeFavorite(identity, storedId)
     return !existed
   }
   const next = [fresh, ...current]
@@ -660,14 +671,16 @@ export function snapshotAndRemoveLocal(
 export function addFavoritesLocal(
   items: LocalFavorite[],
 ): { added: LocalFavorite[]; skippedSiteIds: string[] } | null {
-  const existing = new Set(sharedFavorites.map((i) => i.siteId))
+  // 下线迁移：已存旧 id（如 remove.bg）与新 id（Pixlr）按归一后 id 去重，
+  // 否则批量 pin 会把同一站收两次（两站 href 指纹不同，指纹层拦不住）。
+  const existing = new Set(sharedFavorites.map((i) => resolveMovedSiteIdById(i.siteId)))
   const existingFingerprints = new Set(
     sharedFavorites.map((i) => fingerprintUrl(i.href)).filter((fp) => fp !== ''),
   )
   const added: LocalFavorite[] = []
   const skippedSiteIds: string[] = []
   for (const item of items) {
-    if (existing.has(item.siteId)) {
+    if (existing.has(resolveMovedSiteIdById(item.siteId))) {
       skippedSiteIds.push(item.siteId)
       continue
     }
@@ -676,7 +689,7 @@ export function addFavoritesLocal(
       skippedSiteIds.push(item.siteId)
       continue
     }
-    existing.add(item.siteId)
+    existing.add(resolveMovedSiteIdById(item.siteId))
     if (fp !== '') existingFingerprints.add(fp)
     // U-371：新 pin 的条目带上更新时刻（没有就回退 createdAt），
     // 否则同步 op.at 回退到 createdAt——对新条目两者本就同一时刻。
@@ -1020,13 +1033,18 @@ export function useFavorites(): FavoritesApi {
     return { backedUp }
   }, [])
 
-  const isFavorite = useCallback((siteId: string) => items.some((i) => i.siteId === siteId), [items])
+  const isFavorite = useCallback(
+    (siteId: string) =>
+      items.some((i) => resolveMovedSiteIdById(i.siteId) === resolveMovedSiteIdById(siteId)),
+    [items],
+  )
 
   /** 切换收藏状态，返回切换后是否已收藏 */
   const toggle = useCallback(async (site: Omit<LocalFavorite, 'createdAt'>): Promise<boolean> => {
     // 读共享状态（同步更新，包含本帧内已发生的写入），避免快速双击时两次都读到旧状态
     const current = sharedFavorites
-    const existed = current.some((i) => i.siteId === site.siteId)
+    const canonicalId = resolveMovedSiteIdById(site.siteId)
+    const existed = current.some((i) => resolveMovedSiteIdById(i.siteId) === canonicalId)
     const now = Date.now()
     // 待读分流：分流开关开着时新收进待读箱（inbox 戳 + triageAt = now）；
     // 关掉时新收藏直接进 permanent；老收藏不受影响（祖父规则）。
@@ -1035,14 +1053,17 @@ export function useFavorites(): FavoritesApi {
       : { ...site, createdAt: now, updatedAt: now }
     if (existed) {
       // 取消收藏 = 删除：先快照进回收站、再改本地、再推撤销条（与 remove 同路）
-      const removed = snapshotAndRemoveLocal([site.siteId], 'single')
+      // 下线迁移：已存的可能是旧 id，删除按已存行的真实 siteId，否则删不到行。
+      const stored = current.find((i) => resolveMovedSiteIdById(i.siteId) === canonicalId)
+      const storedId = stored?.siteId ?? site.siteId
+      const removed = snapshotAndRemoveLocal([storedId], 'single')
       // 写不进去就返回未改变的状态：调用方据此提示，界面不会出现「点了但没变化」
       if (!removed) return existed
       const entry = buildRemoveUndoEntry(removed.removed, removed.batchId)
       if (entry) pushGlobalUndo(entry)
-      markDirty([site.siteId])
+      markDirty([storedId])
       const identity = getIdentity()
-      if (identity) await removeFavorite(identity, site.siteId)
+      if (identity) await removeFavorite(identity, storedId)
       return !existed
     }
     const next = [fresh, ...current]
@@ -1347,8 +1368,10 @@ export function useFavorites(): FavoritesApi {
    * 导出 v1 不带分流字段（已定）：triageStatus / triageAt 是本机流转状态，
    * 导出文件是旧存量——导入时一律进 permanent，带出去没有意义。
    */
-  const exportJson = useCallback(() => {
-    const items = sharedFavorites.map((f) => {
+  const exportJson = useCallback((resolvedItems?: readonly LocalFavorite[]) => {
+    // 调用方可传回填后的副本（如导出前 resolveFavorites 的结果）；缺省仍用内存快照。
+    // 只读不写盘：回填副本只进序列化，不回写 sharedFavorites。
+    const items = (resolvedItems ?? sharedFavorites).map((f) => {
       const copy = { ...f }
       delete copy.triageStatus
       delete copy.triageAt
@@ -1406,10 +1429,14 @@ export function useFavorites(): FavoritesApi {
           // （哪怕是别的设备导出的）也不能把一条旧收藏塞进 24 小时箱。
           return { ...i, note, tags: seen.size > 0 ? [...seen] : undefined, ...quicklinkFields, triageStatus: undefined, triageAt: undefined, updatedAt: updatedAtOf(i) }
         })
-      // 合并键是指纹（SSOT）：同一站带 utm / www / http 与不带判同一条，
-      // 绝不按 siteId（原始 href 的 djb2）重复入库。siteId 生成本身不动。
-      // 同指纹已存在时：字段一致算 alreadyExisted；标题/标签/文件夹等
-      // 不同算 updated（原地更新已存条目，保留其 siteId/createdAt）。
+      // 合并键是指纹优先、siteId 兜底（SSOT 是指纹）：同一站带 utm / www /
+      // http 与不带判同一条，绝不按 siteId（原始 href 的 djb2）重复入库。
+      // siteId 生成本身不动。两档合并：
+      // - 指纹命中：同一条 URL，字段一致算 alreadyExisted；标题/标签/
+      //   文件夹等不同算 updated（原地更新已存条目，保留其 siteId/createdAt）。
+      // - 仅 siteId 命中：href 已不同（站点改链 / 旧备份里的旧链），文件里
+      //   的展示字段不可信，不接受旧值覆盖已存好链；只做用户字段的非破坏
+      //   合并，缺失值不清已存值；无用户字段变化时算 alreadyExisted。
       const merged: LocalFavorite[] = [...sharedFavorites]
       const byFingerprint = new Map<string, number>()
       const bySiteId = new Map<string, number>()
@@ -1433,21 +1460,55 @@ export function useFavorites(): FavoritesApi {
         (a.tags ?? []).join('\u0001') === (b.tags ?? []).join('\u0001') &&
         (a.quickPrefix ?? '') === (b.quickPrefix ?? '') &&
         (a.templateUrl ?? '') === (b.templateUrl ?? '')
+      // 仅 siteId 命中时的用户字段非破坏合并：只取导入条目里「有值」的用户字段，
+      // 缺失值（undefined / 空串 / null folderId）不清已存值；展示字段
+      // （title/href/icon/description）一律不动，triage 分流状态也不动。
+      // 无用户字段变化时返回 null，调用方按 alreadyExisted 计（不刷 updatedAt）。
+      const mergeSiteIdOnlyUserFields = (existing: LocalFavorite, item: LocalFavorite): Partial<LocalFavorite> | null => {
+        const patch: Partial<LocalFavorite> = {}
+        const note = typeof item.note === 'string' ? item.note : ''
+        if (note.length > 0 && note !== (existing.note ?? '')) patch.note = note
+        const incomingTags = Array.isArray(item.tags) && item.tags.length > 0 ? item.tags : null
+        if (incomingTags && incomingTags.join('\u0001') !== (existing.tags ?? []).join('\u0001')) patch.tags = incomingTags
+        if (typeof item.folderId === 'string' && item.folderId.length > 0 && item.folderId !== (existing.folderId ?? null)) patch.folderId = item.folderId
+        // 快捷链接是成对字段：只有导入带模板时才整体接管（前缀随模板走），
+        // 否则保留已存一对；模板相同且前缀相同则不动。
+        if (typeof item.templateUrl === 'string' && item.templateUrl.length > 0) {
+          if (item.templateUrl !== (existing.templateUrl ?? '') || (item.quickPrefix ?? '') !== (existing.quickPrefix ?? '')) {
+            patch.templateUrl = item.templateUrl
+            patch.quickPrefix = item.quickPrefix
+          }
+        }
+        return Object.keys(patch).length > 0 ? patch : null
+      }
       for (const item of valid) {
         const fp = fingerprintUrl(item.href)
         if (!fp) {
           extraSkippedInvalid++
           continue
         }
-        const at = byFingerprint.get(fp) ?? bySiteId.get(item.siteId)
+        const fingerprintAt = byFingerprint.get(fp)
+        const at = fingerprintAt ?? bySiteId.get(item.siteId)
         if (at !== undefined) {
           const existing = merged[at]!
           if (sameFields(existing, item)) {
             alreadyExisted++
-          } else {
+          } else if (fingerprintAt !== undefined) {
+            // 指纹命中：同一条 URL，按既有语义整对象覆盖（仅保留 siteId/createdAt）。
             // U-371：导入覆盖了已存条目 = 此刻的一次内容改动，记更新时刻
             merged[at] = { ...existing, ...item, siteId: existing.siteId, createdAt: existing.createdAt, updatedAt: Date.now() }
             updated++
+          } else {
+            // 仅 siteId 命中：href 已不同，文件里的展示字段不可信，不覆盖已存好链。
+            // （remove.bg 2026-12-01 下线是首例：旧备份 href 仍是 remove.bg，
+            //  本分支不改 href；显示层靠 favorites-live-resolve 回填。）
+            const userPatch = mergeSiteIdOnlyUserFields(existing, item)
+            if (userPatch === null) {
+              alreadyExisted++
+            } else {
+              merged[at] = { ...existing, ...userPatch, updatedAt: Date.now() }
+              updated++
+            }
           }
           continue
         }

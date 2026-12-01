@@ -52,6 +52,16 @@ describe("resolveQueryCorrection：别名层（B 表）", () => {
     expect(resolveQueryCorrection("bili", SITES)?.reason).toBe("alias");
   });
 
+  it("remove.bg → Pixlr Remove BG（下线迁移桥接，2026-12-01 停服）", () => {
+    expect(resolveQueryCorrection("remove.bg", SITES)).toEqual({
+      original: "remove.bg",
+      corrected: "Pixlr Remove BG",
+      reason: "alias",
+    });
+    expect(resolveQueryCorrection("REMOVE.BG", SITES)?.corrected).toBe("Pixlr Remove BG");
+    expect(resolveQueryCorrection("removebg", SITES)?.corrected).toBe("Pixlr Remove BG");
+  });
+
   it("多词逐 token 替换：gh copilot → GitHub copilot", () => {
     const res = resolveQueryCorrection("gh copilot", SITES);
     expect(res?.corrected).toBe("GitHub copilot");

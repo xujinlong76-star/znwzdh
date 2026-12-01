@@ -7,7 +7,7 @@ import { resolveSiteIcon } from '../src/components/site-favicon'
  * 图标修复 C 类第 2 批（2026-11-18）。
  *
  * 20 站：G1 元宝搜索 / 秘塔搜索 / 天工AI搜索；G2 Pika / Viggle AI / Genmo；
- * G3 Vidu / Krea / Deep Dream Generator；G4 Remove.bg / 魔搭 ModelScope /
+ * G3 Vidu / Krea / Deep Dream Generator；G4 Pixlr Remove BG / 魔搭 ModelScope /
  * 百度飞桨；G5 Stability AI / Mistral AI / Meta AI Developers；G6 Gitee AI /
  * Flowise / Apify；G7 Devin Desktop / Topview。
  *
@@ -31,7 +31,7 @@ import { resolveSiteIcon } from '../src/components/site-favicon'
  * - Krea：官网 favicon-192.png 浅色版（192×192）缩至 128；ICO 最大帧仅
  *   32×32，未采用；深色版未落盘（单文件机制不支持按主题切换）。
  * - Deep Dream Generator：官网 CDN favicon-144.png（144×144）缩至 128。
- * - Remove.bg：官网 apple-touch-icon.png（180×180）缩至 128；黄底满铺。
+ * - Pixlr Remove BG：官网 apple-touch-icon.png（180×180）缩至 128；深底蓝紫渐变 P 标。
  * - ModelScope：官网 favicon.ico 单帧 128×128 原样提取；紫底满铺。
  * - 飞桨：官网声明的 CDN favicon-128.png 原样落盘；官网 favicon.ico 仅
  *   16×13 单帧，未采用。
@@ -70,7 +70,7 @@ import { resolveSiteIcon } from '../src/components/site-favicon'
  *   透明底亮蓝渐变环，双主题可辨。
  * - 其余站自带底色或亮色标：元宝/秘塔蓝底白标、Pika 深色自变白标、
  *   Viggle 双色标、Genmo 彩色方块、Vidu 深蓝底、Krea 浅灰底黑标、
- *   Deep Dream Generator 透明底橙标、Remove.bg 黄底、ModelScope 紫底、
+ *   Deep Dream Generator 透明底橙标、Pixlr Remove BG 深底蓝紫 P 标、ModelScope 紫底、
  *   飞桨蓝底、Stability 紫渐变圆底黑 S.、Mistral 橙红渐变、Flowise
  *   深蓝紫渐变底、Apify 三色标、Topview 紫底白标，不处理。
  */
@@ -88,8 +88,8 @@ const CASES: Array<{ url: string; title: string; customIcon?: string; expected: 
   { url: 'https://www.vidu.cn', title: 'Vidu', customIcon: 'https://www.vidu.cn/favicon.ico', expected: '/brand-icons/vidu.svg' },
   { url: 'https://krea.ai', title: 'Krea', customIcon: 'https://krea.ai/favicon.ico', expected: '/brand-icons/krea.png' },
   { url: 'https://deepdreamgenerator.com', title: 'Deep Dream Generator', customIcon: 'https://deepdreamgenerator.com/favicon.ico', expected: '/brand-icons/deepdreamgenerator.png' },
-  // G4：域名映射；Remove.bg / 魔搭 ModelScope / 百度飞桨的 customIcon 均为远端 …/favicon.ico
-  { url: 'https://www.remove.bg', title: 'Remove.bg', customIcon: 'https://remove.bg/favicon.ico', expected: '/brand-icons/removebg.png' },
+  // G4：域名映射；Pixlr Remove BG / 魔搭 ModelScope / 百度飞桨的 customIcon 均为远端 …/favicon.ico
+  { url: 'https://pixlr.com/remove-background', title: 'Pixlr Remove BG', customIcon: 'https://pixlr.com/favicon.ico', expected: '/brand-icons/pixlr.png' },
   { url: 'https://modelscope.cn', title: '魔搭 ModelScope', customIcon: 'https://modelscope.cn/favicon.ico', expected: '/brand-icons/modelscope.png' },
   { url: 'https://www.paddlepaddle.org.cn/', title: '百度飞桨', customIcon: 'https://www.paddlepaddle.org.cn/favicon.ico', expected: '/brand-icons/paddlepaddle.png' },
   // G5：域名映射；Stability AI / Mistral AI / Meta AI Developers 的 customIcon 均为远端 …/favicon.ico
@@ -122,7 +122,7 @@ const LOCAL_ASSETS: Array<{ name: string; width: number; height: number }> = [
   { name: 'genmo.png', width: 48, height: 48 },
   { name: 'krea.png', width: 128, height: 128 },
   { name: 'deepdreamgenerator.png', width: 128, height: 128 },
-  { name: 'removebg.png', width: 128, height: 128 },
+  { name: 'pixlr.png', width: 128, height: 128 },
   { name: 'modelscope.png', width: 128, height: 128 },
   { name: 'paddlepaddle.png', width: 128, height: 128 },
   { name: 'stability.png', width: 100, height: 100 },

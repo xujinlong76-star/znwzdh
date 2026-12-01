@@ -9,6 +9,7 @@ import {
   vaultItemsToFavorites,
   type VaultMappableFavorite,
 } from '../src/lib/favorites-vault'
+import { buildLiveIndex, resolveFavorites } from '../src/lib/favorites-live-resolve'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -229,5 +230,73 @@ describe('源码守卫：金库还原与导入不许再报「假完整」', () =
     // 备份导入走后端合并：缺站点的条数必须单独点名，重复数只能由总数减去缺站点得出
     expect(src).toContain('favoritesSkippedMissingSite')
     expect(src).toContain('favoritesSkipped - importResult.favoritesSkippedMissingSite')
+  })
+})
+
+/**
+ * 导出前 live 回填：金库导出序列化前先 resolveFavorites；只把回填副本
+ * 喂给 favoritesToVaultItems，不写盘。旧 Remove.bg 快照（2026-12-01 停服）
+ * 进金库时必须已是 Pixlr 链。
+ */
+describe('导出前 live 回填（resolveFavorites → favoritesToVaultItems）', () => {
+  const PIXLR_ENTRY = {
+    id: 'nav-6f5f8bed5bfb',
+    title: 'Pixlr Remove BG',
+    href: 'https://pixlr.com/remove-background',
+    icon: 'https://pixlr.com/favicon.ico',
+    description: '免费在线 AI 抠图去背景',
+  }
+  const LIVE_INDEX = buildLiveIndex([PIXLR_ENTRY])
+
+  const oldRemoveBg = {
+    siteId: 'nav-03b44480b539',
+    title: 'Remove.bg',
+    href: 'https://www.remove.bg',
+    icon: 'https://remove.bg/favicon.ico',
+    description: 'AI 一键抠图去背景',
+    note: '抠图备用',
+    createdAt: 1700000000000,
+  }
+
+  it('旧 Remove.bg 收藏进金库时已是 Pixlr 链，id 与用户字段不变', () => {
+    const items = favoritesToVaultItems([...resolveFavorites([oldRemoveBg], LIVE_INDEX)])
+    expect(items).toHaveLength(1)
+    expect(items[0]).toMatchObject({
+      id: 'nav-03b44480b539',
+      title: 'Pixlr Remove BG',
+      url: 'https://pixlr.com/remove-background',
+      description: '免费在线 AI 抠图去背景',
+      category: '抠图备用',
+      tags: ['https://pixlr.com/favicon.ico'],
+      createdAt: 1700000000000,
+    })
+  })
+
+  it('索引为 null 时回退快照：金库仍存旧链', () => {
+    const items = favoritesToVaultItems([...resolveFavorites([oldRemoveBg], null)])
+    expect(items).toHaveLength(1)
+    expect(items[0]?.url).toBe('https://www.remove.bg')
+  })
+})
+
+describe('源码守卫：7 处导出都先回填再序列化', () => {
+  it('收藏页导出调用点全部走 resolvedForExport，绝不直接序列化原始快照', () => {
+    const src = overlaySource('src/app/favorites/page.tsx')
+    expect(src).toContain('favorites.exportJson(resolvedForExport(favorites.items))')
+    expect(src).toContain('exportFavoritesToHtml(resolvedForExport(favorites.items), visibleFolders)')
+    expect(src).toContain('exportFavoritesToMarkdown(resolvedForExport(favorites.items), visibleFolders)')
+    expect(src).toContain('exportFavoritesToMarkdown(resolvedForExport(selected), visibleFolders)')
+    expect(src).toContain('exportFavoritesToHtml(resolvedForExport(selected), visibleFolders)')
+    expect(src).toContain('favoritesToVaultItems(resolvedForExport(favorites.items))')
+    expect(src).toContain('resolvedForExport(favorites.items).map((item) => ({')
+    expect(src).not.toContain('exportFavoritesToHtml(favorites.items,')
+    expect(src).not.toContain('exportFavoritesToMarkdown(favorites.items,')
+    expect(src).not.toContain('favoritesToVaultItems(favorites.items)')
+  })
+
+  it('exportJson 接受回填副本入参，缺省仍用内存快照', () => {
+    const hook = overlaySource('src/hooks/useFavorites.ts')
+    expect(hook).toContain('exportJson = useCallback((resolvedItems?: readonly LocalFavorite[])')
+    expect(hook).toContain('(resolvedItems ?? sharedFavorites).map((f) => {')
   })
 })

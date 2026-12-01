@@ -307,7 +307,9 @@ describe('接线守卫：replaceAll 不经过撤销路径；hook 回调推栈', 
   })
 
   it('toggle 的取消分支与 remove 都走 snapshotAndRemoveLocal + 推栈', () => {
-    expect(hookSrc).toContain("snapshotAndRemoveLocal([site.siteId], 'single')")
+    // 下线迁移：取消分支按已存行的真实 siteId 删除（storedId，旧 id 与新 id
+    // 归一后可能不同），仍走 snapshotAndRemoveLocal + 推栈，接线不变。
+    expect(hookSrc).toContain("snapshotAndRemoveLocal([storedId], 'single')")
     expect(hookSrc).toContain("snapshotAndRemoveLocal([siteId], 'single')")
     expect(hookSrc).toContain('buildRemoveUndoEntry')
     expect(hookSrc).toContain('pushGlobalUndo(entry)')

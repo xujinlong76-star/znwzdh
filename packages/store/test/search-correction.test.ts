@@ -215,7 +215,9 @@ describe("纠正词典扫描性能", () => {
       took = Math.min(took, performance.now() - t0);
     }
     expect(res?.corrected).toBe("知乎");
-    expect(took).toBeLessThan(10);
+    // 墙钟断言已移除（W253 §6 + W254 阻断 B）：插桩态代码慢数倍会误杀正确实现；
+    // 主防线是下面的 stats.dpCalls（结构计数、跨机器稳定）。变异证明：去掉长度
+    // 门控后 dpCalls 1551 → 5551，:221 变红（>3000）。took 仍计算用于调试输出。
     // 确定性预算：长度分桶剪枝后只有长度 5–8 的键才进 DP，实测 1551；
     // 剪枝被删时进 DP 的是全量 24,994 键。预算 3000 ≈ 实测 2 倍。
     expect(stats.dpCalls).toBeLessThanOrEqual(3000);

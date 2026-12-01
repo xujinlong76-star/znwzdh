@@ -170,9 +170,14 @@ try {
     "run", "--rm",
     "--network", networkName,
     "--mount", `source=${volumeName},target=/data`,
-    // migrate 只调 loadConfig()，不跑 assertSecurityConstraints；给最小集即可，
-    // 不把开放模式声明与邮件 opt-in 带进这个一次性迁移容器。
+    // 镜像内 NODE_ENV=production；migrate.ts 调 loadConfig()，而 loadConfig 内部
+    // 就会跑 assertSecurityConstraints（config.ts:734）——生产档要求 admin token
+    // （:470）与邮件 opt-in（:583）。本地生产档实测：缺任一即抛错退出 1，
+    // 补全后 EXIT=0。identity secret 不需要（migrate 不调 buildServer，
+    // assertIdentitySecurity 不触发）。
     "-e", `NAVHUB_SESSION_SECRET=${SMOKE_SESSION_SECRET}`,
+    "-e", `NAVHUB_ADMIN_TOKEN=ci-docker-smoke-admin-token-0123456789abcdef`,
+    "-e", "NAVHUB_MAIL_LOG_TRANSPORT_OK=1",
     "-e", `NAVHUB_SQLITE_PATH=${migrationPath}`,
     apiImage,
     "node", "apps/api/src/migrate.ts",

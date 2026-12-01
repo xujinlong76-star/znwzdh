@@ -35,7 +35,11 @@ describe('navigation-toolbar：顶栏 Flex 布局', () => {
   it('搜索容器 flex-1 min-w-[260px] max-w-[880px]（可缩、不顶出）', () => {
     // 2026-11-21：max-w 560 → 880。1440px 下搜索框右侧原约 300px 死区
     //（搜索框到 560 就截断、右侧按钮从 1151 才开始），顶栏像断开的两半。
-    expect(src).toContain('flex flex-1 min-w-[260px] max-w-[880px] items-center gap-1.5')
+    // 2026-12-01 RSC 瘦身：窄屏 200px 起步、sm 起 260px（档位值允许随设计调整）。
+    expect(src).toMatch(/min-w-\[200px\]\s+sm:min-w-\[260px\]/);
+    // 语义断言（承重，不得删）：可缩 + 有上限，这两条才证明「不顶出」。
+    expect(src).toContain('flex-1');
+    expect(src).toContain('max-w-[880px]');
     expect(src).not.toContain('max-w-md sm:max-w-xl')
   })
 
@@ -43,7 +47,9 @@ describe('navigation-toolbar：顶栏 Flex 布局', () => {
     // md:flex-nowrap 在 768px 档会把「搜索 260px + 按钮簇 388px」硬塞进
     // 768-48px 的可用宽里，整行顶出文档（实测 scrollWidth 940 > 768）。
     // 改为 <1024 允许换行：搜索框独占一行、按钮簇折到第二行。
-    expect(src).toContain('gap-x-3 gap-y-1')
+    // gap-y 是换行后的行间距，档位改为窄屏 0.5 / sm 起 1；用正则锚两档。
+    expect(src).toMatch(/gap-y-0\.5\s+py-0\.5\s+sm:gap-y-1/);
+    // 承重断言原样保留：只有 >=1024 才 nowrap，以下允许换行。
     expect(src).toContain('lg:flex-nowrap')
     // 360/390 宽度预算：gap 由 gap-1.5 收紧到 gap-0.5，sm 起恢复
     expect(src).toContain('gap-0.5 sm:gap-1.5')

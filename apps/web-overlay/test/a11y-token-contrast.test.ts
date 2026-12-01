@@ -288,6 +288,10 @@ describe("表单控件边界（border-border-strong，禁 border-input）", () =
       expect(src, rel + " 不得残留 border-input").not.toMatch(/\bborder-input\b/);
     }
   });
+  // 定点 timeout（W253 §7 / W254）：coldViolations 是 O(全树) 扫描，覆盖面的价值
+  // 正是「新增任何冷区文件用了 border-input 都会被拦」——缩面等于实质放宽，故不缩。
+  // 全量并行多 worker 抢 CPU 会让这条偶发撞 30s（隔离跑仅 8.57s）；只给这一个 it
+  // 提高时间预算到 120s，判据仍是 toEqual([]) 零容忍，扫描面一字未动。
   it("冷区源码不再用 border-input（含内联控件）", () => {
     const bad = coldViolations((src) => countMatches(src, /\bborder-input\b/g));
     expect(
@@ -296,7 +300,7 @@ describe("表单控件边界（border-border-strong，禁 border-input）", () =
         bad.map((f) => "  - " + f).join("\n") +
         `\n改为 border-border-strong。豁免只认 WIP_HOT_EXEMPT 显式清单。`,
     ).toEqual([]);
-  });
+  }, 120_000);
   it("搜索面板输入框（原 border-border/70 盲区，实测 ≈1.2:1）必须用 border-border-strong", () => {
     const src = readFileSync(overlayPath("src/components/search-palette.tsx"), "utf8");
     // header-scroll-refactor-1222：输入框改 Flex 内布局后，边框从 Input 本体移到

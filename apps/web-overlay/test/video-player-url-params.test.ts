@@ -261,8 +261,24 @@ describe("F-09：非管理员隐藏采集按钮（第 84 轮 D 线）", () => {
   it("探针走服务端唯一口径：GET /api/videos/harvest，失败按非管理员处理", () => {
     const src = overlaySource(CLIENT_AUTO_AUTH);
     expect(src).toContain("export async function hasAdminAccess()");
-    expect(src).toContain("fetch('/api/videos/harvest'");
-    expect(src).toContain("return res.ok");
+    // 2026-12-01 probe=1 修复：消除访客打开 /videos 时的红色 401；鉴权口径未放宽。
+    expect(src).toContain("fetch('/api/videos/harvest?probe=1'");
+    // 语义加强：新实现「body.admin === true 才算管理员」比旧「HTTP 200 即管理员」更严。
+    expect(src).toContain("body?.admin === true");
+    // 防回退：不得退回「200 即管理员」的弱判据。
+    expect(src).not.toContain("return res.ok");
+  });
+
+  it("probe 分支早返回且 body 只有 admin 布尔（不泄运营数据）", () => {
+    // 源码级辅助断言：同一个函数体内 probe 早返回在 overview 读取之前；
+    // 运行时「真不返回数据」应由 handler 级单测/e2e 证明，这里只钉源码顺序。
+    const route = overlaySource("src/app/api/videos/harvest/route.ts");
+    const probeIdx = route.indexOf('if (probe)');
+    const overviewIdx = route.indexOf('await getFileContentWithStatus<');
+    expect(probeIdx, 'route.ts 找不到 probe 分支').toBeGreaterThan(-1);
+    expect(overviewIdx, 'route.ts 找不到 overview 读取').toBeGreaterThan(-1);
+    expect(probeIdx).toBeLessThan(overviewIdx); // probe 早返回，走不到运营数据
+    expect(route).toMatch(/admin: authCheck\.ok === true/);
   });
 
   it("采集按钮只在 isAdmin 下渲染，默认隐藏；对话框与服务端兜底仍在", () => {

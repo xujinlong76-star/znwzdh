@@ -37,7 +37,8 @@ describe.skipIf(!ctx)("PG：site_id IS NULL 事件幂等唯一索引", () => {
   beforeAll(async () => {
     if (!ctx) return;
     const pg = (ctx.repo.db as { pg: { query(sql: string, params?: unknown[]): Promise<unknown> } }).pg;
-    await pg.query("DELETE FROM events WHERE event_id = ?", [eventId]);
+    // 直接 pg.query 不走 repo.raw 的 toPgSql 转换，占位符必须是 PG 的 $1
+    await pg.query("DELETE FROM events WHERE event_id = $1", [eventId]);
   });
 
   it("版本迁移在 PG 上建出 events_event_id_null_site_uniq", async () => {

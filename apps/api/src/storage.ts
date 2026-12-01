@@ -14,7 +14,7 @@
  * 本模块实现服务端一侧：以 path 为键，读写等价的 JSON 结构。
  */
 import type { AppContext } from "./context.ts";
-import { getEnhancedSiteData, resolveSiteIcon, type SiteAction, type SiteRelation, type SiteLiveMetrics, type SiteHealth } from "@navhub/core";
+import { compareSitesByPopularityRank, getEnhancedSiteData, resolveSiteIcon, type SiteAction, type SiteRelation, type SiteLiveMetrics, type SiteHealth } from "@navhub/core";
 import { countVideoItems, slugify } from "@navhub/store";
 import { backfillDerivedFacets, formatFacetBackfillReport } from "./facet-backfill.ts";
 import { indexSitesBatch } from "./index-site.ts";
@@ -365,22 +365,10 @@ function projectNavigation(
     };
   };
 
-  const compareSitesByRank = (a: any, b: any): number => {
-    // 优先：显式指定的有效排序序号（正整数）
-    if (a.sort !== b.sort && a.sort > 0 && b.sort > 0) return a.sort - b.sort;
-    // 次级：网站综合权威权重降序（高权重排在前面）
-    const wA = typeof a.weight === "number" ? a.weight : 0;
-    const wB = typeof b.weight === "number" ? b.weight : 0;
-    if (wA !== wB) return wB - wA;
-    // 三级：若权重相同，按 sort 升序兜底
-    if (a.sort !== b.sort) return a.sort - b.sort;
-    // 四级：按热度分 trend_score 降序
-    const tA = typeof a.trendScore === "number" ? a.trendScore : 0;
-    const tB = typeof b.trendScore === "number" ? b.trendScore : 0;
-    if (tA !== tB) return tB - tA;
-    // 末级：按点击量降序
-    return (b.visitCount ?? 0) - (a.visitCount ?? 0);
-  };
+  // 叶内站序（方案 A）：pin → popularity → sort → trend → visit → id。
+  // 旧比较器「双方 sort>0 先比 sort」的分支已移除：它使 sort=0 首站走特殊路径、
+  // 比较器不传递，且 sort 完全压制热度（见 core ranking.ts 的说明与单测）。
+  const compareSitesByRank = compareSitesByPopularityRank;
 
   const tops = visibleCategories.filter((c) => c.parentId === null);
   const navigationItems: NsCategory[] = tops.map((c) => {

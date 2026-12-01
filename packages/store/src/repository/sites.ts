@@ -68,24 +68,28 @@ export function normalizeCreatedAt(value: unknown, fallback: number): number {
 
 /**
  * 列表排序键（M12 keyset）：必须与 listSites 的 ORDER BY 逐项一致
- * （sort ASC, weight DESC, trend_score DESC, id ASC），含 id 决胜键。
- * weight 虽恒为 0（见下文注释）仍列入键表——游标必须复现 ORDER BY 的全序，
- * 否则跨页会丢行；rank 侧的 fallback 排序同样按这四键归并。
+ * （popularity_score DESC, sort ASC, trend_score DESC, id ASC），含 id 决胜键。
+ * 游标必须复现 ORDER BY 的全序，否则跨页会丢行；分片回退路径的 JS 归并
+ * 同样按这四键排序（见下方 ranked.sort 与游标定位）。
+ *
+ * 2026-12-01 方案 A：知名度压过手工序成为第一键（sort 只做决胜/兜底）。
+ * weight 退出键表：它与 trend_score 同源（health.ts setTrendScores 双写），
+ * 两键同排等于热度双计（01 机制报告 §1.3）。
  */
 export const SITE_KEYSET_KEYS: KeysetKey[] = [
+  { column: "s.popularity_score", direction: "DESC" },
   { column: "s.sort", direction: "ASC" },
-  { column: "s.weight", direction: "DESC" },
   { column: "s.trend_score", direction: "DESC" },
   { column: "s.id", direction: "ASC" },
 ];
 
 /** 取一行的 keyset 键值：路由层据此给末行编 nextCursor（见 encodeKeysetCursor）。 */
 export function siteKeysetValues(site: Site): [number, number, number, string] {
-  return [site.sort, site.weight, site.trendScore ?? 0, site.id];
+  return [site.popularityScore ?? 0, site.sort, site.trendScore ?? 0, site.id];
 }
 
 export async function listSites(repo: Repository, filter: { categoryId?: string; status?: SiteStatus; excludeStatuses?: SiteStatus[]; limit?: number; offset?: number; source?: string; facets?: Record<string, string[]>; cursor?: string } = {}): Promise<Site[]> {
-  // Keyset 游标（M12）：传了 cursor 就走 WHERE (sort,weight,trend_score,id) > (?,...)
+  // Keyset 游标（M12）：传了 cursor 就走 WHERE (popularity_score,sort,trend_score,id) 的全序谓词
   // 的谓词，不再用 OFFSET 扫过前面的页；offset 此时被忽略（两者混用语义不清）。
   // 无效游标抛 InvalidKeysetCursorError，由路由层映射成 400。
   const keysetValues = parseKeysetCursor(filter.cursor, SITE_KEYSET_KEYS.length);
@@ -121,19 +125,20 @@ export async function listSites(repo: Repository, filter: { categoryId?: string;
   const baseWhere = where.join(" AND ");
   const baseParams = [...params];
 
-  // 排序键说明：sort（手工序）> trend_score（热度）> id（决胜）。
-  // 这里**不再**排 weight：它在两个 INSERT 站点被硬编码为 0（见本文件 createSite /
-  // createSitesWithIds），全仓没有任何 UPDATE 写它，所以这个键恒等、永远区分不了
-  // 任何两行——实际顺序全靠 sort/id。热度由 recompute_rank 任务写 trend_score
-  // （repository/health.ts 的 setTrendScores），所以用它做次级键。
-  // weight 列本身保留（老库/导出行仍在写），只是退出所有 ORDER BY。
+  // 排序键说明（方案 A）：popularity_score（外部知名度）> sort（手工序决胜/兜底）
+  // > trend_score（站内热度）> id（决胜）。无分站（popularity=0）之间退化为
+  // 旧行为 sort/trend/id，存量无分数据零影响。
+  // weight 不进键：它与 trend_score 同源——setTrendScores 每小时把同一分数
+  // 双写 trend_score 与 weight（repository/health.ts），两键同排等于热度双计；
+  // 旧注释「weight 恒为 0、无 UPDATE 写它」与实现不符，已按实测订正（01 §1.3）。
+  // weight 列保留（老库/导出行仍在写），只是退出所有 ORDER BY。
   //
   // 单语句路径的三个前提：没有分面过滤 / 集合谓词已吸收全部 id / id 少到装得下一片
   if (facetPred !== null || facetIds === null || facetIds.length <= SQL_IN_CHUNK) {
     const keyset = keysetValues ? buildKeysetPredicate(SITE_KEYSET_KEYS, keysetValues) : null;
     const sqlText = SELECT_SITES_BASE_SQL +
       " WHERE " + baseWhere + (keyset ? " AND " + keyset.sql : "") +
-      " ORDER BY s.sort ASC, s.weight DESC, s.trend_score DESC, s.id ASC" +
+      " ORDER BY s.popularity_score DESC, s.sort ASC, s.trend_score DESC, s.id ASC" +
       (keyset ? " LIMIT ?" : " LIMIT ? OFFSET ?");
     const rows = await repo.raw(
       sqlText,
@@ -152,32 +157,44 @@ export async function listSites(repo: Repository, filter: { categoryId?: string;
   // offset+limit 截断——上限放宽到候选总数（本路径只在老 SQLite 无 JSON1 时走，
   // 候选集本身就是分片上限），再在 JS 里按 keyset 三元组定位起始下标切片。
   const window = keysetValues ? facetIds.length : offset + limit;
-  const ranked: Array<{ id: string; sort: number; trendScore: number }> = [];
+  const ranked: Array<{ id: string; popularity: number; sort: number; trendScore: number }> = [];
   for (const part of chunkList(facetIds)) {
     const predicate = inPredicate("s.id", part);
     const rows = (await repo.raw(
-      "SELECT s.id AS id, s.sort AS sort, s.trend_score AS trend_score FROM sites s" +
+      "SELECT s.id AS id, s.popularity_score AS popularity_score, s.sort AS sort, s.trend_score AS trend_score FROM sites s" +
         " WHERE " + predicate.sql + " AND " + baseWhere +
-        " ORDER BY s.sort ASC, s.trend_score DESC LIMIT ?",
+        " ORDER BY s.popularity_score DESC, s.sort ASC, s.trend_score DESC, s.id ASC LIMIT ?",
       [...predicate.params, ...baseParams, window],
-    )) as Array<{ id: unknown; sort: unknown; trend_score: unknown }>;
+    )) as Array<{ id: unknown; popularity_score: unknown; sort: unknown; trend_score: unknown }>;
     for (const r of rows) {
-      ranked.push({ id: String(r.id), sort: Number(r.sort) || 0, trendScore: Number(r.trend_score) || 0 });
+      ranked.push({
+        id: String(r.id),
+        popularity: Number(r.popularity_score) || 0,
+        sort: Number(r.sort) || 0,
+        trendScore: Number(r.trend_score) || 0,
+      });
     }
   }
   // 与单语句路径同一套排序（含 id 决胜）：缺 id 决胜时跨片并列的页边界会抖动，
   // 同一份数据两次查询可能切出不同的页。
-  ranked.sort((a, b) => a.sort - b.sort || b.trendScore - a.trendScore || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  // 游标定位：ranked 已按 (sort ASC, trend_score DESC, id ASC) 排好序（weight
-  // 恒 0，本路径排序本来就不含它），找第一个严格大于游标三元组的下标。
+  ranked.sort(
+    (a, b) =>
+      b.popularity - a.popularity ||
+      a.sort - b.sort ||
+      b.trendScore - a.trendScore ||
+      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
+  // 游标定位：ranked 已按 (popularity DESC, sort ASC, trend DESC, id ASC) 排好序，
+  // 找第一个在该全序下严格位于游标之后的下标。
   let start = offset;
   if (keysetValues) {
-    const [cursorSort, , cursorTrend, cursorId] = keysetValues as [number, number, number, string];
+    const [cursorPopularity, cursorSort, cursorTrend, cursorId] = keysetValues as [number, number, number, string];
     start = ranked.findIndex(
       (r) =>
-        r.sort > cursorSort ||
-        (r.sort === cursorSort && r.trendScore < cursorTrend) ||
-        (r.sort === cursorSort && r.trendScore === cursorTrend && r.id > cursorId),
+        r.popularity < cursorPopularity ||
+        (r.popularity === cursorPopularity && r.sort > cursorSort) ||
+        (r.popularity === cursorPopularity && r.sort === cursorSort && r.trendScore < cursorTrend) ||
+        (r.popularity === cursorPopularity && r.sort === cursorSort && r.trendScore === cursorTrend && r.id > cursorId),
     );
     if (start === -1) return [];
   }
@@ -204,7 +221,7 @@ export async function listSites(repo: Repository, filter: { categoryId?: string;
 export async function listAllSites(repo: Repository, limit?: number, options: { facets?: boolean } = {}): Promise<Site[]> {
   const rows = await repo.raw(
     SELECT_SITES_BASE_SQL +
-      " WHERE s.deleted_at IS NULL ORDER BY s.sort ASC, s.weight DESC, s.trend_score DESC" +
+      " WHERE s.deleted_at IS NULL ORDER BY s.popularity_score DESC, s.sort ASC, s.trend_score DESC, s.id ASC" +
       (limit ? " LIMIT ?" : ""),
     limit ? [limit] : [],
   );

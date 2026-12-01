@@ -218,6 +218,7 @@ export interface SeedResult {
   baseline: BaselineImportResult;
   /** 知名度回填账（方案 A）：changed=0 即与数据文件已一致 */
   popularity: { version: string; matchedById: number; matchedByUrl: number; changed: number; unmatched: number };
+  categorySort: { changed: number; unmatched: number };
 }
 
 /** 种子合集的一条输入（与 SeedShape.collections 的条目同形） */
@@ -632,8 +633,27 @@ export async function runSeed(opts: { withEmbeddings?: boolean } = {}): Promise<
     console.warn("[seed] 知名度回填失败（不影响种子主流程）:", err);
   }
 
+  // 分类排序回填（数据线 2026-12-02）：注册表类目 sort 单量纲重编号
+  // （根 sort×1000 + 叶声明序），消除播种/基线导入/手工调整混用的量纲。
+  // 幂等：值已一致不写；真变化时旧 sort 快照落盘 DB 同目录
+  // （category-sort-rollback.json），restoreCategorySortOrder 可恢复。
+  // 只写 categories.sort 一列且只动注册表类目；失败只警告，不拖垮种子主流程。
+  let categorySort = { changed: 0, unmatched: 0 };
+  try {
+    const applied = await ctx.repo.applyCategorySortOrder();
+    categorySort = { changed: applied.changed, unmatched: applied.unmatchedSlugs.length };
+    if (applied.changed > 0 && config.sqlitePath) {
+      const rollbackPath = join(dirname(config.sqlitePath), "category-sort-rollback.json");
+      writeFileSync(rollbackPath, JSON.stringify({ capturedAt: new Date().toISOString(), rows: applied.rollback }, null, 2) + "\n");
+      console.info(`[seed] 分类排序回填：changed=${applied.changed}，回滚快照已写 ${rollbackPath}`);
+    }
+    console.info(`[seed] 分类排序回填完成：changed=${applied.changed} 未匹配=${applied.unmatchedSlugs.length}`);
+  } catch (err) {
+    console.warn("[seed] 分类排序回填失败（不影响种子主流程）:", err);
+  }
+
   await ctx.close();
-  return { categories, registry, sites, collections, plugins, pluginsUpgraded, skipped, improved, embedded, invalidDomains, siteConfigSeeded, ecosystem, baseline, popularity };
+  return { categories, registry, sites, collections, plugins, pluginsUpgraded, skipped, improved, embedded, invalidDomains, siteConfigSeeded, ecosystem, baseline, popularity, categorySort };
 }
 
 /**

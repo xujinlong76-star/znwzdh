@@ -234,8 +234,8 @@ export function CategorySiteFilterBar({
           )}
         </div>
 
-        {/* 数量指示与清除筛选 */}
-        <div className="flex items-center justify-between sm:justify-end gap-2 text-xs shrink-0 px-1">
+        {/* 数量指示与清除筛选（移动端折叠态并入下方单行条，省一行 ~30px 首屏高度） */}
+        <div className={cn('flex items-center justify-between sm:justify-end gap-2 text-xs shrink-0 px-1', !mobileExpanded && 'max-sm:hidden')}>
           <span className="text-muted-foreground text-xs">
             显示 <span className="font-mono font-semibold text-foreground">{matchedCount}</span> / {totalCount} 个站点
           </span>
@@ -266,11 +266,23 @@ export function CategorySiteFilterBar({
               {topTags.length > 0 ? renderTagButtons() : null}
             </HorizontalScrollFade>
           ) : null}
+          <span className="ml-auto shrink-0 font-mono text-[11px] text-muted-foreground" aria-label={`显示 ${matchedCount} / ${totalCount} 个站点`}>
+            {matchedCount}/{totalCount}
+          </span>
+          {isFiltering && (
+            <button
+              type="button"
+              onClick={handleReset}
+              className="shrink-0 text-[11px] text-primary hover:underline cursor-pointer font-medium"
+            >
+              重置
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setMobileExpanded(true)}
             aria-expanded={false}
-            className="ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-border/60 bg-muted/40 px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-border/60 bg-muted/40 px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted cursor-pointer"
           >
             筛选
             <ChevronDown className="h-3 w-3" aria-hidden />

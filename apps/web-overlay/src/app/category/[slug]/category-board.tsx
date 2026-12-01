@@ -403,11 +403,11 @@ export async function CategoryBoard({
           <section
             data-testid="category-related-plugins"
             aria-label="相关插件"
-            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 sm:gap-3 sm:p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground"
+            className="flex flex-row items-center justify-between gap-2 p-2.5 sm:gap-3 sm:p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground"
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="min-w-0">
-                <span className="font-semibold text-foreground block text-sm">
+                <span className="font-semibold text-foreground block text-sm truncate">
                   「{name}」也可以一键安装
                 </span>
                 <span className="text-muted-foreground text-xs block truncate sm:whitespace-normal">
@@ -415,7 +415,8 @@ export async function CategoryBoard({
                 </span>
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
+            {/* 移动端首屏（P0-2）：动作列竖排贴右，卡高 94→~68；sm 起横排 */}
+            <div className="flex flex-col items-end gap-1 shrink-0 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
               {relatedPlugin && href ? (
                 <Link
                   href={href}

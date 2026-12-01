@@ -64,7 +64,13 @@ describe('navigation-toolbar：顶栏 Flex 布局', () => {
 
   it('右侧工具组 shrink-0 且带 data-testid 供 e2e 稳定测量', () => {
     expect(src).toContain('data-testid="nav-toolbar-actions"')
-    expect(src).toContain('flex shrink-0 flex-wrap items-center justify-end')
+    // P0-6 复测修正（2026-12-02）：实测工具簇 7 钮 ×44 = 320px，与品牌/搜索/展示钮
+    // 同行顶出 390 视口（scrollWidth 504）。移动端改为簇内横滑（flex-1 min-w-0 +
+    // overflow-x-auto）+ 菜单钮 order-first 恒可见；sm 起恢复 shrink-0 右对齐。
+    // 断言意图不变：工具组不被裁剪吃掉按钮（横滑可达 ≠ overflow-hidden 裁剪）。
+    expect(src).toContain('sm:shrink-0 sm:flex-wrap')
+    expect(src).toContain('max-sm:overflow-x-auto')
+    expect(src).toContain('max-sm:order-first')
     // 旧实现曾用 basis-full + overflow-hidden 裁剪，会静默吃掉按钮
     expect(src).not.toContain('basis-full max-w-none md:basis-auto overflow-hidden')
   })

@@ -1142,15 +1142,15 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     isResizingSelf ? "transition-none! select-none!" : "transition-[border-color,box-shadow] duration-200",
     !embeddedInBento && sectionColSpanClass,
     embeddedInBento && bentoBlock?.heightMode === 'fixed-scroll' && "h-full",
-    isModuleCustomSized && !isPinned && !isEditingLayout && !embeddedInBento && "p-3 sm:p-4 rounded-2xl border border-border/70 bg-card/55 shadow-2xs",
-    embeddedInBento && !isEditingLayout && !isPinned && "p-3 sm:p-4 rounded-2xl border border-border/55 bg-card/55",
-    isPinned && "p-3 sm:p-4 rounded-2xl bg-primary/3 border border-primary/20 depth-surface",
+    isModuleCustomSized && !isPinned && !isEditingLayout && !embeddedInBento && "p-2 sm:p-4 rounded-2xl border border-border/70 bg-card/55 shadow-2xs",
+    embeddedInBento && !isEditingLayout && !isPinned && "p-2 sm:p-4 rounded-2xl border border-border/55 bg-card/55",
+    isPinned && "p-2 sm:p-4 rounded-2xl bg-primary/3 border border-primary/20 depth-surface",
     isEditingLayout &&
       !embeddedInBento &&
       (isBlockSelected
-        ? "p-3 sm:p-4 rounded-2xl border-2 border-primary bg-primary/[0.04] ring-2 ring-primary/25 shadow-md"
-        : "p-3 sm:p-4 rounded-2xl border-2 border-dashed border-primary/35 bg-muted/20"),
-    isEditingLayout && embeddedInBento && "p-3 sm:p-4",
+        ? "p-2 sm:p-4 rounded-2xl border-2 border-primary bg-primary/[0.04] ring-2 ring-primary/25 shadow-md"
+        : "p-2 sm:p-4 rounded-2xl border-2 border-dashed border-primary/35 bg-muted/20"),
+    isEditingLayout && embeddedInBento && "p-2 sm:p-4",
     isCategoryDropTarget && "ring-2 ring-emerald-500 bg-emerald-500/10 rounded-2xl border-emerald-500/60"
   )
 
@@ -1222,7 +1222,10 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                             isEditingLayout && embeddedInBento && !bentoBlock?.locked && 'js-block-drag-handle cursor-grab active:cursor-grabbing select-none',
                           )}
                         >
-                          <div className="flex min-w-0 max-w-full items-center gap-2 flex-wrap">
+                          {/* 2026-12-01 移动端首屏：标题簇（标题+排序+复制+图谱+计数+筛选）
+                              在 390px 折成两行多占 ~33px，把首卡顶出首屏。窄屏禁折行、
+                              标题截断让位，≥640 恢复可折行。 */}
+                          <div className="flex min-w-0 max-w-full items-center gap-1.5 sm:gap-2 flex-nowrap sm:flex-wrap">
                             {isEditingLayout && embeddedInBento && (
                               <span
                                 data-testid="block-drag-handle"
@@ -1246,7 +1249,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 type="button"
                                 onClick={() => toggleCollapseCategory(category.id)}
                                 /* 视觉 28px，::before 扩 44px 触摸热区——视觉变小不拿可用性换。 */
-                                className="relative -ml-1 flex h-7 w-7 items-center justify-center rounded-md p-0 text-muted-foreground transition-all before:absolute before:-inset-2 before:content-[''] hover:bg-muted/80 hover:text-foreground cursor-pointer"
+                                className="relative -ml-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md p-0 text-muted-foreground transition-all before:absolute before:-inset-2 before:content-[''] hover:bg-muted/80 hover:text-foreground cursor-pointer"
                                 title={isCollapsed ? `展开「${category.title}」` : `收起「${category.title}」`}
                                 aria-label={isCollapsed ? `展开「${category.title}」` : `收起「${category.title}」`}
                                 aria-expanded={!isCollapsed}
@@ -1257,23 +1260,23 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                             )}
 
                             <span className={cn(
-                              "w-1.5 h-5 rounded-full",
+                              "w-1.5 h-5 shrink-0 rounded-full",
                               isCustom ? "bg-emerald-500" : isPinned ? "bg-amber-500" : "bg-primary"
                             )} />
                             <h2
-                              className="text-base sm:text-lg font-bold tracking-tight text-foreground flex flex-wrap items-center gap-1.5 select-none"
+                              className="text-base sm:text-lg font-bold tracking-tight text-foreground flex min-w-0 flex-nowrap sm:flex-wrap items-center gap-1.5 select-none"
                             >
                               {canVisitCategoryPage ? (
                                 <Link
                                   href={categoryHref(category)}
                                   prefetch={false}
-                                  className="hover:text-primary hover:underline underline-offset-4 decoration-primary/40 transition-colors"
+                                  className="truncate hover:text-primary hover:underline underline-offset-4 decoration-primary/40 transition-colors"
                                   title={`查看「${category.title}」分类全部站点`}
                                 >
                                   {category.title}
                                 </Link>
                               ) : (
-                                <span>{category.title}</span>
+                                <span className="truncate">{category.title}</span>
                               )}
                               {isPinned && (
                                 <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 font-medium">
@@ -1367,7 +1370,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 打开「{category.title}」技术生态图谱
                               </TooltipContent>
                             </Tooltip>
-                            <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-muted/60 text-muted-foreground border border-border/40 font-medium">
+                            <span className="shrink-0 whitespace-nowrap text-xs font-mono px-2 py-0.5 rounded-full bg-muted/60 text-muted-foreground border border-border/40 font-medium">
                               {isFilterActive ? `${totalMatchedCount}/${totalCount} 匹配` : selectedSubCatId ? `${totalMatchedCount}/${totalCount} 站点` : `${totalCount} 站点`}
                             </span>
                             {!isCollapsed && totalCount >= 4 && !isFilterOpen && !filterKeyword && (

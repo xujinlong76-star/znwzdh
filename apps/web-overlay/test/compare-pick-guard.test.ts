@@ -96,13 +96,26 @@ describe('pick-state：先过 isFavorite 过滤，上限 4 个（含本站）', 
     expect(stripComments(compareLib)).toContain('一次最多对比')
   })
 
-  it('卡片点选复用收藏夹批量模式：点标题链接 = 切换选中、拦截导航', () => {
+  it('标题链接始终导航：点标题进详情页，只有复选框切换对比（2026-12-02 05:22 轮）', () => {
     const code = stripComments(detail)
-    // 相关区与平替区各一处 preventDefault + 切换
-    const intercepts = code.split('e.preventDefault()\n').length - 1
-    expect(intercepts).toBeGreaterThanOrEqual(2)
+    // 旧行为（Batch 4 Phase 1）是“已收藏时标题链接 preventDefault 改勾选对比”，
+    // 用户视角是点标题没反应、只多个勾——与“标题是详情入口”的明确预期相违，
+    // 2026-12-02 05:22 进化轮改掉它：三处劫持分支连同注释一并删除，测试随行为改。
+    // 注释不在 strip 后的 code 里，用原文 detail 断言三处注释已删。
+    expect(detail).not.toContain('收藏夹批量模式同款')
+    // 全文件只剩一处 preventDefault：举报表单提交（submitReport），三处卡片标题链接均无拦截
+    expect(code.split('e.preventDefault()').length - 1).toBe(1)
+    expect(code).toContain('const submitReport = async (e: FormEvent<HTMLFormElement>)')
+    // 标题内链本身仍在：平替区 / 兜底平替区 / 相关区
+    expect(code).toContain('href={`/site/${alt.targetSiteId}`}')
+    expect(code).toContain('href={`/site/${alt.id}`}')
+    expect(code).toContain('href={`/site/${encodeURIComponent(s.id)}`}')
+    // 对比切换只剩复选框按钮一条路：三处调用仍在（平替区 / 兜底平替区 / 相关区各一处）
     expect(code).toContain('handleToggleComparePick(s.id)')
     expect(code).toContain('handleToggleComparePick(alt.targetSiteId as string)')
+    expect(code).toContain('handleToggleComparePick(alt.id)')
+    // 相关区卡片不再扮成可点选（cursor-pointer select-none 是批量模式的视觉暗示）
+    expect(code).not.toContain('cursor-pointer select-none')
     // 外链图标仍是真外链（safeHref），不被拦截
     expect(code).toContain("aria-label={`访问 ${s.title} 官网`}")
   })

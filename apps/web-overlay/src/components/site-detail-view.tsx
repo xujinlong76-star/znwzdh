@@ -1153,15 +1153,6 @@ export function SiteDetailView({
                         {alt.targetSiteId ? (
                           <Link
                             href={`/site/${alt.targetSiteId}`}
-                            onClick={
-                              favorites.isFavorite(alt.targetSiteId)
-                                ? (e) => {
-                                    // 收藏夹批量模式同款：点卡片 = 切换选中，外链拦截
-                                    e.preventDefault()
-                                    handleToggleComparePick(alt.targetSiteId as string)
-                                  }
-                                : undefined
-                            }
                             className="font-semibold text-sm hover:text-primary hover:underline truncate"
                           >
                             {alt.targetTitle}
@@ -1261,15 +1252,6 @@ export function SiteDetailView({
                     <div className="min-w-0">
                       <Link
                         href={`/site/${alt.id}`}
-                        onClick={
-                          favorites.isFavorite(alt.id)
-                            ? (e) => {
-                                // 收藏夹批量模式同款：点卡片 = 切换选中，外链拦截
-                                e.preventDefault()
-                                handleToggleComparePick(alt.id)
-                              }
-                            : undefined
-                        }
                         className="font-semibold text-sm hover:text-primary hover:underline truncate block"
                       >
                         {alt.title}
@@ -1461,22 +1443,12 @@ export function SiteDetailView({
                     key={s.id}
                     className={cn(
                       'rounded-xl border border-border/70 bg-card p-3.5 hover:border-sky-500/40 transition-all shadow-2xs',
-                      favorites.isFavorite(s.id) && 'cursor-pointer select-none',
                       comparePicked.includes(s.id) && 'border-primary ring-1 ring-primary/40 bg-primary/5',
                     )}
                   >
                     <div className="flex items-center gap-2">
                       <Link
                         href={`/site/${encodeURIComponent(s.id)}`}
-                        onClick={
-                          favorites.isFavorite(s.id)
-                            ? (e) => {
-                                // 收藏夹批量模式同款：点卡片 = 切换选中，外链拦截
-                                e.preventDefault()
-                                handleToggleComparePick(s.id)
-                              }
-                            : undefined
-                        }
                         className="flex min-w-0 flex-1 items-center gap-3 group"
                       >
                         <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-muted/60 border border-border/50 p-1 flex items-center justify-center overflow-hidden">

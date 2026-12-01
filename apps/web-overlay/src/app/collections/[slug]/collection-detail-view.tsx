@@ -97,30 +97,31 @@ export default function CollectionDetailView({
   const relatedEditorials = useMemo(() => (editorial ? relatedFeaturedEditorials(editorial.slug) : []), [editorial]);
 
 // 精选专题互动：收藏整部合集、订阅更新、逛站进度（仅本合集，本地存储）
-const [favoriteSlugs, setFavoriteSlugs] = useState<string[]>(() => {
-  if (typeof window === "undefined") return [];
+// 首帧一律用服务端同款空值，挂载后 effect 再读盘：渲染期读 localStorage 会让
+// SSR 首帧（恒空）与客户端首帧（真值）不一致，触发 React 19 水合失败、整树
+// 客户端重生成。typeof window 守卫只防 SSR 崩溃，不防 mismatch。
+const [favoriteSlugs, setFavoriteSlugs] = useState<string[]>([]);
+const [subscribedSlugs, setSubscribedSlugs] = useState<string[]>([]);
+const [visitedSiteIds, setVisitedSiteIds] = useState<string[]>([]);
+
+// 挂载后读盘：首帧已与 SSR 一致，此后置真值只引起一次正常重渲染，不触发水合报错。
+useEffect(() => {
   try {
-    return parseSlugList(localStorage.getItem(FAVORITE_COLLECTIONS_KEY));
+    setFavoriteSlugs(parseSlugList(localStorage.getItem(FAVORITE_COLLECTIONS_KEY)));
   } catch {
-    return [];
+    // 本地存储不可用时保持空值
   }
-});
-const [subscribedSlugs, setSubscribedSlugs] = useState<string[]>(() => {
-  if (typeof window === "undefined") return [];
   try {
-    return parseSlugList(localStorage.getItem(SUBSCRIBED_COLLECTIONS_KEY));
+    setSubscribedSlugs(parseSlugList(localStorage.getItem(SUBSCRIBED_COLLECTIONS_KEY)));
   } catch {
-    return [];
+    // 本地存储不可用时保持空值
   }
-});
-const [visitedSiteIds, setVisitedSiteIds] = useState<string[]>(() => {
-  if (typeof window === "undefined") return [];
   try {
-    return parseSlugList(localStorage.getItem(visitedCollectionKey(slug)));
+    setVisitedSiteIds(parseSlugList(localStorage.getItem(visitedCollectionKey(slug))));
   } catch {
-    return [];
+    // 本地存储不可用时保持空值
   }
-});
+}, [slug]);
 const isCollectionFavorite = editorial ? favoriteSlugs.includes(editorial.slug) : false;
 const isSubscribed = editorial ? subscribedSlugs.includes(editorial.slug) : false;
 const visitProgress = visitedProgress(visitedSiteIds.length, editorial ? orderedSites.length : 0);

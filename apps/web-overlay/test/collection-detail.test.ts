@@ -99,3 +99,23 @@ describe("/hot：服务端壳 + 客户端岛", () => {
     expect(src).toContain("describeDegrade(error, '榜单数据')");
   });
 });
+
+describe("合集详情页水合安全（C-2/C-3/C-4：首帧不读 localStorage）", () => {
+  it("收藏/订阅/逛站三处 state 首帧为空值，不在初始化器里读盘", () => {
+    const src = overlayFile("src/app/collections/[slug]/collection-detail-view.tsx");
+    // 渲染期读盘会让 SSR 首帧（恒空）与客户端首帧（真值）不一致，触发 React 19
+    // 水合失败、整树客户端重生成。typeof window 守卫只防 SSR 崩溃，不防 mismatch。
+    expect(src).toMatch(/const \[favoriteSlugs, setFavoriteSlugs\] = useState<string\[\]>\(\[\]\)/);
+    expect(src).toMatch(/const \[subscribedSlugs, setSubscribedSlugs\] = useState<string\[\]>\(\[\]\)/);
+    expect(src).toMatch(/const \[visitedSiteIds, setVisitedSiteIds\] = useState<string\[\]>\(\[\]\)/);
+    expect(src).not.toMatch(/useState<string\[\]>\(\(\) => \{[^}]*localStorage/);
+  });
+
+  it("挂载 effect 读盘回填三处 state（slug 变化时重读逛站键）", () => {
+    const src = overlayFile("src/app/collections/[slug]/collection-detail-view.tsx");
+    const effect = src.match(
+      /useEffect\(\(\) => \{[\s\S]*?FAVORITE_COLLECTIONS_KEY[\s\S]*?SUBSCRIBED_COLLECTIONS_KEY[\s\S]*?visitedCollectionKey\(slug\)[\s\S]*?\}, \[slug\]\)/,
+    );
+    expect(effect).not.toBeNull();
+  });
+});

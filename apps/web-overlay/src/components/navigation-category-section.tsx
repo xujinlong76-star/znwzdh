@@ -41,6 +41,7 @@ import {
   sortCategoryItemsWithPinned,
 } from '@/lib/modular/diy-presets'
 import { useHomeDIY } from '@/lib/modular/use-home-diy'
+import { SPEED_DIAL_LIMIT } from '@/lib/speed-dial-order'
 import type { CategoryRankingMode } from '@/lib/modular/home-diy-storage'
 import {
   collectTrashedFolderSiteIds,
@@ -348,13 +349,19 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     [speedDialPinnedIds]
   )
 
+  // 卡片侧「钉入速览坞」（2026-12-01 进化轮）：与速览弹窗的同名 toggle 同源，
+  // 坞满 9 个时返回 'full' 而不是写盘——computeSpeedDialSites() 只取前 9 个
+  // 钉选，第 10 个会被 slice(0, 9) 悄悄切掉；不判满就钉，toast 报成功、坞里
+  // 却不出现，是在对用户撒谎。返回值供卡片 toast：'pinned' | 'unpinned' | 'full'。
   const handleToggleSpeedDialPin = useCallback(
-    (siteId: string) => {
+    (siteId: string): 'pinned' | 'unpinned' | 'full' => {
       if (speedDialPinnedSet.has(siteId)) {
         unpinFromSpeedDial(siteId)
-      } else {
-        pinToSpeedDial(siteId)
+        return 'unpinned'
       }
+      if (speedDialPinnedSet.size >= SPEED_DIAL_LIMIT) return 'full'
+      pinToSpeedDial(siteId)
+      return 'pinned'
     },
     [speedDialPinnedSet, pinToSpeedDial, unpinFromSpeedDial]
   )

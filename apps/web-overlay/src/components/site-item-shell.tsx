@@ -65,7 +65,7 @@ export interface UseSiteItemControllerParams {
   keyboardHintId?: string
   isEditingLayout?: boolean
   isSpeedDialPinned?: boolean
-  onToggleSpeedDialPin?: (siteId: string) => void
+  onToggleSpeedDialPin?: (siteId: string) => 'pinned' | 'unpinned' | 'full'
   linkTarget?: '_blank' | '_self'
   externalRel?: string
   onMoveCard?: (cardId: string, direction: CardMoveDirection) => void
@@ -217,11 +217,21 @@ export function useSiteItemController({
     e.preventDefault()
     e.stopPropagation()
     if (onToggleSpeedDialPin) {
-      onToggleSpeedDialPin(item.id)
+      // 按 toggle 返回值 toast，不读点击前的旧态：满 9 个时旧态恒为 false，
+      // 照旧写法会谎报「已钉入」。满额文案与速览弹窗侧逐字一致。
+      const res = onToggleSpeedDialPin(item.id)
+      if (res === 'full') {
+        toast({
+          title: '速览坞已满（9 个）',
+          description: '先从速览坞移出一个站点，再钉入新站。',
+        })
+        return
+      }
       toast({
-        title: isSpeedDialPinned
-          ? `已从速览坞移除: ${item.title}`
-          : `📌 已钉入速览坞: ${item.title}`,
+        title:
+          res === 'pinned'
+            ? `📌 已钉入速览坞：${item.title}`
+            : `已从速览坞移除：${item.title}`,
       })
     }
   }

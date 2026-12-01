@@ -363,6 +363,7 @@ function ListRowItemView({ controller }: { controller: SiteItemController }) {
               )}
               title={isSpeedDialPinned ? '从首屏速览坞取消固定' : '📌 钉入首屏速览坞'}
               aria-label={isSpeedDialPinned ? `从速览坞取消固定：${item.title}` : `钉入速览坞：${item.title}`}
+              aria-pressed={isSpeedDialPinned}
               onClick={handleToggleSpeedDial}
             >
               <Zap className={cn('h-3 w-3', isSpeedDialPinned && 'fill-pinned')} />
@@ -1121,6 +1122,7 @@ function MagazineCardItemView({ controller }: { controller: SiteItemController }
                   )}
                   title={isSpeedDialPinned ? '从首屏速览坞取消固定' : '📌 钉入首屏速览坞'}
                   aria-label={isSpeedDialPinned ? `从速览坞取消固定：${item.title}` : `钉入速览坞：${item.title}`}
+                  aria-pressed={isSpeedDialPinned}
                   onClick={handleToggleSpeedDial}
                 >
                   <Zap className={cn('h-3 w-3', isSpeedDialPinned && 'fill-pinned')} />

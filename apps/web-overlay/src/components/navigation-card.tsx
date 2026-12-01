@@ -234,7 +234,7 @@ export interface NavigationCardProps {
   keyboardHintId?: string
   isEditingLayout?: boolean
   isSpeedDialPinned?: boolean
-  onToggleSpeedDialPin?: (siteId: string) => void
+  onToggleSpeedDialPin?: (siteId: string) => 'pinned' | 'unpinned' | 'full'
   linkTarget?: '_blank' | '_self'
   externalRel?: string
   /**

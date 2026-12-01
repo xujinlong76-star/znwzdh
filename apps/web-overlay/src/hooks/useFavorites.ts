@@ -2272,10 +2272,17 @@ export async function syncFavoritesToCloud(): Promise<CloudSyncResult> {
 
   let pushed = 0
   for (const f of local) {
-    const ok = await addFavorite(identity, f.siteId, onFail)
+    // S0：匿名逐条同样写 canonical id；迁移行在 add 成功后另发一次
+    // DELETE 清理云端旧行。REST 列表只回活行，墓碑不会回流误删本地行，
+    // 无需登录批量那样的回包守卫。清理是尽力而为：不传 onFail、不计入
+    // pushed，失败也不让整轮同步报失败——下次同步会重推重清。
+    // add 失败即 break，不再清理。
+    const canonicalId = resolveMovedSiteIdById(f.siteId)
+    const ok = await addFavorite(identity, canonicalId, onFail)
     // 首条就失败时继续推没有意义：同一次中枢故障会让每条都等满超时
     if (!ok) break
     pushed++
+    if (canonicalId !== f.siteId) await removeFavorite(identity, f.siteId)
   }
 
   if (failure.message) {

@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef } from 'react'
 
+import { collectOtherDialogRoots, shouldDialogHandleEscape } from '@/lib/keyboard-guards'
+
 /** 浮层内可聚焦元素。新浮层接入时直接复用，避免各处各写一份还漏项。 */
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -150,6 +152,20 @@ export function useOverlayBehavior({
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        // 只认领不属于别的对话框的按键：后打开的 Radix 对话框（速览等）
+        // 与本 hook 同为 document 捕获监听，先注册者先执行；无条件
+        // stopPropagation 会把对方的关闭键吃掉，速览表现为按 Esc 关不掉。
+        // 目标落在别的可见对话框里时直接放行，让对方先关（判定见
+        // lib/keyboard-guards.ts 的 shouldDialogHandleEscape；嵌套浮层
+        // 同理：下层放行，上层自己的监听再关上层）。
+        if (
+          !shouldDialogHandleEscape(
+            e.target,
+            containerRef.current,
+            collectOtherDialogRoots(containerRef.current),
+          )
+        )
+          return
         // 捕获阶段拦截：别让 Esc 同时触发全局快捷键
         e.stopPropagation()
         e.preventDefault()

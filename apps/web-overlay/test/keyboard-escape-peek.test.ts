@@ -11,12 +11,24 @@
  * 本文件锁住判定本身（纯函数，可单测）与两处接线；真机行为由
  * e2e/site-peek-escape.spec.ts 覆盖。
  */
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import {
   collectOtherDialogRoots,
   shouldDialogHandleEscape,
 } from "../src/lib/keyboard-guards";
+
+/** 从测试文件向上找 overlay 事实源（与 peek-action-parity.test.ts 同款定位） */
+function overlaySource(rel: string): string {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const candidates = [resolve(here, "..", rel), resolve(here, "..", "..", "web-overlay", rel)];
+  const hit = candidates.find((p) => p.includes("web-overlay") && existsSync(p));
+  if (!hit) throw new Error("无法定位 overlay 文件 " + rel);
+  return readFileSync(hit, "utf8");
+}
 
 /** 替身根节点：只认一个目标节点（够测 contains 判定，不用 DOM） */
 function stubRoot(owned: object) {
@@ -92,5 +104,19 @@ describe("collectOtherDialogRoots：只收可见的其它对话框", () => {
   it("自己未挂载或无 document：返回空数组，不抛错", () => {
     expect(collectOtherDialogRoots(null, fakeDoc)).toEqual([]);
     expect(collectOtherDialogRoots(peek as unknown as Element, undefined)).toEqual([]);
+  });
+});
+
+describe("接线守卫：两处 Escape 处理都走同一份认领判定", () => {
+  it("overlay 的 Escape 分支先过认领判定再拦截（H1：不抢后开对话框的键）", () => {
+    const overlay = overlaySource("src/components/ui/overlay.tsx");
+    expect(overlay).toContain("shouldDialogHandleEscape");
+    expect(overlay).toContain("collectOtherDialogRoots");
+    // 判定在 stopPropagation 之前：不认领时直接放行，不吞键
+    const guardAt = overlay.indexOf("shouldDialogHandleEscape(");
+    const stopAt = overlay.indexOf("e.stopPropagation()", guardAt);
+    expect(guardAt).toBeGreaterThan(-1);
+    expect(stopAt).toBeGreaterThan(guardAt);
+    expect(overlay.slice(guardAt, stopAt)).toContain("return");
   });
 });

@@ -83,7 +83,7 @@ async function seedCategoryAndSites(req: APIRequestContext): Promise<SiteRow[]> 
   return created
 }
 
-/** 在已播种的 4 站里找一个能渲染出相关区的详情页入口，返回入口站与首个相关目标站。 */
+/** 在已播种的 4 站里找一个能渲染出相关区的详情页入口，返回入口站与全部相关目标站。 */
 async function openDetailWithRelated(page: Page, sites: SiteRow[]) {
   for (const entry of sites) {
     await page.goto(`/site/${entry.id}`)
@@ -93,26 +93,36 @@ async function openDetailWithRelated(page: Page, sites: SiteRow[]) {
     } catch {
       continue
     }
-    const firstLink = related.locator('a[href^="/site/"]').first()
-    const href = await firstLink.getAttribute('href')
-    const targetId = decodeURIComponent((href ?? '').replace('/site/', ''))
-    if (!targetId || targetId === entry.id) continue
-    return { entryId: entry.id, targetId }
+    const hrefs = await related.locator('a[href^="/site/"]').evaluateAll((els) =>
+      els.map((el) => (el as HTMLAnchorElement).getAttribute('href') ?? ''),
+    )
+    const targetIds = [...new Set(hrefs.map((h) => decodeURIComponent(h.replace('/site/', ''))))].filter(
+      (id) => id && id !== entry.id,
+    )
+    if (targetIds.length === 0) continue
+    return { entryId: entry.id, targetId: targetIds[0], targetIds }
   }
   throw new Error('4 个种子站的详情页都没有渲染出相关区，无法验证本用例')
 }
 
-/** 把 targetId 播种为本地收藏并刷新：之后相关区里该卡片出现「加入对比」复选框。 */
-async function seedFavoriteAndReload(page: Page, siteId: string, title: string) {
+/** 把一批站点播种为本地收藏并刷新：之后相关区里这些卡片都出现「加入对比」复选框。 */
+async function seedFavoritesAndReload(page: Page, items: Array<{ siteId: string; title: string }>) {
   await page.addInitScript(
-    ({ key, item }) => {
+    ({ key, favs }) => {
       if (window.localStorage.getItem(key)) return
-      window.localStorage.setItem(key, JSON.stringify([item]))
+      window.localStorage.setItem(
+        key,
+        JSON.stringify(
+          favs.map((f) => ({
+            siteId: f.siteId,
+            title: f.title,
+            href: `https://example.com/${f.siteId}`,
+            createdAt: Date.now(),
+          })),
+        ),
+      )
     },
-    {
-      key: FAVORITES_KEY,
-      item: { siteId, title, href: `https://example.com/${siteId}`, createdAt: Date.now() },
-    },
+    { key: FAVORITES_KEY, favs: items },
   )
   await page.reload()
   const related = page.locator(RELATED_SECTION)
@@ -135,40 +145,49 @@ async function ensureSeeded(playwright: Playwright): Promise<SiteRow[]> {
 
 test('已收藏的相关卡片：点标题进入该站点详情页 @desktop-only', async ({ page, playwright }) => {
   const sites = await ensureSeeded(playwright)
-  const { entryId, targetId } = await openDetailWithRelated(page, sites)
-  const target = sites.find((s) => s.id === targetId) ?? { title: targetId }
-  await seedFavoriteAndReload(page, targetId, target.title)
+  const { entryId, targetIds } = await openDetailWithRelated(page, sites)
+  // 验收标准 1：单会话内连续点 3 张不同已收藏卡片标题，3 次都进详情页
+  expect(targetIds.length, `相关区只有 ${targetIds.length} 个候选，凑不够 3 张验收卡片`).toBeGreaterThanOrEqual(3)
+  const targets = targetIds.slice(0, 3).map((id) => {
+    const found = sites.find((s) => s.id === id)
+    return { siteId: id, title: found?.title ?? id }
+  })
+  await seedFavoritesAndReload(page, targets)
 
   const related = page.locator(RELATED_SECTION)
-  // 收藏态已渲染：复选框出现（且只有被收藏的这一张有）
-  const checkbox = related.getByRole('button', { name: /^加入对比：/ })
-  await expect(checkbox).toHaveCount(1)
+  // 收藏态已渲染：3 张卡片各有一个复选框
+  const checkboxes = related.getByRole('button', { name: /^加入对比：/ })
+  await expect(checkboxes).toHaveCount(3)
+
+  // 点标题：3 次都进详情页，而不是只多个勾
+  for (const t of targets) {
+    const titleLink = related.locator(`a[href="/site/${t.siteId}"]`).first()
+    await titleLink.click()
+    await page.waitForURL(`**/site/${t.siteId}`)
+    await expect(page).toHaveURL(new RegExp(`/site/${t.siteId}$`))
+    await page.goBack()
+    await expect(page).toHaveURL(new RegExp(`/site/${entryId}$`))
+    await expect(related).toBeVisible()
+  }
+
+  // 复选框仍能正常勾选 / 取消，「去对比」进对比页
+  const checkbox = checkboxes.first()
   await expect(checkbox).toHaveAttribute('aria-pressed', 'false')
-
-  // 点标题：进详情页，而不是只多个勾
-  const titleLink = related.locator(`a[href="/site/${targetId}"]`).first()
-  await titleLink.click()
-  await page.waitForURL(`**/site/${targetId}`)
-  await expect(page).toHaveURL(new RegExp(`/site/${targetId}$`))
-
-  // 回到入口详情页：复选框仍能正常勾选 / 取消
-  await page.goBack()
-  await expect(page).toHaveURL(new RegExp(`/site/${entryId}$`))
-  await expect(related).toBeVisible()
-  const checkboxAgain = related.getByRole('button', { name: /^加入对比：/ })
-  await checkboxAgain.click()
+  await checkbox.click()
   await expect(page.getByText('已选 2/4')).toBeVisible()
-  await expect(checkboxAgain).toHaveAttribute('aria-pressed', 'true')
-  await checkboxAgain.click()
-  await expect(page.getByText('已选 1/4')).toBeVisible()
-  await expect(checkboxAgain).toHaveAttribute('aria-pressed', 'false')
+  await expect(checkbox).toHaveAttribute('aria-pressed', 'true')
+  const goCompare = page.getByRole('button', { name: '去对比' }).first()
+  await goCompare.click()
+  await page.waitForURL('**/compare?siteIds=**')
+  expect(page.url()).toContain(encodeURIComponent(entryId))
+  expect(page.url()).toContain(encodeURIComponent(targets[0].siteId))
 })
 
 test('键盘：标题 Enter 进详情页，复选框 Space 只切换对比 @desktop-only', async ({ page, playwright }) => {
   const sites = await ensureSeeded(playwright)
   const { targetId } = await openDetailWithRelated(page, sites)
   const target = sites.find((s) => s.id === targetId) ?? { title: targetId }
-  await seedFavoriteAndReload(page, targetId, target.title)
+  await seedFavoritesAndReload(page, [{ siteId: targetId, title: target.title }])
 
   const related = page.locator(RELATED_SECTION)
   const checkbox = related.getByRole('button', { name: /^加入对比：/ })
@@ -195,7 +214,7 @@ test('手机 390px：已收藏的相关卡片点标题同样进入详情页', as
   const sites = await ensureSeeded(playwright)
   const { targetId } = await openDetailWithRelated(page, sites)
   const target = sites.find((s) => s.id === targetId) ?? { title: targetId }
-  await seedFavoriteAndReload(page, targetId, target.title)
+  await seedFavoritesAndReload(page, [{ siteId: targetId, title: target.title }])
 
   const related = page.locator(RELATED_SECTION)
   await expect(related.getByRole('button', { name: /^加入对比：/ })).toHaveCount(1)

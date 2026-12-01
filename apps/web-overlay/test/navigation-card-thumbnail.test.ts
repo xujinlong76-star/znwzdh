@@ -257,10 +257,15 @@ describe('navigation-card.tsx：视觉槽接线守则', () => {
   it('rich 有横幅时不再重复放小图标，无缩略图时保持原有图标渲染', () => {
     expect(cardSrc).toContain('{!thumbnail && (')
     // 同行设计 P0-5（2026-12-02）：标准卡图标盒统一接密度变量（默认 40/dense 34/spacious 46、
-    // 圆角 10、muted/40 底），缩略图铺满盒面 object-cover；此前 w-9 36px 无底覆盖已删。
-    // 断言随新行为改写：缩略图盒铺满 + site-card 图标盒消费 --density-icon-size。
+    // 圆角 10、muted/40 底）；此前 w-9 36px 无底覆盖已删。
+    // F1（2026-12-02）断言随新行为改写：kind=favicon 走 contain + p-1.5（图形约 28px
+    // 居中，不放大 32px 源图、不裁切非方形图标），仅真缩略图（media-proxy/custom-icon）
+    // 保留 cover 铺满 + p-0。原「缩略图一律 object-cover」断言对应已被复核证伪的旧行为。
     expect(cardSrc).toContain('boxClassName="h-full w-full rounded-[10px]"')
-    expect(cardSrc).toContain('imgClassName="h-full w-full rounded-[10px] object-cover"')
+    expect(cardSrc).toContain("thumbnail.kind === 'favicon'")
+    expect(cardSrc).toContain("'h-full w-full rounded-[10px] object-contain'")
+    expect(cardSrc).toContain("'h-full w-full rounded-[10px] object-cover'")
+    expect(cardSrc).toContain("thumbnail.kind !== 'favicon' && 'p-0'")
     expect(readSrc('src/components/site-card.tsx')).toContain('w-[var(--density-icon-size,2.5rem)]')
   })
 

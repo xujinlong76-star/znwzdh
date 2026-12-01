@@ -1319,12 +1319,20 @@ export const NavigationCard = memo(function NavigationCard({
             }}
             icon={
               thumbnail ? (
+                // F1（2026-12-02）：kind=favicon 是绝大多数站点的路径（32px 源图、
+                // 非方形图标常见），走 contain + 图标盒 p-1.5（图形约 28px 居中，
+                // 不放大拉伸、不裁切）；media-proxy/custom-icon 真缩略图保留
+                // cover 铺满盒面。rich 横幅路径不动（本就 contain）。
                 <CardThumbnailVisual
                   thumbnail={thumbnail}
                   title={item.title}
                   noBackdrop
                   boxClassName="h-full w-full rounded-[10px]"
-                  imgClassName="h-full w-full rounded-[10px] object-cover"
+                  imgClassName={
+                    thumbnail.kind === 'favicon'
+                      ? 'h-full w-full rounded-[10px] object-contain'
+                      : 'h-full w-full rounded-[10px] object-cover'
+                  }
                   monogramClassName="text-base"
                   imgWidth={40}
                   imgHeight={40}
@@ -1340,10 +1348,12 @@ export const NavigationCard = memo(function NavigationCard({
               )
             }
             // 图标盒统一走 site-card 的 ICON_WRAP.grid（密度变量 40/34/46、圆角 10、muted/40 底，P0-5）；
-            // 此前 w-7/w-8 + 透明底覆盖使标准卡图标只有 28–32px 且无底。缩略图铺满盒面故 p-0，favicon 路径保留 p-1.5（图形 28px）。
+            // 此前 w-7/w-8 + 透明底覆盖使标准卡图标只有 28–32px 且无底。
+            // F1：只有真缩略图（media-proxy/custom-icon）铺满盒面 p-0；favicon 类
+            // （含 resolveSiteThumbnail 的 favicon 兜底）保留盒自带 p-1.5，图形 28px 居中。
             iconWrapClassName={cn(
               'relative transition-transform duration-[--duration-base] group-hover/card:scale-105',
-              thumbnail && 'p-0',
+              thumbnail && thumbnail.kind !== 'favicon' && 'p-0',
             )}
             title={item.title}
             href={hasSiteDetail && !isEditingLayout ? siteDetailHref : undefined}

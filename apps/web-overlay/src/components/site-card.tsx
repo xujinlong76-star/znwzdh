@@ -62,8 +62,8 @@ const SHELL_GRID_SURFACE: Record<'card' | 'glass', string> = {
 const ICON_WRAP: Record<SiteCardVariant, string> = {
   // 图标盒统一（同行设计 P0-5）：尺寸接密度变量 --density-icon-size（默认 40 / dense 34 / spacious 46，
   // globals 密度节已定义此前未接），圆角 10px，底 muted/40（与搜索结果图标同值）。
-  // p-1.5 使 favicon 图形在默认档为 28×28 居中 object-contain，不拉伸低清图；
-  // 缩略图路径由调用方以 p-0 覆盖、图形铺满盒面 object-cover。
+  // p-1.5 使 favicon 图形在默认档为 28×28 居中 object-contain，不拉伸低清图、不裁切非方形图标；
+  // 仅真缩略图（media-proxy/custom-icon）由调用方以 p-0 覆盖、图形铺满盒面 object-cover（F1）。
   grid: 'shrink-0 w-[var(--density-icon-size,2.5rem)] h-[var(--density-icon-size,2.5rem)] rounded-[10px] p-1.5 bg-muted/40 border border-border/50 flex items-center justify-center transition-transform duration-200 group-hover:scale-105 shadow-xs overflow-hidden',
   row: 'shrink-0 w-6 h-6 rounded-md overflow-hidden flex items-center justify-center',
   compact: 'shrink-0 w-6 h-6 rounded-md overflow-hidden flex items-center justify-center',

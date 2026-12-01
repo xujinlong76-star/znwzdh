@@ -43,7 +43,9 @@ const argv = process.argv.slice(2);
 // 这些是从仓库真实结构采集的常量，不是运行时猜测。运行时只动态枚举 docs/ 下的 .md，
 // 其余目录（deliverables / scripts）的结构由下面的清单固定，并用 --check 校验其仍存在。
 
-const GENERATED_AT = "2026-11-06";
+// generatedAt 用运行时钟（与 gen-docs-metrics.mjs 同口径）：写死常量会让索引永久停在
+// 建索引那天（2026-11-06），无法反映真实重出时刻；--check 不比对本字段，故不影响门禁。
+const GENERATED_AT = new Date().toISOString();
 
 /** docs/ 下 git 已跟踪的 87 份 .md（git ls-files 口径，顺序与 docs/INDEX.md 同款按路径排序）。 */
 const GIT_TRACKED_DOCS = [

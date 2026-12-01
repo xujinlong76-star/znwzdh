@@ -1969,11 +1969,57 @@ export async function syncFavoritesToCloud(): Promise<CloudSyncResult> {
     // 否则 LWW 会被云端墓碑的 updated_at 挡掉，撤销在云端活不过来。
     const restoreAt = readRestoreAtOverrides()
     const ops: FavoriteSyncOp[] = []
+    /**
+     * S0 写路径归一：ops 一律写 canonical id（resolveMovedSiteIdById）。
+     * 脏键是原始 id（toggle/markDirty 全用原始 id），op 的 siteId 是
+     * canonical——两者不再一一对应，用 opCover 记「脏键 → 覆盖它的 op
+     * siteId 列表」，清脏时按脏键结算（见下文 T1）。
+     * 同一 canonical id 的多行本地行（导入造成的新旧双行）只推一个合并后
+     * 的 add：两个 add 同写一个 siteId 时 LWW 会跳过 at 较旧的那个，
+     * 脏键永久清不掉、下次同步又重推。
+     */
+    const opCover = new Map<string, string[]>()
+    const cover = (rawKey: string, opSiteId: string): void => {
+      const list = opCover.get(rawKey)
+      if (list) list.push(opSiteId)
+      else opCover.set(rawKey, [opSiteId])
+    }
+    /** 本轮推出的旧 id 清理 remove（供回包守卫与 remoteRemoved 修正用） */
+    const cleanupRemoves: Array<{ oldId: string; canonicalId: string; at: number }> = []
+    // 脏的本地行按 canonical id 分组：迁移行（旧 id）为底、新行只填空
+    // （与 mergeCloudFavorites 的本地去重同口径）。
+    const dirtyLocalByCanonical = new Map<string, LocalFavorite[]>()
     for (const f of local) {
       if (!dirty.has(f.siteId)) continue
+      const key = resolveMovedSiteIdById(f.siteId)
+      const group = dirtyLocalByCanonical.get(key)
+      if (group) group.push(f)
+      else dirtyLocalByCanonical.set(key, [f])
+    }
+    for (const [canonicalId, rows] of dirtyLocalByCanonical) {
+      // 合并行：迁移行（旧 id）为底、新行只填空；at 取组内最新
+      // （撤销覆盖优先，其次 updatedAt，最后 createdAt）。
+      const merged = rows.reduce((base, f) => {
+        if (base === f) return base
+        const prevMigrated = resolveMovedSiteIdById(base.siteId) !== base.siteId
+        const itemMigrated = resolveMovedSiteIdById(f.siteId) !== f.siteId
+        return itemMigrated && !prevMigrated ? fillLocalGaps(f, base) : fillLocalGaps(base, f)
+      })
+      // 时钟行：取组内有效 at 最大的那行——合并 add 的 at 必须反映组内最新
+      // 的一次改动，否则 LWW 会把它当旧事件跳过（U-371 口径，源码守卫锁定）。
+      // f 只作本 push 的字段载体（siteId/updatedAt 取时钟行，其余字段取合并行）。
+      let f = merged
+      let maxAt = restoreAt[f.siteId] ?? f.updatedAt ?? f.createdAt
+      for (const row of rows) {
+        const rowAt = restoreAt[row.siteId] ?? row.updatedAt ?? row.createdAt
+        if (rowAt > maxAt) {
+          maxAt = rowAt
+          f = { ...merged, siteId: row.siteId, updatedAt: row.updatedAt }
+        }
+      }
       ops.push({
         op: 'add',
-        siteId: f.siteId,
+        siteId: canonicalId,
         folderId: f.folderId ?? null,
         note: f.note && f.note.length > 200 ? f.note.slice(0, 200) : f.note ?? null,
         tags: f.tags ?? null,
@@ -1982,10 +2028,35 @@ export async function syncFavoritesToCloud(): Promise<CloudSyncResult> {
         // 撤销覆盖仍优先（见上）；老数据没有 updatedAt 时回退 createdAt。
         at: restoreAt[f.siteId] ?? f.updatedAt ?? f.createdAt,
       })
+      // 该 add 覆盖组内每一行的脏键（旧 id 行与新 id 行共用这一个 add）。
+      for (const f of rows) cover(f.siteId, canonicalId)
+      // 迁移行：另推一次旧 id 的 remove op，清理云端旧行（墓碑）。
+      // 只推一次：脏键清掉后下次同步不再推；add 被跳过时脏键保留，
+      // 下次重推时 remove 也重推（回包守卫见下文）。
+      const cleanedOldIds = new Set<string>()
+      for (const f of rows) {
+        if (f.siteId === canonicalId || cleanedOldIds.has(f.siteId)) continue
+        cleanedOldIds.add(f.siteId)
+        const removeAt = Date.now()
+        ops.push({ op: 'remove', siteId: f.siteId, at: removeAt })
+        cover(f.siteId, f.siteId)
+        cleanupRemoves.push({ oldId: f.siteId, canonicalId, at: removeAt })
+      }
     }
     for (const siteId of dirty) {
       if (local.some((f) => f.siteId === siteId)) continue
-      ops.push({ op: 'remove', siteId, at: Date.now() })
+      const canonicalId = resolveMovedSiteIdById(siteId)
+      const removeAt = Date.now()
+      ops.push({ op: 'remove', siteId, at: removeAt })
+      cover(siteId, siteId)
+      if (canonicalId === siteId) continue
+      // 已删的迁移行：云端可能同时持有旧 id 行与新 id 行，只删旧 id 会让
+      // 新设备首次全量同步时把新 id 行拉回来复活——两个都删。本地若还持有
+      // canonical 行（删后又重 pin），绝不能推 canonical 的 remove。
+      cleanupRemoves.push({ oldId: siteId, canonicalId, at: removeAt })
+      if (local.some((f) => resolveMovedSiteIdById(f.siteId) === canonicalId)) continue
+      ops.push({ op: 'remove', siteId: canonicalId, at: removeAt })
+      cover(siteId, canonicalId)
     }
     /** 服务端单批 ops 上限 500；超出必须分片，否则 400 会让 >500 条收藏的账号永久同步失败 */
     const OP_BATCH = 500
@@ -2067,7 +2138,16 @@ export async function syncFavoritesToCloud(): Promise<CloudSyncResult> {
     writeSyncCursor(identity, version)
 
     const alive = aggregated.filter((item) => item.deletedAt == null)
-    const remoteRemoved = aggregated.length - alive.length
+    // S0：本轮自己推的旧 id 清理 remove 落的墓碑不是「另一台设备删除」，
+    // 不计入 remoteRemoved（否则每次清理都谎报一条删除）。只认本站清理的
+    // 墓碑（siteId=旧 id 且 updatedAt=本次 remove 的 at）；另一台设备删
+    // 的墓碑 updatedAt 不同，照常计数。
+    const ownCleanupRemoved = cleanupRemoves.filter((cleanup) =>
+      aggregated.some(
+        (item) => item.siteId === cleanup.oldId && item.deletedAt != null && item.updatedAt === cleanup.at,
+      ),
+    ).length
+    const remoteRemoved = Math.max(0, aggregated.length - alive.length - ownCleanupRemoved)
     // since=0 是全集，可以走「云端覆盖本地」；since>0 是增量，必须按行 upsert，
     // 否则本地尚未推送的条目会被整体替换误删。
     let nextItems =
@@ -2081,7 +2161,10 @@ export async function syncFavoritesToCloud(): Promise<CloudSyncResult> {
     // present 也按 canonical id 算，否则同一行会被 map 恢复一次、循环又推一次。
     const skippedLocal = new Map<string, LocalFavorite>()
     for (const f of local) {
-      if (!skippedIds.includes(f.siteId)) continue
+      // T1：回执里的 skippedSiteIds 跟 ops 走——add 的 siteId 已是 canonical，
+      // 本地旧 id 行必须按 canonical id 查，否则跳过的本机改动认不出来，
+      // U-371 保护失效（云端版覆盖本机版、脏标记还被误清）。
+      if (!skippedIds.includes(resolveMovedSiteIdById(f.siteId))) continue
       const key = resolveMovedSiteIdById(f.siteId)
       const prev = skippedLocal.get(key)
       if (!prev) {
@@ -2106,10 +2189,59 @@ export async function syncFavoritesToCloud(): Promise<CloudSyncResult> {
         if (skippedLocal.has(key) && !present.has(key)) nextItems.push(f)
       }
     }
+    // S0 回包守卫：本轮推出的旧 id 清理 remove 会在服务端落一条旧 id 墓碑，
+    // 增量回包里它按 canonical id 删本地行——而同一批的 add 刚把这行写成
+    // canonical：服务端按 updated_at 升序回包，墓碑（at=now）恒排在 add
+    // （at=本地 updatedAt）之后，applyFavoriteDelta 会把它删掉，replaceAll
+    // 后本地收藏静默丢失、游标已越过该行、脏标记已清，再也拉不回来。
+    // 全量路径（since=0）不过墓碑，守卫是 no-op。只认「本站清理的墓碑」
+    // （siteId=旧 id 且 updatedAt=本次 remove 的 at）：它不是另一台设备的
+    // 删除意图，本机仍持有该收藏就按本地行（改写为 canonical id）放回原位。
+    // 另一台设备删的墓碑 updatedAt 与本次 at 不同，不触发。
+    if (cleanupRemoves.length > 0) {
+      const present = new Set(nextItems.map((i) => resolveMovedSiteIdById(i.siteId)))
+      const localByCanonical = new Map<string, LocalFavorite>()
+      for (const f of local) {
+        const key = resolveMovedSiteIdById(f.siteId)
+        const prev = localByCanonical.get(key)
+        if (!prev) {
+          localByCanonical.set(key, f)
+          continue
+        }
+        const prevMigrated = resolveMovedSiteIdById(prev.siteId) !== prev.siteId
+        const itemMigrated = resolveMovedSiteIdById(f.siteId) !== f.siteId
+        localByCanonical.set(
+          key,
+          itemMigrated && !prevMigrated ? fillLocalGaps(f, prev) : fillLocalGaps(prev, f),
+        )
+      }
+      for (const cleanup of cleanupRemoves) {
+        const ownTombstone = aggregated.some(
+          (item) => item.siteId === cleanup.oldId && item.deletedAt != null && item.updatedAt === cleanup.at,
+        )
+        if (!ownTombstone) continue
+        if (present.has(cleanup.canonicalId)) continue
+        const kept = localByCanonical.get(cleanup.canonicalId)
+        if (!kept) continue
+        // 放回本地原位（按本地行在 local 里的顺序），不要甩到队尾。
+        const atIndex = local.findIndex((f) => resolveMovedSiteIdById(f.siteId) === cleanup.canonicalId)
+        const insertAt = atIndex < 0 ? nextItems.length : Math.min(atIndex, nextItems.length)
+        nextItems.splice(insertAt, 0, { ...kept, siteId: cleanup.canonicalId })
+        present.add(cleanup.canonicalId)
+      }
+    }
     // U-371：只清已确认应用的 op。被跳过的 op 保留脏标记，下次同步仍会
     // 推（可重试）；全部请求失败的路径（上面几处 return）故意一个不清。
     // 撤销时刻覆盖同样只清已确认的——跳过条目的恢复仍待确认。
-    const appliedIds = ops.map((o) => o.siteId).filter((id) => !skippedIds.includes(id))
+    // S0：op 的 siteId 已是 canonical，脏键是原始 id——按 op siteId 清脏
+    // 会清不到旧 id 键（永久重推）或误清（T1①：同批 remove 已应用、
+    // add 被跳过时旧 id 键必须保留）。按脏键结算：覆盖它的 op 全部确认才清。
+    // appliedIds 在此是「已确认的脏键」（非迁移行与旧口径的 op siteId 完全一致）。
+    const skippedSet = new Set(skippedIds)
+    const appliedIds: string[] = []
+    for (const [rawKey, opSiteIds] of opCover) {
+      if (opSiteIds.every((id) => !skippedSet.has(id))) appliedIds.push(rawKey)
+    }
     clearDirty(appliedIds)
     clearRestoreAt(appliedIds)
     writeSyncStatus({

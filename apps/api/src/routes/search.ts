@@ -24,6 +24,41 @@ import type { AppContext } from "../context.ts";
  */
 const SEARCH_VARY = ["x-navhub-anon-id", "x-navhub-user-id", "authorization", "cookie"];
 
+/**
+ * 空结果搜索兜底的 curated 热词种子（12 个）。
+ *
+ * 取自站内真实高频词：2026-12-01 对 :8787 live 逐词验证（limit=5 均 ≥5 命中）。
+ * 壁纸、漫画 0 命中，严禁进种子。种子是人工常量，不走 suggestableTopQueries
+ * 形状闸——"AI" 为 2 字符拉丁词，进种子是人工决定，不代表放宽榜单形状闸。
+ * 只在「零结果且真实榜单为空」时出现；真实榜单恢复后自动退场。
+ * 定期复核：若某词日后变 0 命中（如站点下线），种子会带用户去空结果页。
+ * 种子只读常量，不写 events，不污染榜单与 snapshotAt 反灌榜口径。
+ */
+export const SEARCH_SEED_QUERIES = [
+  "短剧", "抠图", "考研", "AI", "小说", "简历",
+  "导航", "音乐", "电影", "学习", "工具", "设计",
+] as const;
+
+/**
+ * 种子兜底：真实榜单为空时用种子补足列表（仍排除零结果词与本次 q）。
+ * 与 runSearch 零结果分支、GET /api/search/hotwords 共用一处，不得各写一份。
+ * 读侧失败（degraded）时调用方不走本函数——失败不等于榜单为空，
+ * 降级口径仍以空建议 + suggestionsDegraded 为准（见降级单测）。
+ */
+function applySeedFallback(
+  exclude: Set<string>,
+  excludeQuery: string,
+  limit: number,
+): { items: string[]; seeded: boolean } {
+  const items: string[] = [];
+  for (const seed of SEARCH_SEED_QUERIES) {
+    if (items.length >= limit) break;
+    if (seed === excludeQuery || exclude.has(seed)) continue;
+    items.push(seed);
+  }
+  return { items, seeded: items.length > 0 };
+}
+
 export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -97,8 +132,14 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     const top = topRead.status === "fulfilled" ? topRead.value : [];
     const zero = zeroRead.status === "fulfilled" ? zeroRead.value : [];
     const zeroSet = new Set(zero.map((z) => z.query));
-    const hotwords = top.filter((t) => !zeroSet.has(t.query)).slice(0, 8).map((t) => t.query);
-    return { hotwords, ...(degraded ? { suggestionsDegraded: true } : {}) };
+    let hotwords = top.filter((t) => !zeroSet.has(t.query)).slice(0, 8).map((t) => t.query);
+    let seeded = false;
+    if (!degraded && hotwords.length === 0) {
+      const fallback = applySeedFallback(zeroSet, "", 8);
+      hotwords = fallback.items;
+      seeded = fallback.seeded;
+    }
+    return { hotwords, ...(degraded ? { suggestionsDegraded: true } : {}), ...(seeded ? { suggestionsSeeded: true } : {}) };
   });
 
   app.get("/api/search", { config: { rateLimit: { max: 600, timeWindow: "1 minute" }, cache: { maxAge: 20, etag: true, vary: SEARCH_VARY } } }, async (req, reply) => {
@@ -229,6 +270,8 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     let relatedTags: Array<{ name: string; slug: string; count: number }> = [];
     /** 建议读侧失败：hits 已经算出，不能因为「附加信息」读不出来而整单 5xx */
     let suggestionsDegraded = false;
+    /** 真实榜单为空时种子兜底已补足 suggestions/popular（仅零结果分支置真） */
+    let suggestionsSeeded = false;
     if (q) {
       if (isFirstPage && !isProbe) {
         await ctx.repo
@@ -283,6 +326,17 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         // popular 同样排除本次 q：suggestions 一直排着，两条并列的口径不一致时，
         // 用户会在「大家都在搜」里看到自己刚搜过、并且什么都没搜到的那个词。
         popular = top.filter((t) => !zeroSet.has(t.query) && t.query !== q).slice(0, 8).map((t) => t.query);
+        // 真实榜单为空时用 curated 种子兜底（与 hotwords 端共用 applySeedFallback）：
+        // suggestions 与 popular 同源（同一过滤后 top 的前 5 / 前 8），同空同非空，
+        // 故「两者均为空」即榜单为空。读侧失败（suggestionsDegraded）时不补——
+        // 失败不等于榜单为空，降级口径仍以空建议 + suggestionsDegraded 为准。
+        if (!suggestionsDegraded && suggestions.length === 0 && popular.length === 0) {
+          const seedSuggestions = applySeedFallback(zeroSet, q, 5);
+          const seedPopular = applySeedFallback(zeroSet, q, 8);
+          suggestions = seedSuggestions.items;
+          popular = seedPopular.items;
+          suggestionsSeeded = seedSuggestions.seeded || seedPopular.seeded;
+        }
       }
       if (identity && isFirstPage && searchHistoryEnabled && !isProbe) {
         await ctx.repo.recordSearch(identity, q, result.hits.length).catch(() => recordSearchWriteFailure("history"));
@@ -294,6 +348,7 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       items: hits,
       ...(result.hits.length === 0 && q && isFirstPage ? { suggestions, popular } : {}),
       ...(suggestionsDegraded ? { suggestionsDegraded: true } : {}),
+      ...(suggestionsSeeded ? { suggestionsSeeded: true } : {}),
       ...(relationHits.length > 0 ? { relationHits } : {}),
       ...(relatedTags.length > 0 ? { relatedTags } : {}),
     };

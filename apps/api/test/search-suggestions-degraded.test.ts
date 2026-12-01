@@ -23,6 +23,7 @@ import { join } from "node:path";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
+import { SEARCH_SEED_QUERIES } from "../src/routes/search.ts";
 
 const HOT_QUERY = "降级测试热词";
 
@@ -146,5 +147,51 @@ describe("搜索建议读侧降级", () => {
     expect(res.body).toContain("# HELP navhub_search_suggestions_degraded_total");
     expect(res.body).toContain("# TYPE navhub_search_suggestions_degraded_total counter");
     expect(res.body).toMatch(/^navhub_search_suggestions_degraded_total \d+$/m);
+  });
+});
+
+/**
+ * 空结果搜索兜底：真实榜单为空时用 curated 热词种子补足（W1 首选）。
+ *
+ * 边界：种子只在「零结果且真实榜单为空」时出现；真实榜单有数据时优先真实榜单；
+ * 读侧失败（degraded）时不补——失败不等于榜单为空，降级口径仍以空建议 +
+ * suggestionsDegraded 为准（上面「建议读失败」用例已钉住）。
+ */
+describe("零结果种子兜底", () => {
+  it("真实榜单为空：suggestions 取种子前 5、popular 取种子前 8，并标 suggestionsSeeded", async () => {
+    const topSpy = vi.spyOn(ctx.repo, "suggestableTopQueries").mockResolvedValue([]);
+    const zeroSpy = vi.spyOn(ctx.repo, "zeroResultQueries").mockResolvedValue([]);
+    try {
+      const res = await search("zzzqqqxxyy");
+      expect(res.statusCode).toBe(200);
+      const body = res.json() as { hits: unknown[]; suggestions: string[]; popular: string[]; suggestionsSeeded?: boolean };
+      expect(body.hits).toEqual([]);
+      expect(body.suggestions).toEqual([...SEARCH_SEED_QUERIES].slice(0, 5));
+      expect(body.popular).toEqual([...SEARCH_SEED_QUERIES].slice(0, 8));
+      expect(body.suggestionsSeeded).toBe(true);
+    } finally {
+      topSpy.mockRestore();
+      zeroSpy.mockRestore();
+    }
+  });
+
+  it("真实榜单有数据：返回真实热词，种子自动退场（无 suggestionsSeeded 标记）", async () => {
+    const res = await search("degraded-none-real-board");
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as { hits: unknown[]; suggestions: string[]; popular: string[]; suggestionsSeeded?: boolean };
+    expect(body.hits).toEqual([]);
+    expect(body.suggestions).toContain(HOT_QUERY);
+    expect(body.popular).toContain(HOT_QUERY);
+    expect(body.suggestionsSeeded).toBeUndefined();
+  });
+
+  it("有命中查询不受种子影响：不返回 suggestions/popular，不标 suggestionsSeeded", async () => {
+    const res = await search("degradedhit 命中");
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as { hits: Array<{ site?: { title?: string } }>; suggestions?: string[]; popular?: string[]; suggestionsSeeded?: boolean };
+    expect(body.hits.length).toBeGreaterThan(0);
+    expect(body.suggestions).toBeUndefined();
+    expect(body.popular).toBeUndefined();
+    expect(body.suggestionsSeeded).toBeUndefined();
   });
 });

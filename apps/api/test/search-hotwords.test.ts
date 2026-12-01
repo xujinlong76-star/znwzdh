@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
+import { SEARCH_SEED_QUERIES } from "../src/routes/search.ts";
 
 const HOT_QUERY = "热词测试考研";
 const ZERO_QUERY = "热词测试零结果词";
@@ -124,6 +125,44 @@ describe("GET /api/search/hotwords（搜索框热词）", () => {
       expect(await degradedCount()).toBe(before + 1);
     } finally {
       spy.mockRestore();
+    }
+  });
+});
+
+/**
+ * 空结果搜索兜底：真实榜单为空时 hotwords 用 curated 热词种子补足（与
+ * runSearch 零结果分支共用 applySeedFallback）。
+ */
+describe("GET /api/search/hotwords 种子兜底", () => {
+  it("真实榜单为空：返回种子前 8，并标 suggestionsSeeded", async () => {
+    const topSpy = vi.spyOn(ctx.repo, "suggestableTopQueries").mockResolvedValue([]);
+    const zeroSpy = vi.spyOn(ctx.repo, "zeroResultQueries").mockResolvedValue([]);
+    try {
+      const res = await hotwords();
+      expect(res.statusCode).toBe(200);
+      const body = res.json() as { hotwords: string[]; suggestionsSeeded?: boolean };
+      expect(body.hotwords).toEqual([...SEARCH_SEED_QUERIES].slice(0, 8));
+      expect(body.suggestionsSeeded).toBe(true);
+    } finally {
+      topSpy.mockRestore();
+      zeroSpy.mockRestore();
+    }
+  });
+
+  it("真实榜单有数据：返回真实榜单，种子自动退场（无 suggestionsSeeded 标记）", async () => {
+    const res = await hotwords();
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as { hotwords: string[]; suggestionsSeeded?: boolean };
+    expect(body.hotwords).toContain(HOT_QUERY);
+    expect(body.suggestionsSeeded).toBeUndefined();
+  });
+
+  it("种子词与零结果词无交集：种子不会把用户带进零结果词", async () => {
+    const zero = await ctx.repo.zeroResultQueries(180, 30);
+    const zeroQueries = new Set(zero.map((z) => z.query));
+    expect(zeroQueries.has(ZERO_QUERY)).toBe(true);
+    for (const seed of SEARCH_SEED_QUERIES) {
+      expect(zeroQueries.has(seed)).toBe(false);
     }
   });
 });

@@ -895,9 +895,10 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
       canvasBackground: target.config.canvasBackground,
       heroDeckCollapsed: target.config.heroDeckCollapsed,
       heroDeckWidgets: target.config.heroDeckWidgets,
-      // 预设自带的速览星标坞开关：speed-dial-dock 直接读 config.speedDialEnabled，
-      // 以前这里不写它，四个预设文案里承诺的速览坞一个都没生效。没写该字段的
-      // 旧预设保持本地值，不拿默认值压掉。
+      // 预设自带的速览星标坞开关：config.speedDialEnabled 仍由工具栏切换与预设写入，
+      // 可见门已上移 navigation-content（isModuleHidden('mod:speed-dial')），
+      // home-quick-dock 不直接读它。以前这里不写它，四个预设文案里承诺的速览坞
+      // 一个都没生效。没写该字段的旧预设保持本地值，不拿默认值压掉。
       speedDialEnabled: target.config.speedDialEnabled ?? prev.speedDialEnabled,
       updatedAt: Date.now(),
     }))

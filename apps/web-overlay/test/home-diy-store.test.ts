@@ -1008,17 +1008,22 @@ describe('W2：Ctrl/Cmd+E 只有一个入口（安全阀与工具栏的重复绑
   })
 })
 
-describe('W2：预设的 speedDialEnabled 真的写进配置（速览坞读得到）', () => {
+describe('W2：预设的 speedDialEnabled 真的写进配置（可见门在父级）', () => {
   it('applyDIYPreset 把预设的 speedDialEnabled 写进 persistConfig', () => {
     const hook = readSrc('src/lib/modular/use-home-diy.ts')
     const body = hook.slice(hook.indexOf('const applyDIYPreset'), hook.indexOf('// 22-27'))
     expect(body).toContain('speedDialEnabled: target.config.speedDialEnabled ?? prev.speedDialEnabled')
   })
 
-  it('速览坞的读口就是 config.speedDialEnabled，接线到此为止', () => {
-    const dock = readSrc('src/components/speed-dial-dock.tsx')
-    expect(dock).toContain('speedDialEnabled')
-    expect(dock).toContain('if (!speedDialEnabled && !isEditingLayout) return null')
+  it('速览坞的可见门在父级 navigation-content，home-quick-dock 不直接读 config', () => {
+    // 2026-12-01：speed-dial-dock.tsx 已删，其「读 config.speedDialEnabled 并早返」
+    // 随文件消失；可见门已上移父级（mod:speed-dial 模块显隐），坞本身只渲染。
+    const nav = readSrc('src/components/navigation-content.tsx')
+    expect(nav).toContain("const speedDialHidden = isModuleHidden('mod:speed-dial')")
+    expect(nav).toContain('{!speedDialHidden && (')
+    expect(nav).toContain('<HomeQuickDock')
+    const dock = readSrc('src/components/home-quick-dock.tsx')
+    expect(dock).not.toContain('speedDialEnabled')
   })
 })
 

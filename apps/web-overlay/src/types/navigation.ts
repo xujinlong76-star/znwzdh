@@ -232,8 +232,10 @@ export interface NavigationSubItem {
   enabled?: boolean
   tags?: string[]
   /**
-   * 中枢站点 id（03 §2.3 步骤 2）：情况一 hubId = id（W1 实测）。
-   * processNavigationSubItem 原样透传；卡片健康徽标的映射键。
+   * 中枢站点 id。**缺省即等于 `id`**（2026-12-01 首屏瘦身：hubId===id 时不再
+   * 重复写一份 36 位 UUID，省 183KB）。所有消费方必须按 `item.hubId ?? item.id` 取，
+   * 不得直接 `item.hubId` 用——它在最常见的情况下是 undefined。
+   * 首访/分片场景真出现不同 id 时才透传；本约定当前无消费方，首个消费方必须用 `?? id`。
    */
   hubId?: string
   actions?: SiteAction[]

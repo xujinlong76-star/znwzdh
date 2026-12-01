@@ -131,21 +131,24 @@ CREATE UNIQUE INDEX IF NOT EXISTS events_event_id_uniq
 2. **把幂等键收进 `meta` 后由应用层保证**：客户端以 `sessionId` 为幂等键生成 `eventId = 'fv-' + sessionId`（`^[A-Za-z0-9_-]{1,64}$` 内），依赖 `recordEvent` 的 `meta LIKE` 预筛去重——但该预筛被 `if (eventId && payload.siteId && eventDay !== null)`（`events.ts:84`）挡住，无 `siteId` 直接跳过。**它要求改业务判定逻辑（去掉 `payload.siteId` 守卫）**，等于把「有没有 siteId」这条语义从存储层挪走，影响所有现存调用方。**否决**：修复面比缺陷本身大。
 3. **（采用）新增无 `siteId` 的部分唯一索引**：
    ```sql
-   CREATE UNIQUE INDEX IF NOT EXISTS events_event_id_nosite_uniq
-     ON events(kind, event_id, event_day)
+   CREATE UNIQUE INDEX IF NOT EXISTS events_event_id_null_site_uniq
+     ON events(kind, event_id)
      WHERE event_id IS NOT NULL AND site_id IS NULL
    ```
    与现有 `events_event_id_uniq`（`migrate.ts:727`，条件 `site_id` 参与键）**互补而不重叠**：带 `siteId` 的事件走旧索引，首访这类无站点的事件走新索引，两边的键都不再出现「NULL 不互斥」的空洞。PG / SQLite 双方言都支持部分索引（已有先例：`users_email_unique_idx`，`migrate.ts:717`）。
 
-**裁决状态：选项 3 已定（2026-12-01，架构裁定 + 总管批准）。** 落地约束三条：
+   > **索引键为什么不含 `event_day`（2026-12-01 修正，原定义含该列，实测拦不住）**：`repository/events.ts:82` 的 `eventDay = eventId && payload.siteId ? … : null` —— 无 `siteId` 时 `event_day` **恒为 NULL**，而 NULL 在唯一索引里彼此不互斥。也就是说把 `event_day` 放进键，等于在修 `site_id` NULL 空洞的同时，又用另一列 NULL 造出同一个空洞。这与 `site_id` 的问题是**同一个陷阱换了个列**，不是两件事。
+
+**裁决状态：选项 3 已定（2026-12-01，架构裁定 + 总管批准；索引键同日修正去 `event_day`）。** 落地约束四条：
 
 - 走 `packages/store/src/migrations/schema-migrations.ts` 的**新版本号**（不动 `migrate.ts:727` 的既有条目，也不改 `driver.ts` 的新库 DDL——新库同样经由迁移补齐，避免两处定义漂移）；
-- 迁移必须**幂等可重放**（`IF NOT EXISTS`），且在建索引前先清理可能存在的历史重复行，否则 `CREATE UNIQUE INDEX` 会失败并回滚整个版本；
-- 回滚：`DROP INDEX IF EXISTS events_event_id_nosite_uniq`，**不动数据行**——索引只是约束，删掉即回到当前行为，已落库事件全部保留。
+- 迁移必须**幂等可重放**（`IF NOT EXISTS`）。**不做自动删除**：建索引前先探测存量重复，有重复则拒绝建索引并把明细抛给人工判断（`CREATE UNIQUE INDEX` 本身也会失败，但报错难读）；
+- 回滚：`DROP INDEX IF EXISTS events_event_id_null_site_uniq`，**不动数据行**——索引只是约束，删掉即回到当前行为，已落库事件全部保留；
+- **这是无 `siteId` 事件的唯一兜底**：`repository/events.ts:82` 让无 siteId 行的 `event_day` 恒 NULL，同文件 `:84` 的预筛守卫 `if (eventId && payload.siteId && eventDay !== null)` 也一样要求 `siteId` —— 两条 app 层去重路径对无站点事件**同时失效**。索引不是在预筛之上再加一层保险，它是**仅有的一层**。这也意味着索引一旦失效，缺口会以「静默重复落库」的形式回归，不会有任何报错。
+
+**跨天语义（刻意更严，非缺陷）**：索引键去掉 `event_day` 后，同一个 `(kind, event_id)` 在无 `siteId` 下**跨天也只允许一行**，而不是像带 `siteId` 的旧索引那样按日桶重置。这是刻意的——首访会话、`vitals` 这类事件本就是「一次发生一条」的语义，按天重置会让端侧隔天重放绕过约束。代价是客户端**必须每次会话生成新的 `eventId`**（如 `fv-<sessionId>`，`sessionId` 过 `^[A-Za-z0-9_-]{1,64}$`，与 `telemetry.ts:103` 的 `eventId` 同口径，因为它会进 `meta LIKE` 预筛）；复用旧键会被正确拦下，这正是想要的。
 
 **落地前 `first_visit_navigation` 仍不得合入**（否则无 siteId 的事件没有幂等保护，分母会被端侧重放灌水，北极星从一开始就是错的）。索引迁移与事件字典**必须同一批提交**，不允许「先上埋点、索引下个迭代补」。
-
-**补充（同一缺口也打在 SPEC 的 AC-T2 上）**：SPEC `docs/specs/SPEC-收藏可达性-2026-11-30.md:65` 的 AC-T2 写「同一 `sessionId` 重复上报两次只落 1 行」，并把它归给 `eventId` 幂等（`:153` `replayed`）。按上面 `migrate.ts:727` 的索引键，**这条 AC 对无 `siteId` 的首访事件当前必然失败**——它不是「待实现」，而是「按现设计不可实现」。冻结时必须把 AC-T2 改成依赖缺口 A 的裁决结果，否则测试工程师会写出一个恒红的断言。
 
 ### 缺口 B：`meta` 构造的前置条件
 
@@ -159,6 +162,26 @@ CREATE UNIQUE INDEX IF NOT EXISTS events_event_id_uniq
 - **回滚**：从 `EVENT_KINDS` 删 `first_visit_navigation`、schema/meta 删 `sessionId`、前端删上报。**历史 events 行保留**（审计数据不删）；灰度期用 `kind = 'first_visit_navigation'` 查残留消费方。
 - **影响面**：`apps/api/src/routes/telemetry.ts`、`apps/web-overlay/src/lib/navhub-api.ts`、新增 `lib/visit-session.ts`、`packages/store/src/migrations/schema-migrations.ts`（缺口 A 选项 3 的索引迁移）。守卫测试三处（`home-diy-vault-telemetry-guard.test.ts:126/149`、`me-overview-settings-parity-guard.test.ts:223`、`plugin-funnel-denominator-guard.test.ts:259`）都是 `toContain` 逐值检查，**追加 kind 不会让它们变红**（已实测：6 个相关套件 106 个测试全绿）。
 - **不新增依赖、不新增表、不新增路由。**
+
+## 元规则：裁决变更的回写顺序（2026-12-01 立，W215）
+
+**这条规则源于同一类事故的第 4 次复发，而且第 4 次漏的就是源头文档本身。**
+
+事故链条：缺口 A 的索引键从「含 `event_day`」改成「不含」，裁定由总管与架构师讨论后变更，存储侧按新定义实施了，但 ADR 正文还写着旧 DDL。下游（SPEC / CHECK 四处）此前也各漏过一次。合计五处，其中一处就是本文件。
+
+**规则**（裁决一旦变更，按此顺序执行，不得跳步）：
+
+1. **先改 ADR 自身**。ADR 是裁决的源头，不是事后总结。源头没改，下游照着旧值改只会扩大不一致面。
+2. **再 `grep` 全 docs 找下游**，逐处回写：
+   ```bash
+   node -e "const{execSync}=require('child_process');console.log(execSync('git grep -n \"<被改的判定文本>\" -- docs',{encoding:'utf8'}))"
+   ```
+   注意搜的是**被改的具体文本**（旧 DDL、旧字段名、旧 kind 名），不是议题名——搜议题名会命中所有「提到过这件事」的地方，搜文本才命中「还写着旧值」的地方。
+3. **回写完成前，该裁决视为未生效**。下游还写着旧值，就是有人会照着旧值实现。
+
+**为什么必须写进 ADR 而不是只写进群规**：群消息会被冲掉、新人不会回读；ADR 是同一条裁决的唯一长期载体。写在正文里，下次有人改这条裁决时会先看到它。
+
+**自检方法**（可机械化）：本文件里 `event_day` 只应出现在「解释为何不含它」的说明句中，不应出现在任何 DDL 定义行。这条判断可以写成断言，见下方证据段。
 
 ## 本次实测证据
 

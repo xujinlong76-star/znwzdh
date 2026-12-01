@@ -40,6 +40,45 @@ describe('collectDramaSites', () => {
     expect(collectDramaSites(null)).toEqual([])
     expect(collectDramaSites(undefined)).toEqual([])
   })
+
+  it('兜底路径：只含漫剧子分类的导航也能被收到（标题「漫剧」不含「短剧」，须靠 DRAMA_CATEGORY_REFS）', () => {
+    const navOnlyManju = [
+      {
+        id: 'reg-video',
+        title: '影音娱乐',
+        items: [],
+        subCategories: [
+          {
+            id: 'reg-short-drama-manju',
+            slug: 'short-drama-manju',
+            title: '漫剧',
+            items: [
+              { id: 'm1', title: '红果漫剧', href: 'https://apps.apple.com/cn/app/id6745890963' },
+              { id: 'm2', title: '河马剧场', href: 'https://www.kuaikaw.cn/' },
+            ],
+          },
+        ],
+      },
+    ]
+    expect(collectDramaSites(navOnlyManju).map((s) => s.id)).toEqual(['m1', 'm2'])
+    // slug 形态同样命中兜底（id 被改名后仍不漏）
+    const navManjuSlugOnly = [
+      {
+        id: 'reg-video',
+        title: '影音娱乐',
+        items: [],
+        subCategories: [
+          {
+            id: 'other-id',
+            slug: 'short-drama-manju',
+            title: '漫剧',
+            items: [{ id: 'm1', title: '红果漫剧', href: 'https://apps.apple.com/cn/app/id6745890963' }],
+          },
+        ],
+      },
+    ]
+    expect(collectDramaSites(navManjuSlugOnly).map((s) => s.id)).toEqual(['m1'])
+  })
 })
 
 const NAV_WITH_AI = [

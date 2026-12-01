@@ -55,9 +55,11 @@ const DRAMA_CATEGORY_REFS = new Set([
   'short-drama',
   'short-drama-free',
   'short-drama-platform',
+  'short-drama-manju',
   'reg-short-drama',
   'reg-short-drama-free',
   'reg-short-drama-platform',
+  'reg-short-drama-manju',
 ])
 
 /** 判断 slug / id 是否属于短剧专区或其子分类 */

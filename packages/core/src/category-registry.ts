@@ -524,6 +524,9 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       // 「分发与变现」（5 单位 ≤ 7 单位上限）；基线标题「创作者分发与变现」8 单位超限，
       // 走 legacyTitles 继续解析，不改用户已见的目录名（与「畅看短剧」/「免费短剧」同款做法）。
       { slug: "short-drama-distribute", title: "分发与变现", titleEn: "Distribution & Monetization", description: "创作者的分发与变现后台：内容上架、分账结算、数据与商单", legacyTitles: ["创作者分发与变现"] },
+      // 2026-12-02 01:22 进化轮：短剧/漫剧 intake，新增「漫剧」二级（红果漫剧/河马剧场，2 站）。
+      // 标题「漫剧」2 单位 ≤ 7 单位上限，直接可用，无需 legacyTitles（线上标题与注册标题同为「漫剧」）。
+      { slug: "short-drama-manju", title: "漫剧", titleEn: "Manju Drama", description: "以动画与动态漫形式呈现的竖屏短剧入口" },
     ],
   },
 ];

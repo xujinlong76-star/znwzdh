@@ -5981,6 +5981,30 @@
                 "海外",
                 "付费"
               ]
+            },
+            {
+              "id": "nav-711fc1d2c5b3",
+              "hubId": "nav-711fc1d2c5b3",
+              "title": "繁花剧场",
+              "href": "https://apps.apple.com/cn/app/%E7%B9%81%E8%8A%B1%E5%89%A7%E5%9C%BA-%E5%85%A8%E7%BD%91%E8%BF%BD%E7%9F%AD%E5%89%A7%E5%BF%85%E5%A4%87%E7%A5%9E%E5%99%A8app/id6502927070",
+              "description": "全网追短剧平台，热门短剧免费看，含内购与会员；需在 App 内观看",
+              "icon": "",
+              "enabled": true,
+              "tags": [
+                "免费"
+              ]
+            },
+            {
+              "id": "nav-1d98144bf9da",
+              "hubId": "nav-1d98144bf9da",
+              "title": "喜番短剧",
+              "href": "https://apps.apple.com/cn/app/%E5%96%9C%E7%95%AA%E7%9F%AD%E5%89%A7/id6744434275",
+              "description": "快手出品的免费短剧平台，热门短剧免费畅享；需在 App 内观看",
+              "icon": "",
+              "enabled": true,
+              "tags": [
+                "免费"
+              ]
             }
           ]
         },
@@ -6041,6 +6065,42 @@
               "tags": [
                 "创作者平台",
                 "变现"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reg-short-drama-manju",
+          "title": "漫剧",
+          "description": "以动画与动态漫形式呈现的竖屏短剧入口",
+          "parentId": "reg-short-drama",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-ea6ba9e65ec8",
+              "hubId": "nav-ea6ba9e65ec8",
+              "title": "红果漫剧",
+              "href": "https://apps.apple.com/cn/app/%E7%BA%A2%E6%9E%9C%E6%BC%AB%E5%89%A7-%E7%83%AD%E9%97%A8%E7%B2%BE%E5%BD%A9%E6%BC%AB%E5%89%A7/id6745890963",
+              "description": "红果旗下专注漫剧的竖屏短剧平台，热门精彩漫剧免费看，含内购与广告；需在 App 内观看",
+              "icon": "",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "漫剧",
+                "热门"
+              ]
+            },
+            {
+              "id": "nav-1ba4d5ce43bb",
+              "hubId": "nav-1ba4d5ce43bb",
+              "title": "河马剧场",
+              "href": "https://www.kuaikaw.cn/",
+              "description": "免费网络短剧与漫剧平台，短剧、漫剧免费看，含内购与会员，广告解锁；站内含漫剧、2D漫、3D漫分类",
+              "icon": "",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "漫剧"
               ]
             }
           ]

@@ -197,7 +197,10 @@ describe('分享入口：分享失败必须说出来', () => {
 
   it('handleShareUrlHash 拿的是带原因的结果，失败分支里有 toast', () => {
     const body = dialog.slice(dialog.indexOf('const handleShareUrlHash'))
-    expect(body.includes('const out = exportPresetToUrlHash()')).toBe(true)
+    // 2026-12-02 首屏预算优化：编码模块改按需动态加载，exportPresetToUrlHash
+    // 转为 async，调用点随之 await——守卫按新行为改写（意图不变：拿带原因的
+    // 结果、失败必 toast，failureIsAnnounced 继续盯后半句）。
+    expect(body.includes('const out = await exportPresetToUrlHash()')).toBe(true)
     expect(failureIsAnnounced(body)).toBe(true)
   })
 
@@ -230,7 +233,10 @@ describe('分享入口：分享失败必须说出来', () => {
   })
 
   it('导出类型是「带原因的结果」，不再是可能为空的字符串', () => {
-    expect(hook.includes('useCallback((): ShareLinkOutcome =>')).toBe(true)
+    // 2026-12-02 首屏预算优化：编码模块改按需动态加载，导出转 async——
+    // 守卫按新行为改写（意图不变：结果仍是带原因的 ShareLinkOutcome，
+    // 只是经 Promise 交付；chunk 加载失败也折算成 ok:false 带原因）。
+    expect(hook.includes('useCallback(async (): Promise<ShareLinkOutcome> =>')).toBe(true)
     // 导出走 v1 信封（encodeVersionedShareLink），旧链接仍可读
     expect(hook.includes('encodeVersionedShareLink(')).toBe(true)
   })

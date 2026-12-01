@@ -1776,8 +1776,10 @@ function toCloudRow(item: LocalFavorite): CloudFavoriteLike {
  * 下线迁移去重（2026-11-30 19:22 轮）：增量行与本地行一律按 canonical siteId
  * 归一（resolveMovedSiteIdById）再 upsert / delete，否则多设备同步后同一站
  * 在本地出现新旧两行。同一批次里同一 canonical id 出现两次 add（多分片拼接
- * 会把同一行的两个版本拼进来）时按 mergeCloudRows 合并，不产第二行；墓碑
- * 按 canonical id 删，旧 id 的墓碑能删掉已归一到新 id 的本地行，删除优先于合并。
+ * 会把同一行的两个版本拼进来）时按 mergeCloudRows 合并，不产第二行。
+ * 墓碑按 canonical id 删，但已迁移旧 id 的墓碑有保护（P0，见下）：
+ * 只有同批里同时有该 canonical id 的墓碑时才删本地行，否则忽略——
+ * 迁移清理只推 remove(旧 id)，真删除一定同时带 canonical 墓碑。
  */
 export function applyFavoriteDelta(
   local: LocalFavorite[],
@@ -1804,9 +1806,28 @@ export function applyFavoriteDelta(
   // 本批次内由 delta 行新建/改写过的 canonical id；同批再次出现时走合并而非覆盖。
   const fresh = new Map<string, LocalFavorite>()
   const touchedByDelta = new Set<string>()
+  // P0 迁移保护（2026-12-01 16:22 轮）：先算出本批里哪些 canonical id 收到
+  // 了「直接落在 canonical id 上」的墓碑。已迁移旧 id 的墓碑只有在同批
+  // 也有该 canonical id 的墓碑时才代表真删除——真删除的写路径一定同时推
+  // remove(旧 id)+remove(canonical)（本地无 canonical 行时）或只推
+  // remove(canonical)（本地只有新行时）；迁移清理永远只推 remove(旧 id)。
+  // 否则（只有旧 id 墓碑）必须忽略：发起设备推 add(NEW)+remove(OLD) 后，
+  // 另一台设备的增量游标常常只拉到 OLD 墓碑（add 的 updated_at 太旧被
+  // 游标滤掉），按 canonical 删本地行会让收藏在该设备上永久消失。
+  // 「只删旧 id 行本身」在本函数里没有可删对象：本地 map 按 canonical id
+  // 建键，旧 id 行与新 id 行是同一条目，删条目就是删收藏——所以直接忽略。
+  const canonicalTombstoned = new Set<string>()
+  for (const remote of delta) {
+    if (remote.deletedAt != null && resolveMovedSiteIdById(remote.siteId) === remote.siteId) {
+      canonicalTombstoned.add(remote.siteId)
+    }
+  }
   for (const remote of delta) {
     const canonicalId = resolveMovedSiteIdById(remote.siteId)
     if (remote.deletedAt != null) {
+      // P0：已迁移旧 id 的墓碑、同批又没有 canonical 墓碑 → 迁移清理，
+      // 不是删除，忽略（依据见上面 canonicalTombstoned 的注释）。
+      if (canonicalId !== remote.siteId && !canonicalTombstoned.has(canonicalId)) continue
       map.delete(canonicalId)
       fresh.delete(canonicalId)
       touchedByDelta.delete(canonicalId)
@@ -2220,6 +2241,12 @@ export async function syncFavoritesToCloud(): Promise<CloudSyncResult> {
           (item) => item.siteId === cleanup.oldId && item.deletedAt != null && item.updatedAt === cleanup.at,
         )
         if (!ownTombstone) continue
+        // S-G1：同批里若有该 canonical id 的墓碑，说明另一台设备真的删了
+        // 它（真删除一定带 canonical 墓碑）——不放回，收窄并发删竞态。
+        const canonicalTombstone = aggregated.some(
+          (item) => item.siteId === cleanup.canonicalId && item.deletedAt != null,
+        )
+        if (canonicalTombstone) continue
         if (present.has(cleanup.canonicalId)) continue
         const kept = localByCanonical.get(cleanup.canonicalId)
         if (!kept) continue

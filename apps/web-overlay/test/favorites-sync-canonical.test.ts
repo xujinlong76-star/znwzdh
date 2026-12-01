@@ -511,6 +511,9 @@ describe("T-G3：跨设备增量丢行 P0（applyFavoriteDelta 直测）", () =>
 });
 
 describe("S3：同批双 add 合并不把本地 updatedAt 当水位", () => {
+  // blunt 取舍（1522-W6 §2.1 定稿已接受）：
+  // (a) 水位回退到 createdAt 后云端行几乎总赢，服务端赢会反向丢掉本地刚改完、还没推上去的真新编辑；
+  // (b) 同批双 add 先新后旧到达时，后到的旧值行会赢（水位只看 createdAt，旧值行 updatedAt 更大也压不住）。
   const localRow = {
     siteId: OLD_ID,
     title: "Remove.bg",

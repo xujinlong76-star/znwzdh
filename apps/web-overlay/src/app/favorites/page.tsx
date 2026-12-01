@@ -126,7 +126,7 @@ import {
 import {
   Shield, KeyRound, CheckCircle2, AlertTriangle,
   RefreshCw, CloudOff, Search, X, Package, Folder, FolderPlus, Pencil, Trash2, Check, LogIn, ChevronUp, ChevronDown, Tag,
-  Download, FileUp, CheckSquare, Square, Layers, Zap, Inbox, Link2, Moon, Sun,
+  Download, FileUp, CheckSquare, Square, Layers, Zap, Inbox, Link2, Moon, Sun, Sparkles,
 } from 'lucide-react'
 import {
   exportFavoritesToHtml,
@@ -1452,6 +1452,15 @@ export default function FavoritesPage() {
 
             {/* 右：1 个主动作 + 2 个高级下拉（导入 ▾ / 备份与导出 ▾） */}
             <div className="flex flex-wrap items-center gap-2">
+              {/* AC-A1（收藏可达性 SPEC/CHECK，2026-11-30 冻结）：/favorites 页必须有
+                  一处指向 /ask 的入口，链接可访问名含「问问我的收藏」，href === '/ask'。
+                  放操作区首位：收藏行为发生地 → 直接进「问问我的收藏」，与 brief 页卡片同语义。 */}
+              <Button asChild variant="outline" size="sm" className="h-8.5 rounded-xl text-xs gap-1.5 border-border/70">
+                <Link href="/ask">
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden />
+                  问问我的收藏
+                </Link>
+              </Button>
               {favorites.items.length === 0 ? (
                 /* 0 条时：导入书签提升为主视觉高亮按钮（当前页即可完成第一次行动） */
                 <Button

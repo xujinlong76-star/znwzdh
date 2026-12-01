@@ -124,6 +124,17 @@ const GROUPS: readonly GroupDefinition[] = [
         defaultBadge: 'E2EE 加密',
       },
       {
+        // AC-A2（收藏可达性 SPEC/CHECK，2026-11-30 冻结）：/me 页必须有一处
+        // 指向 /ask 的入口，链接可访问名须含「问问我的收藏」。放在「内容」组
+        // 收藏项之后——语义最近（在自己的收藏里带引用问答）。
+        href: '/ask',
+        label: '问问我的收藏',
+        hint: '带引用问答 · 结论链回原条目',
+        icon: Sparkles,
+        badgeKey: 'ask',
+        defaultBadge: 'AI 问答',
+      },
+      {
         href: '/me/history',
         label: '搜索历史',
         hint: '逐条删除或清空',
@@ -324,6 +335,7 @@ export function EntryGroups({
       import: '0-RTT 解析',
       workspaces: '个人空间',
       custom: '自由排版',
+      ask: 'AI 问答',
     })
   }, [favoritesCount, installedPluginsCount, searchesCount, vaultExists, profileReady, anonymous, settings])
 

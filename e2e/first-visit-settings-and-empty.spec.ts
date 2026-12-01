@@ -344,3 +344,30 @@ test.describe('AC-3.3 · 未全隐藏但工作台无匹配 → 另一句文案 +
       .toBeGreaterThan(0);
   });
 });
+
+/**
+ * AC-A1 / AC-A2（收藏可达性 SPEC/CHECK，2026-11-30 冻结；ADR-0008 accepted）：
+ *   AC-A1：goto('/favorites') → getByRole('link',{name:/问问我的收藏/}) 计数 1，且 href === '/ask'
+ *   AC-A2：goto('/me')        → getByRole('link',{name:/问问我的收藏/}) 计数 1
+ * 断言照 AC 原文，不额外加口径。入口是真实 <Link>（不是 router.push），爬虫可跟随。
+ */
+test.describe('AC-A1/A2 · 收藏可达性入口：/favorites 与 /me 各有且仅有一处「问问我的收藏」', () => {
+  test.use({ viewport: DESKTOP });
+
+  test('AC-A1 · /favorites 有且仅有一处 href="/ask" 的「问问我的收藏」入口', async ({ page }) => {
+    await page.goto('/favorites');
+    const entry = page.getByRole('link', { name: /问问我的收藏/ });
+    await expect(entry).toHaveCount(1, { timeout: 60_000 });
+    await expect(entry).toBeVisible();
+    // AC-A1 明文要求断言 href，而不是只看名字
+    expect(await entry.getAttribute('href')).toBe('/ask');
+  });
+
+  test('AC-A2 · /me 有且仅有一处「问问我的收藏」入口', async ({ page }) => {
+    await page.goto('/me');
+    const entry = page.getByRole('link', { name: /问问我的收藏/ });
+    await expect(entry).toHaveCount(1, { timeout: 60_000 });
+    await expect(entry).toBeVisible();
+    expect(await entry.getAttribute('href')).toBe('/ask');
+  });
+});

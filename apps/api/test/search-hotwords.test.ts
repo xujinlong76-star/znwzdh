@@ -165,4 +165,21 @@ describe("GET /api/search/hotwords 种子兜底", () => {
       expect(zeroQueries.has(seed)).toBe(false);
     }
   });
+
+  it("种子词进了零结果集：applySeedFallback 跳过它，补下一位种子", async () => {
+    const topSpy = vi.spyOn(ctx.repo, "suggestableTopQueries").mockResolvedValue([]);
+    const zeroSpy = vi.spyOn(ctx.repo, "zeroResultQueries").mockResolvedValue([
+      { query: "短剧", count: 2, lastAt: Date.now() },
+    ]);
+    try {
+      const res = await hotwords();
+      expect(res.statusCode).toBe(200);
+      const body = res.json() as { hotwords: string[]; suggestionsSeeded?: boolean };
+      expect(body.hotwords).toEqual(["抠图", "考研", "AI", "小说", "简历", "导航", "音乐", "电影"]);
+      expect(body.suggestionsSeeded).toBe(true);
+    } finally {
+      topSpy.mockRestore();
+      zeroSpy.mockRestore();
+    }
+  });
 });

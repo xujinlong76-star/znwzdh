@@ -82,14 +82,28 @@ export function resolveMovedSiteId(
   href: string,
   aliases: Readonly<Record<string, string>> = MOVED_SITE_ALIASES,
 ): string | undefined {
+  return resolveMovedAliasKey(href, aliases)?.targetId
+}
+
+/**
+ * 旧 href 命中的别名表键（与 resolveMovedSiteId 同款两级匹配）：
+ * 指纹精确命中返回指纹本身，host-only 回退返回 host。
+ * findMovedFavorites 用它当关闭持久化的别名键——新迁移别名出现时
+ * 键不同，横幅重新出现；只返回目标 id，不改写 href。
+ */
+export function resolveMovedAliasKey(
+  href: string,
+  aliases: Readonly<Record<string, string>> = MOVED_SITE_ALIASES,
+): { targetId: string; aliasKey: string } | undefined {
   const fingerprint = fingerprintUrl(href ?? '').replace(/\/+$/, '')
   if (!fingerprint) return undefined
   const exact = aliases[fingerprint]
-  if (exact) return exact
+  if (exact) return { targetId: exact, aliasKey: fingerprint }
   // host-only 回退：指纹形如 host[port]path[?query]，取 `/`/`?` 前一段
   // 再剥非默认端口，剩下的才是完整 host；按完整 host 相等匹配。
   const host = fingerprint.split(/[/?]/, 1)[0]?.replace(/:\d+$/, '') ?? ''
-  return host ? aliases[host] : undefined
+  const byHost = host ? aliases[host] : undefined
+  return byHost ? { targetId: byHost, aliasKey: host } : undefined
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -206,4 +220,93 @@ export function resolveFavorites<T extends FavoriteDisplayFields>(
     return resolved
   })
   return changed ? out : favorites
+}
+
+/** 一条已迁移收藏：原始行 + 目标 live id + 关闭持久化用的别名键。 */
+export interface MovedFavorite<T extends FavoriteDisplayFields> {
+  favorite: T
+  targetId: string
+  aliasKey: string
+}
+
+/**
+ * 收藏页已迁移弱提示的触发判定（S1）。
+ *
+ * 输入是当前可见视图的原始行（回填前快照），返回其中已迁移的行：
+ * - `custom_site_*` 自定义链接排除；
+ * - id 归一（`resolveMovedSiteIdById`）或 href 归一（别名表）命中其一；
+ * - 目标 id 必须在 live 索引中存在——索引未就绪（null）时返回空，
+ *   避免索引没到就说“已为你更新”；
+ * - 回填后 title/href 确实不同（快照已是新值时用户看不到变化，不提示）。
+ * 只判定、不改写任何行；文案与关闭持久化由调用方负责。
+ */
+export function findMovedFavorites<T extends FavoriteDisplayFields>(
+  favorites: readonly T[],
+  index: Map<string, LiveSiteEntry> | null,
+  aliases: Readonly<Record<string, string>> = MOVED_SITE_ALIASES,
+): MovedFavorite<T>[] {
+  if (!index || favorites.length === 0) return []
+  const out: MovedFavorite<T>[] = []
+  for (const favorite of favorites) {
+    if (!favorite || typeof favorite.siteId !== 'string') continue
+    if (favorite.siteId.startsWith('custom_site_')) continue
+    let targetId: string | undefined
+    let aliasKey: string | undefined
+    const byId = resolveMovedSiteIdById(favorite.siteId)
+    if (byId !== favorite.siteId) {
+      targetId = byId
+      aliasKey = `id:${favorite.siteId}`
+    } else {
+      const byHref = resolveMovedAliasKey(favorite.href, aliases)
+      if (byHref) {
+        targetId = byHref.targetId
+        aliasKey = `href:${byHref.aliasKey}`
+      }
+    }
+    if (!targetId || !aliasKey) continue
+    if (!index.has(targetId)) continue
+    const resolved = resolveFavorite(favorite, index, aliases)
+    if (resolved.title === favorite.title && resolved.href === favorite.href) continue
+    out.push({ favorite, targetId, aliasKey })
+  }
+  return out
+}
+
+/**
+ * S1 横幅关闭持久化键：值是已关闭的迁移别名键 JSON 数组。
+ * 按别名键存——新迁移别名出现时键不同，横幅重新出现。
+ */
+export const MOVED_NOTICE_DISMISSED_KEY = 'navhub.favorites.moved-notice.dismissed.v1'
+
+function movedNoticeStorage(): Storage | null {
+  try {
+    const storage = (globalThis as { localStorage?: Storage }).localStorage
+    return storage ?? null
+  } catch {
+    return null
+  }
+}
+
+export function readDismissedMovedNoticeAliases(): Set<string> {
+  try {
+    const raw = movedNoticeStorage()?.getItem(MOVED_NOTICE_DISMISSED_KEY)
+    if (!raw) return new Set()
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return new Set()
+    return new Set(parsed.filter((value): value is string => typeof value === 'string'))
+  } catch {
+    return new Set()
+  }
+}
+
+export function dismissMovedNoticeAliases(aliasKeys: readonly string[]): void {
+  try {
+    const storage = movedNoticeStorage()
+    if (!storage) return
+    const next = readDismissedMovedNoticeAliases()
+    for (const key of aliasKeys) next.add(key)
+    storage.setItem(MOVED_NOTICE_DISMISSED_KEY, JSON.stringify([...next]))
+  } catch {
+    // 关不掉只影响本次会话的横幅复现，不影响收藏本身
+  }
 }

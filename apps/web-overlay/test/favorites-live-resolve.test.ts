@@ -1,10 +1,14 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import {
   buildLiveIndex,
+  dismissMovedNoticeAliases,
+  findMovedFavorites,
   flattenNavigationItems,
+  MOVED_NOTICE_DISMISSED_KEY,
+  readDismissedMovedNoticeAliases,
   resolveFavorite,
   resolveFavorites,
   resolveMovedSiteId,
@@ -384,5 +388,126 @@ describe('parseUniversalBookmarks 子路径归一（F5）', () => {
     for (const item of parsed.items) expect(item.siteId).toBe('nav-6f5f8bed5bfb')
     expect(parsed.items[0]!.href).toContain('/remove-background')
     expect(parsed.items[1]!.href).toContain('/zh')
+  })
+})
+
+/**
+ * S1 收藏页已迁移弱提示（2026-12-01 16:22 轮 W7）。
+ * 触发须同时满足：live 索引就绪、当前可见视图里有已迁移行、目标在索引中、
+ * 回填后 title/href 确实不同；自定义链接排除。
+ */
+describe('findMovedFavorites（S1 弱提示触发判定）', () => {
+  it('id 归一：旧 remove.bg id 行命中，目标 Pixlr，别名键为旧 id', () => {
+    const old = OLD_REMOVE_BG()
+    const moved = findMovedFavorites([old], INDEX)
+    expect(moved).toHaveLength(1)
+    expect(moved[0]).toMatchObject({
+      targetId: 'nav-6f5f8bed5bfb',
+      aliasKey: 'id:nav-03b44480b539',
+    })
+    expect(moved[0]!.favorite).toBe(old)
+  })
+
+  it('href 归一：浏览器导入的 bm-* 行按旧 href 命中，别名键为别名表键', () => {
+    const imported = fav({ siteId: 'bm-12345678-16', title: 'Remove.bg', href: 'https://www.remove.bg' })
+    const moved = findMovedFavorites([imported], INDEX)
+    expect(moved).toHaveLength(1)
+    expect(moved[0]).toMatchObject({ targetId: 'nav-6f5f8bed5bfb', aliasKey: 'href:remove.bg' })
+  })
+
+  it('href 子路径同样命中（host-only 回退）', () => {
+    const imported = fav({ siteId: 'bm-777-16', title: 'Remove.bg', href: 'https://remove.bg/remove-background' })
+    expect(findMovedFavorites([imported], INDEX)).toHaveLength(1)
+  })
+
+  it('自定义链接 custom_site_* 排除，哪怕 href 是已下线域名', () => {
+    const custom = fav({
+      siteId: 'custom_site_1700000000000_ab12',
+      title: '我自己的抠图',
+      href: 'https://www.remove.bg',
+    })
+    expect(findMovedFavorites([custom], INDEX)).toEqual([])
+  })
+
+  it('索引未就绪（null）：返回空，横幅隐藏但不记为已关闭', () => {
+    expect(findMovedFavorites([OLD_REMOVE_BG()], null)).toEqual([])
+  })
+
+  it('目标 id 不在索引中：不提示（不说“已为你更新”的假话）', () => {
+    const indexWithoutPixlr = buildLiveIndex([OTHER_ENTRY, NO_ICON_ENTRY])
+    expect(findMovedFavorites([OLD_REMOVE_BG()], indexWithoutPixlr)).toEqual([])
+  })
+
+  it('快照已是新值（title/href 与 live 一致）：不提示，用户看不到变化', () => {
+    const alreadyNew = fav({
+      siteId: 'nav-03b44480b539',
+      title: 'Pixlr Remove BG',
+      href: 'https://pixlr.com/remove-background',
+    })
+    expect(findMovedFavorites([alreadyNew], INDEX)).toEqual([])
+  })
+
+  it('混合列表：只返回已迁移行，未迁移行排除，计数按行数', () => {
+    const other = fav({ siteId: 'nav-other', title: '某站新名', href: 'https://example.com/new' })
+    const imported = fav({ siteId: 'bm-999-16', title: 'Remove.bg', href: 'https://remove.bg' })
+    const moved = findMovedFavorites([OLD_REMOVE_BG(), other, imported], INDEX)
+    expect(moved).toHaveLength(2)
+    expect(moved.map((m) => m.favorite.siteId)).toEqual(['nav-03b44480b539', 'bm-999-16'])
+  })
+
+  it('空列表返回空数组', () => {
+    expect(findMovedFavorites([], INDEX)).toEqual([])
+  })
+})
+
+/** S1 关闭持久化：按别名键存进 localStorage，node 环境下用内存替身。 */
+describe('moved notice dismissal storage（S1 关闭持久化）', () => {
+  const realLocalStorage = (globalThis as Record<string, unknown>).localStorage
+  let store: Map<string, string>
+
+  beforeEach(() => {
+    store = new Map<string, string>()
+    ;(globalThis as Record<string, unknown>).localStorage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value)
+      },
+      removeItem: (key: string) => {
+        store.delete(key)
+      },
+      clear: () => store.clear(),
+      key: (index: number) => [...store.keys()][index] ?? null,
+      length: 0,
+    } as Storage
+  })
+
+  afterEach(() => {
+    if (realLocalStorage === undefined) {
+      delete (globalThis as Record<string, unknown>).localStorage
+    } else {
+      ;(globalThis as Record<string, unknown>).localStorage = realLocalStorage
+    }
+  })
+
+  it('默认未关闭：读到空集；关闭后读回已存别名键', () => {
+    expect(readDismissedMovedNoticeAliases()).toEqual(new Set())
+    dismissMovedNoticeAliases(['id:nav-03b44480b539'])
+    expect(readDismissedMovedNoticeAliases()).toEqual(new Set(['id:nav-03b44480b539']))
+    expect(store.get(MOVED_NOTICE_DISMISSED_KEY)).toBe('["id:nav-03b44480b539"]')
+  })
+
+  it('关闭合并已有键，不覆盖其他别名', () => {
+    dismissMovedNoticeAliases(['id:nav-03b44480b539'])
+    dismissMovedNoticeAliases(['href:remove.bg'])
+    expect(readDismissedMovedNoticeAliases()).toEqual(
+      new Set(['id:nav-03b44480b539', 'href:remove.bg']),
+    )
+  })
+
+  it('损坏或非数组的存值按未关闭处理，不抛错', () => {
+    store.set(MOVED_NOTICE_DISMISSED_KEY, 'not json{')
+    expect(readDismissedMovedNoticeAliases()).toEqual(new Set())
+    store.set(MOVED_NOTICE_DISMISSED_KEY, '{"a":1}')
+    expect(readDismissedMovedNoticeAliases()).toEqual(new Set())
   })
 })

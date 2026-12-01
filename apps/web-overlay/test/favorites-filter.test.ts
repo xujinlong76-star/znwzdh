@@ -145,7 +145,13 @@ describe("源码守卫：筛选真的接在页面上，且两种「空」不混�
     expect(src.slice(filteredAt, filteredAt + 300)).toContain("filterFavorites(favorites.items, favoriteQuery)");
     const visibleAt = src.indexOf("const visibleFavorites = useMemo(");
     expect(visibleAt).toBeGreaterThan(-1);
-    expect(src.slice(visibleAt, visibleAt + 300)).toContain("filteredFavorites");
+    // S1（2026-12-01 16:22 轮）：回填集中在 visibleFavorites 一处，但原始行
+    // 先落在 visibleRawFavorites（回填前快照，S1 判定用它）——可见视图
+    // 仍源自筛选结果，只是多了一级派生，链路未断。
+    expect(src.slice(visibleAt, visibleAt + 300)).toContain("visibleRawFavorites");
+    const rawAt = src.indexOf("const visibleRawFavorites = useMemo(");
+    expect(rawAt).toBeGreaterThan(-1);
+    expect(src.slice(rawAt, rawAt + 300)).toContain("filteredFavorites");
   });
 
   it("筛选条只在确实有收藏时出现，并且是受控输入 + 可清除", () => {

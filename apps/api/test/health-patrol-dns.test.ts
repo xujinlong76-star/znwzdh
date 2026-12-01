@@ -139,6 +139,6 @@ describe("blocked-ip 不走跳过", () => {
     expect(await ctx.repo.getConsecutiveFailures(siteId)).toBe(1);
     const rows = await ctx.repo.recentHealthChecks(siteId, 5);
     expect(rows).toHaveLength(1);
-    expect(rows[0]!.error).toContain("受保护网段");
+    expect(rows[0]!.error).toContain("受保护地址");
   });
 });

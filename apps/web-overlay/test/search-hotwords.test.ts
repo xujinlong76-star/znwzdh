@@ -21,6 +21,10 @@ import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { HotwordChips } from '../src/app/search/search-results'
+// 与伪守卫门禁同一套掩码语义：只去注释、保留字符串与 JSX 文本。
+// 直接复用 scripts/ 的导出，避免测试手抄一份实现后与门禁悄悄分叉
+// （该脚本有 invokedDirectly 守卫，import 不会触发它的 main）。
+import { stripCommentsOnly } from '../../../scripts/check-pseudo-guards.mjs'
 
 // mock 卫生兜底：本文件有跨模块 vi.mock，isolate:false 下同 worker 的
 // 后续文件会看到留下的 mock，这里统一清掉（drama-due-badge.test.ts 同款）。
@@ -94,7 +98,13 @@ describe('热词接线：page.tsx 取数、SearchResults 空态挂载', () => {
 
   it('HotwordChips 是纯服务端组件：search-results.tsx 无 use client，chips 不用客户端岛', () => {
     const src = overlaySource(RESULTS)
-    expect(src).not.toContain("'use client'")
-    expect(src).not.toContain('"use client"')
+    // 守卫语义不变：目标仍是「该文件不得是客户端组件」。
+    // 但必须在**剥掉注释后**再查——直接对全文查字面量，注释里一写这几个字就误红，
+    // 那是伪守卫的「剥注释后才该断言」家族（check-pseudo-guards C2 同源）。
+    // 用的是与门禁同一套掩码语义：只去注释，保留字符串与 JSX 文本，
+    // 因此**真实的客户端指令（无论写在文件头还是字符串里）照样会被抓到**。
+    const code = stripCommentsOnly(src)
+    expect(code).not.toContain("'use client'")
+    expect(code).not.toContain('"use client"')
   })
 })

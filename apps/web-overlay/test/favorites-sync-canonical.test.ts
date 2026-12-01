@@ -14,12 +14,28 @@
  *
  * 注意：本文件写在 W1 实现落定之前，6 条用例在修复前均为红（断言失败），
  * 修复后应全绿。红的原因必须是下面的断言本身，而不是脚手架错误。
+ *
+ * 2026-12-01 16:22 轮补齐（W4 复审的测试缺口 T-G1/T-G2/T-G3 + P1 回归）：
+ *   T-G1：回包守卫触发路径（增量回包里本站清理墓碑 + add 同批时本地行被放回）；
+ *         ② 为 S-G1 加固——同批另有 canonical 墓碑（他设备真删）时守卫不放回。
+ *   T-G2：已删行的双 remove（登录批量 ops 含 remove(旧 id) + remove(canonical)）。
+ *   T-G3：跨设备增量丢行 P0（applyFavoriteDelta 直测）：[add(NEW), tombstone(OLD)]
+ *         存活；[tombstone(OLD), tombstone(NEW)] 删除；本地 NEW 行 + 单条旧 id
+ *         墓碑也存活。
+ *   P1：匿名删除已迁移收藏（toggleFavoriteSite 取消旧 id 行）须 DELETE 旧 id
+ *       与 canonical id 各一次，否则云端 NEW 行下次同步复活。
+ * 红/绿预期（2026-12-01 16:22 轮 W1 修前实测为准，见 worker 笔记）：
+ *   T-G1①、T-G2、T-G3② 在 15:22 轮 W1 已落地的实现上已是绿——它们锁的是
+ *   已有行为，不是新修；T-G1②、T-G3①、T-G3③、P1 在 W1 修前为红。
+ * 已知冲突：T-G3③ 与 `favorites-sync.test.ts`“旧 id 墓碑删掉已归一到新 id 的
+ * 本地行”一条直接矛盾——后者锁的是 P0 易丢行为，W1 修 P0 时必须同步改掉
+ * 那条旧用例（本文件不碰它）。
  * 镜像：本文件须与 apps/web/test/favorites-sync-canonical.test.ts
  * 逐字节一致（vitest 只收 apps/web/test/**，check-web-overlay 会拦漂移）。
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { syncFavoritesToCloud } from "../src/hooks/useFavorites";
+import { applyFavoriteDelta, syncFavoritesToCloud } from "../src/hooks/useFavorites";
 
 /** remove.bg 旧导航 id → Pixlr Remove BG（MOVED_SITE_ID_ALIASES 的唯一一条） */
 const OLD_ID = "nav-03b44480b539";
@@ -306,5 +322,209 @@ describe("T1：skipped-restore 按 canonical id（F3 未覆盖）", () => {
     expect(r.nextItems).toHaveLength(1);
     expect(r.nextItems?.[0]?.note).toBe("A版备注");
     expect(lastStore[DIRTY_KEY]).toBe(JSON.stringify([OLD_ID]));
+  });
+});
+
+describe("T-G1：回包守卫触发路径（S0 回包守卫回归）", () => {
+  /** 本次 remove op 的 at：Date.now 钉死，墓碑 updatedAt 与之相等才算「本站清理的墓碑」 */
+  const FIXED_NOW = 1700000100000;
+
+  it("① 增量回包里本站清理墓碑 + add 同批：本地行被放回，不静默丢失", async () => {
+    // 本机刚推 add(NEW) + remove(OLD)：服务端按 updated_at 升序回包，
+    // 墓碑恒排在 add 之后；applyFavoriteDelta 会先建行再按墓碑删行，
+    // 回包守卫须把本机仍持有的这行（改写为 canonical id）放回原位。
+    signedInWithDirty([{ siteId: OLD_ID, note: "旧备注", createdAt: 1000, updatedAt: 5000 }], [OLD_ID], "100");
+    const { syncFavoritesToCloud: sync } = await mountedModule();
+    stubFetch([200], {
+      200: syncBody({
+        applied: 2,
+        skipped: 0,
+        skippedSiteIds: [],
+        items: [
+          { siteId: NEW_ID, note: "旧备注", updatedAt: 1700000060000 },
+          { siteId: OLD_ID, deletedAt: 900, updatedAt: FIXED_NOW },
+        ],
+        version: 200,
+      }),
+    });
+    const spy = vi.spyOn(Date, "now").mockReturnValue(FIXED_NOW);
+    try {
+      const r = await sync();
+      expect(r.ok).toBe(true);
+      // 本站清理的墓碑不计入「另一台设备删除」
+      expect(r.remoteRemoved).toBe(0);
+      expect(r.nextItems?.map((i) => i.siteId)).toEqual([NEW_ID]);
+      expect(r.nextItems?.[0]?.note).toBe("旧备注");
+      expect(lastStore[DIRTY_KEY]).toBe("[]");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("② S-G1 加固：同批另有 canonical 墓碑（他设备真删）时守卫不放回", async () => {
+    // 与①同一批回包，但另一台设备同时删了该收藏（canonical 墓碑也在批里）：
+    // 这是真删除意图，守卫放回会把已删收藏复活，必须不放回。
+    signedInWithDirty([{ siteId: OLD_ID, note: "旧备注", createdAt: 1000, updatedAt: 5000 }], [OLD_ID], "100");
+    const { syncFavoritesToCloud: sync } = await mountedModule();
+    stubFetch([200], {
+      200: syncBody({
+        applied: 3,
+        skipped: 0,
+        skippedSiteIds: [],
+        items: [
+          { siteId: NEW_ID, note: "旧备注", updatedAt: 1700000060000 },
+          { siteId: OLD_ID, deletedAt: 900, updatedAt: FIXED_NOW },
+          { siteId: NEW_ID, deletedAt: 1700000200000, updatedAt: 1700000200000 },
+        ],
+        version: 200,
+      }),
+    });
+    const spy = vi.spyOn(Date, "now").mockReturnValue(FIXED_NOW);
+    try {
+      const r = await sync();
+      expect(r.ok).toBe(true);
+      expect(r.remoteRemoved).toBe(1);
+      expect(r.nextItems).toEqual([]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe("T-G2：已删行的双 remove（登录批量）", () => {
+  it("本地已删的迁移行：ops 同时含 remove(旧 id) + remove(canonical)，新设备不复活", async () => {
+    // 脏集合里有已不在本地列表的旧 id：只删旧 id 会让新设备首次全量同步
+    // 时把云端新 id 行拉回来复活——两个都删。
+    signedInWithDirty([{ siteId: "x", note: "其它", createdAt: 1000, updatedAt: 4000 }], [OLD_ID], "100");
+    const { syncFavoritesToCloud: sync } = await mountedModule();
+    const calls = stubFetch([200], {
+      200: syncBody({ applied: 2, skipped: 0, skippedSiteIds: [], items: [], version: 200 }),
+    });
+    const r = await sync();
+    expect(r.ok).toBe(true);
+
+    const ops = batchOps(calls);
+    // 已删的迁移行只产生两个 remove，不产生任何 add
+    expect(ops.filter((o) => o.op === "add")).toEqual([]);
+    expect(ops.filter((o) => o.op === "remove" && o.siteId === OLD_ID)).toHaveLength(1);
+    expect(ops.filter((o) => o.op === "remove" && o.siteId === NEW_ID)).toHaveLength(1);
+    expect(r.nextItems?.map((i) => i.siteId)).toEqual(["x"]);
+    expect(lastStore[DIRTY_KEY]).toBe("[]");
+  });
+});
+
+describe("T-G3：跨设备增量丢行 P0（applyFavoriteDelta 直测）", () => {
+  const oldLocal = {
+    siteId: OLD_ID,
+    title: "Remove.bg",
+    href: "https://remove.bg/",
+    createdAt: 100,
+    note: "本地备注",
+  };
+  const newLocal = {
+    siteId: NEW_ID,
+    title: "Pixlr Remove BG",
+    href: "https://pixlr.com/remove-background/",
+    createdAt: 200,
+  };
+
+  it("① [add(NEW), tombstone(OLD)]：同批只有旧 id 墓碑时收藏存活", async () => {
+    // 设备 B 的增量游标滤掉了 add（at 是本地旧 updatedAt），只拉到 OLD 墓碑；
+    // 服务端按 updated_at 升序回包，墓碑恒排在 add 之后。没有 canonical
+    // 墓碑同批出现时，旧 id 墓碑只是迁移清理，不能删 canonical 行。
+    const updated = applyFavoriteDelta([oldLocal], [
+      {
+        id: "fav-new",
+        siteId: NEW_ID,
+        folderId: null,
+        note: "云端备注",
+        createdAt: 200,
+        updatedAt: 500,
+        site: { title: "Pixlr Remove BG", url: "https://pixlr.com/remove-background/" } as unknown as Parameters<
+          typeof applyFavoriteDelta
+        >[1][number]["site"],
+      },
+      {
+        id: "fav-old",
+        siteId: OLD_ID,
+        folderId: null,
+        note: null,
+        createdAt: 100,
+        updatedAt: 900,
+        deletedAt: 900,
+        site: null,
+      },
+    ]);
+    expect(updated).toHaveLength(1);
+    expect(updated[0]?.siteId).toBe(NEW_ID);
+    expect(updated[0]?.note).toBe("云端备注");
+  });
+
+  it("② [tombstone(OLD), tombstone(NEW)]：双墓碑同批时真删除，收藏删除", async () => {
+    // 真删除的写路径一定同时推 remove(旧 id) + remove(canonical)：
+    // 同批出现 canonical 墓碑，旧 id 墓碑才有删 canonical 行的效力。
+    const updated = applyFavoriteDelta([oldLocal], [
+      {
+        id: "fav-old",
+        siteId: OLD_ID,
+        folderId: null,
+        note: null,
+        createdAt: 100,
+        updatedAt: 900,
+        deletedAt: 900,
+        site: null,
+      },
+      {
+        id: "fav-new",
+        siteId: NEW_ID,
+        folderId: null,
+        note: null,
+        createdAt: 200,
+        updatedAt: 950,
+        deletedAt: 950,
+        site: null,
+      },
+    ]);
+    expect(updated).toEqual([]);
+  });
+
+  it("③ 本地 NEW 行 + 单条旧 id 墓碑：没有 canonical 墓碑时不删行", async () => {
+    const updated = applyFavoriteDelta([newLocal], [
+      {
+        id: "fav-old",
+        siteId: OLD_ID,
+        folderId: null,
+        note: null,
+        createdAt: 100,
+        updatedAt: 900,
+        deletedAt: 900,
+        site: null,
+      },
+    ]);
+    expect(updated).toHaveLength(1);
+    expect(updated[0]?.siteId).toBe(NEW_ID);
+  });
+});
+
+describe("P1：匿名删除已迁移收藏不再复活", () => {
+  it("toggle 取消旧 id 收藏：DELETE 旧 id 与 canonical id 各一次", async () => {
+    // 匿名路径没有登录批量双 remove 兜底：只 DELETE 已墓碑的旧 id 行
+    // （changes=0，仍回 200），云端 NEW 行纹丝不动，下次同步复活。
+    // 删旧 id 行时必须同时 DELETE canonical id。
+    anonUser([OLD_ID]);
+    const mod = await mountedModule();
+    const calls = stubFetch([200], { 200: EMPTY_CLOUD });
+    const after = await mod.toggleFavoriteSite({
+      siteId: OLD_ID,
+      title: "Remove.bg",
+      href: "https://remove.bg/",
+    });
+    expect(after).toBe(false);
+    expect(mod.__getSharedFavoritesForTests()).toEqual([]);
+
+    const deletes = calls.filter((c) => c.method === "DELETE");
+    expect(deletes.map((c) => c.url).sort()).toEqual(
+      ["/api/hub/favorites/" + NEW_ID, "/api/hub/favorites/" + OLD_ID].sort(),
+    );
   });
 });

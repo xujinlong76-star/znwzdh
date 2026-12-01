@@ -669,7 +669,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
             <Button
               variant="ghost"
               size="icon"
-              className="h-11 w-11 rounded-lg md:hidden text-muted-foreground hover:text-foreground"
+              className="h-11 w-11 rounded-lg lg:hidden text-muted-foreground hover:text-foreground"
               onClick={() => onToggleSidebar()}
               title="打开菜单"
               aria-label="打开菜单"

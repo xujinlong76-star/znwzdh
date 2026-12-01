@@ -224,7 +224,12 @@ export interface NavigationSubItem {
   description?: string
   icon?: string
   useDefaultIcon?: boolean
-  enabled: boolean
+  /**
+   * 是否启用。缺省即启用（2026-12-01 首屏 payload 瘦身：4,823 条里 `true` 占
+   * 绝大多数，序列化出来是纯噪音，processNavigationSubItem 只在 `false` 时写出）。
+   * 所有消费方都必须按 `!== false` 判定，不得写成 `if (item.enabled)`。
+   */
+  enabled?: boolean
   tags?: string[]
   /**
    * 中枢站点 id（03 §2.3 步骤 2）：情况一 hubId = id（W1 实测）。

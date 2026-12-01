@@ -1739,7 +1739,7 @@ export function NavigationContent({
   return (
     <InitialViewModeProvider value={ssrCardDisplayMode}>
     <div className="flex flex-col md:flex-row min-h-screen">
-      <nav aria-label="站点分类导航" className="hidden md:block relative z-20">
+      <nav aria-label="站点分类导航" className="hidden lg:block relative z-20">
         <Sidebar
           navigationData={sidebarNavigationData}
           siteInfo={siteData}
@@ -1751,7 +1751,7 @@ export function NavigationContent({
       </nav>
 
       <div className={cn(
-        "fixed inset-0 z-50 md:hidden",
+        "fixed inset-0 z-50 lg:hidden",
         isSidebarOpen ? "opacity-100" : "opacity-0 pointer-events-none"
       )}>
         <div
@@ -1855,7 +1855,7 @@ export function NavigationContent({
                   type="button"
                   onClick={handleToggleSidebar}
                   aria-label="打开分类导航"
-                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-background text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11 md:hidden cursor-pointer"
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-background text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11 lg:hidden cursor-pointer"
                 >
                   <Menu className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -1999,7 +1999,7 @@ export function NavigationContent({
         {viewMode !== 'workbench' && !isCategoryFocused && sortedCategories.length > 0 && !isModuleHidden('mod:workspace-bar') && (
           <div data-feature-id="mod:workspace-bar" className="relative">
             <CategoryQuickJumpBar
-              className="md:hidden"
+              className="lg:hidden"
               categories={sortedCategories.map((cat) => ({
                 id: cat.id,
                 title: cat.title,

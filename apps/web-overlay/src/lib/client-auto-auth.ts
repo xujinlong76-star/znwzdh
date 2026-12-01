@@ -35,16 +35,19 @@ export async function ensureAdminSession(): Promise<boolean> {
  * 为什么不用上面的 ensureAdminSession：它只认 session 里的 role/id，
  * 而 GitHub 白名单管理员（NAVHUB_ADMIN_IDS）登录后 session 里没有 role、
  * id 是 GitHub 数字 id，会被误判为非管理员——按钮一藏，这类管理员反而
- * 丢掉了自己有权限用的入口（回归）。这里直接探 GET /api/videos/harvest：
- * 该路由先跑服务端 verifyAdminSession（isAdminAccessAllowed 唯一口径，
- * 含白名单），非管理员在读任何数据前就 401/403；管理员才返回 200。
- * 探针无副作用：GET 只是读概览，不触发采集；失败一律按「不是管理员」
- * 处理（fail-closed，按钮默认隐藏）。
+ * 丢掉了自己有权限用的入口（回归）。这里探 GET /api/videos/harvest?probe=1：
+ * 该路由先跑服务端 verifyAdminSession（isAdminAccessAllowed 唯一口径，含白名单），
+ * probe 模式**永远回 200 + { admin }**。原先是直接探不带 probe 的同一路由，非管理员
+ * 拿 401——语义对，但每个访客打开 /videos 都会在 DevTools 留一条红色错误
+ * （2026-12-01 实测四视口一致），看起来像坏接口。鉴权口径没有放宽：probe 只回答
+ * 「是不是管理员」，不返回任何运营数据、不触发采集；失败按「不是」处理（fail-closed）。
  */
 export async function hasAdminAccess(): Promise<boolean> {
   try {
-    const res = await fetch('/api/videos/harvest', { cache: 'no-store' })
-    return res.ok
+    const res = await fetch('/api/videos/harvest?probe=1', { cache: 'no-store' })
+    if (!res.ok) return false
+    const body = (await res.json()) as { admin?: boolean } | null
+    return body?.admin === true
   } catch {
     return false
   }

@@ -1477,6 +1477,13 @@ export const LOGO_TILE_MAP: Record<string, LogoTileTone> = {
   // 改用橙底 #f29600 或 #101828，改一处 LOGO_TILE_CLASSES 即可。
   // 宽版不裁：object-contain + 底块 p-0.5 渲染，不进 isWideLogoSite。
   'cnki.net': 'dark',
+  // 2026-12-02（04:22 轮 W2 核实）：阶跃星辰 StepFun。官方站标
+  // https://www.stepfun.com/step_favicon.svg（官网 head 内 rel=icon
+  // 声明，实测 200 / 773 B / image/svg+xml；favicon.ico 404）。
+  // 内容为 20×20 viewBox 白色阶梯形站标（fill:#fff）、透明底，
+  // 非 Step 5 专属图形；浅色主题下白标不可见，故给 'dark' 深色底块
+  // （Haiper 白字标 / 知网白字标同款机制）。
+  'stepfun.com': 'dark',
 }
 
 /** 底块 class：主题无关固定底色 + 与 Cursor 芯片同款的内边距、描边与圆角。 */

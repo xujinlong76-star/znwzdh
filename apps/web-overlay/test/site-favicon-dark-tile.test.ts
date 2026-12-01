@@ -54,6 +54,10 @@ const DARK_CASES: Array<{ url: string; title: string }> = [
   // 白字不可见，故给深色块（Haiper 白字标同款机制）。
   { url: 'https://cnki.net', title: '中国知网' },
   { url: 'https://www.cnki.net', title: '中国知网' },
+  // 2026-12-02（04:22 轮 W2 核实）：阶跃星辰站标为白色阶梯形 glyph
+  //（step_favicon.svg，fill:#fff、透明底），浅色主题下不可见，故给深色块。
+  { url: 'https://www.stepfun.com/step-5', title: 'Step 5' },
+  { url: 'https://stepfun.com', title: 'Step 5' },
 ]
 
 const NO_TILE_CASES: Array<{ url: string | undefined; title: string }> = [
@@ -92,7 +96,7 @@ describe('resolveLogoTile（深色底块统一处理）', () => {
     expect(LOGO_TILE_CLASSES.dark).toContain('p-0.5')
   })
 
-  it('map 只含点名清单的 8 站：Luma（自带白底）不在内；极客公园 2026-11-17 由“暂缓”改为落地（见下）；中国知网 2026-11-19（C10）白字标追加深色块', () => {
+  it('map 只含点名清单的 9 站：Luma（自带白底）不在内；极客公园 2026-11-17 由“暂缓”改为落地（见下）；中国知网 2026-11-19（C10）白字标追加深色块；阶跃星辰 2026-12-02（04:22 轮）白标追加深色块', () => {
     expect(Object.keys(LOGO_TILE_MAP).sort()).toEqual([
       'cnki.net',
       'geekpark.net',
@@ -101,6 +105,7 @@ describe('resolveLogoTile（深色底块统一处理）', () => {
       'ollama.com',
       'radix-ui.com',
       'sourcehut.org',
+      'stepfun.com',
       'tianyin.163.com',
     ])
   })

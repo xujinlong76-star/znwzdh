@@ -1135,7 +1135,7 @@
               "title": "Step 5",
               "href": "https://www.stepfun.com/step-5",
               "description": "阶跃星辰新一代旗舰基座模型，面向 AI 编程、软件工程与智能体任务，支持 100 万 Token 上下文。",
-              "icon": "",
+              "icon": "https://www.stepfun.com/step_favicon.svg",
               "enabled": true,
               "tags": [
                 "大模型",

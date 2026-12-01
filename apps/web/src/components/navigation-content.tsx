@@ -200,6 +200,7 @@ import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Menu, R
 import { preferredScrollBehavior } from '@/lib/motion'
 
 import { cn } from '@/lib/utils'
+import { resolvePeekReturnTarget } from '@/lib/keyboard-guards'
 import { type WorkspaceId } from '@/components/workspace-filter'
 import {
   suggestCategoryForSite,
@@ -469,11 +470,18 @@ export function NavigationContent({
     siteId: null,
   })
   const openPeek = useCallback((item: NavigationSubItem | null, categoryId?: string) => {
+    const siteId = item?.id ?? null
     const active = document.activeElement as HTMLElement | null
+    // R1：tap 与 Space 统一回卡片主链接——tap 时 activeElement 是 tabIndex=-1 的
+    // Eye 按钮，归还到它上面键盘用户无法继续操作；改记主链接，找不到才回退
+    // activeElement（关闭时的 siteId 回查仍是同一选择器，双重兜底）。
     // 只存节点不够：速览打开会让卡片列表重渲染、主链接 DOM 节点被替换，
     // 关闭时旧节点已不在文档里（document.contains 为 false），焦点就丢到 body。
     // 因此同时记下站点 id，归还时按 id 重新找当前节点。
-    peekReturnFocusRef.current = { el: active, siteId: item?.id ?? null }
+    peekReturnFocusRef.current = {
+      el: resolvePeekReturnTarget(siteId, document, active),
+      siteId,
+    }
     setPeek(item ? { item, categoryId } : null)
   }, [])
   const restorePeekFocus = useCallback(() => {

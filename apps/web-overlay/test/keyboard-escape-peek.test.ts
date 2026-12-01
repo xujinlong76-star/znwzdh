@@ -18,6 +18,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   collectOtherDialogRoots,
+  resolvePeekReturnTarget,
   shouldDialogHandleEscape,
 } from "../src/lib/keyboard-guards";
 
@@ -107,6 +108,41 @@ describe("collectOtherDialogRoots：只收可见的其它对话框", () => {
   });
 });
 
+describe("resolvePeekReturnTarget：tap 与 Space 统一回卡片主链接（R1）", () => {
+  const mainLink = stubNode("main-link") as unknown as HTMLElement;
+  const eyeButton = stubNode("eye-button") as unknown as HTMLElement;
+  // 替身 document：只有问到本站点 id 的主链接选择器才返回主链接
+  function fakeDocWithLink(siteId: string) {
+    let lastSelector = "";
+    const doc = {
+      querySelector: (selector: string) => {
+        lastSelector = selector;
+        return selector.includes(`[data-navhub-site-id="${siteId}"]`) ? mainLink : null;
+      },
+    } as unknown as Document;
+    return { doc, lastSelector: () => lastSelector };
+  }
+
+  it("卡片在文档里：回主链接，不回 tap 时的 Eye 按钮", () => {
+    const { doc, lastSelector } = fakeDocWithLink("nav-abc");
+    expect(resolvePeekReturnTarget("nav-abc", doc, eyeButton)).toBe(mainLink);
+    expect(lastSelector()).toContain('[data-navhub-site-id="nav-abc"]');
+    expect(lastSelector()).toContain("a[data-prefetch-target]");
+  });
+
+  it("卡片不在文档里：回退 activeElement，不抛错", () => {
+    const { doc } = fakeDocWithLink("nav-abc");
+    expect(resolvePeekReturnTarget("nav-xyz", doc, eyeButton)).toBe(eyeButton);
+    expect(resolvePeekReturnTarget("nav-xyz", doc, null)).toBeNull();
+  });
+
+  it("无站点 id / 无 document：回退 activeElement", () => {
+    const { doc } = fakeDocWithLink("nav-abc");
+    expect(resolvePeekReturnTarget(null, doc, eyeButton)).toBe(eyeButton);
+    expect(resolvePeekReturnTarget("nav-abc", undefined, eyeButton)).toBe(eyeButton);
+  });
+});
+
 describe("接线守卫：两处 Escape 处理都走同一份认领判定", () => {
   it("overlay 的 Escape 分支先过认领判定再拦截（H1：不抢后开对话框的键）", () => {
     const overlay = overlaySource("src/components/ui/overlay.tsx");
@@ -130,5 +166,17 @@ describe("接线守卫：两处 Escape 处理都走同一份认领判定", () =>
     expect(dialog).toContain("onOpenChangeRef.current(false)");
     // 布局 effect 只依赖 open（回调走 ref，不因调用方内联箭头反复重挂）
     expect(dialog).toMatch(/useLayoutEffect\(\(\) => \{[\s\S]*?\}, \[open\]\)/);
+  });
+
+  it("openPeek 归一化归还目标（R1：tap 记主链接而非 activeElement）", () => {
+    const content = overlaySource("src/components/navigation-content.tsx");
+    expect(content).toContain("resolvePeekReturnTarget");
+    // 归一化发生在记录之前：el 取 helper 的返回值，不是裸 activeElement
+    const openAt = content.indexOf("const openPeek = useCallback");
+    expect(openAt).toBeGreaterThan(-1);
+    const peekSetAt = content.indexOf("setPeek(item ? { item, categoryId } : null)", openAt);
+    const slice = content.slice(openAt, peekSetAt);
+    expect(slice).toContain("resolvePeekReturnTarget(siteId, document, active)");
+    expect(slice).not.toContain("{ el: active, siteId");
   });
 });

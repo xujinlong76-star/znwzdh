@@ -83,6 +83,33 @@ test.describe('速览弹窗：打开后按 Escape 关闭，焦点回到触发卡
     await expect(firstAnchor).toBeFocused({ timeout: 5_000 })
   })
 
+  test('tap「速览与行动」开速览后立刻按 Escape：弹窗关闭，焦点回到触发卡片主链接', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await waitForHomeReady(page)
+
+    const firstCard = page.locator('[data-navhub-site-id]').first()
+    const firstAnchor = firstCard.locator('a[data-prefetch-target="true"]').first()
+    await expect(firstAnchor).toBeVisible()
+    // R1：tap 时 activeElement 是 tabIndex=-1 的 Eye 按钮，关闭后焦点必须回
+    // 主链接而不是按钮；按钮只在真实数据渲染的卡片上出现，兜底卡片没有
+    const eyeButton = firstCard.getByRole('button', { name: /^速览与行动：/ })
+    await expect(eyeButton).toBeVisible({ timeout: 15_000 })
+
+    // Playwright click 会先 mousedown（焦点移到按钮上），与真实 tap 一致
+    await eyeButton.click()
+    const dialog = peekDialog(page)
+    await expect(dialog).toBeVisible({ timeout: 15_000 })
+
+    // 不等动画/监听挂齐就按：回归 Radix 监听未挂上窗口里丢键的 flake
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0, { timeout: 10_000 })
+
+    // 焦点回到触发它的那张卡片主链接（不是 Eye 按钮）
+    await expect(firstAnchor).toBeFocused({ timeout: 5_000 })
+  })
+
   test('Space 打开 → Escape 关闭 → 再按 Space 能重新打开（往返）', async ({ page }) => {
     await page.goto('/')
     await waitForHomeReady(page)

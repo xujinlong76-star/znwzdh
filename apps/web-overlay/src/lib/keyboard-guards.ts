@@ -146,3 +146,28 @@ export function shouldDialogHandleEscape(
   if (otherRoots.some((root) => root.contains(node))) return false
   return true
 }
+
+/**
+ * 速览弹窗关闭后焦点应回到哪（R1，2026-12-01）。
+ *
+ * 背景：tap 路径上 openPeek 记录的是 document.activeElement——tap/mousedown
+ * 会把焦点移到被点的「速览与行动」Eye 按钮（tabIndex=-1），关闭后焦点就
+ * 回到这个 Tab 序列外的按钮，而不是卡片主链接；键盘用户按 Tab 会跳到按
+ * 钮之后的下一个可聚焦元素，读屏读到的也是按钮名而非卡片。
+ * 归一化：优先取触发卡片的主链接（与 restorePeekFocus 的 siteId 回查同一
+ * 选择器），tap 与 Space 统一回主链接；卡片不在文档里时回退 activeElement。
+ */
+export function resolvePeekReturnTarget(
+  siteId: string | null | undefined,
+  doc: Document | undefined,
+  fallback: HTMLElement | null,
+): HTMLElement | null {
+  if (siteId && doc?.querySelector) {
+    const escaped = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(siteId) : siteId
+    const link = doc.querySelector(
+      `[data-navhub-site-id="${escaped}"] a[data-prefetch-target]`,
+    ) as HTMLElement | null
+    if (link) return link
+  }
+  return fallback
+}

@@ -102,7 +102,12 @@ export function fillLocalGaps<T extends LocalFavoriteLike>(base: T, extra: T): T
   const out = { ...base }
   for (const key of Object.keys(extra) as (keyof T)[]) {
     if (key === 'siteId' || key === 'createdAt' || key === 'updatedAt') continue
-    if (out[key] === undefined && extra[key] !== undefined) {
+    // S4（2026-12-01）：本地类型里 note/tags 没有 null 语义，null 只能是未归一化的
+    // 脏数据（parseFavorites/importJson 直通），当缺失处理；extra 的 null 不得反向扩散。
+    // folderId: null 是合法值（“不在文件夹里”），绝不当缺失，否则会复活已清除的归属。
+    const isMissing =
+      out[key] === undefined || ((key === 'note' || key === 'tags') && out[key] === null)
+    if (isMissing && extra[key] !== undefined && extra[key] !== null) {
       ;(out as Record<string, unknown>)[key as string] = extra[key]
     }
   }

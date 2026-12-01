@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mergeCloudFavorites, type CloudFavoriteLike, type LocalFavoriteLike } from '../src/lib/favorites-merge'
+import { fillLocalGaps, mergeCloudFavorites, type CloudFavoriteLike, type LocalFavoriteLike } from '../src/lib/favorites-merge'
 
 /**
  * 云端权威合并：成员集合以云端为准，本地只补展示字段。
@@ -148,5 +148,44 @@ describe('mergeCloudFavorites 下线迁移双行去重', () => {
     expect(a).toEqual(b)
     expect(a).toHaveLength(1)
     expect(a[0]?.siteId).toBe(NEW_ID)
+  })
+})
+
+/**
+ * S4（2026-12-01）：fillLocalGaps 的 null 挡填空。
+ * 本地类型里 note/tags 没有 null 语义，null 只能是未归一化的脏数据（parseFavorites /
+ * importJson 直通），当缺失处理；folderId: null 是合法值（“不在文件夹里”），绝不当缺失。
+ */
+describe('fillLocalGaps S4 null 挡填空', () => {
+  it('旧行 note: null、新行 note 有值 → 合并后 note 被救回', () => {
+    const base = { ...local({ siteId: 'a' }), note: null } as unknown as LocalFavoriteLike
+    const extra = local({ siteId: 'a', note: '旧备注' })
+    expect(fillLocalGaps(base, extra).note).toBe('旧备注')
+  })
+
+  it('旧行 tags: null、新行 tags 有值 → 合并后 tags 被救回', () => {
+    const base = { ...local({ siteId: 'a' }), tags: null } as unknown as LocalFavoriteLike
+    const extra = local({ siteId: 'a', tags: ['a', 'b'] })
+    expect(fillLocalGaps(base, extra).tags).toEqual(['a', 'b'])
+  })
+
+  it('守卫：旧行 folderId: null、新行 folderId: f1 → 合并后 folderId 仍为 null', () => {
+    const base = local({ siteId: 'a', folderId: null })
+    const extra = local({ siteId: 'a', folderId: 'f1' })
+    expect(fillLocalGaps(base, extra).folderId).toBeNull()
+  })
+
+  it('集成：本地新旧双行并存（旧行 note: null）经 mergeCloudFavorites 去重后备注不丢', () => {
+    const OLD_ID = 'nav-03b44480b539'
+    const NEW_ID = 'nav-6f5f8bed5bfb'
+    const oldLocal = { ...local({ siteId: OLD_ID }), note: null } as unknown as LocalFavoriteLike
+    const newLocal = local({ siteId: NEW_ID, note: '旧备注' })
+    const merged = mergeCloudFavorites(
+      [oldLocal, newLocal],
+      [remote({ siteId: NEW_ID, note: null, createdAt: 200, updatedAt: 300 })],
+    )
+    expect(merged).toHaveLength(1)
+    expect(merged[0]?.siteId).toBe(NEW_ID)
+    expect(merged[0]?.note).toBe('旧备注')
   })
 })

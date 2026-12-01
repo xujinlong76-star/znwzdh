@@ -450,7 +450,10 @@ export async function toggleFavoriteSite(
   markDirty([site.siteId])
   const identity = getIdentity()
   if (identity) {
-    await addFavorite(identity, site.siteId)
+    // S0：云端写 canonical id——旧 id（如 remove.bg）只留在本地行里，
+    // 绝不以 add 推回云端（推回会复活云端旧行）；本地行本身不动，
+    // 归一由同步合并层负责。remove 仍按已存行真实 id，不动。
+    await addFavorite(identity, canonicalId)
   }
   return !existed
 }
@@ -1083,9 +1086,10 @@ export function useFavorites(): FavoritesApi {
     markDirty([site.siteId])
 
     // 异步尝试同步到云端（失败不影响本地态——离线优先）
+    // S0：云端写 canonical id（与 toggleFavoriteSite 同理），本地行与脏标记仍用原始 id。
     const identity = getIdentity()
     if (identity) {
-      await addFavorite(identity, site.siteId)
+      await addFavorite(identity, canonicalId)
     }
     return !existed
   }, [persist])

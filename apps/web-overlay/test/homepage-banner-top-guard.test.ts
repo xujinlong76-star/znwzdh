@@ -8,22 +8,18 @@
 // 缺失（2026-11-15 第 72 轮核实）。改法：移到 <Providers>{children}
 // </Providers> 之前（仍在 ThemeProvider 内，主题上下文不变）。
 //
-// 2026-11-18 04:22 轮方案 A（CLS 修法）：横幅根节点改为 fixed 悬浮条
-// （`fixed inset-x-0 top-0 z-50`），脱离文档流——首帧 SSR 为 null、水合
-// 后才出现时，不再把工具栏与首页内容下推整条横幅高度，位移构造上归零；
-// 展开态容器加 `max-h-[70vh] overflow-y-auto` 封顶，不盖住大半视口。
-// 本文件的 layout 位置守卫不变（渲染点仍一处、仍在 Providers/children
-// 之前）；新增的源码级断言（见文末）锁死 fixed 与展开封顶，防止后人
-// 改回流式 div 让 CLS 静默回归。
+// 2026-11-18 04:22 轮方案 A（CLS 修法）：横幅曾改为 fixed 悬浮条
+// （`fixed inset-x-0 top-0 z-50`）脱离文档流，避免水合插入下推正文。
 //
-// 锁死点：
-//  - layout 里 <HomepageBanner /> 有且仅有一处渲染点。
-//  - 渲染点在 skip-link 与公告栏之后、<Providers> 与 {children} 之前，
-//    即在主内容与页脚之前。
-//  - 组件本身不动：仍只在 `/` 且未关闭、未领取时渲染（见
-//    growth-lazy-guard.test.ts 的行为断言），非首页行为不变。
+// 2026-12-01（W185）：该横幅已彻底退场——先用向导小窗（AppearanceGuideDialog）
+// 承接「设为首页」引导，随后 W175 删掉客户端动态包装 homepage-banner-lazy，
+// 失去唯一 import 的 homepage-banner.tsx 成为完全孤儿，随 W185 一并删除。
+// 因此原「组件根节点必须 fixed」「展开态封顶」两条源码断言失去对象，已移除；
+// 保留的锁死点是它**不得回来**：
+//  - layout 里不再出现 <HomepageBanner /> 渲染点；
+//  - layout 不再 import homepage-banner-lazy，也不再 import homepage-banner。
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -33,7 +29,6 @@ const ROOT = resolve(HERE, '..')
 const read = (rel: string) => readFileSync(resolve(ROOT, rel), 'utf8')
 
 const LAYOUT = 'src/app/layout.tsx'
-const BANNER = 'src/components/growth/homepage-banner.tsx'
 const BANNER_TAG = '<HomepageBanner />'
 const GUIDE_DIALOG = 'src/components/home-windows/appearance-guide-dialog.tsx'
 const MICRO_STRIP = 'src/components/home-micro-strip.tsx'
@@ -70,21 +65,9 @@ describe('首页「设为首页」引导已收拢进向导小窗（不再 fixed 
   })
 })
 
-describe('首页横幅 fixed 悬浮条（CLS 方案 A，2026-11-18 04:22 轮）', () => {
-  it('横幅根节点 fixed 脱离文档流：水合插入不下推任何内容', () => {
-    const src = read(BANNER)
-    // 根 div 必须同时带 fixed + 全宽 + 顶贴 + 盖过 sticky 工具栏（z-30）：
-    // 缺任何一项都会回到流式下推或被工具栏盖住。
-    expect(src).toContain('fixed inset-x-0 top-0 z-50')
-    expect(src).not.toContain('<div className="border-b border-primary/20 bg-primary/5">')
-  })
-
-  it('展开态容器封顶可滚：引导卡不盖住大半视口', () => {
-    const src = read(BANNER)
-    expect(src).toContain('max-h-[70vh] overflow-y-auto')
-    // 展开容器仍是 HomepageGuideCard 的直接父级。
-    const cap = src.indexOf('max-h-[70vh]')
-    expect(cap).toBeGreaterThan(-1)
-    expect(src.indexOf('<HomepageGuideCard compact />', cap)).toBeGreaterThan(cap)
+describe('首页横幅已删除：不得回退成 layout 全局渲染', () => {
+  it('横幅组件文件已不存在，防后人从旧快照复活', () => {
+    expect(existsSync(resolve(ROOT, 'src/components/growth/homepage-banner.tsx'))).toBe(false)
+    expect(existsSync(resolve(ROOT, 'src/components/growth/homepage-banner-lazy.tsx'))).toBe(false)
   })
 })

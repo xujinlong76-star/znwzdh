@@ -174,6 +174,74 @@ Tailwind 侧已通过 `--color-*` 映射（`--color-primary: hsl(var(--primary))
 | accent rose `--primary` | `346 84% 42%` | 5.70:1（对近白前景） | 同左 | — |
 
 
+## 8. 字号收敛口径（微字号治理，2026-11-29）
+
+> 背景：`apps/web-overlay/src` 全 1163 个 `.ts/.tsx` 中 `text-[10px]` 722 处（168 文件）、
+> `text-[11px]` 1328 处（244 文件），合计 **2050 处**（`node deliverables/evidence/font-size-count-2026-11-29.mjs` 实测）。
+> 中文笔画密，<12px 显著劣化（phase2-ux-spec.md P5）；但数字/mono/装饰无需一刀切。
+> **本章按用途分类，不按文件；按文件批量替换视为违规。**
+
+### 8.1 必须提到 `text-xs`（12px）
+
+判据（满足任一即必须改）：
+
+1. **可见中文正文/说明/标签**：JSX 文本节点含中日韩字符 `[\u4e00-\u9fff]`，且**不是** `font-mono` / `tabular-nums`，且不在 `aria-hidden` / `sr-only` 节点内。
+   实测此类 **258 行**（`font-size-sample-2026-11-29.mjs` 的 `cjkBody`），例：`admin/categories/page.tsx:253` `别名:`、`:263` `关联:`；`admin/crawl-ops/page.tsx:282` 说明句；`admin/facets/page.tsx:476` `尚未标注分面`。
+2. **交互控件内的中文**：按钮 / 链接 / 表单 label / 空态说明 / 徽章中的中文，即使带 `font-mono` 也按正文算（徽章中文实测 14 行，例 `admin/plugins/page.tsx:841` `发现新资源`、`admin/tokens/page.tsx:407` `已轮换`）。中文徽章提到 12px 后若挤压，改 `px-2` → `px-1.5` 或缩短文案，不许缩字号。
+3. **移动端可见文本**：底栏、卡片描述、表单提示（F3 先例：`mobile-nav.tsx` 标签已定 12px）。依据 phase2-ux-spec.md P5 / F3。
+
+依据：`DESIGN-SYSTEM.md:112-117`（§4 密度与圆角，间距/密度走矩阵而非硬编码）、
+`DESIGN-SYSTEM.md:151-152`（次要文字禁止透明度变体、需要更弱层级用字号/字重而非缩小）、
+`phase2-ux-spec.md:49-52`（P5 微字号伤害中文可读性）。
+
+### 8.2 允许保留 `text-[10px]` / `text-[11px]`（白名单，逐条写理由）
+
+1. **mono 数字类**：`font-mono` 或 `tabular-nums` 的计数、坐标（`x:12 y:4`）、时间戳、digest、ID、版本号。实测 **449 行**（`monoNumeric`）。等宽字体笔画均匀，10px 可读，且需在窄列控宽。例：`AdminDashboardClient.tsx:1072/1137`、`bento-block-widgets.tsx:58/65` 的 `w/totalCols`。
+2. **纯装饰 / 不可见**：`aria-hidden="true"` 图标旁注、`sr-only`、纯 `<svg>`/lucide 尺寸（实测 3 行）。
+3. **微标点/单符号**：`·` `/` `→` 这类分隔符（须带 `aria-hidden`，见 phase2-ux-spec.md V10）。
+
+> 不在白名单的一律按 8.1 处理。「admin 页反正没人看」不是理由——§2 状态矩阵与 WCAG AA 对全站一致。
+
+### 8.3 可执行检查（避免误报）
+
+随 W105 落了两份判据脚本（只读、可复跑）：
+
+```bash
+node deliverables/evidence/font-size-count-2026-11-29.mjs     # 总量基线：2050
+node deliverables/evidence/font-size-sample-2026-11-29.mjs    # 用途分类抽样
+```
+
+派人整改时，交付判据：**逐文件把 `cjkBody` 命中的行 `text-[10px|11px]` → `text-xs`，`monoNumeric` / 装饰类不动**；
+每个改动文件 `git diff --stat` 只含字号类替换，不含重排/改色（§5 迁移边界第 2 条）。
+
+误报规避：脚本按「同一行是否含中文 + 是否 mono/aria-hidden」分类，**不数裸 `text-[10px]` 总数**——
+`text-[10px]` 可能是数字白名单，一刀切计数会误报 449 处 mono。整改后用 `cjkBody` 数归零作验收，
+不用「全仓 2050 → 0」作验收。
+
+### 8.4 触屏操作可见性验收（site-card.tsx:287 专项）
+
+`site-card.tsx:287` 紧凑卡操作簇：`actionsAlwaysVisible ? 'opacity-100' : 'opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100'`
+——触屏平板（≥640px、无 hover）下停在 `group-hover`，**不可见**；参照正解是 `navigation-card.tsx:890` 同款行已带 `pointer-coarse:opacity-100`。
+
+**改法**（前端落地）：给 `site-card.tsx:287` 的非 `actionsAlwaysVisible` 分支补 `pointer-coarse:opacity-100`，
+与 `navigation-card.tsx:890` 对齐。注意现有守卫 `touch-target-baseline.test.ts:153-184` 只钉 `navigation-card.tsx` 恰好 1 处 `pointer-coarse:opacity-100`，**不覆盖 site-card.tsx**，需同步加一条断言。
+
+**验收标准（可执行，不许「看起来对了」）**：
+
+1. 触屏视口：DevTools 设备模式选 iPad（≥640px、`hasTouch`、媒体查询 `hover:none` / `pointer:coarse` 命中），或真机平板；**不要用 375px 手机档**——<640px 本就 `opacity-80` 可见，测不出问题。
+2. 首屏未 hover（不派发任何 pointer 事件）时执行：
+   ```js
+   const簇 = document.querySelector('[data-bento-block-id] [data-site-id] .absolute.top-2.right-2')
+     || document.querySelector('[data-site-id] [class*="opacity-0"]');
+   const cs = getComputedStyle(簇);
+   ({ opacity: cs.opacity, pointerEvents: cs.pointerEvents });
+   // 判据：opacity === '1' && pointerEvents !== 'none'
+   ```
+3. 键盘路径回归：`focus-within` 仍可见（不改现有行为）；`npx vitest run apps/web/test/touch-target-baseline.test.ts` 全绿（镜像执行面）。
+4. 视觉回归：同一视口截图存 `.workbuddy/ui-review/`，对比「修复前不可见 / 修复后可见」两张，禁止只交文字结论。
+
+---
+
 ## 6. 待办（下轮）
 
 - [x] `admin/*` 8 个列表页空态迁移到 `<EmptyState>`（第五轮完成）
@@ -181,3 +249,4 @@ Tailwind 侧已通过 `--color-*` 映射（`--color-primary: hsl(var(--primary))
 - [ ] Button loading 态样板（spinner + `aria-busy`）
 - [ ] `--radius-*` / `--z-*` token 化
 - [ ] 暗色视觉走查（重点：glow 阴影、毛玻璃壁纸在暗下的对比度）
+- [ ] 微字号收敛：按 §8.1 的 `cjkBody` 清单整改，白名单不动，验收看 `cjkBody` 归零而非 2050 归零

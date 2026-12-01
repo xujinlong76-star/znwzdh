@@ -104,12 +104,7 @@ DELETE /api/admin/crawl-sources/{id} | 删除回执是固定形状 {ok:true}，�
 
 # ---- 采集运营写面（2026-11-24 注册 crawlOperationsRoutes 后带出，待补 schema）----
 POST /api/admin/crawl/candidates/{id}/review | 人工审核回执含候选状态与账本写入结果，随审核链路变化
-POST /api/admin/crawl/moderation-gold-cases/sample-from-candidates | 分层抽样导入结果逐批统计，随候选池变化
-POST /api/admin/crawl/moderation-gold-cases/from-candidate/{id} | 单候选导入回执含脱敏字段预览，随候选内容变化
 POST /api/admin/crawl/moderation-gold-cases | 手工新增金标回执逐字段回显，待补 schema
-POST /api/admin/crawl/moderation-gold-cases/claim | 领取结果为租约状态与槽位，随并发领取变化
 POST /api/admin/crawl/moderation-gold-cases/{id}/annotations | 标注回执含状态推进结果，随双人一致性判定变化
 POST /api/admin/crawl/moderation-gold-cases/{id}/adjudicate | 仲裁回执固定为 gold_ready，但错误分支多样，待补 schema
-POST /api/admin/crawl/moderation-model-evaluations/auto | 自动评测含模型指标/告警/用量，随金标集与模型变化
-POST /api/admin/crawl/moderation-model-evaluations | 手工评测回执同上，随模型输出变化
 PUT /api/admin/crawl-moderation/policy | 策略回执固定为 {ok,policy} 形状，待补 CrawlModerationPolicyResponse schema 后删除本行

@@ -139,6 +139,44 @@ describe("开放模式：历史行为与 confirm 门槛", () => {
     });
     expect(res.statusCode, res.body).toBe(201);
   });
+
+  /**
+   * W104：admin/jobs 面板补齐的 8 个空 payload 巡检类入口，
+   * 逐个走真实 POST /api/jobs 证明「按钮真的能触发任务」，不是只加了个 UI。
+   * backup_restore 不在此列——它是手动专属不可逆任务，合法入口是
+   * /api/backup/restore/async（面板改成跳转向导）。
+   */
+  const NEW_PANEL_KINDS = [
+    "user_data_audit",
+    "hotlist_refresh",
+    "daily_brief",
+    "drama_update_check",
+    "drama_calendar_refresh",
+    "drama_rankings_refresh",
+    "plugin_url_health",
+    "mcp_audit_reconciliation",
+  ] as const;
+
+  it.each(NEW_PANEL_KINDS)("新增入口 %s 裸入队返回 201 且落任务行", async (kind) => {
+    const before = (await openCtx.repo.listJobs(undefined, 500)).length;
+    const res = await openApp.inject({
+      method: "POST",
+      url: "/api/jobs",
+      payload: { kind },
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    expect(res.json().kind).toBe(kind);
+    expect((await openCtx.repo.listJobs(undefined, 500)).length).toBe(before + 1);
+  });
+
+  it("backup_restore 裸入队被 payload 契约挡在 400（面板必须走向导）", async () => {
+    const res = await openApp.inject({
+      method: "POST",
+      url: "/api/jobs",
+      payload: { kind: "backup_restore", confirm: true },
+    });
+    expect(res.statusCode).toBe(400);
+  });
 });
 
 describe("鉴权模式：write 与 admin 的分界", () => {

@@ -36,13 +36,25 @@ const Footer = dynamic(() => import('@/components/footer').then((m) => m.Footer)
 import {
   addWorkspaceMember,
   createWorkspace,
+  deleteWorkspace,
   fetchWorkspaceMembers,
   fetchWorkspaces,
   removeWorkspaceMember,
+  updateWorkspace,
   type HubWorkspace,
   type HubWorkspaceMember,
   type HubWorkspaceRole,
 } from '@/lib/navhub-api'
+import {
+  ACTIVE_WORKSPACE_CHANGED_EVENT,
+  ACTIVE_WORKSPACE_STORAGE_KEY,
+  isPresetWorkspaceId,
+  labelForWorkspaceViewFilter,
+  readActiveWorkspaceId,
+  readWorkspaceViewFilter,
+  removeWorkspaceViewFilter,
+  writeActiveWorkspaceId,
+} from '@/lib/workspace-prefs'
 import {
   Building2,
   Check,
@@ -96,6 +108,11 @@ export default function WorkspacesPage() {
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteRole, setInviteRole] = useState<HubWorkspaceRole>('member')
 
+  const [renaming, setRenaming] = useState(false)
+  const [renameDraft, setRenameDraft] = useState('')
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [actionBusy, setActionBusy] = useState(false)
+
   const active = useMemo(() => workspaces.find((w) => w.id === activeId) ?? null, [workspaces, activeId])
   const canManage = Boolean(permissions.canManageMembers)
 
@@ -106,7 +123,7 @@ export default function WorkspacesPage() {
       const res = await fetchWorkspaces()
       if (!res.ok) throw new Error('工作空间暂时取不到')
       setWorkspaces(res.items)
-      const saved = typeof window !== 'undefined' ? window.localStorage.getItem('navhub_active_ws') : null
+      const saved = readActiveWorkspaceId()
       const current = res.items.find((w) => w.id === saved) ?? res.items[0]
       setActiveId(current?.id ?? '')
       setState('ready')
@@ -121,20 +138,36 @@ export default function WorkspacesPage() {
     void load()
   }, [identityReady.ready, load])
 
-  const selectWorkspace = useCallback((ws: HubWorkspace) => {
-    setActiveId(ws.id)
-    try {
-      window.localStorage.setItem('navhub_active_ws', ws.id)
-    } catch {
-      // 存储不可用时仅在当前页面生效
+  useEffect(() => {
+    const syncSelected = () => {
+      const saved = readActiveWorkspaceId()
+      if (saved) setActiveId(saved)
+    }
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === ACTIVE_WORKSPACE_STORAGE_KEY) syncSelected()
+    }
+    window.addEventListener(ACTIVE_WORKSPACE_CHANGED_EVENT, syncSelected)
+    window.addEventListener('storage', onStorage)
+    return () => {
+      window.removeEventListener(ACTIVE_WORKSPACE_CHANGED_EVENT, syncSelected)
+      window.removeEventListener('storage', onStorage)
     }
   }, [])
 
-  const loadMembers = useCallback(async (id: string) => {
-    // 成员列表是登录账号的私有数据：匿名访客无权访问 /api/workspaces/:id/members，
-    // 未登录时强行拉取只会稳定拿到 401，并在控制台刷噪声、弹出「暂时取不到」的误导提示。
-    // 匿名态直接跳过（界面已给出「登录后邀请协作者」入口），从源头消除该 401。
-    if (!id || identityReady.isAnonymous) {
+  useEffect(() => {
+    setRenaming(false)
+    setConfirmDelete(false)
+    setRenameDraft(active?.name ?? '')
+  }, [active?.id, active?.name])
+
+  const selectWorkspace = useCallback((ws: HubWorkspace) => {
+    setActiveId(ws.id)
+    writeActiveWorkspaceId(ws.id)
+  }, [])
+
+  const loadMembers = useCallback(async (id: string, type?: HubWorkspace['type']) => {
+    // 成员列表是登录账号的私有数据：匿名访客及个人私密空间不发起 /members 拉取，从源头消除 401/无效噪声。
+    if (!id || identityReady.isAnonymous || type === 'personal') {
       setMembers([])
       setPermissions({})
       setMembersLoading(false)
@@ -156,9 +189,9 @@ export default function WorkspacesPage() {
   }, [toast, identityReady.isAnonymous])
 
   useEffect(() => {
-    if (!active?.id || identityReady.isAnonymous) return
-    void loadMembers(active.id)
-  }, [active?.id, identityReady.isAnonymous, loadMembers])
+    if (!active?.id) return
+    void loadMembers(active.id, active.type)
+  }, [active?.id, active?.type, identityReady.isAnonymous, loadMembers])
 
   const handleCreate = useCallback(async () => {
     const name = newName.trim()
@@ -245,6 +278,51 @@ export default function WorkspacesPage() {
     [active, memberBusy, members, toast],
   )
 
+  const handleRenameActive = useCallback(async () => {
+    if (!active || active.isDefault || isPresetWorkspaceId(active.id) || !renameDraft.trim() || actionBusy) return
+    setActionBusy(true)
+    try {
+      const res = await updateWorkspace(active.id, { name: renameDraft.trim() })
+      if (!res.ok) throw new Error('重命名失败')
+      setWorkspaces((prev) => prev.map((w) => (w.id === active.id ? res.workspace : w)))
+      setRenaming(false)
+      toast({ title: `已重命名为「${res.workspace.name}」` })
+    } catch (err) {
+      toast({
+        title: '重命名失败',
+        description: err instanceof Error ? err.message : '请稍后重试',
+        variant: 'destructive',
+      })
+    } finally {
+      setActionBusy(false)
+    }
+  }, [active, actionBusy, renameDraft, toast])
+
+  const handleDeleteActive = useCallback(async () => {
+    if (!active || active.isDefault || isPresetWorkspaceId(active.id) || actionBusy) return
+    setActionBusy(true)
+    try {
+      const res = await deleteWorkspace(active.id)
+      if (!res.ok) throw new Error('删除失败')
+      removeWorkspaceViewFilter(active.id)
+      const nextList = workspaces.filter((w) => w.id !== active.id)
+      setWorkspaces(nextList)
+      const fallback = nextList[0]
+      if (fallback) selectWorkspace(fallback)
+      else setActiveId('')
+      setConfirmDelete(false)
+      toast({ title: `已删除「${active.name}」` })
+    } catch (err) {
+      toast({
+        title: '删除空间失败',
+        description: err instanceof Error ? err.message : '请稍后重试',
+        variant: 'destructive',
+      })
+    } finally {
+      setActionBusy(false)
+    }
+  }, [active, actionBusy, selectWorkspace, toast, workspaces])
+
   return (
     <Container as="main" id="main-content" className="space-y-5 pb-8 pt-3 sm:space-y-6 sm:pb-10 sm:pt-4">
       <CenterPageHeader
@@ -314,7 +392,10 @@ export default function WorkspacesPage() {
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium">{ws.name}</span>
                         <span className="block truncate text-[11px] text-muted-foreground">
-                          {ws.type === 'personal' ? '个人空间' : '团队空间'} · {ws.memberCount} 位成员
+                          {ws.type === 'personal' ? '个人空间 · 仅本人可见' : `团队空间 · ${ws.memberCount} 位成员`}
+                          {labelForWorkspaceViewFilter(readWorkspaceViewFilter(ws.id))
+                            ? ` · 视角：${labelForWorkspaceViewFilter(readWorkspaceViewFilter(ws.id))}`
+                            : ''}
                         </span>
                       </span>
                     </span>
@@ -336,20 +417,70 @@ export default function WorkspacesPage() {
               <div className="space-y-4">
                 <div className="rounded-2xl border border-border/70 bg-card/60 p-4 sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <h2 className="truncate text-sm font-semibold">「{active.name}」成员</h2>
-                      <p className="mt-1 text-[11px] text-muted-foreground">
-                        {canManage ? '你可以添加或移除成员' : '只有所有者 / 管理员可以管理成员'}
-                      </p>
+                    <div className="min-w-0 flex-1">
+                      {renaming ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Input
+                            value={renameDraft}
+                            maxLength={64}
+                            onChange={(e) => setRenameDraft(e.target.value)}
+                            aria-label="空间新名称"
+                            className="h-8 max-w-xs text-xs"
+                          />
+                          <Button size="sm" className="h-8 text-xs" disabled={actionBusy || !renameDraft.trim()} onClick={() => void handleRenameActive()}>
+                            {actionBusy ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
+                            保存
+                          </Button>
+                          <Button size="sm" variant="ghost" className="h-8 text-xs" disabled={actionBusy} onClick={() => setRenaming(false)}>
+                            取消
+                          </Button>
+                        </div>
+                      ) : (
+                        <>
+                          <h2 className="truncate text-sm font-semibold">
+                            {active.type === 'personal' ? `「${active.name}」` : `「${active.name}」成员`}
+                          </h2>
+                          <p className="mt-1 text-[11px] text-muted-foreground">
+                            {active.type === 'personal'
+                              ? '个人空间仅本人可见，无需团队成员协作'
+                              : canManage
+                                ? '你可以添加或移除成员'
+                                : '只有所有者 / 管理员可以管理成员'}
+                          </p>
+                        </>
+                      )}
                     </div>
-                    {identityReady.isAnonymous && (
-                      <Button asChild variant="outline" size="sm" className="text-xs">
-                        <Link href="/auth/signin?callbackUrl=/me/workspaces">登录后邀请协作者</Link>
-                      </Button>
-                    )}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {!active.isDefault && !isPresetWorkspaceId(active.id) && active.role === 'owner' && !renaming && (
+                        <>
+                          <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setRenaming(true)}>
+                            重命名
+                          </Button>
+                          {confirmDelete ? (
+                            <>
+                              <Button size="sm" variant="destructive" className="h-8 text-xs" disabled={actionBusy} onClick={() => void handleDeleteActive()}>
+                                确认删除
+                              </Button>
+                              <Button size="sm" variant="ghost" className="h-8 text-xs" disabled={actionBusy} onClick={() => setConfirmDelete(false)}>
+                                取消
+                              </Button>
+                            </>
+                          ) : (
+                            <Button size="sm" variant="ghost" className="h-8 text-xs text-destructive-text hover:bg-destructive/15" onClick={() => setConfirmDelete(true)}>
+                              删除空间
+                            </Button>
+                          )}
+                        </>
+                      )}
+                      {active.type === 'team' && identityReady.isAnonymous && (
+                        <Button asChild variant="outline" size="sm" className="text-xs">
+                          <Link href="/auth/signin?callbackUrl=/me/workspaces">登录后邀请协作者</Link>
+                        </Button>
+                      )}
+                    </div>
                   </div>
 
-                  {membersLoading ? (
+                  {active.type === 'team' && (membersLoading ? (
                     <div className="mt-3 space-y-2" aria-busy="true">
                       {[0, 1, 2].map((i) => (
                         <div key={i} className="h-12 animate-pulse rounded-xl border border-border/60 bg-background/50" />
@@ -392,10 +523,10 @@ export default function WorkspacesPage() {
                         )
                       })}
                     </ul>
-                  )}
+                  ))}
                 </div>
 
-                {canManage && !identityReady.isAnonymous && (
+                {active.type === 'team' && canManage && !identityReady.isAnonymous && (
                   <div className="rounded-2xl border border-border/70 bg-card/60 p-4 sm:p-5">
                     <h2 className="text-sm font-semibold">添加成员</h2>
                     <p className="mt-1 text-[11px] text-muted-foreground">按用户名添加；同一用户名再次提交会更新角色。</p>

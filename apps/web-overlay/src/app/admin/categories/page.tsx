@@ -27,6 +27,7 @@ import {
   type CategoryImpact,
 } from '@/lib/admin-category-impact'
 import { hubGet, hubSend } from '@/lib/navhub-api'
+import { useToast } from '@/components/ui/use-toast'
 
 interface CategoryRow {
   id: string
@@ -72,6 +73,7 @@ function buildTree(cats: CategoryRow[]): TreeItem[] {
 }
 
 export default function AdminCategoriesPage() {
+  const { toast } = useToast()
   const [cats, setCats] = useState<CategoryRow[]>([])
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -126,7 +128,7 @@ export default function AdminCategoriesPage() {
       setNewAltLabels('')
       load()
     } catch (e) {
-      window.alert('创建失败：' + String(e))
+      toast({ variant: 'destructive', title: '创建失败', description: String(e) })
     } finally {
       setCreating(false)
     }
@@ -144,7 +146,7 @@ export default function AdminCategoriesPage() {
       a.click()
       URL.revokeObjectURL(url)
     } catch (e) {
-      window.alert('导出 SKOS 失败：' + String(e))
+      toast({ variant: 'destructive', title: '导出 SKOS 失败', description: String(e) })
     } finally {
       setExportingSkos(false)
     }
@@ -284,22 +286,22 @@ export default function AdminCategoriesPage() {
                       </span>
                     </td>
                     <td className="px-3 py-2 text-right whitespace-nowrap space-x-1">
-                      <Button size="sm" variant="ghost" disabled={busyId === cat.id} onClick={() => void editSemantic(cat, setBusyId, load, cats)}>
+                      <Button size="sm" variant="ghost" disabled={busyId === cat.id} onClick={() => void editSemantic(cat, setBusyId, load, cats, toast)}>
                         语义配置
                       </Button>
-                      <Button size="sm" variant="ghost" disabled={busyId === cat.id} onClick={() => void renameCat(cat, setBusyId, load)}>
+                      <Button size="sm" variant="ghost" disabled={busyId === cat.id} onClick={() => void renameCat(cat, setBusyId, load, toast)}>
                         重命名
                       </Button>
-                      <Button size="sm" variant="ghost" disabled={busyId === cat.id} onClick={() => void moveCat(cat, options, setBusyId, load)}>
+                      <Button size="sm" variant="ghost" disabled={busyId === cat.id} onClick={() => void moveCat(cat, options, setBusyId, load, toast)}>
                         移动
                       </Button>
-                      <Button size="sm" variant="ghost" disabled={busyId === cat.id} onClick={() => void mergeCat(cat, options, setBusyId, load)}>
+                      <Button size="sm" variant="ghost" disabled={busyId === cat.id} onClick={() => void mergeCat(cat, options, setBusyId, load, toast)}>
                         合并
                       </Button>
-                      <Button size="sm" variant="ghost" disabled={busyId === cat.id} onClick={() => void toggleEnabled(cat, setBusyId, load)}>
+                      <Button size="sm" variant="ghost" disabled={busyId === cat.id} onClick={() => void toggleEnabled(cat, setBusyId, load, toast)}>
                         {cat.enabled ? '停用' : '启用'}
                       </Button>
-                      <Button size="sm" variant="ghost" className="text-destructive-text" disabled={busyId === cat.id} onClick={() => void deleteCat(cat, setBusyId, load)}>
+                      <Button size="sm" variant="ghost" className="text-destructive-text" disabled={busyId === cat.id} onClick={() => void deleteCat(cat, setBusyId, load, toast)}>
                         删除
                       </Button>
                     </td>
@@ -316,11 +318,15 @@ export default function AdminCategoriesPage() {
 
 /* ----------------------------- helpers ----------------------------- */
 
+/** 模块级动作函数拿不到 hook，toast 由调用方注入（与组件内 useToast 同一个 store） */
+type ToastFn = ReturnType<typeof useToast>['toast']
+
 async function editSemantic(
   cat: CategoryRow,
   setBusyId: (id: string | null) => void,
   load: () => void,
-  allCats: CategoryRow[]
+  allCats: CategoryRow[],
+  toast: ToastFn
 ) {
   const currentAlts = (cat.altLabels ?? []).join(', ')
   const altPrompt = window.prompt(
@@ -354,21 +360,21 @@ async function editSemantic(
       relatedCategories: newRels,
     })
   } catch (e) {
-    window.alert('配置失败：' + String(e))
+    toast({ variant: 'destructive', title: '配置失败', description: String(e) })
   } finally {
     setBusyId(null)
     load()
   }
 }
 
-async function renameCat(cat: CategoryRow, setBusyId: (id: string | null) => void, load: () => void) {
+async function renameCat(cat: CategoryRow, setBusyId: (id: string | null) => void, load: () => void, toast: ToastFn) {
   const next = window.prompt('重命名类目', cat.title)
   if (!next || !next.trim() || next.trim() === cat.title) return
   setBusyId(cat.id)
   try {
     await hubSend('/api/categories/' + cat.id, 'PATCH', { title: next.trim() })
   } catch (e) {
-    window.alert('重命名失败：' + String(e))
+    toast({ variant: 'destructive', title: '重命名失败', description: String(e) })
   } finally {
     setBusyId(null)
     load()
@@ -376,16 +382,16 @@ async function renameCat(cat: CategoryRow, setBusyId: (id: string | null) => voi
 }
 
 /** 启停类目。停用会改变对外可达性：先看服务端影响面，再手抄类目名确认。 */
-async function toggleEnabled(cat: CategoryRow, setBusyId: (id: string | null) => void, load: () => void) {
+async function toggleEnabled(cat: CategoryRow, setBusyId: (id: string | null) => void, load: () => void, toast: ToastFn) {
   // 启用是恢复性操作，不会让任何 URL 失效，不需要二次确认
   if (!cat.enabled) {
-    await patchEnabled(cat, true, setBusyId, load)
+    await patchEnabled(cat, true, setBusyId, load, toast)
     return
   }
 
   setBusyId(cat.id)
   const impact = await hubGet<CategoryImpact>('/api/categories/' + cat.id + '/impact').catch((e) => {
-    window.alert('读取停用影响失败，未做任何修改：' + String(e))
+    toast({ variant: 'destructive', title: '读取停用影响失败，未做任何修改', description: String(e) })
     return null
   })
   setBusyId(null)
@@ -394,30 +400,31 @@ async function toggleEnabled(cat: CategoryRow, setBusyId: (id: string | null) =>
   const typed = window.prompt(deactivationPrompt(impact))
   if (typed === null) return
   if (!matchesCategoryName(typed, impact)) {
-    window.alert('输入的类目名不一致，已取消停用')
+    toast({ title: '输入的类目名不一致，已取消停用' })
     return
   }
-  await patchEnabled(cat, false, setBusyId, load)
+  await patchEnabled(cat, false, setBusyId, load, toast)
 }
 
 async function patchEnabled(
   cat: CategoryRow,
   enabled: boolean,
   setBusyId: (id: string | null) => void,
-  load: () => void
+  load: () => void,
+  toast: ToastFn
 ) {
   setBusyId(cat.id)
   try {
     await hubSend('/api/categories/' + cat.id, 'PATCH', { enabled })
   } catch (e) {
-    window.alert((enabled ? '启用' : '停用') + '失败：' + String(e))
+    toast({ variant: 'destructive', title: (enabled ? '启用' : '停用') + '失败', description: String(e) })
   } finally {
     setBusyId(null)
     load()
   }
 }
 
-async function moveCat(cat: CategoryRow, options: { id: string; label: string }[], setBusyId: (id: string | null) => void, load: () => void) {
+async function moveCat(cat: CategoryRow, options: { id: string; label: string }[], setBusyId: (id: string | null) => void, load: () => void, toast: ToastFn) {
   const target = window.prompt(
     '移动到哪个父类目 Id？（留空 = 提升为根类目）\n可用：\n' + options.map((o) => o.id + '  ' + o.label).join('\n'),
     cat.parentId ?? '',
@@ -429,38 +436,38 @@ async function moveCat(cat: CategoryRow, options: { id: string; label: string }[
   try {
     await hubSend('/api/categories/' + cat.id + '/move', 'POST', { parentId })
   } catch (e) {
-    window.alert('移动失败：' + String(e))
+    toast({ variant: 'destructive', title: '移动失败', description: String(e) })
   } finally {
     setBusyId(null)
     load()
   }
 }
 
-async function mergeCat(cat: CategoryRow, options: { id: string; label: string }[], setBusyId: (id: string | null) => void, load: () => void) {
+async function mergeCat(cat: CategoryRow, options: { id: string; label: string }[], setBusyId: (id: string | null) => void, load: () => void, toast: ToastFn) {
   const target = window.prompt('将「' + cat.title + '」（含子类）合并到哪个目标类目 Id？', '')
   if (!target || !target.trim() || target.trim() === cat.id) return
   if (!options.find((o) => o.id === target.trim())) {
-    window.alert('目标类目不存在')
+    toast({ title: '目标类目不存在' })
     return
   }
   setBusyId(cat.id)
   try {
     await hubSend('/api/categories/merge', 'POST', { sourceId: cat.id, targetId: target.trim() })
   } catch (e) {
-    window.alert('合并失败：' + String(e))
+    toast({ variant: 'destructive', title: '合并失败', description: String(e) })
   } finally {
     setBusyId(null)
     load()
   }
 }
 
-async function deleteCat(cat: CategoryRow, setBusyId: (id: string | null) => void, load: () => void) {
+async function deleteCat(cat: CategoryRow, setBusyId: (id: string | null) => void, load: () => void, toast: ToastFn) {
   if (!window.confirm('确认删除类目「' + cat.title + '」？该类目下站点会移入「未分类」，子类目提升到父级。')) return
   setBusyId(cat.id)
   try {
     await hubSend('/api/categories/' + cat.id, 'DELETE')
   } catch (e) {
-    window.alert('删除失败：' + String(e))
+    toast({ variant: 'destructive', title: '删除失败', description: String(e) })
   } finally {
     setBusyId(null)
     load()

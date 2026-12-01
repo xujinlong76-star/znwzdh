@@ -241,6 +241,16 @@ export const DEFUSED_GATES = [
         label: "公共静态资源体积门禁",
         note: "只读 apps/web-overlay/public（事实源），不依赖 build 产物；阻断式，无 continue-on-error",
       },
+      {
+        id: "web-pseudo-guards",
+        label: "伪守卫静态棘轮（C1/C2/C3）",
+        note: "扫测试源码的结构性恒绿/恒红断言，高危集只许减不许增；不依赖 build 产物；阻断式，无 continue-on-error",
+      },
+      {
+        id: "web-comment-only",
+        label: "注释常量假绿棘轮（原文 toContain 只在注释）",
+        note: "与 pseudo-guards 的 C2 互补：C2 抓剥注释后恒红，本门禁抓原文假绿；不依赖 build 产物；阻断式，无 continue-on-error",
+      },
       { id: "web-build", label: "next build" },
       { id: "web-budget", label: "首屏预算硬门禁" },
       {

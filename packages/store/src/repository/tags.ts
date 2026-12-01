@@ -12,7 +12,12 @@ import {
 /** 重算索引时单次 IN 查询的站点数上限（每行 1 个参数，留足余量） */
 const REINDEX_CHUNK = 400;
 
-export async function listTagsWithCounts(repo: Repository, minCount = 1, group?: string): Promise<TagWithCount[]> {
+export async function listTagsWithCounts(
+  repo: Repository,
+  minCount = 1,
+  group?: string,
+  limit?: number,
+): Promise<TagWithCount[]> {
   const params: unknown[] = [];
   // 计数只算**存活站点**（s.deleted_at IS NULL AND s.enabled AND s.status = 'active'，
   // 与 catalog / sitemap 的候选集同口径）。曾用裸 COUNT(st.site_id) 把软删除站点的
@@ -20,23 +25,35 @@ export async function listTagsWithCounts(repo: Repository, minCount = 1, group?:
   // TAG_LINK_MIN 渲染规则、sitemap 的 ≥5 门槛全部失真（方案 §4.1 的分层表也因此
   // 虚高）。随后又发现仅过滤 deleted_at/enabled 仍会把 broken 站点计入，导致
   // 标签页比 sitemap 收录的站点还少、门槛被软 404 撑起。
-  // JOIN 条件里过滤而不是 WHERE：让 0 存活站点的标签仍出现在结果里（cnt=0，
-  // 由 minCount/HAVING 决定去留），行为面与旧版一致。
+  //
+  // 形状：先把 site_tags × sites 聚成「tag_id → 存活站点数」的子查询（一次）。
+  // 此前是 tags ⟕ site_tags ⟕ sites 三表连起来再 GROUP BY 六个标签列：
+  // 真库（2258 标签 / 5527 关联 / 5096 站点）实测裸 SQL 143–147ms/次，
+  // EXPLAIN 显示 GROUP BY 走 TEMP B-TREE（6 列含长文本）；改成子查询聚合后
+  // 59ms/次，行数与逐行 cnt 完全一致（minCount=0/1 两档都比对过）。
+  // 外层 LEFT JOIN + COALESCE：让 0 存活站点的标签仍出现（cnt=0，由 minCount 去留），
+  // 行为面与旧版一致。
+  const where: string[] = ["COALESCE(c.cnt, 0) >= ?"];
+  if (group && group.trim()) where.push("t.group_name = ?");
+
   let sql =
-    "SELECT t.id, t.name, t.slug, t.group_name, t.color, t.description, COUNT(s.id) AS cnt " +
+    "SELECT t.id, t.name, t.slug, t.group_name, t.color, t.description, COALESCE(c.cnt, 0) AS cnt " +
     "FROM tags t " +
-    "LEFT JOIN site_tags st ON st.tag_id = t.id " +
-    "LEFT JOIN sites s ON s.id = st.site_id AND s.deleted_at IS NULL AND s.enabled = ? AND s.status = 'active' ";
-  params.push(true);
-  if (group && group.trim()) {
-    sql += "WHERE t.group_name = ? ";
-    params.push(group.trim());
-  }
-  sql +=
-    "GROUP BY t.id, t.name, t.slug, t.group_name, t.color, t.description " +
-    "HAVING COUNT(s.id) >= ? " +
+    "LEFT JOIN (" +
+    "SELECT st.tag_id AS tag_id, COUNT(*) AS cnt FROM site_tags st " +
+    "JOIN sites s ON s.id = st.site_id AND s.deleted_at IS NULL AND s.enabled = ? AND s.status = 'active' " +
+    "GROUP BY st.tag_id" +
+    ") c ON c.tag_id = t.id " +
+    `WHERE ${where.join(" AND ")} ` +
     "ORDER BY cnt DESC, t.name ASC";
-  params.push(minCount);
+
+  // 参数顺序必须与占位符出现顺序一致：内层 enabled → 外层 minCount → 外层 group → LIMIT
+  params.push(true, minCount);
+  if (group && group.trim()) params.push(group.trim());
+  if (typeof limit === "number" && Number.isFinite(limit) && limit > 0) {
+    sql += " LIMIT ?";
+    params.push(Math.trunc(limit));
+  }
 
   const rows = await repo.raw(sql, params);
 

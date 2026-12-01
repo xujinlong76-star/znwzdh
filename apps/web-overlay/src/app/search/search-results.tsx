@@ -24,6 +24,9 @@ import { RecentSearchChips } from '@/components/search/recent-search-chips'
 import { ZeroResultActions } from '@/components/search/zero-result-actions'
 import { AlgorithmHudBadge } from '@/components/algorithm-hud-badge'
 import { WantedActions } from '@/components/search/wanted-actions'
+// 收藏星标：客户端岛。FavoriteButton 自身声明了客户端指令，本文件保持纯服务端组件
+// （search-hotwords 守卫断言本文件不含该指令字面量；RSC 渲染客户端子组件合规）。
+import { FavoriteButton } from '@/components/favorite-button'
 
 /**
  * /search 的视图（纯服务端组件）。
@@ -257,17 +260,28 @@ export function ResultRow({
             <AlgorithmHudBadge contributions={hit.contributions} />
           </div>
         </div>
-        {linkable ? (
-          <a
-            href={safeHref(site.url)}
-            target="_blank"
-            rel={externalRel}
-            className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border/70 px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            直达
-            <ExternalLink className="h-3 w-3" aria-hidden />
-          </a>
-        ) : null}
+        <div className="flex shrink-0 items-center gap-1">
+          <FavoriteButton
+            site={{
+              siteId: site.id,
+              title: site.title,
+              href: site.url,
+              icon: site.iconKey ?? undefined,
+              description: site.description ?? undefined,
+            }}
+          />
+          {linkable ? (
+            <a
+              href={safeHref(site.url)}
+              target="_blank"
+              rel={externalRel}
+              className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border/70 px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              直达
+              <ExternalLink className="h-3 w-3" aria-hidden />
+            </a>
+          ) : null}
+        </div>
       </div>
     </li>
   )

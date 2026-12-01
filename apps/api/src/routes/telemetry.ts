@@ -36,7 +36,7 @@ export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
   const EVENT_KINDS = [
     "click", "favorite", "unfavorite", "impression", "dismiss",
     // 插件市场漏斗（浏览 → 安装点击 → 安装成功/卸载在服务端路由补记）
-    "plugin_view", "plugin_install_click", "plugin_uninstall_click", "plugin_share",
+    "plugin_view", "plugin_install_click", "plugin_uninstall_click", "plugin_rollback_click", "plugin_share",
     // 云端金库漏斗：对表（分母）/ 推送 / 拉取解密 / 永久删除
     "vault_status", "vault_sync", "vault_pull", "vault_delete",
     // DIY 入口漏斗（U-155）：外观点击=分母、开启=分子、Ctrl+E=快捷键使用占比
@@ -51,6 +51,11 @@ export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
      * 有了它，「点击 → 落库」的分母才不再只能靠 visit_count 为 0 反推。
      */
     "click_delivery",
+    /**
+     * 首访成功导航率（北极星，PRD:14 / SPEC:19）：一个会话一条基线 + 成功后一条，
+     * 用既有 outcome 的 'empty'（基线）/ 'success'（成功导航）区分；不新增布尔字段。
+     */
+    "first_visit_navigation",
   ] as const;
 
   /** outcome 词表（有界）：每条分支的成败，与各 kind 组合后仍能一笔画出漏斗 */
@@ -101,6 +106,8 @@ export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
        * 字符集与长度必须受限：它会被拼进 `meta LIKE ?` 的匹配模式。
        */
       eventId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
+      /** 首访会话级标识（sessionStorage，关标签即失效）；不能用设备级 anonId 代替 */
+      sessionId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
       /** 客户端事件时刻（毫秒）：重放时保住真实点击时间，不被服务端 now() 抹平 */
       clientCreatedAt: z.number().int().positive().optional(),
     }).safeParse(req.body ?? {});
@@ -125,7 +132,7 @@ export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
     const recordedIdentity = telemetryEnabled ? identity : null;
 
     const meta =
-      recordedIdentity || body.data.pluginSlug || body.data.outcome || body.data.code || body.data.position !== undefined || body.data.source
+      recordedIdentity || body.data.pluginSlug || body.data.outcome || body.data.code || body.data.position !== undefined || body.data.source || body.data.sessionId
         ? {
             ...(recordedIdentity ? { identity: recordedIdentity } : {}),
             ...(body.data.pluginSlug ? { slug: body.data.pluginSlug } : {}),
@@ -133,6 +140,7 @@ export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
             ...(body.data.code ? { code: body.data.code } : {}),
             ...(body.data.position !== undefined ? { position: body.data.position } : {}),
             ...(body.data.source ? { source: body.data.source } : {}),
+            ...(body.data.sessionId ? { sessionId: body.data.sessionId } : {}),
           }
         : undefined;
     // 遥测事件不阻断主操作（与其余 recordEvent 调用点保持一致的容错语义）

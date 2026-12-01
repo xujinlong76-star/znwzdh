@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
 
 async function openSearch(page: Page) {
   const trigger = page.getByRole('button', { name: /搜索站点、标签或拼音/ });
@@ -89,5 +89,106 @@ test.describe('冷启动搜索快捷键：首访第一次 ⌘K 不应静默失�
     await expect(page.locator('#navhub-search-ai-panel')).toBeVisible({ timeout: 5_000 });
     await page.keyboard.press('Escape');
     await expect(page.locator('#navhub-search-ai-panel')).toBeHidden({ timeout: 5_000 });
+  });
+});
+
+
+/**
+ * 搜索结果卡一键收藏 AC-F2/F3/F4（CHECK-收藏可达性 §2.1，QA 归口）。
+ *
+ * 造数：E2E 每轮空库，先在**中枢**建一个叶子类目 + 一个站点，让 /api/search?q=
+ * 有真实结果可点（search 走 DB sites 表，不读导航基线 JSON）。dev 模式 authRequired=false
+ * 匿名即有 write scope（server.ts:526）；端口与 playwright.config 的 API_PORT 同源。
+ * 收藏是 localStorage 语义（navhub.favorites.v1），reload 与跨页仍在同一个 browser context。
+ */
+test.describe('搜索结果卡一键收藏（AC-F2/F3/F4）', () => {
+  const SITE_TITLE = 'E2E 收藏可达性测试站';
+  const SITE_URL = 'https://e2e-favorite-reachability.example.com';
+  let seeded = false;
+
+  async function apiBase(): Promise<string> {
+    return `http://localhost:${Number(process.env.NAVHUB_API_PORT || 8787)}`;
+  }
+
+  async function seedSite(req: APIRequestContext): Promise<void> {
+    const base = await apiBase();
+    // 幂等：3 个 project 各自 worker 会重新加载模块，seeded 不共享；先把已存在的
+    // 类目/站点查出来复用，避免重复建导致「同级已存在」或「网址已存在」而红。
+    const catsRes = await req.get(`${base}/api/categories`);
+    expect(catsRes.status(), `列类目失败: ${await catsRes.text()}`).toBe(200);
+    const cats = (await catsRes.json()) as Array<{ id: string; title: string; parentId?: string | null }>;
+    let parent = cats.find((c) => c.title === 'E2E根' && !c.parentId);
+    if (!parent) {
+      const r = await req.post(`${base}/api/categories`, { data: { title: 'E2E根' } });
+      expect(r.status(), `建类目失败: ${await r.text()}`).toBe(201);
+      parent = await r.json();
+    }
+    let leaf = cats.find((c) => c.title === 'E2E叶' && c.parentId === parent!.id);
+    if (!leaf) {
+      const r = await req.post(`${base}/api/categories`, { data: { title: 'E2E叶', parentId: parent!.id } });
+      expect(r.status(), `建叶类目失败: ${await r.text()}`).toBe(201);
+      leaf = await r.json();
+    }
+    // 站点：先查 /api/search 是否已经能搜到，能就跳过建站（幂等）
+    const probe = await req.get(`${base}/api/search?q=${encodeURIComponent('E2E 收藏可达性')}&limit=5`);
+    if (probe.ok()) {
+      const found = (await probe.json()) as { items?: Array<{ site?: { url?: string } }> } | Array<{ url?: string }>;
+      const items = Array.isArray(found) ? found : (found.items ?? []);
+      if (items.some((i) => (i as { url?: string }).url === SITE_URL || (i as { site?: { url?: string } }).site?.url === SITE_URL)) {
+        seeded = true;
+        return;
+      }
+    }
+    const siteRes = await req.post(`${base}/api/sites`, {
+      data: { url: SITE_URL, title: SITE_TITLE, description: 'E2E 收藏可达性种子站点', categoryId: leaf!.id },
+    });
+    // 409 网址已存在也算种子就绪
+    expect([201, 409], `建站点失败: ${await siteRes.text()}`).toContain(siteRes.status());
+    seeded = true;
+  }
+
+  test.beforeEach(async ({ page, playwright }) => {
+    const req = await playwright.request.newContext();
+    try { await seedSite(req); } finally { await req.dispose(); }
+    await page.goto(`/search?q=${encodeURIComponent('E2E 收藏可达性')}`);
+    await expect(page.getByRole('link', { name: SITE_TITLE }).first()).toBeVisible({ timeout: 60_000 });
+  });
+
+  test('AC-F2：点星标 → 变「取消收藏」→ reload → /favorites 可见该站', async ({ page }) => {
+    const row = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: SITE_TITLE }) }).first();
+    const star = row.getByRole('button', { name: /收藏|取消收藏/ }).first();
+    await expect(star).toHaveCount(1);
+    await star.click();
+    // 点击后同一按钮的 aria-label 切成"取消收藏"（FavoriteButton 的 toggled 语义）
+    await expect(row.getByRole('button', { name: /取消收藏/ })).toBeVisible();
+    // 持久化：刷新后仍在收藏态（收藏走 localStorage navhub.favorites.v1）
+    await page.reload();
+    await expect(page.getByRole('button', { name: /取消收藏/ }).first()).toBeVisible({ timeout: 60_000 });
+    // 跨页可见：/favorites 列表出现该站标题
+    await page.goto('/favorites');
+    await expect(page.getByText(SITE_TITLE).first()).toBeVisible({ timeout: 60_000 });
+  });
+
+  test('AC-F3：点星标不导航、不新开标签', async ({ page, context }) => {
+    const row = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: SITE_TITLE }) }).first();
+    const star = row.getByRole('button', { name: /收藏|取消收藏/ }).first();
+    const beforeUrl = page.url();
+    await star.click();
+    await expect(row.getByRole('button', { name: /取消收藏/ })).toBeVisible();
+    expect(page.url()).toBe(beforeUrl);
+    expect(context.pages()).toHaveLength(1);
+  });
+
+  test('AC-F4：收藏存储被破坏时点星标给出 destructive 提示且不崩', async ({ page }) => {
+    // 预置一段"有数据但读不出来"的收藏值 → parseFavorites 判 corrupt →
+    // getFavoritesStorageBlocked() 返回原因 → FavoriteButton 点击走 toast 分支。
+    await page.evaluate(() => localStorage.setItem('navhub.favorites.v1', '{not-json'));
+    await page.reload();
+    await expect(page.getByRole('link', { name: SITE_TITLE }).first()).toBeVisible({ timeout: 60_000 });
+    const row = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: SITE_TITLE }) }).first();
+    await row.getByRole('button', { name: /收藏|取消收藏/ }).first().click();
+    await expect(page.getByText('这一下没能保存').first()).toBeVisible({ timeout: 15_000 });
+    // 失败不阻断：页面仍在搜索结果、URL 不变
+    expect(page.url()).toContain('/search');
   });
 });

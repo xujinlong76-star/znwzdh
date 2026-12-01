@@ -290,8 +290,6 @@ GET /api/admin/crawl/moderation-analytics
 HEAD /api/admin/crawl/moderation-analytics
 GET /api/admin/crawl/moderation-decisions
 HEAD /api/admin/crawl/moderation-decisions
-GET /api/admin/crawl/moderation-gold-assignments/metrics
-HEAD /api/admin/crawl/moderation-gold-assignments/metrics
 GET /api/admin/crawl/moderation-gold-cases
 HEAD /api/admin/crawl/moderation-gold-cases
 GET /api/admin/crawl/moderation-gold-cases/{id}/annotations
@@ -300,10 +298,6 @@ GET /api/admin/crawl/moderation-gold-export
 HEAD /api/admin/crawl/moderation-gold-export
 GET /api/admin/crawl/moderation-gold-progress
 HEAD /api/admin/crawl/moderation-gold-progress
-GET /api/admin/crawl/moderation-model-evaluations
-HEAD /api/admin/crawl/moderation-model-evaluations
-GET /api/admin/crawl/moderation-model-evaluations/providers
-HEAD /api/admin/crawl/moderation-model-evaluations/providers
 GET /api/admin/crawl/overview
 HEAD /api/admin/crawl/overview
 # AI 审核策略：固定 {ok,policy} 形状，待补 CrawlModerationPolicyResponse schema 后删除

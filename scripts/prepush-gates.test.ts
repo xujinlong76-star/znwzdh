@@ -25,7 +25,7 @@ import { hasImpl, pairMirrorDrift, planGates } from "./prepush-gates.mjs";
  * 无关，因此归入下面这份「无条件跑」名单。这两族的划分依据是**读工作区还是读提交**，
  * 不是「重不重要」——判错了会得到「别人的脏文件挡住我的推送」或「静默跳过」两种事故。
  */
-const REF_GATES = ["client-node-imports", "core-mirrors", "test-mirror-pairs", "deps-integrity-prepush", "mock-hygiene-prepush", "a11y-token-changed", "public-asset-size-unpushed"];
+const REF_GATES = ["client-node-imports", "core-mirrors", "test-mirror-pairs", "deps-integrity-prepush", "mock-hygiene-prepush", "a11y-token-changed", "public-asset-size-unpushed", "pg-suite"];
 
 describe("planGates：干净就查，脏就跳过并说明", () => {
   it("工作区干净时所有闸门都跑", () => {
@@ -113,6 +113,16 @@ describe("planGates：干净就查，脏就跳过并说明", () => {
     const ids = planGates().map((x) => x.id);
     expect(ids).not.toContain("public-asset-size");
     expect(ids).toContain("public-asset-size-unpushed");
+  });
+
+  it("pg-suite 无条件跑：它是读源码/真库的判据，不受工作区脏状态影响", () => {
+    // W101：PG 跨方言是唯一不随 build 修复消失的稳定红，绝不能像旧脏敏闸门那样跳过。
+    const g = planGates({ contractDirty: true, scopeDirty: true }).find((x) => x.id === "pg-suite");
+    expect(g).toBeDefined();
+    expect(g!.run).toBe(true);
+    expect(g!.skipReason).toBe("");
+    expect(REF_GATES).toContain("pg-suite");
+    expect(hasImpl("pg-suite")).toBe(true);
   });
 });
 

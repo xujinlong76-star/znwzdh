@@ -563,7 +563,7 @@ describe("撤防账：CLI（ci-defused-gates.mjs）", () => {
       NAVHUB_STEP_CONCLUSIONS: JSON.stringify(conclusionsOf(entryOf("test-web"))),
     });
     expect(res.status, res.out).toBe(0);
-    expect(res.out).toContain("8 道门禁全部跑过");
+    expect(res.out).toContain("10 道门禁全部跑过");
     expect(res.out).not.toContain("::warning");
   });
 
@@ -580,7 +580,7 @@ describe("撤防账：CLI（ci-defused-gates.mjs）", () => {
     );
     expect(res.status, res.out).toBe(0);
     expect(res.out).toContain("::notice title=CI 门禁撤防::");
-    expect(res.out).toContain("8 道门禁全部跑过");
+    expect(res.out).toContain("10 道门禁全部跑过");
     const summary = readFileSync(summaryPath, "utf8").replace(/\r\n/g, "\n");
     expect(summary).toContain("撤防账 · test-web");
     expect(summary).toContain("`web-isr`"); // 跑过的门禁 id 逐个列出来，才算「判过」的证据
@@ -732,7 +732,7 @@ describe("撤防账：backend-lint 硬化后（YAML 与登记表必须同口径�
     expect(lib.defusedCoverageProblems(block, entry)).toEqual([]);
   });
 
-  it("现状：9 个登记作业 / 35 道门禁里一个软门禁都没有（YAML 与登记表两侧都数得到）", () => {
+  it("现状：9 个登记作业 / 37 道门禁里一个软门禁都没有（YAML 与登记表两侧都数得到）", () => {
     // 两侧各数一次而不是只数一侧：只数登记表会漏「YAML 悄悄加回 flag」，只数 YAML 会漏
     // 「登记表凭空标 soft」。今天两个都是 0 —— 这正是硬化要钉住的形状。
     for (const entry of lib.DEFUSED_GATES) {
@@ -866,13 +866,13 @@ describe("撤防账：从日志读回（parseDefusedTrace / renderDefusedTable�
       .join("\n");
   }
 
-  it("绿色一轮的日志 ⇒ 读出 8 道全跑过、0 道撤防、准备步骤 2 个在册", () => {
+  it("绿色一轮的日志 ⇒ 读出 10 道全跑过、0 道撤防、准备步骤 2 个在册", () => {
     const t = lib.parseDefusedTrace(asRawLog(cliText("test-web")));
     expect(t.found).toBe(true);
     expect(t.job).toBe("test-web");
-    expect(t.gateTotal).toBe(8);
+    expect(t.gateTotal).toBe(10);
     expect(t.defused).toBe(0);
-    expect(t.ran).toBe(8);
+    expect(t.ran).toBe(10);
     expect(t.envTotal).toBe(2);
     expect(t.green).toBe(true);
     expect(t.ids).toEqual([]);
@@ -888,11 +888,11 @@ describe("撤防账：从日志读回（parseDefusedTrace / renderDefusedTable�
     );
     const t = lib.parseDefusedTrace(log);
     expect(t.found).toBe(true);
-    expect(t.gateTotal).toBe(8);
+    expect(t.gateTotal).toBe(10);
     expect(t.defused).toBe(4);
-    // 8 道减 4 道没跑成 = web-typecheck（判红）+ web-no-explicit-any / web-no-raw-palette /
-    // web-public-asset-size（三道棘轮全跑过，旧算式里只有两道）。
-    expect(t.ran).toBe(4);
+    // 10 道减 4 道没跑成 = web-typecheck（判红）+ web-no-explicit-any / web-no-raw-palette /
+    // web-public-asset-size / web-pseudo-guards / web-comment-only（五道棘轮全跑过）。
+    expect(t.ran).toBe(6);
     expect(t.ids).toEqual(["web-lint", "web-build", "web-budget", "web-isr"]);
     expect(t.blocker).toBe("web-typecheck");
     expect(t.blockerKind).toBe("判红");
@@ -1081,11 +1081,11 @@ describe("撤防账：从日志读回（parseDefusedTrace / renderDefusedTable�
       .map((l) => l.replace("::notice title=CI 门禁撤防::", "##[notice]"))
       .join("\n");
     // 这条夹具是「CLI 原文 → runner 改写」的等价变换，措辞仍跟着写侧走
-    expect(rendered).toMatch(/^##\[notice\]test-web 8 道门禁全部跑过（在册准备步骤 2 个）$/);
+    expect(rendered).toMatch(/^##\[notice\]test-web 10 道门禁全部跑过（在册准备步骤 2 个）$/);
     const t = lib.parseDefusedTrace(`${rendered}\n2026-10-30T05:47:20.2345147Z Post job cleanup.`);
     expect(t.found).toBe(true);
     expect(t.green).toBe(true);
-    expect(t.gateTotal).toBe(8);
+    expect(t.gateTotal).toBe(10);
     expect(t.envTotal).toBe(2);
   });
 

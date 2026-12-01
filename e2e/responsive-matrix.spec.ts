@@ -210,7 +210,7 @@ for (const vp of ACTIVE_VIEWPORTS) {
             }
           }
           // 关键品牌词/导航词不得被 text-overflow 截断
-          const KEYWORDS = ['个人私有空间', '安全与数据', '概览', '内容与收藏', '扩展与工作台']
+          const KEYWORDS = ['个人空间', '团队空间', '安全与数据', '概览', '内容与收藏', '扩展与工作台']
           for (const el of Array.from(document.querySelectorAll('span, a, button'))) {
             const text = (el.textContent || '').trim()
             if (!KEYWORDS.includes(text)) continue

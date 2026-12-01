@@ -24,6 +24,7 @@ import { newRequestGate, settleLatest, type RequestGate } from '@/lib/latest-req
 import { hubGet, hubSend } from '@/lib/navhub-api'
 import { safeHref } from '@/lib/safe-url'
 import { Badge } from '@/components/ui/badge'
+import { useToast } from '@/components/ui/use-toast'
 
 interface CollectionRow {
   id: string
@@ -54,6 +55,7 @@ const KIND_LABELS: Record<string, string> = {
 }
 
 export default function AdminCollectionsPage() {
+  const { toast } = useToast()
   const [cols, setCols] = useState<CollectionRow[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -131,7 +133,7 @@ export default function AdminCollectionsPage() {
       load()
       if (col?.id) loadDetail(col.id)
     } catch (e) {
-      window.alert('创建失败：' + String(e))
+      toast({ variant: 'destructive', title: '创建失败', description: String(e) })
     } finally {
       setCreating(false)
     }
@@ -145,7 +147,7 @@ export default function AdminCollectionsPage() {
       load()
       loadDetail(selected.id)
     } catch (e) {
-      window.alert('保存失败：' + String(e))
+      toast({ variant: 'destructive', title: '保存失败', description: String(e) })
     } finally {
       setBusy(false)
     }
@@ -162,7 +164,7 @@ export default function AdminCollectionsPage() {
       setItems([])
       load()
     } catch (e) {
-      window.alert('删除失败：' + String(e))
+      toast({ variant: 'destructive', title: '删除失败', description: String(e) })
     } finally {
       setBusy(false)
     }
@@ -187,7 +189,7 @@ export default function AdminCollectionsPage() {
       loadDetail(selected.id)
       load()
     } catch (e) {
-      window.alert('添加失败（确认站点 id/URL 在库中）：' + String(e))
+      toast({ variant: 'destructive', title: '添加失败（确认站点 id/URL 在库中）', description: String(e) })
     } finally {
       setBusy(false)
     }
@@ -200,7 +202,7 @@ export default function AdminCollectionsPage() {
       await hubSend('/api/collections/' + selected.id + '/items/' + siteId, 'PATCH', patch)
       loadDetail(selected.id)
     } catch (e) {
-      window.alert('更新条目失败：' + String(e))
+      toast({ variant: 'destructive', title: '更新条目失败', description: String(e) })
     } finally {
       setBusy(false)
     }
@@ -214,7 +216,7 @@ export default function AdminCollectionsPage() {
       loadDetail(selected.id)
       load()
     } catch (e) {
-      window.alert('移除失败：' + String(e))
+      toast({ variant: 'destructive', title: '移除失败', description: String(e) })
     } finally {
       setBusy(false)
     }

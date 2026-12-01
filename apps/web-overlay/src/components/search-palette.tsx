@@ -267,6 +267,31 @@ export function NavDigitBadge({ index }: { index: number }) {
 }
 
 /**
+ * 检索语法常驻提示（2026-11-29）：`#标签` / `@分类` / `-词` 三件套此前只在
+ * 结果页（app/search/search-results.tsx）有说明，⌘K 面板里从没出现过——不写出来
+ * 没人会去试一个不知道存在的语法。挂在面板 header 之下、输入框之外：不遮挡输入，
+ * 也不参与卡片的悬浮显隐。纯提示，不加交互（可点的示例放在零结果引导里）。
+ */
+export function PaletteSyntaxHint() {
+  return (
+    <p
+      data-search-syntax-hint=""
+      className="flex flex-wrap items-center gap-x-1 gap-y-0.5 border-b border-border/60 bg-muted/20 px-3 py-1 text-xs text-muted-foreground"
+    >
+      <span className="shrink-0">语法：</span>
+      <kbd className="rounded border border-border/70 bg-background px-1 font-mono">#标签</kbd>
+      <span>限定范围</span>
+      <span aria-hidden="true">·</span>
+      <kbd className="rounded border border-border/70 bg-background px-1 font-mono">@分类</kbd>
+      <span>限定类目</span>
+      <span aria-hidden="true">·</span>
+      <kbd className="rounded border border-border/70 bg-background px-1 font-mono">-词</kbd>
+      <span>排除关键词</span>
+    </p>
+  )
+}
+
+/**
  * 面板底部快捷键提示（04 §7.3）：文案一字不差——
  * `↑↓ 选择 · Enter 打开 · Alt+1–0 直达前 10 条 · Esc 关闭`
  *（`·` 为分隔，`–` 为 en dash；kbd 键位芯片只影响样式，不影响文案）。
@@ -1669,6 +1694,19 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     [activeDiscoveryTab, query],
   )
 
+  /**
+   * 零结果引导里三个语法芯片的统一行为：把算子骨架追加到现有查询词末尾并聚焦输入框，
+   * 用户接着打标签/类目/排除词即可。不直接替换查询词——那不是用户想要的，
+   * 无提示地清掉他已经打过的词更糟。
+   */
+  const appendSyntaxOperator = (op: '#' | '@' | '-') => {
+    setQuery((prev) => {
+      const base = prev.trimEnd()
+      return base ? `${base} ${op}` : op
+    })
+    inputRef.current?.focus()
+  }
+
   const unifiedModeHeader = (
     <div className="sticky top-0 z-20 flex items-center justify-between gap-1.5 border-b border-border/70 bg-popover px-2.5 py-2">
       <div
@@ -2118,6 +2156,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       {isFocused && !aiMode && !similarMode && !query.trim() && (
         <div id="navhub-search-suggest-panel" className="fixed inset-x-3 top-[calc(3.75rem+max(env(safe-area-inset-top,0px),0px))] sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:w-[min(660px,calc(100vw-2rem))] md:w-[min(680px,calc(100vw-19rem))] mt-0 sm:mt-2.5 bg-popover text-popover-foreground border border-border rounded-xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 z-50 max-h-[min(75vh,calc(100dvh-120px))] overflow-y-auto divide-y divide-border/60 animate-in fade-in-50 zoom-in-95 duration-150">
           {unifiedModeHeader}
+          <PaletteSyntaxHint />
           {/* 融合快启条：在默认空面板顶部一键直达 AI 场景找站或热门站点找相似 */}
           <div className="p-2.5 bg-gradient-to-r from-primary/6 via-transparent to-sky-500/6 space-y-2">
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -2499,6 +2538,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       {showResults && !aiMode && !similarMode && (
         <div id="navhub-search-results-panel" ref={resultsPanelRef} className="fixed inset-x-3 top-[calc(3.75rem+max(env(safe-area-inset-top,0px),0px))] sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:w-[min(660px,calc(100vw-2rem))] md:w-[min(680px,calc(100vw-19rem))] mt-0 sm:mt-2.5 bg-popover text-popover-foreground border border-border rounded-xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 z-50 max-h-[min(75vh,calc(100dvh-120px))] flex flex-col overflow-hidden animate-in fade-in-50 zoom-in-95 duration-150">
           {unifiedModeHeader}
+          <PaletteSyntaxHint />
           {/* 智能跨模式直达微条：输网址一键查相似 / 输需求句一键 AI 找站 / 命中站点一键找同类平替 */}
           {searchIntentHint === 'similar' ? (
             <div className="px-3 py-2 bg-info/10 border-b border-info/25 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -3200,6 +3240,39 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                 <div className="py-6 px-3 text-center">
                   <div className="text-muted-foreground text-sm">{panel.title}</div>
                   <div className="text-xs text-muted-foreground mt-1">{panel.hint}</div>
+                  {/* 零结果时把语法摆到台面上：空态是用户最可能换写法的时刻。
+                      三条都可点：把对应算子的骨架接到当前查询词末尾并聚焦输入框，
+                      不清空用户已经打过的词（那不是他要的）。 */}
+                  <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-muted-foreground">
+                    <span className="shrink-0">换个写法试试：</span>
+                    <button
+                      type="button"
+                      onClick={() => appendSyntaxOperator('@')}
+                      className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background px-2 py-0.5 hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
+                      title="只按类目限定，例如 @开发工具"
+                    >
+                      <kbd className="font-mono">@分类</kbd>
+                      <span>限定类目</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => appendSyntaxOperator('#')}
+                      className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background px-2 py-0.5 hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
+                      title="在查询里用 #标签 限定范围"
+                    >
+                      <kbd className="font-mono">#标签</kbd>
+                      <span>限定范围</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => appendSyntaxOperator('-')}
+                      className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background px-2 py-0.5 hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
+                      title="用 -词 把不想要的结果排除掉，例如 笔记 -广告"
+                    >
+                      <kbd className="font-mono">-词</kbd>
+                      <span>排除关键词</span>
+                    </button>
+                  </div>
                   {correction ? (
                     <div
                       role="status"
@@ -3454,7 +3527,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                       <div className="flex shrink-0 items-center gap-1">
                         <button
                           type="button"
-                          className="p-1.5 rounded-md text-muted-foreground hover:bg-primary/10 hover:text-primary transition-colors cursor-pointer"
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 text-muted-foreground hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer"
                           title={`查找与「${site.title}」相似的网站与平替`}
                           aria-label={`查找与 ${site.title} 相似的网站`}
                           onClick={(e) => {
@@ -3472,7 +3545,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                         </button>
                         <button
                           type="button"
-                          className="p-1.5 rounded-md hover:bg-muted cursor-pointer"
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                           title={faved ? '取消收藏' : '收藏'}
                           aria-label={faved ? `取消收藏 ${site.title}` : `收藏 ${site.title}`}
                           onClick={(e) => {
@@ -3488,7 +3561,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                             })
                           }}
                         >
-                          <Star className={'h-4 w-4 ' + (faved ? 'fill-yellow-400 text-yellow-400' : 'text-muted-foreground')} />
+                          <Star className={'h-4 w-4 ' + (faved ? 'fill-primary text-primary' : 'text-muted-foreground')} />
                         </button>
                       </div>
                       </div>

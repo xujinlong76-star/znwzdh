@@ -17,6 +17,7 @@ import { Flag } from 'lucide-react'
 import { hubGet, hubSend } from '@/lib/navhub-api'
 import { describeDegrade } from '@/lib/degrade'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
+import type { SiteReportSource } from '@/lib/site-report'
 
 type ReportStatus = 'open' | 'in_progress' | 'resolved' | 'rejected'
 
@@ -54,6 +55,26 @@ const STATUS_LABEL: Record<ReportStatus, string> = {
   in_progress: '处理中',
   resolved: '已处理',
   rejected: '已驳回',
+}
+
+/**
+ * 上报来源必须逐值穷尽，不许用二元兜底（"是 search ? 搜索 : 详情页"）。
+ * 后端 SITE_REPORT_SOURCES 现在有 site-detail / search / peek 三个值：旧写法会把
+ * peek（速览弹窗）静默算成「来自站点详情页」，运营看到的来源占比就是错的。
+ * 未登记的新值走下面的显式「未知来源」占位，宁可难看也不许被吞进某个已知分类。
+ */
+const SOURCE_LABEL = {
+  'site-detail': '来自站点详情页',
+  search: '来自搜索纠错',
+  peek: '来自速览弹窗',
+} satisfies Record<SiteReportSource, string>
+
+/**
+ * 查表 + 显式未知占位。契约（SiteReportSource）新增来源值时，上面 satisfies 会
+ * 直接编译失败，逼着补文案——而不是让新来源被 `?? '来自站点详情页'` 静默吞掉。
+ */
+function sourceLabel(source: string): string {
+  return (SOURCE_LABEL as Record<string, string>)[source] ?? `来自未知来源（${source || '空'}）`
 }
 
 const PAGE_SIZE = 50
@@ -175,7 +196,7 @@ export default function SiteReportsAdminPage() {
                     </span>
                   )}
                   <p className="text-xs text-muted-foreground">
-                    {item.source === 'search' ? '来自搜索纠错' : '来自站点详情页'}
+                    {sourceLabel(item.source)}
                     {' · '}
                     {new Date(item.createdAt).toLocaleString('zh-CN')}
                   </p>

@@ -58,6 +58,14 @@ export interface SearchEngineDeps {
   repo?: {
     getSystemState<T = unknown>(key: string): Promise<T | null>;
     setSystemState(key: string, value: unknown): Promise<void>;
+    /** W106：逐事件落库反馈。完整 Repository 已实现；可选以保持旧调用方兼容。 */
+    recordEvent?(kind: string, payload: {
+      siteId?: string;
+      query?: string;
+      categoryId?: string;
+      identity?: string;
+      meta?: unknown;
+    }): Promise<boolean>;
   };
 }
 
@@ -90,6 +98,15 @@ export interface SearchEngineOptions {
    * 严格闸门比基础闸门更松时也不生效（基础闸门已经更严）。
    */
   semanticOnlyMinSimilarity?: number;
+  /**
+   * W106 修正：刻意不提供实例级身份字段。
+   *
+   * SearchEngine 在 apps/api 是进程级单例，实例级身份会让 A 的反馈被落库成 B 的身份，
+   * 也会把某个人的历史灌进所有人共享的全局模型。身份必须是 per-request 的：
+   *  - 落库：由调用方在 recordFeedback(..., { identity }) 显式传入；
+   *  - 回放：由调用方显式 await search.replayFeedbackEvents(identity) 决定何时、为谁。
+   * 本机制当前未在 apps/api 接线（后端侧需显式传 identity 并在合适时机调用回放），未接线时行为与旧版一致。
+   */
 }
 
 /**
@@ -231,6 +248,8 @@ export class SearchEngine {
   private feedbackCount = 0;
   private savingPromise: Promise<void> | null = null;
   private readonly MODEL_STATE_KEY = "model:linucb:search";
+  /** W106：feedback 事件 kind，与 telemetry.ts 写入的 kind 区分，专供回放 */
+  private readonly FEEDBACK_EVENT_KIND = "search_feedback";
   /** 最近一次检索的通道耗时（供 /api/search 透出与 Prometheus 采集） */
   private lastTimings: ChannelTimings | null = null;
 
@@ -253,6 +272,33 @@ export class SearchEngine {
   }
 
   /**
+   * W106：把单条反馈落进 events 表（可 await，供测试确定性驱动）。
+   * 返回 true=已落库，false=无 repo/无 recordEvent 能力或身份缺失。
+   */
+  async persistFeedbackEvent(
+    channel: RetrievalChannel,
+    query: string,
+    reward: number,
+    identity: string,
+    siteId?: string,
+    interactionType?: string,
+  ): Promise<boolean> {
+    const recordEvent = this.deps.repo?.recordEvent;
+    if (!recordEvent || !identity) return false;
+    try {
+      await recordEvent.call(this.deps.repo, this.FEEDBACK_EVENT_KIND, {
+        identity,
+        query,
+        siteId,
+        meta: { channel, reward, interactionType: interactionType ?? "click" },
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * 从持久化存储还原 LinUCB 在线学习模型参数
    */
   async initLinUCB(): Promise<void> {
@@ -267,7 +313,63 @@ export class SearchEngine {
         this.feedbackCount = saved.feedbackCount ?? 0;
       }
     } catch {
-      // 容错降级
+      // 容错降级：快照不可用时保留零起点模型，不自动回放。
+    }
+    // W106 修正：initLinUCB 只恢复持久化快照，绝不自动回放。
+    // 回放会按某身份的历史改写全局共享模型，必须由调用方显式 await
+    // replayFeedbackEvents(identity) 决定时机与对象；实例初始化阶段没有可信身份。
+  }
+
+  /**
+   * W106：从 events 回放某身份的历史 feedback，**仅用于冷启动零起点模型**。
+   *
+   * 硬守卫：feedbackCount !== 0 时直接拒绝（返回 0）。理由——本模型是进程级全局共享的，
+   * 已有学习态时把某个用户的偏好灌进去会污染其他所有人；只有模型还是零起点（尚未被任何
+   * 反馈训练过）时，回放才安全。要按某用户重排请用 personalCandidates 的路由，不要改全局模型。
+   *
+   * 本机制当前未在 apps/api 接线：调用方需显式 await 本方法并自行保证身份可信（真实令牌
+   * owner 或域分离 v3 签名），未接线时本方法不会被触发。
+   *
+   * 回放查询走 events_identity_query_site_idx(identity, query, site_id)：
+   *   WHERE identity = ? AND kind = ? —— 前缀 identity 命中索引。
+   * 复杂度：O(R) 回放 R 条事件，每步 O(d²) 矩阵更新（d=CONTEXT_DIM=5，常数）；
+   * 空间 O(d²) 复用现有模型，无额外结构。按 created_at 升序回放保证折扣语义与时序一致。
+   */
+  async replayFeedbackEvents(identity: string): Promise<number> {
+    // 守卫：绝不覆盖已学习的全局模型；身份为空也不回放。
+    if (!identity || this.feedbackCount !== 0) return 0;
+    if (!this.deps.repo) return 0;
+    const repo = this.deps.repo as typeof this.deps.repo & {
+      raw?: (sql: string, params: unknown[]) => Promise<Array<Record<string, unknown>>>;
+    };
+    if (typeof repo.raw !== "function") return 0;
+    try {
+      // 只取该身份的 feedback 事件；meta 里带 channel/reward/query/siteId。
+      // 列序与索引 (identity, query, site_id) 对齐：identity 等值 + query/site_id 参与覆盖。
+      const rows = await repo.raw(
+        "SELECT query, site_id AS siteid, meta FROM events " +
+          "WHERE identity = ? AND kind = ? AND query IS NOT NULL ORDER BY created_at ASC, id ASC",
+        [identity, this.FEEDBACK_EVENT_KIND],
+      );
+      let replayed = 0;
+      for (const row of rows) {
+        let meta: { channel?: unknown; reward?: unknown } = {};
+        try {
+          const raw = row.meta;
+          const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+          if (parsed && typeof parsed === "object") meta = parsed as typeof meta;
+        } catch { continue; }
+        const channel = meta.channel;
+        const reward = meta.reward;
+        if (typeof channel !== "string" || !isValidLinUCBReward(reward as number)) continue;
+        if (!(CHANNELS as readonly string[]).includes(channel)) continue;
+        updateDiscountedArmReward(this.linucbModel, channel as RetrievalChannel, String(row.query ?? ""), reward as number, 0.98);
+        replayed++;
+      }
+      this.feedbackCount += replayed;
+      return replayed;
+    } catch {
+      return 0;
     }
   }
 
@@ -326,7 +428,18 @@ export class SearchEngine {
   recordFeedback(
     channel: RetrievalChannel,
     query: string,
-    rewardOrDwell?: { reward?: number; dwellSeconds?: number; interactionType?: "click" | "copy" | "bounce" }
+    rewardOrDwell?: {
+      reward?: number;
+      dwellSeconds?: number;
+      interactionType?: "click" | "copy" | "bounce";
+      /**
+       * W106：逐事件落库所需身份，**必须由调用方按当前请求显式传入**。
+       * 没有实例级兜底：SearchEngine 是进程级单例，实例级身份会跨用户串号。
+       * 未传 identity 时本方法只更新内存模型，不落库（生产 apps/api 当前未接线传此参数）。
+       */
+      identity?: string;
+      siteId?: string;
+    }
   ): void {
     const q = (query ?? "").trim();
     if (!q) return;
@@ -347,6 +460,14 @@ export class SearchEngine {
     if (!isValidLinUCBReward(reward)) return;
     updateDiscountedArmReward(this.linucbModel, channel, q, reward, 0.98);
     this.feedbackCount++;
+    // W106：逐事件落库，供冷启动回放。fire-and-forget，不阻断主检索链路；
+    // 与快照落库独立——快照是全局聚合态，逐事件是可回放的行为证据链。
+    // 身份只认调用方按当前请求显式传入的值；缺失就不落库，绝不用实例级常量兜底（会串号）。
+    const identity = rewardOrDwell?.identity;
+    if (identity) {
+      void this.persistFeedbackEvent(channel, q, reward, identity, rewardOrDwell?.siteId, rewardOrDwell?.interactionType)
+        .catch(() => { /* 遥测落库失败不阻断主操作 */ });
+    }
     // 每 10 次交互反馈自动进行一次轻量后台落库
     if (this.feedbackCount % 10 === 0 && this.deps.repo && !this.savingPromise) {
       this.savingPromise = this.flushLinUCB().finally(() => {

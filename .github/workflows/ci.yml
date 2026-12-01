@@ -273,6 +273,16 @@ jobs:
       # 扫的是 apps/web-overlay/public（事实源），此时本作业尚未 vendor，故放在 build 之前。
       - run: node scripts/check-public-asset-size.mjs
         id: web-public-asset-size
+      # 伪守卫静态棘轮（W147/W179）：扫测试源码里的结构性恒绿/恒红断言（C1/C2/C3），
+      # 高危集只许减不许增；无需构建产物，放在 build 之前反馈更快。
+      - run: node scripts/check-pseudo-guards.mjs
+        id: web-pseudo-guards
+      # 注释常量假绿棘轮（W178/W199）：与 web-pseudo-guards 的 C2 互补——C2 抓「剥注释后恒红」，
+      # 本门禁抓「原文假绿」：toContain 的常量只在源码注释里出现、剥掉注释就不存在，断言恒绿却不证明行为。
+      # 无需构建产物，同样放在 build 之前反馈更快；阻断式（无 continue-on-error）。
+      # 与 verify.mjs 的「注释常量假绿棘轮」、ci-defused.mjs 的 web-comment-only 三向对称。
+      - run: node scripts/check-comment-only-assertions.mjs
+        id: web-comment-only
       - run: pnpm --filter navsphere build
         id: web-build
       # 首屏 JS 预算硬门禁：build 产物已就绪。阈值在 scripts/bundle-budget.json，

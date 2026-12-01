@@ -905,8 +905,8 @@ async savedPluginEmbeddings(filter?: {
 
   /* ------------------------- 标签 ------------------------- */
 
-  async listTagsWithCounts(minCount = 1, group?: string): Promise<TagWithCount[]> {
-    return tagsRepo.listTagsWithCounts(this, minCount, group);
+  async listTagsWithCounts(minCount = 1, group?: string, limit?: number): Promise<TagWithCount[]> {
+    return tagsRepo.listTagsWithCounts(this, minCount, group, limit);
   }
 
   async renameTag(id: string, newName: string): Promise<void> {

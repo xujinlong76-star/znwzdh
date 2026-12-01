@@ -460,7 +460,10 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     }
     if (embeddedInBento && normalizedCardMode === 'standard') {
       // Phase 2 & 3 模块 A：按当前 Bento 区块容器真实宽度自适应（<420px 1列、420–680px 2列、>680px 3–4列）+ grid-flow-dense 紧凑填缝
-      return 'grid grid-flow-dense grid-cols-1 @[420px]:grid-cols-2 @[680px]:grid-cols-3 @[960px]:grid-cols-4 gap-3'
+      // 4 列断点 960→1152（同行设计 P0-3，与 lib/responsive-grid.ts 的 CARD_GRID @6xl 对齐）：
+      // 960 时 1366 笔记本主区 ~1078px 落 4 列、卡宽仅 243px 且卡高涨到 124px（窄而高）；
+      // 1152 后 1366 落 3 列约 350px，1920 仍 4 列，820/390 不变。
+      return 'grid grid-flow-dense grid-cols-1 @[420px]:grid-cols-2 @[680px]:grid-cols-3 @[1152px]:grid-cols-4 gap-3'
     }
     if (normalizedCardMode === 'standard' && effectiveBentoColSpan > 9) {
       return `${CARD_GRID} grid-flow-dense`

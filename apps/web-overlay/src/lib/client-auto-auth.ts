@@ -19,9 +19,11 @@ export async function ensureAdminSession(): Promise<boolean> {
   try {
     const res = await fetch('/api/auth/session', { cache: 'no-store' })
     if (!res.ok) return false
-    const session = (await res.json()) as { user?: { id?: string; role?: string } } | null
+    const session = (await res.json()) as { user?: { id?: string; role?: string; isAdmin?: boolean } } | null
     const user = session?.user
-    return user?.role === 'admin' || user?.id === 'admin'
+    // isAdmin 是服务端在 session 回调里按唯一口径（isAdminAccessAllowed，含 GitHub
+    // 白名单）现算的；role/id 两条是旧会话/凭证管理员的兼容判断。
+    return user?.isAdmin === true || user?.role === 'admin' || user?.id === 'admin'
   } catch {
     // 会话读取失败按「不是管理员」处理：调用方会提示登录，不会误判为已授权
     return false
@@ -30,17 +32,18 @@ export async function ensureAdminSession(): Promise<boolean> {
 
 /**
  * 服务端口径的「当前用户是不是管理员」——给“是否展示管理员入口”这类
- * 显隐决策用（F-09：/videos 页头“采集最新技术视频”按钮）。
+ * 显隐决策用（F-09：videos 页头“采集最新技术视频”按钮）。
  *
- * 为什么不用上面的 ensureAdminSession：它只认 session 里的 role/id，
- * 而 GitHub 白名单管理员（NAVHUB_ADMIN_IDS）登录后 session 里没有 role、
- * id 是 GitHub 数字 id，会被误判为非管理员——按钮一藏，这类管理员反而
- * 丢掉了自己有权限用的入口（回归）。这里探 GET /api/videos/harvest?probe=1：
- * 该路由先跑服务端 verifyAdminSession（isAdminAccessAllowed 唯一口径，含白名单），
- * probe 模式**永远回 200 + { admin }**。原先是直接探不带 probe 的同一路由，非管理员
+ * 与 ensureAdminSession 的区别：上面那个读 session 里的服务端现算标志
+ * （isAdmin，isAdminAccessAllowed 唯一口径，含 GitHub 白名单），无额外请求；
+ * 这里是当场问服务端（verifyAdminSession，同一口径），探
+ * GET /api/videos/harvest?probe=1：probe 模式**永远回 200 + { admin }**，
+ * 不返回任何运营数据、不触发采集。原先直接探不带 probe 的同一路由，非管理员
  * 拿 401——语义对，但每个访客打开 /videos 都会在 DevTools 留一条红色错误
- * （2026-12-01 实测四视口一致），看起来像坏接口。鉴权口径没有放宽：probe 只回答
- * 「是不是管理员」，不返回任何运营数据、不触发采集；失败按「不是」处理（fail-closed）。
+ * （2026-12-01 实测四视口一致），看起来像坏接口；probe 消掉了这条噪声。
+ * 鉴权口径没有放宽；失败按「不是管理员」处理（fail-closed）。
+ * 调用方按需取舍：新代码优先用 ensureAdminSession；这里只保留给沿用历史
+ * 行为的调用方，不新增调用。
  */
 export async function hasAdminAccess(): Promise<boolean> {
   try {

@@ -270,3 +270,38 @@ describe("credentials 口令版本会话链", () => {
     await expect(mod.verifyAdminSession()).resolves.toMatchObject({ ok: false, status: 401 });
   });
 });
+
+describe("session 回调下发服务端现算的 isAdmin", () => {
+  it("GitHub 白名单管理员（session 里没 role）拿到 isAdmin=true", async () => {
+    setEnv("NAVHUB_ADMIN_IDS", "william@example.com");
+    const mod = await loadAuth();
+    const { session } = callbacks(mod);
+    const result = await session({
+      session: { user: { name: "william", email: "william@example.com" } },
+      token: { sub: "123456", sid: "sid-1", issuedAt: 123, provider: "github" },
+    });
+    expect(result).toMatchObject({ user: { id: "123456", isAdmin: true } });
+  });
+
+  it("同白名单配置下普通登录用户拿到 isAdmin=false", async () => {
+    setEnv("NAVHUB_ADMIN_IDS", "william@example.com");
+    const mod = await loadAuth();
+    const { session } = callbacks(mod);
+    const result = await session({
+      session: { user: { name: "someone", email: "someone@example.com" } },
+      token: { sub: "789", sid: "sid-1", issuedAt: 123, provider: "github" },
+    });
+    expect(result).toMatchObject({ user: { id: "789", isAdmin: false } });
+  });
+
+  it("凭证管理员（id=admin）同样拿到 isAdmin=true", async () => {
+    setEnv("NAVHUB_ADMIN_IDS", "william@example.com");
+    const mod = await loadAuth();
+    const { session } = callbacks(mod);
+    const result = await session({
+      session: { user: { name: "admin", email: "admin@navhub.local" } },
+      token: { sub: "admin", sid: "sid-1", issuedAt: 123, provider: "credentials" },
+    });
+    expect(result).toMatchObject({ user: { id: "admin", isAdmin: true } });
+  });
+});

@@ -1,7 +1,7 @@
 /**
  * 知名度冷启动端到端（方案 A，2026-12-01）：
- * 空库 runSeed（基线导入 navigation.json 393 站）后——
- *   1. popularity-data.json 全量回填（id 命中 393、changed>0、回滚快照落盘）；
+ * 空库 runSeed（基线导入 navigation.json 1635 站）后——
+ *   1. popularity-data.json 全量回填（id 命中 1635、changed>0、回滚快照落盘）；
  *   2. 快照投影（S2）叶内序 = pin → popularity → sort：考试备考叶内
  *      8 个官方 pin 站排在培训机构之前；对话助手叶内知名度单调不增；
  *   3. 回填重放 changed=0（幂等）。
@@ -40,9 +40,9 @@ afterAll(async () => {
 });
 
 describe("知名度冷启动端到端", () => {
-  it("seed 回填：393 站 id 全命中、回滚快照落盘", () => {
+  it("seed 回填：1635 站 id 全命中、回滚快照落盘", () => {
     expect(seedPopularity.version).toBe(popData.version);
-    expect(seedPopularity.matchedById).toBe(393);
+    expect(seedPopularity.matchedById).toBe(1635);
     expect(seedPopularity.unmatched).toBe(0);
     expect(seedPopularity.changed).toBeGreaterThan(0);
     const rollbackPath = join(dir, `popularity-rollback-${popData.version}.json`);
@@ -57,7 +57,7 @@ describe("知名度冷启动端到端", () => {
         entries: Array<{ id: string; url: string; score: number; source: string; pin?: boolean }>;
       }).entries,
     );
-    expect(exact.matchedById).toBe(393);
+    expect(exact.matchedById).toBe(1635);
     expect(exact.changed).toBe(0);
     expect(exact.rollback).toEqual([]);
   });
@@ -69,7 +69,8 @@ describe("知名度冷启动端到端", () => {
       .find((s) => s.id === "reg-exam-prep");
     expect(examLeaf).toBeDefined();
     const items = examLeaf!.items ?? [];
-    expect(items.length).toBe(12);
+    // 2026-12-02 数据入库：培训/题库站迁出至题库刷题叶，考试备考叶只剩 8 个官方 pin 站
+    expect(items.length).toBe(8);
     const pinFlags = items.map((it) => scoreById.get(it.id)?.pin === true);
     // pin 段在前、非 pin 段在后（无交错）
     expect(pinFlags).toEqual([...pinFlags].sort((a, b) => Number(b) - Number(a)));
@@ -85,7 +86,7 @@ describe("知名度冷启动端到端", () => {
       .find((s) => s.id === "reg-chat-assistants");
     expect(leaf).toBeDefined();
     const scores = (leaf!.items ?? []).map((it) => scoreById.get(it.id)?.score ?? 0);
-    expect(scores.length).toBe(10);
+    expect(scores.length).toBe(54);
     for (let i = 1; i < scores.length; i++) {
       expect(scores[i]!).toBeLessThanOrEqual(scores[i - 1]!);
     }

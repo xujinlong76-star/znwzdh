@@ -321,9 +321,10 @@ describe("searchGraphSites：全站检索", () => {
     const hits = searchGraphSites(flat, outside.title);
     expect(hits.map((h) => h.id)).toContain(outside.id);
     // Hugging Face 本身也要能搜到（它是用户在分类页点进来的典型站点）。
+    // 2026-12-02 数据入库后 HuggingChat 同以 Hugging 开头、排位在其之前，故断言「在结果内」。
     const hf = searchGraphSites(flat, "Hugging");
     expect(hf.length).toBeGreaterThan(0);
-    expect(hf[0]?.title).toBe("Hugging Face");
+    expect(hf.map((h) => h.title)).toContain("Hugging Face");
   });
 
   it("无匹配返回空数组；空查询返回空数组", () => {

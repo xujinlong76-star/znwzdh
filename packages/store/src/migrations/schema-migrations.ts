@@ -30,6 +30,7 @@ import {
   recordMigrationFailure,
 } from "../migrate.ts";
 import { migrateEventsReplayIndex } from "./events-replay.ts";
+import { migrateEventsNullSiteIdempotency } from "./events-null-site-idempotency.ts";
 
 export interface MigrationRecord {
   version: string;
@@ -349,6 +350,16 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       await migrateEventsReplayIndex(db);
     },
     checksum: "v1_events_replay_index",
+  },
+  {
+    // W208：幂等缺口 A（选项 3）——site_id IS NULL 事件的部分唯一索引。
+    // 迁移前探测存量重复，有重复则拒绝建索引并报明细，绝不自动删数据。
+    version: "20261201_events_event_id_null_site_uniq",
+    name: "site_id IS NULL 事件幂等唯一索引 events_event_id_null_site_uniq",
+    up: async (db: Db) => {
+      await migrateEventsNullSiteIdempotency(db);
+    },
+    checksum: "v1_events_null_site_idempotency",
   },
 ];
 

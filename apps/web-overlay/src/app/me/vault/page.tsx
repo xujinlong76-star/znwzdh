@@ -209,7 +209,7 @@ export default function VaultPage() {
               variant="empty"
               icon={CloudOff}
               title="云端还没有金库备份"
-              description="在收藏页导出加密金库，或在首页保存布局后，这里会出现密文状态。"
+              description="只有在首页工作台的备份里点「加密同步至云端」后，这里才会出现密文状态。收藏页的导出只下载本地加密文件，不会上传到云端。"
               action={
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <Button asChild size="sm" className="text-xs">

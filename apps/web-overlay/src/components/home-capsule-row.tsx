@@ -153,7 +153,7 @@ export function HomeCapsuleRow({
   return (
     <>
       {/* P2-5 移动端首屏瘦身融合（<md）：品牌主标题与工作区/快捷下拉合为单行，立省 ~48px */}
-      <div className="flex items-center justify-between gap-2 pb-1 md:hidden">
+      <div className="flex items-center justify-between gap-2 pb-0.5 sm:pb-1 md:hidden">
         <p role="heading" aria-level={1} className="truncate text-base font-bold tracking-tight text-foreground">
           山羊胡导航
         </p>

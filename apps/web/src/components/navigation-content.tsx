@@ -1999,7 +1999,7 @@ export function NavigationContent({
         {viewMode !== 'workbench' && !isCategoryFocused && sortedCategories.length > 0 && !isModuleHidden('mod:workspace-bar') && (
           <div data-feature-id="mod:workspace-bar" className="relative">
             <CategoryQuickJumpBar
-              className="lg:hidden"
+              className="hidden sm:block lg:hidden"
               categories={sortedCategories.map((cat) => ({
                 id: cat.id,
                 title: cat.title,
@@ -2018,7 +2018,7 @@ export function NavigationContent({
           </div>
         )}
 
-        <div className="px-3 sm:px-6 md:px-8 pt-2 sm:pt-2 pb-8 flex-1">
+        <div className="px-3 sm:px-6 md:px-8 pt-1 sm:pt-2 pb-8 flex-1">
           {/* 增量掩码与时间轴回收站快捷感知条（当用户存在已删减功能或处于 DIY 编辑态时呈现） */}
           {(totalPrunedCount > 0 || isEditingLayout) && (
             <div
@@ -2115,7 +2115,7 @@ export function NavigationContent({
           {/* P1-3 首屏再瘦身（2026-11-24）：未聚焦单分类时正常展示工作区与高频直达坞；
               点击具体分类后自动收起此行，通过 focused-category-bar 的「快捷栏 ▾」下拉按钮按需展开。 */}
           {viewMode !== 'workbench' && !isCategoryFocused ? (
-            <div className="mb-2">
+            <div className="mb-0 sm:mb-2">
               {renderHomeQuickToolsRow()}
             </div>
           ) : null}

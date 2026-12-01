@@ -1211,11 +1211,11 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
 
                       {/* 2026-11-21 首屏压缩：块内 spacing 4→2、标题行 pb-3 → pb-1.5、
                           标题字号 xl → lg、折叠按钮 44 → 28px（触摸热区靠 ::before 保住）。 */}
-                      <div className="space-y-2">
+                      <div className="space-y-1.5 sm:space-y-2">
                         {/* 一级分类标题头（Phase 1：flex-wrap 防 #tag 折字；Phase 2：js-block-drag-handle 严格隔离外层区块拖拽） */}
                         <div
                           className={cn(
-                            'flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 pb-1.5 border-b border-border/50',
+                            'flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pb-1 sm:gap-y-1.5 sm:pb-1.5 border-b border-border/50',
                             isEditingLayout && embeddedInBento && !bentoBlock?.locked && 'js-block-drag-handle cursor-grab active:cursor-grabbing select-none',
                           )}
                         >
@@ -1294,7 +1294,10 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                   className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 rounded-full border border-emerald-600/40 dark:border-emerald-400/40 bg-emerald-500/15 dark:bg-emerald-500/20 px-2 py-0.5 text-[11px] font-mono font-medium text-emerald-800 hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-200 cursor-pointer"
                                 >
                                   <Sparkles className="h-2.5 w-2.5" />
-                                  <span>{RANKING_MODE_OPTIONS.find((o) => o.id === rankingMode)?.label ?? '站内综合'}</span>
+                                  {/* 2026-12-01 移动端首屏：390px 下标题行会被这枚
+                                      排序胶囊顶到折行，多出一整行 ~28px。窄屏只留
+                                      图标 + chevron（aria-label 已写全），≥640 恢复文字。 */}
+                                  <span className="hidden sm:inline">{RANKING_MODE_OPTIONS.find((o) => o.id === rankingMode)?.label ?? '站内综合'}</span>
                                   <ChevronDown className="h-2.5 w-2.5" />
                                 </button>
                               </DropdownMenuTrigger>
@@ -1789,8 +1792,8 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 // 间距过大；8px + 组头 28px + 8px 仍可清晰分区。行距
                                 // 实测 222 -> 198px，1920x911 下第 4 行开始露头。
                                 return (
-                                  <div key={subCategory.id} id={subCategory.id} className="mt-2 space-y-2">
-                                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 pb-0.5 pt-1">
+                                  <div key={subCategory.id} id={subCategory.id} className="mt-1.5 space-y-2 sm:mt-2">
+                                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pb-0.5 pt-0.5 sm:gap-y-1.5 sm:pt-1">
                                       <div className="flex items-center gap-2 min-w-0">
                                         <span className="w-[3px] h-3.5 shrink-0 rounded-full bg-gradient-to-b from-primary to-primary/50 shadow-2xs" />
                                         <h3 className="text-xs font-semibold text-foreground/90 tracking-wider whitespace-nowrap">

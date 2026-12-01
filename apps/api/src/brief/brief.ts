@@ -15,7 +15,7 @@ import type { AppContext } from "../context.ts";
 import { llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { callLlm } from "../llm-usage.ts";
 import { HOTLIST_SOURCES } from "../hotlist/sources.ts";
-import { isReservedDramaKey, normalizeDramaTitle } from "../drama/featured.ts";
+import { isReservedWatchKey, normalizeDramaTitle } from "../drama/featured.ts";
 import {
   DRAMA_CALENDAR_SNAPSHOT_KEY,
   type DramaCalendarSnapshot,
@@ -56,7 +56,7 @@ function weekdayOfDateKey(dateKey: string): number {
 export function isWatchReminderDue(entry: WatchEntryRecord, now: Date): boolean {
   // 预约态永不到期：还没开播，没有“更新日”可催；开播日提醒走
   // premieringToday（按开播日历现算），不在这里混进待看区。
-  if (isReservedDramaKey(entry.key)) return false;
+  if (isReservedWatchKey(entry.key, entry.platformSiteId)) return false;
   if (!entry.remind) return false;
   const cadence = entry.cadence;
   const today = briefDateKey(now.getTime());
@@ -127,7 +127,7 @@ export async function watchSectionForUser(ctx: AppContext, userId: string, now: 
       priority: entry.priority,
     };
     // 预约态：不进 due/check；预计开播日是今天才进 premieringToday。
-    if (isReservedDramaKey(entry.key)) {
+    if (isReservedWatchKey(entry.key, entry.platformSiteId)) {
       const premiereDate = premiereByKey.get(normalizeDramaTitle(entry.title)) ?? null;
       if (premiereDate === today) {
         premieringToday.push({ ...item, premiereDate, reserved: true });

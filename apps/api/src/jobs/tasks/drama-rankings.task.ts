@@ -17,8 +17,8 @@ import {
   DRAMA_RANKINGS_SNAPSHOT_KEY,
   extractRankingsDateModified,
   parseRankingList,
+  rankingsMinEntries,
   RANKING_LISTS,
-  RANKINGS_MIN_ENTRIES,
   type DramaRankingsSnapshot,
   type RankingEntry,
   type RankingListKind,
@@ -78,9 +78,11 @@ export async function handleDramaRankingsRefresh(
       });
       if (res.status !== 200) throw new Error(`${config.label}返回 HTTP ${res.status}`);
       const result = parseRankingList(res.body, config.kind);
-      if (result.entries.length < RANKINGS_MIN_ENTRIES) {
+      // 分榜阈值（见 ranking-lists.ts 的 RANKINGS_MIN_ENTRIES_BY_KIND）：
+      // rebo 源站改版后正常值只有 8 条，阈值 5；reso/shoucang 保持 20。
+      if (result.entries.length < rankingsMinEntries(config.kind)) {
         throw new Error(
-          `${config.label}解析条目过少（${result.entries.length} 条），疑似改版，保留上一日快照`,
+          `${config.label}解析条目过少（${result.entries.length} 条，阈值 ${rankingsMinEntries(config.kind)} 条），疑似改版，保留上一日快照`,
         );
       }
       parsed[config.kind] = result;

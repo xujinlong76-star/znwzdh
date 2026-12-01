@@ -612,6 +612,7 @@ export interface DramaCalendarResponse {
     month: number;
     label: string;
     overdue: boolean;
+    status: "upcoming" | "delayed";
     items: ({
       title: string;
       reservations: number | null;
@@ -632,6 +633,17 @@ export interface DramaCalendarResponse {
     lastLabel: string | null;
     lastDate: string | null;
     at: number;
+    [key: string]: unknown;
+  })[];
+  scheduleConflicts: {
+    title: string;
+    resolution: string;
+    [key: string]: unknown;
+  }[];
+  delayed: ({
+    title: string;
+    expectedMonth: string;
+    lastLabel: string | null;
     [key: string]: unknown;
   })[];
   recentChanges: ({

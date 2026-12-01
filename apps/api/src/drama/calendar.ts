@@ -121,17 +121,25 @@ function pad2(n: number): string {
 }
 
 /**
- * 把“预计 M 月（D 日）”解析成年份。
+ * 把“预计 M 月（D 日）”解析成年份——滑动窗口规则（与构建时清洗
+ * scripts/adaptDramas.ts 的 parseScheduleTime 同一口径，前后端不得各搞一套；
+ * 见短剧重构侦察报告 REPORT.md 裁决 4）。
  *
- * 规则：月份 >= 抓取当月 → 当年；月份只落后 1 个月 → 仍算当年（日期已过，
- * 由视图层标为过期/待确认，而不是伪装成明年）；落后 2 个月以上 → 次年
- * （如 11 月看到“预计 2 月”，是明年 2 月的计划）。
- * 反例警示：11 月看到“预计 10 月”若滚到次年 10 月，会把已过期的档期
+ * 规则：月份 >= 抓取当月 → 当年；月份落后 1~2 个月 → 仍算当年（日期已过，
+ * 由视图层标为过期/待确认，清洗侧转 delayed，而不是伪装成明年）；
+ * 落后超过 2 个月 → 次年（如 11 月看到“预计 2 月”，是明年 2 月的计划）。
+ * 反例警示：1 月看到“预计 10 月”若滚到次年 10 月，会把已过期的档期
  * 伪装成未来，是编数据。
+ *
+ * 改写原因（2026-11-30，短剧重构 P0-2/P0-4）：
+ * 旧规则是“落后 1 个月算当年、落后 2 个月算次年”，在“落后恰好 2 个月”
+ * 上与清洗脚本 scripts/adaptDramas.ts 的滑动窗口不一致（规格判当年
+ * delayed、旧代码判次年远期）。裁决采用滑动窗口，两处须同一规则，
+ * 不许两套逻辑并存，故此处同步改写；回归锚点是本文件的 resolveYear 单测。
  */
 export function resolveYear(month: number, fetchedAt: number): number {
   const { year, month: nowMonth } = shanghaiParts(fetchedAt);
-  if (month >= nowMonth || nowMonth - month <= 1) return year;
+  if (month >= nowMonth || nowMonth - month <= 2) return year;
   return year + 1;
 }
 
@@ -216,6 +224,54 @@ function byReservations(a: YuyueEntry, b: YuyueEntry): number {
   return (b.reservations ?? -1) - (a.reservations ?? -1);
 }
 
+const CN_NUM_MAP: Record<string, string> = {
+  一: "1",
+  二: "2",
+  三: "3",
+  四: "4",
+  五: "5",
+  六: "6",
+  七: "7",
+  八: "8",
+  九: "9",
+};
+
+/**
+ * 剧名 → 续季归一键 `baseTitle#S{n}`（与构建时清洗 scripts/adaptDramas.ts
+ * 的 parseSeriesIdentity 同一算法、同一语义，供待播 vs 退榜冲突仲裁用：
+ * “风水之王 2”与“《风水之王》第二季”须认作同一剧。规范实现在清洗脚本，
+ * 这里是 API 视图层的同一口径复刻——只认“同一 IP 不同写法/季”，不替代
+ * normalizeDramaTitle 的精确匹配；两者语义若漂移，drama-calendar.test.ts
+ * 的“季解析与清洗脚本同口径”一组会先红。
+ * 注意：与清洗脚本一致，“第十四季”这类“十”开头的中文季数不展开（恒判 S1），
+ * 要改须两边一起改，不得单边“修好”。
+ */
+export function dramaSeriesKey(rawTitle: string): string {
+  const cleaned = rawTitle.trim().replace(/[《》\s·:：\-—]/g, "");
+  const cnSeason = cleaned.match(/第([一二三四五六七八九\d]+)季$/);
+  if (cnSeason) {
+    const num = Number(CN_NUM_MAP[cnSeason[1] ?? ""] ?? cnSeason[1]) || 1;
+    const baseTitle = cleaned.replace(/第[一二三四五六七八九\d]+季$/, "");
+    return `${baseTitle}#S${num}`;
+  }
+  const tailDigit = cleaned.match(/(\d+)$/);
+  if (tailDigit && Number(tailDigit[1]) >= 2 && Number(tailDigit[1]) <= 9) {
+    const num = Number(tailDigit[1]);
+    const baseTitle = cleaned.replace(/\d+$/, "");
+    return `${baseTitle}#S${num}`;
+  }
+  return `${cleaned}#S1`;
+}
+
+/** "YYYY-MM" 加 n 个月（可跨年）。 */
+function addMonthsYm(yearMonth: string, n: number): string {
+  const [y, m] = yearMonth.split("-").map(Number);
+  const total = (y ?? 1970) * 12 + ((m ?? 1) - 1) + n;
+  const ny = Math.floor(total / 12);
+  const nm = total - ny * 12 + 1;
+  return `${ny}-${pad2(nm)}`;
+}
+
 /**
  * 用新一轮解析结果生成快照：改档留痕 + 下榜留痕。
  *
@@ -231,7 +287,16 @@ export function buildCalendarSnapshot(
 ): DramaCalendarSnapshot {
   const prevByKey = new Map((prev?.entries ?? []).map((e) => [e.key, e]));
   const changes: DramaCalendarChange[] = [...(prev?.changes ?? [])];
-  const dropped: DramaCalendarDropped[] = [...(prev?.dropped ?? [])];
+  // dropped 去重（2026-11-30 短剧重构 P0-4）：同一剧掉榜→重回榜→再掉榜会在
+  // 多轮里累积同名记录（实测“别叫姐姐2”“咱家剑宗团宠小师妹真人版”各 2 条）。
+  // 承接旧快照时先按归一化剧名压成一条（最新在前、只留最新一条），新记一条前
+  // 同样先清掉同 key 的旧记录；键用 normalizeDramaTitle，与 entries 的 key 同口径。
+  const droppedKey = (title: string): string => normalizeDramaTitle(title);
+  const dropped: DramaCalendarDropped[] = [];
+  for (const d of prev?.dropped ?? []) {
+    if (dropped.some((x) => droppedKey(x.title) === droppedKey(d.title))) continue;
+    dropped.push(d);
+  }
   const nextKeys = new Set(parsed.map((e) => e.key));
   for (const entry of parsed) {
     const old = prevByKey.get(entry.key);
@@ -244,6 +309,8 @@ export function buildCalendarSnapshot(
   }
   for (const old of prev?.entries ?? []) {
     if (nextKeys.has(old.key)) continue;
+    const idx = dropped.findIndex((x) => droppedKey(x.title) === old.key);
+    if (idx !== -1) dropped.splice(idx, 1);
     dropped.unshift({
       title: old.title,
       lastLabel: old.rawLabel,
@@ -287,7 +354,26 @@ export interface CalendarMonthGroup {
   label: string;
   /** 预计月份已过（榜单没更新），展示时要标“待确认”，不能当未来档期卖。 */
   overdue: boolean;
+  /**
+   * 档期状态：overdue 时为 delayed（滞后 1~2 个月的当年超期，见 resolveYear
+   * 滑动窗口规则），其余为 upcoming。与 overdue 同义、供前端按状态分组。
+   */
+  status: "upcoming" | "delayed";
   items: Array<{ title: string; reservations: number | null; rawLabel: string }>;
+}
+
+/** 待播 vs 退榜冲突仲裁记录：同一 IP 两边写法不同时，以明确未来档期为准。 */
+export interface DramaScheduleConflict {
+  title: string;
+  resolution: string;
+}
+
+/** 退榜后档期已超期（滞后 1~2 个月）的剧：不进“刚开播”，转延期。 */
+export interface DramaDelayedEntry {
+  title: string;
+  /** 预计年月（YYYY-MM，滑动窗口规则推断出的年份）。 */
+  expectedMonth: string;
+  lastLabel: string | null;
 }
 
 export interface DramaCalendarView {
@@ -306,6 +392,10 @@ export interface DramaCalendarView {
   expired: CalendarDayEntry[];
   /** 近 7 天内下榜、且最后一次看到的日期还在未来的条目（可能已开播）。 */
   recentlyDropped: DramaCalendarDropped[];
+  /** 待播 vs 退榜冲突仲裁（明确未来档期为准，退榜记录不覆盖待播状态）。 */
+  scheduleConflicts: DramaScheduleConflict[];
+  /** 退榜后档期已超期（滞后 1~2 个月）的条目：转延期，不进“刚开播”。 */
+  delayed: DramaDelayedEntry[];
   /** 最近改档记录（最新在前，最多 10 条）。 */
   recentChanges: DramaCalendarChange[];
 }
@@ -334,8 +424,16 @@ function dayLabel(dateKey: string, todayKey: string): string {
  * - day 精确且日期在未来 14 天内 → 按日分组；日期已过 → expired；
  * - day 精确但超出 14 天窗口 → 不进日历格（不丢数据，快照里仍在），
  *   也不进 monthPending（它有精确日期，月份待定区只收“仅到月”的）；
- * - month 精确 → 按月份分组；月份已过（< 抓取当月）标 overdue；
+ * - month 精确 → 按月份分组；月份已过（< 抓取当月）标 overdue + status delayed；
  * - unknown 不进任何展示区。
+ * - recentlyDropped（2026-11-30 短剧重构 P0-4 治理，见 REPORT.md §4）：
+ *   ① 远期闸门：仅到月且预计月份超当前月 +2 个月的不进刚开播（如 11 月看到
+ *   “预计 3 月”实为次年 3 月远期）；“即将上线”（无月份）无远期证据、照常进；
+ *   ② 去重：同归一化剧名只留最新一条（快照层已去重，这里再兜底一次）；
+ *   ③ 冲突仲裁：与待播日历里明确未来档期的同一 IP（季解析键相同，如
+ *   “风水之王 2”≡“风水之王第二季”）相撞时，以待播为准、不进刚开播，
+ *   记入 scheduleConflicts；④ 超期：预计月份已过（滞后 1~2 个月）的不进
+ *   刚开播，转 delayed。仲裁与闸门口径与构建时清洗（adaptDramas.ts）一致。
  */
 export function buildDramaCalendarView(
   snapshot: DramaCalendarSnapshot | null,
@@ -351,6 +449,8 @@ export function buildDramaCalendarView(
     monthPending: [],
     expired: [],
     recentlyDropped: [],
+    scheduleConflicts: [],
+    delayed: [],
     recentChanges: (snapshot?.changes ?? []).slice(0, 10),
   };
   if (!snapshot || snapshot.entries.length === 0) {
@@ -358,6 +458,8 @@ export function buildDramaCalendarView(
   }
   const todayKey = shanghaiDateKey(nowMs);
   const { month: nowMonth, year: nowYear } = shanghaiParts(nowMs);
+  const currentYm = `${nowYear}-${pad2(nowMonth)}`;
+  const farFutureYm = addMonthsYm(currentYm, 2);
   const windowKeys: string[] = [];
   for (let i = 0; i < CALENDAR_WINDOW_DAYS; i++) windowKeys.push(addDays(todayKey, i));
   const windowSet = new Set(windowKeys);
@@ -399,21 +501,82 @@ export function buildDramaCalendarView(
       const keyOf = (m: number): number => (m >= nowMonth ? m : m + 12);
       return keyOf(a[0]) - keyOf(b[0]);
     })
-    .map(([month, items]) => ({
-      month,
-      label: `${month}月`,
+    .map(([month, items]) => {
       // 同一快照里同一月份的年份相同；解析出的年月早于当前年月即已过预计月份。
-      overdue: (items[0]?.year ?? nowYear) < nowYear || ((items[0]?.year ?? nowYear) === nowYear && month < nowMonth),
-      items: items.sort(byReservations).map((e) => ({
-        title: e.title,
-        reservations: e.reservations,
-        rawLabel: e.rawLabel,
-      })),
-    }));
+      const overdue =
+        (items[0]?.year ?? nowYear) < nowYear ||
+        ((items[0]?.year ?? nowYear) === nowYear && month < nowMonth);
+      return {
+        month,
+        label: `${month}月`,
+        overdue,
+        status: overdue ? ("delayed" as const) : ("upcoming" as const),
+        items: items.sort(byReservations).map((e) => ({
+          title: e.title,
+          reservations: e.reservations,
+          rawLabel: e.rawLabel,
+        })),
+      };
+    });
+  // 待播档期索引（季解析键 → 待播条目）：只收明确未来的档期——day 精确且
+  // 日期未过，或仅到月且预计年月未过；过期档期不参与仲裁（它本身已是 delayed）。
+  const scheduledBySeries = new Map<string, { title: string; when: string }>();
+  for (const entry of snapshot.entries) {
+    const when =
+      entry.dateKind === "day" && entry.premiereDate
+        ? entry.premiereDate
+        : entry.dateKind === "month" && entry.month > 0
+          ? `${entry.year}-${pad2(entry.month)}`
+          : null;
+    if (!when) continue;
+    const isFuture =
+      entry.dateKind === "day" ? when >= todayKey : when >= currentYm;
+    if (!isFuture) continue;
+    const series = dramaSeriesKey(entry.title);
+    if (!scheduledBySeries.has(series)) {
+      scheduledBySeries.set(series, { title: entry.title, when });
+    }
+  }
+  // 下榜条目的预计年月：day 精确取 lastDate 的年月；仅到月取 lastLabel 里的
+  // “预计 M 月”再过 resolveYear；无月份（“即将上线”）为 null。
+  const droppedTargetYm = (d: DramaCalendarDropped): string | null => {
+    if (d.lastDate) return d.lastDate.slice(0, 7);
+    const m = /预计(\d{1,2})月/.exec(d.lastLabel ?? "");
+    if (!m?.[1]) return null;
+    const month = Number(m[1]);
+    return `${resolveYear(month, d.at)}-${pad2(month)}`;
+  };
   const weekAgo = nowMs - 7 * 86_400_000;
-  const recentlyDropped = (snapshot.dropped ?? []).filter(
-    (d) => d.at >= weekAgo && (!d.lastDate || d.lastDate >= todayKey),
-  );
+  const recentlyDropped: DramaCalendarDropped[] = [];
+  const scheduleConflicts: DramaScheduleConflict[] = [];
+  const delayed: DramaDelayedEntry[] = [];
+  const seenDropped = new Set<string>();
+  for (const d of snapshot.dropped ?? []) {
+    if (d.at < weekAgo) continue;
+    // day 精确且最后一次看到的日期已过：旧口径保留（不是“刚开播”）。
+    if (d.lastDate && d.lastDate < todayKey) continue;
+    const key = normalizeDramaTitle(d.title);
+    if (seenDropped.has(key)) continue;
+    seenDropped.add(key);
+    // ③ 冲突仲裁：待播日历里有同一 IP 的明确未来档期 → 以待播为准。
+    const scheduled = scheduledBySeries.get(dramaSeriesKey(d.title));
+    if (scheduled) {
+      scheduleConflicts.push({
+        title: d.title,
+        resolution: `与待播日历中的《${scheduled.title}》为同一剧，保留 ${scheduled.when} 待播档期，不记为刚开播`,
+      });
+      continue;
+    }
+    const targetYm = droppedTargetYm(d);
+    // ④ 超期转 delayed：预计月份已过（滞后 1~2 个月，当年超期）。
+    if (targetYm && targetYm < currentYm) {
+      delayed.push({ title: d.title, expectedMonth: targetYm, lastLabel: d.lastLabel });
+      continue;
+    }
+    // ① 远期闸门：仅到月且预计月份超当前月 +2 个月的不进刚开播。
+    if (targetYm && targetYm > farFutureYm) continue;
+    recentlyDropped.push(d);
+  }
   return {
     ...base,
     status: snapshot.lastError ? "stale" : "ok",
@@ -426,5 +589,7 @@ export function buildDramaCalendarView(
       rawLabel: e.rawLabel,
     })),
     recentlyDropped,
+    scheduleConflicts,
+    delayed,
   };
 }

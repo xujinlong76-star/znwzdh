@@ -177,6 +177,19 @@ export function featuredDramaKey(drama: DramaFeatured): string {
   return dramaKeyFor(drama.platformSiteId, drama.title);
 }
 
+/**
+ * 漫剧 / 超长形态判定（2026-11-30 短剧重构 P1-4，前端展示层唯一信号）。
+ *
+ * 唯一可靠信号是来源链接里的 `/manju/`（搜短剧漫剧详情页路径）；集数只作
+ * 辅助信号、绝不单凭集数划区——热门 18 部里 7 部超 150 集，含悍妻当家
+ * （177 集）、万妖图录传 14 季（202 集）等疑似真人长剧，一刀切会划错。
+ * 魔神人生 586 集的链接是红果详情页（非 /manju/），形态无证据、留真人区。
+ * 统一 JSON 落地后以 Drama.format 为准（构建时清洗定形态），本函数届时退役。
+ */
+export function isComicLongFeatured(drama: DramaFeatured): boolean {
+  return drama.url.includes("/manju/");
+}
+
 /** 读随仓库发布的剧目文件（构建期静态导入，带校验）。 */
 export function loadDramaFeatured(): ParsedDramaFeatured {
   return parseDramaFeatured(featuredRaw);

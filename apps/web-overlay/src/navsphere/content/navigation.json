@@ -5772,7 +5772,8 @@
               "icon": "https://www.goodshort.com/favicon.ico",
               "enabled": true,
               "tags": [
-                "免费"
+                "免费",
+                "海外"
               ]
             },
             {
@@ -5785,6 +5786,7 @@
               "enabled": true,
               "tags": [
                 "免费",
+                "海外",
                 "无广告"
               ]
             },
@@ -5938,6 +5940,19 @@
                 "免费",
                 "央视",
                 "主旋律"
+              ]
+            },
+            {
+              "id": "nav-9f2c41a7e8d64b3a0c1d5e6f7a8b9c0d",
+              "hubId": "nav-9f2c41a7e8d64b3a0c1d5e6f7a8b9c0d",
+              "title": "微信短剧",
+              "href": "https://channels.weixin.qq.com/",
+              "description": "微信官方短剧小程序「绿泡泡短剧」，免费看全集，短剧需在微信 App 内观看",
+              "icon": "",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "热门"
               ]
             },
             {

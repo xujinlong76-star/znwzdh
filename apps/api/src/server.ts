@@ -100,6 +100,7 @@ import { scenesRoutes } from "./routes/scenes.ts";
 import { hotlistRoutes } from "./routes/hotlist.ts";
 import { dramaCalendarRoutes } from "./routes/drama-calendar.ts";
 import { dramaRankingsRoutes } from "./routes/drama-rankings.ts";
+import { dramaUnifiedRoutes } from "./routes/drama-unified.ts";
 import { accountRoutes } from "./routes/account.ts";
 import { assetRoutes } from "./routes/assets.ts";
 import { similarRoutes } from "./routes/similar.ts";
@@ -789,6 +790,7 @@ export async function buildServer(ctx: AppContext) {
   await app.register(hotlistRoutes, { ctx });
   await app.register(dramaCalendarRoutes, { ctx });
   await app.register(dramaRankingsRoutes, { ctx });
+  await app.register(dramaUnifiedRoutes, { ctx });
   await app.register(accountRoutes, { ctx });
   await app.register(assetRoutes, { ctx });
   await app.register(similarRoutes, { ctx });

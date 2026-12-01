@@ -996,7 +996,6 @@ export function NavigationContent({
   // 分发时全局 hook 直接调 undoLastFeatureRemove + 分类双写。
 
   const handleWorkspaceChange = useCallback(async (nextWorkspace: WorkspaceId) => {
-  const handleWorkspaceChange = useCallback(async (nextWorkspace: WorkspaceId) => {
     writeWorkspaceViewFilter(readActiveWorkspaceId() ?? 'ws-personal', nextWorkspace)
     // 工作区筛选要整树在手（按标题/描述/标签关键词匹配）：先把未下发的
     // 分类一次取齐再切工作区，并直接用取数返回的最新列表算折叠——不要读
@@ -1021,7 +1020,6 @@ export function NavigationContent({
         setCollapsedCategoryIds(toCollapse)
       }
     })
-  }, [expandAllCategories, setCollapsedCategoryIds, effectiveNavigationItems, loadAllCategories])
   }, [expandAllCategories, setCollapsedCategoryIds, effectiveNavigationItems, loadAllCategories])
 
   const handleSelectSidebarCategory = useCallback(

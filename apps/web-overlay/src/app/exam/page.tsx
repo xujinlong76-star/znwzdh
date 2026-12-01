@@ -28,7 +28,7 @@ import { pageShareMetadata } from '@/lib/seo/metadata'
 import { EXAMS, EXAM_DATA_NOTE } from '@/lib/exam-calendar'
 import { loadNearestExam } from '@/lib/server/exam-nearest'
 import { ExamCountdown } from './exam-countdown'
-import { GuokaoAdmissionReminderIsland } from '@/components/guokao-admission-reminder'
+import { GuokaoAdmissionReminderIsland, KaoyanAdmissionReminderIsland } from '@/components/guokao-admission-reminder'
 import { MyExamTracker } from './my-exam-tracker'
 
 /**
@@ -207,6 +207,12 @@ export default async function ExamPage() {
                       1 小时，故走客户端岛）。
                       官方链接在 exam-calendar 常量里，不在页面写死域名。 */}
                   {exam.id === 'guokao' ? <GuokaoAdmissionReminderIsland exam={exam} /> : null}
+                  {/* 考研准考证下载提醒岛：只在考研卡片、只在 12-01–12-20
+                      渲染提醒块；挂载前渲染 null，午夜边界 60 秒 tick 重算、
+                      最长迟 1 分钟下线（与国考岛同款，服务端页 revalidate 1 小时，
+                      直出会迟到 1 小时，故走客户端岛）。
+                      官方链接在 exam-calendar 常量里，不在页面写死域名。 */}
+                  {exam.id === 'kaoyan' ? <KaoyanAdmissionReminderIsland exam={exam} /> : null}
                   {/* U-285 D 步：国考卡片内清单页入口一行（提醒岛之后、note 之前）。
                       常驻显示，不随门控隐藏——清单页 11-23 前即可访问；内部
                       路由用 Next Link，不写死域名、不挂外链。 */}

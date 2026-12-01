@@ -153,6 +153,23 @@ export const GUOKAO_ADMISSION_URL = 'http://gwy.cpta.com.cn'
 export const GUOKAO_PORTAL_URL = 'http://bm.scs.gov.cn/kl2027'
 
 /**
+ * 考研准考证下载官方入口（2026-12-02 进化轮）：中国研究生招生信息网
+ * https://yz.chsi.com.cn，只挂根域名。
+ *
+ * 口径级别（2026-12-02 核实，W6）：研招网全国口径只有「考前 10 天左右」
+ * 开通下载，12 月 9 日是推算日、不是官宣日（eol.cn 2026-11-23、2026-11-25
+ * 两篇文章一致；未从研招网原站直读到 12/9）；窗口尾端 12 月 20 日来自
+ * 报考点公告口径（贵阳学院考点、山东枣庄市报考点公告均写「2026 年 12 月
+ * 9 日至 12 月 20 日」），eol 同口径称下载通道「持续到考试结束」。凭网报
+ * 用户名和密码登录，进准考证下载模块下载 PDF 后 A4 打印。
+ * 根域名已在站内核实（navigation.json 研招网条目与 featured-collections.ts
+ * 同款）；准考证下载深链（统考网报系统内直链）未核实，不编、不挂。
+ * 常量定义在 EXAMS 之前，因 kaoyan 准考证节点直接引用（防 TDZ）。
+ * 提醒文案全程写「预计」，开通日若与实际不符只改本文件日期常量即可改期。
+ */
+export const KAOYAN_ADMISSION_URL = 'https://yz.chsi.com.cn'
+
+/**
  * 国考广东考区模拟核验官方入口：广东省人事考试局《中央机关及其直属
  * 机构 2027 年度考试录用公务员笔试广东考区考生身份核验报到温馨提示》
  * （2026-11-26 发布；2026-11-27 browser.open 直读核实）：
@@ -555,9 +572,10 @@ export const EXAMS: ExamInfo[] = [
     nodes: [
       {
         label: '准考证下载',
-        detail: '考前 10 天左右开通（预计 12 月 9 日前后）',
+        detail: '预计 12 月 9 日前后开通，下载至 12 月 20 日；凭网报用户名和密码登录研招网下载，以研招网通知为准',
         startISO: '2026-12-09',
-        endISO: '2026-12-10',
+        endISO: '2026-12-20',
+        url: KAOYAN_ADMISSION_URL,
         estimated: true,
       },
       {
@@ -1524,8 +1542,15 @@ export interface GuokaoAdmissionReminder {
    *  11-23–11-29 开放期（open / last-call）才有；11-15–11-22 不设，行为不变。 */
   slimCardLine?: string
   url: string
-  /** 专题网站门户（备用链）：http://bm.scs.gov.cn/kl2027，读 GUOKAO_PORTAL_URL 常量 */
-  portalUrl: string
+  /** 专题网站门户（备用链）：http://bm.scs.gov.cn/kl2027，读 GUOKAO_PORTAL_URL 常量；
+   *  考研无门户备用链，不设（提醒组件只在有值时渲染门户链）。 */
+  portalUrl?: string
+  /** 提醒块标题（条带小字标题 + 卡片标题）：国考「准考证打印提醒」，
+   *  考研「准考证下载提醒」；不设时组件回落「准考证打印提醒」。 */
+  title?: string
+  /** 主链文案：国考「去打印准考证」，考研「去研招网下载准考证」；
+   *  不设时组件回落「去打印准考证」。 */
+  ctaLabel?: string
 }
 
 /**
@@ -1554,13 +1579,103 @@ const GUOKAO_ADMISSION_COPY: Record<
 }
 
 /**
- * 某场考试的准考证打印提醒：只有国考在门控窗口内才返回内容，
+ * 考研准考证下载提醒门控（2026-12-02 进化轮，仿 guokaoAdmissionPhase）。
+ *
+ * 事实来源（见 KAOYAN_ADMISSION_URL 注释）：研招网全国口径只有「考前 10 天
+ * 左右」，12 月 9 日是推算日；窗口尾端 12 月 20 日来自报考点公告
+ * （12/9–12/20）+「持续到考试结束」口径。文案全程写「预计」，不写
+ * 「12 月 9 日一定开通」；若研招网实际开通日不是 12/9，只改本函数两个
+ * 日期常量即可改期/下线。
+ *
+ * 门控（北京时间；截止用自然日 12 月 21 日 0:00，无官宣时刻级截止）：
+ *  - 12-01–12-07 倒计时（countdown，距预计开通 X 天）；
+ *  - 12-08 预热（warmup，预计明天开通）；
+ *  - 12-09–12-18 已开放（open，预计已开通，下载至 12 月 20 日）；
+ *  - 12-19–12-20 末班（last-call，初试期间仍可下载、补打）；
+ *  - 12-01 之前与 12-21 0:00 之后一律不显示（null）。
+ */
+export type KaoyanAdmissionPhase = GuokaoAdmissionPhase
+
+export function kaoyanAdmissionPhase(nowMs: number = Date.now()): KaoyanAdmissionPhase | null {
+  const countdownStart = shanghaiMidnightMs('2026-12-01')
+  const warmupStart = shanghaiMidnightMs('2026-12-08')
+  const openStart = shanghaiMidnightMs('2026-12-09')
+  const lastCallStart = shanghaiMidnightMs('2026-12-19')
+  const deadline = shanghaiMidnightMs('2026-12-21')
+  if (nowMs >= countdownStart && nowMs < warmupStart) return 'countdown'
+  if (nowMs < warmupStart || nowMs >= deadline) return null
+  if (nowMs < openStart) return 'warmup'
+  if (nowMs < lastCallStart) return 'open'
+  return 'last-call'
+}
+
+export interface KaoyanAdmissionReminder {
+  phase: KaoyanAdmissionPhase
+  /** 条带一行文案（短句） */
+  stripLine: string
+  /** /exam 卡片文案（全句） */
+  cardLine: string
+  /** 研招网根域名，读 KAOYAN_ADMISSION_URL 常量；无门户备用链，不设 portalUrl */
+  url: string
+  /** 提醒块标题：准考证下载提醒（admissionReminderFor 恒设，组件回落只为防御） */
+  title?: string
+  /** 主链文案：去研招网下载准考证（admissionReminderFor 恒设，组件回落只为防御） */
+  ctaLabel?: string
+  /** 考研无门户备用链，恒不设；声明为可选只为让联合类型在调用方
+   *  可直接读 portalUrl（国考分支恒有值），不做类型收窄；测试锁死不设。 */
+  portalUrl?: string
+  /** 考研卡片不走瘦身行，恒不设；同上（国考开放期分支恒有值）；测试锁死不设。 */
+  slimCardLine?: string
+}
+
+const KAOYAN_ADMISSION_COPY: Record<
+  Exclude<KaoyanAdmissionPhase, 'countdown'>,
+  { strip: string; card: string }
+> = {
+  warmup: {
+    strip: '考研准考证明天预计开通下载，下载至 12 月 20 日；凭网报用户名和密码登录研招网下载，以研招网通知为准',
+    card: '2027 考研准考证明天（12 月 9 日）预计开通下载，下载至 12 月 20 日——凭网报用户名和密码登录研招网下载 PDF，A4 打印，多打两份备用，核对姓名、考点、科目。初试 12 月 19–20 日。具体开通时间以研招网通知为准。',
+  },
+  open: {
+    strip: '考研准考证预计已开通下载，至 12 月 20 日；凭网报用户名和密码登录研招网下载，以研招网通知为准',
+    card: '2027 考研准考证预计已开通下载，下载至 12 月 20 日——凭网报用户名和密码登录研招网下载 PDF，A4 打印，多打两份备用，核对姓名、考点、科目。初试 12 月 19–20 日。具体开通时间以研招网通知为准。',
+  },
+  'last-call': {
+    strip: '末班提醒：考研准考证预计可下载至 12 月 20 日，初试 12 月 19–20 日期间仍可下载、补打；凭网报用户名和密码登录研招网下载，以研招网通知为准',
+    card: '末班提醒：2027 考研准考证预计可下载至 12 月 20 日，初试 12 月 19–20 日期间仍可下载、补打——凭网报用户名和密码登录研招网下载 PDF，A4 打印，多打两份备用，核对姓名、考点、科目。具体开通时间以研招网通知为准。',
+  },
+}
+
+/**
+ * 某场考试的准考证打印/下载提醒：只有国考与考研在各自门控窗口内才返回内容，
  * 其余考试与窗口外一律返回 null（调用方渲染 nothing，不出空壳）。
+ * 首页条带副行与 /exam 卡片共用本函数（条带已通用，只看返回值，不按 id 分支）。
  */
 export function admissionReminderFor(
   exam: Pick<ExamInfo, 'id'>,
   nowMs: number = Date.now(),
-): GuokaoAdmissionReminder | null {
+): GuokaoAdmissionReminder | KaoyanAdmissionReminder | null {
+  if (exam.id === 'kaoyan') {
+    const phase = kaoyanAdmissionPhase(nowMs)
+    if (!phase) return null
+    const title = '准考证下载提醒'
+    const ctaLabel = '去研招网下载准考证'
+    if (phase === 'countdown') {
+      const days = daysUntil('2026-12-09', nowMs)
+      const strip = `考研准考证距预计开通 ${days} 天，12 月 9 日前后开通，下载至 12 月 20 日；凭网报用户名和密码登录研招网下载，以研招网通知为准`
+      const card = `2027 考研准考证距预计开通 ${days} 天，预计 12 月 9 日前后开通下载，下载至 12 月 20 日——凭网报用户名和密码登录研招网下载 PDF，A4 打印，多打两份备用，核对姓名、考点、科目。初试 12 月 19–20 日。具体开通时间以研招网通知为准。`
+      return { phase, stripLine: strip, cardLine: card, url: KAOYAN_ADMISSION_URL, title, ctaLabel }
+    }
+    const copy = KAOYAN_ADMISSION_COPY[phase]
+    return {
+      phase,
+      stripLine: copy.strip,
+      cardLine: copy.card,
+      url: KAOYAN_ADMISSION_URL,
+      title,
+      ctaLabel,
+    }
+  }
   if (exam.id !== 'guokao') return null
   const phase = guokaoAdmissionPhase(nowMs)
   if (!phase) return null
@@ -1568,7 +1683,7 @@ export function admissionReminderFor(
     const days = daysUntil('2026-11-23', nowMs)
     const strip = `国考准考证距打印开启 ${days} 天，11 月 23 日 0:00 开放打印，11 月 29 日 15:00 截止；登录专题网站 bm.scs.gov.cn/kl2027，选「考生考务入口」进入打印系统（直达 gwy.cpta.com.cn）`
     const card = `2027 国考准考证距打印开启 ${days} 天，11 月 23 日 0:00 开放打印，11 月 29 日 15:00 截止——报名确认成功的考生，带报名序号登录专题网站 bm.scs.gov.cn/kl2027，选「考生考务入口」进入打印系统（直达 gwy.cpta.com.cn），多打两份备用。笔试 11 月 28–29 日：专业科目 11 月 28 日 14:00–16:00（部分职位），公共科目 11 月 29 日（行测 9:00–11:00、申论 14:00–17:00）。今年新规：开考 15 分钟后不得入场（去年为 30 分钟，据国家公务员局 2027 年度招考公告）——行测最晚 8:45 入场，申论、专业科目最晚 13:45 入场；考试期间不得提前退场（考场规则）。`
-    return { phase, stripLine: strip, cardLine: card, url: GUOKAO_ADMISSION_URL, portalUrl: GUOKAO_PORTAL_URL }
+    return { phase, stripLine: strip, cardLine: card, url: GUOKAO_ADMISSION_URL, portalUrl: GUOKAO_PORTAL_URL, title: '准考证打印提醒', ctaLabel: '去打印准考证' }
   }
   const copy = GUOKAO_ADMISSION_COPY[phase]
   // U-236：开放期（open / last-call）卡片收敛为瘦身行；倒计时 / 预热期不设。
@@ -1581,6 +1696,8 @@ export function admissionReminderFor(
     slimCardLine,
     url: GUOKAO_ADMISSION_URL,
     portalUrl: GUOKAO_PORTAL_URL,
+    title: '准考证打印提醒',
+    ctaLabel: '去打印准考证',
   }
 }
 

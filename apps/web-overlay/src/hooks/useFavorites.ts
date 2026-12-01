@@ -416,6 +416,20 @@ export function getFavoritesStorageBlocked(): string | null {
   return sharedBlocked
 }
 
+/**
+ * 删除收藏的云端行：已存行 id 与已迁移时的 canonical id 各删一次（P1）。
+ *
+ * 匿名路径没有登录批量双 remove 兜底：只删旧 id 行时，DELETE 落在已墓碑
+ * 的旧行上（changes=0，仍回 200），云端 NEW 行纹丝不动，下次同步复活。
+ * 登录路径多一次幂等 DELETE，无害（服务端 remove 在不存在的行上也会
+ * 落墓碑，但两次都是同一删除意图，不产生新的清理墓碑问题）。
+ */
+async function removeFavoriteBothIds(identity: string, storedId: string): Promise<void> {
+  await removeFavorite(identity, storedId)
+  const canonicalId = resolveMovedSiteIdById(storedId)
+  if (canonicalId !== storedId) await removeFavorite(identity, canonicalId)
+}
+
 /** 命令式切换单站收藏（与 useFavorites().toggle 完全同源，不订阅全量列表） */
 export async function toggleFavoriteSite(
   site: Omit<LocalFavorite, 'createdAt'>,
@@ -440,7 +454,7 @@ export async function toggleFavoriteSite(
     if (entry) pushGlobalUndo(entry)
     markDirty([storedId])
     const identity = getIdentity()
-    if (identity) await removeFavorite(identity, storedId)
+    if (identity) await removeFavoriteBothIds(identity, storedId)
     return !existed
   }
   const next = [fresh, ...current]
@@ -948,7 +962,7 @@ function settleFavoritesOnLoad(
   markDirty(expired.map((i) => i.siteId))
   const identity = getIdentity()
   if (identity) {
-    for (const item of expired) void removeFavorite(identity, item.siteId)
+    for (const item of expired) void removeFavoriteBothIds(identity, item.siteId)
   }
   dispatchShelvedUpdated()
   return { items: survivors, expiredCount: expired.length, error: null }
@@ -1071,7 +1085,7 @@ export function useFavorites(): FavoritesApi {
       if (entry) pushGlobalUndo(entry)
       markDirty([storedId])
       const identity = getIdentity()
-      if (identity) await removeFavorite(identity, storedId)
+      if (identity) await removeFavoriteBothIds(identity, storedId)
       return !existed
     }
     const next = [fresh, ...current]
@@ -1103,7 +1117,7 @@ export function useFavorites(): FavoritesApi {
     // 本地已删：siteId 留在脏集合里、已不在本地列表，同步时生成 remove op 让云端也删
     markDirty([siteId])
     const identity = getIdentity()
-    if (identity) void removeFavorite(identity, siteId)
+    if (identity) void removeFavoriteBothIds(identity, siteId)
   }, [])
 
   const recordOpened = useCallback((siteId: string, now: number = Date.now()) => {
@@ -1155,7 +1169,7 @@ export function useFavorites(): FavoritesApi {
     }
     markDirty([siteId])
     const identity = getIdentity()
-    if (identity) void removeFavorite(identity, siteId)
+    if (identity) void removeFavoriteBothIds(identity, siteId)
     dispatchShelvedUpdated()
     return true
   }, [persist])

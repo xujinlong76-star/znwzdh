@@ -44,7 +44,6 @@
     "apps/web-overlay/src/components/reader/site-archive-reader-modal.tsx": 5,
     "apps/web-overlay/src/components/search-bar.tsx": 2,
     "apps/web-overlay/src/components/site-detail-view.tsx": 1,
-    "apps/web-overlay/src/components/speed-dial-dock.tsx": 4,
     "apps/web-overlay/src/components/tools/geek-micro-tools.tsx": 1,
     "apps/web-overlay/src/components/user-center/local-data-manager.tsx": 5,
     "apps/web-overlay/src/components/video-auto-harvest-dialog.tsx": 11,

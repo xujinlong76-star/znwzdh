@@ -38,7 +38,6 @@ const UNKNOWN = argv.filter((a) => a !== "--json" && a !== "--update");
 
 /** 首次实测（2026-11-06）登记的 0 引用候选；新增项才判红。 */
 let BASELINE = [
-  "apps/web-overlay/src/components/quick-access-tray.tsx",
   "apps/web-overlay/src/components/theme-toggle.tsx",
   "apps/web-overlay/src/components/ui/search-input.tsx",
   "apps/web-overlay/src/lib/lazy-dnd.tsx",
@@ -74,7 +73,6 @@ let BASELINE = [
   "apps/web-overlay/src/components/home-plugin-spotlight.tsx",
   "apps/web-overlay/src/components/home-recent-visits.tsx",
   "apps/web-overlay/src/components/home-today-more.tsx",
-  "apps/web-overlay/src/components/speed-dial-dock.tsx",
   // home-announcement.ts 是 2026-11-21 我新增的通告条三态 store。
   // 它的消费者 home-micro-strip.tsx 已失去渲染入口，本 store 因此也 0 引用；
   // 若决定彻底移除旧胶囊行，这两项应一并删除（连同 drama-continue-watch-time-meta 测试）。
@@ -119,7 +117,9 @@ let BASELINE = [
  *   - session.ts            属于 D：为上游 vendored 文件保留的空模块（header 已注明）
  *   - speculative-prerender.tsx 曾属于 C（prerender-cleanup-guard.test.ts 读源码断言），
  *     但组件与守卫测试已于 2026-11-13 随 B 组一并删除，基线条目同步移除。
- *   - quick-access-tray.tsx 属于 B+C：quick-jump-bar 用 DOM id 关联 + 效率测试读源码
+ *   - quick-access-tray.tsx 曾属于 B+C：quick-jump-bar 用 DOM id 关联 + 效率测试读源码，
+ *     但组件与守卫测试已于 2026-12-01 随三处同名 id 统一删除，基线条目同步移除；
+ *     DOM id 由 home-quick-dock.tsx:211 接管（fix/dup-id-quick-access-tray-2026-12-01）。
  *   - search-input.tsx      属于 C：a11y-token-contrast.test.ts 的 CONTROL_FILES 读源码
  *   - input-otp.tsx         属于 C：同上 CONTROL_FILES
  * 可安全删除（仅需同步镜像与基线）：
@@ -171,8 +171,6 @@ let BASELINE_NOTES = {
     "keep（C 守卫测试）：a11y-token-contrast.test.ts 的 CONTROL_FILES 用 readFileSync 读取并断言 border-border-strong",
   "apps/web-overlay/src/registry/new-york/ui/input-otp.tsx":
     "keep（C 守卫测试）：同上 CONTROL_FILES 清单",
-  "apps/web-overlay/src/components/quick-access-tray.tsx":
-    "keep（B 字符串契约 + C 守卫测试）：category-quick-jump-bar.tsx 按 DOM id 'quick-access-tray' 关联；navigation-efficiency-enhancements.test.ts 读源码断言",
   "apps/web-overlay/src/components/home-diy-share-dialog.tsx":
     "delete（真死）：除基线外无任何引用（含字符串/测试/别名）；旧版 props 式分享确认框已下线（home-diy-toolbar.tsx:827 原文），现由 src/components/diy/home-diy-share-confirm-dialog.tsx（直接读 useHomeDIY，无 props）取代；删除时须同步 apps/web 镜像与 BASELINE 条目（2026-11-13 复核）",
   "apps/web-overlay/src/app/admin/videos/components/VideoIconUpload.tsx":

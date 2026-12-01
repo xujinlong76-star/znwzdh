@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import {
+  LOCAL_LOGO_MAP,
   LOGO_TILE_CLASSES,
   LOGO_TILE_MAP,
   resolveLogoTile,
@@ -162,5 +163,46 @@ describe('resolveSiteIcon（深色底块轮：Haiper 落地、极客公园暂缓
     expect(svg).toContain('fill="#ffffff"')
     expect(svg).not.toContain('currentColor')
     expect(svg.length).toBeLessThan(10 * 1024)
+  })
+
+  it('Step 5 解析到本地 SVG：远程站标被拦截后仍走 map（W7 复审 FAIL 返工）', () => {
+    // 2026-12-02 04:22 轮 W7 终审 FAIL 的决定性缺陷：customIcon 直通被
+    // isRemoteRawFavicon 拦截（/step_favicon.svg 含 favicon 子串），且
+    // LOCAL_LOGO_MAP 无 stepfun.com 键，resolveSiteIcon 返回 ''、卡片
+    // 只剩渐变字母 S；dark-tile 测试当时只测纯函数，从未断言组合路径。
+    // 返工后 map 命中本地资产——以下断言用 W7 探针同款三参调用钉死。
+    expect(
+      resolveSiteIcon(
+        'https://www.stepfun.com/step-5',
+        'Step 5',
+        'https://www.stepfun.com/step_favicon.svg',
+      ),
+    ).toBe('/brand-icons/stepfun.svg')
+    expect(
+      resolveSiteIcon('https://stepfun.com', 'Step 5', 'https://www.stepfun.com/step_favicon.svg'),
+    ).toBe('/brand-icons/stepfun.svg')
+    // 无 customIcon 时同样走 map，不依赖 navigation.json 的 icon 字段。
+    expect(resolveSiteIcon('https://www.stepfun.com/step-5', 'Step 5')).toBe(
+      '/brand-icons/stepfun.svg',
+    )
+    // 组合路径：本地白标 + 深色底块同时成立，卡片不再走渐变字母兜底。
+    expect(resolveLogoTile('https://www.stepfun.com/step-5')).toBe('dark')
+    expect(LOCAL_LOGO_MAP['stepfun.com']).toBe('/brand-icons/stepfun.svg')
+  })
+
+  it('Step 5 本地 SVG 落盘：官网原样、773 B、20×20 白色阶梯 glyph', () => {
+    const dir = fileURLToPath(new URL('../public/brand-icons/', import.meta.url))
+    const path = `${dir}stepfun.svg`
+    expect(existsSync(path), 'stepfun.svg').toBe(true)
+    const buf = readFileSync(path)
+    // W2/W7/返工三轮复测一致：200 / 773 B / image/svg+xml。注意文件含
+    // 中文图层名（UTF-8 多字节），字符串 length 为 765，须按字节数断言。
+    expect(buf.length).toBe(773)
+    const svg = buf.toString('utf8')
+    expect(svg.trimStart().startsWith('<?xml')).toBe(true)
+    expect(svg).toContain('viewBox="0 0 20 20"')
+    // 白色阶梯 glyph：fill #fff、透明底，须配 dark 底块才可见。
+    expect(svg).toContain('fill: #fff')
+    expect(svg).not.toContain('currentColor')
   })
 })

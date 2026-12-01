@@ -1,7 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { evaluateSiteModerationGoldSet, moderateSiteWithAi, type ChatMessage, type LlmProvider } from "@navhub/ai";
 import {
   countSiteDiscoveryCandidates, getSiteDiscoveryCandidateForUpdate,
   recordCrawlAiModerationDecision, listCrawlAiModerationDecisions,
@@ -10,9 +9,6 @@ import {
   listSiteDiscoveryCandidates, reviewSiteDiscoveryCandidate,
 } from "@navhub/store";
 import type { AppContext } from "../context.ts";
-import { resolveLlm, llmProviderReady, type LlmSource } from "../llm-config.ts";
-import { reserveLlmQuota, settleLlmQuota, replyQuotaBlocked } from "../llm-quota.ts";
-import { callLlm } from "../llm-usage.ts";
 import {
   loadCrawlAiModerationPolicy,
   saveCrawlAiModerationPolicy,
@@ -344,15 +340,6 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     return text.slice(0,max);
   };
 
-  const redactGoldText = (value: string | undefined, max: number) => {
-    if (!value) return undefined;
-    return value
-      .replace(/https?:\/\/[^\s<>"']+/gi, "[URL已脱敏]")
-      .replace(/\bwww\.[^\s<>"']+/gi, "[URL已脱敏]")
-      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[邮箱已脱敏]")
-      .replace(/\b(?:\+?\d[\d .()-]{7,}\d)\b/g, "[电话已脱敏]")
-      .replace(/\s+/g, " ").trim().slice(0, max);
-  };
 
 
   app.get("/api/admin/crawl/moderation-gold-cases", { config: { scope: "admin", cache: { maxAge: 0 } } }, async (req, reply) => {

@@ -3527,7 +3527,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                       <div className="flex shrink-0 items-center gap-1">
                         <button
                           type="button"
-                          className="p-1.5 rounded-md text-muted-foreground hover:bg-primary/10 hover:text-primary transition-colors cursor-pointer"
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 text-muted-foreground hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer"
                           title={`查找与「${site.title}」相似的网站与平替`}
                           aria-label={`查找与 ${site.title} 相似的网站`}
                           onClick={(e) => {
@@ -3545,7 +3545,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                         </button>
                         <button
                           type="button"
-                          className="p-1.5 rounded-md hover:bg-muted cursor-pointer"
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                           title={faved ? '取消收藏' : '收藏'}
                           aria-label={faved ? `取消收藏 ${site.title}` : `收藏 ${site.title}`}
                           onClick={(e) => {

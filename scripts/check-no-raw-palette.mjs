@@ -282,6 +282,21 @@ function main(argv) {
     return 1;
   }
 
+  // count<base 升级为失败（W230，双签）：全量/CI 模式不容许靠人记得收紧基线。
+  // 闸门唯一开关 !opts.staged：--staged（pre-commit）保持提示、不误伤并行提交；
+  // evaluate 纯函数与 staged 分类都不动，策略只留在 CLI 层。
+  // CI 影响面：ci.yml:268 的 web-no-raw-palette 步骤（全量、阻断式）自此会拦未收紧基线。
+  if (!opts.staged && (improvements.length + stale.length) > 0) {
+    for (const item of improvements) {
+      console.error(`${P}✖ 基线可收紧（count<base）：${item.file}  ${item.base} → ${item.count}`);
+    }
+    for (const item of stale) {
+      console.error(`${P}✖ 基线可收紧（已清零）：${item.file}（基线 ${item.base}）`);
+    }
+    console.error(`${P}全量/CI 不允许靠人记得收紧基线：跑 node scripts/check-no-raw-palette.mjs --update-baseline 后提交。`);
+    return 1;
+  }
+
   for (const item of improvements) {
     console.log(`${P}↓ 已减少：${item.file}  ${item.base} → ${item.count}（建议跑 --update-baseline 收紧基线）`);
   }

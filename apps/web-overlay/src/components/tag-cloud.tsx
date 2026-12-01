@@ -38,6 +38,19 @@ import { Button } from '@/components/ui/button'
  */
 const TAG_LINK_MIN = 2
 
+/**
+ * 长尾单站档首屏最多渲染多少个 chip（2026-12-01 UI 实测 P1-2）。
+ *
+ * `/tags` 全量渲染时 597 个可点 chip + 1,616 个单站 span ≈ 5,200 个 DOM 节点，
+ * 超过 Lighthouse「excessive DOM size」阈值 3,000 的 1.7 倍。可点 chip 是
+ * **内链资产**（597 条 /tags/*），不能为了 DOM 砍掉；但「长尾单站」档渲染的
+ * 全是不可点的 `<span>`（SEO 价值为零，见上方 TAG_LINK_MIN 注释），所以只
+ * 在这一档做渐进揭示：先 200 个，点「显示剩余」再挂载其余。
+ *
+ * 默认档（核心主题 597）不变，链接覆盖与 SSR HTML 与改动前一致。
+ */
+const SINGLE_TIER_PAGE = 200
+
 export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
   const [tags, setTags] = useState<HubTag[]>(initialTags ?? [])
   const [loading, setLoading] = useState(initialTags === null)
@@ -47,6 +60,8 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
   /** 中枢挂了时「共聚合 0 个标签」是假事实，要说清是取不到而不是没有 */
   const [notice, setNotice] = useState<DegradeNotice | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
+  /** 长尾单站档的渐进揭示步数（见 SINGLE_TIER_PAGE） */
+  const [singleVisible, setSingleVisible] = useState(SINGLE_TIER_PAGE)
 
   const reload = () => setReloadToken((n) => n + 1)
 
@@ -286,7 +301,10 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2 sm:gap-3 p-3.5 sm:p-7 rounded-2xl border border-border/60 bg-card/60 backdrop-blur-xs shadow-2xs">
-          {filteredTags.map((t) => {
+          {(tierFilter === 'single' && !searchQuery
+            ? filteredTags.slice(0, singleVisible)
+            : filteredTags
+          ).map((t) => {
             const isHeavy = t.count >= 10
             const isMedium = t.count >= 4
             const count = Number.isFinite(t.count) ? t.count : 0
@@ -302,7 +320,10 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
             }`
             const chipInner = (
               <>
-                <Hash className="w-3 h-3 text-muted-foreground" />
+                {/* 2026-12-01 P1-2：原为每个 chip 内联一枚 <Hash> SVG（图标 + path
+                    两个节点）。597 个 chip 就是 1,194 个纯装饰节点，改成文本井号
+                    后视觉几乎一致，DOM 少一层。aria-hidden 保证读屏不念「#」。 */}
+                <span aria-hidden className="text-[11px] leading-none text-muted-foreground">#</span>
                 <span className="text-xs sm:text-sm">{t.name}</span>
                 <span
                   className={`text-xs font-mono px-2 py-0.5 rounded-full ${
@@ -338,6 +359,15 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
               </span>
             )
           })}
+          {tierFilter === 'single' && !searchQuery && filteredTags.length > singleVisible ? (
+            <button
+              type="button"
+              onClick={() => setSingleVisible((n) => n + SINGLE_TIER_PAGE)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-border-strong bg-background/80 px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary cursor-pointer"
+            >
+              显示剩余 {filteredTags.length - singleVisible} 个长尾标签
+            </button>
+          ) : null}
         </div>
         </>
       )}

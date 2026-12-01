@@ -819,7 +819,11 @@ export function SiteDetailView({
 
           {/* 操作按钮栏 */}
           <div className="pt-4 border-t border-border/50 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* 2026-12-01 移动端修复：这一组按钮原本 nowrap，390px 下第 4 个
+                  「信息有误」被父级 overflow-hidden 裁到 483px 之外，点都点不到
+                  （实测 right=483 > 390，见 ui-simulation-2026-12-01 P2-2）。
+                  改成可换行后，四个按钮最坏情况下折成两三行，全部可见可点。 */}
               <Button asChild size="sm" className="h-9 text-xs px-4 gap-1.5 shadow-xs font-semibold">
                 <a href={safeHref(site.url)} target="_blank" rel={externalRel}>
                   <span>立即直达官方主站</span>

@@ -23,6 +23,7 @@ import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea
 import { Skeleton } from "@/registry/new-york/ui/skeleton"
 import { Badge } from "@/registry/new-york/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/registry/new-york/ui/select"
+import { safeWindowOpen } from '@/lib/safe-url'
 
 interface EditingItem {
   index: number
@@ -396,6 +397,7 @@ export default function CategoryItemsPage() {
                 <Icons.search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="搜索站点..."
+                  aria-label="搜索站点"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-8"
@@ -415,7 +417,7 @@ export default function CategoryItemsPage() {
                 value={filter}
                 onValueChange={(value: 'all' | 'enabled' | 'disabled') => setFilter(value)}
               >
-                <SelectTrigger className="w-[140px]">
+                <SelectTrigger className="w-[140px]" aria-label="按状态筛选">
                   <SelectValue placeholder="按状态筛选" />
                 </SelectTrigger>
                 <SelectContent>
@@ -488,7 +490,7 @@ export default function CategoryItemsPage() {
                                 variant="ghost"
                                 size="icon"
                                 className="h-8 w-8"
-                                onClick={() => window.open(item.href, '_blank')}
+                                onClick={() => safeWindowOpen(item.href)}
                                 title="访问链接"
                               >
                                 <Icons.globe className="h-4 w-4" />

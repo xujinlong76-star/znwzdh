@@ -336,6 +336,14 @@
     --gradient-brand-15-from: #4f46e5; --gradient-brand-15-to: #06b6d4; /* 钛金属辉光 */
     --gradient-brand-16-from: #7c3aed; --gradient-brand-16-to: #2563eb; /* 极夜苍穹 */
     --on-gradient: 0 0% 100%; /* 渐变上白字（#ffffff） */
+    /* 成就徽章金属（2026-12-01，badge-icon.tsx 只引变量名，hex 值只出现在这里，
+       与 P2-1 渐变色板同口径）。五档金属盘底渐变 + 字形墨色；浅深同值：中明度
+       显式色阶，浅/深色及 ocean/sky/latte 多皮肤下都不依赖底色反推，深色已实测清晰。 */
+    --badge-metal-starter-from: #f9a8d4; --badge-metal-starter-to: #f43f5e; --badge-metal-starter-ink: #4c0519; /* 粉·入门 */
+    --badge-metal-bronze-from: #fdba74; --badge-metal-bronze-to: #d97706; --badge-metal-bronze-ink: #451a03; /* 铜 */
+    --badge-metal-silver-from: #e4e4e7; --badge-metal-silver-to: #a1a1aa; --badge-metal-silver-ink: #27272a; /* 银 */
+    --badge-metal-gold-from: #fde68a; --badge-metal-gold-to: #eab308; --badge-metal-gold-ink: #451a03; /* 金 */
+    --badge-metal-legend-from: #a78bfa; --badge-metal-legend-to: #c026d3; --badge-metal-legend-ink: #ffffff; /* 传说紫 */
     --chart-1: 12 76% 61%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;

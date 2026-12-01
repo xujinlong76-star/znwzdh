@@ -76,6 +76,7 @@ import {
   type GrowthProfile,
 } from '@/lib/growth'
 import { trackGrowthEvent } from '@/lib/growth-analytics'
+import { BadgeIcon } from '@/components/user-center/badge-icon'
 import { HomepageGuideCard } from '@/components/growth/homepage-guide'
 import { GrowthHeatmap } from '@/components/growth/growth-heatmap'
 import { GrowthSeasonPanel } from '@/components/growth/growth-season-panel'
@@ -595,7 +596,7 @@ export function GrowthPanel() {
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <span className="text-xl leading-none" aria-hidden>{b.icon}</span>
+                    <BadgeIcon icon={b.icon} tier={b.tier} rank={b.rank} rankMax={b.rankMax} earned={b.earned} />
                     <span
                       className={cn(
                         'rounded-full px-2 py-0.5 text-[10px] font-medium',

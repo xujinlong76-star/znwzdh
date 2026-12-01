@@ -1941,11 +1941,36 @@ export function openDailyChest(
 
 /* ---------------- 徽章（v2 整合：套系化 + 旧章并轨） ---------------- */
 
+/** 成就徽章字形键（2026-12-01 重设计：emoji → lucide 字形 + 金属章体，见 badge-icon.tsx） */
+export type BadgeIconId =
+  | 'paw'
+  | 'compass'
+  | 'chat'
+  | 'map'
+  | 'grid'
+  | 'clapperboard'
+  | 'popcorn'
+  | 'star'
+  | 'telescope'
+  | 'flame'
+  | 'hourglass'
+  | 'home'
+  | 'book'
+  | 'crown'
+
+/** 徽章稀有度：starter 粉（入门/单枚）· bronze 铜 · silver 银 · gold 金 · legend 传说 */
+export type BadgeTier = 'starter' | 'bronze' | 'silver' | 'gold' | 'legend'
+
 export interface Badge {
   id: string
   title: string
   desc: string
-  icon: string
+  icon: BadgeIconId
+  tier: BadgeTier
+  /** 本家族内的第几阶（1 起）；单枚徽章为 1 */
+  rank: number
+  /** 本家族共几阶；单枚徽章为 1 */
+  rankMax: number
   earned: boolean
   progressText: string
 }
@@ -1990,7 +2015,10 @@ export function deriveBadges(profile: GrowthProfile, now: Date = new Date()): Ba
     id: string,
     title: string,
     desc: string,
-    icon: string,
+    icon: BadgeIconId,
+    tier: BadgeTier,
+    rank: number,
+    rankMax: number,
     earned: boolean,
     cur: number,
     target: number,
@@ -2001,48 +2029,54 @@ export function deriveBadges(profile: GrowthProfile, now: Date = new Date()): Ba
     title,
     desc,
     icon,
+    tier,
+    rank,
+    rankMax,
     earned,
     progressText: earned ? '已点亮' : (progressOverride ?? `${Math.min(cur, target)} / ${target} ${unit}`),
   })
   return [
-    B('first-step', '初入小站', '用过任意一个站内功能', '🐾', usedKinds >= 1, usedKinds, 1, '种功能'),
+    B('first-step', '初入小站', '用过任意一个站内功能', 'paw', 'starter', 1, 1, usedKinds >= 1, usedKinds, 1, '种功能'),
     // AI 领航员：铜阶对 v1「AI 小帮手」持有者自动并轨（legacy），新口径门槛 3 次
-    B('ai-navigator-1', 'AI 领航员 · 铜', '用 AI 成功找到并打开 3 个站', '🧭', f('ai_find') >= 3 || legacy.has('ai-helper'), f('ai_find'), 3, '次'),
-    B('ai-navigator-2', 'AI 领航员 · 银', '在 10 个不同的日子用过 AI 找站', '🧭', aiFindDays >= 10, aiFindDays, 10, '天'),
-    B('ai-navigator-3', 'AI 领航员 · 金', '在 30 个不同的日子用过 AI 找站', '🧭', aiFindDays >= 30, aiFindDays, 30, '天'),
-    B('cat-talk', '猫语翻译官', '和 AI 小猫聊过一次', '💬', f('ai_chat') >= 1 || legacy.has('cat-talk'), f('ai_chat'), 1, '次'),
-    B('scene-roamer-1', '场景漫游 · 铜', '打开过 5 个场景包', '🗺️', profile.scenes.length >= 5 || legacy.has('scene-explorer'), profile.scenes.length, 5, '个场景'),
-    B('scene-roamer-2', '场景漫游 · 银', '打开过 12 个场景包', '🗺️', profile.scenes.length >= 12 || legacy.has('scene-master'), profile.scenes.length, 12, '个场景'),
-    B('scene-roamer-3', '场景漫游 · 金', '打开过 24 个场景包', '🗺️', profile.scenes.length >= 24, profile.scenes.length, 24, '个场景'),
-    B('category-roamer-1', '分类漫游 · 铜', '逛过 5 个分类', '🧩', profile.categories.length >= 5 || legacy.has('category-explorer'), profile.categories.length, 5, '个分类'),
-    B('category-roamer-2', '全站通', '逛过 10 个分类', '🧩', profile.categories.length >= 10 || legacy.has('category-master'), profile.categories.length, 10, '个分类'),
-    B('category-roamer-3', '分类漫游 · 金', '逛过全站 14 个一级分类', '🧩', profile.categories.length >= 14, profile.categories.length, 14, '个分类'),
-    B('dual-habitat-1', '双栖客 · 铜', '读过 7 期简报，或追过 3 天短剧', '🎬', briefDays >= 7 || dramaDays >= 3 || legacy.has('drama-fan'), Math.max(briefDays, dramaDays), 7, '期/天', `简报 ${briefDays} / 7 期 · 追剧 ${dramaDays} / 3 天（任一达标）`),
-    B('dual-habitat-2', '双栖客 · 银', '读过 30 期简报，或推进 15 次追剧进度', '🎬', briefDays >= 30 || watchlistCount >= 15, Math.max(briefDays, watchlistCount), 30, '期/次', `简报 ${briefDays} / 30 期 · 追剧 ${watchlistCount} / 15 次（任一达标）`),
-    B('dual-habitat-3', '双栖客 · 金', '读过 100 期简报，或推进 50 次追剧进度', '🎬', briefDays >= 100 || watchlistCount >= 50, Math.max(briefDays, watchlistCount), 100, '期/次', `简报 ${briefDays} / 100 期 · 追剧 ${watchlistCount} / 50 次（任一达标）`),
-    B('drama-fan', '追剧小达人', '在 3 个不同的日子逛过短剧专区（原章保留）', '🍿', dramaDays >= 3 || legacy.has('drama-fan'), dramaDays, 3, '天'),
-    B('collector-1', '收藏家 · 铜', '收藏过 5 个站', '⭐', effectiveFav >= 5 || legacy.has('collector'), effectiveFav, 5, '个站'),
-    B('collector-2', '收藏家 · 银', '收藏过 20 个站', '⭐', effectiveFav >= 20, effectiveFav, 20, '个站'),
-    B('collector-3', '收藏家 · 金', '收藏过 60 个站', '⭐', effectiveFav >= 60, effectiveFav, 60, '个站'),
-    B('treasure-1', '百站寻宝 · 铜', '打开过 15 个不同的站', '🔍', profile.sitesOpened.length >= 15, profile.sitesOpened.length, 15, '个站'),
-    B('treasure-2', '百站寻宝 · 银', '打开过 80 个不同的站', '🔍', profile.sitesOpened.length >= 80, profile.sitesOpened.length, 80, '个站'),
-    B('treasure-3', '百站寻宝 · 金', '打开过 200 个不同的站', '🔍', profile.sitesOpened.length >= 200, profile.sitesOpened.length, 200, '个站'),
-    B('streak-3', '三日之约', '历史最长连胜 3 天', '🔥', longest >= 3 || legacy.has('streak-3'), longest, 3, '天'),
-    B('streak-7', '一周同行', '历史最长连胜 7 天', '🔥', longest >= 7 || legacy.has('streak-7'), longest, 7, '天'),
-    B('streak-30', '月度同行', '历史最长连胜 30 天', '🔥', longest >= 30, longest, 30, '天'),
-    B('streak-100', '百日同行', '历史最长连胜 100 天', '🔥', longest >= 100, longest, 100, '天'),
-    B('streak-200', '长情陪伴', '历史最长连胜 200 天', '🔥', longest >= 200, longest, 200, '天'),
-    B('streak-365', '周年同行', '历史最长连胜 365 天', '🔥', longest >= 365, longest, 365, '天'),
-    B('idle-buddy', '陪伴 · 铜', '在站里停留满 60 分钟', '⏳', profile.idleTotalMinutes >= 60 || legacy.has('idle-buddy'), profile.idleTotalMinutes, 60, '分钟'),
-    B('idle-2', '陪伴 · 银', '在站里停留满 600 分钟', '⏳', profile.idleTotalMinutes >= 600, profile.idleTotalMinutes, 600, '分钟'),
-    B('idle-3', '陪伴 · 金', '在站里停留满 3000 分钟', '⏳', profile.idleTotalMinutes >= 3000, profile.idleTotalMinutes, 3000, '分钟'),
-    B('homepage-guardian', '首页守护者', '把小站设为浏览器首页（或装为应用）', '🏠', !!profile.homepageClaimedAt || !!profile.pwaInstalledAt || legacy.has('homepage-guardian'), profile.homepageClaimedAt || profile.pwaInstalledAt ? 1 : 0, 1, '次'),
-    B('catalog-master', '全能小猫', '站内 10 种功能全部用过', '📚', usedKinds >= FEATURES.length || legacy.has('catalog-master'), usedKinds, FEATURES.length, '种功能'),
+    B('ai-navigator-1', 'AI 领航员 · 铜', '用 AI 成功找到并打开 3 个站', 'compass', 'bronze', 1, 3, f('ai_find') >= 3 || legacy.has('ai-helper'), f('ai_find'), 3, '次'),
+    B('ai-navigator-2', 'AI 领航员 · 银', '在 10 个不同的日子用过 AI 找站', 'compass', 'silver', 2, 3, aiFindDays >= 10, aiFindDays, 10, '天'),
+    B('ai-navigator-3', 'AI 领航员 · 金', '在 30 个不同的日子用过 AI 找站', 'compass', 'gold', 3, 3, aiFindDays >= 30, aiFindDays, 30, '天'),
+    B('cat-talk', '猫语翻译官', '和 AI 小猫聊过一次', 'chat', 'starter', 1, 1, f('ai_chat') >= 1 || legacy.has('cat-talk'), f('ai_chat'), 1, '次'),
+    B('scene-roamer-1', '场景漫游 · 铜', '打开过 5 个场景包', 'map', 'bronze', 1, 3, profile.scenes.length >= 5 || legacy.has('scene-explorer'), profile.scenes.length, 5, '个场景'),
+    B('scene-roamer-2', '场景漫游 · 银', '打开过 12 个场景包', 'map', 'silver', 2, 3, profile.scenes.length >= 12 || legacy.has('scene-master'), profile.scenes.length, 12, '个场景'),
+    B('scene-roamer-3', '场景漫游 · 金', '打开过 24 个场景包', 'map', 'gold', 3, 3, profile.scenes.length >= 24, profile.scenes.length, 24, '个场景'),
+    B('category-roamer-1', '分类漫游 · 铜', '逛过 5 个分类', 'grid', 'bronze', 1, 3, profile.categories.length >= 5 || legacy.has('category-explorer'), profile.categories.length, 5, '个分类'),
+    B('category-roamer-2', '全站通', '逛过 10 个分类', 'grid', 'silver', 2, 3, profile.categories.length >= 10 || legacy.has('category-master'), profile.categories.length, 10, '个分类'),
+    B('category-roamer-3', '分类漫游 · 金', '逛过全站 14 个一级分类', 'grid', 'gold', 3, 3, profile.categories.length >= 14, profile.categories.length, 14, '个分类'),
+    B('dual-habitat-1', '双栖客 · 铜', '读过 7 期简报，或追过 3 天短剧', 'clapperboard', 'bronze', 1, 3, briefDays >= 7 || dramaDays >= 3 || legacy.has('drama-fan'), Math.max(briefDays, dramaDays), 7, '期/天', `简报 ${briefDays} / 7 期 · 追剧 ${dramaDays} / 3 天（任一达标）`),
+    B('dual-habitat-2', '双栖客 · 银', '读过 30 期简报，或推进 15 次追剧进度', 'clapperboard', 'silver', 2, 3, briefDays >= 30 || watchlistCount >= 15, Math.max(briefDays, watchlistCount), 30, '期/次', `简报 ${briefDays} / 30 期 · 追剧 ${watchlistCount} / 15 次（任一达标）`),
+    B('dual-habitat-3', '双栖客 · 金', '读过 100 期简报，或推进 50 次追剧进度', 'clapperboard', 'gold', 3, 3, briefDays >= 100 || watchlistCount >= 50, Math.max(briefDays, watchlistCount), 100, '期/次', `简报 ${briefDays} / 100 期 · 追剧 ${watchlistCount} / 50 次（任一达标）`),
+    B('drama-fan', '追剧小达人', '在 3 个不同的日子逛过短剧专区（原章保留）', 'popcorn', 'starter', 1, 1, dramaDays >= 3 || legacy.has('drama-fan'), dramaDays, 3, '天'),
+    B('collector-1', '收藏家 · 铜', '收藏过 5 个站', 'star', 'bronze', 1, 3, effectiveFav >= 5 || legacy.has('collector'), effectiveFav, 5, '个站'),
+    B('collector-2', '收藏家 · 银', '收藏过 20 个站', 'star', 'silver', 2, 3, effectiveFav >= 20, effectiveFav, 20, '个站'),
+    B('collector-3', '收藏家 · 金', '收藏过 60 个站', 'star', 'gold', 3, 3, effectiveFav >= 60, effectiveFav, 60, '个站'),
+    B('treasure-1', '百站寻宝 · 铜', '打开过 15 个不同的站', 'telescope', 'bronze', 1, 3, profile.sitesOpened.length >= 15, profile.sitesOpened.length, 15, '个站'),
+    B('treasure-2', '百站寻宝 · 银', '打开过 80 个不同的站', 'telescope', 'silver', 2, 3, profile.sitesOpened.length >= 80, profile.sitesOpened.length, 80, '个站'),
+    B('treasure-3', '百站寻宝 · 金', '打开过 200 个不同的站', 'telescope', 'gold', 3, 3, profile.sitesOpened.length >= 200, profile.sitesOpened.length, 200, '个站'),
+    B('streak-3', '三日之约', '历史最长连胜 3 天', 'flame', 'bronze', 1, 6, longest >= 3 || legacy.has('streak-3'), longest, 3, '天'),
+    B('streak-7', '一周同行', '历史最长连胜 7 天', 'flame', 'silver', 2, 6, longest >= 7 || legacy.has('streak-7'), longest, 7, '天'),
+    B('streak-30', '月度同行', '历史最长连胜 30 天', 'flame', 'gold', 3, 6, longest >= 30, longest, 30, '天'),
+    B('streak-100', '百日同行', '历史最长连胜 100 天', 'flame', 'gold', 4, 6, longest >= 100, longest, 100, '天'),
+    B('streak-200', '长情陪伴', '历史最长连胜 200 天', 'flame', 'legend', 5, 6, longest >= 200, longest, 200, '天'),
+    B('streak-365', '周年同行', '历史最长连胜 365 天', 'flame', 'legend', 6, 6, longest >= 365, longest, 365, '天'),
+    B('idle-buddy', '陪伴 · 铜', '在站里停留满 60 分钟', 'hourglass', 'bronze', 1, 3, profile.idleTotalMinutes >= 60 || legacy.has('idle-buddy'), profile.idleTotalMinutes, 60, '分钟'),
+    B('idle-2', '陪伴 · 银', '在站里停留满 600 分钟', 'hourglass', 'silver', 2, 3, profile.idleTotalMinutes >= 600, profile.idleTotalMinutes, 600, '分钟'),
+    B('idle-3', '陪伴 · 金', '在站里停留满 3000 分钟', 'hourglass', 'gold', 3, 3, profile.idleTotalMinutes >= 3000, profile.idleTotalMinutes, 3000, '分钟'),
+    B('homepage-guardian', '首页守护者', '把小站设为浏览器首页（或装为应用）', 'home', 'starter', 1, 1, !!profile.homepageClaimedAt || !!profile.pwaInstalledAt || legacy.has('homepage-guardian'), profile.homepageClaimedAt || profile.pwaInstalledAt ? 1 : 0, 1, '次'),
+    B('catalog-master', '全能小猫', '站内 10 种功能全部用过', 'book', 'legend', 1, 1, usedKinds >= FEATURES.length || legacy.has('catalog-master'), usedKinds, FEATURES.length, '种功能'),
     {
       id: 'pioneer-legend',
       title: '初代传说',
       desc: '新版成长体系上线前就已达到 Lv8 的老朋友（绝版）',
-      icon: '👑',
+      icon: 'crown',
+      tier: 'legend',
+      rank: 1,
+      rankMax: 1,
       earned: profile.pioneerLegend,
       progressText: profile.pioneerLegend ? '已点亮 · 绝版' : '绝版徽章，不可再得',
     },

@@ -22,6 +22,9 @@
  *   T-G3：跨设备增量丢行 P0（applyFavoriteDelta 直测）：[add(NEW), tombstone(OLD)]
  *         存活；[tombstone(OLD), tombstone(NEW)] 删除；本地 NEW 行 + 单条旧 id
  *         墓碑也存活。
+ *   S3（2026-12-01 17:22 轮）：同批双 add 合并不把本地 updatedAt 当水位——
+ *         toCloudRow 不带 updatedAt（本机 Date.now() 写入，不可当水位），水位回退
+ *         createdAt，云端行几乎总赢（①）；平局 canonical 行优先仍成立（②）。
  *   P1：匿名删除已迁移收藏（toggleFavoriteSite 取消旧 id 行）须 DELETE 旧 id
  *       与 canonical id 各一次，否则云端 NEW 行下次同步复活。
  * 红/绿预期（2026-12-01 16:22 轮 W1 修前实测为准，见 worker 笔记）：
@@ -36,6 +39,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { applyFavoriteDelta, syncFavoritesToCloud } from "../src/hooks/useFavorites";
+import { mergeCloudRows } from "../src/lib/favorites-merge";
 
 /** remove.bg 旧导航 id → Pixlr Remove BG（MOVED_SITE_ID_ALIASES 的唯一一条） */
 const OLD_ID = "nav-03b44480b539";
@@ -503,6 +507,83 @@ describe("T-G3：跨设备增量丢行 P0（applyFavoriteDelta 直测）", () =>
     ]);
     expect(updated).toHaveLength(1);
     expect(updated[0]?.siteId).toBe(NEW_ID);
+  });
+});
+
+describe("S3：同批双 add 合并不把本地 updatedAt 当水位", () => {
+  const localRow = {
+    siteId: OLD_ID,
+    title: "Remove.bg",
+    href: "https://remove.bg/",
+    createdAt: 100,
+    note: "本地备注",
+  };
+  /** 本机偏快时钟写入的 updatedAt：已推上云端，又随增量回包，比任何真值都“新” */
+  const SKEWED_FUTURE = 9_999_999_999_999;
+  /** 另一台设备上的真实新改动：比偏快时钟的旧值旧，但比真实时间新 */
+  const CLOUD_NEW_AT = 1_700_000_600_000;
+  const pixlrSite = {
+    title: "Pixlr Remove BG",
+    url: "https://pixlr.com/remove-background/",
+  } as unknown as Parameters<typeof applyFavoriteDelta>[1][number]["site"];
+
+  it("① 本机时钟未来值 vs 云端新值：云端赢，改动不丢", async () => {
+    // 同批两次 add：先是带偏快时钟 updatedAt 的旧值回包，再是云端新值。
+    // 修前：toCloudRow 把偏快 updatedAt 原样带进 pickWinner，旧值压住新值，
+    // 云端新备注静默丢失。修后：本地行不带 updatedAt，水位回退 createdAt，
+    // 云端新值赢。
+    const updated = applyFavoriteDelta([localRow], [
+      {
+        id: "fav-echo",
+        siteId: NEW_ID,
+        folderId: null,
+        note: "本地旧值",
+        createdAt: 200,
+        updatedAt: SKEWED_FUTURE,
+        site: pixlrSite,
+      },
+      {
+        id: "fav-new",
+        siteId: NEW_ID,
+        folderId: null,
+        note: "云端新值",
+        createdAt: 200,
+        updatedAt: CLOUD_NEW_AT,
+        site: pixlrSite,
+      },
+    ]);
+    expect(updated).toHaveLength(1);
+    expect(updated[0]?.siteId).toBe(NEW_ID);
+    expect(updated[0]?.note).toBe("云端新值");
+    // U-371：胜者（云端新行）的更新时刻带回本地，成为本条新水位。
+    expect(updated[0]?.updatedAt).toBe(CLOUD_NEW_AT);
+  });
+
+  it("② 平局时 canonical 行优先仍成立", async () => {
+    // 两行水位相同（updatedAt 均为 200）：pickWinner 平局裁决取 canonical 行，
+    // 与到达顺序无关。直接测 mergeCloudRows：旧 id 行在前也不能赢。
+    const merged = mergeCloudRows(NEW_ID, [
+      {
+        siteId: OLD_ID,
+        folderId: null,
+        note: "旧站值",
+        createdAt: 200,
+        updatedAt: 200,
+        site: { title: "Remove.bg", url: "https://remove.bg/" },
+      },
+      {
+        siteId: NEW_ID,
+        folderId: null,
+        note: "云端新值",
+        createdAt: 200,
+        updatedAt: 200,
+        site: { title: "Pixlr Remove BG", url: "https://pixlr.com/remove-background/" },
+      },
+    ]);
+    expect(merged?.siteId).toBe(NEW_ID);
+    expect(merged?.note).toBe("云端新值");
+    expect(merged?.title).toBe("Pixlr Remove BG");
+    expect(merged?.href).toBe("https://pixlr.com/remove-background/");
   });
 });
 

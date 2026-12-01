@@ -1767,6 +1767,12 @@ function writeSyncCursor(identity: string, version: number): void {
  * 合并时由 mergeCloudRows 的 cached spread 保留。
  * site 故意写 null：本地快照只是展示回退（已由 cached 参数兜底），不能冒充
  * 云端站点快照去抢展示字段——否则上一个 delta 的旧站快照会压住本行的新站快照。
+ * updatedAt 故意不带（S3，2026-12-01 17:22 轮）：本地行的 updatedAt 是本机
+ * Date.now() 写入的，本机时钟偏快时会比云端新值还“新”，在 pickWinner 水位
+ * 比较里压住云端新值、静默丢改动。去掉后 waterlineOf 回退到 createdAt，
+ * 云端行几乎总赢；输出行的 updatedAt 仍由 mergeCloudRows 的
+ * winner.updatedAt ?? cached.updatedAt 回退链保留，不洗水位。
+ * ops 的 at 不动（U-371 既定语义，服务端 LWW 靠它）。
  */
 function toCloudRow(item: LocalFavorite): CloudFavoriteLike {
   return {
@@ -1775,7 +1781,6 @@ function toCloudRow(item: LocalFavorite): CloudFavoriteLike {
     note: item.note ?? null,
     tags: item.tags ?? null,
     createdAt: item.createdAt,
-    updatedAt: item.updatedAt,
     site: null,
   }
 }

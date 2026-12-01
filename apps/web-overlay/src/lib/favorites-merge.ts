@@ -55,7 +55,9 @@ export interface LocalFavoriteLike {
   triageAt?: number
 }
 
-/** 水位：云端行最后更新时间（服务端时钟）；缺失回退 createdAt。比较只用云端行自带时间戳，绝不用 Date.now() 现造。 */
+/** 水位：云端行最后更新时间（服务端时钟）；缺失回退 createdAt。比较只用云端行自带时间戳，绝不用 Date.now() 现造。
+ * 例外（S3，2026-12-01 17:22 轮）：toCloudRow 转换的本地行不带 updatedAt——本地 updatedAt 是本机
+ * Date.now() 写入的，不可当水位；此时回退 createdAt，云端行几乎总赢。 */
 function waterlineOf(row: CloudFavoriteLike): number {
   return row.updatedAt ?? row.createdAt
 }

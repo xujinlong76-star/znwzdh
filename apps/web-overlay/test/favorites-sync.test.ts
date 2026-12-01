@@ -964,11 +964,16 @@ describe('下线迁移双行去重：增量同步（2026-11-30 19:22 轮）', ()
     expect(updated).toHaveLength(1)
     expect(updated[0]).toMatchObject({
       siteId: NEW_ID,
-      note: '旧备注',
+      // S3（2026-12-01 17:22 轮）：同批双 add 合并时 cached 行不带 updatedAt
+      // 当水位（本机 Date.now() 写入、偏快时会压住云端新值），水位回退到
+      // createdAt，云端行（后到的新 id add）赢——旧断言 '旧备注' 锁的正是
+      // S3 要去掉的行为（首个 add 的 updatedAt 500 当水位胜出），已随 S3 改掉。
+      note: '新备注',
       title: 'Pixlr Remove BG',
       href: 'https://pixlr.com/remove-background/',
     })
-    expect(updated[0]?.tags).toEqual(['旧', '新'])
+    // tags 仍是并集，只加不减；顺序跟胜者：胜者是新 id 行，['新'] 在前。
+    expect(updated[0]?.tags).toEqual(['新', '旧'])
   })
 
   it('本地只有旧 id 行时，新 id 的增量 add 直接归一，不产第二行', () => {

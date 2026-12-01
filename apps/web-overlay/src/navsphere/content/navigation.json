@@ -1128,6 +1128,20 @@
                 "模型社区",
                 "数据集"
               ]
+            },
+            {
+              "id": "nav-a8bd7aae16778767",
+              "hubId": "nav-a8bd7aae16778767",
+              "title": "Step 5",
+              "href": "https://www.stepfun.com/",
+              "description": "阶跃星辰新一代旗舰基座模型，面向 AI 编程、软件工程与智能体任务，支持 100 万 Token 上下文。",
+              "icon": "",
+              "enabled": true,
+              "tags": [
+                "大模型",
+                "智能体",
+                "编程"
+              ]
             }
           ]
         },

@@ -194,4 +194,23 @@ describe("零结果种子兜底", () => {
     expect(body.popular).toBeUndefined();
     expect(body.suggestionsSeeded).toBeUndefined();
   });
+
+  it("查询词本身就是种子词：该种子退场，其余种子顺位补足", async () => {
+    const topSpy = vi.spyOn(ctx.repo, "suggestableTopQueries").mockResolvedValue([]);
+    const zeroSpy = vi.spyOn(ctx.repo, "zeroResultQueries").mockResolvedValue([]);
+    try {
+      const res = await search("短剧");
+      expect(res.statusCode).toBe(200);
+      const body = res.json() as { hits: unknown[]; suggestions: string[]; popular: string[]; suggestionsSeeded?: boolean };
+      expect(body.hits).toEqual([]);
+      expect(body.suggestions).toEqual(["抠图", "考研", "AI", "小说", "简历"]);
+      expect(body.popular).toEqual(["抠图", "考研", "AI", "小说", "简历", "导航", "音乐", "电影"]);
+      expect(body.suggestions).not.toContain("短剧");
+      expect(body.popular).not.toContain("短剧");
+      expect(body.suggestionsSeeded).toBe(true);
+    } finally {
+      topSpy.mockRestore();
+      zeroSpy.mockRestore();
+    }
+  });
 });

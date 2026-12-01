@@ -135,8 +135,8 @@ export interface ChannelTimings {
    */
   semanticFiltered: number;
   /**
-   * 语义通道是否因超时被丢弃（本次请求；mode=semantic 豁免时恒不出现）。
-   * early-exit（语义未跑）分支上字段缺席。
+   * 语义通道是否因超时被丢弃（本次请求；mode=semantic 豁免时不包 race，
+   * 字段存在且为 false）。early-exit（语义未跑）分支上字段缺席。
    */
   semanticTimedOut?: boolean;
 }

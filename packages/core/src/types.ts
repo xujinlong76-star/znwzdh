@@ -403,9 +403,10 @@ export interface SearchResult {
     /** 被相似度闸门剔除的向量命中数（闸门关闭时恒为 0） */
     semanticFiltered: number;
     /**
-     * 语义通道是否因超时被丢弃：runChannels 给整条 channelSemantic 包
-     * 1500ms Promise.race，超时只丢本次请求的语义候选（mode=semantic 豁免）。
-     * early-exit（语义未跑）与未超时的请求上字段缺席。
+     * 语义通道是否因超时被丢弃：channelSemanticWithTimeout 给整条
+     * channelSemantic 包 Promise.race（默认 1500ms，可由 semanticTimeoutMs
+     * 覆盖），超时只丢本次请求的语义候选（mode=semantic 豁免）。
+     * 未超时时字段为 false；仅 early-exit（语义未跑）分支上字段缺席。
      */
     semanticTimedOut?: boolean;
   };

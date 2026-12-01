@@ -124,6 +124,8 @@ describe("语义相似度闸门", () => {
     const result = await engine(0.5).search({ q: "zzqx", limit: 10, disablePersonal: true });
     expect(result.channelTimings?.skippedSemantic).toBe(true);
     expect(result.channelTimings?.semanticFiltered).toBe(0);
+    // 语义未跑：timings 里根本没有 semanticTimedOut 键（不是 false）
+    expect(result.channelTimings?.semanticTimedOut).toBeUndefined();
   });
 
   it("显式 disableSemantic 时 semanticFiltered 也是 0", async () => {
@@ -280,5 +282,26 @@ describe("语义通道超时降级", () => {
     // 确实等了 embed（500ms），不是被 race 截断
     expect(elapsed).toBeGreaterThanOrEqual(400);
     expect(result.tookMs).toBeGreaterThanOrEqual(400);
+  });
+
+  it("词法命中在语义超时后存活：慢 embed + 50ms 超时仍返回 exact 命中", async () => {
+    // 用例内自建站点（无向量）：命中只能来自词法通道，不依赖既有 fixture 顺序。
+    const cat = await repo.createCategory({ title: "超时存活测试" });
+    const site = await repo.createSite({
+      url: "https://gate-lexalive.example.com",
+      title: "超时存活词法站 lexalive",
+      categoryId: cat.id,
+    });
+    const started = Date.now();
+    const result = await slowEmbedEngine(500, 50).search({ q: "lexalive", limit: 10, disablePersonal: true });
+    const elapsed = Date.now() - started;
+    // 词法命中（仅 1 个 exact 命中 < early-exit 阈值 5，语义确实跑了又超时）
+    expect(result.hits.map((h) => h.siteId)).toContain(site.id);
+    expect(result.channelTimings?.semanticTimedOut).toBe(true);
+    expect(result.semanticAvailable).toBe(false);
+    // 超时只丢语义候选：未等 embed 跑完，channelsUsed 里也不应出现 semantic
+    expect(elapsed).toBeLessThan(500);
+    expect(result.tookMs).toBeLessThan(500);
+    expect(result.channelsUsed).not.toContain("semantic");
   });
 });

@@ -198,3 +198,87 @@ describe("语义独占的严格闸门", () => {
     expect(result.channelTimings?.semanticFiltered).toBe(4);
   });
 });
+
+/**
+ * 语义通道 1500ms 超时降级（空结果兜底轮）。
+ *
+ * runChannels 给整条 channelSemantic 包 Promise.race：超时丢弃本次请求的
+ * 语义候选、置 channelTimings.semanticTimedOut、search() 主返回按请求把
+ * semanticAvailable 覆盖为 false（实例级 getter 绝不翻转，进程级单例）。
+ * 查询词用 zzqqqxxyy：无任何词法命中（本文件前面的测试已建 "zzqx 强命中"
+ * 站点，zzqx 会走 early-exit、语义根本不跑），且闸门 0 时语义本应返回 A–D/W。
+ */
+describe("语义通道超时降级", () => {
+  const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+  function slowEmbedEngine(embedDelayMs: number, timeoutMs: number, vectorsOverride?: VectorStore) {
+    return new SearchEngine(
+      {
+        db,
+        repo,
+        fts: null,
+        vectors: vectorsOverride ?? vectors,
+        embed: async () => {
+          await sleep(embedDelayMs);
+          return QUERY_VEC;
+        },
+      },
+      { semanticMinSimilarity: 0, earlyExitExactHits: 5, semanticTimeoutMs: timeoutMs },
+    );
+  }
+
+  it("embed 慢（500ms）+ 超时 50ms：不等 embed 完成即返回字面结果，超时标记可观测", async () => {
+    const started = Date.now();
+    const result = await slowEmbedEngine(500, 50).search({ q: "zzqqqxxyy", limit: 10, disablePersonal: true });
+    const elapsed = Date.now() - started;
+    // 无词法命中、语义候选被丢弃 → 空结果（不是等满 500ms 后的 A–D/W）
+    expect(result.hits).toEqual([]);
+    expect(result.channelTimings?.semanticTimedOut).toBe(true);
+    expect(result.semanticAvailable).toBe(false);
+    expect(elapsed).toBeLessThan(500);
+    expect(result.tookMs).toBeLessThan(500);
+  });
+
+  it("embed 正常但 vectors 挂起（500ms）：race 包的是整条 channelSemantic，同样降级", async () => {
+    const slowVectors: VectorStore = {
+      kind: "memory",
+      dim: DIM,
+      async upsert(items) {
+        return vectors.upsert(items);
+      },
+      async remove(keys) {
+        return vectors.remove(keys);
+      },
+      async count() {
+        return vectors.count();
+      },
+      async clear() {
+        return vectors.clear();
+      },
+      async search(vec, limit) {
+        await sleep(500);
+        return vectors.search(vec, limit);
+      },
+    };
+    const started = Date.now();
+    const result = await slowEmbedEngine(0, 50, slowVectors).search({ q: "zzqqqxxyy", limit: 10, disablePersonal: true });
+    const elapsed = Date.now() - started;
+    expect(result.hits).toEqual([]);
+    expect(result.channelTimings?.semanticTimedOut).toBe(true);
+    expect(result.semanticAvailable).toBe(false);
+    expect(elapsed).toBeLessThan(500);
+    expect(result.tookMs).toBeLessThan(500);
+  });
+
+  it("mode=semantic 豁免：同样慢 embed 时等待完成、不返回空结果、不置超时标记", async () => {
+    const started = Date.now();
+    const result = await slowEmbedEngine(500, 50).search({ q: "zzqqqxxyy", limit: 10, mode: "semantic", disablePersonal: true });
+    const elapsed = Date.now() - started;
+    expect(await hitKeys(result)).toEqual(["A", "B", "C", "D", "W"]);
+    expect(result.channelTimings?.semanticTimedOut).toBe(false);
+    expect(result.semanticAvailable).toBe(true);
+    // 确实等了 embed（500ms），不是被 race 截断
+    expect(elapsed).toBeGreaterThanOrEqual(400);
+    expect(result.tookMs).toBeGreaterThanOrEqual(400);
+  });
+});

@@ -99,6 +99,13 @@ export interface SearchEngineOptions {
    */
   semanticOnlyMinSimilarity?: number;
   /**
+   * 语义通道超时（毫秒）：runChannels 给整条 channelSemantic 包 Promise.race，
+   * 超时丢弃本次请求的语义候选、置 channelTimings.semanticTimedOut。
+   * 默认 1500（实测 P50 约 20ms、冷启动 300ms+，留约 5 倍余量）。
+   * mode=semantic 时豁免。最小实现不接 config/env，测试可传小值快跑。
+   */
+  semanticTimeoutMs?: number;
+  /**
    * W106 修正：刻意不提供实例级身份字段。
    *
    * SearchEngine 在 apps/api 是进程级单例，实例级身份会让 A 的反馈被落库成 B 的身份，
@@ -127,6 +134,11 @@ export interface ChannelTimings {
    * 两档都关闭时恒为 0。
    */
   semanticFiltered: number;
+  /**
+   * 语义通道是否因超时被丢弃（本次请求；mode=semantic 豁免时恒不出现）。
+   * early-exit（语义未跑）分支上字段缺席。
+   */
+  semanticTimedOut?: boolean;
 }
 
 /**
@@ -244,6 +256,7 @@ export class SearchEngine {
   private earlyExitExactHits: number;
   private semanticMinSimilarity: number;
   private semanticOnlyMinSimilarity: number;
+  private semanticTimeoutMs: number;
   private linucbModel: LinUCBModel;
   private feedbackCount = 0;
   private savingPromise: Promise<void> | null = null;
@@ -263,6 +276,8 @@ export class SearchEngine {
     this.semanticOnlyMinSimilarity = Number.isFinite(strictGate)
       ? Math.min(1, Math.max(0, strictGate))
       : 0.55;
+    const timeoutMs = opts.semanticTimeoutMs ?? 1500;
+    this.semanticTimeoutMs = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 1500;
     this.linucbModel = createLinUCBModel(0.15);
   }
 
@@ -962,7 +977,10 @@ export class SearchEngine {
     return {
       hits: hits.slice(offset, offset + limit),
       channelsUsed: [...used] as SearchChannel[],
-      semanticAvailable: this.semanticAvailable,
+      // 超时信号按请求覆盖：semanticAvailable 是实例级 getter（进程级单例），
+      // 翻实例状态会污染并发请求；timings.semanticTimedOut 只属于本次请求。
+      // 前端已有 semanticsOff 提示（semanticAvailable === false 时渲染），无需新文案。
+      semanticAvailable: this.semanticAvailable && !timings.semanticTimedOut,
       tookMs: Date.now() - started,
       offset,
       hasMore: offset + limit < hits.length,
@@ -1027,13 +1045,14 @@ export class SearchEngine {
       };
     }
     const semanticStats = { filtered: 0 };
+    const semanticTimedOut = { value: false };
     const [[ftsHits, ftsMs], [pinyin, pinyinMs], [semantic, semanticMs]] = await Promise.all([
       timed(() => this.channelFts(raw, opt, extraTerms, cache, recall)),
       timed(() => this.channelPinyin(raw, opt, fuzzy, cache, recall)),
       timed(() =>
         opt.disableSemantic
           ? Promise.resolve<SearchCandidate[]>([])
-          : this.channelSemantic(raw, opt, cache, recall, semanticStats),
+          : this.channelSemanticWithTimeout(raw, opt, cache, recall, semanticStats, semanticTimedOut),
       ),
     ] as const);
     return {
@@ -1045,8 +1064,45 @@ export class SearchEngine {
         semanticMs: opt.disableSemantic ? 0 : semanticMs,
         skippedSemantic: Boolean(opt.disableSemantic),
         semanticFiltered: opt.disableSemantic ? 0 : semanticStats.filtered,
+        semanticTimedOut: semanticTimedOut.value,
       },
     };
+  }
+
+  /**
+   * 语义通道超时降级：给整条 channelSemantic 包 Promise.race。
+   *
+   * 包整条而不只包 embed()：vectors.search 与回表 SQL 同样可能挂住，
+   * 调用点包一次覆盖全链路。
+   * Promise.race 不取消底层推理：embed 接口无 AbortSignal 参数；超时后
+   * embedding 推理仍在后台跑完，只是本次请求不再等它（成本上限为一次
+   * in-flight 推理）。超时只丢弃本次请求的语义候选，字面通道已跑完，
+   * 不会把「有结果」变「零结果」。
+   * mode="semantic" 时豁免：用户明确只要语义结果，超时丢弃 = 恒零结果且无降级提示。
+   */
+  private async channelSemanticWithTimeout(
+    q: string,
+    opt: SearchQuery,
+    cache: FilterCache,
+    limit: number,
+    stats: { filtered: number },
+    timedOut: { value: boolean },
+  ): Promise<SearchCandidate[]> {
+    if (opt.mode === "semantic") {
+      return this.channelSemantic(q, opt, cache, limit, stats);
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<SearchCandidate[]>((resolve) => {
+      timer = setTimeout(() => {
+        timedOut.value = true;
+        resolve([]);
+      }, this.semanticTimeoutMs);
+    });
+    try {
+      return await Promise.race([this.channelSemantic(q, opt, cache, limit, stats), timeout]);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
   }
 
   /**

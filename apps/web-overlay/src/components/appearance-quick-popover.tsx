@@ -18,12 +18,14 @@ import { DensityToggle } from '@/components/density-toggle'
 
 export interface AppearanceQuickPopoverProps {
   onOpenAppearanceGuide?: () => void
+  defaultOpen?: boolean
 }
 
 export function AppearanceQuickPopover({
   onOpenAppearanceGuide,
+  defaultOpen = false,
 }: AppearanceQuickPopoverProps) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

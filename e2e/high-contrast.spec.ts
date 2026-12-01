@@ -293,6 +293,39 @@ async function expectKeyContrasts(page: Page, mode: string): Promise<void> {
 }
 
 test.describe('高对比开关主流程', () => {
+  test('键盘：懒加载外观入口保持焦点，Enter 打开且 Escape 关闭后焦点归还', async ({ page }) => {
+    await gotoHome(page);
+    const trigger = page.getByRole('button', { name: APPEARANCE_POPOVER_BTN });
+    let delayChunks = false;
+    let releaseChunks: (() => void) | undefined;
+    const chunkGate = new Promise<void>((resolve) => {
+      releaseChunks = resolve;
+    });
+    await page.route('**/*.js', async (route) => {
+      if (delayChunks) await chunkGate;
+      await route.continue();
+    });
+
+    await trigger.focus();
+    delayChunks = true;
+    try {
+      await page.keyboard.press('Enter');
+      await expect(trigger).toHaveAttribute('aria-busy', 'true', { timeout: 10_000 });
+      await expect(trigger).toBeFocused();
+    } finally {
+      delayChunks = false;
+      releaseChunks?.();
+    }
+
+    await expect(hcButton(page)).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() =>
+      page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))),
+    ).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(hcButton(page)).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  });
+
   test('浅色：开 → 对比度 ≥4.5 → 刷新仍开 → 关恢复普通态', async ({ page }) => {
     test.setTimeout(180_000);
     const hydrationErrors = collectHydrationErrors(page);

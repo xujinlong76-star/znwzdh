@@ -114,7 +114,11 @@ for (let attempt = 0; ; attempt++) {
   rmSync(stage, { recursive: true, force: true });
   mkdirSync(stage, { recursive: true });
   try {
-    execFileSync("tar", ["-xzf", tgz, "-C", stage], { stdio: "inherit" });
+    // Windows GNU tar treats backslash drive paths as remote hosts.
+    const tarArgs = process.platform === "win32"
+      ? ["--force-local", "-xzf", tgz, "-C", stage.replaceAll("\\", "/")]
+      : ["-xzf", tgz, "-C", stage];
+    execFileSync("tar", tarArgs, { stdio: "inherit" });
     break;
   } catch (e) {
     if (attempt >= 1) {

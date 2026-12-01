@@ -306,11 +306,13 @@ export interface SiteDisplayModeSwitcherProps {
   /** `toolbar` = 顶栏弹出式视觉画廊面板（桌面 Popover / 移动端 Bottom Sheet）；`inline` = 外观设置小窗内直接平铺 */
   variant?: 'toolbar' | 'inline'
   className?: string
+  defaultOpen?: boolean
 }
 
 export function SiteDisplayModeSwitcher({
   variant = 'toolbar',
   className,
+  defaultOpen = false,
 }: SiteDisplayModeSwitcherProps) {
   const initialViewMode = useInitialViewMode()
   const isBelowMd = useIsBelowMd()
@@ -319,7 +321,7 @@ export function SiteDisplayModeSwitcher({
   const { density, setDensity } = useDensity()
   const { toast } = useToast()
 
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
   const [hoveredMode, setHoveredMode] = useState<CanonicalCardDisplayMode | null>(null)
   const [focusedIndex, setFocusedIndex] = useState(0)
 

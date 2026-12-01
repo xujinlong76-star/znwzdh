@@ -898,13 +898,14 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   // Phase 2 模块 D：紧凑大纲态（手动全景模式或拖动超过 260px 高区块时的无跳变紧凑胶囊呈现）
   if (isCompactOutline && isEditingLayout) {
     return (
-      <section
-        ref={sectionRef}
+      <button
+        type="button"
+        ref={(node) => { sectionRef.current = node }}
         id={category.id}
         data-bento-outline-card={category.id}
         onClick={() => onSelectBlock?.(category.id)}
         className={cn(
-          'js-block-drag-handle flex h-full min-h-[68px] items-center justify-between gap-2 rounded-xl border-2 px-3 py-2 cursor-grab active:cursor-grabbing transition-colors select-none',
+          'js-block-drag-handle flex h-full min-h-[68px] w-full items-center justify-between gap-2 rounded-xl border-2 px-3 py-2 text-left cursor-grab active:cursor-grabbing transition-colors select-none',
           isBlockSelected
             ? 'border-primary bg-primary/10 ring-2 ring-primary/30 shadow-md'
             : 'border-dashed border-primary/40 bg-card/90 hover:border-primary/70',
@@ -937,7 +938,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
             {bentoBlock?.w ?? 12}/{bentoTotalCols}
           </span>
         </div>
-      </section>
+      </button>
     )
   }
 
@@ -1567,7 +1568,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                                   description: '已移入时间轴回收站，按 Ctrl/Cmd+Z 可立即撤销。',
                                                 })
                                               }}
-                                              className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2 py-0.5 rounded-full text-[11px] font-medium text-rose-700 dark:text-rose-200 bg-rose-500/10 dark:bg-rose-500/20 hover:bg-rose-500/20 dark:hover:bg-rose-500/30 border border-rose-500/30 dark:border-rose-400/40 transition-colors cursor-pointer"
+                                              className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2 py-0.5 rounded-full text-[11px] font-medium text-rose-700 dark:text-rose-400 bg-rose-500/10 dark:bg-rose-500/20 hover:bg-rose-500/20 dark:hover:bg-rose-500/30 border border-rose-500/30 dark:border-rose-400/40 transition-colors cursor-pointer"
                                               title={`隐藏「${subCategory.title}」子分类（可随时在回收站还原）`}
                                             >
                                               <EyeOff className="w-3 h-3" />

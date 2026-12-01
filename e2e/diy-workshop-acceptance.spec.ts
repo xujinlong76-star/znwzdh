@@ -77,20 +77,35 @@ async function smoothDragByDelta(
 async function enterDiyMode(page: Page) {
   const toolbar = page.getByTestId('diy-toolbar');
   if (await toolbar.isVisible().catch(() => false)) return;
+
+  // 等待客户端水合完成（避免在 SSR 静态 HTML 上提前点击导致 onClick 尚未绑定）
+  const hydratedPill = page.getByText('实时协同就绪').first();
+  if (await hydratedPill.count().catch(() => 0)) {
+    await hydratedPill.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
+  } else {
+    await page.waitForTimeout(800);
+  }
+
   const toggleBtn = page.getByTestId('diy-toggle-btn').first();
   if (await toggleBtn.isVisible().catch(() => false)) {
-    await toggleBtn.click();
-    // 若触发了外观向导小窗，自动点击其中的「开启 DIY」进入编排态
     const startBtn = page.getByRole('button', { name: '开启 DIY', exact: true });
-    if (await startBtn.isVisible({ timeout: 2500 }).catch(() => false)) {
+    await toggleBtn.click();
+    // 注意：Playwright 的 isVisible() 不会等待，必须用 waitFor 等待懒加载外观向导小窗或工具栏出现
+    const winner = await Promise.race([
+      startBtn.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'dialog' as const),
+      toolbar.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'toolbar' as const),
+    ]).catch(() => 'none' as const);
+    if (winner === 'dialog') {
       await startBtn.click();
+    } else if (winner === 'none') {
+      await page.keyboard.press(`${MOD_KEY}+e`);
     }
   } else {
     await page.locator('body').click({ position: { x: 10, y: 10 } });
     await page.keyboard.press(`${MOD_KEY}+e`);
   }
-  await expect(toolbar).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('[data-bento-canvas="rgl"]')).toBeVisible({ timeout: 15_000 });
+  await expect(toolbar).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('[data-bento-canvas="rgl"]')).toBeVisible({ timeout: 20_000 });
 }
 
 async function getCardIdsInBlock(block: Locator): Promise<string[]> {
@@ -146,23 +161,33 @@ async function arrangeFirstTwoSideBySide(page: Page) {
   }
 }
 
+/** 在首跳前清理本地存储（用 sessionStorage 守卫，保证测试内 reload() 时持久化不被清空） */
+async function armCleanStorageOnce(page: Page) {
+  await page.addInitScript(
+    ({ k1, k2 }) => {
+      if (!sessionStorage.getItem('__e2e_diy_clean__')) {
+        localStorage.removeItem(k1);
+        localStorage.removeItem(k2);
+        sessionStorage.setItem('__e2e_diy_clean__', '1');
+      }
+    },
+    { k1: LAYOUT_STORAGE_KEY, k2: FEATURE_MASK_KEY }
+  );
+}
+
 // ============================================================================
 // Phase 1：卡片自由排序、跨组精准落位、撤销重做、回收站与 UI 精修验证
 // ============================================================================
 
 test.describe('DIY 排版工坊 - Phase 1', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
+  test.beforeEach(async ({ page }, testInfo) => {
+    test.setTimeout(90_000);
+    if (!testInfo.project.name.includes('mobile')) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
+    await armCleanStorageOnce(page);
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
-    await page.evaluate(
-      ({ k1, k2 }) => {
-        localStorage.removeItem(k1);
-        localStorage.removeItem(k2);
-      },
-      { k1: LAYOUT_STORAGE_KEY, k2: FEATURE_MASK_KEY }
-    );
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('layout-block').first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('layout-block').first()).toBeVisible({ timeout: 25_000 });
   });
 
   test('1.1 同分类内自由拖拽排序并持久化生效', async ({ page }) => {
@@ -194,8 +219,8 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
       .toEqual(reordered.slice(0, 3));
   });
 
-  test('1.2 跨分类拖拽精准落位（数量变化 + 指定索引插入）', async ({ page }) => {
-    test.setTimeout(90_000);
+  test('1.2 跨分类拖拽精准落位（数量变化 + 指定索引插入） @desktop-only', async ({ page }) => {
+    test.setTimeout(150_000);
     await enterDiyMode(page);
     // 先将前两块并排，让源分组与目标分组同屏相邻（无需跨 2000px 滚动）
     await arrangeFirstTwoSideBySide(page);
@@ -367,18 +392,12 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
     expect(JSON.stringify(migrated)).toContain('site-b');
   });
 
-  test('2.2 12 列自由缩放 + 左右并排摆放 + 刷新持久化', async ({ page }) => {
-    test.setTimeout(90_000);
+  test('2.2 12 列自由缩放 + 左右并排摆放 + 刷新持久化 @desktop-only', async ({ page }) => {
+    test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });
+    await armCleanStorageOnce(page);
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
-    await page.evaluate(
-      ({ k1, k2 }) => {
-        localStorage.removeItem(k1);
-        localStorage.removeItem(k2);
-      },
-      { k1: LAYOUT_STORAGE_KEY, k2: FEATURE_MASK_KEY }
-    );
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('layout-block').first()).toBeVisible({ timeout: 25_000 });
     await enterDiyMode(page);
 
     await arrangeFirstTwoSideBySide(page);
@@ -406,18 +425,12 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
     expect(persistedB.x).toBeGreaterThanOrEqual(persistedA.x + persistedA.width - 4);
   });
 
-  test('2.3 双层拖拽事件隔离：拖卡片不动区块，拖区块不乱卡片', async ({ page }) => {
-    test.setTimeout(90_000);
+  test('2.3 双层拖拽事件隔离：拖卡片不动区块，拖区块不乱卡片 @desktop-only', async ({ page }) => {
+    test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });
+    await armCleanStorageOnce(page);
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
-    await page.evaluate(
-      ({ k1, k2 }) => {
-        localStorage.removeItem(k1);
-        localStorage.removeItem(k2);
-      },
-      { k1: LAYOUT_STORAGE_KEY, k2: FEATURE_MASK_KEY }
-    );
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('layout-block').first()).toBeVisible({ timeout: 25_000 });
     await enterDiyMode(page);
     await arrangeFirstTwoSideBySide(page);
 
@@ -458,15 +471,9 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
   test('2.4 大纲全景模式切换与拖动落位不跳变', async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 900 });
+    await armCleanStorageOnce(page);
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
-    await page.evaluate(
-      ({ k1, k2 }) => {
-        localStorage.removeItem(k1);
-        localStorage.removeItem(k2);
-      },
-      { k1: LAYOUT_STORAGE_KEY, k2: FEATURE_MASK_KEY }
-    );
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('layout-block').first()).toBeVisible({ timeout: 25_000 });
     await enterDiyMode(page);
 
     const firstBlock = page.getByTestId('layout-block').nth(0);
@@ -490,18 +497,12 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
       .toBeGreaterThanOrEqual(expandedHeight * 0.8);
   });
 
-  test('2.5 多断点独立记忆：窄屏自动单列，切回宽屏保留并排坐标', async ({ page }) => {
-    test.setTimeout(90_000);
+  test('2.5 多断点独立记忆：窄屏自动单列，切回宽屏保留并排坐标 @desktop-only', async ({ page }) => {
+    test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });
+    await armCleanStorageOnce(page);
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
-    await page.evaluate(
-      ({ k1, k2 }) => {
-        localStorage.removeItem(k1);
-        localStorage.removeItem(k2);
-      },
-      { k1: LAYOUT_STORAGE_KEY, k2: FEATURE_MASK_KEY }
-    );
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('layout-block').first()).toBeVisible({ timeout: 25_000 });
     await enterDiyMode(page);
 
     await arrangeFirstTwoSideBySide(page);

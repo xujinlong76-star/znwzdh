@@ -20,6 +20,7 @@
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
@@ -61,7 +62,7 @@ import { StatsGrid } from '@/components/user-center/dashboard/stats-grid'
 import { QuickActions } from '@/components/user-center/dashboard/quick-actions'
 import { SyncHealthCard } from '@/components/user-center/dashboard/sync-health-card'
 import { PersonalizationCard } from '@/components/user-center/dashboard/personalization-card'
-import { RecentActivity, type ActivityItem } from '@/components/user-center/dashboard/recent-activity'
+import type { ActivityItem } from '@/components/user-center/dashboard/recent-activity'
 import {
   currentStreak,
   dailyTaskStatus,
@@ -81,6 +82,77 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ArrowRight, CheckCircle2, ChevronDown, Gift, RefreshCw, Settings2, User } from 'lucide-react'
+
+const RecentActivity = dynamic(
+  () => import('@/components/user-center/dashboard/recent-activity').then((m) => m.RecentActivity),
+  {
+    ssr: false,
+    loading: () => <p className="p-4 text-xs text-muted-foreground" role="status">正在加载最近操作…</p>,
+  },
+)
+
+function DeferredRecentActivity({ items }: { items: ActivityItem[] }) {
+  const hostRef = useRef<HTMLDivElement>(null)
+  const focusOnLoadRef = useRef(false)
+  const [ready, setReady] = useState(false)
+
+  const handleReady = useCallback(() => {
+    if (!focusOnLoadRef.current) return
+    focusOnLoadRef.current = false
+    hostRef.current?.focus()
+  }, [])
+
+  useEffect(() => {
+    if (ready) return
+    if (typeof IntersectionObserver === 'undefined') {
+      setReady(true)
+      return
+    }
+    const host = hostRef.current
+    if (!host) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setReady(true)
+          observer.disconnect()
+        }
+      },
+      { rootMargin: '600px' },
+    )
+    observer.observe(host)
+    return () => observer.disconnect()
+  }, [ready])
+
+  const load = () => {
+    focusOnLoadRef.current = true
+    setReady(true)
+  }
+
+  return (
+    <div
+      ref={hostRef}
+      className="min-w-0 min-h-[240px] lg:col-span-5"
+      role="region"
+      aria-label="最近操作"
+      tabIndex={ready ? -1 : undefined}
+    >
+      {ready ? (
+        <RecentActivity items={items} onReady={handleReady} />
+      ) : (
+        <div className="flex h-full min-h-[240px] flex-col justify-center gap-2 rounded-2xl border border-border/70 bg-muted/20 p-5">
+          <h2 className="text-sm font-semibold">最近操作</h2>
+          <button
+            type="button"
+            onClick={load}
+            className="min-h-11 self-start rounded-lg border border-border/70 px-3 text-xs font-medium transition-colors hover:bg-muted/60"
+          >
+            加载最近操作
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
 
 /** 设置面板：原地即时交互控件（In-Place Controls），完整表单可前往 /me/settings */
 // 单选组方向键：遵循 WAI-ARIA 单选组模式——方向键在组内移动并选中，
@@ -793,9 +865,7 @@ export function MeView({ initialOverview }: { initialOverview: MeOverview | null
                 onClearSignal={(kind) => void clearSignal(kind)}
               />
             </div>
-            <div className="min-w-0 lg:col-span-5">
-              <RecentActivity items={activity} />
-            </div>
+            <DeferredRecentActivity items={activity} />
           </div>
 
           {/* 2026-11-21 结构重构：成长系统已迁至 /me/growth 独立 Tab，

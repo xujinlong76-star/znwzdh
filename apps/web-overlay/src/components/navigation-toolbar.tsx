@@ -40,6 +40,7 @@ import {
   Clapperboard,
   Newspaper,
   GraduationCap,
+  Palette,
   CalendarDays,
   Puzzle,
   SlidersHorizontal,
@@ -53,8 +54,8 @@ import { GithubIcon } from '@/components/icons'
 import dynamic from 'next/dynamic'
 import type { SiteConfig } from '@/types/site'
 import { FontSizeToggle } from '@/components/font-size-toggle'
-import { AppearanceQuickPopover } from '@/components/appearance-quick-popover'
-import { SiteDisplayModeSwitcher } from '@/components/site-display-mode-switcher'
+import { useInitialViewMode } from '@/components/initial-view-mode-context'
+import { getCardDisplayModeMeta } from '@/lib/modular/card-display-modes'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { trackDiyEvent } from '@/lib/navhub-api'
@@ -156,6 +157,95 @@ function LazySearchPalette({
   )
 }
 
+const loadSiteDisplayModeSwitcher = () =>
+  import('@/components/site-display-mode-switcher').then((m) => m.SiteDisplayModeSwitcher)
+const SiteDisplayModeSwitcher = dynamic(loadSiteDisplayModeSwitcher, { ssr: false })
+
+function LazySiteDisplayModeSwitcher() {
+  const initialViewMode = useInitialViewMode()
+  const currentMeta = getCardDisplayModeMeta(initialViewMode)
+  const [requested, setRequested] = useState(false)
+  const [ready, setReady] = useState(false)
+
+  const open = () => {
+    if (requested) return
+    setRequested(true)
+    void loadSiteDisplayModeSwitcher().then(
+      () => setReady(true),
+      () => setRequested(false),
+    )
+  }
+
+  if (ready) return <SiteDisplayModeSwitcher defaultOpen />
+
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      data-testid="site-display-mode-trigger"
+      aria-label={`切换网址展示模式，当前为${currentMeta.name}`}
+      aria-expanded={false}
+      aria-haspopup="dialog"
+      aria-busy={requested}
+      onClick={open}
+      className="relative flex h-11 w-11 flex-col items-center justify-center gap-0.5 rounded-lg px-0 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground sm:w-auto sm:flex-row sm:gap-1.5 sm:px-2.5 md:w-11 md:px-0 xl:w-auto xl:px-2.5"
+    >
+      <LayoutGrid className="h-4 w-4 shrink-0" />
+      <span className="whitespace-nowrap text-[10px] leading-none sm:text-xs sm:font-medium">
+        <span className="sm:hidden">展示</span>
+        <span className="hidden sm:inline md:hidden">{currentMeta.shortName}</span>
+        <span className="hidden xl:inline">{currentMeta.shortLabel}</span>
+      </span>
+    </Button>
+  )
+}
+
+const loadAppearanceQuickPopover = () =>
+  import('@/components/appearance-quick-popover').then((m) => m.AppearanceQuickPopover)
+const AppearanceQuickPopover = dynamic(loadAppearanceQuickPopover, { ssr: false })
+
+function LazyAppearanceQuickPopover({
+  onOpenAppearanceGuide,
+}: {
+  onOpenAppearanceGuide?: () => void
+}) {
+  const [requested, setRequested] = useState(false)
+  const [ready, setReady] = useState(false)
+
+  const open = () => {
+    if (requested) return
+    setRequested(true)
+    void loadAppearanceQuickPopover().then(
+      () => setReady(true),
+      () => setRequested(false),
+    )
+  }
+
+  if (ready) {
+    return (
+      <AppearanceQuickPopover
+        defaultOpen
+        onOpenAppearanceGuide={onOpenAppearanceGuide}
+      />
+    )
+  }
+
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="h-11 w-11 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+      title="外观与阅读设置（深浅主题 / 字号 / 高对比 / 长辈模式 / 密度）"
+      aria-label="打开外观与阅读设置"
+      aria-busy={requested}
+      onClick={open}
+    >
+      <Palette className="h-4 w-4" />
+    </Button>
+  )
+}
+
 export interface NavigationToolbarProps {
   siteConfig: SiteConfig
   onToggleSidebar: () => void
@@ -223,7 +313,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
             />
           </div>
           {/* 网址展示风格自由切换（7 大主流模式） */}
-          <SiteDisplayModeSwitcher />
+          <LazySiteDisplayModeSwitcher />
         </div>
 
         {/* 右侧工具组（2026-11-24 融合瘦身）：
@@ -534,7 +624,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
             </div>
 
             {/* 🎨 外观与阅读紧凑聚合浮层（整合字号 / 高对比 / 深浅主题 / 长辈模式 / 卡片密度） */}
-            <AppearanceQuickPopover onOpenAppearanceGuide={onOpenAppearanceGuide} />
+            <LazyAppearanceQuickPopover onOpenAppearanceGuide={onOpenAppearanceGuide} />
 
             {/* DIY 排版入口（全宽度可见文字标签） */}
             {onOpenAppearanceGuide ? (

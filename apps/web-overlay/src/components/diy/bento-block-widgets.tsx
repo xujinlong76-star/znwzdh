@@ -6,6 +6,7 @@ import { Flame, GripVertical, Lock, Search, SlidersHorizontal, Zap } from 'lucid
 import type { LayoutBlock } from '@/lib/modular/workspace-layout-v2'
 import { HomeQuickDock } from '@/components/home-quick-dock'
 import { cn } from '@/lib/utils'
+import { safeHref } from '@/lib/safe-url'
 
 type SpeedDialSite = NonNullable<ComponentProps<typeof HomeQuickDock>['speedSites']>[number]
 
@@ -36,11 +37,12 @@ export const UnifiedWidgetChrome = memo(function UnifiedWidgetChrome({
 }: UnifiedWidgetChromeProps) {
   if (isCompactOutline) {
     return (
-      <div
+      <button
+        type="button"
         data-bento-outline-card={block.id}
         onClick={() => onSelect(block.id)}
         className={cn(
-          'js-block-drag-handle flex h-full items-center justify-between gap-2 rounded-xl border px-3 py-2 cursor-grab active:cursor-grabbing transition-colors select-none',
+          'js-block-drag-handle flex h-full w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left cursor-grab active:cursor-grabbing transition-colors select-none',
           isSelected
             ? 'border-primary bg-primary/10 ring-2 ring-primary/30'
             : 'border-dashed border-primary/40 bg-card/90 hover:border-primary/70',
@@ -64,7 +66,7 @@ export const UnifiedWidgetChrome = memo(function UnifiedWidgetChrome({
             {block.w}/{totalCols}
           </span>
         </div>
-      </div>
+      </button>
     )
   }
 
@@ -253,7 +255,7 @@ export const BentoHotlistBlock = memo(function BentoHotlistBlock({
           {hotSites.slice(0, 8).map((site, idx) => (
             <a
               key={site.id}
-              href={site.href}
+              href={safeHref(site.href, '#')}
               target="_blank"
               rel="noopener noreferrer nofollow"
               onClick={(e) => {

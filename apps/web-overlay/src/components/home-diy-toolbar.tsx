@@ -731,7 +731,7 @@ export function HomeDIYToolbar({
               data-testid="diy-compact-type-toggle"
               onClick={() => setWorkspaceCompactType(compactType === 'vertical' ? null : 'vertical')}
               className={cn(
-                'hidden 2xl:inline-flex min-h-11 px-2 rounded-xl text-xs gap-1 shrink-0',
+                'hidden min-[1536px]:inline-flex! min-h-11 px-2 rounded-xl text-xs gap-1 shrink-0',
                 compactType === null
                   ? 'border-violet-500/40 bg-violet-500/10 text-violet-700 dark:text-violet-300'
                   : 'border-border/70',
@@ -753,7 +753,7 @@ export function HomeDIYToolbar({
                 setManagerTab('outline')
                 setIsManagerOpen(true)
               }}
-              className="hidden 2xl:inline-flex min-h-11 px-2 rounded-xl text-xs gap-1 shrink-0 border-border/70"
+              className="hidden min-[1536px]:inline-flex! min-h-11 px-2 rounded-xl text-xs gap-1 shrink-0 border-border/70"
               title="主分类全景大纲与功能矩阵管理器"
               aria-label="大纲与功能矩阵管理器"
             >
@@ -808,7 +808,7 @@ export function HomeDIYToolbar({
                   variant="outline"
                   size="sm"
                   data-testid="diy-toolbar-more"
-                  className="2xl:hidden min-h-11 px-2 rounded-xl text-xs gap-1 shrink-0 border-border/70"
+                  className="min-[1536px]:hidden! min-h-11 px-2 rounded-xl text-xs gap-1 shrink-0 border-border/70"
                   title="更多排版工具（回收站 / 新建 / 智能调优 / 蓝图 / 重置）"
                   aria-label="更多排版工具"
                 >

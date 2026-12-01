@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { snapshotAndRemoveLocal, useFavorites, type LocalFavorite } from '@/hooks/useFavorites'
+import { ensureAdminSession } from '@/lib/client-auto-auth'
 import {
   generateBookmarkId,
   parseUniversalBookmarks,
@@ -1012,9 +1013,19 @@ export function BookmarkImporter({
     }
 
     // 公共库：优先批量直入（管理员可用）；被网关拒绝则整批改走投稿审核
+    // 先问会话是不是管理员再决定发不发批量直入：匿名 / 普通登录用户调它必被
+    // 网关 401/403，而浏览器会把这次失败以红色报错留在控制台（P3-1）。401 只是
+    // “你不是管理员”的信号，不是故障——已知不是管理员就直接走投稿审核，不发这
+    // 次请求。会话里的 isAdmin 由服务端按唯一口径现算（含 GitHub 白名单），
+    // 401/403 回退保留作兜底（检查与调用之间会话过期/被吊销时仍能正确降级）。
+    const canBatchDirect = toImport.length > 0 ? await ensureAdminSession() : false
     const chunkSize = 50
     let fallbackFrom = -1
-    for (let i = 0; i < toImport.length; i += chunkSize) {
+    if (!canBatchDirect && toImport.length > 0) {
+      usedReviewFallback = true
+      fallbackFrom = 0
+    }
+    for (let i = 0; i < toImport.length && canBatchDirect; i += chunkSize) {
       if (cancelRequestedRef.current) {
         cancelled = true
         publicCancelledCount = toImport.length - i

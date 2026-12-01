@@ -183,6 +183,15 @@ describe('智能导入工作台的架构不变量', () => {
     expect(SRC).toContain('downloadRemaining')
   })
 
+  it('已知非管理员不发批量直入请求（P3-1：不在控制台留 401）', () => {
+    expect(SRC).toContain("import { ensureAdminSession } from '@/lib/client-auto-auth'")
+    expect(SRC).toContain('await ensureAdminSession()')
+    expect(SRC).toContain('i < toImport.length && canBatchDirect')
+    expect(SRC).toContain('fallbackFrom = 0')
+    // 401/403 回退保留作兜底（会话在检查与调用之间过期/被吊销时仍能降级）
+    expect(SRC).toContain('res.status === 401 || res.status === 403')
+  })
+
   it('大列表启用渲染隔离，纯图标/隐藏控件具备无障碍标签与焦点环', () => {
     expect(SRC).toContain('[content-visibility:auto]')
     expect(SRC).toContain('[contain-intrinsic-size:auto_88px]')

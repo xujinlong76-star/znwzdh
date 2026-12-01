@@ -259,10 +259,21 @@ async function ensureTargetCardVisible(page: Page, targetId: string, mode: strin
   return card;
 }
 
-/** 打开「高频直达全集」坞弹窗（桌面与移动共用同一入口文案） */
+/**
+ * 打开「高频直达全集」坞弹窗。
+ *
+ * 桌面端（1280px）没有移动端顶行的「快捷坞：极速置顶」胶囊入口——
+ * 那个按钮只在 <md 渲染；桌面坞的入口是坞条右侧的「展开全部」按钮
+ * （home-quick-dock.tsx，点开即同一弹窗）。用坞模式触发器
+ * 「快捷坞模式：极速置顶，点击切换」定位坞条，避免与分类的「展开全部」
+ * 重名，也避开三处同名 id="quick-access-tray" 的首个隐藏匹配。
+ */
 async function openDockDialog(page: Page) {
   const dialog = page.getByRole('dialog', { name: /高频直达全集/ });
-  await page.getByRole('button', { name: /快捷坞：极速置顶/ }).click();
+  const dockBar = page.locator('section', {
+    has: page.getByRole('button', { name: '快捷坞模式：极速置顶，点击切换' }),
+  });
+  await dockBar.getByRole('button', { name: '展开全部' }).click();
   await expect(dialog, '快捷坞全部弹窗应打开').toBeVisible({ timeout: 20_000 });
   return dialog;
 }

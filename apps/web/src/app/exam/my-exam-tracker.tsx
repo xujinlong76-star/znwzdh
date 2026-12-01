@@ -41,13 +41,15 @@ const NODE_DOT_CLASS: Record<string, string> = {
 /**
  * U-124：带 url 节点的链接文案按节点类型映射（只改文案，不改数据/URL）。
  *
- * 默认是准考证打印类（13 处）；10 处例外按 node.label 映射：京考「报名」
+ * 默认是准考证打印类（14 处，含国考广东考区模拟核验）；11 处例外按 node.label 映射：京考「报名」
  * 是报名系统入口、京考「缴费」是缴费入口（U-395）、京考「公共科目笔试」挂的是首都之窗公告页（非办事入口）、
  * 「江西成绩复核」走报名系统申请、「成绩查询」走广东自考成绩查询系统
  *（江苏自考同名节点无 url、不渲染链接，误伤不到）。C4（2026-11-23）：
  * 广东自考·1月五节点同理映射——「新生预报名」「正式报名」走报名系统、
  * 「考生报考」走报考系统、「网上缴费」走缴费入口、「考试」挂自考系统只作
  * 查看入口（五节点 url 均为 GUANGDONG_ZIKAO_SCORE_URL，不挂默认的打印文案）。
+ * 2026-12-02 进化轮：考研「准考证下载」走研招网下载（下载 PDF 自行打印，
+ * 不是去官网打印），文案为研招网下载口径。
  * ExamNode 无类型字段，映射键只能是 label；
  * 映射只在 node.url 分支内调用，国考/省考同名「公共科目笔试」节点无 url、
  * 不渲染链接，误伤不到。可见文案与 aria-label 同构，只换中间的动作词。
@@ -63,6 +65,7 @@ function nodeLinkCopy(label: string): { text: string; ariaAction: string } {
   if (label === '考生报考') return { text: '去官网报考', ariaAction: '官方报考' }
   if (label === '网上缴费') return { text: '去官网缴费', ariaAction: '官方缴费' }
   if (label === '考试') return { text: '去官网查看', ariaAction: '官方查看' }
+  if (label === '准考证下载') return { text: '去研招网下载准考证', ariaAction: '研招网下载' }
   return { text: '去官网打印准考证', ariaAction: '官方打印' }
 }
 

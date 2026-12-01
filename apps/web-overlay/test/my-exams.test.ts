@@ -19,6 +19,7 @@ import {
   JINGKAO_APPLY_URL,
   JINGKAO_NOTICE_URL,
   JUNDUANWENZHI_ADMISSION_URL,
+  KAOYAN_ADMISSION_URL,
   GUANGDONG_SHENGKAO_ADMISSION_URL,
   JIANGSU_SHENGKAO_ADMISSION_URL,
   SHANDONG_SHENGKAO_ADMISSION_URL,
@@ -442,12 +443,15 @@ describe('四六级准考证打印直达入口（U-31）', () => {
       expect(node.url).toBe(expectedShengkaoUrl[node.label])
     }
     expect(shengkao.nodes.filter((n) => n.url !== undefined)).toHaveLength(7)
-    // 考研与成考查分节点不挂链接：考研准考证官方只说「考前 10 天左右」（无入口可挂），
+    // 考研准考证下载挂研招网根域名（2026-12-02 进化轮：根域名已在站内核实，
+    // navigation.json 研招网条目与 featured-collections.ts 同款；深链未核实不挂）；
     // 成考五省查分走小程序/官网栏目（无网页 URL 可挂，不编链接）；例外是江西成绩复核，
     // 挂江西省成人高考网上报名系统直链（江西省教育考试院 2026-11-13 公告原文，U-87）。
+    expect(kaoyan.nodes.find((n) => n.label === '准考证下载')?.url).toBe(KAOYAN_ADMISSION_URL)
+    expect(kaoyan.nodes.find((n) => n.label === '准考证下载')?.url).toBe('https://yz.chsi.com.cn')
     expect(
-      EXAMS.filter((e) => e.id === 'kaoyan')
-        .flatMap((e) => e.nodes)
+      kaoyan.nodes
+        .filter((n) => n.label !== '准考证下载')
         .every((n) => n.url === undefined),
     ).toBe(true)
     expect(

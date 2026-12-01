@@ -4,7 +4,7 @@
   "generatedAt": "2026-11-06",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 146,
+    "docsMdDisk": 149,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
@@ -96,6 +96,12 @@
       "tracked": true,
       "source": "git-tracked",
       "status": "current"
+    },
+    {
+      "path": "CI-DOCKER-SMOKE-RUNBOOK.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
     },
     {
       "path": "CODE-EXECUTION-ISOLATION-2026-11-01.md",
@@ -771,6 +777,18 @@
     },
     {
       "path": "seo/site-descriptions-batch3.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "seo/site-descriptions-batch4.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "seo/site-descriptions-orphans.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"

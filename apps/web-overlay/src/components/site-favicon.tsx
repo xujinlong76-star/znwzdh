@@ -775,6 +775,17 @@ const LOCAL_LOGO_ENTRIES: ReadonlyArray<string> = [
   // 不做单站补丁，深色底块问题留待统一处理轮；接线/复审如需
   // 定夺深色变体，请裁决（见 C13 测试事实钉死）。
   'zeabur.com=zeaburs',
+  // 2026-12-02（04:22 轮 W7 复审 FAIL 返工）：阶跃星辰 StepFun。
+  // 站 icon 字段为远端 https://www.stepfun.com/step_favicon.svg，被
+  // isRemoteRawFavicon 拦截（pathname '/step_favicon.svg' 含 favicon），
+  // map 未命中时 resolveSiteIcon 返回 ''、卡片只剩渐变字母 S。
+  // 按 Zeabur/Haiper 先例本地化：落盘 stepfun.svg 为官网 head 内
+  // rel=icon 声明的原样 SVG（200 / 773 B，20×20 viewBox 白色阶梯
+  // glyph fill #fff、透明底），navigation.json 不动，isRemoteRawFavicon
+  // 不放宽。配下方 LOGO_TILE_MAP 的 dark 底块。
+  // 全库核对：'stepfun.com' 键只命中 Step 5 一站（navigation.json
+  // 内 stepfun.com 仅 href/icon 两处），无后缀串站。
+  'stepfun.com=stepfuns',
   // 2026-11-20（C 类第 13 批 C13 续，尾巴 1 站）：Midjourney。
   // 原属 C1 清单，当时被 Cloudflare 墙阻塞未入；设计经 Wayback 路线
   // 取回后解堵（staging specials/midjourney.png，128×128、9,084 B，

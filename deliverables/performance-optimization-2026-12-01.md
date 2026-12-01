@@ -137,7 +137,10 @@ SELECT sr.* FROM site_relations sr JOIN sites s ON s.id = sr.source_site_id
 1. **搜索的 `exact` 通道 14 ms**（响应里的 `channelTimings`：`exact 14 / fts 7 / pinyin 6`，`tookMs 23`）。
    其中 pinyin 分支对 ≥3 字符的词走 `LIKE '%词%'` 全表扫（约 10 ms）。注意**不能直接删**：
    用户输入 `shipin` 这类纯拼音时，标题里没有拉丁串，只能靠 pinyin_full 命中。
-   真要优化得给 pinyin 建 trigram 索引（迁移 + 写入放大），属独立立项。
+   **给 pinyin 建 trigram 索引：复核后判定不做。** 要迁移 + 重建 5096 个站点的索引 +
+   在每条站点写路径上同步维护（漏一处就变成「搜旧词仍命中」的静默不一致），
+   而它只吃 10 ms 中的一部分；用户输入 `shipin` 只有当它与标题里的拉丁串字面不同时才走到这条分支，
+   属长尾路径。收益/风险不划算。
 2. **搜索每次请求写一行事件**：真机 GET 比 HEAD（`isProbe` 跳过写）约多 5–10 ms；单条 INSERT 在 WAL+`synchronous=NORMAL` 下只要 0.22 ms，
    其余是同进程内的调度开销。收益有限，且 `routes/telemetry.ts` 正被并行会话改动，本轮不动。
 3. **两条冗余索引**：`tags_name_idx` 与 `tags_name_uniq` 同表同列（14 页）；`site_tags_site_idx(site_id)`
@@ -175,6 +178,69 @@ node probe-tags-sql.mjs <db>                        # 标签查询分段计时 +
 node test-tags-rewrite.mjs <db>                     # 新旧形状 + 结果集一致性
 node test-relations-rewrite.mjs <db>                # 相关推荐新旧形状 + 全量命中集比对
 node probe-exact-branches.mjs <db>                  # exact 通道各分支耗时与净增量
+
+# 仓库内常驻探针（本轮新增，取代上面的一次性脚本口径）
+pnpm perf:api --base http://127.0.0.1:8799 --n 20    # 17 个页面真实依赖的端点，min/p50/p90/p95
 ```
+
+---
+
+## 九、页面级端点全扫（本轮追加）
+
+两处优化落地后，为了确认「还有没有第二个病灶」，把页面真实依赖的 17 个公开 GET 全扫了一遍。
+为了方便以后复跑，这一轮的临时脚本已固化成仓库内常驻工具：`scripts/perf/api-bench.mjs`（`pnpm perf:api`），
+带 4 条纯函数回归用例（`scripts/perf/api-bench.test.mjs`）。
+
+### 9.1 快照（真库拷贝、`n=20`、warmup 5、同机空载度一般）
+
+| 端点 | 体积 | min | p50 |
+|---|---:|---:|---:|
+| `/api/tags?minCount=1`（标签页全量） | 411.6 KB | 62.0 | 87.2 |
+| `/api/search?q=视频` | 42.3 KB | 48.1 | 72.7 |
+| `/api/search?q=github` | 48.1 KB | 53.8 | 66.0 |
+| `/api/tags?limit=50` | 16.5 KB | 23.5 | 32.0 |
+| `/api/categories` | 91.6 KB | 14.9 | 23.7 |
+| `/api/sites?limit=24&sort=hot` | 19.9 KB | 14.7 | 21.4 |
+| `/api/sites/:id/similar` | 5.0 KB | 9.2 | 16.3 |
+| `/api/sites?category=…` | 19.9 KB | 13.9 | 16.2 |
+| `/api/sites?limit=24` | 19.9 KB | 11.8 | 16.1 |
+| `/api/sites?tag=…` | 19.9 KB | 13.5 | 16.1 |
+| `/api/tags/:id/related` | 1.6 KB | 5.4 | 16.0 |
+| `/api/sites/:id` | 0.9 KB | 2.3 | 15.9 |
+| `/api/categories/counts` | 10.8 KB | 12.8 | 15.6 |
+| `/api/collections` | 4.8 KB | 4.2 | 15.6 |
+| `/api/health` | 0.6 KB | 2.3 | 15.1 |
+| `/api/stats` | 0.1 KB | 1.8 | 14.9 |
+| `/api/categories/by-slug/:slug` | 0.3 KB | 1.9 | 12.3 |
+
+### 9.2 读数时要注意的两件事
+
+1. **p50 里有一层 ~13 ms 的常量底噪。** `/api/health`（0.6 KB）和 `/api/stats`（0.1 KB）的 **min 是 1.8–2.3 ms，p50 却是 15 ms**。
+   这不是端点慢，是这台机器同时在跑别的 node 进程，请求在事件循环里排队。所以：**判断「后端算得慢不慢」看 min，
+   判断「用户等多久」看 p50，两者差多少就是同机干扰**。上一节的三行 A/B 是交替采样，底噪两边都有，差值仍然可信；
+   但单次全扫的 p50 不能直接和别处的数字比。
+2. **默认限流会把自己的探针打成 429。** 首轮全扫时 `/api/tags?minCount=1`、`/api/stats`、`/api/collections`、
+   `/api/tags/:id/related` 全返回 429——默认上限 300 次/分钟（`apps/api/src/config.ts:686`），
+   而 17 端点 × 25 次 = 425 次请求。脚本现在会把 429 行排到最后并置 `exitCode=2` 告警，
+   基准实例要设 `NAVHUB_RATE_LIMIT_MAX=100000` 再跑。**这 4 行首轮数字已作废，上表是关限流后的重跑。**
+
+### 9.3 结论：API 侧没有第二个病灶
+
+- `listSites` 是单条 SQL + `hydrateSites`；`hydrateSites`（`packages/store/src/repository/sites.ts:392`）
+  对整页站点只做 **两次批量聚合**（tags 一次、facets 一次），没有按站循环查询 —— 无 N+1。
+- `/api/categories` 的 91.6 KB 是 232 行类目的自然体积，服务端只有 1 条 `SELECT *` + 一次 map
+  （`packages/store/src/repository/categories.ts:20`），min 14.9 ms 里大头是序列化与传输。
+- 响应压缩早已在位：`apps/api/src/http-compression.ts`，>1 KB 的 JSON 自动 gzip（文件头注释记录了
+  「插件列表单次响应 1.16 MB、默认部署没有反代压缩」这个起因），不需要再补。
+- 剩下三个「高于底噪」的端点，性价比都已被测过并否掉（第 5、6 节）：搜索 66–73 ms 里
+  exact/fts/pinyin 三分支各占 6–14 ms；标签页全量 87 ms 是 411.6 KB JSON 的序列化 +
+  2258 行聚合，`limit` 下沉只对 top-N 调用方有效。
+
+### 9.4 顺带量到的一个待办（未做）
+
+`/api/tags?minCount=1` 的 411.6 KB 里，`description`(38.5 KB) + `aliases`(34.5 KB) 占了 **29.3%**，
+而标签云页面只渲染 `name/slug/count`（`apps/web-overlay/src/components/tag-cloud.tsx` 全文无 `description`/`aliases` 引用）。
+加一个 `?fields=slim` 投影能省这 29%，但收益只落在 ISR 每 60 s 一次的服务端回源上、不落在用户请求路径，
+且要动 API 契约 + 页面 + 契约测试三处。**收益不抵改动面，列待办不实施。**
 
 测量脚本与库拷贝在 agent workspace 的 `scan\` 下（非仓库交付物，不提交）。

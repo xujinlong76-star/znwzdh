@@ -147,6 +147,7 @@
 - 新增目录登记 `@source`，否则 `tw-source-coverage.test.ts` 会红。
 - 双镜像同步 + `pnpm check:overlay` 通过。
 - 改了 `packages/core` 的前端运行时副本：`node scripts/sync-core-mirrors.mjs --check`。
+- 改公共 loader（`lib/data-loader.ts`）字段集必须同批更新守卫测试；裁剪字段还须在 `types/navigation.ts` 注释写明缺省语义与消费写法（`enabled!==false` / `hubId ?? id` / `health` 走 `siteHealthState`），守卫未更新视为未交付（W253③ 双签）。
 - 命令：`node node_modules/vitest/vitest.mjs run apps/web/test`（本机约 2.5 分钟）；`pnpm --filter navsphere exec tsc --noEmit && pnpm --filter navsphere exec eslint .`。
 
 #### 3.2.4 `scripts`

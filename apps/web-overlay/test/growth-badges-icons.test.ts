@@ -3,6 +3,14 @@
  * emoji → lucide 字形 + 极简线条章体（透明底细线圆环 + 墨色字形，阶梯只靠
  * 环线宽/环色与盘下圆点）。只锁设计字段（icon/tier/rank/rankMax）
  * 与渲染契约；获得条件（earned / 进度）一字未改，另由 rich 档案回归 32/33。
+ *
+ * 逐枚图标改写（2026-12-01 18:10 William 令）：图标按每枚徽章具体内容
+ * 逐枚设计（29 个 lucide 字形 + 4 枚手绘，见
+ * ~/workspace/verify-logs/growth-badge-pericon-1201/01-design.md），
+ * BadgeIconId 由 14 个家族键扩为 33 枚逐枚键。故原「同家族同字形」断言
+ * 按新行为改写为「33 枚逐枚对照表」断言（每枚的 icon/tier/rank/rankMax
+ * 逐项锁定，覆盖面不减反增）；其余断言（获得逻辑、渲染契约、圆点、
+ * 未解锁态）一字未删，仅把已退役的家族键示例换成现行逐枚键。
  */
 import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
@@ -95,60 +103,57 @@ describe('成就徽章图标重设计：33 枚全量设计字段', () => {
       expect(b.rank, `${b.id} rank 应在 [1, rankMax]`).toBeLessThanOrEqual(b.rankMax)
       expect(b.icon, `${b.id} 不得再用 emoji`).not.toMatch(/\p{Extended_Pictographic}/u)
     }
-    // 14 个字形键全部被用上（无死字形）
+    // 33 枚逐枚字形键全部被用上且互不相同（零撞图、无死字形）
+    expect(BADGE_ICON_IDS, '逐枚字形键应为 33 个').toHaveLength(33)
     expect(new Set(badges.map((b) => b.icon)).size).toBe(BADGE_ICON_IDS.length)
   })
 
-  it('同家族同字形、阶梯金属递进、阶数圆点 1..N', () => {
+  it('33 枚逐枚对照：每枚 icon/tier/rank/rankMax 与设计文档逐枚一致', () => {
+    // 对照表源：growth-badge-pericon-1201/02-comparison.md（图标逐枚按内容设计，
+    // 阶梯家族内字形逐阶递进而非同图；tier/rank/rankMax 与改前逐项相同）
     const badges = deriveBadges(emptyProfile(at(11, 9)), at(11, 9))
-    const families: Array<[string, string[], string, string[]]> = [
-      ['ai-navigator', ['ai-navigator-1', 'ai-navigator-2', 'ai-navigator-3'], 'compass', ['bronze', 'silver', 'gold']],
-      ['scene-roamer', ['scene-roamer-1', 'scene-roamer-2', 'scene-roamer-3'], 'map', ['bronze', 'silver', 'gold']],
-      ['category-roamer', ['category-roamer-1', 'category-roamer-2', 'category-roamer-3'], 'grid', ['bronze', 'silver', 'gold']],
-      ['dual-habitat', ['dual-habitat-1', 'dual-habitat-2', 'dual-habitat-3'], 'clapperboard', ['bronze', 'silver', 'gold']],
-      ['collector', ['collector-1', 'collector-2', 'collector-3'], 'star', ['bronze', 'silver', 'gold']],
-      ['treasure', ['treasure-1', 'treasure-2', 'treasure-3'], 'telescope', ['bronze', 'silver', 'gold']],
-      ['idle', ['idle-buddy', 'idle-2', 'idle-3'], 'hourglass', ['bronze', 'silver', 'gold']],
+    const table: Array<[string, string, string, number, number]> = [
+      ['first-step', 'footprints', 'starter', 1, 1],
+      ['ai-navigator-1', 'navigation', 'bronze', 1, 3],
+      ['ai-navigator-2', 'compass', 'silver', 2, 3],
+      ['ai-navigator-3', 'radar', 'gold', 3, 3],
+      ['cat-talk', 'cat-talk', 'starter', 1, 1],
+      ['scene-roamer-1', 'map-pin', 'bronze', 1, 3],
+      ['scene-roamer-2', 'map', 'silver', 2, 3],
+      ['scene-roamer-3', 'globe', 'gold', 3, 3],
+      ['category-roamer-1', 'grid-2x2', 'bronze', 1, 3],
+      ['category-roamer-2', 'layout-grid', 'silver', 2, 3],
+      ['category-roamer-3', 'layout-dashboard', 'gold', 3, 3],
+      ['dual-habitat-1', 'dual-habitat-1', 'bronze', 1, 3],
+      ['dual-habitat-2', 'dual-habitat-2', 'silver', 2, 3],
+      ['dual-habitat-3', 'dual-habitat-3', 'gold', 3, 3],
+      ['drama-fan', 'popcorn', 'starter', 1, 1],
+      ['collector-1', 'bookmark', 'bronze', 1, 3],
+      ['collector-2', 'star', 'silver', 2, 3],
+      ['collector-3', 'gem', 'gold', 3, 3],
+      ['treasure-1', 'binoculars', 'bronze', 1, 3],
+      ['treasure-2', 'telescope', 'silver', 2, 3],
+      ['treasure-3', 'orbit', 'gold', 3, 3],
+      ['streak-3', 'flame', 'bronze', 1, 6],
+      ['streak-7', 'calendar-check', 'silver', 2, 6],
+      ['streak-30', 'calendar-days', 'gold', 3, 6],
+      ['streak-100', 'flame-kindling', 'gold', 4, 6],
+      ['streak-200', 'infinity', 'legend', 5, 6],
+      ['streak-365', 'calendar-heart', 'legend', 6, 6],
+      ['idle-buddy', 'timer', 'bronze', 1, 3],
+      ['idle-2', 'hourglass', 'silver', 2, 3],
+      ['idle-3', 'history', 'gold', 3, 3],
+      ['homepage-guardian', 'shield-house', 'starter', 1, 1],
+      ['catalog-master', 'cat', 'legend', 1, 1],
+      ['pioneer-legend', 'crown', 'legend', 1, 1],
     ]
-    for (const [name, ids, icon, tiers] of families) {
-      ids.forEach((id, i) => {
-        const b = byId(badges, id)
-        expect(b.icon, `${name} 应统一用 ${icon}`).toBe(icon)
-        expect(b.tier, `${id} 应为 ${tiers[i]}`).toBe(tiers[i])
-        expect(b.rank, `${id} 应为第 ${i + 1} 阶`).toBe(i + 1)
-        expect(b.rankMax, `${id} 家族共 3 阶`).toBe(3)
-      })
-    }
-  })
-
-  it('连胜 6 档：同火焰字形、rank 1–6 各不同、金属铜→银→金→传说', () => {
-    const badges = deriveBadges(emptyProfile(at(11, 9)), at(11, 9))
-    const ids = ['streak-3', 'streak-7', 'streak-30', 'streak-100', 'streak-200', 'streak-365']
-    const tiers = ['bronze', 'silver', 'gold', 'gold', 'legend', 'legend']
-    ids.forEach((id, i) => {
+    expect(table, '对照表应覆盖全部 33 枚').toHaveLength(33)
+    for (const [id, icon, tier, rank, rankMax] of table) {
       const b = byId(badges, id)
-      expect(b.icon, `${id} 应为火焰`).toBe('flame')
-      expect(b.tier, `${id} 应为 ${tiers[i]}`).toBe(tiers[i])
-      expect(b.rank, `${id} 应为第 ${i + 1} 阶`).toBe(i + 1)
-      expect(b.rankMax, `${id} 家族共 6 阶`).toBe(6)
-    })
-  })
-
-  it('单枚徽章：字形与稀有度一一对应', () => {
-    const badges = deriveBadges(emptyProfile(at(11, 9)), at(11, 9))
-    const singles: Array<[string, string, string]> = [
-      ['first-step', 'paw', 'starter'],
-      ['cat-talk', 'chat', 'starter'],
-      ['drama-fan', 'popcorn', 'starter'],
-      ['homepage-guardian', 'home', 'starter'],
-      ['catalog-master', 'book', 'legend'],
-      ['pioneer-legend', 'crown', 'legend'],
-    ]
-    for (const [id, icon, tier] of singles) {
-      const b = byId(badges, id)
-      expect(b.icon, `${id} 字形`).toBe(icon)
+      expect(b.icon, `${id} 逐枚字形`).toBe(icon)
       expect(b.tier, `${id} 稀有度`).toBe(tier)
-      expect(b.rankMax, `${id} 为单枚`).toBe(1)
+      expect(b.rank, `${id} 应为第 ${rank} 阶`).toBe(rank)
+      expect(b.rankMax, `${id} 家族共 ${rankMax} 阶`).toBe(rankMax)
     }
   })
 
@@ -206,7 +211,7 @@ describe('BadgeIcon 渲染契约（D 极简线条）', () => {
       expect(html, `${tier} 环线宽`).toContain(border)
     }
     const legend = renderToString(
-      createElement(BadgeIcon, { icon: 'book', tier: 'legend', rank: 1, rankMax: 1, earned: true }),
+      createElement(BadgeIcon, { icon: 'cat', tier: 'legend', rank: 1, rankMax: 1, earned: true }),
     )
     expect(legend, '传说应有 1px 外环').toContain('outline:1px solid var(--badge-line-legend)')
     expect(legend, '传说外环 offset 5px').toContain('outline-offset:5px')
@@ -224,7 +229,7 @@ describe('BadgeIcon 渲染契约（D 极简线条）', () => {
     expect(html, '已点亮的点应为环色实心').toContain('var(--badge-line-silver)')
     expect(html, '未点亮的点应为空心描边').toContain('var(--badge-line-dot-empty)')
     const single = renderToString(
-      createElement(BadgeIcon, { icon: 'paw', tier: 'starter', rank: 1, rankMax: 1, earned: true }),
+      createElement(BadgeIcon, { icon: 'footprints', tier: 'starter', rank: 1, rankMax: 1, earned: true }),
     )
     expect(single.match(/rounded-full/g)?.length ?? 0, '单枚也应有 1 个圆点').toBe(2)
     expect(single, '单枚圆点应为粉色实心').toContain('var(--badge-line-starter)')
@@ -234,5 +239,39 @@ describe('BadgeIcon 渲染契约（D 极简线条）', () => {
     expect(lockedSingle.match(/rounded-full/g)?.length ?? 0, '未解锁单枚也应有 1 个圆点').toBe(2)
     expect(lockedSingle, '未解锁圆点应为空心').toContain('var(--badge-line-dot-empty)')
     expect(lockedSingle, '未解锁圆点不得引环色').not.toContain('var(--badge-line-legend)')
+  })
+
+  it('手绘 4 枚：猫耳气泡与双栖三阶 path 取设计文档最终版；33 键全渲染 svg', () => {
+    const catTalk = renderToString(
+      createElement(BadgeIcon, { icon: 'cat-talk', tier: 'starter', rank: 1, rankMax: 1, earned: true }),
+    )
+    expect(catTalk, '猫语应渲染手绘 svg').toContain('<svg')
+    expect(catTalk, '猫语气泡尾巴 path').toContain('M8 16v4l5-4')
+    expect(catTalk, '猫语眼点应单独加粗 2.2').toContain('stroke-width="2.2"')
+    expect(catTalk, '猫语字形应为细线 1.6').toContain('stroke-width="1.6"')
+    const dual1 = renderToString(
+      createElement(BadgeIcon, { icon: 'dual-habitat-1', tier: 'bronze', rank: 1, rankMax: 3, earned: true }),
+    )
+    expect(dual1, '双栖·铜应有播放三角').toContain('M16 9.5v5l4-2.5z')
+    expect(dual1, '双栖·铜无徽标圆').not.toContain('<circle')
+    const dual2 = renderToString(
+      createElement(BadgeIcon, { icon: 'dual-habitat-2', tier: 'silver', rank: 2, rankMax: 3, earned: true }),
+    )
+    expect(dual2, '双栖·银徽圆 r4.9').toContain('r="4.9"')
+    expect(dual2, '双栖·银对勾 path').toContain('M16 5.5l1.7 1.7 2.7-3.1')
+    expect(dual2, '双栖·银对勾应加粗 2.2').toContain('stroke-width="2.2"')
+    const dual3 = renderToString(
+      createElement(BadgeIcon, { icon: 'dual-habitat-3', tier: 'gold', rank: 3, rankMax: 3, earned: true }),
+    )
+    expect(dual3, '双栖·金应为实心星徽（无徽环）').toContain('fill="currentColor"')
+    expect(dual3, '双栖·金星 path（R5.0 居中）').toContain('M12 0.9L13.23 4.2')
+    expect(dual3, '双栖·金不得有徽圆').not.toContain('<circle')
+    for (const icon of BADGE_ICON_IDS) {
+      const html = renderToString(
+        createElement(BadgeIcon, { icon, tier: 'bronze', rank: 1, rankMax: 1, earned: true }),
+      )
+      expect(html, `${icon} 应渲染 svg 字形`).toContain('<svg')
+      expect(html, `${icon} 字形应为细线 1.6`).toContain('stroke-width="1.6"')
+    }
   })
 })

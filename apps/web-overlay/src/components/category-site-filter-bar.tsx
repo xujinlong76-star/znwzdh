@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition, useId } from 'react'
+import { useEffect, useState, useTransition, useId } from 'react'
 import { Search, X, MonitorPlay, ArrowRight, Layers, ChevronDown } from 'lucide-react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
@@ -50,6 +50,21 @@ export function CategorySiteFilterBar({
   // 此前搜索框+全局检索出口+分区行+标签行在 390 纵向堆约 200px，分类页首屏 0 卡。
   // 折叠态保留全部快选 pill（横滑可达）与计数，展开钮展开全量筛选；桌面端恒展开。
   const [mobileExpanded, setMobileExpanded] = useState(false)
+  // F3（2026-12-02）：同一 pill 只渲染一份。此前折叠条与展开区各渲染一份
+  // 分区/标签按钮（一份 display:none），DOM 冗余且自动化定位会命中隐藏副本。
+  // 现按断点条件渲染：移动端折叠态只渲染合并横滑条，桌面/展开态只渲染
+  // 全量区两行。SSR/首帧 isMobile=false 渲染全量区（移动端由 hidden sm:block
+  // 兜底防闪烁），水合后切换为折叠条；选中态在父组件状态里，切换不丢。
+  const [isMobile, setIsMobile] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)')
+    const update = () => setIsMobile(mq.matches)
+    update()
+    mq.addEventListener('change', update)
+    return () => mq.removeEventListener('change', update)
+  }, [])
+  const showCollapsedBar = isMobile && !mobileExpanded
+  const showFullFilter = !isMobile || mobileExpanded
   const [, startTransition] = useTransition()
   const filterInputId = useId()
   // 页内即时筛选的查询也要进搜索历史（停手 800ms 记一次，计数取当前匹配数）
@@ -119,8 +134,8 @@ export function CategorySiteFilterBar({
 
   const isFiltering = Boolean(query || selectedTag || selectedSubcategoryId)
 
-  // 分区/标签快选按钮抽成渲染函数：移动端折叠条与展开态两行共用同一份按钮与选中态，
-  // 不复制两套 JSX（复制会让两处选中样式迟早漂移）。
+  // 分区/标签快选按钮抽成渲染函数：折叠条与展开态两行共用同一份按钮定义与选中态，
+  // 不复制两套 JSX（复制会让两处选中样式迟早漂移）；F3 后两者条件渲染、同一时刻只挂一份。
   const renderSubcategoryButtons = () => (
     <>
       <button
@@ -253,7 +268,7 @@ export function CategorySiteFilterBar({
 
       {/* 移动端折叠态（P0-2）：单行横滑 pill 条（分区+标签快选合并横滑）+ 展开钮，高 ≤40px。
           无快选 pill 时只留展开钮（全局检索出口在展开态里，移动端不许够不着）。 */}
-      {!mobileExpanded && (hasQuickPills || categorySlug) ? (
+      {showCollapsedBar && (hasQuickPills || categorySlug) ? (
         <div className="flex items-center gap-1.5 sm:hidden">
           {hasQuickPills ? (
             <HorizontalScrollFade
@@ -290,7 +305,9 @@ export function CategorySiteFilterBar({
         </div>
       ) : null}
 
-      {/* 全量筛选区：桌面恒显；移动端仅展开态显示（折叠态 display:none，不进 Tab 序） */}
+      {/* 全量筛选区：桌面恒显；移动端仅展开态渲染（F3 条件渲染，折叠态不进 DOM；
+          SSR 首帧 isMobile=false 时移动端靠 hidden sm:block 兜底防闪烁） */}
+      {showFullFilter ? (
       <div className={cn('space-y-2 sm:space-y-3', mobileExpanded ? 'block' : 'hidden sm:block')}>
       {/* 全局检索出口：本地即时筛选只覆盖当前页，跨分页必须走服务端 /search。
           不写清楚这一点，用户在大分类里搜不到第二页的站点会以为「本站没有」。 */}
@@ -352,6 +369,7 @@ export function CategorySiteFilterBar({
         </button>
       ) : null}
       </div>
+      ) : null}
 
       {/* 筛选零结果动态提示区（初始由 DOM 隐藏） */}
       <div

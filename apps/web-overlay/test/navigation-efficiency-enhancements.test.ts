@@ -26,16 +26,6 @@ describe('导航效率增强与用户体验治理', () => {
     expect(src).toContain('常用')
   })
 
-  it('QuickAccessTray 具备收藏与足迹聚合、复制链接、多态筛选与持久化兜底', () => {
-    const src = loadSource('src/components/quick-access-tray.tsx')
-    expect(src).toContain('useFavorites')
-    expect(src).toContain('readOfflineVisits')
-    expect(src).toContain('copyText')
-    expect(src).toContain('activeTab')
-    expect(src).toContain('displayItems')
-    expect(src).toContain('safeHref')
-  })
-
   it('NavigationContent 成功装配吸顶快速直达与常用托盘', () => {
     const src = loadSource('src/components/navigation-content.tsx')
     expect(src).toContain('CategoryQuickJumpBar')

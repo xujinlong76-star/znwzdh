@@ -158,11 +158,6 @@ describe('P1 #10 触控目标：首页常驻控件', () => {
     expect(src).toContain('flex h-8 items-center gap-1.5')
   })
 
-  it('quick-access-tray：筛选页签与折叠钮 44px', () => {
-    const src = read('src/components/quick-access-tray.tsx')
-    expect(count(src, 'min-h-11 min-w-11')).toBe(3)
-    expect(src).toContain('className="h-11 w-11 text-muted-foreground hover:text-foreground"')
-  })
 })
 
 describe('P1 #10 触控目标：顶部工具栏与开关', () => {
@@ -374,12 +369,6 @@ describe('P1 #10 触控目标：对话框与浮层', () => {
   it('resurface-row：归档/删除 44px', () => {
     const src = read('src/components/resurface-row.tsx')
     expect(count(src, 'min-h-11')).toBe(2)
-  })
-
-  it('speed-dial-dock：芯片 44px 高，移出 × 44×44', () => {
-    const src = read('src/components/speed-dial-dock.tsx')
-    expect(src).toContain('px-2.5 py-2.5 rounded-xl border')
-    expect(src).toContain('relative z-20 flex h-11 w-11 items-center justify-center rounded-full')
   })
 })
 

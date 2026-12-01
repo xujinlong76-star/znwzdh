@@ -1,18 +1,18 @@
 // Step 3a（Bundle 瘦身第三刀 a）：模块缩放手柄必须按需加载。
 //
 // 背景：module-resize-handles.tsx 约 20KB 代码，只在排版编辑态才渲染
-// （非编辑态返回 null），以前却随 navigation-category-section /
-// speed-dial-dock 静态进 `/` 初始 chunk，随 modular-item 进工作台异步
-// chunk。改法：三处调用点改 next/dynamic({ ssr: false }) + 编辑态门
-// （nav-cat-section 与 speed-dial-dock 用 isEditingLayout &&，
+// （非编辑态返回 null），以前却随 navigation-category-section 静态进 `/`
+// 初始 chunk，随 modular-item 进工作台异步 chunk。改法：两处调用点改
+// next/dynamic({ ssr: false }) + 编辑态门（nav-cat-section 用 isEditingLayout &&，
 // modular-item 用 isEditing &&），首屏既不渲染也不拉 chunk。
+// （2026-12-01：speed-dial-dock 已删，其调用点随文件一并移除；
+//  速览坞现由 home-quick-dock 承担，不走手柄懒加载守卫。）
 //
 // 锁死点：
-//  - 三处文件不得静态 import 手柄（只许 dynamic + .then 取命名导出）。
-//  - 三处渲染必须有编辑态门，否则 dynamic 仍会在挂载时拉 chunk。
+//  - 两处文件不得静态 import 手柄（只许 dynamic + .then 取命名导出）。
+//  - 两处渲染必须有编辑态门，否则 dynamic 仍会在挂载时拉 chunk。
 //  - module-resize-store.ts 零改动：尺寸状态仍由父组件静态 import 使用
-//    （nav-cat-section / speed-dial-dock / category-in-situ-controls
-//    的 store import 必须在位）。
+//    （nav-cat-section / category-in-situ-controls 的 store import 必须在位）。
 //  - home-hero-deck 的静态 import 不动：它已在 dynamic 边界之后，
 //    本刀不碰。
 import { describe, expect, it } from 'vitest'
@@ -28,11 +28,6 @@ const read = (rel: string) => readFileSync(resolve(ROOT, rel), 'utf8')
 const CALL_SITES = [
   {
     file: 'src/components/navigation-category-section.tsx',
-    gate: 'isEditingLayout && (',
-    importPath: '@/components/modular/module-resize-handles',
-  },
-  {
-    file: 'src/components/speed-dial-dock.tsx',
     gate: 'isEditingLayout && (',
     importPath: '@/components/modular/module-resize-handles',
   },
@@ -67,13 +62,11 @@ describe('模块缩放手柄按需加载（Bundle 第三刀 a）', () => {
 
   it('module-resize-store 仍静态 import，store 本身零改动', () => {
     const navCat = read('src/components/navigation-category-section.tsx')
-    const dock = read('src/components/speed-dial-dock.tsx')
     const controls = read('src/components/category-in-situ-controls.tsx')
-    for (const src of [navCat, dock, controls]) {
+    for (const src of [navCat, controls]) {
       expect(src).toContain("from '@/lib/modular/module-resize-store'")
     }
     expect(navCat).toContain('useModuleWindowSize(')
-    expect(dock).toContain('useModuleWindowSize(')
   })
 
   it('home-hero-deck 的静态 import 不动（已在 dynamic 边界之后，本刀不碰）', () => {

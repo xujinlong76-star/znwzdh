@@ -251,6 +251,11 @@ export async function CategoryBoard({
   const platformDramaCount =
     inPageSubcategories.find((c) => c.id === 'reg-short-drama-platform' || c.title.includes('平台'))?.count ??
     Math.max(0, sites.length - freeDramaCount)
+  // 2026-12-02 01:22 进化轮：漫剧子分类计数。找不到时为 0（横幅不显示该段），
+  // 不用标签回退——「漫剧」标签只打给真正含漫剧内容的两站，不能当分类口径。
+  // 已知现状：畅看 + 平台 + 漫剧仍不等于总数，分发 4 站属创作者后台，不计观看档。
+  const manjuDramaCount =
+    inPageSubcategories.find((c) => c.id === 'reg-short-drama-manju' || c.title === '漫剧')?.count ?? 0
 
   // 只显示「已翻过 + 当前页」的页码：总页数只能从 hasMore 推出来，
   // 向前渲染未来页码会把用户/爬虫送到尚未确认存在的第 N 页（404）。
@@ -367,6 +372,7 @@ export async function CategoryBoard({
               totalSites={totalInCategory || sites.length}
               freeCount={freeDramaCount}
               platformCount={platformDramaCount}
+              manjuCount={manjuDramaCount}
             />
           ) : (
             /* 跨生态：精选技术视频推荐 */

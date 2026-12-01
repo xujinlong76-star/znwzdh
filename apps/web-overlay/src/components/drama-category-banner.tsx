@@ -20,6 +20,8 @@ export interface DramaCategoryBannerProps {
   totalSites: number
   freeCount: number
   platformCount: number
+  /** 漫剧子分类站数（2026-12-02 01:22 进化轮新增）；缺省/0 时不显示该段，老调用方不受影响 */
+  manjuCount?: number
 }
 
 /**
@@ -30,6 +32,7 @@ export function DramaCategoryBanner({
   totalSites,
   freeCount,
   platformCount,
+  manjuCount = 0,
 }: DramaCategoryBannerProps) {
   const { ready, entries } = useWatchlist()
   const [posters, setPosters] = useState<DramaPoster[]>([])
@@ -75,11 +78,12 @@ export function DramaCategoryBanner({
               已收录 {totalSites} 个短剧入口
               {freeCount > 0 ? ` · 畅看免流/免费向 ${freeCount} 个` : ''}
               {platformCount > 0 ? ` · 平台/制作生态 ${platformCount} 个` : ''}
+              {manjuCount > 0 ? ` · 漫剧 ${manjuCount} 个` : ''}
             </span>
           </div>
 
           <p className="text-xs sm:text-[13px] text-zinc-200 leading-relaxed">
-            支持一键跳转官网、按「畅看短剧 / 平台短剧」快速筛选，也可在下方任意平台卡片点击
+            支持一键跳转官网、按「畅看短剧 / 平台短剧 / 漫剧」快速筛选，也可在下方任意平台卡片点击
             <strong className="font-medium text-amber-200">「追剧」</strong>
             记录看到第几集与更新节奏；本机/云端清单自动按你标注的节奏提醒。
           </p>

@@ -4,7 +4,7 @@
  * 锁住三件事：
  *   1. 灌入判定是纯函数、可枚举：0 = 空、(0, 基线) = 低于基线、≥ 基线 = 已灌入。
  *   2. 基线数字不是拍脑袋的：每次跑测试都重数一遍仓库事实源——
- *      navigation.json（393 站 / 57 二级 / 14 一级）与 videos.json（2265 条）。
+ *      navigation.json（397 站 / 58 二级 / 14 一级）与 videos.json（2265 条）。
  *      仓库扩容时这里会先红，提醒人同步改基线，而不是页面悄悄拿旧数比较。
  *      2026-11-15 T5 元宝收录：新增「AI 搜索」二级与元宝搜索一站。
  *      2026-11-15 卸载合集：补 github.com/trending 一站，基线 334→335。
@@ -31,6 +31,7 @@
  *      2026-11-29 P1 清洗切片 3：新增 5 个二级（AI 视频剪辑与编辑、AI 图像编辑、在线设计与图片工具、专业设计软件、网络小说与阅读），二级 53→58、总数仍 392（学习成长 41→49、影音娱乐 16→8）。
  *      2026-11-29 P1 清洗切片 3 收尾：删除空二级 reg-web-novels（影音娱乐「网络小说」，0 站；其 8 站已随切片 3 移入学习成长「网络小说与阅读」），二级 58→57、总数仍 392。
  *      2026-11-30 进化轮 01:22：新增 Adobe Express 背景移除一站（AI 工具 > AI 图像编辑），基线 392→393、二级仍 57。
+ *      2026-12-02 01:22 进化轮：短剧/漫剧 intake（红果漫剧/河马剧场/繁花剧场/喜番短剧 4 站 + 漫剧二级 1 个），基线 393→397、二级 57→58。
  *   3. 页面只展示从中枢取回的 live 数：页面源码里不许出现 346/2265 的
  *      字面量（基线只能来自 lib 常量），两个计数端点与三个管理入口必须在位，
  *      冷备导出必须走带 token 的 hubGet（普通 <a href> 带不上 admin token）。
@@ -110,7 +111,7 @@ describe('灌入判定 seedStatus', () => {
 })
 
 describe('基线数字钉住仓库事实源', () => {
-  it('站点基线 = navigation.json 实测（14 一级 / 57 二级 / 393 站）', () => {
+  it('站点基线 = navigation.json 实测（14 一级 / 58 二级 / 397 站）', () => {
     const nav = overlayJson('src/navsphere/content/navigation.json') as {
       navigationItems: Array<{ subCategories?: unknown[] }>
     }
@@ -124,9 +125,9 @@ describe('基线数字钉住仓库事实源', () => {
     // reg-tasks-and-todo(任务管理与待办）、reg-video-platforms(视频平台)，二级 49→53
     // 2026-11-29 P1 清洗切片 3 新增 5 个二级：reg-ai-video-editing(AI 视频剪辑与编辑)、reg-ai-image-editing(AI 图像编辑)、
     // reg-online-design-tools(在线设计与图片工具)、reg-professional-design-software(专业设计软件)、reg-web-novels-reading(网络小说与阅读)，二级 53→58
-    expect(subs).toBe(57)
-    expect(sites).toBe(393)
-    expect(BASELINE_SITES).toBe(393)
+    expect(subs).toBe(58)
+    expect(sites).toBe(397)
+    expect(BASELINE_SITES).toBe(397)
   })
 
   it('视频基线 = videos.json 实测 2265 条', () => {

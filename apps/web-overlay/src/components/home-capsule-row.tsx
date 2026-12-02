@@ -40,6 +40,7 @@ import { useUserPreference } from '@/lib/user-preferences'
 import type { CinemaInitialData } from '@/components/home-drama-cinema'
 import type { HubPluginItem } from '@/lib/navhub-api'
 import { ONBOARDING_DISMISSED_VALUE, ONBOARDING_STORAGE_KEY } from '@/lib/onboarding'
+import { ElderModeTextButton } from '@/components/elder-mode-text-button'
 import { cn } from '@/lib/utils'
 
 const DramaMiniDialog = dynamic(
@@ -237,6 +238,8 @@ export function HomeCapsuleRow({
             <span>快捷坞</span>
           </button>
         ) : null}
+        {/* 长辈模式文字入口（2026-12-02）：移动端去图标只留文字，保 360px 档品牌标题不截断 */}
+        <ElderModeTextButton showIcon={false} />
         </div>
       </div>
 
@@ -277,6 +280,9 @@ export function HomeCapsuleRow({
               )
             })}
           </div>
+
+          {/* 长辈模式文字入口（2026-12-02）：桌面端图标 + 文字，5 个工作区胶囊之后 */}
+          <ElderModeTextButton showIcon />
 
           {/* 时段场景推荐：≥1536px 宽屏空间充裕时呈现，1280–1535px 让位给同行的工作区与高频直达坞 */}
           <div className="hidden min-w-0 shrink-0 items-center gap-2 whitespace-nowrap pl-1 text-xs text-muted-foreground min-[1536px]:flex">

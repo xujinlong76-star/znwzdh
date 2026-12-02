@@ -27,6 +27,7 @@ import { DENSITY_PREPAINT_SCRIPT } from '@/lib/density-bootstrap'
 import { FONT_SIZE_PREPAINT_SCRIPT } from '@/lib/font-size'
 import { ELDER_MODE_PREPAINT_SCRIPT } from '@/lib/elder-mode'
 import { HIGH_CONTRAST_PREPAINT_SCRIPT } from '@/lib/high-contrast'
+import { ElderModeDeepLink } from '@/components/elder-mode-deep-link'
 import { readSiteSettings } from '@/lib/site-config-source'
 import { isAnnouncementVisible, resolveDefaultTheme } from '@/lib/site-settings'
 import { AnnouncementBar } from '@/components/announcement-bar'
@@ -275,6 +276,10 @@ export default async function RootLayout({
         ) : null}
         {/* 登录后把会话身份同步到用户中心，并合并本机匿名数据（幂等） */}
         <SessionSync />
+        {/* `?elder=` 深链落库（Phase B，2026-12-02）：水合后读参持久化到 localStorage；
+            首屏视觉由 Phase A（elder-mode-prepaint 脚本）已落好，这里不碰视觉。
+            直读 window.location.search，不用 useSearchParams，首页保持 ISR。 */}
+        <ElderModeDeepLink />
         <PwaRegister />
         <InstallPrompt />
         {/* RUM：NEXT_PUBLIC_RUM=1 时采集 LCP/INP/CLS/TTFB，默认关闭 */}

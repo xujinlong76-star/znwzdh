@@ -81,15 +81,21 @@ export function AppearanceQuickPopover({
             <ModeToggle />
           </div>
 
+          {/* 长辈关怀（2026-12-02）：与卡片密度拆行，行标题「长辈关怀」不动，开关仍是图标版 ElderModeToggle */}
           <div className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1.5">
             <div>
-              <p className="text-xs font-medium text-foreground">长辈关怀 & 卡片密度</p>
-              <p className="text-[11px] text-muted-foreground">一键放大或调整排布疏密</p>
+              <p className="text-xs font-medium text-foreground">长辈关怀</p>
+              <p className="text-[11px] text-muted-foreground">一键放大字号与触控目标</p>
             </div>
-            <div className="flex items-center gap-1">
-              <ElderModeToggle />
-              <DensityToggle />
+            <ElderModeToggle />
+          </div>
+
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1.5">
+            <div>
+              <p className="text-xs font-medium text-foreground">卡片密度</p>
+              <p className="text-[11px] text-muted-foreground">调整卡片排布疏密</p>
             </div>
+            <DensityToggle />
           </div>
         </div>
 

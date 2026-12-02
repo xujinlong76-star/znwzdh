@@ -181,6 +181,14 @@
    "why": "PG 跨方言是唯一不随 next build 修复消失的稳定红（test-postgres 长期红在 pnpm test:pg:suite），而 PG 套件在无 NAVHUB_TEST_DATABASE_URL 时整体 skip，本地一直全绿。本门禁左移本机可确定复刻的静态接线（e2e 清单登记 / runRollup dialect 调用点 / JobRunner 复用）；有连接串则跑与 CI 同入口的真 PG 套件；无连接串时显式打印真 PG 未跑 + 覆盖不到什么，不把 skip 伪装成通过，CI 的 test-postgres 仍不可取消"
   },
   {
+   "name": "frontend-typecheck",
+   "when": "prepush",
+   "runner": "prepush-gates",
+   "blocks": true,
+   "whyNoTest": "无专属单测：判据就是 tsc --noEmit 的真实错误数（0 容忍），单测只能复述；反证走 c50273db 形态的 TS 错源文件变异（check-frontend-typecheck --list RED+GREEN），接线由 prepush-gates.test.ts 钉住",
+   "why": "前端类型门禁（W308 P0）：typecheck.mjs 默认跳过 web-overlay、prepush 37 道也不含前端类型，c50273db 带 3 个 TS 错的前端镜像得以入库（首页 500 根因之一）。本门禁跑 check-frontend-typecheck.mjs（apps/web tsc --noEmit，0 容忍），让带 TS 错的前端代码推不出去；与 CI 的 web-typecheck 同口径，不重复跑后端 5 包"
+  },
+  {
    "name": "prepush-gates",
    "when": "prepush",
    "script": "scripts/prepush-gates.mjs",

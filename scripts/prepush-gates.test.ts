@@ -25,7 +25,7 @@ import { hasImpl, pairMirrorDrift, planGates } from "./prepush-gates.mjs";
  * 无关，因此归入下面这份「无条件跑」名单。这两族的划分依据是**读工作区还是读提交**，
  * 不是「重不重要」——判错了会得到「别人的脏文件挡住我的推送」或「静默跳过」两种事故。
  */
-const REF_GATES = ["client-node-imports", "core-mirrors", "test-mirror-pairs", "deps-integrity-prepush", "mock-hygiene-prepush", "a11y-token-changed", "public-asset-size-unpushed", "pg-suite"];
+const REF_GATES = ["client-node-imports", "core-mirrors", "test-mirror-pairs", "deps-integrity-prepush", "mock-hygiene-prepush", "a11y-token-changed", "public-asset-size-unpushed", "pg-suite", "frontend-typecheck"];
 
 describe("planGates：干净就查，脏就跳过并说明", () => {
   it("工作区干净时所有闸门都跑", () => {
@@ -123,6 +123,17 @@ describe("planGates：干净就查，脏就跳过并说明", () => {
     expect(g!.skipReason).toBe("");
     expect(REF_GATES).toContain("pg-suite");
     expect(hasImpl("pg-suite")).toBe(true);
+  });
+
+  it("frontend-typecheck 无条件跑：P0 首页 500 的前端类型漏网口（W308）", () => {
+    // c50273db 带 3 个 TS 错的前端镜像入库——typecheck.mjs 默认跳过 web-overlay、
+    // 旧 prepush 也不含前端类型。本闸门读 apps/web 的 tsc --noEmit，恒跑且 0 容忍。
+    const g = planGates({ contractDirty: true, scopeDirty: true }).find((x) => x.id === "frontend-typecheck");
+    expect(g).toBeDefined();
+    expect(g!.run).toBe(true);
+    expect(g!.skipReason).toBe("");
+    expect(REF_GATES).toContain("frontend-typecheck");
+    expect(hasImpl("frontend-typecheck")).toBe(true);
   });
 });
 

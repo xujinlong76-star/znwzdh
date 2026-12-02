@@ -148,6 +148,12 @@ export function planGates({ contractDirty = false, scopeDirty = false } = {}) {
       run: true,
       skipReason: "",
     },
+    {
+      id: "frontend-typecheck",
+      title: "前端类型检查（apps/web tsc --noEmit，0 容忍）",
+      run: true,
+      skipReason: "",
+    },
   ];
 }
 
@@ -285,6 +291,21 @@ function runPgSuiteGate() {
   runNode(["scripts/check-pg-suite.mjs"]);
 }
 
+/**
+ * 前端类型门禁（W308 P0）：apps/web 的 tsc --noEmit，0 容忍。
+ * 为什么不用 typecheck.mjs --with-web：那会重复跑后端 5 包；本门禁语义精确、
+ * 专跑前端，且 0 容忍独立可测。c50273db（带 3 个 TS 错的前端镜像入库）若有这道
+ * 就推不上去——补的正是这条漏网口。apps/web 的 tsconfig 随 overlay 由 mirror:web 生成。
+ *
+ * 会签追加（W309，架构师）：单棵前端 tsc 实测 16.9s（不是旧注释里后端 5 包的 70s）。
+ * 若日后嫌慢，正确方向是改成按 overlayChanged 条件化——**不是**放宽阈值或加布尔豁免
+ * 开关（条件写错=静默跳过，pre-push-check 就是这么翻车的）。回滚位用现成
+ * NAVHUB_SKIP_PREPUSH=1 整条跳过 + check-frontend-typecheck 的 --max=N 精确放宽口。
+ */
+function runFrontendTypecheckGate() {
+  runNode(["scripts/check-frontend-typecheck.mjs"]);
+}
+
 function runCoreMirrorGate() {
   const baseline = upstreamBaseline();
   const args = ["scripts/check-core-mirrors.mjs"];
@@ -359,6 +380,7 @@ const RUNNERS = {
   "a11y-token-changed": runA11yTokenGate,
   "public-asset-size-unpushed": runPublicAssetSizeGate,
   "pg-suite": runPgSuiteGate,
+  "frontend-typecheck": runFrontendTypecheckGate,
 };
 
 const FIX_HINTS = {
@@ -380,6 +402,8 @@ const FIX_HINTS = {
     "修复：把超限资源换成合适格式（宽版矢量标 → 128px 宽 PNG）或压缩体积；阈值表在 scripts/check-public-asset-size.mjs 顶部 LIMITS",
   "pg-suite":
     "修复：静态部分按输出补——新 e2e 套件登记进 scripts/run-pg-suite.mjs、runRollup 调用点显式传 dialect、JobRunner 复用模块实现；要跑真 PG 则设置 NAVHUB_TEST_DATABASE_URL（docker run -p 5432 -e POSTGRES_USER=navhub -e POSTGRES_PASSWORD=navhub -e POSTGRES_DB=navhub_test pgvector/pgvector:pg17）",
+  "frontend-typecheck":
+    "修复：按 node scripts/check-frontend-typecheck.mjs --list 的错误行修 apps/web 源码类型（0 容忍）；该门禁读 apps/web 的 tsc --noEmit，类型错不修就推不出去（P0 首页 500 漏网口）",
 };
 
 /**

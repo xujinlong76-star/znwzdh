@@ -20,6 +20,11 @@ export interface FavoriteButtonProps {
   tabIndex?: number
   /** 标记为卡片操作项，供操作区 ←/→ 导航查询 */
   cardAction?: boolean
+  /**
+   * 占位升级为 live 时恢复焦点用（仅占位传入）：占位按钮与 live 按钮共用
+   * 同一个 ref，升级替换 DOM 节点时键盘焦点不丢失（见 favorite-button.tsx）。
+   */
+  buttonRef?: React.Ref<HTMLButtonElement>
 }
 
 /**
@@ -36,11 +41,13 @@ export const FavoriteButtonLive = memo(function FavoriteButtonLive({
   className,
   tabIndex,
   cardAction,
+  buttonRef,
 }: FavoriteButtonProps) {
   const faved = useIsFavorite(site.siteId)
 
   return (
     <button
+      ref={buttonRef}
       tabIndex={tabIndex}
       data-card-action={cardAction ? '' : undefined}
       title={faved ? `取消收藏${site.title ? '：' + site.title : ''}` : `收藏${site.title ? '：' + site.title : ''}`}

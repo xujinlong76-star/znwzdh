@@ -70,6 +70,10 @@ export const FavoriteButton = memo(function FavoriteButton({
   const [Live, setLive] = useState<ComponentType<FavoriteButtonProps> | null>(null)
   const liveRef = useRef(false)
   const pendingRef = useRef(false)
+  // 占位与 live 共用同一个 button ref：升级替换 DOM 节点时，若键盘焦点正在
+  // 这枚星标上，升级后把焦点还给新按钮（否则焦点掉回 body，键盘用户得重找位置）。
+  const buttonRef = useRef<HTMLButtonElement | null>(null)
+  const hadFocusRef = useRef(false)
 
   useEffect(() => {
     setFaved(readFavoriteLight(site.siteId).faved)
@@ -77,6 +81,9 @@ export const FavoriteButton = memo(function FavoriteButton({
     const upgradeToLive = () => {
       if (liveRef.current) return
       liveRef.current = true
+      // 升级前记下焦点：setLive 提交后旧按钮卸载，新按钮挂载。
+      hadFocusRef.current =
+        typeof document !== 'undefined' && document.activeElement === buttonRef.current
       void import('@/components/favorite-button-live').then((m) => {
         setLive(() => m.FavoriteButtonLive)
       })
@@ -98,12 +105,23 @@ export const FavoriteButton = memo(function FavoriteButton({
     }
   }, [site.siteId])
 
+  // live 挂载后：升级前焦点在这枚星标上的，把焦点还给新按钮。
+  useEffect(() => {
+    if (Live && hadFocusRef.current) {
+      hadFocusRef.current = false
+      buttonRef.current?.focus()
+    }
+  }, [Live])
+
   if (Live) {
-    return <Live site={site} className={className} tabIndex={tabIndex} cardAction={cardAction} />
+    return (
+      <Live site={site} className={className} tabIndex={tabIndex} cardAction={cardAction} buttonRef={buttonRef} />
+    )
   }
 
   return (
     <button
+      ref={buttonRef}
       tabIndex={tabIndex}
       data-card-action={cardAction ? '' : undefined}
       title={faved ? `取消收藏${site.title ? '：' + site.title : ''}` : `收藏${site.title ? '：' + site.title : ''}`}
@@ -126,6 +144,9 @@ export const FavoriteButton = memo(function FavoriteButton({
         }
         const wasFaved = faved
         pendingRef.current = true
+        // 先乐观翻转：今天 toggle 的本地写也是同步生效、星标立即翻转；
+        // 引擎 chunk 到达前不让用户干等一拍（慢网约 300–600ms），结果回来再对账。
+        setFaved(!wasFaved)
         void loadFavoritesEngine()
           .then((engine) => engine.toggleFavoriteSite(site))
           .then((nowFaved) => {
@@ -140,6 +161,8 @@ export const FavoriteButton = memo(function FavoriteButton({
             })
           })
           .catch(() => {
+            // 加载失败：翻回原态，不谎报成功。
+            setFaved(wasFaved)
             toast({
               title: '收藏没能保存',
               description: '收藏引擎加载失败，请检查网络后重试。',

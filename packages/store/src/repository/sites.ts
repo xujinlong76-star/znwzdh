@@ -887,6 +887,45 @@ export async function reindexSiteSearch(repo: Repository, rows: SiteSearchIndexI
   return written;
 }
 
+/**
+ * W285：防御式一键重算——只扫「活跃但检索索引列为空」的站点，按批量路径重算。
+ *
+ * 为什么需要：活跃站点的 fts_tokens / pinyin_* 三列可能因迁移遗漏、手工改库、
+ * 跨进程异常等变成空值，搜索会静默漏召回（无报错、无空结果）。提供零参数防御入口，
+ * 任何批量写收尾可调一次，天然幂等（第二遍筛不到空索引行，返回 0）。
+ *
+ * 更正：insertSitesBulk({hydrate:false}) 在 :716 的 INSERT 已写入索引列（:759 只跳过回读），
+ * 不是空索引来源；W277 原假设已由源码与实测证伪。
+ *
+ * 复杂度：O(M) 行更新（M=索引为空的活跃站点数），分 REINDEX_SCAN_CHUNK 批；
+ * 每批一条 SELECT + reindexSiteSearch 的一条 CASE UPDATE，不随库规模增加语句数。
+ */
+const REINDEX_SCAN_CHUNK = 500;
+
+export async function reindexAllSiteSearch(repo: Repository, limit = 50000): Promise<number> {
+  const chunkSize = Number.isFinite(limit) && limit > 0 ? Math.min(Math.trunc(limit), REINDEX_SCAN_CHUNK) : REINDEX_SCAN_CHUNK;
+  let total = 0;
+  // 上界 limit：一次重算最多修 limit 行，防止异常数据（全库空索引）一次跑太久。
+  while (total < limit) {
+    const rows = await repo.raw(
+      "SELECT id, title, description, url FROM sites " +
+        "WHERE deleted_at IS NULL AND enabled = ? AND (fts_tokens IS NULL OR fts_tokens = '' OR pinyin_full IS NULL OR pinyin_full = '') " +
+        "ORDER BY id ASC LIMIT ?",
+      [repo.db.dialect === "pg" ? true : 1, Math.min(chunkSize, limit - total)],
+    );
+    if (rows.length === 0) break;
+    const input: SiteSearchIndexInput[] = rows.map((r) => ({
+      id: String(r.id),
+      title: String(r.title ?? ""),
+      description: r.description == null ? null : String(r.description),
+      url: String(r.url ?? ""),
+    }));
+    total += await reindexSiteSearch(repo, input);
+    if (rows.length < chunkSize) break;
+  }
+  return total;
+}
+
 export async function deleteSite(repo: Repository, id: string): Promise<boolean> {
   await repo.run("UPDATE sites SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL", [Date.now(), Date.now(), id]);
   return true;

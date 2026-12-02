@@ -415,6 +415,15 @@ export class Repository {
     return sitesRepo.reindexSiteSearch(this, rows);
   }
 
+  /**
+   * W285：防御式一键重算（只修「活跃但索引为空」的站点，幂等）。
+   * 调用方：任何批量写收尾；返回本次重算行数，第二遍恒为 0。
+   * 注：insertSitesBulk(hydrate:false) 已写入索引列，不是空索引来源（W277 假设已证伪）。
+   */
+  async reindexAllSiteSearch(limit?: number): Promise<number> {
+    return sitesRepo.reindexAllSiteSearch(this, limit);
+  }
+
   async deleteSite(id: string): Promise<boolean> {
     return sitesRepo.deleteSite(this, id);
   }

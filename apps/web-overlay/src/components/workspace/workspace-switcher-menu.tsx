@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import {
@@ -13,12 +13,10 @@ import {
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import {
-  DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useToast } from '@/components/ui/use-toast'
 import { useIdentityReady } from '@/hooks/useIdentityReady'
@@ -48,27 +46,27 @@ const ROLE_BADGES: Record<
 
 export interface WorkspaceSwitcherMenuProps {
   open: boolean
-  onOpenChange: (open: boolean) => void
   workspaces: HubWorkspace[]
   activeWs: HubWorkspace
   onWorkspacesChange: (next: HubWorkspace[]) => void
   onActiveChange: (next: HubWorkspace | null) => void
   onReload: () => Promise<void>
-  trigger: ReactNode
 }
 
 /**
- * 侧边栏空间切换器的交互下拉体（按需异步加载，首屏触发器只留轻量外壳）。
+ * 侧边栏空间切换器的交互下拉内容（按需异步加载）。
+ *
+ * 只渲染菜单内容：DropdownMenu 外壳与触发器常驻轻量外壳
+ * workspace-switcher.tsx，触发器节点从首屏起稳定存在，chunk 到达不换节点
+ * （2026-12-03 06:22 轮，P1-1 焦点掉 body 的根因）。
  */
 export function WorkspaceSwitcherMenu({
   open,
-  onOpenChange,
   workspaces,
   activeWs,
   onWorkspacesChange,
   onActiveChange,
   onReload,
-  trigger,
 }: WorkspaceSwitcherMenuProps) {
   const { toast } = useToast()
   const identityState = useIdentityReady()
@@ -76,6 +74,11 @@ export function WorkspaceSwitcherMenu({
   const [createOpen, setCreateOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
   const [manageOpen, setManageOpen] = useState(false)
+
+  // 菜单关闭时清空筛选（旧逻辑挂在 DropdownMenu onOpenChange 上，外壳接管后改走 open）
+  useEffect(() => {
+    if (!open) setSearchQuery('')
+  }, [open])
 
   const selectWorkspace = useCallback(
     (ws: HubWorkspace, options?: { silent?: boolean }) => {
@@ -139,17 +142,9 @@ export function WorkspaceSwitcherMenu({
 
   const boundViewLabel = labelForWorkspaceViewFilter(readWorkspaceViewFilter(activeWs.id))
 
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen) setSearchQuery('')
-    onOpenChange(nextOpen)
-  }
-
   return (
     <>
-      <DropdownMenu open={open} onOpenChange={handleOpenChange}>
-        <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-
-        <DropdownMenuContent align="start" className="w-64 text-xs">
+      <DropdownMenuContent align="start" className="w-64 text-xs">
           <DropdownMenuLabel className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
             <span>切换空间</span>
             {boundViewLabel && (
@@ -255,7 +250,6 @@ export function WorkspaceSwitcherMenu({
             </Link>
           </DropdownMenuItem>
         </DropdownMenuContent>
-      </DropdownMenu>
 
       {(createOpen || editOpen || manageOpen) && (
         <WorkspaceSwitcherDialogs

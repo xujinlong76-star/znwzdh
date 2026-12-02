@@ -159,6 +159,18 @@ export function useOverlayBehavior({
       }
 
       if (e.key === 'Tab' && containerRef.current) {
+        // Radix 浮层自带焦点管理：焦点落在抽屉外的 Radix 菜单/弹窗里时不劫持 Tab，
+        // 让 Radix 自己处理开合与焦点归属（2026-12-03 06:22 轮：空间菜单开着时
+        // Tab 会被圈养 yank 回抽屉首元素、菜单异常关闭；抽屉内嵌 Radix 对话框同理）。
+        // 只放行“容器外的 Radix 作用域”，容器自身也是 role="dialog"，须排除。
+        const inForeignRadixScope = (el: HTMLElement | null) => {
+          const scope = el?.closest?.('[data-radix-popper-content-wrapper], [role="dialog"]')
+          return !!scope && !containerRef.current!.contains(scope)
+        }
+        const target = e.target as HTMLElement | null
+        if (inForeignRadixScope(target) || inForeignRadixScope(document.activeElement as HTMLElement | null)) {
+          return
+        }
         // 焦点圈养：Tab / Shift+Tab 都在浮层内循环
         const focusable = Array.from(
           containerRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),

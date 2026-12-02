@@ -1,11 +1,17 @@
 'use client'
 
 /**
- * 侧边栏空间切换器轻量外壳：首屏只渲染短名称触发器，交互下拉菜单与弹窗均按需异步加载。
+ * 侧边栏空间切换器轻量外壳：触发器常驻 Radix 菜单壳内，交互下拉内容与弹窗按需异步加载。
+ *
+ * 焦点稳定（2026-12-03 06:22 轮，P1-1）：触发器按钮从首屏起就包在静态的
+ * DropdownMenuTrigger asChild 里；MenuComp 到达只挂载菜单内容（Portal），
+ * 不再替换触发器节点——onFocus 预取 chunk 时焦点不再掉到 document.body。
+ * chunk 未到就点触发器时先记 pendingOpen，到达后再开菜单，不静默吞点击。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Building2, ChevronDown, User } from 'lucide-react'
+import { Building2, ChevronDown, Loader2, User } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { fetchWorkspaces, type HubWorkspace } from '@/lib/navhub-api'
 import {
   ACTIVE_WORKSPACE_CHANGED_EVENT,
@@ -21,7 +27,9 @@ export function WorkspaceSwitcher() {
   const [loading, setLoading] = useState(true)
   const [menuOpen, setMenuOpen] = useState(false)
   const [MenuComp, setMenuComp] = useState<MenuComponent | null>(null)
+  const [menuLoading, setMenuLoading] = useState(false)
   const menuLoadingRef = useRef(false)
+  const pendingOpenRef = useRef(false)
 
   const syncFromStorage = useCallback((list: HubWorkspace[]) => {
     const savedId = readActiveWorkspaceId()
@@ -69,12 +77,35 @@ export function WorkspaceSwitcher() {
   const ensureMenu = useCallback(() => {
     if (MenuComp || menuLoadingRef.current) return
     menuLoadingRef.current = true
+    setMenuLoading(true)
     void import('./workspace-switcher-menu')
-      .then((m) => setMenuComp(() => m.WorkspaceSwitcherMenu))
+      .then((m) => {
+        setMenuComp(() => m.WorkspaceSwitcherMenu)
+        if (pendingOpenRef.current) {
+          pendingOpenRef.current = false
+          setMenuOpen(true)
+        }
+      })
       .catch(() => {
         menuLoadingRef.current = false
+        pendingOpenRef.current = false
       })
+      .finally(() => setMenuLoading(false))
   }, [MenuComp])
+
+  // 菜单开合门控：chunk 未到就点触发器时不开空菜单，只记 pendingOpen、
+  // 等 chunk 到达再开；焦点全程留在触发器上。chunk 已到后直通 Radix。
+  const handleOpenChange = useCallback(
+    (next: boolean) => {
+      if (next && !MenuComp) {
+        pendingOpenRef.current = true
+        ensureMenu()
+        return
+      }
+      setMenuOpen(next)
+    },
+    [MenuComp, ensureMenu],
+  )
 
   if (loading || !activeWs) {
     return (
@@ -96,9 +127,9 @@ export function WorkspaceSwitcher() {
       aria-label={`${activeWs.name} - 切换空间`}
       aria-haspopup="menu"
       aria-expanded={menuOpen}
+      aria-busy={menuLoading || undefined}
       onMouseEnter={ensureMenu}
       onFocus={ensureMenu}
-      onClick={!MenuComp ? () => { setMenuOpen(true); ensureMenu() } : undefined}
       className="w-full h-8 flex items-center justify-between gap-1.5 px-2 text-xs text-foreground hover:bg-accent/60 transition-colors border border-transparent hover:border-border/60 min-w-0"
     >
       <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
@@ -117,23 +148,28 @@ export function WorkspaceSwitcher() {
             {activeWs.memberCount}人
           </span>
         )}
-        <ChevronDown className="h-3 w-3 text-muted-foreground opacity-60 shrink-0" />
+        {menuLoading ? (
+          <Loader2 className="h-3 w-3 text-muted-foreground opacity-60 shrink-0 animate-spin" aria-hidden="true" />
+        ) : (
+          <ChevronDown className="h-3 w-3 text-muted-foreground opacity-60 shrink-0" />
+        )}
       </div>
     </Button>
   )
 
-  if (!MenuComp) return triggerButton
-
   return (
-    <MenuComp
-      open={menuOpen}
-      onOpenChange={setMenuOpen}
-      workspaces={workspaces}
-      activeWs={activeWs}
-      onWorkspacesChange={setWorkspaces}
-      onActiveChange={setActiveWs}
-      onReload={loadWorkspaces}
-      trigger={triggerButton}
-    />
+    <DropdownMenu open={menuOpen} onOpenChange={handleOpenChange}>
+      <DropdownMenuTrigger asChild>{triggerButton}</DropdownMenuTrigger>
+      {MenuComp && (
+        <MenuComp
+          open={menuOpen}
+          workspaces={workspaces}
+          activeWs={activeWs}
+          onWorkspacesChange={setWorkspaces}
+          onActiveChange={setActiveWs}
+          onReload={loadWorkspaces}
+        />
+      )}
+    </DropdownMenu>
   )
 }

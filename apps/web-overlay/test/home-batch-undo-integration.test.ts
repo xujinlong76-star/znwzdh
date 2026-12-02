@@ -582,8 +582,8 @@ describe('§6.4 批量移除 → Ctrl+Z', () => {
 describe('§6.4 批量固定 → Ctrl+Z', () => {
   it('收藏条目消失、dock 留下；脏标记含两站（云端 remove op 的本地侧证据，手工条目）', async () => {
     browser.set(LAYOUT_STORAGE_KEY, boardsWithoutDock())
-    const r1 = pinSiteToWorkbench({ siteId: 's1', title: '站点 1', href: 'https://s1.example.com' })
-    const r2 = pinSiteToWorkbench({ siteId: 's2', title: '站点 2', href: 'https://s2.example.com' })
+    const r1 = await pinSiteToWorkbench({ siteId: 's1', title: '站点 1', href: 'https://s1.example.com' })
+    const r2 = await pinSiteToWorkbench({ siteId: 's2', title: '站点 2', href: 'https://s2.example.com' })
     expect(r1.ok).toBe(true)
     expect(r2.ok).toBe(true)
     expect(r1.receipt!.createdDockWidgetId).not.toBeNull()
@@ -620,7 +620,7 @@ describe('§6.4 批量固定 → Ctrl+Z', () => {
     '同上，但条目由 D1 builder 构造（D1 落树后自动启用）',
     async () => {
       browser.set(LAYOUT_STORAGE_KEY, boardsWithoutDock())
-      const r = pinSiteToWorkbench({ siteId: 's1', title: '站点 1', href: 'https://s1.example.com' })
+      const r = await pinSiteToWorkbench({ siteId: 's1', title: '站点 1', href: 'https://s1.example.com' })
       expect(r.ok).toBe(true)
       expect(r.receipt).not.toBeNull()
       const entry = builders!.buildHomeBatchPinUndoEntry(r.receipt!)
@@ -641,7 +641,7 @@ describe('§6.4 批量固定 → Ctrl+Z', () => {
 describe('§6.4 存储写失败', () => {
   it('pin：setItem 抛错 → ok:false、receipt null、不推条目、字节不动', async () => {
     browser.failWriteWith(Object.assign(new Error('The quota has been exceeded.'), { name: 'QuotaExceededError' }))
-    const r = pinSiteToWorkbench({ siteId: 's1', title: '站点 1', href: 'https://s1.example.com' })
+    const r = await pinSiteToWorkbench({ siteId: 's1', title: '站点 1', href: 'https://s1.example.com' })
     expect(r.ok).toBe(false)
     expect(r.receipt).toBeNull()
     // 失败不推条目：全局栈里没有任何与这次 pin 相关的条目

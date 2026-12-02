@@ -102,10 +102,10 @@ describe("固定到工作台：收藏走 store，收据替代 addedToFavorites",
     (globalThis as any).localStorage = originalStorage;
   });
 
-  it("正常：没有既有收藏 → 写入这一条，收据记下新建 siteId", () => {
+  it("正常：没有既有收藏 → 写入这一条，收据记下新建 siteId", async () => {
     const store = installStorage();
     __resetFavoritesForTests();
-    const r = pinSiteToWorkbench(SITE);
+    const r = await pinSiteToWorkbench(SITE);
     expect(r.ok).toBe(true);
     expect(r.receipt).not.toBeNull();
     expect(r.receipt!.addedSiteIds).toEqual(["s1"]);
@@ -116,22 +116,22 @@ describe("固定到工作台：收藏走 store，收据替代 addedToFavorites",
     expect(__getSharedFavoritesForTests().map((i) => i.siteId)).toEqual(["s1"]);
   });
 
-  it("正常：已有可读收藏 → 整块前插而不是覆盖（批量 pin 的展示顺序与选中顺序一致）", () => {
+  it("正常：已有可读收藏 → 整块前插而不是覆盖（批量 pin 的展示顺序与选中顺序一致）", async () => {
     const store = installStorage();
     __resetFavoritesForTests();
     __setSharedFavoritesForTests([oldFav()]);
-    const r = pinSiteToWorkbench(SITE);
+    const r = await pinSiteToWorkbench(SITE);
     expect(r.ok).toBe(true);
     expect(r.receipt!.addedSiteIds).toEqual(["s1"]);
     expect(r.receipt!.pinnedCount).toBe(1);
     expect(JSON.parse(store.get(FAV_KEY)!).map((x: any) => x.siteId)).toEqual(["s1", "old"]);
   });
 
-  it("正常：已经收藏过 → 不重复添加，pinnedCount 照计、addedSiteIds 为空", () => {
+  it("正常：已经收藏过 → 不重复添加，pinnedCount 照计、addedSiteIds 为空", async () => {
     const store = installStorage();
     __resetFavoritesForTests();
     __setSharedFavoritesForTests([{ siteId: "s1", title: "示例站点", href: SITE.href, createdAt: 1000 }]);
-    const r = pinSiteToWorkbench(SITE);
+    const r = await pinSiteToWorkbench(SITE);
     expect(r.ok).toBe(true);
     expect(r.receipt).not.toBeNull();
     expect(r.receipt!.addedSiteIds).toEqual([]);
@@ -144,14 +144,14 @@ describe("固定到工作台：收藏走 store，收据替代 addedToFavorites",
     expect(__getSharedFavoritesForTests()).toHaveLength(1);
   });
 
-  it("存储损坏（模块态 blocked）：一个字节都不动，并如实报告「没写收藏」", () => {
+  it("存储损坏（模块态 blocked）：一个字节都不动，并如实报告「没写收藏」", async () => {
     const corrupt = "[{ 这不是合法的 JSON";
     const store = installStorage({ [FAV_KEY]: corrupt });
     __resetFavoritesForTests();
     // 模拟 loadLocal 解析失败后的模块态：items 为空、blocked 非空。
     // bridge 不再读 storage 字节，损坏 JSON 本身已测不到守卫——守卫活在这里。
     __setSharedFavoritesForTests([], "本地收藏数据读不出来（测试模拟的损坏）");
-    const r = pinSiteToWorkbench(SITE);
+    const r = await pinSiteToWorkbench(SITE);
     expect(store.get(FAV_KEY)).toBe(corrupt);
     expect(r.ok).toBe(false);
     expect(r.receipt).toBeNull();
@@ -159,11 +159,11 @@ describe("固定到工作台：收藏走 store，收据替代 addedToFavorites",
     expect(__getSharedFavoritesForTests()).toEqual([]);
   });
 
-  it("存储损坏也不拦启动坞：收藏没写，dock 照补", () => {
+  it("存储损坏也不拦启动坞：收藏没写，dock 照补", async () => {
     const store = installStorage({ [STORAGE_KEY]: boardsWithoutDock() });
     __resetFavoritesForTests();
     __setSharedFavoritesForTests([], "本地收藏数据读不出来（测试模拟的损坏）");
-    const r = pinSiteToWorkbench(SITE);
+    const r = await pinSiteToWorkbench(SITE);
     expect(r.ok).toBe(false);
     expect(r.receipt).toBeNull();
     const workspace = JSON.parse(store.get(STORAGE_KEY)!);
@@ -171,10 +171,10 @@ describe("固定到工作台：收藏走 store，收据替代 addedToFavorites",
     expect(dock).toMatchObject({ type: "favorites-dock", colSpan: 4, rowSpan: 1, config: {} });
   });
 
-  it("自动补启动坞：尺寸与注册表默认值一致，收据记下新建的 dock id", () => {
+  it("自动补启动坞：尺寸与注册表默认值一致，收据记下新建的 dock id", async () => {
     const store = installStorage({ [STORAGE_KEY]: boardsWithoutDock() });
     __resetFavoritesForTests();
-    const r = pinSiteToWorkbench(SITE);
+    const r = await pinSiteToWorkbench(SITE);
     expect(r.ok).toBe(true);
     expect(r.receipt!.createdDockWidgetId).not.toBeNull();
     expect(r.receipt!.createdDockWidgetId!).toMatch(/^widget-favorites-dock-/);
@@ -186,10 +186,25 @@ describe("固定到工作台：收藏走 store，收据替代 addedToFavorites",
     expect(dock.rowSpan).toBe(WIDGET_REGISTRY["favorites-dock"].defaultRowSpan);
   });
 
-  it("已有启动坞 → 不重复建坞，收据的 createdDockWidgetId 为 null", () => {
+  it("懒加载首 pin：盘里已有收藏、模块态未初始化时也不覆盖（addFavoritesLocal 首调 ensure）", async () => {
+    // 2026-12-03 收藏引擎拆分：懒加载下首 pin 的引擎是刚加载的，store 从未初始化；
+    // 不先 ensure 的话 sharedFavorites 还是 []，本次 pin 会把既有收藏整个覆盖。
+    // 这里故意不用 __setSharedFavoritesForTests 注入模块态，只往盘里写种子。
+    const store = installStorage({
+      [FAV_KEY]: JSON.stringify([oldFav()]),
+    });
+    __resetFavoritesForTests();
+    const r = await pinSiteToWorkbench(SITE);
+    expect(r.ok).toBe(true);
+    expect(r.receipt!.addedSiteIds).toEqual(["s1"]);
+    expect(JSON.parse(store.get(FAV_KEY)!).map((x: any) => x.siteId)).toEqual(["s1", "old"]);
+    expect(__getSharedFavoritesForTests().map((i) => i.siteId)).toEqual(["s1", "old"]);
+  });
+
+  it("已有启动坞 → 不重复建坞，收据的 createdDockWidgetId 为 null", async () => {
     const store = installStorage({ [STORAGE_KEY]: boardsWithDock() });
     __resetFavoritesForTests();
-    const r = pinSiteToWorkbench(SITE);
+    const r = await pinSiteToWorkbench(SITE);
     expect(r.ok).toBe(true);
     expect(r.receipt!.createdDockWidgetId).toBeNull();
     const workspace = JSON.parse(store.get(STORAGE_KEY)!);

@@ -151,7 +151,10 @@ describe("接线守则：读不出来就拒绝写入，并且要让用户知道"
     const entries = [
       {
         rel: "src/components/favorite-button.tsx",
-        check: "getFavoritesStorageBlocked()",
+        // 2026-12-03 收藏引擎拆分：占位星标不能调引擎的 getFavoritesStorageBlocked()
+        //（调它就得先加载引擎，拆分作废）；等价检查是轻读 readFavoriteLight 的
+        // blocked——与引擎 loadLocal 同口径（损坏/不可用同一文案），同样先于写入。
+        check: "readFavoriteLight(site.siteId).blocked",
         writes: ["toggleFavoriteSite(site)"],
         reason: "description: storageBlocked",
       },

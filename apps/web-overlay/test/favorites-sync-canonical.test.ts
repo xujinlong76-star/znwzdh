@@ -72,6 +72,9 @@ function installStorage(entries: Record<string, string>): void {
     localStorage,
     addEventListener: () => {},
     removeEventListener: () => {},
+    // 引擎 ensure 会广播 navhub_favorites_engine_ready（见 useFavorites.ts），
+    // 假 window 必须提供 dispatchEvent，否则首个引擎入口即抛错。
+    dispatchEvent: () => true,
   };
 }
 

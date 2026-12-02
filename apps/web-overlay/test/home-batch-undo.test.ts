@@ -296,8 +296,8 @@ describe('收据构造：pin', () => {
     expect(res!.skippedSiteIds).toEqual(['a'])
   })
 
-  it('pinSiteToWorkbench：新建收据 + 已固定过再 pin 时 added 为空、pinnedCount 仍为 1', () => {
-    const first = pinSiteToWorkbench({ siteId: 'a', title: 'A', href: 'https://example.com/a' })
+  it('pinSiteToWorkbench：新建收据 + 已固定过再 pin 时 added 为空、pinnedCount 仍为 1', async () => {
+    const first = await pinSiteToWorkbench({ siteId: 'a', title: 'A', href: 'https://example.com/a' })
     expect(first.ok).toBe(true)
     expect(first.receipt).not.toBeNull()
     expect(first.receipt!.addedSiteIds).toEqual(['a'])
@@ -305,18 +305,18 @@ describe('收据构造：pin', () => {
     expect(first.receipt!.createdDockWidgetId).toBeNull()
     expect(first.receipt!.pinnedCount).toBe(1)
 
-    const second = pinSiteToWorkbench({ siteId: 'a', title: 'A', href: 'https://example.com/a' })
+    const second = await pinSiteToWorkbench({ siteId: 'a', title: 'A', href: 'https://example.com/a' })
     expect(second.ok).toBe(true)
     expect(second.receipt!.addedSiteIds).toEqual([])
     expect(second.receipt!.pinnedCount).toBe(1)
   })
 
-  it('pinSiteToWorkbench：活跃看板没有 dock 时新建并捕获 createdDockWidgetId', () => {
+  it('pinSiteToWorkbench：活跃看板没有 dock 时新建并捕获 createdDockWidgetId', async () => {
     store[BOARDS_STORAGE_KEY] = JSON.stringify({
       boards: [{ id: 'b1', widgets: [] }],
       activeBoardId: 'b1',
     })
-    const res = pinSiteToWorkbench({ siteId: 'a', title: 'A', href: 'https://example.com/a' })
+    const res = await pinSiteToWorkbench({ siteId: 'a', title: 'A', href: 'https://example.com/a' })
     expect(res.ok).toBe(true)
     expect(res.receipt!.createdDockWidgetId).toMatch(/^widget-favorites-dock-/)
     const boards = JSON.parse(store[BOARDS_STORAGE_KEY]!) as {

@@ -101,9 +101,14 @@ describe("站点卡片：单一 Tab 入口 + 方向键操作区", () => {
   });
 
   it("收藏按钮组件支持退出 Tab 序列并标记为卡片操作", () => {
+    // 2026-12-03 收藏引擎拆分：props 接口随 live 实现移到 favorite-button-live.tsx，
+    // 占位（favorite-button.tsx）只 re-export 类型并透传 props、同样渲染 data-card-action。
+    const live = overlaySource("src/components/favorite-button-live.tsx");
+    expect(live).toContain("tabIndex?: number");
+    expect(live).toContain("cardAction?: boolean");
+    expect(live).toContain("data-card-action={cardAction ? '' : undefined}");
     const fav = overlaySource("src/components/favorite-button.tsx");
-    expect(fav).toContain("tabIndex?: number");
-    expect(fav).toContain("cardAction?: boolean");
+    expect(fav).toContain("export type { FavoriteButtonProps }");
     expect(fav).toContain("data-card-action={cardAction ? '' : undefined}");
   });
 });

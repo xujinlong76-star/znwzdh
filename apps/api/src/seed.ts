@@ -471,13 +471,25 @@ export async function runSeed(opts: { withEmbeddings?: boolean } = {}): Promise<
       }
       leafIdBySlug.set(s.categorySlug, categoryId);
     }
-    const site = await ctx.repo.createSite({
-      url: normalizedUrl, title: s.title, description: s.description,
-      categoryId, tags: s.tags ?? [], source: "seed",
-      iconKey: resolveSiteIcon(normalizedUrl, s.title, s.icon),
-      // 轴外移的落地面：授权/场景等不再建类目，改由分面承接（方案 P5）
-      facets: s.facets,
-    });
+    let site;
+    try {
+      site = await ctx.repo.createSite({
+        url: normalizedUrl, title: s.title, description: s.description,
+        categoryId, tags: s.tags ?? [], source: "seed",
+        iconKey: resolveSiteIcon(normalizedUrl, s.title, s.icon),
+        // 轴外移的落地面：授权/场景等不再建类目，改由分面承接（方案 P5）
+        facets: s.facets,
+      });
+    } catch (err) {
+      // 去重守卫（2026-12-02 去重 v4）：变体 URL 与存量同键——种子跳过并计数，
+      // 不让一条种子数据打挂整轮播种。
+      if ((err as { name?: unknown }).name === "SiteUrlConflictError") {
+        console.warn(`[seed] 种子站点「${s.title}」(${normalizedUrl}) 与存量站点去重键冲突，跳过`);
+        skipped++;
+        continue;
+      }
+      throw err;
+    }
     sites++;
 
     if (wantsEmbeddings && ctx.embedding) {

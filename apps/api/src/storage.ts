@@ -624,11 +624,22 @@ export async function writeNavigationData(
     if (toUpdate.length > 0) await ctx.repo.updateSitesFromSnapshot(toUpdate);
     if (toRevive.length > 0) await ctx.repo.reviveSitesFromSnapshot(toRevive);
     for (const row of toRevive) revivedIds.add(row.id);
+    let dedupeSkippedIds = new Set<string>();
     if (toInsert.length > 0) {
-      await ctx.repo.insertSitesBulk(
+      const bulk = await ctx.repo.insertSitesBulk(
         toInsert.map((row) => ({ ...row, source: "navsphere" })),
         { hydrate: false },
       );
+      // 去重守卫跳过的行（快照里带了与存量同键的变体重复，如已被 v4 合并的旧 id）：
+      // 它们不在库里，后续标签同步/向量回填必须排除，否则会写出悬空引用。
+      dedupeSkippedIds = new Set(bulk.skipped.map((s) => s.id));
+      if (bulk.skipped.length > 0) {
+        console.warn(
+          `[storage] 快照写回跳过 ${bulk.skipped.length} 条去重冲突站点：${bulk.skipped
+            .map((s) => `${s.id} (${s.url}) -> ${s.existingSiteId ?? "?"}`)
+            .join("; ")}`,
+        );
+      }
     }
 
     // 标签同步的待办收集：SnapshotSiteWrite 刻意不带 tags（批量写行不碰标签表），
@@ -649,7 +660,9 @@ export async function writeNavigationData(
         }
       }
     }
-    const insertedOrRevived = new Set([...toInsert, ...toRevive].map((r) => r.id));
+    const insertedOrRevived = new Set(
+      [...toInsert, ...toRevive].map((r) => r.id).filter((id) => !dedupeSkippedIds.has(id)),
+    );
     for (const row of snapshotSites) {
       const desired = tagsById.get(row.id);
       if (!desired) continue;
@@ -663,7 +676,9 @@ export async function writeNavigationData(
         pendingTagSync.push({ id: row.id, tags: desired });
       }
     }
-    for (const row of [...toUpdate, ...toInsert, ...toRevive]) pendingReindexIds.add(row.id);
+    for (const row of [...toUpdate, ...toInsert, ...toRevive]) {
+      if (!dedupeSkippedIds.has(row.id)) pendingReindexIds.add(row.id);
+    }
 
     // 快照语义：本次未出现的「前端托管」站点/类目视为被删除。
     // 这是"全量对齐"必须付的代价，也是它比 diff 更可靠的原因。

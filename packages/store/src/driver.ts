@@ -102,6 +102,7 @@ CREATE TABLE IF NOT EXISTS sites (
   visit_count INTEGER NOT NULL DEFAULT 0,
   last_visited_at INTEGER,
   trend_score REAL NOT NULL DEFAULT 0,
+  url_key TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -928,6 +929,7 @@ CREATE TABLE IF NOT EXISTS sites (
   visit_count INTEGER NOT NULL DEFAULT 0,
   last_visited_at BIGINT,
   trend_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+  url_key TEXT NOT NULL DEFAULT '',
   created_at BIGINT NOT NULL,
   updated_at BIGINT NOT NULL
 );

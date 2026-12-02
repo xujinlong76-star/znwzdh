@@ -31,6 +31,7 @@ import {
 } from "../migrate.ts";
 import { migrateEventsReplayIndex } from "./events-replay.ts";
 import { migrateEventsNullSiteIdempotency } from "./events-null-site-idempotency.ts";
+import { dedupeSitesV4 } from "../site-dedupe.ts";
 
 export interface MigrationRecord {
   version: string;
@@ -360,6 +361,19 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       await migrateEventsNullSiteIdempotency(db);
     },
     checksum: "v1_events_null_site_idempotency",
+  },
+  {
+    // 2026-12-02：全站网址去重 v4。v3 的 canonical key 刻意保留 www/scheme/query
+    // 且要求标题全等，变体重复漏网（实况盘点键相等 22 组等）。v4 以 siteDedupeKey
+    // 宽归一化 + 同主机同标题路径变体 + 重定向证据 + 人工核实对合并存量重复，
+    // 并落 url_key 列与部分唯一索引作入库守卫底座。首次执行必须真写（dryRun:false），
+    // 与 20261107 同口径；附属冲突对跳过并记 migration_failures，不强删。
+    version: "20261202_site_dedupe_v4",
+    name: "站点去重 v4：变体重复合并与 url_key 守卫底座",
+    up: async (db: Db) => {
+      await dedupeSitesV4(db, { dryRun: false });
+    },
+    checksum: "v1_site_dedupe_v4",
   },
 ];
 

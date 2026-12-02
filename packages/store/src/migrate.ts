@@ -57,6 +57,9 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
   // 等于旧部署的类目清扫从未生效。
   { table: "sites", column: "sub_category_id", sqlite: "TEXT", pg: "TEXT" },
   { table: "sites", column: "metadata", sqlite: "TEXT", pg: "TEXT" },
+  // 站点去重键（2026-12-02 去重 v4）：siteDedupeKey 归一化结果，入库守卫与
+  // 部分唯一索引 sites_url_key_uniq 的底座。存量行由 dedupeSitesV4 回填。
+  { table: "sites", column: "url_key", sqlite: "TEXT NOT NULL DEFAULT ''", pg: "TEXT NOT NULL DEFAULT ''" },
   { table: "users", column: "email", sqlite: "TEXT", pg: "TEXT" },
   { table: "users", column: "avatar", sqlite: "TEXT", pg: "TEXT" },
   // 通知链接（C-4）：通知体改成人话后，作者要点开能看到结果——outbox 与
@@ -1023,7 +1026,7 @@ export async function migrateNavVersionTriggers(db: { dialect: string; sqlite?: 
   for (const sqlText of statements) await execSql(db, sqlText);
 }
 
-async function tableColumns(db: { dialect: string; sqlite?: any; pg?: any }, table: string): Promise<Set<string> | null> {
+export async function tableColumns(db: { dialect: string; sqlite?: any; pg?: any }, table: string): Promise<Set<string> | null> {
   if (db.dialect !== "pg" && db.sqlite) {
     const prepared = db.sqlite.prepare("PRAGMA table_info(" + table + ")").all() as
       | Array<{ name: string }>

@@ -33,6 +33,7 @@ import {
 } from '@/lib/exam-calendar'
 import { ExamCountdown } from './exam-countdown'
 import { GuokaoAdmissionReminderIsland } from '@/components/guokao-admission-reminder'
+import { WeekendDualExamCard } from '@/components/weekend-dual-exam-card'
 import { MyExamTracker } from './my-exam-tracker'
 
 /**
@@ -166,6 +167,10 @@ export default async function ExamPage() {
             </div>
           </div>
         </div>
+
+        {/* C8 本周末双考聚合提醒卡：hero 与倒计时卡之间独立 section；
+            门控在组件内（北京时间 12-02–12-06 可见，12-07 起整区隐藏）。 */}
+        <WeekendDualExamCard />
 
         {/* 倒计时卡 + 时间轴 */}
         <section aria-labelledby="exam-countdown-heading">

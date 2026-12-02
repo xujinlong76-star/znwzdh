@@ -118,8 +118,20 @@ export const SCENE_PACKS: ScenePack[] = [
     description: "想看短剧先找对平台。这个场景先给短剧平台，再补长剧与电影的在线视频站，照着顺序打开就能看；平台的收费情况以打开后的页面为准。",
     intro: "我想看短剧",
     steps: [
-      { label: "第一步：找短剧平台", queries: ["短剧"] },
-      { label: "第二步：看长剧与电影", queries: ["影视", "在线视频"] },
+      {
+        label: "第一步：找短剧平台",
+        queries: ["短剧"],
+        // 只留看剧平台：免费短剧 + 平台短剧；B 端分发后台与创作 AI 不进这一步
+        categories: ["reg-short-drama-free", "reg-short-drama-platform"],
+      },
+      {
+        label: "第二步：看长剧与电影",
+        queries: ["影视", "在线视频"],
+        // 只留在线视频站：视频平台 + 平台短剧（长视频平台的站内入口）；
+        // 真实库无「长剧/电影」专属分类，这两类是现成最贴近的 id，不新建分类。
+        // 挡住「在线视频」被改写成「视频」后命中分发站简介（快手「上传视频」）的泄漏路径。
+        categories: ["reg-video-platforms", "reg-short-drama-platform"],
+      },
     ],
   },
   {
@@ -180,7 +192,13 @@ export const SCENE_PACKS: ScenePack[] = [
       { label: "第一步：找小说 IP 与题材", queries: ["小说", "免费小说"] },
       { label: "第二步：一键生成漫剧", queries: ["漫剧", "AI 短剧"] },
       { label: "第三步：配音与剪辑成片", queries: ["配音", "视频剪辑"] },
-      { label: "第四步：发布到短剧平台", queries: ["短剧", "漫剧平台"] },
+      {
+        label: "第四步：发布到短剧平台",
+        queries: ["短剧", "漫剧"],
+        // 不用「漫剧平台」：泛词「平台」会命中分发站文案（优酷内容合作平台排第 6、快手排第 8，临界泄漏）；
+        // 直接加门控会让分发站合法出现在这一步，与 dump 断言「分发站只出现在 make-drama 第六步」冲突（已实测变红），
+        // 故先改查询词堵住泛词命中口，门控 + 断言口径升级留待 coordinator 定夺。
+      },
     ],
   },
   {

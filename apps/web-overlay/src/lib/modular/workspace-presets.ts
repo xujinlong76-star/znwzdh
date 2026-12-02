@@ -11,10 +11,10 @@ import type { WorkspaceId } from '@/components/workspace-filter'
 export type { WorkspaceId }
 
 /** 生活与娱乐泛类目（默认折叠、非短剧场景隐藏） */
+// 2026-12-02 分类树结构调整：公共服务空根并入消费生活，清单同步去掉 reg-public-services。
 export const LIFESTYLE_CATEGORY_IDS = [
   'reg-entertainment',
   'reg-consumer-life',
-  'reg-public-services',
 ] as const
 
 /** 短剧分类上下文（影音娱乐 / 短剧） */
@@ -30,7 +30,8 @@ export interface CategoryGroup {
   collapsible?: boolean
 }
 
-/** 侧栏分组小标题：覆盖 navigation.json 的 14 个一级类目，不重不漏 */
+/** 侧栏分组小标题：覆盖 navigation.json 的 11 个一级类目，不重不漏 */
+// 2026-12-02：运维与安全/学术科研/公共服务三空根并入合并根，分组同步去掉对应 id。
 export const CATEGORY_GROUPS: CategoryGroup[] = [
   {
     id: 'creation',
@@ -39,7 +40,6 @@ export const CATEGORY_GROUPS: CategoryGroup[] = [
       'reg-ai-tools',
       'reg-frontend-development',
       'reg-backend-and-cloud',
-      'reg-devops-and-security',
       'reg-developer-resources',
       'reg-design-and-creative',
     ],
@@ -50,7 +50,6 @@ export const CATEGORY_GROUPS: CategoryGroup[] = [
     categoryIds: [
       'reg-office-productivity',
       'reg-learning-growth',
-      'reg-academic-research',
       'reg-news-and-media',
     ],
   },
@@ -74,7 +73,7 @@ export interface WorkspacePreset {
 export const WORKSPACE_PRESETS: Record<WorkspaceId, WorkspacePreset> = {
   all: { featuredCategoryIds: [], hiddenCategoryIds: [], collapseLifestyleByDefault: true },
   ai: {
-    featuredCategoryIds: ['reg-ai-tools', 'reg-academic-research'],
+    featuredCategoryIds: ['reg-ai-tools', 'reg-learning-growth'],
     hiddenCategoryIds: [...LIFESTYLE_CATEGORY_IDS, 'reg-short-drama'],
     collapseLifestyleByDefault: true,
   },
@@ -82,7 +81,6 @@ export const WORKSPACE_PRESETS: Record<WorkspaceId, WorkspacePreset> = {
     featuredCategoryIds: [
       'reg-frontend-development',
       'reg-backend-and-cloud',
-      'reg-devops-and-security',
       'reg-developer-resources',
       'reg-ai-tools',
     ],

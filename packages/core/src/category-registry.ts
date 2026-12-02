@@ -53,6 +53,12 @@ export function registryId(slug: string): string {
   return `reg-${slug}`;
 }
 
+// 2026-12-02 分类树结构调整（William 点选「拆胖叶+新建叶+清空根」）：
+// 5 个库里 0 子叶 0 站的空根（运维与安全/数据与分析/学术科研/游戏电竞/公共服务）
+// 并入实况库早已合并的根（叶子按实况父级归位，被删根名走合并根 altLabels/legacyTitles
+// 继续解析）；新增 4 叶：MCP 生态、AI PPT（拆智能体与自动化/AI 写作办公两胖叶）、
+// 影音与自建服务（「家庭影音与自建服务」9 单位超 7 单位上限，注册标题取合规名、
+// 长名走 altLabels 解析）、CRM 与企业管理。根数 19→14。
 export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
   {
     slug: "ai-tools",
@@ -69,8 +75,10 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       { slug: "ai-video-generation", title: "AI 视频生成", titleEn: "AI Video Generation", description: "文生视频、数字人与视频编辑模型", altLabels: ["AI 视频", "文生视频", "Sora", "可灵"] },
       { slug: "ai-audio-voice", title: "AI 音频语音", titleEn: "AI Audio & Voice", description: "语音合成、识别、克隆与音频生成", legacyTitles: ["AI 音频与语音", "语音克隆与变声"] },
       { slug: "ai-writing-office", title: "AI 写作办公", titleEn: "AI Writing & Office", description: "AI 写作、PPT 与办公流程助手", legacyTitles: ["AI 写作与办公", "AI 创作与智能工具", "AI 营销与内容生成"] },
+      { slug: "ai-ppt", title: "AI PPT", titleEn: "AI PPT", description: "AI 生成演示文稿与幻灯片工具", altLabels: ["AI 演示", "AI 幻灯片", "智能 PPT"] },
       { slug: "ai-search-knowledge", title: "AI 搜索知识", titleEn: "AI Search & Knowledge", description: "AI 搜索引擎、知识问答与深度研究", legacyTitles: ["AI 搜索与知识"] },
       { slug: "agents-and-automation", title: "智能体与自动化", titleEn: "Agents & Automation", description: "Agent 框架、工作流与自动化编排", legacyTitles: ["智能体与自动化"] },
+      { slug: "mcp-ecosystem", title: "MCP 生态", titleEn: "MCP Ecosystem", description: "MCP 服务器、客户端、SDK 与注册表生态", altLabels: ["Model Context Protocol", "MCP 服务器", "MCP 工具"] },
       { slug: "prompt-engineering", title: "提示词工程", titleEn: "Prompt Engineering", description: "提示词库、Prompt 优化与 Agent 指令设计", altLabels: ["提示工程", "Prompt", "提示词"], legacyTitles: ["提示词工程", "提示词与资源"] },
       { slug: "vector-db-and-rag", title: "向量库与 RAG", titleEn: "Vector DB & RAG", description: "向量数据库、嵌入与检索增强应用", legacyTitles: ["向量库与 RAG 应用"] },
       { slug: "model-training-and-finetuning", title: "模型训练与微调", titleEn: "Model Training & Finetuning", description: "训练平台、微调框架与训练数据开发", legacyTitles: ["模型微调与训练平台"] },
@@ -85,6 +93,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       // 注册标题取合规短名（「AI 视频剪辑与编辑」8.5 单位超 7 单位上限）；线上标题走 legacyTitles 继续解析。
       { slug: "ai-video-editing", title: "AI 视频剪辑", titleEn: "AI Video Editing", description: "AI 驱动的视频剪辑、重构、短视频生产工具", legacyTitles: ["AI 视频剪辑与编辑"] },
       { slug: "ai-image-editing", title: "AI 图像编辑", titleEn: "AI Image Editing", description: "AI 驱动的图像编辑、抠图、后期处理工具" },
+      { slug: "ai-safety-and-alignment", title: "AI 安全与对齐", titleEn: "AI Safety & Alignment", description: "对齐研究、红队与合规评测", legacyTitles: ["AI 安全与对齐研究"] },
     ],
   },
   {
@@ -118,7 +127,8 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     titleEn: "Backend & Cloud",
     icon: "cloud",
     description: "运行时、数据库与基础设施",
-    altLabels: ["后端", "云端"],
+    altLabels: ["后端", "云端", "运维", "DevOps", "数据分析"],
+    legacyTitles: ["运维与安全", "数据与分析"],
     sort: 3,
     leaves: [
       { slug: "languages-and-runtimes", title: "语言与运行时", titleEn: "Languages & Runtimes", description: "编程语言官网、运行时与版本管理", legacyTitles: ["语言与运行时"] },
@@ -134,27 +144,21 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       { slug: "distributed-and-ratelimit", title: "分布式与限流", titleEn: "Distributed & Rate Limiting", description: "协调服务、限流熔断与架构资料", legacyTitles: ["分布式协调与限流", "架构学习与社区"] },
       { slug: "inference-and-deployment", title: "推理与端侧", titleEn: "Inference & Edge Frameworks", description: "端侧推理、大模型量化、编译引擎与推理加速", altLabels: ["模型推理", "端侧框架", "本地推理", "llama.cpp", "vLLM"], legacyTitles: ["推理部署与端侧框架", "AI 硬件与本地推理"] },
       { slug: "xinchuang-and-private-cloud", title: "信创与私有云", titleEn: "Domestic Stack & Private Cloud", description: "国产化替代与私有化部署方案", legacyTitles: ["国产化信创与私有云"] },
-    ],
-  },
-  {
-    slug: "devops-and-security",
-    title: "运维与安全",
-    titleEn: "DevOps & Security",
-    icon: "shield",
-    description: "发布、监控与防护",
-    altLabels: ["运维", "DevOps", "开发运维", "开发工具"],
-    sort: 4,
-    leaves: [
       { slug: "observability-and-monitoring", title: "可观测与监控", titleEn: "Observability & Monitoring", description: "指标、日志、链路与告警平台", legacyTitles: ["可观测性与监控"] },
       { slug: "ci-cd-and-releases", title: "持续交付", titleEn: "CI/CD & Releases", description: "流水线、制品库与发布管理", legacyTitles: ["CI/CD 与发布"] },
       { slug: "gateway-and-traffic", title: "网关与流量", titleEn: "Gateway & Traffic", description: "负载均衡、服务网格与流量治理", legacyTitles: ["网关与流量治理"] },
       { slug: "app-and-key-security", title: "应用与密钥安全", titleEn: "App & Secret Security", description: "应用防护、密钥管理与供应链合规", legacyTitles: ["安全与密钥管理", "供应链与安全合规", "安全与合规"] },
-      { slug: "ai-safety-and-alignment", title: "AI 安全与对齐", titleEn: "AI Safety & Alignment", description: "对齐研究、红队与合规评测", legacyTitles: ["AI 安全与对齐研究"] },
       { slug: "testing-and-load", title: "测试与压测", titleEn: "Testing & Load", description: "自动化测试、性能压测与质量平台", legacyTitles: ["测试与性能压测"] },
       { slug: "network-and-speedtest", title: "网络与测速", titleEn: "Network & Speedtest", description: "网络诊断、测速与协议资料", legacyTitles: ["网络诊断与测速"] },
       { slug: "backup-and-recovery", title: "备份与恢复", titleEn: "Backup & Recovery", description: "数据备份、灾难恢复与取证", legacyTitles: ["备份与数据恢复"] },
       { slug: "passwords-and-privacy", title: "密码与隐私", titleEn: "Passwords & Privacy", description: "密码管理器、匿名化与隐私工具", legacyTitles: ["密码与隐私安全"] },
       { slug: "sre-and-postmortem", title: "SRE 与复盘", titleEn: "SRE & Postmortem", description: "站点可靠性手册与故障复盘库", legacyTitles: ["SRE 手册与故障复盘库"] },
+      { slug: "bi-and-reporting", title: "BI 与报表", titleEn: "BI & Reporting", description: "商业智能、仪表盘与报表平台" },
+      { slug: "data-visualization", title: "数据可视化", titleEn: "Data Visualization", description: "图表库、可视化叙事与图形语法", legacyTitles: ["数据可视化与图表工具"] },
+      { slug: "product-analytics", title: "埋点与分析", titleEn: "Product Analytics", description: "埋点SDK、用户分析与 CRM 数据", legacyTitles: ["数据分析与埋点", "客户数据与 CRM 平台"] },
+      { slug: "data-collection", title: "数据采集与清洗", titleEn: "Data Collection & Cleaning", description: "爬虫、抽取与数据质量工具" },
+      { slug: "data-integration-etl", title: "数据集成 ETL", titleEn: "Data Integration & ETL", description: "数据管道、仓库与湖仓一体" },
+      { slug: "seo-and-growth", title: "SEO 与增长", titleEn: "SEO & Growth", description: "关键词、收录诊断与转化实验", legacyTitles: ["SEO 与关键词工具", "A/B 测试与转化优化"] },
     ],
   },
   {
@@ -164,7 +168,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     icon: "laptop",
     description: "托管、文档、演练与速查",
     altLabels: ["开发者工具包", "开发资源"],
-    sort: 5,
+    sort: 4,
     leaves: [
       { slug: "code-hosting", title: "代码托管", titleEn: "Code Hosting", description: "仓库托管、代码搜索与协作平台", legacyTitles: ["代码托管与协作", "开源社区与代码搜索"] },
       { slug: "qa-communities", title: "问答社区", titleEn: "Q&A Communities", description: "技术问答、论坛与知识社区", legacyTitles: ["问答与知识社区", "社区资讯与学习", "学习社区与问答", "知识问答与百科"] },
@@ -185,7 +189,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     icon: "palette",
     description: "灵感、UI、字体与品牌",
     altLabels: ["设计资源", "设计素材"],
-    sort: 6,
+    sort: 5,
     leaves: [
       { slug: "inspiration-and-showcase", title: "灵感与作品集", titleEn: "Inspiration & Showcase", description: "作品社区、评审与求职作品集", legacyTitles: ["灵感社区与作品集", "设计求职与作品集平台", "在线设计", "在线工具合集"] },
       { slug: "ui-assets", title: "UI 资源素材", titleEn: "UI Assets", description: "界面套件、模型与插件素材", legacyTitles: ["UI 资源与组件素材"] },
@@ -211,9 +215,10 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     icon: "briefcase",
     description: "文档协作、笔记与桌面工具",
     altLabels: ["常用工具"],
-    sort: 7,
+    sort: 6,
     leaves: [
       { slug: "office-suites", title: "办公套件", titleEn: "Office Suites", description: "文档表格幻灯片套件与模板", legacyTitles: ["办公套件与文档"] },
+      { slug: "crm-and-enterprise-management", title: "CRM 与企业管理", titleEn: "CRM & Enterprise Management", description: "CRM、ERP 与企业客户管理平台", altLabels: ["客户关系管理", "CRM 系统", "企业管理软件"] },
       { slug: "collaborative-docs", title: "协作文档", titleEn: "Collaborative Docs", description: "在线文档、表格与团队空间", legacyTitles: ["在线文档与协作", "协作与效率工具"] },
       { slug: "notes-and-pkb", title: "笔记与知识库", titleEn: "Notes & Knowledge Bases", description: "笔记应用、维基与个人知识体系", legacyTitles: ["笔记与个人知识库", "知识库与笔记体系", "效率笔记与待办"] },
       { slug: "instant-messaging", title: "即时沟通", titleEn: "Instant Messaging", description: "团队 IM、屏幕共享与消息网关", legacyTitles: ["即时沟通", "远程协作与屏幕共享"] },
@@ -235,30 +240,14 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     ],
   },
   {
-    slug: "data-and-analytics",
-    title: "数据与分析",
-    titleEn: "Data & Analytics",
-    icon: "database",
-    description: "BI、埋点与可视化",
-    altLabels: ["数据分析"],
-    sort: 8,
-    leaves: [
-      { slug: "bi-and-reporting", title: "BI 与报表", titleEn: "BI & Reporting", description: "商业智能、仪表盘与报表平台" },
-      { slug: "data-visualization", title: "数据可视化", titleEn: "Data Visualization", description: "图表库、可视化叙事与图形语法", legacyTitles: ["数据可视化与图表工具"] },
-      { slug: "product-analytics", title: "埋点与分析", titleEn: "Product Analytics", description: "埋点SDK、用户分析与 CRM 数据", legacyTitles: ["数据分析与埋点", "客户数据与 CRM 平台"] },
-      { slug: "data-collection", title: "数据采集与清洗", titleEn: "Data Collection & Cleaning", description: "爬虫、抽取与数据质量工具" },
-      { slug: "data-integration-etl", title: "数据集成 ETL", titleEn: "Data Integration & ETL", description: "数据管道、仓库与湖仓一体" },
-      { slug: "seo-and-growth", title: "SEO 与增长", titleEn: "SEO & Growth", description: "关键词、收录诊断与转化实验", legacyTitles: ["SEO 与关键词工具", "A/B 测试与转化优化"] },
-    ],
-  },
-  {
     slug: "learning-growth",
     title: "学习成长",
     titleEn: "Learning & Growth",
     icon: "bookopen",
     description: "课程、考试、语言与技能",
-    altLabels: ["学习教育", "学习"],
-    sort: 9,
+    altLabels: ["学习教育", "学习", "学术", "科研"],
+    legacyTitles: ["学术科研"],
+    sort: 7,
     leaves: [
       { slug: "k12-and-enrollment", title: "K12 与升学", titleEn: "K12 & Enrollment", description: "基础教育、招考政策与备课资源", legacyTitles: ["K12 与升学辅导", "教育政策与招考信息", "教师教案与备课资源", "教育资讯与资源", "教育考试"] },
       { slug: "higher-education", title: "高等学历", titleEn: "Higher Education", description: "高校官网、学籍学历与升学考试", legacyTitles: ["高校官网与学籍查询", "考试与学历提升"] },
@@ -282,17 +271,6 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       { slug: "exam-prep", title: "考试备考", titleEn: "Exam Prep", description: "公务员、考研等考试的官方报名入口与备考平台" },
       // 2026-11-29 P1 清洗切片 3：网络小说与阅读（8 站，影音娱乐网络小说整组错类移入）。
       { slug: "web-novels-reading", title: "网络小说与阅读", titleEn: "Web Novels Reading", description: "网络小说阅读、投稿、连载平台" },
-    ],
-  },
-  {
-    slug: "academic-research",
-    title: "学术科研",
-    titleEn: "Academic Research",
-    icon: "book",
-    description: "文献、检索与学术出版",
-    altLabels: ["科研", "学术"],
-    sort: 10,
-    leaves: [
       { slug: "literature-search", title: "文献检索", titleEn: "Literature Search", description: "数据库、索引与全文检索入口", legacyTitles: ["学术文献与科研工具", "学术检索与论文写作", "海外医疗与学术文献"] },
       { slug: "paper-writing", title: "论文写作", titleEn: "Paper Writing", description: "写作辅助、排版与引用格式" },
       { slug: "research-management", title: "科研管理", titleEn: "Research Management", description: "文献管理、项目与实验室工具", legacyTitles: ["科研工具与文献管理"] },
@@ -309,7 +287,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     icon: "filetext",
     description: "权威媒体、垂类资讯与核查",
     altLabels: ["媒体资讯", "资讯"],
-    sort: 11,
+    sort: 8,
     leaves: [
       { slug: "official-releases", title: "权威与政务发布", titleEn: "Official Releases", description: "党报党刊、部委与官方发布", legacyTitles: ["权威媒体与政务发布"] },
       { slug: "general-news-portals", title: "门户综合资讯", titleEn: "General News Portals", description: "综合门户与头条聚合", legacyTitles: ["门户与综合资讯", "新闻资讯"] },
@@ -332,7 +310,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     icon: "edit",
     description: "自媒体、排版与音视频制作",
     altLabels: ["自媒体工具包", "创作"],
-    sort: 12,
+    sort: 9,
     leaves: [
       { slug: "writing-and-layout", title: "图文创作排版", titleEn: "Writing & Layout", description: "编辑器、排版与图文素材", legacyTitles: ["内容创作与排版", "营销学习与案例库"] },
       { slug: "video-editing", title: "视频剪辑后期", titleEn: "Video Editing", description: "剪辑、特效与字幕后期工具", legacyTitles: ["视频剪辑与后期", "视频创作与剪辑工具"] },
@@ -357,7 +335,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     icon: "users",
     description: "招聘、简历、面试与劳动权益",
     altLabels: ["招聘", "求职"],
-    sort: 13,
+    sort: 10,
     leaves: [
       { slug: "general-job-boards", title: "综合招聘", titleEn: "General Job Boards", description: "全行业招聘平台与垂直岗位", legacyTitles: ["综合招聘平台", "教师招聘与教育人才", "行业垂直招聘平台"] },
       { slug: "tech-hiring", title: "技术招聘", titleEn: "Tech Hiring", description: "研发岗位、大厂内推与开发者简历", legacyTitles: ["互联网与科技招聘", "互联网大厂与科技公司招聘", "开发者求职与简历"] },
@@ -382,7 +360,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     icon: "layers",
     description: "银行、证券、基金与个人财务",
     altLabels: ["投资者工具包", "金融"],
-    sort: 14,
+    sort: 11,
     leaves: [
       { slug: "banking", title: "银行", titleEn: "Banking", description: "商业银行、网银与网点服务", legacyTitles: ["银行与网上银行"] },
       { slug: "securities-and-quotes", title: "证券与行情", titleEn: "Securities & Quotes", description: "券商、行情软件与投资社区", legacyTitles: ["证券公司与行情软件", "投资社区与财商学习", "海外券商与全球市场"] },
@@ -406,10 +384,12 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     titleEn: "Entertainment",
     icon: "film",
     description: "长短视频、音乐、播客与演出",
-    altLabels: ["娱乐", "影音"],
-    sort: 15,
+    altLabels: ["娱乐", "影音", "游戏"],
+    legacyTitles: ["游戏电竞"],
+    sort: 12,
     leaves: [
       { slug: "long-video", title: "长视频", titleEn: "Long Video", description: "剧集、电影与综合视频平台", legacyTitles: ["长视频平台", "视频影音"] },
+      { slug: "home-media-and-self-hosted", title: "影音与自建服务", titleEn: "Home Media & Self-Hosted", description: "自建影音服务器、媒体库与家庭流媒体服务", altLabels: ["家庭影音与自建服务", "家庭影音", "媒体服务器", "NAS 影音"] },
       { slug: "short-video", title: "短视频", titleEn: "Short Video", description: "短视频与中视频社区", legacyTitles: ["短视频平台", "短视频与视频新闻"] },
       { slug: "music", title: "音乐", titleEn: "Music", description: "流媒体音乐、曲库与歌词", legacyTitles: ["在线音乐", "音乐音频"] },
       { slug: "podcast-and-audiobooks", title: "播客与有声书", titleEn: "Podcasts & Audiobooks", description: "播客托管、有声书与听书", legacyTitles: ["播客与有声书", "音频与播客资讯"] },
@@ -424,17 +404,6 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       { slug: "cinema-ticketing", title: "影院票务", titleEn: "Cinema Ticketing", description: "院线、排片与购票平台", legacyTitles: ["电影院线与购票"] },
       { slug: "film-criticism", title: "影评媒体", titleEn: "Film Criticism", description: "影评刊物、行业观察与影史资料", legacyTitles: ["影视行业与影评媒体"] },
       { slug: "video-platforms", title: "视频平台", titleEn: "Video Platforms", description: "综合视频社区与中长视频平台" },
-    ],
-  },
-  {
-    slug: "gaming-and-esports",
-    title: "游戏电竞",
-    titleEn: "Gaming & Esports",
-    icon: "gamepad2",
-    description: "游戏、赛事、攻略与开发",
-    altLabels: ["游戏"],
-    sort: 16,
-    leaves: [
       { slug: "game-platforms", title: "游戏平台", titleEn: "Game Platforms", description: "PC 与主机商店、折扣比价", legacyTitles: ["游戏平台与商店", "购买比价与折扣追踪", "游戏交易与电竞陪玩"] },
       { slug: "console-and-cloud-gaming", title: "主机与云游戏", titleEn: "Console & Cloud Gaming", description: "主机生态、云游戏与外设硬件", legacyTitles: ["主机与云游戏", "游戏硬件与电竞外设"] },
       { slug: "mobile-game-channels", title: "手游渠道", titleEn: "Mobile Game Channels", description: "手游分发、加速器与官方渠道", legacyTitles: ["手游与分发渠道"] },
@@ -454,8 +423,9 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     titleEn: "Consumer Life",
     icon: "shoppingbag",
     description: "购物、美食、出行、运动与家庭",
-    altLabels: ["生活服务"],
-    sort: 17,
+    altLabels: ["生活服务", "政务", "民生"],
+    legacyTitles: ["公共服务"],
+    sort: 13,
     leaves: [
       { slug: "ecommerce", title: "电商购物", titleEn: "E-commerce", description: "综合商城、品牌店与商家工具", legacyTitles: ["综合电商平台", "品牌官方商城", "团购与本地生活", "供应链与商家工具", "数字商品与虚拟充值", "电商运营与选品", "购物电商", "农产品电商与流通"] },
       { slug: "digital-and-home", title: "数码与家居", titleEn: "Digital & Home", description: "数码家电、家居百货与装修服务", legacyTitles: ["数码家电垂类", "家居百货垂类", "厨具与厨房电器", "家装建材与装修服务", "房产家居"] },
@@ -478,17 +448,6 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       { slug: "store-building", title: "独立站建站", titleEn: "Store Building", description: "独立站建站与品牌官网搭建工具" },
       { slug: "food-and-dining", title: "美食与餐饮", titleEn: "Food & Dining", description: "餐厅、外卖与美食点评平台" },
       { slug: "cross-border-ecommerce", title: "跨境电商", titleEn: "Cross-border Ecommerce", description: "海外购物平台与跨境卖货、开店入口" },
-    ],
-  },
-  {
-    slug: "public-services",
-    title: "公共服务",
-    titleEn: "Public Services",
-    icon: "building",
-    description: "政务、法律、医疗、三农与生命关怀",
-    altLabels: ["政务", "民生"],
-    sort: 18,
-    leaves: [
       { slug: "government-affairs", title: "政务办事", titleEn: "Government Affairs", description: "部委、地方门户与一网通办", legacyTitles: ["中央政府与部委", "地方政府门户", "政务服务与一网通办", "公共数据与统计", "政务办事", "政府法制与监管", "交通管理与车辆业务"] },
       { slug: "social-security-and-housing-fund", title: "社保公积金", titleEn: "Social Security & Housing Fund", description: "社保、医保与住房公积金", legacyTitles: ["社保与医保", "公积金与住房保障"] },
       { slug: "household-and-entry-exit", title: "户籍与出入境", titleEn: "Household & Entry-Exit", description: "户籍、护照签证与出入境口岸", legacyTitles: ["户政与出入境", "签证与出入境服务"] },
@@ -513,7 +472,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     titleEn: "Short Drama",
     icon: "clapperboard",
     description: "热门免费短剧与各平台短剧入口",
-    sort: 19,
+    sort: 14,
     leaves: [
       // 注册标题取合规短名「畅看短剧」：「免费」是定价轴禁词（taxonomy-rules BANNED_CATEGORY_AXES），
       // 不能进注册标题；线上标题「免费短剧」走 legacyTitles 继续解析，不改用户已见的目录名。

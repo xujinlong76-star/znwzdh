@@ -1,0 +1,123 @@
+// 首页 SEO 合成的 Map 形状回归测试（W307 · P0 热修）。
+//
+// 事故：page.tsx 的 totalCollected 曾写成 rawCounts.reduce(...)，而
+// loadActiveCategoryCounts 返回的是 Map<string, number>（lib/server/categories.ts:84），
+// Map 没有 reduce → 首页 500，全站 e2e webServer 起不来。
+//
+// 为什么当时没测出来（W292 运行时捕获）：那次用了「行数组」形状的桩，
+// 与真实返回类型不符，所以 Map 崩溃被桩掩盖。
+// 本测试的**唯一价值**就是钉真实输入形状——桩必须是 Map，且必须走短 description 分支。
+//
+// 崩溃是条件触发的（总管 W301 实测补充）：只有 siteData.basic.description
+// 长度 < 60 时才进 getHomeSeo 的合成块，:284 那行才被执行。
+// 所以这里 site.json 必须给**短 description**，否则测不到崩溃路径。
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+afterAll(() => {
+  vi.resetModules()
+})
+
+// —— 真实形状的入口桩 ——
+const state = vi.hoisted(() => ({
+  /** 首页 site.json 的 description；<60 字才进合成分支 */
+  description: '短描述',
+  /** 分类计数：**Map**，与 categories.ts:84 的真实返回类型一致 */
+  counts: new Map<string, number>(),
+  /** 分类树：一个根类 + 一个子类 */
+  categories: [
+    { id: 'c-root', title: '根类', parentId: null, enabled: true },
+    { id: 'c-sub', title: '子类', parentId: 'c-root', enabled: true },
+  ] as unknown[],
+}))
+
+// getData()（page.tsx:67-80）实际是：
+//   Promise.all([loadNavigationCatalog(), getFileContent(SITE_PATH)])
+//   → getProcessedData(navigationLoad.data, siteRaw)
+// 所以要同时桩这三层，且 navigationLoad 必须有 .data / .degraded，
+// 否则 page.tsx:79 读 navigationLoad.data 会 null 崩（第一版就踩了这个）。
+vi.mock('@/lib/data-loader', () => ({
+  getProcessedData: () => ({
+    siteData: {
+      // generateMetadata 还读 keywords / appearance.favicon（page.tsx:325-327），补齐形状
+      basic: {
+        title: '山羊胡网',
+        description: state.description,
+        keywords: '导航',
+      },
+      appearance: { favicon: '/favicon.ico' },
+    },
+    navigationData: { navigationItems: [{ items: [{ id: 'n1', title: 'A', enabled: true }] }] },
+  }),
+}))
+
+vi.mock('@/lib/server/categories', () => ({
+  loadCategories: async () => state.categories,
+  // 关键：返回 Map，不是数组
+  loadActiveCategoryCounts: async () => state.counts,
+  categoryDisplayName: (c: { title: string }) => c.title,
+}))
+
+// 其余与 SEO 无关的重依赖一律桩掉，避免本测试变成集成测试。
+vi.mock('@/lib/server/hub', () => ({ hubGet: async () => null }))
+vi.mock('@/lib/github', () => ({
+  getFileContent: async () => JSON.stringify({ basic: { title: '山羊胡网', description: '短描述' } }),
+}))
+vi.mock('@/lib/navigation-catalog-read', () => ({
+  loadNavigationCatalog: async () => ({ data: { navigationItems: [] }, degraded: null }),
+}))
+vi.mock('@/lib/server/cinema-media', () => ({ getFirstDramaPoster: async () => null }))
+vi.mock('@/lib/seo/origin', () => ({ configuredSiteOrigin: () => 'https://example.com' }))
+vi.mock('@/lib/seo/json-ld', () => ({ webSiteLd: () => ({}), organizationLd: () => ({}) }))
+vi.mock('@/lib/seo/metadata', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/seo/metadata')>('@/lib/seo/metadata')
+  return { ...actual, pageShareMetadata: async () => ({}) }
+})
+vi.mock('@/components/json-ld', () => ({ JsonLd: () => null }))
+vi.mock('@/components/navigation-content', () => ({ NavigationContent: () => null }))
+vi.mock('@/components/home-plugin-spotlight', () => ({ HomePluginSpotlight: () => null }))
+vi.mock('@/components/home-drama-cinema', () => ({}))
+
+async function runGenerateMetadata() {
+  const mod = await import('../src/app/page')
+  return mod.generateMetadata()
+}
+
+beforeEach(() => {
+  state.description = '短描述'
+  state.counts = new Map<string, number>([
+    ['c-root', 120],
+    ['c-sub', 30],
+  ])
+})
+
+describe('首页 SEO 合成：Map 形状不崩且求和正确（W307 P0）', () => {
+  it('短 description 触发合成分支，Map 输入不抛异常', async () => {
+    // 修前：这里会抛 TypeError: rawCounts.reduce is not a function
+    await expect(runGenerateMetadata()).resolves.toBeTruthy()
+  })
+
+  it('totalCollected 等于 Map 值之和（口径：逐类活跃求和）', async () => {
+    const expected = [...state.counts.values()].reduce((a, b) => a + b, 0) // 120 + 30 = 150
+    const meta = await runGenerateMetadata()
+    const desc = String(meta.description ?? '')
+    // 数字必须出现在合成文案里，且等于 Map 求和
+    expect(desc).toContain(String(expected))
+  })
+
+  it('机制断言：换 Map 里的数字，输出必须跟着变', async () => {
+    state.counts = new Map<string, number>([
+      ['c-root', 7],
+      ['c-sub', 5],
+    ])
+    const meta = await runGenerateMetadata()
+    expect(String(meta.description ?? '')).toContain('12') // 7 + 5
+  })
+
+  it('description 够长时跳过合成分支（不读 counts，也不崩）', async () => {
+    state.description = '这是一段足够长的后台自述文案，超过六十个字符就会被视为已经认真写过，因此不该再走真实计数合成分支，避免覆盖运营文案。'
+    // 即便 counts 是空的 Map 也应为正常返回
+    state.counts = new Map<string, number>()
+    const meta = await runGenerateMetadata()
+    expect(String(meta.description ?? '')).toContain('足够长')
+  })
+})

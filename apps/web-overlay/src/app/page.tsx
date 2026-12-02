@@ -281,7 +281,11 @@ const getHomeSeo = cache(async () => {
           ...(c.subCategories ?? []).flatMap((s) => s.items ?? []),
         ])
         .filter((s) => s.enabled !== false)
-      const totalCollected = rawCounts.reduce((sum, r) => sum + (r.sites ?? 0), 0)
+      // loadActiveCategoryCounts 返回的是 Map<categoryId, 在架活跃数>，不是行数组
+      //（categories.ts:84 Promise<Map<string, number>>）。这里对 Map 的值求和：
+      // 口径仍是 W292/W293 定版的「逐类活跃求和 = 在架活跃总数」，只修形状。
+      // 2026-12-02 P0：此处曾写成 rawCounts.reduce(...)，Map 无 reduce → 首页 500。
+      const totalCollected = [...rawCounts.values()].reduce((sum, n) => sum + n, 0)
       const curatedNavigable = navItems.length
       description = homeMetaDescription({
         brand,

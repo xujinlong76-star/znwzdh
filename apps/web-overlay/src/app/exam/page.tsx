@@ -31,6 +31,11 @@ import {
   activeExamReminders,
   nearestExam,
 } from '@/lib/exam-calendar'
+import {
+  activeExams,
+  filterExams,
+  parseExamFilter,
+} from '@/lib/exam-active-filter'
 import { ExamCountdown } from './exam-countdown'
 import { GuokaoAdmissionReminderIsland } from '@/components/guokao-admission-reminder'
 import { MyExamTracker } from './my-exam-tracker'
@@ -87,10 +92,21 @@ async function retryExamPrepSites() {
   revalidatePath('/exam')
 }
 
-export default async function ExamPage() {
+export default async function ExamPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>
+}) {
   const prepSites = await loadExamPrepSites()
   const origin = configuredSiteOrigin()
   const nearest = nearestExam()
+  // 「只看进行中」筛选（2026-12-02）：默认 active，可办级口径
+  // （hasActionableNodes，见 src/lib/exam-active-filter.ts）；?filter=all
+  // 看全部，非法值回落 active。服务端读参直出，首屏不 regression。
+  const nowMs = Date.now()
+  const filter = parseExamFilter((await searchParams)?.filter)
+  const activeList = activeExams(EXAMS, nowMs)
+  const shownExams = filterExams(EXAMS, filter, nowMs)
   // 撞期提醒只读数据层派生（activeExamReminders，过期自动隐藏）：
   // 12-07 起省考两条下线、12-20 起三条全下线，不读 EXAM_REMINDERS 原数组。
   const reminders = activeExamReminders()
@@ -150,7 +166,9 @@ export default async function ExamPage() {
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-2xl">
               {nearest
-                ? `${EXAMS.map((e) => e.shortName).join('、')}——${EXAMS.length}场大考的倒计时与关键节点，一个页面看全。`
+                ? filter === 'active'
+                  ? `进行中 ${shownExams.length} 场：${shownExams.map((e) => e.shortName).join('、')}——倒计时与关键节点；已办完的场次在「全部」里备查。`
+                  : `${EXAMS.map((e) => e.shortName).join('、')}——${EXAMS.length}场大考的倒计时与关键节点，一个页面看全。`
                 : `${EXAMS.map((e) => e.shortName).join('、')}——${EXAMS.length}场大考的时间与关键节点，一个页面看全。`}
             </p>
             <div className="mt-4 pt-3.5 border-t border-border/50 flex flex-wrap items-center gap-2">
@@ -170,13 +188,65 @@ export default async function ExamPage() {
         {/* 倒计时卡 + 时间轴 */}
         <section aria-labelledby="exam-countdown-heading">
           <h2 id="exam-countdown-heading" className="text-lg font-bold text-foreground">
-            {nearest ? `${EXAMS.length}场大考倒计时` : `${EXAMS.length}场大考`}
+            {nearest ? `${shownExams.length}场大考倒计时` : `${EXAMS.length}场大考`}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             关注考试后可逐项勾选考前清单；登录后关注与勾选跟账号走，换设备也不丢，未登录只保存在本机浏览器。
           </p>
+          {/* 只看进行中筛选：顶部带计数 tab 组，默认进行中；进行中为空时
+              下方空态说明已全部结束而非空白页。tab 是服务端直出的链接，
+              44px 触达、键盘可达、aria-current 标明当前态、focus-visible
+              描边；390px 下横向滚动不溢出。口径说明行写清「进行中」的含义，
+              避免用户以为本站只有 8 场考试（C1）。 */}
+          <div
+            className="mt-4 flex gap-2 overflow-x-auto pb-1"
+            role="group"
+            aria-label="考试筛选"
+          >
+            <Link
+              href="/exam"
+              aria-current={filter === 'active' ? 'page' : undefined}
+              className={
+                filter === 'active'
+                  ? 'inline-flex min-h-11 shrink-0 items-center rounded-full border border-sky-500/40 bg-sky-500/10 px-4 text-sm font-semibold text-sky-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 dark:text-sky-400'
+                  : 'inline-flex min-h-11 shrink-0 items-center rounded-full border border-border/60 bg-background/60 px-4 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500'
+              }
+            >
+              进行中（{activeList.length}）
+            </Link>
+            <Link
+              href="/exam?filter=all"
+              aria-current={filter === 'all' ? 'page' : undefined}
+              className={
+                filter === 'all'
+                  ? 'inline-flex min-h-11 shrink-0 items-center rounded-full border border-sky-500/40 bg-sky-500/10 px-4 text-sm font-semibold text-sky-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 dark:text-sky-400'
+                  : 'inline-flex min-h-11 shrink-0 items-center rounded-full border border-border/60 bg-background/60 px-4 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500'
+              }
+            >
+              全部（{EXAMS.length}）
+            </Link>
+          </div>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            「进行中」指仍有可办事项（报名、打印准考证、查分等）；已办完的场次收进「全部」里备查。
+          </p>
+          {filter === 'active' && shownExams.length === 0 ? (
+            <div className="mt-4 rounded-2xl border border-border bg-card p-5">
+              <p className="text-base font-medium text-foreground">
+                近期暂无进行中的考试
+              </p>
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                本轮{EXAMS.length}场考试已全部结束，时间与关键节点备查。
+              </p>
+              <Link
+                href="/exam?filter=all"
+                className="mt-3 inline-flex min-h-11 items-center rounded-full border border-sky-500/25 bg-sky-500/5 px-3.5 text-sm font-medium text-sky-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 dark:text-sky-400"
+              >
+                查看全部{EXAMS.length}场
+              </Link>
+            </div>
+          ) : null}
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            {EXAMS.map((exam) => {
+            {shownExams.map((exam) => {
               const Icon = EXAM_ICONS[exam.id] ?? CalendarDays
               return (
                 <article
@@ -212,7 +282,7 @@ export default async function ExamPage() {
                     <p className="mt-3">
                       <Link
                         href="/exam/guokao-checklist"
-                        className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-sky-700 hover:underline dark:text-sky-400"
+                        className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-sky-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 dark:text-sky-400"
                       >
                         打印前清单：三件事先勾好 →
                       </Link>

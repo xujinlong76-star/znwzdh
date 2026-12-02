@@ -135,6 +135,7 @@ HEAD /api/admin/user-center/metrics
 HEAD /api/ask/status
 HEAD /api/assets/icon
 HEAD /api/backup/restore/status/{jobId}
+HEAD /api/brief/history
 HEAD /api/brief/today
 HEAD /api/categories
 HEAD /api/categories/by-slug/{slug}

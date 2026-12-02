@@ -586,6 +586,43 @@ export interface BriefTodayResponse {
 }
 
 /**
+ * GET /api/brief/history
+ */
+export interface BriefHistoryResponse {
+  ok: true;
+  days: ({
+    date: string;
+    generatedAt: number;
+    opening: string;
+    openingMode: "ai" | "template";
+    newSites: ({
+      id: string;
+      title: string;
+      url: string;
+      description: string | null;
+      createdAt: number;
+      addedOn: string;
+      [key: string]: unknown;
+    })[];
+    newSitesScope: "today" | "recent";
+    hotPicks: ({
+      rank: number;
+      title: string;
+      url: string;
+      hotValue: number | null;
+      hotLabel: string | null;
+      source: string;
+      sourceName: string;
+      fetchedAt: number;
+      [key: string]: unknown;
+    })[];
+    [key: string]: unknown;
+  })[];
+  hasMore: boolean;
+  [key: string]: unknown;
+}
+
+/**
  * GET /api/drama/calendar
  */
 export interface DramaCalendarResponse {
@@ -3682,6 +3719,7 @@ export interface RestContractRoutes {
   "GET /api/admin/notifications/deliveries": NotificationDeliveryListResponse;
   "GET /api/admin/site-reports": SiteReportsListResponse;
   "GET /api/ask/status": AskStatusResponse;
+  "GET /api/brief/history": BriefHistoryResponse;
   "GET /api/brief/today": BriefTodayResponse;
   "GET /api/categories": CategoryListResponse;
   "GET /api/categories/by-slug/{slug}": CategoryPayload;

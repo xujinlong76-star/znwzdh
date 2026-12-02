@@ -12,7 +12,7 @@ import { UNCATEGORIZED_SLUG, isRegistryLeaf, isRegistryRoot } from "@navhub/core
 import { allSeedPluginDefs } from "../src/seed-data/index.ts";
 
 interface SeedShape {
-  sites: Array<{ url: string; title?: string; categorySlug?: string; facets?: Record<string, string[]> }>;
+  sites: Array<{ url: string; title?: string; icon?: string; categorySlug?: string; facets?: Record<string, string[]> }>;
   collections: Array<{
     slug: string;
     title: string;
@@ -86,5 +86,34 @@ describe("种子站点的分类必须挂在权威树的叶子上（G2）", () =>
       .filter((slug) => slug && slug !== UNCATEGORIZED_SLUG && !isRegistryLeaf(slug))
       .filter((slug, i, arr) => arr.indexOf(slug) === i);
     expect(unknown, `这些 categorySlug 不是权威树的叶子：${unknown.join("、")}`).toEqual([]);
+  });
+});
+
+/**
+ * C12（2026-12-03）：番茄小说 href 漂移修复的回归锁。
+ *
+ * 旧址 https://fanqie.com 301 跳到 360 导航少年版（竞品页），
+ * 正确地址是 https://fanqienovel.com（W4 以 dig + 真实 IP 直连验证）。
+ * 新域 /favicon.ico 虽返回 200 但 0 字节不可用，真实 icon 是新站首页
+ * head 声明的 byteimg 地址（实测 200、6940B、96×96 PNG），种子 icon
+ * 须用该地址，不得写 fanqienovel.com/favicon.ico。
+ */
+describe("番茄小说 href 必须用 fanqienovel.com（C12）", () => {
+  it("站点条目的 url 用新址、icon 用新站声明的 byteimg 地址", () => {
+    const site = raw.sites.find((s) => s.title === "番茄小说");
+    expect(site, "种子里找不到「番茄小说」站点").toBeDefined();
+    expect(site!.url).toBe("https://fanqienovel.com");
+    expect(site!.icon).toBe("https://p1-tt.byteimg.com/origin/novel-static/a3621391ca2e537045168afda6722ee9");
+  });
+
+  it("novel-film-tracking 合集引用新址", () => {
+    const col = raw.collections.find((c) => c.slug === "novel-film-tracking");
+    expect(col, "种子里找不到 novel-film-tracking 合集").toBeDefined();
+    const urls = col!.sites.map((entry) => (typeof entry === "string" ? entry : entry.site));
+    expect(urls).toContain("https://fanqienovel.com");
+  });
+
+  it("种子全量不含旧址 fanqie.com", () => {
+    expect(JSON.stringify(raw).includes("fanqie.com"), "种子里仍有旧址 fanqie.com 引用").toBe(false);
   });
 });

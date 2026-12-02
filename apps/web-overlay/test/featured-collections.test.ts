@@ -301,6 +301,19 @@ describe("精选专题（第 5 笔：网购省钱指南、小说影视追更）"
     if (!col2) return;
     expect(seedSiteUrls(col2)).toContain("https://www.douban.com");
   });
+
+  it("番茄小说用 fanqienovel.com（C12：旧址 fanqie.com 301 跳到 360 导航少年版）", () => {
+    const novel = getFeaturedEditorial("novel-film-tracking");
+    expect(novel).toBeDefined();
+    if (!novel) return;
+    const urls = novel.acts.flatMap((a) => a.siteUrls);
+    expect(urls).toContain("https://fanqienovel.com");
+    expect(urls.filter((u) => u.includes("fanqie.com"))).toEqual([]);
+    const col = seedCollection("novel-film-tracking");
+    expect(col).toBeDefined();
+    if (!col) return;
+    expect(seedSiteUrls(col)).toContain("https://fanqienovel.com");
+  });
 });
 
 describe("精选专题（第 6 笔：改造 Agentic AI、AI 编程工具链、前端入门路线）", () => {

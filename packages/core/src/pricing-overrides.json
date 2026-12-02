@@ -29,6 +29,11 @@
   "evidence": "官网设免费层与付费档",
   "title": "通义千问"
  },
+ "qianwen.com": {
+  "pricing": "freemium",
+  "evidence": "官网设免费层与付费档（2026-12-02 href 由 qianwen.aliyun.com 迁至 www.qianwen.com，pricingOverrideKey 去 www. 前缀后键为 qianwen.com；旧键保留做兼容）",
+  "title": "通义千问"
+ },
  "doubao.com": {
   "pricing": "free",
   "evidence": "官方应用免费使用",

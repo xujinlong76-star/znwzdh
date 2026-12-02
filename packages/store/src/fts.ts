@@ -206,7 +206,7 @@ export class SqliteFtsStore implements FullTextStore {
           WHERE ${this.table} MATCH ?
             AND sites.deleted_at IS NULL
             AND sites.enabled = 1
-          ORDER BY bm25(${this.table}, 10.0, 4.0, 6.0, 2.0, 2.0)
+          ORDER BY bm25(${this.table}, 10.0, 4.0, 6.0, 2.0, 2.0), sites.title ASC, sites.url ASC, sites.id ASC
           LIMIT ?`,
       )
       .all(match, limit) as Array<{ siteId: string }>;

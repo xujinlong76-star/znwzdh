@@ -43,15 +43,6 @@ import {
   stripFeaturePrefix,
   syncHiddenCategoriesFromDIY,
 } from '@/lib/modular/feature-mask-store'
-import { Footer } from '@/components/footer'
-// F3（SPEC §3.1）：首页导航降级提示，复用既有页级横幅组件，0 新组件。
-import { HubDegradedNotice } from '@/components/hub-degraded-notice'
-import { BentoStaticGrid } from '@/components/diy/bento-static-grid'
-import {
-  BentoDockBlock,
-  BentoHotlistBlock,
-  BentoSearchBlock,
-} from '@/components/diy/bento-block-widgets'
 import {
   migrateLayoutToV2,
   reconcileBreakpointBlocks,
@@ -59,6 +50,28 @@ import {
   type LayoutBlock,
   type WorkspaceBreakpointKey,
 } from '@/lib/modular/workspace-layout-v2'
+// F3（SPEC §3.1）：首页导航降级提示，复用既有页级横幅组件，0 新组件。
+import { HubDegradedNotice } from '@/components/hub-degraded-notice'
+// Bento 浏览态网格与三类区块只在 workbench 模式渲染（见下方 viewMode 分支），
+// 标准模式访客用不到——静态 import 会让所有人首屏预付这份 JS（2026-12-02
+// /vm/[mode] 首屏预算超限归因的一部分）。改动态加载：ssr 保持默认 true，
+// workbench 变体的服务端 HTML 不变（Zero-CLS 口径不破），客户端 JS 在
+// 真正进入 workbench 时才下载。
+const BentoStaticGrid = dynamic(
+  () => import('@/components/diy/bento-static-grid').then((m) => m.BentoStaticGrid),
+)
+const BentoSearchBlock = dynamic(
+  () => import('@/components/diy/bento-block-widgets').then((m) => m.BentoSearchBlock),
+)
+const BentoDockBlock = dynamic(
+  () => import('@/components/diy/bento-block-widgets').then((m) => m.BentoDockBlock),
+)
+const BentoHotlistBlock = dynamic(
+  () => import('@/components/diy/bento-block-widgets').then((m) => m.BentoHotlistBlock),
+)
+// Footer 在页面最底部：SSR HTML 照常下发（链接可点），水合 JS 延迟到
+// chunk 到达，不占首屏预算。
+const Footer = dynamic(() => import('@/components/footer').then((m) => m.Footer))
 const BentoWorkspaceCanvas = dynamic(
   () => import('@/components/diy/bento-workspace-canvas').then((m) => m.BentoWorkspaceCanvas),
   { ssr: false, loading: () => null },

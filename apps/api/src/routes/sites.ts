@@ -729,7 +729,24 @@ ${peerContext}
     const site = await ctx.repo.updateSite(id, patch);
     if (!site) { reply.code(404); return { error: "站点不存在" }; }
     await indexSite(ctx, site.id, site.title, site.description ?? null, site.url);
-    await ctx.repo.audit({ ip: req.ip, actor: req.auth.actor, actorKind: req.auth.kind, action: "site.update", target: id, diff: { before, after: patch } });
+    // URL 变了就入队单站复查：巡检刷新队列按「最久未查」排序、不给 broken
+    // 站优先权（jobs.ts patrolTargets），只改 URL 不复查会让修好的链接长期
+    // 藏着（2026-12-02 wasm-pack 死链修复时实证）。状态由探活诚实决定：
+    // 健康→active，仍死→保持 broken 并刷新证据。不用 enqueueJobIfAbsent——
+    // 它按 kind 去重，有巡检任务在队时会把单站复查吞掉。入队失败不回滚
+    // 已成功的更新（巡检兜底），但 warn + 审计里留痕。
+    let recheckJobId: string | null = null;
+    if (patch.url !== undefined && patch.url !== before.url) {
+      try {
+        recheckJobId = await ctx.repo.enqueueJob("health_check", { siteId: id });
+      } catch (err) {
+        console.warn("[navhub] URL 变更后入队复查失败，靠巡检兜底", {
+          siteId: id,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+    await ctx.repo.audit({ ip: req.ip, actor: req.auth.actor, actorKind: req.auth.kind, action: "site.update", target: id, diff: { before, after: patch, ...(recheckJobId ? { recheckJobId } : {}) } });
     return site;
   });
 

@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-02.3",
+  "version": "2026-12-02.4",
   "generatedAt": "2026-12-02",
   "source": "popularity-scores.csv（Tranco/Majestic/Umbrella/CrUX/CommonCrawl 合成 composite_score，口径见 02-popularity-methodology.md；2026-12-02 全集版覆盖种子站 + 实况库全集站，平台目录条目含 +platform_catalog 折扣）",
   "scoreScale": "0-100；score=0 且 source=no_public_rank_evidence@… = 已评估、无公开排名证据（叶内排尾）；source 为空仅表示数据文件未回填",
@@ -6486,7 +6486,7 @@
     },
     {
       "id": "35653dd4-62ec-464a-a5d2-55a75a19d1d8",
-      "url": "https://rustwasm.github.io/wasm-pack/",
+      "url": "https://rustwasm.github.io/docs/wasm-pack/",
       "score": 55.66,
       "tier": "T3_top10k",
       "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
@@ -24077,7 +24077,7 @@
     },
     {
       "id": "c8ad2913-d1f4-4841-97d2-08de04e94d05",
-      "url": "https://rustwasm.github.io/wasm-bindgen/",
+      "url": "https://rustwasm.github.io/docs/wasm-bindgen/",
       "score": 55.66,
       "tier": "T3_top10k",
       "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"

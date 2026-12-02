@@ -10,8 +10,21 @@ import { useMemo, useState, useCallback, useEffect, useRef, memo, startTransitio
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { NavigationCard } from '@/components/navigation-card'
-import { CategoryInSituControls } from '@/components/category-in-situ-controls'
 import { HorizontalScrollFade } from '@/components/horizontal-scroll-fade'
+/**
+ * 分类原位编辑控件（Bundle 瘦身 2026-12-03）：本体约 13KB 源码，只在 DIY
+ * 编辑态才渲染（两处渲染点均被 `isEditingLayout &&` 门控，正常访客首屏
+ * 永不渲染），故改 next/dynamic 移出 `/` 与 `/vm/[mode]` 初始 chunk。
+ * 用默认 ssr:true（不加 ssr:false）：编辑态本就是客户端交互，首屏不渲染
+ * 即不拉 chunk；且保留 SSR 能力，避免页脚式 ssr:false 的内链/地标损失。
+ * 同文件 ModuleResizeHandles / BentoFolderCard 为同款先例。
+ */
+const CategoryInSituControls = dynamic(
+  () =>
+    import('@/components/category-in-situ-controls').then(
+      (m) => m.CategoryInSituControls,
+    ),
+)
 /**
  * 模块缩放手柄（Bundle 瘦身第三刀 a）：手柄本体约 20KB 代码，只在排版编辑态
  * 才渲染（非编辑态返回 null），平时不进 `/` 初始 chunk。`next/dynamic`

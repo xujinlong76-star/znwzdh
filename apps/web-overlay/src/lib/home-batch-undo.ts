@@ -29,7 +29,7 @@
 import { commitHomeDiyConfig, getHomeDiySnapshot } from '@/lib/modular/home-diy-storage'
 import type { BatchAddReceipt, BatchRemoveReceipt } from '@/lib/modular/use-home-diy'
 import type { BatchPinReceipt } from '@/lib/modular/workbench-bridge'
-import { snapshotAndRemoveLocal } from '@/hooks/useFavorites'
+import { loadFavoritesEngine } from '@/lib/favorites-engine-loader'
 import {
   UNDO_SUBLABEL,
   UNDO_WINDOW_MS,
@@ -183,6 +183,14 @@ export function buildHomeBatchPinUndoEntry(receipt: BatchPinReceipt): UndoEntry 
     `已固定 ${count} 个站点到工作台`,
     count,
     async () => {
+      // 懒加载（2026-12-03 收藏引擎拆分，链 C）：本文件被 navigation-content 静态
+      // import，值 import snapshotAndRemoveLocal 会把整条 useFavorites 链钉进
+      // /vm/[mode] 同步包。撤销只在用户按 Ctrl+Z 时执行，闭包内按需加载引擎。
+      // 闭包已是 async，调用方（全局撤销）本就 await 它。
+      // 先调 getFavoritesStorageBlocked()：它内部 ensure，store 未初始化时先从盘重载，
+      // 再 snapshotAndRemoveLocal 才不会对着空模块态删了个寂寞（见 addFavoritesLocal 同款守卫）。
+      const { getFavoritesStorageBlocked, snapshotAndRemoveLocal } = await loadFavoritesEngine()
+      getFavoritesStorageBlocked()
       const expected = new Map(receipt.addedItems.map((i) => [i.siteId, i.createdAt]))
       const res = snapshotAndRemoveLocal(receipt.addedSiteIds, 'batch', {
         expectedCreatedAt: expected,

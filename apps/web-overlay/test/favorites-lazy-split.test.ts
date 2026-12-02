@@ -141,6 +141,15 @@ describe('静态链已断：占位与 bridge 都不值 import 引擎', () => {
     expect(readSrc('components/site-item-shell.tsx')).toContain('await pinSiteToWorkbench(')
     expect(readSrc('components/site-peek-dialog.tsx')).toContain('await pinSiteToWorkbench(')
   })
+
+  it('home-batch-undo.ts（链 C）不静态 import 引擎：撤销闭包内按需加载', () => {
+    // 链 C 是 W1 漏掉的第三条静态链：navigation-content → home-batch-undo →
+    // snapshotAndRemoveLocal。不断它，引擎仍钉在 /vm 同步包里（首版构建 +2,334 B 即此故）。
+    const src = readSrc('lib/home-batch-undo.ts')
+    expect(src).not.toMatch(/from ['"]@\/hooks\/useFavorites['"]/)
+    expect(src).toContain("from '@/lib/favorites-engine-loader'")
+    expect(src).toContain('await loadFavoritesEngine()')
+  })
 })
 
 /* ------------------------------------------------------------------ *

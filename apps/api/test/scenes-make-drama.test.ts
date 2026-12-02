@@ -119,6 +119,18 @@ beforeAll(async () => {
   await seedSite("17K小说网", "小说作者投稿签约平台：玄幻、都市小说投稿入口", "reg-novel-platform", "https://17k.example.com/");
   await seedSite("纵横中文网", "网络小说投稿签约平台：玄幻、都市题材，作者投稿通道", "reg-novel-platform", "https://zongheng.example.com/");
   await seedSite("塔读小说", "小说投稿平台：免费小说阅读，作者投稿签约", "reg-novel-platform", "https://tadu.example.com/");
+
+  // W332 确定化：以下三步无 categories、走关键词回落，若竞争站召回偏弱会让
+  // DISTRIBUTE 站（描述含「平台/分账/发布」）反串。补足高信号竞争站，
+  // 让「种子须复现全量库竞争格局」在任何召回顺序下都成立（不改断言语义）。
+  await seedSite("漫剧星球", "漫剧创作与发布平台：AI 漫剧制作、漫剧平台分发运营", DRAMA, "https://manju-planet.example.com/");
+  await seedSite("漫剧工场", "漫剧平台：从剧本到成片的漫剧创作与发布平台", DRAMA, "https://manju-factory.example.com/");
+  await seedSite("灵感集", "设计灵感社区：海报灵感、插画灵感与配色灵感采集", "reg-design-inspiration", "https://inspiration.example.com/");
+  await seedSite("创意灵感库", "设计灵感图库：平面与海报创意灵感", "reg-design-inspiration", "https://creativity.example.com/");
+  await seedSite("作品集网", "设计师作品集展示平台：平面设计作品集、UI 作品集与插画作品集", "reg-design-inspiration", "https://portfolio.example.com/");
+  await seedSite("创意作品集", "创意作品集社区：插画作品集、海报作品集与品牌作品集展示", "reg-design-inspiration", "https://creative-portfolio.example.com/");
+  await seedSite("小说投稿网", "小说投稿平台：作者签约投稿入口", "reg-novel-platform", "https://novel-submit.example.com/");
+  await seedSite("网文平台", "网络小说平台：投稿签约与连载", "reg-novel-platform", "https://webnovel-platform.example.com/");
 });
 
 afterAll(async () => {

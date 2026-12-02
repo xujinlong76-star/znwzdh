@@ -1332,7 +1332,7 @@
       "icon": "https://fanyi.baidu.com/favicon.ico"
     },
     {
-      "url": "https://www.gjzwfw.gov.cn",
+      "url": "https://gjzwfw.www.gov.cn",
       "title": "国家政务服务平台",
       "description": "国务院政务服务入口：办事、查询、投诉一站办",
       "categorySlug": "government-affairs",
@@ -1340,7 +1340,7 @@
         "政务",
         "办事"
       ],
-      "icon": "https://www.gjzwfw.gov.cn/favicon.ico"
+      "icon": "https://gjzwfw.www.gov.cn/favicon.ico"
     },
     {
       "url": "https://www.nhsa.gov.cn",
@@ -2158,7 +2158,7 @@
       "kind": "topic",
       "sites": [
         {
-          "site": "https://www.gjzwfw.gov.cn",
+          "site": "https://gjzwfw.www.gov.cn",
           "note": "办事不用跑窗口，身份证、社保、公积金都能在线查",
           "sort": 0
         },

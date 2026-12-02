@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-02.2",
+  "version": "2026-12-02.3",
   "generatedAt": "2026-12-02",
   "source": "popularity-scores.csv（Tranco/Majestic/Umbrella/CrUX/CommonCrawl 合成 composite_score，口径见 02-popularity-methodology.md；2026-12-02 全集版覆盖种子站 + 实况库全集站，平台目录条目含 +platform_catalog 折扣）",
   "scoreScale": "0-100；score=0 且 source=no_public_rank_evidence@… = 已评估、无公开排名证据（叶内排尾）；source 为空仅表示数据文件未回填",
@@ -488,8 +488,8 @@
     {
       "id": "03b9e605-d511-41b9-ad0a-fcbcbfaacb0e",
       "url": "https://jqlang.github.io/jq/",
-      "score": 41.37,
-      "tier": "T4_top100k",
+      "score": 55.66,
+      "tier": "T3_top10k",
       "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
     },
     {
@@ -6487,8 +6487,8 @@
     {
       "id": "35653dd4-62ec-464a-a5d2-55a75a19d1d8",
       "url": "https://rustwasm.github.io/wasm-pack/",
-      "score": 41.37,
-      "tier": "T4_top100k",
+      "score": 55.66,
+      "tier": "T3_top10k",
       "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
     },
     {
@@ -6781,8 +6781,8 @@
     {
       "id": "387cb618-1ba1-4a8a-8c53-65885270094e",
       "url": "https://backuppc.github.io/backuppc/",
-      "score": 41.37,
-      "tier": "T4_top100k",
+      "score": 55.66,
+      "tier": "T3_top10k",
       "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
     },
     {
@@ -11443,8 +11443,8 @@
     {
       "id": "61e923f2-7017-44e5-9a19-613b4dae9be3",
       "url": "https://rustwasm.github.io/docs/book/",
-      "score": 41.37,
-      "tier": "T4_top100k",
+      "score": 55.66,
+      "tier": "T3_top10k",
       "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
     },
     {
@@ -18541,8 +18541,8 @@
     {
       "id": "9bc47193-396f-4162-9233-603002268dce",
       "url": "https://hluk.github.io/CopyQ/",
-      "score": 41.37,
-      "tier": "T4_top100k",
+      "score": 55.66,
+      "tier": "T3_top10k",
       "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
     },
     {
@@ -19248,8 +19248,8 @@
     {
       "id": "a08ec6a3-35f2-4b5a-aa10-46828ceddf91",
       "url": "https://jakearchibald.github.io/svgomg/",
-      "score": 41.37,
-      "tier": "T4_top100k",
+      "score": 55.66,
+      "tier": "T3_top10k",
       "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
     },
     {
@@ -20704,8 +20704,8 @@
     {
       "id": "abed271a-4a64-4dcc-81b1-3f6109cd84b8",
       "url": "https://sortablejs.github.io/Sortable/",
-      "score": 41.37,
-      "tier": "T4_top100k",
+      "score": 55.66,
+      "tier": "T3_top10k",
       "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
     },
     {
@@ -23567,8 +23567,8 @@
     {
       "id": "c31dfb8d-84b1-4fe0-831c-63b16e77bebb",
       "url": "https://localtunnel.github.io/www/",
-      "score": 41.37,
-      "tier": "T4_top100k",
+      "score": 55.66,
+      "tier": "T3_top10k",
       "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
     },
     {
@@ -24078,8 +24078,8 @@
     {
       "id": "c8ad2913-d1f4-4841-97d2-08de04e94d05",
       "url": "https://rustwasm.github.io/wasm-bindgen/",
-      "score": 41.37,
-      "tier": "T4_top100k",
+      "score": 55.66,
+      "tier": "T3_top10k",
       "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
     },
     {

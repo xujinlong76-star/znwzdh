@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildPopularityData, parseCsv } from "./build-popularity-data.mjs";
 
@@ -113,5 +114,52 @@ describe("parseCsv", () => {
       ["a", "b,c", 'd"e'],
       ["1", "2", "3"],
     ]);
+  });
+});
+
+describe("popularity-data.json github.io 口径（William 2026-12-02 定案）", () => {
+  // github.io 租户站：租户子域即服务身份，继承证据只付一档 ×10
+  // （钉住榜单 Tranco N2V3W 中 github.io PLD 名次 127 → r_eff 1270 → G 55.66），
+  // 租户站内部路径不再叠加路径 ×10。旧口径下带路径的租户站付 ×100（S 41.37）。
+  // 评分规则在证据侧评分器 03_score.py resolve_global；本断言守卫入仓数据
+  // 不回退旧口径（旧数据 2026-12-02.2 上本组断言必红，R7 留痕见证据目录）。
+  const data = JSON.parse(
+    readFileSync(new URL("../apps/api/src/popularity-data.json", import.meta.url), "utf8"),
+  );
+  const byId = new Map(data.entries.map((e) => [e.id, e]));
+
+  // 2026-12-02.2 中付 ×100 的 9 个带路径租户站（jq、wasm-pack、BackupPC、
+  // Rust 与 WebAssembly 手册、CopyQ、SVGOMG、SortableJS、localtunnel、wasm-bindgen）
+  const PATH_TENANTS = [
+    "03b9e605-d511-41b9-ad0a-fcbcbfaacb0e",
+    "35653dd4-62ec-464a-a5d2-55a75a19d1d8",
+    "387cb618-1ba1-4a8a-8c53-65885270094e",
+    "61e923f2-7017-44e5-9a19-613b4dae9be3",
+    "9bc47193-396f-4162-9233-603002268dce",
+    "a08ec6a3-35f2-4b5a-aa10-46828ceddf91",
+    "abed271a-4a64-4dcc-81b1-3f6109cd84b8",
+    "c31dfb8d-84b1-4fe0-831c-63b16e77bebb",
+    "c8ad2913-d1f4-4841-97d2-08de04e94d05",
+  ];
+
+  it("带路径的 github.io 租户站按一档 ×10 计分（55.66 / T3），不付 ×100", () => {
+    for (const id of PATH_TENANTS) {
+      const entry = byId.get(id);
+      expect(entry, `缺站 ${id}`).toBeDefined();
+      expect(entry.score, id).toBe(55.66);
+      expect(entry.tier, id).toBe("T3_top10k");
+    }
+  });
+
+  it("无 github.io 条目带 ×100 签名分 41.37（decade(127×100)，global_only）", () => {
+    const offenders = data.entries.filter(
+      (e) => new URL(e.url).hostname.endsWith(".github.io") && e.score === 41.37,
+    );
+    expect(offenders.map((e) => e.id)).toEqual([]);
+  });
+
+  it("对照不漂移：根路径租户站 esbuild 55.66、github.com 目录条目 LangGraph 50.33", () => {
+    expect(byId.get("nav-4704c4aecc5a")?.score).toBe(55.66);
+    expect(byId.get("nav-f46ea0410157")?.score).toBe(50.33);
   });
 });

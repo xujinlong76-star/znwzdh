@@ -77,13 +77,28 @@ export function fuse(
   }
 
   const hits = [...byId.values()];
+  // 同分决胜键（CI 基线修复批）：分数 → 最优通道排名（越小越前）→ 相关性通道
+  // 覆盖数（越多越前）→ siteId。旧实现同分直接比 siteId 字典序——siteId 是
+  // 随机 UUID，同分站点的相对顺序等于掷骰子：生产上同库同序尚可忍，测试
+  // 种子每轮新 UUID 使场景包零泄漏断言在 CI 间歇判红（分发站与竞品同分时
+  // 席位随 UUID 漂移）。新决胜键先用与相关性同源的量（排名/覆盖），siteId
+  // 只兜真重复的最后决胜。
+  const tieKey = new Map<string, { bestRank: number; coverage: number }>();
   for (const hit of hits) {
-    // coverage 只统计"相关性"通道 —— 偏好通道不该抬高共识度
     const coverage = [...(channelsPerDoc.get(hit.siteId) ?? [])].filter((c) => c !== "personal").length || 1;
     hit.score *= 1 + weights.coverageStrength * Math.log2(coverage);
+    const ranks = Object.values(hit.contributions).flatMap((c) => (c ? [c.rank] : []));
+    tieKey.set(hit.siteId, { bestRank: Math.min(...ranks), coverage });
   }
 
-  hits.sort((a, b) => b.score - a.score || a.siteId.localeCompare(b.siteId));
+  hits.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    const ka = tieKey.get(a.siteId)!;
+    const kb = tieKey.get(b.siteId)!;
+    if (ka.bestRank !== kb.bestRank) return ka.bestRank - kb.bestRank;
+    if (ka.coverage !== kb.coverage) return kb.coverage - ka.coverage;
+    return a.siteId.localeCompare(b.siteId);
+  });
   return hits.slice(0, limit);
 }
 

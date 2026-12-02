@@ -1085,6 +1085,9 @@ export class SearchEngine {
     const extraWhere = pre.wheres.length > 0 ? " AND " + pre.wheres.join(" AND ") : "";
 
     const rows = await this.rawRows(
+      // 同分决胜键（CI 基线修复批）：weight/trend/sort 全等时先比 title/url
+      // 内容键，id 只兜真重复。旧口径直接 id ASC——id 是随机 UUID，同分站
+      // 顺序随建站批次漂移，场景包零泄漏断言因此在 CI 间歇判红。
       `SELECT id, url, title, description, category_id AS categoryid,
               pinyin_full AS pinyinfull, pinyin_initials AS pinyininitials, status, NULL AS tags
          FROM sites
@@ -1101,7 +1104,7 @@ export class SearchEngine {
                              WHERE st.site_id = sites.id AND (lower(t.name) LIKE ? ESCAPE '!' OR lower(t.slug) LIKE ? ESCAPE '!')) THEN 3
                WHEN lower(title) LIKE ? ESCAPE '!' THEN 4
                ELSE 5 END,
-          weight DESC, trend_score DESC, sort ASC, id ASC
+          weight DESC, trend_score DESC, sort ASC, title ASC, url ASC, id ASC
         LIMIT ?`,
       [
         ...branches.flatMap((b) => b.params),
@@ -1335,7 +1338,7 @@ export class SearchEngine {
                WHEN pinyin_full = ? THEN 0
                WHEN pinyin_initials LIKE ? ESCAPE '!' THEN 1
                ELSE 2 END,
-          weight DESC, trend_score DESC, sort ASC, id ASC
+          weight DESC, trend_score DESC, sort ASC, title ASC, url ASC, id ASC
         LIMIT ?`,
       [pattern, initialPattern, ...pre.params, initials, full, initialPattern, limit],
     );

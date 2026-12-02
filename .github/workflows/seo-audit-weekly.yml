@@ -1,0 +1,66 @@
+name: SEO 周体检
+
+# 为什么需要这个文件（W283）：
+#   seo:audit 之前只能 workflow_dispatch 手动跑（ci.yml 的 seo-audit-prod 作业
+#   if: github.event_name == 'workflow_dispatch'），线上形态没有常态门禁。
+#   内容补厚（描述 2564→0 缺口）只验过 DB 层，HTML 层无周级回归数据。
+#   本文件给 seo-audit 加一条低频定时 + 报告归档，与 ci.yml 的手动作业互补，
+#   不进 ci-passed.needs、不影响发布门禁。
+
+on:
+  schedule:
+    - cron: '41 3 * * 2'        # 每周二 03:41 UTC（北京 11:41），与 IndexNow 周一错峰
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: '抽样页数（默认 40；生产全量用 0 表示 --all）'
+        type: string
+        default: '40'
+
+permissions:
+  contents: none
+
+concurrency:
+  group: seo-audit-weekly
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+      - name: 检查配置（无站点地址优雅跳过）
+        id: config
+        env:
+          SITE: ${{ vars.NAVHUB_SITE_URL }}
+        run: |
+          if [ -z "${SITE:-}" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "⏭️ 跳过 SEO 周体检：未配置 vars.NAVHUB_SITE_URL"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+      # --json 出机器可读报告，--no-fail 让 weekly 只归档不阻塞发布
+      # （真门禁仍是 ci.yml 的 seo-audit-prod 手动作业，口径分离）。
+      - name: 运行时 SEO 审计
+        if: steps.config.outputs.skip == 'false'
+        env:
+          SITE: ${{ vars.NAVHUB_SITE_URL }}
+          LIMIT: ${{ inputs.limit || '40' }}
+        run: |
+          if [ "$LIMIT" = "0" ]; then
+            node scripts/seo-audit.mjs --base="$SITE" --all --json --no-fail > seo-audit-report.json
+          else
+            node scripts/seo-audit.mjs --base="$SITE" --limit="$LIMIT" --json --no-fail > seo-audit-report.json
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ always() }}
+        with:
+          name: seo-weekly-report
+          path: seo-audit-report.json
+          if-no-files-found: ignore
+          retention-days: 14

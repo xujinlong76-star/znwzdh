@@ -71,9 +71,66 @@ jobs:
       # 真提交：indexnow-submit.mjs 的 keyLocation 恒指运行时路由 /indexnow-key.txt，
       # 不依赖构建期 rewrite，站点改 env 重启即生效；两个 sitemap 覆盖全站。
       # 失败会让本 workflow 变红（可观测），但与发布门禁无关——本作业不在 ci-passed.needs。
+      # 输出写到 GITHUB_OUTPUT 供回执步骤解析；脚本本身不打印任何 key 值。
       - name: 全站提交
+        id: submit
         if: steps.config.outputs.skip == 'false' && inputs.dryRun != true
         env:
           NAVHUB_SITE_URL: ${{ vars.NAVHUB_SITE_URL }}
           NAVHUB_INDEXNOW_KEY: ${{ secrets.NAVHUB_INDEXNOW_KEY }}
-        run: node scripts/indexnow-submit.mjs
+        run: |
+          node scripts/indexnow-submit.mjs 2>&1 | tee indexnow-submit.log
+          rc=${PIPESTATUS[0]}
+          # 从脚本真实输出解析提交数：「sitemap 共 N 条 URL」是本次推送的 URL 数。
+          count=$(grep -oE 'sitemap 共 [0-9]+ 条 URL' indexnow-submit.log | grep -oE '[0-9]+' | head -1)
+          echo "count=${count:-0}" >> "$GITHUB_OUTPUT"
+          exit "$rc"
+
+      # 推送回执（W283）：提交数=0 时显式 notice——「绿但空转」必须可见，
+      # 不再让「配置齐全但 sitemap 空/脚本 0 提交」用绿灯掩盖。不改退出码。
+      - name: 推送回执（0 提交显式告警）
+        if: steps.config.outputs.skip == 'false' && inputs.dryRun != true && always()
+        env:
+          COUNT: ${{ steps.submit.outputs.count }}
+        run: |
+          if [ "${COUNT:-0}" = "0" ]; then
+            echo "::notice title=IndexNow 空转::本次提交数=0（sitemap 无 URL 或脚本未推送）。请检查 NAVHUB_SITE_URL 的 sitemap.xml / videos/sitemap.xml。"
+          else
+            echo "::notice title=IndexNow 推送::本次提交 ${COUNT} 条 URL。"
+          fi
+
+      # sitemap lastmod 覆盖率周存档（W283）：供「持续更新」叙事用真实数字，不造数据。
+      # 口径 = 两个 sitemap 的 <loc> 中带非空 <lastmod> 的比例；缺站点地址则记 skipped。
+      - name: sitemap lastmod 覆盖率周存档
+        if: always()
+        env:
+          SITE: ${{ vars.NAVHUB_SITE_URL }}
+        run: |
+          {
+            echo "# IndexNow sitemap lastmod 周存档"
+            echo "generated_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            if [ -z "${SITE:-}" ]; then
+              echo "status=skipped（未配置 vars.NAVHUB_SITE_URL）"
+            else
+              locs=$(curl -fsS --max-time 20 "$SITE/sitemap.xml" | grep -c '<loc>' || true)
+              mods=$(curl -fsS --max-time 20 "$SITE/sitemap.xml" | grep -c '<lastmod>' || true)
+              echo "sitemap=$SITE/sitemap.xml"
+              echo "locs=${locs:-0}"
+              echo "lastmod=${mods:-0}"
+              if [ "${locs:-0}" -gt 0 ]; then
+                echo "coverage_pct=$(( 100 * mods / locs ))"
+              else
+                echo "coverage_pct=0"
+              fi
+            fi
+          } | tee indexnow-lastmod.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ always() }}
+        with:
+          name: indexnow-weekly
+          path: |
+            indexnow-lastmod.txt
+            indexnow-submit.log
+          if-no-files-found: ignore
+          retention-days: 30

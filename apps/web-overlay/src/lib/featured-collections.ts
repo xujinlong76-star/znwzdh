@@ -156,7 +156,7 @@ export const FEATURED_COLLECTION_EDITORIALS: FeaturedCollectionEditorial[] = [
     editorNote: "本期只收官方与大平台入口：办事缴费认准 gov.cn 结尾的官网，医保报销以国家医保服务平台为准；凡是索要验证码、银行卡密码的，都是骗子，立刻挂断。链接如失效，欢迎通过页面底部的纠错入口告诉我们。",
     correctionHref: correctionIssueUrl("长辈便民服务"),
     acts: [
-      { id: "act-1", title: "第一幕 · 办事不用跑", description: "政务、医保、缴费都在手机上，不用跑窗口排队。", siteUrls: ["https://www.gjzwfw.gov.cn", "https://www.nhsa.gov.cn", "https://www.alipay.com"] },
+      { id: "act-1", title: "第一幕 · 办事不用跑", description: "政务、医保、缴费都在手机上，不用跑窗口排队。", siteUrls: ["https://gjzwfw.www.gov.cn", "https://www.nhsa.gov.cn", "https://www.alipay.com"] },
       { id: "act-2", title: "第二幕 · 生活有人帮", description: "吃饭、叫车、挂号都有人帮，子女也能远程代办。", siteUrls: ["https://www.meituan.com", "https://www.didiglobal.com", "https://www.guahao.com"] },
     ],
   },

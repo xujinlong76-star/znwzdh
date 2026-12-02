@@ -51,7 +51,14 @@ function installStorage(initial: Record<string, string> = {}) {
     },
   };
   (globalThis as any).localStorage = fake;
-  (globalThis as any).window = { localStorage: fake, dispatchEvent: () => true };
+  // ensureFavoritesInitialized 会绑定 storage / navhub_workbench_updated 监听：
+  // 假 window 必须提供 addEventListener，否则首 pin（未初始化时）的 ensure 即抛错。
+  (globalThis as any).window = {
+    localStorage: fake,
+    dispatchEvent: () => true,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
   return store;
 }
 

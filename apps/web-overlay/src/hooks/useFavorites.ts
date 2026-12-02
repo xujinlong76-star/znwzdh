@@ -348,6 +348,22 @@ let favoritesInitialized = false
 let favoritesGlobalListenersBound = false
 const favoritesListeners = new Set<() => void>()
 
+/**
+ * 收藏引擎就绪广播（2026-12-03 按需加载拆分，设计 C）。
+ * 引擎可能经任意异步 chunk 先行加载（搜索面板 / 详情页 / 撤销的动态 import），
+ * 占位星标无法靠 loader 的 promise 察觉；凡是引擎入口（ensure）跑通一次，
+ * 就广播一次，星标听到后升级为 live 订阅（useIsFavorite）。
+ * 只广播一次 + 同步写 window 标志：后挂载的占位星标读标志即可立即升级，
+ * 不必等下一次引擎调用。标志只读不写盘，不参与任何业务逻辑。
+ */
+let favoritesEngineReadyNotified = false
+function notifyFavoritesEngineReady(): void {
+  if (typeof window === 'undefined' || favoritesEngineReadyNotified) return
+  favoritesEngineReadyNotified = true
+  ;(window as unknown as { __navhubFavoritesEngineReady?: boolean }).__navhubFavoritesEngineReady = true
+  window.dispatchEvent(new Event('navhub_favorites_engine_ready'))
+}
+
 function ensureFavoritesInitialized(): void {
   if (typeof window === 'undefined') return
   if (!favoritesInitialized) {
@@ -367,6 +383,7 @@ function ensureFavoritesInitialized(): void {
     window.addEventListener('navhub_workbench_updated', refresh)
     window.addEventListener('storage', refresh)
   }
+  notifyFavoritesEngineReady()
 }
 
 /**
@@ -599,6 +616,9 @@ export type RemovedFavoriteSnapshot = { item: LocalFavorite; index: number }
 
 /** 仅供测试：直接设定模块级共享收藏（不走 React hook、不写盘） */
 export function __setSharedFavoritesForTests(items: LocalFavorite[], blocked: string | null = null): void {
+  // 测试直接注入模块态 = store 已初始化：ensure 不得再从 localStorage 重载覆盖它
+  // （否则 addFavoritesLocal 首调的 ensure 会把注入态清空）。
+  favoritesInitialized = true
   applyLocalFavorites({ items, blocked, trashError: null })
 }
 
@@ -611,6 +631,14 @@ export function __getSharedFavoritesForTests(): LocalFavorite[] {
 export function __resetFavoritesForTests(): void {
   sharedFavorites = []
   sharedBlocked = null
+  // 未初始化态：下一个引擎入口会重新 ensure，从 localStorage 重载。
+  // （addFavoritesLocal 首调即 ensure 的懒加载守卫依赖这一点；注入态
+  // 由 __setSharedFavoritesForTests 重新标记已初始化。）
+  favoritesInitialized = false
+  favoritesEngineReadyNotified = false
+  if (typeof window !== 'undefined') {
+    delete (window as unknown as { __navhubFavoritesEngineReady?: boolean }).__navhubFavoritesEngineReady
+  }
   favoritesSnapshot = { items: [], blocked: null, settledExpiredCount: 0, triageSettleError: null, trashError: null }
   memoryDirty = null
   try {
@@ -693,6 +721,12 @@ export function snapshotAndRemoveLocal(
 export function addFavoritesLocal(
   items: LocalFavorite[],
 ): { added: LocalFavorite[]; skippedSiteIds: string[] } | null {
+  // 懒加载入口守卫（2026-12-03 收藏引擎拆分）：引擎可能在 store 从未初始化时
+  // 首调本函数（首页首 pin，星标从未点过、useIsFavorite 从未挂载）。
+  // 不先 ensure 的话 sharedFavorites 还是 []、sharedBlocked 还是 null，
+  // 本次 pin 会把盘里既有收藏整个覆盖成只剩新 pin 的一条——损坏数据也拦不住。
+  // 静态 import 时代 useIsFavorite 挂载在先，掩盖了这个缺口。
+  ensureFavoritesInitialized()
   // 下线迁移：已存旧 id（如 remove.bg）与新 id（Pixlr）按归一后 id 去重，
   // 否则批量 pin 会把同一站收两次（两站 href 指纹不同，指纹层拦不住）。
   const existing = new Set(sharedFavorites.map((i) => resolveMovedSiteIdById(i.siteId)))

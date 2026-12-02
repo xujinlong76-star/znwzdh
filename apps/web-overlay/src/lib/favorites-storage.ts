@@ -63,6 +63,10 @@ export function corruptBackupKey(now: number | string): string {
   return corruptKeyFor(FAVORITES_STORAGE_KEY, now)
 }
 
+/** 存储完全不可用（隐私模式 / 权限被拒）时的用户可见原因。 */
+export const FAVORITES_STORAGE_UNAVAILABLE_MESSAGE =
+  '浏览器不允许读写本地存储（隐私模式或权限被拒），本次收藏改动无法保存。'
+
 /** 给用户看的原因说明。拒绝写入时必须能把话说清楚，而不是点了没反应。 */
 export function describeCorruptFavorites(): string {
   return '本地收藏数据读不出来（可能写入中断，或被其他程序改写）。为避免覆盖掉原数据，已暂停保存收藏改动 —— 原数据仍在浏览器里，可以先备份再重置。'

@@ -33,6 +33,7 @@ import { normalizeQuicklinkPrefix, validateQuicklink } from '@/lib/quicklinks'
 import { getIdentity } from '@/lib/identity'
 import {
   FAVORITES_STORAGE_KEY,
+  FAVORITES_STORAGE_UNAVAILABLE_MESSAGE,
   corruptBackupKey,
   describeCorruptFavorites,
   parseFavorites,
@@ -153,7 +154,7 @@ function loadLocal(): { items: LocalFavorite[]; blocked: string | null } {
     // 但要说清楚是「存储不可用」，而不是「数据损坏」
     return {
       items: [],
-      blocked: '浏览器不允许读写本地存储（隐私模式或权限被拒），本次收藏改动无法保存。',
+      blocked: FAVORITES_STORAGE_UNAVAILABLE_MESSAGE,
     }
   }
   const { items, corrupt } = parseFavorites<LocalFavorite>(raw)

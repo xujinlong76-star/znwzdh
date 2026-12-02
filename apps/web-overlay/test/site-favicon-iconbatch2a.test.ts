@@ -30,7 +30,7 @@ const CASES: Array<{ url: string; title: string; expected: string }> = [
   { url: 'https://ollama.com', title: 'Ollama', expected: '/brand-icons/ollama.svg' },
   { url: 'https://shopee.com', title: 'Shopee虾皮', expected: '/brand-icons/shopee.svg' },
   { url: 'https://www.infoq.cn', title: 'InfoQ', expected: '/brand-icons/infoq.svg' },
-  { url: 'https://qianwen.aliyun.com', title: '通义千问', expected: '/brand-icons/qwen.svg' },
+  { url: 'https://www.qianwen.com', title: '通义千问', expected: '/brand-icons/qwen.svg' },
   { url: 'https://mantine.dev', title: 'Mantine', expected: '/brand-icons/mantine.svg' },
   { url: 'https://sourcehut.org', title: 'SourceHut', expected: '/brand-icons/sourcehut.png' },
   { url: 'https://www.coze.cn', title: 'Coze', expected: '/brand-icons/coze.svg' },

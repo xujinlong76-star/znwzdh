@@ -99,7 +99,8 @@ describe("insertSitesBulk", () => {
   });
 
   it("空输入是 no-op", async () => {
-    await expect(repo.insertSitesBulk([])).resolves.toEqual({ count: 0, sites: [] });
+    // 返回形状含 skipped（2026-12-02 去重 v4 新增：被守卫跳过的行报告）
+    await expect(repo.insertSitesBulk([])).resolves.toEqual({ count: 0, sites: [], skipped: [] });
   });
 
   it("createdAt 按调用方给的原值落库（备份恢复要保住原始收录时间）", async () => {

@@ -62,6 +62,8 @@ export const sites = sqliteTable("sites", {
   lastVisitedAt: integer("last_visited_at"),
   /** 热度分（recompute_rank 任务重算；浏览排序的第二键） */
   trendScore: real("trend_score").notNull().default(0),
+  /** 站点去重键（siteDedupeKey 归一化；入库守卫与部分唯一索引底座，2026-12-02 去重 v4） */
+  urlKey: text("url_key").notNull().default(""),
 
   /* ---- 检索线索（写入期预计算，查询期零成本） ---- */
   /** CJK 二元分词后的 FTS 语料 */

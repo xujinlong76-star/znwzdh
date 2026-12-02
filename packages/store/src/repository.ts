@@ -131,7 +131,7 @@ export {
 } from "./repository/wanted-searches.ts";
 export type { SessionDeviceRecord } from "./repository/sessions.ts";
 // Keyset 键值提取器（M12）：路由层据此给末行编 nextCursor。
-export { siteKeysetValues, SITE_KEYSET_KEYS } from "./repository/sites.ts";
+export { siteKeysetValues, SITE_KEYSET_KEYS, SiteUrlConflictError } from "./repository/sites.ts";
 export { jobKeysetValues, JOB_KEYSET_KEYS } from "./repository/jobs.ts";
 export { videoItemKeysetValues, VIDEO_ITEM_KEYSET_KEYS } from "./repository/videos.ts";
 export type { NotificationRecord } from "./repository/notifications.ts";
@@ -398,7 +398,11 @@ export class Repository {
   async insertSitesBulk(
     inputs: Array<SiteInput & { id: string; createdAt?: number }>,
     options: { hydrate?: boolean } = {},
-  ): Promise<{ count: number; sites: Site[] }> {
+  ): Promise<{
+    count: number;
+    sites: Site[];
+    skipped: Array<{ id: string; url: string; urlKey: string; existingSiteId?: string }>;
+  }> {
     return sitesRepo.insertSitesBulk(this, inputs, options);
   }
 

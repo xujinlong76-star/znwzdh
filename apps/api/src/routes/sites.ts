@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 
 import {
   canonicalizeUrl,
+  siteDedupeKey,
   httpUrl,
   resolveCategoryTitleSuggestion,
   sanitizeIconUrl,
@@ -843,11 +844,14 @@ ${peerContext}
     await ctx.repo.withTransaction(async () => {
     for (const item of body.data.sites) {
       const cleanUrl = canonicalizeUrl(item.url);
-      if (known.has(cleanUrl) || known.has(item.url)) {
+      // 去重键（2026-12-02 去重 v4）：变体写法与存量/本批先行行同键即算重复
+      const dedupeKey = siteDedupeKey(item.url);
+      if (known.has(cleanUrl) || known.has(item.url) || (dedupeKey && known.has(`dedupe:${dedupeKey}`))) {
         duplicates++;
         continue;
       }
       known.add(cleanUrl);
+      if (dedupeKey) known.add(`dedupe:${dedupeKey}`);
       const resolved = item.categoryId ? attachable.get(item.categoryId) : undefined;
       if (item.categoryId && !resolved) degraded++;
       const categoryId = resolved ?? fallback;

@@ -25,6 +25,29 @@ const raw = JSON.parse(
   readFileSync(new URL("../src/seed-data.json", import.meta.url), "utf8"),
 ) as SeedShape;
 
+// navigation.json 是库空时的基线导入源（apps/api/src/baseline.ts），C12 锁它与种子逐字一致。
+const nav = JSON.parse(
+  readFileSync(new URL("../../web-overlay/src/navsphere/content/navigation.json", import.meta.url), "utf8"),
+) as unknown;
+
+function collectNavEntries(
+  node: unknown,
+  out: Array<{ title?: string; href?: string; icon?: string }> = [],
+): Array<{ title?: string; href?: string; icon?: string }> {
+  if (Array.isArray(node)) {
+    for (const v of node) collectNavEntries(v, out);
+    return out;
+  }
+  if (node && typeof node === "object") {
+    const o = node as Record<string, unknown>;
+    if (typeof o.title === "string" && typeof o.href === "string") {
+      out.push({ title: o.title, href: o.href, icon: typeof o.icon === "string" ? o.icon : undefined });
+    }
+    for (const v of Object.values(o)) collectNavEntries(v, out);
+  }
+  return out;
+}
+
 describe("P5 轴外移：落到合集与分面，而不是新建类目", () => {
   it("每个合集的站点引用都能在种子站点里找到（否则导入时被静默跳过）", () => {
     const urls = new Set(raw.sites.map((s) => s.url));
@@ -94,16 +117,20 @@ describe("种子站点的分类必须挂在权威树的叶子上（G2）", () =>
  *
  * 旧址 https://fanqie.com 301 跳到 360 导航少年版（竞品页），
  * 正确地址是 https://fanqienovel.com（W4 以 dig + 真实 IP 直连验证）。
- * 新域 /favicon.ico 虽返回 200 但 0 字节不可用，真实 icon 是新站首页
- * head 声明的 byteimg 地址（实测 200、6940B、96×96 PNG），种子 icon
- * 须用该地址，不得写 fanqienovel.com/favicon.ico。
+ * 新域 /favicon.ico 虽返回 200 但 0 字节不可用；真实 icon 是新站首页
+ * head 声明的 byteimg 地址（实测 200、6940B、96×96 PNG），但种子首例
+ * 远程 CDN 热链会绕过本地 map（与 ReelShort 强制回落 map 的先例相反），
+ * 故 icon 改用已落盘的本地 /brand-icons/fanqie.png（与 byteimg 图逐字节
+ * 相同）；渲染层 map `fanqienovel.com=fanqiep` 本就解到同一文件，双重覆盖。
+ * navigation.json 是库空时的基线导入源（baseline.ts），同站 href 必须与
+ * 种子逐字一致，否则基线导入写 www 行、详情页精确匹配丢行。
  */
 describe("番茄小说 href 必须用 fanqienovel.com（C12）", () => {
-  it("站点条目的 url 用新址、icon 用新站声明的 byteimg 地址", () => {
+  it("站点条目的 url 用新址、icon 用本地落盘图标", () => {
     const site = raw.sites.find((s) => s.title === "番茄小说");
     expect(site, "种子里找不到「番茄小说」站点").toBeDefined();
     expect(site!.url).toBe("https://fanqienovel.com");
-    expect(site!.icon).toBe("https://p1-tt.byteimg.com/origin/novel-static/a3621391ca2e537045168afda6722ee9");
+    expect(site!.icon).toBe("/brand-icons/fanqie.png");
   });
 
   it("novel-film-tracking 合集引用新址", () => {
@@ -115,5 +142,15 @@ describe("番茄小说 href 必须用 fanqienovel.com（C12）", () => {
 
   it("种子全量不含旧址 fanqie.com", () => {
     expect(JSON.stringify(raw).includes("fanqie.com"), "种子里仍有旧址 fanqie.com 引用").toBe(false);
+  });
+
+  it("navigation.json 基线同站 href/icon 与种子一致", () => {
+    const entries = collectNavEntries(nav);
+    const fanqie = entries.filter((e) => e.title === "番茄小说");
+    expect(fanqie.length, "navigation.json 里找不到番茄小说条目").toBe(1);
+    expect(fanqie[0]!.href).toBe("https://fanqienovel.com");
+    expect(fanqie[0]!.icon).toBe("/brand-icons/fanqie.png");
+    const stale = entries.filter((e) => (e.href ?? "").includes("fanqie.com"));
+    expect(stale, `navigation.json 里仍有旧址引用：${stale.map((e) => e.href).join("、")}`).toEqual([]);
   });
 });

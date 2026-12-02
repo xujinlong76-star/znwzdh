@@ -132,12 +132,13 @@ function fakeRoot() {
   };
 }
 
-/** 在 node:vm 里跑水合前内联脚本：沙箱只给 localStorage/document，不碰真实 DOM */
-function execPrepaint(raw: string | null) {
+/** 在 node:vm 里跑水合前内联脚本：沙箱只给 localStorage/document/location，不碰真实 DOM */
+function execPrepaint(raw: string | null, search = '') {
   const root = fakeRoot();
   const sandbox = {
     localStorage: { getItem: (_k: string) => raw },
     document: { documentElement: root },
+    location: { search },
   };
   return { root, sandbox };
 }
@@ -332,5 +333,200 @@ describe("长辈模式开关接线（源码守卫：组件需 DOM，无法挂载
     expect(toggle).toContain("title={on ? ELDER_MODE_LABEL.on : `${ELDER_MODE_LABEL.off}：${ELDER_MODE_LABEL.hint}`}");
     // 跨组件同步靠事件：别的入口切了开关，本开关靠监听即时跟上
     expect(toggle).toContain("detail?.on");
+  });
+});
+
+/**
+ * `?elder=` 深链 + 文字按钮（2026-12-02 进化轮 W3）：
+ * - parseElderDeepLink 是白名单唯一口径：仅 '1'→开、'0'→关，其余返回 null
+ *   表示忽略、沿用 localStorage；prepaint 脚本内联了同一正则，不得另起口径。
+ * - 文字按钮与 prepaint 脚本、根布局挂载点均为源码守卫：仓库 vitest 是
+ *   node 环境、无 jsdom / @testing-library，组件无法挂载（见 compare-page-guard
+ *   同款说明）；按钮开/关与 aria-pressed 同步以接线断言钉死，行为本身由
+ *   setElderMode 单测覆盖。
+ */
+describe("parseElderDeepLink：`?elder=` 白名单，非法值一律忽略", () => {
+  it("'1'→开、'0'→关", async () => {
+    const { elderMode } = await loadModules();
+    expect(elderMode.parseElderDeepLink("?elder=1")).toBe(true);
+    expect(elderMode.parseElderDeepLink("?elder=0")).toBe(false);
+  });
+
+  it("缺失 / 无 elder 参数 / 空串 / null / undefined 一律返回 null", async () => {
+    const { elderMode } = await loadModules();
+    expect(elderMode.parseElderDeepLink("")).toBeNull();
+    expect(elderMode.parseElderDeepLink(null)).toBeNull();
+    expect(elderMode.parseElderDeepLink(undefined)).toBeNull();
+    expect(elderMode.parseElderDeepLink("?foo=1")).toBeNull();
+    expect(elderMode.parseElderDeepLink("?elder")).toBeNull();
+  });
+
+  it("非法值忽略：'2' / 'yes' / 'true' / 'on' / 空值都不开也不关", async () => {
+    const { elderMode } = await loadModules();
+    for (const v of ["2", "yes", "true", "on", "", "-1", "10"]) {
+      expect(elderMode.parseElderDeepLink(`?elder=${v}`)).toBeNull();
+    }
+  });
+
+  it("非法百分号编码（decodeURIComponent 抛错）返回 null，不炸调用方", async () => {
+    const { elderMode } = await loadModules();
+    expect(elderMode.parseElderDeepLink("?elder=%zz")).toBeNull();
+    expect(elderMode.parseElderDeepLink("?elder=%E0%A4%A")).toBeNull();
+  });
+
+  it("elder 参数可与其他参数并存，取第一个 elder 出现", async () => {
+    const { elderMode } = await loadModules();
+    expect(elderMode.parseElderDeepLink("?foo=bar&elder=1&baz=2")).toBe(true);
+    expect(elderMode.parseElderDeepLink("?elder=0&elder=1")).toBe(false);
+    // 编码后的合法值也认：%31 就是 '1'
+    expect(elderMode.parseElderDeepLink("?elder=%31")).toBe(true);
+  });
+
+  it("参数名必须完整匹配：elderly / myelder 不算 elder", async () => {
+    const { elderMode } = await loadModules();
+    expect(elderMode.parseElderDeepLink("?elderly=1")).toBeNull();
+    expect(elderMode.parseElderDeepLink("?myelder=1")).toBeNull();
+  });
+});
+
+describe("ELDER_MODE_PREPAINT_SCRIPT：`?elder=` 深链真跑一遍（node:vm 沙箱）", () => {
+  it("?elder=1：localStorage 关也开（新设备首访即生效）", async () => {
+    const { elderMode } = await loadModules();
+    const { root, sandbox } = execPrepaint(JSON.stringify({ on: false }), "?elder=1");
+    runInNewContext(elderMode.ELDER_MODE_PREPAINT_SCRIPT as string, sandbox);
+    expect(root.style.fontSize).toBe("20px");
+    expect(root.dataset.fontSize).toBe("xlarge");
+    expect(root.getAttribute("data-elder-mode")).toBe("on");
+  });
+
+  it("?elder=0：localStorage 开也关", async () => {
+    const { elderMode } = await loadModules();
+    const { root, sandbox } = execPrepaint(JSON.stringify({ on: true }), "?elder=0");
+    runInNewContext(elderMode.ELDER_MODE_PREPAINT_SCRIPT as string, sandbox);
+    expect(root.style.fontSize).toBeUndefined();
+    expect(root.getAttribute("data-elder-mode")).toBeNull();
+  });
+
+  it("非法值忽略：沿用 localStorage（开仍开、关仍关）", async () => {
+    const { elderMode } = await loadModules();
+    for (const search of ["?elder=2", "?elder=yes", "?elder=", "?elder=%zz"]) {
+      const { root: onRoot, sandbox: onBox } = execPrepaint(JSON.stringify({ on: true }), search);
+      runInNewContext(elderMode.ELDER_MODE_PREPAINT_SCRIPT as string, onBox);
+      expect(onRoot.getAttribute("data-elder-mode")).toBe("on");
+      const { root: offRoot, sandbox: offBox } = execPrepaint(JSON.stringify({ on: false }), search);
+      runInNewContext(elderMode.ELDER_MODE_PREPAINT_SCRIPT as string, offBox);
+      expect(offRoot.getAttribute("data-elder-mode")).toBeNull();
+    }
+  });
+
+  it("无 location 环境（vm 沙箱等）：typeof 守卫兜底，不抛错、沿用 localStorage", async () => {
+    const { elderMode } = await loadModules();
+    const root = fakeRoot();
+    const sandbox = {
+      localStorage: { getItem: (_k: string) => JSON.stringify({ on: true }) },
+      document: { documentElement: root },
+    };
+    expect(() =>
+      runInNewContext(elderMode.ELDER_MODE_PREPAINT_SCRIPT as string, sandbox),
+    ).not.toThrow();
+    expect(root.getAttribute("data-elder-mode")).toBe("on");
+  });
+});
+
+describe("ElderModeTextButton 接线（源码守卫：组件需 DOM，无法挂载）", () => {
+  it("点按取反并写回 localStorage，aria-pressed 与文案随状态同步", () => {
+    const button = readFileSync(join(ROOT, "src/components/elder-mode-text-button.tsx"), "utf8");
+    expect(button).toContain("setOn(loadElderMode(window.localStorage))");
+    expect(button).toContain("setOn(setElderMode(!on, window.localStorage))");
+    expect(button).toContain("onClick={toggle}");
+    expect(button).toContain("aria-pressed={on}");
+    // 开/关文案走 ELDER_MODE_LABEL 的 textOn/textOff，不在组件里硬编码第二份
+    expect(button).toContain("const label = on ? ELDER_MODE_LABEL.textOn : ELDER_MODE_LABEL.textOff");
+    expect(button).toContain("aria-label={label}");
+    expect(button).toContain("<span>{label}</span>");
+    // 跨入口同步：别的入口（浮层开关/深链）切了开关，本按钮靠事件即时跟上
+    expect(button).toContain("detail?.on");
+  });
+
+  it("首帧不闪错误文案：挂载前 invisible 占位、tabIndex=-1，挂载读库后才显形", () => {
+    const button = readFileSync(join(ROOT, "src/components/elder-mode-text-button.tsx"), "utf8");
+    expect(button).toContain("const [mounted, setMounted] = React.useState(false)");
+    expect(button).toContain("setMounted(true)");
+    expect(button).toContain("aria-hidden={!mounted}");
+    expect(button).toContain("tabIndex={mounted ? 0 : -1}");
+    expect(button).toContain("!mounted && 'invisible'");
+  });
+
+  it("移动端去图标 / 桌面端带图标由 showIcon prop 控制，默认带图标", () => {
+    const button = readFileSync(join(ROOT, "src/components/elder-mode-text-button.tsx"), "utf8");
+    expect(button).toContain("showIcon = true");
+    expect(button).toContain("{showIcon ? <Accessibility");
+  });
+
+  it("文案唯一出处：textOff/textOn 在 ELDER_MODE_LABEL 里，组件不硬编码「大字版」", async () => {
+    const { elderMode } = await loadModules();
+    expect(elderMode.ELDER_MODE_LABEL.textOff).toBe("大字版");
+    expect(elderMode.ELDER_MODE_LABEL.textOn).toBe("退出大字版");
+    expect(elderMode.ELDER_MODE_LABEL.textHint).toBe("字变大、按钮变大");
+    const button = readFileSync(join(ROOT, "src/components/elder-mode-text-button.tsx"), "utf8");
+    // 渲染态不硬编码文案字面量（文件头注释里提及叫法不算）；文案只走 ELDER_MODE_LABEL
+    expect(button).not.toContain(">大字版<");
+    expect(button).not.toContain(">退出大字版<");
+    expect(button).not.toContain('"大字版"');
+    expect(button).not.toContain('"退出大字版"');
+  });
+});
+
+describe("长辈模式入口挂载点（源码守卫）", () => {
+  it("HomeCapsuleRow 两处挂载：移动端「快捷坞」pill 后 showIcon=false，桌面端 5 胶囊后 showIcon", () => {
+    const row = readFileSync(join(ROOT, "src/components/home-capsule-row.tsx"), "utf8");
+    expect(row).toContain("import { ElderModeTextButton } from '@/components/elder-mode-text-button'");
+    const mobile = row.indexOf("<ElderModeTextButton showIcon={false} />");
+    const desktop = row.indexOf("<ElderModeTextButton showIcon />");
+    expect(mobile).toBeGreaterThan(-1);
+    expect(desktop).toBeGreaterThan(-1);
+    expect(mobile).toBeLessThan(desktop);
+    // 移动端在「快捷坞」pill 之后：快捷坞按钮先出现，文字按钮紧跟其后
+    expect(row.indexOf("快捷坞")).toBeLessThan(mobile);
+    // 桌面端在 5 个工作区胶囊（tablist）之后
+    expect(row.indexOf('role="tablist"')).toBeLessThan(desktop);
+    // 顶栏否决：不往 navigation-toolbar 加入口
+    const toolbar = readFileSync(join(ROOT, "src/components/navigation-toolbar.tsx"), "utf8");
+    expect(toolbar).not.toContain("ElderModeTextButton");
+  });
+
+  it("浮层拆行：长辈关怀与卡片密度各成一行，合行标题不再出现", () => {
+    const popover = readFileSync(join(ROOT, "src/components/appearance-quick-popover.tsx"), "utf8");
+    expect(popover).not.toContain("长辈关怀 & 卡片密度");
+    expect(popover).toContain("长辈关怀");
+    expect(popover).toContain("卡片密度");
+    // 两行各带自己的开关：图标版 ElderModeToggle 与 DensityToggle 仍在浮层内
+    expect(popover).toContain("<ElderModeToggle />");
+    expect(popover).toContain("<DensityToggle />");
+    // 长辈行在密度行之前（按渲染态的行标题比，不按文件头注释里的枚举）
+    expect(popover.indexOf(">长辈关怀<")).toBeLessThan(popover.indexOf(">卡片密度<"));
+  });
+
+  it("根布局挂 ElderModeDeepLink（Phase B 落库），且不新增 RSC 读参", () => {
+    const layout = readFileSync(join(ROOT, "src/app/layout.tsx"), "utf8");
+    expect(layout).toContain("import { ElderModeDeepLink } from '@/components/elder-mode-deep-link'");
+    expect(layout).toContain("<ElderModeDeepLink />");
+    // 红线：任何 RSC 不得新增 searchParams / cookies() / headers() 读取，首页保持 ISR。
+    // layout.tsx 既有注释里本来就写着这些词（禁令说明），所以先剥注释再断言代码层。
+    const stripComments = (src: string) =>
+      src
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/(^|[^:'"`])\/\/.*$/gm, "$1");
+    const layoutCode = stripComments(layout);
+    expect(layoutCode).not.toContain("searchParams");
+    expect(layoutCode).not.toContain("cookies()");
+    expect(layoutCode).not.toContain("headers()");
+    const deepLink = readFileSync(join(ROOT, "src/components/elder-mode-deep-link.tsx"), "utf8");
+    expect(deepLink).toContain("window.location.search");
+    expect(deepLink).toContain("parseElderDeepLink");
+    expect(deepLink).toContain("setElderMode(target)");
+    // 不用 useSearchParams（组件注释里提及该词说明禁用原因，故只禁调用/导入形态）
+    expect(deepLink).not.toContain("useSearchParams(");
+    expect(deepLink).not.toContain("next/navigation");
   });
 });

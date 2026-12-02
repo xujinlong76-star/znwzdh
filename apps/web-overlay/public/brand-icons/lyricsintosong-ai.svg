@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <defs>
+    <radialGradient id="bgGrad" cx="50%" cy="50%" r="50%" fx="25%" fy="25%">
+      <stop offset="0%" style="stop-color:#8A2BE2;stop-opacity:1" />
+      <stop offset="50%" style="stop-color:#4169E1;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#00CED1;stop-opacity:1" />
+    </radialGradient>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="2.5" result="coloredBlur"/>
+      <feMerge>
+        <feMergeNode in="coloredBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  
+  <!-- 炫酷背景 -->
+  <circle cx="100" cy="100" r="100" fill="url(#bgGrad)">
+    <animate attributeName="opacity" values="0.8;1;0.8" dur="5s" repeatCount="indefinite" />
+  </circle>
+  
+  <!-- 动态背景元素 -->
+  <g opacity="0.3">
+    <circle cx="50" cy="50" r="20" fill="white">
+      <animate attributeName="r" values="20;25;20" dur="3s" repeatCount="indefinite" />
+    </circle>
+    <circle cx="150" cy="150" r="30" fill="white">
+      <animate attributeName="r" values="30;35;30" dur="4s" repeatCount="indefinite" />
+    </circle>
+    <circle cx="180" cy="30" r="15" fill="white">
+      <animate attributeName="r" values="15;20;15" dur="3.5s" repeatCount="indefinite" />
+    </circle>
+  </g>
+  
+  <!-- 波浪效果 -->
+  <path d="M0 100 Q 50 80, 100 100 T 200 100" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="2">
+    <animate attributeName="d" 
+      values="M0 100 Q 50 80, 100 100 T 200 100;
+              M0 100 Q 50 120, 100 100 T 200 100;
+              M0 100 Q 50 80, 100 100 T 200 100" 
+      dur="10s" repeatCount="indefinite" />
+  </path>
+  <path d="M0 120 Q 50 100, 100 120 T 200 120" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="2">
+    <animate attributeName="d" 
+      values="M0 120 Q 50 100, 100 120 T 200 120;
+              M0 120 Q 50 140, 100 120 T 200 120;
+              M0 120 Q 50 100, 100 120 T 200 120" 
+      dur="8s" repeatCount="indefinite" />
+  </path>
+  
+  <!-- 五线谱 -->
+  <g stroke="white" stroke-width="1" opacity="0.7">
+    <line x1="30" y1="70" x2="170" y2="70" />
+    <line x1="30" y1="80" x2="170" y2="80" />
+    <line x1="30" y1="90" x2="170" y2="90" />
+    <line x1="30" y1="100" x2="170" y2="100" />
+    <line x1="30" y1="110" x2="170" y2="110" />
+  </g>
+  
+  <!-- 音符1 -->
+  <path d="M50 100 Q65 95, 65 70 V50 H75 V70 Q75 105, 60 110 Q45 115, 45 100 Q45 85, 50 100" fill="white" filter="url(#glow)">
+    <animate attributeName="opacity" values="1;0.7;1" dur="2s" repeatCount="indefinite" />
+  </path>
+  
+  <!-- 音符2 -->
+  <path d="M100 90 Q115 85, 115 60 V40 H125 V60 Q125 95, 110 100 Q95 105, 95 90 Q95 75, 100 90" fill="white" filter="url(#glow)">
+    <animate attributeName="opacity" values="1;0.7;1" dur="2s" repeatCount="indefinite" begin="0.7s" />
+  </path>
+  
+  <!-- 音符3（八分音符） -->
+  <path d="M150 80 Q165 75, 165 50 V30 H175 V50 Q175 85, 160 90 Q145 95, 145 80 Q145 65, 150 80" fill="white" filter="url(#glow)">
+    <animate attributeName="opacity" values="1;0.7;1" dur="2s" repeatCount="indefinite" begin="1.4s" />
+  </path>
+  <line x1="175" y1="30" x2="175" y2="80" stroke="white" stroke-width="2" filter="url(#glow)" />
+  
+  <!-- 动态歌词线条 -->
+  <line x1="40" y1="130" x2="160" y2="130" stroke="white" stroke-width="3" stroke-linecap="round" opacity="0.8">
+    <animate attributeName="x2" values="160;150;160" dur="3s" repeatCount="indefinite" />
+  </line>
+  <line x1="60" y1="140" x2="140" y2="140" stroke="white" stroke-width="3" stroke-linecap="round" opacity="0.8">
+    <animate attributeName="x2" values="140;130;140" dur="3s" repeatCount="indefinite" begin="1.5s" />
+  </line>
+  
+  <!-- 动态声波 -->
+  <path d="M30 160 Q40 150, 50 160 Q60 170, 70 160 Q80 150, 90 160 Q100 170, 110 160 Q120 150, 130 160 Q140 170, 150 160 Q160 150, 170 160" fill="none" stroke="white" stroke-width="2" opacity="0.8">
+    <animate attributeName="d" values="M30 160 Q40 150, 50 160 Q60 170, 70 160 Q80 150, 90 160 Q100 170, 110 160 Q120 150, 130 160 Q140 170, 150 160 Q160 150, 170 160;M30 160 Q40 170, 50 160 Q60 150, 70 160 Q80 170, 90 160 Q100 150, 110 160 Q120 170, 130 160 Q140 150, 150 160 Q160 170, 170 160;M30 160 Q40 150, 50 160 Q60 170, 70 160 Q80 150, 90 160 Q100 170, 110 160 Q120 150, 130 160 Q140 170, 150 160 Q160 150, 170 160" dur="4s" repeatCount="indefinite" />
+  </path>
+  
+  <!-- 动态AI元素 -->
+  <g opacity="0.8">
+    <circle cx="100" cy="180" r="5" fill="white">
+      <animate attributeName="r" values="5;6;5" dur="2s" repeatCount="indefinite" />
+    </circle>
+    <line x1="100" y1="180" x2="85" y2="165" stroke="white" stroke-width="1">
+      <animate attributeName="x2" values="85;83;85" dur="2s" repeatCount="indefinite" />
+      <animate attributeName="y2" values="165;163;165" dur="2s" repeatCount="indefinite" />
+    </line>
+    <line x1="100" y1="180" x2="115" y2="165" stroke="white" stroke-width="1">
+      <animate attributeName="x2" values="115;117;115" dur="2s" repeatCount="indefinite" />
+      <animate attributeName="y2" values="165;163;165" dur="2s" repeatCount="indefinite" />
+    </line>
+    <circle cx="85" cy="165" r="3" fill="white">
+      <animate attributeName="r" values="3;4;3" dur="2s" repeatCount="indefinite" />
+    </circle>
+    <circle cx="115" cy="165" r="3" fill="white">
+      <animate attributeName="r" values="3;4;3" dur="2s" repeatCount="indefinite" begin="1s" />
+    </circle>
+  </g>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <clipPath id="clip-HSW-Favicon-Original">
+      <rect width="512" height="512"/>
+    </clipPath>
+  </defs>
+  <g id="HSW-Favicon-Original" clip-path="url(#clip-HSW-Favicon-Original)">
+    <rect width="512" height="512" fill="#fff"/>
+    <g id="Group_1" data-name="Group 1">
+      <path id="Path_1" data-name="Path 1" d="M219.608,347.716v-15.36c0-80.384,87.552-89.088,87.552-149.5,0-27.136-19.968-39.424-41.984-39.424-29.7,0-44.032,18.432-44.032,46.592v6.144H151C151,125.508,196.056,82.5,267.224,82.5c57.344,0,113.152,31.232,113.152,100.352,0,86.016-90.624,95.232-90.624,155.136V348.74C289.752,347.716,219.608,347.716,219.608,347.716Z" transform="translate(3.624 1.98)" fill="#fff" fill-rule="evenodd"/>
+      <path id="Path_2" data-name="Path 2" d="M192.488,502.988a63.551,63.551,0,0,1-1.536-13.824c0-33.28,27.648-59.9,60.928-59.9,33.792,0,61.44,26.624,61.44,59.9a63.551,63.551,0,0,1-1.536,13.824h63.488a125.866,125.866,0,0,0,1.024-14.336C376.3,421.58,325.608,375.5,252.9,375.5c-73.728,0-123.9,46.08-123.9,113.664,0,4.608.512,9.216.512,13.824Z" transform="translate(3.096 9.012)" fill="#fff" fill-rule="evenodd"/>
+    </g>
+  </g>
+</svg>

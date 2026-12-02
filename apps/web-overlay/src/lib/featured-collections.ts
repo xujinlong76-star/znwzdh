@@ -212,7 +212,7 @@ export const FEATURED_COLLECTION_EDITORIALS: FeaturedCollectionEditorial[] = [
     editorNote: "本期只收能直接打开的小说与电影平台；小说连载更新以各站为准，电影票价与排片请以影院实际为准。链接如失效，欢迎通过页面底部的纠错入口告诉我们。",
     correctionHref: correctionIssueUrl("小说影视追更"),
     acts: [
-      { id: "act-1", title: "第一幕 · 追小说", description: "先追小说连载：女频、免费、男频各有去处。", siteUrls: ["https://www.jjwxc.net", "https://fanqie.com", "https://www.zongheng.com"] },
+      { id: "act-1", title: "第一幕 · 追小说", description: "先追小说连载：女频、免费、男频各有去处。", siteUrls: ["https://www.jjwxc.net", "https://fanqienovel.com", "https://www.zongheng.com"] },
       { id: "act-2", title: "第二幕 · 追电影", description: "再追电影上映：先看评分挑片，再抢新片票。", siteUrls: ["https://www.douban.com", "https://www.mtime.com", "https://www.taopiaopiao.com"] },
     ],
   },

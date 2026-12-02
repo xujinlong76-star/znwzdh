@@ -1714,8 +1714,36 @@ export function clearDirty(ids?: string[]): void {
  * chunk；类型再导出是纯类型，零字节。同步语义零改动，见引擎文件头注释。
  */
 export async function syncFavoritesToCloud(): Promise<CloudSyncResult> {
-  const engine = await import('@/lib/favorites-cloud-sync')
-  return engine.syncFavoritesToCloud()
+  try {
+    const engine = await import('@/lib/favorites-cloud-sync')
+    return engine.syncFavoritesToCloud()
+  } catch {
+    // W9（2026-12-02 19:22 轮）：chunk 加载失败不许抛错——否则 /favorites 页
+    // runCloudSync 无兜底，横幅永久卡「同步中」且出 unhandled rejection。
+    return cloudSyncLoadFailure()
+  }
+}
+
+/**
+ * 同步引擎 chunk 加载失败时的失败结果（W9，与引擎内失败返回同形）：
+ * 横幅走 error 态、可重试；本地收藏不受影响。/favorites 页 runCloudSync
+ * 的 catch 复用同一份，避免两处各写一份字面量漂移。
+ */
+export function cloudSyncLoadFailure(): CloudSyncResult {
+  return {
+    ok: false,
+    localCount: 0,
+    pushed: 0,
+    applied: 0,
+    skipped: 0,
+    truncatedNotes: 0,
+    cloud: null,
+    cloudFolders: null,
+    error: '同步组件加载失败，请检查网络后重试同步',
+    retryable: true,
+    nextItems: null,
+    remoteRemoved: 0,
+  }
 }
 
 export type { CloudSyncResult }

@@ -26,6 +26,7 @@ import { FavoriteButton } from '@/components/favorite-button'
 import { SiteFavicon } from '@/components/site-favicon'
 import { cn } from '@/lib/utils'
 import {
+  cloudSyncLoadFailure,
   readSyncStatus,
   syncFavoritesToCloud,
   useFavorites,
@@ -589,10 +590,19 @@ export default function FavoritesPage() {
   // 登录用户：进页面时尝试把本地收藏合并到云端
   const runCloudSync = useCallback(async (): Promise<CloudSyncResult> => {
     setSyncingCloud(true)
-    const result = await syncFavoritesToCloud()
-    setCloudResult(result)
-    setSyncingCloud(false)
-    return result
+    try {
+      const result = await syncFavoritesToCloud()
+      setCloudResult(result)
+      return result
+    } catch {
+      // W9：chunk 加载失败已由包装返回失败结果；此处再兜底一次——
+      // 无论如何不许抛错、不许把横幅卡在「同步中」，失败结果带重试按钮。
+      const result = cloudSyncLoadFailure()
+      setCloudResult(result)
+      return result
+    } finally {
+      setSyncingCloud(false)
+    }
   }, [])
 
   /**
@@ -775,7 +785,9 @@ export default function FavoritesPage() {
       if (result.ok && result.cloudFolders && result.nextItems) {
         await migrateLocalFolders(result.cloudFolders, result.nextItems)
       }
-    })()
+    })().catch(() => {
+      // W9：runCloudSync 永不抛错；此处仅防 migrateLocalFolders 等后续步骤的未处理 rejection
+    })
   }, [runCloudSync, favorites.ready, identityReady.ready, identityReady.identity])
 
   /**
@@ -1697,7 +1709,9 @@ export default function FavoritesPage() {
                   void (async () => {
                     const result = await runCloudSync()
                     applyCloudResult(result)
-                  })()
+                  })().catch(() => {
+                    // W9：runCloudSync 永不抛错；此处仅防未处理 rejection
+                  })
                 }
               >
                 <RefreshCw className="w-3.5 h-3.5" />

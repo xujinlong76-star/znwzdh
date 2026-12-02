@@ -51,6 +51,7 @@ import * as navVersionRepo from "./repository/nav-version.ts";
 import * as healthRepo from "./repository/health.ts";
 import * as popularityRepo from "./repository/popularity.ts";
 import * as categorySortRepo from "./repository/category-sort.ts";
+import * as categoryAlignRepo from "./repository/category-align.ts";
 import * as tagsRepo from "./repository/tags.ts";
 import * as favoritesRepo from "./repository/favorites.ts";
 import * as watchlistRepo from "./repository/watchlist.ts";
@@ -922,6 +923,16 @@ async savedPluginEmbeddings(filter?: {
   /** 按回填前的回滚快照恢复 categories.sort */
   async restoreCategorySortOrder(rollback: categorySortRepo.CategorySortRollbackRow[]): Promise<number> {
     return categorySortRepo.restoreCategorySortOrder(this, rollback);
+  }
+
+  /** 类目对齐回填：种子站迁回策展类目（id 优先、URL 次之），只写 category_id，幂等 */
+  async alignSiteCategories(entries: categoryAlignRepo.CategoryAlignEntry[]): Promise<categoryAlignRepo.CategoryAlignResult> {
+    return categoryAlignRepo.alignSiteCategories(this, entries);
+  }
+
+  /** 按对齐前的回滚快照迁回原类目并删除已空的新建类目 */
+  async restoreSiteCategories(snapshot: categoryAlignRepo.CategoryAlignSnapshot): Promise<number> {
+    return categoryAlignRepo.restoreSiteCategories(this, snapshot);
   }
 
 

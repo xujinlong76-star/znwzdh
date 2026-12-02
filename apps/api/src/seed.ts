@@ -637,7 +637,7 @@ export async function runSeed(opts: { withEmbeddings?: boolean } = {}): Promise<
   // （根 sort×1000 + 叶声明序），消除播种/基线导入/手工调整混用的量纲。
   // 幂等：值已一致不写；真变化时旧 sort 快照落盘 DB 同目录
   // （category-sort-rollback.json），restoreCategorySortOrder 可恢复。
-  // 只写 categories.sort 一列且只动注册表类目；失败只警告，不拖垮种子主流程。
+  // 只写 categories.sort 一列：注册表类目单量纲、非注册表类目推尾量纲；失败只警告，不拖垮种子主流程。
   let categorySort = { changed: 0, unmatched: 0 };
   try {
     const applied = await ctx.repo.applyCategorySortOrder();

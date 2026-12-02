@@ -11,7 +11,12 @@
  * 本回填只是把这份顺序物化进库，供快照投影与管理台消费。
  *
  * 契约（与 popularity 回填同口径）：
- *   - 只写 categories.sort 一列，只动注册表类目行；用户/插件类目不碰；
+ *   - 只写 categories.sort 一列；注册表类目写单量纲目标；
+ *   - 非注册表类目（用户/插件/历史遗留，如未分类 sort=999、已合并删除的
+ *     ui-assets sort=2）推到尾量纲（2026-12-02 全集线）：小值 sort 在单量纲
+ *     下会排到注册表根（1000 起）之前，相对序全靠巧合；尾量纲从 1,000,001
+ *     起按现相对序（sort、id）顺序赋值，彼此相对序不变。目标匹配落空的
+ *     同 slug 重复行同样按非注册表处理；
  *   - 幂等：值已一致的行不写，changed 只数真变化，重放 changed=0；
  *   - 写前捕获将被改动行的旧 sort 作为回滚快照，restoreCategorySortOrder 可恢复；
  *   - 走仓储写方法（repo.run + 事务），categories 的写路径递增 data_version，
@@ -31,13 +36,19 @@ export interface CategorySortRollbackRow {
 }
 
 export interface CategorySortApplyResult {
-  /** 真正写了的行数（值已一致的行不计） */
+  /** 真正写了的行数（值已一致的行不计；含尾量纲行） */
   changed: number;
+  /** 其中被推到尾量纲的非注册表类目行数 */
+  tailAdjusted: number;
   /** 目标里没匹配上任何库内类目的 slug */
   unmatchedSlugs: string[];
   /** 写前旧值快照（仅含将被改动的行）；restoreCategorySortOrder 的输入 */
   rollback: CategorySortRollbackRow[];
 }
+
+/** 非注册表类目尾量纲基数：注册表量纲上限为根 sort×1000+叶序（≤约 19025），
+ *  尾量纲取 1,000,001 起，与注册表量纲留足间隔。 */
+export const NON_REGISTRY_TAIL_BASE = 1_000_000;
 
 /** 单量纲目标：根 = 根 sort × 1000；叶 = 根量纲 + 叶声明序（1 起）。 */
 export function registryCategorySortTargets(): CategorySortTarget[] {
@@ -65,7 +76,7 @@ export async function applyCategorySortOrder(
     if (r.slug != null && String(r.slug) !== "") bySlug.set(String(r.slug).toLowerCase(), cur);
   }
 
-  const result: CategorySortApplyResult = { changed: 0, unmatchedSlugs: [], rollback: [] };
+  const result: CategorySortApplyResult = { changed: 0, tailAdjusted: 0, unmatchedSlugs: [], rollback: [] };
   const updates: Array<{ id: string; sort: number }> = [];
   const claimed = new Set<string>();
   for (const target of targets) {
@@ -80,6 +91,19 @@ export async function applyCategorySortOrder(
       result.rollback.push({ id: cur.id, sort: cur.sort });
     }
   }
+
+  // 非注册表类目推到尾量纲：按现相对序（sort、id）顺序赋值，相对序不变。
+  const nonRegistry = [...byId.values()]
+    .filter((cur) => !claimed.has(cur.id))
+    .sort((a, b) => a.sort - b.sort || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  nonRegistry.forEach((cur, i) => {
+    const tailSort = NON_REGISTRY_TAIL_BASE + i + 1;
+    if (cur.sort !== tailSort) {
+      updates.push({ id: cur.id, sort: tailSort });
+      result.rollback.push({ id: cur.id, sort: cur.sort });
+      result.tailAdjusted++;
+    }
+  });
 
   if (updates.length === 0) return result;
   await repo.withTransaction(async () => {

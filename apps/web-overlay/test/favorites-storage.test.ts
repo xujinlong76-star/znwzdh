@@ -133,9 +133,11 @@ describe("接线守则：读不出来就拒绝写入，并且要让用户知道"
   });
 
   it("云端同步不能把「读不出来」报成「本地 0 条」", () => {
-    const body = hook.slice(
-      hook.indexOf("export async function syncFavoritesToCloud"),
-      hook.indexOf("let pushed = 0"),
+    // 2026-12-02 19:22 W7：同步引擎拆到 lib/favorites-cloud-sync.ts，断言跟随新位置
+    const engine = read("src/lib/favorites-cloud-sync.ts");
+    const body = engine.slice(
+      engine.indexOf("export async function syncFavoritesToCloud"),
+      engine.indexOf("let pushed = 0"),
     );
     expect(body).toMatch(/if \(blocked\)/);
     expect(body).toContain("retryable: false");

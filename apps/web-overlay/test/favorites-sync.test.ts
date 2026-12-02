@@ -23,7 +23,8 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { syncFavoritesToCloud, applyFavoriteDelta } from "../src/hooks/useFavorites";
+import { syncFavoritesToCloud } from "../src/hooks/useFavorites";
+import { applyFavoriteDelta } from "../src/lib/favorites-cloud-sync";
 import { mergeCloudFavorites } from "../src/lib/favorites-merge";
 import type { HubFavoriteSyncItem } from "../src/lib/navhub-api";
 
@@ -767,7 +768,8 @@ describe("U-371：离线编辑不再静默丢失", () => {
   })
 
   it("⑧ 源码守卫：op.at 口径与按条清脏不许改回去", () => {
-    const hook = overlaySource("src/hooks/useFavorites.ts")
+    // 2026-12-02 19:22 W7：同步引擎从 useFavorites.ts 拆到 lib/favorites-cloud-sync.ts，断言跟随新位置
+    const hook = overlaySource("src/lib/favorites-cloud-sync.ts")
     expect(hook).toContain("at: restoreAt[f.siteId] ?? f.updatedAt ?? f.createdAt")
     expect(hook).toContain("clearDirty(appliedIds)")
     expect(hook).toContain("skippedLocal")
@@ -790,7 +792,9 @@ describe("源码守卫：这套契约不许被改回去", () => {
   });
 
   it("登录态批量 / 匿名逐条双分支，且增量不和全量合并混用", () => {
-    const hook = overlaySource("src/hooks/useFavorites.ts");
+    // 2026-12-02 19:22 W7：同步引擎从 useFavorites.ts 拆到 lib/favorites-cloud-sync.ts，断言跟随新位置；
+    // 游标键的清理（resetLocal）仍在 useFavorites.ts，单独断言。
+    const hook = overlaySource("src/lib/favorites-cloud-sync.ts");
     expect(hook).toContain("identity.startsWith('anon-')");
     expect(hook).toContain("syncFavoritesBatch(");
     expect(hook).toContain("applyFavoriteDelta(");
@@ -799,7 +803,7 @@ describe("源码守卫：这套契约不许被改回去", () => {
     // 全量才允许 mergeCloudFavorites；增量必须是 applyFavoriteDelta
     expect(hook).toMatch(/since === 0 \? mergeCloudFavorites\(local, alive\) : applyFavoriteDelta\(local, aggregated\)/);
     // 游标只在全部请求成功后推进一次
-    expect(hook).toContain("removeItem(SYNC_CURSOR_PREFIX");
+    expect(overlaySource("src/hooks/useFavorites.ts")).toContain("removeItem(SYNC_CURSOR_PREFIX");
     // 匿名通道保留「首条失败即 break」
     expect(hook).toContain("if (!ok) break");
   });
@@ -820,8 +824,10 @@ describe("源码守卫：这套契约不许被改回去", () => {
     expect(hook).toContain("function markDirty(");
     expect(hook).toContain("function clearDirty(");
     // ops 两类来源：脏集合 ∩ 本地（add）与脏集合 ∖ 本地（remove）
-    expect(hook).toContain("if (!dirty.has(f.siteId)) continue");
-    expect(hook).toContain("op: 'remove'");
+    // 2026-12-02 19:22 W7：ops 构造随同步引擎拆到 lib/favorites-cloud-sync.ts，断言跟随新位置
+    const engine = overlaySource("src/lib/favorites-cloud-sync.ts");
+    expect(engine).toContain("if (!dirty.has(f.siteId)) continue");
+    expect(engine).toContain("op: 'remove'");
     // 变更点必须置脏；replaceAll/clear 的语义区别必须在代码里说清
     expect(hook).toContain("markDirty([site.siteId])");
     expect(hook).toContain("markDirty(valid.map((i) => i.siteId))");

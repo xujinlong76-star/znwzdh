@@ -38,7 +38,8 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { applyFavoriteDelta, syncFavoritesToCloud } from "../src/hooks/useFavorites";
+import { syncFavoritesToCloud } from "../src/hooks/useFavorites";
+import { applyFavoriteDelta } from "../src/lib/favorites-cloud-sync";
 import { mergeCloudRows } from "../src/lib/favorites-merge";
 
 /** remove.bg 旧导航 id → Pixlr Remove BG（MOVED_SITE_ID_ALIASES 的唯一一条） */

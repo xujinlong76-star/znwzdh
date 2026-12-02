@@ -160,8 +160,11 @@ String(a.id).localeCompare(String(b.id)),
 * 全部成员都重定向时用保留行 URL 并升 https。
 */
 function canonicalUrlForGroup(group: DedupeSiteRow[], keep: DedupeSiteRow, refCounts: Map<string, number>): string {
-const override = CANONICAL_URL_OVERRIDES[siteDedupeKey(keep.url)];
+// 覆盖按任一成员键命中：幸存者可能是中文版行（键带语言段），只查保留行键会漏
+for (const member of [keep, ...group]) {
+const override = CANONICAL_URL_OVERRIDES[siteDedupeKey(member.url)];
 if (override) return override;
+}
 const nonRedirecting = group.filter((r) =>!r.redirect_to);
 const candidates = nonRedirecting.length > 0? nonRedirecting: [keep];
 const sorted = [...candidates].sort((a, b) => {
@@ -173,6 +176,19 @@ return survivorRank(b, refCounts) - survivorRank(a, refCounts);
 });
 const chosen = sorted[0]!.url;
 return chosen.replace(/^http:/i, "https:");
+}
+
+/**
+* MANUAL 跨域对的规范 URL：只能取保留行一侧的 URL。被吸收方是旧域名/
+* 仿冒域名/仓库页，绝不能成为幸存者的规范 URL（演练实测：探探组曾误选
+* thetantanapp.com）。保留行自身 www→裸域同键重定向时，取重定向落地形。
+*/
+function manualCanonicalUrl(keep: DedupeSiteRow): string {
+const redirectTo = keep.redirect_to ? String(keep.redirect_to) : "";
+if (redirectTo && siteDedupeKey(redirectTo) === siteDedupeKey(keep.url)) {
+return redirectTo.replace(/^http:/i, "https:");
+}
+return String(keep.url).replace(/^http:/i, "https:");
 }
 
 /** 跨分类组分类覆盖（按保留行去重键）：被合并方分类明显更贴切时点名改分类 */
@@ -377,7 +393,7 @@ export function planSiteDedupe(
       dupId: dup.id,
       rule: "MANUAL",
       reason: manual.reason,
-      canonicalUrl: manual.canonicalUrl ?? canonicalUrlForGroup([keep, dup], keep, refCounts),
+      canonicalUrl: manual.canonicalUrl ?? manualCanonicalUrl(keep),
       categoryId: manual.categoryId,
       scoreMode: manual.scoreMode ?? "max",
       manualDupKey: manual.dupKey,
@@ -497,7 +513,10 @@ const comparable = (row: Row, omitId = false): string =>
   stableJson(Object.fromEntries(Object.entries(row).filter(([k]) => k !== "site_id" && (!omitId || k !== "id"))));
 
 /** 唯一键附属表：(site_id) 或 (owner_identity, site_id) 唯一，内容不同则拒绝合并 */
-const UNIQUE_ATTACHMENT_TABLES = ["embeddings", "site_radar", "site_prices", "submission_reviews", "submission_owners"] as const;
+const UNIQUE_ATTACHMENT_TABLES = ["site_radar", "site_prices", "submission_reviews", "submission_owners"] as const;
+// embeddings 不在此列：向量是派生数据（标题/简介/URL 的函数），两行向量不同
+// 不构成无损合并障碍——保留行有向量则删被合并方的，没有则改指过去；
+// 合并后文本变化的幸存者由 reindex 任务刷新向量（演练实测 17 对曾因此被误跳过）。
 /** 直接改指 site_id 的附属表 */
 const REPOINT_TABLES = ["events", "health_checks", "site_archives", "site_reports", "site_discovery_candidates"] as const;
 
@@ -744,6 +763,17 @@ export async function mergeSitePair(ctx: MergeContext, pair: DedupePair): Promis
   await write("UPDATE watch_entries SET platform_site_id = ?, updated_at = ? WHERE platform_site_id = ?", [keepId, now, dupId]);
   if (tables.has("category_remaps")) {
     await write("UPDATE category_remaps SET site_id = ? WHERE site_id = ?", [keepId, dupId]);
+  }
+
+  // embeddings（派生向量）：保留行已有向量则删被合并方的（保留行的文本口径
+  // 更接近幸存者最终文本）；保留行没有则把被合并方的改指过去，不丢向量覆盖。
+  if (tables.has("embeddings")) {
+    const keepEmb = await read("SELECT site_id FROM embeddings WHERE site_id = ?", [keepId]);
+    if (keepEmb.length > 0) {
+      await write("DELETE FROM embeddings WHERE site_id = ?", [dupId]);
+    } else {
+      await write("UPDATE embeddings SET site_id = ? WHERE site_id = ?", [keepId, dupId]);
+    }
   }
 
   // 唯一附属表：完全相同的事实去重，其余行改指保留站点

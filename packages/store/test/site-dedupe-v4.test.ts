@@ -59,6 +59,13 @@ describe("站点去重 v4 迁移", () => {
     // 合法：同名不同域不得合并
     await insertSite({ id: "doc-a", url: "https://a.example/docs", title: "文档", categoryId: cat, createdAt: 190 });
     await insertSite({ id: "doc-b", url: "https://b.example/docs", title: "文档", categoryId: cat, createdAt: 195 });
+    // MANUAL 跨域对（探探真实组）：规范 URL 必须落在保留行一侧的裸域落地形，
+    // 绝不能选到被吸收的仿冒域名 thetantanapp.com（演练实测回归）
+    await insertSite({ id: "tantan-keep", url: "https://www.tantanapp.com/", title: "探探", categoryId: cat, redirectTo: "https://tantanapp.com/", createdAt: 196 });
+    await insertSite({ id: "tantan-dup", url: "https://thetantanapp.com/", title: "探探", categoryId: cat, createdAt: 197 });
+    // embeddings 双侧都有向量且内容不同：派生数据不构成合并障碍（演练实测 17 对误跳过回归）
+    await repo.run("INSERT INTO embeddings (site_id, model, dim, vector, updated_at) VALUES (?,?,?,?,?)", ["cf-bare", "m", 2, Buffer.from([1, 2]), 1]);
+    await repo.run("INSERT INTO embeddings (site_id, model, dim, vector, updated_at) VALUES (?,?,?,?,?)", ["cf-www", "m", 2, Buffer.from([3, 4]), 1]);
 
     // 附属数据：cf-www 的收藏/事件/集合/画像/快照引用
     await repo.run("INSERT INTO favorites (id, user_id, site_id, note, tags, created_at, updated_at) VALUES (?,?,?,?,?,?,?)", [
@@ -89,20 +96,20 @@ describe("站点去重 v4 迁移", () => {
   it("dry-run 只规划不写库", async () => {
     const preview = await dedupeSitesV4(db);
     expect(preview.dryRun).toBe(true);
-    expect(preview.planned).toBe(5);
+    expect(preview.planned).toBe(6);
     expect(preview.merged).toBe(0);
     expect(await repo.raw("SELECT id FROM sites WHERE id = 'cf-www'")).toHaveLength(1);
   });
 
   it("真合并：重复归零、别名落盘、附属引用完整迁移", async () => {
     const result = await dedupeSitesV4(db, { dryRun: false });
-    expect(result.merged).toBe(5);
+    expect(result.merged).toBe(6);
     expect(result.conflicts).toEqual([]);
     expect(result.indexCreated).toBe(true);
     expect(result.remainingCollisions).toBe(0);
 
     const remaining = (await repo.raw("SELECT id FROM sites ORDER BY id")).map((r) => String(r.id));
-    expect(remaining).toEqual(["cf-bare", "cf-docs", "cline-site", "doc-a", "doc-b", "new-home", "py-root", "todo-a"]);
+    expect(remaining).toEqual(["cf-bare", "cf-docs", "cline-site", "doc-a", "doc-b", "new-home", "py-root", "tantan-keep", "todo-a"]);
 
     // 别名：被合并 id 全部指向幸存者
     const aliases = await repo.raw("SELECT old_site_id, canonical_site_id FROM site_id_aliases ORDER BY old_site_id");
@@ -111,8 +118,18 @@ describe("站点去重 v4 迁移", () => {
       "cline-repo->cline-site",
       "old-home->new-home",
       "py-zh->py-root",
+      "tantan-dup->tantan-keep",
       "todo-b->todo-a",
     ]);
+
+    // MANUAL 跨域对规范 URL 落在保留行裸域落地形，不选仿冒域名
+    const tantan = (await repo.raw("SELECT url FROM sites WHERE id = 'tantan-keep'"))[0];
+    expect(tantan?.url).toBe("https://tantanapp.com/");
+    // embeddings：保留行向量保留、被合并行向量删除
+    const embs = await repo.raw("SELECT site_id, vector FROM embeddings ORDER BY site_id");
+    expect(embs).toHaveLength(1);
+    expect(embs[0]?.site_id).toBe("cf-bare");
+    expect(Buffer.from(embs[0]?.vector as any)).toEqual(Buffer.from([1, 2]));
 
     // Todoist 分类覆盖到任务管理与待办
     const todo = (await repo.raw("SELECT category_id FROM sites WHERE id = 'todo-a'"))[0];

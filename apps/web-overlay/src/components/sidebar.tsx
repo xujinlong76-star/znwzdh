@@ -15,6 +15,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { NavIcon } from '@/components/nav-icon'
 import { NAV_ICON_FALLBACK, isIconUrl, resolveNavIcon } from '@/lib/nav-icons'
 import { WorkspaceSwitcher } from '@/components/workspace/workspace-switcher'
+import { countCategorySites } from '@/lib/modular/category-counts'
 /**
  * CRDT 同步状态小药丸（Bundle 瘦身续刀：CRDT 引擎按需加载）。
  *
@@ -622,9 +623,11 @@ export const Sidebar = memo(function Sidebar({
               if (!bypassMaskTemporarily && (hiddenCategoryIds.includes(category.id) || isCategoryHidden(category.id))) {
                 return false;
               }
-              const directCount = category.items?.length || 0;
-              const subCount = category.subCategories?.reduce((acc, sub) => acc + (sub.items?.length || 0), 0) || 0;
-              if (category.title === '未分类' && directCount + subCount === 0) return false;
+              // 0 站大类一律不渲染：与主区 navigation-content.tsx 的
+              // countCategorySites(cat) > 0 同一口径（直接项 + 各子分类项）。
+              // 旧逻辑只排除标题为「未分类」的 0 站大类，数据与分析 / 内容创作 /
+              // 职业招聘 / 金融财经 / 游戏电竞 5 个 0 站大类仍以裸条目出现、点进即空视图。
+              if (countCategorySites(category) === 0) return false;
               return true;
             })
             .map((category) => {

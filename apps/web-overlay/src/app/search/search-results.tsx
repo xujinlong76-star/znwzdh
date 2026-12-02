@@ -212,6 +212,7 @@ export function ResultRow({
                 站外直达降为次级链接。原来标题本身是外链、详情反是 26px 小按钮。 */}
             <Link
               href={`/site/${encodeURIComponent(site.id)}`}
+              prefetch
               title={site.title}
               className="max-w-full truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
             >
@@ -663,7 +664,11 @@ function Pagination({
   return (
     <nav aria-label="搜索结果分页" className="flex flex-wrap items-center gap-2 pt-2">
       {page > 1 ? (
-        <Link href={searchHref({ q, page: page - 1, tag, category, facets })} className={linkClass}>
+        <Link
+          href={searchHref({ q, page: page - 1, tag, category, facets })}
+          prefetch
+          className={linkClass}
+        >
           上一页
         </Link>
       ) : null}
@@ -682,7 +687,11 @@ function Pagination({
         </Link>
       ))}
       {hasMore && page < searchMaxPage() ? (
-        <Link href={searchHref({ q, page: page + 1, tag, category, facets })} className={linkClass}>
+        <Link
+          href={searchHref({ q, page: page + 1, tag, category, facets })}
+          prefetch
+          className={linkClass}
+        >
           下一页
         </Link>
       ) : null}
@@ -1052,7 +1061,7 @@ export function SearchResults({
                   {failed
                     ? '检索服务本次没有响应'
                     : hits.length > 0
-                      ? `${resultLabel}：本页 ${hits.length} 条${semanticOnly ? '（均为语义近似，无关键词命中）' : ''}${fuzzy ? '（已放宽匹配范围）' : ''}${hasMore ? '，还有更多' : '，已到最后一页'}。`
+                      ? `${resultLabel}：第 ${page} 页 · 本页 ${hits.length} 条${semanticOnly ? '（均为语义近似，无关键词命中）' : ''}${fuzzy ? '（已放宽匹配范围）' : ''}${hasMore ? '，还有更多' : '，已到最后一页'}。`
                       : unavailable.length > 0
                         ? `没有可直接展示的正常站点；有 ${unavailable.length} 个字面匹配的站点最近巡检打不开（见下方）`
                         : page > 1

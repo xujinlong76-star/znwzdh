@@ -113,6 +113,19 @@ describe('AC-S3：降级（history=null）不冒充数据', () => {
   })
 })
 
+describe('往期锚点：时间线区块可被 /brief#history 直达（2026-12-02 15:22 轮）', () => {
+  it('渲染出的 section 带 id="history"，且锚点跳转不被顶栏遮住（scroll-mt-24）', async () => {
+    const html = await render({ ok: true, days: [day()], hasMore: false })
+    expect(html).toContain('id="history"')
+    expect(html).toContain('scroll-mt-24')
+  })
+
+  it('降级态（history=null）不渲染锚点——链接退化为进 /brief 顶部，不留悬空 id', async () => {
+    const html = await render(null)
+    expect(html).not.toContain('id="history"')
+  })
+})
+
 describe('AC-M1/M2：数字只能由数组长度实算，≤0 不写', () => {
   it('计数随数组长度变化（不写死）', async () => {
     const one = await render({ ok: true, days: [day()], hasMore: false })

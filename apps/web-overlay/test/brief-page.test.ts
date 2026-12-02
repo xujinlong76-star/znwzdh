@@ -133,6 +133,14 @@ describe('首页简报条守卫', () => {
     expect(strip).toContain('safeHref(pick.url)')
   })
 
+  // 2026-12-02 15:22 轮：时间线已合入，但首页侧（今日中心小窗）无路直达往期；
+  // 原 CTA 必须仍进 /brief 顶部看今天，第二链接才跳锚点。
+  it('往期入口：CTA 旁有「往期简报」直达 /brief#history，原 CTA 仍进 /brief 顶部', () => {
+    expect(strip).toContain('href="/brief#history"')
+    expect(strip).toContain('往期简报')
+    expect(strip).toContain('href="/brief"')
+  })
+
   // U-358：简报条不再经服务端 todaySlots 注入——它只在「今日中心」小窗打开时才需要，
   // 现由 NavigationContent 以 dynamic(ssr:false) 按需加载（见 navigation-content.tsx 的
   // BriefStripContent），首页首屏不再为它付取数与 JS 体积；小窗未打开时正文上方无堆叠。

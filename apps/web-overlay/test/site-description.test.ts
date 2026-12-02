@@ -3,8 +3,11 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
   SITE_DESCRIPTION_MAX,
+  briefMetaDescription,
   categoryMetaDescription,
   categoryMetaTitle,
+  homeMetaDescription,
+  hotMetaDescription,
   siteMetaDescription,
 } from '../src/lib/seo/site-description'
 
@@ -137,5 +140,58 @@ describe('短描述治理入口', () => {
     expect(all.match(/待补全/g)).toHaveLength(4)
     expect(all).toContain('description: newSite.description.trim().slice(0, 160)')
     expect(all).toContain('description: editSite.description.trim().slice(0, 160)')
+  })
+})
+
+
+describe('categoryMetaTitle 双口径（2026-12-02 W287）', () => {
+  it('带实算总数与运行时年份时拼「N 个X网站大全（Y年最新）」', () => {
+    expect(categoryMetaTitle('AI 工具', 77, 2026)).toBe('77 个AI 工具网站大全（2026年最新）')
+    expect(categoryMetaTitle('影音娱乐', 3, 2026)).toBe('3 个影音娱乐网站大全（2026年最新）')
+  })
+  it('总数或年份缺失时退回无数字模板，不虚标', () => {
+    expect(categoryMetaTitle('AI 工具')).toBe('AI 工具网站大全')
+    expect(categoryMetaTitle('AI 工具', 0, 2026)).toBe('AI 工具网站大全')
+    expect(categoryMetaTitle('AI 工具', 77, 0)).toBe('AI 工具网站大全')
+  })
+})
+
+describe('homeMetaDescription 双口径显式化', () => {
+  it('两口径数字均 >0 且各自标注口径', () => {
+    const d = homeMetaDescription({
+      brand: '山羊胡',
+      rawDescription: '短',
+      totalCollected: 6312,
+      curatedNavigable: 4824,
+      rootCount: 18,
+    })
+    expect(d).toContain('6312')
+    expect(d).toContain('4824')
+    // W295 边界修正：钉语义要素不钉整句——「在架活跃」是口径核心（状态限定），
+    // 换措辞不假红、丢「活跃」限定必红（参照 src 模板定版「sites 表在架活跃口径」）
+    expect(d).toContain('在架活跃口径')
+    expect(d).toContain('目录导航口径')
+    expect(d).toContain('18 个大类')
+  })
+  it('任一口径 <=0 时退回原文案，绝不编数字', () => {
+    expect(
+      homeMetaDescription({ brand: '山羊胡', rawDescription: '原文案', totalCollected: 0, curatedNavigable: 100, rootCount: 1 }),
+    ).toBe('原文案')
+    expect(
+      homeMetaDescription({ brand: '山羊胡', rawDescription: '原文案', totalCollected: 100, curatedNavigable: 0, rootCount: 1 }),
+    ).toBe('原文案')
+  })
+})
+
+describe('hotMetaDescription / briefMetaDescription 实算条目数', () => {
+  it('hot：站点条目数入描述，插件数可选', () => {
+    expect(hotMetaDescription({ siteEntries: 30, pluginEntries: 5 })).toContain('30 个热门站点')
+    expect(hotMetaDescription({ siteEntries: 30, pluginEntries: 5 })).toContain('5 个插件')
+    expect(hotMetaDescription({ siteEntries: 0, pluginEntries: 5 })).toBe('按热度排序的热门站点与插件排行')
+  })
+  it('brief：热榜条数与新收录数入描述', () => {
+    expect(briefMetaDescription({ hotPicks: 12, newSites: 8 })).toContain('12 条')
+    expect(briefMetaDescription({ hotPicks: 12, newSites: 8 })).toContain('8 个站点')
+    expect(briefMetaDescription({ hotPicks: 0, newSites: 8 })).toBe('每天一份的站内简报：全网热榜、站内新收录与在追短剧提醒汇总成一页。')
   })
 })

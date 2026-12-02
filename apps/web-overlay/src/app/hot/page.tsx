@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import type { Metadata } from 'next'
 import { PageShell } from '@/components/page-shell'
 import { Footer } from '@/components/footer'
@@ -8,6 +9,7 @@ import type { PluginRankGroups } from '@/lib/plugins/marketplace-rankings'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { normalizeSearchQuery } from '@/lib/search-page'
 import { parseDomain } from '@/lib/rank-mode'
+import { hotMetaDescription } from '@/lib/seo/site-description'
 import HotView from './hot-view'
 
 /**
@@ -21,15 +23,32 @@ import HotView from './hot-view'
  * 缓存让重复抓取不再每次打穿中枢排序查询。
  */
 
+/** 榜单条目数实算（cached 60s，与页面 loadHot 同源同缓存）：数字只来自真实返回长度 */
+const getHotCounts = cache(async (): Promise<{ siteEntries: number; pluginEntries: number } | null> => {
+  const [trending, plugins] = await Promise.all([
+    hubGet<{ hits: RankHit[] }>('/api/rank/trending?limit=30', 60),
+    hubGet<HubPluginsResponse>('/api/plugins?sort=trending&limit=5', 60),
+  ])
+  if (!trending || !Array.isArray(trending.hits)) return null
+  return {
+    siteEntries: trending.hits.length,
+    pluginEntries: plugins && Array.isArray(plugins.items) ? plugins.items.length : 0,
+  }
+})
+
 export async function generateMetadata(): Promise<Metadata> {
+  const counts = await getHotCounts()
+  const description = counts
+    ? hotMetaDescription(counts)
+    : '按热度排序的热门站点与插件排行'
   return {
     title: '今日热榜',
-    description: '按热度排序的热门站点与插件排行',
+    description,
     alternates: { canonical: '/hot' },
     ...(await pageShareMetadata({
       url: '/hot',
       title: '今日热榜',
-      description: '按热度排序的热门站点与插件排行',
+      description,
     })),
   }
 }

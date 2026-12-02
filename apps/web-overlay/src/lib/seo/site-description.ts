@@ -43,10 +43,16 @@ export function siteMetaDescription(
  * 改为「{分类名}网站大全」：分类名即关键词，「网站大全」是导航类页面的
  * 通用搜法后缀，对工具与非工具分类都成立。
  */
-export function categoryMetaTitle(name: string): string {
+export function categoryMetaTitle(name: string, total?: number, year?: number): string {
   const n = (name ?? '').trim()
   if (!n) return '分类网站大全'
   if (/(大全|导航)$/.test(n)) return n
+  // 双口径裁定（2026-12-02 W287）：total 必须是 categoryPageTotal 实算真值、
+  // year 取运行时当前年——两数都真实才拼数字；任一缺失退回无数字模板，
+  // 绝不拿估算或写死年份冒充「最新」。
+  if (typeof total === 'number' && total > 0 && typeof year === 'number' && year > 0) {
+    return `${total} 个${n}网站大全（${year}年最新）`
+  }
   return `${n}网站大全`
 }
 
@@ -78,4 +84,66 @@ export function categoryMetaDescription(input: {
 
   const merged = raw.length >= 8 ? `${raw}。${composed}` : composed
   return merged.slice(0, SITE_DESCRIPTION_MAX)
+}
+
+/**
+ * 首页 description 双口径合成（2026-12-02 W292 裁定校正，取代 W287 取数源）。
+ *
+ * 对外叙事数字一律双口径显式化，两个数各自真实、各自标注口径：
+ * - totalCollected：**sites 表在架活跃口径**——sites 表在架且活跃站点数，SQL 判据
+ *   deleted_at IS NULL AND status='active' AND enabled=1（categorySiteCounts 逐类
+ *   聚合求和实算，与分类页/sitemap 的 active 判据同口径）；拆分算式实算（2026-12-02，
+ *   data/navhub.db 只读）：在架 6040 = 活跃 6024 + broken 15 + pending 1；
+ *   累计收录 6312 = 在架 6040 + 已下架（软删）272。
+ * - curatedNavigable：**目录导航口径**——导航目录（navigation.json）递归可达的
+ *   站点数（工作树含在途导入，HEAD/工作树双快照以台账为准）。
+ * 两数均 >0 才合成；任一取不到（中枢降级/计数缺失）时退回 rawDescription 原文案，
+ * 绝不编数字、绝不单说「5000+」虚标。rootCount 是大类数（排除「未分类」空桶）。
+ */
+export function homeMetaDescription(input: {
+  brand: string
+  rawDescription: string
+  totalCollected: number
+  curatedNavigable: number
+  rootCount: number
+}): string {
+  const { brand, rawDescription, totalCollected, curatedNavigable, rootCount } = input
+  if (totalCollected <= 0 || curatedNavigable <= 0) return rawDescription
+  const roots = rootCount > 0 ? `按 ${rootCount} 个大类` : '按使用场景'
+  return (
+    `${brand}收录 ${totalCollected} 个网站（sites 表在架活跃口径），` +
+    `精选 ${curatedNavigable} 个可导航（目录导航口径），${roots}与场景包整理；` +
+    `覆盖 AI 工具、热门短剧、效率办公、学习考试与设计创作，输入一句需求即可找到顺手的网站。`
+  )
+}
+
+/**
+ * /hot 榜单页 description 合成：条目数全部来自页面服务端实算取数
+ * （/api/rank/trending 与 /api/plugins 的真实返回长度），中枢不可达时退回
+ * 静态文案，不拿空榜单冒充「热榜」。
+ */
+export function hotMetaDescription(input: {
+  siteEntries: number
+  pluginEntries: number
+}): string {
+  const { siteEntries, pluginEntries } = input
+  if (siteEntries <= 0) return '按热度排序的热门站点与插件排行'
+  const pluginPart = pluginEntries > 0 ? `与 ${pluginEntries} 个插件` : ''
+  return `今日热榜：${siteEntries} 个热门站点${pluginPart}按热度排序，` +
+    '数据每 60 秒随中枢重算，抓取时即当时实态。'
+}
+
+/**
+ * /brief 简报页 description 合成：条目数来自 loadBriefToday 的真实返回
+ * （hotPicks/newSites 数组长度），中枢不可达（brief 为 null）时由调用方走
+ * noindex 降级壳，本函数不参与。
+ */
+export function briefMetaDescription(input: {
+  hotPicks: number
+  newSites: number
+}): string {
+  const { hotPicks, newSites } = input
+  if (hotPicks <= 0) return '每天一份的站内简报：全网热榜、站内新收录与在追短剧提醒汇总成一页。'
+  const newPart = newSites > 0 ? `、站内新收录 ${newSites} 个站点` : ''
+  return `小猫猫每日简报：全网热榜精选 ${hotPicks} 条${newPart}与在追短剧提醒，一页看完今天值得看的。`
 }

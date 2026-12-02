@@ -6,9 +6,9 @@
 
 **山羊胡**是一款专为开发者与技术团队打造的 AI 原生网址导航与知识工作台（Developer Knowledge OS），原名 NavHub。底座派生自开源项目 NavSphere（MIT），山羊胡在它的存储接缝上做替换与扩展，而非重写。
 
-本地种子库实测（`pnpm seed` 后，`data/navhub.db`，2026-11-12 核查）：**325 个站点、245 个分类行（20 个一级、225 个二级，站点实际使用其中 47 个）、6,007 条视频、12 个视频分类、6 个合集**。数字随种子数据更新而变，以实际库为准。
+本地库实测（`data/navhub.db` + navigation.json，2026-12-02 核查，权威双口径表）：**累计收录 6312 个站点（在架 6040 · 已下架 272）· 精选可导航 1635 个（导航目录口径，工作树快照；HEAD 393 双快照）· 分类索引可达 6040（在架、全部已挂分类、0 孤儿）· 视频 2265 条（videos.json 基线）/ 6036 条（video_items 库）· 12 个视频分类 · 16 个合集**。取数命令：`node -e "const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync('data/navhub.db',{readOnly:true});console.log(db.prepare('SELECT COUNT(*) c FROM sites').get().c, db.prepare('SELECT COUNT(*) c FROM sites WHERE deleted_at IS NULL AND enabled=1').get().c)")` 与 `git show HEAD:apps/web-overlay/src/navsphere/content/navigation.json | node -e "..."`（递归数站点条目）。数字随库/在途导入更新而变，静态快照不承诺与实算恒等，以命令实跑为准。
 
-> 数字口径（2026-11-12 对事实源文件复核）：站点数以 `apps/web-overlay/src/navsphere/content/navigation.json` 为准——325 站（14 个一级 / 47 个二级分类，去重后 325 个 URL）；245 分类行是分类注册表 244 行（19 个一级 + 225 个二级）加入库时 1 行运行时「未分类」；视频以 `videos.json` 为准——6,007 条 / 12 类；合集 6 个见 `apps/api/src/seed-data.json`。此前注释里残留的 314/332 已随文件更新清理；已部署库的站数可能因后台手工增删略高于文件数。
+> 数字口径（2026-12-02 权威表裁定，取代 W291 初版）：**累计收录** = `SELECT COUNT(*) FROM sites`（sites 表全量，实测 6312）；**在架** = `deleted_at IS NULL AND enabled=1`（实测 6040——注意软删行 enabled 仍=1，「enabled=1」不是在架判据）；**在架状态拆分**（2026-12-02 实算）：在架 6040 = 活跃 6024（`status='active'`，categorySiteCounts 判据与首页 description 取数同口径）+ broken 15 + pending 1；**已下架** = 6312 − 6040 = 272（软删墓碑）；**精选可导航** = 导航目录 navigation.json 递归站点数（工作树实测 1635、HEAD blob 实测 393，双快照以台账为准；W291 初版「精选 6312 全部可达」已撤回——那把双口径坍缩成单数、把 272 墓碑计进可导航）；**分类索引可达** = 在架且 category_id 命中 categories（实测 6040、0 孤儿，sites.category_id 6312/6312 全命中）；**视频**双轨：`videos.json` 基线 2265 条（12 类）/ `video_items` 表 6036 条（后台采集增量）；**合集** = `collections` 表 16 个；分类注册表 `categories` 256 行（20 个一级含「未分类」空桶 0 站 → 真实大类 19）。
 
 > 状态：本地开发版（`v0.1.0`），未正式上线。README 里的功能以代码实测为准，提案中、未落地的功能不会写成已上线。
 
@@ -25,7 +25,7 @@
 
 - 首页按分类分区展示站点卡片，站点页、分类页（`/category/[slug]`）、标签页、站点详情页（`/site/[id]`）齐全；支持收藏、置顶、搜索历史、自定义站点。
 - 站点有健康巡检：定时任务轮询站点可用性，连续多次失败才标记 broken；有断链自愈、分类清洗与去重脚本。
-- 视频导航（`/videos`）：6,007 条视频条目，含分类、播放器、章节与字幕；场景包（`/scenes`）按「做短剧、做简历、考公考研」等目标组织站点。
+- 视频导航（`/videos`）：videos.json 基线 2265 条 / 部署库 6036 条（2026-12-02 双口径），含分类、播放器、章节与字幕；场景包（`/scenes`）按「做短剧、做简历、考公考研」等目标组织站点。
 
 ### 2. 四路混合检索、个性化重排与自适应调权
 
@@ -41,7 +41,7 @@
 
 融合默认 RRF（`w/(60+rank)`），多路共识有加权奖励；再由 Discounted-LinUCB（γ=0.98，5 维上下文：长度 / CJK 比 / 字母比 / 拼音似然 / 数字比）按停留时长动态调整各通道权重，模型持久化在 `system_states`。
 
-> 注意：语义检索依赖本地 ONNX 模型首次下载（默认镜像 `hf-mirror.com`，缓存 `./data/models`）。模型未就绪时搜索自动降级为其余通道，不会报错。种子库自带 325 条 512 维向量，但运行时若模型未加载，`/api/health` 会显示 `semantic:false`。
+> 注意：语义检索依赖本地 ONNX 模型首次下载（默认镜像 `hf-mirror.com`，缓存 `./data/models`）。模型未就绪时搜索自动降级为其余通道，不会报错。种子向量与站点同批生成（旧快照「325 条 512 维向量」对应 2026-11-12 的 325 站；2026-12-02 sites 表实测 6312 站，向量条数以种子运行写入 `sites_vec` 的实际结果为准——该表为 vec0 虚拟表，`node:sqlite` 直读不可用，不在此静态断言条数），运行时若模型未加载，`/api/health` 会显示 `semantic:false`。
 
 ### 3. Bento-Flow 工作台：DIY 排版与分享
 

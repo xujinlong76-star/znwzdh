@@ -17,6 +17,7 @@ import { webSiteLd, organizationLd } from "@/lib/seo/json-ld";
 import { JsonLd } from "@/components/json-ld";
 import { normalizeBrandName, pageShareMetadata } from "@/lib/seo/metadata";
 import { MIN_SITES_FOR_CATEGORY_INDEX } from "@/lib/seo/thresholds";
+import { homeMetaDescription } from "@/lib/seo/site-description";
 import { descendantSiteCounts } from "@/lib/seo/category-totals";
 import { categoryUrlKey, isHiddenCategory } from "@/lib/seo/category-url";
 import {
@@ -246,7 +247,7 @@ function searchEngineVerification(): Metadata['verification'] | undefined {
  * head 与结构化数据口径一致。
  */
 const getHomeSeo = cache(async () => {
-  const { siteData } = await getData();
+  const { siteData, navigationData } = await getData();
   const rawTitle = (siteData.basic.title ?? "").trim();
   const brand = normalizeBrandName(rawTitle || siteData.basic.title);
   const titleLooksComplete =
@@ -265,15 +266,30 @@ const getHomeSeo = cache(async () => {
     ]);
     if (categories && rawCounts) {
       const counts = descendantSiteCounts(categories, rawCounts);
-      const roots = categories.filter((c) => !c.parentId && c.enabled !== false);
-      const totalSites = counts
-        ? roots.reduce((sum, c) => sum + (counts.get(c.id) ?? 0), 0)
-        : 0;
-      if (counts && totalSites > 0) {
-        description =
-          `${brand}收录 ${totalSites} 个精选网站的网址导航，按 ${roots.length} 个大类与使用场景整理，` +
-          `覆盖 AI 工具、热门短剧、效率办公、学习考试与设计创作；输入一句需求，AI 帮你找到顺手的网站与工具。`;
-      }
+      // 双口径（2026-12-02 W292 裁定校正）：收录 = sites 表在架口径——rawCounts
+      // 逐类聚合的 SQL 判据是 deleted_at IS NULL AND status='active' AND
+      // enabled=1（categorySiteCounts），全表求和即在架总数（站点 category_id
+      // 全部命中分类、0 孤儿）；精选可导航 = 导航目录口径（navigation.json
+      // 递归实算，工作树含在途导入）；rootCount 排除「未分类」空桶（真实大类 19）。
+      // 两数各自真实、各自标注口径；任一 <=0 退回原文案，绝不编数字。
+      const roots = categories.filter(
+        (c) => !c.parentId && c.enabled !== false && !isHiddenCategory(c),
+      )
+      const navItems = (navigationData?.navigationItems ?? [])
+        .flatMap((c) => [
+          ...(c.items ?? []),
+          ...(c.subCategories ?? []).flatMap((s) => s.items ?? []),
+        ])
+        .filter((s) => s.enabled !== false)
+      const totalCollected = rawCounts.reduce((sum, r) => sum + (r.sites ?? 0), 0)
+      const curatedNavigable = navItems.length
+      description = homeMetaDescription({
+        brand,
+        rawDescription: rawDesc,
+        totalCollected,
+        curatedNavigable,
+        rootCount: roots.length,
+      })
     }
   }
   return { title, description, brand };

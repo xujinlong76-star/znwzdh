@@ -7,6 +7,7 @@ import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { safeHref } from '@/lib/safe-url'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { briefMetaDescription } from '@/lib/seo/site-description'
 import BriefEmptyState from './brief-empty-state'
 import {
   hotlistAllEmptyCopy,
@@ -56,11 +57,16 @@ export async function generateMetadata(): Promise<Metadata> {
       robots: { index: false, follow: true },
     }
   }
+  // description 合成真实条目数（hotPicks/newSites 数组长度，与页面渲染同源）
+  const description = briefMetaDescription({
+    hotPicks: brief.hotPicks.length,
+    newSites: brief.newSites.length,
+  })
   return {
     title: TITLE,
-    description: DESCRIPTION,
+    description,
     alternates: { canonical: '/brief' },
-    ...(await pageShareMetadata({ url: '/brief', title: TITLE, description: DESCRIPTION })),
+    ...(await pageShareMetadata({ url: '/brief', title: TITLE, description })),
   }
 }
 

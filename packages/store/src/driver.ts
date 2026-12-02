@@ -249,6 +249,29 @@ CREATE TABLE IF NOT EXISTS site_prices (
 );
 CREATE INDEX IF NOT EXISTS site_prices_owner_site_idx ON site_prices(owner_identity, site_id);
 
+/**
+ * 分类迁移回滚台账：scripts/taxonomy-migrate.mjs 写入（批次回滚按 site_id 连接
+ * sites 反向 UPDATE）。表原先只由该脚本 CREATE IF NOT EXISTS，purgeSite 因此
+ * 无法无条件清理其行——被硬删站点的台账行残留成悬空引用（2026-12-02 悬空
+ * 清理实测 16 行）。DDL 在此补齐建表（与脚本同形、幂等），purgeSite 随之
+ * 同步删除该站台账行：站点已硬删的行永不参与回滚，删之不损失回滚能力。
+ */
+CREATE TABLE IF NOT EXISTS category_remaps (
+  id TEXT PRIMARY KEY,
+  batch_id TEXT NOT NULL,
+  site_id TEXT NOT NULL,
+  field TEXT NOT NULL,
+  old_id TEXT,
+  old_title TEXT,
+  old_parent_title TEXT,
+  new_leaf_id TEXT,
+  strategy TEXT NOT NULL,
+  old_deleted_at INTEGER,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS category_remaps_batch_idx ON category_remaps(batch_id);
+CREATE INDEX IF NOT EXISTS category_remaps_site_idx ON category_remaps(site_id);
+
 CREATE TABLE IF NOT EXISTS collection_items (
   collection_id TEXT NOT NULL, site_id TEXT NOT NULL, sort INTEGER NOT NULL DEFAULT 0, note TEXT
 );
@@ -1061,6 +1084,23 @@ CREATE TABLE IF NOT EXISTS site_prices (
   UNIQUE (owner_identity, site_id)
 );
 CREATE INDEX IF NOT EXISTS site_prices_owner_site_idx ON site_prices(owner_identity, site_id);
+
+/** 分类迁移回滚台账：PG 侧与 SQLite 侧同形，见 SQLite 块注释。 */
+CREATE TABLE IF NOT EXISTS category_remaps (
+  id TEXT PRIMARY KEY,
+  batch_id TEXT NOT NULL,
+  site_id TEXT NOT NULL,
+  field TEXT NOT NULL,
+  old_id TEXT,
+  old_title TEXT,
+  old_parent_title TEXT,
+  new_leaf_id TEXT,
+  strategy TEXT NOT NULL,
+  old_deleted_at BIGINT,
+  created_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS category_remaps_batch_idx ON category_remaps(batch_id);
+CREATE INDEX IF NOT EXISTS category_remaps_site_idx ON category_remaps(site_id);
 
 CREATE TABLE IF NOT EXISTS collection_items (
   collection_id TEXT NOT NULL, site_id TEXT NOT NULL, sort INTEGER NOT NULL DEFAULT 0, note TEXT

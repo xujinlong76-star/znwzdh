@@ -202,6 +202,17 @@ export const GetTrendingInput = z.object({
   limit: z.number().int().min(1).max(50).default(10).describe("返回条数上限"),
 });
 
+/** MCP 全网热榜流（对齐 GET /api/hotlist）：按 source 分组，可选按来源筛选 */
+export const GetHotlistInput = z.object({
+  source: z.string().max(80).optional().describe("只取指定来源（如 36kr / producthunt），省略返回全部"),
+  limit: z.number().int().min(1).max(50).default(10).describe("每个来源返回条数上限"),
+});
+
+/** MCP 当日/指定日简报（对齐 GET /api/brief/today，纯读不生成） */
+export const GetTodayBriefInput = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("YYYY-MM-DD，省略取今天"),
+});
+
 export const ListTagsInput = z.object({
   minCount: z.number().int().min(1).default(1).describe("最少关联站点数"),
   limit: z.number().int().min(1).max(200).default(50).describe("返回条数上限"),
@@ -870,6 +881,16 @@ export const MCP_TOOL_DEFS: ToolDefinition[] = [
     name: "get_trending",
     description: "获取热度榜（近 7 天点击 + 收藏 − 年龄惩罚，由 recompute_rank 任务重算）。适合回答「最近什么网站最热门」。",
     scope: "read", inputSchema: GetTrendingInput, mutating: false,
+  },
+  {
+    name: "get_hotlist",
+    description: "读取全网热榜流（对齐站内 /api/hotlist）：按来源分组返回实时热榜条目与抓取状态，可按来源筛选。空结果或抓取失败会带 degraded 标注，不返回编造数据。适合回答「现在各平台有什么热门 AI 项目/工具」。",
+    scope: "read", inputSchema: GetHotlistInput, mutating: false,
+  },
+  {
+    name: "get_today_brief",
+    description: "读取当日（或指定日）简报：热点精选与新收录站点。纯只读：当天尚未生成时返回明确提示，不会触发生成。适合回答「今天有什么新站点/热点」。",
+    scope: "read", inputSchema: GetTodayBriefInput, mutating: false,
   },
   {
     name: "list_tags",

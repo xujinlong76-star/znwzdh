@@ -557,7 +557,7 @@ export const EXAMS: ExamInfo[] = [
         label: '准考证下载',
         detail: '考前 10 天左右开通（预计 12 月 9 日前后）',
         startISO: '2026-12-09',
-        endISO: '2026-12-10',
+        endISO: '2026-12-20',
         estimated: true,
       },
       {

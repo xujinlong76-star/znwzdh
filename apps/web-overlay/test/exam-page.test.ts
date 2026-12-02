@@ -168,6 +168,22 @@ describe('examNodeStatus', () => {
     expect(examNodeStatus(admit, NOV_13_0800_CST)).toBe('estimated')
     expect(examNodeStatus(admit, Date.UTC(2026, 11, 15, 0, 0))).toBe('estimated')
   })
+
+  it('回归锁：考研准考证窗口 endISO 为 2026-12-20，仍为 estimated 且不翻状态', () => {
+    // 2026-12-03 数据纠正：12-10 是「预计开通日 12-09 后一天」的惰性占位，
+    // 12-20 是报考点公告窗口估计值（枣庄市教育局官网原文「12月9日—20日」+
+    // 历年通稿「持续开通，直到初试结束」），非全国统一关闭日。
+    const kaoyan = EXAMS.find((e) => e.id === 'kaoyan')!
+    const admit = kaoyan.nodes[0]
+    expect(admit.label).toBe('准考证下载')
+    expect(admit.startISO).toBe('2026-12-09')
+    expect(admit.endISO).toBe('2026-12-20')
+    expect(admit.estimated).toBe(true)
+    // 旧 endISO（12-10）之后、新 endISO（12-20）之内仍为 estimated；
+    // 新 endISO 之后也不翻状态（estimated 节点恒显示「预计」）。
+    expect(examNodeStatus(admit, Date.UTC(2026, 11, 15, 0, 0))).toBe('estimated')
+    expect(examNodeStatus(admit, Date.UTC(2026, 11, 21, 0, 0))).toBe('estimated')
+  })
 })
 
 describe('countdownParts', () => {

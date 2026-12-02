@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-11-06",
+  "generatedAt": "2026-12-02T04:05:59.942Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 149,
+    "docsMdDisk": 154,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
     "deliverablesMdReports": 20,
-    "scriptsCheckMjs": 55
+    "scriptsCheckMjs": 56
   },
   "notes": [
     "任务书给的 docs/ 87 份 = git 已跟踪口径（GIT_TRACKED_DOCS 常量，2026-11-06 git ls-files 实测）；本索引以磁盘全量为登记口径，逐份标注 tracked，不伪造 87。",
@@ -174,6 +174,12 @@
       "tracked": true,
       "source": "git-tracked",
       "status": "index"
+    },
+    {
+      "path": "INDEXNOW-OPS.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
     },
     {
       "path": "NEXT-STEPS-PLAN-2026-10-24.md",
@@ -494,6 +500,12 @@
       "status": "historical"
     },
     {
+      "path": "adr/0011-category-paged-route-and-index-tiering.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "adr/README.md",
       "tracked": false,
       "source": "adr-untracked",
@@ -581,6 +593,24 @@
       "path": "competitor-walkthrough/README.md",
       "tracked": true,
       "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "content/RECOMMENDED-READING-2026-12-02.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "content/TECH-ENCYCLOPEDIA-OUTLINE-2026-12-02.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "content/USER-QA-DRAFT-2026-12-02.md",
+      "tracked": false,
+      "source": "disk-extra",
       "status": "historical"
     },
     {
@@ -1176,6 +1206,10 @@
       {
         "file": "check-comment-only-assertions.test.mjs",
         "purpose": "W178 假绿守卫门禁单测（自执行 node 脚本，非 vitest 套件）：钉住原始读取变量识别与去注释比对判据"
+      },
+      {
+        "file": "check-site-search-index.mjs",
+        "purpose": "W285 检索索引列覆盖率验收（只读）：活跃站点（deleted_at IS NULL AND enabled）的 fts_tokens / pinyin_full / pinyin_initials 任一为空即判红，防迁移遗漏/手工改库导致搜索静默漏召回；库复制到临时目录打开，不碰 data/navhub.db 本体"
       }
     ]
   }

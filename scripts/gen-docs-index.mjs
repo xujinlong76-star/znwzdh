@@ -303,6 +303,7 @@ const CHECK_SCRIPTS = [
   ["check-pseudo-guards.test.mjs", "伪守卫门禁单测（自执行 node 脚本，非 vitest 套件）：钉住三条判据的分类与收集集口径，防掩码器误杀或高危集漏判"],
   ["check-comment-only-assertions.mjs", "W178 假绿守卫门禁：抓断言只靠源码注释通过的 toContain（与 pseudo-guards C2 互补，C2 抓剥注释后恒红，本门禁抓原文假绿），棘轮只许减不许增"],
   ["check-comment-only-assertions.test.mjs", "W178 假绿守卫门禁单测（自执行 node 脚本，非 vitest 套件）：钉住原始读取变量识别与去注释比对判据"],
+  ["check-site-search-index.mjs", "W285 检索索引列覆盖率验收（只读）：活跃站点（deleted_at IS NULL AND enabled）的 fts_tokens / pinyin_full / pinyin_initials 任一为空即判红，防迁移遗漏/手工改库导致搜索静默漏召回；库复制到临时目录打开，不碰 data/navhub.db 本体"],
 ];
 
 // ---------------- 动态枚举 docs/ 下的 .md ----------------

@@ -128,6 +128,21 @@ export interface SiteItemController {
  *
  * 表现层渲染器只消费本 Hook 返回的语义回调与派生状态，彻底消除 7 套模式之间的交互漂移。
  */
+/**
+ * 卡片操作区漫游只走真实可见的按钮（2026-12-03 收藏懒加载轮补）。
+ *
+ * 固定按钮在 <640px 是 `hidden sm:inline-flex`（display:none），focus() 它是
+ * 空操作：→ 键会卡在它前面，后面的星标等再也到不了，移动端键盘用户到不了星标。
+ * getClientRects 为空即不可见（与 ui/overlay 焦点圈养、ai-copilot-drawer 同口径，
+ * position:fixed 的子元素 offsetParent 恒为 null，不能用 offsetParent 判）；
+ * jsdom 无布局（全部 rect 为空）时回退到不过滤，守卫测试不受影响。
+ */
+export function visibleCardActions(root: HTMLElement | null): HTMLElement[] {
+  const all = Array.from(root?.querySelectorAll<HTMLElement>('[data-card-action]') ?? [])
+  const visible = all.filter((el) => el.getClientRects().length > 0 || el === document.activeElement)
+  return visible.length > 0 ? visible : all
+}
+
 export function useSiteItemController({
   item,
   onPeek,
@@ -363,7 +378,7 @@ export function useSiteItemController({
     }
     if (e.key === 'ArrowRight') {
       const card = (e.currentTarget as HTMLElement).closest('[data-navhub-site-id]')
-      const first = card?.querySelector<HTMLElement>('[data-card-action]')
+      const first = visibleCardActions(card as HTMLElement | null)[0]
       if (first) {
         e.preventDefault()
         first.focus()
@@ -381,7 +396,7 @@ export function useSiteItemController({
     ) {
       return
     }
-    const actions = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[data-card-action]'))
+    const actions = visibleCardActions(e.currentTarget)
     const index = actions.indexOf(document.activeElement as HTMLElement)
     if (e.key === 'ArrowRight') {
       e.preventDefault()

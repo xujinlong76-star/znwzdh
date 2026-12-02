@@ -31,7 +31,7 @@ import { toast } from "@/components/ui/use-toast"
 import { useIsDiyItemSelected, type CardDisplayMode } from '@/lib/modular/use-home-diy'
 import { normalizeCardDisplayMode } from '@/lib/modular/card-display-modes'
 import { NavigationCardVariant } from '@/components/navigation-card-variants'
-import { useSiteItemController } from '@/components/site-item-shell'
+import { useSiteItemController, visibleCardActions } from '@/components/site-item-shell'
 import { useCardFeatureMask } from '@/lib/modular/feature-mask-store'
 import { cn } from '@/lib/utils'
 import { safeHref } from '@/lib/safe-url'
@@ -511,7 +511,7 @@ export const NavigationCard = memo(function NavigationCard({
     }
     if (e.key === 'ArrowRight') {
       const card = (e.currentTarget as HTMLElement).closest('[data-navhub-site-id]')
-      const first = card?.querySelector<HTMLElement>('[data-card-action]')
+      const first = visibleCardActions(card as HTMLElement | null)[0]
       if (first) {
         e.preventDefault()
         first.focus()
@@ -540,9 +540,7 @@ export const NavigationCard = memo(function NavigationCard({
     ) {
       return
     }
-    const actions = Array.from(
-      e.currentTarget.querySelectorAll<HTMLElement>('[data-card-action]'),
-    )
+    const actions = visibleCardActions(e.currentTarget)
     const index = actions.indexOf(document.activeElement as HTMLElement)
     if (e.key === 'ArrowRight') {
       e.preventDefault()

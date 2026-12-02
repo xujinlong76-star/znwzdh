@@ -126,7 +126,7 @@ export function BriefTimeline({ history }: { history: HubBriefHistory | null }) 
   const days = history.days ?? []
 
   return (
-    <section aria-label="历史简报">
+    <section aria-label="历史简报" id="history" className="scroll-mt-24">
       <h2 className="mb-1 flex items-center gap-2 text-base font-semibold">
         <CalendarDays className="h-5 w-5 text-muted-foreground" aria-hidden /> 最近几天的简报
       </h2>

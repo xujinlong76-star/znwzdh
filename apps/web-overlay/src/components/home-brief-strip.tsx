@@ -60,6 +60,9 @@ export function HomeBriefStrip() {
           <Link href="/brief" className="inline-flex min-h-6 shrink-0 items-center gap-1 text-sm font-medium text-primary hover:underline">
             看完整简报 <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
+          <Link href="/brief#history" className="inline-flex min-h-6 shrink-0 items-center gap-1 text-sm font-medium text-primary hover:underline">
+            往期简报 <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
         </div>
         {firsts.length > 0 ? (
           <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">

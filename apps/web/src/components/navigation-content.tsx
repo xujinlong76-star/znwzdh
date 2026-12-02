@@ -1100,7 +1100,7 @@ export function NavigationContent({
    * 三个批量处理器都是单提交（批量版 API 一次 persistConfig），处理器里
    * 不得再出现逐站提交的循环；每批至多推一条全局撤销条目。
    */
-  const handleBatchPinToWorkbench = () => {
+  const handleBatchPinToWorkbench = async () => {
     // pinSiteToWorkbench 是单站 API（每调一次返回本站的收据）；
     // 批量固定把各站收据聚合成一份 BatchPinReceipt，整批只推一条撤销条目
     // （设计 §2.1：每批独立一条），逆操作只删本次新建的收藏条目，dock 留下。
@@ -1114,7 +1114,9 @@ export function NavigationContent({
     let alreadyPinned = 0
     for (const site of selectedSites) {
       if (!isSafeSiteHref(site.href)) continue
-      const res = pinSiteToWorkbench({
+      // 异步原因见 workbench-bridge：首 pin 才加载收藏引擎，逐站 await
+      // 保持与原来一致的顺序语义（收据聚合与单条撤销都依赖顺序）。
+      const res = await pinSiteToWorkbench({
         siteId: site.id,
         title: site.title,
         href: site.href,

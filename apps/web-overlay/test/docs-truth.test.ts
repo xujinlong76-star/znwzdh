@@ -48,32 +48,32 @@ function mcpToolDefs(): Array<{ name: string; scope: string }> {
   return entries;
 }
 
-describe("B13-1 MCP 工具数：代码 45（32 read / 12 write / 1 admin）", () => {
-  it("MCP_TOOL_DEFS 共 45 个工具", () => {
-    expect(mcpToolDefs()).toHaveLength(45);
+describe("B13-1 MCP 工具数：代码 47（34 read / 12 write / 1 admin）", () => {
+  it("MCP_TOOL_DEFS 共 47 个工具", () => {
+    expect(mcpToolDefs()).toHaveLength(47);
   });
 
-  it("scope 分布 32 read / 12 write / 1 admin", () => {
+  it("scope 分布 34 read / 12 write / 1 admin", () => {
     const defs = mcpToolDefs();
     const count = (scope: string) => defs.filter((d) => d.scope === scope).length;
-    expect(count("read")).toBe(32);
+    expect(count("read")).toBe(34);
     expect(count("write")).toBe(12);
     expect(count("admin")).toBe(1);
   });
 
-  it("wiki 与概览称 45，不再称 15/17/35/32", () => {
-    expect(WIKI).toContain("45 个 MCP 标准工具");
-    expect(WIKI).toContain("45 个标准工具（32 read / 12 write / 1 admin）");
+  it("wiki 与概览称 47，不再称 15/17/35/32", () => {
+    expect(WIKI).toContain("47 个 MCP 标准工具");
+    expect(WIKI).toContain("47 个标准工具（34 read / 12 write / 1 admin）");
     expect(WIKI).not.toContain("15 个 MCP");
     expect(WIKI).not.toContain("17 个标准工具");
-    expect(OVERVIEW).toContain("45 个工具");
-    expect(OVERVIEW).toContain("32 个 read、12 个 write、1 个 admin");
+    expect(OVERVIEW).toContain("47 个工具");
+    expect(OVERVIEW).toContain("34 个 read、12 个 write、1 个 admin");
     expect(OVERVIEW).not.toContain("35 个工具");
     expect(OVERVIEW).not.toContain("32 个 MCP 工具");
-    expect(OVERVIEW).toContain("**45 个**（32 read / 12 write / 1 admin）");
+    expect(OVERVIEW).toContain("**47 个**（34 read / 12 write / 1 admin）");
   });
 
-  it("概览 §5.5 域表列全 45 个工具名（含此前漏掉的 6 个）", () => {
+  it("概览 §5.5 域表列全 47 个工具名（含此前漏掉的 6 个）", () => {
     for (const name of [
       "get_collection",
       "list_favorites",
@@ -82,6 +82,8 @@ describe("B13-1 MCP 工具数：代码 45（32 read / 12 write / 1 admin）", ()
       "compare_sites",
       "star_plugin",
       "update_plugin",
+      "get_hotlist",
+      "get_today_brief",
     ]) {
       expect(OVERVIEW).toContain(`\`${name}\``);
     }

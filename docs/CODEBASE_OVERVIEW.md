@@ -231,7 +231,7 @@ MCP Client ──initialize/tools/list/tools/call──► mcp-server.ts
                                                      │
                                         ┌────────────┴────────────┐
                                         ▼                         ▼
-                              tools.ts（45 个定义）        handlers.ts（按域组装）
+                              tools.ts（47 个定义）        handlers.ts（按域组装）
                               scope: read 28 / write 12 / admin 1        │
                                                                         ▼
                                             handlers/{sites,catalog,jobs,algorithms,discovery,state-sync,developer-tools}
@@ -279,7 +279,7 @@ JobRunner.tick()（定时）
 | 协同与布局 | `crdt-sync.ts`、`layout-sync.ts`、`diy-layout/*`、`modular.ts` | LWW 操作日志、Lamport 插槽合并、排版算法 |
 | 体验增强 | `prefetch.ts`、`speculative-prerender.ts`、`deterministic-favicon.ts`、`keyboard-nav.ts` | 卡尔曼轨迹预取、Speculation Rules、确定性图标 |
 | 治理与安全 | `facets.ts`、`taxonomy-governance.ts`、`relations.ts`、`vault.ts`、`health-sentinel.ts` | 分面词表、治理提案、关系类型、E2EE、软 404 检测 |
-| 契约 | `mcp-schemas.ts` | 45 个 MCP 工具的 zod 入参 + 元数据（REST/OpenAPI 同源） |
+| 契约 | `mcp-schemas.ts` | 47 个 MCP 工具的 zod 入参 + 元数据（REST/OpenAPI 同源） |
 
 ### 5.2 `packages/store`：双方言 + 双索引
 
@@ -379,14 +379,14 @@ JobRunner.tick()（定时）
 
 横切关注点全部在 `server.ts`（384 行）：`onRoute` 收集 OpenAPI、`onRequest` 做请求 ID + 分级鉴权、`onSend` 做安全头 + 路由级缓存/ETag、`onResponse` 记指标、`setErrorHandler` 兜底。
 
-### 5.5 `packages/mcp`：45 个工具
+### 5.5 `packages/mcp`：47 个工具
 
-32 个 read、12 个 write、1 个 admin（其中 `run_job` 为 admin 专属，会触发全站扫描）。新增的 4 个只读工具（Batch 3 第 4 项的 3 个 + Batch 4 Phase 1 第 4 项的 `compare_sites`）全在用户域/目录域：`search_favorites`、`list_favorite_folders`、`list_facets`、`compare_sites`。。按域拆在 `handlers/`：
+34 个 read、12 个 write、1 个 admin（其中 `run_job` 为 admin 专属，会触发全站扫描）。新增的 4 个只读工具（Batch 3 第 4 项的 3 个 + Batch 4 Phase 1 第 4 项的 `compare_sites`）全在用户域/目录域：`search_favorites`、`list_favorite_folders`、`list_facets`、`compare_sites`。。按域拆在 `handlers/`：
 
 | 域 | 工具 |
 | :--- | :--- |
 | sites | `search_sites`、`get_site`、`create_site`、`update_site`、`set_status`、`batch_import`、`export_sites`、`health_check`、`refresh_site`、`delete_site` |
-| catalog | `list_categories`、`list_tags`、`list_facets`、`get_stats`、`get_trending`、`list_collections`、`get_collection` |
+| catalog | `list_categories`、`list_tags`、`list_facets`、`get_stats`、`get_trending`、`get_hotlist`、`get_today_brief`、`list_collections`、`get_collection` |
 | plugins | `list_plugins`、`search_plugins`、`install_plugin`、`star_plugin`、`update_plugin` |
 | jobs | `run_job`、`list_jobs` |
 | algorithms | `get_architecture_recipe`、`compare_technologies`、`heal_broken_site`、`find_tech_path`、`analyze_stack_compatibility`、`cluster_sites` |
@@ -478,7 +478,7 @@ JobRunner.tick()（定时）
 | 文档说法 | 实际代码 | 位置 |
 | :--- | :--- | :--- |
 | 「62 条 REST 路由」 | **383 个端点**（59 个路由插件，见 `docs/metrics.json` 的 `restRoutes`） | `wiki.md` §2.2（`README.md` 无此说法） |
-| MCP「15 个 / 17 个工具」 | **45 个**（32 read / 12 write / 1 admin） | `wiki.md` §7（`README.md` 无此说法） |
+| MCP「15 个 / 17 个工具」 | **47 个**（34 read / 12 write / 1 admin） | `wiki.md` §7（`README.md` 无此说法） |
 | 「19 张核心表」 | **55 张** | `wiki.md` §5.2 |
 | 「洛伦兹双曲超曲面 / 闵可夫斯基内积」 | **双模型并存，非术语不一致**：`core/src/hyperbolic.ts`（284 行）同时实现庞加莱球（`poincareDistance`、`mobiusAdd`、`expMap0`，供算法实验室面板经 `findTopAlternativesInHyperbolicSpace` 调用）与洛伦兹（`lorentzInnerProduct`、`lorentzDistance`，附双向换算 `poincareToLorentz`/`lorentzToPoincare`）；线上排序 `api/src/routes/rank.ts` 用洛伦兹距离重排并回 `manifold: "lorentz-hyperboloid"`。README §5 与 wiki §4.2 的洛伦兹说法属实（2026-11-11 核对，原行「仅庞加莱实现」为误判） | `README.md` §5、`wiki.md` §4.2 vs `core/src/hyperbolic.ts`、`api/src/routes/rank.ts` |
 | 「web 与 web-overlay 保持 100% 同步」 | **该说法现行文档已无出处**；`apps/web` 由 `vendor:web` / `mirror:web` 从 overlay 生成，CI 先 vendor 再跑 `check:generated` 与 `check:overlay`。两者都是纯校验，不自修；历史文件数快照不再作为当前规模 | `docs/CODEBASE_OVERVIEW.md` §10 P0、`wiki.md` §3.1 |

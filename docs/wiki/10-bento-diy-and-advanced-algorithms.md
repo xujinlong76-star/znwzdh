@@ -43,7 +43,7 @@
          ┌──────────────────────┼──────────────────────┐
 ┌────────▼────────┐    ┌────────▼─────────┐    ┌───────▼───────────┐
 │ @navhub/ai      │    │ @navhub/store    │    │ @navhub/mcp       │
-│ 本地 Embedding   │    │ Drizzle 双驱动   │    │ 45 个 MCP 标准工具 │
+│ 本地 Embedding   │    │ Drizzle 双驱动   │    │ 47 个 MCP 标准工具 │
 │ SSRF 物理防击穿  │    │ 向量检索 (HNSW)  │    │ 读写隔离 / 审计落库│
 │ 多模型 LLM 轮换 │    │ FTS5 / BM25 引擎 │    └───────────────────┘
 └─────────────────┘    └────────┬─────────┘
@@ -148,7 +148,7 @@
 ## 7. MCP Server 智能体协议 (`packages/mcp`)
 
 标准 Model Context Protocol 实现，支持 stdio 与 HTTP 两种传输协议：
-* **17 个标准工具**：`search_sites`、`get_site`、`list_categories`、`create_site`、`update_site`、`delete_site`、`batch_import`、`get_trending`、`run_job`、`health_check` 等。
+* **47 个标准工具**（34 read / 12 write / 1 admin），如 `search_sites`、`get_site`、`get_hotlist`、`get_today_brief` 等——清单以 `packages/core/src/mcp-schemas.ts` 为单一事实源。
 * **安全护栏**：严格执行 Scope 读写分离（`read` / `write` / `admin`）、写操作幂等去重与 `audit_logs` 全流程审计。
 
 ---

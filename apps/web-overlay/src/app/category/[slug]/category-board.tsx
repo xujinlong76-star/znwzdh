@@ -8,7 +8,7 @@ import { SearchPaletteLazy as SearchPalette } from '@/components/search-palette-
 import { CategorySiteFilterBar } from '@/components/category-site-filter-bar'
 import { DramaCategoryBannerLazy } from '@/components/drama-category-banner-lazy'
 import { WatchlistAddButtonLazy } from '@/components/watchlist-add-button-lazy'
-import { ExternalLink, MonitorPlay, ArrowRight } from 'lucide-react'
+import { ExternalLink, MonitorPlay, ArrowRight, Layers } from 'lucide-react'
 import { isDramaCategoryRef } from '@/lib/drama-sites'
 import { TAG_ATTR_SEPARATOR } from '@/lib/category-tag-match'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
@@ -281,16 +281,56 @@ export async function CategoryBoard({
             ]}
           />
 
-          <header className="space-y-2">
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-              {name}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {degraded
-                ? '分类数据暂时不可用，已降级展示；请稍后刷新重试。'
-                : category?.description ??
-                  `本页列出「${name}」分类下的 ${sites.length} 个站点，可进入详情查看简介、标签与同类推荐。`}
-            </p>
+          {/* 分类 hero 区（W312 · 设计师 docs/design/category-hero-og-spec-2026-12-02.md §二）：
+              三段式「图标 + 分类名/简介 + 统计行」。容器与配色只引用站内既有 token
+              （border/card/muted/foreground/muted-foreground），不新造色值。
+              统计数字全部来自已算好的真实值，缺数时不写 0（规范 §二 降级口径）。 */}
+          <header className="space-y-3 rounded-2xl border border-border bg-card p-5 sm:p-6">
+            <div className="flex items-start gap-3">
+              <span
+                aria-hidden
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border/50 bg-muted/40"
+              >
+                <Layers className="h-6 w-6 text-muted-foreground" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h1 className="text-2xl font-bold tracking-tight text-foreground">
+                  {name}
+                </h1>
+                {/* 移动端描述钳 2 行（P0-2 头部预算）：全文在 sm 起完整显示，390 不再被长描述吃掉首屏 */}
+                <p className="mt-1 line-clamp-2 text-sm text-muted-foreground sm:line-clamp-none">
+                  {degraded
+                    ? '分类数据暂时不可用，已降级展示；请稍后刷新重试。'
+                    : category?.description ??
+                      `本页列出「${name}」分类下的 ${sites.length} 个站点，可进入详情查看简介、标签与同类推荐。`}
+                </p>
+              </div>
+            </div>
+            {/* 统计行：三个数字口径各自独立、都取真实值。
+                degraded 时不写死 0（规范 §二：写 0 等于留一条确定性的假信息）。 */}
+            <dl className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <div className="inline-flex items-center gap-1 rounded-full border border-border/50 bg-muted/30 px-2.5 py-1">
+                <dt className="text-muted-foreground">收录</dt>
+                <dd className="font-mono font-semibold text-foreground">
+                  {degraded ? '暂不可用' : totalInCategory}
+                </dd>
+                <span className="text-muted-foreground">个站点</span>
+              </div>
+              {topTags.length > 0 ? (
+                <div className="inline-flex items-center gap-1 rounded-full border border-border/50 bg-muted/30 px-2.5 py-1">
+                  <dt className="text-muted-foreground">标签</dt>
+                  <dd className="font-mono font-semibold text-foreground">{topTags.length}</dd>
+                  <span className="text-muted-foreground">个</span>
+                </div>
+              ) : null}
+              {inPageSubcategories.length > 0 ? (
+                <div className="inline-flex items-center gap-1 rounded-full border border-border/50 bg-muted/30 px-2.5 py-1">
+                  <dt className="text-muted-foreground">子分类</dt>
+                  <dd className="font-mono font-semibold text-foreground">{inPageSubcategories.length}</dd>
+                  <span className="text-muted-foreground">个</span>
+                </div>
+              ) : null}
+            </dl>
             {altLabels.length > 0 ? (
               <p className="text-xs text-muted-foreground">别名：{altLabels.join('、')}</p>
             ) : null}

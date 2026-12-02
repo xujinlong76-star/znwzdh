@@ -46,6 +46,18 @@
  *     dialect 调用点、JobRunner 复用）先左移；设了连接串就直接跑真 PG 套件（与 CI 同入口）。
  *     没连接串时它显式打印"真 PG 未跑 + 覆盖不到什么"，绝不把 skip 伪装成通过。
  *
+ *   - 前端 tsc（frontend-typecheck，W308 落地、本次升级判据）：
+ *     c50273db9 把 loadActiveCategoryCounts 返回的 Map 当数组 .reduce 直推 main，
+ *     首页 500；前端 tsc 当时就能报 TS2339，但直推 main 不走 PR 的 CI，
+ *     test-web 的前端 tsc 根本没机会拦。U-385 把 typecheck 移出 pre-commit 是
+ *     因为「每次提交都等 70 秒」会逼人绕过；pre-push 频率低得多，且这枚只在
+ *     本次推送涉及前端路径时跑（见 isFrontendPath），纯后端/文档推送零成本。
+ *     判据读 HEAD 物化树：临时 worktree 检出 HEAD、链接 node_modules、
+ *     跑 mirror 物化 apps/web、再跑 check-frontend-typecheck——判的正是要推出去的
+ *     内容，别人的未提交改动进不了视野（与 core 镜像同族）。node/tsc/脚本缺失
+ *     一律 fail-closed 报错拦截，不静默放行；逃生口只有 --no-verify /
+ *     NAVHUB_SKIP_PREPUSH=1（跳过全部 pre-push 门禁，输出里明示）。
+ *
  * 为什么不无条件跑前两枚：本仓库长期多会话并行，工作区里常有别人未提交的半成品。
  * 这两枚检查的是**工作区**，而推送出去的是**提交**。两者不一致时跑出来的红
  * 与本次推送无关，只会冤枉人。所以每枚闸门只看自己相关的路径：
@@ -58,8 +70,9 @@
  * 退出码：0 = 通过或按规则跳过，1 = 闸门失败。
  */
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmdirSync, rmSync, symlinkSync, unlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const CONTRACT_PATHS = [
@@ -76,13 +89,49 @@ const MIRROR_SIDES = {
 };
 
 /**
+ * 前端 tsc 闸门的触发路径：改动这些文件可能改变前端类型检查结果。
+ *   - apps/web-overlay / apps/web：前端事实源与镜像，两侧都算；
+ *   - packages/ 整棵：overlay tsconfig 把 @navhub/core 映射到 packages/core/src，
+ *     源码还 import @navhub/store / @navhub/api 的符号，包边界对类型是透的；
+ *   - tsconfig 与依赖清单：改变类型解析结果；
+ *   - mirror 与 tsc 判据脚本：检查口径本身。
+ * 纯函数，判据在 scripts/prepush-frontend-tsc.test.ts 钉住。
+ */
+const FRONTEND_PATH_PREFIXES = ["apps/web-overlay/", "apps/web/", "packages/"];
+const FRONTEND_PATH_FILES = new Set([
+  "tsconfig.base.json",
+  "package.json",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+  "scripts/generate-web-mirror.mjs",
+  "scripts/check-frontend-typecheck.mjs",
+]);
+
+export function isFrontendPath(file) {
+  const normalized = String(file).split("\\").join("/");
+  if (FRONTEND_PATH_FILES.has(normalized)) return true;
+  return FRONTEND_PATH_PREFIXES.some((prefix) => normalized.startsWith(prefix));
+}
+
+/**
+ * 本次推送是否涉及前端路径。changedFiles 为 null/undefined（拿不到推送范围）
+ * 时按「涉及」处理：未知比较对象时收紧不放宽，与 core 镜像那枚的基线语义同款。
+ */
+export function frontendTouched(changedFiles) {
+  if (!Array.isArray(changedFiles)) return true;
+  return changedFiles.some((file) => isFrontendPath(file));
+}
+
+/**
  * 每枚闸门的执行计划。dirty = 相关路径存在未提交改动（工作区 ≠ HEAD）。
  * 纯函数：跳过语义（「不阻塞、但说清楚为什么」）在这里可测。
  * `unconditional` 的闸门只看提交内容，dirty 与它无关，所以恒跑。
  * 注意现在只剩两枚脏敏闸门（rest-contracts / scope-explicit）：
  * public-asset-size 自 2026-11-28 改用 `--unpushed` 读未推送 blob 后归入恒跑那一族。
+ * frontend-typecheck 读 HEAD 物化树，dirty 与它无关；它只按「推送是否涉及前端路径」
+ * 决定跑不跑，frontendTouched 默认 true（调用方漏传/拿不到范围时收紧不放宽）。
  */
-export function planGates({ contractDirty = false, scopeDirty = false } = {}) {
+export function planGates({ contractDirty = false, scopeDirty = false, frontendTouched: touched = true } = {}) {
   return [
     {
       id: "rest-contracts",
@@ -150,9 +199,11 @@ export function planGates({ contractDirty = false, scopeDirty = false } = {}) {
     },
     {
       id: "frontend-typecheck",
-      title: "前端类型检查（apps/web tsc --noEmit，0 容忍）",
-      run: true,
-      skipReason: "",
+      title: "前端类型检查（tsc 0 容忍，读 HEAD 物化树）",
+      run: touched,
+      skipReason: touched
+        ? ""
+        : "本次推送未涉及前端路径（apps/web-overlay、apps/web、packages、tsconfig 与依赖清单），不跑前端 tsc",
     },
   ];
 }
@@ -291,19 +342,137 @@ function runPgSuiteGate() {
   runNode(["scripts/check-pg-suite.mjs"]);
 }
 
+/** 本次推送改动的文件清单（基线..HEAD）。拿不到基线或 git 出错返回 null，
+ * 调用方按「涉及前端」收紧处理（frontendTouched(null) === true）。
+ */
+function changedFilesSinceBaseline() {
+  const baseline = upstreamBaseline();
+  if (baseline === null) return null;
+  try {
+    const out = execFileSync("git", ["diff", "--name-only", baseline + "..HEAD"], {
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    return out.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  } catch {
+    return null;
+  }
+}
+
+/** 物化树里要链接的 node_modules 目录（主树有才链；tsc 解析靠它们）。 */
+function nodeModulesCandidates(root) {
+  const candidates = ["node_modules", "apps/web/node_modules", "apps/api/node_modules", "apps/mcp/node_modules", "apps/web-overlay/node_modules"];
+  const packagesDir = join(root, "packages");
+  if (existsSync(packagesDir)) {
+    for (const name of readdirSync(packagesDir)) {
+      candidates.push("packages/" + name + "/node_modules");
+    }
+  }
+  return candidates;
+}
+
+/** 删掉一个目录链接本身（junction/symlink），绝不递归删目标内容。 */
+function removeLink(path) {
+  try {
+    unlinkSync(path);
+    return;
+  } catch {
+    // Windows 的 junction 用 unlink 会 EPERM，退回 rmdir（只删链接本身）。
+  }
+  rmdirSync(path);
+}
+
 /**
- * 前端类型门禁（W308 P0）：apps/web 的 tsc --noEmit，0 容忍。
- * 为什么不用 typecheck.mjs --with-web：那会重复跑后端 5 包；本门禁语义精确、
- * 专跑前端，且 0 容忍独立可测。c50273db（带 3 个 TS 错的前端镜像入库）若有这道
- * 就推不上去——补的正是这条漏网口。apps/web 的 tsconfig 随 overlay 由 mirror:web 生成。
+ * 前端类型门禁（W308 P0 落地，2026-12-02 升级判据）：把 HEAD 物化到临时 worktree 再判。
  *
- * 会签追加（W309，架构师）：单棵前端 tsc 实测 16.9s（不是旧注释里后端 5 包的 70s）。
- * 若日后嫌慢，正确方向是改成按 overlayChanged 条件化——**不是**放宽阈值或加布尔豁免
- * 开关（条件写错=静默跳过，pre-push-check 就是这么翻车的）。回滚位用现成
- * NAVHUB_SKIP_PREPUSH=1 整条跳过 + check-frontend-typecheck 的 --max=N 精确放宽口。
+ * W308 初版直接在工作区跑 check-frontend-typecheck——实况树常带上千项未提交改动，
+ * 工作区判据会双向失真：别人的半成品把无关推送误拦（假红），或未提交的修复把
+ * 已提交的错误盖住（假绿，推上去的仍是坏提交）。推送出去的是提交，判据必须读
+ * HEAD（与 core 镜像 / 测试镜像配对同一口径，文件头有述）。条件化触发走 W309
+ * 会签指明的方向（按前端路径变化决定跑不跑，不是放宽阈值），且拿不到推送基线
+ * 时按「涉及前端」收紧——条件写错也不会静默跳过。回滚位：NAVHUB_SKIP_PREPUSH=1
+ * 整条跳过（钩子输出明示）+ check-frontend-typecheck 的 --max=N 精确放宽口。
+ *
+ * 为什么物化而不是直接在工作区跑：推送出去的是提交，工作区常有别人未提交的
+ * 半成品——在工作区跑会冤枉人（假红）或放过人（半成品恰好把错误盖住）。
+ * 物化树 = 正要推出去的内容，与 core 镜像 / 测试镜像配对同一口径。
+ * apps/web 在仓库里是生成物（新克隆里连 tsconfig 都没有），所以先跑 mirror
+ * 把 overlay 物化进 apps/web，再跑 check-frontend-typecheck（与 CI 的
+ * vendor+tsc 口径一致到「判的是 overlay 事实源」这一层）。
+ *
+ * fail-closed：typescript / mirror 脚本 / tsc 脚本缺失、worktree 建不起来、
+ * mirror 失败，一律抛错拦截并说明原因——「检查没跑成」绝不伪装成通过。
+ * 逃生口只有 git push --no-verify / NAVHUB_SKIP_PREPUSH=1（跳过全部
+ * pre-push 门禁），修复提示里明示。
  */
 function runFrontendTypecheckGate() {
-  runNode(["scripts/check-frontend-typecheck.mjs"]);
+  const root = resolve(".");
+  const tscBin = join(root, "node_modules", "typescript", "bin", "tsc");
+  if (!existsSync(tscBin)) {
+    throw new Error("找不到 typescript（" + tscBin + "）：请先 pnpm install；前端 tsc 闸门不做静默跳过");
+  }
+  for (const script of ["scripts/generate-web-mirror.mjs", "scripts/check-frontend-typecheck.mjs"]) {
+    if (!existsSync(join(root, script))) {
+      throw new Error("找不到 " + script + "：检查口径脚本缺失，前端 tsc 闸门不做静默跳过");
+    }
+  }
+
+  const changed = changedFilesSinceBaseline();
+  const touchedFiles = Array.isArray(changed) ? changed.filter((file) => isFrontendPath(file)) : null;
+  console.log(
+    "[pre-push-gates] 前端 tsc 触发依据：" +
+      (touchedFiles === null
+        ? "拿不到推送基线，按涉及前端处理"
+        : touchedFiles.length + " 个前端相关文件（" + touchedFiles.slice(0, 5).join(" / ") + (touchedFiles.length > 5 ? " …" : "") + "）"),
+  );
+
+  const tmp = mkdtempSync(join(tmpdir(), "navhub-prepush-tsc-"));
+  const links = [];
+  const startedAt = Date.now();
+  try {
+    try {
+      execFileSync("git", ["worktree", "add", "--detach", tmp, "HEAD"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+    } catch (error) {
+      const detail = String(error?.stderr ?? error?.message ?? error).trim().split(/\r?\n/).slice(-3).join(" | ");
+      throw new Error("物化 HEAD 失败（git worktree add）： " + detail);
+    }
+    for (const candidate of nodeModulesCandidates(root)) {
+      const src = join(root, candidate);
+      const dst = join(tmp, candidate);
+      if (!existsSync(src) || existsSync(dst)) continue;
+      mkdirSync(dirname(dst), { recursive: true });
+      // junction 在 Windows 免管理员权限、POSIX 下退化为普通 symlink。
+      symlinkSync(src, dst, "junction");
+      links.push(dst);
+    }
+    console.log("[pre-push-gates] 物化树已链接 " + links.length + " 个 node_modules，跑 mirror 物化 apps/web…");
+    execFileSync(process.execPath, ["scripts/generate-web-mirror.mjs"], { cwd: tmp, stdio: "inherit" });
+    console.log("[pre-push-gates] 跑前端 tsc（check-frontend-typecheck，阈值 0）…");
+    execFileSync(process.execPath, ["scripts/check-frontend-typecheck.mjs"], { cwd: tmp, stdio: "inherit" });
+    console.log("[pre-push-gates] 前端 tsc 通过（物化+mirror+tsc 共 " + ((Date.now() - startedAt) / 1000).toFixed(1) + "s）");
+  } finally {
+    for (const link of links) {
+      try {
+        removeLink(link);
+      } catch (error) {
+        console.error("[pre-push-gates] ⚠️ 清理 node_modules 链接失败：" + link + "（" + (error instanceof Error ? error.message : String(error)) + "），请手动删除该链接（勿递归删目标）");
+      }
+    }
+    try {
+      execFileSync("git", ["worktree", "remove", "--force", tmp], { stdio: ["ignore", "pipe", "pipe"] });
+    } catch {
+      try {
+        rmSync(tmp, { recursive: true, force: true });
+        execFileSync("git", ["worktree", "prune"], { stdio: "ignore" });
+      } catch (error) {
+        console.error("[pre-push-gates] ⚠️ 清理临时 worktree 失败：" + tmp + "（" + (error instanceof Error ? error.message : String(error)) + "），请手动删除该目录后跑 git worktree prune");
+      }
+    }
+  }
 }
 
 function runCoreMirrorGate() {
@@ -403,7 +572,7 @@ const FIX_HINTS = {
   "pg-suite":
     "修复：静态部分按输出补——新 e2e 套件登记进 scripts/run-pg-suite.mjs、runRollup 调用点显式传 dialect、JobRunner 复用模块实现；要跑真 PG 则设置 NAVHUB_TEST_DATABASE_URL（docker run -p 5432 -e POSTGRES_USER=navhub -e POSTGRES_PASSWORD=navhub -e POSTGRES_DB=navhub_test pgvector/pgvector:pg17）",
   "frontend-typecheck":
-    "修复：按 node scripts/check-frontend-typecheck.mjs --list 的错误行修 apps/web 源码类型（0 容忍）；该门禁读 apps/web 的 tsc --noEmit，类型错不修就推不出去（P0 首页 500 漏网口）",
+    "修复：按上面 tsc 错误逐条修（本地复现：node scripts/generate-web-mirror.mjs && node scripts/check-frontend-typecheck.mjs --list）。确需绕过时用 git push --no-verify（会跳过全部 pre-push 门禁），请在提交信息或 PR 里写明原因——2026-12-02 的首页 500 正是这类错误绕过检查直推 main 的结果",
 };
 
 /**
@@ -423,6 +592,7 @@ function main() {
   const plan = planGates({
     contractDirty: isDirty(CONTRACT_PATHS),
     scopeDirty: isDirty(SCOPE_PATHS),
+    frontendTouched: frontendTouched(changedFilesSinceBaseline()),
   });
 
   for (const gate of plan) {

@@ -85,6 +85,14 @@ navhub_require_node() {
 // 也只有比对 HEAD 上两份 committed blob 才看得见，CI 那侧先跑 vendor-web 重建镜像，更看不见。
 // 前两枚在相关路径有未提交改动时会说明并跳过（不拿别人的半成品挡推送）；
 // 后三枚读 HEAD 的提交内容，与工作区脏不脏无关，所以恒跑。
+//
+// 第三段同在 prepush-gates.mjs：前端 tsc（2026-12-02 首页事故后左移）。
+// c50273db9 把 Map 当数组 .reduce 直推 main 致首页 500，tsc 本可拦 TS2339，
+// 但直推 main 不走 PR 的 CI。U-385 把 typecheck 移出 pre-commit 是因为每次
+// 提交都等会逼人绕过；pre-push 频率低得多，且这枚只在推送涉及前端路径时
+// 物化 HEAD 跑 tsc（临时 worktree + mirror + check-frontend-typecheck），
+// 纯后端/文档推送零成本。node/tsc/脚本缺失 fail-closed；逃生口
+// --no-verify / NAVHUB_SKIP_PREPUSH=1 在钩子输出与修复提示里明示。
 const prePush = `#!/bin/sh
 # NavHub Pre-push Hook（生成源：scripts/install-git-hooks.mjs）
 #
@@ -92,11 +100,14 @@ const prePush = `#!/bin/sh
 #    已推送过的大文件不会重复报（它在远程 ref 的历史里，重写也救不回来）。
 # 2) 契约生成物同源 + 写路由 scope 显式 + 客户端模块图不引 node 内建 + core 镜像同源
 #    + 已提交测试镜像与 overlay 配对（scripts/prepush-gates.mjs；后三枚读 HEAD，不看工作区）。
-# 临时跳过：NAVHUB_SKIP_PREPUSH=1 git push ...（不推荐 —— 被 GitHub 拒绝时
-# 唯一的解法是重写历史，那比现在花十秒处理文件贵得多）
+# 3) 前端 tsc（同在 prepush-gates.mjs）：推送涉及前端路径时物化 HEAD 跑
+#    check-frontend-typecheck，类型错误直接拦下（2026-12-02 首页 Map.reduce 事故）。
+# 临时跳过：NAVHUB_SKIP_PREPUSH=1 git push ...（跳过全部 pre-push 门禁，不推荐 ——
+# 被 GitHub 拒绝或类型错误直推 main 时，事后处理都比现在花一分钟贵得多；
+# git push --no-verify 同样跳过全部钩子，请在提交信息或 PR 里写明原因）
 
 if [ "$NAVHUB_SKIP_PREPUSH" = "1" ]; then
-  echo "[pre-push] NAVHUB_SKIP_PREPUSH=1，跳过大文件守卫与契约闸门"
+  echo "[pre-push] NAVHUB_SKIP_PREPUSH=1，跳过大文件守卫与全部 pre-push 闸门（含前端 tsc）"
   exit 0
 fi
 

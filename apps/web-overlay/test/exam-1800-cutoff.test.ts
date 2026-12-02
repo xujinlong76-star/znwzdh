@@ -104,6 +104,16 @@
  * site:zhaokao.net 零结果），不挂 url。目标时刻：11-30 17:00 =
  * Date.UTC(2026, 10, 30, 9, 0, 0)。陷阱：绝不是天津成绩复核 11-19 18:00
  * （键与日期均不同）；绝不是结果窗口 11-25 09:00 开通时刻。
+ *
+ * 2026-12-02 22:22 轮追加（教资面试准考证打印，推翻 U-222 不入表决策）：查表
+ * 加一行——jiaoshi-mianshi:准考证打印 12-06 16:00（多日窗口 11-30→12-06 末日，
+ * kind endsToday，过期显示「已截止」）。依据：北京市教委 2026-10-26 公告原文
+ * 「11 月 30 日 10:00 至 12 月 6 日 16:00」；日期窗口六省市统一
+ * （北京/广东/山东/江苏/浙江/陕西），W4 本轮补查 21 省仍零反证；16:00 时刻
+ * 仅北京明确写出，未找到第二省官方佐证，标注为北京口径单省明确。目标时刻：
+ * 12-06 16:00 = Date.UTC(2026, 11, 6, 8, 0, 0)。陷阱：绝不是京考 12-06
+ * 16:30（同日不同场不同时刻）；「12-05 开考者最晚 12-04 打印」是建议、非官方
+ * 截止，不进 PEAK 表，只写 exam note 建议措辞。
  */
 import { describe, expect, it } from 'vitest'
 import type { ExamInfo, ExamNode } from '../src/lib/exam-calendar'
@@ -405,12 +415,12 @@ describe('todayNodeDeadlineMs：七项目标时刻与日期守卫', () => {
   })
 
   it('表外节点与日期守卫：不在表里返回 undefined / null；同 label 但日期不覆盖 11-18 也不命中', () => {
-    // U-222：京考准考证打印已入表（12-06 16:30），不再作表外例；改用教资面试
-    // 准考证打印（11-30→12-06，仅北京口径 16:00、各省不一，无全省统一截止）作表外例。
+    // 2026-12-02 22:22 轮：教资面试准考证打印已入表（12-06 16:00，推翻 U-222
+    // 不入表决策），不再作表外例；改用同场「面试」节点作表外例（label 不同、键不同）。
     const jiaoshi = EXAMS.find((e) => e.id === 'jiaoshi-mianshi')!
-    const jiaoshiAdmit = jiaoshi.nodes.find((n) => n.label === '准考证打印')!
-    expect(todayNodeDeadlineMs({ exam: jiaoshi, node: jiaoshiAdmit, kind: 'endsToday' })).toBeUndefined()
-    expect(examNodeDeadlineLabel(jiaoshi, jiaoshiAdmit, NOV_18_180000_CST)).toBeNull()
+    const jiaoshiInterview = jiaoshi.nodes.find((n) => n.label === '面试')!
+    expect(todayNodeDeadlineMs({ exam: jiaoshi, node: jiaoshiInterview, kind: 'endsToday' })).toBeUndefined()
+    expect(examNodeDeadlineLabel(jiaoshi, jiaoshiInterview, NOV_18_180000_CST)).toBeNull()
     // 同 label「报名」但窗口在 11-19：守卫按 startISO/endISO 拦，不以 label 裸匹配
     const otherDayApply = { label: '报名', detail: '', startISO: '2026-11-19', endISO: '2026-11-19' }
     expect(todayNodeDeadlineMs({ exam: jingkao, node: otherDayApply, kind: 'today' })).toBeUndefined()
@@ -1327,5 +1337,60 @@ describe('U-222 12 月峰值周末七节点时刻门控（todayNodeDeadlineMs / 
     expect(examNodeStatus(jingkaoAdmit(), DEC_06_163000_CST)).toBe('active')
     expect(examNodeStatus(zhejiangAdmit(), DEC_06_170000_CST)).toBe('active')
     expect(examNodeStatus(junduiAdmit(), DEC_13_140000_CST)).toBe('active')
+  })
+})
+
+describe('2026-12-02 22:22 轮：教资面试准考证打印 12-06 16:00 时刻门控（todayNodeDeadlineMs / examNodeDeadlineLabel）', () => {
+  const jiaoshi = () => EXAMS.find((e) => e.id === 'jiaoshi-mianshi')!
+  const jiaoshiAdmit = () => jiaoshi().nodes.find((n) => n.label === '准考证打印')!
+  /** 2026-12-06 08:00 北京时间（教资准考证末日白天） */
+  const DEC_06_0800_CST = Date.UTC(2026, 11, 6, 0, 0, 0)
+  /** 2026-12-06 15:59:59 北京时间 = UTC 07:59:59（教资准考证边界前 1 秒） */
+  const DEC_06_155959_CST = Date.UTC(2026, 11, 6, 7, 59, 59)
+  /** 2026-12-06 16:00:00 北京时间 = UTC 08:00:00（教资准考证目标时刻） */
+  const DEC_06_160000_CST = Date.UTC(2026, 11, 6, 8, 0, 0)
+  /** 2026-12-06 16:00:01 北京时间 = UTC 08:00:01（教资准考证边界后 1 秒） */
+  const DEC_06_160001_CST = Date.UTC(2026, 11, 6, 8, 0, 1)
+
+  it('目标时刻毫秒值：教资面试准考证打印 12-06 16:00 = Date.UTC(2026, 11, 6, 8, 0, 0)；12-06 今日行 kind 为 endsToday', () => {
+    const byKey06 = new Map(
+      todayNodes(DEC_06_0800_CST).map((t) => [`${t.exam.id}:${t.node.label}`, t] as const),
+    )
+    expect(todayNodeDeadlineMs(byKey06.get('jiaoshi-mianshi:准考证打印')!)).toBe(
+      Date.UTC(2026, 11, 6, 8, 0, 0),
+    )
+    expect(byKey06.get('jiaoshi-mianshi:准考证打印')?.kind).toBe('endsToday')
+  })
+
+  it('陷阱守卫：教资 12-06 16:00 ≠ 京考 12-06 16:30（同日不同场不同时刻）；同场「面试」节点不入表', () => {
+    const byKey06 = new Map(
+      todayNodes(DEC_06_0800_CST).map((t) => [`${t.exam.id}:${t.node.label}`, t] as const),
+    )
+    const jiaoshiMs = todayNodeDeadlineMs(byKey06.get('jiaoshi-mianshi:准考证打印')!)
+    expect(jiaoshiMs).toBe(Date.UTC(2026, 11, 6, 8, 0, 0))
+    expect(jiaoshiMs).not.toBe(Date.UTC(2026, 11, 6, 8, 30, 0))
+    expect(todayNodeDeadlineMs(byKey06.get('jingkao:准考证打印')!)).toBe(
+      Date.UTC(2026, 11, 6, 8, 30, 0),
+    )
+    const interview = jiaoshi().nodes.find((n) => n.label === '面试')!
+    expect(todayNodeDeadlineMs({ exam: jiaoshi(), node: interview, kind: 'endsToday' })).toBeUndefined()
+  })
+
+  it('边界：12-06 15:59:59 null → 16:00:00「已截止」（含后 1 秒）；组合文案边界前「进行中」、整点起「已截止」', () => {
+    expect(examNodeDeadlineLabel(jiaoshi(), jiaoshiAdmit(), DEC_06_155959_CST)).toBeNull()
+    expect(examNodeDeadlineLabel(jiaoshi(), jiaoshiAdmit(), DEC_06_160000_CST)).toBe('已截止')
+    expect(examNodeDeadlineLabel(jiaoshi(), jiaoshiAdmit(), DEC_06_160001_CST)).toBe('已截止')
+    expect(nodeDeadlineDisplayLabel(jiaoshi(), jiaoshiAdmit(), DEC_06_155959_CST)).toBe('进行中')
+    expect(nodeDeadlineDisplayLabel(jiaoshi(), jiaoshiAdmit(), DEC_06_160000_CST)).toBe('已截止')
+  })
+
+  it('时刻门控只在渲染层：目标时刻 examNodeStatus 仍按日期口径（12-06 16:00 仍为 active）', () => {
+    expect(examNodeStatus(jiaoshiAdmit(), DEC_06_160000_CST)).toBe('active')
+  })
+
+  it('exam note 建议措辞：12-05 开考者建议提前打印，不写成硬截止', () => {
+    expect(jiaoshi().note).toContain('12 月 5 日开考者建议提前打印')
+    expect(jiaoshi().note).not.toContain('最迟于 12 月 4 日')
+    expect(jiaoshi().note).not.toContain('最晚')
   })
 })

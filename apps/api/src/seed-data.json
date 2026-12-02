@@ -1574,7 +1574,7 @@
       "icon": "https://www.jjwxc.net/favicon.ico"
     },
     {
-      "url": "https://fanqie.com",
+      "url": "https://fanqienovel.com",
       "title": "番茄小说",
       "description": "免费网络小说阅读平台，热门连载更新快",
       "categorySlug": "web-novels-reading",
@@ -1582,7 +1582,7 @@
         "小说",
         "免费"
       ],
-      "icon": "https://fanqie.com/favicon.ico"
+      "icon": "https://p1-tt.byteimg.com/origin/novel-static/a3621391ca2e537045168afda6722ee9"
     },
     {
       "url": "https://www.zongheng.com",
@@ -2319,7 +2319,7 @@
           "sort": 0
         },
         {
-          "site": "https://fanqie.com",
+          "site": "https://fanqienovel.com",
           "note": "免费小说全，追更不花钱，热门榜单更新快",
           "sort": 1
         },

@@ -41,6 +41,9 @@ const DEC_07_NOON_CST = Date.UTC(2026, 11, 7, 4, 0, 0)
 const cardHtml = (nowMs: number) =>
   renderToString(createElement(WeekendDualExamCard, { nowMs }))
 
+/** 去标签后的纯文本：文案断言不依赖行内 <strong> 等标签切分（C1 加粗后仍须通过） */
+const textOf = (html: string) => html.replace(/<[^>]*>/g, '')
+
 describe('C8 门控：12-02–12-06 可见，12-07 0 点起隐藏', () => {
   it('12-02 与 12-06（含边界日）可见', () => {
     expect(isWeekendDualExamCardVisible(DEC_02_NOON_CST)).toBe(true)
@@ -87,9 +90,14 @@ describe('C8 内容：两考名称、两入口链接、最晚行动日建议口�
 
   it('最晚行动日是「建议」口径，不是官方截止；教资不写全国统一 16:00', () => {
     const html = cardHtml(DEC_06_NOON_CST)
-    expect(html).toContain('建议 12-05 前打印')
-    expect(html).toContain('12-05 场的考生建议 12-04 前打印')
-    expect(html).toContain('北京 11-30 10:00 – 12-06 16:00，各省以本省公告为准')
+    const text = textOf(html)
+    expect(text).toContain('建议 12-05 前打印')
+    expect(text).toContain('12-05 场的考生建议 12-04 前打印')
+    expect(text).toContain('北京 11-30 10:00 – 12-06 16:00，各省以本省公告为准')
+    // C1：关键日期与「各省以本省公告为准」须加粗，不埋在括号同色文本里
+    expect(html).toContain('<strong>各省以本省公告为准</strong>')
+    expect(html).toContain('<strong>12-05</strong>')
+    expect(html).toContain('<strong>12-04</strong>')
     expect(html).not.toContain('全国 16:00')
     expect(html).not.toContain('全国截止')
     expect(html).not.toContain('16:00 全国')

@@ -82,8 +82,8 @@ export function WeekendDualExamCard(props: WeekendDualExamCardProps) {
               考试：公安专业科目 12-05 14:00–16:00 · 公共科目 12-06（行测 9:00–11:00、申论
               14:00–16:30）
             </p>
-            <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
-              建议 12-05 前打印：12-06 上午就开考，别拖到考试当天。
+            <p className="mt-0.5 text-sm leading-relaxed text-foreground">
+              建议 <strong>12-05</strong> 前打印：12-06 上午就开考，别拖到考试当天。
             </p>
             <a
               href={safeHref(JINGKAO_APPLY_URL)}
@@ -99,13 +99,15 @@ export function WeekendDualExamCard(props: WeekendDualExamCardProps) {
           <article aria-label={jiaoshi.name} className="rounded-lg border border-border/70 bg-card p-3.5">
             <h3 className="text-sm font-bold text-foreground">{jiaoshi.name}</h3>
             <p className="mt-1 text-sm leading-relaxed text-foreground">
-              准考证打印：11-30 – 12-06（北京 11-30 10:00 – 12-06 16:00，各省以本省公告为准）
+              准考证打印：11-30 – 12-06（北京 11-30 10:00 – 12-06 16:00，
+              <strong>各省以本省公告为准</strong>）
             </p>
             <p className="mt-0.5 text-sm leading-relaxed text-foreground">
               考试：面试 12-05–12-06，具体时间与地点以准考证为准
             </p>
-            <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
-              12-05 场的考生建议 12-04 前打印，12-06 场的建议 12-05 前打印。
+            <p className="mt-0.5 text-sm leading-relaxed text-foreground">
+              12-05 场的考生建议 <strong>12-04</strong> 前打印，12-06 场的建议 <strong>12-05</strong>{' '}
+              前打印。
             </p>
             <a
               href={safeHref(JIAOSHI_MIANSHI_URL)}

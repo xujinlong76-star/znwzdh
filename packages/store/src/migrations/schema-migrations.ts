@@ -31,6 +31,7 @@ import {
 } from "../migrate.ts";
 import { migrateEventsReplayIndex } from "./events-replay.ts";
 import { migrateEventsNullSiteIdempotency } from "./events-null-site-idempotency.ts";
+import { migrateCategoryAudit20261202 } from "./category-audit-20261202.ts";
 
 export interface MigrationRecord {
   version: string;
@@ -360,6 +361,16 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       await migrateEventsNullSiteIdempotency(db);
     },
     checksum: "v1_events_null_site_idempotency",
+  },
+  {
+    // 2026-12-02 分类深审：547 站错归纠正（URL+原分类双守卫幂等）+ SEKO 标题/简介纠正。
+    // 清单与逐条理由见 migrations/category-audit-20261202-data.ts 与 docs/CATEGORY-AUDIT-2026-12-02.md。
+    version: "20261202_category_audit_fixes",
+    name: "分类深审错归纠正 547 站 + SEKO 计量泵定性纠正",
+    up: async (db: Db) => {
+      await migrateCategoryAudit20261202(db);
+    },
+    checksum: "v1_category_audit_fixes",
   },
 ];
 

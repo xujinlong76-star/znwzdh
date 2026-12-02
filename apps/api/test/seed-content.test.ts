@@ -12,7 +12,7 @@ import { UNCATEGORIZED_SLUG, isRegistryLeaf, isRegistryRoot } from "@navhub/core
 import { allSeedPluginDefs } from "../src/seed-data/index.ts";
 
 interface SeedShape {
-  sites: Array<{ url: string; title?: string; categorySlug?: string; facets?: Record<string, string[]> }>;
+  sites: Array<{ url: string; title?: string; icon?: string; categorySlug?: string; facets?: Record<string, string[]> }>;
   collections: Array<{
     slug: string;
     title: string;
@@ -86,5 +86,38 @@ describe("种子站点的分类必须挂在权威树的叶子上（G2）", () =>
       .filter((slug) => slug && slug !== UNCATEGORIZED_SLUG && !isRegistryLeaf(slug))
       .filter((slug, i, arr) => arr.indexOf(slug) === i);
     expect(unknown, `这些 categorySlug 不是权威树的叶子：${unknown.join("、")}`).toEqual([]);
+  });
+});
+
+/**
+ * C9（2026-12-02）：国家政务服务平台 href 漂移修复的回归锁。
+ *
+ * 旧址 https://www.gjzwfw.gov.cn 302 跳到中国政府网首页，
+ * 正确地址是 https://gjzwfw.www.gov.cn（实测 200、40,806B、
+ * 标题「国家政务服务平台」）。种子里的站点 url、icon 与合集引用
+ * 必须全部用新址，旧址一处都不能留。
+ */
+describe("国家政务服务平台 href 必须用 gjzwfw.www.gov.cn（C9）", () => {
+  it("站点条目的 url 与 icon 都用新址", () => {
+    const site = raw.sites.find((s) => s.title === "国家政务服务平台");
+    expect(site, "种子里找不到「国家政务服务平台」站点").toBeDefined();
+    expect(site!.url).toBe("https://gjzwfw.www.gov.cn");
+    expect(site!.icon).toBe("https://gjzwfw.www.gov.cn/favicon.ico");
+  });
+
+  it("senior-services 合集引用新址", () => {
+    const col = raw.collections.find((c) => c.slug === "senior-services");
+    expect(col, "种子里找不到 senior-services 合集").toBeDefined();
+    const urls = col!.sites.map((entry) => (typeof entry === "string" ? entry : entry.site));
+    expect(urls).toContain("https://gjzwfw.www.gov.cn");
+  });
+
+  it("种子全量不含旧址 www.gjzwfw.gov.cn", () => {
+    const siteUrls = raw.sites.map((s) => s.url);
+    const collectionUrls = raw.collections.flatMap((c) =>
+      c.sites.map((entry) => (typeof entry === "string" ? entry : entry.site)),
+    );
+    const stale = [...siteUrls, ...collectionUrls].filter((u) => u.includes("www.gjzwfw.gov.cn"));
+    expect(stale, `种子里仍有旧址引用：${stale.join("、")}`).toEqual([]);
   });
 });

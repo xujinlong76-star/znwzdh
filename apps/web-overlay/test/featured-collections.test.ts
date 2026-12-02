@@ -207,6 +207,19 @@ describe("精选专题（第 3 笔：新手上网必备、长辈便民服务）"
     expect(seedSiteUrls(col)).toContain("https://weather.com.cn");
     expect(seedSiteUrls(col)).toContain("https://www.amap.com");
   });
+
+  it("国家政务服务平台用 gjzwfw.www.gov.cn（C9：旧址 302 跳到中国政府网首页）", () => {
+    const senior = getFeaturedEditorial("senior-services");
+    expect(senior).toBeDefined();
+    if (!senior) return;
+    const urls = senior.acts.flatMap((a) => a.siteUrls);
+    expect(urls).toContain("https://gjzwfw.www.gov.cn");
+    expect(urls.filter((u) => u.includes("www.gjzwfw.gov.cn"))).toEqual([]);
+    const col = seedCollection("senior-services");
+    expect(col).toBeDefined();
+    if (!col) return;
+    expect(seedSiteUrls(col)).toContain("https://gjzwfw.www.gov.cn");
+  });
 });
 
 describe("精选专题（第 4 笔：求职招聘直通车、学术科研工具箱）", () => {

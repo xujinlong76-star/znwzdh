@@ -22,7 +22,7 @@ import {
   readSlotClocks,
   type LayoutSlotClocks,
 } from '@/lib/modular/layout-sync'
-import { encodeVersionedShareLink, type ShareLinkOutcome } from '@/lib/diy-share-link'
+import type { ShareLinkOutcome } from '@/lib/diy-share-link'
 import { createCustomSiteId } from '@/lib/modular/custom-site-input'
 import type { CanonicalCardDisplayMode } from './card-display-modes'
 import {
@@ -1856,14 +1856,22 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
   // 不再像以前那样返回空串让调用方静默吞掉。
   // 发 v1 信封（{ diy: 1, config } + Zod 校验）：旧 #diy= 链接仍可读，
   // 新链接带显式版本号与丢弃清单。
-  const exportPresetToUrlHash = useCallback((): ShareLinkOutcome => {
+  // 编码模块按需动态加载（与 exportDIYConfig 的 home-diy-io 同款）：分享是
+  // 低频点击动作，不该让每位访客首屏预付编码 + Zod 校验的体积。chunk
+  // 加载失败同样折算成 ok:false 带原因，调用方的 toast 口径不变。
+  const exportPresetToUrlHash = useCallback(async (): Promise<ShareLinkOutcome> => {
     if (typeof window === 'undefined') {
       return { ok: false, reason: '当前页面还没有准备好，稍后再试' }
     }
-    return encodeVersionedShareLink(config, {
-      origin: window.location.origin,
-      pathname: window.location.pathname,
-    })
+    try {
+      const { encodeVersionedShareLink } = await import('@/lib/diy-share-link')
+      return encodeVersionedShareLink(config, {
+        origin: window.location.origin,
+        pathname: window.location.pathname,
+      })
+    } catch {
+      return { ok: false, reason: '分享组件加载失败，请检查网络后重试' }
+    }
   }, [config]);
 
   // 注：以前这里还有一个 importPresetFromUrlHash，从没被调用过

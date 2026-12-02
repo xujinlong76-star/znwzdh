@@ -162,4 +162,18 @@ describe("popularity-data.json github.io 口径（William 2026-12-02 定案）",
     expect(byId.get("nav-4704c4aecc5a")?.score).toBe(55.66);
     expect(byId.get("nav-f46ea0410157")?.score).toBe(50.33);
   });
+
+  it("rustwasm 文档站 URL 指向现行官方文档路径（旧 /wasm-pack/、/wasm-bindgen/ 已 404）", () => {
+    // 2026-12-02 实测：rustwasm.github.io/wasm-pack/ 与 /wasm-bindgen/ 均 404，
+    // 官方文档已迁至 /docs/ 下（两页 200，标题分别为 Hello wasm-pack! 与
+    // The `wasm-bindgen` Guide）。popularity 条目的 url 是回填的次级匹配键，
+    // 指向死链会在 id 变更/重导入时让 URL 匹配落空；本断言守卫不回退旧 URL
+    // （旧数据 2026-12-02.3 上本断言必红，R7 留痕见证据目录）。
+    expect(byId.get("35653dd4-62ec-464a-a5d2-55a75a19d1d8")?.url).toBe(
+      "https://rustwasm.github.io/docs/wasm-pack/",
+    );
+    expect(byId.get("c8ad2913-d1f4-4841-97d2-08de04e94d05")?.url).toBe(
+      "https://rustwasm.github.io/docs/wasm-bindgen/",
+    );
+  });
 });

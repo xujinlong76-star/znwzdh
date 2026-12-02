@@ -139,13 +139,18 @@ export function setElderMode(on: boolean, storage: Storage | null = null): boole
   return on
 }
 
-/** 水合前内联脚本：只含编译期常量（存储键 + 特大字档 px），无外部输入 */
+/** 水合前内联脚本：只含编译期常量（存储键 + 特大字档 px），无外部输入；
+ * 另读 `?elder=` 深链白名单（仅 '1' 开 / '0' 关，非法值忽略、沿用 localStorage）：
+ * location.search 在解析期已确定；typeof 守卫防 vm 沙箱等无 location 环境 */
 export const ELDER_MODE_PREPAINT_SCRIPT = [
   '(function(){',
   'try{',
   `var raw=localStorage.getItem(${JSON.stringify(ELDER_MODE_STORAGE_KEY)});`,
   'var on=false;',
   'try{on=!!(raw&&JSON.parse(raw).on);}catch(e){on=raw===\'true\';}',
+  'var em=null;',
+  'try{var m=/(?:^|[?&])elder=([^&]*)/.exec(typeof location!=="undefined"&&location.search?location.search:"");if(m)em=decodeURIComponent(m[1]);}catch(e){em=null;}',
+  'if(em==="1"){on=true;}else if(em==="0"){on=false;}',
   'if(on){',
   `document.documentElement.style.fontSize=${JSON.stringify(FONT_SIZE_PX.xlarge)}+"px";`,
   `document.documentElement.dataset.fontSize=${JSON.stringify('xlarge')};`,
@@ -155,9 +160,32 @@ export const ELDER_MODE_PREPAINT_SCRIPT = [
   '})();',
 ].join('')
 
-/** 开关文案的唯一出处：工具栏按钮与无障碍标签共用 */
+/** `?elder=` 深链白名单解析：仅 '1'→开、'0'→关，其余（缺失/非法值）返回 null
+ * 表示忽略、沿用 localStorage。prepaint 脚本与布局层 effect 共用同一口径，
+ * 脚本内因无法 import 而内联了同一正则，不得另起口径。 */
+export function parseElderDeepLink(search: string | null | undefined): boolean | null {
+  if (!search) return null
+  const m = /(?:^|[?&])elder=([^&]*)/.exec(search)
+  if (!m) return null
+  let value: string
+  try {
+    value = decodeURIComponent(m[1] ?? '')
+  } catch {
+    return null
+  }
+  if (value === '1') return true
+  if (value === '0') return false
+  return null
+}
+
+/** 开关文案的唯一出处：工具栏按钮与无障碍标签共用；
+ * textOff/textOn 是首页胶囊行文字按钮与浮层行的对外口径（统一叫「大字版」），
+ * 组件内禁止硬编码第二份文案 */
 export const ELDER_MODE_LABEL = {
   on: '长辈模式已开启',
   off: '长辈模式',
   hint: `一键适老：${FONT_SIZE_LABEL.xlarge}（20px）+ 宽松间距 + 44px 触控目标，关闭后恢复之前的字号；期间手动改过的字号会保留`,
+  textOff: '大字版',
+  textOn: '退出大字版',
+  textHint: '字变大、按钮变大',
 } as const

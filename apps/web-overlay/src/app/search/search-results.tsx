@@ -826,7 +826,7 @@ export function SearchResults({
   const fuzzy = result?.fallback === 'fuzzy'
   // U-184：resultLabel 必须覆盖全部四类筛选态（q/tag/category/facets）——
   // 空态门（:839）开门后纯分类/纯分面态进入结果分支，若这里仍为空串，
-  // 状态行模板 `${resultLabel}：本页 N 条` 会渲染首字孤冒号。门条件保证
+  // 状态行模板「{resultLabel}：第 X 页 · 本页 N 条」会渲染首字孤冒号。门条件保证
   // 结果分支内至少其一非空，模板本身保持无条件拼接（不掩盖下一次枚举遗漏）。
   const resultLabel = q
     ? filterRelaxed

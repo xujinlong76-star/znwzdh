@@ -11,7 +11,7 @@
 // 渲染方式同仓内先例（drama-due-badge / p3-13）：node 无 jsdom，
 // 用 react-dom/server 的 renderToStaticMarkup 直渲服务端组件。
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement, type ReactElement } from 'react'
+import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 // mock 卫生兜底（仓规）：isolate:false 下同 worker 的后续文件不应看到本题 mock。
@@ -23,7 +23,6 @@ afterAll(() => {
 // 关键：Next 的 notFound() 不是「打个标记」，它**抛异常**中断渲染。
 // 桩成普通 fn 会让页面继续往下跑（step 之后 probe.status 读到 null 直接崩），
 // 那样测的就不是真实语义。这里抛一个可识别的哨兵，由调用方判定是否真的发生了 404。
-const NOT_FOUND_SENTINEL = 'NEXT_NOT_FOUND_SENTINEL'
 const notFoundSpy = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', () => ({
   notFound: () => {
@@ -123,7 +122,7 @@ function sceneFixture(overrides: Record<string, unknown> = {}) {
   }
 }
 
-const params = (id: string) => Promise.resolve({ id })
+const params = (_id: string) => Promise.resolve({ id: _id })
 
 beforeEach(() => {
   notFoundSpy.mockReset()

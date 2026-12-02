@@ -32,7 +32,7 @@ import BriefResurface from './brief-resurface'
 import HotlistFreshness from './hotlist-freshness'
 import BriefTriage from './brief-triage'
 import DailyFocus from '@/components/daily-focus'
-import { BriefTimeline, BriefTimelineSkeleton } from './brief-timeline'
+import { BriefTimeline } from './brief-timeline'
 
 /**
  * 每日简报页（/brief，服务端渲染）。

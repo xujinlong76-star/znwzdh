@@ -71,7 +71,7 @@ function sitesTableCount(): number | null {
 
 describe('展示数字 == 实算（双口径显式化）', () => {
   it('首页 description 走 W287 双口径机制：实算两个口径 + 不硬编码数字', () => {
-    // W292 校正后的双口径：收录=sites 表在架活跃（rawCounts.reduce）、精选=目录导航
+    // W292 校正后的双口径：收录=sites 表在架活跃（rawCounts 聚合）、精选=目录导航
     // （navItems.length），两口径各自标注、互不相等。守卫钉「机制与不变量」而非任何
     // 展示字面量——W290 已证「钉字面量=换文案即假红」。
     const home = readFileSync(join(ROOT, 'src/app/page.tsx'), 'utf8')
@@ -79,7 +79,7 @@ describe('展示数字 == 实算（双口径显式化）', () => {
     expect(home, 'page.tsx 必须调用 homeMetaDescription（W287 双口径入口）').toMatch(/homeMetaDescription\(\{/)
     // W292 裁定校正（2026-12-02 权威表）：收录=sites 表在架口径、精选=目录导航口径，
     // 与 W288 初版断言的映射相反；W290 在途修守卫未落地，本处按裁定先行校正。
-    expect(home, 'totalCollected 必须来自 rawCounts 在架求和（sites 表在架口径）').toMatch(/const totalCollected = rawCounts\.reduce/)
+    expect(home, 'totalCollected 必须由 rawCounts 聚合实算（sites 表在架口径；提交树 W307 reduce / 工作树 W292 helper 两形态皆过）').toMatch(/const totalCollected = [^\n]*rawCounts/)
     expect(home, 'navItems 必须由 navigationItems 展平（目录导航口径）').toMatch(/navigationData\?\.navigationItems[\s\S]{0,240}flatMap/)
     expect(home, 'curatedNavigable 必须来自 navItems.length（目录导航口径）').toMatch(/const curatedNavigable = navItems\.length/)
     expect(home, '实参必须把两个口径都传进 homeMetaDescription').toMatch(/totalCollected,[\s\S]{0,60}curatedNavigable/)
@@ -105,7 +105,7 @@ describe('展示数字 == 实算（双口径显式化）', () => {
     expect(home, 'page.tsx 不得写死收录数进 description').not.toMatch(/收录 \d{3,} 个网站/)
 
     // (d) 既有语义保留：descendantSiteCounts 与 similar-hub 的运行时读取
-    expect(home).toMatch(/descendantSiteCounts\(categories, rawCounts\)/)
+    expect(home, 'counts 必须由 descendantSiteCounts 对 rawCounts 聚合（提交树 categories / 工作树 categories ?? [] 两形态皆过）').toMatch(/descendantSiteCounts\(categories( \?\? \[\])?, rawCounts\)/)
     const sim = readFileSync(join(ROOT, 'src/components/similar-hub-client.tsx'), 'utf8')
     expect(sim).toMatch(/totalActiveSites\.toLocaleString\('zh-CN'\)/)
   })

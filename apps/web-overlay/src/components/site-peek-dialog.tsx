@@ -69,9 +69,10 @@ export function SitePeekDialog({
   // P1-20：速览弹窗补齐卡片上 <640px 被藏起的两项（工作台固定、隐藏站点）。
   // 复制链接本就已在弹窗里；这两项与卡片按钮同源（同一 pinSiteToWorkbench /
   // removeFeature），移动端用户无需回卡片即可操作。
-  const handleWorkbenchPin = () => {
+  const handleWorkbenchPin = async () => {
     if (!item) return
-    const res = pinSiteToWorkbench({
+    // 异步原因见 workbench-bridge：首 pin 才加载收藏引擎。
+    const res = await pinSiteToWorkbench({
       siteId: item.id,
       title: item.title,
       href: item.href,

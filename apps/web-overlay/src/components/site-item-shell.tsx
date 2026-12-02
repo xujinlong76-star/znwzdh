@@ -269,10 +269,11 @@ export function useSiteItemController({
     onToggleSelect?.(item.id)
   }
 
-  const handleWorkbenchPin = (e: React.MouseEvent) => {
+  const handleWorkbenchPin = async (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
-    const res = pinSiteToWorkbench({
+    // 异步原因见 workbench-bridge：首 pin 才加载收藏引擎。
+    const res = await pinSiteToWorkbench({
       siteId: item.id,
       title: item.title,
       href: item.href,

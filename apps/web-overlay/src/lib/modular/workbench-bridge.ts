@@ -4,7 +4,8 @@ import type { WidgetInstance } from '@/types/modular'
 import { STORAGE_KEY } from './layout-storage'
 import type { Board } from './use-modular-layout'
 import { FAVORITES_STORAGE_KEY } from '@/lib/favorites-storage'
-import { addFavoritesLocal, type LocalFavorite } from '@/hooks/useFavorites'
+import { loadFavoritesEngine } from '@/lib/favorites-engine-loader'
+import type { LocalFavorite } from '@/hooks/useFavorites'
 
 export interface PinSitePayload {
   siteId: string
@@ -63,8 +64,15 @@ function createFavoritesDockInstance(): WidgetInstance {
  * 将主页站点一键固定到模块化工作台快捷启动坞。
  * 收藏写走 store（addFavoritesLocal 内部做 dedup 并返回 added/skipped），
  * bridge 不再直写 navhub.favorites.v1；dock 补位逻辑原样保留。
+ *
+ * 异步原因（2026-12-03 收藏引擎按需加载拆分，链 B）：收藏引擎只在用户操作时
+ * 才需要，静态 import 它会把整条 useFavorites 链钉进 /vm/[mode] 同步包。
+ * 引擎经单一入口 `lib/favorites-engine-loader.ts` 按需加载（与星标占位共用，
+ * 单例不分裂）；加载失败也走同一条失败返回，不抛错（调用方直接 toast）。
  */
-export function pinSiteToWorkbench(site: PinSitePayload): { ok: boolean; message: string; receipt: BatchPinReceipt | null } {
+export async function pinSiteToWorkbench(
+  site: PinSitePayload,
+): Promise<{ ok: boolean; message: string; receipt: BatchPinReceipt | null }> {
   if (typeof window === 'undefined') {
     return { ok: false, message: '浏览器环境不可用', receipt: null }
   }
@@ -74,6 +82,9 @@ export function pinSiteToWorkbench(site: PinSitePayload): { ok: boolean; message
     //    存储不可用（sharedBlocked）或写盘失败时返回 null——这次不写收藏，
     //    但下面的 dock 补位照旧（与旧行为一致：dock 是共享基础设施，
     //    一次 pin 创建后服务的是全部收藏，不只这次 pin 的站）。
+    //    addFavoritesLocal 首调即 ensure（见 useFavorites.ts）：懒加载下首 pin
+    //    也能读到盘里既有收藏，不会覆盖。
+    const { addFavoritesLocal } = await loadFavoritesEngine()
     const written = addFavoritesLocal([
       {
         siteId: site.siteId,

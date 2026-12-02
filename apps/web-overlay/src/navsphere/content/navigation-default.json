@@ -456,21 +456,12 @@
               ]
             }
           ]
-        }
-      ]
-    },
-    {
-      "id": "reg-devops-and-security",
-      "title": "运维与安全",
-      "icon": "shield",
-      "description": "发布、监控与防护",
-      "enabled": true,
-      "subCategories": [
+        },
         {
           "id": "reg-gateway-and-traffic",
           "title": "网关与流量",
           "description": "负载均衡、服务网格与流量治理",
-          "parentId": "reg-devops-and-security",
+          "parentId": "reg-backend-and-cloud",
           "enabled": true,
           "items": [
             {
@@ -873,21 +864,12 @@
               ]
             }
           ]
-        }
-      ]
-    },
-    {
-      "id": "reg-academic-research",
-      "title": "学术科研",
-      "icon": "book",
-      "description": "文献、检索与学术出版",
-      "enabled": true,
-      "subCategories": [
+        },
         {
           "id": "reg-literature-search",
           "title": "文献检索",
           "description": "数据库、索引与全文检索入口",
-          "parentId": "reg-academic-research",
+          "parentId": "reg-learning-growth",
           "enabled": true,
           "items": [
             {
@@ -1070,21 +1052,12 @@
               ]
             }
           ]
-        }
-      ]
-    },
-    {
-      "id": "reg-public-services",
-      "title": "公共服务",
-      "icon": "building",
-      "description": "政务、法律、医疗、三农与生命关怀",
-      "enabled": true,
-      "subCategories": [
+        },
         {
           "id": "reg-government-affairs",
           "title": "政务办事",
           "description": "部委、地方门户与一网通办",
-          "parentId": "reg-public-services",
+          "parentId": "reg-consumer-life",
           "enabled": true,
           "items": [
             {
@@ -1105,7 +1078,7 @@
           "id": "reg-weather-and-environment",
           "title": "气象与环境",
           "description": "天气预报、空气质量与环境监测",
-          "parentId": "reg-public-services",
+          "parentId": "reg-consumer-life",
           "enabled": true,
           "items": [
             {

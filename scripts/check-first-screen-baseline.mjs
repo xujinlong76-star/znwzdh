@@ -40,6 +40,7 @@ const PAGES = [
   { key: '/search', url: '/search?q=github' },
   { key: '/category/[slug]', url: '/category/reg-ai-tools' },
   { key: '/hot', url: '/hot' },
+  { key: '/brief', url: '/brief' }, // W316：P2 前置——改造前形态即刻入基线
 ]
 const DEFAULT_SLACK = 1.0 // 阈值 = 基线 maxObserved × (1+slack)；冷启动上界已含在 maxObserved
 

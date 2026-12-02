@@ -51,3 +51,19 @@
 
 ## 4. 签字
 测试工程师（AC 可测性）：**已签 ✅（2026-12-02）**——14 条逐条可测、无不可测项；2 条需补断言细节属实施前置，不构成签字阻断。契约 §5 映射与 AC 一致，双口径 R2 纪律与 W290/W294 实测一脉相承。三签齐，可放行实施。
+
+## 补遗（W316）· AC-S2 加载态「慢响应捕获」可测性方案
+
+问题：真实环境 /api/brief/history 常秒回，时间线骨架 + aria-busy=true 可能只存在几毫秒——测试若直接 goto 后断言，几乎必然在骨架卸载后才开始查，断言恒假红/恒假绿（取决于 timing），不是稳定可机器判的测试。这就是 W314 把 S2 标【可测·需补断言细节】的原因。
+
+方案 A（首选，Playwright 拦截延迟）：用 page.route("**/api/brief/history", async route => { await sleep(1500); await route.continue() }) 把响应人为延迟 1.5s，把骨架存在窗口拉长；在 page.goto("/brief") 进行中（不 await）就断言骨架 testid 可见 + [aria-busy=true] 存在，await 导航完成后再断言骨架消失。关键：断言必须发生在发起导航后、骨架卸载前，用 route 延迟把瞬态变成可控窗口，而不是 sleep 碰运气。
+
+方案 B（API mock delay，单元层）：vi.mock("@/lib/server/brief", () => ({ loadBriefHistory: () => new Promise(() => {}) })) ——永远 pending 的 Promise 让加载态永久保持，断言骨架/aria-busy 稳定可见；适合不需真浏览器的 loader 层验证。
+
+为什么瞬间完成会让断言失效：骨架是「请求进行中」的暂态 UI，生命周期=请求耗时。耗时≈0 时用普通 expect 捕获，捕获时刻与 UI 状态强相关（race），同一代码可能这次绿下次红——违反「可机器判、可重复」的 AC 可测性要求。人为延迟把暂态变成可控窗口是修复，不是放宽断言。
+
+实施期引用：前端在时间线加载态测试直接用方案 A；方案 B 作 loader 层兜底。两方案都不断言具体文案（不钉字面量），只断 aria-busy 语义 + 骨架存在/消失。
+
+## 补遗（W316）· AC-P2 前置已完成
+
+scripts/check-first-screen-baseline.mjs 的 PAGES 已加入 /brief，3 次采样入 scripts/perf/first-screen-baseline.json：640067 / 640067 / 640067，median=640067、阈值=max×2=1280134；既有 4 页阈值一字未动。门禁 5 页连跑两次全 PASS（/brief 640067 vs 639938，波动 129）。实施期断言「改造后 /brief max ≤ 1280134」即可，同机 A/B 口径与 W301 同源。

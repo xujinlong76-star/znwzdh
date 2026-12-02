@@ -18,9 +18,11 @@ import {
 } from '@/lib/empty-states'
 import {
   formatClock,
+  loadBriefHistory,
   loadBriefToday,
   loadHotlist,
   type HubBriefHotPick,
+  type HubBriefHistory,
   type HubHotlistSource,
 } from '@/lib/server/brief'
 import { formatHotValue } from '@/lib/format-hot-value'
@@ -30,6 +32,7 @@ import BriefResurface from './brief-resurface'
 import HotlistFreshness from './hotlist-freshness'
 import BriefTriage from './brief-triage'
 import DailyFocus from '@/components/daily-focus'
+import { BriefTimeline, BriefTimelineSkeleton } from './brief-timeline'
 
 /**
  * 每日简报页（/brief，服务端渲染）。
@@ -153,7 +156,15 @@ function SourceColumn({ source }: { source: HubHotlistSource }) {
 }
 
 export default async function BriefPage() {
-  const [brief, hotlist] = await Promise.all([loadBriefToday(), loadHotlist()])
+  // 历史时间线与今日版同源（契约 §1.3）：都是中枢 daily_briefs。
+  // 与今日版、热榜并行取（页尾区块，不该让整页多等一轮 RTT）。
+  // 用 .catch 兜住：时间线取数失败降级成 null，不拖累今日版渲染
+  //（AC-S3 只要求时间线不冒充数据，不要求整页失败）。
+  const [brief, hotlist, history] = await Promise.all([
+    loadBriefToday(),
+    loadHotlist(),
+    loadBriefHistory().catch((): HubBriefHistory | null => null),
+  ])
   // 全源皆空才是空态：中枢不可达（hotlist 为 null）是失败，走上面的降级壳；
   // 任一源有条目也不是空态。只有全空时才用解释 + 去 /hot 的出口代替一排死盒子。
   const hotlistVariant = hotlistEmptyVariant(hotlist)
@@ -380,6 +391,12 @@ export default async function BriefPage() {
             ) : null}
           </>
         )}
+
+        {/* 历史简报时间线（契约 SPEC-brief-history-contract §1.3 / PRD §4）。
+            history === null 表示中枢不可达——此时本区块整体不渲染，
+            由上面的「每日简报暂时不可用」降级壳统一承担（AC-S3：故障不冒充空态）。
+            days:[] 才是空态（AC-S1），两者在组件里是不同分支。 */}
+        <BriefTimeline history={history} />
       </div>
       <Footer />
     </Container>

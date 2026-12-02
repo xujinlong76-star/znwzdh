@@ -48,6 +48,17 @@
       ],
       "median": 325574,
       "maxObserved": 325574
+    },
+    {
+      "key": "/brief",
+      "url": "/brief",
+      "samples": [
+        640067,
+        640067,
+        640067
+      ],
+      "median": 640067,
+      "maxObserved": 640067
     }
   ]
 }

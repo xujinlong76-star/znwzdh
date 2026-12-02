@@ -86,6 +86,7 @@ export const HUB_ROUTES: readonly HubRouteEntry[] = [
   { method: "POST", path: "/api/backup/restore", scope: "admin" },
   { method: "POST", path: "/api/backup/restore/async", scope: "admin" },
   { method: "GET", path: "/api/backup/restore/status/:jobId", scope: "admin" },
+  { method: "GET", path: "/api/brief/history", scope: "public" },
   { method: "GET", path: "/api/brief/today", scope: "public" },
   { method: "GET", path: "/api/categories", scope: "public" },
   { method: "POST", path: "/api/categories", scope: "write" },

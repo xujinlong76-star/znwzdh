@@ -20,7 +20,7 @@ import {
   watchSectionForUser,
   type BriefPayload,
 } from "../brief/brief.ts";
-import { identityTrusted, notFound, requestIdentityOf, resolveCanonicalIdentity } from "./shared.ts";
+import { badRequest, identityTrusted, notFound, requestIdentityOf, resolveCanonicalIdentity } from "./shared.ts";
 
 /** 同一天的并发首访只生成一次（落库后都走缓存） */
 const inflight = new Map<string, Promise<unknown>>();
@@ -75,6 +75,42 @@ export const hotlistRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
           reason: def.uncoveredReason ?? "",
         })),
       };
+    },
+  );
+
+  /**
+   * 历史简报时间线（契约 SPEC-brief-history-contract-2026-12-02）。
+   * 只读 daily_briefs 快照，不查 hotlist_entries、不重组 payload（历史=当天快照）。
+   */
+  app.get(
+    "/api/brief/history",
+    { config: { scope: "public" } },
+    async (req, reply) => {
+      const query = (req.query ?? {}) as Record<string, string>;
+      const rawLimit = Number(query.limit);
+      const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(60, Math.floor(rawLimit))) : 14;
+      const beforeDate = typeof query.beforeDate === "string" && query.beforeDate
+        ? query.beforeDate
+        : undefined;
+      if (beforeDate && !/^\d{4}-\d{2}-\d{2}$/.test(beforeDate)) {
+        return badRequest(reply, "beforeDate 格式无效（应为 YYYY-MM-DD）");
+      }
+      const rows = await ctx.repo.listDailyBriefs({ limit: limit + 1, beforeDate });
+      const hasMore = rows.length > limit;
+      const days = rows.slice(0, limit).map((row) => {
+        let payload: Record<string, unknown> = {};
+        try { payload = JSON.parse(row.payload) as Record<string, unknown>; } catch { /* 脏 payload 按空摘要 */ }
+        return {
+          date: row.date,
+          generatedAt: row.generatedAt,
+          opening: row.opening,
+          openingMode: row.openingMode,
+          newSites: payload.newSites ?? [],
+          newSitesScope: payload.newSitesScope ?? "recent",
+          hotPicks: payload.hotPicks ?? [],
+        };
+      });
+      return { ok: true, days, hasMore };
     },
   );
 

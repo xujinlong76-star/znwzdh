@@ -99,6 +99,30 @@ export async function getDailyBrief(repo: Repository, date: string): Promise<Dai
   return row ? rowToDailyBrief(row) : null;
 }
 
+/**
+ * 历史简报列表：按 date DESC 分页，date 游标严格早于 beforeDate（不含当日）。
+ * 契约 R3：本函数只读 daily_briefs 表，绝不查 hotlist_entries（那张表只有当前快照、无跨日历史）。
+ * limit 由调用方按契约截断并多取 1 条判 hasMore；本层按原值 LIMIT。
+ */
+export async function listDailyBriefs(
+  repo: Repository,
+  opts: { limit: number; beforeDate?: string },
+): Promise<DailyBriefRecord[]> {
+  const limit = Math.max(1, Math.floor(opts.limit));
+  if (opts.beforeDate) {
+    const rows = await repo.raw(
+      "SELECT * FROM daily_briefs WHERE date < ? ORDER BY date DESC LIMIT ?",
+      [opts.beforeDate, limit],
+    );
+    return rows.map((row) => rowToDailyBrief(row));
+  }
+  const rows = await repo.raw(
+    "SELECT * FROM daily_briefs ORDER BY date DESC LIMIT ?",
+    [limit],
+  );
+  return rows.map((row) => rowToDailyBrief(row));
+}
+
 /** 最近一份简报（今天还没生成时，前端拿它并如实标注日期，不冒充今日） */
 export async function getLatestDailyBrief(repo: Repository): Promise<DailyBriefRecord | null> {
   const row = (await repo.raw("SELECT * FROM daily_briefs ORDER BY date DESC LIMIT 1"))[0];

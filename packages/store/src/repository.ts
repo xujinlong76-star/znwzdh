@@ -1164,6 +1164,10 @@ async savedPluginEmbeddings(filter?: {
     return hotlistRepo.getLatestDailyBrief(this);
   }
 
+  async listDailyBriefs(opts: { limit: number; beforeDate?: string }) {
+    return hotlistRepo.listDailyBriefs(this, opts);
+  }
+
   async updateFavoriteFolder(
     userId: string,
     folderId: string,

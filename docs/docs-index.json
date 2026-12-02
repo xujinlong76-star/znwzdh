@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-02T04:32:56.362Z",
+  "generatedAt": "2026-12-02T05:18:27.505Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 155,
+    "docsMdDisk": 159,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
@@ -620,6 +620,12 @@
       "status": "historical"
     },
     {
+      "path": "design/category-hero-og-spec-2026-12-02.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "design/diy-bento-recheck-2026-11-27.md",
       "tracked": false,
       "source": "disk-extra",
@@ -633,6 +639,12 @@
     },
     {
       "path": "design/feedback-report-spec-2026-11-29.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "design/mobile-touch-interaction-spec-2026-12-02.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -843,6 +855,18 @@
     },
     {
       "path": "specs/SPEC-API契约冻结-2026-11-29.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "specs/SPEC-brief-history-contract-2026-12-02.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "specs/SPEC-brief时间线-2026-12-02.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"

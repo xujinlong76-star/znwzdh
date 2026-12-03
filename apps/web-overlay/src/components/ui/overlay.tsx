@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 
 /** 浮层内可聚焦元素。新浮层接入时直接复用，避免各处各写一份还漏项。 */
 const FOCUSABLE_SELECTOR = [
@@ -121,6 +121,7 @@ export function useOverlayBehavior({
   ariaLabelledBy,
   initialFocusRef,
 }: OverlayBehaviorOptions): OverlayBehavior {
+  "use memo"
   const containerRef = useRef<HTMLDivElement | null>(null)
   // 用 ref 存回调：调用方常常传内联箭头函数，闭包过期会让 Esc 关掉旧状态的浮层
   const closeRef = useRef(onClose)
@@ -129,7 +130,9 @@ export function useOverlayBehavior({
     closeRef.current = onClose
   }, [onClose])
 
-  const handleClose = useCallback(() => closeRef.current(), [])
+  // React Compiler 试点（2026-12-04）：原 useCallback([]) 由 Compiler 自动等价
+  // memo 化（closeRef 为稳定 ref），故删除手写版。
+  const handleClose = () => closeRef.current()
 
   useEffect(() => {
     if (!open) return

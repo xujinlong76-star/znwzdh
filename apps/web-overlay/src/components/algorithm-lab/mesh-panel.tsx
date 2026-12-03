@@ -74,7 +74,7 @@ export function MeshPanel() {
                     <span>P2P Mesh 去中心化 CRDT 状态向量共识测试台</span>
                   </CardTitle>
                   <CardDescription className="mt-1 text-xs sm:text-sm">
-                    模拟客户端无中心节点点对点直连（WebRTC DataChannel），通过状态向量时钟实现离线书签创建与双向最终一致性收敛。
+                    本页内双节点模拟：用状态向量时钟演示离线书签创建与双向最终一致性收敛。传输层为同浏览器 BroadcastChannel 同步演示，并非 WebRTC 跨设备直连。
                   </CardDescription>
                 </div>
                 <Badge variant="outline" className="text-teal-500 border-teal-500/30 bg-teal-500/5 text-xs font-mono">

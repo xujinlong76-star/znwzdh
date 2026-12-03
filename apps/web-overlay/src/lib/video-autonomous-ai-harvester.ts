@@ -110,8 +110,9 @@ export interface AutonomousHarvestCycleReport {
 }
 
 /**
- * AI Model evaluation function: assesses tutorial quality, technical depth,
- * and filters out low-value / clickbait content.
+ * 规则评分（关键词启发式，非模型推理）：按技术关键词命中、时长与互动比
+ * 评估教程质量并过滤低价值/标题党内容。函数名保留历史命名，
+ * 对外文案一律称「规则评分」，不冒充 AI 审核（U-3 排查）。
  */
 export function evaluateVideoWithAIModel(rawVideo: {
   title: string
@@ -229,7 +230,7 @@ export function evaluateVideoWithAIModel(rawVideo: {
   return {
     aiQualityScore: finalScore,
     isApproved: finalScore >= 70,
-    rejectReason: finalScore < 70 ? 'AI 综合评分未达 70 分发布基线' : undefined,
+    rejectReason: finalScore < 70 ? '规则评分未达 70 分发布基线' : undefined,
     techDepth: depth,
     conceptTags: matchedTags.slice(0, 5),
     detectedClickbait: hasClickbait,
@@ -259,7 +260,7 @@ export function generateAISanitizedMetadata(
 
   // 2. Synthesize AI Overview
   const tagList = conceptTags.join('、')
-  const overview = `由 AI 大模型深度提炼：本课程围绕 ${tagList} 展开，系统解构核心架构设计与工程化演进路径，提供完备的代码里程碑与实操避坑指引。`
+  const overview = `示例大纲（模板生成，非视频原内容）：本课程围绕 ${tagList} 展开。`
 
   // 3. Synthesize 4 structured chapters aligned with total duration
   const chDuration = Math.floor(durationSec / 4)
@@ -456,14 +457,14 @@ export class AutonomousAIHarvesterController {
 
       if (!evalResult.isApproved) {
         rejected++
-        this.addLog('rejected', `AI 拒绝入库: "${topic.recommendedTitle}" - 原因: ${evalResult.rejectReason}`)
+        this.addLog('rejected', `规则评分拒绝入库: "${topic.recommendedTitle}" - 原因: ${evalResult.rejectReason}`)
         continue
       }
 
       approved++
       this.addLog(
         'approved',
-        `AI 审核通过: "${topic.recommendedTitle}" - 综合教学价值评分: ${evalResult.aiQualityScore}分 (${evalResult.pedagogicalValue})`
+        `规则评分通过: "${topic.recommendedTitle}" - 综合教学价值评分: ${evalResult.aiQualityScore}分 (${evalResult.pedagogicalValue})`
       )
 
       // Check duplicate
@@ -549,7 +550,7 @@ export class AutonomousAIHarvesterController {
           sourceType: 'auto_trend',
           trendKeyword: topic.keyword,
           pinned: false,
-          healthStatus: 'healthy',
+          healthStatus: 'unverified', // 未探活不写 healthy：巡检跑过后才有真实健康状态（U-3 排查）
           // 合成元数据默认不写：模板章节/字幕会被误认为视频原文
           ...(synthetic
             ? { chapters: meta.chapters, transcript: meta.transcripts, synthetic: true }
@@ -697,14 +698,14 @@ export class AutonomousAIHarvesterController {
 
               if (!evalRes.isApproved) {
                 rejected++
-                this.addLog('rejected', `AI 拒绝入库: "${cand.title}" - 原因: ${evalRes.rejectReason}`)
+                this.addLog('rejected', `规则评分拒绝入库: "${cand.title}" - 原因: ${evalRes.rejectReason}`)
                 continue
               }
 
               approved++
               this.addLog(
                 'approved',
-                `AI 审核通过: "${cand.title}" (平台: ${cand.videoConfig?.type}) - 综合评分: ${evalRes.aiQualityScore}分 (${evalRes.pedagogicalValue})`
+                `规则评分通过: "${cand.title}" (平台: ${cand.videoConfig?.type}) - 综合评分: ${evalRes.aiQualityScore}分 (${evalRes.pedagogicalValue})`
               )
 
               // 萃取标签与规范化封面

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { buildAlignedBilingualCues } from '@/lib/video-bilingual-transcriber'
 import { buildSlidesFromChapters } from '@/lib/video-slide-detector'
+import { evaluateVideoWithAIModel } from '@/lib/video-autonomous-ai-harvester'
 import type { VideoChapter } from '@/types/navigation'
 
 /**
@@ -51,5 +55,24 @@ describe('U-3 G1 视频课件编造清零', () => {
     expect(slides[0]!.ocrKeywords).toEqual(['背景', '介绍', '目标'])
     // 无 summary 的章节：不编造关键词
     expect(slides[1]!.ocrKeywords).toEqual([])
+  })
+})
+
+describe('U-3 采集诚实化（排查同族）', () => {
+  it('规则评分拒绝理由不冒充 AI 审核', () => {
+    const short = evaluateVideoWithAIModel({ title: 'React 入门', durationSec: 60 })
+    expect(short.isApproved).toBe(false)
+    const noKeyword = evaluateVideoWithAIModel({ title: '今天天气不错', durationSec: 1200 })
+    expect(noKeyword.isApproved).toBe(false)
+    expect(noKeyword.rejectReason ?? '').not.toContain('AI')
+    const lowScore = evaluateVideoWithAIModel({ title: '震惊！React 绝了', durationSec: 600 })
+    expect(lowScore.rejectReason ?? '').not.toContain('AI 综合评分')
+  })
+
+  it('入库不写死 healthStatus healthy（未探活只能 unverified）', () => {
+    const here = dirname(fileURLToPath(import.meta.url))
+    const src = readFileSync(join(here, '..', 'src', 'lib', 'video-autonomous-ai-harvester.ts'), 'utf8')
+    expect(src).not.toContain("healthStatus: 'healthy'")
+    expect(src).toContain("healthStatus: 'unverified'")
   })
 })

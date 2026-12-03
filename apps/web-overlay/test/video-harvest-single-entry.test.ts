@@ -45,11 +45,13 @@ describe("视频采集：两个入口合并为一个", () => {
     expect(src).not.toContain("autonomousHarvest");
   });
 
-  it("采集中心弹窗内有两个 tab：手动采集 / AI自主巡航", () => {
+  it("采集中心弹窗内有两个 tab：手动采集 / 自动巡航", () => {
     const src = overlaySource(DIALOG);
     expect(src).toContain('role="tablist"');
     expect(src).toContain("手动采集");
-    expect(src).toContain("AI自主巡航");
+    // U-3 排查后改名：巡航筛选是规则评分而非大模型，tab 名改为「自动巡航」
+    expect(src).toContain("自动巡航");
+    expect(src).not.toContain("AI自主巡航");
     expect(src).toContain("VideoAutonomousHarvestPanel");
     expect(src).toContain("tab === 'manual'");
     expect(src).toContain("tab === 'autonomous'");

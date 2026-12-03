@@ -275,7 +275,8 @@ export const agentRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
   });
 
   /**
-   * P2P 网格信令与去中心化 WebRTC 状态协商端点 (P2P Mesh Signaling & Consensus Broker)
+   * P2P 信令中继端点（内存 broker 转发节点状态消息；服务端中继，
+   * 非 WebRTC 直连协商——本站无 RTCPeerConnection 传输，见 U-3 排查登记）
    */
   const p2pBrokerNodes = new Map<string, P2PMeshNode>();
   // 信令 broker 容量与空闲驱逐：Map 无上限增长 = 内存耗尽风险。

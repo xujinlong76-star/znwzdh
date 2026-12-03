@@ -187,6 +187,11 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
 
                         {activeTab === 'chapters' && (
                             <div className="p-3 space-y-3">
+                                {selectedVideo?.videoConfig?.synthetic && (
+                                    <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-700 dark:text-amber-400">
+                                        示例大纲（模板生成，非视频原章节）：以下章节由采集模板合成，仅供结构参考，不代表视频实际内容。
+                                    </p>
+                                )}
                                 {aiSummary?.overview && (
                                     <div className="p-2.5 rounded-lg bg-primary/5 border border-primary/20 text-xs text-muted-foreground leading-relaxed">
                                         <p className="font-medium text-foreground mb-1 flex items-center gap-1.5">
@@ -266,6 +271,11 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
 
                         {activeTab === 'slides' && (
                             <div className="p-3">
+                                {selectedVideo?.videoConfig?.synthetic && chapters.length > 0 && (
+                                    <p className="mb-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-700 dark:text-amber-400">
+                                        示例大纲（模板生成，非视频原章节）：课件页由合成章节派生，不代表视频实际内容。
+                                    </p>
+                                )}
                                 <VideoSlideDeckViewer
                                     chapters={chapters}
                                     currentSec={chapterSeekSec || 0}

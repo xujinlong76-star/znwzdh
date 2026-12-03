@@ -1701,7 +1701,7 @@ export function VideoPlayerPage({ navigationData }: VideoPlayerPageProps) {
                 onOpenChange={setShowPomodoroDialog}
             />
 
-            {/* 视频采集中心：手动采集与 AI 自主巡航合为一个入口（弹窗内两个 tab） */}
+            {/* 视频采集中心：手动采集与自动巡航合为一个入口（弹窗内两个 tab） */}
             <VideoAutoHarvestDialog
                 open={showAutoHarvestDialog}
                 onOpenChange={setShowAutoHarvestDialog}

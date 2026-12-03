@@ -37,9 +37,9 @@ const FAVORITES: PaletteFavoriteLike[] = [
 ]
 
 describe('matchPaletteActions', () => {
-  it('空查询返回全部 4 个操作（空面板直接展示，不走匹配）', () => {
+  it('空查询返回全部 5 个操作（空面板直接展示，不走匹配）', () => {
     const items = matchPaletteActions('', OPTS)
-    expect(items.map((i) => i.id)).toEqual(['theme', 'elder', 'add-site', 'density'])
+    expect(items.map((i) => i.id)).toEqual(['theme', 'elder', 'add-site', 'density', 'find-site-quiz'])
   })
 
   it('单字查询不匹配', () => {

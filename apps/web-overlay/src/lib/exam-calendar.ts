@@ -1297,6 +1297,12 @@ const PEAK_DAY_DEADLINE_MINUTES: Readonly<Record<string, { date: string; minutes
   'shengkao:江苏准考证打印': { date: '2026-12-06', minutes: 15 * 60 },
   'jundui-wenzhi:准考证打印': { date: '2026-12-13', minutes: 14 * 60 },
   'guokao:广东考区模拟核验': { date: '2026-11-28', minutes: 10 * 60 },
+  // 教资面试准考证打印（2026-12-04 PEAK 补表；广东自考同款根因）：
+  // 节点 detail 只给窗口 11-30–12-06，北京口径 12-06 16:00 截止无统一
+  // 时刻入口，examNodeStatus 自然日口径致 12-06 当天全天「进行中」；
+  // 时刻只进 PEAK 表，以北京 16:00 为基准（各省以本省公告为准，见节点
+  // detail；与京考准考证 12-06 16:30 同为单省口径入表先例）。
+  'jiaoshi-mianshi:准考证打印': { date: '2026-12-06', minutes: 16 * 60 },
 }
 
 /** 表内节点的目标时刻（UTC 毫秒数）；表外或节点日期不覆盖目标日期的返回 undefined */

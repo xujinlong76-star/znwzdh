@@ -124,7 +124,7 @@ export default function FavoritesTrashPage() {
     !identityReady.identity.startsWith('anon-')
 
   const refreshLocal = useCallback(() => {
-    const pruned = pruneExpiredTrash(readTrash())
+    const pruned = pruneExpiredTrash(readTrash(), Date.now())
     setLocalState(pruned)
   }, [])
 
@@ -157,7 +157,7 @@ export default function FavoritesTrashPage() {
 
   useEffect(() => {
     // 打开时只剪本地视图；过期条目不写盘，避免其他标签页的回收站被静默清空。
-    setLocalState(pruneExpiredTrash(readTrash()))
+    setLocalState(pruneExpiredTrash(readTrash(), Date.now()))
     void refreshCloud()
     const onTrashUpdated = () => refreshLocal()
     window.addEventListener('navhub_trash_updated', onTrashUpdated)

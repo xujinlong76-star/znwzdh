@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Icons } from "@/components/icons"
 import { useState, useEffect, Suspense } from 'react'
+import { useSiteViewModel } from '@/components/site-view-context'
 import Link from 'next/link'
 import {
   Card,
@@ -180,7 +181,7 @@ function SignInContent() {
           {/* 年份由客户端时钟计算：客户端组件在 SSR 与 hydrate 各算一次，
               跨年边界（或时区差）会得到不同文本 → 水合文本不一致告警。
               年份是装饰性内容，单点抑制即可（改为挂载后计算会闪一下）。 */}
-          <span suppressHydrationWarning>&copy; {new Date().getFullYear()} 山羊胡 Team</span>
+          <span>&copy; {currentYear ?? ''} 山羊胡 Team</span>
           <Link href="/" className="inline-flex items-center gap-1 hover:text-white transition-colors">
             <ArrowLeft className="w-3 h-3" />
             返回前台首页
@@ -413,6 +414,7 @@ function SignInContent() {
 }
 
 export default function SignInPage() {
+  const currentYear = useSiteViewModel()?.currentYear
   return (
     <Suspense
       fallback={

@@ -4,6 +4,11 @@ import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { normalizeSettings, SITE_CONTENT_PATH, type SiteSettings } from '@/lib/site-settings'
 
 export async function readSiteSettings(): Promise<SiteSettings> {
+  // 本身即 'use cache'：根布局与元数据链直接 await 本函数时，预渲染只
+  // 认直接 await 的缓存函数（隔一层普通 async 包装会被判 runtime data）。
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
   return (await readSiteSettingsWithStatus()).settings
 }
 

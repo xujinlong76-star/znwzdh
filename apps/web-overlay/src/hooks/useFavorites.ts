@@ -994,7 +994,12 @@ export function useFavorites(): FavoritesApi {
   /** 回收站版本号：navhub_trash_updated / storage 事件来时刷新 trashItems */
   const [trashVersion, setTrashVersion] = useState(0)
   // 过期剪枝只作用于本地视图：启动或刷新时绝不能改写回收站存储键。
-  const trashItems = useMemo(() => pruneExpiredTrash(readTrash()).items, [trashVersion])
+  // ready 前（SSR/水合首帧）不剪枝：回收站是纯本地数据，服务端恒空；
+  // 且渲染期读 Date.now() 在 Cache Components 预渲染会被判 unstable value。
+  const trashItems = useMemo(
+    () => (ready ? pruneExpiredTrash(readTrash(), Date.now()).items : []),
+    [trashVersion, ready],
+  )
   const trashCount = trashItems.length
 
   useEffect(() => {

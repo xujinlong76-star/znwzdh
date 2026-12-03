@@ -38,8 +38,11 @@ import {
 import { isAnyDialogOpen } from '@/lib/keyboard-guards'
 
 export function UndoBar() {
-  const [top, setTop] = useState<UndoEntry | null>(() => peekGlobalUndo())
-  const [depth, setDepth] = useState<number>(() => globalUndoDepth())
+  // 初始值不读栈：服务端预渲染时栈恒为空（条目只由客户端用户动作产生），
+  // 且 peekGlobalUndo 的默认参数 Date.now() 在 Cache Components 预渲染
+  // 路径会被判 unstable value。挂载后由订阅同步真实栈顶。
+  const [top, setTop] = useState<UndoEntry | null>(null)
+  const [depth, setDepth] = useState<number>(0)
   const [remainingMs, setRemainingMs] = useState<number>(UNDO_WINDOW_MS)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)

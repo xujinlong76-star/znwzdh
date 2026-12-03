@@ -66,9 +66,13 @@ export function HomeExamStripView({
   // U-235：60 秒 tick 只重算 tier / reminder / admission（关注状态不碰）；
   // 常驻首页过午夜、过 15:00 后徽章与提醒与新的一天一致——按绝对时刻
   // 重算，非累减倒计时。
-  const [now, setNow] = useState(() => Date.now())
+  // now 只在 mounted 后被读（下方三项派生都门控 mounted），初始值取 0
+  // 避免预渲染路径触碰 Date.now()（Cache Components 判 unstable value）；
+  // 挂载效应立即写入真实时刻，语义不变。
+  const [now, setNow] = useState(0)
   useEffect(() => {
     setMounted(true)
+    setNow(Date.now())
     const timer = setInterval(() => setNow(Date.now()), 60_000)
     return () => clearInterval(timer)
   }, [])

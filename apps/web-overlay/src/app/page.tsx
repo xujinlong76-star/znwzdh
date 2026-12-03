@@ -2,7 +2,7 @@ import { cache } from "react";
 import { NavigationContent } from "@/components/navigation-content";
 import { HomePluginSpotlight } from "@/components/home-plugin-spotlight";
 import { normalizeCardDisplayMode, type CanonicalCardDisplayMode } from "@/lib/modular/card-display-modes";
-import { computeHomeTodayBadge } from "@/lib/home-today-summary";
+import { loadHomeTodayBadge } from "@/lib/server/home-today-badge";
 import { hubGet } from "@/lib/server/hub";
 import type { HubPluginItem } from "@/lib/navhub-api";
 import { Metadata } from "next/types";
@@ -373,7 +373,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
     navStatus: Array.isArray(navigationItems) ? "done" : "failed",
   };
 
-  const todayBadge = computeHomeTodayBadge();
+  const todayBadge = await loadHomeTodayBadge();
 
   return (
     <>

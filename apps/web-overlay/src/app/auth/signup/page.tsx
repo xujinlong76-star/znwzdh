@@ -1,4 +1,5 @@
 'use client'
+import { useSiteViewModel } from '@/components/site-view-context'
 
 import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -27,6 +28,7 @@ import { normalizeCallbackUrl } from '@/lib/safe-callback'
 // 契约级补缺（主理人 2026-11-01）：useSearchParams 必须包 Suspense，否则构建期 CSR bailout 阻断
 // 全仓 next build；仅加边界不改业务逻辑，未随本会话提交。
 export default function SignUpPage() {
+  const currentYear = useSiteViewModel()?.currentYear
   return (
     <Suspense fallback={null}>
       <SignUpInner />
@@ -110,7 +112,7 @@ function SignUpInner() {
           </p>
         </div>
         <div className="relative z-20 mt-auto pt-6 border-t border-white/10 flex items-center justify-between text-xs text-zinc-400">
-          <span suppressHydrationWarning>&copy; {new Date().getFullYear()} 山羊胡 Team</span>
+          <span>&copy; {currentYear ?? ''} 山羊胡 Team</span>
           <Link href="/" className="inline-flex items-center gap-1 hover:text-white transition-colors">
             <ArrowLeft className="w-3 h-3" />
             返回前台首页

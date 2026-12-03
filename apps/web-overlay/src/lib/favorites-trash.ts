@@ -283,7 +283,7 @@ export function removeFolderFromTrash(
  */
 export function pruneExpiredTrash(
   state: FavoritesTrashState,
-  now: number = Date.now(),
+  now: number,
 ): FavoritesTrashState {
   return {
     items: state.items.filter((i) => trashExpiresAt(i.deletedAt) > now),

@@ -33,7 +33,7 @@ import { readSiteSettings } from '@/lib/site-config-source'
 import { isAnnouncementVisible, resolveDefaultTheme, type SiteSettings } from '@/lib/site-settings'
 import { AnnouncementBar } from '@/components/announcement-bar'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
-import { DEFAULT_OG_IMAGE, normalizeBrandName } from '@/lib/seo/metadata'
+import { DEFAULT_OG_IMAGE, loadCurrentYear, normalizeBrandName } from '@/lib/seo/metadata'
 import type { Metadata, Viewport } from 'next'
 import Script from 'next/script'
 
@@ -56,10 +56,32 @@ import Script from 'next/script'
  * 与中枢里的品牌名（NavHub 导航）不一致 —— 用户看到的是两个品牌混在一起。
  * 改成从站点配置读取后，标题里的品牌名与后台配置保持单一来源。
  */
+/**
+ * 根元数据输入（Cache Components）：generateMetadata 直接 await 的数据
+ * 必须是 'use cache' 函数本身，否则元数据预渲染会把填充期取数判成
+ * runtime/URL data（官方口径：给 generateMetadata 的数据访问加 use cache）。
+ * 返回纯字符串字段，Metadata 对象（含 URL）在缓存外组装。
+ */
+async function loadRootMetadataInputs(): Promise<{
+  siteName: string
+  shareImage: string | undefined
+  favicon: string | undefined
+  appleTouchIcon: string | undefined
+}> {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+  const settings = await readSiteSettings()
+  return {
+    siteName: normalizeBrandName(settings.basic.title),
+    shareImage: settings.basic.ogImage,
+    favicon: settings.appearance.favicon,
+    appleTouchIcon: settings.appearance.appleTouchIcon,
+  }
+}
+
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await readSiteSettings();
-  const siteName = normalizeBrandName(settings.basic.title);
-  const shareImage = settings.basic.ogImage;
+  const { siteName, shareImage, favicon, appleTouchIcon } = await loadRootMetadataInputs();
   // canonical / OG 相对地址的解析基准。
   //
   // 这里刻意用 configuredSiteOrigin()（只读 NAVHUB_SITE_URL，绝不碰 headers()）
@@ -111,8 +133,8 @@ export async function generateMetadata(): Promise<Metadata> {
     icons: {
       // 后台配了 favicon 就用它，否则回退 PWA icon-192。public/favicon.ico 也已补齐，
       // 浏览器直请 /favicon.ico 不再 404（旧注释「没有 favicon.ico」已过时）。
-      icon: settings.appearance.favicon || '/icons/icon-192.png',
-      apple: settings.appearance.appleTouchIcon || '/icons/apple-touch-icon.png',
+      icon: favicon || '/icons/icon-192.png',
+      apple: appleTouchIcon || '/icons/apple-touch-icon.png',
     },
   };
 }
@@ -155,6 +177,7 @@ export default async function RootLayout({
   // 注入给客户端消费方（页脚 / 超级控制台）的视图：品牌名在这里收敛一次，
   // 客户端组件不必再 import 服务端的 seo 模块。
   const siteView = {
+    currentYear: await loadCurrentYear(),
     brand: normalizeBrandName(settings.basic.title),
     linkTarget: settings.navigation.linkTarget,
     externalLinkRel: settings.navigation.externalLinkRel,

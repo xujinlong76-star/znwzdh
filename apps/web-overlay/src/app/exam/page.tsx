@@ -25,12 +25,8 @@ import { safeHref } from '@/lib/safe-url'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { absUrl } from '@/lib/seo/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
-import {
-  EXAMS,
-  EXAM_DATA_NOTE,
-  activeExamReminders,
-  nearestExam,
-} from '@/lib/exam-calendar'
+import { EXAMS, EXAM_DATA_NOTE } from '@/lib/exam-calendar'
+import { loadNearestExam } from '@/lib/server/exam-nearest'
 import { ExamCountdown } from './exam-countdown'
 import { GuokaoAdmissionReminderIsland } from '@/components/guokao-admission-reminder'
 import { MyExamTracker } from './my-exam-tracker'
@@ -69,7 +65,7 @@ const EXAM_ICONS: Record<string, LucideIcon> = {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const nearest = nearestExam()
+  const { exam: nearest } = await loadNearestExam()
   const title = nearest ? INDEX_TITLE : EMPTY_TITLE
   const description = nearest ? DESCRIPTION : EMPTY_DESCRIPTION
   return {
@@ -90,10 +86,9 @@ async function retryExamPrepSites() {
 export default async function ExamPage() {
   const prepSites = await loadExamPrepSites()
   const origin = configuredSiteOrigin()
-  const nearest = nearestExam()
+  const { exam: nearest, reminders } = await loadNearestExam()
   // 撞期提醒只读数据层派生（activeExamReminders，过期自动隐藏）：
   // 12-07 起省考两条下线、12-20 起三条全下线，不读 EXAM_REMINDERS 原数组。
-  const reminders = activeExamReminders()
 
   return (
     <Container as="main" id="main-content">

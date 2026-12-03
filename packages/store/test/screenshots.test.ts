@@ -66,15 +66,15 @@ describe("截图采集登记", () => {
   it("成功登记后 updateSite 写 key 可回读；失败登记不写 key", async () => {
     await seedSite("ok-site");
     await repo.recordScreenshotSuccess("ok-site", {
-      assetKey: "/api/assets/screenshots/ok-site-abc12345.jpg",
+      assetKey: "/api/hub/assets/screenshots/ok-site-abc12345.jpg",
       bytes: 42_000,
       width: 640,
       height: 400,
       now: NOW,
     });
-    await repo.updateSite("ok-site", { screenshotKey: "/api/assets/screenshots/ok-site-abc12345.jpg" });
+    await repo.updateSite("ok-site", { screenshotKey: "/api/hub/assets/screenshots/ok-site-abc12345.jpg" });
     const ok = await repo.getSite("ok-site");
-    expect(ok?.screenshotKey).toBe("/api/assets/screenshots/ok-site-abc12345.jpg");
+    expect(ok?.screenshotKey).toBe("/api/hub/assets/screenshots/ok-site-abc12345.jpg");
     const rec = await repo.getScreenshotCapture("ok-site");
     expect(rec?.status).toBe("ok");
     expect(rec?.failures).toBe(0);
@@ -93,7 +93,7 @@ describe("截图采集登记", () => {
   it("已有真图时刷新失败：key 保留、status 保持 ok、连续失败累加", async () => {
     await repo.recordScreenshotFailure("ok-site", { error: "refresh: connection reset", now: NOW + HOUR });
     const site = await repo.getSite("ok-site");
-    expect(site?.screenshotKey).toBe("/api/assets/screenshots/ok-site-abc12345.jpg");
+    expect(site?.screenshotKey).toBe("/api/hub/assets/screenshots/ok-site-abc12345.jpg");
     const rec = await repo.getScreenshotCapture("ok-site");
     expect(rec?.status).toBe("ok");
     expect(rec?.failures).toBe(1);

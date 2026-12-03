@@ -1,9 +1,9 @@
 /**
  * 站点截图资产服务（U-5）：校验、落盘、读取、删除。
  *
- * 资产口径与 #308 详情槽契约对齐：sites.screenshot_key 存站内路径
- * `/api/assets/screenshots/<file>`（前端 screenshotSrc 接受 `/` 开头路径），
- * 文件本体落在数据目录（config.screenshotDir），不进 git 仓库——
+ * 资产口径与 #308 详情槽契约对齐：sites.screenshot_key 存浏览器侧同源路径
+ * `/api/hub/assets/screenshots/<file>`（前端 screenshotSrc 接受 `/` 开头路径，
+ * web 的 /api/hub 代理转发到中枢资产路由），文件本体落在数据目录（config.screenshotDir），不进 git 仓库——
  * 6,689 站 × 约 40KB 的截图进仓库会让每次克隆背 270MB 级历史，
  * 且采集是运行时行为，产物天然属于数据目录（与图标磁盘缓存同理）。
  *
@@ -110,7 +110,9 @@ export function screenshotAssetFileName(siteId: string, buf: Buffer): string {
 }
 
 export function screenshotAssetKey(fileName: string): string {
-  return `/api/assets/screenshots/${fileName}`;
+  // 浏览器侧同源路径：经 web 的 /api/hub/* 代理转发到中枢 /api/assets/screenshots/:file
+  // （与图标代理 /api/hub/assets/icon 同口径；裸 /api/assets/... 在 web 源上无此路由）。
+  return `/api/hub/assets/screenshots/${fileName}`;
 }
 
 /** 从 assetKey 还原文件名（删除旧图用）；不合规返回 null */

@@ -9,14 +9,14 @@ import { screenshotSrc } from '../src/components/site-screenshot'
  *  - 无 key / 不合规 key → 真实占位（图标 +「暂无截图」），绝不拿占位冒充截图。
  *
  * screenshotSrc 口径与 #308 决策五件套的截图槽逐字一致，两处共用同一契约：
- * 采集管线写 `/api/assets/screenshots/<file>`，两个槽都能渲染。
+ * 采集管线写 `/api/hub/assets/screenshots/<file>`，两个槽都能渲染。
  * 组件渲染本身由 CDP 样本验收覆盖（node 环境无 RTL，见 hot-report-click 注释）。
  */
 
 describe('screenshotSrc', () => {
   it('站内资产路径原样通过（采集管线写入形态）', () => {
-    expect(screenshotSrc('/api/assets/screenshots/cursor-abc12345.jpg')).toBe(
-      '/api/assets/screenshots/cursor-abc12345.jpg',
+    expect(screenshotSrc('/api/hub/assets/screenshots/cursor-abc12345.jpg')).toBe(
+      '/api/hub/assets/screenshots/cursor-abc12345.jpg',
     )
   })
 

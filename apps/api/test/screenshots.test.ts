@@ -131,14 +131,15 @@ describe("截图路由", () => {
     expect(up.statusCode).toBe(200);
     const body = up.json() as { screenshotKey: string; bytes: number; width: number; height: number };
     expect(ScreenshotUploadResponse.safeParse(body).success).toBe(true);
-    expect(body.screenshotKey).toMatch(/^\/api\/assets\/screenshots\/shot-ok-[0-9a-f]{8}\.jpg$/);
+    expect(body.screenshotKey).toMatch(/^\/api\/hub\/assets\/screenshots\/shot-ok-[0-9a-f]{8}\.jpg$/);
     expect(body.width).toBe(640);
     expect(body.height).toBe(400);
 
     const site = await ctx.repo.getSite("shot-ok");
     expect(site?.screenshotKey).toBe(body.screenshotKey);
 
-    const asset = await app.inject({ method: "GET", url: body.screenshotKey });
+    // 浏览器侧经 web /api/hub 代理转发到中枢 /api/assets/...；本测试直打中枢，剥掉代理前缀
+    const asset = await app.inject({ method: "GET", url: body.screenshotKey.replace("/api/hub", "/api") });
     expect(asset.statusCode).toBe(200);
     expect(asset.headers["content-type"]).toContain("image/jpeg");
     expect(Buffer.from(asset.rawPayload).equals(goodJpeg)).toBe(true);
@@ -183,9 +184,9 @@ describe("截图路由", () => {
   });
 
   it("资产不存在 404；路径穿越不读盘外文件", async () => {
-    const missing = await app.inject({ method: "GET", url: "/api/assets/screenshots/nope-12345678.jpg" });
+    const missing = await app.inject({ method: "GET", url: "/api/hub/assets/screenshots/nope-12345678.jpg" });
     expect(missing.statusCode).toBe(404);
-    const traversal = await app.inject({ method: "GET", url: "/api/assets/screenshots/..%2Fshots.db" });
+    const traversal = await app.inject({ method: "GET", url: "/api/hub/assets/screenshots/..%2Fshots.db" });
     expect(traversal.statusCode).toBe(404);
   });
 
@@ -196,7 +197,7 @@ describe("截图路由", () => {
     expect(del.statusCode).toBe(200);
     expect((await ctx.repo.getSite("shot-ok"))?.screenshotKey ?? null).toBeNull();
     expect(await ctx.repo.getScreenshotCapture("shot-ok")).toBeNull();
-    const asset = await app.inject({ method: "GET", url: key });
+    const asset = await app.inject({ method: "GET", url: key.replace("/api/hub", "/api") });
     expect(asset.statusCode).toBe(404);
   });
 
@@ -232,8 +233,8 @@ describe("screenshot_capture 任务", () => {
       });
       expect(result.captured).toBeGreaterThanOrEqual(1);
       const site = await ctx.repo.getSite("shot-task");
-      expect(site?.screenshotKey).toMatch(/^\/api\/assets\/screenshots\/shot-task-[0-9a-f]{8}\.jpg$/);
-      const asset = await app.inject({ method: "GET", url: site!.screenshotKey! });
+      expect(site?.screenshotKey).toMatch(/^\/api\/hub\/assets\/screenshots\/shot-task-[0-9a-f]{8}\.jpg$/);
+      const asset = await app.inject({ method: "GET", url: site!.screenshotKey!.replace("/api/hub", "/api") });
       expect(asset.statusCode).toBe(200);
     } finally {
       ctx.config.screenshotCdpUrl = null;

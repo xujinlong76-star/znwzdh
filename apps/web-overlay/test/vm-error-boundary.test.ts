@@ -11,6 +11,8 @@
  * 用 renderToString + 手动给 useState 初值做不到，所以这里直接渲染组件并断言
  * 首帧 HTML —— 首帧就是用户在看到 RouteError 之前的真实画面。
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe,
@@ -59,8 +61,8 @@ describe("/vm/[mode] 错误边界首帧（RouteError 尚未加载）", () => {
   it("错误边界不进首屏静态依赖：模块里不许出现顶层静态 import RouteError", () => {
     // 回归守卫：谁把它改回静态 import，预算门禁会在另一条线上红，这里就地拦一次，
     // 免得"绿着但体积悄悄长回去"。
-    const src = require("node:fs").readFileSync(
-      require("node:path").resolve(__dirname, "../src/app/vm/error.tsx"),
+    const src = readFileSync(
+      resolve(__dirname, "../src/app/vm/error.tsx"),
       "utf8",
     ) as string;
     expect(src).not.toMatch(/^import\s*\{[^}]*RouteError[^}]*\}\s*from/m);

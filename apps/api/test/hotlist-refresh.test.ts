@@ -75,6 +75,7 @@ describe("知乎刷新层（官方接口 + fail-closed）", () => {
     const entry = await withoutSecret(() => refreshHotlistSource(ctx, def, fetchImpl, Date.now()));
     expect(entry.ok).toBe(false);
     expect(entry.error).toContain("Access Secret");
+    expect(entry.attempts).toBe(1);
     expect(calls).toBe(0);
     expect(await ctx.repo.listHotlistEntries("zhihu")).toHaveLength(0);
     const states = await ctx.repo.listHotlistSources();
@@ -91,7 +92,7 @@ describe("知乎刷新层（官方接口 + fail-closed）", () => {
       return { status: 200, body: fixtureBody("zhihu.json") };
     };
     const entry = await withFakeSecret(() => refreshHotlistSource(ctx, def, fetchImpl, Date.now()));
-    expect(entry).toEqual({ source: "zhihu", ok: true, items: 30 });
+    expect(entry).toEqual({ source: "zhihu", ok: true, items: 30, attempts: 1 });
     expect(calledUrl).toBe("https://developer.zhihu.com/api/v1/content/hot_list?Limit=30");
     expect(calledHeaders.Authorization).toBe("Bearer test-secret-for-unit-test");
     expect(calledHeaders["X-Request-Timestamp"]).toMatch(/^\d{10}$/);
@@ -192,5 +193,76 @@ describe("makeGuardedHotlistFetch 白名单（U-284）", () => {
     } finally {
       requestSpy.mockRestore();
     }
+  });
+});
+
+describe("单源重试（2026-12-04 三源 stale：瞬断不再 stale 一小时）", () => {
+  it("首轮 HTTP 500、重试后成功：attempts=2、条目入库", async () => {
+    const def = hotlistSourceById("weibo")!;
+    let calls = 0;
+    const fetchImpl: HotlistFetch = async () => {
+      calls += 1;
+      if (calls === 1) return { status: 500, body: "" };
+      return { status: 200, body: fixtureBody("weibo.json") };
+    };
+    const entry = await refreshHotlistSource(ctx, def, fetchImpl, Date.now(), [0]);
+    expect(entry.ok).toBe(true);
+    expect(entry.attempts).toBe(2);
+    expect(calls).toBe(2);
+    expect(entry.items).toBeGreaterThan(0);
+    const stored = await ctx.repo.listHotlistEntries("weibo");
+    expect(stored).toHaveLength(entry.items!);
+  });
+
+  it("三轮全失败：attempts=3、记 failed、旧缓存保留不清空", async () => {
+    const def = hotlistSourceById("baidu")!;
+    // 先刷一次成功版，留旧缓存
+    const okImpl: HotlistFetch = async () => ({ status: 200, body: fixtureBody("baidu.json") });
+    const okEntry = await refreshHotlistSource(ctx, def, okImpl, Date.now());
+    expect(okEntry.ok).toBe(true);
+    const before = await ctx.repo.listHotlistEntries("baidu");
+    expect(before.length).toBeGreaterThan(0);
+    let calls = 0;
+    const failImpl: HotlistFetch = async () => {
+      calls += 1;
+      return { status: 502, body: "" };
+    };
+    const entry = await refreshHotlistSource(ctx, def, failImpl, Date.now(), [0, 0]);
+    expect(entry.ok).toBe(false);
+    expect(entry.error).toContain("HTTP 502");
+    expect(entry.attempts).toBe(3);
+    expect(calls).toBe(3);
+    const states = await ctx.repo.listHotlistSources();
+    expect(states.find((s) => s.source === "baidu")?.status).toBe("failed");
+    expect(await ctx.repo.listHotlistEntries("baidu")).toHaveLength(before.length);
+  });
+
+  it("refreshHotlist 整轮：抖动源首轮失败后重试恢复，okCount 不丢该源", async () => {
+    const { refreshHotlist } = await import("../src/hotlist/refresh.ts");
+    const calls = new Map<string, number>();
+    const idByUrl = (url: string): string => {
+      if (url.includes("weibo.com")) return "weibo";
+      if (url.includes("baidu.com")) return "baidu";
+      if (url.includes("toutiao.com")) return "toutiao";
+      if (url.includes("douyin.com")) return "douyin";
+      if (url.includes("bilibili.com")) return "bilibili";
+      return "zhihu";
+    };
+    const fetchImpl: HotlistFetch = async (url) => {
+      const id = idByUrl(url);
+      const n = (calls.get(id) ?? 0) + 1;
+      calls.set(id, n);
+      // 百度/抖音首轮各抖一次（模拟 12-03 晚间瞬断），重试后恢复
+      if ((id === "baidu" || id === "douyin") && n === 1) return { status: 500, body: "" };
+      return { status: 200, body: fixtureBody(`${id}.json`) };
+    };
+    const summary = await withFakeSecret(() =>
+      refreshHotlist(ctx, { fetchImpl, retryDelaysMs: [0] }),
+    );
+    expect(summary.okCount).toBe(6);
+    expect(summary.entries.find((e) => e.source === "baidu")?.attempts).toBe(2);
+    expect(summary.entries.find((e) => e.source === "douyin")?.attempts).toBe(2);
+    expect(summary.entries.find((e) => e.source === "weibo")?.attempts).toBe(1);
+    expect(summary.entries.find((e) => e.source === "zhihu")?.attempts).toBe(1);
   });
 });

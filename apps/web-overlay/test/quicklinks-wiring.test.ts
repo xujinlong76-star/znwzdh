@@ -33,7 +33,9 @@ describe('Quicklinks 接线：三处缺一不可', () => {
   })
 
   it('search-palette：命令命中时同一 siteId 不进收藏分组（去重）', () => {
-    const src = overlaySource('src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：收藏分组匹配迁至 use-palette-actions.ts，
+    // 断言对象随代码迁移，意图不变。
+    const src = overlaySource('src/components/search-palette/use-palette-actions.ts')
     expect(src).toContain("...(quicklinkMatch.kind === 'hit' ? [quicklinkMatch.entry.siteId] : [])")
   })
 
@@ -103,7 +105,8 @@ describe('Quicklinks 接线：三处缺一不可', () => {
 
   it('三处打开都记账：recordOfflineVisit + reportClick（带参数）+ recordOpened', () => {
     const cases: Array<[string, string]> = [
-      ['src/components/search-palette.tsx', 'reportClick(item.entry.siteId, identity, { query: item.arg })'],
+      // 2026-12-03 拆分批一：search-palette 的 openQuicklink 迁至 use-palette-actions.ts
+      ['src/components/search-palette/use-palette-actions.ts', 'reportClick(item.entry.siteId, identity, { query: item.arg })'],
       [
         'src/components/search/spotlight-modal.tsx',
         'reportClick(entry.siteId, identity, { query: quicklinkMatch.arg })',

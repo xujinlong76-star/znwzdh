@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
-import { authConfig, authSecret } from '@/lib/auth.config'
-import { createAuthHandler } from '@/lib/auth-handler'
+import { isAdminAccessAllowed } from '@/lib/auth.config'
+import { readServerSession } from '@/lib/auth-server-session'
 import { AdminLayoutClient } from './AdminLayoutClient'
 import { Toaster } from "@/registry/new-york/ui/toaster"
 import { readSiteSettings } from '@/lib/site-config-source'
@@ -43,17 +43,21 @@ export async function generateMetadata(): Promise<Metadata> {
  * 只需要 callbacks + secret，不需要 providers 与令牌仓——这是 NextAuth
  * 官方的 edge 分离模式，proxy.ts 已同款用法。
  */
-const { auth } = createAuthHandler({ ...authConfig, secret: authSecret })
+// 会话读取走 api（ADR-0012 P2：Web 不持有认证实例）
 
 export default async function AdminLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  const session = await auth()
+  const session = await readServerSession()
 
   if (!session?.user) {
     redirect('/auth/signin')
+  }
+  // 页面层守卫：与 proxy.ts / verifyAdminSession 共用同一份白名单口径
+  if (!isAdminAccessAllowed({ id: session.user.id, email: session.user.email, name: session.user.name })) {
+    redirect('/auth/signin?error=AccessDenied')
   }
 
   // 后台侧边栏 logo 走站点设置（与前台、manifest、后台 favicon 同一口径）；

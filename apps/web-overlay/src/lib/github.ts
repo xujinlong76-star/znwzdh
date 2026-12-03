@@ -126,9 +126,14 @@ function getAdapter(): StorageAdapter {
       branch: process.env.GITHUB_BRANCH || "main",
       readToken: process.env.GITHUB_PAT ?? null,
       getWriteToken: async () => {
-        const { auth } = await import("@/lib/auth");
-        const session = await auth();
-        return session?.user?.accessToken ?? process.env.GITHUB_PAT ?? null;
+        // P2 之后 Web 不再持有认证实例（认证宿主在 apps/api）。
+        // accessToken 改由 getServerGithubToken 取（该缓存在 P2 后无写入点，
+        // 见 lib/auth.ts 文件头说明），实际会回退到 GITHUB_PAT。
+        const { getServerGithubToken } = await import("@/lib/auth");
+        const { readServerSession } = await import("@/lib/auth-server-session");
+        const session = await readServerSession();
+        const sub = session?.user?.id;
+        return (sub ? getServerGithubToken(sub) : undefined) ?? process.env.GITHUB_PAT ?? null;
       },
     },
   });

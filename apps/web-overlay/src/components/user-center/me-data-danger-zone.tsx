@@ -4,7 +4,7 @@
  * 数据页危险区：删除全部云端数据 + 删除后确认区。
  *
  * 独立成组件并被 /me/data 按需加载（next/dynamic，ssr: false）：危险区在
- * 折叠线以下，且是本页唯一消费 `useFavorites` / `next-auth` signOut 的
+ * 折叠线以下，且是本页唯一消费 `useFavorites` / 登出（lib/auth-client）的
  * 地方——整条收藏闭包（favorites-storage / triage / shelved / hibernation /
  * undo-stack / import-workbench / quicklinks / growth-lazy …）不应占数据页
  * 首屏预算（bundle 只降不升的硬约束；/me/data 曾超预算 2 KB）。
@@ -19,7 +19,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useToast } from '@/components/ui/use-toast'
 import { useFavorites } from '@/hooks/useFavorites'
-import { signOut } from 'next-auth/react'
+import { useRouter } from 'next/navigation'
+import { signOutCurrent } from '@/lib/auth-client'
 import { AlertTriangle, CheckCircle2, Loader2, Trash2 } from 'lucide-react'
 
 export function MeDataDangerZone({
@@ -35,6 +36,8 @@ export function MeDataDangerZone({
   onError: (message: string | null) => void
 }) {
   const { toast } = useToast()
+  // better-auth 的 signOut 没有 callbackUrl 参数，跳转由调用方负责（见 lib/auth-client）
+  const router = useRouter()
   const favorites = useFavorites()
   const [confirmText, setConfirmText] = useState('')
   const [deleting, setDeleting] = useState(false)
@@ -78,7 +81,8 @@ export function MeDataDangerZone({
   // 确认态展示结果，用户点返回才登出回 /me（此时已是匿名态，会话在
   // 服务端早已吊销，登出只是清本地 cookie）。
   const handleDeletedReturn = useCallback(async () => {
-    await signOut({ callbackUrl: '/me' })
+    await signOutCurrent()
+    router.push('/me')
   }, [])
 
   if (deleted) {

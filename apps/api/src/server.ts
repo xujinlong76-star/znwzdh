@@ -105,6 +105,7 @@ import { assetRoutes } from "./routes/assets.ts";
 import { similarRoutes } from "./routes/similar.ts";
 import { crawlSourcesRoutes } from "./routes/crawl-sources.ts";
 import { crawlOperationsRoutes } from "./routes/crawl-operations.ts";
+import { authBetterRoutes } from "./routes/auth-better.ts";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -794,6 +795,8 @@ export async function buildServer(ctx: AppContext) {
   await app.register(similarRoutes, { ctx });
   await app.register(crawlSourcesRoutes, { ctx });
   await app.register(crawlOperationsRoutes, { ctx });
+  // ADR-0012 P2：better-auth 宿主（/api/auth/* 原生 handler + /api/auth-nh/session 会话读取）
+  await app.register(authBetterRoutes, { ctx });
 
   // 统一 JSON 404：默认响应也是 JSON，但这里显式补上 error 码与 requestId，
   // 便于客户端/排障区分「路由不存在」与「业务 404」（例如 site not found）。

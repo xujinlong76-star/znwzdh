@@ -264,7 +264,8 @@ describe('/search 页面契约', () => {
   })
 
   it('两个搜索入口都提供通往结果页的链接', () => {
-    for (const rel of ['src/components/search-palette.tsx', 'src/components/search/spotlight-modal.tsx']) {
+    // 2026-12-03 巨型组件拆分批一：查看全部结果链接迁至 palette-results-panel.tsx
+    for (const rel of ['src/components/search-palette/palette-results-panel.tsx', 'src/components/search/spotlight-modal.tsx']) {
       const src = overlaySource(rel)
       expect(src, rel).toContain('searchHref({ q: query })')
       expect(src, rel).toContain('查看全部')

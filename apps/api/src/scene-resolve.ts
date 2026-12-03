@@ -16,7 +16,11 @@ import {
   SCENE_PACKS,
   finderSiteOf,
   localReasonOf,
+  sceneMetaOf,
   type FinderSite,
+  type SceneCost,
+  type SceneGroupId,
+  type SceneLevel,
   type ScenePack,
 } from "./ai-finder.ts";
 
@@ -141,6 +145,17 @@ export interface SceneStepView {
   queries: string[];
   /** 本步是否走了关键词回落（门控召回为空）：页面须标为「相关推荐」，与本步工具区分 */
   fallback: boolean;
+  /** 本步与下一步的衔接/避坑贴士（编辑文案，可空）：页面上单独一块，不混进站点理由 */
+  tip: string | null;
+  /**
+   * 本步的「首选推荐」站点 id：**只认编辑钉住的锚点**（SCENE_PACKS 的 pins，
+   * 且必须是本步第一个站点），没有锚点就是 null。
+   *
+   * 为什么不用「第一个召回结果」：召回是关键词/门控排序，第一名的相关性没有保证——
+   * 实测「选平台投稿签约」第一步召回到的是视频剪辑工具，把它标成「首选推荐」
+   * 等于替数据质量问题背书。没有编辑背书就不给这个标识。
+   */
+  recommendedSiteId: string | null;
   sites: FinderSite[];
 }
 
@@ -149,6 +164,10 @@ export interface SceneDetailView {
   title: string;
   description: string;
   intro: string;
+  /** 展示元数据（与索引页同口径，详情页头部 chips 用） */
+  group: SceneGroupId;
+  cost: SceneCost;
+  level: SceneLevel;
   steps: SceneStepView[];
   /** 全部步骤去重后的真实站点数（按本次召回算，不是写死数字） */
   siteCount: number;
@@ -161,6 +180,12 @@ export interface SceneSummaryView {
   title: string;
   description: string;
   intro: string;
+  /** 展示元数据：分类 Tab、成本/门槛标签与默认排序都用它（中枢下发，前端不再抄清单） */
+  group: SceneGroupId;
+  cost: SceneCost;
+  level: SceneLevel;
+  /** 编辑设定的热度权重，仅用于索引页默认排序 */
+  weight: number;
   /** 场景定义的步骤数（含本次未召回站点的步骤——那是流程本身的长度） */
   stepCount: number;
   /** 本次真实召回到的站点步数：口径与 stepCount 分开，页面文案不得混用 */
@@ -186,12 +211,22 @@ function reasonOf(site: NavSite, purpose: string | undefined, categoryTitle: str
 
 function toStepViews(scene: ScenePack, groups: SceneStepGroup[], categoryTitle: Map<string, string>): SceneStepView[] {
   const defByLabel = new Map(scene.steps.map((s) => [s.label, s]));
+  const tips = sceneMetaOf(scene.id).stepTips;
   return groups.map((g) => {
     const def = defByLabel.get(g.label);
+    const defIndex = def ? scene.steps.indexOf(def) : -1;
+    const tip = defIndex >= 0 && tips ? tips[defIndex] ?? null : null;
+    const firstSite = g.sites[0];
+    const pins = def?.pins ?? [];
+    // 只有「编辑钉住的锚点恰好排在第一位」才配叫首选推荐（见接口注释）
+    const recommendedSiteId =
+      !g.fallback && firstSite && pins.includes(firstSite.id) ? firstSite.id : null;
     return {
       label: g.label,
       queries: def?.queries ?? [],
       fallback: g.fallback,
+      tip: typeof tip === "string" && tip.trim() !== "" ? tip : null,
+      recommendedSiteId,
       sites: g.sites.map((s) => finderSiteOf(s, reasonOf(s, def?.purpose, categoryTitle.get(s.categoryId)))),
     };
   });
@@ -222,12 +257,16 @@ export async function resolveSceneDetail(
     resolveSceneGroups(ctx, scene),
   ]);
   const steps = toStepViews(scene, groups, categoryTitle);
+  const meta = sceneMetaOf(scene.id);
   return {
     detail: {
       id: scene.id,
       title: scene.title,
       description: scene.description,
       intro: scene.intro,
+      group: meta.group,
+      cost: meta.cost,
+      level: meta.level,
       steps,
       siteCount: steps.reduce((n, s) => n + s.sites.length, 0),
       updatedAt: maxUpdatedAt(groups),
@@ -257,11 +296,16 @@ async function resolveUncached(ctx: AppContext): Promise<{ scenes: SceneSummaryV
       const scene = SCENE_PACKS[i]!;
       const { groups, retrievalFailed: failed } = await resolveSceneGroups(ctx, scene);
       if (failed) retrievalFailed = true;
+      const meta = sceneMetaOf(scene.id);
       results[i] = {
         id: scene.id,
         title: scene.title,
         description: scene.description,
         intro: scene.intro,
+        group: meta.group,
+        cost: meta.cost,
+        level: meta.level,
+        weight: meta.weight,
         stepCount: scene.steps.length,
         resolvedStepCount: groups.length,
         siteCount: groups.reduce((n, g) => n + g.sites.length, 0),

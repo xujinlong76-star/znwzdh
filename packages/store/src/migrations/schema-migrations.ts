@@ -18,6 +18,8 @@ import {
   migrateCategorySlugs,
   migrateWorkspaceBlobs,
   migrateWantedSearches,
+  migrateBetterAuthTables,
+  migrateBetterAuthAccountBackfill,
   migrateUserSyncState,
   migrateCrawlSources,
   migrateCrawlGovernanceTables,
@@ -360,6 +362,31 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       await migrateEventsNullSiteIdempotency(db);
     },
     checksum: "v1_events_null_site_idempotency",
+  },
+  {
+    // ADR-0012 P2：better-auth 1.7.29 核心四表。新库由 driver DDL 建，存量库靠本版本补建。
+    // 纯建表 + 索引、IF NOT EXISTS 幂等、无数据搬迁，天然可回滚（DROP 四表即可）；
+    // 与既有复数 users/sessions（JWT 栈）并存，语义互不干扰。
+    version: "20261203_better_auth_core_tables",
+    name: "better-auth 核心会话四表 user/session/account/verification 建表",
+    up: async (db: Db) => {
+      await migrateBetterAuthTables(db);
+    },
+    checksum: "v1_better_auth_core_tables",
+  },
+
+  {
+    // ADR-0012 P2 段二：存量账号保 id 搬迁（users 复数 → user 单数 + credential account）。
+    // 必须排在 20261203_better_auth_core_tables 之后（依赖四表与三列已存在）。
+    // up 幂等（ON CONFLICT DO NOTHING + log 表），down 只删 log 记录的行、可回滚。
+    // 搬迁时 password_hash 原样搬运（字节安全），旧 scrypt 格式由 apps 侧 verify 桥解析。
+    // 这是本次唯一涉及存量数据写的操作，执行时点在部署窗口、须用户人工审批。
+    version: "20261203_better_auth_account_backfill",
+    name: "better-auth 存量账号保 id 搬迁 users→user + credential account",
+    up: async (db: Db) => {
+      await migrateBetterAuthAccountBackfill(db);
+    },
+    checksum: "v1_better_auth_account_backfill",
   },
 ];
 

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { revalidateTag } from 'next/cache'
-import { auth, verifyAdminSession } from '@/lib/auth'
+import { verifyAdminSession } from '@/lib/auth'
+import { readServerSession } from '@/lib/auth-server-session'
 import { readRequestSessionGovernance } from '@/lib/session-governance'
 import { canonicalUserId } from '@/lib/me-identity'
 import { HUB_CACHE_TAG, shouldInvalidateAfter } from '@/lib/server/hub-cache'
@@ -185,7 +186,7 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
     if (prechecked) {
       sessionIdentity = canonicalUserId(prechecked.user ?? prechecked.session?.user) ?? null
     } else {
-      const session = await auth()
+      const session = await readServerSession()
       const user = session?.user as { id?: string; provider?: string } | undefined
       sessionIdentity = canonicalUserId(user) ?? null
       // 吊销检查（P0-2）：管理面会话无法核验时须 401。public 路由只承载公开数据，

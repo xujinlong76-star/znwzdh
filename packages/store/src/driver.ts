@@ -872,6 +872,69 @@ CREATE TABLE IF NOT EXISTS data_version (
 -- 触发器只做 UPDATE ... WHERE id = 1：行不在就等于静默失效，所以必须在建表时种下。
 -- ON CONFLICT 让这条 DML 在每次启动重放 DDL 时都幂等。
 INSERT INTO data_version (id, version) VALUES (1, 0) ON CONFLICT (id) DO NOTHING;
+
+-- ============================================================================
+-- better-auth 1.7.29 核心会话模型（ADR-0012 P2；迁移版本 20261203_better_auth_core_tables）
+-- 四表用**单数**命名，与仓内既有 users/sessions（复数，JWT 无状态会话）并存、互不干扰：
+--   · users/sessions 服务于现有 next-auth JWT 栈，P2 切换完成前仍需工作；
+--   · user/session/account/verification 是 better-auth drizzleAdapter 的官方核心表。
+-- 字段/类型/索引/外键严格对齐 better-auth 1.7.29 getAuthTables 实测输出
+-- （探针：betterAuth(...).$context.tables；迁移测试内有等价断言）。
+-- 列名 snake_case（官方 drizzle 生成器默认 convertToSnakeCase）；
+-- date 字段 INTEGER epoch ms（对应 drizzle integer mode:'timestamp_ms'）。
+-- 索引统一 ba_ 前缀，避免与官方生成器或仓内既有索引撞名。
+CREATE TABLE IF NOT EXISTS user (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  email_verified INTEGER NOT NULL DEFAULT 0,
+  image TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  -- P2 段二补列：改密/重置后旧会话失效的锚点（与复数 users.password_version 对齐，
+  -- 搬迁时原值带过来）。不是 better-auth 官方字段，是 apps 侧治理 hook 的消费列。
+  password_version INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS session (
+  id TEXT PRIMARY KEY,
+  expires_at INTEGER NOT NULL,
+  token TEXT NOT NULL UNIQUE,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  ip_address TEXT,
+  user_agent TEXT,
+  user_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
+  -- P2 段二补列：设备吊销锚点（原 JWT 的 sid）与签发时刻（与 revoked_before 比对），
+  -- 供 apps 侧治理 hook 写入/读取；均非 better-auth 官方字段。
+  sid TEXT,
+  issued_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS ba_session_user_id_idx ON session(user_id);
+CREATE TABLE IF NOT EXISTS account (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL,
+  provider_id TEXT NOT NULL,
+  user_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
+  access_token TEXT,
+  refresh_token TEXT,
+  id_token TEXT,
+  access_token_expires_at INTEGER,
+  refresh_token_expires_at INTEGER,
+  scope TEXT,
+  password TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ba_account_user_id_idx ON account(user_id);
+CREATE TABLE IF NOT EXISTS verification (
+  id TEXT PRIMARY KEY,
+  identifier TEXT NOT NULL,
+  value TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ba_verification_identifier_idx ON verification(identifier);
 `;
 
 const DDL_PG = `
@@ -1668,6 +1731,59 @@ CREATE TABLE IF NOT EXISTS data_version (
   version BIGINT NOT NULL DEFAULT 0
 );
 INSERT INTO data_version (id, version) VALUES (1, 0) ON CONFLICT (id) DO NOTHING;
+
+-- better-auth 1.7.29 核心会话模型（见 DDL_SQLITE 同名片段说明）。
+-- 方言差异：email_verified BOOLEAN（SQLite 为 INTEGER）；date TIMESTAMP（SQLite 为 epoch ms INTEGER）。
+CREATE TABLE IF NOT EXISTS "user" (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  image TEXT,
+  created_at TIMESTAMP NOT NULL,
+  updated_at TIMESTAMP NOT NULL,
+  -- P2 段二补列：改密/重置后旧会话失效锚点（见 DDL_SQLITE 同名说明）
+  password_version INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS session (
+  id TEXT PRIMARY KEY,
+  expires_at TIMESTAMP NOT NULL,
+  token TEXT NOT NULL UNIQUE,
+  created_at TIMESTAMP NOT NULL,
+  updated_at TIMESTAMP NOT NULL,
+  ip_address TEXT,
+  user_agent TEXT,
+  user_id TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  -- P2 段二补列：设备吊销锚点与签发时刻（见 DDL_SQLITE 同名说明）
+  sid TEXT,
+  issued_at TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS ba_session_user_id_idx ON session(user_id);
+CREATE TABLE IF NOT EXISTS account (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL,
+  provider_id TEXT NOT NULL,
+  user_id TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  access_token TEXT,
+  refresh_token TEXT,
+  id_token TEXT,
+  access_token_expires_at TIMESTAMP,
+  refresh_token_expires_at TIMESTAMP,
+  scope TEXT,
+  password TEXT,
+  created_at TIMESTAMP NOT NULL,
+  updated_at TIMESTAMP NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ba_account_user_id_idx ON account(user_id);
+CREATE TABLE IF NOT EXISTS verification (
+  id TEXT PRIMARY KEY,
+  identifier TEXT NOT NULL,
+  value TEXT NOT NULL,
+  expires_at TIMESTAMP NOT NULL,
+  created_at TIMESTAMP NOT NULL,
+  updated_at TIMESTAMP NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ba_verification_identifier_idx ON verification(identifier);
 `;
 
 export const DDL = { sqlite: DDL_SQLITE, pg: DDL_PG } as const;

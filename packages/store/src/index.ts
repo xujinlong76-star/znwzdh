@@ -10,6 +10,8 @@ export * from "./search.ts";
 export * from "./plugin-ops.ts";
 export * from "./vector/index.ts";
 export * from "./repository.ts";
+// ADR-0012 P2 段二：读单数 user 表的 additive 仓储类型（接线时才消费）
+export type { BetterAuthUser } from "./repository/users.ts";
 export { pluginOwnerKey, normalizePluginReviewSort, type PluginReviewSort } from "./repository/plugins.ts";
 export * from "./repository/videos.ts";
 export { computeTagLongTailStats, type TagLongTailStats } from "./repository/taxonomy-governance.ts";

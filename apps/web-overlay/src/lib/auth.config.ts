@@ -1,4 +1,67 @@
-import type { NextAuthConfig, Session } from 'next-auth'
+/**
+ * 本地类型别名，替代 next-auth 的类型导入（ADR-0012 P2 · 双签约束①）。
+ *
+ * 为什么不直接 `Record<string, unknown>`：那会让 callbacks / providers / pages 的
+ * 字段校验全部失效——authConfig 是三处守卫（proxy / admin layout / verifyAdminSession）
+ * 的唯一口径，类型退化成 any-like 等于把契约交给运行时才发现。
+ * 这里显式列出本仓实际用到的字段，多一个字段就编译报错，是有意的窄。
+ */
+type NextAuthConfig = {
+  secret: string
+  trustHost: boolean
+  providers: unknown[]
+  callbacks: {
+    authorized: (args: {
+      auth: { user?: AdminUserLike } | null
+      request: { nextUrl: { pathname: string } }
+    }) => boolean
+    jwt: (args: { token: AuthTokenShape; user?: AuthUserShape | null; account?: { provider?: string; access_token?: string } | null }) => Promise<AuthTokenShape> | AuthTokenShape
+    session: (args: { session: AuthSessionShape; token: AuthTokenShape }) => Promise<AuthSessionShape> | AuthSessionShape
+  }
+  pages: { signIn: string }
+}
+
+/**
+ * JWT 载荷形状（替代 next-auth 的 `interface JWT` 模块增强）。
+ *
+ * 为什么必须显式列出：原先是 next-auth 的 `JWT` 接口提供这些字段的类型，
+ * 换成 `Record<string, unknown>` 后 `token.sub` 变成 unknown，赋值时全部报错。
+ * 显式声明 = 保留原有的类型安全，而不是用 as 糊过去。
+ */
+export interface AuthTokenShape {
+  sub?: string
+  role?: string
+  provider?: string
+  sid?: string
+  issuedAt?: number
+  passwordVersion?: number
+  [key: string]: unknown
+}
+
+/** 登录用户形状（替代 next-auth 的 `interface User` 模块增强）。 */
+export interface AuthUserShape {
+  id?: string
+  role?: string
+  name?: string | null
+  email?: string | null
+  passwordVersion?: number
+  accessToken?: string
+}
+
+/** 会话形状：本仓只消费 user 上的这几个字段（与原 next-auth 增强后的形状一致）。 */
+export interface AuthSessionShape {
+  user?: {
+    id?: string
+    role?: string
+    provider?: string
+    name?: string | null
+    email?: string | null
+  } | null
+  expires?: string
+}
+
+/** 兼容别名：既有代码用 `Session` 这个名字，保留以便平滑迁移。 */
+type Session = AuthSessionShape
 import { canonicalUserId } from './me-identity'
 // 从 hub-session-check 取而不是 ./server/hub：后者经 ssrf-guard 静态 import 了
 // node:dns/promises 等 6 个 native 模块，而本文件会被 edge 页面经 proxy.ts /
@@ -113,6 +176,9 @@ export function sessionGovernanceFromToken(token: object): SessionGovernance {
   if (typeof source.passwordVersion === 'number') governance.passwordVersion = source.passwordVersion
   return governance
 }
+
+/** 对外导出的配置形状（auth-handler 的入参口径，顺带避免各处重复声明）。 */
+export type AuthConfigShape = NextAuthConfig
 
 export const authConfig = {
   secret: authSecret,

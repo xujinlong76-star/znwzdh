@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/admin-guard'
-import { auth } from '@/lib/auth'
+import { readServerSession } from '@/lib/auth-server-session'
 import { canonicalUserId } from '@/lib/me-identity'
 import { hubIdentitySecret, identitySignatureHeaders } from '@/lib/identity-signature'
 import { sanitizeForwardedFor } from '@/lib/hub-proxy'
@@ -78,7 +78,7 @@ async function submitToHub(data: SubmissionData, request: NextRequest): Promise<
     if (xff) {
         headers['x-forwarded-for'] = xff
     }
-    const session = await auth()
+    const session = await readServerSession()
     const sessionIdentity = canonicalUserId(session?.user)
     // 会话优先：已登录用户即使带 anon 头也按会话身份归属，避免改 anonId 读写他人。
     const identity = sessionIdentity ?? claimedAnonIdentity(request)

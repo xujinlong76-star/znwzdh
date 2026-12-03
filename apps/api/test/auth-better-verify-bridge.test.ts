@@ -1,0 +1,108 @@
+/**
+ * verify 桥（ADR-0012 §4 P2 硬条款）行为锁定——apps/api 侧等价重立。
+ * 与前端 apps/web/test/auth-legacy-password.test.ts 的 16 条一一对应，
+ * 宿主迁 apps/api 后以本文件为单一真源（Web 侧副本在段二删除）。
+ *
+ * 额外锁定：sameIdentity 复用 auth.ts secureEqual 的常量时间语义（防串号）。
+ */
+import { describe, expect, it } from "vitest";
+import { hashPassword as legacyHash } from "@navhub/core";
+import {
+  LEGACY_GRACE_MS,
+  LEGACY_PREFIX,
+  isLegacyExpired,
+  isLegacyHash,
+  rehashToModern,
+  sameIdentity,
+  verifyBridged,
+} from "../src/auth-better.ts";
+
+describe("格式判定", () => {
+  it("旧格式前缀是 scrypt$", () => {
+    expect(LEGACY_PREFIX).toBe("scrypt$");
+    expect(isLegacyHash("scrypt$16384$8$1$AAAA$BBBB")).toBe(true);
+  });
+  it("新格式（saltHex:keyHex）不判为 legacy", () => {
+    expect(isLegacyHash("aabbcc:00112233")).toBe(false);
+  });
+  it("空值/非字符串不判为 legacy", () => {
+    expect(isLegacyHash(null)).toBe(false);
+    expect(isLegacyHash(undefined)).toBe(false);
+    expect(isLegacyHash("")).toBe(false);
+  });
+});
+
+describe("verifyBridged：旧格式分支", () => {
+  it("正确口令通过，且 legacy=true（触发 lazy rehash）", async () => {
+    const hash = await legacyHash("Legacy-pass-123456");
+    expect(await verifyBridged(hash, "Legacy-pass-123456")).toEqual({ ok: true, legacy: true });
+  });
+  it("错误口令失败", async () => {
+    const hash = await legacyHash("Legacy-pass-123456");
+    await expect(verifyBridged(hash, "wrong-pass")).resolves.toEqual({ ok: false, legacy: true });
+  });
+  it("损坏的旧格式（段数不对）返回 false 而不是抛", async () => {
+    await expect(verifyBridged("scrypt$bad", "any")).resolves.toEqual({ ok: false, legacy: true });
+  });
+});
+
+describe("verifyBridged：新格式分支", () => {
+  it("better-auth 格式正确口令通过，legacy=false", async () => {
+    const modern = await rehashToModern("Modern-pass-123456");
+    expect(isLegacyHash(modern)).toBe(false);
+    expect(await verifyBridged(modern, "Modern-pass-123456")).toEqual({ ok: true, legacy: false });
+  });
+  it("better-auth 格式错误口令失败", async () => {
+    const modern = await rehashToModern("Modern-pass-123456");
+    await expect(verifyBridged(modern, "nope")).resolves.toEqual({ ok: false, legacy: false });
+  });
+  it("非法新格式（无冒号）收敛为 false 不抛", async () => {
+    await expect(verifyBridged("nocolonhere", "any")).resolves.toEqual({ ok: false, legacy: false });
+  });
+});
+
+describe("verifyBridged：不双跑（两种格式互不误伤）", () => {
+  it("旧格式哈希用新算法校验不会意外通过", async () => {
+    const hash = await legacyHash("Shared-pass-123456");
+    expect((await verifyBridged(hash, "Shared-pass-123456")).legacy).toBe(true);
+  });
+  it("新格式哈希用旧算法校验不会意外通过", async () => {
+    const modern = await rehashToModern("Shared-pass-123456");
+    expect((await verifyBridged(modern, "Shared-pass-123456")).legacy).toBe(false);
+  });
+});
+
+describe("90 天硬期限", () => {
+  const NOW = 1_800_000_000_000;
+  it("89.9 天内仍有效", () => {
+    expect(isLegacyExpired(NOW - LEGACY_GRACE_MS + 3600_000, NOW)).toBe(false);
+  });
+  it("超过 90 天判过期", () => {
+    expect(isLegacyExpired(NOW - LEGACY_GRACE_MS - 1000, NOW)).toBe(true);
+  });
+  it("正好 90 天边界：不超过则未过期", () => {
+    expect(isLegacyExpired(NOW - LEGACY_GRACE_MS, NOW)).toBe(false);
+  });
+  it("created_at 不可读时保守判过期（弱哈希不该继续可用）", () => {
+    expect(isLegacyExpired(null, NOW)).toBe(true);
+    expect(isLegacyExpired(undefined, NOW)).toBe(true);
+    expect(isLegacyExpired(Number.NaN, NOW)).toBe(true);
+  });
+  it("期限常量是 90 天毫秒", () => {
+    expect(LEGACY_GRACE_MS).toBe(90 * 24 * 60 * 60 * 1000);
+  });
+});
+
+describe("防串号：sameIdentity 复用 secureEqual 常量时间比较", () => {
+  it("相同身份 true", () => {
+    expect(sameIdentity("user-123", "user-123")).toBe(true);
+  });
+  it("不同身份 false（含长度不等）", () => {
+    expect(sameIdentity("user-123", "user-124")).toBe(false);
+    expect(sameIdentity("a", "aaaaaaaa")).toBe(false);
+  });
+  it("非字符串/缺失一律 false", () => {
+    expect(sameIdentity(null, "user-123")).toBe(false);
+    expect(sameIdentity("user-123", undefined)).toBe(false);
+  });
+});

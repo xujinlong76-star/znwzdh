@@ -245,6 +245,50 @@ export async function listUserIdentityAliases(repo: Repository, userId: string):
   return [...aliases];
 }
 
+/**
+ * ADR-0012 P2 段二 · 读**单数 `user` 表**的 additive 仓储函数（架构师双签口径）。
+ *
+ * 与 findUserByIdentity 的区别（刻意并存，不替换）：
+ *   - findUserByIdentity 读复数 `users`，服务现役 next-auth JWT 栈，行为一字不动；
+ *   - 本函数读单数 `user`（better-auth 核心表），供段二原子切换时接线——届时单数
+ *     user 成为唯一活真源、复数 users 转只读遗留，**禁止双写**。
+ *
+ * 本轮只交付实现，不接任何调用方；接线属段二范围。
+ * 身份兼容：先直查 id，未命中再走 identity_aliases（与现役函数同款别名链）。
+ * 返回形状贴合单数表（无 username/role/source 这些复数表专属列）。
+ */
+export interface BetterAuthUser {
+  id: string;
+  name: string;
+  email: string;
+  emailVerified: boolean;
+  image: string | null;
+  /** 语义=复数 users 既有数据随搬迁携带，不是新语义 */
+  passwordVersion: number;
+}
+
+export async function findBetterAuthUserByIdentity(repo: Repository, identity: string): Promise<BetterAuthUser | null> {
+  const aliases = await listUserIdentityAliases(repo, identity);
+  for (const alias of aliases) {
+    const rows = await repo.raw(
+      "SELECT id, name, email, email_verified, image, password_version FROM user WHERE id = ? LIMIT 1",
+      [alias],
+    );
+    const row = rows[0];
+    if (row) {
+      return {
+        id: String(row.id),
+        name: String(row.name ?? ""),
+        email: String(row.email ?? ""),
+        emailVerified: row.email_verified === 1 || row.email_verified === true,
+        image: row.image == null ? null : String(row.image),
+        passwordVersion: Number(row.password_version ?? 0),
+      };
+    }
+  }
+  return null;
+}
+
 /** 按会话身份查用户：兼容 raw UUID、credentials:<uuid> 与 legacy OAuth 别名。 */
 export async function findUserByIdentity(repo: Repository, identity: string): Promise<UserRecord | null> {
   for (const alias of await listUserIdentityAliases(repo, identity)) {

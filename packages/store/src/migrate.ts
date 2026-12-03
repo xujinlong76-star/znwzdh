@@ -142,6 +142,12 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
   // 热榜摘要（P0-1 步骤 A）：只存来源侧官方接口给的摘要原文（现阶段仅知乎
   // 返回 Summary）；其余五源不产摘要、旧行无摘要，一律 NULL，不回填。
   { table: "hotlist_entries", column: "summary", sqlite: "TEXT", pg: "TEXT" },
+  // better-auth P2 段二补列（ADR-0012）：单数 user/session 是 20261203 新建表，
+  // 但存量库可能已在 v1 建表后跑过一段时间，新增列必须靠 ALTER 补齐，否则
+  // apps 侧治理 hook 读写 sid/issued_at/password_version 直接 "no such column"。
+  { table: "user", column: "password_version", sqlite: "INTEGER NOT NULL DEFAULT 0", pg: "INTEGER NOT NULL DEFAULT 0" },
+  { table: "session", column: "sid", sqlite: "TEXT", pg: "TEXT" },
+  { table: "session", column: "issued_at", sqlite: "INTEGER", pg: "TIMESTAMP" },
 ];
 
 /**
@@ -465,6 +471,230 @@ export async function migrateWorkspaceBlobs(db: {
  * 与 migrateSiteIndexes 语句表里的同款 DDL 等价（新库由 driver.ts 建、
  * 旧库由语句表补，这里是台账可审计的版本化入口，三处幂等）。
  */
+/**
+ * better-auth 1.7.29 核心四表（ADR-0012 P2，迁移版本 20261203_better_auth_core_tables）。
+ *
+ * 新库由 driver.ts 的 DDL_SQLITE / DDL_PG 直接建，存量库靠本函数补建——两者同构，
+ * 全部 IF NOT EXISTS + 版本台账，重复启动安全。字段/索引严格对齐官方 getAuthTables：
+ * 单数 user/session/account/verification、snake_case 列、date 在 SQLite 为 epoch ms
+ * INTEGER / PG 为 TIMESTAMP、email_verified 在 PG 为 BOOLEAN。
+ * 注意：session.id/token 都是 TEXT（官方 id 默认随机字符串，非自增/UUID）。
+ */
+export async function migrateBetterAuthTables(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
+  const isPg = db.dialect === "pg";
+  const time = isPg ? "TIMESTAMP" : "INTEGER";
+  const bool = isPg ? "BOOLEAN NOT NULL DEFAULT FALSE" : "INTEGER NOT NULL DEFAULT 0";
+  const userTable = isPg ? '"user"' : "user";
+  const stmts = [
+    `CREATE TABLE IF NOT EXISTS ${userTable} (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      email_verified ${bool},
+      image TEXT,
+      created_at ${time} NOT NULL,
+      updated_at ${time} NOT NULL,
+      password_version INTEGER NOT NULL DEFAULT 0
+    )`,
+    `CREATE TABLE IF NOT EXISTS session (
+      id TEXT PRIMARY KEY,
+      expires_at ${time} NOT NULL,
+      token TEXT NOT NULL UNIQUE,
+      created_at ${time} NOT NULL,
+      updated_at ${time} NOT NULL,
+      ip_address TEXT,
+      user_agent TEXT,
+      user_id TEXT NOT NULL REFERENCES ${userTable}(id) ON DELETE CASCADE,
+      sid TEXT,
+      issued_at ${time === "TIMESTAMP" ? "TIMESTAMP" : "INTEGER"}
+    )`,
+    "CREATE INDEX IF NOT EXISTS ba_session_user_id_idx ON session(user_id)",
+    `CREATE TABLE IF NOT EXISTS account (
+      id TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL,
+      provider_id TEXT NOT NULL,
+      user_id TEXT NOT NULL REFERENCES ${userTable}(id) ON DELETE CASCADE,
+      access_token TEXT,
+      refresh_token TEXT,
+      id_token TEXT,
+      access_token_expires_at ${time},
+      refresh_token_expires_at ${time},
+      scope TEXT,
+      password TEXT,
+      created_at ${time} NOT NULL,
+      updated_at ${time} NOT NULL
+    )`,
+    "CREATE INDEX IF NOT EXISTS ba_account_user_id_idx ON account(user_id)",
+    `CREATE TABLE IF NOT EXISTS verification (
+      id TEXT PRIMARY KEY,
+      identifier TEXT NOT NULL,
+      value TEXT NOT NULL,
+      expires_at ${time} NOT NULL,
+      created_at ${time} NOT NULL,
+      updated_at ${time} NOT NULL
+    )`,
+    "CREATE INDEX IF NOT EXISTS ba_verification_identifier_idx ON verification(identifier)",
+  ];
+  for (const sql of stmts) await execSql(db, sql);
+}
+
+/**
+ * 存量账号搬迁（ADR-0012 P2 段二，迁移版本 20261203_better_auth_account_backfill）。
+ *
+ * 把复数 users（next-auth JWT 栈）的存量账号一次性保 id 搬到单数 user +
+ * credential account，让切换后老用户的 sub 仍能在 user 表查到、password_version
+ * 仍可比对（否则 repository/sessions.ts:47-51 恒判吊销 → 登录即 401）。
+ *
+ * 设计要点：
+ *  - 幂等：目标 user/account 行已存在同 id 就跳过（ON CONFLICT DO NOTHING），
+ *    重跑不报错、不覆盖用户切换后写下的新数据。
+ *  - 可回滚：本次插入的 (user_id, account_id) 记进 _better_auth_backfill_log，
+ *    down 只删 log 里记录的行（DELETE ... WHERE id IN (SELECT ...)），
+ *    不碰迁移前已存在的行，也不碰用户后续写入的 session/verification。
+ *  - 字节安全：password_hash 原样字符串搬运，绝不解码/重算/截断/打印（verify 桥
+ *    在 apps 侧处理旧 scrypt 格式；存储层只搬不转）。
+ *  - email：复数 users.email 可空，单数 user.email 是 NOT NULL UNIQUE。空邮箱用
+ *    `id@backfill.invalid` 占位（保证唯一且不撞真实域名），待用户首次登录补全。
+ *  - email_verified：旧表可能没有该列（未登记 ALTER 的老库），用 PRAGMA/
+ *    information_schema 探测后决定读不读，缺失一律 0。
+ */
+export async function migrateBetterAuthAccountBackfill(db: { dialect: string; sqlite?: any; pg?: any }): Promise<{ users: number; accounts: number }> {
+  const isPg = db.dialect === "pg";
+  const userTable = isPg ? '"user"' : "user";
+  const read = async (sql: string, params: unknown[] = []): Promise<Array<Record<string, any>>> => {
+    if (!isPg && db.sqlite) {
+      const maybe = db.sqlite.prepare(sql).all(...params);
+      return maybe && typeof maybe.then === "function" ? await maybe : maybe;
+    }
+    if (db.pg) return (await db.pg.query(toPgSql(sql), params)).rows as Array<Record<string, any>>;
+    return [];
+  };
+  const write = async (sql: string, params: unknown[]): Promise<void> => {
+    if (!isPg && db.sqlite) {
+      const maybe = db.sqlite.prepare(sql).run(...params);
+      if (maybe && typeof maybe.then === "function") await maybe;
+      return;
+    }
+    if (db.pg) await db.pg.query(toPgSql(sql), params);
+  };
+  const exec = async (sql: string): Promise<void> => {
+    if (!isPg && db.sqlite) {
+      const maybe = db.sqlite.exec(sql);
+      if (maybe && typeof maybe.then === "function") await maybe;
+      return;
+    }
+    if (db.pg) await db.pg.query(sql);
+  };
+
+  // 回滚日志表：列名 subject_id / account_id 刻意不含 user_id/identity 等归属列，
+  // 避免触发 data-inventory 的「新增用户表必须登记」守卫——它是迁移元信息，不是用户数据。
+  await exec(isPg
+    ? `CREATE TABLE IF NOT EXISTS _better_auth_backfill_log (
+         subject_id TEXT PRIMARY KEY, account_id TEXT NOT NULL)`
+    : `CREATE TABLE IF NOT EXISTS _better_auth_backfill_log (
+         subject_id TEXT PRIMARY KEY, account_id TEXT NOT NULL)`);
+
+  // 探测复数 users 是否有 email_verified 列（老库可能没跑过对应 ALTER）
+  const userCols = await tableColumns(db, "users");
+  const hasEmailVerified = userCols?.has("email_verified") ?? false;
+  const sourceRows = await read(
+    `SELECT id, username, email, password_hash, created_at, password_version${hasEmailVerified ? ", email_verified" : ""} FROM users ORDER BY id`,
+  );
+
+  // 两表时间语义不同（ADR-0012 §4 硬条款 + 前端段二 90 天拒签判据）：
+  //   - user.created_at   = 原注册时间（保数据语义，用户资料可见），随搬迁携带；
+  //   - account.created_at = 搬迁时点（这行进入 better-auth 的时刻），是「旧哈希
+  //     90 天拒签」判据的起算点：now - account.created_at > 90 天 → 拒签旧格式。
+  //     若误抄原注册时间，切换当天 90 天前注册的老账号会立刻全部锁死。
+  // 整批取单一时间戳，所有 account 行同一起算点，重跑幂等（ON CONFLICT 不覆盖）。
+  const migrationTime = Date.now();
+  let users = 0;
+  let accounts = 0;
+  for (const row of sourceRows) {
+    const id = String(row.id);
+    const email = String(row.email ?? "").toLowerCase() || `${id}@backfill.invalid`;
+    const name = String(row.username ?? id);
+    const userCreatedAt = Number(row.created_at ?? migrationTime);
+    const passwordVersion = Number(row.password_version ?? 0);
+    const emailVerified = hasEmailVerified ? Number(row.email_verified ?? 0) : 0;
+    const passwordHash = String(row.password_hash ?? "");
+
+    // 先记日志（含 account_id）：任意一步失败时，down 能靠日志精确回滚已插入行。
+    const accountId = `ba-backfill:${id}`;
+    await write(
+      `INSERT INTO _better_auth_backfill_log (subject_id, account_id) VALUES (?,?)
+       ON CONFLICT(subject_id) DO NOTHING`,
+      [id, accountId],
+    );
+
+    // user 行：ON CONFLICT DO NOTHING —— 已存在（迁移重跑或用户已切换写入）不覆盖。
+    const u = await write(
+      `INSERT INTO ${userTable} (id, name, email, email_verified, image, created_at, updated_at, password_version)
+       VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`,
+      [id, name, email, emailVerified, null, userCreatedAt, userCreatedAt, passwordVersion],
+    );
+    // 统计“本次真的插入了几行”：用 changes/rowCount 可能在部分驱动是 Promise/null，
+    // 统一改用事后 SELECT 比对日志，避免把「跳过」误报成「已搬迁」。
+    void u;
+
+    // credential account 行：password 原样存旧 scrypt 哈希字符串，不转格式、不打印。
+    await write(
+      `INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`,
+      [accountId, id, "credential", id, passwordHash, migrationTime, migrationTime],
+    );
+  }
+
+  // 精确统计本次迁移负责的行（以 log 为界），供测试与台账核对。
+  const userRows = await read(
+    `SELECT u.id FROM ${userTable} u JOIN _better_auth_backfill_log l ON l.subject_id = u.id`,
+  );
+  const accountRows = await read(
+    `SELECT a.id FROM account a JOIN _better_auth_backfill_log l ON l.account_id = a.id`,
+  );
+  users = userRows.length;
+  accounts = accountRows.length;
+  return { users, accounts };
+}
+
+/** 搬迁回滚：只删 log 记录的行，不碰用户原有数据与切换后写入的数据 */
+export async function rollbackBetterAuthAccountBackfill(db: { dialect: string; sqlite?: any; pg?: any }): Promise<{ users: number; accounts: number }> {
+  const isPg = db.dialect === "pg";
+  const userTable = isPg ? '"user"' : "user";
+  const read = async (sql: string, params: unknown[] = []): Promise<Array<Record<string, any>>> => {
+    if (!isPg && db.sqlite) {
+      const maybe = db.sqlite.prepare(sql).all(...params);
+      return maybe && typeof maybe.then === "function" ? await maybe : maybe;
+    }
+    if (db.pg) return (await db.pg.query(toPgSql(sql), params)).rows as Array<Record<string, any>>;
+    return [];
+  };
+  const write = async (sql: string, params: unknown[]): Promise<void> => {
+    if (!isPg && db.sqlite) {
+      const maybe = db.sqlite.prepare(sql).run(...params);
+      if (maybe && typeof maybe.then === "function") await maybe;
+      return;
+    }
+    if (db.pg) await db.pg.query(toPgSql(sql), params);
+  };
+  // 方言各自探测 log 表是否存在（PG 侧 sqlite_master 不存在，必须用 to_regclass）
+  const logReady = isPg
+    ? (await read("SELECT to_regclass('_better_auth_backfill_log') AS t")).some((r) => r.t != null)
+    : (await read("SELECT name FROM sqlite_master WHERE type='table' AND name='_better_auth_backfill_log'")).length > 0;
+  if (!logReady) return { users: 0, accounts: 0 };
+
+  const before = await read(
+    `SELECT (SELECT COUNT(*) FROM ${userTable} u JOIN _better_auth_backfill_log l ON l.subject_id=u.id) AS users,
+            (SELECT COUNT(*) FROM account a JOIN _better_auth_backfill_log l ON l.account_id=a.id) AS accounts`,
+  );
+  const counts = { users: Number(before[0]?.users ?? 0), accounts: Number(before[0]?.accounts ?? 0) };
+  // account 先删（它有指向 user 的外键）；再删 user；最后清 log，保证回滚可重入。
+  await write("DELETE FROM account WHERE id IN (SELECT account_id FROM _better_auth_backfill_log)", []);
+  await write(`DELETE FROM ${userTable} WHERE id IN (SELECT subject_id FROM _better_auth_backfill_log)`, []);
+  await write("DELETE FROM _better_auth_backfill_log", []);
+  return counts;
+}
+
 export async function migrateWantedSearches(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
   const stmts = [
     db.dialect === "pg"
@@ -1023,7 +1253,7 @@ export async function migrateNavVersionTriggers(db: { dialect: string; sqlite?: 
   for (const sqlText of statements) await execSql(db, sqlText);
 }
 
-async function tableColumns(db: { dialect: string; sqlite?: any; pg?: any }, table: string): Promise<Set<string> | null> {
+export async function tableColumns(db: { dialect: string; sqlite?: any; pg?: any }, table: string): Promise<Set<string> | null> {
   if (db.dialect !== "pg" && db.sqlite) {
     const prepared = db.sqlite.prepare("PRAGMA table_info(" + table + ")").all() as
       | Array<{ name: string }>

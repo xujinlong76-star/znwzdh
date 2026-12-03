@@ -382,6 +382,181 @@ export const SCENE_PACKS: ScenePack[] = [
   },
 ];
 
+/**
+ * 场景包的「展示元数据」（2026-12-03 场景包增强）：
+ * 分类、成本、门槛、排序权重与每步衔接贴士。
+ *
+ * 为什么放中枢而不是前端：场景清单的单一事实源一直是 SCENE_PACKS（前端不许
+ * 手抄第二份）。分类/成本/门槛属于「这个场景是什么」的编辑事实，和 title、
+ * description 同级，放前端就又造了一份会漂移的清单；因此随 /api/scenes 一起
+ * 下发，前端只做呈现。
+ *
+ * 口径纪律：
+ *  - cost 只描述「多数工具是否需要付费」，不承诺某站今天免费（价格会变）；
+ *  - level 是上手门槛，不是难度排名；
+ *  - weight 只用于索引页默认排序（编辑设定的热度），不是真实点击数据；
+ *  - stepTips 与 steps 一一对应（可留 null），是步骤之间的衔接/避坑提示。
+ */
+export type SceneGroupId = "ai" | "office" | "media" | "study" | "life";
+export type SceneCost = "free" | "mixed" | "paid";
+export type SceneLevel = "starter" | "quick" | "pro";
+
+export interface SceneGroup {
+  id: SceneGroupId;
+  title: string;
+}
+
+/** 索引页分类 Tab 的固定顺序（与前端呈现顺序一致） */
+export const SCENE_GROUPS: SceneGroup[] = [
+  { id: "ai", title: "AI 创作" },
+  { id: "office", title: "职场办公" },
+  { id: "media", title: "内容媒体" },
+  { id: "study", title: "学习编程" },
+  { id: "life", title: "生活娱乐" },
+];
+
+export interface SceneMeta {
+  group: SceneGroupId;
+  cost: SceneCost;
+  level: SceneLevel;
+  /** 编辑设定的热度权重，仅用于默认排序 */
+  weight: number;
+  /** 每步的衔接/避坑提示，长度与 steps 对齐，可留 null */
+  stepTips?: Array<string | null>;
+}
+
+export const SCENE_META: Record<string, SceneMeta> = {
+  "make-drama": {
+    group: "ai",
+    cost: "paid",
+    level: "pro",
+    weight: 5,
+    stepTips: [
+      "先定「3 分钟一集、每集一个反转」，剧集长度定下来，后面生成视频的镜头数才不会失控。",
+      "固定 2–3 个角色主视角参考图，跨集复用同一张图，人物才不会「换脸」。",
+      "每步生成 2–4 个 5–8 秒的短片段再拼，比一次生成整段成功率高。",
+      null,
+      "剪辑时先对齐配音轨，再按语音断句切画面，口型对不上就不强求。",
+      "发布前先看平台的原创与 AIGC 标注要求，避免上架后被下架重来。",
+    ],
+  },
+  "make-manga-drama": {
+    group: "ai",
+    cost: "paid",
+    level: "pro",
+    weight: 3,
+    stepTips: [
+      "优先挑已完结、题材标签清晰的小说，改成漫剧时不用自己补设定。",
+      "先做 1 集样片验证画风与节奏，再批量生产，返工成本最低。",
+      "配音按角色分轨保存，后面换配音或改台词时不用重剪。",
+      null,
+    ],
+  },
+  "generate-video": {
+    group: "ai",
+    cost: "paid",
+    level: "pro",
+    weight: 4,
+    stepTips: [
+      "提示词里写清「主体 + 动作 + 镜头 + 风格」，比堆形容词更容易出稳定画面。",
+      "图生视频优先用构图干净的单主体图，背景越杂越容易糊。",
+      null,
+    ],
+  },
+  "make-music": { group: "ai", cost: "paid", level: "pro", weight: 2 },
+  "build-agent": {
+    group: "ai",
+    cost: "paid",
+    level: "pro",
+    weight: 3,
+    stepTips: [
+      "先用一句话写清「谁在什么情况下要用它、最后产出什么」，再挑平台，能省掉一半试错。",
+      "工作流先跑通一条最短链路（一个输入 → 一个输出），再往上加分支。",
+      null,
+    ],
+  },
+
+  "make-ppt": {
+    group: "office",
+    cost: "mixed",
+    level: "quick",
+    weight: 5,
+    stepTips: [
+      "先定页数和每页一句话结论，再去找模板，比先逛模板站省时间。",
+      "整套用同一个模板和字体族，比每页换风格更像一份成稿。",
+      null,
+    ],
+  },
+  "data-sheets": { group: "office", cost: "mixed", level: "quick", weight: 3 },
+  "meeting-notes": {
+    group: "office",
+    cost: "mixed",
+    level: "quick",
+    weight: 3,
+    stepTips: [
+      "转写前标清发言人，AI 提炼时才能分清「谁承诺了什么」。",
+      "贴这段模板给 AI：「按 结论 / 待办 / 负责人 / 截止时间 四栏整理，没提到就写未提及」。",
+      "导图只留一级议题，细节留在原文，分发时更好扫。",
+    ],
+  },
+  "translate-doc": { group: "office", cost: "mixed", level: "quick", weight: 2 },
+  "make-resume": {
+    group: "office",
+    cost: "mixed",
+    level: "quick",
+    weight: 4,
+    stepTips: [
+      "一份简历只服务一个岗位方向，把 JD 里的关键词原样写进经历，过筛率最高。",
+      null,
+      null,
+    ],
+  },
+  "job-interview": { group: "office", cost: "mixed", level: "starter", weight: 2 },
+  "mind-map": { group: "office", cost: "mixed", level: "quick", weight: 2 },
+
+  "edit-video": {
+    group: "media",
+    cost: "mixed",
+    level: "quick",
+    weight: 4,
+    stepTips: [
+      "先按脚本粗剪出时间线，再补音字幕，避免边剪边改结构。",
+      null,
+      null,
+    ],
+  },
+  "design-poster": { group: "media", cost: "mixed", level: "starter", weight: 2 },
+  "photo-retouch": { group: "media", cost: "mixed", level: "quick", weight: 2 },
+  "write-novel": {
+    group: "media",
+    cost: "mixed",
+    level: "starter",
+    weight: 2,
+    stepTips: [
+      "先看目标平台的热门榜前 50 名，记下题材、开篇套路与更新节奏，再动笔。",
+      "投稿前先读平台的签约与分成条款，存稿 10 万字以上再谈签约更从容。",
+      null,
+    ],
+  },
+
+  "write-paper": { group: "study", cost: "mixed", level: "starter", weight: 3 },
+  "learn-english": { group: "study", cost: "mixed", level: "starter", weight: 3 },
+  "learn-coding": { group: "study", cost: "mixed", level: "starter", weight: 2 },
+  "write-code": { group: "study", cost: "mixed", level: "pro", weight: 2 },
+  "exam-prep": { group: "study", cost: "mixed", level: "starter", weight: 2 },
+
+  "watch-drama": { group: "life", cost: "mixed", level: "starter", weight: 3 },
+  "travel-plan": { group: "life", cost: "mixed", level: "starter", weight: 2 },
+  "online-shopping": { group: "life", cost: "mixed", level: "starter", weight: 2 },
+};
+
+/** 未登记的 id 兜底：不编造分类，落到「生活娱乐」并给中性默认值（新增场景不会崩页面） */
+const SCENE_META_FALLBACK: SceneMeta = { group: "life", cost: "mixed", level: "starter", weight: 0 };
+
+export function sceneMetaOf(id: string): SceneMeta {
+  return SCENE_META[id] ?? SCENE_META_FALLBACK;
+}
+
 export function scenePackById(id: string | undefined | null): ScenePack | null {
   if (!id) return null;
   return SCENE_PACKS.find((s) => s.id === id) ?? null;

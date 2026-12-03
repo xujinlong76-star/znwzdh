@@ -336,6 +336,20 @@
     --gradient-brand-15-from: #4f46e5; --gradient-brand-15-to: #06b6d4; /* 钛金属辉光 */
     --gradient-brand-16-from: #7c3aed; --gradient-brand-16-to: #2563eb; /* 极夜苍穹 */
     --on-gradient: 0 0% 100%; /* 渐变上白字（#ffffff） */
+    /* 成就徽章 D 极简线条（2026-12-01，badge-icon.tsx 只引变量名，hex 值只出现在这里，
+       与 P2-1 渐变色板同口径）。透明底细线圆环：环色五档 + 墨色字形 + 未解锁淡灰；
+       浅深同值：中明度显式色阶，浅/深色及 ocean/sky/latte 多皮肤下都不依赖底色反推，
+       唯字形墨色深色另档（见下方 .dark）。环宽：粉 2.0 / 铜 1.5 / 银 2.0 / 金 2.6 /
+       传说 2.0 + 外环；未解锁虚线环 1.5px。 */
+    --badge-line-starter: #e0709a; /* 粉·入门 */
+    --badge-line-bronze: #b0793f; /* 铜 */
+    --badge-line-silver: #8a93a3; /* 银 */
+    --badge-line-gold: #c09a2e; /* 金 */
+    --badge-line-legend: #7c5cbf; /* 传说紫 */
+    --badge-line-ink: #2b2f36; /* 字形墨色（浅色） */
+    --badge-line-locked-ring: #c9ced6; /* 未解锁虚线环 */
+    --badge-line-locked-ink: #c3c8cf; /* 未解锁淡色字形 */
+    --badge-line-dot-empty: #d4d9e0; /* 未点亮圆点描边 */
     --chart-1: 12 76% 61%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;
@@ -389,6 +403,8 @@
   .dark {
     --background: 240 10% 3.9%;
     --foreground: 0 0% 98%;
+    /* 成就徽章 D 极简线条：深色下字形墨色改浅（环色/未解锁灰浅深同值，深色已实测清晰）。 */
+    --badge-line-ink: #e9ebef;
     --card: 240 10% 3.9%;
     --card-foreground: 0 0% 98%;
     --popover: 240 10% 3.9%;

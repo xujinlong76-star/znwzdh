@@ -19,6 +19,10 @@ export interface SearchPageData {
    * 巡检把 401/403 反爬误判成 broken 后，status=active 会把这些大站
    * （ChatGPT、npm 等）整个藏起来：用户搜准确名字反而零命中，或只剩
    * 语义近邻。每次检索都补取一次 broken，按标题去重后如实分区展示。
+   *
+   * 准入（2026-12-04 修复，392w1 单页误埋 17 站）：只收 exact（标题/
+   * 别名/域名准确命中）或 pinyin（拼音名命中）；fts-only 不算字面命中，
+   * 单页最多 2 站（UNAVAILABLE_CAP）。见 src/lib/server/search.ts。
    */
   unavailable: HubSearchHit[]
   /**
@@ -32,12 +36,28 @@ export interface SearchPageData {
 /**
  * 是否字面命中。语义 KNN 对任何输入都返回最近邻（乱码也有「最像的」），
  * 不算命中——否则每个查询都会拖出 broken 池里的语义近邻。
+ *
+ * 2026-12-04 修复（392w1 单页误埋 17 站，根因见轮次笔记
+ * evolution-round-2026-12-04-0222-w5.md）：fts 通道对中文查询是单字
+ * 切分——查询里任一单字（如「数」「云」）命中即算 fts 命中，17 站全是
+ * fts-only，且 fts value（0.013–0.016）与真命中（q=Notion 时 Notion 的
+ * fts 0.0164）同量级，分值无法区分；真命中的标志是 exact 通道
+ * （q=Notion→Notion、q=腾讯云→腾讯云、q=Redis→Redis 均带 exact，
+ * 17 站全无）。故准入只收 exact 或 pinyin，fts-only 与 semantic-only
+ * 一律排除。代价：部分名搜索（如只输「知网」）的 broken 站不再进埋区，
+ * 但埋区本就是「搜准确名字」的兜底，宁缺勿滥。
  */
 function isLexicalHit(hit: HubSearchHit): boolean {
-  return Object.keys(hit.contributions ?? {}).some(
-    (channel) => channel === 'exact' || channel === 'fts' || channel === 'pinyin',
-  )
+  const channels = Object.keys(hit.contributions ?? {})
+  return channels.includes('exact') || channels.includes('pinyin')
 }
+
+/**
+ * 单页埋量上限。埋区是兜底分区，超过 2 站即失去「如实说明」的意义；
+ * 纵深防御：即使某查询真有 3+ 个 exact 命中的 broken 站，也只取中枢
+ * 排序最前的 2 个（验收线：单页埋量 ≤2 站次）。
+ */
+const UNAVAILABLE_CAP = 2
 
 export async function loadSearchPage(
   q: string,
@@ -74,9 +94,13 @@ export async function loadSearchPage(
     const shownTitles = new Set(
       result.hits.map((hit) => hit.site?.title.trim().toLowerCase()).filter((title): title is string => !!title),
     )
-    unavailable = (broken?.hits ?? []).filter(
-      (hit) => hit.site && isLexicalHit(hit) && !shownTitles.has(hit.site.title.trim().toLowerCase()),
-    )
+    unavailable = (broken?.hits ?? [])
+      .filter(
+        (hit) => hit.site && isLexicalHit(hit) && !shownTitles.has(hit.site.title.trim().toLowerCase()),
+      )
+      // 先去重过滤、再截断：cap 之后的名额留给准入最强的命中（中枢已按
+      // score 降序返回，slice 取前 2 即取分最高的 2 个）。
+      .slice(0, UNAVAILABLE_CAP)
   }
   return { result, failed, unavailable, plugins }
 }

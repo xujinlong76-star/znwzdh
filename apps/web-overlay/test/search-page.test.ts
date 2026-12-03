@@ -240,6 +240,14 @@ describe('/search 页面契约', () => {
     expect(server).toContain('page === 1 && q')
     // 只在 broken 池里挑字面命中：语义近邻不算
     expect(server).toContain('hit.site && isLexicalHit(hit)')
+    // 2026-12-04 修复（392w1 单页误埋 17 站）：准入只收 exact/pinyin，
+    // fts-only 不算字面命中——中文查询单字切分会把任一单字命中都算进来
+    expect(server).toContain("channels.includes('exact')")
+    expect(server).toContain("channels.includes('pinyin')")
+    expect(server).not.toContain("channel === 'fts'")
+    // 单页埋量上限 2：先过滤去重、再截断前 2（中枢已按 score 降序）
+    expect(server).toContain('UNAVAILABLE_CAP = 2')
+    expect(server).toContain('.slice(0, UNAVAILABLE_CAP)')
     // 主结果已经展示过的同名站点不再重复出现（Cursor 有两条记录）
     expect(server).toContain('shownTitles')
     // 补取失败保持空列表：整页的「服务没响应」只由主查询决定

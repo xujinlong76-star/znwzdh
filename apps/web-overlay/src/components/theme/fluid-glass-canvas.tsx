@@ -37,7 +37,9 @@ export function FluidGlassCanvas() {
       // 存储访问受限
     }
     if (stored === 'true') {
-      setEnabled(true)
+      // 省流量模式下不自动开启装饰动效（手动 toggle 仍可开启）
+      const saveData = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData
+      if (!saveData) setEnabled(true)
     }
 
     const handleToggle = () => {

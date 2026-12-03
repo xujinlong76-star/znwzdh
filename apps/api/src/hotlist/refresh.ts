@@ -7,7 +7,7 @@
  */
 import { guardedFetch } from "@navhub/ai";
 import type { AppContext } from "../context.ts";
-import { HOTLIST_SOURCES, HOTLIST_TRUSTED_HOSTS, type HotlistSourceDef } from "./sources.ts";
+import { DRAMA_TRUSTED_HOSTS, HOTLIST_SOURCES, HOTLIST_TRUSTED_HOSTS, type HotlistSourceDef } from "./sources.ts";
 
 export type HotlistFetch = (
   url: string,
@@ -19,13 +19,18 @@ export type HotlistFetch = (
  *
  * U-284：只对热榜源注册表里写死的六个精确主机名跳过 DNS-IP 校验
  * （出口网关合成地址 198.18.246.x 否则全拦）；协议/端口/凭证/超时/
- * 响应体上限与重定向逐跳校验全部保留。drama 三任务共用本入口，但其
- * 取数主机（www.soduanju.com、www.zongyimi.com）不在此白名单内，
- * 仍会被拦，需另行裁决是否纳入。
+ * 响应体上限与重定向逐跳校验全部保留。drama 三榜共用本入口，其取数
+ * 主机（www.soduanju.com、www.zongyimi.com）已由本轮裁决纳入白名单
+ * （DRAMA_TRUSTED_HOSTS，2026-12-03 实测两端点无 301/302 跳向裸域，
+ * 故只放行两个 www 精确主机名）；用户提交的 URL 永不走这条路。
  */
 export function makeGuardedHotlistFetch(ctx: AppContext): HotlistFetch {
   return async (url, headers) => {
-    const res = await guardedFetch(url, { ...ctx.config.fetch, trustedHosts: HOTLIST_TRUSTED_HOSTS }, { headers });
+    const res = await guardedFetch(
+      url,
+      { ...ctx.config.fetch, trustedHosts: new Set([...HOTLIST_TRUSTED_HOSTS, ...DRAMA_TRUSTED_HOSTS]) },
+      { headers },
+    );
     return { status: res.status, body: res.body };
   };
 }

@@ -17,7 +17,7 @@ import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
 import { makeGuardedHotlistFetch, refreshHotlistSource, type HotlistFetch } from "../src/hotlist/refresh.ts";
-import { HOTLIST_TRUSTED_HOSTS, hotlistSourceById } from "../src/hotlist/sources.ts";
+import { DRAMA_TRUSTED_HOSTS, HOTLIST_TRUSTED_HOSTS, hotlistSourceById } from "../src/hotlist/sources.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 function fixtureBody(name: string): string {
@@ -152,6 +152,43 @@ describe("makeGuardedHotlistFetch 白名单（U-284）", () => {
         "developer.zhihu.com",
       ].sort(),
     );
+  });
+
+  it("DRAMA_TRUSTED_HOSTS 恰为两个 drama 采集端点主机名", () => {
+    expect([...DRAMA_TRUSTED_HOSTS].sort()).toEqual(["www.soduanju.com", "www.zongyimi.com"].sort());
+  });
+
+  it("drama 主机解析到被禁段时仍能取数（桩原生 HTTPS 请求，不碰外网）", async () => {
+    // www.soduanju.com 解析到 198.18.73.180，无白名单时 guardedFetch 会在
+    // resolveAndCheck 抛 SsrfBlockedError；纳入 DRAMA_TRUSTED_HOSTS 后跳过
+    // DNS 校验。桩 https.request，断言不抛 blocked-ip 且 URL 正确。
+    const fetchImpl = makeGuardedHotlistFetch(ctx);
+    let calledUrl = "";
+    const requestSpy = vi.spyOn(https, "request").mockImplementation(((options: Record<string, unknown>, callback: (res: unknown) => void) => {
+      const req = new EventEmitter() as EventEmitter & {
+        write: ReturnType<typeof vi.fn>;
+        end: ReturnType<typeof vi.fn>;
+        destroy: ReturnType<typeof vi.fn>;
+      };
+      req.write = vi.fn();
+      req.destroy = vi.fn();
+      req.end = vi.fn(() => {
+        calledUrl = `https://${String(options.hostname)}${String(options.path)}`;
+        const res = PassThrough() as PassThrough & { statusCode: number; headers: Record<string, string> };
+        res.statusCode = 200;
+        res.headers = { "content-type": "text/html" };
+        callback(res);
+        res.end("<html></html>");
+      });
+      return req;
+    }) as unknown as typeof https.request);
+    try {
+      const res = await fetchImpl("https://www.soduanju.com/paihang/rebo.html", {});
+      expect(res.status).toBe(200);
+      expect(calledUrl).toBe("https://www.soduanju.com/paihang/rebo.html");
+    } finally {
+      requestSpy.mockRestore();
+    }
   });
 
   it("白名单主机解析到被禁段时仍能取数入库（桩原生 HTTPS 请求，不碰外网）", async () => {

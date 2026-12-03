@@ -332,6 +332,17 @@ export const HOTLIST_TRUSTED_HOSTS: ReadonlySet<string> = new Set(
   }),
 );
 
+/**
+ * drama 采集端点的精确主机名（U-284 裁决：纳入白名单）。
+ *
+ * drama 三榜（www.soduanju.com、www.zongyimi.com）空 84 天，根因是本机
+ * 出口网关把域名解析到 198.18.73.180，SSRF 守卫拦截；2026-12-03 实测
+ * 两端点均无 301/302 跳向裸域（soduanju 200、zongyimi 403），故只放行
+ * 两个 www 精确主机名，不放裸域。与 HOTLIST_TRUSTED_HOSTS 同口径、
+ * 同一信任等级；只用于写死的第一方端点，用户提交的 URL 永不走这条路。
+ */
+export const DRAMA_TRUSTED_HOSTS: ReadonlySet<string> = new Set(["www.soduanju.com", "www.zongyimi.com"]);
+
 export function hotlistSourceById(id: string): HotlistSourceDef | undefined {
   return HOTLIST_SOURCES.find((s) => s.id === id);
 }

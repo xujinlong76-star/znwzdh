@@ -95,3 +95,47 @@ describe("Fastify 真请求 POST body 透传（2026-12-04 P0 回归）", () => {
     expect(text).not.toContain("VALIDATION_ERROR");
   });
 });
+
+const bypassCookies: string[] = [];
+
+describe("开发模式本地管理员旁路（2026-12-04 P0 回归：P2 丢失的 authorize 合成身份）", () => {
+  it("错口令 → 401（开发凭证关未过：不开通、不放行）", async () => {
+    const res = await fetch(base + "/api/auth/sign-in/email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "admin@navhub.local", password: "wrong-password" }),
+    });
+    expect(res.status).toBe(401);
+  });
+
+  it("空库首次旁路登录 → 200 并下发会话（自动开通 admin@navhub.local）", async () => {
+    const res = await fetch(base + "/api/auth/sign-in/email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "admin@navhub.local", password: "admin123" }),
+    });
+    expect(res.status).toBe(200);
+    const setCookies = res.headers.getSetCookie();
+    expect(setCookies.some((c) => /session/i.test(c))).toBe(true);
+    bypassCookies.push(...setCookies.map((c) => c.split(";")[0]));
+  });
+
+  it("'admin' 简写 + 同口令 → 200（邮箱归一到 admin@navhub.local）", async () => {
+    const res = await fetch(base + "/api/auth/sign-in/email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "admin", password: "admin123" }),
+    });
+    expect(res.status).toBe(200);
+  });
+
+  it("旁路会话的 get-session → user.email 为 admin@navhub.local（白名单判定输入）", async () => {
+    expect(bypassCookies.length).toBeGreaterThan(0);
+    const res = await fetch(base + "/api/auth/get-session", {
+      headers: { cookie: bypassCookies.join("; ") },
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { user?: { email?: string } };
+    expect(body?.user?.email).toBe("admin@navhub.local");
+  });
+});

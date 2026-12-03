@@ -179,6 +179,106 @@ export function createBetterAuth(ctx: AppContext): BetterAuthHost {
 }
 
 /**
+ * 开发模式本地管理员（P2 丢失的 authorize 旁路的等价恢复，2026-12-04）。
+ *
+ * P2 前 next-auth 的 authorize 在进程内合成 `{ id: 'admin', email: 'admin@navhub.local' }`
+ *（开发默认口令 / 环境口令 / 静态 token / 免密总闸），不需要 DB 里有这个用户。
+ * P2 换成 better-auth 后 signIn.email 要求真实 DB 用户 + 合法邮箱，于是空库的
+ * 开发/E2E 环境里旁路登录永远失败。下面这组函数把「首次凭有效开发凭证登录时
+ * 自动开通该用户」补回来——只在开发模式、只认开发凭证、只开这一个邮箱。
+ *
+ * 安全边界（与 P2 前 authorize 的 allowInsecureLogin 逐字同闸）：
+ * - 生产（NODE_ENV=production）恒跳过，不建用户、不改口令；
+ * - 只接受开发凭证：环境管理员口令、四类静态 token、开发默认口令、（无口令配置时的）空口令；
+ * - 开通用的口令就是调用方当次出示的口令；用户已存在时不再重建、不覆盖口令，
+ *   后续登录由 better-auth 原生 verify 仲裁（口令不对就 401，不静默放行）；
+ * - better-auth sign-up 有 8 字符口令下限：短于 8 字符的开发默认口令（admin/navhub/123456）
+ *   无法用于开通（signUpEmail 会以 PASSWORD_TOO_SHORT 拒绝，本函数返回 skipped，
+ *   原生 sign-in 随后正常 401）。旁路按钮与表单默认口令统一用 8 字符的 admin123。
+ */
+
+/** 本地管理员身份（P2 前 authorize 合成的同一身份；白名单判定认这个邮箱）。 */
+export const DEV_ADMIN_EMAIL = "admin@navhub.local";
+const DEV_ADMIN_NAME = "本地管理员";
+/** P2 前 authorize 接受的开发默认口令（仅开发模式）。 */
+const DEV_DEFAULT_PASSWORDS: ReadonlyArray<string> = ["admin", "admin123", "navhub", "123456"];
+
+/** 开发模式「不安全登录」总闸：逐字复刻 P2 前 authorize 的 allowInsecureLogin。 */
+export function isDevInsecureLoginAllowed(): boolean {
+  if (process.env.NODE_ENV === "production") return false;
+  const allowDefault =
+    process.env.NAVHUB_ALLOW_DEFAULT_PASSWORD === "true" ||
+    process.env.NAVHUB_ALLOW_DEFAULT_PASSWORD === "1";
+  const authRequired =
+    process.env.NAVHUB_AUTH_REQUIRED === "true" || process.env.NAVHUB_AUTH_REQUIRED === "1";
+  return allowDefault || !authRequired;
+}
+
+function devAdminEnvPassword(): string | null {
+  return process.env.NAVHUB_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || null;
+}
+
+function devAdminTokens(): string[] {
+  return [
+    process.env.NAVHUB_ADMIN_TOKEN,
+    process.env.NAVHUB_STORAGE_TOKEN,
+    process.env.NAVHUB_BOOTSTRAP_TOKEN,
+    process.env.NAVHUB_MCP_TOKEN,
+  ].filter((t): t is string => typeof t === "string" && t.length > 0);
+}
+
+/** 口令是否属于开发模式管理员凭证（时序安全比较，复用 auth.ts 的 secureEqual）。 */
+export function isDevAdminCredential(password: string): boolean {
+  const envAdmin = devAdminEnvPassword();
+  if (envAdmin && secureEqual(password, envAdmin)) return true;
+  if (devAdminTokens().some((t) => secureEqual(password, t))) return true;
+  if (DEV_DEFAULT_PASSWORDS.includes(password)) return true;
+  // 空口令：P2 前 authorize 仅在「未配环境口令且未配任何 token」时接受
+  if (password === "" && !envAdmin && devAdminTokens().length === 0) return true;
+  return false;
+}
+
+/** 'admin' 简写 → 完整管理员邮箱；其它原样返回（trim + 小写比对）。 */
+export function normalizeDevAdminEmail(email: string): string {
+  const e = email.trim();
+  return e.toLowerCase() === "admin" ? DEV_ADMIN_EMAIL : e;
+}
+
+export type DevAdminProvision = "provisioned" | "already-exists" | "skipped";
+
+/**
+ * 开发模式本地管理员自动开通。调用方在原生 sign-in 之前调一次；无论返回什么，
+ * 调用方都继续走原生 sign-in（它是最终仲裁者）。
+ */
+export async function provisionDevAdmin(
+  auth: BetterAuthHost["auth"],
+  email: string,
+  password: string,
+): Promise<DevAdminProvision> {
+  if (normalizeDevAdminEmail(email) !== DEV_ADMIN_EMAIL) return "skipped";
+  if (!isDevInsecureLoginAllowed()) return "skipped";
+  if (!isDevAdminCredential(password)) return "skipped";
+  try {
+    await auth.api.signUpEmail({
+      body: { name: DEV_ADMIN_NAME, email: DEV_ADMIN_EMAIL, password },
+    });
+    return "provisioned";
+  } catch (err) {
+    // 用户已存在：重复注册被 better-auth 以 USER_ALREADY_EXISTS* 拒绝，
+    // 说明管理员已开通，后续原生 sign-in 自行校验口令。
+    const code =
+      (err as { body?: { code?: unknown }; code?: unknown })?.body?.code ??
+      (err as { code?: unknown })?.code;
+    if (code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" || code === "USER_ALREADY_EXISTS") {
+      return "already-exists";
+    }
+    // 其它失败（如口令短于 better-auth 8 字符下限 PASSWORD_TOO_SHORT）：
+    // 不开通、不阻断，原生 sign-in 按无用户/错密码正常 401。
+    return "skipped";
+  }
+}
+
+/**
  * 会话读取（fail-closed）。入参是 better-auth session 对象与"token subject"
  * （Web 侧经 HTTP 拿到的 session.user.id 等价物），返回治理字段或 null。
  */

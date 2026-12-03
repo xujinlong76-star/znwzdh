@@ -27,7 +27,7 @@ import { INTERNAL_TOKEN_HEADER, isInternalTraffic } from "./internal-traffic.ts"
 import { buildOpenApiDoc, renderDocsHtml, type RouteEntry } from "./openapi.ts";
 import { installOutboundObserver, recordHttpMetric } from "./metrics.ts";
 import { invalidateSnapshotCache } from "./storage.ts";
-import { buildErrorEnvelope, isRetryableStatus } from "./error-envelope.ts";
+import { buildErrorEnvelope, isRetryableStatus, type RateLimitQuota } from "./error-envelope.ts";
 import {
   ANONYMOUS_IDENTITY,
   bearerOf,
@@ -219,6 +219,23 @@ export async function buildServer(ctx: AppContext) {
         req.headers[INTERNAL_TOKEN_HEADER] as string | string[] | undefined,
         ctx.config.internalToken
       ),
+    // B9：超限不再抛插件默认的英文 Error（"Rate limit exceeded, retry in ..."）。
+    // errorResponseBuilder 把限流器当时的真实状态（max/ttl 毫秒）挂在错误对象上，
+    // setErrorHandler 再把它渲染进统一包络的 quota 字段；秒数口径与插件下发的
+    // retry-after / x-ratelimit-reset 头一致（ceil(ttl/1000)，见 @fastify/rate-limit
+    // 的 applyRateLimit）。message 用中文，客户端不用解析英文文案猜等待时间。
+    errorResponseBuilder: (_req, context) => {
+      const retryAfterSeconds = Math.max(1, Math.ceil(context.ttl / 1000));
+      const err = new Error("请求过于频繁，请稍后再试");
+      (err as Error & { statusCode: number }).statusCode = 429;
+      (err as Error & { quota: RateLimitQuota }).quota = {
+        limit: context.max,
+        remaining: 0,
+        resetAfterSeconds: retryAfterSeconds,
+        retryAfterSeconds,
+      };
+      return err;
+    },
   });
 
   /* ---------------------------- 安全响应头（升级 #7 纵深，不引入 helmet 依赖） ---------------------------- */
@@ -343,6 +360,13 @@ export async function buildServer(ctx: AppContext) {
     const rawCode = (err as { code?: unknown }).code;
     const message = safeStatus === 500 ? "内部错误" : (err as Error).message;
     const details = (err as { validation?: unknown }).validation;
+    // B9：限流器抛出的错误自带当时的配额状态（见上方 errorResponseBuilder），
+    // 透传进包络的 quota 字段；Retry-After 头插件已下发，这里只在缺失时按
+    // quota 补一个，保证客户端总能拿到等待秒数。
+    const quota = (err as { quota?: RateLimitQuota }).quota;
+    if (safeStatus === 429 && quota?.retryAfterSeconds !== undefined && reply.getHeader("retry-after") === undefined) {
+      reply.header("retry-after", String(Math.max(1, Math.ceil(quota.retryAfterSeconds))));
+    }
     reply.code(safeStatus).send(buildErrorEnvelope({
       status: safeStatus,
       code: invalidCursor
@@ -356,6 +380,7 @@ export async function buildServer(ctx: AppContext) {
       // 拿 body 里的 id 必须能查到日志。
       requestId: (req as unknown as { requestId?: string }).requestId ?? req.id,
       retryable: isRetryableStatus(safeStatus),
+      quota,
     }));
   });
 

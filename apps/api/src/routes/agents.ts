@@ -21,6 +21,7 @@ import { guardedFetch } from "@navhub/ai";
 import { webMcp } from "./visual.ts";
 
 import type { AppContext } from "../context.ts";
+import { sendRateLimited } from "../error-envelope.ts";
 import { identityAllowed, requestIdentityOf } from "./shared.ts";
 import { scopeSatisfies } from "../auth.ts";
 
@@ -200,13 +201,17 @@ export const agentRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       const syn = synthesizeSiteSearchTool(body.data.siteSearchSpec);
       const reg = webMcp.registerOwnedTool(syn.definition, (p) => syn.handler(p), owner);
       if (!reg.ok) {
-        reply.code(reg.reason === "conflict" ? 409 : 429);
-        return {
-          error:
-            reg.reason === "conflict"
-              ? "同名工具已被其他身份注册（工具名在同一实例内必须唯一）"
-              : "工具注册表已满（上限 " + webMcp.maxToolCount + "），请联系管理员清理",
-        };
+        if (reg.reason === "conflict") {
+          reply.code(409);
+          return {
+            error: "同名工具已被其他身份注册（工具名在同一实例内必须唯一）",
+          };
+        }
+        // B9：注册表满也是 429，走统一包络；quota 是注册表的真实容量与剩余（0）
+        return sendRateLimited(reply, {
+          message: "工具注册表已满（上限 " + webMcp.maxToolCount + "），请联系管理员清理",
+          quota: { limit: webMcp.maxToolCount, remaining: 0 },
+        });
       }
       return {
         ok: true,
@@ -253,13 +258,17 @@ export const agentRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       const syn = synthesizeRestTool(body.data.restSpec, { fetchFn: guardedToolFetch });
       const reg = webMcp.registerOwnedTool(syn.definition, (p) => syn.handler(p), owner);
       if (!reg.ok) {
-        reply.code(reg.reason === "conflict" ? 409 : 429);
-        return {
-          error:
-            reg.reason === "conflict"
-              ? "同名工具已被其他身份注册（工具名在同一实例内必须唯一）"
-              : "工具注册表已满（上限 " + webMcp.maxToolCount + "），请联系管理员清理",
-        };
+        if (reg.reason === "conflict") {
+          reply.code(409);
+          return {
+            error: "同名工具已被其他身份注册（工具名在同一实例内必须唯一）",
+          };
+        }
+        // B9：注册表满也是 429，走统一包络；quota 是注册表的真实容量与剩余（0）
+        return sendRateLimited(reply, {
+          message: "工具注册表已满（上限 " + webMcp.maxToolCount + "），请联系管理员清理",
+          quota: { limit: webMcp.maxToolCount, remaining: 0 },
+        });
       }
       return {
         ok: true,
@@ -320,8 +329,11 @@ export const agentRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
         }
       }
       if (p2pBrokerNodes.size >= MAX_P2P_NODES) {
-        reply.code(429);
-        return { error: "信令节点已满（上限 " + MAX_P2P_NODES + "），请稍后重试" };
+        // B9：信令节点满也是 429，走统一包络；quota 是节点表的真实容量与剩余（0）
+        return sendRateLimited(reply, {
+          message: "信令节点已满（上限 " + MAX_P2P_NODES + "），请稍后重试",
+          quota: { limit: MAX_P2P_NODES, remaining: 0 },
+        });
       }
       node = new P2PMeshNode(body.data.nodeId);
       p2pBrokerNodes.set(body.data.nodeId, node);

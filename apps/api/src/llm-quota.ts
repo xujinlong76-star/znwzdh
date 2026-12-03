@@ -38,6 +38,7 @@
  */
 import type { AppContext } from "./context.ts";
 import type { LlmQuotaReservationRecord, LlmQuotaTier } from "@navhub/store";
+import { requestIdOf } from "./error-envelope.ts";
 import { recordLlmQuotaRejected, recordLlmQuotaSettleFailure } from "./metrics.ts";
 
 /** 额度窗口：24h 滚动，避免「本地零点重置」带来的跨时区歧义与整点突发 */
@@ -90,11 +91,17 @@ export class LlmQuotaError extends Error {
     this.retryAfterMs = state.retryAfterMs;
   }
 
-  /** 给 HTTP 层的最小响应体：前端据此区分「额度限制」与「模型故障」 */
+  /**
+   * 给 HTTP 层的响应体：统一错误包络（B9），同时保留 `code: "llm_quota"` 与
+   * `quota` 明细——前端据此区分「额度限制」与「模型故障」，该口径由
+   * llm-quota.test.ts 钉住，不改为 RATE_LIMITED。
+   */
   toResponseBody() {
     return {
-      error: this.message,
+      ok: false as const,
+      error: this.code,
       code: this.code,
+      message: this.message,
       quota: {
         scope: this.scope,
         metric: this.metric,
@@ -222,10 +229,14 @@ export async function settleLlmQuota(ctx: AppContext, hold: LlmQuotaHold | undef
   }
 }
 
-/** 拒绝时的 HTTP 落地：状态码 + Retry-After + 结构化额度信息 */
+/** 拒绝时的 HTTP 落地：状态码 + Retry-After + 统一包络内的结构化额度信息（B9） */
 export function replyQuotaBlocked(reply: import("fastify").FastifyReply, error: LlmQuotaError) {
   reply.code(429);
   reply.header("retry-after", String(Math.max(1, Math.ceil(error.retryAfterMs / 1000))));
   reply.header("cache-control", "no-store");
-  return error.toResponseBody();
+  return {
+    ...error.toResponseBody(),
+    requestId: requestIdOf(reply),
+    retryable: true as const,
+  };
 }

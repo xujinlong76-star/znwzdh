@@ -123,7 +123,12 @@ describe('clearSearchHistorySnapshot：清空后删快照键（R4）', () => {
 /* ---------- 面板接线（源码断言；真点按靠 CI E2E） ---------- */
 
 describe('接线：SearchPalette 最近搜索可单条删除 + 一键清空', () => {
-  const palette = overlaySource('src/components/search-palette.tsx')
+  // 2026-12-03 巨型组件拆分批一：最近搜索取数/删除/清空迁至
+  // search-palette/use-recent-searches.ts；palette 读入口+该 hook 合并源码，
+  // 本组接线断言意图不变。
+  const palette =
+    overlaySource('src/components/search-palette.tsx') +
+    overlaySource('src/components/search-palette/use-recent-searches.ts')
 
   it('取数走 fetchSearchHistoryPage（limit 8，带 id），不再用只回词的 fetchSearchHistory', () => {
     expect(palette).toContain('fetchSearchHistoryPage')
@@ -135,7 +140,9 @@ describe('接线：SearchPalette 最近搜索可单条删除 + 一键清空', ()
     expect(palette).toContain('deleteSearchHistoryItem(identity, item.id)')
     expect(palette).toContain("toast({ title: '删除失败'")
     // 先 await 再改列表：失败直接 return，setRecent 只在成功后执行
-    const handler = palette.slice(palette.indexOf('handleDeleteRecent'), palette.indexOf('handleClearRecent'))
+    // （2026-12-03 拆分后合并源码里入口解构先出现同名标识，切片锚点
+    // 改为定义处 'const handleDeleteRecent'，断言意图不变。）
+    const handler = palette.slice(palette.indexOf('const handleDeleteRecent'), palette.indexOf('const handleClearRecent'))
     expect(handler).toContain('const ok = await deleteSearchHistoryItem')
     expect(handler.indexOf('if (!ok)')).toBeLessThan(handler.indexOf('setRecent('))
   })

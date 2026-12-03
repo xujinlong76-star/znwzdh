@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { cacheLife } from 'next/cache'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { hubGetProbe } from '@/lib/server/hub'
 import { hubGet } from '@/lib/server/hub'
@@ -292,6 +293,18 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   }
 }
 
+/**
+ * 收录天数（Cache Components）：天数按日变化，'use cache' 1 小时一档
+ * 足够准；时钟只在填充时读，详情页预渲染不触碰 Date.now()。
+ */
+async function loadArchivedForDays(createdAt: number | null): Promise<number | null> {
+  'use cache'
+  cacheLife({ stale: 3600, revalidate: 3600, expire: 86400 })
+  if (typeof createdAt !== 'number' || !Number.isFinite(createdAt) || createdAt <= 0) return null
+  const days = Math.floor((Date.now() - createdAt) / 86_400_000)
+  return days >= 0 ? days : null
+}
+
 export default async function SiteDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const { safeId, probe } = await loadSite(id)
@@ -337,6 +350,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
       relatedLabel={context.relatedLabel}
       relatedCategory={context.relatedCategory}
       breadcrumb={<Breadcrumbs items={crumbs} jsonLd={Boolean(site)} />}
+      archivedForDays={await loadArchivedForDays(site?.createdAt ?? null)}
     />
   )
 }

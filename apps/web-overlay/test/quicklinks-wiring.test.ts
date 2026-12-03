@@ -22,7 +22,11 @@ function overlaySource(rel: string): string {
 
 describe('Quicklinks 接线：三处缺一不可', () => {
   it('search-palette：回车时 quicklink 检查排在 parseOmniCommand 之前', () => {
-    const src = overlaySource('src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：键盘处理迁至 use-palette-keyboard.ts、
+    // 行渲染留在入口；读两文件合并源码，断言意图不变。
+    const src =
+      overlaySource('src/components/search-palette.tsx') +
+      overlaySource('src/components/search-palette/use-palette-keyboard.ts')
     const quicklinkAt = src.indexOf("if (quicklinkMatch.kind === 'hit') {")
     const omniAt = src.indexOf('const omni = parseOmniCommand(query)', quicklinkAt)
     expect(quicklinkAt).toBeGreaterThan(-1)

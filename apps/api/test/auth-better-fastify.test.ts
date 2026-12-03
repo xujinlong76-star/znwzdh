@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { AddressInfo } from "node:net";
 import type { FastifyInstance } from "fastify";
 import { createContext, loadConfig, type AppContext } from "@navhub/api";
 import { buildServer } from "../src/server.ts";
@@ -14,6 +15,11 @@ import { buildServer } from "../src/server.ts";
 let dir: string;
 let ctx: AppContext;
 let app: FastifyInstance;
+/** 真端口基址：app.inject 的模拟流测不出「Fastify 读完 body 再交给 hijack handler」这类真 socket 行为，POST 回归必须走真 fetch。 */
+let base: string;
+
+const FASTIFY_EMAIL = "fastify-body@example.com";
+const FASTIFY_PASSWORD = "Fastify-Body-Pass-123456";
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "navhub-auth-fastify-"));
@@ -26,6 +32,8 @@ beforeAll(async () => {
   }));
   app = await buildServer(ctx);
   await app.ready();
+  await app.listen({ port: 0, host: "127.0.0.1" });
+  base = "http://127.0.0.1:" + (app.server.address() as AddressInfo).port;
 });
 
 afterAll(async () => {
@@ -52,5 +60,38 @@ describe("Fastify 挂载 better-auth", () => {
   it("/api/auth/get-session 无 cookie → 200 且无 session（better-auth 原生语义）", async () => {
     const res = await app.inject({ method: "GET", url: "/api/auth/get-session" });
     expect([200, 401]).toContain(res.statusCode);
+  });
+});
+
+describe("Fastify 真请求 POST body 透传（2026-12-04 P0 回归）", () => {
+  it("sign-up 经 Fastify 真 fetch → 200（此前：body 被 Fastify 读完后丢弃，400 VALIDATION_ERROR）", async () => {
+    const res = await fetch(base + "/api/auth/sign-up/email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: FASTIFY_EMAIL, password: FASTIFY_PASSWORD, name: "Fastify Body" }),
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.getSetCookie().length).toBeGreaterThan(0);
+  });
+
+  it("sign-in 同用户 → 200 并下发会话 cookie", async () => {
+    const res = await fetch(base + "/api/auth/sign-in/email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: FASTIFY_EMAIL, password: FASTIFY_PASSWORD }),
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.getSetCookie().some((c) => /session/i.test(c))).toBe(true);
+  });
+
+  it("错密码 → 401（body 已到达服务端：不是 VALIDATION_ERROR）", async () => {
+    const res = await fetch(base + "/api/auth/sign-in/email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: FASTIFY_EMAIL, password: "wrong-password" }),
+    });
+    expect(res.status).toBe(401);
+    const text = await res.text();
+    expect(text).not.toContain("VALIDATION_ERROR");
   });
 });

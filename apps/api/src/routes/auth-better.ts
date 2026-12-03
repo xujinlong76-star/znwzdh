@@ -115,6 +115,17 @@ export async function authBetterRoutes(app: FastifyInstance, opts: { ctx: AppCon
     config: { scope: "public" },
     handler: async (req, reply) => {
       reply.hijack();
+      // P0 2026-12-04：Fastify 的默认 JSON 解析器在 handler 执行前已把请求流读完，
+      // better-auth 的 toNodeHandler 拿到的 req.raw 是已耗尽的流（readableEnded=true，
+      // 且 raw 上没有 .body），better-call 于是把 body 建成 undefined，
+      // sign-in/sign-up 等 POST 端点一律 400 VALIDATION_ERROR
+      //（[body] Invalid input: expected object, received undefined）。GET 端点无 body，不受影响。
+      // 把 Fastify 已解析的 body 挂回 raw：better-call 的 getRequest 有现成的回退分支
+      // （maybeConsumedReq.body），会把它重新序列化成流。
+      const raw = req.raw as typeof req.raw & { body?: unknown };
+      if (raw.body === undefined && req.body !== undefined) {
+        raw.body = req.body;
+      }
       try {
         await handler.handle(req.raw, reply.raw);
         if (!reply.raw.writableEnded) reply.raw.end();

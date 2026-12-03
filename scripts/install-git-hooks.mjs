@@ -177,6 +177,17 @@ if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^(\\.github/wor
   node scripts/check-gates-registry.mjs || exit 1
 fi
 
+# 文档生成物漂移：docs-index / metrics 是生成物，ADR-0012 入库未同批重出索引、
+# metrics 结构性数字两天漂移（2026-12-03 深研 M-14）都曾让基线自带红灯。
+# 本次暂存触及文档、生成器、check 清单或 metrics 的结构性输入
+# （schema 表数 / ci 作业数 / 页面与 BFF 路由数 / 测试文件规模）时，
+# 两道 --check 当场判红，修法即重跑生成器同批提交。CI 的 check-web-overlay
+# 作业无条件复跑同一对检查（本地钩子可被 --no-verify 绕过，CI 不可）。
+if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^(docs/|scripts/gen-docs-|scripts/check-.*\\.mjs$|packages/store/src/schema\\.ts|\\.github/workflows/ci\\.yml|apps/web-overlay/src/app/)|\\.(test|spec)\\.(ts|tsx|mjs)$'; then
+  node scripts/gen-docs-index.mjs --check || exit 1
+  node scripts/gen-docs-metrics.mjs --check || exit 1
+fi
+
 # 解析级快速门禁：只查 staged 的 TS/TSX，秒级；先把标点级错误挡住
 node scripts/check-syntax.mjs --staged || exit 1
 

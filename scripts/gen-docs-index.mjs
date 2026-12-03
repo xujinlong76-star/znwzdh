@@ -304,6 +304,7 @@ const CHECK_SCRIPTS = [
   ["check-comment-only-assertions.mjs", "W178 假绿守卫门禁：抓断言只靠源码注释通过的 toContain（与 pseudo-guards C2 互补，C2 抓剥注释后恒红，本门禁抓原文假绿），棘轮只许减不许增"],
   ["check-comment-only-assertions.test.mjs", "W178 假绿守卫门禁单测（自执行 node 脚本，非 vitest 套件）：钉住原始读取变量识别与去注释比对判据"],
   ["check-site-search-index.mjs", "W285 检索索引列覆盖率验收（只读）：活跃站点（deleted_at IS NULL AND enabled）的 fts_tokens / pinyin_full / pinyin_initials 任一为空即判红，防迁移遗漏/手工改库导致搜索静默漏召回；库复制到临时目录打开，不碰 data/navhub.db 本体"],
+  ["check-first-screen-baseline.mjs", "W301 首屏性能基线门禁（同机 A/B 不跨机比）：以 HTML 字节数为确定性指标，/、/search、/category、/hot 四页同机采样取最大值与基线 maxObserved×(1+slack) 比，超阈判红；机器指纹不同必须重采基线"],
 ];
 
 // ---------------- 动态枚举 docs/ 下的 .md ----------------

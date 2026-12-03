@@ -25,7 +25,8 @@
                 "免费额度",
                 "对话",
                 "大模型"
-              ]
+              ],
+              "icon": "https://chatgpt.com/favicon.ico"
             },
             {
               "id": "nav-9336ef9971b1",
@@ -52,7 +53,8 @@
                 "免费额度",
                 "对话",
                 "大模型"
-              ]
+              ],
+              "icon": "https://claude.ai/favicon.ico"
             },
             {
               "id": "nav-8a13a0d53f1b",
@@ -590,7 +592,7 @@
               "title": "Beatoven.ai",
               "href": "https://www.beatoven.ai",
               "description": "AI 背景音乐生成工具，按视频情绪与节奏自动配乐",
-              "icon": "",
+              "icon": "https://www.beatoven.ai/favicon.ico",
               "enabled": true,
               "tags": [
                 "免费额度",
@@ -777,7 +779,7 @@
               "title": "Sudowrite",
               "href": "https://www.sudowrite.com",
               "description": "面向小说作者的 AI 写作伙伴，辅助续写、扩写与情节构思",
-              "icon": "",
+              "icon": "https://www.sudowrite.com/favicon.ico",
               "enabled": true,
               "tags": [
                 "免费额度",
@@ -809,7 +811,8 @@
                 "免费额度",
                 "阿里",
                 "办公"
-              ]
+              ],
+              "icon": "https://qwenwork.cn/favicon.ico"
             },
             {
               "id": "nav-537fa070679f",
@@ -822,7 +825,8 @@
                 "免费额度",
                 "WPS",
                 "办公"
-              ]
+              ],
+              "icon": "https://lingxi.kdocs.cn/favicon.ico"
             },
             {
               "id": "nav-26ece0510f52",
@@ -835,7 +839,8 @@
                 "免费额度",
                 "字节",
                 "办公"
-              ]
+              ],
+              "icon": "https://www.doubao.com/favicon.ico"
             }
           ]
         },
@@ -955,7 +960,8 @@
                 "免费额度",
                 "智能体",
                 "办公"
-              ]
+              ],
+              "icon": "https://www.workbuddy.cn/favicon.ico"
             },
             {
               "id": "nav-33032489bff7",
@@ -968,7 +974,8 @@
                 "免费额度",
                 "百度",
                 "智能体"
-              ]
+              ],
+              "icon": "https://dumate.baidu.com/favicon.ico"
             }
           ]
         },
@@ -1365,7 +1372,7 @@
               "title": "OpusClip",
               "href": "https://www.opus.pro",
               "description": "AI 长视频一键剪成短视频，自动配字幕与高光片段",
-              "icon": "",
+              "icon": "https://www.opus.pro/favicon.ico",
               "enabled": true,
               "tags": [
                 "免费额度",
@@ -2094,7 +2101,8 @@
                 "开源",
                 "Docker",
                 "容器"
-              ]
+              ],
+              "icon": "https://www.portainer.io/favicon.ico"
             },
             {
               "id": "nav-a2f4ad00b6cc2208",
@@ -2107,7 +2115,8 @@
                 "免费额度",
                 "企业级",
                 "容器"
-              ]
+              ],
+              "icon": "https://www.openshift.com/favicon.ico"
             },
             {
               "id": "nav-73a19732a7a809f3",
@@ -2120,7 +2129,8 @@
                 "免费额度",
                 "容器",
                 "编排"
-              ]
+              ],
+              "icon": "https://www.nomadproject.io/favicon.ico"
             }
           ]
         },
@@ -2142,7 +2152,8 @@
                 "免费额度",
                 "托管",
                 "部署"
-              ]
+              ],
+              "icon": "https://vercel.com/favicon.ico"
             },
             {
               "id": "nav-40aaadb9680c",
@@ -2313,7 +2324,8 @@
                 "免费额度",
                 "cdn",
                 "边缘计算"
-              ]
+              ],
+              "icon": "https://cloudflare.com/favicon.ico"
             },
             {
               "id": "nav-580fd8ce2d9e",
@@ -3070,7 +3082,8 @@
                 "开源",
                 "免费",
                 "字体"
-              ]
+              ],
+              "icon": "https://fonts.google.com/favicon.ico"
             },
             {
               "id": "nav-be6ae4abe9ef",
@@ -3225,7 +3238,7 @@
               "title": "Khroma",
               "href": "https://www.khroma.co",
               "description": "AI 学习偏好生成个性配色组合",
-              "icon": "",
+              "icon": "https://www.khroma.co/favicon.ico",
               "enabled": true,
               "tags": [
                 "免费",
@@ -3253,7 +3266,7 @@
               "title": "Happy Hues",
               "href": "https://www.happyhues.co",
               "description": "精选配色方案的真实场景应用示例，点击复制色值",
-              "icon": "",
+              "icon": "https://www.happyhues.co/favicon.ico",
               "enabled": true,
               "tags": [
                 "免费",
@@ -3280,7 +3293,8 @@
               "tags": [
                 "免费",
                 "图片素材"
-              ]
+              ],
+              "icon": "https://unsplash.com/favicon.ico"
             },
             {
               "id": "nav-f52f8ac5f6ef",
@@ -3369,7 +3383,8 @@
                 "免费额度",
                 "协作",
                 "UI设计"
-              ]
+              ],
+              "icon": "https://figma.com/favicon.ico"
             },
             {
               "id": "nav-dd4ce203358a",
@@ -3454,7 +3469,7 @@
               "title": "Photopea",
               "href": "https://www.photopea.com",
               "description": "免费在线修图工具，浏览器里直接用，免安装可做基础修图",
-              "icon": "",
+              "icon": "https://www.photopea.com/favicon.ico",
               "enabled": true,
               "tags": [
                 "免费额度",
@@ -3473,7 +3488,8 @@
                 "免费额度",
                 "压缩",
                 "图片处理"
-              ]
+              ],
+              "icon": "https://tinypng.com/favicon.ico"
             },
             {
               "id": "nav-c78272fc0703",
@@ -3897,7 +3913,8 @@
                 "免费",
                 "编程",
                 "交互学习"
-              ]
+              ],
+              "icon": "https://www.freecodecamp.org/favicon.ico"
             },
             {
               "id": "nav-1910b08f0746",
@@ -4523,7 +4540,8 @@
                 "免费",
                 "小说",
                 "阅读"
-              ]
+              ],
+              "icon": "https://www.qimao.com/favicon.ico"
             },
             {
               "id": "nav-707afdb954d8",
@@ -4805,7 +4823,8 @@
                 "免费",
                 "科技",
                 "互联网"
-              ]
+              ],
+              "icon": "https://www.geekpark.net/favicon.ico"
             },
             {
               "id": "nav-d07e68208f1e",
@@ -5375,7 +5394,7 @@
               "title": "微信",
               "href": "https://weixin.qq.com/",
               "description": "国民级聊天与支付工具，聊天与支付需在 App 内使用",
-              "icon": "",
+              "icon": "https://weixin.qq.com/favicon.ico",
               "enabled": true,
               "tags": [
                 "免费",
@@ -5625,7 +5644,8 @@
                 "免费",
                 "社保",
                 "政务"
-              ]
+              ],
+              "icon": "https://www.12333.gov.cn/favicon.ico"
             }
           ]
         },

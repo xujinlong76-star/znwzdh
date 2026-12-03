@@ -29,7 +29,9 @@ const GATES = [
   { name: "计划项落地证据", script: "scripts/check-plan-status.mjs" },
   { name: "配置面登记棘轮", script: "scripts/check-env-surface.mjs" },
   { name: "审计例外到期", script: "scripts/check-audit-exceptions.mjs" },
-  { name: "E2E 隔离台账", script: "scripts/check-quarantine.mjs" },
+  // --strict：隔离 SLA 已过期即红（§4.3「不允许无限期隔离」）；默认档只提醒，
+  // 治理聚合（含 CI 作业）走 strict 催收，与 audit-exceptions 到期判红同口径。
+  { name: "E2E 隔离台账", script: "scripts/check-quarantine.mjs", args: ["--strict"] },
   { name: "文档索引登记", script: "scripts/gen-docs-index.mjs", args: ["--check"] },
   { name: "死模块棘轮", script: "scripts/check-dead-modules.mjs" },
   { name: "strip 语法棘轮", script: "scripts/check-strip-syntax.mjs" },

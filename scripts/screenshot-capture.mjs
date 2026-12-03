@@ -231,6 +231,8 @@ async function launchChrome(chromePath) {
     "--no-first-run",
     "--disable-gpu",
     "--hide-scrollbars",
+    // root 环境（容器/VM）Chrome 拒绝无沙箱启动；普通用户机器保留沙箱
+    ...(typeof process.getuid === "function" && process.getuid() === 0 ? ["--no-sandbox"] : []),
     "about:blank",
   ], { stdio: "ignore" });
   const portFile = join(profile, "DevToolsActivePort");

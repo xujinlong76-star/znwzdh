@@ -190,7 +190,10 @@ describe('IME 三件套与明示行接线守卫（04 §5/§2.2，源码守卫）
   })
 
   it('search-palette：parseOmniCommand 是薄壳（只调 matchQuicklinkCommand，无正则、无引擎表）', () => {
-    const src = overlaySource('src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：parseOmniCommand 随基础件迁至
+    // search-palette/palette-primitives.tsx，断言对象随代码迁移，
+    // 断言意图不变（薄壳：只调 matchQuicklinkCommand、无正则、无引擎表）。
+    const src = overlaySource('src/components/search-palette/palette-primitives.tsx')
     expect(src).toContain('const hit = matchQuicklinkCommand(raw, [])')
     expect(src).not.toContain('export const OMNI_ENGINES')
     const start = src.indexOf('export function parseOmniCommand')

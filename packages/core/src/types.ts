@@ -152,6 +152,12 @@ export interface Site {
   lastVisitedAt?: number | null;
   /** 热度分（recompute_rank 任务重算） */
   trendScore?: number;
+  /** 外部知名度分 0–100（版本化数据文件回填；0 = 未评估/无公开证据） */
+  popularityScore?: number;
+  /** 知名度来源明细；null/空 = 未评估 */
+  popularitySource?: string | null;
+  /** editorial pin：官方入口叶内排 popularity 之前 */
+  popularityPin?: boolean;
   /**
    * 软删除（回收站）戳：null/undefined=正常，非 null=已删除时刻。
    * 正常查询一律排除软删站点，只有回收站入口返回带此值的记录。

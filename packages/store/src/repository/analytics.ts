@@ -174,7 +174,9 @@ export async function hotSites(repo: Repository, limit = 20): Promise<Site[]> {
       // SQLite 先把全部过滤行物化进 TEMP B-TREE 再排序（实测 ~70ms → ~15ms，
       // 5096 站库）。真正需要「每站一行」的去重在 sites.ts:1720 / collections.ts:215
       // 那类带 JOIN 的查询里，那里才有 JOIN 行数膨胀。
-      " ORDER BY s.trend_score DESC, s.visit_count DESC, s.sort ASC, s.id ASC LIMIT ?",
+      // 热榜口径不变：trend 第一（站内热度）。popularity 只作 trend/visit 全等时
+      // 的决胜——冷启动（trend 全 0）时热榜退化为知名度序，不编造热度（01 §4.1 S7）。
+      " ORDER BY s.trend_score DESC, s.visit_count DESC, s.popularity_score DESC, s.sort ASC, s.id ASC LIMIT ?",
     [limit],
   );
   return rows.map(rowToSite);

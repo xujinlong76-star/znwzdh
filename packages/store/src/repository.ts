@@ -49,6 +49,8 @@ import * as llmPriceRepo from "./repository/llm-prices.ts";
 import * as llmQuotaRepo from "./repository/llm-quota.ts";
 import * as navVersionRepo from "./repository/nav-version.ts";
 import * as healthRepo from "./repository/health.ts";
+import * as popularityRepo from "./repository/popularity.ts";
+import * as categorySortRepo from "./repository/category-sort.ts";
 import * as tagsRepo from "./repository/tags.ts";
 import * as favoritesRepo from "./repository/favorites.ts";
 import * as watchlistRepo from "./repository/watchlist.ts";
@@ -909,6 +911,26 @@ async savedPluginEmbeddings(filter?: {
 
   async setTrendScores(scores: Array<{ id: string; trendScore: number }>): Promise<void> {
     return healthRepo.setTrendScores(this, scores);
+  }
+
+  /** 知名度回填（方案 A）：id 优先、规范化 URL 次之，只写 popularity 三列，幂等 */
+  async applyPopularityScores(entries: popularityRepo.PopularityEntry[]): Promise<popularityRepo.PopularityApplyResult> {
+    return popularityRepo.applyPopularityScores(this, entries);
+  }
+
+  /** 按回填前的回滚快照恢复 popularity 三列 */
+  async restorePopularityScores(rollback: popularityRepo.PopularityRollbackRow[]): Promise<number> {
+    return popularityRepo.restorePopularityScores(this, rollback);
+  }
+
+  /** 分类排序回填：注册表类目 sort 单量纲重编号（根 sort×1000 + 叶声明序），幂等 */
+  async applyCategorySortOrder(): Promise<categorySortRepo.CategorySortApplyResult> {
+    return categorySortRepo.applyCategorySortOrder(this);
+  }
+
+  /** 按回填前的回滚快照恢复 categories.sort */
+  async restoreCategorySortOrder(rollback: categorySortRepo.CategorySortRollbackRow[]): Promise<number> {
+    return categorySortRepo.restoreCategorySortOrder(this, rollback);
   }
 
 

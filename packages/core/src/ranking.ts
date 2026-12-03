@@ -61,6 +61,56 @@ export function freshnessScore(createdAt: number): number {
 }
 
 /**
+ * 站点知名度排序比较器（方案 A，2026-12-01；快照投影 S2 的叶内站序）。
+ *
+ * 键序：pin DESC → popularity DESC → sort ASC → trend DESC → visit DESC → id ASC。
+ *   - pin：editorial pin（官方入口叶，如考试备考的官方报名站）排在叶内最前，
+ *     是编辑意图而非知名度结果；
+ *   - popularity：外部知名度分（版本化数据文件回填），冷启动即生效；
+ *   - sort：手工/文件序，只做决胜与人工序兜底（无分站之间按 sort 排）；
+ *   - trend/visit：站内热度渐进接管同分决胜；
+ *   - id：末级决胜，保证全序（同一输入任何引擎排序结果一致）。
+ *
+ * 为什么不用旧 compareSitesByRank 的「双方 sort>0 先比 sort」分支：
+ * 该分支使 sort=0 的每叶首站走另一条路径（先比 weight 再比 sort），
+ * 比较器不传递（A<B<C<A 可构造），且 sort>0 时 sort 完全压制热度，
+ * 高热站沉底。词典序比较天然传递、无特殊路径。
+ *
+ * 注意 weight 不进键：weight 与 trend_score 同源（setTrendScores 双写），
+ * 两个键一起排等于热度双计（01 机制报告 §1.3）。
+ */
+export interface PopularityRankSite {
+  id?: string;
+  popularityPin?: boolean;
+  popularityScore?: number;
+  sort: number;
+  trendScore?: number;
+  visitCount?: number;
+}
+
+export function compareSitesByPopularityRank(a: PopularityRankSite, b: PopularityRankSite): number {
+  const num = (v: number | undefined): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  const pinA = a.popularityPin ? 1 : 0;
+  const pinB = b.popularityPin ? 1 : 0;
+  if (pinA !== pinB) return pinB - pinA;
+  const popA = num(a.popularityScore);
+  const popB = num(b.popularityScore);
+  if (popA !== popB) return popB - popA;
+  const sortA = num(a.sort);
+  const sortB = num(b.sort);
+  if (sortA !== sortB) return sortA - sortB;
+  const trendA = num(a.trendScore);
+  const trendB = num(b.trendScore);
+  if (trendA !== trendB) return trendB - trendA;
+  const visitA = num(a.visitCount);
+  const visitB = num(b.visitCount);
+  if (visitA !== visitB) return visitB - visitA;
+  const idA = a.id ?? "";
+  const idB = b.id ?? "";
+  return idA < idB ? -1 : idA > idB ? 1 : 0;
+}
+
+/**
  * 站点年龄（天）。
  *
  * 2026-11-08 修复：入参可能是「看起来像数字、其实是脏数据」的值——

@@ -47,7 +47,7 @@ export async function handleScreenshotCapture(
 ): Promise<{ captured: number; failed: number; skipped: boolean }> {
   const cdpUrl = ctx.config.screenshotCdpUrl;
   if (!cdpUrl) {
-    console.log("[screenshot_capture] 未配置 NAVHUB_SCREENSHOT_CDP_URL，本轮跳过（批量采集走 scripts/screenshot-capture.mjs）");
+    console.info("[screenshot_capture] 未配置 NAVHUB_SCREENSHOT_CDP_URL，本轮跳过（批量采集走 scripts/screenshot-capture.mjs）");
     return { captured: 0, failed: 0, skipped: true };
   }
   const dir = ctx.config.screenshotDir;
@@ -95,6 +95,6 @@ export async function handleScreenshotCapture(
     }
   };
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, targets.length) }, () => worker()));
-  console.log(`[screenshot_capture] 本轮完成：成功 ${captured}，失败 ${failed}，目标 ${targets.length}`);
+  console.info(`[screenshot_capture] 本轮完成：成功 ${captured}，失败 ${failed}，目标 ${targets.length}`);
   return { captured, failed, skipped: false };
 }

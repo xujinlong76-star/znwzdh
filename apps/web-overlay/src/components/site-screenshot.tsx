@@ -38,7 +38,7 @@ export function SiteScreenshot({
       className="relative overflow-hidden rounded-xl border border-border/60 bg-background/60 aspect-[16/10] max-h-[320px] w-full"
     >
       {shot ? (
-        // eslint-disable-next-line @next/next/no-img-element -- 站点截图资产为站内静态图，不走优化器以免改写真实截图
+        // 站点截图资产为站内静态图，不走优化器以免改写真实截图
         <img
           src={shot}
           alt={`${title} 界面截图`}

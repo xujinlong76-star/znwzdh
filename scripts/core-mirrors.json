@@ -72,6 +72,15 @@
     {
       "name": "probe-policy",
       "why": "探活判定唯一事实源（含 BOT_BLOCKED verdict 前缀），纯函数"
+    },
+    {
+      "name": "pinyin-syllables",
+      "why": "拼音合法音节/声母/非拼音词表纯数据，linucb 特征提取两侧共用同一份语言事实（2026-12-03 补登记：此前双份字节相同却未登记，core 改动不会红）"
+    },
+    {
+      "name": "arithmetic",
+      "source": "packages/core/src/speculative-intent/arithmetic.ts",
+      "why": "算术表达式求值纯函数，core 推测意图与前端推测终端共用同一份实现（2026-12-03 补登记：此前双份同导出集仅格式漂移未登记）"
     }
   ],
   "adapter": [

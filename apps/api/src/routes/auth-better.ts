@@ -17,6 +17,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { FastifyInstance } from "fastify";
 import { toNodeHandler } from "better-auth/node";
 import type { AppContext } from "../context.ts";
+import { buildErrorEnvelope } from "../error-envelope.ts";
 import { assertSchemaReady, createBetterAuth, readSessionGovernance, type SessionGovernance } from "../auth-better.ts";
 
 export interface AuthHttpHandler {
@@ -119,9 +120,17 @@ export async function authBetterRoutes(app: FastifyInstance, opts: { ctx: AppCon
         await handler.handle(req.raw, reply.raw);
         if (!reply.raw.writableEnded) reply.raw.end();
       } catch (err) {
+        // 本仓兜底（better-auth 原生错误由其 handler 直写，不在此列）：
+        // 与全局处理器同口径——统一包络且 500 不泄漏内部消息，细节进日志。
+        req.log.error(err);
         if (!reply.raw.writableEnded) {
           reply.raw.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
-          reply.raw.end(JSON.stringify({ error: "auth handler error", message: err instanceof Error ? err.message : String(err) }));
+          reply.raw.end(JSON.stringify(buildErrorEnvelope({
+            status: 500,
+            message: "内部错误",
+            requestId: (req as unknown as { requestId?: string }).requestId ?? req.id,
+            retryable: true,
+          })));
         }
       }
     },
@@ -135,10 +144,16 @@ export async function authBetterRoutes(app: FastifyInstance, opts: { ctx: AppCon
       try {
         await handler.handle(req.raw, reply.raw);
         if (!reply.raw.writableEnded) reply.raw.end();
-      } catch {
+      } catch (err) {
+        req.log.error(err);
         if (!reply.raw.writableEnded) {
           reply.raw.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
-          reply.raw.end(JSON.stringify({ error: "session handler error" }));
+          reply.raw.end(JSON.stringify(buildErrorEnvelope({
+            status: 500,
+            message: "内部错误",
+            requestId: (req as unknown as { requestId?: string }).requestId ?? req.id,
+            retryable: true,
+          })));
         }
       }
     },

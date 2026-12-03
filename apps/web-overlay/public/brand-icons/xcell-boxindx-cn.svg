@@ -1,0 +1,29 @@
+<svg width="256" height="256" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- XCell Terminal Cell >C 品牌徽标（定稿）：紫→青对角渐变圆角方块，
+       青色命令行提示符 > + 白色 Cell C；C 的开口 45° 斜切，与 > 的臂角同角。
+       favicon-16/32.png、apple-touch-icon.png 由本文件重采样产出，改后必须同步重导。 -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8B5CF6"/>
+      <stop offset="0.55" stop-color="#7C3AED"/>
+      <stop offset="1" stop-color="#06B6D4"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="128" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF" stop-opacity="0.20"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="clip"><rect width="256" height="256" rx="58"/></clipPath>
+  </defs>
+  <rect width="256" height="256" rx="58" fill="url(#tile)"/>
+  <g clip-path="url(#clip)">
+    <rect width="256" height="128" fill="url(#sheen)"/>
+  </g>
+  <!-- > 提示符 -->
+  <path d="M76 84 L112 128 L76 172" stroke="#A5F3FC" stroke-width="24"
+        stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <!-- C：45° 开口（终端与 > 臂同角） -->
+  <path d="M197.7 99.7 A42 42 0 1 0 197.7 156.3" stroke="#FFFFFF" stroke-width="24"
+        stroke-linecap="round" fill="none"/>
+  <rect x="1.5" y="1.5" width="253" height="253" rx="56.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="3"/>
+</svg>
+

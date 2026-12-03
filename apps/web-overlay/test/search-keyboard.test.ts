@@ -31,7 +31,8 @@ describe("搜索面板键盘导航", () => {
   const src =
     overlaySource("src/components/search-palette.tsx") +
     overlaySource("src/components/search-palette/use-palette-keyboard.ts") +
-    overlaySource("src/components/search-palette/palette-results-panel.tsx");
+    overlaySource("src/components/search-palette/palette-results-panel.tsx") +
+    overlaySource("src/components/search-palette/palette-chrome.tsx");
 
   it("输入框绑定键盘处理并声明 active descendant", () => {
     expect(src).toContain("onKeyDown={onSearchKeyDown}");

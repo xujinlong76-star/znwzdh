@@ -125,18 +125,33 @@ export async function requireAskIdentity(
   req: FastifyRequest,
   reply: FastifyReply,
 ): Promise<string | null> {
-  const identity = askIdentityOf(req);
+  const identity = await optionalAskIdentity(ctx, req);
   if (!identity) {
     reply.code(401);
     return null;
   }
+  return identity;
+}
+
+/**
+ * 可选身份（U-7 对比双模式）：与 requireAskIdentity 同口径判定，
+ * 但不写 reply 状态——匿名调用方拿到 null 后走公开路径，
+ * 而不是被 401 挡下。判定顺序与 require 版逐条一致：
+ * 无身份 / 身份不可信 / 鉴权开启且 kind 为 anonymous → null。
+ */
+export async function optionalAskIdentity(
+  ctx: AppContext,
+  req: FastifyRequest,
+): Promise<string | null> {
+  const identity = askIdentityOf(req);
+  if (!identity) {
+    return null;
+  }
   // 可信判定走 identityTrusted（签名/持票轴）；业务身份用 askIdentityOf。
   if (!identityTrusted(ctx, req as never)) {
-    reply.code(401);
     return null;
   }
   if (ctx.config.authRequired && (req as { auth?: { kind?: string } }).auth?.kind === "anonymous") {
-    reply.code(401);
     return null;
   }
   return resolveCanonicalIdentity(ctx, identity);

@@ -35,7 +35,8 @@ import { chapterStartSec, type NavigationData, type NavigationSubItem } from '@/
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 export async function generateStaticParams() {
-  return []
+  // Cache Components 下 generateStaticParams 返回空数组会报错：取到数据时返回 1 个真实参数预渲染，未列路径仍请求时生成；取不到数据时返回哨兵参数（页面对不存在的条目走 notFound，预渲染出一份 404 壳供构建校验）。视频 id 形态不一，直接用哨兵参数（页面对不存在的视频走 notFound）。
+  return [{ id: '__cc-prerender__' }]
 }
 
 interface MatchedVideoContext {

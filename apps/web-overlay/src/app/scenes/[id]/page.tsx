@@ -35,7 +35,8 @@ import { sceneMetaDescription, sceneMetaTitle } from '@/lib/seo/scene-meta'
 
 export async function generateStaticParams() {
   const scenes = await loadScenes(3600)
-  if (!scenes) return []
+  // Cache Components 下 generateStaticParams 返回空数组会报错：取到数据时返回 1 个真实参数预渲染，未列路径仍请求时生成；取不到数据时返回哨兵参数（页面对不存在的条目走 notFound，预渲染出一份 404 壳供构建校验）。
+  if (!scenes || scenes.length === 0) return [{ id: '__cc-prerender__' }]
   return scenes.map((s) => ({ id: s.id }))
 }
 

@@ -26,7 +26,9 @@ import {
 
 /** 动态段要进入按需 ISR，必须有 generateStaticParams；空数组 = 全部首次请求时生成 */
 export async function generateStaticParams() {
-  return []
+  // Cache Components 下空数组报错：页码 '2' 是真实形态参数，预渲染它即可；
+  // 其余页码请求时生成（与迁移前「全部首次请求生成」等价）。
+  return [{ n: '2' }]
 }
 
 type PageProps = {

@@ -60,7 +60,10 @@ import {
  * 千级且持续增删，全量列举既拖慢构建又会把新站漏成动态页。
  */
 export async function generateStaticParams() {
-  return []
+  // Cache Components 下 generateStaticParams 返回空数组会报错：取到数据时返回 1 个真实参数预渲染，未列路径仍请求时生成；取不到数据时返回哨兵参数（页面对不存在的条目走 notFound，预渲染出一份 404 壳供构建校验）。
+  const sites = await hubGet<Array<{ id: string }>>('/api/sites?status=active&limit=1', 3600)
+  const first = sites?.find((s) => s?.id)
+  return [{ id: first?.id ?? '__cc-prerender__' }]
 }
 
 const RELATED_LIMIT = 6

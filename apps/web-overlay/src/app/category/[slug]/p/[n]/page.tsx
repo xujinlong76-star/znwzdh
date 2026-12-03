@@ -5,6 +5,7 @@ import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import { categoryHref, isCategoryUuidRef, isHiddenCategory } from '@/lib/seo/category-url'
 import { categoryPageHasSites, categoryPageOffsetIsReachable } from '@/lib/seo/category-pagination'
+import { loadCategories } from '@/lib/server/categories'
 import { categoryMetaTitle } from '@/lib/seo/site-description'
 import {
   CategoryBoard,
@@ -34,7 +35,10 @@ import {
 
 /** 动态段要进入按需 ISR，必须有 generateStaticParams；空数组 = 全部首次请求时生成 */
 export async function generateStaticParams() {
-  return []
+  // Cache Components 下 generateStaticParams 返回空数组会报错：取到数据时返回 1 个真实参数预渲染，未列路径仍请求时生成；取不到数据时返回哨兵参数（页面对不存在的条目走 notFound，预渲染出一份 404 壳供构建校验）。
+  const categories = await loadCategories(3600)
+  const first = categories?.find((c) => c?.slug)
+  return [{ slug: first?.slug ?? '__cc-prerender__', n: '2' }]
 }
 
 type PageProps = {

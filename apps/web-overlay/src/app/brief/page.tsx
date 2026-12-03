@@ -1,7 +1,10 @@
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { io } from 'next/server'
 import { ArrowRight, ExternalLink, Flame, MessageCircleQuestion, Newspaper, Search, Sparkles } from 'lucide-react'
 import { Container } from '@/components/ui/container'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Footer } from '@/components/footer'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { Breadcrumbs } from '@/components/breadcrumbs'
@@ -18,11 +21,12 @@ import {
 } from '@/lib/empty-states'
 import {
   formatClock,
-  loadBriefHistory,
-  loadBriefToday,
-  loadHotlist,
+  loadBriefHistoryCached,
+  loadBriefTodayCached,
+  loadHotlistCached,
+  type HubBrief,
   type HubBriefHotPick,
-  type HubBriefHistory,
+  type HubHotlist,
   type HubHotlistSource,
 } from '@/lib/server/brief'
 import { formatHotValue } from '@/lib/format-hot-value'
@@ -51,7 +55,7 @@ const DESCRIPTION = '小猫猫每日简报：全网热榜精选（微博/百度/
 const FALLBACK_DESCRIPTION = '每天一份的站内简报：全网热榜、站内新收录与在追短剧提醒汇总成一页。'
 
 export async function generateMetadata(): Promise<Metadata> {
-  const brief = await loadBriefToday()
+  const brief = await loadBriefTodayCached()
   if (!brief) {
     return {
       title: '每日简报',
@@ -155,38 +159,15 @@ function SourceColumn({ source }: { source: HubHotlistSource }) {
   )
 }
 
-export default async function BriefPage() {
-  // 历史时间线与今日版同源（契约 §1.3）：都是中枢 daily_briefs。
-  // 与今日版、热榜并行取（页尾区块，不该让整页多等一轮 RTT）。
-  // 用 .catch 兜住：时间线取数失败降级成 null，不拖累今日版渲染
-  //（AC-S3 只要求时间线不冒充数据，不要求整页失败）。
-  const [brief, hotlist, history] = await Promise.all([
-    loadBriefToday(),
-    loadHotlist(),
-    loadBriefHistory().catch((): HubBriefHistory | null => null),
-  ])
-  // 全源皆空才是空态：中枢不可达（hotlist 为 null）是失败，走上面的降级壳；
-  // 任一源有条目也不是空态。只有全空时才用解释 + 去 /hot 的出口代替一排死盒子。
-  const hotlistVariant = hotlistEmptyVariant(hotlist)
-  const hotlistCopy = hotlistVariant ? hotlistAllEmptyCopy(hotlistVariant) : null
-  // 全 stale 页级过期横幅（W4 第一步）：全部源 status === 'stale' 且最旧缓存
-  // 超过 2h。最旧缓存 = 六源 fetchedAt 的最小值（最早成功的那一次）；阈值
-  // 复用各列副行升级口径 STALE_ESCALATION_MS，不另立标准。任一 fetchedAt
-  // 为 null 时年龄未知，不臆断过期、不出横幅。
-  const oldestHotlistFetchedAt =
-    hotlist === null
-      ? null
-      : hotlist.sources.reduce<number | null>((min, s) => {
-          if (s.fetchedAt === null) return min
-          return min === null ? s.fetchedAt : Math.min(min, s.fetchedAt)
-        }, null)
-  const showHotlistStaleBanner =
-    hotlist !== null &&
-    hotlist.sources.length > 0 &&
-    hotlist.sources.every((s) => s.status === 'stale') &&
-    oldestHotlistFetchedAt !== null &&
-    Date.now() - oldestHotlistFetchedAt >= STALE_ESCALATION_MS
-
+/**
+ * Cache Components 试点结构：
+ * - 页面壳（面包屑/专注岛/问答卡）静态预渲染，首屏不等中枢；
+ * - BriefBody 在 Suspense 内流式：今日简报（use cache 300s）先行，
+ *   全网热榜段独立 Suspense（慢段不阻塞简报主体）；
+ * - 历史时间线独立 Suspense + use cache，取数失败降级为不渲染（AC-S3）。
+ * 降级口径与迁移前一致：brief 与 hotlist 双双取不到才出「暂时不可用」壳。
+ */
+export default function BriefPage() {
   return (
     <Container as="main" id="main-content">
       <div className="py-4 sm:py-8 space-y-6 sm:space-y-8">
@@ -219,186 +200,261 @@ export default async function BriefPage() {
           </Link>
         </section>
 
-        {!brief && !hotlist ? (
-          <section className="rounded-xl border bg-card p-6 text-center">
-            <Newspaper className="mx-auto mb-3 h-8 w-8 text-muted-foreground" aria-hidden />
-            <h1 className="mb-2 text-lg font-semibold">每日简报暂时不可用</h1>
-            <p className="mx-auto max-w-md text-sm text-muted-foreground">
-              简报服务未启动或网络不可达，今天的热榜与新收录暂时取不到。稍后再来，或先去
-              <Link href="/hot" className="text-link hover:underline">站内热度榜</Link>
-              看看。
-            </p>
-          </section>
-        ) : (
-          <>
-            {brief ? (
-              <section aria-label="今日简报" className="rounded-2xl border bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-6">
-                <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1 font-medium text-foreground">
-                    <Sparkles className="h-4 w-4 text-primary" aria-hidden /> 小猫猫每日简报
-                  </span>
-                  <span aria-hidden>·</span>
-                  <span>{brief.date}</span>
-                  <span aria-hidden>·</span>
-                  <span>生成于 {formatClock(brief.generatedAt) ?? ''}</span>
-                </div>
-                <p className="text-base leading-relaxed sm:text-lg">{brief.opening}</p>
-              </section>
-            ) : null}
-
-            <BriefWatch />
-
-            <BriefResurface />
-
-            <BriefTriage />
-
-            {brief && brief.hotPicks.length > 0 ? (
-              <section aria-label="今日热榜精选">
-                <h2 className="mb-3 flex items-center gap-2 text-base font-semibold">
-                  <Flame className="h-5 w-5 text-orange-500" aria-hidden /> 今日热榜精选
-                </h2>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {[...new Set(brief.hotPicks.map((p) => p.source))].map((sourceId) => {
-                    const picks = brief.hotPicks.filter((p) => p.source === sourceId)
-                    const first = picks[0]
-                    if (!first) return null
-                    return (
-                      <div key={sourceId} className="min-w-0 rounded-xl border bg-card p-4">
-                        <h3 className="mb-2 text-sm font-semibold">{first.sourceName}</h3>
-                        <ol className="space-y-0.5">
-                          {picks.map((pick) => (
-                            <HotRow key={`${sourceId}-${pick.rank}`} item={pick} />
-                          ))}
-                        </ol>
-                      </div>
-                    )
-                  })}
-                </div>
-              </section>
-            ) : null}
-
-            {brief && brief.newSites.length > 0 ? (
-              <section aria-label="站内新收录">
-                <div className="mb-3 flex items-baseline justify-between gap-2">
-                  <h2 className="text-base font-semibold">
-                    {brief.newSitesScope === 'today' ? '今日新收录' : '最近收录'}
-                  </h2>
-                  <Link href="/hot?tab=new" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-                    看新品榜 <ArrowRight className="h-3 w-3" aria-hidden />
-                  </Link>
-                </div>
-                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  {brief.newSites.map((site) => (
-                    <li key={site.id} className="rounded-xl border bg-card p-4">
-                      <Link href={`/site/${encodeURIComponent(site.id)}`} className="text-sm font-medium hover:text-link">
-                        {site.title}
-                      </Link>
-                      {site.description ? (
-                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{site.description}</p>
-                      ) : null}
-                      <p className="mt-2 text-[11px] text-muted-foreground">收录于 {site.addedOn}</p>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-
-            {hotlist ? (
-              <section aria-label="全网热榜" id="hotlist">
-                <h2 className="mb-1 flex items-center gap-2 text-base font-semibold">
-                  <Flame className="h-5 w-5 text-orange-500" aria-hidden /> 全网热榜
-                </h2>
-                <p className="mb-3 text-xs text-muted-foreground">
-                  每小时更新一次；只汇总各平台的标题与链接，点任意条目直达原平台。各源热度口径不同，只并列展示、不混算总榜。
-                </p>
-                {hotlistCopy ? (
-                  <>
-                    {/* 全空态经客户端小组件渲染（见 brief-empty-state.tsx）：
-                        图标元素不能由服务端创建后当 prop 传过 RSC 边界，
-                        否则预渲染报 Element type is invalid（2026-11-23 定位）。
-                        这里只传字符串，图标在客户端内部实例化。 */}
-                    <BriefEmptyState
-                      title={hotlistCopy.title}
-                      why={hotlistCopy.why}
-                      next={hotlistCopy.next}
-                      actionHref={hotlistCopy.actionHref}
-                      actionLabel={hotlistCopy.actionLabel}
-                    />
-                    {/* 全空态补充信息（W4 第一步）：六源状态列表 + 上次成功刷新行。
-                        数据全来自现有 hotlist.sources[] / hotlist.generatedAt，
-                        不新增取数；generatedAt 为 null 时明说「从未成功抓取过」，
-                        不留空、不写「—」、不拿当前时间冒充上次成功时间。 */}
-                    <div className="mx-auto mt-4 max-w-lg rounded-xl border bg-card p-4 text-left">
-                      <p className="mb-2 text-sm font-medium text-foreground">六源状态</p>
-                      <ul className="space-y-1.5">
-                        {hotlist.sources.map((source) => (
-                          <li key={source.id} className="flex items-center justify-between gap-2 text-sm">
-                            <span className="text-foreground">{source.name}</span>
-                            <span className="flex items-center gap-3">
-                              <span className="text-muted-foreground">{hotlistSourceStatusLabel(source.status)}</span>
-                              <a
-                                href={safeHref(source.homeUrl)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex min-h-11 items-center gap-1 text-link hover:underline"
-                              >
-                                官方榜单 <ExternalLink className="h-3 w-3" aria-hidden />
-                              </a>
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                      <p className="mt-3 border-t pt-2 text-sm text-muted-foreground">
-                        {hotlist.generatedAt === null
-                          ? '从未成功抓取过'
-                          : `上次成功抓取：${formatFreshness(hotlist.generatedAt) ?? '时间未知'}（${formatFullTimestamp(hotlist.generatedAt) ?? '时间未知'}）`}
-                      </p>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    {showHotlistStaleBanner ? (
-                      <HubDegradedNotice
-                        notice={{ message: hotlistAllStaleBannerCopy(hotlist.generatedAt), retryable: false }}
-                        incompleteHint={false}
-                        className="mb-3"
-                      />
-                    ) : null}
-                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                      {hotlist.sources.map((source) => (
-                        <SourceColumn key={source.id} source={source} />
-                      ))}
-                    </div>
-                  </>
-                )}
-                {hotlist.uncovered.length > 0 ? (
-                  <div className="mt-4 rounded-xl border border-dashed p-4 text-xs leading-relaxed text-muted-foreground">
-                    <p className="mb-1 font-medium text-foreground">暂未覆盖的平台</p>
-                    <ul className="list-disc space-y-1 pl-4">
-                      {hotlist.uncovered.map((u) => (
-                        <li key={u.id}>
-                          {u.name}：{u.reason}（可先去
-                          <a href={safeHref(u.homeUrl)} target="_blank" rel="noopener noreferrer" className="text-link hover:underline">
-                            官方热榜页
-                          </a>
-                          看）
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-              </section>
-            ) : null}
-          </>
-        )}
+        <Suspense fallback={<BriefBodySkeleton />}>
+          <BriefBody />
+        </Suspense>
 
         {/* 历史简报时间线（契约 SPEC-brief-history-contract §1.3 / PRD §4）。
             history === null 表示中枢不可达——此时本区块整体不渲染，
             由上面的「每日简报暂时不可用」降级壳统一承担（AC-S3：故障不冒充空态）。
             days:[] 才是空态（AC-S1），两者在组件里是不同分支。 */}
-        <BriefTimeline history={history} />
+        <Suspense fallback={null}>
+          <BriefTimelineSection />
+        </Suspense>
       </div>
       <Footer />
     </Container>
   )
+}
+
+function BriefBodySkeleton() {
+  return (
+    <div aria-hidden className="space-y-6 sm:space-y-8">
+      <Skeleton className="h-36 rounded-2xl" />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Skeleton className="h-48 rounded-xl" />
+        <Skeleton className="h-48 rounded-xl" />
+        <Skeleton className="h-48 rounded-xl" />
+      </div>
+    </div>
+  )
+}
+
+async function BriefBody() {
+  const brief = await loadBriefTodayCached()
+  if (!brief) {
+    // 简报取不到时再看热榜：双双取不到才是降级壳（与迁移前口径一致）。
+    const hotlist = await loadHotlistCached()
+    if (!hotlist) {
+      return (
+        <section className="rounded-xl border bg-card p-6 text-center">
+          <Newspaper className="mx-auto mb-3 h-8 w-8 text-muted-foreground" aria-hidden />
+          <h1 className="mb-2 text-lg font-semibold">每日简报暂时不可用</h1>
+          <p className="mx-auto max-w-md text-sm text-muted-foreground">
+            简报服务未启动或网络不可达，今天的热榜与新收录暂时取不到。稍后再来，或先去
+            <Link href="/hot" className="text-link hover:underline">站内热度榜</Link>
+            看看。
+          </p>
+        </section>
+      )
+    }
+    return (
+      <>
+        <BriefIslands />
+        <HotlistSection hotlist={hotlist} />
+      </>
+    )
+  }
+
+  return (
+    <>
+      <section aria-label="今日简报" className="rounded-2xl border bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-6">
+        <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1 font-medium text-foreground">
+            <Sparkles className="h-4 w-4 text-primary" aria-hidden /> 小猫猫每日简报
+          </span>
+          <span aria-hidden>·</span>
+          <span>{brief.date}</span>
+          <span aria-hidden>·</span>
+          <span>生成于 {formatClock(brief.generatedAt) ?? ''}</span>
+        </div>
+        <p className="text-base leading-relaxed sm:text-lg">{brief.opening}</p>
+      </section>
+
+      <BriefIslands />
+
+      {brief.hotPicks.length > 0 ? (
+        <section aria-label="今日热榜精选">
+          <h2 className="mb-3 flex items-center gap-2 text-base font-semibold">
+            <Flame className="h-5 w-5 text-orange-500" aria-hidden /> 今日热榜精选
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[...new Set(brief.hotPicks.map((p) => p.source))].map((sourceId) => {
+              const picks = brief.hotPicks.filter((p) => p.source === sourceId)
+              const first = picks[0]
+              if (!first) return null
+              return (
+                <div key={sourceId} className="min-w-0 rounded-xl border bg-card p-4">
+                  <h3 className="mb-2 text-sm font-semibold">{first.sourceName}</h3>
+                  <ol className="space-y-0.5">
+                    {picks.map((pick) => (
+                      <HotRow key={`${sourceId}-${pick.rank}`} item={pick} />
+                    ))}
+                  </ol>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      ) : null}
+
+      {brief.newSites.length > 0 ? (
+        <section aria-label="站内新收录">
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <h2 className="text-base font-semibold">
+              {brief.newSitesScope === 'today' ? '今日新收录' : '最近收录'}
+            </h2>
+            <Link href="/hot?tab=new" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+              看新品榜 <ArrowRight className="h-3 w-3" aria-hidden />
+            </Link>
+          </div>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {brief.newSites.map((site) => (
+              <li key={site.id} className="rounded-xl border bg-card p-4">
+                <Link href={`/site/${encodeURIComponent(site.id)}`} className="text-sm font-medium hover:text-link">
+                  {site.title}
+                </Link>
+                {site.description ? (
+                  <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{site.description}</p>
+                ) : null}
+                <p className="mt-2 text-[11px] text-muted-foreground">收录于 {site.addedOn}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <Suspense fallback={<Skeleton className="h-64 rounded-xl" aria-hidden />}>
+        <HotlistSection />
+      </Suspense>
+    </>
+  )
+}
+
+function BriefIslands() {
+  return (
+    <>
+      <BriefWatch />
+      <BriefResurface />
+      <BriefTriage />
+    </>
+  )
+}
+
+async function HotlistSection({ hotlist: provided }: { hotlist?: HubHotlist } = {}) {
+  const hotlist = provided ?? (await loadHotlistCached())
+  if (!hotlist) return null
+  // 过期横幅要按「现在」算：io() 标记请求时读取（Cache Components 下
+  // 同步读当前时间须在 Suspense 内 await io() 后进行）；数据本身来自
+  // use cache，fetchedAt 标注保持真实，不冒充实时。
+  await io()
+  const hotlistVariant = hotlistEmptyVariant(hotlist)
+  const hotlistCopy = hotlistVariant ? hotlistAllEmptyCopy(hotlistVariant) : null
+  // 全 stale 页级过期横幅（W4 第一步）：全部源 status === 'stale' 且最旧缓存
+  // 超过 2h。最旧缓存 = 六源 fetchedAt 的最小值（最早成功的那一次）；阈值
+  // 复用各列副行升级口径 STALE_ESCALATION_MS，不另立标准。任一 fetchedAt
+  // 为 null 时年龄未知，不臆断过期、不出横幅。
+  const oldestHotlistFetchedAt = hotlist.sources.reduce<number | null>((min, s) => {
+    if (s.fetchedAt === null) return min
+    return min === null ? s.fetchedAt : Math.min(min, s.fetchedAt)
+  }, null)
+  const showHotlistStaleBanner =
+    hotlist.sources.length > 0 &&
+    hotlist.sources.every((s) => s.status === 'stale') &&
+    oldestHotlistFetchedAt !== null &&
+    Date.now() - oldestHotlistFetchedAt >= STALE_ESCALATION_MS
+
+  return (
+    <section aria-label="全网热榜" id="hotlist">
+      <h2 className="mb-1 flex items-center gap-2 text-base font-semibold">
+        <Flame className="h-5 w-5 text-orange-500" aria-hidden /> 全网热榜
+      </h2>
+      <p className="mb-3 text-xs text-muted-foreground">
+        每小时更新一次；只汇总各平台的标题与链接，点任意条目直达原平台。各源热度口径不同，只并列展示、不混算总榜。
+      </p>
+      {hotlistCopy ? (
+        <>
+          {/* 全空态经客户端小组件渲染（见 brief-empty-state.tsx）：
+              图标元素不能由服务端创建后当 prop 传过 RSC 边界，
+              否则预渲染报 Element type is invalid（2026-11-23 定位）。
+              这里只传字符串，图标在客户端内部实例化。 */}
+          <BriefEmptyState
+            title={hotlistCopy.title}
+            why={hotlistCopy.why}
+            next={hotlistCopy.next}
+            actionHref={hotlistCopy.actionHref}
+            actionLabel={hotlistCopy.actionLabel}
+          />
+          {/* 全空态补充信息（W4 第一步）：六源状态列表 + 上次成功刷新行。
+              数据全来自现有 hotlist.sources[] / hotlist.generatedAt，
+              不新增取数；generatedAt 为 null 时明说「从未成功抓取过」，
+              不留空、不写「—」、不拿当前时间冒充上次成功时间。 */}
+          <div className="mx-auto mt-4 max-w-lg rounded-xl border bg-card p-4 text-left">
+            <p className="mb-2 text-sm font-medium text-foreground">六源状态</p>
+            <ul className="space-y-1.5">
+              {hotlist.sources.map((source) => (
+                <li key={source.id} className="flex items-center justify-between gap-2 text-sm">
+                  <span className="text-foreground">{source.name}</span>
+                  <span className="flex items-center gap-3">
+                    <span className="text-muted-foreground">{hotlistSourceStatusLabel(source.status)}</span>
+                    <a
+                      href={safeHref(source.homeUrl)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 items-center gap-1 text-link hover:underline"
+                    >
+                      官方榜单 <ExternalLink className="h-3 w-3" aria-hidden />
+                    </a>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 border-t pt-2 text-sm text-muted-foreground">
+              {hotlist.generatedAt === null
+                ? '从未成功抓取过'
+                : `上次成功抓取：${formatFreshness(hotlist.generatedAt) ?? '时间未知'}（${formatFullTimestamp(hotlist.generatedAt) ?? '时间未知'}）`}
+            </p>
+          </div>
+        </>
+      ) : (
+        <>
+          {showHotlistStaleBanner ? (
+            <HubDegradedNotice
+              notice={{ message: hotlistAllStaleBannerCopy(hotlist.generatedAt), retryable: false }}
+              incompleteHint={false}
+              className="mb-3"
+            />
+          ) : null}
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {hotlist.sources.map((source) => (
+              <SourceColumn key={source.id} source={source} />
+            ))}
+          </div>
+        </>
+      )}
+      {hotlist.uncovered.length > 0 ? (
+        <div className="mt-4 rounded-xl border border-dashed p-4 text-xs leading-relaxed text-muted-foreground">
+          <p className="mb-1 font-medium text-foreground">暂未覆盖的平台</p>
+          <ul className="list-disc space-y-1 pl-4">
+            {hotlist.uncovered.map((u) => (
+              <li key={u.id}>
+                {u.name}：{u.reason}（可先去
+                <a href={safeHref(u.homeUrl)} target="_blank" rel="noopener noreferrer" className="text-link hover:underline">
+                  官方热榜页
+                </a>
+                看）
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </section>
+  )
+}
+
+async function BriefTimelineSection() {
+  // 历史时间线与今日版同源（契约 §1.3）：都是中枢 daily_briefs。
+  // 取数失败降级成 null（区块不渲染），不拖累今日版（AC-S3）。
+  const history = await loadBriefHistoryCached().catch(() => null)
+  return <BriefTimeline history={history} />
 }

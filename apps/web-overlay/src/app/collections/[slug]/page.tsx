@@ -32,7 +32,10 @@ import CollectionDetailView from './collection-detail-view'
 
 /** 动态段要进入按需 ISR，必须存在 generateStaticParams；空数组 = 全部运行时生成 */
 export async function generateStaticParams() {
-  return []
+  // Cache Components 下 generateStaticParams 返回空数组会报错：取到数据时返回 1 个真实参数预渲染，未列路径仍请求时生成；取不到数据时返回哨兵参数（页面对不存在的条目走 notFound，预渲染出一份 404 壳供构建校验）。
+  const collections = await hubGet<Array<{ slug: string }>>('/api/collections', 3600)
+  const first = collections?.find((c) => c?.slug)
+  return [{ slug: first?.slug ?? '__cc-prerender__' }]
 }
 
 type CollectionDetail = { collection: HubCollection; sites: HubCollectionDetailSite[] }

@@ -54,8 +54,9 @@ type PageProps = {
 export async function generateStaticParams() {
   const [categories, rawCounts] = await Promise.all([loadCategories(3600), loadActiveCategoryCounts(3600)])
   const counts = descendantSiteCounts(categories ?? [], rawCounts)
-  if (!categories || !counts) return []
-  return categories
+  // Cache Components 下 generateStaticParams 返回空数组会报错：取到数据时返回 1 个真实参数预渲染，未列路径仍请求时生成；取不到数据时返回哨兵参数（页面对不存在的条目走 notFound，预渲染出一份 404 壳供构建校验）。
+  if (!categories || !counts) return [{ slug: '__cc-prerender__' }]
+  const qualified = categories
     .filter(
       (c) =>
         c.enabled !== false &&
@@ -64,6 +65,8 @@ export async function generateStaticParams() {
         (counts.get(c.id) ?? 0) >= MIN_SITES_FOR_CATEGORY_INDEX,
     )
     .map((c) => ({ slug: categoryUrlKey(c) }))
+  // 达标类目为空时同样不能返回空数组（见上哨兵口径）。
+  return qualified.length > 0 ? qualified : [{ slug: '__cc-prerender__' }]
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

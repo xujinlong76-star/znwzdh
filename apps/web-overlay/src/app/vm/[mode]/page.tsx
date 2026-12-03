@@ -15,9 +15,31 @@ import { VIEW_MODE_IDS } from "@/lib/modular/card-display-modes";
  * - `initialCardDisplayMode` 取路由参数，standard 变体就是 `/` 本页。
  */
 import type { Metadata } from "next";
-import { generateMetadata as homeGenerateMetadata } from "../../page";
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import HomePage, { generateMetadata as homeGenerateMetadata } from "../../page";
 
-export { default } from "../../page";
+/**
+ * 非法模式守卫（Cache Components 下 dynamicParams 不受支持，原
+ * `dynamicParams = false` 的路由层 404 改由页面内承担）：
+ * params 在 Suspense 内 await，未列举路径先出壳再流式判定；
+ * GSP 列举的 6 个合法模式照常预渲染，行为与迁移前一致。
+ */
+async function VmModeGuard({ params }: { params: Promise<{ mode: string }> }) {
+  const { mode } = await params;
+  if (!VIEW_MODE_IDS.includes(mode as (typeof VIEW_MODE_IDS)[number]) || mode === "standard") {
+    notFound();
+  }
+  return <HomePage params={Promise.resolve({ mode })} />;
+}
+
+export default function VmPage({ params }: { params: Promise<{ mode: string }> }) {
+  return (
+    <Suspense fallback={null}>
+      <VmModeGuard params={params} />
+    </Suspense>
+  );
+}
 
 /**
  * 标题与首页同源（route-titles 守卫要求每个路由有**可见的**标题来源，

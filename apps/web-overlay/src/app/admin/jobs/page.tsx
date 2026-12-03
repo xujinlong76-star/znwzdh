@@ -15,6 +15,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  DatabaseBackup,
   History,
   Play,
   Radio,
@@ -131,6 +132,11 @@ const KIND_CONFIG: Record<
     label: '备份恢复（不可逆）',
     desc: '整库恢复属不可逆操作，点击前往冷备恢复三步向导',
     icon: History,
+  },
+  scheduled_backup: {
+    label: '定时全量备份',
+    desc: '每日整库物理快照 + sha256 校验登记，保留日备 7 份 + 周备 4 份；状态见维护页备份清单',
+    icon: DatabaseBackup,
   },
   hotlist_refresh: {
     label: '热门榜刷新',

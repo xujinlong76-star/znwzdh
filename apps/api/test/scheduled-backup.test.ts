@@ -57,12 +57,12 @@ beforeAll(async () => {
     }),
   );
   // 种两条站点 + 一个分类，让快照有可核对的内容
-  await ctx.repo.raw(
-    "INSERT INTO categories (id, title, sort_order, created_at, updated_at) VALUES (?, ?, 0, 0, 0)",
-    ["cat-test", "测试分类"],
+  await ctx.repo.run(
+    "INSERT INTO categories (id, anchor, title, sort, created_at, updated_at) VALUES (?, ?, ?, 0, 0, 0)",
+    ["cat-test", "cat-test", "测试分类"],
   );
   for (const n of [1, 2]) {
-    await ctx.repo.raw(
+    await ctx.repo.run(
       "INSERT INTO sites (id, category_id, title, url, created_at, updated_at) VALUES (?, ?, ?, ?, 0, 0)",
       [`site-test-${n}`, "cat-test", `站点${n}`, `https://example-${n}.test/`],
     );

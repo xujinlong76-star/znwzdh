@@ -184,8 +184,13 @@ export async function inspectSqliteSnapshot(snapshotPath: string): Promise<Sqlit
   try {
     const check = db.prepare("PRAGMA integrity_check").get() as any;
     const integrity = String(check?.["integrity_check"] ?? "unknown");
+    // 虚拟表（vec0/FTS5）是派生索引：无扩展时 COUNT 直接抛 no such module，
+    // 且其内容可由持久表重建，不计入备份体检的表计数（影子表仍照常计数）。
     const tables = db
-      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' " +
+          "AND (sql IS NULL OR sql NOT LIKE 'CREATE VIRTUAL TABLE%') ORDER BY name",
+      )
       .all() as Array<{ name: string }>;
     const tableCounts: Record<string, number> = {};
     for (const t of tables) {

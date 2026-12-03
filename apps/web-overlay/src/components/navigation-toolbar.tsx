@@ -56,7 +56,7 @@ import type { SiteConfig } from '@/types/site'
 import { FontSizeToggle } from '@/components/font-size-toggle'
 import { useInitialViewMode } from '@/components/initial-view-mode-context'
 import { getCardDisplayModeMeta } from '@/lib/modular/card-display-modes'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { trackDiyEvent } from '@/lib/diy-telemetry'
 import { summarizeSelection } from '@/lib/selection'
@@ -301,6 +301,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
   const hasTodayAlert = Boolean(todayBadge && (todayBadge.urgentCount > 0 || todayBadge.todayCount > 0))
   const { resolvedTheme, setTheme } = useTheme()
   return (
+    <TooltipProvider>
     <header
       className={cn(
         embedded
@@ -682,5 +683,6 @@ export const NavigationToolbar = memo(function NavigationToolbar({
         </div>
       </div>
     </header>
+    </TooltipProvider>
   )
 })

@@ -5,7 +5,6 @@ import dynamic from 'next/dynamic'
 import { SWRConfig } from 'swr'
 import { DensityProvider } from '@/components/density-provider'
 import { SiteContext, type SiteViewModel } from '@/components/site-view-context'
-import { TooltipProvider } from '@/components/ui/tooltip'
 import { useGlobalUndo } from '@/hooks/use-global-undo'
 import { GlobalAiGateway } from '@/components/ai/global-ai-gateway'
 import { GlobalSpotlightGateway } from '@/components/search/global-spotlight-gateway'
@@ -61,8 +60,9 @@ export function Providers({
           revalidateOnReconnect: false
         }}
       >
-        <TooltipProvider delayDuration={200} skipDelayDuration={100}>
-          <DensityProvider>
+        {/* TooltipProvider 已下沉：Tooltip 自带 Provider 兜底、需延迟分组的
+            子树（侧栏/工具栏）自挂作用域 Provider，无 tooltip 路由零字节 */}
+        <DensityProvider>
             {/* 动态流光毛玻璃画布背景 */}
             <FluidGlassCanvas />
             <VideoPlayerProvider>
@@ -81,8 +81,7 @@ export function Providers({
                 回顶见命令面板「回到页面顶部」）。 */}
             {/* 插件市场（components/plugins/** 与市场/后台页）使用 sonner 通知通道 */}
             <SonnerToaster richColors position="top-center" />
-          </DensityProvider>
-        </TooltipProvider>
+        </DensityProvider>
       </SWRConfig>
     </SiteContext.Provider>
   )

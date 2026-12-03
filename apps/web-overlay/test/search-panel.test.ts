@@ -167,7 +167,8 @@ describe("search-palette 源码：竞态与矛盾文案的回归守卫", () => {
   const src =
     overlayFile("src/components/search-palette.tsx") +
     overlayFile("src/components/search-palette/use-search-fetch.ts") +
-    overlayFile("src/components/search-palette/palette-results-panel.tsx");
+    overlayFile("src/components/search-palette/palette-results-panel.tsx") +
+    overlayFile("src/components/search-palette/palette-chrome.tsx");
 
   it("提示块由 planSearchPanel 决定，不再手写矛盾的双重渲染", () => {
     expect(src).toContain("planSearchPanel({");

@@ -179,7 +179,8 @@ describe('IME 三件套与明示行接线守卫（04 §5/§2.2，源码守卫）
     // 输入框 composition 处理留在入口；读两文件合并源码，断言意图不变。
     const src =
       overlaySource('src/components/search-palette.tsx') +
-      overlaySource('src/components/search-palette/use-search-fetch.ts')
+      overlaySource('src/components/search-palette/use-search-fetch.ts') +
+      overlaySource('src/components/search-palette/palette-chrome.tsx')
     expect(src).toContain('onCompositionStart')
     expect(src).toContain('onCompositionEnd')
     expect(src).toContain('isComposingRef.current = true')

@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { VideoPlayerPageLazy } from './video-player-lazy'
 import { Metadata } from 'next/types'
 import { getProcessedData } from '@/lib/data-loader'
@@ -67,10 +68,21 @@ export async function generateMetadata(): Promise<Metadata> {
     }
 }
 
-export default async function VideoPlayerRoute({
+export default function VideoPlayerRoute({
     searchParams,
 }: {
-    // force-dynamic 下读 searchParams 合法（不存在 /sites 的 DYNAMIC_SERVER_USAGE 限制）
+    searchParams?: Promise<{ id?: string }>
+}) {
+    return (
+        <Suspense fallback={null}>
+            <VideoPlayerBody searchParams={searchParams} />
+        </Suspense>
+    )
+}
+
+async function VideoPlayerBody({
+    searchParams,
+}: {
     searchParams?: Promise<{ id?: string }>
 }) {
     const { navigationData, siteData } = await getData()

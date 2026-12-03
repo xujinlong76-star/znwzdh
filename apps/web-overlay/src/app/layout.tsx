@@ -20,6 +20,8 @@ import MobileNav from '@/components/mobile-nav'
 import { XiaomaomaoLoader } from '@/components/xiaomaomao-loader'
 import { GlobalFloatingDock } from '@/components/global-floating-dock'
 import { Suspense } from 'react'
+import { cacheLife, cacheTag } from 'next/cache'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { GrowthTracker } from '@/components/growth/growth-tracker'
 // 首页「设为首页」横幅已收拢进向导小窗，本 layout 不再 import 也不渲染它
 // （组件本身已删除；负空间守卫见 test/homepage-banner-top-guard.test.ts）。
@@ -28,7 +30,7 @@ import { FONT_SIZE_PREPAINT_SCRIPT } from '@/lib/font-size'
 import { ELDER_MODE_PREPAINT_SCRIPT } from '@/lib/elder-mode'
 import { HIGH_CONTRAST_PREPAINT_SCRIPT } from '@/lib/high-contrast'
 import { readSiteSettings } from '@/lib/site-config-source'
-import { isAnnouncementVisible, resolveDefaultTheme } from '@/lib/site-settings'
+import { isAnnouncementVisible, resolveDefaultTheme, type SiteSettings } from '@/lib/site-settings'
 import { AnnouncementBar } from '@/components/announcement-bar'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { DEFAULT_OG_IMAGE, normalizeBrandName } from '@/lib/seo/metadata'
@@ -126,6 +128,19 @@ export const viewport: Viewport = {
     { media: '(prefers-color-scheme: light)', color: '#ffffff' },
     { media: '(prefers-color-scheme: dark)', color: '#090d16' },
   ],
+}
+
+/**
+ * 公告可见性门（Cache Components）：'use cache' 60s 一档内计算时间窗口，
+ * 公告条随静态壳直出（不流式插入、无布局抖动）；后台改公告经
+ * revalidateTag(HUB_CACHE_TAG) 立即失效，定时窗口以 ≤60s 粒度生效。
+ */
+async function AnnouncementGate({ settings }: { settings: SiteSettings }) {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+  if (!isAnnouncementVisible(settings)) return null
+  return <AnnouncementBar announcement={settings.announcement} />
 }
 
 export default async function RootLayout({
@@ -268,10 +283,11 @@ export default async function RootLayout({
         <a href="#main-content" className="skip-to-content">
           跳到主要内容
         </a>
-        {/* 全站公告（后台站点设置控制：开关 + 定时窗口在此判断，关/未到/过期都不渲染） */}
-        {isAnnouncementVisible(settings) ? (
-          <AnnouncementBar announcement={settings.announcement} />
-        ) : null}
+        {/* 全站公告（后台站点设置控制：开关 + 定时窗口判断，关/未到/过期都不渲染）。
+            Cache Components：可见性含时间判断，走 60s 缓存档的服务端组件——
+            公告条仍在静态壳内直出（无流式插入的布局抖动），定时窗口以
+            ≤60s 粒度生效（缓存到期重算）。 */}
+        <AnnouncementGate settings={settings} />
         {/* 登录后把会话身份同步到用户中心，并合并本机匿名数据（幂等） */}
         <SessionSync />
         <PwaRegister />

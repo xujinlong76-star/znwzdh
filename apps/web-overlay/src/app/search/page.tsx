@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { loadSearchPage } from '@/lib/server/search'
@@ -87,7 +88,15 @@ export async function generateMetadata({ searchParams }: SearchPageProps): Promi
   }
 }
 
-export default async function SearchPage({ searchParams }: SearchPageProps) {
+export default function SearchPage({ searchParams }: SearchPageProps) {
+  return (
+    <Suspense fallback={null}>
+      <SearchBody searchParams={searchParams} />
+    </Suspense>
+  )
+}
+
+async function SearchBody({ searchParams }: SearchPageProps) {
   const sp = await searchParams
   const q = normalizeSearchQuery(sp.q)
   const page = normalizeSearchPage(sp.page)

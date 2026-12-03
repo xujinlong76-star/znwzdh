@@ -211,7 +211,9 @@ function calibratePercent(rawScore: number, hasStrongSignal: boolean): number {
 }
 
 async function loadCatalogSnapshot(): Promise<SnapshotCache> {
-  const now = Date.now()
+  // 单调时钟算快照 TTL（时长比较与墙钟等价；Cache Components 预渲染路径
+  // 不允许 Date.now() 这类 unstable value，performance.now() 可用）。
+  const now = performance.now()
   if (cachedSnapshot && now - cachedSnapshot.loadedAt < SNAPSHOT_TTL_MS) {
     return cachedSnapshot
   }
@@ -235,7 +237,7 @@ async function loadCatalogSnapshot(): Promise<SnapshotCache> {
       }
     }
     const snap: SnapshotCache = {
-      loadedAt: Date.now(),
+      loadedAt: performance.now(),
       sites,
       categories: Array.isArray(categories) ? categories : [],
     }

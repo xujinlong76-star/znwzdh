@@ -1,9 +1,9 @@
-import NextAuth from 'next-auth'
 import { authConfig, isAdminAccessAllowed, type AdminUserLike } from '@/lib/auth.config'
+import { createAuthHandler } from '@/lib/auth-handler'
 import { NextResponse, type NextRequest } from 'next/server'
 import { NAV_VIEW_MODE_COOKIE, parseViewModeCookie } from '@/lib/modular/view-mode-cookie'
 
-const { auth } = NextAuth(authConfig)
+const { auth } = createAuthHandler(authConfig as Parameters<typeof createAuthHandler>[0])
 
 /**
  * /admin 页面层守卫（需 NextAuth 会话解码）。

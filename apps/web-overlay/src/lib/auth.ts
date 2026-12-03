@@ -1,6 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
-import NextAuth from 'next-auth'
 import GithubProvider from 'next-auth/providers/github'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import type { NextAuthConfig, Session } from 'next-auth'
@@ -10,6 +9,7 @@ import {
   isAdminAccessAllowed,
   sessionGovernanceFromToken,
 } from './auth.config'
+import { createAuthHandler } from './auth-handler'
 import { readRequestSessionGovernance } from './session-governance'
 import { canonicalUserId } from './me-identity'
 import { hubSessionRevoked } from './server/hub'
@@ -383,7 +383,7 @@ type VerifiedSessionRecord = {
  *  任何绕过 callbacks.session 或跨调用复用的 session 对象都会继续执行二次 fail-closed 核对。 */
 const adminAuthCheckScope = new AsyncLocalStorage<{ verified: VerifiedSessionRecord | null }>()
 
-const handler = NextAuth(authOptions)
+const handler = createAuthHandler(authOptions)
 
 export const auth = handler.auth
 export const { handlers: { GET, POST } } = handler

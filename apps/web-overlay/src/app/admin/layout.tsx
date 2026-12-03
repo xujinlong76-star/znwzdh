@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
-import NextAuth from 'next-auth'
 import { authConfig, authSecret } from '@/lib/auth.config'
+import { createAuthHandler } from '@/lib/auth-handler'
 import { AdminLayoutClient } from './AdminLayoutClient'
 import { Toaster } from "@/registry/new-york/ui/toaster"
 import { readSiteSettings } from '@/lib/site-config-source'
@@ -43,7 +43,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * 只需要 callbacks + secret，不需要 providers 与令牌仓——这是 NextAuth
  * 官方的 edge 分离模式，proxy.ts 已同款用法。
  */
-const { auth } = NextAuth({ ...authConfig, secret: authSecret })
+const { auth } = createAuthHandler({ ...authConfig, secret: authSecret })
 
 export default async function AdminLayout({
   children,

@@ -113,8 +113,11 @@ describe('core 模块目录 ↔ 前端卡片注册表同源', () => {
     const citySchema = BUILTIN_WIDGET_CATALOG['weather-clock'].configSchema?.find((s) => s.key === 'city')
     const registryCities = schemaOptionsOf(entries.get('weather-clock') ?? '')['city'] ?? []
     const keys = Object.keys(WEATHER_CITIES)
-    expect((citySchema?.options ?? []).map((o) => o.value)).toEqual(keys)
-    expect(registryCities).toEqual(keys)
+    // auto 是服务端按访问 IP 定位的模式（/api/weather?city=auto），不是坐标表条目；
+    // 它与固定城市并列在下拉里，但本身没有经纬度，故从坐标一致性断言中排除。
+    const selectableCityKeys = keys.filter((key) => key !== 'auto')
+    expect((citySchema?.options ?? []).map((o) => o.value)).toEqual(['auto', ...selectableCityKeys])
+    expect(registryCities).toEqual(['auto', ...selectableCityKeys])
     // 坐标缺失会让 /api/weather 拼出 NaN 经纬度，表内每个城市都得有合法坐标
     for (const city of Object.values(WEATHER_CITIES)) {
       expect(Number.isFinite(city.latitude), city.key).toBe(true)

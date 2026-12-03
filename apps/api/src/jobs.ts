@@ -17,7 +17,7 @@
 import { EventEmitter } from "node:events";
 import { randomUUID } from "node:crypto";
 import { readFile, stat, unlink } from "node:fs/promises";
-import { canonicalizeUrl, CONSECUTIVE_FAILURES_THRESHOLD, runAutonomousHealing, planPatrol } from "@navhub/core";
+import { canonicalizeUrl, siteDedupeKey, CONSECUTIVE_FAILURES_THRESHOLD, runAutonomousHealing, planPatrol } from "@navhub/core";
 import { chunkList } from "@navhub/store";
 import type { AppContext } from "./context.ts";
 import { assertRestoreStagingPath } from "./restore-staging.ts";
@@ -720,6 +720,9 @@ export function restoreChunkSize(): number {
  */
 export function stagedUrlExists(found: ReadonlySet<string>, url: string): boolean {
   if (!url) return true; // 空 URL 属于「不该写入」，按已存在处理最安全
+  // 去重键命中（2026-12-02 去重 v4）：findExistingSiteUrls 以 `dedupe:<key>` 返回键命中
+  const key = siteDedupeKey(url);
+  if (key && found.has(`dedupe:${key}`)) return true;
   const canonical = canonicalizeUrl(url);
   if (found.has(url) || found.has(canonical)) return true;
   const alternate = canonical.endsWith("/") ? canonical.slice(0, -1) : canonical + "/";
@@ -2303,11 +2306,13 @@ export class JobRunner {
           status: (site.enabled === false ? "archived" : "active") as "active" | "archived",
           createdAt: site.createdAt,
         }));
-        await this.ctx.repo.withTransaction(async () => {
-          await this.ctx.repo.insertSitesBulk(rows, { hydrate: false });
-        });
-        // 事务提交成功才记：回滚的话这些 id 在库里根本不存在
-        for (const row of rows) insertedIds.push(row.id);
+        const bulk = await this.ctx.repo.withTransaction(async () =>
+          this.ctx.repo.insertSitesBulk(rows, { hydrate: false }),
+        );
+        // 事务提交成功才记：回滚的话这些 id 在库里根本不存在；
+        // 被去重守卫跳过的行同样不在库里，必须扣掉（否则收尾补索引会对不存在的 id 建向量）
+        const skippedIds = new Set(bulk.skipped.map((s) => s.id));
+        for (const row of rows) if (!skippedIds.has(row.id)) insertedIds.push(row.id);
       }
 
       // 进度记「已处理」而不是「已写入」：续跑要对齐分片边界，而实际写入数

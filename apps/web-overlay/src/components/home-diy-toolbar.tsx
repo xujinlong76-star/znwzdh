@@ -997,7 +997,7 @@ export function HomeDIYToolbar({
             >
               <Check className="w-3.5 h-3.5 shrink-0" />
               <span className="whitespace-nowrap">完成</span>
-              <kbd className="hidden md:inline-block sm:pointer-coarse:hidden text-[10px] px-1 py-0.2 bg-primary-foreground/20 rounded font-mono ml-0.5">
+              <kbd className="hidden md:inline-block sm:pointer-coarse:hidden text-[10px] px-1 py-0.2 bg-black/15 rounded font-mono ml-0.5">
                 Esc
               </kbd>
             </Button>

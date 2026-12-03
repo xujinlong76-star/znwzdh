@@ -1101,7 +1101,7 @@ export class SearchEngine {
                              WHERE st.site_id = sites.id AND (lower(t.name) LIKE ? ESCAPE '!' OR lower(t.slug) LIKE ? ESCAPE '!')) THEN 3
                WHEN lower(title) LIKE ? ESCAPE '!' THEN 4
                ELSE 5 END,
-          weight DESC, trend_score DESC, sort ASC, id ASC
+          popularity_score DESC, trend_score DESC, sort ASC, id ASC
         LIMIT ?`,
       [
         ...branches.flatMap((b) => b.params),
@@ -1335,7 +1335,7 @@ export class SearchEngine {
                WHEN pinyin_full = ? THEN 0
                WHEN pinyin_initials LIKE ? ESCAPE '!' THEN 1
                ELSE 2 END,
-          weight DESC, trend_score DESC, sort ASC, id ASC
+          popularity_score DESC, trend_score DESC, sort ASC, id ASC
         LIMIT ?`,
       [pattern, initialPattern, ...pre.params, initials, full, initialPattern, limit],
     );
@@ -1436,16 +1436,16 @@ export class SearchEngine {
 
   /** 浏览模式：多取 1 条用于判断 hasMore（避免 COUNT 往返） */
   private async browse(q: SearchQuery, limit: number, offset: number): Promise<{ hits: SearchHit[]; hasMore: boolean }> {
-    // 浏览排序：编辑精选(featured) > 热度(trend_score) > 手工序(sort) > id 决胜。
-    // trend_score 由 recompute_rank 任务写入；为 0 时自然退化为旧行为，
-    // 因此这次排序升级对存量数据零影响。
+    // 浏览排序（方案 A）：pin（官方入口）> 知名度(popularity_score) >
+    // 编辑精选(featured) > 热度(trend_score) > 手工序(sort) > id 决胜。
+    // popularity 为 0（未评估）时自然退化为 featured/trend/sort 旧序，
+    // 因此这次排序升级对无分存量数据零影响。
     //
-    // weight 曾排在 trend_score 之后，但它恒为 0：INSERT 时硬编码 0（见
-    // repository/sites.ts 的两个 INSERT 站点），全仓没有任何 UPDATE 写它
-    // （recompute_rank 只写 trend_score），因此这个键从未区分过任何两行——
-    // 通道内顺序实际落在 sort/id 上，等于随机。留着它只会让人以为还有第二
-    // 个热度来源。这里统一改为只依赖真被写入的 trend_score（与通道内排序
-    // 同一口径），weight 列保留在表里供历史兼容，但不再参与排序。
+    // weight 不进键：它与 trend_score 同源——setTrendScores 每小时双写
+    // trend_score 与 weight（repository/health.ts），旧 ORDER BY 把 weight
+    // 排第一键等于热度双计且与注释矛盾（01 机制报告 §1.3 实测订正：
+    // 旧注释称 weight 恒 0、无 UPDATE 写它，与实现不符）。weight 列保留
+    // 供历史兼容，但不再参与任何排序。
     const wheres: string[] = [`enabled = ${this.enabled}`, "deleted_at IS NULL"];
     const params: unknown[] = [];
 
@@ -1511,7 +1511,7 @@ export class SearchEngine {
       `SELECT id, url, title, description, category_id AS categoryid,
               pinyin_full AS pinyinfull, pinyin_initials AS pinyininitials, status, NULL AS tags
          FROM sites WHERE ${wheres.join(" AND ")}
-        ORDER BY weight DESC, featured DESC, trend_score DESC, sort ASC, id ASC LIMIT ? OFFSET ?`,
+        ORDER BY popularity_pin DESC, popularity_score DESC, featured DESC, trend_score DESC, sort ASC, id ASC LIMIT ? OFFSET ?`,
       params,
     );
     const hasMore = rows.length > limit;

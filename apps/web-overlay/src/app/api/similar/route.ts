@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
   const params = parseParams(sp)
 
   if (mode === 'suggestions') {
-    const data = await getSimilarSuggestionsServer(params.limit ?? 12)
+    const data = await getSimilarSuggestionsServer(params.limit ?? 30)
     return NextResponse.json(data, {
       headers: { 'Cache-Control': 'public, max-age=120, stale-while-revalidate=300' },
     })

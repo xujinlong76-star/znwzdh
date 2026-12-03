@@ -9,12 +9,24 @@
  *   3. GET /api/similar/suggestions        —— 精选热门种子站点列表（供 /similar 发现页一键体验）
  */
 import type { FastifyPluginAsync } from "fastify";
+import { safeFetch } from "@navhub/ai";
 import {
+  classifySimilarScenario,
   computeSimilarSitesForTarget,
   computeTopicSimilarSites,
+  extractDecisionAttributes,
+  extractHtmlPageMetadata,
+  formatSiteDisplayTarget,
+  isSameBrandSite,
+  looksLikeExternalDomainQuery,
+  normalizeSiteHost,
+  parseConstrainedSimilarQuery,
   resolveSiteByLookupQuery,
   sitePopularityScore,
   type Category,
+  type SimilarDecisionAttributes,
+  type SimilarExternalPreview,
+  type SimilarScenarioGroup,
   type SimilarScopeFilter,
   type SimilarSortBy,
   type Site,
@@ -31,6 +43,133 @@ interface CatalogSnapshot {
 }
 
 const SNAPSHOT_TTL_MS = 30_000;
+const SUGGESTIONS_TTL_MS = 120_000;
+const EXTERNAL_LIVE_FETCH_TIMEOUT_MS = 3200;
+const EXTERNAL_LIVE_FETCH_MAX_BYTES = 65_536;
+
+interface SimilarSuggestionItem {
+  id: string;
+  title: string;
+  url: string;
+  displayTarget: string;
+  iconKey: string | null;
+  description: string | null;
+  categoryName: string | null;
+  tags: string[];
+  scenarioGroup: Exclude<SimilarScenarioGroup, "featured">;
+  decision: SimilarDecisionAttributes;
+  similarCount: number;
+  topAlternatives: Array<{
+    id: string;
+    title: string;
+    url: string;
+    iconKey: string | null;
+    similarityPercent: number;
+  }>;
+}
+
+/** 轻量级单站 Top-3 平替预览计算（按同分类/同大类/共享标签快速剪枝，30 站总耗时 <15ms） */
+function computeSuggestionTopAlternatives(
+  target: Site,
+  sitesByCategory: ReadonlyMap<string, Site[]>,
+  sitesByParent: ReadonlyMap<string, Site[]>,
+  sitesByTag: ReadonlyMap<string, Site[]>,
+  catById: ReadonlyMap<string, Category>,
+): {
+  similarCount: number;
+  topAlternatives: SimilarSuggestionItem["topAlternatives"];
+} {
+  const cat = catById.get(target.categoryId);
+  const parentId = cat?.parentId ?? target.categoryId;
+  const candidateMap = new Map<string, Site>();
+  for (const s of sitesByCategory.get(target.categoryId) ?? []) {
+    if (s.id !== target.id) candidateMap.set(s.id, s);
+  }
+  for (const s of sitesByParent.get(parentId) ?? []) {
+    if (s.id !== target.id && candidateMap.size < 180) candidateMap.set(s.id, s);
+  }
+  const targetTags = new Set((target.tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean));
+  for (const tag of targetTags) {
+    const tagged = sitesByTag.get(tag) ?? [];
+    if (tagged.length > 260) continue; // 跳过过泛标签
+    for (const s of tagged) {
+      if (s.id !== target.id && candidateMap.size < 220) candidateMap.set(s.id, s);
+    }
+  }
+
+  const scored: Array<{ site: Site; score: number }> = [];
+  for (const cand of candidateMap.values()) {
+    if (isSameBrandSite(target, cand)) continue;
+    const sameCat = cand.categoryId === target.categoryId;
+    const candCat = catById.get(cand.categoryId);
+    const sameParent = !sameCat && Boolean(parentId && (candCat?.parentId === parentId || cand.categoryId === parentId));
+    let sharedTagCount = 0;
+    for (const raw of cand.tags ?? []) {
+      if (targetTags.has(raw.trim().toLowerCase())) sharedTagCount++;
+    }
+    const base =
+      (sameCat ? 52 : sameParent ? 28 : 12) +
+      Math.min(34, sharedTagCount * 14) +
+      Math.min(12, Math.log1p(Math.max(0, Number(cand.visitCount ?? 0))) * 2.2);
+    if (base < 35) continue;
+    scored.push({ site: cand, score: Math.min(97, Math.round(base)) });
+  }
+  scored.sort((a, b) => b.score - a.score || sitePopularityScore(b.site) - sitePopularityScore(a.site));
+  return {
+    similarCount: scored.length,
+    topAlternatives: scored.slice(0, 3).map(({ site, score }) => ({
+      id: site.id,
+      title: site.title,
+      url: site.url,
+      iconKey: site.iconKey ?? null,
+      similarityPercent: score,
+    })),
+  };
+}
+
+/** 未收录外部域名 SSRF 安全实时页面元数据抓取（超时或拦截时静默降级，不阻塞主链路） */
+async function fetchExternalSitePreviewSafe(rawUrl: string): Promise<SimilarExternalPreview> {
+  const host = normalizeSiteHost(rawUrl);
+  try {
+    const res = await safeFetch(rawUrl, {
+      method: "GET",
+      allowPrivateNetworks: false,
+      timeoutMs: EXTERNAL_LIVE_FETCH_TIMEOUT_MS,
+      maxBytes: EXTERNAL_LIVE_FETCH_MAX_BYTES,
+      maxRedirects: 2,
+      truncateOnLimit: true,
+      headers: {
+        Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5",
+        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+      },
+    });
+    if (res.status >= 200 && res.status < 400) {
+      const contentType = res.headers.get("content-type") ?? "";
+      if (!contentType || /html|xml|text/i.test(contentType)) {
+        const html = new TextDecoder("utf-8", { fatal: false }).decode(res.body);
+        const meta = extractHtmlPageMetadata(html);
+        if (meta.title || meta.description) {
+          return {
+            url: res.finalUrl || rawUrl,
+            host: normalizeSiteHost(res.finalUrl || rawUrl) || host,
+            title: meta.title,
+            description: meta.description,
+            liveFetched: true,
+          };
+        }
+      }
+    }
+  } catch {
+    // SSRF 拦截、超时、DNS 不可达均静默回退到纯域名/关键词语义发现
+  }
+  return {
+    url: rawUrl,
+    host,
+    title: null,
+    description: null,
+    liveFetched: false,
+  };
+}
 
 function parseScope(raw: unknown): SimilarScopeFilter {
   if (raw === "same-category" || raw === "cross-category") return raw;
@@ -50,6 +189,13 @@ export const similarRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
   const ctx = opts.ctx;
   let snapshotCache: CatalogSnapshot | null = null;
   let inflightSnapshot: Promise<CatalogSnapshot> | null = null;
+  let suggestionsCache: {
+    loadedAt: number;
+    dataVersion: number | null;
+    siteCount: number;
+    limit: number;
+    payload: { totalActiveSites: number; items: SimilarSuggestionItem[] };
+  } | null = null;
 
   /**
    * 30s + dataVersion 双闸门内存快照：
@@ -214,7 +360,7 @@ export const similarRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
   );
 
   /**
-   * 2. SimilarSites.com 风格任意网址/域名/站点名/关键词查找相似站
+   * 2. SimilarSites.com 风格任意网址/域名/站点名/关键词/约束型自然语言查找相似站
    */
   app.get(
     "/api/similar/lookup",
@@ -228,7 +374,12 @@ export const similarRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       const limit = Math.min(Math.max(Number(q.limit) || 24, 1), 48);
       const snapshot = await loadCatalogSnapshot();
 
-      const resolved = resolveSiteByLookupQuery(rawQuery, snapshot.sites);
+      // 优先解析「自然语言约束型找平替」（如「类似 Cursor 的免费国产平替」）
+      const parsedConstraints = parseConstrainedSimilarQuery(rawQuery);
+      const resolved =
+        (parsedConstraints ? resolveSiteByLookupQuery(parsedConstraints.baseQuery, snapshot.sites) : null) ??
+        resolveSiteByLookupQuery(rawQuery, snapshot.sites);
+
       if (resolved) {
         const [relationsRes, vectorSim, audienceSim] = await Promise.all([
           ctx.repo.getDetailedSiteRelations(resolved.site.id).catch(() => ({ outgoing: [], incoming: [], all: [] })),
@@ -252,12 +403,32 @@ export const similarRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
           ...report,
           matchType: resolved.matchType,
           query: rawQuery,
+          appliedConstraints: parsedConstraints,
+          externalPreview: null,
         };
       }
 
+      // 未收录外部域名：SSRF 安全实时拉取标题/描述，生成语义查询文本
+      const externalUrl = looksLikeExternalDomainQuery(rawQuery);
+      let externalPreview: SimilarExternalPreview | null = null;
+      let effectiveTopicQuery = parsedConstraints?.baseQuery || rawQuery;
+
+      if (externalUrl) {
+        externalPreview = await fetchExternalSitePreviewSafe(externalUrl);
+        if (externalPreview.liveFetched) {
+          effectiveTopicQuery = [
+            externalPreview.host,
+            externalPreview.title ?? "",
+            externalPreview.description ?? "",
+          ]
+            .filter(Boolean)
+            .join(" ");
+        }
+      }
+
       // 未收录外站或自由主题词：融合语义向量 + 词元主题相似度
-      const vectorSim = await loadVectorSimilaritiesForText(rawQuery);
-      return computeTopicSimilarSites(rawQuery, snapshot.sites, snapshot.categories, {
+      const vectorSim = await loadVectorSimilaritiesForText(effectiveTopicQuery);
+      const topicReport = computeTopicSimilarSites(effectiveTopicQuery, snapshot.sites, snapshot.categories, {
         limit,
         categoryId: typeof q.categoryId === "string" ? q.categoryId : undefined,
         openSourceOnly: parseBoolFlag(q.openSource),
@@ -265,59 +436,152 @@ export const similarRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         sort: parseSort(q.sort),
         vectorSimilarityById: vectorSim,
       });
+      return {
+        ...topicReport,
+        query: rawQuery,
+        appliedConstraints: parsedConstraints,
+        externalPreview,
+      };
     },
   );
 
   /**
-   * 3. 精选热门种子站点（跨大类均衡抽样，用于 /similar 首页一键探索）
+   * 3. 精选热门种子站点（按 5 大场景均衡抽样 + 附带高分平替预览与决策标签）
    */
   app.get(
     "/api/similar/suggestions",
     { config: { scope: "public", cache: { maxAge: 300, etag: true } } },
     async (req) => {
       const q = (req.query ?? {}) as Record<string, unknown>;
-      const limit = Math.min(Math.max(Number(q.limit) || 12, 4), 24);
+      const limit = Math.min(Math.max(Number(q.limit) || 24, 4), 48);
       const snapshot = await loadCatalogSnapshot();
+
+      const now = Date.now();
+      if (
+        suggestionsCache &&
+        now - suggestionsCache.loadedAt < SUGGESTIONS_TTL_MS &&
+        suggestionsCache.dataVersion === snapshot.dataVersion &&
+        suggestionsCache.siteCount === snapshot.sites.length &&
+        suggestionsCache.limit === limit
+      ) {
+        return suggestionsCache.payload;
+      }
+
       const catById = new Map<string, Category>();
       for (const c of snapshot.categories) catById.set(c.id, c);
 
-      // 按热度降序，每类目最多取 2 条以保证领域多样性
+      // 预建倒排索引加速单站 Top-3 平替预览计算
+      const sitesByCategory = new Map<string, Site[]>();
+      const sitesByParent = new Map<string, Site[]>();
+      const sitesByTag = new Map<string, Site[]>();
+      for (const s of snapshot.sites) {
+        const catList = sitesByCategory.get(s.categoryId) ?? [];
+        catList.push(s);
+        sitesByCategory.set(s.categoryId, catList);
+
+        const cat = catById.get(s.categoryId);
+        const parentId = cat?.parentId ?? s.categoryId;
+        const pList = sitesByParent.get(parentId) ?? [];
+        pList.push(s);
+        sitesByParent.set(parentId, pList);
+
+        for (const raw of s.tags ?? []) {
+          const t = raw.trim().toLowerCase();
+          if (!t) continue;
+          const tList = sitesByTag.get(t) ?? [];
+          tList.push(s);
+          sitesByTag.set(t, tList);
+        }
+      }
+
       const ranked = [...snapshot.sites].sort(
         (a, b) => sitePopularityScore(b) - sitePopularityScore(a),
       );
-      const perParentCount = new Map<string, number>();
-      const picked: Array<{
-        id: string;
-        title: string;
-        url: string;
-        iconKey: string | null;
-        description: string | null;
+
+      // 按 5 大场景桶均衡抽样，保证每个场景 Tab 都有足够丰富的热门标杆
+      const perScenarioCap = Math.max(2, Math.ceil(limit / 4));
+      const perSubCatCap = limit >= 18 ? 3 : 2;
+      const perScenarioCount = new Map<string, number>();
+      const perSubCatCount = new Map<string, number>();
+      const pickedSites: Array<{
+        site: Site;
         categoryName: string | null;
-        tags: string[];
+        scenarioGroup: Exclude<SimilarScenarioGroup, "featured">;
       }> = [];
+      const pickedIds = new Set<string>();
 
       for (const s of ranked) {
         const cat = catById.get(s.categoryId);
-        const bucket = cat?.parentId ?? s.categoryId;
-        const used = perParentCount.get(bucket) ?? 0;
-        if (used >= 2) continue;
-        perParentCount.set(bucket, used + 1);
-        picked.push({
+        const parent = cat?.parentId ? catById.get(cat.parentId) : undefined;
+        const scenarioGroup = classifySimilarScenario(s, cat?.title ?? null, parent?.title ?? null);
+        const sUsed = perScenarioCount.get(scenarioGroup) ?? 0;
+        const subKey = cat?.id ?? s.categoryId;
+        const subUsed = perSubCatCount.get(subKey) ?? 0;
+        if (sUsed >= perScenarioCap || subUsed >= perSubCatCap) continue;
+
+        perScenarioCount.set(scenarioGroup, sUsed + 1);
+        perSubCatCount.set(subKey, subUsed + 1);
+        pickedIds.add(s.id);
+        pickedSites.push({
+          site: s,
+          categoryName: cat?.title ?? null,
+          scenarioGroup,
+        });
+        if (pickedSites.length >= limit) break;
+      }
+
+      // 若按严格场景上限未凑够 limit（如极小测试库），按热度补齐
+      if (pickedSites.length < limit) {
+        for (const s of ranked) {
+          if (pickedIds.has(s.id)) continue;
+          const cat = catById.get(s.categoryId);
+          const parent = cat?.parentId ? catById.get(cat.parentId) : undefined;
+          pickedIds.add(s.id);
+          pickedSites.push({
+            site: s,
+            categoryName: cat?.title ?? null,
+            scenarioGroup: classifySimilarScenario(s, cat?.title ?? null, parent?.title ?? null),
+          });
+          if (pickedSites.length >= limit) break;
+        }
+      }
+
+      const items: SimilarSuggestionItem[] = pickedSites.map(({ site: s, categoryName, scenarioGroup }) => {
+        const preview = computeSuggestionTopAlternatives(
+          s,
+          sitesByCategory,
+          sitesByParent,
+          sitesByTag,
+          catById,
+        );
+        return {
           id: s.id,
           title: s.title,
           url: s.url,
+          displayTarget: formatSiteDisplayTarget(s.url),
           iconKey: s.iconKey ?? null,
           description: s.description ?? null,
-          categoryName: cat?.title ?? null,
+          categoryName,
           tags: (s.tags ?? []).slice(0, 3),
-        });
-        if (picked.length >= limit) break;
-      }
+          scenarioGroup,
+          decision: extractDecisionAttributes(s),
+          similarCount: preview.similarCount,
+          topAlternatives: preview.topAlternatives,
+        };
+      });
 
-      return {
+      const payload = {
         totalActiveSites: snapshot.sites.length,
-        items: picked,
+        items,
       };
+      suggestionsCache = {
+        loadedAt: now,
+        dataVersion: snapshot.dataVersion,
+        siteCount: snapshot.sites.length,
+        limit,
+        payload,
+      };
+      return payload;
     },
   );
 };

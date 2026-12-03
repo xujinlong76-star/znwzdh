@@ -352,3 +352,17 @@ export function openDailyChestLazy(): Promise<{
       return null
     })
 }
+
+export function openIdleMysteryBoxLazy(): Promise<{
+  ok: boolean
+  gainedXp: number
+  isCrit: boolean
+  quote: string
+} | null> {
+  return import('@/lib/growth')
+    .then((m) => m.openIdleMysteryBoxAction().result)
+    .catch(() => {
+      // 主动加载失败时沿用无可用奖励的回退值，调用方无需额外处理异常
+      return null
+    })
+}

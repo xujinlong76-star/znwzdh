@@ -1,0 +1,173 @@
+/**
+ * /similar 轻量客户端辅助函数（零服务端大表，最小打包体积）。
+ */
+import type {
+  HubSimilarDecisionAttributes,
+  HubSimilarPricingTier,
+  HubSimilarScenarioGroup,
+  HubSimilarSignalBreakdown,
+  HubSimilarSiteMatch,
+  HubSite,
+} from '@/lib/navhub-api'
+
+export interface SimilarWeightVector {
+  category: number
+  semantic: number
+  tags: number
+  graph: number
+  facets: number
+}
+
+export interface SimilarWeightPreset {
+  id: 'balanced' | 'exact-alt' | 'inspire'
+  label: string
+  hint: string
+  weights: SimilarWeightVector
+}
+
+export const SIMILAR_WEIGHT_PRESETS: readonly SimilarWeightPreset[] = [
+  {
+    id: 'balanced',
+    label: '均衡推荐',
+    hint: '默认 5 维均衡权重，兼顾同品类平替与优质延伸',
+    weights: { category: 28, semantic: 27, tags: 23, graph: 14, facets: 8 },
+  },
+  {
+    id: 'exact-alt',
+    label: '精准同款平替',
+    hint: '拉高「产品定位 + 标签特异性 + 分类亲缘」，严选功能最接近的直接替代品',
+    weights: { category: 34, semantic: 18, tags: 30, graph: 4, facets: 14 },
+  },
+  {
+    id: 'inspire',
+    label: '跨界灵感延伸',
+    hint: '拉高「图谱受众 + 语义内容」，发掘同类人群也在用的跨界宝藏站',
+    weights: { category: 10, semantic: 38, tags: 16, graph: 30, facets: 6 },
+  },
+] as const
+
+export const SIMILAR_SCENARIO_TABS: ReadonlyArray<{
+  id: HubSimilarScenarioGroup
+  label: string
+}> = [
+  { id: 'featured', label: '精选标杆' },
+  { id: 'ai-dev', label: 'AI 与编程' },
+  { id: 'productivity', label: '办公效率' },
+  { id: 'media', label: '影音内容' },
+  { id: 'cloud-biz', label: '云与商业' },
+  { id: 'commerce', label: '跨境电商' },
+]
+
+const GENERIC_ROOT_PATH_RE =
+  /^\/(?:(?:zh|en|cn|jp|ja|ko|tw|hk|zh-cn|zh-hans|zh-hant|en-us|home|index(?:\.html?)?)?\/?)?$/i
+
+export function formatDisplayTarget(rawUrl: string): string {
+  const trimmed = (rawUrl || '').trim()
+  if (!trimmed) return ''
+  try {
+    const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+    const u = new URL(withProto)
+    const host = u.hostname.toLowerCase().replace(/^www\./, '')
+    const rawPath = (u.pathname || '/').replace(/\/+$/, '')
+    if (!rawPath || GENERIC_ROOT_PATH_RE.test(`${rawPath}/`)) return host
+    const segs = rawPath
+      .split('/')
+      .filter(Boolean)
+      .filter((seg, idx) => !(idx === 0 && /^(zh|zh-cn|zh-hans|en|en-us|cn)$/i.test(seg)))
+      .slice(0, 2)
+      .map((seg) => seg.replace(/\.(html?|php|aspx?)$/i, ''))
+    if (segs.length === 0) return host
+    const joined = `${host}/${segs.join('/')}`
+    return joined.length > 48 ? `${joined.slice(0, 47)}…` : joined
+  } catch {
+    return trimmed.replace(/^https?:\/\//i, '').replace(/^www\./i, '').split(/[?#]/)[0] || trimmed
+  }
+}
+
+export function recomputeWeightedSimilarity(
+  breakdown: HubSimilarSignalBreakdown,
+  weights: SimilarWeightVector,
+  isSameBrand: boolean,
+): number {
+  const totalW =
+    Math.max(0, weights.category) +
+    Math.max(0, weights.semantic) +
+    Math.max(0, weights.tags) +
+    Math.max(0, weights.graph) +
+    Math.max(0, weights.facets)
+  if (totalW <= 0) return 50
+  const raw =
+    (breakdown.category * Math.max(0, weights.category) +
+      breakdown.semantic * Math.max(0, weights.semantic) +
+      breakdown.tags * Math.max(0, weights.tags) +
+      breakdown.graph * Math.max(0, weights.graph) +
+      breakdown.facets * Math.max(0, weights.facets)) /
+    (totalW * 100)
+  const hasStrong =
+    breakdown.graph >= 90 || (breakdown.category >= 95 && (breakdown.tags >= 25 || breakdown.semantic >= 35))
+  const boosted = hasStrong ? 0.42 + raw * 0.58 : Math.pow(Math.min(1, Math.max(0, raw)), 0.78) * 0.94
+  const pct = Math.max(15, Math.min(99, Math.round(boosted * 100)))
+  return isSameBrand ? Math.max(20, pct - 10) : pct
+}
+
+export function pricingTierLabel(pricing: HubSimilarPricingTier): string | null {
+  switch (pricing) {
+    case 'open-source':
+      return '开源免费'
+    case 'free':
+      return '完全免费'
+    case 'freemium':
+      return '免费增值'
+    case 'paid':
+      return '付费订阅'
+    default:
+      return null
+  }
+}
+
+/** 客户端轻量兜底（正常情况由 API 直接返回 decision） */
+export function deriveClientDecisionFallback(
+  site: HubSite,
+  isOpenSourceHint?: boolean,
+): HubSimilarDecisionAttributes {
+  const blob = `${site.title ?? ''} ${site.description ?? ''} ${(site.tags ?? []).join(' ')}`
+  const isCnTld = /\.cn(\/|$)/i.test(site.url)
+  const isOs = Boolean(isOpenSourceHint || site.liveMetrics?.openSource)
+  const pricing: HubSimilarPricingTier = isOs
+    ? 'open-source'
+    : /(免费|free)/i.test(blob)
+      ? 'free'
+      : /(付费|订阅)/i.test(blob)
+        ? 'paid'
+        : 'unknown'
+  return {
+    cnDirect: isCnTld || /(国内直连|国产)/.test(blob),
+    pricing,
+    noLogin: /(免登录|无需登录|即开即用)/.test(blob),
+    zhNative: isCnTld || /[\u4e00-\u9fa5]/.test(site.title ?? ''),
+    isTrending: Number(site.trendScore ?? 0) >= 1.5,
+  }
+}
+
+export function buildObjectiveFitHint(item: HubSimilarSiteMatch): { bestFor: string; caveat: string } {
+  const d = item.decision ?? deriveClientDecisionFallback(item.site, item.isOpenSource)
+  const strengths: string[] = []
+  if (d.pricing === 'open-source') strengths.push('偏好开源可控/自托管')
+  else if (d.pricing === 'free') strengths.push('追求免费零门槛')
+  if (d.cnDirect && d.zhNative) strengths.push('国内网络直连 + 中文场景')
+  else if (d.cnDirect) strengths.push('国内网络直接访问')
+  if (d.noLogin) strengths.push('免注册即开即用')
+  if (item.uniqueTags.length > 0) strengths.push(`需要「${item.uniqueTags[0]}」`)
+
+  const caveats: string[] = []
+  if (!d.cnDirect) caveats.push('可能需要海外网络环境')
+  if (!d.zhNative) caveats.push('以英文界面为主')
+  if (d.pricing === 'paid') caveats.push('核心功能为付费订阅')
+  if (item.isSameBrand) caveats.push('与基准站同品牌矩阵')
+  if (!item.isHealthy) caveats.push('近期巡检波动，访问前请确认')
+
+  return {
+    bestFor: strengths.length > 0 ? strengths.slice(0, 2).join('、') : `同属「${item.categoryName ?? '相近领域'}」替代选型`,
+    caveat: caveats.length > 0 ? caveats.slice(0, 2).join('；') : '暂无明显使用门槛提示',
+  }
+}

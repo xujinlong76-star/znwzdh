@@ -13,9 +13,9 @@ import { Container } from '@/components/ui/container'
  *   - `doc`  居中窄栏（类目总览 / 站点目录这类文档型页）：max-w-5xl
  *   - `list` 全宽目录 / 榜单（趋势热榜 / 列表页）：吃满 Container
  *
- * 统一纵向节奏：`py-6 sm:py-10 space-y-6`——替换 /hot 的 `py-4 sm:py-8
- * space-y-5 sm:space-y-6` 与 /sites、/category 的 `py-6 sm:py-10 space-y-6`
- * 两套写法（后者即为本值，前者只是历史微调，统一后差异 ≤4px）。
+ * 统一纵向节奏：`py-3 sm:py-10 space-y-3 sm:space-y-6`——移动端（<640）纵距减半
+ * （同行设计 P0-2：分类/搜索 390 首屏 0 卡的头部压缩，文档型页同口径受益），
+ * sm 起与此前 `py-6 sm:py-10 space-y-6` 一致。doc 档宽度保持 max-w-5xl（P0-7 只放宽列表型两页）。
  *
  * 地标契约：`as="main" id="main-content"` 时本组件就是主内容地标。
  * **调用方必须把 `id="main-content"` 字面量写在自己的源码里**——
@@ -50,7 +50,7 @@ export function PageShell({
 }) {
   return (
     <Container as={as} id={id}>
-      <div className={cn('py-6 sm:py-10 space-y-6', WIDTH_CLASS[width], className)}>{children}</div>
+      <div className={cn('py-3 sm:py-10 space-y-3 sm:space-y-6', WIDTH_CLASS[width], className)}>{children}</div>
     </Container>
   )
 }
@@ -79,7 +79,7 @@ export function PageHeader({
 }) {
   return (
     <header className={cn('space-y-2', className)}>
-      <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">{title}</h1>
+      <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-foreground">{title}</h1>
       {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
       {nav ? (
         nav

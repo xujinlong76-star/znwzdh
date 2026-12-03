@@ -256,8 +256,17 @@ describe('navigation-card.tsx：视觉槽接线守则', () => {
 
   it('rich 有横幅时不再重复放小图标，无缩略图时保持原有图标渲染', () => {
     expect(cardSrc).toContain('{!thumbnail && (')
-    // 2026-11-21 触控热区收口：图标盒 48→36px（w-9），::after 无形扩到 44px 点击区
-    expect(cardSrc).toContain('boxClassName="flex-shrink-0 w-9 h-9 rounded-lg')
+    // 同行设计 P0-5（2026-12-02）：标准卡图标盒统一接密度变量（默认 40/dense 34/spacious 46、
+    // 圆角 10、muted/40 底）；此前 w-9 36px 无底覆盖已删。
+    // F1（2026-12-02）断言随新行为改写：kind=favicon 走 contain + p-1.5（图形约 28px
+    // 居中，不放大 32px 源图、不裁切非方形图标），仅真缩略图（media-proxy/custom-icon）
+    // 保留 cover 铺满 + p-0。原「缩略图一律 object-cover」断言对应已被复核证伪的旧行为。
+    expect(cardSrc).toContain('boxClassName="h-full w-full rounded-[10px]"')
+    expect(cardSrc).toContain("thumbnail.kind === 'favicon'")
+    expect(cardSrc).toContain("'h-full w-full rounded-[10px] object-contain'")
+    expect(cardSrc).toContain("'h-full w-full rounded-[10px] object-cover'")
+    expect(cardSrc).toContain("thumbnail.kind !== 'favicon' && 'p-0'")
+    expect(readSrc('src/components/site-card.tsx')).toContain('w-[var(--density-icon-size,2.5rem)]')
   })
 
   it('缩略图是装饰性的，不进读屏、不抢点击（外链覆盖层仍是唯一入口）', () => {

@@ -96,8 +96,10 @@ function tempOrDash(value: number | null | undefined, unit: WeatherUnit): string
 const CONFIG_UNIT_ADOPTED_KEY = 'navhub_weather_unit_config_adopted_v1'
 
 export function WeatherWidget({ config }: WeatherWidgetProps) {
-  const resolved = resolveCityKey(config?.city)
+  const isAuto = !config?.city || config.city.trim().toLowerCase() === 'auto'
+  const resolved = resolveCityKey(isAuto ? undefined : config?.city)
   const city = WEATHER_CITIES[resolved.key]!
+  const requestCityKey = isAuto ? 'auto' : resolved.key
   // 单一来源：温度单位偏好 tempUnit（本机快照 + 账号同步），与 /weather 页同源。
   // SSR 首帧固定 'celsius' 防 Hydration Mismatch，挂载后同步本机 tempUnit（P1-5）。
   const [prefUnit, setPrefUnit] = useState<WeatherUnit>('celsius')
@@ -167,9 +169,9 @@ export function WeatherWidget({ config }: WeatherWidgetProps) {
   }, [])
 
   useEffect(() => {
-    void load(resolved.key, false)
+    void load(requestCityKey, false)
     return () => abortRef.current?.abort()
-  }, [resolved.key, load])
+  }, [requestCityKey, load])
 
   // 齿轮 → 偏好：config.unit 与水位不同时，说明用户刚在齿轮里改过单位，
   // 采纳一次写回共享偏好，/weather 页下次打开即同步；与水位相同时是旧值，
@@ -214,6 +216,9 @@ export function WeatherWidget({ config }: WeatherWidgetProps) {
   const level = aqiLevel(aqi)
   const condition = describeWeatherCode(current?.code ?? null)
   const wind = windLabel(current?.windDirectionDeg ?? null, current?.windSpeedKmh ?? null)
+  const displayCityName = payload?.cityName || (isAuto ? '当前位置' : city.name)
+  const displayCityRegion = payload?.cityRegion ?? (isAuto ? '' : city.region)
+  const detailCityKey = payload?.cityKey || (isAuto ? 'auto' : resolved.key)
 
   return (
     <div className="h-full flex flex-col justify-between p-3.5 select-none space-y-2">
@@ -222,13 +227,23 @@ export function WeatherWidget({ config }: WeatherWidgetProps) {
         <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground min-w-0">
           <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
           <a
-            href={`/weather?city=${encodeURIComponent(resolved.key)}`}
+            href={`/weather?city=${encodeURIComponent(detailCityKey)}`}
             className="truncate hover:underline"
             title="打开天气详情页"
           >
-            {city.name}
+            {displayCityName}
           </a>
-          <span className="text-xs text-muted-foreground font-normal shrink-0">({city.region})</span>
+          {displayCityRegion && (
+            <span className="text-xs text-muted-foreground font-normal shrink-0">({displayCityRegion})</span>
+          )}
+          {payload?.locationSource === 'ip' && (
+            <span
+              className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 font-normal shrink-0"
+              title="根据当前访问 IP 自动定位，可在卡片设置中固定城市"
+            >
+              IP 定位
+            </span>
+          )}
           {payload?.stale && (
             <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30 font-normal shrink-0">
               旧观测
@@ -253,7 +268,7 @@ export function WeatherWidget({ config }: WeatherWidgetProps) {
             {unit === 'celsius' ? '切换至 °F' : '切换至 °C'}
           </button>
           <button
-            onClick={() => void load(resolved.key, true)}
+            onClick={() => void load(requestCityKey, true)}
             disabled={refreshing}
             className="text-xs px-1.5 py-0.5 rounded-full bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40 transition-colors disabled:opacity-50"
             title="重新向上游取一次（服务端结果缓存 10 分钟）"
@@ -263,7 +278,7 @@ export function WeatherWidget({ config }: WeatherWidgetProps) {
         </div>
       </div>
 
-      {resolved.unknown && (
+      {!isAuto && resolved.unknown && (
         <p className="text-[11px] text-amber-700 dark:text-amber-400 leading-relaxed shrink-0">
           配置的城市「{resolved.requested}」不在内置城市表中，已改用{city.name}。可用值：
           {Object.keys(WEATHER_CITIES).join(' / ')}。
@@ -273,7 +288,7 @@ export function WeatherWidget({ config }: WeatherWidgetProps) {
       {state.kind === 'loading' && (
         <div className="flex-1 flex flex-col items-center justify-center gap-1.5 text-xs text-muted-foreground">
           <RefreshCw className="w-4 h-4 animate-spin" />
-          正在获取{city.name}的实时观测…
+          正在获取{isAuto ? '当前位置' : city.name}的实时观测…
         </div>
       )}
 
@@ -284,7 +299,7 @@ export function WeatherWidget({ config }: WeatherWidgetProps) {
           <p className="text-[11px] text-muted-foreground leading-relaxed">
             {REASON_HINT[state.reason] ?? '可以重试，或在卡片设置里换个城市。'}
           </p>
-          <button onClick={() => void load(resolved.key, true)} className="text-xs text-primary hover:underline">
+          <button onClick={() => void load(requestCityKey, true)} className="text-xs text-primary hover:underline">
             重试
           </button>
         </div>
@@ -353,7 +368,7 @@ export function WeatherWidget({ config }: WeatherWidgetProps) {
                 return (
                   <a
                     key={h.time}
-                    href={`/weather?city=${encodeURIComponent(resolved.key)}`}
+                    href={`/weather?city=${encodeURIComponent(detailCityKey)}`}
                     className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg bg-muted/30 border border-border/30 text-[10px] shrink-0"
                     title={`${h.time} · ${hc.label}`}
                   >
@@ -394,7 +409,7 @@ export function WeatherWidget({ config }: WeatherWidgetProps) {
           </div>
           <div className="text-right -mt-1">
             <a
-              href={`/weather?city=${encodeURIComponent(resolved.key)}`}
+              href={`/weather?city=${encodeURIComponent(detailCityKey)}`}
               className="text-[11px] text-primary hover:underline"
             >
               查看 7 日预报 →
@@ -409,7 +424,7 @@ export function WeatherWidget({ config }: WeatherWidgetProps) {
             本次刷新未成功，以下是 {ageLabel(payload.staleAt ?? payload.fetchedAt)}的历史观测。
           </p>
         ) : (
-          <p>观测时间 {observedAtLabel(current?.observedAt ?? null)}（{city.name}本地）</p>
+          <p>观测时间 {observedAtLabel(current?.observedAt ?? null)}（{displayCityName}本地）</p>
         )}
         <p className="text-center">
           数据源 Open-Meteo ·{' '}

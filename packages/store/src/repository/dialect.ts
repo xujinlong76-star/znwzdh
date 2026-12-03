@@ -113,6 +113,9 @@ export function rowToSite(row: Record<string, any>): Site {
     visitCount: Number(row.visit_count ?? 0),
     lastVisitedAt: row.last_visited_at ?? null,
     trendScore: Number(row.trend_score ?? 0),
+    popularityScore: Number(row.popularity_score ?? 0),
+    popularitySource: row.popularity_source ?? null,
+    popularityPin: Boolean(row.popularity_pin),
     deletedAt: row.deleted_at == null ? null : Number(row.deleted_at),
     health: {
       ok: row.health_ok === null || row.health_ok === undefined ? false : Boolean(row.health_ok),

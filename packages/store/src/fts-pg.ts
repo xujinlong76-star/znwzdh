@@ -106,7 +106,7 @@ export class PgFtsStore implements FullTextStore {
       " WHERE s.enabled = TRUE",
       "   AND s.deleted_at IS NULL",
       "   AND " + vec + " @@ to_tsquery('" + CFG + "', $1)",
-      " ORDER BY score DESC, s.weight DESC, s.sort ASC",
+      " ORDER BY score DESC, s.popularity_score DESC, s.sort ASC",
       " LIMIT $3",
     ].join(" ");
 

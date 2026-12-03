@@ -6,7 +6,7 @@
  *
  * 幂等：按 url 去重，重复执行不会产生副本。
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { hashSiteId, type Repository } from "@navhub/store";
@@ -216,6 +216,9 @@ export interface SeedResult {
   ecosystem: EcosystemSeedResult;
   /** 冷启动基线导入（仓库内容文件 349 站 + 视频库）的结论账（A1） */
   baseline: BaselineImportResult;
+  /** 知名度回填账（方案 A）：changed=0 即与数据文件已一致 */
+  popularity: { version: string; matchedById: number; matchedByUrl: number; changed: number; unmatched: number };
+  categorySort: { changed: number; unmatched: number };
 }
 
 /** 种子合集的一条输入（与 SeedShape.collections 的条目同形） */
@@ -471,13 +474,25 @@ export async function runSeed(opts: { withEmbeddings?: boolean } = {}): Promise<
       }
       leafIdBySlug.set(s.categorySlug, categoryId);
     }
-    const site = await ctx.repo.createSite({
-      url: normalizedUrl, title: s.title, description: s.description,
-      categoryId, tags: s.tags ?? [], source: "seed",
-      iconKey: resolveSiteIcon(normalizedUrl, s.title, s.icon),
-      // 轴外移的落地面：授权/场景等不再建类目，改由分面承接（方案 P5）
-      facets: s.facets,
-    });
+    let site;
+    try {
+      site = await ctx.repo.createSite({
+        url: normalizedUrl, title: s.title, description: s.description,
+        categoryId, tags: s.tags ?? [], source: "seed",
+        iconKey: resolveSiteIcon(normalizedUrl, s.title, s.icon),
+        // 轴外移的落地面：授权/场景等不再建类目，改由分面承接（方案 P5）
+        facets: s.facets,
+      });
+    } catch (err) {
+      // 去重守卫（2026-12-02 去重 v4）：变体 URL 与存量同键——种子跳过并计数，
+      // 不让一条种子数据打挂整轮播种。
+      if ((err as { name?: unknown }).name === "SiteUrlConflictError") {
+        console.warn(`[seed] 种子站点「${s.title}」(${normalizedUrl}) 与存量站点去重键冲突，跳过`);
+        skipped++;
+        continue;
+      }
+      throw err;
+    }
     sites++;
 
     if (wantsEmbeddings && ctx.embedding) {
@@ -599,8 +614,58 @@ export async function runSeed(opts: { withEmbeddings?: boolean } = {}): Promise<
     console.warn("[seed] 分面回填失败（不影响种子主流程）:", err);
   }
 
+  // 知名度回填（方案 A）：版本化数据文件 popularity-data.json → sites.popularity_*。
+  // 幂等：值已一致不写，每次启动重放 changed=0；真变化时先把旧值快照落盘到
+  // DB 同目录（popularity-rollback-<version>.json），restorePopularityScores 可恢复。
+  // 只写 popularity 三列；失败只警告，不拖垮种子主流程（与分面回填同口径）。
+  let popularity = { version: "", matchedById: 0, matchedByUrl: 0, changed: 0, unmatched: 0 };
+  try {
+    const popData = JSON.parse(readFileSync(join(here, "popularity-data.json"), "utf8")) as {
+      version: string;
+      entries: Array<{ id: string; url: string; score: number; tier?: string; source: string; pin?: boolean }>;
+    };
+    const applied = await ctx.repo.applyPopularityScores(popData.entries);
+    popularity = {
+      version: popData.version,
+      matchedById: applied.matchedById,
+      matchedByUrl: applied.matchedByUrl,
+      changed: applied.changed,
+      unmatched: applied.unmatchedEntryIds.length,
+    };
+    if (applied.changed > 0 && config.sqlitePath) {
+      const rollbackPath = join(dirname(config.sqlitePath), `popularity-rollback-${popData.version}.json`);
+      writeFileSync(rollbackPath, JSON.stringify({ version: popData.version, capturedAt: new Date().toISOString(), rows: applied.rollback }, null, 2) + "\n");
+      console.info(`[seed] 知名度回填：changed=${applied.changed}，回滚快照已写 ${rollbackPath}`);
+    }
+    if (applied.unmatchedEntryIds.length > 0) {
+      console.warn(`[seed] 知名度数据有 ${applied.unmatchedEntryIds.length} 条未匹配到库内站：${applied.unmatchedEntryIds.slice(0, 10).join("、")}`);
+    }
+    console.info(`[seed] 知名度回填完成：version=${popData.version} id命中=${applied.matchedById} url命中=${applied.matchedByUrl} changed=${applied.changed}`);
+  } catch (err) {
+    console.warn("[seed] 知名度回填失败（不影响种子主流程）:", err);
+  }
+
+  // 分类排序回填（数据线 2026-12-02）：注册表类目 sort 单量纲重编号
+  // （根 sort×1000 + 叶声明序），消除播种/基线导入/手工调整混用的量纲。
+  // 幂等：值已一致不写；真变化时旧 sort 快照落盘 DB 同目录
+  // （category-sort-rollback.json），restoreCategorySortOrder 可恢复。
+  // 只写 categories.sort 一列：注册表类目单量纲、非注册表类目推尾量纲；失败只警告，不拖垮种子主流程。
+  let categorySort = { changed: 0, unmatched: 0 };
+  try {
+    const applied = await ctx.repo.applyCategorySortOrder();
+    categorySort = { changed: applied.changed, unmatched: applied.unmatchedSlugs.length };
+    if (applied.changed > 0 && config.sqlitePath) {
+      const rollbackPath = join(dirname(config.sqlitePath), "category-sort-rollback.json");
+      writeFileSync(rollbackPath, JSON.stringify({ capturedAt: new Date().toISOString(), rows: applied.rollback }, null, 2) + "\n");
+      console.info(`[seed] 分类排序回填：changed=${applied.changed}，回滚快照已写 ${rollbackPath}`);
+    }
+    console.info(`[seed] 分类排序回填完成：changed=${applied.changed} 未匹配=${applied.unmatchedSlugs.length}`);
+  } catch (err) {
+    console.warn("[seed] 分类排序回填失败（不影响种子主流程）:", err);
+  }
+
   await ctx.close();
-  return { categories, registry, sites, collections, plugins, pluginsUpgraded, skipped, improved, embedded, invalidDomains, siteConfigSeeded, ecosystem, baseline };
+  return { categories, registry, sites, collections, plugins, pluginsUpgraded, skipped, improved, embedded, invalidDomains, siteConfigSeeded, ecosystem, baseline, popularity, categorySort };
 }
 
 /**

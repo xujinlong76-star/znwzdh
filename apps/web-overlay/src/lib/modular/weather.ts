@@ -49,6 +49,28 @@ export function resolveCityKey(raw: unknown): { key: string; requested: string; 
   return { key: DEFAULT_CITY_KEY, requested, unknown: requested !== '' }
 }
 
+/** 根据经纬度匹配最接近的内置城市（用于把 IP 定位坐标贴合到标准中文城市与地区） */
+export function matchNearestBuiltinCity(
+  latitude: number,
+  longitude: number,
+  maxDegDelta = 0.45,
+): WeatherCity | null {
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null
+  let best: WeatherCity | null = null
+  let bestDist = Infinity
+  for (const city of Object.values(WEATHER_CITIES)) {
+    const dLat = Math.abs(city.latitude - latitude)
+    const dLon = Math.abs(city.longitude - longitude)
+    if (dLat > maxDegDelta || dLon > maxDegDelta) continue
+    const dist = dLat * dLat + dLon * dLon
+    if (dist < bestDist) {
+      bestDist = dist
+      best = city
+    }
+  }
+  return best
+}
+
 export type WeatherUnit = 'celsius' | 'fahrenheit'
 
 export function normalizeUnit(raw: unknown): WeatherUnit {
@@ -253,6 +275,8 @@ export interface WeatherPayload {
   /** true = 本次上游失败，展示的是缓存里的历史观测 */
   stale: boolean
   staleAt: number | null
+  /** 城市来源：ip=按访问 IP 自动定位，manual=手动指定/搜索，default=定位不可用回退默认城市 */
+  locationSource?: 'ip' | 'manual' | 'default'
   /** 备源和风天气是否已配置（只读服务端 env 判断，key 永不外泄）；未配置时页面明示 */
   qweatherConfigured: boolean
 }

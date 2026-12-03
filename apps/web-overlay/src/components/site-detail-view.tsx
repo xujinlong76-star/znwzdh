@@ -73,6 +73,8 @@ import { copyText } from '@/lib/clipboard'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { SiteFavicon } from '@/components/site-favicon'
+import { SiteDecisionKit } from '@/components/site-decision-kit'
+import type { SiteDecision } from '@/lib/site-decision'
 import { healthDotClass, healthPillClass, isBotBlockStatus, siteHealthState, siteHealthTitle } from '@/lib/site-health'
 import { buildDeadLinkWaybackUrl } from '@/lib/dead-link'
 import { safeHref } from '@/lib/safe-url'
@@ -205,6 +207,7 @@ function HealthSparkline({ checks }: { checks: HealthCheckPoint[] }) {
 export function SiteDetailView({
   id,
   initialSite = null,
+  initialDecision = null,
   initialRelated = [],
   category = null,
   canLinkCategory = false,
@@ -216,6 +219,8 @@ export function SiteDetailView({
 }: {
   id: string
   initialSite?: HubSite | null
+  /** 决策五件套数据（服务端下发，首屏直出；null=取数失败，格子明说取不到） */
+  initialDecision?: SiteDecision | null
   /** 同分类站点（服务端下发，SSR 输出 /site 内链） */
   initialRelated?: HubSite[]
   category?: { id: string; slug: string; title: string } | null
@@ -881,6 +886,20 @@ export function SiteDetailView({
             </div>
           </div>
         </div>
+
+        {/* 首屏决策五件套（U-4/U-8）：价格/健康/名次/收藏/适合谁+截图，
+            数据来自服务端下发的 initialDecision；替代来自真实 relations */}
+        <SiteDecisionKit
+          site={site}
+          decision={initialDecision}
+          categoryTitle={category?.title ?? null}
+          alternatives={relations
+            .filter((r) => r.relationType === 'alternative')
+            .map((r) => ({
+              title: r.targetTitle,
+              href: r.targetSiteId ? `/site/${encodeURIComponent(r.targetSiteId)}` : null,
+            }))}
+        />
 
         {/* 纠错上报弹窗（升级第 10 条）：种类复选 + 详情 + 联系方式（可选） */}
         <Dialog open={reportOpen} onOpenChange={setReportOpen}>

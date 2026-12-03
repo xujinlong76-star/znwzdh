@@ -86,7 +86,7 @@ William 令「保证每个网站都有图标，不要字母替代」。本轮目
 
 ## 残留
 
-- 外链失效图标 19 站攻坚中（Red Skill、新华妙笔、MetaDig、Lumina、JoyAI、Showrunner、RHTV、likli、Clacky AI、SkildArt、AI Photos、Cliclic AI、IOPaint、NLTK、Flow Music、Kacha AI、fast.ai、Ardot、伊对、Scopus 中的未决部分）：多为电脑网络不可达的 .ai 站，外链 favicon 在用户侧可能仍有效；已本地化 49/68，剩余走引擎全量重取（out-ext5），结果出来后补 b11 提交
+- 外链失效图标剩余 19 站（Red Skill、新华妙笔、MetaDig、Lumina、JoyAI、Showrunner、RHTV、likli、Clacky AI、SkildArt、AI Photos、Cliclic AI、IOPaint、NLTK、Flow Music、Kacha AI、fast.ai、Ardot、伊对、Scopus 中的未决部分）：引擎全量重取已完成（out-ext5，19/19 chosen，sibling 16 + github 3，待目视 QA 防错品牌）；2026-12-03 约 15:00 电脑 SSH 失联（banner 超时），结果包在电脑侧 `icon3-ext5.tar`，电脑恢复后取回 QA 落地 b11 并补提交；电脑侧 `%TEMP%\icon3` 自产临时文件清理同待电脑恢复后执行
 - 弱图标登记（真图标但清晰度低）：Cell 16px、抽屉 16px、三明治 16px、盐业 16px、国徽 70px 裁切、百合网手工裁切偏软、pgvector 用 PostgreSQL 大象（无官方 logo 资产，LogoHub 列大象为其标志）、tsup 用作者 egoist 头像（文档站无 favicon）、Universal Data Tool 用仓库 favicon（官网域名已成博彩站，未改址——建议后续核查该站去留）
 - 12333 人社服务与国家社会保险公共服务平台同用国徽（均为人社政务站）
 

@@ -237,7 +237,17 @@ describe("普通站点平替推荐：候选必须实测后再出现在列表里"
     try {
       const res = await app.inject({ method: "POST", url: "/api/sites/not-a-site/recommend-alternative" });
       expect(res.statusCode).toBe(404);
-      expect(res.json()).toEqual({ ok: false, error: "站点不存在" });
+      // 2026-12-03 P1-1 包络收敛后改写（R7：按新行为改写、不删除断言）：
+      // 旧断言 toEqual({ok:false, error}) 钉的是 inline 旧形状；新契约下
+      // 同一出口补齐 code/message/requestId/retryable，error 人话保持不变。
+      expect(res.json()).toMatchObject({
+        ok: false,
+        error: "站点不存在",
+        code: "NOT_FOUND",
+        message: "站点不存在",
+        retryable: false,
+      });
+      expect(typeof res.json().requestId).toBe("string");
       // 一个请求都不该发：既不问模型，也不替一个不存在的站点探活
       expect(fetchCalls).toEqual([]);
     } finally {

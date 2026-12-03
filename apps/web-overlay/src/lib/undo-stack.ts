@@ -29,6 +29,13 @@ export type UndoableKind =
   | 'home.batch-add'
   | 'home.batch-remove'
   | 'home.batch-pin'
+  // 批 F B5：插件市场 destructive 操作的撤销 kind（只经 lib/plugin-undo.ts
+  // 的 pushPluginUndo 入栈；不可合并，见 isMergeableKind）。
+  | 'plugin.uninstall'
+  | 'plugin.rollback'
+  | 'plugin.version-install'
+  | 'plugin.delist'
+  | 'plugin.quarantine'
 
 export interface UndoEntry {
   id: string

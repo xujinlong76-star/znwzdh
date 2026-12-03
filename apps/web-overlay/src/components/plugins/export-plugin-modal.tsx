@@ -4,12 +4,9 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
+import { AccessibleDialogContent } from '@/components/ui/accessible-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -187,16 +184,21 @@ export function ExportPluginModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="text-base flex items-center gap-2">
+      <AccessibleDialogContent
+        className="sm:max-w-xl max-h-[90vh] overflow-y-auto"
+        title={
+          <span className="flex items-center gap-2">
             <Package className="w-4 h-4 text-primary" />
             <span>导出为标准插件清单 (Export to Plugin)</span>
-          </DialogTitle>
-          <DialogDescription className="text-xs text-muted-foreground">
-            自动将当前{kind === 'workspace-preset' ? '工作台画布排版' : '网址收藏'}提取打包为标准纯声明式 JSON，可下载分享或投稿上架。
-          </DialogDescription>
-        </DialogHeader>
+          </span>
+        }
+        description={
+          <>
+            自动将当前{kind === 'workspace-preset' ? '工作台画布排版' : '网址收藏'}
+            提取打包为标准纯声明式 JSON，可下载分享或投稿上架。
+          </>
+        }
+      >
 
         <div className="space-y-4 py-2 text-xs">
           {/* 类型与资源概览徽章 */}
@@ -389,7 +391,7 @@ export function ExportPluginModal({
             </Button>
           </div>
         </DialogFooter>
-      </DialogContent>
+      </AccessibleDialogContent>
     </Dialog>
   )
 }

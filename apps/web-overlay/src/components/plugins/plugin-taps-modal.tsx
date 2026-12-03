@@ -9,11 +9,8 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import {
   Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
 } from '@/components/ui/dialog'
+import { AccessibleDialogContent } from '@/components/ui/accessible-dialog'
 import { Input } from '@/registry/new-york/ui/input'
 import { Button } from '@/registry/new-york/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -235,20 +232,19 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100%-2rem)] max-w-2xl max-h-[85vh] overflow-y-auto p-4 sm:p-6 glass-surface border-border/80 shadow-2xl rounded-2xl">
-        <DialogHeader className="space-y-1.5 pb-3 border-b border-border/50 pr-8">
-          <div className="flex items-center gap-2">
-            <div className="p-2 rounded-xl bg-primary/10 text-primary">
+      <AccessibleDialogContent
+        className="w-[calc(100%-2rem)] max-w-2xl max-h-[85vh] overflow-y-auto p-4 sm:p-6 glass-surface border-border/80 shadow-2xl rounded-2xl"
+        headerClassName="space-y-1.5 pb-3 border-b border-border/50 pr-8"
+        title={
+          <span className="flex items-center gap-2">
+            <span className="p-2 rounded-xl bg-primary/10 text-primary">
               <Radio className="w-5 h-5 text-indigo-500" />
-            </div>
-            <div>
-              <DialogTitle className="text-lg font-bold">远程插件市场订阅源 (Remote Taps)</DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                支持连接第三方团队或社区 GitHub 仓库作为插件源，实现跨源插件生态无缝同步与自动更新。
-              </DialogDescription>
-            </div>
-          </div>
-        </DialogHeader>
+            </span>
+            远程插件市场订阅源 (Remote Taps)
+          </span>
+        }
+        description="支持连接第三方团队或社区 GitHub 仓库作为插件源，实现跨源插件生态无缝同步与自动更新。"
+      >
 
         {unauthorized && (
           <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-xs space-y-2 text-amber-900 dark:text-amber-200">
@@ -506,7 +502,7 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
           <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
           <span>山羊胡远程 Taps 全量导入流程由 SSRF 防护守护，并经过全自动安全沙盒扫描。</span>
         </div>
-      </DialogContent>
+      </AccessibleDialogContent>
     </Dialog>
   )
 }

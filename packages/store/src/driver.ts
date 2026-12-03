@@ -752,7 +752,7 @@ CREATE TABLE IF NOT EXISTS llm_usage (
   prompt_tokens INTEGER NOT NULL DEFAULT 0,
   completion_tokens INTEGER NOT NULL DEFAULT 0,
   latency_ms INTEGER NOT NULL DEFAULT 0,
-  ok INTEGER NOT NULL,
+  ok INTEGER NOT NULL DEFAULT 1,
   error_code TEXT,
   thinking INTEGER NOT NULL DEFAULT 0,
   cost_rmb REAL,

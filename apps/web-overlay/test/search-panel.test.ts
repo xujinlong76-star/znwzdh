@@ -225,7 +225,9 @@ describe("search-palette 源码：竞态与矛盾文案的回归守卫", () => {
 
 describe("A11：三处零结果入口共用同一对出口（AI 找站 + 投稿收录）", () => {
   it("首页搜索面板：ai-find 动作唤起抽屉并把完整查询词发过去", () => {
-    const palette = overlayFile("src/components/search-palette.tsx");
+    // 2026-12-03 巨型组件拆分批一：runPanelAction 迁至 use-palette-intents.ts，
+    // 断言对象随代码迁移，意图不变。
+    const palette = overlayFile("src/components/search-palette/use-palette-intents.ts");
     expect(palette).toContain("openCopilot({ query: q, source: 'programmatic' })");
     expect(palette).toContain("action.kind === 'ai-find'");
   });

@@ -11,7 +11,9 @@ import { PromoBanner } from '@/components/promo-banner'
 import { Footer } from '@/components/footer'
 import { AlertTriangle, Globe, MonitorPlay, ArrowRight } from 'lucide-react'
 import { SitesDirectoryFilterableGrid } from '@/components/sites-directory-filterable-grid'
-import type { SearchableSite } from '@/components/sites-directory-filterable-grid'
+import type { DirectorySiteSignal, SearchableSite } from '@/components/sites-directory-filterable-grid'
+import { computeCategoryRanks, pricingDisplayOfFacets } from '@/lib/site-decision'
+import { siteHealthState } from '@/lib/site-health'
 
 /**
  * 全站站点目录（`/sites`）的服务端取数与主体视图，由第 1 页与 `/sites/p/{n}` 共用。
@@ -43,6 +45,29 @@ function projectSearchableSites(all: HubSite[]): SearchableSite[] {
     tags: site.tags,
     iconKey: site.iconKey,
   }))
+}
+
+/**
+ * 目录卡决策信号（U-8）：健康点 + 价格徽 + 分类名次，与详情页同口径。
+ * 名次用全量清单本地算（computeCategoryRanks 与中枢 categoryRankOf
+ * 同序），只给当前页 60 条下发信号——全量下发会把 sites.html 的
+ * flight 预算打穿（见 projectSearchableSites 的 4.6MB 教训）。
+ * 筛选模式下不在本页的站点没有信号、卡片不渲染信号行，不造假。
+ */
+function directorySignals(items: HubSite[], all: HubSite[]): Record<string, DirectorySiteSignal> {
+  const ranks = computeCategoryRanks(all)
+  const out: Record<string, DirectorySiteSignal> = {}
+  for (const site of items) {
+    const pricing = pricingDisplayOfFacets(site.facets)
+    const health = siteHealthState(site.health)
+    out[site.id] = {
+      rank: ranks.get(site.id) ?? null,
+      pricingLabel: pricing.known ? pricing.label : null,
+      healthLabel: health?.label ?? null,
+      healthTone: health?.tone ?? null,
+    }
+  }
+  return out
 }
 
 export const SITES_PAGE_SIZE = 60
@@ -185,6 +210,7 @@ export async function SitesDirectory({ requested, data }: { requested: number; d
           <SitesDirectoryFilterableGrid
             initialSites={items}
             searchableSites={projectSearchableSites(all)}
+            signalsById={directorySignals(items, all)}
             totalPages={totalPages}
             totalSites={all.length}
             truncated={truncated}

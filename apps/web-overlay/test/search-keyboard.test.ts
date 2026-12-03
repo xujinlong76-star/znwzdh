@@ -30,7 +30,8 @@ describe("搜索面板键盘导航", () => {
   // 守卫读入口+键盘 hook 合并源码（导航项构建在 hook、行渲染在入口），断言意图不变。
   const src =
     overlaySource("src/components/search-palette.tsx") +
-    overlaySource("src/components/search-palette/use-palette-keyboard.ts");
+    overlaySource("src/components/search-palette/use-palette-keyboard.ts") +
+    overlaySource("src/components/search-palette/palette-results-panel.tsx");
 
   it("输入框绑定键盘处理并声明 active descendant", () => {
     expect(src).toContain("onKeyDown={onSearchKeyDown}");

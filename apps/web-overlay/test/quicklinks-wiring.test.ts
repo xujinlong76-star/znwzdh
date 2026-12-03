@@ -26,7 +26,8 @@ describe('Quicklinks 接线：三处缺一不可', () => {
     // 行渲染留在入口；读两文件合并源码，断言意图不变。
     const src =
       overlaySource('src/components/search-palette.tsx') +
-      overlaySource('src/components/search-palette/use-palette-keyboard.ts')
+      overlaySource('src/components/search-palette/use-palette-keyboard.ts') +
+      overlaySource('src/components/search-palette/palette-results-panel.tsx')
     const quicklinkAt = src.indexOf("if (quicklinkMatch.kind === 'hit') {")
     const omniAt = src.indexOf('const omni = parseOmniCommand(query)', quicklinkAt)
     expect(quicklinkAt).toBeGreaterThan(-1)

@@ -221,6 +221,14 @@ for (const rel of [
   "functions",
   "src/middleware.ts",
   ".eslintrc.json",
+  // next-auth 死代码（better-auth 迁移 a07b08cf 后残留，d901d5a8 漏清）：
+  // 上游 tarball 仍带这 3 个文件，overlay 不 own 它们，全仓零引用；
+  // 不修剪则 apps/web 口径 tsc 报 11 错（TS2307 ×6、TS2664 ×1、TS7031 ×4），
+  // 是 main CI 红的主因之一。route.ts 不在内——overlay 已 own 其 better-auth
+  // 转发版，目录与 /api/auth/* 对外路径保持不变。
+  "src/app/api/auth/[...nextauth]/auth.ts",
+  "src/app/api/auth/[...nextauth]/config.ts",
+  "src/components/admin/user-nav.tsx",
 ]) {
   const p = join(TARGET, rel);
   if (existsSync(p)) rmSync(p, { recursive: true, force: true });

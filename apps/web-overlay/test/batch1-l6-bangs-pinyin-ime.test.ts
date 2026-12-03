@@ -173,7 +173,11 @@ describe('IME 三件套与明示行接线守卫（04 §5/§2.2，源码守卫）
   })
 
   it('search-palette：Input 有 compositionstart/end，组词期不清空旧结果、完成后跳过防抖', () => {
-    const src = overlaySource('src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：组词守卫的防抖侧迁至 use-search-fetch.ts，
+    // 输入框 composition 处理留在入口；读两文件合并源码，断言意图不变。
+    const src =
+      overlaySource('src/components/search-palette.tsx') +
+      overlaySource('src/components/search-palette/use-search-fetch.ts')
     expect(src).toContain('onCompositionStart')
     expect(src).toContain('onCompositionEnd')
     expect(src).toContain('isComposingRef.current = true')
@@ -214,7 +218,9 @@ describe('IME 三件套与明示行接线守卫（04 §5/§2.2，源码守卫）
   })
 
   it('search-palette：拼音触发加载只在拉丁查询 + 面板打开时', () => {
-    const src = overlaySource('src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：拼音触发 effect 迁至 use-search-fetch.ts，
+    // 断言对象随代码迁移，意图不变。
+    const src = overlaySource('src/components/search-palette/use-search-fetch.ts')
     expect(src).toContain('if (!isLatinQuery(query)) return')
     expect(src).toContain('void ensurePinyinLoaded().then((ok) => {')
     expect(src).toContain('if (!cancelled && ok) setPinyinReady(true)')

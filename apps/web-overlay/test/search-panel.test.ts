@@ -161,7 +161,12 @@ describe("planSearchPanel：真零结果也必须有出口", () => {
 });
 
 describe("search-palette 源码：竞态与矛盾文案的回归守卫", () => {
-  const src = overlayFile("src/components/search-palette.tsx");
+  // 2026-12-03 巨型组件拆分批一：防抖检索/分页/竞态守卫迁至
+  // search-palette/use-search-fetch.ts；本组断言横跨渲染层与数据层，
+  // 读两文件合并源码，断言意图不变。
+  const src =
+    overlayFile("src/components/search-palette.tsx") +
+    overlayFile("src/components/search-palette/use-search-fetch.ts");
 
   it("提示块由 planSearchPanel 决定，不再手写矛盾的双重渲染", () => {
     expect(src).toContain("planSearchPanel({");

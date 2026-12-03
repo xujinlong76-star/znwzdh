@@ -455,7 +455,25 @@ export async function getSite(repo: Repository, idOrUrl: string): Promise<Site |
     repo.selectSitesSql() + " WHERE s.url = ? AND s.deleted_at IS NULL LIMIT 1",
     [idOrUrl],
   );
-  return byUrl[0] ? rowToSite(byUrl[0]) : null;
+  if (byUrl[0]) return rowToSite(byUrl[0]);
+  // 重复站点合并后的旧 siteId 别名兜底：避免老收藏/外链 /site/{oldId} 变成 404
+  try {
+    const aliasRows = await repo.raw(
+      "SELECT canonical_site_id FROM site_id_aliases WHERE old_site_id = ? LIMIT 1",
+      [idOrUrl],
+    );
+    const canonicalId = aliasRows[0] ? String((aliasRows[0] as Record<string, unknown>).canonical_site_id ?? "") : "";
+    if (canonicalId && canonicalId !== idOrUrl) {
+      const resolved = await repo.raw(
+        repo.selectSitesSql() + " WHERE s.id = ? AND s.deleted_at IS NULL LIMIT 1",
+        [canonicalId],
+      );
+      if (resolved[0]) return rowToSite(resolved[0]);
+    }
+  } catch {
+    // 尚未执行去重脚本建表时静默跳过，零侵入
+  }
+  return null;
 }
 
 export async function getDeletedSite(repo: Repository, id: string): Promise<Site | null> {
@@ -869,6 +887,45 @@ export async function reindexSiteSearch(repo: Repository, rows: SiteSearchIndexI
   return written;
 }
 
+/**
+ * W285：防御式一键重算——只扫「活跃但检索索引列为空」的站点，按批量路径重算。
+ *
+ * 为什么需要：活跃站点的 fts_tokens / pinyin_* 三列可能因迁移遗漏、手工改库、
+ * 跨进程异常等变成空值，搜索会静默漏召回（无报错、无空结果）。提供零参数防御入口，
+ * 任何批量写收尾可调一次，天然幂等（第二遍筛不到空索引行，返回 0）。
+ *
+ * 更正：insertSitesBulk({hydrate:false}) 在 :716 的 INSERT 已写入索引列（:759 只跳过回读），
+ * 不是空索引来源；W277 原假设已由源码与实测证伪。
+ *
+ * 复杂度：O(M) 行更新（M=索引为空的活跃站点数），分 REINDEX_SCAN_CHUNK 批；
+ * 每批一条 SELECT + reindexSiteSearch 的一条 CASE UPDATE，不随库规模增加语句数。
+ */
+const REINDEX_SCAN_CHUNK = 500;
+
+export async function reindexAllSiteSearch(repo: Repository, limit = 50000): Promise<number> {
+  const chunkSize = Number.isFinite(limit) && limit > 0 ? Math.min(Math.trunc(limit), REINDEX_SCAN_CHUNK) : REINDEX_SCAN_CHUNK;
+  let total = 0;
+  // 上界 limit：一次重算最多修 limit 行，防止异常数据（全库空索引）一次跑太久。
+  while (total < limit) {
+    const rows = await repo.raw(
+      "SELECT id, title, description, url FROM sites " +
+        "WHERE deleted_at IS NULL AND enabled = ? AND (fts_tokens IS NULL OR fts_tokens = '' OR pinyin_full IS NULL OR pinyin_full = '') " +
+        "ORDER BY id ASC LIMIT ?",
+      [repo.db.dialect === "pg" ? true : 1, Math.min(chunkSize, limit - total)],
+    );
+    if (rows.length === 0) break;
+    const input: SiteSearchIndexInput[] = rows.map((r) => ({
+      id: String(r.id),
+      title: String(r.title ?? ""),
+      description: r.description == null ? null : String(r.description),
+      url: String(r.url ?? ""),
+    }));
+    total += await reindexSiteSearch(repo, input);
+    if (rows.length < chunkSize) break;
+  }
+  return total;
+}
+
 export async function deleteSite(repo: Repository, id: string): Promise<boolean> {
   await repo.run("UPDATE sites SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL", [Date.now(), Date.now(), id]);
   return true;
@@ -1031,7 +1088,8 @@ export async function purgeSite(repo: Repository, id: string): Promise<boolean> 
 
 export async function listDeletedSites(repo: Repository, limit = 100): Promise<Site[]> {
   const rows = await repo.raw(
-    repo.selectSitesSql() + " WHERE s.deleted_at IS NOT NULL GROUP BY s.id ORDER BY s.deleted_at DESC LIMIT ?",
+    // 同 analytics.ts 的说明：s.id 为主键、无 JOIN，GROUP BY 是空操作但触发 TEMP B-TREE 物化。
+    repo.selectSitesSql() + " WHERE s.deleted_at IS NOT NULL ORDER BY s.deleted_at DESC, s.id ASC LIMIT ?",
     [limit],
   );
   return rows.map(rowToSite);
@@ -1422,7 +1480,7 @@ export async function getDetailedSiteRelations(
             targetUrl: sourceSite.url,
             relationType: r.relationType,
             isFreeOrOpenSource: false,
-            note: r.note ? `[反向引用] ${r.note}` : undefined,
+            note: "互为同类平替",
             confidence: r.confidence,
             createdAt: r.createdAt,
             updatedAt: r.updatedAt,
@@ -1540,14 +1598,21 @@ export async function findRelationsByQuery(
   if (!norm || (norm.length < 2 && !/[\u4e00-\u9fff]/.test(norm))) return [];
   const pattern = containsLike(norm);
 
+  // 形状：从 site_relations 出发扫（真库只有 33 行），再用 EXISTS 逐行判来源站点未删除。
+  // 此前写成 `site_relations JOIN sites` + WHERE s.deleted_at IS NULL：优化器会拿
+  // sites_patrol_idx(deleted_at) 当驱动表，把 4807 个存活站点逐个回查 site_relations，
+  // 只为在一张 33 行的表里找 LIKE 命中——实测 18–22ms/次，全浪费在 4807 次索引探测上。
+  // 改成「小表驱动 + EXISTS(PK 探测)」后 0.2–0.6ms/次（同一批查询词，全量命中集逐行比对一致）。
+  // 末尾补 sr.id 兜底排序：confidence 大量并列（真库 33 行里 31 行命中 %o% 且 confidence 全等），
+  // 原来的并列顺序由执行计划决定，换计划会换掉「取哪 3 条」；固定 tiebreak 让结果稳定、可缓存。
   const rows = await repo.raw(
     `SELECT sr.*
        FROM site_relations sr
-       JOIN sites s ON s.id = sr.source_site_id
       WHERE (lower(sr.target_title) LIKE ? ESCAPE '!' OR lower(sr.target_url) LIKE ? ESCAPE '!')
-        AND s.deleted_at IS NULL
+        AND EXISTS (SELECT 1 FROM sites s WHERE s.id = sr.source_site_id AND s.deleted_at IS NULL)
       ORDER BY (CASE WHEN sr.relation_type = 'alternative' THEN 1 ELSE 2 END) ASC,
-               sr.confidence DESC
+               sr.confidence DESC,
+               sr.id ASC
       LIMIT ?`,
     [pattern, pattern, limit]
   );

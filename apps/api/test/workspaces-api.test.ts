@@ -218,4 +218,97 @@ describe("多租户工作空间与细粒度 RBAC 体系 API", () => {
     });
     expect(grant.statusCode).toBe(403);
   });
+
+  it("默认个人空间使用短名「个人空间」且默认仅 1 位所有者（不混入团队示例成员）", async () => {
+    const listRes = await app.inject({
+      method: "GET",
+      url: "/api/workspaces",
+      headers: H_USER,
+    });
+    expect(listRes.statusCode).toBe(200);
+    const items = listRes.json().items as Array<Record<string, any>>;
+    const personal = items.find((w) => w.id === "ws-personal");
+    const team = items.find((w) => w.id === "ws-team-shared");
+    expect(personal?.name).toBe("个人空间");
+    expect(personal?.memberCount).toBe(1);
+    expect(team?.name).toBe("团队空间");
+
+    const membersRes = await app.inject({
+      method: "GET",
+      url: "/api/workspaces/ws-personal/members",
+      headers: H_USER,
+    });
+    expect(membersRes.statusCode).toBe(200);
+    const members = membersRes.json().members as Array<{ userId: string; role: string }>;
+    expect(members).toHaveLength(1);
+    expect(members[0]?.userId).toBe("usr-test-owner");
+    expect(members[0]?.role).toBe("owner");
+  });
+
+  it("PATCH /api/workspaces/:id 与 DELETE /api/workspaces/:id 支持重命名与删除自定义空间并拦截默认空间及跨用户越权", async () => {
+    const createdRes = await app.inject({
+      method: "POST",
+      url: "/api/workspaces",
+      headers: H_USER,
+      payload: { name: "实验导航", type: "team" },
+    });
+    expect(createdRes.statusCode).toBe(201);
+    const wsId = createdRes.json().workspace.id as string;
+
+    const patchRes = await app.inject({
+      method: "PATCH",
+      url: `/api/workspaces/${wsId}`,
+      headers: H_USER,
+      payload: { name: "研发导航台", description: "架构与工程文档集合" },
+    });
+    expect(patchRes.statusCode).toBe(200);
+    expect(patchRes.json().workspace.name).toBe("研发导航台");
+    expect(patchRes.json().workspace.description).toBe("架构与工程文档集合");
+
+    const patchDefault = await app.inject({
+      method: "PATCH",
+      url: "/api/workspaces/ws-personal",
+      headers: H_USER,
+      payload: { name: "改名测试" },
+    });
+    expect(patchDefault.statusCode).toBe(400);
+
+    const other = { "x-navhub-user-id": "usr-test-other" };
+    const patchOther = await app.inject({
+      method: "PATCH",
+      url: `/api/workspaces/${wsId}`,
+      headers: other,
+      payload: { name: "越权改名" },
+    });
+    expect(patchOther.statusCode).toBe(404);
+
+    const delDefault = await app.inject({
+      method: "DELETE",
+      url: "/api/workspaces/ws-personal",
+      headers: H_USER,
+    });
+    expect(delDefault.statusCode).toBe(400);
+
+    const delOther = await app.inject({
+      method: "DELETE",
+      url: `/api/workspaces/${wsId}`,
+      headers: other,
+    });
+    expect(delOther.statusCode).toBe(404);
+
+    const delRes = await app.inject({
+      method: "DELETE",
+      url: `/api/workspaces/${wsId}`,
+      headers: H_USER,
+    });
+    expect(delRes.statusCode).toBe(200);
+    expect(delRes.json().deletedId).toBe(wsId);
+
+    const listAfter = await app.inject({
+      method: "GET",
+      url: "/api/workspaces",
+      headers: H_USER,
+    });
+    expect((listAfter.json().items as Array<{ id: string }>).some((w) => w.id === wsId)).toBe(false);
+  });
 });

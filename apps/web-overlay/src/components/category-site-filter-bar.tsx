@@ -126,7 +126,11 @@ export function CategorySiteFilterBar({
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
           <input
             id={filterInputId}
-            type="text"
+            type="search"
+            inputMode="search"
+            enterKeyHint="search"
+            autoCapitalize="off"
+            autoCorrect="off"
             value={query}
             onChange={(e) => handleQueryChange(e.target.value)}
             placeholder={`在「${categoryName}」收录的 ${totalCount} 个站点中即时筛选 (名称 / 描述 / 域名)...`}
@@ -208,7 +212,7 @@ export function CategorySiteFilterBar({
             <span
               className={cn(
                 'text-[10px] font-mono',
-                selectedSubcategoryId === null ? 'text-primary-foreground/80' : 'text-muted-foreground/60',
+                selectedSubcategoryId === null ? 'text-primary-foreground/80' : 'text-muted-foreground',
               )}
             >
               {totalCount}
@@ -232,7 +236,7 @@ export function CategorySiteFilterBar({
                 <span
                   className={cn(
                     'text-[10px] font-mono',
-                    isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground/60',
+                    isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground',
                   )}
                 >
                   {sub.count}
@@ -266,7 +270,7 @@ export function CategorySiteFilterBar({
                 )}
               >
                 <span>#{tag}</span>
-                <span className={cn('text-[10px] font-mono', isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground/60')}>
+                <span className={cn('text-[10px] font-mono', isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
                   {count}
                 </span>
               </button>

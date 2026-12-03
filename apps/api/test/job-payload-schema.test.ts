@@ -26,9 +26,14 @@ const MINIMAL_PAYLOADS: Record<(typeof JOB_KINDS)[number], Record<string, unknow
   drama_calendar_refresh: {},
   drama_rankings_refresh: {},
   plugin_url_health: {},
+  mcp_audit_reconciliation: {},
 };
 
 describe("任务 payload 契约", () => {
+  it("RunJobInput.kind 枚举与 JOB_KINDS 一一对应", () => {
+    expect([...RunJobInput.shape.kind.options].sort()).toEqual([...JOB_KINDS].sort());
+  });
+
   it("Runner、REST/MCP 枚举与按类 schema 一一对应", () => {
     expect([...JOB_PAYLOAD_KINDS].sort()).toEqual([...JOB_KINDS].sort());
     for (const kind of JOB_KINDS) {

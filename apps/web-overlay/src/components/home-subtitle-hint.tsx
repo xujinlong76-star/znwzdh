@@ -96,22 +96,20 @@ export function HomeSubtitleHint({ tagline }: { tagline?: string }) {
   // 自动收起只压首次访问展示；搜索聚焦时照常出现（不受 autoHidden 影响）
   const collapsed = autoHidden && !searchFocused
 
-  // 首访提示条再削（2026-11-21，William 点选「首访往上加」）：
-  // 旧版是带边框+底色的卡片条（高 34px + 下边距 8px = 占 42px）；
-  // 新版退为无边框无底色的纯文本行：去边框/底色/圆角、纵向内边距清零、
-  // 下边距 8px → 4px，行高改由内容定（关闭钮 20px），占位 24px。
-  // 再加 6 秒后自动收起（max-h/opacity/margin 平滑过渡 500ms 到 0 高），
-  // 稳态首访与回访同高，提示的引导价值保留在前 6 秒与搜索聚焦时。
+  // 提示条轻量化 + 6 秒自动收起（2026-11-21）：
+  // 本地：带边框卡片 → 无边框无底色纯文本行（约 20px，关闭钮悬停显形）；
+  // main：6 秒后自动收起（max-h/opacity/margin 平滑过渡 500ms 到 0 高），
+  // 稳态首访与回访同高，引导价值保留在前 6 秒与搜索聚焦时。
   return (
     <div
       role="note"
       aria-label="副标题提示"
       aria-hidden={collapsed || undefined}
-      className={`overflow-hidden transition-all duration-500 ease-in-out ${
-        collapsed ? 'mb-0 max-h-0 opacity-0' : 'mb-1 max-h-8 opacity-100'
+      className={`group/hint hidden overflow-hidden transition-all duration-500 ease-in-out sm:block ${
+        collapsed ? 'mb-0 max-h-0 opacity-0' : 'mb-1.5 max-h-8 opacity-100'
       }`}
     >
-      <div className="flex items-center gap-2 px-2.5 text-xs text-muted-foreground">
+      <div className="flex items-center gap-2 px-0.5 text-xs leading-5 text-muted-foreground">
         <span className="min-w-0 flex-1 truncate">
           {searchFocused
             ? '输入关键词快速找站，支持拼音与语义；按 / 呼出超级搜索，按 Esc 收起。'
@@ -122,9 +120,9 @@ export function HomeSubtitleHint({ tagline }: { tagline?: string }) {
           onClick={dismiss}
           aria-label="关闭副标题提示"
           tabIndex={collapsed ? -1 : undefined}
-          className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer"
+          className="inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover/hint:opacity-100"
         >
-          <X className="h-3.5 w-3.5" />
+          <X className="h-3 w-3" />
         </button>
       </div>
     </div>

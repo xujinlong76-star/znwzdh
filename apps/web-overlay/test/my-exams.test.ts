@@ -2,7 +2,7 @@
  * 「我的考试」关注 + 考前清单（/exam 第二轮）测试：
  *  - 纯规则层 my-exams.ts：解析收敛、关注开关、节点勾选、进度与下一步；
  *  - 共享 hook useMyExams.ts：挂载后才读 localStorage、读写各一处、
- *    十一场卡片与首页条带共用同一份快照（见 test/use-my-exams.test.ts）；
+ *    十二场卡片与首页条带共用同一份快照（见 test/use-my-exams.test.ts）；
  *  - 源码守卫：岛只读事实源（不硬编码日期）、岛内无直接存储调用、
  *    小字与徽章配方合规、按钮 44px、真 checkbox、可勾选只对已关注开放。
  */
@@ -93,7 +93,7 @@ const DEC_20_0800_CST = Date.UTC(2026, 11, 20, 0, 0, 0)
 const DEC_13_0800_CST = Date.UTC(2026, 11, 13, 0, 0, 0)
 /** 2026-12-14 08:00 北京时间：军队文职笔试次日 */
 const DEC_14_0800_CST = Date.UTC(2026, 11, 14, 0, 0, 0)
-/** 2026-12-21 08:00 北京时间：十一场全过 */
+/** 2026-12-21 08:00 北京时间：考研已过（广东自考·1月 2027-01-09 未到） */
 const DEC_21_0800_CST = Date.UTC(2026, 11, 21, 0, 0, 0)
 
 describe('parseMyExams（不可信输入收敛）', () => {
@@ -156,7 +156,7 @@ describe('toggleFollow', () => {
 
   it('已结束且无可办节点的考试不再接受新关注（纵深防御：岛层按钮已禁用，纯函数层也写不进；U-106：仍有可办节点时放行，见下）', () => {
     const empty: MyExamsState = { followed: [], checked: {} }
-    // 国考 11-29 已过（11-30 时），考研十一场全过（12-21 时）
+    // 国考 11-29 已过（11-30 时），考研已过（12-21 时）
     expect(toggleFollow(empty, 'guokao', NOV_30_0800_CST)).toBe(empty)
     expect(toggleFollow(empty, 'kaoyan', DEC_21_0800_CST)).toBe(empty)
   })
@@ -265,11 +265,11 @@ describe('checkedCount / nextUncheckedNode', () => {
       followed: ['guokao'],
       checked: { guokao: ['准考证打印'] },
     }
-    // 准考证打印 11-23 已勾，下一个是 11-28 专业科目笔试（不是 11-29 公共科目）
-    expect(nextUncheckedNode(state, guokao)?.label).toBe('专业科目笔试')
+    // 准考证打印 11-23 已勾，下一个是 11-26 广东考区模拟核验（不是 11-28 专业科目笔试）
+    expect(nextUncheckedNode(state, guokao)?.label).toBe('广东考区模拟核验')
     const allDone: MyExamsState = {
       followed: ['guokao'],
-      checked: { guokao: ['准考证打印', '专业科目笔试', '公共科目笔试'] },
+      checked: { guokao: ['准考证打印', '广东考区模拟核验', '专业科目笔试', '公共科目笔试'] },
     }
     expect(nextUncheckedNode(allDone, guokao)).toBeUndefined()
   })
@@ -312,7 +312,7 @@ describe('nearestFollowedExam（已关注优先，首页条带挂载后用）', 
     ).toBe('kaoyan')
   })
 
-  it('十一场全过、关注场全部已结束返回 undefined', () => {
+  it('十二场未全过、关注场全部已结束返回 undefined', () => {
     const state: MyExamsState = { followed: ['guokao', 'cet', 'kaoyan'], checked: {} }
     expect(nearestFollowedExam(state, DEC_21_0800_CST)).toBeUndefined()
   })
@@ -368,19 +368,19 @@ describe('nextTodoNode（下一步待办：未勾选且未结束）', () => {
       followed: ['guokao'],
       checked: { guokao: ['准考证打印'] },
     }
-    expect(nextTodoNode(state, guokao, NOV_13_0800_CST)?.label).toBe('专业科目笔试')
+    expect(nextTodoNode(state, guokao, NOV_13_0800_CST)?.label).toBe('广东考区模拟核验')
   })
 
   it('全部未结束节点都勾完返回 undefined（不编假下一步）', () => {
     const state: MyExamsState = {
       followed: ['guokao'],
-      checked: { guokao: ['准考证打印', '专业科目笔试', '公共科目笔试'] },
+      checked: { guokao: ['准考证打印', '广东考区模拟核验', '专业科目笔试', '公共科目笔试'] },
     }
     expect(nextTodoNode(state, guokao, NOV_13_0800_CST)).toBeUndefined()
   })
 
   it('已结束但未勾的节点不再算待办', () => {
-    // 11-30 时国考三节点已全部结束，哪怕一个没勾也不再是下一步
+    // 11-30 时国考四节点已全部结束，哪怕一个没勾也不再是下一步
     const state: MyExamsState = { followed: ['guokao'], checked: {} }
     expect(nextTodoNode(state, guokao, NOV_30_0800_CST)).toBeUndefined()
     // 11-25 时四六级：口试（11-21–22）与口试准考证（11-17–22）已过未勾，跳到 12-01 笔试准考证

@@ -12,11 +12,14 @@ import {
   FolderPlus,
   Pin,
   Download,
+  LayoutGrid,
   Layers,
   Wand2,
   Undo2,
   Redo2,
   Trash2,
+  MoreHorizontal,
+  Package,
   X,
 } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
@@ -30,17 +33,30 @@ import {
   DropdownMenuTrigger,
 } from '@/registry/new-york/ui/dropdown-menu'
 import { Input } from '@/registry/new-york/ui/input'
-import { useHomeDIY, setHomeDiyPreview, type AccentColor } from '@/lib/modular/use-home-diy'
+import {
+  getHomeDiySelectionSnapshot,
+  useHomeDIY,
+  setHomeDiyPreview,
+  type AccentColor,
+} from '@/lib/modular/use-home-diy'
+import {
+  CARD_DISPLAY_MODE_OPTIONS,
+  getCardDisplayModeMeta,
+  normalizeCardDisplayMode,
+} from '@/lib/modular/card-display-modes'
 import { resetAllModuleWindowSizes } from '@/lib/modular/module-resize-store'
 import { HomeDIYBackupDialog } from '@/components/home-diy-backup-dialog'
 import { HomeDiyShareConfirmDialog } from '@/components/diy/home-diy-share-confirm-dialog'
 import { HomeDIYOutlineDialog, type OutlineDialogTab } from '@/components/home-diy-outline-dialog'
+import { LayoutPackStudioDialog } from '@/components/diy/layout-pack-studio-dialog'
+import { applyDeclarativeLayoutPackToStore } from '@/lib/modular/declarative-layout-pack'
+import { migrateLayoutToV2, reconcileBreakpointBlocks, type AvailableWorkspaceBlock, type InlineCustomSiteMeta } from '@/lib/modular/workspace-layout-v2'
 import { useFeatureMask } from '@/lib/modular/feature-mask-store'
 import { useDensity } from '@/components/density-provider'
 import { isAppleDevice } from '@/lib/platform'
 import { BUILTIN_DIY_PRESETS, clampCardOpacity, evaluateLayoutErgonomics, parseDiyShortcut, type DIYPreset } from '@/lib/modular/diy-presets'
 import { useTheme } from 'next-themes'
-import { useToast } from '@/components/ui/use-toast'
+import { toast } from '@/components/ui/use-toast'
 import { describeCorruptFavorites } from '@/lib/favorites-storage'
 import { cn } from '@/lib/utils'
 import { captureCurrentSceneState } from '@/components/scene-switcher'
@@ -126,10 +142,16 @@ export function HomeDIYToolbar({
     applySmartAutoTune,
     storageWarning,
     dismissStorageWarning,
+    workspaceLayoutV2,
+    outlineMode,
+    toggleOutlineMode,
+    setWorkspaceCompactType,
+    clearSelectedItems,
+    config,
   } = useHomeDIY()
+  const compactType = workspaceLayoutV2?.gridConfig.compactType ?? 'vertical'
 
   const { density, setDensity } = useDensity()
-  const { toast } = useToast()
 
   // 平台感知的撤销/重做标题：Mac 上重做是 Cmd+Shift+Z，Ctrl+Y 不可用；
   // navigator 只在客户端可读，挂载后再判，避免 SSR 与水合文案不一致。
@@ -152,6 +174,7 @@ export function HomeDIYToolbar({
   const [isAddCatOpen, setIsAddCatOpen] = useState(false)
   const [newCatTitle, setNewCatTitle] = useState('')
   const [isBackupOpen, setIsBackupOpen] = useState(false)
+  const [isPackStudioOpen, setIsPackStudioOpen] = useState(false)
   const [isManagerOpen, setIsManagerOpen] = useState(false)
   const [managerTab, setManagerTab] = useState<OutlineDialogTab>('outline')
   const [aiPrompt, setAiPrompt] = useState('')
@@ -234,11 +257,13 @@ export function HomeDIYToolbar({
   const toolbarRootRef = useRef<HTMLDivElement | null>(null)
   const previouslyFocusedRef = useRef<Element | null>(null)
   useEffect(() => {
+    document.documentElement.setAttribute('data-diy-editing', 'true')
     previouslyFocusedRef.current = document.activeElement
     toolbarRootRef.current
       ?.querySelector<HTMLElement>('button:not([disabled]), [href], input, [tabindex]:not([tabindex="-1"])')
       ?.focus()
     return () => {
+      document.documentElement.removeAttribute('data-diy-editing')
       const prev = previouslyFocusedRef.current
       window.setTimeout(() => {
         if (prev && prev.isConnected && prev instanceof HTMLElement) {
@@ -298,12 +323,16 @@ export function HomeDIYToolbar({
 
       if (e.key === 'Escape' && isEditingLayout) {
         e.preventDefault()
+        if (getHomeDiySelectionSnapshot().selectedItems.length > 0) {
+          clearSelectedItems()
+          return
+        }
         finishEditingRef.current()
       }
     }
     window.addEventListener('keydown', handleGlobalKey)
     return () => window.removeEventListener('keydown', handleGlobalKey)
-  }, [isEditingLayout])
+  }, [isEditingLayout, clearSelectedItems])
 
   // 预设悬停/聚焦预览：只覆盖快照与 data-density 属性，不提交、不落盘、不进撤销栈。
   // 悬停结束 / 菜单关闭 / 点击应用 / 组件卸载时都要清掉，否则预览值会一直盖着真实配置。
@@ -444,20 +473,19 @@ export function HomeDIYToolbar({
         <div
           ref={toolbarRootRef}
           data-diy-hud="true"
+          data-testid="diy-toolbar"
           className={cn(
-            'fixed left-1/2 lg:left-[calc(50%+110px)] -translate-x-1/2 z-50 pointer-events-auto',
+            'fixed left-1/2 -translate-x-1/2 z-50 pointer-events-auto',
             'bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.5rem)] sm:bottom-4',
-            'max-w-[92vw] w-max rounded-2xl',
-            'bg-white/90 dark:bg-slate-900/90 backdrop-blur-md shadow-2xl border border-slate-200/80 dark:border-slate-800/80 px-3 py-2',
-            // 横向滚动只发生在左侧控制簇里：右侧撤销/备份/重置/完成簇在滚动区之外，
-            // 窄屏上「完成」也不会被横向滚出视野（原来整条工具栏一起 overflow-x-auto，
-            // 完成按钮在滚动区最右端，手机上默认看不见）。
-            'flex items-center justify-between gap-2',
+            // Phase 1 A2 + 全视口居中防裁切：不硬编码侧栏偏移，确保侧栏收起或 1270px 视口下「✓ 完成」零裁切
+            'w-[calc(100vw-1rem)] sm:w-auto sm:max-w-[calc(100vw-2rem)] rounded-2xl',
+            'bg-white/92 dark:bg-slate-900/92 backdrop-blur-md shadow-2xl border border-slate-200/80 dark:border-slate-800/80 px-2 sm:px-3 py-1.5 sm:py-2',
+            'flex items-center justify-between gap-1.5 sm:gap-2',
             'animate-in fade-in slide-in-from-bottom-3 duration-200'
           )}
         >
-          {/* 左侧控制簇：快捷预设、智能自适应调优、卡片形态、速览坞 */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0 flex-1">
+          {/* 左侧控制簇：桌面端直出全部工具，窄视口（<lg）自动将低频工具收拢进「更多」弹出菜单，彻底杜绝溢出裁切 */}
+          <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1 overflow-hidden">
             {/* 快捷预设 */}
             <DropdownMenu onOpenChange={(open) => { if (!open) handlePresetHover(null) }}>
               <DropdownMenuTrigger asChild>
@@ -518,12 +546,12 @@ export function HomeDIYToolbar({
               </DropdownMenuContent>
             </DropdownMenu>
 
-            {/* 智能自适应调优 */}
+            {/* 智能自适应调优（lg+ 直出，窄视口收进「更多」菜单） */}
             <Button
               variant="outline"
               size="sm"
               onClick={handleRunSmartAutoTune}
-              className="min-h-11 px-2.5 rounded-xl text-xs gap-1.5 border-violet-500/30 text-violet-700 dark:text-violet-400 bg-violet-500/10 hover:bg-violet-500/20 font-medium"
+              className="hidden lg:inline-flex min-h-11 px-2.5 rounded-xl text-xs gap-1.5 shrink-0 border-violet-500/30 text-violet-700 dark:text-violet-200 bg-violet-500/10 dark:bg-violet-500/20 hover:bg-violet-500/20 font-medium"
               title="根据本地访问频次与星标收藏，提取高频 Top 站点至速览坞，优化分类次序并折叠长尾分类"
             >
               <Sparkles className="w-3.5 h-3.5 text-violet-500 animate-pulse" />
@@ -537,84 +565,90 @@ export function HomeDIYToolbar({
                   <CreditCard className="w-3.5 h-3.5 text-blue-500" />
                   <span className="hidden sm:inline">形态:</span>
                   <span className="font-semibold">
-                    {cardDisplayMode === 'minimal' || (cardDisplayMode as any) === 'mini-chip' ? '胶囊' : cardDisplayMode === 'compact' ? '紧凑' : cardDisplayMode === 'rich' ? '深度' : '标准'}
+                    {getCardDisplayModeMeta(cardDisplayMode).shortLabel}
                   </span>
                   <ChevronDown className="w-3 h-3 text-muted-foreground" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-48 p-1.5">
-                <DropdownMenuLabel className="text-xs text-muted-foreground">全局卡片形态</DropdownMenuLabel>
+              <DropdownMenuContent align="start" className="w-56 p-1.5">
+                <DropdownMenuLabel className="text-xs text-muted-foreground">
+                  全局网址展示风格（{CARD_DISPLAY_MODE_OPTIONS.length} 种）
+                </DropdownMenuLabel>
                 <DropdownMenuSeparator className="my-1" />
-                <DropdownMenuItem onClick={() => setCardDisplayMode('standard')} className={cn('min-h-11 text-xs flex items-center justify-between cursor-pointer', cardDisplayMode === 'standard' && 'font-bold text-primary')}>
-                  <span>标准图文 (均衡两行)</span>{cardDisplayMode === 'standard' && <Check className="w-3.5 h-3.5" />}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setCardDisplayMode('compact')} className={cn('min-h-11 text-xs flex items-center justify-between cursor-pointer', cardDisplayMode === 'compact' && 'font-bold text-primary')}>
-                  <span>紧凑条形 (单行简介)</span>{cardDisplayMode === 'compact' && <Check className="w-3.5 h-3.5" />}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setCardDisplayMode('minimal')} className={cn('min-h-11 text-xs flex items-center justify-between cursor-pointer', (cardDisplayMode === 'minimal' || (cardDisplayMode as any) === 'mini-chip') && 'font-bold text-primary')}>
-                  <span>⚡ 极速胶囊 (Mini Chip 零截断)</span>{(cardDisplayMode === 'minimal' || (cardDisplayMode as any) === 'mini-chip') && <Check className="w-3.5 h-3.5" />}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setCardDisplayMode('rich')} className={cn('min-h-11 text-xs flex items-center justify-between cursor-pointer', cardDisplayMode === 'rich' && 'font-bold text-primary')}>
-                  <span>深度丰富 (大图文光晕)</span>{cardDisplayMode === 'rich' && <Check className="w-3.5 h-3.5" />}
-                </DropdownMenuItem>
+                {CARD_DISPLAY_MODE_OPTIONS.map((opt) => {
+                  const active = normalizeCardDisplayMode(cardDisplayMode) === opt.id
+                  return (
+                    <DropdownMenuItem
+                      key={opt.id}
+                      onClick={() => setCardDisplayMode(opt.id)}
+                      className={cn(
+                        'min-h-10 text-xs flex items-center justify-between cursor-pointer gap-2',
+                        active && 'font-bold text-primary',
+                      )}
+                    >
+                      <span className="truncate">{opt.label} ({opt.badge})</span>
+                      {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                    </DropdownMenuItem>
+                  )
+                })}
               </DropdownMenuContent>
             </DropdownMenu>
 
-            {/* 首屏常驻速览星标坞开关 */}
+            {/* 首屏常驻速览星标坞开关（xl+ 直出，窄视口收进「更多」） */}
             <Button
               variant={speedDialEnabled ? 'default' : 'outline'}
               size="sm"
               onClick={toggleSpeedDial}
-              className={cn('min-h-11 px-2.5 rounded-xl text-xs gap-1 border-border/70 transition-all', speedDialEnabled ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-600 shadow-xs' : 'text-muted-foreground hover:text-foreground')}
+              className={cn('hidden xl:inline-flex min-h-11 px-2.5 rounded-xl text-xs gap-1 shrink-0 border-border/70 transition-all', speedDialEnabled ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-600 shadow-xs' : 'text-muted-foreground hover:text-foreground')}
               title="开启或关闭首屏常驻速览星标坞"
             >
               <Pin className={cn('w-3.5 h-3.5', speedDialEnabled ? 'fill-white' : 'text-amber-500')} />
-              <span className="hidden sm:inline">速览坞:</span>
+              <span>速览坞:</span>
               <span>{speedDialEnabled ? '已开' : '关'}</span>
             </Button>
 
-            {/* 美学背景、列数与强调色 */}
+            {/* 美学背景、列数与强调色（md+ 直出） */}
             <DropdownMenu onOpenChange={(open) => { if (!open) commitOpacityDraft() }}>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="outline"
                   size="sm"
-                  className="min-h-11 px-2 rounded-xl text-xs gap-1 border-border/70"
+                  className="hidden md:inline-flex min-h-11 px-2 rounded-xl text-xs gap-1 shrink-0 border-border/70"
                   title="美学背景、网格列数与强调色"
                 >
                   <Palette className="w-3.5 h-3.5 text-pink-500" />
-                  <span className="hidden sm:inline">美学</span>
+                  <span className="hidden lg:inline">美学</span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-60 p-2">
+              <DropdownMenuContent align="start" className="w-72 p-2.5">
                 <DropdownMenuLabel className="text-xs text-muted-foreground px-1">网格密度与间距</DropdownMenuLabel>
-                <div className="grid grid-cols-3 gap-1 p-1">
+                <div className="grid grid-cols-3 gap-1.5 p-1">
                   <Button
                     type="button"
                     variant={density === 'spacious' ? 'default' : 'outline'}
                     size="sm"
                     onClick={() => setDensity('spacious')}
-                    className="min-h-11 text-xs px-1"
+                    className="min-h-9 text-xs px-2"
                   >
-                    宽松 (Spacious)
+                    宽松
                   </Button>
                   <Button
                     type="button"
                     variant={density === 'comfortable' ? 'default' : 'outline'}
                     size="sm"
                     onClick={() => setDensity('comfortable')}
-                    className="min-h-11 text-xs px-1"
+                    className="min-h-9 text-xs px-2"
                   >
-                    标准 (Default)
+                    标准
                   </Button>
                   <Button
                     type="button"
                     variant={density === 'dense' ? 'default' : 'outline'}
                     size="sm"
                     onClick={() => setDensity('dense')}
-                    className="min-h-11 text-xs px-1"
+                    className="min-h-9 text-xs px-2"
                   >
-                    紧凑 (Dense)
+                    紧凑
                   </Button>
                 </div>
                 <DropdownMenuSeparator className="my-1.5" />
@@ -687,7 +721,48 @@ export function HomeDIYToolbar({
               </DropdownMenuContent>
             </DropdownMenu>
 
-            {/* 大纲与功能矩阵管理 */}
+            {/* Phase 2：大纲全景切换（md+ 直出，窄屏同步收进「更多」菜单） */}
+            <Button
+              variant={outlineMode ? 'default' : 'outline'}
+              size="sm"
+              data-testid="diy-btn-outline"
+              aria-pressed={outlineMode}
+              onClick={toggleOutlineMode}
+              className={cn(
+                'hidden md:inline-flex min-h-11 px-2.5 rounded-xl text-xs gap-1 shrink-0',
+                outlineMode
+                  ? 'bg-primary text-primary-foreground border-primary hover:bg-primary/90 shadow-xs font-semibold'
+                  : 'border-border/70',
+              )}
+              title="切换紧凑大纲全景态：所有区块折叠为紧凑胶囊，像拼积木一样俯瞰并排与调序"
+              aria-label={outlineMode ? '退出大纲全景模式' : '开启大纲全景模式'}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">{outlineMode ? '退出大纲' : '大纲全景'}</span>
+            </Button>
+
+            {/* Phase 2：吸附策略切换（xl+ 直出，中窄视口自动收拢进「更多」菜单，保证 375px–1440px 工具栏零裁切） */}
+            <Button
+              variant="outline"
+              size="sm"
+              data-testid="diy-compact-type-toggle"
+              onClick={() => setWorkspaceCompactType(compactType === 'vertical' ? null : 'vertical')}
+              className={cn(
+                'hidden xl:inline-flex min-h-11 px-2 rounded-xl text-xs gap-1 shrink-0',
+                compactType === null
+                  ? 'border-category/40 bg-category/10 text-category-foreground'
+                  : 'border-border/70',
+              )}
+              title={
+                compactType === 'vertical'
+                  ? '当前：自动紧凑吸附（缩小列宽时自动左右并排对齐），点击切换为自由留白'
+                  : '当前：自由留白模式（允许任意空隙摆放），点击切换为自动紧凑吸附'
+              }
+            >
+              <span>{compactType === 'vertical' ? '自动吸附' : '自由留白'}</span>
+            </Button>
+
+            {/* 大纲与功能矩阵管理（2xl+ 直出，中窄视口收拢进「更多」菜单，保证 375px–1440px 底部栏零裁切） */}
             <Button
               variant="outline"
               size="sm"
@@ -695,33 +770,34 @@ export function HomeDIYToolbar({
                 setManagerTab('outline')
                 setIsManagerOpen(true)
               }}
-              className="min-h-11 px-2 rounded-xl text-xs gap-1 border-border/70"
+              className="hidden min-[1536px]:inline-flex! min-h-11 px-2 rounded-xl text-xs gap-1 shrink-0 border-border/70"
               title="主分类全景大纲与功能矩阵管理器"
               aria-label="大纲与功能矩阵管理器"
             >
               <Layers className="w-3.5 h-3.5 text-indigo-500" />
-              <span className="hidden sm:inline">大纲/矩阵</span>
+              <span>大纲/矩阵</span>
             </Button>
 
-            {/* 时间轴回收站入口 */}
+            {/* 时间轴回收站入口（md+ 直出，窄屏收进「更多」菜单） */}
             <Button
               variant="outline"
               size="sm"
+              data-testid="diy-btn-trash"
               onClick={() => {
                 setManagerTab('trash')
                 setIsManagerOpen(true)
               }}
               className={cn(
-                'min-h-11 px-2 rounded-xl text-xs gap-1',
+                'hidden md:inline-flex min-h-11 px-2 rounded-xl text-xs gap-1 shrink-0',
                 trashBin.length > 0 || totalPrunedCount > 0
-                  ? 'border-amber-500/40 text-amber-700 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20'
+                  ? 'border-amber-500/40 text-amber-700 dark:text-amber-300 bg-amber-500/10 dark:bg-amber-500/20 hover:bg-amber-500/20'
                   : 'border-border/70'
               )}
               title="打开时间轴回收站，一键恢复任意已删减模块或站点"
               aria-label="回收站：恢复已删减模块或站点"
             >
               <Trash2 className="w-3.5 h-3.5 text-amber-500" />
-              <span className="hidden sm:inline">回收站</span>
+              <span className="hidden lg:inline">回收站</span>
               {(trashBin.length > 0 || totalPrunedCount > 0) && (
                 <span className="text-[10px] font-mono px-1 rounded-full bg-amber-500/20">
                   {Math.max(trashBin.length, totalPrunedCount)}
@@ -729,22 +805,112 @@ export function HomeDIYToolbar({
               )}
             </Button>
 
-            {/* 新建分类 */}
+            {/* 新建分类（md+ 直出，窄屏收进「更多」菜单） */}
             <Button
               variant="outline"
               size="sm"
               onClick={() => setIsAddCatOpen(true)}
-              className="min-h-11 px-2 rounded-xl text-xs gap-1 border-emerald-500/40 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20"
+              className="hidden md:inline-flex min-h-11 px-2 rounded-xl text-xs gap-1 shrink-0 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 dark:bg-emerald-500/20 hover:bg-emerald-500/20"
               title="新建专属分类"
               aria-label="新建专属分类"
             >
               <FolderPlus className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">新建</span>
+              <span className="hidden lg:inline">新建</span>
             </Button>
+
+            {/* 窄视口低频工具收纳菜单（< 2xl 可见）：按断点精准去重，不在当前已直出的主栏项上重复出现 */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  data-testid="diy-toolbar-more"
+                  className="min-[1536px]:hidden! min-h-11 px-2 rounded-xl text-xs gap-1 shrink-0 border-border/70"
+                  title="更多排版工具（大纲矩阵 / 场景保存 / 导入导出 / 重置）"
+                  aria-label="更多排版工具"
+                >
+                  <MoreHorizontal className="w-4 h-4" />
+                  <span className="hidden sm:inline">更多</span>
+                  {(trashBin.length > 0 || totalPrunedCount > 0) && (
+                    <span className="md:hidden text-[10px] font-mono px-1 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300">
+                      {Math.max(trashBin.length, totalPrunedCount)}
+                    </span>
+                  )}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-64 p-1.5">
+                <DropdownMenuLabel className="text-xs text-muted-foreground">更多排版工具</DropdownMenuLabel>
+                <DropdownMenuSeparator className="my-1" />
+                <DropdownMenuItem onClick={toggleOutlineMode} className="md:hidden min-h-10 text-xs gap-2 cursor-pointer whitespace-nowrap">
+                  <LayoutGrid className="w-3.5 h-3.5 shrink-0 text-primary" />
+                  <span>{outlineMode ? '退出大纲全景态' : '开启大纲全景态'}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => setWorkspaceCompactType(compactType === 'vertical' ? null : 'vertical')}
+                  className="xl:hidden min-h-10 text-xs gap-2 cursor-pointer whitespace-nowrap"
+                >
+                  <Sparkles className="w-3.5 h-3.5 shrink-0 text-category" />
+                  <span>吸附：{compactType === 'vertical' ? '自动吸附 → 自由留白' : '自由留白 → 自动吸附'}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setIsAddCatOpen(true)} className="md:hidden min-h-10 text-xs gap-2 cursor-pointer">
+                  <FolderPlus className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>新建专属分类</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => {
+                    setManagerTab('trash')
+                    setIsManagerOpen(true)
+                  }}
+                  className="md:hidden min-h-10 text-xs gap-2 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5 text-amber-500" />
+                  <span>回收站 ({Math.max(trashBin.length, totalPrunedCount)})</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => {
+                    setManagerTab('outline')
+                    setIsManagerOpen(true)
+                  }}
+                  className="min-h-10 text-xs gap-2 cursor-pointer"
+                >
+                  <Layers className="w-3.5 h-3.5 text-indigo-500" />
+                  <span>分类大纲与模块开关</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleRunSmartAutoTune} className="lg:hidden min-h-10 text-xs gap-2 cursor-pointer">
+                  <Sparkles className="w-3.5 h-3.5 text-violet-500" />
+                  <span>智能自适应调优</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={toggleSpeedDial} className="xl:hidden min-h-10 text-xs gap-2 cursor-pointer">
+                  <Pin className="w-3.5 h-3.5 text-amber-500" />
+                  <span>首屏速览坞：{speedDialEnabled ? '已开启' : '已关闭'}</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator className="my-1" />
+                <DropdownMenuItem onClick={handleSaveAsScene} className="xl:hidden min-h-10 text-xs gap-2 cursor-pointer">
+                  <Layers className="w-3.5 h-3.5 text-primary" />
+                  <span>一键存为我的场景</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  data-testid="diy-menu-pack-studio"
+                  onClick={() => setIsPackStudioOpen(true)}
+                  className="min-h-10 text-xs gap-2 cursor-pointer"
+                >
+                  <Package className="w-3.5 h-3.5 text-primary" />
+                  <span>打包与分享布局插件包</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setIsBackupOpen(true)} className="xl:hidden min-h-10 text-xs gap-2 cursor-pointer">
+                  <Download className="w-3.5 h-3.5 text-muted-foreground" />
+                  <span>布局 JSON 备份与导入</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleReset} className="xl:hidden min-h-10 text-xs gap-2 cursor-pointer text-destructive-text">
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>恢复系统默认排版</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
 
-          {/* 右侧动作控制簇：撤销、重做、蓝图JSON、重置、完成编排 */}
-          <div className="flex items-center gap-1 shrink-0 ml-auto">
+          {/* 右侧主操作控制簇（shrink-0）：撤销、重做、完成编排在 375px–1440px 永远固定可见零裁切 */}
+          <div className="flex items-center gap-0.5 sm:gap-1 shrink-0 ml-auto">
             {/* 撤销 / 重做 */}
             <Button
               variant="ghost"
@@ -752,7 +918,7 @@ export function HomeDIYToolbar({
               disabled={!canUndo}
               onClick={undo}
               className={cn(
-                'h-8 w-8 rounded-full',
+                'h-9 w-9 sm:h-8 sm:w-8 rounded-full shrink-0',
                 !canUndo ? 'opacity-30 cursor-not-allowed' : 'hover:bg-muted text-muted-foreground hover:text-foreground'
               )}
               title={isMac ? '撤销 (↩ ⌘Z)' : '撤销 (↩ Ctrl+Z)'}
@@ -766,7 +932,7 @@ export function HomeDIYToolbar({
               disabled={!canRedo}
               onClick={redo}
               className={cn(
-                'h-8 w-8 rounded-full',
+                'h-9 w-9 sm:h-8 sm:w-8 rounded-full shrink-0',
                 !canRedo ? 'opacity-30 cursor-not-allowed' : 'hover:bg-muted text-muted-foreground hover:text-foreground'
               )}
               title={isMac ? '重做 (↪ ⌘⇧Z)' : '重做 (↪ Ctrl+Y)'}
@@ -775,55 +941,63 @@ export function HomeDIYToolbar({
               <Redo2 className="w-3.5 h-3.5" />
             </Button>
 
-            {/* 一键存为场景：当前置顶 + 皮肤 + 布局存成新场景 */}
+            {/* 一键存为场景 / 蓝图 JSON / 重置（xl+ 直出，窄视口已收进「更多」菜单） */}
             <Button
               variant="ghost"
               size="icon"
               onClick={handleSaveAsScene}
-              className="h-11 w-11 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted"
+              className="hidden xl:inline-flex h-8 w-8 rounded-full shrink-0 text-muted-foreground hover:text-foreground hover:bg-muted"
               title="一键存为场景：把当前置顶、皮肤与布局存成我的场景"
               aria-label="一键存为场景"
             >
               <Layers className="w-3.5 h-3.5" />
             </Button>
-
-            {/* 蓝图 JSON 管理 */}
+            <Button
+              variant="ghost"
+              size="icon"
+              data-testid="diy-btn-pack"
+              onClick={() => setIsPackStudioOpen(true)}
+              className="hidden lg:inline-flex h-8 w-8 rounded-full shrink-0 text-primary hover:bg-primary/10"
+              title="打包与分享布局插件包（导出 JSON / 分享码 / 发布至本地插件精选）"
+              aria-label="打包与分享布局插件包"
+            >
+              <Package className="w-3.5 h-3.5" />
+            </Button>
             <Button
               variant="ghost"
               size="icon"
               onClick={() => setIsBackupOpen(true)}
-              className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted"
+              className="hidden xl:inline-flex h-8 w-8 rounded-full shrink-0 text-muted-foreground hover:text-foreground hover:bg-muted"
               title="排版蓝图 JSON 导入与导出"
               aria-label="排版蓝图 JSON 导入与导出"
             >
               <Download className="w-3.5 h-3.5" />
             </Button>
-
-            {/* 一键重置 */}
             <Button
               variant="ghost"
               size="icon"
               onClick={handleReset}
-              className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted"
+              className="hidden xl:inline-flex h-8 w-8 rounded-full shrink-0 text-muted-foreground hover:text-foreground hover:bg-muted"
               title="🔄 恢复系统默认排版，同时恢复所有已删减功能"
               aria-label="恢复系统默认排版，同时恢复所有已删减功能"
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </Button>
 
-            <div className="h-4 w-px bg-border/60 mx-1" />
+            <div className="h-4 w-px bg-border/60 mx-0.5 sm:mx-1 shrink-0" />
 
             {/* 完成编排 */}
             <Button
               variant="default"
               size="sm"
+              data-testid="diy-btn-done"
               onClick={handleFinishEditing}
-              className="min-h-11 px-3.5 rounded-xl text-xs font-bold gap-1 bg-primary text-primary-foreground shadow-sm hover:opacity-90"
+              className="min-h-10 sm:min-h-11 px-3 sm:px-3.5 rounded-xl text-xs font-bold gap-1 shrink-0 bg-primary text-primary-foreground shadow-sm hover:opacity-90"
               title="保存并退出编排模式 (快捷键: Esc)"
             >
-              <Check className="w-3.5 h-3.5" />
-              <span>✓ 完成</span>
-              <kbd className="hidden sm:inline-block sm:pointer-coarse:hidden text-[10px] px-1 py-0.2 bg-primary-foreground/20 rounded font-mono ml-0.5">
+              <Check className="w-3.5 h-3.5 shrink-0" />
+              <span className="whitespace-nowrap">完成</span>
+              <kbd className="hidden md:inline-block sm:pointer-coarse:hidden text-[10px] px-1 py-0.2 bg-primary-foreground/20 rounded font-mono ml-0.5">
                 Esc
               </kbd>
             </Button>
@@ -887,6 +1061,70 @@ export function HomeDIYToolbar({
         onTitleChange={setNewCatTitle}
         onCreate={handleCreateCategory}
       />
+
+      {/* Phase 3 模块 D：打包与分享布局插件包工作室 */}
+      {isPackStudioOpen && (() => {
+        const availableBlocks: AvailableWorkspaceBlock[] = allCategoryIds.map((id) => ({
+          id,
+          type: customCategories.some((c) => c.id === id) ? 'custom_group' : 'category',
+          refId: id,
+        }))
+        const rawV2 = workspaceLayoutV2 ?? migrateLayoutToV2(config, { catalogCategoryIds: allCategoryIds })
+        const effectiveV2 = {
+          ...rawV2,
+          breakpoints: {
+            lg: reconcileBreakpointBlocks(rawV2, 'lg', availableBlocks),
+            md: reconcileBreakpointBlocks(rawV2, 'md', availableBlocks),
+            sm: reconcileBreakpointBlocks(rawV2, 'sm', availableBlocks),
+          },
+        }
+        const knownIds = new Set<string>()
+        const siteLookup = new Map<string, { title: string; href: string; icon?: string; description?: string }>()
+        const inlineCustomSites: Record<string, InlineCustomSiteMeta> = {}
+        for (const c of categories) {
+          for (const it of c.items || []) {
+            if (it?.id) {
+              knownIds.add(it.id)
+              siteLookup.set(it.id, { title: it.title, href: it.href, icon: it.icon, description: it.description })
+            }
+          }
+          for (const sub of c.subCategories || []) {
+            for (const it of sub.items || []) {
+              if (it?.id) {
+                knownIds.add(it.id)
+                siteLookup.set(it.id, { title: it.title, href: it.href, icon: it.icon, description: it.description })
+              }
+            }
+          }
+        }
+        for (const cc of customCategories) {
+          for (const it of cc.items || []) {
+            knownIds.add(it.id)
+            siteLookup.set(it.id, { title: it.title, href: it.href, icon: it.icon, description: it.description })
+            inlineCustomSites[it.id] = {
+              title: it.title,
+              url: it.href,
+              ...(it.icon ? { icon: it.icon } : {}),
+              ...(it.description ? { desc: it.description } : {}),
+            }
+          }
+        }
+        return (
+          <LayoutPackStudioDialog
+            open={isPackStudioOpen}
+            onOpenChange={setIsPackStudioOpen}
+            layout={effectiveV2}
+            categoryTitleMap={categoryTitleMap}
+            inlineCustomSites={inlineCustomSites}
+            availableBlocks={availableBlocks}
+            knownSiteIds={knownIds}
+            siteLookup={siteLookup}
+            onApplyPack={(pack, mode) =>
+              applyDeclarativeLayoutPackToStore(pack, mode, availableBlocks, knownIds, siteLookup)
+            }
+          />
+        )
+      })()}
     </>
   )
 }

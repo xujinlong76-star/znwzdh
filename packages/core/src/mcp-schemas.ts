@@ -202,6 +202,17 @@ export const GetTrendingInput = z.object({
   limit: z.number().int().min(1).max(50).default(10).describe("返回条数上限"),
 });
 
+/** MCP 全网热榜流（对齐 GET /api/hotlist）：按 source 分组，可选按来源筛选 */
+export const GetHotlistInput = z.object({
+  source: z.string().max(80).optional().describe("只取指定来源（如 36kr / producthunt），省略返回全部"),
+  limit: z.number().int().min(1).max(50).default(10).describe("每个来源返回条数上限"),
+});
+
+/** MCP 当日/指定日简报（对齐 GET /api/brief/today，纯读不生成） */
+export const GetTodayBriefInput = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("YYYY-MM-DD，省略取今天"),
+});
+
 export const ListTagsInput = z.object({
   minCount: z.number().int().min(1).default(1).describe("最少关联站点数"),
   limit: z.number().int().min(1).max(200).default(50).describe("返回条数上限"),
@@ -237,8 +248,9 @@ export const RunJobInput = z.object({
     "drama_calendar_refresh",
     "drama_rankings_refresh",
     "plugin_url_health",
-  ]).describe("任务类型：health_check (健康巡检), refetch_metadata (重抓元数据), recompute_rank (重排热度), reindex (重建检索索引), site_self_healing (死链自愈诊断), token_audit (API 凭据过期与闲置巡检), purge_trash (过期回收站物理清理), taxonomy_audit (分类标签体系审计), data_retention (events/audit_logs 数据保留与明细聚合；cleanup 只 dry-run，rollup 可选 apply), plugin_governance (插件治理巡检), user_data_audit (用户数据质量巡检), backup_restore (按 staging 计划恢复站点), hotlist_refresh (全网热榜逐源刷新缓存), daily_brief (生成当天每日简报), drama_update_check (短剧新集检查), drama_calendar_refresh (短剧开播日历刷新), drama_rankings_refresh (短剧真榜单刷新), plugin_url_health (搜索包 URL 健康探活：每天对 search-pack 种子 URL 探活一次，只记事件与审计，不自动下架)"),
-  payload: z.record(z.string(), z.unknown()).optional().describe("任务参数（按 kind 校验：health_check 可选 siteId/limit；refetch_metadata/site_self_healing 必填 siteId；reindex 可选 siteIds/targets/vectors；token_audit 可选 expiringDays/dormantDays；purge_trash 可选 olderThanDays；taxonomy_audit 可选 dryRun/siteLimit；data_retention 支持 mode=cleanup|rollup、apply、maxDays、maxGroups、maxScan、telemetryDays；backup_restore 必填 stagingPath）"),
+    "mcp_audit_reconciliation",
+  ]).describe("任务类型：health_check (健康巡检), refetch_metadata (重抓元数据), recompute_rank (重排热度), reindex (重建检索索引), site_self_healing (死链自愈诊断), token_audit (API 凭据过期与闲置巡检), purge_trash (过期回收站物理清理), taxonomy_audit (分类标签体系审计), data_retention (events/audit_logs 数据保留与明细聚合；cleanup 只 dry-run，rollup 可选 apply), plugin_governance (插件治理巡检), user_data_audit (用户数据质量巡检), backup_restore (按 staging 计划恢复站点), hotlist_refresh (全网热榜逐源刷新缓存), daily_brief (生成当天每日简报), drama_update_check (短剧新集检查), drama_calendar_refresh (短剧开播日历刷新), drama_rankings_refresh (短剧真榜单刷新), plugin_url_health (搜索包 URL 健康探活：每天对 search-pack 种子 URL 探活一次，只记事件与审计，不自动下架), mcp_audit_reconciliation (MCP 审计/配额双写对账 ADR-0010：核对 SUM(mcp:quota:*) 与 COUNT(mcp.tool.call) 是否严格相等，超阈值告警、连续 2 天升 P0，并清理 8 天前配额键)"),
+  payload: z.record(z.string(), z.unknown()).optional().describe("任务参数（按 kind 校验：health_check 可选 siteId/limit；refetch_metadata/site_self_healing 必填 siteId；reindex 可选 siteIds/targets/vectors；token_audit 可选 expiringDays/dormantDays；purge_trash 可选 olderThanDays；taxonomy_audit 可选 dryRun/siteLimit；data_retention 支持 mode=cleanup|rollup、apply、maxDays、maxGroups、maxScan、telemetryDays；backup_restore 必填 stagingPath；mcp_audit_reconciliation 可选 windowStart/windowEnd（毫秒时间戳，测试造数用，缺省取前一日 UTC 整天）"),
   /**
    * 破坏性任务（backup_restore / purge_trash / data_retention apply）的确认位。
    * REST 的 POST /api/jobs 会强制它；MCP 的 run_job 本身已是 admin-only，不额外要求。
@@ -869,6 +881,16 @@ export const MCP_TOOL_DEFS: ToolDefinition[] = [
     name: "get_trending",
     description: "获取热度榜（近 7 天点击 + 收藏 − 年龄惩罚，由 recompute_rank 任务重算）。适合回答「最近什么网站最热门」。",
     scope: "read", inputSchema: GetTrendingInput, mutating: false,
+  },
+  {
+    name: "get_hotlist",
+    description: "读取全网热榜流（对齐站内 /api/hotlist）：按来源分组返回实时热榜条目与抓取状态，可按来源筛选。空结果或抓取失败会带 degraded 标注，不返回编造数据。适合回答「现在各平台有什么热门 AI 项目/工具」。",
+    scope: "read", inputSchema: GetHotlistInput, mutating: false,
+  },
+  {
+    name: "get_today_brief",
+    description: "读取当日（或指定日）简报：热点精选与新收录站点。纯只读：当天尚未生成时返回明确提示，不会触发生成。适合回答「今天有什么新站点/热点」。",
+    scope: "read", inputSchema: GetTodayBriefInput, mutating: false,
   },
   {
     name: "list_tags",

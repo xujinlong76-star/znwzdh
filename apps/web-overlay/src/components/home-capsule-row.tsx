@@ -1,29 +1,20 @@
 'use client'
 
 /**
- * 首页首屏合并胶囊行（2026-11-20 首屏瘦身）：
- * 将「工作区胶囊行（WorkspaceFilter）」与「运营胶囊行（HomeMicroStrip）」
- * 合并为一行，替代原来上下两行（~63px + ~46px），单行约 44px。
+ * 首页首屏精简工作区行（2026-11-24 P1-3 + P2-5 深度融合升级）：
  *
- * - 工作区 5 个 Tab（全部探索 / 研发全栈 / UI & 设计 / AI 实验室 / 效率创作）
- *   与运营 4 个胶囊（短剧 / AI 找站 / 插件精选 / 向导）同处一个
- *   HorizontalScrollFade 横向滚动行（滚轮横滚、mask 渐隐、左右箭头）；
- * - <1024px（lg 以下）只留「全部探索」＋「AI 找站」两个入口 inline，
- *   其余进「更多」折叠菜单（DropdownMenu，点击触发与 inline 同款动作）；
- * - 时段场景推荐（daypart）沿用 WorkspaceFilter 同款逻辑（useClientHour，
- *   服务端快照恒 null，水合安全），仅 lg+ 显示；
- * - 三个小窗（短剧 / 插件 / AI 找站）仍 dynamic({ ssr: false }) 按需加载，
- *   不进首屏包。
- *
- * 旧组件 workspace-filter.tsx / home-micro-strip.tsx 保留（daypart 与
- * 横向渐隐守卫读其源码），首页不再直接渲染它们。
+ * - 桌面端（md+）：彻底移除与顶栏/DIY 弹窗重复的运营胶囊（插件精选、向导与设首页），
+ *   回归纯粹的「5 大工作区角色切换 + 时段推荐」，紧凑到在 xl (1280px+) 即可与高频直达坞
+ *   HomeQuickDock 并排单行，直接再省一整行 ~48px 首屏高度；
+ * - 移动端（<md）：将独立的「山羊胡导航」标题行与「全部探索 / 更多」胶囊行融合成
+ *   单行紧致顶栏（左品牌标题 role="heading" aria-level={1}，右工作区与快捷下拉），
+ *   立省 ~48px 首屏垂直空间，且全页仍严格维持单 h1 SEO 契约；
+ * - 三个按需小窗（短剧 / 插件 / AI 找站）仍走 dynamic({ ssr: false })，不进首屏包。
  */
 import { useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
 import dynamic from 'next/dynamic'
-import { ArrowRight, ChevronDown, Clapperboard, Compass, Puzzle, Sparkles } from 'lucide-react'
+import { ArrowRight, ChevronDown, Clapperboard, Compass, Puzzle, Sparkles, Zap } from 'lucide-react'
 import { useWatchlist } from '@/hooks/useWatchlist'
-import { HorizontalScrollFade } from '@/components/horizontal-scroll-fade'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,6 +25,11 @@ import {
 } from '@/registry/new-york/ui/dropdown-menu'
 import { WORKSPACES, type WorkspaceId } from '@/lib/workspaces'
 import {
+  dramaExposureAllowed,
+  isDramaContextCategory,
+} from '@/lib/modular/workspace-presets'
+import { useDramaHotlistOptIn } from '@/hooks/useDramaHotlistOptIn'
+import {
   DAYPART_PLACEHOLDER,
   daypartText,
   describeDaypart,
@@ -43,9 +39,7 @@ import {
 import { useUserPreference } from '@/lib/user-preferences'
 import type { CinemaInitialData } from '@/components/home-drama-cinema'
 import type { HubPluginItem } from '@/lib/navhub-api'
-import { MARKETPLACE_CATEGORIES_PATH } from '@/lib/plugins/marketplace-categories'
 import { ONBOARDING_DISMISSED_VALUE, ONBOARDING_STORAGE_KEY } from '@/lib/onboarding'
-import { HOMEPAGE_BANNER_DISMISSED_KEY } from '@/lib/growth-lazy'
 import { cn } from '@/lib/utils'
 
 const DramaMiniDialog = dynamic(
@@ -71,18 +65,24 @@ export interface HomeCapsuleRowProps {
   activeWorkspace?: string
   initialSceneParam?: string | null
   onWorkspaceChange: (id: WorkspaceId) => void
+  /**
+   * P0-2 / Step 2：移动端顶行的「快捷坞」入口（<md 时坞整行隐藏，
+   * 由该回调打开同一个全部站点弹窗，首屏省一整行）。不传则不渲染该入口。
+   */
+  onOpenQuickDock?: () => void
 }
 
 export function HomeCapsuleRow({
   cinemaInitial,
   pluginItems,
   showDramaCapsule = true,
-  showAiCapsule = true,
+  showAiCapsule: _showAiCapsule = true,
   showGuideBadge = true,
   onOpenGuideTab,
   activeWorkspace,
   initialSceneParam = null,
   onWorkspaceChange,
+  onOpenQuickDock,
 }: HomeCapsuleRowProps) {
   const { ready: watchlistReady, entries: watchlistEntries } = useWatchlist()
   const [dramaOpen, setDramaOpen] = useState(false)
@@ -90,8 +90,7 @@ export function HomeCapsuleRow({
   const [aiOpen, setAiOpen] = useState(false)
   const [guidePending, setGuidePending] = useState(false)
 
-  // 时段推荐（与 workspace-filter.tsx 同款接线，水合安全）：
-  // 小时只在客户端算，服务端快照恒 null，首帧两边都渲染占位。
+  // 时段推荐（水合安全：小时仅客户端计算）
   const daypartSceneEnabled = useUserPreference('daypartSceneEnabled')
   const hour = useClientHour()
   const daypart = useMemo(() => {
@@ -105,11 +104,15 @@ export function HomeCapsuleRow({
 
   useEffect(() => {
     try {
+      // F2（SPEC §3.4 / AC-1.4）：徽章显隐只由引导键单独决定。
+      // 设首页键 HOMEPAGE_BANNER_DISMISSED_KEY 只管首页横幅，不再参与该判据
+      // （旧的 `!(onboardingDismissed && homepageClaimed)` 让「已设首页但没关引导」
+      // 的人看不到徽章，两键 AND 且语义相反）。
       const onboardingDismissed =
         window.localStorage.getItem(ONBOARDING_STORAGE_KEY) === ONBOARDING_DISMISSED_VALUE
-      const homepageClaimed = window.localStorage.getItem(HOMEPAGE_BANNER_DISMISSED_KEY) === '1'
-      setGuidePending(!(onboardingDismissed && homepageClaimed))
+      setGuidePending(!onboardingDismissed)
     } catch {
+      // fail-open（不得倒退成静默隐藏）：localStorage 读失败时照常显示徽章
       setGuidePending(true)
     }
   }, [])
@@ -121,11 +124,18 @@ export function HomeCapsuleRow({
   }, [initialSceneParam])
 
   const latestWatch = watchlistReady && watchlistEntries.length > 0 ? watchlistEntries[0] : null
-  const topPlugins = pluginItems?.slice(0, 2) ?? []
-  const hideDramaForWorkspace = activeWorkspace === 'dev' || activeWorkspace === 'ai'
-  const showDrama = showDramaCapsule && !hideDramaForWorkspace
+  const diyOptIn = useDramaHotlistOptIn()
+  const inDramaCategoryContext =
+    isDramaContextCategory(String(activeWorkspace ?? '')) ||
+    activeWorkspace === 'short-drama'
+  const showDrama =
+    showDramaCapsule && dramaExposureAllowed({ inDramaCategoryContext, diyOptIn })
 
-  // 工作区 Tab 键盘漫游（roving tabindex，←/→ 切换）——与 WorkspaceFilter 同款。
+  const currentWorkspace =
+    WORKSPACES.find((ws) => ws.id === activeWorkspace) ?? WORKSPACES[0]!
+  const ActiveWsIcon = currentWorkspace.icon
+
+  // 工作区 Tab 键盘漫游（roving tabindex，←/→ 切换）
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
     const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'))
@@ -140,193 +150,31 @@ export function HomeCapsuleRow({
     tabs[nextIndex]?.click()
   }
 
-  // <1024px 折叠进「更多」的条目：除「全部探索」外的 4 个工作区 Tab，
-  // 与除「AI 找站」外的运营胶囊（短剧 / 插件精选 / 向导）。
-  const foldedWorkspaces = WORKSPACES.filter((ws) => ws.id !== 'all')
-
   return (
     <>
-      <div className="flex items-center gap-2">
-        <HorizontalScrollFade
-          className="min-w-0 flex-1"
-          scrollClassName="flex items-center gap-1.5 py-0.5 text-xs"
-          ariaLabel="工作区与首页快捷功能"
-          showArrows
-        >
-          {/* 工作区 Tab（roving tabindex） */}
-          <div
-            role="tablist"
-            aria-label="工作区视图切换"
-            onKeyDown={handleTabKeyDown}
-            className="flex items-center gap-1.5 shrink-0"
-          >
-            {WORKSPACES.map((ws) => {
-              const Icon = ws.icon
-              const isActive = activeWorkspace === ws.id
-              const isAll = ws.id === 'all'
-              return (
-                <button
-                  key={ws.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  tabIndex={isActive ? 0 : -1}
-                  onClick={() => onWorkspaceChange(ws.id)}
-                  title={ws.desc}
-                  className={cn(
-                    'flex min-h-9 items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all shrink-0 whitespace-nowrap cursor-pointer',
-                    !isAll && 'hidden lg:inline-flex',
-                    isActive
-                      ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
-                      : 'bg-muted/40 hover:bg-muted/80 text-muted-foreground hover:text-foreground border border-border/50 hover:border-border',
-                  )}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{ws.label}</span>
-                </button>
-              )
-            })}
-          </div>
-
-          <span aria-hidden className="hidden lg:block h-4 w-px bg-border/60 shrink-0" />
-
-          {/* 运营胶囊：短剧 / AI 找站 / 插件精选 / 向导 */}
-          {showDrama ? (
-            <div className="hidden lg:inline-flex h-8 shrink-0 items-center rounded-full border border-amber-500/30 bg-amber-500/8 px-2.5 text-amber-800 dark:text-amber-300">
-              <button
-                type="button"
-                onClick={() => setDramaOpen(true)}
-                className="inline-flex items-center gap-1 font-medium hover:underline cursor-pointer"
-              >
-                <Clapperboard className="h-3.5 w-3.5 shrink-0" />
-                <span className="max-w-[170px] truncate">
-                  {latestWatch ? `继续追《${latestWatch.title}》` : '今日短剧热榜'}
-                </span>
-              </button>
-              <span aria-hidden="true" className="mx-1.5 opacity-40">|</span>
-              <Link
-                href="/drama"
-                className="shrink-0 text-[11px] opacity-85 hover:opacity-100 hover:underline"
-              >
-                专区
-              </Link>
-            </div>
-          ) : null}
-
-          {showAiCapsule ? (
-            <div className="inline-flex h-8 shrink-0 items-center rounded-full border border-primary/25 bg-primary/8 px-2.5 text-primary">
-              <button
-                type="button"
-                onClick={() => setAiOpen(true)}
-                className="inline-flex items-center gap-1 font-medium hover:underline cursor-pointer"
-              >
-                <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                <span>AI 找站</span>
-              </button>
-              <span aria-hidden="true" className="mx-1.5 opacity-40">|</span>
-              <Link
-                href="/scenes"
-                className="shrink-0 text-[11px] opacity-85 hover:opacity-100 hover:underline"
-              >
-                场景
-              </Link>
-            </div>
-          ) : null}
-
-          <div className="hidden lg:inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border/70 bg-muted/45 px-2.5 text-foreground">
-            <button
-              type="button"
-              onClick={() => setPluginsOpen(true)}
-              className="inline-flex items-center gap-1 font-medium hover:text-primary cursor-pointer"
-            >
-              <Puzzle className="h-3.5 w-3.5 shrink-0 text-primary" />
-              <span>插件精选</span>
-            </button>
-            {topPlugins.map((plugin) => (
-              <Link
-                key={plugin.slug}
-                href={`/marketplace/${encodeURIComponent(plugin.slug)}`}
-                className="hidden sm:inline-block max-w-[110px] truncate rounded-full bg-background/80 px-2 py-0.5 text-[11px] text-muted-foreground hover:text-primary"
-              >
-                {plugin.name}
-              </Link>
-            ))}
-            <span aria-hidden="true" className="opacity-35">|</span>
-            <Link
-              href="/marketplace"
-              className="shrink-0 text-[11px] font-medium text-muted-foreground hover:text-primary"
-            >
-              市场
-            </Link>
-            <Link
-              href={MARKETPLACE_CATEGORIES_PATH}
-              className="sr-only"
-            >
-              插件分类目录
-            </Link>
-          </div>
-
-          {showGuideBadge && guidePending && onOpenGuideTab ? (
-            <button
-              type="button"
-              onClick={onOpenGuideTab}
-              className="hidden lg:inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/8 px-2.5 font-medium text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300 cursor-pointer"
-            >
-              <Compass className="h-3.5 w-3.5 shrink-0" />
-              <span>向导与设首页</span>
-            </button>
-          ) : null}
-
-          {/* 时段场景推荐（lg+ 才显示，与旧工作区行同款文案与动作） */}
-          <div className="hidden lg:flex items-center gap-2 text-xs text-muted-foreground shrink-0 whitespace-nowrap pl-1">
-            {daypartSceneEnabled ? (
-              suggestedWorkspace ? (
-                <button
-                  type="button"
-                  onClick={() => onWorkspaceChange(suggestedWorkspace.id)}
-                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 transition-colors shrink-0 whitespace-nowrap cursor-pointer"
-                  title={`切换到「${suggestedWorkspace.label}」`}
-                >
-                  <Sparkles className="w-3.5 h-3.5" aria-hidden />
-                  <span className="font-semibold whitespace-nowrap">{daypartText(daypart?.hint ?? DAYPART_PLACEHOLDER)}</span>
-                  <span className="flex items-center gap-0.5 whitespace-nowrap">
-                    {suggestedWorkspace.label}
-                    <ArrowRight className="w-3 h-3" aria-hidden />
-                  </span>
-                </button>
-              ) : (
-                <div className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-muted/40 border border-border/40 shrink-0 whitespace-nowrap">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                  <span className="font-semibold text-foreground text-xs whitespace-nowrap">
-                    {daypartText(daypart?.hint ?? DAYPART_PLACEHOLDER)}
-                  </span>
-                </div>
-              )
-            ) : (
-              <div className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-muted/40 border border-border/40 text-muted-foreground shrink-0 whitespace-nowrap">
-                <span className="text-xs whitespace-nowrap">时段场景推荐已关闭</span>
-              </div>
-            )}
-          </div>
-        </HorizontalScrollFade>
-
-        {/* 「更多」折叠菜单：只在 <1024px（lg 以下）出现，收纳被折叠的入口 */}
+      {/* P2-5 移动端首屏瘦身融合（<md）：品牌主标题与工作区/快捷下拉合为单行，立省 ~48px */}
+      <div className="flex items-center justify-between gap-2 pb-0.5 sm:pb-1 md:hidden">
+        <p role="heading" aria-level={1} className="truncate text-base font-bold tracking-tight text-foreground">
+          山羊胡导航
+        </p>
+        <div className="flex items-center gap-1.5">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="inline-flex lg:hidden h-8 shrink-0 items-center gap-0.5 rounded-full border border-border/70 bg-muted/45 px-2.5 text-xs font-medium text-foreground hover:bg-muted transition-colors cursor-pointer"
-              aria-label="更多工作区与快捷功能"
+              className="inline-flex h-8 pointer-coarse:h-10 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-2xs transition-opacity hover:opacity-95 cursor-pointer"
+              aria-label="切换工作区与快捷功能"
             >
-              <span>更多</span>
-              <ChevronDown className="h-3.5 w-3.5" />
+              <ActiveWsIcon className="h-3.5 w-3.5 shrink-0" />
+              <span>{currentWorkspace.label}</span>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0" />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56 p-1.5 shadow-xl bg-popover/95 backdrop-blur-md border border-border/80">
+          <DropdownMenuContent align="end" className="w-56 p-1.5 bg-popover text-popover-foreground border border-border shadow-2xl ring-1 ring-black/5 dark:ring-white/10">
             <DropdownMenuLabel className="text-xs text-muted-foreground font-semibold px-2 py-1">
-              工作区
+              工作区视图
             </DropdownMenuLabel>
-            {foldedWorkspaces.map((ws) => {
+            {WORKSPACES.map((ws) => {
               const Icon = ws.icon
               const isActive = activeWorkspace === ws.id
               return (
@@ -337,14 +185,14 @@ export function HomeCapsuleRow({
                 >
                   <Icon className="h-4 w-4 text-muted-foreground shrink-0" />
                   <span className="font-medium text-foreground">{ws.label}</span>
-                  <span className="text-xs text-muted-foreground">{ws.desc}</span>
-                  {isActive ? <span className="ml-auto text-primary text-xs">当前</span> : null}
+                  <span className="truncate text-xs text-muted-foreground">{ws.desc}</span>
+                  {isActive ? <span className="ml-auto text-primary text-xs shrink-0">当前</span> : null}
                 </DropdownMenuItem>
               )
             })}
             <DropdownMenuSeparator className="my-1" />
             <DropdownMenuLabel className="text-xs text-muted-foreground font-semibold px-2 py-1">
-              快捷功能
+              快捷入口
             </DropdownMenuLabel>
             {showDrama ? (
               <DropdownMenuItem
@@ -375,6 +223,92 @@ export function HomeCapsuleRow({
             ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
+        {/* P0-2 / Step 2：<md 坞整行隐藏后，顶行保留「快捷坞」入口——与桌面同语法
+            （L2 虚线边界＝可点开的模式），点开即全部快捷站点弹窗（受控，统一在
+            navigation-content 管开关；与带尾「展开全部」是同一个弹窗）。 */}
+        {onOpenQuickDock ? (
+          <button
+            type="button"
+            onClick={onOpenQuickDock}
+            aria-label="快捷坞：极速置顶、常用与全部快捷站点"
+            className="inline-flex h-8 pointer-coarse:h-11 shrink-0 items-center gap-1 rounded-full border border-dashed border-border-strong px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted/60 cursor-pointer"
+          >
+            <Zap className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+            <span>快捷坞</span>
+          </button>
+        ) : null}
+        </div>
+      </div>
+
+      {/* 桌面端（md+）：纯粹的 5 大工作区角色切换 + 宽屏时段推荐（无重复运营胶囊，xl 起与高频直达坞并排单行）。
+          P0-2 / 滚动器合并（2026-11-25）：工作区胶囊**不再自建横向滚动区**——5 个胶囊在 md+
+          任何宽度都放得下（≈430px vs md 768px 起），让整个首屏横带只保留「坞内站点条」
+          这一个水平滚动区，相邻双滚动器的手势归属冲突就此消除。若未来工作区增至 7 个以上，
+          pill-band-guards 的预算闸会先拦下来做设计复审，而不是悄悄把这里变回滚动区。 */}
+      <div className="hidden md:flex min-w-0 items-center gap-1.5 py-0.5 text-xs">
+        <div
+          role="tablist"
+          aria-label="工作区视图切换"
+          onKeyDown={handleTabKeyDown}
+          className="flex items-center gap-1.5 shrink-0"
+        >
+            {WORKSPACES.map((ws) => {
+              const Icon = ws.icon
+              const isActive = activeWorkspace === ws.id
+              return (
+                <button
+                  key={ws.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  tabIndex={isActive ? 0 : -1}
+                  onClick={() => onWorkspaceChange(ws.id)}
+                  title={ws.desc}
+                  className={cn(
+                    'flex min-h-9 pointer-coarse:min-h-11 items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all shrink-0 whitespace-nowrap cursor-pointer',
+                    isActive
+                      ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
+                      : 'bg-muted/40 hover:bg-muted/80 text-muted-foreground hover:text-foreground border border-border/50 hover:border-border',
+                  )}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{ws.label}</span>
+                </button>
+              )
+            })}
+          </div>
+
+          {/* 时段场景推荐：≥1536px 宽屏空间充裕时呈现，1280–1535px 让位给同行的工作区与高频直达坞 */}
+          <div className="hidden min-w-0 shrink-0 items-center gap-2 whitespace-nowrap pl-1 text-xs text-muted-foreground min-[1536px]:flex">
+            {daypartSceneEnabled ? (
+              suggestedWorkspace ? (
+                <button
+                  type="button"
+                  onClick={() => onWorkspaceChange(suggestedWorkspace.id)}
+                  className="flex min-h-9 pointer-coarse:min-h-11 items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 transition-colors shrink-0 whitespace-nowrap cursor-pointer"
+                  title={`切换到「${suggestedWorkspace.label}」`}
+                >
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden />
+                  <span className="font-semibold whitespace-nowrap">{daypartText(daypart?.hint ?? DAYPART_PLACEHOLDER)}</span>
+                  <span className="flex items-center gap-0.5 whitespace-nowrap">
+                    {suggestedWorkspace.label}
+                    <ArrowRight className="w-3 h-3" aria-hidden />
+                  </span>
+                </button>
+              ) : (
+                <div className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-muted/40 border border-border/40 shrink-0 whitespace-nowrap">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                  <span className="font-semibold text-foreground text-xs whitespace-nowrap">
+                    {daypartText(daypart?.hint ?? DAYPART_PLACEHOLDER)}
+                  </span>
+                </div>
+              )
+            ) : (
+              <div className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-muted/40 border border-border/40 text-muted-foreground shrink-0 whitespace-nowrap">
+                <span className="text-xs whitespace-nowrap">时段场景推荐已关闭</span>
+              </div>
+            )}
+          </div>
       </div>
 
       {dramaOpen ? (

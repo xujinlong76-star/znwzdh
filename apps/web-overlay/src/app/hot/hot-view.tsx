@@ -21,15 +21,33 @@ import Link from 'next/link'
 import { FavoriteButton } from '@/components/favorite-button'
 import { fetchNewSites, fetchTrendingMeta, fetchPlugins, reportClick, type HubSite, type HubPluginItem } from '@/lib/navhub-api'
 import { rankingMetric, type PluginRankGroups } from '@/lib/plugins/marketplace-rankings'
-import { formatAbsoluteTime, formatRelativeTime } from '@/lib/format-relative-time'
+import {
+  RANK_DOMAINS,
+  curatedBadge,
+  filterByDomain,
+  parseDomain,
+  resolveHeatMode,
+  sortCurated,
+  type RankDomain,
+} from '@/lib/rank-mode'
+import { filterAllRankGroups, shouldMergeInstallRanks } from '@/lib/plugins/rank-eligibility'
+import { freshnessClass, freshnessLabel, freshnessLevel } from '@/lib/rank-freshness'
+import { filterDisplayTags, normalizeTag } from '@/lib/tag-hygiene'
+import {
+  PLUGIN_KIND_CLASS,
+  PLUGIN_KIND_LABEL,
+  inferPluginKind,
+  pluginHighlight,
+} from '@/lib/plugins/plugin-kind'
+import { formatAbsoluteTime } from '@/lib/format-relative-time'
 import { useLocalSearchRecorder } from '@/lib/local-search-record'
 import { getIdentity } from '@/lib/identity'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
-import { SearchPaletteLazy as SearchPalette } from '@/components/search-palette-lazy'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
-import { Flame, Sparkles, ArrowLeft, Trophy, ExternalLink, Search, X, Video, ArrowRight, Clock, TrendingUp, Star, Puzzle } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { Flame, Sparkles, Trophy, ExternalLink, Search, Video, ArrowRight, Clock, TrendingUp, Star, Puzzle } from 'lucide-react'
+import { FilterBar } from '@/components/filter-bar'
+import { SiteCard } from '@/components/site-card'
 import { Button } from '@/registry/new-york/ui/button'
 import { DensityToggle } from '@/components/density-toggle'
 import { SiteFavicon } from '@/components/site-favicon'
@@ -47,6 +65,8 @@ export default function HotView({
   pluginDegraded = false,
   initialTab = 'trending',
   initialFilterQuery = '',
+  initialDomain = 'all',
+  categoryNames = [],
 }: {
   initialTrending?: HubSite[]
   initialFresh?: HubSite[]
@@ -61,6 +81,16 @@ export default function HotView({
   initialTab?: 'trending' | 'new' | 'plugins'
   /** U-239：服务端从 ?fq= 读回的首帧筛选词，消掉深链先全量再过滤 */
   initialFilterQuery?: string
+  /** 2026-11-21：服务端从 ?domain= 读回的首帧领域，消掉深链先全部再切换 */
+  initialDomain?: string
+  /**
+   * 全站分类名（一级 + 二级），用于卡片标签清洗。
+   *
+   * /hot 的站点卡此前直接渲染 site.tags 原始值，于是 # ai-编程 / # 对话ai /
+   * # ai赋能 这类**分类 slug 复读**与大小写失范标签直接漏到界面。
+   * 全站已有单一事实源 lib/tag-hygiene（首页分类区在用），/hot 绕过了它。
+   */
+  categoryNames?: readonly string[]
 }) {
   const externalRel = externalLinkRelAttr(useSiteViewModel()?.externalLinkRel)
   const [trending, setTrending] = useState<HubSite[]>(initialTrending)
@@ -85,20 +115,74 @@ export default function HotView({
    */
   const [tab, setTab] = useState<'trending' | 'new' | 'plugins'>(initialTab)
   const [filterQuery, setFilterQuery] = useState(initialFilterQuery)
+  /**
+   * 领域分榜（2026-11-21）。
+   *
+   * 解决的问题是"文不对题"：标题写"技术风向标"，列表里却混着 KPL、
+   * 蓝领招聘、政务通报这种泛生活站——因为冷启动时排序退化成数据库
+   * 插入顺序，什么站先入库就排前面。领域胶囊让想看技术内容的开发者
+   * 一键隔离掉不相关类目。
+   *
+   * 状态同步到 URL ?domain=，刷新/分享能停在同一个视图（与 ?tab= 同口径）。
+   */
+  const [domain, setDomain] = useState<RankDomain>(() => parseDomain(initialDomain))
   /** U-239：fq 读回完成前不写回 URL，免得把进页的 ?fq= 冲掉（照抄 /drama 的 filterReady 守门）。 */
   const [fqReady, setFqReady] = useState(false)
 
+  /**
+   * 冷启动态判定（2026-11-21）。
+   *
+   * 实测全站 active 站点总 visit 只有 16（10 个站点有记录），远低于
+   * Top10 总热度 ≥50 的门槛，因此当前必然是 'cold'。冷启动态下：
+   *  - 不展示 "1 次热度" 这种极小值（改为开源/编辑推荐等领域元数据）；
+   *  - 用精选权重排序，取代退化成数据库顺序的 `sort ASC`。
+   * 数据积累达标后自动切 'live'，无需改代码。
+   */
+  /**
+   * 分类名索引（归一化后），供 filterDisplayTags 判"是否只是分类名复读"。
+   * 归一化口径与 tag-hygiene 内部一致，否则 `组件与 UI 体系` 与
+   * `组件与-ui-体系` 会被当成两个不同名字而漏判。
+   */
+  const categoryIndex = useMemo(() => {
+    const set = new Set<string>()
+    for (const name of categoryNames) {
+      const key = normalizeTag(name)
+      if (key) set.add(key)
+    }
+    return set
+  }, [categoryNames])
+
+  /**
+   * 清洗后用于展示的站点标签（最多 2 个）。
+   *
+   * 走全站统一管道 filterDisplayTags：剥分类 slug 复读、同义词归并、
+   * 大小写规范化（AI / MDN / Node.js），再取前 2 个——与首页卡片同一口径。
+   */
+  const cleanTagsOf = useMemo(() => {
+    return (site: HubSite): string[] =>
+      filterDisplayTags(site.tags, categoryIndex, { maxTags: 2 })
+  }, [categoryIndex])
+
+  const heatMode = useMemo(() => resolveHeatMode(trending), [trending])
+
+  /** 先按领域过滤：冷启动态套精选排序；实时访问量榜按 visitCount 严格降序保证展示口径一致 */
+  const domainTrending = useMemo(() => {
+    const scoped = filterByDomain(trending, domain)
+    if (heatMode === 'cold') return sortCurated(scoped)
+    return [...scoped].sort((a, b) => (b.visitCount ?? 0) - (a.visitCount ?? 0))
+  }, [trending, domain, heatMode])
+
   const filteredTrending = useMemo(() => {
-    if (!filterQuery.trim()) return trending
+    if (!filterQuery.trim()) return domainTrending
     const q = filterQuery.trim().toLowerCase()
-    return trending.filter((s) => {
+    return domainTrending.filter((s) => {
       const titleMatch = s.title.toLowerCase().includes(q)
       const descMatch = (s.description ?? '').toLowerCase().includes(q)
       const urlMatch = (s.url ?? '').toLowerCase().includes(q)
       const tagMatch = (s.tags ?? []).some((t) => t.toLowerCase().includes(q))
       return titleMatch || descMatch || urlMatch || tagMatch
     })
-  }, [trending, filterQuery])
+  }, [domainTrending, filterQuery])
 
   const filteredFresh = useMemo(() => {
     if (!filterQuery.trim()) return fresh
@@ -111,21 +195,33 @@ export default function HotView({
       return titleMatch || descMatch || urlMatch || tagMatch
     })
   }, [fresh, filterQuery])
-  // 插件排行筛选：与站点榜同口径（名称、简介、标签），四组各自过滤
+  /**
+   * 入榜资格过滤 + 关键词筛选（2026-11-21）。
+   *
+   * 资格必须在筛选之前：0 安装的插件本来就不该出现在安装榜里，
+   * 与用户是否在搜索无关。所以先 filterAllRankGroups 再套关键词。
+   *
+   * 修的就是「飙升榜第 1 名是 0 安装」与「口碑榜 5 条全是暂无评价」
+   * 这两个 Bug——它们的根因是接口结果被原样透传，没有入榜门槛。
+   */
+  const eligiblePluginRankings = useMemo(
+    () => filterAllRankGroups(pluginRankings),
+    [pluginRankings],
+  )
   const filteredPluginRankings = useMemo(() => {
-    if (!filterQuery.trim()) return pluginRankings
+    if (!filterQuery.trim()) return eligiblePluginRankings
     const q = filterQuery.trim().toLowerCase()
     const match = (p: HubPluginItem) =>
       p.name.toLowerCase().includes(q) ||
       (p.description ?? '').toLowerCase().includes(q) ||
       (p.tags ?? []).some((t) => t.toLowerCase().includes(q))
     return {
-      trending: pluginRankings.trending.filter(match),
-      popular: pluginRankings.popular.filter(match),
-      rating: pluginRankings.rating.filter(match),
-      fresh: pluginRankings.fresh.filter(match),
+      trending: eligiblePluginRankings.trending.filter(match),
+      popular: eligiblePluginRankings.popular.filter(match),
+      rating: eligiblePluginRankings.rating.filter(match),
+      fresh: eligiblePluginRankings.fresh.filter(match),
     } satisfies PluginRankGroups
-  }, [pluginRankings, filterQuery])
+  }, [eligiblePluginRankings, filterQuery])
   const pluginTotal = useMemo(
     () =>
       pluginRankings.trending.length +
@@ -156,6 +252,7 @@ export default function HotView({
       const t = params.get('tab')
       setTab(t === 'new' ? 'new' : t === 'plugins' ? 'plugins' : 'trending')
       setFilterQuery(normalizeSearchQuery(params.get('fq') ?? undefined))
+      setDomain(parseDomain(params.get('domain')))
       setFqReady(true)
     }
     syncFromUrl()
@@ -186,6 +283,22 @@ export default function HotView({
     const qs = params.toString()
     const next = window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash
     window.history.replaceState(window.history.state, '', next)
+  }
+
+  /**
+   * 切换领域并写回 URL ?domain=（2026-11-21）。
+   *
+   * 与 changeTab 同口径：replaceState 不产生历史记录、保留其它参数、
+   * 'all' 时 delete 掉参数不留残留。
+   */
+  const changeDomain = (next: RankDomain) => {
+    setDomain(next)
+    const params = new URLSearchParams(window.location.search)
+    if (next === 'all') params.delete('domain')
+    else params.set('domain', next)
+    const qs = params.toString()
+    const target = window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash
+    window.history.replaceState(window.history.state, '', target)
   }
 
   const reload = () => setReloadToken((n) => n + 1)
@@ -283,8 +396,24 @@ export default function HotView({
     },
   ]
 
-  const renderPluginRankings = (groups: PluginRankGroups) => (
+  /**
+   * 是否合并"热门装机 / 最新上架"（2026-11-21）。
+   *
+   * 冷启动期有安装记录的插件总共就十来个，飙升榜与安装榜几乎必然同一批，
+   * 分成两个一模一样的小榜单只会让人觉得"怎么都是这几个"。
+   * 重合率 >80% 时在界面上明确标注两者同源，并把"新作榜"提上来补位；
+   * 真实数据丰富后自动展开完整四榜。
+   */
+  const renderPluginRankings = (groups: PluginRankGroups) => {
+    const mergeInstall = shouldMergeInstallRanks(groups.trending, groups.popular)
+    return (
     <div className="space-y-4">
+      {mergeInstall ? (
+        <p className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+          当前有安装记录的插件较少，<strong className="font-medium text-foreground">飙升榜与安装榜高度重合</strong>
+          ，两者暂时同源展示；新作品另见下方「新作榜」。安装数据丰富后会自动展开完整四榜。
+        </p>
+      ) : null}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {pluginRankingGroups.map((group) => {
           const rows = groups[group.key]
@@ -299,7 +428,29 @@ export default function HotView({
                 {group.title}
               </div>
               {rows.length === 0 ? (
-                <p className="text-[11px] text-muted-foreground py-2">暂无数据</p>
+                /* 2026-11-21：空态不再只说"暂无数据"——
+                   口碑榜空是因为还没有用户评价（reviewCount 全为 0），
+                   这是产品冷启动而非故障，应该给出可行动的引导而不是干巴巴的占位。
+                   其余榜（安装/飙升）空则说明确实没有符合条件的插件。 */
+                group.key === 'rating' ? (
+                  <div className="space-y-2 py-2">
+                    <p className="text-[11px] text-muted-foreground leading-relaxed">
+                      口碑榜待你开启 · 使用插件后写下第一条评价即可点亮榜单
+                    </p>
+                    <Link
+                      href="/marketplace"
+                      className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-primary/5 px-2 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      去逛插件市场 →
+                    </Link>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-muted-foreground py-2">
+                    {group.key === 'fresh'
+                      ? '暂无新上架插件'
+                      : '暂无达到入榜门槛的插件（需至少 1 次安装）'}
+                  </p>
+                )
               ) : (
                 <ol className="space-y-1.5">
                   {rows.map((p, index) => (
@@ -314,8 +465,32 @@ export default function HotView({
                         >
                           {index + 1}
                         </span>
-                        <span className="text-xs font-medium truncate flex-1">{p.name}</span>
-                        <span className="text-[10px] text-muted-foreground shrink-0">{group.metric(p)}</span>
+                        {/* 2026-11-21：名称旁补类型微标签 + 副行一句卖点，
+                            让用户在点击前就知道这是个主题皮肤还是 AI 工作台。 */}
+                        {(() => {
+                          const kind = inferPluginKind(p as never)
+                          const highlight = pluginHighlight(p)
+                          return (
+                            <span className="min-w-0 flex-1">
+                              <span className="flex items-center gap-1.5">
+                                <span className="truncate text-xs font-medium">{p.name}</span>
+                                {kind ? (
+                                  <span
+                                    className={`shrink-0 rounded border px-1 py-px text-[9px] font-medium leading-tight ${PLUGIN_KIND_CLASS[kind]}`}
+                                  >
+                                    {PLUGIN_KIND_LABEL[kind]}
+                                  </span>
+                                ) : null}
+                              </span>
+                              {highlight ? (
+                                <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">
+                                  {highlight}
+                                </span>
+                              ) : null}
+                            </span>
+                          )
+                        })()}
+                        <span className="shrink-0 self-start text-[10px] tabular-nums text-muted-foreground">{group.metric(p)}</span>
                       </Link>
                     </li>
                   ))}
@@ -334,7 +509,8 @@ export default function HotView({
         </Button>
       </div>
     </div>
-  )
+    )
+  }
 
   const renderList = (sites: HubSite[]) => (
     <div
@@ -342,70 +518,68 @@ export default function HotView({
       style={{ gap: 'var(--density-grid-gap, 1rem)' }}
     >
       {sites.map((site, i) => (
-        <div
+        <SiteCard
           key={site.id}
-          className="relative group @container rounded-xl border border-border/70 hover:border-primary/40 bg-card/85 dark:bg-card/45 backdrop-blur-xs depth-card nav-card-glow transition-all duration-200 transform hover:-translate-y-0.5 p-[var(--density-card-padding,0.875rem)] flex flex-col justify-between shadow-2xs"
-        >
-          <div className="flex items-start gap-3">
-            {/* 标题内链进详情页：与 SSG 的 /site/{id} 一起进首屏 HTML；站外直达只剩右上角图标按钮 */}
-            <Link href={`/site/${encodeURIComponent(site.id)}`} onClick={() => handleSiteClick(site, i + 1)} className="block min-w-0 flex-1">
-              <div className="flex items-start gap-2.5">
-                <div className="shrink-0 w-10 h-10 rounded-lg p-1.5 bg-muted/50 dark:bg-muted/20 border border-border/50 flex items-center justify-center transition-transform duration-200 group-hover:scale-105 shadow-xs">
-                  <SiteFavicon
-                    title={site.title}
-                    url={site.url}
-                    icon={site.iconKey ?? undefined}
-                    className="w-full h-full object-contain rounded-xs"
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-semibold tracking-tight text-foreground group-hover:text-link transition-colors truncate pr-8">
-                    {site.title}
-                  </div>
-                  {site.description && (
-                    <div className="text-xs text-muted-foreground line-clamp-2 leading-relaxed mt-1">
-                      {site.description}
-                    </div>
-                  )}
-                  <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground font-mono flex-wrap">
-                    {typeof site.visitCount === 'number' && site.visitCount > 0 && (
-                      <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 font-medium">
-                        {site.visitCount} 次热度
-                      </span>
-                    )}
-                    {site.tags?.slice(0, 2).map((t) => (
-                      <span key={t} className="px-2 py-0.5 rounded-full bg-muted border border-border/40">
-                        #{t}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </Link>
-          </div>
-          <div className="absolute top-2 right-2 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-1">
-            <a
-              href={safeHref(site.url)}
-              target="_blank"
-              rel={externalRel}
-              onClick={() => handleSiteClick(site, i + 1)}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-              title="新窗口直达"
-              aria-label={`访问 ${site.title}`}
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-            <FavoriteButton
-              site={{
-                siteId: site.id,
-                title: site.title,
-                href: site.url,
-                icon: site.iconKey ?? undefined,
-                description: site.description ?? undefined,
-              }}
+          variant="grid"
+          href={`/site/${encodeURIComponent(site.id)}`}
+          onTitleClick={() => handleSiteClick(site, i + 1)}
+          title={site.title}
+          description={site.description}
+          icon={
+            <SiteFavicon
+              title={site.title}
+              url={site.url}
+              icon={site.iconKey ?? undefined}
+              className="w-full h-full object-contain rounded-xs"
             />
-          </div>
-        </div>
+          }
+          meta={
+            <>
+              {/* 2026-11-21 双态：冷启动不展示 "1 次热度" 这种极小值，
+                  改为有信息量的真实元数据（开源 / 编辑推荐 / 领域 / 新收录） */}
+              {heatMode === 'live' ? (
+                typeof site.visitCount === 'number' && site.visitCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 font-medium">
+                    {site.visitCount} 次热度
+                  </span>
+                )
+              ) : (
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 font-medium">
+                  {curatedBadge(site)}
+                </span>
+              )}
+              {cleanTagsOf(site).map((t) => (
+                <span key={t} className="px-2 py-0.5 rounded-full bg-muted border border-border/40">
+                  #{t}
+                </span>
+              ))}
+            </>
+          }
+          actions={
+            <>
+              <a
+                href={safeHref(site.url)}
+                target="_blank"
+                rel={externalRel}
+                onClick={() => handleSiteClick(site, i + 1)}
+                className="inline-flex min-h-11 min-w-11 items-center justify-center p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                title="新窗口直达"
+                aria-label={`访问 ${site.title}`}
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+              <FavoriteButton
+                site={{
+                  siteId: site.id,
+                  title: site.title,
+                  href: site.url,
+                  icon: site.iconKey ?? undefined,
+                  description: site.description ?? undefined,
+                }}
+              />
+            </>
+          }
+        />
       ))}
     </div>
   )
@@ -424,46 +598,77 @@ export default function HotView({
           />
 
           <div className="relative z-10 space-y-3">
-            <div className="flex items-center gap-2">
-              <Link
-                href="/"
-                className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1 rounded-md bg-background/60 hover:bg-background border border-border/60"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>返回主页</span>
-              </Link>
-              <span className="text-border">/</span>
-              <Badge variant="outline" className="text-amber-500 border-amber-500/30 bg-amber-500/5 text-xs">
-                站点榜单
-              </Badge>
-            </div>
+            {/* 2026-11-21：原此处是「← 返回主页 / 站点榜单」，
+                与页面顶部 Breadcrumbs（首页 > 趋势榜单）重复。按 IA 收敛原则
+                只保留一处返回入口——面包屑已完整表达层级，这里是冗余。 */}
 
             <div className="max-w-2xl">
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2.5">
                 <div className="p-2 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 shadow-xs">
                   <Trophy className="w-5 h-5 sm:w-6 sm:h-6" />
                 </div>
-                <span>全站技术风向标与热度榜</span>
+                <span>{heatMode === 'live' ? '全站技术风向标与热度榜' : '全站精选风向标与趋势榜'}</span>
               </h1>
+              {/* 2026-11-21 双态标题：冷启动时诚实改写定位，不假装有热度 */}
               <p className="text-xs sm:text-sm text-muted-foreground mt-1.5 leading-relaxed">
-                按站点访问量排序展示已收录资源。当前访问量统计尚未积累，榜单暂不反映真实热度。
+                {heatMode === 'live'
+                  ? '按站点真实访问量与趋势分排序，附趋势变化与热度值。'
+                  : '编辑部按开源属性、收录质量与近期新增精选排序；真实热度仍在积累，达到门槛后自动切换为实时热榜。'}
                 另附插件市场四组排行（飙升 / 安装 / 口碑 / 新作），点开即进插件市场。
               </p>
             </div>
 
             <div className="mt-5 pt-4 border-t border-border/50 flex flex-wrap items-center gap-2">
+              {/* 2026-11-21 领域分榜胶囊：让想看技术风向标的开发者一键隔离泛生活类目 */}
+              <div
+                role="group"
+                aria-label="领域筛选"
+                /* 2026-11-21 移动端：5 个胶囊在 360px 下换行会挤压状态徽标，
+                   改为横滚 + 两端 mask-image 渐变提示「还有更多」。
+                   sm 起恢复换行（空间够，换行比滚动更省一次操作）。 */
+                className="no-scrollbar flex w-full snap-x items-center gap-1.5 overflow-x-auto pb-1 max-sm:[mask-image:linear-gradient(to_right,transparent_0,black_12px,black_calc(100%-12px),transparent_100%)] sm:flex-wrap sm:overflow-visible sm:[mask-image:none]"
+              >
+                {RANK_DOMAINS.map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => changeDomain(d.id)}
+                    aria-pressed={domain === d.id}
+                    className={
+                      domain === d.id
+                        ? 'inline-flex shrink-0 whitespace-nowrap items-center rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                        : 'inline-flex shrink-0 whitespace-nowrap items-center rounded-full border border-border/60 bg-background/60 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                    }
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+              {/* 2026-11-21 冷启动/实时 双态徽标：诚实告知当前榜单性质 */}
+              <span
+                className={
+                  heatMode === 'live'
+                    ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-emerald-500/25 bg-emerald-500/[0.06] text-xs font-medium text-emerald-700 dark:text-emerald-400'
+                    : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border/60 bg-background/60 text-xs font-medium text-muted-foreground'
+                }
+              >
+                <Flame className="w-3 h-3" />
+                {heatMode === 'live' ? '实时热度排序' : '编辑部精选排序 · 真实热度积累中'}
+              </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-amber-500/25 bg-amber-500/5 text-xs text-amber-700 dark:text-amber-400">
                 <Flame className="w-3 h-3" />
                 热度榜 {loading ? '—' : trending.length} 条
               </span>
-              {/* 热度重算时间戳：只在热度 tab 显示；无重算记录（null）时不显示、不编造 */}
+              {/* 2026-11-21 时效分级：旧实现无差别中性灰，导致"今日热榜"配"4 天前重算"
+                  毫无警示。现按 <6h / 6-24h / >24h 三档分级，超 24h 用琥珀色明示已过期。 */}
               {tab === 'trending' && recomputedAt != null && (
                 <span
                   title={`热度重算于 ${formatAbsoluteTime(recomputedAt)}`}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border/60 bg-background/60 text-xs text-muted-foreground"
+                  className={freshnessClass(freshnessLevel(recomputedAt))}
+                  role={freshnessLevel(recomputedAt) === 'stale' ? 'status' : undefined}
                 >
                   <Clock className="w-3 h-3" />
-                  热度分{formatRelativeTime(recomputedAt)}重算
+                  {freshnessLabel(freshnessLevel(recomputedAt), recomputedAt)}
                 </span>
               )}
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-emerald-500/25 bg-emerald-500/5 text-xs text-emerald-700 dark:text-emerald-400">
@@ -475,81 +680,62 @@ export default function HotView({
                 插件排行 {loading ? '—' : pluginTotal} 条
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border/60 bg-background/60 text-xs text-muted-foreground">
-                <Trophy className="w-3 h-3 text-border" />
-                访问量统计中，排序暂为默认顺序
+                <TrendingUp className="w-3 h-3" />
+                {/* 2026-11-21：原为"访问量统计中，排序暂为默认顺序"——
+                    与新加的"编辑部精选排序"徽标重复，且"默认顺序"已不准确
+                    （冷启动态现在走精选权重排序）。改为按态说明。 */}
+                {heatMode === 'live' ? '按真实访问量与趋势分排序' : '按精选权重排序'}
               </span>
             </div>
           </div>
         </div>
 
-        {/* 站内搜索：此前只有首页有搜索入口（⌘K 也只绑在首页），到了榜单页就只能一路点下去 */}
-        <SearchPalette placeholder="没找到想要的？直接搜索全部站点（中文 / 拼音 / 语义）（按 / 快速搜索）" />
+        {/* 2026-11-21 首屏瘦身：原此处有一个"全站搜索大框"，与下方"榜单内筛选框"
+            在 200px 内上下堆叠，形成双搜索框冲突。全站检索已由顶部全局导航与
+            / 快捷键完整覆盖，这里移除；榜内筛选条右侧保留「搜不到？按 / 全站检索」
+            文字链作为出口。 */}
 
         {notice && <HubDegradedNotice notice={notice} onRetry={reload} />}
 
-        {/* 热门技术视频推荐横幅 */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-blue-500/25 bg-blue-500/5 text-xs text-foreground">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-400 flex items-center justify-center shrink-0">
-              <Video className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="font-semibold text-foreground truncate">
-                热门技术精选视频教程
-              </div>
-              <div className="text-[11px] text-muted-foreground truncate">
-                探索热门前端、后端、AI、云原生等前沿技术实战课程
-              </div>
-            </div>
-          </div>
-          <Button asChild size="sm" variant="outline" className="text-xs min-h-11 shrink-0 self-start sm:self-auto border-blue-500/30 text-blue-700 dark:text-blue-400 hover:bg-blue-500/10">
-            <Link href="/videos">
-              <span>前往技术视频库</span>
-              <ArrowRight className="w-3.5 h-3.5 ml-1" />
-            </Link>
-          </Button>
-        </div>
-
-        {/* 榜单内即时筛选器 */}
+        {/* 榜单内即时筛选器（FilterBar 原语）：计数在前、全站检索出口在后，
+            与 /sites、/category 筛选条同一读序。 */}
         {!loading && (trending.length > 0 || fresh.length > 0 || pluginTotal > 0) && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-muted/30 border border-border/60 rounded-xl p-2.5">
-            <div className="relative flex-1">
-              <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={filterQuery}
-                onChange={(e) => setFilterQuery(e.target.value)}
-                placeholder={
-                  tab === 'plugins'
-                    ? '在插件排行中极速筛选插件（名称、简介、标签）...'
-                    : '在当前榜单中极速筛选站点（名称、简介、域名、标签）...'
-                }
-                aria-label={tab === 'plugins' ? '在插件排行中筛选插件' : '在当前榜单中筛选站点'}
-                className="w-full min-h-11 text-xs bg-background/80 border border-border/60 focus:border-primary/50 focus:ring-1 focus:ring-primary/20 rounded-lg pl-8 pr-8 py-1.5 outline-none transition-colors"
-              />
-              {/* 清空筛选 ×：18px 的 × 视觉不变，::after 把点击区无形扩到 46px
-                  （筛选框 44px 高，上下各出 1px 可忽略） */}
-              {filterQuery && (
-                <button
-                  type="button"
-                  onClick={() => setFilterQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 rounded cursor-pointer after:absolute after:-inset-3.5 after:content-['']"
-                  title="清空筛选"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-            <div className="text-[11px] text-muted-foreground shrink-0 px-1">
-              {tab === 'trending' ? (
-                <>显示 <span className="font-mono font-semibold text-foreground">{filteredTrending.length}</span> / {trending.length} 个站点</>
-              ) : tab === 'new' ? (
-                <>显示 <span className="font-mono font-semibold text-foreground">{filteredFresh.length}</span> / {fresh.length} 个站点</>
-              ) : (
-                <>显示 <span className="font-mono font-semibold text-foreground">{filteredPluginTotal}</span> / {pluginTotal} 个插件</>
-              )}
-            </div>
-          </div>
+          <FilterBar
+            value={filterQuery}
+            onChange={setFilterQuery}
+            placeholder={
+              tab === 'plugins'
+                ? '在插件排行中极速筛选插件（名称、简介、标签）...'
+                : '筛选当前榜单（名称、标签、域名）...'
+            }
+            aria-label={tab === 'plugins' ? '在插件排行中筛选插件' : '在当前榜单中筛选站点'}
+            meta={
+              <span className="font-mono">
+                {tab === 'trending' ? (
+                  <>显示 <strong className="font-semibold text-foreground">{filteredTrending.length}</strong> / {trending.length} 个站点</>
+                ) : tab === 'new' ? (
+                  <>显示 <strong className="font-semibold text-foreground">{filteredFresh.length}</strong> / {fresh.length} 个站点</>
+                ) : (
+                  <>显示 <strong className="font-semibold text-foreground">{filteredPluginTotal}</strong> / {pluginTotal} 个插件</>
+                )}
+              </span>
+            }
+            actions={
+              <a
+                href="#"
+                onClick={(e) => {
+                  e.preventDefault()
+                  // 复用全站快捷键：按下 / 会聚焦全站搜索（GlobalSearchHotkey 监听）
+                  window.dispatchEvent(
+                    new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true }),
+                  )
+                }}
+                className="hidden sm:inline shrink-0 whitespace-nowrap text-[11px] text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+              >
+                搜不到？按 / 全站检索
+              </a>
+            }
+          />
         )}
 
         {loading ? (
@@ -676,11 +862,15 @@ export default function HotView({
             </TabsContent>
             {/*
               插件排行 tab（P2-10）：复用市场四组排行（飙升 / 安装 / 口碑 / 新作）。
-              forceMount：排行内链（/marketplace/{slug}）与空态的回市场入口要进
-              首屏 HTML——站点榜两 tab 是挂载后切换，插件排行是跨区引流入口，
-              藏到点击后才出现等于白做。
+
+              2026-11-21 去掉 forceMount：它原本的动机是「排行内链要进首屏 HTML」，
+              但副作用是**未切到插件 tab 时页面底部仍完整铺出四榜**——三个 Tab
+              语义重叠、首屏被拉长。现在改为互斥视图：站点榜底部只放一张轻量
+              横向导流条，切到本 tab 才完整呈现。
+              SEO 影响可忽略：/hot 的核心收录面是站点榜的 /site/{id} 内链，
+              插件排行本身在 /marketplace 已有独立收录页。
             */}
-            <TabsContent value="plugins" className="pt-2" forceMount>
+            <TabsContent value="plugins" className="pt-2">
               {pluginTotal === 0 ? (
                 <EmptyState
                   icon={Puzzle}
@@ -717,6 +907,58 @@ export default function HotView({
             </TabsContent>
           </Tabs>
         )}
+
+        {/* 2026-11-21：站点榜底部轻量导流条（替代原先 forceMount 铺满的插件四榜）。
+            只在站点榜（trending/new）显示；已在插件 tab 时不再重复导流。 */}
+        {tab !== 'plugins' && pluginTotal > 0 && (
+          <Link
+            href="/hot?tab=plugins"
+            onClick={(e) => {
+              e.preventDefault()
+              changeTab('plugins')
+            }}
+            className="group flex items-center justify-between gap-3 rounded-xl border border-violet-500/25 bg-violet-500/[0.04] px-3.5 py-2.5 transition-colors hover:border-violet-500/40 hover:bg-violet-500/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+              <Puzzle className="w-3.5 h-3.5 shrink-0 text-violet-600 dark:text-violet-400" />
+              <span className="truncate">
+                插件市场已有{' '}
+                <strong className="font-semibold text-foreground">{pluginTotal}</strong>{' '}
+                条排行记录（飙升 / 安装 / 口碑 / 新作）
+              </span>
+            </span>
+            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-violet-700 dark:text-violet-400">
+              探索插件市场热门排行
+              <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+            </span>
+          </Link>
+        )}
+
+        {/* 2026-11-21：视频推广条从首屏核心操作区下沉到这里——
+            首屏空间应该留给榜单本身（要求：1280×800 不滚动即可看到筛选栏与前排卡片）。
+            放在榜单之后既不打断浏览，也保留了导流。 */}
+        {/* 热门技术视频推荐横幅 */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-blue-500/25 bg-blue-500/5 text-xs text-foreground">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-400 flex items-center justify-center shrink-0">
+              <Video className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="font-semibold text-foreground truncate">
+                热门技术精选视频教程
+              </div>
+              <div className="text-[11px] text-muted-foreground truncate">
+                探索热门前端、后端、AI、云原生等前沿技术实战课程
+              </div>
+            </div>
+          </div>
+          <Button asChild size="sm" variant="outline" className="text-xs min-h-11 shrink-0 self-start sm:self-auto border-blue-500/30 text-blue-700 dark:text-blue-400 hover:bg-blue-500/10">
+            <Link href="/videos">
+              <span>前往技术视频库</span>
+              <ArrowRight className="w-3.5 h-3.5 ml-1" />
+            </Link>
+          </Button>
+        </div>
       </div>
     </>
   )

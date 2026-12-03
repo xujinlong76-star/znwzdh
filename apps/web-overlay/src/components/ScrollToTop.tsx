@@ -1,66 +1,19 @@
-"use client"
-
-import { useEffect, useState, useCallback } from 'react'
-import { preferredScrollBehavior } from '@/lib/motion'
-
+'use client'
+/**
+ * 回顶按钮（2026-11-21 收口 → 2026-11-22 去重）。
+ *
+ * ## 为什么这里是空操作
+ *
+ * 统一浮坞 GlobalFloatingDock 已在根 layout（app/layout.tsx:300）全局挂载，
+ * 内含回顶按钮。而 /videos 页仍保留 <ScrollToTop /> 调用点——若这里再返回
+ * 一个 <GlobalFloatingDock />，页面上会出现**两个回顶按钮重叠**（两者都
+ * fixed bottom-right，z-40，矩形完全相交）。
+ *
+ * 因此本组件退化为兼容薄壳：返回 null，保留既有调用点不报错。
+ * 真正的回顶能力由 layout 的唯一浮坞提供，全站一致。
+ *
+ * 若未来要下线本组件，删除 /videos/page.tsx 的 import 与调用即可。
+ */
 export function ScrollToTop() {
-  const [isVisible, setIsVisible] = useState(false)
-
-  const toggleVisibility = useCallback(() => {
-    if (typeof window === 'undefined') return
-    if (window.scrollY > 300) {
-      setIsVisible(true)
-    } else {
-      setIsVisible(false)
-    }
-  }, [])
-
-  const scrollToTop = () => {
-    if (typeof window === 'undefined') return
-    window.scrollTo({
-      top: 0,
-      behavior: preferredScrollBehavior()
-    })
-  }
-
-  useEffect(() => {
-    window.addEventListener('scroll', toggleVisibility, { passive: true })
-    return () => {
-      window.removeEventListener('scroll', toggleVisibility)
-    }
-  }, [toggleVisibility])
-
-  return (
-    <>
-      {isVisible && (
-        <button
-          type="button"
-          onClick={scrollToTop}
-          className="fixed bottom-8 right-8 p-3 rounded-full shadow-lg
-            bg-white dark:bg-gray-800 
-            hover:bg-gray-100 dark:hover:bg-gray-700
-            text-gray-800 dark:text-gray-200
-            ring-1 ring-gray-200 dark:ring-gray-700
-            transition-all duration-300
-            z-50 cursor-pointer"
-          aria-label="回到顶部"
-        >
-          <svg 
-            xmlns="http://www.w3.org/2000/svg" 
-            className="h-5 w-5" 
-            fill="none" 
-            viewBox="0 0 24 24" 
-            stroke="currentColor"
-          >
-            <path 
-              strokeLinecap="round" 
-              strokeLinejoin="round" 
-              strokeWidth={2} 
-              d="M5 10l7-7m0 0l7 7m-7-7v18" 
-            />
-          </svg>
-        </button>
-      )}
-    </>
-  )
+  return null
 }

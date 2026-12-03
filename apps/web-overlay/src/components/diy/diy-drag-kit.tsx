@@ -30,27 +30,36 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   DragDropProvider,
+  DragOverlay,
   KeyboardSensor,
   PointerSensor,
   useDraggable,
   useDroppable,
   type DragEndEvent,
+  type DragMoveEvent,
   type DragOverEvent,
   type DragStartEvent,
 } from '@dnd-kit/react'
 import { useSortable } from '@dnd-kit/react/sortable'
 import { GripVertical } from 'lucide-react'
-import { useHomeDIY } from '@/lib/modular/use-home-diy'
+import {
+  getHomeDiySelectionSnapshot,
+  useDiyActiveDragLayer,
+  useHomeDIY,
+} from '@/lib/modular/use-home-diy'
 import { createCustomSiteId } from '@/lib/modular/custom-site-input'
 import { isSafeSiteHref } from '@/lib/modular/diy-presets'
-import { useToast } from '@/components/ui/use-toast'
+import { toast } from '@/components/ui/use-toast'
 import { cn } from '@/lib/utils'
 import {
+  MERGE_HOVER_DELAY_MS,
   buildDragAnnouncement,
+  canMergeDragNodes,
+  classifyCardHoverZone,
   DIY_DRAG_INSTRUCTIONS_ID,
   KEYBOARD_DRAG_INSTRUCTIONS,
   readDiyDragData,
-  resolveCardDrop,
+  resolveCardSortDrop,
   setDiyDragActive,
   withoutAccessibilityPlugin,
   type DiyCardDragData,
@@ -59,7 +68,14 @@ import {
   type DiyWidgetDragData,
 } from '@/lib/modular/diy-drag'
 import { flushPendingLayoutSyncMessages } from '@/lib/modular/use-home-diy-grid'
-import { DiyDragActiveContext, DiyDragHandleContext } from './diy-drag-context'
+import {
+  DiyDragActiveContext,
+  DiyDragHandleContext,
+  bentoSpanGridClass,
+  getDiyMergeTarget,
+  setDiyMergeTarget,
+  type DiyMergeTargetState,
+} from './diy-drag-context'
 
 /** readDiyDragData 的唯一来源是轻量层 diy-drag.ts，这里只 re-export 供旧调用方用 */
 export { readDiyDragData } from '@/lib/modular/diy-drag'
@@ -78,6 +94,31 @@ export interface DiyDragProviderProps {
   onDragEnd?: (event: DragEndEvent) => void
 }
 
+/**
+ * 读取 @dnd-kit/react/sortable 乐观排序后挂在 operation.source 上的投影索引与分组。
+ * 当 OptimisticSortingPlugin 在 dragOver 阶段把被拖卡片移到新位置后，
+ * dragEnd 时的 event.operation.target 往往指向 source 自身；此时通过
+ * initialIndex / index / initialGroup / group 可精准还原最终落位。
+ */
+interface SortableProjection {
+  index: number
+  initialIndex: number
+  group?: string
+  initialGroup?: string
+}
+
+function readSortableProjection(raw: unknown): SortableProjection | null {
+  if (!raw || typeof raw !== 'object') return null
+  const rec = raw as Record<string, unknown>
+  if (typeof rec.index !== 'number' || typeof rec.initialIndex !== 'number') return null
+  return {
+    index: rec.index,
+    initialIndex: rec.initialIndex,
+    group: rec.group != null ? String(rec.group) : undefined,
+    initialGroup: rec.initialGroup != null ? String(rec.initialGroup) : undefined,
+  }
+}
+
 export function DiyDragProvider({
   children,
   enableCardDrops = true,
@@ -85,20 +126,206 @@ export function DiyDragProvider({
 }: DiyDragProviderProps) {
   const [announcement, setAnnouncement] = useState('')
   const [isDragging, setIsDragging] = useState(false)
+  const [activeCard, setActiveCard] = useState<DiyCardDragData | null>(null)
   const lastOverTargetRef = useRef<string | null>(null)
-  const { toast } = useToast()
-  const { isEditingLayout, customCategories, addSiteToCustomCategory, reclassifySite } = useHomeDIY()
+  const lastCardDropTargetRef = useRef<DiyCardDragData | DiyCategoryDropData | null>(null)
+  const mergeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pendingMergeKeyRef = useRef<string | null>(null)
+  const pendingMergeRectRef = useRef<{ left: number; top: number; width: number; height: number } | null>(null)
+  const activeCardRef = useRef<DiyCardDragData | null>(null)
+  activeCardRef.current = activeCard
+  const {
+    isEditingLayout,
+    customCategories,
+    addSiteToCustomCategory,
+    reorderSiteInCategory,
+    reorderBlockItemNodes,
+    moveSiteToCategoryAtIndex,
+    moveBatchSitesToCategory,
+    mergeSiteIntoTarget,
+    setActiveDragLayer,
+  } = useHomeDIY()
+
+  const clearMergeTimerAndIntent = useCallback(() => {
+    if (mergeTimerRef.current !== null) {
+      clearTimeout(mergeTimerRef.current)
+      mergeTimerRef.current = null
+    }
+    pendingMergeKeyRef.current = null
+    pendingMergeRectRef.current = null
+    setDiyMergeTarget(null)
+  }, [])
+
+  /**
+   * 评估当前指针是否落在某个目标卡片/文件夹的中心 50% 合并热区（25% 左重排 / 50% 中合并 / 25% 右重排）。
+   * 关键避坑：使用目标卡片未平移时的布局 Rect（`shape.boundingRectangle` 优先）并在锁定期保持该 Rect，
+   * 避免 `@dnd-kit/react/sortable` 在 dragOver 视觉让位时把目标卡移走导致计时器误清除。
+   */
+  const evaluateMergeHotzoneAt = useCallback(
+    (
+      clientX: number,
+      clientY: number,
+      collidedTarget?: {
+        data?: unknown
+        element?: Element | null
+        shape?: { boundingRectangle?: { left: number; top: number; width: number; height: number } } | null
+      } | null,
+    ) => {
+      const active = activeCardRef.current
+      if (!active) {
+        clearMergeTimerAndIntent()
+        return
+      }
+      const isSingleSiteDrag =
+        (active.nodeKind ?? 'site') === 'site' &&
+        !(active.batchSiteIds && active.batchSiteIds.length > 1)
+      if (!isSingleSiteDrag) {
+        clearMergeTimerAndIntent()
+        return
+      }
+
+      // 1) 若已锁定某个合并候选目标且指针仍驻留其中心 50% 区域内，直接维持计时器/激活态
+      if (pendingMergeKeyRef.current && pendingMergeRectRef.current) {
+        const lockedRect = pendingMergeRectRef.current
+        const insideY = clientY >= lockedRect.top - 4 && clientY <= lockedRect.top + lockedRect.height + 4
+        const insideX = clientX >= lockedRect.left && clientX <= lockedRect.left + lockedRect.width
+        if (insideX && insideY && classifyCardHoverZone(clientX, lockedRect) === 'center') {
+          return
+        }
+      }
+
+      // 2) 优先从 dnd-kit 碰撞目标提取候选（含未受 CSS transform 干扰的 boundingRectangle）
+      let hitNodeId = ''
+      let hitKind: 'site' | 'folder' = 'site'
+      let hitContainerId = ''
+      let hitRect: { left: number; top: number; width: number; height: number } | null = null
+
+      const targetData = readDiyDragData(collidedTarget)
+      if (targetData?.kind === 'card') {
+        const nid = targetData.nodeId ?? targetData.siteId
+        const nkind: 'site' | 'folder' = targetData.nodeKind === 'folder' ? 'folder' : 'site'
+        const cid = targetData.containerId ?? targetData.sourceCategoryId ?? ''
+        if (nid && nid !== (active.nodeId ?? active.siteId) && cid) {
+          const shapeRect = collidedTarget?.shape?.boundingRectangle
+          const elRect =
+            collidedTarget?.element instanceof Element ? collidedTarget.element.getBoundingClientRect() : null
+          const r = shapeRect && shapeRect.width > 0 ? shapeRect : elRect
+          if (r && r.width > 0 && r.height > 0) {
+            const insideY = clientY >= r.top - 6 && clientY <= r.top + r.height + 6
+            const insideX = clientX >= r.left && clientX <= r.left + r.width
+            if (insideX && insideY) {
+              hitNodeId = nid
+              hitKind = nkind
+              hitContainerId = cid
+              hitRect = { left: r.left, top: r.top, width: r.width, height: r.height }
+            }
+          }
+        }
+      }
+
+      // 3) 回退：通过 elementsFromPoint 命中指针下方的卡片或文件夹 DOM
+      if (!hitRect) {
+        const elements = document.elementsFromPoint(clientX, clientY)
+        for (const el of elements) {
+          if (!(el instanceof HTMLElement)) continue
+          if (el.closest('[data-diy-drag-overlay="true"]')) continue
+          const folderEl = el.closest<HTMLElement>('[data-dnd-folder]')
+          if (folderEl) {
+            const fid = folderEl.getAttribute('data-dnd-folder') || ''
+            if (fid && fid !== active.nodeId) {
+              const r = folderEl.getBoundingClientRect()
+              hitNodeId = fid
+              hitKind = 'folder'
+              hitContainerId =
+                folderEl.getAttribute('data-diy-container') ||
+                folderEl.closest<HTMLElement>('[data-diy-container]')?.getAttribute('data-diy-container') ||
+                ''
+              hitRect = { left: r.left, top: r.top, width: r.width, height: r.height }
+              break
+            }
+          }
+          const cardEl = el.closest<HTMLElement>('[data-dnd-card]')
+          if (cardEl) {
+            const sid = cardEl.getAttribute('data-dnd-card') || ''
+            if (sid && sid !== active.siteId) {
+              const r = cardEl.getBoundingClientRect()
+              hitNodeId = sid
+              hitKind = 'site'
+              hitContainerId = cardEl.getAttribute('data-diy-container') || ''
+              hitRect = { left: r.left, top: r.top, width: r.width, height: r.height }
+              break
+            }
+          }
+        }
+      }
+
+      if (!hitRect || !hitNodeId || !hitContainerId || !canMergeDragNodes(active.nodeKind, hitKind)) {
+        clearMergeTimerAndIntent()
+        return
+      }
+
+      const zone = classifyCardHoverZone(clientX, hitRect)
+      if (zone !== 'center') {
+        clearMergeTimerAndIntent()
+        return
+      }
+
+      const candidateKey = `${hitContainerId}::${hitKind}::${hitNodeId}`
+      if (pendingMergeKeyRef.current === candidateKey) return
+
+      clearMergeTimerAndIntent()
+      pendingMergeKeyRef.current = candidateKey
+      pendingMergeRectRef.current = hitRect
+      const nextTarget: DiyMergeTargetState = {
+        nodeId: hitNodeId,
+        nodeKind: hitKind,
+        containerId: hitContainerId,
+      }
+      mergeTimerRef.current = setTimeout(() => {
+        mergeTimerRef.current = null
+        if (pendingMergeKeyRef.current === candidateKey) {
+          setDiyMergeTarget(nextTarget)
+        }
+      }, MERGE_HOVER_DELAY_MS)
+    },
+    [clearMergeTimerAndIntent],
+  )
+
+  useEffect(() => {
+    if (!isDragging || !activeCard) {
+      clearMergeTimerAndIntent()
+      return
+    }
+    const onPointerMove = (e: PointerEvent) => {
+      evaluateMergeHotzoneAt(e.clientX, e.clientY)
+    }
+    window.addEventListener('pointermove', onPointerMove, { passive: true, capture: true })
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove, { capture: true })
+      clearMergeTimerAndIntent()
+    }
+  }, [isDragging, activeCard, evaluateMergeHotzoneAt, clearMergeTimerAndIntent])
 
   const sensors = useMemo(
     () => [
-      // 库默认值，不显式配激活约束：构造 Distance 约束要用的
-      // PointerActivationConstraints 没有被 @dnd-kit/react 重新导出，
-      // 而 @dnd-kit/dom 不是直接依赖（两个 package.json 都只 pin 了
-      // @dnd-kit/react），pnpm 下直接 import 它构建会失败。
-      // 默认值已够用：鼠标在手柄上按下即激活（手柄是专用拖拽目标，
-      // 没有点按动作可保护）；触屏默认 250ms 延迟 + 5px 容差，
-      // 点按不会误触发拖拽（与旧 180ms 长按同一量级）。
-      PointerSensor.configure({}),
+      // Phase 1：为卡片本体自由拖拽定制 preventActivation：
+      // @dnd-kit/dom 默认 preventActivation 会拦截 <a> 覆盖层上的 pointerdown，
+      // 导致整卡拖拽无法激活。在 DIY 编辑态下 <a> 跳转已被拦截，因此卡片拖拽
+      // 仅排除浮动编辑胶囊条与原生按钮/输入框，让整卡任意空白/标题区域按住即拖。
+      PointerSensor.configure({
+        preventActivation(event, source) {
+          const target = event.target
+          if (!(target instanceof Element)) return false
+          if (source.type === 'card') {
+            if (target.closest('[data-diy-card-capsule="true"]')) return true
+            if (target.closest('button, input, textarea, select, [role="menuitem"]')) return true
+            return false
+          }
+          if (target === source.element || target === source.handle) return false
+          if (source.handle?.contains(target)) return false
+          return Boolean(target.closest('button, a, input, textarea, select, [role="button"]'))
+        },
+      }),
       KeyboardSensor.configure({}),
     ],
     [],
@@ -115,19 +342,62 @@ export function DiyDragProvider({
   const handleDragStart = useCallback((event: DragStartEvent) => {
     const source = readDiyDragData(event.operation.source)
     lastOverTargetRef.current = null
+    lastCardDropTargetRef.current = null
+    clearMergeTimerAndIntent()
     if (!source) return
     setIsDragging(true)
+    if (source.kind === 'card') {
+      const curSelected = getHomeDiySelectionSnapshot().selectedItems
+      const isPartOfMultiSelect =
+        (source.nodeKind ?? 'site') === 'site' &&
+        curSelected.length > 1 &&
+        curSelected.some((it) => it.itemId === source.siteId)
+      const enriched: DiyCardDragData = isPartOfMultiSelect
+        ? { ...source, batchSiteIds: curSelected.map((it) => it.itemId) }
+        : source
+      setActiveCard(enriched)
+      // Phase 2 双层拖拽全局互斥锁：拖卡片时锁死外层 Bento 网格，避免误拖整个分类区块
+      setActiveDragLayer('card')
+    } else {
+      setActiveCard(null)
+    }
     // 模块级标记与 isDragging 同步：跨标签通道回调在 React 渲染之外，
     // 读这份标记决定远端改动是合并还是排队（见 diy-drag.ts）。
     setDiyDragActive(true)
     const title = displayTitle(source)
     setAnnouncement(buildDragAnnouncement('start', { title }))
-  }, [displayTitle])
+  }, [displayTitle, setActiveDragLayer, clearMergeTimerAndIntent])
+
+  const handleDragMove = useCallback(
+    (event: DragMoveEvent) => {
+      const pos = event.operation.position?.current
+      if (!pos) return
+      evaluateMergeHotzoneAt(pos.x, pos.y, event.operation.target as never)
+    },
+    [evaluateMergeHotzoneAt],
+  )
 
   const handleDragOver = useCallback((event: DragOverEvent) => {
+    const pos = event.operation.position?.current
+    if (pos) {
+      evaluateMergeHotzoneAt(pos.x, pos.y, event.operation.target as never)
+    }
     const source = readDiyDragData(event.operation.source)
     const target = readDiyDragData(event.operation.target)
     if (!source || !target) return
+    if (source.kind === 'card') {
+      if (target.kind === 'card' && (target.nodeId ?? target.siteId) !== (source.nodeId ?? source.siteId)) {
+        lastCardDropTargetRef.current = target
+      } else if (target.kind === 'category') {
+        // 仅在尚未命中该分类内具体卡片时记录分类级落点，避免覆盖精准索引
+        const prev = lastCardDropTargetRef.current
+        const prevContainer =
+          prev?.kind === 'card' ? (prev.containerId ?? prev.sourceCategoryId) : prev?.categoryId
+        if (!prev || prev.kind !== 'card' || prevContainer !== target.categoryId) {
+          lastCardDropTargetRef.current = target
+        }
+      }
+    }
     // 同一落点反复播报会吵死读屏用户：只在落点变化时报一次。
     const targetKey = target.kind === 'category' ? `category:${target.categoryId}` : target.kind
     if (lastOverTargetRef.current === targetKey) return
@@ -140,14 +410,21 @@ export function DiyDragProvider({
           ? `「${target.title}」小组件`
           : undefined
     setAnnouncement(buildDragAnnouncement('over', { title, toLabel }))
-  }, [displayTitle])
+  }, [displayTitle, evaluateMergeHotzoneAt])
 
   const handleDragEndInner = useCallback(
     (event: DragEndEvent) => {
       const source = readDiyDragData(event.operation.source)
-      const target = readDiyDragData(event.operation.target)
+      const rawTarget = readDiyDragData(event.operation.target)
+      const projection = readSortableProjection(event.operation.source)
+      const lastRecordedTarget = lastCardDropTargetRef.current
+      const activeMergeIntent = getDiyMergeTarget()
+      const draggedSnapshot = activeCardRef.current
       lastOverTargetRef.current = null
+      lastCardDropTargetRef.current = null
+      clearMergeTimerAndIntent()
       setIsDragging(false)
+      setActiveCard(null)
       if (externalOnDragEnd) externalOnDragEnd(event)
 
       if (!source) return
@@ -157,69 +434,268 @@ export function DiyDragProvider({
         return
       }
 
-      if (enableCardDrops && source.kind === 'card' && target?.kind === 'category') {
-        const targetCategory = customCategories.find((c) => c.id === target.categoryId)
-        const targetHasSite = target.isCustom
-          ? Boolean(
-              targetCategory?.items.some(
-                (item) => item.href === source.href || item.title === source.title,
-              ),
-            )
-          : false
-        const decision = resolveCardDrop({
-          source,
-          target,
-          isEditing: isEditingLayout,
-          targetHasSite,
-        })
-        if (decision.action === 'collect') {
-          if (!isSafeSiteHref(source.href)) {
+      if (enableCardDrops && source.kind === 'card') {
+        const sourceContainerId = source.containerId ?? source.sourceCategoryId ?? ''
+        const sourceNodeId = source.nodeId ?? source.siteId
+        const effectiveTarget: DiyCardDragData | DiyCategoryDropData | null =
+          rawTarget &&
+          (rawTarget.kind === 'category' ||
+            (rawTarget.kind === 'card' && (rawTarget.nodeId ?? rawTarget.siteId) !== sourceNodeId))
+            ? rawTarget
+            : lastRecordedTarget
+
+        // 0. Phase 3 悬停合并意图：在目标卡片/文件夹中心热区持续驻留 >=400ms 后松手 → 原子合并
+        if (
+          isEditingLayout &&
+          activeMergeIntent &&
+          canMergeDragNodes(source.nodeKind, activeMergeIntent.nodeKind) &&
+          !(draggedSnapshot?.batchSiteIds && draggedSnapshot.batchSiteIds.length > 1)
+        ) {
+          const targetContainerId = activeMergeIntent.containerId
+          const targetCardsInDom = Array.from(
+            document.querySelectorAll<HTMLElement>(
+              `[data-diy-container="${CSS.escape(targetContainerId)}"][data-dnd-card]`,
+            ),
+          )
+            .map((el) => el.getAttribute('data-dnd-card') || '')
+            .filter(Boolean)
+
+          const targetCardData =
+            effectiveTarget?.kind === 'card' && (effectiveTarget.nodeId ?? effectiveTarget.siteId) === activeMergeIntent.nodeId
+              ? effectiveTarget
+              : null
+          const sharedTag = source.tags?.find((t) => targetCardData?.tags?.includes(t))
+          const defaultFolderTitle = sharedTag ? `${sharedTag}精选` : '新建工具组'
+
+          const merged = mergeSiteIntoTarget({
+            sourceSiteId: source.siteId,
+            sourceContainerId,
+            targetCategoryId: targetContainerId,
+            targetContainerId,
+            targetNodeId: activeMergeIntent.nodeId,
+            sourceDisplayedIds: source.displayedSiteIds ?? source.displayedIds ?? [source.siteId],
+            targetDisplayedIds:
+              targetCardData?.displayedSiteIds ??
+              targetCardData?.displayedIds ??
+              (targetCardsInDom.length > 0 ? targetCardsInDom : [activeMergeIntent.nodeId]),
+            defaultFolderTitle,
+          })
+          if (merged) {
             toast({
-              title: '⚠️ 拖拽收录已拦截',
-              description: '该卡片地址不安全，仅允许 http/https 或站内路径。',
+              title: merged.created ? '📁 已合并为微型文件夹' : '📁 已移入文件夹',
+              description: merged.created
+                ? `已将「${title}」合并为「${defaultFolderTitle}」，点击可展开或重命名（按 Ctrl+Z 可撤销）`
+                : `已将「${title}」加入该文件夹（按 Ctrl+Z 可撤销）`,
             })
-            setAnnouncement(`「${title}」的地址不安全，已拦截收录。`)
+            setAnnouncement(buildDragAnnouncement('end', { title, toLabel: '微型文件夹' }))
             return
           }
-          const outcome = addSiteToCustomCategory(target.categoryId, {
-            id: createCustomSiteId(),
-            title: source.title,
-            href: source.href,
-            description: source.description || undefined,
-            icon: source.icon || undefined,
-          })
-          if (outcome === 'failed') {
-            toast({
-              title: '这一下没能保存',
-              description: '浏览器拒绝写入本地存储（隐私模式或空间已满），刷新后这条收录会消失。',
-              variant: 'destructive',
+        }
+
+        // 0.5 Phase 3 多选批量原子拖拽：带走全部 selectedItems 一次性插入目标分类
+        const batchSiteIds = draggedSnapshot?.batchSiteIds
+        if (isEditingLayout && batchSiteIds && batchSiteIds.length > 1 && effectiveTarget) {
+          const targetContainerId =
+            effectiveTarget.kind === 'category'
+              ? effectiveTarget.categoryId
+              : (effectiveTarget.containerId ?? effectiveTarget.sourceCategoryId ?? '')
+          if (targetContainerId) {
+            const targetDisplayed =
+              effectiveTarget.kind === 'card'
+                ? (effectiveTarget.displayedSiteIds ?? effectiveTarget.displayedIds ?? [])
+                : Array.from(
+                    document.querySelectorAll<HTMLElement>(
+                      `[data-diy-container="${CSS.escape(targetContainerId)}"][data-dnd-card]`,
+                    ),
+                  )
+                    .map((el) => el.getAttribute('data-dnd-card') || '')
+                    .filter(Boolean)
+            const targetIndex =
+              effectiveTarget.kind === 'card'
+                ? Math.max(0, targetDisplayed.indexOf(effectiveTarget.siteId))
+                : 0
+            const sourceContainerMap = new Map<string, { containerId: string; displayedIds: readonly string[] }>()
+            for (const sel of getHomeDiySelectionSnapshot().selectedItems) {
+              const containerIds = Array.from(
+                document.querySelectorAll<HTMLElement>(
+                  `[data-diy-container="${CSS.escape(sel.blockId)}"][data-dnd-card]`,
+                ),
+              )
+                .map((el) => el.getAttribute('data-dnd-card') || '')
+                .filter(Boolean)
+              sourceContainerMap.set(sel.itemId, {
+                containerId: sel.blockId,
+                displayedIds: containerIds.length > 0 ? containerIds : [sel.itemId],
+              })
+            }
+            const ok = moveBatchSitesToCategory({
+              siteIds: batchSiteIds,
+              sourceContainerMap,
+              targetCategoryId: targetContainerId,
+              targetContainerId,
+              targetIndex,
+              targetDisplayedIds: targetDisplayed,
             })
-            setAnnouncement(`「${title}」收录失败，浏览器拒绝写入本地存储。`)
-          } else if (outcome === 'duplicate') {
-            toast({ title: 'ℹ️ 站点已存在', description: `「${title}」已在目标分类中。` })
-            setAnnouncement(`「${title}」已在目标分类中，没有重复收录。`)
-          } else {
-            toast({
-              title: '📥 拖拽收录成功',
-              description: `已成功将站点「${title}」收录进专属分类！`,
-            })
-            setAnnouncement(buildDragAnnouncement('end', { title, toLabel: '目标分类' }))
+            if (ok) {
+              toast({
+                title: `🔄 已批量移动 ${batchSiteIds.length} 张卡片`,
+                description: '已按原相对顺序原子落位（按 Ctrl+Z 可一次性全部撤回）',
+              })
+              setAnnouncement(buildDragAnnouncement('end', { title: `${batchSiteIds.length} 张卡片`, toLabel: '目标分类' }))
+              return
+            }
           }
-          return
         }
-        if (decision.action === 'reclassify') {
-          reclassifySite(source.siteId, target.categoryId)
-          toast({
-            title: '🔄 跨分类迁移成功',
-            description: `已将站点「${title}」重排归类至目标分类！`,
+
+        // 1. 优先识别 useSortable 乐观重排结果：
+        //    同容器内拖动后 OptimisticSortingPlugin 可能将 target 置为 source 自身，
+        //    此时 projection.initialIndex -> projection.index 是最精准的最终槽位。
+        const projectedSameGroup =
+          projection != null &&
+          sourceContainerId !== '' &&
+          (!projection.group || !projection.initialGroup || projection.group === projection.initialGroup)
+        const targetIsDifferentContainer =
+          effectiveTarget != null &&
+          ((effectiveTarget.kind === 'category' && effectiveTarget.categoryId !== sourceContainerId) ||
+            (effectiveTarget.kind === 'card' &&
+              (effectiveTarget.containerId ?? effectiveTarget.sourceCategoryId ?? '') !== sourceContainerId))
+
+        if (
+          projectedSameGroup &&
+          !targetIsDifferentContainer &&
+          projection.index !== projection.initialIndex &&
+          source.displayedIds &&
+          source.displayedIds.length > 1
+        ) {
+          const fromIdx = source.displayedIds.indexOf(sourceNodeId)
+          const clampedTo = Math.max(0, Math.min(projection.index, source.displayedIds.length - 1))
+          if (fromIdx !== -1 && fromIdx !== clampedTo) {
+            const nextOrder = [...source.displayedIds]
+            const [moved] = nextOrder.splice(fromIdx, 1)
+            nextOrder.splice(clampedTo, 0, moved)
+            if (source.displayedSiteIds) {
+              reorderBlockItemNodes(sourceContainerId, nextOrder, source.displayedSiteIds)
+            } else {
+              reorderSiteInCategory(sourceContainerId, nextOrder)
+            }
+            setAnnouncement(buildDragAnnouncement('end', { title, toLabel: `第 ${clampedTo + 1} 位` }))
+            return
+          }
+        }
+
+        if (effectiveTarget) {
+          const resolvedTarget: DiyCardDragData | DiyCategoryDropData =
+            effectiveTarget.kind === 'card' &&
+            projection &&
+            projection.group &&
+            projection.group === (effectiveTarget.containerId ?? effectiveTarget.sourceCategoryId)
+              ? { ...effectiveTarget, index: projection.index }
+              : effectiveTarget
+
+          const targetCatId =
+            resolvedTarget.kind === 'category'
+              ? resolvedTarget.categoryId
+              : (resolvedTarget.containerId ?? resolvedTarget.sourceCategoryId ?? '')
+          const targetCustomCat = customCategories.find((c) => c.id === targetCatId)
+          const targetHasSite = Boolean(
+            targetCustomCat?.items.some(
+              (item) => item.href === source.href || item.title === source.title || item.id === source.siteId,
+            ),
+          )
+          const plan = resolveCardSortDrop({
+            source: { ...source, siteId: sourceNodeId },
+            target:
+              resolvedTarget.kind === 'card'
+                ? { ...resolvedTarget, siteId: resolvedTarget.nodeId ?? resolvedTarget.siteId }
+                : resolvedTarget,
+            isEditing: isEditingLayout,
+            targetHasSite,
           })
-          setAnnouncement(buildDragAnnouncement('end', { title, toLabel: '目标分类' }))
+
+          if (plan.action === 'reorder') {
+            if (source.displayedSiteIds) {
+              reorderBlockItemNodes(plan.containerId, plan.orderedIds, source.displayedSiteIds)
+            } else {
+              reorderSiteInCategory(plan.containerId, plan.orderedIds)
+            }
+            setAnnouncement(buildDragAnnouncement('end', { title, toLabel: `第 ${plan.toIndex + 1} 位` }))
+            return
+          }
+
+          // 文件夹不支持跨分类单卡移动/收录，仅同分类内重排
+          if (source.nodeKind === 'folder') {
+            setAnnouncement(buildDragAnnouncement('nochange', { title }))
+            return
+          }
+
+          if (plan.action === 'collect') {
+            if (!isSafeSiteHref(source.href)) {
+              toast({
+                title: '⚠️ 拖拽收录已拦截',
+                description: '该卡片地址不安全，仅允许 http/https 或站内路径。',
+              })
+              setAnnouncement(`「${title}」的地址不安全，已拦截收录。`)
+              return
+            }
+            const outcome = addSiteToCustomCategory(plan.targetCategoryId, {
+              id: createCustomSiteId(),
+              title: source.title,
+              href: source.href,
+              description: source.description || undefined,
+              icon: source.icon || undefined,
+            })
+            if (outcome === 'missing') {
+              toast({ title: 'ℹ️ 目标分类已不存在', description: '收录未执行，请重新选择目标分类。' })
+              setAnnouncement(`「${title}」未收录：目标分类已不存在。`)
+            } else if (outcome === 'failed') {
+              toast({
+                title: '这一下没能保存',
+                description: '浏览器拒绝写入本地存储（隐私模式或空间已满），刷新后这条收录会消失。',
+                variant: 'destructive',
+              })
+              setAnnouncement(`「${title}」收录失败，浏览器拒绝写入本地存储。`)
+            } else if (outcome === 'duplicate') {
+              toast({ title: 'ℹ️ 站点已存在', description: `「${title}」已在目标分类中。` })
+              setAnnouncement(`「${title}」已在目标分类中，没有重复收录。`)
+            } else {
+              toast({
+                title: '📥 拖拽收录成功',
+                description: `已成功将站点「${title}」收录进专属分类！`,
+              })
+              setAnnouncement(buildDragAnnouncement('end', { title, toLabel: plan.targetLabel ?? '目标分类' }))
+            }
+            return
+          }
+
+          if (plan.action === 'move-to-index') {
+            moveSiteToCategoryAtIndex({
+              siteId: source.siteId,
+              sourceContainerId: plan.sourceContainerId,
+              targetCategoryId: plan.targetCategoryId,
+              targetContainerId: plan.targetContainerId,
+              targetIndex: plan.targetIndex,
+              sourceDisplayedIds: source.displayedSiteIds ?? plan.sourceDisplayedIds,
+              targetDisplayedIds:
+                resolvedTarget.kind === 'card'
+                  ? (resolvedTarget.displayedSiteIds ?? plan.targetDisplayedIds)
+                  : plan.targetDisplayedIds,
+            })
+            toast({
+              title: '🔄 跨分类精准落位成功',
+              description: `已将「${title}」移至目标分组第 ${plan.targetIndex + 1} 位（按 Ctrl+Z 可撤销）`,
+            })
+            setAnnouncement(
+              buildDragAnnouncement('end', {
+                title,
+                toLabel: `${plan.targetLabel ?? '目标分类'}第 ${plan.targetIndex + 1} 位`,
+              }),
+            )
+            return
+          }
+
+          setAnnouncement(buildDragAnnouncement('nochange', { title }))
           return
         }
-        // 决策是 noop（同分类内落下 / 目标里已有该站）：拖拽确实放下了，
-        // 不是取消——报「位置没有变化」，别报「已取消」。
-        setAnnouncement(buildDragAnnouncement('nochange', { title }))
-        return
       }
 
       setAnnouncement(buildDragAnnouncement('end', { title }))
@@ -230,8 +706,12 @@ export function DiyDragProvider({
       customCategories,
       isEditingLayout,
       addSiteToCustomCategory,
-      reclassifySite,
-      toast,
+      reorderSiteInCategory,
+      reorderBlockItemNodes,
+      moveSiteToCategoryAtIndex,
+      moveBatchSitesToCategory,
+      mergeSiteIntoTarget,
+      clearMergeTimerAndIntent,
       displayTitle,
     ],
   )
@@ -247,33 +727,81 @@ export function DiyDragProvider({
       try {
         handleDragEndInner(event)
       } finally {
+        setActiveDragLayer('none')
         setDiyDragActive(false)
         flushPendingLayoutSyncMessages()
       }
     },
-    [handleDragEndInner],
+    [handleDragEndInner, setActiveDragLayer],
   )
 
   // provider 卸载时拖拽不可能再继续：清标记、放出排队的远端改动，
   // 避免标记卡在 true 让此后的跨标签合并永远排队。
   useEffect(() => {
     return () => {
+      setActiveDragLayer('none')
       setDiyDragActive(false)
       flushPendingLayoutSyncMessages()
     }
-  }, [])
+  }, [setActiveDragLayer])
 
   return (
     <DragDropProvider
       sensors={sensors}
       plugins={(defaults) => withoutAccessibilityPlugin(defaults)}
       onDragStart={handleDragStart}
+      onDragMove={handleDragMove}
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
     >
       <DiyDragActiveContext.Provider value={isDragging}>
         {children}
       </DiyDragActiveContext.Provider>
+      {/* Phase 1 & 2 & 3：DragOverlay 脱离文档流并置于顶层（z-[9999]），纯位移零 scaleX/scaleY 拉伸；批量拖拽展示叠层与计数徽章 */}
+      <DragOverlay dropAnimation={null} className="z-[9999]">
+        {activeCard ? (
+          <div className="relative pointer-events-none">
+            {activeCard.batchSiteIds && activeCard.batchSiteIds.length > 1 && (
+              <>
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 translate-x-2 translate-y-2 rounded-xl border border-primary/35 bg-card/75 shadow-lg"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 translate-x-1 translate-y-1 rounded-xl border border-primary/45 bg-card/85 shadow-xl"
+                />
+              </>
+            )}
+            <div
+              data-diy-drag-overlay="true"
+              className="pointer-events-none relative z-[9999] flex max-w-[260px] items-center gap-2.5 rounded-xl border-2 border-primary/60 bg-card/95 px-3 py-2.5 shadow-2xl backdrop-blur-md ring-2 ring-primary/20"
+            >
+              {activeCard.batchSiteIds && activeCard.batchSiteIds.length > 1 && (
+                <span
+                  data-testid="drag-overlay-badge"
+                  className="absolute -right-2.5 -top-2.5 z-10 rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground shadow-md"
+                >
+                  已选 {activeCard.batchSiteIds.length} 项
+                </span>
+              )}
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-xs font-bold text-primary">
+                {(activeCard.title || '?').slice(0, 1)}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-xs font-semibold text-foreground">{activeCard.title}</div>
+                <div className="truncate text-[10px] text-muted-foreground">
+                  {activeCard.batchSiteIds && activeCard.batchSiteIds.length > 1
+                    ? '松手批量移至目标分类'
+                    : (activeCard.nodeKind ?? 'site') === 'folder'
+                      ? '松手调整文件夹顺序'
+                      : '松手排序 · 悬停卡片中心合并文件夹'}
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </DragOverlay>
       {/* 读屏拖拽说明（全页一份）与操作播报（aria-live） */}
       <p id={DIY_DRAG_INSTRUCTIONS_ID} className="sr-only">
         {KEYBOARD_DRAG_INSTRUCTIONS}
@@ -295,18 +823,60 @@ export interface DiyDraggableCardProps {
   children: ReactNode
 }
 
+/**
+ * 过滤掉 @dnd-kit/dom/sortable 默认的 OptimisticSortingPlugin：
+ * 该插件在跨容器 dragOver 时直接调用 insertAdjacentElement 把 React 管理的
+ * DOM 节点私自挪进目标容器，导致 React 在 dragEnd 提交状态更新卸载源卡片时抛出
+ * `NotFoundError: Failed to execute 'removeChild' on 'Node'`。
+ * 保留 SortableKeyboardPlugin（无障碍键盘排序），视觉拖拽与占位由 DragOverlay + React 状态驱动。
+ */
+const CARD_SORTABLE_PLUGINS: NonNullable<Parameters<typeof useSortable>[0]['plugins']> = (defaults) =>
+  defaults.filter((plugin) => !String(plugin).includes('initialGroup'))
+
 export function DiyDraggableCard({ data, className, children }: DiyDraggableCardProps) {
-  const { ref, handleRef, isDragging } = useDraggable({
-    id: `card:${data.siteId}`,
+  const activeDragLayer = useDiyActiveDragLayer()
+  const isOuterBlockInteracting =
+    activeDragLayer === 'block' || activeDragLayer === 'resize' || activeDragLayer === 'marquee'
+  const containerId = data.containerId ?? data.sourceCategoryId ?? 'default'
+  const nodeId = data.nodeId ?? data.siteId
+  // Phase 1 & 2 & 3：useSortable 纯位移无 scaleX/scaleY 拉伸，配合 bentoSpanGridClass 与 grid-flow-dense 实现异形卡流畅混排
+  const { ref, handleRef, isDragging, isDropTarget } = useSortable({
+    id: `card:${nodeId}`,
+    index: data.index ?? 0,
+    group: containerId,
+    type: 'card',
+    accept: ['card'],
+    disabled: isOuterBlockInteracting,
+    // 卡片碰撞优先级高于外层分类区块（1），确保悬停在目标卡片上时精准命中索引，
+    // 悬停在空分类或留白处时才回落到分类级落点。
+    collisionPriority: 3,
+    plugins: CARD_SORTABLE_PLUGINS,
     data,
   })
   return (
     <div
       ref={ref}
-      data-diy-draggable={data.siteId}
+      data-dnd-card={data.nodeKind === 'folder' ? undefined : data.siteId}
+      data-dnd-folder={data.nodeKind === 'folder' ? nodeId : undefined}
+      data-diy-draggable={nodeId}
+      data-diy-container={containerId}
+      data-bento-span={data.span ?? '1x1'}
+      data-diy-dragging={isDragging ? 'true' : undefined}
+      onMouseDown={(e) => {
+        // 阻止 mousedown 冒泡至外层 react-grid-layout（react-draggable 监听 mousedown）
+        e.stopPropagation()
+      }}
+      style={{ touchAction: 'manipulation' }}
       className={cn(
-        'relative h-full',
-        isDragging && 'opacity-60',
+        'js-block-no-drag relative h-full select-none transition-shadow duration-150 hover:z-30 focus-within:z-30',
+        bentoSpanGridClass(data.span),
+        isOuterBlockInteracting
+          ? 'pointer-events-none'
+          : 'cursor-grab active:cursor-grabbing',
+        isDragging && 'opacity-35 rounded-xl ring-2 ring-dashed ring-primary/50',
+        !isDragging &&
+          isDropTarget &&
+          'rounded-xl ring-2 ring-info/80 ring-offset-1 before:pointer-events-none before:absolute before:-left-2 before:top-1.5 before:bottom-1.5 before:z-40 before:w-1 before:rounded-full before:bg-info before:shadow-sm',
         className,
       )}
     >
@@ -331,6 +901,7 @@ export function DiyCategoryDragGrip({
 }) {
   const { ref: dragRef } = useDraggable({
     id: `category:${categoryId}`,
+    type: 'category',
     // title 进 data：provider 播报念分类名，不念 categoryId
     data: { kind: 'category', categoryId, isCustom, title },
   })
@@ -375,6 +946,8 @@ export function DiyCategoryDropTarget({
 }: DiyCategoryDropTargetProps) {
   const { isDropTarget } = useDroppable({
     id: `category:${data.categoryId}`,
+    accept: ['card', 'category'],
+    collisionPriority: 1,
     data,
     element,
   })

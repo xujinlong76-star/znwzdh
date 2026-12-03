@@ -32,6 +32,11 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import {
+  PriceScrapeResponse,
+  SitePriceDeleteResponse,
+  SitePriceUpsertResponse,
+} from "@navhub/core";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
@@ -61,6 +66,12 @@ const otherHeaders = { "x-navhub-user-id": OTHER };
 const anonHeaders = { "x-navhub-anon-id": "anon-1" };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** 响应契约守卫：safeParse 失败时把 zod issue 原文打出来 */
+function expectContract(schema: { safeParse: (v: unknown) => any }, body: unknown, label: string): void {
+  const parsed = schema.safeParse(body);
+  expect(parsed.success, label + " 不满足响应契约：" + (parsed.success ? "" : JSON.stringify(parsed.error.issues))).toBe(true);
+}
 
 let scrapeCalls: string[] = [];
 let scrapePage: { kind: SiteProbeOutcomeKind; status: number | null; body: string; reason: string } = {
@@ -236,7 +247,11 @@ describe("身份与归属：匿名 401，越权 404 不可区分", () => {
       expect(body.error).toBe("NOT_FOUND");
       expect(body.code).toBe("NOT_FOUND");
       expect(JSON.stringify(body)).not.toContain(id);
-      bodies.push(body);
+      // requestId 按请求唯一且与响应头同源，不属于可被探测的差异：只比对 body 形状
+      expect(body.requestId).toBe(res.headers["x-request-id"]);
+      const shape: Record<string, unknown> = { ...body };
+      delete shape.requestId;
+      bodies.push(shape);
     }
     for (const b of bodies.slice(1)) expect(b).toEqual(bodies[0]);
     // 他人用自己的身份调自己的收藏仍可写入
@@ -289,6 +304,7 @@ describe("写入：服务端 verified_at、upsert 覆盖、DELETE 幂等", () =>
       sourceType: "manual",
       sourceUrl: "https://price-a.example.com/pricing",
     });
+    expectContract(SitePriceUpsertResponse, body, "POST /api/sites/{id}/price");
     expect(body.price.verifiedAt).toBeGreaterThanOrEqual(before);
     expect(body.price.verifiedAt).toBeLessThanOrEqual(Date.now());
     expect(body.price.verifiedAt).not.toBe(1000);
@@ -327,6 +343,7 @@ describe("写入：服务端 verified_at、upsert 覆盖、DELETE 幂等", () =>
     const first = await deletePrice(siteAId);
     expect(first.statusCode).toBe(200);
     expect(first.json()).toEqual({ ok: true, deleted: true });
+    expectContract(SitePriceDeleteResponse, first.json(), "DELETE /api/sites/{id}/price");
     expect(await ctx.repo.getSitePrice(USER, siteAId)).toBeNull();
     const second = await deletePrice(siteAId);
     expect(second.statusCode).toBe(200);
@@ -407,6 +424,7 @@ describe("抓取：候选不自动写库", () => {
     expect(body.ok).toBe(true);
     expect(body.robots_disallowed).toBe(false);
     expect(body.sourceUrl).toBe("https://price-a.example.com/pricing");
+    expectContract(PriceScrapeResponse, body, "POST /api/sites/{id}/price/scrape");
     expect(scrapeCalls).toEqual(["https://price-a.example.com/pricing"]);
     const first = body.candidates[0];
     expect(first.text).toContain("¥19.9/月");

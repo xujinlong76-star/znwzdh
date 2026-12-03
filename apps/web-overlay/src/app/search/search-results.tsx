@@ -24,6 +24,9 @@ import { RecentSearchChips } from '@/components/search/recent-search-chips'
 import { ZeroResultActions } from '@/components/search/zero-result-actions'
 import { AlgorithmHudBadge } from '@/components/algorithm-hud-badge'
 import { WantedActions } from '@/components/search/wanted-actions'
+// 收藏星标：客户端岛。FavoriteButton 自身声明了客户端指令，本文件保持纯服务端组件
+// （search-hotwords 守卫断言本文件不含该指令字面量；RSC 渲染客户端子组件合规）。
+import { FavoriteButton } from '@/components/favorite-button'
 
 /**
  * /search 的视图（纯服务端组件）。
@@ -209,6 +212,7 @@ export function ResultRow({
                 站外直达降为次级链接。原来标题本身是外链、详情反是 26px 小按钮。 */}
             <Link
               href={`/site/${encodeURIComponent(site.id)}`}
+              prefetch
               title={site.title}
               className="max-w-full truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
             >
@@ -257,17 +261,28 @@ export function ResultRow({
             <AlgorithmHudBadge contributions={hit.contributions} />
           </div>
         </div>
-        {linkable ? (
-          <a
-            href={safeHref(site.url)}
-            target="_blank"
-            rel={externalRel}
-            className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border/70 px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            直达
-            <ExternalLink className="h-3 w-3" aria-hidden />
-          </a>
-        ) : null}
+        <div className="flex shrink-0 items-center gap-1">
+          <FavoriteButton
+            site={{
+              siteId: site.id,
+              title: site.title,
+              href: site.url,
+              icon: site.iconKey ?? undefined,
+              description: site.description ?? undefined,
+            }}
+          />
+          {linkable ? (
+            <a
+              href={safeHref(site.url)}
+              target="_blank"
+              rel={externalRel}
+              className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border/70 px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              直达
+              <ExternalLink className="h-3 w-3" aria-hidden />
+            </a>
+          ) : null}
+        </div>
       </div>
     </li>
   )
@@ -649,7 +664,11 @@ function Pagination({
   return (
     <nav aria-label="搜索结果分页" className="flex flex-wrap items-center gap-2 pt-2">
       {page > 1 ? (
-        <Link href={searchHref({ q, page: page - 1, tag, category, facets })} className={linkClass}>
+        <Link
+          href={searchHref({ q, page: page - 1, tag, category, facets })}
+          prefetch
+          className={linkClass}
+        >
           上一页
         </Link>
       ) : null}
@@ -668,7 +687,11 @@ function Pagination({
         </Link>
       ))}
       {hasMore && page < searchMaxPage() ? (
-        <Link href={searchHref({ q, page: page + 1, tag, category, facets })} className={linkClass}>
+        <Link
+          href={searchHref({ q, page: page + 1, tag, category, facets })}
+          prefetch
+          className={linkClass}
+        >
           下一页
         </Link>
       ) : null}
@@ -803,7 +826,7 @@ export function SearchResults({
   const fuzzy = result?.fallback === 'fuzzy'
   // U-184：resultLabel 必须覆盖全部四类筛选态（q/tag/category/facets）——
   // 空态门（:839）开门后纯分类/纯分面态进入结果分支，若这里仍为空串，
-  // 状态行模板 `${resultLabel}：本页 N 条` 会渲染首字孤冒号。门条件保证
+  // 状态行模板「{resultLabel}：第 X 页 · 本页 N 条」会渲染首字孤冒号。门条件保证
   // 结果分支内至少其一非空，模板本身保持无条件拼接（不掩盖下一次枚举遗漏）。
   const resultLabel = q
     ? filterRelaxed
@@ -848,6 +871,10 @@ export function SearchResults({
                   id="site-search-q"
                   name="q"
                   type="search"
+          inputMode="search"
+          enterKeyHint="search"
+          autoCapitalize="off"
+          autoCorrect="off"
                   defaultValue={q}
                   maxLength={SEARCH_QUERY_MAX_LENGTH}
                   placeholder="搜索站点名称、简介或标签…"
@@ -1034,7 +1061,7 @@ export function SearchResults({
                   {failed
                     ? '检索服务本次没有响应'
                     : hits.length > 0
-                      ? `${resultLabel}：本页 ${hits.length} 条${semanticOnly ? '（均为语义近似，无关键词命中）' : ''}${fuzzy ? '（已放宽匹配范围）' : ''}${hasMore ? '，还有更多' : '，已到最后一页'}。`
+                      ? `${resultLabel}：第 ${page} 页 · 本页 ${hits.length} 条${semanticOnly ? '（均为语义近似，无关键词命中）' : ''}${fuzzy ? '（已放宽匹配范围）' : ''}${hasMore ? '，还有更多' : '，已到最后一页'}。`
                       : unavailable.length > 0
                         ? `没有可直接展示的正常站点；有 ${unavailable.length} 个字面匹配的站点最近巡检打不开（见下方）`
                         : page > 1

@@ -9,6 +9,7 @@
  */
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { hubIdentitySecret, identitySignatureHeaders } from '@/lib/identity-signature'
+import { buildHubUrl } from '@/lib/ssrf-guard'
 
 const HUB_BASE = (
   process.env.NAVHUB_STORAGE_BASE_URL ??
@@ -71,7 +72,11 @@ export async function hubGet<T>(
     // 没有 tags 的 Data Cache 条目只能等 revalidate 窗口自然过期。
     if (revalidate > 0) init.next = { revalidate, tags: [HUB_CACHE_TAG] }
     if (timeoutMs > 0) init.signal = AbortSignal.timeout(timeoutMs)
-    const res = await fetch(`${HUB_BASE}${path}`, init)
+    // SSRF 2026-11-25：path 至少一处调用方带用户污点（admin/audit 的 searchParams），
+    // 拼之前先校验并钉死 host。故意不用 guardedFetch：这里依赖 Next Data Cache
+    //（next.revalidate/tags），守卫的 redirect 循环不透传 next 选项，改走它会改 ISR 语义；
+    // host 已由 buildHubUrl 钉死，path 只能改同 host 下的路径与查询串。
+    const res = await fetch(buildHubUrl(HUB_BASE, path).toString(), init)
     if (!res.ok) return null
     return (await res.json()) as T
   } catch {
@@ -99,12 +104,15 @@ export async function hubGetProbe<T>(
   timeoutMs = 0,
 ): Promise<HubProbe<T>> {
   try {
-    const init: RequestInit & { next?: { revalidate: number } } = {
+    const init: RequestInit & { next?: { revalidate: number; tags: string[] } } = {
       headers: { ...BASE_HEADERS },
     }
-    if (revalidate > 0) init.next = { revalidate }
+    // 与 hubGet 同口径：Data Cache 条目必须打标签，否则写侧 revalidateTag(HUB_CACHE_TAG)
+    // 对探针取数无效，四类页面（站点/插件详情/作者/场景）写后最长 stale 一个 revalidate 窗口。
+    if (revalidate > 0) init.next = { revalidate, tags: [HUB_CACHE_TAG] }
     if (timeoutMs > 0) init.signal = AbortSignal.timeout(timeoutMs)
-    const res = await fetch(`${HUB_BASE}${path}`, init)
+    // SSRF 2026-11-25：同 hubGet，path 校验 + host 钉死（见上）；失败收敛为 failed。
+    const res = await fetch(buildHubUrl(HUB_BASE, path).toString(), init)
     if (res.status === 404) return { status: 'miss' }
     if (!res.ok) return { status: 'failed' }
     return { status: 'ok', data: (await res.json()) as T }
@@ -114,78 +122,16 @@ export async function hubGetProbe<T>(
 }
 
 /**
- * 已确认吊销的 sid 短 TTL 本地缓存（P2-4：吊销核对 fail-open 的安全缺口）。
+ * 会话吊销核对已拆到 `./hub-session-check`（edge 安全版）。
  *
- * 背景：中枢 sessions/check 不可用时核对返回 null，三处调用方（admin 会话、hub 代理、
- * 登录登记）一致 fail-open 放行——这是避免中枢抖动导致全员登出的知情权衡。但代价是
- * 「刚被踢出/改密的会话，恰逢中枢短暂不可达」窗口内仍能访问高权限接口。
+ * 原因：本模块经 `@/lib/ssrf-guard` 静态 import 了 node:dns/promises、node:http、
+ * node:https、node:net、node:stream、node:zlib 六个 native 模块（SSRF 钉扎与解压
+ * 防护的本体）。而上游底座有 6 个 admin 页面声明 runtime='edge'，edge 页面会把
+ * app/admin/layout.tsx 一起编进 edge，layout 经 auth.config 读会话又要核对吊销
+ * 状态——那条链一旦经过本文件，生产构建就在 Collecting page data 阶段报
+ * "Failed to load external module node:dns/promises" 直接失败。
  *
- * 这里用有界 TTL 缓存记住「中枢曾明确判为已吊销」的 sid：一旦确认吊销，即便随后中枢
- * 不可达，也在 TTL 内继续返回 true（fail-closed 只针对已确认吊销的会话，不误伤普通
- * 管理员，不引入全员锁死的新故障面）。TTL 到期后重新核对；sid 本身随机且带 issuedAt，
- * 缓存上限有界，不会随请求无界增长。
+ * 这里保留再导出，是为了让既有 import 点（api/hub/[...path]/route.ts、lib/auth.ts
+ * 与 6 个测试）一个字都不用改。
  */
-const REVOKED_SID_TTL_MS = 15 * 60_000
-const revokedSidCache = new Map<string, number>()
-
-function isKnownRevoked(sid: string): boolean {
-  const expiresAt = revokedSidCache.get(sid)
-  if (expiresAt === undefined) return false
-  if (expiresAt < Date.now()) {
-    revokedSidCache.delete(sid)
-    return false
-  }
-  return true
-}
-
-function rememberRevoked(sid: string): void {
-  if (revokedSidCache.size >= 2000) {
-    // 有界：淘汰最早到期的一条，避免长期运行下无界增长
-    let oldest: string | null = null
-    let min = Infinity
-    for (const [key, exp] of revokedSidCache) {
-      if (exp < min) { min = exp; oldest = key }
-    }
-    if (oldest) revokedSidCache.delete(oldest)
-  }
-  revokedSidCache.set(sid, Date.now() + REVOKED_SID_TTL_MS)
-}
-
-/** 会话吊销核对（P0-2）：调中枢 sessions/check。true=已吊销，false=未吊销，null=核对不可用。 */
-export async function hubSessionRevoked(sid: string, identity: string, issuedAt?: number): Promise<boolean | null> {
-  // 命中「已确认吊销」缓存：即便此刻中枢不可达也要 fail-closed 拦住。
-  if (isKnownRevoked(sid)) return true
-  const secret = hubIdentitySecret()
-  const headers: Record<string, string> = {
-    accept: "application/json",
-    "content-type": "application/json",
-    "x-navhub-user-id": identity,
-  }
-  if (secret) {
-    Object.assign(headers, await identitySignatureHeaders(secret, identity))
-  }
-  const token = process.env.NAVHUB_ADMIN_TOKEN || process.env.NAVHUB_BOOTSTRAP_TOKEN || process.env.NAVHUB_STORAGE_TOKEN
-  if (token) headers.authorization = "Bearer " + token
-  const payload: { sid: string; issuedAt?: number } = { sid }
-  if (typeof issuedAt === "number") payload.issuedAt = issuedAt
-  try {
-    const res = await fetch(HUB_BASE + "/api/me/sessions/check", {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-      cache: "no-store",
-      signal: AbortSignal.timeout(5000),
-    });
-    if (res.ok) {
-      const data = (await res.json()) as { ok?: boolean; revoked?: boolean }
-      if (data.ok) {
-        const revoked = data.revoked === true
-        if (revoked) rememberRevoked(sid)
-        return revoked
-      }
-    }
-    return null
-  } catch {
-    return null
-  }
-}
+export { hubSessionRevoked } from './hub-session-check'

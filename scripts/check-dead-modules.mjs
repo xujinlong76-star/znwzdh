@@ -61,6 +61,41 @@ let BASELINE = [
   "apps/web-overlay/src/lib/video-doc-read.ts",
   "apps/web-overlay/src/registry/new-york/ui/chart.tsx",
   "apps/web-overlay/src/registry/new-york/ui/input-otp.tsx",
+  // --- 2026-11-21 首屏胶囊行重构后的登记（HomeCapsuleRow 接管渲染位置）---
+  // 上游把「工作区胶囊行 + 运营胶囊行」合并成 HomeCapsuleRow 之后，
+  // 下列组件失去了 src 内的渲染引用者，但**多数仍被测试直接 import**
+  // （属于门禁盲区 C：守卫测试按源码路径 import，删了测试先红）。
+  // 它们不是"可随手删的死代码"，而是"等待决策的遗留实现"：
+  // 要么把测试迁移到 HomeCapsuleRow 后删除，要么把组件重新接回。
+  "apps/web-overlay/src/components/growth/homepage-banner-lazy.tsx",
+  "apps/web-overlay/src/components/home-frequent-visits.tsx",
+  "apps/web-overlay/src/components/home-hero-deck.tsx",
+  "apps/web-overlay/src/components/home-micro-strip.tsx",
+  "apps/web-overlay/src/components/home-plugin-spotlight.tsx",
+  "apps/web-overlay/src/components/home-recent-visits.tsx",
+  "apps/web-overlay/src/components/home-today-more.tsx",
+  "apps/web-overlay/src/components/speed-dial-dock.tsx",
+  // home-announcement.ts 是 2026-11-21 我新增的通告条三态 store。
+  // 它的消费者 home-micro-strip.tsx 已失去渲染入口，本 store 因此也 0 引用；
+  // 若决定彻底移除旧胶囊行，这两项应一并删除（连同 drama-continue-watch-time-meta 测试）。
+  "apps/web-overlay/src/lib/home-announcement.ts",
+  // --- 2026-11-24 仓库合并（2aa451fe）后的登记（远程 favorites 架构接管渲染位置）---
+  // 前四项是「已备好、刻意未接线」的组件：守卫测试按源码路径 import/读取，
+  // 且负空间断言明确锁住「导航/简报不得引用它们」的未接线状态（删了测试先红）。
+  // 后四项是合并孤儿：Local-First 同步 UI（六态徽标/同步点/冲突抽屉/适配器）
+  // 因远程 favorites 页改用 FavoritesSyncStatus 状态条而失去接线，详见 BASELINE_NOTES。
+  "apps/web-overlay/src/components/guangdong-zikao-signup-card.tsx",
+  "apps/web-overlay/src/components/guokao-checklist-return-card.tsx",
+  "apps/web-overlay/src/components/user-center/favorites-quickstart.tsx",
+  "apps/web-overlay/src/hooks/useFavoritesSyncBridge.ts",
+  "apps/web-overlay/src/components/favorites/conflict-drawer.tsx",
+  "apps/web-overlay/src/components/favorites/favorite-sync-dot.tsx",
+  "apps/web-overlay/src/components/favorites/favorites-sync-badge.tsx",
+  "apps/web-overlay/src/lib/favorites-sync-adapter.ts",
+  // --- 2026-11-26 回归登记（理由见 BASELINE_NOTES）---
+  "apps/web-overlay/src/app/admin/navigation/components/AddCategoryForm.tsx",
+  "apps/web-overlay/src/app/admin/navigation/components/AddItemForm.tsx",
+  "apps/web-overlay/src/registry/new-york/ui/toggle.tsx",
 ];
 
 /**
@@ -144,6 +179,33 @@ let BASELINE_NOTES = {
     "delete（真死）：除基线与文档索引外无任何引用（含字符串/测试/别名）",
   "apps/web-overlay/src/components/notification-badge.tsx":
     "delete（真死）：组件级死代码；勿与活跃的 lib/notification-badge.ts（unreadBadgeText）混淆",
+  "apps/web-overlay/src/components/guangdong-zikao-signup-card.tsx":
+    "keep（C 守卫测试 + 刻意未接线）：test/guangdong-zikao-signup-card.test.ts 直接 import 并读源码断言；负空间断言（:447/:450）明确锁住「导航/简报不得引用」的未接线状态，是作者备好待上线的报名卡，删了测试先红",
+  "apps/web-overlay/src/components/guokao-checklist-return-card.tsx":
+    "keep（C 守卫测试 + 刻意未接线）：test/guokao-checklist-return-card.test.ts 直接 import；负空间断言（:268/:272）锁住 brief/layout 不得引用的未接线状态，国考清单回流卡待作者接线",
+  "apps/web-overlay/src/components/user-center/favorites-quickstart.tsx":
+    "keep（C 守卫测试）：test/favorites-filter.test.ts 与 test/favorites-onboarding.test.ts 按源码路径读取断言（overlaySource）；用户中心收藏引导卡，删了测试先红",
+  "apps/web-overlay/src/hooks/useFavoritesSyncBridge.ts":
+    "keep（C 守卫测试）：test/favorites-sync-bridge.test.ts 直接 import diffFavoritesToMutations 并断言增量计算行为；模块是 Local-First 同步桥，页面接线待适配（见下组）",
+  "apps/web-overlay/src/components/favorites/conflict-drawer.tsx":
+    "keep（E 产品欠账·合并孤儿）：合并 2aa451fe 采纳远程 favorites 架构（FavoritesSyncStatus 状态条）后失去接线（补回尝试因 SyncEngineSnapshot 类型不兼容撤销）。这是同步数据冲突（SyncConflictItem）的逐条解决抽屉——当前远程页只有同步状态条、没有冲突 UI；待把 FavoritesSyncStatus 适配到 SyncEngineSnapshot 后接回或与作者一并裁撤（2026-11-24 复核）",
+  "apps/web-overlay/src/components/favorites/favorite-sync-dot.tsx":
+    "keep（E 产品欠账·合并孤儿）：同 conflict-drawer——卡片同步微点（favoriteSyncRing）随合并失去 favorites 页接线；引擎侧 conflictItemIds/dirtyItemIds 仍在产出，UI 无兜底（2026-11-24 复核）",
+  "apps/web-overlay/src/components/favorites/favorites-sync-badge.tsx":
+    "keep（E 产品欠账·合并孤儿）：Local-First 同步六态徽标（SyncBadgeState），合并后远程页改用 FavoritesSyncStatus 状态条而未接线；待类型适配后接回或裁撤（2026-11-24 复核）",
+  "apps/web-overlay/src/lib/favorites-sync-adapter.ts":
+    "keep（E 产品欠账·合并孤儿）：SyncEngineSnapshot ↔ 页面同步状态的适配层，正是补回上述三项所需的桥；合并后无消费方，随上组一并处置（2026-11-24 复核）",
+  // --- 2026-11-26 回归登记：eafc9c27 懒加载拆分 + 引用方清理后重新变 0 引用 ---
+  // 这三文件在 2026-11-16 曾因「已获真实引用」移出 BASELINE（见文件头注释），
+  // 但后续提交删掉了那些引用方，于是又变回候选。三者都不是可随手删的死代码：
+  // 两个 Form wrapper 有 test/admin-lazy-guard.test.ts 按源码路径读取（盲区 C），
+  // toggle.tsx 是 registry vendored 组件（盲区 D，toggleVariants 导出契约）。
+  "apps/web-overlay/src/app/admin/navigation/components/AddCategoryForm.tsx":
+    "keep（C 守卫测试）：test/admin-lazy-guard.test.ts 按路径读本文件，断言同路径 dynamic 包装且不引 react-hook-form/zod；删除先让守卫变红（2026-11-26 复核）",
+  "apps/web-overlay/src/app/admin/navigation/components/AddItemForm.tsx":
+    "keep（C 守卫测试）：同上 admin-lazy-guard.test.ts 断言 dynamic 包装与表单库不进首屏；删除先让守卫变红（2026-11-26 复核）",
+  "apps/web-overlay/src/registry/new-york/ui/toggle.tsx":
+    "keep（D vendored 覆盖）：registry primitive，导出 Toggle/toggleVariants；引用方 toggle-group.tsx 在后续清理中不再 import，但删本文件会让 vendored 重建与 tsc 回归（2026-11-26 复核）",
 };
 
 // ---------- 形状校验（退出码 2） ----------

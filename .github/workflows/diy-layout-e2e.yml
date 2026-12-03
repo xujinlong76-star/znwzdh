@@ -1,0 +1,130 @@
+name: DIY Layout Playwright E2E
+
+on:
+  push:
+    branches: [main, master, develop]
+    paths:
+      - 'apps/web-overlay/**'
+      - 'packages/core/**'
+      - 'e2e/diy-*.spec.ts'
+      - 'playwright.config.*'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/diy-layout-e2e.yml'
+  pull_request:
+    branches: [main, master, develop]
+    paths:
+      - 'apps/web-overlay/**'
+      - 'packages/core/**'
+      - 'e2e/diy-*.spec.ts'
+      - 'playwright.config.*'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/diy-layout-e2e.yml'
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: '选择要运行的 DIY 排版测试阶段'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - Phase 1
+          - Phase 2
+          - Phase 3
+
+# 最小权限原则（与主 CI 工作流一致）
+permissions:
+  contents: read
+
+# 同一分支/PR 有新提交时，自动取消尚未跑完的旧任务
+concurrency:
+  group: diy-e2e-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # 覆盖仓库本地 .npmrc 的镜像源，在 GitHub CI 环境直连官方源保障网络稳定性
+  NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
+
+jobs:
+  diy-layout-e2e:
+    name: E2E (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    strategy:
+      # 确保桌面端与窄屏端都完整跑完并各自产出错题 Trace
+      fail-fast: false
+      matrix:
+        project:
+          - desktop-chromium
+          - mobile-narrow
+
+    env:
+      CI: true
+      NAVHUB_E2E_PROD: '1'
+      PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000
+      PLAYWRIGHT_TEST_BASE_URL: http://127.0.0.1:3000
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Rebuild apps/web mirror & fixtures
+        run: |
+          node scripts/vendor-web.mjs
+          node scripts/ensure-cat-media.mjs
+
+      - name: Install Playwright Chromium & system deps
+        run: pnpm exec playwright install --with-deps chromium
+
+      # 生产构建比 dev server 更稳定，避免 HMR 干扰拖拽坐标与 CLS 断言
+      - name: Build web application
+        run: pnpm --filter navsphere build
+        env:
+          NODE_ENV: production
+          AUTH_SECRET: diy-e2e-ci-ephemeral-secret-0123456789abcdef
+
+      - name: Run DIY Layout Playwright tests
+        id: e2e
+        env:
+          AUTH_SECRET: diy-e2e-ci-ephemeral-secret-0123456789abcdef
+        run: |
+          PHASE_FILTER="${{ inputs.phase || 'all' }}"
+          GREP_ARGS=""
+          if [ "$PHASE_FILTER" != "all" ]; then
+            GREP_ARGS="--grep=$PHASE_FILTER"
+          fi
+
+          pnpm exec playwright test e2e/diy-layout.spec.ts \
+            --project="${{ matrix.project }}" \
+            ${GREP_ARGS:+"$GREP_ARGS"}
+
+      - name: Upload failure traces, screenshots & HTML report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: diy-e2e-debug-${{ matrix.project }}-attempt-${{ github.run_attempt }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Append failure summary
+        if: failure()
+        run: |
+          echo "### DIY 排版 E2E 失败（${{ matrix.project }}）" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 请在本页底部 **Artifacts** 下载 \`diy-e2e-debug-${{ matrix.project }}-attempt-${{ github.run_attempt }}\`。" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 本地回放 Trace：\`pnpm exec playwright show-trace test-results/<用例目录>/trace.zip\`" >> "$GITHUB_STEP_SUMMARY"

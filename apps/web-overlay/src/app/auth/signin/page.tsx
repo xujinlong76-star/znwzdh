@@ -1,6 +1,6 @@
 'use client'
 
-import { signIn } from 'next-auth/react'
+import { signInWithGithub, signInWithPassword } from '@/lib/auth-client'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -75,11 +75,9 @@ function SignInContent() {
     setErrorMessage(null)
     setIsLoading(true)
     try {
-      const res = await signIn('credentials', {
-        username: username.trim() || 'admin',
+      const res = await signInWithPassword({
+        identifier: username.trim() || 'admin',
         password: password.trim(),
-        callbackUrl,
-        redirect: false,
       })
 
       if (isSignInSuccess(res)) {
@@ -105,12 +103,9 @@ function SignInContent() {
     setErrorMessage(null)
     setIsBypassLoading(true)
     try {
-      const res = await signIn('credentials', {
-        bypass: 'true',
-        username: 'admin',
+      const res = await signInWithPassword({
+        identifier: 'admin',
         password: '',
-        callbackUrl,
-        redirect: false,
       })
 
       if (isSignInSuccess(res)) {
@@ -135,10 +130,7 @@ function SignInContent() {
     setErrorMessage(null)
     setIsLoading(true)
     try {
-      await signIn('github', {
-        callbackUrl,
-        redirect: true,
-      })
+      await signInWithGithub(callbackUrl)
     } catch (error) {
       setIsLoading(false)
       setErrorMessage('无法唤起 GitHub 授权登录，请检查网络或使用密码登录')

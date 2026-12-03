@@ -5,7 +5,7 @@
  *    不依赖真实今天；
  *  - 源码守卫：倒计时岛与首页条带按档位上色、提醒文案只对已关注考试
  *    显示、未关注只变色不出文案；时钟卡倒计时行只读 nearestExamCountdown、
- *    点按跳 /exam、十一场全结束隐藏。
+ *    点按跳 /exam、十二场全结束隐藏。
  */
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -71,8 +71,10 @@ const DEC_13_0800_CST = Date.UTC(2026, 11, 13, 0, 0, 0)
 const DEC_19_0800_CST = Date.UTC(2026, 11, 19, 0, 0, 0)
 /** 2026-12-20 08:00 北京时间：考研末日（进行中） */
 const DEC_20_0800_CST = Date.UTC(2026, 11, 20, 0, 0, 0)
-/** 2026-12-21 08:00 北京时间：十一场全过 */
+/** 2026-12-21 08:00 北京时间：考研已过，最近场切到广东自考·1月（2027-01-09） */
 const DEC_21_0800_CST = Date.UTC(2026, 11, 21, 0, 0, 0)
+/** 2027-01-11 08:00 北京时间：十二场全过（广东自考·1月 2027-01-10 已结束） */
+const JAN_11_0800_CST = Date.UTC(2027, 0, 11, 0, 0, 0)
 
 describe('urgencyTier（倒计时紧迫度分档）', () => {
   it('8 天以上 relaxed：15 天与 8 天无差别', () => {
@@ -276,8 +278,8 @@ describe('nearestExamCountdown（时钟卡倒计时行）', () => {
     })
   })
 
-  it('十一场全结束返回 undefined：12-21 时钟卡该行隐藏，不写未公布日期', () => {
-    expect(nearestExamCountdown(DEC_21_0800_CST)).toBeUndefined()
+  it('十二场全结束返回 undefined：2027-01-11 时钟卡该行隐藏，不写未公布日期', () => {
+    expect(nearestExamCountdown(JAN_11_0800_CST)).toBeUndefined()
   })
 })
 
@@ -302,7 +304,7 @@ describe('源码守卫：按档位上色、提醒只对已关注显示', () => {
     expect(view).not.toContain('text-sky-600')
   })
 
-  it('时钟卡倒计时行只读 nearestExamCountdown、点按跳 /exam、十一场全结束隐藏', () => {
+  it('时钟卡倒计时行只读 nearestExamCountdown、点按跳 /exam、十二场全结束隐藏', () => {
     const widget = read('src/components/modular/modules/clock-widget.tsx')
     expect(widget).toContain('nearestExamCountdown(')
     expect(widget).toContain('href="/exam"')
@@ -319,30 +321,41 @@ describe('源码守卫：按档位上色、提醒只对已关注显示', () => {
 })
 
 describe('activeExamReminders（撞期提醒过期哨兵，2026-11-17 R-1）', () => {
-  it('每条提醒都有明确过期日：省考两条到 12-06，考研衔接到 12-19', () => {
+  it('每条提醒都有明确过期日：省考三条到 12-06，考研衔接到 12-19', () => {
     expect(EXAM_REMINDERS.map((r) => r.validUntilISO)).toEqual([
       '2026-12-06',
       '2026-12-06',
       '2026-12-19',
+      '2026-12-06',
     ])
   })
 
-  it('11-17 三条全在：撞期未到，不过期', () => {
+  it('11-17 四条全在：撞期未到，不过期', () => {
     expect(activeExamReminders(NOV_14_0800_CST).map((r) => r.title)).toEqual(
       EXAM_REMINDERS.map((r) => r.title),
     )
   })
 
-  it('12-06 当天三条仍在：有效期含当日', () => {
-    expect(activeExamReminders(DEC_06_0800_CST)).toHaveLength(3)
+  it('12-06 当天四条仍在：有效期含当日', () => {
+    expect(activeExamReminders(DEC_06_0800_CST)).toHaveLength(4)
   })
 
-  it('12-07 省考两条下线，只剩考研衔接一条', () => {
+  it('江苏提醒：11-27 在有效期内出现，12-07 后消失', () => {
+    const jiangsu = '江苏提醒：国考+省考共用四条新规'
+    expect(activeExamReminders(NOV_27_0800_CST).map((r) => r.title)).toContain(
+      jiangsu,
+    )
+    expect(activeExamReminders(DEC_07_0800_CST).map((r) => r.title)).not.toContain(
+      jiangsu,
+    )
+  })
+
+  it('12-07 省考三条下线，只剩考研衔接一条', () => {
     const titles = activeExamReminders(DEC_07_0800_CST).map((r) => r.title)
     expect(titles).toEqual(['四六级之后一周就是考研'])
   })
 
-  it('12-19 当天考研衔接仍在，12-20 三条全下线', () => {
+  it('12-19 当天考研衔接仍在，12-20 四条全下线', () => {
     expect(activeExamReminders(DEC_19_0800_CST).map((r) => r.title)).toEqual([
       '四六级之后一周就是考研',
     ])

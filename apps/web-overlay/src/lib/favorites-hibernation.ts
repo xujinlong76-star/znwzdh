@@ -319,7 +319,7 @@ export function describeHibernation(
  * 开关关时全进 awake（同一引用、hibernating 为空）：调用方据此知道「没分区」。
  */
 export function partitionFavorites<T extends HibernatableFavoriteLike>(
-  items: T[],
+  items: readonly T[],
   visits: HibernationVisitLike[],
   settings: HibernationSettings,
   manualList: ManualHibernatedItem[],

@@ -78,12 +78,27 @@ await db.query("DELETE FROM site_tags");
 await db.query("DELETE FROM sites");
 await db.query("DELETE FROM categories");
 await db.query("DELETE FROM tags");
-await db.query("DELETE FROM sites_vec");
+// 表存在才删：无 vector 扩展的 PG（如 zonky embedded）下 PgVectorStore.init() 失败、
+// 降级 MemoryVectorStore、根本不建 sites_vec，无条件 DELETE 会抛 42P01 掩盖真实原因。
+const vecTable = await db.query("SELECT to_regclass('public.sites_vec') AS t");
+if (vecTable.rows[0]?.t) await db.query("DELETE FROM sites_vec");
 await db.query("DELETE FROM events");
 await db.query("DELETE FROM audit_logs");
 
 console.log("capabilities: " + JSON.stringify(ctx.capabilities.notes));
-check("pgvector (HNSW) 就绪", ctx.capabilities.notes.some(n => n.includes("pgvector")));
+// vector 缺失必须显式拒绝，而不是继续跑出「量的不是 PG」的假绿基准：
+// 降级 MemoryVectorStore 后语义检索跑的是进程内数组，与本脚本宣称的 PG 基准无关。
+if (ctx.capabilities.notes.some(n => n.includes("pgvector 不可用"))) {
+  console.error(
+    [
+      "pg-check 拒绝执行：目标 PG 缺少 vector 扩展，PgVectorStore 已降级 MemoryVectorStore。",
+      "此时基准量的不是 PostgreSQL（语义通道走进程内数组），继续跑只会得到假绿。",
+      "请使用带 pgvector 的 PG（CI 的 pgvector/pgvector:pg17，或本机 docker 同镜像）后重试。",
+    ].join("\n"),
+  );
+  process.exit(1);
+}
+check("pgvector (HNSW) 就绪", ctx.capabilities.notes.some(n => n.includes("pgvector (HNSW) 就绪")));
 
 // 1) 类目（物化路径）
 const cat = await ctx.repo.createCategory({ id: "pg-cat", title: "PG 类目" });

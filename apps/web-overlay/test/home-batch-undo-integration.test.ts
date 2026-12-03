@@ -408,6 +408,7 @@ function batchAdd(
     added: sites.map((s) => ({ id: s.id, href: s.href, title: s.title })),
     addedCount: sites.length,
     duplicateCount: 0,
+    missingCount: 0,
     failedCount: 0,
   }
 }

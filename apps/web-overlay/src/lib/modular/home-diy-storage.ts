@@ -27,8 +27,21 @@ import {
   type LayoutSlotClocks,
 } from '@/lib/modular/layout-sync'
 
+import {
+  normalizeCardDisplayMode,
+  type CanonicalCardDisplayMode,
+  type CardDisplayMode,
+} from './card-display-modes'
+import {
+  migrateLayoutToV2,
+  type ActiveDragLayer,
+  type SelectedDiyItem,
+  type WorkspaceLayoutV2,
+} from './workspace-layout-v2'
+import { readClientViewModeCookie, writeViewModeCookie } from './view-mode-cookie'
+
 export type HomeViewMode = 'hybrid' | 'classic' | 'workbench'
-export type CardDisplayMode = 'compact' | 'standard' | 'rich' | 'minimal' | 'mini-chip'
+export type { CardDisplayMode }
 export type CanvasBackground = 'mesh' | 'dots' | 'grid' | 'aurora' | 'clean'
 export type AccentColor = 'default' | 'violet' | 'emerald' | 'amber' | 'rose'
 
@@ -48,6 +61,45 @@ export interface CustomCategory {
   createdAt: number
 }
 
+/**
+ * 分类内排序方式（P0-B，2026-11-26）：
+ *   - 'adaptive' 自适应热度：computeAdaptiveSiteRanking（热度与趋势加权）；
+ *   - 'default' 站内综合：sortCategoryItemsWithPinned（置顶优先，其余收录次序）；
+ *   - 'frequent' 我的常用：sortItemsByVisitFrequency（本机点击次数）。
+ * 只有这三种：首页 navigation.json 的子项只有 id/title/href/icon/tags 等
+ * 字段、没有收录日期，且首页不取中枢数据，「最新收录」没有可排的数据，
+ * 故不设该模式（不编造无数据的模式）。
+ */
+export type CategoryRankingMode = 'adaptive' | 'default' | 'frequent'
+
+export const CATEGORY_RANKING_MODES: readonly CategoryRankingMode[] = [
+  'adaptive',
+  'default',
+  'frequent',
+]
+
+export function isCategoryRankingMode(v: unknown): v is CategoryRankingMode {
+  return typeof v === 'string' && (CATEGORY_RANKING_MODES as readonly string[]).includes(v)
+}
+
+/**
+ * 旧配置没有 rankingMode 时从 enableAdaptiveRanking 布尔值派生，
+ * 保证 2026-11-26 之前存下的配置升级后排序不变。
+ */
+export function resolveRankingMode(config: {
+  rankingMode?: CategoryRankingMode
+  enableAdaptiveRanking?: boolean
+}): CategoryRankingMode {
+  if (isCategoryRankingMode(config.rankingMode)) return config.rankingMode
+  return config.enableAdaptiveRanking ? 'adaptive' : 'default'
+}
+
+export interface BlockLayoutOverride {
+  colSpan?: number
+  rowSpan?: number
+  order?: number
+}
+
 export interface HomeDIYConfig {
   version: 3
   viewMode: HomeViewMode
@@ -57,12 +109,20 @@ export interface HomeDIYConfig {
   heroDeckCollapsed: boolean
   heroDeckWidgets: string[]
   enableAdaptiveRanking: boolean
+  /** 分类内排序方式（可选：缺失时由 enableAdaptiveRanking 派生，见 resolveRankingMode） */
+  rankingMode?: CategoryRankingMode
   // 分类可视化编排
   categoryOrder: string[]
   pinnedCategoryIds: string[]
   hiddenCategoryIds: string[]
   collapsedCategoryIds: string[]
   pinnedSiteIdsByCategory: Record<string, string[]>
+  /** Phase 1 自由拖拽排序覆盖层：categoryId / subCategoryId → 有序站点 id 列表（不污染原始 Catalog） */
+  siteOrderByCategory?: Record<string, string[]>
+  /** Phase 2 块级 Bento 网格扩展预留：blockId → 坐标/跨列覆写 */
+  blockOverrides?: Record<string, BlockLayoutOverride>
+  /** Phase 2：12 列 Bento 自由画布多断点布局（lg/md/sm + blockOverrides + trash） */
+  workspaceLayoutV2?: WorkspaceLayoutV2
   customCategories: CustomCategory[]
   siteCategoryOverrides: Record<string, string>
   // 单分类卡片形态单独覆盖 (Category Density Overrides)
@@ -104,12 +164,23 @@ export const DEFAULT_CONFIG: HomeDIYConfig = {
   accentColor: 'default',
   heroDeckCollapsed: false,
   heroDeckWidgets: DEFAULT_HERO_WIDGETS,
-  enableAdaptiveRanking: false,
+  // P0 D：默认开启现成的自适应排序（computeAdaptiveSiteRanking）。
+  // 冷启动安全：无个人数据且无置顶/权重/趋势/星标时四项分数全 0，
+  // 排序比较器恒返回 0、稳定排序保住文件顺序（对话助手仍为 ChatGPT 1 /
+  // DeepSeek 2 / Claude 3）；频次项只在 visitStats 真有记录时才加分。
+  // 老用户已落盘的显式值不受影响（清洗器只认已存的布尔值），仍可用开关关掉。
+  enableAdaptiveRanking: true,
+  // P0-B + P0-D 合并：rankingMode 显式值优先于布尔派生（见 resolveRankingMode），
+  // 故默认须与 enableAdaptiveRanking 同步写 'adaptive'，否则默认仍为「站内综合」、
+  // P0-D 的默认开启会被静默关掉；用户仍可在胶囊下拉里切回「站内综合」。
+  rankingMode: 'adaptive',
   categoryOrder: [],
   pinnedCategoryIds: [],
   hiddenCategoryIds: [],
   collapsedCategoryIds: [],
   pinnedSiteIdsByCategory: {},
+  siteOrderByCategory: {},
+  blockOverrides: {},
   customCategories: [],
   siteCategoryOverrides: {},
   categoryDensityOverrides: {},
@@ -223,6 +294,16 @@ export interface HomeDiySharedState {
   history: LayoutHistoryState<HomeDIYConfig>
   /** 编排模式：工具栏与导航区共享同一份，否则拖拽手柄不会出现 */
   isEditingLayout: boolean
+  /** Phase 2 双层拖拽引擎全局互斥锁（仅运行态，不落盘） */
+  activeDragLayer: ActiveDragLayer
+  /** Phase 2 紧凑大纲全景态开关（仅运行态，不落盘） */
+  outlineMode: boolean
+  /** Phase 2 当前在属性检查器中选中的区块 id（仅运行态，不落盘） */
+  selectedBlockId: string | null
+  /** Phase 3 DIY 多选/框选的卡片列表（仅运行态，退出 DIY 或 Esc 自动清空） */
+  selectedItems: SelectedDiyItem[]
+  /** Phase 3 上一次点击的选中项（用于 Shift+Click 同分类连续区间选中） */
+  lastSelectedItem: SelectedDiyItem | null
   /** 非 null = 上次落盘失败；改动已在内存生效，但刷新会丢 */
   storageWarning: string | null
   pendingShare: PendingHomeDiyShare | null
@@ -257,6 +338,11 @@ const INITIAL_SHARED_STATE: HomeDiySharedState = {
   config: DEFAULT_CONFIG,
   history: createLayoutHistory(DEFAULT_CONFIG),
   isEditingLayout: false,
+  activeDragLayer: 'none',
+  outlineMode: false,
+  selectedBlockId: null,
+  selectedItems: [],
+  lastSelectedItem: null,
   storageWarning: null,
   pendingShare: null,
   preview: null,
@@ -320,6 +406,19 @@ export function subscribeHomeDiy(listener: () => void): () => void {
 
 export function getHomeDiySnapshot(): HomeDiySharedState {
   return cachedSnapshot
+}
+
+/**
+ * hydration/SSR 专用快照：必须与服务端首帧完全一致，且引用稳定。
+ *
+ * 绝不能拿 getHomeDiySnapshot 当第三参数——它在 hydrateHomeDiy() 读过
+ * localStorage 后会变成用户配置。HMR/软导航时该模块状态可能已先于
+ * hydration render 落位，此时 React 拿「已被本地配置污染的 serverSnapshot」
+ * 与服务端 HTML 对比，任何依赖 hiddenCategoryIds 的 DOM（侧栏分组标题等）
+ * 都会直接触发 hydration mismatch。默认值与服务端模块初始化一致。
+ */
+export function getServerHomeDiySnapshot(): HomeDiySharedState {
+  return INITIAL_SHARED_STATE
 }
 
 /** 仅供测试隔离：把共享状态退回初始值（生产代码不要调用） */
@@ -577,6 +676,9 @@ function writeHomeDiyState(
   clocksOverride?: LayoutSlotClocks,
 ): HomeDiyWriteResult {
   const prev = sharedState.config
+  // Cookie + localStorage 双写（Zero-CLS SSR 桥梁）：每次提交同步刷新轻量化 `nav_view_mode` Cookie，
+  // 确保顶栏切换器、DIY 底部栏、快捷预设、撤销/重做、远端标签合并与下次刷新 SSR 首帧永远同源。
+  writeViewModeCookie(next.cardDisplayMode)
   const clocks =
     clocksOverride ?? bumpClocks(getEffectiveSlotClocks(), diffChangedSlots(prev, next))
   lastClocks = { ...clocks }
@@ -697,7 +799,113 @@ export function applyRemoteHomeDiyConfig(payload: {
 
 export function setHomeDiyEditingLayout(next: boolean): void {
   if (sharedState.isEditingLayout === next) return
-  commitSharedState({ isEditingLayout: next })
+  if (!next) {
+    commitSharedState({
+      isEditingLayout: false,
+      activeDragLayer: 'none',
+      outlineMode: false,
+      selectedBlockId: null,
+      selectedItems: [],
+      lastSelectedItem: null,
+    })
+    notifySelectionListeners()
+    return
+  }
+  commitSharedState({ isEditingLayout: true })
+}
+
+export function setHomeDiyActiveDragLayer(layer: ActiveDragLayer): void {
+  if (sharedState.activeDragLayer === layer) return
+  commitSharedState({ activeDragLayer: layer })
+}
+
+export function setHomeDiyOutlineMode(enabled: boolean): void {
+  if (sharedState.outlineMode === enabled) return
+  commitSharedState({ outlineMode: enabled })
+}
+
+export function setHomeDiySelectedBlockId(blockId: string | null): void {
+  if (sharedState.selectedBlockId === blockId) return
+  commitSharedState({ selectedBlockId: blockId })
+}
+
+const selectionListeners = new Set<() => void>()
+let selectionSnapshot: {
+  selectedItems: SelectedDiyItem[]
+  lastSelectedItem: SelectedDiyItem | null
+} = {
+  selectedItems: [],
+  lastSelectedItem: null,
+}
+
+function notifySelectionListeners(): void {
+  selectionSnapshot = {
+    selectedItems: sharedState.selectedItems,
+    lastSelectedItem: sharedState.lastSelectedItem,
+  }
+  for (const listener of selectionListeners) listener()
+}
+
+export function subscribeHomeDiySelection(listener: () => void): () => void {
+  selectionListeners.add(listener)
+  return () => {
+    selectionListeners.delete(listener)
+  }
+}
+
+export function getHomeDiySelectionSnapshot(): {
+  selectedItems: SelectedDiyItem[]
+  lastSelectedItem: SelectedDiyItem | null
+} {
+  return selectionSnapshot
+}
+
+export function setHomeDiySelectedItems(items: SelectedDiyItem[], last?: SelectedDiyItem | null): void {
+  const seen = new Set<string>()
+  const deduped: SelectedDiyItem[] = []
+  for (const it of items) {
+    const key = `${it.blockId}::${it.itemId}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    deduped.push(it)
+  }
+  const prev = sharedState.selectedItems
+  const same =
+    prev.length === deduped.length &&
+    prev.every((p, i) => p.blockId === deduped[i]?.blockId && p.itemId === deduped[i]?.itemId)
+  if (same && (last === undefined || sharedState.lastSelectedItem === last)) return
+  // 仅通知 selectionListeners，不触发全局 useHomeDIY 重渲染风暴（Ctrl+Click / 框选 0 无关重渲染）
+  sharedState = {
+    ...sharedState,
+    selectedItems: deduped,
+    lastSelectedItem: last === undefined ? (deduped[deduped.length - 1] ?? null) : last,
+  }
+  notifySelectionListeners()
+}
+
+export function toggleHomeDiySelectedItem(item: SelectedDiyItem): void {
+  const exists = sharedState.selectedItems.some(
+    (s) => s.blockId === item.blockId && s.itemId === item.itemId,
+  )
+  const next = exists
+    ? sharedState.selectedItems.filter((s) => !(s.blockId === item.blockId && s.itemId === item.itemId))
+    : [...sharedState.selectedItems, item]
+  sharedState = {
+    ...sharedState,
+    selectedItems: next,
+    lastSelectedItem: exists ? (next[next.length - 1] ?? null) : item,
+  }
+  notifySelectionListeners()
+}
+
+export function clearHomeDiySelectedItems(): void {
+  if (sharedState.selectedItems.length === 0 && sharedState.lastSelectedItem === null) return
+  sharedState = {
+    ...sharedState,
+    selectedItems: [],
+    lastSelectedItem: null,
+  }
+  notifySelectionListeners()
 }
 
 export function dismissHomeDiyStorageWarning(): void {
@@ -786,11 +994,22 @@ export function describeCorruptHomeDiyConfig(backupKey: string | null): string {
  * import zod（首屏不付这笔账），所以分享挂起在一次 await 之后；v3 读取与
  * 旧版迁移仍在 await 之前同步完成。
  */
-export async function hydrateHomeDiy(): Promise<void> {
+export async function hydrateHomeDiy(initialCardDisplayMode?: CanonicalCardDisplayMode): Promise<void> {
   if (sharedHydrated) return
   sharedHydrated = true
+  // Cookie 是 SSR 模式（proxy → /vm/[mode]）的权威来源；软导航没有新首帧时，
+  // 客户端 Cookie 比路由参数更贴近当前偏好。Cookie 缺失则以 SSR 注入值为准，
+  // 避免挂载后 localStorage 旧模式覆盖首帧、闪一下再跳模式。
+  const clientCookieMode = readClientViewModeCookie()
+  const authoritativeMode = clientCookieMode ?? initialCardDisplayMode
   const storage = safeLocalStorage()
-  if (!storage) return
+  if (!storage) {
+    if (authoritativeMode && authoritativeMode !== DEFAULT_CONFIG.cardDisplayMode) {
+      const seeded: HomeDIYConfig = { ...DEFAULT_CONFIG, cardDisplayMode: authoritativeMode }
+      commitSharedState({ config: seeded, history: createLayoutHistory(seeded) })
+    }
+    return
+  }
   let raw: string | null = null
   try {
     raw = storage.getItem(STORAGE_KEY)
@@ -801,7 +1020,80 @@ export async function hydrateHomeDiy(): Promise<void> {
   }
   const stored = readStoredHomeDiyConfig(raw)
   if (stored.status === 'ok') {
-    commitSharedState({ config: stored.config, history: createLayoutHistory(stored.config) })
+    // Phase 2 无损升维：旧版 V1 / Phase 1 本地配置缺少 workspaceLayoutV2 时，自动幂等迁移为 V2
+    // 并携带原始 V1 字段（hiddenSites / customSiteOrders）及 feature-mask 回收站回写持久化。
+    let nextStoredConfig = stored.config
+    let upgradedToV2 = false
+    if (!nextStoredConfig.workspaceLayoutV2) {
+      let rawV1Extras: { hiddenSites?: string[]; customSiteOrders?: Record<string, string[]> } = {}
+      try {
+        const rawObj = raw ? (JSON.parse(raw) as Record<string, unknown>) : null
+        if (rawObj && typeof rawObj === 'object') {
+          if (Array.isArray(rawObj.hiddenSites)) {
+            rawV1Extras.hiddenSites = rawObj.hiddenSites.filter((s): s is string => typeof s === 'string')
+          }
+          if (rawObj.customSiteOrders && typeof rawObj.customSiteOrders === 'object' && !Array.isArray(rawObj.customSiteOrders)) {
+            rawV1Extras.customSiteOrders = rawObj.customSiteOrders as Record<string, string[]>
+          }
+        }
+      } catch {
+        rawV1Extras = {}
+      }
+      let legacyTrash: Array<{ id: string; title: string; level?: string; deletedAt?: number }> = []
+      try {
+        const rawMask = storage.getItem('navhub_feature_mask_v1')
+        if (rawMask) {
+          const parsedMask = JSON.parse(rawMask) as { trashBin?: unknown }
+          if (Array.isArray(parsedMask?.trashBin)) {
+            legacyTrash = parsedMask.trashBin
+              .filter(
+                (t): t is { id: string; title: string; level?: string; deletedAt?: number } =>
+                  Boolean(t) &&
+                  typeof t === 'object' &&
+                  typeof (t as { id?: unknown }).id === 'string' &&
+                  typeof (t as { title?: unknown }).title === 'string',
+              )
+          }
+        }
+      } catch {
+        // 忽略回收站解析失败，保证主迁移链路不中断
+      }
+      const migratedV2 = migrateLayoutToV2({ ...nextStoredConfig, ...rawV1Extras }, { legacyTrash })
+      const mergedSiteOrder = {
+        ...(rawV1Extras.customSiteOrders || {}),
+        ...(nextStoredConfig.siteOrderByCategory || {}),
+      }
+      nextStoredConfig = {
+        ...nextStoredConfig,
+        siteOrderByCategory: mergedSiteOrder,
+        workspaceLayoutV2: migratedV2,
+      }
+      upgradedToV2 = true
+    }
+    // Cookie 缺失时以 SSR 首帧为准，只纠正模式字段，其余 DIY 配置仍来自本地存储。
+    const config = authoritativeMode
+      ? { ...nextStoredConfig, cardDisplayMode: normalizeCardDisplayMode(authoritativeMode) }
+      : nextStoredConfig
+    commitSharedState({ config, history: createLayoutHistory(config) })
+    if (upgradedToV2) {
+      try {
+        storage.setItem(STORAGE_KEY, JSON.stringify(config))
+      } catch {
+        // 隐私模式或空间不足时静默降级为内存态 V2
+      }
+    }
+    // 回填/纠正 Cookie：SSR 首帧与内存模式同源，下一次刷新也不会闪。
+    writeViewModeCookie(config.cardDisplayMode)
+  } else if (
+    stored.status === 'absent' &&
+    authoritativeMode &&
+    normalizeCardDisplayMode(authoritativeMode) !== DEFAULT_CONFIG.cardDisplayMode
+  ) {
+    const seeded: HomeDIYConfig = {
+      ...DEFAULT_CONFIG,
+      cardDisplayMode: normalizeCardDisplayMode(authoritativeMode),
+    }
+    commitSharedState({ config: seeded, history: createLayoutHistory(seeded) })
   }
   if (stored.status === 'corrupt') {
     const backupKey = stored.corruptRaw ? backupCorruptHomeDiyConfig(storage, stored.corruptRaw) : null
@@ -816,6 +1108,7 @@ export async function hydrateHomeDiy(): Promise<void> {
   const migrated = migrateLegacyHomeDiyConfig(storage, sharedState.config)
   if (migrated) {
     commitSharedState({ config: migrated, history: createLayoutHistory(migrated) })
+    writeViewModeCookie(migrated.cardDisplayMode)
   }
   // 顺序很关键：先让本地配置（含旧版迁移）落位，再解析 #diy 分享——
   // 差异预览要对照『用户真实的本地配置』算，而不是对照默认配置；
@@ -837,7 +1130,7 @@ const isLegacyRecord = (v: unknown): v is Record<string, unknown> =>
 function pickLegacyFields(parsed: Record<string, unknown>, from: 2 | 1): Partial<HomeDIYConfig> {
   const out: Partial<HomeDIYConfig> = {}
   const viewModes = ['hybrid', 'classic', 'workbench'] as const
-  const cardModes = ['compact', 'standard', 'rich', 'minimal', 'mini-chip'] as const
+  const cardModes = ['compact', 'standard', 'rich', 'minimal', 'mini-chip', 'icon-wall', 'list', 'directory'] as const
   const canvasBgs = ['mesh', 'dots', 'grid', 'aurora', 'clean'] as const
   const accents = ['default', 'violet', 'emerald', 'amber', 'rose'] as const
   if (typeof parsed.viewMode === 'string' && (viewModes as readonly string[]).includes(parsed.viewMode)) {
@@ -863,6 +1156,9 @@ function pickLegacyFields(parsed: Record<string, unknown>, from: 2 | 1): Partial
     }
     if (typeof parsed.enableAdaptiveRanking === 'boolean') {
       out.enableAdaptiveRanking = parsed.enableAdaptiveRanking
+    }
+    if (isCategoryRankingMode(parsed.rankingMode)) {
+      out.rankingMode = parsed.rankingMode
     }
     if (Array.isArray(parsed.categoryOrder)) out.categoryOrder = parsed.categoryOrder as string[]
     if (Array.isArray(parsed.pinnedCategoryIds)) out.pinnedCategoryIds = parsed.pinnedCategoryIds as string[]
@@ -1115,7 +1411,16 @@ export function computeHomeDiyShareDiff(
     const chg = [...keys].filter((k) => curSlots[k as keyof typeof curSlots] !== impSlots[k as keyof typeof impSlots])
     if (chg.length > 0) diff.push('数字快拨：' + chg.length + ' 个快拨位会变')
   }
-  if (includes('enableAdaptiveRanking') && current.enableAdaptiveRanking !== imported.enableAdaptiveRanking) {
+  // P0-B：rankingMode 覆盖 enableAdaptiveRanking（后者只是它的布尔镜像），
+  // 两者都在导入里时只报模式变化，避免同一改动报两条。
+  if (includes('rankingMode') && resolveRankingMode(current) !== resolveRankingMode(imported)) {
+    const label: Record<CategoryRankingMode, string> = {
+      adaptive: '自适应热度',
+      default: '站内综合',
+      frequent: '我的常用',
+    }
+    diff.push('排序方式将改为「' + label[resolveRankingMode(imported)] + '」')
+  } else if (includes('enableAdaptiveRanking') && current.enableAdaptiveRanking !== imported.enableAdaptiveRanking) {
     diff.push('自适应排序将' + (imported.enableAdaptiveRanking ? '开启' : '关闭'))
   }
   const values: Array<[string, string, string | number | undefined, string | number | undefined]> = [

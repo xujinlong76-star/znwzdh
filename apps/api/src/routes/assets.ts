@@ -14,7 +14,8 @@ import { lookup } from "node:dns/promises";
 import { existsSync, mkdirSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { isBlockedIp } from "@navhub/ai";
+// ssrf 能力从主入口导出（packages/ai/src/index.ts 有 export * from "./ssrf.ts"）
+import { isBlockedIp, safeFetch, SsrfBlockedError } from "@navhub/ai";
 import type { AppContext } from "../context.ts";
 
 interface CachedIcon {
@@ -26,6 +27,8 @@ interface CachedIcon {
 
 const MEMORY_CACHE = new Map<string, CachedIcon>();
 const MAX_MEMORY_ITEMS = 1500;
+const MAX_CONCURRENT_UPSTREAM_FETCHES = 8;
+let activeUpstreamFetches = 0;
 const CACHE_DIR =
   existsSync(join(process.cwd(), "package.json")) && existsSync(join(process.cwd(), "..", "..", "package.json"))
     ? resolve(process.cwd(), "..", "..", ".cache", "icons")
@@ -75,10 +78,23 @@ function fnv1aHash(str: string): number {
   return hash >>> 0;
 }
 
+// 位图 MIME 白名单：拒绝 svg+xml（外部不可信存储型 XSS 载体）与非常规类型
+const SAFE_ICON_TYPES = /^(image\/(png|jpeg|webp|gif|x-icon|vnd\.microsoft\.icon|avif))(;|$)/;
+const ICON_CSP_HEADER = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+
+function escapeXmlChar(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
 function generateFallbackSvg(monogram: string, seed: string): string {
   const hash = fnv1aHash(seed || "navhub");
   const palette = PRESET_GRADIENTS[hash % PRESET_GRADIENTS.length]!;
-  const char = (monogram || "N").slice(0, 1).toUpperCase();
+  const char = escapeXmlChar((monogram || "N").slice(0, 1).toUpperCase());
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <defs>
@@ -133,6 +149,8 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
         return reply
           .header("Content-Type", memoryCached.contentType)
           .header("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400")
+          .header("Content-Security-Policy", ICON_CSP_HEADER)
+          .header("X-Content-Type-Options", "nosniff")
           .header("ETag", memoryCached.etag)
           .send(memoryCached.buffer);
       }
@@ -147,9 +165,14 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
           readFile(diskDataPath),
         ]);
         const meta = JSON.parse(metaRaw) as { contentType: string; etag: string };
+        // 校验磁盘缓存 MIME 白名单，防止历史遗留的外部 image/svg+xml 缓存被同源回显
+        const normalizedMetaType = ((meta.contentType || "").split(";")[0] ?? "").trim().toLowerCase();
+        if (!SAFE_ICON_TYPES.test(normalizedMetaType)) {
+          throw new Error("Unsafe cached icon content-type");
+        }
         rememberIcon(hostHash, {
           buffer: buf,
-          contentType: meta.contentType,
+          contentType: normalizedMetaType,
           etag: meta.etag,
           updatedAt: Date.now(),
         });
@@ -157,12 +180,14 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
           return reply.code(304).send();
         }
         return reply
-          .header("Content-Type", meta.contentType)
+          .header("Content-Type", normalizedMetaType)
           .header("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400")
+          .header("Content-Security-Policy", ICON_CSP_HEADER)
+          .header("X-Content-Type-Options", "nosniff")
           .header("ETag", meta.etag)
           .send(buf);
       } catch {
-        // 磁盘缺失或损坏，继续向下抓取
+        // 磁盘缺失、损坏或类型不合规，继续向下抓取
       }
 
       // 4. SSRF 安全防线：进行 DNS 解析与内网 IP 过滤
@@ -175,6 +200,8 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
             return reply
               .header("Content-Type", "image/svg+xml")
               .header("Cache-Control", "public, max-age=86400")
+              .header("Content-Security-Policy", ICON_CSP_HEADER)
+              .header("X-Content-Type-Options", "nosniff")
               .send(fallbackSvg);
           }
         }
@@ -184,6 +211,8 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
         return reply
           .header("Content-Type", "image/svg+xml")
           .header("Cache-Control", "public, max-age=86400")
+          .header("Content-Security-Policy", ICON_CSP_HEADER)
+          .header("X-Content-Type-Options", "nosniff")
           .send(fallbackSvg);
       }
 
@@ -192,75 +221,78 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
       // 且 image/svg+xml 被缓存后以本站源回显（存储型 XSS）。修复三管齐下：
       //   a) Accept 头排除 svg+xml；b) Content-Type 白名单只放位图；
       //   c) 响应加 Content-Security-Policy: sandbox 防 SVG 脚本执行。
-      // 初始两个探测地址（https/http）。重定向目标改为进**有界队列**，
-      // 不再就地 push 回正在迭代的同一个数组——旧写法对"自我增长数组"持续
-      // 迭代（for…of 按实时 length 取项），叠加无上限重定向会长时间空转。
-      // 现在：去重（visited）+ 跳数上限（MAX_REDIRECT_HOPS），循环必然有界。
+      // 初始两个探测地址（https/http）。重定向交由 safeFetch 逐跳校验与跟随
+      // （maxRedirects=MAX_REDIRECT_HOPS），不再手动维护队列去重集与跳数计数器。
+      // P1-4 冷缓存削峰：限制服务端并发出站抓取数（上限 8），超限时直接返回确定性 SVG 兜底
+      if (activeUpstreamFetches >= MAX_CONCURRENT_UPSTREAM_FETCHES) {
+        const fallbackSvg = generateFallbackSvg(monogram, hostname);
+        return reply
+          .header("Content-Type", "image/svg+xml")
+          .header("Cache-Control", "public, max-age=3600")
+          .header("Content-Security-Policy", ICON_CSP_HEADER)
+          .header("X-Content-Type-Options", "nosniff")
+          .send(fallbackSvg);
+      }
+
       const queue: string[] = [
         `https://${hostname}/favicon.ico`,
         `http://${hostname}/favicon.ico`,
       ];
-      const visited = new Set<string>(queue);
       const MAX_REDIRECT_HOPS = 3;
-      let hops = 0;
 
       let iconBuffer: Buffer | null = null;
       let contentType = "image/x-icon";
 
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 3500);
-
-      // 位图 MIME 白名单：拒绝 svg+xml（存储型 XSS 载体）与非常规类型
-      const SAFE_ICON_TYPES = /^(image\/(png|jpeg|webp|gif|x-icon|vnd\.microsoft\.icon|avif))(;|$)/;
+      activeUpstreamFetches += 1;
 
       try {
+        /**
+         * 2026-11-21：改用统一出口 safeFetch（packages/ai）。
+         *
+         * 这里原本是**第三套** SSRF 实现：自己 dns.lookup + isBlockedIp
+         * + 逐跳校验 Location。它与 packages/ai 的权威层、web-overlay 的
+         * 副本三份并行维护，任何一处防线升级都要改三遍。CodeQL 把它标成
+         * Critical 的直接原因是：校验用的 IP 与 fetch 实际连接的 IP 是两个
+         * 独立解析结果（TOCTOU），钉扎只靠注释声称。
+         * safeFetch 用连接级 lookup 把校验 IP 钉到 socket，中间没有第二次解析。
+         */
         while (queue.length > 0) {
           const pUrl = queue.shift()!;
           try {
-            const resp = await fetch(pUrl, {
-              signal: controller.signal,
-              redirect: "manual", // 不自动跟随重定向：防 DNS 重绑定 + 开放重定向 SSRF
+            const result = await safeFetch(pUrl, {
+              timeoutMs: 3500,
+              maxRedirects: MAX_REDIRECT_HOPS,
+              maxBytes: 512 * 1024,
               headers: {
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
                 Accept: "image/png,image/jpeg,image/webp,image/gif,image/x-icon,image/vnd.microsoft.icon,image/avif",
               },
             });
-            // 3xx：解析 Location 并重新校验目标（逐跳 SSRF 防线）
-            if (resp.status >= 300 && resp.status < 400) {
-              const loc = resp.headers.get("location");
-              if (loc && hops < MAX_REDIRECT_HOPS) {
-                try {
-                  const nextUrl = new URL(loc, pUrl).href;
-                  const redirectHost = new URL(nextUrl).hostname;
-                  const rAddrs = await lookup(redirectHost, { all: true });
-                  if (rAddrs.some((a) => isBlockedIp(a.address))) break; // 重定向到内网：放弃
-                  if (!visited.has(nextUrl)) {
-                    visited.add(nextUrl);
-                    hops++;
-                    queue.push(nextUrl);
-                  }
-                } catch { break }
-              }
-              continue;
-            }
-            if (resp.ok) {
-              const buf = Buffer.from(await resp.arrayBuffer());
-              if (buf.length > 32 && buf.length < 1024 * 1024) {
-                const ct = (resp.headers.get("content-type") ?? "").split(";")[0]!.trim();
-                if (SAFE_ICON_TYPES.test(ct)) {
-                  iconBuffer = buf;
-                  contentType = ct;
-                }
-                // MIME 不在白名单（含 svg+xml）→ 不缓存不回显，直接丢弃
+            // safeFetch 内部已逐跳校验并跟随重定向，这里只看最终结果
+            if (result.status >= 300 && result.status < 400) break;
+            if (result.status === 200) {
+              // split(";")[0] 在 TS 的 noUncheckedIndexedAccess 下可能为 undefined，
+              // 用 ?? "" 兜住（空串不会命中 MIME 白名单，行为安全）
+              const ct = ((result.headers.get("content-type") || "").split(";")[0] ?? "").trim().toLowerCase();
+              if (SAFE_ICON_TYPES.test(ct)) {
+                iconBuffer = Buffer.from(result.body);
+                contentType = ct;
                 break;
               }
+              // MIME 不在白名单（含 svg+xml）→ 不缓存不回显，直接丢弃
+              break;
             }
-          } catch {
-            // 继续尝试备用探测
+          } catch (err) {
+            // 被 SSRF 防线拦下（含重定向到内网）→ 换下一个候选；
+            // 其它异常同样只记录，不中断整轮探测。
+            if (err instanceof SsrfBlockedError) break;
           }
         }
       } finally {
         clearTimeout(timeout);
+        activeUpstreamFetches = Math.max(0, activeUpstreamFetches - 1);
       }
 
       // 6. 成功抓取 -> 落地磁盘与内存缓存
@@ -280,6 +312,8 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
         return reply
           .header("Content-Type", contentType)
           .header("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400")
+          .header("Content-Security-Policy", ICON_CSP_HEADER)
+          .header("X-Content-Type-Options", "nosniff")
           .header("ETag", etag)
           .send(iconBuffer);
       }
@@ -293,6 +327,8 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
       return reply
         .header("Content-Type", "image/svg+xml")
         .header("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400")
+        .header("Content-Security-Policy", ICON_CSP_HEADER)
+        .header("X-Content-Type-Options", "nosniff")
         .header("ETag", etag)
         .send(fallbackSvg);
     }

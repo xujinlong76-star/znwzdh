@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
-import { guardedFetch } from "@navhub/ai";
+import { safeFetch } from "@navhub/ai";
 import type { AppContext } from "../context.ts";
 import type { SiteOfflineArchive } from "@navhub/core";
 
@@ -154,20 +154,23 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     let bodyText = escapeHtml(site.description || "");
     try {
       /**
-       * 必须走 guardedFetch，不能直接 fetch(site.url)：
+       * 必须走 safeFetch，不能直接 fetch(site.url)：
        * 这个端点 scope=public，站点 URL 又可由写入方自由指定（canonicalizeUrl 只做归一，
        * 不拦私网）。裸 fetch 等于把「让服务端访问任意地址并把响应存库再公开读出」
        * 的能力暴露给匿名用户（典型目标是 169.254.169.254 云元数据与内网管理台）。
-       * 逐跳 SSRF 校验 + 超时 + 响应体上限都交给同一个守卫。
+       * safeFetch 把校验通过的 IP pin 到 socket，逐跳重新校验，并保留原有的超时、
+       * 非危险显式端口与响应体截断语义。
        */
-      const res = await guardedFetch(site.url, {
+      const res = await safeFetch(site.url, {
         timeoutMs: 3000,
         maxBytes: 256 * 1024,
         maxRedirects: 2,
         allowPrivateNetworks: ctx.config.fetch.allowPrivateNetworks,
+        allowedPorts: null,
+        truncateOnLimit: true,
       });
       if (res.status >= 200 && res.status < 300) {
-        const text = res.body;
+        const text = new TextDecoder().decode(res.body);
         const bodyMatch = text.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
         if (bodyMatch && bodyMatch[1]) {
           // 严格清洗 HTML 标签与属性（防存储型/导出型 XSS）
@@ -293,29 +296,35 @@ function isDangerousUriAttrValue(rawVal: string): boolean {
 }
 
 /**
- * 严格清洗离线快照 HTML（防范 <svg onload>, 实体编码伪协议, srcdoc, 孤立未闭合 <script 等 XSS 向量）
+ * 严格清洗离线快照 HTML（防范 <svg onload>, 紧贴引号/斜杠分隔的無空格属性 <img/onerror=...>,
+ * 嵌套标签重组 <scr<script></script>ipt>, 实体编码伪协议, srcdoc, 孤立未闭合 <script 等 XSS 向量）
  */
 export function sanitizeSnapshotHtml(raw: string): string {
-  return raw
-    // 1. 移除 HTML 注释
-    .replace(/<!--[\s\S]*?-->/g, "")
-    // 2. 移除高危成对标签及其内部全部内容
-    .replace(/<(script|style|iframe|frame|frameset|object|embed|applet|form|svg|math|template|noscript|textarea|audio|video)\b[\s\S]*?<\/\1\s*>/gi, "")
-    // 3. 兜底移除任何残留的同名开/闭标签或自闭合危险标签（防未闭合 <script src=...> 等绕过）
-    .replace(/<\/?\s*(script|style|iframe|frame|frameset|object|embed|applet|form|svg|math|template|noscript|textarea|audio|video|source|track|base|meta|link|input|button|select|option)\b[^>]*>/gi, "")
-    // 4. 移除所有内联事件处理器属性（on* = "..." / '...' / `...` / 无引号值）
-    .replace(/\s+on[a-z0-9_-]+\s*=\s*(?:"[^"]*"|'[^']*'|`[^`]*`|[^\s>"'`]+)/gi, "")
-    // 5. 移除 srcdoc / formaction 等可直接注入代码或跳转的属性
-    .replace(/\s+(?:srcdoc|formaction|xlink:href)\s*=\s*(?:"[^"]*"|'[^']*'|`[^`]*`|[^\s>"'`]+)/gi, "")
-    // 6. 清洗 href / src / action / data 属性中的危险伪协议（含 HTML 实体混淆）
-    .replace(
-      /\b(href|src|action|data)\s*=\s*("[^"]*"|'[^']*'|`[^`]*`|[^\s>"'`]+)/gi,
-      (full, attrName: string, rawVal: string) => {
-        if (isDangerousUriAttrValue(rawVal)) {
-          return attrName.toLowerCase() === "href" ? 'href="#"' : `${attrName}=""`;
+  let current = raw;
+  for (let pass = 0; pass < 4; pass++) {
+    const next = current
+      // 1. 移除 HTML 注释
+      .replace(/<!--[\s\S]*?-->/g, "")
+      // 2. 移除高危成对标签及其内部全部内容
+      .replace(/<(script|style|iframe|frame|frameset|object|embed|applet|form|svg|math|template|noscript|textarea|audio|video)\b[\s\S]*?<\/\1\s*>/gi, "")
+      // 3. 兜底移除任何残留的同名开/闭标签或自闭合危险标签（防未闭合 <script src=...> 等绕过）
+      .replace(/<\/?\s*(script|style|iframe|frame|frameset|object|embed|applet|form|svg|math|template|noscript|textarea|audio|video|source|track|base|meta|link|input|button|select|option)\b[^>]*>/gi, "")
+      // 4. 移除所有内联事件处理器属性（涵盖空格、斜杠 <img/onerror=...> 及紧邻前一个引号 "a"onerror=... 的无空格注入）
+      .replace(/(?:[\s/]+|(?<=["'`]))on[a-z0-9_-]+\s*=\s*(?:"[^"]*"|'[^']*'|`[^`]*`|[^\s>"'`]+)/gi, " ")
+      // 5. 移除 srcdoc / formaction / xlink:href 等可直接注入代码或跳转的属性
+      .replace(/(?:[\s/]+|(?<=["'`]))(?:srcdoc|formaction|xlink:href)\s*=\s*(?:"[^"]*"|'[^']*'|`[^`]*`|[^\s>"'`]+)/gi, " ")
+      // 6. 清洗 href / src / action / data 属性中的危险伪协议（含 HTML 实体混淆）
+      .replace(
+        /\b(href|src|action|data)\s*=\s*("[^"]*"|'[^']*'|`[^`]*`|[^\s>"'`]+)/gi,
+        (full, attrName: string, rawVal: string) => {
+          if (isDangerousUriAttrValue(rawVal)) {
+            return attrName.toLowerCase() === "href" ? 'href="#"' : `${attrName}=""`;
+          }
+          return full;
         }
-        return full;
-      }
-    )
-    .trim();
+      );
+    if (next === current) break;
+    current = next;
+  }
+  return current.trim();
 }

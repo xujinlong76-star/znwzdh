@@ -10,6 +10,7 @@ import {
   CategoryBoard,
   PAGE_SIZE,
   categoryPageName,
+  categoryPageTotal,
   categoryPageUrlKey,
   loadCategoryPage,
 } from '../../category-board'
@@ -86,7 +87,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const urlKey = categoryPageUrlKey(data, safeRef)
   // n === 1 由页面永久回指裸 URL，元信息不替它留一个可索引副本
   const canonical = categoryHref(urlKey, n)
-  const title = `${categoryMetaTitle(name)}（第 ${n} 页）`
+  const title = `${categoryMetaTitle(name, categoryPageTotal(data), new Date().getFullYear())}（第 ${n} 页）`
   const description = `「${name}」分类站点列表第 ${n} 页，可进入详情查看简介、标签与同类推荐。`
 
   return {

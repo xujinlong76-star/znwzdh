@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { signOut } from 'next-auth/react'
+import { signOutCurrent } from '@/lib/auth-client'
 import { Button } from "@/registry/new-york/ui/button"
 import { Separator } from "@/registry/new-york/ui/separator"
 import {
@@ -90,6 +90,10 @@ const menuItems = [
       {
         title: "站点管理",
         href: "/admin/sitelist"
+      },
+      {
+        title: "采集运营",
+        href: "/admin/crawl-ops"
       }
     ]
   },
@@ -217,6 +221,8 @@ const menuItems = [
 
 export function AdminLayoutClient({ children, brandLogo, user }: AdminLayoutClientProps) {
   const pathname = usePathname()
+  // better-auth 的 signOut 无 callbackUrl，跳转由调用方负责（见 lib/auth-client）
+  const router = useRouter()
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [expandedItems, setExpandedItems] = useState<string[]>([])
@@ -370,7 +376,10 @@ export function AdminLayoutClient({ children, brandLogo, user }: AdminLayoutClie
         <DropdownMenuSeparator />
         <DropdownMenuItem
           className="cursor-pointer flex items-center text-red-600 focus:text-red-600 focus:bg-red-100 text-xs"
-          onClick={() => signOut({ callbackUrl: '/' })}
+          onClick={async () => {
+            await signOutCurrent()
+            router.push('/')
+          }}
         >
           <LogOut className="mr-2 h-4 w-4" />
           退出登录

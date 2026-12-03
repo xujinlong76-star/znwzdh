@@ -16,7 +16,11 @@ import {
   SCENE_PACKS,
   finderSiteOf,
   localReasonOf,
+  sceneMetaOf,
   type FinderSite,
+  type SceneCost,
+  type SceneGroupId,
+  type SceneLevel,
   type ScenePack,
 } from "./ai-finder.ts";
 
@@ -26,6 +30,11 @@ export const SCENE_STEP_SITE_LIMIT = 4;
 export interface SceneStepGroup {
   label: string;
   sites: NavSite[];
+  /**
+   * 本步是否走了关键词回落：门控（categories）召回为空时，整步才回落关键词召回，
+   * 调用方须明确标为「相关推荐」，不得冒充本步工具。
+   */
+  fallback: boolean;
 }
 
 export interface SceneResolution {
@@ -37,6 +46,14 @@ export interface SceneResolution {
 /**
  * 把一个场景包展开成「步骤 → 真实站点」分组。顺序即建议使用顺序；
  * 空步骤不出现在结果里（与 ai/find 的既有行为一致）。
+ *
+ * 门控（step.categories，1–2 个子分类）：
+ *  - 锚点（pins，每步最多 2 个）先占位：只留库里真实存在、在门控内、在用的站点；
+ *  - 再按 queries 召回并过滤到门控内：同一步多个查询轮流取位，避免第一个
+ *    查询占满 4 席（如「配音」挤掉「AI 音乐」）；
+ *  - 门控召回为空（锚点也没命中）时才回落关键词召回（不过滤），整步标
+ *    fallback，调用方须明确标为「相关推荐」；
+ *  - 没有 categories 的步骤沿用旧行为（查询按顺序填满），其它场景包不受影响。
  */
 export async function resolveSceneGroups(ctx: AppContext, scene: ScenePack): Promise<SceneResolution> {
   const groups: SceneStepGroup[] = [];
@@ -47,21 +64,76 @@ export async function resolveSceneGroups(ctx: AppContext, scene: ScenePack): Pro
   for (const step of scene.steps) {
     const seen = new Set<string>();
     const sites: NavSite[] = [];
+    let fallback = false;
+    const allowed = step.categories && step.categories.length > 0 ? new Set(step.categories) : null;
+    const take = (s: NavSite): boolean => {
+      if (seen.has(s.id) || usedAcrossSteps.has(s.id) || sites.length >= SCENE_STEP_SITE_LIMIT) return false;
+      seen.add(s.id);
+      sites.push(s);
+      return true;
+    };
+    // 1. 锚点先占位：只认库里真实存在、在门控内、在用的站点；取不到不拖垮本步。
+    const pins = (step.pins ?? []).slice(0, 2);
+    if (pins.length > 0) {
+      try {
+        const pinned = await ctx.repo.getSitesByIds(pins);
+        for (const id of pins) {
+          const s = pinned.get(id);
+          if (!s || s.status !== "active") continue;
+          if (allowed && !allowed.has(s.categoryId)) continue;
+          take(s);
+        }
+      } catch {
+        /* 锚点取不到不拖垮本步：走正常召回 */
+      }
+    }
+    // 2. 按 queries 召回（与 ai/find 同一套检索参数）。
+    const perQuery: NavSite[][] = [];
     for (const q of step.queries) {
       const r = await retrieveCopilotCandidates(ctx, retrievalQueryOf(q), { pinCategory: false, lexicalOnly: true });
       if (r.failed) retrievalFailed = true;
-      for (const s of r.sites) {
-        if (!seen.has(s.id) && !usedAcrossSteps.has(s.id)) {
-          seen.add(s.id);
-          sites.push(s);
+      perQuery.push(r.sites);
+    }
+    if (allowed) {
+      // 门控召回：过滤到允许的子分类内，多查询轮流取位。
+      const gated = perQuery.map((list) => list.filter((s) => allowed.has(s.categoryId)));
+      const pointers = gated.map(() => 0);
+      let progressed = true;
+      while (sites.length < SCENE_STEP_SITE_LIMIT && progressed) {
+        progressed = false;
+        for (let qi = 0; qi < gated.length; qi++) {
+          if (sites.length >= SCENE_STEP_SITE_LIMIT) break;
+          const list = gated[qi]!;
+          while (pointers[qi]! < list.length) {
+            const s = list[pointers[qi]!++]!;
+            if (take(s)) { progressed = true; break; }
+          }
         }
       }
-      if (sites.length >= SCENE_STEP_SITE_LIMIT) break;
+      // 3. 门控召回为空（锚点也没命中）时才回落关键词召回，整步标为相关推荐。
+      if (sites.length === 0) {
+        fallback = true;
+        for (const list of perQuery) {
+          for (const s of list) {
+            if (!take(s)) continue;
+            if (sites.length >= SCENE_STEP_SITE_LIMIT) break;
+          }
+          if (sites.length >= SCENE_STEP_SITE_LIMIT) break;
+        }
+      }
+    } else {
+      for (const list of perQuery) {
+        for (const s of list) {
+          if (!take(s)) continue;
+          if (sites.length >= SCENE_STEP_SITE_LIMIT) break;
+        }
+        if (sites.length >= SCENE_STEP_SITE_LIMIT) break;
+      }
     }
     if (sites.length > 0) {
       const kept = sites.slice(0, SCENE_STEP_SITE_LIMIT);
       for (const s of kept) usedAcrossSteps.add(s.id);
-      groups.push({ label: step.label, sites: kept });
+      groups.push({ label: step.label, sites: kept, fallback });
     }
   }
   return { groups, retrievalFailed };
@@ -71,6 +143,19 @@ export interface SceneStepView {
   label: string;
   /** 这一步的检索词（页面不展示，留作口径可审计：站点就是按它们召回的） */
   queries: string[];
+  /** 本步是否走了关键词回落（门控召回为空）：页面须标为「相关推荐」，与本步工具区分 */
+  fallback: boolean;
+  /** 本步与下一步的衔接/避坑贴士（编辑文案，可空）：页面上单独一块，不混进站点理由 */
+  tip: string | null;
+  /**
+   * 本步的「首选推荐」站点 id：**只认编辑钉住的锚点**（SCENE_PACKS 的 pins，
+   * 且必须是本步第一个站点），没有锚点就是 null。
+   *
+   * 为什么不用「第一个召回结果」：召回是关键词/门控排序，第一名的相关性没有保证——
+   * 实测「选平台投稿签约」第一步召回到的是视频剪辑工具，把它标成「首选推荐」
+   * 等于替数据质量问题背书。没有编辑背书就不给这个标识。
+   */
+  recommendedSiteId: string | null;
   sites: FinderSite[];
 }
 
@@ -79,6 +164,10 @@ export interface SceneDetailView {
   title: string;
   description: string;
   intro: string;
+  /** 展示元数据（与索引页同口径，详情页头部 chips 用） */
+  group: SceneGroupId;
+  cost: SceneCost;
+  level: SceneLevel;
   steps: SceneStepView[];
   /** 全部步骤去重后的真实站点数（按本次召回算，不是写死数字） */
   siteCount: number;
@@ -91,6 +180,12 @@ export interface SceneSummaryView {
   title: string;
   description: string;
   intro: string;
+  /** 展示元数据：分类 Tab、成本/门槛标签与默认排序都用它（中枢下发，前端不再抄清单） */
+  group: SceneGroupId;
+  cost: SceneCost;
+  level: SceneLevel;
+  /** 编辑设定的热度权重，仅用于索引页默认排序 */
+  weight: number;
   /** 场景定义的步骤数（含本次未召回站点的步骤——那是流程本身的长度） */
   stepCount: number;
   /** 本次真实召回到的站点步数：口径与 stepCount 分开，页面文案不得混用 */
@@ -101,13 +196,40 @@ export interface SceneSummaryView {
   updatedAt: number | null;
 }
 
+/**
+ * 卡片理由：有 purpose 的步骤，reason = 本步用途 + 站点简介——
+ * 卡片只渲染 reason（模板不再另渲 description），简介文字在整张卡片里只出现一次；
+ * 没有 purpose 的步骤沿用本地兜底（简介 + 分类），同样只出现一次。
+ */
+function reasonOf(site: NavSite, purpose: string | undefined, categoryTitle: string | undefined): string {
+  if (purpose) {
+    const desc = (site.description ?? "").trim();
+    return desc ? `${purpose}——${desc}` : purpose;
+  }
+  return localReasonOf(site, categoryTitle);
+}
+
 function toStepViews(scene: ScenePack, groups: SceneStepGroup[], categoryTitle: Map<string, string>): SceneStepView[] {
-  const queriesByLabel = new Map(scene.steps.map((s) => [s.label, s.queries]));
-  return groups.map((g) => ({
-    label: g.label,
-    queries: queriesByLabel.get(g.label) ?? [],
-    sites: g.sites.map((s) => finderSiteOf(s, localReasonOf(s, categoryTitle.get(s.categoryId)))),
-  }));
+  const defByLabel = new Map(scene.steps.map((s) => [s.label, s]));
+  const tips = sceneMetaOf(scene.id).stepTips;
+  return groups.map((g) => {
+    const def = defByLabel.get(g.label);
+    const defIndex = def ? scene.steps.indexOf(def) : -1;
+    const tip = defIndex >= 0 && tips ? tips[defIndex] ?? null : null;
+    const firstSite = g.sites[0];
+    const pins = def?.pins ?? [];
+    // 只有「编辑钉住的锚点恰好排在第一位」才配叫首选推荐（见接口注释）
+    const recommendedSiteId =
+      !g.fallback && firstSite && pins.includes(firstSite.id) ? firstSite.id : null;
+    return {
+      label: g.label,
+      queries: def?.queries ?? [],
+      fallback: g.fallback,
+      tip: typeof tip === "string" && tip.trim() !== "" ? tip : null,
+      recommendedSiteId,
+      sites: g.sites.map((s) => finderSiteOf(s, reasonOf(s, def?.purpose, categoryTitle.get(s.categoryId)))),
+    };
+  });
 }
 
 function maxUpdatedAt(groups: SceneStepGroup[]): number | null {
@@ -135,12 +257,16 @@ export async function resolveSceneDetail(
     resolveSceneGroups(ctx, scene),
   ]);
   const steps = toStepViews(scene, groups, categoryTitle);
+  const meta = sceneMetaOf(scene.id);
   return {
     detail: {
       id: scene.id,
       title: scene.title,
       description: scene.description,
       intro: scene.intro,
+      group: meta.group,
+      cost: meta.cost,
+      level: meta.level,
       steps,
       siteCount: steps.reduce((n, s) => n + s.sites.length, 0),
       updatedAt: maxUpdatedAt(groups),
@@ -150,25 +276,56 @@ export async function resolveSceneDetail(
 }
 
 /** 列表口径：全部场景包的摘要（索引页与首页场景区用），与详情同一展开逻辑 */
+const SCENE_RESOLVE_CONCURRENCY = 4;
+/** 场景摘要短 TTL 缓存：与 HTTP cache maxAge=60 同口径，取 30s（半衰期）自愈 */
+const SCENE_SUMMARY_TTL_MS = 30_000;
+const sceneSummaryCache = new WeakMap<AppContext, { at: number; result: Awaited<ReturnType<typeof resolveUncached>> }>();
+
+async function resolveUncached(ctx: AppContext): Promise<{ scenes: SceneSummaryView[]; retrievalFailed: boolean }> {
+  // 24 个场景彼此独立：跨步骤去重集合 usedAcrossSteps 是 resolveSceneGroups
+  // 内部的局部状态，不同场景之间不共享，因此并行展开不改变任何场景的去重口径。
+  // 此前逐个 await 串行展开，实测 24 场景约 2.6–4.1s（每个 ~110ms × 24）。
+  // 这里用有限并发worker池，按 SCENE_PACKS 原下标写回结果，输出顺序与串行逐字一致。
+  const results = new Array<SceneSummaryView>(SCENE_PACKS.length);
+  let retrievalFailed = false;
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (true) {
+      const i = next++;
+      if (i >= SCENE_PACKS.length) return;
+      const scene = SCENE_PACKS[i]!;
+      const { groups, retrievalFailed: failed } = await resolveSceneGroups(ctx, scene);
+      if (failed) retrievalFailed = true;
+      const meta = sceneMetaOf(scene.id);
+      results[i] = {
+        id: scene.id,
+        title: scene.title,
+        description: scene.description,
+        intro: scene.intro,
+        group: meta.group,
+        cost: meta.cost,
+        level: meta.level,
+        weight: meta.weight,
+        stepCount: scene.steps.length,
+        resolvedStepCount: groups.length,
+        siteCount: groups.reduce((n, g) => n + g.sites.length, 0),
+        stepLabels: scene.steps.map((s) => s.label),
+        updatedAt: maxUpdatedAt(groups),
+      };
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(SCENE_RESOLVE_CONCURRENCY, SCENE_PACKS.length) }, () => worker()),
+  );
+  return { scenes: results, retrievalFailed };
+}
+
 export async function resolveSceneSummaries(
   ctx: AppContext,
 ): Promise<{ scenes: SceneSummaryView[]; retrievalFailed: boolean }> {
-  const scenes: SceneSummaryView[] = [];
-  let retrievalFailed = false;
-  for (const scene of SCENE_PACKS) {
-    const { groups, retrievalFailed: failed } = await resolveSceneGroups(ctx, scene);
-    if (failed) retrievalFailed = true;
-    scenes.push({
-      id: scene.id,
-      title: scene.title,
-      description: scene.description,
-      intro: scene.intro,
-      stepCount: scene.steps.length,
-      resolvedStepCount: groups.length,
-      siteCount: groups.reduce((n, g) => n + g.sites.length, 0),
-      stepLabels: scene.steps.map((s) => s.label),
-      updatedAt: maxUpdatedAt(groups),
-    });
-  }
-  return { scenes, retrievalFailed };
+  const cached = sceneSummaryCache.get(ctx);
+  if (cached && Date.now() - cached.at < SCENE_SUMMARY_TTL_MS) return cached.result;
+  const result = await resolveUncached(ctx);
+  sceneSummaryCache.set(ctx, { at: Date.now(), result });
+  return result;
 }

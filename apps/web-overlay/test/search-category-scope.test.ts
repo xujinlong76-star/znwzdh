@@ -63,7 +63,10 @@ describe('U-184：空态门与 page.tsx 的 hasFilter 一致，纯分类/纯分�
     expect(src).toContain('分面筛选下的站点')
     // 模板本身不加空值兜底：分支补全后结果分支内 resultLabel 恒非空，
     // 加条件会掩盖下一次枚举遗漏（W3 §3.2 三选一裁决）。
-    expect(src).toContain('${resultLabel}：本页')
+    // W319：状态行在 W284 加了页码（「第 X 页」），旧字面量只存在于注释里，
+    // 会被 check-comment-only-assertions 判成「注释常量假绿」。
+    // 断言改用当前真实模板，并锚定在代码里而不是注释里。
+    expect(src).toContain('${resultLabel}：第 ${page} 页 · 本页')
   })
 
   it('searchHref：去掉分类后的目标 URL 不含 category，去掉标签的目标保留 category/facets', () => {

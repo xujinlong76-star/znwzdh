@@ -13,7 +13,14 @@
  */
 import { useEffect, useMemo, useRef, useState, memo } from 'react'
 import dynamic from 'next/dynamic'
-import { ChevronRight, History, Star, Zap } from 'lucide-react'
+import { ChevronDown, ChevronRight, History, Star, Zap, type LucideIcon } from 'lucide-react'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { SiteFavicon } from '@/components/site-favicon'
 import { HorizontalScrollFade } from '@/components/horizontal-scroll-fade'
 import { NumberDialBadge } from '@/components/number-dial-badge'
@@ -72,6 +79,15 @@ export interface HomeQuickDockProps {
   speedSites: SpeedDialSite[]
   /** 首行默认最多展示数量，避免折叠换行推高首屏 */
   maxInlineItems?: number
+  /** 可选受控弹窗开关：与移动端顶行「快捷坞」入口共享同一个全部站点弹窗 */
+  allDialogOpen?: boolean
+  onAllDialogOpenChange?: (open: boolean) => void
+}
+
+const DOCK_MODE_META: Record<DockTab, { label: string; Icon: LucideIcon }> = {
+  speed: { label: '极速置顶', Icon: Zap },
+  frequent: { label: '常用', Icon: Star },
+  recent: { label: '最近', Icon: History },
 }
 
 // P0-2：包 memo——父组件传的 dialDigitById/speedSites 均已稳定。
@@ -80,6 +96,8 @@ export const HomeQuickDock = memo(function HomeQuickDock({
   dialDigitById,
   speedSites,
   maxInlineItems = 7,
+  allDialogOpen: controlledAllDialogOpen,
+  onAllDialogOpenChange,
 }: HomeQuickDockProps) {
   const externalTarget = useExternalLinkTarget()
   // 默认 tab 决策只读钉选 id 列表；速拨顺序仍由父级透传（P2-14），此处不重算。
@@ -88,7 +106,12 @@ export const HomeQuickDock = memo(function HomeQuickDock({
   const [activeTab, setActiveTab] = useState<DockTab>('speed')
   const [recentVisits, setRecentVisits] = useState<RecentVisit[]>([])
   const [recentLoaded, setRecentLoaded] = useState(false)
-  const [allDialogOpen, setAllDialogOpen] = useState(false)
+  const [internalAllDialogOpen, setInternalAllDialogOpen] = useState(false)
+  const allDialogOpen = controlledAllDialogOpen ?? internalAllDialogOpen
+  const setAllDialogOpen = (next: boolean) => {
+    setInternalAllDialogOpen(next)
+    onAllDialogOpenChange?.(next)
+  }
   // 用户手动切过 tab 后不再自动改默认 tab；默认 tab 只在最近访问首次回填后决定一次，
   // 此后 focus 回填 / 取消钉选都不再中途翻 tab。
   const userChoseTabRef = useRef(false)
@@ -149,6 +172,7 @@ export const HomeQuickDock = memo(function HomeQuickDock({
         title: v.title,
         href: v.href,
         icon: v.icon ?? null,
+        useDefaultIcon: undefined as boolean | undefined,
         digit: undefined as number | string | undefined,
         meta: v.count && v.count > 1 ? `${v.count}次` : undefined,
       }))
@@ -159,6 +183,7 @@ export const HomeQuickDock = memo(function HomeQuickDock({
         title: v.title,
         href: v.href,
         icon: v.icon ?? null,
+        useDefaultIcon: undefined as boolean | undefined,
         digit: undefined as number | string | undefined,
         meta: recentVisitMeta(v),
       }))
@@ -174,9 +199,11 @@ export const HomeQuickDock = memo(function HomeQuickDock({
     }))
   }, [activeTab, frequentVisits, recentVisits, speedSites, maxInlineItems, dialDigitById])
 
-  if (speedSites.length === 0 && frequentVisits.length === 0 && recentVisits.length === 0) {
+  if (!allDialogOpen && speedSites.length === 0 && frequentVisits.length === 0 && recentVisits.length === 0) {
     return null
   }
+
+  const activeMode = DOCK_MODE_META[activeTab]
 
   return (
     <>
@@ -184,60 +211,54 @@ export const HomeQuickDock = memo(function HomeQuickDock({
         id="quick-access-tray"
         data-speed-dial="true"
         aria-label="高频直达与常用访问"
-        className="mb-1 flex h-12 items-center gap-2 rounded-xl border border-border/60 bg-card/75 px-3 backdrop-blur-xs"
+        className="hidden md:flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl border border-border/60 bg-card/85 px-2.5 py-1.5 sm:h-10 sm:flex-nowrap sm:py-0"
       >
-        {/* 首屏瘦身：单行 48px（h-12）——左紧凑 tab + 中间横向滚动胶囊区 +
-            右「展开全部」。胶囊区已接入 HorizontalScrollFade 横向滚动渐隐
+        {/* 首屏瘦身：单行 40px（h-10，与左侧工作区胶囊行像素级同高对齐）——左紧凑 tab +
+            中间横向滚动胶囊区 + 右「展开全部」。胶囊区已接入 HorizontalScrollFade 横向滚动渐隐
             （2026-11-20 合入合并：首屏单行布局 + 顶栏渐隐包装，两者都保留）。 */}
-        <div className="flex shrink-0 items-center gap-1" role="tablist" aria-label="高频直达分类">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
             <button
               type="button"
-              role="tab"
-              aria-selected={activeTab === 'speed'}
-              onClick={() => chooseTab('speed')}
-              className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors cursor-pointer ${
-                activeTab === 'speed'
-                  ? 'bg-primary/12 text-primary'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-              }`}
+              aria-label={`快捷坞模式：${activeMode.label}，点击切换`}
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-dashed border-border-strong px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted/70 cursor-pointer"
             >
-              <Zap className="h-3.5 w-3.5" />
-              <span>极速置顶</span>
+              <activeMode.Icon className="h-3.5 w-3.5" />
+              <span>{activeMode.label}</span>
+              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
             </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'frequent'}
-              disabled={!mounted || frequentVisits.length === 0}
-              onClick={() => chooseTab('frequent')}
-              className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
-                activeTab === 'frequent'
-                  ? 'bg-primary/12 text-primary'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-              }`}
-            >
-              <Star className="h-3.5 w-3.5" />
-              <span>常用</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'recent'}
-              disabled={!mounted || recentVisits.length === 0}
-              onClick={() => chooseTab('recent')}
-              className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
-                activeTab === 'recent'
-                  ? 'bg-primary/12 text-primary'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-              }`}
-            >
-              <History className="h-3.5 w-3.5" />
-              <span>最近</span>
-            </button>
-          </div>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="start"
+            className="w-48 p-1.5 bg-popover text-popover-foreground border border-border shadow-2xl ring-1 ring-black/5 dark:ring-white/10"
+          >
+            <DropdownMenuRadioGroup value={activeTab} onValueChange={(v) => chooseTab(v as DockTab)}>
+              <DropdownMenuRadioItem value="speed" className="flex items-center gap-2.5 px-2 py-2 text-xs rounded-md cursor-pointer hover:bg-accent">
+                <Zap className="h-4 w-4 text-muted-foreground shrink-0" />
+                <span className="font-medium text-foreground">极速置顶</span>
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem
+                value="frequent"
+                disabled={!mounted || frequentVisits.length === 0}
+                className="flex items-center gap-2.5 px-2 py-2 text-xs rounded-md cursor-pointer hover:bg-accent"
+              >
+                <Star className="h-4 w-4 text-muted-foreground shrink-0" />
+                <span className="font-medium text-foreground">常用</span>
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem
+                value="recent"
+                disabled={!mounted || recentVisits.length === 0}
+                className="flex items-center gap-2.5 px-2 py-2 text-xs rounded-md cursor-pointer hover:bg-accent"
+              >
+                <History className="h-4 w-4 text-muted-foreground shrink-0" />
+                <span className="font-medium text-foreground">最近</span>
+              </DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         <HorizontalScrollFade
-          className="min-w-0 flex-1"
+          className="order-3 w-full basis-full min-w-0 sm:order-none sm:w-auto sm:basis-auto sm:flex-1"
           scrollClassName="flex items-center gap-1.5"
           ariaLabel="高频直达站点列表"
           prevAriaLabel="向左滚动直达站点"
@@ -257,16 +278,27 @@ export const HomeQuickDock = memo(function HomeQuickDock({
                   icon: item.icon,
                 })
               }
-              className="group relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border/50 bg-background/80 px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-accent/50"
+              className="group relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted/70"
             >
-              <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
+              {/* P0-B（2026-11-26）：线性 flex，角标永不盖图标——
+                  旧结构是 16px 图标上压一只 16px 绝对定位 kbd（旧偏移 class
+                  为 -bottom-1/-right-1），白色角标盖住图标约 3/4，只剩白色
+                  碎片 / L 形（Claude / Midjourney / 元宝 / 星火 / Gemini /
+                  Kimi 真机复现）。现改为流内三段：
+                  [kbd 序号] + [18px 固定圆角 icon 容器 + 浅色兜底底色] + [站名]。
+                  18px 容器用纯白底（深色主题亦然）：Gemini / Kimi 这类深色透明底
+                  品牌标在深底上不可见，白底兜底才看得见；图标加载失败时
+                  SiteFavicon 的渐变字母徽标盖住容器，不露白边。
+                  NumberDialBadge 用 inline 模式（relative 流内），digit 为空不渲染。 */}
+              <NumberDialBadge digit={item.digit} inline />
+              <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center overflow-hidden rounded-[5px] bg-white ring-1 ring-border/40">
                 <SiteFavicon
                   icon={item.icon}
                   url={item.href}
                   title={item.title}
-                  className="h-4 w-4"
+                  useDefaultIcon={item.useDefaultIcon}
+                  className="h-full w-full"
                 />
-                <NumberDialBadge digit={item.digit} className="-bottom-1 -right-1" />
               </span>
               <span className="max-w-[96px] truncate">{item.title}</span>
               {item.meta ? (
@@ -279,7 +311,7 @@ export const HomeQuickDock = memo(function HomeQuickDock({
         <button
           type="button"
           onClick={() => setAllDialogOpen(true)}
-          className="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+          className="ml-auto inline-flex h-7 shrink-0 items-center gap-0.5 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer sm:ml-0"
         >
           <span>展开全部</span>
           <ChevronRight className="h-3.5 w-3.5" />

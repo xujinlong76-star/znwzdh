@@ -20,7 +20,7 @@ import { enrichUrl } from "@navhub/ai";
 import { indexSite, indexSitesBatch } from "../index-site.ts";
 import { enrichLlmOf, resolveLlm } from "../llm-config.ts";
 import { callLlm, createEnrichUsageCallback } from "../llm-usage.ts";
-import { reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
+import { reserveLlmQuota, settleLlmQuota, replyQuotaBlocked } from "../llm-quota.ts";
 import { selectEnrichmentFields } from "../enrich-fields.ts";
 import { safeJsonParse, badRequest, canSeeUnpublishedSites, clampFacets, markCursorPaginationDeprecated, requestIdentityOf, identityTrusted } from "./shared.ts";
 import { sendError } from "../error-envelope.ts";
@@ -53,6 +53,17 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
   // @deprecated 游标分页已废弃（仍可用）：请用 limit/offset 翻页。
   app.get("/api/sites", { config: { scope: "read", cache: { maxAge: 60, etag: true } } }, async (req, reply) => {
     const q = (req.query ?? {}) as Record<string, unknown>;
+    if (q.ids !== undefined) {
+      const rawIds = Array.isArray(q.ids) ? q.ids : [q.ids];
+      const ids = [...new Set(rawIds.filter((id): id is string => typeof id === "string").map((id) => id.trim()).filter(Boolean))].slice(0, 100);
+      if (ids.length === 0) return [];
+      const byId = await ctx.repo.getSitesByIds(ids);
+      const maySeeUnpublished = canSeeUnpublishedSites(ctx, req as never);
+      return ids.flatMap((id) => {
+        const site = byId.get(id);
+        return site && (maySeeUnpublished || isPubliclyVisibleSite(site)) ? [site] : [];
+      });
+    }
     const limit = Math.min(Math.max(Number(q.limit) || 100, 1), 1000);
     const offset = Math.max(0, Number(q.offset) || 0);
     const cursor = typeof q.cursor === "string" && q.cursor ? q.cursor : undefined;
@@ -109,6 +120,15 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     return site;
   });
 
+  const findVisibleSite = async (req: unknown, id: string) => {
+    const site = await ctx.repo.getSite(id);
+    if (!site) return null;
+    if (!isPubliclyVisibleSite(site) && !canSeeUnpublishedSites(ctx, req as never)) {
+      return null;
+    }
+    return site;
+  };
+
   /**
    * 基于共享标签发现相似站点（详情页相似推荐增强）
    */
@@ -116,7 +136,7 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const { id } = req.params as { id: string };
     const q = (req.query ?? {}) as Record<string, unknown>;
     const limit = Math.min(Math.max(Number(q.limit) || 6, 1), 24);
-    const site = await ctx.repo.getSite(id);
+    const site = await findVisibleSite(req, id);
     if (!site) return sendError(reply, 404, "NOT_FOUND", "站点不存在");
     return ctx.repo.listSimilarSitesByTags(site.id, limit);
   });
@@ -132,7 +152,7 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const { id } = req.params as { id: string };
     const q = (req.query ?? {}) as Record<string, unknown>;
     const limit = Math.min(Math.max(Number(q.limit) || 30, 1), 90);
-    const site = await ctx.repo.getSite(id);
+    const site = await findVisibleSite(req, id);
     if (!site) return sendError(reply, 404, "NOT_FOUND", "站点不存在");
     const recent = await ctx.repo.recentHealthChecks(site.id, limit);
     // recentHealthChecks 返回新→旧；sparkline 需要旧→新，直接反转
@@ -150,15 +170,25 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
    * 站点 AI 深度透视雷达 (AI Deep Radar)
    * 运用 AI 模型智能分析站点的核心定位、收费政策排雷、优劣势与精选平替
    */
-  app.get("/api/sites/:id/radar", { config: { scope: "public", cache: { maxAge: 3600, etag: true } } }, async (req, reply) => {
+  app.get(
+    "/api/sites/:id/radar",
+    {
+      config: {
+        scope: "public",
+        cache: { maxAge: 3600, etag: true },
+        rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 20, timeWindow: "1 minute" },
+      },
+    },
+    async (req, reply) => {
     const { id } = req.params as { id: string };
-    const site = await ctx.repo.getSite(id);
+    const site = await findVisibleSite(req, id);
     if (!site) {
       reply.code(404);
       return { error: "站点不存在" };
     }
 
-    const llm = await resolveLlm(ctx);
+    const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
+    const llm = await resolveLlm(ctx, identity);
 
     // 检索同分类下的真实馆藏平替候选，杜绝大模型“凭空编造站内不存在的工具”
     const peers = (await ctx.repo.listSites({ categoryId: site.categoryId, status: "active", limit: 12 }))
@@ -221,9 +251,13 @@ ${peerContext}
       return { success: true, radar: cached.radar, cached: true };
     }
 
+    const quota = await reserveLlmQuota(ctx, identity, { source: llm.source });
+    if (!quota.ok) return replyQuotaBlocked(reply, quota.error);
+
     try {
       const res = await callLlm(ctx, llm, {
         scenario: "site_radar",
+        identity,
         messages: [{ role: "user", content: prompt }],
         json: true,
         thinking: false,
@@ -340,6 +374,8 @@ ${peerContext}
         },
         fallback: true,
       };
+    } finally {
+      await settleLlmQuota(ctx, quota.hold);
     }
   });
 
@@ -359,7 +395,7 @@ ${peerContext}
     },
     async (req, reply) => {
       const { id } = req.params as { id: string };
-      const site = await ctx.repo.getSite(id);
+      const site = await findVisibleSite(req, id);
       if (!site) {
         reply.code(404);
         return { error: "站点不存在" };
@@ -386,23 +422,29 @@ ${peerContext}
     },
     async (req, reply) => {
       const { id } = req.params as { id: string };
-      const { lang = "en" } = (req.query ?? {}) as { lang?: string };
-      const site = await ctx.repo.getSite(id);
+      const rawLang = (req.query as { lang?: unknown } | undefined)?.lang;
+      const lang = typeof rawLang === "string" && rawLang.trim() ? rawLang.trim().toLowerCase() : "en";
+      const langMap: Record<string, { name: string; nativeName: string }> = {
+        en: { name: "English", nativeName: "English" },
+        zh: { name: "Simplified Chinese", nativeName: "简体中文" },
+        ja: { name: "Japanese", nativeName: "日本語" },
+        ko: { name: "Korean", nativeName: "한국어" },
+        es: { name: "Spanish", nativeName: "Español" },
+        de: { name: "German", nativeName: "Deutsch" },
+        fr: { name: "French", nativeName: "Français" },
+      };
+      if (!Object.prototype.hasOwnProperty.call(langMap, lang)) {
+        reply.code(400);
+        return { error: "不支持的目标语言", supported: Object.keys(langMap) };
+      }
+
+      const site = await findVisibleSite(req, id);
       if (!site) {
         reply.code(404);
         return { error: "站点不存在" };
       }
 
-      const langMap: Record<string, { name: string; nativeName: string }> = {
-        en: { name: "English", nativeName: "English" },
-        zh: { name: "Simplified Chinese", nativeName: "简体中文" },
-        ja: { name: "Japanese", nativeName: "日本語" },
-        es: { name: "Spanish", nativeName: "Español" },
-        de: { name: "German", nativeName: "Deutsch" },
-        fr: { name: "French", nativeName: "Français" },
-      };
-
-      const targetLang = langMap[lang] || { name: lang, nativeName: lang };
+      const targetLang = langMap[lang]!;
       const cacheKey = `site_localize:${site.id}:${lang}:${createHash("sha256")
         .update(site.title + (site.description || ""))
         .digest("hex")
@@ -417,7 +459,11 @@ ${peerContext}
         // 容错降级：系统状态缓存读取失败直接向下穿透打大模型
       }
 
-      const llm = await resolveLlm(ctx);
+      const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
+      const llm = await resolveLlm(ctx, identity);
+      const quota = await reserveLlmQuota(ctx, identity, { source: llm.source });
+      if (!quota.ok) return replyQuotaBlocked(reply, quota.error);
+
       const prompt = `你是全球化数字生产力工具本土化评估专家。请针对以下网站/工具，将其核心价值翻译并深度本地化适配至【${targetLang.nativeName} (${targetLang.name})】语境：
 【原站点信息】
 - 网站标题: ${site.title}
@@ -443,6 +489,7 @@ ${peerContext}
       try {
         const res = await callLlm(ctx, llm, {
           scenario: "site_localize",
+          identity,
           messages: [{ role: "user", content: prompt }],
           json: true,
           thinking: false,
@@ -489,6 +536,8 @@ ${peerContext}
         }
       } catch (err) {
         req.log.warn({ err: String(err) }, "站点多语言本地化失败");
+      } finally {
+        await settleLlmQuota(ctx, quota.hold);
       }
 
       // 启发式降级
@@ -525,7 +574,7 @@ ${peerContext}
     },
     async (req, reply) => {
       const { id } = req.params as { id: string };
-      const site = await ctx.repo.getSite(id);
+      const site = await findVisibleSite(req, id);
       if (!site) {
         reply.code(404);
         return { error: "站点不存在" };
@@ -885,9 +934,9 @@ ${peerContext}
         if (slug) validSlugs.set(slug, c.title);
       }
       if (Array.isArray(body.categories)) {
-        for (const c of body.categories) {
-          const slug = String(c.slug ?? "").trim();
-          const label = String(c.label ?? "").trim();
+        for (const c of body.categories.slice(0, 120)) {
+          const slug = String(c.slug ?? "").trim().slice(0, 64);
+          const label = String(c.label ?? "").trim().slice(0, 64);
           if (slug && label && !validSlugs.has(slug)) {
             validSlugs.set(slug, label);
           }
@@ -902,7 +951,11 @@ ${peerContext}
         .map((it) => `ID=${it.id} | 标题=${it.title} | URL=${it.url}${it.folder ? ` | 原文件夹=${it.folder}` : ""}`)
         .join("\n");
 
-      const llm = await resolveLlm(ctx);
+      const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
+      const llm = await resolveLlm(ctx, identity);
+      const quota = await reserveLlmQuota(ctx, identity, { source: llm.source, estimatedTokens: 2048 });
+      if (!quota.ok) return replyQuotaBlocked(reply, quota.error);
+
       const prompt = `你是专业的网址导航分类架构师。请将以下浏览器书签精准归入给定的【合法分类编码】中，并为每条书签补充一句简明实用的中文功能简介（15~35字）。
 
 【合法分类编码 (categorySlug: 分类名称)】
@@ -926,6 +979,7 @@ ${bookmarkLines}
       try {
         const res = await callLlm(ctx, llm, {
           scenario: "batch_bookmark_classify",
+          identity,
           messages: [{ role: "user", content: prompt }],
           json: true,
           thinking: false,
@@ -981,6 +1035,8 @@ ${bookmarkLines}
           error: "AI 批量归类暂时不可用，已保留本地智能规则匹配结果",
           detail: err instanceof Error ? err.message : String(err),
         };
+      } finally {
+        await settleLlmQuota(ctx, quota.hold);
       }
     }
   );

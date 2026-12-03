@@ -15,7 +15,7 @@
  *    WCAG 2.1.4 废止：单字符快捷键会与读屏软件冲突）。
  */
 
-import { useSyncExternalStore, useCallback, useMemo } from 'react'
+import { useSyncExternalStore, useCallback } from 'react'
 
 export type FeatureGranularityLevel =
   | 'L1_MODULE'
@@ -814,6 +814,94 @@ export function __resetFeatureMaskForTests(): void {
   isInitialized = false
 }
 
+// 模块级派生缓存：全站共享同一份 Set 集合与卡片微元素快照，避免数百张卡片各自 new Set() 或无关订阅
+interface FeatureMaskDerivedCache {
+  state: FeatureMaskState
+  hiddenModuleSet: Set<string>
+  hiddenCategorySet: Set<string>
+  hiddenSubcategorySet: Set<string>
+  hiddenSiteSet: Set<string>
+  hiddenFeatureSet: Set<string>
+  effectiveCardElements: CardElementsMask
+  tooltipsHidden: boolean
+  totalPrunedCount: number
+}
+
+let derivedCache: FeatureMaskDerivedCache | null = null
+
+function getFeatureMaskDerived(state: FeatureMaskState): FeatureMaskDerivedCache {
+  if (derivedCache && derivedCache.state === state) return derivedCache
+  const hiddenModuleSet = new Set(state.hiddenModules)
+  const hiddenCategorySet = new Set(state.hiddenCategories)
+  const hiddenSubcategorySet = new Set(state.hiddenSubcategories)
+  const hiddenSiteSet = new Set(state.hiddenSites)
+  const hiddenFeatureSet = new Set(state.hiddenFeatures)
+  const effectiveCardElements = state.bypassMaskTemporarily ? DEFAULT_CARD_ELEMENTS : state.cardElements
+  const tooltipsHidden = state.bypassMaskTemporarily
+    ? false
+    : hiddenFeatureSet.has(normalizeFeatureId('feat:tooltips', 'L4_FEATURE'))
+  const microPruned = Object.values(state.cardElements).filter((v) => !v).length
+  const totalPrunedCount =
+    state.hiddenModules.length +
+    state.hiddenCategories.length +
+    state.hiddenSubcategories.length +
+    state.hiddenSites.length +
+    state.hiddenFeatures.length +
+    microPruned
+  derivedCache = {
+    state,
+    hiddenModuleSet,
+    hiddenCategorySet,
+    hiddenSubcategorySet,
+    hiddenSiteSet,
+    hiddenFeatureSet,
+    effectiveCardElements,
+    tooltipsHidden,
+    totalPrunedCount,
+  }
+  return derivedCache
+}
+
+export interface CardFeatureMaskSnapshot {
+  effectiveCardElements: CardElementsMask
+  tooltipsHidden: boolean
+}
+
+const SERVER_CARD_MASK_SNAPSHOT: CardFeatureMaskSnapshot = {
+  effectiveCardElements: DEFAULT_CARD_ELEMENTS,
+  tooltipsHidden: false,
+}
+
+let cachedCardMaskSnapshot: CardFeatureMaskSnapshot = SERVER_CARD_MASK_SNAPSHOT
+
+function getCardFeatureMaskSnapshot(): CardFeatureMaskSnapshot {
+  const derived = getFeatureMaskDerived(getFeatureMaskSnapshot())
+  if (
+    cachedCardMaskSnapshot.effectiveCardElements === derived.effectiveCardElements &&
+    cachedCardMaskSnapshot.tooltipsHidden === derived.tooltipsHidden
+  ) {
+    return cachedCardMaskSnapshot
+  }
+  cachedCardMaskSnapshot = {
+    effectiveCardElements: derived.effectiveCardElements,
+    tooltipsHidden: derived.tooltipsHidden,
+  }
+  return cachedCardMaskSnapshot
+}
+
+/**
+ * 卡片专用细粒度订阅 Hook：
+ * 仅在卡片微元素（简介/标签/角标）或 tooltips 开关变化时触发重渲染；
+ * 隐藏单个站点、模块或分类时，未受影响的数百张卡片零重渲染、零 Set 分配。
+ */
+export function useCardFeatureMask(): CardFeatureMaskSnapshot {
+  return useSyncExternalStore(
+    subscribeFeatureMask,
+    getCardFeatureMaskSnapshot,
+    () => SERVER_CARD_MASK_SNAPSHOT,
+  )
+}
+
 /**
  * React Hook：提供响应式 UserFeatureMaskStore 与便捷查询方法
  */
@@ -824,14 +912,16 @@ export function useFeatureMask() {
     getServerFeatureMaskSnapshot
   )
 
-  const hiddenModuleSet = useMemo(() => new Set(state.hiddenModules), [state.hiddenModules])
-  const hiddenCategorySet = useMemo(() => new Set(state.hiddenCategories), [state.hiddenCategories])
-  const hiddenSubcategorySet = useMemo(
-    () => new Set(state.hiddenSubcategories),
-    [state.hiddenSubcategories]
-  )
-  const hiddenSiteSet = useMemo(() => new Set(state.hiddenSites), [state.hiddenSites])
-  const hiddenFeatureSet = useMemo(() => new Set(state.hiddenFeatures), [state.hiddenFeatures])
+  const derived = getFeatureMaskDerived(state)
+  const {
+    hiddenModuleSet,
+    hiddenCategorySet,
+    hiddenSubcategorySet,
+    hiddenSiteSet,
+    hiddenFeatureSet,
+    effectiveCardElements,
+    totalPrunedCount,
+  } = derived
 
   const isModuleHidden = useCallback(
     (id: string) => {
@@ -875,30 +965,6 @@ export function useFeatureMask() {
     },
     [state.bypassMaskTemporarily, hiddenFeatureSet]
   )
-
-  const effectiveCardElements: CardElementsMask = useMemo(
-    () => (state.bypassMaskTemporarily ? DEFAULT_CARD_ELEMENTS : state.cardElements),
-    [state.bypassMaskTemporarily, state.cardElements]
-  )
-
-  const totalPrunedCount = useMemo(() => {
-    const microPruned = Object.values(state.cardElements).filter((v) => !v).length
-    return (
-      state.hiddenModules.length +
-      state.hiddenCategories.length +
-      state.hiddenSubcategories.length +
-      state.hiddenSites.length +
-      state.hiddenFeatures.length +
-      microPruned
-    )
-  }, [
-    state.hiddenModules.length,
-    state.hiddenCategories.length,
-    state.hiddenSubcategories.length,
-    state.hiddenSites.length,
-    state.hiddenFeatures.length,
-    state.cardElements,
-  ])
 
   return {
     ...state,

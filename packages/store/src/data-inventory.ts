@@ -184,6 +184,36 @@ export const USER_DATA_DOMAINS: readonly UserDataDomain[] = [
     note: "会话令牌哈希；不导出",
   },
   {
+    // better-auth P2 会话栈：以下四表单数命名，与上面复数 users/sessions（JWT 栈）并存。
+    // 全部是可再生的会话/凭据数据，注销必须删净、不进导出包。
+    id: "baSessions",
+    table: "session",
+    ownerColumns: ["user_id"],
+    disposition: "delete",
+    note: "better-auth 会话表；注销必须删净，旧会话不能随账号残留",
+  },
+  {
+    id: "baAccounts",
+    table: "account",
+    ownerColumns: ["user_id"],
+    disposition: "delete",
+    note: "better-auth 第三方账号/凭据（含 password 哈希）；注销必须删净",
+  },
+  {
+    id: "baUserRow",
+    table: "user",
+    ownerColumns: ["id"],
+    disposition: "custom",
+    note: "better-auth 用户主表；按 id 删除行，级联删其 session/account；邮箱是登录标识但非归属列",
+  },
+  {
+    id: "baVerification",
+    table: "verification",
+    ownerColumns: ["identifier"],
+    disposition: "delete",
+    note: "better-auth 验证令牌（identifier 常为邮箱）；按标识删除，避免注销后残留可冒用令牌",
+  },
+  {
     id: "revokedUsers",
     table: "revoked_users",
     ownerColumns: ["user_id"],
@@ -349,6 +379,10 @@ export const USER_DATA_EXEMPT_TABLES: readonly string[] = [
   // （site-detail / search），不是用户身份；contact 是可选自由文本，不与账号
   // 挂钩，注销无法按用户映射行；复核队列本身属于公共治理数据，不随注销删除。
   "site_reports",
+  // 采集治理队列（2026-11-24 回归）：source 是采集来源枚举（sitemap/rss/page），
+  // 不是用户身份；候选与任务属于公共采集流水线，注销账号无法也不应逐行删除。
+  "site_discovery_candidates",
+  "crawl_tasks",
 ];
 
 /** 注销时走通用精确删除的表（custom/key-prefix/nullify 由 deleteUserData 单独处理） */

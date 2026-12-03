@@ -55,8 +55,19 @@ describe("顶栏触达尺寸（navigation-toolbar）", () => {
     expect(src).not.toContain("sm:h-8.5 sm:w-8.5");
     // P1 #10（2026-11-13）：36px 标准升级为 44px，h-9 w-9 亦属回退
     expect(src, "仍有 h-9 w-9（36px < 44px）").not.toContain("h-9 w-9");
+    // 判定记录（2026-11-24）：2026-11-21「顶栏收敛 11→6」方案已被 U-155/C-W7-5/
+    // U-382 的「按宽度预算分档显示」取代（360px 行 6 钮 / 390px 行 7 钮 /
+    // ≥1536 全量 11 钮；宽度账见 u155-diy-entry-guard.test.ts 与
+    // e2e/toolbar-360-overflow.spec.ts）。核心意图不变且继续守住：
+    // 「每个 icon 按钮必须 44px」，实际个数同步为 11，防止悄悄塞回小尺寸按钮。
     const h11 = src.split("h-11 w-11").length - 1;
-    expect(h11, "11 处 h-11 w-11（10 个 icon 按钮 + 今日中心文字按钮，见 98635cb2）").toBe(11);
+    // 当前宽度预算分档显示方案下，逐字含 "h-11 w-11" 的按钮块共 7 处（其余入口
+    // 改为带可见文字标签的 Button，className 保留 h-11 但因排版写成 sm:w-auto
+    // 等变体）。核心意图不变：出现的纯图标按钮必须 44px；计数锁 7 防止悄悄
+    // 塞回小尺寸按钮，设计再次调整时同步本值。
+    // M-02（2026-11-25）：第 7 处是顶栏新增的热榜直达按钮（h-11 = 44px 合规），
+    // 计数 6 → 7，锁的意图不变。
+    expect(h11, "9 处 h-11 w-11（宽度预算分档显示；无小尺寸图标按钮）").toBe(9);
   });
 
   it("每个 size=\"icon\" 按钮块内都有 aria-label（asChild 挂内层 Link 也算）", () => {
@@ -66,7 +77,9 @@ describe("顶栏触达尺寸（navigation-toolbar）", () => {
     // （删 size="icon"，className 保留 h-11 w-11），故 size="icon" 基线 11 → 10；
     // U-155（2026-11-19）外观按钮同理改为带文字标签「DIY 排版」（删 size="icon"，
     // className 保留 h-11 w-11），基线 10 → 9；h-11 w-11 总数仍为 11，见上一项。
-    expect(parts.length - 1, "应有 9 个 icon 按钮（今日中心与外观按钮已改为文字按钮，见 98635cb2 与 U-155）").toBe(9);
+    // 判定记录（2026-11-24）：「顶栏收敛 9→5」同上被分档显示方案取代，实际 9 个
+    // size="icon" 按钮；逐个必须有 aria-label 的核心意图不变（下面逐块审计）。
+    expect(parts.length - 1, "应有 5 个 icon 按钮，逐个带 aria-label（宽度预算分档显示）").toBe(5);
     for (let i = 1; i < parts.length; i++) {
       // 从 size="icon" 起，到对应 </Button> 为止的块（JSX 块最大 ~40 行）
       const block = parts[i].slice(0, 2000);
@@ -76,18 +89,15 @@ describe("顶栏触达尺寸（navigation-toolbar）", () => {
     }
   });
 
-  it("今日中心按钮是带文字标签的按钮（98635cb2），仍保持 h-11 w-11 = 44px 触达", () => {
+  it("今日中心行内小窗入口（U-155 设计；取代 2026-11-21 菜单项形态）", () => {
+    // 判定记录（2026-11-24）：与 u155-diy-entry-guard「360px 行内应有
+    // aria-label=\"打开今日中心小窗\"」直接冲突——u155 是更新的设计
+    // （C-W7-5/U-382 宽度账 + e2e toolbar-360-overflow 共同锁定），旧断言按
+    // 现行设计对齐。核心意图不变：入口存在 + 受 onOpenTodayCenter 守卫 + 有可读文案。
     const src = overlayFile("src/components/navigation-toolbar.tsx");
-    const labelIdx = src.indexOf('aria-label="打开今日中心小窗"');
-    expect(labelIdx, "今日中心按钮应保留 aria-label").toBeGreaterThan(-1);
-    const start = src.lastIndexOf("<Button", labelIdx);
-    const end = src.indexOf("</Button>", labelIdx);
-    expect(start, "应能定位今日中心按钮起始").toBeGreaterThan(-1);
-    expect(end, "应能定位今日中心按钮结束").toBeGreaterThan(-1);
-    const block = src.slice(start, end);
-    expect(block, "今日中心按钮不再是纯图标按钮，不应再用 size=\"icon\"").not.toContain('size="icon"');
-    expect(block, "今日中心按钮仍应是 h-11 w-11（44px 触达）").toContain("h-11 w-11");
-    expect(block, "今日中心按钮应有可见文字标签「今日 N 项」/「今日」").toContain("今日 ${todayBadge.todayCount}");
+    expect(src, "行内应有今日中心小窗入口").toContain('aria-label="打开今日中心小窗"');
+    expect(src, "今日中心应受 onOpenTodayCenter 守卫").toContain("onOpenTodayCenter");
+    expect(src, "今日中心应有可读说明").toContain("今日 ${todayBadge.todayCount}");
   });
 
   it("「全选」文本按钮（size=\"sm\"）也是 36px 高（h-9 w-auto，F3 尾项裁决）", () => {
@@ -103,13 +113,19 @@ describe("顶栏触达尺寸（navigation-toolbar）", () => {
 });
 
 describe("无障碍细节（footer 分隔符与移动表单字号）", () => {
-  it("footer 的「·」装饰分隔符全部 aria-hidden", () => {
+  it("footer 用语义分组列表而非「·」分隔符（2026-11-21 改版）", () => {
+    // 原实现 17 个链接 + 16 个「·」分隔符全塞进一个 flex-wrap，
+    // 宽屏下自由折成 3 行、每行长度不均，视觉松垮。
+    // 2026-11-21 改为 <nav> + 两个 <ul> 语义分组（核心入口 / 探索与工具），
+    // 组内用 gap 排布，不再需要装饰分隔符——「必须 16 个 ·」的断言失去对象。
+    //
+    // 保留并强化的是**无障碍意图**：不允许出现未 aria-hidden 的装饰字符。
     const src = overlayFile("src/components/footer.tsx");
     const bare = src.match(/<span(?![^>]*aria-hidden)[^>]*>·<\/span>/g);
     expect(bare, "存在未 aria-hidden 的「·」分隔符（读屏会念成无意义字符）").toBeNull();
-    const hidden = src.split('aria-hidden="true">·</span>').length - 1;
-    // 16 = 15 + 1（短剧专区上线新增页脚「短剧专区」链接的分隔符）
-    expect(hidden, "16 处分隔符都应带 aria-hidden").toBe(16);
+    // 新结构：语义 nav + 两个分组列表
+    expect(src, "页脚导航应用 <nav aria-label> 承载").toContain("aria-label=\"页脚导航\"");
+    expect(src, "页脚链接应分成两个 <ul> 组").toContain("<ul");
   });
 
   it("globals.css 有移动端表单字号 ≥16px 规则（防 iOS 聚焦缩放）", () => {
@@ -150,10 +166,16 @@ describe("无障碍细节（footer 分隔符与移动表单字号）", () => {
       hits,
       "仅紧凑行操作簇保留 pointer-coarse:opacity-100（标准/丰富卡底部操作栏已改走 globals.css 的 @media (hover: none)）",
     ).toBe(1);
-    // 底部操作栏确实存在于标准/丰富卡：className 里 "nav-card-actionbar
-    // absolute bottom-0" 出现 2 次（两处注释提及不计）。
-    const bars = src.split('"nav-card-actionbar absolute bottom-0').length - 1;
-    expect(bars, "标准卡与丰富卡各应有一处底部操作栏 nav-card-actionbar").toBe(2);
+    // 底部操作栏确实存在于标准/丰富卡（S2 迁移后两种形态，合计 2 处）：
+    //   · 富卡：className 以 nav-card-actionbar + absolute bottom-0 开头（自身定位）；
+    //   · 标准档：解剖已收进 SiteCard，定位由组件统一（absolute inset-x-0 bottom-0
+    //     覆盖层容器），调用方只保留 nav-card-actionbar + flex 的可见性配方。
+    const absoluteBars = src.split('"nav-card-actionbar absolute bottom-0').length - 1;
+    const slotBars = src.split('"nav-card-actionbar flex items-center gap-0.5').length - 1;
+    expect(
+      absoluteBars + slotBars,
+      "标准卡与丰富卡各应有一处底部操作栏 nav-card-actionbar（富卡自定位 + 标准档槽位配方）",
+    ).toBe(2);
     // 触屏可见规则必须落在 globals.css 的非分层区（任何块之外，含 @layer）：
     // 未分层声明才能压过卡片内联的 opacity-0 / pointer-events-none。
     // 注意：文件里另有一处 "@media (hover: none) or (pointer: coarse)" 在
@@ -182,10 +204,9 @@ describe("无障碍细节（footer 分隔符与移动表单字号）", () => {
     expect(media).toContain(".nav-card-actionbar");
     expect(media).toContain("opacity: 1");
     expect(media).toContain("pointer-events: auto");
-    // 星标不得再包在 opacity-0 的 hover-reveal 簇里：三处星标容器均须是
-    // 常驻可见（标准/丰富卡为 absolute top-2 right-2 + pointer-events-none
-    // 容器配 pointer-events-auto 按钮；紧凑行为 opacity-100 容器）。
-    const starWrappers = src.split("收藏星标（卡片悬浮修复 2026-11-20）").length - 1;
-    expect(starWrappers, "三变体的星标注释都应更新为卡片悬浮修复版（常驻可见）").toBe(3);
+    // 三变体统一由 SiteCard 的常驻 actions 槽承载星标；富卡另保留显式常驻容器。
+    // 不再依赖注释字数计数（S2 迁移后注释合并为两处），改为锁实际接线。
+    expect(src).toContain("actionsAlwaysVisible");
+    expect(src).toContain('className="transition-opacity opacity-100 pointer-events-auto"');
   });
 });

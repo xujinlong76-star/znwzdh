@@ -1,4 +1,4 @@
-import { auth } from '@/lib/auth'
+import { readServerSession } from '@/lib/auth-server-session'
 import { canonicalUserId } from '@/lib/me-identity'
 import { fetchMeOverview } from '@/lib/server/me-overview'
 import { MeView } from './me-view'
@@ -23,7 +23,7 @@ export const dynamic = 'force-dynamic'
 export default async function MePage() {
   let identity: string | null = null
   try {
-    const session = await auth()
+    const session = await readServerSession()
     identity = canonicalUserId(session?.user) ?? null
   } catch {
     // 会话读取本身失败时按「未登录」注入 null：客户端会再探一次 /api/auth/session，

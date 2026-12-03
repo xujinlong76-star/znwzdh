@@ -11,6 +11,7 @@
  * navhub_modular_multi_boards_v2 不在场景内）；场景只存在本机，不跨设备。
  */
 import React from 'react'
+import dynamic from 'next/dynamic'
 import { Check, Layers, Plus, Settings2 } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
 import {
@@ -50,7 +51,10 @@ import {
   type UserSceneWorkspaceFilter,
   type UserScenesDoc,
 } from '@/lib/modular/user-scenes'
-import { SceneManagerDialog } from '@/components/scene-manager-dialog'
+const SceneManagerDialog = dynamic(
+  () => import('@/components/scene-manager-dialog').then((m) => m.SceneManagerDialog),
+  { ssr: false, loading: () => null },
+)
 
 /** 当前首页状态 → 场景捕获（三件套 = 当前置顶 + 当前皮肤 + 当前 DIY 配置） */
 export function captureCurrentSceneState(
@@ -397,11 +401,13 @@ export function SceneSwitcher({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <SceneManagerDialog
-        open={managerOpen}
-        onOpenChange={setManagerOpen}
-        activeWorkspace={activeWorkspace}
-      />
+      {managerOpen && (
+        <SceneManagerDialog
+          open={managerOpen}
+          onOpenChange={setManagerOpen}
+          activeWorkspace={activeWorkspace}
+        />
+      )}
     </>
   )
 }

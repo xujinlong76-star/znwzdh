@@ -44,6 +44,57 @@ export function normalizeTag(value: string): string {
  * 解决分类头与站点卡片同时出现 `#视频生成` / `#AI视频`、`#ai-编程` / `#AI编程` 等同义重复问题。
  */
 export const TAG_SYNONYM_MAP: Readonly<Record<string, string>> = {
+  // ===== 技术名词大小写规范（2026-11-21）=====
+  // 卡片上直接渲染原始标签会漏出 #google / #mdn / #nodejs 这类全小写形态，
+  // 与品牌官方写法不符。这里统一成官方大小写——
+  // 只规范"确定的专有名词"，通用词（如 api / cli）保持原样避免过度加工。
+  google: 'Google',
+  mdn: 'MDN',
+  github: 'GitHub',
+  gitlab: 'GitLab',
+  javascript: 'JavaScript',
+  typescript: 'TypeScript',
+  python: 'Python',
+  docker: 'Docker',
+  kubernetes: 'Kubernetes',
+  react: 'React',
+  vue: 'Vue',
+  svelte: 'Svelte',
+  nextjs: 'Next.js',
+  tailwind: 'Tailwind',
+  figma: 'Figma',
+  notion: 'Notion',
+  openai: 'OpenAI',
+  chatgpt: 'ChatGPT',
+  gpt: 'GPT',
+  cli: 'CLI',
+  css: 'CSS',
+  html: 'HTML',
+  sql: 'SQL',
+  wasm: 'WASM',
+  mcp: 'MCP',
+  rag: 'RAG',
+  // nodejs 既有规范映射（SPECIAL_TAG_MAPPING 已把 node.js 归到这里）
+  nodejs: 'Node.js',
+  nvidia: 'NVIDIA',
+  intel: 'Intel',
+  amd: 'AMD',
+  rust: 'Rust',
+  golang: 'Go',
+  java: 'Java',
+  swift: 'Swift',
+  kotlin: 'Kotlin',
+  redis: 'Redis',
+  mysql: 'MySQL',
+  postgresql: 'PostgreSQL',
+  mongodb: 'MongoDB',
+  nginx: 'Nginx',
+  vercel: 'Vercel',
+  netlify: 'Netlify',
+  huggingface: 'Hugging Face',
+  langchain: 'LangChain',
+  pytorch: 'PyTorch',
+  tensorflow: 'TensorFlow',
   // AI 模态与场景同义归并
   'ai视频': 'AI视频',
   '视频生成': 'AI视频',
@@ -269,6 +320,10 @@ export function filterDisplayTags(
   return typeof maxTags === 'number' && maxTags > 0 ? result.slice(0, maxTags) : result
 }
 
+// 两级 WeakMap 缓存（按 categoryNames -> item 引用缓存清洗结果）：
+// 既避免每帧重复计算 Levenshtein 编辑距离，又保持对象引用稳定让 React.memo(NavigationCard) 100% 命中。
+const sanitizeCache = new WeakMap<ReadonlySet<string>, WeakMap<object, unknown>>()
+
 /**
  * 生成一个 tags 已清洗的浅拷贝，供卡片直接消费。
  * 站点对象里没有 tags 时原样返回，避免为每条记录都分配新对象。
@@ -280,6 +335,23 @@ export function sanitizeSiteTags<T extends object>(
 ): T {
   const tags = (item as { tags?: unknown }).tags
   if (!Array.isArray(tags)) return item
+  if (!options) {
+    let byItem = sanitizeCache.get(categoryNames)
+    if (byItem && byItem.has(item)) {
+      return byItem.get(item) as T
+    }
+    const cleaned = filterDisplayTags(tags as readonly string[], categoryNames)
+    const result =
+      cleaned.length === tags.length && cleaned.every((t, i) => t === tags[i])
+        ? item
+        : ({ ...item, tags: cleaned } as T)
+    if (!byItem) {
+      byItem = new WeakMap<object, unknown>()
+      sanitizeCache.set(categoryNames, byItem)
+    }
+    byItem.set(item, result)
+    return result
+  }
   const cleaned = filterDisplayTags(tags as readonly string[], categoryNames, options)
   if (cleaned.length === tags.length && cleaned.every((t, i) => t === tags[i])) {
     return item

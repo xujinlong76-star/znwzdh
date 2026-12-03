@@ -23,11 +23,18 @@ describe('ssrf-guard DNS 边界', () => {
       { address: '93.184.216.34', family: 4 },
       { address: '10.0.0.5', family: 4 },
     ])
-    await expect(resolveAndCheck(new URL('https://mixed.example'), OPTS)).rejects.toThrow(/受保护地址/)
+    // 2026-11-21 收口后走权威层实现，错误措辞为「解析到受保护网段」；
+    // 断言锚定语义（受保护）而不是某一版的精确字面量。
+    await expect(resolveAndCheck(new URL('https://mixed.example'), OPTS)).rejects.toThrow(/受保护/)
   })
 
-  it('全部解析结果安全时放行', async () => {
+  it('全部解析结果安全时放行（独立实现返回 void，钉扎用 resolveAndCheckAddresses）', async () => {
     lookupMock.mockResolvedValue([{ address: '93.184.216.34', family: 4 }])
+    /*
+     * 2026-11-22 订正：overlay 不能依赖 @navhub/*（依赖边界），
+     * 因此恢复独立实现。resolveAndCheck 返回 void，
+     * 内部 resolveAndCheckAddresses 返回安全 IP 列表供钉扎使用。
+     */
     await expect(resolveAndCheck(new URL('https://public.example'), OPTS)).resolves.toBeUndefined()
   })
 

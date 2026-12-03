@@ -735,22 +735,70 @@ export async function writeNavigationData(
   // 源数据已经落库，读路径靠 sourceVersion 校验发现分片缺失/不一致时自动
   // 回落整包读。派生源是提交后重建的 public 快照（不是本次提交的输入文档：
   // 输入可能含停用站，public 投影才是首页真实读到的内容）。
-  try {
-    const version = await ctx.repo.readNavDataVersion();
-    if (version !== null) {
-      invalidateSnapshotCache();
+  await ensureNavigationShardsFresh(ctx, { forceRebuildSnapshot: true });
+  return result;
+}
+
+let inFlightNavShardsPromise: Promise<boolean> | null = null;
+
+/**
+ * 确保导航分片（navigation-index.json + navigation-cat-*.json）已派生且版本与当前 data_version 对齐。
+ *
+ * 触发时机：
+ *  1. writeNavigationData 提交后；
+ *  2. 服务启动预热（main.ts）；
+ *  3. readStoragePath 读分片发现缺失或 sourceVersion 落后于 data_version 时惰性自愈
+ *     （覆盖 seed、/api/sites 单站增删改、dedupe-sites.mjs 批量去重等不经 writeNavigationData 的写路径）。
+ *
+ * 空库保护：当 public 快照中无任何一级分类（如 E2E 空库）时不派生空索引，
+ * 保持返回 null 以便前端按既有约定回退构建期基线。
+ */
+export async function ensureNavigationShardsFresh(
+  ctx: AppContext,
+  opts: { knownVersion?: number | null; forceRebuildSnapshot?: boolean } = {},
+): Promise<boolean> {
+  if (opts.forceRebuildSnapshot) {
+    invalidateSnapshotCache();
+  }
+  if (inFlightNavShardsPromise) {
+    return inFlightNavShardsPromise;
+  }
+  inFlightNavShardsPromise = (async () => {
+    try {
+      const version = opts.knownVersion === undefined ? await ctx.repo.readNavDataVersion() : opts.knownVersion;
+      if (version === null) {
+        console.warn("[navigation] 分片派生跳过：data_version 取不到（读路径将回落整包读）");
+        return false;
+      }
+      const existingIndex = (await readKv(ctx, pathToKey("src/navsphere/content/navigation-index.json"))) as {
+        kind?: unknown;
+        sourceVersion?: unknown;
+      } | null;
+      if (
+        !opts.forceRebuildSnapshot &&
+        existingIndex &&
+        existingIndex.kind === "navhub-navigation-index" &&
+        existingIndex.sourceVersion === version
+      ) {
+        return true;
+      }
       const publicDoc = await readNavigationSnapshot(ctx, "public", version);
+      if (!Array.isArray(publicDoc?.navigationItems) || publicDoc.navigationItems.length === 0) {
+        return false;
+      }
       const derived = deriveNavigationShards(publicDoc, version);
       for (const w of derived.writes) {
         await writeKv(ctx, pathToKey(w.path), w.data);
       }
-    } else {
-      console.warn("[navigation] 分片派生跳过：data_version 取不到（读路径将回落整包读）");
+      return true;
+    } catch (err) {
+      console.error("[navigation] 分片派生失败（读路径将回落整包读）:", err);
+      return false;
     }
-  } catch (err) {
-    console.error("[navigation] 分片派生失败（读路径将回落整包读）:", err);
-  }
-  return result;
+  })().finally(() => {
+    inFlightNavShardsPromise = null;
+  });
+  return inFlightNavShardsPromise;
 }
 
 type SiteRow = Awaited<ReturnType<AppContext["repo"]["listSites"]>>[number];
@@ -1188,16 +1236,12 @@ export async function writeVideosData(
  * 调用方需要据此决定是否返回默认值。
  */
 export async function readKv(ctx: AppContext, key: string, strict = false): Promise<unknown> {
-  const db = ctx.db;
-  let payloadStr: string | undefined;
-  if (db.dialect === "sqlite") {
-    const row = db.sqlite!.prepare("SELECT payload FROM jobs WHERE id = ?").get("kv:" + key) as { payload: string } | undefined;
-    payloadStr = row?.payload;
-  } else {
-    const res = await db.pg!.query("SELECT payload FROM jobs WHERE id = $1", ["kv:" + key]);
-    const row = res.rows[0] as { payload: string } | undefined;
-    payloadStr = row?.payload;
-  }
+  // KV 与业务表共用 SQLite 单连接，读取也必须经过 Repository 门禁，避免看到
+  // 他人事务的未提交 payload（回滚后读取结果还会凭空消失）。
+  const row = (await ctx.repo.raw("SELECT payload FROM jobs WHERE id = ?", ["kv:" + key]))[0] as
+    | { payload?: string }
+    | undefined;
+  const payloadStr = row?.payload;
   if (payloadStr === undefined) return null;
   try {
     return JSON.parse(payloadStr);
@@ -1218,15 +1262,9 @@ export async function readKv(ctx: AppContext, key: string, strict = false): Prom
  * 返回 `null` 表示从未写入过。
  */
 export async function readKvVersion(ctx: AppContext, key: string): Promise<number | null> {
-  const db = ctx.db;
-  if (db.dialect === "sqlite") {
-    const row = db.sqlite!
-      .prepare("SELECT updated_at FROM jobs WHERE id = ?")
-      .get("kv:" + key) as { updated_at?: number } | undefined;
-    return typeof row?.updated_at === "number" ? row.updated_at : null;
-  }
-  const res = await db.pg!.query("SELECT updated_at FROM jobs WHERE id = $1", ["kv:" + key]);
-  const row = res.rows[0] as { updated_at?: number } | undefined;
+  const row = (await ctx.repo.raw("SELECT updated_at FROM jobs WHERE id = ?", ["kv:" + key]))[0] as
+    | { updated_at?: unknown }
+    | undefined;
   return typeof row?.updated_at === "number" ? row.updated_at : null;
 }
 
@@ -1257,7 +1295,6 @@ async function writeKv(
   value: unknown,
   ifVersion?: number,
 ): Promise<void> {
-  const db = ctx.db;
   const payload = JSON.stringify(value);
   const now = Date.now();
 
@@ -1279,40 +1316,30 @@ async function writeKv(
    * 取 max 后版本**严格单调递增**，客户端可以真的依赖「版本一定变大」。
    */
   const id = "kv:" + key;
+  const isPg = ctx.db.dialect === "pg";
 
   if (ifVersion !== undefined) {
-    if (db.dialect === "sqlite") {
-      // node:sqlite 的 run() 返回类型是 unknown（不同版本签名不一致），只取 changes
-      const info = db.sqlite!.prepare(
-        "UPDATE jobs SET payload = ?, updated_at = MAX(updated_at + 1, ?) WHERE id = ? AND updated_at = ?",
-      ).run(payload, now, id, ifVersion) as { changes?: number | bigint };
-      if (Number(info.changes ?? 0) === 0) {
-        throw new StorageVersionConflictError(await readKvVersion(ctx, key));
-      }
-      return;
-    }
-    const res = await db.pg!.query(
-      "UPDATE jobs SET payload = $1, updated_at = GREATEST(updated_at + 1, $2) WHERE id = $3 AND updated_at = $4",
+    // 条件 UPDATE 仍是单条原子语句；改走 Repository 只为统一写门禁，避免落在
+    // 无关事务的连接上并被其 ROLLBACK 连带抹掉。PG 没有 SQLite 的两参数 MAX，
+    // 必须用 GREATEST；Repository 随后会把 ? 占位符转换成 $n。
+    const changed = await ctx.repo.runCount(
+      isPg
+        ? "UPDATE jobs SET payload = ?, updated_at = GREATEST(updated_at + 1, ?) WHERE id = ? AND updated_at = ?"
+        : "UPDATE jobs SET payload = ?, updated_at = MAX(updated_at + 1, ?) WHERE id = ? AND updated_at = ?",
       [payload, now, id, ifVersion],
     );
-    if ((res.rowCount ?? 0) === 0) {
+    if (changed === 0) {
       throw new StorageVersionConflictError(await readKvVersion(ctx, key));
     }
     return;
   }
 
-  if (db.dialect === "sqlite") {
-    db.sqlite!.prepare(
-      "INSERT INTO jobs (id, kind, payload, status, attempts, created_at, updated_at) VALUES (?,?,?,?,0,?,?) " +
+  await ctx.repo.run(
+    "INSERT INTO jobs (id, kind, payload, status, attempts, created_at, updated_at) VALUES (?,?,?,?,0,?,?) " +
       "ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, " +
-      "updated_at = MAX(jobs.updated_at + 1, excluded.updated_at)",
-    ).run(id, "kv", payload, "done", now, now);
-    return;
-  }
-  await db.pg!.query(
-    "INSERT INTO jobs (id, kind, payload, status, attempts, created_at, updated_at) VALUES ($1,$2,$3,$4,0,$5,$6) " +
-    "ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, " +
-    "updated_at = GREATEST(jobs.updated_at + 1, EXCLUDED.updated_at)",
+      (isPg
+        ? "updated_at = GREATEST(jobs.updated_at + 1, excluded.updated_at)"
+        : "updated_at = MAX(jobs.updated_at + 1, excluded.updated_at)"),
     [id, "kv", payload, "done", now, now],
   );
 }
@@ -1409,24 +1436,16 @@ export async function listAssetDocs(ctx: AppContext, limit = 500): Promise<Asset
     created_at: number | string; mime: string | null; sha256: string | null;
     width: number | null; height: number | null;
   };
-  let rows: Row[];
-  if (ctx.db.dialect === "sqlite") {
-    rows = ctx.db.sqlite!
-      .prepare("SELECT id, length(payload) AS bytes, updated_at, created_at, " +
-        "json_extract(payload, '$.mime') AS mime, json_extract(payload, '$.sha256') AS sha256, " +
-        "json_extract(payload, '$.width') AS width, json_extract(payload, '$.height') AS height " +
-        "FROM jobs WHERE id LIKE ? AND json_valid(payload) ORDER BY updated_at DESC LIMIT ?")
-      .all(prefix + "%", cap) as Row[];
-  } else {
-    const res = await ctx.db.pg!.query(
-      "SELECT id, LENGTH(payload) AS bytes, updated_at, created_at, " +
+  const sql = ctx.db.dialect === "sqlite"
+    ? "SELECT id, length(payload) AS bytes, updated_at, created_at, " +
+      "json_extract(payload, '$.mime') AS mime, json_extract(payload, '$.sha256') AS sha256, " +
+      "json_extract(payload, '$.width') AS width, json_extract(payload, '$.height') AS height " +
+      "FROM jobs WHERE id LIKE ? AND json_valid(payload) ORDER BY updated_at DESC LIMIT ?"
+    : "SELECT id, LENGTH(payload) AS bytes, updated_at, created_at, " +
       "payload::jsonb->>'mime' AS mime, payload::jsonb->>'sha256' AS sha256, " +
       "payload::jsonb->>'width' AS width, payload::jsonb->>'height' AS height " +
-      "FROM jobs WHERE id LIKE $1 ORDER BY updated_at DESC LIMIT $2",
-      [prefix + "%", cap],
-    );
-    rows = res.rows as Row[];
-  }
+      "FROM jobs WHERE id LIKE $1 ORDER BY updated_at DESC LIMIT $2";
+  const rows = await ctx.repo.raw(sql, [prefix + "%", cap]) as Row[];
   const references = await persistedAssetReferences(ctx);
   const out: AssetDocInfo[] = [];
   for (const row of rows) {
@@ -1469,12 +1488,8 @@ export async function deleteAssetDoc(ctx: AppContext, path: string): Promise<{ d
       throw Object.assign(new Error(`资源仍被已保存的配置引用：${references.join("、")}，请先替换并保存设置`), { statusCode: 409 });
     }
     const id = "kv:" + pathToKey(norm);
-    if (ctx.db.dialect === "sqlite") {
-      const info = ctx.db.sqlite!.prepare("DELETE FROM jobs WHERE id = ?").run(id) as { changes?: number };
-      return { deleted: Number(info?.changes ?? 0) > 0 };
-    }
-    const res = await ctx.db.pg!.query("DELETE FROM jobs WHERE id = $1", [id]);
-    return { deleted: Number(res.rowCount ?? 0) > 0 };
+    const deleted = await ctx.repo.runCount("DELETE FROM jobs WHERE id = ?", [id]);
+    return { deleted: deleted > 0 };
   });
 }
 
@@ -1487,6 +1502,10 @@ export async function deleteAssetDoc(ctx: AppContext, path: string): Promise<{ d
  */
 export function pathToKey(path: string): string {
   return "doc:" + path.replace(/^\/+/, "");
+}
+
+export function isNavigationShardDocName(name: string): boolean {
+  return name === "navigation-index.json" || /^navigation-cat-.+\.json$/.test(name);
 }
 
 /**
@@ -1509,6 +1528,18 @@ export async function readStoragePath(
   if (name === "site.json") return readSiteConfig(ctx);
   if (name === "resource-metadata.json") return readResourceMetadata(ctx);
   if (name === "videos.json") return readVideosData(ctx);
+  if (isNavigationShardDocName(name)) {
+    const version = opts.navVersion === undefined ? await ctx.repo.readNavDataVersion() : opts.navVersion;
+    const existing = (await readKv(ctx, pathToKey(path))) as { sourceVersion?: unknown } | null;
+    if (existing && typeof existing === "object" && version !== null && existing.sourceVersion === version) {
+      return existing;
+    }
+    const healed = await ensureNavigationShardsFresh(ctx, { knownVersion: version });
+    if (healed) {
+      return readKv(ctx, pathToKey(path));
+    }
+    return existing;
+  }
   // 其余内容文件走通用 JSON 文档。从未写入过时返回 null（与"保存了空对象"区分开），
   // 由调用方决定是静默回退还是告警。
   return readKv(ctx, pathToKey(path));

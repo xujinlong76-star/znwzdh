@@ -10,8 +10,8 @@
   ],
   "replaces": [
     {
-      "from": "duration_ms = ? WHERE id = ? AND status = 'running' RETURNING id\",\n    [error ? \"failed\" : \"done\", error ?? null, now, durationMs, id],",
-      "to": "duration_ms = ? - created_at WHERE id = ? AND status = 'running' RETURNING id\",\n    [error ? \"failed\" : \"done\", error ?? null, now, now, id],"
+      "from": "duration_ms = ?, run_token = NULL WHERE id = ? AND status = 'running' AND run_token = ? RETURNING id\",\n    [error ? \"failed\" : \"done\", error ?? null, now, durationMs, id, opts.runToken],",
+      "to": "duration_ms = ? - created_at WHERE id = ? AND status = 'running' AND run_token = ? RETURNING id\",\n    [error ? \"failed\" : \"done\", error ?? null, now, now, id, opts.runToken],"
     }
   ]
 }

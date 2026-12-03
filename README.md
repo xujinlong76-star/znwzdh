@@ -1,14 +1,14 @@
 # 山羊胡网 — AI 原生开发者网址导航与知识工作台
 
 <p align="center">
-  <b>五路混合检索</b> · <b>Bento-Flow 自由排版工作台</b> · <b>0-RTT 原地微工具</b> · <b>MCP Server</b>
+  <b>四路混合检索 + 个性化重排</b> · <b>Bento-Flow 自由排版工作台</b> · <b>0-RTT 原地微工具</b> · <b>MCP Server</b>
 </p>
 
 **山羊胡**是一款专为开发者与技术团队打造的 AI 原生网址导航与知识工作台（Developer Knowledge OS），原名 NavHub。底座派生自开源项目 NavSphere（MIT），山羊胡在它的存储接缝上做替换与扩展，而非重写。
 
-本地种子库实测（`pnpm seed` 后，`data/navhub.db`，2026-11-12 核查）：**325 个站点、245 个分类行（20 个一级、225 个二级，站点实际使用其中 47 个）、6,007 条视频、12 个视频分类、6 个合集**。数字随种子数据更新而变，以实际库为准。
+本地库实测（`data/navhub.db` + navigation.json，2026-12-02 核查，权威双口径表）：**累计收录 6312 个站点（在架 6040 · 已下架 272）· 精选可导航 1635 个（导航目录口径，工作树快照；HEAD 393 双快照）· 分类索引可达 6040（在架、全部已挂分类、0 孤儿）· 视频 2265 条（videos.json 基线）/ 6036 条（video_items 库）· 12 个视频分类 · 16 个合集**。取数命令：`node -e "const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync('data/navhub.db',{readOnly:true});console.log(db.prepare('SELECT COUNT(*) c FROM sites').get().c, db.prepare('SELECT COUNT(*) c FROM sites WHERE deleted_at IS NULL AND enabled=1').get().c)")` 与 `git show HEAD:apps/web-overlay/src/navsphere/content/navigation.json | node -e "..."`（递归数站点条目）。数字随库/在途导入更新而变，静态快照不承诺与实算恒等，以命令实跑为准。
 
-> 数字口径（2026-11-12 对事实源文件复核）：站点数以 `apps/web-overlay/src/navsphere/content/navigation.json` 为准——325 站（14 个一级 / 47 个二级分类，去重后 325 个 URL）；245 分类行是分类注册表 244 行（19 个一级 + 225 个二级）加入库时 1 行运行时「未分类」；视频以 `videos.json` 为准——6,007 条 / 12 类；合集 6 个见 `apps/api/src/seed-data.json`。此前注释里残留的 314/332 已随文件更新清理；已部署库的站数可能因后台手工增删略高于文件数。
+> 数字口径（2026-12-02 权威表裁定，取代 W291 初版）：**累计收录** = `SELECT COUNT(*) FROM sites`（sites 表全量，实测 6312）；**在架** = `deleted_at IS NULL AND enabled=1`（实测 6040——注意软删行 enabled 仍=1，「enabled=1」不是在架判据）；**在架状态拆分**（2026-12-02 实算）：在架 6040 = 活跃 6024（`status='active'`，categorySiteCounts 判据与首页 description 取数同口径）+ broken 15 + pending 1；**已下架** = 6312 − 6040 = 272（软删墓碑）；**精选可导航** = 导航目录 navigation.json 递归站点数（工作树实测 1635、HEAD blob 实测 393，双快照以台账为准；W291 初版「精选 6312 全部可达」已撤回——那把双口径坍缩成单数、把 272 墓碑计进可导航）；**分类索引可达** = 在架且 category_id 命中 categories（实测 6040、0 孤儿，sites.category_id 6312/6312 全命中）；**视频**双轨：`videos.json` 基线 2265 条（12 类）/ `video_items` 表 6036 条（后台采集增量）；**合集** = `collections` 表 16 个；分类注册表 `categories` 256 行（20 个一级含「未分类」空桶 0 站 → 真实大类 19）。
 
 > 状态：本地开发版（`v0.1.0`），未正式上线。README 里的功能以代码实测为准，提案中、未落地的功能不会写成已上线。
 
@@ -25,11 +25,11 @@
 
 - 首页按分类分区展示站点卡片，站点页、分类页（`/category/[slug]`）、标签页、站点详情页（`/site/[id]`）齐全；支持收藏、置顶、搜索历史、自定义站点。
 - 站点有健康巡检：定时任务轮询站点可用性，连续多次失败才标记 broken；有断链自愈、分类清洗与去重脚本。
-- 视频导航（`/videos`）：6,007 条视频条目，含分类、播放器、章节与字幕；场景包（`/scenes`）按「做短剧、做简历、考公考研」等目标组织站点。
+- 视频导航（`/videos`）：videos.json 基线 2265 条 / 部署库 6036 条（2026-12-02 双口径），含分类、播放器、章节与字幕；场景包（`/scenes`）按「做短剧、做简历、考公考研」等目标组织站点。
 
-### 2. 五路混合检索与自适应调权
+### 2. 四路混合检索、个性化重排与自适应调权
 
-搜索框（`⌘K`）与 `/search` 页背后是五路异构召回，再用 RRF 融合：
+搜索框（`⌘K`）与 `/search` 页背后是四路异构召回，再用 RRF 融合；个性化只对已召回站点做 rerank，不扩展召回集合：
 
 | 通道 | 做法 |
 |---|---|
@@ -37,11 +37,11 @@
 | `fts` | BM25 全文检索，CJK 写入期展开为单字 + 相邻二元组后喂 FTS5 |
 | `pinyin` | 全拼与拼音首字母，如 `qdjb` → `启动脚本` |
 | `semantic` | 本地量化 Embedding 向量检索（`Xenova/bge-small-zh-v1.5`，512 维 q8） |
-| `personal` | 个人访问频次与置顶收藏权重 |
+| `personal` | 对上述四路已召回站点按个人访问/收藏偏好 rerank（不是第五路召回） |
 
 融合默认 RRF（`w/(60+rank)`），多路共识有加权奖励；再由 Discounted-LinUCB（γ=0.98，5 维上下文：长度 / CJK 比 / 字母比 / 拼音似然 / 数字比）按停留时长动态调整各通道权重，模型持久化在 `system_states`。
 
-> 注意：语义检索依赖本地 ONNX 模型首次下载（默认镜像 `hf-mirror.com`，缓存 `./data/models`）。模型未就绪时搜索自动降级为其余通道，不会报错。种子库自带 325 条 512 维向量，但运行时若模型未加载，`/api/health` 会显示 `semantic:false`。
+> 注意：语义检索依赖本地 ONNX 模型首次下载（默认镜像 `hf-mirror.com`，缓存 `./data/models`）。模型未就绪时搜索自动降级为其余通道，不会报错。种子向量与站点同批生成（旧快照「325 条 512 维向量」对应 2026-11-12 的 325 站；2026-12-02 sites 表实测 6312 站，向量条数以种子运行写入 `sites_vec` 的实际结果为准——该表为 vec0 虚拟表，`node:sqlite` 直读不可用，不在此静态断言条数），运行时若模型未加载，`/api/health` 会显示 `semantic:false`。
 
 ### 3. Bento-Flow 工作台：DIY 排版与分享
 
@@ -116,13 +116,13 @@
 │   ├── chrome-extension/# Chrome 扩展（MV3）：omnibox 搜索、一键收录
 │   └── raycast-extension/# Raycast 扩展：全局模糊检索、Markdown 链接复制
 ├── docker/              # 生产级 Dockerfile 与多模式 Compose 编排（以此为准）
-├── scripts/             # 约 269 个脚本：校验、验证、上游同步、备份、SEO 等
-└── docs/                # 68 篇文档 + wiki 13 篇 + ADR / 契约 / SEO
+├── scripts/             # 工程脚本：校验、验证、上游同步、备份、SEO 等（当前值见 docs/metrics.json）
+└── docs/                # 架构文档 + wiki + ADR / 契约 / SEO（当前值见 docs/metrics.json）
 ```
 
-依赖方向：`core`（底层）← `store` / `ai` ← `api` ← `mcp`；前端不 import `@navhub/*`，走 `STORAGE_ADAPTER=http` + `/api/hub/*` BFF 代理。`apps/web` 本地只有 13 个文件快照，**不能直接构建运行**，必须先 `pnpm vendor:web` 拉上游底座，再 `pnpm mirror:web` 覆盖 overlay。
+依赖方向：`core`（底层）← `store` / `ai` ← `api` ← `mcp`；前端不 import `@navhub/*`，走 `STORAGE_ADAPTER=http` + `/api/hub/*` BFF 代理。`apps/web` 是生成目录，**不能直接构建运行**，必须先 `pnpm vendor:web` 拉上游底座并应用 overlay；该入口同时生成镜像，通常无需再单独跑 `pnpm mirror:web`。
 
-后端（`apps/api`，Fastify 5）：57 个路由插件按域拆分，REST 路由 342 条（以 `docs/CODEBASE_OVERVIEW.md` 为准）；鉴权 scope 分级 `public / read / favorites / write / admin`；API token 为 `nh_` + 24 字节随机，库内只存 SHA-256；14 种定时任务（健康巡检、权重重算、热榜刷新、每日简报、站点自愈、备份等），单实例锁（lite 用幂等表，standard 用 PG advisory lock）。
+后端（`apps/api`，Fastify 5）：按域拆分路由插件，REST 路由数以 `docs/metrics.json` 的 `restRoutes` 为准；鉴权 scope 分级 `public / read / favorites / write / admin`；API token 为 `nh_` + 24 字节随机，库内只存 SHA-256；14 种定时任务（健康巡检、权重重算、热榜刷新、每日简报、站点自愈、备份等），单实例锁（lite 用幂等表，standard 用 PG advisory lock）。
 
 ## 技术栈
 
@@ -132,7 +132,7 @@
 | 语言 / 类型 | TypeScript 严格模式（Node 24 strip-types 直跑源码） |
 | 后端 | Fastify 5、Drizzle ORM、better-sqlite3 / pg |
 | 检索 | sqlite-vec（vec0）/ pgvector、FTS5 / tsvector + pg_trgm、ONNX（`bge-small-zh-v1.5`） |
-| 前端 | Next.js 16.4.2（App Router）、React 19、Tailwind CSS 4、Radix UI、next-auth 5 beta、SWR |
+| 前端 | Next.js 16.4.6（App Router）、React 19.3.1、Tailwind CSS 4、Radix UI、next-auth 5 beta、SWR |
 | 测试 | Vitest、Playwright（E2E，Desktop Chrome） |
 | 部署 | Docker（`node:24-bookworm-slim`） |
 
@@ -158,9 +158,9 @@
 git clone https://github.com/xujinlong76-star/znwzdh.git
 cd znwzdh
 
-# apps/web 本地不完整：先拉上游 NavSphere 底座，再用 overlay 覆盖生成镜像
+# apps/web 本地不完整：统一入口拉上游底座、应用 overlay 并生成镜像
 pnpm vendor:web
-pnpm mirror:web
+# 仅改过 overlay、且不想重新下载底座时，可单独刷新镜像：pnpm mirror:web
 
 pnpm install
 cp .env.example .env
@@ -190,7 +190,9 @@ pnpm dev:web    # 仅 Web
 ### 4. 验证
 
 ```bash
-pnpm check:overlay   # 前端覆盖层镜像一致性
+pnpm check:generated # 四条生成/镜像链聚合校验（纯校验，不自修）
+pnpm check:overlay   # 前端覆盖层镜像一致性（纯校验，不自修）
+pnpm build           # 后端包 + 前端 navsphere 完整构建
 pnpm verify          # 类型检查、覆盖层、契约、边界等聚合验证
 pnpm test            # Vitest 单元测试
 pnpm test:e2e        # Playwright 端到端（需先停掉 pnpm dev:all，端口会冲突）
@@ -231,7 +233,7 @@ docker compose -f docker-compose.yml -f docker-compose.standard.yml --profile st
 
 ## MCP 与扩展
 
-- **MCP Server**：工具清单单一来源 `packages/core/src/mcp-schemas.ts`，共 **45 个**（32 read / 12 write / 1 admin，如 `search_sites`、`get_site`、`list_categories`、`create_site`、`batch_import`、`install_plugin`、`run_job`）。权限 `read | write | admin`，写操作入 `audit_logs`、支持幂等键、批量导入默认 `dryRun`。
+- **MCP Server**：工具清单单一来源 `packages/core/src/mcp-schemas.ts`，共 **47 个**（34 read / 12 write / 1 admin，如 `search_sites`、`get_site`、`list_categories`、`create_site`、`batch_import`、`install_plugin`、`get_hotlist`、`get_today_brief`、`run_job`）。权限 `read | write | admin`，写操作入 `audit_logs`、支持幂等键、批量导入默认 `dryRun`。
   - stdio：`apps/mcp/src/stdio.ts`（默认仅 `read`）
   - Streamable HTTP：`apps/mcp/src/http-server.ts`（默认 `127.0.0.1:8790`，端点 `/mcp`、健康检查 `/health`），每请求重校验 Bearer token、会话绑定 token 指纹 / scope / owner、Origin 白名单
   - 供 Claude Desktop、Cursor 等 Agent 直接调度。

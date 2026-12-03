@@ -48,32 +48,32 @@ function mcpToolDefs(): Array<{ name: string; scope: string }> {
   return entries;
 }
 
-describe("B13-1 MCP 工具数：代码 45（32 read / 12 write / 1 admin）", () => {
-  it("MCP_TOOL_DEFS 共 45 个工具", () => {
-    expect(mcpToolDefs()).toHaveLength(45);
+describe("B13-1 MCP 工具数：代码 47（34 read / 12 write / 1 admin）", () => {
+  it("MCP_TOOL_DEFS 共 47 个工具", () => {
+    expect(mcpToolDefs()).toHaveLength(47);
   });
 
-  it("scope 分布 32 read / 12 write / 1 admin", () => {
+  it("scope 分布 34 read / 12 write / 1 admin", () => {
     const defs = mcpToolDefs();
     const count = (scope: string) => defs.filter((d) => d.scope === scope).length;
-    expect(count("read")).toBe(32);
+    expect(count("read")).toBe(34);
     expect(count("write")).toBe(12);
     expect(count("admin")).toBe(1);
   });
 
-  it("wiki 与概览称 45，不再称 15/17/35/32", () => {
-    expect(WIKI).toContain("45 个 MCP 标准工具");
-    expect(WIKI).toContain("45 个标准工具（32 read / 12 write / 1 admin）");
+  it("wiki 与概览称 47，不再称 15/17/35/32", () => {
+    expect(WIKI).toContain("47 个 MCP 标准工具");
+    expect(WIKI).toContain("47 个标准工具（34 read / 12 write / 1 admin）");
     expect(WIKI).not.toContain("15 个 MCP");
     expect(WIKI).not.toContain("17 个标准工具");
-    expect(OVERVIEW).toContain("45 个工具");
-    expect(OVERVIEW).toContain("32 个 read、12 个 write、1 个 admin");
+    expect(OVERVIEW).toContain("47 个工具");
+    expect(OVERVIEW).toContain("34 个 read、12 个 write、1 个 admin");
     expect(OVERVIEW).not.toContain("35 个工具");
     expect(OVERVIEW).not.toContain("32 个 MCP 工具");
-    expect(OVERVIEW).toContain("**45 个**（32 read / 12 write / 1 admin）");
+    expect(OVERVIEW).toContain("**47 个**（34 read / 12 write / 1 admin）");
   });
 
-  it("概览 §5.5 域表列全 45 个工具名（含此前漏掉的 6 个）", () => {
+  it("概览 §5.5 域表列全 47 个工具名（含此前漏掉的 6 个）", () => {
     for (const name of [
       "get_collection",
       "list_favorites",
@@ -82,6 +82,8 @@ describe("B13-1 MCP 工具数：代码 45（32 read / 12 write / 1 admin）", ()
       "compare_sites",
       "star_plugin",
       "update_plugin",
+      "get_hotlist",
+      "get_today_brief",
     ]) {
       expect(OVERVIEW).toContain(`\`${name}\``);
     }
@@ -89,7 +91,7 @@ describe("B13-1 MCP 工具数：代码 45（32 read / 12 write / 1 admin）", ()
   });
 });
 
-describe("B13-2 前端版本：Next.js 16（package.json 16.4.2 / React 19.3.1）", () => {
+describe("B13-2 前端版本：Next.js 16（package.json 16.4.6 / React 19.3.1）", () => {
   it("wiki 与 FILE_INDEX 不再称 Next.js 15", () => {
     expect(WIKI).toContain("Next.js 16");
     expect(WIKI).not.toContain("Next.js 15");
@@ -98,34 +100,41 @@ describe("B13-2 前端版本：Next.js 16（package.json 16.4.2 / React 19.3.1�
   });
 });
 
-describe("B13-3 REST 路由数：348 声明 / 57 插件 / 53 表", () => {
+describe("B13-3 REST 路由数 / 表数：文档与 metrics.json 事实源一致", () => {
+  // 规模数字由 scripts/gen-docs-metrics.mjs 生成，正常演进就会增长。此处不再
+  // 手写 pin 死某一版快照（348/53 那次漂移正是文档没跟上生成器），改为断言
+  // 「文档引用的就是 metrics.json 的当前值」：生成器一刷新，文档必须同步。
+  const REST = String(METRICS.restRoutes);
+  const TABLES = String(METRICS.tables);
+
   it("metrics.json 与静态计数一致", () => {
-    expect(METRICS.restRoutes).toBe(348);
-    expect(METRICS.tables).toBe(53);
+    // 生成器 --check 已钉死结构性数字；这里守住回退下限，防止路由/表被误删后静默通过
+    expect(METRICS.restRoutes).toBeGreaterThanOrEqual(348);
+    expect(METRICS.tables).toBeGreaterThanOrEqual(53);
   });
 
   it("wiki 不再称 62 条路由", () => {
-    expect(WIKI).toContain("348 个 REST 路由声明");
+    expect(WIKI).toContain(`${REST} 个 REST 路由声明`);
     expect(WIKI).not.toContain("62 条 REST");
     expect(WIKI).not.toContain("62 条路由");
   });
 
-  it("概览 §5.4 表合计 348，§9 对照表实际值已更新", () => {
-    expect(OVERVIEW).toContain("### 5.4 `apps/api`：348 个端点 / 57 个路由插件");
-    expect(OVERVIEW).toContain("| **合计** | **348** |");
+  it("概览 §5.4 表合计与 metrics 一致，§9 对照表实际值已更新", () => {
+    expect(OVERVIEW).toContain(`### 5.4 \`apps/api\`：${REST} 个端点 / 59 个路由插件`);
+    expect(OVERVIEW).toContain(`| **合计** | **${REST}** |`);
     expect(OVERVIEW).not.toContain("117 个端点");
-    expect(OVERVIEW).toContain("**348 个端点**（57 个路由插件");
-    expect(OVERVIEW).toContain("**57 个**（`server.ts` 的 register 调用）");
-    expect(OVERVIEW).toContain("**53 张**");
+    expect(OVERVIEW).toContain(`**${REST} 个端点**（59 个路由插件`);
+    expect(OVERVIEW).toContain("**59 个**（`server.ts` 的 register 调用）");
+    expect(OVERVIEW).toContain(`**${TABLES} 张**`);
     expect(OVERVIEW).not.toContain("25 张表");
   });
 
-  it("FILE_INDEX 与 server.ts 头注释称 57 个路由插件、53 张表", () => {
-    expect(FILE_INDEX).toContain("注册 57 个路由插件");
-    expect(FILE_INDEX).toContain("共 53 张表");
+  it("FILE_INDEX 与 server.ts 头注释称 59 个路由插件、表数与 metrics 一致", () => {
+    expect(FILE_INDEX).toContain("注册 59 个路由插件");
+    expect(FILE_INDEX).toContain(`共 ${TABLES} 张表`);
     expect(FILE_INDEX).not.toContain("24 个路由插件");
     expect(FILE_INDEX).not.toContain("19 张核心表");
-    expect(read("apps/api/src/server.ts")).toContain("57 个路由插件");
+    expect(read("apps/api/src/server.ts")).toContain("59 个路由插件");
   });
 });
 
@@ -197,10 +206,12 @@ describe("B13-余 §9 两行核对（第 16 轮）：洛伦兹双模型 + 镜像
     expect(read("apps/api/src/server.ts")).toContain("rankRoutes");
   });
 
-  it("概览 §9 洛伦兹行不再称仅庞加莱实现，同步行不再称 272 个", () => {
+  it("概览 §9 洛伦兹行不再称仅庞加莱实现，镜像机制明确为纯校验门禁", () => {
     expect(OVERVIEW).not.toContain("272 个");
     expect(OVERVIEW).toContain("lorentzDistance");
-    expect(OVERVIEW).toContain("1153 个覆盖层文件");
+    expect(OVERVIEW).toContain("check:generated");
+    expect(OVERVIEW).toContain("纯校验");
+    expect(OVERVIEW).not.toContain("1153 个覆盖层文件");
   });
 
   it("wiki 不再称 web 与 web-overlay 100% 同步", () => {

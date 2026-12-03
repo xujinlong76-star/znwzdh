@@ -5,6 +5,7 @@ import { getFileContent } from '@/lib/github'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import type { NavigationData } from '@/types/navigation'
+import { projectSubmitCategories } from '@/lib/submit-category-options'
 import { Footer } from '@/components/footer'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { parseSubmitPrefill } from '@/lib/submit-prefill'
@@ -23,7 +24,9 @@ async function getData() {
     // 注意：这里只需要导航数据。站点名由根 layout 的 title.template 统一追加，
     // 所以子页面标题里**不要**再拼站点名，否则会出现"X - NavHub 导航 - NavHub 导航"。
     const navigationData = await getFileContent<NavigationData>(NAVIGATION_PATH)
-    return { navigationData }
+    // 只把分类骨架传给客户端表单：站点条目一次都不用，别让 RSC 把整棵导航树
+    // 序列化进 HTML（/submit wire 从 ~572KB 的主要来源）。
+    return { categoryOptions: projectSubmitCategories(navigationData) }
 }
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -45,7 +48,7 @@ export default async function SubmitPage({
     // Next 16：searchParams 是 Promise；A11 零结果导流用 ?title= / ?url= 预填表单
     searchParams?: Promise<Record<string, string | string[] | undefined>>
 }) {
-    const { navigationData } = await getData()
+    const { categoryOptions } = await getData()
     const prefill = parseSubmitPrefill(await searchParams)
 
     return (
@@ -74,7 +77,7 @@ export default async function SubmitPage({
 
                 {/* 投稿表单（A11：从搜索零结果带词跳来时，标题/网址按预填规则带入） */}
                 <SubmissionForm
-                    navigationData={navigationData}
+                    categoryOptions={categoryOptions}
                     initialTitle={prefill.initialTitle}
                     initialUrl={prefill.initialUrl}
                 />

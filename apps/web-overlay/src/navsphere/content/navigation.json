@@ -462,20 +462,6 @@
                 "艺术风格",
                 "视觉模型"
               ]
-            },
-            {
-              "id": "nav-03b44480b539",
-              "hubId": "nav-03b44480b539",
-              "title": "Remove.bg",
-              "href": "https://www.remove.bg",
-              "description": "AI 一键抠图去背景",
-              "icon": "https://remove.bg/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "ai",
-                "抠图"
-              ]
             }
           ]
         },
@@ -708,20 +694,6 @@
                 "AI配音",
                 "短视频"
               ]
-            },
-            {
-              "id": "nav-a39bc922bb9e",
-              "hubId": "nav-a39bc922bb9e",
-              "title": "Descript",
-              "href": "https://www.descript.com",
-              "description": "AI 音视频编辑器，改转录文字即可剪辑音视频，适合播客与视频创作者",
-              "icon": "https://www.descript.com/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "音视频剪辑",
-                "转录"
-              ]
             }
           ]
         },
@@ -834,9 +806,9 @@
               "description": "阿里千问推出的 AI 办公助手",
               "enabled": true,
               "tags": [
+                "免费额度",
                 "阿里",
-                "办公",
-                "AI助手"
+                "办公"
               ]
             },
             {
@@ -847,9 +819,9 @@
               "description": "WPS 旗下的 AI 办公助手",
               "enabled": true,
               "tags": [
+                "免费额度",
                 "WPS",
-                "办公",
-                "AI助手"
+                "办公"
               ]
             },
             {
@@ -860,9 +832,9 @@
               "description": "字节跳动豆包推出的 AI 办公助手",
               "enabled": true,
               "tags": [
+                "免费额度",
                 "字节",
-                "办公",
-                "AI助手"
+                "办公"
               ]
             }
           ]
@@ -980,6 +952,7 @@
               "description": "AI Agent 办公助手，开启办公新范式",
               "enabled": true,
               "tags": [
+                "免费额度",
                 "智能体",
                 "办公"
               ]
@@ -992,6 +965,7 @@
               "description": "百度推出的 AI 助手，说出需求即可代为执行",
               "enabled": true,
               "tags": [
+                "免费额度",
                 "百度",
                 "智能体"
               ]
@@ -1084,8 +1058,7 @@
               "enabled": true,
               "tags": [
                 "开源",
-                "深度学习",
-                "开源框架"
+                "深度学习"
               ]
             },
             {
@@ -1126,8 +1099,7 @@
               "enabled": true,
               "tags": [
                 "开源",
-                "免费额度",
-                "开源LLM"
+                "免费额度"
               ]
             },
             {
@@ -1140,8 +1112,7 @@
               "enabled": true,
               "tags": [
                 "开源",
-                "Meta",
-                "开源模型"
+                "Meta"
               ]
             },
             {
@@ -1301,31 +1272,17 @@
               ]
             },
             {
-              "id": "nav-e810cc001ccf",
-              "hubId": "nav-e810cc001ccf",
-              "title": "OpusClip",
-              "href": "https://www.opus.pro",
-              "description": "AI 长视频一键剪成短视频，自动配字幕与高光片段",
-              "icon": "https://cdn.prod.website-files.com/6388604483b03a9ecb34d695/64351a9e4e9223f5e0f46d64_ico-final.png",
+              "id": "nav-34f7f3f7e468",
+              "hubId": "nav-34f7f3f7e468",
+              "title": "Topview",
+              "href": "https://www.topview.ai",
+              "description": "AI 视频创作 Agent：可从剧本生成短剧与短片，也支持商品链接一键转营销带货视频",
+              "icon": "https://www.topview.ai/favicon.ico",
               "enabled": true,
               "tags": [
                 "免费额度",
-                "短视频",
-                "AI剪辑"
-              ]
-            },
-            {
-              "id": "nav-c4670df71778",
-              "hubId": "nav-c4670df71778",
-              "title": "剪映专业版",
-              "href": "https://www.capcut.cn/",
-              "description": "AI驱动的音视频创作平台，含配音与识别。",
-              "icon": "https://www.capcut.cn/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "视频剪辑",
-                "AI配音"
+                "短剧",
+                "剧本"
               ]
             }
           ]
@@ -1366,20 +1323,6 @@
               ]
             },
             {
-              "id": "nav-34f7f3f7e468",
-              "hubId": "nav-34f7f3f7e468",
-              "title": "Topview",
-              "href": "https://www.topview.ai",
-              "description": "AI 视频创作 Agent：可从剧本生成短剧与短片，也支持商品链接一键转营销带货视频",
-              "icon": "https://www.topview.ai/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "短剧",
-                "剧本"
-              ]
-            },
-            {
               "id": "nav-d1a6cc9e4dd8",
               "hubId": "nav-d1a6cc9e4dd8",
               "title": "SkyReels",
@@ -1405,6 +1348,94 @@
                 "免费额度",
                 "短剧",
                 "分镜"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reg-ai-video-editing",
+          "title": "AI 视频剪辑与编辑",
+          "description": "AI 驱动的视频剪辑、重构、短视频生产工具",
+          "parentId": "reg-ai-tools",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-e810cc001ccf",
+              "hubId": "nav-e810cc001ccf",
+              "title": "OpusClip",
+              "href": "https://www.opus.pro",
+              "description": "AI 长视频一键剪成短视频，自动配字幕与高光片段",
+              "icon": "",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "短视频",
+                "AI剪辑"
+              ]
+            },
+            {
+              "id": "nav-c4670df71778",
+              "hubId": "nav-c4670df71778",
+              "title": "剪映专业版",
+              "href": "https://www.capcut.cn/",
+              "description": "AI驱动的音视频创作平台，含配音与识别。",
+              "icon": "https://www.capcut.cn/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "视频剪辑",
+                "AI配音"
+              ]
+            },
+            {
+              "id": "nav-a39bc922bb9e",
+              "hubId": "nav-a39bc922bb9e",
+              "title": "Descript",
+              "href": "https://www.descript.com",
+              "description": "AI 音视频编辑器，改转录文字即可剪辑音视频，适合播客与视频创作者",
+              "icon": "https://www.descript.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "音视频剪辑",
+                "转录"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reg-ai-image-editing",
+          "title": "AI 图像编辑",
+          "description": "AI 驱动的图像编辑、抠图、后期处理工具",
+          "parentId": "reg-ai-tools",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-6f5f8bed5bfb",
+              "hubId": "nav-6f5f8bed5bfb",
+              "title": "Pixlr Remove BG",
+              "href": "https://pixlr.com/remove-background",
+              "description": "免费在线 AI 抠图去背景",
+              "icon": "https://pixlr.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "ai",
+                "抠图"
+              ]
+            },
+            {
+              "id": "nav-913f742a0d26",
+              "hubId": "nav-913f742a0d26",
+              "title": "Adobe Express",
+              "href": "https://www.adobe.com/express/spotlight/feature/image/remove-background",
+              "description": "Adobe 免费在线去背景工具，一键抠图并导出透明 PNG；无需安装，首次使用免登录，多次使用后可能需登录 Adobe 账号",
+              "icon": "https://www.adobe.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "抠图",
+                "免费",
+                "AI"
               ]
             }
           ]
@@ -2774,34 +2805,6 @@
                 "Java",
                 "面试"
               ]
-            },
-            {
-              "id": "nav-da4fc876df85",
-              "hubId": "nav-da4fc876df85",
-              "title": "W3Schools",
-              "href": "https://www.w3schools.com",
-              "description": "循序渐进的 Web 开发教程，从 HTML 到后端全覆盖",
-              "icon": "https://www.w3schools.com/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "教程",
-                "Web 开发"
-              ]
-            },
-            {
-              "id": "nav-87ce93944653",
-              "hubId": "nav-87ce93944653",
-              "title": "Exercism",
-              "href": "https://exercism.org",
-              "description": "按学习路径免费练编程的平台，习题带导师点评",
-              "icon": "https://assets.exercism.org/meta/favicon-32x32.png",
-              "enabled": true,
-              "tags": [
-                "免费",
-                "编程",
-                "练习"
-              ]
             }
           ]
         },
@@ -3021,47 +3024,6 @@
           "enabled": true,
           "items": [
             {
-              "id": "nav-0c2be6ab8fb0",
-              "hubId": "nav-0c2be6ab8fb0",
-              "title": "TinyPNG",
-              "href": "https://tinypng.com",
-              "description": "在线图片压缩，显著减小体积且保持画质",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "压缩",
-                "图片处理"
-              ]
-            },
-            {
-              "id": "nav-ba05aba02c2c",
-              "hubId": "nav-ba05aba02c2c",
-              "title": "Canva",
-              "href": "https://www.canva.com",
-              "description": "在线图形设计与海报制作",
-              "icon": "https://www.canva.com/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "设计",
-                "模板"
-              ]
-            },
-            {
-              "id": "nav-c78272fc0703",
-              "hubId": "nav-c78272fc0703",
-              "title": "Squoosh",
-              "href": "https://squoosh.app",
-              "description": "Google 开源在线图片压缩，端侧处理不上传，画质可调",
-              "icon": "https://squoosh.app/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "开源",
-                "压缩",
-                "图片处理"
-              ]
-            },
-            {
               "id": "nav-6649c4e5e1b6",
               "hubId": "nav-6649c4e5e1b6",
               "title": "Creative Market",
@@ -3072,20 +3034,6 @@
               "tags": [
                 "资源",
                 "交易"
-              ]
-            },
-            {
-              "id": "nav-5377e0424a7f",
-              "hubId": "nav-5377e0424a7f",
-              "title": "Photopea",
-              "href": "https://www.photopea.com",
-              "description": "免费在线修图工具，浏览器里直接用，免安装可做基础修图",
-              "icon": "https://www.photopea.com/promo/icon512.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "修图",
-                "图片处理"
               ]
             }
           ]
@@ -3277,7 +3225,7 @@
               "title": "Khroma",
               "href": "https://www.khroma.co",
               "description": "AI 学习偏好生成个性配色组合",
-              "icon": "https://www.khroma.co/assets/icons/fav.png",
+              "icon": "",
               "enabled": true,
               "tags": [
                 "免费",
@@ -3305,7 +3253,7 @@
               "title": "Happy Hues",
               "href": "https://www.happyhues.co",
               "description": "精选配色方案的真实场景应用示例，点击复制色值",
-              "icon": "https://cdn.prod.website-files.com/5dd40aa8049df8748c72d0ee/5dd9b94105da589ba59c4907_happy-hues-fav.png",
+              "icon": "",
               "enabled": true,
               "tags": [
                 "免费",
@@ -3476,7 +3424,80 @@
                 "UI设计",
                 "协作"
               ]
+            }
+          ]
+        },
+        {
+          "id": "reg-online-design-tools",
+          "title": "在线设计与图片工具",
+          "description": "浏览器端在线设计、修图、压缩、格式转换工具",
+          "parentId": "reg-design-and-creative",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-ba05aba02c2c",
+              "hubId": "nav-ba05aba02c2c",
+              "title": "Canva",
+              "href": "https://www.canva.com",
+              "description": "在线图形设计与海报制作",
+              "icon": "https://www.canva.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "设计",
+                "模板"
+              ]
             },
+            {
+              "id": "nav-5377e0424a7f",
+              "hubId": "nav-5377e0424a7f",
+              "title": "Photopea",
+              "href": "https://www.photopea.com",
+              "description": "免费在线修图工具，浏览器里直接用，免安装可做基础修图",
+              "icon": "",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "修图",
+                "图片处理"
+              ]
+            },
+            {
+              "id": "nav-0c2be6ab8fb0",
+              "hubId": "nav-0c2be6ab8fb0",
+              "title": "TinyPNG",
+              "href": "https://tinypng.com",
+              "description": "在线图片压缩，显著减小体积且保持画质",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "压缩",
+                "图片处理"
+              ]
+            },
+            {
+              "id": "nav-c78272fc0703",
+              "hubId": "nav-c78272fc0703",
+              "title": "Squoosh",
+              "href": "https://squoosh.app",
+              "description": "Google 开源在线图片压缩，端侧处理不上传，画质可调",
+              "icon": "https://squoosh.app/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "开源",
+                "压缩",
+                "图片处理"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reg-professional-design-software",
+          "title": "专业设计软件",
+          "description": "专业级桌面/云端设计软件（矢量、排版、3D 等）",
+          "parentId": "reg-design-and-creative",
+          "enabled": true,
+          "items": [
             {
               "id": "nav-5606e02108f9",
               "hubId": "nav-5606e02108f9",
@@ -3501,6 +3522,29 @@
       "description": "文档协作、笔记与桌面工具",
       "enabled": true,
       "subCategories": [
+        {
+          "id": "reg-tasks-and-todo",
+          "title": "任务管理与待办",
+          "description": "待办清单、任务管理与日程提醒",
+          "parentId": "reg-office-productivity",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-ea5931e503b0",
+              "hubId": "nav-ea5931e503b0",
+              "title": "Todoist",
+              "href": "https://todoist.com",
+              "description": "跨平台待办清单与任务管理，支持项目分组、提醒与协作",
+              "icon": "https://todoist.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "待办",
+                "任务管理"
+              ]
+            }
+          ]
+        },
         {
           "id": "reg-mindmaps-and-boards",
           "title": "思维导图与白板",
@@ -3588,8 +3632,7 @@
               "enabled": true,
               "tags": [
                 "免费额度",
-                "AI思维导图",
-                "思维导图"
+                "AI思维导图"
               ]
             },
             {
@@ -3796,20 +3839,6 @@
                 "笔记",
                 "双链"
               ]
-            },
-            {
-              "id": "nav-ea5931e503b0",
-              "hubId": "nav-ea5931e503b0",
-              "title": "Todoist",
-              "href": "https://todoist.com",
-              "description": "跨平台待办清单与任务管理，支持项目分组、提醒与协作",
-              "icon": "https://todoist.com/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "待办",
-                "任务管理"
-              ]
             }
           ]
         }
@@ -3897,6 +3926,34 @@
                 "编程",
                 "学习路径"
               ]
+            },
+            {
+              "id": "nav-da4fc876df85",
+              "hubId": "nav-da4fc876df85",
+              "title": "W3Schools",
+              "href": "https://www.w3schools.com",
+              "description": "循序渐进的 Web 开发教程，从 HTML 到后端全覆盖",
+              "icon": "https://www.w3schools.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "教程",
+                "Web 开发"
+              ]
+            },
+            {
+              "id": "nav-87ce93944653",
+              "hubId": "nav-87ce93944653",
+              "title": "Exercism",
+              "href": "https://exercism.org",
+              "description": "按学习路径免费练编程的平台，习题带导师点评",
+              "icon": "https://assets.exercism.org/meta/favicon-32x32.png",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "编程",
+                "练习"
+              ]
             }
           ]
         },
@@ -3907,20 +3964,6 @@
           "parentId": "reg-learning-growth",
           "enabled": true,
           "items": [
-            {
-              "id": "nav-851b8e2cbc38",
-              "hubId": "nav-851b8e2cbc38",
-              "title": "哔哩哔哩",
-              "href": "https://www.bilibili.com",
-              "description": "国内视频社区，技术课程与学习资源丰富，学习内容需站内搜索",
-              "icon": "https://bilibili.com/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "视频",
-                "课程"
-              ]
-            },
             {
               "id": "nav-c32ae6fc9d92",
               "hubId": "nav-c32ae6fc9d92",
@@ -4225,7 +4268,6 @@
               "enabled": true,
               "tags": [
                 "免费额度",
-                "简历",
                 "简历模板"
               ]
             },
@@ -4239,7 +4281,6 @@
               "enabled": true,
               "tags": [
                 "免费额度",
-                "简历",
                 "简历模板"
               ]
             }
@@ -4418,6 +4459,126 @@
                 "免费额度",
                 "考研",
                 "英语"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reg-web-novels-reading",
+          "title": "网络小说与阅读",
+          "description": "网络小说阅读、投稿、连载平台",
+          "parentId": "reg-learning-growth",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-5c19b7c118cb",
+              "hubId": "nav-5c19b7c118cb",
+              "title": "起点中文网",
+              "href": "https://www.qidian.com",
+              "description": "阅文旗下老牌网文平台，玄幻、都市等原创小说的发源地",
+              "icon": "https://www.qidian.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "小说",
+                "网文"
+              ]
+            },
+            {
+              "id": "nav-f98a0120c1d4",
+              "hubId": "nav-f98a0120c1d4",
+              "title": "番茄小说",
+              "href": "https://www.fanqienovel.com",
+              "description": "字节跳动旗下免费小说平台，全场小说免费看，也是短剧、漫剧的 IP 源头",
+              "icon": "https://www.fanqienovel.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "小说",
+                "网文"
+              ]
+            },
+            {
+              "id": "nav-bad514336826",
+              "hubId": "nav-bad514336826",
+              "title": "晋江文学城",
+              "href": "https://www.jjwxc.net",
+              "description": "女性向原创小说平台，言情与纯爱作品集中，投稿签约通道完善",
+              "icon": "https://www.jjwxc.net/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "小说",
+                "言情"
+              ]
+            },
+            {
+              "id": "nav-71c0be21ab3e",
+              "hubId": "nav-71c0be21ab3e",
+              "title": "七猫中文网",
+              "href": "https://www.qimao.com",
+              "description": "免费小说平台，全本小说免费阅读，更新快",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "小说",
+                "阅读"
+              ]
+            },
+            {
+              "id": "nav-707afdb954d8",
+              "hubId": "nav-707afdb954d8",
+              "title": "纵横中文网",
+              "href": "https://www.zongheng.com",
+              "description": "老牌原创小说平台，玄幻、历史等男频作品多，有作者投稿入口",
+              "icon": "https://www.zongheng.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "小说",
+                "网文"
+              ]
+            },
+            {
+              "id": "nav-c250c4733925",
+              "hubId": "nav-c250c4733925",
+              "title": "飞卢小说网",
+              "href": "https://www.faloo.com",
+              "description": "同人与快节奏爽文小说平台，更新速度快",
+              "icon": "https://www.faloo.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "小说",
+                "同人"
+              ]
+            },
+            {
+              "id": "nav-9b096de8b698",
+              "hubId": "nav-9b096de8b698",
+              "title": "17K小说网",
+              "href": "https://www.17k.com",
+              "description": "中文在线旗下原创小说平台，新人作者扶持多",
+              "icon": "https://www.17k.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "小说",
+                "网文"
+              ]
+            },
+            {
+              "id": "nav-a86aaf7153ec",
+              "hubId": "nav-a86aaf7153ec",
+              "title": "书旗小说",
+              "href": "https://www.shuqi.com",
+              "description": "阿里旗下免费小说平台，海量小说免费阅读",
+              "icon": "https://www.shuqi.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "小说",
+                "阅读"
               ]
             }
           ]
@@ -4700,6 +4861,29 @@
       "enabled": true,
       "subCategories": [
         {
+          "id": "reg-video-platforms",
+          "title": "视频平台",
+          "description": "综合视频社区与中长视频平台",
+          "parentId": "reg-entertainment",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-851b8e2cbc38",
+              "hubId": "nav-851b8e2cbc38",
+              "title": "哔哩哔哩",
+              "href": "https://www.bilibili.com",
+              "description": "国内视频社区，技术课程与学习资源丰富，学习内容需站内搜索",
+              "icon": "https://bilibili.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "视频",
+                "课程"
+              ]
+            }
+          ]
+        },
+        {
           "id": "reg-ratings-and-reviews",
           "title": "影视评分",
           "description": "评分榜单、片单与影视资料库",
@@ -4802,126 +4986,6 @@
                 "免费",
                 "评分",
                 "综评"
-              ]
-            }
-          ]
-        },
-        {
-          "id": "reg-web-novels",
-          "title": "网络小说",
-          "description": "主流网络小说阅读与投稿平台",
-          "parentId": "reg-entertainment",
-          "enabled": true,
-          "items": [
-            {
-              "id": "nav-5c19b7c118cb",
-              "hubId": "nav-5c19b7c118cb",
-              "title": "起点中文网",
-              "href": "https://www.qidian.com",
-              "description": "阅文旗下老牌网文平台，玄幻、都市等原创小说的发源地",
-              "icon": "https://www.qidian.com/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "小说",
-                "网文"
-              ]
-            },
-            {
-              "id": "nav-f98a0120c1d4",
-              "hubId": "nav-f98a0120c1d4",
-              "title": "番茄小说",
-              "href": "https://www.fanqienovel.com",
-              "description": "字节跳动旗下免费小说平台，全场小说免费看，也是短剧、漫剧的 IP 源头",
-              "icon": "https://www.fanqienovel.com/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "免费",
-                "小说",
-                "网文"
-              ]
-            },
-            {
-              "id": "nav-bad514336826",
-              "hubId": "nav-bad514336826",
-              "title": "晋江文学城",
-              "href": "https://www.jjwxc.net",
-              "description": "女性向原创小说平台，言情与纯爱作品集中，投稿签约通道完善",
-              "icon": "https://www.jjwxc.net/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "小说",
-                "言情"
-              ]
-            },
-            {
-              "id": "nav-71c0be21ab3e",
-              "hubId": "nav-71c0be21ab3e",
-              "title": "七猫中文网",
-              "href": "https://www.qimao.com",
-              "description": "免费小说平台，全本小说免费阅读，更新快",
-              "enabled": true,
-              "tags": [
-                "免费",
-                "小说",
-                "阅读"
-              ]
-            },
-            {
-              "id": "nav-707afdb954d8",
-              "hubId": "nav-707afdb954d8",
-              "title": "纵横中文网",
-              "href": "https://www.zongheng.com",
-              "description": "老牌原创小说平台，玄幻、历史等男频作品多，有作者投稿入口",
-              "icon": "https://www.zongheng.com/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "小说",
-                "网文"
-              ]
-            },
-            {
-              "id": "nav-c250c4733925",
-              "hubId": "nav-c250c4733925",
-              "title": "飞卢小说网",
-              "href": "https://www.faloo.com",
-              "description": "同人与快节奏爽文小说平台，更新速度快",
-              "icon": "https://www.faloo.com/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "小说",
-                "同人"
-              ]
-            },
-            {
-              "id": "nav-9b096de8b698",
-              "hubId": "nav-9b096de8b698",
-              "title": "17K小说网",
-              "href": "https://www.17k.com",
-              "description": "中文在线旗下原创小说平台，新人作者扶持多",
-              "icon": "https://www.17k.com/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "小说",
-                "网文"
-              ]
-            },
-            {
-              "id": "nav-a86aaf7153ec",
-              "hubId": "nav-a86aaf7153ec",
-              "title": "书旗小说",
-              "href": "https://www.shuqi.com",
-              "description": "阿里旗下免费小说平台，海量小说免费阅读",
-              "icon": "https://www.shuqi.com/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "免费",
-                "小说",
-                "阅读"
               ]
             }
           ]
@@ -5057,6 +5121,29 @@
           ]
         },
         {
+          "id": "reg-food-and-dining",
+          "title": "美食与餐饮",
+          "description": "餐厅、外卖与美食点评平台",
+          "parentId": "reg-consumer-life",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-7c389f967df0",
+              "hubId": "nav-7c389f967df0",
+              "title": "大众点评",
+              "href": "https://www.dianping.com",
+              "description": "本地生活消费指南",
+              "icon": "https://www.dianping.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "餐厅预订",
+                "休闲娱乐"
+              ]
+            }
+          ]
+        },
+        {
           "id": "reg-transit-and-mobility",
           "title": "交通与出行",
           "description": "票务、地图导航、通勤与物流",
@@ -5131,20 +5218,6 @@
                 "免费",
                 "打车服务",
                 "网约车"
-              ]
-            },
-            {
-              "id": "nav-7c389f967df0",
-              "hubId": "nav-7c389f967df0",
-              "title": "大众点评",
-              "href": "https://www.dianping.com",
-              "description": "本地生活消费指南",
-              "icon": "https://www.dianping.com/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "免费",
-                "餐厅预订",
-                "休闲娱乐"
               ]
             },
             {
@@ -5402,7 +5475,16 @@
                 "海淘",
                 "拍卖"
               ]
-            },
+            }
+          ]
+        },
+        {
+          "id": "reg-store-building",
+          "title": "独立站建站",
+          "description": "独立站建站与品牌官网搭建工具",
+          "parentId": "reg-consumer-life",
+          "enabled": true,
+          "items": [
             {
               "id": "nav-26a7f821637c",
               "hubId": "nav-26a7f821637c",
@@ -5898,6 +5980,67 @@
                 "免费额度",
                 "海外",
                 "付费"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reg-short-drama-distribute",
+          "title": "创作者分发与变现",
+          "description": "创作者的分发与变现后台：内容上架、分账结算、数据与商单",
+          "parentId": "reg-short-drama",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-2c2083b1a75c",
+              "hubId": "nav-2c2083b1a75c",
+              "title": "爱奇艺号",
+              "href": "https://creator.iqiyi.com/",
+              "description": "爱奇艺创作者平台：内容上传发布，分账、流量扶持与商业变现，个人创作者可入驻",
+              "icon": "https://creator.iqiyi.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "创作者平台",
+                "分账"
+              ]
+            },
+            {
+              "id": "nav-fb872ac80733",
+              "hubId": "nav-fb872ac80733",
+              "title": "优酷内容合作平台",
+              "href": "https://om.youku.com/",
+              "description": "优酷内容合作平台：面向创作者的内容合作入口，分账、活动激励与横屏合作",
+              "icon": "https://om.youku.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "创作者平台",
+                "内容合作"
+              ]
+            },
+            {
+              "id": "nav-a17eed02d986",
+              "hubId": "nav-a17eed02d986",
+              "title": "抖音创作者中心",
+              "href": "https://creator.douyin.com/",
+              "description": "抖音创作者的一站式创作与服务平台：发布管理作品、数据分析、商单任务变现；走版权中心上架分账",
+              "icon": "https://creator.douyin.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "创作者平台",
+                "变现"
+              ]
+            },
+            {
+              "id": "nav-49dd02f32bdb",
+              "hubId": "nav-49dd02f32bdb",
+              "title": "快手创作者服务平台",
+              "href": "https://cp.kuaishou.com/",
+              "description": "快手创作者服务平台：上传视频、管理作品、数据统计与内容推广，支持内容发布与变现合作",
+              "icon": "https://cp.kuaishou.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "创作者平台",
+                "变现"
               ]
             }
           ]

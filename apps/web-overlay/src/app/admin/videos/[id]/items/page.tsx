@@ -206,10 +206,11 @@ export default function VideoItemsPage() {
                 item.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
                 (item.videoConfig?.author && item.videoConfig.author.toLowerCase().includes(searchQuery.toLowerCase()))
 
+            // 缺省即启用（2026-12-01：导航/视频条目不再写 enabled:true，undefined 必须算启用）
             const matchesEnabled =
                 enabledFilter === 'all' ? true :
-                enabledFilter === 'enabled' ? item.enabled :
-                enabledFilter === 'disabled' ? !item.enabled : true
+                enabledFilter === 'enabled' ? item.enabled !== false :
+                enabledFilter === 'disabled' ? item.enabled === false : true
 
             const matchesSub =
                 selectedSubCategory === 'all' ? true :
@@ -612,7 +613,7 @@ export default function VideoItemsPage() {
                                 <div className="min-w-0 flex-1 space-y-1">
                                     <div className="flex items-center gap-2 flex-wrap">
                                         <span className="font-semibold text-sm leading-tight text-foreground line-clamp-1">{item.title}</span>
-                                        {!item.enabled && (
+                                        {item.enabled === false && (
                                             <Badge variant="secondary" className="text-[11px] h-4.5 px-1.5">已禁用</Badge>
                                         )}
                                         {item.subCategoryTitle && (
@@ -669,7 +670,7 @@ export default function VideoItemsPage() {
                                             </span>
                                         )}
                                         {item.videoConfig?.tags && item.videoConfig.tags.length > 0 && (
-                                            <span className="text-[10px] text-muted-foreground/80 font-mono">
+                                            <span className="text-[10px] text-muted-foreground font-mono">
                                                 [{item.videoConfig.tags.slice(0, 3).join(', ')}]
                                             </span>
                                         )}
@@ -729,7 +730,7 @@ export default function VideoItemsPage() {
                 </div>
             ) : (
                 <div className="text-center py-16 border rounded-xl border-dashed bg-card/50">
-                    <Icons.video className="h-8 w-8 mx-auto text-muted-foreground/60 mb-2" />
+                    <Icons.video className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
                     <h3 className="text-sm font-semibold text-foreground">没有找到匹配的视频条目</h3>
                     <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
                         {searchQuery ? "请尝试更改搜索词或重置筛选条件" : "该分类下暂无视频条目，点击上方「添加视频」开始收录。"}

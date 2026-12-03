@@ -10,14 +10,14 @@ import { buildVideoEmbedUrlForSeo } from '@/lib/video-seo'
 import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-platform-registry'
 import {
   chapterStartSec,
-  type NavigationData,
+  type NavigationItem,
+  type NavigationCategory,
   type NavigationSubItem,
   type VideoChapter,
   type VideoMirrorSource,
   type VideoDanmakuItem,
   type VideoTranscriptItem,
 } from '@/types/navigation'
-import type { SiteConfig } from '@/types/site'
 import { ModeToggle } from '@/components/mode-toggle'
 import {
   ChevronRight,
@@ -61,7 +61,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/registry/new
 import { resolveAvailableMirrors, selectBestMirror, recordMirrorFailover } from '@/lib/video-failover'
 import { getVideoAISummary, type VideoAISummary } from '@/lib/video-ai-summary'
 import { isInWatchLater, toggleWatchLater, PLAYLIST_UPDATE_EVENT } from '@/lib/user-playlists'
-import { getRelatedVideos } from '@/lib/video-recommendation'
+import { computeJaccardSimilarity, extractTechKeywords } from '@/lib/video-recommendation'
 import { useVideoPlayer } from '@/contexts/VideoPlayerContext'
 import { searchTranscript, exportTranscriptAsMarkdown } from '@/lib/video-transcript-sync'
 import {
@@ -97,7 +97,7 @@ import type { VideoBilibiliHdPlayerHandle as BiliPlayerHandle } from '@/componen
 import { copyText } from '@/lib/clipboard'
 import { VideoPlayerSidePanel, type VideoPlayerTab } from '@/components/video-player-side-panel'
 import { VideoPlayerControlBar } from '@/components/video-player-control-bar'
-import { VideoPlaylistTree } from '@/components/video-playlist-tree'
+import { VideoPlaylistTree, type PlaylistIndexItem, type PlaylistIndexCategory } from '@/components/video-playlist-tree'
 
 /**
  * 按需加载面：这些组件只在对应 tab 激活或弹窗 open 后才真正渲染，
@@ -122,8 +122,10 @@ const VideoBilibiliHdPlayer = dynamic(() => import('@/components/video-bilibili-
 const VideoKaraokeSubtitles = dynamic(() => import('@/components/video-karaoke-subtitles').then(m => m.VideoKaraokeSubtitles), { ssr: false })
 
 interface VideoPlayerPageProps {
-    navigationData: NavigationData
-    siteData: SiteConfig
+    initialVideo: NavigationSubItem | null
+    faviconUrl?: string
+    initialCategoryId?: string
+    initialSubCategoryId?: string
 }
 
 /**
@@ -146,8 +148,32 @@ function resolvePlaybackPlatform(video: NavigationSubItem): 'bilibili' | 'youtub
     return type === 'bilibili' || type === 'youtube' ? type : 'other'
 }
 
-export function VideoPlayerPage({ navigationData }: VideoPlayerPageProps) {
-    const [selectedVideo, setSelectedVideo] = useState<NavigationSubItem | null>(null)
+export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCategoryId }: VideoPlayerPageProps) {
+    // faviconUrl 由服务端下发（契约保留），播放器本体 0 处真实消费，故不解构。
+    const [selectedVideo, setSelectedVideo] = useState<NavigationSubItem | null>(initialVideo)
+    const [playlistIndex, setPlaylistIndex] = useState<PlaylistIndexCategory[] | null>(null)
+    const [playlistError, setPlaylistError] = useState(false)
+    const [isSwitchingVideo, setIsSwitchingVideo] = useState(false)
+    const detailAbortRef = useRef<AbortController | null>(null)
+    // ?t= 直达秒数：挂在初始 selectedVideo 的详情副作用之前一次性交接，
+    // 与旧版「默认选片 effect 读 URL 写 ref」语义一致。
+    useEffect(() => {
+        if (typeof window === 'undefined') return
+        const t = Number(new URLSearchParams(window.location.search).get('t'))
+        if (Number.isFinite(t) && t > 0) pendingSeekSecRef.current = Math.floor(t)
+    }, [])
+
+    // 列表索引按需拉取；失败只在列表区出错误态，播放器不受影响。
+    useEffect(() => {
+        const controller = new AbortController()
+        fetch('/api/videos?view=index', { signal: controller.signal })
+            .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json() })
+            .then((data) => { setPlaylistIndex(data?.navigationItems ?? []); setPlaylistError(false) })
+            .catch((err) => { if ((err as Error)?.name !== 'AbortError') setPlaylistError(true) })
+        return () => controller.abort()
+    }, [])
+
+
     const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set())
     const [expandedSubCategories, setExpandedSubCategories] = useState<Set<string>>(new Set())
     const [activeTab, setActiveTab] = useState<VideoPlayerTab>('playlist')
@@ -283,25 +309,22 @@ export function VideoPlayerPage({ navigationData }: VideoPlayerPageProps) {
 
     const { openVideo: openGlobalVideo, requestDocumentPiP } = useVideoPlayer()
 
-    // 扁平化所有有效视频列表供上一集/下一集与进度连播
-    const allVideos = useMemo(() => {
-        const list: NavigationSubItem[] = []
-        for (const cat of navigationData.navigationItems || []) {
+    // 播放列表按需取回：首屏只有 initialVideo 一条，索引从 /api/videos?view=index 拉取。
+    // 索引条目只有 id/title/hasVideoConfig，切集时用 id 再取完整条目（chapters 等）。
+    const playlistItems = useMemo<PlaylistIndexItem[]>(() => {
+        const list: PlaylistIndexItem[] = []
+        for (const cat of playlistIndex || []) {
             if (cat.enabled === false) continue
-            for (const it of cat.items || []) {
-                if (it.videoConfig && it.enabled !== false) list.push(it)
-            }
+            for (const it of cat.items || []) if (it.hasVideoConfig && it.enabled !== false) list.push(it)
             for (const sub of cat.subCategories || []) {
                 if (sub.enabled === false) continue
-                for (const it of sub.items || []) {
-                    if (it.videoConfig && it.enabled !== false) list.push(it)
-                }
+                for (const it of sub.items || []) if (it.hasVideoConfig && it.enabled !== false) list.push(it)
             }
         }
         return list
-    }, [navigationData])
+    }, [playlistIndex])
 
-    const currentIndex = allVideos.findIndex(v => v.id === selectedVideo?.id)
+    const currentIndex = playlistItems.findIndex(v => v.id === selectedVideo?.id)
 
     /**
      * F-02：播放器内换片同步 URL 的 ?id=（replaceState，不产生多余历史记录），
@@ -315,6 +338,22 @@ export function VideoPlayerPage({ navigationData }: VideoPlayerPageProps) {
      * 选片带 ?t= 时走 id 不变早退，pendingSeekSecRef 随后在 selectedVideo
      * 副作用里一次性交接，不受影响。
      */
+    /** 切集/直达详情：用 id 取完整条目（含 chapters/mirrors/danmaku），并发用 AbortController 取消旧请求。 */
+    const loadVideoDetail = useCallback(async (id: string): Promise<NavigationSubItem | null> => {
+        detailAbortRef.current?.abort()
+        const controller = new AbortController()
+        detailAbortRef.current = controller
+        try {
+            const res = await fetch(`/api/videos?id=${encodeURIComponent(id)}`, { signal: controller.signal })
+            if (!res.ok) throw new Error(`HTTP ${res.status}`)
+            const data = await res.json()
+            return data?.item ?? null
+        } catch (err) {
+            if ((err as Error)?.name === 'AbortError') return null
+            return null
+        }
+    }, [])
+
     const handleSelectVideo = useCallback((video: NavigationSubItem | null) => {
         setSelectedVideo(video)
         if (!video || typeof window === 'undefined') return
@@ -369,17 +408,25 @@ export function VideoPlayerPage({ navigationData }: VideoPlayerPageProps) {
         return { kind: 'iframe', label: '内嵌播放器' }
     }, [videoRoute, biliStage])
 
+    const selectByIndexItem = useCallback(async (entry: PlaylistIndexItem | undefined) => {
+        if (!entry) return
+        setIsSwitchingVideo(true)
+        const full = await loadVideoDetail(entry.id)
+        setIsSwitchingVideo(false)
+        if (full) handleSelectVideo(full)
+    }, [loadVideoDetail, handleSelectVideo])
+
     const handleNextVideo = useCallback(() => {
-        if (currentIndex >= 0 && currentIndex < allVideos.length - 1) {
-            handleSelectVideo(allVideos[currentIndex + 1])
+        if (currentIndex >= 0 && currentIndex < playlistItems.length - 1) {
+            void selectByIndexItem(playlistItems[currentIndex + 1])
         }
-    }, [currentIndex, allVideos, handleSelectVideo])
+    }, [currentIndex, playlistItems, selectByIndexItem])
 
     const handlePrevVideo = useCallback(() => {
         if (currentIndex > 0) {
-            handleSelectVideo(allVideos[currentIndex - 1])
+            void selectByIndexItem(playlistItems[currentIndex - 1])
         }
-    }, [currentIndex, allVideos, handleSelectVideo])
+    }, [currentIndex, playlistItems, selectByIndexItem])
 
     const router = useRouter()
 
@@ -387,12 +434,12 @@ export function VideoPlayerPage({ navigationData }: VideoPlayerPageProps) {
      * A1 视频下一集预取——本文件是唯一允许发「下一集预取」的地方，
      * 不许在 video-card.tsx 里另起一套。
      * 进度 >75% 时预取下一集（high）+ 再下一集（low、最多 1 条）的 RSC；
-     * 进度 <75% 且无悬停时不预取。只预取路由与元数据（元数据已在 allVideos
+     * 进度 <75% 且无悬停时不预取。只预取路由与元数据（元数据已在 playlistItems
      * 里，不另发请求），不预取 iframe、不预取视频流。
      * 会话 ≤5 条预算与 Provider 共用同一共享会话（getSharedRoutePrefetchSession）。
      */
     useEffect(() => {
-        if (!selectedVideo || currentIndex < 0 || currentIndex >= allVideos.length - 1) return
+        if (!selectedVideo || currentIndex < 0 || currentIndex >= playlistItems.length - 1) return
         const ratio = progressRatio(currentTimeSec, selectedVideo.videoConfig?.durationSec)
         if (!(ratio > NEXT_VIDEO_PROGRESS_HIGH)) return
         if (typeof navigator !== 'undefined') {
@@ -400,12 +447,12 @@ export function VideoPlayerPage({ navigationData }: VideoPlayerPageProps) {
             if (!isRoutePrefetchNetworkAllowed(connection, navigator.onLine)) return
         }
         const session = getSharedRoutePrefetchSession()
-        for (const candidate of buildNextVideoCandidates(allVideos, currentIndex, ratio)) {
+        for (const candidate of buildNextVideoCandidates(playlistItems, currentIndex, ratio)) {
             if (tryClaimRoutePrefetch(session, candidate.href)) {
                 router.prefetch(candidate.href)
             }
         }
-    }, [selectedVideo, currentIndex, currentTimeSec, allVideos, router])
+    }, [selectedVideo, currentIndex, currentTimeSec, playlistItems, router])
 
     const {
         // isPlaying 由语音播放/暂停命令经 setIsPlaying 同步（此前是死状态：初始
@@ -701,61 +748,15 @@ export function VideoPlayerPage({ navigationData }: VideoPlayerPageProps) {
         return result
     }, [voiceExecutor, currentTimeSec, hasRealChapters, selectedVideo, mindmapRoot, transcriptList, voicePlatform, setIsPlaying])
 
-    // 默认选片：分享海报 / 章节直达链路带 ?id=&t= 时优先按 id 选片、按 t 跳转；
-    // 无参数或 id 对不上库里任何视频时，落回第一个视频（旧行为）。
-    // 此前路由页从不读参数，海报生成的 /videos/player?id=…&t=… 点开永远播第一条。
+    // 首帧已由服务端 selectedVideo=initialVideo 选中；分类展开按服务端返回的 id，
+    // 不再依赖列表就绪。列表就绪后补上滤框可用状态（playlistItems 由索引派生）。
     useEffect(() => {
-        if (selectedVideo) return
-        if (typeof window !== 'undefined') {
-            const params = new URLSearchParams(window.location.search)
-            const requestedId = params.get('id')
-            if (requestedId) {
-                const target = allVideos.find(v => v.id === requestedId)
-                if (target) {
-                    const t = Number(params.get('t'))
-                    pendingSeekSecRef.current = Number.isFinite(t) && t > 0 ? Math.floor(t) : null
-                    handleSelectVideo(target)
-                    for (const category of navigationData.navigationItems || []) {
-                        if (category.items?.some(it => it.id === target.id)) {
-                            setExpandedCategories(new Set([category.id]))
-                            return
-                        }
-                        for (const sub of category.subCategories || []) {
-                            if (sub.items?.some(it => it.id === target.id)) {
-                                setExpandedCategories(new Set([category.id]))
-                                setExpandedSubCategories(new Set([sub.id]))
-                                return
-                            }
-                        }
-                    }
-                    return
-                }
-            }
+        if (initialCategoryId) setExpandedCategories(new Set([initialCategoryId]))
+        if (initialSubCategoryId) setExpandedSubCategories(new Set([initialSubCategoryId]))
+        if (!selectedVideo && playlistItems.length > 0) {
+            void selectByIndexItem(playlistItems[0])
         }
-        for (const category of navigationData.navigationItems) {
-            if (category.items && category.items.length > 0) {
-                const firstVideoItem = category.items.find(item => item.videoConfig)
-                if (firstVideoItem) {
-                    handleSelectVideo(firstVideoItem)
-                    setExpandedCategories(new Set([category.id]))
-                    return
-                }
-            }
-            if (category.subCategories) {
-                for (const sub of category.subCategories) {
-                    if (sub.items && sub.items.length > 0) {
-                        const firstVideoItem = sub.items.find(item => item.videoConfig)
-                        if (firstVideoItem) {
-                            handleSelectVideo(firstVideoItem)
-                            setExpandedCategories(new Set([category.id]))
-                            setExpandedSubCategories(new Set([sub.id]))
-                            return
-                        }
-                    }
-                }
-            }
-        }
-    }, [navigationData, selectedVideo, allVideos, handleSelectVideo])
+    }, [initialCategoryId, initialSubCategoryId, selectedVideo, playlistItems, selectByIndexItem])
 
     // 多源镜像切换与 AI 章节/摘要加载
     useEffect(() => {
@@ -846,23 +847,38 @@ export function VideoPlayerPage({ navigationData }: VideoPlayerPageProps) {
 
     const currentCategoryContext = useMemo(() => {
         if (!selectedVideo) return { category: null, subCategory: null }
-        for (const cat of navigationData.navigationItems || []) {
-            if (cat.items?.some(it => it.id === selectedVideo.id)) {
-                return { category: cat, subCategory: null }
-            }
+        for (const cat of playlistIndex || []) {
+            if (cat.items?.some(it => it.id === selectedVideo.id)) return { category: cat, subCategory: null }
             for (const sub of cat.subCategories || []) {
-                if (sub.items?.some(it => it.id === selectedVideo.id)) {
-                    return { category: cat, subCategory: sub }
-                }
+                if (sub.items?.some(it => it.id === selectedVideo.id)) return { category: cat, subCategory: sub }
             }
         }
         return { category: null, subCategory: null }
-    }, [navigationData, selectedVideo])
+    }, [playlistIndex, selectedVideo])
 
-    const relatedVideos = useMemo(() => {
+    // 相关推荐：索引条目没有 videoConfig，不能喂给 getRelatedVideos（会被 && item.videoConfig 全过滤掉）。
+    // 同分类/子类优先，其次按标题关键词 Jaccard 排序；点击时再 loadVideoDetail 取完整条目（与下一部同一路径）。
+    const relatedVideos = useMemo<PlaylistIndexItem[]>(() => {
         if (!selectedVideo) return []
-        return getRelatedVideos(selectedVideo, allVideos, 4)
-    }, [selectedVideo, allVideos])
+        const targetKw = extractTechKeywords(`${selectedVideo.title} ${selectedVideo.description || ''}`)
+        const { category, subCategory } = currentCategoryContext
+        const groups: PlaylistIndexItem[][] = []
+        if (subCategory?.items?.length) groups.push(subCategory.items)
+        if (category?.items?.length) groups.push(category.items)
+        const siblings: PlaylistIndexItem[] = []
+        for (const g of groups) {
+            for (const it of g) {
+                if (it.id !== selectedVideo.id && it.hasVideoConfig) siblings.push(it)
+            }
+        }
+        const pool = siblings.length > 0 ? siblings : playlistItems
+        return pool
+            .filter((it) => it.id !== selectedVideo.id)
+            .map((it) => ({ item: it, score: computeJaccardSimilarity(targetKw, extractTechKeywords(it.title)) }))
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 4)
+            .map((x) => x.item)
+    }, [selectedVideo, currentCategoryContext, playlistItems])
 
     const filteredTranscript = useMemo(() => {
         if (!transcriptSearchQuery.trim()) return transcriptList
@@ -1319,7 +1335,7 @@ export function VideoPlayerPage({ navigationData }: VideoPlayerPageProps) {
                         {/* 播放控制条与学习工具入口 */}
                         <VideoPlayerControlBar
                             currentIndex={currentIndex}
-                            totalVideos={allVideos.length}
+                            totalVideos={playlistItems.length}
                             onPrevVideo={handlePrevVideo}
                             onNextVideo={handleNextVideo}
                             availableMirrors={availableMirrors}
@@ -1476,18 +1492,12 @@ export function VideoPlayerPage({ navigationData }: VideoPlayerPageProps) {
                                             {relatedVideos.map(rel => (
                                                 <button
                                                     key={`rel-${rel.id}`}
-                                                    onClick={() => handleSelectVideo(rel)}
+                                                    onClick={() => void selectByIndexItem(rel)}
                                                     className="text-left p-2.5 rounded-lg border border-border/50 bg-card hover:bg-accent/40 transition-all space-y-1.5 group"
                                                 >
                                                     <p className="text-xs font-medium line-clamp-2 group-hover:text-primary transition-colors">
                                                         {rel.title}
                                                     </p>
-                                                    <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                                                        <span>{rel.videoConfig?.author || '技术导师'}</span>
-                                                        {rel.videoConfig?.durationSec && (
-                                                            <span className="font-mono">{formatDuration(rel.videoConfig.durationSec)}</span>
-                                                        )}
-                                                    </div>
                                                 </button>
                                             ))}
                                         </div>
@@ -1501,20 +1511,33 @@ export function VideoPlayerPage({ navigationData }: VideoPlayerPageProps) {
                 <VideoPlayerSidePanel
                     activeTab={activeTab}
                     setActiveTab={setActiveTab}
-                    playlist={
-                        <VideoPlaylistTree
-                            navigationItems={navigationData.navigationItems}
-                            selectedVideo={selectedVideo}
-                            onSelectVideo={handleSelectVideo}
-                            expandedCategories={expandedCategories}
-                            onToggleCategory={toggleCategory}
-                            expandedSubCategories={expandedSubCategories}
-                            onToggleSubCategory={toggleSubCategory}
-                        />
-                    }
-                    allVideos={allVideos}
+                    playlist={playlistError ? (
+                            <div role="alert" className="p-3 text-xs text-muted-foreground space-y-2">
+                                <p>播放列表加载失败，请重试（当前视频仍可播放）。</p>
+                                <Button type="button" variant="outline" size="sm" onClick={() => {
+                                    fetch('/api/videos?view=index').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json() }).then(d => { setPlaylistIndex(d?.navigationItems ?? []); setPlaylistError(false) }).catch(() => {
+                                        /* 重试仍失败：保留原有「播放列表加载失败」提示与重试按钮，不清空 playlistIndex，用户可再点一次；当前视频播放不受影响。 */
+                                    })
+                                }}>重试</Button>
+                            </div>
+                        ) : playlistIndex === null ? (
+                            <div aria-busy="true" className="p-3 text-xs text-muted-foreground">正在加载播放列表…</div>
+                        ) : (
+                            <VideoPlaylistTree
+                                navigationItems={playlistIndex}
+                                selectedVideo={selectedVideo}
+                                onSelectVideo={(item) => void selectByIndexItem(item as PlaylistIndexItem)}
+                                expandedCategories={expandedCategories}
+                                onToggleCategory={toggleCategory}
+                                expandedSubCategories={expandedSubCategories}
+                                onToggleSubCategory={toggleSubCategory}
+                            />
+                    )}
+                    allVideos={playlistItems}
                     selectedVideo={selectedVideo}
-                    setSelectedVideo={handleSelectVideo}
+                    onSelectVideoById={(id) => {
+                        void loadVideoDetail(id).then((full) => { if (full) handleSelectVideo(full) })
+                    }}
                     chapters={chapters}
                     aiSummary={aiSummary}
                     isLoadingAI={isLoadingAI}
@@ -1546,15 +1569,28 @@ export function VideoPlayerPage({ navigationData }: VideoPlayerPageProps) {
             <div className="md:hidden fixed bottom-0 left-0 right-0 border-t bg-background/95 backdrop-blur pb-[max(env(safe-area-inset-bottom,0px),0px)]">
                 <ScrollArea className="h-48">
                     <div className="p-3 space-y-1">
-                        <VideoPlaylistTree
-                            navigationItems={navigationData.navigationItems}
-                            selectedVideo={selectedVideo}
-                            onSelectVideo={handleSelectVideo}
-                            expandedCategories={expandedCategories}
-                            onToggleCategory={toggleCategory}
-                            expandedSubCategories={expandedSubCategories}
-                            onToggleSubCategory={toggleSubCategory}
-                        />
+                        {playlistError ? (
+                            <div role="alert" className="p-3 text-xs text-muted-foreground space-y-2">
+                                <p>播放列表加载失败，请重试（当前视频仍可播放）。</p>
+                                <Button type="button" variant="outline" size="sm" onClick={() => {
+                                    fetch('/api/videos?view=index').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json() }).then(d => { setPlaylistIndex(d?.navigationItems ?? []); setPlaylistError(false) }).catch(() => {
+                                        /* 重试仍失败：保留原有「播放列表加载失败」提示与重试按钮，不清空 playlistIndex，用户可再点一次；当前视频播放不受影响。 */
+                                    })
+                                }}>重试</Button>
+                            </div>
+                        ) : playlistIndex === null ? (
+                            <div aria-busy="true" className="p-3 text-xs text-muted-foreground">正在加载播放列表…</div>
+                        ) : (
+                            <VideoPlaylistTree
+                                navigationItems={playlistIndex}
+                                selectedVideo={selectedVideo}
+                                onSelectVideo={(item) => void selectByIndexItem(item as PlaylistIndexItem)}
+                                expandedCategories={expandedCategories}
+                                onToggleCategory={toggleCategory}
+                                expandedSubCategories={expandedSubCategories}
+                                onToggleSubCategory={toggleSubCategory}
+                            />
+                        )}
                     </div>
                 </ScrollArea>
             </div>
@@ -1648,10 +1684,10 @@ export function VideoPlayerPage({ navigationData }: VideoPlayerPageProps) {
                 onOpenChange={setShowAiLearningDialog}
                 transcripts={transcriptList}
                 onSeek={(sec) => setChapterSeekSec(sec)}
-                navigationData={navigationData}
+                navigationData={{ navigationItems: playlistIndex ?? [] } as never}
                 onJumpToTarget={({ bvid, seekSec }) => {
-                    const found = allVideos.find(v => v.videoConfig?.bvid === bvid || v.id === bvid)
-                    if (found) handleSelectVideo(found)
+                    const found = playlistItems.find(v => v.id === bvid)
+                    if (found) void loadVideoDetail(found.id).then((full) => { if (full) handleSelectVideo(full) })
                     setChapterSeekSec(seekSec)
                 }}
                 cards={flashcards}

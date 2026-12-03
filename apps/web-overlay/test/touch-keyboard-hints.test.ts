@@ -43,7 +43,8 @@ const gated: Array<[string, string]> = [
   ["src/components/search-palette.tsx", "hidden sm:flex sm:pointer-coarse:hidden items-center gap-3 border-t border-border/60 bg-muted/20"],
   ["src/components/search/spotlight-modal.tsx", "hidden sm:inline-flex sm:pointer-coarse:hidden h-5"],
   ["src/components/search/spotlight-modal.tsx", 'flex items-center gap-1 pointer-coarse:hidden'],
-  ["src/components/home-diy-toolbar.tsx", "hidden sm:inline-block sm:pointer-coarse:hidden text-[10px]"],
+  // 工具栏并行重构后 Esc 提示到 md 才显示：sm 窄屏优先保证按钮文案与触控命中区。
+  ["src/components/home-diy-toolbar.tsx", "hidden md:inline-block sm:pointer-coarse:hidden text-[10px]"],
   ["src/components/ai/ai-copilot-drawer.tsx", "hidden sm:flex sm:pointer-coarse:hidden items-center gap-1"],
   ["src/components/ai/ai-copilot-drawer.tsx", "hidden sm:inline sm:pointer-coarse:hidden"],
   ["src/components/onboarding-card.tsx", 'pointer-coarse:hidden">，或按'],
@@ -78,7 +79,8 @@ describe("豁免前提仍然成立", () => {
   });
 
   it("指南弹窗与图谱页照常讲键盘（它们就是键盘文档）", () => {
-    expect(overlayFile("src/components/keyboard-shortcuts-dialog.tsx")).toContain("kbd");
+    expect(overlayFile("src/components/keyboard-shortcuts-dialog-content.tsx")).toContain("kbd");
+    expect(overlayFile("src/components/keyboard-shortcuts-dialog.tsx")).toContain("keyboard-shortcuts-dialog-content");
     expect(overlayFile("src/app/graph/page.tsx")).toContain("键盘漫游");
   });
 });

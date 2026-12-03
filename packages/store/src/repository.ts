@@ -1,4 +1,4 @@
-import { AsyncLocalStorage } from "node:async_hooks";
+import { getDbAccessState, isActiveTransaction, registerDbAccessAlias } from "./db-access.ts";
 import {
   type Category,
   type Collection,
@@ -14,6 +14,11 @@ import {
   type SiteOfflineArchive,
 } from "@navhub/core";
 import type { Db } from "./driver.ts";
+// ADR-0012 P2 段二：访问器接口层用 drizzle 双驱动精确实例类型（type-only，零运行时依赖）。
+// 不用 any：apps 侧 drizzleAdapter 接线要靠这里做编译期静态保护。
+import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { betterAuthSchema } from "./schema.ts";
 import { collectionInPredicate } from "./sql-in.ts";
 import type {
     ApiTokenRecord,
@@ -160,59 +165,6 @@ function isWriteStatement(sqlText: string): boolean {
 }
 
 /**
- * 数据库访问闸门（读写锁）。
- *
- * SQLite 只有一个连接，事务一旦 BEGIN，任何在 `await` 期间插进来的普通查询
- * 都会落进这个事务；事务回滚时，普通查询的写入会被一起抹掉。
- * 事务持有写锁、普通查询持有读锁，确保「事务期间没有外部 SQL」。
- *
- * 注意：`read()` 只接受**只读**语句。调用方（`raw`/`runCount`）已按 SQL
- * 类型自动路由，写语句不会再进到这里——见 `isWriteStatement`。
- */
-class DbAccessGate {
-  private writing = false;
-  private readonly writeQueue: Array<() => void> = [];
-
-  /**
-   * 读操作零阻塞执行。
-   * SQLite WAL 模式原生支持多读并发，查询不排队、不被写锁阻断，极大提升搜索与浏览吞吐。
-   */
-  async read<T>(fn: () => Promise<T>): Promise<T> {
-    return fn();
-  }
-
-  /**
-   * 写操作 FIFO 串行互斥队列。
-   * 确保单连接/单写模型下写事务按序执行，彻底消除 SQLITE_BUSY。
-   */
-  async write<T>(fn: () => Promise<T>): Promise<T> {
-    await this.acquireWrite();
-    try {
-      return await fn();
-    } finally {
-      this.releaseWrite();
-    }
-  }
-
-  private acquireWrite(): Promise<void> {
-    if (!this.writing) {
-      this.writing = true;
-      return Promise.resolve();
-    }
-    return new Promise((resolve) => this.writeQueue.push(resolve));
-  }
-
-  private releaseWrite(): void {
-    const next = this.writeQueue.shift();
-    if (next) {
-      next();
-    } else {
-      this.writing = false;
-    }
-  }
-}
-
-/**
  * 数据仓储。
  *
  * 这一层是「NavSphere 的 JSON 世界」与「真实数据库」之间的翻译层。
@@ -222,6 +174,39 @@ class DbAccessGate {
  * 关键点：写入时必须同步维护 fts_tokens / pinyin_* 这些检索线索，
  * 否则搜索会静默失效（而不是报错）——这是最容易埋雷的地方。
  */
+/**
+ * better-auth drizzleAdapter 接线所需的既有 Drizzle 实例句柄（ADR-0012 P2 段二）。
+ *
+ * `orm` 用 drizzle 双驱动真实实例类型的联合（带 betterAuthSchema 作 TSchema），
+ * **不是 any**：apps 侧接线时表名/列名/provider 写错可在编译期报错。
+ * 运行时实例由 driver.ts 的 `drizzle(raw)` / `drizzle(pool)` 构造（未传 schema 参数），
+ * 但 drizzle 的 schema 仅参与类型推导与关系查询，表定义本身来自 schema.ts 的表对象，
+ * 故此处把 TSchema 精确化为 betterAuthSchema 不影响适配器实际读写。
+ */
+export type BetterAuthDrizzleOrm =
+  | BetterSQLite3Database<typeof betterAuthSchema>
+  | NodePgDatabase<typeof betterAuthSchema>;
+
+export interface BetterAuthOrmHandle {
+  /** driver.ts 每次开库构造的 Drizzle 实例（与 Db.orm 同一引用，精确类型） */
+  readonly orm: BetterAuthDrizzleOrm;
+  /** 仓库方言：'sqlite' | 'pg' */
+  readonly dialect: string;
+  /** better-auth drizzleAdapter 的 provider 口径：'sqlite' | 'postgres' */
+  readonly provider: "sqlite" | "postgres";
+}
+
+/**
+ * 编译期守卫：直接钉住接口字段 `BetterAuthOrmHandle["orm"]` 非 any。
+ * 一旦有人把 orm 字段改回 any（或被 any 污染），`IsAny<any>` → true，
+ * `_AssertOrmNotAny` → never，下面赋值立即类型错误 → typecheck 门禁 exit 1。
+ * 放在 src 目录下（store tsconfig 的 include 覆盖 src 全部 ts），根 typecheck 一定扫描到。
+ */
+type IsAny<T> = 0 extends (1 & T) ? true : false;
+type _AssertOrmNotAny = IsAny<BetterAuthOrmHandle["orm"]> extends false ? true : never;
+const _ormTypeGuard: _AssertOrmNotAny = true;
+void _ormTypeGuard;
+
 export class Repository {
   /** @internal 仓储上下文：供 repository/* 域函数使用，对外视为内部 API */
   readonly db: Db;
@@ -234,15 +219,19 @@ export class Repository {
    * A 请求开事务后，B 请求看到计数 > 0 就会绕过 BEGIN 直接执行，
    * 其写入被并入 A 的事务 —— A 回滚时 B 已「提交」的数据一起消失。
    * AsyncLocalStorage 把判断范围收窄到「同一条异步调用链」，并发请求互不可见。
+   *
+   * 必须与 SqliteVecStore / dashboard / maintenance / search 等直读域模块共用同一
+   * AsyncLocalStorage 与同一把闸门，否则同一物理库会出现两套互不相识的锁，事务隔离失效。
+   * 由 db-access.ts 的共享 state 提供，见构造函数。
    */
-  private readonly txContext = new AsyncLocalStorage<{ inTx: boolean; pgClient?: unknown }>();
+  private readonly txContext: ReturnType<typeof getDbAccessState>["txContext"];
   /**
-   * 事务 / 普通查询互斥闸门。
+   * 事务 / 普通查询互斥闸门（复用 db-access.ts 的共享实例）。
    *
    * SQLite 只有一个连接；PostgreSQL 分支为了原子性会临时把 `db.pg` 指向独占连接。
    * 事务期间必须阻止普通查询插进同一个连接，否则事务回滚会连带丢失外部写入。
    */
-  private readonly dbGate = new DbAccessGate();
+  private readonly dbGate: ReturnType<typeof getDbAccessState>["gate"];
   /** 集合绑定（json_each / ANY）能力探测结果：null = 尚未探测 */
   private collectionBindOk: boolean | null = null;
 
@@ -253,45 +242,92 @@ export class Repository {
       get: (target, prop, receiver) => {
         if (prop === 'pg') {
           const store = this.txContext.getStore();
-          if (store?.pgClient) return store.pgClient;
+          // 只有「活跃事务」才路由到独占连接；事务结束后滞留的旧 context（active=false）
+          // 不能再借用已释放的 pgClient，必须回到 pool。
+          if (isActiveTransaction(store) && store?.pgClient) return store.pgClient;
         }
         return Reflect.get(target, prop, receiver);
       },
     });
+    // repo.db 是 PG 事务连接路由用的 Proxy。域模块若仍以 repo.db 为键，会给同一物理库
+    // 再建一套闸门/AsyncLocalStorage，事务隔离随之失效——把 Proxy 注册为原始 db 的别名，
+    // 两者共享同一 state（gate + txContext）。
+    const state = registerDbAccessAlias(this.db, db);
+    this.txContext = state.txContext;
+    this.dbGate = state.gate;
+  }
+
+  /**
+   * ADR-0012 P2 段二 · better-auth 官方 drizzleAdapter 接线点（additive，不改既有行为）。
+   *
+   * 仓库每次 openDb 都已在 driver.ts 构造 Drizzle 实例并挂在 Db.orm 上
+   *（sqlite `drizzle(raw)` / pg `drizzle(pool)`）；本方法只把该既有实例与方言透出，
+   * 供 apps 侧 `drizzleAdapter(repo.drizzleOrm().orm, { provider, schema: betterAuthSchema })`
+   * 直接消费——apps 无需自己 import drizzle-orm、无需新建连接、无需改 lock。
+   *
+   * 返回的是**同一引用**（不是副本）：`this.db` 是 PG 事务路由用的 Proxy，
+   * 但 `orm` 属性经 Reflect.get 原样透传，故 `this.db.orm === db.orm`。
+   * dialect 映射按裁决：`'sqlite' → 'sqlite'`、`'pg' → 'postgres'`（better-auth provider 口径）。
+   */
+  drizzleOrm(): BetterAuthOrmHandle {
+    return {
+      orm: this.db.orm,
+      dialect: this.db.dialect,
+      provider: this.db.dialect === "pg" ? "postgres" : "sqlite",
+    };
   }
 
   async withTransaction<T>(action: () => Promise<T>): Promise<T> {
-    // 真嵌套（同一异步调用链）：复用外层事务，不重复 BEGIN
-    if (this.txContext.getStore()?.inTx) return action();
+    // 真嵌套（同一异步调用链、外层事务仍活跃）：复用外层事务，不重复 BEGIN
+    if (isActiveTransaction(this.txContext.getStore())) return action();
 
     // 写锁覆盖整个 BEGIN ... COMMIT，普通查询在此期间排队
     return this.dbGate.write(() => this.runTransaction(action));
   }
 
+  /**
+   * 只重试单条语句（BEGIN / COMMIT），绝不重跑整个 action。
+   *
+   * 历史缺陷：把 BEGIN + action + COMMIT 包在同一个循环里遇到 BUSY 就整体重试，
+   * 导致 action 的副作用（外部写、发消息）被执行多次。BEGIN 失败时 action 还没跑，
+   * 可以重试；COMMIT 失败时 action 已经产生副作用，只能重试 COMMIT 本身。
+   */
+  private async execWithBusyRetry(exec: () => void): Promise<void> {
+    let lastErr: unknown = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        exec();
+        return;
+      } catch (err) {
+        lastErr = err;
+        const msg = err instanceof Error ? err.message : String(err);
+        if (!/BUSY|LOCKED/i.test(msg) || attempt === 3) throw err;
+        await new Promise((r) => setTimeout(r, 50 * 2 ** (attempt - 1)));
+      }
+    }
+    throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
+  }
+
   private async runTransaction<T>(action: () => Promise<T>): Promise<T> {
     if (this.db.dialect === "sqlite" && this.db.sqlite) {
       try { this.db.sqlite.exec("PRAGMA busy_timeout = 5000"); } catch { /* ignore */ }
-      let lastErr: unknown = null;
-      for (let attempt = 1; attempt <= 3; attempt++) {
-        try {
-          this.db.sqlite.exec("BEGIN IMMEDIATE");
-          try {
-            const result = await this.txContext.run({ inTx: true }, action);
-            this.db.sqlite.exec("COMMIT");
-            return result;
-          } catch (err) {
-            try { this.db.sqlite.exec("ROLLBACK"); } catch { /* ignore */ }
-            throw err;
-          }
-        } catch (err) {
-          lastErr = err;
-          const msg = err instanceof Error ? err.message : String(err);
-          // 只有 BUSY/LOCKED 才重试，其它错误直接抛
-          if (!/BUSY|LOCKED/i.test(msg) || attempt === 3) throw err;
-          await new Promise((r) => setTimeout(r, 50 * 2 ** (attempt - 1)));
-        }
+      // BEGIN 可重试：此刻 action 尚未执行。
+      await this.execWithBusyRetry(() => this.db.sqlite!.exec("BEGIN IMMEDIATE"));
+      // 事务上下文对象按引用被子异步链捕获；事务结束必须翻转 active，
+      // 否则延迟回调仍持有旧 context 绕过闸门，读到回滚掉的数据。
+      const ctx = { inTx: true, active: true, pgClient: undefined as unknown };
+      let result: T;
+      try {
+        result = await this.txContext.run(ctx, action);
+      } catch (err) {
+        try { this.db.sqlite.exec("ROLLBACK"); } catch { /* ignore */ }
+        throw err;
+      } finally {
+        ctx.active = false;
       }
-      throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
+      // COMMIT 只重试 COMMIT 本身；BUSY 不回滚（事务已生效，回滚反而丢失提交）。
+      await this.execWithBusyRetry(() => this.db.sqlite!.exec("COMMIT"));
+      return result;
     } else if (this.db.dialect === "pg" && this.db.pg) {
       // 必须在独占连接上跑 BEGIN/COMMIT，否则 pool 会把语句打散到不同连接，原子性丢失。
       const poolAny = this.db.pg as unknown as {
@@ -300,29 +336,39 @@ export class Repository {
       };
       if (typeof poolAny.connect === "function") {
         const client = await poolAny.connect();
+        const ctx = { inTx: true, active: true, pgClient: client as unknown };
         try {
           await client.query("BEGIN", []);
-          const result = await this.txContext.run({ inTx: true, pgClient: client }, action);
+          const result = await this.txContext.run(ctx, action);
           await client.query("COMMIT", []);
           return result;
         } catch (err) {
           try { await client.query("ROLLBACK", []); } catch { /* ignore */ }
           throw err;
         } finally {
+          ctx.active = false;
           client.release();
         }
       }
+      const ctx = { inTx: true, active: true, pgClient: undefined as unknown };
       try {
         await this.db.pg.query("BEGIN");
-        const result = await this.txContext.run({ inTx: true }, action);
+        const result = await this.txContext.run(ctx, action);
         await this.db.pg.query("COMMIT");
         return result;
       } catch (err) {
         try { await this.db.pg.query("ROLLBACK"); } catch { /* ignore */ }
         throw err;
+      } finally {
+        ctx.active = false;
       }
     }
-    return this.txContext.run({ inTx: true }, action);
+    const ctx = { inTx: true, active: true, pgClient: undefined as unknown };
+    try {
+      return await this.txContext.run(ctx, action);
+    } finally {
+      ctx.active = false;
+    }
   }
 
   /* ------------------------- 站点 ------------------------- */
@@ -425,6 +471,15 @@ export class Repository {
    */
   async reindexSiteSearch(rows: sitesRepo.SiteSearchIndexInput[]): Promise<number> {
     return sitesRepo.reindexSiteSearch(this, rows);
+  }
+
+  /**
+   * W285：防御式一键重算（只修「活跃但索引为空」的站点，幂等）。
+   * 调用方：任何批量写收尾；返回本次重算行数，第二遍恒为 0。
+   * 注：insertSitesBulk(hydrate:false) 已写入索引列，不是空索引来源（W277 假设已证伪）。
+   */
+  async reindexAllSiteSearch(limit?: number): Promise<number> {
+    return sitesRepo.reindexAllSiteSearch(this, limit);
   }
 
   async deleteSite(id: string): Promise<boolean> {
@@ -917,8 +972,8 @@ async savedPluginEmbeddings(filter?: {
 
   /* ------------------------- 标签 ------------------------- */
 
-  async listTagsWithCounts(minCount = 1, group?: string): Promise<TagWithCount[]> {
-    return tagsRepo.listTagsWithCounts(this, minCount, group);
+  async listTagsWithCounts(minCount = 1, group?: string, limit?: number): Promise<TagWithCount[]> {
+    return tagsRepo.listTagsWithCounts(this, minCount, group, limit);
   }
 
   async renameTag(id: string, newName: string): Promise<void> {
@@ -1167,6 +1222,10 @@ async savedPluginEmbeddings(filter?: {
     return hotlistRepo.getLatestDailyBrief(this);
   }
 
+  async listDailyBriefs(opts: { limit: number; beforeDate?: string }) {
+    return hotlistRepo.listDailyBriefs(this, opts);
+  }
+
   async updateFavoriteFolder(
     userId: string,
     folderId: string,
@@ -1304,9 +1363,9 @@ async savedPluginEmbeddings(filter?: {
     return sessionsRepo.upsertSessionActivity(this, input);
   }
 
-/** 会话是否已被用户踢出；无行且有整体吊销记录即已吊销（revoked_users 兜底） */
-async isSessionRevoked(token: string, userId?: string, issuedAt?: number): Promise<boolean> {
-  return sessionsRepo.isSessionRevoked(this, token, userId, issuedAt);
+/** 会话是否已被用户踢出；无行且有整体吊销记录即已吊销（revoked_users 兜底）；passwordVersion 先于会话行校验 */
+async isSessionRevoked(token: string, userId?: string, issuedAt?: number, passwordVersion?: number): Promise<boolean> {
+  return sessionsRepo.isSessionRevoked(this, token, userId, issuedAt, passwordVersion);
   }
 
   /** 设备列表：未吊销且未过期的会话，按最近活跃排序 */
@@ -1314,15 +1373,30 @@ async isSessionRevoked(token: string, userId?: string, issuedAt?: number): Promi
     return sessionsRepo.listSessionDevices(this, userId);
   }
 
+  /** 按 users.id 及 raw / credentials / provider 全部别名列设备（兼容 legacy OAuth 会话） */
+  async listSessionDevicesForUser(userId: string): Promise<SessionDeviceRecord[]> {
+    return sessionsRepo.listSessionDevicesForUser(this, userId);
+  }
+
   /** 踢出设备；跨用户 token 无效返回 false */
   async revokeSessionDevice(userId: string, token: string): Promise<boolean> {
     return sessionsRepo.revokeSessionDevice(this, userId, token);
+  }
+
+  /** 按用户全部身份别名踢出单个设备，兼容 legacy raw / credentials / provider 会话 */
+  async revokeSessionDeviceForUser(userId: string, token: string): Promise<boolean> {
+    return sessionsRepo.revokeSessionDeviceForUser(this, userId, token);
   }
 
 /** 整体吊销（P0-2）：吊销全部已登记会话并写 revoked_users 兜底行，返回吊销数。 */
 async revokeAllSessions(userId: string): Promise<number> {
   return sessionsRepo.revokeAllSessions(this, userId);
 }
+
+  /** 按 users.id 吊销 raw / credentials / canonical provider 等全部别名会话 */
+  async revokeAllSessionsForUser(userId: string): Promise<number> {
+    return sessionsRepo.revokeAllSessionsForUser(this, userId);
+  }
 
   /* --------------------------- 站内通知（T13） --------------------------- */
 
@@ -1336,7 +1410,7 @@ async revokeAllSessions(userId: string): Promise<number> {
 
   async relayNotifications(limit = 50, emailSender?: notificationsRepo.NotificationEmailSender): Promise<notificationsRepo.RelayNotificationsResult> {
     // 必须拥有顶层事务边界，失败后才能完整回滚并独立记录重试。
-    if (this.txContext.getStore()?.inTx) throw new Error("relayNotifications must run outside a transaction");
+    if (isActiveTransaction(this.txContext.getStore())) throw new Error("relayNotifications must run outside a transaction");
     return notificationsRepo.relayNotifications(this, limit, emailSender);
   }
 
@@ -1409,6 +1483,14 @@ async revokeAllSessions(userId: string): Promise<number> {
 
   async findUserByIdentifier(identifier: string): Promise<UserRecord | null> {
     return usersRepo.findUserByIdentifier(this, identifier);
+  }
+
+  /**
+   * ADR-0012 P2 段二 · 读单数 `user` 表（additive，当前未接线）。
+   * 段二原子切换时用它替换 findUserByIdentifier 作为活真源；复数 users 转只读遗留。
+   */
+  async findBetterAuthUserByIdentity(identity: string): Promise<usersRepo.BetterAuthUser | null> {
+    return usersRepo.findBetterAuthUserByIdentity(this, identity);
   }
 
   async createUserWithPassword(input: { username: string; email: string; password: string }) {
@@ -1938,25 +2020,30 @@ async revokeAllSessions(userId: string): Promise<number> {
     return jobsRepo.enqueueJobIfAbsent(this, kind, payload);
   }
 
-  /** 长任务进度上报（只对 running 生效，同时刷新 updated_at 供僵尸判定） */
-  async updateJobProgress(id: string, progress: { done: number; total: number }): Promise<void> {
-    return jobsRepo.updateJobProgress(this, id, progress);
+  /**
+   * 长任务进度上报（只对 running 生效，同时刷新 updated_at 供僵尸判定）。
+   * `runToken` 是认领时拿到的执行令牌：进度写回按令牌 CAS，只写自己的那次执行，
+   * 迟到的旧执行体写不进别人重跑后的行。
+   */
+  async updateJobProgress(id: string, progress: { done: number; total: number }, runToken: string): Promise<void> {
+    return jobsRepo.updateJobProgress(this, id, progress, runToken);
   }
 
-  async claimNextJob(opts: jobsRepo.ClaimJobOptions = {}): Promise<JobRecord | null> {
+  async claimNextJob(opts: jobsRepo.ClaimJobOptions = {}): Promise<jobsRepo.ClaimedJob | null> {
     return jobsRepo.claimNextJob(this, opts);
   }
 
-  async completeJob(id: string, error?: string | null, opts: { retryAt?: number | null; exhausted?: boolean; durationMs?: number } | null = null): Promise<boolean> {
+  async completeJob(id: string, error: string | null, opts: jobsRepo.JobCompletionOptions): Promise<boolean> {
     return jobsRepo.completeJob(this, id, error, opts);
   }
 
   /**
    * 执行心跳：续期并回报当前执行态。
    * `running` = 正常；`cancelling` = 已要求停手；`null` = 行已离开执行态，必须停手。
+   * `runToken` 是认领时拿到的执行令牌：只给自己的那次执行续期。
    */
-  async heartbeatJob(id: string): Promise<"running" | "cancelling" | null> {
-    return jobsRepo.heartbeatJob(this, id);
+  async heartbeatJob(id: string, runToken: string): Promise<"running" | "cancelling" | null> {
+    return jobsRepo.heartbeatJob(this, id, runToken);
   }
 
   async listJobs(status?: string, limit = 50, offset = 0, options: { cursor?: string } = {}): Promise<JobRecord[]> {
@@ -1978,15 +2065,15 @@ async revokeAllSessions(userId: string): Promise<number> {
   }
 
   /** 预算到点：由 Runner 把 running 标成「已要求停手、尚未确认」 */
-  async markJobCancelling(id: string, note: string): Promise<boolean> {
-    return jobsRepo.markJobCancelling(this, id, note);
+  async markJobCancelling(id: string, note: string, runToken: string): Promise<boolean> {
+    return jobsRepo.markJobCancelling(this, id, note, runToken);
   }
 
   /** handler 确认停手后，把 `cancelling` 收成 cancelled / failed 终态 */
   async settleCancellingJob(
     id: string,
     terminal: "cancelled" | "failed",
-    opts: { error?: string | null; durationMs?: number } = {},
+    opts: { error?: string | null; durationMs?: number; runToken: string },
   ): Promise<boolean> {
     return jobsRepo.settleCancellingJob(this, id, terminal, opts);
   }
@@ -2001,6 +2088,29 @@ async revokeAllSessions(userId: string): Promise<number> {
 
   async reapStaleJobs(timeoutMs = 15 * 60 * 1000): Promise<number> {
     return jobsRepo.reapStaleJobs(this, timeoutMs);
+  }
+
+  /**
+   * 抢 JobRunner 单例租约（同一 Db 上多个 Runner 只一个能跑任务消费）。
+   * 返回 true = 拿到租约；false = 已有别人持有且未过期，TTL 到点可被接管。
+   */
+  async acquireJobRunnerLease(holder: string, ttlMs: number): Promise<boolean> {
+    return jobsRepo.acquireJobRunnerLease(this, holder, ttlMs);
+  }
+
+  /** holder 条件续期：返回续到的行数，0 = 租约已被夺，旧 Runner 必须立即停手。 */
+  async renewJobRunnerLease(holder: string): Promise<number> {
+    return jobsRepo.renewJobRunnerLease(this, holder);
+  }
+
+  /** 只释放自己的租约，迟到的旧持有者不能删掉新持有者的锁。 */
+  async releaseJobRunnerLease(holder: string): Promise<void> {
+    jobsRepo.releaseJobRunnerLease(this, holder);
+  }
+
+  /** 协调租约读数，用于运维观测与 fencing 回归测试。 */
+  async getJobRunnerLease(): Promise<jobsRepo.JobRunnerLease | null> {
+    return jobsRepo.getJobRunnerLease(this);
   }
 
 
@@ -2364,14 +2474,14 @@ async revokeAllSessions(userId: string): Promise<number> {
    * 只读语句才走零阻塞读路径。`runCount` 名字看着像读，实际几乎都是写（DELETE/UPDATE）。
    */
   async runCount(sqlText: string, params: unknown[]): Promise<number> {
-    if (this.txContext.getStore()?.inTx) return ioRepo.runCount(this, sqlText, params);
+    if (isActiveTransaction(this.txContext.getStore())) return ioRepo.runCount(this, sqlText, params);
     const exec = () => ioRepo.runCount(this, sqlText, params);
     return isWriteStatement(sqlText) ? this.dbGate.write(exec) : this.dbGate.read(exec);
   }
 
   /** @internal repository/* 域函数使用（同上：写语句走写队列，只读走读路径） */
   async raw(sqlText: string, params: unknown[] = []): Promise<Record<string, any>[]> {
-    if (this.txContext.getStore()?.inTx) return ioRepo.raw(this, sqlText, params);
+    if (isActiveTransaction(this.txContext.getStore())) return ioRepo.raw(this, sqlText, params);
     const exec = () => ioRepo.raw(this, sqlText, params);
     return isWriteStatement(sqlText) ? this.dbGate.write(exec) : this.dbGate.read(exec);
   }
@@ -2412,7 +2522,7 @@ async revokeAllSessions(userId: string): Promise<number> {
 
   /** @internal repository/* 域函数使用 */
   async run(sqlText: string, params: unknown[] = []): Promise<void> {
-    if (this.txContext.getStore()?.inTx) return ioRepo.run(this, sqlText, params);
+    if (isActiveTransaction(this.txContext.getStore())) return ioRepo.run(this, sqlText, params);
     return this.dbGate.write(() => ioRepo.run(this, sqlText, params));
   }
 

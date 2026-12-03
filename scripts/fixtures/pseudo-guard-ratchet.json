@@ -1,0 +1,26 @@
+{
+  "note": "伪守卫棘轮基线（只许减不许增）。c1HighKeys 为源码文本 indexOf 相对顺序的技术债登记；c2/c3 恒为 0。",
+  "targetFiles": 509,
+  "c1Total": 34,
+  "c1ReSource": "\\.indexOf\\s*\\(([^)]*)\\)\\s*\\)\\s*\\.\\s*to(BeLessThan|BeGreaterThan)\\s*\\(\\s*[^)]*\\.indexOf\\s*\\(([^)]*)\\)",
+  "c1HighKeys": [
+    "apps/web/test/brief-hotlist-honest-empty.test.ts::{hotlist ? (::hotlistCopy ? (",
+    "apps/web/test/brief-hotrow-target-guard.test.ts::</Link>::</a>",
+    "apps/web/test/brief-hotrow-target-guard.test.ts::<Link::</a>",
+    "apps/web/test/brief-page.test.ts::<BriefTriage />::<BriefResurface />",
+    "apps/web/test/copilot-stream-guard.test.ts::draftRef.current = null::setMessages(",
+    "apps/web/test/daily-focus.test.ts::<DailyFocus />::<Breadcrumbs",
+    "apps/web/test/daily-focus.test.ts::<DailyFocus />::aria-label=\"今日简报\"",
+    "apps/web/test/degrade.test.ts::robots: 'noindex::const site = probe.data",
+    "apps/web/test/home-diy-vault-delete-guard.test.ts::<AlertDialogCancel::<AlertDialogAction",
+    "apps/web/test/home-diy-vault-telemetry-guard.test.ts::trackVaultEvent::toast({",
+    "apps/web/test/home-small-windows.test.ts::<HomePluginSpotlight::<NavigationContent",
+    "apps/web/test/list-degrade.test.ts::tags.length === 0 ?::filteredTags.length === 0 ?",
+    "apps/web/test/me-degrade-states.test.ts::probe.kind !== 'ok'::!probe.session.user?.id",
+    "apps/web/test/me-redesign-guard.test.ts::<GrowthBanner::<EntryGroups",
+    "apps/web/test/me-redesign-guard.test.ts::<GrowthBanner::<EntryGroups",
+    "apps/web/test/resurface.test.ts::<BriefResurface />::<BriefWatch />",
+    "apps/web/test/search-page.test.ts::redirect(searchHref::Promise.all",
+    "apps/web/test/site-alternative-honesty.test.ts::const currentProbe::{currentProbe && ("
+  ]
+}

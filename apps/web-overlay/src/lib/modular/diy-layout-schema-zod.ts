@@ -65,21 +65,84 @@ const DiyCustomCategorySchema = z.object({
 export const LayoutSchema = z.object({
   version: z.number().int().optional(),
   viewMode: z.enum(['hybrid', 'classic', 'workbench']).optional(),
-  cardDisplayMode: z.enum(['compact', 'standard', 'rich', 'minimal', 'mini-chip']).optional(),
+  cardDisplayMode: z
+    .enum([
+      'standard',
+      'bento',
+      'glass-dock',
+      'magazine',
+      'rich',
+      'icon-wall',
+      'terminal',
+      'list',
+      'compact',
+      'directory',
+      'minimal',
+      'mini-chip',
+    ])
+    .optional(),
   canvasBackground: z.enum(['mesh', 'dots', 'grid', 'aurora', 'clean']).optional(),
   accentColor: z.enum(['default', 'violet', 'emerald', 'amber', 'rose']).optional(),
   heroDeckCollapsed: z.boolean().optional(),
   heroDeckWidgets: z.array(z.unknown()).max(200).optional(),
   enableAdaptiveRanking: z.boolean().optional(),
+  rankingMode: z.enum(['adaptive', 'default', 'frequent']).optional(),
   categoryOrder: idListSchema,
   pinnedCategoryIds: idListSchema,
   hiddenCategoryIds: idListSchema,
   collapsedCategoryIds: idListSchema,
   pinnedSiteIdsByCategory: z.record(z.string(), z.array(z.unknown()).max(2000)).optional(),
+  siteOrderByCategory: z.record(z.string(), z.array(z.unknown()).max(2000)).optional(),
+  blockOverrides: z
+    .record(
+      z.string(),
+      z.object({
+        colSpan: z.number().int().min(1).max(12).optional(),
+        rowSpan: z.number().int().min(1).max(12).optional(),
+        order: z.number().int().min(0).optional(),
+      }),
+    )
+    .optional(),
+  workspaceLayoutV2: z
+    .object({
+      version: z.literal(2),
+      id: z.string().max(128),
+      name: z.string().max(128),
+      gridConfig: z.object({
+        columns: z.literal(12),
+        rowHeight: z.number().int().min(24).max(96),
+        gap: z.tuple([z.number().int().min(0).max(48), z.number().int().min(0).max(48)]),
+        compactType: z.enum(['vertical']).nullable(),
+      }),
+      breakpoints: z.object({
+        lg: z.array(z.unknown()).max(300),
+        md: z.array(z.unknown()).max(300),
+        sm: z.array(z.unknown()).max(300),
+      }),
+      blockOverrides: z.record(z.string(), z.unknown()).optional(),
+      trash: z.array(z.unknown()).max(500).optional(),
+    })
+    .optional(),
   customCategories: z.array(DiyCustomCategorySchema).max(1000).optional(),
   siteCategoryOverrides: z.record(z.string(), z.string().max(128)).optional(),
   categoryDensityOverrides: z
-    .record(z.string(), z.enum(['compact', 'standard', 'rich', 'minimal', 'mini-chip']))
+    .record(
+      z.string(),
+      z.enum([
+        'standard',
+        'bento',
+        'glass-dock',
+        'magazine',
+        'rich',
+        'icon-wall',
+        'terminal',
+        'list',
+        'compact',
+        'directory',
+        'minimal',
+        'mini-chip',
+      ]),
+    )
     .optional(),
   speedDialEnabled: z.boolean().optional(),
   speedDialPinnedIds: idListSchema,

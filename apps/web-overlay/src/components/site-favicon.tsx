@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react'
 import { cn } from '@/lib/utils'
-import { isAbsoluteHttpUrl, parseSiteUrl } from '@/lib/safe-url'
+import { isAbsoluteHttpUrl, isAllowedHost, parseSiteUrl } from '@/lib/safe-url'
 
 export interface SiteFaviconProps {
   title?: string
@@ -311,10 +311,17 @@ const LOCAL_LOGO_ENTRIES: ReadonlyArray<string> = [
   // → unsplash.png；figma.com → figma.svg。以下 2 个为新键，另起本块追加：
   // fonts.adobe.com → adobe-fonts.png；helpx.adobe.com → adobe-xd.svg
   //（精确键优先于 adobe.com 后缀匹配）。Illustrator 无 hostname 键，改走
-  // map 查找前的标题规则（复审裁决 (a)）。Adobe Color 阻塞未落盘：资产、
-  // map 值、测试用例均未合入，待 429 冷却后重取验过再补（复审裁决 (c)）。
+  // map 查找前的标题规则（复审裁决 (a)）。Adobe Color 原阻塞未落盘
+  //（2026-11-17 候选源 Wikimedia / Wayback 多次回 429，复审裁决 (c)）；
+  // 2026-11-25 用户拍板改用 App Store 版图标（黑底圆角方块 + 12 色三角
+  // 楔形色轮），源为 App Store CDN 方形原图 1024×1024（见
+  // EVIDENCE-adobe.md），LANCZOS 缩至 128×128 落盘 adobe-color.png，
+  // 本键为新键追加。navigation.json 的 Adobe Color icon 字段为远端
+  // https://color.adobe.com/favicon.ico（实测 404），被 isRemoteRawFavicon
+  // 拦截后回落 map，本键可达，无需清空 icon 字段、navigation.json 不动。
   'fonts.adobe.com=adobe-fontsp',
   'helpx.adobe.com=adobe-xds',
+  'color.adobe.com=adobe-colorp',
   // 2026-11-17（图标 B 类第 1 批 b1a）：DeepSeek / Kimi / 文心一言 / Kimi 搜索。
   // 旧键替换（勿重复落键）：'deepseek.com' / 'chat.deepseek.com' /
   // 'kimi.moonshot.cn' 原为热链值，本批改为本地路径；'kimi.com' /
@@ -388,7 +395,7 @@ const LOCAL_LOGO_ENTRIES: ReadonlyArray<string> = [
   'trae.cn=traep',
   // 2026-11-18（C 类第 2 批 c2g1–c2g7）：元宝搜索 / 秘塔搜索 / 天工AI搜索 /
   // Pika / Viggle AI / Genmo / Vidu / Krea / Deep Dream Generator /
-  // Remove.bg / 魔搭 ModelScope / 百度飞桨 / Stability AI / Mistral AI /
+  // Pixlr / 魔搭 ModelScope / 百度飞桨 / Stability AI / Mistral AI /
   // Meta AI Developers / Gitee AI / Flowise / Apify / Devin Desktop / Topview。
   // 20 站 icon 均为远端 …/favicon.ico，被 isRemoteRawFavicon 拦截，map 生效，
   // navigation.json 不动。Devin 的 icon 字段写的是 windsurf.ai 的 favicon
@@ -405,7 +412,7 @@ const LOCAL_LOGO_ENTRIES: ReadonlyArray<string> = [
   'vidu.cn=vidus',
   'krea.ai=kreap',
   'deepdreamgenerator.com=deepdreamgeneratorp',
-  'remove.bg=removebgp',
+  'pixlr.com=pixlrp',
   'modelscope.cn=modelscopep',
   'paddlepaddle.org.cn=paddlepaddlep',
   'stability.ai=stabilityp',
@@ -645,8 +652,8 @@ const LOCAL_LOGO_ENTRIES: ReadonlyArray<string> = [
   // 不建 'ieee.org' 裸域键）。Hugging Face Papers 不进 map（见下方
   // 'hugging face papers' 标题规则，huggingface.co 键已被 Hugging Face
   // 主站占用）。全库 383 站核对：本批 16 个 map 键各只命中 1 站，
-  // 无后缀串站。中国知网 cnki.svg 为白色反白宽版标（viewBox
-  // 0 0 2941.51×685.5，白字/白标 + 一颗橙点），宽版原样不裁；
+  // 无后缀串站。中国知网已位图化为 cnki.png（128×30，源自 2941.51×685.5
+  // 宽版矢量，白字/白标 + 一颗橙点），宽版原样不裁；
   // 浅/深两主题下白字可见靠下方 LOGO_TILE_MAP 的 'dark' 深色底块
   // （Haiper 白字标同款机制），不另起分支。
   // IEEE Xplore 仅 16×16 官方 favicon（ieeexplore.ieee.org 唯一声明），
@@ -656,7 +663,7 @@ const LOCAL_LOGO_ENTRIES: ReadonlyArray<string> = [
   // apple-touch-icon 为准（favicon.ico 100×100 PNG 未用）；Pixso 以
   // 官网首页引用的 512 品牌标缩至 128 为准（favicon.ico 仅 32×32 未用）。
   'arxiv.org=arxivp',
-  'cnki.net=cnkis',
+  'cnki.net=cnkip',
   'wanfangdata.com.cn=wanfangp',
   'webofscience.com=webofsciencep',
   'semanticscholar.org=semanticscholarp',
@@ -1019,6 +1026,376 @@ const LOCAL_LOGO_ENTRIES: ReadonlyArray<string> = [
   // 'github.com' / 'adobe.com' 键绝不加。
   // 全库 383 站核对：'udemy.com' 键只命中 Udemy 一站，无后缀串站、无子域站。
   'udemy.com=udemyp',
+  // 2026-11-22（进化轮 2222，C 线，4 站 AI 办公）。
+  // 全库仅剩 4 站既无 icon 字段又无 map 键（B 线逐一核对 23 站空 icon
+  // 清单，19 站有 map 键兜底，仅此 4 站无），卡片只能渲染渐变底 +
+  // 首字母兜底徽章；4 站全在 AI 办公类目。navigation.json 不动。
+  // 来源均经 curl 重新验证（200 + image MIME + 魔数 + 尺寸）：
+  // - 千问办公：官网 apple-touch-icon 180×180
+  //   https://img.alicdn.com/imgextra/i4/O1CN01HdCyPs1MZh3Szwmxo_!!6000000001449-2-tps-180-180.png
+  //   （200、image/png、13,406 B，SHA-256
+  //   0287e8361985920e2cb0ac7d941c0f11e622b33bbbfe12a3d44aa56f08cf06de；
+  //   首页 head 另声明 32×32 / 48×48 同标，站根 /favicon.svg 404 未用）。
+  //   黑圆角方块 + 亮绿 #52E890 字标，四角透明；Pillow LANCZOS
+  //   180→128 落盘 qwenwork.png（10,112 B，md5
+  //   d9ee7cd24b0f1b9eefe7526874ecb83b）。'qwen.svg' 是通义千问、不可复用；
+  //   标题 '千问办公' 不含 'qwen'，不触发上方 qwen3 标题规则。
+  // - WPS 灵犀：manifest
+  //   https://qn.cache.wpscdn.cn/lingxi-app/web/manifest_v2.json 给出官方
+  //   logo 三档，取 192×192
+  //   https://qn.cache.wpscdn.cn/copilot-test/copilot-cdn/images/copilot/lingxi_logo_192_v1.png
+  //   （200、image/png、19,806 B，SHA-256
+  //   5e59eb231012f80de70f2bc7102f64c61337675a2d21fc71974cca0b367929f5；
+  //   站根 /favicon.ico 实为 HTML 壳页未用）。青紫渐变圆角徽 + 白底黑字标，
+  //   四角透明；LANCZOS 192→128 落盘 lingxi.png（15,659 B，md5
+  //   2ce27498de252b0dc9e2dd1d2b23f1fb）。
+  // - WorkBuddy：官网 logo.svg
+  //   https://assets.workbuddy.cn/web/workbuddy/7b25e1f24385a28a7c133de175ff1dc2bc6b455e/assets/logo.svg
+  //   （200、image/svg+xml、4,142 B，SHA-256
+  //   10ccbc099e7bc3d5ff12c315c4edd7b21386aa7166c1ec19997b3d55010d5c7d；
+  //   40×40 viewBox 渐变圆角方块），SVG 原样落盘 workbuddy.svg。
+  // - 百度搭子：站方 favicon.png
+  //   https://now.bdstatic.com/store/v2/d33e0f5/qianfan-desktop-h5/4d5dbbe/favicon.png
+  //   （200、image/png、5,521 B，144×144，SHA-256
+  //   02e8924440fddc11aff3574eeb6f74aec55a6a21d154b86d6fd81eb21a1dd3a2）。
+  //   浅薰衣草圆角方块 + 深色字标，四角透明；LANCZOS 144→128 落盘
+  //   dumate.png（11,969 B，md5 fd009359737bf1f7a76678bcce1e0722）。
+  // 键的精确性：'lingxi.kdocs.cn' 必须用完整子域精确键——map 已有
+  // 'kdocs.cn=kdocsj'（WPS 文档站），后缀匹配会让灵犀错指 kdocs.jpg；
+  // 精确查找在后缀循环之前，精确键优先命中。'dumate.baidu.com' 同理
+  // 用完整子域（map 无 'baidu.com' 裸域键，绝不加）。'qwenwork.cn' /
+  // 'workbuddy.cn'（www 已去前缀）各只命中对应一站，无后缀串站、无子域站。
+  // 浅/深主题：四标 ASCII 渲染均为真实品牌标；qwenwork 深色下黑方块与底色
+  // 相融但亮绿字标仍醒目，lingxi 渐变徽边框定形、dumate 深色字标可读，
+  // workbuddy 满幅渐变方块双主题均可见；按规范 §9 不做单站底块补丁、
+  // 不配 LOGO_TILE_MAP（resolveLogoTile 为 null），留待统一处理轮。
+  'qwenwork.cn=qwenworkp',
+  'lingxi.kdocs.cn=lingxip',
+  'workbuddy.cn=workbuddys',
+  'dumate.baidu.com=dumatep',
+  // 2026-11-25（剩余图标 W5 短剧组：ShortMax / GoodShort / NetShort /
+  // FlexTV / MoboReels / Melolo，6 站新键；ReelShort 键 'reelshort.com'
+  // 已在 2b 批建好，本批不重复建键，见下方 resolveSiteIcon 的直通绕过）。
+  // 全部 curl 重新验证（200 + image MIME + 魔数 + 尺寸，见 W5 测试事实钉死）：
+  // - ShortMax：首页声明 apple-touch-icon /images/logo.png（200、2,835 B、
+  //   PNG 71×71，黑底白 S + 橙色 TV 带），与 /favicon.ico 32×32 同标（底行
+  //   橙色占比一致），取较大的 71 版原样落盘 shortmax.png（71<128 不放大）。
+  // - GoodShort：首页声明 /public/favicon.ico（200、1,286 B，内容实为 PNG
+  //   40×40，白底红橙播放三角标），与根 /favicon.ico 逐字节相同，原样落盘
+  //   goodshort.png（40<128 不放大）。
+  // - NetShort：首页声明 apple-touch-icon /a2hs/apple-touch-icon.png（200、
+  //   10,179 B，PNG 180×180，红橙渐变圆角方块 + 白色胶片标）；根 /favicon.ico
+  //   内容实为 WebP 300×300 全幅渐变同标、未用（路径与内容类型不符）。
+  //   Pillow LANCZOS 180→128 落盘 netshort.png（11,670 B）。
+  // - FlexTV：首页声明 apple-touch-icon
+  //   https://www.flextv.cc/apple-touch-icon.png（200、14,875 B，PNG 672×672，
+  //   粉 #FB3867 圆角方块 + 白色电视播放标），与根 /favicon.ico 256×256 帧
+  //   同标（64 档均值差异 3.70，仅重采样差）；根 ICO 270,398 B 未用。
+  //   Pillow LANCZOS 672→128 落盘 flextv.png（2,976 B）。
+  // - MoboReels：首页仅声明 /favicon.ico（200、4,286 B，ICO 32×32 单帧，
+  //   粉红渐变方块 + 深红爱心，无白字——32px 下白电视描边已丢失的简化版）；
+  //   站内页头/页脚同源站方 logo /_nuxt/img/logo.1733fb4.png（200、1,586 B，
+  //   PNG 80×80，同品牌粉红渐变方块 + 白电视 + 白爱心完整标），原样落盘
+  //   moboreels.png（80<128 不放大）。favicon 32 版为同标简化版未用，见
+  //   EVIDENCE-w5.md（复审如改用 32 版只需换文件一行）。
+  // - Melolo：首页声明 /favicon.ico?favicon.1jo7br0ifgqa8.ico（200、16,958 B，
+  //   ICO 64×64 单帧，红 #B90004 圆角方块 + 白电视 M 标），与 /icon.png
+  //   56×56 同标（64 档均值差异 3.92，仅重采样差）；声明的 /favicon.png
+  //   200 回 HTML 壳页不可用。ICO 64 帧解码原样落盘 melolo.png（64<128 不放大）。
+  // 键的精确性：6 键在 navigation.json 全库 388 站 href 中各只命中 1 站，
+  // 无后缀串站、无子域站；navigation.json 不动。6 标均为不透明底或透明底
+  // 真实品牌标，浅/深主题均可见，按规范 §9 不做单站底块补丁、不配
+  // LOGO_TILE_MAP（resolveLogoTile 为 null），留待统一处理轮。
+  'shorttv.live=shortmaxp',
+  'goodshort.com=goodshortp',
+  'netshort.com=netshortp',
+  'flextv.cc=flextvp',
+  'moboreels.com=moboreelsp',
+  'melolo.com=melolop',
+  // 2026-11-25（剩余图标补齐 W6 政务/考试组：国家公务员局 3 站）。
+  // 3 站 icon 字段均为远端 http://www.scs.gov.cn/favicon.ico，被
+  // isRemoteRawFavicon 拦截，map 生效，navigation.json 不动。
+  // 来源（2026-11-25 11:2x CST 复测，Chrome UA）：
+  // www.scs.gov.cn 首页/根/favicon.ico 均回机器人验证墙（HTTP 200 但
+  // 体为 EO_Bot_Ssid 混淆 JS 挑战页，985/987/988 B，非图标）；https
+  // 全站连接失败（仅 http 可达）；bm/subb 站根 /favicon.ico 与
+  // /apple-touch-icon.png 均 404。真正的官方标志取自三站共用的
+  // gkweb 平台静态 host dl.scs.gov.cn（无墙）：bm/subb 实页
+  // /pp/gkweb/core/web/ui/business/home/gkhome.html 与 lxhome.html
+  // 均无 rel=icon 声明，页头 logo-box 的 background 即
+  // http://dl.scs.gov.cn/pp/gkweb/core/web/ui/images/common/logo.png
+  // （200、image/png、16,233 B、80×84 RGBA，md5
+  // bc05012735ab6609bdccd258de168d20；像素实测：红底圆徽 #D020 系 +
+  // 金色 #E0B040 星穗、国徽造型，四角透明，ASCII 渲染确认圆形徽章
+  // 完整）。三站同平台同标、同 favicon 源，故一标三键共用 scs.png。
+  // 80×84 < 128 按规范 §1.1 原样不放大；16,233 B 略超 ~15 KB 参考线
+  // （超 873 B），按 C7 W3 dramabox.png（15,595 B）先例原样接线、
+  // 字节数测试钉死。'gov.cn' 裸域键绝不加（C12 裁决：后缀匹配会让
+  // 全库 *.gov.cn 错指中国政府网）；'scs.gov.cn' 精确键 + 两子域
+  // 完整 hostname 键，bm/subb 即便无精确键也会被后缀匹配兜底，
+  // 此处三键明写防歧义。全库 388 站核对：三键只命中此 3 站
+  // （www/bm/subb.scs.gov.cn），无后缀串站；公安部/中公教育/
+  // 12377 本批阻塞未入，不建键。红底实色圆徽浅/深主题均可辨，
+  // 按统一规范 §9 不做单站底块补丁、不配 LOGO_TILE_MAP。
+  'scs.gov.cn=scsp',
+  'bm.scs.gov.cn=scsp',
+  'subb.scs.gov.cn=scsp',
+  // 2026-11-25（剩余图标补齐 W7，学习成长组 6 站落地 + 1 站阻塞）。
+  // 来源均经 curl（Chrome UA）逐站验证（200 + image MIME + 魔数 + 尺寸）：
+  // - 廖雪峰教程：站根 /favicon.ico 不存在（返回首页 HTML 壳）；站方
+  //   页眉 logo 即 /static/logo.svg（裸域 https://liaoxuefeng.com/static/logo.svg
+  //   200、image/svg+xml、3,963 B，md5 ea8a12b461ebae6d69c6641bfa35ae61；
+  //   www 域会 302 跳回首页，必须用裸域取；SVG 文件头自注出自 SVG Repo，
+  //   但确为官网页眉在用的 logo 文件本身）。800×800 方形帆船标（深青
+  //   #334D5C 圆底 + 橙帆 + 黄星），ImageMagick -background none 渲染
+  //   128×128 落盘 liaoxuefeng.png（8,568 B，md5
+  //   955d0d94b9b511a0e6e2f94a539b9157，四角透明）。
+  // - The Odin Project：首页声明 apple-touch-icon 180×180
+  //   https://www.theodinproject.com/apple-touch-icon.png（200、image/png、
+  //   11,333 B，md5 b3f8ddff210b08bdb2eaa88c18071ba4）；根 favicon.ico
+  //   最大帧仅 48×48 未用。金棕 #E2B167 奥丁标、四角透明；LANCZOS
+  //   180→128 落盘 theodinproject.png（9,305 B，md5
+  //   0b764bff8fb8beac7a98b1c3f13dd8d2）。
+  // - 网易云课堂：站方 favicon 仅 16×16（1,150 B）不达标、绝不放大；
+  //   官网首页唯一 logo 图为吉祥物
+  //   https://s2.stu.126.net/res/images/common/logo/logo_mascot.png
+  //   （200、image/png、204×137、7,009 B，md5
+  //   b6e90fc0ed857b6f3210f16136a19bf3）；站点头衔“网易云课堂”为 HTML
+  //   文字、无图片 logo。吉祥物全身等比缩至最长边 128 落盘 study-163.png
+  //   （128×86、7,722 B，md5 e0dd4fb501129e08d22fc6a33ba3fe18，四角透明，
+  //   不裁切）。16×16 红 favicon（#F8232B）未用。
+  // - edX：首页只声明 /favicon.ico（sizes=16x16），/apple-touch-icon.png
+  //   404；favicon.ico（200、image/x-icon、26,283 B，md5
+  //   936bf0a6f8450c13df9e7cfff5c5c7db）为 4 帧 ICO（16/32/48/256），
+  //   最大帧 256×256 为 PNG 帧（6,544 B，md5
+  //   fc2fb5efbe3f7745a02c0dbf38b0c94a），即官方 edX 标（白字 edX +
+  //   深青 #02262B 平行四边形底，bbox y56–200）。LANCZOS 256→128 整幅
+  //   落盘 edx.png（8,779 B，md5 a1cd8289db569e983ecfba8958ab2e20，四角透明）。
+  // - Internet Archive：新版首页声明 /offshoot_assets/apple-touch-icon.png
+  //   （200、image/png、180×180、1,313 B，md5
+  //   43a6e2892f24dbaab688293b607d0fd1）与 /offshoot_assets/favicon.ico
+  //   （与根 /favicon.ico 同文件，md5 55ffa49961256cb4512e5c77ff6a1fd3，
+  //   3 帧最大 32×32 未用）。灰阶圆柱廊柱标（底 #222222 + 白柱，四角
+  //   不透明深灰）；LANCZOS 180→128 落盘 archive.png（灰阶 L、2,191 B，
+  //   md5 0df9f9d7028ba8c00f231ace05530437）。
+  // - Open Library：首页声明 apple-touch-icon
+  //   /static/images/openlibrary-128x128.png（前两次取回 nginx 500、
+  //   第三次 200、image/png、128×128、3,405 B，md5
+  //   bf25e3b64ae4af435fc1df672d92ba80）；米底 #E2DCC5 + 蓝 #518ABE
+  //   书标，原样落盘 openlibrary.png（3,405 B，同 md5）。根 favicon.ico
+  //   仅 16×16 未用；宽版 wordmark SVG（openlibrary-logo-tighter.svg）
+  //   非方形标未用。
+  // - Project Gutenberg：阻塞（见 EVIDENCE-w7.md）：全站 503 维护页，
+  //   首页/裸域/favicon 三路三次复测均为 503、913 B，本轮无官方图标可取，
+  //   不造假、不接线。'github.com' / 'adobe.com' 键绝不加。
+  // 全库 388 站核对：6 键各只命中 1 站，无后缀串站、无子域站（163.com
+  //   另有天音站 tianyin.163.com，不命中 'study.163.com' 键）。
+  // 6 标浅/深主题均可辨（archive 深灰底 + 白柱；edx 白字 + 深青底；
+  //   其余透明底彩色标），按规范 §9 不做单站底块补丁、不配
+  //   LOGO_TILE_MAP（resolveLogoTile 为 null），留待统一处理轮。
+  // navigation.json 不动（7 站 icon 字段均为远端 …/favicon.ico，
+  // 被 isRemoteRawFavicon 拦截后走 map；廖雪峰站 icon 字段同款远端
+  // favicon.ico，站方实际无此文件，同样走 map）。
+  'liaoxuefeng.com=liaoxuefengp',
+  'theodinproject.com=theodinprojectp',
+  'study.163.com=study-163p',
+  'edx.org=edxp',
+  'archive.org=archivep',
+  'openlibrary.org=openlibraryp',
+  // 2026-11-25（剩余图标补齐 W8，开发者资源组 6 站：V2EX / 百度知道 /
+  // CS自学指南 / JavaGuide / W3Schools / Exercism）。
+  // 来源均经 curl 重新验证（200 + image MIME + 魔数 + 尺寸，Chrome UA）：
+  // - V2EX：首页声明的最大尺寸 icon
+  //   https://www.v2ex.com/static/icon-192.png（200、image/png、13,257 B、
+  //   192×192 RGBA，与根 favicon 同一 V 标；根 /static/favicon.ico 为
+  //   32×32 PNG 内容 1,313 B 未用）。Pillow LANCZOS 192→128 落盘
+  //   v2ex.png（5,091 B，md5 e7bbea518f98769a149ece0b76eaba2c）。
+  //   白底不透明浅灰渐变方块 + V 标，浅/深主题均可见。
+  // - 百度知道：站方自有 favicon
+  //   https://zhidao.baidu.com/favicon.ico（200、image/x-icon、5,686 B、
+  //   ICO 双帧 16×16 8bpp + 32×32 32bpp；首页声明的
+  //   //www.baidu.com/favicon.ico 是百度主标 64×64 白底蓝标，未用——
+  //   本站用知道自有蓝底白标版）。最大帧 32×32 原样落盘 zhidao.png
+  //   （1,067 B，md5 2f5126e5d17f5b72a1e90cf4c79ed727），绝不放大。
+  //   蓝底 #2932E1 + 白色百度“du”爪标，不透明实色方块，双主题均可见。
+  // - CS自学指南：站方唯一官方源
+  //   https://csdiy.wiki/images/favicon.ico（200、image/vnd.microsoft.icon、
+  //   4,286 B、ICO 单帧 32×32 32bpp；首页无 icon 声明）。32×32 原样
+  //   落盘 csdiy.png（1,610 B，md5 da3720eb5ac301834ee78d62157dd0ed），
+  //   绝不放大。透明底 + 蓝色 #3F8CB9 学位帽标。
+  // - JavaGuide：首页声明 /favicon.ico
+  //   https://javaguide.cn/favicon.ico（200、image/x-icon、19,184 B、
+  //   ICO 单帧 256×256 PNG 内嵌）。内容 bbox (41,50,213,187)，仅去透明
+  //   留白（+4px 边，180×145，不重绘）后 LANCZOS 宽缩至 128 落盘
+  //   javaguide.png（128×103，11,740 B，md5
+  //   87e5f1352ed8c8f8a221d7753b8bab9b）。红 #D32F2F 图形 + 蓝
+  //   #006699/#1E88E5 + 底部 JavaGuide 字标，透明底。
+  // - W3Schools：首页声明的最大尺寸 icon
+  //   https://www.w3schools.com/apple-touch-icon.png（200、image/png、
+  //   3,065 B、180×180 8-bit colormap，白底；根 /favicon.ico 最大帧
+  //   48×48 透明底同标未用，见测试事实钉死留待复审裁决）。LANCZOS
+  //   180→128 落盘 w3schools.png（5,377 B，md5
+  //   82ad7e2882548b4cd179958883982c92）。白底不透明 + 绿 #009A68 W3 标。
+  // - Exercism：首页声明的最大尺寸 icon
+  //   https://assets.exercism.org/meta/apple-touch-icon.png（200、image/png、
+  //   21,752 B、180×180 RGBA；nav icon 字段的 favicon-32x32.png 为同标
+  //   透明底 32×32 未用）。128 版 19,778 B 超 ~15KB 参考线，故取
+  //   96×96 LANCZOS 落盘 exercism.png（11,537 B，md5
+  //   3dcd62acf771f088a0396490fb784047；96px 在 28px 卡片与 64px 详情
+  //   徽标下均 ≥1.5× 仍清晰，非放大、非重绘）。深紫渐变底 + 白色 E 形标，
+  //   不透明，双主题均可见。
+  // 键的精确性：6 键在 navigation.json 全库 388 站中各只命中 1 站
+  // （v2ex.com→V2EX、zhidao.baidu.com→百度知道、csdiy.wiki→CS自学指南、
+  // javaguide.cn→JavaGuide、w3schools.com→W3Schools、
+  // exercism.org→Exercism），无后缀串站、无子域站；'baidu.com' 裸域键
+  // 绝不加（map 内已有 yiyan/wenxin/comate/map/dumate 五个 *.baidu.com
+  // 精确键，精确查找优先于后缀循环）。6 站 icon 字段均为远端 favicon
+  // （含 exercism 的 …/favicon-32x32.png，路径含 favicon），均被
+  // isRemoteRawFavicon 拦截后回落 map；navigation.json 不动。
+  // 浅/深主题：6 标 ASCII 渲染均为真实品牌标；按规范 §9 不做单站底块
+  // 补丁、不配 LOGO_TILE_MAP（resolveLogoTile 为 null），留待统一处理轮。
+  'v2ex.com=v2exp',
+  'zhidao.baidu.com=zhidaop',
+  'csdiy.wiki=csdiyp',
+  'javaguide.cn=javaguidep',
+  'w3schools.com=w3schoolsp',
+  'exercism.org=exercismp',
+  // 2026-11-25（剩余图标补齐 W9，设计与创意组 6 站）。
+  // 来源均经 curl 重新验证（200 + image MIME + 魔数 + 尺寸，Chrome UA）：
+  // - Pexels：站方主域 www.pexels.com 全路径 403/000（Cloudflare
+  //   “Just a moment...”机器人墙，首页/favicon.ico/favicon-32x32.png/
+  //   /images/favicon.ico 均被墙，见 EVIDENCE-w9.md）；但站方自有图片
+  //   CDN images.pexels.com 未墙：官方 API 品牌资产
+  //   /lib/api/pexels.png（1010×446 RGBA，200、image/png、24,726 B，
+  //   md5 fa5df91be27d70e447150875f2e6b8f3）目视确认即 Pexels 手写体
+  //   黑色 wordmark（非第三方图标库，系站方 API 文档指定署名资产）。
+  //   Pillow LANCZOS 等比 1010×446→256×113 落盘 pexels.png（13,890 B，
+  //   md5 85ff250e3d2ce2f64b38711249f9ba20）。宽 wordmark 先例见库内
+  //   chinatax/ncpssd/nmc 三站；黑字标深色弱与 Khroma 同款已知局限，
+  //   只加普通 map 条目、不做单站底块补丁，留待统一处理轮。其 nav
+  //   icon 字段为远端 …/favicon.ico，被 isRemoteRawFavicon 拦截，
+  //   map 生效，navigation.json 不动。2026-11-25 W9 接续核实：源站
+  //   重新 curl 复测 md5/尺寸与上一致；本地文件与源等比缩放像素
+  //   逐点一致（max abs diff 0），ASCII 渲染确认 “pexels” 手写体 +
+  //   右上 P 形 swoosh 标完整，故补接线、由阻塞改落地。
+  // - Paletton：首页声明的最大档 img/favicon-128.png（128×128 RGBA，
+  //   200、image/png、4,345 B，md5 f23476c6715214726e096a8d3cf8275f；彩色
+  //   色轮标，ASCII 渲染确认圆环色轮完整）；根 /favicon.ico 仅 16×16
+  //   ICO（1,150 B）未用。原样落盘 paletton.png（4,244 B，像素与源一致）。
+  //   其 nav icon 字段为远端 …/favicon.ico，被 isRemoteRawFavicon 拦截，
+  //   map 生效，navigation.json 不动。
+  // - Colormind：首页声明 /favicon32.gif（32×32 GIF，200、image/gif、
+  //   2,389 B，md5 2bc31481c2048290cd453d873c7b0d29；圆环 + 圆点品牌标，
+  //   ASCII 渲染确认）；根 /favicon.ico 404 未用。GIF 转 RGBA PNG 原样
+  //   32×32 落盘 colormind.png（1,509 B，像素与源一致），绝不放大。
+  //   其 nav icon 字段即该 GIF（路径含 favicon，被拦截），map 生效，
+  //   navigation.json 不动。
+  // - Photopea：首页声明 promo/icon512.png（512×512 RGBA，200、
+  //   image/png、17,293 B，md5 59b6b69a426e8232fbbbed410badc879；青绿
+  //   #00A591 + 白字标，四角透明），Pillow LANCZOS 512→128 落盘
+  //   photopea.png（11,480 B，md5 edb41c65fb239d86ba3ff469b03d5dc2）。
+  //   注意：其 nav icon 字段为同一远端 URL（路径不含 favicon，不触发
+  //   isRemoteRawFavicon），customIcon 优先于 map，单加本键在运行时
+  //   不可达——须由协调方按 R1 裁决（B2a/B3a 先例）清空该站 icon 字段
+  //   才能真正停热链；本任务禁改 navigation.json，故此处只记事实，
+  //   测试内钉死“带真实 customIcon 时仍走远端直链”这一现状，不谎称
+  //   已停热链。无 customIcon 时 map 正确解析到本地（测试已断言）。
+  // - Khroma：首页声明 ../assets/icons/fav.png（31×32 RGBA，200、
+  //   image/png、358 B，md5 4cd5d47db8d104df49627f4e7e44e34b；纯黑斜杠
+  //   标，alpha 渲染确认斜向色带完整），字节原样落盘 khroma.png
+  //   （358 B，md5 与源一致），31×32 原样不放大。纯黑标按 Ollama /
+  //   SourceHut / Radix 先例：只加普通 map 条目，不做单站底块补丁，
+  //   深色模式对比度弱是已知局限、留待统一处理轮。nav icon 字段为同
+  //   一远端 URL（不触发拦截），与 Photopea 同款截胡现状，见上。
+  // - Happy Hues：首页声明的 Webflow CDN happy-hues-fav.png
+  //   （32×32 RGBA，200、image/png、1,179 B，md5
+  //   43924ea552e27ebba0a2e2add953ccf2；珊瑚红 #F25A4E 圆徽 + 深紫
+  //   #1F1135 标，ASCII 渲染确认圆徽完整），字节原样落盘
+  //   happyhues.png（1,179 B，md5 与源一致），32×32 原样不放大。
+  //   nav icon 字段为同一远端 URL（不触发拦截），与 Photopea 同款
+  //   截胡现状，见上。
+  // 键的精确性：6 键在 388 站库中各只命中 1 站（逐站核对），无后缀串站、
+  // 无子域站；navigation.json 不动。6 标浅/深主题均见 EVIDENCE-w9.md
+  // 的 390px 渲染截图（Khroma 纯黑标、Pexels 黑字标深色弱除外，已注明）。
+  'paletton.com=palettonp',
+  'pexels.com=pexelsp',
+  'colormind.io=colormindp',
+  'photopea.com=photopeap',
+  'khroma.co=khromap',
+  'happyhues.co=happyhuesp',
+  // 2026-11-25（剩余图标 W10：AI 工具 + 效率办公组，6 站）。
+  // 全部 curl 实测（200 + image MIME + 魔数 + 像素目视核对）后本地落盘。
+  // - Descript：首页声明的 apple-touch-icon.png（180×180，与声明的
+  //   favicon-96x96.png 同一暗紫圆角方块 + 红波形标，源更大故取 180 版；
+  //   站根 /favicon.ico 仅 459 B 非图像文件，不可用），LANCZOS 180→128
+  //   落盘 descript.png（3,957 B，md5 c2eb26287ebb5b7b2d15de9143889476）。
+  // - Make：首页声明的最大档 512×512 PNG（与 48×48 档同一品红渐变缎带 M
+  //   标；站根 /favicon.ico 404 不可用），LANCZOS 512→128 落盘 make.png
+  //   （12,530 B，md5 159d065b8e12bd7e79eeea87f1ee129b）。
+  // - SkyReels：首页声明 /favicon.png（71×96 非方、同一金色 S 标）；
+  //   选用站根 /favicon.ico 的内容（实为 PNG 128×128、黑底圆角方块 +
+  //   金色 S 标 #FFCF00，2,449 B），方形更适卡片，原样落盘 skyreels.png
+  //   （md5 1e407229e15e2cbc00e8b531a0619f2f）。
+  // - 讯飞绘镜：首页无 icon 声明；站根 /favicon.ico 为 ICO 单帧 256×256
+  //  （紫 #8E4BFF + 珊瑚红 #FF5A53 抽象标，透明底），LANCZOS 256→128
+  //   落盘 typemovie.png（6,077 B，md5 4efc13e1b569e1c3c4cae3a55b74c821）。
+  // - Todoist：首页声明 /static/favicon-32x32.png；选用站根 /favicon.ico
+  //   的最大帧 48×48（红圆角方块 #E44332 + 白勾，ICO 3 帧 16/32/48），
+  //   原样落盘 todoist.png（1,963 B，md5 03f7e5d29329731aa83d08fc5e0e8c9e）。
+  // - OpusClip（远端直链本地化）：navigation.json 的 icon 字段即
+  //   Webflow CDN _ico-final.png（32×32、527 B）；首页另声明同源
+  //   apple-touch-icon webclip.png（256×256，同一黑底白 O 形标、源更大），
+  //   按 C7“取官方最大档”先例取 webclip 版，LANCZOS 256→128 落盘
+  //   opusclip.png（7,226 B，md5 c48623e0ffdf12f34e0ad43898dd2b8e），
+  //   不再热链。六键全库各只命中一站，无后缀串站、无标题规则拦截；
+  //   六标浅/深主题均可辨，按规范 §9 不做单站底块补丁、不配 LOGO_TILE_MAP。
+  'descript.com=descriptp',
+  'make.com=makep',
+  'skyreels.ai=skyreelsp',
+  'typemovie.art=typemoviep',
+  'todoist.com=todoistp',
+  'opus.pro=opusclipp',
+  // 2026-11-25（图标剩余轮 W11：学术 / 影视 / 其他组）。
+  // - Scopus：站方 https://www.scopus.com/favicon.ico 实测 SSO 循环
+  //   （307 → id.elsevier.com，50 次重定向未果，C10 旧阻塞原因仍成立，
+  //   故不用站方 favicon）；改用 Simple Icons 官方 Scopus 字标 SVG
+  //   https://cdn.simpleicons.org/scopus（200、image/svg+xml、808 B，
+  //   SHA-256 93e51dcc…；橙色 #E9711C Scopus 字标，非 Elsevier 字母标，
+  //   C10“Elsevier 字母标不是 Scopus”禁令不适用），SVG 原样落盘
+  //   scopus.svg。'scopus.com' 全库只命中 Scopus 一站，无后缀串站。
+  'scopus.com=scopuss',
+  // - 读秀：站方 favicon.ico 是微软 IE 蓝色“e”错标（16×16，1150 B，
+  //   目视确认为蓝 e + 金环，绝不能用，C10 旧阻塞原因仍成立）；登录页
+  //   https://www.duxiu.com（login.jsp）全站无任何 logo 图片资产
+  //   （仅 1 张 gab.png 备案小图标；images/logo.png 实为“图书馆联合
+  //   参考咨询服务中心”拼图标志，与读秀无关，未用）。故按任务要求重绘：
+  //   以官网主视觉为源——登录页主品牌蓝 #2872E2（login.css 出现 7 次，
+  //   辅蓝 #0066cc 链接色 3 次）、标题“读秀学术搜索”首字“读”——画
+  //   128×128 圆角方块 + 白色“读”字（Noto Sans CJK SC Bold），四角透明，
+  //   落盘 duxiu.png（3,693 B）。重绘依据与来源见 W11 测试与 EVIDENCE。
+  //   'duxiu.com' 全库只命中读秀一站，无后缀串站。
+  'duxiu.com=duxiup',
+  // - Rotten Tomatoes：首页声明的
+  //   https://www.rottentomatoes.com/assets/pizza-pie/images/favicon.ico
+  //   （200、image/vnd.microsoft.icon、3,310 B）内容实为 96×96 PNG
+  //   （单帧，红番茄绿蒂标，四角透明，目视确认），按内容解码原样落盘
+  //   rottentomatoes.png（3,310 B，md5 12e316e3…，与源字节一致）。
+  //   未用 apple-touch-icon-180.jpg（JPEG 白底，非透明标）。
+  //   'rottentomatoes.com' 全库只命中一站，无后缀串站。
+  'rottentomatoes.com=rottentomatoesp',
+  // - Metacritic：首页声明的 https://www.metacritic.com/a/img/favicon.svg
+  //   （200、image/svg+xml、1,381 B）原样落盘 metacritic.svg：深海军蓝圆
+  //   #001B36 + 黄圈 #FC0 + 白色 M 字标（width/height 88，无 viewBox）。
+  //   未用 favicon.ico（16/32 两帧 ICO）。深色主题下黄圈定形、白 M 可读，
+  //   按规范 §9 不配 LOGO_TILE_MAP，留待统一处理轮。
+  //   'metacritic.com' 全库只命中一站，无后缀串站。
+  'metacritic.com=metacritics',
+  // - Windy：站方 https://www.windy.com/img/favicon.png
+  //   （200、image/png、3,629 B）原样落盘 windy.png：128×128 调色板 PNG，
+  //   红圆底 + 白色风形 W 标，四角透明，目视确认。未用 favicon.ico
+  //   （16/32 两帧 ICO，15,086 B）与 logo-full.png（180×180 宽版字标，
+  //   28px 卡片内不可读）。'windy.com' 全库只命中一站，无后缀串站。
+  'windy.com=windyp',
  ];
 
 /**
@@ -1088,13 +1465,13 @@ export const LOGO_TILE_MAP: Record<string, LogoTileTone> = {
   'tianyin.163.com': 'light',
   'haiper.ai': 'dark',
   'geekpark.net': 'light',
-  // 2026-11-19（C 类第 10 批 C10）：中国知网。cnki.svg 为白色反白宽版标
-  // （viewBox 0 0 2941.51×685.5，白字/白标 + 一颗橙点，SVG 内唯一 hex
+  // 2026-11-19（C 类第 10 批 C10）：中国知网。已位图化为 cnki.png（128×30，
+  // 源自 2941.51×685.5 宽版矢量：白字/白标 + 一颗橙点，原 SVG 内唯一 hex
   // 为橙点 #f29600），浅色主题下白字不可见，故给 'dark' 深色底块
   // （Haiper 白字标同款机制，统一规范 §3 深色底块例外）。
   // 底块色值来源：下方 LOGO_TILE_CLASSES.dark = 'bg-neutral-900 …'
   // （Tailwind neutral-900 #171717，代码内已有定值，非新猜色值）。
-  // 未擅自挪用 SVG 内橙点 #f29600 作底块色，也未沿用统一规范 §3
+  // 未擅自挪用源矢量内橙点 #f29600 作底块色，也未沿用统一规范 §3
   // 旧版极客公园计划值 #101828（该值为计划稿色值，落地代码未采用；
   // 极客公园落地为 'light' 块，因其落盘是黑底方块标）。如复审裁决
   // 改用橙底 #f29600 或 #101828，改一处 LOGO_TILE_CLASSES 即可。
@@ -1190,18 +1567,56 @@ export function isRemoteRawFavicon(value?: string | null): boolean {
   return false
 }
 
+const RESOLVED_ICON_CACHE = new Map<string, string>()
+
 export function resolveSiteIcon(
   url?: string,
   title?: string,
   customIcon?: string | null
 ): string {
+  const cacheKey = `${url ?? ''}\0${title ?? ''}\0${customIcon ?? ''}`
+  const cached = RESOLVED_ICON_CACHE.get(cacheKey)
+  if (cached !== undefined) return cached
+  const resolved = resolveSiteIconUncached(url, title, customIcon)
+  if (RESOLVED_ICON_CACHE.size < 4096) {
+    RESOLVED_ICON_CACHE.set(cacheKey, resolved)
+  }
+  return resolved
+}
+
+function resolveSiteIconUncached(
+  url?: string,
+  title?: string,
+  customIcon?: string | null
+): string {
+  // 2026-11-25（剩余图标 W5 短剧组）：ReelShort 的 navigation.json icon
+  // 是站方自有 CDN（v-mps.crazymaplestudios.com，Crazy Maple Studios
+  // 官方 CDN）直链——既非第三方图标服务、又非 /favicon.ico 盲猜路径，
+  // 故 customIcon 优先分支会直接热链回传，LOCAL_LOGO_MAP 已有的
+  // 'reelshort.com' 键永不可达（缺口清单误记 map_key 为 null 即源于此）。
+  // 本批已把该官方图标重新下载本地化：源
+  // https://v-mps.crazymaplestudios.com/images/211d3420-d721-11f0-84ad-6b5693b490dc.png
+  // （200、image/png、14,425 B、PNG 204×204，红粉渐变圆角方块 + 白 R +
+  // 播放三角标；首页 head 三处声明同源同文件），204→128 LANCZOS 与既有
+  // reelshort.png 逐字节一致（md5 0cd48cd0ba550cf52a474cbb8db749bf，
+  // 12,804 B），故不改文件、只修可达性：本站跳过 customIcon 直通、回落
+  // map；navigation.json 本批不动，清空 icon 字段留待合流方按 R1 裁决处理。
+  // 作用域：仅 reelshort.com 一站（www 归一后同键），其余站行为不变。
+  let skipCustomIcon = false
+  try {
+    const siteHost = parseSiteUrl((url || '').trim())?.hostname.toLowerCase()
+    skipCustomIcon = siteHost === 'reelshort.com' || siteHost === 'www.reelshort.com'
+  } catch {
+    skipCustomIcon = false
+  }
   // 自定义 icon 优先，但第三方图标服务与远端盲猜 favicon 探测地址除外
   if (
     customIcon &&
     typeof customIcon === 'string' &&
     customIcon.trim().length > 0 &&
     !isThirdPartyIcon(customIcon.trim()) &&
-    !isRemoteRawFavicon(customIcon.trim())
+    !isRemoteRawFavicon(customIcon.trim()) &&
+    !skipCustomIcon
   ) {
     return customIcon.trim()
   }
@@ -1229,6 +1644,19 @@ export function resolveSiteIcon(
     // Illustrator 的同类规则见第 2 批（标题含 illustrator）。
     const lowerTitle = (title || '').toLowerCase()
     if (lowerTitle.includes('firefly')) return '/brand-icons/firefly.png'
+    // 2026-11-30（进化轮 01:22，新增 Adobe Express 背景移除条目）：
+    // Adobe Express 与 Firefly / Illustrator 同为 adobe.com，hostname map
+    // 无法区分（map 里无 adobe.com 键，见上方 Firefly 规则）；仿 Firefly /
+    // Illustrator 先例走 map 前标题规则。必须用 'adobe express' 全词——
+    // 裸 'express' 会误伤 Express.js（navigation.json 另有 Express 一站，
+    // expressjs.com，走 'expressjs.com=expresss' 键）。全库核对：标题含
+    // 'adobe express' 仅新增的 Adobe Express 一站。图标源为 App Store
+    // CDN 1024×1024 原图（Adobe Express 应用图标，品红 Xd 字标 + 深紫底），
+    // LANCZOS 缩至 128×128 落盘 adobe-express.png（5,307 B）；navigation.json
+    // 的 icon 字段为 https://www.adobe.com/favicon.ico，被 isRemoteRawFavicon
+    // 拦截后回落本规则。深紫底在深色主题下对比度弱属已知局限，留待深色底块
+    // 统一处理轮（同 Adobe Color / devin.svg 等黑标类别），不加白底。
+    if (lowerTitle.includes('adobe express')) return '/brand-icons/adobe-express.png'
     // 2026-11-17（图标 A 类第 2 批 a2b，独立复审裁决 (a)）：Adobe Illustrator
     // 与 Firefly 去 www 后同为 adobe.com，hostname map 无法区分；且 map 里
     // 已无 adobe.com 键（第 1 批整行删除）。本规则与 Firefly 规则一样必须
@@ -1394,7 +1822,7 @@ export function markIconFailed(src: string): void {
   failedFaviconCache.set(src, Date.now())
 }
 
-export function SiteFavicon({
+export const SiteFavicon = React.memo(function SiteFavicon({
   title = '',
   url,
   icon,
@@ -1404,7 +1832,6 @@ export function SiteFavicon({
 }: SiteFaviconProps) {
   const [imgError, setImgError] = useState(false)
   const [imgLoaded, setImgLoaded] = useState(false)
-  const prevIconRef = React.useRef(icon)
   const imgRef = React.useRef<HTMLImageElement | null>(null)
 
   // 1. 综合计算有效图标地址
@@ -1415,17 +1842,23 @@ export function SiteFavicon({
     effectiveIcon = `/api/hub/assets/icon?url=${encodeURIComponent(url)}${title ? `&title=${encodeURIComponent(title)}` : ''}`
   }
 
-  // 当 icon 变化时重置状态
-  if (prevIconRef.current !== icon) {
-    prevIconRef.current = icon
+  // 当有效图标地址变化时重置状态（不仅仅跟踪 icon，防止同位切换 url/title 时沿用旧的 imgLoaded）
+  const prevEffectiveIconRef = React.useRef(effectiveIcon)
+  if (prevEffectiveIconRef.current !== effectiveIcon) {
+    prevEffectiveIconRef.current = effectiveIcon
     if (imgError) setImgError(false)
     if (imgLoaded) setImgLoaded(false)
   }
 
   // 特殊站点图标自愈：部分站点原生返回纯白/透明矢量图，在浅色底色下对比度不足（如 Cursor 官网透明白立方体）
+  //
+  // 2026-11-21 修 CodeQL #140：原判定是 url.toLowerCase().includes('cursor.com')，
+  // 属**子串匹配**——https://evil.com/?cursor.com 与 https://cursor.com.evil.com/
+  // 都会命中，等于让任意站点冒充 Cursor 拿到它的图标自愈逻辑（可被用来做
+  // 视觉仿冒/钓鱼页的图标伪装）。改为标准 URL 解析 + hostname 严格比对。
   const isCursorSite = Boolean(
     (title && title.toLowerCase().includes('cursor')) ||
-    (url && url.toLowerCase().includes('cursor.com'))
+    (url && isAllowedHost(url, ['cursor.com']))
   )
 
   // 深色底块统一处理：黑标/黑字标给浅色块、白字标给深色块（LOGO_TILE_MAP）；
@@ -1463,14 +1896,27 @@ export function SiteFavicon({
       title={title}
       aria-label={title ? `${title} 图标` : '站点图标'}
     >
-      {/* 真实站点图标：正在加载或加载成功（未触发 onError）时置于顶层可见 (z-10 opacity-100) */}
-      {shouldRenderImg ? (
+      {/* 底层（Layer 1）：图片未加载完成或加载失败时立即呈现确定性彩色首字母徽标，杜绝空白占位；真实图标就绪后卸载以防透明图透底 */}
+      {(!shouldRenderImg || !imgLoaded) && (
+        <div
+          className="absolute inset-0 flex items-center justify-center font-bold text-xs rounded-xs shadow-[inset_0_1px_1px_rgba(255,255,255,0.4),0_1px_2px_rgba(0,0,0,0.15)] ring-1 ring-white/20 dark:ring-white/10"
+          style={{
+            background: gradient.cssGradient,
+            color: gradient.textColor,
+          }}
+        >
+          <span className="leading-none font-semibold tracking-wider drop-shadow-xs select-none">{monogram}</span>
+        </div>
+      )}
+      {/* 顶层（Layer 2）：真实站点图标，解码完成后平滑显现 */}
+      {shouldRenderImg && (
         <img
           ref={handleImgRef}
           src={effectiveIcon}
           alt={title ? `${title} 图标` : '站点图标'}
           className={cn(
-            'relative z-10 w-full h-full object-contain opacity-100 transition-opacity duration-150',
+            'relative z-10 w-full h-full object-contain transition-opacity duration-150',
+            imgLoaded ? 'opacity-100' : 'opacity-0',
             logoTile
               ? LOGO_TILE_CLASSES[logoTile]
               : isCursorSite
@@ -1493,7 +1939,9 @@ export function SiteFavicon({
               (e.currentTarget.naturalWidth <= 1 ||
                 (e.currentTarget.naturalWidth === 16 &&
                   e.currentTarget.naturalHeight === 16 &&
-                  effectiveIcon.includes('google.com/s2/favicons')))
+                  // 同理：includes 会被 https://evil.com/?google.com/s2/favicons 骗过，
+                  // 改为按 hostname 判断图标是否来自 Google favicon 服务。
+                  isAllowedHost(effectiveIcon, ['google.com', 'gstatic.com'])))
             ) {
               markIconFailed(effectiveIcon)
               setImgError(true)
@@ -1502,18 +1950,7 @@ export function SiteFavicon({
             }
           }}
         />
-      ) : (
-        /* 仅在无有效图标或图片加载失败时显示彩色首字母徽章兜底 */
-        <div
-          className="absolute inset-0 flex items-center justify-center font-bold text-xs rounded-xs shadow-[inset_0_1px_1px_rgba(255,255,255,0.4),0_1px_2px_rgba(0,0,0,0.15)] ring-1 ring-white/20 dark:ring-white/10"
-          style={{
-            background: gradient.cssGradient,
-            color: gradient.textColor,
-          }}
-        >
-          <span className="leading-none font-semibold tracking-wider drop-shadow-xs select-none">{monogram}</span>
-        </div>
       )}
     </div>
   )
-}
+})

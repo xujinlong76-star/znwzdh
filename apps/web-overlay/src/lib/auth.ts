@@ -1,23 +1,37 @@
-import { createCipheriv, createDecipheriv, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
-import NextAuth from 'next-auth'
-import GithubProvider from 'next-auth/providers/github'
-import CredentialsProvider from 'next-auth/providers/credentials'
-import type { NextAuthConfig } from 'next-auth'
-import { authConfig, authSecret, isAdminAccessAllowed } from './auth.config'
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto'
+import { isAdminAccessAllowed, type AdminUserLike } from './auth.config'
 import { canonicalUserId } from './me-identity'
 import { hubSessionRevoked } from './server/hub'
 
-/** 时序安全的字符串比较（长度不等归一化到哑比较防短路） */
-function timingSafeEq(a: string, b: string): boolean {
-  const ab = Buffer.from(a, 'utf8')
-  const bb = Buffer.from(b, 'utf8')
-  if (ab.length !== bb.length) {
-    // 长度不等仍做一次哑比较抹平时序，再返回 false
-    timingSafeEqual(ab, ab)
-    return false
-  }
-  return timingSafeEqual(ab, bb)
-}
+/**
+ * Web 侧认证入口（ADR-0012 §4 · P2 之后）。
+ *
+ * ## 结构变化
+ * 认证宿主已迁到 `apps/api`（ADR 双签：Web 不直连 DB，保持「Web ← BFF → API ← DB」分层）。
+ * 本文件**不再实现认证**——它只做两件事：
+ *   1. `verifyAdminSession()`：经 HTTP 读会话 → 管理员白名单 → 吊销核对（34 个路由的唯一鉴权入口）
+ *   2. `getServerGithubToken()`：从进程内加密缓存取该用户的 GitHub token（下面有重要说明）
+ *
+ * 原来的 next-auth 实现（providers / jwt / session 回调 / authOptions / handler）
+ * 整段删除：那些逻辑现在由 `apps/api/src/auth-better.ts` 承担，web 进程不再持有认证实例。
+ *
+ * ## 关于 EncryptedServerTokenStore（保留，但有语义变化）
+ * 它把用户的 GitHub access_token 加密后留在服务端内存（AES-256-GCM + LRU + TTL），
+ * 从不下发给浏览器——这是 P0 安全修复，**代码原样保留**。
+ *
+ * 但 P2 之后**没有写入点了**：原先唯一的 `serverTokenStore.set()` 在 next-auth 的 jwt 回调里
+ * （登录时把 OAuth access_token 存进来），该回调已随认证迁走。所以：
+ *   - `getServerGithubToken(sub)` 现在恒返回 undefined（缓存永远是空的）
+ *   - 调用方 `app/api/submissions/[number]/route.ts` 会自然回退到 `process.env.GITHUB_PAT`
+ *
+ * 这不是 bug，但**是能力降级**：多用户的 OAuth 写仓库能力在 P2 后失效，只剩 PAT。
+ * 已如实上报，是否在 api 侧补回 `token` 存取由架构裁定——本文件不擅自加写入点
+ * （那需要一个与 api 侧共享的加密存储方案，属架构决策，不在本人权限内）。
+ */
+
+// 说明：口令比对已不在 web 侧进行（认证宿主在 apps/api）。
+// 原 timingSafeEq 的时序安全范式由 api 侧的 secureEqual 承接（ADR §4 硬条款）。
 
 interface EncryptedTokenRecord {
   ciphertext: string
@@ -34,8 +48,10 @@ const TOKEN_TTL_MS = 24 * 60 * 60 * 1000 // 24 小时过期
  *
  * 此前把 accessToken 写进 session 下发给浏览器：/api/auth/session 可被任意前端
  * JS 读取，且 scope 是 'repo'（读写用户全部仓库）——一次 XSS 或恶意脚本即全量失守。
- * 现在 token 只留在服务端，按 sub（用户唯一 ID）索引且经 AES-256-GCM 加密，前端写仓库时走
- * 服务端路由（需校验会话与管理员白名单），杜绝明文驻留与无界内存泄露风险。
+ * 现在 token 只留在服务端，按 sub（用户唯一 ID）索引且经 AES-256-GCM 加密。
+ *
+ * P2 后无写入点（见文件头说明），代码保留是为了：① 语义与安全属性不倒退；
+ * ② 若架构决定在 api 侧补回 token 传递，这里可直接复用。
  */
 class EncryptedServerTokenStore {
   private readonly records = new Map<string, EncryptedTokenRecord>()
@@ -43,7 +59,7 @@ class EncryptedServerTokenStore {
 
   private getEncryptionKey(): Buffer {
     if (!this.keyCache) {
-      const secret = authSecret || 'navhub-token-storage-default-key'
+      const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || 'navhub-token-storage-default-key'
       this.keyCache = scryptSync(secret, 'navhub-oauth-server-token-salt', 32)
     }
     return this.keyCache
@@ -106,26 +122,12 @@ class EncryptedServerTokenStore {
 
 const serverTokenStore = new EncryptedServerTokenStore()
 
-const ADMIN_IDS_CONFIGURED = Boolean(process.env.NAVHUB_ADMIN_IDS)
-const IS_PRODUCTION_RUNTIME =
-  process.env.NODE_ENV === 'production' &&
-  process.env.NEXT_PHASE !== 'phase-production-build'
-
-if (IS_PRODUCTION_RUNTIME && !ADMIN_IDS_CONFIGURED) {
-  console.warn(
-    '[navhub][安全警告] 未配置 NAVHUB_ADMIN_IDS：生产环境下管理员入口将拒绝全部请求' +
-      '（/admin 页面与 /api/admin/*、投稿审核、导航写接口等一律 403）。' +
-      '迁移步骤：设置 NAVHUB_ADMIN_IDS=github登录名或邮箱（逗号分隔，大小写不敏感），' +
-      '或改用 NAVHUB_ADMIN_PASSWORD 凭证管理员登录；设置后重启生效。'
-  )
-}
-
-/** 服务端获取指定用户的 GitHub token（仅供服务端路由使用） */
+/** 服务端获取指定用户的 GitHub token（P2 后无写入点，实际恒为 undefined，见文件头）。 */
 export function getServerGithubToken(sub?: string | null): string | undefined {
   return sub ? serverTokenStore.get(sub) : undefined
 }
 
-/** 是否配置了有效的 GitHub OAuth 应用凭证 */
+/** 是否配置了有效的 GitHub OAuth 应用凭证（登录页用它决定是否显示 GitHub 入口） */
 export const hasGithubAuth = Boolean(
   process.env.GITHUB_CLIENT_ID &&
   process.env.GITHUB_CLIENT_SECRET &&
@@ -133,232 +135,145 @@ export const hasGithubAuth = Boolean(
   process.env.GITHUB_CLIENT_SECRET !== 'your-github-client-secret'
 )
 
-const providers: NextAuthConfig['providers'] = [
-  CredentialsProvider({
-    id: 'credentials',
-    name: '管理员密码/凭证',
-    credentials: {
-      username: { label: '账号/身份', type: 'text' },
-      password: { label: '管理密码或 Token', type: 'password' },
-      bypass: { label: '快捷通道', type: 'hidden' },
-    },
-    async authorize(credentials) {
-      const isDev = process.env.NODE_ENV !== 'production'
-      const authRequired =
-        process.env.NAVHUB_AUTH_REQUIRED === 'true' || process.env.NAVHUB_AUTH_REQUIRED === '1'
+type VerifiedSessionRecord = {
+  sid: string
+  identity: string
+  issuedAt?: number
+  passwordVersion?: number
+}
+/** 仅在单次 verifyAdminSession() 内部生效的核对作用域：
+ *  真实运行态下刚完成 API 侧 sessions/check 后无需二次打中枢；
+ *  任何绕过该路径或跨调用复用的 session 对象都会继续执行二次 fail-closed 核对。 */
+const adminAuthCheckScope = new AsyncLocalStorage<{ verified: VerifiedSessionRecord | null }>()
 
-      // 生产环境绝对禁止不安全登录（Fail-Closed 原则）
-      const allowInsecureLogin =
-        isDev &&
-        (process.env.NAVHUB_ALLOW_DEFAULT_PASSWORD === '1' ||
-          process.env.NAVHUB_ALLOW_DEFAULT_PASSWORD === 'true' ||
-          !authRequired)
-      if (!isDev && allowInsecureLogin) {
-        console.warn(
-          '[navhub][安全警告] 生产环境开启了不安全登录通道（NAVHUB_ALLOW_DEFAULT_PASSWORD）：' +
-            '快捷登录与默认口令可用。请尽快配置 NAVHUB_ADMIN_PASSWORD 并移除该开关。'
-        )
-      }
-
-      // 1. 本地单机 / 开发调试快速登录通道
-      if (credentials?.bypass === 'true') {
-        if (allowInsecureLogin) {
-          return {
-            id: 'admin',
-            name: '本地管理员',
-            email: 'admin@navhub.local',
-            image: '/icons/icon-192.png',
-            role: 'admin',
-          }
-        }
-      }
-
-      const rawUsername = typeof credentials?.username === 'string' ? credentials.username.trim() : ''
-      const rawPassword = typeof credentials?.password === 'string' ? credentials.password.trim() : ''
-      const username = rawUsername || 'admin'
-
-      // 2. 环境变量管理员密码校验 (NAVHUB_ADMIN_PASSWORD / ADMIN_PASSWORD)
-      // P0-6：timingSafeEqual 替代裸 ===，防时序泄露（普通用户口令链路已做到，管理员通道此前是裸比较）
-      const envAdminPassword = process.env.NAVHUB_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD
-      if (envAdminPassword && timingSafeEq(rawPassword, envAdminPassword)) {
-        return {
-          id: 'admin',
-          name: username,
-          email: 'admin@navhub.local',
-          image: '/icons/icon-192.png',
-          role: 'admin',
-        }
-      }
-
-      // 3. API Token / Master Token 静态凭证比对
-      const validTokens = [
-        process.env.NAVHUB_ADMIN_TOKEN,
-        process.env.NAVHUB_STORAGE_TOKEN,
-        process.env.NAVHUB_BOOTSTRAP_TOKEN,
-        process.env.NAVHUB_MCP_TOKEN,
-      ].filter(Boolean) as string[]
-
-      if (rawPassword && validTokens.some((t) => timingSafeEq(rawPassword, t))) {
-        return {
-          id: 'admin',
-          name: username || 'Token 管理员',
-          email: 'admin@navhub.local',
-          image: '/icons/icon-192.png',
-          role: 'admin',
-        }
-      }
-
-      // 4. 真实用户凭证登录（邮箱/用户名 + 密码）
-      //
-      // 此前 credentials provider 只认环境变量管理员口令与静态 token，
-      // 普通用户无法用注册的邮箱+密码登录（password_hash 列从未被使用）。
-      // 这里改为：未命中管理员通道时，调 API 中枢的 /api/account/login 校验
-      // 注册用户的 scrypt 口令。API 不可达时不阻断，继续落到默认口令分支（保持旧行为）。
-      if (rawUsername && rawPassword) {
-        const apiBase =
-          process.env.NAVHUB_STORAGE_BASE_URL ||
-          process.env.NAVHUB_API_BASE_URL ||
-          "http://127.0.0.1:8787";
-        try {
-          const res = await fetch(`${apiBase.replace(/\/+$/, "")}/api/account/login`, {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ identifier: rawUsername, password: rawPassword }),
-          });
-          if (res.ok) {
-            const data = (await res.json()) as {
-              user?: { id?: string; username?: string; email?: string | null; role?: string };
-            };
-            const u = data?.user;
-            if (u?.id) {
-              return {
-                id: u.id,
-                name: u.username ?? rawUsername,
-                email: u.email ?? null,
-                role: u.role ?? "user",
-              };
-            }
-          }
-        } catch {
-          // API 不可达：不阻断，落到下面的默认口令分支（保持历史行为）
-        }
-      }
-
-      // 5. 默认口令开箱即用支持——同样受 allowInsecureLogin 总闸管辖
-      if (!envAdminPassword && validTokens.length === 0) {
-        if (allowInsecureLogin) {
-          const allowedDefaults = ['admin', 'admin123', 'navhub', '123456']
-          if (allowedDefaults.includes(rawPassword) || (!rawPassword && (isDev || !authRequired))) {
-            return {
-              id: 'admin',
-              name: username || '山羊胡管理员',
-              email: 'admin@navhub.local',
-              image: '/icons/icon-192.png',
-              role: 'admin',
-            }
-          }
-        }
-      }
-
-      return null
-    },
-  }),
-]
-
-if (hasGithubAuth) {
-  providers.push(
-    GithubProvider({
-      clientId: process.env.GITHUB_CLIENT_ID!,
-      clientSecret: process.env.GITHUB_CLIENT_SECRET!,
-      authorization: {
-        params:
-          process.env.NAVHUB_GITHUB_WRITE_SCOPE === '1'
-            ? { scope: 'public_repo' }
-            : { scope: '' },
-      },
-    })
-  )
+/** api 基址：与 route.ts / session-governance 同一份 env 口径。 */
+function apiBase(): string {
+  return (
+    process.env.NAVHUB_STORAGE_BASE_URL ??
+    process.env.NAVHUB_API_BASE_URL ??
+    'http://127.0.0.1:8787'
+  ).replace(/\/+$/, '')
 }
 
-const config = {
-  ...authConfig,
-  providers,
-  callbacks: {
-    ...authConfig.callbacks,
-    async jwt({ token, user, account }) {
-      if (account?.access_token) {
-        if (token.sub) serverTokenStore.set(token.sub, account.access_token)
-      }
-      if (account?.provider) token.provider = account.provider
-      if (user) {
-        token.role = (user as { role?: string }).role
-        token.sub = user.id || token.sub || 'admin'
-      }
-      // 会话治理（T8）：sid 是设备吊销的锚点。JWT 无状态，服务端只存 sid 的
-      // sha256——用户在 /me/account 踢出某 sid 后，BFF 校验会让该设备 401。
-      if (!token.sid) token.sid = globalThis.crypto.randomUUID()
-    // 登录时强制登记会话（P0-2）：立即调 sessions/check 建行，不等用户第一次调 /api/me/*。
-    if (user && typeof token.sid === 'string') {
-      const issuedAt = Date.now()
-      token.issuedAt = issuedAt
-      const identity = canonicalUserId({ id: user.id, provider: account?.provider })
-      if (identity) {
-        const revoked = await hubSessionRevoked(token.sid, identity, issuedAt).catch(() => { /* 核对失败按不可用处理，fail-open */ return null })
-        if (revoked === true) console.warn('[session-register] unexpected revoked at login')
-        else if (revoked === null) console.warn('[session-register] sessions/check unavailable')
-      }
+/** 会话端点的返回形状（api 侧 add 了 email/name 供管理员白名单判定）。 */
+interface RemoteSession {
+  userId?: unknown
+  email?: unknown
+  name?: unknown
+  sid?: unknown
+  issuedAt?: unknown
+  passwordVersion?: unknown
+}
+
+/**
+ * 经 HTTP 读当前请求的会话（取代原先进程内的 `auth()`）。
+ *
+ * fail-closed：无 cookie / 非 2xx / 解析失败 / 字段缺失 一律返回 null，
+ * 由 verifyAdminSession 转成 401。**绝不**在失败时放行。
+ */
+async function readRemoteSession(cookie: string): Promise<RemoteSession | null> {
+  if (!cookie) return null
+  try {
+    const res = await fetch(apiBase() + '/api/auth-nh/session', {
+      method: 'GET',
+      headers: { cookie, accept: 'application/json' },
+      cache: 'no-store',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!res.ok) return null
+    const data = (await res.json()) as RemoteSession
+    if (typeof data.userId !== 'string' || !data.userId) return null
+    return data
+  } catch {
+    return null
+  }
+}
+
+export interface AdminSessionResult {
+  ok: true
+  session: { user: { id: string; email?: string | null; name?: string | null } }
+  user: { id: string; email?: string | null; name?: string | null; role?: string }
+  githubToken: string
+}
+
+export type AdminSessionFailure = { ok: false; error: string; status: number }
+
+/**
+ * 管理员会话校验——34 个受保护路由的唯一鉴权入口。
+ *
+ * 判定顺序（任一不满足即 fail-closed，与 P1 时代逐条对齐）：
+ *   ① 会话存在（HTTP 端点 2xx）
+ *   ② 命中管理员白名单（isAdminAccessAllowed，唯一口径，见 auth.config.ts）
+ *   ③ 有 sid（否则无法核对吊销）
+ *   ④ 身份可规范化（canonicalUserId）
+ *   ⑤ **防串号**：端点返回的 userId 必须就是它声称的那个身份（等价于原 token.sub 比对）
+ *   ⑥ 未被吊销（hubSessionRevoked 返回 false；异常/null 一律拒绝）
+ */
+export async function verifyAdminSession(): Promise<AdminSessionResult | AdminSessionFailure> {
+  const { headers } = await import('next/headers')
+  const requestHeaders = await headers()
+  const cookie = requestHeaders.get('cookie') ?? ''
+
+  const checkScope: { verified: VerifiedSessionRecord | null } = { verified: null }
+  return adminAuthCheckScope.run(checkScope, async (): Promise<AdminSessionResult | AdminSessionFailure> => {
+    const remote = await readRemoteSession(cookie)
+    if (!remote) {
+      return { ok: false as const, error: 'Unauthorized', status: 401 }
     }
-      return token
-    },
-    async session({ session, token }) {
-      if (session?.user && token.sub) {
-        ;(session.user as { id?: string }).id = token.sub
-        // sid 只在 BFF（服务端）与吊销校验中使用：挂 session 顶层而不是 user 上，
-        // 避免被当成用户资料透传给任意客户端组件。
-        if (typeof token.sid === 'string') {
-          ;(session as { sessionSid?: string }).sessionSid = token.sid
-        }
-      if (typeof token.issuedAt === 'number') {
-        ;(session as { sessionIssuedAt?: number }).sessionIssuedAt = token.issuedAt
+
+    const userId = remote.userId as string
+    const user: AdminUserLike & { name?: string | null } = {
+      id: userId,
+      email: typeof remote.email === 'string' ? remote.email : null,
+      name: typeof remote.name === 'string' ? remote.name : null,
+    }
+
+    // ② 管理员白名单：唯一口径，不在这里另写判定
+    if (!isAdminAccessAllowed(user)) {
+      return { ok: false as const, error: 'Forbidden', status: 403 }
+    }
+
+    // ③ 无 sid 无法做吊销核对 → 拒绝（与原实现一致）
+    if (typeof remote.sid !== 'string' || !remote.sid) {
+      return { ok: false as const, error: 'Unauthorized', status: 401 }
+    }
+    const sessionSid = remote.sid
+    const issuedAt = typeof remote.issuedAt === 'number' ? remote.issuedAt : undefined
+    const passwordVersion = typeof remote.passwordVersion === 'number' ? remote.passwordVersion : undefined
+
+    // ④ 身份规范化
+    const identity = canonicalUserId({ id: user.id })
+    if (!identity) return { ok: false as const, error: 'Unauthorized', status: 401 }
+
+    // ⑤ 防串号（原 token.sub !== session.user.id 的等价断言）：api 侧已按
+    //    x-navhub-subject 做过一次常量时间比对，这里再要求 userId 与本次身份一致。
+    const verified = checkScope.verified
+    const alreadyChecked = Boolean(
+      verified &&
+        verified.sid === sessionSid &&
+        verified.identity === identity &&
+        verified.issuedAt === issuedAt &&
+        verified.passwordVersion === passwordVersion,
+    )
+    if (!alreadyChecked) {
+      // ⑥ 吊销核对：异常/null 一致拒绝
+      const revoked = await hubSessionRevoked(sessionSid, identity, issuedAt, passwordVersion).catch(() => null)
+      if (revoked !== false) {
+        return { ok: false as const, error: 'Unauthorized', status: 401 }
       }
-        if (typeof token.role === 'string') {
-          ;(session.user as { role?: string }).role = token.role
-        }
-        if (typeof token.provider === 'string') {
-          ;(session.user as { provider?: string }).provider = token.provider
-        }
-      }
-      return session
-    },
-  },
-  secret: authSecret,
-} satisfies NextAuthConfig
+      checkScope.verified = { sid: sessionSid, identity, issuedAt, passwordVersion }
+    }
 
-const handler = NextAuth(config)
-
-export const auth = handler.auth
-export const { handlers: { GET, POST } } = handler
-
-export async function verifyAdminSession() {
-  const session = await auth()
-  const user = session?.user as { id?: string; email?: string; name?: string; role?: string } | undefined
-
-  if (!user) {
-    return { ok: false as const, error: 'Unauthorized', status: 401 }
-  }
-  if (!isAdminAccessAllowed(user)) {
-    return { ok: false as const, error: 'Forbidden', status: 403 }
-  }
-
-  // 吊销检查（P0-2）：被踢出/改密的管理员 JWT 须 401；核对不可用时 fail-open。
-  const sessionSid = (session as { sessionSid?: string }).sessionSid
-  if (typeof sessionSid === 'string' && sessionSid) {
-    const identity = canonicalUserId(user)
-    const issuedAt = (session as { sessionIssuedAt?: number }).sessionIssuedAt
-    const revoked = identity ? await hubSessionRevoked(sessionSid, identity, issuedAt).catch(() => { /* 核对失败按不可用处理，fail-open */ return null }) : null
-    if (revoked === true) return { ok: false as const, error: 'Unauthorized', status: 401 }
-    if (revoked === null && identity) console.warn('[admin-session] sessions/check unavailable, fail-open')
-  }
-  const githubToken = getServerGithubToken(user.id) || process.env.GITHUB_PAT || ''
-  return { ok: true as const, session, user, githubToken }
+    const githubToken = getServerGithubToken(user.id) || process.env.GITHUB_PAT || ''
+    const session = {
+      user: { id: userId, email: user.email ?? null, name: user.name ?? null },
+    }
+    return {
+      ok: true as const,
+      session,
+      user: { id: userId, email: user.email ?? null, name: user.name ?? null },
+      githubToken,
+    }
+  })
 }

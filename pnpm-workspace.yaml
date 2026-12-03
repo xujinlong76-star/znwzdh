@@ -1,10 +1,10 @@
 packages:
   - 'packages/*'
   - 'apps/*'
-  # apps/web-overlay 是「覆盖层镜像」而不是独立包：它的 package.json 只是
-  # apps/web 清单的一份副本（Docker/vendor 用来保证前端依赖与自研改动同步）。
+  # apps/web-overlay 是「覆盖层事实源」而不是独立 workspace 包：它的 package.json
+  # 描述最终 apps/web 清单（Docker 安装时复制为 apps/web/package.json），不单独安装或构建。
   # 不排除的话，pnpm 会把它当成第二个名为 navsphere 的 workspace 项目，
-  # `pnpm --filter navsphere` 会同时命中两个目录，tsc/build 在 overlay 里跑并失败。
+  # `pnpm --filter navsphere` 会同时命中两个目录，造成依赖/构建入口分叉。
   - '!apps/web-overlay'
 
 # 版本锁定：包管理器版本由根 package.json 的 `packageManager: pnpm@11.7.0` 声明，
@@ -49,17 +49,7 @@ auditConfig:
 # （v5 的 peer 覆盖 zod ^3.25 || ^4），此前的 v3 override 与「前端只支持 v3」
 # 的约束随之解除，不再需要 overrides 钉版本。若未来再出现大版本分裂，
 # 在这里恢复 override 前先读 docs/UPGRADE-PROPOSAL-V3-2026-10-19.md 的实测记录。
-minimumReleaseAgeExclude:
-  - '@next/env@16.4.5'
-  - '@next/swc-darwin-arm64@16.4.5'
-  - '@next/swc-darwin-x64@16.4.5'
-  - '@next/swc-linux-arm64-gnu@16.4.5'
-  - '@next/swc-linux-arm64-musl@16.4.5'
-  - '@next/swc-linux-x64-gnu@16.4.5'
-  - '@next/swc-linux-x64-musl@16.4.5'
-  - '@next/swc-win32-arm64-msvc@16.4.5'
-  - '@next/swc-win32-x64-msvc@16.4.5'
-  - next@16.4.5
+minimumReleaseAgeExclude: []
 
 # ---------------------------------------------------------------------------
 # overrides 到期台账（review-by）
@@ -76,7 +66,6 @@ minimumReleaseAgeExclude:
 #  sharp                                         native 依赖安全维护版               2026-12-31
 #  undici                                        >=7.29.1                            2026-12-31
 #  body-parser                                   express@5 经 MCP SDK 仍解析到 2.3.0（高危 DoS） 2026-12-31
-#  next 16.4.2                                   硬钉：与 minimumReleaseAgeExclude 平台包绑定 2027-03-31
 #  tinypool / postcss / ws / esbuild             工具链安全版本                     2026-12-31
 #  nodemailer                                    GHSA-p6gq-j5cr-w38f / GHSA-8h2f-cmhf-554p 2026-12-31
 #  fast-uri                                      GHSA-333x-w4r6-6crp                 2026-12-31
@@ -116,7 +105,6 @@ overrides:
   # body-parser <2.4.0 的高危 DoS（生产依赖）：express@5.3.0（经 MCP SDK）仍解析到
   # 2.3.0，而 ci.yml 的 `audit --prod --audit-level high` 因此变红。统一到修复版。
   body-parser: '>=2.4.0'
-  next: 16.4.5
   tinypool: '>=2.1.2'
   postcss: '>=8.4.31'
   ws: '>=8.21.0'
@@ -132,6 +120,10 @@ overrides:
   ip-address: '>=10.7.4'
   # zod 全仓统一使用安全版本 >=4.6.7（彻底解决 GHSA-mrhx-c7xc-m3w5 内存耗尽漏洞）
   zod: '>=4.6.7'
+  # cross-spawn: GHSA-ghv9-86vm-4v8m（Windows spawn .bat/.cmd 命令注入），
+  #   影响 >=7.0.0 <7.1.0，修复版 >=7.1.0。唯一来源 @modelcontextprotocol/sdk@1.32.2
+  #   （client/stdio.js spawn）；本仓 MCP 只用 server 端，该面不可达，但按 audit 归零统一抬升。
+  cross-spawn: '7.1.0'
 
 # 类型解析修复：以下包的 d.ts 会导入 'react' 但未把 @types/react 声明为 peer，
 # pnpm 隔离安装下其实例目录内没有 @types/react，classic node10 解析使这些 d.ts

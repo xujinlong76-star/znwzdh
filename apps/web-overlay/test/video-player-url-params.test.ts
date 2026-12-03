@@ -39,29 +39,33 @@ const SIDE_PANEL = "src/components/video-player-side-panel.tsx";
 const OFFLINE_MANAGER = "src/components/video-offline-manager.tsx";
 const CLIENT_AUTO_AUTH = "src/lib/client-auto-auth.ts";
 const VIDEOS_PAGE = "src/app/videos/page.tsx";
+const ROUTE = "src/app/videos/player/page.tsx";
 
 describe("/videos/player ?id=&t= 直达链路", () => {
-  it("路由页从 window.location.search 读 id 与 t", () => {
+  it("服务端按 ?id= 定位、客户端从 window.location.search 读 t（任务 D 契约）", () => {
+    const route = overlaySource(ROUTE);
+    expect(route).toContain("(await searchParams)?.id");
+    expect(route).toContain("locateInitial(navigationData, requestedId)");
     const src = overlaySource(PAGE);
-    expect(src).toContain("new URLSearchParams(window.location.search)");
-    expect(src).toContain("params.get('id')");
-    expect(src).toContain("params.get('t')");
+    expect(src).toContain("new URLSearchParams(window.location.search).get('t')");
   });
 
-  it("按 id 在全库中选片，t 经校验后交给 chapterSeekSec（B站 seekSec / YouTube &start= 的上游）", () => {
+  it("服务端 locateInitial 按 id 选片、切集走 loadVideoDetail，t 校验后交给 chapterSeekSec（任务 D 契约）", () => {
+    const route = overlaySource(ROUTE);
+    expect(route).toContain("it.id === requestedId");
     const src = overlaySource(PAGE);
-    expect(src).toContain("allVideos.find(v => v.id === requestedId)");
+    expect(src).toContain("const loadVideoDetail = useCallback");
+    expect(src).toContain("selectByIndexItem");
     expect(src).toContain("pendingSeekSecRef.current");
     expect(src).toContain("setChapterSeekSec(pendingSeekSecRef.current)");
     expect(src).toContain("Number.isFinite(t) && t > 0");
   });
 
-  it("id 对不上任何视频时落回首条（分享链接不断页），t 只在初次选片生效一次", () => {
+  it("id 对不上时服务端回 initialVideo:null、客户端回落索引首条，t 消费后清零（任务 D 契约）", () => {
+    const route = overlaySource(ROUTE);
+    expect(route).toContain("return { initialVideo: null }");
     const src = overlaySource(PAGE);
-    // 2026-11-16 第 82 轮 F-02：初次选片回落改走 handleSelectVideo（内含
-    // setSelectedVideo + replaceState 同步 ?id=），旧断言按新行为改写，不断言删除。
-    expect(src).toContain("handleSelectVideo(firstVideoItem)");
-    // 消费后清零：换片时 selectedVideo 副作用不再把旧 t 带过去
+    expect(src).toContain("selectByIndexItem(playlistItems[0])");
     expect(src).toContain("pendingSeekSecRef.current = null");
   });
 
@@ -127,19 +131,19 @@ describe("视频页 UX 三高严重度小修（F-01/F-02/F-03）", () => {
     expect(src).toContain("params.delete('t')");
   });
 
-  it("F-02：上下部 / 相关推荐 / 播放列表 / AI 跳转 / 初次选片全部走 handleSelectVideo，不再直调 setSelectedVideo", () => {
+  it("F-02：上下部 / 相关推荐 / 播放列表 / 历史 / AI 跳转 / 初次选片全部取完整条目后选中（任务 D 契约）", () => {
     const src = overlaySource(PAGE);
-    expect(src).toContain("handleSelectVideo(allVideos[currentIndex + 1])");
-    expect(src).toContain("handleSelectVideo(allVideos[currentIndex - 1])");
-    expect(src).toContain("handleSelectVideo(rel)");
-    expect(src).toContain("onSelectVideo={handleSelectVideo}");
-    expect(src).toContain("setSelectedVideo={handleSelectVideo}");
-    expect(src).toContain("handleSelectVideo(target)");
-    expect(src).toContain("handleSelectVideo(firstVideoItem)");
-    expect(src).not.toContain("setSelectedVideo(allVideos[currentIndex");
+    expect(src).toContain("void selectByIndexItem(playlistItems[currentIndex + 1])");
+    expect(src).toContain("void selectByIndexItem(playlistItems[currentIndex - 1])");
+    expect(src).toContain("onClick={() => void selectByIndexItem(rel)}");
+    expect(src).toContain("onSelectVideo={(item) => void selectByIndexItem(item as PlaylistIndexItem)}");
+    expect(src).toContain("void selectByIndexItem(playlistItems[0])");
+    expect(src).toContain("void loadVideoDetail(id).then((full) => { if (full) handleSelectVideo(full) })");
+    expect(src).toContain("if (found) void loadVideoDetail(found.id).then((full) => { if (full) handleSelectVideo(full) })");
+    expect(src).toContain("if (full) handleSelectVideo(full)");
+    expect(src).not.toContain("setSelectedVideo(playlistItems");
+    expect(src).not.toContain("setSelectedVideo(allVideos");
     expect(src).not.toContain("onClick={() => setSelectedVideo(rel)}");
-    expect(src).not.toContain("onSelectVideo={setSelectedVideo}");
-    expect(src).not.toContain("setSelectedVideo={setSelectedVideo}");
   });
 
   it("F-03：控制条三个只切侧栏 tab 的按钮在移动端隐藏", () => {
@@ -257,8 +261,24 @@ describe("F-09：非管理员隐藏采集按钮（第 84 轮 D 线）", () => {
   it("探针走服务端唯一口径：GET /api/videos/harvest，失败按非管理员处理", () => {
     const src = overlaySource(CLIENT_AUTO_AUTH);
     expect(src).toContain("export async function hasAdminAccess()");
-    expect(src).toContain("fetch('/api/videos/harvest'");
-    expect(src).toContain("return res.ok");
+    // 2026-12-01 probe=1 修复：消除访客打开 /videos 时的红色 401；鉴权口径未放宽。
+    expect(src).toContain("fetch('/api/videos/harvest?probe=1'");
+    // 语义加强：新实现「body.admin === true 才算管理员」比旧「HTTP 200 即管理员」更严。
+    expect(src).toContain("body?.admin === true");
+    // 防回退：不得退回「200 即管理员」的弱判据。
+    expect(src).not.toContain("return res.ok");
+  });
+
+  it("probe 分支早返回且 body 只有 admin 布尔（不泄运营数据）", () => {
+    // 源码级辅助断言：同一个函数体内 probe 早返回在 overview 读取之前；
+    // 运行时「真不返回数据」应由 handler 级单测/e2e 证明，这里只钉源码顺序。
+    const route = overlaySource("src/app/api/videos/harvest/route.ts");
+    const probeIdx = route.indexOf('if (probe)');
+    const overviewIdx = route.indexOf('await getFileContentWithStatus<');
+    expect(probeIdx, 'route.ts 找不到 probe 分支').toBeGreaterThan(-1);
+    expect(overviewIdx, 'route.ts 找不到 overview 读取').toBeGreaterThan(-1);
+    expect(probeIdx).toBeLessThan(overviewIdx); // probe 早返回，走不到运营数据
+    expect(route).toMatch(/admin: authCheck\.ok === true/);
   });
 
   it("采集按钮只在 isAdmin 下渲染，默认隐藏；对话框与服务端兜底仍在", () => {

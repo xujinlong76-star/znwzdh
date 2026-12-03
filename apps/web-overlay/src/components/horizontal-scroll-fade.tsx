@@ -162,8 +162,20 @@ export const HorizontalScrollFade = forwardRef<HTMLDivElement, HorizontalScrollF
     const maskStyle: CSSProperties =
       mask === 'none' ? {} : { maskImage: mask, WebkitMaskImage: mask }
 
+    /* overflow-hidden 不是「再来一层裁切」，而是必须的：本组件被放在 flex/grid
+       父容器里时，根节点自身 overflow 仍是 visible，内部滚动容器虽然
+       overflow-x:auto，但它的**滚动内容**（shrink-0 的胶囊）仍会经由根节点
+       把视觉溢出泄漏到文档流 —— 1024px 实测 documentElement.scrollWidth
+       1069 > clientWidth 1024，二分法定位到「AI 找站|场景」胶囊。
+       在根节点补 overflow-hidden 后溢出被本组件吸收，文档不再被顶宽。 */
     return (
-      <div className={cn('relative', className)} aria-label={ariaLabel}>
+      /* 2026-11-21 修复横向溢出：根节点原先只有 relative，没有限宽。
+         在 flex / grid 容器里（子分类轨、速览坞、分类筛选行都是），
+         内部 shrink-0 的胶囊会把根节点撑到内容总宽——overflow-x-auto
+         因此永远不触发，整个文档被顶出横向滚动（768px 实测 940>768）。
+         min-w-0 让 flex 子项允许收缩到容器宽，overflow 才真正生效；
+         w-full 兜住块级父容器下的同等场景。 */
+      <div className={cn('relative w-full min-w-0 overflow-hidden', className)} aria-label={ariaLabel}>
         {showArrows && canScrollLeft ? (
           <button
             type="button"
@@ -177,10 +189,14 @@ export const HorizontalScrollFade = forwardRef<HTMLDivElement, HorizontalScrollF
 
         <div
           ref={setRefs}
+          /* 上游（github/main）新增：role/aria-label/onKeyDown 透传到内层滚动容器，
+             供 tablist 语义与 ←/→ 漫游使用；保留。
+             本分支新增：pl-0.5 pr-7 给两侧绝对定位的箭头留呼吸位，
+             避免箭头压住第一个/最后一个胶囊的文字。两者不冲突，共存。 */
           role={role}
           aria-label={role ? ariaLabel : undefined}
           onKeyDown={onKeyDown}
-          className={cn('overflow-x-auto no-scrollbar', scrollClassName)}
+          className={cn('overflow-x-auto no-scrollbar pl-0.5 pr-7', scrollClassName)}
           style={maskStyle}
         >
           {children}

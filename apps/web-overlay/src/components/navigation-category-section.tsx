@@ -6,7 +6,7 @@
  * 负责分类标题、折叠/置顶/排序控件、一级与二级站点的拖拽/收录/多选。
  * 共享状态直接走 useHomeDIY()，拖拽目标等跨区块 UI 状态由父组件注入。
  */
-import { useMemo, useState, useCallback, useEffect, useRef, memo } from 'react'
+import { useMemo, useState, useCallback, useEffect, useRef, memo, startTransition } from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { NavigationCard } from '@/components/navigation-card'
@@ -25,24 +25,59 @@ const ModuleResizeHandles = dynamic(
   { ssr: false, loading: () => null },
 )
 import { useModuleWindowSize } from '@/lib/modular/module-resize-store'
-import { ChevronDown, Pin, Plus, Sparkles, Search, X, Link2, Network, Eye, EyeOff, RotateCcw } from 'lucide-react'
+import { ChevronDown, GripVertical, Lock, Pin, Plus, SlidersHorizontal, Sparkles, Search, X, Link2, Network, Eye, EyeOff, RotateCcw, Check } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/registry/new-york/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 import {
   computeAdaptiveSiteRanking,
+  sortCategoryItemsWithOrder,
   sortCategoryItemsWithPinned,
 } from '@/lib/modular/diy-presets'
 import { useHomeDIY } from '@/lib/modular/use-home-diy'
+import type { CategoryRankingMode } from '@/lib/modular/home-diy-storage'
+import {
+  collectTrashedFolderSiteIds,
+  resolveBlockItemNodes,
+  type BlockItemNode,
+  type FolderItemNode,
+  type LayoutBlock,
+  type SiteCardSpan,
+  type WorkspaceBreakpointKey,
+} from '@/lib/modular/workspace-layout-v2'
+const BentoFolderCard = dynamic(
+  () => import('@/components/diy/bento-folder-card').then((m) => m.BentoFolderCard),
+  { ssr: false, loading: () => null },
+)
+import { useIsDiyMergeTarget, useSharedDiyDragKit } from '@/components/diy/diy-drag-context'
+import { sortItemsByVisitFrequency, type VisitStats } from '@/lib/offline-recent'
 import { useHomeDiyGrid } from '@/lib/modular/use-home-diy-grid'
 import type { CardMoveDirection, DiyCardDragData } from '@/lib/modular/diy-drag'
 import { useFeatureMask } from '@/lib/modular/feature-mask-store'
 import { countCategorySites } from '@/lib/modular/category-counts'
-import { GRID_MIN_COL_PX, observeGridColumns } from '@/lib/grid-column-observer'
+import { observeGridColumns, resyncAllObservedGrids } from '@/lib/grid-column-observer'
+import { useGridColumns } from '@/hooks/usePreviewCount'
+import { CARD_GRID } from '@/lib/responsive-grid'
+import {
+  computePreviewCountForMode,
+  getCardDisplayModeMeta,
+  getGridClassForCardMode,
+  normalizeCardDisplayMode,
+  resolveEffectiveViewMode,
+} from '@/lib/modular/card-display-modes'
+import { useIsMobileViewport } from '@/components/initial-view-mode-context'
 import { categoryHref } from '@/lib/seo/category-url'
 import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
 import { buildCategoryNameIndex, sanitizeSiteTags, isPollutedTag } from '@/lib/tag-hygiene'
 import type { CardDisplayMode } from '@/lib/modular/use-home-diy'
-import { useToast } from '@/components/ui/use-toast'
+import { toast } from '@/components/ui/use-toast'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { copyText } from '@/lib/clipboard'
 import type { CategoryNode } from '@/lib/modular/category-combine'
 import type { NavigationItem, NavigationCategory, NavigationSubItem } from '@/types/navigation'
@@ -79,6 +114,127 @@ export interface NavigationCategorySectionProps {
   dialDigitById?: ReadonlyMap<string, number>
   /** 全站标题索引（id → 标题）：卡片 ⋯ 菜单绑定快拨位时，报出被顶掉站点的站名 */
   siteTitleById?: ReadonlyMap<string, string>
+  /** 点击左侧分类进入直达聚焦视图时，直接完整展示该分类全部子分类与全部站点（不截断折叠） */
+  showCompleteContent?: boolean
+  /** 点击左侧二级分类直达时，默认选中并完整展示对应子分类 */
+  initialSelectedSubCatId?: string | null
+  /** 子分类标签切换回调（用于同步顶部聚焦面包屑与左侧栏激活态） */
+  onSubCategoryChange?: (subCatId: string | null) => void
+  /** Phase 2：是否挂载在 12 列 Bento 自由画布内 */
+  embeddedInBento?: boolean
+  /** Phase 2：当前区块在当前断点下的 LayoutBlock 元数据 */
+  bentoBlock?: LayoutBlock
+  /** Phase 2：当前断点 key（lg / md / sm），防止跨断点切换宽高误写到 lg */
+  bentoBreakpoint?: WorkspaceBreakpointKey
+  /** Phase 2：当前断点总列数（12 / 8 / 4） */
+  bentoTotalCols?: number
+  /** Phase 2：是否在区块属性检查器中被选中 */
+  isBlockSelected?: boolean
+  /** Phase 2：选中区块回调 */
+  onSelectBlock?: (blockId: string) => void
+  /** Phase 2：一键快捷切换并排/全宽列宽 */
+  onQuickToggleWidth?: (blockId: string, nextW: number, breakpoint?: WorkspaceBreakpointKey) => void
+  /** Phase 2：直接隐藏该一级分类区块至回收站 */
+  onTrashBlock?: (blockId: string, title: string) => void
+  /** Phase 2：紧凑大纲态（手动全景模式或拖动高区块时的视觉紧凑态） */
+  isCompactOutline?: boolean
+}
+
+/**
+ * 子分类较多的分类默认只展开第一个子类（2026-11-25 首屏优化，用户拍板「默认折叠子类」）。
+ *
+ * 背景：「AI 工具」有 17 个子分类 96 张卡，在「全部」视图下 17 组全部平铺，单个分类区块
+ * 高 4,645px（整页 42 屏）。子分类切换条（role=tablist）本来就存在，选中某个 tab 即
+ * 全量展开该组——所以「默认选中第一个子类」就能把 96 卡收成一组，其余 16 组收在切换条里，
+ * 不新增任何 UI，也不改数据。
+ *
+ * 水合安全：判定只依赖 props（category.subCategories），服务端与客户端首帧结论一致，
+ * 不读 mount / 视口 / localStorage。阈值取 8：≤8 个子类的分类保持「全部」视图不变。
+ * 筛选态、聚焦直达（initialSelectedSubCatId）、编辑态都不受影响——它们各自显式传值。
+ *
+ * 2026-11-26 孤儿行规则豁免（主聊裁决）：选中子分类后该组是全量展开的完整列表，
+ * 末行不满是自然收尾，不是布局缺陷——孤儿行断言（e2e/category-block-a11y.spec.ts）
+ * 只约束收起/限量 teaser 网格。组件侧用 data-grid-expanded 显式标记完整列表
+ * （与 data-grid-folded 互斥）；不要为凑整倍数向下切卡片，那会藏掉真实站点。
+ */
+const MANY_SUBCATEGORIES_THRESHOLD = 8
+
+function defaultSubCatIdFor(category: { subCategories?: Array<{ id: string; enabled?: boolean; items?: unknown[] }> | null }): string | null {
+  const subs = category.subCategories
+  if (!subs || subs.length <= MANY_SUBCATEGORIES_THRESHOLD) return null
+  const first = subs.find((sub) => (sub.items?.length ?? 0) > 0 && sub.enabled !== false)
+  return first ? first.id : null
+}
+
+
+/**
+ * 分类内排序方式切换（P0-B，2026-11-26）：三种模式全是已有排序，不编造：
+ *   - adaptive 自适应热度：computeAdaptiveSiteRanking（既有）；
+ *   - default 站内综合：sortCategoryItemsWithPinned（既有，置顶优先 + 收录次序）；
+ *   - frequent 我的常用：sortItemsByVisitFrequency（本机点击次数，既有数据）。
+ * 「最新收录」不在此列：首页 navigation.json 子项无收录日期字段、首页不取
+ * 中枢数据，该模式没有可排的数据，硬上就是假功能（见 diy-presets 注释）。
+ */
+export const RANKING_MODE_OPTIONS: ReadonlyArray<{
+  id: CategoryRankingMode
+  label: string
+  hint: string
+}> = [
+  { id: 'adaptive', label: '自适应热度', hint: '按热度与趋势加权' },
+  { id: 'default', label: '站内综合', hint: '置顶优先，其余按收录次序' },
+  { id: 'frequent', label: '我的常用', hint: '按本机点击次数排序' },
+]
+
+export function sortCategoryItemsByMode<T extends { id: string }>(
+  items: T[],
+  pinnedItemIds: string[],
+  mode: CategoryRankingMode,
+  visitStats: Readonly<Record<string, VisitStats>> = {},
+): T[] {
+  // P0-B + P0-D 合并：自适应分支须把 visitStats 透传给 computeAdaptiveSiteRanking，
+  // 否则频次项恒为 {}、P0-D 接通的个人频次在自适应模式下静默失效。
+  if (mode === 'adaptive') return computeAdaptiveSiteRanking(items, { pinnedItemIds, visitStats })
+  if (mode === 'frequent') return sortItemsByVisitFrequency(items, visitStats, pinnedItemIds)
+  return sortCategoryItemsWithPinned(items, pinnedItemIds)
+}
+
+
+function FolderCardWithMergeHighlight({
+  folder,
+  containerId,
+  sites,
+  isEditingLayout,
+  onRename,
+  onExtractSite,
+  onTrashFolder,
+  linkTarget,
+  externalRel,
+}: {
+  folder: FolderItemNode
+  containerId: string
+  sites: NavigationSubItem[]
+  isEditingLayout: boolean
+  onRename: (folderId: string, nextTitle: string) => void
+  onExtractSite: (folderId: string, siteId: string) => void
+  onTrashFolder: (folderId: string) => void
+  linkTarget: '_blank' | '_self'
+  externalRel: string
+}) {
+  const isMergeTarget = useIsDiyMergeTarget(isEditingLayout ? folder.id : undefined)
+  return (
+    <BentoFolderCard
+      folder={folder}
+      containerId={containerId}
+      sites={sites}
+      isEditingLayout={isEditingLayout}
+      isMergeTarget={isMergeTarget}
+      onRename={onRename}
+      onExtractSite={onExtractSite}
+      onTrashFolder={onTrashFolder}
+      linkTarget={linkTarget}
+      externalRel={externalRel}
+    />
+  )
 }
 
 export const NavigationCategorySection = memo(function NavigationCategorySection({
@@ -86,7 +242,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   index,
   totalCategories,
   allCategoryIds,
-  gridColumnsClass,
+  gridColumnsClass: _gridColumnsClass,
   cardDisplayMode,
   selectionMode,
   selectedIds,
@@ -98,11 +254,30 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   cardsPerGroup = 0,
   dialDigitById,
   siteTitleById,
+  showCompleteContent = false,
+  initialSelectedSubCatId = null,
+  onSubCategoryChange,
+  embeddedInBento = false,
+  bentoBlock,
+  bentoBreakpoint,
+  bentoTotalCols = 12,
+  isBlockSelected = false,
+  onSelectBlock,
+  onQuickToggleWidth,
+  onTrashBlock,
+  isCompactOutline = false,
 }: NavigationCategorySectionProps) {
-  const { toast } = useToast()
   const {
+    mounted,
     isEditingLayout,
-    isAdaptiveRankingEnabled,
+    rankingMode,
+    setRankingMode,
+    // P0 D：个人访问频次（navhub_visit_counts_v1），调用点传给自适应排序；
+    // 无数据时为 {}，分数全 0、稳定排序保住冷启动文件顺序。
+    // （P0-B + P0-D 合并：取 useHomeDIY 的 visitStats——与组件本地
+    // readVisitCounts() 同键同形，且挂载 + 同页事件 + 跨标签事件即时刷新，
+    // 比仅 focus 时重读更新；本地 state 已删，见下。）
+    visitStats,
     categoryOrder,
     pinnedCategoryIds,
     hiddenCategoryIds,
@@ -110,6 +285,14 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     categoryDensityOverrides,
     collapsedCategoryIds,
     pinnedSiteIdsByCategory,
+    siteOrderByCategory,
+    workspaceLayoutV2,
+    toggleSelectedItem,
+    selectRangeInContainer,
+    setSiteCardSpan,
+    renameFolder,
+    extractSiteFromFolder,
+    trashFolder,
     togglePinSiteInCategory,
     toggleCollapseCategory,
     speedDialPinnedIds,
@@ -117,6 +300,11 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     unpinFromSpeedDial,
     quickDialSlots,
   } = useHomeDIY()
+
+  // （P0-B + P0-D 合并：本机点击次数改取 useHomeDIY 的 visitStats——与下
+  // 面原本地 readVisitCounts() 同键（navhub_visit_counts_v1）同形，且挂载 +
+  // 同页事件 + 跨标签 storage 事件即时刷新；本地 state 与 focus 重读已删，
+  // 避免与解构出的 visitStats 重名。首帧与 SSR 一致（空表 = 置顶优先原序）。）
 
   /** 自定义快拨位反查（站点 id → Ctrl+Shift+数字）：卡片 aria-keyshortcuts 用 */
   const quickDigitBySiteId = useMemo(() => {
@@ -136,25 +324,10 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   const { moveCard } = useHomeDiyGrid(allCategoryIds)
 
   /**
-   * dnd-kit 重型层：挂载后在后台 import（不阻塞首屏，chunk 到达前
-   * 卡片只渲染 ⋯ 菜单；到达后编辑态再包上可拖拽层）。
-   * 失败也不影响菜单（catch 里静默：拖拽是增强，不是必需）。
+   * 共享 dnd-kit 重型层：由顶层 NavigationContent 加载一次并经 DiyDragKitContext 下发，
+   * 彻底消除 18+ 分区重复 import() 与二次全量 setDragKit 级联重渲染。
    */
-  type DiyDragKitModule = typeof import('@/components/diy/diy-drag-kit')
-  const [dragKit, setDragKit] = useState<DiyDragKitModule | null>(null)
-  useEffect(() => {
-    let cancelled = false
-    import('@/components/diy/diy-drag-kit')
-      .then((mod) => {
-        if (!cancelled) setDragKit(mod)
-      })
-      .catch(() => {
-        // 拖拽库加载失败：菜单仍可用，不弹错打扰用户
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  const dragKit = useSharedDiyDragKit()
 
   /** dnd-kit 落点高亮（本区块正被卡片悬停）：复用旧的高亮条样式 */
   const [isCategoryDropTarget, setIsCategoryDropTarget] = useState(false)
@@ -163,7 +336,6 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     isSubcategoryHidden,
     isSiteHidden,
     bypassMaskTemporarily,
-    removeFeature,
     restoreFeature,
   } = useFeatureMask()
 
@@ -210,62 +382,99 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     12: 'col-span-12',
   }[moduleColSpan] || 'col-span-12'
 
+  /** 网格 DOM 引用（供 useGridColumns 读 data-grid-cols；见 previewLimit）。 */
+  const [gridEl, setGridEl] = useState<HTMLDivElement | null>(null)
+
+  const isMobileViewport = useIsMobileViewport()
   const isPinned = pinnedCategoryIds.includes(category.id)
   const isCustom = Boolean(category.isCustom)
-  const isCollapsed = collapsedCategoryIds.includes(category.id)
-  const effectiveCardMode = categoryDensityOverrides?.[category.id] || cardDisplayMode
+  const isCollapsed = Boolean(bentoBlock?.style?.collapsed) || collapsedCategoryIds.includes(category.id)
+  const bentoVariantMode: CardDisplayMode | undefined =
+    bentoBlock?.style?.cardVariant === 'capsule'
+      ? 'minimal'
+      : bentoBlock?.style?.cardVariant === 'compact'
+        ? 'compact'
+        : bentoBlock?.style?.cardVariant === 'icon-only'
+          ? 'icon-wall'
+          : undefined
+  const rawCategoryCardMode = bentoVariantMode || categoryDensityOverrides?.[category.id] || cardDisplayMode
+  const normalizedCardMode = mounted
+    ? resolveEffectiveViewMode(rawCategoryCardMode, isMobileViewport)
+    : normalizeCardDisplayMode(rawCategoryCardMode)
+  const effectiveCardMode = normalizedCardMode
+  const effectiveCardModeMeta = getCardDisplayModeMeta(effectiveCardMode)
   /**
-   * 把网格的**真实列数**写成 data-grid-cols，供 CSS 隐藏 3 列折叠态的孤儿卡片。
-   *
-   * 为什么不在 CSS 里按视口断点猜：网格用的是 repeat(auto-fill, minmax(240px,1fr))，
-   * 列数取决于网格容器宽度，而左侧栏宽度可拖拽，视口宽度推不出列数。
-   *
-   * P2-13：改走共享 observer（src/lib/grid-column-observer.ts）——全站一个
-   * ResizeObserver 单例；auto-fill 列数由容器宽直接算出，resize 时不再调
-   * getComputedStyle（间隙只在挂载时读一次，密度切换时失效重读；窄模块固定
-   * 列数网格回退到读实际模板）。React 19 ref callback 返回的 cleanup 即取消观测。
+   * 把网格的**真实列数**写成 data-grid-cols，供 previewLimit 按当前展示模式整行切片。
+   * 仅在尚未绑定或旧节点已卸载时更新 gridEl，确保始终锚定该分类首个（顶部可见）网格，
+   * 避免被末尾视口外子分组反复覆盖。
    */
   const gridColumnRef = useCallback((el: HTMLDivElement | null) => {
     if (!el) return
+    setGridEl((prev) => (prev && prev.isConnected ? prev : el))
     return observeGridColumns(el)
   }, [])
 
+  /**
+   * 折叠态预览张数（统一 19 大类同口径）：由真实列数 + 当前展示模式配置统一算出，
+   * 始终是列数的精确整倍数（0 孤儿行），并受模式上限约束防止宽屏无谓 DOM 膨胀。
+   */
+  const gridCols = useGridColumns(gridEl)
+  const previewLimit = gridCols > 0 ? computePreviewCountForMode(effectiveCardMode, gridCols) : cardsPerGroup
+
+  /**
+   * 卡片网格列数（2026-11-21 P0 重写）。
+   *
+   * 上一版用的是 `grid-cols-[repeat(auto-fill,minmax(240px,1fr))]`，实测**全线失效**：
+   * 1024/1280/1440/1920 四档 computed gridTemplateColumns 都是单列（卡片宽度
+   * 等于容器整宽 704–1600px）。原因是 Tailwind 任意值语法里裸逗号不合法——
+   * 类名没被生成，grid 退回默认单列。这就是「桌面端单列巨卡」的根因。
+   *
+   * 改用 Tailwind v4 原生容器查询（外层 <main> 已加 @container / container-type:
+   * inline-size）。用容器而不是视口断点，是因为左侧栏可拖拽：同一 1280px 视口下
+   * 侧栏 210px 与 320px 的主区差 110px，按视口断点只能给同一个列数。
+   *
+   * 阈值按主区真实宽度标定（gap 16px）：
+   *   <560px  → 1 列
+   *   ≥560px  → 2 列   （@2xl = 42rem = 672px 是最近的安全档，见下）
+   *   ≥960px  → 3 列   （@5xl = 64rem = 1024px）
+   *   ≥1280px → 4 列   （@7xl = 80rem = 1280px）
+   * 三档衔接后，1024 视口（主区 ~800px）落 2 列、1280 视口（~960px）落 3 列、
+   * 1440 视口（~1120px）3 列、1920 视口（~1600px）4 列——与验收要求一致。
+   *
+   * 窄模块（DIY 里被拖窄到 moduleColSpan ≤ 9）仍强制减列防挤压，但同样走容器查询。
+   */
+  const effectiveBentoColSpan = embeddedInBento && bentoBlock ? bentoBlock.w : moduleColSpan
+  const bentoInnerCols = bentoBlock?.style?.innerCols
+
   const effectiveGridClass = useMemo(() => {
-    // 当模块被左右拖拉缩窄为非全宽窗口（< 12 列）时，自适应缩减内部卡片列数，保证每张卡片文字不挤压
-    if (moduleColSpan <= 5) {
-      return effectiveCardMode === 'minimal'
-        ? 'grid grid-cols-1 sm:grid-cols-2'
-        : 'grid grid-cols-1'
+    if (typeof bentoInnerCols === 'number') {
+      const explicitCols: Record<number, string> = {
+        1: 'grid grid-cols-1 gap-3',
+        2: 'grid grid-cols-1 @[300px]:grid-cols-2 gap-3',
+        3: 'grid grid-cols-1 @[320px]:grid-cols-2 @[520px]:grid-cols-3 gap-3',
+        4: 'grid grid-cols-1 @[320px]:grid-cols-2 @[520px]:grid-cols-3 @[720px]:grid-cols-4 gap-3',
+        5: 'grid grid-cols-2 @[520px]:grid-cols-3 @[720px]:grid-cols-5 gap-3',
+        6: 'grid grid-cols-2 @[520px]:grid-cols-4 @[720px]:grid-cols-6 gap-2.5',
+      }
+      return explicitCols[bentoInnerCols] || explicitCols[3]
     }
-    if (moduleColSpan <= 7) {
-      return effectiveCardMode === 'minimal'
-        ? 'grid grid-cols-2 xl:grid-cols-3'
-        : 'grid grid-cols-1 xl:grid-cols-2'
+    if (embeddedInBento && normalizedCardMode === 'standard') {
+      // Phase 2 & 3 模块 A：按当前 Bento 区块容器真实宽度自适应（<420px 1列、420–680px 2列、>680px 3–4列）+ grid-flow-dense 紧凑填缝
+      return 'grid grid-flow-dense grid-cols-1 @[420px]:grid-cols-2 @[680px]:grid-cols-3 @[960px]:grid-cols-4 gap-3'
     }
-    if (moduleColSpan <= 9) {
-      return effectiveCardMode === 'minimal'
-        ? 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4'
-        : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+    if (normalizedCardMode === 'standard' && effectiveBentoColSpan > 9) {
+      return `${CARD_GRID} grid-flow-dense`
     }
-    // 首屏瘦身：全宽模块下各密度模式统一为 auto-fill minmax(240px, 1fr)。
-    // 列数由容器宽决定（左侧栏可拖拽、视口推不出列数，见本文件注释），
-    // 240px + 14px 间隙自然落在任务断点上：容器 ≥1200px 为 4 列、≥840px 为 3 列、
-    // ≥560px 为 2 列、移动端 1 列。密度模式差异保留在卡片内容而非列数。
-    // 窄模块（moduleColSpan ≤ 9）分支保留：模块被拖窄时强制减列防挤压。
-    if (effectiveCardMode === 'minimal') {
-      return `grid grid-cols-[repeat(auto-fill,minmax(${GRID_MIN_COL_PX}px,1fr))]`
-    }
-    if (effectiveCardMode === 'compact') {
-      return `grid grid-cols-[repeat(auto-fill,minmax(${GRID_MIN_COL_PX}px,1fr))]`
-    }
-    if (effectiveCardMode === 'rich') {
-      return `grid grid-cols-[repeat(auto-fill,minmax(${GRID_MIN_COL_PX}px,1fr))]`
-    }
-    if (effectiveCardMode === 'standard') {
-      return `grid grid-cols-[repeat(auto-fill,minmax(${GRID_MIN_COL_PX}px,1fr))]`
-    }
-    return gridColumnsClass || `grid grid-cols-[repeat(auto-fill,minmax(${GRID_MIN_COL_PX}px,1fr))]`
-  }, [effectiveCardMode, gridColumnsClass, moduleColSpan])
+    return `${getGridClassForCardMode(normalizedCardMode, effectiveBentoColSpan)} grid-flow-dense`
+  }, [bentoInnerCols, embeddedInBento, normalizedCardMode, effectiveBentoColSpan])
+
+  // 切换网址展示模式或模块列宽时容器物理宽度未变，ResizeObserver 不会触发；
+  // 主动重算一次 data-grid-cols，保证预览张数立即按新列数切满整行。
+  useEffect(() => {
+    resyncAllObservedGrids()
+    const rafId = window.requestAnimationFrame(() => resyncAllObservedGrids())
+    return () => window.cancelAnimationFrame(rafId)
+  }, [effectiveGridClass])
   const directItems = useMemo(
     () =>
       ((category.items || []) as NavigationSubItem[]).filter(
@@ -320,13 +529,13 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
    * 悬停变化都会让本区块重渲染，这里若每帧重排整个分类（几十~上百条），
    * 主线程会被排序吃满，拖拽明显掉帧。
    */
-  const sortedDirectItems = useMemo(
-    () =>
-      isAdaptiveRankingEnabled
-        ? computeAdaptiveSiteRanking(directItems, { pinnedItemIds: categoryPinnedItemIds })
-        : sortCategoryItemsWithPinned(directItems, categoryPinnedItemIds),
-    [directItems, categoryPinnedItemIds, isAdaptiveRankingEnabled]
-  )
+  const directCustomOrder = siteOrderByCategory?.[category.id]
+  const sortedDirectItems = useMemo(() => {
+    const base = sortCategoryItemsByMode(directItems, categoryPinnedItemIds, rankingMode, visitStats)
+    return directCustomOrder && directCustomOrder.length > 0
+      ? sortCategoryItemsWithOrder(base, directCustomOrder, categoryPinnedItemIds)
+      : base
+  }, [directItems, directCustomOrder, categoryPinnedItemIds, rankingMode, visitStats])
 
   /**
    * 选中态查找用 Set：`.includes()` 是 O(n)，而它对**每张卡片**都要跑一次，
@@ -339,18 +548,21 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     () =>
       subCats.map((subCategory) => {
         const subPinnedItemIds = pinnedSiteIdsByCategory[subCategory.id] || []
+        const subCustomOrder = siteOrderByCategory?.[subCategory.id]
         const subItems = ((subCategory.items || []) as NavigationSubItem[]).filter(
           (item) => bypassMaskTemporarily || !isSiteHidden(item.id)
         )
+        const base = sortCategoryItemsByMode(subItems, subPinnedItemIds, rankingMode, visitStats)
         return {
           subCategory,
           subPinnedItemIds,
-          sortedSubItems: isAdaptiveRankingEnabled
-            ? computeAdaptiveSiteRanking(subItems, { pinnedItemIds: subPinnedItemIds })
-            : sortCategoryItemsWithPinned(subItems, subPinnedItemIds),
+          sortedSubItems:
+            subCustomOrder && subCustomOrder.length > 0
+              ? sortCategoryItemsWithOrder(base, subCustomOrder, subPinnedItemIds)
+              : base,
         }
       }),
-    [subCats, pinnedSiteIdsByCategory, isAdaptiveRankingEnabled, bypassMaskTemporarily, isSiteHidden]
+    [subCats, pinnedSiteIdsByCategory, siteOrderByCategory, rankingMode, visitStats, bypassMaskTemporarily, isSiteHidden]
   )
 
   /**
@@ -365,7 +577,9 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
    * 初始态服务端与客户端一致（都收起），不产生 hydration 分叉。
    */
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({})
-  const limit = cardsPerGroup > 0 ? cardsPerGroup : Number.POSITIVE_INFINITY
+  /* 2026-11-21：limit 改由「真实列数 × 2」决定（见 previewLimit）。
+     未挂载/列数未知时退回服务端注入的 cardsPerGroup，保证 SSR 与水合首帧一致。 */
+  const limit = previewLimit > 0 ? previewLimit : Number.POSITIVE_INFINITY
   /**
    * 是否解除「每组只渲染前 N 张」的截断。
    *
@@ -377,13 +591,36 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
    * 那个按钮本来就在编辑态可用，功能没有丢，只是不再默认一次性铺开。
    * 多选态仍然解除：批量操作的前提是「看得见才能选」。
    */
-  const forceFull = selectionMode
+  const forceFull = selectionMode || Boolean(showCompleteContent)
 
   // 类目内秒级精准筛选状态
   const [filterKeyword, setFilterKeyword] = useState('')
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
-  const [selectedSubCatId, setSelectedSubCatId] = useState<string | null>(null)
+  const defaultSubCatId = defaultSubCatIdFor(category)
+  const [selectedSubCatId, setSelectedSubCatId] = useState<string | null>(
+    initialSelectedSubCatId ?? defaultSubCatId,
+  )
   const [isFilterOpen, setIsFilterOpen] = useState(false)
+
+  const prevCatIdRef = useRef(category.id)
+  const prevInitialSubRef = useRef(initialSelectedSubCatId)
+  useEffect(() => {
+    if (prevCatIdRef.current !== category.id || prevInitialSubRef.current !== initialSelectedSubCatId) {
+      prevCatIdRef.current = category.id
+      prevInitialSubRef.current = initialSelectedSubCatId
+      setSelectedSubCatId(initialSelectedSubCatId ?? defaultSubCatId)
+    }
+  }, [category.id, initialSelectedSubCatId, defaultSubCatId])
+
+  const handleSelectSubCat = useCallback(
+    (nextSubCatId: string | null) => {
+      startTransition(() => {
+        setSelectedSubCatId(nextSubCatId)
+        onSubCategoryChange?.(nextSubCatId)
+      })
+    },
+    [onSubCategoryChange],
+  )
   /**
    * 热门标签工具的 roving tabindex 游标（2026-11-09 首页 Tab 停留点收敛）。
    *
@@ -458,7 +695,10 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     }).filter((entry) => isEditingLayout || entry.filteredSubItems.length > 0)
   }, [sortedSubCategories, isFilterActive, matchesFilter, isEditingLayout])
 
-  const showDirectGroup = selectedSubCatId === null || selectedSubCatId === '__direct__'
+  const showDirectGroup =
+    selectedSubCatId === null ||
+    selectedSubCatId === '__direct__' ||
+    (isEditingLayout && sortedDirectItems.length > 0)
 
   const directGroup = useMemo(() => {
     const all = filteredDirectItems
@@ -530,7 +770,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
    * 没有 tab 轨（子分类 ≤1）的分类保持可聚焦，不为省停留点牺牲可用性。
    */
   const renderGroupToggle = (key: string, total: number) => {
-    if (forceFull || !Number.isFinite(limit) || total <= limit) return null
+    if (forceFull || isFilterActive || selectedSubCatId !== null || !Number.isFinite(limit) || total <= limit) return null
     const expanded = Boolean(expandedGroups[key])
     const hasSubCatRail = !isEditingLayout && subCats.length > 1
     return (
@@ -595,72 +835,211 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     [moveCard, category.id, directDisplayedIds]
   )
 
-  /**
-   * 卡片渲染（含编辑态的 dnd-kit 可拖拽包装）。
-   *
-   * 包装器只在「编辑态 + 重型层已加载」时出现：平时卡片就是普通卡片，
-   * 首屏不付 dnd-kit 的包体；编辑态下每张卡外面多一个 div（grid item），
-   * 手柄经 context 交给卡片里的 grip 按钮。
-   * ⋯ 菜单的移动走 use-home-diy-grid（置顶列表重排），与拖拽无关，
-   * 所以菜单在重型层加载失败时照样能用。
-   */
-  const renderSiteCard = (
-    item: NavigationSubItem,
+  /** Phase 3：回收站文件夹站点排除集 */
+  const trashedFolderSiteIds = useMemo(
+    () => collectTrashedFolderSiteIds(workspaceLayoutV2),
+    [workspaceLayoutV2],
+  )
+
+  /** Phase 3：按容器记录当前展示的站点 ID 列表，供稳定回调查询，避免为每张卡片新建闭包击穿 React.memo */
+  const containerIdsRef = useRef<Map<string, string[]>>(new Map())
+
+  const handleCardBentoSpanChange = useCallback(
+    (nextSpan: SiteCardSpan, siteId?: string, containerId?: string, title?: string) => {
+      if (!siteId || !containerId) return
+      const allIds = containerIdsRef.current.get(containerId) ?? [siteId]
+      if (setSiteCardSpan(containerId, siteId, nextSpan, allIds)) {
+        toast({
+          title: `✨ 「${title || siteId}」已切换为 ${nextSpan.replace('x', '×')} 形态`,
+          description: '按 Ctrl+Z 可一键撤回',
+        })
+      }
+    },
+    [setSiteCardSpan],
+  )
+
+  const handleCardDiySelectClick = useCallback(
+    (e: React.MouseEvent, siteId?: string, containerId?: string) => {
+      if (!siteId || !containerId) return
+      const allIds = containerIdsRef.current.get(containerId) ?? [siteId]
+      if (e.shiftKey) {
+        selectRangeInContainer(containerId, siteId, allIds)
+      } else {
+        toggleSelectedItem({ blockId: containerId, itemId: siteId })
+      }
+    },
+    [selectRangeInContainer, toggleSelectedItem],
+  )
+
+  /** Phase 3：统一渲染组内 BlockItemNode[]（同时承载异形卡 1×1/2×1/2×2 与微型文件夹） */
+  const renderBlockItemsGrid = (
+    rawItems: NavigationSubItem[],
     opts: {
       sourceCategoryId: string
       pinnedIds: string[]
       onTogglePin: (siteId: string) => void
       onPeek: (item: NavigationSubItem) => void
       displayedIds: string[]
-      index: number
-      /** P0-2：每组稳定移动回调（直属组 handleMoveCardDirect / 子组 memo 内 onMoveCard），卡片自带 id 调用 */
       onMoveCard: (cardId: string, direction: CardMoveDirection) => void
     },
   ) => {
-    const node = (
-      <NavigationCard
-        key={item.id}
-        item={sanitizeSiteTags(item, categoryNameIndex)}
-        siteConfig={siteData}
-        onPeek={opts.onPeek}
-        keyboardHintId={keyboardHintId}
-        cardDisplayMode={effectiveCardMode}
-        isPinnedInCategory={opts.pinnedIds.includes(item.id)}
-        onTogglePinInCategory={opts.onTogglePin}
-        isDraggable={isEditingLayout}
-        sourceCategoryId={opts.sourceCategoryId}
-        selectable={selectionMode}
-        selected={selectedIdSet.has(item.id)}
-        onToggleSelect={toggleSelectOne}
-        isEditingLayout={isEditingLayout}
-        isSpeedDialPinned={speedDialPinnedSet.has(item.id)}
-        onToggleSpeedDialPin={handleToggleSpeedDialPin}
-        linkTarget={linkTarget}
-        externalRel={externalRel}
-        onMoveCard={opts.onMoveCard}
-        cardIndex={opts.index}
-        cardTotal={opts.displayedIds.length}
-        dialDigit={dialDigitById?.get(item.id)}
-        quickDialDigit={quickDigitBySiteId.get(item.id)}
-        siteTitleById={siteTitleById}
-      />
-    )
-    if (!isEditingLayout || !dragKit) return node
-    const { DiyDraggableCard } = dragKit
-    const dragData: DiyCardDragData = {
-      kind: 'card',
-      siteId: item.id,
-      title: item.title,
-      href: item.href,
-      description: item.description,
-      icon: item.icon,
-      sourceCategoryId: opts.sourceCategoryId,
+    const siteById = new Map<string, NavigationSubItem>()
+    for (const s of rawItems) siteById.set(s.id, s)
+
+    // 兜底合成：若导入的布局包中引用了 inlineCustomSites 且本分类未含该站点，安全兜底渲染不留空壳
+    const inlineMap = workspaceLayoutV2?.inlineCustomSites
+    const override = workspaceLayoutV2?.blockOverrides?.[opts.sourceCategoryId]
+    const allIds = [...opts.displayedIds]
+    if (inlineMap && override?.itemOrder) {
+      for (const n of override.itemOrder) {
+        const ids = n.kind === 'site' ? [n.siteId] : n.siteIds
+        for (const sid of ids) {
+          if (!siteById.has(sid) && inlineMap[sid]) {
+            const meta = inlineMap[sid]
+            siteById.set(sid, {
+              id: sid,
+              title: meta.title,
+              href: meta.url,
+              icon: meta.icon,
+              description: meta.desc,
+              enabled: true,
+            })
+            if (!allIds.includes(sid)) allIds.push(sid)
+          }
+        }
+      }
     }
-    return (
-      <DiyDraggableCard key={item.id} data={dragData}>
-        {node}
-      </DiyDraggableCard>
-    )
+
+    const nodes: BlockItemNode[] = resolveBlockItemNodes(override, allIds, trashedFolderSiteIds)
+    containerIdsRef.current.set(opts.sourceCategoryId, allIds)
+    const nodeIds = nodes.map((n) => n.id)
+
+    return nodes.map((node, nodeIndex) => {
+      if (node.kind === 'folder') {
+        const folderSites = node.siteIds
+          .map((sid) => siteById.get(sid))
+          .filter((s): s is NavigationSubItem => Boolean(s))
+        if (folderSites.length === 0) return null
+        const folderEl = (
+          <FolderCardWithMergeHighlight
+            key={node.id}
+            folder={node}
+            containerId={opts.sourceCategoryId}
+            sites={folderSites}
+            isEditingLayout={isEditingLayout}
+            onRename={(fid, nextTitle) => {
+              if (renameFolder(opts.sourceCategoryId, fid, nextTitle)) {
+                toast({ title: `✏️ 已重命名文件夹为「${nextTitle}」` })
+              }
+            }}
+            onExtractSite={(fid, sid) => {
+              const res = extractSiteFromFolder(opts.sourceCategoryId, fid, sid)
+              if (res) {
+                toast({
+                  title: res.dissolved ? '📂 文件夹已自动解散' : '📤 已移出站点到外层',
+                  description: res.dissolved
+                    ? '文件夹内剩余站点 ≤1，已自动还原为普通卡片（按 Ctrl+Z 可撤销）'
+                    : '按 Ctrl+Z 可撤销本次操作',
+                })
+              }
+            }}
+            onTrashFolder={(fid) => {
+              if (trashFolder(opts.sourceCategoryId, fid)) {
+                toast({
+                  title: `🗑️ 已隐藏文件夹「${node.title}」`,
+                  description: '已完整保存内部站点顺序至回收站，可一键还原或按 Ctrl+Z 撤销。',
+                })
+              }
+            }}
+            linkTarget={linkTarget}
+            externalRel={externalRel}
+          />
+        )
+        if (!isEditingLayout || !dragKit) return folderEl
+        const { DiyDraggableCard } = dragKit
+        const folderDragData: DiyCardDragData = {
+          kind: 'card',
+          nodeKind: 'folder',
+          nodeId: node.id,
+          siteId: node.id,
+          span: node.span ?? '1x1',
+          title: node.title,
+          href: '',
+          sourceCategoryId: category.id,
+          containerId: opts.sourceCategoryId,
+          index: nodeIndex,
+          displayedIds: nodeIds,
+          displayedSiteIds: allIds,
+          isCustomContainer: isCustom,
+        }
+        return (
+          <DiyDraggableCard key={node.id} data={folderDragData}>
+            {folderEl}
+          </DiyDraggableCard>
+        )
+      }
+
+      const item = siteById.get(node.siteId)
+      if (!item) return null
+      const span: SiteCardSpan = node.span ?? '1x1'
+      const cardNode = (
+        <NavigationCard
+          key={item.id}
+          item={sanitizeSiteTags(item, categoryNameIndex)}
+          siteConfig={siteData}
+          onPeek={opts.onPeek}
+          keyboardHintId={keyboardHintId}
+          cardDisplayMode={effectiveCardMode}
+          isPinnedInCategory={opts.pinnedIds.includes(item.id)}
+          onTogglePinInCategory={opts.onTogglePin}
+          isDraggable={isEditingLayout}
+          sourceCategoryId={opts.sourceCategoryId}
+          selectable={selectionMode}
+          selected={selectedIdSet.has(item.id)}
+          onToggleSelect={toggleSelectOne}
+          isEditingLayout={isEditingLayout}
+          isSpeedDialPinned={speedDialPinnedSet.has(item.id)}
+          onToggleSpeedDialPin={handleToggleSpeedDialPin}
+          linkTarget={linkTarget}
+          externalRel={externalRel}
+          onMoveCard={opts.onMoveCard}
+          cardIndex={nodeIndex}
+          cardTotal={nodes.length}
+          dialDigit={dialDigitById?.get(item.id)}
+          quickDialDigit={quickDigitBySiteId.get(item.id)}
+          siteTitleById={siteTitleById}
+          bentoSpan={span}
+          customQuickLinks={node.customQuickLinks}
+          onChangeBentoSpan={isEditingLayout ? handleCardBentoSpanChange : undefined}
+          onDiySelectClick={isEditingLayout ? handleCardDiySelectClick : undefined}
+        />
+      )
+      if (!isEditingLayout || !dragKit) return cardNode
+      const { DiyDraggableCard } = dragKit
+      const dragData: DiyCardDragData = {
+        kind: 'card',
+        nodeKind: 'site',
+        nodeId: node.id,
+        siteId: item.id,
+        span,
+        title: item.title,
+        href: item.href,
+        description: item.description,
+        icon: item.icon,
+        tags: item.tags,
+        sourceCategoryId: category.id,
+        containerId: opts.sourceCategoryId,
+        index: nodeIndex,
+        displayedIds: nodeIds,
+        displayedSiteIds: allIds,
+        isCustomContainer: isCustom,
+      }
+      return (
+        <DiyDraggableCard key={item.id} data={dragData}>
+          {cardNode}
+        </DiyDraggableCard>
+      )
+    })
   }
 
   const isHidden =
@@ -702,13 +1081,73 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     )
   }
 
+  // Phase 2 模块 D：紧凑大纲态（手动全景模式或拖动超过 260px 高区块时的无跳变紧凑胶囊呈现）
+  if (isCompactOutline && isEditingLayout) {
+    return (
+      <section
+        ref={sectionRef}
+        id={category.id}
+        data-bento-outline-card={category.id}
+        className={cn(
+          'js-block-drag-handle flex h-full min-h-[68px] items-center justify-between gap-2 rounded-xl border-2 px-3 py-2 cursor-grab active:cursor-grabbing transition-colors select-none',
+          isBlockSelected
+            ? 'border-primary bg-primary/10 ring-2 ring-primary/30 shadow-md'
+            : 'border-dashed border-primary/40 bg-card/90 hover:border-primary/70',
+        )}
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          <span
+            data-testid="block-drag-handle"
+            data-bento-drag-handle={category.id}
+            className="inline-flex items-center justify-center shrink-0"
+          >
+            <GripVertical className="h-4 w-4 text-muted-foreground" />
+          </span>
+          <span
+            className={cn(
+              'h-4 w-1.5 shrink-0 rounded-full',
+              isCustom ? 'bg-emerald-500' : isPinned ? 'bg-amber-500' : 'bg-primary',
+            )}
+          />
+          <span className="truncate text-sm font-bold text-foreground">{category.title}</span>
+          <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+            {totalCount} 站
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {bentoBlock?.locked && (
+            <Lock className="h-3.5 w-3.5 text-amber-700 dark:text-amber-300" aria-label="已锁定位置" />
+          )}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onSelectBlock?.(category.id)
+            }}
+            className="rounded-md bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-primary hover:bg-primary/20 cursor-pointer"
+            title={`配置「${category.title}」属性`}
+          >
+            {bentoBlock?.w ?? 12}/{bentoTotalCols}
+          </button>
+        </div>
+      </section>
+    )
+  }
+
   const sectionClassName = cn(
     "cv-auto-section group relative scroll-m-16",
-    isResizingSelf ? "transition-none! select-none!" : "transition-all duration-200",
-    sectionColSpanClass,
-    isModuleCustomSized && !isPinned && !isEditingLayout && "p-3 sm:p-4 rounded-2xl border border-border/70 bg-card/35 backdrop-blur-xs shadow-2xs",
+    isResizingSelf ? "transition-none! select-none!" : "transition-[border-color,box-shadow] duration-200",
+    !embeddedInBento && sectionColSpanClass,
+    embeddedInBento && bentoBlock?.heightMode === 'fixed-scroll' && "h-full",
+    isModuleCustomSized && !isPinned && !isEditingLayout && !embeddedInBento && "p-3 sm:p-4 rounded-2xl border border-border/70 bg-card/55 shadow-2xs",
+    embeddedInBento && !isEditingLayout && !isPinned && "p-3 sm:p-4 rounded-2xl border border-border/55 bg-card/55",
     isPinned && "p-3 sm:p-4 rounded-2xl bg-primary/3 border border-primary/20 depth-surface",
-    isEditingLayout && "p-3 sm:p-4 rounded-2xl border-2 border-dashed border-primary/30 bg-muted/20",
+    isEditingLayout &&
+      !embeddedInBento &&
+      (isBlockSelected
+        ? "p-3 sm:p-4 rounded-2xl border-2 border-primary bg-primary/[0.04] ring-2 ring-primary/25 shadow-md"
+        : "p-3 sm:p-4 rounded-2xl border-2 border-dashed border-primary/35 bg-muted/20"),
+    isEditingLayout && embeddedInBento && "p-3 sm:p-4",
     isCategoryDropTarget && "ring-2 ring-emerald-500 bg-emerald-500/10 rounded-2xl border-emerald-500/60"
   )
 
@@ -727,8 +1166,8 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
    */
   const sectionInner = (
     <>
-                      {/* 四向边框与双下角自由拖拉调整模块窗口大小手柄 */}
-                      {isEditingLayout && (
+                      {/* 四向边框与双下角自由拖拉调整模块窗口大小手柄（在 Phase 2 Bento 画布外才挂载） */}
+                      {isEditingLayout && !embeddedInBento && (
                         <ModuleResizeHandles
                           moduleRef={sectionRef}
                           colSpan={moduleColSpan}
@@ -770,33 +1209,61 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                         </div>
                       )}
 
-                      <div className="space-y-4">
-                        {/* 一级分类标题头 */}
-                        <div className="flex items-center justify-between pb-1 border-b border-border/50">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            {/* 手风琴折叠展开按钮 */}
-                            <button
-                              type="button"
-                              onClick={() => toggleCollapseCategory(category.id)}
-                              className="min-h-11 min-w-11 p-1 -ml-1 rounded-md text-muted-foreground/70 hover:text-foreground hover:bg-muted/80 transition-all flex items-center justify-center cursor-pointer"
-                              title={isCollapsed ? `展开「${category.title}」` : `收起「${category.title}」`}
-                              aria-label={isCollapsed ? `展开「${category.title}」` : `收起「${category.title}」`}
-                              aria-expanded={!isCollapsed}
-                              aria-controls={categoryContentId}
-                            >
-                              <ChevronDown className={cn("w-4 h-4 transition-transform duration-200", isCollapsed && "-rotate-90")} />
-                            </button>
+                      {/* 2026-11-21 首屏压缩：块内 spacing 4→2、标题行 pb-3 → pb-1.5、
+                          标题字号 xl → lg、折叠按钮 44 → 28px（触摸热区靠 ::before 保住）。 */}
+                      <div className="space-y-1.5 sm:space-y-2">
+                        {/* 一级分类标题头（Phase 1：flex-wrap 防 #tag 折字；Phase 2：js-block-drag-handle 严格隔离外层区块拖拽） */}
+                        <div
+                          className={cn(
+                            'flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pb-1 sm:gap-y-1.5 sm:pb-1.5 border-b border-border/50',
+                            isEditingLayout && embeddedInBento && !bentoBlock?.locked && 'js-block-drag-handle cursor-grab active:cursor-grabbing select-none',
+                          )}
+                        >
+                          <div className="flex min-w-0 max-w-full items-center gap-2 flex-wrap">
+                            {isEditingLayout && embeddedInBento && (
+                              <span
+                                data-testid="block-drag-handle"
+                                data-bento-drag-handle={category.id}
+                                title={bentoBlock?.locked ? '该区块已锁定，请在属性面板解锁后拖动' : `按住拖动调整「${category.title}」在 12 列画布中的位置`}
+                                className={cn(
+                                  'js-block-drag-handle inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border/60 bg-background/80 text-muted-foreground',
+                                  bentoBlock?.locked ? 'opacity-50 cursor-not-allowed' : 'cursor-grab active:cursor-grabbing hover:border-primary/50 hover:text-primary',
+                                )}
+                              >
+                                {bentoBlock?.locked ? (
+                                  <Lock className="h-3.5 w-3.5 text-amber-700 dark:text-amber-300" />
+                                ) : (
+                                  <GripVertical className="h-3.5 w-3.5" />
+                                )}
+                              </span>
+                            )}
+                            {/* 手风琴折叠展开按钮（单分类直达聚焦完整展示态不显示无意义的折叠按钮） */}
+                            {!showCompleteContent && (
+                              <button
+                                type="button"
+                                onClick={() => toggleCollapseCategory(category.id)}
+                                /* 视觉 28px，::before 扩 44px 触摸热区——视觉变小不拿可用性换。 */
+                                className="relative -ml-1 flex h-7 w-7 items-center justify-center rounded-md p-0 text-muted-foreground transition-all before:absolute before:-inset-2 before:content-[''] hover:bg-muted/80 hover:text-foreground cursor-pointer"
+                                title={isCollapsed ? `展开「${category.title}」` : `收起「${category.title}」`}
+                                aria-label={isCollapsed ? `展开「${category.title}」` : `收起「${category.title}」`}
+                                aria-expanded={!isCollapsed}
+                                aria-controls={categoryContentId}
+                              >
+                                <ChevronDown className={cn("w-4 h-4 transition-transform duration-200", isCollapsed && "-rotate-90")} />
+                              </button>
+                            )}
 
                             <span className={cn(
                               "w-1.5 h-5 rounded-full",
                               isCustom ? "bg-emerald-500" : isPinned ? "bg-amber-500" : "bg-primary"
                             )} />
                             <h2
-                              className="text-base sm:text-xl font-bold tracking-tight text-foreground flex flex-wrap items-center gap-1.5 sm:gap-2 select-none"
+                              className="text-base sm:text-lg font-bold tracking-tight text-foreground flex flex-wrap items-center gap-1.5 select-none"
                             >
                               {canVisitCategoryPage ? (
                                 <Link
                                   href={categoryHref(category)}
+                                  prefetch={false}
                                   className="hover:text-primary hover:underline underline-offset-4 decoration-primary/40 transition-colors"
                                   title={`查看「${category.title}」分类全部站点`}
                                 >
@@ -812,40 +1279,104 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 </span>
                               )}
                               {isCustom && (
-                                <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 font-medium">
+                                <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 border border-emerald-500/25 dark:border-emerald-400/35 font-medium">
                                   <Sparkles className="w-2.5 h-2.5" />
                                   <span>专属私人</span>
                                 </span>
                               )}
-                              {isAdaptiveRankingEnabled && (
-                                <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-600 dark:text-violet-400 border border-violet-500/20 font-medium">
-                                  <Sparkles className="w-2.5 h-2.5" />
-                                  <span>自适应热度</span>
-                                </span>
-                              )}
                             </h2>
-                            {/* 复制分类直达链接按钮 */}
-                            <button
-                              type="button"
-                              onClick={handleCopyCategoryLink}
-                              className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-md text-muted-foreground/60 hover:text-foreground hover:bg-muted/80 transition-all cursor-pointer opacity-70 hover:opacity-100"
-                              title={`复制「${category.title}」直达锚点链接`}
-                              aria-label={`复制「${category.title}」分类直达链接`}
-                            >
-                              <Link2 className="w-3.5 h-3.5" />
-                            </button>
-                            {/* 查看该领域技术生态图谱 */}
-                            <Link
-                              href={`/graph?category=${encodeURIComponent(category.id)}`}
-                              className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-md text-muted-foreground/60 hover:text-primary hover:bg-primary/10 transition-all cursor-pointer opacity-70 hover:opacity-100"
-                              title="查看该领域技术生态图谱"
-                              aria-label={`查看「${category.title}」领域技术生态图谱`}
-                            >
-                              <Network className="w-3.5 h-3.5" />
-                            </Link>
+                            {/* P0-B（2026-11-26）：排序方式胶囊下拉——深色模式提亮至 dark:text-emerald-200 + dark:bg-emerald-500/20，确保 WCAG AA ≥ 4.5:1 且不折行 */}
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <button
+                                  type="button"
+                                  aria-label={`分类内排序方式：${RANKING_MODE_OPTIONS.find((o) => o.id === rankingMode)?.label ?? '站内综合'}，点击切换排序方式`}
+                                  className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 rounded-full border border-emerald-600/40 dark:border-emerald-400/40 bg-emerald-500/15 dark:bg-emerald-500/20 px-2 py-0.5 text-[11px] font-mono font-medium text-emerald-800 hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-200 cursor-pointer"
+                                >
+                                  <Sparkles className="h-2.5 w-2.5" />
+                                  {/* 2026-12-01 移动端首屏：390px 下标题行会被这枚
+                                      排序胶囊顶到折行，多出一整行 ~28px。窄屏只留
+                                      图标 + chevron（aria-label 已写全），≥640 恢复文字。 */}
+                                  <span className="hidden sm:inline">{RANKING_MODE_OPTIONS.find((o) => o.id === rankingMode)?.label ?? '站内综合'}</span>
+                                  <ChevronDown className="h-2.5 w-2.5" />
+                                </button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent
+                                align="start"
+                                className="w-56 bg-popover text-popover-foreground border border-border shadow-2xl ring-1 ring-black/5 dark:ring-white/10"
+                              >
+                                <DropdownMenuLabel className="text-[11px] text-muted-foreground font-semibold px-2 py-1">
+                                  分类内排序方式
+                                </DropdownMenuLabel>
+                                {RANKING_MODE_OPTIONS.map((opt) => (
+                                  <DropdownMenuItem
+                                    key={opt.id}
+                                    onClick={() => setRankingMode(opt.id)}
+                                    className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent"
+                                  >
+                                    {rankingMode === opt.id ? (
+                                      <Check className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                                    ) : (
+                                      <span className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                    )}
+                                    <span className="min-w-0 flex flex-col">
+                                      <span className="font-medium text-foreground">{opt.label}</span>
+                                      <span className="truncate text-[11px] text-muted-foreground">{opt.hint}</span>
+                                    </span>
+                                  </DropdownMenuItem>
+                                ))}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                            {/* 2026-11-21 要求 3：分类头两个无文字小图标补齐语义区分。
+                                原来只有裸 title（约 1s 系统延迟、键盘聚焦不显示），
+                                且两者视觉上都是「一个小方块图标」，用户分不清哪个做什么。
+                                统一改成 Radix Tooltip + 明确动词短语：
+                                  🔗 复制锚点链接（复制，不是跳转）
+                                  🕸 打开生态图谱（新页面）
+                                视觉上也拉开：复制用中性色、图谱用主色 hover。 */}
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <button
+                                  type="button"
+                                  onClick={handleCopyCategoryLink}
+                                  className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-all hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                                  aria-label={`复制「${category.title}」分类的直达链接`}
+                                >
+                                  <Link2 className="w-3.5 h-3.5" />
+                                </button>
+                              </TooltipTrigger>
+                              <TooltipContent side="bottom" sideOffset={6}>
+                                复制「{category.title}」直达链接
+                              </TooltipContent>
+                            </Tooltip>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Link
+                                  href={`/graph?category=${encodeURIComponent(category.id)}`}
+                                  prefetch={false}
+                                  className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-all hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                  aria-label={`查看「${category.title}」的技术生态图谱`}
+                                >
+                                  <Network className="w-3.5 h-3.5" />
+                                </Link>
+                              </TooltipTrigger>
+                              <TooltipContent side="bottom" sideOffset={6}>
+                                打开「{category.title}」技术生态图谱
+                              </TooltipContent>
+                            </Tooltip>
                             <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-muted/60 text-muted-foreground border border-border/40 font-medium">
                               {isFilterActive ? `${totalMatchedCount}/${totalCount} 匹配` : selectedSubCatId ? `${totalMatchedCount}/${totalCount} 站点` : `${totalCount} 站点`}
                             </span>
+                            {!isCollapsed && totalCount >= 4 && !isFilterOpen && !filterKeyword && (
+                              <button
+                                type="button"
+                                onClick={() => setIsFilterOpen(true)}
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden cursor-pointer"
+                                aria-label={`在「${category.title}」内快速筛选`}
+                              >
+                                <Search className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                             {isEditingLayout && isModuleCustomSized && (
                               <button
                                 type="button"
@@ -876,15 +1407,18 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                             )}
                           </div>
 
-                          {/* 类目内秒级精准筛选器 */}
+                          {/* 类目内秒级精准筛选器：移动端未展开输入框时图标已紧跟数量胶囊展示，避免独占一整行空白 */}
                           {!isCollapsed && totalCount >= 4 && (
-                            <div className="flex items-center gap-1.5 ml-auto">
+                            <div className={cn(
+                              "items-center gap-1.5 ml-auto",
+                              isFilterOpen || filterKeyword ? "flex w-full lg:w-auto justify-end" : "hidden lg:flex"
+                            )}>
                               {categoryTopTags.length > 0 && (
                                 <div
                                   role="toolbar"
                                   aria-label={`「${category.title}」热门标签筛选（←/→ 移动，回车切换）`}
                                   aria-orientation="horizontal"
-                                  className="hidden lg:flex items-center gap-1"
+                                  className="hidden lg:flex flex-wrap items-center gap-1"
                                   onKeyDown={(e) => {
                                     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return
                                     const chips = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-tag-chip]'))
@@ -911,11 +1445,12 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                         key={tag}
                                         type="button"
                                         data-tag-chip
+                                        data-testid="category-tag"
                                         tabIndex={index === Math.min(tagFocusIndex, categoryTopTags.length - 1) ? 0 : -1}
                                         onFocus={() => setTagFocusIndex(index)}
                                         onClick={() => setSelectedTag(isSelected ? null : tag)}
                                         className={cn(
-                                          "px-2 py-0.5 min-h-6 inline-flex items-center rounded-md text-[11px] font-medium transition-colors cursor-pointer",
+                                          "px-2 py-0.5 min-h-6 inline-flex items-center whitespace-nowrap shrink-0 rounded-md text-[11px] font-medium transition-colors cursor-pointer",
                                           isSelected
                                             ? "bg-primary text-primary-foreground shadow-2xs"
                                             : "bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40"
@@ -933,7 +1468,11 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 <div className="flex items-center gap-1 bg-background/90 border border-primary/40 focus-within:border-primary rounded-lg px-2 py-0.5 shadow-2xs">
                                   <Search className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                                   <input
-                                    type="text"
+                                    type="search"
+                                    inputMode="search"
+                                    enterKeyHint="search"
+                                    autoCapitalize="off"
+                                    autoCorrect="off"
                                     value={filterKeyword}
                                     onChange={(e) => setFilterKeyword(e.target.value)}
                                     onKeyDown={(e) => {
@@ -962,22 +1501,95 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                   </button>
                                 </div>
                               ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => setIsFilterOpen(true)}
-                                  className="min-h-11 min-w-11 px-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors inline-flex items-center justify-center gap-1 text-xs cursor-pointer"
-                                  title={`在「${category.title}」内极速筛选`}
-                                  aria-label={`类目筛选：在「${category.title}」内极速筛选`}
-                                >
-                                  <Search className="w-3.5 h-3.5" />
-                                  <span className="hidden xl:inline text-[11px]">类目筛选</span>
-                                </button>
+                                /* 2026-11-21 要求 3：放大镜的行为确认——它**不是**重复聚焦
+                                   顶部大搜索框，而是 setIsFilterOpen(true) 就地展开本类的
+                                   内联筛选输入框（见上方 isFilterOpen 分支），
+                                   因此保留，只把裸 title 升级为 Radix Tooltip 并写清
+                                   「在『X』内筛选」以区别于全局搜索。 */
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <button
+                                      type="button"
+                                      onClick={() => setIsFilterOpen(true)}
+                                      className="inline-flex h-7 items-center justify-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                                      aria-label={`在「${category.title}」内快速筛选`}
+                                    >
+                                      <Search className="w-3.5 h-3.5" />
+                                      <span className="hidden text-[11px] xl:inline">类目筛选</span>
+                                    </button>
+                                  </TooltipTrigger>
+                                  <TooltipContent side="bottom" sideOffset={6}>
+                                    在「{category.title}」内快速筛选（不离开本页）
+                                  </TooltipContent>
+                                </Tooltip>
                               )}
                             </div>
                           )}
 
-                          {/* 就地可视化排版控制器（置顶 / 上移 / 下移 / 隐藏） */}
-                          {isEditingLayout && (
+                          {/* 就地可视化排版控制器：Phase 2 Bento 画布提供一键并排/通栏切换 + 属性面板 + 直接隐藏 */}
+                          {isEditingLayout && embeddedInBento && (
+                            <div className="flex items-center gap-1 shrink-0">
+                              {onQuickToggleWidth && bentoTotalCols >= 8 && !bentoBlock?.locked && (
+                                <button
+                                  type="button"
+                                  data-testid={`bento-quick-width-${category.id}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    const halfW = Math.floor(bentoTotalCols / 2)
+                                    const nextW = (bentoBlock?.w ?? bentoTotalCols) < bentoTotalCols ? bentoTotalCols : halfW
+                                    onQuickToggleWidth(category.id, nextW, bentoBreakpoint)
+                                  }}
+                                  className={cn(
+                                    'inline-flex h-7 items-center gap-1 whitespace-nowrap shrink-0 rounded-lg border px-2 text-[11px] font-medium transition-colors cursor-pointer',
+                                    (bentoBlock?.w ?? bentoTotalCols) < bentoTotalCols
+                                      ? 'border-blue-500/50 bg-blue-500/12 text-blue-700 dark:text-blue-300 hover:bg-blue-500/20'
+                                      : 'border-border/70 bg-background/90 text-muted-foreground hover:border-primary/50 hover:text-primary',
+                                  )}
+                                  title={
+                                    (bentoBlock?.w ?? bentoTotalCols) < bentoTotalCols
+                                      ? '一键恢复通栏全宽'
+                                      : '一键缩为半宽，自动与相邻半宽区块左右并排'
+                                  }
+                                >
+                                  <span>{(bentoBlock?.w ?? bentoTotalCols) < bentoTotalCols ? '恢复通栏' : '半宽并排'}</span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                data-testid={`bento-inspect-${category.id}`}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  onSelectBlock?.(category.id)
+                                }}
+                                className={cn(
+                                  'inline-flex h-7 items-center gap-1 whitespace-nowrap shrink-0 rounded-lg border px-2 text-[11px] font-medium transition-colors cursor-pointer',
+                                  isBlockSelected
+                                    ? 'border-blue-600 bg-blue-600 text-white shadow-xs'
+                                    : 'border-border/70 bg-background/90 text-foreground hover:border-primary/50 hover:text-primary',
+                                )}
+                                title={`配置「${category.title}」的列宽、高度、卡片形态与锁定状态`}
+                              >
+                                <SlidersHorizontal className="h-3 w-3" />
+                                <span className="font-mono">{bentoBlock?.w ?? 12}/{bentoTotalCols}</span>
+                              </button>
+                              {onTrashBlock && (
+                                <button
+                                  type="button"
+                                  data-testid={`bento-hide-${category.id}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    onTrashBlock(category.id, category.title)
+                                  }}
+                                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border/70 bg-background/90 text-muted-foreground hover:border-destructive/40 hover:bg-destructive/15 hover:text-destructive-text transition-colors cursor-pointer"
+                                  title={`隐藏「${category.title}」（移入回收站，可随时原位恢复）`}
+                                  aria-label={`隐藏分类：${category.title}`}
+                                >
+                                  <EyeOff className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          )}
+                          {isEditingLayout && !embeddedInBento && (
                             <CategoryInSituControls
                               categoryId={category.id}
                               title={category.title}
@@ -993,19 +1605,20 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                           )}
                         </div>
 
-                        {/* 未折叠时渲染分类下挂载的站点和二级分类 */}
+                        {/* 未折叠时渲染分类下挂载的站点和二级分类（js-block-no-drag 严格隔离卡片区事件） */}
                         {!isCollapsed && (
                           <div
                             id={categoryContentId}
                             className={cn(
+                              'js-block-no-drag',
                               // 首屏露出冲 40%（2026-11-21）：组间距 space-y-4 -> space-y-2。
                               // 组 mt-2（8px）与 space-y 取大者折叠，16px 的 space-y
                               // 是行距下限；压到 8px 后行距 206 -> 198px，首访态
                               // 第 4 行也开始露头（此前首访 39.8% 仅差 0.2pp）。
                               "space-y-2",
-                              moduleHeightPx && "overflow-y-auto pr-1.5 custom-scrollbar"
+                              !embeddedInBento && moduleHeightPx && "overflow-y-auto pr-1.5 custom-scrollbar"
                             )}
-                            style={moduleHeightPx ? { maxHeight: `${moduleHeightPx}px` } : undefined}
+                            style={!embeddedInBento && moduleHeightPx ? { maxHeight: `${moduleHeightPx}px` } : undefined}
                           >
                             {/* 二级分类快速切换导航轨（仅在拥有多个子分类且未折叠时渲染）
                                 首屏瘦身：接入 HorizontalScrollFade（滚轮横滚、mask 渐隐、
@@ -1028,7 +1641,8 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                   tabs[nextIndex]?.focus()
                                   tabs[nextIndex]?.click()
                                 }}
-                                scrollClassName="flex items-center gap-1.5 text-xs"
+                                scrollClassName="flex items-center gap-1.5 pb-0.5 pt-0 text-xs"
+                                showArrows
                                 prevAriaLabel={`向左滚动${category.title}子分类`}
                                 nextAriaLabel={`向右滚动${category.title}子分类`}
                               >
@@ -1037,16 +1651,18 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                   role="tab"
                                   aria-selected={selectedSubCatId === null}
                                   tabIndex={selectedSubCatId === null ? 0 : -1}
-                                  onClick={() => setSelectedSubCatId(null)}
+                                  onClick={() => handleSelectSubCat(null)}
                                   className={cn(
-                                    "min-h-11 px-2.5 py-1 rounded-lg text-xs font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1",
+                                    /* 子分类 chip：min-h-11(44px) → h-7(28px)。这是「切换查看哪一组」的快筛，
+                                           不是主操作；横向滚动 + 渐隐箭头保证可达性。 */
+                                        "h-7 px-2.5 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1",
                                     selectedSubCatId === null
                                       ? "bg-primary text-primary-foreground shadow-2xs font-semibold"
                                       : "bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40"
                                   )}
                                 >
                                   <span>全部</span>
-                                  <span className={cn("text-[10px] font-mono", selectedSubCatId === null ? "text-primary-foreground/80" : "text-muted-foreground/60")}>{`(${totalCount})`}</span>
+                                  <span className={cn("text-[10px] font-mono", selectedSubCatId === null ? "text-primary-foreground/80" : "text-muted-foreground")}>{`(${totalCount})`}</span>
                                 </button>
                                 {sortedDirectItems.length > 0 && (
                                   <button
@@ -1054,16 +1670,18 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                     role="tab"
                                     aria-selected={selectedSubCatId === '__direct__'}
                                     tabIndex={selectedSubCatId === '__direct__' ? 0 : -1}
-                                    onClick={() => setSelectedSubCatId(selectedSubCatId === '__direct__' ? null : '__direct__')}
+                                    onClick={() => handleSelectSubCat(selectedSubCatId === '__direct__' ? null : '__direct__')}
                                     className={cn(
-                                      "min-h-11 px-2.5 py-1 rounded-lg text-xs font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1",
+                                      /* 子分类 chip：min-h-11(44px) → h-7(28px)。这是「切换查看哪一组」的快筛，
+                                           不是主操作；横向滚动 + 渐隐箭头保证可达性。 */
+                                        "h-7 px-2.5 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1",
                                       selectedSubCatId === '__direct__'
                                         ? "bg-primary text-primary-foreground shadow-2xs font-semibold"
                                         : "bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40"
                                     )}
                                   >
                                     <span>精选直属</span>
-                                    <span className={cn("text-[10px] font-mono", selectedSubCatId === '__direct__' ? "text-primary-foreground/80" : "text-muted-foreground/60")}>{`(${sortedDirectItems.length})`}</span>
+                                    <span className={cn("text-[10px] font-mono", selectedSubCatId === '__direct__' ? "text-primary-foreground/80" : "text-muted-foreground")}>{`(${sortedDirectItems.length})`}</span>
                                   </button>
                                 )}
                                 {subCats.filter((sub) => isEditingLayout || (sub.items && sub.items.length > 0)).map((sub) => {
@@ -1076,37 +1694,21 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                       role="tab"
                                       aria-selected={isCurrent}
                                       tabIndex={isCurrent ? 0 : -1}
-                                      onClick={() => setSelectedSubCatId(isCurrent ? null : sub.id)}
+                                      onClick={() => handleSelectSubCat(isCurrent ? null : sub.id)}
                                       className={cn(
-                                        "min-h-11 px-2.5 py-1 rounded-lg text-xs font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1",
+                                        /* 子分类 chip：min-h-11(44px) → h-7(28px)。这是「切换查看哪一组」的快筛，
+                                           不是主操作；横向滚动 + 渐隐箭头保证可达性。 */
+                                        "h-7 px-2.5 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1",
                                         isCurrent
                                           ? "bg-primary text-primary-foreground shadow-2xs font-semibold"
                                           : "bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40"
                                       )}
                                     >
                                       <span>{sub.title}</span>
-                                      <span className={cn("text-[10px] font-mono", isCurrent ? "text-primary-foreground/80" : "text-muted-foreground/60")}>{`(${subItemCount})`}</span>
+                                      <span className={cn("text-[10px] font-mono", isCurrent ? "text-primary-foreground/80" : "text-muted-foreground")}>{`(${subItemCount})`}</span>
                                     </button>
                                   )
                                 })}
-                                {/* 条尾「全部」收起：长条滚到最右时无需滚回开头即可复位 */}
-                                <button
-                                  type="button"
-                                  role="tab"
-                                  aria-selected={selectedSubCatId === null}
-                                  aria-label="显示全部子分类"
-                                  tabIndex={selectedSubCatId === null ? 0 : -1}
-                                  onClick={() => setSelectedSubCatId(null)}
-                                  className={cn(
-                                    "min-h-11 px-2.5 py-1 rounded-lg text-xs font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1",
-                                    selectedSubCatId === null
-                                      ? "bg-primary text-primary-foreground shadow-2xs font-semibold"
-                                      : "bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40"
-                                  )}
-                                >
-                                  <span>全部</span>
-                                  <span className={cn("text-[10px] font-mono", selectedSubCatId === null ? "text-primary-foreground/80" : "text-muted-foreground/60")}>{`(${totalCount})`}</span>
-                                </button>
                               </HorizontalScrollFade>
                             )}
 
@@ -1134,21 +1736,20 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                               <div
                                 ref={gridColumnRef}
                                 data-nav-grid=""
+                                data-card-mode={normalizedCardMode}
                                 data-grid-folded={directGroup.items.length < filteredDirectItems.length ? '' : undefined}
-                                className={cn(effectiveGridClass, "transition-all duration-200")}
-                                style={{ gap: 'var(--density-grid-gap, 14px)' }}
+                                data-grid-expanded={directGroup.items.length >= filteredDirectItems.length ? '' : undefined}
+                                className={effectiveGridClass}
+                                style={effectiveCardModeMeta.usesDensityGap ? { gap: 'var(--density-grid-gap, 14px)' } : undefined}
                               >
-                                {directGroup.items.map((item: any, index: number) =>
-                                  renderSiteCard(item, {
-                                    sourceCategoryId: category.id,
-                                    pinnedIds: categoryPinnedItemIds,
-                                    onTogglePin: handleTogglePinDirect,
-                                    onPeek: handlePeekDirect,
-                                    displayedIds: directDisplayedIds,
-                                    index,
-                                    onMoveCard: handleMoveCardDirect,
-                                  }),
-                                )}
+                                {renderBlockItemsGrid(directGroup.items, {
+                                  sourceCategoryId: category.id,
+                                  pinnedIds: categoryPinnedItemIds,
+                                  onTogglePin: handleTogglePinDirect,
+                                  onPeek: handlePeekDirect,
+                                  displayedIds: directDisplayedIds,
+                                  onMoveCard: handleMoveCardDirect,
+                                })}
 
                                 {/* 专属私人分类末尾的“添加自定义网址”槽位 */}
                                 {isCustom && (
@@ -1175,7 +1776,12 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                               subGroups.map(({ subCategory, subPinnedItemIds, sortedSubItems, items, displayedIds, onTogglePin, onPeek, onMoveCard }) => {
                                 const hasSubCatRail = !isEditingLayout && subCats.length > 1
                                 const isSubExpanded = Boolean(expandedGroups[subCategory.id])
-                                const canExpandSub = !forceFull && Number.isFinite(limit) && sortedSubItems.length > limit
+                                const canExpandSub =
+                                  !forceFull &&
+                                  !isFilterActive &&
+                                  selectedSubCatId === null &&
+                                  Number.isFinite(limit) &&
+                                  sortedSubItems.length > limit
                                 // 同级列表（↑/↓ 与拖拽的锚点）：取全部可见同级，不是当前
                                 // 选中的 tab 过滤后的 subGroups——tab 选中时 subGroups 只有
                                 // 一组，拿它当同级会把 ↑/↓ 全禁掉。
@@ -1186,61 +1792,31 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 // 间距过大；8px + 组头 28px + 8px 仍可清晰分区。行距
                                 // 实测 222 -> 198px，1920x911 下第 4 行开始露头。
                                 return (
-                                  <div key={subCategory.id} id={subCategory.id} className="mt-2 space-y-2">
-                                    <div className="flex items-center justify-between pb-0.5 pt-1">
-                                      <div className="flex items-center gap-2">
-                                        <span className="w-[3px] h-3.5 rounded-full bg-gradient-to-b from-primary to-primary/50 shadow-2xs" />
-                                        <h3 className="text-xs font-semibold text-foreground/90 tracking-wider">
+                                  <div key={subCategory.id} id={subCategory.id} className="mt-1.5 space-y-2 sm:mt-2">
+                                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pb-0.5 pt-0.5 sm:gap-y-1.5 sm:pt-1">
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <span className="w-[3px] h-3.5 shrink-0 rounded-full bg-gradient-to-b from-primary to-primary/50 shadow-2xs" />
+                                        <h3 className="text-xs font-semibold text-foreground/90 tracking-wider whitespace-nowrap">
                                           {subCategory.title}
                                         </h3>
                                         <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded-full bg-muted/70 text-muted-foreground border border-border/40 leading-none">
                                           {subCategory.items?.length || 0}
                                         </span>
                                       </div>
-                                      <div className="flex items-center gap-2">
+                                      <div className="flex flex-wrap items-center gap-1.5 max-w-full min-w-0">
                                         {isEditingLayout && (
-                                          <>
-                                            <button
-                                              type="button"
-                                              onClick={() => {
-                                                removeFeature({
-                                                  id: `sub:${subCategory.id}`,
-                                                  level: 'L2_SUBCATEGORY',
-                                                  title: subCategory.title,
-                                                  parentTitle: `${category.title} > ${subCategory.title}`,
-                                                })
-                                                toast({
-                                                  title: `📁 已隐藏子分类「${subCategory.title}」`,
-                                                  description: '已移入时间轴回收站，按 Ctrl/Cmd+Z 可立即撤销。',
-                                                })
-                                              }}
-                                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium text-rose-700 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 transition-colors cursor-pointer"
-                                              title={`隐藏「${subCategory.title}」子分类（可随时在回收站还原）`}
-                                            >
-                                              <EyeOff className="w-3 h-3" />
-                                              <span>－ 移除子分类</span>
-                                            </button>
-                                            {/* 子分类拖拽：手柄是 DiyCategoryDragGrip（与顶级同一组件），
-                                                落点是父级 section 的 DiyCategoryDropTarget——子分组
-                                                故意不注册自己的 droppable：落点一旦是 kind:'category'
-                                                的 droppable，卡片拖到子分组上也会命中它，
-                                                resolveCardDrop 会把它重归类到子分类 id，而
-                                                combineAndSortCategories 只认顶级分类 id 消费重映射，
-                                                卡片会直接从页面消失。拖拽落点由 navigation-content
-                                                的 handleCategoryDragEnd 按指针位置在同级里定位。 */}
-                                            <CategoryInSituControls
-                                              categoryId={subCategory.id}
-                                              title={subCategory.title}
-                                              isPinned={subPinnedItemIds.length > 0}
-                                              isSubcategory
-                                              canMoveUp={subIndex > 0}
-                                              canMoveDown={subIndex >= 0 && subIndex < siblingIds.length - 1}
-                                              allCategoryIds={siblingIds}
-                                              dragEnabled
-                                              dragGrip={dragKit?.DiyCategoryDragGrip}
-                                              onAddSite={() => setAddSiteTargetCatId(subCategory.id)}
-                                            />
-                                          </>
+                                          <CategoryInSituControls
+                                            categoryId={subCategory.id}
+                                            title={subCategory.title}
+                                            isPinned={subPinnedItemIds.length > 0}
+                                            isSubcategory
+                                            canMoveUp={subIndex > 0}
+                                            canMoveDown={subIndex >= 0 && subIndex < siblingIds.length - 1}
+                                            allCategoryIds={siblingIds}
+                                            dragEnabled
+                                            dragGrip={dragKit?.DiyCategoryDragGrip}
+                                            onAddSite={() => setAddSiteTargetCatId(subCategory.id)}
+                                          />
                                         )}
                                         {canExpandSub && (
                                           <button
@@ -1250,7 +1826,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                             aria-expanded={isSubExpanded}
                                             data-group-toggle={subCategory.id}
                                             title={hasSubCatRail ? '键盘用户可用上方子分类切换查看该组全部站点' : undefined}
-                                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-medium text-muted-foreground hover:text-primary bg-muted/30 hover:bg-primary/10 border border-border/50 hover:border-primary/30 transition-all cursor-pointer"
+                                            className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-md text-xs font-medium text-muted-foreground hover:text-primary bg-muted/30 hover:bg-primary/10 border border-border/50 hover:border-primary/30 transition-all cursor-pointer"
                                           >
                                             <span>{isSubExpanded ? '收起' : `展开全部 ${sortedSubItems.length} 个`}</span>
                                             <ChevronDown className={cn('w-3.5 h-3.5 transition-transform duration-200', isSubExpanded && 'rotate-180')} />
@@ -1261,21 +1837,20 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                     <div
                                       ref={gridColumnRef}
                                       data-nav-grid=""
+                                      data-card-mode={normalizedCardMode}
                                       data-grid-folded={items.length < sortedSubItems.length ? '' : undefined}
+                                      data-grid-expanded={items.length >= sortedSubItems.length ? '' : undefined}
                                       className={cn(effectiveGridClass, "transition-all duration-200")}
-                                      style={{ gap: 'var(--density-grid-gap, 14px)' }}
+                                      style={effectiveCardModeMeta.usesDensityGap ? { gap: 'var(--density-grid-gap, 14px)' } : undefined}
                                     >
-                                      {items.map((item: any, index: number) =>
-                                        renderSiteCard(item, {
-                                          sourceCategoryId: subCategory.id,
-                                          pinnedIds: subPinnedItemIds,
-                                          onTogglePin,
-                                          onPeek,
-                                          displayedIds,
-                                          index,
-                                          onMoveCard,
-                                        }),
-                                      )}
+                                      {renderBlockItemsGrid(items, {
+                                        sourceCategoryId: subCategory.id,
+                                        pinnedIds: subPinnedItemIds,
+                                        onTogglePin,
+                                        onPeek,
+                                        displayedIds,
+                                        onMoveCard,
+                                      })}
                                     </div>
                                   </div>
                                 )
@@ -1293,6 +1868,12 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     </>
   )
 
+  // Phase 1 & 2 模块 D：4,500+ 站点视口外跳过布局/绘制（在 Bento 画布内由外层统一控制）
+  const sectionPerfStyle: React.CSSProperties | undefined =
+    !embeddedInBento && !isModuleCustomSized && !showCompleteContent && index >= 2
+      ? { contentVisibility: 'auto', containIntrinsicSize: 'auto 340px' }
+      : undefined
+
   if (isEditingLayout && dragKit) {
     const { DiyCategoryDropTarget } = dragKit
     return (
@@ -1301,6 +1882,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
         key={category.id}
         id={category.id}
         className={sectionClassName}
+        style={sectionPerfStyle}
       >
         <DiyCategoryDropTarget
           data={{ kind: 'category', categoryId: category.id, isCustom, title: category.title }}
@@ -1318,6 +1900,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
       key={category.id}
       id={category.id}
       className={sectionClassName}
+      style={sectionPerfStyle}
     >
       {sectionInner}
     </section>

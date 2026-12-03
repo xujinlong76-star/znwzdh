@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { startTransition, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 
 /**
@@ -61,7 +61,7 @@ export function LazyMountSection({
   count,
   estimatedHeight,
   force = false,
-  rootMargin = '800px',
+  rootMargin = '360px',
   placeholder,
   children,
 }: LazyMountSectionProps) {
@@ -100,8 +100,8 @@ export function LazyMountSection({
           return
         }
         if (entries.some((entry) => entry.isIntersecting)) {
-          setMounted(true)
           io.disconnect()
+          startTransition(() => setMounted(true))
         }
       },
       { rootMargin },
@@ -144,7 +144,7 @@ export function LazySectionPlaceholder({
   return (
     <section
       id={`${sectionId}-placeholder`}
-      className="group relative scroll-m-16 rounded-2xl border border-dashed border-border/60 bg-muted/20 p-4 transition-all duration-200"
+      className="group relative scroll-m-16 rounded-2xl border border-dashed border-border/60 bg-muted/20 p-4 transition-colors duration-200"
       style={{
         minHeight: `${estimatedHeight}px`,
         containIntrinsicSize: `auto ${estimatedHeight}px`,

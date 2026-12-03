@@ -16,12 +16,11 @@ import type { Locator } from '@playwright/test';
  * 字符串守则（test/tailwind-source.test.ts）只能钉住那行声明，
  * 「类真的生成了、弹窗真的在视口里、真的点得动」只有浏览器里量一遍才算数。
  *
- * 入口变更（44394500，U-153）：首页 DIY 静息入口已撤掉收进外观向导小窗，
- * `<HomeDIYTrigger hideStaticButton />`，悬浮「DIY 排版工坊」按钮已不存在。
- * 新入口链：工具栏按钮 `aria-label="打开外观排版与新手向导小窗"`
- * → 外观向导小窗（默认 appearance 页签）→ 「DIY 自由排版工坊」区块点「开启 DIY」
- * → isEditingLayout=true，HomeDIYToolbar 挂载；后续步骤与此前相同。
- * 对话框组件本身未被 44394500 动过，本文件只改入口步骤，几何与交互断言一字不动。
+ * 入口变更（2026-11-27 顶栏 DIY 一键开关）：工具栏 DIY 入口已升级为
+ * `data-testid="diy-toggle-btn"` 的一键直达开关，点击即进入/退出编辑态，
+ * 不再需要「外观小窗 → 开启 DIY」两级跳转（该二级入口在弹窗内仍保留，本文件走直达路径）。
+ * 进入后 isEditingLayout=true，HomeDIYToolbar 挂载；后续步骤与此前相同。
+ * 对话框组件本身未被改动，本文件只改入口步骤，几何与交互断言一字不动。
  */
 
 /** 等弹窗入场动画收尾再量几何：zoom/slide 过渡帧里量到的 y 可以是负的（不是真实落位） */
@@ -35,11 +34,11 @@ test.describe('核心旅程 6：对话框出现在视口内且可交互', () => 
   test('虚拟弹窗：新建专属分类的对话框在视口里，确认按钮真的点得动', async ({ page }) => {
     await page.goto('/');
 
-    // 新入口（U-153）：工具栏外观按钮 → 外观向导小窗 → 「DIY 自由排版工坊」区块点「开启 DIY」。
-    await page.getByRole('button', { name: '打开外观排版与新手向导小窗' }).click();
-    await expect(page.getByText('DIY 自由排版工坊')).toBeVisible();
-    await page.getByRole('button', { name: '开启 DIY', exact: true }).click();
-    await expect(page.getByRole('button', { name: /完成/ })).toBeVisible();
+    // 入口：工具栏 DIY 一键开关（data-testid 稳定，双态 aria-label 会随编辑态变化，不用名字定位）。
+    const diyToggle = page.getByTestId('diy-toggle-btn').first();
+    await diyToggle.click();
+    await expect(diyToggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('diy-btn-done')).toBeVisible();
     await page.getByTitle('新建专属分类').click();
 
     const dialog = page.getByRole('dialog');
@@ -63,21 +62,22 @@ test.describe('核心旅程 6：对话框出现在视口内且可交互', () => 
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
     // 创建结果落到界面上了（导航区多出一个可编排的分类）。
-    // 注意：拖拽手柄的 title 带分类名（diy-drag-kit：按住拖拽调整「<分类名>」…），
-    // 不是旧的通用文案「…此分类…」，断言要按新建分类的实际名字写。
+    // 注意：分类区块的拖拽手柄 title 由 navigation-category-section.tsx:1220 生成，
+    // 真实文案是「按住拖动调整「<分类名>」在 12 列画布中的位置」；
+    // 早先这里写的是「…在页面上的排列位置」（旧 diy-drag-kit 口径），源码改口后一直是红的。
     await expect
-      .poll(() => page.getByTitle('按住拖拽调整「E2E 对话框可用性」在页面上的排列位置').count())
+      .poll(() => page.getByTitle('按住拖动调整「E2E 对话框可用性」在 12 列画布中的位置').count())
       .toBeGreaterThan(0);
   });
 
   test('备份弹窗：同样在视口里，Esc 能关掉', async ({ page }) => {
     await page.goto('/');
 
-    // 新入口（U-153）：工具栏外观按钮 → 外观向导小窗 → 「DIY 自由排版工坊」区块点「开启 DIY」。
-    await page.getByRole('button', { name: '打开外观排版与新手向导小窗' }).click();
-    await expect(page.getByText('DIY 自由排版工坊')).toBeVisible();
-    await page.getByRole('button', { name: '开启 DIY', exact: true }).click();
-    await expect(page.getByRole('button', { name: /完成/ })).toBeVisible();
+    // 入口：工具栏 DIY 一键开关（同上，直达编辑态）。
+    const diyToggle = page.getByTestId('diy-toggle-btn').first();
+    await diyToggle.click();
+    await expect(diyToggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('diy-btn-done')).toBeVisible();
     await page.getByTitle('排版蓝图 JSON 导入与导出').click();
 
     const dialog = page.getByRole('dialog');

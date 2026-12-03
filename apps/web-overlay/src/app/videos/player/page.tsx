@@ -1,6 +1,7 @@
 import { VideoPlayerPageLazy } from './video-player-lazy'
 import { Metadata } from 'next/types'
 import { getProcessedData } from '@/lib/data-loader'
+import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 import { getFileContent } from '@/lib/github'
 
 /**
@@ -20,6 +21,37 @@ async function getData() {
     return getProcessedData(videosRaw as never, siteRaw as never)
 }
 
+/**
+ * 服务端按 ?id= 定位目标视频与所属分类：只下发这一条完整条目（含 videoConfig），
+ * 不再把整棵导航树塞进 RSC flight。找不到时回退第一条（与既有 :735-757 一致）。
+ */
+function locateInitial(navigationData: NavigationData, requestedId?: string): {
+    initialVideo: NavigationSubItem | null
+    initialCategoryId?: string
+    initialSubCategoryId?: string
+} {
+    const categories = navigationData.navigationItems || []
+    if (requestedId) {
+        for (const cat of categories) {
+            const direct = (cat.items || []).find((it) => it.id === requestedId && it.videoConfig)
+            if (direct) return { initialVideo: direct, initialCategoryId: cat.id }
+            for (const sub of cat.subCategories || []) {
+                const found = (sub.items || []).find((it) => it.id === requestedId && it.videoConfig)
+                if (found) return { initialVideo: found, initialCategoryId: cat.id, initialSubCategoryId: sub.id }
+            }
+        }
+    }
+    for (const cat of categories) {
+        const direct = (cat.items || []).find((it) => it.videoConfig)
+        if (direct) return { initialVideo: direct, initialCategoryId: cat.id }
+        for (const sub of cat.subCategories || []) {
+            const found = (sub.items || []).find((it) => it.videoConfig)
+            if (found) return { initialVideo: found, initialCategoryId: cat.id, initialSubCategoryId: sub.id }
+        }
+    }
+    return { initialVideo: null }
+}
+
 export async function generateMetadata(): Promise<Metadata> {
     const { siteData } = await getData()
 
@@ -35,12 +67,25 @@ export async function generateMetadata(): Promise<Metadata> {
     }
 }
 
-export default async function VideoPlayerRoute() {
+export default async function VideoPlayerRoute({
+    searchParams,
+}: {
+    // force-dynamic 下读 searchParams 合法（不存在 /sites 的 DYNAMIC_SERVER_USAGE 限制）
+    searchParams?: Promise<{ id?: string }>
+}) {
     const { navigationData, siteData } = await getData()
+    const requestedId = (await searchParams)?.id
+    const { initialVideo, initialCategoryId, initialSubCategoryId } = locateInitial(navigationData, requestedId)
+    const faviconUrl = siteData?.appearance?.favicon ?? ''
 
     return (
         <main id="main-content">
-            <VideoPlayerPageLazy navigationData={navigationData} siteData={siteData} />
+            <VideoPlayerPageLazy
+                initialVideo={initialVideo}
+                faviconUrl={faviconUrl}
+                initialCategoryId={initialCategoryId}
+                initialSubCategoryId={initialSubCategoryId}
+            />
         </main>
     )
 }

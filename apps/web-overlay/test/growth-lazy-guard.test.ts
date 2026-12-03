@@ -16,8 +16,9 @@
 //  - growth-tracker 只从 @/lib/growth-lazy 静态 import 7 个名字，绝不静态 import @/lib/growth；
 //    记账调用仍是同步 bare call（门面内部动态 import），tracker 本身没有 import('@/lib/growth')。
 //  - 事件名 AI_CHAT_USED_EVENT 从门面静态 import，监听同步注册、同步摘除，不等 chunk。
-//  - homepage-banner 只从 @/lib/growth-lazy 静态 import 两个常量 + loadGrowthProfile；
-//    effect 同步轻读，无需 cancelled 守卫（无异步）。
+//  - homepage-banner 已于 2026-12-01 删除（W175 删掉 -lazy 包装后它成完全孤儿），
+//    对应的「门面静态 import」断言随之移除；仍持有这些名字的 live 组件见
+//    appearance-guide-dialog / growth-panel，各自有守卫。
 //  - 门面本身零值 import @/lib/growth（只 import type），动态 import 只出现在 withGrowth / kickFullLoad。
 //  - footer 不动：只 import HOMEPAGE_CLAIM_XP 常量，不 import growth 函数。
 //  - growth.ts 本身：记账函数仍 export function；常量改为从 ./growth-lazy re-export。
@@ -32,7 +33,6 @@ const ROOT = resolve(HERE, '..')
 const read = (rel: string) => readFileSync(resolve(ROOT, rel), 'utf8')
 
 const TRACKER = 'src/components/growth/growth-tracker.tsx'
-const BANNER = 'src/components/growth/homepage-banner.tsx'
 const FOOTER = 'src/components/footer.tsx'
 const GROWTH = 'src/lib/growth.ts'
 const LAZY = 'src/lib/growth-lazy.ts'
@@ -88,22 +88,6 @@ describe('成长模块按需加载（Bundle 瘦身 Step 3：growth-lazy 门面�
     expect(src).toContain('export function loadGrowthProfile()')
     expect(src).toContain('export function recordDailyVisitOnce()')
     expect(src).toContain('export function recordGrowthEvent(')
-  })
-
-  it('homepage-banner 只从门面静态引入常量与 loadGrowthProfile', () => {
-    const src = read(BANNER)
-    expect(src).toMatch(
-      /import\s*\{\s*HOMEPAGE_BANNER_DISMISSED_KEY,\s*HOMEPAGE_CLAIM_XP,\s*loadGrowthProfile\s*\}\s*from\s*['"]@\/lib\/growth-lazy['"]/,
-    )
-    expect(src).not.toContain("from '@/lib/growth'")
-    expect(src).not.toContain("import('@/lib/growth')")
-    // effect 同步轻读：无异步、无需 cancelled 守卫。
-    expect(src).toContain('loadGrowthProfile()')
-    expect(src).toContain("pathname !== '/'")
-    expect(src).toContain('homepageClaimedAt')
-    expect(src).toContain('setVisible(true)')
-    expect(src).toContain('{HOMEPAGE_CLAIM_XP}')
-    expect(src).toContain('HOMEPAGE_BANNER_DISMISSED_KEY')
   })
 
   it('footer 不动：只 import HOMEPAGE_CLAIM_XP 常量，不 import growth 函数', () => {

@@ -108,6 +108,7 @@ CREATE TABLE IF NOT EXISTS sites (
 -- 注意：sites 的 url 唯一索引（部分索引 WHERE deleted_at IS NULL）不在此处创建——
 -- 旧库还没有 deleted_at 列，DDL 会失败。由 migrateSiteIndexes 在列迁移后创建。
 CREATE INDEX IF NOT EXISTS sites_category_idx ON sites(category_id);
+CREATE INDEX IF NOT EXISTS sites_sub_category_idx ON sites(sub_category_id);
 CREATE INDEX IF NOT EXISTS sites_status_idx ON sites(status);
 CREATE INDEX IF NOT EXISTS sites_pinyin_full_idx ON sites(pinyin_full);
 CREATE INDEX IF NOT EXISTS sites_pinyin_initials_idx ON sites(pinyin_initials);
@@ -127,6 +128,16 @@ CREATE TABLE IF NOT EXISTS tag_aliases (
   alias TEXT PRIMARY KEY, tag_id TEXT NOT NULL, created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS tag_aliases_tag_idx ON tag_aliases(tag_id);
+
+CREATE TABLE IF NOT EXISTS site_id_aliases (
+  old_site_id TEXT PRIMARY KEY,
+  canonical_site_id TEXT NOT NULL,
+  old_title TEXT,
+  old_url TEXT,
+  reason TEXT,
+  merged_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS site_id_aliases_canonical_idx ON site_id_aliases(canonical_site_id);
 
 CREATE TABLE IF NOT EXISTS site_tags (
   site_id TEXT NOT NULL, tag_id TEXT NOT NULL
@@ -247,7 +258,8 @@ CREATE INDEX IF NOT EXISTS collection_items_site_idx ON collection_items(site_id
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY, username TEXT NOT NULL, password_hash TEXT NOT NULL,
   role TEXT NOT NULL DEFAULT 'admin', email TEXT, avatar TEXT,
-  source TEXT NOT NULL DEFAULT 'local', created_at INTEGER NOT NULL
+  source TEXT NOT NULL DEFAULT 'local', created_at INTEGER NOT NULL,
+  password_version INTEGER NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX IF NOT EXISTS users_username_idx ON users(username);
 
@@ -301,6 +313,8 @@ CREATE INDEX IF NOT EXISTS events_created_idx ON events(created_at);
 CREATE INDEX IF NOT EXISTS events_search_idx ON events(kind, created_at, query);
 -- 注意：events_identity_idx 不在此处创建——旧库还没有 identity 列（由 migrateColumns 补齐），
 -- DDL 先于列迁移执行会 "no such column" 导致整个 exec 失败。由 migrateSiteIndexes 在列迁移后创建。
+-- W106 events_identity_query_site_idx(identity, query, site_id) 同理：引用 identity 列，
+-- 不放 DDL，由版本迁移 20261129_events_replay_index 在列迁移之后建（新库/存量库同一路径）。
 
 CREATE TABLE IF NOT EXISTS health_checks (
   id INTEGER PRIMARY KEY AUTOINCREMENT, site_id TEXT NOT NULL, checked_at INTEGER NOT NULL,
@@ -323,7 +337,9 @@ CREATE TABLE IF NOT EXISTS jobs (
   next_run_at INTEGER, progress_done INTEGER NOT NULL DEFAULT 0, progress_total INTEGER NOT NULL DEFAULT 0,
   -- 本次执行的耗时（毫秒）。created_at→updated_at 含排队等待，用它算「跑了多久」会把
   -- 「在队列里等了 3 分钟」也算进执行时间；这一列只记 handler 本身的耗时。
-  duration_ms INTEGER NOT NULL DEFAULT 0
+  duration_ms INTEGER NOT NULL DEFAULT 0,
+  -- 每次认领生成；心跳、进度与终态回写必须匹配，隔离被回收后重新认领的执行代次。
+  run_token TEXT
 );
 CREATE INDEX IF NOT EXISTS jobs_status_idx ON jobs(status);
 CREATE INDEX IF NOT EXISTS jobs_next_run_idx ON jobs(status, next_run_at);
@@ -398,6 +414,23 @@ CREATE TABLE IF NOT EXISTS user_sync_state (
   updated_at INTEGER NOT NULL,
   PRIMARY KEY (identity, domain)
 );
+
+CREATE TABLE IF NOT EXISTS crawl_sources (
+  id TEXT PRIMARY KEY,
+  url TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'sitemap',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  priority INTEGER NOT NULL DEFAULT 0,
+  interval_ms INTEGER NOT NULL DEFAULT 3600000,
+  next_run_at INTEGER NOT NULL,
+  last_run_at INTEGER,
+  last_status TEXT,
+  last_error TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS crawl_sources_url_idx ON crawl_sources(url);
+CREATE INDEX IF NOT EXISTS crawl_sources_enabled_next_idx ON crawl_sources(enabled, next_run_at);
 
 CREATE TABLE IF NOT EXISTS watch_entries (
   id TEXT PRIMARY KEY,
@@ -839,6 +872,69 @@ CREATE TABLE IF NOT EXISTS data_version (
 -- 触发器只做 UPDATE ... WHERE id = 1：行不在就等于静默失效，所以必须在建表时种下。
 -- ON CONFLICT 让这条 DML 在每次启动重放 DDL 时都幂等。
 INSERT INTO data_version (id, version) VALUES (1, 0) ON CONFLICT (id) DO NOTHING;
+
+-- ============================================================================
+-- better-auth 1.7.29 核心会话模型（ADR-0012 P2；迁移版本 20261203_better_auth_core_tables）
+-- 四表用**单数**命名，与仓内既有 users/sessions（复数，JWT 无状态会话）并存、互不干扰：
+--   · users/sessions 服务于现有 next-auth JWT 栈，P2 切换完成前仍需工作；
+--   · user/session/account/verification 是 better-auth drizzleAdapter 的官方核心表。
+-- 字段/类型/索引/外键严格对齐 better-auth 1.7.29 getAuthTables 实测输出
+-- （探针：betterAuth(...).$context.tables；迁移测试内有等价断言）。
+-- 列名 snake_case（官方 drizzle 生成器默认 convertToSnakeCase）；
+-- date 字段 INTEGER epoch ms（对应 drizzle integer mode:'timestamp_ms'）。
+-- 索引统一 ba_ 前缀，避免与官方生成器或仓内既有索引撞名。
+CREATE TABLE IF NOT EXISTS user (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  email_verified INTEGER NOT NULL DEFAULT 0,
+  image TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  -- P2 段二补列：改密/重置后旧会话失效的锚点（与复数 users.password_version 对齐，
+  -- 搬迁时原值带过来）。不是 better-auth 官方字段，是 apps 侧治理 hook 的消费列。
+  password_version INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS session (
+  id TEXT PRIMARY KEY,
+  expires_at INTEGER NOT NULL,
+  token TEXT NOT NULL UNIQUE,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  ip_address TEXT,
+  user_agent TEXT,
+  user_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
+  -- P2 段二补列：设备吊销锚点（原 JWT 的 sid）与签发时刻（与 revoked_before 比对），
+  -- 供 apps 侧治理 hook 写入/读取；均非 better-auth 官方字段。
+  sid TEXT,
+  issued_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS ba_session_user_id_idx ON session(user_id);
+CREATE TABLE IF NOT EXISTS account (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL,
+  provider_id TEXT NOT NULL,
+  user_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
+  access_token TEXT,
+  refresh_token TEXT,
+  id_token TEXT,
+  access_token_expires_at INTEGER,
+  refresh_token_expires_at INTEGER,
+  scope TEXT,
+  password TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ba_account_user_id_idx ON account(user_id);
+CREATE TABLE IF NOT EXISTS verification (
+  id TEXT PRIMARY KEY,
+  identifier TEXT NOT NULL,
+  value TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ba_verification_identifier_idx ON verification(identifier);
 `;
 
 const DDL_PG = `
@@ -901,6 +997,7 @@ CREATE TABLE IF NOT EXISTS sites (
 -- 注意：sites 的 url 唯一索引（部分索引 WHERE deleted_at IS NULL）不在此处创建——
 -- 旧库还没有 deleted_at 列，DDL 会失败。由 migrateSiteIndexes 在列迁移后创建。
 CREATE INDEX IF NOT EXISTS sites_category_idx ON sites(category_id);
+CREATE INDEX IF NOT EXISTS sites_sub_category_idx ON sites(sub_category_id);
 CREATE INDEX IF NOT EXISTS sites_status_idx ON sites(status);
 CREATE INDEX IF NOT EXISTS sites_pinyin_full_idx ON sites(pinyin_full);
 CREATE INDEX IF NOT EXISTS sites_pinyin_initials_idx ON sites(pinyin_initials);
@@ -959,6 +1056,16 @@ CREATE TABLE IF NOT EXISTS site_relations (
 CREATE INDEX IF NOT EXISTS site_relations_source_idx ON site_relations(source_site_id);
 CREATE INDEX IF NOT EXISTS site_relations_target_idx ON site_relations(target_site_id);
 CREATE INDEX IF NOT EXISTS site_relations_type_idx ON site_relations(relation_type);
+
+CREATE TABLE IF NOT EXISTS site_id_aliases (
+  old_site_id TEXT PRIMARY KEY,
+  canonical_site_id TEXT NOT NULL,
+  old_title TEXT,
+  old_url TEXT,
+  reason TEXT,
+  merged_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS site_id_aliases_canonical_idx ON site_id_aliases(canonical_site_id);
 
 CREATE TABLE IF NOT EXISTS collections (
   id TEXT PRIMARY KEY, slug TEXT NOT NULL, title TEXT NOT NULL, description TEXT,
@@ -1027,7 +1134,8 @@ CREATE INDEX IF NOT EXISTS collection_items_site_idx ON collection_items(site_id
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY, username TEXT NOT NULL, password_hash TEXT NOT NULL,
   role TEXT NOT NULL DEFAULT 'admin', email TEXT, avatar TEXT,
-  source TEXT NOT NULL DEFAULT 'local', created_at BIGINT NOT NULL
+  source TEXT NOT NULL DEFAULT 'local', created_at BIGINT NOT NULL,
+  password_version INTEGER NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX IF NOT EXISTS users_username_idx ON users(username);
 
@@ -1097,7 +1205,8 @@ CREATE TABLE IF NOT EXISTS jobs (
   id TEXT PRIMARY KEY, kind TEXT NOT NULL, payload TEXT, status TEXT NOT NULL DEFAULT 'pending',
   attempts INTEGER NOT NULL DEFAULT 0, error TEXT, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
   next_run_at BIGINT, progress_done INTEGER NOT NULL DEFAULT 0, progress_total INTEGER NOT NULL DEFAULT 0,
-  duration_ms INTEGER NOT NULL DEFAULT 0
+  duration_ms INTEGER NOT NULL DEFAULT 0,
+  run_token TEXT
 );
 CREATE INDEX IF NOT EXISTS jobs_status_idx ON jobs(status);
 CREATE INDEX IF NOT EXISTS jobs_next_run_idx ON jobs(status, next_run_at);
@@ -1172,6 +1281,23 @@ CREATE TABLE IF NOT EXISTS user_sync_state (
   updated_at BIGINT NOT NULL,
   PRIMARY KEY (identity, domain)
 );
+
+CREATE TABLE IF NOT EXISTS crawl_sources (
+  id TEXT PRIMARY KEY,
+  url TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'sitemap',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  priority INTEGER NOT NULL DEFAULT 0,
+  interval_ms BIGINT NOT NULL DEFAULT 3600000,
+  next_run_at BIGINT NOT NULL,
+  last_run_at BIGINT,
+  last_status TEXT,
+  last_error TEXT,
+  created_at BIGINT NOT NULL,
+  updated_at BIGINT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS crawl_sources_url_idx ON crawl_sources(url);
+CREATE INDEX IF NOT EXISTS crawl_sources_enabled_next_idx ON crawl_sources(enabled, next_run_at);
 
 CREATE TABLE IF NOT EXISTS watch_entries (
   id TEXT PRIMARY KEY,
@@ -1605,6 +1731,59 @@ CREATE TABLE IF NOT EXISTS data_version (
   version BIGINT NOT NULL DEFAULT 0
 );
 INSERT INTO data_version (id, version) VALUES (1, 0) ON CONFLICT (id) DO NOTHING;
+
+-- better-auth 1.7.29 核心会话模型（见 DDL_SQLITE 同名片段说明）。
+-- 方言差异：email_verified BOOLEAN（SQLite 为 INTEGER）；date TIMESTAMP（SQLite 为 epoch ms INTEGER）。
+CREATE TABLE IF NOT EXISTS "user" (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  image TEXT,
+  created_at TIMESTAMP NOT NULL,
+  updated_at TIMESTAMP NOT NULL,
+  -- P2 段二补列：改密/重置后旧会话失效锚点（见 DDL_SQLITE 同名说明）
+  password_version INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS session (
+  id TEXT PRIMARY KEY,
+  expires_at TIMESTAMP NOT NULL,
+  token TEXT NOT NULL UNIQUE,
+  created_at TIMESTAMP NOT NULL,
+  updated_at TIMESTAMP NOT NULL,
+  ip_address TEXT,
+  user_agent TEXT,
+  user_id TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  -- P2 段二补列：设备吊销锚点与签发时刻（见 DDL_SQLITE 同名说明）
+  sid TEXT,
+  issued_at TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS ba_session_user_id_idx ON session(user_id);
+CREATE TABLE IF NOT EXISTS account (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL,
+  provider_id TEXT NOT NULL,
+  user_id TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  access_token TEXT,
+  refresh_token TEXT,
+  id_token TEXT,
+  access_token_expires_at TIMESTAMP,
+  refresh_token_expires_at TIMESTAMP,
+  scope TEXT,
+  password TEXT,
+  created_at TIMESTAMP NOT NULL,
+  updated_at TIMESTAMP NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ba_account_user_id_idx ON account(user_id);
+CREATE TABLE IF NOT EXISTS verification (
+  id TEXT PRIMARY KEY,
+  identifier TEXT NOT NULL,
+  value TEXT NOT NULL,
+  expires_at TIMESTAMP NOT NULL,
+  created_at TIMESTAMP NOT NULL,
+  updated_at TIMESTAMP NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ba_verification_identifier_idx ON verification(identifier);
 `;
 
 export const DDL = { sqlite: DDL_SQLITE, pg: DDL_PG } as const;
@@ -1635,6 +1814,7 @@ export async function openDb(config: {
     // 省掉 read 系统调用的用户态拷贝。这是上限不是预分配 ——
     // SQLite 只映射实际访问到的页，小内存部署同样安全。
     raw.pragma("mmap_size = 268435456"); // 256MB
+    raw.pragma("cache_size = -65536"); // 64MB 页缓存（按需分配，确保 4,800+ 站点与 FTS5/trigram 热索引常驻内存）
     const { drizzle } = await import("drizzle-orm/better-sqlite3");
     const db: Db = {
       dialect: "sqlite",
@@ -1656,14 +1836,18 @@ export async function openDb(config: {
       raw.exec(DDL_SQLITE);
     }
 
+    // 结构修复（2026-11-25）：列迁移不能只在 DDL 抛错时跑——DDL 全是 IF NOT EXISTS，
+    // 表与索引都齐全时 exec 成功、migrateColumns 永不执行；而版本化迁移
+    // 20261001_column_alters 早已记账只跑一次，之后新登记的列（consecutive_failures /
+    // helpful_count 等）在存量库上永远补不上，读路径直接 "no such column"。
+    // migrateColumns 自身按 PRAGMA 判重、幂等，每次启动无条件跑一次才符合其设计意图。
+    await migrateColumns(db);
+
     // 先清空重复 email，再建 users_email_unique_idx（索引在 migrateSiteIndexes 里）。
     // 顺序不能反：存量重复会让 CREATE UNIQUE INDEX 失败，而那里是逐语句 try/catch，
     // 失败等于静默跳过索引 —— 看起来迁移成功，实际约束从未生效。
     await runVersionedMigrations(db);
-  await migrateWorkspaceBlobs(db);
     await migrateWorkspaceBlobs(db);
-
-
 
     await cleanupOrphanPluginCategories(db, { skip: config.skipOrphanCleanup });
     return db;
@@ -1715,6 +1899,9 @@ export async function openDb(config: {
 
     await pool.query(DDL_PG);
   }
+
+  // 同 sqlite 分支的结构修复：无条件跑幂等列迁移，兜住版本化迁移记账后新增的列。
+  await migrateColumns(db);
 
   // 同 sqlite 分支：dedupe 必须早于 users_email_unique_idx 的创建（在 migrateSiteIndexes 内）。
   await runVersionedMigrations(db);

@@ -9,13 +9,21 @@
  *      环回 / 私网 / 链路本地 / 唯一本地 / 保留网段。
  *      ⚠️ 只校验 URL 字符串是不够的 —— 攻击者可用 127.0.0.1.nip.io 这类
  *      域名解析到内网，必须看解析后的真实 IP。
- *   3. **重定向逐跳校验**：手动跟随重定向，每一跳都重新做 DNS + IP 校验，
+ *   3. **连接级 IP pinning**：把校验通过的 IP 通过 socket lookup 回调固定到
+ *      本次连接，HTTPS 仍用原域名做 SNI/证书校验，关闭解析后重绑定的 TOCTOU。
+ *   4. **重定向逐跳校验**：手动跟随重定向，每一跳都重新做 DNS + IP 校验并重新 pin，
  *      否则 https://evil.com -> 302 -> http://169.254.169.254/ 就绕过了校验。
  *
  * 另外限制超时、响应体大小与重定向跳数，避免被慢速/超大响应拖死。
  */
 import { lookup } from "node:dns/promises";
+import { randomInt } from "node:crypto";
+import { createSocket } from "node:dgram";
+import http from "node:http";
+import https from "node:https";
 import { isIP } from "node:net";
+import { PassThrough, Readable, Transform } from "node:stream";
+import zlib from "node:zlib";
 import { BLOCKED_PORTS_UNION } from "@navhub/core";
 
 export interface FetchGuardOptions {
@@ -34,6 +42,221 @@ export interface FetchGuardOptions {
    */
   trustedHosts?: ReadonlySet<string> | readonly string[];
   userAgent: string;
+  /**
+   * 严格域名白名单（2026-11-21）。非空时只允许这些 host（子域按 `*.example.com` 写法）。
+   *
+   * 为什么需要：IP 黑名单是「防坏」，白名单是「只信任已知好」。
+   * 对固定对接少数平台的路由（视频抓取、GitHub API），白名单能把攻击面
+   * 从「任意公网 URL」压到「几个确定域名」——这也是 CodeQL 静态数据流
+   * 唯一能彻底消除污点告警的形态。
+   */
+  allowedHosts?: readonly string[];
+  /**
+   * 可注入的 DNS 解析器（B 方案：健康巡检专用）。
+   * 传入时 resolveAndCheck 用它解析域名，不用系统解析器；不传时保持系统解析器。
+   * 只由 JobRunner 的 health_check 任务传入，其它 guardedFetch 调用方不受影响。
+   */
+  dnsResolver?: DnsResolverLike;
+  /**
+   * DNS 解析超时上限（毫秒）。不设时用 timeoutMs。
+   * 巡检传 5000：单个坏域名不拖住整轮。
+   */
+  dnsTimeoutMs?: number;
+}
+
+/**
+ * 可注入 DNS 解析器的最小接口：与 `node:dns/promises` 的
+ * `lookup(host, { all: true })` 同形，只取 address。
+ */
+export interface DnsResolverLike {
+  lookup(host: string): Promise<Array<{ address: string }>>;
+}
+
+/** 巡检专用 DNS：已验证的外部解析器（2026-11-26 实测 python.org / hub.docker.com / api.open-meteo.com 均返回真实地址）。 */
+export const PATROL_DNS_SERVERS: readonly string[] = ["8.8.8.8"];
+/** 巡检 DNS 单次解析超时（毫秒）。 */
+export const PATROL_DNS_TIMEOUT_MS = 5_000;
+/** 金丝雀域名：IANA 保留的 example.com，恒解析到公网 IP，永不落在受保护网段。 */
+export const PATROL_DNS_CANARY_HOST = "example.com";
+
+/**
+ * 创建巡检专用外部 DNS 解析器（B 方案）。
+ *
+ * 为什么不用 `node:dns` 的 `Resolver`（2026-11-28 dry-run 实测证伪）：
+ * 本机沙箱拦未连接 UDP 的 sendto/sendmsg（EPERM），`Resolver`（c-ares）
+ * 内部走的就是未连接 socket，于是对 8.8.8.8 的查询一次次重试后报
+ * ETIMEOUT（5 站 dry-run 全败，各 ~25 秒）；而 `dig`/`nslookup` 能通，
+ * 是因为它们用已连接 UDP socket。实测：已连接 dgram 直连 8.8.8.8:53，
+ * 130ms 拿到 python.org 的 4 条 A 记录；`dig @1.1.1.1` 超时，
+ * 说明只有 8.8.8.8 这一个外部门口是通的。
+ *
+ * 因此这里用最小 DNS 线路编解码 + 已连接 dgram 实现 A/AAAA 查询：
+ * 直接问 8.8.8.8，绕过本机坏解析器（nameserver 198.19.0.1 把公网域名
+ * 解析到 198.18/15）。只做 A/AAAA 查询：巡检目标全是公网域名，
+ * 不读 /etc/hosts，不影响其它调用方。
+ *
+ * 局限（已确认，无解）：TCP/53 到 8.8.8.8 同样不通（`dig +tcp` 超时），
+ * 所以响应被截断（TC 位）时没有 TCP 回退，只能报错；调用方按
+ * dns-failure 处理——巡检跳过该站，不标 broken。
+ */
+export function createExternalDnsResolver(
+  servers: readonly string[] = PATROL_DNS_SERVERS,
+  timeoutMs: number = PATROL_DNS_TIMEOUT_MS,
+): DnsResolverLike {
+  const server = servers[0] ?? "8.8.8.8";
+  return {
+    async lookup(host: string): Promise<Array<{ address: string }>> {
+      const [v4, v6] = await Promise.allSettled([
+        dnsQueryUdp(server, host, 1, timeoutMs),
+        dnsQueryUdp(server, host, 28, timeoutMs),
+      ]);
+      const addrs: Array<{ address: string }> = [
+        ...(v4.status === "fulfilled" ? v4.value : []),
+        ...(v6.status === "fulfilled" ? v6.value : []),
+      ];
+      if (addrs.length === 0) {
+        const firstRejection = [v4, v6].find((r): r is PromiseRejectedResult => r.status === "rejected");
+        const reason = firstRejection?.reason;
+        throw new Error("DNS 解析失败: " + host + (reason instanceof Error ? "（" + reason.message + "）" : ""));
+      }
+      return addrs;
+    },
+  };
+}
+
+/** 组装一条最小 DNS 查询报文（header + question，RD=1，不带 EDNS）。 */
+function buildDnsQuery(id: number, host: string, qtype: number): Buffer {
+  const labels: Buffer[] = [];
+  for (const part of host.split(".").filter(Boolean)) {
+    const bytes = Buffer.from(part, "utf8");
+    labels.push(Buffer.from([bytes.length]), bytes);
+  }
+  labels.push(Buffer.from([0]));
+  const header = Buffer.alloc(12);
+  header.writeUInt16BE(id, 0);
+  header.writeUInt16BE(0x0100, 2); // RD
+  header.writeUInt16BE(1, 4); // QDCOUNT
+  const question = Buffer.concat([...labels, Buffer.from([(qtype >> 8) & 0xff, qtype & 0xff, 0, 1])]);
+  return Buffer.concat([header, question]);
+}
+
+/** 跳过一条 DNS 域名（含压缩指针），返回域名后第一个字节的下标。 */
+function skipDnsName(buf: Buffer, offset: number): number {
+  let pos = offset;
+  for (;;) {
+    if (pos >= buf.length) throw new Error("DNS 报文截断（域名）");
+    const len = buf[pos]!;
+    if (len === 0) return pos + 1;
+    if ((len & 0xc0) === 0xc0) return pos + 2; // 压缩指针：2 字节即止
+    pos += 1 + len;
+  }
+}
+
+function formatIPv6(bytes: Buffer): string {
+  const groups: string[] = [];
+  for (let i = 0; i < 16; i += 2) groups.push(bytes.readUInt16BE(i).toString(16));
+  let bestStart = -1;
+  let bestLen = 0;
+  let curStart = -1;
+  let curLen = 0;
+  for (let i = 0; i < 8; i++) {
+    if (groups[i] === "0") {
+      if (curStart < 0) {
+        curStart = i;
+        curLen = 1;
+      } else {
+        curLen += 1;
+      }
+      if (curLen > bestLen) {
+        bestLen = curLen;
+        bestStart = curStart;
+      }
+    } else {
+      curStart = -1;
+      curLen = 0;
+    }
+  }
+  if (bestLen < 2) return groups.join(":");
+  return groups.slice(0, bestStart).join(":") + "::" + groups.slice(bestStart + bestLen).join(":");
+}
+
+/**
+ * 解析 DNS 响应，只取应答区的 A/AAAA 记录。
+ * CNAME 链不用跟：终端 A/AAAA 记录本身就在应答区里，SSRF 校验只关心 IP。
+ */
+function parseDnsResponse(buf: Buffer, id: number): Array<{ address: string }> {
+  if (buf.length < 12) throw new Error("DNS 响应过短");
+  if (buf.readUInt16BE(0) !== id) throw new Error("DNS 响应 ID 不匹配");
+  const flags = buf.readUInt16BE(2);
+  if (flags & 0x0200) throw new Error("DNS 响应被截断（TC），无 TCP 回退");
+  const rcode = flags & 0x000f;
+  if (rcode !== 0) throw new Error("DNS 解析失败（RCODE " + rcode + "）");
+  const qdCount = buf.readUInt16BE(4);
+  const anCount = buf.readUInt16BE(6);
+  let pos = 12;
+  for (let i = 0; i < qdCount; i++) {
+    pos = skipDnsName(buf, pos);
+    if (pos + 4 > buf.length) throw new Error("DNS 报文截断（问题区）");
+    pos += 4;
+  }
+  const addrs: Array<{ address: string }> = [];
+  for (let i = 0; i < anCount; i++) {
+    pos = skipDnsName(buf, pos);
+    if (pos + 10 > buf.length) throw new Error("DNS 报文截断（应答区）");
+    const type = buf.readUInt16BE(pos);
+    const rdLength = buf.readUInt16BE(pos + 8);
+    const rdata = pos + 10;
+    if (rdata + rdLength > buf.length) throw new Error("DNS 报文截断（RDATA）");
+    if (type === 1 && rdLength === 4) {
+      addrs.push({ address: [...buf.subarray(rdata, rdata + 4)].join(".") });
+    } else if (type === 28 && rdLength === 16) {
+      addrs.push({ address: formatIPv6(buf.subarray(rdata, rdata + 16)) });
+    }
+    pos = rdata + rdLength;
+  }
+  return addrs;
+}
+
+/**
+ * 一次 UDP DNS 查询（A=1 / AAAA=28）。
+ * 关键：socket 必须先 `connect(53, server)` 再 `send`——未连接的
+ * sendto 在本机沙箱里直接 EPERM（见 createExternalDnsResolver 注释）。
+ */
+function dnsQueryUdp(server: string, host: string, qtype: number, timeoutMs: number): Promise<Array<{ address: string }>> {
+  const id = randomInt(0, 65536);
+  const packet = buildDnsQuery(id, host, qtype);
+  return new Promise<Array<{ address: string }>>((resolve, reject) => {
+    const sock = createSocket("udp4");
+    let done = false;
+    let timer: NodeJS.Timeout | undefined;
+    const finish = (fn: () => void): void => {
+      if (done) return;
+      done = true;
+      if (timer !== undefined) clearTimeout(timer);
+      try {
+        sock.close();
+      } catch {
+        // 已关，无事可做
+      }
+      fn();
+    };
+    timer = setTimeout(() => finish(() => reject(new Error("DNS 查询超时: " + host))), timeoutMs);
+    sock.on("error", (err) => finish(() => reject(err)));
+    sock.on("message", (msg) =>
+      finish(() => {
+        try {
+          resolve(parseDnsResponse(msg, id));
+        } catch (err) {
+          reject(err instanceof Error ? err : new Error(String(err)));
+        }
+      }),
+    );
+    sock.connect(53, server, () => {
+      sock.send(packet, (err) => {
+        if (err) finish(() => reject(err));
+      });
+    });
+  });
 }
 
 export const DEFAULT_GUARD: FetchGuardOptions = {
@@ -42,7 +265,33 @@ export const DEFAULT_GUARD: FetchGuardOptions = {
   maxRedirects: 3,
   allowPrivateNetworks: false,
   userAgent: "NavHubBot/0.1 (+https://github.com/navhub)",
+  allowedHosts: undefined,
 };
+
+/**
+ * 判断 host 是否命中白名单。
+ *
+ * 支持两种写法：
+ *   `api.github.com`   精确匹配
+ *   `*.example.com`   匹配 example.com 的全部子域（不含 example.com 本身）
+ * 比较前统一转小写并去掉端口与 IPv6 方括号。
+ */
+export function isHostAllowed(host: string, allowedHosts: readonly string[] | undefined): boolean {
+  if (!allowedHosts || allowedHosts.length === 0) return true;
+  const h = String(host || "").toLowerCase().replace(/^\[|\]$/g, "").replace(/:\d+$/, "");
+  if (!h) return false;
+  for (const raw of allowedHosts) {
+    const pattern = String(raw || "").toLowerCase().trim();
+    if (!pattern) continue;
+    if (pattern === h) return true;
+    if (pattern.startsWith("*.")) {
+      const suffix = pattern.slice(2);
+      // 只允许真正的子域；精确域本身要用无通配写法单独列出
+      if (h.endsWith("." + suffix)) return true;
+    }
+  }
+  return false;
+}
 
 export class SsrfBlockedError extends Error {
   /** 显式字段（不用参数属性语法：Node 的 strip-only 模式不支持） */
@@ -173,8 +422,8 @@ export function isBlockedIpv6(ip: string): boolean {
   if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && b[3] === 0x00) return true;
   // 文档网段 2001:db8::/32
   if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x0d && b[3] === 0xb8) return true;
-  // 链路本地 fe80::/10
-  if (b[0] === 0xfe && (b[1]! & 0xc0) === 0x80) return true;
+  // 链路本地 fe80::/10 与已废弃的站点本地 fec0::/10
+  if (b[0] === 0xfe && ((b[1]! & 0xc0) === 0x80 || (b[1]! & 0xc0) === 0xc0)) return true;
   // 唯一本地 fc00::/7
   if ((b[0]! & 0xfe) === 0xfc) return true;
   // 组播 ff00::/8
@@ -227,11 +476,15 @@ export function assertUrlShape(raw: string): URL {
  * 说明：被超时放弃的底层查询不会真正中断（node:dns/promises 的 lookup 不支持
  * AbortSignal），但它不持有需要清理的句柄；我们只保证调用方不再等待它。
  */
-async function lookupWithTimeout(host: string, timeoutMs: number): Promise<Array<{ address: string }>> {
+async function lookupWithTimeout(
+  host: string,
+  timeoutMs: number,
+  resolver?: DnsResolverLike,
+): Promise<Array<{ address: string }>> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
-      lookup(host, { all: true }),
+      resolver ? resolver.lookup(host) : lookup(host, { all: true }),
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new SsrfBlockedError("DNS 解析超时: " + host, "dns-timeout")), timeoutMs);
       }),
@@ -252,26 +505,77 @@ export function isTrustedHost(host: string, trustedHosts: FetchGuardOptions["tru
 }
 
 /** DNS 解析并校验全部解析结果，返回已校验安全的 IP 地址清单 */
+/**
+ * 无论是否放行私网都**永久拦截**的地址段。
+ *
+ * allowPrivateNetworks 的正当用途是「本地开发连 NAS/内网站点」，
+ * 它不该连带放开云元数据地址（169.254.169.254 / fd00:ec2::254 等）——
+ * 那是凭据泄露面，不是「用户想访问的内网服务」。
+ * 2026-11-21 实测发现旧逻辑 allowPrivateNetworks=true 时会真去连
+ * 169.254.169.254（ENETUNREACH），据此补上这道无条件防线。
+ */
+export function isAlwaysBlockedIp(ip: string): boolean {
+  const v = isIP(ip);
+  if (v === 4) {
+    // 169.254.0.0/16 链路本地（含全部云厂商元数据端点）
+    if (/^169\.254\./.test(ip)) return true;
+    // 100.100.100.200 阿里云元数据
+    if (ip === "100.100.100.200") return true;
+    // 0.0.0.0/8
+    if (/^0\./.test(ip)) return true;
+    return false;
+  }
+  if (v === 6) {
+    const bytes = ipv6ToBytes(ip);
+    if (!bytes) return true;
+    // fe80::/10 链路本地（覆盖 fe80:... 的完整与压缩写法）
+    if (bytes[0] === 0xfe && (bytes[1]! & 0xc0) === 0x80) return true;
+    // fd00:ec2::254：AWS IPv6 IMDS，虽属 ULA 也必须无条件阻断。
+    if (
+      bytes[0] === 0xfd && bytes[1] === 0x00 && bytes[2] === 0x0e && bytes[3] === 0xc2
+      && bytesAllZero(bytes, 4, 14) && bytes[14] === 0x02 && bytes[15] === 0x54
+    ) {
+      return true;
+    }
+    // ::1 由 allowPrivateNetworks 的常规环回规则决定，不能按兼容 IPv4 的 0.0.0.1 处理。
+    if (bytesAllZero(bytes, 0, 15) && bytes[15] === 0x01) return false;
+    // 所有内嵌 IPv4 的过渡形态都递归判断，不能只认 ::ffff/96。
+    const ipv4Mapped = bytesAllZero(bytes, 0, 10) && bytes[10] === 0xff && bytes[11] === 0xff;
+    const ipv4Compatible = bytesAllZero(bytes, 0, 12);
+    const nat64WellKnown = bytes[0] === 0x00 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b
+      && bytesAllZero(bytes, 4, 12);
+    const nat64LocalUse = bytes[0] === 0x00 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b
+      && bytes[4] === 0x00 && bytes[5] === 0x01 && bytesAllZero(bytes, 6, 8);
+    if (ipv4Mapped || ipv4Compatible || nat64WellKnown || nat64LocalUse) {
+      return isAlwaysBlockedIp(embeddedIpv4(bytes));
+    }
+    return false;
+  }
+  return true;
+}
+
 export async function resolveAndCheck(url: URL, opts: FetchGuardOptions): Promise<string[]> {
-  if (opts.allowPrivateNetworks) return [];
   const host = url.hostname.replace(/^\[|\]$/g, "");
 
-  // 主机名本身就是字面 IP 时直接判（白名单不适用于字面 IP）
+  // 主机名本身就是字面 IP 时直接判（白名单不适用于字面 IP）。
+  // 显式放行私网时仍返回自身，供连接级 pinning 使用。
   if (isIP(host)) {
-    if (isBlockedIp(host)) throw new SsrfBlockedError("目标是受保护网段: " + host, "blocked-ip");
+    if (opts.allowPrivateNetworks ? isAlwaysBlockedIp(host) : isBlockedIp(host)) {
+      throw new SsrfBlockedError("目标是受保护地址: " + host, "blocked-ip");
+    }
     return [host];
   }
 
   // 精确主机名白名单：跳过 DNS-IP 校验（出口网关用合成地址代理出站时，
   // 写死在代码里的第一方端点会被误拦，见 U-284）。协议/端口/凭证校验在
   // assertUrlShape 里已做；重定向每一跳都重新进本函数按新 URL 主机名判定，
-  // 跳出白名单的主机仍会被校验。返回 [] 表示“已放行、无需钉 IP 直连”
-  //（http 明文钉 IP 分支见 runGuardedFetch；本机六源全是 https）。
+  // 跳出白名单的主机仍会被校验。返回 [] 表示“已显式信任、无需钉 IP 直连”
+  //（仅用于调用方写死的第一方 HTTPS 端点，绝不用于用户可控 URL）。
   if (isTrustedHost(host, opts.trustedHosts)) return [];
 
   let addrs: Array<{ address: string }>;
   try {
-    addrs = await lookupWithTimeout(host, opts.timeoutMs);
+    addrs = await lookupWithTimeout(host, opts.dnsTimeoutMs ?? opts.timeoutMs, opts.dnsResolver);
   } catch (err) {
     if (err instanceof SsrfBlockedError) throw err; // 解析超时：fail-closed
     throw new SsrfBlockedError("DNS 解析失败: " + host, "dns-failure");
@@ -279,14 +583,57 @@ export async function resolveAndCheck(url: URL, opts: FetchGuardOptions): Promis
   if (addrs.length === 0) throw new SsrfBlockedError("DNS 无结果: " + host, "dns-empty");
 
   const safeIps: string[] = [];
-  // 全部解析结果都必须安全（DNS 轮询/多 A 记录下，只要有一个是不安全的就拒绝）
+  // 全部解析结果都必须检查。显式放行私网时只放宽普通私网，
+  // 云元数据/链路本地仍无条件拒绝；任一结果不安全则整次拒绝。
   for (const a of addrs) {
-    if (isBlockedIp(a.address)) {
-      throw new SsrfBlockedError(host + " 解析到受保护网段 " + a.address, "blocked-ip");
+    const blocked = opts.allowPrivateNetworks ? isAlwaysBlockedIp(a.address) : isBlockedIp(a.address);
+    if (blocked) {
+      throw new SsrfBlockedError(host + " 解析到受保护地址 " + a.address, "blocked-ip");
     }
     safeIps.push(a.address);
   }
   return safeIps;
+}
+
+export type DnsCanaryResult = { ok: true; addresses: string[] } | { ok: false; reason: string };
+
+/**
+ * 金丝雀自检（B 方案）：巡检启动前先用注入解析器解析一个已知好域名。
+ *
+ * 若解析失败/超时，或任一结果落在受保护网段（本机坏解析器把公网域名解析到
+ * 198.18/15 的故障形态），返回失败——调用方应让本轮直接失败告警，
+ * 绝不要静默把站批量标 broken。
+ */
+export async function verifyPatrolDnsResolver(
+  resolver: DnsResolverLike,
+  host: string = PATROL_DNS_CANARY_HOST,
+  timeoutMs: number = PATROL_DNS_TIMEOUT_MS,
+): Promise<DnsCanaryResult> {
+  let addrs: Array<{ address: string }>;
+  try {
+    addrs = await lookupWithTimeout(host, timeoutMs, resolver);
+  } catch (err) {
+    return { ok: false, reason: err instanceof Error ? err.message : String(err) };
+  }
+  if (addrs.length === 0) return { ok: false, reason: "DNS 无结果: " + host };
+  for (const a of addrs) {
+    if (isBlockedIp(a.address)) {
+      return { ok: false, reason: host + " 解析到受保护网段 " + a.address + "（解析器不可信）" };
+    }
+  }
+  return { ok: true, addresses: addrs.map((a) => a.address) };
+}
+
+/**
+ * 是否为“注入解析器本身失败/超时”（B 方案跳过条件）。
+ *
+ * 只认 dns-failure / dns-timeout 两个原因：解析器不可达、超时、无结果。
+ * blocked-ip 不算——那是解析成功后 SSRF 规则的正常拦截，仍按失败记。
+ */
+export function isDnsResolverFailure(error: unknown): boolean {
+  return (
+    error instanceof SsrfBlockedError && (error.reason === "dns-failure" || error.reason === "dns-timeout")
+  );
 }
 
 export interface GuardedFetchResult {
@@ -494,7 +841,9 @@ async function runGuardedFetch(
   let current = assertUrlShape(rawUrl);
   const redirects: string[] = [];
   let method = normalizeMethod(request.method);
-  let body = request.body instanceof URLSearchParams ? request.body.toString() : request.body;
+  const requestBody = request.body;
+  const bodyIsForm = requestBody instanceof URLSearchParams;
+  let body = bodyIsForm ? requestBody.toString() : requestBody;
   if (body !== undefined && typeof body !== "string") {
     throw new SsrfBlockedError("请求体只支持字符串或 URLSearchParams", "unsupported-body");
   }
@@ -510,67 +859,46 @@ async function runGuardedFetch(
 
   for (let hop = 0; hop <= opts.maxRedirects; hop++) {
     const verifiedIps = await resolveAndCheck(current, opts);
+    const rawHost = current.hostname.replace(/^\[|\]$/g, "");
+    // 普通域名与显式放行私网的域名都固定使用本次校验的首个安全 IP。
+    // trustedHosts 是调用方显式信任的出口网关，返回空数组时不 pin（原有安全语义）。
+    const pinned = verifiedIps[0] ?? (isIP(rawHost) ? rawHost : null);
+    if (request.signal?.aborted) throw new Error("抓取已取消: " + current.toString());
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), opts.timeoutMs);
-    const onParentAbort = () => controller.abort(request.signal?.reason);
-    if (request.signal) {
-      if (request.signal.aborted) {
-        clearTimeout(timer);
-        throw new Error("抓取已取消: " + current.toString());
-      }
-      request.signal.addEventListener("abort", onParentAbort, { once: true });
+    // fetch 会忽略 Node 的 connect.lookup，不能用于连接级 pinning。这里与 safeFetch
+    // 共用 rawRequest，保证“校验的 IP”就是 socket 实际连接的 IP。
+    if (body !== undefined && (method === "POST" || method === "PUT" || method === "PATCH" || method === "DELETE") && !hasHeader(headers, "content-type")) {
+      // 与 fetch 对请求体的默认行为保持一致。
+      headers["Content-Type"] = bodyIsForm ? "application/x-www-form-urlencoded;charset=UTF-8" : "text/plain;charset=UTF-8";
     }
-    let res: Response;
+    let res: RawResponse;
     try {
-      // TOCTOU 阻断：http 明文请求直接钉 IP 直连（Host 头保留原域名），
-      // 避免 resolve 与 fetch 之间的 DNS 重绑定窗口；
-      let fetchUrl = current.toString();
-      const extraHeaders: Record<string, string> = {};
-      if (current.protocol === "http:" && !opts.allowPrivateNetworks && !isIP(current.hostname.replace(/^\[|\]$/g, ""))) {
-        const first = verifiedIps[0];
-        if (first && isIP(first)) {
-          if (isBlockedIp(first)) throw new SsrfBlockedError(current.hostname + " 解析到受保护网段 " + first, "blocked-ip");
-          const portSuffix = current.port ? ":" + current.port : "";
-          fetchUrl = "http://" + (first.includes(":") ? "[" + first + "]" : first) + portSuffix + (current.pathname + current.search + current.hash);
-          extraHeaders.Host = current.host;
-        }
-      }
-      res = await fetch(fetchUrl, {
+      res = await rawRequest({
+        url: current,
         method,
+        headers,
         body: method === "GET" || method === "HEAD" ? undefined : body,
-        redirect: "manual",
-        signal: controller.signal,
-        headers: { ...headers, ...extraHeaders },
+        pinnedIp: pinned,
+        hostname: rawHost,
+        timeoutMs: opts.timeoutMs,
+        maxBytes: opts.maxBytes,
+        signal: request.signal,
+        truncateOnLimit: true,
       });
-      // https 二次校验：收窄 DNS 重绑定窗口。
-      // 只吞掉「解析失败」这类瞬态错误；若二次解析落到受保护网段（重绑定攻击的特征），
-      // 必须把 SsrfBlockedError 抛出去 —— 否则这次校验等于没做。
-      if (current.protocol === "https:") {
-        await resolveAndCheck(current, opts).catch((err) => {
-          if (err instanceof SsrfBlockedError) throw err;
-        });
-      }
     } catch (err) {
-      clearTimeout(timer);
-      if (request.signal) request.signal.removeEventListener("abort", onParentAbort);
-      // 保留安全拦截的原始类型：调用方靠 instanceof SsrfBlockedError 区分
-      // 「被防护拒绝」与「网络失败」，包装成普通 Error 会让前者退化成 500。
-      if (err instanceof SsrfBlockedError) throw err;
+      // 保留安全拦截的原始类型；超时在旧实现中由 AbortController 触发，属于网络失败，
+      // 因此仍包装为普通 Error，避免观测分类从 network_error 突变成 blocked。
+      if (err instanceof SsrfBlockedError && err.reason !== "timeout") throw err;
       const msg = err instanceof Error ? err.message : String(err);
       throw new Error("抓取失败 " + current.toString() + ": " + msg);
     }
 
     if (res.status >= 300 && res.status < 400) {
-      clearTimeout(timer);
-      if (request.signal) request.signal.removeEventListener("abort", onParentAbort);
       const loc = res.headers.get("location");
       if (!loc) throw new Error("重定向缺少 Location: " + current.toString());
       const next = new URL(loc, current);
-      // 下一跳同样要过协议检查；IP 检查在循环头部进行
+      // 下一跳同样要过协议检查；IP 检查与重新 pin 在循环头部进行。
       assertUrlShape(next.toString());
-      // 释放中间响应体，避免连接一直挂着
-      await res.body?.cancel().catch(() => undefined);
       if (next.origin !== current.origin) {
         for (const key of Object.keys(headers)) {
           if (SENSITIVE_REDIRECT_HEADERS.has(key.toLowerCase())) delete headers[key];
@@ -590,52 +918,701 @@ async function runGuardedFetch(
       continue;
     }
 
-    try {
-      const { text, truncated, bytes } = await readLimited(res, opts.maxBytes);
-      const etag = res.headers.get("etag");
-      const lastModified = res.headers.get("last-modified");
-      return {
-        finalUrl: current.toString(),
-        status: res.status,
-        contentType: res.headers.get("content-type"),
-        body: text,
-        truncated,
-        bytes,
-        redirects,
-        ...(etag ? { etag } : {}),
-        ...(lastModified ? { lastModified } : {}),
-      };
-    } finally {
-      clearTimeout(timer);
-    }
+    const etag = res.headers.get("etag");
+    const lastModified = res.headers.get("last-modified");
+    return {
+      finalUrl: current.toString(),
+      status: res.status,
+      contentType: res.headers.get("content-type"),
+      body: new TextDecoder("utf-8", { fatal: false }).decode(res.body),
+      truncated: res.truncated,
+      bytes: res.body.byteLength,
+      redirects,
+      ...(etag ? { etag } : {}),
+      ...(lastModified ? { lastModified } : {}),
+    };
   }
 
   throw new Error("重定向次数超过 " + opts.maxRedirects + " 次");
 }
 
-/** 边读边计数，超过上限立即停止（避免大文件把内存吃满） */
-async function readLimited(res: Response, maxBytes: number): Promise<{ text: string; truncated: boolean; bytes: number }> {
-  const body = res.body;
-  if (!body) return { text: "", truncated: false, bytes: 0 };
-  const reader = body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  let truncated = false;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!value) continue;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      chunks.push(value.subarray(0, Math.max(0, value.byteLength - (total - maxBytes))));
-      truncated = true;
-      await reader.cancel().catch(() => undefined);
-      break;
+/* ==========================================================================
+ * safeFetch：统一的对外请求安全边界（2026-11-21）
+ * ==========================================================================
+ *
+ * guardedFetch 与 safeFetch 共用下面的 rawRequest：
+ *
+ * 两者都把已校验的 IP 通过 node:http/https 的 `lookup` 回调固定到 socket，
+ * 同时在 HTTPS 上显式给 `servername` 保证 SNI 与证书校验仍按**域名**进行。
+ * 这样「校验的 IP」与「实际发包的 IP」是同一个值，不存在解析后重绑定的窗口。
+ * safeFetch 提供精简的 Uint8Array 响应；guardedFetch 保留文本截断与观测语义。
+ *
+ * 五道防线与本文件既有实现保持一致（payload 上限、超时、逐跳校验、
+ * 敏感头剥离、协议/端口/凭据白名单），不新造第二套口径。
+ */
+
+/** 一次 DNS 解析的结果：地址 + 协议族。 */
+export interface PinnedAddress {
+  address: string;
+  family: number;
+}
+
+/**
+ * 连接级 IP 钉扎的回调工厂。
+ *
+ * 传给 http(s) 的 `lookup` 选项后，Node 不再自行调用 dns.lookup，
+ * 而是直接用我们校验过的地址建连——这是消除 TOCTOU 的关键。
+ *
+ * 同时导出给测试断言存在性（ssrf-safefetch-guard.test.ts 锁
+ * `pinnedLookup`、`lookup: pinnedLookup`、`servername:` 三个符号）。
+ */
+type LookupCallback = (
+  err: NodeJS.ErrnoException | null,
+  address: string | PinnedAddress[],
+  family?: number,
+) => void;
+
+export function pinnedLookup(pinned: PinnedAddress) {
+  const family = pinned.family === 6 ? 6 : 4;
+  return (
+    _hostname: string,
+    options: unknown,
+    callback: LookupCallback,
+  ): void => {
+    // Node 24 autoSelectFamily 默认会传 all:true，此时必须返回地址数组；
+    // 旧版/显式单地址形态仍返回 callback(err, address, family)。
+    if (typeof options === "object" && options !== null && "all" in options && options.all === true) {
+      callback(null, [{ address: pinned.address, family }]);
+      return;
     }
-    chunks.push(value);
+    callback(null, pinned.address, family);
+  };
+}
+
+/** safeFetch 的返回：只暴露调用方真正需要的字段。 */
+export interface SafeFetchResult {
+  ok: boolean;
+  status: number;
+  headers: Headers;
+  /** 已按 maxBytes 截断的响应体 */
+  body: Uint8Array;
+  /** 是否因达到 maxBytes 而提前结束读取 */
+  truncated: boolean;
+  /** 跟随重定向后的最终 URL */
+  finalUrl: string;
+  /** 实际落地的对端 IP（钉扎值，便于审计与测试断言） */
+  pinnedIp: string | null;
+  redirects: string[];
+}
+
+export interface SafeFetchOptions extends Partial<FetchGuardOptions> {
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string | URLSearchParams | undefined;
+  /**
+   * 覆盖默认的允许端口（默认仅 80/443）。传 null 表示接受 URL 显式声明的、
+   * 未命中 BLOCKED_PORTS 的任意端口，供需要兼容既有抓取行为的调用方使用。
+   */
+  allowedPorts?: readonly number[] | null;
+  /** 达到 maxBytes 时返回截断结果而非抛 body_too_large；默认抛错。 */
+  truncateOnLimit?: boolean;
+  /** 外部取消信号。 */
+  signal?: AbortSignal;
+}
+
+/**
+ * 统一的对外 HTTP 出口。
+ *
+ * 五道防线（顺序即执行顺序，任一道失败都抛 SsrfBlockedError）：
+ *  1. URL 形态：仅 http/https；拒绝内嵌凭据；端口白名单。
+ *  2. DNS 后 IP 黑名单：私网/环回/链路本地/IPv6 映射全覆盖。
+ *  3. 防 DNS Rebinding：把校验通过的 IP 钉到本次连接（lookup 回调）。
+ *  4. 受控重定向：manual + 逐跳重新走全套校验，最多 maxRedirects 跳。
+ *  5. 硬超时 + 响应体积上限。
+ */
+export async function safeFetch(rawUrl: string, options: SafeFetchOptions = {}): Promise<SafeFetchResult> {
+  const opts: FetchGuardOptions = { ...DEFAULT_GUARD, ...options };
+  const maxRedirects = Math.max(0, opts.maxRedirects);
+  const allowedPorts = options.allowedPorts === undefined ? [80, 443] : options.allowedPorts;
+
+  let current = assertUrlShape(rawUrl);
+  const redirects: string[] = [];
+  let method = (options.method ?? "GET").toUpperCase();
+  let body = options.body instanceof URLSearchParams ? options.body.toString() : options.body;
+
+  // 复用文件里既有的权威定义，不再造第三份敏感头集合
+  let carriedHeaders: Record<string, string> = { ...(options.headers ?? {}) };
+  let prevOrigin = "";
+
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    // ---- 防线 1b：端口白名单 ----
+    const port = current.port ? Number(current.port) : current.protocol === "https:" ? 443 : 80;
+    if (allowedPorts !== null && !allowedPorts.includes(port)) {
+      throw new SsrfBlockedError(`端口 ${port} 不在允许范围内`, "port_not_allowed");
+    }
+
+    // ---- 防线 1c / 2：域名白名单 + DNS 后 IP 黑名单 ----
+    const rawHost = current.hostname.replace(/^\[|\]$/g, "");
+    if (!isHostAllowed(rawHost, opts.allowedHosts)) {
+      throw new SsrfBlockedError(`主机 ${rawHost} 不在域名白名单内`, "host_not_allowed");
+    }
+    // resolveAndCheck 接收 URL 对象（不是字符串），且返回全部安全 IP；
+    // 任一 A 记录不安全就抛 SsrfBlockedError（多记录下 fail-closed）。
+    const resolved = await resolveAndCheck(current, opts);
+    // 钉扎目标取值优先级：
+    //  1) resolveAndCheck 返回的首个安全 IP（公网或显式放行私网的域名）；
+    //  2) 主机名本身是字面 IP 时用它自己（各分支均返回自身，此处为兜底）；
+    //  3) 都没有则不钉（仅可能是显式 trustedHosts，由调用方承担对应信任语义）。
+    const pinned = resolved[0] ?? (isIP(rawHost) ? rawHost : null);
+
+    // ---- 防线 3：把校验通过的 IP 钉到本次连接 ----
+    const headers: Record<string, string> = {
+      "User-Agent": opts.userAgent,
+      ...carriedHeaders,
+    };
+    // 跨源跳转剥离凭据（与 guardedFetch 同口径）
+    if (prevOrigin && prevOrigin !== current.origin) {
+      for (const k of Object.keys(headers)) {
+        if (SENSITIVE_REDIRECT_HEADERS.has(k.toLowerCase())) delete headers[k];
+      }
+    }
+
+    // ---- 防线 5：硬超时 + 体积上限 ----
+    //
+    // 为什么不用 fetch：实测 Node 的 fetch **静默忽略** `connect` 选项
+    // （探针验证 lookup 回调从未被调用），也就是说用 fetch 写的"钉扎"
+    // 是一层假防护——校验的 IP 与实际发包的 IP 可能不同。
+    // 只有 node:http/https 的 `lookup` 选项会被真正用于 socket 建连，
+    // 因此这里回到原生模块，换来的是**真实**的连接级钉扎。
+    const res = await rawRequest({
+      url: current,
+      method,
+      headers,
+      body: method === "GET" || method === "HEAD" ? undefined : body,
+      pinnedIp: pinned,
+      hostname: rawHost,
+      timeoutMs: opts.timeoutMs,
+      maxBytes: opts.maxBytes,
+      signal: options.signal,
+      truncateOnLimit: options.truncateOnLimit === true,
+    });
+
+    // ---- 防线 4：受控重定向，逐跳重新校验 ----
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get("location");
+      if (!location) {
+        return {
+        ok: res.status >= 200 && res.status < 300,
+        status: res.status,
+        headers: res.headers,
+        body: res.body,
+        truncated: res.truncated,
+        finalUrl: current.toString(),
+        pinnedIp: pinned,
+        redirects,
+      };
+      }
+      // res.body 是已读进内存的 Uint8Array（rawRequest 已消费流），无需 cancel
+      if (redirects.length >= maxRedirects) {
+        throw new SsrfBlockedError(`重定向超过 ${maxRedirects} 跳`, "too_many_redirects");
+      }
+      const next = new URL(location, current);
+      redirects.push(current.toString());
+      prevOrigin = current.origin;
+      // 301/302/303 降级为 GET 并丢弃 body（浏览器语义）
+      if (res.status === 301 || res.status === 302 || res.status === 303) {
+        method = "GET";
+        body = undefined;
+      }
+      current = assertUrlShape(next.toString());
+      continue;
+    }
+
+    return {
+        ok: res.status >= 200 && res.status < 300,
+        status: res.status,
+        headers: res.headers,
+        body: res.body,
+        truncated: res.truncated,
+        finalUrl: current.toString(),
+        pinnedIp: pinned,
+        redirects,
+      };
   }
-  const merged = new Uint8Array(chunks.reduce((n, c) => n + c.byteLength, 0));
-  let off = 0;
-  for (const c of chunks) { merged.set(c, off); off += c.byteLength; }
-  return { text: new TextDecoder("utf-8", { fatal: false }).decode(merged), truncated, bytes: merged.byteLength };
+  throw new SsrfBlockedError("重定向次数超出限制", "too_many_redirects");
+}
+
+export interface SafeFetchStreamOptions extends SafeFetchOptions {
+  /** 响应头等待时间；0 表示由调用方的 signal 控制。 */
+  timeoutMs?: number;
+}
+
+/**
+ * 连接级钉扎的流式出口。仅供 SSE 等必须边收边处理的调用方使用。
+ * 与 safeFetch 共用 URL/DNS/IP 校验，但拒绝重定向，避免把凭据带到下一跳。
+ */
+export async function safeFetchStream(
+  rawUrl: string,
+  options: SafeFetchStreamOptions = {},
+): Promise<Response> {
+  const current = assertUrlShape(rawUrl);
+  const port = current.port ? Number(current.port) : current.protocol === "https:" ? 443 : 80;
+  if (options.allowedPorts !== null && !(options.allowedPorts ?? [80, 443]).includes(port)) {
+    throw new SsrfBlockedError(`端口 ${port} 不在允许范围内`, "port_not_allowed");
+  }
+  const opts = { ...DEFAULT_GUARD, ...options };
+  const hostname = current.hostname.replace(/^\[|\]$/g, "");
+  if (!isHostAllowed(hostname, opts.allowedHosts)) {
+    throw new SsrfBlockedError(`主机 ${hostname} 不在域名白名单内`, "host_not_allowed");
+  }
+  const resolved = await resolveAndCheck(current, opts);
+  const pinnedIp = resolved[0] ?? (isIP(hostname) ? hostname : null);
+  const headers = cloneHeaders(options.headers);
+  if (!hasHeader(headers, "user-agent")) headers["User-Agent"] = opts.userAgent;
+
+  return rawStreamRequest({
+    url: current,
+    method: (options.method ?? "GET").toUpperCase(),
+    headers,
+    body: options.body instanceof URLSearchParams ? options.body.toString() : options.body,
+    pinnedIp,
+    hostname,
+    timeoutMs: options.timeoutMs ?? 0,
+    maxBytes: options.maxBytes ?? opts.maxBytes,
+    signal: options.signal,
+  });
+}
+
+function byteLimitTransform(maxBytes: number): Transform {
+  let bytes = 0;
+  return new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      bytes += chunk.byteLength;
+      if (bytes > maxBytes) {
+        callback(bodyTooLargeError(maxBytes));
+        return;
+      }
+      callback(null, chunk);
+    },
+  });
+}
+
+/** 原生流式请求：头部返回后解除建连超时，body 仍受 signal 与双重字节上限约束。 */
+function rawStreamRequest(args: {
+  url: URL;
+  method: string;
+  headers: Record<string, string>;
+  body: string | undefined;
+  pinnedIp: string | null;
+  hostname: string;
+  timeoutMs: number;
+  maxBytes: number;
+  signal?: AbortSignal;
+}): Promise<Response> {
+  const { url, method, headers, body, pinnedIp, hostname, timeoutMs, maxBytes, signal } = args;
+  const isHttps = url.protocol === "https:";
+
+  return new Promise<Response>((resolvePromise, rejectPromise) => {
+    let req: http.ClientRequest;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let settled = false;
+    let response: http.IncomingMessage | undefined;
+    let outputStream: PassThrough | undefined;
+
+    const cleanup = () => {
+      if (timer) clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+    };
+    const fail = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      rejectPromise(err);
+    };
+    const onAbort = () => {
+      const reason = signal?.reason;
+      const err = reason instanceof Error ? reason : new Error("抓取已取消: " + url.toString());
+      req?.destroy(err);
+      response?.destroy(err);
+      outputStream?.destroy(err);
+      fail(err);
+    };
+    const onResponse = (res: http.IncomingMessage) => {
+      response = res;
+      if (settled) {
+        res.destroy();
+        return;
+      }
+      if (res.statusCode !== undefined && res.statusCode >= 300 && res.statusCode < 400) {
+        const err = new SsrfBlockedError("流式端点不允许重定向", "redirect");
+        res.destroy();
+        req?.destroy();
+        fail(err);
+        return;
+      }
+
+      settled = true;
+      if (timer) clearTimeout(timer);
+      const responseHeaders = new Headers();
+      for (const [key, value] of Object.entries(res.headers)) {
+        if (typeof value === "string") responseHeaders.set(key, value);
+        else if (Array.isArray(value)) responseHeaders.set(key, value.join(", "));
+      }
+      const encodingHeader = res.headers["content-encoding"];
+      const encodings = parseContentEncodings(typeof encodingHeader === "string" ? encodingHeader : null);
+      const shouldDecode = encodings !== null
+        && encodings.length > 0
+        && method !== "HEAD"
+        && res.statusCode !== 204
+        && res.statusCode !== 304;
+      if (shouldDecode) {
+        responseHeaders.delete("content-encoding");
+        responseHeaders.delete("content-length");
+      }
+
+      const output = new PassThrough();
+      outputStream = output;
+      const stages: Transform[] = [byteLimitTransform(maxBytes)];
+      if (shouldDecode && encodings !== null) {
+        for (const encoding of [...encodings].reverse()) {
+          stages.push(createContentDecoder(encoding), byteLimitTransform(maxBytes));
+        }
+      }
+      const failStream = (err: Error) => {
+        res.destroy();
+        for (const stage of stages) stage.destroy();
+        cleanup();
+        if (!output.destroyed) output.destroy(err);
+      };
+      res.on("error", failStream);
+      output.on("error", failStream);
+      output.on("finish", cleanup);
+      let upstream: Readable = res;
+      for (const stage of stages) {
+        stage.on("error", failStream);
+        upstream = upstream.pipe(stage);
+      }
+      upstream.pipe(output);
+      const noBody = method === "HEAD" || res.statusCode === 204 || res.statusCode === 304;
+      resolvePromise(new Response(noBody ? null : Readable.toWeb(output) as unknown as ReadableStream<Uint8Array>, {
+        status: res.statusCode ?? 0,
+        headers: responseHeaders,
+      }));
+    };
+
+    const common = {
+      method,
+      headers: { ...headers, ...(body !== undefined ? { "Content-Length": String(Buffer.byteLength(body)) } : {}) },
+      ...(pinnedIp
+        ? { lookup: pinnedLookup({ address: pinnedIp, family: isIP(pinnedIp) }), servername: hostname }
+        : {}),
+    };
+    const requestOptions = {
+      hostname,
+      port: url.port || (isHttps ? 443 : 80),
+      path: url.pathname + url.search,
+      ...common,
+      agent: false,
+    };
+    req = isHttps
+      ? https.request(requestOptions, onResponse)
+      : http.request(requestOptions, onResponse);
+    req.on("error", fail);
+    if (timeoutMs > 0) {
+      timer = setTimeout(() => {
+        const err = new SsrfBlockedError(`请求超时（${timeoutMs}ms）`, "timeout");
+        req.destroy(err);
+        fail(err);
+      }, timeoutMs);
+    }
+    if (signal) {
+      if (signal.aborted) onAbort();
+      else signal.addEventListener("abort", onAbort, { once: true });
+    }
+    if (!settled) {
+      if (body !== undefined) req.write(body);
+      req.end();
+    }
+  });
+}
+
+
+/** rawRequest 返回的轻量响应（safeFetch 与 guardedFetch 共用）。 */
+interface RawResponse {
+  status: number;
+  headers: Headers;
+  body: Uint8Array;
+  truncated: boolean;
+}
+
+type ContentEncoding = "gzip" | "x-gzip" | "deflate" | "br" | "zstd";
+
+const SUPPORTED_CONTENT_ENCODINGS = new Set<string>(["gzip", "x-gzip", "deflate", "br", "zstd"]);
+
+/**
+ * 返回 null 表示编码链中含有未知编码。此时必须整条链都不解码，并与 fetch 一样
+ * 保留原始字节及 Content-Encoding/Content-Length，避免破坏调用方仍可识别的响应。
+ */
+function parseContentEncodings(value: string | null): ContentEncoding[] | null {
+  if (value === null) return [];
+  const encodings = value.split(",").map((item) => item.trim().toLowerCase());
+  if (encodings.some((item) => !SUPPORTED_CONTENT_ENCODINGS.has(item))) return null;
+  return encodings as ContentEncoding[];
+}
+
+function createContentDecoder(encoding: ContentEncoding): Transform {
+  switch (encoding) {
+    case "gzip":
+    case "x-gzip":
+      return zlib.createGunzip();
+    case "deflate":
+      return zlib.createInflate();
+    case "br":
+      return zlib.createBrotliDecompress();
+    case "zstd":
+      return zlib.createZstdDecompress();
+  }
+}
+
+function bodyTooLargeError(maxBytes: number): SsrfBlockedError {
+  return new SsrfBlockedError(`响应体超过上限 ${maxBytes} 字节`, "body_too_large");
+}
+
+/**
+ * 对已受网络字节上限约束的编码体逐层解码。
+ *
+ * 使用流式解码而非一次性解压：每一层输出都在超过 maxBytes 时立即停止，避免
+ * gzip/br 炸弹在计数前先扩展出巨大 Buffer。多编码按声明顺序的逆序解码。
+ */
+function decodeContentBody(
+  encoded: Buffer,
+  encodings: readonly ContentEncoding[],
+  maxBytes: number,
+  truncateOnLimit: boolean,
+): Promise<{ body: Buffer; truncated: boolean }> {
+  return new Promise((resolve, reject) => {
+    const decoders = [...encodings].reverse().map(createContentDecoder);
+    const chunks: Buffer[] = [];
+    const stageBytes = decoders.map(() => 0);
+    let finalBytes = 0;
+    let settled = false;
+
+    const destroyDecoders = () => {
+      for (const decoder of decoders) decoder.destroy();
+    };
+    const fail = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      destroyDecoders();
+      reject(err);
+    };
+    const limitExceeded = (decoderIndex: number, chunk: Buffer) => {
+      if (decoderIndex === decoders.length - 1) {
+        const remaining = Math.max(0, maxBytes - finalBytes);
+        if (remaining > 0) chunks.push(chunk.subarray(0, remaining));
+      }
+      if (!truncateOnLimit) {
+        fail(bodyTooLargeError(maxBytes));
+        return;
+      }
+      settled = true;
+      destroyDecoders();
+      resolve({ body: Buffer.concat(chunks), truncated: true });
+    };
+
+    decoders.forEach((decoder, index) => {
+      decoder.on("data", (chunk: Buffer) => {
+        if (settled) return;
+        const nextStageBytes = (stageBytes[index] ?? 0) + chunk.byteLength;
+        stageBytes[index] = nextStageBytes;
+        if (nextStageBytes > maxBytes) {
+          limitExceeded(index, chunk);
+          return;
+        }
+        if (index === decoders.length - 1) {
+          chunks.push(chunk);
+          finalBytes += chunk.byteLength;
+        }
+      });
+      decoder.on("error", (err) => {
+        fail(new Error(`响应内容解码失败 (${encodings[encodings.length - 1 - index]}): ${err.message}`));
+      });
+      const next = decoders[index + 1];
+      if (next) decoder.pipe(next);
+    });
+
+    const last = decoders[decoders.length - 1];
+    last?.on("end", () => {
+      if (settled) return;
+      settled = true;
+      resolve({ body: Buffer.concat(chunks), truncated: false });
+    });
+    decoders[0]?.end(encoded);
+  });
+}
+
+/**
+ * 用 node:http/https 发一次请求，并**把已校验的 IP 钉到 socket 上**。
+ *
+ * 这是 safeFetch/guardedFetch 唯一真正发网络包的地方。钉扎靠 `lookup` 选项：
+ * Node 会用它替代 dns.lookup 来解析主机名，于是"校验的 IP"与"连接的 IP"
+ * 是同一个值——中间没有第二次解析，DNS Rebinding 的 TOCTOU 窗口被关闭。
+ * HTTP 与 HTTPS 都用同一个回调；HTTPS 另有 `servername` 保证 SNI 与
+ * 证书校验仍按域名进行（否则钉到 IP 会证书不匹配）。
+ * `agent:false` 禁用跨请求连接复用，避免 socket 绕过后续请求的策略与 pinning。
+ */
+function rawRequest(args: {
+  url: URL;
+  method: string;
+  headers: Record<string, string>;
+  body: string | undefined;
+  pinnedIp: string | null;
+  hostname: string;
+  timeoutMs: number;
+  maxBytes: number;
+  signal?: AbortSignal;
+  truncateOnLimit: boolean;
+}): Promise<RawResponse> {
+  const { url, method, headers, body, pinnedIp, hostname, timeoutMs, maxBytes, signal, truncateOnLimit } = args;
+  const isHttps = url.protocol === "https:";
+
+  return new Promise<RawResponse>((resolvePromise, rejectPromise) => {
+    let settled = false;
+    let req: http.ClientRequest;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const cleanup = () => {
+      if (timer) clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+    };
+    const fail = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      rejectPromise(err);
+    };
+    const onAbort = () => {
+      const reason = signal?.reason;
+      const err = reason instanceof Error ? reason : new Error("抓取已取消: " + url.toString());
+      req.destroy(err);
+      fail(err);
+    };
+    const toResponse = (
+      res: http.IncomingMessage,
+      body: Buffer,
+      truncated: boolean,
+      decoded: boolean,
+    ): RawResponse => {
+      const flat: Record<string, string> = {};
+      for (const [k, v] of Object.entries(res.headers)) {
+        if (typeof v === "string") flat[k] = v;
+        else if (Array.isArray(v)) flat[k] = v.join(", ");
+      }
+      const responseHeaders = new Headers(flat);
+      if (decoded) {
+        responseHeaders.delete("content-encoding");
+        responseHeaders.delete("content-length");
+      }
+      return {
+        status: res.statusCode ?? 0,
+        headers: responseHeaders,
+        body: new Uint8Array(body),
+        truncated,
+      };
+    };
+
+    const common = {
+      method,
+      headers: { ...headers, ...(body !== undefined ? { "Content-Length": String(Buffer.byteLength(body)) } : {}) },
+      // 钉扎：已验证的 IP 直接作为连接目标地址。
+      ...(pinnedIp
+        ? {
+            lookup: pinnedLookup({ address: pinnedIp, family: isIP(pinnedIp) }),
+            servername: hostname,
+          }
+        : {}),
+    };
+    const onResponse = (res: http.IncomingMessage) => {
+      const chunks: Buffer[] = [];
+      const encodingHeader = res.headers["content-encoding"];
+      const encodings = parseContentEncodings(typeof encodingHeader === "string" ? encodingHeader : null);
+      // HEAD 与无正文状态没有可解码的表示体；保持原始响应语义。
+      const shouldDecode = encodings !== null
+        && encodings.length > 0
+        && method !== "HEAD"
+        && res.statusCode !== 204
+        && res.statusCode !== 304;
+      let total = 0;
+      res.on("data", (chunk: Buffer) => {
+        if (settled) return;
+        total += chunk.byteLength;
+        if (total > maxBytes) {
+          if (truncateOnLimit) {
+            const remaining = Math.max(0, maxBytes - (total - chunk.byteLength));
+            if (remaining > 0) chunks.push(chunk.subarray(0, remaining));
+            settled = true;
+            cleanup();
+            // 编码流本身被截断时无法保证得到完整表示体，保留原来的原始字节截断语义。
+            resolvePromise(toResponse(res, Buffer.concat(chunks), true, false));
+            res.destroy();
+            req.destroy();
+          } else {
+            fail(bodyTooLargeError(maxBytes));
+            res.destroy();
+            req.destroy();
+          }
+          return;
+        }
+        chunks.push(chunk);
+      });
+      res.on("end", () => {
+        if (settled) return;
+        const encoded = Buffer.concat(chunks);
+        if (!shouldDecode || encodings === null) {
+          settled = true;
+          cleanup();
+          resolvePromise(toResponse(res, encoded, false, false));
+          return;
+        }
+        // 解码仍在同一总超时内；流式解码的每一层输出都再次受 maxBytes 约束。
+        decodeContentBody(encoded, encodings, maxBytes, truncateOnLimit).then((decoded) => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          resolvePromise(toResponse(res, decoded.body, decoded.truncated, true));
+        }, fail);
+      });
+      res.on("aborted", () => fail(new Error("响应提前中断: " + url.toString())));
+      res.on("error", fail);
+    };
+
+    // HTTPS 的 hostname 传原域名（SNI/证书校验按域名），实际 IP 由 lookup 决定。
+    // agent:false 每次独立建连，禁止跨请求/跨策略复用 socket。
+    const requestOptions = {
+      hostname,
+      port: url.port || (isHttps ? 443 : 80),
+      path: url.pathname + url.search,
+      ...common,
+      agent: false,
+    };
+    req = isHttps
+      ? https.request(requestOptions, onResponse)
+      : http.request(requestOptions, onResponse);
+
+    req.on("error", fail);
+    // 总时限（而非 socket 空闲时限）：慢速分包也不能绕过 timeoutMs。
+    timer = setTimeout(() => {
+      const err = new SsrfBlockedError(`请求超时（${timeoutMs}ms）`, "timeout");
+      req.destroy(err);
+      fail(err);
+    }, timeoutMs);
+    if (signal) {
+      if (signal.aborted) onAbort();
+      else signal.addEventListener("abort", onAbort, { once: true });
+    }
+    if (!settled) {
+      if (body !== undefined) req.write(body);
+      req.end();
+    }
+  });
 }

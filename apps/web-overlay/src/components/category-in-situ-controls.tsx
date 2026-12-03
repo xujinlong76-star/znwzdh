@@ -13,7 +13,8 @@ import { useHomeDIY } from '@/lib/modular/use-home-diy'
 import { removeFeatureFromMask } from '@/lib/modular/feature-mask-store'
 import { useModuleWindowSize } from '@/lib/modular/module-resize-store'
 import type { CardDisplayMode } from '@/lib/modular/home-diy-storage'
-import { useToast } from '@/components/ui/use-toast'
+import { getCardDisplayModeMeta } from '@/lib/modular/card-display-modes'
+import { toast } from '@/components/ui/use-toast'
 import { cn } from '@/lib/utils'
 
 /**
@@ -80,7 +81,6 @@ export function CategoryInSituControls({
     categoryDensityOverrides,
     setCategoryDensityOverride,
   } = useHomeDIY()
-  const { toast } = useToast()
   const { colSpan, heightPx, isCustomSized, setSize, resetSize } = useModuleWindowSize(
     `cat:${categoryId}`,
     { colSpan: 12 }
@@ -149,11 +149,9 @@ export function CategoryInSituControls({
   const handleSelectDensity = (mode: CardDisplayMode | undefined) => {
     setCategoryDensityOverride(categoryId, mode)
     const label =
-      mode === undefined ? '已恢复跟随全局卡片形态'
-      : mode === 'minimal' ? '已设为 ⚡ 极速胶囊块'
-      : mode === 'compact' ? '已设为 紧凑条形'
-      : mode === 'standard' ? '已设为 标准图文'
-      : '已设为 深度丰富大图文'
+      mode === undefined
+        ? '已恢复跟随全局展示样式'
+        : `已设为「${getCardDisplayModeMeta(mode).label}」展示样式`
     toast({ title: `「${title}」${label}` })
   }
 
@@ -227,7 +225,7 @@ export function CategoryInSituControls({
   }
 
   return (
-    <div data-category-in-situ="" className="flex items-center gap-1 bg-background/90 dark:bg-card/90 backdrop-blur-md px-2 py-0.5 rounded-full border border-border/80 shadow-xs animate-in fade-in zoom-in-95 duration-150">
+    <div data-category-in-situ="" className="flex flex-wrap items-center gap-0.5 sm:gap-1 max-w-full bg-background/90 dark:bg-card/90 backdrop-blur-md px-1.5 sm:px-2 py-0.5 rounded-2xl sm:rounded-full border border-border/80 shadow-xs animate-in fade-in zoom-in-95 duration-150">
       {dragEnabled && DragGrip ? (
         <DragGrip categoryId={categoryId} isCustom={isCustom} title={title} />
       ) : (

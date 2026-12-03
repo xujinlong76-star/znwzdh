@@ -1,5 +1,7 @@
 import { cache } from "react";
 import { NavigationContent } from "@/components/navigation-content";
+import { HomePluginSpotlight } from "@/components/home-plugin-spotlight";
+import { normalizeCardDisplayMode, type CanonicalCardDisplayMode } from "@/lib/modular/card-display-modes";
 import { computeHomeTodayBadge } from "@/lib/home-today-summary";
 import { hubGet } from "@/lib/server/hub";
 import type { HubPluginItem } from "@/lib/navhub-api";
@@ -15,6 +17,7 @@ import { webSiteLd, organizationLd } from "@/lib/seo/json-ld";
 import { JsonLd } from "@/components/json-ld";
 import { normalizeBrandName, pageShareMetadata } from "@/lib/seo/metadata";
 import { MIN_SITES_FOR_CATEGORY_INDEX } from "@/lib/seo/thresholds";
+import { homeMetaDescription } from "@/lib/seo/site-description";
 import { descendantSiteCounts } from "@/lib/seo/category-totals";
 import { categoryUrlKey, isHiddenCategory } from "@/lib/seo/category-url";
 import {
@@ -70,7 +73,10 @@ const getData = cache(async () => {
     loadNavigationCatalog(),
     getFileContent(SITE_PATH),
   ]);
-  return getProcessedData(navigationLoad.data as never, siteRaw as never);
+  // F3（SPEC §3.1）：`degraded` 只在这里并入返回对象，不改 data-loader 的返回类型
+  // （避免一个布尔值引发下游连锁改签名）；其余 `getData()` 调用点只解构 `siteData`，
+  // 多出的字段对它们无影响。
+  return { ...getProcessedData(navigationLoad.data as never, siteRaw as never), degraded: navigationLoad.degraded };
 });
 
 /**
@@ -90,9 +96,9 @@ const DIRECTORY_CATEGORY_LINKS = 50;
  * SSR 208 张卡。构成：RSC flight 1.87MB（46%，全量数据本就要下发）、class 属性
  * 1.14MB、内联 SVG 591KB。卡片级瘦身（5 个操作按钮复用 shadcn 基类，换成 @apply
  *
- * 2026-11-21 复测（审计 P0-1）：上述 1.87MB 已过期。导航现仅 388 站
+ * 2026-11-21 复测（审计 P0-1）：上述 1.87MB 已过期。导航现仅 392 站
  *（minified 约 85KB），dev 实测 flight 234KB、HTML 总量 1,291KB，均远低于
- * P0-1 目标（flight < 500KB）与 4,096KB 预算；全量 388 站 href 均在 flight 内。
+ * P0-1 目标（flight < 500KB）与 4,096KB 预算；全量 392 站 href 均在 flight 内。
  * 因此「首屏只下发已渲染分类、展开全部改按需 fetch」的大改造暂不做——
  * 它要新写按分类分页 API 并重构工作区筛选/场景索引/全站搜索（均依赖整树在手），
  * 还会把「展开全部」从即时揭示降级为带延迟请求。若将来站数膨胀致 flight
@@ -241,7 +247,7 @@ function searchEngineVerification(): Metadata['verification'] | undefined {
  * head 与结构化数据口径一致。
  */
 const getHomeSeo = cache(async () => {
-  const { siteData } = await getData();
+  const { siteData, navigationData } = await getData();
   const rawTitle = (siteData.basic.title ?? "").trim();
   const brand = normalizeBrandName(rawTitle || siteData.basic.title);
   const titleLooksComplete =
@@ -260,15 +266,34 @@ const getHomeSeo = cache(async () => {
     ]);
     if (categories && rawCounts) {
       const counts = descendantSiteCounts(categories, rawCounts);
-      const roots = categories.filter((c) => !c.parentId && c.enabled !== false);
-      const totalSites = counts
-        ? roots.reduce((sum, c) => sum + (counts.get(c.id) ?? 0), 0)
-        : 0;
-      if (counts && totalSites > 0) {
-        description =
-          `${brand}收录 ${totalSites} 个精选网站的网址导航，按 ${roots.length} 个大类与使用场景整理，` +
-          `覆盖 AI 工具、热门短剧、效率办公、学习考试与设计创作；输入一句需求，AI 帮你找到顺手的网站与工具。`;
-      }
+      // 双口径（2026-12-02 W292 裁定校正）：收录 = sites 表在架口径——rawCounts
+      // 逐类聚合的 SQL 判据是 deleted_at IS NULL AND status='active' AND
+      // enabled=1（categorySiteCounts），全表求和即在架总数（站点 category_id
+      // 全部命中分类、0 孤儿）；精选可导航 = 导航目录口径（navigation.json
+      // 递归实算，工作树含在途导入）；rootCount 排除「未分类」空桶（真实大类 19）。
+      // 两数各自真实、各自标注口径；任一 <=0 退回原文案，绝不编数字。
+      const roots = categories.filter(
+        (c) => !c.parentId && c.enabled !== false && !isHiddenCategory(c),
+      )
+      const navItems = (navigationData?.navigationItems ?? [])
+        .flatMap((c) => [
+          ...(c.items ?? []),
+          ...(c.subCategories ?? []).flatMap((s) => s.items ?? []),
+        ])
+        .filter((s) => s.enabled !== false)
+      // loadActiveCategoryCounts 返回的是 Map<categoryId, 在架活跃数>，不是行数组
+      //（categories.ts:84 Promise<Map<string, number>>）。这里对 Map 的值求和：
+      // 口径仍是 W292/W293 定版的「逐类活跃求和 = 在架活跃总数」，只修形状。
+      // 2026-12-02 P0：此处曾写成 rawCounts.reduce(...)，Map 无 reduce → 首页 500。
+      const totalCollected = [...rawCounts.values()].reduce((sum, n) => sum + n, 0)
+      const curatedNavigable = navItems.length
+      description = homeMetaDescription({
+        brand,
+        rawDescription: rawDesc,
+        totalCollected,
+        curatedNavigable,
+        rootCount: roots.length,
+      })
     }
   }
   return { title, description, brand };
@@ -282,7 +307,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const seo = await getHomeSeo();
 
   return {
-    title: seo.title,
+    title: { absolute: seo.title },
     description: seo.description,
     // canonical 只写相对路径，交给 metadataBase 解析成绝对地址；
     // RSS 用 alternates.types 声明，聚合器与浏览器扩展据此自动发现 feed
@@ -305,7 +330,14 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function HomePage() {
+/**
+ * 展示模式的 Zero-CLS SSR 由「中间件 Cookie 重写 + /vm/[mode] 预渲染变体」实现：
+ * `src/proxy.ts` 在 `/` 读取 `nav_view_mode` Cookie，命中非 standard 合法模式时
+ * 透明重写到对应 `/vm/[mode]` 变体（构建期已按 revalidate=60 预渲染）；未命中则落
+ * 本页 standard 变体。两条路径都不读 cookies()——首页得以保持 ISR（revalidate=60
+ * 生效、不落 ƒ），Zero-CLS 与 ISR 契约（check-isr-routes.mjs 的 `/` 必须 ●）共存。
+ */
+export default async function HomePage({ params }: { params?: Promise<{ mode?: string }> }) {
   // WebSite 结构化数据：全站唯一入口页挂一份即可。
   // SearchAction 已接入：/search 结果页上线且 ?q= 端点经 2026-11-11 生产实测
   // 可达、结果真实（红线 1 的前置条件消失，见 lib/seo/json-ld.ts 文件头）。
@@ -317,7 +349,12 @@ export default async function HomePage() {
   // 导航数据与目录带互不依赖：串行 await 等于在白送一个中枢往返的 TTFB，
   // 而首页是爬虫面第一入口（getData 内部已并行，loadDirectoryLinks 内部也已并行）。
   // 影院首张海报的读取同样独立，并进同一批（升级第 1 条：LCP）。
-  const [{ navigationData, siteData }, directoryLinks, cinemaPoster, featuredRes] = await Promise.all([
+  // 展示模式：中间件已按 Cookie 把请求重写到 /vm/[mode] 变体（见文件头注释），
+  // 这里把路由参数归一化为规范模式；直接命中本页（/）即 standard 变体。
+  const initialCardDisplayMode: CanonicalCardDisplayMode = normalizeCardDisplayMode(
+    (await params)?.mode,
+  );
+  const [{ navigationData, siteData, degraded }, directoryLinks, cinemaPoster, featuredRes] = await Promise.all([
     getData(),
     loadDirectoryLinks(),
     getFirstDramaPoster(),
@@ -342,16 +379,22 @@ export default async function HomePage() {
 
   return (
     <>
+      {/* 插件精选区（M-01 要求「首页有可见区块」）2026-11-25 位置调整：从内容之前
+          移到内容之后。实测它占首屏 桌面 174px / 移动 324px（38%），把第一张站卡挤到
+          y=653；精选是「发现型」内容，排在找站结果之后更符合任务顺序。可见性不变。 */}
       <NavigationContent
-      navigationData={navigationData}
-      siteData={siteData}
-      directoryLinks={directoryLinks}
-      cardsPerGroup={homeCardsPerGroup()}
-      initialCategoryLimit={homeInitialSsrCategories()}
-      cinemaInitial={cinemaInitial}
-      pluginItems={featuredRes ? featuredRes.items : null}
-      todayBadge={todayBadge}
-    />
+        navigationData={navigationData}
+        siteData={siteData}
+        directoryLinks={directoryLinks}
+        cardsPerGroup={homeCardsPerGroup()}
+        initialCategoryLimit={homeInitialSsrCategories()}
+        initialCardDisplayMode={initialCardDisplayMode}
+        cinemaInitial={cinemaInitial}
+        pluginItems={featuredRes ? featuredRes.items : null}
+        pluginSpotlight={<HomePluginSpotlight items={featuredRes ? featuredRes.items : null} />}
+        todayBadge={todayBadge}
+        degradedCatalog={degraded}
+      />
       {origin ? (
         <>
           <JsonLd

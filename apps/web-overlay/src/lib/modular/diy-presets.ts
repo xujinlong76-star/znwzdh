@@ -1,6 +1,8 @@
 /**
  * 首页次世代 DIY 可视化排版与分类编排纯算法 (Web 客户端运行时)
  */
+import { VALID_CARD_DISPLAY_MODES, type CardDisplayMode } from './card-display-modes'
+import { migrateLayoutToV2, type WorkspaceLayoutV2 } from './workspace-layout-v2'
 
 export interface CategoryLayoutOptions {
   categoryOrder?: string[]
@@ -125,6 +127,35 @@ export function sortCategoryItemsWithPinned<T extends { id: string }>(
     }
     return 0
   })
+}
+
+/**
+ * 3b. Phase 1 自由拖拽排序覆写（LayoutOverrides 视图解耦）：
+ * 优先按 `customOrder`（siteOrderByCategory[containerId]）的精确序号排布，
+ * 未记录的新增站点按既有 `sortCategoryItemsWithPinned` 稳定追加在后，绝不修改原始 Catalog。
+ */
+export function sortCategoryItemsWithOrder<T extends { id: string }>(
+  items: T[],
+  customOrder?: string[],
+  pinnedItemIds: string[] = [],
+): T[] {
+  if (!customOrder || customOrder.length === 0) {
+    return sortCategoryItemsWithPinned(items, pinnedItemIds)
+  }
+  const rankMap = new Map<string, number>()
+  for (let i = 0; i < customOrder.length; i += 1) {
+    const id = customOrder[i]
+    if (id && !rankMap.has(id)) rankMap.set(id, i)
+  }
+  const ordered: T[] = []
+  const remainder: T[] = []
+  for (const item of items) {
+    if (rankMap.has(item.id)) ordered.push(item)
+    else remainder.push(item)
+  }
+  ordered.sort((a, b) => (rankMap.get(a.id) ?? 0) - (rankMap.get(b.id) ?? 0))
+  const sortedRemainder = sortCategoryItemsWithPinned(remainder, pinnedItemIds)
+  return [...ordered, ...sortedRemainder]
 }
 
 /**
@@ -337,7 +368,7 @@ export function evaluateLayoutErgonomics<
  */
 export interface DIYConfigPayload {
   viewMode?: 'hybrid' | 'classic' | 'workbench'
-  cardDisplayMode?: 'compact' | 'standard' | 'rich'
+  cardDisplayMode?: CardDisplayMode
   canvasBackground?: 'mesh' | 'dots' | 'grid' | 'aurora' | 'clean'
   accentColor?: string
   heroDeckCollapsed?: boolean
@@ -504,7 +535,7 @@ export interface DIYPreset {
   icon: string
   config: {
     viewMode: 'hybrid' | 'classic' | 'workbench'
-    cardDisplayMode: 'compact' | 'standard' | 'rich' | 'minimal' | 'mini-chip'
+    cardDisplayMode: CardDisplayMode
     canvasBackground: 'mesh' | 'dots' | 'grid' | 'aurora' | 'clean'
     density: 'dense' | 'comfortable' | 'spacious'
     heroDeckCollapsed: boolean
@@ -805,7 +836,7 @@ export function validateAndCleanDIYConfig(raw: any): DIYSanitizeResult {
   }
 
   const validViewModes = ['hybrid', 'classic', 'workbench']
-  const validCardModes = ['compact', 'standard', 'rich', 'minimal', 'mini-chip']
+  const validCardModes: readonly string[] = VALID_CARD_DISPLAY_MODES
   const validCanvasBgs = ['mesh', 'dots', 'grid', 'aurora', 'clean']
 
   // 枚举回退不是「丢条目」，但用户选的模式被换掉了，同样得说
@@ -934,6 +965,54 @@ export function validateAndCleanDIYConfig(raw: any): DIYSanitizeResult {
       })()
     : []
 
+  const siteOrderByCategory = (() => {
+    const rawOrder = (raw as { siteOrderByCategory?: unknown }).siteOrderByCategory
+    if (typeof rawOrder !== 'object' || rawOrder === null || Array.isArray(rawOrder)) return {}
+    const out: Record<string, string[]> = {}
+    for (const [k, v] of Object.entries(rawOrder as Record<string, unknown>)) {
+      if (!isSafeIdKey(k) || !Array.isArray(v)) continue
+      const seen = new Set<string>()
+      const kept: string[] = []
+      for (const entry of v) {
+        if (typeof entry === 'string' && isSafeIdKey(entry) && !seen.has(entry)) {
+          seen.add(entry)
+          kept.push(entry)
+          if (kept.length >= 500) break
+        }
+      }
+      if (kept.length > 0) out[k] = kept
+    }
+    return out
+  })()
+
+  const blockOverrides = (() => {
+    const rawBlocks = (raw as { blockOverrides?: unknown }).blockOverrides
+    if (typeof rawBlocks !== 'object' || rawBlocks === null || Array.isArray(rawBlocks)) return {}
+    const out: Record<string, { colSpan?: number; rowSpan?: number; order?: number }> = {}
+    for (const [k, v] of Object.entries(rawBlocks as Record<string, unknown>)) {
+      if (!isSafeIdKey(k) || typeof v !== 'object' || v === null || Array.isArray(v)) continue
+      const rec = v as { colSpan?: unknown; rowSpan?: unknown; order?: unknown }
+      const item: { colSpan?: number; rowSpan?: number; order?: number } = {}
+      if (typeof rec.colSpan === 'number' && Number.isFinite(rec.colSpan)) {
+        item.colSpan = Math.min(12, Math.max(1, Math.round(rec.colSpan)))
+      }
+      if (typeof rec.rowSpan === 'number' && Number.isFinite(rec.rowSpan)) {
+        item.rowSpan = Math.min(12, Math.max(1, Math.round(rec.rowSpan)))
+      }
+      if (typeof rec.order === 'number' && Number.isFinite(rec.order)) {
+        item.order = Math.max(0, Math.round(rec.order))
+      }
+      if (Object.keys(item).length > 0) out[k] = item
+    }
+    return out
+  })()
+
+  const workspaceLayoutV2: WorkspaceLayoutV2 | undefined = (() => {
+    const rawV2 = (raw as { workspaceLayoutV2?: unknown }).workspaceLayoutV2
+    if (!rawV2 || typeof rawV2 !== 'object' || Array.isArray(rawV2)) return undefined
+    return migrateLayoutToV2({ workspaceLayoutV2: rawV2, siteOrderByCategory, pinnedSiteIdsByCategory })
+  })()
+
   const cleaned = {
     version: 3,
     viewMode: validViewModes.includes(raw.viewMode) ? raw.viewMode : 'hybrid',
@@ -943,11 +1022,23 @@ export function validateAndCleanDIYConfig(raw: any): DIYSanitizeResult {
     heroDeckCollapsed: Boolean(raw.heroDeckCollapsed),
     heroDeckWidgets,
     enableAdaptiveRanking: Boolean(raw.enableAdaptiveRanking),
+    // P0-B：排序方式与布尔镜像同源；非法值不丢弃、按旧布尔值派生（升级兼容），
+    // 否则导入/快照恢复会把用户选的「我的常用」静默洗掉。
+    rankingMode: (['adaptive', 'default', 'frequent'] as readonly string[]).includes(
+      raw.rankingMode,
+    )
+      ? raw.rankingMode
+      : raw.enableAdaptiveRanking
+        ? 'adaptive'
+        : 'default',
     categoryOrder: cleanIdList(raw.categoryOrder, ledger, '分类顺序'),
     pinnedCategoryIds: cleanIdList(raw.pinnedCategoryIds, ledger, '置顶分类'),
     hiddenCategoryIds: cleanIdList(raw.hiddenCategoryIds, ledger, '隐藏分类'),
     collapsedCategoryIds: cleanIdList(raw.collapsedCategoryIds, ledger, '折叠分类'),
     pinnedSiteIdsByCategory,
+    siteOrderByCategory,
+    blockOverrides,
+    ...(workspaceLayoutV2 ? { workspaceLayoutV2 } : {}),
     categoryDensityOverrides,
     speedDialEnabled: Boolean(raw.speedDialEnabled),
     speedDialPinnedIds: cleanIdList(raw.speedDialPinnedIds, ledger, '速览星标'),
@@ -1075,7 +1166,7 @@ export function expandAllCategories(): string[] {
  */
 export interface DiyShortcutMatch {
   density?: 'dense' | 'comfortable' | 'spacious'
-  cardDisplayMode?: 'compact' | 'standard' | 'rich' | 'minimal'
+  cardDisplayMode?: CardDisplayMode
   canvasBackground?: 'mesh' | 'dots' | 'grid' | 'aurora' | 'clean'
   /** 命中类目聚焦意图时，要隐藏的类目 id（没命中时为 undefined） */
   hiddenCategoryIds?: string[]
@@ -1105,13 +1196,34 @@ export function parseDiyShortcut(
   if (q.includes('胶囊') || q.includes('mini')) {
     match.cardDisplayMode = 'minimal'
     feedback.push('极速胶囊')
+  } else if (q.includes('磁贴') || q.includes('bento')) {
+    match.cardDisplayMode = 'bento'
+    feedback.push('灵动磁贴')
+  } else if (q.includes('晶格') || q.includes('磨砂') || q.includes('glass')) {
+    match.cardDisplayMode = 'glass-dock'
+    feedback.push('磨砂晶格')
+  } else if (q.includes('杂志') || q.includes('社论') || q.includes('editorial') || q.includes('magazine')) {
+    match.cardDisplayMode = 'magazine'
+    feedback.push('杂志社论')
+  } else if (q.includes('终端') || q.includes('命令行') || q.includes('terminal') || q.includes('cli')) {
+    match.cardDisplayMode = 'terminal'
+    feedback.push('终端索引')
+  } else if (q.includes('图标') || q.includes('启动台') || q.includes('桌面')) {
+    match.cardDisplayMode = 'icon-wall'
+    feedback.push('图标启动台')
+  } else if (q.includes('清单') || q.includes('列表') || q.includes('list')) {
+    match.cardDisplayMode = 'list'
+    feedback.push('极客清单')
+  } else if (q.includes('目录') || q.includes('书签') || q.includes('文本')) {
+    match.cardDisplayMode = 'directory'
+    feedback.push('书签目录')
   } else if (q.includes('紧凑')) {
     match.cardDisplayMode = 'compact'
     feedback.push('紧凑条形')
   } else if (q.includes('标准')) {
     match.cardDisplayMode = 'standard'
     feedback.push('标准图文')
-  } else if (q.includes('丰富') || q.includes('深度')) {
+  } else if (q.includes('丰富') || q.includes('深度') || q.includes('画廊')) {
     match.cardDisplayMode = 'rich'
     feedback.push('深度大卡')
   }

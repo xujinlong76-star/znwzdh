@@ -210,7 +210,10 @@ function readSignal(signal?: AbortSignal): AbortSignal | undefined {
 const inflightGets = new Map<string, Promise<unknown>>()
 
 async function getJson<T>(path: string, signal?: AbortSignal, extraHeaders?: Record<string, string>): Promise<T> {
-  const dedupe = !signal && !extraHeaders
+  // 空对象也属于「无额外头」：anonHeaders(undefined) 返回 {}（truthy），
+  // 旧写法 !extraHeaders 会把它当成「有额外头」从而永久关闭在飞去重，
+  // 让最高 QPS 的 searchSites 每次都发重复请求（2026-11-27 性能审计 P0-1）。
+  const dedupe = !signal && (!extraHeaders || Object.keys(extraHeaders).length === 0)
   if (dedupe) {
     const existing = inflightGets.get(path)
     if (existing) return existing as Promise<T>
@@ -973,6 +976,169 @@ export async function fetchSimilarByTags(
   )
 }
 
+/* ---------------------- SimilarSites 多信号相似发现 ---------------------- */
+
+export type HubSimilarScopeFilter = 'all' | 'same-category' | 'cross-category'
+export type HubSimilarSortBy = 'similarity' | 'popularity' | 'latency' | 'tags'
+
+export interface HubSimilarSignalBreakdown {
+  tags: number
+  semantic: number
+  category: number
+  facets: number
+  graph: number
+}
+
+export interface HubSimilarSiteMatch {
+  site: HubSite
+  categoryName: string | null
+  parentCategoryName: string | null
+  similarityPercent: number
+  siteRank: number
+  categoryRank: number
+  sameCategory: boolean
+  sameParentCategory: boolean
+  relationType: string | null
+  relationNote: string | null
+  isOpenSource: boolean
+  isHealthy: boolean
+  isSameBrand: boolean
+  sharedTags: string[]
+  uniqueTags: string[]
+  sharedFacets: string[]
+  reasons: string[]
+  breakdown: HubSimilarSignalBreakdown
+}
+
+export interface HubSimilarTargetProfile {
+  site: HubSite
+  categoryName: string | null
+  parentCategoryName: string | null
+  siteRank: number
+  totalActiveSites: number
+  categoryRank: number
+  categoryTotal: number
+  isOpenSource: boolean
+}
+
+export interface HubSimilarSitesSummary {
+  totalFound: number
+  sameCategoryCount: number
+  crossCategoryCount: number
+  openSourceCount: number
+  healthyCount: number
+  sameBrandCount: number
+  topSharedTags: Array<{ tag: string; count: number }>
+  categories: Array<{ id: string; name: string; count: number }>
+  signalMode: 'hybrid-vector' | 'hybrid-lexical'
+}
+
+export interface HubSimilarSitesReport {
+  matchType: 'exact-site' | 'matched-site' | 'topic-discovery'
+  query: string
+  target: HubSimilarTargetProfile | null
+  summary: HubSimilarSitesSummary
+  items: HubSimilarSiteMatch[]
+}
+
+export interface HubSimilarQueryParams {
+  limit?: number
+  scope?: HubSimilarScopeFilter
+  categoryId?: string
+  openSource?: boolean
+  healthyOnly?: boolean
+  excludeSameBrand?: boolean
+  tag?: string
+  sort?: HubSimilarSortBy
+}
+
+export interface HubSimilarSuggestion {
+  id: string
+  title: string
+  url: string
+  iconKey: string | null
+  description: string | null
+  categoryName: string | null
+  tags: string[]
+}
+
+function buildSimilarSearchParams(params?: HubSimilarQueryParams): string {
+  const sp = new URLSearchParams()
+  if (params?.limit) sp.set('limit', String(params.limit))
+  if (params?.scope && params.scope !== 'all') sp.set('scope', params.scope)
+  if (params?.categoryId) sp.set('categoryId', params.categoryId)
+  if (params?.openSource) sp.set('openSource', '1')
+  if (params?.healthyOnly) sp.set('healthyOnly', '1')
+  if (params?.excludeSameBrand) sp.set('excludeSameBrand', '1')
+  if (params?.tag) sp.set('tag', params.tag)
+  if (params?.sort && params.sort !== 'similarity') sp.set('sort', params.sort)
+  return sp.toString()
+}
+
+/** 指定站点的多信号相似站分析报告（走 Next BFF：原生中枢优先 + 零停机无缝降级） */
+export async function fetchSiteSimilarInsights(
+  siteId: string,
+  params?: HubSimilarQueryParams,
+  onDegraded?: DegradedHandler,
+): Promise<HubSimilarSitesReport | null> {
+  return degrade<HubSimilarSitesReport | null>(
+    null,
+    async () => {
+      const sp = new URLSearchParams(buildSimilarSearchParams(params))
+      sp.set('mode', 'insights')
+      sp.set('siteId', siteId)
+      const res = await fetch(`/api/similar?${sp.toString()}`, {
+        headers: { accept: 'application/json' },
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      return (await res.json()) as HubSimilarSitesReport
+    },
+    onDegraded,
+  )
+}
+
+/** 输入任意网址/域名/站点名/关键词查找相似站点（SimilarSites 风格） */
+export async function lookupSimilarSites(
+  query: string,
+  params?: HubSimilarQueryParams,
+  onDegraded?: DegradedHandler,
+): Promise<HubSimilarSitesReport | null> {
+  const q = query.trim()
+  if (!q) return null
+  return degrade<HubSimilarSitesReport | null>(
+    null,
+    async () => {
+      const sp = new URLSearchParams(buildSimilarSearchParams(params))
+      sp.set('mode', 'lookup')
+      sp.set('q', q)
+      const res = await fetch(`/api/similar?${sp.toString()}`, {
+        headers: { accept: 'application/json' },
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      return (await res.json()) as HubSimilarSitesReport
+    },
+    onDegraded,
+  )
+}
+
+/** 获取 /similar 发现页精选种子站 */
+export async function fetchSimilarSuggestions(
+  limit = 12,
+  onDegraded?: DegradedHandler,
+): Promise<{ totalActiveSites: number; items: HubSimilarSuggestion[] }> {
+  return degrade(
+    { totalActiveSites: 0, items: [] },
+    async () => {
+      const res = await fetch(`/api/similar?mode=suggestions&limit=${limit}`, {
+        headers: { accept: 'application/json' },
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      return (await res.json()) as { totalActiveSites: number; items: HubSimilarSuggestion[] }
+    },
+    onDegraded,
+  )
+}
+
 /* ------------------------------ 收藏夹 ------------------------------ */
 
 /**
@@ -1096,6 +1262,14 @@ export interface WatchSyncOp {
 export interface HubWatchSyncPayload {
   ok: boolean
   applied: number
+  /**
+   * U-460：服务端暂不回传 skipped 明细（只有 applied 计数）。声明为可选，
+   * 供将来服务端补齐 skipped/skippedKeys 后客户端直接用；当前客户端按
+   * applied 与回传 items 自行推导（见 useWatchlist 的 deriveSkippedWatchKeys）。
+   */
+  skipped?: number
+  /** U-460：被 LWW 跳过的 op 对应的 key（服务端补齐后直接用，现由客户端推导） */
+  skippedKeys?: string[]
   version: number
   items: HubWatchEntry[]
   truncatedTitles: number
@@ -2157,6 +2331,7 @@ export interface HubPluginSearchResponse {
 export async function searchPlugins(
   params: { q: string; kind?: string; limit?: number },
   onDegraded?: DegradedHandler,
+  signal?: AbortSignal,
 ): Promise<HubPluginSearchResponse> {
   const sp = new URLSearchParams()
   sp.set('q', params.q)
@@ -2164,7 +2339,7 @@ export async function searchPlugins(
   if (params.limit) sp.set('limit', String(params.limit))
   return degrade<HubPluginSearchResponse>(
     { items: [], total: 0, mode: 'keyword', degraded: true },
-    () => getJson<HubPluginSearchResponse>(`/api/plugins/search?${sp.toString()}`),
+    () => getJson<HubPluginSearchResponse>(`/api/plugins/search?${sp.toString()}`, signal),
     onDegraded,
   )
 }
@@ -3026,50 +3201,11 @@ export function trackVaultEvent(
 }
 
 /**
- * DIY 入口漏斗（U-155）埋点的事件字典：外观点击（分母）/ 开启 DIY（分子）/
- * Ctrl+E 快捷键使用占比。纯计数事件，无失败分支可报，故无 outcome/code。
- *
- * 与 trackVaultEvent 的两处差别（研究笔记 §1e）：
- * （a）不带 eventId、不进出箱：失败即丢弃，不重放、不多计；
- * （b）身份按 reportClick 口径做客户端剥离：匿名遥测开关关时 identity = undefined，
- * header 与 body 均不带身份，只计匿名数。只靠服务端剥离是不够的——匿名用户
- * 在服务端没有 user_settings 行，查不到 telemetryEnabled === false。
- * 开关读取本身永不抛（readLocalUserSettings 内部已兜底），这里再包一层 try/catch
- * 作安全网：读开关失败也只退化为匿名计数，绝不阻断上报本身。
+ * DIY 入口漏斗埋点已抽到独立模块（首屏瘦身）：保留 re-export，
+ * 既有从 '@/lib/navhub-api' import 的调用方与测试一行不改即可继续工作。
  */
-export const DIY_TELEMETRY_KINDS = ['diy_appearance_click', 'diy_open_click', 'diy_shortcut_e'] as const
-
-export type DiyTelemetryKind = (typeof DIY_TELEMETRY_KINDS)[number]
-
-/** 运行期词表视图，供守卫测试逐项与服务端白名单比对 */
-export const diyTelemetryVocabulary = {
-  kinds: DIY_TELEMETRY_KINDS,
-}
-
-export function trackDiyEvent(kind: DiyTelemetryKind): void {
-  if (typeof window === 'undefined') return
-  let identity: string | undefined
-  try {
-    identity = readLocalUserSettings().telemetryEnabled ? getIdentity() : undefined
-  } catch {
-    identity = undefined
-  }
-  const body = JSON.stringify({ kind, ...(identity ? { anonId: identity } : {}) })
-  try {
-    // 身份优先走 header（shared.ts 的 identityOf 是 Header 优先、body 回退）；
-    // DIY 入口点击不是页面卸载，用 fetch(keepalive) 比 sendBeacon 更能带上 header。
-    void fetch(hubUrl('/api/events'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...anonHeaders(identity) },
-      body,
-      keepalive: true,
-    }).catch(() => {
-      // 埋点失败绝不冒泡：DIY 入口点击本身已经发生，这一层不改变任何事实
-    })
-  } catch {
-    // 构造请求即失败（极端环境）：静默，与 reportClick / trackPluginEvent 同口径
-  }
-}
+export { DIY_TELEMETRY_KINDS, diyTelemetryVocabulary, trackDiyEvent } from './diy-telemetry'
+export type { DiyTelemetryKind } from './diy-telemetry'
 
 /**
  * 「本机偏好 → 云端」交接的埋点字典（run45）。
@@ -3893,6 +4029,24 @@ export async function createWorkspace(data: {
   type?: 'personal' | 'team'
 }): Promise<{ ok: boolean; workspace: HubWorkspace }> {
   return sendJson<{ ok: boolean; workspace: HubWorkspace }>('/api/workspaces', 'POST', data)
+}
+
+export async function updateWorkspace(
+  id: string,
+  data: { name?: string; description?: string },
+): Promise<{ ok: boolean; workspace: HubWorkspace }> {
+  return sendJson<{ ok: boolean; workspace: HubWorkspace }>(
+    `/api/workspaces/${encodeURIComponent(id)}`,
+    'PATCH',
+    data,
+  )
+}
+
+export async function deleteWorkspace(id: string): Promise<{ ok: boolean; deletedId: string }> {
+  return sendJson<{ ok: boolean; deletedId: string }>(
+    `/api/workspaces/${encodeURIComponent(id)}`,
+    'DELETE',
+  )
 }
 
 export async function fetchWorkspaceMembers(id: string): Promise<{

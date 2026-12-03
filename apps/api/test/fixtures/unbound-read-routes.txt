@@ -77,6 +77,14 @@ GET /api/ready
 GET /api/recipes
 GET /api/relations/types
 # 搜索热词：只读聚合，词库实时变化且未登记响应契约（与 search/linucb 同口径）
+# 相似站点/联想（similar 子系统，2026-11-24 并行批次在途）：只读召回接口，响应随该子系统一起定型，
+# 与 search/linucb 同口径暂不登记响应契约；子系统落地时随其批次补绑定并从本清单删除。
+GET /api/similar/lookup
+HEAD /api/similar/lookup
+GET /api/similar/suggestions
+HEAD /api/similar/suggestions
+GET /api/sites/{id}/similar-insights
+HEAD /api/sites/{id}/similar-insights
 GET /api/search/linucb
 GET /api/shortlinks/{code}
 GET /api/sites/duplicates
@@ -127,6 +135,7 @@ HEAD /api/admin/user-center/metrics
 HEAD /api/ask/status
 HEAD /api/assets/icon
 HEAD /api/backup/restore/status/{jobId}
+HEAD /api/brief/history
 HEAD /api/brief/today
 HEAD /api/categories
 HEAD /api/categories/by-slug/{slug}
@@ -271,3 +280,27 @@ GET /api/sites/{id}/radar
 HEAD /api/sites/{id}/radar
 GET /api/intent/action
 HEAD /api/intent/action
+# 采集来源列表：固定 {ok,items} 形状，待补 CrawlSourceListResponse schema 后删除
+GET /api/admin/crawl-sources
+HEAD /api/admin/crawl-sources
+# 采集运营读面（2026-11-24 注册 crawlOperationsRoutes 后带出）：动态统计/队列/金标进度，
+# 形状随数据量与审核状态变化，暂无稳定核心字段可承诺；补 schema 后逐条删除
+GET /api/admin/crawl/candidates
+HEAD /api/admin/crawl/candidates
+GET /api/admin/crawl/moderation-analytics
+HEAD /api/admin/crawl/moderation-analytics
+GET /api/admin/crawl/moderation-decisions
+HEAD /api/admin/crawl/moderation-decisions
+GET /api/admin/crawl/moderation-gold-cases
+HEAD /api/admin/crawl/moderation-gold-cases
+GET /api/admin/crawl/moderation-gold-cases/{id}/annotations
+HEAD /api/admin/crawl/moderation-gold-cases/{id}/annotations
+GET /api/admin/crawl/moderation-gold-export
+HEAD /api/admin/crawl/moderation-gold-export
+GET /api/admin/crawl/moderation-gold-progress
+HEAD /api/admin/crawl/moderation-gold-progress
+GET /api/admin/crawl/overview
+HEAD /api/admin/crawl/overview
+# AI 审核策略：固定 {ok,policy} 形状，待补 CrawlModerationPolicyResponse schema 后删除
+GET /api/admin/crawl-moderation/policy
+HEAD /api/admin/crawl-moderation/policy

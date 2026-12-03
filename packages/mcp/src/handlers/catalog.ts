@@ -4,6 +4,8 @@
 import { CONTROLLED_FACETS } from "@navhub/core";
 import {
   GetTrendingInput,
+  GetHotlistInput,
+  GetTodayBriefInput,
   ListCategoriesInput,
   ListCollectionsInput,
   GetCollectionInput,
@@ -13,6 +15,14 @@ import {
   type ToolContext,
 } from "../tools.ts";
 import { ok, fail, type Handler, type HandlerDeps } from "./shared.ts";
+
+/** Asia/Shanghai 日期键（无夏令时）：与 brief.ts:28-38 同口径，MCP 不依赖 apps/api 实现 */
+const shanghaiDateFmt = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+});
+function briefDateKeyOf(ts: number): string {
+  return shanghaiDateFmt.format(new Date(ts));
+}
 
 export const catalogHandlers = {
   async list_facets(deps: HandlerDeps, args: unknown, tc: ToolContext) {
@@ -106,5 +116,70 @@ export const catalogHandlers = {
     }
     const sites = await ctx.repo.listCollectionSites(input.slug);
     return ok({ collection, count: sites.length, sites });
+  },
+
+  /**
+   * 全网热榜流（对齐 GET /api/hotlist）：纯读仓储，不发任何网络请求。
+   * 空结果 / 抓取失败按 REST 口径降级标注，不编造条目。
+   */
+  async get_hotlist(deps: HandlerDeps, args: unknown, tc: ToolContext) {
+    const { ctx } = deps;
+    requireScope(tc, "read");
+    const input = GetHotlistInput.parse(args ?? {});
+    const [states, entries] = await Promise.all([
+      ctx.repo.listHotlistSources(),
+      ctx.repo.listAllHotlistEntries(),
+    ]);
+    const stateBySource = new Map(states.map((s) => [s.source, s]));
+    const bySource = new Map<string, typeof entries>();
+    for (const e of entries) {
+      const list = bySource.get(e.source) ?? [];
+      list.push(e);
+      bySource.set(e.source, list);
+    }
+    const sources = states.filter((st) => !input.source || st.source === input.source).map((st) => {
+      const items = (bySource.get(st.source) ?? []).slice(0, input.limit);
+      return {
+        id: st.source,
+        status: st.status === "failed" ? "stale" : items.length === 0 ? "empty" : "ok",
+        fetchedAt: items[0]?.fetchedAt ?? st.lastOkAt ?? null,
+        items: items.map((it) => ({ rank: it.rank, title: it.title, url: it.url, hotValue: it.hotValue, hotLabel: it.hotLabel })),
+      };
+    });
+    const degraded = sources.length === 0 || sources.every((s) => s.status !== "ok");
+    return ok({ ok: true, count: sources.length, sources, degraded });
+  },
+
+  /**
+   * 当日/指定日简报：纯只读。当天尚未生成时回退到最近一份并如实标注 isToday=false，
+   * 不调用 getOrGenerateTodayBrief（那会写库，违反只读工具纪律）。
+   */
+  async get_today_brief(deps: HandlerDeps, args: unknown, tc: ToolContext) {
+    const { ctx } = deps;
+    requireScope(tc, "read");
+    const input = GetTodayBriefInput.parse(args ?? {});
+    const today = briefDateKeyOf(Date.now());
+    const date = input.date ?? today;
+    let brief = await ctx.repo.getDailyBrief(date);
+    let degraded = false;
+    if (!brief && !input.date) {
+      brief = await ctx.repo.getLatestDailyBrief();
+      degraded = Boolean(brief); // 有最近一份但不是今天：如实标注降级
+    }
+    if (!brief) return fail("这一天还没有简报：" + date);
+    let payload: Record<string, unknown> = {};
+    try { payload = JSON.parse(brief.payload) as Record<string, unknown>; } catch { /* 脏 payload 按空处理 */ }
+    return ok({
+      ok: true,
+      date: brief.date,
+      isToday: brief.date === today,
+      degraded,
+      generatedAt: brief.generatedAt,
+      opening: brief.opening,
+      openingMode: brief.openingMode,
+      hotPicks: payload.hotPicks ?? [],
+      newSitesScope: payload.newSitesScope ?? null,
+      newSites: payload.newSites ?? [],
+    });
   },
 } satisfies Record<string, Handler>;

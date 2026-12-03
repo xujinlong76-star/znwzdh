@@ -16,10 +16,24 @@ export const dynamic = 'force-dynamic'
 
 const VIDEOS_FILE_PATH = 'src/navsphere/content/videos.json'
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    /**
+     * 探针模式（2026-12-01）：/videos 是 ISR 页，页头「采集最新技术视频」按钮
+     * 只能客户端判断管理员身份。原实现直接 GET 本路由，非管理员拿 401——
+     * 语义对，但每个访客 DevTools 都会留一条红色 401（实测四视口一致），
+     * 看起来像坏接口。probe=1 时永远回 200 + { admin }，鉴权口径不变：
+     * 仍走同一个 verifyAdminSession，只是把「不是管理员」表达成 200 的布尔值。
+     */
+    const probe = new URL(request.url).searchParams.get('probe') === '1'
     // 概览含各分类的采集策略（keywords / maxItems）与运行期计数，属运营数据
     const authCheck = await verifyAdminSession()
+    if (probe) {
+      return NextResponse.json(
+        { admin: authCheck.ok === true },
+        { status: 200, headers: { 'cache-control': 'no-store, must-revalidate' } },
+      )
+    }
     if (!authCheck.ok) {
       return NextResponse.json({ success: false, error: authCheck.error, message: authCheck.status === 401 ? '请先登录管理员账号' : '无权执行该操作' }, { status: authCheck.status })
     }

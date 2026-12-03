@@ -6,7 +6,7 @@
  * 与正文中大面积的 OnboardingCard + 顶部遮挡的 HomepageBanner 设首页引导统一收拢，
  * 用时点击弹出、用完关闭。
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Bookmark, Cat, Check, Compass, Palette, SlidersHorizontal, Sparkles } from 'lucide-react'
 import {
   Dialog,
@@ -21,19 +21,22 @@ import { ViewModeToggle } from '@/components/view-mode-toggle'
 import { DensityToggle } from '@/components/density-toggle'
 import { FontSizeToggle } from '@/components/font-size-toggle'
 import { ElderModeToggle } from '@/components/elder-mode-toggle'
+import { HighContrastToggle } from '@/components/high-contrast-toggle'
 import { SceneSwitcher } from '@/components/scene-switcher'
 import { SkinPicker } from '@/components/skin-picker'
 import { ModeToggle } from '@/components/mode-toggle'
+import { SiteDisplayModeSwitcher } from '@/components/site-display-mode-switcher'
 import { OnboardingCard } from '@/components/onboarding-card'
+import { focusSearchInputWhenReady } from '@/components/search/global-spotlight-gateway'
 import { useHomeDIY } from '@/lib/modular/use-home-diy'
-import { trackDiyEvent } from '@/lib/navhub-api'
+import { trackDiyEvent } from '@/lib/diy-telemetry'
 import {
   claimHomepageAction,
   HOMEPAGE_BANNER_DISMISSED_KEY,
   HOMEPAGE_CLAIM_XP,
   loadGrowthProfile,
 } from '@/lib/growth-lazy'
-import { useToast } from '@/components/ui/use-toast'
+import { toast } from '@/components/ui/use-toast'
 
 interface XiaomaomaoBridge {
   getState?: () => { alwaysDynamic: boolean; closed: boolean; play: boolean }
@@ -51,17 +54,33 @@ export interface AppearanceGuideDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   defaultTab?: 'appearance' | 'guide'
+  /** 新增，可选：后台「首访引导卡」开关。缺省 true = 保持现状（向后兼容） */
+  showOnboardingCard?: boolean
 }
 
 export function AppearanceGuideDialog({
   open,
   onOpenChange,
   defaultTab = 'appearance',
+  showOnboardingCard = true,
 }: AppearanceGuideDialogProps) {
   const { isEditingLayout, toggleEditingLayout } = useHomeDIY()
-  const { toast } = useToast()
   const [tab, setTab] = useState<'appearance' | 'guide'>(defaultTab)
+  /**
+   * 「试试搜索」意图标记。
+   *
+   * 为什么需要它：本弹窗是 Radix Dialog，自带焦点陷阱。卡片里的就地 `focus()` 会被
+   * 陷阱抢回（W39 实测 activeIsTag:'button'）。唯一可靠顺序是**先关弹窗、再由宿主
+   * 把焦点交给顶栏搜索框**；而「这次关闭是为了交焦点」只有本组件知道，所以用 ref 记
+   * 意图，在 `onCloseAutoFocus` 里据此放行。
+   *
+   * 用 ref 而非 state：`onOpenChange(false)` 会让 navigation-content 直接卸载整个
+   * AppearanceGuideDialog（navigation-content.tsx:2561 `{appearanceOpen ? … : null}`），
+   * 卸载过程中再 setState 毫无意义；ref 对象被闭包持有，能活到卸载之后。
+   */
+  const searchIntentRef = useRef(false)
   const [claimedHomepage, setClaimedHomepage] = useState(false)
+  const [hcAnnouncement, setHcAnnouncement] = useState('')
   const [catState, setCatState] = useState<{
     available: boolean
     alwaysDynamic: boolean
@@ -97,6 +116,19 @@ export function AppearanceGuideDialog({
     return () => window.removeEventListener('navhub:xiaomaomao-state', handleCatEvent)
   }, [open])
 
+  // 高对比播报：本站内开关（工具栏 / 本弹窗）经同一事件总线同步，
+  // 此处只监听事件播报一次；开关本身的状态与同步由 HighContrastToggle 管。
+  useEffect(() => {
+    const announce = (event: Event) => {
+      const detail = (event as CustomEvent<{ on?: boolean }>).detail
+      if (typeof detail?.on === 'boolean') {
+        setHcAnnouncement(detail.on ? '已开启高对比' : '已关闭高对比')
+      }
+    }
+    window.addEventListener('navhub:high-contrast-changed', announce)
+    return () => window.removeEventListener('navhub:high-contrast-changed', announce)
+  }, [open])
+
   useEffect(() => {
     try {
       const dismissed = window.localStorage.getItem(HOMEPAGE_BANNER_DISMISSED_KEY) === '1'
@@ -106,8 +138,7 @@ export function AppearanceGuideDialog({
     }
   }, [open])
 
-  const handleClaimHomepage = () => {
-    try {
+  const handleClaimHomepage = () => {    try {
       window.localStorage.setItem(HOMEPAGE_BANNER_DISMISSED_KEY, '1')
     } catch {
       // 容错：无痕或配额限制不阻断成长回调
@@ -120,9 +151,51 @@ export function AppearanceGuideDialog({
     })
   }
 
+  /**
+   * 引导卡第 2 步「试试搜索」：把焦点交给顶栏搜索框。
+   *
+   * 时序（每一步都有它要绕开的东西，别随手改顺序）：
+   *   ① 先置意图标记 → 让随后的 `onCloseAutoFocus` 放行焦点；
+   *   ② `onOpenChange(false)` 关弹窗，解开 Radix 焦点陷阱；
+   *   ③ **window 级** `requestAnimationFrame`（不是组件内 state / effect）：
+   *      navigation-content 在 appearanceOpen 转 false 时会**卸载整个组件**
+   *      （navigation-content.tsx:2561），挂在组件生命周期上的回调会被一起清掉，
+   *      只有挂在 window 上的 rAF 能活到卸载之后；
+   *   ④ 派发 `navhub:focus-search`：冷启动时顶栏搜索框还没挂载，这个事件由
+   *      LazySearchPalette（navigation-toolbar.tsx:121）收下并触发挂载；
+   *   ⑤ `focusSearchInputWhenReady()` 兜底：事件在面板未挂载时没有收听者
+   *      （该结论写在 global-spotlight-gateway.tsx:15-21 的注释里），所以必须同时
+   *      等 input 真出现再聚焦。
+   */
+  const handleRequestSearch = () => {
+    searchIntentRef.current = true
+    onOpenChange(false)
+    window.requestAnimationFrame(() => {
+      window.dispatchEvent(new CustomEvent('navhub:focus-search'))
+      focusSearchInputWhenReady()
+    })
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[560px] w-[calc(100vw-1.5rem)] max-h-[84vh] flex flex-col gap-3 p-4 sm:p-5 overflow-hidden">
+      <DialogContent
+        className="min-w-0 max-w-[calc(100vw-1.5rem)] sm:max-w-[560px] w-[calc(100vw-1.5rem)] max-h-[84vh] flex flex-col gap-3 p-4 sm:p-5 overflow-hidden"
+        onCloseAutoFocus={(event) => {
+          /*
+           * 「试试搜索」专用：阻止 Radix 把焦点还给触发按钮（react-dialog
+           * DialogContentModal 的 onCloseAutoFocus 会 focus triggerRef），也阻止
+           * FocusScope 卸载时把焦点还原到 previouslyFocusedElement
+           * （@radix-ui/react-focus-scope 在 setTimeout(...,0) 里做，判据正是
+           * `unmountEvent.defaultPrevented`）。两处都在这里被 preventDefault 挡掉，
+           * 焦点才能留在我们随后移交的顶栏搜索框里。
+           *
+           * 其他关闭路径（Esc / 点遮罩 / 关闭按钮）不设意图标记，行为完全不变。
+           */
+          if (!searchIntentRef.current) return
+          searchIntentRef.current = false
+          event.preventDefault()
+        }}
+      >
         <DialogHeader className="shrink-0 pr-6 text-left">
           <DialogTitle className="flex items-center gap-2 text-base font-bold">
             <SlidersHorizontal className="h-4 w-4 text-primary" />
@@ -151,6 +224,8 @@ export function AppearanceGuideDialog({
 
           <div className="mt-2 min-h-0 flex-1 overflow-y-auto pr-1">
             <TabsContent value="appearance" className="mt-0 space-y-3">
+              <SiteDisplayModeSwitcher variant="inline" />
+
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div className="flex items-center justify-between rounded-xl border border-border/70 bg-card/70 px-3 py-2">
                   <div>
@@ -179,9 +254,17 @@ export function AppearanceGuideDialog({
                 <div className="flex items-center justify-between rounded-xl border border-border/70 bg-card/70 px-3 py-2">
                   <div>
                     <p className="text-xs font-semibold">长辈适老模式</p>
-                    <p className="text-[11px] text-muted-foreground">大字高对比 + 宽松间距</p>
+                    <p className="text-[11px] text-muted-foreground">特大字 + 宽松间距</p>
                   </div>
                   <ElderModeToggle />
+                </div>
+
+                <div className="flex items-center justify-between rounded-xl border border-border/70 bg-card/70 px-3 py-2">
+                  <div>
+                    <p className="text-xs font-semibold">高对比</p>
+                    <p className="text-[11px] text-muted-foreground">加深文字与边框，弱光下也看得清；与长辈模式可同时开启</p>
+                  </div>
+                  <HighContrastToggle />
                 </div>
 
                 <div className="flex items-center justify-between rounded-xl border border-border/70 bg-card/70 px-3 py-2">
@@ -290,6 +373,13 @@ export function AppearanceGuideDialog({
                   <span>{isEditingLayout ? '退出 DIY' : '开启 DIY'}</span>
                 </Button>
               </div>
+
+              {/* 高对比切换播报：复用站内已有的 sr-only live-region 模式
+                  （favorites/page、ai-copilot-drawer 同款 role="status"），
+                  切换后读屏播报一次，平时不占视觉空间 */}
+              <div role="status" aria-live="polite" className="sr-only">
+                {hcAnnouncement}
+              </div>
             </TabsContent>
 
             <TabsContent value="guide" className="mt-0 space-y-3">
@@ -320,7 +410,7 @@ export function AppearanceGuideDialog({
               </div>
 
               <div className="[&>div]:mb-0">
-                <OnboardingCard />
+                {showOnboardingCard ? <OnboardingCard onRequestSearch={handleRequestSearch} /> : null}
               </div>
             </TabsContent>
           </div>

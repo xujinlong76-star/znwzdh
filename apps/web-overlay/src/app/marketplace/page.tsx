@@ -43,8 +43,15 @@ type RankGroups = {
 
 /** `/api/plugins` 单页上限 100（服务端硬限制），SSR 种子必须按 offset 取全。 */
 const MARKET_LIST_PAGE_SIZE = 100
-/** 首屏 SSR 最多种 300 个详情链接，避免插件规模失控时无限串行取数；其余仍有 sitemap。 */
-const MARKET_SSR_LIMIT = 300
+/**
+ * 首屏 SSR 最多种多少个详情链接（2026-12-01 从 300 降到 120）。
+ *
+ * 300 张插件卡在实测里是 6,186 个 DOM 节点（P1-2，Lighthouse 阈值 3,000 的
+ * 两倍多）。市场本身有「加载更多（N/total）」分页，首屏种 120 张足以覆盖
+ * 内链与首屏价值，其余由客户端分页与 sitemap 兜底；顺带把首屏取数从
+ * 「最多 3 次补块」降到 2 块以内。
+ */
+const MARKET_SSR_LIMIT = 120
 
 /**
  * 取全市场列表（受 MARKET_SSR_LIMIT 约束）。
@@ -57,7 +64,7 @@ async function loadMarketPluginList(query: URLSearchParams): Promise<HubPluginsR
   if (!first) return null
   const items = [...first.items]
   const total = first.total
-  // 还缺几块一次并发发起（300 条封顶 = 最多再两块）：offset 只由固定页大小决定，
+  // 还缺几块一次并发发起（120 条封顶 = 最多再补一块）：offset 只由固定页大小决定，
   // 不依赖上一块的返回内容，串行 await 等于给市场页首屏白加两个中枢往返。
   // 第一块就没装满页 = 中枢已经没有更多了，不再按 total 补发（补发会按错位 offset 取回重复项）。
   const wanted = Math.min(total, MARKET_SSR_LIMIT)

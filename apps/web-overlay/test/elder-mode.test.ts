@@ -290,7 +290,7 @@ describe("ELDER_MODE_PREPAINT_SCRIPT：真跑一遍水合前脚本（node:vm 沙
     expect(script).toContain(elderMode.ELDER_MODE_STORAGE_KEY as string);
     expect(script).toContain('"xlarge"');
     expect(script).toContain("20");
-    expect(script).not.toContain("fetch(");
+    expect(script).not.toMatch(/\bfetch\s*\(/);
     expect(script).not.toContain("eval(");
     expect(script).not.toContain("localStorage.setItem");
   });

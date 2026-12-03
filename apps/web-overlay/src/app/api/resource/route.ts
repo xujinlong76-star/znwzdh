@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { safeFetch } from '@/lib/ssrf-guard'
 import { verifyAdminSession } from '@/lib/auth'
 import { findResourceReferences } from '@/lib/resource-references';
 import { commitFile, getFileContent } from '@/lib/github'
@@ -8,6 +9,15 @@ import { uint8ArrayToBase64 } from '@/lib/buffer-utils'
 export const runtime = 'nodejs'
 
 const MAX_IMAGE_BASE64_LEN = 7 * 1024 * 1024 // ~5MB binary
+const SAFE_DATA_IMAGE_HEADER_RE = /^data:image\/(png|jpeg|jpg|gif|webp|x-icon|vnd\.microsoft\.icon|avif);base64$/i
+
+function isSafeImageBytes(bytes: Uint8Array): boolean {
+    if (bytes.length === 0) return false
+    const headText = new TextDecoder('utf-8', { fatal: false })
+        .decode(bytes.subarray(0, Math.min(bytes.length, 256)))
+        .trimStart()
+    return !/^<\s*(\?xml|!doctype|svg|html|script)/i.test(headText)
+}
 
 function sanitizeRepoPathSegment(input: unknown, fallback: string): string {
     if (typeof input !== 'string') return fallback
@@ -56,14 +66,20 @@ export async function POST(request: Request) {
         if (typeof image !== 'string' || !image.includes(',')) {
             return NextResponse.json({ error: '无效的图片数据格式' }, { status: 400 });
         }
-        const base64Data = image.split(",")[1] || '';
+        const [dataHeader = '', base64Data = ''] = image.split(',', 2);
+        if (!SAFE_DATA_IMAGE_HEADER_RE.test(dataHeader.trim())) {
+            return NextResponse.json({ error: '仅支持上传 PNG/JPEG/GIF/WebP/ICO/AVIF 位图格式（禁止 SVG）' }, { status: 415 });
+        }
         if (!base64Data || base64Data.length > MAX_IMAGE_BASE64_LEN) {
             return NextResponse.json({ error: '图片内容为空或超出 5MB 大小限制' }, { status: 413 });
         }
 
         const safeFolder = sanitizeRepoPathSegment(folder, 'assets');
         const safePrefix = sanitizeFilePrefix(prefix, 'img');
-        const binaryData = Uint8Array.from(atob(base64Data), c => c.charCodeAt(0));
+        const binaryData = new Uint8Array(Buffer.from(base64Data, 'base64'));
+        if (!isSafeImageBytes(binaryData)) {
+            return NextResponse.json({ error: '检测到非法文本或 SVG/HTML 负载，已拒绝上传' }, { status: 415 });
+        }
 
         const token = authCheck.githubToken || process.env.GITHUB_PAT || '';
         if (!token) {
@@ -112,25 +128,39 @@ async function uploadImageToGitHub(binaryData: Uint8Array, token: string, folder
     // Convert Uint8Array to Base64
     const base64String = uint8ArrayToBase64(binaryData);
     const currentFileUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${githubPath}?ref=${branch}`
-    const response = await fetch(currentFileUrl, {
-        method: 'PUT',
-        headers: {
-            'Authorization': `token ${token}`,
-            'Accept': 'application/vnd.github.v3+json',
-        },
-        body: JSON.stringify({
-            message: `Upload ${githubPath}`,
-            content: base64String,
-            branch: branch,
-        }),
+    /**
+     * 2026-11-21：改用统一出口 safeFetch + 严格域名白名单。
+     *
+     * 旧实现直接 fetch 这个拼出来的 URL——虽然 owner/repo/branch 都来自
+     * 环境变量，但 CodeQL 仍按「字符串拼接进 fetch」判为 SSRF 污点流。
+     * 加 allowedHosts 后，即便将来有人把 owner/repo 接到用户输入上，
+     * 连接目标也锁死在 api.github.com，静态数据流层面污点被切断。
+     */
+    const response = await safeFetch(currentFileUrl, {
+      method: 'PUT',
+      allowedHosts: ['api.github.com'],
+      headers: {
+        'Authorization': `token ${token}`,
+        'Accept': 'application/vnd.github.v3+json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        message: `Upload ${githubPath}`,
+        content: base64String,
+        branch: branch,
+      }),
+      timeoutMs: 15000,
+      maxBytes: 2 * 1024 * 1024,
     });
+    const bodyText = new TextDecoder().decode(response.body);
     if (!response.ok) {
-        const errorData = await response.json();
+        let errorData: { message?: string } = {};
+        try { errorData = JSON.parse(bodyText) } catch { /* 非 JSON 响应，用原文 */ }
         console.error('Failed to upload image to GitHub:', errorData);
-        throw new Error(`Failed to upload image to GitHub: ${errorData.message || 'Unknown error'}`);
+        throw new Error(`Failed to upload image to GitHub: ${errorData.message || bodyText.slice(0, 200) || 'Unknown error'}`);
     }
 
-    const responseData = await response.json();
+    const responseData = JSON.parse(bodyText);
     const commitHash = responseData.commit.sha;
 
     return { path, commitHash };

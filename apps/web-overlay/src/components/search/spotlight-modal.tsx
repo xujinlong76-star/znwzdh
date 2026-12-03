@@ -55,6 +55,7 @@ import {
   Star,
   Tag,
   PlusCircle,
+  Radar,
 } from 'lucide-react'
 import type { NavigationSubItem } from '@/types/navigation'
 import { formatDuration } from '@/lib/video-format'
@@ -98,6 +99,7 @@ import { WantedActions } from '@/components/search/wanted-actions'
 import { searchChannelStatus } from '@/lib/search-degrade'
 import { searchHref } from '@/lib/search-page'
 import { rankSearchHits } from '@/lib/search-rerank'
+import { resolveSimilarModeInput } from '@/lib/search-discovery-intent'
 import { getModifierKey } from '@/lib/platform'
 import { isSafeHttpUrl, safeHref, safeWindowOpen } from '@/lib/safe-url'
 import { recordOfflineVisit, readOfflineVisits, type RecentVisit } from '@/lib/offline-recent'
@@ -267,7 +269,7 @@ export function SpotlightModal({
       // 改为关闭弹窗并聚焦顶栏搜索框（data-search-input）。网守在弹窗挂载后
       // 已卸载监听，所以这里也要接，否则弹窗一旦打开过、Ctrl+K 就再无响应。
       // 聚焦用 rAF 推迟到弹窗关闭的焦点还原之后，否则会被还原抢回去。
-      if (topSearchHotkeyMatches(e)) {
+      if (topSearchHotkeyMatches(e, shortcutMode)) {
         e.preventDefault()
         setOpen(false)
         requestAnimationFrame(() => {
@@ -513,6 +515,17 @@ export function SpotlightModal({
       handler: () => {
         setOpen(false)
         router.push('/ask')
+      },
+    },
+    {
+      id: 'cmd-similar',
+      title: '相似网站发现雷达 (SimilarSites)',
+      description: '输入任意网址/域名秒查 5 维相似平替与 VS 横评',
+      icon: Radar,
+      category: '页面直达',
+      handler: () => {
+        setOpen(false)
+        router.push('/similar')
       },
     },
     {
@@ -815,7 +828,7 @@ export function SpotlightModal({
         // onDegraded 标记请求真的没到中枢：响应体里的 degraded 还可能是服务端关键词回退
         searchPlugins({ q: trimmed, limit: 3 }, () => {
           pluginSearchFailed = true
-        }).catch(() => {
+        }, ac.signal).catch(() => {
           pluginSearchFailed = true
           return null
         }),
@@ -949,6 +962,13 @@ export function SpotlightModal({
       return
     }
 
+    const simResolved = resolveSimilarModeInput(query)
+    if (simResolved.similarMode) {
+      setOpen(false)
+      router.push(`/similar?q=${encodeURIComponent(simResolved.query)}`)
+      return
+    }
+
     if (isAiMode) {
       if (!cleanAiPrompt) return
       setOpen(false)
@@ -995,7 +1015,7 @@ export function SpotlightModal({
         router.push(`/marketplace/${encodeURIComponent(plugin.slug)}`)
       }
     }
-  }, [isCommandMode, isAiMode, filteredCommands, selectedIndex, cleanAiPrompt, displayHits, videoHits, pluginHits, router, openSite, quicklinkActive, quicklinkMatch, quicklinkOffset, openQuicklink])
+  }, [isCommandMode, isAiMode, query, filteredCommands, selectedIndex, cleanAiPrompt, displayHits, videoHits, pluginHits, router, openSite, quicklinkActive, quicklinkMatch, quicklinkOffset, openQuicklink])
 
   // 9. 键盘导航 (上下箭头 / 回车)
   const totalItemCount = useMemo(() => {
@@ -1081,7 +1101,7 @@ export function SpotlightModal({
                 setQuery(e.target.value)
                 setSelectedIndex(0)
               }}
-              className="h-9 border-0 bg-transparent shadow-none focus-visible:ring-0 text-base sm:text-sm px-0 placeholder:text-muted-foreground/60"
+              className="h-9 border-0 bg-transparent shadow-none focus-visible:ring-0 text-base sm:text-sm px-0 placeholder:text-muted-foreground"
             />
             {query && (
               <button
@@ -1102,7 +1122,7 @@ export function SpotlightModal({
               </Badge>
             )}
             {isAiMode && (
-              <Badge variant="outline" className="text-xs bg-purple-500/10 text-purple-600 border-purple-500/30">
+              <Badge variant="outline" className="text-xs bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/30">
                 AI Copilot
               </Badge>
             )}
@@ -1267,7 +1287,7 @@ export function SpotlightModal({
                           <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
                           <span>常用与最近常去</span>
                         </span>
-                        <span className="text-[10px] font-mono text-muted-foreground/70">一键秒开</span>
+                        <span className="text-[10px] font-mono text-muted-foreground">一键秒开</span>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {recentVisits.map((visit) => (
@@ -1549,7 +1569,7 @@ export function SpotlightModal({
                       <span>导航站点（RRF 混合多通道排序）</span>
                     </span>
                     <span className="flex items-center gap-2">
-                      <span className="text-[11px] font-mono text-muted-foreground/70">{displayHits.length} 条命中</span>
+                      <span className="text-[11px] font-mono text-muted-foreground">{displayHits.length} 条命中</span>
                       <button
                         type="button"
                         onClick={() => {
@@ -1699,7 +1719,7 @@ export function SpotlightModal({
                       <span>精选技术视频 (Video Hub)</span>
                     </span>
                     <span className="flex items-center gap-2">
-                      <span className="text-[11px] font-mono text-muted-foreground/70">{totalVideoCount} 条命中</span>
+                      <span className="text-[11px] font-mono text-muted-foreground">{totalVideoCount} 条命中</span>
                       <button
                         type="button"
                         onClick={() => {
@@ -2035,7 +2055,7 @@ export function SpotlightModal({
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={() => setOpen(false)}
-                          className="text-xs px-2.5 py-1 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 border border-blue-500/20 transition-colors inline-flex items-center gap-1"
+                          className="text-xs px-2.5 py-1 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-400 hover:bg-blue-500/20 border border-blue-500/20 transition-colors inline-flex items-center gap-1"
                         >
                           <span className="font-semibold">Google</span>
                         </a>
@@ -2062,7 +2082,7 @@ export function SpotlightModal({
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={() => setOpen(false)}
-                          className="text-xs px-2.5 py-1 rounded-lg bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 hover:bg-cyan-500/20 border border-cyan-500/20 transition-colors inline-flex items-center gap-1"
+                          className="text-xs px-2.5 py-1 rounded-lg bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 hover:bg-cyan-500/20 border border-cyan-500/20 transition-colors inline-flex items-center gap-1"
                         >
                           <span className="font-semibold">Bing</span>
                         </a>
@@ -2096,7 +2116,7 @@ export function SpotlightModal({
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() => setOpen(false)}
-                      className="px-2 py-0.5 rounded text-[11px] bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 border border-blue-500/20 transition-colors font-medium"
+                      className="px-2 py-0.5 rounded text-[11px] bg-blue-500/10 text-blue-700 dark:text-blue-400 hover:bg-blue-500/20 border border-blue-500/20 transition-colors font-medium"
                     >
                       Google
                     </a>
@@ -2123,7 +2143,7 @@ export function SpotlightModal({
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() => setOpen(false)}
-                      className="px-2 py-0.5 rounded text-[11px] bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 hover:bg-cyan-500/20 border border-cyan-500/20 transition-colors font-medium"
+                      className="px-2 py-0.5 rounded text-[11px] bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 hover:bg-cyan-500/20 border border-cyan-500/20 transition-colors font-medium"
                     >
                       Bing
                     </a>
@@ -2177,7 +2197,7 @@ export function SpotlightModal({
             </span>
           </div>
 
-          <div className="hidden min-[420px]:block text-[10px] text-muted-foreground/70 font-mono truncate">
+          <div className="hidden min-[420px]:block text-[10px] text-muted-foreground font-mono truncate">
             RRF Multi-Channel Fusion
           </div>
         </div>

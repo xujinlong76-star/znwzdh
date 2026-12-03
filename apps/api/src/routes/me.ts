@@ -44,6 +44,25 @@ import { ADMIN_NOTIFICATION_IDENTITY } from "../notifications.ts";
 /** 前端生成的匿名 id 形态：anon-<uuid>；限制长度避免异常值写入别名表 */
 const ANON_ID_RE = /^anon-[A-Za-z0-9_-]{8,80}$/;
 
+/** 会话活跃心跳写库节流（P0）：同一 sidHash 60 秒内只写一次 SQLite，避免 BFF 多路并发写放大 */
+const SESSION_ACTIVITY_THROTTLE_MS = 60_000;
+const SESSION_ACTIVITY_MAX_ENTRIES = 10_000;
+const sessionActivityWrittenAt = new Map<string, number>();
+
+function recordSessionActivityWritten(key: string, now: number): void {
+  if (sessionActivityWrittenAt.size >= SESSION_ACTIVITY_MAX_ENTRIES) {
+    for (const [k, at] of sessionActivityWrittenAt) {
+      if (now - at >= SESSION_ACTIVITY_THROTTLE_MS) sessionActivityWrittenAt.delete(k);
+    }
+    let overflow = sessionActivityWrittenAt.size - SESSION_ACTIVITY_MAX_ENTRIES + 1;
+    for (const k of sessionActivityWrittenAt.keys()) {
+      if (overflow-- <= 0) break;
+      sessionActivityWrittenAt.delete(k);
+    }
+  }
+  sessionActivityWrittenAt.set(key, now);
+}
+
 /**
  * 单次导入的搜索历史上限：历史是逐条写入的，条数直接放大请求耗时。
  * 超出部分不会被偷偷丢掉——接口回传 searchesTruncated 与续导用的 nextHistoryOffset，
@@ -77,6 +96,21 @@ const settingsPatchSchema = z
     hiddenHomeModules: z
       .array(z.enum(["aiFinder", "dramaCinema", "onboarding", "heroDeck", "xiaomaomao"]))
       .max(5)
+      .optional(),
+    // 账号级温度单位偏好：/weather 页与天气挂件同源（缺省 °C）
+    tempUnit: z.enum(["celsius", "fahrenheit"]).optional(),
+    // 账号级天气城市偏好：null = 显式清除（回默认上海）；坐标只用于搜索 id 过期后重搜匹配
+    weatherCity: z
+      .object({
+        id: z.string().min(1).max(64),
+        name: z.string().min(1).max(64),
+        region: z.string().max(64),
+        country: z.string().max(64),
+        timezone: z.string().min(1).max(64),
+        latitude: z.number().min(-90).max(90),
+        longitude: z.number().min(-180).max(180),
+      })
+      .nullable()
       .optional(),
   })
   .refine(
@@ -999,7 +1033,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
    */
   app.post(
     "/api/me/sessions/check",
-    { config: { rateLimit: { max: 300, timeWindow: "1 minute" } } },
+    { config: { rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 1200, timeWindow: "1 minute" } } },
     async (req, reply) => {
       if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "身份未受信：需要 Bearer token 或有效的身份签名" }; }
       const identity = requestIdentityOf(req as never);
@@ -1010,22 +1044,34 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
           userAgent: z.string().max(300).nullable().optional(),
           expiresAt: z.number().int().positive().optional(),
           issuedAt: z.number().int().positive().optional(),
+          passwordVersion: z.number().int().nonnegative().optional(),
         })
         .safeParse(req.body ?? {});
       if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
       const canonical = await ctx.repo.resolveIdentity(identity);
       const sidHash = createHash("sha256").update(body.data.sid).digest("hex");
-    // 先核对再登记：登记会建行，无行兜底须在建行前查。
-    const revoked = await ctx.repo.isSessionRevoked(sidHash, canonical, body.data.issuedAt);
-    if (revoked) return { ok: true, revoked: true };
-      // 过期时间缺失时给 7 天兜底：老客户端不带 expiresAt 也不至于把行写成永不过期
-      const expiresAt = body.data.expiresAt ?? Date.now() + 7 * 86_400_000;
-      await ctx.repo.upsertSessionActivity({
-        token: sidHash,
-        userId: canonical,
-        userAgent: body.data.userAgent ?? null,
-        expiresAt,
-      });
+      // 先核对再登记：登记会建行，无行兜底须在建行前查。
+      const revoked = await ctx.repo.isSessionRevoked(
+        sidHash,
+        canonical,
+        body.data.issuedAt,
+        body.data.passwordVersion,
+      );
+      if (revoked) return { ok: true, revoked: true };
+      const throttleKey = `${sidHash}:${canonical}`;
+      const now = Date.now();
+      const lastWritten = sessionActivityWrittenAt.get(throttleKey) ?? 0;
+      if (now - lastWritten >= SESSION_ACTIVITY_THROTTLE_MS) {
+        // 过期时间缺失时给 7 天兜底：老客户端不带 expiresAt 也不至于把行写成永不过期
+        const expiresAt = body.data.expiresAt ?? now + 7 * 86_400_000;
+        await ctx.repo.upsertSessionActivity({
+          token: sidHash,
+          userId: canonical,
+          userAgent: body.data.userAgent ?? null,
+          expiresAt,
+        });
+        recordSessionActivityWritten(throttleKey, now);
+      }
       return { ok: true, revoked };
     },
   );
@@ -1202,7 +1248,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     const identity = requestIdentityOf(req as never);
     if (!identity) { reply.code(401); return { error: "缺少登录身份" }; }
     const canonical = await ctx.repo.resolveIdentity(identity);
-    const devices = await ctx.repo.listSessionDevices(canonical);
+    const devices = await ctx.repo.listSessionDevicesForUser(canonical);
     return { ok: true, devices };
   });
 
@@ -1214,7 +1260,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     const id = String((req.params as { id: string }).id || "");
     if (!/^[a-f0-9]{64}$/.test(id)) { reply.code(400); return { error: "会话 id 无效" }; }
     const canonical = await ctx.repo.resolveIdentity(identity);
-    const removed = await ctx.repo.revokeSessionDevice(canonical, id);
+    const removed = await ctx.repo.revokeSessionDeviceForUser(canonical, id);
     if (!removed) { reply.code(404); return { error: "会话不存在或已吊销" }; }
     await ctx.repo.audit({
       ip: req.ip,
@@ -1664,10 +1710,10 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     reply.code(403);
     return { error: "内置管理员账号不允许注销" };
   }
-  // 凭据用户在库内的会话与域表身份是 credentials:<uuid>，而令牌里的身份可能是裸 UUID；
-  // 与 account.ts 密码重置同一口径，先规范化再吊销/删除。
+  // 会话可能仍登记在 raw UUID、credentials:<uuid> 或 provider canonical 下；
+  // 删除域数据前必须先按全部别名整体吊销，不能只处理当前规范化身份。
   const canonicalIdentity = canonical.includes(":") ? canonical : "credentials:" + canonical;
-  await ctx.repo.revokeAllSessions(canonicalIdentity);
+  await ctx.repo.revokeAllSessionsForUser(canonical);
   const counts = await ctx.repo.deleteUserData(canonicalIdentity);
     recordUserCenterMetric("dataSovereignty.deleteAccount");
     await ctx.repo.audit({

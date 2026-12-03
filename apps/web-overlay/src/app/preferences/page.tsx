@@ -57,18 +57,24 @@ async function loadCategoryTitles(ids: string[]): Promise<Record<string, string>
   }
 }
 
-async function loadSiteTitles(ids: string[]): Promise<Record<string, string>> {
-  const out: Record<string, string> = {}
-  await Promise.all(
-    ids.slice(0, 20).map(async (id) => {
-      try {
-        const site = await hubGet<HubSite>('/api/sites/' + encodeURIComponent(id))
-        out[id] = site.title
-      } catch {
-        out[id] = id
-      }
-    }),
-  )
+const RAW_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+async function loadSiteTitles(
+  ids: string[],
+  prefetched?: Record<string, string>,
+): Promise<Record<string, string>> {
+  const selected = ids.slice(0, 20)
+  const out: Record<string, string> = { ...(prefetched ?? {}) }
+  const missing = selected.filter((id) => !out[id])
+  if (missing.length === 0) return out
+  try {
+    const query = new URLSearchParams()
+    for (const id of missing) query.append('ids', id)
+    const sites = await hubGet<HubSite[]>('/api/sites?' + query.toString())
+    for (const site of sites) out[site.id] = site.title
+  } catch {
+    // 非管理员调 /api/sites 可能 403 或包含已删站点；缺失项由展示层过滤掉原始 UUID
+  }
   return out
 }
 
@@ -93,7 +99,7 @@ export default function PreferencesPage() {
     inflightRef.current = id
     latestIdRef.current = id
     try {
-      const data = await hubGet<{ profile: Profile | null }>(
+      const data = await hubGet<{ profile: Profile | null; visitedSiteTitles?: Record<string, string> }>(
         '/api/profile',
         undefined,
         anonHeaders(id),
@@ -105,7 +111,7 @@ export default function PreferencesPage() {
         // 类目名与站点名互不依赖：串行 await 让画像页多等一个完整往返
         const [cats, sites] = await Promise.all([
           loadCategoryTitles(data.profile.topCategories),
-          loadSiteTitles(data.profile.visitedSiteIds),
+          loadSiteTitles(data.profile.visitedSiteIds, data.visitedSiteTitles),
         ])
         if (latestIdRef.current !== id) return
         setCatTitles(cats)
@@ -193,7 +199,6 @@ export default function PreferencesPage() {
         title="我的偏好"
         icon={Sparkles}
         eyebrow="个性化偏好"
-        back={{ href: '/', label: '返回主页' }}
         description="搜索会根据你的浏览与收藏做轻量个性化重排。这里是系统据你的行为推断出的内容——看得见，才可以控制。"
         actions={
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
@@ -340,31 +345,48 @@ export default function PreferencesPage() {
             </section>
 
             <section className="flex h-full min-w-0 flex-col rounded-xl border border-border/70 bg-card/60 p-4 sm:col-span-2 sm:p-5">
-              <h2 className="mb-3 flex items-center justify-between gap-2 text-sm font-semibold">
-                <span className="flex min-w-0 items-center gap-2">
-                  <History className="h-4 w-4 shrink-0 text-primary" />
-                  最近访问过的站点
-                </span>
-                <span className="shrink-0 text-[11px] font-normal text-muted-foreground">
-                  {profile!.visitedSiteIds.length} 个
-                </span>
-              </h2>
-              <div className="flex flex-wrap gap-2">
-                {profile!.visitedSiteIds.slice(0, 20).map((id) => (
-                  <span
-                    key={id}
-                    title={siteTitles[id] ?? id}
-                    className="max-w-full truncate rounded-full border border-border/60 bg-muted px-3 py-1 text-xs"
-                  >
-                    {siteTitles[id] ?? id}
-                  </span>
-                ))}
-              </div>
-              <p className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/50 pt-3 text-[11px] text-muted-foreground">
-                <span>展示最近 {Math.min(20, profile!.visitedSiteIds.length)} 个</span>
-                <span aria-hidden>·</span>
-                <span>更新于 {new Date(profile!.updatedAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })}</span>
-              </p>
+              {(() => {
+                const resolvedVisited = profile!.visitedSiteIds
+                  .slice(0, 20)
+                  .map((id) => ({ id, title: siteTitles[id] }))
+                  .filter((item): item is { id: string; title: string } => {
+                    if (!item.title) return false
+                    return !RAW_UUID_RE.test(item.title)
+                  })
+                return (
+                  <>
+                    <h2 className="mb-3 flex items-center justify-between gap-2 text-sm font-semibold">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <History className="h-4 w-4 shrink-0 text-primary" />
+                        最近访问过的站点
+                      </span>
+                      <span className="shrink-0 text-[11px] font-normal text-muted-foreground">
+                        {resolvedVisited.length} 个
+                      </span>
+                    </h2>
+                    <div className="flex flex-wrap gap-2">
+                      {resolvedVisited.length > 0 ? (
+                        resolvedVisited.map((item) => (
+                          <span
+                            key={item.id}
+                            title={item.title}
+                            className="max-w-full truncate rounded-full border border-border/60 bg-muted px-3 py-1 text-xs"
+                          >
+                            {item.title}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-xs text-muted-foreground">暂无可展示的公开站点访问记录</span>
+                      )}
+                    </div>
+                    <p className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/50 pt-3 text-[11px] text-muted-foreground">
+                      <span>展示最近 {resolvedVisited.length} 个</span>
+                      <span aria-hidden>·</span>
+                      <span>更新于 {new Date(profile!.updatedAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })}</span>
+                    </p>
+                  </>
+                )
+              })()}
             </section>
 
             <section className="min-w-0 rounded-xl border border-destructive/25 bg-destructive/[0.03] p-4 sm:col-span-2 sm:p-5">

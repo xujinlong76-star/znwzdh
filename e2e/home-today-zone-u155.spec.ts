@@ -2,6 +2,14 @@ import { test, expect } from '@playwright/test'
 import { todayFollowUpNodes, todayNodes } from '../apps/web-overlay/src/lib/exam-calendar'
 import { safeHref } from '../apps/web-overlay/src/lib/safe-url'
 
+/** 2026-11-24 顶栏融合瘦身：今日中心入口就是工具栏上的「打开今日中心小窗」按钮，直接点开对话框（此前经「通知与插件聚合」菜单中转，该菜单已不存在）。 */
+async function openTodayCenter(page: import('@playwright/test').Page): Promise<void> {
+  await page
+    .getByRole('button', { name: '打开今日中心小窗', exact: true })
+    .click({ timeout: 60_000 })
+}
+
+
 /**
  * U-155 首页今日行挂行内直达链接：E2E 回归。
  *
@@ -49,32 +57,39 @@ test.describe('U-155 今日中心入口可见文字标签（2026-11-19 01:22 轮
   // 标签会把搜索容器压到 298px、输入框只剩 18px）。本用例随新行为改写：1280px
   // 与 390px 档断言标签隐藏（按钮本身仍可见），并补 1600px（2xl）档的标签可见
   // 用例；断言未删，只改断言方向。e2e2 分支的 toolbar-360-overflow 同款改写。
+  // 2026-11-24 顶栏融合瘦身：今日中心不再经「通知与插件聚合」菜单进入，
+  // 工具栏上就是「打开今日中心小窗」按钮本身（aria-label 不变），标签 span
+  // 为 `hidden min-[1536px]:inline`——旧用例按已不存在的聚合菜单定位，
+  // CI run 45570267982 上 :59/:75「按钮找不到」即因此而红。定位改为按钮本身。
   test('首屏按钮「今日 N 项」标签按 2xl 断点隐藏（1280px 与 390px 移动端）', async ({
     page,
   }) => {
+    const nowMs = Date.now()
+    const todayCount = todayNodes(nowMs).length
+    const expected = todayCount > 0 ? `今日 ${todayCount} 项` : '今日效率'
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 800 })
       await page.goto('/')
-      const btn = page.getByRole('button', { name: '打开今日中心小窗', exact: true })
-      await expect(btn).toBeVisible({ timeout: 60_000 })
-      // 标签是按钮内真实可见的 span 文本，不是仅 title 悬停提示；<1536px 应隐藏。
-      const label = btn.locator('span:not([aria-hidden])')
-      await expect(label).toBeHidden()
+      const trigger = page.getByRole('button', { name: '打开今日中心小窗', exact: true })
+      await expect(trigger).toBeVisible({ timeout: 60_000 })
+      // 标签 span 在 <1536px 为 display:none：按钮本身可见、文字标签隐藏。
+      // 在按钮内定位，避免页面别处同文案干扰。
+      await expect(trigger.getByText(expected, { exact: true })).toBeHidden({
+        timeout: 10_000,
+      })
     }
   })
 
   test('首屏按钮含可见「今日 N 项」标签（1600px，2xl）', async ({ page }) => {
     const nowMs = Date.now()
     const todayCount = todayNodes(nowMs).length
-    const expected = todayCount > 0 ? `今日 ${todayCount} 项` : '今日'
+    const expected = todayCount > 0 ? `今日 ${todayCount} 项` : '今日效率'
     await page.setViewportSize({ width: 1600, height: 800 })
     await page.goto('/')
-    const btn = page.getByRole('button', { name: '打开今日中心小窗', exact: true })
-    await expect(btn).toBeVisible({ timeout: 60_000 })
-    // 标签是按钮内真实可见的 span 文本，不是仅 title 悬停提示。
-    const label = btn.locator('span:not([aria-hidden])')
-    await expect(label).toBeVisible({ timeout: 10_000 })
-    await expect(label).toHaveText(expected)
+    // 1600px（≥1536px）：标签 span 直接显示在今日按钮内，不经任何菜单。
+    const trigger = page.getByRole('button', { name: '打开今日中心小窗', exact: true })
+    await expect(trigger).toBeVisible({ timeout: 60_000 })
+    await expect(trigger.getByText(expected, { exact: true })).toBeVisible({ timeout: 10_000 })
   })
 })
 
@@ -95,9 +110,7 @@ test.describe('U-155 首页今日行行内直达链接', () => {
     // 打开今日中心小窗（工具栏按钮，navigation-toolbar.tsx:149）：
     // 今日区只在对话框挂载后才进 DOM；对话框是动态 import，首开需等
     // chunk 加载，60 秒预算只防冷启动长尾，不代表常规耗时。
-    await page
-      .getByRole('button', { name: '打开今日中心小窗', exact: true })
-      .click({ timeout: 60_000 })
+    await openTodayCenter(page)
     await expect(page.locator('section[aria-label="今日一件事"]')).toBeVisible({
       timeout: 60_000,
     })

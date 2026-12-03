@@ -15,11 +15,13 @@
  *  (l) hash 变体 → 跳过。
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { FAVORITES_STORAGE_KEY } from '@/lib/favorites-storage'
 import {
   __getSharedFavoritesForTests,
   __resetFavoritesForTests,
   __setSharedFavoritesForTests,
   addFavoritesLocal,
+  toggleFavoriteSite,
   type LocalFavorite,
 } from '@/hooks/useFavorites'
 
@@ -186,5 +188,52 @@ describe('addFavoritesLocal 指纹去重', () => {
     expect(res!.added).toHaveLength(0)
     expect(res!.skippedSiteIds).toEqual(['s2'])
     expect(__getSharedFavoritesForTests().map((i) => i.siteId)).toEqual(['s1'])
+  })
+})
+
+/**
+ * 下线迁移 id 归一去重（remove.bg → Pixlr，2026-12-01 停服）：
+ * 已有旧 remove.bg 收藏（siteId nav-03b44480b539）的用户再 pin Pixlr
+ * （siteId nav-6f5f8bed5bfb），必须算同一站——否则收藏页出现两行
+ * 完全相同的 Pixlr（两站 href 指纹不同，指纹层拦不住）。
+ */
+describe('下线迁移 id 归一去重（remove.bg → Pixlr）', () => {
+  const OLD_ID = 'nav-03b44480b539'
+  const NEW_ID = 'nav-6f5f8bed5bfb'
+  const oldFav = () => fav(OLD_ID, 'https://www.remove.bg', 1000)
+  const pixlrFav = () => fav(NEW_ID, 'https://pixlr.com/remove-background', 2000)
+  const pixlrSite = () => ({ siteId: NEW_ID, title: 'Pixlr Remove BG', href: 'https://pixlr.com/remove-background' })
+  // toggleFavoriteSite 首次调用会 ensureFavoritesInitialized，从 localStorage
+  // 重载并覆盖模块态：种子必须写进存储，光靠 __setSharedFavoritesForTests 不够。
+  const seedStorage = (items: LocalFavorite[]) => {
+    const ls = (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage
+    ls.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(items))
+  }
+
+  it('批量 pin：已收旧 remove.bg，再 pin Pixlr 被跳过、不新增', () => {
+    __setSharedFavoritesForTests([oldFav()])
+    const res = addFavoritesLocal([pixlrFav()])
+    expect(res!.added).toHaveLength(0)
+    expect(res!.skippedSiteIds).toEqual([NEW_ID])
+    expect(__getSharedFavoritesForTests().map((i) => i.siteId)).toEqual([OLD_ID])
+  })
+
+  it('批量 pin：旧 id 与新 id 同批出现只留第一条', () => {
+    const res = addFavoritesLocal([oldFav(), pixlrFav()])
+    expect(res!.added.map((i) => i.siteId)).toEqual([OLD_ID])
+    expect(res!.skippedSiteIds).toEqual([NEW_ID])
+  })
+
+  it('命令式 toggle：已收旧 remove.bg，点 Pixlr 心形是取消旧收藏、不新增重复行', async () => {
+    seedStorage([oldFav()])
+    const after = await toggleFavoriteSite(pixlrSite())
+    expect(after).toBe(false)
+    expect(__getSharedFavoritesForTests()).toEqual([])
+  })
+
+  it('命令式 toggle：无旧收藏时点 Pixlr 正常新增', async () => {
+    const after = await toggleFavoriteSite(pixlrSite())
+    expect(after).toBe(true)
+    expect(__getSharedFavoritesForTests().map((i) => i.siteId)).toEqual([NEW_ID])
   })
 })

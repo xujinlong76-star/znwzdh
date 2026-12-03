@@ -28,8 +28,8 @@
 @source '../components/plugins/**/*.{js,ts,jsx,tsx,mdx}';
 
 /* app 路由树：一级目录（被 .gitignore 的 apps/web/src/app/* 忽略）+ 二级特殊子树。 */
-@source '../app/{actions,admin,algorithms,ask,auth,brief,category,collections,compare,components,custom,drama,exam,favorites,feed.xml,fonts,graph,hot,import,me,offline,pack,preferences,pub,s,scenes,search,site,sites,styles,submit,tags,types}/**/*.{js,ts,jsx,tsx,mdx}';
-@source '../app/api/{admin,auth,cron,csp-report,extension,favicon,favicon-im,health,hub,me,media,navigation,og,resource,rss,site,site-config,submissions,videos,weather,website-metadata}/**/*.{js,ts,jsx,tsx,mdx}';
+@source '../app/{actions,admin,algorithms,ask,auth,brief,category,collections,compare,components,custom,drama,exam,favorites,feed.xml,fonts,graph,hot,import,me,offline,pack,preferences,pub,s,scenes,search,similar,site,sites,styles,submit,tags,types,vm,weather}/**/*.{js,ts,jsx,tsx,mdx}';
+@source '../app/api/{admin,auth,cron,csp-report,extension,favicon,favicon-im,health,hub,me,media,navigation,og,resource,revalidate,rss,site,site-config,similar,submissions,videos,weather,website-metadata}/**/*.{js,ts,jsx,tsx,mdx}';
 @source '../app/videos/{player,v,feed.xml,sitemap.xml}/**/*.{js,ts,jsx,tsx,mdx}';
 @source '../app/admin/data/**/*.{js,ts,jsx,tsx,mdx}';
 /* `data/` 目录名被 .gitignore 的通配规则剪枝，必须指到目录内部才能扫到 */
@@ -40,7 +40,7 @@
 @source '../app/extension/**/*.{js,ts,jsx,tsx,mdx}';
 
 /* components 子树（被 apps/web/src/components/* 忽略）。 */
-@source '../components/{admin,ai,algorithm-lab,crdt,diy,graph,home-windows,modular,p2p,reader,search,theme,tools,ui,user-center,workspace}/**/*.{js,ts,jsx,tsx,mdx}';
+@source '../components/{admin,favorites,ai,algorithm-lab,crdt,diy,graph,home-windows,modular,p2p,reader,search,theme,tools,ui,user-center,workspace}/**/*.{js,ts,jsx,tsx,mdx}';
 /* growth（首页增长三件套）不在上面的花括号枚举里，同为被忽略子树，单独指到目录内部 */
 @source '../components/growth/**/*.{js,ts,jsx,tsx,mdx}';
 
@@ -93,6 +93,10 @@
 
   /* P2-8：信息蓝（blue-500 #3b82f6），供光晕/极光等装饰色走 Token。 */
   --color-info: hsl(var(--info));
+  /* 信息蓝的「文字」专用档（与作装饰底色的 --info 分离，照抄 --destructive-text）：
+     --info 是 blue-500，当小字用对白仅 3.68:1 不过 AA，故 chip/横幅文字一律走
+     text-info-foreground。类名 text-info-foreground。 */
+  --color-info-foreground: hsl(var(--info-foreground));
 
   --color-muted: hsl(var(--muted));
   --color-muted-foreground: hsl(var(--muted-foreground));
@@ -301,6 +305,9 @@
     --category: 239 84% 67%; /* indigo-500 */
     --category-foreground: 245 58% 51%; /* indigo-700 */
     --info: 217 91% 60%; /* blue-500 #3b82f6（P2-8 光晕/极光装饰色） */
+    /* 信息蓝文字档（浅）：blue-700 #1D4ED8 对白 6.66:1（--info 当文字用仅 3.68:1）。
+       2026-11-25 P2-6：搜索面板 chip/横幅的 text-blue-700 类迁到 text-info-foreground。 */
+    --info-foreground: 224 76% 48%;
     --border: 240 5.9% 90%;
     --input: 240 5.9% 90%;
     /* 控件边界加强档：#8F8F99，对白 3.22:1（WCAG 1.4.11 ≥3:1）。
@@ -368,12 +375,15 @@
     --ease-out: cubic-bezier(0.16, 1, 0.3, 1); /* 标准缓出 */
     --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* 轻微回弹 */
 
-    /* 三档内容密度矩阵：默认 Comfortable (舒适平衡) */
+    /* 三档内容密度矩阵：默认 Comfortable (舒适平衡)。
+       2026-11-21 首屏密度微调：卡片内边距 14 → 12px、栅格间距 16 → 14px。
+       卡片网格改容器查询后列数翻倍（1→2/3/4），每张卡变窄，原 14px 内边距
+       在 300px 宽卡里显得空；降到 12px 后内容占比回升，纵向也省 4px/卡。 */
     --density-factor: 1;
-    --density-card-padding: 0.875rem;
-    --density-grid-gap: 1rem;
+    --density-card-padding: 0.75rem;
+    --density-grid-gap: 0.875rem;
     --density-icon-size: 2.5rem;
-    --density-item-gap: 0.75rem;
+    --density-item-gap: 0.625rem;
   }
 
   .dark {
@@ -401,6 +411,8 @@
     --pinned-foreground: 43 96% 56%; /* amber-400 */
     --success-foreground: 158 64% 52%; /* emerald-400 */
     --category-foreground: 234 89% 74%; /* indigo-400 */
+    /* 信息蓝文字档（深）：blue-400 #60A5FA 对深底 7.84:1。 */
+    --info-foreground: 213 94% 68%;
     --border: 240 3.7% 15.9%;
     --input: 240 3.7% 15.9%;
     /* 控件边界加强档（深）：#66666E，对深底 3.17:1（≥3:1）。
@@ -468,6 +480,138 @@
   [data-elder-mode="on"] nav button {
     min-height: 44px;
   }
+}
+
+/* 高对比模式 (High Contrast)：与长辈模式正交 —— 长辈模式只改尺寸
+   （字号/间距/触控目标），本模式只改颜色 token；两者可叠加，各自只写
+   自己那一维变量，互不覆盖对方（本块不含任何字号/间距/边框宽度声明）。
+   位置刻意在 @layer 之外：未分层声明优先于全部分层规则（:root/.dark 在
+   @layer base、bg-card/85 等工具类在 @layer utilities），故 token 覆盖与
+   下面的透明度归一都不需要 !important 即可压过默认值与工具类；关闭态
+   （无 data-high-contrast 属性）零新增规则、零副作用。
+   数值口径：lib/visual-fingerprint.ts:127 calculateContrastRatio
+  （WCAG 2.1，(L1+0.05)/(L2+0.05)，保留两位小数；本块数值由同口径脚本
+   实算，见轮次笔记 evolution-round-2026-11-23-0022-w5.md）。
+   接线（W2 已落地，未提交）：lib/high-contrast.ts 的 applyHighContrast
+   把属性挂在 documentElement 上，开关接在 navigation-toolbar 与
+   外观弹窗（appearance-guide-dialog），状态只存本机 localStorage
+  （键 navhub.highContrast.v1）；首访无已存偏好时跟随系统
+   prefers-contrast: more，手动切换后只认手动值。故本块随开关实时生效，
+   不是惰性样式；关闭态摘掉属性即回到普通态。 */
+[data-high-contrast="on"] {
+  /* 次要文字：沿用现值 —— 浅色 #62626A 对白 6.04:1（对 --muted 底 5.50:1），
+     本就 ≥4.5:1；本次修的是下面的透明度变体，不是 token 本身。 */
+  --muted-foreground: 240 4% 40%;
+  /* 边框：现值 #E4E4E7 对白仅 1.27:1（WCAG 1.4.11 要求 ≥3:1）。
+     取 240 5% 55% #878792，对白 3.55:1（不用既有 --border-strong 的 58%，
+     其 3.20:1 余量太薄）；--border-strong 再提一档到 46%。 */
+  --border: 240 5% 55%;
+  --border-strong: 240 5% 46%; /* #6F6F7B，对白 4.96:1 */
+  --input: 240 5% 46%; /* #6F6F7B，对白 4.96:1（与 --ring 同值） */
+  --sidebar-border: 240 5% 55%;
+  /* 焦点环：现值 240 5% 46% 对白 4.96:1 已 ≥3:1，沿用；环形见下方重申规则。 */
+  --ring: 240 5% 46%;
+  /* 卡片不透明度意图值。注意 precedence：--card-alpha 由
+     navigation-content.tsx 以行内 style 注入（clamp 0.88~1.0），行内样式
+     优先于任何样式表规则，故本行只作意图声明，真正生效的归一在下方
+     .nav-card-deferred / [class*="bg-card/"] 两条未分层规则。 */
+  --card-alpha: 1;
+}
+
+.dark[data-high-contrast="on"] {
+  /* 次要文字：沿用现值 —— 深色 #A1A1AA 对深底 7.76:1（对 --muted 底 5.81:1），
+     本就 ≥4.5:1；修的是透明度变体。 */
+  --muted-foreground: 240 5% 64.9%;
+  /* 边框：现值 #27272A 对深底仅 1.34:1。取 240 4% 46% #71717A，对深底
+     4.12:1（不用既有 --border-strong 的 39%，其 3.14:1 余量太薄）。 */
+  --border: 240 4% 46%;
+  --border-strong: 240 5% 64.9%; /* #A1A1AA，对深底 7.76:1 */
+  --input: 240 5% 64.9%; /* #A1A1AA，对深底 7.76:1 */
+  --sidebar-border: 240 4% 46%;
+  /* 焦点环：现值 240 4.9% 83.9% 对深底 13.46:1，沿用。 */
+  --ring: 240 4.9% 83.9%;
+  --card-alpha: 1;
+}
+
+/* 1) 次要文字透明度变体归一为不透明（F4 /90 先例的推广：文件末尾的
+   .nav-card-deferred .text-muted-foreground\/90 规则只归一了卡片内 /90；
+   全仓尚有 /30 /40 /60 /70 /75 /80 共 49 处，/90 另有 2 处）。
+   实算（浅色，对白）：/90 4.77、/80 3.87、/75 3.48、/70 3.13、/60 2.57、
+   /40 1.82、/30 1.54 —— 除 /90 外全跌破 4.5:1；深色 /60 对深底 3.38:1
+   同样跌破。归一后统一回到 token 本身：浅 6.04:1 / 深 7.76:1。
+   子串选择器覆盖 dark: 变体与 hover: 变体（class 属性里都含 text-muted-foreground/）。 */
+[data-high-contrast="on"] [class*="text-muted-foreground/"] {
+  color: hsl(var(--muted-foreground));
+}
+
+/* 占位文字同口径：Firefox 默认 placeholder opacity 0.54 会把已达标的
+   token 再拉低，强制不透明。 */
+[data-high-contrast="on"] ::placeholder {
+  color: hsl(var(--muted-foreground));
+  opacity: 1;
+}
+
+/* 2) 半透明卡片 / 背景归一为不透明 + 去模糊。--card  token 本身已不透明
+   （浅白 / 深 #09090B），半透明只来自三处：--card-alpha（行内注入，见上）、
+   bg-card/85、dark:bg-card/45 等工具类、.glass-surface 的 /0.88。
+   归一后卡片内文字对比度回到 token 对卡片底的标称值（标题 19.90/19.06、
+   描述 6.04/7.76）。backdrop-filter: none 去掉毛玻璃，避免模糊后的壁纸
+   颜色渗入卡片改变有效底色。 */
+[data-high-contrast="on"] .nav-card-deferred {
+  background-color: hsl(var(--card));
+}
+
+[data-high-contrast="on"] .glass-surface {
+  /* / 1 显式不透明（与 hsl(var(--card)) 等价）：wallpaper-contrast-guard
+     解析 alpha 时只认 hsl(var(--card) / a) 写法，裸写会被判为缺失。 */
+  background-color: hsl(var(--card) / 1);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+[data-high-contrast="on"] [class*="bg-card/"] {
+  background-color: hsl(var(--card));
+}
+
+[data-high-contrast="on"] [class*="bg-background/"] {
+  background-color: hsl(var(--background));
+}
+
+[data-high-contrast="on"] [class*="bg-surface/"] {
+  background-color: var(--surface-base);
+}
+
+[data-high-contrast="on"] [class*="backdrop-blur"] {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* 3) 焦点环 2px 实线全程可见。基础规则（:focus-visible 2px solid +
+   offset 2px）已在 @layer base，本条未分层重申以压过工具类自绘 ring；
+   :not([data-focus-ring="off"]) 尊重组件已有的自绘焦点退出声明；
+   @media (forced-colors: none) 把系统强制颜色模式让给 :190 的 Highlight
+   规则（forced-colors 下系统色优先，本条不与之争）。环色对比度：
+   浅 4.96:1 / 深 13.46:1，均 ≥3:1。 */
+@media (forced-colors: none) {
+  [data-high-contrast="on"] :focus-visible:not([data-focus-ring="off"]) {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+}
+
+/* 4) 壁纸：文字可读优先于壁纸好看。precedence 调查结论——克隆内不存在
+   名为 wallpaper-contrast-guard 的文件/测试（只有 .glass-surface 注释里
+   一处文字引用），也没有独立的壁纸遮罩元素；壁纸是 <main> 的行内 backgroundImage
+  （navigation-content.tsx:1129-1135），唯一已落地的可读性兜底是
+   --card-alpha 夹取 [0.88, 1.0]（diy-presets.ts:681 clampCardOpacity）。
+   因此不存在“遮罩不透明度”可调：本块用 background-image: none !important
+   直接关掉 <main> 上的壁纸（含 canvas-bg-* 装饰渐变，同元素 background-image），
+   文字回到 --background 实底上，所有对比度回到本块实算的标称值。
+   !important 是必需的：壁纸是行内 style，非 !important 压不住。
+   未动：backdropFilter 行内 blur（壁纸已无，blur 无对象可糊）、各页自有
+   装饰渐变（非 main 元素，alpha ≤0.12，影响在 W1 审计复核范围）。 */
+[data-high-contrast="on"] main {
+  background-image: none !important;
 }
 
 @layer base {
@@ -564,7 +708,9 @@
 
   .nav-card-glow {
     position: relative;
-    transition: all var(--duration-base) var(--ease-out);
+    transition: border-color var(--duration-base) var(--ease-out),
+      box-shadow var(--duration-base) var(--ease-out),
+      transform var(--duration-base) var(--ease-out);
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -635,6 +781,12 @@
   .nav-card-deferred {
     content-visibility: auto;
     contain-intrinsic-size: auto 92px;
+  }
+
+  /* DIY 编辑态关闭单卡 content-visibility（它会隐式启用 contain: paint 裁切卡外浮层），
+     确保卡片顶边外上方的悬浮编辑胶囊与左上角蓝底白钩角标完整显示零裁切。 */
+  [data-diy-editing="true"] .nav-card-deferred {
+    content-visibility: visible;
   }
 
   .depth-card {
@@ -805,7 +957,7 @@
    刻意写在任何 @layer 之外：未分层声明优先于全部分层工具类，与上面
    移动字号同一机制，opacity: 1 与 pointer-events: auto 能压过卡片内联
    的 opacity-0 / pointer-events-none。 */
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .nav-card-actionbar {
     opacity: 1;
     pointer-events: auto;
@@ -821,6 +973,11 @@
   background-color: hsl(var(--card) / var(--card-alpha, 0.88));
 }
 
+[data-has-wallpaper="true"] .nav-card-deferred {
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
 /* F4 补充：热区 navigation-card.tsx 仍有两处 text-muted-foreground/90 透明度变体
    （F1 清单待释放项），自定义黑壁纸 + 浅色模式下描述文字实测只有 3.81:1。
    未分层规则把卡片内该变体归一为不透明 muted-foreground（4.8:1 达标），
@@ -829,19 +986,8 @@
   color: hsl(var(--muted-foreground));
 }
 
-/* 折叠态网格的孤儿卡片（2026-11-09 实测，2026-11-21 默认 4 -> 6 改写）。
-   默认每组 6 张卡：6 列 / 3 列 / 2 列 / 1 列都恰好整行（1/2/3 行）；4 列
-   会变成 4+2、5 列会变成 5+1。列数由 ResizeObserver 写成 data-grid-cols，
-   不硬编码断点——侧栏宽度可拖拽，视口宽度推不出真实列数。data-grid-folded
-   由 React 按「该组是否真的被截断」标注：展开/筛选/选中子分类时全量卡片
-   照常显示，不会被误藏。 */
-[data-nav-grid][data-grid-folded][data-grid-cols="4"] > [data-navhub-site-id]:nth-child(5),
-[data-nav-grid][data-grid-folded][data-grid-cols="4"] > [data-navhub-site-id]:nth-child(6) {
-  display: none;
-}
-[data-nav-grid][data-grid-folded][data-grid-cols="5"] > [data-navhub-site-id]:nth-child(6) {
-  display: none;
-}
+/* 折叠态整行对齐已由数据层 previewCountForColumns(gridCols, previewRows) 精准切片，
+   不再通过 CSS nth-child 强制 display:none（避免 4/5 列 2~3 行多展示模式误藏第 5、6 张卡片）。 */
 
 /* 首屏防闪烁（Anti-FOUC）：在 React 水合前通过 html[data-pruned] 提前隐藏用户已删减的 L1/L4 全局模块 */
 html[data-pruned~="mod:workspace-bar"] [data-feature-id="mod:workspace-bar"],
@@ -899,4 +1045,15 @@ html[data-pruned~="feat:keyboard-hint"] [data-feature-id="feat:keyboard-hint"] {
    按照常穿透到弹窗，不影响弹窗的模态行为。 */
 [data-sonner-toast] {
   pointer-events: auto;
+}
+
+/* DIY 排版编辑态免打扰隔离：编辑画布时暂时隐退小猫猫挂件/右侧边缘箭头与右下角回顶浮坞，
+   彻底消除对 12 列画布右侧缩放手柄（block-resize-e/se）及移动端底部「✓ 完成」按钮的遮挡。
+   退出编辑态立即自动恢复，不修改任何用户偏好配置。 */
+html[data-diy-editing="true"] #xiaomaomao,
+html[data-diy-editing="true"] .xm-tab,
+html[data-diy-editing="true"] [data-testid="global-floating-dock"] {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
 }

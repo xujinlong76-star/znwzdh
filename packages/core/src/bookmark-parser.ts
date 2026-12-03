@@ -28,6 +28,55 @@ export interface ParsedBookmarkFolder {
   addDate?: number
 }
 
+/**
+ * 纯文本剥标签（无 DOM 依赖，Node 与浏览器通用）。
+ *
+ * 单次正则 `.replace(/<[^>]+>/g, '')` 有两处硬伤（CodeQL「不完整的多字符
+ * 清理」，同 apps/web-overlay/src/lib/html-text.ts 的 #138/#139）：
+ * 1. 引号盲区：`<a title="x>y">正文</a>` 会在属性内的 `>` 处提前截断；
+ * 2. 拼接复活：嵌套标签一次删除后，外层残片可能拼成新的标签形子串。
+ *
+ * 这里是单遍状态机（与 html-text.ts 的 stripHtmlTags 同语义，core 层不
+ * 依赖 overlay 故本地一份）：只把 `<` 后跟字母 / `/` / `!` / `?` 的才当
+ * 标签开头，标签内引号里的 `>` 不闭合标签，未闭合标签丢弃剩余部分。
+ * 一次扫描即干净，线性时间、无回溯。
+ */
+export function stripHtmlTags(text: string): string {
+  const out: string[] = []
+  const n = text.length
+  let i = 0
+  while (i < n) {
+    const ch = text[i]! // i < n 已保证下标有效（core 开 noUncheckedIndexedAccess）
+    if (ch !== '<') {
+      out.push(ch)
+      i++
+      continue
+    }
+    const next = text[i + 1]
+    if (next === undefined || !/[A-Za-z/?!]/.test(next)) {
+      out.push(ch)
+      i++
+      continue
+    }
+    let j = i + 1
+    let quote: string | null = null
+    while (j < n) {
+      const c = text[j]
+      if (quote) {
+        if (c === quote) quote = null
+      } else if (c === '"' || c === "'") {
+        quote = c
+      } else if (c === '>') {
+        break
+      }
+      j++
+    }
+    if (j >= n) break // 未闭合标签：丢弃剩余部分
+    i = j + 1
+  }
+  return out.join('').trim()
+}
+
 // =========================================================================
 // 1. URL 规范化与跟踪参数剥离算法
 // =========================================================================
@@ -122,14 +171,23 @@ function sanitizeBookmarkIcon(rawIcon: string | undefined): string | undefined {
 // 2. Netscape Bookmark HTML 解析算法 (Chrome / Edge / Safari / Firefox)
 // =========================================================================
 
+/**
+ * 单遍解实体：一次正则 + 查表替换，正则引擎不回扫替换结果。
+ * 链式 `.replace(/&amp;/g, '&').replace(/&lt;/g, '<')…` 会双重解码
+ * （`&amp;lt;` 先变 `&lt;` 再变 `<`，CodeQL「双重解实体」），所以不要拆开写。
+ * 实体集合与旧链一致（`&amp; &lt; &gt; &quot; &#39; &nbsp;`）。
+ */
+const HTML_ENTITIES: Record<string, string> = {
+  '&amp;': '&',
+  '&lt;': '<',
+  '&gt;': '>',
+  '&quot;': '"',
+  '&#39;': "'",
+  '&nbsp;': ' ',
+}
+
 function decodeHtmlEntities(str: string): string {
-  return str
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, ' ')
+  return str.replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (entity) => HTML_ENTITIES[entity] ?? entity)
 }
 
 /**
@@ -175,7 +233,7 @@ export function parseNetscapeBookmarksHtml(htmlString: string): ParsedBookmarkFo
       } else {
         // H3 内容可能在紧接着的 token 里
         const nextContent = tokens[i + 1] || ''
-        title = decodeHtmlEntities(nextContent.replace(/<[^>]+>/g, '')).trim()
+        title = decodeHtmlEntities(stripHtmlTags(nextContent)).trim()
       }
 
       if (!title) title = '书签文件夹'
@@ -216,7 +274,7 @@ export function parseNetscapeBookmarksHtml(htmlString: string): ParsedBookmarkFo
         title = decodeHtmlEntities(fullMatch[1] || '').trim()
       } else {
         const nextContent = tokens[i + 1] || ''
-        title = decodeHtmlEntities(nextContent.replace(/<[^>]+>/g, '')).trim()
+        title = decodeHtmlEntities(stripHtmlTags(nextContent)).trim()
       }
 
       if (href && !/^(place:|javascript:|data:|vbscript:|file:)/i.test(href)) {
@@ -384,6 +442,59 @@ export function parseMarkdownBookmarks(markdownText: string): ParsedBookmarkFold
 
 export type BookmarkSourceFormat = 'netscape_html' | 'onetab_text' | 'markdown' | 'json'
 
+// Markdown 链接探测的针点：`](http://` / `](https://`
+const MARKDOWN_LINK_PREFIXES = ['](http://', '](https://'] as const
+
+// 正则 `.` 不匹配的行终止符：`\n \r \u2028 \u2029`（字符码 0x0a / 0x0d / 0x2028 / 0x2029）。
+// 行切分须单遍扫描，禁止每行对各终止符重复 indexOf（对行内不存在的
+// 终止符每次都会扫到串尾，多行输入下呈 O(k·n) 近平方级增长，CodeQL #20
+// 返工 D1）；见下方 hasMarkdownLink。
+
+/**
+ * 判断单行内是否存在 Markdown 链接 `[text](http(s)://...)`。
+ * 与原正则 /\[.+?\]\(https?:\/\/.+?\)/ 等价（`.` 不跨行）：
+ * - `[` 须在 `]` 之前且中间至少 1 字符；
+ * - `://` 之后与 `)` 之间至少 1 字符。
+ * 全程只用 indexOf 递增扫描，线性时间、无回溯。
+ */
+function hasMarkdownLinkInLine(line: string): boolean {
+  const openIdx = line.indexOf('[')
+  if (openIdx === -1) return false
+  for (const needle of MARKDOWN_LINK_PREFIXES) {
+    let from = 0
+    for (;;) {
+      const closeIdx = line.indexOf(needle, from)
+      if (closeIdx === -1) break
+      if (openIdx < closeIdx - 1) {
+        if (line.indexOf(')', closeIdx + needle.length + 1) !== -1) return true
+        // 该位置之后已无 `)`，更靠后的针点也不可能有，直接结束
+        break
+      }
+      from = closeIdx + 1
+    }
+  }
+  return false
+}
+
+/**
+ * 线性检测文本中是否存在 Markdown 链接。
+ * 原正则对 `[`×n 输入呈平方级回溯（CodeQL #20）；
+ * 本实现单遍扫描行终止符：每字符只看一次 charCodeAt，找到终止符
+ * 即切一行，整体线性（O(n)）；逐行判定仍走 hasMarkdownLinkInLine。
+ */
+function hasMarkdownLink(text: string): boolean {
+  const len = text.length
+  let lineStart = 0
+  for (let i = 0; i < len; i++) {
+    const code = text.charCodeAt(i)
+    if (code === 0x0a || code === 0x0d || code === 0x2028 || code === 0x2029) {
+      if (hasMarkdownLinkInLine(text.slice(lineStart, i))) return true
+      lineStart = i + 1
+    }
+  }
+  return hasMarkdownLinkInLine(text.slice(lineStart, len))
+}
+
 /**
  * 自动嗅探格式并调用对应解析引擎
  */
@@ -429,7 +540,10 @@ export function parseUniversalBookmarks(content: string): {
   }
 
   // 3. 检查是否为 Markdown 格式（含 # 和 [title](url)）
-  if (/^#{1,4}\s+/m.test(trimmed) || /\[.+?\]\(https?:\/\/.+?\)/.test(trimmed)) {
+  // 注意：链接探测不用正则 /\[.+?\]\(https?:\/\/.+?\)/——该式对 `[`×n
+  // 输入呈平方级回溯（CodeQL #20，100KB 全 `[` 阻塞事件循环约 4 秒）；
+  // 改用 hasMarkdownLink 线性扫描（indexOf 递增），语义等价。
+  if (/^#{1,4}\s+/m.test(trimmed) || hasMarkdownLink(trimmed)) {
     const folders = parseMarkdownBookmarks(trimmed)
     const total = folders.reduce((acc, f) => acc + f.items.length, 0)
     return { format: 'markdown', folders, totalItems: total }

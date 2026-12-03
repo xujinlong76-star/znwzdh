@@ -73,12 +73,13 @@ import { copyText } from '@/lib/clipboard'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { SiteFavicon } from '@/components/site-favicon'
-import { isBotBlockStatus, siteHealthState, siteHealthTitle } from '@/lib/site-health'
+import { healthDotClass, healthPillClass, isBotBlockStatus, siteHealthState, siteHealthTitle } from '@/lib/site-health'
 import { buildDeadLinkWaybackUrl } from '@/lib/dead-link'
 import { safeHref } from '@/lib/safe-url'
 import { cn } from '@/lib/utils'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { SaveAnnotationPanel } from '@/components/save-annotation-panel'
+import { SimilarSitesExplorer } from '@/components/similar-sites-explorer'
 import { externalLinkRelAttr } from '@/lib/site-settings'
 import { useToast } from '@/components/ui/use-toast'
 import {
@@ -667,18 +668,11 @@ export function SiteDetailView({
                 <div className="flex flex-wrap items-center gap-2">
                   {healthState && (
                     <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-mono text-xs border ${
-                        healthState.tone === 'ok'
-                          ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
-                          : healthState.tone === 'error'
-                            ? 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/30'
-                            : 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30'
-                      }`}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-mono text-xs border ${healthPillClass(healthState)}`}
                       title={siteHealthTitle(site.health) ?? '服务端最新巡检结果'}
                     >
-                      <span className={`w-2 h-2 rounded-full ${healthState.tone === 'ok' ? 'bg-emerald-500 animate-pulse' : healthState.tone === 'error' ? 'bg-rose-500' : 'bg-amber-500'}`} />
+                      <span className={cn('w-2 h-2 rounded-full', healthDotClass(healthState))} />
                       <span>{healthState.label}</span>
-                      {healthState.latencyMs != null && <span>({healthState.latencyMs}ms)</span>}
                     </span>
                   )}
                   {healthHistory.length >= 2 && (
@@ -701,10 +695,11 @@ export function SiteDetailView({
                         <span
                           className={cn(
                             'w-2 h-2 rounded-full',
-                            livePing.quality === 'fast' && 'bg-emerald-500 animate-pulse',
-                            livePing.quality === 'normal' && 'bg-sky-500',
-                            livePing.quality === 'slow' && 'bg-amber-500',
-                            livePing.quality === 'unreachable' && 'bg-rose-500',
+                            // 配色走 Token（同健康徽点一档：success/info/pinned/destructive）
+                            livePing.quality === 'fast' && 'bg-success',
+                            livePing.quality === 'normal' && 'bg-info',
+                            livePing.quality === 'slow' && 'bg-pinned',
+                            livePing.quality === 'unreachable' && 'bg-destructive',
                           )}
                         />
                         <span className={livePing.reachable ? 'text-foreground font-medium' : 'text-destructive-text font-medium'}>
@@ -824,7 +819,11 @@ export function SiteDetailView({
 
           {/* 操作按钮栏 */}
           <div className="pt-4 border-t border-border/50 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* 2026-12-01 移动端修复：这一组按钮原本 nowrap，390px 下第 4 个
+                  「信息有误」被父级 overflow-hidden 裁到 483px 之外，点都点不到
+                  （实测 right=483 > 390，见 ui-simulation-2026-12-01 P2-2）。
+                  改成可换行后，四个按钮最坏情况下折成两三行，全部可见可点。 */}
               <Button asChild size="sm" className="h-9 text-xs px-4 gap-1.5 shadow-xs font-semibold">
                 <a href={safeHref(site.url)} target="_blank" rel={externalRel}>
                   <span>立即直达官方主站</span>
@@ -869,7 +868,7 @@ export function SiteDetailView({
                 <span>信息有误</span>
               </Button>
             </div>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground/80 font-mono">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
               {(site.visitCount ?? 0) > 0 && (
                 <>
                   <Activity className="w-3.5 h-3.5 text-muted-foreground" />
@@ -1226,7 +1225,7 @@ export function SiteDetailView({
                   </div>
 
                   {alt.note && (
-                    <p className="text-xs text-muted-foreground/90 bg-muted/30 p-2 rounded-lg border border-border/40">
+                    <p className="text-xs text-muted-foreground bg-muted/30 p-2 rounded-lg border border-border/40">
                       💡 {alt.note}
                     </p>
                   )}
@@ -1422,6 +1421,14 @@ export function SiteDetailView({
           </section>
         )}
 
+        {/* SimilarSites 级 5 维多信号相似站点发现与竞品雷达 */}
+        <SimilarSitesExplorer
+          mode="embedded"
+          siteId={site.id}
+          siteTitle={site.title}
+          siteUrl={site.url}
+        />
+
         {/* 相关站点：服务端下发的站内 /site 内链（爬虫可见），
             与客户端 KNN 外链推荐分开——前者补内链图，后者做发现。
             分类只有自己 1 条时退回父分类子树或全站清单，避免整块消失后
@@ -1543,7 +1550,7 @@ export function SiteDetailView({
         {/* 关联技术视频频道一键联动 */}
         <section aria-label="相关精选技术视频" className="rounded-2xl border border-blue-500/25 bg-blue-500/5 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-700 dark:text-blue-400 flex items-center justify-center shrink-0">
               <MonitorPlay className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -1650,9 +1657,11 @@ export function SiteDetailView({
                   className="group rounded-xl border border-border/70 bg-card overflow-hidden hover:border-violet-500/40 hover:shadow-md transition-all flex flex-col justify-between"
                 >
                   <div className="relative aspect-video w-full bg-muted overflow-hidden">
-                    {video.icon ? (
+                    {video.icon || video.mediaProxyIconUrl ? (
+                      // /api/videos?q=... 已下发预签名代理封面；B 站 hdslb 直链常被 ORB/403
+                      // 拦截成破图（与速览面板同口径），优先用代理、无代理再回落直链。
                       <img
-                        src={video.icon}
+                        src={video.mediaProxyIconUrl || (video.icon?.startsWith('//') ? `https:${video.icon}` : video.icon)}
                         alt={video.title}
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"

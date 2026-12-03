@@ -28,9 +28,11 @@ import {
   graphContentBox,
   nodeRadiusForDegree,
   truncateGraphLabel,
+  resolveIsOpenSource,
 } from '@/lib/graph-polish'
 import { extractFaviconMonogram, resolveSiteIcon } from '@/components/site-favicon'
 import {
+  buildGraphEdges,
   sampleClusterFirst,
   searchGraphSites,
   egoSubgraph,
@@ -122,7 +124,8 @@ const DEFAULT_EDGES: GraphEdge[] = [
 const CATEGORY_COLORS = {
   dev: { fill: '#3b82f6', text: '#bfdbfe', bg: 'rgba(59, 130, 246, 0.15)', name: '研发全栈' },
   design: { fill: '#ec4899', text: '#fbcfe8', bg: 'rgba(236, 72, 153, 0.15)', name: 'UI & 设计' },
-  ai: { fill: '#10b981', text: '#a7f3d0', bg: 'rgba(16, 185, 129, 0.15)', name: 'AI 实验室' },
+  // 2026-11-22：AI 分类改用紫色，翠绿让位给「开源」形状通道（外环 + OS 徽标）
+  ai: { fill: '#8b5cf6', text: '#ddd6fe', bg: 'rgba(139, 92, 246, 0.15)', name: 'AI 实验室' },
   efficiency: { fill: '#f59e0b', text: '#fde68a', bg: 'rgba(245, 158, 11, 0.15)', name: '效率创作' },
 }
 
@@ -185,6 +188,9 @@ export function EcosystemGraph() {
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const isDraggingRef = useRef(false)
   const dragStartRef = useRef({ x: 0, y: 0 })
+  /** 拖拽平移用 rAF 合帧：mousemove 每帧最多触发一次 setPan，避免大 SVG 每事件全量重渲染 */
+  const dragRafRef = useRef<number | null>(null)
+  const pendingPanRef = useRef<{ x: number; y: number } | null>(null)
 
   const [edges, setEdges] = useState<GraphEdge[]>(DEFAULT_EDGES)
   const [liveCount, setLiveCount] = useState(0)
@@ -197,7 +203,7 @@ export function EcosystemGraph() {
   const [liveTotal, setLiveTotal] = useState(0)
   /** 图谱数据来源：'live' = 真实站点库；'sample' = 内置示例集（必须在界面上如实标注） */
   const [dataSource, setDataSource] = useState<'live' | 'sample' | 'loading'>('loading')
-  /** 全站展平数据（navigation.json 388 站）：抽样母体 + 全站检索池，取到后常驻 */
+  /** 全站展平数据（navigation.json 392 站）：抽样母体 + 全站检索池，取到后常驻 */
   const [allSites, setAllSites] = useState<FlatSite[]>([])
   /** 换一批生态簇的轮次：同一 round 输出完全确定 */
   const [sampleRound, setSampleRound] = useState(0)
@@ -244,6 +250,7 @@ export function EcosystemGraph() {
   useEffect(() => {
     return () => {
       if (viewTweenRef.current !== null) cancelAnimationFrame(viewTweenRef.current)
+      if (dragRafRef.current !== null) cancelAnimationFrame(dragRafRef.current)
     }
   }, [])
 
@@ -418,6 +425,21 @@ export function EcosystemGraph() {
       derivedEdges = sample.edges
       clusterList = sample.clusters
     }
+
+    /*
+     * 2026-11-22 图谱视觉解耦：边由同一份站点输入经 buildGraphEdges 生成，
+     * 与节点数据同源，避免「抽样返回的边」与「当前节点集合」漂移。
+     * topologyInputs 只含边计算需要的字段（id / href / description / tags / categoryId）。
+     */
+    const topologyInputs = sampledSites.map((s) => ({
+      id: s.id,
+      href: s.href,
+      title: s.title,
+      description: s.description,
+      tags: s.tags,
+      categoryId: s.categoryId,
+    }))
+    derivedEdges = buildGraphEdges(topologyInputs)
 
     // live 口径：只按真实站点自身去重，不再拿预设集顶替同 URL 的真实站；
     // 开源标记从标签推导（标签含「开源」即开源，图例「只看开源」才有得筛）。
@@ -809,14 +831,31 @@ export function EcosystemGraph() {
     if (!isDraggingRef.current) return
     // 真正拖动才算手动移动：光点下不算，避免一次点击就关掉自动 fit
     setUserMoved(true)
-    setPan({
+    const next = {
       x: e.clientX - dragStartRef.current.x,
       y: e.clientY - dragStartRef.current.y,
+    }
+    pendingPanRef.current = next
+    // 一帧内多次 mousemove 只提交最后一次；队列里已有帧就攒着不重复排。
+    if (dragRafRef.current !== null) return
+    dragRafRef.current = requestAnimationFrame(() => {
+      dragRafRef.current = null
+      if (pendingPanRef.current) setPan(pendingPanRef.current)
+      pendingPanRef.current = null
     })
   }
 
   const handleMouseUp = () => {
     isDraggingRef.current = false
+    // 收尾必须冲刷最后一帧：否则松手时指针停在两帧之间，画面落后一个位置。
+    if (dragRafRef.current !== null) {
+      cancelAnimationFrame(dragRafRef.current)
+      dragRafRef.current = null
+    }
+    if (pendingPanRef.current) {
+      setPan(pendingPanRef.current)
+      pendingPanRef.current = null
+    }
   }
 
   return (
@@ -945,22 +984,30 @@ export function EcosystemGraph() {
                 ))}
               </div>
             )}
-
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 text-xs px-2.5 rounded-lg shrink-0 gap-1.5"
-              title="重新抽取另一批高连通生态簇（同类簇结构，不退回随机抽样）"
-              disabled={radarCenter !== null || dataSource !== 'live'}
-              onClick={() => { setSampleRound((r) => r + 1); setSelectedNode(null); }}
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              换一批生态簇
-            </Button>
           </div>
 
+          {/*
+            M-03：换一批按钮必须放在横向滚动条带之外（shrink-0 直属第 2 行）。
+            原先它在 overflow-x-auto 条带内，chips 异步落定后被推到 x≈551，
+            768 视口下条带可视宽不足、按钮被裁出可视区，中心还被搜索框覆盖，
+            真实点击 5 次图都不变；390 视口同样被裁到视口外。移出条带后按钮
+            位置不再随 chips 落定而移位（O-B04 的异步移位只影响条带内部），
+            各视口始终完整可见、可点。抽样逻辑本身未动。
+          */}
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs px-2.5 rounded-lg shrink-0 gap-1.5"
+            title="重新抽取另一批高连通生态簇（同类簇结构，不退回随机抽样）"
+            disabled={radarCenter !== null || dataSource !== 'live'}
+            onClick={() => { setSampleRound((r) => r + 1); setSelectedNode(null); }}
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            换一批生态簇
+          </Button>
+
           {/* 全站检索：搜全部收录站点，选中后进入平替雷达 */}
-          <div className="relative w-36 sm:w-48 shrink-0">
+          <div className="relative w-28 sm:w-40 md:w-48 shrink-0">
             <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-muted-foreground" />
             <Input aria-label="搜索图谱节点"
               placeholder="搜索图谱节点..."
@@ -1054,7 +1101,12 @@ export function EcosystemGraph() {
       {/* SVG 画布 */}
       <div
         ref={containerRef}
-        className="flex-1 w-full h-full cursor-grab active:cursor-grabbing relative overflow-hidden bg-dot-grid"
+        /* 2026-11-21 移动端手势隔离：画布上要拖拽节点/平移视图，
+           浏览器默认会把它当成页面竖滚（手势冲突，拖一下节点页面就跑了）。
+           touch-none 让画布独占触摸手势。<768px 生效，桌面端不设——
+           桌面端若也设 none，触控板双指滚动会失效。
+           注意：图例条（下方 overflow-x-auto）仍保留 touch-pan-x，两者不冲突。 */
+        className="flex-1 w-full h-full cursor-grab active:cursor-grabbing relative overflow-hidden bg-dot-grid max-md:touch-none"
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
@@ -1168,6 +1220,9 @@ export function EcosystemGraph() {
             {displayNodes.map((n) => {
               const isSelected = selectedNode?.id === n.id
               const catColor = CATEGORY_COLORS[n.category]
+              // 2026-11-22 开源改用形状通道：翠绿外环 + OS 徽标，
+              // 与分类色（含新的 AI 紫）完全解耦。
+              const isOpen = resolveIsOpenSource(n)
               const nodeR = nodeRadiusForDegree(degreeMap.get(n.id) ?? 0, isSelected)
               const iconSrc = resolveSiteIcon(n.url, n.title)
               const hasIcon = Boolean(iconSrc) && !failedIcons.has(iconSrc)
@@ -1198,6 +1253,17 @@ export function EcosystemGraph() {
                 >
                   {/* 完整名称：hover 原生 tooltip 与详情抽屉展示，标签只显示截断版 */}
                   <title>{n.title}</title>
+                  {/* 开源外环：翠绿细环套在节点外圈，与分类填充色无关（色盲友好） */}
+                  {isOpen && (
+                    <circle
+                      r={nodeR + 3}
+                      fill="none"
+                      stroke="#10b981"
+                      strokeWidth={1.6}
+                      className="pointer-events-none"
+                      aria-label="开源外环"
+                    />
+                  )}
                   {/* 键盘焦点环：只有真正聚焦（Tab / 方向键）时才出现 */}
                   <circle
                     r={nodeR + 8}
@@ -1240,6 +1306,18 @@ export function EcosystemGraph() {
                     >
                       {extractFaviconMonogram(n.title)}
                     </text>
+                  )}
+                  {/* OS 徽标：开源节点右下角小标记，形状通道再加固一层 */}
+                  {isOpen && (
+                    <text
+                      x={nodeR * 0.85}
+                      y={-nodeR * 0.85}
+                      textAnchor="middle"
+                      fontSize="8"
+                      fontWeight="700"
+                      fill="#10b981"
+                      className="pointer-events-none select-none"
+                    >OS</text>
                   )}
                   <text
                     y={nodeR + 12}

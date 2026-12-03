@@ -113,7 +113,7 @@ export function CategoryQuickJumpBar({
     <nav
       aria-label="分类快捷直达"
       className={cn(
-        "sticky top-14 z-20 bg-background/90 dark:bg-background/85 backdrop-blur-md border-b border-border/40 py-1.5 px-3 sm:px-6 shadow-2xs transition-all",
+        "static lg:sticky top-14 z-20 bg-background/90 dark:bg-background/85 backdrop-blur-md border-b border-border/40 py-1.5 px-3 sm:px-6 shadow-2xs transition-all",
         className
       )}
     >
@@ -142,7 +142,9 @@ export function CategoryQuickJumpBar({
               aria-label={isAllCollapsed ? "展开全部类目" : "折叠全部类目"}
             >
               <ChevronsUpDown className="h-3 w-3" />
-              <span>{isAllCollapsed ? "展开全部" : "折叠全部"}</span>
+              {/* 首屏瘦身（2026-11-25）：文字标签只在 ≥sm 出现；<sm 仅图标（有 title/aria-label），
+                  省出的宽度留给分类芯片——「折叠全部」是低频操作，不该占移动端一整颗胶囊。 */}
+              <span className="hidden sm:inline">{isAllCollapsed ? "展开全部" : "折叠全部"}</span>
             </button>
           )}
 

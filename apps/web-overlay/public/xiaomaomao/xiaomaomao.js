@@ -86,6 +86,19 @@
   /* navCache 阴性结果过期时间（2026-11-18，C-09）：导航接口失败一次后 60 秒可重试。 */
   var NAV_CACHE_NEGATIVE_TTL_MS = 60000;
   var STORE_KEY = 'navhub.xiaomaomao.v1';
+  var ENABLED_KEY = 'navhub.xiaomaomao.enabled.v1';
+  var ENABLED_EVENT = 'navhub:xiaomaomao-enabled-changed';
+  function readUserEnabled() {
+    try {
+      var raw = window.localStorage.getItem(ENABLED_KEY);
+      if (!raw) return true;
+      if (raw === '0' || raw === 'false') return false;
+      if (raw === '1' || raw === 'true') return true;
+      var parsed = JSON.parse(raw);
+      if (typeof parsed === 'boolean') return parsed;
+      return !(parsed && parsed.on === false);
+    } catch (e) { return true; }
+  }
   var reducedMotion = false;
   try { reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* 忽略 */ }
 
@@ -349,7 +362,7 @@
   var css =
     /* v5 设计令牌：颜色/阴影/缓动收敛成变量，深色只换令牌值（站点 .dark 挂在 html 上） */
     /* 黑白极简令牌：猫本体全透明无边框无光影，气泡/悬浮胶囊/聊天与游戏窗统一素白（深色自适应纯深）实底 + 1px 细框，零阴影零毛玻璃零渐变 */
-    '#xiaomaomao{--xm-accent:#18181b;--xm-accent-deep:#09090b;--xm-btn-ink:#ffffff;--xm-ink:#18181b;--xm-ink-soft:#52525b;--xm-surface:transparent;--xm-solid:transparent;--xm-chip:transparent;--xm-ring:transparent;--xm-win-bg:#ffffff;--xm-win-muted:#f4f4f5;--xm-win-border:rgba(24,24,27,.14);--xm-win-line:rgba(24,24,27,.08);--xm-shadow-panel:none;--xm-shadow-pop:none;--xm-ease:cubic-bezier(.16,1,.3,1);--xm-spring:cubic-bezier(.34,1.56,.64,1);position:fixed;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(112px + env(safe-area-inset-bottom,0px));z-index:60;font-family:inherit;color:var(--xm-ink);-webkit-tap-highlight-color:transparent}' +
+    '#xiaomaomao{--xm-accent:#18181b;--xm-accent-deep:#09090b;--xm-btn-ink:#ffffff;--xm-ink:#18181b;--xm-ink-soft:#52525b;--xm-surface:transparent;--xm-solid:transparent;--xm-chip:transparent;--xm-ring:transparent;--xm-win-bg:#ffffff;--xm-win-muted:#f4f4f5;--xm-win-border:rgba(24,24,27,.14);--xm-win-line:rgba(24,24,27,.08);--xm-shadow-panel:none;--xm-shadow-pop:none;--xm-ease:cubic-bezier(.16,1,.3,1);--xm-spring:cubic-bezier(.34,1.56,.64,1);position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(112px + env(safe-area-inset-bottom,0px));z-index:60;font-family:inherit;color:var(--xm-ink);-webkit-tap-highlight-color:transparent}' +
     'html.dark #xiaomaomao{--xm-accent:#fafafa;--xm-accent-deep:#ffffff;--xm-btn-ink:#09090b;--xm-ink:#f4f4f5;--xm-ink-soft:#a1a1aa;--xm-surface:transparent;--xm-solid:transparent;--xm-chip:transparent;--xm-ring:transparent;--xm-win-bg:#18181b;--xm-win-muted:#27272a;--xm-win-border:rgba(244,244,245,.16);--xm-win-line:rgba(244,244,245,.10);--xm-shadow-panel:none;--xm-shadow-pop:none}' +
     '#xiaomaomao.xm-enter{animation:xmPop .32s var(--xm-spring)}' +
     '@keyframes xmPop{0%{transform:scale(.9) translateY(10px);opacity:0}100%{transform:scale(1) translateY(0);opacity:1}}' +
@@ -359,6 +372,7 @@
     /* 气泡：纯平极简胶囊（1px 细框，零毛玻璃零阴影），防压卡片透字互撞 */
     '#xiaomaomao .xm-bubble{position:absolute;right:-4px;bottom:calc(100% + 12px);width:max-content;max-width:224px;background:var(--xm-win-bg);-webkit-backdrop-filter:none;backdrop-filter:none;border:1px solid var(--xm-win-border);border-radius:12px;padding:7px 11px;min-height:38px;font-size:12.5px;font-weight:500;line-height:1.45;color:var(--xm-accent-deep);text-align:left;box-shadow:none;opacity:0;transition:opacity .18s var(--xm-ease);pointer-events:none;word-break:break-word;z-index:9}' +
     '#xiaomaomao .xm-bubble.xm-show{opacity:1;pointer-events:auto;cursor:pointer}' +
+    '#xiaomaomao .xm-bubble:empty,#xiaomaomao .xm-fish-n:empty,#xiaomaomao .xm-p-lv:empty{display:none !important}' +
     '#xiaomaomao.xm-avoid-fab .xm-bubble{right:calc(100% + 10px);bottom:14px;max-width:min(220px,calc(100vw - 120px))}' +
     /* 舞台与所有猫猫形象图保持纯透明零背景零光影，避免边缘发虚/像贴纸图片 */
     '#xiaomaomao .xm-wrap{position:relative;width:112px;height:112px}' +
@@ -412,17 +426,15 @@
     '#xiaomaomao .xm-btn svg{width:18px;height:18px;flex:none;display:block}' +
     '#xiaomaomao .xm-chat-btn{background:linear-gradient(135deg,#18181b,#18181b);background:var(--xm-accent);color:var(--xm-btn-ink);border:none;box-shadow:none}' +
     '#xiaomaomao .xm-chat-btn:hover{background:var(--xm-accent);box-shadow:none;opacity:.88}' +
-    /* 收起小圆标：48×48 素白/纯深细框可辨入口，内部猫图本身无框无阴影 */
-    '#xiaomaomao .xm-tab{display:none;width:48px;height:48px;border-radius:50%;overflow:visible;border:1px solid var(--xm-win-border);background:var(--xm-win-bg);cursor:pointer;padding:4px;box-shadow:none;position:relative;transition:transform .12s var(--xm-ease)}' +
-    '#xiaomaomao .xm-tab:hover{transform:scale(1.06)}' +
-    '#xiaomaomao .xm-tab img{width:100%;height:100%;border-radius:0;object-fit:contain;background:transparent;border:none;box-shadow:none;display:block}' +
-    'html.dark #xiaomaomao .xm-tab{background:var(--xm-win-bg);border:1px solid var(--xm-win-border);box-shadow:none}' +
-    /* v7：收起角标——高对比圆形气泡点，一眼识别为可点击唤回按钮 */
-    '#xiaomaomao .xm-tab-badge{position:absolute;right:-3px;bottom:-3px;width:18px;height:18px;border-radius:50%;background:var(--xm-accent);border:2px solid var(--xm-win-bg);box-shadow:none;display:flex;align-items:center;justify-content:center;color:var(--xm-btn-ink);pointer-events:none}' +
-    'html.dark #xiaomaomao .xm-tab-badge{background:#d6336c;background:var(--xm-accent);color:var(--xm-btn-ink)}' +
-    '#xiaomaomao .xm-tab-badge svg{width:10px;height:10px;display:block}' +
-    '#xiaomaomao.xm-closed .xm-tab{display:block}' +
+    /* 收起唤出句柄（极简重构）：关闭小猫猫后不显示猫头像圆标，只在视口最右侧正中显示极简无边框 < 方向箭头 */
+    '#xiaomaomao .xm-tab{display:none;position:fixed;right:env(safe-area-inset-right,0px);top:50%;transform:translateY(-50%);width:24px;height:48px;border:none;background:transparent;color:var(--xm-ink-soft);opacity:.72;cursor:pointer;padding:0;box-shadow:none;align-items:center;justify-content:center;border-radius:6px 0 0 6px;transition:opacity .15s var(--xm-ease),color .15s var(--xm-ease),transform .15s var(--xm-ease)}' +
+    '#xiaomaomao .xm-tab:hover{opacity:1;color:var(--xm-accent-deep);transform:translateY(-50%) translateX(-2px)}' +
+    '#xiaomaomao .xm-tab svg{width:16px;height:16px;display:block;pointer-events:none}' +
+    'html.dark #xiaomaomao .xm-tab{background:transparent;border:none;box-shadow:none}' +
+    '#xiaomaomao.xm-closed .xm-tab{display:flex}' +
     '#xiaomaomao.xm-closed .xm-main-col{display:none}' +
+    /* 用户中心彻底关闭态：全站任何位置都不显示小猫猫与右侧 < 唤出箭头 */
+    '#xiaomaomao.xm-user-disabled{display:none !important;pointer-events:none !important}' +
     /* K5：站内弹窗打开时猫暂隐/降层（.xm-behind-modal），免得压住弹窗与发送按钮 */
     '#xiaomaomao.xm-behind-modal{z-index:30;opacity:0;pointer-events:none;transition:opacity .2s var(--xm-ease)}' +
     /* 聊天面板：极简素白/纯深实底 + 1px 细框，零阴影零毛玻璃，对话气泡与轻卡分层清晰 */
@@ -608,7 +620,7 @@
     '#xiaomaomao .xm-input{min-height:36px}' +
     '@media (pointer:coarse){#xiaomaomao .xm-dock .xm-btn::after{inset:-6px}#xiaomaomao .xm-p-head .xm-hbtn::after{inset:-8px}#xiaomaomao .xm-sug{min-height:36px}}' +
     '@media (max-width:640px){#xiaomaomao .xm-input{font-size:16px;height:44px}#xiaomaomao .xm-send{height:44px;padding:0 18px}#xiaomaomao .xm-form{gap:8px}}' +
-    '@media (max-width:640px){#xiaomaomao{right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(68px + env(safe-area-inset-bottom,0px))}#xiaomaomao .xm-main-col{width:88px}#xiaomaomao .xm-wrap{width:88px;height:88px}#xiaomaomao .xm-mini-close{opacity:1}#xiaomaomao .xm-dock{gap:5px;padding:5px;bottom:calc(100% + 8px);width:auto}#xiaomaomao.xm-avoid-fab .xm-dock{bottom:10px;right:calc(100% + 10px)}#xiaomaomao.xm-avoid-fab .xm-bubble{bottom:10px;right:calc(100% + 10px)}#xiaomaomao .xm-dock .xm-btn{width:32px;height:32px}#xiaomaomao .xm-dock .xm-btn svg{width:18px;height:18px}#xiaomaomao .xm-bubble{max-width:min(220px,calc(100vw - 120px));font-size:12px}#xiaomaomao .xm-panel,#xiaomaomao .xm-game{position:fixed;left:12px;right:12px;width:auto;max-width:none;bottom:calc(68px + 88px + 10px + env(safe-area-inset-bottom,0px))}#xiaomaomao .xm-panel.xm-left,#xiaomaomao .xm-game.xm-left{left:12px;right:12px}#xiaomaomao .xm-panel{height:min(380px,48vh)}#xiaomaomao .xm-game{height:min(340px,44vh)}}' +
+    '@media (max-width:640px){#xiaomaomao{right:calc(6px + env(safe-area-inset-right,0px));bottom:calc(3.5rem + env(safe-area-inset-bottom,0px) + 32px)}#xiaomaomao .xm-main-col{width:88px}#xiaomaomao .xm-wrap{width:88px;height:88px}#xiaomaomao .xm-tab{width:40px;height:40px;padding:3px}#xiaomaomao .xm-mini-close{opacity:1}#xiaomaomao .xm-dock{gap:5px;padding:5px;bottom:calc(100% + 8px);width:auto}#xiaomaomao.xm-avoid-fab .xm-dock{bottom:10px;right:calc(100% + 10px)}#xiaomaomao.xm-avoid-fab .xm-bubble{bottom:10px;right:calc(100% + 10px)}#xiaomaomao .xm-dock .xm-btn{width:32px;height:32px}#xiaomaomao .xm-dock .xm-btn svg{width:18px;height:18px}#xiaomaomao .xm-bubble{max-width:min(220px,calc(100vw - 120px));font-size:12px}#xiaomaomao .xm-panel,#xiaomaomao .xm-game{position:fixed;left:12px;right:12px;width:auto;max-width:none;bottom:calc(68px + 88px + 10px + env(safe-area-inset-bottom,0px))}#xiaomaomao .xm-panel.xm-left,#xiaomaomao .xm-game.xm-left{left:12px;right:12px}#xiaomaomao .xm-panel{height:min(380px,48vh)}#xiaomaomao .xm-game{height:min(340px,44vh)}}' +
     /* P1-1：市场页窄屏自动收起态——根节点整体滑出视口右侧（transform 只写位移，
        不动 left/top、不覆盖用户拖动位置；圆标本体随根节点一起出视口，点按与包围盒都不再挡页面元素）。
        Q1 返工：位移量不用固定值——拖动过的猫 left 不同，固定 70px 会留一部分在视口内；
@@ -632,6 +644,23 @@
        区间与栏的显隐区间 [640,1024) 逐字对齐（max-width:1023px）；放在 ≤640 规则之后，
        640px 整点处以本规则为准（≤640 规则会把 bottom 写回 68px）。 */
     '@media (min-width:640px) and (max-width:1023px){#xiaomaomao{bottom:calc(112px + env(safe-area-inset-bottom,0px))}}' +
+    /* /me/* 用户中心路由避让（2026-11-21 UX 重构）：
+       在用户中心及成长任务页下，默认把小猫锚点收敛至视口底部绝对安全区（bottom:24px right:20px z-index:40），
+       避免 1024px–1440px 桌面视口下盖住右侧任务卡片的「每项 +10 经验」或按钮；
+       收起为圆标时尺寸更紧凑，绝不与卡片文字/按钮 BoundingBox 重叠。 */
+    '#xiaomaomao.xm-me-safe{right:calc(20px + env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:40}' +
+    '@media (min-width:640px) and (max-width:1023px){#xiaomaomao.xm-me-safe{bottom:calc(24px + env(safe-area-inset-bottom,0px))}}@media (max-width:640px){#xiaomaomao.xm-me-safe{bottom:calc(3.5rem + env(safe-area-inset-bottom,0px) + 32px)}}' +
+    '#xiaomaomao.xm-me-safe:not(.xm-open) .xm-main-col{width:64px}' +
+    '#xiaomaomao.xm-me-safe:not(.xm-open) .xm-wrap{width:64px;height:64px}' +
+    /* 2026-11-21：/algorithms 页的挂件红点降噪。
+       算法实验室是"专注实验"的页面，右下角一颗高饱和红点会持续抢注意力
+       （页面主体是克制的中性色 Bento 卡片，红点对比度被放大）。
+       在该路由下把角标收成低调微点：尺寸 18 → 8px、去掉图标、降不透明度。
+       注意只降视觉权重，不删元素——它仍承担"有新消息"的语义，
+       读屏与 title 都能读到，只是不再视觉喧宾夺主。 */
+    '#xiaomaomao.xm-focus-route .xm-tab-badge{width:8px;height:8px;right:-1px;bottom:-1px;opacity:.55;background:#a1a1aa;box-shadow:none}' +
+    'html.dark #xiaomaomao.xm-focus-route .xm-tab-badge{background:#52525b}' +
+    '#xiaomaomao.xm-focus-route .xm-tab-badge svg{display:none}' +
     '@media (prefers-reduced-motion: reduce){#xiaomaomao *,#xiaomaomao{animation-duration:.01s !important;animation-iteration-count:1 !important;transition-duration:.01s !important}}';
   var style = document.createElement('style');
   style.textContent = css;
@@ -639,6 +668,46 @@
 
   var root = document.createElement('div');
   root.id = 'xiaomaomao';
+
+  /**
+   * 「专注型」路由标记（2026-11-21）。
+   *
+   * 算法实验室（/algorithms）这类页面的主体是克制的中性色 Bento 卡片，
+   * 右下角一颗 18px 高饱和红点在低对比背景上异常扎眼，会持续抢走
+   * 实验区的注意力。这里在进入该路由时给根节点打 class，
+   * 由样式表把角标收成 8px 低调微点（语义不丢，只是降视觉权重）。
+   *
+   * 为什么用 JS 判路径而不是 CSS 属性选择器：根 <body> 在服务端 layout 里
+   * 渲染，拿不到 pathname，没有现成的 data-route 可挂。本脚本本来就常驻
+   * 客户端，直接读 location.pathname 最省事。
+   *
+   * 兼容 SPA 路由变化：同时监听 popstate 与 Next 的 route-change 事件，
+   * 切走 /algorithms 时会摘掉 class，不留残留样式。
+   */
+  /**
+   * 内容浏览型路由：挂件角标收敛为微点。
+   *
+   * /algorithms 是专注实验页；/hot 是纯白极简的榜单页，右下角大红胶囊
+   * 紧挨「查看全部插件 →」，会强行抢走主视线（2026-11-21 视觉走查）。
+   * 这两类页面都只降视觉权重、不删语义：角标仍存在、读屏与 title 仍可读。
+   */
+  var FOCUS_ROUTES = ['/algorithms', '/hot'];
+  function syncFocusRoute() {
+    var path = window.location.pathname || '';
+    var onFocus = FOCUS_ROUTES.some(function (p) {
+      return path === p || path.indexOf(p + '/') === 0;
+    });
+    if (onFocus) root.classList.add('xm-focus-route');
+    else root.classList.remove('xm-focus-route');
+  }
+  syncFocusRoute();
+  window.addEventListener('popstate', syncFocusRoute);
+  // Next App Router 的客户端导航不触发 popstate，靠 MutationObserver 兜底：
+  // 只在 <title>/主内容变化时轻量重算，不轮询。
+  try {
+    var routeMo = new MutationObserver(syncFocusRoute);
+    routeMo.observe(document.body, { childList: true, subtree: false });
+  } catch (e) { /* 观察失败时退化为只在首屏与 popstate 判定 */ }
   root.innerHTML =
     '<div class="xm-main-col">' +
       '<div class="xm-bubble" aria-live="polite"></div>' +
@@ -689,8 +758,11 @@
         '<form class="xm-form"><input class="xm-input" type="text" maxlength="200" placeholder="想找什么，跟小猫猫说…" aria-label="想找什么，跟小猫猫说"><button class="xm-send" type="submit">发送</button></form>' +
       '</div>' +
     '</div>' +
-    '<button class="xm-tab" type="button" title="叫出小猫猫" aria-label="叫出小猫猫"><img alt="小猫猫"><span class="xm-tab-badge" aria-hidden="true">' + ICONS.chat + '</span></button>';
+    '<button class="xm-tab" data-testid="xiaomaomao-reopen-edge-btn" type="button" title="叫出小猫猫" aria-label="叫出小猫猫"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>';
   document.body.appendChild(root);
+  if (!readUserEnabled()) {
+    root.classList.add('xm-user-disabled');
+  }
   /* K2：启动时恢复持久收起态——7 天内收起过则仍收着（圆标可唤回）；超过 7 天
      自动过期恢复展开（关一次不等于永久消失）。自动收起（syncMarketPark 的
      autoClosed）不走这条：它只在本页滚动时生效，不落盘。
@@ -843,24 +915,56 @@
   }
   var PROBE_TIMEOUT_MS = 5000; /* 探活 HEAD 超时：5 秒不回即判失败（C-01 / A P1-5） */
   var PROBE_NEGATIVE_TTL_MS = 30000; /* 探活阴性结果只缓存 30 秒，过期重探（C-01 / A P1-5） */
+  var PROBE_STORAGE_PREFIX = 'navhub_xm_probe_v1:';
   var mediaProbeFailedAt = {}; /* url -> 上次探活阴性结果的时间戳（毫秒） */
   function fetchWithTimeout(url, opts) {
-    /* fetch + 超时竞速：超时返回 null（不等底层请求，只是不再等它）。
-       全文件无 AbortController——不用它，省得老环境再分支。 */
+    /* fetch + 超时中止：使用 AbortController 真正中止底层挂起请求，避免占用连接池。 */
     opts = opts || {};
+    var ms = opts.ms || PROBE_TIMEOUT_MS;
+    var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = 0;
     try {
-      return Promise.race([
-        window.fetch(url, opts.fetchOpts || {}),
-        new Promise(function (resolve) { window.setTimeout(function () { resolve(null); }, opts.ms || PROBE_TIMEOUT_MS); })
-      ]).catch(function () { return null; });
-    } catch (e) { return Promise.resolve(null); }
+      var fetchOpts = Object.assign({}, opts.fetchOpts || {});
+      if (ctrl && !fetchOpts.signal) fetchOpts.signal = ctrl.signal;
+      if (ctrl) {
+        timer = window.setTimeout(function () {
+          try { ctrl.abort(); } catch (e) { /* 忽略 */ }
+        }, ms);
+      }
+      return window.fetch(url, fetchOpts).then(
+        function (res) {
+          if (timer) window.clearTimeout(timer);
+          return res;
+        },
+        function () {
+          if (timer) window.clearTimeout(timer);
+          return null;
+        }
+      );
+    } catch (e) {
+      if (timer) window.clearTimeout(timer);
+      return Promise.resolve(null);
+    }
   }
   var MEDIA_MANIFEST_VERSION = 1; /* 媒体清单版本：清单 version 与它不符即部署不同步（C-02） */
   var mediaManifestExtras = null; /* 清单 extras 的文件名列表（未就绪时为 null，供 C-08 门控用） */
   var mediaManifestStatus = null; /* 清单核对结果（诊断用，见 window.XIAOMAOMAO_MEDIA_STATUS） */
+  function readProbeSessionCache(url) {
+    try {
+      var hit = window.sessionStorage && window.sessionStorage.getItem(PROBE_STORAGE_PREFIX + url);
+      return hit === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+  function writeProbeSessionCache(url) {
+    try {
+      if (window.sessionStorage) window.sessionStorage.setItem(PROBE_STORAGE_PREFIX + url, '1');
+    } catch (e) { /* 忽略 */ }
+  }
   function checkMediaManifest() {
-    /* 启动时核对媒体清单：版本不符/文件缺失只写 console.warn + 暴露诊断状态，不拦猫；
-       清单缺失（老部署）记 manifest: false，照常走探活链。 */
+    /* 启动时仅拉取一次轻量清单（不再并发发起 9 个 HEAD 探测请求，避免打满浏览器同源连接并产生 ERR_ABORTED）；
+       各媒体资源改在真实需要播放该格式切片时才按需单次探活并写入 sessionStorage 复用。 */
     var status = { manifest: false, version: 0, expected: 0, missing: [], checkedAt: Date.now() };
     mediaManifestStatus = status;
     try { window.XIAOMAOMAO_MEDIA_STATUS = { mediaManifestStatus: status }; } catch (e) { /* 忽略 */ }
@@ -877,17 +981,13 @@
         }
         mediaManifestExtras = Array.isArray(m.extras) ? m.extras.slice() : [];
         names.forEach(function (name) {
-          probeMedia(MEDIA_BASE + name).then(function (ok) {
-            if (!ok) {
-              status.missing.push(name);
-              console.warn('[xiaomaomao] media missing (manifest): ' + name);
-            }
-          });
+          if (files[name]) writeProbeSessionCache(MEDIA_BASE + name);
         });
       });
     }).catch(function () { status.manifest = false; });
   }
   function probeMedia(url) {
+    if (readProbeSessionCache(url)) return Promise.resolve(true);
     var failedAt = mediaProbeFailedAt[url];
     if (failedAt && Date.now() - failedAt < PROBE_NEGATIVE_TTL_MS) return Promise.resolve(false);
     if (failedAt) { delete mediaProbeFailedAt[url]; delete mediaProbe[url]; }
@@ -896,7 +996,8 @@
         mediaProbe[url] = fetchWithTimeout(url, { fetchOpts: { method: 'HEAD' }, ms: PROBE_TIMEOUT_MS })
           .then(function (r) {
             var ok = !!(r && r.ok);
-            if (!ok) { mediaProbeFailedAt[url] = Date.now(); delete mediaProbe[url]; }
+            if (ok) writeProbeSessionCache(url);
+            else { mediaProbeFailedAt[url] = Date.now(); delete mediaProbe[url]; }
             return ok;
           });
       } catch (e) { mediaProbe[url] = Promise.resolve(false); }
@@ -1858,8 +1959,34 @@
         alwaysDynamic: !!store.alwaysDynamic,
         closed: root.classList.contains('xm-closed'),
         play: !!play.on,
+        enabled: !root.classList.contains('xm-user-disabled'),
       };
     };
+    window.XIAOMAOMAO.setEnabled = function (on) {
+      var enabled = !!on;
+      root.classList.toggle('xm-user-disabled', !enabled);
+      if (!enabled) {
+        try {
+          if (typeof hideControls === 'function') hideControls();
+          if (typeof closeGame === 'function' && gameEl && gameEl.classList.contains('xm-on')) closeGame();
+          if (typeof setPlayMode === 'function' && play && play.on) setPlayMode(false);
+          root.classList.remove('xm-open');
+          if (typeof hideBubble === 'function') hideBubble();
+          if (typeof stopSpeak === 'function') stopSpeak();
+          if (typeof stopCelebVideo === 'function') stopCelebVideo();
+          if (typeof pauseClips === 'function') pauseClips();
+        } catch (err) { /* 忽略清理异常 */ }
+      }
+      return enabled;
+    };
+    window.addEventListener(ENABLED_EVENT, function (ev) {
+      var next = ev && ev.detail && typeof ev.detail.on === 'boolean' ? ev.detail.on : readUserEnabled();
+      window.XIAOMAOMAO.setEnabled(next);
+    });
+    window.addEventListener('storage', function (ev) {
+      if (ev && ev.key && ev.key !== ENABLED_KEY) return;
+      window.XIAOMAOMAO.setEnabled(readUserEnabled());
+    });
     window.XIAOMAOMAO.setAlwaysDynamic = function (on) {
       store.alwaysDynamic = !!on;
       if (store.alwaysDynamic && docked) undock();
@@ -1907,6 +2034,8 @@
        userTyping 为 false，不受影响。 */
     if (userTyping) return;
     hideControls(); /* v7：气泡与悬浮坞互斥——猫说话时坞先退场，不许两样东西一起围着猫 */
+    var safeText = typeof text === 'string' ? text.trim() : '';
+    if (!safeText) { hideBubble(); return; }
     if (root.classList.contains('xm-open')) return;
     lastBubbleAt = Date.now();
     if (typeof syncFabAvoid === 'function') syncFabAvoid();
@@ -1914,24 +2043,27 @@
     window.clearTimeout(bubbleHideTimer);
     window.clearInterval(typeTimer);
     bubbleEl.classList.add('xm-show');
-    if (reducedMotion || !text) {
-      bubbleEl.textContent = text || '';
+    if (reducedMotion) {
+      bubbleEl.textContent = safeText;
     } else {
-      bubbleEl.textContent = '';
-      var idx = 0;
-      typeTimer = window.setInterval(function () {
-        idx += 1;
-        bubbleEl.textContent = text.slice(0, idx);
-        if (idx >= text.length) window.clearInterval(typeTimer);
-      }, 26);
+      bubbleEl.textContent = safeText.slice(0, 1);
+      var idx = 1;
+      if (safeText.length > 1) {
+        typeTimer = window.setInterval(function () {
+          idx += 1;
+          bubbleEl.textContent = safeText.slice(0, idx);
+          if (idx >= safeText.length) window.clearInterval(typeTimer);
+        }, 26);
+      }
     }
-    if (speakIt) speak(text);
+    if (speakIt) speak(safeText);
     /* P1-1：单次气泡 4.5 秒消失（验收 ≤5 秒，计时起点即 showBubble 入口，含打字机动画余量） */
     bubbleHideTimer = window.setTimeout(hideBubble, 4500);
   }
   function hideBubble() {
     window.clearInterval(typeTimer);
     bubbleEl.classList.remove('xm-show');
+    bubbleEl.textContent = '';
   }
 
   /* c3001：开场招呼先量一下——气泡会大面积盖住正文卡片/可点元素时跳过本次自动招呼。
@@ -2406,7 +2538,29 @@
   function clearParkX() {
     try { root.style.removeProperty('--xm-park-x'); } catch (e) { /* 忽略 */ }
   }
+  function syncMeRouteSafeAnchor() {
+    var p = '';
+    try { p = window.location.pathname || ''; } catch (e) { /* 忽略 */ }
+    /* /me/* 与 /favorites* 都走底部安全锚点（bottom-6 right-5）：
+       收藏页首屏右侧有导入/导出按钮与卡片边框，右下角 1024/1280/1440
+       视口下原 18px/112px 位置会压住「加载更多」与页脚，故纳入安全区。 */
+    var onMe = p === '/me' || p.indexOf('/me/') === 0;
+    var onFavorites = p === '/favorites' || p.indexOf('/favorites/') === 0;
+    if (onMe || onFavorites) {
+      root.classList.add('xm-me-safe');
+      /* 若此前用户在别的页面拖过猫导致它留在右侧腰部，进 /me/* 或 /favorites 时暂让它回归底部安全区 */
+      if (!store.pos) {
+        root.style.left = '';
+        root.style.top = '';
+        root.style.right = '';
+        root.style.bottom = '';
+      }
+    } else {
+      root.classList.remove('xm-me-safe');
+    }
+  }
   function syncMarketPark() {
+    syncMeRouteSafeAnchor();
     var p = '';
     try { p = window.location.pathname || ''; } catch (e) { /* 忽略 */ }
     var onMarket = p === '/marketplace' || p.indexOf('/marketplace/') === 0;
@@ -2497,9 +2651,13 @@
       for (var i = 0; i < els.length; i++) {
         if (!root.contains(els[i])) return true;
       }
-      var openDialogs = document.querySelectorAll('[role="dialog"][data-state="open"]');
+      var openDialogs = document.querySelectorAll('[role="dialog"][data-state="open"], [role="menu"][data-state="open"]');
       for (var j = 0; j < openDialogs.length; j++) {
         if (!root.contains(openDialogs[j])) return true;
+      }
+      /* 顶部三合一搜索窗展开时同样暂隐小猫，避免桌面/移动端右下角遮住搜索结果按钮 */
+      if (document.querySelector('#navhub-search-suggest-panel, #navhub-search-results-panel, #navhub-search-ai-panel, #navhub-search-similar-panel')) {
+        return true;
       }
     } catch (e) { /* 忽略 */ }
     return false;
@@ -3469,7 +3627,7 @@
   function updateFishBtn() {
     rollFishDay();
     var left = Math.max(0, 5 - v4.fishCount);
-    fishNEl.textContent = left;
+    fishNEl.textContent = left > 0 ? String(left) : '';
     fishNEl.style.display = left > 0 ? 'block' : 'none';
     fishBtn.classList.toggle('xm-fish-out', left <= 0);
     fishBtn.title = left > 0 ? ('喂小猫猫吃小鱼干（今天还剩 ' + left + ' 条）') : '今天的小鱼干喂完啦，明天再来';
@@ -3895,10 +4053,24 @@
       /* v12：850ms 招呼多半还没手势——先出气泡不读；首次手势后补读一次（且仅当气泡还在时）。 */
       var greetText = composeGreeting();
       /* c3001：先把文案放进未显示的气泡再量——会盖住正文卡片就跳过本次自动招呼（猫还在，点猫照常聊天）。 */
-      bubbleEl.textContent = greetText;
-      if (autoGreetWouldCoverContent()) {
-        bubbleEl.textContent = '';
-      } else {
+      /* PR #186 E2E #10（2026-11-25）：水合期间版式未定、门控可能被瞬时重叠
+         误拦——一次判定就放弃会让本次招呼永久消失（CI 冷启动 3/3 失败）。
+         门控拦住时 1s 后重测，最多 8 次（最晚 init+7.85s，仍在用例 15s 窗口内）；
+         版式定下来且门控放行就出气泡，真正盖正文时每次都拦、绝不出。
+         #191 CI（2026-11-26）：3 次重试在冷启动下全撞上样式未就绪（气泡零尺寸
+         → 门控拦住），:123 失败；8 次是为慢加载留的余量，单次重试只是同步量
+         一下尺寸、无开销，真正盖正文时 8 次都拦、行为与 3 次一致。 */
+      var greetTries = 0;
+      var tryGreet = function () {
+        if (userActed) return;
+        if (root.classList.contains('xm-open') || root.classList.contains('xm-closed')) return;
+        bubbleEl.textContent = greetText;
+        if (autoGreetWouldCoverContent()) {
+          bubbleEl.textContent = '';
+          greetTries += 1;
+          if (greetTries < 8) window.setTimeout(tryGreet, 1000);
+          return;
+        }
         showBubble(greetText, hasUserActivation());
         if (!hasUserActivation()) {
           var speakGreet = function () {
@@ -3909,7 +4081,8 @@
           document.addEventListener('pointerdown', speakGreet, { passive: true });
           document.addEventListener('keydown', speakGreet);
         }
-      }
+      };
+      tryGreet();
       window.setTimeout(function () { if (currentPose === 'waking' && !sleeping) setPose('main'); }, 3400);
     }
   }, 850);

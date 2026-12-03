@@ -74,7 +74,7 @@ afterAll(async () => {
 });
 
 describe("工具清单", () => {
-  it("包含 32 个只读工具与 13 个写工具", () => {
+  it("包含 34 个只读工具与 13 个写工具", () => {
     const read = TOOL_DEFS.filter((t) => !t.mutating);
     const write = TOOL_DEFS.filter((t) => t.mutating);
     expect(read.map((t) => t.name).sort()).toEqual([
@@ -92,9 +92,11 @@ describe("工具清单", () => {
       "get_architecture_recipe",
       "get_collection",
       "get_federated_recommendations",
+      "get_hotlist",
       "get_profile_summary",
       "get_site",
       "get_stats",
+      "get_today_brief",
       "get_trending",
       "list_categories",
       "list_collections",

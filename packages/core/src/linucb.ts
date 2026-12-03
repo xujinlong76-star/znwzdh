@@ -7,11 +7,34 @@
  * 在线自适应计算 5 大通道（exact, fts, pinyin, semantic, personal）的动态置信度上界权重。
  */
 
+// 注意：packages/core 内部相对导入一律带 .ts 扩展名（见 diy-layout.ts 等），
+// 这是该包在 Node/Next 下解析的既有约定；漏掉扩展名会让 Web 构建
+// ERR_MODULE_NOT_FOUND（2026-11-21 实测踩过）。
+import { PINYIN_SYLLABLES, PINYIN_INITIALS, NON_PINYIN_WORDS } from './pinyin-syllables.ts'
 export type RetrievalChannel = 'exact' | 'fts' | 'pinyin' | 'semantic' | 'personal';
 
 export const CHANNELS: RetrievalChannel[] = ['exact', 'fts', 'pinyin', 'semantic', 'personal'];
 
 export const CONTEXT_DIM = 5;
+
+/** 反馈奖励的有界定义：负向最低 -1，复制/收藏等强正向最高 2。 */
+export const LINUCB_REWARD_MIN = -1;
+export const LINUCB_REWARD_MAX = 2;
+
+export function isValidLinUCBReward(reward: number): boolean {
+  return Number.isFinite(reward) && reward >= LINUCB_REWARD_MIN && reward <= LINUCB_REWARD_MAX;
+}
+
+/** 驻留时长必须先于奖励映射校验，避免 Infinity 被对数曲线钳成合法正奖励。 */
+export function isValidDwellSeconds(dwellSeconds: number): boolean {
+  return Number.isFinite(dwellSeconds) && dwellSeconds >= 0;
+}
+
+function assertValidReward(reward: number): void {
+  if (!isValidLinUCBReward(reward)) {
+    throw new RangeError(`LinUCB reward 必须是 [${LINUCB_REWARD_MIN}, ${LINUCB_REWARD_MAX}] 内的有限数`);
+  }
+}
 
 export interface ContextVector {
   /** 长度归一化 [0, 1] */
@@ -70,9 +93,9 @@ export function extractContextFeatures(query: string): number[] {
   const alphaRatio = alphaCount / len;
   const digitRatio = digitCount / len;
 
-  // 拼音特征：全由英文字母构成，无空格，且长度在 2 到 15 之间
-  const isPinyinCandidate = /^[a-zA-Z]+$/.test(q) && len >= 2 && len <= 15;
-  const pinyinLikelihood = isPinyinCandidate ? 1.0 : 0.0;
+  // 拼音似然：见 computePinyinLikelihood()。原实现「纯字母且长度 2–15 → 1.0」
+  // 会把 vsc / react / github 全判成 100% 拼音（2026-11-21 修复）。
+  const pinyinLikelihood = computePinyinLikelihood(q);
 
   return [lengthNorm, cjkRatio, alphaRatio, pinyinLikelihood, digitRatio];
 }
@@ -224,7 +247,7 @@ export function predictArmWeights(
 
 /**
  * 在线强化学习反馈更新 (Update Bandit with observed reward)
- * @param reward 奖励值（如被采纳/点击则 reward = 1.0；跳出则 reward = 0.0）
+ * @param reward 奖励值（如被采纳/点击则 reward = 1.0；跳出则 reward = 0.0），有限且 [-1, 2]
  */
 export function updateArmReward(
   model: LinUCBModel,
@@ -232,6 +255,7 @@ export function updateArmReward(
   query: string,
   reward: number
 ): void {
+  assertValidReward(reward);
   const arm = model.arms[channel];
   if (!arm) return;
 
@@ -301,12 +325,13 @@ export function updateDiscountedArmReward(
   reward: number,
   gamma = 0.98
 ): void {
+  assertValidReward(reward);
   const arm = model.arms[channel];
   if (!arm) return;
 
   const x = extractContextFeatures(query);
   const dim = model.dimension;
-  const safeGamma = Math.min(1.0, Math.max(0.8, gamma));
+  const safeGamma = Number.isFinite(gamma) ? Math.min(1.0, Math.max(0.8, gamma)) : 0.98;
 
   // 1) 协方差矩阵时序折扣更新：gamma * A + (1 - gamma) * I + x * x^T
   for (let i = 0; i < dim; i++) {
@@ -337,6 +362,9 @@ export function computeDwellTimeReward(
   dwellSeconds: number,
   interactionType: 'click' | 'copy' | 'bounce' = 'click'
 ): number {
+  if (!isValidDwellSeconds(dwellSeconds)) {
+    throw new RangeError("dwellSeconds 必须是有限非负数");
+  }
   if (interactionType === 'copy') {
     // 触发有效复制或书签操作：极强正反馈（必须先判，否则短驻留 copy 被误判为 bounce）
     return 2.0;
@@ -363,4 +391,170 @@ export function expandPoly2Features(features: number[]): number[] {
     }
   }
   return expanded;
+}
+
+
+/**
+ * 汉语拼音似然 [0, 1]（2026-11-21 重写）。
+ *
+ * 旧实现（本文件 73-75 行，已删除）：
+ *     /^[a-zA-Z]+$/.test(q) && len >= 2 && len <= 15  →  1.0
+ * 缺陷：任何纯英文串都拿满分。'vsc'、'react'、'github'、'nginx'、'http'
+ * 全被判成「100% 是拼音」——而 v 根本不是汉语拼音声母、sc 也不是合法音节。
+ * 后果：LinUCB 的 5 维上下文里第 4 维对英文查询恒为 1，该特征彻底失去区分度，
+ * PINYIN 通道的预估收益被系统性高估。
+ *
+ * 新实现四步，按证据强度递进：
+ *  1. 含非拉丁字母（中文/数字/符号）→ 0。
+ *  2. 已知英文词/技术缩写表命中 → 0.05。
+ *  3. DP 全覆盖切分：整串能被合法音节切完才算真拼音，得分按平均音节长度给
+ *     （zhihu / kaogong / duanju 这类接近 1；碎片化切分拿不到高分）。
+ *  4. 声母简拼启发式：全由合法声母构成（qdjb / zgh）→ 0.35–0.55。
+ *     这是「首字母缩写」而非音节拼写，可能性真实但远低于完整拼音。
+ *
+ * 'v' 既不在声母表也不在音节表（ü 只作韵母；输入法里 lv/nv 的 v 是音节内部成分），
+ * 因此含孤立 v 的串自然落到低分——这正是修复 'vsc' 的关键。
+ */
+export function computePinyinLikelihood(raw: string): number {
+  const q = raw.trim().toLowerCase()
+  if (!q) return 0
+  if (!/^[a-z]+$/.test(q)) return 0
+  if (NON_PINYIN_WORDS.has(q)) return 0.05
+
+  const n = q.length
+  const NEG = Number.NEGATIVE_INFINITY
+  const dp: number[] = new Array(n + 1).fill(NEG)
+  const prev: number[] = new Array(n + 1).fill(-1)
+  /** 每个可达位置是否「全部由音节（而非声母碎片）构成」 */
+  const pure: boolean[] = new Array(n + 1).fill(true)
+  dp[0] = 0
+  for (let i = 0; i < n; i++) {
+    if (dp[i] === NEG) continue
+    for (let L = 1; L <= 6 && i + L <= n; L++) {
+      const seg = q.slice(i, i + L)
+      const isSyllable = PINYIN_SYLLABLES.has(seg)
+      // 关键：单字母声母（q/z/j/b…）也允许作为片段，但只给 1 分权重。
+      // 否则 'qdjb' 连第一步都切不动（q 不是独立音节），DP 全程不可达，
+      // 简拼启发式根本轮不到执行——这正是首版 lastReach=0 的原因。
+      const isInitial = !isSyllable && L === 1 && PINYIN_INITIALS.has(seg)
+      if (!isSyllable && !isInitial) continue
+      const gain = isSyllable ? L * L : 1
+      const score = dp[i]! + gain
+      if (score > dp[i + L]!) {
+        dp[i + L] = score
+        prev[i + L] = i
+        pure[i + L] = pure[i]! && isSyllable
+      }
+    }
+  }
+
+  if (dp[n] !== NEG) {
+    let syllables = 0
+    let allSyllable = true
+    for (let cur = n; cur > 0; cur = prev[cur]!) {
+      syllables++
+      const seg = q.slice(prev[cur]! < 0 ? 0 : prev[cur]!, cur)
+      if (!PINYIN_SYLLABLES.has(seg)) allSyllable = false
+    }
+    // 含声母碎片（如 qdjb）→ 走简拼档；纯音节 → 按平均音节长度给分
+    if (!allSyllable) {
+      const bonus = Math.min(0.2, (q.length - 2) * 0.05)
+      return round2(0.35 + Math.max(0, bonus))
+    }
+    const avgLen = n / syllables
+    // 平均音节长度 1→0.58, 2→0.76, 3→0.94, 4+→1.0
+    return round2(Math.min(1, 0.4 + avgLen * 0.18))
+  }
+
+  if (isAllPinyinInitials(q)) {
+    const bonus = Math.min(0.2, (q.length - 2) * 0.05)
+    return round2(0.35 + Math.max(0, bonus))
+  }
+
+  let best = 0
+  for (let i = 1; i <= n; i++) if (dp[i] !== NEG) best = i
+  return round2((best / n) * 0.3)
+}
+
+/** 整串能否全部拆成合法声母（zh/ch/sh 双字母优先）。 */
+function isAllPinyinInitials(q: string): boolean {
+  if (q.length < 2) return false
+  let i = 0
+  while (i < q.length) {
+    const two = q.slice(i, i + 2)
+    if (PINYIN_INITIALS.has(two)) { i += 2; continue }
+    if (PINYIN_INITIALS.has(q[i]!)) { i += 1; continue }
+    return false
+  }
+  return i === q.length
+}
+
+function round2(v: number): number {
+  return Math.round(v * 100) / 100
+}
+
+/**
+ * 单臂 UCB 拆分明细（2026-11-21）。
+ *
+ * 为什么要拆：`predictArmWeights` 只给最终标量，界面只能画一根黑条，
+ * 用户看不出 LinUCB 的核心——**利用（已知收益）与探索（不确定度上界）**的
+ * 此消彼长。强化后「收益上升、探索区间收窄」这一关键直觉因此完全不可见。
+ *
+ * 三个字段的关系（与 UCB 公式逐项对应）：
+ *   prior      业务先验基线（各通道静态起点，如 exact 1.4）
+ *   exploitation  theta^T x        —— 已观测到的均值收益（利用项）
+ *   exploration   alpha*sqrt(x^T A_inv x) —— 不确定度上界（探索项）
+ *   ucb         prior + exploitation + exploration（与 predictArmWeights 同值，
+ *               仅差最终的 0.1 下限截断）
+ */
+export interface ArmPredictionBreakdown {
+  prior: number
+  exploitation: number
+  exploration: number
+  ucb: number
+}
+
+/** 各通道静态先验（与 predictArmWeights 的默认参数保持同源）。 */
+export const CHANNEL_PRIORS: Record<RetrievalChannel, number> = {
+  exact: 1.4,
+  fts: 1.0,
+  pinyin: 0.9,
+  semantic: 1.15,
+  personal: 0.3,
+}
+
+/**
+ * 逐通道返回 UCB 的三项拆分，供界面画双段条与 tooltip。
+ * 与 predictArmWeights 共用同一套矩阵运算，数字不会漂移。
+ */
+export function predictArmBreakdown(
+  model: LinUCBModel,
+  query: string,
+  basePriors: Record<RetrievalChannel, number> = CHANNEL_PRIORS
+): Record<RetrievalChannel, ArmPredictionBreakdown> {
+  const x = extractContextFeatures(query)
+  const out = {} as Record<RetrievalChannel, ArmPredictionBreakdown>
+
+  for (const channel of CHANNELS) {
+    const arm = model.arms[channel]
+    const A_inv = invertMatrix(arm.A)
+    const theta = matVecMul(A_inv, arm.b)
+
+    const exploitation = dotProduct(theta, x)
+    const A_inv_x = matVecMul(A_inv, x)
+    const variance = Math.max(0, dotProduct(x, A_inv_x))
+    const exploration = model.alpha * Math.sqrt(variance)
+
+    const prior = basePriors[channel] ?? 1.0
+    const ucb = Math.max(0.1, prior + exploitation + exploration)
+
+    out[channel] = {
+      prior: Number(prior.toFixed(4)),
+      exploitation: Number(exploitation.toFixed(4)),
+      exploration: Number(exploration.toFixed(4)),
+      ucb: Number(ucb.toFixed(4)),
+    }
+  }
+
+  return out
 }

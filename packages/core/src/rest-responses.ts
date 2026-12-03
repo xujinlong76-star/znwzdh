@@ -441,6 +441,25 @@ export const BriefTodayResponse = z.looseObject({
 });
 
 /**
+ * GET /api/brief/history：历史简报时间线（契约 SPEC-brief-history-contract-2026-12-02.md §1）。
+ * days 是 daily_briefs 的当天快照，不做时区换算、不重算 payload；
+ * hasMore 由「取 limit+1 条」判定，不额外 COUNT。
+ */
+export const BriefHistoryResponse = z.looseObject({
+  ok: z.literal(true),
+  days: z.array(z.looseObject({
+    date: z.string(),
+    generatedAt: z.number(),
+    opening: z.string(),
+    openingMode: z.enum(["ai", "template"]),
+    newSites: z.array(BriefNewSitePayload),
+    newSitesScope: z.enum(["today", "recent"]),
+    hotPicks: z.array(BriefHotPickPayload),
+  })),
+  hasMore: z.boolean(),
+});
+
+/**
  * GET /api/drama/calendar：短剧开播日历（快照只读）。
  * status 如实区分 ok / stale（最近一次失败、下发上一日快照）/ empty（还没抓到过）；
  * days 只含未来 14 天，monthPending 只含“仅精确到月”的条目，expired 是
@@ -1313,6 +1332,13 @@ const WorkspacePayload = z.looseObject({
 export const WorkspaceCreateResponse = z.looseObject({
   ok: z.literal(true),
   workspace: WorkspacePayload,
+});
+
+export const WorkspaceUpdateResponse = WorkspaceCreateResponse;
+
+export const WorkspaceDeleteResponse = z.looseObject({
+  ok: z.literal(true),
+  deletedId: z.string(),
 });
 
 /** POST/DELETE /api/workspaces/{id}/members 共用名册回执 */
@@ -2515,7 +2541,7 @@ export const SiteReportKind = z.enum([
   "other",
 ]);
 
-export const SiteReportSource = z.enum(["site-detail", "search"]);
+export const SiteReportSource = z.enum(["site-detail", "search", "peek"]);
 
 export const SiteReportStatus = z.enum(["open", "in_progress", "resolved", "rejected"]);
 
@@ -2643,6 +2669,7 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   // 全网热榜缓存与每日简报：/brief 页与首页简报模块的数据源
   "GET /api/hotlist": { schema: HotlistResponse, name: "HotlistResponse" },
   "GET /api/brief/today": { schema: BriefTodayResponse, name: "BriefTodayResponse" },
+  "GET /api/brief/history": { schema: BriefHistoryResponse, name: "BriefHistoryResponse" },
   // 短剧开播日历：/drama 页“开播日历”区块的数据源（快照只读）
   "GET /api/drama/calendar": { schema: DramaCalendarResponse, name: "DramaCalendarResponse" },
   // 短剧真榜单：/drama 页“三榜”区块的数据源（快照只读）
@@ -2913,6 +2940,8 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
 
   /* 团队空间（名册写回执） */
   "POST /api/workspaces": { schema: WorkspaceCreateResponse, name: "WorkspaceCreateResponse", status: "201" },
+  "PATCH /api/workspaces/{id}": { schema: WorkspaceUpdateResponse, name: "WorkspaceUpdateResponse" },
+  "DELETE /api/workspaces/{id}": { schema: WorkspaceDeleteResponse, name: "WorkspaceDeleteResponse" },
   "POST /api/workspaces/{id}/members": {
     schema: WorkspaceMembersResponse,
     name: "WorkspaceMembersResponse",

@@ -1,43 +1,108 @@
-import NextAuth from 'next-auth'
-import { authConfig, isAdminAccessAllowed, type AdminUserLike } from '@/lib/auth.config'
-import { NextResponse } from 'next/server'
-
-const { auth } = NextAuth(authConfig)
+import { isAdminAccessAllowed, type AdminUserLike } from '@/lib/auth.config'
+import { NextResponse, type NextRequest } from 'next/server'
+import { NAV_VIEW_MODE_COOKIE, parseViewModeCookie } from '@/lib/modular/view-mode-cookie'
 
 /**
- * /admin 页面层守卫。
+ * Edge 中间件（P2 之后）。
  *
- * 此前只判「已登录」：API 层（requireAdmin → verifyAdminSession）已经 fail-closed，
- * 页面层却仍然放行任意登录用户进来，落在一个「进得去但什么都加载不出来」的后台
- * （每个请求都 403）——看起来像系统故障而不是权限不足（方案 P1-11）。
+ * ## 与 P1 的差别
+ * 以前这里 `createAuthHandler(authConfig)` 构造一个 next-auth 实例，用 `auth(cb)`
+ * 包装 /admin 守卫——等于每次 /admin 请求都在 edge 里解一次 JWT。
+ * P2 之后 Web 不持有认证实例，改为**问一次 api 的会话端点**。
  *
- * 现在改为与 API 层同一个 `isAdminAccessAllowed`：未登录 → 去登录页；
- * 已登录但不在白名单 → 回登录页并带 `error=AccessDenied`，由登录页给出明确文案。
+ * ## P0-6 性能优化**未回退**（硬约束）
+ * 首页 `/` 仍然只读 `nav_view_mode` Cookie 决定是否重写到 `/vm/[mode]`，
+ * **完全不进认证路径**——不需要 cookie 解析、不需要网络查询。
+ * 只有 `/admin/*` 才付出会话查询的成本。这条是既有性能决策，改动不碰。
+ *
+ * ## 为什么这里不用 `cookies()` / `readServerSession()`
+ * 中间件没有 `next/headers` 的服务端上下文，且必须在请求进入前返回。
+ * 直接从 `req` 取 cookie 头转发即可，逻辑与 readServerSession 同构但更轻。
  */
-export default auth((req) => {
-  if (req.nextUrl.pathname.startsWith('/admin')) {
-    const user = req.auth?.user as AdminUserLike | undefined
 
-    if (!user) {
-      const callbackUrl = req.url
-      return NextResponse.redirect(
-        new URL(`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`, req.url)
-      )
-    }
+function apiBase(): string {
+  return (
+    process.env.NAVHUB_STORAGE_BASE_URL ??
+    process.env.NAVHUB_API_BASE_URL ??
+    'http://127.0.0.1:8787'
+  ).replace(/\/+$/, '')
+}
 
-    if (!isAdminAccessAllowed(user)) {
-      const callbackUrl = req.url
-      return NextResponse.redirect(
-        new URL(
-          `/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}&error=AccessDenied`,
-          req.url
-        )
-      )
+/** 问 api 要会话；失败/无会话一律返回 null（fail-closed）。 */
+async function fetchAdminUser(req: NextRequest): Promise<AdminUserLike | null> {
+  const cookie = req.headers.get('cookie') ?? ''
+  if (!cookie) return null
+  try {
+    const res = await fetch(apiBase() + '/api/auth-nh/session', {
+      method: 'GET',
+      headers: { cookie, accept: 'application/json' },
+      cache: 'no-store',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!res.ok) return null
+    const data = (await res.json()) as { userId?: unknown; email?: unknown; name?: unknown }
+    if (typeof data.userId !== 'string' || !data.userId) return null
+    return {
+      id: data.userId,
+      email: typeof data.email === 'string' ? data.email : null,
+      name: typeof data.name === 'string' ? data.name : null,
     }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * /admin 页面层守卫：未登录或非白名单一律回登录页。
+ * 与 verifyAdminSession（API 守卫）、admin layout 共用 isAdminAccessAllowed 唯一口径。
+ */
+async function guardAdmin(req: NextRequest): Promise<NextResponse> {
+  const user = await fetchAdminUser(req)
+
+  if (!user) {
+    const callbackUrl = req.url
+    return NextResponse.redirect(
+      new URL(`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`, req.url),
+    )
+  }
+
+  if (!isAdminAccessAllowed(user)) {
+    const callbackUrl = req.url
+    return NextResponse.redirect(
+      new URL(
+        `/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}&error=AccessDenied`,
+        req.url,
+      ),
+    )
   }
   return NextResponse.next()
-})
+}
+
+/**
+ * 统一入口（P0-6 优化，未回退）：
+ * - 首页 `/` 仅读取 `nav_view_mode` Cookie 决定是否透明重写到 `/vm/[mode]`，
+ *   **不进入任何认证路径**，彻底省去每次首页请求的会话/JWT 解码开销；
+ * - 仅 `/admin/*` 路由执行管理员鉴权（一次会话端点查询）。
+ */
+export function resolveHomeViewModeRewrite(req: NextRequest): NextResponse | null {
+  if (req.nextUrl.pathname !== '/') return null
+  const mode = parseViewModeCookie(req.cookies.get(NAV_VIEW_MODE_COOKIE)?.value)
+  if (mode && mode !== 'standard') {
+    return NextResponse.rewrite(new URL(`/vm/${mode}`, req.nextUrl))
+  }
+  return NextResponse.next()
+}
+
+export default async function proxy(req: NextRequest): Promise<NextResponse> {
+  const homeResponse = resolveHomeViewModeRewrite(req)
+  if (homeResponse) return homeResponse
+  if (req.nextUrl.pathname.startsWith('/admin')) {
+    return guardAdmin(req)
+  }
+  return NextResponse.next()
+}
 
 export const config = {
-  matcher: ['/admin/:path*'],
+  matcher: ['/admin/:path*', '/'],
 }

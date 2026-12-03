@@ -81,6 +81,10 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       // 注册标题取合规短名「AI 短剧创作」（5.5 单位；原标题 9.5 单位超 7 单位上限，
       // 且「漫剧」是口语缩写）；线上标题走 legacyTitles 继续解析，不改用户已见的目录名。
       { slug: "ai-drama-creation", title: "AI 短剧创作", titleEn: "AI Drama Creation", description: "从剧本到成片的 AI 短剧、AI 漫剧一站式创作平台", legacyTitles: ["AI 短剧与漫剧创作"] },
+      // 2026-11-29 P1 清洗切片 3：AI 视频剪辑与编辑（3 站）、AI 图像编辑（1 站）为真实错类修正。
+      // 注册标题取合规短名（「AI 视频剪辑与编辑」8.5 单位超 7 单位上限）；线上标题走 legacyTitles 继续解析。
+      { slug: "ai-video-editing", title: "AI 视频剪辑", titleEn: "AI Video Editing", description: "AI 驱动的视频剪辑、重构、短视频生产工具", legacyTitles: ["AI 视频剪辑与编辑"] },
+      { slug: "ai-image-editing", title: "AI 图像编辑", titleEn: "AI Image Editing", description: "AI 驱动的图像编辑、抠图、后期处理工具" },
     ],
   },
   {
@@ -194,6 +198,10 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       { slug: "three-d-and-ar", title: "3D 与 AR 设计", titleEn: "3D & AR Design", description: "三维、动效与沉浸式设计工具", legacyTitles: ["3D 与动效设计", "3D 与 AR/VR 设计"] },
       { slug: "design-blogs", title: "设计博客案例", titleEn: "Design Blogs & Cases", description: "设计媒体、团队博客与案例库", legacyTitles: ["网页与交互评审", "设计资讯与学习", "设计团队博客与案例库"] },
       { slug: "user-research", title: "用研与可用性", titleEn: "User Research & Usability", description: "调研方法、可用性测试与研究资讯", altLabels: ["用户体验"], legacyTitles: ["用户体验调研方法"] },
+      // 2026-11-29 P1 清洗切片 3：在线设计与图片工具（4 站）、专业设计软件（1 站）为真实错类修正。
+      // 注册标题取合规短名（「在线设计与图片工具」9 单位超 7 单位上限）；线上标题走 legacyTitles 继续解析。
+      { slug: "online-design-tools", title: "在线设计工具", titleEn: "Online Design Tools", description: "浏览器端在线设计、修图、压缩、格式转换工具", legacyTitles: ["在线设计与图片工具"] },
+      { slug: "professional-design-software", title: "专业设计软件", titleEn: "Professional Design Software", description: "专业级桌面/云端设计软件（矢量、排版、3D 等）" },
     ],
   },
   {
@@ -222,6 +230,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       // 注意：它与「协作文档」「笔记与知识库」概念重叠（11 站里既有腾讯文档/飞书，
       // 也有 Notion/Obsidian 等笔记工具）——线上叶子就是这么合着用的，先如实收进树；
       // 拆成两叶是动用户可见目录的大手术，留待以后单独决策，不在本轮顺手拆。
+      { slug: "tasks-and-todo", title: "任务管理与待办", titleEn: "Tasks & To-do", description: "待办清单、任务管理与日程提醒" },
       { slug: "online-docs", title: "在线文档与表格", titleEn: "Online Docs", description: "多人协作的在线文档、表格与知识库" },
     ],
   },
@@ -271,6 +280,8 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       // 移过来，cn-daily-navigation 包的「求职招聘」类目此后解析到本叶（与线上位置一致）。
       { slug: "job-hunting", title: "求职招聘", titleEn: "Job Hunting", description: "主流招聘平台与在线简历制作工具" },
       { slug: "exam-prep", title: "考试备考", titleEn: "Exam Prep", description: "公务员、考研等考试的官方报名入口与备考平台" },
+      // 2026-11-29 P1 清洗切片 3：网络小说与阅读（8 站，影音娱乐网络小说整组错类移入）。
+      { slug: "web-novels-reading", title: "网络小说与阅读", titleEn: "Web Novels Reading", description: "网络小说阅读、投稿、连载平台" },
     ],
   },
   {
@@ -412,8 +423,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       { slug: "overseas-streaming", title: "海外流媒体", titleEn: "Overseas Streaming", description: "境外流媒体与区域片库", legacyTitles: ["海外流媒体"] },
       { slug: "cinema-ticketing", title: "影院票务", titleEn: "Cinema Ticketing", description: "院线、排片与购票平台", legacyTitles: ["电影院线与购票"] },
       { slug: "film-criticism", title: "影评媒体", titleEn: "Film Criticism", description: "影评刊物、行业观察与影史资料", legacyTitles: ["影视行业与影评媒体"] },
-      // 2026-11-11：基线/线上目录已有的实叶「网络小说」（8 站），权威树一直没收。
-      { slug: "web-novels", title: "网络小说", titleEn: "Web Novels", description: "主流网络小说阅读与投稿平台" },
+      { slug: "video-platforms", title: "视频平台", titleEn: "Video Platforms", description: "综合视频社区与中长视频平台" },
     ],
   },
   {
@@ -464,6 +474,9 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       // 2026-11-11：基线/线上目录已有的实叶「跨境电商」（7 站），权威树一直没收。
       // 注意与「跨境海淘」概念重叠（海淘即面向消费者的跨境电商）；线上叶子就是这么用的，
       // 先如实收进树，拆/合是动用户可见目录的决定，留待以后单独决策。
+      // P1: 新增叶子（导航同步）
+      { slug: "store-building", title: "独立站建站", titleEn: "Store Building", description: "独立站建站与品牌官网搭建工具" },
+      { slug: "food-and-dining", title: "美食与餐饮", titleEn: "Food & Dining", description: "餐厅、外卖与美食点评平台" },
       { slug: "cross-border-ecommerce", title: "跨境电商", titleEn: "Cross-border Ecommerce", description: "海外购物平台与跨境卖货、开店入口" },
     ],
   },
@@ -506,6 +519,11 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       // 不能进注册标题；线上标题「免费短剧」走 legacyTitles 继续解析，不改用户已见的目录名。
       { slug: "short-drama-free", title: "畅看短剧", titleEn: "Free Short Dramas", description: "看广告免费看全集的短剧平台", legacyTitles: ["免费短剧"] },
       { slug: "short-drama-platform", title: "平台短剧", titleEn: "Short Drama Platform", description: "长视频、短视频平台内的短剧频道与海外短剧平台" },
+      // 2026-11-26 P0 A 线：基线新增「创作者分发与变现」二级（爱奇艺号/优酷内容合作平台/
+      // 抖音创作者中心/快手创作者服务平台，4 站），权威树跟进补叶。注册标题取合规短名
+      // 「分发与变现」（5 单位 ≤ 7 单位上限）；基线标题「创作者分发与变现」8 单位超限，
+      // 走 legacyTitles 继续解析，不改用户已见的目录名（与「畅看短剧」/「免费短剧」同款做法）。
+      { slug: "short-drama-distribute", title: "分发与变现", titleEn: "Distribution & Monetization", description: "创作者的分发与变现后台：内容上架、分账结算、数据与商单", legacyTitles: ["创作者分发与变现"] },
     ],
   },
 ];

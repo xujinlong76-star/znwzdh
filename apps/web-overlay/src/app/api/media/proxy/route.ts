@@ -1,4 +1,5 @@
 import { isSafeMediaHost, verifyMediaSignature } from '@/lib/media-proxy'
+import { safeFetch, SsrfBlockedError } from '@/lib/ssrf-guard'
 import { envPositiveInt } from '@/lib/stream-budget'
 import { createHash } from 'node:crypto'
 
@@ -46,6 +47,11 @@ const ALLOWED_CONTENT_TYPES = new Set([
   'image/x-icon',
   'image/vnd.microsoft.icon'
 ])
+
+function matchesRootDomain(hostname: string, roots: readonly string[]): boolean {
+  const h = hostname.toLowerCase().replace(/\.$/, '')
+  return roots.some((root) => h === root || h.endsWith(`.${root}`))
+}
 
 // 并发控制与在途请求合并，防止首屏 50+ 封面同时轰炸打爆 Node.js Socket 导致 68 秒 HMR 卡死
 const inFlightRequests = new Map<string, Promise<FetchOutcome>>()
@@ -137,31 +143,64 @@ async function fetchWithRedirectGuard(
   baseHeaders: Record<string, string>,
   maxHops = 3
 ): Promise<Response> {
-  let current = startUrl
-  for (let hop = 0; hop <= maxHops; hop++) {
-    const parsed = new URL(current)
-    if (!isSafeMediaHost(parsed.hostname)) {
-      // 用一个不可能成功的合成响应让上层统一走 failed 分支，不抛未捕获异常
-      return new Response(null, { status: 403 })
-    }
-    const res = await fetch(current, {
-      headers: baseHeaders,
-      signal: AbortSignal.timeout(6000),
-      redirect: 'manual'
-    })
-    if (res.status < 300 || res.status >= 400) return res
-    const location = res.headers.get('location')
-    if (!location) return res
-    const next = new URL(location, current).toString()
-    // 跨源重定向不携带 Referer/Origin（避免把 B 站凭据带到第三方）
-    const nextHost = new URL(next).hostname
-    if (nextHost !== parsed.hostname) {
-      delete baseHeaders['Referer']
-      delete baseHeaders['Origin']
-    }
-    current = next
+  /**
+   * 2026-11-21：改用统一出口 safeFetch。
+   *
+   * 旧实现自己写了一个 redirect 循环 + isSafeMediaHost 白名单，
+   * 但与 packages/ai 的 SSRF 层是两份代码：它没有连接级 IP 钉扎
+   * （DNS Rebinding 可绕过），也没有响应体积上限。CodeQL 因此把这个
+   * 裸 fetch 标成 Critical。
+   *
+   * 新实现把两件事交给 safeFetch，本函数只负责：
+   *  - 把媒体域名白名单翻译成 allowedHosts（保留 isSafeMediaHost 更细的
+   *    子域规则：safeFetch 的白名单按 *.example.com 匹配，媒体图床
+   *    用的是显式集合，这里做一次前缀拼接）；
+   *  - 把 SafeFetchResult 还原成 Response，维持调用方契约。
+   */
+  const parsed = new URL(startUrl)
+  if (!isSafeMediaHost(parsed.hostname)) {
+    // 合成 403 让上层统一走 failed 分支，不抛未捕获异常
+    return new Response(null, { status: 403 })
   }
-  return new Response(null, { status: 403 })
+  try {
+    const result = await safeFetch(startUrl, {
+      timeoutMs: 6000,
+      maxRedirects: maxHops,
+      maxBytes: 8 * 1024 * 1024,
+      headers: baseHeaders,
+    })
+    // 校验每一跳重定向与最终落地地址仍在媒体域名白名单内，防止白名单图床开放重定向跨出允许域
+    for (const hopUrl of [...(result.redirects ?? []), result.finalUrl]) {
+      if (!hopUrl) continue
+      let hopHost = ''
+      try {
+        hopHost = new URL(hopUrl).hostname
+      } catch {
+        return new Response(null, { status: 403 })
+      }
+      if (!isSafeMediaHost(hopHost)) {
+        return new Response(null, { status: 403 })
+      }
+    }
+    const headers: Record<string, string> = {}
+    const ct = result.headers.get('content-type')
+    if (ct) headers['content-type'] = ct
+    const cc = result.headers.get('cache-control')
+    if (cc) headers['cache-control'] = cc
+    // 收口到 safeFetch 时曾只透传上面两个头，把 content-length 一并丢了：
+    // 上层 GET 的「Content-Length 预检直接 413、不开始读体」随之失效，
+    // 只能等 readBodyWithLimit 把整段体读进内存才拒。safeFetch 已按
+    // maxBytes 截断过响应体，回显声明值不会让大文件真正进内存。
+    const cl = result.headers.get('content-length')
+    if (cl) headers['content-length'] = cl
+    // Uint8Array 在 TS 的 lib.dom 里不是合法 BodyInit（缺 BufferSource 判别），
+    // 运行时完全合法；用 Blob 包一层既满足类型又不复制额外内存语义。
+    return new Response(new Blob([result.body as BlobPart]), { status: result.status, headers })
+  } catch (err) {
+    // 被 SSRF 防线拦下的一律折成 403，与旧实现行为一致
+    if (err instanceof SsrfBlockedError) return new Response(null, { status: 403 })
+    throw err
+  }
 }
 
 export async function GET(request: Request) {
@@ -215,6 +254,8 @@ export async function GET(request: Request) {
           'Content-Length': String(cached.buffer.length),
           'ETag': cached.etag,
           'Cache-Control': 'public, max-age=604800, stale-while-revalidate=86400',
+          'Content-Security-Policy': "default-src 'none'; sandbox",
+          'X-Content-Type-Options': 'nosniff',
           'X-Media-Cache': 'HIT'
         }
       })
@@ -232,13 +273,13 @@ export async function GET(request: Request) {
         try {
           const upstreamHeaders: Record<string, string> = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
-            'Accept': 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8'
+            'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'
           }
 
-          if (parsedUrl.hostname.includes('hdslb.com') || parsedUrl.hostname.includes('bilibili.com')) {
+          if (matchesRootDomain(parsedUrl.hostname, ['hdslb.com', 'bilibili.com'])) {
             upstreamHeaders['Referer'] = 'https://www.bilibili.com/'
             upstreamHeaders['Origin'] = 'https://www.bilibili.com'
-          } else if (parsedUrl.hostname.includes('ytimg.com') || parsedUrl.hostname.includes('youtube.com')) {
+          } else if (matchesRootDomain(parsedUrl.hostname, ['ytimg.com', 'youtube.com'])) {
             upstreamHeaders['Referer'] = 'https://www.youtube.com/'
           }
 
@@ -336,6 +377,8 @@ export async function GET(request: Request) {
         'Content-Length': String(buffer.length),
         'ETag': etag,
         'Cache-Control': 'public, max-age=604800, stale-while-revalidate=86400',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+        'X-Content-Type-Options': 'nosniff',
         'X-Media-Cache': 'MISS'
       }
     })

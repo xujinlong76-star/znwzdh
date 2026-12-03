@@ -80,6 +80,14 @@ const decisionFor = (route: RouteEntry) =>
  *   - 根本不该匿名可写？       → 把 scope 提成 write/admin。
  */
 const ANON_WRITE_SNAPSHOT: readonly string[] = [
+  // better-auth 认证端点（ADR-0012 P2）：catch-all 注册形态是多方法数组，routeKey
+  // 把方法逗号拼成 "GET,POST,PUT,PATCH,DELETE /api/auth/*"。总管裁决批准入账：
+  // 认证端点天然匿名可写（sign-up/sign-in/OAuth 回调/验证），拒绝即无人能注册登录；
+  // 写面限 auth 域、不触共享数据；handler 内部自带 fail-closed 与速率语义
+  // （401/限流由 better-auth 与既有 onRequest 链承担）。策略表判定为 user-write
+  // （public-scope），故只进本快照、不进 PUBLIC_INSTANCE_WRITE_ROUTES（后者是
+  // instance-write 账本，登记进去反而与逐条交叉验证冲突）。
+  "GET,POST,PUT,PATCH,DELETE /api/auth/*",
   // 对照表分享（Batch 4 Phase 2 P2-4）：只改调用者自己的分享——处理器内
   // requireAskIdentity（匿名 401）+ owner 校验（跨 owner 404）；公开级只表示
   // 「登录前可见入口」，与 /pub 同口径（2026-11-15 复核登记）。
@@ -115,6 +123,7 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "DELETE /api/sites/:id/price",
   "DELETE /api/user/ai/config",
   "DELETE /api/vault/sync",
+  "DELETE /api/workspaces/:id",
   "DELETE /api/workspaces/:id/members/:userId",
   // 对照表分享（Batch 4 Phase 2 P2-4）：上下线只改调用者自己的分享，
   // 与上 DELETE 处同口径（匿名 401、跨 owner 404）。
@@ -125,6 +134,7 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "PATCH /api/me/settings",
   // 公开导航页（Batch 3 第 6 项）：上下线只改调用者自己的发布关系（见上 DELETE 处注释）。
   "PATCH /api/public-pages/:slug",
+  "PATCH /api/workspaces/:id",
   "POST /api/account/forgot-password",
   "POST /api/account/login",
   "POST /api/account/register",

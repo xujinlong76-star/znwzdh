@@ -224,11 +224,18 @@ export interface NavigationSubItem {
   description?: string
   icon?: string
   useDefaultIcon?: boolean
-  enabled: boolean
+  /**
+   * 是否启用。缺省即启用（2026-12-01 首屏 payload 瘦身：4,823 条里 `true` 占
+   * 绝大多数，序列化出来是纯噪音，processNavigationSubItem 只在 `false` 时写出）。
+   * 所有消费方都必须按 `!== false` 判定，不得写成 `if (item.enabled)`。
+   */
+  enabled?: boolean
   tags?: string[]
   /**
-   * 中枢站点 id（03 §2.3 步骤 2）：情况一 hubId = id（W1 实测）。
-   * processNavigationSubItem 原样透传；卡片健康徽标的映射键。
+   * 中枢站点 id。**缺省即等于 `id`**（2026-12-01 首屏瘦身：hubId===id 时不再
+   * 重复写一份 36 位 UUID，省 183KB）。所有消费方必须按 `item.hubId ?? item.id` 取，
+   * 不得直接 `item.hubId` 用——它在最常见的情况下是 undefined。
+   * 首访/分片场景真出现不同 id 时才透传；本约定当前无消费方，首个消费方必须用 `?? id`。
    */
   hubId?: string
   actions?: SiteAction[]

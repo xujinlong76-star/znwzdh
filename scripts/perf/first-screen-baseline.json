@@ -1,0 +1,64 @@
+{
+  "note": "W301 首屏 HTML 体积基线（同机 A/B；跨机须重采）。阈值=maxObserved×(1+slack)。",
+  "machineFingerprint": "DESKTOP-F303DLJ|win32|x64|node-v24.22.2",
+  "collectedAt": "2026-12-02T04:27:19.535Z",
+  "base": "http://127.0.0.1:3847",
+  "slack": 1,
+  "pages": [
+    {
+      "key": "/",
+      "url": "/",
+      "samples": [
+        3153266,
+        3153266,
+        3153266
+      ],
+      "median": 3153266,
+      "maxObserved": 3153266
+    },
+    {
+      "key": "/search",
+      "url": "/search?q=github",
+      "samples": [
+        85943,
+        245004,
+        245004
+      ],
+      "median": 245004,
+      "maxObserved": 245004
+    },
+    {
+      "key": "/category/[slug]",
+      "url": "/category/reg-ai-tools",
+      "samples": [
+        77975,
+        353220,
+        353220
+      ],
+      "median": 353220,
+      "maxObserved": 353220
+    },
+    {
+      "key": "/hot",
+      "url": "/hot",
+      "samples": [
+        325574,
+        325574,
+        325574
+      ],
+      "median": 325574,
+      "maxObserved": 325574
+    },
+    {
+      "key": "/brief",
+      "url": "/brief",
+      "samples": [
+        640067,
+        640067,
+        640067
+      ],
+      "median": 640067,
+      "maxObserved": 640067
+    }
+  ]
+}

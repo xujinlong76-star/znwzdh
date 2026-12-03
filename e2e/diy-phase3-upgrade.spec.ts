@@ -1,0 +1,327 @@
+import { test, expect, type Page, type Locator } from '@playwright/test';
+
+const BASE_URL = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000';
+const MOD_KEY = process.platform === 'darwin' ? 'Meta' : 'Control';
+const LAYOUT_STORAGE_KEY = 'navhub_home_diy_config_v3';
+const FEATURE_MASK_KEY = 'navhub_feature_mask_v1';
+const LOCAL_PACKS_KEY = 'navhub_local_layout_packs_v2';
+
+async function armCleanStorageOnce(page: Page) {
+  await page.addInitScript(
+    ({ k1, k2, k3 }) => {
+      if (!sessionStorage.getItem('__e2e_diy_p3_clean__')) {
+        localStorage.removeItem(k1);
+        localStorage.removeItem(k2);
+        localStorage.removeItem(k3);
+        sessionStorage.setItem('__e2e_diy_p3_clean__', '1');
+      }
+    },
+    { k1: LAYOUT_STORAGE_KEY, k2: FEATURE_MASK_KEY, k3: LOCAL_PACKS_KEY }
+  );
+}
+
+async function enterDiyMode(page: Page) {
+  const toolbar = page.getByTestId('diy-toolbar');
+  if (await toolbar.isVisible().catch(() => false)) return;
+
+  const hydratedPill = page.getByText('实时协同就绪').first();
+  if (await hydratedPill.count().catch(() => 0)) {
+    await hydratedPill.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
+  } else {
+    await page.waitForTimeout(800);
+  }
+
+  const toggleBtn = page.getByTestId('diy-toggle-btn').first();
+  if (await toggleBtn.isVisible().catch(() => false)) {
+    const startBtn = page.getByRole('button', { name: '开启 DIY', exact: true });
+    await toggleBtn.click();
+    const winner = await Promise.race([
+      startBtn.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'dialog' as const),
+      toolbar.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'toolbar' as const),
+    ]).catch(() => 'none' as const);
+    if (winner === 'dialog') {
+      await startBtn.click();
+    } else if (winner === 'none') {
+      await page.keyboard.press(`${MOD_KEY}+e`);
+    }
+  } else {
+    await page.locator('body').click({ position: { x: 10, y: 10 } });
+    await page.keyboard.press(`${MOD_KEY}+e`);
+  }
+  await expect(toolbar).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('[data-bento-canvas="rgl"]')).toBeVisible({ timeout: 20_000 });
+}
+
+async function smoothDragTo(
+  page: Page,
+  source: Locator,
+  target: Locator,
+  options?: {
+    targetPosition?: { xRatio?: number; yRatio?: number };
+    steps?: number;
+    holdMs?: number;
+  }
+) {
+  await source.scrollIntoViewIfNeeded();
+  const srcBox = await source.boundingBox();
+  const dstBox = await target.boundingBox();
+  if (!srcBox || !dstBox) throw new Error('拖拽元素或目标元素未渲染');
+
+  const startX = srcBox.x + srcBox.width / 2;
+  const startY = srcBox.y + srcBox.height / 2;
+  const endX = dstBox.x + dstBox.width * (options?.targetPosition?.xRatio ?? 0.5);
+  const endY = dstBox.y + dstBox.height * (options?.targetPosition?.yRatio ?? 0.5);
+
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX + 10, startY + 2, { steps: 3 });
+  await page.waitForTimeout(80);
+  await page.mouse.move(endX, endY, { steps: options?.steps ?? 16 });
+  await page.waitForTimeout(options?.holdMs ?? 150);
+  await page.mouse.up();
+  await page.waitForTimeout(250);
+}
+
+async function getCardIdsInBlock(block: Locator): Promise<string[]> {
+  return block.getByTestId('site-card').evaluateAll((els) =>
+    els.map((el) => el.getAttribute('data-site-id') || '')
+  );
+}
+
+test.describe('DIY 排版工坊 - Phase 3', () => {
+  test.beforeEach(async ({ page }, testInfo) => {
+    test.setTimeout(150_000);
+    if (!testInfo.project.name.includes('mobile')) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
+    await armCleanStorageOnce(page);
+    await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('layout-block').first()).toBeVisible({ timeout: 25_000 });
+  });
+
+  test('3.1 Bento 异形卡变形（2×1 / 2×2）、窄容器自动降级防溢出与拖拽持久化 @desktop-only', async ({ page }) => {
+    await enterDiyMode(page);
+    const block = page.getByTestId('layout-block').first();
+    const firstCard = block.getByTestId('site-card').nth(0);
+    const secondCard = block.getByTestId('site-card').nth(1);
+    const firstId = (await firstCard.getAttribute('data-site-id'))!;
+
+    const base1x1Box = (await secondCard.boundingBox())!;
+
+    // 切换第一张卡为 2x1
+    await firstCard.hover();
+    await firstCard.getByTestId('card-span-2x1').click();
+    const card2x1 = block.locator(`[data-testid="site-card"][data-site-id="${firstId}"]`);
+    await expect(card2x1).toHaveAttribute('data-bento-span', '2x1');
+    const box2x1 = (await card2x1.boundingBox())!;
+    expect(box2x1.width).toBeGreaterThan(base1x1Box.width * 1.5);
+
+    // 切换为 2x2
+    await card2x1.hover();
+    await card2x1.getByTestId('card-span-2x2').click();
+    await expect(card2x1).toHaveAttribute('data-bento-span', '2x2');
+    const box2x2 = (await card2x1.boundingBox())!;
+    expect(box2x2.width).toBeGreaterThan(base1x1Box.width * 1.5);
+    expect(box2x2.height).toBeGreaterThan(base1x1Box.height * 1.2);
+
+    // 切到窄屏单列（390px）验证 2x2 自动降级不撑破边框、无横向溢出
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(350);
+    const narrowCardBox = (await card2x1.boundingBox())!;
+    const narrowBlockBox = (await block.boundingBox())!;
+    expect(narrowCardBox.x + narrowCardBox.width).toBeLessThanOrEqual(narrowBlockBox.x + narrowBlockBox.width + 4);
+    const hasOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
+    );
+    expect(hasOverflow).toBe(false);
+
+    // 切回宽屏并拖拽异形卡重排，刷新页面确认 2x2 与新顺序均持久化
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(350);
+    await smoothDragTo(page, card2x1, block.getByTestId('site-card').nth(2), {
+      targetPosition: { xRatio: 0.85, yRatio: 0.5 },
+    });
+    await page.waitForTimeout(450);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const persistedCard = page.locator(`[data-testid="site-card"][data-site-id="${firstId}"]`).first();
+    await expect(persistedCard).toBeVisible({ timeout: 20_000 });
+    await expect(persistedCard).toHaveAttribute('data-bento-span', '2x2');
+  });
+
+  test('3.2 拖拽悬停 450ms 合并微型文件夹、展开重命名、移出自动解散与 Ctrl+Z 撤销', async ({ page }) => {
+    await enterDiyMode(page);
+    const block = page.getByTestId('layout-block').first();
+    const cardA = block.getByTestId('site-card').nth(0);
+    const cardB = block.getByTestId('site-card').nth(1);
+    const idA = (await cardA.getAttribute('data-site-id'))!;
+    const idB = (await cardB.getAttribute('data-site-id'))!;
+
+    // 拖卡片 A 至卡片 B 中心（50%）并持续悬停 520ms (> 400ms 阈值) 后松手
+    await smoothDragTo(page, cardA, cardB, {
+      targetPosition: { xRatio: 0.5, yRatio: 0.5 },
+      holdMs: 550,
+    });
+
+    // 验证生成微型文件夹且呈现 2×2 四宫格拼图
+    const folder = block.getByTestId('folder-card').first();
+    await expect(folder).toBeVisible({ timeout: 8_000 });
+    await expect(folder.getByTestId('folder-mosaic')).toBeVisible();
+
+    // 点击打开文件夹，验证包含 A 与 B
+    await folder.getByTestId('folder-open-trigger').click();
+    const popover = page.getByTestId('folder-popover');
+    await expect(popover).toBeVisible();
+    await expect(popover.locator(`[data-testid="folder-child-site"][data-site-id="${idA}"]`)).toBeVisible();
+    await expect(popover.locator(`[data-testid="folder-child-site"][data-site-id="${idB}"]`)).toBeVisible();
+
+    // 重命名文件夹
+    await popover.getByTestId('folder-title-btn').click();
+    const titleInput = popover.getByTestId('folder-title-input');
+    await titleInput.fill('核心对话合集');
+    await titleInput.press('Enter');
+    await expect(popover.getByText('核心对话合集')).toBeVisible();
+
+    // 移出卡片 A → 剩余 1 张卡时自动解散文件夹
+    await popover.locator(`[data-testid="folder-extract-site"][data-extract-site-id="${idA}"]`).click();
+    await expect(block.getByTestId('folder-card')).toHaveCount(0);
+    await expect(block.locator(`[data-testid="site-card"][data-site-id="${idA}"]`)).toBeVisible();
+    await expect(block.locator(`[data-testid="site-card"][data-site-id="${idB}"]`)).toBeVisible();
+
+    // 连续 Ctrl+Z 撤销解散、撤销重命名、撤销合并
+    await page.keyboard.press(`${MOD_KEY}+z`);
+    await expect(block.getByTestId('folder-card')).toHaveCount(1);
+    await page.keyboard.press(`${MOD_KEY}+z`);
+    await page.keyboard.press(`${MOD_KEY}+z`);
+    await expect(block.getByTestId('folder-card')).toHaveCount(0);
+  });
+
+  test('3.3 多选卡片浮现批处理浮条 + 批量移动至目标分类 + 单次 Ctrl+Z 原子撤回', async ({ page }) => {
+    await enterDiyMode(page);
+    const block0 = page.getByTestId('layout-block').nth(0);
+    const block1 = page.getByTestId('layout-block').nth(1);
+    const targetBlockId = (await block1.getAttribute('data-block-id'))!;
+
+    const before0 = await getCardIdsInBlock(block0);
+    const pickedIds = before0.slice(0, 3);
+
+    // 使用 Mod+Click + Shift+Click 连续选中 3 张卡片
+    await block0.getByTestId('site-card').nth(0).click({ modifiers: [MOD_KEY] });
+    await block0.getByTestId('site-card').nth(2).click({ modifiers: ['Shift'] });
+
+    const batchBar = page.getByTestId('diy-batch-bar');
+    await expect(batchBar).toBeVisible();
+    await expect(batchBar.getByTestId('diy-batch-count')).toContainText('已选 3 项');
+
+    // 通过批处理浮条一键移至第 2 个分类（原子单步历史）
+    await batchBar.getByTestId('batch-btn-move').click();
+    await page.getByTestId(`batch-move-target-${targetBlockId}`).click();
+
+    await expect.poll(async () => getCardIdsInBlock(block0)).not.toContain(pickedIds[0]);
+    const after1 = await getCardIdsInBlock(block1);
+    for (const id of pickedIds) {
+      expect(after1).toContain(id);
+    }
+
+    // 单次 Ctrl+Z 一次性全部撤回这 3 张卡片
+    await page.keyboard.press(`${MOD_KEY}+z`);
+    await expect
+      .poll(async () => {
+        const ids = await getCardIdsInBlock(block0);
+        return pickedIds.every((id) => ids.includes(id));
+      })
+      .toBe(true);
+  });
+
+  test('3.4 声明式插件包导出、XSS 安全拦截、双模式导入与「插件精选」本地包闭环 @desktop-only', async ({ page }) => {
+    test.setTimeout(240_000);
+    await enterDiyMode(page);
+    const block0 = page.getByTestId('layout-block').nth(0);
+    const firstCard = block0.getByTestId('site-card').nth(0);
+    const spanSiteId = (await firstCard.getAttribute('data-site-id'))!;
+
+    // 1) 构造含 2×1 异形卡 + 微型文件夹的排版
+    await firstCard.hover();
+    await firstCard.getByTestId('card-span-2x1').click();
+    await expect(block0.locator(`[data-testid="site-card"][data-site-id="${spanSiteId}"]`)).toHaveAttribute(
+      'data-bento-span',
+      '2x1'
+    );
+
+    // 选中第 2、3 张卡片一键打包为文件夹
+    await block0.getByTestId('site-card').nth(1).click({ modifiers: [MOD_KEY] });
+    await block0.getByTestId('site-card').nth(2).click({ modifiers: [MOD_KEY] });
+    await page.getByTestId('batch-btn-pack-folder').click();
+    await expect(block0.getByTestId('folder-card').first()).toBeVisible();
+
+    // 2) 打开「打包与分享布局」弹窗，导出 JSON 并保存到「插件精选」
+    await page.getByTestId('diy-btn-pack-studio').click();
+    const dialog = page.getByTestId('layout-pack-studio-dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByTestId('pack-name-input').fill('Phase3全栈测试工作台');
+    const exportedJson = await dialog.getByTestId('pack-exported-json').textContent();
+    expect(exportedJson).toBeTruthy();
+    const parsedPack = JSON.parse(exportedJson!);
+    expect(parsedPack.packSchemaVersion).toBe(2);
+    expect(parsedPack.meta.stats.folderCount).toBeGreaterThanOrEqual(1);
+    expect(parsedPack.meta.stats.bentoCardCount).toBeGreaterThanOrEqual(1);
+    expect(parsedPack.layout.trash).toBeUndefined();
+
+    // 保存至本地插件预设
+    await dialog.getByTestId('pack-btn-save-local').click();
+
+    // 3) 校验非法 javascript: XSS 链接被严格拦截
+    await dialog.getByTestId('pack-tab-import').click();
+    const evilPack = {
+      ...parsedPack,
+      inlineCustomSites: {
+        xss_site: { title: 'Evil', url: 'javascript:alert(1)' },
+      },
+    };
+    await dialog.getByTestId('pack-import-textarea').fill(JSON.stringify(evilPack));
+    await dialog.getByTestId('pack-btn-validate').click();
+    await expect(dialog.getByTestId('pack-import-error')).toBeVisible();
+    await expect(dialog.getByTestId('pack-import-error')).toContainText('安全拦截');
+
+    // 关闭弹窗，前往 /marketplace 验证本地包在插件精选/市场中可见
+    await page.keyboard.press('Escape');
+    await page.goto(`${BASE_URL}/marketplace`, { waitUntil: 'domcontentloaded' });
+    const localCard = page.getByTestId('local-layout-pack-card').filter({ hasText: 'Phase3全栈测试工作台' });
+    await expect(localCard).toBeVisible({ timeout: 20_000 });
+    await expect(localCard).toContainText('我的创作 / 本地包');
+
+    // 4) 清空本地布局回到干净态，分别验证「覆盖应用」与「追加合并」双模式
+    await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+    await page.evaluate((k) => localStorage.removeItem(k), LAYOUT_STORAGE_KEY);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await enterDiyMode(page);
+
+    const initialBlockCount = await page.getByTestId('layout-block').count();
+
+    await page.getByTestId('diy-btn-pack-studio').click();
+    const importDialog = page.getByTestId('layout-pack-studio-dialog');
+    await importDialog.getByTestId('pack-tab-import').click();
+    await importDialog.getByTestId('pack-import-textarea').fill(exportedJson!);
+    await importDialog.getByTestId('pack-btn-validate').click();
+    await expect(importDialog.getByTestId('pack-import-preview')).toBeVisible();
+    await importDialog.getByTestId('pack-btn-apply-overwrite').click();
+
+    // 覆盖应用后异形卡与文件夹均完整复现
+    await expect(page.locator(`[data-testid="site-card"][data-site-id="${spanSiteId}"]`).first()).toHaveAttribute(
+      'data-bento-span',
+      '2x1'
+    );
+    await expect(page.getByTestId('folder-card').first()).toBeVisible();
+
+    // 追加合并到画布底部：原区块保持不变，底部新增重映射区块
+    await page.getByTestId('diy-btn-pack-studio').click();
+    await importDialog.getByTestId('pack-tab-import').click();
+    await importDialog.getByTestId('pack-import-textarea').fill(exportedJson!);
+    await importDialog.getByTestId('pack-btn-validate').click();
+    await importDialog.getByTestId('pack-btn-apply-append').click();
+
+    await expect
+      .poll(async () => page.getByTestId('layout-block').count(), { timeout: 10_000 })
+      .toBeGreaterThan(initialBlockCount);
+  });
+});

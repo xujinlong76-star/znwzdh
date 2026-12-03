@@ -16,32 +16,60 @@ import { join } from 'node:path'
 
 const SRC = join(import.meta.dirname, '..', 'src')
 const code = readFileSync(join(SRC, 'components', 'navigation-card.tsx'), 'utf8')
+const controller = readFileSync(join(SRC, 'components', 'site-item-shell.tsx'), 'utf8')
 
 describe('卡片标题站内详情内链', () => {
+  // S2 迁移（2026-11-26）：标准档标题内链经 SiteCard href/titleLinkProps 传
+  // （href={hasSiteDetail ? siteDetailHref : undefined} 形态），紧凑/富卡不变。
   it('三种密度都渲染 /site/{id} 标题内链', () => {
     expect(code).toContain('const siteDetailHref = `/site/${encodeURIComponent(item.id)}`')
-    // 3 处标题内链 + detailAction() 里 1 处共用操作入口
-    expect(code.match(/href=\{siteDetailHref\}/g)?.length).toBe(4)
+    // 3 处标题内链 + detailAction() 里 1 处共用操作入口。
+    // W31：WIP 把标准/富卡/紧凑三档标题统一走 SiteCard 的 href 条件 prop，
+    // 且多带一个编辑态守卫（编辑态不渲染内链），形态由
+    // `href={siteDetailHref}` 变成 `href={hasSiteDetail && !isEditingLayout ? siteDetailHref : undefined}`。
+    // 断不变量：两种形态合计 4 处，其中 detailAction 1 处无守卫、三档标题各 1 处带守卫。
+    const hrefs =
+      code.match(
+        /href=\{siteDetailHref\}|href=\{hasSiteDetail(?: && !isEditingLayout)? \? siteDetailHref : undefined\}/g,
+      ) ?? []
+    expect(hrefs.length).toBe(4)
+    expect((code.match(/href=\{siteDetailHref\}/g) ?? []).length).toBe(1)
+    expect(
+      (code.match(/href=\{hasSiteDetail(?: && !isEditingLayout)? \? siteDetailHref : undefined\}/g) ?? []).length,
+    ).toBe(3)
   })
 
   it('标题内链与详情入口都不新增 Tab 停留点（tabIndex=-1）', () => {
-    const matches = [...code.matchAll(/href=\{siteDetailHref\}[\s\S]{0,700}?>/g)]
+    // S2–S4 迁移后：detailAction 1 处 JSX 形态 + 三档 href 条件 prop 形态，合计 4。
+    const matches = [
+      ...code.matchAll(
+        /href=\{(?:siteDetailHref|hasSiteDetail(?: && !isEditingLayout)? \? siteDetailHref : undefined)\}[\s\S]{0,700}?>/g,
+      ),
+    ]
     expect(matches.length).toBe(4)
-    for (const m of matches) expect(m[0]).toContain('tabIndex={-1}')
+    // 三档 tabIndex 经 titleLinkProps 对象字面量传（tabIndex: -1），detailAction 仍是 JSX 属性。
+    for (const m of matches) expect(m[0]).toMatch(/tabIndex=\{-1\}|tabIndex: -1/)
   })
 
   it('自定义合成站点不渲染详情内链（/site/{id} 会 404）', () => {
     expect(code).toContain("const hasSiteDetail = !item.id.startsWith('custom_site_')")
-    expect(code.match(/\{hasSiteDetail \? \(/g)?.length).toBe(3)
+    // 三变体都有守卫：S2–S4 迁移后三档全走 SiteCard href 条件 prop（quoted 形态）；
+    // detailAction() 的条件是箭头函数体（无大括号），不计入本断言。
+    expect((code.match(/\{hasSiteDetail \? \(/g) ?? []).length).toBe(0)
+    expect(
+      (code.match(/href=\{hasSiteDetail(?: && !isEditingLayout)? \? siteDetailHref : undefined\}/g) ?? []).length,
+    ).toBe(3)
   })
 
   it('多选模式下标题点击与整卡同语义：不导航，只切换选中', () => {
-    const idx = code.indexOf('const handleDetailClick')
+    // 点击语义已收进共享 controller，调用方通过 onTitleClick / detailAction 复用。
+    const idx = controller.indexOf('const handleDetailClick')
     expect(idx).toBeGreaterThan(-1)
-    const body = code.slice(idx, idx + 220)
+    const body = controller.slice(idx, controller.indexOf('const handleTagClick', idx))
     expect(body).toContain('if (!selectable) return')
-    expect(body.indexOf('if (!selectable) return')).toBeLessThan(body.indexOf('preventDefault'))
+    expect(body.indexOf('if (!selectable) return')).toBeLessThan(body.indexOf('preventDefault', body.indexOf('if (!selectable) return')))
     expect(body).toContain('onToggleSelect?.(item.id)')
+    expect(code).toContain('onTitleClick={handleDetailClick}')
   })
 
   it('操作区有键盘可达的详情入口（共用 detailAction，三变体各用一次）', () => {
@@ -53,9 +81,19 @@ describe('卡片标题站内详情内链', () => {
 
   it('外链覆盖层有可读名称，且禁止原生链接拖拽（不劫持 DIY 拖拽）', () => {
     // 多选态 label 带「按空格切换选中」（580b963 键盘批量整理有意加的读屏提示：
-    // 多选态 Space/Enter 只切换选中、永不 Peek/导航，见 navigation-card handleKeyDown）
-    expect(code).toContain('aria-label={selectable ? `选择站点：${item.title}，按空格切换选中` : `访问 ${item.title}`}')
-    // 4 处：第 79 行 P1 #9 新增的缩略图 <img draggable={false}> + 原有 3 处外链覆盖层
-    expect(code.match(/draggable=\{false\}/g)?.length).toBe(4)
+    // 多选态 Space/Enter 只切换选中、永不 Peek/导航，见 navigation-card handleKeyDown）；
+    // 标准档 S2 后经 overlayProps 传（对象字面量形态）。
+    expect(code).toContain("'aria-label': selectable ? `选择站点：${item.title}，按空格切换选中` : `访问 ${item.title}`")
+    // W31：SiteCard 迁移后每个卡片变体拆成「覆盖层锚点」+「标题内链」两处，
+    // 两处都必须禁原生拖拽（否则 HTML5 DnD 会抢 dnd-kit 的手势）。原断言按
+    // 旧骨架数 5 处，新骨架 9 处——数量变了但每个覆盖层/标题链接都覆盖到。
+    // 断不变量：draggable=false 出现次数 >= 覆盖层数（3 个 overlayProps + 1 Bento + 1 缩略图），
+    // 且三处 overlayProps 块内都带 draggable: false。
+    const draggable =
+      (code.match(/draggable=\{false\}/g) ?? []).length + (code.match(/draggable: false,/g) ?? []).length
+    expect(draggable).toBeGreaterThanOrEqual(5)
+    const overlayBlocks = [...code.matchAll(/overlayProps=\{\{[\s\S]{0,900}?\n\s*\}\}/g)]
+    expect(overlayBlocks.length).toBe(3)
+    for (const b of overlayBlocks) expect(b[0]).toContain('draggable: false,')
   })
 })

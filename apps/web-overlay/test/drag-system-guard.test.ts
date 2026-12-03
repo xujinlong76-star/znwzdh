@@ -70,7 +70,20 @@ describe('新拖拽系统在位', () => {
     expect(section).toContain('DiyCategoryDropTarget')
     expect(section).toContain('DiyDraggableCard')
     expect(section).toContain('useHomeDiyGrid')
-    expect(section).toContain("import('@/components/diy/diy-drag-kit')")
+    // W31：dnd-kit 重型层（~133KB）从「每个分区各自 import()」改为
+    // 「navigation-content 的 DiyDragKitProvider 统一懒加载 + context 分发」——
+    // 分区改读 useSharedDiyDragKit()（diy-drag-context.tsx，零 dnd-kit 依赖），
+    // 动态 import 只剩一处。断不变量：分区经 context 拿 kit，且全仓仍只有
+    // navigation-content 一处按需动态 import 该 kit（编辑态前零下载）。
+    expect(section).toContain('useSharedDiyDragKit')
+    const content = read('src/components/navigation-content.tsx')
+    expect(content).toContain("import('@/components/diy/diy-drag-kit')")
+    const kitImports = [
+      ...content.matchAll(/import\('@\/components\/diy\/diy-drag-kit'\)/g),
+      ...section.matchAll(/import\('@\/components\/diy\/diy-drag-kit'\)/g),
+    ]
+    expect(kitImports.length).toBeGreaterThanOrEqual(1)
+    expect(section).not.toContain("import('@/components/diy/diy-drag-kit')")
   })
 
   it('画布走 RGL v2 外层网格 + dnd-kit 内层排序', () => {

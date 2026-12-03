@@ -1,0 +1,159 @@
+import Link from 'next/link'
+import { CalendarDays, ExternalLink } from 'lucide-react'
+import { safeHref } from '@/lib/safe-url'
+import type { HubBriefHistory, HubBriefHistoryDay } from '@/lib/server/brief'
+
+/**
+ * 历史简报时间线（/brief 页底部区块）。
+ *
+ * 契约：docs/specs/SPEC-brief-history-contract-2026-12-02.md
+ * PRD：docs/specs/SPEC-brief时间线-2026-12-02.md §4 UI 状态规范
+ *
+ * 三态严格分开（契约 §1.4 / AC-S1、S3）：
+ *  - 命中：days.length > 0 → 按 date 倒序分组，每组日期头 + 新收录/热榜摘要；
+ *  - 空态：days.length === 0（端点 200）→ AC-S1 文案，不渲染空列表；
+ *  - 降级：history === null（中枢不可达 / 非 200）→ 不渲染本区块内容，
+ *    由页面既有「每日简报暂时不可用」壳承担（AC-S3：故障不冒充空态）。
+ *
+ * R1 红线（契约 §3）：措辞只用「每日 / 按天 / 最近 N 天」，
+ * 禁止「实时 / 快讯 / 秒级 / 最新动态」等暗示高频更新的词。
+ * R2：数字只能由数组长度实算，≤0 时不写（AC-M1/M2）。
+ */
+
+/** AC-S1 原文文案（契约 §5 与 PRD §4 同款，逐字使用） */
+export const BRIEF_HISTORY_EMPTY_COPY = '还没有历史简报，明天再来看看'
+
+/**
+ * 加载骨架：纯静态、无数据依赖。
+ * AC-S2 要求带 aria-busy="true"，供加载中断言（W316 方案 A：route 延迟 1500ms 捕获窗口）。
+ */
+export function BriefTimelineSkeleton() {
+  return (
+    <section aria-label="历史简报" aria-busy="true" data-testid="brief-timeline-skeleton">
+      <h2 className="mb-3 flex items-center gap-2 text-base font-semibold">
+        <CalendarDays className="h-5 w-5 text-muted-foreground" aria-hidden /> 最近几天的简报
+      </h2>
+      <div className="space-y-3">
+        {[0, 1].map((i) => (
+          <div key={i} className="rounded-xl border bg-card p-4">
+            <div className="h-4 w-28 animate-pulse rounded bg-muted" />
+            <div className="mt-2 h-3 w-full animate-pulse rounded bg-muted/60" />
+            <div className="mt-1.5 h-3 w-2/3 animate-pulse rounded bg-muted/60" />
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/** 单日条目：日期头 + 新收录 + 热榜精选摘要 */
+function TimelineDay({ day }: { day: HubBriefHistoryDay }) {
+  // R2：数字只用数组长度实算，≤0 不写（不出现「0 个」）
+  const newCount = day.newSites.length
+  const pickCount = day.hotPicks.length
+  return (
+    <li className="rounded-xl border bg-card p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <CalendarDays className="h-4 w-4 text-muted-foreground" aria-hidden />
+          {/* AC-D1：日期直接取 daily_briefs.date 原值，不做时区换算 */}
+          <time dateTime={day.date}>{day.date}</time>
+        </h3>
+        {/* 计数由数组长度实算；为 0 时整段不渲染（AC-M2） */}
+        {newCount > 0 || pickCount > 0 ? (
+          <p className="text-[11px] text-muted-foreground">
+            {newCount > 0 ? `新收录 ${newCount} 个` : null}
+            {newCount > 0 && pickCount > 0 ? ' · ' : null}
+            {pickCount > 0 ? `热榜精选 ${pickCount} 条` : null}
+          </p>
+        ) : null}
+      </div>
+
+      {/* AC-D4：开场白原样透传，openingMode 标明来源（ai / template），不二次编造 */}
+      {day.opening ? (
+        <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{day.opening}</p>
+      ) : null}
+
+      {/* AC-D3：新收录如实标注口径——today 才写「今日」，否则写「最近」 */}
+      {newCount > 0 ? (
+        <div className="mt-2.5">
+          <p className="text-[11px] font-medium text-muted-foreground">
+            {day.newSitesScope === 'today' ? '今日新收录' : '最近收录'}
+          </p>
+          <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+            {day.newSites.slice(0, 4).map((site) => (
+              <li key={site.id} className="min-w-0">
+                <Link href={`/site/${encodeURIComponent(site.id)}`} className="text-link hover:underline">
+                  {site.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {pickCount > 0 ? (
+        <ul className="mt-2 space-y-1 text-xs">
+          {day.hotPicks.slice(0, 3).map((pick) => (
+            <li key={`${pick.source}-${pick.rank}`} className="flex items-start gap-1.5">
+              <span className="shrink-0 font-mono text-muted-foreground">{pick.rank}</span>
+              <a
+                href={safeHref(pick.url)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-w-0 flex-1 truncate text-link hover:underline"
+              >
+                {pick.title}
+                <ExternalLink className="ml-1 inline h-3 w-3" aria-hidden />
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  )
+}
+
+/**
+ * 时间线区块。
+ *
+ * history === null 时返回 null：不在本组件里写降级文案，
+ * 让页面既有的降级壳统一承担（AC-S3），避免同一故障出现两套说法。
+ */
+export function BriefTimeline({ history }: { history: HubBriefHistory | null }) {
+  if (history === null) return null
+
+  const days = history.days ?? []
+
+  return (
+    <section aria-label="历史简报">
+      <h2 className="mb-1 flex items-center gap-2 text-base font-semibold">
+        <CalendarDays className="h-5 w-5 text-muted-foreground" aria-hidden /> 最近几天的简报
+      </h2>
+      {/* R1：措辞只说按天，不说实时/快讯 */}
+      <p className="mb-3 text-xs text-muted-foreground">
+        每日一版，按天往回看；这里放的是那一天的快照，不用今天的数据重算。当天还没生成简报是正常的。
+      </p>
+
+      {days.length === 0 ? (
+        // AC-S1：空态文案，不渲染空白列表、不报错、无 role=alert
+        <p className="rounded-xl border border-dashed bg-card/50 p-4 text-sm text-muted-foreground">
+          {BRIEF_HISTORY_EMPTY_COPY}
+        </p>
+      ) : (
+        <ul className="space-y-3">
+          {days.map((day) => (
+            <TimelineDay key={day.date} day={day} />
+          ))}
+        </ul>
+      )}
+
+      {/* 「加载更早」只在还有更早记录时出现；本批不做交互，先给语义占位 */}
+      {history.hasMore && days.length > 0 ? (
+        <p className="mt-3 text-xs text-muted-foreground">
+          还有更早的简报，目前默认只展示最近 {days.length} 天。
+        </p>
+      ) : null}
+    </section>
+  )
+}

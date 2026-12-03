@@ -1,15 +1,15 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRight, ListOrdered, Globe } from 'lucide-react'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
+import { ScenesExplorer } from '@/components/scenes/scenes-explorer'
 import { loadScenes } from '@/lib/server/scenes'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { absUrl } from '@/lib/seo/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
-import { sceneStepHead, scenesIndexDescription } from '@/lib/seo/scene-meta'
+import { scenesIndexDescription } from '@/lib/seo/scene-meta'
 
 /**
  * 场景包索引页（/scenes，服务端渲染）。
@@ -94,41 +94,7 @@ export default async function ScenesIndexPage() {
         </header>
 
         {scenes ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {scenes.map((scene) => {
-              const heads = scene.stepLabels.map(sceneStepHead).filter(Boolean)
-              return (
-                <Link
-                  key={scene.id}
-                  href={`/scenes/${scene.id}`}
-                  className="group flex flex-col rounded-2xl border border-border bg-card p-4 transition-colors hover:border-primary/50 hover:bg-accent/40"
-                >
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="text-lg font-semibold text-foreground">{scene.title}</span>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                  </span>
-                  <span className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-muted-foreground">
-                    {scene.description}
-                  </span>
-                  {heads.length > 0 ? (
-                    <span className="mt-3 flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
-                      <ListOrdered className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      <span className="line-clamp-2">{heads.join(' → ')}</span>
-                    </span>
-                  ) : null}
-                  <span className="mt-3 flex items-center gap-3 border-t border-border/60 pt-3 text-xs text-muted-foreground">
-                    <span>共 {scene.stepCount} 步</span>
-                    {scene.siteCount > 0 ? (
-                      <span className="inline-flex items-center gap-1">
-                        <Globe className="h-3.5 w-3.5" />
-                        {scene.siteCount} 个网站
-                      </span>
-                    ) : null}
-                  </span>
-                </Link>
-              )
-            })}
-          </div>
+          <ScenesExplorer scenes={scenes} />
         ) : (
           <div className="rounded-2xl border border-border bg-card p-5">
             <p className="text-base font-medium text-foreground">场景包暂时加载不出来</p>

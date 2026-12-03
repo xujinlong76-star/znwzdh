@@ -125,53 +125,12 @@ function accentVars(name: string): Map<string, string> {
 }
 const ACCENTS = ["default", "violet", "emerald", "amber", "rose"] as const;
 
-// ---------- 豁免清单（显式列举，禁止通配放行） ----------
-// 语义统一为「WIP 热区待释放」：并行会话（auth/search/video/backup）占有的文件，
-// 冷区清扫不落笔。WIP 收敛后应逐条清退本表，让门禁回到全量零容忍。
-// packages/store/**、apps/api/**、.github/** 不在 overlay/src 扫描面内，无需登记。
-const WIP_HOT_EXEMPT: string[] = [
-  // —— 任务单热区（navigation-card / navigation-content / search-palette / app/{search,auth,favorites}）——
-  // 2026-11-02 热区清账：navigation-card / search-palette / search-results / signin / favorites /
-  // category-quick-jump-bar / quick-access-tray / universal-bookmark-modal 已清零，豁免已清退，
-  // 由冷区禁令全量接管（回潮即红）。navigation-content 复核无违例，一并清退。
-  "app/search/page.tsx", // WIP 热区待释放
-  "app/auth/layout.tsx", // WIP 热区待释放
-  "app/auth/forgot-password/page.tsx", // WIP 热区待释放
-  // 2026-11-15 无障碍 #11/#14 扫荡 16ac463d 后清退：reset-password/page.tsx（本轮补 bg-destructive/10→/15）已无冷区违例，由门禁全量接管。
-  "app/auth/signup/page.tsx", // WIP 热区待释放
-  "app/auth/verify-email/page.tsx", // WIP 热区待释放
-  // —— 并行会话 WIP 快照（2026-11-02，git 脏文件里的违例文件）——
-  "components/user-center/local-data-manager.tsx", // 2026-11-02 22:45 并行会话活跃写入（me/data 新组件），只报告不改
-  "app/admin/data/restore/page.tsx", // WIP 热区待释放
-  "app/admin/jobs/page.tsx", // WIP 热区待释放
-  "app/admin/taxonomy/page.tsx", // WIP 热区待释放
-  "app/admin/videos/[id]/categories/[categoryId]/items/page.tsx", // WIP 热区待释放
-  "app/admin/videos/[id]/items/page.tsx", // WIP 热区待释放
-  "app/admin/videos/components/HarvestModal.tsx", // WIP 热区待释放
-  "app/admin/videos/components/VideoCategoryCard.tsx", // WIP 热区待释放
-  "app/admin/videos/page.tsx", // WIP 热区待释放
-  "app/category/[slug]/category-board.tsx", // WIP 热区待释放
-  // 2026-11-15 无障碍 #11/#14 扫荡 16ac463d 后清退：collection-detail-view.tsx 与 hot-view.tsx（本轮补 blue-600→blue-700、muted /90 清理）已无冷区违例，由门禁全量接管。
-  "components/ai/llm-daily-cost-chart.tsx", // WIP 热区待释放
-  "components/bookmark-importer.tsx", // WIP 热区待释放
-  "components/category-index-filterable-list.tsx", // WIP 热区待释放
-  "components/category-site-filter-bar.tsx", // WIP 热区待释放
-  "components/navigation-category-section.tsx", // WIP 热区待释放
-  "components/p2p/p2p-airdrop-modal.tsx", // WIP 热区待释放
-  "components/quick-tools-drawer.tsx", // WIP 热区待释放
-  "components/reader/site-archive-reader-modal.tsx", // WIP 热区待释放
-  "components/search/spotlight-modal.tsx", // WIP 热区待释放
-  "components/site-detail-view.tsx", // WIP 热区待释放
-  "components/site-peek-dialog.tsx", // WIP 热区待释放
-  "components/sites-directory-filterable-grid.tsx", // WIP 热区待释放
-  "components/tag-cloud.tsx", // WIP 热区待释放
-  "components/tag-results-board.tsx", // WIP 热区待释放
-  "components/video-auto-harvest-dialog.tsx", // WIP 热区待释放
-  "components/video-card.tsx", // WIP 热区待释放
-  "components/video-content.tsx", // WIP 热区待释放
-  "components/video-player-page.tsx", // WIP 热区待释放
-  "components/workspace/workspace-switcher.tsx", // WIP 热区待释放
-];
+// ---------- 豁免清单（2026-11-22 全量清退至 0 豁免） ----------
+// 原 34 个 WIP 热区文件（navigation-category-section / spotlight-modal / site-detail-view /
+// site-peek-dialog / bookmark-importer / video-card / video-content / admin/* / auth/* 等）
+// 的 text-muted-foreground/NN、border-input、bg-*-500/10+text-*-600、bg-destructive/10
+// 已全部修复收敛，全仓 overlay/src 进入零豁免 WCAG AA 强制门禁。
+const WIP_HOT_EXEMPT: string[] = [];
 const EXEMPT = new Set(WIP_HOT_EXEMPT);
 
 // ---------- 冷区源码扫描 ----------
@@ -329,6 +288,10 @@ describe("表单控件边界（border-border-strong，禁 border-input）", () =
       expect(src, rel + " 不得残留 border-input").not.toMatch(/\bborder-input\b/);
     }
   });
+  // 定点 timeout（W253 §7 / W254）：coldViolations 是 O(全树) 扫描，覆盖面的价值
+  // 正是「新增任何冷区文件用了 border-input 都会被拦」——缩面等于实质放宽，故不缩。
+  // 全量并行多 worker 抢 CPU 会让这条偶发撞 30s（隔离跑仅 8.57s）；只给这一个 it
+  // 提高时间预算到 120s，判据仍是 toEqual([]) 零容忍，扫描面一字未动。
   it("冷区源码不再用 border-input（含内联控件）", () => {
     const bad = coldViolations((src) => countMatches(src, /\bborder-input\b/g));
     expect(
@@ -337,7 +300,7 @@ describe("表单控件边界（border-border-strong，禁 border-input）", () =
         bad.map((f) => "  - " + f).join("\n") +
         `\n改为 border-border-strong。豁免只认 WIP_HOT_EXEMPT 显式清单。`,
     ).toEqual([]);
-  });
+  }, 120_000);
   it("搜索面板输入框（原 border-border/70 盲区，实测 ≈1.2:1）必须用 border-border-strong", () => {
     const src = readFileSync(overlayPath("src/components/search-palette.tsx"), "utf8");
     // header-scroll-refactor-1222：输入框改 Flex 内布局后，边框从 Input 本体移到
@@ -662,10 +625,14 @@ describe("迁移面硬锁（第一批：brief / hot 链接文字走 text-link）
     expect(src).toContain("hover:text-link");
   });
 
-  it("hot-view.tsx：卡片标题 hover 态走 text-link（站内详情链）", () => {
-    const src = readFileSync(overlayPath("src/app/hot/hot-view.tsx"), "utf8");
+  it("站点卡片（SiteCard grid）标题 hover 态走 text-link（站内详情链）", () => {
+    // 2026-11-25 阶段 B：热榜卡片标题收进 SiteCard 原语，hover 配色的断言随解剖
+    // 迁移到原语源码；hot-view 侧只钉「确实走原语、且不再自绘标题 hover」。
+    const src = readFileSync(overlayPath("src/components/site-card.tsx"), "utf8");
     expect(src).toContain("group-hover:text-link");
-    expect(src, "卡片标题 hover 态不得残留 group-hover:text-primary").not.toContain("group-hover:text-primary");
+    const hot = readFileSync(overlayPath("src/app/hot/hot-view.tsx"), "utf8");
+    expect(hot).toContain("<SiteCard");
+    expect(hot, "卡片标题 hover 态不得残留 group-hover:text-primary").not.toContain("group-hover:text-primary");
   });
 
   it("drama 页：无 text-primary（当前本就干净，锁住不回潮）", () => {

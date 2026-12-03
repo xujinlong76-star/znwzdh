@@ -1,4 +1,74 @@
-import type { NextAuthConfig } from 'next-auth'
+/**
+ * 本地类型别名，替代 next-auth 的类型导入（ADR-0012 P2 · 双签约束①）。
+ *
+ * 为什么不直接 `Record<string, unknown>`：那会让 callbacks / providers / pages 的
+ * 字段校验全部失效——authConfig 是三处守卫（proxy / admin layout / verifyAdminSession）
+ * 的唯一口径，类型退化成 any-like 等于把契约交给运行时才发现。
+ * 这里显式列出本仓实际用到的字段，多一个字段就编译报错，是有意的窄。
+ */
+type NextAuthConfig = {
+  secret: string
+  trustHost: boolean
+  providers: unknown[]
+  callbacks: {
+    authorized: (args: {
+      auth: { user?: AdminUserLike } | null
+      request: { nextUrl: { pathname: string } }
+    }) => boolean
+    jwt: (args: { token: AuthTokenShape; user?: AuthUserShape | null; account?: { provider?: string; access_token?: string } | null }) => Promise<AuthTokenShape> | AuthTokenShape
+    session: (args: { session: AuthSessionShape; token: AuthTokenShape }) => Promise<AuthSessionShape> | AuthSessionShape
+  }
+  pages: { signIn: string }
+}
+
+/**
+ * JWT 载荷形状（替代 next-auth 的 `interface JWT` 模块增强）。
+ *
+ * 为什么必须显式列出：原先是 next-auth 的 `JWT` 接口提供这些字段的类型，
+ * 换成 `Record<string, unknown>` 后 `token.sub` 变成 unknown，赋值时全部报错。
+ * 显式声明 = 保留原有的类型安全，而不是用 as 糊过去。
+ */
+export interface AuthTokenShape {
+  sub?: string
+  role?: string
+  provider?: string
+  sid?: string
+  issuedAt?: number
+  passwordVersion?: number
+  [key: string]: unknown
+}
+
+/** 登录用户形状（替代 next-auth 的 `interface User` 模块增强）。 */
+export interface AuthUserShape {
+  id?: string
+  role?: string
+  name?: string | null
+  email?: string | null
+  passwordVersion?: number
+  accessToken?: string
+}
+
+/** 会话形状：本仓只消费 user 上的这几个字段（与原 next-auth 增强后的形状一致）。 */
+export interface AuthSessionShape {
+  user?: {
+    id?: string
+    role?: string
+    provider?: string
+    name?: string | null
+    email?: string | null
+  } | null
+  expires?: string
+}
+
+/** 兼容别名：既有代码用 `Session` 这个名字，保留以便平滑迁移。 */
+type Session = AuthSessionShape
+import { canonicalUserId } from './me-identity'
+// 从 hub-session-check 取而不是 ./server/hub：后者经 ssrf-guard 静态 import 了
+// node:dns/promises 等 6 个 native 模块，而本文件会被 edge 页面经 proxy.ts /
+// admin/layout.tsx 一起编进 edge 运行时 —— 一旦经过 server/hub，生产构建在
+// Collecting page data 阶段报 "Failed to load external module node:dns/promises"。
+// 拆出的 hub-session-check 只依赖 Web Crypto 与标准 fetch，Node / edge 通吃。
+import { hubSessionRevoked } from './server/hub-session-check'
 
 /**
  * 后台管理员白名单。
@@ -85,6 +155,31 @@ if (!process.env.AUTH_SECRET) {
   process.env.AUTH_SECRET = authSecret
 }
 
+/** Auth.js 运行时会用 null 会话响应登出，但其 beta 类型只声明 Session。 */
+function invalidSession(): Session {
+  return null as unknown as Session
+}
+
+export interface SessionGovernance {
+  sid?: string
+  issuedAt?: number
+  passwordVersion?: number
+}
+
+export function sessionGovernanceFromToken(token: object): SessionGovernance {
+  // 接受 object 而非直接依赖 JWT 类型：overlay/web 并存时 NextAuth 的模块增强
+  // 可能解析到两份 JWT 声明，运行时形状则始终由本项目的 sid/issuedAt/版本字段构成。
+  const source = token as { sid?: unknown; issuedAt?: unknown; passwordVersion?: unknown }
+  const governance: SessionGovernance = {}
+  if (typeof source.sid === 'string') governance.sid = source.sid
+  if (typeof source.issuedAt === 'number') governance.issuedAt = source.issuedAt
+  if (typeof source.passwordVersion === 'number') governance.passwordVersion = source.passwordVersion
+  return governance
+}
+
+/** 对外导出的配置形状（auth-handler 的入参口径，顺带避免各处重复声明）。 */
+export type AuthConfigShape = NextAuthConfig
+
 export const authConfig = {
   secret: authSecret,
   trustHost: true,
@@ -110,7 +205,15 @@ export const authConfig = {
         // 与 lib/auth.ts 保持一致：不把 role 默认成 'admin'（否则等于绕过白名单）。
         token.role = (user as { role?: string }).role
         token.sub = user.id || token.sub || 'admin'
+        token.issuedAt = Date.now()
+        const passwordVersion = (user as { passwordVersion?: number }).passwordVersion
+        if (typeof passwordVersion === 'number' && Number.isInteger(passwordVersion) && passwordVersion >= 0) {
+          token.passwordVersion = passwordVersion
+        } else {
+          delete token.passwordVersion
+        }
       }
+      if (!token.sid) token.sid = globalThis.crypto.randomUUID()
       return token
     },
     async session({ session, token }) {
@@ -122,6 +225,18 @@ export const authConfig = {
         if (typeof token.provider === 'string') {
           ;(session.user as { provider?: string }).provider = token.provider
         }
+        // proxy.ts 与 edge admin layout 也使用这份配置。所有已登录会话都必须
+        // 有 sid 且能从中枢取得明确结论；OAuth 不再拥有 fail-open 例外。
+        const { sid, issuedAt, passwordVersion } = sessionGovernanceFromToken(token)
+        if (!sid) return invalidSession()
+        const provider = typeof token.provider === 'string' ? token.provider : undefined
+        const identity = canonicalUserId({ id: token.sub, provider })
+        if (!identity) return invalidSession()
+        const revoked = await hubSessionRevoked(sid, identity, issuedAt, passwordVersion).catch(() => {
+          // 核对异常按不可用处理，随后统一 fail-closed。
+          return null
+        })
+        if (revoked !== false) return invalidSession()
       }
       return session
     }

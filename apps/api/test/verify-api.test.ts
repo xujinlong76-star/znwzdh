@@ -32,6 +32,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { SiteVerifyResponse } from "@navhub/core";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
@@ -62,6 +63,12 @@ const OTHER = "user-2";
 const userHeaders = { "x-navhub-user-id": USER };
 const otherHeaders = { "x-navhub-user-id": OTHER };
 const anonHeaders = { "x-navhub-anon-id": "anon-1" };
+
+/** 响应契约守卫：safeParse 失败时把 zod issue 原文打出来 */
+function expectContract(schema: { safeParse: (v: unknown) => any }, body: unknown, label: string): void {
+  const parsed = schema.safeParse(body);
+  expect(parsed.success, label + " 不满足响应契约：" + (parsed.success ? "" : JSON.stringify(parsed.error.issues))).toBe(true);
+}
 
 let probeCalls: string[] = [];
 let probeResult: VerifyProbeResult = {
@@ -178,6 +185,7 @@ describe("正常：本人触发，202 后台跑，成功更新健康字段与格
     expect(body.siteId).toBe(siteAId);
     expect(body.status).toBe("pending");
     expect(body.robots_disallowed).toBe(false);
+    expectContract(SiteVerifyResponse, body, "POST /api/sites/{id}/verify (202 pending)");
 
     await awaitPendingVerifyJobs();
     expect(probeCalls).toHaveLength(1);
@@ -231,7 +239,11 @@ describe("越权 404 不可区分：探活一次都没调", () => {
       expect(body.error).toBe("NOT_FOUND");
       expect(body.code).toBe("NOT_FOUND");
       expect(JSON.stringify(body)).not.toContain(id);
-      bodies.push(body);
+      // requestId 按请求唯一且与响应头同源，不属于可被探测的差异：只比对 body 形状
+      expect(body.requestId).toBe(res.headers["x-request-id"]);
+      const shape: Record<string, unknown> = { ...body };
+      delete shape.requestId;
+      bodies.push(shape);
     }
     for (const b of bodies.slice(1)) expect(b).toEqual(bodies[0]);
     expect(probeCalls).toHaveLength(0);

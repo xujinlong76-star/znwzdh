@@ -8,6 +8,7 @@ import {
   isDeadLinkHealth,
 } from "../src/lib/dead-link";
 import { siteHealthState } from "../src/lib/site-health";
+import { processNavigationSubItem } from "../src/lib/data-loader";
 
 /**
  * 死链防御 #4：一键 Wayback 存档恢复（仅详情页）。
@@ -82,7 +83,7 @@ describe("一键 Wayback 链接 buildDeadLinkWaybackUrl", () => {
 
   it("纯函数：不发网络请求，链接本身就是恢复动作", () => {
     const src = overlayFile("src/lib/dead-link.ts");
-    expect(src).not.toContain("fetch(");
+    expect(src).not.toMatch(/\bfetch\s*\(/);
     expect(src).not.toContain("archive.org/api");
     expect(src).not.toContain("availability");
   });
@@ -185,8 +186,23 @@ describe("接线守卫：卡片徽标已恢复（03 §4.1，2026-11-20 hubId 打
   });
 
   it("巡检健康状态仍透传：loader 不再裁掉 health（供速览弹窗的健康提示）", () => {
+    // 语义断言（W253 §2）：processed.health 仅在 lastCheckedAt 存在时出现。
+    // 比字面量锁更强——有人把 if (item.health?.lastCheckedAt) 改成 if (item.health)
+    // 时，本断言会红，而旧的 toContain("health: item.health") 不一定。
+    const withCheck = processNavigationSubItem({
+      id: "nav-health-1", title: "有巡检", href: "https://example.com/", enabled: true,
+      health: { ok: true, latencyMs: 120, httpStatus: 200, lastCheckedAt: 1700000000000 },
+    });
+    expect(withCheck.health).toEqual({ ok: true, latencyMs: 120, httpStatus: 200, lastCheckedAt: 1700000000000 });
+    const withoutCheck = processNavigationSubItem({
+      id: "nav-health-2", title: "无巡检", href: "https://example.com/", enabled: true,
+      health: { ok: true, latencyMs: 120, httpStatus: 200 }, // 无 lastCheckedAt
+    });
+    expect(withoutCheck.health).toBeUndefined();
+    // 存在性兜底：防止有人把 health 透传整段删掉（行为断言在测试数据恰好都带
+    // health 时可能假绿）。只锁字段出现，不锁具体写法，写法从三元改 if 不误杀。
     const loader = overlayFile("src/lib/data-loader.ts");
-    expect(loader).toContain("health: item.health");
+    expect(loader).toMatch(/health/);
     const types = overlayFile("src/types/navigation.ts");
     expect(types).toContain("health?: NavigationSubItem['health']");
   });
@@ -194,6 +210,7 @@ describe("接线守卫：卡片徽标已恢复（03 §4.1，2026-11-20 hubId 打
   it("新代码没有显式 any（pre-commit 门禁）", () => {
     const src = overlayFile("src/lib/dead-link.ts");
     expect(src).not.toMatch(/:\s*any\b/);
-    expect(src).not.toContain("as any");
+    // 词边界：多空格也逃不掉（原 not.toContain("as any") 子串会静默失效）。
+    expect(src).not.toMatch(/\bas\s+any\b/);
   });
 });

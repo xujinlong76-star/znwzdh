@@ -177,6 +177,29 @@ describe('呼出键分流：Ctrl/⌘+K 聚焦顶栏，Ctrl/⌘+Shift+K（或 /�
     expect(topSearchHotkeyMatches(keyEvent({ key: 'k', target: BODY }))).toBe(false)
   })
 
+  // 裁决 B（SPEC §3.2 / AC-2.2b）：偏好「仅 /」时 mod+K 必须不被顶栏截获。
+  // 三条断言与 SPEC §3.2 语义表逐条对应：slash→false、mod+k→true、缺省→true。
+  it('slash 档：mod+K 不命中顶栏（不被截获，也不 preventDefault）', () => {
+    const mode: SpotlightShortcutMode = 'slash'
+    expect(topSearchHotkeyMatches(keyEvent(modK), mode)).toBe(false)
+    expect(topSearchHotkeyMatches(keyEvent(ctrlK), mode)).toBe(false)
+    // 对照组：同为 slash 档，别的键也不能因此被判命中
+    expect(topSearchHotkeyMatches(keyEvent(modShiftK), mode)).toBe(false)
+  })
+
+  it('mod+k 档：mod+K 仍命中顶栏', () => {
+    const mode: SpotlightShortcutMode = 'mod+k'
+    expect(topSearchHotkeyMatches(keyEvent(modK), mode)).toBe(true)
+    expect(topSearchHotkeyMatches(keyEvent(ctrlK), mode)).toBe(true)
+    expect(topSearchHotkeyMatches(keyEvent(modShiftK), mode)).toBe(false)
+  })
+
+  it('缺省（不传 mode）等价于 both：mod+K 仍命中顶栏', () => {
+    expect(topSearchHotkeyMatches(keyEvent(modK))).toBe(true)
+    expect(topSearchHotkeyMatches(keyEvent(ctrlK))).toBe(true)
+    expect(topSearchHotkeyMatches(keyEvent(modShiftK))).toBe(false)
+  })
+
   it('mod+k 档：超级搜索只认 Ctrl/⌘+Shift+K，裸 Ctrl/⌘+K 不再开弹窗', () => {
     const mode: SpotlightShortcutMode = 'mod+k'
     expect(spotlightModalHotkeyMatches(keyEvent(modShiftK), mode)).toBe(true)
@@ -408,11 +431,36 @@ describe('接线守卫：这五项偏好各自都有真实消费者', () => {
     const gateway = overlayCode('src/components/search/global-spotlight-gateway.tsx')
     expect(gateway).toContain('spotlightModalHotkeyMatches')
     expect(gateway).toContain('topSearchHotkeyMatches')
+    // 冷启动第一次 ⌘K：顶栏搜索框还是懒占位（ssr:false），网守必须派发
+    // navhub:focus-search 让面板挂载，不能因为查不到 input 就静默 return。
+    expect(gateway).toContain("window.dispatchEvent(new CustomEvent('navhub:focus-search'))")
+    // 2026-11-26 订正：光派发事件不够——该事件在全仓的唯一监听者就是面板自身，
+    // 面板未挂载时无人收听。网守必须同时等 input 出现再聚焦
+    //（focusSearchInputWhenReady），否则冷启动那一拍仍是空操作。
+    expect(gateway).toContain('focusSearchInputWhenReady')
+    expect(gateway).toContain('MutationObserver')
     const modal = overlayCode('src/components/search/spotlight-modal.tsx')
     expect(modal).toContain('spotlightModalHotkeyMatches')
     expect(modal).toContain('topSearchHotkeyMatches')
     expect(modal).toContain('useSpotlightShortcutMode')
     expect(overlayCode('src/components/search-palette.tsx')).toContain('spotlightHotkeyHint')
+  })
+
+  it('冷启动聚焦兜底上限是 5000ms（AC-2.1 · SPEC B-4）', () => {
+    // SPEC AC-2.1 契约写「5s 内 input[data-search-input] 可见并成为 activeElement」，
+    // 但唯一覆盖它的 e2e/search.spec.ts:71 是 toBeVisible({ timeout: 10_000 })，没人锁
+    // 5s 这个数字。总管裁决：e2e 不许收到 5s（真 chunk 加载慢机会假红）、契约不许
+    // 放宽到 10s（等于放弃护栏）——正解是在源码层钉死 5000。
+    // overlayCode 已剥注释，注释里的「最多等 5 秒」不会替代码通过守卫。
+    const gateway = overlayCode('src/components/search/global-spotlight-gateway.tsx')
+    // 正向正则锚：数字必须紧贴 observer.disconnect() 后的逗号。
+    // 不用 toContain——把数字改成 6000 或把函数改名，toContain 子串仍会假绿。
+    expect(gateway).toMatch(/setTimeout\(\(\) => observer\.disconnect\(\), 5000\)/)
+    // 反向锁：同一结构里换成 6000 / 3000 / 10000 都要红。
+    // 注意源码顺序是 setTimeout(() => observer.disconnect(), 5000)——数字在 disconnect 之后。
+    expect(gateway).not.toMatch(/setTimeout\(\(\) => observer\.disconnect\(\), (?!5000)\d+\)/)
+    // Observer 真有 disconnect（变异 B 删整行 setTimeout 时上面两条都会红，这条再钉语义）
+    expect(gateway).toContain('observer.disconnect()')
   })
 
   it('speculativeZeroRttEnabled → 检索面板与工作台终端都听它', () => {

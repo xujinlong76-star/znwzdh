@@ -11,7 +11,7 @@
  * 注意：本文件故意不出现旧正则字面量（用硬编码期望值作等价性 oracle），
  * 避免测试本身再被同一 CodeQL 规则扫出。
  */
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import {
   chatCompletionsUrl,
   createVideoTask,
@@ -22,6 +22,34 @@ import {
   pollVideoTask,
   stripTrailingSlashes,
 } from "../src/llm.ts";
+
+// 连接级 SSRF 重写后，LLM 出口在调用注入的 fetchImpl 之前先经
+// `assertLlmEndpoint` → `resolveAndCheck` 做真实 DNS 解析（packages/ai/src/llm.ts:433）。
+// 用例里的 `https://api.example.com`、`https://media.example.com` 在本机/无外网环境
+// 解析不了，会在桩 fetch 生效前就抛 LlmError("ssrf")——这不是被测行为，属测试债。
+// 仿 ssrf-policy.test.ts 的受控 DNS 桩：把这些主机名钉成公网 IP，让门禁通过，
+// 从而使真正被测的「多尾斜杠 endpoint 拼接」走得到 fetchImpl。其余主机名照常解析。
+vi.mock("node:dns/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:dns/promises")>();
+  const controlled = new Map<string, Array<{ address: string; family: number }>>([
+    ["api.example.com", [{ address: "93.184.216.34", family: 4 }]],
+    ["media.example.com", [{ address: "93.184.216.35", family: 4 }]],
+  ]);
+  return {
+    ...actual,
+    lookup: (hostname: string, options?: unknown) => {
+      const answer = controlled.get(hostname);
+      if (answer) return Promise.resolve(answer);
+      return actual.lookup(hostname, options as never);
+    },
+  };
+});
+
+// mock 卫生（mock-hygiene 门禁）：isolate:false 下 vi.mock 跨文件驻留 worker 模块缓存，
+// 不清理会把 node:dns 桩带给后续测试文件（同 ai.test.ts / ssrf-policy.test.ts 的做法）。
+afterAll(() => {
+  vi.resetModules();
+});
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {

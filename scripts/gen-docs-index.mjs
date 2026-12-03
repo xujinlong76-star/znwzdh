@@ -43,7 +43,9 @@ const argv = process.argv.slice(2);
 // 这些是从仓库真实结构采集的常量，不是运行时猜测。运行时只动态枚举 docs/ 下的 .md，
 // 其余目录（deliverables / scripts）的结构由下面的清单固定，并用 --check 校验其仍存在。
 
-const GENERATED_AT = "2026-11-06";
+// generatedAt 用运行时钟（与 gen-docs-metrics.mjs 同口径）：写死常量会让索引永久停在
+// 建索引那天（2026-11-06），无法反映真实重出时刻；--check 不比对本字段，故不影响门禁。
+const GENERATED_AT = new Date().toISOString();
 
 /** docs/ 下 git 已跟踪的 87 份 .md（git ls-files 口径，顺序与 docs/INDEX.md 同款按路径排序）。 */
 const GIT_TRACKED_DOCS = [
@@ -136,11 +138,20 @@ const GIT_TRACKED_DOCS = [
   "wiki/README.md"
 ];
 
-/** docs/ 下 4 份未跟踪（并行会话新增，2026-11-06），同样要登记，否则 --check 会误报。 */
+/**
+ * docs/adr/ 下的 ADR 与索引 README：同样要登记，否则 --check 会误报。
+ *
+ * 2026-11-27：ADR-0004/0005/0006 归档。它们尚未 git add（同 0001-0003 归档时的状态），
+ * 所以仍走「未跟踪 ADR」这一口径；一旦被提交，check() 的 untrackedAdr 计数会与
+ * UNTRACKED_ADR_DOCS.length 不一致——那时把这 3 行挪进 GIT_TRACKED_DOCS 即可。
+ */
 const UNTRACKED_ADR_DOCS = [
   "adr/0001-lite-single-instance-constraint.md",
   "adr/0002-strip-types-production-runtime.md",
   "adr/0003-coverage-threshold-single-source.md",
+  "adr/0004-hub-gateway-path-whitelist-vs-ssrf-guard.md",
+  "adr/0005-web-overlay-source-of-truth-and-mirror-boundary.md",
+  "adr/0006-job-runner-single-writer-convergence.md",
   "adr/README.md"
 ];
 
@@ -185,7 +196,10 @@ const DOC_STATUS = {
   "adr/README.md": "decision",
   "adr/0001-lite-single-instance-constraint.md": "decision",
   "adr/0002-strip-types-production-runtime.md": "decision",
-  "adr/0003-coverage-threshold-single-source.md": "decision"
+  "adr/0003-coverage-threshold-single-source.md": "decision",
+  "adr/0004-hub-gateway-path-whitelist-vs-ssrf-guard.md": "decision",
+  "adr/0005-web-overlay-source-of-truth-and-mirror-boundary.md": "decision",
+  "adr/0006-job-runner-single-writer-convergence.md": "decision"
 };
 
 /** 15 个 deliverables 顶层子目录（Get-ChildItem -Directory 实测，含 1 个空目录）。 */
@@ -231,7 +245,7 @@ const DELIVERABLES_REPORTS = [
   "web-overlay-audit-2026-11-06.md"
 ];
 
-/** 30 个 check-*.mjs 的真实用途（逐份读文件头注释 / 源码确认）。 */
+/** check-*.mjs 的真实用途（逐份读文件头注释 / 源码确认；2026-11-29 补 check-pg-suite.mjs）。 */
 const CHECK_SCRIPTS = [
   ["check-isr-routes.mjs", "ISR 路由门禁：构建产物 + --live 线上形态抽查，防 Next 16 读 searchParams 触发 DYNAMIC_SERVER_USAGE 500"],
   ["check-upstream-ref.mjs", "上游底座 ref 一致性：DEFAULT_REF / Dockerfile ARG / UPSTREAM.md / compose build arg 四处同源"],
@@ -247,6 +261,7 @@ const CHECK_SCRIPTS = [
   ["check-commit-closure.mjs", "提交闭包：按「HEAD 缺了哪些符号」判定一组文件能否作为完整提交（少文件 / 多带别人半成品）"],
   ["check-rate-limit-exemption.mjs", "限流豁免集成覆盖：预览站上 A/B 验证 SSR 取数不再 429 降级成 noindex 壳"],
   ["check-bundle-budget.mjs", "首屏 JS 预算：从构建产物静态统计路由初始 chunk（扣除异步 chunk / polyfills）"],
+  ["check-public-asset-size.mjs", "P0-5 公共静态资源单文件体积门禁：brand-icons SVG ≤50KB / 其他 ≤120KB、min.js gzip ≤50KB、json ≤250KB"],
   ["check-cleanup-coverage.mjs", "清理动作覆盖每条出口（登记制 CLEANUP_RULES），尤其提前 return 绕过 finally"],
   ["check-source-truth.mjs", "读路径事实源判据必须是显式开关（如 resolveVideoStoreMode() === 'db'），不许按哪边数据多"],
   ["check-deps-integrity.mjs", "依赖完整性：抓 pnpm Windows EPERM 安装半途而废导致的「被装残的包」"],
@@ -267,6 +282,8 @@ const CHECK_SCRIPTS = [
   ["check-csp-headers.mjs", "CSP 双档位契约测试：隔离 env 档位加载同一份 next.config.js 的 headers()，断言默认档不下发、enforce 档下发的策略（不依赖 Docker）"],
   ["check-db-integrity.mjs", "数据库引用完整性 + 保留策略健康（只读）：扫 9 项孤儿引用（关联表指向不存在的 sites/categories），并检查 events/audit_logs/search_history/site_archives/health_checks 五张表的保留期积压，过期占比 >50% 且 >5000 行判红"],
   ["check-dead-modules.mjs", "死模块候选扫描棘轮：overlay 内 0 引用模块，仅「不在基线里的新候选」判红；BASELINE_NOTES 逐份登记 keep/delete 结论"],
+  ["check-tag-data.mjs", "标签数据护栏（只读）：扫全库站点，报告零标签站点 / 超长标签(CJK>6) / 单卡包含关系三类瑕疵；--strict 时任一违规退出码 1，用于防新增站点漏填标签与分类名复读回归"],
+  ["check-root-hygiene.mjs", "根目录卫生门禁：检查已跟踪及未跟踪且未被忽略的根目录条目，命中 diag-/measure-/verify-/shot-/probe- 一次性脚本、*-notes.md 过程笔记或 *-evidence/ 验证据目录即报错；--strict 用于 CI，防止临时产物再堆回仓库根目录"],
   ["check-frontend-typecheck.mjs", "前端类型门禁棘轮：校验 apps/web（构建镜像）的 tsc --noEmit 错误数必须为 0，改 overlay 后需先同步镜像再跑"],
   ["check-generated-all.mjs", "生成/镜像链聚合入口：core 镜像 / 路由策略 / REST 契约 / overlay→web 四条链一次跑完，任一退出非 0 即整体判红"],
   ["check-health-coverage.mjs", "健康探测覆盖与新鲜度 SLO（只读）：已探测样本中超 7×24h 比例 ≤5%、单类目未探测占比 ≤20%"],
@@ -278,6 +295,15 @@ const CHECK_SCRIPTS = [
   ["check-web-config-parity.mjs", "前端配置唯一事实源断言：apps/web 与 overlay 的 next.config.js / package.json / tsconfig.json 必须同源"],
   ["check-no-explicit-any.mjs", "显式 any 棘轮守卫：按文件基线只减不增（TypeScript 语法树数 AnyKeyword，口径与 eslint 一致）；--staged 供 pre-commit 只查暂存集"],
   ["check-a11y-token-changed.mjs", "冷区 a11y token 变更门禁：pre-push 只扫改动 overlay 文件，防新引入冷区 a11y token 违例"],
+  ["check-hub-id.mjs", "hubId 映射门禁：hubId 与导航 id 不一致或重复即失败，缺失仅告警；可传 --hub-list 交叉校验中枢 id 与归一化 URL"],
+  ["check-no-raw-palette.mjs", "raw palette 棘轮守卫：按文件基线限制 overlay 源码中的 Tailwind 彩色调色板类只减不增，防绕过语义 Token 与高对比模式"],
+  ["check-root-hygiene.test.mjs", "根目录卫生门禁单测：锁定未跟踪探针文件纳入扫描、目录折叠与永久 scripts 探针放行规则"],
+  ["check-pg-suite.mjs", "PG 跨方言 pre-push 左移门禁：无 PG 时只跑三条静态接线（e2e 清单登记 / runRollup 传 dialect / JobRunner 复用），并显式打印 SKIP 与覆盖不到什么；有 NAVHUB_TEST_DATABASE_URL 时才真跑 test:pg:suite"],
+  ["check-pseudo-guards.mjs", "伪守卫静态棘轮（W147）：扫 509 个测试文件，圈出读源码文本的结构性恒绿/恒红断言（C1 indexOf 顺序高危 / C2 剥注释后只在注释 / C3 常量自证），高危集与 C1 总数只许减不许增，C2/C3 恒为 0"],
+  ["check-pseudo-guards.test.mjs", "伪守卫门禁单测（自执行 node 脚本，非 vitest 套件）：钉住三条判据的分类与收集集口径，防掩码器误杀或高危集漏判"],
+  ["check-comment-only-assertions.mjs", "W178 假绿守卫门禁：抓断言只靠源码注释通过的 toContain（与 pseudo-guards C2 互补，C2 抓剥注释后恒红，本门禁抓原文假绿），棘轮只许减不许增"],
+  ["check-comment-only-assertions.test.mjs", "W178 假绿守卫门禁单测（自执行 node 脚本，非 vitest 套件）：钉住原始读取变量识别与去注释比对判据"],
+  ["check-site-search-index.mjs", "W285 检索索引列覆盖率验收（只读）：活跃站点（deleted_at IS NULL AND enabled）的 fts_tokens / pinyin_full / pinyin_initials 任一为空即判红，防迁移遗漏/手工改库导致搜索静默漏召回；库复制到临时目录打开，不碰 data/navhub.db 本体"],
 ];
 
 // ---------------- 动态枚举 docs/ 下的 .md ----------------

@@ -14,21 +14,40 @@ export interface HubSceneSite {
   url: string
   description: string | null
   categoryId: string
-  /** 本地拼装的推荐理由（分类 + 简介），不是模型生成 */
+  /**
+   * 卡片唯一简介：有本步用途的步骤是「用途——简介」，其余是本地拼装（简介 + 分类）。
+   * 页面只渲染 reason，不再另渲 description，简介文字在卡片里只出现一次。
+   */
   reason: string
 }
 
 export interface HubSceneStep {
   label: string
   queries: string[]
+  /** 本步是否走了关键词回落：为 true 时页面须标为「相关推荐」，与本步工具视觉区分 */
+  fallback: boolean
+  /** 本步与下一步的衔接/避坑贴士（编辑文案）：旧版中枢不下发，按 null 处理 */
+  tip?: string | null
+  /** 「首选推荐」站点 id：只认编辑钉住的锚点（旧版中枢不下发，按 null 处理） */
+  recommendedSiteId?: string | null
   sites: HubSceneSite[]
 }
+
+/** 场景分类（中枢 /api/scenes 的 group 字段；旧版中枢不下发，前端按 id 兜底） */
+export type SceneGroupId = 'ai' | 'office' | 'media' | 'study' | 'life'
+/** 成本口径：只描述「多数工具是否需要付费」，不承诺某站今天免费 */
+export type SceneCost = 'free' | 'mixed' | 'paid'
+/** 上手门槛 */
+export type SceneLevel = 'starter' | 'quick' | 'pro'
 
 export interface HubSceneDetail {
   id: string
   title: string
   description: string
   intro: string
+  group?: SceneGroupId
+  cost?: SceneCost
+  level?: SceneLevel
   steps: HubSceneStep[]
   /** 全部步骤去重后的真实站点数（按本次召回算） */
   siteCount: number
@@ -41,6 +60,12 @@ export interface HubSceneSummary {
   title: string
   description: string
   intro: string
+  /** 展示元数据：分类 Tab / 成本门槛标签 / 默认排序（旧版中枢可能缺省） */
+  group?: SceneGroupId
+  cost?: SceneCost
+  level?: SceneLevel
+  /** 编辑设定的热度权重，仅用于默认排序（不是真实点击数据） */
+  weight?: number
   /** 定义的步骤数（流程本身的长度） */
   stepCount: number
   /** 本次真实召回到站点的步骤数，与 stepCount 分开报，不混用 */

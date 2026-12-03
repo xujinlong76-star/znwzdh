@@ -212,6 +212,18 @@ function runStandardTier() {
   // 手写数字长期漂移（778 文件 vs 实际 1000+、654 测试文件 vs 937），没有任何脚本核对。
   // 秒级静态计数，漂移即红；数字统一由 docs/metrics.json 生成，文档只引用不手写。
   run("文档数字一致性", "node", ["scripts/gen-docs-metrics.mjs", "--check"]);
+  // 任务类型 × 手动入口 × 调度档位对照表：由 jobs.ts 与 admin/jobs 页面生成，
+  // 写回 docs/wiki/09-run-and-test.md 的 BEGIN/END 节。改 JOB_KINDS / KIND_CONFIG
+  // 而不重跑生成器时这里判红；sha 行在 --check 里归一化，不会每 commit 假红。
+  run("任务类型对照表", "node", ["scripts/gen-job-kind-matrix.mjs", "--check"]);
+  // 伪守卫棘轮（W147/W179）：509 个测试文件里「读源码文本做断言」的一批结构性
+  // 恒绿/恒红守卫，靠静态判据圈成基线（C1 顺序 / C2 剥注释后只在注释 / C3 常量自证）。
+  // 只许减不许增；这里真跑脚本本体，不用 vitest（其 .test.mjs 是自执行 node 脚本）。
+  run("伪守卫棘轮", "node", ["scripts/check-pseudo-guards.mjs"]);
+  // 注释常量假绿棘轮（W178/W199）：与上一道互补——C2 抓「剥注释后恒红」，本门禁抓
+  // 「原文假绿」：expect(rawSrc).toContain("X") 里的 X 只活在源码注释里，断言恒绿却没证明任何行为。
+  // 同样只许减不许增；这里真跑脚本本体，与 CI 的 web-comment-only 同口径、不得只登记不接线。
+  run("注释常量假绿棘轮", "node", ["scripts/check-comment-only-assertions.mjs"]);
   // 治理三合一 2026-11-06 深扫 T-6/C-2/C-5：计划项落地证据 / 配置面登记棘轮 / 审计例外到期。
   // 合成一步避免护栏膨胀，失败时子门禁逐条打印。
   // 实测价值：并行会话曾把 FTS P0 修复覆盖回 COUNT(*)，是这一步把它抓回来的。
@@ -229,6 +241,10 @@ function runStandardTier() {
   run("依赖边界（vendored 底座 / 分层单向）", "node", ["scripts/check-import-boundaries.mjs"]);
   run("同构副本一致性", "node", ["scripts/sync-vendored.mjs", "--check"]);
   gate("core 镜像一致", "node", ["scripts/sync-core-mirrors.mjs", "--check"], touches("packages/core/src/") || touches("apps/web-overlay/src/lib/"));
+  // 生成链第 4 条：REST 契约。CI 的 check:generated 覆盖 4 条链，而这里原本只登记了 3 条
+  // （core 镜像 / 路由策略 / overlay 镜像）——本机能一路绿，推上去才在 CI 的 REST 链红。
+  // 与 check-generated-all.mjs:25-50 的四链清单保持同口径。
+  gate("REST 契约一致", "node", ["scripts/generate-rest-contract-types.mjs", "--check"], touches("apps/api/src/routes/") || touches("packages/core/src/"));
   gate("扩展校验", "node", ["scripts/check-extensions.mjs"], touches("extensions/"));
   // 后端 lint 已是硬门禁（error + --max-warnings 0），必须进这条链：
   // 只在 CI 单独跑的规则等于没有规则，本地会一路绿灯直到推上去才红。

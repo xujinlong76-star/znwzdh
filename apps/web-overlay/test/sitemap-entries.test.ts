@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
   STATIC_PATHS,
   categoryEntries,
@@ -9,9 +12,20 @@ import {
   staticEntries,
   tagEntries,
 } from '../src/lib/seo/sitemap-entries'
-import { MIN_SITES_FOR_TAG_INDEX } from '../src/lib/seo/thresholds'
+import { descendantSiteCounts } from '../src/lib/seo/category-totals'
+import { MIN_SITES_FOR_CATEGORY_INDEX, MIN_SITES_FOR_TAG_INDEX } from '../src/lib/seo/thresholds'
 
 const base = 'https://navhub.example.com'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+
+/** 读 overlay 源码（与 dead-link.test.ts 同款：兼容 overlay 与镜像两棵树） */
+function overlayFile(rel: string): string {
+  const candidates = [resolve(HERE, '..', rel), resolve(HERE, '..', '..', 'web-overlay', rel)]
+  const hit = candidates.find((q) => q.replace(/\\/g, '/').includes('/web-overlay/') && existsSync(q))
+  if (!hit) throw new Error('无法定位 overlay 文件 ' + rel)
+  return readFileSync(hit, 'utf8')
+}
 
 describe('staticEntries', () => {
   it('输出绝对 URL，base 末尾斜杠归一，首页优先级最高', () => {
@@ -43,8 +57,8 @@ describe('countCategorySites', () => {
 
 describe('categoryEntries', () => {
   it('只收录 enabled 且达到阈值的分类，URL 用 slug、没有 slug 才退回 id', () => {
-    // 分类门槛已按权威树分档（MIN_SITES_FOR_CATEGORY_INDEX = 12）：
-    // 达标样本必须 ≥12，薄样本保持 4 以验证淘汰逻辑。
+    // 分类门槛取 thresholds.ts 的 MIN_SITES_FOR_CATEGORY_INDEX（= 5，2026-12-02 总管核常量勘误）：
+    // 达标样本须 ≥ 门槛（此处 12 条留余量，不依赖具体数值），薄样本 4 条 < 5 以验证淘汰逻辑。
     const counts = countCategorySites([
       ...Array.from({ length: 12 }, (_, i) => ({ id: `s${i}`, categoryId: 'ok' })),
       ...Array.from({ length: 4 }, (_, i) => ({ id: `t${i}`, categoryId: 'thin' })),
@@ -177,5 +191,61 @@ describe('sceneEntries', () => {
 
   it('静态清单含 /exam 考试日历页', () => {
     expect(STATIC_PATHS).toContain('/exam')
+  })
+})
+
+/**
+ * 回归钉子（W289）：sitemap 的分类条目必须走「后代聚合」计数。
+ *
+ * 钉两类真实回归：
+ *   ① sitemap.ts 把 categoryEntries 调用整个删掉 → 分类页全部不进 sitemap；
+ *   ② 第三参从 descendantSiteCounts(...) 改回 countCategorySites(...) 原始计数
+ *      → 新树站点只挂叶子（G2），一级根全读成 0 站、被门槛整批挡掉。
+ *
+ * 选型：主断言用**行为式**而非只扫源码。源码断言只能证明「这行文本还在」，
+ * 证明不了「聚合语义还在」——本仓已多次栽在「扫字符串猜行为」上（W273 我也
+ * 用 includes('/category/') 误判过一次）。所以把三个纯函数按 sitemap.ts 的真实
+ * 调用方式组合跑一遍，断言「只有后代达标的根能进条目」。
+ * 但行为式复用的仍是纯函数——函数还在、只有调用处被删时测不出来，故末尾补一条
+ * 源码断言专盖那一类。两条互补，不是重复。
+ */
+describe('sitemap 分类条目必须走后代聚合（W289 回归钉子）', () => {
+  /** 新树真实形态：一级根自身 0 站，全部站点挂在叶子 */
+  function rootWithLeafOnly() {
+    const categories = [
+      { id: 'root', parentId: null },
+      { id: 'leaf', parentId: 'root' },
+    ]
+    const sites = Array.from({ length: MIN_SITES_FOR_CATEGORY_INDEX }, (_, i) => ({
+      id: `s${i}`,
+      categoryId: 'leaf',
+    }))
+    return { categories, sites }
+  }
+
+  it('根自身 0 站、后代达标时必须进 sitemap；改传原始计数会整批挡掉', () => {
+    const { categories, sites } = rootWithLeafOnly()
+    const raw = countCategorySites(sites)
+    const aggregated = descendantSiteCounts(categories, raw)
+
+    // 前提自检：样本必须真能区分两种口径，否则这条钉子是假的
+    expect(raw.get('root')).toBeUndefined()
+    expect(aggregated!.get('root')).toBeGreaterThanOrEqual(MIN_SITES_FOR_CATEGORY_INDEX)
+
+    // ① 正确口径（sitemap.ts 现在的传法）：根必须出现
+    const ok = categoryEntries(base, categories, aggregated, MIN_SITES_FOR_CATEGORY_INDEX)
+    expect(ok.map((e) => e.url)).toContain(`${base}/category/root`)
+
+    // ② 回归形态（改传原始计数）：根被挡掉 —— 这条就是回归的红灯
+    const regressed = categoryEntries(base, categories, raw, MIN_SITES_FOR_CATEGORY_INDEX)
+    expect(regressed.map((e) => e.url)).not.toContain(`${base}/category/root`)
+  })
+
+  it('sitemap.ts 仍调用 categoryEntries，且第三参是 descendantSiteCounts 聚合', () => {
+    // 盖住「删掉调用」这一类：行为式复用的是纯函数，调用处被删它测不出来。
+    const source = overlayFile('src/app/sitemap.ts')
+    expect(source).toContain('categoryEntries(')
+    // 第三参必须是 descendantSiteCounts(categories, countCategorySites(...))
+    expect(source).toMatch(/descendantSiteCounts\(\s*categories\s*\?\?\s*\[\]\s*,\s*countCategorySites\(/)
   })
 })

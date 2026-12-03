@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * 「我的考试」共享 hook：/exam 十一场卡片与首页条带共用同一份模块级快照。
+ * 「我的考试」共享 hook：/exam 十二场卡片与首页条带共用同一份模块级快照。
  *
  * 旧实现每场卡片各持一份 useState 快照、写回时用闭包旧快照整份覆盖——
  * A 卡片关注后，B 卡片再点一次勾选就会把 A 的关注写丢（丢更新竞态）。
@@ -30,6 +30,7 @@ import { type ExamInfo, type ExamNode } from '@/lib/exam-calendar'
 import { describeDegrade } from '@/lib/degrade'
 import { corruptKeyFor } from '@/lib/favorites-storage'
 import { getIdentity } from '@/lib/identity'
+import { useIdentityReady } from '@/hooks/useIdentityReady'
 import {
   syncMyExamsBatch,
   type HubMyExamsSyncPayload,
@@ -263,7 +264,7 @@ function persist(next: MyExamsState): boolean {
 
 /**
  * 关注 / 取消关注。写前读模块级共享现态（不是调用方闭包里的旧 state），
- * 十一场卡片交错点也不会互相覆盖；读坏时拒写返回 false。
+ * 十二场卡片交错点也不会互相覆盖；读坏时拒写返回 false。
  */
 export function toggleMyExamsFollow(examId: string): boolean {
   const current = sharedState
@@ -329,6 +330,7 @@ export function useMyExams(): MyExamsApi {
   const snap = useSyncExternalStore(subscribeMyExams, getMyExamsSnapshot, getMyExamsSnapshot)
   const { state, blocked: storageBlocked } = snap
   const [ready, setReady] = useState(() => myExamsInitialized)
+  const { identity, ready: identityReady, isAnonymous } = useIdentityReady()
 
   useEffect(() => {
     if (!myExamsInitialized) {
@@ -336,34 +338,35 @@ export function useMyExams(): MyExamsApi {
       applyMyExams(loadMyExamsLocal())
     }
     setReady(true)
-    // 登录后拉一次云端：同一身份同一会话只拉一次（十一张卡片各挂一个 hook
-    // 实例，不加守卫会连发十一次）；登录/合并事件会重置守卫再拉一次。
-    // 拉取失败不锁守卫（trigger 内失败即清守卫），下次挂载再试。
-    const maybeSyncOnMount = () => {
-      const identity = getIdentity()
-      if (!identity || identity.startsWith('anon-')) return
-      if (myExamsCloudSyncedIdentity === identity) return
-      void triggerMyExamsCloudSync().then((result) => {
-        if (result?.ok) myExamsCloudSyncedIdentity = identity
-      })
-    }
-    maybeSyncOnMount()
-    const onIdentity = () => {
-      myExamsCloudSyncedIdentity = null
-      maybeSyncOnMount()
-    }
     const refresh = () => refreshMyExamsFromStorage()
     window.addEventListener('navhub_workbench_updated', refresh)
     window.addEventListener('storage', refresh)
-    window.addEventListener('navhub_identity_changed', onIdentity)
-    window.addEventListener('navhub_identity_merged', onIdentity)
     return () => {
       window.removeEventListener('navhub_workbench_updated', refresh)
       window.removeEventListener('storage', refresh)
-      window.removeEventListener('navhub_identity_changed', onIdentity)
-      window.removeEventListener('navhub_identity_merged', onIdentity)
     }
   }, [])
+
+  const syncIdentity = useCallback(() => {
+    if (!identityReady || !identity || isAnonymous) return
+    if (myExamsCloudSyncedIdentity === identity) return
+    void triggerMyExamsCloudSync().then((result) => {
+      if (result?.ok) myExamsCloudSyncedIdentity = identity
+    })
+  }, [identity, identityReady, isAnonymous])
+
+  useEffect(() => {
+    syncIdentity()
+  }, [syncIdentity])
+
+  useEffect(() => {
+    const onMerged = () => {
+      myExamsCloudSyncedIdentity = null
+      syncIdentity()
+    }
+    window.addEventListener('navhub_identity_merged', onMerged)
+    return () => window.removeEventListener('navhub_identity_merged', onMerged)
+  }, [syncIdentity])
 
   const isFollowed = useCallback(
     (examId: string) => (state === null ? false : isFollowedPure(state, examId)),

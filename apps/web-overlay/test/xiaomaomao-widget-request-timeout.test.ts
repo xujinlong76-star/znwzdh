@@ -129,7 +129,7 @@ describe("A P1-1 / C-04：聊天请求 15 秒超时", () => {
     const body = WIDGET.slice(at, WIDGET.indexOf("function finishWithReply", at));
     expect(body).toContain("fetchWithTimeoutAbort");
     expect(body).toContain("REQUEST_TIMEOUT_MS");
-    expect(body, "postJson 不应再用裸 window.fetch").not.toContain("window.fetch(");
+    expect(body, "postJson 不应再用裸 window.fetch").not.toMatch(/\bwindow\.fetch\s*\(/);
   });
 });
 

@@ -4,23 +4,23 @@ import "@/styles/reduced-motion.css"
 import "@/styles/skip-link.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/toaster"
-import { UndoBar } from "@/components/undo-bar"
 import { Providers } from '@/components/providers'
 // 首屏瘦身 Step 5：六件后台能力件改走客户端挂载壳（ssr:false 动态加载），
 // JSX 与挂载位置不动；普通 dynamic 在 Server Component 里不挪字节（已实测）。
 import {
+  GlobalFloatingDock,
+  GrowthTracker,
   InstallPrompt,
   OfflineBanner,
   PwaRegister,
   SessionSync,
+  UndoBar,
   UserPrefsSync,
   WebVitalsReporter,
+  XiaomaomaoLoader,
 } from '@/components/shell-background'
 import MobileNav from '@/components/mobile-nav'
-import { XiaomaomaoLoader } from '@/components/xiaomaomao-loader'
-import { GlobalFloatingDock } from '@/components/global-floating-dock'
 import { Suspense } from 'react'
-import { GrowthTracker } from '@/components/growth/growth-tracker'
 // 首页「设为首页」横幅已收拢进向导小窗，本 layout 不再 import 也不渲染它
 // （组件本身已删除；负空间守卫见 test/homepage-banner-top-guard.test.ts）。
 import { DENSITY_PREPAINT_SCRIPT } from '@/lib/density-bootstrap'

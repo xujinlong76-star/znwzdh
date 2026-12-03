@@ -124,11 +124,12 @@ describe('clearSearchHistorySnapshot：清空后删快照键（R4）', () => {
 
 describe('接线：SearchPalette 最近搜索可单条删除 + 一键清空', () => {
   // 2026-12-03 巨型组件拆分批一：最近搜索取数/删除/清空迁至
-  // search-palette/use-recent-searches.ts；palette 读入口+该 hook 合并源码，
-  // 本组接线断言意图不变。
+  // search-palette/use-recent-searches.ts，分组建议迁至 use-palette-intents.ts；
+  // palette 读入口+两 hook 合并源码，本组接线断言意图不变。
   const palette =
     overlaySource('src/components/search-palette.tsx') +
-    overlaySource('src/components/search-palette/use-recent-searches.ts')
+    overlaySource('src/components/search-palette/use-recent-searches.ts') +
+    overlaySource('src/components/search-palette/use-palette-intents.ts')
 
   it('取数走 fetchSearchHistoryPage（limit 8，带 id），不再用只回词的 fetchSearchHistory', () => {
     expect(palette).toContain('fetchSearchHistoryPage')

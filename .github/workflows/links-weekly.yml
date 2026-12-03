@@ -4,7 +4,7 @@
 # 方案 03-livelink-mapping §6.2。北京时间每周一 03:00（UTC 周日 19:00），
 # 全量跑导航 JSON 里的站外链。
 #
-# 注意（与 §6.2 原文的一处有意偏离）：本周工作流不传 `--config lychee.toml`。
+# 注意（与 §6.2 原文的一处有意偏离）：本周工作流显式传 --config lychee-weekly.toml（专用空配置），切断对根目录 lychee.toml 的自动加载。
 # lychee.toml 是 PR 门禁配置，内含 offline = true；若每周全量也加载它，
 # 在线检查会被静默关掉，全绿假通过。周全量所需的 max_concurrency /
 # format 已在下方 args 里逐字写死，行为与 §6.2 一致，只是配置来源不同。
@@ -38,12 +38,12 @@ jobs:
       - name: Install lychee v0.24.2 (release tarball, sha256 verified)
         run: |
           set -euo pipefail
-          curl -fsSL -o /tmp/lychee.tar.gz \
+          curl -fsSL -o /tmp/lychee-x86_64-unknown-linux-gnu.tar.gz \
             https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz
           curl -fsSL -o /tmp/lychee.tar.gz.sha256 \
             https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz.sha256
           cd /tmp && sha256sum -c lychee.tar.gz.sha256
-          tar -xzf /tmp/lychee.tar.gz -C /tmp lychee
+          tar -xzf /tmp/lychee-x86_64-unknown-linux-gnu.tar.gz -C /tmp lychee
           sudo install -m 0755 /tmp/lychee /usr/local/bin/lychee
           lychee --version
 
@@ -77,6 +77,8 @@ jobs:
         run: |
           set +e
           lychee \
+            --config lychee-weekly.toml \
+            --offline=false \
             --cache --max-cache-age 7d \
             --cache-exclude-status '429, 500..599' \
             --accept '200..=299,429' --max-concurrency 16 \

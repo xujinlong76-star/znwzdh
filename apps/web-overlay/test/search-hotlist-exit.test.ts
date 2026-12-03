@@ -327,7 +327,9 @@ describe("热榜出口：组件接线守卫（search-results.tsx / search/page.t
   });
 
   it("头条追踪参数不进页面：search-results.tsx 全文不含 log_pb", () => {
-    expect(results).not.toContain("log_pb");
+    // R2 修（2322-W6）：只禁作为 URL 查询参数出现的 log_pb（?log_pb= /
+    // &log_pb=）；代码注释里解释清洗原因时提及 log_pb 不算“进页面”。
+    expect(results).not.toMatch(/[?&]log_pb=/);
   });
 
   it("近空页横幅：结果列表上方渲染，条件为 semanticOnly 或 hits ≤ 2；hits > 2 不渲染", () => {
@@ -335,7 +337,10 @@ describe("热榜出口：组件接线守卫（search-results.tsx / search/page.t
     expect(results).toMatch(/semanticOnly/);
     expect(results).toMatch(/hits\.length <= 2/);
     const bannerAt = results.indexOf("hotlistExit", results.indexOf("export function SearchResults"));
-    const listAt = results.indexOf('<ul className="space-y-2">');
+    // R1 修（2322-W6）：列表必须从 SearchResults 起找——文件头第一个
+    // <ul className="space-y-2"> 在 line 456，是 EmptyResults 内热榜列表；
+    // SearchResults 之后唯一的同类 <ul> 是 line 1130 的结果列表。
+    const listAt = results.indexOf('<ul className="space-y-2">', results.indexOf("export function SearchResults"));
     expect(bannerAt).toBeGreaterThanOrEqual(0);
     expect(listAt).toBeGreaterThan(0);
     expect(bannerAt).toBeLessThan(listAt);
@@ -356,7 +361,11 @@ describe("热榜出口：组件接线守卫（search-results.tsx / search/page.t
   it("EmptyResults 调用处把出口透传进去（SearchResults → EmptyResults）", () => {
     const callAt = results.indexOf("<EmptyResults");
     expect(callAt).toBeGreaterThan(0);
-    expect(results.slice(callAt, callAt + 1200)).toContain("hotlistExit");
+    // R4 修（2322-W6）：按完整 JSX 调用块断言（截到调用的闭合 />），
+    // 不用 1200 字符固定窗口——W3 的 prop 列表再长也不会落到窗口外。
+    const callEnd = results.indexOf("/>", callAt);
+    expect(callEnd).toBeGreaterThan(callAt);
+    expect(results.slice(callAt, callEnd)).toContain("hotlistExit");
   });
 });
 

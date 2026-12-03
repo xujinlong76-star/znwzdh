@@ -535,6 +535,10 @@ export class Repository {
     return sitesRepo.getSiteFacets(this, siteId);
   }
 
+  async categoryRankOf(site: { id: string; categoryId: string; sort: number; trendScore?: number }): Promise<{ rank: number; total: number } | null> {
+    return sitesRepo.categoryRankOf(this, site);
+  }
+
   async filterSiteIdsByFacets(facets: Record<string, string[] | string | null | undefined>): Promise<string[]> {
     return sitesRepo.filterSiteIdsByFacets(this, facets);
   }
@@ -1255,6 +1259,10 @@ async savedPluginEmbeddings(filter?: {
 
   async favoriteCountsSince(since: number): Promise<Map<string, number>> {
     return behaviorRepo.favoriteCountsSince(this, since);
+  }
+
+  async favoriteCountOf(siteId: string): Promise<number> {
+    return behaviorRepo.favoriteCountOf(this, siteId);
   }
 
 

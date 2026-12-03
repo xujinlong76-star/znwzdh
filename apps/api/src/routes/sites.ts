@@ -26,6 +26,7 @@ import { safeJsonParse, badRequest, canSeeUnpublishedSites, clampFacets, markCur
 import { sendError } from "../error-envelope.ts";
 import { encodeKeysetCursor, siteKeysetValues } from "@navhub/store";
 import { isPubliclyVisibleSite } from "../storage.ts";
+import { resolveSiteDecision } from "../site-decision.ts";
 import type { AppContext } from "../context.ts";
 
 export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -157,6 +158,19 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const recent = await ctx.repo.recentHealthChecks(site.id, limit);
     // recentHealthChecks 返回新→旧；sparkline 需要旧→新，直接反转
     return { checks: recent.reverse() };
+  });
+
+  /**
+   * 站点决策数据（详情页首屏五件套 + 热度信号，U-4/U-8）：价格档、
+   * 分类名次/分位、收藏量、巡检趋势、截图键。全部真实数据，缺数据
+   * 回 null/0 由前端明说（见 site-decision.ts 口径注释）。
+   * 可见性与详情同口径（findVisibleSite）：pending/不存在同回 404。
+   */
+  app.get("/api/sites/:id/decision", { config: { scope: "public", cache: { maxAge: 60, etag: true } } }, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const site = await findVisibleSite(req, id);
+    if (!site) return sendError(reply, 404, "NOT_FOUND", "站点不存在");
+    return resolveSiteDecision(ctx, site);
   });
 
   /**

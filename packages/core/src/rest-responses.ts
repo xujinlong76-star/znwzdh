@@ -2442,6 +2442,37 @@ export const SiteFacetsResponse = z.looseObject({
   facets: z.record(z.string(), z.array(z.string())),
 });
 
+/**
+ * GET /api/sites/{id}/decision：详情页决策数据（五件套 + 热度信号）。
+ * 全部真实数据：价格=facets.pricing 受控词（未标注回 null）、
+ * 名次=分类内与公开列表同序、收藏量=真实计数、趋势=health_checks
+ * 历史（不足 3 次回 null）。null 都是「无数据明说」，不是故障。
+ */
+export const SiteDecisionResponse = z.looseObject({
+  pricing: z
+    .looseObject({ value: z.string(), label: z.string() })
+    .nullable(),
+  categoryRank: z
+    .looseObject({
+      rank: z.number().int(),
+      total: z.number().int(),
+      percentile: z.number().nullable(),
+    })
+    .nullable(),
+  favoritesCount: z.number().int(),
+  health: z.looseObject({
+    ok: z.boolean().nullable(),
+    httpStatus: z.number().int().nullable(),
+    latencyMs: z.number().nullable(),
+    lastCheckedAt: z.number().nullable(),
+    checks: z.number().int(),
+    okRate: z.number().nullable(),
+    trend: z.enum(["stable", "flaky", "down"]).nullable(),
+  }),
+  screenshotKey: z.string().nullable(),
+  visitCount: z.number().int(),
+});
+
 /** GET /api/plugins/{slug}：详情页需要的插件卡片 + 私有状态 */
 export const PluginDetailResponse = z.looseObject({
   plugin: PluginMutationPayload.extend({
@@ -2753,6 +2784,8 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "GET /api/tags/resolve": { schema: ResolveTagResponse, name: "ResolveTagResponse" },
   "GET /api/facets": { schema: FacetsResponse, name: "FacetsResponse" },
   "GET /api/sites/{id}/facets": { schema: SiteFacetsResponse, name: "SiteFacetsResponse" },
+  // 详情页决策数据：五件套 + 热度信号，null 均为无数据明说
+  "GET /api/sites/{id}/decision": { schema: SiteDecisionResponse, name: "SiteDecisionResponse" },
   // 详情页相似推荐：与站点列表同形（直接返回站点数组，没有外壳）
   "GET /api/sites/{id}/similar": { schema: SiteListResponse, name: "SiteListResponse" },
   "GET /api/tags/{id}/related": { schema: RelatedTagsResponse, name: "RelatedTagsResponse" },

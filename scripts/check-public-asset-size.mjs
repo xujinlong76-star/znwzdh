@@ -5,6 +5,7 @@
  * 防止再次引入 260 KB 级巨型 SVG 图标或未压缩大脚本拖慢首屏：
  *   - public/brand-icons/*.svg  ≤ 50 KB
  *   - public/brand-icons/*      ≤ 120 KB
+ *   - public/screenshots/*      ≤ 120 KB（U-5：与截图上传验收同口径）
  *   - public/**\/*.min.js (gzip) ≤ 50 KB
  *   - public/**\/*.json          ≤ 250 KB
  *
@@ -55,6 +56,10 @@ const USAGE = `用法：node scripts/check-public-asset-size.mjs [--unpushed]`;
 export const LIMITS = {
   brandIconSvgKb: 50,
   brandIconAnyKb: 120,
+  // 站点截图（U-5）：运行时资产在数据目录、由上传端同口径验收；这里管的是
+  // 万一有人把截图提交进 public/screenshots/ 时的同一道上限（120KB 与
+  // apps/api/src/screenshots.ts 的 SCREENSHOT_MAX_BYTES 同值，两处同判）。
+  screenshotKb: 120,
   minJsGzipKb: 50,
   jsonKb: 250,
 };
@@ -82,6 +87,10 @@ function judge(rel, size, gzSize) {
     } else if (kb > LIMITS.brandIconAnyKb) {
       out.push(`${rel}: ${kb} KB > ${LIMITS.brandIconAnyKb} KB (品牌图标上限)`);
     }
+  }
+
+  if (rel.startsWith("screenshots/") && kb > LIMITS.screenshotKb) {
+    out.push(`${rel}: ${kb} KB > ${LIMITS.screenshotKb} KB (截图上限)`);
   }
 
   if (rel.endsWith(".min.js")) {

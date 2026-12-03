@@ -117,6 +117,7 @@ export interface HubSite {
   description?: ContractSite['description']
   descriptionEn?: ContractSite['descriptionEn']
   iconKey?: ContractSite['iconKey']
+  screenshotKey?: ContractSite['screenshotKey']
   tags: ContractSite['tags']
   categoryId: ContractSite['categoryId']
   status: ContractSite['status']

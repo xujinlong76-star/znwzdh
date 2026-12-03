@@ -385,6 +385,25 @@ function EmptyResults({
       {/* A11：零结果不是死胡同——两个真出口放最前（AI 找站带词自动问、
           投稿收录带词预填），再往下才是换词/热门词/全网穿透这些次要出口 */}
       {q ? <ZeroResultActions query={q} /> : null}
+      {/* 1722 W4 最小切片：零依赖常驻出口——纠正后仍零结果（泛推荐隐藏
+          态）或热榜取数失败（recommended 为空）时，换词/热门/热榜三块都
+          不渲染；这块只含两个纯 <Link>，不调接口、不登录、不用 JS，两种
+          零结果态下都常驻可见，且在「全网穿透」之前出现。不改泛推荐隐藏
+          决策，不动其它分支。 */}
+      <nav aria-label="常驻出口" className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground shadow-2xs transition-colors hover:bg-primary/90"
+        >
+          回首页逛逛
+        </Link>
+        <Link
+          href="/hot"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+        >
+          今日热榜 →
+        </Link>
+      </nav>
       {/* 容错纠错两出口：存为待找 / 新建收藏（客户端岛） */}
       {q ? <WantedActions query={q} correctedQuery={correction?.corrected ?? null} /> : null}
       {/* 相关分类：中枢从查询里理解到的分类（@算子或分类词）才给——没有推断

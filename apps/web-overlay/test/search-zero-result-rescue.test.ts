@@ -224,6 +224,51 @@ describe("纠正后零结果态：只给明确出口，不叠泛推荐（协调�
   });
 });
 
+describe("空页常驻出口（1722 W4 最小切片）：零依赖，回首页 + 今日热榜", () => {
+  const results = overlaySource("src/app/search/search-results.tsx");
+  // EmptyResults 函数体：从声明起到下一个顶层 function 为止
+  const start = results.indexOf("function EmptyResults({");
+  const end = results.indexOf("\n/**", start);
+  const body = results.slice(start, end);
+
+  it("常驻出口块在 EmptyResults 内，ZeroResultActions 之后、全网穿透之前", () => {
+    const anchor = body.indexOf('aria-label="常驻出口"');
+    expect(anchor, "EmptyResults 缺少常驻出口块").toBeGreaterThan(-1);
+    expect(anchor).toBeGreaterThan(body.indexOf("<ZeroResultActions query={q} />"));
+    expect(anchor).toBeLessThan(body.indexOf("全网穿透搜索"));
+  });
+
+  it("两个出口都是纯链接：回首页 → /，今日热榜 → /hot，href 正确", () => {
+    const block = body.slice(body.indexOf('aria-label="常驻出口"'), body.indexOf("</nav>", body.indexOf('aria-label="常驻出口"')));
+    expect(block).toContain('href="/"');
+    expect(block).toContain('href="/hot"');
+    expect(block).toContain("回首页逛逛");
+    expect(block).toContain("今日热榜 →");
+    // 纯 <Link>，不调接口、不登录、不用 JS：块内无 fetch / onClick / 客户端岛
+    expect(block).not.toContain("fetch(");
+    expect(block).not.toContain("onClick");
+    expect(block).not.toContain("useState");
+  });
+
+  it("常驻出口不被 hideGenericRecommendations 门控：纠正后零结果态也可见", () => {
+    // 块的 JSX 之前没有条件守卫：从 ZeroResultActions 到块首之间不得出现
+    // hideGenericRecommendations / recommended.length / suggestions.length 门控
+    const head = body.slice(body.indexOf("<ZeroResultActions query={q} />"), body.indexOf('aria-label="常驻出口"'));
+    expect(head).not.toContain("hideGenericRecommendations");
+    expect(head).not.toContain("recommended.length");
+    expect(head).not.toContain("suggestions.length");
+    expect(head).not.toContain("popular.length");
+    // 调用处仍把 correctedZero 传给 hideGenericRecommendations（决策本身不动）
+    expect(results).toContain("hideGenericRecommendations={correctedZero}");
+  });
+
+  it("回归：纠正态三块泛推荐仍被隐藏（常驻出口不等于恢复泛推荐）", () => {
+    expect(results).toContain("!hideGenericRecommendations && suggestions.length > 0");
+    expect(results).toContain("!hideGenericRecommendations && popular.length > 0");
+    expect(results).toContain("!hideGenericRecommendations && recommended.length > 0");
+  });
+});
+
 describe("U-28 零结果定性：标题说清「站内未收录」，三态不混淆", () => {
   const results = overlaySource("src/app/search/search-results.tsx");
 

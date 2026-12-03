@@ -47,6 +47,19 @@ export interface AppConfig {
   adminToken: string | null;
   sqlitePath: string;
   databaseUrl: string | null;
+  /**
+   * 应用内定时全量备份（scheduled_backup 任务）。
+   *
+   * dir 为 null 时按库文件同目录的 backups/ 子目录（PG 模式为 ./data/backups）。
+   * intervalMs 是排期覆盖：任务运行器按「距上次入队满 intervalMs」触发，
+   * 默认 24h；改它即改备份频率（管理端状态接口会如实展示生效值）。
+   */
+  backup: {
+    dir: string | null;
+    keepDaily: number;
+    keepWeekly: number;
+    intervalMs: number;
+  };
   embedding: {
     model: string;
     endpoint: string;
@@ -598,7 +611,7 @@ export function assertSecurityConstraints(
  * 其余顶层字段保持 Partial。这样新增配置项不会强迫所有调用点同步补齐。
  */
 export type ConfigOverrides = Partial<
-  Omit<AppConfig, "llm" | "embedding" | "fetch" | "tokenPolicy" | "llmQuota" | "search">
+  Omit<AppConfig, "llm" | "embedding" | "fetch" | "tokenPolicy" | "llmQuota" | "search" | "backup">
 > & {
   llm?: Partial<AppConfig["llm"]>;
   embedding?: Partial<AppConfig["embedding"]>;
@@ -606,6 +619,7 @@ export type ConfigOverrides = Partial<
   tokenPolicy?: Partial<AppConfig["tokenPolicy"]>;
   llmQuota?: Partial<AppConfig["llmQuota"]>;
   search?: Partial<AppConfig["search"]>;
+  backup?: Partial<AppConfig["backup"]>;
 };
 
 export function loadConfig(overrides: ConfigOverrides = {}): AppConfig {
@@ -627,6 +641,12 @@ export function loadConfig(overrides: ConfigOverrides = {}): AppConfig {
     adminToken: process.env.NAVHUB_ADMIN_TOKEN?.trim() || null,
     sqlitePath: env("NAVHUB_SQLITE_PATH", env("NAVHUB_DB_PATH", "./data/navhub.db")),
     databaseUrl: process.env.NAVHUB_DATABASE_URL || null,
+    backup: {
+      dir: process.env.NAVHUB_BACKUP_DIR?.trim() || null,
+      keepDaily: Math.max(0, Math.floor(num("NAVHUB_BACKUP_KEEP_DAILY", 7))),
+      keepWeekly: Math.max(0, Math.floor(num("NAVHUB_BACKUP_KEEP_WEEKLY", 4))),
+      intervalMs: Math.max(60_000, Math.floor(num("NAVHUB_BACKUP_INTERVAL_MS", 86_400_000))),
+    },
 
     embedding: {
       model: env("NAVHUB_EMBEDDING_MODEL", "Xenova/bge-small-zh-v1.5"),
@@ -730,6 +750,7 @@ export function loadConfig(overrides: ConfigOverrides = {}): AppConfig {
     tokenPolicy: { ...base.tokenPolicy, ...(overrides.tokenPolicy ?? {}) },
     llmQuota: { ...base.llmQuota, ...(overrides.llmQuota ?? {}) },
     search: { ...base.search, ...(overrides.search ?? {}) },
+    backup: { ...base.backup, ...(overrides.backup ?? {}) },
   };
   assertSecurityConstraints(finalConfig, isProd, allowInsecureLocalhost);
 

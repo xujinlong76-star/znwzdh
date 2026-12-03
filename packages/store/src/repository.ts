@@ -785,6 +785,16 @@ async savedPluginEmbeddings(filter?: {
     return maintenanceRepo.checkpointWal(this, mode);
   }
 
+  /** 物理一致性快照（VACUUM INTO）；失败抛错，不假报成功。 */
+  async createSqliteSnapshot(targetPath: string): Promise<{ tookMs: number }> {
+    return maintenanceRepo.createSqliteSnapshot(this, targetPath);
+  }
+
+  /** 只读体检一份快照文件：integrity_check + 表计数（备份登记与恢复演练共用）。 */
+  async inspectSqliteSnapshot(snapshotPath: string): Promise<maintenanceRepo.SqliteSnapshotInspection> {
+    return maintenanceRepo.inspectSqliteSnapshot(snapshotPath);
+  }
+
 
   /* ------------------------- 总览仪表盘 ------------------------- */
 

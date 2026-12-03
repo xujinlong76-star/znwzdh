@@ -131,15 +131,17 @@ better-auth 的 session 取法走 `auth.api.getSession({ headers })`，返回结
 |---|---|---|---|
 | **P0 引入** | `pnpm add better-auth`；建最小实例与健康检查端点；**不接任何现有路由** | 依赖树出现 better-auth、`pnpm why better-auth` 有结果、构建通过 | 删依赖 + 删新文件，无业务影响 |
 | **P1 双写准备** | 在 `auth.config.ts` 抽出「身份→权限」纯函数（`isAdminAccessAllowed` 已具备，只确认不依赖 next-auth 类型）；`session-governance` 的消费方改接口 | 四层测试在 next-auth 下仍全绿 | `git revert` 该 commit |
-| **P2 切换** | 替换 11 文件 import（overlay）+ 同步镜像 14 文件；重写 `session-governance`；删 `types/next-auth.d.ts`；`providers.tsx` 去 `SessionProvider` | 四层回归全绿 + e2e 首访/登录流 | 恢复上一版镜像与依赖，用户重登 |
+| **P2 切换** | 替换 11 文件 import（overlay）+ 同步镜像 14 文件；重写 `session-governance`；删 `types/next-auth.d.ts`；`providers.tsx` 去 `SessionProvider` | 四层回归全绿 + e2e 首访/登录流；**宿主位置：better-auth 实例运行在 `apps/api`**（该包已依赖 `@navhub/store`，`apps/api/package.json:22`，`repo.drizzleOrm()` 直接可用）；`apps/web` 的 `/api/auth/*` 为透明转发，**不新增任何依赖**（`apps/web/package.json:82` 仅 `@navhub/core`，overlay 内 `@navhub/store` 唯一命中在注释 `growth.ts:2330`） | 恢复上一版镜像与依赖，用户重登 |
 | **P3 清残留** | 删锁内 beta、删镜像孤儿三文件（`[...nextauth]/auth.ts`、`config.ts`、`components/admin/user-nav.tsx` 的旧调用）、删路由壳或重命名 | §5 三条命令全达标 | 同 P2 |
 
 **顺序不可颠倒**：P2 之前必须完成 P1 的接口抽离，否则切换时改的是「实现 + 接口」两层，出问题无法分辨是架构还是实现错。
 
 **P2 阶段硬条款（双签）**：
-- **verify 桥时序不泄露**：旧 scrypt 与 better-auth 两条 verify 路径都必须跑完整比较、不短路，复用 `lib/auth.ts:18-27` 的 `timingSafeEq` 范式（长度不等也走哑比较）；
+- **verify 桥时序不泄露**：旧 scrypt 与 better-auth 两条 verify 路径都必须跑完整比较、不短路，复用 `apps/api/src/auth.ts:96-100` 的 `secureEqual`（内部 `timingSafeEqual`）范式（长度不等也走哑比较）；
 - **verify 桥 lazy rehash + 硬期限**：旧格式用户登录成功后即以 better-auth 格式重算覆盖；**90 天后旧格式一律拒绝**，走改密流程；
 - **搬迁回滚纪律**：down 只删本次插入行，不得删用户原有数据。
+- **转发 cookie 属性保真**：`apps/web` → `apps/api` 的 `/api/auth/*` 转发必须逐字节透传 `Set-Cookie`，`__Secure-` 前缀与 `SameSite`/`Domain` 属性不得被中间层剥离或重写；验收含「转发后 Set-Cookie 与源端逐字节比对」——前缀丢失的表现是登录成功即掉线，最难定位；
+- **verify 桥随宿主迁 `apps/api`**：理由三条（依赖成立／常量时间范式已在 api 侧／验证逻辑跟随密码存储=单一真源），Web 侧副本于 P2 删除，不搞双份维护；
 
 ---
 

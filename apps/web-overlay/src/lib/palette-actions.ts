@@ -141,7 +141,7 @@ export function sortLocalRowsByScore<T>(
 
 /* ------------------------------ 快捷操作 ------------------------------ */
 
-export type PaletteActionId = 'theme' | 'elder' | 'add-site' | 'density'
+export type PaletteActionId = 'theme' | 'elder' | 'add-site' | 'density' | 'find-site-quiz'
 
 export interface PaletteActionEntry {
   id: PaletteActionId
@@ -164,7 +164,7 @@ export interface PaletteActionOptions {
   densityLabel: string
 }
 
-/** 四个操作行（含随状态变的标题 / 描述）。空查询返回全部，供空面板直接展示。 */
+/** 五个操作行（含随状态变的标题 / 描述）。空查询返回全部，供空面板直接展示。 */
 export function buildPaletteActions(opts: PaletteActionOptions): PaletteActionEntry[] {
   return [
     {
@@ -192,6 +192,14 @@ export function buildPaletteActions(opts: PaletteActionOptions): PaletteActionEn
       label: `切换卡片密度（当前：${opts.densityLabel}）`,
       description: '紧凑 / 舒适 / 宽松三档循环切换，立即生效',
       keywords: '密度 卡片密度 切换密度 紧凑 舒适 宽松 midu density',
+    },
+    {
+      // P20 找站问卷 v1：只注册与匹配，执行在 search-palette 的 handlePaletteAction
+      //（问卷分支须在默认分支之前，否则误开“添加站点”弹窗）。不做首页弹窗、不默认选中。
+      id: 'find-site-quiz',
+      label: '找站问卷：找免费小说站',
+      description: '答 3 道题，按规则筛出免费小说站；只筛选、不排名、不推荐',
+      keywords: '找站 问卷 找小说 免费小说 帮我找站 小说 zhaozhan wenjuan quiz',
     },
   ]
 }

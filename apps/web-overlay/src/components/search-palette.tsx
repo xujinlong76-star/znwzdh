@@ -19,7 +19,7 @@ import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { Input } from '@/registry/new-york/ui/input'
 import { Command, CommandList } from '@/registry/new-york/ui/command'
-import { Search, X, Star, Clock, Loader2, Sparkles, Layers, GitCompare, Zap, ArrowRight, GitFork, Store, Download, ExternalLink, PencilLine, Share2, Upload, RotateCcw, LayoutTemplate, Sun, Moon, Accessibility, Plus, Wrench, Calculator, Braces, Binary, Link2, KeyRound, Timer, Terminal, Hash, Globe, Network, Palette, CalendarDays, Regex, Scale, Activity, Ruler, Fingerprint, Radar, Maximize2 } from 'lucide-react'
+import { Search, X, Star, Clock, Loader2, Sparkles, Layers, GitCompare, Zap, ArrowRight, GitFork, Store, Download, ExternalLink, PencilLine, Share2, Upload, RotateCcw, LayoutTemplate, Sun, Moon, Accessibility, Plus, Wrench, Calculator, Braces, Binary, Link2, KeyRound, Timer, Terminal, Hash, Globe, Network, Palette, CalendarDays, Regex, Scale, Activity, Ruler, Fingerprint, Radar, Maximize2, ClipboardList } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
 import {
   searchSites,
@@ -150,6 +150,11 @@ const AddSiteDialog = dynamic(
   () => import('@/components/add-site-dialog').then((m) => m.AddSiteDialog),
   { ssr: false }
 )
+/** 找站问卷弹窗（P20 v1）：与 AddSiteDialog 同款懒加载，Radix Dialog 不进首屏 */
+const FindSiteQuizDialog = dynamic(
+  () => import('@/components/find-site-quiz-dialog').then((m) => m.FindSiteQuizDialog),
+  { ssr: false }
+)
 import type { CategorySuggestion } from '@/components/add-site-dialog'
 
 /**
@@ -193,6 +198,7 @@ const PALETTE_ACTION_ICONS: Record<Exclude<PaletteActionId, 'theme'>, typeof Pen
   elder: Accessibility,
   'add-site': Plus,
   density: LayoutTemplate,
+  'find-site-quiz': ClipboardList,
 }
 
 /** 极速工具行图标（P1 #8）：装饰性图标，与抽屉各 tab 的图标同口径 */
@@ -588,6 +594,8 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
    * 不会悄悄写进用户没看见的分类；没有专属分类时提交会明说。
    */
   const [addSiteOpen, setAddSiteOpen] = useState(false)
+  /** 找站问卷（P20 v1）：弹窗本体就是 FindSiteQuizDialog，默认完成行为是关弹窗并跳 /search */
+  const [quizOpen, setQuizOpen] = useState(false)
   const [addSiteTitle, setAddSiteTitle] = useState('')
   const [addSiteHref, setAddSiteHref] = useState('')
   const [addSiteDesc, setAddSiteDesc] = useState('')
@@ -1169,9 +1177,9 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
   }, [stageImportForConfirm, toast])
 
   /**
-   * 万能栏快捷操作（P1 #8）：四个操作全部复用已有 handler，只做分发与提示，
+   * 万能栏快捷操作（P1 #8 + P20 问卷）：五个操作全部复用已有 handler，只做分发与提示，
    * 不复制执行逻辑。主题 / 长辈 / 密度点完即生效（面板收起 + toast 说清
-   * 结果）；添加站点打开录入弹窗（面板收起，弹窗接管焦点）。
+   * 结果）；添加站点打开录入弹窗（面板收起，弹窗接管焦点）；找站问卷打开问卷弹窗。
    */
   const handlePaletteAction = useCallback((action: PaletteActionEntry) => {
     setIsFocused(false)
@@ -1193,6 +1201,11 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     if (action.id === 'density') {
       cycleDensity()
       toast({ title: '卡片密度已切换', description: '紧凑 / 舒适 / 宽松三档循环切换，立即生效。' })
+      return
+    }
+    // P20 找站问卷：必须在默认分支之前——无匹配 id 会落入默认分支误开“添加站点”弹窗。
+    if (action.id === 'find-site-quiz') {
+      setQuizOpen(true)
       return
     }
     setAddSiteTitle('')
@@ -1400,7 +1413,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     const { boosted, rest } = splitRecentVisitsForBoost(recentVisits)
     return [...boosted, ...rest]
   }, [recentVisits])
-  /** 空查询面板直接展示的四操作（matchPaletteActions('') 即全部）与收藏 */
+  /** 空查询面板直接展示的五操作（matchPaletteActions('') 即全部）与收藏 */
   const emptyPanelActions = useMemo(
     () => matchPaletteActions('', paletteActionOpts),
     [paletteActionOpts],
@@ -1917,6 +1930,15 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
           suggestion={addSiteSuggestion}
           onPickSuggestion={(categoryId) => setAddSiteTargetCatId(categoryId)}
           onSubmit={handleAddCustomSiteSubmit}
+        />
+      )}
+      {/* 找站问卷弹窗（P20 v1）：只在打开时挂载，Radix Dialog 不进首屏。
+          不传 onComplete：用弹窗默认完成行为（关弹窗并跳 /search），避免调用方
+          静态 import quizResultHref 把弹窗模块打进首屏 chunk。 */}
+      {quizOpen && (
+        <FindSiteQuizDialog
+          open={quizOpen}
+          onOpenChange={(open) => { if (!open) setQuizOpen(false) }}
         />
       )}
       {/* 新建收藏预填弹窗（容错纠错出口二）：与 DIY 的 addSiteOpen 是两套状态，

@@ -1,6 +1,6 @@
 'use client'
 
-export const runtime = 'edge'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 import { useState, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'

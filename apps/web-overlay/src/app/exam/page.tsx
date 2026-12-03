@@ -50,7 +50,7 @@ import { MyExamTracker } from './my-exam-tracker'
  * 备考站点区直接读站内「考试备考」分类，不硬编码链接。
  */
 
-export const revalidate = 3600
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 const CANONICAL = '/exam'
 const INDEX_TITLE = `考试日历 - ${EXAMS.map((e) => e.shortName).join('、')}倒计时`

@@ -32,7 +32,7 @@ import { chapterStartSec, type NavigationData, type NavigationSubItem } from '@/
  *    确保 Google / Bing / 百度爬虫无需执行复杂客户端脚本即可完整收录视频正文。
  */
 
-export const revalidate = 300
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 export async function generateStaticParams() {
   return []

@@ -16,7 +16,7 @@ import type { HubSite } from '@/lib/navhub-api'
  * 未配置才回退请求头（此时路由退化为动态，可接受）。
  */
 
-export const revalidate = 3600
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 const SITE_PATH = 'src/navsphere/content/site.json'
 const FEED_LIMIT = 50

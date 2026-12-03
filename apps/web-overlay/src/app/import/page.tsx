@@ -23,7 +23,7 @@ export const metadata: Metadata = {
  * 暴露给一个只用得上 URL 集合的页面。降级标记跟着数据一起下发，
  * 中枢不可读时页面会明说「去重未生效」，不会拿构建期基线冒充全量库。
  */
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 const NAVIGATION_PATH = 'src/navsphere/content/navigation.json'
 

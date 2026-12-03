@@ -31,7 +31,7 @@ import { sceneMetaDescription, sceneMetaTitle } from '@/lib/seo/scene-meta'
  * revalidate=60 与中枢场景接口的 maxAge 对齐。
  */
 
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 export async function generateStaticParams() {
   const scenes = await loadScenes(3600)

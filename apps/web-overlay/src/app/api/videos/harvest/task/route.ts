@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
 import { videoTaskQueue, scheduleAndRunVideoHarvest, HarvestBusyError } from '@/lib/video-task-queue'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 export async function GET(request: Request) {
   try {

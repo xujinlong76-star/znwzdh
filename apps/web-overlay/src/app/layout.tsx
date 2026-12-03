@@ -38,7 +38,7 @@ import Script from 'next/script'
 // 根段默认自愈周期（ISR 3600s）：`/_not-found` 没有可写路由段配置的文件，
 // 缺 NAVHUB_SITE_URL 的构建会把兜底地址烤进它的永久快照。各收录页自带更短的
 // revalidate（60/300s），这个默认值只兜到没有显式配置的段（当前就是 /_not-found）。
-export const revalidate = 3600
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /**
  * 字体配置：原生跨平台系统字体栈（含 PingFang SC / Microsoft YaHei / Noto Sans SC），

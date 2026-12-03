@@ -3,7 +3,7 @@ import { getFileContent } from '@/lib/github'
 import { requireAdmin } from '@/lib/admin-guard'
 import { NavigationCategory, NavigationItem, NavigationData } from '@/types/navigation'
 // nodejs：requireAdmin 走服务端会话校验，edge 下的模块实例不共享，鉴权状态不可靠
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 export async function GET() {
   // 此前完全无鉴权：任何人可直接拉取站内统计（分类/站点/健康数据）

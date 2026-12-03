@@ -8,7 +8,7 @@ import { getFileContent } from '@/lib/github'
  * NavHub 改动：同 /videos —— 数据改为从中枢异步读取，不可用时回退到构建期基线。
  *（原为 import 构建期静态 JSON）
  */
-export const dynamic = 'force-dynamic'
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 const VIDEOS_PATH = 'src/navsphere/content/videos.json'
 const SITE_PATH = 'src/navsphere/content/site.json'

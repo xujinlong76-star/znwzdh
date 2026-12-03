@@ -6,7 +6,7 @@ import { commitFile, getFileContent } from '@/lib/github'
 import type { ResourceMetadata } from '@/types/resource-metadata'
 import { uint8ArrayToBase64 } from '@/lib/buffer-utils'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 const MAX_IMAGE_BASE64_LEN = 7 * 1024 * 1024 // ~5MB binary
 const SAFE_DATA_IMAGE_HEADER_RE = /^data:image\/(png|jpeg|jpg|gif|webp|x-icon|vnd\.microsoft\.icon|avif);base64$/i

@@ -23,7 +23,7 @@ import { scenesIndexDescription } from '@/lib/seo/scene-meta'
  * 中枢不可达时降级为说明壳并 noindex：不拿空清单冒充完整索引页。
  */
 
-export const revalidate = 300
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 const INDEX_TITLE = '场景包 - 把一件事办完的网站流程'
 const CANONICAL = '/scenes'

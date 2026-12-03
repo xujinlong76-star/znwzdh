@@ -48,7 +48,7 @@ import {
  *    且其加载器把失败吞成空数组，无失败信号可读）。
  */
 
-export const revalidate = 300
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 const PAGE_SIZE = 100
 /** 单次 sitemap 最多收录 5000 个插件，防止异常数据把响应拖到超时 */

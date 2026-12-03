@@ -14,7 +14,7 @@ import { sitesPageDescription, sitesPageHref, sitesPageTitle, SitesDirectory, lo
  * 索引口径（页 1 可索引 / 页 ≥2 noindex,follow + 自指 canonical）写在那两个文件里。
  */
 
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 export async function generateMetadata(): Promise<Metadata> {
   const canonical = sitesPageHref(1)

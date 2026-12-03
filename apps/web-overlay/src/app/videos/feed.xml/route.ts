@@ -4,12 +4,12 @@ import { enrichVideoItemSeo, generateVideoRssFeed } from '@/lib/video-seo'
 import { siteOrigin } from '@/lib/seo/origin'
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 // 与顶层 /feed.xml 同款：显式声明 ISR 周期（与下方 Cache-Control 的
 // s-maxage=3600 对齐）。缺这行时 Next 不会把该 Route Handler 纳入静态
 // 生成，实测为 ƒ 动态——每个聚合器轮询都会整份重算 6007 条。
-export const revalidate = 3600
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 export async function GET() {
   try {

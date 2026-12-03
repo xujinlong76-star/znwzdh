@@ -52,7 +52,7 @@ import {
  * 仍然是预渲染的，代价只是这份 WebSite/Organization JSON-LD 不输出、分享图地址落回
  * localhost；配上变量后一个 revalidate 周期自愈。
  */
-export const revalidate = 60;
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /**
  * 历史包袱（保留备查）：这里曾经是 force-dynamic，原因是构建期预渲染会把

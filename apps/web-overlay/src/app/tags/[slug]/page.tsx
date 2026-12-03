@@ -34,7 +34,7 @@ import { ogImageUrl } from '@/lib/seo/og-text'
  * identity 不带：公开检索即可，个性化是客户端重试时的增强项。
  */
 
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /** 空参数列表 = 不在构建期枚举 369 个标签，首次请求按需生成并进 ISR 缓存 */
 export async function generateStaticParams() {

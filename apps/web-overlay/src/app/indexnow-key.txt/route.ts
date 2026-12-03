@@ -12,7 +12,7 @@
  * 引擎把整站标记为校验失败。key 的格式按 IndexNow 规范：8–128 位
  * 十六进制或字母数字与连字符。
  */
-export const dynamic = 'force-dynamic'
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 const KEY_PATTERN = /^[A-Za-z0-9-]{8,128}$/
 

@@ -3,7 +3,7 @@ import { verifyAdminSession } from '@/lib/auth'
 import { commitFile, invalidateContentCache } from '@/lib/github'
 import { prepareSiteAsset, SiteAssetValidationError, validateSiteAssetUpload } from '@/lib/site-assets'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 /**
  * 站点图片上传（logo / favicon / 分享大图）。

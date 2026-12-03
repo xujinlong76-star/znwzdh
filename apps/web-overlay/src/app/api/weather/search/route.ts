@@ -25,8 +25,8 @@ import {
  */
 
 // nodejs：SSRF 防护需要 node:dns 做解析后 IP 校验，edge runtime 不具备该能力
-export const runtime = 'nodejs'
-export const dynamic = 'force-dynamic'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 const GEOCODING_ORIGIN = 'https://geocoding-api.open-meteo.com'
 const FETCH_TIMEOUT_MS = 8_000

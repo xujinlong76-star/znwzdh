@@ -33,10 +33,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** 与 `/` 同款 ISR 节拍；变体快照同样 60s 自愈。 */
-export const revalidate = 60;
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /** 只允许 6 个非 standard 规范模式；非法值直接 404（不兜底动态渲染）。 */
-export const dynamicParams = false;
+// Cache Components：dynamicParams 不受支持已移除，非法参数由页面内 notFound 守卫承担。
 
 export function generateStaticParams() {
   return VIEW_MODE_IDS.filter((mode) => mode !== "standard").map((mode) => ({ mode }));

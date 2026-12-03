@@ -18,7 +18,7 @@ import PluginDetailView from '../plugin-detail-view'
  * 这条路由 noindex，不参与收录，缓存收益为零。
  */
 
-export const dynamic = 'force-dynamic'
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 export async function generateMetadata({
   params,

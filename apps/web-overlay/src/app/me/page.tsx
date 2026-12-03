@@ -18,7 +18,7 @@ import type { Overview } from '@/lib/me-types'
  * 必须动态渲染：同一个 URL 对不同 Cookie 要出不同 HTML（登录态直接 ready，
  * 匿名态直接 anonymous），静态化会把某个用户的概览固化给所有人。
  */
-export const dynamic = 'force-dynamic'
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 export default async function MePage() {
   let identity: string | null = null

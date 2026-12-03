@@ -49,7 +49,7 @@ import {
  * 本路由不能加 loading.tsx（见头部说明）——ISR 也不例外：骨架屏边界
  * 会让 404 变成流式 200。
  */
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /**
  * Next 16 的硬性前提：动态段只有在存在 `generateStaticParams`（哪怕返回

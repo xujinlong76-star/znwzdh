@@ -47,7 +47,7 @@ import { GuokaoChecklistIsland } from './guokao-checklist-island'
  * 与 /exam 国考卡片内入口链接一行；390px 真实渲染须 live browser 复核。
  */
 
-export const revalidate = 3600
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 const CANONICAL = '/exam/guokao-checklist'
 const TITLE = '国考准考证打印前清单'

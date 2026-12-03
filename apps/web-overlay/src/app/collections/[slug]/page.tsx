@@ -28,7 +28,7 @@ import CollectionDetailView from './collection-detail-view'
  * 缓存让重复抓取不再每次打穿 hub。
  */
 
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /** 动态段要进入按需 ISR，必须存在 generateStaticParams；空数组 = 全部运行时生成 */
 export async function generateStaticParams() {

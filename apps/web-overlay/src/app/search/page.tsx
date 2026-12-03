@@ -43,7 +43,7 @@ function resolveCategoryName(category: string, categories: HubCategory[] | null)
  * 页面**不进 sitemap**，robots.txt 也**刻意不 Disallow**——禁抓会让爬虫
  * 读不到这里的 noindex。
  */
-export const dynamic = 'force-dynamic'
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 interface SearchPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>

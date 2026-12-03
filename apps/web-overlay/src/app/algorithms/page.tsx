@@ -13,7 +13,7 @@ import { pageShareMetadata } from '@/lib/seo/metadata'
  * 其余 6 个概览页都带 revalidate，同一个缺陷一个周期后就转成绝对地址自愈。
  * 内容以月计，3600s 足够；真正的约束是「收录页必须能自愈」。
  */
-export const revalidate = 3600
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /** 标题只写页面名，站点名由根 layout 的 title.template 追加（避免品牌名重复两次） */
 export async function generateMetadata(): Promise<Metadata> {

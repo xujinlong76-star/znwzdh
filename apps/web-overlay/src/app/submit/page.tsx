@@ -18,7 +18,7 @@ import { parseSubmitPrefill } from '@/lib/submit-prefill'
  */
 const NAVIGATION_PATH = 'src/navsphere/content/navigation.json'
 
-export const dynamic = 'force-dynamic'
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 async function getData() {
     // 注意：这里只需要导航数据。站点名由根 layout 的 title.template 统一追加，

@@ -37,7 +37,7 @@ import {
  * - 中枢失败时不 404、不 noindex：降级渲染，等上游恢复。
  */
 
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 type PageProps = {
   params: Promise<{ slug: string }>

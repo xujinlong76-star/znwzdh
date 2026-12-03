@@ -44,7 +44,7 @@ import { BriefTimeline } from './brief-timeline'
  * 不拿空榜单冒充内容。
  */
 
-export const revalidate = 300
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 const TITLE = '每日简报 - 今天值得看的，都在这一页'
 const DESCRIPTION = '小猫猫每日简报：全网热榜精选（微博/百度/头条/抖音/B站/知乎）、站内新收录与在追短剧提醒，一页看完今天值得看的。'

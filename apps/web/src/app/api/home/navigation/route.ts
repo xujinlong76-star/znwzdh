@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getFileContent } from '@/lib/github'
 import { loadNavigationCatalog, loadNavigationCategoryById } from '@/lib/navigation-catalog-read'
 import { filterNavigationData, processNavigationData } from '@/lib/data-loader'
+import type { NavigationItemRaw } from '@/types/navigation'
 
 // 2026-11-07 九维评审环境修复：本路由经 @/lib/github → @/lib/auth 引入 node:crypto，
 // Next 16.4.2 的 Edge Runtime 不支持（Native module not found）；Next 16 已废弃 Edge，
@@ -34,7 +35,10 @@ export async function GET(request: Request) {
         )
       }
       const processed = filterNavigationData(
-        processNavigationData({ navigationItems: [raw] }),
+        // 目录读（分片/整包）返回的是原始 JSON，只是类型上标成 NavigationData；
+        // processNavigationData 是 raw→processed 的转换步，对已处理条目亦幂等
+        //（health/hubId 的剥离与透传逻辑重复执行结果不变），故在此按 Raw 传入。
+        processNavigationData({ navigationItems: [raw as NavigationItemRaw] }),
       )
       const category = processed.navigationItems[0]
       if (!category) {

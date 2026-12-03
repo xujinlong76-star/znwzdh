@@ -9,6 +9,8 @@ export interface VideoAISummary {
   chapters: VideoChapter[]
   generatedAt: string
   source: 'ai-gemini' | 'heuristic-extractor' | 'cache'
+  /** 章节为按时长均分的估算大纲（非视频真实章节）时为 true，UI 须显式标注 */
+  estimatedChapters?: boolean
 }
 
 const SUMMARY_STORAGE_KEY = 'devops_video_ai_summaries_v1'
@@ -43,7 +45,7 @@ export function extractHeuristicChapters(
   title: string,
   description: string = '',
   durationSec: number = 600
-): { chapters: VideoChapter[]; keyTakeaways: string[]; overview: string } {
+): { chapters: VideoChapter[]; keyTakeaways: string[]; overview: string; estimatedChapters: boolean } {
   const chapters: VideoChapter[] = []
   const keyTakeaways: string[] = []
   /** 是否走了「无时间戳」的估算分支——overview 必须如实说明，不能宣称是提炼结果 */
@@ -143,7 +145,7 @@ export function extractHeuristicChapters(
     ? `${title}：该视频未提供章节时间戳，以下 ${chapters.length} 段为按总时长均分的估算大纲，仅用于定位播放位置。`
     : `${title}：根据视频简介中的时间戳整理出 ${chapters.length} 个章节。`
 
-  return { chapters, keyTakeaways, overview }
+  return { chapters, keyTakeaways, overview, estimatedChapters: synthesized }
 }
 
 /**
@@ -277,6 +279,7 @@ export async function getVideoAISummary(params: {
     chapters: heuristic.chapters,
     generatedAt: new Date().toISOString(),
     source: 'heuristic-extractor',
+    estimatedChapters: heuristic.estimatedChapters,
   }
 
   saveAISummaryToCache(summary)

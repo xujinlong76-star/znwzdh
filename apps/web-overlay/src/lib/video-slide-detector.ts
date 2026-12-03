@@ -85,7 +85,10 @@ export function buildSlidesFromChapters(chapters: VideoChapter[]): SlideSnapshot
     title: ch.title,
     pHash: '',
     thumbnailDataUrl: '',
-    ocrKeywords: ch.summary ? ch.summary.split(/\s+/).filter(Boolean).slice(0, 4) : [],
+    // 估算章节的 summary 是免责声明文案，不是关键词来源：含声明标记时不提取
+    ocrKeywords: ch.summary && !ch.summary.includes('不代表真实')
+      ? ch.summary.split(/[\s，。、；：,.]+/).filter((w) => w.length > 0 && w.length <= 12).slice(0, 4)
+      : [],
   }))
 }
 

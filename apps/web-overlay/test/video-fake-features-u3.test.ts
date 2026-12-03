@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildAlignedBilingualCues } from '@/lib/video-bilingual-transcriber'
 import { buildSlidesFromChapters } from '@/lib/video-slide-detector'
+import { extractHeuristicChapters } from '@/lib/video-ai-summary'
 import { evaluateVideoWithAIModel } from '@/lib/video-autonomous-ai-harvester'
 import type { VideoChapter } from '@/types/navigation'
 
@@ -55,6 +56,18 @@ describe('U-3 G1 视频课件编造清零', () => {
     expect(slides[0]!.ocrKeywords).toEqual(['背景', '介绍', '目标'])
     // 无 summary 的章节：不编造关键词
     expect(slides[1]!.ocrKeywords).toEqual([])
+  })
+
+  it('估算章节显式标记 estimatedChapters，且免责声明不被当关键词', () => {
+    const est = extractHeuristicChapters('某教程', '没有时间戳的简介', 1200)
+    expect(est.estimatedChapters).toBe(true)
+    expect(est.chapters.length).toBeGreaterThan(0)
+    const slides = buildSlidesFromChapters(est.chapters)
+    for (const s of slides) {
+      expect(s.ocrKeywords).toEqual([])
+    }
+    const real = extractHeuristicChapters('某教程', '00:00 开场\n05:00 实操', 1200)
+    expect(real.estimatedChapters).toBe(false)
   })
 })
 

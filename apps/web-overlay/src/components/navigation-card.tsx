@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
-import { memo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { NavigationSubItem } from '@/types/navigation'
 import { SiteFavicon, extractFaviconMonogram, getDeterministicGradient } from '@/components/site-favicon'
 import { resolveSiteThumbnail, type SiteThumbnail } from '@/lib/site-thumbnails'
@@ -271,7 +271,9 @@ export interface NavigationCardProps {
   onDiySelectClick?: (e: React.MouseEvent, siteId?: string, containerId?: string) => void
 }
 
-export const NavigationCard = memo(function NavigationCard({
+// React Compiler 第二批：父级 NavigationCategorySection 已编译，Compiler 对
+// JSX 元素的 memo 化接管原 memo() 外层包装的 props bailout，故移除包装。
+export const NavigationCard = function NavigationCard({
   item,
   onPeek,
   showFailingOnly = false,
@@ -1606,4 +1608,4 @@ export const NavigationCard = memo(function NavigationCard({
       </TooltipContent>
     </Tooltip>
   )
-})
+}

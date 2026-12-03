@@ -74,6 +74,7 @@ function IconTip({
   children: ReactNode
   side?: 'top' | 'bottom'
 }) {
+  "use memo"
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
@@ -109,6 +110,7 @@ function LazySearchPalette({
   placeholder: string
   onOpenDiscoveryDialog?: (mode?: 'ai' | 'similar', initialQuery?: string) => void
 }) {
+  "use memo"
   const [mounted, setMounted] = useState(false)
   const [discoveryMode, setDiscoveryMode] = useState<'ai' | 'similar'>()
 
@@ -162,6 +164,7 @@ const loadSiteDisplayModeSwitcher = () =>
 const SiteDisplayModeSwitcher = dynamic(loadSiteDisplayModeSwitcher, { ssr: false })
 
 function LazySiteDisplayModeSwitcher() {
+  "use memo"
   const initialViewMode = useInitialViewMode()
   const currentMeta = getCardDisplayModeMeta(initialViewMode)
   const [requested, setRequested] = useState(false)
@@ -209,6 +212,7 @@ function LazyAppearanceQuickPopover({
 }: {
   onOpenAppearanceGuide?: () => void
 }) {
+  "use memo"
   const [requested, setRequested] = useState(false)
   const [ready, setReady] = useState(false)
 
@@ -298,6 +302,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
   onOpenAiFinder,
   embedded = false,
 }: NavigationToolbarProps) {
+  "use memo"
   const hasTodayAlert = Boolean(todayBadge && (todayBadge.urgentCount > 0 || todayBadge.todayCount > 0))
   const { resolvedTheme, setTheme } = useTheme()
   return (

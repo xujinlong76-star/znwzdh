@@ -110,6 +110,15 @@ export default defineConfig({
     env: {
       NAVHUB_WEB_PORT: String(WEB_PORT),
       NAVHUB_API_PORT: String(API_PORT),
+      // 2026-12-04 E2E 0/2 根因（397 轮 W4 定位）：浏览器经 Web 端口发旁路登录时
+      // 带 Origin: http://localhost:<WEB_PORT>，而 better-auth 的 trustedOrigins
+      // 默认只有 baseURL 的源（http://localhost:<API_PORT>），登录在凭证校验前
+      // 就被 formCsrfMiddleware 以 403 INVALID_ORIGIN 挡下。better-auth 原生读
+      // 本环境变量（逗号分隔），把它加进 webServer env，dev-all 起的 API 子进程
+      // 经 process.env 继承（e2e-web-server.mjs 与 dev-all.mjs 均透传 env）。
+      // localhost 与 127.0.0.1 都列：prod 分支 BASE_URL 用 127.0.0.1，dev 分支用
+      // localhost，浏览器 Origin 跟 BASE_URL 走。
+      BETTER_AUTH_TRUSTED_ORIGINS: `http://localhost:${WEB_PORT},http://127.0.0.1:${WEB_PORT}`,
       NAVHUB_SQLITE_PATH: E2E_DB_PATH,
       // Next 16 的 dev server 按「输出目录」加单实例锁：本机已有 pnpm dev:all 在跑时，
       // 换端口也会被判定为「另一个 next dev 已运行」。E2E 用独立输出目录避开这把锁，

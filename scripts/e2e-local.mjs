@@ -70,6 +70,13 @@ const child = spawn(process.execPath, ['node_modules/@playwright/test/cli.js', .
     ...process.env,
     NAVHUB_WEB_PORT: String(pair.web),
     NAVHUB_API_PORT: String(pair.api),
+    // 2026-12-04 E2E 0/2 根因（397 轮 W4 定位）：better-auth 的 trustedOrigins
+    // 默认只有 API 自身的源，浏览器经 Web 端口的旁路登录会被 403 INVALID_ORIGIN
+    // 挡下。放这里覆盖 playwright.config.ts 里 NAVHUB_E2E_PROD=1 分支（该分支的
+    // webServer 没有 env 块）；dev 分支的值由 playwright.config.ts 的 webServer
+    // env 给出，两处算出同一个值（WEB_PORT 取自上面刚注入的 NAVHUB_WEB_PORT）。
+    // Playwright 会把进程 env 透传给 webServer，dev-all 再透传给 API 子进程。
+    BETTER_AUTH_TRUSTED_ORIGINS: `http://localhost:${pair.web},http://127.0.0.1:${pair.web}`,
     // 显式覆盖 baseURL：配置里 BASE_URL 会读 NAVHUB_WEB_PORT，但若外部环境
     // 已设了 PLAYWRIGHT_TEST_BASE_URL（指向某个运行中的站点），它会优先于端口，
     // 那就变成「对着别人的服务器跑用例」——这里清掉，保证测的是本次启动的进程。

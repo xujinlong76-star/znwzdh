@@ -1,0 +1,4 @@
+# lychee-weekly.toml：weekly 全量巡检专用空配置。
+# lychee 默认自动加载工作目录的 lychee.toml（PR 门禁配置，含 offline = true）；
+# weekly 显式 --config 本文件以切断自动加载，否则在线检查会被静默关掉、全绿假通过。
+# 本文件必须保持不含 offline / include_fragments 等键；改动前先读 1222 轮 W2 实测。

@@ -70,18 +70,23 @@ function allUses(wf: any): string[] {
 }
 
 describe("links 工作流：YAML/TOML 语法与 §6.1 配置", () => {
-  it("lychee.toml 与方案 §6.1 逐字一致", () => {
+  it("lychee.toml 与当前核准配置逐字一致", () => {
     const text = readFileSync(resolve("lychee.toml"), "utf8");
     expect(text).toBe(
       "# lychee.toml（PR 门禁：只拦内部链接，外部一律不查）\n" +
         "offline = true\n" +
-        "include_fragments = true # 实际为 anchor-only（不带值默认）；站内文档锚点漂移是 PR 可修的\n" +
+        "include_fragments = \"anchor-only\" # 检查站内文档锚点（#section）；lychee 0.24.2 要求字符串 none|anchor-only|text-only|full，布尔值 true 会在配置加载时失败（退出码 3）\n" +
         "max_concurrency = 16\n" +
         "format = \"json\"\n",
     );
     const parsed = parseToml(text);
     expect(parsed.offline).toBe(true);
-    expect(parsed.include_fragments).toBe(true);
+    expect(parsed.include_fragments).toBe("anchor-only");
+    // 防回归：include_fragments 必须是字符串枚举值，绝不能是布尔值。
+    // lychee 0.24.2 的 FragmentMode 只接受 none|anchor-only|text-only|full；
+    // 布尔值 true 会在配置加载时报 TOML parse error（wanted string or table），退出码 3。
+    expect(typeof parsed.include_fragments).toBe("string");
+    expect(["none", "anchor-only", "text-only", "full"]).toContain(parsed.include_fragments);
     expect(parsed.max_concurrency).toBe(16);
     expect(parsed.format).toBe("json");
   });
@@ -155,6 +160,11 @@ describe("links-weekly.yml：每周全量（§6.2）", () => {
     }
     // 不加载 offline 的 lychee.toml（见工作流内注释）；URL 清单由导航 JSON 生成
     expect(runs).not.toContain("--config lychee.toml");
+    // 隔离断言：weekly 不得自动加载根目录 lychee.toml（lychee 默认会加载，见 1222 轮 W2 实测）。
+    expect(runs).toContain("--config lychee-weekly.toml");
+    expect(runs).toContain("--offline=false");
+    const weeklyCfg = parseToml(readFileSync(resolve("lychee-weekly.toml"), "utf8"));
+    expect(weeklyCfg.offline).not.toBe(true);
     expect(runs).toContain("navigation.json");
     expect(runs).toContain("lychee-weekly-report.mjs");
     expect(runs).toContain("--lychee-exit-code");

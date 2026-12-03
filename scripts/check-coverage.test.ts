@@ -161,28 +161,46 @@ describe("check-coverage 坏夹具自测", () => {
 
   const PATCH_THRESHOLDS = {
     ...GREEN_THRESHOLDS,
-    patch: { enabled: true, minPatchLines: 70 },
-    requireCoveredNew: { enabled: true, exclude: ["**/*.generated.ts"] },
+    patch: { enabled: true, minPatchLines: 70, minCoverableLines: 10, exclude: ["apps/api/src/routes.generated.ts"] },
+    requireCoveredNew: { enabled: true, minNewFileLines: 50, exclude: ["apps/api/src/routes.generated.ts"] },
   };
-  // auth.ts 第 1-4 行：命中 [1,0,0,1]；diff 新增第 2、3 行（均未覆盖）→ patch 0%
-  const PATCH_FINAL = { [AUTH]: finalEntry([1, 0, 0, 1]), [CORE]: finalEntry([1, 1]) };
+  // auth.ts 12 行奇数命中偶数未命中；core util.ts 12 行全命中。
+  // DIFF_UNCOVERED 新增 auth 1-12 行 → 6/12=50% <70% 红（分母 12 ≥10 不跳过）；
+  // DIFF_COVERED 新增 auth 奇数行 6 + core 1-6 行 → 12/12=100% 绿；
+  // DIFF_SMALL 只新增 2 行 → 分母 <10 按 §3.4 跳过判定，绿。
+  const PATCH_FINAL = { [AUTH]: finalEntry([1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0]), [CORE]: finalEntry([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]) };
   const DIFF_UNCOVERED = [
     "diff --git a/apps/api/src/auth.ts b/apps/api/src/auth.ts",
     "--- a/apps/api/src/auth.ts",
     "+++ b/apps/api/src/auth.ts",
-    "@@ -1,1 +2,2 @@",
-    "+const a = risky();",
-    "+const b = risky2();",
+    "@@ -0,0 +1,12 @@",
+    "+l1", "+l2", "+l3", "+l4", "+l5", "+l6", "+l7", "+l8", "+l9", "+l10", "+l11", "+l12",
     "",
   ].join("\n");
   const DIFF_COVERED = [
     "diff --git a/apps/api/src/auth.ts b/apps/api/src/auth.ts",
     "--- a/apps/api/src/auth.ts",
     "+++ b/apps/api/src/auth.ts",
-    "@@ -0,0 +1,1 @@",
-    "+const ok = safe();",
-    "@@ -3,0 +4,1 @@",
-    "+const ok2 = safe2();",
+    "@@ -0,0 +1,1 @@", "+l1",
+    "@@ -2,0 +3,1 @@", "+l3",
+    "@@ -4,0 +5,1 @@", "+l5",
+    "@@ -6,0 +7,1 @@", "+l7",
+    "@@ -8,0 +9,1 @@", "+l9",
+    "@@ -10,0 +11,1 @@", "+l11",
+    "diff --git a/packages/core/src/util.ts b/packages/core/src/util.ts",
+    "--- a/packages/core/src/util.ts",
+    "+++ b/packages/core/src/util.ts",
+    "@@ -0,0 +1,6 @@",
+    "+u1", "+u2", "+u3", "+u4", "+u5", "+u6",
+    "",
+  ].join("\n");
+  // 分母 <10 行跳过判定（§3.4）：只新增 2 行未覆盖 → 不判 patch，绿
+  const DIFF_SMALL = [
+    "diff --git a/apps/api/src/auth.ts b/apps/api/src/auth.ts",
+    "--- a/apps/api/src/auth.ts",
+    "+++ b/apps/api/src/auth.ts",
+    "@@ -1,0 +2,2 @@",
+    "+l2", "+l4",
     "",
   ].join("\n");
 
@@ -197,7 +215,14 @@ describe("check-coverage 坏夹具自测", () => {
     const f = fixture("patch-green", { summary: GREEN_SUMMARY, final: PATCH_FINAL, thresholds: PATCH_THRESHOLDS, diff: DIFF_COVERED });
     const r = run(f.covDir, f.thresholds, f.diff);
     expect(r.status).toBe(0);
-    expect(r.out).toContain("patch 覆盖：2/2");
+    expect(r.out).toContain("patch 覆盖：12/12");
+  });
+
+  it("patch 分母 <10 行 → 跳过判定（§3.4）", () => {
+    const f = fixture("patch-small", { summary: GREEN_SUMMARY, final: PATCH_FINAL, thresholds: PATCH_THRESHOLDS, diff: DIFF_SMALL });
+    const r = run(f.covDir, f.thresholds, f.diff);
+    expect(r.status).toBe(0);
+    expect(r.out).toContain("跳过 patch 判定");
   });
 
   it("新增零覆盖文件 → 红", () => {
@@ -217,7 +242,25 @@ describe("check-coverage 坏夹具自测", () => {
     const f = fixture("new-zero", { summary, final, thresholds: PATCH_THRESHOLDS, diff });
     const r = run(f.covDir, f.thresholds, f.diff);
     expect(r.status).toBe(1);
-    expect(r.out).toContain("新增零覆盖文件");
+    expect(r.out).toContain("新增文件覆盖不足");
+  });
+
+  it("新增文件覆盖 30%（<50%）→ 红", () => {
+    const NEW = "/repo/apps/api/src/half-feature.ts";
+    const summary = { ...GREEN_SUMMARY, [NEW]: fileEntry([3, 10], [1, 2], [1, 2]) };
+    const final = { ...PATCH_FINAL, [NEW]: finalEntry([1, 1, 1, 0, 0, 0, 0, 0, 0, 0]) };
+    const diff = [
+      "diff --git a/apps/api/src/half-feature.ts b/apps/api/src/half-feature.ts",
+      "--- /dev/null",
+      "+++ b/apps/api/src/half-feature.ts",
+      "@@ -0,0 +1,10 @@",
+      "+a", "+b", "+c", "+d", "+e", "+f", "+g", "+h", "+i", "+j",
+      "",
+    ].join("\n");
+    const f = fixture("new-half", { summary, final, thresholds: PATCH_THRESHOLDS, diff });
+    const r = run(f.covDir, f.thresholds, f.diff);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("新增文件覆盖不足");
   });
 
   it("新增文件在排除清单内（generated）→ 不拦", () => {
@@ -232,11 +275,10 @@ describe("check-coverage 坏夹具自测", () => {
       "+export const routes = [];",
       "",
     ].join("\n");
-    // patch 层对 generated 文件的新增行仍会计入 patch 分母——本例 patch 阈值
-    // 降到 0、api 区域 floor 降到 80（generated 的 0/10 行会拉低区域均值，
-    // 真实仓库里生成文件由 coverage exclude 排除、不进区域统计），只验
-    // requireCoveredNew 的排除口径，不混淆三层判定。
-    const t = { ...PATCH_THRESHOLDS, patch: { enabled: true, minPatchLines: 0 }, areas: { ...PATCH_THRESHOLDS.areas, "apps/api": { lines: 80 } } };
+    // 排除清单内的生成文件：新增行不进 patch 分母（分母 0 → 通过）、不触发
+    // 新增文件拦截。api 区域 floor 降到 80 只为隔离区域层（GEN 的 0/10 行
+    // 会拉低区域均值；真实仓库生成文件同样进区域统计，靠区域 floor 容差吸收）。
+    const t = { ...PATCH_THRESHOLDS, areas: { ...PATCH_THRESHOLDS.areas, "apps/api": { lines: 80 } } };
     const f = fixture("new-generated", { summary, final, thresholds: t, diff });
     expect(run(f.covDir, f.thresholds, f.diff).status).toBe(0);
   });

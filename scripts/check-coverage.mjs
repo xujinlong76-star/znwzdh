@@ -348,6 +348,12 @@ function runPatchLayer(t, fail) {
     return false;
   };
   const toCoveragePath = (p) => (p.startsWith("apps/web-overlay/src/") ? `apps/web/src/${p.slice("apps/web-overlay/src/".length)}` : p);
+  // 排除清单（§3.4：纯 re-export / 类型 / 生成文件逐条登记，不许通配——
+  // thresholds 里只写精确路径；脚本保留 glob 能力仅为兼容，评审应拦通配条目）。
+  // 排除文件的新增行不进 patch 分母（生成文件重出时整片行变动，计入会误红），
+  // 新增文件也不触发零覆盖拦截。
+  const excludes = [...(t.patch?.exclude ?? []), ...(t.requireCoveredNew?.exclude ?? [])].map(globToRegExp);
+  const isExcluded = (file, cp) => excludes.some((re) => re.test(file) || re.test(cp));
 
   // patch 覆盖：可覆盖行 = 产物 statementMap 覆盖到的行；无语句的行（注释/空行）不进分母
   let coverable = 0;
@@ -356,6 +362,7 @@ function runPatchLayer(t, fail) {
   for (const [file, lines] of addedLines) {
     const cp = toCoveragePath(file);
     if (!inScope(cp)) continue;
+    if (isExcluded(file, cp)) continue;
     const cov = byFile.get(cp);
     if (!cov) continue; // 口径内但产物缺失：requireCoveredNew 层会点名（新文件），存量文件缺失属 include 漂移由 C 层/区域层兜
     let fc = 0;
@@ -372,8 +379,13 @@ function runPatchLayer(t, fail) {
   if (t.patch?.enabled) {
     const min = t.patch.minPatchLines;
     if (typeof min !== "number") { console.error("[coverage] patch.enabled 但 minPatchLines 不是数字"); process.exit(2); }
+    const minCoverable = typeof t.patch.minCoverableLines === "number" ? t.patch.minCoverableLines : 10;
     if (coverable === 0) {
       console.log("[coverage] patch 层：本次 diff 无可覆盖行（纯文档/配置改动），patch 判定通过");
+    } else if (coverable < minCoverable) {
+      // §3.4：分母 <10 行跳过判定——小改动的百分比噪声太大，红绿都说明不了问题；
+      // 改动行本身仍受 A/B/C 层与新增文件拦截约束，不是免检。
+      console.log(`[coverage] patch 层：可覆盖行 ${coverable} < ${minCoverable}，按 §3.4 跳过 patch 判定（覆盖 ${coveredLines}/${coverable}）`);
     } else {
       const actual = (coveredLines / coverable) * 100;
       console.log(`[coverage] patch 覆盖：${coveredLines}/${coverable} 行 = ${pct(actual)}（阈值 ${pct(min)}）`);
@@ -385,18 +397,24 @@ function runPatchLayer(t, fail) {
     }
   }
 
-  // 新增零覆盖文件拦截：新文件进覆盖口径但一行没测 → 红（数据/生成文件走排除清单）
+  // 新增文件拦截（§3.2 D 层）：新文件 lines 覆盖 <50% 直接 fail（0% 是其子集）；
+  // 数据/生成文件走排除清单逐条登记。
   if (t.requireCoveredNew?.enabled) {
-    const excludes = (t.requireCoveredNew.exclude ?? []).map(globToRegExp);
+    const minNew = typeof t.requireCoveredNew.minNewFileLines === "number" ? t.requireCoveredNew.minNewFileLines : 50;
     for (const file of addedFiles) {
       const cp = toCoveragePath(file);
       if (!inScope(cp)) continue;
-      if (excludes.some((re) => re.test(file) || re.test(cp))) continue;
+      if (isExcluded(file, cp)) continue;
       const cov = byFile.get(cp);
       if (!cov) {
         failures.push(`新增文件未进覆盖率统计：${file}（include 口径漂移？）`);
-      } else if (cov.linesTotal > 0 && cov.linesCovered === 0) {
-        failures.push(`新增零覆盖文件：${file}（${cov.linesTotal} 行全未测——补测试，或确属数据/生成文件时登记进 requireCoveredNew.exclude 并写明理由）`);
+      } else if (cov.linesTotal > 0) {
+        const actual = (cov.linesCovered / cov.linesTotal) * 100;
+        if (actual < minNew) {
+          failures.push(
+            `新增文件覆盖不足：${file} lines ${pct(actual)} < ${pct(minNew)}（${cov.linesCovered}/${cov.linesTotal} 行）——补测试，或确属数据/生成文件时逐条登记进排除清单并写明理由`,
+          );
+        }
       }
     }
   }

@@ -16,6 +16,7 @@ William 红线：功能必须真实，做不了真的就删。本登记覆盖深
 | S4 | 算法实验室 Mesh 面板宣称「WebRTC DataChannel 直连」，实际无 WebRTC 传输 | `algorithm-lab/mesh-panel.tsx` | 文案改实述：页内双节点模拟 + BroadcastChannel 同浏览器同步演示，非跨设备直连 |
 | S5 | 两个无 UI 引用的假 P2P 模块（模拟 swarm 遥测 Math.random 延迟、BroadcastChannel 冒充 P2P Mesh 流） | `video-p2p-chunk-swarm.ts`、`p2p-stream-loader.ts`（仅测试引用） | 删除模块及其专属测试块（做不了真就删）；真实同浏览器同步走 `lib/p2p/airdrop-transfer`（已诚实标注） |
 | S6 | API 信令端点注释宣称「去中心化 WebRTC 状态协商」 | `apps/api/src/routes/agents.ts` | 注释改实述（服务端内存中继）。端点本身为真实中继代码；未发现 Web 客户端调用，是否下线登记为后续候选（下线需同步网关策略表与账本） |
+| S7 | 按时长均分的估算章节在课件/章节页标注不显眼，且免责声明文案被当关键词展示（本地实机验证发现） | `video-ai-summary.ts` 估算分支、侧栏两 tab | `VideoAISummary.estimatedChapters` 显式标记；章节/课件 tab 显示「估算大纲」标注；关键词提取跳过免责声明文案 |
 
 ## 排查后确认真实/已诚实标注（不改）
 

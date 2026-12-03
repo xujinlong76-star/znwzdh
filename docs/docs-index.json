@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-02T05:18:27.505Z",
+  "generatedAt": "2026-12-03T23:27:10.760Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 159,
+    "docsMdDisk": 160,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
@@ -501,6 +501,12 @@
     },
     {
       "path": "adr/0011-category-paged-route-and-index-tiering.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "adr/0012-auth-stack-migration-nextauth-to-better-auth.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -1074,6 +1080,10 @@
         "purpose": "首屏 JS 预算：从构建产物静态统计路由初始 chunk（扣除异步 chunk / polyfills）"
       },
       {
+        "file": "check-dom-budget.mjs",
+        "purpose": "DOM 节点预算：预渲染产物元素数逐路由上限 + 活档量首页初始 DOM 与展开单帧新增卡数（防一次全量挂载长任务回归）"
+      },
+      {
         "file": "check-public-asset-size.mjs",
         "purpose": "P0-5 公共静态资源单文件体积门禁：brand-icons SVG ≤50KB / 其他 ≤120KB、min.js gzip ≤50KB、json ≤250KB"
       },
@@ -1240,10 +1250,6 @@
       {
         "file": "check-site-search-index.mjs",
         "purpose": "W285 检索索引列覆盖率验收（只读）：活跃站点（deleted_at IS NULL AND enabled）的 fts_tokens / pinyin_full / pinyin_initials 任一为空即判红，防迁移遗漏/手工改库导致搜索静默漏召回；库复制到临时目录打开，不碰 data/navhub.db 本体"
-      },
-      {
-        "file": "check-first-screen-baseline.mjs",
-        "purpose": "W301 首屏性能基线门禁（同机 A/B）：4 高价值页 HTML 体积 3 次采样取 maxObserved 入基线 JSON（含机器指纹/采样时间），当前 max 超基线×(1+slack) 判红；跨机指纹不符拒绝并强制重采，杜绝跨机比数字（W249 api-bench 教训）"
       }
     ]
   }

@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-02T05:18:27.505Z",
+  "generatedAt": "2026-12-03T15:21:59.610Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 159,
+    "docsMdDisk": 160,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
@@ -501,6 +501,12 @@
     },
     {
       "path": "adr/0011-category-paged-route-and-index-tiering.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "adr/0012-auth-stack-migration-nextauth-to-better-auth.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -1243,7 +1249,7 @@
       },
       {
         "file": "check-first-screen-baseline.mjs",
-        "purpose": "W301 首屏性能基线门禁（同机 A/B）：4 高价值页 HTML 体积 3 次采样取 maxObserved 入基线 JSON（含机器指纹/采样时间），当前 max 超基线×(1+slack) 判红；跨机指纹不符拒绝并强制重采，杜绝跨机比数字（W249 api-bench 教训）"
+        "purpose": "W301 首屏性能基线门禁（同机 A/B 不跨机比）：以 HTML 字节数为确定性指标，/、/search、/category、/hot 四页同机采样取最大值与基线 maxObserved×(1+slack) 比，超阈判红；机器指纹不同必须重采基线"
       }
     ]
   }

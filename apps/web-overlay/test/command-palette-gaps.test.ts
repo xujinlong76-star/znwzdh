@@ -75,7 +75,10 @@ it('/hot 已移除全站搜索框（2026-11-21），改由 / 快捷键 + 文字�
     const ai = read('src/lib/search-ai-mode.ts')
     expect(ai).toContain("SEARCH_AI_PLACEHOLDER = '问 AI 找站，说一句话…'")
     expect(ai).not.toContain('按 /')
-    const palette = read('src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：placeholder 派生随三合一模式状态机迁至
+    // use-discovery-modes.ts，断言对象随代码迁移，意图不变（AI 模式仍用
+    // SEARCH_AI_PLACEHOLDER、不加后缀）。
+    const palette = read('src/components/search-palette/use-discovery-modes.ts')
     expect(palette).toContain('aiMode ? SEARCH_AI_PLACEHOLDER : placeholder')
   })
 

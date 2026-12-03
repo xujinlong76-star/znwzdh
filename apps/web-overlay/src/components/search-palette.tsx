@@ -162,6 +162,7 @@ import {
   parseOmniCommand,
 } from './search-palette/palette-primitives'
 export { NavDigitBadge, PaletteFooterHint, PaletteSyntaxHint, parseOmniCommand } from './search-palette/palette-primitives'
+import { useDiscoveryModes } from './search-palette/use-discovery-modes'
 
 
 interface SearchPaletteProps {
@@ -181,86 +182,6 @@ interface SearchPaletteProps {
 export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导航…（中文 / 拼音 / 语义）（按 / 快速搜索）', autoFocus = false, initialDiscoveryMode, onOpenDiscoveryDialog }: SearchPaletteProps) {
   const [query, setQuery] = useState('')
   const [isFocused, setIsFocused] = useState(false)
-  /**
-   * 三合一融合搜索模式（站内检索 / AI 找站 / 找相似）：
-   *   - `aiMode`：问 AI 找站（保留原 localStorage 记忆、? / ai 前缀与回车直达 AI）；
-   *   - `similarMode`：SimilarSites 级 5 维找相似平替（支持 sim / 相似 前缀与回车直查）；
-   *   - 两者均关时为默认「全站检索」。
-   */
-  const [aiMode, setAiMode] = useState<boolean>(() =>
-    initialDiscoveryMode ? initialDiscoveryMode === 'ai' : readSearchAiMode(),
-  )
-  const [similarMode, setSimilarMode] = useState<boolean>(() => initialDiscoveryMode === 'similar')
-  const [aiAutoRun, setAiAutoRun] = useState<{ query: string; sceneId?: string; seq: number } | null>(null)
-  const [similarSubmitReq, setSimilarSubmitReq] = useState<{ query: string; resetTrail?: boolean; seq: number } | null>(null)
-  const similarKeyNavRef = useRef<((key: 'ArrowDown' | 'ArrowUp' | 'Enter') => boolean) | null>(null)
-
-  const activeDiscoveryTab: SearchDiscoveryTab = aiMode ? 'ai' : similarMode ? 'similar' : 'search'
-  const basePlaceholder = aiMode ? SEARCH_AI_PLACEHOLDER : placeholder
-  const effectivePlaceholder = similarMode ? '输入网址、域名或站名找相似平替…' : basePlaceholder
-
-  const selectDiscoveryTab = useCallback((tab: SearchDiscoveryTab) => {
-    if (tab === 'ai') {
-      setSimilarMode(false)
-      setAiMode(true)
-      writeSearchAiMode(true)
-    } else if (tab === 'similar') {
-      setAiMode(false)
-      writeSearchAiMode(false)
-      setSimilarMode(true)
-    } else {
-      setAiMode(false)
-      writeSearchAiMode(false)
-      setSimilarMode(false)
-    }
-    setIsFocused(true)
-    inputRef.current?.focus()
-  }, [])
-
-  const toggleAiMode = useCallback(() => {
-    setSimilarMode(false)
-    setAiMode((prev) => {
-      const next = !prev
-      writeSearchAiMode(next)
-      return next
-    })
-    setIsFocused(true)
-    inputRef.current?.focus()
-  }, [])
-
-  const toggleSimilarMode = useCallback(() => {
-    setAiMode(false)
-    writeSearchAiMode(false)
-    setSimilarMode((prev) => !prev)
-    setIsFocused(true)
-    inputRef.current?.focus()
-  }, [])
-
-  const switchToSimilarWithQuery = useCallback((targetQuery: string) => {
-    const q = targetQuery.trim()
-    setAiMode(false)
-    writeSearchAiMode(false)
-    setSimilarMode(true)
-    setQuery(q)
-    setIsFocused(true)
-    if (q) {
-      setSimilarSubmitReq((prev) => ({ query: q, resetTrail: true, seq: (prev?.seq ?? 0) + 1 }))
-    }
-    inputRef.current?.focus()
-  }, [])
-
-  const switchToAiWithQuery = useCallback((nextQuery: string, sceneId?: string) => {
-    const q = nextQuery.trim()
-    setSimilarMode(false)
-    setAiMode(true)
-    writeSearchAiMode(true)
-    setQuery(q)
-    setIsFocused(true)
-    if (q) {
-      setAiAutoRun((prev) => ({ query: q, sceneId, seq: (prev?.seq ?? 0) + 1 }))
-    }
-    inputRef.current?.focus()
-  }, [])
   /**
    * 键盘高亮项索引。
    *
@@ -356,38 +277,29 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
   const searchRef = useRef<HTMLDivElement>(null)
   const resultsPanelRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+
+  const {
+    aiMode,
+    similarMode,
+    aiAutoRun,
+    similarSubmitReq,
+    setSimilarSubmitReq,
+    similarKeyNavRef,
+    activeDiscoveryTab,
+    effectivePlaceholder,
+    selectDiscoveryTab,
+    toggleAiMode,
+    toggleSimilarMode,
+    switchToSimilarWithQuery,
+    switchToAiWithQuery,
+    applyModeFromInput,
+  } = useDiscoveryModes({ initialDiscoveryMode, placeholder, setQuery, setIsFocused, inputRef })
   useEffect(() => {
     if (!autoFocus) return
     setIsFocused(true)
     const frame = requestAnimationFrame(() => inputRef.current?.focus())
     return () => cancelAnimationFrame(frame)
   }, [autoFocus])
-  /**
-   * 外部请求聚焦（2026-11-21）：裸 / 快捷键与 ?scene= 深链都走这个事件，
-   * 而不是各自去摸 DOM 找 input——本组件是 dynamic({ ssr:false }) 挂载的，
-   * 外部调用的那一帧 ref 还不存在。detail.ai 时顺带切到 AI 模式。
-   *
-   * 必须放在 inputRef 声明之后：effect 里引用的 ref 若声明在下方，
-   * 闭包捕获时是 TDZ 未初始化，按键即抛 ReferenceError。
-   */
-  useEffect(() => {
-    const onFocusSearch = (e: Event) => {
-      const detail = (e as CustomEvent<{ ai?: boolean; similar?: boolean }>).detail
-      if (detail?.similar) {
-        setAiMode(false)
-        writeSearchAiMode(false)
-        setSimilarMode(true)
-      } else if (detail?.ai) {
-        setSimilarMode(false)
-        setAiMode(true)
-        writeSearchAiMode(true)
-      }
-      setIsFocused(true)
-      inputRef.current?.focus()
-    }
-    window.addEventListener('navhub:focus-search', onFocusSearch as EventListener)
-    return () => window.removeEventListener('navhub:focus-search', onFocusSearch as EventListener)
-  }, [])
   const abortRef = useRef<AbortController | null>(null)
   /** 当前查询的权威值：用来丢弃「已经过期的追加页」响应 */
   const activeQueryRef = useRef('')
@@ -1849,18 +1761,14 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
             // 与 Spotlight 同一约定：行首 `?` / `ai ` 自动进 AI 模式；`sim ` / `相似 ` 自动进找相似模式。
             const resolvedSimilar = resolveSimilarModeInput(e.target.value)
             if (resolvedSimilar.similarMode) {
-              setAiMode(false)
-              writeSearchAiMode(false)
-              setSimilarMode(true)
+              applyModeFromInput('similar')
               setQuery(resolvedSimilar.query)
               setIsFocused(true)
               return
             }
             const resolved = resolveAiModeInput(e.target.value)
             if (resolved.aiMode && !aiMode) {
-              setSimilarMode(false)
-              setAiMode(true)
-              writeSearchAiMode(true)
+              applyModeFromInput('ai')
             }
             setQuery(resolved.query)
             setIsFocused(true)

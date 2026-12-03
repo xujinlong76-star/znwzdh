@@ -5,7 +5,6 @@ import dynamic from 'next/dynamic'
 import { SWRConfig } from 'swr'
 import { DensityProvider } from '@/components/density-provider'
 import { SiteContext, type SiteViewModel } from '@/components/site-view-context'
-import { useGlobalUndo } from '@/hooks/use-global-undo'
 import { GlobalAiGateway } from '@/components/ai/global-ai-gateway'
 import { GlobalSpotlightGateway } from '@/components/search/global-spotlight-gateway'
 import { VideoPlayerProvider } from '@/contexts/VideoPlayerContext'
@@ -15,6 +14,12 @@ import { VideoMiniPlayerSlot } from '@/components/video-mini-player-slot'
 // 水合后异步加载，不阻塞首屏；动效缺席时页面完整可用（P0-2 地板瘦身）。
 const FluidGlassCanvas = dynamic(
   () => import('@/components/theme/fluid-glass-canvas').then((mod) => mod.FluidGlassCanvas),
+  { ssr: false },
+)
+
+// 全局 Ctrl/Cmd+Z 监听只在按键后有意义：动态挂载，首屏零字节
+const GlobalUndoRuntime = dynamic(
+  () => import('@/components/global-undo-runtime').then((mod) => mod.GlobalUndoRuntime),
   { ssr: false },
 )
 
@@ -36,8 +41,6 @@ export function Providers({
   children: React.ReactNode
   site: SiteViewModel
 }) {
-  // 全局 Ctrl/Cmd+Z：全站只挂一次（收敛了排版/画布/回收站三处监听）
-  useGlobalUndo()
   useEffect(() => {
     // 插件市场主题运行时（333 行）只在有活跃主题插件时才有实际工作：
     // 动态 import 移出同步集，当前主题的 class 切换由 ThemeProvider 同步负责，
@@ -63,6 +66,8 @@ export function Providers({
         {/* TooltipProvider 已下沉：Tooltip 自带 Provider 兜底、需延迟分组的
             子树（侧栏/工具栏）自挂作用域 Provider，无 tooltip 路由零字节 */}
         <DensityProvider>
+            {/* 全局 Ctrl/Cmd+Z 监听（全站只挂一次，动态加载） */}
+            <GlobalUndoRuntime />
             {/* 动态流光毛玻璃画布背景 */}
             <FluidGlassCanvas />
             <VideoPlayerProvider>

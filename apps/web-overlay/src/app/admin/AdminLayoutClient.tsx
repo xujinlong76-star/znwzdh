@@ -55,7 +55,7 @@ import {
   SheetTrigger,
 } from "@/registry/new-york/ui/sheet"
 import { Avatar, AvatarImage, AvatarFallback } from "@/registry/new-york/ui/avatar"
-import { useTheme } from "next-themes"
+import { useTheme } from '@/components/theme-provider'
 
 interface AdminLayoutClientProps {
   children: React.ReactNode

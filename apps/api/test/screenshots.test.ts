@@ -21,6 +21,12 @@ import {
   validateScreenshotJpeg,
 } from "../src/screenshots.ts";
 import { handleScreenshotCapture } from "../src/jobs/tasks/screenshot-capture.task.ts";
+import {
+  ScreenshotDueResponse,
+  ScreenshotFailureResponse,
+  ScreenshotStatsResponse,
+  ScreenshotUploadResponse,
+} from "@navhub/core";
 
 const BOOTSTRAP = "test-bootstrap-screenshots-0123456789abcdef";
 const FIXTURES = join(import.meta.dirname, "fixtures");
@@ -124,6 +130,7 @@ describe("截图路由", () => {
     });
     expect(up.statusCode).toBe(200);
     const body = up.json() as { screenshotKey: string; bytes: number; width: number; height: number };
+    expect(ScreenshotUploadResponse.safeParse(body).success).toBe(true);
     expect(body.screenshotKey).toMatch(/^\/api\/assets\/screenshots\/shot-ok-[0-9a-f]{8}\.jpg$/);
     expect(body.width).toBe(640);
     expect(body.height).toBe(400);
@@ -137,6 +144,7 @@ describe("截图路由", () => {
     expect(Buffer.from(asset.rawPayload).equals(goodJpeg)).toBe(true);
 
     const stats = await app.inject({ method: "GET", url: "/api/admin/screenshots/stats", headers: adminHeaders });
+    expect(ScreenshotStatsResponse.safeParse(stats.json()).success).toBe(true);
     expect(stats.json()).toMatchObject({ activeSites: 3, withScreenshot: 1, captureOk: 1 });
   });
 
@@ -161,11 +169,13 @@ describe("截图路由", () => {
       payload: { error: "navigate: ERR_CONNECTION_RESET" },
     });
     expect(res.statusCode).toBe(200);
+    expect(ScreenshotFailureResponse.safeParse(res.json()).success).toBe(true);
     expect(res.json()).toMatchObject({ ok: true, failures: 1, attempts: 1 });
     const site = await ctx.repo.getSite("shot-fail");
     expect(site?.screenshotKey ?? null).toBeNull();
 
     const due = await app.inject({ method: "GET", url: "/api/admin/screenshots/due?limit=50", headers: adminHeaders });
+    expect(ScreenshotDueResponse.safeParse(due.json()).success).toBe(true);
     const dueBody = due.json() as { items: Array<{ id: string }> };
     expect(dueBody.items.map((i) => i.id)).toContain("shot-task");
     expect(dueBody.items.map((i) => i.id)).not.toContain("shot-fail");

@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import type { NavigationSubItem } from '@/types/navigation'
 import { SiteFavicon, extractFaviconMonogram, getDeterministicGradient } from '@/components/site-favicon'
 import type { SiteThumbnail } from '@/lib/site-thumbnails'

@@ -45,7 +45,11 @@ const STRIPPED_REQUEST_HEADERS = new Set([
   'accept-encoding',
 ])
 
-async function forward(req: NextRequest, path: string): Promise<Response> {
+async function forward(
+  req: NextRequest,
+  path: string,
+  adapt?: (payload: unknown) => unknown,
+): Promise<Response> {
   const target = new URL(apiBase() + path)
 
   const headers = new Headers()
@@ -84,18 +88,74 @@ async function forward(req: NextRequest, path: string): Promise<Response> {
   }
 
   const body = method === 'HEAD' ? null : await upstream.arrayBuffer()
+
+  // 形状适配只发生在 2xx 的 JSON 上：非 2xx 是 auth 自己的错误码，原样交给调用方
+  if (adapt && upstream.ok && body) {
+    const text = new TextDecoder().decode(body)
+    try {
+      const rewritten = JSON.stringify(adapt(text.trim() === '' ? null : JSON.parse(text)))
+      outHeaders.delete('content-length')
+      outHeaders.set('content-type', 'application/json')
+      return new Response(rewritten, { status: upstream.status, headers: outHeaders })
+    } catch {
+      // 上游给的不是 JSON（异常实现/网关页）：不解，落回逐字节透传
+    }
+  }
+
   return new Response(body, { status: upstream.status, headers: outHeaders })
 }
 
 type RouteContext = { params: Promise<{ nextauth: string[] }> }
 
-/** 把 catch-all 段拼回 api 的 `/api/auth/<rest>`。 */
+/**
+ * next-auth → better-auth 会话端点映射（2026-12-03 补，P2 遗留）。
+ *
+ * 对外路径承诺「零变化」，但实现换成了 better-auth：它只有 `/api/auth/get-session`，
+ * 没有 next-auth 的 `/api/auth/session`。原样转发的结果是 404，而 404 会被
+ * `lib/client-session.ts` 判成 `kind:'http'`（未登录 ≠ 故障），`SessionSync` 于是
+ * **保留** localStorage 里的陈旧身份 → unread-count 带着无效身份去轮询 → 401。
+ *
+ * 所以这里补一张最小映射：路径换名 + 响应体换回 next-auth 形状
+ * `{ user, expires } | null`。只映射读会话这一个动词（next-auth 也没有别的动词）。
+ * 未登录的合法回答仍是 200 + 字面量 `null`，客户端已按此实现（见 client-session.ts）。
+ */
+const LEGACY_SESSION_PATH = 'session'
+const BETTER_SESSION_PATH = 'get-session'
+
+/** better-auth `{ session, user } | null` → next-auth `{ user, expires } | null`。 */
+function toLegacySessionPayload(payload: unknown): unknown {
+  if (!payload || typeof payload !== 'object') return null
+  const { user, session } = payload as { user?: unknown; session?: { expiresAt?: unknown } | null }
+  if (!user || typeof user !== 'object') return null
+  // 白名单挑字段，不整包转交：better-auth 的 user 还带 passwordVersion 等治理列，
+  // 那些字段只应在 api 侧（会话治理端点）出现，不该出现在浏览器可读的响应里。
+  const raw = user as Record<string, unknown>
+  if (typeof raw.id !== 'string' || raw.id === '') return null
+  const picked: Record<string, unknown> = { id: raw.id }
+  for (const key of ['name', 'email', 'image'] as const) {
+    if (typeof raw[key] === 'string') picked[key] = raw[key]
+  }
+  const rawExpires = session?.expiresAt
+  const expires =
+    typeof rawExpires === 'string'
+      ? rawExpires
+      : typeof rawExpires === 'number'
+        ? new Date(rawExpires).toISOString()
+        : null
+  return { user: picked, expires }
+}
+
+/** 把 catch-all 段拼回 api 的 `/api/auth/<rest>`；旧 `/session` 换成 better-auth 的 `/get-session`。 */
 async function handler(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const { nextauth } = await ctx.params
   const rest = Array.isArray(nextauth) ? nextauth.join('/') : ''
   const search = req.nextUrl.search ?? ''
+  const isLegacySession = req.method.toUpperCase() === 'GET' && rest === LEGACY_SESSION_PATH
+  const upstreamPath = isLegacySession
+    ? '/api/auth/' + BETTER_SESSION_PATH + search
+    : '/api/auth/' + rest + search
   try {
-    return await forward(req, '/api/auth/' + rest + search)
+    return await forward(req, upstreamPath, isLegacySession ? toLegacySessionPayload : undefined)
   } catch (err) {
     // 上游不可达：给 503 而不是 500——这是依赖不可用，不是本服务的 bug
     return NextResponse.json(

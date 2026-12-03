@@ -16,7 +16,8 @@ import type { FacetGroup } from '@/components/search-facet-bar'
 import { readSiteSettings } from '@/lib/site-config-source'
 import { externalLinkRelAttr } from '@/lib/site-settings'
 import type { HubSite } from '@/lib/navhub-api'
-import { SearchResults } from './search-results'
+import { QUIZ_RULES } from '@/lib/find-site-quiz'
+import { SearchResults, type FindSiteQuizContext } from './search-results'
 
 type RankHit = { site: HubSite }
 
@@ -104,6 +105,26 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     redirect(searchHref({ q, page: overLimit, tag, category, facets, nocorrect }))
   }
   const hasFilter = q || tag || category || Object.keys(facets).length > 0
+  // P20 找站问卷 v1：问卷跳转带 quiz=free-novel（W1 计划 §3.3 定稿参数名，
+  // 与 W4 的 quizResultHref / QUIZ_SCENE_ID 一致），page.tsx 据此组装 quiz
+  // prop 交给 SearchResults 渲染横幅。W4 文件已落盘（本轮复核，见下）。
+  const quizParam = sp.quiz === 'free-novel' || (Array.isArray(sp.quiz) && sp.quiz[0] === 'free-novel')
+  // 隐藏成本行只接 freemium/paid 注记：规则表 hiddenCosts 是 5 站映射注记，
+  // 现阶段 5 条全为 free（番茄/七猫/Gutenberg/Archive/Open Library），按任务
+  // 口径 free 站不渲染该行，故当前为空；Tier B 分层补 freemium 条目后自动接通。
+  // Q2/Q3 答案不进 URL（W4：结果页客户端二次过滤），ruleIds/emptyReason
+  // 服务端无法还原，暂为空；Q2 空态原因待客户端过滤接通后由调用方传入。
+  // 注意：W4 的 QUIZ_PRICING_PROVENANCE 常量含「核实于」，与任务口径（日期一律
+  // 写「记录更新于」）冲突，横幅不用该常量，见 search-results.tsx 的 QuizBanner。
+  const quiz: FindSiteQuizContext | undefined = quizParam
+    ? {
+        ruleIds: [],
+        hiddenCosts: QUIZ_RULES.hiddenCosts
+          .filter((entry) => entry.pricing === 'freemium' || entry.pricing === 'paid')
+          .map((entry) => ({ siteId: entry.siteId, label: entry.label, detail: entry.detail })),
+        emptyReason: null,
+      }
+    : undefined
 
   const [{ result, failed, unavailable, plugins }, facetGroups, trending, categories, hotwordsData] = await Promise.all([
     hasFilter
@@ -153,6 +174,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       recommended={recommended}
       hotwords={hotwordsData?.hotwords ?? []}
       externalRel={externalRel}
+      quiz={quiz}
     />
   )
 }

@@ -27,6 +27,14 @@ import { WantedActions } from '@/components/search/wanted-actions'
 // 收藏星标：客户端岛。FavoriteButton 自身声明了客户端指令，本文件保持纯服务端组件
 // （search-hotwords 守卫断言本文件不含该指令字面量；RSC 渲染客户端子组件合规）。
 import { FavoriteButton } from '@/components/favorite-button'
+import {
+  QUIZ_BANNER_ROUGH_SCREEN,
+  QUIZ_BANNER_RULE_MATCH,
+  QUIZ_CLEAR_QUIZ_FILTER,
+  QUIZ_PRICING_PROVENANCE,
+  QUIZ_PRICING_UNKNOWN_NOTE,
+  QUIZ_VIEW_ALL_NOVELS,
+} from '@/lib/find-site-quiz-copy'
 
 /**
  * /search 的视图（纯服务端组件）。
@@ -62,6 +70,48 @@ interface SearchResultsProps {
   hotwords?: string[]
   /** 收录站点外链 rel（站点级设置，服务端透传）；缺省 nofollow */
   externalRel?: string
+  /**
+   * P20 找站问卷 v1（PoC）：问卷跳转进来的结果才传。无 quiz 时行为零变化。
+   * 问卷跳转形态见 page.tsx（quiz=free-novel）；数据由 W4 的规则表填充。
+   */
+  quiz?: FindSiteQuizContext
+}
+
+/**
+ * P20 找站问卷 v1（PoC）：一条隐藏成本注记。
+ *
+ * 文案来自规则表 `hiddenCosts[]`（W2 人工复核清单原文），逐站原样展示；
+ * 只挂 freemium/paid 站——free 站无注记、不渲染该行、不写空行。
+ */
+export interface FindSiteQuizHiddenCost {
+  /** 站点 id（与 HubSearchHit.site.id 对应） */
+  siteId: string
+  /** 注记标题，如「付费章节」 */
+  label: string
+  /** 注记正文，如「免费章节之后按章节/VIP 付费；免费额度只覆盖部分内容。」 */
+  detail: string
+}
+
+/**
+ * P20 找站问卷 v1（PoC）：问卷结果上下文（SearchResults 的可选 quiz prop）。
+ *
+ * W1 计划 §3.3 的定稿形态是 `{ result: QuizResult; notice: true }`；W4 的
+ * `lib/find-site-quiz.ts`（QuizResult）与规则表尚未落盘，本轮先以此拍平
+ * 形态接线，字段与 QuizResult 一一对应（ruleIds / hiddenCosts /
+ * Q2 偏好致空原因），待 W4 落盘后由 page.tsx 把 QuizResult 映射进来并复核，
+ * 渲染逻辑不改。绝不 import `comparison.ts`（winner/verdict 禁复用）与
+ * `decision-compare.ts`（P12 未合入，不存在）。
+ */
+export interface FindSiteQuizContext {
+  /** 命中的规则表条目 id（W4 落盘后由 QuizResult.ruleIds 填充） */
+  ruleIds: string[]
+  /** 隐藏成本注记（W4 规则表 hiddenCosts 落盘后填充；未落盘前为空） */
+  hiddenCosts: FindSiteQuizHiddenCost[]
+  /**
+   * Q2 偏好在 Tier A 下无结果时的原因说明（如言情/同人偏好下无完全免费站）；
+   * 无偏好原因时为 null，用通用空态文案。不得为凑数把 freemium 站标成免费。
+   */
+  emptyReason: string | null
 }
 
 /** 只展示「为什么这条会被搜到」里不直观的通道；exact/fts 是用户预期内的 */
@@ -181,6 +231,7 @@ export function ResultRow({
   category = null,
   facets = {},
   externalRel = 'nofollow noopener noreferrer',
+  hiddenCost = null,
 }: {
   hit: HubSearchHit
   q: string
@@ -189,6 +240,11 @@ export function ResultRow({
   /** 当前分面筛选（同上） */
   facets?: Record<string, string[]>
   externalRel?: string
+  /**
+   * P20 问卷隐藏成本注记（仅问卷结果页传）：有注记才渲染该行；无注记
+   * （含 free 站）不渲染、不写「无隐藏成本」（没核实的不作肯定表述）。
+   */
+  hiddenCost?: FindSiteQuizHiddenCost | null
 }) {
   const site = hit.site
   if (!site) return null
@@ -231,6 +287,15 @@ export function ResultRow({
           {site.description ? (
             <p className="line-clamp-2 text-xs text-muted-foreground" title={site.description}>
               <Highlight text={site.description} query={q} />
+            </p>
+          ) : null}
+          {/* P20 问卷隐藏成本单独成行（W2 清单原文，label/detail 原样展示）：
+              不并进站描述、不写成「免费」二字了事；freemium/paid 站才有该行。 */}
+          {hiddenCost ? (
+            <p data-quiz-hidden-cost className="text-xs text-amber-700 dark:text-amber-400">
+              <span className="font-medium">可能产生的费用：</span>
+              {hiddenCost.label}
+              {hiddenCost.detail ? `（${hiddenCost.detail}）` : null}
             </p>
           ) : null}
           <div className="flex flex-wrap items-center gap-1.5">
@@ -763,6 +828,85 @@ export function HotwordChips({ hotwords }: { hotwords: string[] }) {
   )
 }
 
+/**
+ * P20 找站问卷 v1：问卷结果横幅（只在 quiz prop 存在时渲染）。
+ *
+ * 两句标注缺一不可（F2 停线）；弱溯源注明：日期一律写「记录更新于」，
+ * 不得写「核实于」；计费方式未标注的站一律写「未标注（尚未核实，不代表免费）」。
+ * 全页措辞禁令：不得出现「最好/第一/推荐/最推荐/胜出」等词；不给胜者、
+ * 不给总分、不排序（命中站顺序沿用 /search 现有顺序）。
+ */
+function QuizBanner({ quiz }: { quiz: FindSiteQuizContext }) {
+  return (
+    <section
+      aria-label="问卷筛选结果说明"
+      data-quiz-banner
+      className="space-y-2 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3"
+    >
+      <p className="text-sm font-semibold text-foreground">问卷筛选结果</p>
+      <p className="text-xs text-muted-foreground">{QUIZ_BANNER_RULE_MATCH}</p>
+      <p className="text-xs text-muted-foreground">{QUIZ_BANNER_ROUGH_SCREEN}</p>
+      <p className="text-xs text-muted-foreground">{QUIZ_PRICING_PROVENANCE}</p>
+      <p className="text-xs text-muted-foreground">{QUIZ_PRICING_UNKNOWN_NOTE}</p>
+      {/* P12 对比卡入口占位（W3 审计 §3.2）：P12 未合入，接不通；留一个禁用
+          按钮，不写 href、不记点击。接通预案（只写注释，不实施）：P12 合入后，
+          把本按钮替换为 buildCompareHref(siteIds)（lib/compare.ts，2–4 站）
+          生成的 /compare?siteIds=… 链接，并删除 disabled 与说明文案；启用条件
+          为用户在结果页勾选 2–4 站（篮子机制待 P12 合入后接管，之前不自造篮子
+          状态）。绝不从 P12 分支 cherry-pick、不新建 decision-compare.ts 仿写版。 */}
+      <div className="flex flex-wrap items-center gap-2 pt-1">
+        <button
+          type="button"
+          disabled
+          aria-disabled="true"
+          className="rounded-md border border-border/70 bg-muted px-3 py-1.5 text-xs text-muted-foreground"
+        >
+          并排对照（即将推出）
+        </button>
+        <span className="text-xs text-muted-foreground">对照功能正在接入中，先看看下面这些站的详情。</span>
+      </div>
+      {/* 全表出口：两个纯 <a> 链接，无 JS 也可达。查看全部小说站 = 清掉问卷
+          facets 的 tag=小说列表；清除问卷筛选 = 回 /search 空态。 */}
+      <nav aria-label="问卷筛选出口" className="flex flex-wrap gap-x-4 gap-y-2 pt-1 text-xs">
+        <Link href={searchHref({ tag: '小说' })} className="text-primary hover:underline">
+          {QUIZ_VIEW_ALL_NOVELS}
+        </Link>
+        <Link href="/search" className="text-primary hover:underline">
+          {QUIZ_CLEAR_QUIZ_FILTER}
+        </Link>
+      </nav>
+    </section>
+  )
+}
+
+/**
+ * P20 找站问卷 v1：Q2 空态（偏好选项在 Tier A 下结果为空时）。
+ *
+ * 空态 + 明示原因 + 保留全表出口；不得为凑数把 freemium 站标成免费。
+ * 原因由 quiz.emptyReason 传入（W4 规则表落盘后填充）；无原因时用通用文案。
+ */
+function QuizEmptyState({ quiz }: { quiz: FindSiteQuizContext }) {
+  return (
+    <section
+      aria-label="问卷筛选空结果"
+      data-quiz-empty-state
+      className="space-y-3 rounded-2xl border border-dashed border-border/70 bg-card/40 p-6"
+    >
+      <p className="text-sm font-medium text-foreground">
+        {quiz.emptyReason ?? '按问卷偏好筛选后，暂无完全免费的小说站。'}
+      </p>
+      <nav aria-label="问卷筛选出口" className="flex flex-wrap gap-x-4 gap-y-2 text-xs">
+        <Link href={searchHref({ tag: '小说' })} className="text-primary hover:underline">
+          查看全部小说站
+        </Link>
+        <Link href="/search" className="text-primary hover:underline">
+          清除问卷筛选
+        </Link>
+      </nav>
+    </section>
+  )
+}
+
 export function SearchResults({
   q,
   page,
@@ -778,8 +922,11 @@ export function SearchResults({
   recommended = [],
   hotwords = [],
   externalRel = 'nofollow noopener noreferrer',
+  quiz,
 }: SearchResultsProps) {
   const hits = result?.hits ?? []
+  // P20 问卷隐藏成本注记按站 id 建表（无 quiz 时为空表，各行不渲染该行）。
+  const quizHiddenCosts = new Map((quiz?.hiddenCosts ?? []).map((entry) => [entry.siteId, entry]))
   // 分类中文名：page.tsx 已用类目表解析；未解析/取数失败时退回 slug 原样
   //（站内已有「显示原始标识」的容忍口径，见 :332 相关分类链接）。
   const categoryName = categoryNameProp ?? category ?? ''
@@ -1056,6 +1203,8 @@ export function SearchResults({
             </section>
           ) : (
             <>
+              {/* P20 问卷横幅：列表顶部、结果数上方；无 quiz 时不渲染。 */}
+              {quiz ? <QuizBanner quiz={quiz} /> : null}
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="text-sm text-muted-foreground" role="status">
                   {failed
@@ -1128,7 +1277,19 @@ export function SearchResults({
 
               {!failed && hits.length > 0 ? (
                 <ul className="space-y-2">
-                  {hits.map((hit) => (hit.site ? <ResultRow key={hit.siteId} hit={hit} q={q} category={category} facets={facets} externalRel={externalRel} /> : null))}
+                  {hits.map((hit) =>
+                    hit.site ? (
+                      <ResultRow
+                        key={hit.siteId}
+                        hit={hit}
+                        q={q}
+                        category={category}
+                        facets={facets}
+                        externalRel={externalRel}
+                        hiddenCost={quizHiddenCosts.get(hit.site.id) ?? null}
+                      />
+                    ) : null,
+                  )}
                 </ul>
               ) : null}
 
@@ -1142,22 +1303,26 @@ export function SearchResults({
                   EmptyResults 仍渲染（标题经 hasPlugins 限定为站点，四个出口
                   保留），PluginSection 在它之前，视觉优先。 */}
               {!failed && hits.length === 0 && unavailable.length === 0 ? (
-                <EmptyResults
-                  q={q}
-                  page={page}
-                  tag={tagApplied ? tag : null}
-                  category={category}
-                  categoryName={categoryName}
-                  facets={facets}
-                  suggestions={suggestions}
-                  popular={popular}
-                  inferredCategory={result?.inferredCategory ?? null}
-                  recommended={recommended}
-                  externalRel={externalRel}
-                  correction={correction}
-                  hideGenericRecommendations={correctedZero}
-                  hasPlugins={hasPlugins}
-                />
+                quiz ? (
+                  <QuizEmptyState quiz={quiz} />
+                ) : (
+                  <EmptyResults
+                    q={q}
+                    page={page}
+                    tag={tagApplied ? tag : null}
+                    category={category}
+                    categoryName={categoryName}
+                    facets={facets}
+                    suggestions={suggestions}
+                    popular={popular}
+                    inferredCategory={result?.inferredCategory ?? null}
+                    recommended={recommended}
+                    externalRel={externalRel}
+                    correction={correction}
+                    hideGenericRecommendations={correctedZero}
+                    hasPlugins={hasPlugins}
+                  />
+                )
               ) : null}
 
               {!failed && unavailable.length > 0 ? (

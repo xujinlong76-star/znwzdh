@@ -182,7 +182,7 @@ export function parseSiteUrl(raw: string): URL | null {
   const schemeLike = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(trimmed)
   if (
     schemeLike &&
-    !schemeLike[1].includes('.') &&
+    !schemeLike[1]?.includes('.') &&
     !/^\d+([/?#]|$)/.test(trimmed.slice(schemeLike[0].length))
   ) {
     return null

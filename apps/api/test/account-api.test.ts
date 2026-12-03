@@ -116,7 +116,17 @@ describe("账号生命周期 API", () => {
       password: "S3cret-Passw0rd!",
     });
     expect(byName.statusCode).toBe(409);
-    expect(byName.body).toBe(byEmail.body);
+    // 2026-12-03 P1-1 包络收敛后改写（R7：按新行为改写、不删除断言）：
+    // 统一契约给每个错误体带 requestId，它是逐请求随机值、与「哪个标识被占用」
+    // 无关，不构成枚举 oracle；防枚举的实质是语义字段逐项一致。故比较时剔除
+    // requestId 后要求其余字段深相等，并单独断言两侧 requestId 均存在（契约）。
+    const stripRequestId = (raw: string) => {
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      expect(typeof parsed.requestId).toBe("string");
+      delete parsed.requestId;
+      return parsed;
+    };
+    expect(stripRequestId(byName.body)).toEqual(stripRequestId(byEmail.body));
   });
 
   it("弱密码返回 400", async () => {

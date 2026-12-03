@@ -42,9 +42,11 @@ const shareLib = overlaySource('src/lib/compare-share.ts')
 const publicPage = overlaySource('src/app/pub/compare/[slug]/page.tsx')
 
 describe('分享弹窗：默认全不选，未勾选不发布', () => {
-  it('白名单 5 个字段：pricing / price / platform / form / maintenance，没有 note / migration', () => {
+  it('白名单 9 个字段（U-7 扩公开四格）：pricing / price / rank / favorites / platform / form / tags / summary / maintenance，没有 note / migration', () => {
     const code = stripComments(shareLib)
-    expect(code).toContain("'pricing', 'price', 'platform', 'form', 'maintenance'")
+    for (const field of ["'pricing'", "'price'", "'rank'", "'favorites'", "'platform'", "'form'", "'tags'", "'summary'", "'maintenance'"]) {
+      expect(code).toContain(field)
+    }
     expect(code).not.toContain("'note'")
     expect(code).not.toContain("'migration'")
   })

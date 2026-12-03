@@ -11,6 +11,11 @@ import { loginViaAdmin } from './helpers';
  */
 
 test.describe('用户中心：登录态', () => {
+  // 2026-12-04 W4：每个用例都先走 loginViaAdmin（两次冷路由编译 + 服务端 action），
+  // 全局 90s 预算在本机冷编译下不够（394 轮 0/21 全是 90s 测试超时）。
+  // 放宽到 180s；登录失败仍会由 helper 内的具名等待如实报红，不掩盖真超时。
+  test.describe.configure({ timeout: 180_000 });
+
   test('登录后 /me 概览进入 ready 态（统计卡与入口组可见）', async ({ page }) => {
     await loginViaAdmin(page);
     await page.goto('/me', { waitUntil: 'domcontentloaded' });

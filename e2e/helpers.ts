@@ -16,8 +16,11 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 export async function loginViaAdmin(page: Page): Promise<void> {
   await page.goto('/admin/tokens', { waitUntil: 'domcontentloaded' });
-  // 首访冷编译预热：宽预算、失败不致命（可能已编译过）
-  await page.waitForLoadState('load', { timeout: 120_000 }).catch(() => {});
+  // 首访冷编译预热：宽预算、失败不致命（可能已编译过）。
+  // 2026-12-04 W4 修正：120s 吞错等待在 90s 单测 timeout 里是死预算——
+  // 测试会在这个「设计为可忽略」的等待里被掐断，永远等不到后面的断言。
+  // 预热只给 30s，超时就继续走后面的真断言（各带自己的预算），不掩盖真失败。
+  await page.waitForLoadState('load', { timeout: 30_000 }).catch(() => {});
   if (page.url().includes('/auth/signin')) {
     const bypassBtn = page.getByRole('button', { name: /以管理员身份一键进入/ });
     await expect(bypassBtn).toBeVisible({ timeout: 30_000 });

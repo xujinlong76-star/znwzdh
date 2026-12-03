@@ -27,6 +27,10 @@ async function bodyLuminance(page: Page): Promise<number> {
 }
 
 test('暗色模式真实生效：概览与插件页背景均为暗色', async ({ page }) => {
+  // 2026-12-04 W4：登录要走两次冷路由编译 + 一次服务端 action，
+  // 全局 90s 预算在本机冷编译下不够（394 轮 0/21 全是 90s 测试超时）。
+  // 放宽到 180s；登录失败仍会由 helper 内的具名等待如实报红，不掩盖真超时。
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await loginViaAdmin(page);
   await page.evaluate(() => localStorage.setItem('theme', 'dark'));

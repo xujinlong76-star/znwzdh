@@ -105,10 +105,10 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   }
   const hasFilter = q || tag || category || Object.keys(facets).length > 0
 
-  const [{ result, failed, unavailable, plugins }, facetGroups, trending, categories, hotwordsData] = await Promise.all([
+  const [{ result, failed, unavailable, unavailableHiddenCount, plugins }, facetGroups, trending, categories, hotwordsData] = await Promise.all([
     hasFilter
       ? loadSearchPage(q, page, tag, { category, facets, nocorrect })
-      : Promise.resolve({ result: null, failed: false, unavailable: [], plugins: null }),
+      : Promise.resolve({ result: null, failed: false, unavailable: [], unavailableHiddenCount: 0, plugins: null }),
     // 分面分布按当前作用域统计：分类内只统计该分类，避免给出「点了一定空」的选项。
     // 取数失败返回 null → 整块不渲染，不阻塞结果。
     hubGet<{ facets?: FacetGroup[] }>(
@@ -149,6 +149,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       result={result}
       failed={failed}
       unavailable={unavailable}
+      unavailableHiddenCount={unavailableHiddenCount}
       plugins={plugins}
       recommended={recommended}
       hotwords={hotwordsData?.hotwords ?? []}

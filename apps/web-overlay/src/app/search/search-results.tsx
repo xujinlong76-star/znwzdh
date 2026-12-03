@@ -50,6 +50,11 @@ interface SearchResultsProps {
   result: HubSearchResult | null
   failed: boolean
   unavailable: HubSearchHit[]
+  /**
+   * 截断后未列出的埋区站数（1722 W9 切片 B）：只计数、不展开，渲染在埋区分区
+   * 标题处；缺省 0 = 未截断或无查询条件。
+   */
+  unavailableHiddenCount?: number
   /** 与查询词匹配的插件（GET /api/plugins/search，前 5 条）；null = 未取 / 取数失败，分区不渲染 */
   plugins?: HubPluginSearchResponse | null
   /** 零结果救援的「今日热榜」：今日热榜前 6（/search 页取数，失败为空数组） */
@@ -540,11 +545,14 @@ function EmptyResults({
  */
 function UnavailableSection({
   hits,
+  hiddenCount = 0,
   q,
   category = null,
   facets = {},
 }: {
   hits: HubSearchHit[]
+  /** 截断后未列出的埋区站数：只计数、不列出其余（1722 W9 切片 B） */
+  hiddenCount?: number
   q: string
   /** 当前分类（U-112 残留：内层结果行标签 chip 保留作用域） */
   category?: string | null
@@ -562,6 +570,7 @@ function UnavailableSection({
         <span>
           以下 {hits.length} 个站点与你的查询字面匹配，但最近一次健康巡检被对方站点拒绝（常见 401/403
           反爬）。这不代表站点已下线，点击通常仍可正常打开；巡检恢复后会自动回到正常结果。
+          {hiddenCount > 0 ? `另有 ${hiddenCount} 个巡检打不开的字面匹配站点未列出。` : null}
         </span>
       </div>
       <ul className="space-y-2">
@@ -774,6 +783,7 @@ export function SearchResults({
   result,
   failed,
   unavailable,
+  unavailableHiddenCount = 0,
   plugins = null,
   recommended = [],
   hotwords = [],
@@ -1063,7 +1073,7 @@ export function SearchResults({
                     : hits.length > 0
                       ? `${resultLabel}：第 ${page} 页 · 本页 ${hits.length} 条${semanticOnly ? '（均为语义近似，无关键词命中）' : ''}${fuzzy ? '（已放宽匹配范围）' : ''}${hasMore ? '，还有更多' : '，已到最后一页'}。`
                       : unavailable.length > 0
-                        ? `没有可直接展示的正常站点；有 ${unavailable.length} 个字面匹配的站点最近巡检打不开（见下方）`
+                        ? `没有可直接展示的正常站点；有 ${unavailable.length + unavailableHiddenCount} 个字面匹配的站点最近巡检打不开（见下方）`
                         : page > 1
                           ? '这一页没有更多结果'
                           : hasPlugins
@@ -1161,7 +1171,7 @@ export function SearchResults({
               ) : null}
 
               {!failed && unavailable.length > 0 ? (
-                <UnavailableSection hits={unavailable} q={q} category={category} facets={facets} />
+                <UnavailableSection hits={unavailable} hiddenCount={unavailableHiddenCount} q={q} category={category} facets={facets} />
               ) : null}
 
               {!failed && hits.length > 0 && (page > 1 || hasMore) ? (

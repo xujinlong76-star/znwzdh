@@ -10,7 +10,7 @@
  */
 
 import Link from 'next/link'
-import { ArrowLeft, BookOpen, ChevronRight, Gauge, LayoutDashboard, ShieldAlert, Sparkles, Wand2 } from 'lucide-react'
+import { ArrowLeft, BookOpen, ChevronRight, Gauge, LayoutDashboard, ListChecks, ShieldAlert, Sparkles, Wand2 } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -64,6 +64,12 @@ export default function AdminPluginHealthPage() {
             <Link href="/admin/plugins">
               <BookOpen className="h-3.5 w-3.5 mr-1" />
               插件列表
+            </Link>
+          </Button>
+          <Button variant="ghost" size="sm" asChild className="h-7 text-xs px-2.5">
+            <Link href="/admin/plugin-health/jobs">
+              <ListChecks className="h-3.5 w-3.5 mr-1" />
+              体检任务
             </Link>
           </Button>
         </div>

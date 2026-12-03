@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { signOut } from 'next-auth/react'
@@ -139,6 +139,10 @@ const menuItems = [
       {
         title: "网址体检",
         href: "/admin/plugin-health"
+      },
+      {
+        title: "体检任务",
+        href: "/admin/plugin-health/jobs"
       }
     ]
   },
@@ -233,6 +237,26 @@ export function AdminLayoutClient({ children, brandLogo, user }: AdminLayoutClie
         : [...prev, href]
     )
   }
+
+  /**
+   * 当前页所在分组默认展开（B8）：否则 /admin/plugin-health/jobs 这类子项页
+   * 在侧边栏里永远看不到自己的入口（分组默认收起），与「每个管理页都能从
+   * 界面点到」的导航不变量相悖。只做并集合并，不收起用户手动展开/收起的状态。
+   */
+  useEffect(() => {
+    setExpandedItems((prev) => {
+      const active = menuItems
+        .filter(
+          (item) =>
+            item.subItems &&
+            (pathname === item.href ||
+              item.subItems.some((sub) => pathname === sub.href || pathname.startsWith(sub.href + "/"))),
+        )
+        .map((item) => item.href)
+      if (active.every((href) => prev.includes(href))) return prev
+      return [...new Set([...prev, ...active])]
+    })
+  }, [pathname])
 
   const renderNavLinks = (isMobile = false) => (
     <nav className="grid gap-[2px]">

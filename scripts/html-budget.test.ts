@@ -43,14 +43,14 @@ describe("measureFlightBytes", () => {
 describe("flightWithinBudget（R7 旧错回放）", () => {
   it("全量直出形态（flight 2.9MB 量级）判红", () => {
     const full = flightChunk("x".repeat(2_900_000));
-    const r = flightWithinBudget(full, 1024);
+    const r = flightWithinBudget(full, 1536);
     expect(r.ok).toBe(false);
     expect(r.bytes).toBeGreaterThan(1024 * 1024);
   });
 
   it("分片形态（首屏分类 + 索引，flight 数百 KB）判绿", () => {
     const sharded = flightChunk("x".repeat(600_000));
-    expect(flightWithinBudget(sharded, 1024).ok).toBe(true);
+    expect(flightWithinBudget(sharded, 1536).ok).toBe(true);
   });
 });
 

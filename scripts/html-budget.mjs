@@ -31,9 +31,10 @@
  *
  * flight 预算（2026-12-03 首页分片后新增）：URL/文件模式除总字节外，
  * 还量 RSC flight 载荷字节（scripts/lib/html-flight.mjs），超
- * --flight-max-kb（默认 1024，env HOME_FLIGHT_BUDGET_KB 可覆盖）即失败。
- * 全量直出时 flight 约 2.67M 字符（实况量测），分片后只剩首屏分类 +
- * 轻量索引；此预算盯住「分片被悄悄改回全量」的回归。
+ * --flight-max-kb（默认 1536，env HOME_FLIGHT_BUDGET_KB 可覆盖）即失败。
+ * 阈值依据（2026-12-03 生产构建 + 实况 6,677 站目录量测）：分片后
+ * flight 1,087,302 B（1061.8 KB），1536 KB 留约 45% 余量容纳目录
+ * 增长与分类重排；全量直出 flight 2,888,095 B（2820.4 KB）必红。
  *
  * 文件模式（量本地 HTML，如 curl 落盘的首页）：
  *   node scripts/html-budget.mjs --file=home.html --flight-max-kb=1024
@@ -51,7 +52,7 @@ const valueOf = (name) => {
 
 const maxKb = Number(valueOf("max-kb") ?? process.env.HTML_BUDGET_KB ?? 4096);
 const flightMaxKb = Number(
-  valueOf("flight-max-kb") ?? process.env.HOME_FLIGHT_BUDGET_KB ?? 1024,
+  valueOf("flight-max-kb") ?? process.env.HOME_FLIGHT_BUDGET_KB ?? 1536,
 );
 const minSites = Number(valueOf("min-sites") ?? 1000);
 const json = args.includes("--json");

@@ -206,6 +206,10 @@ console.log("[vendor] applied overlay: " + overlayCounter.count + " files");
 // 不修剪会让 vendored 产物里 middleware/proxy 并存（Next 16 直接报错）。
 // .eslintrc.json：ESLint 已迁扁平配置（eslint.config.mjs，见 next-lint-to-eslint-cli
 // codemod），上游的 eslintrc 属陈旧格式；ESLint 9+ 本身不读它，修剪只为避免歧义。
+// [...nextauth]/auth.ts、config.ts 与 components/admin/user-nav.tsx：ADR-0012 P2/P3
+// 已把 web 侧认证切到 better-auth（宿主 apps/api，[...nextauth]/route.ts 改为透明
+// 转发）并移除 next-auth 依赖；上游这三个文件仍 import next-auth，不修剪会让
+// vendored 树的 tsc/next build 以 TS2307 失败。overlay 无任何引用指向它们。
 for (const rel of [
   "_worker.js",
   "wrangler.toml",

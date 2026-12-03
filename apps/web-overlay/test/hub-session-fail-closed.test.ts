@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Session } from "next-auth";
+/** 会话形状（P2 后不依赖 next-auth 类型） */
+type Session = { user?: { id?: string; email?: string | null; name?: string | null } } | null;
 import { NextRequest } from "next/server";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -19,7 +20,7 @@ import type { AddressInfo } from "node:net";
  * SSRF 污点面内），所以全局 fetch 的 stub 只给 me 用例保留，hub 用例一律断言桩服务。
  */
 const mocks = vi.hoisted(() => ({
-  auth: vi.fn(),
+  readServerSession: vi.fn(),
   verifyAdminSession: vi.fn(),
   hubSessionRevoked: vi.fn(),
   fetch: vi.fn(),
@@ -27,8 +28,11 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/auth", () => ({
-  auth: mocks.auth,
   verifyAdminSession: mocks.verifyAdminSession,
+}));
+// P2 之后会话读取走 HTTP helper（readServerSession），不再是进程内 auth()
+vi.mock("@/lib/auth-server-session", () => ({
+  readServerSession: mocks.readServerSession,
 }));
 vi.mock("../src/lib/server/hub", () => ({
   hubSessionRevoked: mocks.hubSessionRevoked,
@@ -42,7 +46,7 @@ type HubRoute = typeof import("../src/app/api/hub/[...path]/route");
 type MeRoute = typeof import("../src/app/api/me/[[...path]]/route");
 let route: HubRoute;
 let meRoute: MeRoute;
-let session: Session | null = null;
+let session: Session = null;
 const savedEnv = new Map<string, string | undefined>();
 const envKeys = ["NODE_ENV", "AUTH_SECRET", "NAVHUB_STORAGE_BASE_URL", "NAVHUB_IDENTITY_SECRET"] as const;
 
@@ -114,7 +118,7 @@ beforeEach(() => {
   session = null;
   hubRequests = [];
   mocks.governance = { sid: "oauth-sid", issuedAt: 123 };
-  mocks.auth.mockReset().mockImplementation(async () => session);
+  mocks.readServerSession.mockReset().mockImplementation(async () => session);
   mocks.verifyAdminSession.mockReset().mockResolvedValue({ ok: true });
   mocks.hubSessionRevoked.mockReset().mockResolvedValue(false);
   // 仅 /api/me 的 sessions/check 仍走全局 fetch；hub 用例不会用到它。

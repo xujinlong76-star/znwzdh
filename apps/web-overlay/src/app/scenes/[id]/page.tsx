@@ -1,11 +1,13 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowRight, ExternalLink, PlayCircle } from 'lucide-react'
+import { ArrowRight, ExternalLink, Lightbulb, PlayCircle, Star } from 'lucide-react'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
+import { costLabel, groupOfScene, groupTitle, levelLabel } from '@/components/scenes/scene-groups'
+import { sceneGroupStyle } from '@/components/scenes/scene-visual'
 import { loadSceneDetail, loadScenes, type HubSceneDetail } from '@/lib/server/scenes'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
@@ -114,6 +116,28 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
             <header className="space-y-3">
               <h1 className="text-2xl font-bold text-foreground sm:text-3xl">{scene.title}：全流程网站与步骤</h1>
               <p className="max-w-3xl text-base leading-relaxed text-muted-foreground">{scene.description}</p>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                {(() => {
+                  const gid = groupOfScene(scene)
+                  const style = sceneGroupStyle(gid)
+                  return (
+                    <span className={`inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium ${style.tile}`}>
+                      <style.Icon className="h-3.5 w-3.5" aria-hidden />
+                      {groupTitle(gid)}
+                    </span>
+                  )
+                })()}
+                {costLabel(scene.cost) ? (
+                  <span className="inline-flex min-h-7 items-center rounded-full border border-border/70 px-2.5 text-[11px]">
+                    {costLabel(scene.cost)}
+                  </span>
+                ) : null}
+                {levelLabel(scene.level) ? (
+                  <span className="inline-flex min-h-7 items-center rounded-full border border-border/70 px-2.5 text-[11px]">
+                    {levelLabel(scene.level)}
+                  </span>
+                ) : null}
+              </div>
               <p className="text-sm text-muted-foreground">
                 共 {scene.steps.length} 步 · 本页列出 {scene.siteCount} 个能直接打开的网站（按站内真实收录匹配）
               </p>
@@ -145,10 +169,19 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                         相关推荐
                       </span>
                     ) : null}
+                    {!step.fallback && step.recommendedSiteId && step.sites.length > 1 ? (
+                      <span className="text-xs font-normal text-muted-foreground">不想挑的话，点编辑推荐的那个</span>
+                    ) : null}
                   </h2>
                   {step.fallback ? (
                     <p className="text-sm text-muted-foreground">
                       这一步暂无对口工具，下面是按关键词找到的相关网站，仅供参考。
+                    </p>
+                  ) : null}
+                  {step.tip ? (
+                    <p className="flex items-start gap-2 rounded-xl border border-sky-500/30 bg-sky-500/5 px-3 py-2 text-sm leading-relaxed text-muted-foreground">
+                      <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden />
+                      <span>{step.tip}</span>
                     </p>
                   ) : null}
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -161,6 +194,12 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                             : 'flex flex-col rounded-2xl border border-border bg-card p-4'
                         }
                       >
+                        {site.siteId === step.recommendedSiteId ? (
+                          <span className="mb-1.5 inline-flex w-fit items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-foreground">
+                            <Star className="h-3 w-3" aria-hidden />
+                            首选推荐
+                          </span>
+                        ) : null}
                         <Link
                           href={`/site/${site.siteId}`}
                           className="text-base font-semibold text-foreground underline-offset-4 hover:underline"

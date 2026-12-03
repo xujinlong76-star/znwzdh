@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { auth, getServerGithubToken } from '@/lib/auth'
+import { getServerGithubToken } from '@/lib/auth'
+import { readServerSession } from '@/lib/auth-server-session'
 import { requireAdmin } from '@/lib/admin-guard'
 import { SUBMISSION_LABELS, parseSubmissionFromIssueBody } from '@/types/submission'
 import { getFileContent, commitFile } from '@/lib/github'
@@ -39,7 +40,7 @@ interface RouteParams {
 export async function PATCH(request: NextRequest, { params }: RouteParams) {
     try {
         // 验证登录
-        const session = await auth()
+        const session = await readServerSession()
         if (!session?.user) {
             return NextResponse.json(
                 { success: false, message: '请先登录' },

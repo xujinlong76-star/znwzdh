@@ -1,4 +1,4 @@
-import { auth } from '@/lib/auth'
+import { readServerSession } from '@/lib/auth-server-session'
 import { canonicalUserId } from '@/lib/me-identity'
 import { fetchMeOverview } from '@/lib/server/me-overview'
 import { MeView } from './me-view'
@@ -29,7 +29,7 @@ export default async function MePage() {
   // 情况都注入 null，客户端探测必失败，未登录访客只看到错误卡。
   let sessionKnown = true
   try {
-    const session = await auth()
+    const session = await readServerSession()
     identity = canonicalUserId(session?.user) ?? null
   } catch {
     // 会话读取本身失败时按「未登录」注入 null：客户端会再探一次 /api/auth/session，

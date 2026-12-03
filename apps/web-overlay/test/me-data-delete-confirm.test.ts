@@ -64,13 +64,20 @@ describe('U-278：删除成功后停留在确认态，不立即登出跳首页',
     expect(page).toContain("onDeleted={() => setState('deleted')}")
   })
 
-  it('signOut 只在危险区：import 与确认区返回处理器各一处，页面不再直接登出', () => {
+  it('登出只在危险区：经 lib/auth-client 封装一处调用，页面不再直接登出', () => {
     const zone = read(DANGER_ZONE)
-    expect(zone).toContain("import { signOut } from 'next-auth/react'")
-    expect(zone.match(/await signOut\(/g)?.length).toBe(1)
-    expect(zone).not.toContain("signOut({ callbackUrl: '/' })")
+    // P2（ADR-0012）后登出走 lib/auth-client 的 signOutCurrent（better-auth 封装），
+    // 不再是 next-auth 的 signOut。断言随之改为新形态——旧的
+    // `import { signOut } from 'next-auth/react'` 已从源码消失，留着就是恒红伪断言。
+    expect(zone).toContain("import { signOutCurrent } from '@/lib/auth-client'")
+    expect(zone.match(/await signOutCurrent\(\)/g)?.length).toBe(1)
+    // 旧形态不得回归：next-auth 的 signOut 与 callbackUrl 参数都不许再出现
+    expect(zone).not.toContain("from 'next-auth/react'")
+    expect(zone).not.toContain('signOut({ callbackUrl')
+    // 页面自己不直接引认证层（登出只在危险区这一处）
     const page = read('src/app/me/data/page.tsx')
     expect(page).not.toContain("from 'next-auth/react'")
+    expect(page).not.toContain("from '@/lib/auth-client'")
     expect(page).not.toContain('signOut({')
   })
 
@@ -79,7 +86,10 @@ describe('U-278：删除成功后停留在确认态，不立即登出跳首页',
     const section = deletedSection(zone)
     expect(section).toContain('退出并返回用户中心')
     expect(section).toContain('handleDeletedReturn')
-    expect(zone).toContain("await signOut({ callbackUrl: '/me' })")
+    // P2 后 better-auth 的 signOut 无 callbackUrl，回 /me 由调用方 router.push 完成。
+    // 断言「先登出再回 /me」这个行为，而不是某个具体 API 的调用形态。
+    expect(zone).toContain('await signOutCurrent()')
+    expect(zone).toContain("router.push('/me')")
     // 不再是直链回 /me：直链不登出，会把已删账号的残留会话带回用户中心。
     expect(section).not.toContain('<Link')
     expect(section).not.toContain('href="/me"')

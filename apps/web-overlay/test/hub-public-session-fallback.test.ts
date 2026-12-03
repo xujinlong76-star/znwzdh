@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Session } from "next-auth";
+/** 会话形状（P2 后不依赖 next-auth 类型） */
+type Session = { user?: { id?: string; email?: string | null; name?: string | null } } | null;
 import { NextRequest } from "next/server";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -9,15 +10,21 @@ import type { AddressInfo } from "node:net";
  * `vi.stubGlobal('fetch')` 打不到连接层，改用真实本地中枢桩服务断言上游实际收到的请求。
  */
 const mocks = vi.hoisted(() => ({
-  auth: vi.fn(),
+  readServerSession: vi.fn(),
+  readGovernance: vi.fn(),
   verifyAdminSession: vi.fn(),
   hubSessionRevoked: vi.fn(),
-  getToken: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({
-  auth: mocks.auth,
   verifyAdminSession: mocks.verifyAdminSession,
+}));
+vi.mock("@/lib/auth-server-session", () => ({
+  readServerSession: mocks.readServerSession,
+}));
+// P2 后治理字段来自 HTTP 端点（session-governance），不再解 JWE cookie
+vi.mock("@/lib/session-governance", () => ({
+  readRequestSessionGovernance: mocks.readGovernance,
 }));
 vi.mock("../src/lib/server/hub", () => ({
   hubSessionRevoked: mocks.hubSessionRevoked,
@@ -25,14 +32,11 @@ vi.mock("../src/lib/server/hub", () => ({
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ cookie: "authjs.session-token=test" }),
 }));
-vi.mock("next-auth/jwt", () => ({
-  getToken: mocks.getToken,
-}));
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }));
 
 type HubRoute = typeof import("../src/app/api/hub/[...path]/route");
 let route: HubRoute;
-let session: Session | null = null;
+let session: Session = null;
 const savedEnv = new Map<string, string | undefined>();
 const envKeys = ["NODE_ENV", "AUTH_SECRET", "NAVHUB_STORAGE_BASE_URL", "NAVHUB_IDENTITY_SECRET"] as const;
 
@@ -90,10 +94,10 @@ beforeAll(async () => {
 beforeEach(() => {
   session = null;
   hubRequests = [];
-  mocks.auth.mockReset().mockImplementation(async () => session);
+  mocks.readServerSession.mockReset().mockImplementation(async () => session);
   mocks.verifyAdminSession.mockReset().mockResolvedValue({ ok: true });
   mocks.hubSessionRevoked.mockReset().mockResolvedValue(false);
-  mocks.getToken.mockReset().mockResolvedValue({ sub: "oauth-user", sid: "oauth-sid", issuedAt: 123, passwordVersion: 1 });
+  mocks.readGovernance.mockReset().mockResolvedValue({ sid: "oauth-sid", issuedAt: 123, passwordVersion: 1 });
 });
 
 afterEach(() => {
@@ -114,7 +118,7 @@ describe("/api/hub public 路由会话降级", () => {
   it("会话缺少 sid 时仍返回公共合集，不带登录身份", async () => {
     session = loggedInSession();
     delete (session as Session & { sessionSid?: string }).sessionSid;
-    mocks.getToken.mockResolvedValue({ sub: "oauth-user" });
+    mocks.readGovernance.mockResolvedValue({});
 
     const response = await route.GET(request("collections"), context(["collections"]));
 

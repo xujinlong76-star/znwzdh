@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { auth } from '@/lib/auth'
+import { readServerSession } from '@/lib/auth-server-session'
 import { readRequestSessionGovernance } from '@/lib/session-governance'
 import { hubIdentitySecret, identitySignatureHeaders, signIdentity } from '@/lib/identity-signature'
 import { buildPinnedHubUrl, guardedFetch, hubGuardOptions, SsrfBlockedError } from '@/lib/ssrf-guard'
@@ -63,19 +63,21 @@ async function hashSid(sid: string): Promise<string> {
 }
 
 async function currentUser() {
-  const session = await auth()
+  const session = await readServerSession()
   const user = session?.user as
     | { id?: string; provider?: string; name?: string | null; email?: string | null; image?: string | null }
     | undefined
   // 会话治理（T8）：sid 用于设备吊销核对与会话活跃登记（只留在服务端）
   const { sid: sessionSid, issuedAt: sessionIssuedAt, passwordVersion: sessionPasswordVersion } =
     await readRequestSessionGovernance(session)
-  const expires = Date.parse(String(session?.expires ?? ''))
+  // 过期时间不再经 Web 传递：会话端点与 sessions/check 都在 api 侧，那边有真值。
+  // 原实现从 next-auth session.expires 取，P2 后该字段不存在（web 不持有会话对象）。
   return {
     user,
     identity: canonicalUserId(user),
     sessionSid: typeof sessionSid === 'string' ? sessionSid : undefined,
-    sessionExpiresAt: Number.isFinite(expires) && expires > 0 ? expires : undefined,
+    // 保持字段存在以兼容下游解构；恒 undefined = 「api 侧自判」，不是丢数据
+    sessionExpiresAt: undefined as number | undefined,
     sessionIssuedAt: typeof sessionIssuedAt === 'number' ? sessionIssuedAt : undefined,
     sessionPasswordVersion: typeof sessionPasswordVersion === 'number' ? sessionPasswordVersion : undefined,
   }

@@ -3,6 +3,8 @@
  * Computes perceptual difference hash (dHash) and hamming distance to detect slide page transitions.
  */
 
+import { chapterStartSec, type VideoChapter } from '@/types/navigation'
+
 export interface SlideSnapshot {
   id: string
   pageNumber: number
@@ -67,27 +69,24 @@ export function hashToHexString(hash: bigint): string {
 }
 
 /**
- * Renders an SVG placeholder thumbnail for a slide.
+ * 由真实章节构建课件切片列表（U-3 G1）。
+ *
+ * 诚实原则：没有章节数据就没有课件——返回空列表，由 UI 显示「暂无章节数据」
+ * 空态；绝不生成默认课件（旧实现曾编造 3 页假标题/假时间戳/假 OCR 关键词）。
+ * 关键词只来自章节真实 summary，无 summary 时为空数组，不编造。
+ * pHash 在没有真实帧采样时留空字符串，不伪造哈希值。
  */
-export function generateSlideThumbnailSvg(page: number, title: string, timeSec: number): string {
-  const min = Math.floor(timeSec / 60)
-  const sec = Math.floor(timeSec % 60).toString().padStart(2, '0')
-  const timeFormatted = `${min}:${sec}`
-  const safeTitle = title.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180" fill="none">
-    <rect width="320" height="180" rx="8" fill="#18181b"/>
-    <rect x="12" y="12" width="296" height="156" rx="6" fill="#27272a" stroke="#3f3f46" stroke-width="1.5"/>
-    <rect x="24" y="24" width="40" height="18" rx="4" fill="#3b82f6"/>
-    <text x="32" y="37" fill="#ffffff" font-family="sans-serif" font-size="11" font-weight="bold">P.${page}</text>
-    <text x="288" y="37" text-anchor="end" fill="#94a3b8" font-family="monospace" font-size="11">${timeFormatted}</text>
-    <text x="24" y="80" fill="#f8fafc" font-family="sans-serif" font-size="14" font-weight="600">${safeTitle}</text>
-    <line x1="24" y1="96" x2="296" y2="96" stroke="#3f3f46" stroke-width="1"/>
-    <rect x="24" y="112" width="160" height="8" rx="2" fill="#52525b"/>
-    <rect x="24" y="128" width="120" height="8" rx="2" fill="#3f3f46"/>
-  </svg>`
-
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
+export function buildSlidesFromChapters(chapters: VideoChapter[]): SlideSnapshot[] {
+  return chapters.map((ch, idx) => ({
+    id: ch.id || `slide-${idx + 1}`,
+    pageNumber: idx + 1,
+    timestampSec: chapterStartSec(ch),
+    durationSec: ch.duration || 300,
+    title: ch.title,
+    pHash: '',
+    thumbnailDataUrl: '',
+    ocrKeywords: ch.summary ? ch.summary.split(/\s+/).filter(Boolean).slice(0, 4) : [],
+  }))
 }
 
 /**
@@ -115,8 +114,10 @@ export function detectSlideTransitions(
   const slides: SlideSnapshot[] = []
   let prevHash: bigint | null = null
   let currentSlideStartSec = samples[0]!.timeSec
-  let currentTitle = samples[0]!.title || '导言与课程大纲'
-  let currentOcrWords: string[] = samples[0]!.ocrText ? samples[0]!.ocrText.split(/\s+/).slice(0, 8) : ['架构', '核心原则']
+  // 标题与关键词只来自样本真实携带的 title/ocrText；没有就不编造（U-3 G1 同族）：
+  // 旧实现缺省写「导言与课程大纲」/「架构、核心原则」等模板文案冒充识别结果。
+  let currentTitle = samples[0]!.title || ''
+  let currentOcrWords: string[] = samples[0]!.ocrText ? samples[0]!.ocrText.split(/\s+/).filter(Boolean).slice(0, 8) : []
 
   samples.forEach((sample, _idx) => {
     const hash = computeDifferenceHash(sample.grayscaleMatrix, config.sampleWidth, config.sampleHeight)
@@ -139,14 +140,15 @@ export function detectSlideTransitions(
         durationSec: sample.timeSec - currentSlideStartSec,
         title: currentTitle,
         pHash: hashToHexString(prevHash),
-        thumbnailDataUrl: generateSlideThumbnailSvg(pageNumber, currentTitle, currentSlideStartSec),
+        // 无真实帧截图时留空，不生成 SVG 占位图冒充幻灯片缩略图
+        thumbnailDataUrl: '',
         ocrKeywords: currentOcrWords,
       })
 
       // Prepare for next slide
       currentSlideStartSec = sample.timeSec
-      currentTitle = sample.title || (sample.ocrText ? sample.ocrText.slice(0, 20) : `课件主题探讨 #${pageNumber + 1}`)
-      currentOcrWords = sample.ocrText ? sample.ocrText.split(/\s+/).slice(0, 8) : ['技术演练', '代码实现']
+      currentTitle = sample.title || (sample.ocrText ? sample.ocrText.slice(0, 20) : '')
+      currentOcrWords = sample.ocrText ? sample.ocrText.split(/\s+/).filter(Boolean).slice(0, 8) : []
       prevHash = hash
     }
   })
@@ -162,8 +164,8 @@ export function detectSlideTransitions(
       timestampSec: currentSlideStartSec,
       durationSec: finalDuration,
       title: currentTitle,
-      pHash: prevHash ? hashToHexString(prevHash) : '0000000000000000',
-      thumbnailDataUrl: generateSlideThumbnailSvg(lastPage, currentTitle, currentSlideStartSec),
+      pHash: prevHash ? hashToHexString(prevHash) : '',
+      thumbnailDataUrl: '',
       ocrKeywords: currentOcrWords,
     })
   }

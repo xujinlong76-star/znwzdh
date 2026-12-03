@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest'
+import { buildAlignedBilingualCues } from '@/lib/video-bilingual-transcriber'
+import { buildSlidesFromChapters } from '@/lib/video-slide-detector'
+import type { VideoChapter } from '@/types/navigation'
+
+/**
+ * U-3 假功能清零回归测试（2026-12-04 深研 G1/G2）。
+ *
+ * G1：无章节视频曾打开即见 3 页编造课件（假标题/假时间戳/假 OCR 关键词），
+ *     还可导出讲义。修复后：无章节 → 空课件列表（UI 显示诚实空态）；
+ *     章节无 summary 时不编造关键词。
+ * G2：无译文时曾把原文加上「译: 」前缀冒充译文行。修复后：无译文 →
+ *     targetText 为空字符串，UI 不渲染译文行。
+ */
+describe('U-3 G2 卡拉OK假译文清零', () => {
+  it('无译文的 cue 不编造译文行（targetText 为空）', () => {
+    const cues = buildAlignedBilingualCues([
+      { id: 'c1', startSec: 0, endSec: 5, text: 'Hello world' },
+      { id: 'c2', startSec: 5, endSec: 9, text: 'Second line', translation: '   ' },
+    ])
+    expect(cues).toHaveLength(2)
+    expect(cues[0]!.targetText).toBe('')
+    expect(cues[1]!.targetText).toBe('')
+    // 原文行不受影响：卡拉OK 高亮仍基于真实原文 token
+    expect(cues[0]!.sourceText).toBe('Hello world')
+    expect(cues[0]!.tokens.length).toBeGreaterThan(0)
+  })
+
+  it('有真实译文时原样保留', () => {
+    const cues = buildAlignedBilingualCues([
+      { id: 'c1', startSec: 0, endSec: 5, text: 'Hello world', translation: '你好世界' },
+    ])
+    expect(cues[0]!.targetText).toBe('你好世界')
+  })
+})
+
+describe('U-3 G1 视频课件编造清零', () => {
+  it('无章节时课件列表为空（不生成默认课件）', () => {
+    expect(buildSlidesFromChapters([])).toEqual([])
+  })
+
+  it('有章节时按章节生成，关键词只来自真实 summary', () => {
+    const chapters: VideoChapter[] = [
+      { id: 'ch1', title: '开场', startTime: 0, duration: 120, summary: '背景 介绍 目标' },
+      { id: 'ch2', title: '实操', startTime: 120, duration: 300 },
+    ]
+    const slides = buildSlidesFromChapters(chapters)
+    expect(slides).toHaveLength(2)
+    expect(slides[0]!.title).toBe('开场')
+    expect(slides[0]!.timestampSec).toBe(0)
+    expect(slides[0]!.ocrKeywords).toEqual(['背景', '介绍', '目标'])
+    // 无 summary 的章节：不编造关键词
+    expect(slides[1]!.ocrKeywords).toEqual([])
+  })
+})

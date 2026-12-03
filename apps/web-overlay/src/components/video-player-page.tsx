@@ -1302,11 +1302,18 @@ export function VideoPlayerPage({ navigationData }: VideoPlayerPageProps) {
 
                         {/* 双语卡拉OK逐字字幕与术语释义 */}
                         {transcriptList.length > 0 && (
-                            <VideoKaraokeSubtitles
-                                transcript={transcriptList}
-                                currentSec={chapterSeekSec || 0}
-                                mode="bilingual"
-                            />
+                            <>
+                                <VideoKaraokeSubtitles
+                                    transcript={transcriptList}
+                                    currentSec={chapterSeekSec || 0}
+                                    mode="bilingual"
+                                />
+                                {!transcriptList.some((line) => line.translation?.trim()) && (
+                                    <p className="text-[11px] text-muted-foreground">
+                                        该视频暂无译文字幕，双语模式仅显示原文；可在字幕栏导入双语 SRT / WebVTT 补译文。
+                                    </p>
+                                )}
+                            </>
                         )}
 
                         {/* 播放控制条与学习工具入口 */}

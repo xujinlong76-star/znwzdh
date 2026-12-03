@@ -254,7 +254,7 @@ describe('/search 页面契约', () => {
     expect(view).toContain('不代表站点已下线')
     // 有匹配的不可用站点时不得同时渲染「没有找到」空态，否则自相矛盾
     expect(view).toContain('hits.length === 0 && unavailable.length === 0')
-    expect(view).toContain('<UnavailableSection hits={unavailable} q={q} category={category} facets={facets} />')
+    expect(view).toContain('<UnavailableSection hits={unavailable} hiddenCount={unavailableHiddenCount} q={q} category={category} facets={facets} />')
   })
 
   it('/me/history 的「再次搜索」指向真实存在的 /search，而不是无人消费的 /?q=', () => {

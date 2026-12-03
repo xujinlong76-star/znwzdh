@@ -15,7 +15,7 @@ import {
  *
  * 形态与约束同 `/category/{slug}/p/{n}`：这条路由带 `revalidate`，签名里一旦出现
  * `searchParams`，按需生成阶段就会抛 `DYNAMIC_SERVER_USAGE`（生产构建实测 500），
- * 所以分页只能走路径段；旧形态 `?page=N`（N≥2）由 `next.config.js` 308 到这里。
+ * 所以分页只能走路径段；旧形态 `?page=N` 与短参 `?p=N`（N≥2）由 `next.config.js` 308 到这里。
  *
  * 索引口径：页 ≥2 一律 `noindex, follow`（`follow` 不能关，否则 `/site/{id}`
  * 详情页的权重传递断在这），canonical 自指当前页（回指第 1 页会让 2..N 页

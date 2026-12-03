@@ -16,10 +16,10 @@ import type { SearchableSite } from '@/components/sites-directory-filterable-gri
 /**
  * 全站站点目录（`/sites`）的服务端取数与主体视图，由第 1 页与 `/sites/p/{n}` 共用。
  *
- * 为什么分页不再是 `?page=N`（2026-10-22，与分类页同一约束）：`/sites` 现在带
+ * 为什么分页不再是 `?page=N` / `?p=N`（2026-10-22，与分类页同一约束）：`/sites` 现在带
  * `revalidate` 进 ISR，而页面签名一旦读 `searchParams`，未预渲染的组合在按需生成时
  * 会抛 `DYNAMIC_SERVER_USAGE`（分类页第 2 页在生产构建里实测 500）。旧形态
- * `?page=N`（N≥2）由 `next.config.js` 的 `redirects()` 308 到新路径。
+ * `?page=N` 与短参 `?p=N`（N≥2）都由 `next.config.js` 的 `redirects()` 308 到新路径。
  *
  * 索引口径不变（别改错）：
  * - 页 1 可索引 + 自指 canonical；

@@ -946,6 +946,69 @@ export const dataVersion = sqliteTable("data_version", {
   version: integer("version").notNull().default(0),
 });
 
+/**
+ * better-auth 1.7.29 核心四表（ADR-0012 P2）。
+ *
+ * 用复数/单数区分两套会话栈：本组四表是单数 user/session/account/verification，
+ * 与上面的 users/sessions（next-auth JWT 栈）并存、互不干扰。字段与 driver.ts 的
+ * DDL 及 migrate.ts 的 migrateBetterAuthTables 一一对应；供 apps 侧
+ * drizzleAdapter({ schema: { user, session, account, verification }, provider: 'sqlite' })
+ * 直接接线，避免 apps 再写一份漂移的 schema。
+ *
+ * 时间列用 integer('...', { mode: 'timestamp_ms' })：better-auth 官方生成器对
+ * SQLite 的 date 字段就是该映射，读写走 Date 对象、库里存 epoch ms。
+ */
+export const baUser = sqliteTable("user", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
+  image: text("image"),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+});
+export const baSession = sqliteTable("session", {
+  id: text("id").primaryKey(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  token: text("token").notNull().unique(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  userId: text("user_id").notNull().references(() => baUser.id, { onDelete: "cascade" }),
+}, (t) => [index("ba_session_user_id_idx").on(t.userId)]);
+export const baAccount = sqliteTable("account", {
+  id: text("id").primaryKey(),
+  accountId: text("account_id").notNull(),
+  providerId: text("provider_id").notNull(),
+  userId: text("user_id").notNull().references(() => baUser.id, { onDelete: "cascade" }),
+  accessToken: text("access_token"),
+  refreshToken: text("refresh_token"),
+  idToken: text("id_token"),
+  accessTokenExpiresAt: integer("access_token_expires_at", { mode: "timestamp_ms" }),
+  refreshTokenExpiresAt: integer("refresh_token_expires_at", { mode: "timestamp_ms" }),
+  scope: text("scope"),
+  password: text("password"),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+}, (t) => [index("ba_account_user_id_idx").on(t.userId)]);
+export const baVerification = sqliteTable("verification", {
+  id: text("id").primaryKey(),
+  identifier: text("identifier").notNull(),
+  value: text("value").notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+}, (t) => [index("ba_verification_identifier_idx").on(t.identifier)]);
+
+/** better-auth drizzleAdapter 直接消费的 schema 子集（键名必须是官方模型名单数） */
+export const betterAuthSchema = {
+  user: baUser,
+  session: baSession,
+  account: baAccount,
+  verification: baVerification,
+};
+
 export const schema = {
   categories, sites, tags, tagAliases, siteTags, siteFacets, siteRelations, collections, collectionItems,
   users, sessions, revokedUsers, authTokens, notifications, wantedSearches, apiTokens, events, healthChecks, auditLogs, jobs, idempotency, embeddings, pluginEmbeddings, siteRadar,
@@ -956,5 +1019,7 @@ export const schema = {
   // 「schema 是单一事实源」名不副实——迁移脚本与 DDL 各写一份，drift 无从校验。
   identityAliases, identityMerges, userLlmConfigs, userSettings,
   comparisonSnapshots, sitePrices, comparisonSnapshotShares,
+  // better-auth 核心四表（导出别名 ba*；键名保持官方单数模型名，避免与复数 users/sessions 冲突）
+  baUser, baSession, baAccount, baVerification,
 };
 

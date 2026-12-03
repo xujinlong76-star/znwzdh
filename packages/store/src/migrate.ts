@@ -465,6 +465,70 @@ export async function migrateWorkspaceBlobs(db: {
  * 与 migrateSiteIndexes 语句表里的同款 DDL 等价（新库由 driver.ts 建、
  * 旧库由语句表补，这里是台账可审计的版本化入口，三处幂等）。
  */
+/**
+ * better-auth 1.7.29 核心四表（ADR-0012 P2，迁移版本 20261203_better_auth_core_tables）。
+ *
+ * 新库由 driver.ts 的 DDL_SQLITE / DDL_PG 直接建，存量库靠本函数补建——两者同构，
+ * 全部 IF NOT EXISTS + 版本台账，重复启动安全。字段/索引严格对齐官方 getAuthTables：
+ * 单数 user/session/account/verification、snake_case 列、date 在 SQLite 为 epoch ms
+ * INTEGER / PG 为 TIMESTAMP、email_verified 在 PG 为 BOOLEAN。
+ * 注意：session.id/token 都是 TEXT（官方 id 默认随机字符串，非自增/UUID）。
+ */
+export async function migrateBetterAuthTables(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
+  const isPg = db.dialect === "pg";
+  const time = isPg ? "TIMESTAMP" : "INTEGER";
+  const bool = isPg ? "BOOLEAN NOT NULL DEFAULT FALSE" : "INTEGER NOT NULL DEFAULT 0";
+  const userTable = isPg ? '"user"' : "user";
+  const stmts = [
+    `CREATE TABLE IF NOT EXISTS ${userTable} (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      email_verified ${bool},
+      image TEXT,
+      created_at ${time} NOT NULL,
+      updated_at ${time} NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS session (
+      id TEXT PRIMARY KEY,
+      expires_at ${time} NOT NULL,
+      token TEXT NOT NULL UNIQUE,
+      created_at ${time} NOT NULL,
+      updated_at ${time} NOT NULL,
+      ip_address TEXT,
+      user_agent TEXT,
+      user_id TEXT NOT NULL REFERENCES ${userTable}(id) ON DELETE CASCADE
+    )`,
+    "CREATE INDEX IF NOT EXISTS ba_session_user_id_idx ON session(user_id)",
+    `CREATE TABLE IF NOT EXISTS account (
+      id TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL,
+      provider_id TEXT NOT NULL,
+      user_id TEXT NOT NULL REFERENCES ${userTable}(id) ON DELETE CASCADE,
+      access_token TEXT,
+      refresh_token TEXT,
+      id_token TEXT,
+      access_token_expires_at ${time},
+      refresh_token_expires_at ${time},
+      scope TEXT,
+      password TEXT,
+      created_at ${time} NOT NULL,
+      updated_at ${time} NOT NULL
+    )`,
+    "CREATE INDEX IF NOT EXISTS ba_account_user_id_idx ON account(user_id)",
+    `CREATE TABLE IF NOT EXISTS verification (
+      id TEXT PRIMARY KEY,
+      identifier TEXT NOT NULL,
+      value TEXT NOT NULL,
+      expires_at ${time} NOT NULL,
+      created_at ${time} NOT NULL,
+      updated_at ${time} NOT NULL
+    )`,
+    "CREATE INDEX IF NOT EXISTS ba_verification_identifier_idx ON verification(identifier)",
+  ];
+  for (const sql of stmts) await execSql(db, sql);
+}
+
 export async function migrateWantedSearches(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
   const stmts = [
     db.dialect === "pg"
@@ -1023,7 +1087,7 @@ export async function migrateNavVersionTriggers(db: { dialect: string; sqlite?: 
   for (const sqlText of statements) await execSql(db, sqlText);
 }
 
-async function tableColumns(db: { dialect: string; sqlite?: any; pg?: any }, table: string): Promise<Set<string> | null> {
+export async function tableColumns(db: { dialect: string; sqlite?: any; pg?: any }, table: string): Promise<Set<string> | null> {
   if (db.dialect !== "pg" && db.sqlite) {
     const prepared = db.sqlite.prepare("PRAGMA table_info(" + table + ")").all() as
       | Array<{ name: string }>

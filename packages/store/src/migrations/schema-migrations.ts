@@ -18,6 +18,7 @@ import {
   migrateCategorySlugs,
   migrateWorkspaceBlobs,
   migrateWantedSearches,
+  migrateBetterAuthTables,
   migrateUserSyncState,
   migrateCrawlSources,
   migrateCrawlGovernanceTables,
@@ -360,6 +361,17 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       await migrateEventsNullSiteIdempotency(db);
     },
     checksum: "v1_events_null_site_idempotency",
+  },
+  {
+    // ADR-0012 P2：better-auth 1.7.29 核心四表。新库由 driver DDL 建，存量库靠本版本补建。
+    // 纯建表 + 索引、IF NOT EXISTS 幂等、无数据搬迁，天然可回滚（DROP 四表即可）；
+    // 与既有复数 users/sessions（JWT 栈）并存，语义互不干扰。
+    version: "20261203_better_auth_core_tables",
+    name: "better-auth 核心会话四表 user/session/account/verification 建表",
+    up: async (db: Db) => {
+      await migrateBetterAuthTables(db);
+    },
+    checksum: "v1_better_auth_core_tables",
   },
 ];
 

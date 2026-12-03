@@ -26,7 +26,11 @@ function overlaySource(rel: string): string {
 }
 
 describe("搜索面板键盘导航", () => {
-  const src = overlaySource("src/components/search-palette.tsx");
+  // 2026-12-03 巨型组件拆分批一：键盘导航迁至 search-palette/use-palette-keyboard.ts；
+  // 守卫读入口+键盘 hook 合并源码（导航项构建在 hook、行渲染在入口），断言意图不变。
+  const src =
+    overlaySource("src/components/search-palette.tsx") +
+    overlaySource("src/components/search-palette/use-palette-keyboard.ts");
 
   it("输入框绑定键盘处理并声明 active descendant", () => {
     expect(src).toContain("onKeyDown={onSearchKeyDown}");

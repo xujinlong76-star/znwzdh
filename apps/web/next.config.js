@@ -190,6 +190,18 @@ const nextConfig = {
         destination: "/sites/p/:n",
         permanent: true,
       },
+      {
+        // 站点目录分页短参 `?p=N`（N≥2）→ `/sites/p/{n}`（2026-12-04 雷达实锤：
+        // `/sites?p=N` 无任何规则接住，静默渲染第 1 页，p=1/p=4 卡片逐项相同、
+        // 指示器同为 1/总页数；`?page=N` 的规则只认 `page` 不认 `p`）。
+        // 与上一条同一口径：`?p=1` 不拦（渲染第 1 页、canonical 自指归一）；
+        // 越界值（如 `?p=99`）先落到 `/sites/p/99`，再由该页的归一规则
+        // permanentRedirect 到末页，绝不静默回第 1 页。永久：与 `?page=N` 同理。
+        source: "/sites",
+        has: [{ type: "query", key: "p", value: "(?<n>[2-9]|[1-9][0-9]+)" }],
+        destination: "/sites/p/:n",
+        permanent: true,
+      },
     ];
   },
   async rewrites() {

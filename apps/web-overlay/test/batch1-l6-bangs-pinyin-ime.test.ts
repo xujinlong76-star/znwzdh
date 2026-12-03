@@ -190,7 +190,9 @@ describe('IME 三件套与明示行接线守卫（04 §5/§2.2，源码守卫）
   })
 
   it('search-palette：未知前缀与模板无占位符两行明示文案一字不差', () => {
-    const src = overlaySource('src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：明示行迁至 palette-results-panel.tsx，
+    // 断言对象随代码迁移，意图不变。
+    const src = overlaySource('src/components/search-palette/palette-results-panel.tsx')
     expect(src).toContain('未找到前缀 “{quicklinkMatch.prefix}”，按 Enter 按普通搜索')
     expect(src).toContain('快捷链接模板缺少占位符，无法填入查询词')
   })
@@ -215,7 +217,11 @@ describe('IME 三件套与明示行接线守卫（04 §5/§2.2，源码守卫）
     for (const prefix of ['g', 'google', 'gh', 'github', 'npm', 'bing', 'mdn', 'baidu', 'bd']) {
       expect(src).toContain(`quickPrefix: '${prefix}'`)
     }
-    const palette = overlaySource('src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：结果面板 JSX 迁至 palette-results-panel.tsx，
+    // 读入口+结果面板合并源码，断言意图不变。
+    const palette =
+      overlaySource('src/components/search-palette.tsx') +
+      overlaySource('src/components/search-palette/palette-results-panel.tsx')
     expect(palette).not.toContain('export const OMNI_ENGINES')
   })
 

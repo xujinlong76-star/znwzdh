@@ -1,0 +1,128 @@
+{
+  "excludedSites": [
+    {
+      "reason": "C7 补批永久排除：即使 pricing 变化也不得复活。",
+      "siteId": "nav-9b096de8b698",
+      "title": "17K小说网"
+    },
+    {
+      "reason": "C7 补批永久排除：排除令优先于 pricing 字段。",
+      "siteId": "nav-a86aaf7153ec",
+      "title": "书旗小说"
+    }
+  ],
+  "filters": {
+    "pricing": [
+      "free",
+      "freemium",
+      "open_source"
+    ],
+    "pricingNote": "freemium 命中时须同时命中 hiddenCosts 中的对应条目，否则该站不得出现在结果里",
+    "tag": "小说"
+  },
+  "hiddenCosts": [
+    {
+      "detail": "站内描述明示全场小说免费看。广告与登录要求：本站暂无该字段，未验证。",
+      "label": "全场免费看",
+      "pricing": "free",
+      "siteId": "nav-f98a0120c1d4",
+      "title": "番茄小说"
+    },
+    {
+      "detail": "站内描述明示全本小说免费阅读。广告与登录要求：本站暂无该字段，未验证。",
+      "label": "全本免费读",
+      "pricing": "free",
+      "siteId": "nav-71c0be21ab3e",
+      "title": "七猫中文网"
+    },
+    {
+      "detail": "公版书直接下载，无需付费、无需借阅。",
+      "label": "无隐藏成本",
+      "pricing": "free",
+      "siteId": "nav-508848075e00",
+      "title": "Project Gutenberg"
+    },
+    {
+      "detail": "无付费墙；部分馆藏为受控数字借阅，有借阅期限，热门书可能需排队。",
+      "label": "部分馆藏受控借阅",
+      "pricing": "free",
+      "siteId": "nav-1f210e7486a2",
+      "title": "Internet Archive"
+    },
+    {
+      "detail": "无付费墙；借阅制：热门书需排队借阅，有借阅期限，并非随取随读。",
+      "label": "借阅制",
+      "pricing": "free",
+      "siteId": "nav-0227fcccf382",
+      "title": "Open Library"
+    }
+  ],
+  "q2Options": [
+    {
+      "id": "free",
+      "label": "全本免费",
+      "match": {
+        "tagsAny": [
+          "免费"
+        ]
+      }
+    },
+    {
+      "id": "wangwen",
+      "label": "网文",
+      "match": {
+        "tagsAny": [
+          "网文"
+        ]
+      }
+    },
+    {
+      "id": "yanqing",
+      "label": "言情",
+      "match": {
+        "tagsAny": [
+          "言情"
+        ]
+      }
+    },
+    {
+      "id": "tongren",
+      "label": "同人",
+      "match": {
+        "tagsAny": [
+          "同人"
+        ]
+      }
+    },
+    {
+      "id": "ebook",
+      "label": "公版书 / 经典名著",
+      "match": {
+        "tagsAny": [
+          "电子书"
+        ]
+      }
+    }
+  ],
+  "q3Options": [
+    {
+      "dimension": "pricing",
+      "id": "pricing",
+      "label": "计费方式"
+    },
+    {
+      "dimension": "maintenance",
+      "id": "maintenance",
+      "label": "是否还在维护"
+    }
+  ],
+  "review": {
+    "paywallMistakes": 0,
+    "reviewedAt": "2026-12-03",
+    "reviewedBy": "P20-W2 人工复核",
+    "sitesChecked": 14
+  },
+  "sceneId": "free-novel",
+  "sceneLabel": "找免费小说站",
+  "version": 1
+}

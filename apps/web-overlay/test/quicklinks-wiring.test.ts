@@ -44,7 +44,9 @@ describe('Quicklinks 接线：三处缺一不可', () => {
   })
 
   it('search-palette 空面板：quicklink 收藏行尾有前缀 chip + 直达 hint', () => {
-    const src = overlaySource('src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：空面板 JSX 迁至 palette-empty-panel.tsx，
+    // 断言对象随代码迁移，意图不变。
+    const src = overlaySource('src/components/search-palette/palette-empty-panel.tsx')
     expect(src).toContain('quicklinkBySiteId.get(fav.siteId)')
     expect(src).toContain('直达搜索')
   })

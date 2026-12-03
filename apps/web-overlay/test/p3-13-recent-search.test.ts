@@ -129,7 +129,8 @@ describe('接线：SearchPalette 最近搜索可单条删除 + 一键清空', ()
   const palette =
     overlaySource('src/components/search-palette.tsx') +
     overlaySource('src/components/search-palette/use-recent-searches.ts') +
-    overlaySource('src/components/search-palette/use-palette-intents.ts')
+    overlaySource('src/components/search-palette/use-palette-intents.ts') +
+    overlaySource('src/components/search-palette/palette-empty-panel.tsx')
 
   it('取数走 fetchSearchHistoryPage（limit 8，带 id），不再用只回词的 fetchSearchHistory', () => {
     expect(palette).toContain('fetchSearchHistoryPage')

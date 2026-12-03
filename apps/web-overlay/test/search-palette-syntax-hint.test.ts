@@ -47,7 +47,11 @@ describe("⌘K 面板检索语法提示", () => {
   });
 
   it("两个面板（默认空面板 + 结果面板）都挂了这条提示", () => {
-    const src = overlaySource("src/components/search-palette.tsx");
+    // 2026-12-03 巨型组件拆分批一：空面板迁至 palette-empty-panel.tsx，
+    // 两处挂载分别落在空面板与结果面板（入口），合并计数，意图不变。
+    const src =
+      overlaySource("src/components/search-palette.tsx") +
+      overlaySource("src/components/search-palette/palette-empty-panel.tsx");
     const mounted = src.split("<PaletteSyntaxHint />").length - 1;
     expect(mounted, "默认空面板与结果面板各挂一次").toBeGreaterThanOrEqual(2);
   });

@@ -26,6 +26,20 @@ const EXPECTED_FIELDS: Record<string, string[]> = {
   verification: ["id", "identifier", "value", "expires_at", "created_at", "updated_at"],
 };
 
+/**
+ * P2 段二治理扩展列（架构师双签口径）：这些不是 better-auth 官方字段，是 apps 侧
+ * 会话治理 hook 消费的列；落在基础四表上但不属于官方 schema 契约。
+ *   - user.password_version  ：语义=复数 users 既有数据随搬迁携带，不是新语义；
+ *   - session.sid/issued_at  ：isSessionRevoked 真实依赖（设备吊销锚点/签发时刻）。
+ */
+const GOVERNANCE_FIELDS: Record<string, string[]> = {
+  user: ["password_version"],
+  session: ["sid", "issued_at"],
+};
+const ALL_FIELDS: Record<string, string[]> = Object.fromEntries(
+  Object.entries(EXPECTED_FIELDS).map(([t, cols]) => [t, [...cols, ...(GOVERNANCE_FIELDS[t] ?? [])]]),
+);
+
 const MIGRATION_VERSION = "20261203_better_auth_core_tables";
 
 async function tableColumns(db: Db, table: string): Promise<string[]> {
@@ -58,10 +72,21 @@ describe("better-auth 四表：新库冷启动自动建表 + 字段契约", () =
     }
   });
 
-  it("每表字段集与 better-auth 1.7.29 getAuthTables 实测逐列一致", async () => {
-    for (const [table, expected] of Object.entries(EXPECTED_FIELDS)) {
+  it("每表字段集 = better-auth 官方列 + P2 段二治理扩展列", async () => {
+    for (const [table, expected] of Object.entries(ALL_FIELDS)) {
       const actual = await tableColumns(db, table);
       expect(actual.sort(), `${table} 字段错位`).toEqual([...expected].sort());
+    }
+  });
+
+  it("治理扩展列语义就位：user.password_version 默认 0、session.sid/issued_at 可空", async () => {
+    const uCols = db.sqlite!.prepare("PRAGMA table_info(user)").all() as Array<{ name: string; notnull: number; dflt_value: string | null }>;
+    const pv = uCols.find((c) => c.name === "password_version")!;
+    expect(pv.notnull).toBe(1);
+    expect(String(pv.dflt_value)).toBe("0");
+    const sCols = db.sqlite!.prepare("PRAGMA table_info(session)").all() as Array<{ name: string; notnull: number }>;
+    for (const name of ["sid", "issued_at"]) {
+      expect(sCols.find((c) => c.name === name)?.notnull, `${name} 应可空`).toBe(0);
     }
   });
 
@@ -100,7 +125,7 @@ describe("better-auth 四表：新库冷启动自动建表 + 字段契约", () =
     // drizzle 表的列名即第二个参数（DB 列名），逐列对齐探针
     for (const [key, table] of Object.entries({ user: baUser, session: baSession, account: baAccount, verification: baVerification })) {
       const cols = Object.values((table as any)[Symbol.for("drizzle:Columns")] ?? {}).map((c: any) => c.name).sort();
-      expect(cols, `${key} drizzle 列`).toEqual([...EXPECTED_FIELDS[key]!].sort());
+      expect(cols, `${key} drizzle 列`).toEqual([...ALL_FIELDS[key]!].sort());
     }
   });
 });
@@ -119,7 +144,7 @@ describe("better-auth 四表：存量库升级路径与回滚", () => {
       expect(first.applied).toEqual([MIGRATION_VERSION]);
       for (const t of Object.keys(EXPECTED_FIELDS)) {
         expect(await tableExists(db, t), `迁移后缺表 ${t}`).toBe(true);
-        expect((await tableColumns(db, t)).sort()).toEqual([...EXPECTED_FIELDS[t]!].sort());
+        expect((await tableColumns(db, t)).sort()).toEqual([...ALL_FIELDS[t]!].sort());
       }
 
       const second = await runVersionedMigrations(db, { migrations: [mig] });
@@ -135,7 +160,7 @@ describe("better-auth 四表：存量库升级路径与回滚", () => {
     try {
       for (const t of Object.keys(EXPECTED_FIELDS)) db.sqlite!.exec(`DROP TABLE IF EXISTS ${t}`);
       await migrateBetterAuthTables(db); // up
-      for (const t of Object.keys(EXPECTED_FIELDS)) expect((await tableColumns(db, t)).sort()).toEqual([...EXPECTED_FIELDS[t]!].sort());
+      for (const t of Object.keys(EXPECTED_FIELDS)) expect((await tableColumns(db, t)).sort()).toEqual([...ALL_FIELDS[t]!].sort());
       for (const t of Object.keys(EXPECTED_FIELDS)) db.sqlite!.exec(`DROP TABLE IF EXISTS ${t}`); // down
       for (const t of Object.keys(EXPECTED_FIELDS)) expect(await tableExists(db, t)).toBe(false);
       await migrateBetterAuthTables(db); // 再次 up（回滚后重建）

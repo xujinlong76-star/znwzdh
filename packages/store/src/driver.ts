@@ -890,7 +890,10 @@ CREATE TABLE IF NOT EXISTS user (
   email_verified INTEGER NOT NULL DEFAULT 0,
   image TEXT,
   created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+  updated_at INTEGER NOT NULL,
+  -- P2 段二补列：改密/重置后旧会话失效的锚点（与复数 users.password_version 对齐，
+  -- 搬迁时原值带过来）。不是 better-auth 官方字段，是 apps 侧治理 hook 的消费列。
+  password_version INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS session (
   id TEXT PRIMARY KEY,
@@ -900,7 +903,11 @@ CREATE TABLE IF NOT EXISTS session (
   updated_at INTEGER NOT NULL,
   ip_address TEXT,
   user_agent TEXT,
-  user_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE
+  user_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
+  -- P2 段二补列：设备吊销锚点（原 JWT 的 sid）与签发时刻（与 revoked_before 比对），
+  -- 供 apps 侧治理 hook 写入/读取；均非 better-auth 官方字段。
+  sid TEXT,
+  issued_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS ba_session_user_id_idx ON session(user_id);
 CREATE TABLE IF NOT EXISTS account (
@@ -1734,7 +1741,9 @@ CREATE TABLE IF NOT EXISTS "user" (
   email_verified BOOLEAN NOT NULL DEFAULT FALSE,
   image TEXT,
   created_at TIMESTAMP NOT NULL,
-  updated_at TIMESTAMP NOT NULL
+  updated_at TIMESTAMP NOT NULL,
+  -- P2 段二补列：改密/重置后旧会话失效锚点（见 DDL_SQLITE 同名说明）
+  password_version INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS session (
   id TEXT PRIMARY KEY,
@@ -1744,7 +1753,10 @@ CREATE TABLE IF NOT EXISTS session (
   updated_at TIMESTAMP NOT NULL,
   ip_address TEXT,
   user_agent TEXT,
-  user_id TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE
+  user_id TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  -- P2 段二补列：设备吊销锚点与签发时刻（见 DDL_SQLITE 同名说明）
+  sid TEXT,
+  issued_at TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS ba_session_user_id_idx ON session(user_id);
 CREATE TABLE IF NOT EXISTS account (

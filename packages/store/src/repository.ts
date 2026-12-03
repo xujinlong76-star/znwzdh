@@ -1427,6 +1427,14 @@ async revokeAllSessions(userId: string): Promise<number> {
     return usersRepo.findUserByIdentifier(this, identifier);
   }
 
+  /**
+   * ADR-0012 P2 段二 · 读单数 `user` 表（additive，当前未接线）。
+   * 段二原子切换时用它替换 findUserByIdentifier 作为活真源；复数 users 转只读遗留。
+   */
+  async findBetterAuthUserByIdentity(identity: string): Promise<usersRepo.BetterAuthUser | null> {
+    return usersRepo.findBetterAuthUserByIdentity(this, identity);
+  }
+
   async createUserWithPassword(input: { username: string; email: string; password: string }) {
     return usersRepo.createUserWithPassword(this, input);
   }

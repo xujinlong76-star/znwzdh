@@ -966,6 +966,8 @@ export const baUser = sqliteTable("user", {
   image: text("image"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+  /** P2 段二补列：改密后旧会话失效锚点（搬迁时从复数 users.password_version 带过来） */
+  passwordVersion: integer("password_version").notNull().default(0),
 });
 export const baSession = sqliteTable("session", {
   id: text("id").primaryKey(),
@@ -976,6 +978,9 @@ export const baSession = sqliteTable("session", {
   ipAddress: text("ip_address"),
   userAgent: text("user_agent"),
   userId: text("user_id").notNull().references(() => baUser.id, { onDelete: "cascade" }),
+  /** P2 段二补列：设备吊销锚点（原 JWT 的 sid）与签发时刻（与 revoked_before 比对） */
+  sid: text("sid"),
+  issuedAt: integer("issued_at", { mode: "timestamp_ms" }),
 }, (t) => [index("ba_session_user_id_idx").on(t.userId)]);
 export const baAccount = sqliteTable("account", {
   id: text("id").primaryKey(),

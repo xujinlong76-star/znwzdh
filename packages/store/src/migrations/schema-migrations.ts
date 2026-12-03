@@ -19,6 +19,7 @@ import {
   migrateWorkspaceBlobs,
   migrateWantedSearches,
   migrateBetterAuthTables,
+  migrateBetterAuthAccountBackfill,
   migrateUserSyncState,
   migrateCrawlSources,
   migrateCrawlGovernanceTables,

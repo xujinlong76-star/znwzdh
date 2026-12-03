@@ -49,7 +49,8 @@ describe('⌘K 场景匹配', () => {
       src('../src/components/search-palette.tsx') +
       src('../src/components/search-palette/use-palette-actions.ts') +
       src('../src/components/search-palette/use-palette-keyboard.ts') +
-      src('../src/components/search-palette/palette-results-panel.tsx')
+      src('../src/components/search-palette/palette-results-panel.tsx') +
+      src('../src/components/search-palette/palette-results-sections.tsx')
     expect(palette).toContain('matchScenePaletteActions')
     expect(palette).toContain('matchedSceneActions')
     expect(palette).toContain("sceneIds: matchedSceneActions.map((s) => `scene-${s.key}`)")

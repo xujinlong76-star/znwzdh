@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Session } from "next-auth";
+/** 会话形状（P2 后不依赖 next-auth 类型） */
+type Session = { user?: { id?: string; email?: string | null; name?: string | null } } | null;
 import { NextRequest } from "next/server";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -45,7 +46,7 @@ type HubRoute = typeof import("../src/app/api/hub/[...path]/route");
 type MeRoute = typeof import("../src/app/api/me/[[...path]]/route");
 let route: HubRoute;
 let meRoute: MeRoute;
-let session: Session | null = null;
+let session: Session = null;
 const savedEnv = new Map<string, string | undefined>();
 const envKeys = ["NODE_ENV", "AUTH_SECRET", "NAVHUB_STORAGE_BASE_URL", "NAVHUB_IDENTITY_SECRET"] as const;
 

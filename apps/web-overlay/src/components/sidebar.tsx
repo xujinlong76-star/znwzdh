@@ -457,7 +457,7 @@ export const Sidebar = memo(function Sidebar({
   return (
     <TooltipProvider>
     <div
-      data-sidebar-collapsed={collapsed ? 'true' : 'false'}}
+      data-sidebar-collapsed={collapsed ? 'true' : 'false'}
       style={
         !onClose
           ? collapsed

@@ -155,6 +155,7 @@ describe("开放模式：历史行为与 confirm 门槛", () => {
     "drama_rankings_refresh",
     "plugin_url_health",
     "mcp_audit_reconciliation",
+    "screenshot_capture",
   ] as const;
 
   it.each(NEW_PANEL_KINDS)("新增入口 %s 裸入队返回 201 且落任务行", async (kind) => {

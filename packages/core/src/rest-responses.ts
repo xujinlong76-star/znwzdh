@@ -1942,6 +1942,46 @@ export const PluginFeaturedResponse = z.looseObject({
 /** 无载荷写回执（DELETE 收藏夹等「只表示成功」的端点） */
 export const OkResponse = z.looseObject({ ok: z.literal(true) });
 
+/** 截图上传回执（POST /api/admin/sites/{id}/screenshot，U-5）：验收通过才回 200 */
+export const ScreenshotUploadResponse = z.looseObject({
+  ok: z.literal(true),
+  screenshotKey: z.string(),
+  bytes: z.number(),
+  width: z.number(),
+  height: z.number(),
+});
+
+/** 截图失败登记回执（POST /api/admin/sites/{id}/screenshot/failure，U-5） */
+export const ScreenshotFailureResponse = z.looseObject({
+  ok: z.literal(true),
+  failures: z.number(),
+  attempts: z.number(),
+});
+
+/** 截图覆盖统计（GET /api/admin/screenshots/stats 与 due 的 stats，U-5） */
+export const ScreenshotStatsResponse = z.looseObject({
+  activeSites: z.number(),
+  withScreenshot: z.number(),
+  captureOk: z.number(),
+  captureFailed: z.number(),
+  dueNow: z.number(),
+});
+
+/** 截图到期清单（GET /api/admin/screenshots/due，U-5） */
+export const ScreenshotDueResponse = z.looseObject({
+  items: z.array(
+    z.looseObject({
+      id: z.string(),
+      url: z.string(),
+      title: z.string(),
+      attempts: z.number(),
+      failures: z.number(),
+      refresh: z.boolean(),
+    }),
+  ),
+  stats: ScreenshotStatsResponse,
+});
+
 /** 带消息文案的成功回执（邮箱验证 / 密码重置等） */
 export const OkMessageResponse = z.looseObject({
   ok: z.literal(true),
@@ -2707,6 +2747,12 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
     name: "ComparisonShareUpdateResponse",
   },
   "DELETE /api/compare/shares/{slug}": { schema: OkResponse, name: "OkResponse" },
+  // 站点截图采集（U-5）：上传/失败登记/清除三条写 + 到期清单与统计两条管理读
+  "POST /api/admin/sites/{id}/screenshot": { schema: ScreenshotUploadResponse, name: "ScreenshotUploadResponse" },
+  "POST /api/admin/sites/{id}/screenshot/failure": { schema: ScreenshotFailureResponse, name: "ScreenshotFailureResponse" },
+  "DELETE /api/admin/sites/{id}/screenshot": { schema: OkResponse, name: "OkResponse" },
+  "GET /api/admin/screenshots/due": { schema: ScreenshotDueResponse, name: "ScreenshotDueResponse" },
+  "GET /api/admin/screenshots/stats": { schema: ScreenshotStatsResponse, name: "ScreenshotStatsResponse" },
   // 站点价格与刷新验证（Batch 4 Phase 2 P2-2/P2-1）：verify 的 202 与 200 同形
   "POST /api/sites/{id}/price": { schema: SitePriceUpsertResponse, name: "SitePriceUpsertResponse" },
   "DELETE /api/sites/{id}/price": { schema: SitePriceDeleteResponse, name: "SitePriceDeleteResponse" },

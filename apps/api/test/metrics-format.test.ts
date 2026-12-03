@@ -70,6 +70,7 @@ const ALLOWED_LABEL_VALUES: Record<string, Set<string>> = {
     "drama_rankings_refresh",
     "plugin_url_health",
     "mcp_audit_reconciliation",
+    "screenshot_capture",
   ]),
   // 出站请求（P2）：outcome 是 guardedFetch 的四种结局，reason 是 SSRF 拦截原因的
   // 有界枚举。这两组值由 @navhub/ai 传进来（不是本包的常量），正是「外部输入借道

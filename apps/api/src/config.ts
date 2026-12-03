@@ -47,6 +47,12 @@ export interface AppConfig {
   adminToken: string | null;
   sqlitePath: string;
   databaseUrl: string | null;
+  /** 站点截图资产目录（U-5）：采集产物落盘处，/api/assets/screenshots 从这里读 */
+  screenshotDir: string;
+  /** 截图采集 CDP 端点（http://host:port 或 ws://…）；为空时 screenshot_capture 任务诚实跳过，批量采集走 scripts/screenshot-capture.mjs */
+  screenshotCdpUrl: string | null;
+  /** 截图采集允许私网目标（仅本地样本验证用，生产必须为 false） */
+  screenshotAllowPrivate: boolean;
   embedding: {
     model: string;
     endpoint: string;
@@ -627,6 +633,9 @@ export function loadConfig(overrides: ConfigOverrides = {}): AppConfig {
     adminToken: process.env.NAVHUB_ADMIN_TOKEN?.trim() || null,
     sqlitePath: env("NAVHUB_SQLITE_PATH", env("NAVHUB_DB_PATH", "./data/navhub.db")),
     databaseUrl: process.env.NAVHUB_DATABASE_URL || null,
+    screenshotDir: env("NAVHUB_SCREENSHOT_DIR", "./data/screenshots"),
+    screenshotCdpUrl: process.env.NAVHUB_SCREENSHOT_CDP_URL?.trim() || null,
+    screenshotAllowPrivate: bool("NAVHUB_SCREENSHOT_ALLOW_PRIVATE", false),
 
     embedding: {
       model: env("NAVHUB_EMBEDDING_MODEL", "Xenova/bge-small-zh-v1.5"),

@@ -1411,6 +1411,7 @@ export interface ComparisonShareUpdateResponse {
 
 /**
  * DELETE /api/compare/shares/{slug}
+ * DELETE /api/admin/sites/{id}/screenshot
  * DELETE /api/favorites/folders/{id}
  * PATCH /api/tags/{id}
  * DELETE /api/tags/{id}/aliases/{alias}
@@ -1423,6 +1424,64 @@ export interface ComparisonShareUpdateResponse {
  */
 export interface OkResponse {
   ok: true;
+  [key: string]: unknown;
+}
+
+/**
+ * POST /api/admin/sites/{id}/screenshot
+ */
+export interface ScreenshotUploadResponse {
+  ok: true;
+  screenshotKey: string;
+  bytes: number;
+  width: number;
+  height: number;
+  [key: string]: unknown;
+}
+
+/**
+ * POST /api/admin/sites/{id}/screenshot/failure
+ */
+export interface ScreenshotFailureResponse {
+  ok: true;
+  failures: number;
+  attempts: number;
+  [key: string]: unknown;
+}
+
+/**
+ * GET /api/admin/screenshots/due
+ */
+export interface ScreenshotDueResponse {
+  items: {
+    id: string;
+    url: string;
+    title: string;
+    attempts: number;
+    failures: number;
+    refresh: boolean;
+    [key: string]: unknown;
+  }[];
+  stats: {
+    activeSites: number;
+    withScreenshot: number;
+    captureOk: number;
+    captureFailed: number;
+    dueNow: number;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+/**
+ * GET /api/admin/screenshots/stats
+ */
+export interface ScreenshotStatsResponse {
+  activeSites: number;
+  withScreenshot: number;
+  captureOk: number;
+  captureFailed: number;
+  dueNow: number;
   [key: string]: unknown;
 }
 
@@ -3682,6 +3741,7 @@ export interface AccountLoginResponse {
 /** 路由键 -> 响应类型（前端按端点取类型，避免自己再抄一份接口） */
 export interface RestContractRoutes {
   "DELETE /api/admin/client-errors": OkResponse;
+  "DELETE /api/admin/sites/{id}/screenshot": OkResponse;
   "DELETE /api/categories/{id}": undefined;
   "DELETE /api/collections/{id}": CollectionDeleteResponse;
   "DELETE /api/collections/{id}/items/{siteId}": CollectionItemMutationResponse;
@@ -3717,6 +3777,8 @@ export interface RestContractRoutes {
   "GET /api/admin/maintenance/status": MaintenanceStatusResponse;
   "GET /api/admin/notifications": NotificationListResponse;
   "GET /api/admin/notifications/deliveries": NotificationDeliveryListResponse;
+  "GET /api/admin/screenshots/due": ScreenshotDueResponse;
+  "GET /api/admin/screenshots/stats": ScreenshotStatsResponse;
   "GET /api/admin/site-reports": SiteReportsListResponse;
   "GET /api/ask/status": AskStatusResponse;
   "GET /api/brief/history": BriefHistoryResponse;
@@ -3802,6 +3864,8 @@ export interface RestContractRoutes {
   "POST /api/admin/maintenance/optimize": MaintenanceActionResult;
   "POST /api/admin/maintenance/vacuum": MaintenanceActionResult;
   "POST /api/admin/notifications/read-all": NotificationReadAllResponse;
+  "POST /api/admin/sites/{id}/screenshot": ScreenshotUploadResponse;
+  "POST /api/admin/sites/{id}/screenshot/failure": ScreenshotFailureResponse;
   "POST /api/categories": CategoryPayload;
   "POST /api/categories/merge": CategoryMergeResponse;
   "POST /api/categories/{id}/move": CategoryPayload;

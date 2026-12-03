@@ -27,6 +27,7 @@ const MINIMAL_PAYLOADS: Record<(typeof JOB_KINDS)[number], Record<string, unknow
   drama_rankings_refresh: {},
   plugin_url_health: {},
   mcp_audit_reconciliation: {},
+  screenshot_capture: {},
 };
 
 describe("任务 payload 契约", () => {

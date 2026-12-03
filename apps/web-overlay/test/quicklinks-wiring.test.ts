@@ -27,7 +27,8 @@ describe('Quicklinks 接线：三处缺一不可', () => {
     const src =
       overlaySource('src/components/search-palette.tsx') +
       overlaySource('src/components/search-palette/use-palette-keyboard.ts') +
-      overlaySource('src/components/search-palette/palette-results-panel.tsx')
+      overlaySource('src/components/search-palette/palette-results-panel.tsx') +
+      overlaySource('src/components/search-palette/palette-results-sections.tsx')
     const quicklinkAt = src.indexOf("if (quicklinkMatch.kind === 'hit') {")
     const omniAt = src.indexOf('const omni = parseOmniCommand(query)', quicklinkAt)
     expect(quicklinkAt).toBeGreaterThan(-1)

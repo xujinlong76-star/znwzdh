@@ -8,6 +8,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AddressInfo } from "node:net";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import type { FastifyInstance } from "fastify";
 import { createContext, loadConfig, type AppContext } from "@navhub/api";
 import { buildServer } from "../src/server.ts";
@@ -138,4 +140,50 @@ describe("开发模式本地管理员旁路（2026-12-04 P0 回归：P2 丢失�
     const body = (await res.json()) as { user?: { email?: string } };
     expect(body?.user?.email).toBe("admin@navhub.local");
   });
+});
+
+/**
+ * better-auth origin 校验（2026-12-04 E2E 0/2 回归，397 轮 W4 定位 + 本轮补正）：
+ * 浏览器经 Web 端口（E2E 为 :3200）发旁路登录时带 `Origin: http://localhost:3200`，
+ * 而 better-auth 的 trustedOrigins 默认只有 baseURL 的源（`http://localhost:8787`），
+ * 且 E2E 启动链无人设置 BETTER_AUTH_TRUSTED_ORIGINS → 403 INVALID_ORIGIN，登录从未成功。
+ *
+ * 补正 397 的 E11：此前 10 个用例 10/10 绿，不只因为「都没带 Origin 头」——
+ * better-auth 在测试环境默认跳过 origin 校验（`skipOriginCheck: isTest() ? true : false`，
+ * isTest 指 NODE_ENV=test），vitest worker 里即使带上浏览器同款头也照样 200（本轮实测）。
+ * 所以复现必须走子进程探针（origin-probe.child.ts）：普通 node 进程、NODE_ENV=development，
+ * 与 E2E 里 dev-all 起的 API 进程同一环境，校验真实生效。
+ */
+const execFileAsync = promisify(execFile);
+
+/** 在非测试环境子进程里起真实服务、发一次带浏览器同款头的旁路登录，返回状态与会话。 */
+async function probeOrigin(trustedOrigins?: string): Promise<{ status: number; hasSessionCookie: boolean; body: string }> {
+  const env: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: "development" };
+  delete env.BETTER_AUTH_TRUSTED_ORIGINS;
+  delete env.TEST;
+  if (trustedOrigins !== undefined) env.BETTER_AUTH_TRUSTED_ORIGINS = trustedOrigins;
+  const probePath = new URL("./origin-probe.child.ts", import.meta.url).pathname;
+  const { stdout } = await execFileAsync(process.execPath, [probePath, "http://localhost:3200"], {
+    env,
+    timeout: 120_000,
+    maxBuffer: 1024 * 1024,
+  });
+  const line = stdout.split("\n").find((l) => l.startsWith("PROBE "));
+  if (!line) throw new Error("探针无输出：\n" + stdout);
+  return JSON.parse(line.slice("PROBE ".length)) as { status: number; hasSessionCookie: boolean; body: string };
+}
+
+describe("better-auth origin 校验（2026-12-04 E2E 0/2 回归，子进程探针）", () => {
+  it("未受信的 Web 源 → 403 INVALID_ORIGIN（复现：登录在凭证校验前被挡）", async () => {
+    const r = await probeOrigin();
+    expect(r.status).toBe(403);
+    expect(r.body).toContain("INVALID_ORIGIN");
+    expect(r.hasSessionCookie).toBe(false);
+  }, 120_000);
+
+  it("受信的 Web 源（BETTER_AUTH_TRUSTED_ORIGINS）→ 200 并下发会话 cookie（修法机制）", async () => {
+    const r = await probeOrigin("http://localhost:3200");
+    expect(r.status).toBe(200);
+    expect(r.hasSessionCookie).toBe(true);
+  }, 120_000);
 });

@@ -1,4 +1,5 @@
 import { Metadata } from 'next'
+import { cacheLife } from 'next/cache'
 import { AlgorithmLab } from '@/components/algorithm-lab'
 import { Footer } from '@/components/footer'
 import { pageShareMetadata } from '@/lib/seo/metadata'
@@ -26,8 +27,20 @@ export async function generateMetadata(): Promise<Metadata> {
     title,
     description,
     alternates: { canonical: '/algorithms' },
-    ...(await pageShareMetadata({ url: '/algorithms', title, description })),
+    ...(await algorithmsShareMetadata(title, description)),
   }
+}
+
+/**
+ * 自愈周期（原段级 revalidate=3600 的等价物）：分享元数据走 'use cache'
+ * 一小时一档——构建期缺 NAVHUB_SITE_URL 时 og:image 缺席/兜底，缓存到期
+ * 后按运行时 env 重算自愈，不再永久保留坏快照。pageShareMetadata 只读
+ * env（configuredSiteOrigin），可安全进缓存作用域。
+ */
+async function algorithmsShareMetadata(title: string, description: string) {
+  'use cache'
+  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 })
+  return pageShareMetadata({ url: '/algorithms', title, description })
 }
 
 export default function AlgorithmsPage() {

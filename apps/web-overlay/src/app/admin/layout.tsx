@@ -1,4 +1,9 @@
 import { redirect } from 'next/navigation'
+
+// Cache Components 增量采纳：管理后台是登录态子树（布局读 session cookie），
+// 逐请求渲染本就是正确口径，故整棵子树退出即时导航校验（instant=false），
+// 待后台专项再逐页流式化。试点路由（/brief、/hot）禁用此写法。
+export const instant = false
 import { isAdminAccessAllowed } from '@/lib/auth.config'
 import { readServerSession } from '@/lib/auth-server-session'
 import { AdminLayoutClient } from './AdminLayoutClient'

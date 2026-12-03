@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { io } from 'next/server'
+import { io } from 'next/cache'
 import { ArrowRight, ExternalLink, Flame, MessageCircleQuestion, Newspaper, Search, Sparkles } from 'lucide-react'
 import { Container } from '@/components/ui/container'
 import { Skeleton } from '@/components/ui/skeleton'

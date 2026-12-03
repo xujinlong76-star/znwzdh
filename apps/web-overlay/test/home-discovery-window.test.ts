@@ -55,7 +55,11 @@ describe('首页「站内搜索 × AI 找站 × 找相似」三合一唯一搜�
   })
 
   it('SearchPalette 融合全站检索、AI 找站与找相似三模式标签页，并支持大窗联动', () => {
-    const palette = readOverlay('src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：模式头迁至 palette-chrome.tsx，
+    // 读入口+外壳件合并源码，断言意图不变。
+    const palette =
+      readOverlay('src/components/search-palette.tsx') +
+      readOverlay('src/components/search-palette/palette-chrome.tsx')
     expect(palette).toContain('SearchPaletteAiTab')
     expect(palette).toContain('SearchPaletteSimilarTab')
     expect(palette).toContain('aria-label="三合一融合搜索模式"')

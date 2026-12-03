@@ -107,7 +107,9 @@ describe("search-palette 空面板 chips：无 quicklink 的收藏不能进 chip
 });
 
 describe("search-palette 源码守卫：chips 过滤必须判空", () => {
-  const src = overlaySource("src/components/search-palette.tsx");
+  // 2026-12-03 巨型组件拆分批一：chips 过滤与提示行迁至 palette-empty-panel.tsx，
+  // 断言对象随代码迁移，意图不变。
+  const src = overlaySource("src/components/search-palette/palette-empty-panel.tsx");
 
   it("chips 过滤不许回到只排 null 的旧写法", () => {
     const chipsBlock = src.slice(src.indexOf("const chips = emptyPanelFavorites"));

@@ -62,7 +62,12 @@ describe("纠正横幅：/search 页", () => {
 });
 
 describe("纠正横幅：search-palette", () => {
-  const src = overlaySource("src/components/search-palette.tsx");
+  // 2026-12-03 巨型组件拆分批一：纠正横幅 JSX 迁至 palette-results-panel.tsx，
+  // nocorrect 透传与防抖迁至 use-search-fetch.ts；读三文件合并源码，意图不变。
+  const src =
+    overlaySource("src/components/search-palette.tsx") +
+    overlaySource("src/components/search-palette/palette-results-panel.tsx") +
+    overlaySource("src/components/search-palette/use-search-fetch.ts");
 
   it("同款文案 + 回退按钮（nocorrect 重查）", () => {
     expect(src).toContain("已替你纠正为：");

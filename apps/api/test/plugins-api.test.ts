@@ -11,6 +11,7 @@ import { validateAndCleanPluginManifest, type PluginManifest } from "@navhub/cor
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
+import { JobRunner } from "../src/jobs.ts";
 import { seedPluginDefs } from "../src/seed-plugins.ts";
 
 let dir: string;
@@ -37,6 +38,21 @@ async function slugOf(name: string, status?: string): Promise<string> {
 }
 
 const publishedSlug = (name: string) => slugOf(name, "published");
+
+/**
+ * B3 异步化：POST /api/admin/plugins/seed-sync 只入队（202 + jobId），
+ * tick 跑完任务后从状态端点取结果（与旧同步响应的结果体同形）。
+ */
+async function runSeedSync(): Promise<any> {
+  const queued = await app.inject({ method: "POST", url: "/api/admin/plugins/seed-sync" });
+  expect(queued.statusCode).toBe(202);
+  const { jobId } = queued.json();
+  await new JobRunner(ctx, { enableCron: false }).tick();
+  const st = await app.inject({ method: "GET", url: `/api/admin/plugins/seed-sync/status/${jobId}` });
+  expect(st.statusCode).toBe(200);
+  expect(st.json().status).toBe("done");
+  return st.json().result;
+}
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "navhub-plugins-api-"));
@@ -997,10 +1013,8 @@ describe("F0 / E1 / E5 / E6 / E4 / E3 / F2 API", () => {
     expect(sBody.ok).toBe(true);
     expect(sBody.totalCatalog).toBeGreaterThan(0);
 
-    // 3. 执行一次无损增量同步
-    const syncRes = await app.inject({ method: "POST", url: "/api/admin/plugins/seed-sync" });
-    expect(syncRes.statusCode).toBe(200);
-    const syncBody = syncRes.json();
+    // 3. 执行一次无损增量同步（B3：202 入队 → tick → 状态端点取结果）
+    const syncBody = await runSeedSync();
     expect(syncBody.ok).toBe(true);
     expect(syncBody.summary.total).toBe(sBody.totalCatalog);
     expect(syncBody.summary.added + syncBody.summary.updated + syncBody.summary.upToDate).toBe(sBody.totalCatalog);
@@ -1035,7 +1049,7 @@ describe("种子热同步的内容判等（键序不是变更）", () => {
     // 自给自足：单独跑本用例（-t）时前面的同步用例会被跳过，库里还没有种子
     let before = await ctx.repo.getPluginBySlug(slug);
     if (!before) {
-      await app.inject({ method: "POST", url: "/api/admin/plugins/seed-sync" });
+      await runSeedSync();
       before = await ctx.repo.getPluginBySlug(slug);
     }
     expect(before).not.toBeNull();
@@ -1046,9 +1060,8 @@ describe("种子热同步的内容判等（键序不是变更）", () => {
 
     await ctx.repo.run("UPDATE plugins SET manifest = ? WHERE slug = ?", [JSON.stringify(reordered), slug]);
     try {
-      const res = await app.inject({ method: "POST", url: "/api/admin/plugins/seed-sync" });
-      expect(res.statusCode).toBe(200);
-      const detail = (res.json().details as Array<{ slug: string; action: string }>).find((d) => d.slug === slug);
+      const result = await runSeedSync();
+      const detail = (result.details as Array<{ slug: string; action: string }>).find((d) => d.slug === slug);
       // 旧实现用 JSON.stringify 比字节，这里会是 updated：触发 updatePlugin（回待审）
       // + reviewPlugin + 重新入索引，等于每次同步都把整批插件刷一遍。
       expect(detail?.action).toBe("up_to_date");

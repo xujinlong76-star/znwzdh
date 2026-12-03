@@ -3758,9 +3758,58 @@ export async function fetchOfficialSeedStatus(): Promise<HubSeedCatalogStatus> {
   return getJson<HubSeedCatalogStatus>('/api/admin/plugins/seed-status')
 }
 
-/** 一键增量无损同步官方最新插件资源库 */
+/** 插件同步任务的状态快照（GET .../status/:jobId，与 backup 的状态端点同形） */
+interface HubPluginSyncJobStatus<T> {
+  jobId: string
+  status: string
+  progress: { done: number; total: number }
+  error: string | null
+  retryAfterMs: number | null
+  result: T | null
+}
+
+/**
+ * 轮询插件同步任务直到终态（B3 异步化）。
+ *
+ * 服务端 POST 只入队（202 + statusUrl），结果在状态端点。轮询间隔由服务端
+ * 指挥（retryAfterMs，取不到用 2 秒）；10 分钟上限——到点抛错转后台，
+ * 任务在服务端继续跑，回来还能看（与备份恢复页的轮询同款口径）。
+ */
+async function pollPluginSyncJob<T>(statusUrl: string, label: string): Promise<T> {
+  const deadline = Date.now() + 10 * 60 * 1000
+  for (;;) {
+    if (Date.now() > deadline) {
+      throw new Error(`${label}已转为后台运行（超过 10 分钟仍未结束），任务不受影响，稍后可到任务管理查看结果`)
+    }
+    const st = await getJson<HubPluginSyncJobStatus<T>>(statusUrl)
+    if (st.status === 'done') {
+      if (!st.result) throw new Error(`${label}已完成但未返回结果`)
+      return st.result
+    }
+    if (st.status === 'failed') {
+      throw new Error(st.error || `${label}失败`)
+    }
+    if (st.status === 'cancelled') {
+      throw new Error(`${label}已取消`)
+    }
+    const delay = Number(st.retryAfterMs)
+    await new Promise((resolve) => setTimeout(resolve, Number.isFinite(delay) && delay > 0 ? delay : 2000))
+  }
+}
+
+/**
+ * 一键增量无损同步官方最新插件资源库。
+ *
+ * B3 异步化：POST 只入队（202），这里轮询状态端点到终态再返回结果——
+ * 调用方（管理页的「同步完成」toast 与结果弹窗）看到的仍是旧的同步结果体，
+ * 只是等待过程从「一个长请求」变成了「入队 + 轮询」。
+ */
 export async function syncOfficialSeedCatalog(): Promise<HubSeedSyncResult> {
-  return sendJson<HubSeedSyncResult>('/api/admin/plugins/seed-sync', 'POST')
+  const queued = await sendJson<{ ok: boolean; jobId: string; statusUrl: string }>(
+    '/api/admin/plugins/seed-sync',
+    'POST',
+  )
+  return pollPluginSyncJob<HubSeedSyncResult>(queued.statusUrl, '官方资源同步')
 }
 
 /** 添加远程插件市场订阅源 */
@@ -3798,8 +3847,18 @@ export interface PluginTapSyncResult {
   tap: HubPluginTap
 }
 
+/**
+ * 同步指定的远程插件市场订阅源。
+ *
+ * B3 异步化：POST 只入队（202），这里轮询状态端点到终态再返回结果——
+ * 调用方（订阅源弹窗的逐因报数 toast）看到的仍是旧的同步结果体。
+ */
 export async function syncPluginTap(id: string): Promise<PluginTapSyncResult> {
-  return sendJson<PluginTapSyncResult>(`/api/plugins/taps/${encodeURIComponent(id)}/sync`, 'POST')
+  const queued = await sendJson<{ ok: boolean; jobId: string; statusUrl: string }>(
+    `/api/plugins/taps/${encodeURIComponent(id)}/sync`,
+    'POST',
+  )
+  return pollPluginSyncJob<PluginTapSyncResult>(queued.statusUrl, '订阅源同步')
 }
 
 /** 获取插件的全自动代码与外链安全扫描报告 */

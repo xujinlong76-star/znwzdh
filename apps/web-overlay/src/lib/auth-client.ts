@@ -51,6 +51,21 @@ function toAttemptResult(res: { data?: unknown; error?: { message?: string; stat
   return { ok: true }
 }
 
+/**
+ * 本地管理员简写 'admin' → better-auth 要求的合法邮箱。
+ *
+ * P2 前 next-auth 的 authorize 把 'admin' 合成 `{ id: 'admin', email: 'admin@navhub.local' }`；
+ * better-auth 的 signIn.email 要求合法邮箱，直接传 'admin' 会被服务端的 z.email() 拒绝
+ *（INVALID_EMAIL）。映射只认裸简写（trim + 小写比对），其它标识原样透传；
+ * API 侧 provisionDevAdmin 有同一份归一逻辑，直接调 API 的调用方同样受益。
+ */
+export const DEV_ADMIN_EMAIL = 'admin@navhub.local'
+
+export function resolveSignInEmail(identifier: string): string {
+  const id = identifier.trim()
+  return id.toLowerCase() === 'admin' ? DEV_ADMIN_EMAIL : id
+}
+
 /** 邮箱/用户名 + 密码登录（对应原 signIn('credentials', ...)） */
 export async function signInWithPassword(input: {
   identifier: string
@@ -58,7 +73,7 @@ export async function signInWithPassword(input: {
 }): Promise<AuthAttemptResult> {
   try {
     const res = await authClient.signIn.email({
-      email: input.identifier,
+      email: resolveSignInEmail(input.identifier),
       password: input.password,
     })
     return toAttemptResult(res as never)

@@ -99,13 +99,17 @@ function SignInContent() {
   }
 
   // 2. 本地开发 / 免密环境一键快捷进入
+  // 口令用 admin123（8 字符）：better-auth 要求口令非空且 sign-up 下限 8 字符，
+  // 空口令无法用于首次登录自动开通管理员用户（signUpEmail 会拒绝）；
+  // P2 前的 bypass 标志位在迁移中丢失，原空口令调用在 better-auth 下永远 401，
+  // 改为发送与登录表单默认口令提示一致的 admin123，走正常口令校验通道。
   const handleBypassSignIn = async () => {
     setErrorMessage(null)
     setIsBypassLoading(true)
     try {
       const res = await signInWithPassword({
         identifier: 'admin',
-        password: '',
+        password: 'admin123',
       })
 
       if (isSignInSuccess(res)) {

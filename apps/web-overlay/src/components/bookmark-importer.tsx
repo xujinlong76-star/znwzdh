@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { snapshotAndRemoveLocal, useFavorites, type LocalFavorite } from '@/hooks/useFavorites'
+import { ensureAdminSession } from '@/lib/client-auto-auth'
 import {
   generateBookmarkId,
   parseUniversalBookmarks,
@@ -1012,9 +1013,19 @@ export function BookmarkImporter({
     }
 
     // 公共库：优先批量直入（管理员可用）；被网关拒绝则整批改走投稿审核
+    // 先问会话是不是管理员再决定发不发批量直入：匿名 / 普通登录用户调它必被
+    // 网关 401/403，而浏览器会把这次失败以红色报错留在控制台（P3-1）。401 只是
+    // “你不是管理员”的信号，不是故障——已知不是管理员就直接走投稿审核，不发这
+    // 次请求。会话里的 isAdmin 由服务端按唯一口径现算（含 GitHub 白名单），
+    // 401/403 回退保留作兜底（检查与调用之间会话过期/被吊销时仍能正确降级）。
+    const canBatchDirect = toImport.length > 0 ? await ensureAdminSession() : false
     const chunkSize = 50
     let fallbackFrom = -1
-    for (let i = 0; i < toImport.length; i += chunkSize) {
+    if (!canBatchDirect && toImport.length > 0) {
+      usedReviewFallback = true
+      fallbackFrom = 0
+    }
+    for (let i = 0; i < toImport.length && canBatchDirect; i += chunkSize) {
       if (cancelRequestedRef.current) {
         cancelled = true
         publicCancelledCount = toImport.length - i
@@ -1305,6 +1316,23 @@ export function BookmarkImporter({
     () => (dedupReport ? freezeExecutionPlan(dedupReport) : null),
     [dedupReport],
   )
+
+  /** Step 4 预检：确认前就标出缺分类的公共投稿条目（只做提示，不改政策）。
+   *  判定与 submitViaReview 的跳过条件同源：投稿审核接口收 categoryId，
+   *  suggestedCategorySlug 在分类树里查不到 id 的条目会被整条跳过
+   *  （reviewSkippedNoCategory）。批量改绑 / 逐行改分类都会改 items，
+   *  预检随之实时更新；确认按钮不拦截，私有导入不受影响。 */
+  const publicNoCategoryItems = useMemo(() => {
+    if (!confirmPlan) return []
+    const stagingByFp = new Map(items.map((b) => [fingerprintUrl(b.url), b]))
+    const out: StagingItem[] = []
+    for (const v of confirmPlan.publicItems) {
+      const st = stagingByFp.get(v.fingerprint)
+      if (!st) continue
+      if (!categoryIdBySlug.get(st.suggestedCategorySlug)) out.push(st)
+    }
+    return out
+  }, [confirmPlan, items, categoryIdBySlug])
 
   /** 汇总“跳过”明细：已存在 / 文件内重复 / 无效 / 用户未选，分开点名。
    *  执行中才发现的已存在（writePrivate 的 alreadyExisted，并发改动才有）
@@ -1754,9 +1782,30 @@ export function BookmarkImporter({
               <p className="leading-relaxed text-muted-foreground">
                 将导入个人收藏 {confirmPlan.privateCount} 条、投稿公共库 {confirmPlan.publicCount} 条
                 {confirmPlan.updatedItems.length > 0 ? `，其中 ${confirmPlan.updatedItems.length} 条为更新已存条目` : ''}
-                {dedupReport ? `，${dedupReport.totalParsed - confirmPlan.totalSelected} 条将被跳过（已存在 / 重复 / 无效）` : ''}。
+                {dedupReport ? `，${dedupReport.totalParsed - confirmPlan.totalSelected} 条将被跳过（已存在 / 重复 / 无效）` : ''}
+                {publicNoCategoryItems.length > 0 ? `，其中 ${publicNoCategoryItems.length} 条缺少可挂载分类，公开投稿审核将跳过它们（见下方清单）` : ''}。
                 执行开始后不可再改选择；取消只停在 chunk 边界，不回滚已写入。
               </p>
+              {publicNoCategoryItems.length > 0 && (
+                <div className="p-3 rounded-lg bg-pinned/10 border border-pinned/25 text-pinned-foreground space-y-2" role="alert">
+                  <p className="font-semibold">
+                    以下 {publicNoCategoryItems.length} 条缺少可挂载分类，公开投稿审核将跳过它们（未分类不可投稿）：
+                  </p>
+                  <ul className="space-y-1 max-h-40 overflow-y-auto">
+                    {publicNoCategoryItems.map((b) => (
+                      <li key={b.id} className="truncate">
+                        {b.title} · <span className="font-mono">{b.url}</span> — 缺少可挂载分类
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="leading-relaxed">
+                    确认后它们仍会进入个人收藏，但不会提交到公共库。请返回第 3 步在预览表批量改绑分类后再确认，或先只导入个人收藏。
+                  </p>
+                  <Button type="button" size="sm" variant="outline" onClick={() => setStep(3)} className="h-8 text-xs rounded-lg">
+                    返回第 3 步改绑分类
+                  </Button>
+                </div>
+              )}
               {confirmPlan.totalSelected === 0 && dedupReport && (
                 <p className="leading-relaxed font-semibold text-foreground">
                   没有新增内容：{dedupReport.totalParsed} 条均已存在。确认后直接出全跳过汇总，不执行导入。

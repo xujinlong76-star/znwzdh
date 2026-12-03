@@ -43,4 +43,9 @@ describe('/me/vault 云端金库', () => {
     expect(src).toContain('variant="error"')
     expect(src).toContain('这不代表金库被删除')
   })
+  it('空态文案不承诺导出/保存布局会产生云端状态（P3-2）', () => {
+    const src = read('src/app/me/vault/page.tsx')
+    expect(src).not.toContain('在收藏页导出加密金库，或在首页保存布局后，这里会出现密文状态')
+    expect(src).toContain('加密同步至云端')
+  })
 })

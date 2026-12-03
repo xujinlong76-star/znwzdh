@@ -4,6 +4,7 @@ import GithubProvider from 'next-auth/providers/github'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import type { NextAuthConfig, Session } from 'next-auth'
 import {
+  type AdminUserLike,
   authConfig as baseAuthConfig,
   authSecret,
   isAdminAccessAllowed,
@@ -349,6 +350,13 @@ export const authOptions = {
         if (typeof token.provider === 'string') {
           ;(session.user as { provider?: string }).provider = token.provider
         }
+        // 服务端现算的管理员标志（isAdminAccessAllowed 唯一口径，含 GitHub 白名单）：
+        // 客户端只读 session 认不出白名单管理员（session 里没 role、id 是 GitHub
+        // 数字 id），此前只能用会刷 401 的探针或误判。这里每次 session 读取时现算，
+        // 不存 token、不改签发语义；旧 JWT 下次读取即带上。
+        ;(session.user as { isAdmin?: boolean }).isAdmin = isAdminAccessAllowed(
+          session.user as AdminUserLike,
+        )
         // 每次 session 读取都核对。所有已登录会话（含 OAuth）在枢纽不可达、
         // 缺少 sid 或无法派生身份时一律 fail-closed；匿名请求不进入此回调。
         const { sid, issuedAt, passwordVersion } = sessionGovernanceFromToken(token)

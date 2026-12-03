@@ -29,6 +29,7 @@ import {
   nodeRadiusForDegree,
   truncateGraphLabel,
   resolveIsOpenSource,
+  shouldShowEdgeCapsule,
 } from '@/lib/graph-polish'
 import { extractFaviconMonogram, resolveSiteIcon } from '@/components/site-favicon'
 import {
@@ -1140,7 +1141,9 @@ export function EcosystemGraph() {
           <g transform={`translate(${pan.x}, ${pan.y}) scale(${zoom})`}>
             {/* 连线层：常态只留线条（粉色虚线=平替，靛蓝实线=生态），
                 边文字默认隐藏——hover 某条边、或 hover/选中某节点时，
-                才在关联连线中点浮现高对比胶囊，避免画布文字互相打架 */}
+                才在关联连线中点浮现高对比胶囊，避免画布文字互相打架。
+                平替雷达例外：焦点就是中心时 23 条边若全亮会挤在中点环上
+                重叠（P2-1），此时只亮 hover 的那一条边。 */}
             {visibleEdges.map((e, idx) => {
               const src = nodeMap.get(e.source)
               const tgt = nodeMap.get(e.target)
@@ -1151,7 +1154,17 @@ export function EcosystemGraph() {
                 selectedNode && (e.source === selectedNode.id || e.target === selectedNode.id)
               const isConnectedToFocus =
                 focusId !== null && (e.source === focusId || e.target === focusId)
-              const isEdgeActive = hoveredEdgeKey === edgeKey || isConnectedToFocus
+              // P2-1：雷达中心被选中时 focusId 即中心 id，23 条一跳边全连中心；
+              // 若按聚焦全亮胶囊，中点环（r≈100）上 23 条胶囊必然重叠。
+              // 只在焦点不是雷达中心时才按聚焦亮边；hover 某条边永远只亮那一条。
+              const isRadarCenterFocus =
+                radarCenter !== null && focusId === `db_${radarCenter.id}`
+              const isEdgeActive = shouldShowEdgeCapsule({
+                edgeKey,
+                hoveredEdgeKey,
+                isConnectedToFocus,
+                isRadarCenterFocus,
+              })
               const strokeColor =
                 e.type === 'alternative' ? 'rgba(236, 72, 153, 0.55)' : 'rgba(99, 102, 241, 0.55)'
               const mx = ((src.x || 0) + (tgt.x || 0)) / 2

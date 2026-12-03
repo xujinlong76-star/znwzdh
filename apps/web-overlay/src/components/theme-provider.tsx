@@ -27,7 +27,8 @@ export type { ResolvedTheme, ThemeValue }
 
 export interface ThemeContextValue {
   theme: ThemeValue
-  setTheme: (theme: ThemeValue) => void
+  /** 与 next-themes 同签名（接受 string）；非 light/dark/system 的值忽略 */
+  setTheme: (theme: string) => void
   resolvedTheme: ResolvedTheme
   systemTheme: ResolvedTheme
   themes: ThemeValue[]
@@ -121,7 +122,8 @@ export function ThemeProvider({
     return () => window.removeEventListener("storage", onStorage)
   }, [defaultTheme])
 
-  const setTheme = React.useCallback((next: ThemeValue) => {
+  const setTheme = React.useCallback((next: string) => {
+    if (!isThemeValue(next)) return
     setThemeState(next)
     try {
       localStorage.setItem(THEME_STORAGE_KEY, next)

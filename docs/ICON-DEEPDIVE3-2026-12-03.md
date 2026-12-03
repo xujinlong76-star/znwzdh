@@ -4,13 +4,13 @@ William 令「保证每个网站都有图标，不要字母替代」。本轮目
 
 ## 结论
 
-**PASS**（核心目标达成；外链失效图标修复进行中，见「残留」）
+**PASS**（核心目标达成；外链失效图标 68 站已全部处置，见「b11 收尾」）
 
 - 字母兜底（active 且 icon_key 为空）：**494 → 0**
 - 复算口径：`status='active' AND deleted_at IS NULL`，active 总数 6,678，本地图标 6,562，外链图标 116，空 0（2026-12-03 export-null.mjs 实测）
 - 死站软删 2 站：Phind（停运确证）、七彩学科网（域名变质确证）
 - 改址 7 站（urlfix，含尘锋 chenfeng.com → dustess.com）
-- 外链失效图标修复：68 站中已本地化 49 站，余 19 站攻坚中（见残留）
+- 外链失效图标修复：68 站全部处置（b8–b10 本地化 49 站 + b11 本地化 12 站 + 停放域名软删 10 站 − 重叠口径见 b11 节；Clacky AI 已在 b10 本地化）
 
 ## 落地批次（每批整库快照 + drift 核对，全部 drift=0、failed=0）
 
@@ -26,8 +26,21 @@ William 令「保证每个网站都有图标，不要字母替代」。本轮目
 | b8 | 外链失效本地化（定点候选 QA 通过） | 32 | — |
 | b9 | LangGraph + 同簇 t2 图标 8 + 国徽 4（公务员局/12333） | 13 | — |
 | b10 | Wayback favicon.svg/ico 4 站 | 4 | — |
+| b11 | 外链残余 19 站定性处置 + 远程图标全量验活补漏 3 站 | 13 | — |
 
 快照：每批 `data/backups/pre-icon-deepdive3-1203-*`（VACUUM INTO）；改址/软删前另有 `pre-icon-deepdive3-fix-*`。
+
+## b11 收尾（2026-12-04 核验线补齐）
+
+原 19 站外链残余逐站 CDP 渲染定性（电脑侧 Edge，证据 `discovery/ext5*`）：
+
+- **停放域名软删 10 站**（GoDaddy 停放页截图确证 9 站 + Kacha 域名 lander 页确证）：Showrunner、RHTV、Lumina、JoyAI、MetaDig、likli、SkildArt、AI Photos、Flow Music、Kacha AI。软删走 bulk delete API（deleted_at，可恢复），落库前快照 `pre-icon-deepdive3-fix-*`。
+- **本地化 8 站**：IOPaint（引擎熊脸图）、NLTK（书封面图）、Scopus（站内 favicon SC）、Cliclic AI（站内字标裁切）、fast.ai（站内字标裁切）、新华妙笔（Wayback 归档 logo，站点电脑侧网络不可达但文本搜索证实为新华社在营产品）、Red Skill（小红书真实产品，站内无 logo，用小红书品牌图标）、伊对 yidui.net（该域名自身 favicon 粉色播放键）。
+- **改址 1 站**：Ardot ardot.ai（返回 JSON、非官网）→ ardot.tencent.com（腾讯设计 Ardot 官网，标题实测），图标取官网 apple-touch-icon。
+- **远程图标全量验活**：67 个远程图标逐个实测，另发现 3 站失效并本地化：Canva（403 墙，DDG 缓存真实图标）、Loudly（站内 192px 图标）、国家数字图书馆（站内 favicon 提取 256 帧）。其余 45 个远程图标实测 200 且为真实图片。
+- **仓库完整性补漏**：伊对 yidui.com 的图标文件 yidui-com.png 此前只在电脑侧存在、仓库缺失，本批补入分支（同名两条伊对记录去留仍待 William 复核，本批只补图标不删站）。
+- b11 落地：plan 13、drift 0、failed 0（`landing/b11/landing-report.json`）；改址+软删 `landing/b11/fix-report.json`（urlfix 1/1、deletes 10/10）。
+- 验收：:3005 首页 + /sites CDP 截图，b11 图标逐个 HTTP 200（证据 `discovery/accept-b11/`）。
 
 ## 方法与来源分布
 
@@ -86,7 +99,7 @@ William 令「保证每个网站都有图标，不要字母替代」。本轮目
 
 ## 残留
 
-- 外链失效图标剩余 19 站（Red Skill、新华妙笔、MetaDig、Lumina、JoyAI、Showrunner、RHTV、likli、Clacky AI、SkildArt、AI Photos、Cliclic AI、IOPaint、NLTK、Flow Music、Kacha AI、fast.ai、Ardot、伊对、Scopus 中的未决部分）：引擎全量重取已完成（out-ext5，19/19 chosen，sibling 16 + github 3，待目视 QA 防错品牌）；2026-12-03 约 15:00 电脑 SSH 失联（banner 超时），结果包在电脑侧 `icon3-ext5.tar`，电脑恢复后取回 QA 落地 b11 并补提交；电脑侧 `%TEMP%\icon3` 自产临时文件清理同待电脑恢复后执行
+- 外链失效图标：68 站已全部处置（b8–b11），无残余。远程图标余 45 个，2026-12-04 全量验活 200 且为真实图片（`discovery/remchk.out`）；后续巡检可再本地化以防外链失效，但不影响当前显示。
 - 弱图标登记（真图标但清晰度低）：Cell 16px、抽屉 16px、三明治 16px、盐业 16px、国徽 70px 裁切、百合网手工裁切偏软、pgvector 用 PostgreSQL 大象（无官方 logo 资产，LogoHub 列大象为其标志）、tsup 用作者 egoist 头像（文档站无 favicon）、Universal Data Tool 用仓库 favicon（官网域名已成博彩站，未改址——建议后续核查该站去留）
 - 12333 人社服务与国家社会保险公共服务平台同用国徽（均为人社政务站）
 
@@ -95,3 +108,5 @@ William 令「保证每个网站都有图标，不要字母替代」。本轮目
 - API :8787 曾挂死（进程在但端口不监听），重启恢复（先误从 apps/api 目录启动致空库，立即纠正从仓库根启动，真实库 6,689 站校验通过；误启产生的空库文件已登记待清理）
 - VM 重启两次中断会话（archive-fav、cdx 进程续跑恢复，电脑侧进程与已落库数据不受影响）
 - b2 首跑 plan 缺 iconKey 字段空转，补齐重跑 208/208
+- 2026-12-04 b11 落地期间 :3005 Web 冻结（进程监听但不响应，连接堆积），按既定修法只重启 Web（taskkill 进程树后 `next dev -p 3005` 重起），API :8787 未动；重启后首页 200（2.1s）
+- 电脑侧 `%TEMP%\icon3` 自产临时文件已于 2026-12-04 清理（含核验线 q3/q4/ext5*/remchk/accept 等脚本与 edge-accept 临时目录）；API 误启空库文件同批清理（见核验线终报登记）

@@ -80,7 +80,7 @@ import {
 /** readDiyDragData 的唯一来源是轻量层 diy-drag.ts，这里只 re-export 供旧调用方用 */
 export { readDiyDragData } from '@/lib/modular/diy-drag'
 
-export interface DiyDragProviderProps {
+interface DiyDragProviderProps {
   children: ReactNode
   /**
    * 是否启用内置的卡片落点处理（导航首页用；画布关掉，改走 onDragEnd）。
@@ -817,7 +817,7 @@ export function DiyDragProvider({
  * 导航卡片：可拖拽包装器（section 在编辑态动态 import 本模块后使用）
  * ------------------------------------------------------------------ */
 
-export interface DiyDraggableCardProps {
+interface DiyDraggableCardProps {
   data: DiyCardDragData
   className?: string
   children: ReactNode
@@ -933,7 +933,7 @@ export function DiyCategoryDragGrip({
  * 网格的直接子元素）。isDropTarget 经回调回传给 section 做高亮。
  * ------------------------------------------------------------------ */
 
-export interface DiyCategoryDropTargetProps {
+interface DiyCategoryDropTargetProps {
   data: DiyCategoryDropData
   element: React.RefObject<Element | null>
   onDropTargetChange: (isDropTarget: boolean) => void
@@ -970,7 +970,7 @@ export function DiyCategoryDropTarget({
  * RGL 的 dragConfig.cancel 会排除它（见 diy-rgl-grid）。
  * ------------------------------------------------------------------ */
 
-export interface DiySortableWidgetProps {
+interface DiySortableWidgetProps {
   data: DiyWidgetDragData
   group: string
   disabled?: boolean
@@ -1023,7 +1023,7 @@ export function DiySortableWidget({
 }
 
 /** 通用可落下区（画布容器接调色板拖入用；id/data 由调用方定） */
-export interface DiyDroppableZoneProps {
+interface DiyDroppableZoneProps {
   id: string
   data: DiyCategoryDropData | { kind: 'canvas-grid' }
   className?: string

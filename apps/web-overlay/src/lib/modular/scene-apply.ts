@@ -53,7 +53,7 @@ export interface SceneApplyDeps {
   themeDeps?: ThemeEnsureDeps
 }
 
-export interface SceneSwitchPreview {
+interface SceneSwitchPreview {
   ok: boolean
   scene: UserScene
   /** 清洗后的布局（预检通过时） */
@@ -346,7 +346,7 @@ export function sceneSwitchSuccessText(sceneName: string, summary: NonNullable<S
  * 删除当前生效场景的回落链
  * ------------------------------------------------------------------ */
 
-export type DeleteFallback =
+type DeleteFallback =
   | { kind: 'switch-to-default'; scene: UserScene }
   | { kind: 'restore-backup'; backup: LastSwitchBackup }
   | { kind: 'stay-put' }
@@ -383,7 +383,7 @@ export function getRegisteredSceneSiteIndex(): Map<string, SceneSiteEntry> {
   return registeredSiteIndex
 }
 
-export interface SceneSiteCategoryLike {
+interface SceneSiteCategoryLike {
   id: string
   items?: Array<{ id: string; title: string }>
   subCategories?: Array<{ items?: Array<{ id: string; title: string }> }>

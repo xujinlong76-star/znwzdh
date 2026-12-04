@@ -58,19 +58,19 @@ export function dramaGenreOptions(
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "zh-CN"));
 }
 
-export interface RankingSearchHit {
+interface RankingSearchHit {
   title: string;
   label: string;
   detailUrl: string;
   genre: string | null;
 }
 
-export interface CalendarSearchHit {
+interface CalendarSearchHit {
   title: string;
   label: string;
 }
 
-export interface DramaExtraResults {
+interface DramaExtraResults {
   ranking: RankingSearchHit[];
   calendar: CalendarSearchHit[];
 }

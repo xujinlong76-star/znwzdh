@@ -30,7 +30,7 @@ import {
   type HomeDIYConfig,
 } from './home-diy-storage'
 
-export type HomeDiyPersist = (updater: (prev: HomeDIYConfig) => HomeDIYConfig) => void
+type HomeDiyPersist = (updater: (prev: HomeDIYConfig) => HomeDIYConfig) => void
 
 /** 还原结果：message 已经带上「还原了什么 / 丢掉了什么」，调用方直接展示即可 */
 export interface HomeDiyImportResult {
@@ -128,7 +128,7 @@ export type DiyShortLinkCreator = (target: string) => Promise<{
   target: string
 }>
 
-export type DiyShortLinkResult =
+type DiyShortLinkResult =
   | { ok: true; url: string }
   | {
       ok: false
@@ -192,10 +192,10 @@ export async function requestDiyShareShortLink(
  * ------------------------------------------------------------------ */
 
 /** 导入能携带的字段：分享只有 11 个，导入是全量配置都能带 */
-export type HomeDiyImportField = keyof HomeDIYConfig
+type HomeDiyImportField = keyof HomeDIYConfig
 
 /** 待确认的导入：与 PendingHomeDiyShare 同形，只多一个 source 标记 */
-export interface PendingHomeDiyImport {
+interface PendingHomeDiyImport {
   imported: HomeDIYConfig
   diff: string[]
   warning: string | null
@@ -204,9 +204,9 @@ export interface PendingHomeDiyImport {
   source: 'import'
 }
 
-export type PreparedHomeDiyImport = Extract<PrepareHomeDiyImportResult, { ok: true }>
+type PreparedHomeDiyImport = Extract<PrepareHomeDiyImportResult, { ok: true }>
 
-export type PrepareHomeDiyImportResult =
+type PrepareHomeDiyImportResult =
   | {
       ok: true
       pending: PendingHomeDiyImport
@@ -313,7 +313,7 @@ export async function prepareHomeDiyImport(
   return prepareHomeDiyImportFromValue(parsed, current)
 }
 
-export interface AppliedHomeDiyImport {
+interface AppliedHomeDiyImport {
   applied: boolean
   /** 应用前自动备份的键；存储不可用或写不进去为 null（不拦导入） */
   backupKey: string | null
@@ -637,7 +637,7 @@ export async function clearCloudVault(): Promise<CloudVaultClearResult> {
  */
 export type VaultPushRefusalReason = 'status_check_failed' | 'identity_missing' | 'cloud_version_unknown'
 
-export type VaultPushPrecondition =
+type VaultPushPrecondition =
   | { kind: 'ready'; expectedVersion: number }
   | { kind: 'refused'; reason: VaultPushRefusalReason }
 

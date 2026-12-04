@@ -42,7 +42,7 @@ export const HARVEST_GATE = {
 } as const
 
 /** 放行命中的是哪一条规则（写进日志/报告，便于事后审计）。 */
-export type HarvestAllowRule =
+type HarvestAllowRule =
   | 'pinned'
   | 'manual'
   | 'curated'
@@ -50,7 +50,7 @@ export type HarvestAllowRule =
   | 'views_likes'
   | 'views_likes_danmaku'
 
-export interface HarvestEligibilityInput {
+interface HarvestEligibilityInput {
   /** 平台返回的真实互动数据；缺失按零算，绝不补默认值。 */
   stats?: VideoStats | null
   /** 置顶（videoConfig.pinned）。 */
@@ -61,7 +61,7 @@ export interface HarvestEligibilityInput {
   isCurated?: boolean
 }
 
-export interface HarvestEligibilityVerdict {
+interface HarvestEligibilityVerdict {
   eligible: boolean
   /** 放行时命中的规则；拒绝时为 undefined。 */
   matchedRule?: HarvestAllowRule

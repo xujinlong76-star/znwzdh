@@ -43,7 +43,7 @@ import { safeHref } from '@/lib/safe-url'
 import { isSafeHttpUrl, type SiteCardSpan, type SiteQuickLink } from '@/lib/modular/workspace-layout-v2'
 import { cn } from '@/lib/utils'
 
-export interface UseSiteItemControllerParams {
+interface UseSiteItemControllerParams {
   item: NavigationSubItem
   onPeek?: (item: NavigationSubItem) => void
   isPinnedInCategory?: boolean
@@ -594,7 +594,7 @@ export function useSiteItemController({
   }
 }
 
-export interface SiteItemShellProps {
+interface SiteItemShellProps {
   mode: CanonicalCardDisplayMode
   controller: SiteItemController
   className?: string

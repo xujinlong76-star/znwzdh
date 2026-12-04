@@ -3,9 +3,9 @@
 import React, { useState, useRef, useCallback } from 'react'
 import { cn } from '@/lib/utils'
 
-export type ResizeDirection = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
+type ResizeDirection = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
 
-export interface ModuleResizeHandlesProps {
+interface ModuleResizeHandlesProps {
   /** 指向当前模块根节点的 ref，用于测量父级 12 栅格列宽与当前实际高度 */
   moduleRef: React.RefObject<HTMLElement | null>
   /** 当前列宽跨度 (12 栅格) */

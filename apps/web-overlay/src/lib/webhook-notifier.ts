@@ -7,7 +7,7 @@
 
 import type { VideoHarvestReport } from './video-harvester'
 
-export interface WebhookConfig {
+interface WebhookConfig {
   url?: string
   platform?: 'feishu' | 'dingtalk' | 'wecom' | 'slack' | 'generic'
 }

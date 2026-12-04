@@ -294,9 +294,9 @@ export const USER_DATA_DOMAINS: readonly UserDataDomain[] = [
     id: "pluginAuthorProfile",
     table: "plugin_author_profiles",
     ownerColumns: ["owner_key"],
-    disposition: "delete",
+    disposition: "custom",
     exportField: "pluginAuthorProfile",
-    note: "作者档案（D 批）：作者本人维护的公开资料；注销时随账号删除，作者页随之回到只有作品列表的状态",
+    note: "作者档案的 owner_key 是 pluginOwnerKey(identity) 的不可逆哈希，不能按原始 identity 通用删除；注销由 deleteUserData 派生哈希后精确删除",
   },
   {
     id: "vault",

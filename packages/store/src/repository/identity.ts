@@ -1,5 +1,6 @@
 import type { Repository } from "../repository.ts";
 import { randomUUID } from "node:crypto";
+import { pluginOwnerKey } from "./plugins.ts";
 
 function escapeLikePrefix(value: string): string {
   return value.replace(/[\\%_]/g, (ch) => "\\" + ch);
@@ -383,6 +384,34 @@ export async function mergeIdentity(
     // 7) E2EE 金库：服务端无明文，无法合并；保留源密文并交由前端二选一
     const sourceVault = await repo.raw("SELECT 1 AS ok FROM user_vault_sync WHERE user_id = ? LIMIT 1", [source]);
     stats.vaultNeedsChoice = Boolean(sourceVault[0]);
+
+    // 7.5) 插件作者归属：插件与作者档案使用 pluginOwnerKey(identity) 哈希。
+    //     合并后必须同时迁移 owner_identity / owner_key，否则新身份看不到旧作品与作者资料。
+    const sourceOwnerKey = pluginOwnerKey(source);
+    const targetOwnerKey = pluginOwnerKey(target);
+    const sourceAuthorProfile = await repo.raw(
+      "SELECT 1 AS ok FROM plugin_author_profiles WHERE owner_key = ? LIMIT 1",
+      [sourceOwnerKey],
+    );
+    if (sourceAuthorProfile[0]) {
+      const targetAuthorProfile = await repo.raw(
+        "SELECT 1 AS ok FROM plugin_author_profiles WHERE owner_key = ? LIMIT 1",
+        [targetOwnerKey],
+      );
+      if (targetAuthorProfile[0]) {
+        // 两边都维护过资料时保留目标档案，删除源哈希档案，避免覆盖目标设置。
+        await repo.run("DELETE FROM plugin_author_profiles WHERE owner_key = ?", [sourceOwnerKey]);
+      } else {
+        await repo.run("UPDATE plugin_author_profiles SET owner_key = ? WHERE owner_key = ?", [
+          targetOwnerKey,
+          sourceOwnerKey,
+        ]);
+      }
+    }
+    await repo.run(
+      "UPDATE plugins SET owner_identity = ?, owner_key = ? WHERE owner_identity = ?",
+      [target, targetOwnerKey, source],
+    );
 
     // 8) 插件安装/星标/评价：按复合主键去重，并精确维护 plugins.install_count / star_count 守恒：
     //    - 源身份当初安装/星标时已对 plugins 表执行过 +1；

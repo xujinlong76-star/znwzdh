@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { validateAndCleanPluginManifest } from "@navhub/core";
 import { openDb, type Db } from "../src/driver.ts";
 import { Repository } from "../src/repository.ts";
+import { pluginOwnerKey } from "../src/repository/plugins.ts";
 
 /**
  * 匿名 -> 登录身份合并的回归。
@@ -21,6 +23,7 @@ describe("身份合并：匿名数据并入登录身份", () => {
   const user = "github:u-merge";
   /** 被匿名身份「投稿」过的站点 id：合并后归属应随 canonical 身份 */
   let submissionSiteId = "";
+  let authorPluginSlug = "";
 
   beforeAll(async () => {
     db = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
@@ -62,6 +65,27 @@ describe("身份合并：匿名数据并入登录身份", () => {
       now,
     ]);
     await repo.saveUserVault("crdt:" + anon, JSON.stringify({ ops: ["op-1"] }));
+
+    // 插件作者资料使用身份哈希，不可直接按原始 identity 迁移/删除。
+    await repo.upsertPluginAuthorProfile(anon, {
+      displayName: "匿名作者档案",
+      bio: "用于验证身份合并后作者资料仍可见",
+    });
+    const pluginManifest = validateAndCleanPluginManifest({
+      manifestVersion: 1,
+      kind: "site-pack",
+      name: "匿名作者插件",
+      description: "身份合并归属测试",
+      version: "1.0.0",
+      payload: { categories: [{ title: "测试类目" }], sites: [{ url: "https://author-merge.example.com", title: "作者测试站" }] },
+    });
+    if (!pluginManifest.ok) throw new Error(pluginManifest.errors.join(" | "));
+    const authorPlugin = await repo.createPlugin({
+      manifest: pluginManifest.manifest,
+      ownerIdentity: anon,
+      status: "published",
+    });
+    authorPluginSlug = authorPlugin.slug;
 
     // 投稿归属：合并后审核通知与注销都按 canonical 身份查它
     submissionSiteId = s1.id;
@@ -113,6 +137,19 @@ describe("身份合并：匿名数据并入登录身份", () => {
     const ownerRows = await repo.raw("SELECT identity FROM submission_owners WHERE site_id = ?", [submissionSiteId]);
     expect(ownerRows.map((r) => String(r.identity))).toEqual([user]);
 
+    // 作者档案与插件作品的 owner_key 必须从匿名身份哈希迁到 canonical 哈希。
+    const sourceOwnerKey = pluginOwnerKey(anon);
+    const targetOwnerKey = pluginOwnerKey(user);
+    expect(await repo.raw("SELECT 1 AS ok FROM plugin_author_profiles WHERE owner_key = ?", [sourceOwnerKey])).toHaveLength(0);
+    expect(await repo.raw("SELECT 1 AS ok FROM plugin_author_profiles WHERE owner_key = ?", [targetOwnerKey])).toHaveLength(1);
+    const pluginOwner = await repo.raw(
+      "SELECT owner_identity, owner_key FROM plugins WHERE slug = ? LIMIT 1",
+      [authorPluginSlug],
+    );
+    expect(pluginOwner).toHaveLength(1);
+    expect(String(pluginOwner[0]!.owner_identity)).toBe(user);
+    expect(String(pluginOwner[0]!.owner_key)).toBe(targetOwnerKey);
+
     expect(await repo.getUserProfile(anon)).toBeNull();
     expect(await repo.resolveIdentity(anon)).toBe(user);
 
@@ -126,5 +163,19 @@ describe("身份合并：匿名数据并入登录身份", () => {
     expect(again.alreadyMerged).toBe(true);
     expect(again.favoritesMoved).toBe(2);
     expect(await repo.listFavorites(user)).toHaveLength(3);
+  });
+
+  it("注销时按 pluginOwnerKey 哈希删除作者档案", async () => {
+    const identity = "github:author-profile-delete";
+    await repo.upsertPluginAuthorProfile(identity, {
+      displayName: "待删除作者",
+      bio: "注销时必须清除",
+    });
+    const ownerKey = pluginOwnerKey(identity);
+    expect(await repo.raw("SELECT 1 AS ok FROM plugin_author_profiles WHERE owner_key = ?", [ownerKey])).toHaveLength(1);
+
+    const counts = await repo.deleteUserData(identity);
+    expect(counts.pluginAuthorProfile).toBe(1);
+    expect(await repo.raw("SELECT 1 AS ok FROM plugin_author_profiles WHERE owner_key = ?", [ownerKey])).toHaveLength(0);
   });
 });

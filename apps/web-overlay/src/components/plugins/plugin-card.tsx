@@ -47,7 +47,7 @@ import { toast } from 'sonner'
 import { failureToastOptions } from '@/lib/failure-guidance'
 import { cn } from '@/lib/utils'
 
-export interface PluginCardProps {
+interface PluginCardProps {
   plugin: HubPluginItem
   identity?: string
   onStatusChange?: (updated: HubPluginItem) => void

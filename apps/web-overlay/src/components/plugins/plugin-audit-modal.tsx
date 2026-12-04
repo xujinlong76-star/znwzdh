@@ -21,7 +21,7 @@ import {
 } from '@/lib/plugins/audit-report-view'
 import { pluginDetailHref } from '@/lib/plugins/detail-href'
 
-export interface PluginAuditModalProps {
+interface PluginAuditModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   plugin: HubPluginItem

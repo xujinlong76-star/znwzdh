@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils'
 import { safeHref } from '@/lib/safe-url'
 import type { PluginManifest, SearchPackPayload, SitePackPayload, ThemePayload, WorkspacePresetPayload } from '@/lib/plugins/plugin-manifest'
 
-export interface StudioSandboxPanelProps {
+interface StudioSandboxPanelProps {
   manifest: PluginManifest
   generating: boolean
   liveThemeActive: boolean

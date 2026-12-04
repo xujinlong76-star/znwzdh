@@ -94,7 +94,9 @@ interface SceneDetailRawPayload {
 
 /** 场景列表：失败返回 null，调用方降级（不生成假清单） */
 export async function loadScenes(revalidate = 300): Promise<HubSceneSummary[] | null> {
-  const body = await hubGet<ScenesListPayload>('/api/scenes', revalidate)
+  // 20s：24 个场景首次展开实测 6–12s（本机 SQLite 冷缓存），默认 10s 会先降级成
+  // 「暂时加载不出来」。有界失败仍由 hubGet 收敛为 null，不会挂死页面。
+  const body = await hubGet<ScenesListPayload>('/api/scenes', revalidate, 20_000)
   if (!body || !Array.isArray(body.scenes)) return null
   return body.scenes
 }
@@ -109,7 +111,8 @@ export async function loadSceneDetail(id: string, revalidate = 60): Promise<HubP
   const source = id.startsWith('gen-')
     ? `/api/scenes/g/${encodeURIComponent(id)}`
     : `/api/scenes/${encodeURIComponent(id)}`
-  const probe = await hubGetProbe<SceneDetailRawPayload>(source, revalidate)
+  // 详情同样要有界：中枢 tcp 连上但不回包时，默认 0（不设超时）会把 SSR 挂死。
+  const probe = await hubGetProbe<SceneDetailRawPayload>(source, revalidate, 15_000)
   if (probe.status !== 'ok') return probe
   if (!probe.data || !probe.data.scene) return { status: 'failed' }
   return { status: 'ok', data: { scene: probe.data.scene, degraded: probe.data.degraded ?? null } }

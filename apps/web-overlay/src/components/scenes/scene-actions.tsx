@@ -2,7 +2,13 @@
 
 import { useEffect, useState } from 'react'
 import { Heart, Link2, Loader2, Sparkles, Send, X } from 'lucide-react'
-import { readFavoriteIds, toggleFavoriteId, writeFavoriteIds, fetchServerFavoriteIdsOnce, pushServerFavorite, mergeFavoriteIds } from './scene-favorites'
+import {
+  mergeLocalFavoritesIntoServer,
+  queueServerFavorite,
+  readFavoriteIds,
+  toggleFavoriteId,
+  writeFavoriteIds,
+} from './scene-favorites'
 import { safeHref } from '@/lib/safe-url'
 
 /**
@@ -56,13 +62,9 @@ export function SceneFavoriteButton({
     // 登录态才合并到账号：无会话时 BFF 回 401，fetchServerFavoriteIds 返回 null，
     // 保持本机模式即可，不弹错误。
     void (async () => {
-      const server = await fetchServerFavoriteIdsOnce()
-      if (cancelled || !server) return
-      const merged = mergeFavoriteIds(local, server)
-      writeFavoriteIds(merged)
+      const merged = await mergeLocalFavoritesIntoServer()
+      if (cancelled || !merged) return
       setFavorite(merged.includes(sceneId))
-      const missing = local.filter((id) => !server.includes(id))
-      await Promise.all(missing.map((id) => pushServerFavorite(id, true)))
     })()
     return () => {
       cancelled = true
@@ -81,12 +83,9 @@ export function SceneFavoriteButton({
         const next = toggleFavoriteId(readFavoriteIds(), sceneId)
         writeFavoriteIds(next)
         setFavorite(next.includes(sceneId))
-        void (async () => {
-          const server = await pushServerFavorite(sceneId, next.includes(sceneId))
-          if (!server) return
-          writeFavoriteIds(server)
-          setFavorite(server.includes(sceneId))
-        })()
+        // 服务端写串行排队；不拿返回的整份列表回写本地——连点两次时旧响应
+        // 可能把刚取消的状态又覆盖回来，本机状态始终以用户最后一次点击为准。
+        void queueServerFavorite(sceneId, next.includes(sceneId))
       }}
       className={[
         'inline-flex items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors',
@@ -151,11 +150,12 @@ function GeneratePanel() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [result, setResult] = useState<GeneratedScene | null>(null)
+  const [resultQuery, setResultQuery] = useState('')
   const [shareId, setShareId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
-  async function submit(options: { save?: boolean } = {}) {
-    const q = query.trim()
+  async function submit(options: { save?: boolean; q?: string } = {}) {
+    const q = (options.q ?? query).trim()
     if (q.length < 2) {
       setError('至少说两个字想办的事，比如「给猫做生日海报」')
       return
@@ -165,6 +165,7 @@ function GeneratePanel() {
     setError('')
     if (!options.save) {
       setResult(null)
+      setResultQuery('')
       setShareId(null)
     }
     try {
@@ -183,7 +184,10 @@ function GeneratePanel() {
         setError(data.message || '生成失败，稍后再试')
         return
       }
-      if (!options.save) setResult(data.scene)
+      // 保存时也把结果换成服务端刚生成的那份：分享页内容必须与页面展示一致，
+      // 不能拿「旧结果 + 新查询」拼在一起。
+      setResult(data.scene)
+      setResultQuery(q)
       setNotice(data.notice || '')
       if (options.save) {
         if (data.shareId) setShareId(data.shareId)
@@ -196,6 +200,8 @@ function GeneratePanel() {
       else setLoading(false)
     }
   }
+
+  const queryDirty = result !== null && query.trim() !== resultQuery
 
   return (
     <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4">
@@ -216,13 +222,13 @@ function GeneratePanel() {
             }
           }}
           placeholder="例：给猫做一张生日海报 / 把播客剪成短视频"
-          className="h-10 w-full rounded-full border border-border bg-card px-4 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none sm:h-9"
+          className="h-10 w-full min-w-0 flex-1 rounded-full border border-border bg-card px-4 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none sm:h-9"
         />
         <button
           type="button"
           onClick={() => void submit()}
           disabled={loading}
-          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60 sm:min-h-9"
+          className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60 sm:min-h-9"
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Sparkles className="h-4 w-4" aria-hidden />}
           {loading ? '生成中' : '生成'}
@@ -242,13 +248,17 @@ function GeneratePanel() {
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => void submit({ save: true })}
-                disabled={saving}
+                onClick={() => void submit({ save: true, q: resultQuery })}
+                disabled={saving || queryDirty}
+                title={queryDirty ? '输入已改动，先生成新结果再保存' : undefined}
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs text-foreground hover:border-primary/50 disabled:opacity-60"
               >
                 {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Link2 className="h-3.5 w-3.5" aria-hidden />}
                 {saving ? '保存中' : '保存并分享'}
               </button>
+              {queryDirty ? (
+                <span className="text-xs text-pinned-foreground">输入已改动，先点「生成」再保存</span>
+              ) : null}
               {shareId ? (
                 <a
                   href={`/scenes/${shareId}`}

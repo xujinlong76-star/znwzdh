@@ -281,10 +281,88 @@ export async function resolveSceneDetail(
 }
 
 /** 列表口径：全部场景包的摘要（索引页与首页场景区用），与详情同一展开逻辑 */
-const SCENE_RESOLVE_CONCURRENCY = 4;
+const SCENE_RESOLVE_CONCURRENCY = 8;
 /** 场景摘要短 TTL 缓存：与 HTTP cache maxAge=60 同口径，取 30s（半衰期）自愈 */
 const SCENE_SUMMARY_TTL_MS = 30_000;
-const sceneSummaryCache = new WeakMap<AppContext, { at: number; result: Awaited<ReturnType<typeof resolveUncached>> }>();
+/** 跨进程/重启的摘要快照：DB 里存最近一次成功展开，冷启动先出旧快照再后台重建 */
+const SCENE_SUMMARY_STATE_KEY = "scenes.summaries.v1";
+
+type SceneSummaryResult = { scenes: SceneSummaryView[]; retrievalFailed: boolean };
+interface SceneSummarySnapshot extends SceneSummaryResult {
+  version: 1;
+  builtAt: number;
+}
+
+/**
+ * 缓存条目必须同时记录「正在构建的 Promise」：
+ *  - 冷启动时并发进来的多个请求共用同一次展开，避免 24×步骤×查询 被重复跑；
+ *  - 过期后先返回旧结果，同时在后台刷新（stale-while-revalidate），不让一次
+ *    11s 的重建把整页 SSR 顶到超时；
+ *  - 失败不覆盖旧结果，旧快照继续服务，下一次请求再重试。
+ */
+interface SceneSummaryEntry {
+  at: number;
+  result?: SceneSummaryResult;
+  pending?: Promise<SceneSummaryResult>;
+}
+
+const sceneSummaryCache = new WeakMap<AppContext, SceneSummaryEntry>();
+
+function isSceneSummarySnapshot(value: unknown): value is SceneSummarySnapshot {
+  if (!value || typeof value !== "object") return false;
+  const snap = value as Partial<SceneSummarySnapshot>;
+  if (snap.version !== 1 || !Array.isArray(snap.scenes)) return false;
+  if (snap.scenes.length !== SCENE_PACKS.length) return false;
+  return snap.scenes.every(
+    (s) =>
+      !!s &&
+      typeof s.id === "string" &&
+      typeof s.title === "string" &&
+      typeof s.siteCount === "number" &&
+      Array.isArray(s.stepLabels),
+  );
+}
+
+/** 冷启动读 DB 快照：读不到/结构不对/场景数变了都当作没有，走真实展开。 */
+async function readSceneSummarySnapshot(ctx: AppContext): Promise<SceneSummaryResult | null> {
+  try {
+    const snap = await ctx.repo.getSystemState<unknown>(SCENE_SUMMARY_STATE_KEY);
+    if (!isSceneSummarySnapshot(snap)) return null;
+    return { scenes: snap.scenes, retrievalFailed: Boolean(snap.retrievalFailed) };
+  } catch {
+    return null;
+  }
+}
+
+function persistSceneSummarySnapshot(ctx: AppContext, result: SceneSummaryResult): void {
+  const snapshot: SceneSummarySnapshot = { version: 1, builtAt: Date.now(), ...result };
+  try {
+    void ctx.repo.setSystemState(SCENE_SUMMARY_STATE_KEY, snapshot).catch(() => {
+      /* 写快照是 fire-and-forget 的进程内缓存持久化，失败不影响本次展开结果；下次成功写入会覆盖 */
+    });
+  } catch {
+    /* 写快照失败不影响本次结果 */
+  }
+}
+
+function refreshSceneSummaries(ctx: AppContext, entry: SceneSummaryEntry): Promise<SceneSummaryResult> {
+  if (entry.pending) return entry.pending;
+  const pending = resolveUncached(ctx)
+    .then((result) => {
+      entry.result = result;
+      entry.at = Date.now();
+      // 只落「完整召回」的快照：部分步骤检索失败时落盘，重启后会把缺站点的
+      // 半份清单当成正常缓存发出去；失败的结果留在内存，下次请求再试。
+      if (!result.retrievalFailed) persistSceneSummarySnapshot(ctx, result);
+      return result;
+    })
+    .finally(() => {
+      // 只清掉这一次的 Promise；若期间有 newer 请求，finally 不会误清新 Promise（同引用）
+      if (entry.pending === pending) entry.pending = undefined;
+    });
+  entry.pending = pending;
+  return pending;
+}
 
 async function resolveUncached(ctx: AppContext): Promise<{ scenes: SceneSummaryView[]; retrievalFailed: boolean }> {
   // 24 个场景彼此独立：跨步骤去重集合 usedAcrossSteps 是 resolveSceneGroups
@@ -327,10 +405,30 @@ async function resolveUncached(ctx: AppContext): Promise<{ scenes: SceneSummaryV
 
 export async function resolveSceneSummaries(
   ctx: AppContext,
+  opts: { forceRefresh?: boolean } = {},
 ): Promise<{ scenes: SceneSummaryView[]; retrievalFailed: boolean }> {
-  const cached = sceneSummaryCache.get(ctx);
-  if (cached && Date.now() - cached.at < SCENE_SUMMARY_TTL_MS) return cached.result;
-  const result = await resolveUncached(ctx);
-  sceneSummaryCache.set(ctx, { at: Date.now(), result });
-  return result;
+  let entry = sceneSummaryCache.get(ctx);
+  if (!entry) {
+    entry = { at: 0 };
+    sceneSummaryCache.set(ctx, entry);
+  }
+  if (opts.forceRefresh) return refreshSceneSummaries(ctx, entry);
+  if (entry.result && Date.now() - entry.at < SCENE_SUMMARY_TTL_MS) return entry.result;
+  if (!entry.result) {
+    // 进程刚起、内存为空：先读 DB 里上一次成功展开的快照，毫秒级返回并立即后台重建。
+    // 校验场景数/字段，SCENE_PACKS 改过或快照损坏就忽略，绝不拿旧结构冒充新清单。
+    const snapshot = await readSceneSummarySnapshot(ctx);
+    if (snapshot && !entry.result) {
+      entry.result = snapshot;
+      entry.at = 0;
+    }
+  }
+  if (entry.result) {
+    // 过了 TTL（或刚读的是旧快照）也不阻塞：旧结果先出，后台刷新；失败保留旧结果。
+    void refreshSceneSummaries(ctx, entry).catch(() => {
+      /* 过期后后台刷新不阻塞：失败保留旧结果继续服务，下一次请求会重试刷新 */
+    });
+    return entry.result;
+  }
+  return refreshSceneSummaries(ctx, entry);
 }

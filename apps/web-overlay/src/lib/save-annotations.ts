@@ -48,7 +48,7 @@ export interface AnnotationSearchHit {
   matchEnd: number
 }
 
-export interface AnnotationSearchGroup {
+interface AnnotationSearchGroup {
   siteId: string
   siteTitle: string
   siteUrl?: string
@@ -180,7 +180,7 @@ export function makeAnnotationId(): string {
   return `ann-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 }
 
-export interface AddAnnotationInput {
+interface AddAnnotationInput {
   siteId: string
   siteTitle: string
   siteUrl?: string

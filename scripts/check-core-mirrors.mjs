@@ -31,14 +31,26 @@
  *     CI 不加 --baseline，那侧继续按 HEAD 严格判红。
  * 退出码：0 = 一致（或漂移全部早于基线）；1 = 有漂移/缺失；2 = 跑不起来（不是「没查就算过」）。
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { checkMirrors, normalize, overlayPathOf, parseManifest, sourcePathOf, stripBanner } from "./lib/core-mirror.mjs";
-import { gitBuf, readBlobs, refExists } from "./lib/git-blobs.mjs";
+import {
+  checkMirrors,
+  findUnregisteredMirrors,
+  normalize,
+  overlayPathOf,
+  parseManifest,
+  registeredMirrorPairs,
+  sourcePathOf,
+  stripBanner,
+} from "./lib/core-mirror.mjs";
+import { gitBuf, listFiles, readBlobs, refExists } from "./lib/git-blobs.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const MANIFEST = join(ROOT, "scripts", "core-mirrors.json");
+const VENDORED_MANIFEST_REL = "vendored.manifest.json";
+const SOURCE_FILE_RE = /\.ts$/;
+const isSourceFile = (p) => SOURCE_FILE_RE.test(p) && !p.endsWith(".test.ts");
 
 /** 清单需要的全部路径：事实源 + overlay 生成物（去重、保持清单顺序） */
 export function trackedPathsOf(entries) {
@@ -59,6 +71,48 @@ export function trackedPathsOf(entries) {
 export function assess(entries, contents) {
   const io = { exists: (p) => contents.has(p), read: (p) => contents.get(p) };
   return checkMirrors(entries, io, { legs: ["overlay"] });
+}
+
+/**
+ * 未登记副本反向发现 -> 与漂移同形的 failure 记录。
+ * 为什么并进同一闸门：登记制只能守已登记的副本；2026-12-03 深研实证
+ * pinyin-syllables 双份字节相同却不在任何清单（core 改了 overlay 不红）、
+ * arithmetic 双份同导出集仅格式漂移。反向发现让「新增副本必须登记」
+ * 从约定变成闸门。判定纯逻辑在 core-mirror.mjs 的 findUnregisteredMirrors。
+ */
+export function unregisteredFailures({ coreFiles, overlayFiles, manifest, vendoredEntries }) {
+  const findings = findUnregisteredMirrors({
+    coreFiles,
+    overlayFiles,
+    registeredPairs: registeredMirrorPairs(manifest, vendoredEntries),
+  });
+  return findings.map((f) => ({
+    name: f.name,
+    source: f.core,
+    overlay: f.overlay,
+    kind: f.kind,
+    reasons: [
+      f.kind === "unregistered-copy"
+        ? `未登记副本：${f.core} 与 ${f.overlay} 正文逐字节一致但不在 core-mirrors.json / vendored.manifest.json 登记内；登记 verbatim（或 vendored）后跑 node scripts/sync-core-mirrors.mjs`
+        : `疑似已漂移副本：${f.core} 与 ${f.overlay} 同名且导出集全重合（${f.sharedExports.join(", ")}）但正文不同且未登记；登记 verbatim/adapter/external/vendored，或改名消歧`,
+    ],
+  }));
+}
+
+/** 把未登记发现并入 assess 结果（failures 同形，基线分组逻辑可直接复用） */
+export function withUnregistered(result, extraFailures) {
+  if (extraFailures.length === 0) return result;
+  const failures = [...result.failures, ...extraFailures];
+  return { ...result, ok: false, failures };
+}
+
+function parseVendoredEntries(text) {
+  if (!text) return [];
+  try {
+    return JSON.parse(text).entries ?? [];
+  } catch {
+    return [];
+  }
 }
 
 /** 漂移身份：条目名 + 全部根因。刻意不把行号/内容指纹剥掉——见 splitDrift 注释 */
@@ -191,21 +245,49 @@ export function gitExplainIo({ cwd = ROOT } = {}) {
 
 /** 读 HEAD（或任意 ref）的已入库副本 */
 export function run({ ref = "HEAD" } = {}) {
-  const entries = parseManifest(readFileSync(MANIFEST, "utf8")).verbatim;
+  const manifest = parseManifest(readFileSync(MANIFEST, "utf8"));
+  const entries = manifest.verbatim;
   if (!refExists(ref, { cwd: ROOT })) {
     throw new Error(`ref「${ref}」在这个仓库里不存在（还没 fetch？），继续跑只会把「读不到」当成「都漂移」`);
   }
   const contents = readBlobs(ref, trackedPathsOf(entries), { cwd: ROOT });
-  const result = assess(entries, contents);
+  const baseResult = assess(entries, contents);
   if (contents.size === 0) {
     throw new Error(`ref「${ref}」里一个镜像文件都没读到，判定无意义（清单路径错了还是这棵树不存在？）`);
   }
+  const corePaths = listFiles(ref, "packages/core/src", SOURCE_FILE_RE, { cwd: ROOT }).filter(isSourceFile);
+  const overlayPaths = listFiles(ref, "apps/web-overlay/src/lib", SOURCE_FILE_RE, { cwd: ROOT }).filter(isSourceFile);
+  const scanBlobs = readBlobs(ref, [...corePaths, ...overlayPaths, VENDORED_MANIFEST_REL], { cwd: ROOT });
+  const toFiles = (paths) => paths.filter((p) => scanBlobs.has(p)).map((p) => ({ path: p, text: scanBlobs.get(p) }));
+  const result = withUnregistered(
+    baseResult,
+    unregisteredFailures({
+      coreFiles: toFiles(corePaths),
+      overlayFiles: toFiles(overlayPaths),
+      manifest,
+      vendoredEntries: parseVendoredEntries(scanBlobs.get(VENDORED_MANIFEST_REL)),
+    }),
+  );
   return { ref, entries, contents, result };
+}
+
+function walkSourceFiles(dirRel) {
+  const out = [];
+  const walk = (rel) => {
+    for (const entry of readdirSync(join(ROOT, rel), { withFileTypes: true })) {
+      const p = `${rel}/${entry.name}`;
+      if (entry.isDirectory()) walk(p);
+      else if (isSourceFile(p)) out.push(p);
+    }
+  };
+  walk(dirRel);
+  return out;
 }
 
 /** 工作区模式：只用于本地排查（钩子与 CI 的 HEAD 口径不走这里） */
 export function runWorkingTree() {
-  const entries = parseManifest(readFileSync(MANIFEST, "utf8")).verbatim;
+  const manifest = parseManifest(readFileSync(MANIFEST, "utf8"));
+  const entries = manifest.verbatim;
   const contents = new Map();
   for (const p of trackedPathsOf(entries)) {
     if (existsSync(join(ROOT, p))) contents.set(p, readFileSync(join(ROOT, p), "utf8"));
@@ -213,7 +295,20 @@ export function runWorkingTree() {
   if (contents.size === 0) {
     throw new Error(`工作区里一个镜像文件都没读到，判定无意义（${ROOT} 不是仓库根？）`);
   }
-  return { ref: "working-tree", entries, contents, result: assess(entries, contents) };
+  const toFiles = (paths) => paths.map((p) => ({ path: p, text: readFileSync(join(ROOT, p), "utf8") }));
+  const vendoredText = existsSync(join(ROOT, VENDORED_MANIFEST_REL))
+    ? readFileSync(join(ROOT, VENDORED_MANIFEST_REL), "utf8")
+    : null;
+  const result = withUnregistered(
+    assess(entries, contents),
+    unregisteredFailures({
+      coreFiles: toFiles(walkSourceFiles("packages/core/src")),
+      overlayFiles: toFiles(walkSourceFiles("apps/web-overlay/src/lib")),
+      manifest,
+      vendoredEntries: parseVendoredEntries(vendoredText),
+    }),
+  );
+  return { ref: "working-tree", entries, contents, result };
 }
 
 function main(argv) {
@@ -244,6 +339,7 @@ function main(argv) {
     name: p.name,
     source: p.source,
     overlay: p.overlay,
+    kind: p.kind ?? "drift",
     reasons: p.reasons,
   }));
   const baseFailures = base
@@ -339,7 +435,8 @@ function main(argv) {
   } else {
     console.log(
       `✅ core 镜像：${out.ref} 上 ${result.plans.length} 个 verbatim 镜像与事实源逐字节一致` +
-        "（已入库的 core↔overlay 两条腿；apps/web 那条是 gitignore 生成物，由 CI 兜）。",
+        "（已入库的 core↔overlay 两条腿；apps/web 那条是 gitignore 生成物，由 CI 兜）；" +
+        "未登记副本反向扫描无发现。",
     );
   }
   if (verdict !== null) return verdict.rc;

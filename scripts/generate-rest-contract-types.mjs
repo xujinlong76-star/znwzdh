@@ -41,7 +41,19 @@ export async function generate() {
 
 async function main() {
   const check = process.argv.includes("--check");
-  const text = await generate();
+  let text;
+  try {
+    text = await generate();
+  } catch (error) {
+    // 缺依赖时 Node 原生堆栈对判定无用：明确报「未装配」并以退出码 2 区别于
+    // 漂移（1）——聚合入口据此把本链归为 unassembled 而不是假红。
+    if (error && (error.code === "ERR_MODULE_NOT_FOUND" || /Cannot find package/.test(String(error.message)))) {
+      console.error("[rest-contracts] 未装配：依赖未安装，无法加载契约源码（" + String(error.message).split("\n")[0] + "）");
+      console.error("[rest-contracts] 装配：pnpm install --frozen-lockfile");
+      process.exit(2);
+    }
+    throw error;
+  }
   const outPath = resolve(ROOT, OUTPUT_RELATIVE_PATH);
 
   if (check) {

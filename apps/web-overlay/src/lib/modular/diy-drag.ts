@@ -55,7 +55,7 @@ export const KEYBOARD_DRAG_INSTRUCTIONS =
 /** Phase 3：悬停中心热区触发合并文件夹的最短驻留时长（防误触） */
 export const MERGE_HOVER_DELAY_MS = 400
 
-export type CardHoverZone = 'left' | 'center' | 'right'
+type CardHoverZone = 'left' | 'center' | 'right'
 
 /**
  * 精准分区「排序意图」与「合并意图」：
@@ -134,7 +134,7 @@ export interface DiyPaletteDragData {
   title: string
 }
 
-export type DiyDragData =
+type DiyDragData =
   | DiyCardDragData
   | DiyCategoryDropData
   | DiyWidgetDragData
@@ -156,7 +156,7 @@ export function readDiyDragData(entity: { data?: unknown } | null | undefined): 
   return data as DiyDragData
 }
 
-export interface ResolveCardDropInput {
+interface ResolveCardDropInput {
   source: DiyCardDragData | null | undefined
   target: DiyCategoryDropData | null | undefined
   /** 排版编辑模式是否开启（跨分类重归类只在编辑态允许） */
@@ -165,7 +165,7 @@ export interface ResolveCardDropInput {
   targetHasSite: boolean
 }
 
-export type ResolveCardDropResult =
+type ResolveCardDropResult =
   | { action: 'collect'; reason: string }
   | { action: 'reclassify'; reason: string }
   | { action: 'noop'; reason: string }
@@ -198,7 +198,7 @@ export function resolveCardDrop(input: ResolveCardDropInput): ResolveCardDropRes
   return { action: 'noop', reason: '同分类内拖动不改变顺序，请用卡片菜单移动' }
 }
 
-export type CardSortDropPlan =
+type CardSortDropPlan =
   | {
       action: 'reorder'
       containerId: string
@@ -308,7 +308,7 @@ export function resolveCardSortDrop(input: {
   return { action: 'noop', reason: '位置没有变化' }
 }
 
-export interface ResolveCategoryDropIndexInput {
+interface ResolveCategoryDropIndexInput {
   /** 拖拽源在移动前列表里的序号 */
   fromIndex: number
   /** 落点目标在移动前列表里的序号 */
@@ -342,7 +342,7 @@ export function resolveCategoryDropIndex(input: ResolveCategoryDropIndexInput): 
 
 export type CardMoveDirection = 'up' | 'down' | 'top' | 'bottom'
 
-export interface MoveCardInDisplayedOrderInput {
+interface MoveCardInDisplayedOrderInput {
   /** 当前分类渲染出来的卡片 id（置顶在前，其余按原序） */
   displayedIds: string[]
   /** 当前分类的置顶 id 列表（顺序即置顶区内的显示顺序） */
@@ -351,7 +351,7 @@ export interface MoveCardInDisplayedOrderInput {
   direction: CardMoveDirection
 }
 
-export interface MoveCardInDisplayedOrderResult {
+interface MoveCardInDisplayedOrderResult {
   /** 写回 pinnedSiteIdsByCategory[categoryId] 的新列表 */
   pinnedIds: string[]
   /** 移动后该卡在显示列表里的序号（供播报与焦点还原） */
@@ -397,7 +397,7 @@ export function moveCardInDisplayedOrder(
   return { pinnedIds: nextPinned, toIndex }
 }
 
-export type DragAnnouncementPhase = 'start' | 'over' | 'end' | 'cancel' | 'nochange'
+type DragAnnouncementPhase = 'start' | 'over' | 'end' | 'cancel' | 'nochange'
 
 /**
  * 从 dnd-kit 默认插件里去掉 Accessibility（W2-8）：它的英文播报与这里的
@@ -419,7 +419,7 @@ export function withoutAccessibilityPlugin<T>(plugins: readonly T[]): T[] {
   })
 }
 
-export interface DragAnnouncementInput {
+interface DragAnnouncementInput {
   title: string
   fromLabel?: string
   toLabel?: string

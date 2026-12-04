@@ -979,7 +979,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                                 type="button"
                                                 onClick={() => selectPlatform(pf.id)}
                                                 className={cn(
-                                                    'px-2 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer',
+                                                    'min-h-6 px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer',
                                                     isSelected
                                                         ? 'bg-background text-foreground shadow-2xs font-semibold'
                                                         : 'text-muted-foreground hover:text-foreground'
@@ -1014,7 +1014,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                                 type="button"
                                                 onClick={() => selectDuration(dur.id as any)}
                                                 className={cn(
-                                                    'px-2 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer',
+                                                    'min-h-6 px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer',
                                                     isSelected
                                                         ? 'bg-background text-foreground shadow-2xs font-semibold'
                                                         : 'text-muted-foreground hover:text-foreground'

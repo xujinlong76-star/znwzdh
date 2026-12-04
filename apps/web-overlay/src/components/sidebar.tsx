@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, memo } from 'react'
+import { useState, useEffect, useCallback, memo, useId } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import dynamic from 'next/dynamic'
@@ -120,6 +120,9 @@ export const Sidebar = memo(function Sidebar({
   /* 侧栏不再渲染通知铃铛：订阅源只保留顶栏一处（见页脚注释）。 */
   /* 2026-11-21：侧栏铃铛已移除，未读订阅与角标文案随之删掉——
      同一个订阅源现在只服务顶栏铃铛一处，避免两处红点不同步。 */
+  /* 桌面侧栏与移动抽屉同页双挂载：子分类展开区 id 必须带实例前缀，
+     否则 subcategory-* 重复（DS1204-D videos 实测 12 处）且 aria-controls 串扰。 */
+  const uid = useId().replace(/:/g, '')
   const { collapsedCategoryIds, hiddenCategoryIds, expandCategory } = useHomeDIY()
   const { isModuleHidden, isCategoryHidden, isSubcategoryHidden, bypassMaskTemporarily } = useFeatureMask()
 
@@ -750,7 +753,7 @@ export const Sidebar = memo(function Sidebar({
                     onClick={() => toggleCategory(category.id)}
                     aria-label={isExpanded ? `折叠分类：${category.title}` : `展开分类：${category.title}`}
                     aria-expanded={isExpanded}
-                    aria-controls={`subcategory-${category.id}`}
+                    aria-controls={`subcategory-${uid}-${category.id}`}
                   >
                     {isExpanded ? (
                       <ChevronDown className="h-3.5 w-3.5" />
@@ -763,7 +766,7 @@ export const Sidebar = memo(function Sidebar({
 
               {visibleSubCategories.length > 0 && (
                 <div
-                  id={`subcategory-${category.id}`}
+                  id={`subcategory-${uid}-${category.id}`}
                   className={cn(
                     "grid transition-all duration-[--duration-base] ease-in-out",
                     isExpanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"

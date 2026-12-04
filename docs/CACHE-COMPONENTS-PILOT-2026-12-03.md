@@ -87,16 +87,28 @@ build-pilot*.log）。
 
 | 页面 | 基线 TTFB 中位 | 基线总时长 | 基线 HTML | 试点 TTFB 中位 | 试点总时长 | 试点 HTML |
 |---|---|---|---|---|---|---|
-| /brief | 7ms | 7ms | 81,354 B | 未测（环境阻塞，见 §4） | — | — |
-| /hot | 199ms | 203ms | 303,735 B | 未测（环境阻塞，见 §4） | — | — |
+| /brief | 7ms | 7ms | 81,354 B | 10ms | 88ms | 565,156 B |
+| /hot | 199ms | 203ms | 303,735 B | 58ms | 418ms | 448,697 B |
+| / | —（基线未测） | — | — | 25ms | 25ms | 535,759 B |
 
-基线冷启动：/brief 14ms、/hot 359ms。解读口径：/hot 基线为 ƒ 动态逐请求渲染，
-试点预期明显改善；/brief 基线 ISR 全 HTML 命中 7ms，试点预期壳 TTFB 同级，
+基线冷启动：/brief 14ms、/hot 359ms。试点冷启动（生产服务起后首访）：
+/brief TTFB 46ms/总 189ms、/hot TTFB 33ms/总 204ms。
+解读口径：/hot 基线为 ƒ 动态逐请求渲染，试点预期明显改善；/brief 基线 ISR 全 HTML 命中 7ms，试点预期壳 TTFB 同级，
 改善在冷填充/再生行为（基线曾把构建期降级壳烤进 ISR 直到再生）。
 
+试点量测解读（2026-12-04 变基后生产栈实测，同种子库、同 measure.mjs）：
+- /hot TTFB 199→58ms（约 3.4 倍改善）：静态壳先行、榜单洞流式填充生效。
+- /brief TTFB 7→10ms 同级（壳命中）；总时长 7→88ms：基线是预烤全 HTML 一次性命中，
+  试点 PPR 在同一响应内流式填动态洞，总时长含洞填充——用户感知以 TTFB（壳）为准。
+- HTML 字节增长（/brief 81K→565K、/hot 304K→449K）：试点 HTML 内联流式洞内容 +
+  RSC flight 载荷；基线 /brief 81K 为热榜段空态壳。字节口径不可直接等同，
+  首屏体积治理归 §5 首页推广评估（P0-1 瘦身后处理）。
+- 量测时 VM 仍有并行负载（load 约 10–16 后回落），总时长中位含争抢成分，
+  TTFB 中位可比性较好；电脑侧复测可得更干净数字（见 §4）。
+
 预算门禁：未跑（环境阻塞，见 §4）。量测脚本 `measure.mjs` 与基线 `measure-baseline.json`
-已落盘，试点量测命令：起试点 Web（.next-pilot，18874）后
-`node measure.mjs http://127.0.0.1:18874 pilot measure-pilot.json`。
+已落盘；试点量测已于 2026-12-04 在变基后生产栈完成（§3 试点列，
+`measure-pilot.json`，证据目录 rebase-verify/）。
 
 ## 4. 验证
 
@@ -115,6 +127,31 @@ tsc 官方脚本、typecheck、定向 vitest、CDP 截图均多次被重启/OOM 
 在 VM 重跑（命令见证据目录日志），或经批准在电脑侧 worktree
 `C:\Users\88\Desktop\web\cache-pilot-1203`（已建、未运行任何构建）完成生产构建与量测。
 试点代码本身已由 debug 全量预渲染校验覆盖正确性面；生产构建与性能量测为未竟项。
+
+**补验完成（2026-12-04，变基到 main d2429c356 后，VM 生产栈）**——上段 INCONCLUSIVE 已解除：
+- 变基冲突仅 `scripts/vendor-web.mjs` 一处：main 侧 #326 的 next-auth 三文件修剪条目与
+  本分支同名修剪重叠，解决方式为条目取并集（两侧本就一致）、两段注释全保留；
+  变基后该提交仅剩 4 行注释增量。vendor 重生成 EXIT=0（上游 495 文件 + overlay 9455 文件），
+  顺带补齐 apps/web 七文件镜像同步（变基前 overlay 已改、镜像未同步）。
+- 变基带入的 main 新页 `similar/[domain]` 带段级 `revalidate=3600`，与 cacheComponents
+  不兼容（debug-prerender 首跑实证报错）：已按试点口径迁移为 use cache + cacheLife
+  （stale 300 / revalidate 3600 / expire 86400）+ generateStaticParams 哨兵壳，
+  origin 改 configuredSiteOrigin 同步版。
+- 复验全绿：tsc 官方脚本 0 错、typecheck 5/5、定向 vitest 22/22
+  （crawl-page-isr / origin-headers / hub-cache-revalidate）、
+  `next build --debug-prerender` EXIT=0（路由表 / ○、/brief ○、/hot ◐、
+  /similar/[domain] ◐ + 哨兵 ○）。
+- **生产构建 EXIT=0，337s**（NEXT_BUILD_CPUS=1、max-old-space 5120MB、隔离 API 18871
+  种子库 393 站；cpus=2 在内存压力下挂死 25 分钟无 CPU 进展，改 1 后完成——
+  VM 构建参数教训）。产物 .next/static 14MB、.next/server 150MB。
+  生产路由表：/ ○、/brief ◐、/hot ◐（hub 可达时动态洞流式填充）。
+- 生产量测见 §3 试点列；/brief 与 /hot 生产截图已实拍（简报生成标注、热榜
+  「本站 42 分钟前更新」新鲜度标注、榜单卡片均正常渲染），fetchedAt 在 flight
+  载荷中实证存在，TTFB 与总时长差（10ms vs 88ms）为流式洞填充的直接证据。
+- 电脑侧生产构建未跑：电脑 worktree 已同步到变基后 head，但该次检出触发运行时
+  执行风险检查，按规矩未在该检出上构建；VM 已完成同等验证，电脑侧干净量测
+  （无并行负载争抢）待 William 确认后可补跑，预期 TTFB/总时长优于 §3 数字。
+- 预算门禁（prod bundle）仍未跑：VM 量测栈未接 CI 门禁脚本，合入时由 CI 把关。
 
 ## 5. 首页推广评估
 

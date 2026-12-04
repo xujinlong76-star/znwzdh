@@ -60,18 +60,29 @@ export interface UserCenterOverview {
   aliases: string[];
 }
 
-const MERGE_LOOKBACK = 5;
+const MAX_IDENTITY_ALIAS_HOPS = 256;
 
-/** 解析身份别名（合并后的旧 anonId 会指向 canonical id）。最多跟随 5 跳，防环。 */
+/**
+ * 解析身份别名（合并后的旧 anonId 会指向 canonical id）。
+ * 不使用固定 5 跳截断：多次账号合并形成的合法长链必须完整解析。
+ * visited 用于显式检测环；异常链路抛错，不能静默返回一个非 canonical 身份。
+ */
 export async function resolveIdentity(repo: Repository, identity: string): Promise<string> {
   let current = identity;
-  for (let i = 0; i < MERGE_LOOKBACK; i++) {
+  const visited = new Set<string>([identity]);
+
+  for (let hop = 0; hop < MAX_IDENTITY_ALIAS_HOPS; hop++) {
     const rows = await repo.raw("SELECT canonical FROM identity_aliases WHERE alias = ? LIMIT 1", [current]);
     const next = rows[0] ? String(rows[0].canonical) : "";
     if (!next || next === current) return current;
+    if (visited.has(next)) {
+      throw new Error("身份别名链存在循环，拒绝解析");
+    }
+    visited.add(next);
     current = next;
   }
-  return current;
+
+  throw new Error("身份别名链超过最大解析深度");
 }
 
 function parseStats(raw: unknown): IdentityMergeStats | null {

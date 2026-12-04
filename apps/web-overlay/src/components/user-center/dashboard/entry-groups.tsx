@@ -71,7 +71,7 @@ export function countWatchlistEntries(raw: string | null | undefined): number {
 export function resolveWatchlistBadge(count: number): string {
   return count > 0 ? `${count} 部在追` : WATCHLIST_DEFAULT_BADGE
 }
-export type PluginCatalogFetcher = (params: { limit: number }) => Promise<{ total: number }>
+type PluginCatalogFetcher = (params: { limit: number }) => Promise<{ total: number }>
 
 /**
  * U-92：插件徽章取数（effect 侧调这里，首漆不阻塞）。
@@ -255,7 +255,7 @@ const GROUPS: readonly GroupDefinition[] = [
   },
 ] as const
 
-export interface EntryGroupsProps {
+interface EntryGroupsProps {
   favoritesCount?: number
   installedPluginsCount?: number
   searchesCount?: number

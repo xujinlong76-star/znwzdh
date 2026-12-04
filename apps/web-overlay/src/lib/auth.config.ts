@@ -28,7 +28,7 @@ type NextAuthConfig = {
  * 换成 `Record<string, unknown>` 后 `token.sub` 变成 unknown，赋值时全部报错。
  * 显式声明 = 保留原有的类型安全，而不是用 as 糊过去。
  */
-export interface AuthTokenShape {
+interface AuthTokenShape {
   sub?: string
   role?: string
   provider?: string
@@ -39,7 +39,7 @@ export interface AuthTokenShape {
 }
 
 /** 登录用户形状（替代 next-auth 的 `interface User` 模块增强）。 */
-export interface AuthUserShape {
+interface AuthUserShape {
   id?: string
   role?: string
   name?: string | null
@@ -227,8 +227,6 @@ export function sessionGovernanceFromToken(token: object): SessionGovernance {
   return governance
 }
 
-/** 对外导出的配置形状（auth-handler 的入参口径，顺带避免各处重复声明）。 */
-export type AuthConfigShape = NextAuthConfig
 
 export const authConfig = {
   secret: authSecret,

@@ -1,7 +1,7 @@
 import type { NavigationSubItem } from '@/types/navigation'
 import { getBrowserStorage } from '@/lib/browser-storage'
 
-export interface UserPlaylist {
+interface UserPlaylist {
   id: string
   title: string
   description?: string

@@ -10,7 +10,7 @@
  * 要全局精确配额得放到共享存储里，而不是在进程内造一个假全局。
  */
 
-export interface StreamBudgetOptions {
+interface StreamBudgetOptions {
   /** 进程级并发流上限 */
   maxConcurrent: number
   /** 单调用方（按 IP 归并）在一个窗口内允许的请求数 */
@@ -22,7 +22,7 @@ export interface StreamBudgetOptions {
 }
 
 /** 拒绝原因：限流（调用方自己打得太快）与饱和（进程并发满了）给不同的状态码 */
-export type StreamBudgetDenial = "rate_limited" | "saturated"
+type StreamBudgetDenial = "rate_limited" | "saturated"
 
 export class StreamBudget {
   private readonly maxConcurrent: number;

@@ -9,9 +9,9 @@
 
 import type { VideoTranscriptItem } from '@/types/navigation'
 
-export type SupportedLanguage = 'zh' | 'en' | 'ja' | 'de'
+type SupportedLanguage = 'zh' | 'en' | 'ja' | 'de'
 
-export interface BilingualCue {
+interface BilingualCue {
   id: string
   startSec: number
   endSec: number

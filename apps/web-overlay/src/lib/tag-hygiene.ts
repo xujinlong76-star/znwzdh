@@ -277,7 +277,7 @@ export function isPollutedTag(tag: string, categoryNames: ReadonlySet<string>): 
   return false
 }
 
-export interface FilterDisplayTagsOptions {
+interface FilterDisplayTagsOptions {
   /** 可选：限制单卡最多展示标签数（如 3 个） */
   maxTags?: number
   /** 是否将正交决策属性标签优先排在前面（默认 true） */

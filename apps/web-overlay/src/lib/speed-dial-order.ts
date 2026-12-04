@@ -33,7 +33,7 @@ export interface SpeedDialSite extends DialSite {
   isRecent?: boolean
 }
 
-export interface ComputeSpeedDialSitesArgs {
+interface ComputeSpeedDialSitesArgs {
   allSites: DialSite[]
   speedDialPinnedIds?: readonly string[]
   recentVisits?: ReadonlyArray<{ id: string; href: string }>

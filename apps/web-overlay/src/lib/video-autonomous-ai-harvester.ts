@@ -60,7 +60,7 @@ export interface VideoQuizQuestion {
   chapterTitle?: string
 }
 
-export interface AISanitizedCourse {
+interface AISanitizedCourse {
   cleanTitle: string
   cleanDescription: string
   overview: string
@@ -77,7 +77,7 @@ export interface AutonomousHarvestLogEntry {
   details?: Record<string, any>
 }
 
-export interface AutonomousHarvestRunOptions {
+interface AutonomousHarvestRunOptions {
   dryRun?: boolean
   forceCategory?: string
   includeMultiPlatform?: boolean

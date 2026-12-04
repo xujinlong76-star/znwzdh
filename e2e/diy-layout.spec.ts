@@ -115,6 +115,26 @@ async function getCardIdsInBlock(block: Locator): Promise<string[]> {
   );
 }
 
+/**
+ * 展开区块内全部子组的「展开全部」截断。
+ * 子组默认只渲染前 N 张（navigation-category-section 的 slice limit），
+ * 扩站后子组站点数超过 limit 时，DOM 卡片计数与真实站点数脱钩：
+ * 在组首插入一张卡，渲染数仍是 limit（末尾一张被挤出窗口）。
+ * 计数型断言前先全展开，渲染数才等于真实数。
+ */
+async function expandBlockFully(block: Locator) {
+  const expandBtns = block.getByRole('button', { name: /展开全部/ });
+  for (let guard = 0; guard < 20; guard++) {
+    const count = await expandBtns.count();
+    if (count === 0) return;
+    await expandBtns.first().click();
+    await expect
+      .poll(async () => expandBtns.count(), { timeout: 5_000 })
+      .toBeLessThan(count)
+      .catch(() => {});
+  }
+}
+
 /** 将前两块设为 6+6 左右并排（优先直接用右侧边缩放手柄 e，再拖块 B 抓手到块 A 右侧） */
 async function arrangeFirstTwoSideBySide(page: Page) {
   const blockA = page.getByTestId('layout-block').nth(0);
@@ -247,6 +267,10 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
 
     const sourceBlock = page.getByTestId('layout-block').nth(0);
     const targetBlock = page.getByTestId('layout-block').nth(1);
+
+    // 计数前展开两块全部子组：子组渲染截断会让 DOM 卡数与真实站点数脱钩
+    await expandBlockFully(sourceBlock);
+    await expandBlockFully(targetBlock);
 
     const srcBefore = await getCardIdsInBlock(sourceBlock);
     const dstBefore = await getCardIdsInBlock(targetBlock);

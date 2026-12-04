@@ -49,9 +49,9 @@ export function RouteError({
           <AlertTriangle className="w-6 h-6" />
         </div>
         <div className="space-y-1">
-          <h2 id="route-error-title" className="text-base font-semibold">
+          <h1 id="route-error-title" className="text-base font-semibold">
             {scope ? scope + '加载失败' : '这部分内容加载失败'}
-          </h2>
+          </h1>
           <p className="text-sm font-medium">{crash.title}</p>
           <p className="text-sm text-muted-foreground">{crash.hint}</p>
         </div>

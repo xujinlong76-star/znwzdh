@@ -17,6 +17,7 @@ import { sendWebhookAlert, ALERT_DEDUPE_WINDOW_MS } from "./alerts.ts";
 import { createStoreAlertDeduper } from "./alert-dedupe.ts";
 import { reconcileVideoCatalogOnBoot } from "./video-catalog-boot.ts";
 import { ensureNavigationShardsFresh } from "./storage.ts";
+import { resolveSceneSummaries } from "./scene-resolve.ts";
 
 // 本地/容器启动时加载仓库根目录的 .env（Node 原生能力，零依赖）。
 // 注意：dev-all 以 apps/api 为 CWD 启动，默认的 loadEnvFile() 会找 apps/api/.env，
@@ -78,6 +79,20 @@ process.on("SIGINT", () => void shutdown("SIGINT"));
 process.on("SIGTERM", () => void shutdown("SIGTERM"));
 
 await app.listen({ port: config.port, host: config.host });
+
+// 场景包摘要启动预热：24 个场景 × 三步 × 检索词首次展开约 6–12s（SQLite 冷缓存），
+// 而 web 页面取数有 10s 超时。listen 后再异步预热，首个访问和预热共用同一个
+// in-flight Promise，不会重复展开；NAVHUB_SCENES_WARM_ON_BOOT=0 可关闭。
+if (process.env.NAVHUB_SCENES_WARM_ON_BOOT !== "0") {
+  const warmStartedAt = Date.now();
+  void resolveSceneSummaries(ctx)
+    .then(() => {
+      console.info(`[navhub] 场景包预热完成：${Date.now() - warmStartedAt}ms`);
+    })
+    .catch((err) => {
+      console.warn("[navhub] 场景包预热失败（不影响启动，首次请求会重试）：", err);
+    });
+}
 
 // 启动横幅：把"能不能用 AI"这类关键信息直接打出来，便于排障
 console.info("=".repeat(64));

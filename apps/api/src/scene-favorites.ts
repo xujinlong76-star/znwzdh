@@ -41,9 +41,17 @@ export async function addSceneFavorite(repo: Repository, identity: string, scene
   const now = Date.now();
   const sqlite = sqliteOf(repo);
   if (sqlite) {
+    // created_at 既做时间戳也做同身份内的插入序：同一毫秒内连点两次收藏，
+    // 单靠 Date.now() 会得到相同值，DESC 排序退化成按 scene_id 字母序，
+    // 「最近收藏」顺序就乱了。用单条 SQL 取该身份当前最大值 +1，原子地
+    // 保证每次新增都严格大于上一条（并发插入也只会得到两个不同值）。
     sqlite
-      .prepare("INSERT INTO scene_favorites (identity, scene_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING")
-      .run(identity, sceneId, now);
+      .prepare(
+        `INSERT INTO scene_favorites (identity, scene_id, created_at)
+         VALUES (?, ?, MAX(?, COALESCE((SELECT MAX(created_at) FROM scene_favorites WHERE identity = ?), 0) + 1))
+         ON CONFLICT DO NOTHING`,
+      )
+      .run(identity, sceneId, now, identity);
     return;
   }
   const db = repo.db as unknown as {
@@ -52,7 +60,9 @@ export async function addSceneFavorite(repo: Repository, identity: string, scene
   };
   if (db.dialect === "pg" && db.pg) {
     await db.pg.query(
-      "INSERT INTO scene_favorites (identity, scene_id, created_at) VALUES ($1, $2, $3) ON CONFLICT (identity, scene_id) DO NOTHING",
+      `INSERT INTO scene_favorites (identity, scene_id, created_at)
+       VALUES ($1, $2, GREATEST($3, COALESCE((SELECT MAX(created_at) FROM scene_favorites WHERE identity = $1), 0) + 1))
+       ON CONFLICT (identity, scene_id) DO NOTHING`,
       [identity, sceneId, now],
     );
   }

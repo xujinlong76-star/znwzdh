@@ -766,7 +766,7 @@ export async function buildServer(ctx: AppContext) {
   await app.register(historyRoutes, { ctx });
   await app.register(profileRoutes, { ctx });
   await app.register(meRoutes, { ctx });
-await app.register(meSceneRoutes, { ctx });
+  await app.register(meSceneRoutes, { ctx });
   await app.register(vaultRoutes, { ctx });
   await app.register(crdtRoutes, { ctx });
   await app.register(identityRoutes, { ctx });
@@ -803,7 +803,7 @@ await app.register(meSceneRoutes, { ctx });
   await app.register(compareSnapshotsRoutes, { ctx });
   await app.register(compareShareRoutes, { ctx });
   await app.register(scenesRoutes, { ctx });
-await app.register(sceneReviewRoutes, { ctx });
+  await app.register(sceneReviewRoutes, { ctx });
   await app.register(hotlistRoutes, { ctx });
   await app.register(dramaCalendarRoutes, { ctx });
   await app.register(dramaRankingsRoutes, { ctx });

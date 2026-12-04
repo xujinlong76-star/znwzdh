@@ -281,10 +281,42 @@ export async function resolveSceneDetail(
 }
 
 /** 列表口径：全部场景包的摘要（索引页与首页场景区用），与详情同一展开逻辑 */
-const SCENE_RESOLVE_CONCURRENCY = 4;
+const SCENE_RESOLVE_CONCURRENCY = 8;
 /** 场景摘要短 TTL 缓存：与 HTTP cache maxAge=60 同口径，取 30s（半衰期）自愈 */
 const SCENE_SUMMARY_TTL_MS = 30_000;
-const sceneSummaryCache = new WeakMap<AppContext, { at: number; result: Awaited<ReturnType<typeof resolveUncached>> }>();
+
+type SceneSummaryResult = { scenes: SceneSummaryView[]; retrievalFailed: boolean };
+
+/**
+ * 缓存条目必须同时记录「正在构建的 Promise」：
+ *  - 冷启动时并发进来的多个请求共用同一次展开，避免 24×步骤×查询 被重复跑；
+ *  - 过期后先返回旧结果，同时在后台刷新（stale-while-revalidate），不让一次
+ *    11s 的重建把整页 SSR 顶到超时；
+ *  - 失败不覆盖旧结果，旧快照继续服务，下一次请求再重试。
+ */
+interface SceneSummaryEntry {
+  at: number;
+  result?: SceneSummaryResult;
+  pending?: Promise<SceneSummaryResult>;
+}
+
+const sceneSummaryCache = new WeakMap<AppContext, SceneSummaryEntry>();
+
+function refreshSceneSummaries(ctx: AppContext, entry: SceneSummaryEntry): Promise<SceneSummaryResult> {
+  if (entry.pending) return entry.pending;
+  const pending = resolveUncached(ctx)
+    .then((result) => {
+      entry.result = result;
+      entry.at = Date.now();
+      return result;
+    })
+    .finally(() => {
+      // 只清掉这一次的 Promise；若期间有 newer 请求，finally 不会误清新 Promise（同引用）
+      if (entry.pending === pending) entry.pending = undefined;
+    });
+  entry.pending = pending;
+  return pending;
+}
 
 async function resolveUncached(ctx: AppContext): Promise<{ scenes: SceneSummaryView[]; retrievalFailed: boolean }> {
   // 24 个场景彼此独立：跨步骤去重集合 usedAcrossSteps 是 resolveSceneGroups
@@ -328,9 +360,16 @@ async function resolveUncached(ctx: AppContext): Promise<{ scenes: SceneSummaryV
 export async function resolveSceneSummaries(
   ctx: AppContext,
 ): Promise<{ scenes: SceneSummaryView[]; retrievalFailed: boolean }> {
-  const cached = sceneSummaryCache.get(ctx);
-  if (cached && Date.now() - cached.at < SCENE_SUMMARY_TTL_MS) return cached.result;
-  const result = await resolveUncached(ctx);
-  sceneSummaryCache.set(ctx, { at: Date.now(), result });
-  return result;
+  let entry = sceneSummaryCache.get(ctx);
+  if (!entry) {
+    entry = { at: 0 };
+    sceneSummaryCache.set(ctx, entry);
+  }
+  if (entry.result && Date.now() - entry.at < SCENE_SUMMARY_TTL_MS) return entry.result;
+  if (entry.result) {
+    // 过了 TTL 也不阻塞：旧快照先出，后台刷新；失败保留旧结果。
+    void refreshSceneSummaries(ctx, entry).catch(() => undefined);
+    return entry.result;
+  }
+  return refreshSceneSummaries(ctx, entry);
 }

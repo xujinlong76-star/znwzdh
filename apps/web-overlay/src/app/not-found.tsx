@@ -53,6 +53,11 @@ const ICONS: Record<RecoveryIcon, LucideIcon> = {
   marketplace: Puzzle,
 }
 
+/**
+ * 全站 404 页：展示未找到路径与回首页等恢复入口。
+ *
+ * 挂载后才展示真实路径，避免静态预渲染的占位路径触发水合报错。
+ */
 export default function NotFound() {
   const rawPathname = usePathname()
   const [mounted, setMounted] = useState(false)

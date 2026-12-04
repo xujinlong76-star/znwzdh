@@ -91,6 +91,7 @@ const RecentActivity = dynamic(
   },
 )
 
+// 最近操作懒加载容器：滚动进入视口（提前 600px）才渲染列表。
 function DeferredRecentActivity({ items }: { items: ActivityItem[] }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const focusOnLoadRef = useRef(false)
@@ -123,6 +124,7 @@ function DeferredRecentActivity({ items }: { items: ActivityItem[] }) {
     return () => observer.disconnect()
   }, [ready])
 
+  // 手动触发最近操作列表加载（并把焦点还给容器）。
   const load = () => {
     focusOnLoadRef.current = true
     setReady(true)
@@ -179,6 +181,13 @@ function moveRadioSelection(event: KeyboardEvent<HTMLDivElement>) {
   target.click()
 }
 
+/**
+ * 设置摘要卡片：展示当前偏好，并可开关小猫挂件。
+ *
+ * @param settings 用户设置模型
+ * @param local 是否仅本机设置
+ * @param onPatch 设置变更回调
+ */
 function SettingsSummary({
   settings,
   local,
@@ -193,7 +202,9 @@ function SettingsSummary({
   const [catEnabled, setCatEnabled] = useState(true)
   useEffect(() => {
     setCatEnabled(loadXiaomaomaoEnabled())
+    // 同步小猫挂件开关的本机状态。
     const sync = () => setCatEnabled(loadXiaomaomaoEnabled())
+    // 跨标签页 storage 事件变化时同步小猫挂件开关。
     const onStorage = (ev: StorageEvent) => {
       if (ev.key && ev.key !== XIAOMAOMAO_ENABLED_STORAGE_KEY) return
       sync()
@@ -206,6 +217,7 @@ function SettingsSummary({
     }
   }, [])
 
+  // 切换小猫挂件开关并写回本机。
   const toggleCatEnabled = () => {
     const next = !catEnabled
     setXiaomaomaoEnabled(next)
@@ -454,6 +466,7 @@ function GrowthBanner() {
   const [profile, setProfile] = useState<GrowthProfile | null>(null)
 
   useEffect(() => {
+    // 重读成长档案，失败置空。
     const refresh = () => {
       try {
         setProfile(loadGrowthProfile())
@@ -537,6 +550,11 @@ function GrowthBanner() {
   )
 }
 
+/**
+ * 用户中心主视图：概览、设置、最近操作与成长面板。
+ *
+ * @param initialOverview 服务端首帧概览（可能为 null）
+ */
 export function MeView({ initialOverview }: { initialOverview: MeOverview | null }) {
   const favorites = useFavorites()
   const { toast } = useToast()
@@ -598,6 +616,7 @@ export function MeView({ initialOverview }: { initialOverview: MeOverview | null
   }, [reload])
 
   useEffect(() => {
+    // 身份合并 / 变更事件后重载一次概览。
     const onMerged = () => void reloadOnce()
     window.addEventListener('navhub_identity_merged', onMerged)
     window.addEventListener('navhub_identity_changed', onMerged)

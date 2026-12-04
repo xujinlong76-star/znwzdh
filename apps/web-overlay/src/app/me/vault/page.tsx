@@ -38,6 +38,7 @@ import {
 
 type ViewState = 'loading' | 'ready' | 'error'
 
+// 金库记录时间格式化为中文日期时间（Asia/Shanghai），非法值返回破折号。
 function formatTime(ts: number): string {
   if (!ts) return '—'
   try {
@@ -47,6 +48,7 @@ function formatTime(ts: number): string {
   }
 }
 
+// 密文长度格式化为 B / KB 显示。
 function cipherSize(payload: string): string {
   try {
     const bytes = new TextEncoder().encode(payload).length
@@ -56,6 +58,11 @@ function cipherSize(payload: string): string {
   }
 }
 
+/**
+ * 云端金库页：查看加密备份记录，可删除整库。
+ *
+ * 数据来源：fetchCloudVault（按浏览器身份取云端金库）。
+ */
 export default function VaultPage() {
   const { toast } = useToast()
   const identityReady = useIdentityReady()

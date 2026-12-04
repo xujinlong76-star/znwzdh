@@ -20,6 +20,9 @@ const AddItemFormImpl = dynamic(() => import('./AddItemForm.impl').then((mod) =>
   ),
 })
 
+/**
+ * 添加/编辑导航子项表单：实际实现在 ./AddItemForm.impl。
+ */
 export function AddItemForm(props: AddItemFormProps) {
   return <AddItemFormImpl {...props} />
 }

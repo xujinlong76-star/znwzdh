@@ -48,6 +48,9 @@ async function move(request: Request, args: { params: Promise<{ id: string }> },
 
 
 
+/**
+ * POST /api/navigation/[id]/move-to-bottom：把导航项移到末位（见 move）。
+ */
 export async function POST(request: Request, args: { params: Promise<{ id: string }> }) {
   return move(request, args, 'bottom')
 }

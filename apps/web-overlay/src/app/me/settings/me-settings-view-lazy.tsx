@@ -26,6 +26,7 @@ const MeSettingsView = dynamic(
   },
 )
 
+// 设置视图懒加载包装：首屏只渲染骨架，设置视图按需加载。
 export function MeSettingsViewLazy() {
   return <MeSettingsView />
 }

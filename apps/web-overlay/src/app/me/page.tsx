@@ -20,6 +20,11 @@ import type { Overview } from '@/lib/me-types'
  */
 export const dynamic = 'force-dynamic'
 
+/**
+ * 用户中心服务端页：读会话身份后取概览注入客户端视图。
+ *
+ * 数据来源：readServerSession + fetchMeOverview；会话读取失败按未登录处理。
+ */
 export default async function MePage() {
   let identity: string | null = null
   try {

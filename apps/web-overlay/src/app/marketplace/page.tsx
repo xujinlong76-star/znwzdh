@@ -88,6 +88,7 @@ async function loadMarketPluginList(query: URLSearchParams): Promise<HubPluginsR
   return { items, total }
 }
 
+// 把 searchParams 对象拼回查询字符串（无参数返回空串）。
 function searchToString(sp: Record<string, string | string[] | undefined>): string {
   const params = new URLSearchParams()
   for (const [k, v] of Object.entries(sp)) {
@@ -136,6 +137,11 @@ export async function generateMetadata({
   }
 }
 
+/**
+ * 插件市场服务端页：解析筛选参数并 SSR 首屏列表与四组排行。
+ *
+ * 数据来源：loadMarketPluginList + 中枢 /api/plugins（精选/热门/评分/最新）。
+ */
 export default async function MarketplacePage({
   searchParams,
 }: {

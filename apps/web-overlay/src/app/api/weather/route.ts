@@ -86,6 +86,7 @@ const ipGeoCache = new Map<string, IpGeoCacheEntry>()
 const rateBuckets = new Map<string, { windowStart: number; used: number }>()
 const globalRateBucket = { windowStart: 0, used: 0 }
 
+// 写 IP 地理缓存，满了按 FIFO 丢最早的一条
 function ipGeoCachePut(key: string, entry: IpGeoCacheEntry): void {
   if (ipGeoCache.size >= IP_GEO_CACHE_MAX) {
     const oldest = ipGeoCache.keys().next().value
@@ -94,6 +95,7 @@ function ipGeoCachePut(key: string, entry: IpGeoCacheEntry): void {
   ipGeoCache.set(key, entry)
 }
 
+// 规范化候选 IP（去括号/端口），非法或内网 IP 返回 null
 function normalizeCandidateIp(raw: string): string | null {
   let s = raw.trim()
   if (!s) return null
@@ -128,6 +130,7 @@ function extractPublicClientIp(request: Request): string | null {
   return null
 }
 
+// 安全解码请求头值，解码失败返回原值
 function safeDecodeHeader(raw: string | null): string {
   const s = (raw ?? '').trim()
   if (!s) return ''
@@ -138,6 +141,7 @@ function safeDecodeHeader(raw: string | null): string {
   }
 }
 
+// 按经纬度解析城市：先匹配最近的内置城市，否则用 IP 定位结果拼一个 geo 城市
 function buildGeoResolvedCity(
   latitude: number,
   longitude: number,
@@ -203,6 +207,7 @@ function resolveCityFromProxyHeaders(request: Request): { city: WeatherCity; id:
   return null
 }
 
+// 经 guardedFetch 取 IP 地理 JSON，失败返回 null
 async function fetchIpGeoJson(url: string): Promise<Record<string, unknown> | null> {
   try {
     const guarded = await guardedFetch(url, {
@@ -222,6 +227,7 @@ async function fetchIpGeoJson(url: string): Promise<Record<string, unknown> | nu
   }
 }
 
+// 按客户端 IP 解析城市：先查缓存，再试 ipwho.is、get.geojs.io 两源
 async function resolveCityByIp(request: Request): Promise<{ city: WeatherCity; id: string; searched: boolean } | null> {
   const fromHeaders = resolveCityFromProxyHeaders(request)
   if (fromHeaders) return fromHeaders
@@ -273,6 +279,7 @@ async function resolveCityByIp(request: Request): Promise<{ city: WeatherCity; i
   return null
 }
 
+// 写天气缓存，满了按 FIFO 丢最早的一条
 function cachePut(key: string, entry: CacheEntry): void {
   if (cache.size >= MAX_ENTRIES) {
     const oldest = cache.keys().next().value
@@ -281,6 +288,7 @@ function cachePut(key: string, entry: CacheEntry): void {
   cache.set(key, entry)
 }
 
+// 取客户端 IP（优先 x-real-ip），用于限流
 function clientKey(request: Request): string {
   const realIp = request.headers.get('x-real-ip')?.trim()
   if (realIp) return realIp.slice(0, 64)
@@ -290,6 +298,7 @@ function clientKey(request: Request): string {
   return (client || 'unknown').slice(0, 64)
 }
 
+// 全局 + 单 IP 双层限流：超量返回 true，桶表满时先清过期桶
 function rateLimited(key: string): boolean {
   const now = Date.now()
   if (now - globalRateBucket.windowStart >= RATE_WINDOW_MS) {
@@ -323,6 +332,7 @@ function rateLimited(key: string): boolean {
   return bucket.used > RATE_MAX || globalRateBucket.used > globalMax
 }
 
+// 返回统一格式的天气错误 JSON
 function fail(reason: string, message: string, status: number) {
   return NextResponse.json({ ok: false, reason, message }, { status, headers: { 'Cache-Control': 'no-store' } })
 }
@@ -337,6 +347,7 @@ function numOrNull(raw: unknown): number | null {
   return null
 }
 
+// 非数组转空数组，用于容错取数
 function arr(raw: unknown): unknown[] {
   return Array.isArray(raw) ? raw : []
 }
@@ -346,6 +357,7 @@ function strOrNull(raw: unknown): string | null {
   return typeof raw === 'string' && raw.trim() !== '' ? raw : null
 }
 
+// 按错误类型区分 SSRF 拦截/超时/网络失败
 function reasonFromError(err: unknown): string {
   if (err instanceof SsrfBlockedError) return 'blocked'
   const name = err instanceof Error ? err.name : ''
@@ -353,6 +365,7 @@ function reasonFromError(err: unknown): string {
   return 'network'
 }
 
+// 经 guardedFetch 取气象 JSON，失败返回带中文原因的结果
 async function fetchJson(
   url: string,
 ): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; reason: string; message: string }> {
@@ -400,6 +413,7 @@ function stalePayload(hit?: CacheEntry): (WeatherPayload & { cached: true }) | n
   return { ...hit.payload, stale: true, staleAt: hit.at, cached: true }
 }
 
+// 有陈旧缓存时返回它（上游失败时的兜底），否则返回 null
 function staleResponse(hit?: CacheEntry): NextResponse | null {
   const stale = stalePayload(hit)
   if (!stale) return null
@@ -453,10 +467,15 @@ function cacheKeyFor(city: WeatherCity, searched: boolean, days: number, wantHou
   return `${cityPart}|d${days}|h${wantHourly ? 1 : 0}`
 }
 
+// 判断是否配齐和风天气的 host 与 key
 function qweatherConfigured(): boolean {
   return Boolean(process.env.QWEATHER_API_HOST?.trim() && process.env.QWEATHER_API_KEY?.trim())
 }
 
+/**
+ * GET /api/weather：返回指定城市天气（auto 时按 IP 定位）。
+ * 城市只认内置 key 与搜索注册 id，不接受前端自传经纬度。
+ */
 export async function GET(request: Request) {
   const sp = new URL(request.url).searchParams
   const rawCity = (sp.get('city') ?? '').trim()

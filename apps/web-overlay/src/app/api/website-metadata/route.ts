@@ -27,6 +27,7 @@ interface WebsiteMetadata {
 const SAFE_BITMAP_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'ico', 'webp'] as const
 const SAFE_BITMAP_MIME_REGEX = /^image\/(png|jpeg|gif|webp|x-icon|vnd\.microsoft\.icon|avif)$/i
 
+// 判断图标负载是否安全位图（类型与前 256 字节嗅探）
 function isSafeBitmapPayload(contentTypeHeader: string | null, bytes: Uint8Array): boolean {
     const rawType = (contentTypeHeader || '').split(';')[0]?.trim().toLowerCase() || ''
     if (!SAFE_BITMAP_MIME_REGEX.test(rawType)) {
@@ -42,12 +43,14 @@ function isSafeBitmapPayload(contentTypeHeader: string | null, bytes: Uint8Array
     return true
 }
 
+// 判断域名是否属于指定根域名（含子域名）
 function isDomainOrSubdomain(hostname: string, rootDomain: string): boolean {
     const h = hostname.toLowerCase()
     const r = rootDomain.toLowerCase()
     return h === r || h.endsWith(`.${r}`)
 }
 
+// 清洗仓库路径段：只留字母数字/_/-，去 . 与 ..
 function sanitizeRepoPathSegment(input: string, fallback: string): string {
     const cleaned = input
         .trim()
@@ -59,11 +62,16 @@ function sanitizeRepoPathSegment(input: string, fallback: string): string {
     return cleaned || fallback
 }
 
+// 清洗文件名前缀：只留字母数字/_/-，最多 32 字符
 function sanitizeTokenSegment(input: string, fallback: string): string {
     const cleaned = input.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32)
     return cleaned || fallback
 }
 
+/**
+ * POST /api/website-metadata：抓取指定网站的标题/描述/图标元数据。
+ * 封面图有 Token 时转存仓库；须管理员身份。
+ */
 export async function POST(request: Request) {
     try {
         const authCheck = await verifyAdminSession()
@@ -139,6 +147,7 @@ export async function POST(request: Request) {
     }
 }
 
+// 校验 URL 是否合法且大概率安全（协议白名单预检，深层校验在 guardedFetch）
 function isValidUrl(string: string): boolean {
     // 旧实现只做 `new URL()`，会放行 file://、gopher://、javascript: 与内网地址。
     // 这里先做协议白名单预检；真正的 IP/重定向校验在 guardedFetch 里完成。
@@ -231,6 +240,7 @@ async function fetchBilibiliVideoInfo(videoId: { bvid?: string; aid?: string }):
     }
 }
 
+// 抓取网站元数据：B 站视频走专用接口，否则抓 HTML 解析；403 等失败走兜底
 async function fetchWebsiteMetadata(url: string): Promise<WebsiteMetadata> {
     try {
         // 优先处理 Bilibili 视频链接
@@ -294,6 +304,7 @@ async function fetchWebsiteMetadata(url: string): Promise<WebsiteMetadata> {
     }
 }
 
+// 按域名拼一份兜底元数据（标题取域名首段，图标走 Google favicon）
 function getFallbackMetadata(url: string): WebsiteMetadata {
     try {
         const urlObj = new URL(url)
@@ -317,6 +328,7 @@ function getFallbackMetadata(url: string): WebsiteMetadata {
     }
 }
 
+// 解析并校验页面里抽出的资源 URL，不安全返回 undefined
 function sanitizeExtractedAssetUrl(rawRef: string | null | undefined, baseUrl: string): string | undefined {
     if (!rawRef || !rawRef.trim()) return undefined
     try {
@@ -327,6 +339,7 @@ function sanitizeExtractedAssetUrl(rawRef: string | null | undefined, baseUrl: s
     }
 }
 
+// 从 HTML 里抽标题/描述/OG 图与 favicon
 function parseMetadataFromHtml(html: string, url: string): WebsiteMetadata {
 
     // 解析 HTML 获取元数据
@@ -357,6 +370,7 @@ function parseMetadataFromHtml(html: string, url: string): WebsiteMetadata {
     }
 }
 
+// 按 name/property/itemprop 在 HTML 里找 meta 内容，title 标签优先
 function extractMetaContent(html: string, name: string): string | null {
     // 匹配 title 标签
     if (name === 'title') {
@@ -384,6 +398,7 @@ function extractMetaContent(html: string, name: string): string | null {
     return null
 }
 
+// 从 HTML 的 link 标签找 favicon，找不到走 Google favicon 服务
 function extractFavicon(html: string, baseUrl: string): string | null {
     const base = new URL(baseUrl)
 
@@ -409,6 +424,7 @@ function extractFavicon(html: string, baseUrl: string): string | null {
     return `https://www.google.com/s2/favicons?sz=128&domain=${base.hostname}`
 }
 
+// 从 Google favicon 服务下载图标并上传到仓库，返回仓库路径
 async function downloadGoogleFavicon(domain: string, token: string): Promise<string> {
     const googleFaviconUrl = `https://www.google.com/s2/favicons?sz=128&domain=${encodeURIComponent(domain)}`
 
@@ -439,6 +455,7 @@ async function downloadGoogleFavicon(domain: string, token: string): Promise<str
     }
 }
 
+// 多策略下载图标并上传到仓库（B 站 CDN 用专用头），返回仓库路径
 async function downloadAndUploadIcon(
     iconUrl: string,
     token: string,
@@ -540,6 +557,7 @@ async function downloadAndUploadIcon(
     throw lastError || new Error('All download strategies failed')
 }
 
+// 从 URL 取安全位图扩展名，不合法默认 png
 function getFileExtension(url: string): string {
     try {
         const pathname = new URL(url).pathname
@@ -554,6 +572,7 @@ function getFileExtension(url: string): string {
     }
 }
 
+// 把图片二进制上传到 GitHub 仓库，返回路径与 commit hash
 async function uploadImageToGitHub(
     binaryData: Uint8Array,
     token: string,

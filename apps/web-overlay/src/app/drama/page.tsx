@@ -40,6 +40,9 @@ const getDramaData = cache(async (): Promise<DramaPageData> => {
   };
 });
 
+/**
+ * 短剧专区元数据：平台数取自 getDramaData 实际条数。
+ */
 export async function generateMetadata(): Promise<Metadata> {
   // 与页面同取数（React cache 去重，同一请求只读一次导航）：文案里的平台数
   // 跟随 collectDramaSites 的实际条数，补站不再让数字漂移（U-282/U-265）。
@@ -51,6 +54,10 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+/**
+ * 短剧专区页：短剧平台入口与热门剧清单。
+ * 数据来自 getDramaData。
+ */
 export default async function DramaPage() {
   const { sites, dramas } = await getDramaData();
   return (

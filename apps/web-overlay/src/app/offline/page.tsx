@@ -15,6 +15,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 }
 
+// 离线阅读页：展示本机快照里保存的站点，断网时仍可查看。
 export default function OfflinePage() {
   return (
     <main id="main-content" className="mx-auto min-h-screen max-w-4xl px-4 py-8 sm:py-10">

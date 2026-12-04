@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 }
 
+// 我的数据布局：透传子内容。
 export default function MeDataLayout({ children }: { children: React.ReactNode }) {
   return children
 }

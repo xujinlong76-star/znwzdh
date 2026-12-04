@@ -18,6 +18,7 @@ import { NavigationItem } from "@/types/navigation"
 import { Plus, AlertTriangle, Inbox, Sparkles, History, MonitorPlay } from 'lucide-react'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/registry/new-york/ui/select"
 
+// 拉取视频分类列表的 SWR 取数器，失败时抛错
 async function fetcher(url: string): Promise<NavigationItem[]> {
     const res = await fetch(url)
     if (!res.ok) throw new Error('Failed to fetch video categories')
@@ -33,12 +34,17 @@ interface HarvestOverview {
     historyCount: number
 }
 
+// 拉取采集总览的 SWR 取数器，失败时抛错
 async function overviewFetcher(url: string): Promise<HarvestOverview> {
     const res = await fetch(url)
     if (!res.ok) throw new Error('Failed to fetch overview')
     return res.json()
 }
 
+/**
+ * 视频管理页：视频分类列表、采集弹窗与替换历史。
+ * 数据来自 /api/videos（SWR），采集总览来自 /api/videos/harvest。
+ */
 export default function VideosAdminPage() {
     const [isMounted, setIsMounted] = useState(false)
     const [isDialogOpen, setIsDialogOpen] = useState(false)

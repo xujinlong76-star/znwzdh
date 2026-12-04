@@ -23,6 +23,7 @@ export const size = OG_IMAGE_SIZE
 export const contentType = OG_IMAGE_CONTENT_TYPE
 export const alt = '山羊胡分类分享卡片'
 
+// 取分类分享卡数据：标题、计数（取不到计数返回 null，不写 0）
 async function loadCardData(ref: string) {
   const [categories, rawCounts] = await Promise.all([
     loadCategories(3600),
@@ -46,6 +47,10 @@ async function loadCardData(ref: string) {
   }
 }
 
+/**
+ * 分类分享卡 OG 图：标题 + 站点数。
+ * 数据来自 loadCardData。
+ */
 export default async function OpenGraphImage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug) ?? slug

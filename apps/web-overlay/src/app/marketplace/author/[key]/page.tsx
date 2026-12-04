@@ -54,6 +54,11 @@ export async function generateMetadata({
   }
 }
 
+/**
+ * 作者主页服务端页：取作者数据并输出 ProfilePage 结构化数据。
+ *
+ * 数据来源：loadPluginAuthor（按 key 取作者数据）。
+ */
 export default async function PluginAuthorPage({
   params,
 }: {

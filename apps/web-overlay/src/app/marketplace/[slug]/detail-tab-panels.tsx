@@ -84,6 +84,11 @@ interface DetailTabPanelsProps {
   onChanged?: () => void
 }
 
+/**
+ * 插件详情页签面板：预览 / 清单 / 评价等按 activeTab 切换渲染。
+ *
+ * @param props 当前页签、插件、清单与复制/刷新回调
+ */
 export function DetailTabPanels(props: DetailTabPanelsProps) {
   const {
     activeTab,

@@ -128,6 +128,11 @@ export const viewport: Viewport = {
   ],
 }
 
+/**
+ * 根布局：读站点设置注入品牌/链接策略与首屏预绘脚本。
+ *
+ * 数据来源：readSiteSettings（站点配置）；GA_ID 经白名单校验后才注入。
+ */
 export default async function RootLayout({
   children,
 }: {

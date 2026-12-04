@@ -45,6 +45,7 @@ const STRIPPED_REQUEST_HEADERS = new Set([
   'accept-encoding',
 ])
 
+// 转发认证请求到中枢 API：去掉逐跳头，透传 Cookie
 async function forward(
   req: NextRequest,
   path: string,

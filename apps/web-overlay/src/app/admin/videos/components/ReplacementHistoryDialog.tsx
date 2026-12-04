@@ -20,6 +20,10 @@ interface ReplacementHistoryDialogProps {
   onRolledBack?: () => void
 }
 
+/**
+ * 视频替换历史弹窗：查看自动替换记录并可回滚。
+ * 数据来自 /api/videos/history。
+ */
 export function ReplacementHistoryDialog({
   open,
   onOpenChange,
@@ -36,6 +40,7 @@ export function ReplacementHistoryDialog({
     }
   }, [open])
 
+  // 拉取视频替换历史
   const fetchHistory = async () => {
     setLoading(true)
     try {
@@ -54,6 +59,7 @@ export function ReplacementHistoryDialog({
     }
   }
 
+  // 回滚一条替换记录并加锁保护，成功后刷新历史
   const handleRollback = async (record: VideoReplacementRecord) => {
     setRollingBackId(record.id)
     try {
@@ -87,6 +93,7 @@ export function ReplacementHistoryDialog({
     }
   }
 
+  // 按替换原因返回对应的徽章
   const getReasonBadge = (reason: VideoReplacementRecord['reason']) => {
     switch (reason) {
       case 'freshness_decay':

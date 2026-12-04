@@ -33,16 +33,23 @@ import { sceneMetaDescription, sceneMetaTitle } from '@/lib/seo/scene-meta'
 
 export const revalidate = 60
 
+// 场景详情页静态参数：枚举全部场景 id 预渲染。
 export async function generateStaticParams() {
   const scenes = await loadScenes(3600)
   if (!scenes) return []
   return scenes.map((s) => ({ id: s.id }))
 }
 
+// 场景详情页 canonical 路径（id 编码）。
 function sceneCanonical(id: string): string {
   return `/scenes/${encodeURIComponent(id)}`
 }
 
+/**
+ * 场景详情页元信息：标题与描述取自场景本身，失败给通用兜底。
+ *
+ * 数据来源：loadSceneDetail；用户生成清单不进搜索索引。
+ */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params
   const safeId = safeDecodeParam(id)
@@ -78,6 +85,11 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   }
 }
 
+/**
+ * 场景详情服务端页：按步骤展示配套网站与同类场景。
+ *
+ * 数据来源：loadSceneDetail（场景详情）+ loadScenes（同类场景）。
+ */
 export default async function SceneDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const safeId = safeDecodeParam(id)

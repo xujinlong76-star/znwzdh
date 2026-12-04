@@ -17,6 +17,11 @@ export const size = OG_IMAGE_SIZE
 export const contentType = OG_IMAGE_CONTENT_TYPE
 export const alt = '山羊胡场景包分享卡片'
 
+/**
+ * 场景包详情 OG 分享图（1200×630）。
+ *
+ * 数据来源：loadSceneDetail（场景详情，3600s 缓存）。
+ */
 export default async function OpenGraphImage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const safeId = safeDecodeParam(id) ?? id

@@ -44,6 +44,7 @@ export const ASK_PRIVACY_NOTE =
 
 const UNKNOWN_SUMMARY = '在你的收藏里没找到能回答这个问题的依据。'
 
+// 收藏时间戳转中文年月日（上海时区），失败返回空串
 function formatFavDate(createdAt: number): string {
   try {
     return new Date(createdAt).toLocaleDateString('zh-CN', {
@@ -57,6 +58,7 @@ function formatFavDate(createdAt: number): string {
   }
 }
 
+// 按收藏样例生成三条示例提问
 function exampleQuestions(samples: string[]): string[] {
   const templates = [
     (t: string) => `「${t}」是做什么的？`,
@@ -66,6 +68,7 @@ function exampleQuestions(samples: string[]): string[] {
   return samples.slice(0, 3).map((t, i) => templates[i % templates.length]!(t))
 }
 
+// 问答引用卡片：站点标题、原站链接、备注与标签
 function CitationCard({
   card,
   index,
@@ -112,6 +115,10 @@ function CitationCard({
   )
 }
 
+/**
+ * 站内问答视图：提问、流式回答与引用卡片。
+ * 状态与答案来自 /api/ask。
+ */
 export default function AskView({ initialQ }: { initialQ?: string }) {
   const [status, setStatus] = useState<AskStatus | null>(null)
   const [statusState, setStatusState] = useState<'loading' | 'ready' | 'unauthorized' | 'error'>(
@@ -197,6 +204,7 @@ export default function AskView({ initialQ }: { initialQ?: string }) {
   const examples = status ? exampleQuestions(status.samples) : []
   const citations = result?.citations ?? []
 
+  // 平滑滚动到指定引用卡片并高亮
   const scrollToCitation = (siteId: string) => {
     setHighlightedId(siteId)
     cardRefs.current.get(siteId)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })

@@ -62,6 +62,7 @@ function buildTree(cats: CategoryRow[]): TreeItem[] {
     list.sort((a, b) => a.sort - b.sort || a.title.localeCompare(b.title, 'zh'))
   }
   const out: TreeItem[] = []
+  // 深度优先遍历类目树，按父子关系把类目压平成带层级的列表
   const walk = (parent: string | null, depth: number) => {
     for (const c of byParent.get(parent) ?? []) {
       out.push({ cat: c, depth })
@@ -72,6 +73,10 @@ function buildTree(cats: CategoryRow[]): TreeItem[] {
   return out
 }
 
+/**
+ * 管理后台类目管理页：树形展示类目，支持新建、改名、移动、合并与启停。
+ * 数据来自 /api/categories。
+ */
 export default function AdminCategoriesPage() {
   const { toast } = useToast()
   const [cats, setCats] = useState<CategoryRow[]>([])
@@ -109,6 +114,7 @@ export default function AdminCategoriesPage() {
     [tree]
   )
 
+  // 新建类目：标题必填，别名按中英文逗号分隔，成功后刷新列表
   const create = async () => {
     const title = newTitle.trim()
     if (!title) return
@@ -134,6 +140,7 @@ export default function AdminCategoriesPage() {
     }
   }
 
+  // 把全量类目导出为 SKOS JSON-LD 文件下载
   const exportSkos = async () => {
     setExportingSkos(true)
     try {
@@ -321,6 +328,7 @@ export default function AdminCategoriesPage() {
 /** 模块级动作函数拿不到 hook，toast 由调用方注入（与组件内 useToast 同一个 store） */
 type ToastFn = ReturnType<typeof useToast>['toast']
 
+// 弹窗配置类目的 SKOS 同义词与相关概念，校验后 PATCH 回服务端
 async function editSemantic(
   cat: CategoryRow,
   setBusyId: (id: string | null) => void,
@@ -367,6 +375,7 @@ async function editSemantic(
   }
 }
 
+// 弹窗输入新标题后调 PATCH 改名，成功后刷新列表
 async function renameCat(cat: CategoryRow, setBusyId: (id: string | null) => void, load: () => void, toast: ToastFn) {
   const next = window.prompt('重命名类目', cat.title)
   if (!next || !next.trim() || next.trim() === cat.title) return
@@ -406,6 +415,7 @@ async function toggleEnabled(cat: CategoryRow, setBusyId: (id: string | null) =>
   await patchEnabled(cat, false, setBusyId, load, toast)
 }
 
+// 调 PATCH 切换类目的启用/停用态，成功后刷新列表
 async function patchEnabled(
   cat: CategoryRow,
   enabled: boolean,
@@ -424,6 +434,7 @@ async function patchEnabled(
   }
 }
 
+// 弹窗输入目标父类目后调接口移动类目，留空则提升为根类目
 async function moveCat(cat: CategoryRow, options: { id: string; label: string }[], setBusyId: (id: string | null) => void, load: () => void, toast: ToastFn) {
   const target = window.prompt(
     '移动到哪个父类目 Id？（留空 = 提升为根类目）\n可用：\n' + options.map((o) => o.id + '  ' + o.label).join('\n'),
@@ -443,6 +454,7 @@ async function moveCat(cat: CategoryRow, options: { id: string; label: string }[
   }
 }
 
+// 弹窗确认目标类目后把当前类目（含子类）合并过去
 async function mergeCat(cat: CategoryRow, options: { id: string; label: string }[], setBusyId: (id: string | null) => void, load: () => void, toast: ToastFn) {
   const target = window.prompt('将「' + cat.title + '」（含子类）合并到哪个目标类目 Id？', '')
   if (!target || !target.trim() || target.trim() === cat.id) return
@@ -461,6 +473,7 @@ async function mergeCat(cat: CategoryRow, options: { id: string; label: string }
   }
 }
 
+// 二次确认后删除类目，旗下站点移入“未分类”、子类目提升到父级
 async function deleteCat(cat: CategoryRow, setBusyId: (id: string | null) => void, load: () => void, toast: ToastFn) {
   if (!window.confirm('确认删除类目「' + cat.title + '」？该类目下站点会移入「未分类」，子类目提升到父级。')) return
   setBusyId(cat.id)

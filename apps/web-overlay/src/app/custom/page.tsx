@@ -18,6 +18,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 }
 
+/**
+ * 模块化自定义工作台页：拖拽模块排版。
+ */
 export default function CustomPage() {
   return (
     <div className="min-h-screen flex flex-col bg-background selection:bg-primary/20">

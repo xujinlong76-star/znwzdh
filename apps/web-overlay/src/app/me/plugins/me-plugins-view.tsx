@@ -16,6 +16,7 @@ import { SectionState } from '@/components/user-center/section-state'
 import { useMeOverview } from '@/hooks/use-me-overview'
 import { ArrowRight, LayoutGrid, Package, PackageCheck, Send, Sparkles, Star } from 'lucide-react'
 
+// 我的插件概览视图：已安装 / 已发布 / 星标 / 投稿四张入口卡。
 export function MePluginsView() {
   const { state, overview, error, reload } = useMeOverview()
 

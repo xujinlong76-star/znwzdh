@@ -130,12 +130,14 @@ export function groupGovernanceAlerts(alerts: HubPluginGovernanceAlert[]) {
  */
 export function funnelConversionSummary(funnel: HubPluginFunnel): string | null {
   if (!Number.isFinite(funnel.totals.views) || funnel.totals.views <= 0) return null
+  // 0–1 的比率转一位小数百分比，越界值夹到 0–1
   const pct = (v: number) => `${(Math.max(0, Math.min(1, v)) * 100).toFixed(1)}%`
   return `浏览→点击 ${pct(funnel.conversion.viewToClick)} · 点击→安装 ${pct(
     funnel.conversion.clickToInstall,
   )} · 浏览→安装 ${pct(funnel.conversion.viewToInstall)}`
 }
 
+// 插件市场漏斗面板：近 N 天浏览/点击/安装转化
 function FunnelPanel({ funnel }: { funnel: HubPluginFunnel }) {
   const summary = funnelConversionSummary(funnel)
   const last7 = funnel.series.slice(-7)
@@ -190,6 +192,7 @@ function FunnelPanel({ funnel }: { funnel: HubPluginFunnel }) {
   )
 }
 
+// 插件治理预警面板：超 SLA 待审与举报统计
 function GovernancePanel({
   alerts,
   failed,
@@ -265,6 +268,10 @@ const PluginTapsModal = dynamic(
   () => import('@/components/plugins/plugin-taps-modal').then((m) => m.PluginTapsModal),
   { ssr: false }
 )
+/**
+ * 插件管理页：插件列表、市场漏斗、治理预警与评价审核。
+ * 数据来自插件管理接口。
+ */
 export default function AdminPluginsPage() {
   const [plugins, setPlugins] = useState<HubPluginItem[]>([])
   const [telemetry, setTelemetry] = useState<HubPluginTelemetryMetrics | null>(null)
@@ -311,11 +318,15 @@ export default function AdminPluginsPage() {
   // 值是进行中文案（按钮文案变 + 转圈）；只有命中 key 的那一行那一个操作
   // 才禁用，同页其他行仍可点。
   const [rowBusy, setRowBusy] = useState<Record<string, string>>({})
+  // 判断指定行是否正忙（有进行中的操作）
   const isRowBusy = (key: string) => key in rowBusy
+  // 取指定行的忙碌提示文案
   const busyLabel = (key: string) => rowBusy[key]
+  // 标记指定行为忙碌并写提示文案
   const setRowBusyKey = (key: string, label: string) => {
     setRowBusy((prev) => ({ ...prev, [key]: label }))
   }
+  // 清除指定行的忙碌标记
   const clearRowBusyKey = (key: string) => {
     setRowBusy((prev) => {
       if (!(key in prev)) return prev
@@ -340,6 +351,7 @@ export default function AdminPluginsPage() {
   // 单次 60ms 与 5×100ms 的窗口都落空）。2 秒内每 200ms 试一次，直到成功。
   const refocusSoon = (el: Element | null, fallback?: () => void) => {
     let tries = 0
+    // 每 200ms 重试一次把焦点挪回原元素，最多 10 次，失败走 fallback
     const tick = () => {
       if (refocusIfAlive(el)) return
       if (++tries < 10) {
@@ -350,9 +362,11 @@ export default function AdminPluginsPage() {
     }
     setTimeout(tick, 60)
   }
+  // 把焦点移到指定状态 Tab 按钮上
   const focusStatusTab = (key: string) => {
     document.querySelector<HTMLButtonElement>(`[data-status-tab="${key}"]`)?.focus()
   }
+  // 把焦点移到指定评价 Tab 按钮上
   const focusReviewTab = (tab: 'visible' | 'hidden') => {
     document.querySelector<HTMLButtonElement>(`[data-review-tab="${tab}"]`)?.focus()
   }
@@ -376,6 +390,7 @@ export default function AdminPluginsPage() {
   // 旧代码空 catch 把失败也渲染成「暂无已发布的历史版本」，等于谎报无历史。
   const [auditFailed, setAuditFailed] = useState(false)
 
+  // 打开插件版本审计弹窗：取最新版本快照并与待审清单做 diff
   const handleOpenAudit = async (item: HubPluginItem) => {
     setAuditPluginItem(item)
     setAuditModalOpen(true)
@@ -669,6 +684,7 @@ export default function AdminPluginsPage() {
     }
   }
 
+  // 同步官方资源库，完成后提示新增/更新数并刷新列表
   const handleSyncOfficialCatalog = async () => {
     setSyncingSeed(true)
     try {
@@ -765,6 +781,7 @@ export default function AdminPluginsPage() {
     }
   }
 
+  // 按资源类型渲染对应的小图标
   const renderKindIcon = (k: string) => {
     switch (k) {
       case 'site-pack':

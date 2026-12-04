@@ -37,6 +37,10 @@ export function __resetCspRateLimiter(): void {
   limiter.reset()
 }
 
+/**
+ * POST /api/csp-report：接收浏览器 CSP 违规上报并记日志。
+ * 限流返回 429，超大上报返回 413。
+ */
 export async function POST(request: Request): Promise<Response> {
   if (!limiter.allow(clientKey(request))) {
     return new Response(null, {

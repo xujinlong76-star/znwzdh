@@ -27,12 +27,17 @@ const KIND_EN: Record<string, string> = {
 
 type CollectionDetail = { collection: HubCollection; sites: HubSite[] }
 
+// 取合集分享卡数据：合集与站点数，取不到返回 null
 async function loadCardData(slug: string) {
   const probe = await hubGetProbe<CollectionDetail>('/api/collections/' + encodeURIComponent(slug), 60)
   if (probe.status !== 'ok') return null
   return { collection: probe.data.collection, count: (probe.data.sites ?? []).length }
 }
 
+/**
+ * 合集分享卡 OG 图：标题 + 站点数。
+ * 数据来自 /api/collections/:slug。
+ */
 export default async function OpenGraphImage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug) ?? slug

@@ -43,6 +43,9 @@ interface AddNavigationFormProps {
   onCancel?: () => void
 }
 
+/**
+ * 添加/编辑导航项的表单：标题必填，提交后提示成功或失败。
+ */
 export function AddNavigationForm({
   onSubmit,
   defaultValues,
@@ -61,6 +64,7 @@ export function AddNavigationForm({
 
   const { isSubmitting } = form.formState
 
+  // 校验后调 onSubmit 提交，成功/失败分别提示
   const onSubmitHandler = async (values: z.input<typeof formSchema>) => {
     try {
       await onSubmit({

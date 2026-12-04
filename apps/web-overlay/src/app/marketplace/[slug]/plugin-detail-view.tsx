@@ -77,6 +77,13 @@ import { safeHref } from '@/lib/safe-url'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
+/**
+ * 插件详情客户端视图：安装/星标/试用/分享等交互。
+ *
+ * @param slug 插件 slug
+ * @param initialPlugin 服务端首帧插件数据
+ * @param initialSummary 服务端首帧摘要数据
+ */
 export default function PluginDetailView({
   slug,
   initialPlugin = null,
@@ -172,6 +179,7 @@ export default function PluginDetailView({
   // 之前这里只留 setter、值被丢弃，导致 remix 与「AI 工坊升级」效果完全相同。
   const [studioInitialManifest, setStudioInitialManifest] = useState<any>(undefined)
 
+  // 以当前清单派生 Remix 副本并打开工作室。
   const handleRemix = () => {
     if (!plugin?.manifest) return
     const remixManifest = {
@@ -189,6 +197,7 @@ export default function PluginDetailView({
     if (plugin?.kind === 'theme') {
       setInTryout(isThemeInTryout(plugin.slug))
       setTryoutSuspended(isThemeSuspended())
+      // 主题试用状态变化时同步试用 / 暂停态。
       const onTryoutChange = () => {
         setInTryout(isThemeInTryout(plugin.slug))
         setTryoutSuspended(isThemeSuspended())
@@ -325,6 +334,7 @@ export default function PluginDetailView({
     trackPluginEvent('plugin_view', plugin.slug)
   }, [plugin])
 
+  // 切换星标：乐观更新计数，失败回滚并给重试。
   const handleStarToggle = async () => {
     if (!plugin || starLoading) return
     setStarLoading(true)
@@ -346,6 +356,7 @@ export default function PluginDetailView({
     }
   }
 
+  // 把插件清单导出为 JSON 文件下载。
   const handleExportJson = () => {
     if (!plugin?.manifest) return
     const blob = new Blob([JSON.stringify(plugin.manifest, null, 2)], {
@@ -362,6 +373,7 @@ export default function PluginDetailView({
     toast.success('已导出插件清单 JSON')
   }
 
+  // 复制插件清单 JSON 到剪贴板。
   const handleCopyRaw = async () => {
     if (!plugin?.manifest) return
     const res = await copyText(JSON.stringify(plugin.manifest, null, 2))
@@ -373,6 +385,7 @@ export default function PluginDetailView({
     }
   }
 
+  // 开关主题免安装沙箱试用；深色模式下只记录不生效。
   const handleToggleThemeTryout = () => {
     if (!plugin || plugin.kind !== 'theme') return
     if (inTryout) {

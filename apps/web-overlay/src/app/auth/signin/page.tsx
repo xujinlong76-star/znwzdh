@@ -21,6 +21,7 @@ import { ShieldCheck, KeyRound, ArrowLeft, AlertCircle, CheckCircle2, Lock, User
 import { NETWORK_FAILURE_STATUS, describeSignInFailure, isSignInSuccess } from '@/lib/signin-failure'
 import { normalizeCallbackUrl } from '@/lib/safe-callback'
 
+// 登录表单：账号密码登录，支持 OAuth 提供方，错误码映射中文提示
 function SignInContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -344,6 +345,9 @@ function SignInContent() {
   )
 }
 
+/**
+ * 登录页入口：Suspense 包裹登录表单，加载时显示转圈。
+ */
 export default function SignInPage() {
   return (
     <Suspense

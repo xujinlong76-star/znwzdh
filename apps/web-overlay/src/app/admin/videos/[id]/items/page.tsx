@@ -32,6 +32,7 @@ interface FlatVideoItem extends NavigationSubItem {
     isSubCategoryItem: boolean
 }
 
+// 管理端视频缩略图：B 站防盗链走代理，失败显示视频图标占位
 function AdminVideoThumbnail({ item }: { item: FlatVideoItem }) {
     const [hasError, setHasError] = useState(false)
     const [useProxy, setUseProxy] = useState(false)
@@ -80,6 +81,7 @@ function AdminVideoThumbnail({ item }: { item: FlatVideoItem }) {
     )
 }
 
+// 视频条目页加载骨架
 function LoadingSkeleton() {
     return (
         <div className="space-y-4">
@@ -115,6 +117,10 @@ function LoadingSkeleton() {
     )
 }
 
+/**
+ * 视频条目管理页：视频列表、采集与轮换、锁定。
+ * 数据来自 /api/videos/:id。
+ */
 export default function VideoItemsPage() {
     const params = useParams<{ id: string }>()
     const router = useRouter()
@@ -142,6 +148,7 @@ export default function VideoItemsPage() {
         fetchNavigation()
     }, [params?.id, router])
 
+    // 拉取当前视频分类导航数据，首个子分类作默认目标
     const fetchNavigation = async () => {
         setIsLoading(true)
         try {
@@ -227,6 +234,7 @@ export default function VideoItemsPage() {
         return filteredItems.slice(start, start + pageSize)
     }, [filteredItems, currentPage, pageSize])
 
+    // 手动触发当前分类的采集与轮换，完成后刷新列表
     const handleRunCategoryHarvest = async () => {
         if (!params?.id) return
         setIsHarvesting(true)
@@ -257,6 +265,7 @@ export default function VideoItemsPage() {
         }
     }
 
+    // 切换视频的锁定态：锁定后免于自动轮换替换
     const toggleItemPin = async (item: FlatVideoItem) => {
         const currentlyPinned = Boolean(item.videoConfig?.pinned)
         const updatedItem: NavigationSubItem = {
@@ -274,6 +283,7 @@ export default function VideoItemsPage() {
         })
     }
 
+    // 向目标子分类新增一个视频（auto/direct 视为不指定子分类）
     const addItem = async (values: NavigationSubItem) => {
         try {
             if (!params?.id) throw new Error('Navigation ID not found')
@@ -309,6 +319,7 @@ export default function VideoItemsPage() {
         }
     }
 
+    // 更新指定视频（按原始下标与子分类定位）
     const updateItem = async (target: FlatVideoItem, values: NavigationSubItem) => {
         try {
             if (!params?.id) throw new Error('Navigation ID not found')
@@ -339,6 +350,7 @@ export default function VideoItemsPage() {
         }
     }
 
+    // 删除指定视频（按原始下标与子分类定位）
     const deleteItem = async (target: FlatVideoItem) => {
         try {
             if (!params?.id) throw new Error('Navigation ID not found')

@@ -11,6 +11,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 }
 
+// 已安装插件布局：透传子内容。
 export default function MarketplaceInstalledLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }

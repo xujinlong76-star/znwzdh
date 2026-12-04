@@ -19,6 +19,10 @@ import { hubGet } from '@/lib/navhub-api'
 import { safeHref } from '@/lib/safe-url'
 import type { HubBrief } from '@/lib/server/brief'
 
+/**
+ * 简报追剧小节：今日到期的在追剧集。
+ * 数据来自 /api/brief/today，未登录显示登录引导。
+ */
 export default function BriefWatch() {
   const [brief, setBrief] = useState<HubBrief | null>(null)
   const [loaded, setLoaded] = useState(false)

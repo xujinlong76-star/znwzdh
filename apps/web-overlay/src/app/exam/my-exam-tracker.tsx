@@ -66,6 +66,10 @@ function nodeLinkCopy(label: string): { text: string; ariaAction: string } {
   return { text: '去官网打印准考证', ariaAction: '官方打印' }
 }
 
+/**
+ * 我的考试追踪卡片：关注考试、逐节点打勾。
+ * 状态存本地，每分钟按绝对截止时刻重算。
+ */
 export function MyExamTracker({ exam }: { exam: ExamInfo }) {
   const { state, storageBlocked, toggleFollow, toggleNodeCheck } = useMyExams()
 
@@ -91,11 +95,13 @@ export function MyExamTracker({ exam }: { exam: ExamInfo }) {
   const done = state === null ? 0 : checkedCount(state, exam)
   const checkedLabels = state === null ? [] : (state.checked[exam.id] ?? [])
 
+  // 关注/取消关注当前考试
   function handleFollow() {
     if (state === null) return
     toggleFollow(exam.id)
   }
 
+  // 勾选/取消勾选指定考试节点
   function handleCheck(nodeLabel: string) {
     if (state === null) return
     toggleNodeCheck(exam.id, nodeLabel)

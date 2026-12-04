@@ -11,6 +11,11 @@ export const runtime = 'nodejs'
 // 生成，实测为 ƒ 动态——每个聚合器轮询都会整份重算 6007 条。
 export const revalidate = 3600
 
+/**
+ * 视频教程 RSS feed：输出全部视频条目。
+ *
+ * 数据来源：loadVideoCatalog（视频目录分片读）；无 origin 时返回 503。
+ */
 export async function GET() {
   try {
     // 走分片读（loadVideoCatalog），理由同 sitemap.xml/route.ts

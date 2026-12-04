@@ -12,6 +12,7 @@ export const runtime = 'nodejs'
 const MAX_IMAGE_BASE64_LEN = 7 * 1024 * 1024 // ~5MB binary
 const SAFE_DATA_IMAGE_HEADER_RE = /^data:image\/(png|jpeg|jpg|gif|webp|x-icon|vnd\.microsoft\.icon|avif);base64$/i
 
+// 判断字节头是否图片（拒绝 SVG/HTML/XML 负载）
 function isSafeImageBytes(bytes: Uint8Array): boolean {
     if (bytes.length === 0) return false
     const headText = new TextDecoder('utf-8', { fatal: false })
@@ -20,6 +21,7 @@ function isSafeImageBytes(bytes: Uint8Array): boolean {
     return !/^<\s*(\?xml|!doctype|svg|html|script)/i.test(headText)
 }
 
+// 清洗仓库路径段：只留字母数字/_/-，去 . 与 ..
 function sanitizeRepoPathSegment(input: unknown, fallback: string): string {
     if (typeof input !== 'string') return fallback
     const cleaned = input
@@ -32,12 +34,17 @@ function sanitizeRepoPathSegment(input: unknown, fallback: string): string {
     return cleaned || fallback
 }
 
+// 清洗文件名前缀：只留字母数字/_/-，最多 32 字符
 function sanitizeFilePrefix(input: unknown, fallback: string): string {
     if (typeof input !== 'string') return fallback
     const cleaned = input.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32)
     return cleaned || fallback
 }
 
+/**
+ * GET /api/resource：返回本地资源元数据。
+ * 须管理员身份。
+ */
 export async function GET() {
     try {
         const authCheck = await verifyAdminSession()
@@ -56,6 +63,10 @@ export async function GET() {
     }
 }
 
+/**
+ * POST /api/resource：上传 base64 图片到仓库并登记元数据。
+ * 仅位图格式、5MB 以内，须管理员身份。
+ */
 export async function POST(request: Request) {
     try {
         const authCheck = await verifyAdminSession();
@@ -245,6 +256,10 @@ async function deleteImageFromGitHub(path: string, token: string): Promise<boole
     return true;
 }
 
+/**
+ * DELETE /api/resource：按 hash 删除资源；被引用时无 force 拒绝删除。
+ * 须管理员身份。
+ */
 export async function DELETE(request: Request) {
     try {
         const authCheck = await verifyAdminSession();

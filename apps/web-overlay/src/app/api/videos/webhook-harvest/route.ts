@@ -18,6 +18,10 @@ export const runtime = 'nodejs'
 const WEBHOOK_SECRET = (process.env.NAVHUB_VIDEO_WEBHOOK_SECRET ?? '').trim()
 const connector = new MultiSourceConnector(WEBHOOK_SECRET)
 
+/**
+ * GET /api/videos/webhook-harvest：返回 Webhook 入口启用状态。
+ * 来源与签名细节只对管理员展开。
+ */
 export async function GET() {
   try {
     const configured = Boolean(WEBHOOK_SECRET)
@@ -58,6 +62,10 @@ export async function GET() {
   }
 }
 
+/**
+ * POST /api/videos/webhook-harvest：接收外部自动化流的视频发布事件，验签后 AI 审核入库。
+ * 未配密钥且非管理员返回 503。
+ */
 export async function POST(request: Request) {
   try {
     const adminCheck = await verifyAdminSession().catch(() => ({ ok: false as const }))

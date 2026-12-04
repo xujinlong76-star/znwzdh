@@ -34,6 +34,7 @@ export default function SignUpPage() {
   )
 }
 
+// 注册表单：提交用户名/邮箱/密码，成功后跳登录页并带已注册提示
 function SignUpInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -49,6 +50,7 @@ function SignUpInner() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
+  // 提交注册请求，成功 2.2 秒后跳登录页
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)

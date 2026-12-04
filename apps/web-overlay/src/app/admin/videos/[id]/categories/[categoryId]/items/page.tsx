@@ -37,6 +37,7 @@ import {
     FileText,
 } from 'lucide-react'
 
+// 视频分类子项缩略图：B 站防盗链走代理，失败显示“无图”
 function CategoryVideoThumbnail({ item }: { item: NavigationSubItem }) {
     const [hasError, setHasError] = useState(false)
     const [useProxy, setUseProxy] = useState(false)
@@ -76,6 +77,10 @@ function CategoryVideoThumbnail({ item }: { item: NavigationSubItem }) {
     )
 }
 
+/**
+ * 视频子分类条目管理页：当前子分类下的视频增删改与锁定。
+ * 数据来自 /api/videos/:id。
+ */
 export default function SubCategoryVideoItemsPage() {
     const params = useParams<{ id: string; categoryId: string }>()
     // 依赖数组里只放**简单标识符**：React Compiler 不接受 `params?.id` 这种
@@ -99,6 +104,7 @@ export default function SubCategoryVideoItemsPage() {
     const [loadError, setLoadError] = useState<unknown>(null)
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
 
+    // 拉取当前视频分类导航数据
     const fetchNavigation = async () => {
         setIsLoading(true)
         try {
@@ -173,6 +179,7 @@ export default function SubCategoryVideoItemsPage() {
         return filteredItems.slice(start, start + pageSize)
     }, [filteredItems, currentPage, pageSize])
 
+    // 向当前视频子分类新增一个视频
     const addItem = async (values: NavigationSubItem) => {
         try {
             if (!params?.id || !params?.categoryId) throw new Error('缺少必要分类标识')
@@ -202,6 +209,7 @@ export default function SubCategoryVideoItemsPage() {
         }
     }
 
+    // 更新指定下标的视频
     const updateItem = async (index: number, values: NavigationSubItem) => {
         try {
             if (!params?.id || !params?.categoryId) throw new Error('缺少必要分类标识')
@@ -232,6 +240,7 @@ export default function SubCategoryVideoItemsPage() {
         }
     }
 
+    // 删除指定下标的视频
     const deleteItem = async (index: number) => {
         try {
             if (!params?.id || !params?.categoryId) throw new Error('缺少必要分类标识')
@@ -261,6 +270,7 @@ export default function SubCategoryVideoItemsPage() {
         }
     }
 
+    // 切换视频的锁定态：锁定后免于自动轮换替换
     const toggleItemPin = async (index: number, item: NavigationSubItem) => {
         const currentlyPinned = Boolean(item.videoConfig?.pinned)
         const updatedItem: NavigationSubItem = {

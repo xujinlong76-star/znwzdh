@@ -7,6 +7,10 @@ import { CSRF_TOKEN_HEADER, consumeCsrfToken } from '@/lib/csrf-token'
 
 export const runtime = 'nodejs'
 
+/**
+ * POST /api/navigation/restore：用默认文件恢复导航数据。
+ * 须管理员身份。
+ */
 export async function POST(request: NextRequest) {
   try {
     // CSRF 第一道防线（R06）：写请求先验来源，再验会话。

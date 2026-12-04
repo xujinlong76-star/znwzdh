@@ -31,6 +31,7 @@ const VideoContent = dynamic(
   },
 )
 
+// 视频内容区懒加载包装：首屏只渲染骨架，内容按需加载。
 export function VideoContentLazy({
   navigationData,
   siteData,

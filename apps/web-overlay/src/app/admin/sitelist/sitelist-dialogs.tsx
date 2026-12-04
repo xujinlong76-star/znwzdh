@@ -88,6 +88,9 @@ interface SitelistDialogsProps {
   isValidUrl: (url: string) => boolean
 }
 
+/**
+ * 站点列表的全部弹窗集合：新增、编辑、删除、批量删除与批量移动。
+ */
 export function SitelistDialogs(props: SitelistDialogsProps) {
   const {
     navigationData,

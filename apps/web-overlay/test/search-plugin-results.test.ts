@@ -394,6 +394,75 @@ describe('loadSearchPage：插件请求与站点查询并行、只第 1 页、�
   })
 })
 
+/* ---------- B4：broken 补取与主查询并行（2026-12-01） ---------- */
+
+describe('loadSearchPage：broken 补取与主查询并行，不再串行等主结果', () => {
+  beforeEach(() => {
+    mockHubGet.mockReset()
+  })
+
+  function deferred<T>() {
+    let resolve!: (value: T) => void
+    const promise = new Promise<T>((res) => {
+      resolve = res
+    })
+    return { promise, resolve }
+  }
+
+  it('broken 请求在主查询 resolve 前已发出（三路并行），返回后按标题去重进 unavailable', async () => {
+    const { loadSearchPage } = await import('../src/lib/server/search')
+    const main = deferred<unknown>()
+    const brokenD = deferred<unknown>()
+    const plugin = deferred<unknown>()
+    mockHubGet.mockImplementation((path: string) => {
+      if (path.includes('status=broken')) return brokenD.promise
+      if (path.startsWith('/api/plugins/search')) return plugin.promise
+      return main.promise
+    })
+    const pending = loadSearchPage('ai', 1)
+    // 三路都还是 pending：broken 已与主查询同时发出，不是等主结果 resolve 后才补取
+    expect(mockHubGet).toHaveBeenCalledWith(expect.stringContaining('status=broken'))
+    expect(mockHubGet).toHaveBeenCalledWith(expect.stringContaining('/api/search?q=ai'))
+    expect(mockHubGet).toHaveBeenCalledWith('/api/plugins/search?q=ai&limit=5', 0, 5000)
+    main.resolve(siteResult({ hits: [siteHit('Cursor')] }))
+    plugin.resolve(pluginResponse([]))
+    brokenD.resolve(
+      siteResult({
+        hits: [
+          siteHit('Cursor'),
+          siteHit('ChatGPT'),
+          // 纯语义近邻不算字面命中，不进 unavailable
+          { ...siteHit('Semantic'), contributions: { semantic: { rank: 1, value: 0.9 } } },
+        ],
+      }),
+    )
+    const data = await pending
+    expect(data.failed).toBe(false)
+    // Cursor 已在主结果里，按标题去重；ChatGPT 保留；纯语义命中被过滤
+    expect(data.unavailable.map((hit) => hit.site?.title)).toEqual(['ChatGPT'])
+  })
+
+  it('主查询失败时 broken 结果被丢弃：failed=true 且 unavailable 为空', async () => {
+    const { loadSearchPage } = await import('../src/lib/server/search')
+    mockHubGet.mockImplementation((path: string) => {
+      if (path.includes('status=broken')) return Promise.resolve(siteResult({ hits: [siteHit('ChatGPT')] }))
+      if (path.startsWith('/api/plugins/search')) return Promise.resolve(pluginResponse([]))
+      return Promise.resolve(null)
+    })
+    const data = await loadSearchPage('ai', 1)
+    expect(data.failed).toBe(true)
+    expect(data.unavailable).toEqual([])
+  })
+
+  it('page>1 与空 q 时不发 broken 请求（与串行版同一口径）', async () => {
+    const { loadSearchPage } = await import('../src/lib/server/search')
+    mockHubGet.mockResolvedValue(siteResult({ hits: [] }))
+    await loadSearchPage('ai', 2)
+    await loadSearchPage('', 1)
+    expect(mockHubGet.mock.calls.some(([path]: any[]) => path.includes('status=broken'))).toBe(false)
+  })
+})
+
 /* ---------- 接线守卫：page.tsx 透传 + 站点逻辑不动 ---------- */
 
 describe('接线守卫：page.tsx 透传 plugins，站点搜索逻辑不动', () => {

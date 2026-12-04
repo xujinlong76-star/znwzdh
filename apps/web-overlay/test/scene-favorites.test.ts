@@ -11,10 +11,13 @@ import { describe, expect, it, vi } from "vitest";
 import {
   isSceneFavoritesStorageEventKey,
   mergeFavoriteIds,
+  mergeLocalFavoritesIntoServer,
   normalizeFavoriteIds,
   parseFavoriteIds,
   queueServerFavorite,
+  readFavoriteIds,
   toggleFavoriteId,
+  writeFavoriteIds,
 } from "../src/components/scenes/scene-favorites";
 
 describe("scene favorites", () => {
@@ -95,6 +98,44 @@ describe("scene favorites 跨端合并", () => {
       expect(calls[0]).toContain("POST");
       expect(calls[1]).toContain("DELETE");
       expect(calls[1]).toContain("make-ppt");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("合并请求飞行期间本机被改动，以本机为准，不用旧服务端列表覆盖", async () => {
+    const store = new Map<string, string>([
+      ["navhub.scene-favorites.v1", JSON.stringify(["write-novel"])],
+    ]);
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => store.set(key, value),
+      },
+    });
+    let resolveFetch: ((value: Response) => void) | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveFetch = resolve;
+          }),
+      ),
+    );
+    try {
+      const merging = mergeLocalFavoritesIntoServer();
+      // 模拟请求飞行期间用户又收藏了一条
+      writeFavoriteIds(["write-novel", "make-ppt"]);
+      resolveFetch?.(
+        new Response(JSON.stringify({ items: ["make-drama"] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+      const merged = await merging;
+      expect(merged).toEqual(["write-novel", "make-ppt"]);
+      expect(readFavoriteIds()).toEqual(["write-novel", "make-ppt"]);
     } finally {
       vi.unstubAllGlobals();
     }

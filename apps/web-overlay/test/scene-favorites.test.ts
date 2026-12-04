@@ -6,13 +6,14 @@
  *  2. 坏 JSON / 非数组 / 非字符串项一律收敛为空或少项，不抛异常（隐私模式不能白屏）；
  *  3. 顺序保留：新收藏追加在尾部，列表顺序稳定，避免卡片一跳一跳。
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   isSceneFavoritesStorageEventKey,
   mergeFavoriteIds,
   normalizeFavoriteIds,
   parseFavoriteIds,
+  queueServerFavorite,
   toggleFavoriteId,
 } from "../src/components/scenes/scene-favorites";
 
@@ -65,5 +66,37 @@ describe("scene favorites 跨端合并", () => {
     expect(normalizeFavoriteIds([" make-ppt ", "", 3, null])).toEqual(["make-ppt"]);
     expect(normalizeFavoriteIds({ items: ["a"] })).toEqual([]);
     expect(normalizeFavoriteIds(undefined)).toEqual([]);
+  });
+
+  it("连续点击的账号写请求串行，不会并发后被旧响应覆盖", async () => {
+    let active = 0;
+    let maxActive = 0;
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        calls.push(`${init?.method ?? "GET"} ${url}`);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        active -= 1;
+        return new Response(JSON.stringify({ items: ["make-ppt"] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }),
+    );
+    try {
+      await Promise.all([
+        queueServerFavorite("make-ppt", true),
+        queueServerFavorite("make-ppt", false),
+      ]);
+      expect(maxActive).toBe(1);
+      expect(calls[0]).toContain("POST");
+      expect(calls[1]).toContain("DELETE");
+      expect(calls[1]).toContain("make-ppt");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

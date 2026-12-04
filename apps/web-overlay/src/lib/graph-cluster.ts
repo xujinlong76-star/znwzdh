@@ -46,7 +46,7 @@ export interface GraphCluster {
   edgeCount: number
 }
 
-export interface ClusterSample {
+interface ClusterSample {
   /** 本次抽样的站点（簇成员按簇分组在前，其余按连接度在后——圆周布局时同簇相邻） */
   sites: ClusterSiteInput[]
   /** 抽样站点之间的诱导边（两端都在 sites 内） */
@@ -59,7 +59,7 @@ export interface ClusterSample {
   isolatedRatio: number
 }
 
-export interface SampleClusterFirstOptions {
+interface SampleClusterFirstOptions {
   /** 目标站数（默认 24） */
   target?: number
   /** 上限站数（默认 36） */
@@ -581,7 +581,7 @@ export function searchGraphSites<T extends ClusterSiteInput>(
   return limit > 0 ? out.slice(0, limit) : out
 }
 
-export interface EgoSubgraph {
+interface EgoSubgraph {
   /** 中心站点 id */
   centerId: string
   /** 中心 + 一跳邻居（中心在首位，其余按连接度降序） */

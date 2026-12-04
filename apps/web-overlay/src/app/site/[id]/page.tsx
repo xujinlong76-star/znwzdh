@@ -65,6 +65,12 @@ export async function generateStaticParams() {
 
 const RELATED_LIMIT = 6
 
+/**
+ * 取单个站点详情（60s 缓存），附带安全解码后的 id。
+ *
+ * @param id 路由 id
+ * @returns 安全 id 与中枢探测结果（ok/miss/failed）
+ */
 async function loadSite(id: string) {
   const safeId = safeDecodeParam(id)
   if (!safeId) return { safeId, probe: { status: 'failed' as const } }
@@ -104,6 +110,7 @@ async function loadSimilarSitesByTags(siteId: string): Promise<HubSite[]> {
   return sites.filter((s): s is HubSite => s !== null && s.id !== siteId && s.status === 'active')
 }
 
+// 取同分类相关站点：排除自身与非活跃站，截断到 RELATED_LIMIT。
 async function loadRelatedFromCategory(categoryId: string, excludeId: string): Promise<HubSite[]> {
   const res = await loadCategorySites(categoryId, RELATED_LIMIT + 1, 0, 300)
   // search 结果保持中枢相关度排序；只做自站/非活跃过滤与截断
@@ -125,6 +132,12 @@ async function loadFallbackSites(excludeId: string): Promise<HubSite[]> {
     .slice(0, RELATED_LIMIT)
 }
 
+/**
+ * 加载站点详情上下文：相关站点、分类、分类计数与相关范围。
+ *
+ * @param site 当前站点
+ * @returns 相关站点列表、分类信息与相关范围标签
+ */
 async function loadSiteContext(site: HubSite) {
   const categoryId = (site.categoryId ?? '').trim()
   const empty = {
@@ -229,6 +242,11 @@ function categoryNameOf(categories: HubCategory[] | null | undefined, categoryId
   return category ? categoryDisplayName(category, categories) : null
 }
 
+/**
+ * 站点详情页元信息：标题后缀用分类名（关键词 + 消歧）。
+ *
+ * 数据来源：loadSite + loadCategories；取数失败给 noindex 降级壳。
+ */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params
   // 站点与分类表并发取：分类表是全站共享的长缓存（3600s），先等站点再等它，
@@ -289,6 +307,11 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   }
 }
 
+/**
+ * 站点详情服务端页：官网入口、简介、分类与相关站点。
+ *
+ * 数据来源：loadSite + loadSiteContext；id 变更时永久重定向到规范 id。
+ */
 export default async function SiteDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const { safeId, probe } = await loadSite(id)

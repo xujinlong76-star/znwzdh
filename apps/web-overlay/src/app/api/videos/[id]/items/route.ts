@@ -11,6 +11,10 @@ export const dynamic = 'force-dynamic'
 
 const VIDEOS_FILE_PATH = 'src/navsphere/content/videos.json'
 
+/**
+ * GET /api/videos/[id]/items：返回指定分类的视频列表（可按 subCategoryId 筛选）。
+ * 图标带签名。
+ */
 export async function GET(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
@@ -38,6 +42,10 @@ export async function GET(
     }
 }
 
+/**
+ * POST /api/videos/[id]/items：向指定分类新增视频（自动路由到子分类）。
+ * 须管理员身份。
+ */
 export async function POST(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
@@ -128,6 +136,10 @@ export async function POST(
     }
 }
 
+/**
+ * PUT /api/videos/[id]/items：更新指定下标的视频。
+ * 须管理员身份。
+ */
 export async function PUT(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
@@ -203,6 +215,10 @@ export async function PUT(
     }
 }
 
+/**
+ * DELETE /api/videos/[id]/items：删除指定下标的视频。
+ * 须管理员身份。
+ */
 export async function DELETE(
     request: Request,
     { params }: { params: Promise<{ id: string }> }

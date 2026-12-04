@@ -21,6 +21,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
+/**
+ * 对比页布局：直接渲染子内容。
+ */
 export default function CompareLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }

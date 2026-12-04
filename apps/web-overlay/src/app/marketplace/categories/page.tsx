@@ -49,6 +49,7 @@ async function loadKindTotals(): Promise<Map<MarketplaceKind, number> | null> {
   return new Map(entries.map(([kind, total]) => [kind, total as number]))
 }
 
+// 插件分类浏览页元信息。
 export async function generateMetadata(): Promise<Metadata> {
   const title = '插件分类浏览'
   const description =
@@ -61,6 +62,11 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
+/**
+ * 插件分类浏览页：按类型/主题/标签给可分享的市场筛选入口。
+ *
+ * 数据来源：loadKindTotals（各类型插件数量）。
+ */
 export default async function MarketplaceCategoriesPage() {
   const totals = await loadKindTotals()
 

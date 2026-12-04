@@ -22,6 +22,11 @@ async function loadPluginMeta(slug: string): Promise<{ name: string; description
   }
 }
 
+/**
+ * 插件详情布局：读插件元信息生成面包屑与结构化数据。
+ *
+ * 数据来源：loadPluginMeta（按 slug 取插件元信息）。
+ */
 export default async function MarketplaceDetailLayout({
   children,
   params,

@@ -4,6 +4,10 @@ import { resolveVideoUrl } from '@/lib/video-harvester'
 
 export const runtime = 'nodejs'
 
+/**
+ * POST /api/videos/resolve：解析视频链接，返回标题与视频信息。
+ * 须管理员身份。
+ */
 export async function POST(request: Request) {
   try {
     const authCheck = await verifyAdminSession()

@@ -4,6 +4,10 @@ import { commitFile, getFileContent } from '@/lib/github'
 
 export const runtime = 'nodejs'
 
+/**
+ * POST /api/navigation/restore：用默认文件恢复导航数据。
+ * 须管理员身份。
+ */
 export async function POST() {
   try {
     const authCheck = await verifyAdminSession()

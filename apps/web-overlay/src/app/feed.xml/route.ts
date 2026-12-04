@@ -23,6 +23,12 @@ const FEED_LIMIT = 50
 
 type SiteConfig = { basic?: { title?: string; description?: string } }
 
+/**
+ * RSS 订阅 feed：输出最新上架站点列表。
+ *
+ * 数据来源：中枢 /api/rank/new（最新站点）+ site.json（标题与描述）；
+ * 无 origin 时返回 503 可重试。
+ */
 export async function GET() {
   const origin = await siteOrigin()
   if (!origin) {

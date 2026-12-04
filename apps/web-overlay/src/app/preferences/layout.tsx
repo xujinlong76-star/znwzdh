@@ -19,6 +19,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 }
 
+// 偏好画像布局：透传子内容。
 export default function PreferencesLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }

@@ -45,6 +45,10 @@ const COMMON_GROUPS = [
   { key: 'form', label: '形态 (Form)' },
 ]
 
+/**
+ * 管理后台标签页：标签列表、分组、别名与合并。
+ * 数据来自 /api/tags。
+ */
 export default function AdminTagsPage() {
   const { toast } = useToast()
   const [tags, setTags] = useState<TagRow[]>([])
@@ -290,6 +294,7 @@ export default function AdminTagsPage() {
 /** 模块级动作函数拿不到 hook，toast 由调用方注入（与组件内 useToast 同一个 store） */
 type ToastFn = ReturnType<typeof useToast>['toast']
 
+// 弹窗设置标签的维度分组与颜色，PATCH 回服务端
 async function editTagAttributes(tag: TagRow, setBusyId: (id: string | null) => void, load: () => void, toast: ToastFn) {
   const currentGroup = tag.group || 'topic'
   const nextGroup = window.prompt(
@@ -316,6 +321,7 @@ async function editTagAttributes(tag: TagRow, setBusyId: (id: string | null) => 
   }
 }
 
+// 弹窗为标签添加概念别名
 async function addAlias(tag: TagRow, setBusyId: (id: string | null) => void, load: () => void, toast: ToastFn) {
   const alias = window.prompt(`为标签「${tag.name}」添加概念别名 (例如: 缩写/英文名/同义词):`, '')
   if (!alias || !alias.trim()) return
@@ -330,6 +336,7 @@ async function addAlias(tag: TagRow, setBusyId: (id: string | null) => void, loa
   }
 }
 
+// 二次确认后解除别名与标签的绑定
 async function removeAlias(tag: TagRow, alias: string, setBusyId: (id: string | null) => void, load: () => void, toast: ToastFn) {
   if (!window.confirm(`确认解除别名「${alias}」与标签「${tag.name}」的绑定？`)) return
   setBusyId(tag.id)
@@ -343,6 +350,7 @@ async function removeAlias(tag: TagRow, alias: string, setBusyId: (id: string | 
   }
 }
 
+// 弹窗重命名标签
 async function renameTag(tag: TagRow, setBusyId: (id: string | null) => void, load: () => void, toast: ToastFn) {
   const next = window.prompt('重命名标签', tag.name)
   if (!next || next.trim() === tag.name || next.trim() === '') return
@@ -357,6 +365,7 @@ async function renameTag(tag: TagRow, setBusyId: (id: string | null) => void, lo
   }
 }
 
+// 二次确认后删除标签，解除所有引用，不影响站点
 async function deleteTag(tag: TagRow, setBusyId: (id: string | null) => void, load: () => void, toast: ToastFn) {
   if (!window.confirm('确认删除标签「' + tag.name + '」？将解除所有引用，不影响站点。')) return
   setBusyId(tag.id)
@@ -370,6 +379,7 @@ async function deleteTag(tag: TagRow, setBusyId: (id: string | null) => void, lo
   }
 }
 
+// 弹窗确认目标标签后把当前标签合并过去
 async function mergeTag(tag: TagRow, tags: TagRow[], setBusyId: (id: string | null) => void, load: () => void, toast: ToastFn) {
   const target = window.prompt('将「' + tag.name + '」合并到哪个目标标签 Id？（填目标 id）', '')
   if (!target || target.trim() === '' || target.trim() === tag.id) return

@@ -32,6 +32,11 @@ export async function generateStaticParams() {
   return []
 }
 
+/**
+ * 插件详情页元信息：标题含插件名；取数失败给通用兜底，不抛 404。
+ *
+ * 数据来源：loadPluginDetail（按 slug 取插件详情）。
+ */
 export async function generateMetadata({
   params,
 }: {
@@ -83,6 +88,11 @@ export async function generateMetadata({
   }
 }
 
+/**
+ * 插件详情服务端页：miss 时 404，其余交 PluginDetailView 渲染。
+ *
+ * 数据来源：loadPluginDetail（按 slug 取插件详情）。
+ */
 export default async function PluginDetailPage({
   params,
 }: {

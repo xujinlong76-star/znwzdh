@@ -52,6 +52,11 @@ interface PublishIntroStepsProps {
   loadBundleCandidates: () => void
 }
 
+/**
+ * 发布流程前两步：选插件类型 + 填基本元数据与组合包选择。
+ *
+ * @param props 发布页下发的类型、元数据与组合包选择状态
+ */
 export function PublishIntroSteps(props: PublishIntroStepsProps) {
   const {
     kind, handleKindSelect,

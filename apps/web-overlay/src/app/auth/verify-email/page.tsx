@@ -32,6 +32,7 @@ export default function VerifyEmailPage() {
   )
 }
 
+// 邮箱验证页：进页即用 token 调验证接口，展示成功或失败
 function VerifyEmailInner() {
   const router = useRouter()
   const searchParams = useSearchParams()

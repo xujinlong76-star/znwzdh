@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 }
 
+// 通知中心布局：透传子内容。
 export default function NotificationsLayout({ children }: { children: React.ReactNode }) {
   return children
 }

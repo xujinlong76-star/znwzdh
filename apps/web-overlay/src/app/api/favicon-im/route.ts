@@ -5,6 +5,10 @@ import { extractFaviconHostname } from '@/lib/favicon-host'
 export const runtime = 'nodejs'
 const MAX_FAVICON_BYTES = 2 * 1024 * 1024
 
+/**
+ * GET /api/favicon-im：取指定域名的 favicon（larger 参数可放大）。
+ * @returns 图标字节流；域名无效返回 400
+ */
 export async function GET(req: NextRequest) {
   const hostname = extractFaviconHostname(req.nextUrl.searchParams.get('domain'))
   if (!hostname) return NextResponse.json({ error: '缺少有效的 domain 参数' }, { status: 400 })

@@ -21,6 +21,7 @@ export const size = OG_IMAGE_SIZE
 export const contentType = OG_IMAGE_CONTENT_TYPE
 export const alt = '山羊胡站点分享卡片'
 
+// 取站点详情拼 OG 卡片数据：站点 + 所属分类标签。
 async function loadCardData(id: string) {
   const probe = await hubGetProbe<HubSite>('/api/sites/' + encodeURIComponent(id), 60)
   if (probe.status !== 'ok') return null
@@ -34,6 +35,11 @@ async function loadCardData(id: string) {
   }
 }
 
+/**
+ * 站点详情 OG 分享图（1200×630）。
+ *
+ * 数据来源：loadCardData（站点详情 + 分类）；纯中文站名用域名当主标题。
+ */
 export default async function OpenGraphImage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const safeId = safeDecodeParam(id) ?? id

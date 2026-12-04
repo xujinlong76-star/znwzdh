@@ -50,6 +50,10 @@ const TITLE = '每日简报 - 今天值得看的，都在这一页'
 const DESCRIPTION = '小猫猫每日简报：全网热榜精选（微博/百度/头条/抖音/B站/知乎）、站内新收录与在追短剧提醒，一页看完今天值得看的。'
 const FALLBACK_DESCRIPTION = '每天一份的站内简报：全网热榜、站内新收录与在追短剧提醒汇总成一页。'
 
+/**
+ * 每日简报元数据：标题与描述取自今日简报（真实条目数）。
+ * @returns 简报页的 Metadata，取不到用默认描述
+ */
 export async function generateMetadata(): Promise<Metadata> {
   const brief = await loadBriefToday()
   if (!brief) {
@@ -73,6 +77,7 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
+// 热榜单行：标题外链与站内搜并列，不展示跨源序号
 function HotRow({ item }: { item: HubBriefHotPick }) {
   const hot = formatHotValue(item.hotValue)
   return (
@@ -107,6 +112,7 @@ function HotRow({ item }: { item: HubBriefHotPick }) {
   )
 }
 
+// 单个热榜源栏目：前 30 条，副行显示本站抓取时刻
 function SourceColumn({ source }: { source: HubHotlistSource }) {
   const clock = formatClock(source.fetchedAt)
   // 副行文案是本站抓取时刻的相对时间（非平台更新时间）；首帧由 SSR 算出，
@@ -155,6 +161,10 @@ function SourceColumn({ source }: { source: HubHotlistSource }) {
   )
 }
 
+/**
+ * 每日简报页：今日简报、热榜与历史时间线并行取数。
+ * 数据来自中枢 daily_briefs。
+ */
 export default async function BriefPage() {
   // 历史时间线与今日版同源（契约 §1.3）：都是中枢 daily_briefs。
   // 与今日版、热榜并行取（页尾区块，不该让整页多等一轮 RTT）。

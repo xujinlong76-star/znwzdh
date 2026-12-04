@@ -77,6 +77,7 @@ const ROLE_META: Record<HubWorkspaceRole, { label: string; icon: typeof Crown; c
 
 const ROLE_OPTIONS: HubWorkspaceRole[] = ['member', 'viewer', 'maintainer', 'owner']
 
+// 工作空间成员角色徽章（按角色取图标与配色）。
 function RoleBadge({ role }: { role: HubWorkspaceRole }) {
   const meta = ROLE_META[role] ?? ROLE_META.member
   const Icon = meta.icon
@@ -88,6 +89,11 @@ function RoleBadge({ role }: { role: HubWorkspaceRole }) {
   )
 }
 
+/**
+ * 工作空间页：列表、创建、重命名、成员管理与删除。
+ *
+ * 数据来源：客户端 fetchWorkspaces（按浏览器身份取工作空间）。
+ */
 export default function WorkspacesPage() {
   const { toast } = useToast()
   const identityReady = useIdentityReady()
@@ -139,10 +145,12 @@ export default function WorkspacesPage() {
   }, [identityReady.ready, load])
 
   useEffect(() => {
+    // 从本机存储同步当前选中的工作空间。
     const syncSelected = () => {
       const saved = readActiveWorkspaceId()
       if (saved) setActiveId(saved)
     }
+    // 跨标签页 storage 事件变化时同步工作空间选择。
     const onStorage = (e: StorageEvent) => {
       if (e.key === ACTIVE_WORKSPACE_STORAGE_KEY) syncSelected()
     }

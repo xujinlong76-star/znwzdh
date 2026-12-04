@@ -70,10 +70,12 @@ const MAX_BODY_BYTES = 1024 * 1024
  */
 const RESTORE_MAX_BODY_BYTES = 16 * 1024 * 1024
 
+// 按路径取请求体上限：冷备恢复用大上限，其余用默认上限
 function bodyLimitFor(cleanPath: string[]): number {
   return cleanPath[0] === 'backup' && cleanPath[1] === 'restore' ? RESTORE_MAX_BODY_BYTES : MAX_BODY_BYTES
 }
 
+// 按网关策略表转发请求到中枢：未登记拒绝，非公开路径验管理员会话
 async function forward(request: NextRequest, path: string[]): Promise<Response> {
   const url = new URL(request.url)
   const cleanPath = path[0] === 'api' ? path.slice(1) : path
@@ -428,18 +430,33 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
 
 type Ctx = { params: Promise<{ path: string[] }> }
 
+/**
+ * GET /api/hub/…：转发到中枢（见 forward）。
+ */
 export async function GET(request: NextRequest, ctx: Ctx) {
   return forward(request, (await ctx.params).path)
 }
+/**
+ * POST /api/hub/…：转发到中枢（见 forward）。
+ */
 export async function POST(request: NextRequest, ctx: Ctx) {
   return forward(request, (await ctx.params).path)
 }
+/**
+ * PUT /api/hub/…：转发到中枢（见 forward）。
+ */
 export async function PUT(request: NextRequest, ctx: Ctx) {
   return forward(request, (await ctx.params).path)
 }
+/**
+ * PATCH /api/hub/…：转发到中枢（见 forward）。
+ */
 export async function PATCH(request: NextRequest, ctx: Ctx) {
   return forward(request, (await ctx.params).path)
 }
+/**
+ * DELETE /api/hub/…：转发到中枢（见 forward）。
+ */
 export async function DELETE(request: NextRequest, ctx: Ctx) {
   return forward(request, (await ctx.params).path)
 }

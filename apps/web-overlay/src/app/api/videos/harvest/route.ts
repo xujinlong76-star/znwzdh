@@ -16,6 +16,10 @@ export const dynamic = 'force-dynamic'
 
 const VIDEOS_FILE_PATH = 'src/navsphere/content/videos.json'
 
+/**
+ * GET /api/videos/harvest：返回视频采集总览（各分类策略与运行计数）。
+ * probe=1 时只返回管理员身份布尔值；须管理员身份。
+ */
 export async function GET(request: Request) {
   try {
     /**
@@ -122,6 +126,10 @@ export async function GET(request: Request) {
   }
 }
 
+/**
+ * POST /api/videos/harvest：同步执行一次策略采集与轮换。
+ * 须管理员身份，忙碌时返回 409。
+ */
 export async function POST(request: Request) {
   try {
     const authCheck = await verifyAdminSession()

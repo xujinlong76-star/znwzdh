@@ -132,6 +132,7 @@ const DIRECTORY_CATEGORY_LINKS = 50;
  */
 const HOME_CARDS_PER_GROUP_DEFAULT = 6;
 
+// 读环境变量定首页每组展示卡片数，非法值回默认。
 function homeCardsPerGroup(): number {
   const raw = process.env.NAVHUB_HOME_CARDS_PER_GROUP?.trim();
   if (!raw) return HOME_CARDS_PER_GROUP_DEFAULT;
@@ -147,6 +148,7 @@ function homeCardsPerGroup(): number {
  */
 const HOME_INITIAL_SSR_CATEGORIES_DEFAULT = 4;
 
+// 读环境变量定首页首屏 SSR 分类数，非法值回默认。
 function homeInitialSsrCategories(): number {
   const raw = process.env.NAVHUB_HOME_INITIAL_SSR_CATEGORIES?.trim();
   if (!raw) return HOME_INITIAL_SSR_CATEGORIES_DEFAULT;
@@ -297,6 +299,11 @@ const getHomeSeo = cache(async () => {
   return { title, description, brand };
 });
 
+/**
+ * 首页元信息：标题与描述走搜索口径合成，并声明 RSS 订阅。
+ *
+ * 数据来源：getData（站点配置）+ getHomeSeo（搜索口径标题描述）。
+ */
 export async function generateMetadata(): Promise<Metadata> {
   const { siteData } = await getData();
   const verification = searchEngineVerification();

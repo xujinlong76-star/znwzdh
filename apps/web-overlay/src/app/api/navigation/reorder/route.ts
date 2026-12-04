@@ -5,6 +5,10 @@ import type { NavigationData } from '@/types/navigation'
 
 export const runtime = 'nodejs'
 
+/**
+ * POST /api/navigation/reorder：按下标重排导航项。
+ * 须管理员身份，索引越界返回 400。
+ */
 export async function POST(request: Request) {
   try {
     const authCheck = await verifyAdminSession()

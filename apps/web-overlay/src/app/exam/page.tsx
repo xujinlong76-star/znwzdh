@@ -68,6 +68,9 @@ const EXAM_ICONS: Record<string, LucideIcon> = {
   'jundui-wenzhi': Shield,
 }
 
+/**
+ * 考试日历元数据：标题随最近一场考试变化。
+ */
 export async function generateMetadata(): Promise<Metadata> {
   const nearest = nearestExam()
   const title = nearest ? INDEX_TITLE : EMPTY_TITLE
@@ -87,6 +90,10 @@ async function retryExamPrepSites() {
   revalidatePath('/exam')
 }
 
+/**
+ * 考试日历页：全部考试时间线与撞期提醒。
+ * 备考站点来自 loadExamPrepSites。
+ */
 export default async function ExamPage() {
   const prepSites = await loadExamPrepSites()
   const origin = configuredSiteOrigin()

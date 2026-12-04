@@ -60,6 +60,7 @@ interface TokenWithPlaintext extends ApiToken {
 /** 权限等级：管理员最高。API 侧 admin ⊇ write ⊇ read，UI 只让用户选最高那级 */
 const SCOPE_RANK: Record<MaxScope, number> = { read: 1, write: 2, admin: 3 }
 
+// 取一组 scope 里权限最高的一档
 function maxScopeOf(scopes: string[]): MaxScope {
   let best: MaxScope = 'read'
   for (const s of scopes) {
@@ -77,6 +78,7 @@ function daysUntil(ts: number | null): number | null {
 
 type TokenState = 'revoked' | 'expired' | 'expiring' | 'permanent' | 'active'
 
+// 按吊销/过期时间推导 Token 的状态
 function stateOf(t: ApiToken): TokenState {
   if (t.revokedAt !== null) return 'revoked'
   if (t.expiresAt === null) return 'permanent'
@@ -94,6 +96,10 @@ const STATE_META: Record<TokenState, { label: string; className: string }> = {
   active: { label: '正常', className: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20' },
 }
 
+/**
+ * API Token 管理页：创建、编辑、轮换与彻底删除。
+ * 数据来自 /api/tokens。
+ */
 export default function AdminTokensPage() {
   const { toast } = useToast()
   const [tokens, setTokens] = useState<ApiToken[]>([])
@@ -221,6 +227,7 @@ export default function AdminTokensPage() {
     setEditExpiresDays(t.expiresAt === null ? '0' : String(Math.max(1, d ?? 30)))
   }
 
+  // 保存 Token 编辑：名称 1–64 字符，过期天数换算成时间戳
   const handleSaveEdit = async () => {
     if (!editing) return
     // 与创建表单同一套长度规则（API zod: min(1).max(64)）
@@ -297,6 +304,7 @@ export default function AdminTokensPage() {
     }
   }
 
+  // 手抄名称确认后彻底删除 Token（含审计记录）
   const handlePurge = async (t: ApiToken) => {
     const typed = window.prompt(`彻底删除「${t.name}」会抹掉它的全部记录（含审计可追溯性）。\n如确认，请输入名称以继续：`)
     if (typed !== t.name) {

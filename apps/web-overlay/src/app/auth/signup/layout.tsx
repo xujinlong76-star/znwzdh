@@ -12,6 +12,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 }
 
+/**
+ * 注册页布局：直接渲染子内容。
+ */
 export default function SignUpLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }

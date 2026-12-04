@@ -15,6 +15,7 @@ import { publicPageUrl } from '@/lib/public-pages'
 export default function PublicPageCopyLink({ slug }: { slug: string }) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
 
+  // 复制公开页链接，成功后 2 秒恢复按钮态。
   const handleCopy = async () => {
     const result = await copyText(publicPageUrl(slug))
     setState(result.ok ? 'copied' : 'failed')

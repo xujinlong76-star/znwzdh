@@ -28,6 +28,9 @@ const SiteSettingsImpl = dynamic(() => import('./page.impl').then((mod) => mod.d
   ),
 })
 
+/**
+ * 站点设置页入口：实际表单在 ./page.impl，首屏只留骨架。
+ */
 export default function SiteSettings() {
   return <SiteSettingsImpl />
 }

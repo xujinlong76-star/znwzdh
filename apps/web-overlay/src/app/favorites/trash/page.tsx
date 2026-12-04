@@ -61,6 +61,12 @@ interface TrashRow {
   localItem?: TrashedFavorite
 }
 
+/**
+ * 云端回收站条目转统一 TrashRow 视图行。
+ *
+ * @param item 云端回收站条目（含 site 关联）
+ * @returns 统一行；site 为 null 时 siteGone 标 true
+ */
 function cloudRow(item: HubFavoriteTrashItem): TrashRow {
   return {
     siteId: item.siteId,
@@ -76,6 +82,12 @@ function cloudRow(item: HubFavoriteTrashItem): TrashRow {
   }
 }
 
+/**
+ * 本地回收站条目转统一 TrashRow 视图行。
+ *
+ * @param item 本地回收站条目
+ * @returns 统一行（source 标 local，保留原始条目供恢复）
+ */
 function localRow(item: TrashedFavorite): TrashRow {
   return {
     siteId: item.siteId,
@@ -105,6 +117,12 @@ function cloudRowToFavorite(row: TrashRow, site: HubFavoriteTrashItem['site']): 
   }
 }
 
+/**
+ * 收藏回收站页：本地与云端双源合并展示，可恢复或彻底删除。
+ *
+ * 数据来源：本地 localStorage（readTrash）+ 云端 listFavoriteTrash；
+ * 已同步过才按 siteId 丢弃本地多余条目，未同步过先留着防丢。
+ */
 export default function FavoritesTrashPage() {
   const favorites = useFavorites()
   const identityReady = useIdentityReady()
@@ -159,6 +177,7 @@ export default function FavoritesTrashPage() {
     // 打开时只剪本地视图；过期条目不写盘，避免其他标签页的回收站被静默清空。
     setLocalState(pruneExpiredTrash(readTrash()))
     void refreshCloud()
+    // 回收站更新事件（跨标签页 storage 同步）触发后刷新本地列表。
     const onTrashUpdated = () => refreshLocal()
     window.addEventListener('navhub_trash_updated', onTrashUpdated)
     window.addEventListener('storage', onTrashUpdated)
@@ -196,6 +215,7 @@ export default function FavoritesTrashPage() {
     [filtered, selected],
   )
 
+  // 切换单条回收站记录的选中态。
   const toggleSelect = (siteId: string) => {
     setSelected((prev) => {
       const next = new Set(prev)
@@ -205,6 +225,7 @@ export default function FavoritesTrashPage() {
     })
   }
 
+  // 全选 / 全不选当前筛选结果。
   const toggleSelectAll = () => {
     if (selected.size === filtered.length && filtered.length > 0) {
       setSelected(new Set())

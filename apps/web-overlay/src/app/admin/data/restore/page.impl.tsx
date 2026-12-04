@@ -153,11 +153,13 @@ const REASON_TEXT: Record<string, string> = {
   unknown: '未知错误，请查看服务端日志',
 }
 
+// 恢复失败原因码转中文说明，未知原因码原样附在括号里
 function reasonText(reason: unknown): string {
   if (typeof reason !== 'string') return REASON_TEXT.unknown
   return REASON_TEXT[reason] ?? `未知错误（${reason}）`
 }
 
+// 字节数格式化为 B/KB/MB
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
@@ -186,6 +188,7 @@ function persistJob(job: JobState): void {
   }
 }
 
+// 清除 sessionStorage 里暂存的后台恢复任务
 function clearPersistedJob(): void {
   try {
     sessionStorage.removeItem(JOB_STORAGE_KEY)
@@ -194,6 +197,7 @@ function clearPersistedJob(): void {
   }
 }
 
+// 读 sessionStorage 里暂存的后台恢复任务，过期或损坏返回 null
 function readPersistedJob(): PersistedJob | null {
   try {
     const raw = sessionStorage.getItem(JOB_STORAGE_KEY)
@@ -219,6 +223,10 @@ function readPersistedJob(): PersistedJob | null {
 
 type Busy = 'preview' | 'restore' | null
 
+/**
+ * 冷备恢复页：选文件本地解析 → 预演 → 确认执行，大文件转后台任务。
+ * 后台任务进度来自 /api/backup/restore/status。
+ */
 export default function RestoreBackupPage() {
   const [fileName, setFileName] = useState<string>('')
   const [fileBytes, setFileBytes] = useState<number>(0)
@@ -424,6 +432,7 @@ export default function RestoreBackupPage() {
     let delay = POLL_INTERVAL_MS
     const deadline = Date.now() + POLL_DEADLINE_MS
 
+    // 轮询一次后台恢复任务状态，失败时指数退避重试，10 分钟未结束转后台
     const tick = async () => {
       if (stopped) return
       if (Date.now() > deadline) {
@@ -724,6 +733,7 @@ export default function RestoreBackupPage() {
   )
 }
 
+// 统计小卡片：标签 + 数值（主色或弱化可选）
 function Stat({
   label,
   value,

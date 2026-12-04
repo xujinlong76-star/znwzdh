@@ -36,6 +36,7 @@ interface CardData {
   statLine: string
 }
 
+// 取插件详情拼 OG 卡片数据：名称过滤 ASCII 片段（Satori 无 CJK 字体）。
 async function loadCardData(slug: string): Promise<CardData | null> {
   const probe = await loadPluginDetail(slug)
   if (probe.status !== 'ok') return null
@@ -58,6 +59,11 @@ async function loadCardData(slug: string): Promise<CardData | null> {
   return { kind, version, asciiName: asciiName.slice(0, 42), installs, statLine }
 }
 
+/**
+ * 插件详情 OG 分享图（1200×630）。
+ *
+ * 数据来源：loadCardData（插件详情）+ ogBrandLabel（品牌名）。
+ */
 export default async function OpenGraphImage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug) ?? slug

@@ -11,6 +11,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 }
 
+// 我的批注布局：透传子内容。
 export default function MyAnnotationsLayout({ children }: { children: React.ReactNode }) {
   return children
 }

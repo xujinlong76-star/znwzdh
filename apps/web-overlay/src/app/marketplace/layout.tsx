@@ -19,6 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
+// 插件市场全域布局：小屏触控作用域 + 页脚底部安全区垫高。
 export default function MarketplaceLayout({ children }: { children: React.ReactNode }) {
   // K8：市场全域挂点按区作用域，小屏可点元素最小边 ≥44px
   // P2-16：市场页底部安全区——滚到底时页脚内容不再贴着文档底边：

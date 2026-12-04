@@ -53,6 +53,7 @@ function acquireParseBudget(request: NextRequest): 'rate_limited' | 'saturated' 
   return null
 }
 
+// 返回 B 站解析被限流（429）或并发已满（503）的响应
 function denied(denial: 'rate_limited' | 'saturated'): NextResponse {
   return NextResponse.json(
     {
@@ -67,6 +68,7 @@ function denied(denial: 'rate_limited' | 'saturated'): NextResponse {
   )
 }
 
+// 解析正整数，非法返回 fallback
 function parsePositiveInt(val: unknown, fallback: number = 1): number {
   if (typeof val === 'number' && Number.isFinite(val) && val >= 1) {
     return Math.floor(val)

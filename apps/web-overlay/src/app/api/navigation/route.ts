@@ -11,6 +11,10 @@ const NAVIGATION_FILE_PATH = 'src/navsphere/content/navigation.json'
 /** 出错时一行日志最多列几个 id —— 再多不属于日志，属于附件 */
 const MAX_REPORTED_IDS = 20
 
+/**
+ * GET /api/navigation：返回全量导航数据（仓库 navigation.json）。
+ * 读失败返回空列表。
+ */
 export async function GET() {
   try {
     const data = await getFileContent(NAVIGATION_FILE_PATH)
@@ -46,6 +50,7 @@ function summarizeNavigation(data: NavigationData) {
   }
 }
 
+// 严格校验导航数据结构后写回仓库（只记大小不记内容，防日志爆炸）
 async function validateAndSaveNavigationData(data: NavigationData, accessToken?: string) {
   // 严格验证数据结构
   if (!data || typeof data !== 'object') {
@@ -102,6 +107,10 @@ async function validateAndSaveNavigationData(data: NavigationData, accessToken?:
   )
 }
 
+/**
+ * POST /api/navigation：整体保存导航数据。
+ * 须管理员身份。
+ */
 export async function POST(request: Request) {
   try {
     const authCheck = await verifyAdminSession()
@@ -125,6 +134,10 @@ export async function POST(request: Request) {
   }
 }
 
+/**
+ * PUT /api/navigation：整体更新导航数据。
+ * 须管理员身份。
+ */
 export async function PUT(request: Request) {
   try {
     const authCheck = await verifyAdminSession()

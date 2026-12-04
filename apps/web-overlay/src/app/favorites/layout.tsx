@@ -18,6 +18,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 }
 
+/**
+ * 收藏区布局：直接渲染子内容。
+ */
 export default function FavoritesLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }

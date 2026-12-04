@@ -4,6 +4,10 @@ import { getFileContent } from '@/lib/github'
 
 export const runtime = 'nodejs'
 
+/**
+ * GET /api/navigation/check-default：检查默认导航文件是否存在与格式是否合法。
+ * 须管理员身份。
+ */
 export async function GET() {
   try {
     const authCheck = await verifyAdminSession()

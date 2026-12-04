@@ -44,12 +44,17 @@ interface SeoIndexResponse {
     }>
 }
 
+// 拉取视频 SEO 索引状态的 SWR 取数器，失败时抛错
 async function seoFetcher(url: string): Promise<SeoIndexResponse> {
     const res = await fetch(url)
     if (!res.ok) throw new Error('Failed to load SEO index status')
     return res.json()
 }
 
+/**
+ * 视频 SEO 治理面板：批量富化与 IndexNow 推送。
+ * 数据来自 /api/videos/seo-index。
+ */
 export function VideoSeoGovernancePanel({ onRefresh }: { onRefresh?: () => void }) {
     const { toast } = useToast()
     const [isExpanded, setIsExpanded] = useState(true)
@@ -66,6 +71,7 @@ export function VideoSeoGovernancePanel({ onRefresh }: { onRefresh?: () => void 
     const audit = data?.audit
     const platformCounts = data?.platformCounts || {}
 
+    // 批量为视频补齐 SEO 标题、语义 Slug 与结构化摘要
     const handleBatchEnrich = async () => {
         setIsEnriching(true)
         try {
@@ -96,6 +102,7 @@ export function VideoSeoGovernancePanel({ onRefresh }: { onRefresh?: () => void 
         }
     }
 
+    // 向搜索引擎 IndexNow 推送可索引落地页
     const handleIndexNowPing = async () => {
         setIsPingingIndexNow(true)
         try {

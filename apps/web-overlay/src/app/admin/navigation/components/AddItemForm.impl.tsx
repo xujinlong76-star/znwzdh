@@ -37,6 +37,10 @@ export interface AddItemFormProps {
   defaultValues?: NavigationSubItem
 }
 
+/**
+ * 添加/编辑导航子项的表单：标题必填，填 URL 后 1 秒自动抓取网站元数据填充空字段。
+ * 提交前用 zod 校验。
+ */
 export function AddItemForm({ onSubmit, onCancel, defaultValues }: AddItemFormProps) {
   const { toast } = useToast()
   const form = useForm<z.input<typeof formSchema>>({
@@ -80,6 +84,7 @@ export function AddItemForm({ onSubmit, onCancel, defaultValues }: AddItemFormPr
     }
   }
 
+  // 调 /api/website-metadata 抓网站标题/描述/图标，只填充空字段，空值不写入
   const fetchWebsiteMetadata = async (url: string) => {
     if (isFetchingMetadata) return
 

@@ -56,6 +56,13 @@ import { useSiteViewModel } from '@/components/site-view-context'
 import { externalLinkRelAttr } from '@/lib/site-settings'
 import { normalizeSearchQuery } from '@/lib/search-page'
 
+/**
+ * 热榜客户端视图：趋势 / 新站 / 插件排行三页签，可筛选与重试。
+ *
+ * @param initialTrending 服务端首帧趋势榜
+ * @param initialFresh 服务端首帧新站榜
+ * @param initialPluginRankings 服务端首帧插件排行四组
+ */
 export default function HotView({
   initialTrending = [],
   initialFresh = [],
@@ -211,6 +218,7 @@ export default function HotView({
   const filteredPluginRankings = useMemo(() => {
     if (!filterQuery.trim()) return eligiblePluginRankings
     const q = filterQuery.trim().toLowerCase()
+    // 插件排行按名称 / 描述 / 标签匹配筛选词。
     const match = (p: HubPluginItem) =>
       p.name.toLowerCase().includes(q) ||
       (p.description ?? '').toLowerCase().includes(q) ||
@@ -273,6 +281,7 @@ export default function HotView({
     const current = window.location.pathname + window.location.search + window.location.hash
     if (next !== current) window.history.replaceState(window.history.state, '', next)
   }, [filterQuery, fqReady])
+  // 切换榜单页签并把 ?tab= 同步到地址栏（replaceState，不刷新）。
   const changeTab = (value: string) => {
     const nextTab = value === 'new' ? 'new' : value === 'plugins' ? 'plugins' : 'trending'
     setTab(nextTab)
@@ -301,6 +310,7 @@ export default function HotView({
     window.history.replaceState(window.history.state, '', target)
   }
 
+  // 触发客户端重取榜单：递增 reloadToken。
   const reload = () => setReloadToken((n) => n + 1)
 
   useEffect(() => {
@@ -309,6 +319,7 @@ export default function HotView({
     let cancelled = false
     setLoading(true)
     setNotice(null)
+    // 榜单取数失败时记一条降级提示。
     const onDegraded = (error: unknown) => {
       if (!cancelled) setNotice(describeDegrade(error, '榜单数据'))
     }
@@ -512,6 +523,7 @@ export default function HotView({
     )
   }
 
+  // 按统一网格渲染站点卡片列表。
   const renderList = (sites: HubSite[]) => (
     <div
       className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 min-[1536px]:grid-cols-5! transition-all duration-200"

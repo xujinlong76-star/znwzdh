@@ -4,6 +4,10 @@ import { videoTaskQueue, scheduleAndRunVideoHarvest, HarvestBusyError } from '@/
 
 export const runtime = 'nodejs'
 
+/**
+ * GET /api/videos/harvest/task：返回采集任务状态（活动任务/最近任务/锁状态）。
+ * 须管理员身份。
+ */
 export async function GET(request: Request) {
   try {
     const authCheck = await verifyAdminSession()
@@ -45,6 +49,10 @@ export async function GET(request: Request) {
   }
 }
 
+/**
+ * POST /api/videos/harvest/task：排队并执行一次异步采集。
+ * 须管理员身份，忙碌时 409。
+ */
 export async function POST(request: Request) {
   try {
     const authCheck = await verifyAdminSession()

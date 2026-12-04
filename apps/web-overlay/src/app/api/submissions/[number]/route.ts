@@ -19,6 +19,7 @@ const HUB_BASE = (
     'http://localhost:8787'
 ).replace(/\/$/, '')
 
+// 取中枢服务 Token（依次试三个环境变量）
 function hubServiceToken(): string | undefined {
   return (
     process.env.NAVHUB_ADMIN_TOKEN ||
@@ -28,6 +29,7 @@ function hubServiceToken(): string | undefined {
   )
 }
 
+// 判断是否配齐 GitHub 投稿通道（owner/repo/PAT）
 function hasGithubChannel(): boolean {
     return Boolean(GITHUB_OWNER && GITHUB_REPO && GITHUB_PAT)
 }

@@ -52,6 +52,7 @@ const GLOBAL_STREAM_BUDGET = new StreamBudget({
   windowMs: 60_000,
 })
 
+// 返回视频流代理被限流（429）或并发已满（503）的响应
 function budgetDenied(denial: 'rate_limited' | 'saturated'): NextResponse {
   return NextResponse.json(
     {
@@ -97,6 +98,7 @@ const BILI_STREAM_ALLOWED_SUFFIXES = [
   '.biliapi.net',
 ]
 
+// 判断 URL 是否为允许的 B 站流媒体域名（仅 80/443 端口、无账密）
 function isAllowedBiliStreamHostInline(rawUrl: string): boolean {
   let parsed: URL
   try {
@@ -144,6 +146,7 @@ async function fetchWithHeaderTimeout(
   }
 }
 
+// 代理 B 站视频流：验域名与并发预算，按 Range 转发
 async function handleStreamProxy(request: NextRequest, method: 'GET' | 'HEAD') {
   const { searchParams } = new URL(request.url)
   const rawUrl = searchParams.get('url')?.trim()
@@ -279,6 +282,7 @@ async function handleStreamProxy(request: NextRequest, method: 'GET' | 'HEAD') {
 
     handedOff = true
     let released = false
+    // 归还流代理的并发槽并停掉看门狗（幂等）
     const release = () => {
       if (released) return
       released = true
@@ -306,6 +310,7 @@ async function handleStreamProxy(request: NextRequest, method: 'GET' | 'HEAD') {
     let pending: ReadableStreamReadResult<Uint8Array> | null = first
     // pull 驱动：客户端读得慢就自然背压，不会把整条流缓存在内存里
     const stream = new ReadableStream<Uint8Array>({
+      // 流式拉取上游视频块推给客户端，读超时或失败时释放槽位
       async pull(controller) {
         try {
           const chunk = pending ?? (await readWithIdleTimeout(() => reader.read(), IDLE_TIMEOUT_MS))
@@ -323,6 +328,7 @@ async function handleStreamProxy(request: NextRequest, method: 'GET' | 'HEAD') {
           controller.error(err instanceof Error ? err : new Error('视频流转发失败'))
         }
       },
+      // 客户端断开时取消上游读取并释放槽位
       cancel() {
         reader.cancel().catch(() => { /* cancel 失败可忽略：这条路径本来就在放弃流（超限/类型不符），没人在等它完成 */ })
         release()
@@ -341,10 +347,16 @@ async function handleStreamProxy(request: NextRequest, method: 'GET' | 'HEAD') {
   }
 }
 
+/**
+ * GET /api/videos/bili-stream：代理 B 站视频流（见 handleStreamProxy）。
+ */
 export async function GET(request: NextRequest) {
   return handleStreamProxy(request, 'GET')
 }
 
+/**
+ * HEAD /api/videos/bili-stream：代理 B 站视频流（见 handleStreamProxy）。
+ */
 export async function HEAD(request: NextRequest) {
   return handleStreamProxy(request, 'HEAD')
 }

@@ -56,19 +56,27 @@ interface CompareShareDetail {
   snapshot: { id: string; siteIds: string[]; items: unknown[]; createdAt: number }
 }
 
+// 对照表分享 canonical 路径（slug 编码）。
 function shareCanonical(slug: string): string {
   return `/pub/compare/${encodeURIComponent(slug)}`
 }
 
+// 取对照表分享详情（中枢 /api/compare/shares/<slug>，60s 缓存）。
 async function loadCompareShare(slug: string) {
   return hubGetProbe<CompareShareDetail>('/api/compare/shares/' + encodeURIComponent(slug), 60)
 }
 
+// 冻结日期格式化为中文日期（Asia/Shanghai），非法值返回「未知日期」。
 function formatFrozenDate(createdAt: number): string {
   if (!createdAt || !Number.isFinite(createdAt)) return '未知日期'
   return new Date(createdAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })
 }
 
+/**
+ * 对照表分享页元信息：描述含冻结日期与站点数，失败给通用兜底。
+ *
+ * 数据来源：loadCompareShare；404 判定放 metadata 管线。
+ */
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug)
@@ -121,6 +129,11 @@ function FrozenCellValue({ cell, dimensionKey }: { cell: ComparisonCell; dimensi
   )
 }
 
+/**
+ * 对照表分享服务端页：只读展示冻结在某一天的对照表，不再更新。
+ *
+ * 数据来源：loadCompareShare；miss 时 404，失败时给可重试的空态。
+ */
 export default async function CompareSharePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug)

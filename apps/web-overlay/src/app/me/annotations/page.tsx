@@ -35,6 +35,7 @@ import {
 import { triggerFileDownload } from '@/lib/favorites-export-import'
 import { Highlighter, Search } from 'lucide-react'
 
+// 批注日期格式化为中文日期（Asia/Shanghai），非法值返回空串。
 function formatDate(ts: number): string {
   try {
     return new Date(ts).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })
@@ -57,6 +58,11 @@ function ContextSnippet({ context, matchStart, matchEnd }: { context: string; ma
   )
 }
 
+/**
+ * 我的批注页：本地存储的批注列表，可搜索、编辑、删除与导出。
+ *
+ * 数据来源：本机批注存储（loadAnnotations）；导出为 Markdown 或 JSON 文件。
+ */
 export default function MyAnnotationsPage() {
   const [annotations, setAnnotations] = useState<SaveAnnotation[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -127,6 +133,7 @@ export default function MyAnnotationsPage() {
     [searchGroups],
   )
 
+  // 导出全部批注为 Markdown 或 JSON 文件下载。
   const exportAll = (kind: 'md' | 'json') => {
     if (annotations.length === 0) return
     try {
@@ -139,6 +146,7 @@ export default function MyAnnotationsPage() {
     }
   }
 
+  // 保存单条批注的编辑内容，失败提示原因。
   const saveEdit = (id: string) => {
     const result = updateAnnotationNote(id, editingNote)
     if (!result.ok) {
@@ -151,6 +159,7 @@ export default function MyAnnotationsPage() {
     reload()
   }
 
+  // 删除单条批注，失败提示原因。
   const removeAnnotation = (id: string) => {
     if (!deleteAnnotation(id)) {
       setActionError('删除失败：这条批注已不存在或存储不可用')

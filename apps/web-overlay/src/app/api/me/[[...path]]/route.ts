@@ -52,6 +52,7 @@ function serviceToken(): string | undefined {
 
 type Ctx = { params: Promise<{ path?: string[] }> }
 
+// 读上游响应体并按上限截断、按字符集解码
 async function readUpstream(response: Response): Promise<string> {
   return decodeBody(await readBodyLimited(response.body, MAX_UPSTREAM_RESPONSE_BYTES, response.headers))
 }
@@ -62,6 +63,7 @@ async function hashSid(sid: string): Promise<string> {
   return createHash('sha256').update(sid).digest('hex')
 }
 
+// 取当前会话用户与规范化身份（含会话治理字段 sid/签发时间）
 async function currentUser() {
   const session = await readServerSession()
   const user = session?.user as
@@ -83,6 +85,7 @@ async function currentUser() {
   }
 }
 
+// 转发当前用户的个人数据请求到中枢；未登录时匿名可读端点回空、其余 401
 async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
   const { user, identity, sessionSid, sessionExpiresAt, sessionIssuedAt, sessionPasswordVersion } = await currentUser()
   const path = ((await ctx.params).path ?? []).filter((p) => p && p !== '.' && p !== '..')
@@ -377,15 +380,27 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
   }
 }
 
+/**
+ * GET /api/me/…：转发到中枢（见 forward）。
+ */
 export async function GET(request: NextRequest, ctx: Ctx) {
   return forward(request, ctx)
 }
+/**
+ * POST /api/me/…：转发到中枢（见 forward）。
+ */
 export async function POST(request: NextRequest, ctx: Ctx) {
   return forward(request, ctx)
 }
+/**
+ * PATCH /api/me/…：转发到中枢（见 forward）。
+ */
 export async function PATCH(request: NextRequest, ctx: Ctx) {
   return forward(request, ctx)
 }
+/**
+ * DELETE /api/me/…：转发到中枢（见 forward）。
+ */
 export async function DELETE(request: NextRequest, ctx: Ctx) {
   return forward(request, ctx)
 }

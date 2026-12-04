@@ -15,6 +15,10 @@ const NO_STORE = {
   'Cache-Control': 'no-store',
 }
 
+/**
+ * GET /api/navigation/category/[id]：返回单个分类分片（过滤投影后）。
+ * 带 5 分钟缓存；不存在返回 404。
+ */
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }

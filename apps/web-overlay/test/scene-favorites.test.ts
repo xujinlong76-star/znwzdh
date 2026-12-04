@@ -6,13 +6,18 @@
  *  2. 坏 JSON / 非数组 / 非字符串项一律收敛为空或少项，不抛异常（隐私模式不能白屏）；
  *  3. 顺序保留：新收藏追加在尾部，列表顺序稳定，避免卡片一跳一跳。
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
+  isSceneFavoritesStorageEventKey,
   mergeFavoriteIds,
+  mergeLocalFavoritesIntoServer,
   normalizeFavoriteIds,
   parseFavoriteIds,
+  queueServerFavorite,
+  readFavoriteIds,
   toggleFavoriteId,
+  writeFavoriteIds,
 } from "../src/components/scenes/scene-favorites";
 
 describe("scene favorites", () => {
@@ -42,6 +47,13 @@ describe("scene favorites", () => {
   it("去重并过滤非字符串项", () => {
     expect(parseFavoriteIds('["a",1,null,"a"," b ",""]')).toEqual(["a", "b"]);
   });
+
+  it("storage 事件只认收藏键与 clear，不被别模块的本地状态触发", () => {
+    expect(isSceneFavoritesStorageEventKey(null)).toBe(true);
+    expect(isSceneFavoritesStorageEventKey("navhub.scene-favorites.v1")).toBe(true);
+    expect(isSceneFavoritesStorageEventKey("navhub:theme")).toBe(false);
+    expect(isSceneFavoritesStorageEventKey("")).toBe(false);
+  });
 });
 
 describe("scene favorites 跨端合并", () => {
@@ -57,5 +69,75 @@ describe("scene favorites 跨端合并", () => {
     expect(normalizeFavoriteIds([" make-ppt ", "", 3, null])).toEqual(["make-ppt"]);
     expect(normalizeFavoriteIds({ items: ["a"] })).toEqual([]);
     expect(normalizeFavoriteIds(undefined)).toEqual([]);
+  });
+
+  it("连续点击的账号写请求串行，不会并发后被旧响应覆盖", async () => {
+    let active = 0;
+    let maxActive = 0;
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        calls.push(`${init?.method ?? "GET"} ${url}`);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        active -= 1;
+        return new Response(JSON.stringify({ items: ["make-ppt"] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }),
+    );
+    try {
+      await Promise.all([
+        queueServerFavorite("make-ppt", true),
+        queueServerFavorite("make-ppt", false),
+      ]);
+      expect(maxActive).toBe(1);
+      expect(calls[0]).toContain("POST");
+      expect(calls[1]).toContain("DELETE");
+      expect(calls[1]).toContain("make-ppt");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("合并请求飞行期间本机被改动，以本机为准，不用旧服务端列表覆盖", async () => {
+    const store = new Map<string, string>([
+      ["navhub.scene-favorites.v1", JSON.stringify(["write-novel"])],
+    ]);
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => store.set(key, value),
+      },
+    });
+    let resolveFetch: ((value: Response) => void) | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveFetch = resolve;
+          }),
+      ),
+    );
+    try {
+      const merging = mergeLocalFavoritesIntoServer();
+      // 模拟请求飞行期间用户又收藏了一条
+      writeFavoriteIds(["write-novel", "make-ppt"]);
+      resolveFetch?.(
+        new Response(JSON.stringify({ items: ["make-drama"] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+      const merged = await merging;
+      expect(merged).toEqual(["write-novel", "make-ppt"]);
+      expect(readFavoriteIds()).toEqual(["write-novel", "make-ppt"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

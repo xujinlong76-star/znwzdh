@@ -13,6 +13,17 @@
 
 export const SCENE_FAVORITES_KEY = 'navhub.scene-favorites.v1'
 
+/**
+ * storage 事件是否与场景收藏有关：
+ *  - `null` 是 localStorage.clear()，要跟着刷新；
+ *  - 其余只认收藏键，别的键（其他模块的本地状态）不该触发重读。
+ * 抽成纯函数是因为历史上写成 `if (e.key) return`，把正常写入全挡了，
+ * 跨标签页同步静默失效，只有 clear() 能生效。
+ */
+export function isSceneFavoritesStorageEventKey(key: string | null): boolean {
+  return key === null || key === SCENE_FAVORITES_KEY
+}
+
 export function toggleFavoriteId(list: readonly string[], sceneId: string): string[] {
   const id = sceneId.trim()
   if (!id) return [...list]
@@ -126,4 +137,44 @@ export async function pushServerFavorite(sceneId: string, favorite: boolean): Pr
 /** 首次登录合并：本机 ∪ 服务端，顺序以本机在前（用户刚点的排最前） */
 export function mergeFavoriteIds(local: readonly string[], server: readonly string[]): string[] {
   return normalizeFavoriteIds([...local, ...server])
+}
+
+/**
+ * 同一页面的收藏写请求串行化。
+ * 收藏是「点一下立刻变」的本机操作，但服务端写是异步的；连点两次时两个请求
+ * 并发返回，旧响应可能把新状态覆盖回去。排队后服务端最终状态与最后一次点击
+ * 一致，调用方也不需要再用返回的整份列表回写本地（本地才是用户当下看到的）。
+ */
+let favoriteWriteChain: Promise<unknown> = Promise.resolve()
+
+export function queueServerFavorite(sceneId: string, favorite: boolean): Promise<string[] | null> {
+  const run = favoriteWriteChain.then(() => pushServerFavorite(sceneId, favorite))
+  favoriteWriteChain = run.catch(() => null)
+  return run
+}
+
+/**
+ * 登录后把本机收藏并入账号，并补推服务端还没有的本机条目。
+ * 返回合并后的列表；匿名（401）时返回 null，调用方保持本机模式。
+ * 合并时重新读一次 localStorage，避免请求飞行期间用户刚好点了收藏被旧值覆盖。
+ */
+export async function mergeLocalFavoritesIntoServer(): Promise<string[] | null> {
+  const before = readFavoriteIds()
+  const server = await fetchServerFavoriteIdsOnce()
+  if (!server) return null
+  const after = readFavoriteIds()
+  // 请求飞行期间用户点了收藏/跨标签页写了 localStorage：以当下本机为准，
+  // 不再合并服务端，否则可能把刚取消的条目又“合并”回来。缺失条目照常补推。
+  if (JSON.stringify(before) !== JSON.stringify(after)) {
+    const missing = after.filter((id) => !server.includes(id))
+    for (const id of missing) void queueServerFavorite(id, true)
+    return after
+  }
+  const merged = mergeFavoriteIds(after, server)
+  if (merged.length !== after.length || merged.some((id, i) => id !== after[i])) {
+    writeFavoriteIds(merged)
+  }
+  const missing = after.filter((id) => !server.includes(id))
+  for (const id of missing) void queueServerFavorite(id, true)
+  return merged
 }

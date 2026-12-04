@@ -14,7 +14,14 @@ import {
   stepShortLabel,
 } from './scene-groups'
 import { sceneGroupStyle } from './scene-visual'
-import { readFavoriteIds, toggleFavoriteId, writeFavoriteIds } from './scene-favorites'
+import {
+  isSceneFavoritesStorageEventKey,
+  mergeLocalFavoritesIntoServer,
+  queueServerFavorite,
+  readFavoriteIds,
+  toggleFavoriteId,
+  writeFavoriteIds,
+} from './scene-favorites'
 import { SceneStudio } from './scene-actions'
 
 /**
@@ -40,8 +47,17 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
 
   useEffect(() => {
     setFavoriteIds(readFavoriteIds())
+    // 登录态进索引页也要拉一次账号收藏：索引页每张卡都能收藏，之前只有详情页
+    // 会合并服务端，导致换台设备打开索引时收藏是空的。匿名 401 时返回 null，
+    // 保持本机模式，不报错。
+    void (async () => {
+      const merged = await mergeLocalFavoritesIntoServer()
+      if (merged) setFavoriteIds(merged)
+    })()
     const onStorage = (e: StorageEvent) => {
-      if (e.key) return
+      // key === null 是 localStorage.clear()；其余只认收藏键。之前 `if (e.key) return`
+      // 把所有正常写入都挡掉了，跨标签页实际上从不同步，只剩清空能触发。
+      if (!isSceneFavoritesStorageEventKey(e.key)) return
       setFavoriteIds(readFavoriteIds())
     }
     window.addEventListener('storage', onStorage)
@@ -53,10 +69,20 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
     [scenes, favoriteIds],
   )
 
+  // 收藏 Tab 只在有收藏时出现。若用户正停在「我的收藏」里取消了最后一条，
+  // Tab 会消失、group 却仍是 'fav'，页面留下一块「还没有收藏」的空态且没有任何
+  // 选中项。这里把状态收回「全部」，不留这种不可退出的孤儿视图。
+  useEffect(() => {
+    if (group === 'fav' && favoritedCount === 0) setGroup('all')
+  }, [group, favoritedCount])
+
   function toggleFavorite(sceneId: string) {
     const next = toggleFavoriteId(readFavoriteIds(), sceneId)
     writeFavoriteIds(next)
     setFavoriteIds(next)
+    // 本机先变，账号同步排队后发；索引页此前只写 localStorage，登录用户在这里
+    // 收藏不会进账号，换设备就丢。请求失败也不回滚本机状态（401 即匿名模式）。
+    void queueServerFavorite(sceneId, next.includes(sceneId))
   }
 
   /** 先按搜索词收一遍，再把这份结果分到各 Tab —— Tab 上的数字必须与点进去看到的条数一致 */

@@ -3663,22 +3663,6 @@ export interface OkMessageResponse {
   [key: string]: unknown;
 }
 
-/**
- * POST /api/account/login
- */
-export interface AccountLoginResponse {
-  ok: true;
-  user: {
-    id: string;
-    username: string;
-    email: string | null;
-    role: string;
-    emailVerified: boolean;
-    [key: string]: unknown;
-  };
-  [key: string]: unknown;
-}
-
 /** 路由键 -> 响应类型（前端按端点取类型，避免自己再抄一份接口） */
 export interface RestContractRoutes {
   "DELETE /api/admin/client-errors": OkResponse;
@@ -3790,7 +3774,6 @@ export interface RestContractRoutes {
   "PATCH /api/tokens/{id}": ApiTokenPayload;
   "PATCH /api/workspaces/{id}": WorkspaceUpdateResponse;
   "POST /api/account/forgot-password": OkMessageResponse;
-  "POST /api/account/login": AccountLoginResponse;
   "POST /api/account/register": AccountRegisterResponse;
   "POST /api/account/resend-verification": OkMessageResponse;
   "POST /api/account/reset-password": OkMessageResponse;

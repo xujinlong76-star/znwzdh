@@ -136,7 +136,6 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "PATCH /api/public-pages/:slug",
   "PATCH /api/workspaces/:id",
   "POST /api/account/forgot-password",
-  "POST /api/account/login",
   "POST /api/account/register",
   "POST /api/account/resend-verification",
   "POST /api/account/reset-password",

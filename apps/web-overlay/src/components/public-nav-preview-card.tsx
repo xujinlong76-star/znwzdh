@@ -11,7 +11,7 @@ import { Globe, Lock, RefreshCw } from 'lucide-react'
  * 用户没登录时本来就没有可发布的收藏，用示例讲清形态、不用真实数据冒充。
  */
 
-export interface PublicNavPreviewCardProps {
+interface PublicNavPreviewCardProps {
   /** 公开页标题（默认：你的专属技术栈导航） */
   title?: string
   /** 展示的精选站点数（默认 12，取演示列表前 N 条） */

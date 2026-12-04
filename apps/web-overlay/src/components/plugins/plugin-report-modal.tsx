@@ -15,7 +15,7 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { failureToastOptions } from '@/lib/failure-guidance'
 
-export interface PluginReportModalProps {
+interface PluginReportModalProps {
   slug: string
   pluginName: string
   identity?: string

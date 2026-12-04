@@ -35,7 +35,7 @@ import {
   takeReviewPromptAction,
 } from '@/lib/plugins/review-prompt'
 
-export interface PluginInstallModalProps {
+interface PluginInstallModalProps {
   plugin: HubPluginItem | null
   mode: 'install' | 'uninstall' | 'upgrade'
   identity?: string

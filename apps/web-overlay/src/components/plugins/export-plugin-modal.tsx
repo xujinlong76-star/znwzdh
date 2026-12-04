@@ -32,7 +32,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 
-export interface ExportPluginModalProps {
+interface ExportPluginModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   kind: 'site-pack' | 'workspace-preset'

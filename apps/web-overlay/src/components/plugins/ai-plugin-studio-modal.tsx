@@ -53,7 +53,7 @@ import { StudioSandboxPanel } from './studio-sandbox-panel'
 import { StudioJsonPanel } from './studio-json-panel'
 import { StudioHealthPanel } from './studio-health-panel'
 
-export interface AiPluginStudioModalProps {
+interface AiPluginStudioModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   initialPrompt?: string

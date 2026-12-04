@@ -15,7 +15,7 @@ import { copyFailureToast, copyText } from '@/lib/clipboard'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import type { ManifestDiff } from '@/lib/plugins/studio-derived'
 
-export interface StudioJsonPanelProps {
+interface StudioJsonPanelProps {
   manifest: PluginManifest
   manifestDiff: ManifestDiff | null
   previousManifest: PluginManifest | null

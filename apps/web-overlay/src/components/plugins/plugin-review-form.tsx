@@ -14,7 +14,7 @@ import type { HubPluginReviewsResponse } from '@/lib/navhub-api'
  * （CI 实测 /marketplace/[slug] 因此超预算）。状态与提交逻辑仍留在
  * plugin-review-section，本组件只负责渲染，避免两处各自维护评分状态。
  */
-export interface ReviewFormProps {
+interface ReviewFormProps {
   myReview: HubPluginReviewsResponse['myReview']
   installedVersion?: string | null
   rating: number

@@ -194,6 +194,7 @@ export class LlmResponseTooLargeError extends Error {
   readonly maxBytes: number;
   readonly receivedBytes: number;
 
+// 构造网关错误：错误码、消息、HTTP 状态、服务端可读片段与等待建议。
   constructor(maxBytes: number, receivedBytes: number) {
     super(`模型响应超过硬上限 ${maxBytes} 字节`);
     this.name = "LlmResponseTooLargeError";
@@ -228,10 +229,12 @@ async function readResponseTextLimited(res: Response, maxBytes: number): Promise
   return new TextDecoder().decode(merged);
 }
 
+// 读 JSON 响应：边读边计数，超 8MB 立即取消并报超限。
 async function readJsonResponseLimited(res: Response): Promise<unknown> {
   return JSON.parse(await readResponseTextLimited(res, MAX_LLM_JSON_RESPONSE_BYTES)) as unknown;
 }
 
+// 超限错误转 LlmError（response_too_large），不是超限返回 null。
 function asResponseTooLargeError(err: unknown, status?: number): LlmError | null {
   if (!(err instanceof LlmResponseTooLargeError)) return null;
   return new LlmError("response_too_large", err.message, status, `received=${err.receivedBytes}`);
@@ -369,6 +372,7 @@ export function extractApiKeys(rawKey: string | null | undefined): string[] {
     .filter(Boolean);
 }
 
+// 掩码单个密钥：留前 3 后 4（短密钥只留尾部 2 位），空串返回空。
 function maskSingleApiKey(value: string): string {
   if (!value) return "";
   if (value.length <= 8) return "****" + value.slice(-2);
@@ -409,6 +413,7 @@ export async function assertLlmEndpoint(baseUrl: string, allowPrivateNetwork = f
   }
 }
 
+// 把底层错误归一化为 LlmError：SSRF 拦截按原因分流，其余按网络失败。
 function llmTransportError(err: unknown): LlmError {
   if (err instanceof LlmError) return err;
   if (err instanceof SsrfBlockedError) {
@@ -460,10 +465,12 @@ async function requestLlmEndpoint(
   }
 }
 
+// 端点能力记忆的键：归一化后的 baseUrl + 模型名。
 function capabilityKey(provider: LlmProvider): string {
   return stripTrailingSlashes(provider.baseUrl) + "|" + provider.model;
 }
 
+// 归一化模型 content：字符串原样，多段内容拼起来，其他类型返回 null。
 function normalizeContent(content: unknown): string | null {
   if (typeof content === "string") return content;
   if (Array.isArray(content)) {
@@ -480,6 +487,7 @@ function normalizeContent(content: unknown): string | null {
   return null;
 }
 
+// 归一化用量：蛇形与驼峰字段都认，非数字按 0 计。
 function normalizeUsage(raw: unknown): ChatUsage {
   const usage = (raw ?? {}) as Record<string, unknown>;
   const pick = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -520,10 +528,12 @@ const THINKING_PARAM_FIELD =
 const PARAM_REJECTION_CUE =
   /unsupported|unrecognized|unexpected|unknown|extra|invalid|not\s+(?:allowed|permitted|supported|recognized|expected)|fields?\b|parameters?\b|props?\b|arguments?\b|keys?\b/i;
 
+// 判断错误体是否在拒收思维链字段：既要点名字段，也要有拒绝措辞。
 function looksLikeThinkingParamRejection(detail: string): boolean {
   return THINKING_PARAM_FIELD.test(detail) && PARAM_REJECTION_CUE.test(detail);
 }
 
+// 读错误体诊断片段（限 64KB、截 400 字）；超限时转超限错误，读失败返回空串。
 async function readErrorDetail(res: Response): Promise<string> {
   try {
     const text = await readResponseTextLimited(res, MAX_LLM_ERROR_RESPONSE_BYTES);
@@ -589,6 +599,7 @@ export function parseRetryAfterMs(headers: Headers, now: number = Date.now()): n
   return Math.max(0, delta);
 }
 
+// 按状态码把 HTTP 错误转 LlmError：401/403 鉴权、429 限流（附等待建议）、其余通用。
 function httpError(res: Response, detail: string, now: number = Date.now()): LlmError {
   const status = res.status;
   /**
@@ -609,6 +620,7 @@ function timeoutSignal(timeoutMs: number, external?: AbortSignal): { signal: Abo
     timedOut = true;
     controller.abort();
   }, timeoutMs);
+// 外部取消时一并取消内部控制器。
   const onAbort = () => controller.abort();
   if (external) {
     if (external.aborted) controller.abort();
@@ -616,7 +628,9 @@ function timeoutSignal(timeoutMs: number, external?: AbortSignal): { signal: Abo
   }
   return {
     signal: controller.signal,
+// 本次调用是否因内部超时而取消。
     timedOut: () => timedOut,
+// 清掉超时定时器并解绑外部取消监听。
     cleanup: () => {
       clearTimeout(timer);
       external?.removeEventListener("abort", onAbort);
@@ -624,6 +638,7 @@ function timeoutSignal(timeoutMs: number, external?: AbortSignal): { signal: Abo
   };
 }
 
+// 拼 chat completions 请求体：模型、消息、温度、token 上限、JSON 约束与思维链参数。
 function buildBody(
   provider: LlmProvider,
   opts: ChatOptions,
@@ -664,6 +679,7 @@ function buildBody(
   return body;
 }
 
+// 校验调用配置：缺 baseUrl 或 model 直接报 config 错。
 function assertProvider(provider: LlmProvider): void {
   if (!provider || typeof provider !== "object") throw new LlmError("config", "缺少模型配置");
   if (!provider.baseUrl || !provider.baseUrl.trim()) throw new LlmError("config", "缺少接口地址（baseUrl）");
@@ -911,7 +927,9 @@ function possibleTagTail(text: string): number {
  * 宁可露出标签，也绝不吞掉模型真正说过的正文。
  */
 export function createThinkTagFilter(): {
+// 喂入一段增量文本，返回本次能确定的正文与思维链片段。
   push: (text: string) => { content: string; reasoning: string };
+// 结束：把扣住的标签尾巴按当前状态结清后返回。
   flush: () => { content: string; reasoning: string };
 } {
   let pending = "";
@@ -994,6 +1012,7 @@ export async function* chatStream(provider: LlmProvider, opts: ChatOptions): Asy
     const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "text/event-stream" };
     if (chosenKey) headers.Authorization = "Bearer " + chosenKey;
 
+// 发一次流式请求：带 stream_options.include_usage 拿真实用量。
     const request = (includeUsage: boolean) => {
       const body = buildBody(provider, opts, false, true, thinkingSent);
       if (includeUsage) body.stream_options = { include_usage: true };
@@ -1124,6 +1143,7 @@ export interface ImageGenerationResult {
   taskId?: string;
 }
 
+// 单 Key 调一次图像生成：无内置默认，缺地址或模型直接报 config 错。
 async function generateImageSingle(opts: ImageGenerationOptions, key: string): Promise<ImageGenerationResult> {
   // 无内置默认：缺地址或模型必须明说，不许静默指向某个厂商
   if (!opts.baseUrl?.trim() || !opts.model?.trim()) {
@@ -1246,6 +1266,7 @@ export interface VideoTaskResult {
   model: string;
 }
 
+// 单 Key 创建一次视频任务：503 返回队列已满，其余失败按状态码归类抛错。
 async function createVideoTaskSingle(opts: VideoGenerationOptions, key: string): Promise<VideoTaskResult> {
   // 无内置默认：缺地址或模型必须明说，不许静默指向某个厂商
   if (!opts.baseUrl?.trim() || !opts.model?.trim()) {

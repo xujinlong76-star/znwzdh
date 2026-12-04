@@ -35,9 +35,9 @@ export type DedupVerdict =
   | 'private-blocked'
   | 'invalid'
 
-export type DedupOverride = 'keep-existing' | 'use-imported' | 'move-folder' | null
+type DedupOverride = 'keep-existing' | 'use-imported' | 'move-folder' | null
 
-export interface LocalExistingRef {
+interface LocalExistingRef {
   siteId: string
   title: string
   folder?: string
@@ -134,7 +134,7 @@ function emptyGroups(): Record<DedupVerdict, DedupVerdictItem[]> {
   }
 }
 
-export interface BuildDedupReportOptions {
+interface BuildDedupReportOptions {
   mode?: ImportMode
   /** 公共库指纹数组；null = 索引不可用（dedupeUnavailable） */
   publicIndex?: string[] | null

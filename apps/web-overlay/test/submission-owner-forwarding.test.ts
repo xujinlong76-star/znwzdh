@@ -33,7 +33,16 @@ describe('投稿归属链：匿名身份转发', () => {
   })
 
   it('会话优先、匿名兜底：两种身份分别用正确的头并签名转发', () => {
-    const forward = route.slice(route.indexOf('const session = await auth()'), route.indexOf("fetch(HUB_BASE + '/api/submissions'"))
+    // 锚点机制化：会话读取方式曾由 `await auth()` 重构成 `await readServerSession()`，
+    // 旧锚点 indexOf 返回 -1 导致 slice 出空串、断言假红。改用业务语义锚点
+    // （身份计算 → 转发调用），并先断言两锚点存在，避免 -1 静默。
+    const startAnchor = 'const sessionIdentity = canonicalUserId(session?.user)'
+    const endAnchor = "fetch(HUB_BASE + '/api/submissions'"
+    const start = route.indexOf(startAnchor)
+    const end = route.indexOf(endAnchor)
+    expect(start, '身份计算锚点必须存在').toBeGreaterThanOrEqual(0)
+    expect(end, '转发调用锚点必须存在').toBeGreaterThan(start)
+    const forward = route.slice(start, end)
     expect(forward).toContain('const sessionIdentity = canonicalUserId(session?.user)')
     expect(forward).toContain('sessionIdentity ?? claimedAnonIdentity(request)')
     expect(forward).toContain("if (sessionIdentity) headers['x-navhub-user-id'] = signedIdentity")

@@ -61,6 +61,11 @@ const e2eServerEnv = {
   // 300/min 会把正常页面加载误判成 429。路由级限流仍保留，专门限流用例不受影响。
   NAVHUB_RATE_LIMIT_MAX: '10000',
   NAVHUB_INTERNAL_TOKEN: 'navhub-e2e-internal-token-0123456789',
+  // 生产守卫（auth.config.ts）：next start 缺 AUTH_SECRET 时每请求 500
+  // （ci.yml ISR 预览作业同款注释）。E2E 专用一次性测试密钥，只作用于
+  // Playwright 起的进程；dev 模式此前靠开发回退密钥，显式给值后两模式一致。
+  AUTH_SECRET: 'e2e-ephemeral-auth-secret-0123456789abcdef',
+  BETTER_AUTH_SECRET: 'e2e-ephemeral-auth-secret-0123456789abcdef',
   // 审核上架/安装会同步重建向量索引。CI 冷启动没有模型缓存，首次
   // embedding 要从 hf-mirror 下载 ~24MB 模型（本地实测 9s，CI 更慢），
   // 足以把 15s/30s 的 UI 断言拖成超时且随网络抖动时绿时红。

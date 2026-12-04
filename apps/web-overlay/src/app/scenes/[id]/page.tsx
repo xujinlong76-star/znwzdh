@@ -197,7 +197,9 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                       <span>{step.tip}</span>
                     </p>
                   ) : null}
-                  <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+                  {/* 宽屏三列用任意值变体 min-[1536px]：Tailwind 4.1.12 里数字开头的
+                      断点前缀恒不生成候选（死类），tw-variant-guard 全仓禁写。 */}
+                  <div className="grid gap-3 sm:grid-cols-2 min-[1536px]:grid-cols-3">
                     {step.sites.map((site) => (
                       <article
                         key={site.siteId}

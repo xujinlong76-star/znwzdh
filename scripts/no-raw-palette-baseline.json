@@ -233,7 +233,7 @@
     "apps/web-overlay/src/components/search/spotlight-modal.tsx": 99,
     "apps/web-overlay/src/components/search/wanted-actions.tsx": 3,
     "apps/web-overlay/src/components/sidebar.tsx": 1,
-    "apps/web-overlay/src/components/similar-sites-explorer.tsx": 61,
+    "apps/web-overlay/src/components/similar-sites-explorer.tsx": 57,
     "apps/web-overlay/src/components/site-detail-view.tsx": 86,
     "apps/web-overlay/src/components/site-display-mode-switcher.tsx": 2,
     "apps/web-overlay/src/components/site-peek-dialog.tsx": 71,
@@ -310,7 +310,6 @@
     "apps/web-overlay/src/lib/plugins/kind-meta.ts": 20,
     "apps/web-overlay/src/lib/plugins/plugin-kind.ts": 20,
     "apps/web-overlay/src/lib/plugins/url-audit-badge.ts": 8,
-    "apps/web-overlay/src/lib/rank-freshness.ts": 8,
-    "apps/web-overlay/src/components/similar-hub-client.tsx": 2
+    "apps/web-overlay/src/lib/rank-freshness.ts": 8
   }
 }

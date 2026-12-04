@@ -2,6 +2,9 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+// 与伪守卫门禁同一套掩码语义：只去注释、保留字符串。直接复用 scripts/ 的导出，
+// 避免测试手抄一份实现后与门禁悄悄分叉（该脚本有 invokedDirectly 守卫，import 不触发 main）。
+import { stripCommentsOnly } from '../../../scripts/check-pseudo-guards.mjs'
 
 /**
  * 首页 UI 治理守卫（2026-11-09）。
@@ -135,7 +138,22 @@ describe('站点卡片：单外链 + 整卡热区', () => {
       (src.match(/isEditingLayout \? 'overflow-visible!?' : 'overflow-hidden'/g) ?? []).length,
       'rich / standard：非编辑态裁切、编辑态放开，避免裁掉拖拽操作层',
     ).toBe(2)
-    expect(siteCardSrc).toContain('line-clamp-2 leading-relaxed')
+    // 等高卡 = 「两行截断」+「显式行高」两件，缺一不可。
+    // 2026-12-04（W336 裁定）：原断言把两半钉死成一个整串 'line-clamp-2 leading-relaxed'，
+    // 属「钉字面量」缺陷——P0-4（2026-12-02，已入库）把相对行高换成固定 20px
+    // （leading-relaxed 1.625×13=21.13px → leading-[20px]，两行省 2.25px 且恒为 40px），
+    // 截断能力与等高语义都没丢，断言却假红。改为机制断言：仍要求「两行截断」与
+    // 「显式行高」同处一个类串，但不锁死行高取值（固定 px 与相对值都算）。
+    // 先剥注释：类串仅存在于注释里（真实用法已删）时必须判红，不能被注释里的同名串顶上。
+    const clampClassList = (stripCommentsOnly(siteCardSrc).match(/['"`][^'"`\n]*line-clamp-2[^'"`\n]*['"`]/g) ?? []).map(
+      (s) => s.slice(1, -1),
+    )
+    expect(clampClassList.length, '简介必须保留 line-clamp-2 两行截断').toBeGreaterThanOrEqual(1)
+    for (const cls of clampClassList) {
+      expect(cls, `含 line-clamp-2 的类串缺显式行高（相邻卡会不等高）：${cls}`).toMatch(
+        /(^|\s)leading-(\[[^\]]+\]|relaxed)(\s|$)/,
+      )
+    }
     expect(siteCardSrc).toContain('truncate')
   })
 })

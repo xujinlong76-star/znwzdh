@@ -160,7 +160,7 @@ export const scenesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
    */
   app.post(
     "/api/scenes/submissions",
-    { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    { config: { scope: "public", rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (req, reply) => {
       const identity = requestIdentityOf(req as never);
       if (!identity) {

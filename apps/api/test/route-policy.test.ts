@@ -264,6 +264,18 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "POST /api/workspaces/:id/members",
   "PUT /api/user/ai/config",
   "PUT /api/vault/sync",
+  // W339 竞写批 4 条新写路由（scope 登记与现状行为一致，零行为变更，实测无 session 状态码）：
+  // - POST /api/scenes/generate → 200：AI 场景生成，handler 内 identityTrusted 可选
+  //   （不登录也能生成临时清单），写的是临时 detail 不落业务表；10/分钟限流。
+  //   ⚠ 安全观察：匿名可写 AI 生成面，交总管/架构师评估是否加固，本单不收紧行为。
+  // - POST /api/scenes/submissions → 400 MISSING_IDENTITY：handler 内要求身份，
+  //   公开级只表示「登录前可见入口」，真正闸在处理器（与快照内用户域写面同口径）。
+  // - POST/DELETE /api/me/scene-favorites → 401：identityOfRequest 签名身份校验，
+  //   只写调用者自己的场景收藏。
+  "POST /api/scenes/generate",
+  "POST /api/scenes/submissions",
+  "POST /api/me/scene-favorites",
+  "DELETE /api/me/scene-favorites/:sceneId",
 ];
 
 /** read 级写方法：全部是计算型（AI 生成 / 诊断 / 推荐），已逐条核对无业务写入 */

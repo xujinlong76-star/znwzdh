@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 
-export interface ModuleWindowSize {
+interface ModuleWindowSize {
   /** 12 栅格列宽跨度：4 (1/3 宽) ~ 12 (全宽)，默认 12 */
   colSpan?: number
   /** 模块窗口内容区高度上限（像素）：200 ~ 1200，undefined 表示自适应全展开 */
   heightPx?: number
 }
 
-export type ModuleWindowSizeMap = Record<string, ModuleWindowSize>
+type ModuleWindowSizeMap = Record<string, ModuleWindowSize>
 
 export const MODULE_SIZES_STORAGE_KEY = 'navhub_module_window_sizes_v1'
 
@@ -41,7 +41,7 @@ export function getServerModuleSizesSnapshot(): ModuleWindowSizeMap {
   return EMPTY_SIZES
 }
 
-export interface ModuleWindowSizeSnapshot {
+interface ModuleWindowSizeSnapshot {
   colSpan: number
   heightPx?: number
   isCustomSized: boolean

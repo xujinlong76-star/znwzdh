@@ -24,6 +24,7 @@ import { probeCandidates, type StructuredReplacementCandidate } from "../candida
 import { requestIdentityOf, identityTrusted } from "./shared.ts";
 import type { AppContext } from "../context.ts";
 
+// 注册健康审计路由：全站健康评分、扫描与应用自愈提案（admin / read）
 export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

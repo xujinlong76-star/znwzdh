@@ -8,6 +8,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { indexSite } from "../index-site.ts";
 import type { AppContext } from "../context.ts";
 
+// 注册回收站路由：回收站列表、恢复与彻底删除（登录用户）
 export const trashRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

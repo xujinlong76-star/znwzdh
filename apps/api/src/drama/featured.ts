@@ -74,14 +74,21 @@ const LINK_NOTES: ReadonlySet<string> = new Set([
  "百科页",
 ]);
 
+// 类型守卫：https:// 开头的字符串
 function isHttps(value: unknown): value is string {
  return typeof value === "string" && value.startsWith("https://");
 }
 
+// 类型守卫：null 或 0 到 100000 的整数集数
 function isEpisodeCount(value: unknown): value is number | null {
  return value === null || (typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 100000);
 }
 
+/**
+ * 解析精选剧目配置：逐项校验标题 / 平台 / 链接 / 集数 / 核查类型，不合格的跳过并计数。
+ * @param value 未知来源的配置值
+ * @returns 合法剧目列表与跳过条数
+ */
 export function parseDramaFeatured(value: unknown): { dramas: DramaFeatured[]; skipped: number} {
  const list = (value as { dramas?: unknown} | null)?.dramas;
  if (!Array.isArray(list)) return { dramas: [], skipped: 0};

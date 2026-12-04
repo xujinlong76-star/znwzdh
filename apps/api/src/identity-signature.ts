@@ -100,6 +100,15 @@ export function identitySignaturePayloadV3(
   return JSON.stringify([identity, ts, nonce, purpose]);
 }
 
+/**
+ * 签 v3 身份签名：把身份、时间戳、随机数与用途一起做 HMAC-SHA256。
+ * @param secret 签名密钥
+ * @param identity 身份
+ * @param ts 时间戳
+ * @param nonce 随机数
+ * @param purpose 签名用途（user / anon）
+ * @returns 十六进制签名
+ */
 export function signIdentityV3(
   secret: string,
   identity: string,
@@ -110,6 +119,7 @@ export function signIdentityV3(
   return createHmac("sha256", secret).update(identitySignaturePayloadV3(identity, ts, nonce, purpose), "utf8").digest("hex");
 }
 
+// 常量时间比较两个十六进制 MAC：空值或长度不等直接返回 false
 function macEquals(expectedHex: string, provided: string | undefined): boolean {
   const given = (provided ?? "").trim().toLowerCase();
   if (!given) return false;
@@ -135,6 +145,7 @@ export class IdentityReplayGuard {
   // ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX，整进程起不来（CI 的 ISR/E2E 作业同源）。
   private readonly maxEntries: number;
 
+  // 重放缓存容量默认 20000 条；参数属性语法在 strip-types 下不可用，改用显式字段
   constructor(maxEntries = 20_000) {
     this.maxEntries = maxEntries;
   }
@@ -154,6 +165,7 @@ export class IdentityReplayGuard {
     return true;
   }
 
+  // 当前缓存的签名条数
   get size(): number {
     return this.seen.size;
   }

@@ -30,6 +30,7 @@ import {
   setupSseStream,
 } from "./shared.ts";
 
+// 注册任务路由：任务 CRUD / 取消 / 重试 / 剪枝、通知投递与 SSE 事件流
 export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -342,6 +343,7 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
 
     let cleaned = false;
     let heartbeat: NodeJS.Timeout | null = null;
+    // 清理 SSE 流：清心跳、摘事件监听（幂等）
     const cleanup = () => {
       if (cleaned) return;
       cleaned = true;
@@ -352,6 +354,7 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       jobEventBus.off("job", onJob);
     };
 
+    // 全量任务事件下发：写 SSE 事件帧，写失败时清理流
     const onJob = (payload: JobEventPayload) => {
       try {
         reply.raw.write(`event: job\ndata: ${JSON.stringify(payload)}\n\n`);
@@ -383,6 +386,7 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
 
     let cleaned = false;
     let heartbeat: NodeJS.Timeout | null = null;
+    // 清理 SSE 流：清心跳、摘事件监听（幂等）
     const cleanup = () => {
       if (cleaned) return;
       cleaned = true;
@@ -393,6 +397,7 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       jobEventBus.off(`job:${id}`, onJobUpdate);
     };
 
+    // 单任务事件下发：写 SSE 事件帧，终态时结束流
     const onJobUpdate = (payload: JobEventPayload) => {
       try {
         reply.raw.write(`event: update\ndata: ${JSON.stringify(payload)}\n\n`);

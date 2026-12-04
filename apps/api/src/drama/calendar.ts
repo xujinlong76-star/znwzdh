@@ -99,6 +99,7 @@ const MONTH_RE = /预计(\d{1,2})月(?!\d)/;
 const RESERVATIONS_RE = /([\d.]+)万人预约/;
 const DATE_MODIFIED_RE = /"dateModified"\s*:\s*"([^"]+)"/;
 
+// 取毫秒时间戳在上海时区的年月日；解析失败回退 1970-01-01
 function shanghaiParts(ms: number): { year: number; month: number; day: number } {
   const fmt = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Shanghai",
@@ -116,6 +117,7 @@ export function shanghaiDateKey(ms: number): string {
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
+// 数字补零到两位
 function pad2(n: number): string {
   return String(n).padStart(2, "0");
 }
@@ -212,6 +214,7 @@ export function entryDateLabel(entry: YuyueEntry): string | null {
   return null;
 }
 
+// 按预约人数降序；人数缺失按 -1 排最后
 function byReservations(a: YuyueEntry, b: YuyueEntry): number {
   return (b.reservations ?? -1) - (a.reservations ?? -1);
 }
@@ -312,6 +315,7 @@ export interface DramaCalendarView {
 
 const WEEKDAY = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 
+// 日期键加减天数（UTC 口径，避免时区漂移）
 function addDays(dateKey: string, n: number): string {
   const [y, m, d] = dateKey.split("-").map(Number);
   const t = Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1) + n * 86_400_000;
@@ -319,6 +323,7 @@ function addDays(dateKey: string, n: number): string {
   return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`;
 }
 
+// 日期标签：今天 / 明天，否则写「月日 + 星期」
 function dayLabel(dateKey: string, todayKey: string): string {
   if (dateKey === todayKey) return "今天";
   if (dateKey === addDays(todayKey, 1)) return "明天";

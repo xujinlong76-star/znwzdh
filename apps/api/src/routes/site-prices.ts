@@ -225,6 +225,7 @@ export function setPriceScrapePageForTests(fn: ScrapePageFn | null): void {
   scrapePageOverride = fn;
 }
 
+// 默认抓取页：抓取候选页并只保留种类、状态、正文与原因
 async function defaultScrapePage(url: string): Promise<ScrapePage> {
   const page = await fetchCandidatePage(url);
   return { kind: page.kind, status: page.status, body: page.body, reason: page.reason };
@@ -253,12 +254,14 @@ interface ScrapeConfirmToken {
 
 const scrapeConfirmTokens = new Map<string, ScrapeConfirmToken>();
 
+// 金额转最小单位：零小数货币直接取整，其余 ×100 取整
 function minorForAmount(amount: number, currency: PriceCurrency): number {
   return ZERO_DECIMAL_CURRENCIES.has(currency)
     ? Math.round(amount)
     : Math.round(amount * 100);
 }
 
+// 清理过期抓取确认凭证（只存本进程内存，15 分钟有效）
 function pruneExpiredScrapeConfirmTokens(now: number): void {
   for (const [token, rec] of scrapeConfirmTokens) {
     if (now > rec.expiresAt) scrapeConfirmTokens.delete(token);

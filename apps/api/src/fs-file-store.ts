@@ -12,9 +12,11 @@ import { dirname } from "node:path";
 import { setFileStore, type AtomicFileStore } from "@navhub/core";
 
 export const fsFileStore: AtomicFileStore = {
+  // 读文件为 UTF-8 文本
   read(path: string): Promise<string> {
     return readFile(path, "utf8");
   },
+  // 原子写文件：先写同目录唯一临时文件再改名，失败清理临时文件
   async writeAtomic(path: string, data: string): Promise<void> {
     await mkdir(dirname(path), { recursive: true });
     // 原子替换：先写同目录临时文件再改名。同目录 rename 不会跨设备，失败只可能是

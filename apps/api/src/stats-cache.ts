@@ -57,6 +57,7 @@ function emptySlot<T>(): Slot<T> {
   return { entry: null, inflight: null, hits: 0, misses: 0, shared: 0, lastMs: 0 };
 }
 
+// 取某上下文的缓存桶，不存在时新建
 function bucketOf(ctx: AppContext): Bucket {
   let b = buckets.get(ctx);
   if (!b) {
@@ -66,6 +67,7 @@ function bucketOf(ctx: AppContext): Bucket {
   return b;
 }
 
+// 取某槽位的命中 / 未命中 / 共享 / 耗时读数
 function countersOf(slot: Slot<unknown>): CacheCounters {
   return { hits: slot.hits, misses: slot.misses, shared: slot.shared, lastMs: slot.lastMs };
 }
@@ -102,6 +104,7 @@ export async function cachedSiteStats(ctx: AppContext): Promise<SiteStats> {
   }
   slot.misses += 1;
   const startedAt = Date.now();
+  // 在途的统计计算：并发请求共享同一 Promise
   slot.inflight = (async () => {
     const value = await ctx.repo.stats();
     slot.entry = { at: Date.now(), version, value };
@@ -133,6 +136,7 @@ export async function cachedDashboardOverview(ctx: AppContext): Promise<Dashboar
   }
   slot.misses += 1;
   const startedAt = Date.now();
+  // 在途的总览计算：并发请求共享同一 Promise
   slot.inflight = (async () => {
     const value = await ctx.repo.dashboardOverview();
     slot.entry = { at: Date.now(), version: null, value };

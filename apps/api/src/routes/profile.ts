@@ -13,6 +13,7 @@ import type { AppContext } from "../context.ts";
 const PROFILE_WINDOW_MS = 30 * 86_400_000;
 const SIGNAL_KINDS = new Set(["click", "search", "favorite"]);
 
+// 注册画像路由：GET /api/profile 与信号上报（登录用户）
 export const profileRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

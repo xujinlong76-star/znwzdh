@@ -26,10 +26,12 @@ import { scopeSatisfies } from "../auth.ts";
 
 /** 动态 REST 工具允许的方法；HEAD/OPTIONS/TRACE 不注册，避免无意义的合成工具。 */
 const REST_METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
+// 判定动态 REST 工具的方法是否受支持（仅 GET / POST / PUT / PATCH / DELETE）
 function isSupportedRestSpec(spec: { method?: string }): boolean {
   return REST_METHODS.has((spec.method ?? "GET").toUpperCase());
 }
 
+// 请求头归一化为键值记录：Headers / 数组 / 对象三种形态
 function headersToRecord(input: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   if (!input) return out;
@@ -103,6 +105,7 @@ const guardedToolFetch: typeof fetch = async (input, init = {}) => {
   return new Response(result.body, { status: result.status, headers });
 };
 
+// 注册 Agent 路由：推测规则、动态工具合成、P2P 信令（SSRF 守卫）
 export const agentRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

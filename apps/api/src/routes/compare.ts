@@ -25,6 +25,7 @@ import { requireAskIdentity } from "./ask.ts";
 /** 与 /api/search 的 SEARCH_VARY 同款：响应因人而异，必须逐身份头分缓存键。 */
 const COMPARE_VARY = ["x-navhub-anon-id", "x-user-id", "x-navhub-user-id", "authorization", "cookie"];
 
+// 注册对照路由：GET /api/compare（2–3 站并排事实对照）
 export const compareRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

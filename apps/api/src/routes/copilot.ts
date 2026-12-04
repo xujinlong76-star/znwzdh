@@ -28,9 +28,11 @@ import { identityTrusted, requestIdentityOf, setupSseStream, startSseHeartbeat }
  */
 export function bindReplyAbort(reply: FastifyReply): { signal: AbortSignal; cleanup: () => void } {
   const controller = new AbortController();
+  // 客户端断开时中止模型调用：响应未写完才 abort
   const onClose = () => {
     if (!reply.raw.writableEnded) controller.abort();
   };
+  // 摘掉 close / finish 监听器，避免 keep-alive 复用时累积
   const cleanup = () => {
     reply.raw.off("close", onClose);
     reply.raw.off("finish", cleanup);
@@ -87,6 +89,11 @@ interface CopilotRetrieval {
   failed: boolean;
 }
 
+/**
+ * 取检索用查询：空白折叠、去首尾、截断到 200 字符。
+ * @param message 用户消息
+ * @returns 检索查询
+ */
 export function retrievalQueryOf(message: string): string {
   return message.replace(/\s+/g, " ").trim().slice(0, RETRIEVAL_QUERY_MAX);
 }
@@ -640,6 +647,7 @@ async function streamCopilotReply(
 ): Promise<FastifyReply> {
   setupSseStream(reply);
   let closed = false;
+  // 写一条 SSE 数据帧；流已关闭时静默丢弃
   const write = (payload: CopilotFrame) => {
     if (closed) return;
     try {
@@ -648,6 +656,7 @@ async function streamCopilotReply(
       closed = true;
     }
   };
+  // 写一条 SSE 注释帧；流已关闭时静默丢弃
   const comment = (text: string) => {
     if (closed) return;
     try {
@@ -746,6 +755,7 @@ async function streamCopilotReply(
   }
 }
 
+// 注册 Copilot 路由：POST /api/copilot/chat（流式 SSE，引用校验 + 额度预留）
 export const copilotRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

@@ -34,6 +34,11 @@ export interface BridgeResult {
   legacy: boolean;
 }
 
+/**
+ * 按前缀判定是否为旧格式口令哈希。
+ * @param hash 口令哈希（可为空）
+ * @returns 旧格式返回 true，否则返回 false
+ */
 export function isLegacyHash(hash: string | null | undefined): boolean {
   return typeof hash === "string" && hash.startsWith(LEGACY_PREFIX);
 }
@@ -151,7 +156,9 @@ export function createBetterAuth(ctx: AppContext): BetterAuthHost {
     emailAndPassword: {
       enabled: true,
       password: {
+        // 旧格式口令重算为新格式（lazy rehash 的哈希一步）
         hash: async (password: string) => rehashToModern(password),
+        // 桥接校验：新旧哈希都走 verifyBridged，是否重哈希由外层 databaseHooks 决定
         verify: async ({ hash, password }: { hash: string; password: string }) => {
           const r = await verifyBridged(hash, password);
           // lazy rehash + 90 天硬期限由 databaseHooks 在成功后处理（本回调只判定）。
@@ -192,6 +199,12 @@ export interface SessionGovernance {
   passwordVersion: number;
 }
 
+/**
+ * 会话读取（fail-closed）：校验 token 主体与 session 用户一致后返回治理字段，任一缺失返回 null。
+ * @param session better-auth 会话对象
+ * @param tokenSubject token 主体（防串号校验输入）
+ * @returns 治理字段或 null
+ */
 export function readSessionGovernance(
   session: {
     user?: { id?: string; email?: string | null; name?: string | null; passwordVersion?: number | null };

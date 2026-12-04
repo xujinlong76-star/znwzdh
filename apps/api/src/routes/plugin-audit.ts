@@ -115,11 +115,13 @@ const STALE_CAVEAT =
   "该插件清单在最近一次体检之后被改动过（替换或剔除死链），当前没有有效的健康度数据；" +
   "请重新体检以获得真实可达率。系统不会用推算值或旧快照填补这段空白。"
 
+// 取整并夹到 [min, max] 区间：非法值用 fallback
 function clampInt(value: unknown, fallback: number, min: number, max: number): number {
   const n = typeof value === "number" && Number.isFinite(value) ? Math.floor(value) : fallback
   return Math.min(max, Math.max(min, n))
 }
 
+// 从 HTML 里提 <title>：去空白、截断到 140 字符
 function extractHtmlTitle(html: string): string | undefined {
   const match = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(html)
   if (!match || !match[1]) return undefined
@@ -495,6 +497,7 @@ async function resolveCatalogCandidates(
   return candidates.slice(0, 2)
 }
 
+// 注册插件审计路由：插件 URL 审计、深度诊断与探针结果（admin / write）
 export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, { ctx }) => {
   /**
    * 对一个插件包做抽样 URL 体检。
@@ -546,6 +549,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const auditIp = req.ip
       const auditActor = req.auth.actor
       const auditActorKind = req.auth.kind
+      // 本次审计的在途飞行：并发请求复用同一批探针结果，完成后写入审计日志
       const flight = (async () => {
         try {
           const { summary, probes } = await auditPluginUrls(urls, createGuardedProber(), { sample, timeoutMs })
@@ -1961,6 +1965,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
         return badRequest(reply, "该 URL 不属于此插件包；如确需诊断外部地址，请显式传 allowExternal=true")
       }
 
+      // 写深度诊断审计记录：slug、URL 与差异详情一并入 audit 表
       const audit = (diff: Record<string, unknown>) =>
         ctx.repo.audit({
           ip: req.ip,

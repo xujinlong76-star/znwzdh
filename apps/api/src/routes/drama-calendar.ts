@@ -16,6 +16,7 @@ import {
   type DramaCalendarSnapshot,
 } from "../drama/calendar.ts";
 
+// 注册短剧开播日历路由：GET /api/drama/calendar（公开，缓存 5 分钟）
 export const dramaCalendarRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

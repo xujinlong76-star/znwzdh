@@ -30,6 +30,7 @@ const CRAWL_SOURCE_COLUMNS = "id,url,kind,enabled,priority,interval_ms,next_run_
 const CRAWL_SOURCE_KINDS = ["sitemap", "rss", "page"] as const;
 const MAX_INTERVAL_MS = 7 * 24 * 60 * 60_000;
 
+// 注册抓取源路由：抓取源 CRUD（admin）
 export const crawlSourcesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

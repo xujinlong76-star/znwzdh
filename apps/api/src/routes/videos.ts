@@ -74,6 +74,7 @@ export interface VideoApiItem {
   videoConfig?: unknown;
 }
 
+// 判定是否为普通对象记录（非数组）
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -84,6 +85,7 @@ function payloadItem(payload: unknown): Record<string, unknown> {
   return isRecord(p.item) ? p.item : {};
 }
 
+// 行转 API 条目：payload 取原始条目，includeConfig 时才带 videoConfig
 function toApiItem(row: VideoItemRow, includeConfig: boolean): VideoApiItem {
   const item = payloadItem(row.payload);
   const config = isRecord(item.videoConfig) ? item.videoConfig : null;
@@ -138,6 +140,7 @@ function rowsFromDocument(doc: unknown): VideoItemRow[] {
   }));
 }
 
+// 按分类 / 平台 / 健康状态过滤视频行（空过滤条件不过滤）
 function filterRows(
   rows: VideoItemRow[],
   filter: { categoryId?: string; platform?: string; healthStatus?: string },
@@ -150,6 +153,7 @@ function filterRows(
   );
 }
 
+// 注册视频路由：视频列表与详情（公开，KV 回落）
 export const videoRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

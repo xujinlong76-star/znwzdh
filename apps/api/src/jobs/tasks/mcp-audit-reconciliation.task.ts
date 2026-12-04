@@ -43,6 +43,7 @@ export interface ReconciliationResult {
   cleanedKeys: number;
 }
 
+// 默认对账窗口：昨天 0 点到今天 0 点（UTC 天）
 function defaultWindow(now: number): { start: number; end: number } {
   const todayStart = Math.floor(now / WINDOW_MS) * WINDOW_MS;
   return { start: todayStart - WINDOW_MS, end: todayStart };

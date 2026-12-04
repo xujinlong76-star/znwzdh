@@ -13,6 +13,7 @@ import { getUserCenterMetrics } from "../user-center-metrics.ts";
 import { cachedDashboardOverview, cachedSiteStats } from "../stats-cache.ts";
 import { parseTimeWindow, setupSseStream } from "./shared.ts";
 
+// 注册统计路由：站点统计与 SSE 事件流（公开）
 export const statsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -102,6 +103,7 @@ export const statsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
   app.get("/api/admin/dashboard/stream", { config: { scope: "read" } }, async (req, reply) => {
     setupSseStream(reply);
 
+      // 发一条 SSE 事件：流已结束时静默丢弃
     const sendEvent = (event: string, data: unknown) => {
       if (reply.raw.writableEnded || reply.raw.destroyed) return;
       reply.raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -177,6 +179,7 @@ export const statsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
         string,
         { checked: number; failed: number; latencySum: number; latencyN: number }
       >();
+      // 数字补零到两位（日期键用）
       const pad = (n: number) => String(n).padStart(2, "0");
 
       for (let i = days - 1; i >= 0; i--) {

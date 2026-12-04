@@ -53,6 +53,12 @@ const HTML_NAMED_ENTITIES: Record<string, string> = {
   nbsp: " ",
 };
 
+/**
+ * 提 HTML 可见文本：跳过注释与标签，截断到上限。
+ * @param html 原始 HTML
+ * @param maxLength 最大长度，默认 600
+ * @returns 可见文本
+ */
 export function extractVisibleText(html: string, maxLength = 600): string {
   const src = html.length > VISIBLE_TEXT_MAX_SCAN ? html.slice(0, VISIBLE_TEXT_MAX_SCAN) : html;
   const out: string[] = [];
@@ -165,6 +171,7 @@ export function extractVisibleText(html: string, maxLength = 600): string {
   return out.join("").replace(/\s+/g, " ").trim().slice(0, maxLength);
 }
 
+// 注册投稿路由：站点投稿提交、预填与审核（公开提交，admin 审核）
 export const submissionRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -245,6 +252,7 @@ export const submissionRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       // 数 MB 文本撑高 LLM 账单或塞入提示注入语。真实站点 14 主类/百余子类，
       // 上限 far above 正常规模，不影响合法识别。
       const catTree = (Array.isArray(raw.categories) ? raw.categories : []).slice(0, 200);
+      // 截断字符串：空值按空串，超长截断到 n 字符
       const cap = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
       const catSpecRaw = catTree
         .slice(0, 200)
@@ -264,6 +272,7 @@ export const submissionRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
         .slice(0, 12000);
       const catSpec = catSpecRaw;
 
+      // 取兜底主机名：URL 解析失败时返回原目标地址
       const fallbackHost = (() => {
         try { return new URL(targetUrl).hostname.replace(/^www\./, ""); } catch { return targetUrl; }
       })();
@@ -364,10 +373,12 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
         // 归一化匹配：LLM 常给「ai-tools」或带空格的 id/标题变体，精确等值
         // 匹配会把明明选对的分类丢成空。trim + 大小写折叠后比较 id 与标题。
         const norm = (v: unknown) => String(v ?? "").trim().toLowerCase();
+        // 按 id 或标题归一化匹配主分类
         const findCat = (v: unknown) => {
           const n = norm(v);
           return n ? catTree.find((c) => norm(c.id) === n || norm(c.title) === n) : undefined;
         };
+        // 按 id 或标题归一化匹配子分类（须属于给定主分类）
         const findSub = (cat: { subCategories?: Array<{ id: string; title: string }> } | undefined, v: unknown) => {
           const n = norm(v);
           return n ? cat?.subCategories?.find((s) => norm(s.id) === n || norm(s.title) === n) : undefined;

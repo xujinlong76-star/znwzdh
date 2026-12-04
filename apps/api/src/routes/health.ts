@@ -10,6 +10,7 @@ import { cachedSiteStats } from "../stats-cache.ts";
 
 import type { AppContext } from "../context.ts";
 
+// 注册健康路由：/api/health、/api/ready 与 /api/metrics（存活探针不依赖数据库）
 export const healthRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

@@ -65,6 +65,7 @@ if (process.env.NAVHUB_VIDEO_CATALOG_RECONCILE_ON_BOOT !== "0") {
 // 导航分片启动预热与自愈：确保首次 SSR 请求即命中最新 data_version 分片，不再回落 2MB 整包读
 void ensureNavigationShardsFresh(ctx);
 
+// 优雅停机：停 Runner、等 in-flight 轮次、关服务与上下文后退出
 const shutdown = async (signal: string) => {
   app.log.info({ signal }, "正在关闭");
   try {

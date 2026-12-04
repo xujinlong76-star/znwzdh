@@ -169,6 +169,7 @@ let snapshotLastBytes = 0;
 
 /** 构建一次快照并记录耗时/体积（体积用序列化字节，它就是网络上的那个数）。 */
 let inFlightSnapshotPromise: Promise<{ raw: NsNavigationData; publicData: NsNavigationData }> | null = null;
+// 构建一对导航快照（全量 + 公开投影）并记录耗时与体积
 async function buildSnapshotPairWithMetrics(ctx: AppContext): Promise<{ raw: NsNavigationData; publicData: NsNavigationData }> {
   const started = process.hrtime.bigint();
   const { sites, categories } = await loadNavigationRows(ctx);
@@ -182,11 +183,19 @@ async function buildSnapshotPairWithMetrics(ctx: AppContext): Promise<{ raw: NsN
   return { raw, publicData };
 }
 
+/**
+ * 读导航快照：TTL 内命中直接返回，版本号不一致或过期时重建；并发请求共享同一次构建。
+ * @param ctx 应用上下文
+ * @param view raw 全量或 public 展示投影
+ * @param knownVersion 已知的版本号，可复用
+ * @returns 导航数据
+ */
 async function readNavigationSnapshot(
   ctx: AppContext,
   view: NavigationView = "raw",
   knownVersion?: number | null,
 ): Promise<NsNavigationData> {
+  // 按视图取快照条目：public 取公开投影，否则取全量
   const pick = (entry: SnapshotEntry) => (view === "public" ? entry.publicData : entry.data);
   if (SNAPSHOT_TTL_MS <= 0) {
     const built = await buildSnapshotPairWithMetrics(ctx);
@@ -403,6 +412,11 @@ function projectNavigation(
   return { navigationItems };
 }
 
+/**
+ * 构建全量导航数据：读库里站点与分类，投影成导航文档。
+ * @param ctx 应用上下文
+ * @returns 全量导航数据
+ */
 export async function buildNavigationData(ctx: AppContext): Promise<NsNavigationData> {
   const { sites, categories } = await loadNavigationRows(ctx);
   return projectNavigation(sites, categories, "raw");
@@ -418,6 +432,7 @@ export async function buildNavigationData(ctx: AppContext): Promise<NsNavigation
  */
 const SNAPSHOT_MANAGED_SOURCES = new Set<string | null>([null, "navsphere", "seed"]);
 
+// 判定某来源的记录是否由前端快照托管（可被全量对齐删除）
 function isSnapshotManaged(source: string | null | undefined): boolean {
   return SNAPSHOT_MANAGED_SOURCES.has(source ?? null);
 }
@@ -766,6 +781,7 @@ export async function ensureNavigationShardsFresh(
   if (inFlightNavShardsPromise) {
     return inFlightNavShardsPromise;
   }
+  // 在途的分片派生：并发调用共享同一 Promise
   inFlightNavShardsPromise = (async () => {
     try {
       const version = opts.knownVersion === undefined ? await ctx.repo.readNavDataVersion() : opts.knownVersion;
@@ -873,6 +889,11 @@ export async function readSiteConfig(ctx: AppContext): Promise<Record<string, un
   return row as Record<string, unknown>;
 }
 
+/**
+ * 写站点全局配置：先锁品牌资产，校验引用的上传资源存在，再落库。
+ * @param ctx 应用上下文
+ * @param config 站点配置
+ */
 export async function writeSiteConfig(ctx: AppContext, config: Record<string, unknown>): Promise<void> {
   await ctx.repo.withTransaction(async () => {
     await lockBrandAssets(ctx);
@@ -890,6 +911,11 @@ export async function readResourceMetadata(ctx: AppContext): Promise<unknown> {
   return (await readKv(ctx, "resource-metadata")) ?? {};
 }
 
+/**
+ * 写资源元数据：直接落 KV。
+ * @param ctx 应用上下文
+ * @param data 资源元数据
+ */
 export async function writeResourceMetadata(ctx: AppContext, data: unknown): Promise<void> {
   await writeKv(ctx, "resource-metadata", data);
 }
@@ -950,6 +976,7 @@ export type VideoShrinkBlockCode =
 export class VideoShrinkError extends Error {
   readonly code: VideoShrinkBlockCode;
   readonly verdict: ShrinkVerdict;
+  // 构造缩水保护错误：消息按拦截原因拼装，含存量 / 写入 / 下限三数
   constructor(code: VideoShrinkBlockCode, verdict: ShrinkVerdict) {
     const { existingCount, incomingCount, minimumAllowed, declaredExpectedCount } = verdict;
     const base = `待写入 ${incomingCount} 条，少于库内 ${existingCount} 条的 80%（下限 ${minimumAllowed} 条）`;
@@ -964,6 +991,7 @@ export class VideoShrinkError extends Error {
     this.code = code;
     this.verdict = verdict;
   }
+  // 缩水保护是按设计被拒：HTTP 409
   get statusCode(): number {
     return 409;
   }
@@ -1044,6 +1072,7 @@ export type NavigationShrinkBlockCode =
 export class NavigationShrinkError extends Error {
   readonly code: NavigationShrinkBlockCode;
   readonly verdict: ShrinkVerdict;
+  // 构造导航缩水保护错误：消息含存量 / 写入 / 下限，类目守卫命中时前置原因
   constructor(code: NavigationShrinkBlockCode, verdict: ShrinkVerdict) {
     const { existingCount, incomingCount, minimumAllowed, declaredExpectedCount } = verdict;
     const base = `待写入 ${incomingCount} 个站点，少于库内可托管站点 ${existingCount} 个的 80%（下限 ${minimumAllowed} 个）`;
@@ -1060,6 +1089,7 @@ export class NavigationShrinkError extends Error {
     this.code = code;
     this.verdict = verdict;
   }
+  // 缩水保护是按设计被拒：HTTP 409
   get statusCode(): number {
     return 409;
   }
@@ -1149,6 +1179,11 @@ async function readVideosDataCached(ctx: AppContext): Promise<unknown> {
   return data;
 }
 
+/**
+ * 读视频导航数据：db 模式优先读关系表（空表回落 KV），否则读 KV 缓存；从未写入返回 null。
+ * @param ctx 应用上下文
+ * @returns 视频导航文档或 null
+ */
 export async function readVideosData(ctx: AppContext): Promise<unknown> {
   // `db` 模式：优先读关系表，表为空（首次切换 / 迁移未跑 / 被误清空）时回落 KV。
   // 回落而不是返回空库 —— 读路径绝不能因为影子表没准备好就让视频库消失。
@@ -1186,6 +1221,13 @@ async function currentVideoBaseline(ctx: AppContext): Promise<number> {
   });
 }
 
+/**
+ * 写视频导航数据：先过缩水保护（两阶段确认），落库后同步影子表并派生分片；派生失败不连带写失败。
+ * @param ctx 应用上下文
+ * @param data 视频导航文档
+ * @param ifVersion 乐观并发版本号
+ * @param guard 缩水保护确认参数
+ */
 export async function writeVideosData(
   ctx: AppContext,
   data: unknown,
@@ -1274,11 +1316,13 @@ export async function readKvVersion(ctx: AppContext, key: string): Promise<numbe
 /** 版本冲突（HTTP 409）。调用方需重新读取后重放变更。 */
 export class StorageVersionConflictError extends Error {
   readonly currentVersion: number | null;
+  // 构造版本冲突错误：消息含当前版本号
   constructor(currentVersion: number | null) {
     super("写入冲突：数据已被其它写入方修改（currentVersion=" + String(currentVersion) + "）");
     this.name = "StorageVersionConflictError";
     this.currentVersion = currentVersion;
   }
+  // 版本冲突：HTTP 409
   get statusCode(): number {
     return 409;
   }
@@ -1376,12 +1420,14 @@ export function isAssetDocPath(path: string): boolean {
   return ASSET_DOC_NAME_RE.test(norm.slice(prefix.length));
 }
 
+// 锁品牌资产：PG 用事务级咨询锁串行化配置保存与删除
 async function lockBrandAssets(ctx: AppContext): Promise<void> {
   // PostgreSQL 的事务锁跨进程串行化配置保存与删除；SQLite 已持有 BEGIN IMMEDIATE 写锁。
   // 方言判定已收敛到 Repository 能力方法（见 packages/store/src/repository/io.ts）。
   await ctx.repo.acquireAdvisoryXactLock("navhub:brand-assets");
 }
 
+// 收集配置里引用的品牌资产文档路径及其引用字段
 function assetReferences(config: unknown): Map<string, string[]> {
   const references = new Map<string, string[]>();
   const pending: Array<{ value: unknown; field: string }> = [{ value: config, field: "" }];
@@ -1400,6 +1446,7 @@ function assetReferences(config: unknown): Map<string, string[]> {
   return references;
 }
 
+// 读已保存站点配置里的品牌资产引用：配置损坏时抛 503 禁止清理
 async function persistedAssetReferences(ctx: AppContext): Promise<Map<string, string[]>> {
   const config = await readKv(ctx, "site-config", true);
   if (config !== null && (typeof config !== "object" || Array.isArray(config))) {
@@ -1507,6 +1554,11 @@ export function pathToKey(path: string): string {
   return "doc:" + path.replace(/^\/+/, "");
 }
 
+/**
+ * 判定文件名是否为导航分片文档（index 或分类分片）。
+ * @param name 文件名
+ * @returns 是分片文档返回 true
+ */
 export function isNavigationShardDocName(name: string): boolean {
   return name === "navigation-index.json" || /^navigation-cat-.+\.json$/.test(name);
 }
@@ -1564,6 +1616,14 @@ export async function readStorageVersion(ctx: AppContext, path: string): Promise
   return readKvVersion(ctx, key);
 }
 
+/**
+ * 写内容路径：按文件名分发到导航 / 站点配置 / 资源元数据 / 视频库 / 通用 KV；导航与视频写回带缩水保护。
+ * @param ctx 应用上下文
+ * @param path 内容路径
+ * @param content JSON 文本
+ * @param opts 乐观版本号与缩水确认参数
+ * @returns 写入结果与说明
+ */
 export async function writeStoragePath(
   ctx: AppContext,
   path: string,

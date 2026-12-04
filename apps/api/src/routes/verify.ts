@@ -130,6 +130,7 @@ export async function awaitPendingVerifyJobs(): Promise<void> {
   }
 }
 
+// 校验任务键：身份与站点 id 以换行拼接
 function jobKey(identity: string, siteId: string): string {
   return identity + "\n" + siteId;
 }
@@ -138,6 +139,7 @@ function jobKey(identity: string, siteId: string): string {
 
 const NOT_FOUND_MESSAGE = "该站点不在你的收藏里，或已不在可验证状态。";
 
+// 注册核验路由：收藏站点核验任务提交与状态查询（仅本人收藏）
 export const verifyRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -259,6 +261,7 @@ export const verifyRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       const deadline = setTimeout(() => controller.abort(), VERIFY_BATCH_BUDGET_MS);
       deadline.unref?.();
 
+      // 本次核验的在途任务：探针结果写入任务状态，robots 禁止时记为 robots_disallowed
       const job = (async () => {
         try {
           const probe = probeOverride ?? probeWithCandidateProfile;

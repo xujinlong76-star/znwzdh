@@ -18,9 +18,11 @@ const createInput = z.object({
   correctedQuery: z.string().trim().max(WANTED_QUERY_MAX_LENGTH).optional(),
 });
 
+// 注册求站路由：我的求站列表与提交（公开读，登录提交）
 export const wantedSearchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
+// 取请求身份：无身份或不可信时返回 null
   function requireIdentity(req: unknown): string | null {
     const identity = requestIdentityOf(req as never);
     if (!identity) return null;

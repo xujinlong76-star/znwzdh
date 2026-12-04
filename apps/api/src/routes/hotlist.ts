@@ -25,6 +25,7 @@ import { badRequest, identityTrusted, notFound, requestIdentityOf, resolveCanoni
 /** 同一天的并发首访只生成一次（落库后都走缓存） */
 const inflight = new Map<string, Promise<unknown>>();
 
+// 注册热榜路由：GET /api/hotlist、/api/brief/history 与 /api/brief/today（公开）
 export const hotlistRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

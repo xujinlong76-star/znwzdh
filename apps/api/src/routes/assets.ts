@@ -69,6 +69,7 @@ const PRESET_GRADIENTS = [
   { from: "#0ea5e9", to: "#6366f1" },
 ] as const;
 
+// FNV-1a 哈希：给兜底图标选渐变色
 function fnv1aHash(str: string): number {
   let hash = 2166136261;
   for (let i = 0; i < str.length; i++) {
@@ -82,6 +83,7 @@ function fnv1aHash(str: string): number {
 const SAFE_ICON_TYPES = /^(image\/(png|jpeg|webp|gif|x-icon|vnd\.microsoft\.icon|avif))(;|$)/;
 const ICON_CSP_HEADER = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 
+// 转义 XML 特殊字符（兜底 SVG 用）
 function escapeXmlChar(str: string): string {
   return str
     .replace(/&/g, "&amp;")
@@ -91,6 +93,7 @@ function escapeXmlChar(str: string): string {
     .replace(/'/g, "&apos;");
 }
 
+// 生成兜底图标 SVG：按种子哈希选渐变，首字母大写
 function generateFallbackSvg(monogram: string, seed: string): string {
   const hash = fnv1aHash(seed || "navhub");
   const palette = PRESET_GRADIENTS[hash % PRESET_GRADIENTS.length]!;
@@ -108,6 +111,7 @@ function generateFallbackSvg(monogram: string, seed: string): string {
 </svg>`;
 }
 
+// 注册资产路由：GET /api/assets/icon（图标代理与兜底 SVG，位图 MIME 白名单）
 export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) => {
   app.get(
     "/api/assets/icon",

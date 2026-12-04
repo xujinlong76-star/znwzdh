@@ -52,6 +52,7 @@ const reorderInput = z.object({
   ids: z.array(z.string().min(1)).min(1).max(CUSTOM_SITES_MAX_PER_USER),
 });
 
+// 注册自定义站点路由：我的自定义站点 CRUD 与排序（public，限流）
 export const customSiteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

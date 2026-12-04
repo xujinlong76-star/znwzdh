@@ -10,11 +10,18 @@ type SqliteLike = {
   prepare: (sql: string) => { run: (...args: unknown[]) => unknown; all: (...args: unknown[]) => unknown[] };
 };
 
+// 取仓库的 SQLite 句柄；非 SQLite 方言返回 null
 function sqliteOf(repo: Repository): SqliteLike | null {
   const db = repo.db as unknown as { dialect?: string; sqlite?: SqliteLike };
   return db.dialect === "sqlite" && db.sqlite ? db.sqlite : null;
 }
 
+/**
+ * 列出某身份收藏的场景 id：按收藏时间倒序。
+ * @param repo 仓库
+ * @param identity 用户身份
+ * @returns 场景 id 列表
+ */
 export async function listSceneFavorites(repo: Repository, identity: string): Promise<string[]> {
   const sqlite = sqliteOf(repo);
   if (sqlite) {
@@ -37,6 +44,12 @@ export async function listSceneFavorites(repo: Repository, identity: string): Pr
   return [];
 }
 
+/**
+ * 收藏场景：created_at 用同身份最大值 +1 保证严格递增，已收藏时静默跳过。
+ * @param repo 仓库
+ * @param identity 用户身份
+ * @param sceneId 场景 id
+ */
 export async function addSceneFavorite(repo: Repository, identity: string, sceneId: string): Promise<void> {
   const now = Date.now();
   const sqlite = sqliteOf(repo);
@@ -68,6 +81,12 @@ export async function addSceneFavorite(repo: Repository, identity: string, scene
   }
 }
 
+/**
+ * 取消收藏场景：直接删行，无同步水位与软删。
+ * @param repo 仓库
+ * @param identity 用户身份
+ * @param sceneId 场景 id
+ */
 export async function removeSceneFavorite(repo: Repository, identity: string, sceneId: string): Promise<void> {
   const sqlite = sqliteOf(repo);
   if (sqlite) {

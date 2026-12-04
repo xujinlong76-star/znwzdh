@@ -34,10 +34,21 @@
 export const NAVIGATION_DOC_PATH = "src/navsphere/content/navigation.json";
 export const NAVIGATION_INDEX_PATH = "src/navsphere/content/navigation-index.json";
 
+/**
+ * 某分类的分片文件路径。
+ * @param categoryId 分类 id
+ * @returns 分片文件相对路径
+ */
 export function navigationShardPath(categoryId: string): string {
   return "src/navsphere/content/navigation-cat-" + categoryId + ".json";
 }
 
+/**
+ * 某分类第 N 页的分片文件路径。
+ * @param categoryId 分类 id
+ * @param page 页码
+ * @returns 分页分片文件相对路径
+ */
 export function navigationShardPagePath(categoryId: string, page: number): string {
   return "src/navsphere/content/navigation-cat-" + categoryId + "-p" + page + ".json";
 }
@@ -79,6 +90,7 @@ const HEAVY_ITEM_FIELDS = [
 
 type UnknownRecord = Record<string, unknown>;
 
+// 类型守卫：非数组的普通对象
 function isRecord(v: unknown): v is UnknownRecord {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
@@ -96,6 +108,7 @@ export function slimNavigationItem(item: unknown): UnknownRecord {
   return out;
 }
 
+// 瘦身子分类：站点只留渲染字段
 function slimSubCategory(sub: unknown): UnknownRecord {
   if (!isRecord(sub)) return {};
   const out: UnknownRecord = { ...sub };
@@ -103,6 +116,7 @@ function slimSubCategory(sub: unknown): UnknownRecord {
   return out;
 }
 
+// 瘦身分类：站点与子分类都只留渲染字段
 function slimCategory(cat: UnknownRecord): UnknownRecord {
   const out: UnknownRecord = { ...cat };
   out.items = Array.isArray(cat.items) ? cat.items.map(slimNavigationItem) : [];
@@ -112,11 +126,13 @@ function slimCategory(cat: UnknownRecord): UnknownRecord {
   return out;
 }
 
+// 量分片序列化后的字符数与字节数
 function measureSize(data: unknown): { chars: number; bytes: number } {
   const text = JSON.stringify(data);
   return { chars: text.length, bytes: Buffer.byteLength(text, "utf8") };
 }
 
+// 分片是否超 750KB 红线（字符数与字节数任一超即超）
 function exceedsLimit(data: unknown): boolean {
   const { chars, bytes } = measureSize(data);
   return chars >= NAVIGATION_SHARD_SIZE_LIMIT_BYTES || bytes >= NAVIGATION_SHARD_SIZE_LIMIT_BYTES;

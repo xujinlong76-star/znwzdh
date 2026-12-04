@@ -48,6 +48,7 @@ export function duplicateSiteHost(url: string): string | null {
   }
 }
 
+// 主机相似度：相同 1.0，包含关系 0.8，否则 0
 function hostSimilarity(a: string | null, b: string | null): number {
   if (a === null || b === null) return 0;
   if (a === b) return 1.0;
@@ -60,6 +61,7 @@ function titleTokens(title: string): Set<string> {
   return new Set(title.toLowerCase().trim().split(/\s+/));
 }
 
+// 标题词集 Jaccard 相似度：交集 / 并集，空集返回 0
 function jaccard(a: Set<string>, b: Set<string>): number {
   const [small, large] = a.size <= b.size ? [a, b] : [b, a];
   let inter = 0;
@@ -79,7 +81,9 @@ export function analyzeDuplicates(
   catMap: Map<string, string>,
   limit: number = MAX_DUPLICATE_PAIRS,
 ): { pairs: SiteDuplicatePair[]; truncated: boolean } {
+  // 取分类名：缺失返回「未知分类」
   const catName = (id: string) => catMap.get(id) || "未知分类";
+  // 取分类标签：缺失返回「未分类」
   const catLabel = (id: string) => catMap.get(id) || "未分类";
   const hosts = sites.map((s) => duplicateSiteHost(s.url));
   const titles = sites.map((s) => (s.title ?? "").toLowerCase().trim());
@@ -148,6 +152,7 @@ export function analyzeDuplicates(
   return { pairs: found.map((f) => f.pair), truncated };
 }
 
+// 注册关系图路由：重复站点分析与站点关系图（读权限）
 export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

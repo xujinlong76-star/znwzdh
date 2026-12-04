@@ -94,6 +94,7 @@ export async function previewPluginOverlap(
   return { unique, existing };
 }
 
+// 注册插件重叠路由：GET /api/plugins/:slug/overlap（插件功能重叠分析）
 export const pluginOverlapRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, { ctx }) => {
   /**
    * 网址包相对本地库的重复预览。

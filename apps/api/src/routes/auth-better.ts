@@ -28,6 +28,7 @@ export interface AuthHttpHandler {
 
 const SESSION_PATH = "/api/auth-nh/session";
 
+// 写 JSON 响应：已结束的响应直接返回
 function json(res: ServerResponse, code: number, body: unknown): void {
   if (res.writableEnded) return;
   const text = JSON.stringify(body);
@@ -46,6 +47,7 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
   const host = createBetterAuth(ctx);
   const native = toNodeHandler(host.auth);
 
+// 从请求头读会话：cookie 换 better-auth 会话，再校验治理字段，失败返回 null
   async function readSessionFromHeaders(
     headers: Headers,
     tokenSubject: string | null | undefined,
@@ -69,6 +71,7 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
     }
   }
 
+// 分派请求：/api/auth-nh/session 走会话读取，/api/auth/* 走 better-auth 原生 handler，其他路径返回 false
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
     const url = new URL(req.url ?? "/", "http://" + (req.headers.host ?? "localhost"));
     if (url.pathname === SESSION_PATH) {
@@ -113,6 +116,7 @@ export async function authBetterRoutes(app: FastifyInstance, opts: { ctx: AppCon
     method: ["GET", "POST", "PUT", "PATCH", "DELETE"],
     url: "/api/auth/*",
     config: { scope: "public" },
+      // /api/auth/* 路由：hijack 原始响应交给 Node handler，Set-Cookie 原样透传
     handler: async (req, reply) => {
       reply.hijack();
       try {
@@ -130,6 +134,7 @@ export async function authBetterRoutes(app: FastifyInstance, opts: { ctx: AppCon
     method: "GET",
     url: "/api/auth-nh/session",
     config: { scope: "public" },
+      // /api/auth-nh/session 路由：hijack 原始响应交给 Node handler 读会话
     handler: async (req, reply) => {
       reply.hijack();
       try {

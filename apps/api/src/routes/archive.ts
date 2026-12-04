@@ -18,6 +18,7 @@ const ARCHIVE_REUSE_WINDOW_MS = 24 * 60 * 60 * 1000
  */
 const SYNTHETIC_ARCHIVE_MARKER = 'data-snapshot-origin="metadata"'
 
+// 给离线快照补纯文本、内容长度与元数据（供客户端阅读器用）
 function enrichArchiveForClient(archive: SiteOfflineArchive) {
   const plainText = extractPlainTextFromHtml(archive.htmlContent, archive.title, archive.excerpt);
   return {
@@ -31,6 +32,7 @@ function enrichArchiveForClient(archive: SiteOfflineArchive) {
   };
 }
 
+// 注册离线快照路由：取快照与重新捕获（24 小时复用窗口，公开端点限流）
 export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -220,6 +222,7 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
   });
 };
 
+// 转义 HTML 特殊字符
 function escapeHtml(str: string): string {
   return str
     .replace(/&/g, "&amp;")
@@ -229,6 +232,7 @@ function escapeHtml(str: string): string {
     .replace(/'/g, "&#039;");
 }
 
+// 还原基础 HTML 实体（用于纯文本提炼）
 function unescapeBasicEntities(str: string): string {
   return str
     .replace(/&nbsp;/gi, " ")
@@ -283,6 +287,7 @@ function decodeHtmlEntitiesForSchemeCheck(input: string): string {
     .toLowerCase();
 }
 
+// 判定 URI 属性值是否为危险伪协议（解码实体后比对 javascript: / vbscript: / data: 等）
 function isDangerousUriAttrValue(rawVal: string): boolean {
   const unquoted = rawVal.trim().replace(/^["'`]|["'`]$/g, "");
   const normalized = decodeHtmlEntitiesForSchemeCheck(unquoted);

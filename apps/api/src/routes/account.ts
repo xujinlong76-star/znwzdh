@@ -34,6 +34,7 @@ class PasswordResetSessionRevocationError extends Error {}
  */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
 
+// 是否测试环境（路由级限流在测试时放开）
 function isTest(): boolean {
   return process.env.NODE_ENV === "test";
 }
@@ -54,10 +55,12 @@ const LOGIN_FAIL_MAX = 5;
 const LOGIN_FAIL_MAX_ENTRIES = 10_000;
 const loginFailures = new Map<string, { count: number; firstAt: number }>();
 
+// 登录失败计数键：标识归一化为小写去空白
 function loginFailureKey(identifier: string): string {
   return identifier.trim().toLowerCase();
 }
 
+// 表满时淘汰过期失败记录，仍满按插入顺序丢最旧
 function evictExpiredLoginFailures(now: number): void {
   if (loginFailures.size < LOGIN_FAIL_MAX_ENTRIES) return;
   for (const [k, v] of loginFailures) {
@@ -70,6 +73,7 @@ function evictExpiredLoginFailures(now: number): void {
   }
 }
 
+// 判定某标识是否处于登录失败锁定窗口（15 分钟内失败 ≥5 次）
 function isLoginLocked(identifier: string, now: number): boolean {
   const entry = loginFailures.get(loginFailureKey(identifier));
   if (!entry) return false;
@@ -93,6 +97,7 @@ function recordLoginFailure(identifier: string, now: number): number {
   return entry.count;
 }
 
+// 清除某标识的登录失败计数（登录成功后调用）
 function clearLoginFailures(identifier: string): void {
   loginFailures.delete(loginFailureKey(identifier));
 }
@@ -102,10 +107,12 @@ function accountRateLimit(max: number) {
   return { rateLimit: { max: isTest() ? 10_000 : max, timeWindow: "1 hour" } };
 }
 
+// 拼邮箱验证链接
 function buildVerifyUrl(ctx: AppContext, token: string): string {
   return `${ctx.config.publicUrl.replace(/\/$/, "")}/auth/verify-email?token=${encodeURIComponent(token)}`;
 }
 
+// 拼密码重置链接
 function buildResetUrl(ctx: AppContext, token: string): string {
   return `${ctx.config.publicUrl.replace(/\/$/, "")}/auth/reset-password?token=${encodeURIComponent(token)}`;
 }
@@ -167,6 +174,7 @@ async function sendResetMail(
   }
 }
 
+// 注册账号路由：注册 / 验证邮箱 / 重发验证 / 忘记密码 / 重置密码 / 登录 / 邮箱状态（限流 + 失败锁定）
 export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

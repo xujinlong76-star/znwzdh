@@ -9,6 +9,7 @@ import { generateToken, hashToken, parseScopes, tokenPrefixOf } from "../auth.ts
 
 import type { AppContext } from "../context.ts";
 
+// 注册令牌路由：API 令牌 CRUD、轮换与吊销（登录用户）
 export const tokenRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

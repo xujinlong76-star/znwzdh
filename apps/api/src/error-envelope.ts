@@ -64,6 +64,11 @@ export interface ErrorEnvelope {
   retryable?: boolean;
 }
 
+/**
+ * 组装统一错误包络：code 缺省时按状态码取默认码，可选字段缺失时省略。
+ * @param input 状态码、错误码、消息与可选明细
+ * @returns 错误包络
+ */
 export function buildErrorEnvelope(input: {
   status: number;
   code?: string;

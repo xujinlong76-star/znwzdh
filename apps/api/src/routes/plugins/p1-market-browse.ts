@@ -31,6 +31,7 @@ import {
 import { pluginOwnerKey } from "@navhub/store";
 import type { AppContext } from "../../context.ts";
 
+// 注册插件路由分片一：市场浏览与搜索
 export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

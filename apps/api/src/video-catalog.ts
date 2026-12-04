@@ -90,6 +90,10 @@ const syncState: VideoCatalogSyncState = {
   lastCounts: null,
 };
 
+/**
+ * 取视频库同步状态快照（浅拷贝，含计数）。
+ * @returns 同步状态快照
+ */
 export function videoCatalogSyncState(): VideoCatalogSyncState {
   return { ...syncState, lastCounts: syncState.lastCounts ? { ...syncState.lastCounts } : null };
 }
@@ -111,10 +115,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+// 取字符串：非字符串或空串返回 null
 function asString(value: unknown): string | null {
   return typeof value === "string" && value !== "" ? value : null;
 }
 
+// 取数字：数字或可解析的字符串，否则返回 null
 function asNumber(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value === "string" && value.trim() !== "") {
@@ -124,12 +130,14 @@ function asNumber(value: unknown): number | null {
   return null;
 }
 
+// 取布尔：布尔原样，数字按非零为真，否则回退默认值
 function asBoolean(value: unknown, fallback: boolean): boolean {
   if (typeof value === "boolean") return value;
   if (typeof value === "number") return value !== 0;
   return fallback;
 }
 
+// 取数组：非数组返回空数组
 function asArray(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
 }
@@ -605,6 +613,12 @@ export interface VideoCatalogCheckResult {
   mismatched: Array<{ id: string; field: string; doc: unknown; db: unknown }>
 }
 
+/**
+ * 检查视频库一致性：文档与关系表逐条比对 id、标题、链接与健康状态。
+ * @param ctx 应用上下文
+ * @param data 视频库文档
+ * @returns 一致性结果（缺失 / 多余 / 不一致条目）
+ */
 export async function checkVideoCatalogConsistency(
   ctx: AppContext,
   data: unknown,

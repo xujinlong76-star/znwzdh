@@ -15,6 +15,7 @@ import {
 
 import type { AppContext } from "../context.ts";
 
+// 注册 CRDT 路由：同步拉取 / 推送 / 删除（public，身份签名校验）
 export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

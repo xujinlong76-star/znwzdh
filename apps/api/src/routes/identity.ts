@@ -11,6 +11,7 @@ import { scopeSatisfies } from "../auth.ts";
 import { identityAllowed, isSafeAvatarUrl, resolveCanonicalIdentity } from "./shared.ts";
 import { verifyIdentityHeaders } from "../identity-signature.ts";
 
+// 注册身份路由：POST /api/users/sync（OAuth 登录后同步用户身份）
 export const identityRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

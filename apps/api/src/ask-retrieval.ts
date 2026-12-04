@@ -46,6 +46,7 @@ const LEXICAL_POOL = 20;
 const SEMANTIC_POOL = 20;
 const CLOSEST_LIMIT = 5;
 
+// 归一化查询文本：NFKC 折叠 + 小写 + 去首尾空白
 function normalizeText(raw: string): string {
   return raw.normalize("NFKC").toLowerCase().trim();
 }
@@ -168,6 +169,7 @@ export function lexicalAskCandidates(query: string, corpus: readonly AskCandidat
   return scored.slice(0, LEXICAL_POOL).map(({ score: _s, matchedUnits: _m, ...rest }) => rest);
 }
 
+// 编辑距离：标准动态规划，空串时返回另一串长度
 function levenshtein(a: string, b: string): number {
   const m = a.length;
   const n = b.length;
@@ -235,6 +237,12 @@ export function correctQueryAgainstFavorites(
   return changed ? corrected : null;
 }
 
+/**
+ * 余弦相似度：按较短维度对齐；任一向量为零向量时返回 0。
+ * @param a 第一个向量
+ * @param b 第二个向量
+ * @returns 0 到 1 之间的相似度
+ */
 export function cosineSimilarity(a: Float32Array, b: Float32Array): number {
   const n = Math.min(a.length, b.length);
   let dot = 0;
@@ -302,6 +310,14 @@ export function mergeAskCandidates(
   return list.slice(0, ASK_CANDIDATE_LIMIT);
 }
 
+/**
+ * 问答检索总入口：先取收藏语料，词法命中为空时做纠错，再跑语义路并合并；无收藏或空查询直接返回空结果。
+ * @param ctx 仓库与 embedding 句柄
+ * @param identity 提问者身份
+ * @param query 原始问题
+ * @param opts.embed 语义编码器，可为空
+ * @returns 候选、两路计数、纠错结果与语义可用性
+ */
 export async function retrieveAskCandidates(
   ctx: Pick<AppContext, "repo" | "embedding">,
   identity: string,

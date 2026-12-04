@@ -27,6 +27,11 @@ function toEpochMs(raw: unknown, fallback: number): number {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+/**
+ * 热度重算任务：近 7 天点击 + 收藏结合收录年龄算趋势分，写回全站 sites.trend_score。
+ * @param ctx 应用上下文
+ * @param run 可选执行句柄（协作式停手）
+ */
 export async function handleRecomputeRank(ctx: AppContext, run?: { shouldStop(): boolean }): Promise<void> {
   const now = Date.now();
   const since7d = now - 7 * 86_400_000;

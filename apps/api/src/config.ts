@@ -233,6 +233,7 @@ function env(key: string, fallback?: string): string {
   return v;
 }
 
+// 读数字型环境变量：缺失或非法时记警告并回退默认值
 function num(key: string, fallback: number): number {
   const v = process.env[key];
   if (v === undefined || v === "") return fallback;
@@ -245,6 +246,7 @@ function num(key: string, fallback: number): number {
   return n;
 }
 
+// 读布尔型环境变量：1 / true / yes 视为真，缺失回退默认值
 function bool(key: string, fallback: boolean): boolean {
   const v = process.env[key];
   if (v === undefined || v === "") return fallback;
@@ -342,6 +344,13 @@ function isLocalHostname(hostname: string): boolean {
   return false;
 }
 
+/**
+ * 启动时安全约束校验：生产密钥强度、限流凭据长度、额度合法性、向量维度与模型匹配、公网暴露鉴权；任一不满足立即抛错。
+ * @param config 已加载的配置
+ * @param isProd 是否生产环境
+ * @param allowInsecureLocalhost 是否允许不安全的 localhost 部署
+ * @returns 无返回值；不满足约束时抛错
+ */
 export function assertSecurityConstraints(
   config: AppConfig,
   isProd: boolean,
@@ -608,6 +617,11 @@ export type ConfigOverrides = Partial<
   search?: Partial<AppConfig["search"]>;
 };
 
+/**
+ * 从环境变量加载全部配置并校验安全约束，返回应用配置。
+ * @param overrides 测试 / 调用方覆盖项
+ * @returns 完整 AppConfig；必需变量缺失或模式非法时抛错
+ */
 export function loadConfig(overrides: ConfigOverrides = {}): AppConfig {
   const mode = env("NAVHUB_MODE", "lite") as NavHubMode;
   if (mode !== "lite" && mode !== "standard") {

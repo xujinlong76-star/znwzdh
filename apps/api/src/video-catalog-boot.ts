@@ -108,9 +108,11 @@ export async function reconcileVideoCatalogOnBoot(
   try {
     return await runBootReconcile(
       {
+        // 取当前视频库存储模式
         mode: () => resolveVideoStoreMode(),
         // 键名与 video-catalog-main.ts 对账 CLI 同口径（"videos" = kv:videos 原始载荷）
         loadDoc: () => readKv(ctx, "videos"),
+        // 对视频库文档与关系表做一致性检查
         check: (data) => checkVideoCatalogConsistency(ctx, data),
         // force：启动修表是 json 模式下唯一允许写影子表的路径（见 syncVideoCatalog 注释）
         repair: (data) => syncVideoCatalog(ctx, data, { force: true }),

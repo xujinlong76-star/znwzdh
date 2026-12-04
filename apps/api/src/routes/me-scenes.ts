@@ -17,9 +17,11 @@ import { identityTrusted, requestIdentityOf } from "./shared.ts";
 
 const bodyInput = z.object({ sceneId: z.string().min(1).max(64) });
 
+// 注册我的场景路由：场景收藏列表 / 添加 / 删除（身份签名校验）
 export const meSceneRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
+  // 取请求身份：签名不可信或无身份时返回 401 错误体
   async function identityOfRequest(req: unknown, reply: { code: (n: number) => void }) {
     if (!identityTrusted(ctx, req as never)) {
       reply.code(401);

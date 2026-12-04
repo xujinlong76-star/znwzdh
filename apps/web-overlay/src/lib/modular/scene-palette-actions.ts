@@ -7,7 +7,7 @@
  */
 import type { UserScene } from './user-scenes'
 
-export interface ScenePaletteItem {
+interface ScenePaletteItem {
   key: string
   sceneId: string
   title: string

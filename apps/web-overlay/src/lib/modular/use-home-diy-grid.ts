@@ -148,7 +148,7 @@ export function publishSharedLayoutSync(payload: {
   })
 }
 
-export interface UseHomeDiyGridResult {
+interface UseHomeDiyGridResult {
   /** 当前网格坐标（读时迁移，失败回退默认） */
   gridLayout: GridItem[]
   /** 分类顺序（一维，与 gridLayout 同义的不同视图） */

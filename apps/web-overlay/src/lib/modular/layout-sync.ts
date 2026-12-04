@@ -322,7 +322,7 @@ export function writeSlotClocks(storageKey: string, clocks: LayoutSlotClocks): v
  * 跨标签页传输
  * ------------------------------------------------------------------ */
 
-export interface LayoutSyncEnvelope<T> {
+interface LayoutSyncEnvelope<T> {
   clientId: string
   config: T
   clocks: LayoutSlotClocks

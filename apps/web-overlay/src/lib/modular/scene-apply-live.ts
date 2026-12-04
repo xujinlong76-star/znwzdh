@@ -29,7 +29,7 @@ export function dispatchSceneWorkspaceChange(
   window.dispatchEvent(new CustomEvent(SCENE_WORKSPACE_CHANGE_EVENT, { detail: { filter } }))
 }
 
-export interface LiveSceneDepsOptions {
+interface LiveSceneDepsOptions {
   getMode: () => string | null
   setMode: (mode: string) => void
   /**

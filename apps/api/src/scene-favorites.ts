@@ -1,0 +1,74 @@
+/**
+ * 场景收藏（账号域）——SQLite/PG 双方言最小实现。
+ *
+ * 只做 list/add/remove 三条路径；不做同步水位与软删：收藏是轻量可重建数据，
+ * 直接删行即可（与站点收藏的墓碑/游标模型刻意不同，别把两套语义混用）。
+ */
+import type { Repository } from "@navhub/store";
+
+type SqliteLike = {
+  prepare: (sql: string) => { run: (...args: unknown[]) => unknown; all: (...args: unknown[]) => unknown[] };
+};
+
+function sqliteOf(repo: Repository): SqliteLike | null {
+  const db = repo.db as unknown as { dialect?: string; sqlite?: SqliteLike };
+  return db.dialect === "sqlite" && db.sqlite ? db.sqlite : null;
+}
+
+export async function listSceneFavorites(repo: Repository, identity: string): Promise<string[]> {
+  const sqlite = sqliteOf(repo);
+  if (sqlite) {
+    const rows = sqlite
+      .prepare("SELECT scene_id FROM scene_favorites WHERE identity = ? ORDER BY created_at DESC, scene_id ASC")
+      .all(identity) as Array<{ scene_id?: string }>;
+    return rows.map((r) => String(r.scene_id ?? "")).filter(Boolean);
+  }
+  const db = repo.db as unknown as {
+    dialect?: string;
+    pg?: { query: (sql: string, params?: unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }> };
+  };
+  if (db.dialect === "pg" && db.pg) {
+    const res = await db.pg.query(
+      "SELECT scene_id FROM scene_favorites WHERE identity = $1 ORDER BY created_at DESC, scene_id ASC",
+      [identity],
+    );
+    return res.rows.map((r) => String(r.scene_id ?? "")).filter(Boolean);
+  }
+  return [];
+}
+
+export async function addSceneFavorite(repo: Repository, identity: string, sceneId: string): Promise<void> {
+  const now = Date.now();
+  const sqlite = sqliteOf(repo);
+  if (sqlite) {
+    sqlite
+      .prepare("INSERT INTO scene_favorites (identity, scene_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING")
+      .run(identity, sceneId, now);
+    return;
+  }
+  const db = repo.db as unknown as {
+    dialect?: string;
+    pg?: { query: (sql: string, params?: unknown[]) => Promise<unknown> };
+  };
+  if (db.dialect === "pg" && db.pg) {
+    await db.pg.query(
+      "INSERT INTO scene_favorites (identity, scene_id, created_at) VALUES ($1, $2, $3) ON CONFLICT (identity, scene_id) DO NOTHING",
+      [identity, sceneId, now],
+    );
+  }
+}
+
+export async function removeSceneFavorite(repo: Repository, identity: string, sceneId: string): Promise<void> {
+  const sqlite = sqliteOf(repo);
+  if (sqlite) {
+    sqlite.prepare("DELETE FROM scene_favorites WHERE identity = ? AND scene_id = ?").run(identity, sceneId);
+    return;
+  }
+  const db = repo.db as unknown as {
+    dialect?: string;
+    pg?: { query: (sql: string, params?: unknown[]) => Promise<unknown> };
+  };
+  if (db.dialect === "pg" && db.pg) {
+    await db.pg.query("DELETE FROM scene_favorites WHERE identity = $1 AND scene_id = $2", [identity, sceneId]);
+  }
+}

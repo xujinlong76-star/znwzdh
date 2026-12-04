@@ -17,9 +17,11 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../context.ts";
+import type { ScenePack } from "../ai-finder.ts";
 import { scenePackById } from "../ai-finder.ts";
 import { resolveSceneDetail, resolveSceneSummaries } from "../scene-resolve.ts";
 import { generateScene } from "../scene-generate.ts";
+import { getGeneratedScene, saveGeneratedScene } from "../scene-generated.ts";
 import {
   createSceneSubmission,
   listSceneSubmissions,
@@ -33,6 +35,8 @@ import {
 
 const generateInput = z.object({
   query: z.string().min(2, "至少说两个字想办的事").max(200, "描述太长了，浓缩到 200 字内"),
+  /** true = 同时落库并返回可分享的 shareId；默认 false，保持临时清单语义 */
+  save: z.boolean().optional(),
 });
 
 const submissionInput = z.object({
@@ -56,6 +60,35 @@ export const scenesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         degraded: retrievalFailed ? ("error" as const) : null,
         total: scenes.length,
         scenes,
+      };
+    },
+  );
+
+  /**
+   * 打开已保存的生成清单（/scenes/g/{id}）：按落库的步骤与检索词重新召回。
+   * 不存站点快照——下架/过期的站点自然不会出现；找不到的步骤整步跳过。
+   */
+  app.get(
+    "/api/scenes/g/:id",
+    { config: { scope: "public", cache: { maxAge: 60, etag: true } } },
+    async (req, reply) => {
+      const { id } = req.params as { id: string };
+      const stored = await getGeneratedScene(ctx.repo, id);
+      if (!stored) return notFound(reply, `生成清单不存在或已被清理：${id}`);
+      const pack: ScenePack = {
+        id: stored.id,
+        title: stored.title || "AI 生成清单",
+        description: stored.description || `按「${stored.query}」生成的步骤清单`,
+        intro: stored.query,
+        steps: stored.plan.steps,
+      };
+      const { detail, retrievalFailed } = await resolveSceneDetail(ctx, pack);
+      return {
+        ok: true,
+        degraded: retrievalFailed ? ("error" as const) : null,
+        mode: stored.mode,
+        query: stored.query,
+        scene: { ...detail, generated: true },
       };
     },
   );
@@ -94,11 +127,21 @@ export const scenesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       }
       const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
       const result = await generateScene(ctx, parsed.data.query, identity);
+      let shareId: string | null = null;
+      if (parsed.data.save) {
+        shareId = await saveGeneratedScene(ctx.repo, {
+          query: parsed.data.query,
+          plan: result.plan,
+          mode: result.mode,
+          createdBy: identity,
+        });
+      }
       return {
         ok: true,
         mode: result.mode,
         degraded: result.degraded,
         scene: result.scene,
+        shareId,
         notice:
           result.mode === "ai"
             ? "步骤由 AI 拆解，站点全部来自站内收录；这是一份未审核的临时清单。"

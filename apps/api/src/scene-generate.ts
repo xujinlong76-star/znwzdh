@@ -28,6 +28,8 @@ const cache = new Map<string, { at: number; value: GeneratedScene }>();
 
 export interface GeneratedScene {
   scene: SceneDetailView;
+  /** 实际采用的步骤计划（模型清洗后或降级方案），供「保存并分享」落库 */
+  plan: GeneratedPlan;
   /** ai = 模型拆过步骤；local = 模型不可用，按原话单步检索 */
   mode: "ai" | "local";
   degraded: "unconfigured" | "quota" | "error" | null;
@@ -190,16 +192,17 @@ export async function generateScene(
     }
   }
 
-  let scene = await resolvePlan(ctx, plan ?? fallbackPlan(q), q);
+  let effectivePlan = plan ?? fallbackPlan(q);
+  let scene = await resolvePlan(ctx, effectivePlan, q);
   // 模型给的检索词若在站内一条都召不到，不返回空壳：再按原话检索一次
   if (scene.steps.length === 0) {
-    plan = fallbackPlan(q);
+    effectivePlan = fallbackPlan(q);
     mode = "local";
     degraded = degraded === "quota" ? "quota" : degraded ?? "error";
-    scene = await resolvePlan(ctx, plan, q);
+    scene = await resolvePlan(ctx, effectivePlan, q);
   }
   scene = { ...scene, generated: true };
-  const value: GeneratedScene = { scene, mode, degraded };
+  const value: GeneratedScene = { scene, plan: effectivePlan, mode, degraded };
   cacheSet(key, value);
   return value;
 }

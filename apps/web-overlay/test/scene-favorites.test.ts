@@ -8,7 +8,12 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { parseFavoriteIds, toggleFavoriteId } from "../src/components/scenes/scene-favorites";
+import {
+  mergeFavoriteIds,
+  normalizeFavoriteIds,
+  parseFavoriteIds,
+  toggleFavoriteId,
+} from "../src/components/scenes/scene-favorites";
 
 describe("scene favorites", () => {
   it("toggle 加入与移除", () => {
@@ -36,5 +41,21 @@ describe("scene favorites", () => {
 
   it("去重并过滤非字符串项", () => {
     expect(parseFavoriteIds('["a",1,null,"a"," b ",""]')).toEqual(["a", "b"]);
+  });
+});
+
+describe("scene favorites 跨端合并", () => {
+  it("本机在前、服务端在后，重复只留一份", () => {
+    expect(mergeFavoriteIds(["make-ppt", "write-novel"], ["write-novel", "make-drama"])).toEqual([
+      "make-ppt",
+      "write-novel",
+      "make-drama",
+    ]);
+  });
+
+  it("服务端 items 形态异常时收敛为合法短 id 列表", () => {
+    expect(normalizeFavoriteIds([" make-ppt ", "", 3, null])).toEqual(["make-ppt"]);
+    expect(normalizeFavoriteIds({ items: ["a"] })).toEqual([]);
+    expect(normalizeFavoriteIds(undefined)).toEqual([]);
   });
 });

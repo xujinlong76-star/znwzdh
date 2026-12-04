@@ -113,14 +113,14 @@ export async function createSceneSubmission(
     sqlite
       .prepare(
         `INSERT INTO scene_submissions (id, identity, title, description, steps, scene_id, status, xp_awarded, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, 'pending', 0, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
       )
-      .run(id, input.identity, title, description, stepsJson, sceneId, now);
+      .run(id, input.identity, title, description, stepsJson, sceneId, XP_PER_SCENE_SUBMISSION, now);
   } else if (db.dialect === "pg" && db.pg) {
     await db.pg.query(
       `INSERT INTO scene_submissions (id, identity, title, description, steps, scene_id, status, xp_awarded, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, 'pending', 0, $7)`,
-      [id, input.identity, title, description, stepsJson, sceneId, now],
+       VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8)`,
+      [id, input.identity, title, description, stepsJson, sceneId, XP_PER_SCENE_SUBMISSION, now],
     );
   } else {
     throw new Error("scene_submissions: 无可用数据库连接");
@@ -136,7 +136,7 @@ export async function createSceneSubmission(
       steps,
       sceneId,
       status: "pending",
-      xpAwarded: 0,
+      xpAwarded: XP_PER_SCENE_SUBMISSION,
       createdAt: now,
     },
     xp: { awarded: XP_PER_SCENE_SUBMISSION, total: xpForSubmissions(count) },
@@ -168,4 +168,70 @@ export async function listSceneSubmissions(
   }
   const count = await countByIdentity(repo, identity);
   return { items: rows.map(rowOf), xpTotal: xpForSubmissions(count) };
+}
+
+/**
+ * 编辑复核队列：按状态列出投稿（默认 pending，按提交时间正序）。
+ * 只给 admin scope 用；返回全部字段供人工判断，不自动上线。
+ */
+export async function listReviews(
+  repo: Repository,
+  status: "pending" | "approved" | "rejected" = "pending",
+  limit = 50,
+): Promise<SceneSubmissionRow[]> {
+  const capped = Math.min(Math.max(1, Math.floor(limit)), 200);
+  const sqlite = sqliteOf(repo);
+  let rows: Array<Record<string, unknown>> = [];
+  const db = repo.db as unknown as {
+    dialect?: string;
+    pg?: { query: (sql: string, params?: unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }> };
+  };
+  if (sqlite) {
+    rows = sqlite
+      .prepare("SELECT * FROM scene_submissions WHERE status = ? ORDER BY created_at ASC LIMIT ?")
+      .all(status, capped) as Array<Record<string, unknown>>;
+  } else if (db.dialect === "pg" && db.pg) {
+    const res = await db.pg.query(
+      "SELECT * FROM scene_submissions WHERE status = $1 ORDER BY created_at ASC LIMIT $2",
+      [status, capped],
+    );
+    rows = res.rows;
+  }
+  return rows.map(rowOf);
+}
+
+/** 复核动作：只改 status（approved/rejected），不改经验、不写站点。 */
+export async function reviewSubmission(
+  repo: Repository,
+  id: string,
+  decision: "approved" | "rejected",
+): Promise<SceneSubmissionRow | null> {
+  const sqlite = sqliteOf(repo);
+  const db = repo.db as unknown as {
+    dialect?: string;
+    pg?: { query: (sql: string, params?: unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }> };
+  };
+  if (sqlite) {
+    sqlite.prepare("UPDATE scene_submissions SET status = ? WHERE id = ?").run(decision, id);
+  } else if (db.dialect === "pg" && db.pg) {
+    await db.pg.query("UPDATE scene_submissions SET status = $1 WHERE id = $2", [decision, id]);
+  } else {
+    return null;
+  }
+  return getSubmission(repo, id);
+}
+
+export async function getSubmission(repo: Repository, id: string): Promise<SceneSubmissionRow | null> {
+  const sqlite = sqliteOf(repo);
+  const db = repo.db as unknown as {
+    dialect?: string;
+    pg?: { query: (sql: string, params?: unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }> };
+  };
+  let row: Record<string, unknown> | undefined;
+  if (sqlite) {
+    row = sqlite.prepare("SELECT * FROM scene_submissions WHERE id = ?").all(id)[0] as Record<string, unknown> | undefined;
+  } else if (db.dialect === "pg" && db.pg) {
+    row = (await db.pg.query("SELECT * FROM scene_submissions WHERE id = $1", [id])).rows[0];
+  }
+  return row ? rowOf(row) : null;
 }

@@ -34,6 +34,8 @@ import {
 import { migrateEventsReplayIndex } from "./events-replay.ts";
 import { migrateEventsNullSiteIdempotency } from "./events-null-site-idempotency.ts";
 import { migrateSceneSubmissions } from "./scene-submissions.ts";
+import { migrateSceneFavorites } from "./scene-favorites.ts";
+import { migrateSceneGenerated } from "./scene-generated.ts";
 import { dedupeSitesV4 } from "../site-dedupe.ts";
 
 export interface MigrationRecord {
@@ -411,6 +413,26 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       await migrateSceneSubmissions(db);
     },
     checksum: "v1_scene_submissions",
+  },
+  {
+    // 2026-12-04：场景收藏账号域同步——本机 localStorage 之上补一张跨设备表。
+    // 主键 (identity, scene_id)、幂等写入、直接删行（不做墓碑/水位）。
+    version: "20261204_scene_favorites",
+    name: "场景收藏 scene_favorites 建表",
+    up: async (db: Db) => {
+      await migrateSceneFavorites(db);
+    },
+    checksum: "v1_scene_favorites",
+  },
+  {
+    // 2026-12-04：AI 生成场景包持久化——给临时清单一个稳定 id 供分享，
+    // 打开时按存下的检索词重新召回，不存站点快照。
+    version: "20261204_scene_generated",
+    name: "AI 生成场景包 scene_generated 建表",
+    up: async (db: Db) => {
+      await migrateSceneGenerated(db);
+    },
+    checksum: "v1_scene_generated",
   },
 ];
 

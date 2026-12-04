@@ -109,7 +109,7 @@ function ProgressRow({
                   <div className="space-y-1">
                     <p className="font-semibold text-foreground">单日 120 XP 轻松凑单路径</p>
                     <p>
-                      · 每日到访 +5 + 专注浏览 30 分钟 +30<br />
+                      · 每日到访 +5 + 专注浏览前 30 分钟 +30（之后无上限继续挂机）<br />
                       · 今天的三件事全部完成 +30<br />
                       · 开启每日全清宝箱 +20~35<br />
                       · 浏览新分类 / 收藏站点 / 首次体验功能 +20~40

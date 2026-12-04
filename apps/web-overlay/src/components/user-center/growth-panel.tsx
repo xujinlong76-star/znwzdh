@@ -12,6 +12,7 @@
  */
 
 import { useCallback, useEffect, useState, type KeyboardEvent, type ReactNode } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import {
@@ -47,6 +48,7 @@ import {
   HOMEPAGE_CLAIM_XP,
   IDENTITY_TIER,
   IDLE_DAILY_CAP_MINUTES,
+  IDLE_DEEP_CAP_MINUTES,
   IDLE_XP_PER_MINUTE,
   LEVEL_TIER_LABEL,
   MULTIPLIER_CAP,
@@ -57,6 +59,7 @@ import {
   STREAK_BONUS_STEP,
   STREAK_BONUS_STEP_DAYS,
   USAGE_DAILY_CAP,
+  availableIdleBoxes,
   currentMultiplier,
   currentPureStreak,
   currentStreak,
@@ -76,6 +79,8 @@ import {
   type GrowthProfile,
 } from '@/lib/growth'
 import { trackGrowthEvent } from '@/lib/growth-analytics'
+import { IDLE_PLAYABLE_PERKS, getIdlePerkStatuses, getIdleStage } from '@/lib/idle-perks'
+import { BadgeIcon } from '@/components/user-center/badge-icon'
 import { HomepageGuideCard } from '@/components/growth/homepage-guide'
 import { GrowthHeatmap } from '@/components/growth/growth-heatmap'
 import { GrowthSeasonPanel } from '@/components/growth/growth-season-panel'
@@ -83,9 +88,14 @@ import { GrowthTasks } from '@/components/growth/growth-tasks'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
+const IdlePlayground = dynamic(
+  () => import('@/components/growth/idle-playground').then((m) => m.IdlePlayground),
+  { ssr: false, loading: () => null },
+)
+
 const TIER_ICONS = { paw: PawPrint, bell: Bell, fish: Fish, crown: Crown } as const
 
-type GrowthTabId = 'tasks' | 'season' | 'badges' | 'guide'
+type GrowthTabId = 'tasks' | 'idle' | 'season' | 'badges' | 'guide'
 type BadgeFilter = 'all' | 'earned' | 'locked'
 
 /** 无障碍指标说明触发器：同时支持鼠标 Hover 与键盘 Focus/Enter，不依赖纯悬停 */
@@ -139,14 +149,21 @@ export function GrowthPanel() {
     return () => window.removeEventListener(GROWTH_UPDATED_EVENT, refresh)
   }, [refresh])
 
-  // 跨页全清宝箱回流闭环：识别 /me/growth?openChest=1 后切至任务 Tab 并自动触发开箱，同时清理 URL 参数
+  // 跨页全清宝箱 / 挂机解锁回流闭环：识别 ?openChest=1 或 ?tab=idle 后切至对应页签
   useEffect(() => {
-    if (searchParams?.get('openChest') !== '1') return
-    setActiveTab('tasks')
-    setAutoOpenChestToken((t) => t + 1)
+    const openChest = searchParams?.get('openChest') === '1'
+    const tabParam = searchParams?.get('tab')
+    if (!openChest && tabParam !== 'idle') return
+    if (openChest) {
+      setActiveTab('tasks')
+      setAutoOpenChestToken((t) => t + 1)
+    } else if (tabParam === 'idle') {
+      setActiveTab('idle')
+    }
     try {
       const url = new URL(window.location.href)
       url.searchParams.delete('openChest')
+      url.searchParams.delete('tab')
       window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
     } catch {
       // 忽略 history 限制
@@ -154,7 +171,7 @@ export function GrowthPanel() {
   }, [searchParams])
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const order: GrowthTabId[] = ['tasks', 'season', 'badges', 'guide']
+    const order: GrowthTabId[] = ['tasks', 'idle', 'season', 'badges', 'guide']
     const idx = order.indexOf(activeTab)
     let next = -1
     if (event.key === 'ArrowRight') next = (idx + 1) % order.length
@@ -193,6 +210,9 @@ export function GrowthPanel() {
   const streak = currentStreak(profile)
   const pureStreak = currentPureStreak(profile)
   const idleToday = todayIdleMinutes(profile)
+  const idleStage = getIdleStage(idleToday)
+  const idleBoxes = availableIdleBoxes(profile)
+  const unlockedPerks = getIdlePerkStatuses(profile.idleTotalMinutes ?? 0).filter((p) => p.unlocked).length
   const featureIds = Object.keys(FEATURE_META) as GrowthFeature[]
   const usedFeaturesCount = featureIds.filter((id) => (profile.features[id]?.count ?? 0) > 0).length
   const tier = levelTier(lp.level)
@@ -206,6 +226,7 @@ export function GrowthPanel() {
 
   const tabs: Array<{ id: GrowthTabId; label: string; badge?: string; icon: typeof ListChecks }> = [
     { id: 'tasks', label: '今日与任务', icon: ListChecks },
+    { id: 'idle', label: '挂机乐园', badge: idleBoxes > 0 ? `${idleBoxes}盒` : `${unlockedPerks}/${IDLE_PLAYABLE_PERKS.length}`, icon: Sparkles },
     { id: 'season', label: '赛季进度', badge: `S${profile.season.index + 1}`, icon: Trophy },
     { id: 'badges', label: '成就徽章', badge: `${earnedBadges}/${badges.length}`, icon: Award },
     { id: 'guide', label: '图鉴与指南', badge: `${usedFeaturesCount}/${featureIds.length}`, icon: Compass },
@@ -267,22 +288,32 @@ export function GrowthPanel() {
               </div>
             </div>
 
-            {/* 右侧专注浏览微注脚 + 无障碍 ? Tooltip */}
+            {/* 右侧无上限专注挂机微注脚 + 直达挂机乐园 + 无障碍 ? Tooltip */}
             <div className="flex items-center gap-1.5 rounded-xl border border-border/60 bg-background/70 px-2.5 py-1.5 text-[11px] text-muted-foreground">
-              <span>
-                专注浏览{' '}
-                <strong className="font-semibold text-foreground tabular-nums">
-                  {idleToday}/{IDLE_DAILY_CAP_MINUTES}
-                </strong>{' '}
-                分钟
-              </span>
+              <button
+                type="button"
+                onClick={() => setActiveTab('idle')}
+                className="inline-flex items-center gap-1.5 rounded text-left transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                title="点击进入挂机乐园，解锁白噪音、番茄钟、运势签等玩法"
+              >
+                <span>
+                  专注浏览{' '}
+                  <strong className="font-semibold text-foreground tabular-nums">
+                    {idleToday}
+                  </strong>{' '}
+                  分钟
+                </span>
+                <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                  {idleStage.icon} {idleStage.label}
+                </span>
+              </button>
               <MetricHelpTip
                 label="专注浏览经验换算规则"
                 content={
                   <div className="space-y-1">
                     <p className="font-semibold text-foreground">专注浏览换算规则</p>
                     <p>
-                      页面处于前台可见状态时自动计时，每满 1 分钟入账 +{IDLE_XP_PER_MINUTE} XP，每日上限 {IDLE_DAILY_CAP_MINUTES} 分钟（最高 +{IDLE_DAILY_CAP_MINUTES * IDLE_XP_PER_MINUTE} XP/天）。切后台自动暂停，不吃流量不打扰。
+                      页面处于前台可见状态时自动无上限计时：前 {IDLE_DAILY_CAP_MINUTES} 分钟高效 +{IDLE_XP_PER_MINUTE} XP/分；{IDLE_DAILY_CAP_MINUTES + 1}–{IDLE_DEEP_CAP_MINUTES} 分钟每 2 分钟 +1 XP；{IDLE_DEEP_CAP_MINUTES + 1}+ 分钟无限陪伴每 5 分钟 +1 XP。累计每满 30 分钟掉落 1 枚陪伴盲盒，并自动解锁 16 大趣味玩法。
                     </p>
                   </div>
                 }
@@ -523,7 +554,7 @@ export function GrowthPanel() {
                   className={cn(
                     'rounded-md px-1.5 py-0.5 font-mono text-[10px] tabular-nums',
                     selected
-                      ? 'bg-primary-foreground/15 text-primary-foreground'
+                      ? 'bg-black/15 text-primary-foreground'
                       : 'bg-muted/80 text-muted-foreground',
                   )}
                 >
@@ -543,6 +574,8 @@ export function GrowthPanel() {
           autoOpenChestToken={autoOpenChestToken}
         />
       )}
+
+      {activeTab === 'idle' && <IdlePlayground profile={profile} onProfileChange={setProfile} />}
 
       {activeTab === 'season' && <GrowthSeasonPanel profile={profile} />}
 
@@ -595,7 +628,7 @@ export function GrowthPanel() {
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <span className="text-xl leading-none" aria-hidden>{b.icon}</span>
+                    <BadgeIcon icon={b.icon} tier={b.tier} rank={b.rank} rankMax={b.rankMax} earned={b.earned} />
                     <span
                       className={cn(
                         'rounded-full px-2 py-0.5 text-[10px] font-medium',
@@ -675,7 +708,7 @@ export function GrowthPanel() {
                   <ul className="mt-1 list-disc space-y-0.5 pl-5">
                     <li>功能首次使用 +{FEATURE_FIRST_EVER_XP}；每日首次 +{DAILY_FIRST_XP}；同一功能重复 +{REPEAT_XP}（每天第 2 次起、最多到第 {REPEAT_LIMIT} 次）</li>
                     <li>逛到新分类 +{CATEGORY_NEW_XP}；每日到访 +{DAILY_VISIT_XP}</li>
-                    <li>挂机陪伴：页面开着且在前台时，每分钟 +{IDLE_XP_PER_MINUTE}，每日最多 {IDLE_DAILY_CAP_MINUTES} 分钟</li>
+                    <li>挂机陪伴（无上限）：前 {IDLE_DAILY_CAP_MINUTES} 分钟每分钟 +{IDLE_XP_PER_MINUTE}，31–{IDLE_DEEP_CAP_MINUTES} 分钟每 2 分钟 +1，之后每 5 分钟 +1，且每 30 分钟掉 1 枚陪伴盲盒并解锁趣味玩法</li>
                     <li>设为首页 +{HOMEPAGE_CLAIM_XP}（一次性，不带倍率）；装为应用 +{PWA_CLAIM_XP}（一次性，并开启 ×{IDENTITY_TIER.homeOrPwa.toFixed(1)}）</li>
                   </ul>
                 </div>

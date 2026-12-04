@@ -66,6 +66,22 @@ export function isDramaCategoryRef(ref: string | null | undefined): boolean {
   return Boolean(norm && DRAMA_CATEGORY_REFS.has(norm))
 }
 
+/**
+ * 短剧影院平台区的大平台站（抖音/快手/爱奇艺/腾讯视频/优酷/芒果TV/央视频）。
+ * 2026-12-02 分类知名度排名入库后，这 7 站按分类裁决迁入影音娱乐的
+ * 长视频/短视频叶；影院平台区仍须收满它们（平台短剧频道是影院的平台入口），
+ * 故按站点 id 显式纳入，不随分类迁移缩水。
+ */
+const DRAMA_PLATFORM_SITE_IDS = new Set([
+  'nav-e85ffe7e04f6', // 抖音
+  'nav-536bfabaa406', // 快手
+  'nav-675c7a57840e', // 爱奇艺
+  'nav-8652182b18e7', // 腾讯视频
+  'nav-9d3e930967bf', // 优酷
+  'nav-193880f6c388', // 芒果TV
+  'nav-2a75026be228', // 央视频
+])
+
 /** 从 /api/home/navigation 的返回里找短剧分类（支持独立一级或合并到影音与游戏下的短剧子分类）并摊平其站点（去重、剔除已失效/已停用）。 */
 export function collectDramaSites(navigationItems: unknown): DramaSite[] {
   const cats = Array.isArray(navigationItems) ? (navigationItems as DramaCategoryLike[]) : []
@@ -86,8 +102,15 @@ export function collectDramaSites(navigationItems: unknown): DramaSite[] {
   if (drama) {
     push(drama.items)
     for (const sub of drama.subCategories || []) push(sub.items)
-    return flat
   }
+  // 平台大站按 id 显式纳入（见 DRAMA_PLATFORM_SITE_IDS），与短剧分类内站点去重合并
+  for (const cat of cats) {
+    push((cat.items || []).filter((it) => it?.id && DRAMA_PLATFORM_SITE_IDS.has(it.id)))
+    for (const sub of cat.subCategories || []) {
+      push((sub.items || []).filter((it) => it?.id && DRAMA_PLATFORM_SITE_IDS.has(it.id)))
+    }
+  }
+  if (drama) return flat
   for (const cat of cats) {
     for (const sub of cat.subCategories || []) {
       if (isDramaCategoryRef(sub?.id) || isDramaCategoryRef(sub?.slug) || (sub?.title && sub.title.includes('短剧'))) {

@@ -1,11 +1,12 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowRight, ExternalLink, Lightbulb, PlayCircle, Star } from 'lucide-react'
+import { ArrowRight, ExternalLink, Lightbulb, PlayCircle, Sparkles, Star } from 'lucide-react'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
+import { SceneFavoriteButton } from '@/components/scenes/scene-actions'
 import { costLabel, groupOfScene, groupTitle, levelLabel } from '@/components/scenes/scene-groups'
 import { sceneGroupStyle } from '@/components/scenes/scene-visual'
 import { loadSceneDetail, loadScenes, type HubSceneDetail } from '@/lib/server/scenes'
@@ -139,9 +140,16 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                 ) : null}
               </div>
               <p className="text-sm text-muted-foreground">
-                共 {scene.steps.length} 步 · 本页列出 {scene.siteCount} 个能直接打开的网站（按站内真实收录匹配）
+                共 {scene.steps.length} 步 · {scene.siteCount} 个可直接打开的网站
               </p>
               <div className="flex flex-wrap items-center gap-3">
+                <SceneFavoriteButton sceneId={scene.id} showLabel className="min-h-10 px-3 text-sm" />
+                {scene.generated ? (
+                  <span className="inline-flex min-h-7 items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 text-[11px] text-foreground">
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden />
+                    AI 生成·未审核
+                  </span>
+                ) : null}
                 <Link
                   href={`/?scene=${encodeURIComponent(scene.id)}#ai-finder`}
                   className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
@@ -172,6 +180,9 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                     {!step.fallback && step.recommendedSiteId && step.sites.length > 1 ? (
                       <span className="text-xs font-normal text-muted-foreground">不想挑的话，点编辑推荐的那个</span>
                     ) : null}
+                    {step.sites.length > 0 ? (
+                      <span className="ml-auto text-xs font-normal text-muted-foreground">{step.sites.length} 个网站</span>
+                    ) : null}
                   </h2>
                   {step.fallback ? (
                     <p className="text-sm text-muted-foreground">
@@ -184,7 +195,7 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                       <span>{step.tip}</span>
                     </p>
                   ) : null}
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
                     {step.sites.map((site) => (
                       <article
                         key={site.siteId}

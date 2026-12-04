@@ -119,6 +119,15 @@ function builtinPreference(key: string): WeatherCityPreference | null {
 }
 
 const DEFAULT_PREFERENCE: WeatherCityPreference = builtinPreference('shanghai')!
+const AUTO_PLACEHOLDER_PREFERENCE: WeatherCityPreference = {
+  id: 'auto',
+  name: '当前位置',
+  region: '',
+  country: '',
+  timezone: 'auto',
+  latitude: 0,
+  longitude: 0,
+}
 
 let inflightMeSettings: Promise<{ weatherCity?: unknown; tempUnit?: unknown } | null> | null = null
 let inflightMeSettingsAt = 0
@@ -192,6 +201,10 @@ export function WeatherPage() {
         const reason = typeof body.reason === 'string' ? body.reason : `http_${res.status}`
         // 搜索 id 过期是可自愈的：用存下的城市名重新搜索、按坐标匹配同一城市再取新 id
         const stored = cityMeta ?? prefRef.current
+        if (reason === 'unknown_city' && !retried && cityId.startsWith('geo-ip-')) {
+          await load('auto', fresh, true)
+          return
+        }
         if (reason === 'unknown_city' && !retried && stored.id === cityId) {
           try {
             const sres = await fetch(`/api/weather/search?q=${encodeURIComponent(stored.name)}`, {
@@ -230,7 +243,23 @@ export function WeatherPage() {
         })
         return
       }
-      setState({ kind: 'ready', payload: body as unknown as WeatherPayload })
+      const readyPayload = body as unknown as WeatherPayload
+      if (cityId === 'auto' || cityId.startsWith('geo-ip-')) {
+        const matchedBuiltin = builtinPreference(readyPayload.cityKey)
+        const resolvedPref: WeatherCityPreference = matchedBuiltin ?? {
+          id: readyPayload.cityKey,
+          name: readyPayload.cityName,
+          region: readyPayload.cityRegion,
+          country: '',
+          timezone: 'auto',
+          latitude: 0,
+          longitude: 0,
+        }
+        prefRef.current = resolvedPref
+        setPref(resolvedPref)
+        setQuery(resolvedPref.name)
+      }
+      setState({ kind: 'ready', payload: readyPayload })
     } catch (err) {
       if (id !== reqId.current) return
       if (err instanceof DOMException && err.name === 'AbortError') return
@@ -255,7 +284,11 @@ export function WeatherPage() {
     const params = new URLSearchParams(window.location.search)
     const urlCity = (params.get('city') ?? '').trim()
     let initial: WeatherCityPreference | null = null
-    if (urlCity) {
+    if (urlCity.toLowerCase() === 'auto') {
+      initial = AUTO_PLACEHOLDER_PREFERENCE
+    } else if (urlCity.startsWith('geo-ip-')) {
+      initial = { ...AUTO_PLACEHOLDER_PREFERENCE, id: urlCity }
+    } else if (urlCity) {
       // URL 城市只认两种：内置 key，或本机偏好里就是这个 id；陌生值不认、不静默换城市
       initial = builtinPreference(urlCity)
       if (!initial) {
@@ -271,10 +304,10 @@ export function WeatherPage() {
         initial = null
       }
     }
-    if (!initial) initial = DEFAULT_PREFERENCE
+    if (!initial) initial = AUTO_PLACEHOLDER_PREFERENCE
     prefRef.current = initial
     setPref(initial)
-    setQuery(initial.name)
+    setQuery(initial.id === 'auto' || initial.id.startsWith('geo-ip-') ? '' : initial.name)
     void load(initial.id, false, false, initial)
 
     // 登录用户单次合并读取云端 weatherCity + tempUnit（StrictMode 下复用同一在飞请求）
@@ -384,6 +417,23 @@ export function WeatherPage() {
       // URL 写失败不阻断选城市
     }
     void load(candidate.id, false)
+  }
+
+  function locateByIp() {
+    setCandidates([])
+    setDropdownOpen(false)
+    setSearchNote(null)
+    prefRef.current = AUTO_PLACEHOLDER_PREFERENCE
+    setPref(AUTO_PLACEHOLDER_PREFERENCE)
+    setQuery('')
+    try {
+      const url = new URL(window.location.href)
+      url.searchParams.set('city', 'auto')
+      window.history.replaceState(null, '', url.toString())
+    } catch {
+      // URL 写失败不阻断 IP 定位
+    }
+    void load('auto', true, false, AUTO_PLACEHOLDER_PREFERENCE)
   }
 
   function runSearch(q: string) {
@@ -536,6 +586,19 @@ export function WeatherPage() {
         )}
         {searchNote && <p className="mt-1 text-[11px] text-pinned-foreground">{searchNote}</p>}
         <div className="mt-2 flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => locateByIp()}
+            className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full border transition-colors ${
+              payload?.locationSource === 'ip'
+                ? 'bg-primary/10 border-primary/40 text-primary'
+                : 'border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/50'
+            }`}
+            title="根据当前访问 IP 自动定位所在城市"
+          >
+            <MapPin className="w-3 h-3" />
+            按 IP 定位
+          </button>
           {Object.values(WEATHER_CITIES).map((c) => (
             <button
               key={c.key}
@@ -617,8 +680,14 @@ export function WeatherPage() {
                   <div className="mt-1 text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap">
                     <MapPin className="w-3 h-3 text-primary" />
                     <span>
-                      {payload.cityName}（{payload.cityRegion}）
+                      {payload.cityName}
+                      {payload.cityRegion ? `（${payload.cityRegion}）` : ''}
                     </span>
+                    {payload.locationSource === 'ip' && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                        IP 定位
+                      </span>
+                    )}
                     <span>· 观测时间 {observedAtLabel(current?.observedAt ?? null)}（{payload.cityName}本地）</span>
                   </div>
                 </div>

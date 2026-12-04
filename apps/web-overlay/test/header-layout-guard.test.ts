@@ -35,21 +35,28 @@ describe('navigation-toolbar：顶栏 Flex 布局', () => {
   it('搜索容器 flex-1 min-w-[260px] max-w-[880px]（可缩、不顶出）', () => {
     // 2026-11-21：max-w 560 → 880。1440px 下搜索框右侧原约 300px 死区
     //（搜索框到 560 就截断、右侧按钮从 1151 才开始），顶栏像断开的两半。
-    // 2026-12-01 RSC 瘦身：窄屏 200px 起步、sm 起 260px（档位值允许随设计调整）。
-    expect(src).toMatch(/min-w-\[200px\]\s+sm:min-w-\[260px\]/);
+    // 同行设计 P0-6（2026-12-02）：<640 搜索收为 40×40 图标钮（点开展开整行搜索），
+    // 搜索容器移动端 shrink-0、sm 起恢复 flex-1 min-w-[260px]；「可缩 + 有上限」的
+    // 承重语义在 sm 起不变，移动端由图标钮形态保证不顶出（390 实测 scrollWidth=390）。
+    expect(src).toMatch(/sm:flex-1\s+sm:min-w-\[260px\]\s+sm:max-w-\[880px\]/);
+    expect(src).toContain('aria-label="打开搜索"');
+    expect(src).toContain('h-10 w-10');
     // 语义断言（承重，不得删）：可缩 + 有上限，这两条才证明「不顶出」。
     expect(src).toContain('flex-1');
     expect(src).toContain('max-w-[880px]');
     expect(src).not.toContain('max-w-md sm:max-w-xl')
   })
 
-  it('顶栏行允许在 <1024 换行、工具组按宽度预算收紧 gap（2026-11-21）', () => {
-    // md:flex-nowrap 在 768px 档会把「搜索 260px + 按钮簇 388px」硬塞进
-    // 768-48px 的可用宽里，整行顶出文档（实测 scrollWidth 940 > 768）。
-    // 改为 <1024 允许换行：搜索框独占一行、按钮簇折到第二行。
-    // gap-y 是换行后的行间距，档位改为窄屏 0.5 / sm 起 1；用正则锚两档。
-    expect(src).toMatch(/gap-y-0\.5\s+py-0\.5\s+sm:gap-y-1/);
-    // 承重断言原样保留：只有 >=1024 才 nowrap，以下允许换行。
+  it('顶栏行 <640 单行、640–1024 允许换行、工具组按宽度预算收紧 gap（P0-6）', () => {
+    // 历史：md:flex-nowrap 在 768px 档会把「搜索 260px + 按钮簇 388px」硬塞进
+    // 768-48px 的可用宽里，整行顶出文档（实测 scrollWidth 940 > 768），故 <1024 曾允许换行。
+    // 同行设计 P0-6（2026-12-02）改单行预算：<640 顶栏恒 h-14 flex-nowrap，
+    // 搜索为图标钮（展开时工具钮让位），宽度账：品牌≤76 + 图标钮 40 + 展示钮 44 +
+    // 工具钮 5×44 + 间距 ≤366px 内容宽，不顶出；640–1024 仍 flex-wrap 兜底，≥1024 nowrap。
+    expect(src).toContain('h-14 flex-nowrap');
+    expect(src).toContain('sm:flex-wrap');
+    expect(src).toContain('sm:gap-y-1');
+    // 承重断言原样保留：只有 >=1024 才 nowrap（640–1024 允许换行）。
     expect(src).toContain('lg:flex-nowrap')
     // 360/390 宽度预算：gap 由 gap-1.5 收紧到 gap-0.5，sm 起恢复
     expect(src).toContain('gap-0.5 sm:gap-1.5')
@@ -57,7 +64,19 @@ describe('navigation-toolbar：顶栏 Flex 布局', () => {
 
   it('右侧工具组 shrink-0 且带 data-testid 供 e2e 稳定测量', () => {
     expect(src).toContain('data-testid="nav-toolbar-actions"')
-    expect(src).toContain('flex shrink-0 flex-wrap items-center justify-end')
+    // P0-6 复测修正（2026-12-02）：实测工具簇 7 钮 ×44 = 320px，与品牌/搜索/展示钮
+    // 同行顶出 390 视口（scrollWidth 504）。移动端改为簇内横滑（flex-1 min-w-0 +
+    // overflow-x-auto）+ 菜单钮 order-first 恒可见；sm 起恢复 shrink-0 右对齐。
+    // 断言意图不变：工具组不被裁剪吃掉按钮（横滑可达 ≠ overflow-hidden 裁剪）。
+    // F2（2026-12-02）断言随新结构改写：工具簇拆为 relative 包装（sm:shrink-0）+
+    // 滚动容器（sm:flex-wrap），渐隐层在包装内、pointer-events-none 不挡点击；
+    // sm 起 shrink-0 + flex-wrap 的承重语义不变，只是分属两层元素。
+    expect(src).toContain('sm:shrink-0')
+    expect(src).toContain('sm:flex-wrap')
+    expect(src).toContain('max-sm:overflow-x-auto')
+    expect(src).toContain('max-sm:order-first')
+    expect(src).toContain('data-testid="toolbar-cluster-fade-right"')
+    expect(src).toContain('pointer-events-none absolute inset-y-0 right-0')
     // 旧实现曾用 basis-full + overflow-hidden 裁剪，会静默吃掉按钮
     expect(src).not.toContain('basis-full max-w-none md:basis-auto overflow-hidden')
   })

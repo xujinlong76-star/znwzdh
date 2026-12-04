@@ -1,6 +1,10 @@
+'use client'
+
+import { useState } from 'react'
 import Link from 'next/link'
-import { SlidersHorizontal, X } from 'lucide-react'
+import { ChevronDown, SlidersHorizontal, X } from 'lucide-react'
 import { searchHref } from '@/lib/search-page'
+import { cn } from '@/lib/utils'
 
 /**
  * 搜索结果页的正交分面筛选栏（服务端渲染，URL 即状态）。
@@ -10,8 +14,12 @@ import { searchHref } from '@/lib/search-page'
  * 用户找工具的真实需求恰恰是复合维度（如「开源 + Web + 自托管」），
  * 两级分类树无法表达——这是信息组织 MECE 破裂的直接解法。
  *
- * 全部用 <Link>：筛选态可分享、可回退、可被爬虫跟随，且无客户端 JS 依赖。
- * 单选维度（pricing）点击即替换，多选维度（platform/form）点击即增删。
+ * 全部用 <Link>：筛选态可分享、可回退、可被爬虫跟随。单选维度（pricing）
+ * 点击即替换，多选维度（platform/form）点击即增删。
+ *
+ * 移动端（<640）默认折叠（同行设计 P0-2）：五组分面在 390 纵向堆约 300px，
+ * 搜索页首屏 0 条结果。折叠只影响显隐（客户端 state），链接与 URL 语义不变；
+ * 桌面端恒展开。已选计数在折叠态标题行可见，不藏已生效的筛选。
  */
 
 export interface FacetOptionWithCount {
@@ -64,6 +72,7 @@ function clearHref(props: Omit<SearchFacetBarProps, 'groups'>): string {
 }
 
 export function SearchFacetBar({ groups, q, tag, category, selected }: SearchFacetBarProps) {
+  const [mobileExpanded, setMobileExpanded] = useState(false)
   // 只展示有数据的维度：空维度画出来只是一排点不动的按钮
   const visible = groups.filter((g) => g.options.length > 0)
   if (visible.length === 0) return null
@@ -74,7 +83,7 @@ export function SearchFacetBar({ groups, q, tag, category, selected }: SearchFac
   return (
     <section
       aria-label="分面筛选"
-      className="space-y-2.5 rounded-2xl border border-border/70 bg-card/50 p-3.5"
+      className="space-y-2 rounded-2xl border border-border/70 bg-card/50 p-2.5 sm:space-y-2.5 sm:p-3.5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
@@ -86,18 +95,29 @@ export function SearchFacetBar({ groups, q, tag, category, selected }: SearchFac
             </span>
           ) : null}
         </h2>
-        {selectedCount > 0 ? (
-          <Link
-            href={clearHref(base)}
-            className="inline-flex items-center gap-0.5 text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+        <span className="flex items-center gap-2">
+          {selectedCount > 0 ? (
+            <Link
+              href={clearHref(base)}
+              className="inline-flex items-center gap-0.5 text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+            >
+              <X className="h-3 w-3" aria-hidden />
+              清空筛选
+            </Link>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => setMobileExpanded((v) => !v)}
+            aria-expanded={mobileExpanded}
+            className="inline-flex items-center gap-0.5 rounded-lg border border-border/60 bg-muted/40 px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted cursor-pointer sm:hidden"
           >
-            <X className="h-3 w-3" aria-hidden />
-            清空筛选
-          </Link>
-        ) : null}
+            {mobileExpanded ? '收起' : '展开'}
+            <ChevronDown className={cn('h-3 w-3 transition-transform', mobileExpanded && 'rotate-180')} aria-hidden />
+          </button>
+        </span>
       </div>
 
-      <dl className="space-y-2">
+      <dl className={cn('space-y-2', mobileExpanded ? 'block' : 'hidden sm:block')}>
         {visible.map((group) => {
           const picked = selected[group.key] ?? []
           const multiselect = group.multiselect === true

@@ -60,13 +60,17 @@ const SHELL_GRID_SURFACE: Record<'card' | 'glass', string> = {
 }
 
 const ICON_WRAP: Record<SiteCardVariant, string> = {
-  grid: 'shrink-0 w-10 h-10 rounded-lg p-1.5 bg-muted/50 dark:bg-muted/20 border border-border/50 flex items-center justify-center transition-transform duration-200 group-hover:scale-105 shadow-xs overflow-hidden',
+  // 图标盒统一（同行设计 P0-5）：尺寸接密度变量 --density-icon-size（默认 40 / dense 34 / spacious 46，
+  // globals 密度节已定义此前未接），圆角 10px，底 muted/40（与搜索结果图标同值）。
+  // p-1.5 使 favicon 图形在默认档为 28×28 居中 object-contain，不拉伸低清图、不裁切非方形图标；
+  // 仅真缩略图（media-proxy/custom-icon）由调用方以 p-0 覆盖、图形铺满盒面 object-cover（F1）。
+  grid: 'shrink-0 w-[var(--density-icon-size,2.5rem)] h-[var(--density-icon-size,2.5rem)] rounded-[10px] p-1.5 bg-muted/40 border border-border/50 flex items-center justify-center transition-transform duration-200 group-hover:scale-105 shadow-xs overflow-hidden',
   row: 'shrink-0 w-6 h-6 rounded-md overflow-hidden flex items-center justify-center',
   compact: 'shrink-0 w-6 h-6 rounded-md overflow-hidden flex items-center justify-center',
 }
 
 const TITLE: Record<SiteCardVariant, string> = {
-  grid: 'block text-sm font-semibold tracking-tight text-foreground group-hover:text-link transition-colors truncate pr-8',
+  grid: 'block text-sm font-semibold leading-tight tracking-tight text-foreground group-hover:text-link transition-colors truncate pr-8',
   row: 'block text-sm font-medium text-foreground truncate group-hover:text-primary transition-colors',
   compact: 'block text-sm font-medium text-foreground truncate group-hover:text-primary transition-colors',
 }
@@ -77,10 +81,14 @@ const TITLE: Record<SiteCardVariant, string> = {
  * 站内详情目的地，hover 用 primary + 下划线把它和「整卡外站」区分开。
  */
 const TITLE_INNER_LINK =
-  'block text-sm font-semibold tracking-tight text-foreground truncate pr-8 pointer-events-auto transition-colors hover:text-primary hover:underline underline-offset-4'
+  'block text-sm font-semibold leading-tight tracking-tight text-foreground truncate pr-8 pointer-events-auto transition-colors hover:text-primary hover:underline underline-offset-4'
 
 const DESC: Record<SiteCardVariant, string> = {
-  grid: 'text-xs text-muted-foreground line-clamp-2 leading-relaxed mt-1',
+  // 描述 12px/19.5 → 13px/20px（同行设计 P0-4）：2 行中文描述 12px 偏小，
+  // 同行 2 行描述为 14/20；取 13 为密度与可读折中，卡高约 +1px。颜色不变（muted-foreground 实测 4.8:1）。
+  // P0-4 卡高吸收（2026-12-02）：13px 描述使临界描述折 2 行（+20px），
+  // 描述上边距 4→0、标题 leading-tight、标签区收紧，2 行卡压回 ≤108px。
+  grid: 'text-[13px] leading-[20px] text-muted-foreground line-clamp-2 mt-0',
   row: 'block text-xs text-muted-foreground truncate',
   compact: 'block text-xs text-muted-foreground truncate',
 }
@@ -250,7 +258,7 @@ export function SiteCard({
           {titleRow}
           {description ? <div className={DESC.grid}>{description}</div> : null}
           {meta ? (
-            <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground font-mono flex-wrap">
+            <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground font-mono flex-wrap">
               {meta}
             </div>
           ) : null}

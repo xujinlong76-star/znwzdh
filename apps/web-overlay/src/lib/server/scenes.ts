@@ -53,6 +53,8 @@ export interface HubSceneDetail {
   siteCount: number
   /** 本页站点最近更新时间（毫秒戳）；无站点时为 null */
   updatedAt: number | null
+  /** 「一句话生成」的临时清单：true 时页面须标「AI 生成·未审核」 */
+  generated?: boolean
 }
 
 export interface HubSceneSummary {

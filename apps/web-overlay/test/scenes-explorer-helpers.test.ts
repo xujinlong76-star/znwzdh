@@ -61,6 +61,9 @@ describe("步骤胶囊与标签", () => {
     expect(stepShortLabel("第三步：AI 辅助写作")).toBe("AI 辅助写作");
     // 没有前缀时原样返回，不吞字
     expect(stepShortLabel("发布与变现")).toBe("发布与变现");
+    // 阿拉伯数字的序号也认（新增场景容易写成「第 1 步：」）
+    expect(stepShortLabel("第1步：找素材")).toBe("找素材");
+    expect(stepShortLabel("第12步：发布")).toBe("发布");
   });
 
   it("成本/门槛标签只在有取值时出现，且不承诺具体价格", () => {
@@ -86,5 +89,22 @@ describe("页内搜索", () => {
 
   it("不相关查询不误命中", () => {
     expect(matchesSceneQuery(baseScene as never, "PPT")).toBe(false);
+  });
+
+  it("全半角与大小写不影响命中：ＰＰＴ / ｐｐｔ 都等于 PPT", () => {
+    expect(matchesSceneQuery({ ...baseScene, title: "做 PPT" } as never, "ＰＰＴ")).toBe(true);
+    expect(matchesSceneQuery({ ...baseScene, title: "做 PPT" } as never, "ｐｐｔ")).toBe(true);
+  });
+
+  it("搜「免费」按成本口径命中，不把需付费的场景也带出来", () => {
+    expect(matchesSceneQuery({ ...baseScene, cost: "mixed" } as never, "免费")).toBe(true);
+    expect(matchesSceneQuery({ ...baseScene, cost: "free" } as never, "免费")).toBe(true);
+    expect(matchesSceneQuery({ ...baseScene, cost: "paid" } as never, "免费")).toBe(false);
+  });
+
+  it("搜「新手」命中的是低门槛场景，pro 场景不冒充", () => {
+    expect(matchesSceneQuery({ ...baseScene, level: "starter" } as never, "新手")).toBe(true);
+    expect(matchesSceneQuery({ ...baseScene, level: "quick" } as never, "新手")).toBe(true);
+    expect(matchesSceneQuery({ ...baseScene, level: "pro" } as never, "新手")).toBe(false);
   });
 });

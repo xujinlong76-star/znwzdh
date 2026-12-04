@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { containsLike } from "../sql-like.ts";
 import {
   canonicalizeUrl,
+  siteDedupeKey,
   type Site,
   type SiteRelation,
   type SiteStatus,
@@ -68,24 +69,28 @@ export function normalizeCreatedAt(value: unknown, fallback: number): number {
 
 /**
  * 列表排序键（M12 keyset）：必须与 listSites 的 ORDER BY 逐项一致
- * （sort ASC, weight DESC, trend_score DESC, id ASC），含 id 决胜键。
- * weight 虽恒为 0（见下文注释）仍列入键表——游标必须复现 ORDER BY 的全序，
- * 否则跨页会丢行；rank 侧的 fallback 排序同样按这四键归并。
+ * （popularity_score DESC, sort ASC, trend_score DESC, id ASC），含 id 决胜键。
+ * 游标必须复现 ORDER BY 的全序，否则跨页会丢行；分片回退路径的 JS 归并
+ * 同样按这四键排序（见下方 ranked.sort 与游标定位）。
+ *
+ * 2026-12-01 方案 A：知名度压过手工序成为第一键（sort 只做决胜/兜底）。
+ * weight 退出键表：它与 trend_score 同源（health.ts setTrendScores 双写），
+ * 两键同排等于热度双计（01 机制报告 §1.3）。
  */
 export const SITE_KEYSET_KEYS: KeysetKey[] = [
+  { column: "s.popularity_score", direction: "DESC" },
   { column: "s.sort", direction: "ASC" },
-  { column: "s.weight", direction: "DESC" },
   { column: "s.trend_score", direction: "DESC" },
   { column: "s.id", direction: "ASC" },
 ];
 
 /** 取一行的 keyset 键值：路由层据此给末行编 nextCursor（见 encodeKeysetCursor）。 */
 export function siteKeysetValues(site: Site): [number, number, number, string] {
-  return [site.sort, site.weight, site.trendScore ?? 0, site.id];
+  return [site.popularityScore ?? 0, site.sort, site.trendScore ?? 0, site.id];
 }
 
 export async function listSites(repo: Repository, filter: { categoryId?: string; status?: SiteStatus; excludeStatuses?: SiteStatus[]; limit?: number; offset?: number; source?: string; facets?: Record<string, string[]>; cursor?: string } = {}): Promise<Site[]> {
-  // Keyset 游标（M12）：传了 cursor 就走 WHERE (sort,weight,trend_score,id) > (?,...)
+  // Keyset 游标（M12）：传了 cursor 就走 WHERE (popularity_score,sort,trend_score,id) 的全序谓词
   // 的谓词，不再用 OFFSET 扫过前面的页；offset 此时被忽略（两者混用语义不清）。
   // 无效游标抛 InvalidKeysetCursorError，由路由层映射成 400。
   const keysetValues = parseKeysetCursor(filter.cursor, SITE_KEYSET_KEYS.length);
@@ -121,19 +126,20 @@ export async function listSites(repo: Repository, filter: { categoryId?: string;
   const baseWhere = where.join(" AND ");
   const baseParams = [...params];
 
-  // 排序键说明：sort（手工序）> trend_score（热度）> id（决胜）。
-  // 这里**不再**排 weight：它在两个 INSERT 站点被硬编码为 0（见本文件 createSite /
-  // createSitesWithIds），全仓没有任何 UPDATE 写它，所以这个键恒等、永远区分不了
-  // 任何两行——实际顺序全靠 sort/id。热度由 recompute_rank 任务写 trend_score
-  // （repository/health.ts 的 setTrendScores），所以用它做次级键。
-  // weight 列本身保留（老库/导出行仍在写），只是退出所有 ORDER BY。
+  // 排序键说明（方案 A）：popularity_score（外部知名度）> sort（手工序决胜/兜底）
+  // > trend_score（站内热度）> id（决胜）。无分站（popularity=0）之间退化为
+  // 旧行为 sort/trend/id，存量无分数据零影响。
+  // weight 不进键：它与 trend_score 同源——setTrendScores 每小时把同一分数
+  // 双写 trend_score 与 weight（repository/health.ts），两键同排等于热度双计；
+  // 旧注释「weight 恒为 0、无 UPDATE 写它」与实现不符，已按实测订正（01 §1.3）。
+  // weight 列保留（老库/导出行仍在写），只是退出所有 ORDER BY。
   //
   // 单语句路径的三个前提：没有分面过滤 / 集合谓词已吸收全部 id / id 少到装得下一片
   if (facetPred !== null || facetIds === null || facetIds.length <= SQL_IN_CHUNK) {
     const keyset = keysetValues ? buildKeysetPredicate(SITE_KEYSET_KEYS, keysetValues) : null;
     const sqlText = SELECT_SITES_BASE_SQL +
       " WHERE " + baseWhere + (keyset ? " AND " + keyset.sql : "") +
-      " ORDER BY s.sort ASC, s.weight DESC, s.trend_score DESC, s.id ASC" +
+      " ORDER BY s.popularity_score DESC, s.sort ASC, s.trend_score DESC, s.id ASC" +
       (keyset ? " LIMIT ?" : " LIMIT ? OFFSET ?");
     const rows = await repo.raw(
       sqlText,
@@ -152,32 +158,44 @@ export async function listSites(repo: Repository, filter: { categoryId?: string;
   // offset+limit 截断——上限放宽到候选总数（本路径只在老 SQLite 无 JSON1 时走，
   // 候选集本身就是分片上限），再在 JS 里按 keyset 三元组定位起始下标切片。
   const window = keysetValues ? facetIds.length : offset + limit;
-  const ranked: Array<{ id: string; sort: number; trendScore: number }> = [];
+  const ranked: Array<{ id: string; popularity: number; sort: number; trendScore: number }> = [];
   for (const part of chunkList(facetIds)) {
     const predicate = inPredicate("s.id", part);
     const rows = (await repo.raw(
-      "SELECT s.id AS id, s.sort AS sort, s.trend_score AS trend_score FROM sites s" +
+      "SELECT s.id AS id, s.popularity_score AS popularity_score, s.sort AS sort, s.trend_score AS trend_score FROM sites s" +
         " WHERE " + predicate.sql + " AND " + baseWhere +
-        " ORDER BY s.sort ASC, s.trend_score DESC LIMIT ?",
+        " ORDER BY s.popularity_score DESC, s.sort ASC, s.trend_score DESC, s.id ASC LIMIT ?",
       [...predicate.params, ...baseParams, window],
-    )) as Array<{ id: unknown; sort: unknown; trend_score: unknown }>;
+    )) as Array<{ id: unknown; popularity_score: unknown; sort: unknown; trend_score: unknown }>;
     for (const r of rows) {
-      ranked.push({ id: String(r.id), sort: Number(r.sort) || 0, trendScore: Number(r.trend_score) || 0 });
+      ranked.push({
+        id: String(r.id),
+        popularity: Number(r.popularity_score) || 0,
+        sort: Number(r.sort) || 0,
+        trendScore: Number(r.trend_score) || 0,
+      });
     }
   }
   // 与单语句路径同一套排序（含 id 决胜）：缺 id 决胜时跨片并列的页边界会抖动，
   // 同一份数据两次查询可能切出不同的页。
-  ranked.sort((a, b) => a.sort - b.sort || b.trendScore - a.trendScore || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  // 游标定位：ranked 已按 (sort ASC, trend_score DESC, id ASC) 排好序（weight
-  // 恒 0，本路径排序本来就不含它），找第一个严格大于游标三元组的下标。
+  ranked.sort(
+    (a, b) =>
+      b.popularity - a.popularity ||
+      a.sort - b.sort ||
+      b.trendScore - a.trendScore ||
+      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
+  // 游标定位：ranked 已按 (popularity DESC, sort ASC, trend DESC, id ASC) 排好序，
+  // 找第一个在该全序下严格位于游标之后的下标。
   let start = offset;
   if (keysetValues) {
-    const [cursorSort, , cursorTrend, cursorId] = keysetValues as [number, number, number, string];
+    const [cursorPopularity, cursorSort, cursorTrend, cursorId] = keysetValues as [number, number, number, string];
     start = ranked.findIndex(
       (r) =>
-        r.sort > cursorSort ||
-        (r.sort === cursorSort && r.trendScore < cursorTrend) ||
-        (r.sort === cursorSort && r.trendScore === cursorTrend && r.id > cursorId),
+        r.popularity < cursorPopularity ||
+        (r.popularity === cursorPopularity && r.sort > cursorSort) ||
+        (r.popularity === cursorPopularity && r.sort === cursorSort && r.trendScore < cursorTrend) ||
+        (r.popularity === cursorPopularity && r.sort === cursorSort && r.trendScore === cursorTrend && r.id > cursorId),
     );
     if (start === -1) return [];
   }
@@ -204,7 +222,7 @@ export async function listSites(repo: Repository, filter: { categoryId?: string;
 export async function listAllSites(repo: Repository, limit?: number, options: { facets?: boolean } = {}): Promise<Site[]> {
   const rows = await repo.raw(
     SELECT_SITES_BASE_SQL +
-      " WHERE s.deleted_at IS NULL ORDER BY s.sort ASC, s.weight DESC, s.trend_score DESC" +
+      " WHERE s.deleted_at IS NULL ORDER BY s.popularity_score DESC, s.sort ASC, s.trend_score DESC, s.id ASC" +
       (limit ? " LIMIT ?" : ""),
     limit ? [limit] : [],
   );
@@ -513,8 +531,11 @@ export async function findSiteByUrl(repo: Repository, url: string): Promise<Site
  */
 export async function findExistingSiteUrls(repo: Repository, urls: string[]): Promise<Set<string>> {
   const probe = new Set<string>();
+  const probeKeys = new Set<string>();
   for (const raw of urls) {
     if (!raw) continue;
+    const key = siteDedupeKey(raw);
+    if (key) probeKeys.add(key);
     const canonical = canonicalizeUrl(raw);
     probe.add(raw);
     probe.add(canonical);
@@ -527,6 +548,25 @@ export async function findExistingSiteUrls(repo: Repository, urls: string[]): Pr
     probe.add(withoutWww.endsWith("/") ? withoutWww.slice(0, -1) : withoutWww + "/");
   }
   const found = new Set<string>();
+  // 去重键探针（2026-12-02 去重 v4）：变体写法（www/http/尾斜杠/跟踪参数）
+  // 与存量同键即算已存在，命中以 `dedupe:<key>` 形式返回，stagedUrlExists 同步识别。
+  for (const chunk of chunkList([...probeKeys])) {
+    if (chunk.length === 0) continue;
+    const pred = inPredicate("url_key", chunk);
+    const rows = await repo.raw(
+      `SELECT url, url_key FROM sites WHERE ${pred.sql} AND deleted_at IS NULL`,
+      pred.params,
+    );
+    for (const row of rows) {
+      const value = String(row.url ?? "");
+      if (value) {
+        found.add(value);
+        found.add(canonicalizeUrl(value));
+      }
+      const key = String(row.url_key ?? "");
+      if (key) found.add(`dedupe:${key}`);
+    }
+  }
   if (probe.size === 0) return found;
   for (const chunk of chunkList([...probe])) {
     if (chunk.length === 0) continue;
@@ -545,6 +585,55 @@ export async function findExistingSiteUrls(repo: Repository, urls: string[]): Pr
   return found;
 }
 
+/**
+ * 站点去重守卫（2026-12-02 去重 v4）。
+ *
+ * sites 只有精确 URL 部分唯一索引，www/裸域、http/https、尾斜杠、跟踪参数
+ * 变体能绕过它重复入库（实况盘点键相等 22 组）。守卫在写入边界按
+ * siteDedupeKey 归一化查冲突：与存量活跃站同键即拒绝，并带回已存在站点
+ * 的 id/URL/标题，调用方据此提示「已收录」或转合并。DB 侧另有部分唯一
+ * 索引 sites_url_key_uniq 兜底（v4 迁移创建）；本守卫负责给出可读错误，
+ * 并在索引未建成的库上继续生效。合法同域多站（不同子域/路径/query、
+ * github.io 不同租户）键不同，不受影响。
+ */
+export class SiteUrlConflictError extends Error {
+  readonly existingSiteId: string;
+  readonly existingUrl: string;
+  readonly existingTitle: string;
+  readonly urlKey: string;
+
+  constructor(existing: { id: string; url: string; title: string }, urlKey: string) {
+    super(`该站点已收录（与「${existing.title}」${existing.url} 为同一站点）`);
+    this.name = "SiteUrlConflictError";
+    this.existingSiteId = existing.id;
+    this.existingUrl = existing.url;
+    this.existingTitle = existing.title;
+    this.urlKey = urlKey;
+  }
+}
+
+/** 按去重键查存量冲突；selfId 用于 updateSite 排除自身。无冲突返回 null。 */
+export async function findSiteUrlKeyConflict(
+  repo: Repository,
+  url: string,
+  selfId?: string,
+): Promise<{ id: string; url: string; title: string; urlKey: string } | null> {
+  const urlKey = siteDedupeKey(url);
+  if (!urlKey) return null;
+  const rows = await repo.raw(
+    "SELECT id, url, title FROM sites WHERE url_key = ? AND deleted_at IS NULL AND id <> ? LIMIT 1",
+    [urlKey, selfId ?? ""],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return { id: String(row.id), url: String(row.url), title: String(row.title), urlKey };
+}
+
+export async function assertSiteUrlKeyFree(repo: Repository, url: string, selfId?: string): Promise<void> {
+  const conflict = await findSiteUrlKeyConflict(repo, url, selfId);
+  if (conflict) throw new SiteUrlConflictError(conflict, conflict.urlKey);
+}
+
 export async function createSite(repo: Repository, input: SiteInput): Promise<Site> {
   return repo.createSiteWithId({ ...input, id: randomUUID() });
 }
@@ -555,17 +644,21 @@ export async function createSiteWithId(repo: Repository, input: SiteInput & { id
   const now = Date.now();
   const index = buildIndexFields({ title: input.title ?? input.url, description: input.description, url: input.url, tags: input.tags });
   const metaStr = packMetadata(input);
+  // 去重守卫：变体 URL（www/http/尾斜杠/跟踪参数）与存量活跃站同键即拒。
+  // 复活软删行同样受守卫——原 URL 的变体可能已被新站占用。
+  await assertSiteUrlKeyFree(repo, input.url, id);
+  const urlKey = siteDedupeKey(input.url);
   // 同 id 的软删行会让主键冲突（快照写回会用原 id 复活站点）——
   // 这里直接"复活"该行：清 deleted_at 并覆盖内容，语义等价于重建。
   const deleted = await repo.getDeletedSite(id);
   if (deleted) {
     await repo.run(
-      `UPDATE sites SET url = ?, title = ?, description = ?, category_id = ?, sub_category_id = ?,
+      `UPDATE sites SET url = ?, url_key = ?, title = ?, description = ?, category_id = ?, sub_category_id = ?,
          icon_key = ?, status = ?, enabled = ?, sort = ?, featured = ?, source = ?,
          fts_tokens = ?, pinyin_full = ?, pinyin_initials = ?, metadata = ?, deleted_at = NULL, updated_at = ?
        WHERE id = ?`,
       [
-        input.url, input.title ?? input.url, input.description ?? null, input.categoryId,
+        input.url, urlKey, input.title ?? input.url, input.description ?? null, input.categoryId,
         input.subCategoryId ?? null, input.iconKey ?? null, input.status ?? "active",
         input.enabled === false ? 0 : 1, input.sort ?? 0, input.featured ? 1 : 0,
         input.source ?? "manual", index.ftsTokens, index.pinyinFull, index.pinyinInitials,
@@ -589,11 +682,11 @@ export async function createSiteWithId(repo: Repository, input: SiteInput & { id
   }
   await repo.run(
     `INSERT INTO sites (
-       id, url, title, description, category_id, sub_category_id, icon_key, status, enabled, sort,
+       id, url, url_key, title, description, category_id, sub_category_id, icon_key, status, enabled, sort,
        weight, featured, source, fts_tokens, pinyin_full, pinyin_initials, metadata, created_at, updated_at
-     ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+     ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
-      id, input.url, input.title ?? input.url, input.description ?? null, input.categoryId,
+      id, input.url, urlKey, input.title ?? input.url, input.description ?? null, input.categoryId,
       input.subCategoryId ?? null, input.iconKey ?? null, input.status ?? "active",
       input.enabled === false ? 0 : 1, input.sort ?? 0, 0, input.featured ? 1 : 0,
       input.source ?? "manual", index.ftsTokens, index.pinyinFull, index.pinyinInitials,
@@ -655,16 +748,60 @@ export async function insertSitesBulk(
      */
     hydrate?: boolean;
   } = {},
-): Promise<{ count: number; sites: Site[] }> {
-  if (inputs.length === 0) return { count: 0, sites: [] };
+): Promise<{
+  count: number;
+  sites: Site[];
+  /** 因去重守卫跳过的行：url_key 与存量活跃站或本批先行行同键（2026-12-02 去重 v4） */
+  skipped: Array<{ id: string; url: string; urlKey: string; existingSiteId?: string }>;
+}> {
+  if (inputs.length === 0) return { count: 0, sites: [], skipped: [] };
   const now = Date.now();
+
+  /**
+   * 去重守卫（批量版）：与单条 createSiteWithId 同口径按 siteDedupeKey 判重，
+   * 但批量路径不抛错——冲突行跳过并在 skipped 里报告，调用方（备份恢复等）
+   * 据此扣减 insertedIds。精确 URL 重复同样被键覆盖（同 URL 必同键），
+   * 不再撞 sites_url_uniq_v2 抛错整批回滚。
+   */
+  const skipped: Array<{ id: string; url: string; urlKey: string; existingSiteId?: string }> = [];
+  const keyByInputId = new Map<string, string>();
+  const probeKeys = new Set<string>();
+  for (const input of inputs) {
+    const key = siteDedupeKey(input.url);
+    keyByInputId.set(input.id, key);
+    if (key) probeKeys.add(key);
+  }
+  const existingIdByKey = new Map<string, string>();
+  for (const chunk of chunkList([...probeKeys])) {
+    if (chunk.length === 0) continue;
+    const pred = inPredicate("url_key", chunk);
+    const rows = await repo.raw(
+      `SELECT id, url_key FROM sites WHERE ${pred.sql} AND deleted_at IS NULL`,
+      pred.params,
+    );
+    for (const row of rows) existingIdByKey.set(String(row.url_key), String(row.id));
+  }
+  const kept: typeof inputs = [];
+  const keptIdByKey = new Map<string, string>();
+  for (const input of inputs) {
+    const key = keyByInputId.get(input.id) ?? "";
+    if (key) {
+      const existingSiteId = existingIdByKey.get(key) ?? keptIdByKey.get(key);
+      if (existingSiteId !== undefined && existingSiteId !== input.id) {
+        skipped.push({ id: input.id, url: input.url, urlKey: key, existingSiteId });
+        continue;
+      }
+      keptIdByKey.set(key, input.id);
+    }
+    kept.push(input);
+  }
 
   /**
    * 标签解析：先把所有唯一 name 映射到 tag id（upsert 幂等），
    * 避免「每条站点各自 upsert 同一批标签」造成的重复查询。
    */
   const uniqueTagNames = new Set<string>();
-  for (const input of inputs) {
+  for (const input of kept) {
     for (const raw of input.tags ?? []) {
       const name = raw.trim();
       if (name) uniqueTagNames.add(name);
@@ -676,12 +813,12 @@ export async function insertSitesBulk(
   }
 
   /**
-   * 站点行：多值 INSERT。sites 表 19 列 → 每行 19 个绑定参数，
-   * 40 行 = 760 参数，对 SQLite 老构建的 999 上限留出余量。
+   * 站点行：多值 INSERT。sites 表 20 列 → 每行 20 个绑定参数，
+   * 40 行 = 800 参数，对 SQLite 老构建的 999 上限留出余量。
    */
   const SITE_INSERT_CHUNK = 40;
-  for (let i = 0; i < inputs.length; i += SITE_INSERT_CHUNK) {
-    const slice = inputs.slice(i, i + SITE_INSERT_CHUNK);
+  for (let i = 0; i < kept.length; i += SITE_INSERT_CHUNK) {
+    const slice = kept.slice(i, i + SITE_INSERT_CHUNK);
     const values: string[] = [];
     const params: unknown[] = [];
     for (const input of slice) {
@@ -691,9 +828,9 @@ export async function insertSitesBulk(
         url: input.url,
         tags: input.tags,
       });
-      values.push("(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+      values.push("(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
       params.push(
-        input.id, input.url, input.title ?? input.url, input.description ?? null, input.categoryId,
+        input.id, input.url, keyByInputId.get(input.id) ?? "", input.title ?? input.url, input.description ?? null, input.categoryId,
         input.subCategoryId ?? null, input.iconKey ?? null, input.status ?? "active",
         input.enabled === false ? 0 : 1, input.sort ?? 0, 0, input.featured ? 1 : 0,
         input.source ?? "manual", index.ftsTokens, index.pinyinFull, index.pinyinInitials,
@@ -706,7 +843,7 @@ export async function insertSitesBulk(
     }
     await repo.run(
       `INSERT INTO sites (
-         id, url, title, description, category_id, sub_category_id, icon_key, status, enabled, sort,
+         id, url, url_key, title, description, category_id, sub_category_id, icon_key, status, enabled, sort,
          weight, featured, source, fts_tokens, pinyin_full, pinyin_initials, metadata, created_at, updated_at
        ) VALUES ${values.join(",")}`,
       params,
@@ -720,7 +857,7 @@ export async function insertSitesBulk(
    * 去重是更宽容的行为，且与「标签是集合」的语义一致。
    */
   const links = new Map<string, [string, string]>();
-  for (const input of inputs) {
+  for (const input of kept) {
     for (const raw of input.tags ?? []) {
       const name = raw.trim();
       if (!name) continue;
@@ -739,13 +876,13 @@ export async function insertSitesBulk(
     );
   }
 
-  if (options.hydrate === false) return { count: inputs.length, sites: [] };
+  if (options.hydrate === false) return { count: kept.length, sites: [], skipped };
 
-  const byId = await getSitesByIds(repo, inputs.map((input) => input.id));
-  const sites = inputs
+  const byId = await getSitesByIds(repo, kept.map((input) => input.id));
+  const sites = kept
     .map((input) => byId.get(input.id))
     .filter((site): site is Site => site !== undefined);
-  return { count: sites.length, sites };
+  return { count: sites.length, sites, skipped };
 }
 
 export async function updateSite(repo: Repository, id: string, patch: Partial<SiteInput>): Promise<Site | null> {
@@ -766,7 +903,12 @@ export async function updateSite(repo: Repository, id: string, patch: Partial<Si
   const params: unknown[] = [title, description ?? null, index.ftsTokens, index.pinyinFull, index.pinyinInitials, Date.now()];
 
   const assign = (col: string, value: unknown) => { sets.push(col + " = ?"); params.push(value); };
-  if (patch.url !== undefined) assign("url", patch.url);
+  if (patch.url !== undefined) {
+    // 去重守卫：改 URL 后与他人同键即拒；改成自身变体（同键）放行并同步 url_key。
+    await assertSiteUrlKeyFree(repo, patch.url, id);
+    assign("url", patch.url);
+    assign("url_key", siteDedupeKey(patch.url));
+  }
   if (patch.categoryId !== undefined) assign("category_id", patch.categoryId);
   if (patch.subCategoryId !== undefined) assign("sub_category_id", patch.subCategoryId);
   if (patch.iconKey !== undefined) assign("icon_key", patch.iconKey);
@@ -999,11 +1141,11 @@ export async function updateSitesFromSnapshot(repo: Repository, rows: SnapshotSi
       tags: tagsById.get(row.id) ?? [],
     });
     await repo.run(
-      `UPDATE sites SET url = ?, title = ?, description = ?, category_id = ?, icon_key = ?,
+      `UPDATE sites SET url = ?, url_key = ?, title = ?, description = ?, category_id = ?, icon_key = ?,
          enabled = ?, sort = ?, fts_tokens = ?, pinyin_full = ?, pinyin_initials = ?, updated_at = ?
        WHERE id = ? AND deleted_at IS NULL`,
       [
-        row.url, row.title, row.description, row.categoryId, row.iconKey,
+        row.url, siteDedupeKey(row.url), row.title, row.description, row.categoryId, row.iconKey,
         row.enabled ? 1 : 0, row.sort,
         index.ftsTokens, index.pinyinFull, index.pinyinInitials, now, row.id,
       ],
@@ -1026,12 +1168,12 @@ export async function reviveSitesFromSnapshot(repo: Repository, rows: SnapshotSi
   for (const row of rows) {
     const index = buildIndexFields({ title: row.title, description: row.description, url: row.url, tags: [] });
     await repo.run(
-      `UPDATE sites SET url = ?, title = ?, description = ?, category_id = ?, sub_category_id = NULL,
+      `UPDATE sites SET url = ?, url_key = ?, title = ?, description = ?, category_id = ?, sub_category_id = NULL,
          icon_key = ?, status = 'active', enabled = ?, sort = ?, featured = 0, source = 'navsphere',
          fts_tokens = ?, pinyin_full = ?, pinyin_initials = ?, metadata = NULL, deleted_at = NULL, updated_at = ?
        WHERE id = ? AND deleted_at IS NOT NULL`,
       [
-        row.url, row.title, row.description, row.categoryId, row.iconKey,
+        row.url, siteDedupeKey(row.url), row.title, row.description, row.categoryId, row.iconKey,
         row.enabled ? 1 : 0, row.sort,
         index.ftsTokens, index.pinyinFull, index.pinyinInitials, now, row.id,
       ],
@@ -1061,6 +1203,9 @@ export async function softDeleteSites(repo: Repository, ids: string[]): Promise<
 }
 
 export async function restoreSite(repo: Repository, id: string): Promise<Site | null> {
+  // 去重守卫：回收站期间同键变体可能已被新建，恢复会撞唯一索引——先给可读错误。
+  const deleted = await repo.getDeletedSite(id);
+  if (deleted) await assertSiteUrlKeyFree(repo, deleted.url, id);
   await repo.run("UPDATE sites SET deleted_at = NULL, updated_at = ? WHERE id = ?", [Date.now(), id]);
   return repo.getSite(id);
 }

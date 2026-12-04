@@ -11,7 +11,18 @@
  * 注：apps/web 不直接依赖 @navhub/core，因此本模块保持完全自包含。
  */
 import { hubGet } from '@/lib/server/hub'
+import { safeFetch } from '@/lib/ssrf-guard'
+import { formatDisplayTarget } from '@/lib/similar-helpers'
+import {
+  classifyServerScenario as classifyClientScenario,
+  deriveServerDecisionAttributes as deriveDecisionAttributes,
+  extractServerHtmlMetadata as extractClientHtmlMetadata,
+  looksLikeExternalDomain,
+  normalizeTargetPathKey,
+  parseServerConstrainedQuery as parseClientConstrainedQuery,
+} from '@/lib/server/similar-fallback-helpers'
 import type {
+  HubSimilarExternalPreview,
   HubSimilarQueryParams,
   HubSimilarScopeFilter,
   HubSimilarSiteMatch,
@@ -460,10 +471,22 @@ function computeLocalTargetReport(
       reasons.push(vecSim !== null ? `语义向量高度相近 (${Math.round(semanticScore * 100)}%)` : `功能简介高度吻合 (${Math.round(semanticScore * 100)}%)`)
     }
 
+    const candDecision = deriveDecisionAttributes(cand, candOpenSource)
+    const matchSummary = sameBrand
+      ? '同品牌官方子产品/延伸服务'
+      : rel?.relationType === 'alternative'
+        ? (rel.note ? `官方认证平替：${rel.note}` : '图谱认证核心平替')
+        : sharedTags.length >= 2
+          ? `核心重叠：${sharedTags.slice(0, 2).join(' + ')}${sameCategory && candCat.categoryName ? ` · 同属${candCat.categoryName}` : ''}`
+          : sameCategory && candCat.categoryName
+            ? `同属「${candCat.categoryName}」垂直赛道高相关替代`
+            : '多维综合匹配推荐'
+
     scored.push({
       site: cand,
       categoryName: candCat.categoryName,
       parentCategoryName: candCat.parentCategoryName,
+      displayTarget: formatDisplayTarget(cand.url),
       similarityPercent,
       siteRank: rankings.siteRankById.get(cand.id) ?? rankings.totalActiveSites,
       categoryRank: rankings.categoryRankById.get(cand.id) ?? 1,
@@ -478,6 +501,8 @@ function computeLocalTargetReport(
       uniqueTags,
       sharedFacets: [...new Set(sharedFacets)].slice(0, 4),
       reasons: reasons.slice(0, 3),
+      matchSummary,
+      decision: candDecision,
       breakdown: {
         tags: Math.round(tagScore * 100),
         semantic: Math.round(semanticScore * 100),
@@ -503,12 +528,22 @@ function computeLocalTargetReport(
   let openSourceCount = 0
   let healthyCount = 0
   let sameBrandCount = 0
+  let cnDirectCount = 0
+  let freeCount = 0
+  let noLoginCount = 0
+  let zhNativeCount = 0
+  let trendingCount = 0
   for (const item of pool) {
     if (item.sameCategory) sameCategoryCount++
     else crossCategoryCount++
     if (item.isOpenSource) openSourceCount++
     if (item.isHealthy) healthyCount++
     if (item.isSameBrand) sameBrandCount++
+    if (item.decision?.cnDirect) cnDirectCount++
+    if (item.decision?.pricing === 'free' || item.decision?.pricing === 'open-source') freeCount++
+    if (item.decision?.noLogin) noLoginCount++
+    if (item.decision?.zhNative) zhNativeCount++
+    if (item.decision?.isTrending) trendingCount++
     for (const t of item.sharedTags) tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1)
     const cid = item.site.categoryId ?? 'other'
     const prev = catCounts.get(cid)
@@ -544,6 +579,18 @@ function computeLocalTargetReport(
     }
   })
 
+  const ecosystemItems = scored
+    .filter(
+      (item) =>
+        item.relationType === 'complementary' ||
+        item.relationType === 'ecosystem' ||
+        item.relationType === 'upstream' ||
+        item.relationType === 'part_of' ||
+        item.relationType === 'related' ||
+        (!item.sameCategory && !item.isSameBrand && (item.sameParentCategory || item.breakdown.graph >= 50)),
+    )
+    .slice(0, 12)
+
   return {
     matchType,
     query: rawQuery ?? target.url,
@@ -551,11 +598,13 @@ function computeLocalTargetReport(
       site: target,
       categoryName: targetCat.categoryName,
       parentCategoryName: targetCat.parentCategoryName,
+      displayTarget: formatDisplayTarget(target.url),
       siteRank: rankings.siteRankById.get(target.id) ?? rankings.totalActiveSites,
       totalActiveSites: rankings.totalActiveSites,
       categoryRank: rankings.categoryRankById.get(target.id) ?? 1,
       categoryTotal: rankings.categoryTotalById.get(target.categoryId ?? '') ?? 1,
       isOpenSource: targetOpenSource,
+      decision: deriveDecisionAttributes(target, targetOpenSource),
     },
     summary: {
       totalFound: pool.length,
@@ -564,11 +613,17 @@ function computeLocalTargetReport(
       openSourceCount,
       healthyCount,
       sameBrandCount,
+      cnDirectCount,
+      freeCount,
+      noLoginCount,
+      zhNativeCount,
+      trendingCount,
       topSharedTags: [...tagCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([tag, count]) => ({ tag, count })),
       categories: [...catCounts.values()].sort((a, b) => b.count - a.count).slice(0, 10),
       signalMode: hasAnyVector ? 'hybrid-vector' : 'hybrid-lexical',
     },
     items: filtered.slice(0, limit),
+    ecosystemItems,
   }
 }
 
@@ -583,10 +638,31 @@ function resolveQuerySite(rawQuery: string, sites: readonly HubSite[]) {
   const byId = sites.find((s) => s.id === q)
   if (byId) return { site: byId, matchType: 'exact-site' as const }
 
+  const qPathKey = normalizeTargetPathKey(q)
+  if (looksLikeUrl && qPathKey && qPathKey.includes('/')) {
+    const exactPath = sites.filter((s) => {
+      const sk = normalizeTargetPathKey(s.url)
+      if (!sk.includes('/')) return false
+      return sk === qPathKey || sk.startsWith(`${qPathKey}/`) || qPathKey.startsWith(`${sk}/`)
+    })
+    if (exactPath.length > 0) {
+      exactPath.sort((a, b) => {
+        const aExact = normalizeTargetPathKey(a.url) === qPathKey ? 1 : 0
+        const bExact = normalizeTargetPathKey(b.url) === qPathKey ? 1 : 0
+        return bExact - aExact || popularityScore(b) - popularityScore(a)
+      })
+      return { site: exactPath[0]!, matchType: 'exact-site' as const }
+    }
+  }
+
   if (looksLikeUrl && qHost) {
     const exactHost = sites.filter((s) => normalizeHost(s.url) === qHost)
     if (exactHost.length > 0) {
-      exactHost.sort((a, b) => popularityScore(b) - popularityScore(a))
+      exactHost.sort((a, b) => {
+        const aRoot = !normalizeTargetPathKey(a.url).includes('/') ? 1 : 0
+        const bRoot = !normalizeTargetPathKey(b.url).includes('/') ? 1 : 0
+        return bRoot - aRoot || popularityScore(b) - popularityScore(a)
+      })
       return { site: exactHost[0]!, matchType: 'exact-site' as const }
     }
     if (qDom) {
@@ -660,6 +736,7 @@ function computeLocalTopicReport(
       site: cand,
       categoryName: cat?.title ?? null,
       parentCategoryName: parent?.title ?? null,
+      displayTarget: formatDisplayTarget(cand.url),
       similarityPercent,
       siteRank: rankings.siteRankById.get(cand.id) ?? rankings.totalActiveSites,
       categoryRank: rankings.categoryRankById.get(cand.id) ?? 1,
@@ -674,6 +751,8 @@ function computeLocalTopicReport(
       uniqueTags: (cand.tags ?? []).filter((t) => !matchedTags.includes(t)).slice(0, 5),
       sharedFacets: [],
       reasons: reasons.slice(0, 3),
+      matchSummary: matchedTags.length > 0 ? `命中主题：${matchedTags.slice(0, 2).join(' + ')}` : '主题语义高相关站点',
+      decision: deriveDecisionAttributes(cand),
       breakdown: {
         tags: Math.round(tagScore * 100),
         semantic: Math.round(semanticScore * 100),
@@ -761,13 +840,16 @@ export async function lookupSimilarSitesServer(
   if (direct && Array.isArray(direct.items)) return direct
 
   const snapshot = await loadCatalogSnapshot()
-  const resolved = resolveQuerySite(q, snapshot.sites)
+  const parsedConstraints = parseClientConstrainedQuery(q)
+  const resolved =
+    (parsedConstraints ? resolveQuerySite(parsedConstraints.baseQuery, snapshot.sites) : null) ??
+    resolveQuerySite(q, snapshot.sites)
   if (resolved) {
     const [relRes, vectorSim] = await Promise.all([
       hubGet<{ all?: HubSiteRelation[] }>(`/api/sites/${encodeURIComponent(resolved.site.id)}/relations`, 60),
       loadVectorKnnFromHub(resolved.site.id),
     ])
-    return computeLocalTargetReport(
+    const rep = computeLocalTargetReport(
       resolved.site,
       snapshot.sites,
       snapshot.categories,
@@ -777,12 +859,49 @@ export async function lookupSimilarSitesServer(
       resolved.matchType,
       q,
     )
+    return { ...rep, appliedConstraints: parsedConstraints, externalPreview: null }
   }
-  return computeLocalTopicReport(q, snapshot.sites, snapshot.categories, params)
+
+  const extUrl = looksLikeExternalDomain(q)
+  let externalPreview: HubSimilarExternalPreview | null = null
+  let effectiveTopic = parsedConstraints?.baseQuery || q
+  if (extUrl) {
+    const host = normalizeHost(extUrl)
+    try {
+      const res = await safeFetch(extUrl, {
+        method: 'GET',
+        allowPrivateNetworks: false,
+        timeoutMs: 3200,
+        maxBytes: 65_536,
+        maxRedirects: 2,
+      })
+      if (res.status >= 200 && res.status < 400) {
+        const html = new TextDecoder('utf-8', { fatal: false }).decode(res.body)
+        const meta = extractClientHtmlMetadata(html)
+        if (meta.title || meta.description) {
+          externalPreview = {
+            url: res.finalUrl || extUrl,
+            host: normalizeHost(res.finalUrl || extUrl) || host,
+            title: meta.title,
+            description: meta.description,
+            liveFetched: true,
+          }
+          effectiveTopic = [externalPreview.host, meta.title ?? '', meta.description ?? ''].filter(Boolean).join(' ')
+        }
+      }
+    } catch {
+      // ignore SSRF/network errors and fallback cleanly
+    }
+    if (!externalPreview) {
+      externalPreview = { url: extUrl, host, title: null, description: null, liveFetched: false }
+    }
+  }
+  const rep = computeLocalTopicReport(effectiveTopic, snapshot.sites, snapshot.categories, params)
+  return { ...rep, query: q, appliedConstraints: parsedConstraints, externalPreview }
 }
 
 export async function getSimilarSuggestionsServer(
-  limit = 12,
+  limit = 30,
 ): Promise<{ totalActiveSites: number; items: HubSimilarSuggestion[] }> {
   const direct = await hubGet<{ totalActiveSites: number; items: HubSimilarSuggestion[] }>(
     `/api/similar/suggestions?limit=${limit}`,
@@ -794,22 +913,44 @@ export async function getSimilarSuggestionsServer(
   const catById = new Map<string, RawCategory>()
   for (const c of snapshot.categories) catById.set(c.id, c)
   const ranked = [...snapshot.sites].sort((a, b) => popularityScore(b) - popularityScore(a))
-  const perParent = new Map<string, number>()
+  const byCat = new Map<string, EnrichedHubSite[]>()
+  for (const s of ranked) {
+    const cid = s.categoryId ?? 'other'
+    const arr = byCat.get(cid) ?? []
+    arr.push(s)
+    byCat.set(cid, arr)
+  }
+
+  const perScenario = new Map<string, number>()
+  const perScenarioCap = Math.max(2, Math.ceil(limit / 4))
   const items: HubSimilarSuggestion[] = []
   for (const s of ranked) {
     const cat = s.categoryId ? catById.get(s.categoryId) : undefined
-    const bucket = cat?.parentId ?? s.categoryId ?? 'other'
-    const used = perParent.get(bucket) ?? 0
-    if (used >= 2) continue
-    perParent.set(bucket, used + 1)
+    const parent = cat?.parentId ? catById.get(cat.parentId) : undefined
+    const scenarioGroup = classifyClientScenario(s, cat?.title ?? null, parent?.title ?? null)
+    const used = perScenario.get(scenarioGroup) ?? 0
+    if (used >= perScenarioCap) continue
+    perScenario.set(scenarioGroup, used + 1)
+    const sameCatPeers = (byCat.get(s.categoryId ?? 'other') ?? []).filter((p) => p.id !== s.id && !isSameBrand(s, p))
     items.push({
       id: s.id,
       title: s.title,
       url: s.url,
+      displayTarget: formatDisplayTarget(s.url),
       iconKey: s.iconKey ?? null,
       description: s.description ?? null,
       categoryName: cat?.title ?? null,
       tags: (s.tags ?? []).slice(0, 3),
+      scenarioGroup,
+      decision: deriveDecisionAttributes(s),
+      similarCount: sameCatPeers.length,
+      topAlternatives: sameCatPeers.slice(0, 3).map((p, idx) => ({
+        id: p.id,
+        title: p.title,
+        url: p.url,
+        iconKey: p.iconKey ?? null,
+        similarityPercent: Math.max(70, 88 - idx * 4),
+      })),
     })
     if (items.length >= limit) break
   }

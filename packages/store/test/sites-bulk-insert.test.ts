@@ -99,7 +99,8 @@ describe("insertSitesBulk", () => {
   });
 
   it("空输入是 no-op", async () => {
-    await expect(repo.insertSitesBulk([])).resolves.toEqual({ count: 0, sites: [] });
+    // 去重 v4 起返回值多了 skipped（跳过的重复行），空批次也必须显式给空数组
+    await expect(repo.insertSitesBulk([])).resolves.toEqual({ count: 0, sites: [], skipped: [] });
   });
 
   it("createdAt 按调用方给的原值落库（备份恢复要保住原始收录时间）", async () => {

@@ -1091,7 +1091,7 @@ export default function PluginDetailView({
                   className={cn(
                     'px-1.5 py-0.5 text-[10px] rounded-full font-mono',
                     activeTab === 'reviews'
-                      ? 'bg-primary-foreground/20 text-primary-foreground'
+                      ? 'bg-black/15 text-primary-foreground'
                       : 'bg-muted text-muted-foreground',
                   )}
                 >

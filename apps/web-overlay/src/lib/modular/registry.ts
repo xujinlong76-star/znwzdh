@@ -251,9 +251,10 @@ export const WIDGET_REGISTRY: Record<string, ModularWidgetDefinition> = {
         key: 'city',
         label: '城市',
         type: 'select',
-        defaultValue: 'shanghai',
-        description: '城市为内置坐标表（只支持下列城市），换城市不需要填地址',
+        defaultValue: 'auto',
+        description: '默认按访问 IP 自动定位所在城市（失败时回退上海），也可手动固定内置城市',
         options: [
+          { label: '自动定位 (按 IP)', value: 'auto' },
           { label: '北京', value: 'beijing' },
           { label: '上海', value: 'shanghai' },
           { label: '广州', value: 'guangzhou' },

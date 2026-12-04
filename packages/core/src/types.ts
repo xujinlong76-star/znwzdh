@@ -152,6 +152,12 @@ export interface Site {
   lastVisitedAt?: number | null;
   /** 热度分（recompute_rank 任务重算） */
   trendScore?: number;
+  /** 外部知名度分 0–100（版本化数据文件回填；0 = 未评估/无公开证据） */
+  popularityScore?: number;
+  /** 知名度来源明细；null/空 = 未评估 */
+  popularitySource?: string | null;
+  /** editorial pin：官方入口叶内排 popularity 之前 */
+  popularityPin?: boolean;
   /**
    * 软删除（回收站）戳：null/undefined=正常，非 null=已删除时刻。
    * 正常查询一律排除软删站点，只有回收站入口返回带此值的记录。
@@ -518,6 +524,71 @@ export function canonicalizeUrl(rawUrl: string): string {
     return out;
   } catch {
     return trimmed;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * 站点去重键 (Site Dedupe Key)
+ * ------------------------------------------------------------------ */
+
+const SITE_DEDUPE_DEFAULT_DOCS = new Set([
+  "index.html",
+  "index.htm",
+  "index.php",
+  "index.jsp",
+  "index.asp",
+  "index.aspx",
+  "index.shtml",
+  "default.html",
+  "default.htm",
+  "default.asp",
+  "default.aspx",
+]);
+
+/**
+ * 站点去重键：同一站点变体 URL 归一成同一个键，供入库守卫与存量合并共用。
+ *
+ * 与 `canonicalizeUrl` 的区别是**刻意更宽**：scheme 不敏感（http/https 同键）、
+ * 剥 `www.` 前缀、剥默认文档（/index.html 等）。canonicalizeUrl 保留
+ * scheme/www 是为了「精确去重与指纹比对」不误伤；去重键回答的是另一个问题
+ * ——「这两条是不是同一个站点」。
+ *
+ * 归一化口径：
+ *   - 仅 http/https；非 http(s)、带凭证（username/password）、无法解析 → ""（不参与去重）；
+ *   - 主机小写，剥一层 `www.`（其它子域不剥：docs/m 子域是不同站）；
+ *   - 默认端口（80/443）剥离，非默认端口保留；
+ *   - 路径折叠重复斜杠、去尾斜杠、剥末段默认文档；路径大小写保留（服务器可能敏感）；
+ *   - 查询串剥跟踪参数（与 canonicalizeUrl 同表 + utm_* 前缀），剩余按名排序；
+ *   - 锚点不计。
+ *
+ * 键形：`host[:port][/path][?query]`（无 scheme）。语言路径（/zh-cn 等）与根路径
+ * **不同键**——语言变体靠 store 层的标题规则合并，不靠键误杀。
+ */
+export function siteDedupeKey(rawUrl: string): string {
+  const raw = String(rawUrl ?? "").trim();
+  if (!raw) return "";
+  try {
+    const withScheme = /^[a-z][a-z\d+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`;
+    const parsed = new URL(withScheme);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+    if (parsed.username || parsed.password) return "";
+    let host = parsed.hostname.toLowerCase();
+    if (host.startsWith("www.")) host = host.slice(4);
+    if (!host) return "";
+    let port = parsed.port;
+    if (port === "80" || port === "443") port = "";
+    const segments = parsed.pathname.split("/").filter(Boolean);
+    if (segments.length > 0 && SITE_DEDUPE_DEFAULT_DOCS.has(segments[segments.length - 1]!.toLowerCase())) {
+      segments.pop();
+    }
+    const path = segments.length > 0 ? "/" + segments.join("/") : "";
+    const params = [...parsed.searchParams.entries()]
+      .filter(([k]) => !TRACKING_PARAMS.has(k.toLowerCase()) && !k.toLowerCase().startsWith("utm_"))
+      .sort(([a], [b]) => a.localeCompare(b));
+    const query = params.length > 0 ? "?" + new URLSearchParams(params).toString() : "";
+    return `${host}${port ? ":" + port : ""}${path}${query}`;
+  } catch {
+    return "";
   }
 }
 

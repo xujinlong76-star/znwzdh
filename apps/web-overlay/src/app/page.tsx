@@ -18,7 +18,7 @@ import { JsonLd } from "@/components/json-ld";
 import { normalizeBrandName, pageShareMetadata } from "@/lib/seo/metadata";
 import { MIN_SITES_FOR_CATEGORY_INDEX } from "@/lib/seo/thresholds";
 import { homeMetaDescription } from "@/lib/seo/site-description";
-import { descendantSiteCounts } from "@/lib/seo/category-totals";
+import { descendantSiteCounts, sumCategoryCounts } from "@/lib/seo/category-totals";
 import { categoryUrlKey, isHiddenCategory } from "@/lib/seo/category-url";
 import {
   categoryDisplayName,
@@ -265,12 +265,14 @@ const getHomeSeo = cache(async () => {
       loadActiveCategoryCounts(60),
     ]);
     if (categories && rawCounts) {
-      const counts = descendantSiteCounts(categories, rawCounts);
       // 双口径（2026-12-02 W292 裁定校正）：收录 = sites 表在架口径——rawCounts
-      // 逐类聚合的 SQL 判据是 deleted_at IS NULL AND status='active' AND
-      // enabled=1（categorySiteCounts），全表求和即在架总数（站点 category_id
-      // 全部命中分类、0 孤儿）；精选可导航 = 导航目录口径（navigation.json
-      // 递归实算，工作树含在途导入）；rootCount 排除「未分类」空桶（真实大类 19）。
+      // 是 loadActiveCategoryCounts 归一化后的 Map<categoryId, sites>（SQL 判据
+      // deleted_at IS NULL AND status='active' AND enabled=1，categorySiteCounts），
+      // Map 全部值求和即在架总数（站点 category_id 全部命中分类、0 孤儿）；
+      // 求和走 sumCategoryCounts（只认 Map 契约形状，非契约形状返回 0 退回原文案，
+      // 2026-12-02 修复：此前误把 Map 当数组 .reduce 致首页 TypeError 500）。
+      // 精选可导航 = 导航目录口径（navigation.json 递归实算，工作树含在途导入）；
+      // rootCount 排除「未分类」空桶（真实大类 19）。
       // 两数各自真实、各自标注口径；任一 <=0 退回原文案，绝不编数字。
       const roots = categories.filter(
         (c) => !c.parentId && c.enabled !== false && !isHiddenCategory(c),
@@ -281,11 +283,7 @@ const getHomeSeo = cache(async () => {
           ...(c.subCategories ?? []).flatMap((s) => s.items ?? []),
         ])
         .filter((s) => s.enabled !== false)
-      // loadActiveCategoryCounts 返回的是 Map<categoryId, 在架活跃数>，不是行数组
-      //（categories.ts:84 Promise<Map<string, number>>）。这里对 Map 的值求和：
-      // 口径仍是 W292/W293 定版的「逐类活跃求和 = 在架活跃总数」，只修形状。
-      // 2026-12-02 P0：此处曾写成 rawCounts.reduce(...)，Map 无 reduce → 首页 500。
-      const totalCollected = [...rawCounts.values()].reduce((sum, n) => sum + n, 0)
+      const totalCollected = sumCategoryCounts(rawCounts)
       const curatedNavigable = navItems.length
       description = homeMetaDescription({
         brand,

@@ -1,8 +1,8 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, Globe, ListOrdered, Search, X } from 'lucide-react'
+import { ArrowRight, Globe, Heart, ListOrdered, Search, X } from 'lucide-react'
 import type { HubSceneSummary } from '@/lib/server/scenes'
 import {
   SCENE_GROUP_TABS,
@@ -14,6 +14,8 @@ import {
   stepShortLabel,
 } from './scene-groups'
 import { sceneGroupStyle } from './scene-visual'
+import { readFavoriteIds, toggleFavoriteId, writeFavoriteIds } from './scene-favorites'
+import { SceneStudio } from './scene-actions'
 
 /**
  * 场景包索引页的浏览层（24 → 50+ 之后仍然好找）。
@@ -27,25 +29,54 @@ import { sceneGroupStyle } from './scene-visual'
  */
 
 type SortKey = 'hot' | 'new'
-type GroupKey = (typeof SCENE_GROUP_TABS)[number]['id']
+type GroupKey = (typeof SCENE_GROUP_TABS)[number]['id'] | 'fav'
 
 export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
   const [group, setGroup] = useState<GroupKey>('all')
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortKey>('hot')
+  /** 收藏在本机：进页面读一次，跨标签页靠 storage 事件同步；数量只算清单里真实存在的 id */
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([])
+
+  useEffect(() => {
+    setFavoriteIds(readFavoriteIds())
+    const onStorage = (e: StorageEvent) => {
+      if (e.key) return
+      setFavoriteIds(readFavoriteIds())
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
+  const favoritedCount = useMemo(
+    () => scenes.filter((s) => favoriteIds.includes(s.id)).length,
+    [scenes, favoriteIds],
+  )
+
+  function toggleFavorite(sceneId: string) {
+    const next = toggleFavoriteId(readFavoriteIds(), sceneId)
+    writeFavoriteIds(next)
+    setFavoriteIds(next)
+  }
+
+  /** 先按搜索词收一遍，再把这份结果分到各 Tab —— Tab 上的数字必须与点进去看到的条数一致 */
+  const queryMatched = useMemo(() => scenes.filter((s) => matchesSceneQuery(s, query)), [scenes, query])
 
   const counts = useMemo(() => {
     const map = new Map<GroupKey, number>()
-    map.set('all', scenes.length)
-    for (const s of scenes) {
+    map.set('all', queryMatched.length)
+    map.set('fav', queryMatched.filter((s) => favoriteIds.includes(s.id)).length)
+    for (const s of queryMatched) {
       const g = groupOfScene(s)
       map.set(g, (map.get(g) ?? 0) + 1)
     }
     return map
-  }, [scenes])
+  }, [queryMatched, favoriteIds])
 
   const visible = useMemo(() => {
-    const filtered = scenes.filter((s) => (group === 'all' || groupOfScene(s) === group) && matchesSceneQuery(s, query))
+    const filtered = queryMatched.filter((s) =>
+      group === 'all' ? true : group === 'fav' ? favoriteIds.includes(s.id) : groupOfScene(s) === group,
+    )
     const indexed = filtered.map((s, i) => ({ s, i }))
     indexed.sort((a, b) => {
       if (sort === 'new') {
@@ -60,10 +91,12 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
       return a.i - b.i
     })
     return indexed.map((x) => x.s)
-  }, [scenes, group, query, sort])
+  }, [queryMatched, group, sort])
 
   return (
     <div className="space-y-4">
+      <SceneStudio />
+
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div role="group" aria-label="按分类筛选场景" className="flex flex-wrap gap-1.5">
           {SCENE_GROUP_TABS.map((tab) => {
@@ -77,11 +110,10 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
                 aria-pressed={active}
                 onClick={() => setGroup(tab.id)}
                 className={[
-                  'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors',
+                  'inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors sm:min-h-9',
                   active
-                    ? 'border-primary/50 bg-primary/10 font-semibold text-foreground'
+                    ? `font-semibold ${style ? style.active : 'border-primary/50 bg-primary/10 text-foreground'}`
                     : 'border-border bg-card text-muted-foreground hover:border-primary/30 hover:text-foreground',
-                  !active && style ? style.ring : '',
                 ].join(' ')}
               >
                 {tab.title}
@@ -89,30 +121,63 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
               </button>
             )
           })}
+          {favoritedCount > 0 ? (
+            <button
+              type="button"
+              aria-pressed={group === 'fav'}
+              onClick={() => setGroup('fav')}
+              className={[
+                'inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors sm:min-h-9',
+                group === 'fav'
+                  ? 'border-rose-400/60 bg-rose-500/10 font-semibold text-foreground'
+                  : 'border-border bg-card text-muted-foreground hover:border-rose-300 hover:text-foreground',
+              ].join(' ')}
+            >
+              <Heart className="h-3.5 w-3.5" aria-hidden />
+              我的收藏
+              <span className={group === 'fav' ? 'text-xs text-foreground/70' : 'text-xs text-muted-foreground'}>
+                {counts.get('fav') ?? 0}
+              </span>
+            </button>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <label className="relative flex min-h-9 items-center">
+          <div className="relative flex w-full items-center sm:w-auto">
+            <label htmlFor="scene-search" className="sr-only">
+              搜索场景
+            </label>
             <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-            <span className="sr-only">搜索场景</span>
+            {/* 用 text 而不是 search：WebKit/Edge 的 search 自带一个原生清除按钮，
+                会和下面的自定义清除按钮叠成两个 ✕ */}
             <input
-              type="search"
+              id="scene-search"
+              type="text"
+              enterKeyHint="search"
+              autoComplete="off"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                // Esc 清空搜索：桌面端随时能把列表拉回全量，不用去瞄准那个小 ✕
+                if (e.key === 'Escape' && query) {
+                  e.preventDefault()
+                  setQuery('')
+                }
+              }}
               placeholder="搜场景关键词…"
-              className="h-9 w-full rounded-full border border-border bg-card pl-8 pr-8 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none sm:w-64"
+              className="h-10 w-full rounded-full border border-border bg-card pl-8 pr-8 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none sm:h-9 sm:w-64"
             />
             {query ? (
               <button
                 type="button"
                 onClick={() => setQuery('')}
                 aria-label="清空搜索"
-                className="absolute right-2 inline-flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+                className="absolute right-1 inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             ) : null}
-          </label>
+          </div>
 
           <div role="group" aria-label="排序" className="flex overflow-hidden rounded-full border border-border">
             {(
@@ -128,8 +193,8 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
                 onClick={() => setSort(item.key)}
                 className={
                   sort === item.key
-                    ? 'min-h-9 bg-primary/10 px-3 text-sm font-medium text-foreground'
-                    : 'min-h-9 px-3 text-sm text-muted-foreground hover:text-foreground'
+                    ? 'min-h-10 bg-primary/10 px-3 text-sm font-medium text-foreground sm:min-h-9'
+                    : 'min-h-10 px-3 text-sm text-muted-foreground hover:text-foreground sm:min-h-9'
                 }
               >
                 {item.label}
@@ -140,22 +205,38 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
       </div>
 
       <p className="text-xs text-muted-foreground" aria-live="polite">
-        {visible.length === scenes.length
-          ? `共 ${scenes.length} 个场景包`
-          : `筛选出 ${visible.length} 个场景包（共 ${scenes.length} 个）`}
+        {scenes.length === 0
+          ? '暂时没有场景包'
+          : visible.length === scenes.length
+            ? `共 ${scenes.length} 个场景包`
+            : `筛选出 ${visible.length} 个场景包（共 ${scenes.length} 个）`}
       </p>
 
-      {visible.length > 0 ? (
+      {scenes.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-border bg-card p-6 text-center">
+          <p className="text-base font-medium text-foreground">场景包还没准备好</p>
+          <p className="mt-1 text-sm text-muted-foreground">站内清单是空的，晚点刷新再看看，或者先回首页用 AI 找站。</p>
+        </div>
+      ) : visible.length > 0 ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {visible.map((scene) => (
-            <SceneCard key={scene.id} scene={scene} />
+            <SceneCard
+              key={scene.id}
+              scene={scene}
+              favorite={favoriteIds.includes(scene.id)}
+              onToggleFavorite={() => toggleFavorite(scene.id)}
+            />
           ))}
         </div>
       ) : (
         <div className="rounded-2xl border border-dashed border-border bg-card p-6 text-center">
-          <p className="text-base font-medium text-foreground">没有匹配的场景包</p>
+          <p className="text-base font-medium text-foreground">
+            {group === 'fav' ? '还没有收藏的场景包' : '没有匹配的场景包'}
+          </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            换个关键词（比如「PPT」「短剧」「简历」），或者切回「全部」看看。
+            {group === 'fav'
+              ? '在卡片右下角点 ♡ 就能把场景存到本机，下次打开直接从这里找。'
+              : '换个关键词（比如「PPT」「短剧」「简历」），或者切回「全部」看看。'}
           </p>
           <button
             type="button"
@@ -173,7 +254,15 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
   )
 }
 
-function SceneCard({ scene }: { scene: HubSceneSummary }) {
+function SceneCard({
+  scene,
+  favorite,
+  onToggleFavorite,
+}: {
+  scene: HubSceneSummary
+  favorite: boolean
+  onToggleFavorite: () => void
+}) {
   const gid = groupOfScene(scene)
   const style = sceneGroupStyle(gid)
   const heads = scene.stepLabels.map(stepShortLabel).filter(Boolean)
@@ -181,56 +270,73 @@ function SceneCard({ scene }: { scene: HubSceneSummary }) {
   const level = levelLabel(scene.level)
 
   return (
-    <Link
-      href={`/scenes/${scene.id}`}
-      className="group flex h-full flex-col rounded-2xl border border-border bg-card p-4 transition-colors hover:border-primary/50 hover:bg-accent/40"
-    >
-      <span className="flex items-start gap-2.5">
-        <span className={`mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${style.tile}`}>
-          <style.Icon className="h-4 w-4" aria-hidden />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-lg font-semibold leading-tight text-foreground">{scene.title}</span>
-          <span className={`mt-0.5 block text-[11px] font-medium ${style.text}`}>{groupTitle(gid)}</span>
-        </span>
-        <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-      </span>
-
-      <span className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{scene.description}</span>
-
-      {heads.length > 0 ? (
-        <span className="mt-3 flex items-start gap-1.5">
-          <ListOrdered className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-          {/* 步骤条：每个步骤独立胶囊、可换行。原先是一段被 line-clamp-2 截断的
-              连续文本，CJK 任意处断行会把「AI 辅助写作」的最后单字折到第二行。 */}
-          <span className="flex min-w-0 flex-wrap gap-1">
-            {heads.map((head, i) => (
-              <span
-                key={`${head}-${i}`}
-                className="inline-flex max-w-[11rem] items-center truncate rounded-full border border-border/70 bg-muted/40 px-2 py-0.5 text-[11px] leading-5 text-muted-foreground"
-              >
-                <span className="truncate">{head}</span>
-              </span>
-            ))}
+    <div className="group relative flex h-full flex-col rounded-2xl border border-border bg-card transition-colors hover:border-primary/50 hover:bg-accent/40">
+      <Link href={`/scenes/${scene.id}`} className="flex h-full flex-col p-4">
+        <span className="flex items-start gap-2.5">
+          <span className={`mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${style.tile}`}>
+            <style.Icon className="h-4 w-4" aria-hidden />
           </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-lg font-semibold leading-tight text-foreground">{scene.title}</span>
+            <span className={`mt-0.5 block text-[11px] font-medium ${style.text}`}>{groupTitle(gid)}</span>
+          </span>
+          <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
         </span>
-      ) : null}
 
-      <span className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border/60 pt-3 text-xs text-muted-foreground">
-        <span>共 {scene.stepCount} 步</span>
-        {scene.siteCount > 0 ? (
-          <span className="inline-flex items-center gap-1">
-            <Globe className="h-3.5 w-3.5" aria-hidden />
-            {scene.siteCount} 个网站
+        <span className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{scene.description}</span>
+
+        {heads.length > 0 ? (
+          <span className="mt-3 flex items-start gap-1.5">
+            <ListOrdered className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+            {/* 步骤条：每个步骤独立胶囊、可换行。原先是一段被 line-clamp-2 截断的
+                连续文本，CJK 任意处断行会把「AI 辅助写作」的最后单字折到第二行。 */}
+            <span className="flex min-w-0 flex-wrap gap-1">
+              {heads.map((head, i) => (
+                <span
+                  key={`${head}-${i}`}
+                  title={head}
+                  className="inline-flex max-w-[11rem] items-center truncate rounded-full border border-border/70 bg-muted/40 px-2 py-0.5 text-[11px] leading-5 text-muted-foreground"
+                >
+                  <span className="truncate">{head}</span>
+                </span>
+              ))}
+            </span>
           </span>
         ) : null}
-        {cost ? (
-          <span className="rounded-full border border-border/70 px-2 py-0.5 text-[11px] text-muted-foreground">{cost}</span>
-        ) : null}
-        {level ? (
-          <span className="rounded-full border border-border/70 px-2 py-0.5 text-[11px] text-muted-foreground">{level}</span>
-        ) : null}
-      </span>
-    </Link>
+
+        <span className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border/60 pt-3 pr-9 text-xs text-muted-foreground">
+          <span>共 {scene.stepCount} 步</span>
+          {scene.siteCount > 0 ? (
+            <span className="inline-flex items-center gap-1">
+              <Globe className="h-3.5 w-3.5" aria-hidden />
+              {scene.siteCount} 个网站
+            </span>
+          ) : null}
+          {cost ? (
+            <span className="rounded-full border border-border/70 px-2 py-0.5 text-[11px] text-muted-foreground">{cost}</span>
+          ) : null}
+          {level ? (
+            <span className="rounded-full border border-border/70 px-2 py-0.5 text-[11px] text-muted-foreground">{level}</span>
+          ) : null}
+        </span>
+      </Link>
+
+      {/* 收藏按钮在 Link 之外：按钮套在链接里既是非法交互嵌套，也会让「点收藏」顺带跳页 */}
+      <button
+        type="button"
+        aria-pressed={favorite}
+        aria-label={favorite ? `取消收藏${scene.title}` : `收藏${scene.title}`}
+        title={favorite ? '取消收藏' : '收藏（保存在当前浏览器）'}
+        onClick={onToggleFavorite}
+        className={[
+          'absolute bottom-3 right-3 inline-flex h-7 w-7 items-center justify-center rounded-full border transition-colors',
+          favorite
+            ? 'border-rose-400/60 bg-rose-500/10 text-rose-600 dark:text-rose-400'
+            : 'border-border bg-card text-muted-foreground hover:border-rose-300 hover:text-rose-500',
+        ].join(' ')}
+      >
+        <Heart className={`h-3.5 w-3.5 ${favorite ? 'fill-current' : ''}`} aria-hidden />
+      </button>
+    </div>
   )
 }

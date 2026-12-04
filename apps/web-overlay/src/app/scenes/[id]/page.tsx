@@ -172,6 +172,9 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                     {!step.fallback && step.recommendedSiteId && step.sites.length > 1 ? (
                       <span className="text-xs font-normal text-muted-foreground">不想挑的话，点编辑推荐的那个</span>
                     ) : null}
+                    {step.sites.length > 0 ? (
+                      <span className="ml-auto text-xs font-normal text-muted-foreground">{step.sites.length} 个网站</span>
+                    ) : null}
                   </h2>
                   {step.fallback ? (
                     <p className="text-sm text-muted-foreground">

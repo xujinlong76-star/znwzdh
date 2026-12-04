@@ -75,9 +75,9 @@ export function levelLabel(level: SceneLevel | undefined): string | null {
   return null
 }
 
-/** 「第一步：找灵感看热门榜」→「找灵感看热门榜」：卡片上是流程胶囊，不重复序号 */
+/** 「第一步：找灵感看热门榜」→「找灵感看热门榜」：卡片上是流程胶囊，不重复序号（中文/阿拉伯数字都认） */
 export function stepShortLabel(label: string): string {
-  return label.replace(/^第[一二三四五六七八九十百]+步[：:]\s*/, '').trim() || label
+  return label.replace(/^第[一二三四五六七八九十百0-9]+步[：:]\s*/, '').trim() || label
 }
 
 /** 搜索命中：标题/说明/intro/步骤名/分类名/成本/门槛，大小写与全半角不敏感即可（中文无需分词） */

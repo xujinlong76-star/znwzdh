@@ -61,6 +61,9 @@ describe("步骤胶囊与标签", () => {
     expect(stepShortLabel("第三步：AI 辅助写作")).toBe("AI 辅助写作");
     // 没有前缀时原样返回，不吞字
     expect(stepShortLabel("发布与变现")).toBe("发布与变现");
+    // 阿拉伯数字的序号也认（新增场景容易写成「第 1 步：」）
+    expect(stepShortLabel("第1步：找素材")).toBe("找素材");
+    expect(stepShortLabel("第12步：发布")).toBe("发布");
   });
 
   it("成本/门槛标签只在有取值时出现，且不承诺具体价格", () => {

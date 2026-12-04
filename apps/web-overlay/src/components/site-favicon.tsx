@@ -1463,7 +1463,7 @@ export const LOCAL_LOGO_MAP: Record<string, string> = Object.fromEntries(
  * light 底块（与 Ollama/SourceHut 黑标同款处理）；详情页大尺寸特判
  * 不做（宽版在 48px 内容盒里总高仅 9.2px 仍不可读，且同一站两种形象）。
  */
-export type LogoTileTone = 'light' | 'dark'
+type LogoTileTone = 'light' | 'dark'
 
 export const LOGO_TILE_MAP: Record<string, LogoTileTone> = {
   'ollama.com': 'light',

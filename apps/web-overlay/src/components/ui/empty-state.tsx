@@ -17,7 +17,7 @@
 import { isValidElement, type ComponentType, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
-export interface EmptyStateProps {
+interface EmptyStateProps {
   /**
    * 语义图标：两种传法。
    *   - 客户端调用方：传 lucide 组件（如 Flame），由本组件统一套尺寸与主色；

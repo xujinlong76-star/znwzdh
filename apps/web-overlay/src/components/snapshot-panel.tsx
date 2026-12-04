@@ -41,7 +41,7 @@ import {
 } from '@/lib/compare'
 
 /** 快照对外形态（与服务端 snapshotView 同形；不含 owner 身份）。 */
-export interface ComparisonSnapshotSummary {
+interface ComparisonSnapshotSummary {
   id: string
   siteIds: string[]
   items: ComparisonItem[]

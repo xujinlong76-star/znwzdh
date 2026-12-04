@@ -17,7 +17,7 @@ import { describeTriage, triageBadgeLabel, triageMsLeft, DAY_MS, type TriageSett
 import type { LocalFavorite } from '@/hooks/useFavorites'
 import { SiteFavicon } from '@/components/site-favicon'
 
-export interface TriageInboxRowProps {
+interface TriageInboxRowProps {
   item: LocalFavorite
   settings: TriageSettings
   /** 渲染时刻（调用方传 Date.now()）：剩余时间现算，不读真实时钟 */

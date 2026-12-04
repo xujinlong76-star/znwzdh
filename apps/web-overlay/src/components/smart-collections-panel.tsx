@@ -47,7 +47,7 @@ const PROBE_BATCH_SIZE = 4
 
 type PanelPhase = 'idle' | 'analyzing' | 'done' | 'unavailable'
 
-export interface SmartCollectionsPanelProps {
+interface SmartCollectionsPanelProps {
   /** 全部收藏（面板自己挑未分组的候选） */
   items: readonly LocalFavorite[]
   /** 建夹（已有同名夹时返回既有夹 id——成员直接并入，不另建重名夹） */

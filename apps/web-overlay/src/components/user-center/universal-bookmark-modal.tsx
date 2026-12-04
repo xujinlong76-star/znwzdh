@@ -23,7 +23,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 
-export interface UniversalBookmarkModalProps {
+interface UniversalBookmarkModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   existingHrefs: Set<string>

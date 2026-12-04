@@ -1,10 +1,10 @@
-export interface DocumentPipOptions {
+interface DocumentPipOptions {
   width?: number
   height?: number
   disallowReturnToOpener?: boolean
 }
 
-export interface DocumentPipController {
+interface DocumentPipController {
   isOpen: () => boolean
   open: (renderContainer: (pipDocument: Document) => void) => Promise<boolean>
   close: () => void

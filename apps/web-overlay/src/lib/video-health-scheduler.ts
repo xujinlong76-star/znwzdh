@@ -101,7 +101,7 @@ export function readVideoHealthScheduleConfig(env: NodeJS.ProcessEnv = process.e
   }
 }
 
-export type HealthSweepRunner = (config: VideoHealthScheduleConfig) => Promise<HealthSweepFullResult>
+type HealthSweepRunner = (config: VideoHealthScheduleConfig) => Promise<HealthSweepFullResult>
 
 async function defaultRunner(config: VideoHealthScheduleConfig): Promise<HealthSweepFullResult> {
   return runHealthSweepToCompletion({
@@ -114,7 +114,7 @@ async function defaultRunner(config: VideoHealthScheduleConfig): Promise<HealthS
   })
 }
 
-export interface VideoHealthSchedulerStatus {
+interface VideoHealthSchedulerStatus {
   started: boolean
   enabled: boolean
   intervalMs: number

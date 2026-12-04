@@ -20,7 +20,7 @@
  */
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 
-export interface HealthCursorState {
+interface HealthCursorState {
   v: 1
   /** 本轮巡检编号（`hs_` 前缀 + 时间 + 随机） */
   runId: string
@@ -108,7 +108,7 @@ export function resolveHealthCursorStart(items: NavigationSubItem[], cursor: Hea
   return Math.max(0, cursor.scanned - 1)
 }
 
-export interface HealthPage {
+interface HealthPage {
   /** 本页要探测的条目 */
   page: NavigationSubItem[]
   /** 本页起点下标 */

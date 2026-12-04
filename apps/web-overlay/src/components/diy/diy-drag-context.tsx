@@ -75,7 +75,7 @@ export function bentoSpanGridClass(span: '1x1' | '2x1' | '2x2' | undefined): str
  * handleRef 后经这个 context 交给卡片里的手柄按钮。
  * 卡片渲染手柄按钮时把这个回调挂到 ref 上即可。
  */
-export type DiyDragHandleRef = (element: Element | null) => void
+type DiyDragHandleRef = (element: Element | null) => void
 
 export const DiyDragHandleContext = createContext<DiyDragHandleRef | null>(null)
 
@@ -105,7 +105,7 @@ export function useDiyDragActive(): boolean {
  * 由顶层 NavigationContent 进入 DIY 时动态 import 一次并下发，
  * 避免 18+ 个 NavigationCategorySection 各自触发重复 import() + setState 二次整树重渲染。
  */
-export type SharedDiyDragKit = typeof import('./diy-drag-kit')
+type SharedDiyDragKit = typeof import('./diy-drag-kit')
 export const DiyDragKitContext = createContext<SharedDiyDragKit | null>(null)
 
 export function useSharedDiyDragKit(): SharedDiyDragKit | null {

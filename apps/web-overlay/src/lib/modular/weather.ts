@@ -161,7 +161,7 @@ export function aqiAdvice(aqi: number | null): string | null {
   }
 }
 
-export interface WeatherCurrent {
+interface WeatherCurrent {
   tempC: number | null
   feelsLikeC: number | null
   humidity: number | null
@@ -174,7 +174,7 @@ export interface WeatherCurrent {
   observedAt: string | null
 }
 
-export interface WeatherDay {
+interface WeatherDay {
   /** 上游给的 YYYY-MM-DD（城市本地日期） */
   date: string
   /** 今天/明天/后天，再往后直接写月-日 */

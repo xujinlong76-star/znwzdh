@@ -782,7 +782,7 @@ export default function AdminPluginsPage() {
   const auditManifest = auditPluginItem ? (auditPluginItem.pendingManifest ?? auditPluginItem.manifest) : null
 
   return (
-    <Container as="main" id="main-content">
+    <Container>
       <div className="py-6 sm:py-10 space-y-6">
         {/* 顶部返回导航 */}
         <div className="flex items-center justify-between">
@@ -817,7 +817,7 @@ export default function AdminPluginsPage() {
             </button>
             <Link
               href="/marketplace"
-              className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
+              className="inline-flex min-h-6 items-center gap-1.5 py-1 text-xs text-primary hover:underline"
             >
               <span>访问插件市场前端</span>
               <ExternalLink className="w-3.5 h-3.5" />
@@ -1375,7 +1375,7 @@ export default function AdminPluginsPage() {
                     onClick={() => setReviewStatus(tab)}
                     aria-pressed={reviewStatus === tab}
                     className={cn(
-                      'px-2 py-0.5 text-[11px] font-medium rounded-md transition-colors',
+                      'min-h-6 px-2.5 py-0.5 text-[11px] font-medium rounded-md transition-colors',
                       reviewStatus === tab ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
                     )}
                   >

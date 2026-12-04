@@ -2,7 +2,6 @@ import { redirect } from 'next/navigation'
 import { isAdminAccessAllowed } from '@/lib/auth.config'
 import { readServerSession } from '@/lib/auth-server-session'
 import { AdminLayoutClient } from './AdminLayoutClient'
-import { Toaster } from "@/registry/new-york/ui/toaster"
 import { readSiteSettings } from '@/lib/site-config-source'
 import { Metadata } from 'next'
 
@@ -79,7 +78,6 @@ export default async function AdminLayout({
           {children}
         </AdminLayoutClient>
       </div>
-      <Toaster />
     </>
   )
 }

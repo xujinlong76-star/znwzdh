@@ -499,7 +499,7 @@ export class Repository {
     return sitesRepo.reindexAllSiteSearch(this, limit);
   }
 
-/** 软删站点；不存在返回 false。 */
+/** 软删站点：置 deleted_at，不删行；不存在或已软删也返回 true。 */
   async deleteSite(id: string): Promise<boolean> {
     return sitesRepo.deleteSite(this, id);
   }
@@ -519,7 +519,7 @@ export class Repository {
     return sitesRepo.reviveSitesFromSnapshot(this, rows);
   }
 
-/** 批量软删站点，返回软删行数。 */
+/** 批量软删站点，返回入参 id 个数（非实际更新行数）。 */
   async softDeleteSites(ids: string[]): Promise<number> {
     return sitesRepo.softDeleteSites(this, ids);
   }
@@ -529,7 +529,7 @@ export class Repository {
     return sitesRepo.restoreSite(this, id);
   }
 
-/** 彻底删除站点行；不存在返回 false。 */
+/** 彻底删除站点行及全部附属行，不可逆；不存在也返回 true。 */
   async purgeSite(id: string): Promise<boolean> {
     return sitesRepo.purgeSite(this, id);
   }

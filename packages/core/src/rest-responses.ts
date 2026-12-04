@@ -2368,15 +2368,6 @@ export const SiteAuditApplyResponse = z.looseObject({
   siteId: z.string(),
 });
 
-/** POST /api/warmup：embedding 预热结果（未启用时 ok=false + reason） */
-export const WarmupResponse = z.looseObject({
-  ok: z.boolean(),
-  reason: z.string().optional(),
-  tookMs: z.number().optional(),
-  model: z.string().optional(),
-  dim: z.number().optional(),
-});
-
 /* ------------------------------------------------------------------ *
  * 公开读路由：Top-20 高频端点补齐
  * ------------------------------------------------------------------ */
@@ -2879,7 +2870,6 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "POST /api/admin/audit/scan": { schema: SiteAuditScanResponse, name: "SiteAuditScanResponse" },
   "POST /api/admin/audit/apply": { schema: SiteAuditApplyResponse, name: "SiteAuditApplyResponse" },
   "DELETE /api/admin/client-errors": { schema: OkResponse, name: "OkResponse" },
-  "POST /api/warmup": { schema: WarmupResponse, name: "WarmupResponse" },
 
   /* 用户域写路由（设置/资料/令牌/会话/数据主权） */
   "PATCH /api/me/settings": { schema: MeSettingsResponse, name: "MeSettingsResponse" },

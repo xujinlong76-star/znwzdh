@@ -21,7 +21,6 @@ PUT /api/storage | 存储写入需要真实对象存储与资产二进制，在 
 DELETE /api/storage | 存储删除同上，且不可回滚
 POST /api/admin/audit/scan | 站点审计会发起外部探活，契约测试禁止出站
 POST /api/admin/audit/apply | 审计结果批量应用，破坏性更新，在 audit 用例覆盖
-POST /api/warmup | 预热会构建检索索引，耗时且非响应契约面，由 warmup 单测覆盖
 
 # —— 类目/标签治理：会改变本文件固定的类目树、标签计数与站点分面基线 ——
 POST /api/categories | 类目创建；由 categories 路由用例覆盖，本文件建类目会破坏层级断言

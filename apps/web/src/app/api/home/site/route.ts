@@ -4,7 +4,7 @@ import { getFileContent } from '@/lib/github'
 // 2026-11-07 九维评审环境修复：本路由经 @/lib/github → @/lib/auth 引入 node:crypto，
 // Next 16.4.2 的 Edge Runtime 不支持（Native module not found）；Next 16 已废弃 Edge，
 // 官方建议改用 nodejs runtime。本路由只读 JSON，切到 nodejs 行为不变。
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 const SITE_PATH = 'src/navsphere/content/site.json'
 

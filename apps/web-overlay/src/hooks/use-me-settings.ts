@@ -24,9 +24,9 @@ import {
   type UserSettingsPatch,
 } from '@/lib/user-settings'
 
-export type MeSettingsState = 'loading' | 'ready' | 'anonymous' | 'error'
+type MeSettingsState = 'loading' | 'ready' | 'anonymous' | 'error'
 
-export interface MeSettingsController {
+interface MeSettingsController {
   state: MeSettingsState
   settings: UserSettingsModel
   busy: boolean

@@ -91,16 +91,19 @@ describe("healthCheckDeadline", () => {
 describe("health_check 协作式预算", () => {
   it("预算到点：只巡一部分、剩余顺延，任务落 done 且不再抓取剩余站点", async () => {
     /**
-     * 本用例验证的是**预算截断与顺延的记账**，其推理依赖"每站 40ms 的串行吞吐"。
+     * 本用例验证的是**预算截断与顺延的记账**，其推理依赖"每站 400ms 的串行吞吐"。
      * 巡检现在默认按窗口并发抓取（NAVHUB_HEALTH_POOL，默认 6），12 站会被 2 个窗口
-     * 在 ~80ms 内跑完，串行模型直接失效。因此这里显式固定为串行（pool=1），
-     * 让"480ms > 400ms 预算 ⇒ 必有顺延"这个前提继续成立。
+     * 在 ~800ms 内跑完，串行模型直接失效。因此这里显式固定为串行（pool=1），
+     * 让"4800ms > 4000ms 预算 ⇒ 必有顺延"这个前提继续成立。
+     * 时间尺度 ×10（原 40ms/400ms）：预算钟含 handler 启动开销，慢机（1.5 核
+     * 共享 VM 实测）上 300ms 窗口会被启动开销吃光、checked=0 假红；×10 后
+     * 比例与断言不变、启动开销占比降到可忽略（门槛①判定线实测）。
      */
     const prevPool = process.env.NAVHUB_HEALTH_POOL;
     process.env.NAVHUB_HEALTH_POOL = "1";
-    hoisted.delayMs = 40;
+    hoisted.delayMs = 400;
     hoisted.calls = 0;
-    const runner = new JobRunner(ctx, { budgetOverrides: { health_check: 400 } });
+    const runner = new JobRunner(ctx, { budgetOverrides: { health_check: 4000 } });
 
     await ctx.repo.enqueueJob("health_check", { limit: 12 });
     const result = await runner.tick();
@@ -109,7 +112,7 @@ describe("health_check 协作式预算", () => {
     const meta = lastHealthEventMeta();
     expect(meta.planned).toBe(12);
     expect(meta.checked).toBeGreaterThan(0);
-    // 预算 400ms - 100ms 余量，40ms/站 → 12 站（480ms）巡不完，必有顺延
+    // 预算 4000ms - 1000ms 余量，400ms/站 → 12 站（4800ms）巡不完，必有顺延
     expect(meta.checked).toBeLessThan(12);
     expect(meta.deferred).toBe(12 - meta.checked);
     expect(hoisted.calls).toBe(meta.checked); // 顺延的站点一次都没抓
@@ -124,12 +127,13 @@ describe("health_check 协作式预算", () => {
   });
 
   it("并发抓取：同一预算下能巡完整批（吞吐提升），且 planned/checked 记账一致", async () => {
-    // 12 站 × 40ms，默认窗口 6 ⇒ 2 个窗口约 80ms，远小于 400ms 预算：本轮应全部巡完。
+    // 12 站 × 400ms，默认窗口 6 ⇒ 2 个窗口约 800ms，远小于 4000ms 预算：本轮应全部巡完。
+    // 时间尺度与串行用例同为 ×10（慢机启动开销不再吃光窗口，见上）。
     const prevPool = process.env.NAVHUB_HEALTH_POOL;
     delete process.env.NAVHUB_HEALTH_POOL;
-    hoisted.delayMs = 40;
+    hoisted.delayMs = 400;
     hoisted.calls = 0;
-    const runner = new JobRunner(ctx, { budgetOverrides: { health_check: 400 } });
+    const runner = new JobRunner(ctx, { budgetOverrides: { health_check: 4000 } });
     try {
       await ctx.repo.enqueueJob("health_check", { limit: 12 });
       expect((await runner.tick()).processed).toBe(1);

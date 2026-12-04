@@ -117,7 +117,7 @@ function VerifyEmailInner() {
         )}
         {phase === 'error' && (
           <CardFooter className="flex flex-col gap-2 pt-2 border-t border-border/50">
-            <Link href="/auth/forgot-password" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
+            <Link href="/auth/forgot-password" className="inline-flex min-h-6 items-center gap-1 py-1 text-xs text-muted-foreground hover:text-foreground">
               重新发送验证邮件
             </Link>
           </CardFooter>

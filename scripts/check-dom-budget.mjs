@@ -29,14 +29,44 @@ const P = "[dom-budget] ";
  * 数一份 HTML 的元素个数（开始标签数）。
  * 先剥 script/style 块与注释：RSC flight 载荷住在 script 里，
  * 里面转义的标签文本不是 DOM 节点，数进去会把预算口径污染成字节数。
+ * 剥除走 indexOf 线性扫描（不用惰性量词正则，避免灾难性回溯面）；
+ * 计数走单趟字符扫描（标签名后须跟空白/斜杠/>，与旧正则口径一致）。
  */
+function stripBlocks(html, open, close, replacement) {
+  let out = "";
+  let i = 0;
+  const lower = html.toLowerCase();
+  while (i < html.length) {
+    const start = lower.indexOf(open, i);
+    if (start === -1) {
+      out += html.slice(i);
+      break;
+    }
+    out += html.slice(i, start) + replacement;
+    const end = lower.indexOf(close, start + open.length);
+    if (end === -1) break; // 未闭合块：其后全是块内容，不计
+    i = end + close.length;
+  }
+  return out;
+}
+
 export function countHtmlElements(html) {
-  const stripped = String(html)
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "<script></script>")
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "<style></style>");
-  const matches = stripped.match(/<[a-zA-Z][^>\s/]*(?:\s[^>]*)?>/g);
-  return matches ? matches.length : 0;
+  // 占位保留旧口径：script/style 块本身各计 1 个元素，块内文本不计
+  let stripped = stripBlocks(String(html), "<!--", "-->", "");
+  stripped = stripBlocks(stripped, "<script", "</script>", "<script></script>");
+  stripped = stripBlocks(stripped, "<style", "</style>", "<style></style>");
+  let count = 0;
+  for (let i = 0; i < stripped.length; i += 1) {
+    if (stripped[i] !== "<") continue;
+    const next = stripped[i + 1];
+    if (!next || !/[a-zA-Z]/.test(next)) continue;
+    // 标签名：字母/数字/连字符序列，之后须是空白、/ 或 > 才算开始标签
+    let j = i + 1;
+    while (j < stripped.length && /[a-zA-Z0-9-]/.test(stripped[j])) j += 1;
+    const after = stripped[j];
+    if (after === ">" || after === "/" || (after && /\s/.test(after))) count += 1;
+  }
+  return count;
 }
 
 /** 逐帧卡片采样 → 单帧最大新增（首帧相对点击前基线也算一帧） */
@@ -97,11 +127,21 @@ export function evaluateDomBudget(measurements, budget) {
 
 function parseArgs(argv) {
   const opts = { dist: null, url: null, budget: resolve("scripts/dom-budget.json"), json: false };
+  // 路径收容：--dist/--budget 只许指仓库内路径（门禁脚本不该被参数带去读任意文件）
+  const repoRoot = resolve(".");
+  const contained = (p) => {
+    const full = resolve(p);
+    if (full !== repoRoot && !full.startsWith(repoRoot + "/")) {
+      console.error(`${P}✖ 路径越界（只许仓库内）：${p}`);
+      process.exit(1);
+    }
+    return full;
+  };
   for (const arg of argv) {
     if (arg === "--dist") opts.dist = "";
-    else if (arg.startsWith("--dist=")) opts.dist = arg.slice("--dist=".length);
+    else if (arg.startsWith("--dist=")) opts.dist = contained(arg.slice("--dist=".length));
     else if (arg.startsWith("--url=")) opts.url = arg.slice("--url=".length);
-    else if (arg.startsWith("--budget=")) opts.budget = resolve(arg.slice("--budget=".length));
+    else if (arg.startsWith("--budget=")) opts.budget = contained(arg.slice("--budget=".length));
     else if (arg === "--json") opts.json = true;
   }
   return opts;

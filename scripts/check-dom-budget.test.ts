@@ -30,6 +30,18 @@ describe("countHtmlElements：数 DOM 元素，不数 flight 载荷里的转义�
     expect(countHtmlElements("<!-- <div> -->")).toBe(0);
     expect(countHtmlElements("")).toBe(0);
   });
+
+  it("对抗输入线性完成（CodeQL 188：剥块与计数都不许灾难性回溯）", () => {
+    // 大量未闭合 script 开标签：旧惰性量词正则在此形态上回溯爆炸
+    const evil = "<script".repeat(20000) + "<div>".repeat(20000);
+    const t0 = Date.now();
+    const n = countHtmlElements(evil);
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(n).toBeGreaterThan(0);
+    // 未闭合块之后的内容不计；闭合块占位各计 1
+    expect(countHtmlElements("<script>var a='<p>';</script><p>x</p>")).toBe(2);
+    expect(countHtmlElements("<style>.a{content:'<p>'}</style><p>x</p>")).toBe(2);
+  });
 });
 
 describe("evaluateDomBudget：旧实现回放判红，新实现判绿（R7）", () => {

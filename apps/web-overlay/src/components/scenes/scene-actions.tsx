@@ -215,13 +215,13 @@ function GeneratePanel() {
             }
           }}
           placeholder="例：给猫做一张生日海报 / 把播客剪成短视频"
-          className="h-10 w-full rounded-full border border-border bg-card px-4 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none sm:h-9"
+          className="h-10 w-full min-w-0 flex-1 rounded-full border border-border bg-card px-4 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none sm:h-9"
         />
         <button
           type="button"
           onClick={() => void submit()}
           disabled={loading}
-          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60 sm:min-h-9"
+          className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60 sm:min-h-9"
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Sparkles className="h-4 w-4" aria-hidden />}
           {loading ? '生成中' : '生成'}

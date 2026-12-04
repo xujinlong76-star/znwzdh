@@ -33,7 +33,7 @@ import {
   validateCanvasWidgets,
 } from "@navhub/core";
 import { canvasQualitySummary } from "@navhub/store";
-import { identityTrusted, requestIdentityOf, unauthorized, resolveCanonicalIdentity } from "./shared.ts";
+import { forbidden, identityTrusted, requestIdentityOf, unauthorized, resolveCanonicalIdentity, userDomainWriteAllowed } from "./shared.ts";
 import { replyQuotaBlocked, reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
 import type { AppContext } from "../context.ts";
 
@@ -375,6 +375,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       return { error: "缺少 userId 或 anonId" };
     }
     if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
+    if (!userDomainWriteAllowed(req as never)) return forbidden(reply, "此令牌缺少 write scope");
 
     const body = LlmProviderInputSchema.safeParse(req.body ?? {});
     if (!body.success) {
@@ -396,6 +397,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       return { error: "缺少 userId 或 anonId" };
     }
     if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
+    if (!userDomainWriteAllowed(req as never)) return forbidden(reply, "此令牌缺少 write scope");
     const config = await deleteUserLlmConfig(ctx, identity, req.ip);
     return { config };
   });
@@ -410,6 +412,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
         return { error: "缺少 userId 或 anonId" };
       }
       if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
+      if (!userDomainWriteAllowed(req as never)) return forbidden(reply, "此令牌缺少 write scope");
 
       const body = LlmProviderInputSchema.safeParse(req.body ?? {});
       if (!body.success) {
@@ -461,6 +464,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
         return { error: "缺少 userId 或 anonId" };
       }
       if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
+      if (!userDomainWriteAllowed(req as never)) return forbidden(reply, "此令牌缺少 write scope");
 
       const body = ChatBody.safeParse(req.body ?? {});
       if (!body.success) {
@@ -592,6 +596,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
         return { error: "缺少 userId 或 anonId" };
       }
       if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
+      if (!userDomainWriteAllowed(req as never)) return forbidden(reply, "此令牌缺少 write scope");
 
       const body = CanvasGenerateBody.safeParse(req.body ?? {});
       if (!body.success) {
@@ -778,6 +783,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
         return { error: "缺少 userId 或 anonId" };
       }
       if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
+      if (!userDomainWriteAllowed(req as never)) return forbidden(reply, "此令牌缺少 write scope");
       const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
 
       const body = PluginGenerateBody.safeParse(req.body ?? {});

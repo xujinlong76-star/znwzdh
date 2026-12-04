@@ -63,7 +63,7 @@ const headersFor = (identity: string) => ({
 // 每个请求换来源地址：令牌签发/收藏写各有独立限流桶，避免把限流 429 当授权断言失败
 let seq = 0;
 type InjectOpts = {
-  method: "GET" | "HEAD" | "POST" | "PATCH" | "DELETE";
+  method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE";
   url: string;
   headers?: Record<string, string>;
   payload?: unknown;
@@ -272,9 +272,9 @@ describe("鉴权模式：favorites 只到 read 门槛，过不了实例级 write
   let gseq = 0;
   const ginject = (opts: InjectOpts) =>
     gapp.inject({ ...opts, remoteAddress: `10.94.0.${(gseq++ % 200) + 3}` } as never);
-  const mint = async (scopes: string) => {
+  const mint = async (scopes: string, ownerIdentity = "github:gate-ai") => {
     const raw = "navhub_gate_" + randomUUID().replace(/-/g, "");
-    await gctx.repo.createApiToken({ name: "gate-" + scopes, tokenHash: hashToken(raw), scopes });
+    await gctx.repo.createApiToken({ name: "gate-" + scopes, tokenHash: hashToken(raw), scopes, ownerIdentity });
     return raw;
   };
 
@@ -298,6 +298,28 @@ describe("鉴权模式：favorites 只到 read 门槛，过不了实例级 write
     expect(scopeSatisfies(parseScopes("read,favorites"), "write")).toBe(false);
     expect(scopeSatisfies(parseScopes("read,write"), "write")).toBe(true);
     expect(scopeSatisfies(parseScopes("read"), "write")).toBe(false);
+  });
+
+  it("AI 用户端写接口统一要求 write scope，read/favorites 令牌全部拒绝", async () => {
+    const read = await mint("read", "github:gate-ai-read");
+    const fav = await mint("read,favorites", "github:gate-ai-fav");
+    const write = await mint("read,write", "github:gate-ai-write");
+    const cases: InjectOpts[] = [
+      { method: "PUT", url: "/api/user/ai/config", payload: {} },
+      { method: "DELETE", url: "/api/user/ai/config" },
+      { method: "POST", url: "/api/user/ai/config/test", payload: {} },
+      { method: "POST", url: "/api/user/ai/chat", payload: {} },
+      { method: "POST", url: "/api/user/ai/canvas/generate", payload: {} },
+      { method: "POST", url: "/api/user/ai/plugin/generate", payload: {} },
+    ];
+    for (const request of cases) {
+      for (const token of [read, fav]) {
+        const denied = await ginject({ ...request, headers: bearer(token) });
+        expect(denied.statusCode, request.method + " " + request.url).toBe(403);
+      }
+      const allowed = await ginject({ ...request, headers: bearer(write) });
+      expect(allowed.statusCode, request.method + " " + request.url).not.toBe(403);
+    }
   });
 
   it("验收 11c：favorites 令牌 read 门槛 200、write 门槛 403；write 令牌 201", async () => {

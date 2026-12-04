@@ -314,6 +314,12 @@ export function DiyDragProvider({
       // 仅排除浮动编辑胶囊条与原生按钮/输入框，让整卡任意空白/标题区域按住即拖。
       PointerSensor.configure({
         preventActivation(event, source) {
+          // Alt+起手是框选意图（bento-marquee-overlay 的 Alt 任意位置起手）：
+          // 传感器一旦激活，document 级 pointermove 会 stopPropagation，
+          // 框选的 window 级监听被饿死、选框永不出现（#335 DIY CI 3.3 红：
+          // 起手点落在拖拽把手时卡片拖拽抢先激活，本地 Chrome 渠道偶过、
+          // CI headless shell 恒败）。Alt 按下时拖拽一律让行框选。
+          if (event.altKey) return true
           const target = event.target
           if (!(target instanceof Element)) return false
           if (source.type === 'card') {

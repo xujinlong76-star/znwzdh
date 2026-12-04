@@ -498,18 +498,18 @@ function EmptyResults({
         </div>
       ) : null}
       <nav aria-label="浏览入口" className="flex flex-wrap gap-x-4 gap-y-2 border-t border-border/60 pt-3 text-xs">
-        <Link className="text-primary hover:underline" href="/category">
+        <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/category">
           按分类浏览
         </Link>
-        <Link className="text-primary hover:underline" href="/tags">
+        <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/tags">
           按标签浏览
         </Link>
-        <Link className="text-primary hover:underline" href="/sites">
+        <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/sites">
           全部站点目录
         </Link>
         {q ? (
           <Link
-            className="inline-flex items-center gap-1 text-blue-700 dark:text-blue-400 hover:underline font-medium"
+            className="inline-flex min-h-6 items-center gap-1 py-1 text-blue-700 dark:text-blue-400 hover:underline font-medium"
             href={`/videos?q=${encodeURIComponent(q)}`}
           >
             <MonitorPlay className="w-3.5 h-3.5" />
@@ -519,7 +519,7 @@ function EmptyResults({
         {/* P1-3：零结果页的插件出口——不依赖插件取数成败，始终可点去市场搜 */}
         {q ? (
           <Link
-            className="inline-flex items-center gap-1 text-primary hover:underline font-medium"
+            className="inline-flex min-h-6 items-center gap-1 py-1 text-primary hover:underline font-medium"
             href={`/marketplace?q=${encodeURIComponent(q)}`}
           >
             <Store className="w-3.5 h-3.5" />
@@ -728,7 +728,7 @@ function SearchRelatedTags({
         <Link
           key={t.slug}
           href={searchHref({ q: q || undefined, tag: t.slug, category, facets })}
-          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-muted/60 hover:bg-primary/10 hover:text-primary border border-border/60 transition-colors text-muted-foreground"
+          className="inline-flex min-h-6 items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-muted/60 hover:bg-primary/10 hover:text-primary border border-border/60 transition-colors text-muted-foreground"
           title={`${t.count} 个命中站点包含此标签`}
         >
           <span>#{t.name}</span>
@@ -1045,16 +1045,16 @@ export function SearchResults({
                   与热词共存、重叠词排重）。放热词之后，避免后加载的个人区把已渲染的热词顶下去。 */}
               <RecentSearchChips hotwords={hotwords} />
               <nav aria-label="浏览入口" className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs">
-                <Link className="text-primary hover:underline" href="/category">
+                <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/category">
                   按分类浏览
                 </Link>
-                <Link className="text-primary hover:underline" href="/tags">
+                <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/tags">
                   按标签浏览
                 </Link>
-                <Link className="text-primary hover:underline" href="/sites">
+                <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/sites">
                   全部站点目录
                 </Link>
-                <Link className="text-primary hover:underline" href="/collections">
+                <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/collections">
                   精选专题
                 </Link>
               </nav>

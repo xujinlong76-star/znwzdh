@@ -10,7 +10,7 @@ export const LDP_SAMPLE_COUNT = 200
 export const LDP_HISTOGRAM_BINS = 10
 export const LDP_NOISE_THRESHOLD = 0.5
 
-export interface LdpDimensionSample {
+interface LdpDimensionSample {
   index: number
   original: number
   mean: number

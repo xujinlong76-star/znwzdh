@@ -14,7 +14,7 @@ export function bumpVisitCount(raw: string | null): number {
 export function installDismissedUntil(now: number): number {
   return now + INSTALL_DISMISS_DAYS * 86_400_000
 }
-export interface InstallOfferInput {
+interface InstallOfferInput {
   visits: number
   dismissedUntil: number
   now: number

@@ -51,7 +51,7 @@ const FESTIVALS: Record<string, string> = {
   '9-9': '重阳节',
 }
 
-export type LunarParts = { month: number; day: number; leap: boolean }
+type LunarParts = { month: number; day: number; leap: boolean }
 
 function parseMonthName(name: string): { month: number; leap: boolean } | null {
   let leap = false

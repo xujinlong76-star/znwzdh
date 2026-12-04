@@ -5,7 +5,7 @@
  * 统一收敛成 `<provider>:<id>`，与中枢 users.id（/api/users/sync 的返回值）一致。
  */
 
-export interface SessionUserLike {
+interface SessionUserLike {
   id?: string | null
   provider?: string | null
 }

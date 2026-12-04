@@ -23,7 +23,7 @@ const ANON_PATTERN = /^anon-[A-Za-z0-9_-]{8,64}$/
 
 export const ANON_COOKIE = 'navhub_anon'
 
-export type HubIdentityVerdict =
+type HubIdentityVerdict =
   | { kind: 'session'; identity: string }
   | { kind: 'anon'; identity: string }
   | { kind: 'anonymous' }

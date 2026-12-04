@@ -156,7 +156,7 @@ function MiniSimilarityRing({ percent, strokeClass }: { percent: number; strokeC
   )
 }
 
-export interface SearchPaletteSimilarTabProps {
+interface SearchPaletteSimilarTabProps {
   query: string
   onQueryChange: (next: string) => void
   /** 外部（例如按 Enter 或跨模式跳转）触发的查询指令 */

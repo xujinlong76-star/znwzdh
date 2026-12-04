@@ -10,7 +10,7 @@ import type { HubSceneSummary, SceneCost, SceneGroupId, SceneLevel } from '@/lib
  * 它不是第二份场景清单，只是 24 个 id 到 5 个分类的兼容映射。
  */
 
-export interface SceneGroupTab {
+interface SceneGroupTab {
   id: SceneGroupId | 'all'
   title: string
 }

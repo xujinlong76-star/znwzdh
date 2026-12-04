@@ -14,7 +14,7 @@ import { safeHref } from '@/lib/safe-url'
 import { describeResurfaced, staleBadgeLabel, type ResurfacedFavorite } from '@/lib/resurface'
 import { SiteFavicon } from '@/components/site-favicon'
 
-export interface ResurfaceRowProps {
+interface ResurfaceRowProps {
   item: ResurfacedFavorite
   /**
    * 登录态（文案分流用，默认 false = 匿名口径）：登录用户按本机 + 云端合并

@@ -94,7 +94,7 @@ function safeHostname(url: string): string {
   }
 }
 
-export interface SearchPaletteAiTabProps {
+interface SearchPaletteAiTabProps {
   query: string
   onQueryChange: (next: string) => void
   /** 外部通过快捷胶囊或跨模式切换传入的自动执行请求（seq 变化即执行） */

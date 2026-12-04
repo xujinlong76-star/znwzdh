@@ -8,7 +8,7 @@ import type { SceneGroupId } from '@/lib/server/scenes'
  * 颜色只做微弱区分（10% 透明度底 + 同色系文字），不抢卡片本身的克制感；
  * 深浅色模式都靠 `text-<color>-700 dark:text-<color>-300` 这一对兜住对比度。
  */
-export interface SceneGroupStyle {
+interface SceneGroupStyle {
   Icon: LucideIcon
   /** 图标底纹（卡片左上角小方块） */
   tile: string

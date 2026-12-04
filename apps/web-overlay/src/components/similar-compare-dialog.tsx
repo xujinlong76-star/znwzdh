@@ -19,7 +19,7 @@ import {
   pricingTierLabel,
 } from '@/lib/similar-helpers'
 
-export interface SimilarCompareDialogProps {
+interface SimilarCompareDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   target: HubSimilarTargetProfile | null

@@ -70,7 +70,7 @@ const SIBLING_LINKS = 8
 const CHILD_LINKS = 14
 const TAG_LINKS = 5
 
-export type CategoryPageData = {
+type CategoryPageData = {
   categories: HubCategory[] | null
   category: HubCategory | null
   res: { hits: Array<{ site: HubSite | null }>; hasMore?: boolean } | null

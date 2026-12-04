@@ -21,7 +21,7 @@ import { auditLevelToneClasses } from '@/lib/plugins/audit-report-view'
 import { formatLayoutReport } from '@/lib/modular/layout-report'
 import { AiPluginStudioModal } from '@/components/plugins/ai-plugin-studio-modal'
 
-export interface DetailModalsProps {
+interface DetailModalsProps {
   plugin: HubPluginItem
   identity: string
   loading: boolean

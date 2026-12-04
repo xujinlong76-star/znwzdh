@@ -45,7 +45,7 @@ import type { RuleAction } from '@/lib/trajectory-hit';
 type SamplePoint = { x: number; y: number; t: number };
 
 // 命中日志条目：只存目标 URL + 数字指标，不存坐标序列。
-export type TrajectoryHitLogEntry = {
+type TrajectoryHitLogEntry = {
   time: string;
   url: string;
   speed: number;

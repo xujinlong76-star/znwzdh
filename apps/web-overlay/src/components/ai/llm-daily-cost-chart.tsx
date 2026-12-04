@@ -41,7 +41,7 @@ export const MODEL_PALETTE = [
 /** 累计花费线：焦点色，与冷色堆叠明确分开 */
 export const COST_LINE_COLOR = '#e11d48'
 
-export interface DailyChartModel {
+interface DailyChartModel {
   /** 图例/堆叠顺序：按窗口内总调用数降序，各日同序堆叠（同模型不换层） */
   models: Array<{ model: string; color: string; totalCalls: number; totalCostRmb: number | null }>
   days: Array<{

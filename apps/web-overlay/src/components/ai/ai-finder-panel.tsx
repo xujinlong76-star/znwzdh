@@ -149,7 +149,7 @@ function SiteCard({
   )
 }
 
-export interface AiFinderPanelProps {
+interface AiFinderPanelProps {
   /** 从首页融合条放大到弹窗时透传的初始查询词，挂载后自动跑一次 */
   initialQuery?: string
   /** 融合弹窗下点击推荐站点上的「找相似平替」回调，一键切到相似站雷达 */

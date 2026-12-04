@@ -3,7 +3,7 @@
  * 用户或管理员选择预设后，可一键自动填充显示名称、Base URL、模型 ID 与策略。
  */
 
-export interface ProviderPreset {
+interface ProviderPreset {
   id: string
   name: string
   label: string

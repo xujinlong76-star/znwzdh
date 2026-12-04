@@ -88,10 +88,9 @@ overrides:
   # pnpm 字段搬进 workspace 配置、真正生效后，生产面 audit 立刻红灯）。
   nanoid@<4: 3.3.18
   sharp: '>=0.35.5'
-  # dompurify：5 条 Low（IN_PLACE / SAFE_FOR_TEMPLATES / xhtml+xml SMIL 绕过，
-  #   修复版均 >=3.4.17）。唯一来源 monaco-editor@0.57.0（生产依赖）精确钉 3.4.15，
-  #   且 monaco npm 最新仍是 0.57.0，无父包升级路径，只能用 override 抬到最新 3.x 补丁版。
-  dompurify: 3.4.18
+  # dompurify override 已随 monaco-editor 退场移除（2026-12-04 依赖清理）：
+  # 原唯一来源 monaco-editor@0.57.0 精确钉 3.4.15（5 条 Low，修复版 >=3.4.17），
+  # monaco 移除后锁文件无 dompurify，此 override 失去对象。
   # minimatch：CVE-2026-118764 / GHSA-g3hv-75wg-m249（globparts 放大 DoS），
   #   影响 >=7.0.0 <11.0.1，修复版仅 11.0.1+，10.2.6 无补丁。
   #   10.x 分支（@ts-morph/common ^10.0.1）只能用范围选择器 override 抬到 11.0.9：

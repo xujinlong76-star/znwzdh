@@ -452,7 +452,7 @@ function createResponsePipeline(
   const transforms: Transform[] = [createLimitTransform(maxBytes), ...(decoders ?? [])]
   if (decoders && decoders.length > 0) transforms.push(createLimitTransform(maxBytes))
   const destination = new PassThrough()
-  pipeline(incoming, ...transforms, destination, (error) => {
+  pipeline([incoming, ...transforms, destination], (error) => {
     if (error) onError(error)
   })
   return { stream: destination, headers: responseHeaders }

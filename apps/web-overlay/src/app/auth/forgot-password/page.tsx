@@ -57,7 +57,8 @@ export default function ForgotPasswordPage() {
     <main id="main-content" className="min-h-screen w-full bg-background flex items-center justify-center p-4">
       <Card className="w-full max-w-[400px] border-border/70 shadow-lg backdrop-blur-sm">
         <CardHeader className="space-y-1 pb-4">
-          <CardTitle className="text-xl sm:text-2xl text-center font-bold tracking-tight">重置密码</CardTitle>
+          {/* 页级 h1（DS1204-A2）：CardTitle 渲染 h3，此前无 h1 */}
+          <h1 className="text-xl sm:text-2xl text-center font-bold leading-none tracking-tight">重置密码</h1>
           <CardDescription className="text-center text-xs sm:text-sm">
             输入注册邮箱，我们会发送重置链接
           </CardDescription>

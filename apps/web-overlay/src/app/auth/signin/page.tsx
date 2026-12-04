@@ -15,7 +15,6 @@ import {
   CardDescription,
   CardFooter,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card"
 import { ShieldCheck, KeyRound, ArrowLeft, AlertCircle, CheckCircle2, Sparkles, Lock, User } from 'lucide-react'
 import { NETWORK_FAILURE_STATUS, describeSignInFailure, isSignInSuccess } from '@/lib/signin-failure'
@@ -205,9 +204,10 @@ function SignInContent() {
 
           <Card className="border-border/70 shadow-lg backdrop-blur-sm">
             <CardHeader className="space-y-1 pb-4">
-              <CardTitle className="text-xl sm:text-2xl text-center font-bold tracking-tight">
+              {/* 页级 h1（DS1204-A2）：CardTitle 渲染 h3，登录页此前无 h1 */}
+              <h1 className="text-xl sm:text-2xl text-center font-bold leading-none tracking-tight">
                 登录管理后台
-              </CardTitle>
+              </h1>
               <CardDescription className="text-center text-xs sm:text-sm">
                 请验证管理员凭证以访问系统控制台
               </CardDescription>

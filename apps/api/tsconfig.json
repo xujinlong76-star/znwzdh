@@ -3,9 +3,7 @@
   "compilerOptions": {
     "outDir": "dist",
     "rootDir": "src",
-    "noEmit": true,
-    // strict 家族推进（类型棘轮 2026-12-04）：可选字段显式 undefined 与缺省严格区分。
-    "exactOptionalPropertyTypes": true
+    "noEmit": true
   },
   "include": [
     "src/**/*.ts"

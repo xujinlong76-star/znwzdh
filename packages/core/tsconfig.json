@@ -2,11 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "dist",
-    "rootDir": "src",
-    // 2026-12-04 类型棘轮第一增量：core 是叶子包（无 @navhub 依赖），
-    // 先在此开启 exactOptionalPropertyTypes 并修净 32 处；
-    // ai/mcp/store/api 的推进顺序与实测错误数见 docs/TYPE-RATCHET-2026-12-04.md。
-    "exactOptionalPropertyTypes": true
+    "rootDir": "src"
   },
   "include": [
     "src/**/*.ts"

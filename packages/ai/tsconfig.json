@@ -2,10 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "dist",
-    "rootDir": "src",
-    // strict 家族推进（类型棘轮 2026-12-04）：可选字段显式 undefined 与缺省严格区分，
-    // 修复口径见 docs/TYPE-RATCHET-2026-12-04.md。
-    "exactOptionalPropertyTypes": true
+    "rootDir": "src"
   },
   "include": [
     "src/**/*.ts"

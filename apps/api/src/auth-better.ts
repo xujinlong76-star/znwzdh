@@ -15,7 +15,7 @@
  *  3. 会话读取：readSessionForProxy —— fail-closed（无 cookie / 验签失败 / 字段缺失
  *     → null），并做 token.sub !== session.user.id 的防串号等价校验。
  */
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { hashPassword as modernHashPassword, verifyPassword as modernVerifyPassword } from "better-auth/crypto";
@@ -197,7 +197,25 @@ export function createBetterAuth(ctx: AppContext): BetterAuthHost {
     },
     user: {
       additionalFields: {
-        passwordVersion: { type: "number", required: false, input: false },
+        // defaultValue 0：新注册用户必须有数值口令版本，否则 readSessionGovernance
+        // fail-closed 恒拒（auth-nh/session 401），管理员会话全员不可达。
+        passwordVersion: { type: "number", required: false, input: false, defaultValue: 0 },
+      },
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          // 治理字段在会话创建时落库：无 sid 的会话过不了 verifyAdminSession
+          // 的吊销核对（③ 无 sid → 拒绝），issuedAt 供 90 天硬期限与吊销点比对。
+          before: async (session) => ({
+            data: {
+              ...session,
+              sid: session.sid ?? randomUUID(),
+              // issued_at 列是 drizzle timestamp_ms：必须给 Date，给毫秒数会 500
+              issuedAt: session.issuedAt ?? new Date(),
+            },
+          }),
+        },
       },
     },
   };
@@ -224,7 +242,7 @@ export interface SessionGovernance {
 export function readSessionGovernance(
   session: {
     user?: { id?: string; email?: string | null; name?: string | null; passwordVersion?: number | null };
-    session?: { sid?: string | null; issuedAt?: number | null };
+    session?: { sid?: string | null; issuedAt?: number | Date | string | null };
   } | null,
   tokenSubject: string | null | undefined,
 ): SessionGovernance | null {
@@ -233,10 +251,20 @@ export function readSessionGovernance(
   if (typeof userId !== "string" || userId.length === 0) return null;
   // 防串号：token.sub !== session.user.id 的等价校验（ADR §3 层 2 硬条款）。
   if (!sameIdentity(tokenSubject, userId)) return null;
-  const pv = session.user.passwordVersion;
+  const pvRaw = session.user.passwordVersion;
+  // password_version 列可空（迁移期老用户）：null 按 0 语义（与
+  // findBetterAuthUserByIdentity 的 ?? 0 一致）；非数值脏数据仍 fail-closed。
+  const pv = pvRaw == null ? 0 : pvRaw;
   if (typeof pv !== "number" || !Number.isFinite(pv)) return null;
   const sid = session.session.sid;
-  const issued = session.session.issuedAt;
+  const issuedRaw = session.session.issuedAt;
+  // issued_at 是 timestamp_ms 列：getSession 可能回 Date 或毫秒数，统一成毫秒数
+  const issued =
+    issuedRaw instanceof Date
+      ? issuedRaw.getTime()
+      : typeof issuedRaw === "string"
+        ? Date.parse(issuedRaw)
+        : issuedRaw;
   const email = session.user.email;
   const name = session.user.name;
   return {

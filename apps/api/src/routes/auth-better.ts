@@ -95,7 +95,20 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
       if (!gov) {
         return jsonResponse(401, { error: "未授权：无有效会话或身份不匹配" });
       }
-      return jsonResponse(200, gov);
+      // provider 供 Web 侧 canonicalUserId 收敛身份（better-auth 邮箱用户
+      // provider_id='credential'；缺省时 Web 会误加 github: 前缀致吊销核对串号）。
+      let provider: string | null = null;
+      try {
+        const rows = await ctx.repo.raw(
+          "SELECT provider_id FROM account WHERE user_id = ? ORDER BY created_at ASC LIMIT 1",
+          [gov.userId],
+        );
+        const pid = rows[0]?.provider_id;
+        provider = typeof pid === "string" && pid.length > 0 ? pid : null;
+      } catch {
+        provider = null;
+      }
+      return jsonResponse(200, { ...gov, provider });
     }
     if (url.pathname === PROVIDERS_PATH) {
       // 登录页探测可用登录方式（DS1204-A1）。此路径是 next-auth 时代的契约，

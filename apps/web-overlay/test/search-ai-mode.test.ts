@@ -62,7 +62,13 @@ describe('模式记忆 read/writeSearchAiMode', () => {
 })
 
 describe('SearchPalette 接线（源码守卫）', () => {
-  const src = overlaySource('src/components/search-palette.tsx')
+  // 2026-12-03 巨型组件拆分批一：键盘处理迁至 use-palette-keyboard.ts；
+  // 守卫读入口+键盘 hook 合并源码，断言意图不变。
+  const src =
+    overlaySource('src/components/search-palette.tsx') +
+    overlaySource('src/components/search-palette/use-palette-keyboard.ts') +
+    overlaySource('src/components/search-palette/palette-chrome.tsx') +
+    overlaySource('src/components/search-palette/use-discovery-modes.ts')
 
   it('搜索框里有 AI 切换按钮（aria-pressed 标明开/关）', () => {
     expect(src).toContain('aria-pressed={aiMode}')

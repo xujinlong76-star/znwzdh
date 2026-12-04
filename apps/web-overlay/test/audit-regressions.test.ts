@@ -63,8 +63,10 @@ describe('深度审计前端回归', () => {
   })
 
   it('插件检索接收 AbortSignal，查询变化与卸载都会取消', () => {
-    const api = overlaySource('src/lib/navhub-api.ts')
-    const palette = overlaySource('src/components/search-palette.tsx')
+    // 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/plugins.ts，读入口+子模块合并源码，断言意图不变。
+    const api = overlaySource('src/lib/navhub-api.ts') + overlaySource('src/lib/navhub-api/plugins.ts')
+    // 2026-12-04 补齐批一遗漏迁移：插件检索的 AbortController 取消逻辑随 SearchPalette 拆分迁至 use-search-fetch.ts。
+    const palette = overlaySource('src/components/search-palette.tsx') + overlaySource('src/components/search-palette/use-search-fetch.ts')
     const spotlight = overlaySource('src/components/search/spotlight-modal.tsx')
     expect(api).toContain('signal?: AbortSignal')
     expect(api).toContain('`/api/plugins/search?${sp.toString()}`, signal')

@@ -23,7 +23,13 @@ function repoRoot(): string {
 }
 
 const ROOT = repoRoot();
-const palette = readFileSync(join(ROOT, "apps/web-overlay/src/components/search-palette.tsx"), "utf8");
+// 2026-12-03 巨型组件拆分批一：双路召回与 onDegraded 接线迁至
+// search-palette/use-search-fetch.ts；palette 读入口+数据层合并源码，
+// 本文件关于 SearchPalette 的断言意图不变。
+const palette =
+  readFileSync(join(ROOT, "apps/web-overlay/src/components/search-palette.tsx"), "utf8") +
+  readFileSync(join(ROOT, "apps/web-overlay/src/components/search-palette/use-search-fetch.ts"), "utf8") +
+  readFileSync(join(ROOT, "apps/web-overlay/src/components/search-palette/palette-chrome.tsx"), "utf8");
 const spotlight = readFileSync(join(ROOT, "apps/web-overlay/src/components/search/spotlight-modal.tsx"), "utf8");
 
 describe("searchChannelStatus：失败与语义回退是两件事", () => {

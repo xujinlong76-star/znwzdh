@@ -165,7 +165,9 @@ describe('拼音第二通道接线（04 §1.4）', () => {
 
 describe('IME 三件套与明示行接线守卫（04 §5/§2.2，源码守卫）', () => {
   it('search-palette：onSearchKeyDown 顶部有 composing 守卫，且早于 aiMode 分支', () => {
-    const src = overlaySource('src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：onSearchKeyDown 迁至 use-palette-keyboard.ts，
+    // 断言对象随代码迁移，意图不变。
+    const src = overlaySource('src/components/search-palette/use-palette-keyboard.ts')
     const guardAt = src.indexOf('if (e.nativeEvent.isComposing || e.keyCode === 229) return')
     expect(guardAt).toBeGreaterThan(-1)
     const aiAt = src.indexOf("if (e.key === 'Enter' && aiMode)", guardAt)
@@ -173,7 +175,12 @@ describe('IME 三件套与明示行接线守卫（04 §5/§2.2，源码守卫）
   })
 
   it('search-palette：Input 有 compositionstart/end，组词期不清空旧结果、完成后跳过防抖', () => {
-    const src = overlaySource('src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：组词守卫的防抖侧迁至 use-search-fetch.ts，
+    // 输入框 composition 处理留在入口；读两文件合并源码，断言意图不变。
+    const src =
+      overlaySource('src/components/search-palette.tsx') +
+      overlaySource('src/components/search-palette/use-search-fetch.ts') +
+      overlaySource('src/components/search-palette/palette-chrome.tsx')
     expect(src).toContain('onCompositionStart')
     expect(src).toContain('onCompositionEnd')
     expect(src).toContain('isComposingRef.current = true')
@@ -184,13 +191,18 @@ describe('IME 三件套与明示行接线守卫（04 §5/§2.2，源码守卫）
   })
 
   it('search-palette：未知前缀与模板无占位符两行明示文案一字不差', () => {
-    const src = overlaySource('src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：明示行迁至 palette-results-panel.tsx，
+    // 断言对象随代码迁移，意图不变。
+    const src = overlaySource('src/components/search-palette/palette-results-panel.tsx')
     expect(src).toContain('未找到前缀 “{quicklinkMatch.prefix}”，按 Enter 按普通搜索')
     expect(src).toContain('快捷链接模板缺少占位符，无法填入查询词')
   })
 
   it('search-palette：parseOmniCommand 是薄壳（只调 matchQuicklinkCommand，无正则、无引擎表）', () => {
-    const src = overlaySource('src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：parseOmniCommand 随基础件迁至
+    // search-palette/palette-primitives.tsx，断言对象随代码迁移，
+    // 断言意图不变（薄壳：只调 matchQuicklinkCommand、无正则、无引擎表）。
+    const src = overlaySource('src/components/search-palette/palette-primitives.tsx')
     expect(src).toContain('const hit = matchQuicklinkCommand(raw, [])')
     expect(src).not.toContain('export const OMNI_ENGINES')
     const start = src.indexOf('export function parseOmniCommand')
@@ -206,12 +218,18 @@ describe('IME 三件套与明示行接线守卫（04 §5/§2.2，源码守卫）
     for (const prefix of ['g', 'google', 'gh', 'github', 'npm', 'bing', 'mdn', 'baidu', 'bd']) {
       expect(src).toContain(`quickPrefix: '${prefix}'`)
     }
-    const palette = overlaySource('src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：结果面板 JSX 迁至 palette-results-panel.tsx，
+    // 读入口+结果面板合并源码，断言意图不变。
+    const palette =
+      overlaySource('src/components/search-palette.tsx') +
+      overlaySource('src/components/search-palette/palette-results-panel.tsx')
     expect(palette).not.toContain('export const OMNI_ENGINES')
   })
 
   it('search-palette：拼音触发加载只在拉丁查询 + 面板打开时', () => {
-    const src = overlaySource('src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：拼音触发 effect 迁至 use-search-fetch.ts，
+    // 断言对象随代码迁移，意图不变。
+    const src = overlaySource('src/components/search-palette/use-search-fetch.ts')
     expect(src).toContain('if (!isLatinQuery(query)) return')
     expect(src).toContain('void ensurePinyinLoaded().then((ok) => {')
     expect(src).toContain('if (!cancelled && ok) setPinyinReady(true)')

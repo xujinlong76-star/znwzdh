@@ -910,7 +910,8 @@ describe('确认对话框与备份弹窗：导入来源有自己的文案与入�
 
 describe('W2：搜索面板与本机备份的诚实接线（预设密度 / 导入确认 / 还原报数）', () => {
   it('搜索面板应用预设时把密度回调传进去，toast 只在密度落地后才敢提密度', () => {
-    const palette = overlayFile('src/components/search-palette.tsx')
+    // 2026-12-04 补齐批一遗漏迁移：DIY 预设/导入动作迁至 use-palette-actions.ts，空查询编辑按钮迁至 palette-empty-panel.tsx，读入口+子模块合并源码，意图不变。
+    const palette = overlayFile('src/components/search-palette.tsx') + overlayFile('src/components/search-palette/use-palette-actions.ts') + overlayFile('src/components/search-palette/palette-empty-panel.tsx')
     expect(palette).toContain('useDensity')
     expect(palette).toContain('applyDIYPreset(presetId, (d) => {')
     expect(palette).toContain('densityApplied')
@@ -918,7 +919,8 @@ describe('W2：搜索面板与本机备份的诚实接线（预设密度 / 导�
   })
 
   it('搜索面板 ⌘K 导入走 stageImportForConfirm，不再直接 importDIYConfig 一把应用', () => {
-    const palette = overlayFile('src/components/search-palette.tsx')
+    // 2026-12-04 补齐批一遗漏迁移：DIY 预设/导入动作迁至 use-palette-actions.ts，空查询编辑按钮迁至 palette-empty-panel.tsx，读入口+子模块合并源码，意图不变。
+    const palette = overlayFile('src/components/search-palette.tsx') + overlayFile('src/components/search-palette/use-palette-actions.ts') + overlayFile('src/components/search-palette/palette-empty-panel.tsx')
     const body = palette.slice(
       palette.indexOf('const handleDiyImportFile'),
       palette.indexOf('const matchedDiyActions'),
@@ -929,7 +931,8 @@ describe('W2：搜索面板与本机备份的诚实接线（预设密度 / 导�
   })
 
   it('搜索面板空查询的编辑按钮 kbd 是 Ctrl/⌘+E，不是裸 E', () => {
-    const palette = overlayFile('src/components/search-palette.tsx')
+    // 2026-12-04 补齐批一遗漏迁移：DIY 预设/导入动作迁至 use-palette-actions.ts，空查询编辑按钮迁至 palette-empty-panel.tsx，读入口+子模块合并源码，意图不变。
+    const palette = overlayFile('src/components/search-palette.tsx') + overlayFile('src/components/search-palette/use-palette-actions.ts') + overlayFile('src/components/search-palette/palette-empty-panel.tsx')
     expect(palette).toContain("{isEditingLayout ? 'Esc' : 'Ctrl/⌘+E'}")
     expect(palette).not.toContain("{isEditingLayout ? 'Esc' : 'E'}")
   })

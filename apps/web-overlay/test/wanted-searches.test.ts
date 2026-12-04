@@ -123,7 +123,11 @@ describe("我的待找列表页", () => {
 });
 
 describe("零结果面板新动作分发（search-palette）", () => {
-  const src = overlaySource("src/components/search-palette.tsx");
+  // 2026-12-03 巨型组件拆分批一：runPanelAction 迁至 use-palette-intents.ts、
+  // 新建收藏弹窗留在入口；读两文件合并源码，意图不变。
+  const src =
+    overlaySource("src/components/search-palette/use-palette-intents.ts") +
+    overlaySource("src/components/search-palette.tsx");
 
   it("runPanelAction 有 save-wanted / save-favorite 分支", () => {
     expect(src).toContain("action.kind === 'save-wanted'");

@@ -161,7 +161,14 @@ describe("planSearchPanel：真零结果也必须有出口", () => {
 });
 
 describe("search-palette 源码：竞态与矛盾文案的回归守卫", () => {
-  const src = overlayFile("src/components/search-palette.tsx");
+  // 2026-12-03 巨型组件拆分批一：防抖检索/分页/竞态守卫迁至
+  // search-palette/use-search-fetch.ts；本组断言横跨渲染层与数据层，
+  // 读两文件合并源码，断言意图不变。
+  const src =
+    overlayFile("src/components/search-palette.tsx") +
+    overlayFile("src/components/search-palette/use-search-fetch.ts") +
+    overlayFile("src/components/search-palette/palette-results-panel.tsx") +
+    overlayFile("src/components/search-palette/palette-chrome.tsx");
 
   it("提示块由 planSearchPanel 决定，不再手写矛盾的双重渲染", () => {
     expect(src).toContain("planSearchPanel({");
@@ -220,7 +227,9 @@ describe("search-palette 源码：竞态与矛盾文案的回归守卫", () => {
 
 describe("A11：三处零结果入口共用同一对出口（AI 找站 + 投稿收录）", () => {
   it("首页搜索面板：ai-find 动作唤起抽屉并把完整查询词发过去", () => {
-    const palette = overlayFile("src/components/search-palette.tsx");
+    // 2026-12-03 巨型组件拆分批一：runPanelAction 迁至 use-palette-intents.ts，
+    // 断言对象随代码迁移，意图不变。
+    const palette = overlayFile("src/components/search-palette/use-palette-intents.ts");
     expect(palette).toContain("openCopilot({ query: q, source: 'programmatic' })");
     expect(palette).toContain("action.kind === 'ai-find'");
   });

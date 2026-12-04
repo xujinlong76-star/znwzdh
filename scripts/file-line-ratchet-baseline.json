@@ -1,0 +1,261 @@
+{
+  "threshold": 1000,
+  "files": {
+    "apps/web-overlay/src/app/favorites/page.tsx": {
+      "lines": 3162,
+      "batch": "批四（页面级巨石拆分）"
+    },
+    "apps/web-overlay/src/components/plugins/plugin-url-health-panel.tsx": {
+      "lines": 3113,
+      "batch": "批四（面板级巨石拆分）"
+    },
+    "packages/core/src/rest-responses.ts": {
+      "lines": 2961,
+      "batch": "批六（ADR-0010 契约拆分）"
+    },
+    "packages/store/src/repository/plugins.ts": {
+      "lines": 2950,
+      "batch": "批六（仓储域拆分）"
+    },
+    "apps/api/src/jobs.ts": {
+      "lines": 2649,
+      "batch": "批六（与 jobs/ 子目录职责切分）"
+    },
+    "apps/web-overlay/src/components/navigation-content.tsx": {
+      "lines": 2637,
+      "batch": "批五（首页内容巨石拆分）"
+    },
+    "packages/store/src/repository.ts": {
+      "lines": 2566,
+      "batch": "批三（Repository 接口抽取断环）"
+    },
+    "apps/web-overlay/src/lib/growth.ts": {
+      "lines": 2586,
+      "batch": "批六（与 growth-lazy 互引一并治理）"
+    },
+    "apps/web-overlay/src/hooks/useFavorites.ts": {
+      "lines": 2373,
+      "batch": "批六（hook 拆分）"
+    },
+    "apps/web-overlay/src/components/search/spotlight-modal.tsx": {
+      "lines": 2230,
+      "batch": "批五（搜索控制台拆分）"
+    },
+    "apps/web-overlay/src/components/bookmark-importer.tsx": {
+      "lines": 2171,
+      "batch": "批五（导入器拆分）"
+    },
+    "packages/store/src/migrate.ts": {
+      "lines": 2169,
+      "batch": "未排期"
+    },
+    "apps/api/src/routes/plugin-audit.ts": {
+      "lines": 2086,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/lib/modular/use-home-diy.ts": {
+      "lines": 2006,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/site-favicon.tsx": {
+      "lines": 1965,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/lib/modular/workspace-layout-v2.ts": {
+      "lines": 1919,
+      "batch": "未排期"
+    },
+    "packages/store/src/driver.ts": {
+      "lines": 1925,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/navigation-category-section.tsx": {
+      "lines": 1914,
+      "batch": "未排期"
+    },
+    "apps/api/src/routes/me.ts": {
+      "lines": 1829,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/app/admin/plugins/page.tsx": {
+      "lines": 1825,
+      "batch": "未排期"
+    },
+    "packages/store/src/repository/sites.ts": {
+      "lines": 1928,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/video-player-page.tsx": {
+      "lines": 1765,
+      "batch": "未排期"
+    },
+    "packages/store/src/search.ts": {
+      "lines": 1745,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/site-detail-view.tsx": {
+      "lines": 1725,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/video-content.tsx": {
+      "lines": 1648,
+      "batch": "未排期"
+    },
+    "packages/ai/src/ssrf.ts": {
+      "lines": 1618,
+      "batch": "未排期"
+    },
+    "apps/api/src/storage.ts": {
+      "lines": 1617,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/navigation-card.tsx": {
+      "lines": 1618,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/lib/exam-calendar.ts": {
+      "lines": 1584,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/lib/modular/home-diy-storage.ts": {
+      "lines": 1573,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/lib/speculative.ts": {
+      "lines": 1547,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/app/admin/sitelist/page.tsx": {
+      "lines": 1538,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/similar-sites-explorer.tsx": {
+      "lines": 1985,
+      "batch": "未排期"
+    },
+    "packages/ai/src/llm.ts": {
+      "lines": 1464,
+      "batch": "未排期"
+    },
+    "packages/core/src/plugin-manifest.ts": {
+      "lines": 1458,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/app/admin/AdminDashboardClient.tsx": {
+      "lines": 1454,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/lib/plugins/plugin-manifest.ts": {
+      "lines": 1453,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/ecosystem-graph.tsx": {
+      "lines": 1453,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/lib/video-multi-platform-harvester.ts": {
+      "lines": 1381,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/navigation-card-variants.tsx": {
+      "lines": 1351,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/lib/modular/diy-presets.ts": {
+      "lines": 1266,
+      "batch": "未排期"
+    },
+    "scripts/pre-push-check.mjs": {
+      "lines": 1213,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/app/search/search-results.tsx": {
+      "lines": 1182,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/app/marketplace/[slug]/plugin-detail-view.tsx": {
+      "lines": 1148,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/site-peek-dialog.tsx": {
+      "lines": 1143,
+      "batch": "未排期"
+    },
+    "apps/api/src/llm-config.ts": {
+      "lines": 1139,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/home-diy-toolbar.tsx": {
+      "lines": 1130,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/home-diy-backup-dialog.tsx": {
+      "lines": 1121,
+      "batch": "未排期"
+    },
+    "scripts/taxonomy-migrate.mjs": {
+      "lines": 1105,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/user-center/settings-panel.tsx": {
+      "lines": 1101,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/plugin-market-board.tsx": {
+      "lines": 1091,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/home-diy-outline-dialog.tsx": {
+      "lines": 1083,
+      "batch": "未排期"
+    },
+    "apps/api/src/routes/recipes.ts": {
+      "lines": 1063,
+      "batch": "未排期"
+    },
+    "packages/core/src/mcp-schemas.ts": {
+      "lines": 1060,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/app/admin/site/page.impl.tsx": {
+      "lines": 1059,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/lib/ssrf-guard.ts": {
+      "lines": 1057,
+      "batch": "未排期"
+    },
+    "apps/api/src/routes/sites.ts": {
+      "lines": 1065,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/diy/diy-drag-kit.tsx": {
+      "lines": 1042,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/plugins/ai-plugin-studio-modal.tsx": {
+      "lines": 1038,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/components/compare-view.tsx": {
+      "lines": 1035,
+      "batch": "未排期"
+    },
+    "packages/store/src/schema.ts": {
+      "lines": 1040,
+      "batch": "未排期"
+    },
+    "apps/web-overlay/src/app/admin/resources/page.tsx": {
+      "lines": 1017,
+      "batch": "未排期"
+    },
+    "packages/core/src/similar-sites.ts": {
+      "lines": 1394,
+      "batch": "批六（core 相似域拆分）"
+    },
+    "packages/store/src/site-dedupe.ts": {
+      "lines": 1153,
+      "batch": "批六（仓储域拆分）"
+    }
+  }
+}

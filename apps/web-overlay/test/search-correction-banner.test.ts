@@ -62,7 +62,12 @@ describe("纠正横幅：/search 页", () => {
 });
 
 describe("纠正横幅：search-palette", () => {
-  const src = overlaySource("src/components/search-palette.tsx");
+  // 2026-12-03 巨型组件拆分批一：纠正横幅 JSX 迁至 palette-results-panel.tsx，
+  // nocorrect 透传与防抖迁至 use-search-fetch.ts；读三文件合并源码，意图不变。
+  const src =
+    overlaySource("src/components/search-palette.tsx") +
+    overlaySource("src/components/search-palette/palette-results-panel.tsx") +
+    overlaySource("src/components/search-palette/use-search-fetch.ts");
 
   it("同款文案 + 回退按钮（nocorrect 重查）", () => {
     expect(src).toContain("已替你纠正为：");
@@ -111,7 +116,8 @@ describe("nocorrect 透传链：search-page / navhub-api", () => {
   });
 
   it("searchSites 透传 nocorrect，HubSearchResult 含 correction", () => {
-    const api = overlaySource("src/lib/navhub-api.ts");
+    // 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/search.ts，读入口+子模块合并源码，断言意图不变。
+    const api = overlaySource("src/lib/navhub-api.ts") + overlaySource("src/lib/navhub-api/search.ts") + overlaySource("src/lib/navhub-api/types.ts");
     expect(api).toContain("nocorrect?: boolean");
     expect(api).toContain("query.set('nocorrect', '1')");
     expect(api).toContain("| 'correction'");

@@ -657,6 +657,59 @@ export const SceneDetailResponse = z.looseObject({
   }),
 });
 
+/**
+ * POST /api/scenes/generate：一句话生成场景包（P2）。
+ * scene 是未落库的临时 detail（generated=true，前端必须标「AI 生成·未审核」）；
+ * mode=local 时是本地检索组装、不得冒充 AI 拆解，degraded 如实给出降级原因。
+ */
+export const SceneGenerateResponse = z.looseObject({
+  ok: z.literal(true),
+  mode: z.enum(["ai", "local"]),
+  degraded: z.enum(["unconfigured", "quota", "error"]).nullable(),
+  scene: z.looseObject({
+    id: z.string(),
+    title: z.string(),
+    description: z.string(),
+    intro: z.string(),
+    steps: z.array(SceneStepPayload),
+    siteCount: z.number().int(),
+    updatedAt: z.number().nullable(),
+    generated: z.literal(true),
+  }),
+  notice: z.string(),
+});
+
+/** 场景包投稿行（UGC）：只收文本，站点由编辑复核后配置 */
+const SceneSubmissionPayload = z.looseObject({
+  id: z.string(),
+  identity: z.string(),
+  title: z.string(),
+  description: z.string().nullable(),
+  steps: z.array(z.string()),
+  sceneId: z.string().nullable(),
+  status: z.string(),
+  xpAwarded: z.number().int(),
+  createdAt: z.number(),
+});
+
+/** POST /api/scenes/submissions：投稿落库（201），xp 为本次奖励与累计 */
+export const SceneSubmissionCreateResponse = z.looseObject({
+  ok: z.literal(true),
+  submission: SceneSubmissionPayload,
+  xp: z.looseObject({
+    awarded: z.number().int(),
+    total: z.number().int(),
+  }),
+});
+
+/** GET /api/scenes/submissions/mine：我的投稿列表与累计经验 */
+export const SceneSubmissionsMineResponse = z.looseObject({
+  ok: z.literal(true),
+  identity: z.string(),
+  items: z.array(SceneSubmissionPayload),
+  xpTotal: z.number().int(),
+});
+
 /* ------------------------------------------------------------------ *
  * 搜索历史（「最近搜索」与历史管理页）
  * ------------------------------------------------------------------ */
@@ -2682,6 +2735,10 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   // 场景包落地页取数：列表是索引页数据源、详情是 /scenes/{id} 的数据源
   "GET /api/scenes": { schema: SceneListResponse, name: "SceneListResponse" },
   "GET /api/scenes/{id}": { schema: SceneDetailResponse, name: "SceneDetailResponse" },
+  // 场景 P2 增长三件套（main 67fd4f2 新增）：生成/投稿/我的投稿
+  "POST /api/scenes/generate": { schema: SceneGenerateResponse, name: "SceneGenerateResponse" },
+  "POST /api/scenes/submissions": { schema: SceneSubmissionCreateResponse, name: "SceneSubmissionCreateResponse" },
+  "GET /api/scenes/submissions/mine": { schema: SceneSubmissionsMineResponse, name: "SceneSubmissionsMineResponse" },
   // 全网热榜缓存与每日简报：/brief 页与首页简报模块的数据源
   "GET /api/hotlist": { schema: HotlistResponse, name: "HotlistResponse" },
   "GET /api/brief/today": { schema: BriefTodayResponse, name: "BriefTodayResponse" },

@@ -33,7 +33,7 @@ export const authClient = createAuthClient({
 })
 
 /** 登录失败的结构化结果。与 lib/signin-failure.ts 的 SignInResultLike 对齐。 */
-export interface AuthAttemptResult {
+interface AuthAttemptResult {
   ok: boolean
   error?: string | null
   status?: number

@@ -37,7 +37,7 @@ import {
   isEventTargetTyping,
 } from '@/lib/keyboard-guards'
 
-export interface UseNumberDialArgs {
+interface UseNumberDialArgs {
   /** 数字直达总开关（用户设置 numberDialEnabled，默认开）；挂载前为 false */
   enabled: boolean
   /** 速览坞 Top 9（与坞同一份 computeSpeedDialSites 产物） */

@@ -20,7 +20,7 @@
 import { useEffect, useState } from 'react'
 import { getIdentity } from '@/lib/identity'
 
-export interface IdentityReadyState {
+interface IdentityReadyState {
   /** 当前身份（登录 userId 或 anon-*）；SSR/读取失败时为 null */
   identity: string | null
   /** 是否已经收到「会话同步完成」信号（或兜底超时） */

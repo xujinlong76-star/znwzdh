@@ -68,7 +68,7 @@ function clearSessionFlag(identity: string): void {
   }
 }
 
-export interface HandoffCloudSync {
+interface HandoffCloudSync {
   isLoggedIn: boolean
   identity: string | null
   /** 云端断点（接力卡 cloudProgress 直传）；未登录时为空数组。 */

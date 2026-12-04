@@ -23,7 +23,7 @@ import {
 
 const KEY = GUOKAO_CHECKLIST_STORAGE_KEY
 
-export interface GuokaoChecklistApi {
+interface GuokaoChecklistApi {
   /** null = 还没读过本机存储（挂载前哨兵，与服务端渲染一致的未勾选视图） */
   checked: string[] | null
   /** 非 null = 本地存储读不出来：写入被拒，界面必须把原因显示出来 */

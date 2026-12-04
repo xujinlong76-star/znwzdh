@@ -22,11 +22,11 @@
  * 把故障当 null 又会对已登录用户说「你是匿名」，两个方向都修在这里。
  */
 
-export interface ClientSessionShape {
+interface ClientSessionShape {
   user?: { id?: string }
 }
 
-export type ClientSessionProbe =
+type ClientSessionProbe =
   | { kind: 'ok'; session: ClientSessionShape }
   /** 非 2xx：中枢有响应，但这次拿不到会话 */
   | { kind: 'http' }

@@ -10,7 +10,7 @@
  */
 
 /** 布局坐标系的包围盒 */
-export interface GraphFitBox {
+interface GraphFitBox {
   minX: number
   minY: number
   maxX: number
@@ -18,12 +18,12 @@ export interface GraphFitBox {
 }
 
 /** fitView 的结果：直接写进组件的 zoom / pan state */
-export interface GraphFitTransform {
+interface GraphFitTransform {
   zoom: number
   pan: { x: number; y: number }
 }
 
-export interface GraphFitEdgeLike {
+interface GraphFitEdgeLike {
   source: string
   target: string
   type: 'alternative' | 'ecosystem'
@@ -128,7 +128,7 @@ export function graphContentBox(
   return box
 }
 
-export interface GraphFitOptions {
+interface GraphFitOptions {
   /** 布局坐标系宽（组件 viewBox 宽，默认 900） */
   viewBoxWidth?: number
   /** 布局坐标系高（组件 viewBox 高，默认 600） */

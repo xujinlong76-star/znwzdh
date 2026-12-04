@@ -155,4 +155,16 @@ describe('接线守卫：默认 tab 只做一次、手动选择不被覆盖、�
     expect(speedAt).toBeLessThan(frequentAt)
     expect(frequentAt).toBeLessThan(recentAt)
   })
+
+  it('点击走完整链路：记快照 + 上报点击（DS1204-C2a：合并坞曾丢 reportClick）', () => {
+    // 与 site-item-shell（导航卡）同一路：recordOfflineVisit + reportClick(id, getIdentity())
+    // 上报喂服务端点击统计（历史/热度），只记本地快照会让坞内点击对服务端不可见。
+    expect(DOCK_SRC).toContain('reportClick(item.id, getIdentity())')
+    const dialogSrc = readFileSync(
+      join(HERE, '..', 'src', 'components', 'home-windows', 'quick-dock-all-dialog.tsx'),
+      'utf8',
+    )
+    expect(dialogSrc).toContain('reportClick(site.id, getIdentity())')
+    expect(dialogSrc.match(/reportClick\(visit\.id, getIdentity\(\)\)/g)?.length).toBe(2)
+  })
 })

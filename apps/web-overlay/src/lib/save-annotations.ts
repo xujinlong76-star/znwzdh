@@ -20,7 +20,7 @@ export const MAX_ANNOTATIONS_TOTAL = 500
 export const MAX_QUOTE_LENGTH = 500
 export const MAX_NOTE_LENGTH = 2000
 
-export type AnnotationSource = 'title' | 'description'
+type AnnotationSource = 'title' | 'description'
 
 export interface SaveAnnotation {
   id: string
@@ -37,7 +37,7 @@ export interface SaveAnnotation {
   updatedAt: number
 }
 
-export interface AnnotationSearchHit {
+interface AnnotationSearchHit {
   annotation: SaveAnnotation
   /** 命中的字段。 */
   field: 'quote' | 'note'

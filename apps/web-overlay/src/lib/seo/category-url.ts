@@ -14,7 +14,7 @@ export const UNCATEGORIZED_CATEGORY_ID = 'cat-uncategorized'
 /** UUID 形态：老链接 `/category/{uuid}` 要 301 到 slug 形态 */
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-export interface CategoryUrlRef {
+interface CategoryUrlRef {
   id: string
   slug?: string | null
 }

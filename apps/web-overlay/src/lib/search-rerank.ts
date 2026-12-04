@@ -85,7 +85,7 @@ export function isStrongSearchHit(hit: HubSearchHit, query: string): boolean {
   return false
 }
 
-export interface RankedSearchHits {
+interface RankedSearchHits {
   /** 精确名称匹配，置顶 */
   exact: HubSearchHit[]
   /** 强关键词匹配（exact/pinyin/personal 通道，或 fts 标题命中），RRF 原序 */

@@ -129,7 +129,7 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
               className={[
                 'inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors sm:min-h-9',
                 group === 'fav'
-                  ? 'border-destructive/50 bg-destructive/10 font-semibold text-foreground'
+                  ? 'border-destructive/50 bg-destructive/15 font-semibold text-foreground'
                   : 'border-border bg-card text-muted-foreground hover:border-destructive/40 hover:text-foreground',
               ].join(' ')}
             >
@@ -331,7 +331,7 @@ function SceneCard({
         className={[
           'absolute bottom-3 right-3 inline-flex h-7 w-7 items-center justify-center rounded-full border transition-colors',
           favorite
-            ? 'border-destructive/50 bg-destructive/10 text-destructive-text'
+            ? 'border-destructive/50 bg-destructive/15 text-destructive-text'
             : 'border-border bg-card text-muted-foreground hover:border-destructive/40 hover:text-destructive-text',
         ].join(' ')}
       >

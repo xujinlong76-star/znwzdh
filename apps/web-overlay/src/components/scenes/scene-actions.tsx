@@ -68,7 +68,7 @@ export function SceneFavoriteButton({
       className={[
         'inline-flex items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors',
         ready && favorite
-          ? 'border-destructive/50 bg-destructive/10 text-destructive-text'
+          ? 'border-destructive/50 bg-destructive/15 text-destructive-text'
           : 'border-border bg-card text-muted-foreground hover:border-destructive/40 hover:text-destructive-text',
         className,
       ].join(' ')}

@@ -19,6 +19,7 @@ const DEFAULT_WEB_URL = "https://www.shanyanghu.com";
  *   - 不合规时回退 DEFAULT_API_URL 并打印警告，绝不静默使用用户填的地址。
  */
 const ALLOWED_API_HOSTS = ["127.0.0.1", "localhost", "::1", "www.shanyanghu.com"];
+// 校验 API 地址是否可信：仅 http(s)、无账号口令、http 仅限回环、非回环须在白名单
 function isTrustedApiUrl(raw) {
   try {
     const u = new URL(raw);
@@ -31,6 +32,7 @@ function isTrustedApiUrl(raw) {
     return true;
   } catch { return false; }
 }
+// 取可信 API 地址；不可信时告警并回退默认地址
 function safeApiUrl(raw) {
   const candidate = (raw || DEFAULT_API_URL).replace(/\/$/, "");
   if (isTrustedApiUrl(candidate)) return candidate;
@@ -38,11 +40,13 @@ function safeApiUrl(raw) {
   return DEFAULT_API_URL;
 }
 
+// 读插件配置的 API 地址（chrome.storage）
 async function getApiUrl() {
   const store = await chrome.storage.local.get(["apiUrl"]);
   return safeApiUrl(store.apiUrl);
 }
 
+// 读插件配置的网站地址（chrome.storage），去尾斜杠
 async function getWebUrl() {
   const store = await chrome.storage.local.get(["webUrl"]);
   return (store.webUrl || DEFAULT_WEB_URL).replace(/\/$/, "");
@@ -105,6 +109,7 @@ chrome.omnibox.onInputEntered.addListener(async (text, disposition) => {
   }
 });
 
+// 转义 XML 特殊字符（生成 RSS/OPML 等 XML 用）
 function escapeXml(unsafe) {
   return String(unsafe || "")
     .replace(/&/g, "&amp;")
@@ -134,6 +139,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId !== "navhub-favorite" || !tab || !tab.url) return;
   const token = await getToken();
   const apiBase = await getApiUrl();
+  // 在扩展图标上显示角标文字，2.5 秒后自动清除
   const badge = (text, color) => {
     chrome.action.setBadgeText({ text });
     chrome.action.setBadgeBackgroundColor({ color });

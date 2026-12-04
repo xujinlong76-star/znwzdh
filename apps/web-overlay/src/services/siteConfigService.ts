@@ -91,6 +91,11 @@ export interface SiteAsset {
   references: string[]
 }
 
+/**
+ * 拉取中枢资产清单（上限 500 条），响应无效时抛错并禁止清理。
+ * @param signal 取消信号
+ * @returns 资产列表
+ */
 export async function listSiteAssets(signal?: AbortSignal): Promise<SiteAsset[]> {
   const res = await fetch('/api/hub/storage/list?limit=500', { cache: 'no-store', signal })
   if (!res.ok) { /* 响应体无需读取：释放 keep-alive 连接，避免 networkidle 卡死；取消失败说明连接已断开，可忽略 */
@@ -104,6 +109,11 @@ export async function listSiteAssets(signal?: AbortSignal): Promise<SiteAsset[]>
   return body.assets
 }
 
+/**
+ * 删除中枢上指定路径的资产。
+ * @param path 资产路径
+ * @param signal 取消信号
+ */
 export async function deleteSiteAsset(path: string, signal?: AbortSignal): Promise<void> {
   const res = await fetch('/api/hub/storage', {
     method: 'DELETE',
@@ -123,6 +133,13 @@ export async function deleteSiteAsset(path: string, signal?: AbortSignal): Promi
   }
 }
 
+/**
+ * 上传站点资产（FormData POST /api/site/asset）。
+ * @param kind 资产类型
+ * @param file 待上传文件
+ * @param signal 取消信号
+ * @returns url 访问地址、bytes 大小、mime 类型
+ */
 export async function uploadSiteAsset(
   kind: AssetKind,
   file: File,

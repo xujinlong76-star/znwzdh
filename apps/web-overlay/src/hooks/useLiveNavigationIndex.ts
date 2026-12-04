@@ -18,6 +18,7 @@ import {
  */
 let cachedIndexPromise: Promise<Map<string, LiveSiteEntry> | null> | null = null
 
+// 拉取首页导航并建成 live 索引（模块级缓存一份 Promise，失败返回 null 回落快照）
 function loadLiveIndex(): Promise<Map<string, LiveSiteEntry> | null> {
   if (!cachedIndexPromise) {
     cachedIndexPromise = fetch('/api/home/navigation')
@@ -35,6 +36,11 @@ function loadLiveIndex(): Promise<Map<string, LiveSiteEntry> | null> {
   return cachedIndexPromise
 }
 
+/**
+ * 读 live 导航索引：首页导航的最新快照，供按 siteId 快速查站点条目。
+ * 取不到时返回 null，调用方回落本地快照。
+ * @returns siteId 到 live 站点条目的映射，未就绪为 null
+ */
 export function useLiveNavigationIndex(): Map<string, LiveSiteEntry> | null {
   const [index, setIndex] = useState<Map<string, LiveSiteEntry> | null>(null)
 

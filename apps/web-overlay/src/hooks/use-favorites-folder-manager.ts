@@ -50,6 +50,12 @@ interface FavoritesFolderManager {
   migrateLocalFolders: (remoteFolders: HubFavoriteFolder[], nextItems: import('@/hooks/useFavorites').LocalFavorite[]) => Promise<void>
 }
 
+/**
+ * 收藏夹管理：建夹、改名、删夹、移位与本地/云端迁移，操作统一走刷新与失败提示。
+ * 未登录时只动本地夹子；登录后走云端接口，失败时通过 report 提示。
+ * @param opts 云端身份、夹子列表与 setState、本地夹子、当前夹子、收藏 API 与提示回调
+ * @returns 刷新/新建/改名/删除/移动夹子等操作与编辑态
+ */
 export function useFavoritesFolderManager(opts: {
   cloudIdentity: string | null
   folders: HubFavoriteFolder[]

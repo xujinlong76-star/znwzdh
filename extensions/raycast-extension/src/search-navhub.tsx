@@ -20,6 +20,10 @@ interface Preferences {
   webUrl?: string;
 }
 
+/**
+ * Raycast 站内搜索命令：输入防抖 150ms 后调搜索接口。
+ * @returns 搜索结果列表视图
+ */
 export default function SearchNavHub() {
   const preferences = getPreferenceValues<Preferences>();
   const apiBase = (preferences.apiUrl || "http://127.0.0.1:8787").replace(/\/$/, "");

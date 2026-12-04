@@ -28,6 +28,7 @@ interface IdentityReadyState {
   isAnonymous: boolean
 }
 
+// 读当前登录身份，读不到返回 null
 function readIdentity(): string | null {
   try {
     return getIdentity() || null
@@ -36,12 +37,18 @@ function readIdentity(): string | null {
   }
 }
 
+// 从身份事件 detail 里取身份；无 detail 返回 undefined，调用方回读存储
 function detailIdentity(event: Event): string | null | undefined {
   const detail = (event as CustomEvent<{ identity?: string | null }>).detail
   if (!detail || detail.identity === undefined) return undefined
   return detail.identity || null
 }
 
+/**
+ * 等登录身份就绪：监听身份就绪/变更/合并事件，超时后仍未就绪按当前身份结算。
+ * @param timeoutMs 等待超时毫秒数（默认 3000）
+ * @returns 身份、是否已就绪与是否匿名
+ */
 export function useIdentityReady(timeoutMs = 3000): IdentityReadyState {
   const [identity, setIdentity] = useState<string | null>(() => readIdentity())
   const [ready, setReady] = useState<boolean>(() => {

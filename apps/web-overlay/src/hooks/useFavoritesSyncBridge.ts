@@ -25,6 +25,7 @@ import type { FavoritesSyncEngine } from '@/lib/favorites-sync-engine'
 /** 参与同步比较的字段（与 FavoriteSyncOp 支持的字段对齐） */
 const SYNCED_FIELDS: readonly ConflictFieldKey[] = ['folderId', 'note', 'tags']
 
+// 按顺序比较两个标签数组是否相等
 function sameTags(a?: string[], b?: string[]): boolean {
   const x = a ?? []
   const y = b ?? []

@@ -1,6 +1,6 @@
 import type { VideoTranscriptItem } from '@/types/navigation'
 
-export interface ClipExportOptions {
+interface ClipExportOptions {
   startSec: number
   endSec: number
   includeSubtitles: boolean
@@ -8,7 +8,7 @@ export interface ClipExportOptions {
   quality: '720p' | '1080p'
 }
 
-export interface RenderedClipPackage {
+interface RenderedClipPackage {
   filename: string
   durationSec: number
   byteLength: number

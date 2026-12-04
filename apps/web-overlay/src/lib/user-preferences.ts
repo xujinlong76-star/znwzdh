@@ -50,7 +50,7 @@ export {
   type ContentDensity,
 } from './content-density'
 
-export type ExternalLinkTarget = '_blank' | '_self'
+type ExternalLinkTarget = '_blank' | '_self'
 
 const SERVER_SNAPSHOT: UserSettingsModel = { ...DEFAULT_USER_SETTINGS }
 

@@ -15,7 +15,7 @@
 export const SUBMIT_PREFILL_TITLE_MAX = 120
 export const SUBMIT_PREFILL_URL_MAX = 2048
 
-export interface SubmitPrefill {
+interface SubmitPrefill {
   initialTitle?: string
   initialUrl?: string
 }

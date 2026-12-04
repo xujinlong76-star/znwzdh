@@ -35,7 +35,7 @@ import { stripHtmlTags } from './html-text'
 
 export type SocialPlatformId = 'x' | 'reddit' | 'github' | 'hackernews' | 'instagram' | 'tiktok'
 
-export interface SocialPlatformMeta {
+interface SocialPlatformMeta {
   id: SocialPlatformId
   /** 界面上的中文名 */
   label: string
@@ -104,7 +104,7 @@ export interface SocialFailure {
   excerpt?: string
 }
 
-export interface SocialParseResult {
+interface SocialParseResult {
   ok: boolean
   platform: SocialPlatformId
   format: 'ytd-js' | 'json' | 'csv' | 'html' | 'text'

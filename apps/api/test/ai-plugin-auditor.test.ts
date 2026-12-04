@@ -190,6 +190,21 @@ describe("AI 专业级自动化插件审查与审批引擎 (AI Plugin Auditor)",
     expect(res.scoreBasis).toBe("static_plus_probe");
   });
 
+  it.each([
+    ["缺少 decision", { complianceScore: 99, relevanceScore: 99 }],
+    ["未知 decision", { decision: "maybe", complianceScore: 99, relevanceScore: 99 }],
+    ["非字符串 decision", { decision: true, complianceScore: 99, relevanceScore: 99 }],
+  ])("模型裁决字段无效（%s）：即使返回高分也必须进入人工复核", async (_label, payload) => {
+    stubReply = { status: 200, content: JSON.stringify(payload) };
+    const res = await evaluatePluginAudit(ctx, { ...validSitePack, name: "无效裁决字段测试包" });
+    expect(res.llmReviewed).toBe(false);
+    expect(res.reviewSkipped).toBe("error");
+    expect(res.dimensionScores.compliance).toBeNull();
+    expect(res.dimensionScores.relevance).toBeNull();
+    expect(res.decision).toBe("pending_review");
+    expect(res.scoreBasis).toBe("static_plus_probe");
+  });
+
   it("静态安全沙箱：检出 javascript: 伪协议注入时立即裁决 reject 并严重扣分", async () => {
     const maliciousPack: PluginManifest = {
       ...validSitePack,

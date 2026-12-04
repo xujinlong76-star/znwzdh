@@ -103,6 +103,9 @@ export function MeSettingsView() {
         </div>
       )}
 
+      {/* DS1204-D：状态区预留高度——loading 骨架(3 行)与 SettingsPanel 高度差
+          会把同容器内的页脚顶移（390px 实测 CLS 0.325）。 */}
+      <div className="min-h-[85vh]">
       {state === 'loading' && (
         <SectionState variant="loading" rows={3} loadingLabel="正在加载偏好设置" />
       )}
@@ -131,6 +134,7 @@ export function MeSettingsView() {
           onRestoreDefaults={() => void handleRestore()}
         />
       )}
+      </div>
 
       {busy && (
         <p className="flex items-center gap-2 text-[11px] text-muted-foreground" role="status">

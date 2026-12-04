@@ -144,6 +144,8 @@ export default function VaultPage() {
         }
       />
 
+      {/* DS1204-D：异步区预留 85vh 防页脚 CLS（同 me/data 口径）。 */}
+      <div className="min-h-[85vh] space-y-5 sm:space-y-6">
       {state === 'loading' && <SectionState variant="loading" rows={2} rowClassName="h-32" loadingLabel="正在读取云端金库状态" />}
 
       {state === 'error' && (
@@ -292,6 +294,7 @@ export default function VaultPage() {
           </section>
         </div>
       )}
+      </div>
 
       <Footer />
     </Container>

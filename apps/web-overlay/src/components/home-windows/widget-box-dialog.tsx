@@ -35,13 +35,13 @@ const BOX_WIDGET_TYPES = [
   'quick-tools',
 ] as const
 
-export interface WidgetBoxDialogProps {
+interface WidgetBoxDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSwitchToWorkbench?: () => void
 }
 
-export interface WidgetBoxBodyProps {
+interface WidgetBoxBodyProps {
   onEnterWorkbench?: () => void
   showWorkbenchAction?: boolean
 }

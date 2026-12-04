@@ -75,6 +75,7 @@ export class LlmQuotaError extends Error {
   readonly blockedBy: "usage" | "reservation" | "both";
   readonly retryAfterMs: number;
 
+  // 按超限状态构造错误：消息含已用 / 上限，字段供 HTTP 层用
   constructor(state: LlmQuotaState) {
     super(
       state.metric === "calls"

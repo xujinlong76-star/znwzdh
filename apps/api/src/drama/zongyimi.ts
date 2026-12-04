@@ -18,6 +18,12 @@ export interface ZongyimiSubjectResult {
   sourceUpdatedAt: string | null;
 }
 
+/**
+ * 解析综艺迷作品资料页：优先精确提取「总集数」，多值不一致返回 null，失败回退榜单解析。
+ * @param html 作品页 HTML
+ * @param titleMatch 标题匹配串（回退解析用）
+ * @returns 集数与资料更新日期
+ */
 export function parseZongyimiSubject(html: string, titleMatch: string): ZongyimiSubjectResult {
   const updatedMatch = html.match(/<dt>\s*资料更新\s*<\/dt>\s*<dd>\s*(\d{4}-\d{2}-\d{2})\s*<\/dd>/);
   const sourceUpdatedAt = updatedMatch?.[1] ?? null;

@@ -27,6 +27,7 @@ const MAX_CUSTOM_WORKSPACES = 20
 /** 工作区/成员名册单个 blob 的字节上限（正常量级是 KB 级，512KB 已是宽裕上限） */
 const MAX_WORKSPACE_BLOB_BYTES = 512 * 1024
 
+// 返回工作空间数据超限响应：413 + 实际字节与上限
 function blobTooLarge(reply: FastifyReply, bytes: number): { error: string; bytes: number; maxBytes: number } {
   reply.code(413)
   return {
@@ -103,6 +104,7 @@ const DEFAULT_MEMBERS: WorkspaceMember[] = [
   },
 ];
 
+// 解析工作空间列表：解析失败或非法条目返回空数组
 function parseWorkspaceList(payload: string | null | undefined): Workspace[] {
   if (!payload) return [];
   try {
@@ -118,6 +120,7 @@ function parseWorkspaceList(payload: string | null | undefined): Workspace[] {
   }
 }
 
+// 加载某用户的自定义工作空间列表（按身份隔离存储）
 async function loadCustomWorkspaces(ctx: AppContext, identity: string): Promise<Workspace[]> {
   const stored = await ctx.repo.getWorkspaceBlob("workspaces:" + identity);
   return parseWorkspaceList(stored?.payload);
@@ -139,6 +142,7 @@ function membersKey(identity: string, wsId: string): string {
   return `ws_members:${identity}:${wsId}`;
 }
 
+// 取空间默认成员：团队共享空间用预设名册，其余空间当前用户为 owner
 function defaultMembersForWorkspace(
   wsId: string,
   identity: string,
@@ -155,6 +159,7 @@ function defaultMembersForWorkspace(
   ];
 }
 
+// 解析空间元数据：预设空间直接取角色，自定义空间按身份查
 async function resolveWorkspaceMeta(
   ctx: AppContext,
   identity: string,
@@ -168,6 +173,7 @@ async function resolveWorkspaceMeta(
   return found ? { role: found.role, createdAt: found.createdAt } : null;
 }
 
+// 注册工作空间路由：工作空间 CRUD、成员与同步（登录用户）
 export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

@@ -118,6 +118,7 @@ function normalizeModelComparisonMatrix(
   rawA: string,
   rawB: string,
 ): TechComparisonMatrix | null {
+    // 归一化一项对比规格：缺失字段用 fallback 名与空值兜底
   const spec = (input: TechComparisonMatrix["itemA"] | undefined, fallbackName: string) => ({
     name: typeof input?.name === "string" && input.name.trim() ? input.name : fallbackName,
     category: typeof input?.category === "string" ? input.category : "",
@@ -156,6 +157,7 @@ function normalizeModelComparisonMatrix(
   };
 }
 
+// 注册配方路由：技术对比矩阵等配方页数据（公开）
 export const recipeRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -399,6 +401,7 @@ ${candidateContext}
         const categoryTitle = new Map(categories.map((c) => [c.id, c.title]));
         const structured = buildStructuredMatrix(hitA, hitB, rawA, rawB, {
           facetLabel: getFacetOptionLabel,
+          // 取分类标签：查无标题返回 null（结构化表标「未验证」）
           categoryLabel: (id) => categoryTitle.get(id) ?? null,
         });
         structured.id = pairKey;

@@ -162,6 +162,7 @@ export const PLUGIN_AUDIT_LIMITS = {
 export class PluginAuditLimitError extends Error {
   readonly code = "audit_limit_exceeded" as const
   readonly limit: string
+  // 构造超限拒绝错误：消息含上限名与详情
   constructor(limit: string, detail: string) {
     super(`插件审计触及资源上限（${limit}）：${detail}`)
     this.name = "PluginAuditLimitError"
@@ -185,6 +186,11 @@ function clampAuditInt(value: number, min: number, max: number): number {
  */
 export { BOT_BLOCKED_STATUSES as BLOCKED_BY_BOT_STATUSES } from "@navhub/core"
 
+/**
+ * 判定状态码是否属于「存活但拒绝爬虫」（转调 core 的 probe-policy）。
+ * @param status HTTP 状态码
+ * @returns 属于该集合返回 true
+ */
 export function isBlockedByBotStatus(status: number | undefined): boolean {
   return status !== undefined && isBotBlockedStatus(status)
 }

@@ -181,6 +181,7 @@ export interface JobEventPayload {
 }
 
 export class JobEventBus extends EventEmitter {
+  // 广播任务更新：同时发给全部订阅者与该任务专属频道
   emitJobUpdate(payload: JobEventPayload): void {
     this.emit("job", payload);
     this.emit(`job:${payload.jobId}`, payload);
@@ -311,6 +312,7 @@ const BACKOFF_CAP_MS = 60 * 60_000;
 export class JobBudgetExceededError extends Error {
   readonly kind: string;
   readonly budgetMs: number;
+  // 构造预算超限错误：消息含任务类型与预算毫秒数
   constructor(kind: string, budgetMs: number) {
     super("任务 " + kind + " 超出单次执行预算（" + budgetMs + "ms）");
     this.name = "JobBudgetExceededError";
@@ -420,6 +422,7 @@ interface InFlightRun {
  */
 const inFlightRuns = new Map<string, InFlightRun>();
 
+// 执行中任务登记键：jobId + NUL + runToken
 function inFlightKey(jobId: string, runToken: string): string {
   return jobId + "\u0000" + runToken;
 }
@@ -473,6 +476,7 @@ interface JobKindStats {
 
 const jobStatsByKind = new Map<string, JobKindStats>();
 
+// 取某类任务的统计对象，不存在时新建零值对象
 function jobStatsOf(kind: string): JobKindStats {
   let s = jobStatsByKind.get(kind);
   if (!s) {
@@ -487,6 +491,9 @@ export function jobStatsSnapshot(): Array<JobKindStats & { kind: string }> {
   return [...jobStatsByKind.entries()].map(([kind, s]) => ({ kind, ...s }));
 }
 
+/**
+ * 清空本进程任务统计（仅供测试）。
+ */
 export function resetJobStatsForTest(): void {
   jobStatsByKind.clear();
 }
@@ -667,6 +674,11 @@ export function cronDue(cron: string, now: Date = new Date()): boolean {
   return parts.every((p, i) => match(p, vals[i] ?? 0, bounds[i]![0], bounds[i]![1]));
 }
 
+/**
+ * 计算第 attempt 次失败后的退避延迟：基数 60 秒指数增长，封顶 1 小时。
+ * @param attempt 已失败次数（第 1 次起）
+ * @returns 退避毫秒数
+ */
 export function backoffMs(attempt: number): number {
   const exp = Math.pow(2, Math.max(0, attempt - 1));
   return Math.min(BACKOFF_BASE_MS * exp, BACKOFF_CAP_MS);
@@ -705,6 +717,10 @@ export function reindexIncrementalMax(): number {
   return Math.floor(raw);
 }
 
+/**
+ * 恢复任务的分片大小：默认 1000，可用 NAVHUB_RESTORE_CHUNK 覆盖；小于 100 视为误配回落默认值。
+ * @returns 分片条数
+ */
 export function restoreChunkSize(): number {
   const raw = Number(process.env.NAVHUB_RESTORE_CHUNK ?? 1000);
   if (!Number.isFinite(raw) || raw < 100) return 1000;
@@ -779,6 +795,11 @@ export class JobRunner {
   private pgClient: PgLockClient | null = null;
   public readonly taskRegistry: TaskRegistry;
 
+  /**
+   * 构造任务 Runner：装配轮询参数与任务注册表，14 个 kind 全部在此登记。
+   * @param ctx 应用上下文
+   * @param opts 轮询间隔、单轮上限、持有者标识等
+   */
   constructor(ctx: AppContext, opts: JobRunnerOptions = {}) {
     this.ctx = ctx;
     this.intervalMs = opts.intervalMs ?? envInterval();
@@ -866,6 +887,7 @@ export class JobRunner {
     return this.intervalMs;
   }
 
+  // 启动轮询与排期定时器：带 ±20% 抖动，定时器不阻塞进程退出
   start(): void {
     if (this.timer) return;
     this.enableCron = true;
@@ -918,6 +940,7 @@ export class JobRunner {
   private stopTimeoutMs = 30_000;
 
 
+  // 停止轮询与排期定时器，标记停机中，in-flight 的一轮正常跑完
   stop(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
@@ -1052,6 +1075,7 @@ export class JobRunner {
     return processed;
   }
 
+  // 是否仍持有全局锁（未丢失）
   private hasLock(): boolean {
     return this.lockHeld && !this.lockLost;
   }
@@ -1081,6 +1105,7 @@ export class JobRunner {
       // 现在由 mail transport 真实发送；未配 SMTP 时退化为日志投递。
       const mail = this.ctx.mail;
       await this.ctx.repo.relayNotifications(50, {
+      // 邮件发送：转发到注入的 mail transport
         send: (input) => mail.sendMail(input),
       });
     } catch (err) {
@@ -1153,6 +1178,7 @@ export class JobRunner {
     }
   }
 
+  // 释放全局锁：先等心跳结束，PG 在同一连接上解锁后归还，SQLite 按持有者条件释放租约
   private async releaseLock(): Promise<void> {
     // 心跳可能仍在途：先等它结束，避免 PG 连接在查询未完成时被归还/销毁。
     if (this.lockRenewal) {
@@ -1230,6 +1256,7 @@ export class JobRunner {
     }
   }
 
+  // 续期全局锁：PG 探活独占连接，SQLite 续租约；失败即标记锁丢失
   private async performLockRenewal(): Promise<void> {
     if (this.ctx.db.dialect === "pg") {
       const client = this.pgClient;
@@ -1349,6 +1376,7 @@ export class JobRunner {
           ? // 余量按 fetch 超时 + 2s 兑现，保证「最后一次抓取」也落在外层硬预算内
             healthCheckDeadline(attemptStartedAt, budgetMs, this.ctx.config.fetch.timeoutMs + 2_000)
           : 0,
+      // 是否应停手：取消信号已触发，或健康检查的协作截止时间已到
       shouldStop: () => controller.signal.aborted || (run.deadlineAt > 0 && Date.now() >= run.deadlineAt),
     };
     /**
@@ -1359,6 +1387,7 @@ export class JobRunner {
     let settlement: Promise<void> = Promise.resolve();
     const settleRun = (): void => {
       if (inFlightRuns.get(key) === entry) inFlightRuns.delete(key);
+    // 执行体结算链：锁丢失先等取消标记落库，再收终态
       settlement = (async () => {
         // 锁丢失路径先等 cancelling 落库，再收终态；避免完成回写与锁丢失标记竞争。
         if (entry.lockLossMarked) {
@@ -1773,23 +1802,28 @@ export class JobRunner {
     return handleRecomputeRank(this.ctx, run);
   }
 
+  // 热榜刷新：委派给 tasks/hotlist-refresh.task.ts
   private async runHotlistRefresh(): Promise<void> {
     return handleHotlistRefresh(this.ctx);
   }
 
+  // 每日简报组版：委派给 tasks/daily-brief.task.ts
   private async runDailyBrief(): Promise<void> {
     return handleDailyBrief(this.ctx);
   }
 
+  // 短剧新集检查：委派给 tasks/drama-check.task.ts
   private async runDramaUpdateCheck(): Promise<void> {
     return handleDramaUpdateCheck(this.ctx);
   }
 
+  // 短剧开播日历刷新：委派给 tasks/drama-calendar.task.ts，结果由 handler 内部落库
   private async runDramaCalendarRefresh(): Promise<void> {
     // 任务只负责跑一轮并把结果记进事件流；summary 由 handler 内部落库，调用方不消费。
     await handleDramaCalendarRefresh(this.ctx);
   }
 
+  // 短剧真榜单刷新：委派给 tasks/drama-rankings.task.ts，结果由 handler 内部落库
   private async runDramaRankingsRefresh(): Promise<void> {
     // 与 runDramaCalendarRefresh 同口径：summary 由 handler 内部落库，调用方不消费。
     await handleDramaRankingsRefresh(this.ctx);

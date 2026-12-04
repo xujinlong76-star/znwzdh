@@ -9,6 +9,7 @@ import {identityTrusted, parsePagination, resolveCanonicalIdentity, requestIdent
 
 import type { AppContext } from "../context.ts";
 
+// 注册搜索历史路由：搜索历史 CRUD 与批量删除
 export const historyRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

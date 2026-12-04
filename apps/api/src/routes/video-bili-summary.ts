@@ -71,11 +71,13 @@ const TRANSCRIPT_BUDGET_CHARS = 3000;
 /** 章节只取前 40 个标题参与提示词。 */
 const CHAPTER_BUDGET = 40;
 
+// 截断文本：超长截断并补省略号
 function truncateText(text: string, budget: number): string {
   const trimmed = text.trim();
   return trimmed.length > budget ? trimmed.slice(0, budget) + "…" : trimmed;
 }
 
+// 截断字幕行：按时间戳拼行，超预算即停
 function truncateTranscriptLines(lines: Array<{ startSec: number; text: string }>): string {
   let out = "";
   for (const line of lines) {
@@ -108,6 +110,11 @@ const VIDEO_SUMMARY_SYSTEM_PROMPT = [
   "不要复述简介原文，不要加与视频无关的建议，不要输出解释性前言，直接给要点。",
 ].join("\n");
 
+/**
+ * 把提示词素材拼成 system / user 提示词：标题、简介、章节与字幕摘录。
+ * @param material 提示词素材
+ * @returns system 与 user 提示词
+ */
 export function buildVideoSummaryPrompt(material: VideoSummaryMaterial): { system: string; user: string } {
   const parts = [`标题：${material.title}`];
   if (material.description) parts.push(`简介：\n${material.description}`);
@@ -118,6 +125,7 @@ export function buildVideoSummaryPrompt(material: VideoSummaryMaterial): { syste
   return { system: VIDEO_SUMMARY_SYSTEM_PROMPT, user: parts.join("\n\n") };
 }
 
+// 清洗模型摘要：去代码块与 Markdown 符号，太短返回 null，超长截断
 function cleanSummary(raw: string): string | null {
   const text = raw
     .replace(/```[\s\S]*?```/g, " ")
@@ -128,6 +136,7 @@ function cleanSummary(raw: string): string | null {
   return text.length > 1200 ? text.slice(0, 1200) + "…" : text;
 }
 
+// 注册 B 站视频摘要路由：POST /api/videos/bili-summary（限流，LLM 额度预留）
 export const videoBiliSummaryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

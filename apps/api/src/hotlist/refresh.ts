@@ -47,6 +47,14 @@ export interface HotlistRefreshSummary {
   okCount: number;
 }
 
+/**
+ * 刷新单个热榜源：取数、解析、替换缓存；失败记 failed 并保留旧缓存，不抛错。
+ * @param ctx 应用上下文
+ * @param def 热榜源定义
+ * @param fetchImpl 取数实现
+ * @param now 当前时间戳
+ * @returns 该源的刷新结果
+ */
 export async function refreshHotlistSource(
   ctx: AppContext,
   def: HotlistSourceDef,

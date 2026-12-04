@@ -11,6 +11,7 @@ import { sendError } from "../error-envelope.ts";
 
 import type { AppContext } from "../context.ts";
 
+// 注册收藏路由：收藏与文件夹 CRUD、版本水位（限流，身份签名校验）
 export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

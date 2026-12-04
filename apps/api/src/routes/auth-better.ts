@@ -52,6 +52,7 @@ function jsonResponse(code: number, body: unknown): Response {
   });
 }
 
+// 写 JSON 响应：已结束的响应直接返回
 function json(res: ServerResponse, code: number, body: unknown): void {
   if (res.writableEnded) return;
   const text = JSON.stringify(body);
@@ -73,6 +74,7 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
   // 运行时 env 再变也不应让探针与实际接线漂移。
   const githubConfigured = githubOAuthConfig() !== null;
 
+// 从请求头读会话：cookie 换 better-auth 会话，再校验治理字段，失败返回 null
   async function readSessionFromHeaders(
     headers: Headers,
     tokenSubject: string | null | undefined,

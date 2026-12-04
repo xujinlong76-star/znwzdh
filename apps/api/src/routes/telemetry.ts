@@ -12,6 +12,7 @@ import { z } from "zod";
 import type { AppContext } from "../context.ts";
 import { cachedSiteStats } from "../stats-cache.ts";
 
+// 注册遥测路由：统计、事件与 Web Vitals 上报（公开）
 export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

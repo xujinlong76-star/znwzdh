@@ -21,6 +21,12 @@ import { timingSafeEqual } from "node:crypto";
  */
 export const INTERNAL_TOKEN_HEADER = "x-navhub-internal-token";
 
+/**
+ * 判定是否为我方 Web 层服务端取数：仅用于限流豁免，不是鉴权；未配置 token 时恒为 false。
+ * @param headerValue 请求头值
+ * @param configuredToken 配置的内部 token
+ * @returns token 定长相等返回 true
+ */
 export function isInternalTraffic(
   headerValue: string | string[] | undefined,
   configuredToken: string | null | undefined

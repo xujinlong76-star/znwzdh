@@ -15,6 +15,11 @@ export interface CopilotCitation {
   description: string | null;
 }
 
+/**
+ * 把站点行转成 Copilot 引用：只取 id / 标题 / 链接 / 描述四字段。
+ * @param site 站点行（只取 id / title / url / description）
+ * @returns 引用对象
+ */
 export function citationOfSite(site: Pick<Site, "id" | "title" | "url" | "description">): CopilotCitation {
   return {
     siteId: site.id,
@@ -55,6 +60,12 @@ export interface GroundedReply {
   unverifiedLinks: number;
 }
 
+/**
+ * 校验 Copilot 回复里的 Markdown 外链：命中候选集的保留，不在候选集或伪协议的降级为纯文本标题。
+ * @param reply 模型原始回复
+ * @param candidates 本次检索召回的候选站点
+ * @returns 清洗后的回复、真实引用的站点与被移除的外链数
+ */
 export function groundCopilotReply(
   reply: string,
   candidates: readonly CopilotCitation[],

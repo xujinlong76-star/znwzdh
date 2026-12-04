@@ -129,6 +129,13 @@ type ProbeOutcome = "ok" | "dead" | "inconclusive";
 /** 明确表示「这个地址不存在」的状态码 */
 const DEAD_HTTP_STATUS = new Set([404, 410, 451]);
 
+/**
+ * 单个外链的探活结论：只有 DNS 失败 / 404 / 410 / 451 算真失效，超时、403 / 429、5xx 一律不可判定。
+ * @param status HTTP 状态码（0 表示未拿到响应）
+ * @param ok 探活请求是否成功
+ * @param urlWasValid URL 是否合法
+ * @returns ok（存活）| dead（真失效）| inconclusive（不可判定）
+ */
 export function classifyProbe(status: number, ok: boolean, urlWasValid: boolean): ProbeOutcome {
   if (!urlWasValid) return "dead"; // 非法 URL 是清单本身的错，不是网络问题
   if (ok) return "ok";

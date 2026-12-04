@@ -100,6 +100,14 @@ export interface HealthCheckOptions {
   dnsResolver?: DnsResolverLike;
 }
 
+/**
+ * 站点健康巡检任务：按配额挑站探活，写巡检结果并标 broken；金丝雀失败时整轮直接失败不探活。
+ * @param ctx 应用上下文
+ * @param payload 目标站点或数量上限
+ * @param run 执行句柄
+ * @param getTargets 巡检目标选择器
+ * @param options 巡检专用 DNS 配置
+ */
 export async function handleHealthCheck(
   ctx: AppContext,
   payload: { siteId?: string; limit?: number },

@@ -214,6 +214,7 @@ function reasonOf(site: NavSite, purpose: string | undefined, categoryTitle: str
   return localReasonOf(site, categoryTitle);
 }
 
+// 步骤分组转展示视图：补提示、首选推荐与卡片理由
 function toStepViews(scene: ScenePack, groups: SceneStepGroup[], categoryTitle: Map<string, string>): SceneStepView[] {
   const defByLabel = new Map(scene.steps.map((s) => [s.label, s]));
   const tips = sceneMetaOf(scene.id).stepTips;
@@ -237,6 +238,7 @@ function toStepViews(scene: ScenePack, groups: SceneStepGroup[], categoryTitle: 
   });
 }
 
+// 取各步骤站点里最大的更新时间；无站点返回 null
 function maxUpdatedAt(groups: SceneStepGroup[]): number | null {
   let max: number | null = null;
   for (const g of groups) {
@@ -247,6 +249,7 @@ function maxUpdatedAt(groups: SceneStepGroup[]): number | null {
   return max;
 }
 
+// 取分类 id 到标题的映射
 async function categoryTitleMap(ctx: AppContext): Promise<Map<string, string>> {
   const categories = await ctx.repo.listCategories();
   return new Map(categories.map((c) => [c.id, c.title]));
@@ -308,6 +311,7 @@ interface SceneSummaryEntry {
 
 const sceneSummaryCache = new WeakMap<AppContext, SceneSummaryEntry>();
 
+// 校验 DB 快照结构：版本、场景数与字段齐全才认
 function isSceneSummarySnapshot(value: unknown): value is SceneSummarySnapshot {
   if (!value || typeof value !== "object") return false;
   const snap = value as Partial<SceneSummarySnapshot>;
@@ -334,6 +338,7 @@ async function readSceneSummarySnapshot(ctx: AppContext): Promise<SceneSummaryRe
   }
 }
 
+// 持久化场景摘要快照：fire-and-forget，失败不影响本次展开
 function persistSceneSummarySnapshot(ctx: AppContext, result: SceneSummaryResult): void {
   const snapshot: SceneSummarySnapshot = { version: 1, builtAt: Date.now(), ...result };
   try {
@@ -345,6 +350,7 @@ function persistSceneSummarySnapshot(ctx: AppContext, result: SceneSummaryResult
   }
 }
 
+// 刷新场景摘要：并发共用同一次展开，过期先出旧结果后台刷新
 function refreshSceneSummaries(ctx: AppContext, entry: SceneSummaryEntry): Promise<SceneSummaryResult> {
   if (entry.pending) return entry.pending;
   const pending = resolveUncached(ctx)
@@ -364,6 +370,7 @@ function refreshSceneSummaries(ctx: AppContext, entry: SceneSummaryEntry): Promi
   return pending;
 }
 
+// 无缓存展开全部场景摘要：有限并发 worker 池，按原下标写回
 async function resolveUncached(ctx: AppContext): Promise<{ scenes: SceneSummaryView[]; retrievalFailed: boolean }> {
   // 24 个场景彼此独立：跨步骤去重集合 usedAcrossSteps 是 resolveSceneGroups
   // 内部的局部状态，不同场景之间不共享，因此并行展开不改变任何场景的去重口径。
@@ -403,6 +410,12 @@ async function resolveUncached(ctx: AppContext): Promise<{ scenes: SceneSummaryV
   return { scenes: results, retrievalFailed };
 }
 
+/**
+ * 解析场景摘要：30 秒 TTL 缓存，冷启动先出 DB 快照再后台重建，强制刷新立即重建。
+ * @param ctx 应用上下文
+ * @param opts.forceRefresh 是否强制刷新
+ * @returns 场景摘要列表与检索失败标志
+ */
 export async function resolveSceneSummaries(
   ctx: AppContext,
   opts: { forceRefresh?: boolean } = {},

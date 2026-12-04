@@ -49,6 +49,7 @@ const SESSION_ACTIVITY_THROTTLE_MS = 60_000;
 const SESSION_ACTIVITY_MAX_ENTRIES = 10_000;
 const sessionActivityWrittenAt = new Map<string, number>();
 
+// 记一次会话活跃写库：同 sid 60 秒内只写一次，表满时淘汰过期
 function recordSessionActivityWritten(key: string, now: number): void {
   if (sessionActivityWrittenAt.size >= SESSION_ACTIVITY_MAX_ENTRIES) {
     for (const [k, at] of sessionActivityWrittenAt) {
@@ -120,6 +121,7 @@ const settingsPatchSchema = z
     },
   );
 
+// 注册我的路由：设置、画像、令牌、通知、会话与书签导出（登录用户域）
 export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -1641,6 +1643,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       const sites = await ctx.repo.getSitesByIds(favorites.map((f) => f.siteId));
       const folderName = new Map(folders.map((f) => [f.id, f.name]));
 
+      // 转义 HTML 特殊字符（书签导出用）
       const esc = (value: string) =>
         value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
       const byFolder = new Map<string, Array<{ url: string; title: string; createdAt: number; tags?: string[] | null }>>();

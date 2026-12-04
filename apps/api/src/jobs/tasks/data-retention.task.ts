@@ -19,15 +19,24 @@ import {
 import type { AppContext } from "../../context.ts";
 import type { DataRetentionPayload, JobRunHandle } from "../../jobs.ts";
 
+// 判定是否为 PG 序列化冲突（错误码 40001），可重试
 function isSerializationFailure(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
   return (err as { code?: unknown }).code === "40001";
 }
 
+/**
+ * 构造保留任务的存储适配器：占位符、查询与执行转调仓库，PG 事务按 SERIALIZABLE 重试最多 3 次。
+ * @param ctx 应用上下文
+ * @returns 保留适配器
+ */
 export function createRetentionAdapter(ctx: AppContext): RetentionAdapter {
   return {
+    // 占位符：PG / SQLite 都用 ?
     placeholder: () => "?",
+    // 查询：转调仓库 raw
     select: async (sql: string, params: readonly unknown[]) => ctx.repo.raw(sql, [...params]),
+    // 执行写 SQL：转调仓库 runCount，返回影响行数
     execute: async (sql: string, params: readonly unknown[]) => ctx.repo.runCount(sql, [...params]),
     transaction: async <T>(fn: () => Promise<T>) => {
       const maxAttempts = ctx.db.dialect === "pg" ? 3 : 1;
@@ -49,6 +58,13 @@ export function createRetentionAdapter(ctx: AppContext): RetentionAdapter {
   };
 }
 
+/**
+ * 保留任务主阶段：rollup 聚合历史明细后清理，cleanup 只做 dry-run；匿名生成场景过期行随任务回收。
+ * @param ctx 应用上下文
+ * @param payload 保留任务参数
+ * @param apply 是否真实执行（false 为 dry-run）
+ * @returns 各表聚合 / 清理汇总
+ */
 export async function runRetentionMainPhase(
   ctx: AppContext,
   payload: DataRetentionPayload,
@@ -96,6 +112,12 @@ export async function runRetentionMainPhase(
   };
 }
 
+/**
+ * 预览保留副作用：统计超期遥测行与按自定义保留策略应删的搜索历史，只统计不删除。
+ * @param ctx 应用上下文
+ * @param payload 保留任务参数
+ * @returns 遥测与用户保留预览
+ */
 export async function previewRetentionSideEffects(
   ctx: AppContext,
   payload: DataRetentionPayload
@@ -149,6 +171,12 @@ export async function previewRetentionSideEffects(
   }
 }
 
+/**
+ * 执行保留副作用：真实删除超期遥测行与按自定义保留策略过期的搜索历史，并记审计。
+ * @param ctx 应用上下文
+ * @param payload 保留任务参数
+ * @returns 遥测与用户保留执行结果
+ */
 export async function applyRetentionSideEffects(
   ctx: AppContext,
   payload: DataRetentionPayload
@@ -189,6 +217,12 @@ export async function applyRetentionSideEffects(
   }
 }
 
+/**
+ * 数据保留任务入口：cleanup 带 apply 时拒绝执行（只许 dry-run，真正删除走 CLI）；主阶段与副作用完成后记事件。
+ * @param ctx 应用上下文
+ * @param payload 保留任务参数
+ * @param run 执行句柄（协作式停手）
+ */
 export async function handleDataRetention(
   ctx: AppContext,
   payload: DataRetentionPayload = {},
@@ -216,6 +250,12 @@ export async function handleDataRetention(
   });
 }
 
+/**
+ * 预览数据保留：强制 dry-run，返回主阶段与副作用预览。
+ * @param ctx 应用上下文
+ * @param payload 保留任务参数
+ * @returns 预览汇总
+ */
 export async function previewDataRetention(
   ctx: AppContext,
   payload: DataRetentionPayload = {}

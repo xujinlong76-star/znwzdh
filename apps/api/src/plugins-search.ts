@@ -56,6 +56,7 @@ export interface SimilarPluginsResult {
   degraded: boolean;
 }
 
+// 取错误信息：Error 取 message，其他值转字符串
 function msg(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }

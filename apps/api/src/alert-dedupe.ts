@@ -12,12 +12,19 @@ import { createHash } from "node:crypto";
 import type { Repository } from "@navhub/store";
 import type { AlertDeduper } from "./alerts.ts";
 
+/**
+ * 基于 system_states 的跨实例告警去重器：同一故障在窗口期内只投递一次。
+ * @param repo 仓库（去重状态落 system_states）
+ * @param windowMs 去重窗口毫秒数
+ * @returns 符合 AlertDeduper 接口的去重器；存储不可用时放行不拦截
+ */
 export function createStoreAlertDeduper(repo: Repository, windowMs: number): AlertDeduper {
   // 原始键含 \u0000 与最多 400 字符的自由文本；sha1 后键短且无控制字符，
   // 也不会把错误原文（可能含内部路径/主机名）写进 system_states。
   const keyOf = (raw: string) => "alert:dedupe:" + createHash("sha1").update(raw).digest("base64url");
 
   return {
+    // 占位：窗口内首次出现返回 true，重复返回 false；存储失败放行返回 true
     async claim(raw, now) {
       try {
         return await repo.claimSystemState(keyOf(raw), { at: now }, windowMs, now);
@@ -25,6 +32,7 @@ export function createStoreAlertDeduper(repo: Repository, windowMs: number): Ale
         return true;
       }
     },
+    // 释放占位：投递失败后让下一轮仍可再试；释放失败静默忽略
     async release(raw) {
       try {
         await repo.deleteSystemState(keyOf(raw));

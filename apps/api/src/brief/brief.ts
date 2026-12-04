@@ -108,6 +108,13 @@ export interface BriefWatchSection {
   premieringToday: BriefWatchItem[];
 }
 
+/**
+ * 组装某用户的追剧提醒分区：到期提醒、节奏未标注的待查看、今天开播的预约；预约态只进开播分区。
+ * @param ctx 应用上下文
+ * @param userId 用户 id
+ * @param now 当前时间（用于判定到期与今天开播）
+ * @returns due / check / premieringToday 三区条目
+ */
 export async function watchSectionForUser(ctx: AppContext, userId: string, now: Date): Promise<BriefWatchSection> {
   const entries = await ctx.repo.listWatchEntries(userId);
   const due: BriefWatchItem[] = [];
@@ -147,6 +154,7 @@ export async function watchSectionForUser(ctx: AppContext, userId: string, now: 
     if (isWatchReminderDue(entry, now)) due.push(item);
     else if (entry.cadence.kind === "unknown" && entry.remind) check.push(item);
   }
+  // 高优先级排前面
   const rank = (e: BriefWatchItem) => (e.priority === "high" ? 0 : 1);
   due.sort((a, b) => rank(a) - rank(b));
   check.sort((a, b) => rank(a) - rank(b));
@@ -188,6 +196,12 @@ export interface BriefPayload {
 const HOT_PICKS_PER_SOURCE = 5;
 const NEW_SITES_LIMIT = 8;
 
+/**
+ * 组装公共简报：每源取前 5 条热榜，附今日或最近的新收录站点（最多 8 条）。
+ * @param ctx 应用上下文
+ * @param now 当前时间（简报日期口径）
+ * @returns 热榜精选与新收录站点
+ */
 export async function assembleBriefPayload(ctx: AppContext, now: Date): Promise<BriefPayload> {
   const date = briefDateKey(now.getTime());
   const [allEntries, newest] = await Promise.all([

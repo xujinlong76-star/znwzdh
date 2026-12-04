@@ -257,6 +257,11 @@ export function assertExplicitScopes(routeEntries: readonly RouteEntry[]): void 
 const PERSONAL_WRITE_DENIED_MESSAGE =
   "个人令牌只能写自己的用户域数据（收藏/历史/画像/金库/工作区）；实例级写操作需要实例令牌或管理员凭据";
 
+/**
+ * 构建 Fastify 服务：装配日志脱敏、限流、安全头与全部路由；生产 + 鉴权 + 无身份签名时拒绝启动。
+ * @param ctx 应用上下文
+ * @returns Fastify 实例
+ */
 export async function buildServer(ctx: AppContext) {
   // 生产 + 鉴权 + 无身份签名 = 任意持票人可冒充其他 userId；在装配路由前直接拒绝启动。
   assertIdentitySecurity(ctx.config);
@@ -359,6 +364,7 @@ export async function buildServer(ctx: AppContext) {
   await app.register(rateLimit, {
     max: ctx.config.rateLimitMax,
     timeWindow: "1 minute",
+    // 限流豁免：内部流量（Web 层服务端取数）不计入按 IP 额度
     allowList: (req) =>
       isInternalTraffic(
         req.headers[INTERNAL_TOKEN_HEADER] as string | string[] | undefined,

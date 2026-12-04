@@ -37,6 +37,7 @@ import {
   } from "../plugin-presentation.ts";
 import type { AppContext } from "../../context.ts";
 
+// 注册插件路由分片三：版本与评价
 export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

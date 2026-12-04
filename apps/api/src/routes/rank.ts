@@ -16,6 +16,7 @@ import { privatizeVector, rankItemsWithPrivacy } from "@navhub/core";
 import { parsePagination } from "./shared.ts";
 import type { AppContext } from "../context.ts";
 
+// 注册榜单路由：趋势 / 新站 / 相似 / 替代 / 联邦榜（公开）
 export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

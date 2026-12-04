@@ -50,6 +50,7 @@ export const FEATURED_TAPS: Array<{
   author: string;
 }> = [];
 
+// 注册插件路由分片五：短链与点击统计
 export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
   /**

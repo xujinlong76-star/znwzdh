@@ -18,7 +18,7 @@ export interface QoEMetrics {
   sampled: boolean
 }
 
-export interface QoETracker {
+interface QoETracker {
   recordTTFB: (ms: number) => void
   recordStallStart: () => void
   recordStallEnd: () => void

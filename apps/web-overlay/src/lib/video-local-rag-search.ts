@@ -1,6 +1,6 @@
 import type { VideoTranscriptItem } from '@/types/navigation'
 
-export interface VectorDocumentChunk {
+interface VectorDocumentChunk {
   id: string
   startSec: number
   endSec: number

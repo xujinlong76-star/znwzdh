@@ -49,7 +49,7 @@ const MAX_LOG_LINES = 400
 const READY_TIMEOUT_MS = 4_000
 const RUN_TIMEOUT_MS = 8_000
 
-export type OpaqueLogLevel = 'log' | 'info' | 'warn' | 'error'
+type OpaqueLogLevel = 'log' | 'info' | 'warn' | 'error'
 
 export type OpaqueStopReason = 'rejected' | 'unavailable' | 'timeout'
 

@@ -44,7 +44,7 @@ export function seedPlaybackSaveThrottle(savedSec: number, savedAtMs: number): P
   }
 }
 
-export interface ShouldSavePlaybackPositionOptions {
+interface ShouldSavePlaybackPositionOptions {
   intervalMs?: number
   minDeltaSec?: number
   /** pause / pagehide / visibilitychange(hidden) / 切集 / 关闭：绕过 15s 节流 */

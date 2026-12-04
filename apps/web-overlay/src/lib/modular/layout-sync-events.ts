@@ -27,13 +27,13 @@ import type { HomeDIYConfig } from './home-diy-storage'
  * 所以内部先统一转成字段记录再读插槽值；转换本身不丢信息（配置值全是
  * JSON 兼容值），与 diffChangedSlots 内部的同款转换一致。
  */
-export type LayoutConfigInput = HomeDIYConfig | Record<string, unknown>
+type LayoutConfigInput = HomeDIYConfig | Record<string, unknown>
 
 function asRecord(config: LayoutConfigInput): Record<string, unknown> {
   return config as Record<string, unknown>
 }
 
-export interface LayoutSyncMergeSummary {
+interface LayoutSyncMergeSummary {
   /** 合并后确实变了的插槽（字段级 + 元素级） */
   changedSlots: string[]
   /** 远端赢下来的插槽：合并后的值等于远端的值 */
@@ -87,7 +87,7 @@ export function summarizeRemoteMerge(
   return { changedSlots, remoteWon, discardedLocal, receivedAt: Date.now() }
 }
 
-export interface LayoutSyncMergeCopy {
+interface LayoutSyncMergeCopy {
   title: string
   description: string
   variant: 'default' | 'destructive'
@@ -120,7 +120,7 @@ export function formatLayoutSyncMerge(summary: LayoutSyncMergeSummary): LayoutSy
   }
 }
 
-export type LayoutSyncMergeListener = (summary: LayoutSyncMergeSummary) => void
+type LayoutSyncMergeListener = (summary: LayoutSyncMergeSummary) => void
 
 const listeners = new Set<LayoutSyncMergeListener>()
 

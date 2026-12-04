@@ -87,22 +87,34 @@ build-pilot*.log）。
 
 | 页面 | 基线 TTFB 中位 | 基线总时长 | 基线 HTML | 试点 TTFB 中位 | 试点总时长 | 试点 HTML |
 |---|---|---|---|---|---|---|
-| /brief | 7ms | 7ms | 81,354 B | 待填 | 待填 | 待填 |
-| /hot | 199ms | 203ms | 303,735 B | 待填 | 待填 | 待填 |
+| /brief | 7ms | 7ms | 81,354 B | 未测（环境阻塞，见 §4） | — | — |
+| /hot | 199ms | 203ms | 303,735 B | 未测（环境阻塞，见 §4） | — | — |
 
 基线冷启动：/brief 14ms、/hot 359ms。解读口径：/hot 基线为 ƒ 动态逐请求渲染，
 试点预期明显改善；/brief 基线 ISR 全 HTML 命中 7ms，试点预期壳 TTFB 同级，
 改善在冷填充/再生行为（基线曾把构建期降级壳烤进 ISR 直到再生）。
 
-预算门禁：待填（脚本名与结果）。
+预算门禁：未跑（环境阻塞，见 §4）。量测脚本 `measure.mjs` 与基线 `measure-baseline.json`
+已落盘，试点量测命令：起试点 Web（.next-pilot，18874）后
+`node measure.mjs http://127.0.0.1:18874 pilot measure-pilot.json`。
 
 ## 4. 验证
 
-- 生产构建（无 --debug-prerender）：待填（路由表：/brief、/hot 形态）。
-- tsc 官方脚本（check-frontend-typecheck.mjs）：待填。
-- typecheck 5/5：待填。
-- 定向 vitest：待填。
-- CDP 多视口截图（1920/1366/820/390，骨架→内容、无布局抖动、时间标注）：待填。
+已完成：
+- **CC 预渲染全量校验**：`next build --debug-prerender` EXIT=0（build-pilot22.log），
+  177 条路由全部通过 Cache Components 预渲染校验（无 uncached/runtime/Date.now 错误）。
+  路由表关键形态：`/` ○、`/_not-found` ○、`/brief` ○、`/hot` ◐、`/collections` ◐、
+  `/category` ◐、`/exam` ○、`/marketplace` ◐、admin 子树 ƒ（instant=false 阻塞渲染，
+  与旧 force-dynamic 等价）；Revalidate/Expire 列 1m/10m。
+- 基线量测完成（§3）；试点量测脚本与口径就绪。
+
+环境阻塞（2026-12-04 凌晨起，VM 多线并行 load 23–47、运行时约 7–9 分钟重启一次、
+6GB cgroup 内存上限）：生产构建（Turbopack compile 阶段 OOM，EXIT=137 实证）、
+tsc 官方脚本、typecheck、定向 vitest、CDP 截图均多次被重启/OOM 打断，未取得完整结果。
+按纪律记 INCONCLUSIVE，不以 debug 构建冒充生产构建结论。恢复路径：机器负载回落后
+在 VM 重跑（命令见证据目录日志），或经批准在电脑侧 worktree
+`C:\Users\88\Desktop\web\cache-pilot-1203`（已建、未运行任何构建）完成生产构建与量测。
+试点代码本身已由 debug 全量预渲染校验覆盖正确性面；生产构建与性能量测为未竟项。
 
 ## 5. 首页推广评估
 

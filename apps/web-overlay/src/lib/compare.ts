@@ -91,7 +91,7 @@ export function parseCompareSiteIds(raw: string | null | undefined): string[] {
   return [...seen]
 }
 
-export type CompareSiteIdsValidation =
+type CompareSiteIdsValidation =
   | { ok: true; siteIds: string[] }
   | { ok: false; error: string }
 
@@ -253,7 +253,7 @@ export function isCompareScenarioKey(key: string): key is CompareScenarioKey {
   return (COMPARE_SCENARIOS as readonly { key: string }[]).some((s) => s.key === key)
 }
 
-export interface CompareConclusionInput {
+interface CompareConclusionInput {
   /** 场景键 */
   scenario: string
   /** 被选中的站点 id（必须在 siteIds 白名单内） */
@@ -272,7 +272,7 @@ export interface CompareConclusionInput {
   siteTitles: Readonly<Record<string, string>>
 }
 
-export type CompareConclusionResult =
+type CompareConclusionResult =
   | { ok: true; text: string }
   | { ok: false; error: string }
 
@@ -370,7 +370,7 @@ export function readCompareNotes(store?: CompareNotesStore | null): SavedCompare
   }
 }
 
-export type SaveCompareNoteResult =
+type SaveCompareNoteResult =
   | { ok: true; notes: SavedCompareNote[]; note: SavedCompareNote }
   | { ok: false; error: string }
 
@@ -559,8 +559,6 @@ export const PRICE_PERIODS = [
   { value: 'usage', label: '按量 /用量' },
 ] as const
 
-export type PriceCurrencyValue = (typeof PRICE_CURRENCIES)[number]['value']
-export type PricePeriodValue = (typeof PRICE_PERIODS)[number]['value']
 
 /** 抓取返回的一条价格候选（与服务端 PriceScrapeCandidate 同形）。
  * amount 是原文金额（本位，如 19.9）：裸 ¥ 候选 currency 为空时 amountMinor
@@ -598,7 +596,7 @@ export function priceMinorToAmount(amountMinor: number, currency: string): strin
 /* ------------------------- 详情页候选 pick-state ------------------------- */
 
 /** 同类候选卡片的最小形态（相关区 HubSite 与平替关系边归一后共用）。 */
-export interface CompareCandidate {
+interface CompareCandidate {
   id: string
   title: string
   url: string
@@ -627,7 +625,7 @@ export function mergeCompareCandidates<T extends CompareCandidate>(
   return out
 }
 
-export type ToggleComparePickResult =
+type ToggleComparePickResult =
   | { picked: string[]; blocked: false }
   | { picked: string[]; blocked: true; message: string }
 

@@ -19,7 +19,7 @@ export async function ogBrandLabel(): Promise<string> {
   return ogAscii(await loadBrandName(), 24) || 'Shanyanghu'
 }
 
-export interface OgCardProps {
+interface OgCardProps {
   /** 品牌名：与根布局 og:site_name 同源（site.json 的 basic.title） */
   brand: string
   /** 品牌行第二行的小标签，如 SITE DIRECTORY / PLUGIN MARKETPLACE */

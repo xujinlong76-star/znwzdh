@@ -22,7 +22,7 @@ export function sceneMetaTitle(title: string): string {
   return `${t}的网站与全流程`
 }
 
-export interface SceneMetaInput {
+interface SceneMetaInput {
   title: string
   /** 服务端编辑文案（SCENE_PACKS.description），本身即真实说明，优先保留 */
   description: string

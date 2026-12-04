@@ -223,7 +223,7 @@ const PRICING_VALUE_LABELS: Record<string, string> = {
  * 轴名取中文映射，未知键原样显示 key，不静默吞掉；pricing 的受控值取中文，
  * 其余轴的值原样展示（与 inferredConditionLabels 同口径）。
  */
-export interface SelectedFacetChip {
+interface SelectedFacetChip {
   key: string
   keyLabel: string
   value: string

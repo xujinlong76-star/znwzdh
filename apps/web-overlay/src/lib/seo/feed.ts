@@ -8,7 +8,7 @@
  * 保证 feed 里的链接与站内链接、结构化数据指向同一地址。
  */
 
-export interface FeedSite {
+interface FeedSite {
   id: string
   title: string
   description?: string | null
@@ -16,7 +16,7 @@ export interface FeedSite {
   createdAt?: number
 }
 
-export interface FeedInput {
+interface FeedInput {
   origin: string
   title: string
   description?: string | null

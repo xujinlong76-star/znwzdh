@@ -20,7 +20,7 @@
  * - `EVENT_LOOP_WATCHDOG_MAX_REPORTS`：单进程最多上报次数，默认 10（防刷屏）
  */
 
-export interface EventLoopWatchdogConfig {
+interface EventLoopWatchdogConfig {
   enabled: boolean
   intervalMs: number
   thresholdMs: number
@@ -72,7 +72,7 @@ export function readEventLoopWatchdogConfig(env: Record<string, string | undefin
   }
 }
 
-export interface EventLoopWatchdogStatus {
+interface EventLoopWatchdogStatus {
   started: boolean
   enabled: boolean
   intervalMs: number

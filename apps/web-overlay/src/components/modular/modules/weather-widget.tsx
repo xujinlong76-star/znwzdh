@@ -72,6 +72,7 @@ const REASON_HINT: Record<string, string> = {
   request_failed: '请求未能发出（本地服务不可用或网络异常）。',
 }
 
+// 天气图标：按天气种类返回对应 Lucide 图标
 function WeatherGlyph({ kind, className }: { kind: WeatherIconKind; className?: string }) {
   const cls = className ?? 'w-4 h-4'
   if (kind === 'sun') return <Sun className={`${cls} text-amber-500`} />
@@ -95,6 +96,11 @@ function tempOrDash(value: number | null | undefined, unit: WeatherUnit): string
  */
 const CONFIG_UNIT_ADOPTED_KEY = 'navhub_weather_unit_config_adopted_v1'
 
+/**
+ * 天气小组件：展示城市实时天气与体感温度，支持摄氏 / 华氏切换与手动刷新。
+ * @param config 小组件配置
+ * @returns 天气小组件
+ */
 export function WeatherWidget({ config }: WeatherWidgetProps) {
   const isAuto = !config?.city || config.city.trim().toLowerCase() === 'auto'
   const resolved = resolveCityKey(isAuto ? undefined : config?.city)
@@ -110,6 +116,7 @@ export function WeatherWidget({ config }: WeatherWidgetProps) {
     setPrefUnit(readLocalUserSettings().tempUnit)
   }, [])
 
+  // 保存温度单位偏好：写本机，登录时尽力同步云端
   function persistTempUnit(next: WeatherUnit) {
     setPrefUnit(next)
     try {
@@ -200,6 +207,7 @@ export function WeatherWidget({ config }: WeatherWidgetProps) {
   // 同设备另一处改了偏好（/weather 页切换、另一张卡采纳）时即时跟随，
   // 不用等下次挂载。writeLocalUserSettings 会发 navhub_settings_changed。
   useEffect(() => {
+    // 用户设置里的温度单位变化时同步本组件偏好
     const onSettings = (e: Event) => {
       const detail = (e as CustomEvent).detail as { tempUnit?: unknown } | undefined
       if (detail?.tempUnit === undefined) return

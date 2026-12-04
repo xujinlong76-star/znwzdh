@@ -20,6 +20,10 @@ const TONE_TEXT: Record<HealthTone, string> = {
   offline: 'text-amber-500',
 }
 
+/**
+ * 认知中枢与引擎监控小组件：展示存储引擎、站点数与语义状态，探测失败显式标红。
+ * @returns 中枢监控小组件
+ */
 export function MetricsWidget() {
   const [health, setHealth] = useState<HealthStats | null>(null)
   const [loading, setLoading] = useState(true)

@@ -70,6 +70,13 @@ function buildShortcutGroups(spotlightKey: string) {
   ]
 }
 
+/**
+ * 快捷键帮助弹窗：全局按键监听（? 呼出、/ 聚焦搜索、Alt+数字切视图等），打字与弹窗打开时让位。
+ * @param open 是否受控打开
+ * @param onOpenChange 开关变化回调
+ * @param onOpenTools 打开工具箱回调
+ * @returns 快捷键帮助弹窗
+ */
 export function KeyboardShortcutsDialog({ open, onOpenChange, onOpenTools }: KeyboardShortcutsDialogProps) {
   const [internalOpen, setInternalOpen] = useState(false)
   const isControlled = typeof open === 'boolean'
@@ -104,6 +111,7 @@ export function KeyboardShortcutsDialog({ open, onOpenChange, onOpenTools }: Key
 
   // 监听全局按键事件
   useEffect(() => {
+    // 全局按键分发：打字 / 组字中与弹窗打开时让位，? 呼出帮助、/ 聚焦搜索、Alt+数字切视图
     const handleKeyDown = (e: KeyboardEvent) => {
       // 正在打字时单字符快捷键一律让位（强判定见 lib/keyboard-guards.ts，
       // 与数字直达共用同一份：输入框内数字正常打字、中文组字中不误触）。

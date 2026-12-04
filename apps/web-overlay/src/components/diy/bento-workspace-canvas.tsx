@@ -95,6 +95,7 @@ interface AutoHeightObserverProps {
   children: ReactNode
 }
 
+// 区块自适应高度观测器：内容高度变化时换算行数并上报，列宽变化时强制重测
 function AutoHeightObserver({
   blockId,
   blockW,
@@ -122,6 +123,7 @@ function AutoHeightObserver({
     // 彻底消除恢复通栏后底部残留空白未收缩的问题。
     lastPxRef.current = 0
 
+    // 量一次内容真实高度：变化小于 6px 忽略，行数变了才上报
     const runMeasure = () => {
       const height = el.getBoundingClientRect().height
       if (height <= 0) return
@@ -133,6 +135,7 @@ function AutoHeightObserver({
       }
     }
 
+    // 经 rAF + 延时安排一次高度测量，防 ResizeObserver 循环报错
     const scheduleMeasure = (delayMs = 200) => {
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current)
@@ -162,6 +165,18 @@ function AutoHeightObserver({
   )
 }
 
+/**
+ * DIY 工作台画布：可拖拽网格布局，按断点切换列数并提交布局变更。
+ * 首次测量完成后的下一帧再放开 CSS 过渡，避免初始水合抖动。
+ * @param layout 工作台布局
+ * @param availableBlocks 可用区块
+ * @param isEditing 是否编辑态
+ * @param activeDragLayer 当前拖拽层
+ * @param outlineMode 是否轮廓模式
+ * @param selectedBlockId 选中区块 id
+ * @param renderBlock 区块渲染回调
+ * @returns 工作台画布
+ */
 export function BentoWorkspaceCanvas({
   layout,
   availableBlocks,

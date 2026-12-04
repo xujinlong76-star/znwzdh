@@ -12,6 +12,13 @@
 import { cn } from '@/lib/utils'
 import type { ReactElement } from 'react'
 
+/**
+ * 数字拨号角标：卡片角落的 1~9 数字键提示（行内模式用流内芯片，不遮挡图标）。
+ * @param digit 数字键
+ * @param className 附加类名
+ * @param inline 是否行内模式
+ * @returns 数字角标；无数字时返回 null
+ */
 export function NumberDialBadge({
   digit,
   className,

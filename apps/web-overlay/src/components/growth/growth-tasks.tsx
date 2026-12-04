@@ -50,6 +50,7 @@ function TaskGoButton({ id, variant = 'secondary' }: { id: string; variant?: 'pr
   )
 }
 
+// 每周任务帮助气泡：问号按钮，悬停 / 点击出说明
 function WeeklyHelpTip({ label, content }: { label: string; content: ReactNode }) {
   return (
     <Tooltip delayDuration={150}>
@@ -73,6 +74,7 @@ function WeeklyHelpTip({ label, content }: { label: string; content: ReactNode }
   )
 }
 
+// 任务进度行：完成打勾、进度条与经验；满格任务附凑单路径说明
 function ProgressRow({
   id,
   title,
@@ -146,6 +148,13 @@ function ProgressRow({
   )
 }
 
+/**
+ * 成长任务面板：今天三件事、每周任务、新手任务与回归礼包；三件做完可开每日宝箱。
+ * @param profile 成长档案
+ * @param onGoToGuide 跳转指南 Tab 回调
+ * @param autoOpenChestToken 外部回流自动开箱令牌
+ * @returns 任务面板
+ */
 export function GrowthTasks({
   profile,
   onGoToGuide,
@@ -202,6 +211,7 @@ export function GrowthTasks({
     }
   }, [autoOpenChestToken, daily.chestAvailable, openChest])
 
+  // 渲染新手任务横幅（置顶版或归档版）
   const renderRookieBanner = (isPinnedTop: boolean) => (
     <div
       data-rookie-section={isPinnedTop ? 'pinned-top' : 'archived-bottom'}

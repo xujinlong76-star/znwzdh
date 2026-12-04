@@ -62,6 +62,7 @@ interface HubCopilotEventSummary {
   citationValidityRate?: number | null
 }
 
+// 等待耗时转展示文案：null 显示「未采集」，≥1000ms 显示秒，否则显示毫秒
 function waitMsText(ms: number | null): string {
   if (ms === null) return '未采集'
   return ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${ms}ms`
@@ -98,12 +99,18 @@ function quotaMeterText(meter: HubAiQuotaMeter | undefined, unit: '次' | 'token
   return `${meter.used.toLocaleString()} / ${meter.limit.toLocaleString()} ${unit}`
 }
 
+// 配额使用占比（0–100）；无仪表数据或限额无效时返回 null
 function quotaFillPercent(meter: HubAiQuotaMeter | undefined): number | null {
   if (!meter || meter.limit <= 0) return null
   if (meter.used === null || meter.used === undefined) return null
   return Math.min(100, Math.round((meter.used / meter.limit) * 100))
 }
 
+/**
+ * AI 效能与 Token 遥测大盘：展示 Copilot 事件、模型调用量、时延与配额消耗。
+ * Copilot 事件与大盘读数各自独立失败，互不抹掉对方。
+ * @returns 遥测大盘面板
+ */
 export function AiObservabilityPanel() {
   const [data, setData] = useState<HubAiObservabilityResponse | null>(null)
   const [loading, setLoading] = useState(true)

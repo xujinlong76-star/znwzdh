@@ -47,6 +47,15 @@ import {
 } from '@/lib/half-screen-dock'
 import type { UserSceneWorkspaceFilter } from '@/lib/modular/user-scenes'
 
+/**
+ * 半屏下沉栏：640–1024px 宽度下的底部快捷栏（场景 / 密度 / 视图 / 工具箱 / 热榜）；编辑态与多选态让位。
+ * @param activeWorkspace 当前场景
+ * @param onOpenTools 打开工具箱回调
+ * @param isEditingLayout 是否编辑布局
+ * @param selectionMode 是否多选态
+ * @param selectedIds 已选站点 id
+ * @returns 半屏下沉栏；不满足条件时返回 null
+ */
 export function HalfScreenDock({
   activeWorkspace,
   onOpenTools,
@@ -65,11 +74,13 @@ export function HalfScreenDock({
   const [on, setOn] = useState(true)
   useEffect(() => {
     setOn(loadHalfScreenDockOn(window.localStorage))
+    // 下沉栏开关变更时同步开关态
     const refresh = () => setOn(loadHalfScreenDockOn(window.localStorage))
     window.addEventListener(HALF_SCREEN_DOCK_CHANGED_EVENT, refresh)
     return () => window.removeEventListener(HALF_SCREEN_DOCK_CHANGED_EVENT, refresh)
   }, [])
 
+  // 关闭半屏下沉栏并提示可在设置页重开
   const handleClose = () => {
     setHalfScreenDockOn(false, window.localStorage)
     setOn(false)

@@ -13,6 +13,10 @@ import { ArrowRight, Sparkles, Network, Crown, Award } from 'lucide-react'
 import { findShortestTechPath, analyzeStackCompatibility, computeGraphCentrality, PRESET_TECH_GRAPH } from '@/lib/knowledge-graph'
 
 
+/**
+ * 知识拓扑星图沙箱：技术栈多跳寻路、兼容度分析与 HITS 枢纽 / 权威榜。
+ * @returns 知识星图面板
+ */
 export function GraphPanel() {
   /* --- 模块 6：知识拓扑星图与多跳寻路状态 --- */
   const [graphStart, setGraphStart] = useState('react')

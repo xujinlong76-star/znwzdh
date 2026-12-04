@@ -61,6 +61,7 @@ export function DirectoryPillToolbar({
     [links, bypassMaskTemporarily, isCategoryHidden, hiddenCategoryIds]
   )
 
+  // 把键盘焦点移到指定序号的目录 pill（越界环绕）
   const focusIndex = (next: number) => {
     if (visibleLinks.length === 0) return
     const clamped = (next + visibleLinks.length) % visibleLinks.length
@@ -69,6 +70,7 @@ export function DirectoryPillToolbar({
     el?.focus()
   }
 
+  // 目录 pill 工具栏键盘漫游：方向键移焦点，Home/End 跳首尾，Esc 回容器
   const onKeyDown = (e: KeyboardEvent<HTMLUListElement>) => {
     switch (e.key) {
       case 'ArrowRight':

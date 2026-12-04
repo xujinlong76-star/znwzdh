@@ -265,6 +265,38 @@ export interface NavigationCardProps {
   onDiySelectClick?: (e: React.MouseEvent, siteId?: string, containerId?: string) => void
 }
 
+/**
+ * 导航站点卡片：站点图标、标题、描述与标签，支持置顶、拖拽、多选、速览与 Bento 跨度。
+ * @param item 站点条目
+ * @param onPeek 速览回调
+ * @param showFailingOnly 是否只显示故障站点
+ * @param cardDisplayMode 卡片展示模式
+ * @param isPinnedInCategory 是否在分类内置顶
+ * @param onTogglePinInCategory 分类内置顶切换回调
+ * @param isDraggable 是否可拖拽
+ * @param sourceCategoryId 来源分类 id
+ * @param selectable 是否可多选
+ * @param selected 是否已选中
+ * @param onToggleSelect 选中切换回调
+ * @param keyboardHintId 键盘操作说明 id
+ * @param isEditingLayout 是否编排态
+ * @param isSpeedDialPinned 是否钉在速览坞
+ * @param onToggleSpeedDialPin 速览坞置顶切换回调
+ * @param linkTarget 链接打开方式
+ * @param externalRel 外链 rel
+ * @param onMoveCard 移动卡片回调
+ * @param cardIndex 卡片序号
+ * @param cardTotal 卡片总数
+ * @param dialDigit 拨号数字
+ * @param quickDialDigit 快拨数字
+ * @param siteTitleById 全站标题索引
+ * @param bentoSpan Bento 跨度
+ * @param customQuickLinks 自定义快捷链接
+ * @param onChangeBentoSpan Bento 跨度变化回调
+ * @param isDiySelected 是否 DIY 已选
+ * @param onDiySelectClick DIY 选中点击回调
+ * @returns 导航站点卡片
+ */
 export const NavigationCard = memo(function NavigationCard({
   item,
   onPeek,
@@ -427,6 +459,7 @@ export const NavigationCard = memo(function NavigationCard({
 
   const handlePruneSite = controller.handlePruneSite
   const handleToggleSpeedDial = controller.handleToggleSpeedDial
+  // 点卡片标签：编排态不动作，多选态切换选中
   const handleTagClick = (e: React.MouseEvent) => {
     if (isEditingLayout) {
       e.preventDefault()
@@ -453,6 +486,7 @@ export const NavigationCard = memo(function NavigationCard({
    */
   const linkRef = useRef<HTMLAnchorElement>(null)
 
+  // 卡片键盘操作：多选态 Space/Enter 切换选中、Delete 批量移除，空格速览、方向键进操作区
   const handleKeyDown = (e: React.KeyboardEvent<HTMLAnchorElement>) => {
     // 多选模式：Space/Enter 切换选中（不再 Peek/导航），Delete/Backspace
     // 走批量移除（11b，带撤销）：判定走 lib/batch-keyboard.ts 的纯函数，与
@@ -558,6 +592,7 @@ export const NavigationCard = memo(function NavigationCard({
   }
 
   const handleWorkbenchPin = controller.handleWorkbenchPin
+  // 点分类置顶按钮：转交给站点控制器处理
   const handleCategoryPin = (e: React.MouseEvent) => {
     controller.handleCategoryPin?.(e)
   }

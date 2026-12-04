@@ -7,6 +7,10 @@ import { evaluateArithmeticExpression, formatArithmeticResult } from '@/lib/arit
 import { copyText } from '@/lib/clipboard'
 import { useUserPreference } from '@/lib/user-preferences'
 
+/**
+ * 0-RTT 意图即时推断终端：输入算式、HEX、CIDR、时间戳等即时给出推断结果（零 eval）。
+ * @returns 意图推断终端小组件
+ */
 export function SpeculativeTerminalWidget() {
   const [expr, setExpr] = useState('2^10 * 8')
   const [copied, setCopied] = useState(false)
@@ -45,6 +49,7 @@ export function SpeculativeTerminalWidget() {
     }
   }, [expr, zeroRttEnabled])
 
+  // 复制推断结果：空结果不动作，复制后 1.5 秒恢复按钮文案
   const handleCopy = () => {
     if (!output) return
     copyText(output)

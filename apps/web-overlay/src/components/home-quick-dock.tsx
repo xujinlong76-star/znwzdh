@@ -108,6 +108,7 @@ export const HomeQuickDock = memo(function HomeQuickDock({
   const [recentLoaded, setRecentLoaded] = useState(false)
   const [internalAllDialogOpen, setInternalAllDialogOpen] = useState(false)
   const allDialogOpen = controlledAllDialogOpen ?? internalAllDialogOpen
+  // 同步全部站点弹窗开关态并通知调用方
   const setAllDialogOpen = (next: boolean) => {
     setInternalAllDialogOpen(next)
     onAllDialogOpenChange?.(next)
@@ -126,6 +127,7 @@ export const HomeQuickDock = memo(function HomeQuickDock({
   useEffect(() => {
     setMounted(true)
     let cancelled = false
+    // 读离线最近访问并同步到直达坞；读失败也不阻断展示
     const sync = () => {
       void readOfflineVisits(OFFLINE_RECENT_LIMIT)
         .then((rows) => {

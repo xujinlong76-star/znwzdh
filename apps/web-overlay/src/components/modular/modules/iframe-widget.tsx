@@ -32,6 +32,11 @@ const DEFAULT_URL = PRESET_URLS[0].url
 /** 被拒绝内嵌时浏览器不会给 load 事件，超时后必须给解释，而不是无限转圈 */
 const STALL_MS = 12000
 
+/**
+ * 嵌入网页小组件：沙箱 iframe 展示配置网址，支持预设切换、刷新与加载超时提示。
+ * @param config 小组件配置
+ * @returns 嵌入网页小组件
+ */
 export function IframeWidget({ config }: IframeWidgetProps) {
   // 协议白名单走公共 safeSrc：只接受干净的 http(s)（伪协议、协议相对、
   // 控制字符与 userinfo 伪装域都在库内拒绝），组件自己不再维护第二套判定。

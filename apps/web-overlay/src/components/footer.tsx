@@ -9,6 +9,11 @@ interface FooterProps {
   siteInfo?: SiteConfig
 }
 
+/**
+ * 页脚：品牌名、文案与备案号取自根布局注入的站点视图；底部留足浮坞安全区。
+ * @param siteInfo 调用方传入的站点信息（缺省时取站点视图）
+ * @returns 页脚
+ */
 export function Footer({ siteInfo }: FooterProps) {
   // 服务端组件里渲染期取年份：跨年瞬间（12/31 23:59:59.999）服务端与客户端
   // 可能算出不同年份 → 水合不匹配。加 suppressHydrationWarning 让 React 以

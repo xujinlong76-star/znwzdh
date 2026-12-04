@@ -46,6 +46,7 @@ export function OfflineSnapshotSections({ query = '' }: { query?: string }) {
     } catch {
       // 读不到查询串时不展示，不阻断快照
     }
+    // 网络状态变化时同步在线态，恢复联网短暂显示“已恢复连接”
     const updateOnline = () => {
       const isOnline = navigator.onLine
       setOnline(isOnline)

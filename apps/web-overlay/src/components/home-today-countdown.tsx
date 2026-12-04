@@ -86,6 +86,13 @@ function toTargetMs(target: string | Date): number {
   return target instanceof Date ? target.getTime() : Date.parse(target)
 }
 
+/**
+ * 今日倒计时徽章：每秒刷新剩余时间；挂载前渲染固定文案避免水合错位。
+ * @param target 目标时刻
+ * @param endedLabel 已截止文案
+ * @param hideWhenPassed 已过时是否隐藏
+ * @returns 倒计时徽章；目标非法时返回 null
+ */
 export function HomeTodayCountdown({
   target,
   endedLabel = '已截止',

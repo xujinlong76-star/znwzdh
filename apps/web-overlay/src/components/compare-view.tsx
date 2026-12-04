@@ -61,12 +61,14 @@ import {
 
 class CompareFetchError extends Error {
   status: number
+  // 构造带 HTTP 状态码的对比拉取错误
   constructor(status: number, message: string) {
     super(message)
     this.status = status
   }
 }
 
+// 拉取 2–4 个收藏站点的对比数据：401/404/400 透出服务端人话错误，其余按状态码兜底
 async function fetchCompareItems(siteIds: string[]): Promise<ComparisonItem[]> {
   const token = getApiToken()
   const res = await fetch(
@@ -104,6 +106,7 @@ async function fetchCompareItems(siteIds: string[]): Promise<ComparisonItem[]> {
   return normalizeComparisonItems(data)
 }
 
+// 拉取某站点的验证状态；请求失败或响应非法时返回 null，不抛错
 async function fetchVerifyStatus(siteId: string): Promise<VerifyStatusResult | null> {
   const token = getApiToken()
   const res = await fetch(hubUrl('/api/sites/' + encodeURIComponent(siteId) + '/verify'), {
@@ -121,10 +124,12 @@ async function fetchVerifyStatus(siteId: string): Promise<VerifyStatusResult | n
   return data as VerifyStatusResult
 }
 
+// 延时指定毫秒
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+// 对比表单元格：价格格过期加徽标 / 灰显，副行注明来源与核实或更新日期
 function CellValue({ cell, dimensionKey }: { cell: ComparisonCell; dimensionKey: CompareDimensionKey }) {
   const verified = cell.verified && formatCellValue(cell) !== '未验证'
   const date = formatVerifiedDate(cell.verifiedAt)
@@ -155,6 +160,11 @@ function CellValue({ cell, dimensionKey }: { cell: ComparisonCell; dimensionKey:
   )
 }
 
+/**
+ * 横向对比视图：并排对比 2–4 个收藏站点的各维度，支持刷新验证、价格内联编辑与分流结论存档。
+ * @param siteIds 待对比的收藏站点 id（2–4 个）
+ * @returns 对比视图
+ */
 export function CompareView({ siteIds }: { siteIds: string[] }) {
   const [items, setItems] = useState<ComparisonItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -259,6 +269,7 @@ export function CompareView({ siteIds }: { siteIds: string[] }) {
   const conclusionPreviewError =
     conclusionResult && !conclusionResult.ok ? conclusionResult.error : null
 
+  // 保存分流结论笔记：校验失败时只显示错误，不清空已有笔记
   const handleSaveConclusion = () => {
     if (!items) return
     const result = saveCompareNote({
@@ -277,10 +288,12 @@ export function CompareView({ siteIds }: { siteIds: string[] }) {
     setSavedNotes(result.notes)
   }
 
+  // 删除一条已保存的对比结论笔记
   const handleDeleteNote = (id: string) => {
     setSavedNotes(deleteCompareNote(id))
   }
 
+  // 切换分流结论的依据维度勾选
   const toggleBasis = (key: CompareDimensionKey) => {
     setBasisKeys((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]))
   }
@@ -398,6 +411,7 @@ export function CompareView({ siteIds }: { siteIds: string[] }) {
     setEditingPriceSiteId(item.siteId)
   }
 
+  // 保存某站点的价格：货币必填、金额须大于 0，成功后重拉对照表并核销一次性凭证
   const handleSavePrice = async (item: ComparisonItem) => {
     const siteId = item.siteId
     if (savingPriceIds[siteId]) return
@@ -464,6 +478,7 @@ export function CompareView({ siteIds }: { siteIds: string[] }) {
     }
   }
 
+  // 删除某站点的价格记录，成功后重拉对照表
   const handleDeletePrice = async (item: ComparisonItem) => {
     const siteId = item.siteId
     if (savingPriceIds[siteId]) return

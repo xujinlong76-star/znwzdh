@@ -87,6 +87,14 @@ const ACCENT_COLORS: { id: AccentColor; name: string; class: string }[] = [
   { id: 'rose', name: '玫瑰红', class: 'bg-rose-500' },
 ]
 
+/**
+ * DIY 工具栏：编排模式开关、预设、备份、智能调优与审美滑杆等全部 DIY 入口。
+ * @param allCategoryIds 全部分类 id
+ * @param categoryTitleMap 分类标题映射
+ * @param categories 分类列表
+ * @param activeWorkspace 当前场景
+ * @returns DIY 工具栏
+ */
 export function HomeDIYToolbar({
   allCategoryIds,
   categoryTitleMap,
@@ -182,6 +190,7 @@ export function HomeDIYToolbar({
   const { trashBin, totalPrunedCount, restoreAll } = useFeatureMask()
 
   useEffect(() => {
+    // 收到打开恢复中心事件时切到指定页签并打开大纲弹窗
     const onOpenRecovery = (e: Event) => {
       const detail = (e as CustomEvent<{ tab?: OutlineDialogTab }>).detail
       setManagerTab(detail?.tab || 'trash')
@@ -191,6 +200,7 @@ export function HomeDIYToolbar({
     return () => window.removeEventListener('navhub:open-recovery-center', onOpenRecovery)
   }, [])
 
+  // 创建自定义分类：空标题不创建，成功后清空输入并关闭弹窗
   const handleCreateCategory = () => {
     if (!newCatTitle.trim()) return
     addCustomCategory(newCatTitle.trim())
@@ -231,6 +241,7 @@ export function HomeDIYToolbar({
     })
   }
 
+  // 重置全站排版与所有已删减功能：恢复分类排序、模块显隐与窗口尺寸
   const handleReset = () => {
     resetCategoryLayout()
     resetAllModuleWindowSizes()
@@ -241,6 +252,7 @@ export function HomeDIYToolbar({
     })
   }
 
+  // 退出排版编辑模式并提示配置已自动持久化
   const handleFinishEditing = () => {
     toggleEditingLayout()
     toast({
@@ -278,6 +290,7 @@ export function HomeDIYToolbar({
   const finishEditingRef = useRef(handleFinishEditing)
   finishEditingRef.current = handleFinishEditing
 
+  // 应用预设情境：长辈模式开着时密度仍保持宽松，toast 里明说
   const handleApplyPreset = (presetId: string) => {
     const ok = applyDIYPreset(presetId, (d) => setDensity(d as any))
     if (ok) {
@@ -300,6 +313,7 @@ export function HomeDIYToolbar({
   // keyboard-shortcuts-dialog.tsx:140（单源），工具栏再挂一份
   // 会和它抢 toggle（两处同时 preventDefault + toggle 会互相抵消）。
   useEffect(() => {
+    // 全局按键：输入框与弹窗 / 菜单打开时不处理，Esc 退出编排（先清多选）
     const handleGlobalKey = (e: KeyboardEvent) => {
       const activeEl = document.activeElement
       const isInput =
@@ -357,6 +371,7 @@ export function HomeDIYToolbar({
     }
   }
 
+  // 应用预设并清预览：先把密度属性恢复，避免中途闪一下旧值
   const handleApplyPresetAndClearPreview = (presetId: string) => {
     setHomeDiyPreview(null)
     // 点击即提交：密度由 applyDIYPreset 经 setDensity 写回偏好，
@@ -403,6 +418,7 @@ export function HomeDIYToolbar({
   const [opacityDraft, setOpacityDraft] = useState<number | null>(null)
   const committedOpacity = clampCardOpacity(cardOpacity)
   const shownOpacity = opacityDraft ?? committedOpacity
+  // 提交卡片不透明度草稿：与已提交值不同才写回审美滑杆
   const commitOpacityDraft = () => {
     if (opacityDraft === null) return
     const target = opacityDraft
@@ -412,6 +428,7 @@ export function HomeDIYToolbar({
     }
   }
 
+  // 一键智能调优：高频站点进速览坞、分类按热度重排、折叠无访问分类；收藏读不出时不假成功
   const handleRunSmartAutoTune = () => {
     const allSites = categories.flatMap((c) => [
       ...(c.items || []),

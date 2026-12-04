@@ -35,6 +35,16 @@ interface HibernationRowProps {
   onWake: (siteId: string) => void
 }
 
+/**
+ * 休眠站点行：久未打开的站点，附休眠原因徽章与唤醒按钮。
+ * @param item 休眠站点
+ * @param reason 休眠原因
+ * @param daysSinceOpen 距上次打开天数
+ * @param description 休眠说明
+ * @param onReopen 点击站点回调
+ * @param onWake 唤醒回调
+ * @returns 休眠站点行
+ */
 export function HibernationRow({ item, reason, daysSinceOpen, description, onReopen, onWake }: HibernationRowProps) {
   return (
     <li className="flex items-start gap-3 rounded-xl border bg-card p-3">

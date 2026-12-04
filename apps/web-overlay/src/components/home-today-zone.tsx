@@ -94,6 +94,7 @@ function todayLabel(now = new Date()): string {
     day: 'numeric',
     weekday: 'short',
   }).formatToParts(now)
+  // 取 Intl 日期分段里的指定部分（月 / 日 / 星期）
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
   // Node 的 zh-CN numeric 月日会拼成「11/17」（CLDR 短格式），这里按站内
   // 惯用写法拼回「11月17日周二」，不依赖运行时的 Intl 字面形态。
@@ -105,6 +106,11 @@ interface HomeTodayZoneProps {
   nowMs?: number
 }
 
+/**
+ * 今日一件事专区：今日提醒、最近考试倒计时与精选短剧，按当前时刻渲染。
+ * @param nowMs 当前时刻毫秒
+ * @returns 今日一件事专区
+ */
 export function HomeTodayZone({ nowMs = Date.now() }: HomeTodayZoneProps) {
   const countdown = nearestExamCountdown(nowMs)
   const nextNode = countdown ? nextExamNode(countdown.exam, nowMs) : undefined

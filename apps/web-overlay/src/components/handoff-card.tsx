@@ -69,6 +69,7 @@ interface HandoffCardProps {
   onClear?: (item: HandoffItem) => void
 }
 
+// 读本机设备 id：sessionStorage 里没有就生成一个存下，读写失败返回匿名 id
 function readDeviceId(): string {
   try {
     let cid = window.sessionStorage.getItem(CRDT_CLIENT_ID_KEY)
@@ -82,10 +83,12 @@ function readDeviceId(): string {
   }
 }
 
+// 接力项的忽略键：类型 + id + 更新时间
 function dismissKey(item: HandoffItem): string {
   return `${item.kind}:${item.id}:${item.updatedAt}`
 }
 
+// 接力项图标：视频带封面图，访问记录用站点 favicon，追剧 / 其他用默认图标
 function itemIcon(item: HandoffItem) {
   if (item.kind === 'video') {
     if (item.cover) {
@@ -125,6 +128,19 @@ function itemIcon(item: HandoffItem) {
   )
 }
 
+/**
+ * 跨设备接力卡片：汇总本机播放进度、云端进度与追剧清单，展示最近一项未完成内容。
+ * 未登录且无本机进度时不渲染；未登录有进度时给登录引导。
+ * @param cloudProgress 云端进度
+ * @param visits 访问记录
+ * @param watchlist 追剧清单
+ * @param cloudStatus 云端状态
+ * @param isLoggedIn 是否登录
+ * @param showMoreLink 是否显示更多链接
+ * @param onDismiss 忽略回调
+ * @param onClear 清除回调
+ * @returns 接力卡片；无内容时返回 null
+ */
 export function HandoffCard({
   cloudProgress,
   visits,
@@ -193,11 +209,13 @@ export function HandoffCard({
   if (cloudStatus === 'idle' || cloudStatus === 'loading' || cloudStatus === 'error') return null
   if (!current) return null
 
+  // 忽略当前接力项（本次会话内不再显示），并通知调用方
   const dismiss = () => {
     setDismissed((prev) => new Set(prev).add(dismissKey(current)))
     onDismiss?.(current)
   }
 
+  // 清除当前接力项：视频删本机播放记录，其他类型退化为忽略；云端删除由调用方补发
   const clear = () => {
     // 视频类：删本机播放记录；云端记录的删除由调用方经 onClear 补发
     // （见 HandoffCardWithCloud），这里只清本机。

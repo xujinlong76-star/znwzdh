@@ -33,6 +33,7 @@ const TABS = [
 
 type RankingKind = (typeof TABS)[number]["kind"];
 
+// 取数时间戳转「年月日」（Asia/Shanghai）；无时间戳显示「暂无」
 function formatDataDate(fetchedAt: number | null): string {
   if (!fetchedAt) return "暂无";
   return new Intl.DateTimeFormat("zh-CN", {
@@ -54,6 +55,7 @@ function secondaryText(entry: RankingEntry): string {
   return parts.join(" / ");
 }
 
+// 榜单行：前三名高亮，追剧中的剧标「在追」，热度缺失不编数
 function RankingRow({
   entry,
   watching,
@@ -107,6 +109,10 @@ function RankingRow({
   );
 }
 
+/**
+ * 真榜单区块：搜短剧公开榜单多榜切换，加载失败不影响平台入口与热门剧。
+ * @returns 真榜单区块
+ */
 export function DramaRankingsSection() {
   const rankings = useDramaRankings();
   const { ready, entries } = useWatchlist();
@@ -140,6 +146,7 @@ export function DramaRankingsSection() {
   );
 }
 
+// 榜单主体：按当前榜切换列表，榜单过期时标明上一日快照
 function RankingsBody({
   data,
   tab,

@@ -23,6 +23,7 @@ import {
 } from '@/lib/idle-perks'
 import { cn } from '@/lib/utils'
 
+// 播一段短提示音（起止频率滑音，默认正弦波）；浏览器禁音频时静默跳过
 function playShortTone(freqStart: number, freqEnd: number, durationSec: number, type: OscillatorType = 'sine'): void {
   try {
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
@@ -52,6 +53,11 @@ function playShortTone(freqStart: number, freqEnd: number, durationSec: number, 
   }
 }
 
+/**
+ * 挂机小玩具合集：泡泡纸、呼吸球、吃什么、反应力测试、电子琴、记忆翻牌、骰子与烟花等，按权益 id 渲染。
+ * @param perkId 玩具权益 id
+ * @returns 小玩具主体
+ */
 export function IdleExtraToyBody({ perkId }: { perkId: IdlePerkId }) {
   const { toast } = useToast()
   const dayKey = growthDayKey(new Date())
@@ -186,6 +192,7 @@ export function IdleExtraToyBody({ perkId }: { perkId: IdlePerkId }) {
       })
     }
     if (rafRef.current !== null) return
+    // 烟花动画帧：更新火花位置与透明度，熄灭后停帧
     const tick = () => {
       const canvas = canvasRef.current
       if (!canvas) {
@@ -361,6 +368,7 @@ export function IdleExtraToyBody({ perkId }: { perkId: IdlePerkId }) {
 
   if (perkId === 'eat') {
     const allFoods = [...DEFAULT_FOOD_LIST, ...toys.customFoods]
+    // 随机摇吃的：快速滚动 10 次后停下并提示音
     const handleRollFood = () => {
       if (foodRolling || allFoods.length === 0) return
       setFoodRolling(true)
@@ -376,6 +384,7 @@ export function IdleExtraToyBody({ perkId }: { perkId: IdlePerkId }) {
         }
       }, 65)
     }
+    // 把输入的菜名加入自定义菜单（最多 20 个）并选中它
     const handleAddFood = () => {
       const v = foodInput.trim().slice(0, 20)
       if (!v) return
@@ -453,6 +462,7 @@ export function IdleExtraToyBody({ perkId }: { perkId: IdlePerkId }) {
   }
 
   if (perkId === 'reaction') {
+    // 开始反应力测试：随机 1.3–3.3 秒后亮绿灯
     const startTest = () => {
       if (reactTimerRef.current !== null) window.clearTimeout(reactTimerRef.current)
       setReactPhase('wait')
@@ -463,6 +473,7 @@ export function IdleExtraToyBody({ perkId }: { perkId: IdlePerkId }) {
         setReactPhase('go')
       }, delay)
     }
+    // 反应力测试点按：绿灯前点算抢跑，绿灯后点记录毫秒数并刷新最佳成绩
     const handleTap = () => {
       if (reactPhase === 'idle' || reactPhase === 'done' || reactPhase === 'early') {
         startTest()
@@ -514,6 +525,7 @@ export function IdleExtraToyBody({ perkId }: { perkId: IdlePerkId }) {
   }
 
   if (perkId === 'piano') {
+    // 弹一闪一闪亮晶晶：按 280ms 间隔依次触发琴键
     const playTwinkle = () => {
       for (const tid of pianoTimersRef.current) window.clearTimeout(tid)
       pianoTimersRef.current = []
@@ -563,6 +575,7 @@ export function IdleExtraToyBody({ perkId }: { perkId: IdlePerkId }) {
 
   if (perkId === 'memory') {
     const allMatched = cards.every((c) => c.matched)
+    // 记忆翻牌点卡：翻两张比对，配对成功留牌，失败 620ms 后扣回
     const handleCardClick = (idx: number) => {
       if (memoryLockRef.current || flipped.includes(idx) || cards[idx]?.matched) return
       const nextFlipped = [...flipped, idx]
@@ -639,6 +652,7 @@ export function IdleExtraToyBody({ perkId }: { perkId: IdlePerkId }) {
   }
 
   if (perkId === 'dice') {
+    // 记录一次掷骰结果（保留最近 5 条）并提示音
     const pushRoll = (label: string) => {
       playShortTone(360, 520, 0.08)
       setLastRoll(label)

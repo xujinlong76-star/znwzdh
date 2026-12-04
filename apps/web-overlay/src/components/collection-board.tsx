@@ -34,6 +34,11 @@ const KIND_META: Record<string, { label: string; icon: typeof Compass }> = {
   roadmap: { label: '路线图', icon: Route },
 }
 
+/**
+ * 专题合集看板：按类型与关键词筛选专题卡片，服务端取数失败时挂载即客户端重取。
+ * @param initialCollections 服务端取数结果；null 表示服务端没取到
+ * @returns 专题看板
+ */
 export function CollectionBoard({
   initialCollections,
 }: {
@@ -48,6 +53,7 @@ export function CollectionBoard({
   const [activeKind, setActiveKind] = useState<string>('all')
   const [searchQuery, setSearchQuery] = useState('')
 
+  // 触发客户端重取专题数据
   const reload = () => setReloadToken((n) => n + 1)
 
   useEffect(() => {

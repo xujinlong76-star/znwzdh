@@ -46,6 +46,12 @@ interface WidgetBoxBodyProps {
   showWorkbenchAction?: boolean
 }
 
+/**
+ * 小组件盒子主体：小组件类型切换、固定到角落与进入工作台入口。
+ * @param onEnterWorkbench 进入工作台回调
+ * @param showWorkbenchAction 是否显示工作台入口
+ * @returns 小组件盒子主体
+ */
 export function WidgetBoxBody({
   onEnterWorkbench,
   showWorkbenchAction = true,
@@ -60,6 +66,7 @@ export function WidgetBoxBody({
     : undefined
   const isPinned = pinned.some((item) => item.type === selectedType)
 
+  // 进入工作台视图并通知调用方
   const handleEnterWorkbench = () => {
     setViewMode('workbench')
     onEnterWorkbench?.()
@@ -144,6 +151,13 @@ export function WidgetBoxBody({
   )
 }
 
+/**
+ * 桌面小组件盒弹窗：小窗内随手用常用效率组件，可钉到桌面角落或切到沉浸工作台。
+ * @param open 是否打开
+ * @param onOpenChange 开关变化回调
+ * @param onSwitchToWorkbench 切换到工作台回调
+ * @returns 小组件盒弹窗
+ */
 export function WidgetBoxDialog({
   open,
   onOpenChange,
@@ -151,6 +165,7 @@ export function WidgetBoxDialog({
 }: WidgetBoxDialogProps) {
   const { viewMode, setViewMode } = useHomeDIY()
 
+  // 进入工作台视图：关闭本弹窗并通知调用方
   const handleEnterWorkbench = () => {
     setViewMode('workbench')
     onOpenChange(false)

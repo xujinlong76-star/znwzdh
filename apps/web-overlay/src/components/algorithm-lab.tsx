@@ -47,6 +47,7 @@ export const LAB_GROUPS = [
   },
 ] as const
 
+// 从 URL hash 读当前算法实验页签；非法或缺省时默认 linucb
 function tabFromHash(): string {
   if (typeof window === 'undefined') return 'linucb'
   const h = window.location.hash.replace(/^#/, "")
@@ -94,56 +95,69 @@ function PanelLoading({ label }: { label: string }) {
   )
 }
 
+// 懒加载 linucb-panel 面板 chunk（按需分包）
 const loadLinucbPanel = () => import('./algorithm-lab/linucb-panel')
 const LinucbPanel = dynamic(() => loadLinucbPanel().then((m) => ({ default: m.LinucbPanel })), {
   loading: () => <PanelLoading label="LinUCB 沙箱" />,
 })
+// 懒加载 hyperbolic-panel 面板 chunk（按需分包）
 const loadHyperbolicPanel = () => import('./algorithm-lab/hyperbolic-panel')
 const HyperbolicPanel = dynamic(
   () => loadHyperbolicPanel().then((m) => ({ default: m.HyperbolicPanel })),
   { loading: () => <PanelLoading label="庞加莱平替沙箱" /> },
 )
+// 懒加载 health-panel 面板 chunk（按需分包）
 const loadHealthPanel = () => import('./algorithm-lab/health-panel')
 const HealthPanel = dynamic(() => loadHealthPanel().then((m) => ({ default: m.HealthPanel })), {
   loading: () => <PanelLoading label="文本熵巡检沙箱" />,
 })
+// 懒加载 intent-panel 面板 chunk（按需分包）
 const loadIntentPanel = () => import('./algorithm-lab/intent-panel')
 const IntentPanel = dynamic(() => loadIntentPanel().then((m) => ({ default: m.IntentPanel })), {
   loading: () => <PanelLoading label="0-RTT 推测沙箱" />,
 })
+// 懒加载 vault-panel 面板 chunk（按需分包）
 const loadVaultPanel = () => import('./algorithm-lab/vault-panel')
 const VaultPanel = dynamic(() => loadVaultPanel().then((m) => ({ default: m.VaultPanel })), {
   loading: () => <PanelLoading label="E2EE 金库沙箱" />,
 })
+// 懒加载 graph-panel 面板 chunk（按需分包）
 const loadGraphPanel = () => import('./algorithm-lab/graph-panel')
 const GraphPanel = dynamic(() => loadGraphPanel().then((m) => ({ default: m.GraphPanel })), {
   loading: () => <PanelLoading label="知识星图沙箱" />,
 })
+// 懒加载 visual-panel 面板 chunk（按需分包）
 const loadVisualPanel = () => import('./algorithm-lab/visual-panel')
 const VisualPanel = dynamic(() => loadVisualPanel().then((m) => ({ default: m.VisualPanel })), {
   loading: () => <PanelLoading label="视觉指纹沙箱" />,
 })
+// 懒加载 webmcp-panel 面板 chunk（按需分包）
 const loadWebMcpPanel = () => import('./algorithm-lab/webmcp-panel')
 const WebMcpPanel = dynamic(() => loadWebMcpPanel().then((m) => ({ default: m.WebMcpPanel })), {
   loading: () => <PanelLoading label="WebMCP 沙箱" />,
 })
+// 懒加载 federated-panel 面板 chunk（按需分包）
 const loadFederatedPanel = () => import('./algorithm-lab/federated-panel')
 const FederatedPanel = dynamic(
   () => loadFederatedPanel().then((m) => ({ default: m.FederatedPanel })),
   { loading: () => <PanelLoading label="差分隐私沙箱" /> },
 )
+// 懒加载 speculation-panel 面板 chunk（按需分包）
 const loadSpeculationPanel = () => import('./algorithm-lab/speculation-panel')
 const SpeculationPanel = dynamic(
   () => loadSpeculationPanel().then((m) => ({ default: m.SpeculationPanel })),
   { loading: () => <PanelLoading label="推测预渲染沙箱" /> },
 )
+// 懒加载 trajectory-lab 面板 chunk（按需分包）
 const loadTrajectoryLab = () => import('./algorithm-lab/trajectory-lab')
 const TrajectoryLab = dynamic(loadTrajectoryLab, { loading: () => null })
+// 懒加载 synthesizer-panel 面板 chunk（按需分包）
 const loadSynthesizerPanel = () => import('./algorithm-lab/synthesizer-panel')
 const SynthesizerPanel = dynamic(
   () => loadSynthesizerPanel().then((m) => ({ default: m.SynthesizerPanel })),
   { loading: () => <PanelLoading label="工具合成沙箱" /> },
 )
+// 懒加载 mesh-panel 面板 chunk（按需分包）
 const loadMeshPanel = () => import('./algorithm-lab/mesh-panel')
 const MeshPanel = dynamic(() => loadMeshPanel().then((m) => ({ default: m.MeshPanel })), {
   loading: () => <PanelLoading label="P2P 共识沙箱" />,
@@ -177,7 +191,9 @@ export function AlgorithmLab() {
   // 来回切换不丢本地状态、不重复下载。用 ref 存集合：每次变更都紧跟一次 setActiveTab
   // 触发重渲染，渲染时读到的集合一定是最新的。
   const loadedTabsRef = useRef<Set<string>>(new Set(['linucb']))
+  // 判断某实验页签是否已加载过
   const isLoaded = (tab: string) => loadedTabsRef.current.has(tab)
+  // 激活页签：记为已加载并切换当前页签
   const activateTab = (tab: string) => {
     loadedTabsRef.current.add(tab)
     setActiveTab(tab)
@@ -191,6 +207,7 @@ export function AlgorithmLab() {
 const hud = useAlgorithmHud()
   useEffect(() => { const t = tabFromHash(); if (t !== 'linucb') { loadedTabsRef.current.add(t); setActiveTab(t) } }, [])
   useEffect(() => { const next = "#" + activeTab; if (window.location.hash !== next) window.history.replaceState(null, "", next) }, [activeTab])
+  // hash 变化时同步当前页签：读 hash 决定激活哪个实验面板
   useEffect(() => { const sync = () => { const t = tabFromHash(); loadedTabsRef.current.add(t); setActiveTab(t) }; window.addEventListener("hashchange", sync); return () => window.removeEventListener("hashchange", sync) }, [])
   /* scrollToSandbox 已随「12 个静态指标块」一并退役（2026-11-21）：
      那个块是唯一调用方（点指示牌滚动到沙箱）。删块之后它成了死代码，

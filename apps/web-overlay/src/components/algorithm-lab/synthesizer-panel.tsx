@@ -19,6 +19,10 @@ import {
 } from '@/lib/dynamic-tool-synthesizer'
 
 
+/**
+ * 动态工具合成器沙箱：按类型合成 REST / 站内搜索 / OpenAPI 工具定义，并演示 SSRF 安全判定。
+ * @returns 工具合成器面板
+ */
 export function SynthesizerPanel() {
   /* --- 模块 11：动态 WebMCP 工具合成器与 SSRF 沙箱状态 --- */
   const [synthToolType, setSynthToolType] = useState<'rest' | 'site_search' | 'openapi'>('rest')

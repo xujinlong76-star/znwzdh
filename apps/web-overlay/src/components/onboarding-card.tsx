@@ -41,6 +41,7 @@ import { spotlightHotkeyHint, useSpotlightShortcutMode } from '@/lib/user-prefer
  * 走 storage 事件。getSnapshot 只读 localStorage、无副作用，返回值稳定。
  */
 function subscribeOnboardingDismissed(onChange: () => void): () => void {
+  // 跨标签引导关闭事件到达时重新读取引导关闭态
   const onStorage = (e: StorageEvent) => {
     if (e.key === ONBOARDING_STORAGE_KEY) onChange()
   }
@@ -52,6 +53,7 @@ function subscribeOnboardingDismissed(onChange: () => void): () => void {
   }
 }
 
+// 读引导是否已关闭的快照（隐私模式读失败按未关闭处理）
 function getOnboardingDismissedSnapshot(): boolean {
   try {
     return localStorage.getItem(ONBOARDING_STORAGE_KEY) === ONBOARDING_DISMISSED_VALUE
@@ -74,6 +76,11 @@ interface OnboardingCardProps {
   onRequestSearch?: () => void
 }
 
+/**
+ * 新手引导卡片：三步把本站变成起始页，已关闭时不渲染。
+ * @param onRequestSearch 请求搜索回调
+ * @returns 新手引导卡片；已关闭时返回 null
+ */
 export function OnboardingCard({ onRequestSearch }: OnboardingCardProps = {}) {
   const dismissed = useSyncExternalStore(
     subscribeOnboardingDismissed,
@@ -90,6 +97,7 @@ export function OnboardingCard({ onRequestSearch }: OnboardingCardProps = {}) {
   }, [])
   const shortcutHint = spotlightHotkeyHint(useSpotlightShortcutMode(), modKey)
 
+  // 关闭新手引导卡片：写本机已关闭键并广播关闭事件
   const dismiss = () => {
     try {
       localStorage.setItem(ONBOARDING_STORAGE_KEY, ONBOARDING_DISMISSED_VALUE)

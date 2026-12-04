@@ -14,6 +14,11 @@ import { privatizeVector, rankItemsWithPrivacy, type CandidateItem } from '@/lib
 import { LDP_EPSILON_MAX, LDP_EPSILON_MIN, LDP_EPSILON_PRESETS, LDP_EPSILON_STEP, LDP_NOISE_THRESHOLD, LDP_SAMPLE_COUNT, originalPosition, rankChangeLabel, sampleLdpDimension } from '@/lib/lab-ldp'
 
 
+/**
+ * 联邦学习与本地差分隐私沙箱：用 Laplace 噪声扰动本地特征向量，再与群体共识向量混合排序。
+ * 演示隐私保护下的协同推荐，个体特征不可重构。
+ * @returns 联邦协同推荐面板
+ */
 export function FederatedPanel() {
   /* --- 模块 9：客户端联邦协同与本地差分隐私 (LDP) 状态 --- */
   const [fedEpsilon, setFedEpsilon] = useState<number>(1.0)
@@ -31,6 +36,7 @@ export function FederatedPanel() {
     { id: 'turborepo', name: 'Turborepo（现代化 Monorepo 工具）', featureVector: [0.8, 0.3, 0.3, 0.1, 0.95] },
   ], [])
 
+  // 对本地特征向量加 Laplace 噪声，生成不可重构的扰动向量
   const handlePrivatize = () => {
     const noisy = privatizeVector(localFeatureVector, fedEpsilon)
     setNoisyVector(noisy)

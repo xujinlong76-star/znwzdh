@@ -34,6 +34,11 @@ interface ChecklistPhaseBanner {
   line: string
 }
 
+/**
+ * 国考准考证打印阶段横幅：按当前时刻算阶段（倒计时 / 预热 / 已开放 / 末班 / 已截止）与文案。
+ * @param nowMs 当前时刻毫秒
+ * @returns 阶段横幅数据
+ */
 export function checklistPhaseBanner(nowMs: number): ChecklistPhaseBanner {
   const phase = guokaoAdmissionPhase(nowMs)
   if (phase === 'countdown') {

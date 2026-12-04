@@ -53,6 +53,20 @@ interface TodayCenterDialogProps {
   defaultTab?: TodayCenterTab
 }
 
+/**
+ * 今日与效率中心弹窗：今日专注 / 简报 / 考试 / 接力四页签，附小组件与微工具入口。
+ * @param open 是否打开
+ * @param onOpenChange 开关变化回调
+ * @param todayContent 今日内容
+ * @param briefContent 简报内容
+ * @param examContent 考试内容
+ * @param handoffContent 接力内容
+ * @param countdownLabel 倒计时文案
+ * @param todayCount 今日事项数
+ * @param pinnedWidgetCount 已钉微件数
+ * @param defaultTab 默认页签
+ * @returns 今日与效率中心弹窗
+ */
 export function TodayCenterDialog({
   open,
   onOpenChange,

@@ -101,6 +101,7 @@ const SearchPalette = dynamic(
   }
 )
 
+// 懒加载搜索面板：首屏只渲染占位按钮，聚焦或点击后才挂载真实搜索框
 function LazySearchPalette({
   siteConfig,
   placeholder,
@@ -114,6 +115,7 @@ function LazySearchPalette({
   const [discoveryMode, setDiscoveryMode] = useState<'ai' | 'similar'>()
 
   useEffect(() => {
+    // 聚焦搜索事件到达时按事件详情切发现模式并挂载搜索框
     const onFocusSearch = (event: Event) => {
       const detail = (event as CustomEvent<{ ai?: boolean; similar?: boolean }>).detail
       setDiscoveryMode(detail?.similar ? 'similar' : detail?.ai ? 'ai' : undefined)
@@ -158,16 +160,19 @@ function LazySearchPalette({
   )
 }
 
+// 动态加载网址展示模式切换器组件（只在需要时拉 chunk）
 const loadSiteDisplayModeSwitcher = () =>
   import('@/components/site-display-mode-switcher').then((m) => m.SiteDisplayModeSwitcher)
 const SiteDisplayModeSwitcher = dynamic(loadSiteDisplayModeSwitcher, { ssr: false })
 
+// 懒加载展示模式切换器：首屏只渲染触发按钮，点开才拉 chunk
 function LazySiteDisplayModeSwitcher() {
   const initialViewMode = useInitialViewMode()
   const currentMeta = getCardDisplayModeMeta(initialViewMode)
   const [requested, setRequested] = useState(false)
   const [ready, setReady] = useState(false)
 
+  // 点开切换器：首次点击才加载组件 chunk，加载失败允许重试
   const open = () => {
     if (requested) return
     setRequested(true)
@@ -201,10 +206,12 @@ function LazySiteDisplayModeSwitcher() {
   )
 }
 
+// 动态加载外观快捷设置弹窗组件（只在需要时拉 chunk）
 const loadAppearanceQuickPopover = () =>
   import('@/components/appearance-quick-popover').then((m) => m.AppearanceQuickPopover)
 const AppearanceQuickPopover = dynamic(loadAppearanceQuickPopover, { ssr: false })
 
+// 懒加载外观快捷弹窗：首屏只渲染调色板按钮，点开才拉 chunk
 function LazyAppearanceQuickPopover({
   onOpenAppearanceGuide,
 }: {
@@ -213,6 +220,7 @@ function LazyAppearanceQuickPopover({
   const [requested, setRequested] = useState(false)
   const [ready, setReady] = useState(false)
 
+  // 点开外观弹窗：首次点击才加载组件 chunk，加载失败允许重试
   const open = () => {
     if (requested) return
     setRequested(true)
@@ -313,6 +321,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
   useEffect(() => {
     const el = clusterRef.current
     if (!el) return
+    // 检查横向滚动簇的左右渐隐遮罩是否需要显示
     const check = () => {
       const left = el.scrollLeft > 4
       const right = el.scrollLeft < el.scrollWidth - el.clientWidth - 4
@@ -329,6 +338,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
       ro.disconnect()
     }
   }, [mobileSearchOpen])
+  // 打开移动端搜索：展开后连发两次聚焦事件，覆盖懒加载块未就绪的一帧
   const openMobileSearch = () => {
     setMobileSearchOpen(true)
     // 面板是懒加载块：展开后连发两次聚焦事件（立即 + 350ms 后），覆盖 chunk 未就绪的一帧；

@@ -133,6 +133,22 @@ export interface BetterAuthHost {
 }
 
 /**
+ * GitHub OAuth 是否已配置（DS1204-A1）。
+ *
+ * 与 Web 侧 lib/auth.ts 的 hasGithubAuth 同一口径：两个 env 都在、且不是
+ * .env.example 里的占位值。登录页的「GitHub 账号」标签与本判定共用
+ * /api/auth/providers 的返回，判定只此一处，避免两边漂移。
+ */
+export function githubOAuthConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean(
+    env.GITHUB_CLIENT_ID &&
+      env.GITHUB_CLIENT_SECRET &&
+      env.GITHUB_CLIENT_ID !== "your-github-client-id" &&
+      env.GITHUB_CLIENT_SECRET !== "your-github-client-secret",
+  );
+}
+
+/**
  * 构造 better-auth 实例。启动时核对 $context.tables 与 betterAuthSchema 键名。
  * password.verify 走 verify 桥（前缀分派），hash 走 better-auth 默认（新格式）。
  */
@@ -148,6 +164,19 @@ export function createBetterAuth(ctx: AppContext): BetterAuthHost {
     baseURL: ctx.config.publicUrl ?? undefined,
     secret: ctx.config.sessionSecret,
     database: adapter,
+    // GitHub OAuth：env 齐备才挂 provider（DS1204-A1）。此前 better-auth 未配
+    // socialProviders，登录页 GitHub 入口永远不可用、且探测端点恒 404。
+    // GitHub OAuth App 的回调地址须填 {publicUrl}/api/auth/callback/github。
+    ...(githubOAuthConfigured()
+      ? {
+          socialProviders: {
+            github: {
+              clientId: process.env.GITHUB_CLIENT_ID as string,
+              clientSecret: process.env.GITHUB_CLIENT_SECRET as string,
+            },
+          },
+        }
+      : {}),
     emailAndPassword: {
       enabled: true,
       password: {

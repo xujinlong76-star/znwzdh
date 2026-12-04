@@ -11,6 +11,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createContext, loadConfig, type AppContext } from "@navhub/api";
 import { createAuthHttpHandler, type AuthHttpHandler } from "../src/routes/auth-better.ts";
+import { githubOAuthConfigured } from "../src/auth-better.ts";
 
 let dir: string;
 let ctx: AppContext;
@@ -173,5 +174,35 @@ describe("治理端点成功路径（email/name 契约补充）", () => {
     const masked = EMAIL.replace(/^(.{2}).*(@.*)$/, "$1***$2");
     // eslint-disable-next-line no-console
     console.log("@@AUTH@@ GOV_200 userId_match=true email=" + masked + " name_present=true");
+  });
+});
+
+describe("登录方式探测 /api/auth/providers（DS1204-A1）", () => {
+  it("GET 返回 200 且含 credentials（修复前 better-auth 恒 404，GitHub 入口永远显示未配置）", async () => {
+    const res = await fetch(base + "/api/auth/providers");
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, { id?: string }>;
+    expect(body.credentials?.id).toBe("credentials");
+    // github 是否出现必须与 socialProviders 挂载判定一致（同一函数）
+    expect(Boolean(body.github)).toBe(githubOAuthConfigured());
+  });
+
+  it("githubOAuthConfigured：env 缺失/占位 → false，齐备 → true", () => {
+    expect(githubOAuthConfigured({})).toBe(false);
+    expect(githubOAuthConfigured({ GITHUB_CLIENT_ID: "x" })).toBe(false);
+    expect(
+      githubOAuthConfigured({
+        GITHUB_CLIENT_ID: "your-github-client-id",
+        GITHUB_CLIENT_SECRET: "your-github-client-secret",
+      }),
+    ).toBe(false);
+    expect(
+      githubOAuthConfigured({ GITHUB_CLIENT_ID: "real-id", GITHUB_CLIENT_SECRET: "real-secret" }),
+    ).toBe(true);
+  });
+
+  it("非 GET → 405", async () => {
+    const res = await fetch(base + "/api/auth/providers", { method: "POST" });
+    expect(res.status).toBe(405);
   });
 });

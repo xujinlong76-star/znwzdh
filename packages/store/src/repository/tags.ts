@@ -164,7 +164,7 @@ async function reindexSites(repo: Repository, siteIds: string[]): Promise<void> 
       const siteId = String(s.id);
       const index = buildIndexFields({
         title: String(s.title),
-        description: s.description ?? null,
+        description: s.description == null ? null : String(s.description),
         url: String(s.url),
         tags: tagsBySite.get(siteId) ?? [],
       });

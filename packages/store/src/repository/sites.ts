@@ -1,4 +1,5 @@
 import type { Repository } from "../repository.ts";
+import type { DbRow } from "../driver.ts";
 import { randomUUID } from "node:crypto";
 import { containsLike } from "../sql-like.ts";
 import {
@@ -391,7 +392,7 @@ async function aggregateBySiteId(
  */
 export async function hydrateSites(
   repo: Repository,
-  rows: Array<Record<string, any>>,
+  rows: DbRow[],
   options: { facets?: boolean } = {},
 ): Promise<Site[]> {
   if (rows.length === 0) return [];
@@ -776,7 +777,7 @@ export async function updateSite(repo: Repository, id: string, patch: Partial<Si
   if (patch.featured !== undefined) assign("featured", patch.featured ? 1 : 0);
   if (patch.source !== undefined) assign("source", patch.source);
   if (patch.metadata !== undefined || patch.actions !== undefined || patch.relations !== undefined || patch.liveMetrics !== undefined || patch.workspaces !== undefined) {
-    const mergedMeta: Record<string, any> = {
+    const mergedMeta: DbRow = {
       actions: patch.actions !== undefined ? patch.actions : existing.actions,
       relations: patch.relations !== undefined ? patch.relations : existing.relations,
       liveMetrics: patch.liveMetrics !== undefined ? patch.liveMetrics : existing.liveMetrics,

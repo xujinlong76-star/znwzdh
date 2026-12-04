@@ -13,7 +13,7 @@ import {
   type TaxonomyProposalKind,
   type SiteOfflineArchive,
 } from "@navhub/core";
-import type { Db } from "./driver.ts";
+import type { Db, DbRow } from "./driver.ts";
 // ADR-0012 P2 段二：访问器接口层用 drizzle 双驱动精确实例类型（type-only，零运行时依赖）。
 // 不用 any：apps 侧 drizzleAdapter 接线要靠这里做编译期静态保护。
 import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
@@ -271,7 +271,9 @@ export class Repository {
    */
   drizzleOrm(): BetterAuthOrmHandle {
     return {
-      orm: this.db.orm,
+      // driver 构造的是未绑 schema 的裸 drizzle 实例；better-auth 适配器按其 schema
+      // 口径消费同一引用，这里做一次显式收窄（运行时引用不变）。
+      orm: this.db.orm as unknown as BetterAuthDrizzleOrm,
       dialect: this.db.dialect,
       provider: this.db.dialect === "pg" ? "postgres" : "sqlite",
     };
@@ -2480,7 +2482,7 @@ async revokeAllSessions(userId: string): Promise<number> {
   }
 
   /** @internal repository/* 域函数使用（同上：写语句走写队列，只读走读路径） */
-  async raw(sqlText: string, params: unknown[] = []): Promise<Record<string, any>[]> {
+  async raw(sqlText: string, params: unknown[] = []): Promise<DbRow[]> {
     if (isActiveTransaction(this.txContext.getStore())) return ioRepo.raw(this, sqlText, params);
     const exec = () => ioRepo.raw(this, sqlText, params);
     return isWriteStatement(sqlText) ? this.dbGate.write(exec) : this.dbGate.read(exec);

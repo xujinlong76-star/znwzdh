@@ -436,7 +436,7 @@ export async function createFavoriteFolder(repo: Repository, userId: string, nam
     // 同名去重必须进事务：路由层「先查后建」在并发 POST 下会双双重名。
     // 放进事务后 SQLite 的 BEGIN IMMEDIATE 写锁让检查与插入串行。
     const existing = (await repo.raw("SELECT * FROM favorite_folders WHERE user_id = ?", [userId])).find(
-      (row: any) => String(row.name ?? "").trim().toLowerCase() === name.trim().toLowerCase(),
+      (row) => String(row.name ?? "").trim().toLowerCase() === name.trim().toLowerCase(),
     );
     if (existing) return rowToFolder(existing);
     // 追加到队尾而不是恒写 0：sort 是拖拽/上移下移重排的依据，

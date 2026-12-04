@@ -1,4 +1,5 @@
 import type { Repository } from "../repository.ts";
+import type { DbRow } from "../driver.ts";
 import { randomUUID, createHash } from "node:crypto";
 import {
   canonicalizeUrl,
@@ -188,7 +189,7 @@ function parseJson<T>(raw: unknown, fallback: T): T {
   }
 }
 
-function rowToPlugin(row: Record<string, any>): PluginRecord {
+function rowToPlugin(row: DbRow): PluginRecord {
   const kind = String(row.kind ?? "site-pack") as PluginKind;
   const manifest = parseJson<PluginManifest | null>(row.manifest, null);
   const fallbackManifest: PluginManifest = {
@@ -641,7 +642,7 @@ function isHttpUrl(value: string): boolean {
   }
 }
 
-function rowToAuthorProfile(row: Record<string, any>): PluginAuthorProfile {
+function rowToAuthorProfile(row: DbRow): PluginAuthorProfile {
   const links = parseJson<Record<string, unknown>>(row.links, {});
   return {
     ownerKey: String(row.owner_key),
@@ -1149,7 +1150,7 @@ async function siteUrlExists(repo: Repository, url: string): Promise<boolean> {
   return rows.length > 0;
 }
 
-function parseInstallRow(row: Record<string, any>): PluginInstallRecord {
+function parseInstallRow(row: DbRow): PluginInstallRecord {
   return {
     pluginId: String(row.plugin_id),
     identity: String(row.identity),
@@ -1522,7 +1523,7 @@ export async function installPlugin(
   }
 
   if (targetManifest.kind === "search-pack") {
-    const payload = targetManifest.payload as any;
+    const payload = targetManifest.payload as SearchPackPayload;
     applied.enginesAdded = Array.isArray(payload?.engines) ? payload.engines.length : 0;
   }
 
@@ -1713,7 +1714,7 @@ export async function uninstallPlugin(
         [`plugin:${slug}`]
       );
       // 子分类排在前面优先清理，避免外键或 anchor 约束问题
-      pluginCats.sort((a: any, b: any) => {
+      pluginCats.sort((a, b) => {
         const aIsChild = a.parent_id ? 1 : 0;
         const bIsChild = b.parent_id ? 1 : 0;
         return bIsChild - aIsChild;
@@ -2170,12 +2171,13 @@ export function computeManifestChecksum(manifest: PluginManifest): string {
   return createHash("sha256").update(JSON.stringify(manifest)).digest("hex");
 }
 
-function rowToPluginVersion(row: Record<string, any>): PluginVersionRecord {
+function rowToPluginVersion(row: DbRow): PluginVersionRecord {
   return {
     id: String(row.id),
     pluginId: String(row.plugin_id),
     version: String(row.version),
-    manifest: parseJson<PluginManifest>(row.manifest, {} as any),
+    // 落库前已过 core 校验；解析失败仅外部脏数据，降级为空对象展示（与旧行为一致）。
+    manifest: parseJson<PluginManifest>(row.manifest, {} as PluginManifest),
     changelog: row.changelog == null ? null : String(row.changelog),
     checksum: String(row.checksum ?? ""),
     publishedAt: Number(row.published_at ?? 0),
@@ -2241,7 +2243,7 @@ export async function getPluginVersion(
  * 用户真实评价与评分 (Plugin Reviews)
  * ------------------------------------------------------------------ */
 
-function rowToPluginReview(row: Record<string, any>): PluginReviewRecord {
+function rowToPluginReview(row: DbRow): PluginReviewRecord {
   return {
     id: String(row.id),
     pluginId: String(row.plugin_id),

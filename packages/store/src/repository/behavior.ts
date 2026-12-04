@@ -18,7 +18,7 @@ export async function behaviorEvents(repo: Repository, identity: string, since: 
     .map((r) => ({
       kind: String(r.kind),
       siteId: String(r.siteid),
-      categoryId: r.categoryid ?? null,
+      categoryId: r.categoryid == null ? null : String(r.categoryid),
       tags: r.tagslugs ? String(r.tagslugs).split(",").filter(Boolean) : [],
       createdAt: Number(r.createdat ?? 0),
     }));

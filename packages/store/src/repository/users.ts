@@ -193,7 +193,7 @@ export async function findUserEmailById(repo: Repository, userId: string): Promi
   const row = (
     await repo.raw("SELECT email FROM users WHERE id = ? LIMIT 1", [userId])
   )[0];
-  return row?.email ?? null;
+  return row?.email == null ? null : String(row.email);
 }
 
 /**

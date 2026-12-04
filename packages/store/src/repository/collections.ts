@@ -1,4 +1,5 @@
 import type { Repository } from "../repository.ts";
+import type { DbRow } from "../driver.ts";
 import { randomUUID } from "node:crypto";
 import {
   type Collection,
@@ -214,7 +215,7 @@ export async function listCollectionSites(repo: Repository, slug: string): Promi
     " WHERE ci.collection_id = ? AND s.enabled = " + repo.enabledLiteral + " AND s.deleted_at IS NULL" +
     " GROUP BY s.id ORDER BY MIN(ci.sort) ASC, s.title ASC";
   const rows = await repo.raw(sql, [col.id]);
-  return rows.map((row: Record<string, any>) => {
+  return rows.map((row: DbRow) => {
     const site = rowToSite(row);
     return {
       ...site,
@@ -233,7 +234,7 @@ export async function listCollectionItemsDetail(repo: Repository, collectionId: 
       "ORDER BY ci.sort ASC, ci.site_id ASC",
     [collectionId],
   );
-  return rows.map((r: Record<string, any>) => ({
+  return rows.map((r: DbRow) => ({
     siteId: String(r.site_id),
     sort: Number(r.sort ?? 0),
     note: r.note != null ? String(r.note) : null,
@@ -327,7 +328,7 @@ export async function listSiteCollections(
     `WHERE ci.site_id = ? ${where} ` +
     `ORDER BY c.sort ASC, c.title ASC`;
   const rows = await repo.raw(sql, [siteId]);
-  return rows.map((r: Record<string, any>) => ({
+  return rows.map((r: DbRow) => ({
     ...rowToCollection(r),
     collectionNote: r.collection_note != null ? String(r.collection_note) : null,
     collectionSort: Number(r.collection_sort ?? 0),

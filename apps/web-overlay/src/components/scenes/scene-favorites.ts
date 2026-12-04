@@ -22,18 +22,22 @@ export function toggleFavoriteId(list: readonly string[], sceneId: string): stri
 export function parseFavoriteIds(raw: string | null | undefined): string[] {
   if (!raw) return []
   try {
-    const parsed = JSON.parse(raw) as unknown
-    if (!Array.isArray(parsed)) return []
-    const seen = new Set<string>()
-    for (const item of parsed) {
-      if (typeof item !== 'string') continue
-      const id = item.trim()
-      if (id) seen.add(id)
-    }
-    return [...seen]
+    return normalizeFavoriteIds(JSON.parse(raw))
   } catch {
     return []
   }
+}
+
+/** 把任意未知值收敛成去重后的非空场景 id 数组（服务端 items 与本地 JSON 共用） */
+export function normalizeFavoriteIds(parsed: unknown): string[] {
+  if (!Array.isArray(parsed)) return []
+  const seen = new Set<string>()
+  for (const item of parsed) {
+    if (typeof item !== 'string') continue
+    const id = item.trim()
+    if (id) seen.add(id)
+  }
+  return [...seen]
 }
 
 function storageOf(): Storage | null {
@@ -67,4 +71,49 @@ export function writeFavoriteIds(ids: readonly string[]): void {
 
 export function isFavoriteId(ids: readonly string[], sceneId: string): boolean {
   return ids.includes(sceneId)
+}
+
+/**
+ * 账号域同步（2026-12-04）：登录后收藏跨设备。
+ *
+ * 口径：本机 localStorage 仍是匿名用户的唯一存储；登录后以服务端为准，
+ * 首次登录把本机已有的收藏合并上去（POST 幂等），之后每次切换只发一个
+ * 请求。BFF /api/me/* 在无会话时回 401，前端据此退回本机模式，不报错。
+ */
+const SERVER_PATH = '/api/me/scene-favorites'
+
+export async function fetchServerFavoriteIds(): Promise<string[] | null> {
+  try {
+    const res = await fetch(SERVER_PATH, { headers: { accept: 'application/json' }, cache: 'no-store' })
+    if (!res.ok) return null
+    const data = (await res.json().catch(() => null)) as { items?: unknown } | null
+    return normalizeFavoriteIds(data?.items)
+  } catch {
+    return null
+  }
+}
+
+export async function pushServerFavorite(sceneId: string, favorite: boolean): Promise<string[] | null> {
+  try {
+    const res = await fetch(
+      favorite ? SERVER_PATH : `${SERVER_PATH}/${encodeURIComponent(sceneId)}`,
+      favorite
+        ? {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ sceneId }),
+          }
+        : { method: 'DELETE' },
+    )
+    if (!res.ok) return null
+    const data = (await res.json().catch(() => null)) as { items?: unknown } | null
+    return normalizeFavoriteIds(data?.items)
+  } catch {
+    return null
+  }
+}
+
+/** 首次登录合并：本机 ∪ 服务端，顺序以本机在前（用户刚点的排最前） */
+export function mergeFavoriteIds(local: readonly string[], server: readonly string[]): string[] {
+  return normalizeFavoriteIds([...local, ...server])
 }

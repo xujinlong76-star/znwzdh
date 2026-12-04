@@ -72,6 +72,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     title,
     description,
     alternates: { canonical },
+    // 用户生成清单不进搜索索引：内容随原话变化、站点为实时召回，索引价值低且易变
+    ...(scene.generated ? { robots: { index: false, follow: true } } : {}),
     ...(await pageShareMetadata({ url: canonical, title, description, imageUrl: ogImageUrl(canonical) })),
   }
 }

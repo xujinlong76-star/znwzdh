@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Heart, Loader2, Sparkles, Send, X } from 'lucide-react'
-import { readFavoriteIds, toggleFavoriteId, writeFavoriteIds } from './scene-favorites'
+import { Heart, Link2, Loader2, Sparkles, Send, X } from 'lucide-react'
+import { readFavoriteIds, toggleFavoriteId, writeFavoriteIds, fetchServerFavoriteIds, pushServerFavorite, mergeFavoriteIds } from './scene-favorites'
 
 /**
  * 场景页的交互件（P2）：
@@ -48,8 +48,24 @@ export function SceneFavoriteButton({
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    setFavorite(readFavoriteIds().includes(sceneId))
+    let cancelled = false
+    const local = readFavoriteIds()
+    setFavorite(local.includes(sceneId))
     setReady(true)
+    // 登录态才合并到账号：无会话时 BFF 回 401，fetchServerFavoriteIds 返回 null，
+    // 保持本机模式即可，不弹错误。
+    void (async () => {
+      const server = await fetchServerFavoriteIds()
+      if (cancelled || !server) return
+      const merged = mergeFavoriteIds(local, server)
+      writeFavoriteIds(merged)
+      setFavorite(merged.includes(sceneId))
+      const missing = local.filter((id) => !server.includes(id))
+      await Promise.all(missing.map((id) => pushServerFavorite(id, true)))
+    })()
+    return () => {
+      cancelled = true
+    }
   }, [sceneId])
 
   return (
@@ -57,13 +73,19 @@ export function SceneFavoriteButton({
       type="button"
       aria-pressed={favorite}
       aria-label={favorite ? '取消收藏这个场景' : '收藏这个场景'}
-      title={favorite ? '取消收藏' : '收藏场景（保存在当前浏览器）'}
+      title={favorite ? '取消收藏' : '收藏场景（登录后跨设备同步）'}
       onClick={(e) => {
         e.preventDefault()
         e.stopPropagation()
         const next = toggleFavoriteId(readFavoriteIds(), sceneId)
         writeFavoriteIds(next)
         setFavorite(next.includes(sceneId))
+        void (async () => {
+          const server = await pushServerFavorite(sceneId, next.includes(sceneId))
+          if (!server) return
+          writeFavoriteIds(server)
+          setFavorite(server.includes(sceneId))
+        })()
       }}
       className={[
         'inline-flex items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors',
@@ -128,37 +150,49 @@ function GeneratePanel() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [result, setResult] = useState<GeneratedScene | null>(null)
+  const [shareId, setShareId] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
 
-  async function submit() {
+  async function submit(options: { save?: boolean } = {}) {
     const q = query.trim()
     if (q.length < 2) {
       setError('至少说两个字想办的事，比如「给猫做生日海报」')
       return
     }
-    setLoading(true)
+    if (options.save) setSaving(true)
+    else setLoading(true)
     setError('')
-    setResult(null)
+    if (!options.save) {
+      setResult(null)
+      setShareId(null)
+    }
     try {
       const res = await fetch('/api/hub/scenes/generate', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ query: q }),
+        body: JSON.stringify({ query: q, ...(options.save ? { save: true } : {}) }),
       })
       const data = (await res.json().catch(() => ({}))) as {
         scene?: GeneratedScene
         notice?: string
+        shareId?: string | null
         message?: string
       }
       if (!res.ok || !data.scene) {
         setError(data.message || '生成失败，稍后再试')
         return
       }
-      setResult(data.scene)
+      if (!options.save) setResult(data.scene)
       setNotice(data.notice || '')
+      if (options.save) {
+        if (data.shareId) setShareId(data.shareId)
+        else setError('保存失败，稍后再试')
+      }
     } catch {
       setError('网络开小差了，稍后再试')
     } finally {
-      setLoading(false)
+      if (options.save) setSaving(false)
+      else setLoading(false)
     }
   }
 
@@ -204,6 +238,25 @@ function GeneratePanel() {
             <p className="mt-1 text-xs text-muted-foreground">
               共 {result.steps.length} 步 · {result.siteCount} 个网站 · AI 生成·未审核
             </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void submit({ save: true })}
+                disabled={saving}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs text-foreground hover:border-primary/50 disabled:opacity-60"
+              >
+                {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Link2 className="h-3.5 w-3.5" aria-hidden />}
+                {saving ? '保存中' : '保存并分享'}
+              </button>
+              {shareId ? (
+                <a
+                  href={`/scenes/${shareId}`}
+                  className="inline-flex min-h-9 items-center rounded-full bg-primary/10 px-3 text-xs font-medium text-foreground hover:bg-primary/15"
+                >
+                  打开分享页 /scenes/{shareId}
+                </a>
+              ) : null}
+            </div>
           </div>
           {result.steps.map((step) => (
             <div key={step.label}>

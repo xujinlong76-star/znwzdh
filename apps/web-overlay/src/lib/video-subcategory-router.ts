@@ -5,7 +5,7 @@
 
 import type { NavigationSubCategory } from '@/types/navigation'
 
-export interface SubcategoryMatchResult {
+interface SubcategoryMatchResult {
   targetSub: NavigationSubCategory
   score: number
   matchedKeywords: string[]

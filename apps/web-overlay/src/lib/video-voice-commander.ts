@@ -27,7 +27,7 @@ export interface VoiceCommandIntent {
   rawText: string
 }
 
-export interface VoiceCommanderListener {
+interface VoiceCommanderListener {
   start: () => boolean
   stop: () => void
   isListening: () => boolean
@@ -45,7 +45,7 @@ export interface VoiceCommanderErrorInfo {
   message: string
 }
 
-export interface VoiceCommanderOptions {
+interface VoiceCommanderOptions {
   onCommand?: (intent: VoiceCommandIntent) => void
   /** 识别器出错时回调（UI 由此恢复按钮状态并提示用户）。 */
   onError?: (info: VoiceCommanderErrorInfo) => void

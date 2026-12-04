@@ -1,10 +1,10 @@
-export interface WorkspaceFile {
+interface WorkspaceFile {
   path: string
   content: string
   language?: string
 }
 
-export interface BundledProjectWorkspace {
+interface BundledProjectWorkspace {
   name: string
   description: string
   files: Record<string, WorkspaceFile>

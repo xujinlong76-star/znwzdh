@@ -17,7 +17,7 @@ export interface TelestratorStroke {
   durationSec: number
 }
 
-export interface TelestratorAnnotation {
+interface TelestratorAnnotation {
   id: string
   videoId: string
   strokes: TelestratorStroke[]

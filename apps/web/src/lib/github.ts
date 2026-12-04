@@ -93,6 +93,10 @@ function httpAdapterConfig(revalidateS: number) {
   };
 }
 
+/**
+ * 取存储适配器（单例）：按环境变量选 http/sqlite/github；sqlite 在 Web 前端直接抛错，github 模式缺 owner/repo 时抛错。
+ * @returns 缓存的存储适配器
+ */
 function getAdapter(): StorageAdapter {
   if (cached) return cached;
   const kind = resolveAdapterKind(process.env);
@@ -125,6 +129,7 @@ function getAdapter(): StorageAdapter {
       repo,
       branch: process.env.GITHUB_BRANCH || "main",
       readToken: process.env.GITHUB_PAT ?? null,
+      // 取服务端 GitHub 写 token：优先当前会话用户的服务端 token，取不到回退 GITHUB_PAT
       getWriteToken: async () => {
         // P2 之后 Web 不再持有认证实例（认证宿主在 apps/api）。
         // accessToken 改由 getServerGithubToken 取（该缓存在 P2 后无写入点，
@@ -205,6 +210,7 @@ const inflightReads = new Map<string, Promise<{ data: unknown; degraded: boolean
 const CACHE_TTL_MS = 2500; // 2.5 秒极速微缓存
 const FAILURE_TTL_MS = 1_000;
 
+// 取某路径的内容缓存 TTL：videos.json（12.4MB）缓存 60 秒，其余用默认 TTL
 function getCacheTtlForPath(path: string): number {
   // videos.json 达 12.4MB，每次重新网络拉取与 JSON 解析耗费数秒；
   // 写入时 commitFile 会显式 invalidateContentCache，因此缓存 60 秒既安全又极致流畅
@@ -212,6 +218,7 @@ function getCacheTtlForPath(path: string): number {
   return CACHE_TTL_MS;
 }
 
+// 失效内容缓存：指定路径只清该路径，不指定则全清（含在途读请求）
 export function invalidateContentCache(path?: string) {
   if (path) {
     contentCache.delete(path);
@@ -390,6 +397,16 @@ async function revalidateStorageTag(path: string, content?: string): Promise<voi
   }
 }
 
+/**
+ * 提交文件写入（经存储适配器）：成功后失效缓存并刷新存储标签；409（版本冲突/缩水保护）不重试直接抛，其余失败按 400ms 递增延时重试，默认 3 次。
+ * @param path 文件路径
+ * @param content 文件内容
+ * @param message 提交消息
+ * @param retryCount 重试次数，默认 3
+ * @param ifVersion 乐观锁版本号
+ * @param shrinkConfirm 视频库缩水保护的二阶段确认
+ * @returns 写入结果（ok、备注、版本号、尝试次数）
+ */
 export async function commitFile(
   path: string,
   content: string,

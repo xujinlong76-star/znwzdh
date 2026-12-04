@@ -1,10 +1,6 @@
 {
   "threshold": 1000,
   "files": {
-    "apps/web-overlay/src/lib/navhub-api.ts": {
-      "lines": 4537,
-      "batch": "批二（按域拆分+barrel 再导出）"
-    },
     "apps/web-overlay/src/app/favorites/page.tsx": {
       "lines": 3162,
       "batch": "批四（页面级巨石拆分）"

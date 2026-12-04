@@ -28,7 +28,7 @@ export const HEAT_READY_MIN_TOTAL = 50
 /** 或：至少有这么多站点存在有效热度记录 */
 export const HEAT_READY_MIN_SITES = 10
 
-export type HeatMode = 'cold' | 'live'
+type HeatMode = 'cold' | 'live'
 
 /** 一个站点的有效热度（visit 与 trend 取大者，任一项 > 0 即算有记录） */
 export function siteHeat(site: Pick<HubSite, 'visitCount' | 'trendScore'>): number {

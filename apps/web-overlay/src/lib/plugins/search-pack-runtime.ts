@@ -158,7 +158,7 @@ export function unregisterSearchPackEngines(slug: string): void {
   saveCustomSearchEngines(getCustomSearchEngines().filter((e) => e.pluginSlug !== slug))
 }
 
-export interface MatchSearchResult {
+interface MatchSearchResult {
   matched: boolean
   prefix?: string
   keyword?: string

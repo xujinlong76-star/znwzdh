@@ -14,7 +14,7 @@
 import { comparePluginVersions } from './plugin-manifest'
 
 /** 批量更新 / 提醒只需要这四个字段，调用方传完整条目也行。 */
-export interface PluginVersionRef {
+interface PluginVersionRef {
   slug: string
   name: string
   version: string

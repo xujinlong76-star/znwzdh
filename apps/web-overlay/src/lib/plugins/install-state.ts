@@ -1,6 +1,6 @@
 import { comparePluginVersions } from './plugin-manifest'
 
-export type InstallAction = 'install' | 'update' | 'installed'
+type InstallAction = 'install' | 'update' | 'installed'
 
 /**
  * 根据「已安装版本」与「市场最新版本」解析安装按钮应呈现的动作。

@@ -45,7 +45,7 @@ export interface PublicPageDetail {
   items: PublicPageItem[]
 }
 
-export type PublicPageResult<T> = { ok: true; data: T } | { ok: false; message: string }
+type PublicPageResult<T> = { ok: true; data: T } | { ok: false; message: string }
 
 /** 自定义 slug 的合法性：与中枢 SLUG_PATTERN 同口径。 */
 export function isValidPublicPageSlug(slug: string): boolean {

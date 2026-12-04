@@ -20,6 +20,23 @@ const defaultUseWorker =
     : process.env.NAVHUB_WORKER_EMBEDDING === "1" ||
       process.env.NAVHUB_WORKER_EMBEDDING.toLowerCase() === "true";
 
+/** 主线程 → embedding-worker 的请求（postMessage 协议，两侧共用此类型）。 */
+export interface EmbeddingWorkerRequest {
+  id: number;
+  type: "init" | "warmup" | "encode" | "ping";
+  text?: string;
+  config: EmbeddingConfig;
+}
+
+/** embedding-worker → 主线程的响应（encode 成功时带零拷贝 ArrayBuffer）。 */
+export interface EmbeddingWorkerResponse {
+  id: number;
+  ok: boolean;
+  buffer?: ArrayBuffer;
+  ready?: boolean;
+  error?: string | null;
+}
+
 export const DEFAULT_EMBEDDING_CONFIG: EmbeddingConfig = {
   model: "Xenova/bge-small-zh-v1.5",
   endpoint: "https://hf-mirror.com",
@@ -107,7 +124,7 @@ export function createEmbeddingService(
     if (!inProcessExtractorPromise) {
       inProcessExtractorPromise = (async () => {
         try {
-          const tf: any = await import("@huggingface/transformers");
+          const tf = await import("@huggingface/transformers");
           const { pipeline, env } = tf;
           env.remoteHost = cfg.endpoint.endsWith("/")
             ? cfg.endpoint
@@ -162,7 +179,7 @@ export function createEmbeddingService(
   let reqId = 1;
   const pendingRequests = new Map<
     number,
-    { resolve: (val: any) => void; reject: (err: any) => void }
+    { resolve: (val: EmbeddingWorkerResponse) => void; reject: (err: Error) => void }
   >();
 
   function getWorker(): Worker {
@@ -170,7 +187,7 @@ export function createEmbeddingService(
     try {
       const workerUrl = new URL("./embedding-worker.ts", import.meta.url);
       worker = new Worker(workerUrl, { execArgv: process.execArgv });
-      worker.on("message", (msg: any) => {
+      worker.on("message", (msg: EmbeddingWorkerResponse) => {
         if (!msg || typeof msg !== "object") return;
         const entry = pendingRequests.get(msg.id);
         if (!entry) return;
@@ -209,7 +226,7 @@ export function createEmbeddingService(
         try {
           const w = getWorker();
           const id = reqId++;
-          const task = new Promise<any>((resolve, reject) => {
+          const task = new Promise<EmbeddingWorkerResponse>((resolve, reject) => {
             pendingRequests.set(id, { resolve, reject });
           });
           w.postMessage({ id, type: "encode", text: sliced, config: cfg });
@@ -217,7 +234,8 @@ export function createEmbeddingService(
             pendingRequests.delete(id)
           );
           workerReady = true;
-          const vec = new Float32Array(res.buffer);
+          // ok=true 却缺 buffer 时按空向量处理，下面的维度校验会如实报错（与旧行为一致）。
+          const vec = new Float32Array(res.buffer ?? new ArrayBuffer(0));
           if (vec.length !== cfg.dim) {
             throw new Error(`embedding 维度不符：期望 ${cfg.dim}，实际 ${vec.length}`);
           }
@@ -245,7 +263,7 @@ export function createEmbeddingService(
           const w = getWorker();
           const id = reqId++;
           let timer: NodeJS.Timeout | undefined;
-          const task = new Promise<any>((resolve, reject) => {
+          const task = new Promise<EmbeddingWorkerResponse>((resolve, reject) => {
             pendingRequests.set(id, { resolve, reject });
           });
           const timeoutPromise = new Promise<never>((_, reject) => {
@@ -255,7 +273,7 @@ export function createEmbeddingService(
             }, 30_000);
           });
           w.postMessage({ id, type: "warmup", config: cfg });
-          let res: any;
+          let res: EmbeddingWorkerResponse;
           try {
             res = await Promise.race([task, timeoutPromise]);
           } finally {

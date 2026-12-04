@@ -13,6 +13,7 @@ import {
   DEFAULT_ROLLUP_TARGETS,
   runRetention,
   runRollup,
+  cleanExpiredAnonymousGeneratedScenes,
   type RetentionAdapter,
 } from "@navhub/store";
 import type { AppContext } from "../../context.ts";
@@ -55,6 +56,10 @@ export async function runRetentionMainPhase(
 ): Promise<Record<string, unknown>> {
   const adapter = createRetentionAdapter(ctx);
   const mode = payload.mode === "cleanup" ? "cleanup" : "rollup";
+  // W342-S2 接线：匿名生成清单的过期行（created_by IS NULL 且 >30 天）随保留任务回收。
+  // dryRun:!apply —— preview 接口与 cleanup 模式任务（apply 恒 false）只统计不删，
+  // 只有显式 apply=true 的真实执行才实删（与 rollup 分支同款形态）。
+  const sceneGenerated = await cleanExpiredAnonymousGeneratedScenes(ctx.db, { dryRun: !apply });
   if (mode === "rollup") {
     const res = await runRollup(adapter, {
       targets: DEFAULT_ROLLUP_TARGETS.map((target) => ({ spec: target.spec, keepDays: target.keepDays })),
@@ -66,6 +71,7 @@ export async function runRetentionMainPhase(
     return {
       mode,
       apply,
+      sceneGenerated,
       days: res.tables.map((table) => table.days),
       groups: res.tables.reduce((sum, table) => sum + table.groups, 0),
       rows: res.tables.reduce((sum, table) => sum + table.rows, 0),
@@ -83,6 +89,7 @@ export async function runRetentionMainPhase(
   return {
     mode,
     apply: false,
+    sceneGenerated,
     reason: "cleanup 在任务里只做 dry-run，真正删除请用 CLI",
     scanned: res.tables.reduce((sum, table) => sum + table.scanned, 0),
     truncated: res.tables.map((table) => table.truncated),

@@ -31,13 +31,13 @@ export type { BilibiliHdParseInput, BilibiliParseEngineSource } from '@/lib/vide
 export const XINGZHIGE_BILI_PARSE_ENDPOINT = 'https://api.xingzhige.com/API/b_parse/'
 export const MIR6_BILI_PARSE_ENDPOINT = 'https://api.mir6.com/api/bzjiexi'
 
-export interface BilibiliHdParsedOwner {
+interface BilibiliHdParsedOwner {
   name: string
   mid?: number | string
   face?: string
 }
 
-export interface BilibiliHdParsedStat {
+interface BilibiliHdParsedStat {
   view: number
   reply: number
   favorite: number
@@ -90,7 +90,7 @@ export interface BilibiliHdParseResult {
 }
 
 /** 星之阁 API 原始响应结构（doc/40） */
-export interface XingzhigeBiliParseRawResponse {
+interface XingzhigeBiliParseRawResponse {
   code: number
   msg?: string
   data?: {
@@ -127,7 +127,7 @@ export interface XingzhigeBiliParseRawResponse {
 }
 
 /** 米人 API 原始响应结构 */
-export interface Mir6BiliParseRawResponse {
+interface Mir6BiliParseRawResponse {
   code: number
   msg?: string
   title?: string

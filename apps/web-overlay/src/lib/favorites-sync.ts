@@ -92,7 +92,7 @@ export interface SyncEngineSnapshot {
  * ========================================================================== */
 
 /** 徽标状态推导的输入（全部来自实际可观测的事实，不含猜测） */
-export interface DeriveBadgeInput {
+interface DeriveBadgeInput {
   /** 是否已登录（匿名态只能是 local_only） */
   isAuthed: boolean;
   isOnline: boolean;
@@ -153,7 +153,7 @@ export function badgeLabel(state: SyncBadgeState, pendingCount = 0, conflictCoun
  * synced 是最常见的稳态，必须几乎不占视觉权重；conflict / error 才允许
  * 用饱和色把用户注意力拉过来。
  */
-export interface BadgeVisual {
+interface BadgeVisual {
   /** 容器类（胶囊） */
   container: string
   /** 状态微点类（6-8px） */
@@ -212,7 +212,7 @@ export function badgeVisual(state: SyncBadgeState): BadgeVisual {
  * ========================================================================== */
 
 /** 错误的技术分类 → 面向用户的分型提示 */
-export interface SyncErrorPresentation {
+interface SyncErrorPresentation {
   kind: SyncErrorKind
   /** 一句话说明发生了什么（承认现状） */
   headline: string
@@ -327,10 +327,10 @@ export const EDIT_DEBOUNCE_MS = 1500
  * ========================================================================== */
 
 /** 三方快照的通用形：字段名 → 值。null 表示该条目不存在（已删除）。 */
-export type TriSnapshot = Record<string, unknown> | null
+type TriSnapshot = Record<string, unknown> | null
 
 /** 一次三方对比的结论 */
-export type MergeVerdict =
+type MergeVerdict =
   /** 双方一致（含都删了）或只有一边变化 → 无需人工介入 */
   | { kind: 'clean'; merged: TriSnapshot }
   /** 不同字段各改各的 → 字段级自动合并 */
@@ -516,7 +516,7 @@ export function pendingItemCount(mutations: readonly OutboxMutation[]): number {
  * 卡片级微点：O(1) 判定
  * ========================================================================== */
 
-export type CardSyncDot = 'none' | 'pending' | 'conflict'
+type CardSyncDot = 'none' | 'pending' | 'conflict'
 
 /**
  * 单张收藏卡片该显示什么微点。

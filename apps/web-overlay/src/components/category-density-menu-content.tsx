@@ -25,7 +25,7 @@ import {
 } from '@/lib/modular/card-display-modes'
 import { cn } from '@/lib/utils'
 
-export interface CategoryDensityMenuContentProps {
+interface CategoryDensityMenuContentProps {
   categoryId: string
   title: string
   colSpan: number

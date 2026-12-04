@@ -19,7 +19,7 @@ interface MarqueeBoxState {
   height: number
 }
 
-export interface BentoMarqueeOverlayProps {
+interface BentoMarqueeOverlayProps {
   containerRef: React.RefObject<HTMLElement | null>
   enabled: boolean
   activeDragLayer: ActiveDragLayer

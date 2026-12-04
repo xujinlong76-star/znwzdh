@@ -9,7 +9,7 @@ import { SiteFavicon } from '@/components/site-favicon'
 import { safeHref } from '@/lib/safe-url'
 import { cn } from '@/lib/utils'
 
-export interface BentoFolderCardProps {
+interface BentoFolderCardProps {
   folder: FolderItemNode
   containerId: string
   sites: NavigationSubItem[]

@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 import { preferredScrollBehavior } from '@/lib/motion'
 import { HorizontalScrollFade } from '@/components/horizontal-scroll-fade'
 
-export interface CategoryJumpItem {
+interface CategoryJumpItem {
   id: string
   title: string
   count?: number

@@ -23,7 +23,7 @@ import {
   type WorkspaceLayoutV2,
 } from '@/lib/modular/workspace-layout-v2'
 
-export interface BentoStaticGridProps {
+interface BentoStaticGridProps {
   layout: WorkspaceLayoutV2
   availableBlocks: readonly AvailableWorkspaceBlock[]
   renderBlock: (block: LayoutBlock, meta: { breakpoint: WorkspaceBreakpointKey; totalCols: number; index: number }) => ReactNode

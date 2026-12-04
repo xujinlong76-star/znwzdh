@@ -16,7 +16,7 @@ import { HighContrastToggle } from '@/components/high-contrast-toggle'
 import { ElderModeToggle } from '@/components/elder-mode-toggle'
 import { DensityToggle } from '@/components/density-toggle'
 
-export interface AppearanceQuickPopoverProps {
+interface AppearanceQuickPopoverProps {
   /** F4′：可选 tab，缺省 'appearance'；传 'guide' 时弹窗直接落在新手向导 Tab */
   onOpenAppearanceGuide?: (tab?: 'appearance' | 'guide') => void
   defaultOpen?: boolean

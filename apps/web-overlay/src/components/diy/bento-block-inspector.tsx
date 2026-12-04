@@ -24,7 +24,7 @@ import {
 } from '@/lib/modular/workspace-layout-v2'
 import { cn } from '@/lib/utils'
 
-export interface BentoBlockInspectorProps {
+interface BentoBlockInspectorProps {
   block: LayoutBlock | null
   title: string
   breakpoint: WorkspaceBreakpointKey

@@ -43,7 +43,7 @@ import {
 } from '@/lib/modular/workspace-layout-v2'
 import { cn } from '@/lib/utils'
 
-export interface BentoWorkspaceCanvasProps {
+interface BentoWorkspaceCanvasProps {
   layout: WorkspaceLayoutV2
   availableBlocks: readonly AvailableWorkspaceBlock[]
   isEditing: boolean

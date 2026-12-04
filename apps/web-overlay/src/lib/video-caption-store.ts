@@ -27,13 +27,13 @@ export interface CaptionEntry {
   importedAt: number
 }
 
-export interface CaptionHit {
+interface CaptionHit {
   cue: VideoTranscriptItem
   /** 命中的是正文还是译文。 */
   field: 'text' | 'translation'
 }
 
-export interface CaptionSearchGroup {
+interface CaptionSearchGroup {
   videoId: string
   title: string
   platform?: string
@@ -43,7 +43,7 @@ export interface CaptionSearchGroup {
   firstHitSec: number
 }
 
-export interface ResolvedCaptions {
+interface ResolvedCaptions {
   cues: VideoTranscriptItem[]
   source: CaptionSource
 }

@@ -272,7 +272,7 @@ function SignInContent() {
                       <Input
                         id="password"
                         type="password"
-                        placeholder="输入管理口令 (默认 admin123)"
+                        placeholder="输入管理口令"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         disabled={isLoading || isBypassLoading}

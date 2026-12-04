@@ -24,6 +24,7 @@ const ANON_ID_KEY = "navhub-anon-id";
 /** 中枢把身份串截到 64 字符（identityOf），签名对象也是截断后的值 → 主动留在预算内 */
 const ANON_ID_MAX_LEN = 64;
 
+// 读/生成 Raycast 扩展匿名 id（存于扩展存储，超长截断）
 async function localAnonId(): Promise<string> {
   const stored = await getStorage<string>(ANON_ID_KEY);
   if (typeof stored === "string" && stored.length > 0 && stored.length <= ANON_ID_MAX_LEN) return stored;
@@ -61,6 +62,10 @@ interface Preferences {
   webUrl?: string;
 }
 
+/**
+ * Raycast 插件市场命令：拉取插件列表，可按类型筛选、搜索与安装。
+ * @returns 插件列表视图
+ */
 export default function BrowsePlugins() {
   const preferences = getPreferenceValues<Preferences>();
   const apiBase = (preferences.apiUrl || "http://127.0.0.1:8787").replace(/\/$/, "");
@@ -71,6 +76,7 @@ export default function BrowsePlugins() {
   const [selectedKind, setSelectedKind] = useState<string>("all");
   const [searchText, setSearchText] = useState("");
 
+  // 拉取插件列表（显式请求全量 manifest 供复制清单用），失败弹失败提示
   const loadPlugins = async () => {
     setIsLoading(true);
     try {
@@ -100,6 +106,7 @@ export default function BrowsePlugins() {
     void loadPlugins();
   }, [apiBase]);
 
+  // 安装指定插件（带 Token 与匿名 id），成功/失败弹对应提示
   const handleInstall = async (plugin: HubPlugin) => {
     try {
       const toast = await showToast({
@@ -145,6 +152,7 @@ export default function BrowsePlugins() {
     );
   });
 
+  // 按插件类型取图标与配色（site-pack/workspace-preset/theme/默认）
   const getKindIcon = (kind: string) => {
     switch (kind) {
       case "site-pack":

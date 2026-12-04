@@ -43,12 +43,18 @@ interface MeSettingsController {
   restoreDefaults: () => Promise<boolean>
 }
 
+// 把保存失败的异常翻译成用户可读文案：说明这次改动没保存上，当前仍是原值
 function describeSaveFailure(err: unknown): string {
   const reason =
     err instanceof TypeError ? '网络不可用' : err instanceof Error && err.message ? err.message : '保存请求未完成'
   return `${reason}：这次改动没有保存上，当前显示的仍是原值`
 }
 
+/**
+ * 用户设置：加载、改动（patch）与恢复默认，云端与本机双写并做一致性自检。
+ * 登录态下 patch 先写云端再写本机；未登录只写本机；保存失败保留原值并可 retrySave 重发。
+ * @returns 设置数据、加载态、忙碌态、提示与 patch/reload/retrySave/restoreDefaults 等操作
+ */
 export function useMeSettings(): MeSettingsController {
   const [state, setState] = useState<MeSettingsState>('loading')
   const [settings, setSettings] = useState<UserSettingsModel>(() => readLocalUserSettings())

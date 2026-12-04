@@ -41,6 +41,7 @@ const FormField = <
   )
 }
 
+// 读当前表单字段的上下文与校验状态（FormField/FormItem 内使用）
 const useFormField = () => {
   const fieldContext = React.useContext(FormFieldContext)
   const itemContext = React.useContext(FormItemContext)

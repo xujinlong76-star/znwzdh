@@ -94,6 +94,11 @@ export function resolveHomeViewModeRewrite(req: NextRequest): NextResponse | nul
   return NextResponse.next()
 }
 
+/**
+ * Edge 中间件：首页视图模式重写与 /admin 守卫，其余请求放行。
+ * @param req 请求
+ * @returns 重写/守卫响应或放行
+ */
 export default async function proxy(req: NextRequest): Promise<NextResponse> {
   const homeResponse = resolveHomeViewModeRewrite(req)
   if (homeResponse) return homeResponse

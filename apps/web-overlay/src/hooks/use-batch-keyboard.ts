@@ -125,6 +125,11 @@ export function executeBatchKeyboardAction(
   }
 }
 
+/**
+ * 批量模式全局键盘快捷键：监听 window keydown，按守卫条件（输入框/对话框/菜单等）放行或截停。
+ * 命中时 preventDefault 并 stopImmediatePropagation，不再冒泡给其它全局监听。
+ * @param args 批量模式状态、回调与守卫开关
+ */
 export function useBatchKeyboard(args: UseBatchKeyboardArgs): void {
   const argsRef = useRef(args)
   argsRef.current = args

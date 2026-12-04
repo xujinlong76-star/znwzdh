@@ -54,6 +54,11 @@ interface UseNumberDialArgs {
   editingLayout: boolean
 }
 
+/**
+ * 数字拨号盘全局快捷键：按数字键快速打开对应站点，捕获阶段截停按键。
+ * 命中后同步打开（用户激活态，弹窗拦截器放行；await 再开会被拦截）。
+ * @param args 拨号站点映射、快捷槽位、站点索引与守卫开关
+ */
 export function useNumberDial(args: UseNumberDialArgs): void {
   const argsRef = useRef(args)
   argsRef.current = args

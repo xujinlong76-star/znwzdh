@@ -41,6 +41,7 @@ type ChartContextProps = {
 
 const ChartContext = React.createContext<ChartContextProps | null>(null)
 
+// 读图表配置上下文，必须在 ChartContainer 内使用
 function useChart() {
   const context = React.useContext(ChartContext)
 
@@ -84,6 +85,7 @@ const ChartContainer = React.forwardRef<
 })
 ChartContainer.displayName = "Chart"
 
+// 按图表配置生成主题色 CSS 变量（键名与颜色白名单校验，防 CSS 语法逃逸）
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
   const colorConfig = Object.entries(config).filter(
     ([_, config]) => config.theme || config.color

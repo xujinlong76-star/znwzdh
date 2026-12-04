@@ -12,14 +12,14 @@ import { cn } from '@/lib/utils'
 import { AuditDimensionTile } from './audit-dimension-tile'
 import type { HubPluginAuditReport } from '@/lib/navhub-api'
 
-export interface UrlCheckResults {
+interface UrlCheckResults {
   total: number
   okCount: number
   failedCount: number
   results: Array<{ url: string; ok: boolean; status: number; error?: string }>
 }
 
-export interface StudioHealthPanelProps {
+interface StudioHealthPanelProps {
   extractedUrls: string[]
   urlCheckResults: UrlCheckResults | null
   checkingUrls: boolean

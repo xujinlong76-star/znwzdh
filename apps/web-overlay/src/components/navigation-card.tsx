@@ -37,7 +37,7 @@ import { cn } from '@/lib/utils'
 import { safeHref } from '@/lib/safe-url'
 import { SiteCard } from '@/components/site-card'
 import { buildDeadLinkWaybackUrl } from '@/lib/dead-link'
-import { healthDotClass, isFailingHealthState, siteHealthState, siteHealthTitle, type SiteHealthState } from '@/lib/site-health'
+import { healthDotClass, isFailingHealthState, showHealthBadgeOnCard, siteHealthState, siteHealthTitle, type SiteHealthState } from '@/lib/site-health'
 import { tagSlug } from '@/lib/seo/tag-slug'
 import { useExternalLinkTarget } from '@/lib/user-preferences'
 import { NumberDialBadge } from '@/components/number-dial-badge'
@@ -706,7 +706,7 @@ export const NavigationCard = memo(function NavigationCard({
                 <span className="rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary">
                   {bentoSpan.replace('x', '×')}
                 </span>
-                {healthState && (
+                {healthState && showHealthBadgeOnCard(healthState) && (
                   <CardHealthBadge href={item.href} health={item.health} state={healthState} />
                 )}
               </div>
@@ -855,7 +855,7 @@ export const NavigationCard = memo(function NavigationCard({
                 {(item.liveMetrics.githubStars / 1000).toFixed(0)}k
               </span>
             )}
-            {healthState && (
+            {healthState && showHealthBadgeOnCard(healthState) && (
               <CardHealthBadge href={item.href} health={item.health} state={healthState} />
             )}
           </>
@@ -1063,7 +1063,7 @@ export const NavigationCard = memo(function NavigationCard({
           className: cn('line-clamp-1 leading-snug min-w-0', isEditingLayout && 'pointer-events-none'),
         }}
         titleExtra={
-          healthState ? (
+          healthState && showHealthBadgeOnCard(healthState) ? (
             <CardHealthBadge href={item.href} health={item.health} state={healthState} />
           ) : undefined
         }
@@ -1365,7 +1365,7 @@ export const NavigationCard = memo(function NavigationCard({
               className: cn('line-clamp-1 leading-snug min-w-0', isEditingLayout && 'pointer-events-none'),
             }}
             titleExtra={
-              healthState ? (
+              healthState && showHealthBadgeOnCard(healthState) ? (
                 <CardHealthBadge href={item.href} health={item.health} state={healthState} />
               ) : undefined
             }

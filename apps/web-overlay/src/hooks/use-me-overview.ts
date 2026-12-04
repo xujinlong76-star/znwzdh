@@ -39,9 +39,18 @@ export interface MeOverviewController {
   updateSettings: (settings: UserSettingsModel) => void
 }
 
-export function useMeOverview(options: { initialOverview?: MeOverview | null } = {}): MeOverviewController {
+export function useMeOverview(
+  options: { initialOverview?: MeOverview | null; initialAnonymous?: boolean } = {},
+): MeOverviewController {
   const initialOverview = options.initialOverview ?? null
-  const [state, setState] = useState<MeOverviewState>(initialOverview ? 'ready' : 'loading')
+  // 服务端壳已用 auth() 确认无会话时注入 true：首帧直接 anonymous，
+  // 不再打 /api/auth/session——端点故障时（2026-12-03 U-1 全站 404）
+  // 已确认的匿名不该被渲染成「登录状态暂时无法确认」。服务端读不出
+  // 会话（auth() 抛错）时壳注入 false，仍走下面的探测→error 旧路径。
+  const initialAnonymous = options.initialAnonymous ?? false
+  const [state, setState] = useState<MeOverviewState>(
+    initialOverview ? 'ready' : initialAnonymous ? 'anonymous' : 'loading',
+  )
   const [overview, setOverview] = useState<MeOverview | null>(initialOverview)
   const [error, setError] = useState<string | null>(null)
   const [anonId, setAnonId] = useState('')
@@ -119,6 +128,12 @@ export function useMeOverview(options: { initialOverview?: MeOverview | null } =
         if (hydrated.handoff === 'none') return
         setOverview((prev) => (prev ? { ...prev, settings: hydrated.settings } : prev))
       })()
+      return
+    }
+    if (initialAnonymous) {
+      // 服务端已确认匿名：首帧即 anonymous，不发初始探测。用户登录/合并后
+      // 身份事件走 reload（仍真探测），不会被这条短路挡住。
+      setAnonId(getAnonId())
       return
     }
     void load()

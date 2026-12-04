@@ -55,7 +55,11 @@ export interface SceneResolution {
  *    fallback，调用方须明确标为「相关推荐」；
  *  - 没有 categories 的步骤沿用旧行为（查询按顺序填满），其它场景包不受影响。
  */
-export async function resolveSceneGroups(ctx: AppContext, scene: ScenePack): Promise<SceneResolution> {
+export async function resolveSceneGroups(
+  ctx: AppContext,
+  scene: ScenePack,
+  queryCache: Map<string, Promise<Awaited<ReturnType<typeof retrieveCopilotCandidates>>>> = new Map(),
+): Promise<SceneResolution> {
   const groups: SceneStepGroup[] = [];
   let retrievalFailed = false;
   // 跨步骤全局去重：同一个站点只出现在它命中的第一个步骤里。
@@ -88,12 +92,25 @@ export async function resolveSceneGroups(ctx: AppContext, scene: ScenePack): Pro
       }
     }
     // 2. 按 queries 召回（与 ai/find 同一套检索参数）。
-    const perQuery: NavSite[][] = [];
-    for (const q of step.queries) {
-      const r = await retrieveCopilotCandidates(ctx, retrievalQueryOf(q), { pinCategory: false, lexicalOnly: true });
+    // 同一步的多个查询彼此独立：并行发起、按原顺序收结果，下面的轮流取位
+    // 口径逐字不变。同一轮展开里相同检索词只查一次（queryCache 由调用方
+    // 在一轮展开内共享）：24 个场景的步骤词有大量重叠（如「图片素材」
+    // 「AI 配音」），旧实现逐个重查是冷展开慢的主因之一。缓存只活一轮
+    // 展开、不跨请求持有结果，站点上下架仍由摘要缓存的 TTL 决定新鲜度。
+    const retrieve = (q: string) => {
+      const key = retrievalQueryOf(q);
+      let p = queryCache.get(key);
+      if (!p) {
+        p = retrieveCopilotCandidates(ctx, key, { pinCategory: false, lexicalOnly: true });
+        queryCache.set(key, p);
+      }
+      return p;
+    };
+    const results = await Promise.all(step.queries.map(retrieve));
+    const perQuery: NavSite[][] = results.map((r) => {
       if (r.failed) retrievalFailed = true;
-      perQuery.push(r.sites);
-    }
+      return r.sites;
+    });
     if (allowed) {
       // 门控召回：过滤到允许的子分类内，多查询轮流取位。
       const gated = perQuery.map((list) => list.filter((s) => allowed.has(s.categoryId)));
@@ -282,9 +299,58 @@ export async function resolveSceneDetail(
 
 /** 列表口径：全部场景包的摘要（索引页与首页场景区用），与详情同一展开逻辑 */
 const SCENE_RESOLVE_CONCURRENCY = 4;
-/** 场景摘要短 TTL 缓存：与 HTTP cache maxAge=60 同口径，取 30s（半衰期）自愈 */
-const SCENE_SUMMARY_TTL_MS = 30_000;
-const sceneSummaryCache = new WeakMap<AppContext, { at: number; result: Awaited<ReturnType<typeof resolveUncached>> }>();
+/**
+ * 场景摘要新鲜期：120s。旧值 30s 且过期后同步重算、无单飞——2026-12-03
+ * 实况故障 U-2 的成因正是这条：冷展开（约 140 次检索去重后）在实况负载
+ * 下超过 Web 侧 10s 取数超时，/scenes 整页落降级壳，且每 30s 过期就
+ * 再暴露一次。现在过期走 SWR（先回旧值、后台单飞刷新），新鲜期放宽
+ * 到 120s 只是减少刷新频率，站点上下架的可见延迟上限仍是分钟级。
+ */
+const SCENE_SUMMARY_FRESH_MS = 120_000;
+
+/**
+ * 摘要缓存：新鲜期内回缓存；过期后先回旧值并在后台单飞刷新
+ * （stale-while-revalidate）；冷启动（无缓存）才等展开，且并发冷请求
+ * 共享同一轮展开。刷新失败保留旧值，下一次过期请求再重试——中枢抖动
+ * 时宁可回一分钟前的真实摘要，也不让整页等全量重算超时。
+ */
+export function createSceneSummariesCache<T>(
+  resolve: () => Promise<T>,
+  freshMs: number,
+  now: () => number = Date.now,
+): { get: () => Promise<T> } {
+  let entry: { at: number; value: T } | null = null;
+  let inflight: Promise<T> | null = null;
+  const refresh = (): Promise<T> => {
+    if (!inflight) {
+      inflight = resolve()
+        .then((value) => {
+          entry = { at: now(), value };
+          return value;
+        })
+        .finally(() => {
+          inflight = null;
+        });
+    }
+    return inflight;
+  };
+  return {
+    async get(): Promise<T> {
+      if (entry && now() - entry.at < freshMs) return entry.value;
+      if (entry) {
+        // 过期：回旧值，后台单飞刷新（失败静默保留旧值，下次再试）
+        void refresh().catch(() => {});
+        return entry.value;
+      }
+      return refresh();
+    },
+  };
+}
+
+const sceneSummaryCaches = new WeakMap<
+  AppContext,
+  ReturnType<typeof createSceneSummariesCache<Awaited<ReturnType<typeof resolveUncached>>>>
+>();
 
 async function resolveUncached(ctx: AppContext): Promise<{ scenes: SceneSummaryView[]; retrievalFailed: boolean }> {
   // 24 个场景彼此独立：跨步骤去重集合 usedAcrossSteps 是 resolveSceneGroups
@@ -294,12 +360,14 @@ async function resolveUncached(ctx: AppContext): Promise<{ scenes: SceneSummaryV
   const results = new Array<SceneSummaryView>(SCENE_PACKS.length);
   let retrievalFailed = false;
   let next = 0;
+  // 一轮展开共享同一份查询去重缓存：跨场景的重叠检索词只查一次
+  const queryCache = new Map<string, Promise<Awaited<ReturnType<typeof retrieveCopilotCandidates>>>>();
   const worker = async (): Promise<void> => {
     while (true) {
       const i = next++;
       if (i >= SCENE_PACKS.length) return;
       const scene = SCENE_PACKS[i]!;
-      const { groups, retrievalFailed: failed } = await resolveSceneGroups(ctx, scene);
+      const { groups, retrievalFailed: failed } = await resolveSceneGroups(ctx, scene, queryCache);
       if (failed) retrievalFailed = true;
       const meta = sceneMetaOf(scene.id);
       results[i] = {
@@ -328,9 +396,10 @@ async function resolveUncached(ctx: AppContext): Promise<{ scenes: SceneSummaryV
 export async function resolveSceneSummaries(
   ctx: AppContext,
 ): Promise<{ scenes: SceneSummaryView[]; retrievalFailed: boolean }> {
-  const cached = sceneSummaryCache.get(ctx);
-  if (cached && Date.now() - cached.at < SCENE_SUMMARY_TTL_MS) return cached.result;
-  const result = await resolveUncached(ctx);
-  sceneSummaryCache.set(ctx, { at: Date.now(), result });
-  return result;
+  let cache = sceneSummaryCaches.get(ctx);
+  if (!cache) {
+    cache = createSceneSummariesCache(() => resolveUncached(ctx), SCENE_SUMMARY_FRESH_MS);
+    sceneSummaryCaches.set(ctx, cache);
+  }
+  return cache.get();
 }

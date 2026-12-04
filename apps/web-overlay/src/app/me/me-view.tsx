@@ -537,7 +537,14 @@ function GrowthBanner() {
   )
 }
 
-export function MeView({ initialOverview }: { initialOverview: MeOverview | null }) {
+export function MeView({
+  initialOverview,
+  initialAnonymous = false,
+}: {
+  initialOverview: MeOverview | null
+  /** 服务端 auth() 已确认无会话（区别于「读不出」）：首帧直接 anonymous，不打会话端点 */
+  initialAnonymous?: boolean
+}) {
   const favorites = useFavorites()
   const { toast } = useToast()
   const {
@@ -550,7 +557,7 @@ export function MeView({ initialOverview }: { initialOverview: MeOverview | null
     dismissSettingsNotice,
     reload,
     updateSettings,
-  } = useMeOverview({ initialOverview })
+  } = useMeOverview({ initialOverview, initialAnonymous })
   const [explain, setExplain] = useState<HubProfileExplain | null>(null)
   const [settingsBusy, setSettingsBusy] = useState(false)
   const [activity, setActivity] = useState<ActivityItem[]>([])

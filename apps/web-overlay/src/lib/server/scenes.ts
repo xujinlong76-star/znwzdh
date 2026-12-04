@@ -92,9 +92,18 @@ interface SceneDetailRawPayload {
   degraded?: string | null
 }
 
+/**
+ * 场景取数超时（比 hubGet 默认 10s 放宽）：列表冷展开是 24 个场景包的
+ * 服务端检索聚合，中枢已做 SWR+单飞（过期回旧值、后台刷新），正常路径
+ * 是毫秒级；放宽到 20s 只兜「中枢刚重启、缓存全冷」的首个请求——
+ * 页面本身走 ISR 300s，这 20s 只花在再生那一次，不花在每个访客身上。
+ * 2026-12-03 实况故障 U-2：默认 10s 在冷展开下超时，整页落降级壳。
+ */
+const SCENES_READ_TIMEOUT_MS = 20_000
+
 /** 场景列表：失败返回 null，调用方降级（不生成假清单） */
 export async function loadScenes(revalidate = 300): Promise<HubSceneSummary[] | null> {
-  const body = await hubGet<ScenesListPayload>('/api/scenes', revalidate)
+  const body = await hubGet<ScenesListPayload>('/api/scenes', revalidate, SCENES_READ_TIMEOUT_MS)
   if (!body || !Array.isArray(body.scenes)) return null
   return body.scenes
 }

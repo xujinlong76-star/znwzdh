@@ -8,7 +8,7 @@
  * （与 filterNavigationData 一致，运营者在链接巡检页隐藏的站也不该上榜）。
  */
 
-export interface DramaSiteLike {
+interface DramaSiteLike {
   id?: string
   title?: string
   href?: string
@@ -17,7 +17,7 @@ export interface DramaSiteLike {
   status?: string
 }
 
-export interface DramaCategoryLike {
+interface DramaCategoryLike {
   id?: string
   slug?: string | null
   title?: string

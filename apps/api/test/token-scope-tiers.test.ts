@@ -326,6 +326,43 @@ describe("鉴权模式：favorites 只到 read 门槛，过不了实例级 write
   });
 });
 
+
+describe("用户域 write 档：CRDT 与工作区不接受 read/favorites 令牌", () => {
+  it("read/favorites 令牌不能写入或删除 CRDT，也不能创建/管理工作区成员", async () => {
+    const denied = [
+      { method: "POST" as const, url: "/api/crdt/sync", payload: { operations: [] } },
+      { method: "DELETE" as const, url: "/api/crdt/sync" },
+      { method: "POST" as const, url: "/api/workspaces", payload: { name: "denied-space", type: "team" } },
+      { method: "POST" as const, url: "/api/workspaces/probe-workspace/members", payload: { username: "x", role: "member" } },
+      { method: "DELETE" as const, url: "/api/workspaces/probe-workspace/members/probe-user" },
+    ];
+    for (const token of [readToken, favToken]) {
+      for (const item of denied) {
+        const res = await inject({ ...item, headers: bearer(token) });
+        expect(res.statusCode, `${item.method} ${item.url}: ${res.body}`).toBe(403);
+      }
+    }
+  });
+
+  it("write 令牌仍可提交 CRDT 操作并创建工作区", async () => {
+    const crdt = await inject({
+      method: "POST",
+      url: "/api/crdt/sync",
+      headers: bearer(writeToken),
+      payload: { operations: [] },
+    });
+    expect(crdt.statusCode, crdt.body).toBe(200);
+
+    const workspace = await inject({
+      method: "POST",
+      url: "/api/workspaces",
+      headers: bearer(writeToken),
+      payload: { name: "scope-write-space", type: "team" },
+    });
+    expect(workspace.statusCode, workspace.body).toBe(201);
+  });
+});
+
 describe("存量令牌与无 owner 身份不回归", () => {
   it("验收 12：存量 write 令牌仍是全量写", async () => {
     const patched = await inject({

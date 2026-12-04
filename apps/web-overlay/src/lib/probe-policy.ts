@@ -73,6 +73,7 @@ export function isBotBlockedHealthRecord(error: string | null | undefined): bool
 /** 「页面确定不存在」的状态码。451 = 因法律原因不可用。 */
 export const CONFIRMED_GONE_STATUSES: readonly number[] = [404, 410, 451];
 
+// 该 HTTP 状态码是否属于机器人拦截（401/403/405/412/418/429）
 export function isBotBlockedStatus(status: number): boolean {
   return BOT_BLOCKED_STATUSES.includes(status);
 }

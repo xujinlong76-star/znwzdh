@@ -128,6 +128,7 @@ function assertSameDim(u: number[], v: number[], fn: string): void {
   if (u.length !== v.length) throw new Error(`${fn} 维度不一致: ${u.length} vs ${v.length}（检查 embedding 模型是否混用）`);
 }
 
+// 庞加莱双曲空间两点间测地线距离（维度须一致）
 export function poincareDistance(u: number[], v: number[]): number {
   assertSameDim(u, v, "poincareDistance");
   const uClamped = clampToBall(u);

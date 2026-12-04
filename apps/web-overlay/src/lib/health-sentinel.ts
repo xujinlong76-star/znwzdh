@@ -152,6 +152,7 @@ export function logGamma(x: number): number {
   return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a);
 }
 
+// 伽马函数 Γ(x)（经 log-Gamma 求值；非法输入返回 NaN）
 export function gamma(x: number): number {
   const l = logGamma(x);
   return Number.isFinite(l) ? Math.exp(l) : Number.NaN;
@@ -494,6 +495,7 @@ export interface ConsecutiveFailureOutcome {
   state: ConsecutiveFailureState;
 }
 
+// 连续失败计数 → 状态：0 为 ok，≥1 为 suspect，达阈值为 confirmed-dead
 function streakState(consecutiveFailures: number): ConsecutiveFailureState {
   if (consecutiveFailures >= CONSECUTIVE_FAILURES_THRESHOLD) return 'confirmed-dead';
   if (consecutiveFailures >= 1) return 'suspect';

@@ -12,7 +12,7 @@
  */
 import { cardConflictRing, cardDotClass, cardSyncDot, type SyncEngineSnapshot } from '@/lib/favorites-sync'
 
-export interface FavoriteSyncDotProps {
+interface FavoriteSyncDotProps {
   snapshot: Pick<SyncEngineSnapshot, 'dirtyItemIds' | 'conflictItemIds'>
   itemId: string
   /** 冲突态点击：定位到抽屉里的对应项 */

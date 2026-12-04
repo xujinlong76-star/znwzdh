@@ -26,7 +26,7 @@ import { preferredScrollBehavior } from '@/lib/motion'
 /** 滚动超过这个距离才显示回顶按钮 */
 export const SCROLL_TOP_VISIBLE_AFTER = 1200
 
-export interface GlobalFloatingDockProps {
+interface GlobalFloatingDockProps {
   /** 挂件槽位：由 layout 传入已渲染好的小猫挂件（保持其既有脚本逻辑不动） */
   children?: React.ReactNode
 }

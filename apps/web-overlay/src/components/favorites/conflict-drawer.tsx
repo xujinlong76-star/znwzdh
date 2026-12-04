@@ -44,7 +44,7 @@ function formatRelative(ms: number, now = Date.now()): string {
   return `${Math.floor(hour / 24)} 天前`
 }
 
-export interface ConflictDrawerProps {
+interface ConflictDrawerProps {
   conflicts: readonly SyncConflictItem[]
   onResolve: (conflictId: string, resolution: ConflictResolution) => void
   onClose: () => void

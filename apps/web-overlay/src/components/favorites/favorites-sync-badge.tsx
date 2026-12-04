@@ -17,7 +17,7 @@ import {
   type SyncEngineSnapshot,
 } from '@/lib/favorites-sync'
 
-export interface FavoritesSyncBadgeProps {
+interface FavoritesSyncBadgeProps {
   snapshot: SyncEngineSnapshot
   onLogin?: () => void
   onOpenConflicts?: () => void

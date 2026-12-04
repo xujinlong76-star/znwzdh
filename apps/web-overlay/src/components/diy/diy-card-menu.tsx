@@ -21,7 +21,7 @@ import { useHomeDIY } from '@/lib/modular/use-home-diy'
 import { useToast } from '@/components/ui/use-toast'
 import { QUICK_DIAL_DIGITS, type QuickDialDigit } from '@/lib/number-dial'
 
-export interface DiyCardMenuProps {
+interface DiyCardMenuProps {
   title: string
   /** 该卡在当前显示列表里的序号（0 起） */
   index: number

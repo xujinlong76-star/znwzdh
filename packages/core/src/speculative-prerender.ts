@@ -36,13 +36,13 @@ export interface SpeculationRulesPayload {
 
 export interface CompilerOptions {
   /** 触发预渲染的最小置信度阈值 (默认 0.82) */
-  prerenderConfidenceThreshold?: number;
+  prerenderConfidenceThreshold?: number | undefined;
   /** 触发预取的最小置信度阈值 (默认 0.45) */
-  prefetchConfidenceThreshold?: number;
+  prefetchConfidenceThreshold?: number | undefined;
   /** 允许预渲染的最大 URL 数量 (默认 2，防资源浪费) */
-  maxPrerenderCount?: number;
+  maxPrerenderCount?: number | undefined;
   /** 允许预取的最大 URL 数量 (默认 5) */
-  maxPrefetchCount?: number;
+  maxPrefetchCount?: number | undefined;
   /** 拦截敏感/高危路径 */
   unsafePathPatterns?: RegExp[];
 }

@@ -45,7 +45,7 @@ export interface UrlProbeResult {
    * 只是 WAF/风控拒绝了我们的爬虫 UA。若把它们算成死链，会把好站点误判、甚至误导数据清理。
    */
   blocked?: boolean
-  status?: number
+  status?: number | undefined
   /** 跟随后重定向落点；与 url 归一后不同即视为发生重定向 */
   finalUrl?: string
   latencyMs?: number
@@ -54,10 +54,10 @@ export interface UrlProbeResult {
   failureKind?: ProbeFailureKind
   /** 疑似停放页 / 软 404 / 异常劫持（2xx/3xx 但内容异常） */
   suspicious?: boolean
-  suspiciousReason?: string
-  extractedTitle?: string
-  shannonEntropy?: number
-  matchedKeywords?: string[]
+  suspiciousReason?: string | undefined
+  extractedTitle?: string | undefined
+  shannonEntropy?: number | undefined
+  matchedKeywords?: string[] | undefined
 }
 
 /** 一个插件包的体检汇总（列表/徽标/报告三处共用同一口径） */
@@ -83,7 +83,7 @@ export interface PluginAuditSummary {
    */
   needsFinalDomain: number
   /** 待改为终域的明细：url 为现存声明地址，finalUrl 为应改成的终域地址 */
-  finalDomainItems: Array<{ url: string; finalUrl: string; status?: number }>
+  finalDomainItems: Array<{ url: string; finalUrl: string; status?: number | undefined }>
   /**
    * 可达率（0..1，保留 3 位小数）= (ok + blocked) / total。
    * 口径说明：blocked 只说明「拒绝爬虫」，站点本身可用，因此计入可达；
@@ -91,17 +91,17 @@ export interface PluginAuditSummary {
    */
   reachability: number | null
   /** 真不可达明细（逐条列出，便于人工复核或替换站点） */
-  brokenItems: Array<{ url: string; status?: number; error?: string; failureKind?: ProbeFailureKind }>
+  brokenItems: Array<{ url: string; status?: number | undefined; error?: string | undefined; failureKind?: ProbeFailureKind }>
   /** 存活但拒绝爬虫的明细（单独列出，便于分辨「站点没问题、是爬虫被挡」） */
-  blockedItems: Array<{ url: string; status?: number }>
+  blockedItems: Array<{ url: string; status?: number | undefined }>
   /** 疑似域名停放、软 404 或低信息熵空壳页明细 */
   suspiciousItems: Array<{
     url: string
-    status?: number
-    title?: string
-    reason?: string
-    shannonEntropy?: number
-    matchedKeywords?: string[]
+    status?: number | undefined
+    title?: string | undefined
+    reason?: string | undefined
+    shannonEntropy?: number | undefined | undefined
+    matchedKeywords?: string[] | undefined
   }>
   /** 不可达原因分布（区分「探针限制」与「站点真挂」的依据） */
   brokenByReason: Record<ProbeFailureKind, number>

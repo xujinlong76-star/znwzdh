@@ -235,7 +235,7 @@ export interface EnrichOptions {
    * 用量只能靠调用方「记得传 onLlmCall」才有，漏传就静默丢失。
    * 本包不能直接 import apps/api（依赖方向是 api → ai），所以用注入而不是直引。
    */
-  llmCall?: (provider: LlmConfig, opts: ChatOptions) => Promise<ChatResult>;
+  llmCall?: ((provider: LlmConfig, opts: ChatOptions) => Promise<ChatResult>) | undefined;
   /**
    * 端到端绝对截止时间（Date.now() 基准的毫秒时间戳）。
    *

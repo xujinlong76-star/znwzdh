@@ -23,12 +23,12 @@ export interface LlmUsageInput {
   /** 配置来源：user / system / env / default（来自 resolveLlm().source） */
   source: string;
   model: string;
-  identity?: string | null;
+  identity?: string | null | undefined;
   promptTokens?: number;
   completionTokens?: number;
   latencyMs?: number;
   ok: boolean;
-  errorCode?: string | null;
+  errorCode?: string | null | undefined;
   /** 本次是否启用了深度思考 */
   thinking?: boolean;
   /**

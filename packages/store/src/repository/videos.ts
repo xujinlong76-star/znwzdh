@@ -49,14 +49,14 @@ export interface VideoItemInput {
   icon?: string | null;
   enabled?: boolean;
   sort?: number;
-  platform?: string | null;
+  platform?: string | null | undefined;
   externalId?: string | null;
   author?: string | null;
   durationSec?: number | null;
   publishedAt?: string | null;
   qualityScore?: number | null;
   freshnessScore?: number | null;
-  healthStatus?: string | null;
+  healthStatus?: string | null | undefined;
   sourceType?: string | null;
   pinned?: boolean;
   /** 完整 videoConfig（含 chapters / transcript） */
@@ -138,7 +138,7 @@ interface RawVideoItemRow {
   icon?: string | null;
   enabled?: unknown;
   sort?: unknown;
-  platform?: string | null;
+  platform?: string | null | undefined;
   external_id?: string | null;
   author?: string | null;
   duration_sec?: unknown;
@@ -313,7 +313,7 @@ export function videoItemKeysetValues(row: VideoItemRow): [string, number, strin
 /** 按分类分页列出条目（只返回列字段 + payload，不做 join） */
 export async function listVideoItems(
   repo: Repository,
-  opts: { categoryId?: string; limit?: number; offset?: number; healthStatus?: string; platform?: string; cursor?: string } = {},
+  opts: { categoryId?: string | undefined; limit?: number | undefined; offset?: number | undefined; healthStatus?: string | undefined; platform?: string | undefined; cursor?: string | undefined} = {},
 ): Promise<VideoItemRow[]> {
   const limit = Math.max(1, Math.min(opts.limit ?? 50, 500))
   const offset = Math.max(0, opts.offset ?? 0)
@@ -369,9 +369,9 @@ export async function getVideoItem(repo: Repository, id: string): Promise<VideoI
 }
 
 export interface VideoItemCountFilter {
-  categoryId?: string
-  platform?: string
-  healthStatus?: string
+  categoryId?: string | undefined
+  platform?: string | undefined
+  healthStatus?: string | undefined
 }
 
 /**
@@ -430,7 +430,7 @@ export async function logVideoReplacement(
 
 export async function listVideoReplacements(
   repo: Repository,
-  opts: { categoryId?: string; limit?: number } = {},
+  opts: { categoryId?: string | undefined; limit?: number | undefined} = {},
 ): Promise<Array<VideoReplacementInput & { createdAt: number; rolledBack: boolean }>> {
   const limit = Math.max(1, Math.min(opts.limit ?? 50, 500))
 

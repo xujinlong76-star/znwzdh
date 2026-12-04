@@ -63,7 +63,7 @@ export interface SearchEngineDeps {
       siteId?: string | undefined;
       query?: string;
       categoryId?: string;
-      identity?: string;
+      identity?: string | undefined;
       meta?: unknown;
     }): Promise<boolean>;
   };
@@ -281,7 +281,7 @@ export class SearchEngine {
     reward: number,
     identity: string,
     siteId?: string,
-    interactionType?: string,
+    interactionType?: string | undefined,
   ): Promise<boolean> {
     const recordEvent = this.deps.repo?.recordEvent;
     if (!recordEvent || !identity) return false;
@@ -429,15 +429,15 @@ export class SearchEngine {
     channel: RetrievalChannel,
     query: string,
     rewardOrDwell?: {
-      reward?: number;
-      dwellSeconds?: number;
-      interactionType?: "click" | "copy" | "bounce";
+      reward?: number | undefined;
+      dwellSeconds?: number | undefined;
+      interactionType?: "click" | "copy" | "bounce" | undefined;
       /**
        * W106：逐事件落库所需身份，**必须由调用方按当前请求显式传入**。
        * 没有实例级兜底：SearchEngine 是进程级单例，实例级身份会跨用户串号。
        * 未传 identity 时本方法只更新内存模型，不落库（生产 apps/api 当前未接线传此参数）。
        */
-      identity?: string;
+      identity?: string | undefined;
       siteId?: string | undefined;
     }
   ): void {

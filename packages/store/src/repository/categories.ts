@@ -45,7 +45,7 @@ const CATEGORY_KEYSET_KEYS: KeysetKey[] = [
 
 export async function listCategoriesPage(
   repo: Repository,
-  filter: { limit?: number; offset?: number; parentId?: string | null; level?: number; cursor?: string } = {}
+  filter: { limit?: number | undefined; offset?: number | undefined; parentId?: string | null | undefined; level?: number | undefined; cursor?: string | undefined} = {}
 ): Promise<{ items: Category[]; total: number; limit: number; offset: number; nextCursor: string | null }> {
   const limit = Math.min(Math.max(Math.trunc(filter.limit ?? 200), 1), 500);
   const offset = Math.max(Math.trunc(filter.offset ?? 0), 0);
@@ -167,15 +167,15 @@ export async function createCategory(
   input: {
     id?: string;
     title: string;
-    titleEn?: string | null;
-    slug?: string | null;
-    parentId?: string | null;
-    icon?: string | null;
-    description?: string | null;
-    sort?: number;
-    source?: string | null;
-    altLabels?: string[];
-    relatedCategories?: string[];
+    titleEn?: string | null | undefined;
+    slug?: string | null | undefined;
+    parentId?: string | null | undefined;
+    icon?: string | null | undefined;
+    description?: string | null | undefined;
+    sort?: number | undefined;
+    source?: string | null | undefined;
+    altLabels?: string[] | undefined;
+    relatedCategories?: string[] | undefined;
   }
 ): Promise<Category> {
   const id = input.id ?? randomUUID();
@@ -371,7 +371,7 @@ export async function mergeCategories(repo: Repository, sourceId: string, target
 export async function updateCategory(
   repo: Repository,
   id: string,
-  patch: Partial<Pick<Category, "title" | "titleEn" | "slug" | "icon" | "description" | "enabled" | "sort" | "altLabels" | "relatedCategories">>
+  patch: { [K in "title" | "titleEn" | "slug" | "icon" | "description" | "enabled" | "sort" | "altLabels" | "relatedCategories"]?: Category[K] | undefined }
 ): Promise<Category | null> {
   const existing = await repo.getCategory(id);
   if (!existing) return null;

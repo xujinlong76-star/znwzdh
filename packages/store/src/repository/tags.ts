@@ -15,7 +15,7 @@ const REINDEX_CHUNK = 400;
 export async function listTagsWithCounts(
   repo: Repository,
   minCount = 1,
-  group?: string,
+  group?: string | undefined,
   limit?: number,
 ): Promise<TagWithCount[]> {
   const params: unknown[] = [];
@@ -93,7 +93,7 @@ export async function renameTag(repo: Repository, id: string, newName: string): 
 export async function updateTag(
   repo: Repository,
   id: string,
-  patch: { name?: string; group?: string; color?: string | null; description?: string | null },
+  patch: { name?: string | undefined; group?: string | undefined; color?: string | null | undefined; description?: string | null | undefined},
 ): Promise<void> {
   const tag = await repo.raw("SELECT id, name, slug, group_name FROM tags WHERE id = ? LIMIT 1", [id]);
   if (!tag.length) throw new Error("标签不存在");

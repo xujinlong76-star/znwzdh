@@ -121,7 +121,7 @@ function escapeLabel(value: string): string {
 
 export interface PrometheusOptions {
   /** 实例标识（多副本时区分来源） */
-  instance?: string;
+  instance?: string | undefined;
   /** 采样窗口起点（毫秒时间戳），作为注释输出，便于判断指标新鲜度 */
   since?: number;
 }

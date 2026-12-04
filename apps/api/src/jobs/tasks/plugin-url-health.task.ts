@@ -104,7 +104,7 @@ export interface PluginUrlProbeResult {
   url: string;
   ok: boolean;
   status: number;
-  error?: string;
+  error?: string | undefined;
 }
 
 export type PluginUrlProbeFn = (url: string) => Promise<PluginUrlProbeResult>;

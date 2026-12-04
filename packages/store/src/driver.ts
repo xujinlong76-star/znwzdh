@@ -1804,7 +1804,7 @@ export const DDL = { sqlite: DDL_SQLITE, pg: DDL_PG } as const;
 export async function openDb(config: {
   dialect: Dialect;
   sqlitePath?: string;
-  databaseUrl?: string;
+  databaseUrl?: string | undefined;
   /** 停用「孤儿插件类目」启动清扫（NAVHUB_SKIP_ORPHAN_CLEANUP=1）。类目树迁移窗口必须停用。 */
   skipOrphanCleanup?: boolean;
 }): Promise<Db> {

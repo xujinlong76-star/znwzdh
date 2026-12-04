@@ -66,7 +66,7 @@ export interface ErrorEnvelope {
 
 export function buildErrorEnvelope(input: {
   status: number;
-  code?: string;
+  code?: string | undefined;
   message: string;
   details?: unknown;
   requestId?: string;

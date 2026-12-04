@@ -51,13 +51,13 @@ export interface LlmProvider {
   model: string;
   apiKey?: string | null;
   timeoutMs?: number;
-  temperature?: number;
-  maxTokens?: number;
+  temperature?: number | undefined;
+  maxTokens?: number | undefined;
   jsonMode?: JsonMode | undefined;
   /** 允许 baseUrl 指向内网（本地 Ollama 等）；仅系统级配置可开启 */
   allowPrivateNetwork?: boolean | undefined;
   /** 默认是否启用深度思考（调用点未显式指定时以此为准） */
-  thinking?: boolean;
+  thinking?: boolean | undefined;
   /**
    * timeoutMs 是不是「有人真填过」：管理端/个人配置显式提交过这个数，或部署时设了
    * NAVHUB_LLM_TIMEOUT_MS。省略/false = 这个数来自内置默认，思考态请求才允许放宽。
@@ -76,11 +76,11 @@ export interface ChatMessage {
 
 export interface ChatOptions {
   messages: ChatMessage[];
-  temperature?: number;
-  maxTokens?: number;
+  temperature?: number | undefined;
+  maxTokens?: number | undefined;
   /** 需要严格 JSON 输出：按 provider.jsonMode 决定是否带 response_format */
-  json?: boolean;
-  tools?: unknown[];
+  json?: boolean | undefined;
+  tools?: unknown[] | undefined;
   toolChoice?: unknown;
   /**
    * 深度思考（下发 `thinking` 与 vLLM 系的 `chat_template_kwargs.enable_thinking`）。
@@ -1112,7 +1112,7 @@ export interface ImageGenerationOptions {
   n?: number;
   timeoutMs?: number;
   /** 仅系统级配置可显式允许本地或内网媒体端点。 */
-  allowPrivateNetwork?: boolean;
+  allowPrivateNetwork?: boolean | undefined;
   /** 测试注入；生产不传。 */
   fetchImpl?: typeof fetch;
 }
@@ -1232,7 +1232,7 @@ export interface VideoGenerationOptions {
   aspectRatio?: "16:9" | "9:16";
   timeoutMs?: number;
   /** 仅系统级配置可显式允许本地或内网媒体端点。 */
-  allowPrivateNetwork?: boolean;
+  allowPrivateNetwork?: boolean | undefined;
   /** 测试注入；生产不传。 */
   fetchImpl?: typeof fetch;
 }
@@ -1404,7 +1404,7 @@ export async function pollVideoTask(opts: {
   model?: string;
   timeoutMs?: number;
   /** 仅系统级配置可显式允许本地或内网轮询端点。 */
-  allowPrivateNetwork?: boolean;
+  allowPrivateNetwork?: boolean | undefined;
   /** 测试注入；生产不传。 */
   fetchImpl?: typeof fetch;
 }): Promise<{ ok: boolean; status: "completed" | "processing" | "failed"; url?: string; message?: string }> {

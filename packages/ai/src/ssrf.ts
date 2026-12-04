@@ -678,7 +678,7 @@ export interface GuardedFetchRequest {
   /** 请求头。Host/Content-Length/Connection 等逐跳头会被丢弃。 */
   headers?: Record<string, string>;
   /** 请求体，仅支持字符串或 URLSearchParams；GET/HEAD 不得携带。 */
-  body?: string | URLSearchParams;
+  body?: string | URLSearchParams | undefined;
   /** 未显式提供 Accept 时的默认值。 */
   accept?: string;
   /** 外部传入的取消信号（如任务队列超时或主动中止） */

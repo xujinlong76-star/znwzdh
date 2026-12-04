@@ -18,23 +18,23 @@ import type { Dialect } from "../driver.ts";
 
 export interface SiteInput {
   url: string;
-  title?: string;
-  description?: string | null;
+  title?: string | undefined;
+  description?: string | null | undefined;
   categoryId: string;
-  subCategoryId?: string | null;
-  iconKey?: string | null;
-  tags?: string[];
-  status?: SiteStatus;
-  enabled?: boolean;
-  sort?: number;
-  featured?: boolean;
-  source?: string | null;
-  actions?: SiteAction[];
-  relations?: SiteRelation[];
-  liveMetrics?: SiteLiveMetrics;
-  workspaces?: string[];
+  subCategoryId?: string | null | undefined;
+  iconKey?: string | null | undefined;
+  tags?: string[] | undefined;
+  status?: SiteStatus | undefined;
+  enabled?: boolean | undefined;
+  sort?: number | undefined;
+  featured?: boolean | undefined;
+  source?: string | null | undefined;
+  actions?: SiteAction[] | undefined;
+  relations?: SiteRelation[] | undefined;
+  liveMetrics?: SiteLiveMetrics | undefined;
+  workspaces?: string[] | undefined;
   facets?: Record<string, string[]> | undefined;
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, unknown> | undefined;
 }
 
 /** updateSite 的补丁形态：字段可显式传 undefined 表示「不改」（与 Partial 的区别仅在 exactOptional 下）。 */
@@ -124,7 +124,7 @@ export interface SiteKnowledgeGraph {
     id: string;
     title: string;
     url: string;
-    iconKey?: string | null;
+    iconKey?: string | null | undefined;
     categoryId?: string;
     categoryTitle?: string | undefined;
     isCenter?: boolean;
@@ -358,7 +358,7 @@ export interface TagWithCount {
   count: number;
   group: string;
   color?: string | null;
-  description?: string | null;
+  description?: string | null | undefined;
   aliases: string[];
 }
 
@@ -523,15 +523,15 @@ export interface PluginAuthorProfileInput {
   displayName?: string | null;
   bio?: string | null;
   avatar?: string | null;
-  links?: { homepage?: string | null; github?: string | null; x?: string | null };
+  links?: { homepage?: string | null | undefined; github?: string | null | undefined; x?: string | null | undefined } | undefined;
   donateUrl?: string | null;
 }
 
 /** 审计用调用者标识（来自 req.auth；identityOf 仅展示、不可信） */
 export interface PluginActor {
   actor: string;
-  actorKind?: string;
-  ip?: string;
+  actorKind?: string | undefined;
+  ip?: string | undefined;
 }
 
 /** 插件版本历史快照 */
@@ -550,7 +550,7 @@ export interface PluginVersionRecord {
 export interface PluginReportRecord {
   pluginId: string;
   identity: string;
-  ip?: string | null;
+  ip?: string | null | undefined;
   reason: string;
   createdAt: number;
 }

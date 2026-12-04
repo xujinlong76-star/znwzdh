@@ -82,9 +82,9 @@ export interface PluginCreateInput {
   ownerIdentity?: string | null;
   /** user（社区发布，默认待审）| import（本机导入，可直接上架）| seed */
   source?: string;
-  status?: PluginStatus;
+  status?: PluginStatus | undefined;
   /** 显式指定 slug（导入迁移用）；缺省由名称生成并对冲突去重 */
-  slug?: string;
+  slug?: string | undefined;
   /** 认证作者标记 */
   authorVerified?: boolean;
   /** 衍生自哪个插件（Remix 来源） */
@@ -92,27 +92,27 @@ export interface PluginCreateInput {
 }
 
 export interface PluginListFilter {
-  status?: string;
+  status?: string | undefined;
   kind?: string | undefined;
   q?: string | undefined;
   /** 编辑精选（仅 published 有意义） */
   featured?: boolean | undefined;
   /** 公开作者页 key */
-  ownerKey?: string;
+  ownerKey?: string | undefined;
   /** 我的插件：内部归属身份 */
   ownerIdentity?: string;
   /** new（默认）| popular | stars | updated | rating | trending */
-  sort?: string;
-  limit?: number;
-  offset?: number;
+  sort?: string | undefined;
+  limit?: number | undefined;
+  offset?: number | undefined;
   /** 是否只查含有待审新版本的已发布插件 */
-  hasPendingVersion?: boolean;
+  hasPendingVersion?: boolean | undefined;
   /** 标签过滤 */
-  tag?: string;
+  tag?: string | undefined;
   /** 多标签过滤（R2A-1）：全部命中才算（AND），与 q 里的 #tag 同口径 */
-  tags?: string[];
+  tags?: string[] | undefined;
   /** 只查这些 id（星标筛选：调用方星标 id 集合；空数组 = 不查） */
-  ids?: string[];
+  ids?: string[] | undefined;
 }
 
 /** 作者公开页 key：身份不可逆哈希，避免把匿名 id / userId 暴露在 URL 里 */
@@ -1225,8 +1225,8 @@ export async function listPluginInstallsByIdentity(
 }
 
 export interface PluginInstallOptions {
-  version?: string;
-  selectedSites?: string[];
+  version?: string | undefined;
+  selectedSites?: string[] | undefined;
 }
 
 /**
@@ -1246,7 +1246,7 @@ export async function detectInstallConflicts(
   repo: Repository,
   slug: string,
   identity: string,
-  options?: { version?: string },
+  options?: { version?: string | undefined },
 ): Promise<PluginInstallConflict[]> {
   const plugin = await getPluginBySlug(repo, slug);
   if (!plugin) throw new Error(`插件不存在：${slug}`);
@@ -1945,7 +1945,7 @@ export async function unstarPlugin(
 export async function reportPlugin(
   repo: Repository,
   slug: string,
-  input: { reason: string; identity?: string },
+  input: { reason: string; identity?: string | undefined },
   actor?: PluginActor,
 ): Promise<{ reportCount: number; status: PluginStatus; quarantined: boolean; deduplicated: boolean }> {
   const plugin = await getPluginBySlug(repo, slug);
@@ -2382,7 +2382,7 @@ const PLUGIN_REVIEW_SORT_ORDER: Record<PluginReviewSort, string> = {
 export async function listPluginReviews(
   repo: Repository,
   pluginId: string,
-  options: { limit?: number; offset?: number; includeHidden?: boolean; cursor?: string; sort?: PluginReviewSort | string; identity?: string } = {},
+  options: { limit?: number | undefined; offset?: number | undefined; includeHidden?: boolean; cursor?: string | undefined; sort?: PluginReviewSort | string | undefined; identity?: string | undefined} = {},
 ): Promise<{ items: PluginReviewWithInstallStatus[]; total: number; nextCursor: string | null }> {
   const where = options.includeHidden ? "plugin_id = ?" : "plugin_id = ? AND status = 'visible'";
   const countRow = (await repo.raw(`SELECT COUNT(*) AS cnt FROM plugin_reviews WHERE ${where}`, [pluginId]))[0];
@@ -2523,7 +2523,7 @@ export async function getUserPluginReview(
 /** 管理台评价列表：附插件信息，默认按举报数/更新时间倒序 */
 export async function listPluginReviewsForAdmin(
   repo: Repository,
-  options: { status?: string; limit?: number; offset?: number } = {},
+  options: { status?: string | undefined; limit?: number | undefined; offset?: number | undefined} = {},
 ): Promise<{ items: PluginReviewAdminItem[]; total: number }> {
   const wheres: string[] = [];
   const params: unknown[] = [];

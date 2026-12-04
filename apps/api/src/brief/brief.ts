@@ -336,7 +336,7 @@ export interface GeneratedBrief {
 /** 组版 + 开场白 + 落库。openingCaller 可注入（测试用），默认走 AI 模型 */
 export async function generateDailyBrief(
   ctx: AppContext,
-  opts: { now?: Date; openingCaller?: OpeningCaller } = {},
+  opts: { now?: Date; openingCaller?: OpeningCaller | undefined } = {},
 ): Promise<GeneratedBrief> {
   const now = opts.now ?? new Date();
   const payload = await assembleBriefPayload(ctx, now);
@@ -363,7 +363,7 @@ export async function generateDailyBrief(
 /** 读今天的简报；没有就现生成一份（首访/任务未跑时不让页面开天窗） */
 export async function getOrGenerateTodayBrief(
   ctx: AppContext,
-  opts: { now?: Date; openingCaller?: OpeningCaller } = {},
+  opts: { now?: Date; openingCaller?: OpeningCaller | undefined } = {},
 ): Promise<GeneratedBrief> {
   const now = opts.now ?? new Date();
   const date = briefDateKey(now.getTime());

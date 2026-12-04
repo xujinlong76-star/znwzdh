@@ -14,7 +14,7 @@ import {
  * **绑定策略：只认 provider 身份（`id` = `provider:providerId`）与 username 精确匹配，
  * 不再按 email 兜底绑定。**
  */
-export async function upsertOauthUser(repo: Repository, input: { id?: string; username: string; email?: string | null; avatar?: string | null; source?: string }): Promise<UserRecord> {
+export async function upsertOauthUser(repo: Repository, input: { id?: string; username: string; email?: string | null | undefined; avatar?: string | null | undefined; source?: string | undefined}): Promise<UserRecord> {
   const byId = input.id ? (await repo.raw("SELECT * FROM users WHERE id = ? LIMIT 1", [input.id]))[0] : undefined;
   // username 兜底的认领边界（T7-1）：
   //  - 带规范 id 的调用（现行唯一生产调用方 /api/users/sync）：只允许认领「未绑定
@@ -103,7 +103,7 @@ export async function getUser(repo: Repository, idOrUsername: string): Promise<U
 export async function updateUserProfileInfo(
   repo: Repository,
   identity: string,
-  patch: { username?: string; avatar?: string | null; email?: string | null },
+  patch: { username?: string | undefined; avatar?: string | null | undefined; email?: string | null | undefined},
 ): Promise<{ ok: true; user: UserRecord } | { ok: false; reason: "username_taken" | "email_taken" | "invalid_input" }> {
   const cleanUsername = patch.username !== undefined ? patch.username.trim() : undefined;
   if (cleanUsername !== undefined && (cleanUsername.length < 1 || cleanUsername.length > 40)) {

@@ -140,7 +140,7 @@ function rowsFromDocument(doc: unknown): VideoItemRow[] {
 
 function filterRows(
   rows: VideoItemRow[],
-  filter: { categoryId?: string; platform?: string; healthStatus?: string },
+  filter: { categoryId?: string | undefined; platform?: string | undefined; healthStatus?: string | undefined },
 ): VideoItemRow[] {
   return rows.filter(
     (r) =>

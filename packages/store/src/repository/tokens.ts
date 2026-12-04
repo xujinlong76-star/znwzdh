@@ -17,8 +17,8 @@ export const TOKEN_TOUCH_THROTTLE_MS = 60_000;
 export async function createApiToken(repo: Repository, input: {
     name: string;
     tokenHash: string;
-    scopes?: string;
-    expiresAt?: number | null;
+    scopes?: string | undefined;
+    expiresAt?: number | null | undefined;
     /** 明文前缀（不含可还原部分），供列表页区分凭据 */
     tokenPrefix?: string | null;
     /** 归属用户身份（T20）：非空 = 用户自建个人令牌（用户域以它为身份） */
@@ -65,7 +65,7 @@ export async function revokeApiTokenByOwner(repo: Repository, ownerIdentity: str
   return changes > 0;
 }
 
-export async function updateApiToken(repo: Repository, id: string, patch: { name?: string; scopes?: string; expiresAt?: number | null }): Promise<ApiTokenRecord | null> {
+export async function updateApiToken(repo: Repository, id: string, patch: { name?: string | undefined; scopes?: string | undefined; expiresAt?: number | null | undefined}): Promise<ApiTokenRecord | null> {
   const existing = (await repo.raw("SELECT * FROM api_tokens WHERE id = ? LIMIT 1", [id]))[0];
   if (!existing) return null;
   const name = patch.name ?? String(existing.name);
@@ -78,7 +78,7 @@ export async function updateApiToken(repo: Repository, id: string, patch: { name
 
 export async function rotateApiToken(repo: Repository, id: string,
     tokenHash: string,
-    expiresAt?: number | null,
+    expiresAt?: number | null | undefined,
     tokenPrefix?: string | null): Promise<ApiTokenRecord | null> {
   const existing = (await repo.raw("SELECT * FROM api_tokens WHERE id = ? LIMIT 1", [id]))[0];
   if (!existing) return null;

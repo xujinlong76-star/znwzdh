@@ -368,7 +368,7 @@ export async function listJobs(
   status?: string,
   limit = 50,
   offset = 0,
-  options: { cursor?: string } = {},
+  options: { cursor?: string | undefined } = {},
 ): Promise<JobRecord[]> {
   // `kind = 'kv'` 是 KV 存储借住在 jobs 表里的行，不是任务：管理端列表不该出现
   const safeLimit = Number.isFinite(limit) ? Math.max(1, Math.floor(limit)) : 50;

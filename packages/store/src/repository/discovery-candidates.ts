@@ -158,7 +158,7 @@ export async function reviewSiteDiscoveryCandidate(
     status: "approved" | "rejected";
     reviewer: string;
     siteId?: string | null;
-    rejectionReason?: string | null;
+    rejectionReason?: string | null | undefined;
     now?: number;
   },
 ): Promise<SiteDiscoveryCandidate | null> {

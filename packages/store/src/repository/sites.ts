@@ -86,7 +86,7 @@ export function siteKeysetValues(site: Site): [number, number, number, string] {
   return [site.sort, site.weight, site.trendScore ?? 0, site.id];
 }
 
-export async function listSites(repo: Repository, filter: { categoryId?: string | undefined; status?: SiteStatus; excludeStatuses?: SiteStatus[]; limit?: number; offset?: number; source?: string; facets?: Record<string, string[]>; cursor?: string } = {}): Promise<Site[]> {
+export async function listSites(repo: Repository, filter: { categoryId?: string | undefined; status?: SiteStatus | undefined; excludeStatuses?: SiteStatus[] | undefined; limit?: number | undefined; offset?: number | undefined; source?: string | undefined; facets?: Record<string, string[]> | undefined; cursor?: string | undefined} = {}): Promise<Site[]> {
   // Keyset 游标（M12）：传了 cursor 就走 WHERE (sort,weight,trend_score,id) > (?,...)
   // 的谓词，不再用 OFFSET 扫过前面的页；offset 此时被忽略（两者混用语义不清）。
   // 无效游标抛 InvalidKeysetCursorError，由路由层映射成 400。
@@ -203,7 +203,7 @@ export async function listSites(repo: Repository, filter: { categoryId?: string 
  * `facets: false` 是给快照的：快照投影里没有分面字段，而这一条聚合查询的代价
  * 与站点数成正比（见 hydrateSites 的说明）。
  */
-export async function listAllSites(repo: Repository, limit?: number, options: { facets?: boolean } = {}): Promise<Site[]> {
+export async function listAllSites(repo: Repository, limit?: number | undefined, options: { facets?: boolean | undefined} = {}): Promise<Site[]> {
   const rows = await repo.raw(
     SELECT_SITES_BASE_SQL +
       " WHERE s.deleted_at IS NULL ORDER BY s.sort ASC, s.weight DESC, s.trend_score DESC" +
@@ -394,7 +394,7 @@ async function aggregateBySiteId(
 export async function hydrateSites(
   repo: Repository,
   rows: DbRow[],
-  options: { facets?: boolean } = {},
+  options: { facets?: boolean | undefined} = {},
 ): Promise<Site[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((r) => String(r.id));
@@ -645,7 +645,7 @@ export async function insertSitesBulk(
      * 看不出任何异常（时间列全都一样，像是同一天批量导入的）。
      * 这里显式接住，由调用方决定是否沿用原值。
      */
-    createdAt?: number;
+    createdAt?: number | undefined;
   }>,
   options: {
     /**

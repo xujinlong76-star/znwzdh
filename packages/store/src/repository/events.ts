@@ -48,14 +48,14 @@ export async function recordEvent(
   kind: string,
   payload: {
     siteId?: string | undefined;
-    query?: string;
-    categoryId?: string;
+    query?: string | undefined;
+    categoryId?: string | undefined;
     identity?: string | undefined;
     meta?: unknown;
     /** 客户端生成的幂等键（有界、字符集受限）；非法值按「没有键」处理 */
-    eventId?: string;
+    eventId?: string | undefined;
     /** 客户端事件时刻（毫秒）：重放时保住真实点击时间，不被服务端 now() 抹平 */
-    clientCreatedAt?: number;
+    clientCreatedAt?: number | undefined;
   } = {},
 ): Promise<boolean> {
   const eventId = typeof payload.eventId === "string" && EVENT_ID_RE.test(payload.eventId) ? payload.eventId : undefined;
@@ -96,7 +96,7 @@ export async function recordEvent(
         const parsed = typeof raw === "string" && raw
           ? (() => { try { return JSON.parse(raw) as unknown; } catch { return undefined; } })()
           : raw;
-        if (parsed && typeof parsed === "object" && (parsed as { eventId?: unknown }).eventId === eventId) {
+        if (parsed && typeof parsed === "object" && (parsed as { eventId?: unknown | undefined}).eventId === eventId) {
           duplicate = true;
           break;
         }
@@ -140,7 +140,7 @@ export function isUniqueViolation(err: unknown): boolean {
   return code === "SQLITE_CONSTRAINT" && /UNIQUE constraint failed/i.test(message);
 }
 
-export async function audit(repo: Repository, entry: { actor: string; actorKind?: string | undefined; action: string; target?: string; diff?: unknown; ip?: string | undefined }): Promise<void> {
+export async function audit(repo: Repository, entry: { actor: string; actorKind?: string | undefined; action: string; target?: string | undefined; diff?: unknown; ip?: string | undefined }): Promise<void> {
   try {
     await repo.run(
       "INSERT INTO audit_logs (actor, actor_kind, action, target, diff, ip, created_at) VALUES (?,?,?,?,?,?,?)",
@@ -201,11 +201,11 @@ export async function countVisits(repo: Repository, identity: string): Promise<n
 }
 
 export async function listAuditLogs(repo: Repository, filter: {
-    limit?: number;
-    offset?: number;
-    action?: string;
-    actor?: string;
-    cursor?: string;
+    limit?: number | undefined;
+    offset?: number | undefined;
+    action?: string | undefined;
+    actor?: string | undefined;
+    cursor?: string | undefined;
   } = {}): Promise<{ items: AuditLogRecord[]; hasMore: boolean; nextCursor: string | null }> {
   const wheres: string[] = [];
   const params: unknown[] = [];

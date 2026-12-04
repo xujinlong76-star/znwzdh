@@ -322,7 +322,7 @@ export function createEmbeddingService(
 
 export function siteEmbeddingText(site: {
   title: string;
-  description?: string | null;
+  description?: string | null | undefined;
   url?: string | undefined;
 }): string {
   const parts = ["为这个网站生成表示：" + site.title];
@@ -336,7 +336,7 @@ export function pluginEmbeddingText(plugin: {
   description?: string | null;
   kind?: string | null;
   tags?: string[] | null;
-  sampleTitles?: string[] | null;
+  sampleTitles?: string[] | null | undefined;
 }): string {
   const kindLabels: Record<string, string> = {
     "site-pack": "网址包",

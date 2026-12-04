@@ -42,7 +42,7 @@ export interface CandidateProbe {
   /** 仅 verified 为 true：blocked 无法验证内容，suspicious/dead 明确不可用 */
   ok: boolean
   status?: number
-  latencyMs?: number
+  latencyMs?: number | undefined
   reason?: string
 }
 
@@ -240,12 +240,12 @@ export interface StructuredReplacementCandidate {
   tag?: string
   qualityScore?: number
   verified?: boolean
-  latencyMs?: number
+  latencyMs?: number | undefined
   source?: "ai" | "catalog" | "search"
   /** 探活四档结论（未探活时缺省） */
   grade?: CandidateGrade
   /** 未通过时的原因（停放/软404/HTTP 状态/超时） */
-  gradeReason?: string
+  gradeReason?: string | undefined
   /** 可信度分解，替代无法追溯的单一 qualityScore */
   confidence?: CandidateConfidence
   /** 领域匹配分：词典 100 / 同类目 85 / 语义 70 / 兜底 50 / 大模型 75 */

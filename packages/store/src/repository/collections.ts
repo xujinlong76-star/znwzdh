@@ -25,12 +25,12 @@ export async function upsertCollection(repo: Repository, input: {
   id?: string;
   slug: string;
   title: string;
-  description?: string | null;
-  kind?: CollectionKind;
-  icon?: string | null;
-  sort?: number;
-  enabled?: boolean;
-  sites?: Array<string | { site: string; note?: string | null; sort?: number }>;
+  description?: string | null | undefined;
+  kind?: CollectionKind | undefined;
+  icon?: string | null | undefined;
+  sort?: number | undefined;
+  enabled?: boolean | undefined;
+  sites?: Array<string | { site: string; note?: string | null | undefined; sort?: number | undefined }> | undefined;
 }): Promise<Collection> {
   const slug = input.slug.trim();
   if (!slug) throw new Error("专题 slug 不能为空");
@@ -126,13 +126,13 @@ export async function updateCollection(
   repo: Repository,
   id: string,
   patch: {
-    slug?: string;
-    title?: string;
-    description?: string | null;
-    kind?: CollectionKind;
-    icon?: string | null;
-    sort?: number;
-    enabled?: boolean;
+    slug?: string | undefined;
+    title?: string | undefined;
+    description?: string | null | undefined;
+    kind?: CollectionKind | undefined;
+    icon?: string | null | undefined;
+    sort?: number | undefined;
+    enabled?: boolean | undefined;
   },
 ): Promise<Collection | null> {
   const current = await getCollectionById(repo, id);
@@ -250,7 +250,7 @@ export async function addCollectionItem(
   collectionId: string,
   siteId: string,
   note?: string | null,
-  sort?: number,
+  sort?: number | undefined,
 ): Promise<void> {
   // SELECT 判在否 + MAX(sort) 取号 + INSERT 必须原子：裸跑时并发双写会
   // ① 都读到「不存在」都走 INSERT → 同 (collection,site) 插两行/撞约束
@@ -292,7 +292,7 @@ export async function updateCollectionItem(
   repo: Repository,
   collectionId: string,
   siteId: string,
-  patch: { note?: string | null; sort?: number },
+  patch: { note?: string | null | undefined; sort?: number | undefined },
 ): Promise<boolean> {
   const existing = (await repo.raw(
     "SELECT sort, note FROM collection_items WHERE collection_id = ? AND site_id = ? LIMIT 1",

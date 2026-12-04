@@ -287,7 +287,7 @@ export interface StructuredComparisonSiteInput {
   url: string;
   description?: string | null;
   categoryId?: string | null;
-  facets?: Record<string, string[]> | null;
+  facets?: Record<string, string[]> | null | undefined;
   health?: { ok: boolean; lastCheckedAt?: number | null; error?: string | null } | null;
   updatedAt?: number | null;
 }

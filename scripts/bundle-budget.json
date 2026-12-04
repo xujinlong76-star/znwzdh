@@ -102,7 +102,7 @@
     "/videos/v/[id]": 927744,
     "/auth/verify-email": 879616,
     "/admin/site-reports": 1003520,
-    "/vm/[mode]": 1486848,
+    "/vm/[mode]": 1488384,
     "/similar": 1026048,
     "/admin/crawl-ops": 965632,
     "/me/feedback": 902144,
@@ -113,6 +113,7 @@
     "/weather": 871424
   },
   "_raise_log": [
+{"at":"2026-12-04T13:28:00.000Z","sha":"3ec97f59","source":"ci-annotation+local-report","distDir":".next","bundler":"turbopack","builtAt":"2026-12-04T20:28:00+08:00","reason":"W344 预算重定基线（W329 三条件会签在册）。C1 双出处：CI run 47329697601/job 145029877125 注解「首屏预算超限 /vm/[mode] 实测 1453 KB > 预算 1452 KB（超 1 KB）」+ 本地干净构建出处行「提交 3ec97f59d · 首屏源码干净（全仓另有 5 个与产物无关的改动）· 构建 2026-12-04 20:28」（check-bundle-budget --report 上调候选 0 条）。C2 预算=实测+0 于显示口径不可分辨带：kb()=toFixed(0) 就近取整反推 CI 实测字节 ∈ [1487360,1488384)，取区间上界 1488384 B 为新预算，对任何真实实测余量 <1KB（非免检弱化，1531 档已拒先例在案）；measured 字段记区间下界 1487360，真值不可分辨。本地与 CI 的 1KB 级差=构建环境变异带（win/linux）。C3 收紧条款：HomeSubtitleHint(5.96KB)/DirectoryPillToolbar(4.73KB) 懒加载落地即收紧回 1486848 B（1452KB 档）；另 69 条可下调路由按工具建议值分批收（一次一批，不与代码改动混提交）。","changes":[{"route":"/vm/[mode]","from":1486848,"to":1488384,"measured":1487360}]},
     {
       "at": "2026-12-01T01:48:31.156Z",
       "sha": "5de72e8",

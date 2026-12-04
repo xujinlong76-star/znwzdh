@@ -11,6 +11,11 @@ import { useEffect, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { fetchPluginInstallTrend, type PluginInstallTrend } from '@/lib/navhub-api'
 
+/**
+ * 插件安装趋势图：按 slug 拉取安装量趋势并绘图。
+ * @param slug 插件 slug
+ * @returns 安装趋势图；取数失败显示重试，不编造数据
+ */
 export function PluginInstallTrendChart({ slug }: { slug: string }) {
   const [trend, setTrend] = useState<PluginInstallTrend | null>(null)
   const [failed, setFailed] = useState(false)

@@ -25,6 +25,7 @@ const SearchPalette = dynamic(
   }
 )
 
+// 搜索面板懒加载入口：按 props 原样渲染 SearchPalette
 export function SearchPaletteLazy(props: {
   siteConfig?: SiteConfig
   categoryId?: string

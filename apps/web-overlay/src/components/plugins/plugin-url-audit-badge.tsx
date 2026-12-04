@@ -29,6 +29,12 @@ interface AuditSnapshot {
   caveat?: string
 }
 
+/**
+ * 插件 URL 体检徽章：按 slug 拉取 URL 健康快照并展示状态。
+ * @param slug 插件 slug
+ * @param className 追加类名
+ * @returns URL 健康徽章
+ */
 export function PluginUrlAuditBadge({ slug, className }: { slug: string; className?: string }) {
   const [snapshot, setSnapshot] = useState<AuditSnapshot | null>(null)
 

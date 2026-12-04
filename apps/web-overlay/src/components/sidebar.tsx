@@ -123,6 +123,7 @@ export const Sidebar = memo(function Sidebar({
   const { collapsedCategoryIds, hiddenCategoryIds, expandCategory } = useHomeDIY()
   const { isModuleHidden, isCategoryHidden, isSubcategoryHidden, bypassMaskTemporarily } = useFeatureMask()
 
+  // 滚到指定分类：先发懒挂载事件让目标区先渲染，再程序化滚动
   const scrollToSection = (id: string, parentCategoryId?: string) => {
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('lazy-mount-target', { detail: { sectionId: id } }))
@@ -157,6 +158,7 @@ export const Sidebar = memo(function Sidebar({
     })
   }
 
+  // 点分类：切换激活分类并收起其他已展开的子分类
   const handleCategoryClick = (categoryId: string) => {
     setActiveCategoryId(categoryId)
     if (onSelectCategory) {
@@ -175,6 +177,7 @@ export const Sidebar = memo(function Sidebar({
     }
   }
 
+  // 渲染分类图标：无图标用默认图标，URL 图标用图片渲染
   const renderIcon = (iconName?: string) => {
     if (!iconName) return <NAV_ICON_FALLBACK className="h-4 w-4" />;
 
@@ -212,6 +215,7 @@ export const Sidebar = memo(function Sidebar({
 
   // 监听主区分类滚动位置与侧边栏主动点击，实时同步当前激活分类
   useEffect(() => {
+    // 监听懒挂载目标事件：主区分类滚动到某分类时同步侧栏激活态
     const onTarget = (e: Event) => {
       const targetId = (e as CustomEvent<{ sectionId?: string }>).detail?.sectionId
       if (!targetId) return
@@ -223,6 +227,7 @@ export const Sidebar = memo(function Sidebar({
     window.addEventListener('lazy-mount-target', onTarget)
 
     let rafId: number | null = null
+    // 主区滚动：rAF 节流后按最近分类同步侧栏激活态，程序化滚动时不抢
     const onScroll = () => {
       if (rafId !== null) return
       rafId = requestAnimationFrame(() => {
@@ -256,6 +261,7 @@ export const Sidebar = memo(function Sidebar({
     }
   }, [navigationData.navigationItems])
 
+  // 展开 / 收起分类子列表：手风琴式，展开一个自动收起其他
   const toggleCategory = (categoryId: string) => {
     // 手风琴自动收起：展开某一分类子列表时，自动收起其他无关分类的子列表
     setExpandedCategories((prev) => (prev[categoryId] ? {} : { [categoryId]: true }))
@@ -310,6 +316,7 @@ export const Sidebar = memo(function Sidebar({
   const [viewportMaxWidth, setViewportMaxWidth] = useState(420)
 
   useEffect(() => {
+    // 按视口宽算侧栏最大宽（180–420px），超宽时收窄当前宽
     const applyViewportMax = () => {
       const max =
         typeof window === 'undefined'
@@ -367,6 +374,7 @@ export const Sidebar = memo(function Sidebar({
       let latestW = startW
       let rafId: number | null = null
 
+      // 拖拽改侧栏宽：rAF 节流，钳制在 180 到视口最大宽之间
       const onMove = (ev: PointerEvent) => {
         if (rafId !== null) return
         rafId = requestAnimationFrame(() => {
@@ -377,6 +385,7 @@ export const Sidebar = memo(function Sidebar({
           setSidebarWidth(nextW)
         })
       }
+      // 结束拖拽：取消待处理的 rAF、恢复光标与选中态
       const onUp = () => {
         if (rafId !== null) {
           cancelAnimationFrame(rafId)

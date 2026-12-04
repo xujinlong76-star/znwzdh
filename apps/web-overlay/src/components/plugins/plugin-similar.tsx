@@ -23,6 +23,11 @@ type SimilarResult =
 
 type SimilarState = SimilarResult | { phase: 'loading' }
 
+/**
+ * 相似插件区：按 slug 拉取相似插件。
+ * @param slug 插件 slug
+ * @returns 相似插件列表；服务降级时显示可重试提示
+ */
 export function PluginSimilar({ slug }: { slug: string }) {
   const [attempt, setAttempt] = useState(0)
   // key 让「已取回的结果」自带请求标识：重试时 key 变化即回到 loading，无需在 effect 里同步 setState
@@ -32,6 +37,7 @@ export function PluginSimilar({ slug }: { slug: string }) {
   useEffect(() => {
     let alive = true
     let failure: DegradeNotice | null = null
+    // 相似插件服务降级：记下提示并显示可重试的降级态
     const onDegraded = (error: unknown) => {
       if (!alive) return
       failure = describeDegrade(error, '相似插件服务')

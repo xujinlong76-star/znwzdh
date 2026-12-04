@@ -57,6 +57,11 @@ function scheduleIdle(fn: () => void): IdleTask {
   return { cancel: () => window.clearTimeout(timer) }
 }
 
+/**
+ * 预测预取提供者：按指针轨迹与悬停预判用户要点的站内链接并提前预取，外站只预连接；触屏按下即判定。
+ * @param children 子树
+ * @returns 包裹 children 的预取提供者
+ */
 export function PredictivePrefetchProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -127,6 +132,7 @@ export function PredictivePrefetchProvider({ children }: { children: React.React
       router.prefetch(href)
     }
 
+    // 清除悬停预取计时器并清空当前悬停链接
     const clearHoverTimer = () => {
       if (hoverTimerRef.current !== null) {
         clearTimeout(hoverTimerRef.current)
@@ -173,6 +179,7 @@ export function PredictivePrefetchProvider({ children }: { children: React.React
       }
     }
 
+    // 指针移动：节流后按运动轨迹判断指向的站内卡片，停留够久才预取
     const onPointerMove = (e: PointerEvent) => {
       const now = performance.now()
       if (now - lastTimeRef.current < THROTTLE_MS) return
@@ -270,6 +277,7 @@ export function PredictivePrefetchProvider({ children }: { children: React.React
       lastPointRef.current = currentPoint
     }
 
+    // 按下即按目标立即预取 / 预连接（不等悬停计时）
     const onPointerDown = (e: PointerEvent) => {
       handlePressTarget(e.target)
     }
@@ -299,6 +307,7 @@ export function PredictivePrefetchProvider({ children }: { children: React.React
       armHoverPrefetch(internal)
     }
 
+    // 鼠标移出链接：若离开的是当前悬停链接，取消其预取计时
     const onMouseOut = (e: MouseEvent) => {
       const anchor = (e.target as HTMLElement | null)?.closest<HTMLAnchorElement>('a[href]')
       if (!anchor) return
@@ -320,6 +329,7 @@ export function PredictivePrefetchProvider({ children }: { children: React.React
     // 场景内全部站点；网络门控与会话 ≤5 条由下面的 pick/tryClaim 复核。
     // 工具栏下拉与 ⌘K 共用 performSceneSwitch，两处切换都发同一事件。
     let sceneSwitchDisposed = false
+    // 场景切换后空闲时刷新预取状态
     const onSceneSwitched = (e: Event) => {
       const sceneId = (e as CustomEvent<{ sceneId?: unknown }>).detail?.sceneId
       if (typeof sceneId !== 'string' || sceneId.trim() === '') return

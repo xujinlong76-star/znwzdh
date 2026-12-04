@@ -18,14 +18,17 @@ import { clearIdentity, getAnonId, getIdentity, setIdentity } from '@/lib/identi
 import { USER_ID_STORAGE_KEY } from '@/lib/identity-keys'
 import { canonicalUserId } from '@/lib/me-identity'
 
+// 会话同步器：登录后同步会话身份，只广播一次「会话同步完成」
 export function SessionSync() {
   useEffect(() => {
     let cancelled = false
 
+    // 跑一次会话同步：登录与匿名都要广播就绪
     const run = async () => {
       // 「会话同步完成」只广播一次：登录与匿名都要发，页面才能区分
       // 「确实是匿名」和「还没同步完」（见 hooks/useIdentityReady.ts）
       let announced = false
+      // 广播「会话同步完成」：只广播一次，重复调用忽略
       const announceReady = (identity?: string | null) => {
         if (announced || cancelled) return
         announced = true

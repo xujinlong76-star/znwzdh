@@ -13,6 +13,10 @@ import { Button } from '@/components/ui/button'
 import { Sparkles, X, Check, ExternalLink } from 'lucide-react'
 import { toast } from 'sonner'
 
+/**
+ * 主题试用飘带：试用中显示主题名，提供正式保存或取消；深色模式下只保存不注入。
+ * @returns 主题试用飘带；未试用时返回 null
+ */
 export function ThemeTryoutRibbon() {
   const [tryout, setTryout] = useState<ThemeTryoutConfig | null>(null)
   const [suspended, setSuspended] = useState(false)
@@ -22,6 +26,7 @@ export function ThemeTryoutRibbon() {
     setTryout(getActiveTryout())
     setSuspended(isThemeSuspended())
 
+    // 试用主题变更事件：刷新试用态与深色暂停提示
     const handleTryoutChange = (e: Event) => {
       const custom = e as CustomEvent<ThemeTryoutConfig | null>
       setTryout(custom.detail ?? getActiveTryout())
@@ -41,11 +46,13 @@ export function ThemeTryoutRibbon() {
 
   if (!tryout) return null
 
+  // 取消主题试用：恢复原本主题
   const handleCancel = () => {
     cancelThemeTryout()
     toast.info('已恢复原本主题')
   }
 
+  // 正式保存试用主题：深色模式下只保存不注入，提示回浅色自动恢复
   const handleCommit = () => {
     commitThemeTryout()
     // 深色下只保存不注入：别谎称「已应用」，明说暂停、回浅色自动恢复

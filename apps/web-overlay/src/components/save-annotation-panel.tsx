@@ -47,6 +47,7 @@ interface SaveAnnotationPanelProps {
   description?: string
 }
 
+// 时间戳转中文日期时间（Asia/Shanghai）：月日时分
 function formatDate(ts: number): string {
   try {
     return new Date(ts).toLocaleString('zh-CN', {
@@ -61,6 +62,14 @@ function formatDate(ts: number): string {
   }
 }
 
+/**
+ * 保存批注面板：划线选文、写批注、编辑 / 删除 / 导出。
+ * @param siteId 站点 id
+ * @param siteTitle 站点标题
+ * @param siteUrl 站点地址
+ * @param description 站点简介
+ * @returns 批注面板
+ */
 export function SaveAnnotationPanel({ siteId, siteTitle, siteUrl, description }: SaveAnnotationPanelProps) {
   const [annotations, setAnnotations] = useState<SaveAnnotation[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -189,6 +198,7 @@ export function SaveAnnotationPanel({ siteId, siteTitle, siteUrl, description }:
     }
   }, [editingId])
 
+  // 保存批注：选文须来自当前标题或简介，否则提示重新选中
   const saveAnnotation = () => {
     const source = resolveQuoteSource(selection, siteTitle, description)
     if (!source) {
@@ -219,6 +229,7 @@ export function SaveAnnotationPanel({ siteId, siteTitle, siteUrl, description }:
     reload()
   }
 
+  // 保存批注修改：失败显示错误，成功关闭编辑态
   const saveEdit = (id: string) => {
     const result = updateAnnotationNote(id, editingNote)
     if (!result.ok) {
@@ -231,6 +242,7 @@ export function SaveAnnotationPanel({ siteId, siteTitle, siteUrl, description }:
     reload()
   }
 
+  // 删除批注：失败提示原因，成功刷新列表
   const removeAnnotation = (id: string) => {
     if (!deleteAnnotation(id)) {
       setActionError('删除失败：这条批注已不存在或存储不可用')
@@ -241,6 +253,7 @@ export function SaveAnnotationPanel({ siteId, siteTitle, siteUrl, description }:
     reload()
   }
 
+  // 导出批注为 Markdown 或 JSON 文件；无批注时不导出
   const exportForSave = (kind: 'md' | 'json') => {
     if (annotations.length === 0) return
     try {

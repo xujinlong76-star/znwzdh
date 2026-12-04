@@ -68,6 +68,11 @@ function DimensionValue({ value, provenance, winner }: { value: string; provenan
   )
 }
 
+/**
+ * 技术对比卡片：展示技术选型对比矩阵，可展开看完整对比。
+ * @param matrix 对比矩阵数据
+ * @returns 技术对比卡片
+ */
 export function TechComparisonCard({ matrix }: TechComparisonCardProps) {
   const [expanded, setExpanded] = useState(false)
 

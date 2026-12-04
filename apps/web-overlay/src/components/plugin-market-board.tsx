@@ -108,6 +108,13 @@ const TOPIC_COLLECTIONS = [
   { id: 'bundle', title: '🧩 精选组合包', kind: 'bundle' },
 ] as const
 
+/**
+ * 按当前筛选条件反推应高亮的专题 id：搜索词优先，其次是类型，再次是排序。
+ * @param kind 当前插件类型筛选
+ * @param q 当前搜索词
+ * @param sort 当前排序
+ * @returns 匹配到的专题 id；匹配不到返回空串
+ */
 export function resolveActiveTopicId(kind: string, q: string, sort: MarketplaceSort): string {
   if (q) {
     const qTopic = TOPIC_COLLECTIONS.find((t) => 'q' in t && t.q === q)
@@ -161,6 +168,16 @@ interface PluginMarketBoardProps {
   } | null
 }
 
+/**
+ * 插件市场主板：插件列表、类型与搜索筛选、星标筛选、三榜排行与加载更多。
+ * 筛选只改写地址栏（replaceState），刷新后仍能还原条件；取数失败不写空兜底。
+ * @param initialItems 服务端直出的首屏插件
+ * @param initialTotal 插件总数
+ * @param initialFeatured 精选插件
+ * @param initialRankings 各榜单排行
+ * @param initialQ 初始搜索词
+ * @returns 插件市场整页
+ */
 export function PluginMarketBoard({
   initialItems,
   initialTotal,
@@ -265,6 +282,7 @@ export function PluginMarketBoard({
   // 统一搜索会深链到 /marketplace?q=...，首次进入必须先从地址栏恢复筛选；
   // 监听 popstate 让浏览器前进/后退也能回到同一组条件。
   useEffect(() => {
+    // 把地址栏筛选条件同步到 state；首次挂载认领水合前用户已敲进搜索框的文字
     const syncFromUrl = (adoptDomValue: boolean) => {
       const parsed = parseMarketplaceFilters(window.location.search)
       // 先读 DOM 再覆盖：水合前用户敲的字还留在框里，setSearchInput 会按
@@ -286,6 +304,7 @@ export function PluginMarketBoard({
     }
     syncFromUrl(true)
     setFiltersReady(true)
+    // 浏览器前进/后退时按地址栏重新同步筛选，不认领输入框残留的旧文字
     const onPopState = () => syncFromUrl(false)
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
@@ -316,6 +335,7 @@ export function PluginMarketBoard({
         if (!append) setNotice(null)
       }
       let failed = false
+      // 取数降级时记失败并提示；静默同步不弹提示
       const onDegraded = (error: unknown) => {
         failed = true
         if (!silent) setNotice(describeDegrade(error, '插件市场'))
@@ -464,6 +484,7 @@ export function PluginMarketBoard({
     }
   }, [filtersReady, loading, list.items.length, list.loadFailed, hasFilter, starredOnly, overlayPatched])
 
+  // 榜单标题去括号后缀：括号前至少 4 字才截断，否则保留原名
   function cleanLeaderboardTitle(name: string): string {
     const match = name.match(/^([^\(（]+)[\(（]/)
     if (match && match[1].trim().length >= 4) {
@@ -493,6 +514,7 @@ export function PluginMarketBoard({
     },
   ]
 
+  // 点专题胶囊：切到对应筛选并退出星标筛选，「全部插件」回到默认排序
   const handleTopicClick = (topic: typeof TOPIC_COLLECTIONS[number]) => {
     // 专题是通用视图：切专题即退出星标筛选
     setStarredOnly(false)

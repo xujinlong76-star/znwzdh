@@ -106,6 +106,18 @@ const ACTIONS: Record<'row' | 'compact', string> = {
   compact: 'z-10 flex items-center gap-0.5 shrink-0',
 }
 
+/**
+ * 站点卡片：网格 / 列表两种形态，展示标题、简介、图标与操作。
+ * @param variant 卡片形态（默认 grid）
+ * @param href 站点地址
+ * @param onTitleClick 标题点击回调
+ * @param title 站点标题
+ * @param description 站点简介
+ * @param icon 站点图标
+ * @param meta 元信息
+ * @param actions 操作区
+ * @returns 一张站点卡片
+ */
 export function SiteCard({
   variant = 'grid',
   href,

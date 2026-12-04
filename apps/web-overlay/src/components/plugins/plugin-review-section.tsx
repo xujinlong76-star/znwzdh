@@ -45,6 +45,15 @@ interface PluginReviewSectionProps {
   initialReviews?: HubPluginReviewsResponse | null
 }
 
+/**
+ * 插件评价区：评价列表与分页排序、提交评价、作者回复、举报与「有帮助」投票。
+ * @param slug 插件 slug
+ * @param isInstalled 是否已安装
+ * @param installedVersion 已安装版本
+ * @param isOwner 是否为插件作者
+ * @param initialReviews 服务端直出的首屏评价
+ * @returns 插件评价区
+ */
 export function PluginReviewSection({
   slug,
   isInstalled,
@@ -90,6 +99,7 @@ export function PluginReviewSection({
   // 「有用」投票进行中：同一时间只许一票在途，避免连点把计数打乱
   const [helpfulPendingId, setHelpfulPendingId] = useState<string | null>(null)
 
+  // 作者回复评价：空内容不发，调真实回复路由（旧路由不存在，永远 404）
   const sendAuthorReply = async (reviewId: string) => {
     if (!replyText.trim()) return
     setReplySubmitting(true)
@@ -238,11 +248,13 @@ export function PluginReviewSection({
     }
   }
 
+  // 提交评价表单：拦截默认提交后走 submitReview
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     await submitReview()
   }
 
+  // 举报评价：原因少于 2 字先提示，否则提交举报
   const handleReport = async (reviewId: string) => {
     const reason = reportReason.trim()
     if (reason.length < 2) {
@@ -263,6 +275,7 @@ export function PluginReviewSection({
     }
   }
 
+  // 星级评分键盘操作：方向键加减星、Home/End 跳两端
   const handleRatingKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, star: number) => {
     let next = star
     if (event.key === 'ArrowRight' || event.key === 'ArrowUp') next = Math.min(5, star + 1)

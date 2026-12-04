@@ -41,6 +41,13 @@ const PREVIEW_SITES: PreviewSite[] = [
   { name: 'Linear', domain: 'linear.app', color: '#5e6ad2' },
 ]
 
+/**
+ * 公开导航预览卡片：按示例站点渲染一张公开页效果预览。
+ * @param title 预览标题
+ * @param siteCount 展示站点数
+ * @param slug 预览链接后缀
+ * @returns 公开页预览卡片
+ */
 export function PublicNavPreviewCard({
   title = '你的专属技术栈导航',
   siteCount = 12,

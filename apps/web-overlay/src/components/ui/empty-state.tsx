@@ -67,6 +67,16 @@ function isComponentType(
   return true
 }
 
+/**
+ * 空态：图标、标题、描述与操作按钮。
+ * @param icon 图标
+ * @param title 标题
+ * @param description 描述
+ * @param action 操作按钮
+ * @param iconTone 图标主色（默认 primary）
+ * @param className 追加类名
+ * @returns 空态
+ */
 export function EmptyState({
   icon,
   title,

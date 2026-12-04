@@ -24,6 +24,10 @@ export interface SiteViewModel {
 
 export const SiteContext = createContext<SiteViewModel | null>(null)
 
+/**
+ * 取当前站点视图模型（SiteContext）。
+ * @returns 站点视图模型；无上下文返回 null
+ */
 export function useSiteViewModel(): SiteViewModel | null {
   return useContext(SiteContext)
 }

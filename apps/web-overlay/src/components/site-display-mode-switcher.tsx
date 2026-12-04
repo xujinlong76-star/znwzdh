@@ -53,6 +53,7 @@ import { useDensity, type ContentDensity } from '@/components/density-provider'
 import { useToast } from '@/components/ui/use-toast'
 import { cn } from '@/lib/utils'
 
+// 按展示模式渲染对应图标
 function ModeIcon({ mode, className }: { mode: CanonicalCardDisplayMode; className?: string }) {
   const cls = cn('h-4 w-4 shrink-0', className)
   switch (mode) {
@@ -309,6 +310,13 @@ interface SiteDisplayModeSwitcherProps {
   defaultOpen?: boolean
 }
 
+/**
+ * 站点展示模式切换器：工具栏 / 菜单两种形态，切换网格、玻璃坞、杂志等展示模式。
+ * @param variant 形态（默认 toolbar）
+ * @param className 追加类名
+ * @param defaultOpen 默认是否展开
+ * @returns 展示模式切换器
+ */
 export function SiteDisplayModeSwitcher({
   variant = 'toolbar',
   className,

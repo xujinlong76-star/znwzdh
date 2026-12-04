@@ -20,6 +20,16 @@ interface VideoClipMakerDialogProps {
   transcripts?: VideoTranscriptItem[]
 }
 
+/**
+ * 视频剪辑弹窗：选起止时间导出剪辑包（含字幕与水印）。
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @param videoTitle 视频标题
+ * @param currentSec 当前播放秒数
+ * @param durationSec 视频总时长
+ * @param transcripts 字幕条目
+ * @returns 视频剪辑弹窗
+ */
 export function VideoClipMakerDialog({
   open,
   onOpenChange,
@@ -36,6 +46,7 @@ export function VideoClipMakerDialog({
 
   const validation = validateClipInterval(startSec, endSec)
 
+  // 导出剪辑包：区间不合法不导出
   const handleExport = async () => {
     if (!validation.valid) return
     setIsExporting(true)

@@ -45,6 +45,17 @@ interface PluginInstallModalProps {
   onApplyPreset?: (preset: any, mode: 'append' | 'replace') => void
 }
 
+/**
+ * 插件安装弹窗：选择要安装的站点、确认冲突后执行安装。
+ * @param plugin 待安装的插件
+ * @param mode 安装模式
+ * @param identity 当前用户身份
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @param onSuccess 安装成功后的回调
+ * @param onApplyPreset 应用工作台预设的回调
+ * @returns 插件安装弹窗
+ */
 export function PluginInstallModal({
   plugin,
   mode,
@@ -209,6 +220,7 @@ export function PluginInstallModal({
     theme: '主题',
   }
 
+  // 确认安装：未选站点先提示；否则调安装接口，遇冲突时等用户二次确认
   const handleConfirm = async (acknowledgeConflicts = false) => {
     if (emptySiteSelection) {
       toast.error('请至少选择一个站点', {

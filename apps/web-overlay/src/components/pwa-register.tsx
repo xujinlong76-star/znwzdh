@@ -17,6 +17,11 @@
 
 import { useEffect, useRef, useState } from 'react'
 
+/**
+ * PWA 注册器：注册 Service Worker，有更新时提示用户刷新。
+ * 首次安装的 controllerchange 不触发自动刷新，只在确实提示过更新后才刷新。
+ * @returns 无界面，只挂注册逻辑
+ */
 export function PwaRegister() {
   /** 是否有可用的更新待应用 */
   const [updateReady, setUpdateReady] = useState(false)
@@ -44,6 +49,7 @@ export function PwaRegister() {
     let disposed = false
     let registration: ServiceWorkerRegistration | null = null
 
+    // 标记有更新待应用：记「已提示过更新」、显示更新横幅
     const markUpdate = () => {
       updatePromptedRef.current = true
       setUpdateReady(true)
@@ -55,6 +61,7 @@ export function PwaRegister() {
       const reg = registration
       const sw = reg?.installing
       if (!sw) return
+      // 新 Service Worker 状态变化：安装完成且已有旧控制器时提示更新，终态后解绑监听
       const onStateChange = () => {
         if (sw.state === 'installed' && navigator.serviceWorker.controller) markUpdate()
         if (sw.state === 'installed' || sw.state === 'activated' || sw.state === 'redundant') {

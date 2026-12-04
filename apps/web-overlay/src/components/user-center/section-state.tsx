@@ -38,6 +38,18 @@ interface SectionStateProps {
   className?: string
 }
 
+/**
+ * 分区状态：加载中 / 失败重试 / 空态的统一展示。
+ * @param variant 状态形态
+ * @param title 标题
+ * @param description 描述
+ * @param icon 图标
+ * @param onRetry 重试回调
+ * @param retryLabel 重试文案（默认「重试」）
+ * @param action 操作区
+ * @param rows 骨架行数（默认 4）
+ * @returns 分区状态
+ */
 export function SectionState({
   variant,
   title,

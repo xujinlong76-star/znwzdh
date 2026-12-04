@@ -17,8 +17,13 @@ const THEME_MODES = [
   { id: 'system', label: '自动', icon: Monitor },
 ] as const
 
+// 空订阅函数：useSyncExternalStore 的占位订阅（无外部源）
 const emptySubscribe = () => () => {}
 
+/**
+ * 主题快速切换：亮 / 暗 / 跟随系统三档切换。
+ * @returns 主题快速切换按钮
+ */
 export function ThemeQuickToggle() {
   const { theme, setTheme } = useTheme()
   const mounted = useSyncExternalStore(

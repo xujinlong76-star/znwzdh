@@ -21,6 +21,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 
+/**
+ * 迷你播放器：小窗播放当前视频，支持恢复与关闭。
+ * @returns 迷你播放器
+ */
 export function VideoMiniPlayer() {
   const {
     activeVideo,

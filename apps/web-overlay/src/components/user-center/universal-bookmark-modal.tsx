@@ -33,6 +33,14 @@ interface UniversalBookmarkModalProps {
   ) => Promise<{ imported: number; skipped: number; foldersCreated: number }>
 }
 
+/**
+ * 通用书签导入弹窗：文件或文本两种方式导入通用书签。
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @param existingHrefs 已有链接集合（用于去重）
+ * @param onImportItems 导入回调
+ * @returns 通用书签导入弹窗
+ */
 export function UniversalBookmarkModal({
   open,
   onOpenChange,
@@ -55,6 +63,7 @@ export function UniversalBookmarkModal({
     setParseResult(res)
   }, [])
 
+  // 选书签文件：读文件内容后解析导入
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
@@ -68,6 +77,7 @@ export function UniversalBookmarkModal({
     reader.readAsText(file)
   }
 
+  // 拖放书签文件：读文件内容后解析导入
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault()
     setIsDragOver(false)
@@ -83,6 +93,7 @@ export function UniversalBookmarkModal({
     reader.readAsText(file)
   }
 
+  // 重置导入态：清空解析结果、文件名与输入
   const handleReset = () => {
     setParseResult(null)
     setFileName(null)
@@ -90,6 +101,7 @@ export function UniversalBookmarkModal({
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
+  // 执行导入：无可导入条目不响应，完成后关闭弹窗
   const handleExecuteImport = async () => {
     if (!parseResult || parseResult.items.length === 0) return
     setBusy(true)

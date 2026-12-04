@@ -20,6 +20,12 @@ interface ViewModeItem {
   icon: React.ReactNode
 }
 
+/**
+ * 首页视图模式切换器：混合、工作台、经典三种模式下拉。
+ * @param className 追加类名
+ * @param menuSide 菜单展开方向
+ * @returns 视图模式切换器
+ */
 export function ViewModeToggle({ className, menuSide = 'bottom' }: { className?: string; menuSide?: 'top' | 'bottom' }) {
   const { viewMode, setViewMode } = useHomeDIY()
 
@@ -44,6 +50,7 @@ export function ViewModeToggle({ className, menuSide = 'bottom' }: { className?:
     },
   ]
 
+  // 取当前视图模式的图标
   const getCurrentIcon = () => {
     switch (viewMode) {
       case 'hybrid':
@@ -55,6 +62,7 @@ export function ViewModeToggle({ className, menuSide = 'bottom' }: { className?:
     }
   }
 
+  // 取当前视图模式的中文名称
   const getLabel = () => {
     switch (viewMode) {
       case 'hybrid':

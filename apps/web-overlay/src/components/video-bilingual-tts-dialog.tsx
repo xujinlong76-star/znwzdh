@@ -19,6 +19,13 @@ interface VideoBilingualTtsDialogProps {
 
 const ttsController = new SyntheticTTSController()
 
+/**
+ * 视频双语 TTS 弹窗：试听字幕朗读，朗读字幕原文不翻译。
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @param transcripts 字幕条目
+ * @returns 双语 TTS 弹窗
+ */
 export function VideoBilingualTtsDialog({
   open,
   onOpenChange,
@@ -33,6 +40,7 @@ export function VideoBilingualTtsDialog({
   // 为空时不给开），对话框内无字幕时试听按钮直接禁用。
   const cues = generateBilingualCues(transcripts)
 
+  // 试听 TTS：试听中再点即停止，无字幕不试听
   const handleTestTTS = () => {
     if (isTestingSpeech) {
       ttsController.stop()

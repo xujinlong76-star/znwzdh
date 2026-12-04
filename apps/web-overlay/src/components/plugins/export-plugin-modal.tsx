@@ -44,6 +44,7 @@ interface ExportPluginModalProps {
   payload: any
 }
 
+// 文本转 slug：小写、去特殊字符、空白与下划线折成连字符，空结果回退 custom-plugin
 function slugify(text: string): string {
   return text
     .toLowerCase()
@@ -53,6 +54,15 @@ function slugify(text: string): string {
     .replace(/^-+|-+$/g, '') || 'custom-plugin'
 }
 
+/**
+ * 导出插件弹窗：把表单填好的名称、描述、标签等拼成插件清单并导出。
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @param kind 插件类型（网站包 / 工作台预设）
+ * @param defaultName 默认插件名
+ * @param payload 待导出的原始内容
+ * @returns 导出插件弹窗
+ */
 export function ExportPluginModal({
   open,
   onOpenChange,
@@ -89,6 +99,7 @@ export function ExportPluginModal({
     .map((t) => t.trim())
     .filter(Boolean)
 
+  // 按表单当前值拼插件清单对象：空字段用默认值兜底
   const buildManifest = () => ({
     schemaVersion: '1.0',
     manifestVersion: 1,

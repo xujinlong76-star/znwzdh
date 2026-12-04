@@ -38,6 +38,13 @@ async function fetchCsrfToken(): Promise<string> {
   return data.csrfToken
 }
 
+/**
+ * 我的数据危险区：删除云端数据（不可逆），成功后切换到确认态。
+ * @param deleted 云端是否已删除
+ * @param onDeleted 删除成功回调
+ * @param onError 出错回调
+ * @returns 数据危险区
+ */
 export function MeDataDangerZone({
   deleted,
   onDeleted,

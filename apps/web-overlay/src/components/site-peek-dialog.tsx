@@ -52,6 +52,17 @@ interface SitePeekDialogProps {
   onCloseAutoFocus?: (event: Event) => void
 }
 
+/**
+ * 站点速览弹窗：站点简介、视觉图、雷达图、实时延迟与举报。
+ * @param item 速览的站点
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @param categoryId 首页分类 id（仅首页卡片打开时有）
+ * @param isPinnedInCategory 是否已在分类内置顶
+ * @param onTogglePinInCategory 分类内置顶切换回调
+ * @param onCloseAutoFocus 关闭后焦点回调
+ * @returns 站点速览弹窗
+ */
 export function SitePeekDialog({
   item,
   open,
@@ -83,6 +94,7 @@ export function SitePeekDialog({
       description: res.message,
     })
   }
+  // 隐藏该站点：从特性遮罩里移除，并提示
   const handleHideSite = () => {
     if (!item) return
     removeFeature({
@@ -151,6 +163,7 @@ export function SitePeekDialog({
     workspaces?: string[]
   } | null>(null)
 
+  // 拉取站点视觉图：进行中重复调用忽略
   const fetchVisual = async () => {
     if (!item?.id || visualLoading) return
     setVisualLoading(true)
@@ -169,6 +182,7 @@ export function SitePeekDialog({
     }
   }
 
+  // 拉取站点雷达图：进行中重复调用忽略
   const fetchRadar = async () => {
     if (!item?.id || radarLoading) return
     setRadarLoading(true)
@@ -270,6 +284,7 @@ export function SitePeekDialog({
   const actions = siteDetail?.actions ?? item.actions
   const relations = siteDetail?.relations ?? item.relations
 
+  // 测站点实时延迟：进行中重复点击忽略，探针异常时给未连通反馈
   const handleLivePing = async () => {
     if (!item?.href || isPinging) return
     setIsPinging(true)
@@ -311,12 +326,14 @@ export function SitePeekDialog({
     setReportFormOpen(true)
   }
 
+  // 勾选 / 取消举报类型
   const toggleReportKind = (kind: SiteReportKind) => {
     setReportKinds((prev) =>
       prev.includes(kind) ? prev.filter((k) => k !== kind) : [...prev, kind],
     )
   }
 
+  // 取消举报：提交中不响应，关闭表单并清空错误
   const cancelReport = () => {
     if (reportSubmitting) return
     setReportFormOpen(false)
@@ -354,6 +371,7 @@ export function SitePeekDialog({
     }
   }
 
+  // 提交站点快捷操作：按模板拼目标地址，仅允许 http/https 深链
   const handleActionSubmit = (action: SiteAction, e?: React.FormEvent) => {
     e?.preventDefault()
     const val = actionInputs[action.id] || ''

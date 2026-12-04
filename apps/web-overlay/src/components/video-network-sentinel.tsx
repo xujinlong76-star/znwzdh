@@ -13,6 +13,13 @@ interface VideoNetworkSentinelProps {
   className?: string
 }
 
+/**
+ * 视频网络哨兵：展示网络质量状态，劣化时触发故障转移。
+ * @param metrics 网络质量指标
+ * @param onFailoverTrigger 故障转移触发回调
+ * @param className 追加类名
+ * @returns 网络哨兵
+ */
 export function VideoNetworkSentinel({
   metrics,
   onFailoverTrigger,

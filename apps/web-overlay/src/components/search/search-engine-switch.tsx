@@ -39,6 +39,7 @@ export function SearchEngineSwitch() {
     const select = selectRef.current
     const form = select?.closest('form')
     if (!form) return
+    // 提交外站搜索：拼外站搜索地址并在新页打开；站内引擎不走这里
     const onSubmit = (e: SubmitEvent) => {
       if (engine === 'internal') return
       const q = new FormData(form).get('q')

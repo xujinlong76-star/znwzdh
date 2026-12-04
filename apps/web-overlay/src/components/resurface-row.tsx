@@ -29,6 +29,15 @@ interface ResurfaceRowProps {
   onDelete?: (item: ResurfacedFavorite) => void
 }
 
+/**
+ * 回访行：一条待回访记录，支持重新打开、归档与删除。
+ * @param item 回访记录
+ * @param isLoggedIn 是否已登录
+ * @param onReopen 重新打开的回调
+ * @param onArchive 归档的回调
+ * @param onDelete 删除的回调
+ * @returns 一条回访记录行
+ */
 export function ResurfaceRow({ item, isLoggedIn = false, onReopen, onArchive, onDelete }: ResurfaceRowProps) {
   return (
     <li className="flex items-start gap-3 rounded-xl border bg-card p-3">

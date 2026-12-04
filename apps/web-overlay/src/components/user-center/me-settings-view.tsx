@@ -18,11 +18,16 @@ import { SettingsPanel } from '@/components/user-center/settings-panel'
 import { useMeSettings } from '@/hooks/use-me-settings'
 import type { UserSettingsPatch } from '@/lib/user-settings'
 
+/**
+ * 我的设置视图：导航偏好设置的读写与重试。
+ * @returns 我的设置视图
+ */
 export function MeSettingsView() {
   const { toast } = useToast()
   const controller = useMeSettings()
   const { state, settings, busy, notice, error, saveError } = controller
 
+  // 改一项偏好设置：保存失败提示原因
   const handleChange = async (patch: UserSettingsPatch, successTitle?: string) => {
     const ok = await controller.patch(patch)
     if (ok) {
@@ -36,6 +41,7 @@ export function MeSettingsView() {
     })
   }
 
+  // 重试保存偏好设置：仍失败提示稍后再试
   const handleRetrySave = async () => {
     const ok = await controller.retrySave()
     if (ok) {
@@ -45,6 +51,7 @@ export function MeSettingsView() {
     toast({ title: '仍然没保存上', description: '原因见页面内的失败提示，稍后可再重试', variant: 'destructive' })
   }
 
+  // 恢复默认导航偏好设置
   const handleRestore = async () => {
     const ok = await controller.restoreDefaults()
     if (ok) {

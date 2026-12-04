@@ -95,6 +95,25 @@ interface VideoPlayerControlBarProps {
   openers: VideoPlayerToolOpeners
 }
 
+/**
+ * 视频播放器控制条：上下集、换源、倍速、工具入口与页签切换。
+ * @param currentIndex 当前集索引
+ * @param totalVideos 视频总数
+ * @param onPrevVideo 上一集回调
+ * @param onNextVideo 下一集回调
+ * @param availableMirrors 可用镜像源
+ * @param activeMirror 当前镜像源
+ * @param onSwitchMirror 切换镜像回调
+ * @param biliEngine B 站引擎
+ * @param onBiliEngineChange B 站引擎切换回调
+ * @param inWatchLater 是否在稍后看
+ * @param onToggleWatchLater 稍后看切换回调
+ * @param activeTab 当前页签
+ * @param onTabChange 页签切换回调
+ * @param selectedVideo 当前视频
+ * @param openers 各工具入口打开动作
+ * @returns 播放器控制条
+ */
 export function VideoPlayerControlBar({
   currentIndex,
   totalVideos,

@@ -265,6 +265,17 @@ interface EntryGroupsProps {
   settings?: UserSettingsModel
 }
 
+/**
+ * 个人中心入口分组：收藏、插件、搜索、金库等快捷入口。
+ * @param favoritesCount 收藏数
+ * @param installedPluginsCount 已装插件数
+ * @param searchesCount 搜索次数
+ * @param vaultExists 是否有金库
+ * @param profileReady 档案是否就绪
+ * @param anonymous 是否匿名
+ * @param settings 设置
+ * @returns 入口分组
+ */
 export function EntryGroups({
   favoritesCount,
   installedPluginsCount,

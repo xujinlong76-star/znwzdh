@@ -56,6 +56,15 @@ type PanelState =
   | { kind: 'done'; data: SummaryResponse }
   | { kind: 'error'; message: string }
 
+/**
+ * 视频 AI 摘要：按 bvid 生成视频摘要，简介缺失时先刷新一次。
+ * @param bvid 视频 bvid
+ * @param title 视频标题
+ * @param description 视频简介
+ * @param chapters 章节
+ * @param transcript 字幕
+ * @returns 视频 AI 摘要
+ */
 export function VideoAiSummary({ bvid, title, description, chapters = [], transcript = [] }: VideoAiSummaryProps) {
   const [state, setState] = useState<PanelState>({ kind: 'idle' })
 

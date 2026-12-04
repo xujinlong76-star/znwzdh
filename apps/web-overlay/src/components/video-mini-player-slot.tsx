@@ -20,6 +20,7 @@ const VideoMiniPlayer = dynamic(
   { ssr: false },
 )
 
+// 迷你播放器插槽：小窗打开且有视频时才渲染迷你播放器
 export function VideoMiniPlayerSlot() {
   const { isMiniPlayerOpen, activeVideo } = useVideoPlayer()
 

@@ -26,6 +26,7 @@ const ENDPOINT = '/api/hub/api/vitals'
 const ENABLED = process.env.NEXT_PUBLIC_RUM === '1'
 const SAMPLE_RATE = parseRumSampleRate(process.env.NEXT_PUBLIC_RUM_SAMPLE, 0.1)
 
+// 描述元素：data-testid / id 优先，截断后用于 RUM 上报
 function describeElement(el: Element | null | undefined): string | undefined {
   if (!el) return undefined
   const tag = el.tagName.toLowerCase()
@@ -36,6 +37,7 @@ function describeElement(el: Element | null | undefined): string | undefined {
   return tag
 }
 
+// 读网络有效类型（effectiveType），读不到返回 undefined
 function readEffectiveType(): string | undefined {
   try {
     const conn = (navigator as Navigator & { connection?: { effectiveType?: string } }).connection
@@ -45,6 +47,10 @@ function readEffectiveType(): string | undefined {
   }
 }
 
+/**
+ * Web Vitals 上报器：按采样率采集 LCP/INP/CLS 等指标并上报。
+ * @returns Web Vitals 上报器
+ */
 export function WebVitalsReporter() {
   useEffect(() => {
     if (!ENABLED) return
@@ -59,6 +65,7 @@ export function WebVitalsReporter() {
     let longestLoafScript: string | undefined
     let longestLoafDuration = 0
 
+    // 读上报上下文：卡片模式、聚焦态与网络类型
     const readContext = () => {
       const mainEl = document.getElementById('main-content')
       const cardMode = mainEl?.getAttribute('data-card-mode') || undefined
@@ -70,6 +77,7 @@ export function WebVitalsReporter() {
       }
     }
 
+    // 冲刷待上报指标：先算 INP，再逐条上报
     const flush = () => {
       if (interactionDurations.size > 0) {
         pending.set('INP', computeInpFromInteractions(interactionDurations.values()))
@@ -105,6 +113,7 @@ export function WebVitalsReporter() {
       }
     }
 
+    // 订阅一类性能条目：失败返回 null
     const observe = (type: string, cb: (entries: PerformanceEntryList) => void, extra?: Record<string, unknown>) => {
       try {
         const po = new PerformanceObserver((list) => cb(list.getEntries()))
@@ -203,6 +212,7 @@ export function WebVitalsReporter() {
       // ignore
     }
 
+    // 页面切到后台：冲刷待上报指标
     const onHide = () => {
       if (document.visibilityState === 'hidden') flush()
     }

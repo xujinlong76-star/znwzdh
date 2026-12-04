@@ -128,6 +128,10 @@ function MetricHelpTip({
   )
 }
 
+/**
+ * 成长面板：任务、挂机、赛季、徽章与引导五页签。
+ * @returns 成长面板
+ */
 export function GrowthPanel() {
   const searchParams = useSearchParams()
   const [profile, setProfile] = useState<GrowthProfile | null>(null)
@@ -170,6 +174,7 @@ export function GrowthPanel() {
     }
   }, [searchParams])
 
+  // 成长面板页签键盘漫游：左右切换、Home/End 跳两端
   const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const order: GrowthTabId[] = ['tasks', 'idle', 'season', 'badges', 'guide']
     const idx = order.indexOf(activeTab)

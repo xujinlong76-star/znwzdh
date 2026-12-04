@@ -3,14 +3,14 @@
 // 合集本身与站点仍由 API / 种子数据（seed-data.json）提供，本模块不伪造站点链接。
 // 封面走站点 favicon 拼贴（复用 SiteFavicon），不调任何图片生成 API。
 
-export interface FeaturedAct {
+interface FeaturedAct {
   id: string;
   title: string;
   description: string;
   siteUrls: string[];
 }
 
-export interface FeaturedCollectionEditorial {
+interface FeaturedCollectionEditorial {
   slug: string;
   title: string;
   valueProposition: string;

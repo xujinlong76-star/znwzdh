@@ -101,19 +101,26 @@ type LoadOptions = {
 /** 在受控环境下重新加载守卫（白名单与 NODE_ENV 都是模块级读取，必须 import 前设好） */
 async function loadGuard(opts: LoadOptions): Promise<GuardModule> {
   vi.resetModules()
-  // verifyAdminSession 已改为 HTTP 读会话（readRemoteSession → fetch /api/auth-nh/session）；
-  // 每次 resetModules 后重新 stub，保证 mock 卫生并让 SESSION.current 透传为远端响应。
+  // verifyAdminSession 两步读会话：先 get-session 验 cookie 取 subject，
+  // 再带 x-navhub-subject 读 auth-nh/session。桩须两端点都应答，
+  // 只应答 auth-nh/session 会让 get-session 404 → 守卫恒 401。
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    const user = SESSION.current?.user
+    if (typeof url === 'string' && url.includes('/api/auth/get-session')) {
+      if (!user) return new Response('{}', { status: 401, headers: { 'content-type': 'application/json' } })
+      return new Response(JSON.stringify({
+        user: { id: String(user.id ?? ''), email: typeof user.email === 'string' ? user.email : null, name: typeof user.name === 'string' ? user.name : null },
+      }), { status: 200, headers: { 'content-type': 'application/json' } })
+    }
     if (typeof url !== 'string' || !url.includes('/api/auth-nh/session')) {
       return new Response('not found', { status: 404 })
     }
-    const user = SESSION.current?.user
     if (!user) return new Response('{}', { status: 401, headers: { 'content-type': 'application/json' } })
     return new Response(JSON.stringify({
       userId: String(user.id ?? ''),
       email: typeof user.email === 'string' ? user.email : null,
       name: typeof user.name === 'string' ? user.name : null,
-      sid: 'test-session-sid', issuedAt: 1, passwordVersion: 0,
+      sid: 'test-session-sid', issuedAt: 1, passwordVersion: 0, provider: 'github',
     }), { status: 200, headers: { 'content-type': 'application/json' } })
   }))
   SESSION.current = opts.session ?? null

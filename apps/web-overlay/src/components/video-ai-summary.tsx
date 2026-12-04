@@ -16,12 +16,12 @@ import { useCallback, useState } from 'react'
 import { Sparkles, Loader2 } from 'lucide-react'
 import { hubUrl } from '@/lib/navhub-api'
 
-export interface VideoAiSummaryChapter {
+interface VideoAiSummaryChapter {
   title: string
   startSec: number
 }
 
-export interface VideoAiSummaryTranscriptLine {
+interface VideoAiSummaryTranscriptLine {
   startSec: number
   text: string
 }

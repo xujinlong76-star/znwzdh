@@ -1,6 +1,6 @@
 # ADR-0012 · 认证栈迁移：next-auth@5.0.0-beta.32 → better-auth
 
-> 作者：架构师 ｜ 状态：**Accepted** ｜ 双签人：架构师 + 山羊胡网总管 ｜ 日期：2026-12-02
+> 作者：架构师 ｜ 状态：**Implemented（2026-12-04 收尾）** ｜ 双签人：架构师 + 山羊胡网总管 ｜ 日期：2026-12-02
 > 性质：契约冻结，不含实施。不改代码、不动 pnpm-lock.yaml、不 commit/push。实施另立工单。
 > 上位依据：`docs/security-notes.md:6-34`（next-auth v5 beta 线 CVE 状态）、上线门槛④。
 
@@ -176,3 +176,15 @@ Select-String -Path pnpm-lock.yaml -Pattern 'next-auth'   # 期望：0 命中（
 ## 7. 本次读取的文件（证据）
 
 `apps/web-overlay/src/lib/auth.ts`、`lib/auth.config.ts`、`lib/session-governance.ts`、`proxy.ts`、`app/api/auth/[...nextauth]/route.ts`、`apps/web-overlay/package.json`、`apps/web/package.json`、`pnpm-lock.yaml`、`docs/security-notes.md`、`docs/adr/`（编号枚举 0001-0011）。测量脚本见 §1.1。未改任何代码 / lock，未 commit/push。
+
+---
+
+## 8. 实施完成记录（2026-12-04 补记）
+
+迁移已分阶段落地（P0 引入 better-auth、P2 宿主迁 apps/api、Web 侧只做转发与会话核对），本节按 §5 消除判据逐项回读：
+
+- **依赖树**：`next-auth` 已不在任何 package.json（web/overlay/api/store 均只有 `better-auth 1.7.29`）；lock 无 next-auth（2026-12-04 依赖清理线复核）。
+- **代码 import**：overlay + api + packages 全仓 `from 'next-auth'` 0 命中；`[...nextauth]` 目录名按 §6 保留（对外路径契约不变），其 route.ts 为 better-auth 转发实现。
+- **vendor 残留收尾**：上游 tarball 仍带 `[...nextauth]/auth.ts`、`config.ts`、`components/admin/user-nav.tsx`、`types/next-auth.d.ts` 四个 import next-auth 的死文件（0 引用者），此前是前端 tsc 11 个错误的全部来源。2026-12-04 已加入 `scripts/vendor-web.mjs` 修剪清单（与 middleware.ts 同机制），vendor 重建后四文件不再生成，tsc 归零；eslint `VENDOR_ONLY_FILES` 中对应的 config.ts 登记同步移除。
+- **残留文字提及**：overlay 代码注释中仍有 next-auth 字样（迁移对照说明，如 auth-client.ts、auth.config.ts 的类型别名注释），属文档性提及、非代码依赖，保留。
+- 门槛④「替换完成」据此重判为**达标**（依赖、lock、代码、vendor 产物四处全清）。

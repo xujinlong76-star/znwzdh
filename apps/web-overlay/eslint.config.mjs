@@ -19,6 +19,9 @@ const __dirname = path.dirname(__filename);
  * ⚠️ 方括号目录必须转义：minimatch 里 [id] 是字符类（匹配 i/d 单字符），
  * 不转义的模式会静默失配——2026-11-06 实测踩过（首轮排除全部空转）。
  * 2026-11-12 补 1 条（src/components/ui/json-editor.tsx）：同法二分实测为上游残留。
+ * 2026-12-04 删 3 条（[...nextauth]/config.ts、json-editor.tsx、registry carousel）：
+ * 三文件已加入 vendor-web.mjs 修剪清单（next-auth 残留与未用库存退场），
+ * vendor 产物里不再存在，登记随之移除。
  */
 const VENDOR_ONLY_FILES = [
   "src/app/admin/data/page.tsx",
@@ -31,18 +34,15 @@ const VENDOR_ONLY_FILES = [
   "src/app/admin/navigation/components/IconUploader.tsx",
   "src/app/admin/navigation/components/NavigationCard.tsx",
   "src/app/admin/submissions/page.tsx",
-  "src/app/api/auth/\\[...nextauth\\]/config.ts",
   "src/app/api/favicon-im/route.ts",
   "src/app/components/ThemeToggle.tsx",
   "src/components/NavigationSidebar.tsx",
   "src/components/ThemeToggle.tsx",
   "src/components/ui/icon-picker.tsx",
   "src/app/components/ui/icon-picker.tsx",
-  "src/components/ui/json-editor.tsx",
   "src/components/ui/use-toast.ts",
   "src/registry/new-york/hooks/use-mobile.tsx",
   "src/registry/new-york/hooks/use-toast.ts",
-  "src/registry/new-york/ui/carousel.tsx",
 ];
 
 export default defineConfig([

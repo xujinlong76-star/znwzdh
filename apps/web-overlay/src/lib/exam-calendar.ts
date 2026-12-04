@@ -902,7 +902,7 @@ export const EXAMS: ExamInfo[] = [
  * 单点过滤，所有消费点（/exam 页、首页条带等）只读派生结果，不直接
  * 读 EXAM_REMINDERS 原数组，避免提醒在撞期过后仍展示到 12-20。
  */
-export interface ExamReminder {
+interface ExamReminder {
   title: string
   body: string
   /** 提醒有效期至该日（含当日）：省考撞期到 12-06，考研衔接到 12-19 */
@@ -967,7 +967,7 @@ export function daysUntil(targetISO: string, nowMs: number = Date.now()): number
   return Math.round((shanghaiMidnightMs(targetISO) - shanghaiTodayStartMs(nowMs)) / DAY_MS)
 }
 
-export type ExamStatus = 'upcoming' | 'today' | 'ongoing' | 'ended'
+type ExamStatus = 'upcoming' | 'today' | 'ongoing' | 'ended'
 
 /**
  * 考生视角的首考日：有加试的考试早于公共科目首日（国考 11-28），
@@ -991,7 +991,7 @@ export function examStatus(
   return 'ongoing'
 }
 
-export type ExamNodeStatus = 'done' | 'today' | 'active' | 'upcoming' | 'estimated'
+type ExamNodeStatus = 'done' | 'today' | 'active' | 'upcoming' | 'estimated'
 
 export function examNodeStatus(node: ExamNode, nowMs: number = Date.now()): ExamNodeStatus {
   if (node.estimated) return 'estimated'
@@ -1081,7 +1081,7 @@ export function todayNodes(
  * 排除）。全部取自节点数据，不写死日期、不新造节点（U-395：京考缴费节点
  * 11-21–23 已收，11-18 当天接续区即出现「京考缴费」）。
  */
-export interface TodayFollowUpItem {
+interface TodayFollowUpItem {
   exam: ExamInfo
   node: ExamNode
 }
@@ -1373,7 +1373,7 @@ export function urgencyTier(
  *（设了 eveLabel）、其余「距国考 N 天」；天数按北京时间自然日
  *（daysUntil 首考日），与考试条带数字一致。
  */
-export interface ExamCountdownLine {
+interface ExamCountdownLine {
   exam: ExamInfo
   /** 距首考日的北京时间自然日数：今天 0，明天 1，进行中为负 */
   days: number

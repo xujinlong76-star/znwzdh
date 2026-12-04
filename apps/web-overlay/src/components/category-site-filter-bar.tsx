@@ -9,13 +9,13 @@ import { matchesSiteTag } from '@/lib/category-tag-match'
 import { searchHref } from '@/lib/search-page'
 import { useLocalSearchRecorder } from '@/lib/local-search-record'
 
-export interface CategorySubcategoryOption {
+interface CategorySubcategoryOption {
   id: string
   title: string
   count: number
 }
 
-export interface CategorySiteFilterBarProps {
+interface CategorySiteFilterBarProps {
   totalCount: number
   categoryName: string
   topTags?: [string, number][]

@@ -6,14 +6,14 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { copyText } from '@/lib/clipboard'
 
-export interface SlowRouteItem {
+interface SlowRouteItem {
   route: string
   method: string
   avgLatencyMs: number
   count: number
 }
 
-export interface DashboardSlowRoutesProps {
+interface DashboardSlowRoutesProps {
   routes?: SlowRouteItem[]
 }
 

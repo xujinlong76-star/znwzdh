@@ -190,10 +190,13 @@ export function sortCategoryItemsByMode<T extends { id: string }>(
   pinnedItemIds: string[],
   mode: CategoryRankingMode,
   visitStats: Readonly<Record<string, VisitStats>> = {},
+  nowMs = 0,
 ): T[] {
   // P0-B + P0-D 合并：自适应分支须把 visitStats 透传给 computeAdaptiveSiteRanking，
   // 否则频次项恒为 {}、P0-D 接通的个人频次在自适应模式下静默失效。
-  if (mode === 'adaptive') return computeAdaptiveSiteRanking(items, { pinnedItemIds, visitStats })
+  // nowMs 由调用方挂载后注入真实时刻（预渲染/首帧为 0，此时 visitStats
+  // 亦为空、衰减不参与计算），避免预渲染期读 Date.now()。
+  if (mode === 'adaptive') return computeAdaptiveSiteRanking(items, { pinnedItemIds, visitStats, now: nowMs })
   if (mode === 'frequent') return sortItemsByVisitFrequency(items, visitStats, pinnedItemIds)
   return sortCategoryItemsWithPinned(items, pinnedItemIds)
 }
@@ -515,6 +518,12 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     () => buildCategoryNameIndex(category.title, subCats.map((s) => s.title)),
     [category.title, subCats]
   )
+  // 自适应排序的衰减基准时刻：挂载后注入真实时刻（预渲染/首帧为 0，
+  // 此时 visitStats 亦为空、衰减不参与计算，与服务端首帧顺序一致）。
+  const [rankingNowMs, setRankingNowMs] = useState(0)
+  useEffect(() => {
+    setRankingNowMs(Date.now())
+  }, [])
   const totalCount = countCategorySites(category)
   /**
    * 标题是否链到分类页（升级第 3 条）：
@@ -534,11 +543,11 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
    */
   const directCustomOrder = siteOrderByCategory?.[category.id]
   const sortedDirectItems = useMemo(() => {
-    const base = sortCategoryItemsByMode(directItems, categoryPinnedItemIds, rankingMode, visitStats)
+    const base = sortCategoryItemsByMode(directItems, categoryPinnedItemIds, rankingMode, visitStats, rankingNowMs)
     return directCustomOrder && directCustomOrder.length > 0
       ? sortCategoryItemsWithOrder(base, directCustomOrder, categoryPinnedItemIds)
       : base
-  }, [directItems, directCustomOrder, categoryPinnedItemIds, rankingMode, visitStats])
+  }, [directItems, directCustomOrder, categoryPinnedItemIds, rankingMode, visitStats, rankingNowMs])
 
   /**
    * 选中态查找用 Set：`.includes()` 是 O(n)，而它对**每张卡片**都要跑一次，
@@ -555,7 +564,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
         const subItems = ((subCategory.items || []) as NavigationSubItem[]).filter(
           (item) => bypassMaskTemporarily || !isSiteHidden(item.id)
         )
-        const base = sortCategoryItemsByMode(subItems, subPinnedItemIds, rankingMode, visitStats)
+        const base = sortCategoryItemsByMode(subItems, subPinnedItemIds, rankingMode, visitStats, rankingNowMs)
         return {
           subCategory,
           subPinnedItemIds,
@@ -565,7 +574,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
               : base,
         }
       }),
-    [subCats, pinnedSiteIdsByCategory, siteOrderByCategory, rankingMode, visitStats, bypassMaskTemporarily, isSiteHidden]
+    [subCats, pinnedSiteIdsByCategory, siteOrderByCategory, rankingMode, visitStats, rankingNowMs, bypassMaskTemporarily, isSiteHidden]
   )
 
   /**

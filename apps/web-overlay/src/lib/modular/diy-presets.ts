@@ -183,7 +183,7 @@ export function togglePinnedSiteInCategory(
  */
 export interface AdaptiveRankingOptions {
   pinnedItemIds?: string[]
-  now?: number
+  now: number
   halfLifeDays?: number
   visitStats?: Record<string, { count: number; lastVisitedAt?: number }>
 }
@@ -195,10 +195,13 @@ export function computeAdaptiveSiteRanking<
     liveMetrics?: { githubStars?: number }
     trendScore?: number
   }
->(items: T[], options: AdaptiveRankingOptions = {}): T[] {
+>(items: T[], options: AdaptiveRankingOptions): T[] {
   const {
     pinnedItemIds = [],
-    now = Date.now(),
+    // now 必填（Cache Components：预渲染期不允许 Date.now() 默认值）；
+    // 调用方挂载后传真实时刻，预渲染/首帧传 0（此时 visitStats 为空，
+    // now 不参与任何条目的衰减计算）。
+    now,
     halfLifeDays = 7,
     visitStats = {},
   } = options

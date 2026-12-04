@@ -43,7 +43,7 @@ export interface VideoProgressDispatchInput {
 }
 
 /** UPSERT_VIDEO_PROGRESS 的 payload（规约层校验口径，见 lib/crdt-sync.ts）。 */
-export interface VideoProgressPayload {
+interface VideoProgressPayload {
   videoId: string
   title: string
   author?: string
@@ -56,7 +56,7 @@ export interface VideoProgressPayload {
 }
 
 /** 云端断点取舍时只读这些字段：VideoProgress 与 HandoffVideoProgress 都满足。 */
-export type RemoteProgressLike = Pick<
+type RemoteProgressLike = Pick<
   VideoProgress,
   | 'videoId'
   | 'title'

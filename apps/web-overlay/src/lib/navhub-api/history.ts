@@ -96,17 +96,7 @@ export async function batchCleanZeroResultSearchHistory(
   )
 }
 
-/**
- * 页内即时筛选的查询记录已移至 lib/search-history-record.ts。
- *
- * /sites 首屏经 lib/local-search-record.ts 只需要这一条记录入口；留在
- * navhub-api.ts 里会把 134KB 的中枢客户端整个值 import 进首屏 chunk
- *（CI /sites 与 /sites/p/[n] 各超预算 57KB）。这里只留 re-export 兼容
- * 旧调用方，函数本体与语义见新模块（原样平移，一字未改）。
- */
-export { recordLocalSearchHistory } from '../search-history-record'
-
-/* --------------------------- 访问历史（T23） --------------------------- */
+/* 访问历史（T23） */
 
 export interface HubVisitItem {
   id: number

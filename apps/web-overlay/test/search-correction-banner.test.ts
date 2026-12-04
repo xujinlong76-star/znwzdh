@@ -116,7 +116,8 @@ describe("nocorrect 透传链：search-page / navhub-api", () => {
   });
 
   it("searchSites 透传 nocorrect，HubSearchResult 含 correction", () => {
-    const api = overlaySource("src/lib/navhub-api.ts");
+    // 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/search.ts，读入口+子模块合并源码，断言意图不变。
+    const api = overlaySource("src/lib/navhub-api.ts") + overlaySource("src/lib/navhub-api/search.ts") + overlaySource("src/lib/navhub-api/types.ts");
     expect(api).toContain("nocorrect?: boolean");
     expect(api).toContain("query.set('nocorrect', '1')");
     expect(api).toContain("| 'correction'");

@@ -16,6 +16,7 @@
  * 拆成列既没有查询需求，也会让「查一个健康状态」变成 join 大表。
  * 列只放可过滤/可排序的字段。
  */
+import type { DbRow } from "../driver.ts";
 import type { Repository } from "../repository.ts";
 import { buildKeysetPredicate, parseKeysetCursor, type KeysetKey } from "../keyset.ts";
 
@@ -129,48 +130,26 @@ function parseJson(value: unknown): unknown {
   }
 }
 
-interface RawVideoItemRow {
-  id: string;
-  category_id: string;
-  title: string;
-  href: string;
-  description?: string | null;
-  icon?: string | null;
-  enabled?: unknown;
-  sort?: unknown;
-  platform?: string | null | undefined;
-  external_id?: string | null;
-  author?: string | null;
-  duration_sec?: unknown;
-  published_at?: string | null;
-  quality_score?: unknown;
-  freshness_score?: unknown;
-  health_status?: string | null;
-  source_type?: string | null;
-  pinned?: unknown;
-  payload?: unknown;
-  updated_at?: unknown;
-}
-
-function rowToVideoItem(row: RawVideoItemRow): VideoItemRow {
+function rowToVideoItem(row: DbRow): VideoItemRow {
+  const strOrNull = (v: unknown): string | null => (v == null ? null : String(v));
   return {
-    id: row.id,
-    categoryId: row.category_id,
-    title: row.title,
-    href: row.href,
-    description: row.description ?? null,
-    icon: row.icon ?? null,
+    id: String(row.id),
+    categoryId: String(row.category_id),
+    title: String(row.title),
+    href: String(row.href),
+    description: strOrNull(row.description),
+    icon: strOrNull(row.icon),
     enabled: asBool(row.enabled),
     sort: asNum(row.sort) ?? 0,
-    platform: row.platform ?? null,
-    externalId: row.external_id ?? null,
-    author: row.author ?? null,
+    platform: strOrNull(row.platform),
+    externalId: strOrNull(row.external_id),
+    author: strOrNull(row.author),
     durationSec: asNum(row.duration_sec),
-    publishedAt: row.published_at ?? null,
+    publishedAt: strOrNull(row.published_at),
     qualityScore: asNum(row.quality_score),
     freshnessScore: asNum(row.freshness_score),
-    healthStatus: row.health_status ?? null,
-    sourceType: row.source_type ?? null,
+    healthStatus: strOrNull(row.health_status),
+    sourceType: strOrNull(row.source_type),
     pinned: asBool(row.pinned),
     payload: parseJson(row.payload),
     updatedAt: asNum(row.updated_at) ?? 0,
@@ -333,7 +312,7 @@ export async function listVideoItems(
       "SELECT * FROM video_items" +
       (where.length ? " WHERE " + where.join(" AND ") : "") +
       ` ORDER BY category_id, sort, id LIMIT ?${keyset ? "" : " OFFSET ?"}`
-    const rows = (await repo.raw(sql, [...args, limit, ...(keyset ? [] : [offset])])) as unknown as RawVideoItemRow[];
+    const rows = (await repo.raw(sql, [...args, limit, ...(keyset ? [] : [offset])])) as DbRow[];
     return rows.map(rowToVideoItem)
   }
 
@@ -355,16 +334,16 @@ export async function listVideoItems(
     (where.length ? " WHERE " + where.join(" AND ") : "") +
     ` ORDER BY category_id, sort, id LIMIT $${limitIdx}${keyset ? "" : ` OFFSET $${offsetIdx}`}`
   const res = await repo.db.pg!.query(sql, args)
-  return (res.rows as RawVideoItemRow[]).map(rowToVideoItem)
+  return (res.rows as DbRow[]).map(rowToVideoItem)
 }
 
 export async function getVideoItem(repo: Repository, id: string): Promise<VideoItemRow | null> {
   if (repo.db.dialect === "sqlite") {
-    const row = (await repo.raw("SELECT * FROM video_items WHERE id = ?", [id]))[0] as RawVideoItemRow | undefined
+    const row = (await repo.raw("SELECT * FROM video_items WHERE id = ?", [id]))[0]
     return row ? rowToVideoItem(row) : null
   }
   const res = await repo.db.pg!.query("SELECT * FROM video_items WHERE id = $1", [id])
-  const row = res.rows[0] as RawVideoItemRow | undefined
+  const row = res.rows[0] as DbRow | undefined
   return row ? rowToVideoItem(row) : null
 }
 

@@ -87,7 +87,7 @@ function validateIco(input: Buffer): { width: number; height: number } {
   return { width, height }
 }
 
-export interface PreparedSiteAsset {
+interface PreparedSiteAsset {
   buffer: Buffer
   kind: AssetKind
   mime: string

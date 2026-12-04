@@ -10,7 +10,7 @@ import { searchApiPath } from '@/lib/search-page'
  * 「检索服务没响应」与「零结果」分开渲染——把两者写成一个，用户会以为
  * 站点被删了。
  */
-export interface SearchPageData {
+interface SearchPageData {
   result: HubSearchResult | null
   failed: boolean
   /**

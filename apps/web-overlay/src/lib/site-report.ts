@@ -28,7 +28,7 @@ export const SITE_REPORT_KIND_LABELS: Record<SiteReportKind, string> = {
 
 export type SiteReportSource = 'site-detail' | 'search' | 'peek'
 
-export interface SiteReportInput {
+interface SiteReportInput {
   siteId: string
   kinds: SiteReportKind[]
   detail: string

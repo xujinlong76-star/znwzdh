@@ -51,7 +51,7 @@ export interface SmartCollectionItem {
   folderId?: string | null
 }
 
-export type SmartCollectionReasonKind = 'semantic' | 'tag' | 'mixed'
+type SmartCollectionReasonKind = 'semantic' | 'tag' | 'mixed'
 
 export interface SuggestedCollection {
   /** 确定性 id：成员 siteId 排序后哈希——同一批成员在任何一次分析里都是同一个 id，忽略才持久有效 */

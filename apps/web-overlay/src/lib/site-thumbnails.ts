@@ -28,7 +28,7 @@ import { isSafeHttpUrl } from './safe-url'
 import { isRemoteRawFavicon, resolveSiteIcon } from '@/components/site-favicon'
 
 /** 解析只需要站点记录的这几个字段；与 NavigationSubItem 结构兼容 */
-export interface ThumbnailSiteInput {
+interface ThumbnailSiteInput {
   href: string
   title?: string
   icon?: string | null
@@ -40,7 +40,7 @@ export interface ThumbnailSiteInput {
   mediaProxyIconUrl?: string
 }
 
-export type SiteThumbnailKind = 'media-proxy' | 'custom-icon' | 'favicon'
+type SiteThumbnailKind = 'media-proxy' | 'custom-icon' | 'favicon'
 
 export interface SiteThumbnail {
   src: string

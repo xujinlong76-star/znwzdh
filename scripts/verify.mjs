@@ -212,6 +212,9 @@ function runStandardTier() {
   // 手写数字长期漂移（778 文件 vs 实际 1000+、654 测试文件 vs 937），没有任何脚本核对。
   // 秒级静态计数，漂移即红；数字统一由 docs/metrics.json 生成，文档只引用不手写。
   run("文档数字一致性", "node", ["scripts/gen-docs-metrics.mjs", "--check"]);
+  // 全量文件索引一致性（2026-12-04 文档对齐）：CODEBASE_FILE_INDEX.md 曾手工维护
+  // 851 条、与实物差一个数量级且无门禁；改为 git ls-files 生成物后在此兜住漂移。
+  run("文档文件索引一致性", "node", ["scripts/gen-file-index.mjs", "--check"]);
   // 任务类型 × 手动入口 × 调度档位对照表：由 jobs.ts 与 admin/jobs 页面生成，
   // 写回 docs/wiki/09-run-and-test.md 的 BEGIN/END 节。改 JOB_KINDS / KIND_CONFIG
   // 而不重跑生成器时这里判红；sha 行在 --check 里归一化，不会每 commit 假红。

@@ -20,6 +20,7 @@
  *   node scripts/gen-docs-metrics.mjs --check   # 与已提交文件比对，漂移即 exit 1（进 CI / verify）
  */
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -126,7 +127,38 @@ const metrics = {
   })(),
   bffRoutes: countFilesIn("apps/web-overlay/src/app", (n) => n === "route.ts"),
   pages: countFilesIn("apps/web-overlay/src/app", (n) => n === "page.tsx"),
-  testFiles: countFilesIn(".", (n) => /\.(test|spec)\.(ts|tsx|mjs)$/.test(n), { includeTestDirs: true }),
+  /**
+   * testFiles 走 git ls-files 口径（已跟踪文件），不用文件系统 walk：
+   * walk 会把本地生成的 apps/web/test 镜像也数进去（同一测试双份），
+   * 结果随「镜像树在不在」漂移（实测 2071 vs 1365），--check 在不同
+   * 环境给出不同答案，门禁失去可信度。git 不可用时退回 walk。
+   */
+  testFiles: (() => {
+    try {
+      // -z + quotepath=false：中文路径不被引号转义（转义后行尾是引号，正则会漏数）。
+      const out = execFileSync("git", ["-c", "core.quotepath=false", "ls-files", "-z"], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+      return out.split("\0").filter((f) => /\.(test|spec)\.(ts|tsx|mjs)$/.test(f)).length;
+    } catch {
+      return countFilesIn(".", (n) => /\.(test|spec)\.(ts|tsx|mjs)$/.test(n), { includeTestDirs: true });
+    }
+  })(),
+  /**
+   * MCP 工具数与 e2e spec 数：README 曾手写「44 个工具」「24 个 spec」，
+   * 与实物（47 / 56）漂移且 README 内部自相矛盾（另一处写 47）。
+   * 纳入生成物后由 --check 兜住，文档只引用字段名。
+   * MCP 口径：packages/core/src/mcp-schemas.ts 的 MCP_TOOL_DEFS 中
+   * scope: "read|write|admin" 计数（工具清单单一来源）。
+   */
+  mcpTools: (() => {
+    const p = join(ROOT, "packages/core/src/mcp-schemas.ts");
+    if (!existsSync(p)) return { total: 0, read: 0, write: 0, admin: 0 };
+    const s = readFileSync(p, "utf8");
+    const seg = s.slice(s.indexOf("MCP_TOOL_DEFS"));
+    const c = { read: 0, write: 0, admin: 0 };
+    for (const m of seg.matchAll(/scope:\s*"(read|write|admin)"/g)) c[m[1]]++;
+    return { total: c.read + c.write + c.admin, ...c };
+  })(),
+  e2eSpecs: countFilesIn("e2e", (n) => n.endsWith(".spec.ts"), { includeTestDirs: true }),
   vitestCollected: null,
   tables: countMatches("packages/store/src/schema.ts", /(?:sqliteTable|pgTable)\s*\(/g),
   ci: (() => {

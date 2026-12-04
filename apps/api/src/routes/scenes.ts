@@ -129,6 +129,15 @@ export const scenesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       const result = await generateScene(ctx, parsed.data.query, identity);
       let shareId: string | null = null;
       if (parsed.data.save) {
+        // W340-S1：生成仍匿名可用，落库（保存并分享）必须要有可信身份。
+        // identity 在上面已按 identityTrusted 取过；配了 identitySecret 时
+        // identityTrusted 对匿名请求也恒 true，所以这里必须用「拿到身份」
+        // （identity 非 null）判据，不能单看 identityTrusted，否则 save:true
+        // 会无界写 scene_generated（该表无 TTL/上限）。
+        if (!identity) {
+          reply.code(401);
+          return { error: "UNAUTHORIZED", message: "保存生成清单需登录，匿名生成不受影响" };
+        }
         shareId = await saveGeneratedScene(ctx.repo, {
           query: parsed.data.query,
           plan: result.plan,

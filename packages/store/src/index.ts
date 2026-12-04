@@ -22,6 +22,8 @@ export * from "./repository/crawl-ai-moderation.ts";
 // 数据治理（events / audit_logs 的保留与聚合）：被 apps/api 的 data_retention
 // 任务复用，与 scripts/data-retention.mjs 共用同一份实现（方言无关）
 export * from "./retention.ts";
+// W342 匿名生成清单清理：apps/api 的 data_retention 任务接线需要（仅导出，实现不动）
+export { cleanExpiredAnonymousGeneratedScenes } from "./migrations/scene-generated.ts";
 export * from "./rollup.ts";
 export * from "./data-inventory.ts";
 // copilot 事件的读取侧（取消数 / 放弃前等待时长）：写在 repository/events.ts，

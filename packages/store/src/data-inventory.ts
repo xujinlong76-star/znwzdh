@@ -235,6 +235,20 @@ export const USER_DATA_DOMAINS: readonly UserDataDomain[] = [
     note: "站内通知",
   },
   {
+    id: "sceneSubmissions",
+    table: "scene_submissions",
+    ownerColumns: ["identity"],
+    disposition: "delete",
+    note: "场景包 UGC 投稿（竞写批）：标题/说明/步骤都是用户原创内容；匿名 anonId 行合并账号时不迁移，注销仅按 identity 精确删除",
+  },
+  {
+    id: "sceneFavorites",
+    table: "scene_favorites",
+    ownerColumns: ["identity"],
+    disposition: "delete",
+    note: "场景收藏（竞写批）：(identity, scene_id) 主键；可重建的轻数据，注销随删",
+  },
+  {
     id: "submissionOwners",
     table: "submission_owners",
     ownerColumns: ["identity"],

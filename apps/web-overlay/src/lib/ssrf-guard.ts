@@ -43,6 +43,12 @@ export interface GuardOptions {
    * 代理路由用它把「客户端断开」穿透到上游，不加则取消只能等超时。
    */
   signal?: AbortSignal
+  /**
+   * 仅流式长连接（视频流代理）使用：超时只覆盖“响应头等待”阶段，头到位后
+   * 不再设总超时，由调用方的空闲看门狗接管（2026-12-05 R68）。
+   * 默认 false：总超时贯穿全程，慢速分包也不能绕过 timeoutMs。
+   */
+  headerTimeoutOnly?: boolean
 }
 
 export const DEFAULT_GUARD: GuardOptions = {
@@ -202,6 +208,14 @@ export function isBlockedIp(ip: string): boolean {
   if (b[0] === 0x20 && b[1] === 0x02) return true                      // 6to4 2002::/16
   if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && b[3] === 0x00) return true // Teredo
   if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x0d && b[3] === 0xb8) return true // 2001:db8::/32
+  // 基准测试 2001:2::/48（2026-12-05 R76 补齐，见 I-2）
+  if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && b[3] === 0x02 && b[4] === 0x00 && b[5] === 0x00) return true
+  // ORCHID 2001:10::/28（已废弃，2026-12-05 R76 补齐）；
+  // 注：审计写作“ORCHIDv2”，实际 ORCHIDv2（RFC 7343）是 2001:20::/28，
+  // 2001:10::/28 是 ORCHIDv1（RFC 4843）——两段均为特殊用途，一并拦。
+  if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && (b[3]! & 0xf0) === 0x10) return true
+  // ORCHIDv2 2001:20::/28（RFC 7343，同上）
+  if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && (b[3]! & 0xf0) === 0x20) return true
   if (b[0] === 0xfe && (b[1]! & 0xc0) === 0x80) return true           // fe80::/10
   if ((b[0]! & 0xfe) === 0xfc) return true                            // fc00::/7
   if (b[0] === 0xff) return true                                      // ff00::/8
@@ -339,6 +353,13 @@ export function pinnedLookup(pinned: PinnedAddress): LookupFunction {
 
 const SENSITIVE_REDIRECT_HEADERS = new Set(['authorization', 'cookie', 'proxy-authorization'])
 const NO_RESPONSE_BODY_STATUS = new Set([204, 205, 304])
+
+/**
+ * 允许跟随的重定向状态码（2026-12-05 R73，与 packages/ai/src/ssrf.ts 同口径）。
+ * 只有这五个是“去另一个 URL 取资源”的语义；304（未修改）、305（用代理）、
+ * 300/306 等不是重定向，按终态返回，不跟随。
+ */
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
 
 interface PreparedBody {
   data: string | Uint8Array | undefined
@@ -500,8 +521,14 @@ function requestOnce(args: {
   maxBytes: number
   signal?: AbortSignal | null
   bufferBody: boolean
+  /**
+   * true = 超时只覆盖响应头等待（2026-12-05 R68，视频流代理用）：
+   * 头到位后清除计时器，不再设总超时，改由调用方的空闲看门狗接管。
+   * false（默认）= 总超时贯穿全程，慢速分包也不能绕过 timeoutMs。
+   */
+  headerTimeoutOnly?: boolean
 }): Promise<RawResponse> {
-  const { url, hostname, pinnedIp, method, headers, body, timeoutMs, maxBytes, signal, bufferBody } = args
+  const { url, hostname, pinnedIp, method, headers, body, timeoutMs, maxBytes, signal, bufferBody, headerTimeoutOnly } = args
   const isHttps = url.protocol === 'https:'
 
   return new Promise<RawResponse>((resolvePromise, rejectPromise) => {
@@ -591,7 +618,12 @@ function requestOnce(args: {
           })
           Object.defineProperty(response, 'url', { value: url.toString(), configurable: true })
           settled = true
-          // 返回 Response 后继续计时，直到 body 读完/取消，慢速分包不能绕过总超时。
+          // headerTimeoutOnly 时头到位即停表：只清计时器，不解除 abort 监听——
+          // 客户端断开仍要能掐断上游；超时责任交给调用方的空闲看门狗。
+          // 默认（总超时）则继续计时，直到 body 读完/取消，慢速分包不能绕过总超时。
+          if (headerTimeoutOnly) {
+            if (timerRef.current) clearTimeout(timerRef.current)
+          }
           res.once('end', cleanup)
           res.once('close', cleanup)
           res.once('error', cleanup)
@@ -729,6 +761,8 @@ export async function guardedFetch(
           maxBytes: opts.maxBytes,
           signal: callSignal,
           bufferBody: false,
+          // 流式长连接（视频流）可把超时收敛到响应头阶段，见 GuardOptions.headerTimeoutOnly
+          headerTimeoutOnly: opts.headerTimeoutOnly ?? false,
         })
         break
       } catch (err) {
@@ -741,7 +775,8 @@ export async function guardedFetch(
     if (result.kind !== 'streaming') throw new Error('SSRF 请求层返回了意外响应')
     const { response } = result
 
-    if (response.status >= 300 && response.status < 400) {
+    // 2026-12-05 R73：只有 301/302/303/307/308 才跟随；其余 3xx 按终态返回。
+    if (REDIRECT_STATUSES.has(response.status)) {
       const location = response.headers.get('location')
       if (!location) return { response, finalUrl: current.toString() }
       await response.body?.cancel().catch(() => { /* 连接已断开时忽略 */ })
@@ -921,7 +956,8 @@ export async function safeFetch(rawUrl: string, options: SafeFetchOptions = {}):
     })
     if (result.kind !== 'buffered') throw new Error('SSRF 请求层返回了意外响应')
 
-    if (result.status >= 300 && result.status < 400) {
+    // 2026-12-05 R73：只有 301/302/303/307/308 才跟随；其余 3xx 按终态返回。
+    if (REDIRECT_STATUSES.has(result.status)) {
       const location = result.headers.get('location')
       if (!location) return finishSafe(result, current.toString(), pinned, redirects)
       if (redirects.length >= opts.maxRedirects) {

@@ -13,6 +13,7 @@ import {
 import { recordHarvestRun } from '@/lib/video-harvest-metrics'
 import { stripHtmlTags } from './html-text'
 import { BILI_HEADERS, getWbiMixinKey, signWbiQuery } from '@/lib/bilibili-wbi'
+import { safeFetch } from '@/lib/ssrf-guard'
 import type {
   NavigationData,
   NavigationSubItem,
@@ -75,16 +76,21 @@ export async function resolveVideoUrl(rawUrl: string): Promise<ResolvedVideoInfo
     const queryParam = bvid ? `bvid=${bvid}` : `aid=${aid}`
 
     try {
-      const res = await fetch(`https://api.bilibili.com/x/web-interface/view?${queryParam}`, {
+      // 2026-12-05 R71：固定 host 也改走 safeFetch（allowedHosts 钉死 +
+      // maxRedirects: 0），堵住“api.bilibili.com 返回 302 到内网就跟随”的残余面。
+      const result = await safeFetch(`https://api.bilibili.com/x/web-interface/view?${queryParam}`, {
+        method: 'GET',
         headers: {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
           'Referer': 'https://www.bilibili.com'
         },
-        signal: AbortSignal.timeout(8000)
+        allowedHosts: ['api.bilibili.com'],
+        maxRedirects: 0,
+        timeoutMs: 8000,
       })
 
-      if (res.ok) {
-        const json = await res.json()
+      if (result.ok) {
+        const json = JSON.parse(new TextDecoder('utf-8').decode(result.body))
         if (json.code === 0 && json.data) {
           const d = json.data
           const stats: VideoStats = {
@@ -307,17 +313,21 @@ export async function harvestVideosForTopic(
       const query = signWbiQuery(baseParams, mixinKey, Math.floor(Date.now() / 1000)).query
       const searchUrl = `https://api.bilibili.com/x/web-interface/wbi/search/type?${query}`
 
-      const res = await fetch(searchUrl, {
+      // 2026-12-05 R71：同上，固定 host 走 safeFetch（maxRedirects: 0）。
+      const result = await safeFetch(searchUrl, {
+        method: 'GET',
         headers: { ...BILI_HEADERS },
-        signal: AbortSignal.timeout(6000)
+        allowedHosts: ['api.bilibili.com'],
+        maxRedirects: 0,
+        timeoutMs: 6000,
       })
 
-      if (!res.ok) {
-        failures?.push({ keyword: kw, reason: `B 站搜索返回 HTTP ${res.status}` })
+      if (!result.ok) {
+        failures?.push({ keyword: kw, reason: `B 站搜索返回 HTTP ${result.status}` })
         return
       }
 
-      const json = await res.json()
+      const json = JSON.parse(new TextDecoder('utf-8').decode(result.body))
       // code !== 0 是风控/签名问题，不是「没有结果」
       if (json?.code !== 0) {
         failures?.push({

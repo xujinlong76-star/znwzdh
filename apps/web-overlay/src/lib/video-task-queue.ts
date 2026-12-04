@@ -13,7 +13,7 @@ import { commitFile, readStorageFresh } from '@/lib/github'
 import type { VideoPlatformType } from '@/types/navigation'
 
 /** 采集任务入参（worker 与排队等待者都要用到， hydrate 恢复时从任务字段重建） */
-export interface HarvestTaskInput {
+interface HarvestTaskInput {
   dryRun: boolean
   categoryId?: string
   forceKeywords?: string[]
@@ -41,7 +41,7 @@ export class HarvestBusyError extends Error {
 /** 同一实例内最多排队等待的任务数（超出直接 409，避免内存与快照无限堆积） */
 const MAX_WAITING_TASKS = 3
 
-export interface VideoHarvestProgress {
+interface VideoHarvestProgress {
   percent: number
   stage: string
   totalCategories: number
@@ -67,7 +67,7 @@ export interface VideoHarvestTask {
   completedAt?: number
 }
 
-export interface VideoHarvestLock {
+interface VideoHarvestLock {
   owner: string
   acquiredAt: number
   expiresAt: number

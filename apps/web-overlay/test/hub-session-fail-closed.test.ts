@@ -16,14 +16,15 @@ import type { AddressInfo } from "node:net";
  * 再把桩服务实际收到的请求（method/url/headers）当作断言对象。这样测的是真实链路，
  * 而不是一个被 mock 掉的假链路。
  *
- * 注意 `/api/me` 路由里 sessions/check 仍走全局 fetch（那三处固定 HUB_BASE 路径不在
- * SSRF 污点面内），所以全局 fetch 的 stub 只给 me 用例保留，hub 用例一律断言桩服务。
+ * 2026-12-05 R65 收尾（W4b）：/api/me 路由最后三处固定 HUB_BASE 路径
+ * （users/sync、me/sessions/check、me/sessions）也已改走 guardedFetch，
+ * 全文件不再有任何全局 fetch 调用；本文件的全局 fetch stub 随之删除，
+ * sessions/check 不可达改用「桩服务对该路径回 503」来模拟。
  */
 const mocks = vi.hoisted(() => ({
   readServerSession: vi.fn(),
   verifyAdminSession: vi.fn(),
   hubSessionRevoked: vi.fn(),
-  fetch: vi.fn(),
   governance: {} as { sid?: string; issuedAt?: number },
 }));
 
@@ -59,6 +60,8 @@ interface CapturedRequest {
 let hubRequests: CapturedRequest[] = [];
 let hubServer: Server | undefined;
 let hubBase = "";
+/** 桩服务对 /api/me/sessions/check 的回码（200 以外 = 模拟核对服务不可用）。 */
+let hubCheckStatus = 200;
 
 function setEnv(key: string, value: string | undefined) {
   if (value === undefined) delete (process.env as Record<string, string | undefined>)[key];
@@ -95,6 +98,11 @@ beforeAll(async () => {
   // 路由模块在 import 时就固化 HUB_BASE，晚一步设置就测不到本地服务。
   hubServer = createServer((req: IncomingMessage, res: ServerResponse) => {
     hubRequests.push({ method: req.method ?? "", url: req.url ?? "", headers: req.headers });
+    if (req.url === "/api/me/sessions/check" && hubCheckStatus !== 200) {
+      res.writeHead(hubCheckStatus, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ok: false }));
+      return;
+    }
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ ok: true }));
   });
@@ -117,16 +125,11 @@ beforeAll(async () => {
 beforeEach(() => {
   session = null;
   hubRequests = [];
+  hubCheckStatus = 200;
   mocks.governance = { sid: "oauth-sid", issuedAt: 123 };
   mocks.readServerSession.mockReset().mockImplementation(async () => session);
   mocks.verifyAdminSession.mockReset().mockResolvedValue({ ok: true });
   mocks.hubSessionRevoked.mockReset().mockResolvedValue(false);
-  // 仅 /api/me 的 sessions/check 仍走全局 fetch；hub 用例不会用到它。
-  mocks.fetch.mockReset().mockResolvedValue(new Response(JSON.stringify({ ok: true }), {
-    status: 200,
-    headers: { "content-type": "application/json" },
-  }));
-  vi.stubGlobal("fetch", mocks.fetch);
 });
 
 afterEach(() => {
@@ -183,19 +186,25 @@ describe("/api/hub 公共/私有路由会话边界", () => {
     expect(hubRequests).toHaveLength(0);
   });
 
-  it("公共路由：sessions/check 不可达时降级匿名，不注入登录身份", async () => {
+  // 行为变更（R07，2026-12-05 安全审计 W3）：sessions/check 不可用时，已登录请求
+  // 在公共路由上也不再降级匿名，一律 401。旧行为是「public 路由降级匿名」，
+  // 等于让一个无法核验（可能已被踢出）的会话继续以匿名身份使用全部 public 路由，
+  // 且未配身份密钥时还是 fail-open。新的分流：
+  //   - 核对不可用（null）→ 全部路由 401（本用例）；
+  //   - 已确认吊销（true）→ public 路由仍降级匿名 + 记审计（见
+  //     hub-public-session-fallback.test.ts），非 public 401；
+  //   - 治理字段缺失（无 sid）→ 保持旧行为（public 降级匿名），与 R03 同源，不在本轮扩大。
+  it("公共路由：sessions/check 不可达时已登录请求返回 401，不降级放行", async () => {
     session = loggedInSession();
     mocks.hubSessionRevoked.mockResolvedValue(null);
 
     const response = await route.GET(request(publicPath), context(publicPath));
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(401);
     expect(mocks.hubSessionRevoked).toHaveBeenCalledOnce();
     expect(mocks.verifyAdminSession).not.toHaveBeenCalled();
-    expect(hubRequests).toHaveLength(1);
-    expect(hubRequests[0].url).toBe(upstreamPath(publicPath));
-    expect(hubRequests[0].headers["x-navhub-user-id"]).toBeUndefined();
-    expect(hubRequests[0].headers["x-user-id"]).toBeUndefined();
+    // 桩服务零请求：拒绝发生在转发之前，不是「转发了但上游拒」
+    expect(hubRequests).toHaveLength(0);
   });
 
   it("公共路由：已吊销会话降级匿名，不注入登录身份", async () => {
@@ -275,7 +284,6 @@ describe("/api/me 匿名合并绑定", () => {
 
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual({ error: "缺少匿名身份绑定，请先在当前浏览器生成匿名数据后再合并" });
-    expect(mocks.fetch).not.toHaveBeenCalled();
     expect(hubRequests).toHaveLength(0);
   });
 
@@ -286,7 +294,6 @@ describe("/api/me 匿名合并绑定", () => {
     const response = await meRoute.POST(mergeRequest(cookie), { params: Promise.resolve({ path: ["merge"] }) });
 
     expect(response.status).toBe(401);
-    expect(mocks.fetch).not.toHaveBeenCalled();
     expect(hubRequests).toHaveLength(0);
   });
 });
@@ -294,7 +301,11 @@ describe("/api/me 匿名合并绑定", () => {
 describe("/api/me 读请求会话核对 fail-closed", () => {
   it("已登录读请求在 sessions/check 不可达时返回 502，不继续读取用户数据", async () => {
     session = loggedInSession();
-    mocks.fetch.mockRejectedValueOnce(new Error("hub unavailable"));
+    // 桩服务对 sessions/check 回 503：模拟核对服务不可用。核对请求改走
+    // guardedFetch（真实建连），不再经过全局 fetch；断言对象是桩服务实际
+    // 收到的请求：核对确实发出去了（不是「没核对就放行」），且之后没有继续
+    // 转发读用户数据。
+    hubCheckStatus = 503;
 
     const response = await meRoute.GET(
       new NextRequest("http://web.test/api/me", { method: "GET" }),
@@ -302,10 +313,7 @@ describe("/api/me 读请求会话核对 fail-closed", () => {
     );
 
     expect(response.status).toBe(502);
-    expect(mocks.fetch).toHaveBeenCalledOnce();
-    // sessions/check 是 me 路由里三处固定 HUB_BASE 路径之一，仍走全局 fetch
-    expect(mocks.fetch.mock.calls[0][0]).toBe(`${hubBase}/api/me/sessions/check`);
-    expect(hubRequests).toHaveLength(0);
+    expect(hubRequests.map((r) => r.url)).toEqual(["/api/me/sessions/check"]);
   });
 
   it("未登录用户仍返回 401，不调用中枢", async () => {
@@ -317,7 +325,6 @@ describe("/api/me 读请求会话核对 fail-closed", () => {
     );
 
     expect(response.status).toBe(401);
-    expect(mocks.fetch).not.toHaveBeenCalled();
     expect(hubRequests).toHaveLength(0);
   });
 });

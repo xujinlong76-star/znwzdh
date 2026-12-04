@@ -7,11 +7,18 @@
 
 | 环境变量 | 产物 | 用途 |
 | :--- | :--- | :--- |
-| （都不设） | 不下发 CSP | 默认；避免个人部署被内联脚本问题打挂 |
-| `NAVHUB_CSP_REPORT_ONLY=1` | `Content-Security-Policy-Report-Only` | 只收集，不拦截 |
+| （都不设） | `Content-Security-Policy-Report-Only`（`report-uri /api/csp-report`） | **默认**：只收集，不拦截；上报端点默认走内置 `/api/csp-report` |
+| `NAVHUB_CSP=off` | 不下发 CSP | 个人部署彻底关掉（逃生口） |
+| `NAVHUB_CSP_REPORT_ONLY=1` | `Content-Security-Policy-Report-Only` | 只收集，不拦截（显式） |
 | `NAVHUB_CSP=1` | `Content-Security-Policy` | 真正拦截 |
 | 两者同时为 1 | 只下发 enforce | enforce 优先，避免同源策略双份报告 |
-| `NAVHUB_CSP_REPORT_URI=https://…` | 两种档位都追加 `report-uri` | 指定收集端点（可选） |
+| `NAVHUB_CSP_REPORT_URI=https://…` | 两种档位都追加 `report-uri` | 指定收集端点（可选；不设时默认 `/api/csp-report`） |
+
+> **2026-12-05 行为变更（安全审计 R22）**：默认从「不下发」改为「默认 report-only」。
+> 选 report-only 而不是默认 enforce 的依据：§6 要求观察期 ≥7 天、有效报告 ≥200 条、
+> 核心路径各 ≥50 PV 且最后 3 天高危阻塞为 0——改动前没有任何一轮满足这些门槛的
+> 观察数据，直接 enforce 等于跳过路线图。先默认 report-only 跑观察期、攒够数据
+> 再切 enforce。旧默认「什么都不下发」仍可通过 `NAVHUB_CSP=off` 恢复。
 
 > **关键：以上都是构建期变量。** Next 的 `headers()` 在 `next build` 时求值并写入 `routes-manifest.json`，`next start` 时改 env 不会生效。切换档位必须重新构建（Docker 用 `--build-arg`，见第 3 步）。
 

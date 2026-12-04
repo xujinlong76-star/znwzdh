@@ -56,10 +56,33 @@ describe("安全响应头：默认档", () => {
     // COOP 必须是 allow-popups 变体：OAuth 弹窗登录依赖 opener 关系
     expect(find(headers, "Cross-Origin-Opener-Policy")?.value).toBe("same-origin-allow-popups");
     expect(find(headers, "Cross-Origin-Resource-Policy")?.value).toBe("same-site");
+    // R33：跨域策略文件一律禁掉
+    expect(find(headers, "X-Permitted-Cross-Domain-Policies")?.value).toBe("none");
   });
 
-  it("默认既不下发 CSP 也不下发 Report-Only（个人部署不被打挂）", async () => {
+  it("默认下发 Report-Only（不下发 enforce）：2026-12-05 安全审计 R22 行为变更", async () => {
+    // 行为变更原因（不是「改断言凑绿」）：
+    // 旧默认是「什么 CSP 都不下发」，理由是个人部署怕被内联脚本打挂；代价是一旦出现
+    // 任何 HTML 注入，没有第二道防线。R22 按 docs/CSP-ROLLOUT.md 路线要求「至少
+    // 先默认开启 report-only + 上报端点」。
+    // 为什么不是默认 enforce：路线图 §6 要求观察期 ≥7 天、有效报告 ≥200 条、
+    // 核心路径各 ≥50 PV 且最后 3 天高危阻塞为 0——本次改动前没有任何一轮满足
+    // 这些门槛的观察数据，直接 enforce 等于跳过路线图。先默认 report-only 跑
+    // 观察期（上报端点默认走内置 /api/csp-report），攒够数据再切 enforce；
+    // 想彻底关掉用 NAVHUB_CSP=off。
     delete process.env.NAVHUB_CSP;
+    delete process.env.NAVHUB_CSP_REPORT_ONLY;
+    delete process.env.NAVHUB_CSP_REPORT_URI;
+    const headers = await loadHeaders();
+    expect(find(headers, "Content-Security-Policy")).toBeUndefined();
+    const ro = find(headers, "Content-Security-Policy-Report-Only");
+    expect(ro).toBeDefined();
+    expect(ro!.value).toContain("default-src 'self'");
+    expect(ro!.value).toContain("report-uri /api/csp-report");
+  });
+
+  it("NAVHUB_CSP=off → 彻底不下发 CSP（个人部署逃生口）", async () => {
+    process.env.NAVHUB_CSP = "off";
     delete process.env.NAVHUB_CSP_REPORT_ONLY;
     const headers = await loadHeaders();
     expect(find(headers, "Content-Security-Policy")).toBeUndefined();
@@ -97,6 +120,27 @@ describe("CSP 三档开关", () => {
     const headers = await loadHeaders();
     const ro = find(headers, "Content-Security-Policy-Report-Only");
     expect(ro!.value).toContain("report-uri https://csp.example.com/report");
+  });
+
+  it("R23/R33 收敛：frame-ancestors + upgrade-insecure-requests 在列，connect-src 已收窄", async () => {
+    process.env.NAVHUB_CSP = "1";
+    const headers = await loadHeaders();
+    const csp = find(headers, "Content-Security-Policy");
+    expect(csp).toBeDefined();
+    expect(csp!.value).toContain("frame-ancestors 'self'");
+    expect(csp!.value).toContain("upgrade-insecure-requests");
+    // connect-src 不再是 https:/wss:/ws: 通配：只剩同源 + 两个 GA 端点（按指令精确比对，
+    // 不能用子串匹配——"https://www.googletagmanager.com" 本身就含 "https:" 前缀）
+    const connectSrc = csp!.value
+      .split(";")
+      .map((d) => d.trim())
+      .find((d) => d.startsWith("connect-src"));
+    expect(connectSrc).toBe(
+      "connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com",
+    );
+    // script-src 的 unsafe-inline 仍在：首屏预涂脚本 + Next 动态内联脚本须走
+    // middleware nonce 改造才能去掉（见 next.config.js 注释与 W3 笔记），硬去会打挂首屏
+    expect(csp!.value).toContain("script-src 'self' 'unsafe-inline'");
   });
 
   it("enforce 档同样支持 report-uri（上线后继续收集违规）", async () => {
@@ -165,7 +209,8 @@ describe("HSTS 只在明确 https 时下发", () => {  it("无 NAVHUB_PUBLIC_URL
     delete process.env.NAVHUB_HSTS;
     process.env.NAVHUB_PUBLIC_URL = "https://nav.example.com";
     const headers = await loadHeaders();
-    expect(find(headers, "Strict-Transport-Security")?.value).toBe("max-age=15552000");
+    // R24：与中枢取值对齐为 1 年 + includeSubDomains（旧值 180 天、无 includeSubDomains）
+    expect(find(headers, "Strict-Transport-Security")?.value).toBe("max-age=31536000; includeSubDomains");
   });
 });
 

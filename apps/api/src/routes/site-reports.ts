@@ -75,6 +75,20 @@ export interface SiteReportRow {
   created_at: number;
 }
 
+/** DbRow（列值 unknown）→ SiteReportRow：按列语义逐个收窄，不整表断言。 */
+function toSiteReportRow(row: Record<string, unknown>): SiteReportRow {
+  return {
+    id: String(row.id),
+    site_id: String(row.site_id),
+    kinds: String(row.kinds ?? "[]"),
+    detail: String(row.detail ?? ""),
+    contact: row.contact == null ? null : String(row.contact),
+    source: String(row.source ?? ""),
+    status: String(row.status ?? "open"),
+    created_at: Number(row.created_at ?? 0),
+  };
+}
+
 function toReport(row: SiteReportRow, site: { title: string; url: string } | null) {
   let kinds: SiteReportKind[] = [];
   try {
@@ -179,20 +193,22 @@ export const siteReportRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       const offset = Math.max(Number(q.offset ?? 0) || 0, 0);
       const where = requested === "all" ? "" : "WHERE status = ?";
       const params = requested === "all" ? [] : [requested];
-      const totalRows = (await ctx.repo.raw(
+      const totalRows = await ctx.repo.raw(
         `SELECT COUNT(*) AS n FROM site_reports ${where}`,
         params,
-      )) as Array<{ n: number }>;
-      const rows = (await ctx.repo.raw(
-        `SELECT * FROM site_reports ${where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
-        [...params, limit, offset],
-      )) as SiteReportRow[];
+      );
+      const rows = (
+        await ctx.repo.raw(
+          `SELECT * FROM site_reports ${where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+          [...params, limit, offset],
+        )
+      ).map(toSiteReportRow);
       const items = [];
       for (const row of rows) {
         const site = await ctx.repo.getSite(row.site_id);
         items.push(toReport(row, site ? { title: site.title, url: site.url } : null));
       }
-      return { success: true, items, total: totalRows[0]?.n ?? 0, limit, offset };
+      return { success: true, items, total: Number(totalRows[0]?.n ?? 0), limit, offset };
     },
   );
 
@@ -210,10 +226,7 @@ export const siteReportRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
         reply.code(400);
         return { success: false, message: "无效的状态" };
       }
-      const rows = (await ctx.repo.raw(
-        "SELECT * FROM site_reports WHERE id = ?",
-        [id],
-      )) as SiteReportRow[];
+      const rows = (await ctx.repo.raw("SELECT * FROM site_reports WHERE id = ?", [id])).map(toSiteReportRow);
       const row = rows[0];
       if (!row) {
         reply.code(404);

@@ -71,13 +71,13 @@ export interface TaxonomyProposal {
   id: string;
   kind: TaxonomyProposalKind;
   targetId: string;
-  targetTitle?: string;
-  currentValue?: string;
+  targetTitle?: string | undefined;
+  currentValue?: string | undefined;
   suggestedValue: string;
   confidence: number;
   reason: string;
   status: TaxonomyProposalStatus;
-  meta?: Record<string, unknown>;
+  meta?: Record<string, unknown> | undefined;
   createdAt: number;
   appliedAt?: number | null;
 }
@@ -147,7 +147,7 @@ export type CategoryTitleResolution =
  */
 export function resolveCategoryTitleSuggestion(
   title: string,
-  categories: Array<{ id: string; title: string; altLabels?: string[] }>,
+  categories: Array<{ id: string; title: string; altLabels?: string[] | undefined }>,
 ): CategoryTitleResolution {
   const key = normalizeCategoryKey(title);
   if (!key) return { status: "none" };
@@ -296,7 +296,7 @@ export function auditTagConsolidation(
 export function auditZeroResultGaps(
   zeroQueries: Array<{ query: string; count: number; lastAt?: number }>,
   existingTags: string[] = [],
-  existingCategories: Array<{ id: string; title: string; altLabels?: string[] }> = [],
+  existingCategories: Array<{ id: string; title: string; altLabels?: string[] | undefined }> = [],
   minCount = 2,
 ): TaxonomyProposal[] {
   const proposals: TaxonomyProposal[] = [];
@@ -444,7 +444,7 @@ export function auditDuplicateTitles(categories: CategoryHealthNode[]): Taxonomy
  */
 export function auditSiteCategorization(
   sites: Array<{ id: string; title: string; description?: string; categoryId: string; tags?: string[] }>,
-  categories: Array<{ id: string; title: string; altLabels?: string[] }>,
+  categories: Array<{ id: string; title: string; altLabels?: string[] | undefined }>,
 ): TaxonomyProposal[] {
   const proposals: TaxonomyProposal[] = [];
   const catMap = new Map<string, { id: string; title: string; keywords: string[] }>();

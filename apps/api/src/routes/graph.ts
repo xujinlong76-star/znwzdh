@@ -166,7 +166,7 @@ export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       const sites = await ctx.repo.listSites({ limit: 1000, status: "active" });
       const categories = await ctx.repo.listCategories();
 
-      const nodes: Array<SiteKnowledgeNode & { label: string; category?: string; size?: number }> = [];
+      const nodes: Array<SiteKnowledgeNode & { label: string; category?: string | undefined; size?: number }> = [];
       const edges: Array<SiteKnowledgeEdge & { type?: string }> = [];
       const nodeIds = new Set<string>();
 

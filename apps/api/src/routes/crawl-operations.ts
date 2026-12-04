@@ -358,7 +358,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     const parsed=z.object({sourceFingerprint:z.string().regex(/^[a-f0-9]{32,128}$/i),title:z.string().max(200).optional(),
       description:z.string().max(1000).optional(),category:z.string().max(80).optional(),sanitizedExcerpt:z.string().max(3000).optional()}).safeParse(req.body??{});
     if(!parsed.success){reply.code(400);return {ok:false,error:"金标样本参数无效",details:parsed.error.issues};}
-    let safe:{title?:string;description?:string;category?:string;sanitizedExcerpt?:string};
+    let safe:{title?:string|undefined;description?:string|undefined;category?:string|undefined;sanitizedExcerpt?:string|undefined};
     try{safe={title:safeGoldText(parsed.data.title,200),description:safeGoldText(parsed.data.description,1000),
       category:safeGoldText(parsed.data.category,80),sanitizedExcerpt:safeGoldText(parsed.data.sanitizedExcerpt,3000)};}
     catch(error){reply.code(400);return {ok:false,error:error instanceof Error?error.message:"脱敏校验失败"};}

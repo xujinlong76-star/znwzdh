@@ -14,9 +14,9 @@ export type DramaCheckKind = "migu-list" | "wikipedia" | "ranking" | "zongyimi-s
 
 export interface DramaCheck {
  kind: DramaCheckKind;
- url?: string;
- titleMatch?: string;
- reason?: string;
+ url?: string | undefined;
+ titleMatch?: string | undefined;
+ reason?: string | undefined;
 }
 
 export type DramaLinkNote = "剧目页" | "榜单页" | "报道页" | "百科页";

@@ -77,7 +77,7 @@ export async function refreshHotlistSource(
 /** 全源刷新（并行；单源最长受 guard 超时约束，整轮不会被某个源拖死） */
 export async function refreshHotlist(
   ctx: AppContext,
-  opts: { fetchImpl?: HotlistFetch; now?: number } = {},
+  opts: { fetchImpl?: HotlistFetch | undefined; now?: number } = {},
 ): Promise<HotlistRefreshSummary> {
   const now = opts.now ?? Date.now();
   const fetchImpl = opts.fetchImpl ?? makeGuardedHotlistFetch(ctx);

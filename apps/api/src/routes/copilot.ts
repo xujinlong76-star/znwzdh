@@ -280,7 +280,7 @@ interface CopilotEventDims {
 /** 一次对话请求的公共准备结果：JSON 与 SSE 两条出口吃同一份 */
 interface CopilotPrep {
   message: string;
-  thinking?: boolean;
+  thinking?: boolean | undefined;
   startedAt: number;
   identity: string | null;
   llm: ResolvedLlm;
@@ -300,9 +300,9 @@ interface CopilotPrep {
 
 interface CopilotChatInput {
   message: string;
-  thinking?: boolean;
+  thinking?: boolean | undefined;
   history: Array<{ role: "user" | "assistant"; content: string }>;
-  context: { currentQuery?: string; activeCategory?: string };
+  context: { currentQuery?: string | undefined; activeCategory?: string | undefined };
 }
 
 /**

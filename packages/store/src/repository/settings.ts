@@ -67,7 +67,7 @@ export interface UserSettingsRecord extends ExtendedUserPreferences {
   updatedAt: number;
 }
 
-export type UserSettingsPatch = Partial<Omit<UserSettingsRecord, "identity" | "updatedAt">>;
+export type UserSettingsPatch = { [K in Exclude<keyof UserSettingsRecord, "identity" | "updatedAt">]?: UserSettingsRecord[K] | undefined };
 
 export const DEFAULT_EXTENDED_PREFERENCES: ExtendedUserPreferences = {
   defaultSearchEngine: "internal",

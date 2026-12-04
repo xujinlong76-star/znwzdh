@@ -55,7 +55,7 @@ export async function countCustomSites(repo: Repository, userId: string): Promis
 
 export async function createCustomSite(
   repo: Repository,
-  input: { userId: string; title: string; url: string; note?: string | null },
+  input: { userId: string; title: string; url: string; note?: string | null | undefined},
 ): Promise<CustomSiteRecord | null> {
   // 上限检查 + 取最大序号 + 插入必须原子：三步裸跑时并发双写会
   // ① 都读到 count=199 都通过 200 上限检查（超限）② 都读到同一个 MAX(sort_order)
@@ -84,7 +84,7 @@ export async function updateCustomSite(
   repo: Repository,
   userId: string,
   id: string,
-  patch: { title?: string; url?: string; note?: string | null },
+  patch: { title?: string | undefined; url?: string | undefined; note?: string | null | undefined},
 ): Promise<CustomSiteRecord | null> {
   const rows = await repo.raw("SELECT * FROM user_custom_sites WHERE id = ? AND user_id = ?", [id, userId]);
   if (!rows[0]) return null;

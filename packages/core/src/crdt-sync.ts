@@ -596,6 +596,19 @@ export type CrdtOperation<T = any> = CRDTOperation<T>
 
 export type VectorClock = Record<string, number>
 
+/**
+ * 从操作载荷里安全读取 seq：载荷是跨端 JSON，seq 缺失或非数字时返回 undefined，
+ * 调用方走本地时钟兜底（旧写法 `(payload as any)?.seq` 在 seq 为字符串时会把
+ * Math.max 毒成 NaN，这里收紧为仅数字才认）。
+ */
+function payloadSeq(payload: unknown): number | undefined {
+  if (payload && typeof payload === 'object' && 'seq' in payload) {
+    const seq = (payload as { seq?: unknown }).seq
+    return typeof seq === 'number' ? seq : undefined
+  }
+  return undefined
+}
+
 export function compareVectorClocks(
   a: VectorClock,
   b: VectorClock
@@ -674,7 +687,7 @@ export class CrdtStore {
   getDeltaSince(remoteClock: VectorClock): CRDTOperation[] {
     return this.operations.filter((op) => {
       const remoteCount = remoteClock[op.clientId] ?? 0
-      const opSeq = (op.payload as any)?.seq
+      const opSeq = payloadSeq(op.payload)
       if (typeof opSeq === 'number') {
         return opSeq > remoteCount
       }
@@ -688,7 +701,7 @@ export class CrdtStore {
     for (const op of ops) {
       if (this.operations.some((existing) => existing.id === op.id)) continue
       this.operations.push(op)
-      const opSeq = (op.payload as any)?.seq ?? ((this.clock[op.clientId] ?? 0) + 1)
+      const opSeq = payloadSeq(op.payload) ?? ((this.clock[op.clientId] ?? 0) + 1)
       this.clock[op.clientId] = Math.max(this.clock[op.clientId] ?? 0, opSeq)
       if (op.type === 'UPSERT_CUSTOM_SITE' && op.payload?.site) {
         const s = op.payload.site

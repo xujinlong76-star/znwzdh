@@ -1,4 +1,5 @@
 import type { Repository } from "../repository.ts";
+import type { DbRow } from "../driver.ts";
 import { randomUUID, createHash } from "node:crypto";
 import {
   canonicalizeUrl,
@@ -81,9 +82,9 @@ export interface PluginCreateInput {
   ownerIdentity?: string | null;
   /** user（社区发布，默认待审）| import（本机导入，可直接上架）| seed */
   source?: string;
-  status?: PluginStatus;
+  status?: PluginStatus | undefined;
   /** 显式指定 slug（导入迁移用）；缺省由名称生成并对冲突去重 */
-  slug?: string;
+  slug?: string | undefined;
   /** 认证作者标记 */
   authorVerified?: boolean;
   /** 衍生自哪个插件（Remix 来源） */
@@ -91,27 +92,27 @@ export interface PluginCreateInput {
 }
 
 export interface PluginListFilter {
-  status?: string;
-  kind?: string;
-  q?: string;
+  status?: string | undefined;
+  kind?: string | undefined;
+  q?: string | undefined;
   /** 编辑精选（仅 published 有意义） */
-  featured?: boolean;
+  featured?: boolean | undefined;
   /** 公开作者页 key */
-  ownerKey?: string;
+  ownerKey?: string | undefined;
   /** 我的插件：内部归属身份 */
   ownerIdentity?: string;
   /** new（默认）| popular | stars | updated | rating | trending */
-  sort?: string;
-  limit?: number;
-  offset?: number;
+  sort?: string | undefined;
+  limit?: number | undefined;
+  offset?: number | undefined;
   /** 是否只查含有待审新版本的已发布插件 */
-  hasPendingVersion?: boolean;
+  hasPendingVersion?: boolean | undefined;
   /** 标签过滤 */
-  tag?: string;
+  tag?: string | undefined;
   /** 多标签过滤（R2A-1）：全部命中才算（AND），与 q 里的 #tag 同口径 */
-  tags?: string[];
+  tags?: string[] | undefined;
   /** 只查这些 id（星标筛选：调用方星标 id 集合；空数组 = 不查） */
-  ids?: string[];
+  ids?: string[] | undefined;
 }
 
 /** 作者公开页 key：身份不可逆哈希，避免把匿名 id / userId 暴露在 URL 里 */
@@ -188,7 +189,7 @@ function parseJson<T>(raw: unknown, fallback: T): T {
   }
 }
 
-function rowToPlugin(row: Record<string, any>): PluginRecord {
+function rowToPlugin(row: DbRow): PluginRecord {
   const kind = String(row.kind ?? "site-pack") as PluginKind;
   const manifest = parseJson<PluginManifest | null>(row.manifest, null);
   const fallbackManifest: PluginManifest = {
@@ -641,7 +642,7 @@ function isHttpUrl(value: string): boolean {
   }
 }
 
-function rowToAuthorProfile(row: Record<string, any>): PluginAuthorProfile {
+function rowToAuthorProfile(row: DbRow): PluginAuthorProfile {
   const links = parseJson<Record<string, unknown>>(row.links, {});
   return {
     ownerKey: String(row.owner_key),
@@ -1149,7 +1150,7 @@ async function siteUrlExists(repo: Repository, url: string): Promise<boolean> {
   return rows.length > 0;
 }
 
-function parseInstallRow(row: Record<string, any>): PluginInstallRecord {
+function parseInstallRow(row: DbRow): PluginInstallRecord {
   return {
     pluginId: String(row.plugin_id),
     identity: String(row.identity),
@@ -1224,8 +1225,8 @@ export async function listPluginInstallsByIdentity(
 }
 
 export interface PluginInstallOptions {
-  version?: string;
-  selectedSites?: string[];
+  version?: string | undefined;
+  selectedSites?: string[] | undefined;
 }
 
 /**
@@ -1245,7 +1246,7 @@ export async function detectInstallConflicts(
   repo: Repository,
   slug: string,
   identity: string,
-  options?: { version?: string },
+  options?: { version?: string | undefined },
 ): Promise<PluginInstallConflict[]> {
   const plugin = await getPluginBySlug(repo, slug);
   if (!plugin) throw new Error(`插件不存在：${slug}`);
@@ -1522,7 +1523,7 @@ export async function installPlugin(
   }
 
   if (targetManifest.kind === "search-pack") {
-    const payload = targetManifest.payload as any;
+    const payload = targetManifest.payload as SearchPackPayload;
     applied.enginesAdded = Array.isArray(payload?.engines) ? payload.engines.length : 0;
   }
 
@@ -1713,7 +1714,7 @@ export async function uninstallPlugin(
         [`plugin:${slug}`]
       );
       // 子分类排在前面优先清理，避免外键或 anchor 约束问题
-      pluginCats.sort((a: any, b: any) => {
+      pluginCats.sort((a, b) => {
         const aIsChild = a.parent_id ? 1 : 0;
         const bIsChild = b.parent_id ? 1 : 0;
         return bIsChild - aIsChild;
@@ -1944,7 +1945,7 @@ export async function unstarPlugin(
 export async function reportPlugin(
   repo: Repository,
   slug: string,
-  input: { reason: string; identity?: string },
+  input: { reason: string; identity?: string | undefined },
   actor?: PluginActor,
 ): Promise<{ reportCount: number; status: PluginStatus; quarantined: boolean; deduplicated: boolean }> {
   const plugin = await getPluginBySlug(repo, slug);
@@ -2170,12 +2171,13 @@ export function computeManifestChecksum(manifest: PluginManifest): string {
   return createHash("sha256").update(JSON.stringify(manifest)).digest("hex");
 }
 
-function rowToPluginVersion(row: Record<string, any>): PluginVersionRecord {
+function rowToPluginVersion(row: DbRow): PluginVersionRecord {
   return {
     id: String(row.id),
     pluginId: String(row.plugin_id),
     version: String(row.version),
-    manifest: parseJson<PluginManifest>(row.manifest, {} as any),
+    // 落库前已过 core 校验；解析失败仅外部脏数据，降级为空对象展示（与旧行为一致）。
+    manifest: parseJson<PluginManifest>(row.manifest, {} as PluginManifest),
     changelog: row.changelog == null ? null : String(row.changelog),
     checksum: String(row.checksum ?? ""),
     publishedAt: Number(row.published_at ?? 0),
@@ -2241,7 +2243,7 @@ export async function getPluginVersion(
  * 用户真实评价与评分 (Plugin Reviews)
  * ------------------------------------------------------------------ */
 
-function rowToPluginReview(row: Record<string, any>): PluginReviewRecord {
+function rowToPluginReview(row: DbRow): PluginReviewRecord {
   return {
     id: String(row.id),
     pluginId: String(row.plugin_id),
@@ -2360,7 +2362,7 @@ export interface PluginReviewWithInstallStatus extends PluginReviewRecord {
    * 徽章按此区分，而不是按评价当时的安装快照一刀切。 */
   installedNow: boolean;
   /** 当前请求身份是否给这条评价投过「有用」（listPluginReviews 传 identity 时才回填） */
-  helpfulByMe?: boolean;
+  helpfulByMe?: boolean | undefined;
 }
 
 /** 评价列表排序（P2-3）：helpful = 有用票数倒序；newest = 更新时间倒序（默认）；highest/lowest = 评分倒序/正序 */
@@ -2380,7 +2382,7 @@ const PLUGIN_REVIEW_SORT_ORDER: Record<PluginReviewSort, string> = {
 export async function listPluginReviews(
   repo: Repository,
   pluginId: string,
-  options: { limit?: number; offset?: number; includeHidden?: boolean; cursor?: string; sort?: PluginReviewSort | string; identity?: string } = {},
+  options: { limit?: number | undefined; offset?: number | undefined; includeHidden?: boolean; cursor?: string | undefined; sort?: PluginReviewSort | string | undefined; identity?: string | undefined} = {},
 ): Promise<{ items: PluginReviewWithInstallStatus[]; total: number; nextCursor: string | null }> {
   const where = options.includeHidden ? "plugin_id = ?" : "plugin_id = ? AND status = 'visible'";
   const countRow = (await repo.raw(`SELECT COUNT(*) AS cnt FROM plugin_reviews WHERE ${where}`, [pluginId]))[0];
@@ -2521,7 +2523,7 @@ export async function getUserPluginReview(
 /** 管理台评价列表：附插件信息，默认按举报数/更新时间倒序 */
 export async function listPluginReviewsForAdmin(
   repo: Repository,
-  options: { status?: string; limit?: number; offset?: number } = {},
+  options: { status?: string | undefined; limit?: number | undefined; offset?: number | undefined} = {},
 ): Promise<{ items: PluginReviewAdminItem[]; total: number }> {
   const wheres: string[] = [];
   const params: unknown[] = [];

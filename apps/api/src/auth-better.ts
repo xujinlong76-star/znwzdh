@@ -194,8 +194,8 @@ export interface SessionGovernance {
 
 export function readSessionGovernance(
   session: {
-    user?: { id?: string; email?: string | null; name?: string | null; passwordVersion?: number | null };
-    session?: { sid?: string | null; issuedAt?: number | null };
+    user?: { id?: string; email?: string | null; name?: string | null; passwordVersion?: number | null } | undefined;
+    session?: { sid?: string | null; issuedAt?: number | null } | undefined;
   } | null,
   tokenSubject: string | null | undefined,
 ): SessionGovernance | null {

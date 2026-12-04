@@ -67,10 +67,10 @@ export interface DeepProbeObservations {
   /** 连接层错误信息（原始） */
   error?: string;
   /** 失败原因归类，与 plugin-audit 的 ProbeFailureKind 同口径 */
-  failureKind?: "timeout" | "redirect-limit" | "ssrf-blocked" | "connect" | "http-error" | "other" | string;
+  failureKind?: "timeout" | "redirect-limit" | "ssrf-blocked" | "connect" | "http-error" | "other" | string | undefined;
   latencyMs?: number;
   /** DNS 是否解析成功（未采集则不传） */
-  dnsOk?: boolean;
+  dnsOk?: boolean | undefined;
   /** Wayback 最近一次快照年份（未查询则不传） */
   waybackLatestYear?: number;
 }

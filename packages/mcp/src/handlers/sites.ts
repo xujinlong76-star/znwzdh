@@ -207,7 +207,7 @@ export const siteHandlers = {
     // 「未分类」即便库里还没这行也算可挂：落库分支会 ensure 它，dryRun 不写库
     leafById.set(UNCATEGORIZED_CATEGORY_ID, UNCATEGORIZED_CATEGORY_ID);
 
-    const plan: Array<{ url: string; action: string; title?: string; reason?: string }> = [];
+    const plan: Array<{ url: string; action: string; title?: string | undefined; reason?: string }> = [];
     let degraded = 0;
     for (const s of unique) {
       const dup = await ctx.repo.findSiteByUrl(s.url);
@@ -265,7 +265,7 @@ export const siteHandlers = {
       ? all.filter((s) => !s.health?.lastCheckedAt).slice(0, input.limit)
       : all;
 
-    const results: Array<{ url: string; ok: boolean; status: number | null; latencyMs: number; error?: string }> = [];
+    const results: Array<{ url: string; ok: boolean; status: number | null; latencyMs: number; error?: string | undefined }> = [];
     for (const site of target) {
       const t0 = Date.now();
       try {

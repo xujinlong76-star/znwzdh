@@ -98,9 +98,9 @@ const guardedToolFetch: typeof fetch = async (input, init = {}) => {
 
   // Response 构造器禁止 204/205/304 携带 body。
   if (result.status === 204 || result.status === 205 || result.status === 304) {
-    return new Response(null, { status: result.status, headers });
+    return new Response(null, headers ? { status: result.status, headers } : { status: result.status });
   }
-  return new Response(result.body, { status: result.status, headers });
+  return new Response(result.body, headers ? { status: result.status, headers } : { status: result.status });
 };
 
 export const agentRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {

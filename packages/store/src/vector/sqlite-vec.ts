@@ -45,7 +45,7 @@ export class SqliteVecStore implements VectorStore {
   readonly kind = "sqlite-vec" as const;
   readonly dim: number;
   private db: SqliteLike;
-  private gateDb?: Db;
+  private gateDb?: Db | undefined;
   private table: string;
   private keyToSite = new Map<number, string>();
   private siteToKey = new Map<string, number>();

@@ -150,13 +150,13 @@ export async function probePluginUrls(urls: string[]): Promise<{
   failedCount: number;
   inconclusiveCount: number;
   survivalRate: number;
-  results: Array<{ url: string; ok: boolean; status: number; outcome: ProbeOutcome; error?: string }>;
+  results: Array<{ url: string; ok: boolean; status: number; outcome: ProbeOutcome; error?: string | undefined }>;
 }> {
   if (urls.length === 0) {
     return { total: 0, probed: 0, okCount: 0, failedCount: 0, inconclusiveCount: 0, survivalRate: 1.0, results: [] };
   }
 
-  const results: Array<{ url: string; ok: boolean; status: number; outcome: ProbeOutcome; error?: string }> =
+  const results: Array<{ url: string; ok: boolean; status: number; outcome: ProbeOutcome; error?: string | undefined }> =
     new Array(urls.length);
 
   const probeOne = async (urlStr: string): Promise<(typeof results)[number]> => {
@@ -232,8 +232,8 @@ export async function evaluatePluginAudit(
   manifest: PluginManifest,
   options: {
     slug?: string;
-    identity?: string;
-    authorKind?: string;
+    identity?: string | undefined;
+    authorKind?: string | undefined;
   } = {},
 ): Promise<PluginAuditResult> {
   const slug = options.slug || manifest.name;
@@ -677,7 +677,7 @@ export async function executeAutoAuditAndPublish(
   plugin: PluginRecord,
   options: {
     actorIp?: string;
-    identity?: string | null;
+    identity?: string | null | undefined;
   } = {},
 ): Promise<{
   plugin: PluginRecord;
@@ -808,7 +808,7 @@ export function autoRemediatePluginManifest(manifest: PluginManifest): {
         title: string;
         description?: string;
         category?: string;
-        tags?: string[];
+        tags?: string[] | undefined;
       }>;
     };
 

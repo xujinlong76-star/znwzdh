@@ -13,7 +13,11 @@
  * 计数口径：用 TypeScript 语法树数 AnyKeyword 节点，与 eslint 的 no-explicit-any 命中集合一致
  * （`: any`、`as any`、`<any>`、`any[]`、`Record<string, any>` 都算；字符串里的 "any" 不算）。
  *
- * 范围：apps/web-overlay/src 下的 .ts/.tsx（apps/web 是生成物，不作为事实源）。
+ * 范围：apps/web-overlay/src（apps/web 是生成物，不作为事实源）+ 后端源码面
+ * apps/api/src、apps/mcp/src、packages/{ai,core,mcp,store}/src
+ * （2026-12-04 类型棘轮扩面：此前后端 any 无增长拦截，实测 src 合计 238 处）。
+ * 测试目录（各包 test/）不在本守卫范围：测试不受根 tsconfig 严格下标约束，
+ * 其 any 治理另行排期（见 docs/TYPE-RATCHET-2026-12-04.md）。
  *
  * 模式：
  *   默认（全量）  供 CI 使用：扫描整个 src，和基线逐文件对照。
@@ -32,7 +36,15 @@ import ts from 'typescript';
 
 const P = '[no-explicit-any] ';
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const SCAN_DIR = 'apps/web-overlay/src';
+export const SCAN_DIRS = [
+  'apps/web-overlay/src',
+  'apps/api/src',
+  'apps/mcp/src',
+  'packages/ai/src',
+  'packages/core/src',
+  'packages/mcp/src',
+  'packages/store/src',
+];
 const BASELINE_FILE = 'scripts/no-explicit-any-baseline.json';
 const SOURCE_RE = /\.(ts|tsx)$/;
 const SKIP_DIRS = new Set(['node_modules', '.next']);
@@ -90,13 +102,13 @@ function toRepoPath(root, abs) {
 }
 
 function fullScan(root) {
-  const abs = walk(resolve(root, SCAN_DIR), []);
+  const abs = SCAN_DIRS.flatMap((dir) => walk(resolve(root, dir), []));
   const counts = new Map();
   for (const file of abs) {
     const n = countAny(readFileSync(file, 'utf8'), file);
     if (n > 0) counts.set(toRepoPath(root, file), n);
   }
-  return { counts, scope: `${abs.length} 个源文件` };
+  return { counts, scope: `${SCAN_DIRS.length} 个源码面 / ${abs.length} 个源文件` };
 }
 
 function git(root, args) {
@@ -107,7 +119,7 @@ function stagedScan(root) {
   const names = git(root, ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'])
     .split('\0')
     .filter(Boolean)
-    .filter((p) => p === SCAN_DIR || p.startsWith(`${SCAN_DIR}/`))
+    .filter((p) => SCAN_DIRS.some((dir) => p === dir || p.startsWith(`${dir}/`)))
     .filter((p) => SOURCE_RE.test(p));
   const counts = new Map();
   for (const path of names) {
@@ -116,7 +128,7 @@ function stagedScan(root) {
     const n = countAny(source, path);
     if (n > 0) counts.set(path, n);
   }
-  return { counts, scope: names.length === 0 ? '暂存区无 overlay 源文件' : `${names.length} 个暂存源文件` };
+  return { counts, scope: names.length === 0 ? '暂存区无受守源文件' : `${names.length} 个暂存源文件` };
 }
 
 export function readBaseline(path) {
@@ -178,7 +190,7 @@ function writeBaseline(path, counts) {
   const total = [...counts.values()].reduce((a, b) => a + b, 0);
   const body = {
     $comment: '按文件基线的显式 any 棘轮。只允许减少；新增文件/回增会被 node scripts/check-no-explicit-any.mjs 拦下。',
-    scope: SCAN_DIR,
+    scopes: SCAN_DIRS,
     total,
     files,
   };

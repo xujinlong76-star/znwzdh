@@ -27,7 +27,8 @@ export interface ComparisonDimension {
   dimName: string;
   valueA: string;
   valueB: string;
-  winner?: 'A' | 'B' | 'TIE';
+  // 无胜负判定时生产侧显式写 undefined，类型如实带 | undefined。
+  winner?: 'A' | 'B' | 'TIE' | undefined;
   provenanceA?: ComparisonProvenance;
   provenanceB?: ComparisonProvenance;
 }
@@ -57,7 +58,8 @@ export interface TechComparisonMatrix {
   /** verdict 的来源标注；LLM 路径恒为 model_generated，知识库路径为 measured。 */
   verdictProvenance?: ComparisonProvenance;
   /** true = 模型生成过，false = 未调用模型的结构化对照表；知识库矩阵不填。 */
-  aiGenerated?: boolean;
+  // 透传上游矩阵的标记（可能显式 undefined），类型如实带 | undefined。
+  aiGenerated?: boolean | undefined;
 }
 
 export const COMPARISON_KNOWLEDGE_BASE: TechComparisonMatrix[] = [
@@ -291,7 +293,7 @@ export interface StructuredComparisonSiteInput {
   url: string;
   description?: string | null;
   categoryId?: string | null;
-  facets?: Record<string, string[]> | null;
+  facets?: Record<string, string[]> | null | undefined;
   health?: { ok: boolean; lastCheckedAt?: number | null; error?: string | null } | null;
   updatedAt?: number | null;
 }

@@ -30,7 +30,7 @@ export interface PricingOverride {
   /** 证据注记：这条定性依据什么可核对的来源。 */
   evidence: string;
   /** 覆盖表撰写时的站名，仅供人读对照，不参与匹配。 */
-  title?: string;
+  title?: string | undefined;
 }
 
 /** 人工核实覆盖表（URL 键 → 覆盖条目），由宿主注入，core 内不读盘。 */
@@ -60,9 +60,9 @@ export function lookupPricingOverride(rawUrl: string, overrides: PricingOverride
 
 export interface PricingSignalInput {
   url: string;
-  title?: string;
-  description?: string;
-  tags?: string[];
+  title?: string | undefined;
+  description?: string | undefined;
+  tags?: string[] | undefined;
 }
 
 export interface PricingDerivation {

@@ -121,6 +121,23 @@ describe("身份合并：匿名数据并入登录身份", () => {
     expect(overview.aliases).toContain(anon);
   });
 
+
+  it("同一 source 不允许被合并到两个不同 target", async () => {
+    const source = "anon-merge-target-race-source";
+    const firstTarget = "github:merge-target-first";
+    const secondTarget = "github:merge-target-second";
+
+    await repo.mergeIdentity(source, firstTarget);
+    await expect(repo.mergeIdentity(source, secondTarget)).rejects.toThrow("该身份已合并到其他账号");
+    expect(await repo.resolveIdentity(source)).toBe(firstTarget);
+    const aliases = await repo.raw(
+      "SELECT canonical FROM identity_aliases WHERE alias = ?",
+      [source],
+    );
+    expect(aliases).toHaveLength(1);
+    expect(String(aliases[0]!.canonical)).toBe(firstTarget);
+  });
+
   it("重复合并幂等：返回首次统计，不重复搬运", async () => {
     const again = await repo.mergeIdentity(anon, user);
     expect(again.alreadyMerged).toBe(true);

@@ -19,7 +19,7 @@ export const PRERENDER_CONFIDENCE_THRESHOLD = 0.82;
 export const PREFETCH_CONFIDENCE_THRESHOLD = 0.45;
 export const TRAJECTORY_HIT_LOG_KEY = 'trajectory-hit-log';
 
-export type SandboxCandidatePath = {
+type SandboxCandidatePath = {
   path: string;
   label: string;
   confidence: number;
@@ -54,7 +54,7 @@ export function toAbsoluteCandidates(
   }));
 }
 
-export type CompiledRules = ReturnType<typeof compileSpeculationRules>;
+type CompiledRules = ReturnType<typeof compileSpeculationRules>;
 
 export type RuleAction = 'prerender' | 'prefetch' | 'below-threshold' | 'blocked';
 
@@ -94,7 +94,7 @@ export function computeCosTheta(
   return (vector.vx * dx + vector.vy * dy) / (vector.speed * dist);
 }
 
-export type HitEvaluation = {
+type HitEvaluation = {
   hit: boolean;
   confidence: number;
   etaMs: number;

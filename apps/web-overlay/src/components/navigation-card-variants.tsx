@@ -18,12 +18,12 @@ import { cn } from '@/lib/utils'
 import { tagSlug } from '@/lib/seo/tag-slug'
 import type { CanonicalCardDisplayMode } from '@/lib/modular/card-display-modes'
 
-export type ExtendedCardVariantMode = Extract<
+type ExtendedCardVariantMode = Extract<
   CanonicalCardDisplayMode,
   'icon-wall' | 'list' | 'minimal' | 'directory' | 'bento' | 'glass-dock' | 'magazine' | 'terminal'
 >
 
-export interface NavigationCardVariantProps {
+interface NavigationCardVariantProps {
   mode: ExtendedCardVariantMode
   controller: SiteItemController
 }

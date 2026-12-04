@@ -772,14 +772,24 @@ jobs:
 
   test-e2e:
     timeout-minutes: 30
-    # 12.3 分钟是 CI 的最长杆。按 spec 分两片并行（每片仍 workers=1，
-    # 保持「本地 SQLite 不并发写」这一前提不变）。
-    name: 浏览器 E2E 自动化测试（Playwright，分片 ${{ matrix.shard }}/2）
+    # 2026-11-30 E2E 超时根因修复：套件已涨到约 1205 次执行，2 分片下最重片
+    # 实测 761 条、按 #208 均耗时约 41 分钟，30 分钟作业上限内跑不完。
+    # 改 4 分片 + fullyParallel:true（按用例粒度切分，实测 302/302/301/300），
+    # 最重片约 16 分钟。timeout-minutes 保持 30 不动；「12.3 分钟是最长杆」基线已过期。
+    name: 浏览器 E2E 自动化测试（Playwright，分片 ${{ matrix.shard }}/4）
     runs-on: ubuntu-latest
+    env:
+      # 2026-11-30 E2E 超时根因修复：恢复设计意图——PR 门禁只跑 390 + 1366 两档。
+      # responsive-matrix.spec.ts 未设 RESPONSIVE_TIER 时默认全 6 档，单文件占
+      # 588 次执行（45.7%）；PR 档约 66 条/project，可砍约 390 执行。
+      # 6 视口全量仍在 responsive-nightly.yml 跑（自设 nightly）；test-responsive-pr
+      # 作业经 run-responsive.mjs 自设 pr，不受影响。隔离取证步骤不受影响
+      #（responsive-matrix.spec.ts 内无 @quarantine 用例）。
+      RESPONSIVE_TIER: pr
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
@@ -811,7 +821,7 @@ jobs:
           # --grep-invert @quarantine（TESTING-STRATEGY §4.3）：带 @quarantine tag 的用例
           # 不进主门禁 —— 主 E2E 的红必须只指向真回归，否则长期 flake 会淹没新问题。
           # 隔离用例由独立作业 test-e2e-quarantine 继续跑（continue-on-error），仍留证据。
-          PLAYWRIGHT_JUNIT_OUTPUT_NAME=junit-e2e-${{ matrix.shard }}.xml pnpm test:e2e --grep-invert @quarantine --shard=${{ matrix.shard }}/2 --reporter=list --reporter=junit 2>&1 | tee /tmp/e2e.log
+          PLAYWRIGHT_JUNIT_OUTPUT_NAME=junit-e2e-${{ matrix.shard }}.xml pnpm test:e2e --grep-invert @quarantine --shard=${{ matrix.shard }}/4 --reporter=list --reporter=junit 2>&1 | tee /tmp/e2e.log
           rc=${PIPESTATUS[0]}
           set -e
           if [ "$rc" != "0" ]; then
@@ -848,7 +858,12 @@ jobs:
         if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
         run: node scripts/test-telemetry.mjs --junit=junit-e2e-${{ matrix.shard }}.xml --quarantine-only
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+        # 2026-11-30：作业超时取消时也要上传 junit，否则下轮取证仍是盲区
+        #（#259/#265/#208 的 5 个取消分片均无 junit，最慢 spec 与失败用例名查不到）。
+        # always() 在取消时仍为真（GitHub 语义）；steps.e2e.outcome != 'skipped'
+        # 保证安装/构建阶段红灯时不因缺文件而误报。注意：junit 文件能否在取消时
+        # 落盘取决于 Playwright 收到 SIGINT 后是否写报告，须以分支 CI 实测为准。
+        if: ${{ always() && steps.e2e.outcome != 'skipped' }}
         with:
           name: junit-e2e-${{ matrix.shard }}
           path: junit-e2e-*.xml

@@ -7,6 +7,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { renderMetrics } from "../metrics.ts";
 import { snapshotCacheInfo } from "../storage.ts";
 import { cachedSiteStats } from "../stats-cache.ts";
+import { evaluateMailReadiness } from "../mail-readiness.ts";
 
 import type { AppContext } from "../context.ts";
 
@@ -31,6 +32,12 @@ export const healthRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     const warnings: string[] = [];
     if (stats?.sites === 0) {
       warnings.push("sites=0：库为空，/hot 与搜索将无结果（需跑种子）");
+    }
+    // 邮件就绪（上线门槛③）：health 只上报不改 ok（存活语义），
+    // 生产未就绪进 warnings 让监控可见；硬判定在 /api/ready。
+    const mail = await evaluateMailReadiness(ctx.mail);
+    if (!mail.ready) {
+      warnings.push(`mail 未就绪：${mail.detail}`);
     }
     /**
      * 快照一致性判据（升级改造方案 P1-1）。
@@ -61,6 +68,13 @@ export const healthRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       stats,
       warnings,
       navSnapshot,
+      mail: {
+        configured: mail.configured,
+        mode: mail.mode,
+        ready: mail.ready,
+        describe: ctx.mail.describe(),
+        detail: mail.detail,
+      },
       embedding: ctx.embedding?.stats ? { cache: ctx.embedding.stats() } : undefined,
     };
   });
@@ -97,11 +111,23 @@ export const healthRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     const safeDbError = dbError ? (dbError.includes("超时") ? dbError : "数据库连接失败") : null;
     const embeddingReady = ctx.embedding ? ctx.embedding.ready() : false;
     const semantic = Boolean(ctx.embedding && ctx.vectors && embeddingReady);
-    if (!dbOk) reply.code(503);
+    // 邮件就绪参与判定：生产 SMTP 不可达/未配置（且未 opt-in 日志投递）时
+    // 判未就绪，让编排层摘流量并暴露问题，而不是等用户注册时才发现收不到信。
+    // verify 结果在 transport 内缓存（成功 60s/失败 15s），探针轮询不打爆 SMTP。
+    const mail = await evaluateMailReadiness(ctx.mail);
+    const ready = dbOk && mail.ready;
+    if (!ready) reply.code(503);
     return {
-      ok: dbOk,
+      ok: ready,
       mode: ctx.config.mode,
       db: { ok: dbOk, latencyMs: Date.now() - started, ...(safeDbError ? { error: safeDbError } : {}) },
+      mail: {
+        configured: mail.configured,
+        mode: mail.mode,
+        ready: mail.ready,
+        describe: ctx.mail.describe(),
+        detail: mail.detail,
+      },
       semantic,
       embeddingReady,
       fts: Boolean(ctx.fts),

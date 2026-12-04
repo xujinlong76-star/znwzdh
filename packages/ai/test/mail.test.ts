@@ -370,6 +370,16 @@ describe("SmtpMailTransport.verify（连通性探针）", () => {
     expect(res.error).not.toContain("127.0.0.1");
   });
 
+  it("ESOCKET 包装的 ECONNREFUSED 仍分类为连接失败（nodemailer 真实形态）", async () => {
+    const err = new Error("connect ECONNREFUSED 127.0.0.1:587");
+    (err as { code?: string }).code = "ESOCKET";
+    mockVerify.mockRejectedValueOnce(err);
+    const t = new SmtpMailTransport(BASE);
+    const res = await t.verify();
+    expect(res.error).toContain("连接失败");
+    expect(res.error).not.toContain("127.0.0.1");
+  });
+
   it("超时返回验证超时（注入短超时）", async () => {
     mockVerify.mockReturnValueOnce(new Promise(() => {}));
     const t = new SmtpMailTransport(BASE, { verifyTimeoutMs: 30 });

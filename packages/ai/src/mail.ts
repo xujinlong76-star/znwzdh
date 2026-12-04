@@ -34,12 +34,24 @@ export interface MailResult {
   messageId?: string;
 }
 
+export interface MailVerifyResult {
+  ok: boolean;
+  /** 失败原因（分类固定文案，不含凭据/服务器回显原文） */
+  error?: string;
+}
+
 export interface MailTransport {
   /** 是否已具备真实投递能力 */
   isConfigured(): boolean;
   /** 人类可读的当前模式，用于 /api/health 与运维面板展示 */
   describe(): string;
   sendMail(message: MailMessage): Promise<MailResult>;
+  /**
+   * 连通性验证（不发送真实邮件）：SMTP 模式做连接+认证握手；
+   * 日志模式无连接可验证，返回 ok:false 并说明。
+   * 供 /api/ready 与 /api/health 的邮件就绪判定使用。
+   */
+  verify?(): Promise<MailVerifyResult>;
 }
 
 export interface SmtpConfig {
@@ -56,8 +68,8 @@ export interface SmtpConfig {
 export function parseSmtpConfig(env: NodeJS.ProcessEnv = process.env): SmtpConfig | null {
   const host = (env.NAVHUB_SMTP_HOST || env.SMTP_HOST || "").trim();
   if (!host) return null;
-  const port = Number(env.NAVHUB_SMTP_PORT || env.SMTP_PORT || (env.NAVHUB_SMTP_SECURE === "true" ? "465" : "587"));
-  const secure = (env.NAVHUB_SMTP_SECURE ?? env.SMTP_SECURE ?? "false") === "true";
+  const secure = (env.NAVHUB_SMTP_SECURE ?? env.SMTP_SECURE ?? "false").trim().toLowerCase() === "true";
+  const port = Number(env.NAVHUB_SMTP_PORT || env.SMTP_PORT || (secure ? "465" : "587"));
   const from = (env.NAVHUB_SMTP_FROM || env.SMTP_FROM || "").trim();
   if (!from) return null;
   return {
@@ -79,11 +91,15 @@ export function parseSmtpConfig(env: NodeJS.ProcessEnv = process.env): SmtpConfi
  */
 export class SmtpMailTransport implements MailTransport {
   private readonly config: SmtpConfig;
+  private readonly verifyTimeoutMs: number;
   private transport: Transporter | null = null;
   private transportError: string | null = null;
+  private verifyCache: { expiresAt: number; result: MailVerifyResult } | null = null;
+  private verifyInFlight: Promise<MailVerifyResult> | null = null;
 
-  constructor(config: SmtpConfig) {
+  constructor(config: SmtpConfig, opts?: { verifyTimeoutMs?: number }) {
     this.config = config;
+    this.verifyTimeoutMs = opts?.verifyTimeoutMs ?? 5_000;
   }
 
   isConfigured(): boolean {
@@ -131,6 +147,58 @@ export class SmtpMailTransport implements MailTransport {
       this.transportError = err instanceof Error ? err.message : String(err);
       return { ok: false, error: "SMTP 投递失败" };
     }
+  }
+
+  async verify(): Promise<MailVerifyResult> {
+    // /api/ready 可能被编排层高频轮询：结果缓存（成功 60s / 失败 15s）+
+    // in-flight 去重，避免每次探针都对 SMTP 服务器开一条连接。
+    if (this.verifyCache && Date.now() < this.verifyCache.expiresAt) {
+      return this.verifyCache.result;
+    }
+    if (this.verifyInFlight) return this.verifyInFlight;
+    this.verifyInFlight = this.doVerify().finally(() => {
+      this.verifyInFlight = null;
+    });
+    return this.verifyInFlight;
+  }
+
+  private async doVerify(): Promise<MailVerifyResult> {
+    let result: MailVerifyResult;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const transport = await this.ensureTransport();
+      await Promise.race([
+        transport.verify(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error("verify-timeout")), this.verifyTimeoutMs);
+        }),
+      ]);
+      this.transportError = null;
+      result = { ok: true };
+    } catch (err) {
+      // 分类固定文案：err.message 可能含用户名或服务器回显，绝不外泄；
+      // message 只用于内部分类（nodemailer 常把 ECONNREFUSED 包成 ESOCKET）。
+      const code = (err as { code?: string } | null)?.code;
+      const message = err instanceof Error ? err.message : "";
+      const connRefused = /ECONNREFUSED|ENOTFOUND|EAI_AGAIN/.test(message);
+      const error =
+        message === "verify-timeout" || code === "ETIMEDOUT" || (code === "ESOCKET" && !connRefused)
+          ? "SMTP 连接验证超时"
+          : code === "EAUTH"
+            ? "SMTP 认证失败（请检查 NAVHUB_SMTP_USER/PASS）"
+            : connRefused || code === "ECONNREFUSED" || code === "ENOTFOUND" || code === "EAI_AGAIN"
+              ? "SMTP 连接失败（请检查 NAVHUB_SMTP_HOST/PORT）"
+              : "SMTP 连接验证失败";
+      this.transportError = error;
+      // 失败即丢弃连接：下次 verify/send 重新建连，避免半死连接被复用。
+      this.transport?.close();
+      this.transport = null;
+      result = { ok: false, error };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    this.verifyCache = { expiresAt: Date.now() + (result.ok ? 60_000 : 15_000), result };
+    return result;
   }
 }
 
@@ -188,6 +256,10 @@ export class LogMailTransport implements MailTransport {
 
   describe(): string {
     return "log://stdout (未配置 SMTP，邮件仅以脱敏形式打印到服务端日志)";
+  }
+
+  async verify(): Promise<MailVerifyResult> {
+    return { ok: false, error: "日志投递模式：未配置 SMTP，无连接可验证" };
   }
 
   async sendMail(message: MailMessage): Promise<MailResult> {

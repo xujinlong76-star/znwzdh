@@ -50,7 +50,7 @@ export interface RouteEntry {
 
 /** 端点中文描述（少量人工标注；未标注的走 URL 段推断） */
 const DESCRIPTIONS: Record<string, string> = {
-  "GET /api/health": "健康与能力：模式、capabilities、统计",
+  "GET /api/health": "健康与能力：模式、capabilities、统计、邮件就绪（mail 字段）",
   "POST /api/warmup": "预热 embedding 模型（默认惰性加载）",
   "GET /api/search": "混合检索（四路召回 + RRF）；limit/offset 分页",
   "POST /api/search": "混合检索（JSON 体，与 GET 共用 schema）",

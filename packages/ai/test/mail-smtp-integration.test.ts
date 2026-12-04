@@ -113,7 +113,11 @@ describe("SMTP 真实协议集成（本地 sink）", () => {
     });
     expect(res.ok).toBe(true);
     expect(sink.messages).toHaveLength(1);
-    expect(sink.messages[0]).toContain(link);
+    // 真实 SMTP 正文是 quoted-printable：软换行（=\r\n）与 =3D 编码须先解码，
+    // 收件端解码后即完整原文；断言解码结果含完整链接且无脱敏占位。
+    const decoded = sink.messages[0]!.replace(/=\r\n/g, "").replace(/=3D/g, "=");
+    expect(decoded).toContain(link);
+    expect(decoded).toContain(token);
     expect(sink.messages[0]).not.toContain("[REDACTED]");
   });
 

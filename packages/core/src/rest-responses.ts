@@ -141,6 +141,21 @@ export const HealthResponse = z.looseObject({
       ttlMs: z.number().int().nonnegative(),
     })
     .optional(),
+  /**
+   * 邮件就绪（上线门槛③ SMTP readiness）：mode=smtp 表示已配置真实投递，
+   * ready=false 时 warnings 含 mail 项；/api/ready 同字段参与 503 判定。
+   * describe/detail 只含模式与分类文案，不含凭据。
+   */
+  mail: z
+    .object({
+      configured: z.boolean(),
+      mode: z.enum(["smtp", "log"]),
+      ready: z.boolean(),
+      describe: z.string(),
+      detail: z.string(),
+    })
+    .optional(),
+  warnings: z.array(z.string()).optional(),
 });
 
 /* ------------------------------------------------------------------ *

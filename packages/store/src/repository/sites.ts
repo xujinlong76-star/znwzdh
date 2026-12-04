@@ -1226,6 +1226,32 @@ export async function purgeSite(repo: Repository, id: string): Promise<boolean> 
   await repo.run("DELETE FROM favorites WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM collection_items WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM events WHERE site_id = ?", [id]);
+  // 2026-12-02 悬空引用清理复核补齐的未覆盖列（同为无外键手写 DDL）：
+  // category_remaps 是分类迁移回滚台账，站点硬删后其行永不参与回滚，残留即
+  // 悬空（实测 16 行）；site_prices 是按站的价格行；watch_entries 是用户追剧
+  // 记录（与 favorites 同属用户侧站点关联，一并清）；site_id_aliases 两向都清
+  // （canonical 被删则别名指向死 id，old 被删则别名行本身无意义）。
+  await repo.run("DELETE FROM category_remaps WHERE site_id = ?", [id]);
+  await repo.run("DELETE FROM site_prices WHERE site_id = ?", [id]);
+  await repo.run("DELETE FROM watch_entries WHERE platform_site_id = ?", [id]);
+  await repo.run("DELETE FROM site_id_aliases WHERE canonical_site_id = ? OR old_site_id = ?", [id, id]);
+  // 以下三表声明了 REFERENCES sites(id) ON DELETE CASCADE（SQLite 已开
+  // foreign_keys、PG 恒强制），显式删一遍保证双库行为一致、不依赖 FK 开关。
+  await repo.run("DELETE FROM site_reports WHERE site_id = ?", [id]);
+  await repo.run("DELETE FROM submission_owners WHERE site_id = ?", [id]);
+  await repo.run("DELETE FROM submission_reviews WHERE site_id = ?", [id]);
+  // 指针型引用不删行、只断链：发现候选是独立的发现记录（删站不等于删发现，
+  // 且不把已审核候选 resurrect 回待审队列）；寻站心愿在被通知站点消失后
+  // 重新打开，等待下一次匹配通知。
+  await repo.run("UPDATE site_discovery_candidates SET site_id = NULL WHERE site_id = ?", [id]);
+  await repo.run(
+    "UPDATE wanted_searches SET status = 'open', notified_site_id = NULL, notified_at = NULL WHERE notified_site_id = ?",
+    [id],
+  );
+  // JSON 型引用复核结论（不改）：comparison_snapshots.site_ids 是历史快照内容，
+  // 保留即历史；user_profiles 的 visited/favorite_site_ids 是可重建画像缓存
+  // （profile-service 按现存 favorites/events 重建，读路径按现存站点过滤），
+  // 硬删后残留 id 不产生悬空读错误，下次重建即收敛。
   await repo.run("DELETE FROM sites WHERE id = ?", [id]);
   });
   return true;

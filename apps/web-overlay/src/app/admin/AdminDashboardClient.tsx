@@ -595,7 +595,9 @@ export function AdminDashboardClient() {
         </div>
       </div>
 
-      {/* 拉取失败必须说出来：以前这里只 console.error，首屏失败就永远停在「正在加载…」 */}
+      {/* 拉取失败必须说出来：以前这里只 console.error，首屏失败就永远停在「正在加载…」。
+          槽位恒预留高度：横幅后插入会把下方卡片整排顶下去（实测 CLS 0.43）。 */}
+      <div className="min-h-[52px]">
       {degradeNotice && (
         <div
           role="status"
@@ -620,6 +622,7 @@ export function AdminDashboardClient() {
           )}
         </div>
       )}
+      </div>
 
       {/* 运行时全链路微指标胶囊带 */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">

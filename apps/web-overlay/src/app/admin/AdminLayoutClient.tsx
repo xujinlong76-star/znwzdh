@@ -243,7 +243,7 @@ export function AdminLayoutClient({ children, brandLogo, user }: AdminLayoutClie
           <Button
             variant="ghost"
             className={cn(
-              "w-full justify-start text-xs",
+              "w-full min-h-11 justify-start text-xs",
               pathname === item.href && "bg-muted font-semibold text-primary"
             )}
             onClick={() => item.subItems && toggleMenuItem(item.href)}
@@ -283,7 +283,7 @@ export function AdminLayoutClient({ children, brandLogo, user }: AdminLayoutClie
                   key={subItem.href}
                   variant="ghost"
                   className={cn(
-                    "w-full justify-start pl-6 text-xs",
+                    "w-full min-h-11 justify-start pl-6 text-xs",
                     pathname === subItem.href && "bg-muted font-semibold text-primary"
                   )}
                   asChild
@@ -433,7 +433,7 @@ export function AdminLayoutClient({ children, brandLogo, user }: AdminLayoutClie
           {/* 链接要当按钮用时：Button asChild 把样式/语义交给 <Link>，
               而不是 <Link> 里套一个 <Button>（嵌套可交互元素，读屏会念两遍） */}
           <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs gap-1">
-            <Link href="/" target="_blank" rel="noopener noreferrer">
+            <Link href="/" target="_blank" rel="noopener noreferrer" aria-label="前台首页">
               <Home className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">前台</span>
             </Link>
@@ -461,7 +461,7 @@ export function AdminLayoutClient({ children, brandLogo, user }: AdminLayoutClie
           <Button
             variant="ghost"
             size="icon"
-            className="absolute -right-3 top-[60px] z-50 border shadow-xs bg-background rounded-full hover:bg-muted w-6 h-6"
+            className="absolute -right-3 top-[60px] z-50 border shadow-xs bg-background rounded-full hover:bg-muted w-6 h-6 after:absolute after:-inset-2.5 after:content-['']"
             onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
             title={isSidebarCollapsed ? "展开侧边栏" : "收起侧边栏"}
           >

@@ -16,7 +16,7 @@ import {
 } from '@/lib/user-settings'
 import { trackSettingsHandoffEvent } from '@/lib/navhub-api'
 
-export interface SettingsSaveResult {
+interface SettingsSaveResult {
   finalSettings: UserSettingsModel
   /** 保存后的自检结论（成功路径必有） */
   notice: string
@@ -40,9 +40,9 @@ export function shouldUploadLocalSettingsFirst(
 export const SETTINGS_HANDOFF_NOTICE = '已把你在本机保存的偏好同步到云端，换设备登录后会跟随。'
 export const SETTINGS_HANDOFF_ERROR = '云端还没有你的设置，本机这一份没能同步上去，暂时只在这台设备生效。'
 
-export type SettingsHandoff = 'none' | 'uploaded' | 'upload_failed'
+type SettingsHandoff = 'none' | 'uploaded' | 'upload_failed'
 
-export interface SettingsHydration {
+interface SettingsHydration {
   /** 交接成功＝云端回读值；失败＝本机快照（原样保留）；无交接＝云端值（已落本机） */
   settings: UserSettingsModel
   handoff: SettingsHandoff

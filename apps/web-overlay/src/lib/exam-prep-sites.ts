@@ -15,7 +15,7 @@ import type { NavigationSubItem } from '@/types/navigation'
 
 const SITE_PATH = 'src/navsphere/content/site.json'
 
-export type ExamPrepSitesResult =
+type ExamPrepSitesResult =
   | { status: 'ok'; sites: NavigationSubItem[] }
   | { status: 'error' }
   | { status: 'empty' }

@@ -11,7 +11,7 @@
  *    `issues[].path`），页面只负责渲染，解析放在这里可以单独回归。
  */
 
-export interface FacetVocabularyOption {
+interface FacetVocabularyOption {
   value: string
   label: string
   labelEn?: string

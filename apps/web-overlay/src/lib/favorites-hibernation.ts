@@ -100,7 +100,7 @@ export interface HibernatableFavoriteLike {
   triageAt?: number
 }
 
-export interface HibernationVisitLike {
+interface HibernationVisitLike {
   id: string
   visitedAt: number
 }

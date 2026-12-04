@@ -46,7 +46,7 @@ export function fingerprint(message: string): string {
   return (hex(0x811c9dc5) + hex(0x9e3779b9)).slice(0, 12)
 }
 
-export interface ClientErrorReport {
+interface ClientErrorReport {
   kind: CrashKind
   fingerprint: string
   /** pathname only（不含 query） */

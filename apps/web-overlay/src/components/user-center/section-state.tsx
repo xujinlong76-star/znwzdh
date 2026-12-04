@@ -17,9 +17,9 @@ import { cn } from '@/lib/utils'
  * 视觉（美化批次）：错误态加琥珀警示芯片并拆出「图标 + 文本」两栏；
  * 空态图标收进圆角芯片，与统计卡/入口卡同一套语言。
  */
-export type SectionStateVariant = 'loading' | 'error' | 'empty'
+type SectionStateVariant = 'loading' | 'error' | 'empty'
 
-export interface SectionStateProps {
+interface SectionStateProps {
   variant: SectionStateVariant
   title?: string
   description?: ReactNode

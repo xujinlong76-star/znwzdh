@@ -22,7 +22,7 @@ import {
 import { Button } from '@/registry/new-york/ui/button'
 import { Badge } from '@/components/ui/badge'
 
-export interface DeclarativeWidgetKpiItem {
+interface DeclarativeWidgetKpiItem {
   label: string
   value: string | number
   unit?: string
@@ -30,27 +30,27 @@ export interface DeclarativeWidgetKpiItem {
   trendValue?: string
 }
 
-export interface DeclarativeWidgetKeyValueItem {
+interface DeclarativeWidgetKeyValueItem {
   key: string
   value: string | number
   highlight?: boolean
 }
 
-export interface DeclarativeWidgetProgressItem {
+interface DeclarativeWidgetProgressItem {
   title: string
   current: number
   total: number
   unit?: string
 }
 
-export interface DeclarativeWidgetFeedItem {
+interface DeclarativeWidgetFeedItem {
   title: string
   url?: string
   date?: string
   tag?: string
 }
 
-export interface DeclarativeWidgetConfig {
+interface DeclarativeWidgetConfig {
   title?: string
   description?: string
   layout?: 'kpi-grid' | 'key-value' | 'progress-bar' | 'feed-list' | 'status-badge'
@@ -80,7 +80,7 @@ interface DeclarativeWidgetProps {
 // `export interface XProps {`（见其 parsePropsInterface）。
 // 注意别在接口前放 /* */ 块注释：该解析器按花括号深度取属性，
 // 块注释里的 { } 会被计入深度，导致 onConfigure 被判成嵌套字段而漏报。
-export interface WidgetEmptyStateProps {
+interface WidgetEmptyStateProps {
   /** 空态「配置数据源」按钮回调；未传入时按钮不渲染（不留点不开的死按钮） */
   onConfigure?: () => void
 }

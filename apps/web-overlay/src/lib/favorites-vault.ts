@@ -48,7 +48,7 @@ export function favoritesToVaultItems(items: VaultMappableFavorite[]): VaultItem
  * 生成的——用 `VaultItem`（全必填）当入参类型会在编译期撒谎，运行时照样缺字段。
  * 因此这里显式声明"可能缺"，让缺字段成为类型系统里的一等公民。
  */
-export type VaultFileEntry = Partial<VaultItem> & { id?: string; url?: string }
+type VaultFileEntry = Partial<VaultItem> & { id?: string; url?: string }
 
 /** 金库条目 → 本地收藏（解密后的还原路径） */
 export function vaultItemsToFavorites(items: readonly VaultFileEntry[], now: number): VaultMappableFavorite[] {
@@ -88,7 +88,7 @@ export function vaultExportFilename(now: number): string {
  * 标签：0 分「未输入」（空串专用）、1 分「弱」、2 分「一般」、3 分「良好」、4 分「很强」。
  * 注意：强度条只是建议，不拦截导出——导出底线仍是页面里的 6 位校验。
  */
-export interface VaultPasswordStrength {
+interface VaultPasswordStrength {
   score: number
   label: string
 }
@@ -119,9 +119,9 @@ export function countVaultQuicklinks(
 }
 
 /** 与收藏页 syncStatus 的三态一致：信息（部分完成）不能借用绿色或红色 */
-export type VaultRestoreTone = 'success' | 'info' | 'error'
+type VaultRestoreTone = 'success' | 'info' | 'error'
 
-export interface VaultRestoreCounts {
+interface VaultRestoreCounts {
   /** 解密出来的原始条数（外部文件可能夹带残行） */
   decryptedCount: number
   /** 转换后可用于渲染的条数（缺 id/url 的条目在这一步出局） */

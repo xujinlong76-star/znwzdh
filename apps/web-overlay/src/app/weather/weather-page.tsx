@@ -654,7 +654,7 @@ export function WeatherPage() {
           </p>
           <button
             onClick={() => void load(pref.id, true)}
-            className="mt-1 text-sm text-primary hover:underline"
+            className="mt-1 inline-flex min-h-11 min-w-11 items-center justify-center px-3 text-sm text-primary hover:underline"
           >
             重试
           </button>

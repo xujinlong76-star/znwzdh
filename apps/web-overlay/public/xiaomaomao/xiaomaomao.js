@@ -427,7 +427,7 @@
     '#xiaomaomao .xm-chat-btn{background:linear-gradient(135deg,#18181b,#18181b);background:var(--xm-accent);color:var(--xm-btn-ink);border:none;box-shadow:none}' +
     '#xiaomaomao .xm-chat-btn:hover{background:var(--xm-accent);box-shadow:none;opacity:.88}' +
     /* 收起唤出句柄（极简重构）：关闭小猫猫后不显示猫头像圆标，只在视口最右侧正中显示极简无边框 < 方向箭头 */
-    '#xiaomaomao .xm-tab{display:none;position:fixed;right:env(safe-area-inset-right,0px);top:50%;transform:translateY(-50%);width:24px;height:48px;border:none;background:transparent;color:var(--xm-ink-soft);opacity:.72;cursor:pointer;padding:0;box-shadow:none;align-items:center;justify-content:center;border-radius:6px 0 0 6px;transition:opacity .15s var(--xm-ease),color .15s var(--xm-ease),transform .15s var(--xm-ease)}' +
+    '#xiaomaomao .xm-tab{display:none;position:fixed;right:env(safe-area-inset-right,0px);top:50%;transform:translateY(-50%);width:28px;height:52px;border:none;background:transparent;color:var(--xm-ink-soft);opacity:.72;cursor:pointer;padding:0;box-shadow:none;align-items:center;justify-content:center;border-radius:6px 0 0 6px;transition:opacity .15s var(--xm-ease),color .15s var(--xm-ease),transform .15s var(--xm-ease)}' +
     '#xiaomaomao .xm-tab:hover{opacity:1;color:var(--xm-accent-deep);transform:translateY(-50%) translateX(-2px)}' +
     '#xiaomaomao .xm-tab svg{width:16px;height:16px;display:block;pointer-events:none}' +
     'html.dark #xiaomaomao .xm-tab{background:transparent;border:none;box-shadow:none}' +

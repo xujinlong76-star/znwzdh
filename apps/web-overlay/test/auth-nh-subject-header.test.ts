@@ -85,6 +85,19 @@ describe("readServerSession 带 X-Navhub-Subject", () => {
 
     expect(await readServerSession()).toBeNull();
   });
+
+  it("透传 auth-nh/session 的 provider，canonical 身份不误加 github: 前缀（DS1204-A8）", async () => {
+    mockCookieJar("better-auth.session_token=tok");
+    mocks.fetch
+      .mockResolvedValueOnce(jsonRes(200, { user: { id: "baUser1" } }))
+      .mockResolvedValueOnce(jsonRes(200, { userId: "baUser1", email: "a@b.c", name: "A", provider: "credential" }));
+
+    const session = await readServerSession();
+
+    expect(session?.user.provider).toBe("credential");
+    const { canonicalUserId } = await import("../src/lib/me-identity");
+    expect(canonicalUserId(session?.user)).toBe("credentials:baUser1");
+  });
 });
 
 describe("三处 auth-nh/session 调用方都带 subject 头（源码守卫）", () => {

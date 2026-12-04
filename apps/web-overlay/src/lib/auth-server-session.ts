@@ -16,6 +16,9 @@ export interface ServerSessionUser {
   name: string | null
   /** 头像 URL（better-auth 的 user.image 列，可能为 null） */
   image: string | null
+  /** 身份提供方（better-auth account.provider_id；DS1204-A8：缺失时 canonicalUserId
+   *  会误加 github: 前缀，致 /api/me 与 hub 两条路径身份分裂） */
+  provider: string | null
 }
 export interface ServerSession {
   user: ServerSessionUser
@@ -61,7 +64,7 @@ export async function readServerSession(): Promise<ServerSession | null> {
     })
     if (!res.ok) return null
 
-    const data = (await res.json()) as { userId?: unknown; email?: unknown; name?: unknown }
+    const data = (await res.json()) as { userId?: unknown; email?: unknown; name?: unknown; provider?: unknown }
     if (typeof data.userId !== 'string' || !data.userId) return null
 
     return {
@@ -71,6 +74,7 @@ export async function readServerSession(): Promise<ServerSession | null> {
         name: typeof data.name === 'string' ? data.name : null,
         // 会话端点目前不返回 image：保持 null 而不是编造（后台侧栏会回退默认图标）
         image: null,
+        provider: typeof data.provider === 'string' && data.provider ? data.provider : null,
       },
     }
   } catch {

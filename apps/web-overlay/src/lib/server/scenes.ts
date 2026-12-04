@@ -8,7 +8,7 @@ import { hubGet, hubGetProbe, type HubProbe } from './hub'
  * 前端不许再存第二份场景清单（旧 ai-finder-panel 手抄清单已删）。
  */
 
-export interface HubSceneSite {
+interface HubSceneSite {
   siteId: string
   title: string
   url: string
@@ -21,7 +21,7 @@ export interface HubSceneSite {
   reason: string
 }
 
-export interface HubSceneStep {
+interface HubSceneStep {
   label: string
   queries: string[]
   /** 本步是否走了关键词回落：为 true 时页面须标为「相关推荐」，与本步工具视觉区分 */
@@ -77,7 +77,7 @@ export interface HubSceneSummary {
   updatedAt: number | null
 }
 
-export interface HubSceneDetailPayload {
+interface HubSceneDetailPayload {
   scene: HubSceneDetail
   /** 检索部分失败时为 'error'：页面据实提示，不把部分结果冒充完整 */
   degraded: string | null

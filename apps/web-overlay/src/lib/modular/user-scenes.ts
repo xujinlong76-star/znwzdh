@@ -24,7 +24,7 @@ export const MAX_USER_SCENES = 8
 /** 场景名称长度上限（字） */
 export const MAX_SCENE_NAME_LENGTH = 20
 
-export type UserSceneMode = 'light' | 'dark' | 'system'
+type UserSceneMode = 'light' | 'dark' | 'system'
 export type UserSceneWorkspaceFilter = 'all' | 'dev' | 'design' | 'ai' | 'efficiency'
 
 export const USER_SCENE_WORKSPACE_FILTERS: readonly UserSceneWorkspaceFilter[] = [
@@ -36,7 +36,7 @@ export const USER_SCENE_WORKSPACE_FILTERS: readonly UserSceneWorkspaceFilter[] =
 ]
 
 /** 场景的主题：两层都要存，缺一不可，否则「换主题」只换一半 */
-export interface UserSceneTheme {
+interface UserSceneTheme {
   /** 插件皮肤 slug；null = 系统默认（不套皮肤） */
   skinSlug: string | null
   /** 皮肤显示名（toast 点名用；应用时以 fetchPluginDetail 的名字为准） */
@@ -290,7 +290,7 @@ export function cleanUserScenesDoc(raw: unknown): {
   }
 }
 
-export interface LoadUserScenesResult {
+interface LoadUserScenesResult {
   doc: UserScenesDoc
   /** 损坏 JSON：原始串已备份，返回空 doc，不抛 */
   corrupt: boolean
@@ -309,7 +309,7 @@ export interface LoadUserScenesResult {
  */
 export const INCOMPLETE_SWITCH_KEY = 'navhub_user_scenes_incomplete_switch_v1'
 
-export interface IncompleteSwitchFlag {
+interface IncompleteSwitchFlag {
   sceneId: string
   startedAt: number
 }
@@ -413,7 +413,7 @@ export interface CurrentSceneState {
   workspaceFilter?: UserSceneWorkspaceFilter | null
 }
 
-export interface CreateSceneResult {
+interface CreateSceneResult {
   ok: boolean
   doc?: UserScenesDoc
   scene?: UserScene
@@ -470,7 +470,7 @@ export function defaultSceneName(doc: UserScenesDoc): string {
   }
 }
 
-export interface UpdateSceneResult {
+interface UpdateSceneResult {
   ok: boolean
   doc?: UserScenesDoc
   reason?: string
@@ -531,7 +531,7 @@ export function renameUserScene(
   }
 }
 
-export interface DeleteSceneResult {
+interface DeleteSceneResult {
   ok: boolean
   doc?: UserScenesDoc
   /** 被删的是不是当时生效的场景（调用方据此走回落链） */
@@ -591,7 +591,7 @@ export interface SceneSiteEntry {
   categoryId?: string | null
 }
 
-export interface DerivePinnedResult {
+interface DerivePinnedResult {
   /** 速览坞直写（场景列表原序去重后） */
   dockIds: string[]
   /** 分类内置顶映射（按场景列表顺序分组） */

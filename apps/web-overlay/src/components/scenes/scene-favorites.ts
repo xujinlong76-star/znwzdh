@@ -93,6 +93,16 @@ export async function fetchServerFavoriteIds(): Promise<string[] | null> {
   }
 }
 
+/**
+ * 整页只拉一次：索引页每张卡都有一个收藏按钮，若各自请求会产生 24+ 并发 GET。
+ * 共享同一个 Promise，失败也缓存 null（本机模式），刷新页面才重试。
+ */
+let serverFetchOnce: Promise<string[] | null> | undefined
+export function fetchServerFavoriteIdsOnce(): Promise<string[] | null> {
+  if (!serverFetchOnce) serverFetchOnce = fetchServerFavoriteIds()
+  return serverFetchOnce
+}
+
 export async function pushServerFavorite(sceneId: string, favorite: boolean): Promise<string[] | null> {
   try {
     const res = await fetch(

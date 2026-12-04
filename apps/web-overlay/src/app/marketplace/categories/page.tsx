@@ -83,13 +83,13 @@ export default async function MarketplaceCategoriesPage() {
             （/marketplace?kind=… 或 ?q=…），点开即对应筛选视图。
           </p>
           <nav aria-label="插件市场入口" className="flex flex-wrap items-center gap-3 text-xs pt-1">
-            <Link href="/marketplace" className="text-primary hover:underline">
+            <Link href="/marketplace" className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
               全部插件
             </Link>
             <span className="text-border" aria-hidden>
               ·
             </span>
-            <Link href="/marketplace?sort=popular" className="text-primary hover:underline">
+            <Link href="/marketplace?sort=popular" className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
               安装量榜
             </Link>
           </nav>

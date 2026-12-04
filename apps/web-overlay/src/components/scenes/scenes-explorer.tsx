@@ -331,7 +331,7 @@ function SceneCard({
         className={[
           'absolute bottom-3 right-3 inline-flex h-7 w-7 items-center justify-center rounded-full border transition-colors',
           favorite
-            ? 'border-rose-400/60 bg-rose-500/10 text-rose-600 dark:text-rose-400'
+            ? 'border-rose-400/60 bg-rose-500/10 text-rose-700 dark:text-rose-400'
             : 'border-border bg-card text-muted-foreground hover:border-rose-300 hover:text-rose-500',
         ].join(' ')}
       >

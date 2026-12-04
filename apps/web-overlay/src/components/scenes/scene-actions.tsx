@@ -68,7 +68,7 @@ export function SceneFavoriteButton({
       className={[
         'inline-flex items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors',
         ready && favorite
-          ? 'border-rose-400/60 bg-rose-500/10 text-rose-600 dark:text-rose-400'
+          ? 'border-rose-400/60 bg-rose-500/10 text-rose-700 dark:text-rose-400'
           : 'border-border bg-card text-muted-foreground hover:border-rose-300 hover:text-rose-500',
         className,
       ].join(' ')}
@@ -193,7 +193,7 @@ function GeneratePanel() {
           {loading ? '生成中' : '生成'}
         </button>
       </div>
-      {error ? <p className="mt-2 text-sm text-rose-600 dark:text-rose-400">{error}</p> : null}
+      {error ? <p className="mt-2 text-sm text-rose-700 dark:text-rose-400">{error}</p> : null}
       {notice ? <p className="mt-2 text-xs text-muted-foreground">{notice}</p> : null}
 
       {result ? (
@@ -209,7 +209,7 @@ function GeneratePanel() {
             <div key={step.label}>
               <p className="text-sm font-medium text-foreground">
                 {step.label}
-                {step.fallback ? <span className="ml-2 text-xs text-amber-600 dark:text-amber-400">相关推荐</span> : null}
+                {step.fallback ? <span className="ml-2 text-xs text-amber-700 dark:text-amber-400">相关推荐</span> : null}
               </p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {step.sites.map((site) => (
@@ -321,7 +321,7 @@ function SubmitPanel() {
           className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none"
         />
       </label>
-      {error ? <p className="mt-2 text-sm text-rose-600 dark:text-rose-400">{error}</p> : null}
+      {error ? <p className="mt-2 text-sm text-rose-700 dark:text-rose-400">{error}</p> : null}
       <button
         type="button"
         onClick={() => void submit()}

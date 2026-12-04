@@ -447,7 +447,7 @@ export default function MeDataPage() {
   )
 
   return (
-    <Container as="main" id="main-content" className="space-y-6 pt-3 pb-8 sm:pt-4 sm:pb-10">
+    <Container as="main" id="main-content" className="min-h-[100dvh] space-y-6 pt-3 pb-8 sm:pt-4 sm:pb-10">
       <CenterPageHeader
         title="数据与隐私"
         icon={ShieldCheck}

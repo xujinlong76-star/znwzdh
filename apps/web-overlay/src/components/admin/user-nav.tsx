@@ -77,7 +77,7 @@ export function UserNav({ user }: UserNavProps) {
         </DropdownMenuSub>
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          className="text-red-600 cursor-pointer"
+          className="text-destructive-text cursor-pointer"
           onClick={() => void signOutCurrent().then(() => { window.location.href = '/' })}
         >
           退出登录

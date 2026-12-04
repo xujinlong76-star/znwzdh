@@ -15,13 +15,13 @@ import { deleteWanted, listWanted, saveWanted, type WantedSearchItem } from './n
 export const WANTED_STORAGE_KEY = 'navhub.wanted.v1'
 export const WANTED_QUERY_MAX_LENGTH = 256
 
-export interface LocalWantedItem {
+interface LocalWantedItem {
   query: string
   correctedQuery: string | null
   createdAt: number
 }
 
-export type WantedSaveResult =
+type WantedSaveResult =
   | { mode: 'server'; item: WantedSearchItem; duplicate: boolean }
   | { mode: 'local'; item: LocalWantedItem; duplicate: boolean }
 

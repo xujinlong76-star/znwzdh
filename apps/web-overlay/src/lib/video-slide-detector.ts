@@ -14,7 +14,7 @@ export interface SlideSnapshot {
   ocrKeywords: string[]
 }
 
-export interface SlideDetectionOptions {
+interface SlideDetectionOptions {
   hammingDistanceThreshold: number // Default 12 (out of 64 bits)
   minSlideDurationSec: number // Default 4 seconds
   sampleWidth: number // Default 9

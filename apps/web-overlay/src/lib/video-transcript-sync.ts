@@ -121,7 +121,7 @@ export function parseSRT(content: string): VideoTranscriptItem[] {
   return cues
 }
 
-export type CaptionFormat = 'srt' | 'vtt' | 'unknown'
+type CaptionFormat = 'srt' | 'vtt' | 'unknown'
 
 export interface CaptionParseError {
   /** 1-based line number in the pasted/uploaded text. */
@@ -129,7 +129,7 @@ export interface CaptionParseError {
   message: string
 }
 
-export interface CaptionParseResult {
+interface CaptionParseResult {
   format: CaptionFormat
   cues: VideoTranscriptItem[]
   /** Every cue-shaped block that could not be parsed, with its line number. Empty means clean. */

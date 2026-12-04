@@ -29,7 +29,7 @@ import { chapterStartSec, type VideoChapter } from '@/types/navigation'
 import type { VoiceCommandIntent } from './video-voice-commander'
 import type { VideoPlayerTab } from '@/components/video-player-side-panel'
 
-export type VoiceDispatchStatus = 'executed' | 'unsupported' | 'not-understood'
+type VoiceDispatchStatus = 'executed' | 'unsupported' | 'not-understood'
 
 export interface VoiceCommandResult {
   status: VoiceDispatchStatus
@@ -39,7 +39,7 @@ export interface VoiceCommandResult {
   reloadsPlayer?: boolean
 }
 
-export type PlayerCommandReason = 'iframe-no-control' | 'no-media' | 'play-blocked'
+type PlayerCommandReason = 'iframe-no-control' | 'no-media' | 'play-blocked'
 
 export interface PlayerCommandResult {
   ok: boolean

@@ -4,7 +4,7 @@
  * 纯函数化是为了让「失败一定带原因」「墓碑删除一定告知」能被测试钉住。
  */
 
-export type WatchSyncTone = 'syncing' | 'success' | 'error' | 'hidden'
+type WatchSyncTone = 'syncing' | 'success' | 'error' | 'hidden'
 
 export interface WatchSyncBannerInput {
   syncing?: boolean
@@ -19,7 +19,7 @@ export interface WatchSyncBannerInput {
   retryable?: boolean
 }
 
-export interface WatchSyncBanner {
+interface WatchSyncBanner {
   tone: WatchSyncTone
   text: string
 }

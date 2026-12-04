@@ -14,7 +14,7 @@
  */
 import { isCadenceDay, isReservedEntry, localDateKey, type WatchEntry } from './watchlist'
 
-export interface WeekScheduleDay {
+interface WeekScheduleDay {
   /** 当天本地零点 */
   date: Date
   /** 本地日期键 YYYY-MM-DD */
@@ -30,7 +30,7 @@ export interface WeekScheduleDay {
   entries: WatchEntry[]
 }
 
-export interface WeekSchedule {
+interface WeekSchedule {
   /** 每天更新的剧：只进表顶横条，不进日期格 */
   daily: WatchEntry[]
   /** 周一 → 周日，固定 7 天 */

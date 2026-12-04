@@ -43,6 +43,9 @@ vi.mock('next-auth/providers/github', () => ({
 vi.mock('next-auth/providers/credentials', () => ({
   default: (o: Record<string, unknown>) => ({ ...o, id: 'credentials' }),
 }))
+vi.mock('next/headers', () => ({
+  headers: async () => new Headers({ cookie: 'session=test' }),
+}))
 vi.mock('../src/lib/server/hub', () => ({
   hubSessionRevoked: vi.fn(async () => false),
 }))
@@ -72,6 +75,21 @@ type LoadOptions = {
 /** 在受控环境下重新加载守卫（白名单与 NODE_ENV 都是模块级读取，必须 import 前设好） */
 async function loadGuard(opts: LoadOptions): Promise<GuardModule> {
   vi.resetModules()
+  // verifyAdminSession 已改为 HTTP 读会话（readRemoteSession → fetch /api/auth-nh/session）；
+  // 每次 resetModules 后重新 stub，保证 mock 卫生并让 SESSION.current 透传为远端响应。
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (typeof url !== 'string' || !url.includes('/api/auth-nh/session')) {
+      return new Response('not found', { status: 404 })
+    }
+    const user = SESSION.current?.user
+    if (!user) return new Response('{}', { status: 401, headers: { 'content-type': 'application/json' } })
+    return new Response(JSON.stringify({
+      userId: String(user.id ?? ''),
+      email: typeof user.email === 'string' ? user.email : null,
+      name: typeof user.name === 'string' ? user.name : null,
+      sid: 'test-session-sid', issuedAt: 1, passwordVersion: 0,
+    }), { status: 200, headers: { 'content-type': 'application/json' } })
+  }))
   SESSION.current = opts.session ?? null
   setEnv('NAVHUB_ADMIN_IDS', opts.adminIds)
   setEnv('NEXT_PHASE', opts.nextPhase)

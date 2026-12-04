@@ -89,6 +89,15 @@ const ADMIN_IDS = (process.env.NAVHUB_ADMIN_IDS || '')
  */
 const IS_NON_PRODUCTION = process.env.NODE_ENV !== 'production'
 
+/**
+ * 启动期可观测告警（W334）：生产环境未配置管理员白名单时 fail-closed，
+ * 必须让运维在日志里看得见「还没配」，而不是等到后台全 403 才发现。
+ * 6a5260f29 的注释承诺了这条告警但代码从未实现，此处补回。
+ */
+if (!IS_NON_PRODUCTION && ADMIN_IDS.length === 0 && !process.env.NEXT_PHASE) {
+  console.warn('未配置 NAVHUB_ADMIN_IDS：管理员入口将拒绝全部请求（生产 fail-closed，配置后重启即可）')
+}
+
 export function isAdminIdentity(identity?: string | null): boolean {
   if (!identity) return false
   return ADMIN_IDS.includes(identity.toLowerCase())

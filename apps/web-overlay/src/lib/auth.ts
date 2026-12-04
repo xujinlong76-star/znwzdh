@@ -174,9 +174,22 @@ interface RemoteSession {
 async function readRemoteSession(cookie: string): Promise<RemoteSession | null> {
   if (!cookie) return null
   try {
-    const res = await fetch(apiBase() + '/api/auth-nh/session', {
+    // auth-nh/session 要求 X-Navhub-Subject 与会话 user.id 一致（防串号）：
+    // 先经 better-auth get-session 验 cookie 取 user.id，再带 subject 读治理会话。
+    const sessRes = await fetch(apiBase() + '/api/auth/get-session', {
       method: 'GET',
       headers: { cookie, accept: 'application/json' },
+      cache: 'no-store',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!sessRes.ok) return null
+    const sess = (await sessRes.json()) as { user?: { id?: unknown } } | null
+    const subject = typeof sess?.user?.id === 'string' ? sess.user.id : ''
+    if (!subject) return null
+    const res = await fetch(apiBase() + '/api/auth-nh/session', {
+      method: 'GET',
+      headers: { cookie, accept: 'application/json', 'x-navhub-subject': subject },
       cache: 'no-store',
       redirect: 'manual',
       signal: AbortSignal.timeout(5000),

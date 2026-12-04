@@ -50,6 +50,13 @@ type ReaderTheme = 'light' | 'sepia' | 'dark' | 'green'
 type FontSize = 'sm' | 'base' | 'lg'
 type FontFamily = 'sans' | 'serif' | 'mono'
 
+/**
+ * 站点存档阅读器弹窗：展示 SingleFile 离线存档，支持主题 / 字号 / 字体切换与下载。
+ * @param site 存档所属站点
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @returns 存档阅读器弹窗
+ */
 export function SiteArchiveReaderModal({
   site,
   open,

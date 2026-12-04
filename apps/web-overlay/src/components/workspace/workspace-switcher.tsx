@@ -15,6 +15,10 @@ import {
 
 type MenuComponent = typeof import('./workspace-switcher-menu').WorkspaceSwitcherMenu
 
+/**
+ * 工作空间切换器：侧边栏轻量触发器，按需加载交互菜单。
+ * @returns 工作空间切换器
+ */
 export function WorkspaceSwitcher() {
   const [workspaces, setWorkspaces] = useState<HubWorkspace[]>([])
   const [activeWs, setActiveWs] = useState<HubWorkspace | null>(null)
@@ -49,12 +53,14 @@ export function WorkspaceSwitcher() {
   }, [loadWorkspaces])
 
   useEffect(() => {
+    // 激活空间变化：用本地存储同步空间列表
     const onActiveChange = () => {
       setWorkspaces((current) => {
         if (current.length > 0) syncFromStorage(current)
         return current
       })
     }
+    // 跨标签页存储变化：激活空间变了就同步列表
     const onStorage = (e: StorageEvent) => {
       if (e.key === ACTIVE_WORKSPACE_STORAGE_KEY) onActiveChange()
     }

@@ -40,6 +40,14 @@ import type { LocalFavorite } from '@/hooks/useFavorites'
 import { copyFailureToast, copyText } from '@/lib/clipboard'
 import { useToast } from '@/components/ui/use-toast'
 
+/**
+ * 账户卡片：展示用户信息、匿名 id、收藏数与成长数据。
+ * @param user 用户
+ * @param anonId 匿名 id
+ * @param favoritesCount 收藏数
+ * @param anonymous 是否匿名
+ * @returns 账户卡片
+ */
 export function AccountCard({
   user,
   anonId,
@@ -97,6 +105,7 @@ export function AccountCard({
   // 收藏 / 成长等级 / 离线安全舱，并显示防丢失提示）。档案变化经事件广播即时刷新，
   // 与 GrowthPanel 同一数据源、同一读取范式。
   useEffect(() => {
+    // 刷新成长数据：读成长档案并算等级、经验与连胜
     const refresh = () => {
       try {
         const profile = loadGrowthProfile()

@@ -30,6 +30,12 @@ const RECEIPT_STYLE: Record<Receipt['status'], { icon: typeof Check; classes: st
   error: { icon: MicOff, classes: 'border-red-500/50 text-red-200' },
 }
 
+/**
+ * 视频语音指令指示器：麦克风开关与语音命令回执。
+ * @param onCommand 语音命令回调
+ * @param className 追加类名
+ * @returns 语音指示器
+ */
 export function VideoVoiceIndicator({
   onCommand,
   className,
@@ -80,6 +86,7 @@ export function VideoVoiceIndicator({
     }
   }, [commander, showReceipt])
 
+  // 切换语音监听：已在听则停止，否则启动识别
   const toggleListening = () => {
     if (isListening) {
       commander.stop()

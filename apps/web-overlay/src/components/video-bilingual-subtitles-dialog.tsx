@@ -19,6 +19,14 @@ interface VideoBilingualSubtitlesDialogProps {
   videoTitle?: string
 }
 
+/**
+ * 视频双语字幕弹窗：展示双语字幕，支持下载 VTT/SRT。
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @param transcripts 字幕条目
+ * @param videoTitle 视频标题
+ * @returns 双语字幕弹窗
+ */
 export function VideoBilingualSubtitlesDialog({
   open,
   onOpenChange,
@@ -29,6 +37,7 @@ export function VideoBilingualSubtitlesDialog({
     return buildBilingualTranscripts(transcripts)
   }, [transcripts])
 
+  // 下载双语字幕 VTT 文件
   const handleDownloadVTT = () => {
     const content = formatToWebVTT(transcripts)
     const blob = new Blob([content], { type: 'text/vtt;charset=utf-8' })
@@ -40,6 +49,7 @@ export function VideoBilingualSubtitlesDialog({
     URL.revokeObjectURL(url)
   }
 
+  // 下载双语字幕 SRT 文件
   const handleDownloadSRT = () => {
     const content = formatToSRT(transcripts)
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' })

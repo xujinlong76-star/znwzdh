@@ -18,6 +18,11 @@ interface VideoFlashcardPanelProps {
   videoTitle: string
 }
 
+/**
+ * 视频闪卡面板：按 SM-2 算法复习闪卡。
+ * @param cards 初始闪卡
+ * @returns 闪卡面板
+ */
 export function VideoFlashcardPanel({
   cards: initialCards,
 }: VideoFlashcardPanelProps) {
@@ -37,6 +42,7 @@ export function VideoFlashcardPanel({
   const currentCard = deck[currentIndex] || deck[0]
   const isFinished = currentIndex >= deck.length
 
+  // 给闪卡打分：按 SM-2 更新下次复习时间并进入下一张
   const handleRate = (grade: number) => {
     const updated = calculateNextSM2Schedule(currentCard, grade)
     setDeck(prev => {

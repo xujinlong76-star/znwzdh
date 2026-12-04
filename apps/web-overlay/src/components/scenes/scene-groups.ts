@@ -52,10 +52,12 @@ export const LEGACY_GROUP_BY_ID: Record<string, SceneGroupId> = {
   'online-shopping': 'life',
 }
 
+// 取场景所属分组：未分组按旧 id 映射，兜底 life 分组
 export function groupOfScene(scene: Pick<HubSceneSummary, 'id' | 'group'>): SceneGroupId {
   return scene.group ?? LEGACY_GROUP_BY_ID[scene.id] ?? 'life'
 }
 
+// 分组 id 转中文标题，找不到兜底「生活娱乐」
 export function groupTitle(id: SceneGroupId): string {
   return SCENE_GROUP_TABS.find((t) => t.id === id)?.title ?? '生活娱乐'
 }
@@ -68,6 +70,7 @@ export function costLabel(cost: SceneCost | undefined): string | null {
   return null
 }
 
+// 难度档位转中文标签：零基础 / 5 分钟上手 / 需动手实操，未知返回 null
 export function levelLabel(level: SceneLevel | undefined): string | null {
   if (level === 'starter') return '零基础'
   if (level === 'quick') return '5 分钟上手'

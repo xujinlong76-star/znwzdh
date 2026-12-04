@@ -56,6 +56,7 @@ interface SmartCollectionsPanelProps {
   onMoveToFolder: (siteId: string, folderId: string | null) => Promise<void>
 }
 
+// 读已忽略的智能合集建议 id：解析失败返回空数组
 function readDismissedIds(): string[] {
   try {
     return parseDismissedIds(window.localStorage.getItem(SMART_COLLECTIONS_DISMISSED_KEY))
@@ -64,6 +65,7 @@ function readDismissedIds(): string[] {
   }
 }
 
+// 写已忽略的建议 id：写不进去只丢「不再提示」，不影响收藏本身
 function writeDismissedIds(ids: readonly string[]): void {
   try {
     window.localStorage.setItem(SMART_COLLECTIONS_DISMISSED_KEY, serializeDismissedIds(ids))
@@ -72,6 +74,13 @@ function writeDismissedIds(ids: readonly string[]): void {
   }
 }
 
+/**
+ * 智能合集面板：按收藏自动分组建议合集，支持一键建文件夹应用与忽略。
+ * @param items 收藏条目
+ * @param onCreateFolder 建文件夹回调
+ * @param onMoveToFolder 移入文件夹回调
+ * @returns 智能合集面板；无收藏返回 null
+ */
 export function SmartCollectionsPanel({ items, onCreateFolder, onMoveToFolder }: SmartCollectionsPanelProps) {
   const [phase, setPhase] = useState<PanelPhase>('idle')
   const [groups, setGroups] = useState<SuggestedCollection[]>([])
@@ -107,6 +116,7 @@ export function SmartCollectionsPanel({ items, onCreateFolder, onMoveToFolder }:
   )
   const bySiteId = useMemo(() => new Map(items.map((item) => [item.siteId, item])), [items])
 
+  // 跑智能分组分析：分析中重复调用忽略，旧请求先作废
   async function runAnalysis(): Promise<void> {
     if (phase === 'analyzing') return
     abortRef.current?.abort()
@@ -162,6 +172,7 @@ export function SmartCollectionsPanel({ items, onCreateFolder, onMoveToFolder }:
     setPhase('done')
   }
 
+  // 应用一组建议：建文件夹并把站点移进去，建文件夹失败不移动
   async function applyGroup(group: SuggestedCollection): Promise<void> {
     if (applyingId) return
     setApplyingId(group.id)
@@ -181,6 +192,7 @@ export function SmartCollectionsPanel({ items, onCreateFolder, onMoveToFolder }:
     setNote(`已将 ${group.memberIds.length} 项移入「${group.name}」。`)
   }
 
+  // 忽略一组建议：只记 id 不删 state，方便之后恢复查看
   function dismissGroup(group: SuggestedCollection): void {
     // 只记 id、不从 groups 里删：渲染时 filterDismissedSuggestions 负责隐藏；
     // "重新查看已忽略的建议"要能把同一批建议拿回来，删了 state 就拿不回来了
@@ -189,6 +201,7 @@ export function SmartCollectionsPanel({ items, onCreateFolder, onMoveToFolder }:
     writeDismissedIds(next)
   }
 
+  // 恢复之前忽略的建议
   function showDismissedAgain(): void {
     setDismissedIds([])
     writeDismissedIds([])

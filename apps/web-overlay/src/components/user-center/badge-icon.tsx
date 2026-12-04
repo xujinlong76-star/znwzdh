@@ -92,6 +92,7 @@ function CatTalkGlyph({ className, strokeWidth = 1.6 }: GlyphProps) {
   )
 }
 
+// 双栖 1 级徽章图标
 function DualHabitat1Glyph({ className, strokeWidth = 1.6 }: GlyphProps) {
   return (
     <svg
@@ -114,6 +115,7 @@ function DualHabitat1Glyph({ className, strokeWidth = 1.6 }: GlyphProps) {
   )
 }
 
+// 双栖 2 级徽章图标
 function DualHabitat2Glyph({ className, strokeWidth = 1.6 }: GlyphProps) {
   return (
     <svg
@@ -138,6 +140,7 @@ function DualHabitat2Glyph({ className, strokeWidth = 1.6 }: GlyphProps) {
   )
 }
 
+// 双栖 3 级徽章图标
 function DualHabitat3Glyph({ className, strokeWidth = 1.6 }: GlyphProps) {
   return (
     <svg
@@ -250,6 +253,15 @@ const TIER_STYLES: Record<BadgeTier, { ring: string; width: number; doubleRing: 
   legend: { ring: 'var(--badge-line-legend)', width: 2.0, doubleRing: true },
 }
 
+/**
+ * 徽章图标：按图标 id、等级与获得态渲染徽章。
+ * @param icon 徽章图标 id
+ * @param tier 徽章等级
+ * @param rank 当前排名
+ * @param rankMax 排名上限
+ * @param earned 是否已获得
+ * @returns 徽章图标
+ */
 export function BadgeIcon({
   icon,
   tier,

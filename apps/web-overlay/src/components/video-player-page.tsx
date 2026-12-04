@@ -148,6 +148,13 @@ function resolvePlaybackPlatform(video: NavigationSubItem): 'bilibili' | 'youtub
     return type === 'bilibili' || type === 'youtube' ? type : 'other'
 }
 
+/**
+ * 视频播放器页：播放器本体、播放列表、字幕、笔记与弹幕。
+ * @param initialVideo 初始视频
+ * @param initialCategoryId 初始分类 id
+ * @param initialSubCategoryId 初始子分类 id
+ * @returns 视频播放器页
+ */
 export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCategoryId }: VideoPlayerPageProps) {
     // faviconUrl 由服务端下发（契约保留），播放器本体 0 处真实消费，故不解构。
     const [selectedVideo, setSelectedVideo] = useState<NavigationSubItem | null>(initialVideo)
@@ -234,6 +241,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         return () => clearInterval(timer)
     }, [selectedVideo, activeMirror])
 
+    // 自动故障转移：多镜像时切到下一个可用镜像
     const handleAutoFailover = () => {
         if (availableMirrors.length > 1) {
             const next = availableMirrors.find(m => m.id !== activeMirror?.id)
@@ -586,7 +594,9 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
     // 离开页面 / 切到后台时立即写一次（React 卸载 cleanup 在 pagehide 时不跑）。
     useEffect(() => {
         if (typeof window === 'undefined') return
+        // 页面隐藏：落盘当前播放进度
         const handlePageHide = () => { flushPlaybackPosition() }
+        // 页面切到后台：落盘当前播放进度
         const handleVisibilityChange = () => {
             if (document.visibilityState === 'hidden') flushPlaybackPosition()
         }
@@ -826,6 +836,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
             el.currentTime = chapterSeekSec
             return
         }
+        // 元数据加载完成：跳到章节指定秒数
         const onLoadedMetadata = () => {
             el.currentTime = chapterSeekSec
         }
@@ -834,6 +845,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
     }, [chapterSeekSec])
 
     useEffect(() => {
+        // 播放列表更新：刷新当前视频的稍后看态
         const handlePlaylistUpdate = () => {
             if (selectedVideo) {
                 setInWatchLater(isInWatchLater(selectedVideo.id))
@@ -885,6 +897,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         return searchTranscript(transcriptList, transcriptSearchQuery).map(r => r.item)
     }, [transcriptList, transcriptSearchQuery])
 
+    // 手动切换镜像源：记一次故障转移
     const handleSwitchMirror = (mirrorId: string) => {
         const target = availableMirrors.find(m => m.id === mirrorId)
         if (target && selectedVideo) {
@@ -900,6 +913,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         }
     }
 
+    // 复制代码：只有真的写入成功才显示「已复制」
     const handleCopyCode = (id: string, code: string) => {
         void copyText(code).then((result) => {
             if (!result.ok) return
@@ -908,22 +922,26 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         })
     }
 
+    // 切换当前视频的稍后看
     const handleToggleWatchLater = () => {
         if (!selectedVideo) return
         const added = toggleWatchLater(selectedVideo)
         setInWatchLater(added)
     }
 
+    // 跳到章节起始秒数
     const handleSeekToChapter = (chapter: VideoChapter) => {
         setChapterSeekSec(chapterStartSec(chapter))
     }
 
+    // 打开代码沙箱：可预填代码与语言
     const handleOpenSandbox = (code?: string, lang?: string) => {
         if (code) setSandboxCode(code)
         if (lang) setSandboxLang(lang)
         setShowSandbox(true)
     }
 
+    // 保存学习笔记：空内容不保存，记当前播放秒数
     const handleSaveNote = () => {
         if (!selectedVideo || !newNoteText.trim()) return
         const note: VideoStudyNote = {
@@ -942,6 +960,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         setActiveTab('notes')
     }
 
+    // 发送弹幕：空内容不发，记当前播放秒数
     const handleSendDanmaku = (e?: React.FormEvent) => {
         if (e) e.preventDefault()
         if (!selectedVideo || !newDanmakuText.trim()) return
@@ -956,6 +975,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         setNewDanmakuText('')
     }
 
+    // 导出学习笔记为 Markdown 文件
     const handleExportNotes = () => {
         if (!selectedVideo) return
         const md = exportNotesAsMarkdown(notesList, selectedVideo.title)
@@ -968,6 +988,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         URL.revokeObjectURL(url)
     }
 
+    // 导出文字稿为 Markdown 文件
     const handleExportTranscript = () => {
         if (!selectedVideo) return
         const md = exportTranscriptAsMarkdown(transcriptList, selectedVideo.title)
@@ -1001,6 +1022,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         setImportedCaptionCount(0)
     }
 
+    // 展开 / 收起播放列表分类
     const toggleCategory = (categoryId: string) => {
         setExpandedCategories(prev => {
             const next = new Set(prev)
@@ -1013,6 +1035,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         })
     }
 
+    // 展开 / 收起播放列表子分类
     const toggleSubCategory = (subCategoryId: string) => {
         setExpandedSubCategories(prev => {
             const next = new Set(prev)
@@ -1025,6 +1048,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         })
     }
 
+    // 渲染播放器区：无视频时显示选片占位
     const renderVideoPlayer = () => {
         if (!selectedVideo?.videoConfig || !videoRoute) {
             return (

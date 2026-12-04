@@ -51,6 +51,7 @@ class ParseDeniedError extends Error {
   }
 }
 
+// 按状态码取解析拒绝提示：503 / 饱和与频繁两种文案
 function denialNotice(status: number, code?: string): string {
   if (status === 503 || code === 'saturated') {
     return '同时解析的人较多，已先用官方内嵌播放。稍等几秒再点【立即换源】。'
@@ -86,6 +87,18 @@ interface VideoBilibiliHdPlayerProps {
 
 type DeliveryStage = 'direct' | 'proxy' | 'iframe'
 
+/**
+ * B 站高清播放器：直链 / 代理 / 内嵌三档播放，支持换源与倍速音量控制。
+ * @param bvid 视频 bvid
+ * @param aid 视频 aid
+ * @param cid 分 P cid
+ * @param p 分 P 序号（默认 1）
+ * @param title 视频标题
+ * @param poster 封面
+ * @param autoPlay 是否自动播放
+ * @param seekSec 初始跳转秒数
+ * @returns B 站高清播放器
+ */
 export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, VideoBilibiliHdPlayerProps>(function VideoBilibiliHdPlayer({
   bvid,
   aid,
@@ -336,6 +349,7 @@ export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, Vid
     handleSwitchEngine(nextOption.id)
   }, [selectedEngine, handleSwitchEngine])
 
+  // 切换播放模式：直链与内嵌互切，有解析结果时切回直链
   const handleTogglePlayMode = () => {
     const nextPreferIframe = !userPreferIframe
     setUserPreferIframe(nextPreferIframe)
@@ -352,6 +366,7 @@ export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, Vid
     }
   }
 
+  // 保存 B 站 access_key：记入本地存储并触发刷新
   const handleSaveAccessKey = (e: React.FormEvent) => {
     e.preventDefault()
     const trimmed = accessKeyDraft.trim()

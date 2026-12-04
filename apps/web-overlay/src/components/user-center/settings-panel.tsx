@@ -88,6 +88,7 @@ function FontSizeField({ idPrefix }: { idPrefix: string }) {
   useEffect(() => {
     setLevel(loadFontSizeLevel(window.localStorage))
   }, [])
+  // 选字号档位：立即应用并记入本地存储，写不进存储本次会话仍生效
   const choose = (next: FontSizeLevel) => {
     setLevel(next)
     applyFontSizeLevel(next, document.documentElement)
@@ -131,10 +132,12 @@ function HalfScreenDockField({ idPrefix }: { idPrefix: string }) {
   const [on, setOn] = useState(true)
   useEffect(() => {
     setOn(loadHalfScreenDockOn(window.localStorage))
+    // 刷新半屏下沉栏开关态
     const refresh = () => setOn(loadHalfScreenDockOn(window.localStorage))
     window.addEventListener(HALF_SCREEN_DOCK_CHANGED_EVENT, refresh)
     return () => window.removeEventListener(HALF_SCREEN_DOCK_CHANGED_EVENT, refresh)
   }, [])
+  // 切换半屏下沉栏开关
   const toggle = () => {
     const next = !on
     setHalfScreenDockOn(next, window.localStorage)
@@ -169,7 +172,9 @@ function XiaomaomaoField({ idPrefix }: { idPrefix: string }) {
   const [on, setOn] = useState(true)
   useEffect(() => {
     setOn(loadXiaomaomaoEnabled())
+    // 刷新小猫猫开关态
     const refresh = () => setOn(loadXiaomaomaoEnabled())
+    // 跨标签页同步小猫猫开关：只认小猫猫键的 storage 事件
     const onStorage = (ev: StorageEvent) => {
       if (ev.key && ev.key !== XIAOMAOMAO_ENABLED_STORAGE_KEY) return
       refresh()
@@ -181,6 +186,7 @@ function XiaomaomaoField({ idPrefix }: { idPrefix: string }) {
       window.removeEventListener('storage', onStorage)
     }
   }, [])
+  // 切换小猫猫开关
   const toggle = () => {
     const next = !on
     setXiaomaomaoEnabled(next)
@@ -250,6 +256,7 @@ function ThemeField({ idPrefix }: { idPrefix: string }) {
     setActiveThemeState(getActiveTheme())
     setThemeSuspended(isThemeSuspended())
     void loadThemes()
+    // 主题变更事件：同步当前激活主题与深色暂停态
     const onThemeChange = () => {
       setActiveThemeState(getActiveTheme())
       setThemeSuspended(isThemeSuspended())
@@ -258,6 +265,7 @@ function ThemeField({ idPrefix }: { idPrefix: string }) {
     return () => window.removeEventListener('navhub_theme_changed', onThemeChange)
   }, [loadThemes])
 
+  // 选主题：空 slug 恢复系统默认，否则应用并记激活态
   const choose = async (slug: string) => {
     setError(null)
     if (!slug) {
@@ -360,6 +368,7 @@ function OnboardingReplayField() {
   useEffect(() => {
     setDismissed(isOnboardingDismissed(window.localStorage))
   }, [])
+  // 重播新手引导：清除已忽略标记
   const replay = () => {
     resetOnboarding(window.localStorage)
     setDismissed(false)
@@ -766,6 +775,15 @@ function QuickDialSettingsSection({
   )
 }
 
+/**
+ * 设置面板：全局导航与工作台偏好设置。
+ * @param value 当前设置
+ * @param busy 是否忙
+ * @param idPrefix 控件 id 前缀
+ * @param onChange 设置变更回调
+ * @param onRestoreDefaults 恢复默认回调
+ * @returns 设置面板
+ */
 export function SettingsPanel({ value, busy, idPrefix, onChange, onRestoreDefaults }: SettingsPanelProps) {
   return (
     <section

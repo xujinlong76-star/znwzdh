@@ -30,12 +30,14 @@ const PERMISSION_HINT: Record<TokenPermission, string> = {
   write: '完整写入：额外允许历史、资料、设置、金库与清理/注销等全部用户域写',
 }
 
+// 令牌权限转中文标签：完整写入 / 收藏写入 / 只读
 function scopeLabel(scopes: string[]): string {
   if (scopes.includes('write') || scopes.includes('admin')) return '完整写入'
   if (scopes.includes('favorites')) return '收藏写入'
   return '只读'
 }
 
+// 时间戳转中文日期（Asia/Shanghai），空值显示「—」
 function formatDate(ts: number | null): string {
   if (!ts) return '—'
   try {
@@ -45,6 +47,10 @@ function formatDate(ts: number | null): string {
   }
 }
 
+/**
+ * API 令牌面板：创建、查看与吊销个人 API 令牌，默认只读权限。
+ * @returns API 令牌面板
+ */
 export function ApiTokensPanel() {
   const { toast } = useToast()
   const [tokens, setTokens] = useState<OwnedToken[] | null>(null)

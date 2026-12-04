@@ -29,10 +29,12 @@ const ACTIVITY_LABELS: Record<string, string> = {
   'workspace:member_remove': '移除空间成员',
 }
 
+// 操作类型转中文标签，未知类型返回原串
 function activityLabel(action: string): string {
   return ACTIVITY_LABELS[action] ?? action
 }
 
+// 时间戳转相对时间：刚刚 / N 分钟前 / N 小时前 / N 天前
 function relativeTime(ts: number): string {
   if (!ts) return ''
   const diff = Date.now() - ts
@@ -42,6 +44,12 @@ function relativeTime(ts: number): string {
   return `${Math.floor(diff / 86_400_000)} 天前`
 }
 
+/**
+ * 最近操作：展示最近的操作记录。
+ * @param items 操作记录
+ * @param onReady 就绪回调
+ * @returns 最近操作区
+ */
 export function RecentActivity({ items, onReady }: { items: ActivityItem[]; onReady?: () => void }) {
   useEffect(() => {
     onReady?.()

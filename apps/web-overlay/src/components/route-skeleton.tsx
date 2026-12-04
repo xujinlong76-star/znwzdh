@@ -31,6 +31,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 type RouteSkeletonVariant = "grid" | "detail" | "list";
 
+/**
+ * 路由骨架屏：按 variant 渲染网格 / 详情 / 列表占位。
+ * @param variant 骨架形态（默认 grid）
+ * @param count 占位数量（默认 12）
+ * @returns 路由骨架屏
+ */
 export function RouteSkeleton({
   variant = "grid",
   count = 12,

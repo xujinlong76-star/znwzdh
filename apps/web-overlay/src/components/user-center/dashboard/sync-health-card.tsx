@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Activity, ArrowRight, Bot, CheckCircle2, CircleDashed, ShieldCheck, Sparkles, UserCheck } from 'lucide-react'
 import type { Overview } from '@/lib/me-types'
 
+// 时间戳转中文日期（Asia/Shanghai），空值显示「—」
 function formatDate(ts: number | null | undefined): string {
   if (!ts) return '—'
   try {
@@ -28,6 +29,7 @@ function formatDate(ts: number | null | undefined): string {
   }
 }
 
+// 同步健康状态行：图标、标签、值与是否正常
 function Row({
   icon,
   label,
@@ -76,6 +78,15 @@ function Row({
   )
 }
 
+/**
+ * 同步健康卡片：档案、金库、模型配置与设置的同步状态。
+ * @param profile 档案
+ * @param vault 金库
+ * @param llmConfig 模型配置
+ * @param settingsUpdatedAt 设置更新时间
+ * @param aliases 别名
+ * @returns 同步健康卡片
+ */
 export function SyncHealthCard({
   profile,
   vault,

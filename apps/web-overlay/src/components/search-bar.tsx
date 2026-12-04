@@ -44,6 +44,15 @@ function itemHref(item: NavigationItem | NavigationSubItem): string | undefined 
   return 'href' in item && typeof item.href === 'string' ? item.href : undefined
 }
 
+/**
+ * 顶栏搜索框：输入即搜，支持键盘上下选择、回车打开，搜索结果高亮。
+ * @param navigationData 导航数据
+ * @param onSearch 搜索回调
+ * @param searchResults 搜索结果
+ * @param searchQuery 当前查询
+ * @param siteConfig 站点配置
+ * @returns 顶栏搜索框
+ */
 export function SearchBar({ navigationData, onSearch, searchResults, searchQuery, siteConfig }: SearchBarProps) {
   const [isFocused, setIsFocused] = useState(false)
   // combobox 键盘导航：焦点留在 Input，用 activeIndex + aria-activedescendant 告知读屏，
@@ -80,6 +89,7 @@ export function SearchBar({ navigationData, onSearch, searchResults, searchQuery
   }, [activeIndex])
 
   useEffect(() => {
+    // 点搜索框外收起结果面板
     const handleClickOutside = (event: MouseEvent) => {
       if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
         setIsFocused(false)
@@ -94,6 +104,7 @@ export function SearchBar({ navigationData, onSearch, searchResults, searchQuery
   // 再挂一个 keydown 只会与弹窗抢同一次按键（详见 search-palette 的同名注释）。
   useEffect(() => {
     if (!isFocused) return
+    // 搜索框 Esc：焦点在搜索内且无弹窗时收起结果面板
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' && event.key !== 'Esc' && event.code !== 'Escape' && event.keyCode !== 27) return
       const activeEl = document.activeElement
@@ -111,6 +122,7 @@ export function SearchBar({ navigationData, onSearch, searchResults, searchQuery
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [isFocused])
 
+  // 按命中渠道渲染徽章（拼音 / 全文等），无渠道返回 null
   const renderBadges = (channels?: string[]) => {
     if (!channels || channels.length === 0) return null
     return (
@@ -128,6 +140,7 @@ export function SearchBar({ navigationData, onSearch, searchResults, searchQuery
     )
   }
 
+  // 高亮搜索词：逐 token 安全转义，失败降级为不高亮
   const highlightText = (text: string) => {
     if (!searchQuery) return text
     // 用 @/lib/highlight 的安全实现，替换上游的 `new RegExp(query)`：
@@ -146,11 +159,13 @@ export function SearchBar({ navigationData, onSearch, searchResults, searchQuery
     )
   }
 
+  // 输入变化：触发搜索并展开结果面板
   const handleInputChange = (value: string) => {
     onSearch(value)
     setIsFocused(true)
   }
 
+  // 选中搜索结果：过安全闸后跳转，javascript: 等脏链接不执行
   const handleItemSelect = (item: NavigationItem | NavigationSubItem) => {
     const itemWithHref = item as NavigationSubItem
     // href 来自可编辑的导航配置（后台能写），必须过安全闸：
@@ -191,6 +206,7 @@ export function SearchBar({ navigationData, onSearch, searchResults, searchQuery
     [navigationData],
   )
 
+  // 清空搜索：清空查询、收起面板并聚焦输入框
   const clearSearch = () => {
     onSearch('')
     setIsFocused(false)
@@ -266,6 +282,7 @@ export function SearchBar({ navigationData, onSearch, searchResults, searchQuery
     })
   }
 
+  // 打开快捷链接横幅指向的站点：记离线访问与点击上报；无横幅返回 false
   const openQuicklink = () => {
     if (!quicklinkBanner) return false
     // 打开后记账与收藏打开同口径：离线记录 + 点击上报（带参数）+ 重温计时

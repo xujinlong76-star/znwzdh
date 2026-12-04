@@ -32,6 +32,11 @@ interface VideoAutonomousHarvestPanelProps {
   onCycleFinished?: () => void
 }
 
+/**
+ * AI 自主巡航面板：全天候自动采集视频，可演练、可看日志与报告。
+ * @param onCycleFinished 一轮巡航完成回调
+ * @returns AI 自主巡航面板
+ */
 export function VideoAutonomousHarvestPanel({
   onCycleFinished,
 }: VideoAutonomousHarvestPanelProps) {
@@ -70,6 +75,7 @@ export function VideoAutonomousHarvestPanel({
       .finally(() => setIsLoadingStats(false))
   }, [])
 
+  // 启动一轮 AI 自主巡航
   const handleStartAutonomousCycle = async () => {
     setIsRunning(true)
     setLogs([

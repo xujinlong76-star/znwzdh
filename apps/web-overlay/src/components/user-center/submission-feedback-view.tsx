@@ -49,6 +49,10 @@ const STATUS_META: Record<FeedbackItem['status'], {
   },
 }
 
+/**
+ * 投稿反馈视图：投稿审核状态列表。
+ * @returns 投稿反馈视图
+ */
 export function SubmissionFeedbackView() {
   const [items, setItems] = useState<FeedbackItem[] | null>(null)
   const [loading, setLoading] = useState(true)

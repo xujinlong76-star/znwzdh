@@ -22,6 +22,10 @@ interface BlobPoint {
   color: string
 }
 
+/**
+ * 流光毛玻璃画布：动态流体渐变背景，监听持久化设置与全局切换事件。
+ * @returns 流光毛玻璃画布
+ */
 export function FluidGlassCanvas() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [enabled, setEnabled] = useState(false)
@@ -40,6 +44,7 @@ export function FluidGlassCanvas() {
       setEnabled(true)
     }
 
+    // 切换流光背景开关：记入本地存储
     const handleToggle = () => {
       setEnabled((prev) => {
         const next = !prev
@@ -73,6 +78,7 @@ export function FluidGlassCanvas() {
     let width = (canvas.width = Math.floor(window.innerWidth / 3))
     let height = (canvas.height = Math.floor(window.innerHeight / 3))
 
+    // 画布尺寸跟随窗口：按 1/3 尺寸缩放
     const handleResize = () => {
       if (!canvas) return
       width = canvas.width = Math.floor(window.innerWidth / 3)
@@ -89,12 +95,14 @@ export function FluidGlassCanvas() {
     ]
 
     let isVisible = true
+    // 页面显隐切换：隐藏时停渲，显示时恢复渲染
     const handleVisibility = () => {
       isVisible = !document.hidden
       if (isVisible) render()
     }
     document.addEventListener('visibilitychange', handleVisibility)
 
+    // 渲染一帧流光粒子：隐藏时不渲染
     const render = () => {
       if (!isVisible) return
 

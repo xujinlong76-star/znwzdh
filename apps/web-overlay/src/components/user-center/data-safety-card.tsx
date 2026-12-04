@@ -41,6 +41,7 @@ export function describeSyncErrorCode(code: string | null | undefined): string {
   }
 }
 
+// 数据安全总状态转标题文案
 export function overallTitle(overall: SafetyStatus): string {
   switch (overall) {
     case 'ok':
@@ -68,6 +69,7 @@ const STATUS_TEXT: Record<SafetyStatus, string> = {
   unknown: 'text-muted-foreground',
 }
 
+// 数据安全行：标签、值、说明与状态
 function Row({
   label,
   value,
@@ -110,6 +112,7 @@ function Row({
   )
 }
 
+// 按检查状态渲染图标：失败 / 严重用叉、警告用三角、未知用虚线圆
 function CheckIcon({ status }: { status: DiagnosticCheckItem['status'] }) {
   if (status === 'failed' || status === 'critical') {
     return <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive-text" aria-hidden />
@@ -132,6 +135,7 @@ function CheckIcon({ status }: { status: DiagnosticCheckItem['status'] }) {
   )
 }
 
+// 算收藏同步行展示值：1 小时内失败、过期未同步等各有文案
 function syncRowValue(
   state: DataSafety['sync']['favorites'],
   unread: number,
@@ -161,6 +165,13 @@ function syncRowValue(
   }
 }
 
+/**
+ * 数据安全卡片：备份状态、同步状态与导出入口。
+ * @param initialSafety 初始安全数据（给了直接展示，不自动拉取）
+ * @param onExport 导出处理
+ * @param exporting 是否正在导出
+ * @returns 数据安全卡片
+ */
 export function DataSafetyCard({
   initialSafety,
   onExport,

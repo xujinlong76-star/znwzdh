@@ -139,6 +139,7 @@ export function WorkspaceSwitcherMenu({
 
   const boundViewLabel = labelForWorkspaceViewFilter(readWorkspaceViewFilter(activeWs.id))
 
+  // 切换器开关变化：关闭时清空搜索词
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) setSearchQuery('')
     onOpenChange(nextOpen)

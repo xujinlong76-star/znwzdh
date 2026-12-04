@@ -20,6 +20,7 @@ interface SessionDevice {
   expiresAt: number
 }
 
+// 时间戳转中文日期时间（Asia/Shanghai，24 小时制），空值显示「—」
 function formatTime(ts: number): string {
   if (!ts) return '—'
   try {
@@ -35,6 +36,10 @@ function summarizeAgent(ua: string | null): string {
   return ua.length > 60 ? ua.slice(0, 60) + '…' : ua
 }
 
+/**
+ * 会话设备面板：登录设备列表，支持踢掉其他设备。
+ * @returns 会话设备面板
+ */
 export function SessionDevicesPanel() {
   const { toast } = useToast()
   const [devices, setDevices] = useState<SessionDevice[] | null>(null)

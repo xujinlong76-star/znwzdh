@@ -51,6 +51,7 @@ const STYLES: Record<SceneGroupId, SceneGroupStyle> = {
   },
 }
 
+// 取场景分组的配色样式
 export function sceneGroupStyle(id: SceneGroupId): SceneGroupStyle {
   return STYLES[id]
 }

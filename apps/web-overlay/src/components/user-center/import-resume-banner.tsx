@@ -7,6 +7,13 @@
 import { Button } from '@/components/ui/button'
 import { Loader2, Upload } from 'lucide-react'
 
+/**
+ * 导入续传横幅：上次备份导入未完成时提示继续导入剩余条目。
+ * @param remaining 剩余未导入条数
+ * @param busy 是否正在导入
+ * @param onResume 继续导入回调
+ * @returns 导入续传横幅
+ */
 export function ImportResumeBanner({
   remaining,
   busy,

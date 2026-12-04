@@ -509,12 +509,12 @@ export class Repository {
     return sitesRepo.listDeletedSiteIds(this, ids);
   }
 
-/** 快照写回：批量更新已存在的站点行，返回更新行数。 */
+/** 快照写回：批量更新已存在的站点行，返回入参行数（非实际更新行数）。 */
   async updateSitesFromSnapshot(rows: sitesRepo.SnapshotSiteWrite[]): Promise<number> {
     return sitesRepo.updateSitesFromSnapshot(this, rows);
   }
 
-/** 快照写回：复活已软删的站点行，返回复活行数。 */
+/** 快照写回：复活已软删的站点行，返回入参行数（非实际复活行数）。 */
   async reviveSitesFromSnapshot(rows: sitesRepo.SnapshotSiteWrite[]): Promise<number> {
     return sitesRepo.reviveSitesFromSnapshot(this, rows);
   }
@@ -718,7 +718,7 @@ export class Repository {
     return categoriesRepo.replaceAnchorPrefix(this, oldPrefix, newPrefix);
   }
 
-/** 合并源类目到目标类目：站点迁过去、源类目删除，返回迁移数。 */
+/** 合并源类目到目标类目：站点迁过去、源类目删除，返回 { movedSites, removedCategories }。 */
   async mergeCategories(sourceId: string, targetId: string): Promise<{ movedSites: number; removedCategories: number }> {
     return categoriesRepo.mergeCategories(this, sourceId, targetId);
   }
@@ -1078,17 +1078,17 @@ async savedPluginEmbeddings(filter?: {
     return tagsRepo.updateTag(this, id, patch);
   }
 
-/** 删除标签并解绑站点，返回解绑数。 */
+/** 删除标签并解绑站点，返回 { unbound }，unbound 为解绑的站点数。 */
   async deleteTag(id: string): Promise<{ unbound: number }> {
     return tagsRepo.deleteTag(this, id);
   }
 
-/** 合并源标签到目标标签，返回迁移数。 */
+/** 合并源标签到目标标签，返回 { moved }，moved 为迁移的站点数。 */
   async mergeTags(sourceId: string, targetId: string): Promise<{ moved: number }> {
     return tagsRepo.mergeTags(this, sourceId, targetId);
   }
 
-/** 给标签加一个别名，返回新增的别名。 */
+/** 给标签加一个别名，返回 { alias }，alias 为新增的别名。 */
   async addTagAlias(tagId: string, alias: string): Promise<{ alias: string }> {
     return tagsRepo.addTagAlias(this, tagId, alias);
   }
@@ -1535,7 +1535,7 @@ async revokeAllSessions(userId: string): Promise<number> {
     return notificationsRepo.createNotification(this, input);
   }
 
-/** 发一条通知（按幂等键去重），返回通知 id。 */
+/** 发一条通知（按幂等键去重），返回 { ids }，ids 为各渠道的通知 id 列表。 */
   async emitNotification(input: notificationsRepo.EmitNotificationInput): Promise<{ ids: string[] }> {
     return notificationsRepo.emitNotification(this, input);
   }
@@ -1967,7 +1967,7 @@ async revokeAllSessions(userId: string): Promise<number> {
     return collectionsRepo.updateCollectionItem(this, collectionId, siteId, patch);
   }
 
-/** 从合集移除一条站点；不存在返回 false。 */
+/** 从合集移除一条站点：DELETE 后恒返回 true，不存在也返回 true。 */
   async removeCollectionItem(collectionId: string, siteId: string): Promise<boolean> {
     return collectionsRepo.removeCollectionItem(this, collectionId, siteId);
   }
@@ -2255,12 +2255,12 @@ async revokeAllSessions(userId: string): Promise<number> {
     return jobsRepo.settleCancellingJob(this, id, terminal, opts);
   }
 
-/** 重试一个失败 / 已取消的任务；其他状态返回 null。 */
+/** 重试一个失败 / 已取消的任务；其他状态原样返回该任务，仅不存在的 id 返回 null。 */
   async retryJob(id: string): Promise<JobRecord | null> {
     return jobsRepo.retryJob(this, id);
   }
 
-/** 清理指定天数前的终态任务，返回清理数。 */
+/** 清理指定天数前的终态任务，返回 { pruned }，pruned 为清理数。 */
   async pruneJobs(olderThanDays = 7, statuses: string[] = ["done", "failed", "cancelled"]): Promise<{ pruned: number }> {
     return jobsRepo.pruneJobs(this, olderThanDays, statuses);
   }

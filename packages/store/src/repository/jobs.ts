@@ -317,7 +317,7 @@ export async function completeJob(
  *
  * 没有它时 reapStaleJobs 只能按 updated_at 一刀切 15 分钟：巡检/重索引/嵌入
  * 这类合法长任务会被另一实例当僵尸回收，随后原 handler 还在跑，同一任务被并发执行。
- * 返回 false 表示任务已不在 running（被取消或已被回收），调用方可据此提前收手。
+ * 行已离开执行态时返回 null（被取消或已被回收），调用方可据此提前收手。
  */
 /**
  * 执行心跳：给「仍在跑」的任务续期，并回报它此刻处于哪个执行态。
@@ -512,7 +512,7 @@ export async function retryJob(repo: Repository, id: string): Promise<JobRecord 
   return repo.getJob(id);
 }
 
-/** 清理 N 天前的终态任务（done / failed / cancelled）；借住的 kv 行排除在外，返回清理数。 */
+/** 清理 N 天前的终态任务（done / failed / cancelled）；借住的 kv 行排除在外，返回 { pruned }，pruned 为清理数。 */
 export async function pruneJobs(repo: Repository, olderThanDays = 7, statuses: string[] = ["done", "failed", "cancelled"]): Promise<{ pruned: number }> {
   const cutoff = Date.now() - olderThanDays * 86400_000;
   if (statuses.length === 0) return { pruned: 0 };

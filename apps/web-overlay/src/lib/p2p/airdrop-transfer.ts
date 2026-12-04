@@ -36,7 +36,7 @@ const NOTES_LIMIT = 200
 /** 工作台排版的整包上限：超过则对端直接不收，发送前就要说清楚 */
 export const DIY_CONFIG_LIMIT = 65536
 
-export interface TransferFavoriteItem {
+interface TransferFavoriteItem {
   siteId: string
   title: string
   href: string
@@ -256,7 +256,7 @@ export function buildIncomingReport(rawPayload: unknown): IncomingReport | null 
  * 于是同一包会出现「预览说已存在、合并却新增」，两个数永远对不上。
  * 现在预览与合并共用这一份索引判定。
  */
-export interface FavoriteIndex {
+interface FavoriteIndex {
   ids: Set<string>
   hrefs: Set<string>
 }
@@ -366,7 +366,7 @@ export const FAVORITES_ROLLBACK_FAILED_HINT =
   '写入本机收藏失败，且回滚也没成功：本机收藏状态未知，已暂停快传读写，请到「数据」页检查后再用。'
 
 /** 发送前置检查：`block` 按下去不会发包，`warn` 是「能发但要说清缺了什么」 */
-export interface SendCheck {
+interface SendCheck {
   kind: 'block' | 'warn'
   text: string
 }

@@ -296,6 +296,38 @@ describe.skipIf(!ctx)("跨方言：PostgreSQL 核心行为与 SQLite 一致", ()
     await ctx!.repo.clearFavorites(target);
   });
 
+  it("身份合并：同一 source 并发指向不同 target 时只能成功一次", async () => {
+    const source = "pg-e2e-concurrent-merge-source";
+    const targetA = "pg-e2e-concurrent-merge-target-a";
+    const targetB = "pg-e2e-concurrent-merge-target-b";
+
+    const outcomes = await Promise.allSettled([
+      ctx!.repo.mergeIdentity(source, targetA),
+      ctx!.repo.mergeIdentity(source, targetB),
+    ]);
+    const fulfilled = outcomes.filter((item) => item.status === "fulfilled");
+    const rejected = outcomes.filter((item) => item.status === "rejected");
+
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(String((rejected[0] as PromiseRejectedResult).reason)).toContain("已合并到其他 canonical 身份");
+    const winner = fulfilled[0];
+    if (!winner || winner.status !== "fulfilled") throw new Error("并发身份合并没有唯一成功者");
+
+    const alias = await ctx!.repo.raw(
+      "SELECT canonical FROM identity_aliases WHERE alias = ? LIMIT 1",
+      [source],
+    );
+    expect(alias).toHaveLength(1);
+    expect(String(alias[0]!.canonical)).toBe(winner.value.target);
+
+    const mergeRows = await ctx!.repo.raw(
+      "SELECT COUNT(*) AS count FROM identity_merges WHERE source = ?",
+      [source],
+    );
+    expect(Number(mergeRows[0]!.count)).toBe(1);
+  });
+
   it("数据主权：设置水位读写 + 注销计数（PG 事务与布尔列）", async () => {
     const user = "pg-e2e-sovereign";
     const site = await ctx!.repo.createSite({ url: "https://example.com/pg-sovereign", title: "PG 主权站", categoryId: catId });

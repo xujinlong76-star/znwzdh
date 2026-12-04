@@ -931,7 +931,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                     aria-pressed={activeSubCategoryId === null}
                                     onClick={() => selectSubCategory(null)}
                                     className={cn(
-                                        'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] transition-all duration-150 shrink-0',
+                                        'inline-flex min-h-9 items-center gap-1 px-3 py-1 rounded-lg border text-[11px] transition-all duration-150 shrink-0',
                                         activeSubCategoryId === null
                                             ? 'border-primary/50 bg-primary/15 text-primary font-semibold shadow-2xs'
                                             : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/60'
@@ -948,7 +948,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                             aria-pressed={activeSubCategoryId === subChip.id}
                                             onClick={() => selectSubCategory(subChip.id)}
                                             className={cn(
-                                                'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] transition-all duration-150 shrink-0',
+                                                'inline-flex min-h-9 items-center gap-1.5 px-3 py-1 rounded-lg border text-[11px] transition-all duration-150 shrink-0',
                                                 isSubActive
                                                     ? 'border-primary/50 bg-primary/15 text-primary font-semibold shadow-2xs'
                                                     : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/60'
@@ -979,7 +979,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                                 type="button"
                                                 onClick={() => selectPlatform(pf.id)}
                                                 className={cn(
-                                                    'px-2 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer',
+                                                    'min-h-6 px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer',
                                                     isSelected
                                                         ? 'bg-background text-foreground shadow-2xs font-semibold'
                                                         : 'text-muted-foreground hover:text-foreground'
@@ -1014,7 +1014,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                                 type="button"
                                                 onClick={() => selectDuration(dur.id as any)}
                                                 className={cn(
-                                                    'px-2 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer',
+                                                    'min-h-6 px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer',
                                                     isSelected
                                                         ? 'bg-background text-foreground shadow-2xs font-semibold'
                                                         : 'text-muted-foreground hover:text-foreground'

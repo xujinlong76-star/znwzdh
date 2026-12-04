@@ -178,7 +178,7 @@ export function NotesWidget() {
 
           <button
             onClick={handleCopy}
-            className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            className="p-2.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
             title="复制全文内容"
           >
             {copied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}

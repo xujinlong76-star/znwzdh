@@ -337,6 +337,7 @@ export default function CategoryItemsPage() {
 
   return (
     <div className="space-y-4">
+      <h1 className="sr-only">{category?.title ? `${category.title} 站点列表` : '分类站点列表'}</h1>
       {loading ? (
         <>
           <div className="flex items-center gap-4 mb-4">

@@ -105,7 +105,7 @@ export function QuickToolsWidget() {
           <button
             type="button"
             onClick={() => setActiveTab('uuid')}
-            className={`px-1.5 py-0.5 rounded text-xs transition-colors cursor-pointer ${
+            className={`min-h-6 px-2 py-1 rounded text-xs transition-colors cursor-pointer ${
               activeTab === 'uuid' ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 font-semibold' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -114,7 +114,7 @@ export function QuickToolsWidget() {
           <button
             type="button"
             onClick={() => { setActiveTab('timestamp'); setCurrentTs(Math.floor(Date.now() / 1000)) }}
-            className={`px-1.5 py-0.5 rounded text-xs transition-colors cursor-pointer ${
+            className={`min-h-6 px-2 py-1 rounded text-xs transition-colors cursor-pointer ${
               activeTab === 'timestamp' ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 font-semibold' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -123,7 +123,7 @@ export function QuickToolsWidget() {
           <button
             type="button"
             onClick={() => setActiveTab('b64')}
-            className={`px-1.5 py-0.5 rounded text-xs transition-colors cursor-pointer ${
+            className={`min-h-6 px-2 py-1 rounded text-xs transition-colors cursor-pointer ${
               activeTab === 'b64' ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 font-semibold' : 'text-muted-foreground hover:text-foreground'
             }`}
           >

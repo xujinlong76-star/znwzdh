@@ -958,7 +958,7 @@ export function SimilarSitesExplorer({
             <span className="font-semibold text-foreground">相似生态领域分布</span>
             <span className="text-muted-foreground">点击任意色块快速按领域筛选</span>
           </div>
-          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted gap-0.5">
+          <div className="flex h-6 w-full overflow-hidden rounded-full bg-muted gap-0.5">
             {categoryDistribution.map((seg) => {
               const selectable = seg.id !== '__other__'
               const active = selectable && selectedCategoryId === seg.id
@@ -998,7 +998,7 @@ export function SimilarSitesExplorer({
                     setSelectedCategoryId((prev) => (prev === seg.id ? '' : seg.id))
                   }
                   className={cn(
-                    'inline-flex items-center gap-1.5 transition-colors',
+                    'inline-flex min-h-6 items-center gap-1.5 py-1 transition-colors',
                     selectable ? 'cursor-pointer hover:text-foreground' : 'cursor-default',
                     active ? 'font-bold text-primary' : 'text-muted-foreground',
                   )}
@@ -1263,14 +1263,14 @@ export function SimilarSitesExplorer({
                 onChange={(e) => setKeywordFilter(e.target.value)}
                 placeholder="结果内筛词…"
                 aria-label="在当前相似站点结果内筛选关键词"
-                className="h-7 w-32 sm:w-40 rounded-md border border-border-strong bg-background pl-6 pr-6 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-11 w-32 sm:w-40 rounded-md border border-border-strong bg-background pl-6 pr-10 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
               {keywordFilter && (
                 <button
                   type="button"
                   onClick={() => setKeywordFilter('')}
                   aria-label="清空结果内关键词"
-                  className="absolute right-1.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                  className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground cursor-pointer"
                 >
                   <X className="h-3 w-3" />
                 </button>
@@ -1386,7 +1386,7 @@ export function SimilarSitesExplorer({
               type="button"
               onClick={() => setSelectedCategoryId('')}
               className={cn(
-                'rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer',
+                'min-h-6 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer',
                 selectedCategoryId === ''
                   ? 'bg-foreground text-background'
                   : 'bg-background text-muted-foreground border border-border/60 hover:text-foreground',
@@ -1400,7 +1400,7 @@ export function SimilarSitesExplorer({
                 type="button"
                 onClick={() => setSelectedCategoryId((prev) => (prev === cat.id ? '' : cat.id))}
                 className={cn(
-                  'rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer',
+                  'min-h-6 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer',
                   selectedCategoryId === cat.id
                     ? 'bg-primary text-primary-foreground'
                     : 'bg-background text-muted-foreground border border-border/60 hover:text-foreground',
@@ -1429,7 +1429,7 @@ export function SimilarSitesExplorer({
                       type="button"
                       onClick={() => setSelectedTag((prev) => (prev.toLowerCase() === tag.toLowerCase() ? '' : tag))}
                       className={cn(
-                        'rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer border',
+                        'min-h-6 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer border',
                         active
                           ? 'border-primary bg-primary/15 text-primary font-semibold'
                           : 'border-border/60 bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground',

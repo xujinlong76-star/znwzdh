@@ -1487,7 +1487,7 @@ export function BookmarkImporter({
       <section aria-labelledby="mode-heading" className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="mode-heading" className="text-sm font-bold text-foreground">选择导入目标</h2>
-          <Link href="/favorites" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors">
+          <Link href="/favorites" className="inline-flex min-h-6 items-center gap-1 py-1 text-xs text-muted-foreground hover:text-primary transition-colors">
             查看我的收藏夹 <ArrowRight className="w-3 h-3" aria-hidden="true" />
           </Link>
         </div>

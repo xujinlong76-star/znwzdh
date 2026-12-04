@@ -692,7 +692,7 @@ export default function SearchHistoryPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
                         href={`/search?q=${encodeURIComponent(item.query)}`}
-                        className="line-clamp-2 break-words text-sm font-medium leading-snug text-foreground hover:text-primary hover:underline"
+                        className="inline-block min-h-6 py-0.5 line-clamp-2 break-words text-sm font-medium leading-snug text-foreground hover:text-primary hover:underline"
                         title={`再次搜索：${item.query}`}
                       >
                         {item.query}

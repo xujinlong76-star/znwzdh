@@ -114,7 +114,7 @@ export function ClockWidget({ config: _config }: { config?: Record<string, any> 
           <button
             type="button"
             onClick={() => setIsPomodoro(false)}
-            className={`px-2 py-0.5 rounded text-xs transition-colors cursor-pointer ${
+            className={`min-h-6 px-2.5 py-1 rounded text-xs transition-colors cursor-pointer ${
               !isPomodoro ? 'bg-background text-foreground font-semibold shadow-2xs' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -123,7 +123,7 @@ export function ClockWidget({ config: _config }: { config?: Record<string, any> 
           <button
             type="button"
             onClick={() => setIsPomodoro(true)}
-            className={`px-2 py-0.5 rounded text-xs transition-colors cursor-pointer ${
+            className={`min-h-6 px-2.5 py-1 rounded text-xs transition-colors cursor-pointer ${
               isPomodoro ? 'bg-background text-foreground font-semibold shadow-2xs' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -185,7 +185,7 @@ export function ClockWidget({ config: _config }: { config?: Record<string, any> 
                     setTotalSeconds(preset.seconds)
                     setPomodoroSeconds(preset.seconds)
                   }}
-                  className={`text-xs px-2 py-0.5 rounded-md border transition-colors disabled:opacity-50 cursor-pointer ${
+                  className={`min-h-6 text-xs px-2.5 py-1 rounded-md border transition-colors disabled:opacity-50 cursor-pointer ${
                     totalSeconds === preset.seconds
                       ? 'bg-primary/15 text-primary border-primary/30 font-semibold'
                       : 'border-border/40 text-muted-foreground hover:bg-muted'

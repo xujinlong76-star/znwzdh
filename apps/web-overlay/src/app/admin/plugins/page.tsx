@@ -782,7 +782,7 @@ export default function AdminPluginsPage() {
   const auditManifest = auditPluginItem ? (auditPluginItem.pendingManifest ?? auditPluginItem.manifest) : null
 
   return (
-    <Container as="main" id="main-content">
+    <Container>
       <div className="py-6 sm:py-10 space-y-6">
         {/* 顶部返回导航 */}
         <div className="flex items-center justify-between">
@@ -817,7 +817,7 @@ export default function AdminPluginsPage() {
             </button>
             <Link
               href="/marketplace"
-              className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
+              className="inline-flex min-h-6 items-center gap-1.5 py-1 text-xs text-primary hover:underline"
             >
               <span>访问插件市场前端</span>
               <ExternalLink className="w-3.5 h-3.5" />
@@ -949,7 +949,7 @@ export default function AdminPluginsPage() {
                   type="button"
                   aria-label="清除搜索"
                   onClick={() => setSearch('')}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-muted-foreground hover:text-foreground"
+                  className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden />
                 </button>
@@ -1375,7 +1375,7 @@ export default function AdminPluginsPage() {
                     onClick={() => setReviewStatus(tab)}
                     aria-pressed={reviewStatus === tab}
                     className={cn(
-                      'px-2 py-0.5 text-[11px] font-medium rounded-md transition-colors',
+                      'min-h-6 px-2.5 py-0.5 text-[11px] font-medium rounded-md transition-colors',
                       reviewStatus === tab ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
                     )}
                   >

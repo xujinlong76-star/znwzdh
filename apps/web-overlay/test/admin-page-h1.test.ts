@@ -46,7 +46,14 @@ describe('管理后台页级 h1（E2E awaitContentReady 的 SSR 锚点）', () =
   // 否则 e2e/helpers.ts 的 awaitContentReady 会一直等不到 main#main-content h1。
   it('admin/videos/[id]/categories 有页级 h1（动态标题）', () => {
     const src = readFileSync(join(appDir, 'admin/videos/[id]/categories/page.tsx'), 'utf8')
-    expect(src.match(/<h1\b/g) ?? []).toHaveLength(1)
+    // DS1204-D：成功态与 loadError 提前返回态各一个 h1（互斥分支，运行时恒单 h1；
+    // 旧断言按源码计数=1，错误态无 h1 时读屏与 E2E 锚点都落空）。锁：恰好 2 处，
+    // 且错误态标题在 loadError 分支内、成功态标题含「子分类管理」。
+    expect(src.match(/<h1\b/g) ?? []).toHaveLength(2)
     expect(src).toContain('子分类管理')
+    const errAt = src.indexOf('loadError && !navigation')
+    const errH1At = src.indexOf('子分类数据加载失败')
+    expect(errAt).toBeGreaterThan(-1)
+    expect(errH1At).toBeGreaterThan(errAt)
   })
 })

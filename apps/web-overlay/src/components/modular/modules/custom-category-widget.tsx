@@ -262,7 +262,7 @@ export function CustomCategoryWidget({ config }: { config?: Record<string, any> 
               key={tab.ref}
               onClick={() => setSelected(tab)}
               title={tab.siteCount === null ? tab.title : `${tab.title} · ${tab.siteCount} 个存活站点`}
-              className={`px-1.5 py-0.5 rounded text-xs truncate max-w-28 transition-colors ${
+              className={`min-h-6 px-2 py-1 rounded text-xs truncate max-w-28 transition-colors ${
                 active
                   ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold'
                   : 'text-muted-foreground hover:text-foreground'

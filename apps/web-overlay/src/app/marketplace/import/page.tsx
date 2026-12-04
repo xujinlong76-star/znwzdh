@@ -145,7 +145,7 @@ export default function MarketplaceImportPage() {
               href="/marketplace"
               className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1 rounded-md bg-background/60 hover:bg-background border border-border/60"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="h-6 w-6" />
               <span>返回插件市场</span>
             </Link>
           </div>
@@ -227,12 +227,12 @@ export default function MarketplaceImportPage() {
                 className="w-full h-9 rounded-md border border-border-strong bg-background px-2.5 text-base sm:text-sm font-mono"
               />
             </label>
-            <label className="flex items-end gap-2 text-xs pb-1.5">
+            <label className="flex min-h-11 items-center gap-2 text-xs">
               <input
                 type="checkbox"
                 checked={installNow}
                 onChange={(e) => setInstallNow(e.target.checked)}
-                className="w-3.5 h-3.5"
+                className="h-6 w-6"
               />
               <span>导入后立即安装</span>
             </label>

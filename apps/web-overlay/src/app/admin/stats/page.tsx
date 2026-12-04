@@ -412,7 +412,7 @@ export default function AdminStatsPage() {
             全站已收录站点近 {days} 天巡检通过率与平均网络往返耗时（毫秒）
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="min-h-[228px]">
           {loading && !health ? (
             <div className="py-12 text-center text-sm text-muted-foreground">正在加载趋势数据...</div>
           ) : loadError && !data ? (
@@ -436,7 +436,7 @@ export default function AdminStatsPage() {
             </CardTitle>
             <CardDescription>反映当前用户最迫切的需求与高频热搜意图</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="min-h-[340px]">
             {data?.topQueries && data.topQueries.length > 0 ? (
               <div className="rounded-lg border divide-y text-sm">
                 {data.topQueries.map((q, idx) => (
@@ -538,7 +538,7 @@ export default function AdminStatsPage() {
                         href={`/site/${s.id}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="font-medium hover:text-primary transition-colors flex items-center gap-1 truncate"
+                        className="inline-flex min-h-6 items-center gap-1 py-1 font-medium hover:text-primary transition-colors truncate"
                       >
                         {s.title}
                         <ExternalLink className="h-3 w-3 text-muted-foreground shrink-0" />

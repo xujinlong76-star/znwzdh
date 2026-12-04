@@ -506,7 +506,7 @@ export function WeatherPage() {
         <div>
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border/60 bg-card/70 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border/60 bg-card/70 px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>返回首页</span>
@@ -518,7 +518,7 @@ export function WeatherPage() {
 
       {/* 城市搜索：中文或拼音，候选 ≤10 条；搜索不可用时下方 8 城快选仍可用 */}
       <section ref={searchBoxRef} aria-label="城市搜索" className="relative">
-        <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 focus-within:ring-2 focus-within:ring-primary/40">
+        <div className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-3 focus-within:ring-2 focus-within:ring-primary/40">
           <Search className="w-4 h-4 text-muted-foreground shrink-0" />
           <input
             value={query}
@@ -548,7 +548,7 @@ export function WeatherPage() {
             }}
             placeholder="搜索城市（中文或拼音，如 南京 / nanjing）"
             aria-label="搜索城市"
-            className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+            className="h-11 w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
           {searching && <RefreshCw className="w-4 h-4 animate-spin text-muted-foreground shrink-0" />}
         </div>
@@ -604,7 +604,7 @@ export function WeatherPage() {
               key={c.key}
               type="button"
               onClick={() => selectCity({ id: c.key, name: c.name, region: c.region, country: c.key === 'tokyo' ? '日本' : c.key === 'sf' ? '美国' : '中国', timezone: c.timezone, latitude: c.latitude, longitude: c.longitude, builtin: true })}
-              className={`text-xs px-2 py-1 rounded-full border transition-colors ${
+              className={`inline-flex min-h-11 items-center text-xs px-3 py-1 rounded-full border transition-colors ${
                 pref.id === c.key
                   ? 'bg-primary/10 border-primary/40 text-primary'
                   : 'border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -654,7 +654,7 @@ export function WeatherPage() {
           </p>
           <button
             onClick={() => void load(pref.id, true)}
-            className="mt-1 text-sm text-primary hover:underline"
+            className="mt-1 inline-flex min-h-11 min-w-11 items-center justify-center px-3 text-sm text-primary hover:underline"
           >
             重试
           </button>
@@ -702,7 +702,7 @@ export function WeatherPage() {
                 <button
                   onClick={() => void load(pref.id, true)}
                   disabled={refreshing}
-                  className="text-xs px-2 py-1 rounded-full bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40 transition-colors disabled:opacity-50"
+                  className="inline-flex min-h-11 items-center text-xs px-3 py-1 rounded-full bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40 transition-colors disabled:opacity-50"
                   title="重新向上游取一次"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />

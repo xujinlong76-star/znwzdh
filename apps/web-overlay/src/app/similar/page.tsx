@@ -34,8 +34,8 @@ export async function generateMetadata({
 
 export default function SimilarSitesPage() {
   return (
-    <Container as="main" id="main-content">
-      <div className="py-6 sm:py-10 max-w-5xl mx-auto space-y-6">
+    <Container as="main" id="main-content" className="min-h-[100dvh]">
+      <div className="min-h-[85vh] py-6 sm:py-10 max-w-5xl mx-auto space-y-6">
         <Breadcrumbs
           items={[
             { label: '首页', path: '/' },

@@ -290,7 +290,7 @@ export const VideoCard = React.memo(function VideoCard({ item, priority = false 
                         type="button"
                         onClick={handleToggleWatchLater}
                         title={inWatchLater ? '已加入稍后再看' : '稍后再看'}
-                        className={`p-1.5 rounded-lg backdrop-blur-md transition-all duration-200 ${
+                        className={`p-2.5 rounded-lg backdrop-blur-md transition-all duration-200 ${
                             inWatchLater
                                 ? 'bg-primary text-primary-foreground shadow-md'
                                 : 'bg-black/60 text-white/80 hover:bg-black/85 hover:text-white'
@@ -302,7 +302,7 @@ export const VideoCard = React.memo(function VideoCard({ item, priority = false 
                         type="button"
                         onClick={handleSaveOffline}
                         title={isSavedOffline ? '已离线缓存' : '离线缓存'}
-                        className={`p-1.5 rounded-lg backdrop-blur-md transition-all duration-200 ${
+                        className={`p-2.5 rounded-lg backdrop-blur-md transition-all duration-200 ${
                             isSavedOffline
                                 ? 'bg-emerald-600 text-white shadow-md'
                                 : 'bg-black/60 text-white/80 hover:bg-black/85 hover:text-white'

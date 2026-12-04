@@ -384,7 +384,7 @@ function CopyButton({ text }: { text: string }) {
     <button
       type="button"
       onClick={copy}
-      className="inline-flex items-center text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted/80 transition-colors shrink-0"
+      className="inline-flex items-center text-muted-foreground hover:text-foreground p-2.5 rounded hover:bg-muted/80 transition-colors shrink-0"
       title={copied ? '已复制到剪贴板' : failed ? `复制失败：${copyFeedback.reason ?? ''}` : '复制网址'}
       aria-label="复制网址"
     >
@@ -541,7 +541,7 @@ const PackRowItem = memo(function PackRowItem({
           <button
             type="button"
             onClick={() => onToggleSelect(pack.slug)}
-            className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
+            className="inline-flex min-h-9 min-w-9 items-center justify-center text-muted-foreground hover:text-foreground transition-colors shrink-0"
             title={isSelected ? '取消选中' : '选中此包'}
           >
             {isSelected ? (
@@ -2774,7 +2774,7 @@ export function PluginUrlHealthPanel() {
                 <button
                   type="button"
                   onClick={() => setSearchTerm('')}
-                  className="absolute right-2 top-2.5 text-muted-foreground hover:text-foreground"
+                  className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
                   aria-label="清空搜索"
                 >
                   <X className="h-3 w-3" />
@@ -2875,7 +2875,7 @@ export function PluginUrlHealthPanel() {
             <button
               type="button"
               onClick={toggleSelectAll}
-              className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
+              className="inline-flex min-h-9 items-center gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
             >
               {selectedPacks.size === packs.length && packs.length > 0 ? (
                 <>

@@ -1,5 +1,5 @@
 import type { Repository } from "../repository.ts";
-import { findUserByIdentity, listUserIdentityAliases } from "./users.ts";
+import { findBetterAuthUserByIdentity, findUserByIdentity, listUserIdentityAliases } from "./users.ts";
 
 /**
  * 会话治理（T8）：sessions 表此前是全库零读写的死表——纯 JWT 会话无吊销面，
@@ -47,7 +47,14 @@ export async function isSessionRevoked(
   if (passwordVersion != null) {
     if (!userId) return true;
     const user = await findUserByIdentity(repo, userId);
-    if (!user || user.passwordVersion !== passwordVersion) return true;
+    if (user) {
+      if (user.passwordVersion !== passwordVersion) return true;
+    } else {
+      // ADR-0012 后新用户只存在于 better-auth 单数 user 表（复数 users 无行）：
+      // 回退查单数表比对 password_version，否则所有 better-auth 会话恒判吊销。
+      const baUser = await findBetterAuthUserByIdentity(repo, userId);
+      if (!baUser || baUser.passwordVersion !== passwordVersion) return true;
+    }
   }
   const row = (
     await repo.raw("SELECT revoked_at FROM sessions WHERE token = ? LIMIT 1", [token])

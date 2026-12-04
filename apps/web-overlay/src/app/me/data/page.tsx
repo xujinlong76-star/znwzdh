@@ -447,7 +447,7 @@ export default function MeDataPage() {
   )
 
   return (
-    <Container as="main" id="main-content" className="space-y-6 pt-3 pb-8 sm:pt-4 sm:pb-10">
+    <Container as="main" id="main-content" className="min-h-[100dvh] space-y-6 pt-3 pb-8 sm:pt-4 sm:pb-10">
       <CenterPageHeader
         title="数据与隐私"
         icon={ShieldCheck}
@@ -455,6 +455,8 @@ export default function MeDataPage() {
         description="你的收藏、搜索历史、画像、LLM 配置与金库元信息都归你所有：支持随时导出、从备份一键导入还原、按域精细化清理或彻底注销。"
       />
 
+      {/* DS1204-D：异步区预留 85vh，页脚初始在折叠线下，内容长高不再顶移页脚（CLS）。 */}
+      <div className="min-h-[85vh] space-y-6">
       {/* 本机隔离区：巡检承诺「原文已整份留档、可在这里对照找回」，这一节就是那个出口。
           放在登录态判断之外 —— 匿名访客的坏数据同样只在本机，登录后云端也帮不上。 */}
       <QuarantineZone />
@@ -759,6 +761,7 @@ export default function MeDataPage() {
           <MeDataDangerZone deleted={false} onDeleted={() => setState('deleted')} onError={setError} />
         </>
       )}
+      </div>
 
       <Footer />
     </Container>

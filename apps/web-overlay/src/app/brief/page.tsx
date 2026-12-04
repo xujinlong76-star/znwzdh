@@ -120,7 +120,7 @@ function SourceColumn({ source }: { source: HubHotlistSource }) {
           href={safeHref(source.homeUrl)}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+          className="inline-flex min-h-6 items-center gap-1 py-1 text-xs text-muted-foreground hover:text-foreground"
         >
           完整榜单 <ExternalLink className="h-3 w-3" aria-hidden />
         </a>
@@ -233,6 +233,7 @@ export default async function BriefPage() {
           <>
             {brief ? (
               <section aria-label="今日简报" className="rounded-2xl border bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-6">
+                <h1 className="sr-only">每日简报</h1>
                 <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1 font-medium text-foreground">
                     <Sparkles className="h-4 w-4 text-primary" aria-hidden /> 小猫猫每日简报
@@ -283,7 +284,7 @@ export default async function BriefPage() {
                   <h2 className="text-base font-semibold">
                     {brief.newSitesScope === 'today' ? '今日新收录' : '最近收录'}
                   </h2>
-                  <Link href="/hot?tab=new" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+                  <Link href="/hot?tab=new" className="inline-flex min-h-6 items-center gap-1 py-1 text-xs text-muted-foreground hover:text-foreground">
                     看新品榜 <ArrowRight className="h-3 w-3" aria-hidden />
                   </Link>
                 </div>

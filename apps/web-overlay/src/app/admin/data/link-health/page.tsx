@@ -254,7 +254,7 @@ export default function LinkHealthPage() {
                         checked={allSelected}
                         onChange={toggleAll}
                         aria-label="全选"
-                        className="h-4 w-4 align-middle"
+                        className="h-6 w-6 align-middle"
                       />
                     </th>
                     <th className="py-2 pr-3">站点</th>
@@ -276,7 +276,7 @@ export default function LinkHealthPage() {
                           checked={selected.has(item.siteId)}
                           onChange={() => toggleOne(item.siteId)}
                           aria-label={`选择 ${item.title}`}
-                          className="h-4 w-4 align-middle"
+                          className="h-6 w-6 align-middle"
                         />
                       </td>
                       <td className="max-w-[260px] py-2.5 pr-3">

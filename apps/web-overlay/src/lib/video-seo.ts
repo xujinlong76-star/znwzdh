@@ -6,7 +6,7 @@ function resolveChapterSec(ch: VideoChapter & { time?: number }): number {
   return chapterStartSec(ch)
 }
 
-export interface VideoSeoAuditReport {
+interface VideoSeoAuditReport {
   totalVideos: number
   indexableVideos: number
   excludedBrokenOrDisabled: number
@@ -624,14 +624,14 @@ function escapeXml(unsafe: string): string {
   })
 }
 
-export interface IndexNowSubmitOptions {
+interface IndexNowSubmitOptions {
   key?: string
   siteOrigin?: string
   keyLocation?: string
   fetchImpl?: typeof fetch
 }
 
-export interface IndexNowSubmitResult {
+interface IndexNowSubmitResult {
   submitted: number
   ok: boolean
   status?: number

@@ -524,9 +524,130 @@ export function bindSqlite(params: unknown[] = []): unknown[] {
   });
 }
 
-/** 把 `?` 占位符转成 PostgreSQL 的 `$1..$n` */
+/**
+ * 把 `?` 占位符转成 PostgreSQL 的 `$1..$n`。
+ *
+ * 只替换**真正的占位符**：单引号字符串字面量（`''` 为转义的单引号）、
+ * 双引号标识符、行注释与块注释里的 `?` 一律不动——
+ * 否则字面量里的 `?`（如 `LIKE '%?%'`、PG JSON 运算符 `?`/`?|`/`?&`）
+ * 会被错当成占位符，导致后续占位符整体错位一位、参数绑错位置。
+ * 值仍走绑定参数，不构成 SQL 注入；这里防的是查错数据 / 500。
+ *
+ * 注意：美元引用（`$$...$$` / `$tag$...$tag$`）同样按字面量跳过；
+ * 本仓 SQL 目前不用美元引用，但状态机里已覆盖，免得将来有人一用就错位。
+ */
+/** 值位置后必然跟值的关键字：出现在它后面的 `?` 是占位符而非 JSON 运算符 */
+const VALUE_KEYWORDS = new Set([
+  "select", "values", "set", "and", "or", "not", "in", "like", "ilike",
+  "between", "is", "case", "when", "then", "else", "returning", "as",
+  "distinct", "exists", "any", "some",
+]);
+
+/**
+ * 判定当前位置的 `?` 是 PG JSON 运算符还是占位符。
+ *
+ * 规则（按顺序）：
+ * 1. 后面紧跟 `|` / `&` → 一定是 `?|` / `?&` 运算符；
+ * 2. 前一个单词是值位置关键字（如 `SELECT ?`）→ 占位符；
+ * 3. 前一个有效字符能结束一个值（标识符、字面量、`]`、`)`）→ `?` 运算符；
+ * 4. 其余（前面是 `=`、`,`、`(` 等）→ 占位符。
+ * `out` 是已处理的前缀（字面量/注释已原样保留在里面），从它尾部反推上下文。
+ */
+function isJsonOperatorQuestionMark(out: string, nextChar: string | undefined): boolean {
+  if (nextChar === "|" || nextChar === "&") return true;
+  let end = out.length;
+  while (end > 0 && /\s/.test(out[end - 1]!)) end--;
+  if (end === 0) return false;
+  const lastChar = out[end - 1]!;
+  let wordStart = end;
+  while (wordStart > 0 && /[A-Za-z0-9_]/.test(out[wordStart - 1]!)) wordStart--;
+  const lastWord = out.slice(wordStart, end).toLowerCase();
+  if (lastWord && VALUE_KEYWORDS.has(lastWord)) return false;
+  return /[A-Za-z0-9_\"'\)\]]/.test(lastChar);
+}
+
 export function toPgSql(sqlText: string): string {
   let i = 0;
-  return sqlText.replace(/\?/g, () => "$" + ++i);
+  let out = "";
+  let pos = 0;
+  const len = sqlText.length;
+  while (pos < len) {
+    const ch = sqlText[pos]!;
+    // 美元引用：$$...$$ 或 $tag$...$tag$，整段按字面量跳过
+    if (ch === "$") {
+      const tagMatch = /^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/.exec(sqlText.slice(pos));
+      if (tagMatch) {
+        const tag = tagMatch[0];
+        const close = sqlText.indexOf(tag, pos + tag.length);
+        if (close !== -1) {
+          out += sqlText.slice(pos, close + tag.length);
+          pos = close + tag.length;
+          continue;
+        }
+      }
+    }
+    // 单引号字符串字面量：'' 是转义的单引号，不结束字面量
+    if (ch === "'") {
+      let j = pos + 1;
+      while (j < len) {
+        if (sqlText[j] === "'") {
+          if (sqlText[j + 1] === "'") {
+            j += 2;
+            continue;
+          }
+          break;
+        }
+        j++;
+      }
+      out += sqlText.slice(pos, Math.min(j + 1, len));
+      pos = Math.min(j + 1, len);
+      continue;
+    }
+    // 双引号标识符："?" 不是占位符；"" 是转义的双引号
+    if (ch === '"') {
+      let j = pos + 1;
+      while (j < len) {
+        if (sqlText[j] === '"') {
+          if (sqlText[j + 1] === '"') {
+            j += 2;
+            continue;
+          }
+          break;
+        }
+        j++;
+      }
+      out += sqlText.slice(pos, Math.min(j + 1, len));
+      pos = Math.min(j + 1, len);
+      continue;
+    }
+    // -- 行注释：到行尾为止
+    if (ch === "-" && sqlText[pos + 1] === "-") {
+      let j = pos + 2;
+      while (j < len && sqlText[j] !== "\n") j++;
+      out += sqlText.slice(pos, j);
+      pos = j;
+      continue;
+    }
+    // 块注释（含嵌套的 PG 风格不处理——本仓无嵌套注释）
+    if (ch === "/" && sqlText[pos + 1] === "*") {
+      const end = sqlText.indexOf("*/", pos + 2);
+      const j = end === -1 ? len : end + 2;
+      out += sqlText.slice(pos, j);
+      pos = j;
+      continue;
+    }
+    if (ch === "?") {
+      if (isJsonOperatorQuestionMark(out, sqlText[pos + 1])) {
+        out += "?";
+      } else {
+        out += "$" + ++i;
+      }
+      pos++;
+      continue;
+    }
+    out += ch;
+    pos++;
+  }
+  return out;
 }
 

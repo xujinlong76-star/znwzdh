@@ -363,7 +363,34 @@ async function siteIdPredicates(repo: Repository, column: string, ids: string[])
  * 排序在两方言里走不同写法（PG 的 `string_agg` 自带 ORDER BY，SQLite 的 `group_concat`
  * 没有），但**排序键与 `selectSitesSql` 的相关子查询逐字一致**——两条路径必须给出
  * 同一个标签顺序，否则同一个站点在 `getSite` 和列表接口里会「洗牌」。
+ *
+ * 硬性约束（R20）：column / from / expr / orderBy 只允许下面白名单里的
+ * 逐字常量（当前仅有的两条调用：标签聚合与分面聚合），非法值直接抛错。
+ * 这些片段是拼进 SQL 的、不能走绑定参数；新增聚合形态时先登记白名单。
  */
+const AGGREGATE_BY_SITE_ID_ALLOWLIST = {
+  column: new Set(["st.site_id", "sf.site_id"]),
+  from: new Set(["site_tags st JOIN tags t ON t.id = st.tag_id", "site_facets sf"]),
+  expr: new Set(["t.slug", "sf.facet_key || ':' || sf.facet_value"]),
+  orderBy: new Set(["t.slug", "sf.facet_key, sf.facet_value"]),
+} as const;
+
+function assertAggregateBySiteIdOpts(opts: {
+  column: string;
+  from: string;
+  expr: string;
+  orderBy: string;
+}): void {
+  const bad: string[] = [];
+  if (!AGGREGATE_BY_SITE_ID_ALLOWLIST.column.has(opts.column)) bad.push(`column=${opts.column}`);
+  if (!AGGREGATE_BY_SITE_ID_ALLOWLIST.from.has(opts.from)) bad.push(`from=${opts.from}`);
+  if (!AGGREGATE_BY_SITE_ID_ALLOWLIST.expr.has(opts.expr)) bad.push(`expr=${opts.expr}`);
+  if (!AGGREGATE_BY_SITE_ID_ALLOWLIST.orderBy.has(opts.orderBy)) bad.push(`orderBy=${opts.orderBy}`);
+  if (bad.length > 0) {
+    throw new Error(`非法的 aggregateBySiteId 片段（只允许白名单登记的常量）：${bad.join("；")}`);
+  }
+}
+
 async function aggregateBySiteId(
   repo: Repository,
   opts: {
@@ -378,6 +405,8 @@ async function aggregateBySiteId(
     ids: string[];
   },
 ): Promise<Map<string, string>> {
+  // R20：SQL 片段进查询前先过白名单——非法值直接抛错，不拼进 SQL。
+  assertAggregateBySiteIdOpts(opts);
   const out = new Map<string, string>();
   if (opts.ids.length === 0) return out;
   for (const pred of await siteIdPredicates(repo, opts.column, opts.ids)) {

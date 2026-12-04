@@ -187,10 +187,14 @@ export async function POST(request: Request) {
       )
     }
     console.error('Failed to run video harvest and rotation:', error)
+    // R30：5xx 一律只回通用文案 + requestId；err.message 只进服务端日志。
+    // 409 分支（harvest_in_progress / video_shrink_blocked）不在此列：
+    // 那是给管理员的明确操作指引（带 expectedCount），且非 5xx。
     return NextResponse.json(
       {
         success: false,
-        error: '自动采集与轮换执行失败'
+        error: '自动采集与轮换执行失败',
+        requestId: globalThis.crypto.randomUUID(),
       },
       { status: 500 }
     )

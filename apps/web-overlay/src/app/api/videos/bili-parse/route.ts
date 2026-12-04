@@ -138,9 +138,11 @@ export async function GET(request: NextRequest) {
       },
     })
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'B 站高清视频解析失败'
+    // R30：错误文案只回固定通用串；err.message 可能含上游细节/内网地址，
+    // 只进服务端日志，不出站（400 也一样，不只 5xx）。
+    console.error('Failed to parse bilibili video (GET):', err)
     return NextResponse.json(
-      { ok: false, code: 'parse_failed', error: message },
+      { ok: false, code: 'parse_failed', error: 'B 站高清视频解析失败' },
       { status: 400 }
     )
   } finally {
@@ -201,9 +203,10 @@ export async function POST(request: NextRequest) {
       },
     })
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'B 站高清视频解析失败'
+    // R30：与 GET 同口径——固定通用文案出站，err.message 只进服务端日志。
+    console.error('Failed to parse bilibili video (POST):', err)
     return NextResponse.json(
-      { ok: false, code: 'parse_failed', error: message },
+      { ok: false, code: 'parse_failed', error: 'B 站高清视频解析失败' },
       { status: 400 }
     )
   } finally {

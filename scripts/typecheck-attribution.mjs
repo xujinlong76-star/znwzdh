@@ -91,12 +91,28 @@ function shortSha(sha) {
 }
 
 function runTsc(cmd) {
+  // R15：--cmd= 是操作者自己的 CLI 参数（受信来源：调用者本人），
+  // 但语义是「执行一段 shell 命令串」，仍保留 shell:true；执行前验首词
+  // 白名单——只允许 tsc 入口（pnpm/node/npx/tsc），陌生命令直接拒掉。
+  assertAllowedTscCommand(cmd);
   try {
     // 命令可能带空格参数，用 shell 执行
     return execFileSync(cmd, { shell: true, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   } catch (error) {
     // tsc 有错误时退出码非 0，但 stdout/stderr 仍含完整输出
     return `${error?.stdout ?? ""}${error?.stderr ?? ""}`;
+  }
+}
+
+/** tsc 命令首词白名单（R15）：缺省值是 pnpm；--cmd= 只能换成同类入口。 */
+const TSC_COMMAND_ALLOWLIST = new Set(["pnpm", "node", "npx", "tsc"]);
+
+function assertAllowedTscCommand(cmd) {
+  const first = String(cmd ?? "").trim().split(/\s+/)[0] ?? "";
+  if (!TSC_COMMAND_ALLOWLIST.has(first)) {
+    throw new Error(
+      `typecheck-attribution：--cmd= 不在白名单内，拒绝执行：${JSON.stringify(first)}（只允许 pnpm/node/npx/tsc 开头的 tsc 调用）`,
+    );
   }
 }
 

@@ -171,15 +171,20 @@ describe('强类型单一真相模式注册表（VIEW_MODE_REGISTRY）', () => {
 describe('Cookie + localStorage 双写零闪烁 SSR 契约（view-mode-cookie）', () => {
   it('parseViewModeCookie 与 serializeViewModeCookie 正确编解码 7 种模式及历史别名', () => {
     expect(NAV_VIEW_MODE_COOKIE).toBe('nav_view_mode')
-    expect(NAV_VIEW_MODE_COOKIE_MAX_AGE_S).toBe(31536000)
+    expect(NAV_VIEW_MODE_COOKIE_MAX_AGE_S).toBe(15552000)
 
     for (const mode of VIEW_MODE_IDS) {
       expect(parseViewModeCookie(mode)).toBe(mode)
       expect(parseViewModeCookie(encodeURIComponent(mode))).toBe(mode)
       expect(serializeViewModeCookie(mode)).toBe(
-        `nav_view_mode=${encodeURIComponent(mode)}; Path=/; Max-Age=31536000; SameSite=Lax`,
+        `nav_view_mode=${encodeURIComponent(mode)}; Path=/; Max-Age=15552000; SameSite=Lax`,
       )
     }
+
+    // R29：https 部署时追加 Secure（测试环境非 https，默认不加；显式覆盖可测）
+    expect(serializeViewModeCookie(VIEW_MODE_IDS[0]!)).not.toContain('; Secure')
+    expect(serializeViewModeCookie(VIEW_MODE_IDS[0]!, { secure: true })).toContain('; Secure')
+    expect(serializeViewModeCookie(VIEW_MODE_IDS[0]!, { secure: false })).not.toContain('; Secure')
 
     expect(parseViewModeCookie('mini-chip')).toBe('minimal')
     expect(serializeViewModeCookie('mini-chip')).toContain('nav_view_mode=minimal;')

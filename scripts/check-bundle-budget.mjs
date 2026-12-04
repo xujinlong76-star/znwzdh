@@ -58,6 +58,7 @@
 import { readFileSync, statSync, existsSync, writeFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
+import { runInNewContext } from "node:vm";
 import { annotationLine, MAX_ANNOTATIONS } from "./vitest-github-reporter.mjs";
 
 const distDir = process.env.NEXT_DIST_DIR ?? ".next";
@@ -210,13 +211,16 @@ function collectTurbopack() {
   const loadRscManifest = (routeKey, rel) => {
     const p = join(appDir, "server", "app", rel, "page_client-reference-manifest.js");
     if (!existsSync(p)) return null;
-    // 该文件是 `globalThis.__RSC_MANIFEST["/route/page"] = {...}` 赋值脚本，
-    // 用 new Function 求值后取回对应路由（CLI 一次性进程，不担心全局污染）。
+    // 该文件是 `globalThis.__RSC_MANIFEST["/route/page"] = {...}` 赋值脚本。
+    // 不再用 new Function 求值（构建产物被污染会直接放大成本地代码执行）：
+    // 改走 node:vm 的全新隔离上下文——沙箱里没有 process/require，
+    // 产物代码只能往沙箱自己的 globalThis 上写 __RSC_MANIFEST，读完即弃。
+    // 超时 5s：产物异常大/异常结构时直接失败，不卡住门禁进程。
     const src = readFileSync(p, "utf8");
-    const factory = new Function(
-      `${src}\nreturn globalThis.__RSC_MANIFEST && globalThis.__RSC_MANIFEST[${JSON.stringify(routeKey)}];`,
-    );
-    return factory();
+    const sandbox = {};
+    runInNewContext(src, sandbox, { timeout: 5000 });
+    const manifest = sandbox.__RSC_MANIFEST;
+    return manifest ? manifest[routeKey] ?? null : null;
   };
 
   const loadAsyncChunks = (rel) => {

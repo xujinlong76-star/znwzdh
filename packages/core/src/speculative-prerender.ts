@@ -137,26 +137,51 @@ export function compileSpeculationRules(
 }
 
 /**
- * 将规则编译为可在 <head> 注入的 JSON 文本
+ * 将规则编译为可在 <head> 注入的 JSON 文本。
+ *
+ * 与 `jsonLdScript`（apps/web-overlay/src/lib/seo/json-ld.ts）同口径转义：
+ * `<`/`>`/`&`/U+2028/U+2029 一律转成 \uXXXX——裸 JSON.stringify 里的
+ * `</script>` 会提前关闭脚本上下文（XSS 越狱），U+2028/2029 是 JS 行终止符。
+ * 转义后 JSON.parse 回来与原文一致，规则语义不变。
  */
 export function renderSpeculationRulesScript(payload: SpeculationRulesPayload): string {
-  return JSON.stringify(payload, null, 2);
+  return JSON.stringify(payload, null, 2)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
 }
 
 /**
- * 针对不支持 Speculation Rules 的低版本浏览器提供 <link rel="prefetch/prerender"> 回退标签集
+ * 针对不支持 Speculation Rules 的低版本浏览器提供 <link rel="prefetch/prerender"> 回退标签集。
+ *
+ * URL 进双引号属性前先做属性转义（`"` → `&quot;` 等）：查询串里的 `"` 不会被
+ * WHATWG URL 解析器百分号编码，不转义就能打破 href="…" 属性。
+ * 调用方注意：返回的标签串只能由服务端模板 / React 注入，**不得直接 innerHTML
+ * 注入**（见文件头去留裁决——本库仅实验室演示用，生产代码不得调用）。
  */
 export function generateFallbackLinkTags(payload: SpeculationRulesPayload): string[] {
   const tags: string[] = [];
   if (payload.prerender?.[0]?.urls) {
     for (const url of payload.prerender[0].urls) {
-      tags.push(`<link rel="prerender" href="${url}" />`);
+      tags.push(`<link rel="prerender" href="${escapeHtmlAttribute(url)}" />`);
     }
   }
   if (payload.prefetch?.[0]?.urls) {
     for (const url of payload.prefetch[0].urls) {
-      tags.push(`<link rel="prefetch" href="${url}" />`);
+      tags.push(`<link rel="prefetch" href="${escapeHtmlAttribute(url)}" />`);
     }
   }
   return tags;
+}
+
+/** HTML 属性值转义：& < > " ' ——用于 href="…" 这类双引号属性上下文。 */
+function escapeHtmlAttribute(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }

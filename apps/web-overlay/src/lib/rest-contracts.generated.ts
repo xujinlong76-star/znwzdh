@@ -3125,18 +3125,6 @@ export interface SiteAuditApplyResponse {
 }
 
 /**
- * POST /api/warmup
- */
-export interface WarmupResponse {
-  ok: boolean;
-  reason?: string;
-  tookMs?: number;
-  model?: string;
-  dim?: number;
-  [key: string]: unknown;
-}
-
-/**
  * PATCH /api/me/settings
  */
 export interface MeSettingsResponse {
@@ -3849,7 +3837,6 @@ export interface RestContractRoutes {
   "POST /api/trash/{id}/restore": SitePayload;
   "POST /api/users/sync": OauthUserSyncResponse;
   "POST /api/vitals": undefined;
-  "POST /api/warmup": WarmupResponse;
   "POST /api/workspaces": WorkspaceCreateResponse;
   "POST /api/workspaces/{id}/members": WorkspaceMembersResponse;
   "PUT /api/sites/{id}/facets": SiteFacetsResponse;

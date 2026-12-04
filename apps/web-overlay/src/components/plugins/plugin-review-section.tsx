@@ -224,8 +224,8 @@ export function PluginReviewSection({
         title: title.trim() || undefined,
         content: content.trim() || undefined,
       })
-      if (res.success) {
-        toast.success(data.myReview ? '评价已更新' : '评价发布成功，感谢您的反馈！')
+      if (res.ok) {
+        toast.success(res.created ? '评价发布成功，感谢您的反馈！' : '评价已更新')
         setShowForm(false)
         await loadReviews()
       } else {

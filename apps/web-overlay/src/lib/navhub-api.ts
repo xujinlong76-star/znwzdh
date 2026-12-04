@@ -2249,6 +2249,12 @@ export interface HubPluginItem {
   pendingVersion?: string | null
   /** 待审新版完整清单（仅作者/管理员视图返回，公开接口已剥离，C-2） */
   pendingManifest?: PluginManifest
+  /** 驳回快照（B6，仅 ownerView 返回）：被驳回的版本/驳回前状态/时间/备注；
+   * 全为 null = 无待撤销的驳回。快照清单（rejectedManifest）永不返回。 */
+  rejectedVersion?: string | null
+  rejectedPrevStatus?: string | null
+  rejectedAt?: number | null
+  rejectedNote?: string | null
   aiAudit?: {
     score: number
     level: string
@@ -2666,6 +2672,13 @@ export async function reviewPlugin(
   return sendJson(`/api/plugins/${encodeURIComponent(slug)}/review`, 'POST', { action, note })
 }
 
+/** 撤销一次驳回（B6，仅管理员）：服务端按 rejected_* 快照恢复驳回前状态 */
+export async function undoPluginReject(
+  slug: string,
+): Promise<{ ok: boolean; plugin: HubPluginItem; action: string; restoredVersion: string | null }> {
+  return sendJson(`/api/plugins/${encodeURIComponent(slug)}/review/undo-reject`, 'POST', {})
+}
+
 /** 安装时冲突（D 批）：服务端 detectInstallConflicts 的返回形状 */
 export interface PluginInstallConflict {
   type: 'search-prefix' | 'site-url' | 'bundle-member'
@@ -2957,7 +2970,7 @@ export async function submitPluginReview(
   slug: string,
   input: { rating: number; title?: string; content?: string },
   identity?: string,
-): Promise<{ success: boolean; review: HubPluginReviewItem; stats: any }> {
+): Promise<{ ok: boolean; created: boolean; review: HubPluginReviewItem; stats: any }> {
   const effectiveIdentity = identity || (typeof window !== 'undefined' ? getIdentity() : undefined)
   return sendJson(
     `/api/plugins/${encodeURIComponent(slug)}/reviews`,

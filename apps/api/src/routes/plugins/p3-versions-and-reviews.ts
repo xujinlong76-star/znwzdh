@@ -243,7 +243,7 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
         // 批 B：评价写入落到 canonical 身份上——合并后旧身份发评价，安装门禁
         // 与评价归属都按 canonical 身份判定，不再 400、也不另起孤儿行。
         const who = await ctx.repo.resolveIdentity(identity);
-        const review = await ctx.repo.createPluginReview(
+        const { review, created } = await ctx.repo.createPluginReview(
           slug,
           who,
           {
@@ -260,14 +260,21 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
 
         const stats = await ctx.repo.getPluginReviewStats(review.pluginId);
 
-        reply.code(201);
+        // B7：新建 201、修改 200；成功信号与 B2 的 ok:true 口径一致，
+        // 不再回 {success:true}；created 字段显式区分新建/修改
+        //（前端据此切换“发布成功/已更新”文案，不再靠 myReview 猜）。
+        reply.code(created ? 201 : 200);
         return {
-          success: true,
+          ok: true,
+          created,
           review,
           stats,
         };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
+        // B7：并发重复创建撞 UNIQUE(plugin_id, identity) → 409，
+        // 客户端刷新后重试即走更新分支（200 + created:false）。
+        if (message.startsWith("评价提交冲突")) return conflict(reply, message);
         return badRequest(reply, message);
       }
     }

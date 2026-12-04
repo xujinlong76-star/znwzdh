@@ -18,6 +18,7 @@ import { Footer } from '@/components/footer'
 import {
   fetchAdminPlugins,
   reviewPlugin,
+  undoPluginReject,
   fetchPluginTelemetry,
   fetchPluginFunnel,
   fetchPluginGovernance,
@@ -69,6 +70,7 @@ import {
   Flag,
   PackageCheck,
   RotateCcw,
+  Undo2,
   FileCode,
   Sparkles,
   Crown,
@@ -765,6 +767,39 @@ export default function AdminPluginsPage() {
     }
   }
 
+  // 撤销驳回（B6）：仅管理员；服务端按 rejected_* 快照恢复驳回前状态。
+  // 版本驳回 → 待审版本恢复；整插件驳回 → 状态恢复为驳回前状态。
+  // 已有新版本提交 / 状态已变时服务端回 409；按钮只在恢复点有效时渲染。
+  const handleUndoReject = async (plugin: HubPluginItem) => {
+    const isVersionUndo = plugin.status === 'published' && plugin.rejectedPrevStatus === 'published'
+    const confirmText = isVersionUndo
+      ? `确定要撤销对「${plugin.name}」v${plugin.rejectedVersion} 的驳回吗？撤销后该版本将重新进入待审。`
+      : `确定要撤销对「${plugin.name}」的驳回吗？撤销后将恢复到驳回前状态。`
+    if (!confirm(confirmText)) {
+      return
+    }
+    const key = `plugin:${plugin.slug}:undo-reject`
+    setRowBusyKey(key, '撤销中…')
+    try {
+      const res = await undoPluginReject(plugin.slug)
+      toast.success(
+        isVersionUndo
+          ? `已撤销驳回，「${plugin.name}」v${res.restoredVersion ?? plugin.rejectedVersion} 已重新进入待审`
+          : `已撤销驳回，「${plugin.name}」已恢复到驳回前状态`,
+      )
+      void loadList()
+    } catch (err) {
+      toast.error('撤销驳回失败', {
+        description: err instanceof Error ? err.message : String(err),
+      })
+    } finally {
+      clearRowBusyKey(key)
+      // 版本驳回撤销后行在 published 待审区；整插件驳回撤销后行回到驳回前状态的 Tab
+      if (isVersionUndo) focusStatusTab('published')
+      else if (plugin.rejectedPrevStatus) focusStatusTab(plugin.rejectedPrevStatus)
+    }
+  }
+
   const renderKindIcon = (k: string) => {
     switch (k) {
       case 'site-pack':
@@ -1314,6 +1349,28 @@ export default function AdminPluginsPage() {
                         <RotateCcw className="w-3.5 h-3.5" />
                       )}
                       <span>{busyLabel(`plugin:${item.slug}:approve`) ?? (item.status === 'quarantined' ? '审核解封并上架' : '重新上架')}</span>
+                    </button>
+                  )}
+
+                  {/* B6：撤销驳回——仅当存在未撤销的驳回快照且恢复点仍有效时出现：
+                      整插件驳回（行在 rejected）或版本驳回（行在 published 且无新待审版）。
+                      已有新版本提交 / 状态已变时服务端回 409，此处不渲染。 */}
+                  {Boolean(item.rejectedPrevStatus) &&
+                    (item.status === 'rejected' ||
+                      (item.status === 'published' && item.rejectedPrevStatus === 'published' && !item.pendingVersion)) && (
+                    <button
+                      type="button"
+                      onClick={() => handleUndoReject(item)}
+                      disabled={isRowBusy(`plugin:${item.slug}:undo-reject`)}
+                      title={item.rejectedNote ? `驳回备注：${item.rejectedNote}` : undefined}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-sky-700 dark:text-sky-400 hover:bg-sky-500/10 rounded-lg border border-sky-500/30 transition-colors disabled:opacity-60"
+                    >
+                      {isRowBusy(`plugin:${item.slug}:undo-reject`) ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden />
+                      ) : (
+                        <Undo2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>{busyLabel(`plugin:${item.slug}:undo-reject`) ?? '撤销驳回'}</span>
                     </button>
                   )}
                 </div>

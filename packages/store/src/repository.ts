@@ -2281,6 +2281,11 @@ async revokeAllSessions(userId: string): Promise<number> {
     return pluginsRepo.reviewPlugin(this, slug, action, note, actor);
   }
 
+  /** 撤销一次驳回（B6）：按 rejected_* 快照恢复驳回前状态；无快照/已失效时抛错（路由转 409） */
+  async undoPluginReject(slug: string, actor?: pluginsRepo.PluginActor): Promise<pluginsRepo.PluginRecord> {
+    return pluginsRepo.undoPluginReject(this, slug, actor);
+  }
+
   /** 已上架插件复审：只刷新审核结论，不改变 published 状态 */
   async recordPluginAuditNote(slug: string, note: string | null, at?: number): Promise<pluginsRepo.PluginRecord> {
     return pluginsRepo.recordPluginAuditNote(this, slug, note, at);
@@ -2380,7 +2385,7 @@ async revokeAllSessions(userId: string): Promise<number> {
     identity: string,
     input: { rating: number; title?: string | null; content?: string | null },
     actor?: pluginsRepo.PluginActor,
-  ): Promise<pluginsRepo.PluginReviewRecord> {
+  ): Promise<{ review: pluginsRepo.PluginReviewRecord; created: boolean }> {
     return pluginsRepo.createPluginReview(this, slug, identity, input, actor);
   }
 

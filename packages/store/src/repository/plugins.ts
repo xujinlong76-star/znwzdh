@@ -222,6 +222,12 @@ function rowToPlugin(row: Record<string, any>): PluginRecord {
     pendingChangelog: row.pending_changelog == null ? null : String(row.pending_changelog),
     pendingVersion: row.pending_version == null ? null : String(row.pending_version),
     pendingManifest: parseJson<PluginManifest | null>(row.pending_manifest, null),
+    rejectedVersion: row.rejected_version == null ? null : String(row.rejected_version),
+    rejectedManifest: parseJson<PluginManifest | null>(row.rejected_manifest, null),
+    rejectedChangelog: row.rejected_changelog == null ? null : String(row.rejected_changelog),
+    rejectedPrevStatus: row.rejected_prev_status == null ? null : String(row.rejected_prev_status),
+    rejectedAt: row.rejected_at == null ? null : Number(row.rejected_at),
+    rejectedNote: row.rejected_note == null ? null : String(row.rejected_note),
     authorVerified: row.author_verified === true || Number(row.author_verified ?? 0) === 1,
     forkedFromSlug: row.forked_from_slug == null ? null : String(row.forked_from_slug),
     remixCount: Number(row.remix_count ?? 0),
@@ -1015,6 +1021,8 @@ export async function reviewPlugin(
            name = ?, description = ?, icon = ?, tags = ?, license = ?, homepage = ?,
            version = ?, manifest = ?,
            pending_version = NULL, pending_manifest = NULL, pending_changelog = NULL,
+           rejected_version = NULL, rejected_manifest = NULL, rejected_changelog = NULL,
+           rejected_prev_status = NULL, rejected_at = NULL, rejected_note = NULL,
            review_note = ?, reviewed_at = ?, updated_at = ?
          WHERE slug = ?`,
         [
@@ -1042,26 +1050,83 @@ export async function reviewPlugin(
       const changelog = existing.pendingChangelog?.trim() || note || "审核通过并上架";
       await repo.run(
         `UPDATE plugins SET status = ?, review_note = ?, reviewed_at = ?, published_at = ?,
-           pending_version = NULL, pending_manifest = NULL, pending_changelog = NULL, updated_at = ?
+           pending_version = NULL, pending_manifest = NULL, pending_changelog = NULL,
+           rejected_version = NULL, rejected_manifest = NULL, rejected_changelog = NULL,
+           rejected_prev_status = NULL, rejected_at = NULL, rejected_note = NULL, updated_at = ?
          WHERE slug = ?`,
         [status, note, now, now, now, slug],
       );
       await recordPluginVersion(repo, existing.id, existing.manifest, changelog, now);
     }
   } else if (action === "reject") {
+    // B6 撤销驳回：驳回时把被驳回的版本/状态原样存入 rejected_* 快照，undo 时据此恢复。
+    // 两种形态：① 已上架插件的待审新版本被驳回——pending_* 本会被清空丢弃，
+    // 改为先搬进 rejected_* 再清 pending_*；② 未上架插件被驳回——状态改为
+    // rejected，驳回前状态（pending/delisted/quarantined）存入 rejected_prev_status。
+    // 覆盖规则：① 版本驳回总是覆盖——已上架插件版本号严格递增，被驳回的必然
+    // 是新版本，旧快照留着会让 undo 恢复出错误的旧版本；② 整插件驳回时，
+    // 已有版本驳回快照（prev=published）则保留（版本恢复点优先），其余覆盖；
+    // review_note/reviewed_at 始终更新。
+    const hasOutstandingRejection = existing.rejectedPrevStatus != null;
+    const hasVersionRejection = existing.rejectedPrevStatus === "published";
     if (existing.status === "published" && existing.pendingVersion) {
-      await repo.run(
-        `UPDATE plugins SET pending_version = NULL, pending_manifest = NULL, pending_changelog = NULL,
-           review_note = ?, reviewed_at = ?, updated_at = ?
-         WHERE slug = ?`,
-        [note ? `新版本提交被驳回：${note}` : "新版本提交被驳回", now, now, slug],
-      );
+      if (hasOutstandingRejection && existing.rejectedVersion === existing.pendingVersion) {
+        await repo.run(
+          `UPDATE plugins SET pending_version = NULL, pending_manifest = NULL, pending_changelog = NULL,
+             review_note = ?, reviewed_at = ?, updated_at = ?
+           WHERE slug = ?`,
+          [note ? `新版本提交被驳回：${note}` : "新版本提交被驳回", now, now, slug],
+        );
+      } else {
+        await repo.run(
+          `UPDATE plugins SET pending_version = NULL, pending_manifest = NULL, pending_changelog = NULL,
+             rejected_version = ?, rejected_manifest = ?, rejected_changelog = ?,
+             rejected_prev_status = ?, rejected_at = ?, rejected_note = ?,
+             review_note = ?, reviewed_at = ?, updated_at = ?
+           WHERE slug = ?`,
+          [
+            existing.pendingVersion,
+            existing.pendingManifest ? JSON.stringify(existing.pendingManifest) : null,
+            existing.pendingChangelog ?? null,
+            "published",
+            now,
+            note ?? null,
+            note ? `新版本提交被驳回：${note}` : "新版本提交被驳回",
+            now,
+            now,
+            slug,
+          ],
+        );
+      }
     } else {
       status = "rejected";
-      await repo.run(
-        "UPDATE plugins SET status = ?, review_note = ?, reviewed_at = ?, updated_at = ? WHERE slug = ?",
-        [status, note, now, now, slug],
-      );
+      // 已是 rejected 时本次驳回无状态变迁：只更新备注/时间，不建快照
+      //（否则快照的 rejected_prev_status 会是 "rejected" 本身，undo 将无意义地恢复回 rejected）。
+      // 已有版本驳回快照时也保留：版本恢复点优先于本次整插件驳回。
+      if (hasOutstandingRejection && (hasVersionRejection || existing.status === "rejected")) {
+        await repo.run(
+          "UPDATE plugins SET status = ?, review_note = ?, reviewed_at = ?, updated_at = ? WHERE slug = ?",
+          [status, note, now, now, slug],
+        );
+      } else {
+        await repo.run(
+          `UPDATE plugins SET status = ?,
+             rejected_version = ?, rejected_manifest = NULL, rejected_changelog = NULL,
+             rejected_prev_status = ?, rejected_at = ?, rejected_note = ?,
+             review_note = ?, reviewed_at = ?, updated_at = ? WHERE slug = ?`,
+          [
+            status,
+            existing.version,
+            existing.status,
+            now,
+            note ?? null,
+            note,
+            now,
+            now,
+            slug,
+          ],
+        );
+      }
     }
   } else {
     status = "delisted";
@@ -1091,6 +1156,98 @@ export async function reviewPlugin(
       console.error("[plugins] 更新提醒发送失败（不阻断审核）:", err);
     }
   }
+  return updated;
+}
+
+/**
+ * 撤销一次驳回（B6）：把 reviewPlugin('reject') 存下的 rejected_* 快照恢复回去。
+ *
+ * 语义（写死在实现里，路由与管理台只透传）：
+ * - 谁可撤销：仅管理员（路由 scope=admin；仓库层不另设身份门禁，与 reviewPlugin 同口径）。
+ * - 撤销后状态：① 驳回的是已上架插件的待审新版本（快照 prev=published）——
+ *   pending_version/manifest/changelog 恢复为被驳回的版本，插件仍为 published，
+ *   相当于该版本重新回到待审；② 驳回的是未上架插件（快照 prev=pending/
+ *   delisted/quarantined）——status 恢复为驳回前状态，清单/版本原样不动
+ *   （reject 未动它们，无需恢复）。
+ * - 已有更新版本提交时不可撤销：① 情形下 pending_version 已非空（作者提交
+ *   了新版本）→ 409，撤销会覆盖新提交；② 情形下 status 已不是 rejected
+ *   （作者重提回 pending，或已上架）→ 409。
+ * - 不可重复撤销：成功一次后快照清空，第二次调即 409（无可撤销的驳回）。
+ * - 审计：记 `plugin.review.undo_reject`，diff 含 from/to 与恢复的版本。
+ * - 不发更新提醒：恢复的只是待审态/驳回前态，未产生新发布版本；
+ *   通知由路由层另行发送（kind=plugin_reject_undone）。
+ *
+ * 抛错口径（路由按前缀映射状态码）：`没有可撤销的驳回…` / `无法撤销驳回…`
+ * 一律由路由转为 409；其余错误原样上抛。
+ */
+export async function undoPluginReject(
+  repo: Repository,
+  slug: string,
+  actor?: PluginActor,
+): Promise<PluginRecord> {
+  const existing = await getPluginBySlug(repo, slug);
+  if (!existing) throw new Error(`插件不存在：${slug}`);
+  const prevStatus = existing.rejectedPrevStatus;
+  if (prevStatus == null) {
+    throw new Error("没有可撤销的驳回：该插件不存在待撤销的驳回记录");
+  }
+  const now = Date.now();
+  if (prevStatus === "published") {
+    // 驳回的是待审新版本：恢复点要求插件仍在 published 且无人提交新版本
+    if (existing.status !== "published") {
+      throw new Error(`无法撤销驳回：插件状态已变为 ${existing.status}，被驳回版本的恢复点已失效`);
+    }
+    if (existing.pendingVersion != null) {
+      throw new Error(`无法撤销驳回：已有新版本 v${existing.pendingVersion} 提交待审，撤销会覆盖新提交`);
+    }
+    if (existing.rejectedVersion == null || existing.rejectedManifest == null) {
+      throw new Error("无法撤销驳回：驳回快照不完整（缺少被驳回的版本清单）");
+    }
+    await repo.run(
+      `UPDATE plugins SET pending_version = ?, pending_manifest = ?, pending_changelog = ?,
+         rejected_version = NULL, rejected_manifest = NULL, rejected_changelog = NULL,
+         rejected_prev_status = NULL, rejected_at = NULL, rejected_note = NULL,
+         review_note = ?, reviewed_at = ?, updated_at = ?
+       WHERE slug = ?`,
+      [
+        existing.rejectedVersion,
+        JSON.stringify(existing.rejectedManifest),
+        existing.rejectedChangelog ?? null,
+        "驳回已撤销",
+        now,
+        now,
+        slug,
+      ],
+    );
+  } else {
+    // 驳回的是未上架插件：恢复点要求插件仍在 rejected（作者未重提、未上架）
+    if (existing.status !== "rejected") {
+      throw new Error(`无法撤销驳回：插件状态已变为 ${existing.status}，被驳回状态的恢复点已失效`);
+    }
+    await repo.run(
+      `UPDATE plugins SET status = ?,
+         rejected_version = NULL, rejected_manifest = NULL, rejected_changelog = NULL,
+         rejected_prev_status = NULL, rejected_at = NULL, rejected_note = NULL,
+         review_note = ?, reviewed_at = ?, updated_at = ?
+       WHERE slug = ?`,
+      [prevStatus, "驳回已撤销", now, now, slug],
+    );
+  }
+  const updated = await getPluginBySlug(repo, slug);
+  if (!updated) throw new Error("撤销驳回后无法读回");
+  await repo.audit({
+    actor: actor?.actor ?? "admin",
+    actorKind: actor?.actorKind,
+    action: "plugin.review.undo_reject",
+    target: slug,
+    diff: {
+      from: existing.status,
+      to: updated.status,
+      restoredVersion: existing.rejectedVersion ?? existing.version,
+      restoredPrevStatus: prevStatus,
+    },
+    ip: actor?.ip,
+  });
   return updated;
 }
 
@@ -2263,13 +2420,25 @@ function rowToPluginReview(row: Record<string, any>): PluginReviewRecord {
   };
 }
 
+/**
+ * 并发重复创建的冲突判定（B7）：plugin_reviews 有 UNIQUE(plugin_id, identity)，
+ * 两路并发新建同时查不到旧行、同时 INSERT 时输的一方撞唯一约束。
+ * SQLite 报 `UNIQUE constraint failed: plugin_reviews...`，PG 报
+ * `duplicate key value violates unique constraint "plugin_reviews_..."`。
+ */
+function isPluginReviewUniqueViolation(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  if (!message.includes("plugin_reviews")) return false;
+  return message.includes("UNIQUE constraint failed") || message.includes("duplicate key value violates unique constraint");
+}
+
 export async function createPluginReview(
   repo: Repository,
   slug: string,
   identity: string,
   input: { rating: number; title?: string | null; content?: string | null },
   actor?: PluginActor,
-): Promise<PluginReviewRecord> {
+): Promise<{ review: PluginReviewRecord; created: boolean }> {
   const plugin = await getPluginBySlug(repo, slug);
   if (!plugin) throw new Error(`插件不存在：${slug}`);
   const who = identity.trim().slice(0, 120);
@@ -2315,6 +2484,10 @@ export async function createPluginReview(
   const installedVersion = install && install.removedAt === null ? install.version : String(existingRow?.installed_version ?? "");
 
   const existing = existingRow ? { id: String(existingRow.id) } : null;
+  // B7：created 区分新建与修改（路由据此回 201/200）；并发重复创建撞唯一约束时
+  // 不静默改写为更新——那路请求按“新建”进来却发现行已存在，是明确的写冲突，
+  // 抛错由路由转为 409（客户端刷新后重试即走更新分支）。
+  const created = existing == null;
 
   let reviewId: string;
   if (existing) {
@@ -2325,10 +2498,17 @@ export async function createPluginReview(
     );
   } else {
     reviewId = randomUUID();
-    await repo.run(
-      "INSERT INTO plugin_reviews (id, plugin_id, identity, rating, title, content, installed_version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      [reviewId, plugin.id, who, rating, title, content, installedVersion, now, now],
-    );
+    try {
+      await repo.run(
+        "INSERT INTO plugin_reviews (id, plugin_id, identity, rating, title, content, installed_version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [reviewId, plugin.id, who, rating, title, content, installedVersion, now, now],
+      );
+    } catch (err) {
+      if (isPluginReviewUniqueViolation(err)) {
+        throw new Error("评价提交冲突：检测到同一用户的并发重复创建，请刷新后重试");
+      }
+      throw err;
+    }
   }
 
   await repo.audit({
@@ -2336,13 +2516,13 @@ export async function createPluginReview(
     actorKind: actor?.actorKind ?? "identity",
     action: "plugin.review.submit",
     target: slug,
-    diff: { rating, title, version: installedVersion },
+    diff: { rating, title, version: installedVersion, created },
     ip: actor?.ip,
   });
 
   const row = (await repo.raw("SELECT * FROM plugin_reviews WHERE id = ? LIMIT 1", [reviewId]))[0];
   if (!row) throw new Error("保存评价后无法读回");
-  return rowToPluginReview(row);
+  return { review: rowToPluginReview(row), created };
 }
 
 /**

@@ -395,6 +395,71 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
   app.post("/api/plugins/:slug/review", { config: { scope: "admin" } }, reviewHandler);
   app.patch("/api/plugins/:slug/review", { config: { scope: "admin" } }, reviewHandler);
 
+  /**
+   * 撤销一次驳回（B6）：仅管理员。
+   *
+   * 语义（仓库层 undoPluginReject 写死）：
+   * - 撤销后：驳回的是待审新版本 → 该版本恢复待审（pending_* 回填，仍 published）；
+   *   驳回的是未上架插件 → status 恢复为驳回前状态（pending/delisted/quarantined）。
+   * - 已有更新版本提交（新 pending）或状态已离开 rejected 时返回 409，不覆盖新提交。
+   * - 成功一次后快照清空，重复撤销返回 409；无驳回记录也返回 409。
+   * - 记审计 `plugin.review.undo_reject`，并通知作者（kind=plugin_reject_undone）。
+   * - 恢复的只是待审态/驳回前态，未产生新发布版本，不建语义索引、不发更新提醒。
+   */
+  app.post(
+    "/api/plugins/:slug/review/undo-reject",
+    { config: { scope: "admin" } },
+    async (req, reply) => {
+      const { slug } = req.params as { slug: string };
+      const callerAuth = (req as { auth?: { actor?: string; kind?: string } }).auth;
+      const transitionId = randomUUID();
+      try {
+        const result = await ctx.repo.withTransaction(async () => {
+          await ctx.repo.raw(
+            "SELECT id FROM plugins WHERE slug = ?" + ctx.repo.rowLockClause,
+            [slug],
+          );
+          const existing = await ctx.repo.getPluginBySlug(slug);
+          if (!existing) return { status: "missing" as const };
+          const restoredVersion = existing.rejectedVersion ?? existing.version;
+          const undone = await ctx.repo.undoPluginReject(slug, {
+            actor: callerAuth?.actor || "admin",
+            actorKind: callerAuth?.kind || "admin",
+            ip: req.ip,
+          });
+          const owner = existing.ownerIdentity ? await ctx.repo.resolveIdentity(existing.ownerIdentity) : null;
+          if (owner && owner !== ADMIN_NOTIFICATION_IDENTITY) {
+            const isVersionUndo = existing.rejectedPrevStatus === "published";
+            await ctx.repo.emitNotification({
+              identity: owner,
+              idempotencyKey: `plugin:${undone.id}:undo-reject:${transitionId}`,
+              kind: "plugin_reject_undone",
+              title: "插件驳回已撤销",
+              body: isVersionUndo
+                ? `「${undone.name}」v${restoredVersion} 的驳回已撤销，该版本已重新进入待审。`
+                : `「${undone.name}」的驳回已撤销，已恢复到驳回前状态。`,
+              link: `/marketplace/${encodeURIComponent(undone.slug)}/preview`,
+            });
+          }
+          return { status: "undone" as const, plugin: undone, restoredVersion };
+        });
+        if (result.status === "missing") return notFound(reply, `插件不存在: ${slug}`);
+        return {
+          ok: true,
+          plugin: publicPlugin(result.plugin, { ownerView: true }),
+          action: "undo_reject",
+          restoredVersion: result.restoredVersion,
+        };
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        if (message.startsWith("没有可撤销的驳回") || message.startsWith("无法撤销驳回")) {
+          return conflict(reply, message);
+        }
+        return badRequest(reply, message);
+      }
+    },
+  );
+
   /* ------------------------------------------------------------------ *
    * 安装、卸载生命周期
    * ------------------------------------------------------------------ */

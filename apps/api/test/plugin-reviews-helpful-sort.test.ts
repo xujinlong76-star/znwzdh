@@ -105,9 +105,10 @@ beforeAll(async () => {
   await ctx.repo.installPlugin("hs-review-pack", AUTHOR_LOW, { actor: AUTHOR_LOW, actorKind: "identity" });
   await ctx.repo.installPlugin("hs-review-pack", AUTHOR_MID, { actor: AUTHOR_MID, actorKind: "identity" });
   await ctx.repo.installPlugin("hs-review-pack", AUTHOR_HIGH, { actor: AUTHOR_HIGH, actorKind: "identity" });
-  lowId = (await ctx.repo.createPluginReview("hs-review-pack", AUTHOR_LOW, { rating: 1, content: "很差" })).id;
-  midId = (await ctx.repo.createPluginReview("hs-review-pack", AUTHOR_MID, { rating: 4, content: "还行" })).id;
-  highId = (await ctx.repo.createPluginReview("hs-review-pack", AUTHOR_HIGH, { rating: 5, content: "很好" })).id;
+  // B7：createPluginReview 返回 { review, created }，此处只取评价记录的 id。
+  lowId = (await ctx.repo.createPluginReview("hs-review-pack", AUTHOR_LOW, { rating: 1, content: "很差" })).review.id;
+  midId = (await ctx.repo.createPluginReview("hs-review-pack", AUTHOR_MID, { rating: 4, content: "还行" })).review.id;
+  highId = (await ctx.repo.createPluginReview("hs-review-pack", AUTHOR_HIGH, { rating: 5, content: "很好" })).review.id;
   // 票数：low 3 票、mid 1 票、high 0 票
   for (const voter of [VOTER_1, VOTER_2, VOTER_3]) {
     await ctx.repo.togglePluginReviewHelpful("hs-review-pack", lowId, voter);

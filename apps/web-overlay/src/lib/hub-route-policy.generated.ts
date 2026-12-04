@@ -232,6 +232,7 @@ export const HUB_ROUTES: readonly HubRouteEntry[] = [
   { method: "POST", path: "/api/plugins/:slug/report", scope: "public" },
   { method: "PATCH", path: "/api/plugins/:slug/review", scope: "admin" },
   { method: "POST", path: "/api/plugins/:slug/review", scope: "admin" },
+  { method: "POST", path: "/api/plugins/:slug/review/undo-reject", scope: "admin" },
   { method: "GET", path: "/api/plugins/:slug/reviews", scope: "public" },
   { method: "POST", path: "/api/plugins/:slug/reviews", scope: "public" },
   { method: "DELETE", path: "/api/plugins/:slug/reviews/:id", scope: "public" },

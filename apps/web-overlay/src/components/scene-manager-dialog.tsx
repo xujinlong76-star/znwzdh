@@ -34,12 +34,14 @@ import { useToast } from '@/components/ui/use-toast'
 import { getActiveTheme } from '@/lib/plugins/theme-runtime'
 import {
   applyScene,
+  buildFreshSceneSiteIndex,
   deleteActiveSceneFallback,
   getRegisteredSceneSiteIndex,
   rollbackSceneSwitch,
   sceneSwitchSuccessText,
 } from '@/lib/modular/scene-apply'
 import { buildLiveSceneDeps, buildLiveSceneDepsAsync } from '@/lib/modular/scene-apply-live'
+import { ensureHomeCategoriesLoaded } from '@/lib/modular/home-category-loader'
 import {
   MAX_USER_SCENES,
   browserUserSceneStorage,
@@ -91,7 +93,12 @@ export function SceneManagerDialog({
     const deps = scene.theme.skinSlug
       ? await buildLiveSceneDepsAsync(base)
       : buildLiveSceneDeps(base)
-    deps.siteIndex = getRegisteredSceneSiteIndex()
+    // flight 分片：场景应用前先取齐全部分类（同 scene-switcher），用取数
+    // 返回的最新分类直接建索引，不要读模块级索引（同根的时序竞态）。
+    const freshItems = await ensureHomeCategoriesLoaded()
+    deps.siteIndex = freshItems
+      ? buildFreshSceneSiteIndex(freshItems)
+      : getRegisteredSceneSiteIndex()
     return deps
   }, [theme, setTheme])
 

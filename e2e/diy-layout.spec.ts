@@ -725,13 +725,16 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     const dstBefore = await getCardIdsInBlock(dstBlock);
     expect(srcBefore.length).toBeGreaterThanOrEqual(4);
 
-    // 1) 从源区块左上角内边距空白区拉框覆盖前 2+ 张卡片
+    // 1) 从源区块卡片行左侧空隙拉框覆盖前 2+ 张卡片。
+    // 起点必须落在非交互空白处：区块头是区块拖拽抓手区，在头上按下会启动
+    // 区块拖拽而非框选（marquee 在拖拽层激活时直接放弃）。取 card0 左侧
+    // 内边距空隙、与卡片行同高处起手。
     const srcBlockBox = (await srcBlock.boundingBox())!;
     const card0Box = (await srcBlock.getByTestId('site-card').nth(0).boundingBox())!;
     const card1Box = (await srcBlock.getByTestId('site-card').nth(1).boundingBox())!;
 
-    const marqueeStartX = srcBlockBox.x + 6;
-    const marqueeStartY = Math.max(srcBlockBox.y + 4, card0Box.y - 6);
+    const marqueeStartX = Math.max(srcBlockBox.x + 3, card0Box.x - 8);
+    const marqueeStartY = card0Box.y + 8;
     const marqueeEndX = card1Box.x + card1Box.width - 6;
     const marqueeEndY = card1Box.y + card1Box.height - 4;
 

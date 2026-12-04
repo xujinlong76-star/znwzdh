@@ -66,11 +66,11 @@ export const VALID_CARD_DISPLAY_MODES: readonly CardDisplayMode[] = [
   'mini-chip',
 ] as const
 
-export type ViewModeGroup = 'featured' | 'visual' | 'productivity' | 'dense'
+type ViewModeGroup = 'featured' | 'visual' | 'productivity' | 'dense'
 
 export type ViewModeDiyHandleStyle = 'inline-compact' | 'overlay-corner' | 'bottom-dock'
 
-export interface ViewModeDiyBehavior {
+interface ViewModeDiyBehavior {
   /** 是否支持 DIY 拖拽与原位编排 */
   supported: boolean
   /** 编辑态手柄形态：极简列表/目录使用紧凑内联手柄，绝不出现大号悬浮条遮挡标题 */
@@ -125,8 +125,6 @@ export interface ViewModeConfig {
   isNew?: boolean
 }
 
-/** 兼容既有类型导出名 */
-export type CardDisplayModeMeta = ViewModeConfig
 
 function createDefaultItemsCalculator(previewRows: number, maxPreviewItems: number) {
   return (cols: number): number => {

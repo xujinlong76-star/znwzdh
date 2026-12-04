@@ -196,14 +196,14 @@ async function readRemoteSession(cookie: string): Promise<RemoteSession | null> 
   }
 }
 
-export interface AdminSessionResult {
+interface AdminSessionResult {
   ok: true
   session: { user: { id: string; email?: string | null; name?: string | null } }
   user: { id: string; email?: string | null; name?: string | null; role?: string }
   githubToken: string
 }
 
-export type AdminSessionFailure = { ok: false; error: string; status: number }
+type AdminSessionFailure = { ok: false; error: string; status: number }
 
 /**
  * 管理员会话校验——34 个受保护路由的唯一鉴权入口。

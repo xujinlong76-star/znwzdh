@@ -61,7 +61,7 @@ function getOnboardingDismissedSnapshot(): boolean {
   }
 }
 
-export interface OnboardingCardProps {
+interface OnboardingCardProps {
   /**
    * 「试试搜索」的焦点移交实现（可选）。
    *

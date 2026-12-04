@@ -32,7 +32,7 @@ import {
 } from '@/lib/link-pack'
 import { CheckCircle2, Copy, ExternalLink, Link2 } from 'lucide-react'
 
-export interface LinkPackDialogProps {
+interface LinkPackDialogProps {
   open: boolean
   /** 已选中的收藏（调用方从 LocalFavorite 映射：purpose 默认取简介/备注） */
   items: LinkPackItemInput[]

@@ -145,7 +145,7 @@ const KIND_LABELS: Record<string, string> = {
 // 标签云与 0 结果空态共用同一份，避免两处各写一套 drift。
 const HOT_TAGS = ['主题', '组合包', '深色', '工作台', '搜索', 'AI', '生活'] as const
 
-export interface PluginMarketBoardProps {
+interface PluginMarketBoardProps {
   /** 服务端取的默认视图主列表；null = 服务端没取到，挂载后由既有 effect 客户端取数 */
   initialItems: HubPluginItem[] | null
   initialTotal: number

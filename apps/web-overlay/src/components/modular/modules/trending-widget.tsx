@@ -64,7 +64,7 @@ export function visitLabel(visits: number | null): string {
   return String(Math.round(visits))
 }
 
-export interface RowMetric {
+interface RowMetric {
   kind: 'heat' | 'visits' | 'none'
   text: string
 }

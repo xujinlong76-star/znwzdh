@@ -40,7 +40,7 @@ const LazyQuickToolsBody = dynamic(
 
 export type TodayCenterTab = 'focus' | 'brief' | 'exam' | 'handoff' | 'widgets' | 'tools'
 
-export interface TodayCenterDialogProps {
+interface TodayCenterDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   todayContent: ReactNode

@@ -86,7 +86,7 @@ import { useExternalLinkTarget } from '@/lib/user-preferences'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { externalLinkRelAttr } from '@/lib/site-settings'
 
-export interface NavigationCategorySectionProps {
+interface NavigationCategorySectionProps {
   category: CategoryNode | (NavigationItem & { isCustom?: boolean })
   index: number
   totalCategories: number

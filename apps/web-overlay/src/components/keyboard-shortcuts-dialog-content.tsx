@@ -9,7 +9,7 @@ import {
 } from '@/registry/new-york/ui/dialog'
 import { Keyboard, Sparkles } from 'lucide-react'
 
-export interface KeyboardShortcutGroup {
+interface KeyboardShortcutGroup {
   title: string
   shortcuts: Array<{ key: string; desc: string }>
 }

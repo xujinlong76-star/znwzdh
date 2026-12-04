@@ -247,7 +247,7 @@ function LazyAppearanceQuickPopover({
   )
 }
 
-export interface NavigationToolbarProps {
+interface NavigationToolbarProps {
   siteConfig: SiteConfig
   onToggleSidebar: () => void
   isSidebarOpen: boolean

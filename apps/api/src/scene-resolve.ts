@@ -337,7 +337,9 @@ async function readSceneSummarySnapshot(ctx: AppContext): Promise<SceneSummaryRe
 function persistSceneSummarySnapshot(ctx: AppContext, result: SceneSummaryResult): void {
   const snapshot: SceneSummarySnapshot = { version: 1, builtAt: Date.now(), ...result };
   try {
-    void ctx.repo.setSystemState(SCENE_SUMMARY_STATE_KEY, snapshot).catch(() => undefined);
+    void ctx.repo.setSystemState(SCENE_SUMMARY_STATE_KEY, snapshot).catch(() => {
+      /* 写快照是 fire-and-forget 的进程内缓存持久化，失败不影响本次展开结果；下次成功写入会覆盖 */
+    });
   } catch {
     /* 写快照失败不影响本次结果 */
   }
@@ -423,7 +425,9 @@ export async function resolveSceneSummaries(
   }
   if (entry.result) {
     // 过了 TTL（或刚读的是旧快照）也不阻塞：旧结果先出，后台刷新；失败保留旧结果。
-    void refreshSceneSummaries(ctx, entry).catch(() => undefined);
+    void refreshSceneSummaries(ctx, entry).catch(() => {
+      /* 过期后后台刷新不阻塞：失败保留旧结果继续服务，下一次请求会重试刷新 */
+    });
     return entry.result;
   }
   return refreshSceneSummaries(ctx, entry);

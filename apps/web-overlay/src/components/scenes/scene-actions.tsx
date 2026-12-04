@@ -10,6 +10,7 @@ import {
   toggleFavoriteId,
   writeFavoriteIds,
 } from './scene-favorites'
+import { safeHref } from '@/lib/safe-url'
 
 /**
  * 场景页的交互件（P2）：
@@ -257,7 +258,7 @@ function GeneratePanel() {
                 {saving ? '保存中' : '保存并分享'}
               </button>
               {queryDirty ? (
-                <span className="text-xs text-amber-700 dark:text-amber-400">输入已改动，先点「生成」再保存</span>
+                <span className="text-xs text-pinned-foreground">输入已改动，先点「生成」再保存</span>
               ) : null}
               {shareId ? (
                 <a

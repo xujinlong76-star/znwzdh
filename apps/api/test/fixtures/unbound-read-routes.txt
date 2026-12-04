@@ -304,3 +304,18 @@ HEAD /api/admin/crawl/overview
 # AI 审核策略：固定 {ok,policy} 形状，待补 CrawlModerationPolicyResponse schema 后删除
 GET /api/admin/crawl-moderation/policy
 HEAD /api/admin/crawl-moderation/policy
+
+# ---- 场景包域读路由（scene 域新增，GET 响应 {ok,items/submission}，形状随场景包结构演进，待补 schema）----
+GET /api/admin/scene-submissions
+HEAD /api/admin/scene-submissions
+GET /api/me/scene-favorites
+HEAD /api/me/scene-favorites
+GET /api/scenes/g/{id}
+HEAD /api/scenes/g/{id}
+GET /api/scenes/submissions/mine
+HEAD /api/scenes/submissions/mine
+
+# ---- better-auth 会话端点（ADR-0012 P2）：治理字段形状已由 apps/api/test/auth-better-http.test.ts 逐字段锁定，无独立响应契约，待补 schema 后删除 ----
+GET /api/auth-nh/session
+HEAD /api/auth-nh/session
+HEAD /api/auth/*

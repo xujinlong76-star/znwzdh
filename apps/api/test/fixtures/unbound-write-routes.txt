@@ -108,3 +108,10 @@ POST /api/admin/crawl/moderation-gold-cases | 手工新增金标回执逐字段�
 POST /api/admin/crawl/moderation-gold-cases/{id}/annotations | 标注回执含状态推进结果，随双人一致性判定变化
 POST /api/admin/crawl/moderation-gold-cases/{id}/adjudicate | 仲裁回执固定为 gold_ready，但错误分支多样，待补 schema
 PUT /api/admin/crawl-moderation/policy | 策略回执固定为 {ok,policy} 形状，待补 CrawlModerationPolicyResponse schema 后删除本行
+
+# ---- 场景包域写路由（2026-12-04 新增，待补 schema）----
+POST /api/me/scene-favorites | 用户域场景收藏回执 {ok,items}，items 随场景包收藏结构演进，待补 SceneFavoritesResponse schema 后删除本行
+DELETE /api/me/scene-favorites/{sceneId} | 删除回执同 POST 的 {ok,items}，待补 SceneFavoritesResponse schema 后删除本行
+POST /api/scenes/generate | AI 场景生成：正文与步骤由模型按提示生成，降级分支切换可选字段，形状随模型输出变化
+POST /api/scenes/submissions | 场景包投稿回执含投稿状态与账本结果，随审核链路变化，待补 schema
+PATCH /api/admin/scene-submissions/{id} | 审核回执 {ok,submission}，submission 形状随场景包投稿结构演进，待补 schema 后删除本行

@@ -266,9 +266,8 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "PUT /api/vault/sync",
   // W339 竞写批 4 条新写路由（scope 登记与现状行为一致，零行为变更，实测无 session 状态码）：
   // - POST /api/scenes/generate → 200：AI 场景生成，handler 内 identityTrusted 可选
-  //   （不登录也能生成临时清单），save:false 写的是临时 detail 不落业务表；6/分钟限流。
-  //   save:true 自 W340-S1 起需身份：匿名 save:true→401（生成不受影响），
-  //   堵住原先匿名无界写 scene_generated 的 P1 缺口；scope 声明保持 public 不变。
+  //   （不登录也能生成临时清单），写的是临时 detail 不落业务表；10/分钟限流。
+  //   ⚠ 安全观察：匿名可写 AI 生成面，交总管/架构师评估是否加固，本单不收紧行为。
   // - POST /api/scenes/submissions → 400 MISSING_IDENTITY：handler 内要求身份，
   //   公开级只表示「登录前可见入口」，真正闸在处理器（与快照内用户域写面同口径）。
   // - POST/DELETE /api/me/scene-favorites → 401：identityOfRequest 签名身份校验，

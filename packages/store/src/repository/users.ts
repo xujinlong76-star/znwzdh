@@ -337,19 +337,53 @@ export async function createUserWithPassword(
   )[0];
   if (emailTaken) return { ok: false, reason: "email_taken" };
 
+  // DS1204-A7：登录已切 better-auth（读单数 user/account 表），注册若只写旧
+  // users 表，新用户永远登不进来。better-auth 侧同邮箱已存在（经 sign-up/email
+  // 直注册）时同样按 email_taken 处置，避免双写出两套凭据。
+  const baUserTable = repo.db.dialect === "pg" ? '"user"' : "user";
+  let baTablesReady = true;
+  try {
+    const baEmailTaken = (
+      await repo.raw(`SELECT id FROM ${baUserTable} WHERE email = ? LIMIT 1`, [email])
+    )[0];
+    if (baEmailTaken) return { ok: false, reason: "email_taken" };
+  } catch (err) {
+    // better-auth 四表未建（20261203 迁移前的老库）：跳过同步，迁移补建后由
+    // 20261205 补搬迁移兜底；其余错误不吞。
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!/no such table|does not exist/i.test(msg)) throw err;
+    baTablesReady = false;
+  }
+
   const id = randomUUID();
   const passwordHash = await hashPassword(input.password);
+  const now = Date.now();
   try {
     await repo.run(
       "INSERT INTO users (id, username, password_hash, role, email, avatar, source, email_verified, created_at) " +
         "VALUES (?,?,?,?,?,?,?,?,?)",
-      [id, username, passwordHash, "user", email, null, "local", 0, Date.now()],
+      [id, username, passwordHash, "user", email, null, "local", 0, now],
     );
   } catch (err) {
     // 并发注册撞唯一约束：转成可读原因，不把底层 SQL 错误透给前端
     const msg = err instanceof Error ? err.message : String(err);
     if (/users_username_idx|UNIQUE/i.test(msg)) return { ok: false, reason: "username_taken" };
     throw err;
+  }
+  if (baTablesReady) {
+    // 同步建 better-auth user + credential account（语义与 20261203 回填一致：
+    // 同 id、旧 scrypt 哈希原样存入由 verify 桥解析、account.created_at 为
+    // 「旧哈希 90 天拒签」起算点）。ON CONFLICT DO NOTHING 保幂等。
+    await repo.run(
+      `INSERT INTO ${baUserTable} (id, name, email, email_verified, image, created_at, updated_at, password_version) ` +
+        "VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
+      [id, username, email, 0, null, now, now, 0],
+    );
+    await repo.run(
+      "INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) " +
+        "VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
+      [`ba-register:${id}`, id, "credential", id, passwordHash, now, now],
+    );
   }
   const created = (await repo.raw("SELECT * FROM users WHERE id = ? LIMIT 1", [id]))[0];
   if (!created) throw new Error("注册后无法读回用户行");
@@ -397,6 +431,25 @@ export async function updateUserPassword(
     "UPDATE users SET password_hash = ?, password_version = password_version + 1 WHERE id = ?",
     [passwordHash, userId],
   );
+  if (changes > 0) {
+    // DS1204-A7：better-auth 登录校验 account.password，只改旧表会让旧密码
+    // 继续有效、新密码登不进来。同步 credential 行与 user.password_version
+    // （会话治理按版本吊销）。四表未建的老库跳过（同注册双写口径）。
+    try {
+      const baUserTable = repo.db.dialect === "pg" ? '"user"' : "user";
+      await repo.run(
+        "UPDATE account SET password = ?, updated_at = ? WHERE user_id = ? AND provider_id = 'credential'",
+        [passwordHash, Date.now(), userId],
+      );
+      await repo.run(
+        `UPDATE ${baUserTable} SET password_version = password_version + 1, updated_at = ? WHERE id = ?`,
+        [Date.now(), userId],
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!/no such table|does not exist/i.test(msg)) throw err;
+    }
+  }
   return changes > 0;
 }
 
@@ -406,5 +459,18 @@ export async function setUserEmailVerified(repo: Repository, userId: string): Pr
     "UPDATE users SET email_verified = 1 WHERE id = ?",
     [userId],
   );
+  if (changes > 0) {
+    // DS1204-A7：会话里的 emailVerified 来自 better-auth user 表，同步之。
+    try {
+      const baUserTable = repo.db.dialect === "pg" ? '"user"' : "user";
+      await repo.run(
+        `UPDATE ${baUserTable} SET email_verified = 1, updated_at = ? WHERE id = ?`,
+        [Date.now(), userId],
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!/no such table|does not exist/i.test(msg)) throw err;
+    }
+  }
   return changes > 0;
 }

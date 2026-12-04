@@ -45,6 +45,14 @@ export interface HealthResponse {
     cached: boolean;
     ttlMs: number;
   };
+  mail?: {
+    configured: boolean;
+    mode: "smtp" | "log";
+    ready: boolean;
+    describe: string;
+    detail: string;
+  };
+  warnings?: string[];
   [key: string]: unknown;
 }
 

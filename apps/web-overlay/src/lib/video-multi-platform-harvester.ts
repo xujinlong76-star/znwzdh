@@ -90,7 +90,7 @@ import { VIDEO_PLATFORM_REGISTRY, type PlatformCapabilityDescriptor } from './vi
 export { VIDEO_PLATFORM_REGISTRY }
 export type { PlatformCapabilityDescriptor }
 
-export interface DetectedPlatformResult {
+interface DetectedPlatformResult {
   platform: VideoPlatformType
   externalId: string
   canonicalUrl: string
@@ -110,7 +110,7 @@ export interface DetectedPlatformResult {
  * 顺序即优先级：表按数组序匹配，第一条命中的规则胜出（bilibili 的 BV 号
  * 强标识必须最先判，避免被 custom 兜底吃掉）。
  */
-export interface PlatformUrlRule {
+interface PlatformUrlRule {
   platform: VideoPlatformType
   /** 依序尝试；任一正则命中即调用 build */
   patterns: RegExp[]
@@ -286,7 +286,7 @@ function decodeHtmlEntities(input: string): string {
     .trim()
 }
 
-export interface ExtractedWebVideoMetadata {
+interface ExtractedWebVideoMetadata {
   title?: string
   description?: string
   thumbnailUrl?: string
@@ -440,7 +440,7 @@ export function extractOpenGraphAndJsonLdFromHtml(html: string): ExtractedWebVid
   return result
 }
 
-export interface MultiPlatformResolvedInfo {
+interface MultiPlatformResolvedInfo {
   title: string
   href: string
   description?: string

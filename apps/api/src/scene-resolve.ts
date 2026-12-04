@@ -173,6 +173,11 @@ export interface SceneDetailView {
   siteCount: number;
   /** 本页站点的最近更新时间（毫秒戳），供 sitemap lastmod；无站点时为 null */
   updatedAt: number | null;
+  /**
+   * 是否由「一句话生成」临时组装（非编辑清单）：true 时调用方须标注
+   * 「AI 生成·未审核」，不得与 24 个编辑场景混为一谈，也不进 sitemap。
+   */
+  generated?: boolean;
 }
 
 export interface SceneSummaryView {

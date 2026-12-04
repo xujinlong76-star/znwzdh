@@ -33,6 +33,7 @@ import {
 } from "../migrate.ts";
 import { migrateEventsReplayIndex } from "./events-replay.ts";
 import { migrateEventsNullSiteIdempotency } from "./events-null-site-idempotency.ts";
+import { migrateSceneSubmissions } from "./scene-submissions.ts";
 import { dedupeSitesV4 } from "../site-dedupe.ts";
 
 export interface MigrationRecord {
@@ -400,6 +401,16 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       await migrateBetterAuthAccountBackfill(db);
     },
     checksum: "v1_better_auth_account_backfill",
+  },
+  {
+    // 2026-12-04：场景包 UGC 投稿（P2 增长项）——用户投稿的标题/说明/步骤落库，
+    // 按条计经验（+200）。纯建表 + 索引、IF NOT EXISTS，无存量数据搬迁。
+    version: "20261204_scene_submissions",
+    name: "场景包投稿 scene_submissions 建表",
+    up: async (db: Db) => {
+      await migrateSceneSubmissions(db);
+    },
+    checksum: "v1_scene_submissions",
   },
 ];
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Heart, Link2, Loader2, Sparkles, Send, X } from 'lucide-react'
-import { readFavoriteIds, toggleFavoriteId, writeFavoriteIds, fetchServerFavoriteIds, pushServerFavorite, mergeFavoriteIds } from './scene-favorites'
+import { readFavoriteIds, toggleFavoriteId, writeFavoriteIds, fetchServerFavoriteIdsOnce, pushServerFavorite, mergeFavoriteIds } from './scene-favorites'
 
 /**
  * 场景页的交互件（P2）：
@@ -55,7 +55,7 @@ export function SceneFavoriteButton({
     // 登录态才合并到账号：无会话时 BFF 回 401，fetchServerFavoriteIds 返回 null，
     // 保持本机模式即可，不弹错误。
     void (async () => {
-      const server = await fetchServerFavoriteIds()
+      const server = await fetchServerFavoriteIdsOnce()
       if (cancelled || !server) return
       const merged = mergeFavoriteIds(local, server)
       writeFavoriteIds(merged)

@@ -77,13 +77,13 @@ export function captureCurrentSceneState(
   }
 }
 
-export interface SceneSwitchToast {
+interface SceneSwitchToast {
   title: string
   description?: string
   variant?: 'destructive'
 }
 
-export interface PerformSceneSwitchOpts {
+interface PerformSceneSwitchOpts {
   theme: string | undefined
   setTheme: (mode: string) => void
   save: (doc: UserScenesDoc) => boolean

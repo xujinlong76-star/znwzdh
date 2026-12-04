@@ -36,11 +36,11 @@ export interface CopilotReplyBody extends CopilotChatResponse {
   code?: string
 }
 
-export type CopilotStreamOutcome =
+type CopilotStreamOutcome =
   | { mode: 'stream'; final: CopilotReplyBody }
   | { mode: 'json'; final: CopilotReplyBody }
 
-export interface CopilotStreamOptions {
+interface CopilotStreamOptions {
   thinking?: boolean
   signal?: AbortSignal
   onDelta?: (text: string) => void

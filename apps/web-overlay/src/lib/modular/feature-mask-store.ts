@@ -53,7 +53,7 @@ export interface FeatureMaskState {
   bypassMaskTemporarily: boolean // 临时透视完整版（不丢失掩码配置）
 }
 
-export interface UserFeatureMaskStore extends FeatureMaskState {
+interface UserFeatureMaskStore extends FeatureMaskState {
   removeFeature: (item: Omit<TrashItem, 'deletedAt'> & { deletedAt?: number }) => void
   restoreFeature: (id: string) => TrashItem | null
   undoLastRemove: () => TrashItem | null
@@ -66,7 +66,7 @@ export interface UserFeatureMaskStore extends FeatureMaskState {
 export const FEATURE_MASK_STORAGE_KEY = 'navhub_feature_mask_v1'
 export const NAV_PRUNED_IDS_KEY = 'nav_pruned_ids'
 
-export interface FeatureCatalogDefinition {
+interface FeatureCatalogDefinition {
   id: string
   level: FeatureGranularityLevel
   title: string
@@ -737,7 +737,7 @@ export function isFeaturePruned(state: FeatureMaskState, featureId: string): boo
   return state.hiddenFeatures.includes(norm)
 }
 
-export interface PrunedSearchRecallResult {
+interface PrunedSearchRecallResult {
   count: number
   matchedTrashItems: TrashItem[]
   matchedPrunedSiteIds: string[]
@@ -862,7 +862,7 @@ function getFeatureMaskDerived(state: FeatureMaskState): FeatureMaskDerivedCache
   return derivedCache
 }
 
-export interface CardFeatureMaskSnapshot {
+interface CardFeatureMaskSnapshot {
   effectiveCardElements: CardElementsMask
   tooltipsHidden: boolean
 }

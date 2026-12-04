@@ -883,6 +883,8 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
       onTogglePin: (siteId: string) => void
       onPeek: (item: NavigationSubItem) => void
       displayedIds: string[]
+      /** 该容器全量站点 id（未折叠）：拖拽决策与写回必须按全量算，见下 */
+      fullDisplayedIds?: string[]
       onMoveCard: (cardId: string, direction: CardMoveDirection) => void
     },
   ) => {
@@ -916,6 +918,31 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     const nodes: BlockItemNode[] = resolveBlockItemNodes(override, allIds, trashedFolderSiteIds)
     containerIdsRef.current.set(opts.sourceCategoryId, allIds)
     const nodeIds = nodes.map((n) => n.id)
+
+    /**
+     * 拖拽数据挂全量（1.2/3.3 根因修复）：
+     * displayedIds/displayedSiteIds 原先是折叠渲染窗口（7 站子组只剩 4 项），
+     * 拖拽决策拿它当容器全量算落点、写回时又拿它当全量顺序——一次跨容器移动
+     * 就把窗口外的站点永久挤出 siteOrder。窗口恒为全量的前缀，渲染位置下标
+     * 与全量下标一致，改挂全量后既有索引语义不变、写回也不再丢站。
+     * 非编辑态不算（拖拽数据用不到），避免只读渲染多一次解析。
+     */
+    const fullSiteIds =
+      isEditingLayout && dragKit ? [...(opts.fullDisplayedIds ?? opts.displayedIds)] : allIds
+    if (inlineMap && override?.itemOrder && isEditingLayout && dragKit) {
+      for (const n of override.itemOrder) {
+        const ids = n.kind === 'site' ? [n.siteId] : n.siteIds
+        for (const sid of ids) {
+          if (!siteById.has(sid) && inlineMap[sid] && !fullSiteIds.includes(sid)) {
+            fullSiteIds.push(sid)
+          }
+        }
+      }
+    }
+    const fullNodeIds =
+      isEditingLayout && dragKit
+        ? resolveBlockItemNodes(override, fullSiteIds, trashedFolderSiteIds).map((n) => n.id)
+        : nodeIds
 
     return nodes.map((node, nodeIndex) => {
       if (node.kind === 'folder') {
@@ -971,8 +998,8 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
           sourceCategoryId: category.id,
           containerId: opts.sourceCategoryId,
           index: nodeIndex,
-          displayedIds: nodeIds,
-          displayedSiteIds: allIds,
+          displayedIds: fullNodeIds,
+          displayedSiteIds: fullSiteIds,
           isCustomContainer: isCustom,
         }
         return (
@@ -1033,8 +1060,8 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
         sourceCategoryId: category.id,
         containerId: opts.sourceCategoryId,
         index: nodeIndex,
-        displayedIds: nodeIds,
-        displayedSiteIds: allIds,
+        displayedIds: fullNodeIds,
+        displayedSiteIds: fullSiteIds,
         isCustomContainer: isCustom,
       }
       return (
@@ -1754,6 +1781,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                   onTogglePin: handleTogglePinDirect,
                                   onPeek: handlePeekDirect,
                                   displayedIds: directDisplayedIds,
+                                  fullDisplayedIds: filteredDirectItems.map((item) => item.id),
                                   onMoveCard: handleMoveCardDirect,
                                 })}
 
@@ -1855,6 +1883,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                         onTogglePin,
                                         onPeek,
                                         displayedIds,
+                                        fullDisplayedIds: sortedSubItems.map((item) => item.id),
                                         onMoveCard,
                                       })}
                                     </div>

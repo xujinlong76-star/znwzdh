@@ -46,7 +46,7 @@ const ROLE_BADGES: Record<
   viewer: { label: '只读', color: 'text-muted-foreground bg-muted border-border' },
 }
 
-export interface WorkspaceSwitcherMenuProps {
+interface WorkspaceSwitcherMenuProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   workspaces: HubWorkspace[]

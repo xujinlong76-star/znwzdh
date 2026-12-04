@@ -11,7 +11,7 @@ import type { CopyResult } from '@/lib/clipboard'
  * 不能只挂在 toast 上。确认与失败原因都要回到触发按钮自身，toast 可以继续发，
  * 但不能是唯一通道。
  */
-export type CopyFeedback = { state: 'idle' | 'copied' | 'failed'; reason: string | null }
+type CopyFeedback = { state: 'idle' | 'copied' | 'failed'; reason: string | null }
 
 export const IDLE_COPY_FEEDBACK: CopyFeedback = { state: 'idle', reason: null }
 

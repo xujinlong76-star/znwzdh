@@ -23,7 +23,7 @@ export type CrdtSyncStatus = 'synced' | 'syncing' | 'offline' | 'error'
 
 const BROADCAST_CHANNEL_NAME = 'navhub-crdt-sync-channel'
 
-export interface UseCrdtRoamingOptions {
+interface UseCrdtRoamingOptions {
   /**
    * false 时不拉取云端、不派发操作（本地 Store 与跨标签页通道仍建，
    * 但不产生任何网络请求）。默认 true：不传参的调用方行为与之前完全一致。

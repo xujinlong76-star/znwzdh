@@ -33,7 +33,7 @@ import {
 } from '@/lib/favorites-trash'
 import type { FavoritesApi } from '@/hooks/useFavorites'
 
-export interface FavoritesFolderManager {
+interface FavoritesFolderManager {
   newFolderName: string
   setNewFolderName: Dispatch<SetStateAction<string>>
   folderBusy: boolean

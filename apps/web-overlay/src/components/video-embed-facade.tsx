@@ -36,7 +36,7 @@
 import { useState } from 'react'
 import { Play } from 'lucide-react'
 
-export interface VideoEmbedFacadeProps {
+interface VideoEmbedFacadeProps {
   /** 已通过 safeSrc 白名单校验的内嵌地址 */
   embedUrl: string
   title: string

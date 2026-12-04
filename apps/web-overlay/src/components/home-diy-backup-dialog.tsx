@@ -80,7 +80,7 @@ import { trackVaultEvent, type VaultResultCode } from '@/lib/navhub-api'
 import { newRequestGate, settleLatest } from '@/lib/latest-request'
 import { cn } from '@/lib/utils'
 
-export interface HomeDIYBackupDialogProps {
+interface HomeDIYBackupDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   /* ---- 由 useHomeDIY 注入（组件不持有 DIY 状态） ---- */

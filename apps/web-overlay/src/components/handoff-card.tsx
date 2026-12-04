@@ -52,7 +52,7 @@ const CRDT_CLIENT_ID_KEY = 'navhub_crdt_client_id'
 
 export type HandoffCloudStatus = 'idle' | 'loading' | 'ready' | 'error'
 
-export interface HandoffCardProps {
+interface HandoffCardProps {
   /** 云端视频进度（D 组接线后传入；未传 = 只有本机数据） */
   cloudProgress?: HandoffVideoProgress[]
   /** 最近打开（D 组接线后传入） */

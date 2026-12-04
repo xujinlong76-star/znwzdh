@@ -30,7 +30,7 @@ import { useHomeDIY } from '@/lib/modular/use-home-diy'
 import { useToast } from '@/components/ui/use-toast'
 import type { HubPluginItem } from '@/lib/navhub-api'
 
-export interface PluginSpotlightDialogProps {
+interface PluginSpotlightDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   items: HubPluginItem[] | null

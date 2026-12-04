@@ -16,7 +16,7 @@ import {
 } from '@/registry/new-york/ui/dialog'
 import { HomeDramaCinema, type CinemaInitialData } from '@/components/home-drama-cinema'
 
-export interface DramaMiniDialogProps {
+interface DramaMiniDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   initial?: CinemaInitialData

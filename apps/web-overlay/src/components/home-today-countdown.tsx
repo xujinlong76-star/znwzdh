@@ -41,7 +41,7 @@ const TICK_MS = 30_000
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
 
-export interface HomeTodayCountdownProps {
+interface HomeTodayCountdownProps {
   /**
    * 目标时刻：ISO 字符串或 Date。调用方负责提供已核实的时刻；
    * 组件不推导、不补默认值。无效值（解析出 NaN）渲染 null，

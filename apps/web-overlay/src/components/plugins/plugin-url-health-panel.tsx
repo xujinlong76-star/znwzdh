@@ -152,7 +152,7 @@ export interface HealthTrendPoint {
   broken: number | null
 }
 
-export interface HealthTrendResult {
+interface HealthTrendResult {
   ok: boolean
   slug: string
   points: HealthTrendPoint[]
@@ -165,7 +165,7 @@ export interface HealthTrendResult {
 }
 
 /** 单站点深度取证结果（POST /:slug/url-deep-diagnose） */
-export interface DeepDiagnoseResult {
+interface DeepDiagnoseResult {
   ok: boolean
   slug: string
   diagnosis: {

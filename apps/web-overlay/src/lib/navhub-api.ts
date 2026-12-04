@@ -83,7 +83,7 @@ export interface HubSiteRelation {
   sourceSite?: HubSite | null
 }
 
-export interface HubSiteRelationsPayload {
+interface HubSiteRelationsPayload {
   siteId: string
   siteTitle: string
   outgoing: HubSiteRelation[]
@@ -445,7 +445,7 @@ async function degrade<T>(fallback: T, run: () => Promise<T>, onDegraded?: Degra
 
 /* ------------------------------ 检索 ------------------------------ */
 
-export interface SearchParams {
+interface SearchParams {
   q: string
   limit?: number
   /** 分页偏移（0 = 第一页） */
@@ -841,7 +841,7 @@ export async function fetchTrending(limit = 20, onDegraded?: DegradedHandler): P
 }
 
 /** 热度榜 + 上次重算时刻。返回形状与 fetchTrending 的 HubSite[] 不同，调用方按需取用。 */
-export interface TrendingMeta {
+interface TrendingMeta {
   sites: HubSite[]
   /** 上次热度重算时刻（epoch 毫秒）；无事件行时 null，不编造 */
   recomputedAt: number | null
@@ -882,7 +882,7 @@ export interface HubHyperbolicHit {
   sameCategory: boolean
 }
 
-export interface HubHyperbolicPayload {
+interface HubHyperbolicPayload {
   hits: HubHyperbolicHit[]
   /**
    * 口径声明，不是装饰：
@@ -1061,7 +1061,7 @@ export interface HubSimilarTargetProfile {
   decision?: HubSimilarDecisionAttributes
 }
 
-export interface HubSimilarSitesSummary {
+interface HubSimilarSitesSummary {
   totalFound: number
   sameCategoryCount: number
   crossCategoryCount: number
@@ -1216,7 +1216,7 @@ export type HubFavorite = LiteralKeys<FavoritesListResponse['items'][number]> & 
 /** 云端收藏接口的返回形状（listFavorites / 同步结果共用） */
 export type HubFavoriteFolder = FavoritesListResponse['folders'][number]
 
-export interface HubFavoritesPayload {
+interface HubFavoritesPayload {
   items: HubFavorite[]
   folders: HubFavoriteFolder[]
 }
@@ -1376,7 +1376,7 @@ export interface MyExamSyncOp {
   at?: number
 }
 
-export interface HubExamFollowItem {
+interface HubExamFollowItem {
   examId: string
   checked: string[]
   createdAt: number
@@ -1623,7 +1623,7 @@ export interface HubFavoriteTrashItem {
   folderName: string | null
 }
 
-export interface HubFavoriteTrashList {
+interface HubFavoriteTrashList {
   items: HubFavoriteTrashItem[]
   total: number
 }
@@ -1647,7 +1647,7 @@ export async function listFavoriteTrash(
   }, onDegraded)
 }
 
-export type RestoreFavoriteTrashResult =
+type RestoreFavoriteTrashResult =
   | { ok: true; folderLost: boolean }
   | { ok: false; message: string; siteGone: boolean }
 
@@ -1672,7 +1672,7 @@ export async function restoreFavoriteTrash(siteId: string): Promise<RestoreFavor
   }
 }
 
-export interface RestoreFavoriteTrashBatchResult {
+interface RestoreFavoriteTrashBatchResult {
   restored: string[]
   failed: Array<{ siteId: string; error: string }>
 }
@@ -1957,9 +1957,9 @@ export async function fetchCloudVault(identity: string, onDegraded?: DegradedHan
  *  - VAULT_CLEARED：云端那份已被清除（或在别处注销），本机版本号指向不存在的备份 → 拉取是空循环，正确动作是以 version=0 重建；
  *  - VERSION_CONFLICT：云端仍有内容且版本被推进 → 正确动作是先拉取再合并推送。
  */
-export type VaultConflictCode = 'VAULT_CLEARED' | 'VERSION_CONFLICT'
+type VaultConflictCode = 'VAULT_CLEARED' | 'VERSION_CONFLICT'
 
-export interface VaultSaveOutcome {
+interface VaultSaveOutcome {
   ok: boolean
   version?: number
   updatedAt?: number
@@ -2030,7 +2030,7 @@ export async function saveCloudVault(
  * 旧实现把任何 2xx 一律折成 true，于是 UI 能对从未存在过的备份宣称「已删除」——
  * 用户会以为自己拥有一份其实没有的备份。这里把事实原样穿上来。
  */
-export type CloudVaultDeleteOutcome =
+type CloudVaultDeleteOutcome =
   | { ok: true; deleted: boolean }
   | { ok: false; status?: number; error: string }
 
@@ -2180,7 +2180,7 @@ export async function fetchPluginTelemetry(): Promise<HubPluginTelemetryMetrics 
   )
 }
 
-export interface HubPluginBundleMember {
+interface HubPluginBundleMember {
   slug: string
   kind: string
   name: string | null
@@ -3041,7 +3041,7 @@ export async function reportPluginReview(
 
 /* ------------------------------ 治理 / 漏斗 / 短链 ------------------------------ */
 
-export interface HubPluginFunnelDay {
+interface HubPluginFunnelDay {
   date: string
   views: number
   installClicks: number
@@ -3224,7 +3224,7 @@ export const VAULT_RESULT_CODES = [
   'version_unknown',
 ] as const
 
-export type VaultTelemetryKind = (typeof VAULT_TELEMETRY_KINDS)[number]
+type VaultTelemetryKind = (typeof VAULT_TELEMETRY_KINDS)[number]
 export type VaultTelemetryOutcome = (typeof VAULT_TELEMETRY_OUTCOMES)[number]
 export type VaultResultCode = (typeof VAULT_RESULT_CODES)[number]
 
@@ -3280,9 +3280,9 @@ export const SETTINGS_HANDOFF_TELEMETRY_OUTCOMES = ['success', 'failed'] as cons
 /** 失败成因：断网（请求没发出去）与中枢非 2xx 是两种纠正动作，不能同形 */
 export const SETTINGS_HANDOFF_CODES = ['network_unavailable', 'hub_error'] as const
 
-export type SettingsHandoffTelemetryKind = (typeof SETTINGS_HANDOFF_TELEMETRY_KINDS)[number]
-export type SettingsHandoffTelemetryOutcome = (typeof SETTINGS_HANDOFF_TELEMETRY_OUTCOMES)[number]
-export type SettingsHandoffCode = (typeof SETTINGS_HANDOFF_CODES)[number]
+type SettingsHandoffTelemetryKind = (typeof SETTINGS_HANDOFF_TELEMETRY_KINDS)[number]
+type SettingsHandoffTelemetryOutcome = (typeof SETTINGS_HANDOFF_TELEMETRY_OUTCOMES)[number]
+type SettingsHandoffCode = (typeof SETTINGS_HANDOFF_CODES)[number]
 
 /** 运行期词表视图，供守卫测试与服务端白名单逐项比对 */
 export const settingsHandoffTelemetryVocabulary = {
@@ -3343,7 +3343,7 @@ export async function checkPluginUrls(
 export type HubJsonMode = 'auto' | 'response_format' | 'prompt'
 
 /** 备用模型视图（密钥只回显掩码） */
-export interface HubLlmFallbackView {
+interface HubLlmFallbackView {
   id: string
   enabled: boolean
   name: string
@@ -3360,7 +3360,7 @@ export interface HubLlmFallbackView {
 }
 
 /** 系统级模型配置视图（密钥只回显掩码） */
-export interface HubLlmConfigView {
+interface HubLlmConfigView {
   configured: boolean
   source: 'db' | 'env' | 'default'
   enabled: boolean
@@ -3402,7 +3402,7 @@ export interface HubUserLlmConfigView {
   effective?: { source: 'user' | 'system' | 'env' | 'default'; name: string; model: string; baseUrl: string }
 }
 
-export interface HubLlmFallbackInput {
+interface HubLlmFallbackInput {
   /** 沿用已存密钥时必传（与后端 fallbacks[].id 对应） */
   id?: string
   enabled?: boolean
@@ -3417,7 +3417,7 @@ export interface HubLlmFallbackInput {
   allowPrivateNetwork?: boolean
 }
 
-export interface HubLlmConfigInput {
+interface HubLlmConfigInput {
   enabled?: boolean
   name?: string
   baseUrl: string
@@ -3506,7 +3506,7 @@ export async function enrichSitePreview(url: string): Promise<HubEnrichPreview> 
   return sendJson('/api/enrich', 'POST', { url })
 }
 
-export interface ReviewedSiteDraft {
+interface ReviewedSiteDraft {
   url: string
   title: string
   categoryId: string
@@ -3581,7 +3581,7 @@ export async function testUserLlmConfig(
   )
 }
 
-export interface HubAiChatMessage {
+interface HubAiChatMessage {
   role: 'user' | 'assistant'
   content: string
 }
@@ -3677,7 +3677,7 @@ export async function generateAiCanvas(
 
 /* ------------------------------ Wayback 时间机器自愈 ------------------------------ */
 
-export interface HubWaybackInfo {
+interface HubWaybackInfo {
   ok: boolean
   siteId: string
   url: string
@@ -3692,7 +3692,7 @@ export interface HubWaybackInfo {
   error?: string
 }
 
-export interface HubWaybackHealResult {
+interface HubWaybackHealResult {
   ok: boolean
   healed: boolean
   site?: HubSite
@@ -3870,7 +3870,7 @@ export async function fetchPluginAudit(slug: string): Promise<{ ok: boolean; rep
  * Phase 4: AI 效能与 Token 遥测大盘 (AI Observability)
  * ------------------------------------------------------------------ */
 
-export interface HubAiScenarioStat {
+interface HubAiScenarioStat {
   scenario: string
   name: string
   count: number
@@ -3883,7 +3883,7 @@ export interface HubAiScenarioStat {
 }
 
 /** 分模型读数：多模型/备用池下成本与失败率必须能拆开看 */
-export interface HubAiModelStat {
+interface HubAiModelStat {
   model: string
   count: number
   tokens: number
@@ -3893,7 +3893,7 @@ export interface HubAiModelStat {
 }
 
 /** 成本覆盖率：有多少调用带了调用时单价快照、覆盖多少 token */
-export interface HubAiCostCoverage {
+interface HubAiCostCoverage {
   totalCalls: number
   pricedCalls: number
   unpricedCalls: number
@@ -3902,7 +3902,7 @@ export interface HubAiCostCoverage {
 }
 
 /** 画布生成质量（首过率）：来自 canvas_generate 事件 */
-export interface HubAiCanvasQuality {
+interface HubAiCanvasQuality {
   windowDays: number
   generations: number
   cleanGenerations: number
@@ -3912,14 +3912,14 @@ export interface HubAiCanvasQuality {
   firstPassRate: number | null
 }
 
-export interface HubAiHourlyTrendPoint {
+interface HubAiHourlyTrendPoint {
   time: string
   calls: number
   tokens: number
   latencyMs: number
 }
 
-export interface HubAiInvocationLog {
+interface HubAiInvocationLog {
   id: string
   timestamp: number
   scenario: string
@@ -3941,14 +3941,14 @@ export interface HubAiQuotaMeter {
 }
 
 /** 24 小时滚动额度闸门的实时状态，来自主中枢配置与 llm_usage 明细 */
-export interface HubAiQuotaSnapshot {
+interface HubAiQuotaSnapshot {
   windowHours: number
   identity: { calls: HubAiQuotaMeter; tokens: HubAiQuotaMeter }
   anonymous: { calls: HubAiQuotaMeter; tokens: HubAiQuotaMeter }
   system: { calls: HubAiQuotaMeter; tokens: HubAiQuotaMeter }
 }
 
-export interface HubAiDailyModelPoint {
+interface HubAiDailyModelPoint {
   model: string
   calls: number
   tokens: number
@@ -4024,7 +4024,7 @@ export interface HubLlmModelPrice {
   updatedAt: number
 }
 
-export interface HubAdminAiPricesResponse {
+interface HubAdminAiPricesResponse {
   prices: HubLlmModelPrice[]
   /** 旧版单一价：单价簿没命中的模型回落到它；null = 未配置 */
   legacyUnitPriceRmb: number | null
@@ -4334,7 +4334,7 @@ export interface SiteKnowledgeMesh {
   }
 }
 
-export interface TechGraphStep {
+interface TechGraphStep {
   from: string
   to: string
   relation: string
@@ -4562,7 +4562,7 @@ export async function sendCopilotChat(
   return res
 }
 
-export interface AiPluginGenerateParams {
+interface AiPluginGenerateParams {
   prompt: string
   kind?: PluginKind | 'auto'
   thinking?: boolean
@@ -4570,7 +4570,7 @@ export interface AiPluginGenerateParams {
   changelogNote?: string
 }
 
-export interface AiPluginGenerateResponse {
+interface AiPluginGenerateResponse {
   success: boolean
   manifest?: PluginManifest
   summary?: any

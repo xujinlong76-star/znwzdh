@@ -27,7 +27,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { fromNodeHeaders } from "better-auth/node";
 import type { AppContext } from "../context.ts";
-import { assertSchemaReady, createBetterAuth, readSessionGovernance, type SessionGovernance } from "../auth-better.ts";
+import { assertSchemaReady, createBetterAuth, githubOAuthConfigured, readSessionGovernance, type SessionGovernance } from "../auth-better.ts";
 import { ensureE2eAdminSeeded } from "../admin-seed.ts";
 
 export interface AuthHttpHandler {
@@ -131,6 +131,23 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
           ? { github: { id: "github", name: "GitHub", type: "oauth" } }
           : {}),
       });
+    }
+    if (url.pathname === "/api/auth/providers") {
+      // 登录页探测可用登录方式（DS1204-A1）。此路径是 next-auth 时代的契约，
+      // better-auth 无对应端点、恒 404，致 GitHub 入口永远显示「未配置」。
+      // 这里按与 socialProviders 挂载同一判定（githubOAuthConfigured）返回，
+      // 形状保持 next-auth 的「provider id 为键」口径，登录页零改动。
+      if (req.method !== "GET") {
+        json(res, 405, { error: "Method Not Allowed" });
+        return true;
+      }
+      json(res, 200, {
+        credentials: { id: "credentials", name: "Credentials", type: "credentials" },
+        ...(githubOAuthConfigured()
+          ? { github: { id: "github", name: "GitHub", type: "oauth" } }
+          : {}),
+      });
+      return true;
     }
     if (url.pathname.startsWith("/api/auth/")) {
       // better-auth 原生 handler：吃 Web Request，Set-Cookie 原样透传

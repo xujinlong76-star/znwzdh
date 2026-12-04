@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { loadSearchPage } from '@/lib/server/search'
@@ -43,7 +44,7 @@ function resolveCategoryName(category: string, categories: HubCategory[] | null)
  * 页面**不进 sitemap**，robots.txt 也**刻意不 Disallow**——禁抓会让爬虫
  * 读不到这里的 noindex。
  */
-export const dynamic = 'force-dynamic'
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 interface SearchPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>
@@ -87,7 +88,15 @@ export async function generateMetadata({ searchParams }: SearchPageProps): Promi
   }
 }
 
-export default async function SearchPage({ searchParams }: SearchPageProps) {
+export default function SearchPage({ searchParams }: SearchPageProps) {
+  return (
+    <Suspense fallback={null}>
+      <SearchBody searchParams={searchParams} />
+    </Suspense>
+  )
+}
+
+async function SearchBody({ searchParams }: SearchPageProps) {
   const sp = await searchParams
   const q = normalizeSearchQuery(sp.q)
   const page = normalizeSearchPage(sp.page)

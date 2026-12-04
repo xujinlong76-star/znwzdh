@@ -937,7 +937,7 @@ export const EXAM_REMINDERS: ExamReminder[] = [
  * 起隐藏。提醒区只随 nearest 消失（12-20 才下线）兜不住过期提醒，
  * 故消费点一律读这里，不读 EXAM_REMINDERS 原数组。
  */
-export function activeExamReminders(nowMs: number = Date.now()): ExamReminder[] {
+export function activeExamReminders(nowMs: number): ExamReminder[] {
   return EXAM_REMINDERS.filter((r) => daysUntil(r.validUntilISO, nowMs) >= 0)
 }
 
@@ -1116,7 +1116,7 @@ export function todayFollowUpNodes(
  * 当天最近场为军队文职（此前为考研）；exams 参数只为测试注入合成
  * 数据（2026-11-16 0922 C 线），调用方不传。 */
 export function nearestExam(
-  nowMs: number = Date.now(),
+  nowMs: number,
   exams: ExamInfo[] = EXAMS,
 ): ExamInfo | undefined {
   return [...exams]
@@ -1139,7 +1139,7 @@ export function isNodeActionable(
 }
 
 /** 某场考试的「下一步」节点：按开始日排序，第一个未结束的节点；全过则 undefined */
-export function nextExamNode(exam: ExamInfo, nowMs: number = Date.now()): ExamNode | undefined {
+export function nextExamNode(exam: ExamInfo, nowMs: number): ExamNode | undefined {
   return [...exam.nodes]
     .sort((a, b) => a.startISO.localeCompare(b.startISO))
     .find((node) => isNodeActionable(node, exam, nowMs))

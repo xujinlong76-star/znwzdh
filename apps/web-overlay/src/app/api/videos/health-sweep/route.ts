@@ -12,8 +12,8 @@ import {
   readVideoHealthScheduleConfig,
 } from '@/lib/video-health-scheduler'
 
-export const runtime = 'nodejs'
-export const dynamic = 'force-dynamic'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 /**
  * 视频健康巡检的管理端入口（管理员会话鉴权，不是 CRON_SECRET——

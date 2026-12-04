@@ -109,7 +109,7 @@ const GOOD_THEME_DEPS: SceneApplyDeps['themeDeps'] = {
 }
 
 function docWith(scene: UserScene): UserScenesDoc {
-  const created = createUserScene(emptyUserScenesDoc(), {
+  const created = createUserScene(emptyUserScenesDoc(1_700_000_000_000), {
     name: scene.name,
     state: { pinnedSiteIds: scene.pinnedSiteIds, theme: scene.theme, layout: scene.layout, workspaceFilter: scene.workspaceFilter },
   })

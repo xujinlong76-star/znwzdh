@@ -184,7 +184,9 @@ export function useUserScenes(): {
   refresh: () => void
   save: (next: UserScenesDoc) => boolean
 } {
-  const [doc, setDoc] = React.useState<UserScenesDoc>(() => emptyUserScenesDoc())
+  // 占位空文档 updatedAt 取 0（从未更新）：真实文档由挂载效应 refresh
+  // 从本地存储载入；渲染期读 Date.now() 在预渲染会被判 unstable value。
+  const [doc, setDoc] = React.useState<UserScenesDoc>(() => emptyUserScenesDoc(0))
   const refresh = React.useCallback(() => {
     const storage = browserUserSceneStorage()
     if (!storage) return

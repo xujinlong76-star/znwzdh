@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { safeDecodeParam } from '@/lib/server/route-params'
@@ -18,7 +19,7 @@ import PluginDetailView from '../plugin-detail-view'
  * 这条路由 noindex，不参与收录，缓存收益为零。
  */
 
-export const dynamic = 'force-dynamic'
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 export async function generateMetadata({
   params,
@@ -34,11 +35,21 @@ export async function generateMetadata({
   }
 }
 
-export default async function PluginPreviewPage({
+export default function PluginPreviewPage({
   params,
 }: {
   params: Promise<{ slug: string }>
 }) {
+  // 预览必须逐请求实时（原 force-dynamic）：params 在 Suspense 内 await，
+  // 本路由不预渲染、不进任何缓存档。
+  return (
+    <Suspense fallback={null}>
+      <PluginPreviewBody params={params} />
+    </Suspense>
+  )
+}
+
+async function PluginPreviewBody({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug)
   if (!safeSlug) notFound()

@@ -4,7 +4,7 @@ import { filterNavigationData, processNavigationData } from '@/lib/data-loader'
 
 // U-36 配套：只经分片单读某分类，绝不读整包 navigation.json。
 // Next 16 已废弃 Edge，@/lib/github → @/lib/auth 引入 node:crypto，故用 nodejs。
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 const CACHE_HEADERS = {
   'Content-Type': 'application/json',

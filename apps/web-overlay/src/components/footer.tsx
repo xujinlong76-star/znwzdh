@@ -10,14 +10,13 @@ interface FooterProps {
 }
 
 export function Footer({ siteInfo }: FooterProps) {
-  // 服务端组件里渲染期取年份：跨年瞬间（12/31 23:59:59.999）服务端与客户端
-  // 可能算出不同年份 → 水合不匹配。加 suppressHydrationWarning 让 React 以
-  // 客户端值为准，不必把整个页脚改成客户端组件。
-  const currentYear = new Date().getFullYear()
   // 品牌名 / 页脚文案 / 备案号统一取自根布局注入的站点视图：
   // 这三个字段只有后台能改，若继续依赖调用方传 siteInfo，33 处挂载里有一半传的是
   // undefined（/tags /hot /favorites…），改设置对它们永远是空转。
+  // 版权年份同样走站点视图（服务端 'use cache' 算好）：客户端渲染期读
+  // new Date() 在 Cache Components 预渲染会被判 unstable value。
   const site = useSiteViewModel()
+  const currentYear = site?.currentYear
   const title = site?.brand || siteInfo?.basic?.title || '山羊胡'
   const footerText = site?.footerText
   const icp = site?.icp

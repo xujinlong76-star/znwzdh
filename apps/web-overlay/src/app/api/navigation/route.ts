@@ -3,7 +3,7 @@ import { verifyAdminSession } from '@/lib/auth'
 import { commitFile, getFileContent } from '@/lib/github'
 import type { NavigationData, NavigationItem } from '@/types/navigation'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 /** 整包导航文档的存储路径（后台「保存」与站点目录写回共用） */
 const NAVIGATION_FILE_PATH = 'src/navsphere/content/navigation.json'

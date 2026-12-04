@@ -3,7 +3,7 @@ import { safeFetch, SsrfBlockedError } from '@/lib/ssrf-guard'
 import { envPositiveInt } from '@/lib/stream-budget'
 import { createHash } from 'node:crypto'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 interface CachedMedia {
   buffer: Buffer

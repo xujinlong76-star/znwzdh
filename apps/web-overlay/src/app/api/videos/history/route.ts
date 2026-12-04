@@ -3,7 +3,7 @@ import { verifyAdminSession } from '@/lib/auth'
 import { rollbackReplacement } from '@/lib/video-harvester'
 import { readReplacementHistory } from '@/lib/video-library-store'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 export async function GET() {
   try {

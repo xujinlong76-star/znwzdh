@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { safeDecodeParam } from '@/lib/server/route-params'
@@ -54,11 +55,19 @@ export async function generateMetadata({
   }
 }
 
-export default async function PluginAuthorPage({
+export default function PluginAuthorPage({
   params,
 }: {
   params: Promise<{ key: string }>
 }) {
+  return (
+    <Suspense fallback={null}>
+      <PluginAuthorBody params={params} />
+    </Suspense>
+  )
+}
+
+async function PluginAuthorBody({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params
   const safeKey = safeDecodeParam(key)
   if (!safeKey || !AUTHOR_KEY_RE.test(safeKey)) notFound()

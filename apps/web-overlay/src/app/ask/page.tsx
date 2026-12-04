@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import AskView from './ask-view'
 
@@ -14,7 +15,19 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 }
 
-export default async function AskPage({
+export default function AskPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+  return (
+    <Suspense fallback={null}>
+      <AskBody searchParams={searchParams} />
+    </Suspense>
+  )
+}
+
+async function AskBody({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>

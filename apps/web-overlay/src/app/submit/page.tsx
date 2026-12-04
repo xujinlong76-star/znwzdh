@@ -1,4 +1,5 @@
 import { Metadata } from 'next/types'
+import { Suspense } from 'react'
 import { Container } from '@/components/ui/container'
 import { SubmissionForm } from '@/components/submission-form'
 import { getFileContent } from '@/lib/github'
@@ -18,7 +19,7 @@ import { parseSubmitPrefill } from '@/lib/submit-prefill'
  */
 const NAVIGATION_PATH = 'src/navsphere/content/navigation.json'
 
-export const dynamic = 'force-dynamic'
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 async function getData() {
     // 注意：这里只需要导航数据。站点名由根 layout 的 title.template 统一追加，
@@ -42,10 +43,22 @@ export async function generateMetadata(): Promise<Metadata> {
     }
 }
 
-export default async function SubmitPage({
+export default function SubmitPage({
     searchParams,
 }: {
     // Next 16：searchParams 是 Promise；A11 零结果导流用 ?title= / ?url= 预填表单
+    searchParams?: Promise<Record<string, string | string[] | undefined>>
+}) {
+    return (
+        <Suspense fallback={null}>
+            <SubmitBody searchParams={searchParams} />
+        </Suspense>
+    )
+}
+
+async function SubmitBody({
+    searchParams,
+}: {
     searchParams?: Promise<Record<string, string | string[] | undefined>>
 }) {
     const { categoryOptions } = await getData()

@@ -106,7 +106,7 @@ export function newUserSceneId(now = Date.now()): string {
   return `scene_${now.toString(36)}_${Math.random().toString(36).slice(2, 8)}`
 }
 
-export function emptyUserScenesDoc(now = Date.now()): UserScenesDoc {
+export function emptyUserScenesDoc(now: number): UserScenesDoc {
   return { version: 1, scenes: [], activeSceneId: null, defaultSceneId: null, updatedAt: now }
 }
 
@@ -363,16 +363,16 @@ export function loadUserScenes(storage: UserSceneStorage): LoadUserScenesResult 
   try {
     raw = storage.getItem(USER_SCENES_KEY)
   } catch {
-    return { doc: emptyUserScenesDoc(), corrupt: false, backupKey: null, dropped: 0, notes: [], incompleteSwitch: false }
+    return { doc: emptyUserScenesDoc(Date.now()), corrupt: false, backupKey: null, dropped: 0, notes: [], incompleteSwitch: false }
   }
-  if (!raw) return { doc: emptyUserScenesDoc(), corrupt: false, backupKey: null, dropped: 0, notes: [], incompleteSwitch: false }
+  if (!raw) return { doc: emptyUserScenesDoc(Date.now()), corrupt: false, backupKey: null, dropped: 0, notes: [], incompleteSwitch: false }
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
   } catch {
     const backupKey = backupCorruptPayload(USER_SCENES_KEY, raw, Date.now(), storage)
     return {
-      doc: emptyUserScenesDoc(),
+      doc: emptyUserScenesDoc(Date.now()),
       corrupt: true,
       backupKey,
       dropped: 1,

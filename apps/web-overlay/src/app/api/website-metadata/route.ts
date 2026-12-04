@@ -4,7 +4,7 @@ import { uint8ArrayToBase64 } from '@/lib/buffer-utils'
 import { guardedFetch, isProbablySafeUrl, readBodyLimited, readTextLimited, safeFetch, SsrfBlockedError } from '@/lib/ssrf-guard'
 
 // nodejs：SSRF 防护需要 node:dns 做解析后 IP 校验，edge runtime 不具备该能力
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 interface VideoConfig {
     type: 'bilibili' | 'youtube'

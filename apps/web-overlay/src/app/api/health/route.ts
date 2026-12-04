@@ -28,8 +28,8 @@
 import { NextResponse } from 'next/server'
 import { hubGetProbe, type HubProbe } from '@/lib/server/hub'
 
-export const runtime = 'nodejs'
-export const dynamic = 'force-dynamic'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 /** 进程启动时刻：只作为 `process.uptime` 不可用时的回退，不参与任何业务判断 */
 const START_TIME = Date.now()

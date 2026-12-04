@@ -13,7 +13,7 @@ import { loadDramaFeatured, type DramaFeatured } from "@/lib/drama-featured";
 import { getFileContent } from "@/lib/github";
 import baselineNavigation from "@/navsphere/content/navigation.json";
 
-export const revalidate = 60;
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 const NAVIGATION_PATH = "src/navsphere/content/navigation.json";
 

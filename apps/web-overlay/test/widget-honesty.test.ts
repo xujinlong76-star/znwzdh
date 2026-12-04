@@ -263,7 +263,9 @@ describe("订阅小卡：真实代取，不再放写死的假新闻", () => {
     expect(route).toContain("isProbablySafeUrl");
     expect(route).toContain("allowPrivateNetworks: false");
     expect(route).toContain("readTextLimited");
-    expect(route).toContain("export const runtime = 'nodejs'");
+    // Cache Components：段级 runtime 已移除，Node 为默认运行时（代取路由
+    // 依赖 node:dns 等 Node 能力，默认运行时即满足，不得再声明段配置）。
+    expect(route).not.toContain("export const runtime");
     expect(route).toContain("'Cache-Control': 'no-store'");
     // 有界缓存 + 限流：否则这是一个可以被刷爆的开放代理
     expect(route).toContain("MAX_ENTRIES");
@@ -712,7 +714,9 @@ describe("天气小卡：改真取数，静态表和「演示数据」一起下�
     expect(route).toContain("guardedFetch");
     expect(route).toContain("allowPrivateNetworks: false");
     expect(route).toContain("readTextLimited");
-    expect(route).toContain("export const runtime = 'nodejs'");
+    // Cache Components：段级 runtime 已移除，Node 为默认运行时（代取路由
+    // 依赖 node:dns 等 Node 能力，默认运行时即满足，不得再声明段配置）。
+    expect(route).not.toContain("export const runtime");
     expect(route).toContain("'Cache-Control': 'no-store'");
     expect(route).toContain("TTL_MS");
     expect(route).toContain("rateLimited");

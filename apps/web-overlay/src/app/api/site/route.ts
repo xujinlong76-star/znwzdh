@@ -14,7 +14,7 @@ import {
 // schema 单独成模块：它依赖 zod，而 @/lib/site-settings 要保持客户端可安全引入。
 import { siteSettingsPatchSchema } from '@/lib/site-settings.schema'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 /**
  * 站点设置的读写口。

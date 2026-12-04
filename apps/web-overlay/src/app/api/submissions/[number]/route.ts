@@ -6,7 +6,7 @@ import { SUBMISSION_LABELS, parseSubmissionFromIssueBody } from '@/types/submiss
 import { getFileContent, commitFile } from '@/lib/github'
 import { guardedFetch, hubGuardOptions, SsrfBlockedError } from '@/lib/ssrf-guard'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 const GITHUB_API = 'https://api.github.com'
 const GITHUB_OWNER = process.env.GITHUB_OWNER!

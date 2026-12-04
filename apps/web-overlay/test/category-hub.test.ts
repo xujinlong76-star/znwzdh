@@ -141,12 +141,16 @@ describe('分类页结构', () => {
       expect(overlayFile(rel), rel).toContain('loadActiveCategoryCounts(60)')
     }
     const index = overlayFile('src/app/category/page.tsx')
-    expect(index).toContain('export const revalidate = 300')
+    // Cache Components：段级 revalidate 已移除，页面缓存周期由数据层
+    // loadActiveCategoryCounts(60) 承担（上方已断言），不得再出现段配置。
+    expect(index).not.toContain('export const revalidate')
 
-    // sitemap 的站点列表同时决定站点 URL 与类目计数，必须与路由缓存一起缩短
+    // sitemap 的站点列表同时决定站点 URL 与类目计数，必须与路由缓存一起缩短：
+    // 'use cache' 300s 一档（原段级 revalidate=300 的等价物）。
     const sitemap = overlayFile('src/app/sitemap.ts')
-    expect(sitemap).toContain('export const revalidate = 300')
-    expect(sitemap).toMatch(/status=active&limit=\$\{SITE_LIMIT\}&offset=0`,\s*300,/)
+    expect(sitemap).not.toContain('export const revalidate')
+    expect(sitemap).toContain("'use cache'")
+    expect(sitemap).toMatch(/cacheLife\(\{[^}]*revalidate: 300/)
   })
 
   it('根页列子分类（不是站点）：面包屑带父级 + ItemList 指向 /category/{slug}', () => {

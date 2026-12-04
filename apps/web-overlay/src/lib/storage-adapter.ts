@@ -242,7 +242,9 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
 
   /** 连接级故障：跳闸并抛出（告警按窗口去重） */
   function tripOnConnectionFailure(reason: string): never {
-    const now = Date.now();
+    // 单调时钟算冷静期（时长比较与墙钟等价；Cache Components 预渲染
+    // 路径不允许 Date.now()，performance.now() 可用）。
+    const now = performance.now();
     if (now >= unreachableUntil) {
       console.warn(
         cooldownMs > 0
@@ -266,7 +268,7 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
 
   /** 冷静期内不发新连接，直接以连接级错误快速失败 */
   function throwIfCoolingDown(): void {
-    if (Date.now() < unreachableUntil) {
+    if (performance.now() < unreachableUntil) {
       throw new StorageError(
         "山羊胡中枢不可达（" + base + "，连接冷静期内，跳过连接尝试）",
         undefined,
@@ -313,7 +315,9 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
       res = await doFetch(url, {
         ...init,
         headers: headers(),
-        signal: controller.signal,
+        // Cache Components：带 AbortSignal 的 fetch 在预渲染期被判运行时
+        // 数据；走 Data Cache 的读不带信号，实时读/写保留超时信号。
+        ...(useDataCache ? {} : { signal: controller.signal }),
         ...(useDataCache
           ? { next: { revalidate: revalidateS, ...(effectiveTags.length > 0 ? { tags: effectiveTags } : {}) } }
           : { cache: "no-store" as const }),

@@ -57,7 +57,7 @@ const DIALOG_ROLE_BADGES: Record<
   viewer: { label: '只读', icon: Eye, color: 'text-muted-foreground bg-muted border-border' },
 }
 
-export interface WorkspaceSwitcherDialogsProps {
+interface WorkspaceSwitcherDialogsProps {
   createOpen: boolean
   onCreateOpenChange: (open: boolean) => void
   editOpen: boolean

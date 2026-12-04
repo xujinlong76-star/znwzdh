@@ -8,7 +8,7 @@ const WatchlistAddButton = dynamic(
   { ssr: false },
 )
 
-export interface WatchlistAddButtonLazyProps {
+interface WatchlistAddButtonLazyProps {
   platform: WatchPlatformRef
   variant?: 'dark' | 'light'
 }

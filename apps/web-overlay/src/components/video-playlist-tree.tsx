@@ -12,7 +12,7 @@ import type { NavigationCategory, NavigationItem, NavigationSubItem } from '@/ty
 
 /** 播放列表索引条目（/api/videos?view=index）：只含展示所需字段与 videoConfig 存在性标记。 */
 export type PlaylistIndexItem = Pick<NavigationSubItem, 'id' | 'title' | 'enabled'> & { hasVideoConfig: boolean }
-export type PlaylistIndexSubCategory = Pick<NavigationCategory, 'id' | 'title' | 'enabled'> & { items?: PlaylistIndexItem[] }
+type PlaylistIndexSubCategory = Pick<NavigationCategory, 'id' | 'title' | 'enabled'> & { items?: PlaylistIndexItem[] }
 export type PlaylistIndexCategory = Pick<NavigationItem, 'id' | 'title' | 'enabled'> & {
   items?: PlaylistIndexItem[]
   subCategories?: PlaylistIndexSubCategory[]

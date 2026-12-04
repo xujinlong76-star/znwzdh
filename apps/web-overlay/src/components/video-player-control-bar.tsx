@@ -46,7 +46,7 @@ import type { NavigationSubItem, VideoMirrorSource } from '@/types/navigation'
 import type { VideoPlayerTab } from '@/components/video-player-side-panel'
 
 /** 控制条上各工具入口的打开动作（父组件侧全是 setShowX(true)） */
-export interface VideoPlayerToolOpeners {
+interface VideoPlayerToolOpeners {
   note: () => void
   poster: () => void
   /** 以下入口由父组件按「无数据不给入口」决定是否传入（2026-11-11 审计第二批）：

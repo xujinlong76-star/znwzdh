@@ -56,7 +56,7 @@ export interface BatchKeyboardCallbacks {
   onBatchRemove?: () => void
 }
 
-export interface UseBatchKeyboardArgs {
+interface UseBatchKeyboardArgs {
   surface: BatchKeyboardSurface
   inBatchMode: boolean
   hasSelection: boolean

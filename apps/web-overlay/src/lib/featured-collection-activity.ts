@@ -27,7 +27,7 @@ export function markVisited(visited: string[], siteId: string): string[] {
   return visited.includes(siteId) ? visited : [...visited, siteId];
 }
 
-export interface VisitProgress {
+interface VisitProgress {
   visited: number;
   total: number;
   percent: number;

@@ -45,7 +45,7 @@ export interface PushResult {
   conflicts?: SyncConflictItem[];
 }
 
-export interface SyncEngineOptions {
+interface SyncEngineOptions {
   /** 是否已登录。匿名态永不推送 */
   isAuthed: () => boolean;
   /** 把一批变更推到云端 */

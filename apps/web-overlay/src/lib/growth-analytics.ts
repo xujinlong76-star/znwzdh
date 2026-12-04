@@ -12,7 +12,7 @@
 
 import { ANON_ID_STORAGE_KEY } from './identity-keys'
 
-export type GrowthAnalyticsEvent =
+type GrowthAnalyticsEvent =
   | 'growth_xp_credited'
   | 'growth_task_completed'
   | 'growth_chest_opened'

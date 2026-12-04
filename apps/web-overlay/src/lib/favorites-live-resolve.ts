@@ -223,7 +223,7 @@ export function resolveFavorites<T extends FavoriteDisplayFields>(
 }
 
 /** 一条已迁移收藏：原始行 + 目标 live id + 关闭持久化用的别名键。 */
-export interface MovedFavorite<T extends FavoriteDisplayFields> {
+interface MovedFavorite<T extends FavoriteDisplayFields> {
   favorite: T
   targetId: string
   aliasKey: string

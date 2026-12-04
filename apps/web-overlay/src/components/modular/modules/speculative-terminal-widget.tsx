@@ -104,7 +104,7 @@ export function SpeculativeTerminalWidget() {
               key={demo}
               type="button"
               onClick={() => setExpr(demo)}
-              className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-muted/50 hover:bg-muted text-muted-foreground transition-colors"
+              className="inline-flex min-h-9 items-center text-[11px] font-mono px-2 py-0.5 rounded bg-muted/50 hover:bg-muted text-muted-foreground transition-colors"
             >
               {demo}
             </button>

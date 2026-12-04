@@ -99,7 +99,7 @@ function VerifyEmailInner() {
               <p className="text-sm font-medium text-foreground">{message}</p>
               <Link
                 href="/auth/signin"
-                className="text-xs text-primary hover:underline"
+                className="inline-flex min-h-11 items-center px-2 text-xs text-primary hover:underline"
               >
                 返回登录
               </Link>

@@ -345,7 +345,7 @@ function ModularItemImpl({
                 aria-haspopup="menu"
                 aria-expanded={showSizeMenu}
                 aria-controls={showSizeMenu ? sizeMenuId : undefined}
-                className="px-1.5 py-0.5 rounded text-xs bg-background/80 hover:bg-background border border-border/60 text-muted-foreground flex items-center gap-1"
+                className="inline-flex min-h-9 items-center px-2 py-0.5 rounded text-xs bg-background/80 hover:bg-background border border-border/60 text-muted-foreground gap-1"
                 title="调整网格尺寸"
               >
                 <MoveHorizontal className="w-2.5 h-2.5" />

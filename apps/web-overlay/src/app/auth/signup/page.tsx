@@ -111,7 +111,7 @@ function SignUpInner() {
         </div>
         <div className="relative z-20 mt-auto pt-6 border-t border-white/10 flex items-center justify-between text-xs text-zinc-400">
           <span suppressHydrationWarning>&copy; {new Date().getFullYear()} 山羊胡 Team</span>
-          <Link href="/" className="inline-flex items-center gap-1 hover:text-white transition-colors">
+          <Link href="/" className="inline-flex min-h-11 items-center gap-1 px-2 hover:text-white transition-colors">
             <ArrowLeft className="w-3 h-3" />
             返回前台首页
           </Link>
@@ -220,7 +220,7 @@ function SignUpInner() {
             <CardFooter className="flex flex-col gap-2 pt-2 border-t border-border/50 text-center">
               <Link
                 href={`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`}
-                className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 transition-colors"
+                className="text-xs text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center gap-1 px-2 transition-colors"
               >
                 <ArrowLeft className="w-3 h-3" />
                 已有账号？返回登录

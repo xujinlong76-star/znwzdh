@@ -194,7 +194,7 @@ export function CategoryIndexFilterableList({
                     </span>
                     <Link
                       href={safeHref(href)}
-                      className="text-sm sm:text-base font-bold text-foreground hover:text-primary transition-colors truncate"
+                      className="inline-flex min-h-6 items-center text-sm sm:text-base font-bold text-foreground hover:text-primary transition-colors truncate"
                     >
                       {title}
                     </Link>

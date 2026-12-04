@@ -1655,7 +1655,7 @@ export default function FavoritesPage() {
                 setActiveView(view)
                 if (view === 'plugins') setStarredCountLoaded(false)
               }}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`inline-flex min-h-11 items-center rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                 activeView === view
                   ? 'bg-primary text-primary-foreground shadow-xs'
                   : 'text-muted-foreground hover:bg-accent hover:text-foreground'

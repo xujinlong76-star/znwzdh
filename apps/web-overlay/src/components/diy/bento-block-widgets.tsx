@@ -10,7 +10,7 @@ import { safeHref } from '@/lib/safe-url'
 
 type SpeedDialSite = NonNullable<ComponentProps<typeof HomeQuickDock>['speedSites']>[number]
 
-export interface UnifiedWidgetChromeProps {
+interface UnifiedWidgetChromeProps {
   block: LayoutBlock
   title: string
   icon: ReactNode
@@ -133,7 +133,7 @@ export const UnifiedWidgetChrome = memo(function UnifiedWidgetChrome({
   )
 })
 
-export interface BentoSearchBlockProps {
+interface BentoSearchBlockProps {
   block: LayoutBlock
   isEditing: boolean
   isSelected: boolean
@@ -181,7 +181,7 @@ export const BentoSearchBlock = memo(function BentoSearchBlock({
   )
 })
 
-export interface BentoDockBlockProps {
+interface BentoDockBlockProps {
   block: LayoutBlock
   isEditing: boolean
   isSelected: boolean
@@ -219,7 +219,7 @@ export const BentoDockBlock = memo(function BentoDockBlock({
   )
 })
 
-export interface BentoHotlistBlockProps {
+interface BentoHotlistBlockProps {
   block: LayoutBlock
   isEditing: boolean
   isSelected: boolean

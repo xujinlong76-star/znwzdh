@@ -48,12 +48,18 @@ const HomeDiyShareConfirmDialog = dynamic(
  * 下拉菜单 / Dialog / 备份弹窗重新并回本组件的依赖图，等于把刚拆掉的东西又装回去。
  */
 let toolbarChunkWarmed = false
+// 预热 DIY 工具栏代码块（只加载一次），让编排入口点开更快
 function warmToolbarChunk() {
   if (toolbarChunkWarmed || typeof window === 'undefined') return
   toolbarChunkWarmed = true
   void import('@/components/home-diy-toolbar')
 }
 
+/**
+ * DIY 静息入口：右下角悬浮按钮与存储告警；下滚时隐藏，编辑态由 HUD 接管。
+ * @param hideStaticButton 是否隐藏静态按钮
+ * @returns DIY 入口；编辑态且无告警时返回 null
+ */
 export function HomeDIYTrigger({ hideStaticButton = false }: { hideStaticButton?: boolean } = {}) {
   const { isEditingLayout, toggleEditingLayout, storageWarning, dismissStorageWarning } = useHomeDIY()
   const [isScrollingDown, setIsScrollingDown] = useState(false)

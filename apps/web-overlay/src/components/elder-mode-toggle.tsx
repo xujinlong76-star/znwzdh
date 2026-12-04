@@ -15,11 +15,17 @@ import {
   setElderMode,
 } from '@/lib/elder-mode'
 
+/**
+ * 长辈模式开关：大字大按钮的阅读模式，状态存本机并跨组件同步。
+ * @param className 附加类名
+ * @returns 长辈模式开关按钮
+ */
 export function ElderModeToggle({ className }: { className?: string }) {
   const [on, setOn] = React.useState(false)
 
   React.useEffect(() => {
     setOn(loadElderMode(window.localStorage))
+    // 长辈模式变更事件到达时同步开关态
     const sync = (event: Event) => {
       const detail = (event as CustomEvent<{ on?: boolean }>).detail
       if (typeof detail?.on === 'boolean') setOn(detail.on)
@@ -28,6 +34,7 @@ export function ElderModeToggle({ className }: { className?: string }) {
     return () => window.removeEventListener('navhub:elder-mode-changed', sync)
   }, [])
 
+  // 切换长辈模式并写回本机存储
   const toggle = () => {
     setOn(setElderMode(!on, window.localStorage))
   }

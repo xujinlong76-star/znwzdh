@@ -61,6 +61,7 @@ const DIALOG_SIMILAR_SEEDS = [
   { label: '免费图床', q: '免费图床' },
 ]
 
+// 取 URL 的主机名（去 www 前缀）；解析失败返回原串
 function safeHostname(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./, '')
@@ -69,6 +70,7 @@ function safeHostname(url: string): string {
   }
 }
 
+// 读本机最近找相似查询历史（最多保留上限条，读失败返回空）
 function readRecentHistory(): string[] {
   if (typeof window === 'undefined') return []
   try {
@@ -83,6 +85,7 @@ function readRecentHistory(): string[] {
   }
 }
 
+// 写本机最近找相似查询历史（截断到上限条，隐私模式静默忽略）
 function writeRecentHistory(items: string[]) {
   if (typeof window === 'undefined') return
   try {
@@ -100,6 +103,15 @@ interface AiFinderDialogProps {
   initialQuery?: string
 }
 
+/**
+ * AI 找站弹窗：AI 推荐与找相似双页签，含实时联想、探索轨迹与最近查询历史。
+ * @param open 是否打开
+ * @param onOpenChange 开关变化回调
+ * @param sceneTrigger 场景触发词
+ * @param defaultMode 默认页签
+ * @param initialQuery 初始查询
+ * @returns AI 找站弹窗
+ */
 export function AiFinderDialog({
   open,
   onOpenChange,
@@ -180,6 +192,7 @@ export function AiFinderDialog({
 
   // 点击外部收起联想框
   useEffect(() => {
+    // 点联想框外时关闭联想下拉
     const onPointerDown = (e: MouseEvent) => {
       if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
         setAcOpen(false)
@@ -235,6 +248,7 @@ export function AiFinderDialog({
     [runSimilarLookup],
   )
 
+  // 提交找相似：联想已选中某项时按该项查，否则按输入框内容查
   const handleSimilarSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (acOpen && acIndex >= 0 && acItems[acIndex]) {
@@ -245,6 +259,7 @@ export function AiFinderDialog({
     void runSimilarLookup(similarInput, true)
   }
 
+  // 找相似输入框方向键：上下移动联想选中项，Esc 关闭联想
   const handleSimilarKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (!acOpen || acItems.length === 0) return
     if (e.key === 'ArrowDown') {

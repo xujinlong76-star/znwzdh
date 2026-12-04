@@ -29,6 +29,12 @@ interface CategoryIndexFilterableListProps {
   totalLeaves: number
 }
 
+/**
+ * 分类索引可筛选列表：按标题 / 描述 0-RTT 客户端过滤，首组默认展开，搜索时匹配项全展开。
+ * @param groups 分类分组
+ * @param totalLeaves 子分类总数
+ * @returns 可筛选的分类索引列表
+ */
 export function CategoryIndexFilterableList({
   groups,
   totalLeaves,
@@ -93,6 +99,7 @@ export function CategoryIndexFilterableList({
     setOpenStates({})
   }
 
+  // 展开 / 收起某分类组；搜索时未记录的默认展开
   const toggleGroup = (groupId: string) => {
     setOpenStates((prev) => {
       // 正在搜索时，未记录的默认为 true

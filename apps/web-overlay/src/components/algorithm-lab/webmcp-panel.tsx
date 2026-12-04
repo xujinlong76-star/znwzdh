@@ -19,8 +19,13 @@ import { getWebMcpBridge, type JsonRpcResponse } from '@/lib/webmcp-bridge'
 // 时间取值收敛到模块作用域：调用点都在事件处理器里，但把 impure 调用
 // 留在组件体内会被 react-hooks/purity 判为渲染期副作用。
 const nowMs = () => Date.now()
+// 取当前高精度时间戳（毫秒），供工具调用耗时计时
 const perfNow = () => performance.now()
 
+/**
+ * 浏览器端 WebMCP 沙箱：通过 JSON-RPC 2.0 在浏览器内调用本地工具，挂载即自动跑一次只读示例。
+ * @returns WebMCP 面板
+ */
 export function WebMcpPanel() {
   /* --- 模块 8：端侧 WebMCP 网桥状态 --- */
   const [mcpToolName, setMcpToolName] = useState('navhub_system_info')
@@ -40,6 +45,7 @@ export function WebMcpPanel() {
     // 只在挂载时跑一次；handleRunMcpTool 每次渲染重建，故刻意不进依赖
   }, [])
 
+  // 调用指定端侧 MCP 工具并记录响应与耗时；echo 工具附带输入消息
   const handleRunMcpTool = async (tool: string) => {
     const bridge = getWebMcpBridge()
     const t0 = perfNow()

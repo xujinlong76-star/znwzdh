@@ -42,6 +42,10 @@ import {
 const DAILY_FOCUS_SECTION_CLASS =
   'rounded-2xl border bg-card p-5 sm:p-6 min-h-[232px] sm:min-h-[192px]'
 
+/**
+ * 今日专注卡片：每天一条本地专注目标，可编辑、打勾完成与清除；加载前渲染同高骨架防跳动。
+ * @returns 今日专注卡片
+ */
 export default function DailyFocus() {
   const [focus, setFocus] = useState<DailyFocus | null>(null)
   const [loaded, setLoaded] = useState(false)
@@ -71,6 +75,7 @@ export default function DailyFocus() {
     )
   }
 
+  // 保存今日专注草稿：文本非法或写存储失败时不保存并提示
   const saveDraft = () => {
     if (!isValidFocusText(draft)) return
     const today = todayKey()
@@ -88,6 +93,7 @@ export default function DailyFocus() {
     setNotice(null)
   }
 
+  // 切换今日专注完成态，写存储失败时不改并提示
   const toggleDone = () => {
     if (!focus) return
     const next = withDone(focus, !focus.done, Date.now())
@@ -99,6 +105,7 @@ export default function DailyFocus() {
     setNotice(null)
   }
 
+  // 清除今日专注：写存储失败时不清除并提示
   const clear = () => {
     if (!clearDailyFocus()) {
       setNotice('清除失败：本机存储写不进去，专注还在原处')
@@ -110,6 +117,7 @@ export default function DailyFocus() {
     setNotice(null)
   }
 
+  // 进入编辑态：把当前专注文本填进草稿
   const startEditing = () => {
     setDraft(focus ? focus.text : '')
     setEditing(true)

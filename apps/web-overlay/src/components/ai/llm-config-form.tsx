@@ -60,9 +60,11 @@ export function LlmConfigFields({
   showEnabled?: boolean
   disabled?: boolean
 }) {
+  // 改表单某一字段并回传完整表单值
   const set = <K extends keyof LlmFormValue>(key: K, next: LlmFormValue[K]) =>
     onChange({ ...value, [key]: next })
 
+  // 数字输入框解析：解析失败时回退到默认值
   const num = (raw: string, fallback: number): number => {
     const n = Number(raw)
     return Number.isFinite(n) ? n : fallback
@@ -73,6 +75,7 @@ export function LlmConfigFields({
       (p) => p.id !== 'custom' && p.baseUrl === value.baseUrl && p.model === value.model,
     )?.id ?? 'custom'
 
+  // 选服务商预设：一键填入名称、模型、地址与 JSON 模式；选 custom 时不动
   const onSelectPreset = (presetId: string) => {
     const preset = PROVIDER_PRESETS.find((p) => p.id === presetId)
     if (!preset || preset.id === 'custom') return

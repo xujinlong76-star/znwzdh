@@ -23,6 +23,20 @@ interface UnifiedWidgetChromeProps {
   children: ReactNode
 }
 
+/**
+ * 区块统一外壳：标题、图标、徽章、选中态与拖拽手柄；紧凑轮廓模式只渲染一行可点条。
+ * @param block 区块数据
+ * @param title 区块标题
+ * @param icon 标题图标
+ * @param badge 角标
+ * @param isEditing 是否编辑态
+ * @param isSelected 是否选中
+ * @param isCompactOutline 是否紧凑轮廓模式
+ * @param totalCols 当前断点总列数
+ * @param onSelect 选中回调
+ * @param children 区块内容
+ * @returns 区块外壳
+ */
 export const UnifiedWidgetChrome = memo(function UnifiedWidgetChrome({
   block,
   title,
@@ -143,6 +157,10 @@ interface BentoSearchBlockProps {
   onTriggerSearch: () => void
 }
 
+/**
+ * 聚合搜索区块：一点即触发全局搜索（⌘K）。
+ * @returns 搜索区块
+ */
 export const BentoSearchBlock = memo(function BentoSearchBlock({
   block,
   isEditing,
@@ -192,6 +210,10 @@ interface BentoDockBlockProps {
   dialDigitById?: ReadonlyMap<string, number>
 }
 
+/**
+ * 高频速览坞区块：展示高频站点速拨坞。
+ * @returns 速览坞区块
+ */
 export const BentoDockBlock = memo(function BentoDockBlock({
   block,
   isEditing,
@@ -229,6 +251,10 @@ interface BentoHotlistBlockProps {
   hotSites: readonly SpeedDialSite[]
 }
 
+/**
+ * 全站热榜精选区块：展示前 8 名热榜站点与完整热榜入口，编辑态下点击不跳转。
+ * @returns 热榜区块
+ */
 export const BentoHotlistBlock = memo(function BentoHotlistBlock({
   block,
   isEditing,

@@ -53,6 +53,7 @@ const NOISE_OPTIONS: ReadonlyArray<{ id: NoiseKind; label: string; emoji: string
 
 const MUYU_FLOAT_WORDS = ['+1 功德', '+1 灵感', '+1 心静', '+1 好运']
 
+// 创建白噪音引擎（雨 / 海 / 咖啡馆 / 篝火）：循环噪声经滤波后播放，返回停止函数；不支持返回 null
 function createAmbientEngine(kind: NoiseKind, volume: number): (() => void) | null {
   try {
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
@@ -115,6 +116,7 @@ function createAmbientEngine(kind: NoiseKind, volume: number): (() => void) | nu
   }
 }
 
+// 敲一下赛博木鱼：460Hz 滑到 145Hz 的短促木鱼音
 function playMuyuTone(): void {
   try {
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
@@ -142,12 +144,19 @@ function playMuyuTone(): void {
   }
 }
 
+// 秒数转 MM:SS 时钟文案
 function formatClockSeconds(totalSeconds: number): string {
   const mins = Math.floor(totalSeconds / 60)
   const secs = totalSeconds % 60
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 }
 
+/**
+ * 挂机游乐场：运势签、白噪音电台、番茄钟、赛博木鱼、极光屏保等挂机权益，按解锁态渲染。
+ * @param profile 成长档案
+ * @param onProfileChange 成长档案变化回调
+ * @returns 挂机游乐场
+ */
 export function IdlePlayground({
   profile,
   onProfileChange,
@@ -241,6 +250,7 @@ export function IdlePlayground({
     if (!zenOpen) return
     setZenNow(new Date())
     const timer = window.setInterval(() => setZenNow(new Date()), 1000)
+    // 极光屏保内按 Esc 退出
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setZenOpen(false)
     }
@@ -263,6 +273,7 @@ export function IdlePlayground({
     toast({ title: '🎁 陪伴盲盒已开启', description: msg })
   }, [onProfileChange, toast])
 
+  // 敲木鱼：播音并记一次点击，飘字 850ms 后消失
   const handleTapMuyu = () => {
     playMuyuTone()
     const next = recordMuyuClickAction(1)
@@ -279,6 +290,7 @@ export function IdlePlayground({
   const fortune = drawDailyFortune(dayKey, fortuneSalt)
   const minsUntilNextBox = IDLE_BOX_INTERVAL_MINUTES - (idleTotal % IDLE_BOX_INTERVAL_MINUTES)
 
+  // 渲染某挂机权益的内容：未解锁显示剩余分钟与进度，已解锁按权益类型分流
   const renderPerkBody = (perk: IdlePerkStatus) => {
     if (!perk.unlocked) {
       return (

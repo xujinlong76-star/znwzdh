@@ -20,6 +20,14 @@ interface FavoriteSyncDotProps {
   className?: string
 }
 
+/**
+ * 收藏同步状态圆点：冲突可点定位，待同步显示待同步态，无状态时不渲染。
+ * @param snapshot 收藏同步快照
+ * @param itemId 收藏项 id
+ * @param onLocateConflict 定位冲突回调
+ * @param className 附加类名
+ * @returns 状态圆点；无状态时返回 null
+ */
 export function FavoriteSyncDot({ snapshot, itemId, onLocateConflict, className = '' }: FavoriteSyncDotProps) {
   const dot = cardSyncDot(snapshot, itemId)
   if (dot === 'none') return null

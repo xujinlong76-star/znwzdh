@@ -26,6 +26,7 @@ const DISMISS_KEY = 'navhub.growth.streakBarDismissedSeason.v1'
 
 type BarKind = 'earnback' | 'freeze' | 'daily' | null
 
+// 按成长档案判定连胜条类型：挽回期优先，其次当日冻结提醒，否则无
 function barKindOf(profile: GrowthProfile): BarKind {
   if (profile.earnBack) return 'earnback'
   const today = growthDayKey(new Date())
@@ -33,6 +34,10 @@ function barKindOf(profile: GrowthProfile): BarKind {
   return null
 }
 
+/**
+ * 连胜条：连续到访天数与冻结 / 挽回提醒；特大字档下不展示，关闭后按事件记不再出现。
+ * @returns 连胜条；无需展示时返回 null
+ */
 export function StreakBar() {
   const [profile, setProfile] = useState<GrowthProfile | null>(null)
   const [hidden, setHidden] = useState(false)
@@ -86,6 +91,7 @@ export function StreakBar() {
   if (!kind && !showDaily) return null
   if (dismissed) return null
 
+  // 关闭连胜条并记入本机（按事件 id 或本赛季记）
   const dismiss = () => {
     try {
       const raw = window.localStorage.getItem(DISMISS_KEY)

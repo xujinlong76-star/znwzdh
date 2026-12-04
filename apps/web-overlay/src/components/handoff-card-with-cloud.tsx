@@ -22,6 +22,11 @@ interface HandoffCardWithCloudProps {
   showMoreLink?: boolean
 }
 
+/**
+ * 接力卡片（云端版）：未登录时退回本机版，登录后叠加云端进度；视频类清除时补发云端删除。
+ * @param showMoreLink 是否显示更多链接
+ * @returns 接力卡片
+ */
 export function HandoffCardWithCloud({ showMoreLink = true }: HandoffCardWithCloudProps) {
   const cloud = useHandoffCloudSync()
 
@@ -29,6 +34,7 @@ export function HandoffCardWithCloud({ showMoreLink = true }: HandoffCardWithClo
     return <HandoffCard showMoreLink={showMoreLink} />
   }
 
+  // 清除接力项：视频类额外补发云端进度删除
   const handleClear = (item: HandoffItem) => {
     // 视频类：本机删除由 HandoffCard 内部先做；这里只补发云端删除。
     if (item.kind === 'video') cloud.deleteCloudProgress(item.id)

@@ -40,6 +40,11 @@ function GoButton({ action }: { action: TaskAction | undefined }) {
   )
 }
 
+/**
+ * 赛季面板：赛季积分、等级进度与任务 / 事件状态，可设每周休息日（每月限改一次）。
+ * @param profile 成长档案
+ * @returns 赛季面板
+ */
 export function GrowthSeasonPanel({ profile }: { profile: GrowthProfile }) {
   const [restMsg, setRestMsg] = useState<string | null>(null)
   const cal = seasonCalendar()
@@ -54,6 +59,7 @@ export function GrowthSeasonPanel({ profile }: { profile: GrowthProfile }) {
   const events = seasonEventStatus(profile)
   const inMidWindow = cal.dayOfSeason >= 30 && cal.dayOfSeason <= 60
 
+  // 设每周休息日：成功提示那天不来不算断签，每月限改一次
   const pickRest = (weekday: number) => {
     const r = setRestWeekdayAction(weekday)
     if (r.ok) setRestMsg(`休息日设为周${WEEKDAY_LABELS[weekday]}：那天不来也不算断签。`)

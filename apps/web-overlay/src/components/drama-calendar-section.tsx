@@ -69,6 +69,10 @@ function ReserveButton({ title, premiereDate }: { title: string; premiereDate: s
   );
 }
 
+/**
+ * 开播日历区块：加载中显示加载文案，失败显示重试提示，成功渲染日历主体。
+ * @returns 开播日历区块
+ */
 export function DramaCalendarSection() {
   const state = useDramaCalendar();
 
@@ -90,6 +94,7 @@ export function DramaCalendarSection() {
   );
 }
 
+// 开播日历主体：按日列出待上线剧与月份待定档期，数据过期时标明上一日快照
 function CalendarBody({ data }: { data: DramaCalendarResponse }) {
   const daysWithItems = data.days.filter((d) => d.items.length > 0);
   const dataDate = formatDataDate(data.fetchedAt);

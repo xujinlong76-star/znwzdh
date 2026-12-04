@@ -38,6 +38,18 @@ interface CategoryDensityMenuContentProps {
   onSelectDensity: (mode: CardDisplayMode | undefined) => void
 }
 
+/**
+ * 分类密度菜单内容：调分类模块的左右宽度、上下高度与卡片展示密度。
+ * @param colSpan 当前宽度（12 栅格列数）
+ * @param heightPx 当前高度像素；undefined 为自适应
+ * @param isCustomSized 是否已自定义尺寸
+ * @param currentDensity 当前展示密度
+ * @param onSelectWidth 选宽度回调
+ * @param onSelectHeight 选高度回调
+ * @param onResetSize 恢复默认尺寸回调
+ * @param onSelectDensity 选展示密度回调
+ * @returns 密度菜单内容
+ */
 export default function CategoryDensityMenuContent({
   colSpan,
   heightPx,

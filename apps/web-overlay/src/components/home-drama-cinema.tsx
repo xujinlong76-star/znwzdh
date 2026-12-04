@@ -76,6 +76,11 @@ const BANNER_LINKS: Record<string, { href: string; caption: string }> = {
   'banner-productivity': { href: '/category/office-productivity', caption: '效率办公' },
 }
 
+/**
+ * 短剧影院区：海报轮播、平台直达入口与本机继续追进度；服务端有初始数据时首屏直接渲染。
+ * @param initial 服务端初始数据
+ * @returns 短剧影院区
+ */
 export function HomeDramaCinema({ initial }: { initial?: CinemaInitialData }) {
   const rootRef = useRef<HTMLElement | null>(null)
   // 服务端已给初始数据时直接进首屏 HTML：首张海报在 SSR 里就有，不用等客户端
@@ -170,6 +175,7 @@ export function HomeDramaCinema({ initial }: { initial?: CinemaInitialData }) {
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const [canPagePrev, setCanPagePrev] = useState(false)
   const [canPageNext, setCanPageNext] = useState(false)
+  // 横向滚动一页（按卡片宽度对齐，不超过滚动边界）
   const pageScroll = (dir: 1 | -1) => {
     const el = scrollRef.current
     if (!el) return
@@ -182,6 +188,7 @@ export function HomeDramaCinema({ initial }: { initial?: CinemaInitialData }) {
   useEffect(() => {
     const el = scrollRef.current
     if (!el) return
+    // 滚动后更新前后翻页按钮的可用态
     const update = () => {
       setCanPagePrev(el.scrollLeft > 4)
       setCanPageNext(el.scrollLeft < el.scrollWidth - el.clientWidth - 4)

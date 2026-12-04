@@ -16,6 +16,11 @@ import {
   type SearchEngine,
 } from '@/lib/quick-search-engines'
 
+/**
+ * 快捷搜索小组件：多搜索引擎页签 + 自定义引擎，回车在新窗口打开搜索结果。
+ * @param config 小组件配置
+ * @returns 快捷搜索小组件
+ */
 export function QuickSearchWidget({ config }: { config?: Record<string, unknown> }) {
   const requested = typeof config?.defaultEngine === 'string' ? config.defaultEngine.trim() : ''
   // 只认自有属性：`constructor` 这类原型链上的键会被 Record 查到，得当成不存在的引擎
@@ -63,11 +68,13 @@ export function QuickSearchWidget({ config }: { config?: Record<string, unknown>
       : []),
   ]
 
+  // 切换搜索引擎并把选择存本机
   const selectEngine = (id: string) => {
     setSelectedEngine(id)
     window.localStorage.setItem(QUICK_SEARCH_ENGINE_KEY, id)
   }
 
+  // 打开自定义引擎编辑器（回填已有名称与模板）
   const openEditor = () => {
     setEditorName(custom?.name ?? '')
     setEditorTemplate(custom?.template ?? '')
@@ -75,6 +82,7 @@ export function QuickSearchWidget({ config }: { config?: Record<string, unknown>
     setEditorOpen(true)
   }
 
+  // 保存自定义引擎：名称 1–12 字、模板须 https 开头且含 %s，否则报错
   const saveCustom = () => {
     const name = editorName.trim()
     if (!name || name.length > 12) {
@@ -94,6 +102,7 @@ export function QuickSearchWidget({ config }: { config?: Record<string, unknown>
     setEditorOpen(false)
   }
 
+  // 删除自定义引擎：当前正用它时切回默认引擎并关闭编辑器
   const deleteCustom = () => {
     window.localStorage.removeItem(QUICK_SEARCH_CUSTOM_ENGINE_KEY)
     setCustom(null)
@@ -101,6 +110,7 @@ export function QuickSearchWidget({ config }: { config?: Record<string, unknown>
     setEditorOpen(false)
   }
 
+  // 提交搜索：空查询不动作，否则用当前引擎在新窗口打开结果
   const handleSearch = (e?: React.FormEvent) => {
     e?.preventDefault()
     const trimmed = query.trim()

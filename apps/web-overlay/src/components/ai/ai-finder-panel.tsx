@@ -84,6 +84,7 @@ const FALLBACK_SCENES: Array<{ id: string; title: string; query: string }> = [
   { id: 'exam-prep', title: '考公考研', query: '我在准备考公考研' },
 ]
 
+// 取站点 URL 的主机名并去掉 www. 前缀；解析失败时原样返回
 function safeSiteHost(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./, '')
@@ -92,6 +93,7 @@ function safeSiteHost(url: string): string {
   }
 }
 
+// 推荐站点卡片：无「找相似」回调时整卡是外链，有回调时底部加「找相似平替」按钮
 function SiteCard({
   site,
   onFindSimilar,
@@ -156,6 +158,13 @@ interface AiFinderPanelProps {
   onFindSimilar?: (query: string) => void
 }
 
+/**
+ * AI 找站面板：按自然语言或场景找站，调中枢 /api/ai/find，展示推荐站点与分类建议。
+ * 场景清单首屏用兜底渲染，挂载后换服务端清单；使用习惯只存本机。
+ * @param initialQuery 初始查询词，可空
+ * @param onFindSimilar 「找相似平替」回调，可空
+ * @returns 找站面板
+ */
 export function AiFinderPanel({ initialQuery, onFindSimilar }: AiFinderPanelProps = {}) {
   const [query, setQuery] = useState(initialQuery?.trim() ?? '')
   const [loading, setLoading] = useState(false)
@@ -192,6 +201,7 @@ export function AiFinderPanel({ initialQuery, onFindSimilar }: AiFinderPanelProp
   const orderedScenes = useMemo(() => orderScenesByUsage(scenes, usage), [scenes, usage])
   const visibleScenes = useMemo(() => scenePage(orderedScenes, pageOffset), [orderedScenes, pageOffset])
 
+  // 执行一次找站请求：空查询或进行中时直接返回；失败显示中文提示，不抛错
   async function run(nextQuery: string, sceneId?: string) {
     const q = nextQuery.trim()
     if (!q || loading) return

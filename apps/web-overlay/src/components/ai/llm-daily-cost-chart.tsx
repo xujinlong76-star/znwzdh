@@ -158,6 +158,7 @@ export function buildDailyChartModel(daily: HubAiDailyTrendPoint[]): DailyChartM
   }
 }
 
+// 花费格式化：无价显示「无价」，≥100 元不带小数，否则保留两位
 function fmtCost(v: number | null): string {
   return v === null ? '无价' : `¥${v.toFixed(v >= 100 ? 0 : 2)}`
 }
@@ -169,6 +170,13 @@ function nextLocalDay(day: string): string {
   return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`
 }
 
+/**
+ * 每日调用量与累计花费图：柱高为当日调用次数（按模型堆叠），折线为累计已知花费。
+ * 无价调用不折算成 ¥0，成本线只走带价样本。
+ * @param daily 每日趋势点，可空
+ * @param truncated 数据是否被截断
+ * @returns 每日成本趋势图
+ */
 export function LlmDailyCostChart({
   daily,
   truncated,
@@ -191,6 +199,7 @@ export function LlmDailyCostChart({
   const n = chart.days.length
   const band = n > 0 ? plotW / n : plotW
   const barW = Math.min(30, Math.max(8, band * 0.62))
+  // 累计花费映射到 SVG 纵坐标；无花费数据时全部落到底部
   const yCost = (c: number) =>
     padT + plotH - (chart.maxCumCostRmb > 0 ? (c / chart.maxCumCostRmb) * plotH : 0)
 

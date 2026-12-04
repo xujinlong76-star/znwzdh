@@ -11,6 +11,13 @@ interface TemplateModalProps {
   onApplyTemplate: (templateId: string) => void
 }
 
+/**
+ * 官方预设模板弹窗：按角色偏好快速切换工作台模块组合。
+ * @param isOpen 是否打开
+ * @param onClose 关闭回调
+ * @param onApplyTemplate 应用模板回调
+ * @returns 预设模板弹窗；未打开时返回 null
+ */
 export function TemplateModal({ isOpen, onClose, onApplyTemplate }: TemplateModalProps) {
   const { containerProps, scrim } = useOverlayBehavior({
     open: isOpen,

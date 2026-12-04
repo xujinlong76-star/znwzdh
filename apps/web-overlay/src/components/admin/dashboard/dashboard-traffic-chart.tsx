@@ -72,6 +72,13 @@ function generateSynthesizedPoints(
   return points
 }
 
+/**
+ * 流量趋势图：吞吐量 / 延迟 / 错误三档切换的 SVG 折线面积图，悬停显示单点数值。
+ * 未传采样点时按总量与 QPS 合成演示数据。
+ * @param totalRequests 总请求数，用于合成数据兜底
+ * @param points 采样点；为空时自动合成
+ * @returns 流量趋势卡片
+ */
 export function DashboardTrafficChart({
   totalRequests = 0,
   avgLatencyMs = 18,
@@ -120,6 +127,7 @@ export function DashboardTrafficChart({
 
   // 坐标映射辅助函数
   const xOf = (idx: number) => padLeft + (idx / (points.length - 1)) * effW
+  // 数值映射到 SVG 纵坐标，超过当前最大值时按最大值截断
   const yOf = (val: number) => padTop + effH - (Math.min(maxVal, val) / maxVal) * effH
 
   // 生成折线与面积路径

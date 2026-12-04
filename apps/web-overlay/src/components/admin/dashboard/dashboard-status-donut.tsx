@@ -24,6 +24,14 @@ export interface DashboardStatusDonutProps {
   }
 }
 
+/**
+ * HTTP 状态分布甜甜圈：按 2xx/3xx/4xx/5xx 分段展示请求占比，中央显示 SLA 成功率。
+ * @param statusCodes 各状态段计数与错误率
+ * @param totalRequests 总请求数；为 0 时用各段之和兜底
+ * @param p50LatencyMs 响应中位数毫秒，默认 12
+ * @param p99LatencyMs 响应 P99 毫秒，默认 65
+ * @returns 状态分布卡片
+ */
 export function DashboardStatusDonut({
   statusCodes = { s2xx: 0, s3xx: 0, s4xx: 0, s5xx: 0, errorRate: 0 },
   totalRequests = 0,

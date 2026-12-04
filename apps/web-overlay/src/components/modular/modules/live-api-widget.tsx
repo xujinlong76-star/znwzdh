@@ -16,6 +16,7 @@ interface LiveApiWidgetProps {
 
 const FORBIDDEN_PROTO_KEYS = new Set(['__proto__', 'prototype', 'constructor'])
 
+// 判断接口地址是否安全：同源相对路径或 http(s) 才放行
 function isSafeWidgetApiUrl(raw: string): boolean {
   const trimmed = raw.trim()
   if (!trimmed) return false
@@ -31,6 +32,11 @@ function isSafeWidgetApiUrl(raw: string): boolean {
   }
 }
 
+/**
+ * REST 接口动态遥测小组件：定时拉取接口 JSON 指定字段展示，失败指数退避、后台页签暂停。
+ * @param config 小组件配置
+ * @returns 接口遥测小组件
+ */
 export function LiveApiWidget({ config }: LiveApiWidgetProps) {
   const title = config?.title || 'REST 接口动态遥测'
   const apiUrl = config?.apiUrl || '/api/hub/health'
@@ -111,6 +117,7 @@ export function LiveApiWidget({ config }: LiveApiWidgetProps) {
 
   useEffect(() => {
     let cancelled = false
+    // 安排下一次拉取：连续失败时指数退避（上限 5 分钟），后台页签跳过
     const schedule = () => {
       // 指数退避：连续失败时拉长间隔（上限 5 分钟），成功后 reset
       const backoffMs = Math.min(300_000, intervalSec * 1000 * Math.pow(2, Math.min(5, failuresRef.current)))
@@ -125,6 +132,7 @@ export function LiveApiWidget({ config }: LiveApiWidgetProps) {
     }
     void fetchData()
     schedule()
+    // 页签可见性变化：切后台 abort 进行中请求，切回可见立即刷新一次
     const onVisibility = () => {
       // 切回可见立即刷新一次；切后台时 abort 进行中的请求
       if (document.hidden) {

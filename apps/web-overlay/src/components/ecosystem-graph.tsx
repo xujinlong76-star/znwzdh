@@ -172,6 +172,10 @@ function inferGraphBucket(site: FlatSite): GraphNode['category'] {
   return 'dev'
 }
 
+/**
+ * 技术生态图谱：站点关系力导向图，支持分类域聚焦、平替雷达一跳子图、缩放平移与键盘漫游。
+ * @returns 生态图谱
+ */
 export function EcosystemGraph() {
   // ?category= 入口（首页/分类页的「查看该领域技术生态图谱」按钮带过来）：
   // 用 useSearchParams 读，参数变化时重拉重算；不用 window.location 一次性读
@@ -330,6 +334,7 @@ export function EcosystemGraph() {
         const cats = Array.isArray(data.navigationItems) ? data.navigationItems : []
         for (const cat of cats) {
           if (cat?.enabled === false) continue
+          // 把一类目的原始站点展平成图谱节点（跳过禁用、无链接或无标题项）
           const pushItems = (items: any[] | undefined, catId: string) => {
             for (const it of items || []) {
               if (!it || it.enabled === false || !it.href || !it.title) continue
@@ -543,6 +548,7 @@ export function EcosystemGraph() {
     let iter = 0
     setLayoutDone(false)
 
+    // 力导向布局单步：45 帧斥力 + 向心引力松弛，跑完标记收敛
     const step = () => {
       if (iter > 45) {
         setLayoutDone(true)
@@ -591,6 +597,7 @@ export function EcosystemGraph() {
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
+    // 容器尺寸变化时同步画布宽高（供 fitView 换算）
     const update = () => {
       const r = el.getBoundingClientRect()
       setContainerSize({ w: r.width, h: r.height })
@@ -626,6 +633,7 @@ export function EcosystemGraph() {
     nodeRefs.current.get(next.id)?.focus()
   }
 
+  // 图谱节点键盘操作：回车 / 空格选中，方向键按几何方向移焦点
   const handleNodeKeyDown = (event: React.KeyboardEvent<SVGGElement>, node: GraphNode) => {
     if (isActivationKey(event.key)) {
       event.preventDefault()
@@ -692,6 +700,7 @@ export function EcosystemGraph() {
     setRadarCenter(site)
   }, [])
 
+  // 图谱检索框键盘操作：上下键选候选，回车进平替雷达，Esc 关闭下拉
   const handleSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
@@ -786,6 +795,7 @@ export function EcosystemGraph() {
       const startPan = panRef.current
       const start = performance.now()
       const duration = 350
+      // 视图补间动画帧：按三次缓动插值缩放与平移
       const tick = (now: number) => {
         const t = Math.min(1, (now - start) / duration)
         const eased = 1 - Math.pow(1 - t, 3)
@@ -827,6 +837,7 @@ export function EcosystemGraph() {
     }
   }
 
+  // 画布拖拽平移：rAF 合帧，一帧内多次移动只提交最后一次
   const handleMouseMove = (e: React.MouseEvent) => {
     if (!isDraggingRef.current) return
     // 真正拖动才算手动移动：光点下不算，避免一次点击就关掉自动 fit
@@ -845,6 +856,7 @@ export function EcosystemGraph() {
     })
   }
 
+  // 拖拽结束：冲刷最后一帧平移，避免画面落后一个位置
   const handleMouseUp = () => {
     isDraggingRef.current = false
     // 收尾必须冲刷最后一帧：否则松手时指针停在两帧之间，画面落后一个位置。

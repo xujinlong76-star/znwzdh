@@ -28,6 +28,10 @@ export interface DiyMergeTargetState {
 let currentMergeTarget: DiyMergeTargetState | null = null
 const mergeListeners = new Set<() => void>()
 
+/**
+ * 设置当前 DIY 合并目标：与现值相同时不通知，避免重复渲染。
+ * @param next 新的合并目标；null 表示清除
+ */
 export function setDiyMergeTarget(next: DiyMergeTargetState | null): void {
   if (
     currentMergeTarget?.nodeId === next?.nodeId &&
@@ -40,10 +44,12 @@ export function setDiyMergeTarget(next: DiyMergeTargetState | null): void {
   for (const listener of mergeListeners) listener()
 }
 
+// 取当前 DIY 合并目标
 export function getDiyMergeTarget(): DiyMergeTargetState | null {
   return currentMergeTarget
 }
 
+// 订阅合并目标变化，返回取消订阅函数
 function subscribeMergeTarget(listener: () => void): () => void {
   mergeListeners.add(listener)
   return () => {
@@ -51,6 +57,11 @@ function subscribeMergeTarget(listener: () => void): () => void {
   }
 }
 
+/**
+ * 判断某节点是否为当前合并目标（订阅外部合并目标状态）。
+ * @param nodeId 节点 id，可空
+ * @returns 是合并目标返回 true
+ */
 export function useIsDiyMergeTarget(nodeId: string | undefined): boolean {
   return useSyncExternalStore(
     subscribeMergeTarget,
@@ -108,6 +119,7 @@ export function useDiyDragActive(): boolean {
 type SharedDiyDragKit = typeof import('./diy-drag-kit')
 export const DiyDragKitContext = createContext<SharedDiyDragKit | null>(null)
 
+// 取共享 DIY 拖拽工具包上下文（未包 Provider 时返回 null）
 export function useSharedDiyDragKit(): SharedDiyDragKit | null {
   return useContext(DiyDragKitContext)
 }

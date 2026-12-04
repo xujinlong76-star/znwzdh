@@ -41,6 +41,7 @@ export function GlobalFloatingDock({ children }: GlobalFloatingDockProps) {
   const [showTop, setShowTop] = useState(false)
 
   useEffect(() => {
+    // 滚动超过阈值时显示回顶按钮（首帧也判一次）
     const onScroll = () => setShowTop(window.scrollY > SCROLL_TOP_VISIBLE_AFTER)
     // 首帧也判一次：从别处带滚动位置返回时不该漏显
     onScroll()

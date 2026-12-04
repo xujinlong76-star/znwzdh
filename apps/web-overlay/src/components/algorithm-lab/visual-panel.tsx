@@ -13,6 +13,10 @@ import { Palette } from 'lucide-react'
 import { analyzeVisualFingerprint } from '@/lib/visual-fingerprint'
 
 
+/**
+ * 视觉指纹沙箱：分析调色板的 RGB/HSL 分布与亮度，评定 WCAG 2.1 对比度等级与视觉情绪。
+ * @returns 视觉指纹面板
+ */
 export function VisualPanel() {
   /* --- 模块 7：视觉指纹分析与色彩和谐度状态 --- */
   const [visualPalette, setVisualPalette] = useState<string[]>(['#00ffff', '#ff00ff', '#1e1b4b'])

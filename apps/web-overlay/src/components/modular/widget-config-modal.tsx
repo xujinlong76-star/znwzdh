@@ -14,6 +14,14 @@ interface WidgetConfigModalProps {
   onSaveConfig: (id: string, newConfig: Record<string, unknown>, newTitle?: string) => void
 }
 
+/**
+ * 小组件配置弹窗：按模块定义渲染参数表单，可改标题、恢复默认值。
+ * @param widget 待配置小组件
+ * @param isOpen 是否打开
+ * @param onClose 关闭回调
+ * @param onSaveConfig 保存配置回调
+ * @returns 小组件配置弹窗；未打开或无组件时返回 null
+ */
 export function WidgetConfigModal({
   widget,
   isOpen,
@@ -48,6 +56,7 @@ export function WidgetConfigModal({
 
   const schemas = def.configSchema || []
 
+  // 修改某个配置字段的值
   const handleFieldChange = (key: string, value: unknown) => {
     setConfigValues((prev) => ({
       ...prev,
@@ -55,12 +64,14 @@ export function WidgetConfigModal({
     }))
   }
 
+  // 保存小组件配置与自定义标题并关闭弹窗
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault()
     onSaveConfig(widget.id, configValues, customTitle.trim() || undefined)
     onClose()
   }
 
+  // 恢复全部配置字段为默认值并清空自定义标题
   const handleResetDefaults = () => {
     const defaults: Record<string, unknown> = {}
     schemas.forEach((s) => {

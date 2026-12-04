@@ -51,6 +51,12 @@ interface KnowledgeStarMapModalProps {
 
 type ActiveTab = 'star-map' | 'path-finder' | 'dedup-audit'
 
+/**
+ * 知识星图弹窗：星图、演进路径与语义查重三页签，支持缩放平移与触屏拖拽。
+ * @param open 是否打开
+ * @param onOpenChange 开关回调
+ * @returns 星图弹窗
+ */
 export function KnowledgeStarMapModal({ open, onOpenChange }: KnowledgeStarMapModalProps) {
   const [activeTab, setActiveTab] = useState<ActiveTab>('star-map')
   const [, setLoading] = useState(false)
@@ -278,6 +284,7 @@ export function KnowledgeStarMapModal({ open, onOpenChange }: KnowledgeStarMapMo
     dragStartRef.current = { x: e.clientX - pan.x, y: e.clientY - pan.y }
   }
 
+  // 星图拖拽平移：按指针位移算画布偏移
   const handleMouseMove = (e: React.MouseEvent) => {
     if (!isDraggingRef.current) return
     setPan({
@@ -286,10 +293,12 @@ export function KnowledgeStarMapModal({ open, onOpenChange }: KnowledgeStarMapMo
     })
   }
 
+  // 结束星图拖拽
   const handleMouseUp = () => {
     isDraggingRef.current = false
   }
 
+  // 单指触摸开始拖拽星图，记录起始偏移
   const handleTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length === 1) {
       isDraggingRef.current = true
@@ -297,6 +306,7 @@ export function KnowledgeStarMapModal({ open, onOpenChange }: KnowledgeStarMapMo
     }
   }
 
+  // 单指触摸拖动星图
   const handleTouchMove = (e: React.TouchEvent) => {
     if (!isDraggingRef.current || e.touches.length !== 1) return
     setPan({
@@ -305,6 +315,7 @@ export function KnowledgeStarMapModal({ open, onOpenChange }: KnowledgeStarMapMo
     })
   }
 
+  // 结束星图触屏拖拽
   const handleTouchEnd = () => {
     isDraggingRef.current = false
   }

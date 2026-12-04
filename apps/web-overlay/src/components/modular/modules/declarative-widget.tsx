@@ -85,6 +85,7 @@ interface WidgetEmptyStateProps {
   onConfigure?: () => void
 }
 
+// 声明式小组件空态：暂无数据提示，附配置数据源入口
 function WidgetEmptyState({ onConfigure }: WidgetEmptyStateProps) {
   return (
     <div className="h-full flex flex-col items-center justify-center gap-2 px-4 text-center">
@@ -113,6 +114,13 @@ function isSafeWidgetUrl(raw?: string): boolean {
   }
 }
 
+/**
+ * 声明式微组件：按配置从接口或静态条目取数渲染 KPI 网格等布局，定时刷新。
+ * @param config 小组件配置
+ * @param titleProp 标题
+ * @param onConfigure 配置回调
+ * @returns 声明式微组件
+ */
 export function DeclarativeWidget({ config, title: titleProp, onConfigure }: DeclarativeWidgetProps) {
   const title = titleProp || config?.title || '声明式微组件'
   const layout = config?.layout || 'kpi-grid'

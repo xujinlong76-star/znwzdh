@@ -21,6 +21,11 @@ export const HOME_TODAY_MORE_STORAGE_KEY = 'navhub.home.todayMoreOpen.v1'
 /** 默认收起：导航网格优先上首屏；时效信息已在今日区。 */
 export const HOME_TODAY_MORE_DEFAULT_OPEN = false
 
+/**
+ * “更多今日内容”折叠区：简报 / 考试季 / 接力 / 连胜的收纳入口，开关态存本机。
+ * @param children 折叠区内容
+ * @returns 更多今日内容折叠区
+ */
 export function HomeTodayMore({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(HOME_TODAY_MORE_DEFAULT_OPEN)
 
@@ -32,6 +37,7 @@ export function HomeTodayMore({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // 展开 / 收起更多今日内容并把开关态存本机
   const toggle = () => {
     const next = !open
     setOpen(next)

@@ -21,6 +21,13 @@ interface LoadErrorNoticeProps {
   className?: string
 }
 
+/**
+ * 加载失败提示条：展示错误信息，可选带重试按钮。
+ * @param message 错误信息
+ * @param onRetry 重试回调；不传则不显示重试按钮
+ * @param retrying 是否正在重试，重试中按钮转圈且禁用
+ * @returns 错误提示条
+ */
 export function LoadErrorNotice({ message, onRetry, retrying = false, className }: LoadErrorNoticeProps) {
   return (
     <div

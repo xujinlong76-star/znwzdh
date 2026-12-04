@@ -56,6 +56,7 @@ const REASON_HINT: Record<string, string> = {
   rate_limited: '刷新太频繁，等一分钟再试。',
 }
 
+// 时间戳转 HH:MM:SS 时钟文案
 function formatClock(ts: number): string {
   const d = new Date(ts)
   const hh = String(d.getHours()).padStart(2, '0')
@@ -64,6 +65,11 @@ function formatClock(ts: number): string {
   return `${hh}:${mm}:${ss}`
 }
 
+/**
+ * RSS 订阅小组件：展示订阅源最新条目，支持手动刷新，失败时显示旧数据或报错。
+ * @param config 小组件配置
+ * @returns RSS 订阅小组件
+ */
 export function RssFeedWidget({ config }: RssFeedWidgetProps) {
   const feedUrl = config?.feedUrl?.trim() ?? ''
   const title = config?.title?.trim() || (feedUrl ? '订阅源' : '技术动态订阅')

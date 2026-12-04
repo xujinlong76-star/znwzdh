@@ -11,6 +11,10 @@ import { ModuleErrorBoundary } from '@/components/modular/module-error-boundary'
 import { WIDGET_COMPONENTS, WIDGET_REGISTRY } from '@/lib/modular/registry'
 import { usePinnedCornerWidgets } from '@/lib/modular/pinned-widgets-store'
 
+/**
+ * 桌面角落固定微件：钉在左下角的小组件列，支持收起与取消固定。
+ * @returns 角落固定微件；未挂载或无固定项时返回 null
+ */
 export function PinnedCornerWidgets() {
   const { mounted, pinned, toggleCollapse, unpin } = usePinnedCornerWidgets()
 

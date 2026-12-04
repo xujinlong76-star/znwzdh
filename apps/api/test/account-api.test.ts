@@ -109,14 +109,23 @@ describe("账号生命周期 API", () => {
     });
     expect(byEmail.statusCode).toBe(409);
     // 2026-11-06：旧断言 toContain("邮箱") 依赖精确冲突文案，那是账号存在性 oracle。
-    // 现在 username_taken / email_taken 统一同一文案，响应体必须逐字节一致。
+    // 现在 username_taken / email_taken 统一同一文案，响应体除 requestId 外逐字节一致。
     const byName = await post("/api/account/register", {
       username: "alice",
       email: "brand-new@example.com",
       password: "S3cret-Passw0rd!",
     });
     expect(byName.statusCode).toBe(409);
-    expect(byName.body).toBe(byEmail.body);
+    // DS1204-B4：统一错误包络带 per-request 的 requestId，逐字节比较须先剥离它——
+    // requestId 是随机值，不携带「哪个标识被占用」的信息，不构成枚举 oracle；
+    // 剥离后其余字节（error/code/message/retryable/ok）必须全等，防枚举语义不变。
+    const stripRequestId = (raw: string) => {
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      expect(typeof parsed.requestId).toBe("string");
+      delete parsed.requestId;
+      return JSON.stringify(parsed);
+    };
+    expect(stripRequestId(byName.body)).toBe(stripRequestId(byEmail.body));
   });
 
   it("弱密码返回 400", async () => {

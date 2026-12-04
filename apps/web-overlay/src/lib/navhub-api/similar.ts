@@ -13,6 +13,41 @@ import type { HubSite } from './types'
 
 export type HubSimilarScopeFilter = 'all' | 'same-category' | 'cross-category'
 export type HubSimilarSortBy = 'similarity' | 'popularity' | 'latency' | 'tags'
+export type HubSimilarPricingTier = 'open-source' | 'free' | 'freemium' | 'paid' | 'unknown'
+export type HubSimilarScenarioGroup =
+  | 'featured'
+  | 'ai-dev'
+  | 'productivity'
+  | 'media'
+  | 'cloud-biz'
+  | 'commerce'
+
+export interface HubSimilarDecisionAttributes {
+  cnDirect: boolean
+  pricing: HubSimilarPricingTier
+  noLogin: boolean
+  zhNative: boolean
+  isTrending: boolean
+}
+
+export interface HubSimilarAppliedConstraints {
+  rawQuery: string
+  baseQuery: string
+  cnDirectOnly?: boolean
+  openSourceOnly?: boolean
+  freeOnly?: boolean
+  noLoginOnly?: boolean
+  zhNativeOnly?: boolean
+  labels: string[]
+}
+
+export interface HubSimilarExternalPreview {
+  url: string
+  host: string
+  title: string | null
+  description: string | null
+  liveFetched: boolean
+}
 
 export interface HubSimilarSignalBreakdown {
   tags: number
@@ -26,6 +61,7 @@ export interface HubSimilarSiteMatch {
   site: HubSite
   categoryName: string | null
   parentCategoryName: string | null
+  displayTarget?: string
   similarityPercent: number
   siteRank: number
   categoryRank: number
@@ -40,6 +76,8 @@ export interface HubSimilarSiteMatch {
   uniqueTags: string[]
   sharedFacets: string[]
   reasons: string[]
+  matchSummary?: string
+  decision?: HubSimilarDecisionAttributes
   breakdown: HubSimilarSignalBreakdown
 }
 
@@ -47,11 +85,13 @@ export interface HubSimilarTargetProfile {
   site: HubSite
   categoryName: string | null
   parentCategoryName: string | null
+  displayTarget?: string
   siteRank: number
   totalActiveSites: number
   categoryRank: number
   categoryTotal: number
   isOpenSource: boolean
+  decision?: HubSimilarDecisionAttributes
 }
 
 export interface HubSimilarSitesSummary {
@@ -61,6 +101,11 @@ export interface HubSimilarSitesSummary {
   openSourceCount: number
   healthyCount: number
   sameBrandCount: number
+  cnDirectCount?: number
+  freeCount?: number
+  noLoginCount?: number
+  zhNativeCount?: number
+  trendingCount?: number
   topSharedTags: Array<{ tag: string; count: number }>
   categories: Array<{ id: string; name: string; count: number }>
   signalMode: 'hybrid-vector' | 'hybrid-lexical'
@@ -72,6 +117,9 @@ export interface HubSimilarSitesReport {
   target: HubSimilarTargetProfile | null
   summary: HubSimilarSitesSummary
   items: HubSimilarSiteMatch[]
+  ecosystemItems?: HubSimilarSiteMatch[]
+  appliedConstraints?: HubSimilarAppliedConstraints | null
+  externalPreview?: HubSimilarExternalPreview | null
 }
 
 export interface HubSimilarQueryParams {
@@ -89,10 +137,21 @@ export interface HubSimilarSuggestion {
   id: string
   title: string
   url: string
+  displayTarget?: string
   iconKey: string | null
   description: string | null
   categoryName: string | null
   tags: string[]
+  scenarioGroup?: Exclude<HubSimilarScenarioGroup, 'featured'>
+  decision?: HubSimilarDecisionAttributes
+  similarCount?: number
+  topAlternatives?: Array<{
+    id: string
+    title: string
+    url: string
+    iconKey: string | null
+    similarityPercent: number
+  }>
 }
 
 function buildSimilarSearchParams(params?: HubSimilarQueryParams): string {

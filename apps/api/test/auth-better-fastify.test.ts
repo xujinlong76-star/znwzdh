@@ -53,4 +53,40 @@ describe("Fastify 挂载 better-auth", () => {
     const res = await app.inject({ method: "GET", url: "/api/auth/get-session" });
     expect([200, 401]).toContain(res.statusCode);
   });
+
+  // DS1204-A0 回归：Fastify 默认 JSON 解析器曾吞掉请求流，better-auth 读到
+  // 空 body → 所有认证 POST 恒 400。旧测试只有 GET，测不出；这里补 POST 全链。
+  it("POST sign-up 经 Fastify 注入 → 200 并下发会话 cookie（请求体完整到达）", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/auth/sign-up/email",
+      headers: { "content-type": "application/json", origin: "http://localhost" },
+      payload: { email: "ds1204-a0@example.com", password: "Ds1204-A0-Pass-123", name: "DS A0" },
+    });
+    expect(res.statusCode).toBe(200);
+    const cookies = res.headers["set-cookie"];
+    const list = Array.isArray(cookies) ? cookies : cookies ? [cookies] : [];
+    expect(list.some((c) => /session/i.test(c))).toBe(true);
+  });
+
+  it("POST sign-in 错密码 → 401（不是 400 body 校验错）", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/auth/sign-in/email",
+      headers: { "content-type": "application/json", origin: "http://localhost" },
+      payload: { email: "ds1204-a0@example.com", password: "wrong-password-456" },
+    });
+    expect(res.statusCode).toBe(401);
+    expect(res.body).not.toContain("expected object");
+  });
+
+  it("POST sign-in 正确密码 → 200", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/auth/sign-in/email",
+      headers: { "content-type": "application/json", origin: "http://localhost" },
+      payload: { email: "ds1204-a0@example.com", password: "Ds1204-A0-Pass-123" },
+    });
+    expect(res.statusCode).toBe(200);
+  });
 });

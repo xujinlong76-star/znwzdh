@@ -467,8 +467,16 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
     const blockB = page.getByTestId('layout-block').nth(1);
     const blockAId = await blockA.getAttribute('data-block-id');
 
-    const blockABefore = (await blockA.boundingBox())!;
-    const blockBBefore = (await blockB.boundingBox())!;
+    // 文档坐标（boundingBox 是视口坐标：拖拽中页面自动滚动会让 y 漂移数千像素，
+    // 区块布局本身并未移动；加 scroll 偏移后比较的才是布局位置）
+    const docBox = async (loc: Locator) =>
+      loc.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.x + window.scrollX, y: r.y + window.scrollY, width: r.width, height: r.height };
+      });
+
+    const blockABefore = await docBox(blockA);
+    const blockBBefore = await docBox(blockB);
 
     await smoothDragTo(
       page,
@@ -477,8 +485,8 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
       { steps: 20 }
     );
 
-    const blockAAfterCardDrag = (await blockA.boundingBox())!;
-    const blockBAfterCardDrag = (await blockB.boundingBox())!;
+    const blockAAfterCardDrag = await docBox(blockA);
+    const blockBAfterCardDrag = await docBox(blockB);
     expect(Math.abs(blockAAfterCardDrag.x - blockABefore.x)).toBeLessThan(4);
     expect(Math.abs(blockAAfterCardDrag.y - blockABefore.y)).toBeLessThan(4);
     expect(Math.abs(blockBAfterCardDrag.x - blockBBefore.x)).toBeLessThan(4);

@@ -86,7 +86,7 @@ const SOCIAL_FAILURES_FILENAME = 'social-import-failures.txt'
 /** 「暂不分类」在 select 里的值：提交时直接省略 categoryId */
 const UNCLASSIFIED = ''
 
-export interface BookmarkImporterProps {
+interface BookmarkImporterProps {
   /** 由服务端从实时导航树派生的规范化 URL 指纹 */
   publicIndex: string[]
   /** 公共库里的真实 URL，用于生成「已收录」示例 */

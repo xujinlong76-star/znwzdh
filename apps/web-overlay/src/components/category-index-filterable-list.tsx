@@ -8,7 +8,7 @@ import { FilterBar } from '@/components/filter-bar'
 import { EmptyState } from '@/components/ui/empty-state'
 import { safeHref } from '@/lib/safe-url'
 
-export interface FormattedCategoryLeaf {
+interface FormattedCategoryLeaf {
   id: string
   title: string
   href: string

@@ -64,9 +64,9 @@ export const DIY_EMPTY_COPY: EmptyStateCopy = {
 }
 
 /** 热榜全空的两种成因：从没抓过 vs 抓过但失败且无缓存 */
-export type HotlistEmptyVariant = 'never-fetched' | 'fetch-failed'
+type HotlistEmptyVariant = 'never-fetched' | 'fetch-failed'
 
-export interface HotlistEmptySourceInput {
+interface HotlistEmptySourceInput {
   status: 'ok' | 'stale' | 'empty'
   items: readonly unknown[]
 }
@@ -161,9 +161,9 @@ export function hotlistSourceStatusLabel(status: 'ok' | 'stale' | 'empty'): stri
  * 与源码内联实现的一致性由 `test/first-visit-trust.test.ts` 的源码守卫同步钉住：
  * 两者一起漂移才会红，只改一边就会红——这是本文件在此处的唯一意义。
  */
-export type HomeCategoryEmptyKind = 'none' | 'hidden-all' | 'empty-all'
+type HomeCategoryEmptyKind = 'none' | 'hidden-all' | 'empty-all'
 
-export interface HomeCategoryEmptyInput {
+interface HomeCategoryEmptyInput {
   /** 服务端导航目录降级（loadNavigationCatalog().degraded） */
   degradedCatalog: boolean
   /** 当前工作台下可见分类数（sortedCategories.length） */

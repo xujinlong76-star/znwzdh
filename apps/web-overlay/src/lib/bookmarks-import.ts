@@ -11,7 +11,7 @@
 import { fingerprintUrl } from './import-workbench'
 import { stripHtmlTags } from './html-text'
 
-export interface ParsedBookmark {
+interface ParsedBookmark {
   title: string
   href: string
 }

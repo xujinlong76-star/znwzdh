@@ -32,7 +32,7 @@ export interface CategoryImpact {
   subtreeSites: number
 }
 
-export interface DeactivationImpact {
+interface DeactivationImpact {
   /** 停用后新增 404 的对外 URL 数（只可能是 0 或 1：类目自身的分类页） */
   publicPagesAtRisk: number
   /** 逐条影响说明，直接进确认框正文 */

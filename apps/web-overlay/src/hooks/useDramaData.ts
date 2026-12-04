@@ -12,7 +12,7 @@ import type {
   DramaRankingsResponse,
 } from "@/lib/rest-contracts.generated";
 
-export type DramaDataState<T> =
+type DramaDataState<T> =
   | { kind: "loading" }
   | { kind: "failed" }
   | { kind: "ready"; data: T };

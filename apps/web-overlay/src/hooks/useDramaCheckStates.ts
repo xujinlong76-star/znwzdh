@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import type { DramaCheckStatesResponse } from "@/lib/rest-contracts.generated";
 import type { DramaCheckState } from "@/lib/drama-watch-stats";
 
-export interface DramaCheckStatesResult {
+interface DramaCheckStatesResult {
   /** 取数完成（失败也算完成，此时 byKey 为空）。 */
   ready: boolean;
   /** 按 dramaKey（platformSiteId::归一化剧名，与清单条目 key 同值）索引。 */

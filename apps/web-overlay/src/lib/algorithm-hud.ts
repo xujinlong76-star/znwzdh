@@ -13,7 +13,7 @@ export type AlgorithmHudContributions = Record<
   string,
   { rank?: number; value?: number } | null | undefined
 >;
-export type AlgorithmHudTopChannel = {
+type AlgorithmHudTopChannel = {
   channel: string;
   label: string;
   rank: number;

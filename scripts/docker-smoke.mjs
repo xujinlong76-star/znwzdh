@@ -70,6 +70,11 @@ function run(command, commandArgs, { allowFailure = false, input } = {}) {
     encoding: "utf8",
     input,
     stdio: ["pipe", "pipe", "pipe"],
+    // docker logs / migrate / schema 的输出在 CI runner 上可超过 Node 的
+    // 1MB 默认 maxBuffer，触发 ENOBUFS（run 47272389609 STEP 5 实证：
+    // spawnSync docker ENOBUFS）。显式放宽到 64MB：仍是有界防护，足以
+    // 容纳一次性冒烟的全部输出，又不至于无限缓冲吞内存。
+    maxBuffer: 64 * 1024 * 1024,
   });
   const stdout = result.stdout ?? "";
   const stderr = result.stderr ?? "";

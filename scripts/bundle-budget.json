@@ -1,118 +1,758 @@
 {
   "_comment": "首屏 JS 预算（未压缩字节）。2026-10-19 口径修正：旧 637/685 KB 来自 webpack app-build-manifest 口径，未完整计入 layout/providers 共享 chunk；Next 16 Turbopack 的 rootMainFiles + page_client-reference-manifest 口径与 HTML <script> 实测一致（57e0c3c 实测 /hot 脚本共 1047 KB）。基线取 CI 绿灯 57e0c3c：/ = 1174 KB，最高 /admin/navigation = 1231 KB；本文件按各路由基线 +5% 设棘轮阈值，禁止为过门禁无依据上调。P1 目标：先把 / 降到 ≤1.05 MB，再逐步下调本文件。2026-10-19 P1-3 棘轮：Spotlight/AI 抽屉改为首次呼出加载后，/ = 1152 KB、最高 /admin/navigation = 1182 KB，本文件按 +5% 下调到 / 1210 KB、default 1241 KB；2026-10-20 workbench-bridge 去 registry 后 / = 1073 KB（≤1.05 MB），按 +5% 将 / 棘轮下调至 1126 KB；同日 sonner/主题试用条改为动态加载后 / = 1062 KB（1,087,396 B），再按 +5% 下调至 1115 KB，其余路由不变。",
-  "_ratchet": "2026-10-21: /admin/navigation 实测 907,493 B（拖拽列表与会话卡片整体懒加载）；按 +5% 将预算从 1,073,152 B 下调到 953,344 B，防止首屏收益回退。同日第二轮：管理端表单（react-hook-form + zod，约 145 KB 共享 chunk）改为按需加载后，/admin/site = 872,093 B、/admin/navigation/[id]/items = 1,020,099 B、/admin/navigation/[id]/categories = 1,008,102 B、/admin/navigation/[id]/categories/[categoryId]/items = 1,021,026 B，四条预算同步按 +5% 下调。同日第三轮：拖拽库（@hello-pangea/dnd，约 92 KB）经别名代理改为懒加载后，三条 /admin/navigation/[id]/* 实测 926,369 B / 914,372 B / 927,296 B，预算再按 +5% 下调。 2026-10-22 第四批：用户中心三页此前落 default（1,270,784 B），补专属棘轮——/me 实测 857,700 B、/me/data 849,527 B、/me/history 838,270 B（.next-verify 实测），按 +5% 分别设为 901,120 / 892,928 / 880,640 B，之后只降不升。",
-  "default": 1270784,
+  "_ratchet": "2026-10-21: /admin/navigation 实测 907,493 B（拖拽列表与会话卡片整体懒加载）；按 +5% 将预算从 1,073,152 B 下调到 953,344 B，防止首屏收益回退。同日第二轮：管理端表单（react-hook-form + zod，约 145 KB 共享 chunk）改为按需加载后，/admin/site = 872,093 B、/admin/navigation/[id]/items = 1,020,099 B、/admin/navigation/[id]/categories = 1,008,102 B、/admin/navigation/[id]/categories/[categoryId]/items = 1,021,026 B，四条预算同步按 +5% 下调。同日第三轮：拖拽库（@hello-pangea/dnd，约 92 KB）经别名代理改为懒加载后，三条 /admin/navigation/[id]/* 实测 926,369 B / 914,372 B / 927,296 B，预算再按 +5% 下调。 2026-10-22 第四批：用户中心三页此前落 default（1,270,784 B），补专属棘轮——/me 实测 857,700 B、/me/data 849,527 B、/me/history 838,270 B（.next-verify 实测），按 +5% 分别设为 901,120 / 892,928 / 880,640 B，之后只降不升。 2026-12-04 P0-2 共享地板瘦身：流光画布/插件主题运行时/TooltipProvider/撤销条/浮坞/小猫加载器/成长感知/Toaster/撤销监听移出根布局同步集，双主题收敛为自研 Provider；地板 /_not-found 800,788→695,973 B（gzip 256,130→218,635），108 路由全降或持平；本文件按实测 +5% 全量下调棘轮，防回退。",
+  "default": 0,
   "routes": {
-    "/admin/navigation": 999424,
-    "/admin/navigation/[id]/categories/[categoryId]/items": 1024000,
-    "/admin/navigation/[id]/items": 1022976,
-    "/admin/navigation/[id]/categories": 1009664,
+    "/admin/navigation": 966184,
+    "/admin/navigation/[id]/categories/[categoryId]/items": 994823,
+    "/admin/navigation/[id]/items": 992120,
+    "/admin/navigation/[id]/categories": 975904,
     "/": 1486848,
-    "/admin/videos": 1271808,
-    "/admin/videos/[id]/categories": 1236992,
-    "/compare": 1157120,
-    "/admin/site": 964608,
-    "/admin/resources": 1182720,
-    "/marketplace/[slug]": 1180672,
-    "/videos": 1059840,
-    "/admin/sitelist": 1105920,
-    "/algorithms": 1160192,
-    "/admin/videos/[id]/items": 1049600,
-    "/admin/ai": 1053696,
-    "/admin": 1045504,
-    "/admin/plugins": 1062912,
-    "/hot": 1047552,
-    "/admin/tokens": 1025024,
-    "/admin/jobs": 1038336,
-    "/admin/data": 1025024,
-    "/admin/videos/[id]/categories/[categoryId]/items": 1044480,
-    "/favorites": 1245184,
-    "/me": 1085440,
-    "/me/data": 941056,
-    "/me/history": 1013760,
-    "/admin/stats": 1015808,
-    "/admin/categories": 1013760,
-    "/admin/taxonomy": 1021952,
-    "/admin/collections": 1015808,
-    "/admin/tags": 1009664,
-    "/admin/navigation/[id]": 1021952,
-    "/admin/facets": 1015808,
-    "/admin/audit": 1003520,
-    "/admin/submissions": 1016832,
-    "/admin/trash": 1001472,
-    "/marketplace": 1011712,
-    "/collections/[slug]": 1043456,
-    "/tags/[slug]": 999424,
-    "/admin/resources/download": 997376,
-    "/admin/navigation/[id]/subcategory/[subId]": 996352,
-    "/site/[id]": 1094656,
-    "/marketplace/publish": 1001472,
-    "/auth/signin": 971776,
-    "/submit": 1015808,
-    "/preferences": 1012736,
-    "/marketplace/author/[key]": 993280,
-    "/marketplace/installed": 905216,
-    "/videos/player": 902144,
-    "/marketplace/mine": 979968,
-    "/tags": 978944,
-    "/collections": 1009664,
-    "/marketplace/import": 970752,
-    "/graph": 937984,
-    "/import": 1063936,
-    "/custom": 960512,
-    "/auth/error": 914432,
-    "/_not-found": 913408,
+    "/admin/videos": 1258660,
+    "/admin/videos/[id]/categories": 1181297,
+    "/compare": 768211,
+    "/admin/site": 930966,
+    "/admin/resources": 1125831,
+    "/marketplace/[slug]": 866166,
+    "/videos": 744108,
+    "/admin/sitelist": 1055262,
+    "/algorithms": 852597,
+    "/admin/videos/[id]/items": 1023609,
+    "/admin/ai": 1021763,
+    "/admin": 1013758,
+    "/admin/plugins": 1013277,
+    "/hot": 1014665,
+    "/admin/tokens": 961728,
+    "/admin/jobs": 977666,
+    "/admin/data": 950879,
+    "/admin/videos/[id]/categories/[categoryId]/items": 1018569,
+    "/favorites": 1234085,
+    "/me": 1075639,
+    "/me/data": 854052,
+    "/me/history": 883227,
+    "/admin/stats": 950981,
+    "/admin/categories": 950669,
+    "/admin/taxonomy": 957398,
+    "/admin/collections": 954993,
+    "/admin/tags": 945702,
+    "/admin/navigation/[id]": 960292,
+    "/admin/facets": 950695,
+    "/admin/audit": 939055,
+    "/admin/submissions": 955808,
+    "/admin/trash": 937645,
+    "/marketplace": 873083,
+    "/collections/[slug]": 928607,
+    "/tags/[slug]": 890216,
+    "/admin/resources/download": 932729,
+    "/admin/navigation/[id]/subcategory/[subId]": 932180,
+    "/site/[id]": 1050705,
+    "/marketplace/publish": 799808,
+    "/auth/signin": 847931,
+    "/submit": 872991,
+    "/preferences": 891704,
+    "/marketplace/author/[key]": 853677,
+    "/marketplace/installed": 792516,
+    "/videos/player": 743754,
+    "/marketplace/mine": 777183,
+    "/tags": 774031,
+    "/collections": 815693,
+    "/marketplace/import": 775746,
+    "/graph": 817480,
+    "/import": 933364,
+    "/custom": 750086,
+    "/auth/error": 731502,
+    "/_not-found": 730772,
     "/_global-error": 487424,
-    "/marketplace/[slug]/preview": 1140736,
-    "/category/[slug]": 991232,
-    "/category/[slug]/p/[n]": 991232,
-    "/admin/plugin-health": 972800,
-    "/admin/data/restore": 964608,
-    "/me/account": 1002496,
-    "/me/workspaces": 908288,
-    "/me/settings": 885760,
-    "/me/plugins": 983040,
-    "/me/vault": 982016,
-    "/me/notifications": 975872,
-    "/offline": 912384,
-    "/sites": 978944,
-    "/sites/p/[n]": 978944,
-    "/category": 969728,
-    "/admin/data/link-health": 977920,
-    "/me/watchlist": 1011712,
-    "/me/annotations": 994304,
-    "/brief": 995328,
-    "/pack": 967680,
-    "/favorites/stale": 987136,
-    "/auth/signup": 911360,
-    "/exam": 988160,
-    "/auth/reset-password": 908288,
-    "/search": 980992,
-    "/auth/forgot-password": 907264,
-    "/favorites/trash": 978944,
-    "/me/wanted": 977920,
-    "/pub/[slug]": 976896,
-    "/me/sites": 973824,
-    "/favorites/shelved": 972800,
-    "/ask": 900096,
-    "/pub/compare/[slug]": 960512,
-    "/scenes": 959488,
-    "/scenes/[id]": 959488,
-    "/drama": 882688,
-    "/videos/v/[id]": 927744,
-    "/auth/verify-email": 879616,
-    "/admin/site-reports": 1003520,
+    "/marketplace/[slug]/preview": 866166,
+    "/category/[slug]": 800851,
+    "/category/[slug]/p/[n]": 800851,
+    "/admin/plugin-health": 939010,
+    "/admin/data/restore": 930531,
+    "/me/account": 849497,
+    "/me/workspaces": 830130,
+    "/me/settings": 798122,
+    "/me/plugins": 827459,
+    "/me/vault": 827163,
+    "/me/notifications": 827820,
+    "/offline": 792455,
+    "/sites": 793962,
+    "/sites/p/[n]": 793962,
+    "/category": 766653,
+    "/admin/data/link-health": 946310,
+    "/me/watchlist": 857172,
+    "/me/annotations": 867670,
+    "/brief": 879079,
+    "/pack": 876584,
+    "/favorites/stale": 914579,
+    "/auth/signup": 777487,
+    "/exam": 818093,
+    "/auth/reset-password": 774823,
+    "/search": 862693,
+    "/auth/forgot-password": 773217,
+    "/favorites/trash": 895171,
+    "/me/wanted": 821296,
+    "/pub/[slug]": 781553,
+    "/me/sites": 817770,
+    "/favorites/shelved": 889206,
+    "/ask": 768777,
+    "/pub/compare/[slug]": 750006,
+    "/scenes": 760867,
+    "/scenes/[id]": 748857,
+    "/drama": 743532,
+    "/videos/v/[id]": 749550,
+    "/auth/verify-email": 742014,
+    "/admin/site-reports": 938654,
     "/vm/[mode]": 1486848,
-    "/similar": 1026048,
+    "/similar": 971773,
     "/admin/crawl-ops": 965632,
-    "/me/feedback": 902144,
-    "/me/growth": 893952,
-    "/exam/guokao-checklist": 879616,
-    "/marketplace/categories": 845824,
-    "/extension": 839680,
-    "/weather": 871424
+    "/me/feedback": 810539,
+    "/me/growth": 797943,
+    "/exam/guokao-checklist": 783064,
+    "/marketplace/categories": 748860,
+    "/extension": 742612,
+    "/weather": 771097
   },
   "_raise_log": [
+    {
+      "at": "2026-12-03T19:49:51.810Z",
+      "sha": "pending",
+      "source": "local",
+      "distDir": ".next-floor-s4",
+      "bundler": "turbopack",
+      "reason": "P0-2 共享 JS 地板瘦身（perf/shared-js-floor-1203）：按 .next-floor-s4 实测 +5% 下调棘轮（只降不升）；地板 800,788→695,973 B。",
+      "changes": [
+        {
+          "route": "/admin/navigation",
+          "from": 999424,
+          "to": 966184,
+          "measured": 920175
+        },
+        {
+          "route": "/admin/navigation/[id]/categories/[categoryId]/items",
+          "from": 1024000,
+          "to": 994823,
+          "measured": 947450
+        },
+        {
+          "route": "/admin/navigation/[id]/items",
+          "from": 1022976,
+          "to": 992120,
+          "measured": 944876
+        },
+        {
+          "route": "/admin/navigation/[id]/categories",
+          "from": 1009664,
+          "to": 975904,
+          "measured": 929432
+        },
+        {
+          "route": "/admin/videos",
+          "from": 1271808,
+          "to": 1258660,
+          "measured": 1198723
+        },
+        {
+          "route": "/admin/videos/[id]/categories",
+          "from": 1236992,
+          "to": 1181297,
+          "measured": 1125044
+        },
+        {
+          "route": "/compare",
+          "from": 1157120,
+          "to": 768211,
+          "measured": 731629
+        },
+        {
+          "route": "/admin/site",
+          "from": 964608,
+          "to": 930966,
+          "measured": 886634
+        },
+        {
+          "route": "/admin/resources",
+          "from": 1182720,
+          "to": 1125831,
+          "measured": 1072220
+        },
+        {
+          "route": "/marketplace/[slug]",
+          "from": 1180672,
+          "to": 866166,
+          "measured": 824920
+        },
+        {
+          "route": "/videos",
+          "from": 1059840,
+          "to": 744108,
+          "measured": 708674
+        },
+        {
+          "route": "/admin/sitelist",
+          "from": 1105920,
+          "to": 1055262,
+          "measured": 1005011
+        },
+        {
+          "route": "/algorithms",
+          "from": 1160192,
+          "to": 852597,
+          "measured": 811997
+        },
+        {
+          "route": "/admin/videos/[id]/items",
+          "from": 1049600,
+          "to": 1023609,
+          "measured": 974865
+        },
+        {
+          "route": "/admin/ai",
+          "from": 1053696,
+          "to": 1021763,
+          "measured": 973107
+        },
+        {
+          "route": "/admin",
+          "from": 1045504,
+          "to": 1013758,
+          "measured": 965483
+        },
+        {
+          "route": "/admin/plugins",
+          "from": 1062912,
+          "to": 1013277,
+          "measured": 965025
+        },
+        {
+          "route": "/hot",
+          "from": 1047552,
+          "to": 1014665,
+          "measured": 966347
+        },
+        {
+          "route": "/admin/tokens",
+          "from": 1025024,
+          "to": 961728,
+          "measured": 915931
+        },
+        {
+          "route": "/admin/jobs",
+          "from": 1038336,
+          "to": 977666,
+          "measured": 931110
+        },
+        {
+          "route": "/admin/data",
+          "from": 1025024,
+          "to": 950879,
+          "measured": 905599
+        },
+        {
+          "route": "/admin/videos/[id]/categories/[categoryId]/items",
+          "from": 1044480,
+          "to": 1018569,
+          "measured": 970065
+        },
+        {
+          "route": "/favorites",
+          "from": 1245184,
+          "to": 1234085,
+          "measured": 1175319
+        },
+        {
+          "route": "/me",
+          "from": 1085440,
+          "to": 1075639,
+          "measured": 1024418
+        },
+        {
+          "route": "/me/data",
+          "from": 941056,
+          "to": 854052,
+          "measured": 813382
+        },
+        {
+          "route": "/me/history",
+          "from": 1013760,
+          "to": 883227,
+          "measured": 841168
+        },
+        {
+          "route": "/admin/stats",
+          "from": 1015808,
+          "to": 950981,
+          "measured": 905696
+        },
+        {
+          "route": "/admin/categories",
+          "from": 1013760,
+          "to": 950669,
+          "measured": 905399
+        },
+        {
+          "route": "/admin/taxonomy",
+          "from": 1021952,
+          "to": 957398,
+          "measured": 911807
+        },
+        {
+          "route": "/admin/collections",
+          "from": 1015808,
+          "to": 954993,
+          "measured": 909517
+        },
+        {
+          "route": "/admin/tags",
+          "from": 1009664,
+          "to": 945702,
+          "measured": 900668
+        },
+        {
+          "route": "/admin/navigation/[id]",
+          "from": 1021952,
+          "to": 960292,
+          "measured": 914563
+        },
+        {
+          "route": "/admin/facets",
+          "from": 1015808,
+          "to": 950695,
+          "measured": 905423
+        },
+        {
+          "route": "/admin/audit",
+          "from": 1003520,
+          "to": 939055,
+          "measured": 894338
+        },
+        {
+          "route": "/admin/submissions",
+          "from": 1016832,
+          "to": 955808,
+          "measured": 910293
+        },
+        {
+          "route": "/admin/trash",
+          "from": 1001472,
+          "to": 937645,
+          "measured": 892995
+        },
+        {
+          "route": "/marketplace",
+          "from": 1011712,
+          "to": 873083,
+          "measured": 831507
+        },
+        {
+          "route": "/collections/[slug]",
+          "from": 1043456,
+          "to": 928607,
+          "measured": 884387
+        },
+        {
+          "route": "/tags/[slug]",
+          "from": 999424,
+          "to": 890216,
+          "measured": 847824
+        },
+        {
+          "route": "/admin/resources/download",
+          "from": 997376,
+          "to": 932729,
+          "measured": 888313
+        },
+        {
+          "route": "/admin/navigation/[id]/subcategory/[subId]",
+          "from": 996352,
+          "to": 932180,
+          "measured": 887790
+        },
+        {
+          "route": "/site/[id]",
+          "from": 1094656,
+          "to": 1050705,
+          "measured": 1000671
+        },
+        {
+          "route": "/marketplace/publish",
+          "from": 1001472,
+          "to": 799808,
+          "measured": 761721
+        },
+        {
+          "route": "/auth/signin",
+          "from": 971776,
+          "to": 847931,
+          "measured": 807553
+        },
+        {
+          "route": "/submit",
+          "from": 1015808,
+          "to": 872991,
+          "measured": 831420
+        },
+        {
+          "route": "/preferences",
+          "from": 1012736,
+          "to": 891704,
+          "measured": 849241
+        },
+        {
+          "route": "/marketplace/author/[key]",
+          "from": 993280,
+          "to": 853677,
+          "measured": 813025
+        },
+        {
+          "route": "/marketplace/installed",
+          "from": 905216,
+          "to": 792516,
+          "measured": 754777
+        },
+        {
+          "route": "/videos/player",
+          "from": 902144,
+          "to": 743754,
+          "measured": 708337
+        },
+        {
+          "route": "/marketplace/mine",
+          "from": 979968,
+          "to": 777183,
+          "measured": 740174
+        },
+        {
+          "route": "/tags",
+          "from": 978944,
+          "to": 774031,
+          "measured": 737172
+        },
+        {
+          "route": "/collections",
+          "from": 1009664,
+          "to": 815693,
+          "measured": 776850
+        },
+        {
+          "route": "/marketplace/import",
+          "from": 970752,
+          "to": 775746,
+          "measured": 738805
+        },
+        {
+          "route": "/graph",
+          "from": 937984,
+          "to": 817480,
+          "measured": 778552
+        },
+        {
+          "route": "/import",
+          "from": 1063936,
+          "to": 933364,
+          "measured": 888918
+        },
+        {
+          "route": "/custom",
+          "from": 960512,
+          "to": 750086,
+          "measured": 714367
+        },
+        {
+          "route": "/auth/error",
+          "from": 914432,
+          "to": 731502,
+          "measured": 696668
+        },
+        {
+          "route": "/_not-found",
+          "from": 913408,
+          "to": 730772,
+          "measured": 695973
+        },
+        {
+          "route": "/marketplace/[slug]/preview",
+          "from": 1140736,
+          "to": 866166,
+          "measured": 824920
+        },
+        {
+          "route": "/category/[slug]",
+          "from": 991232,
+          "to": 800851,
+          "measured": 762715
+        },
+        {
+          "route": "/category/[slug]/p/[n]",
+          "from": 991232,
+          "to": 800851,
+          "measured": 762715
+        },
+        {
+          "route": "/admin/plugin-health",
+          "from": 972800,
+          "to": 939010,
+          "measured": 894295
+        },
+        {
+          "route": "/admin/data/restore",
+          "from": 964608,
+          "to": 930531,
+          "measured": 886220
+        },
+        {
+          "route": "/me/account",
+          "from": 1002496,
+          "to": 849497,
+          "measured": 809044
+        },
+        {
+          "route": "/me/workspaces",
+          "from": 908288,
+          "to": 830130,
+          "measured": 790600
+        },
+        {
+          "route": "/me/settings",
+          "from": 885760,
+          "to": 798122,
+          "measured": 760116
+        },
+        {
+          "route": "/me/plugins",
+          "from": 983040,
+          "to": 827459,
+          "measured": 788056
+        },
+        {
+          "route": "/me/vault",
+          "from": 982016,
+          "to": 827163,
+          "measured": 787774
+        },
+        {
+          "route": "/me/notifications",
+          "from": 975872,
+          "to": 827820,
+          "measured": 788400
+        },
+        {
+          "route": "/offline",
+          "from": 912384,
+          "to": 792455,
+          "measured": 754719
+        },
+        {
+          "route": "/sites",
+          "from": 978944,
+          "to": 793962,
+          "measured": 756154
+        },
+        {
+          "route": "/sites/p/[n]",
+          "from": 978944,
+          "to": 793962,
+          "measured": 756154
+        },
+        {
+          "route": "/category",
+          "from": 969728,
+          "to": 766653,
+          "measured": 730145
+        },
+        {
+          "route": "/admin/data/link-health",
+          "from": 977920,
+          "to": 946310,
+          "measured": 901247
+        },
+        {
+          "route": "/me/watchlist",
+          "from": 1011712,
+          "to": 857172,
+          "measured": 816354
+        },
+        {
+          "route": "/me/annotations",
+          "from": 994304,
+          "to": 867670,
+          "measured": 826352
+        },
+        {
+          "route": "/brief",
+          "from": 995328,
+          "to": 879079,
+          "measured": 837218
+        },
+        {
+          "route": "/pack",
+          "from": 967680,
+          "to": 876584,
+          "measured": 834841
+        },
+        {
+          "route": "/favorites/stale",
+          "from": 987136,
+          "to": 914579,
+          "measured": 871027
+        },
+        {
+          "route": "/auth/signup",
+          "from": 911360,
+          "to": 777487,
+          "measured": 740463
+        },
+        {
+          "route": "/exam",
+          "from": 988160,
+          "to": 818093,
+          "measured": 779136
+        },
+        {
+          "route": "/auth/reset-password",
+          "from": 908288,
+          "to": 774823,
+          "measured": 737926
+        },
+        {
+          "route": "/search",
+          "from": 980992,
+          "to": 862693,
+          "measured": 821612
+        },
+        {
+          "route": "/auth/forgot-password",
+          "from": 907264,
+          "to": 773217,
+          "measured": 736397
+        },
+        {
+          "route": "/favorites/trash",
+          "from": 978944,
+          "to": 895171,
+          "measured": 852543
+        },
+        {
+          "route": "/me/wanted",
+          "from": 977920,
+          "to": 821296,
+          "measured": 782186
+        },
+        {
+          "route": "/pub/[slug]",
+          "from": 976896,
+          "to": 781553,
+          "measured": 744336
+        },
+        {
+          "route": "/me/sites",
+          "from": 973824,
+          "to": 817770,
+          "measured": 778828
+        },
+        {
+          "route": "/favorites/shelved",
+          "from": 972800,
+          "to": 889206,
+          "measured": 846862
+        },
+        {
+          "route": "/ask",
+          "from": 900096,
+          "to": 768777,
+          "measured": 732168
+        },
+        {
+          "route": "/pub/compare/[slug]",
+          "from": 960512,
+          "to": 750006,
+          "measured": 714291
+        },
+        {
+          "route": "/scenes",
+          "from": 959488,
+          "to": 760867,
+          "measured": 724635
+        },
+        {
+          "route": "/scenes/[id]",
+          "from": 959488,
+          "to": 748857,
+          "measured": 713197
+        },
+        {
+          "route": "/drama",
+          "from": 882688,
+          "to": 743532,
+          "measured": 708125
+        },
+        {
+          "route": "/videos/v/[id]",
+          "from": 927744,
+          "to": 749550,
+          "measured": 713857
+        },
+        {
+          "route": "/auth/verify-email",
+          "from": 879616,
+          "to": 742014,
+          "measured": 706680
+        },
+        {
+          "route": "/admin/site-reports",
+          "from": 1003520,
+          "to": 938654,
+          "measured": 893956
+        },
+        {
+          "route": "/similar",
+          "from": 1026048,
+          "to": 971773,
+          "measured": 925498
+        },
+        {
+          "route": "/me/feedback",
+          "from": 902144,
+          "to": 810539,
+          "measured": 771941
+        },
+        {
+          "route": "/me/growth",
+          "from": 893952,
+          "to": 797943,
+          "measured": 759945
+        },
+        {
+          "route": "/exam/guokao-checklist",
+          "from": 879616,
+          "to": 783064,
+          "measured": 745775
+        },
+        {
+          "route": "/marketplace/categories",
+          "from": 845824,
+          "to": 748860,
+          "measured": 713200
+        },
+        {
+          "route": "/extension",
+          "from": 839680,
+          "to": 742612,
+          "measured": 707249
+        },
+        {
+          "route": "/weather",
+          "from": 871424,
+          "to": 771097,
+          "measured": 734378
+        },
+        {
+          "route": "(default)",
+          "from": 1270784,
+          "to": 0,
+          "measured": 0
+        }
+      ]
+    },
     {
       "at": "2026-12-01T01:48:31.156Z",
       "sha": "5de72e8",

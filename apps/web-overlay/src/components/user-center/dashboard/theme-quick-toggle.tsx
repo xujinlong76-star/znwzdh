@@ -7,7 +7,7 @@
  * 使用 useSyncExternalStore 判断客户端水合完成，避免 SSR 闪烁与 set-state-in-effect 告警。
  */
 import { useSyncExternalStore } from 'react'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/components/theme-provider'
 import { Monitor, Moon, Sun } from 'lucide-react'
 import { cn } from '@/lib/utils'
 

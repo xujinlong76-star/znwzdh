@@ -11,7 +11,7 @@ import { ScrollArea } from '@/registry/new-york/ui/scroll-area'
 import type { NavigationData } from '@/types/navigation'
 import type { SiteConfig } from '@/types/site'
 import { ChevronDown, ChevronLeft, ChevronRight, SlidersHorizontal, X } from 'lucide-react'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { NavIcon } from '@/components/nav-icon'
 import { NAV_ICON_FALLBACK, isIconUrl, resolveNavIcon } from '@/lib/nav-icons'
 import { WorkspaceSwitcher } from '@/components/workspace/workspace-switcher'
@@ -455,6 +455,7 @@ export const Sidebar = memo(function Sidebar({
         : null
 
   return (
+    <TooltipProvider>
     <div
       data-sidebar-collapsed={collapsed ? 'true' : 'false'}
       style={
@@ -859,6 +860,7 @@ export const Sidebar = memo(function Sidebar({
         </div>
       </div>
     </div>
+    </TooltipProvider>
   )
 })
 

@@ -29,7 +29,7 @@ import {
   AlertDialogTitle,
 } from '@/registry/new-york/ui/alert-dialog'
 import { Input } from '@/registry/new-york/ui/input'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/components/theme-provider'
 import { useToast } from '@/components/ui/use-toast'
 import { getActiveTheme } from '@/lib/plugins/theme-runtime'
 import {

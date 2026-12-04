@@ -50,14 +50,14 @@ import {
   Radar,
   Search,
 } from 'lucide-react'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/components/theme-provider'
 import { GithubIcon } from '@/components/icons'
 import dynamic from 'next/dynamic'
 import type { SiteConfig } from '@/types/site'
 import { FontSizeToggle } from '@/components/font-size-toggle'
 import { useInitialViewMode } from '@/components/initial-view-mode-context'
 import { getCardDisplayModeMeta } from '@/lib/modular/card-display-modes'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { trackDiyEvent } from '@/lib/diy-telemetry'
 import { summarizeSelection } from '@/lib/selection'
@@ -338,6 +338,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
     window.setTimeout(focus, 350)
   }
   return (
+    <TooltipProvider>
     <header
       className={cn(
         embedded
@@ -791,5 +792,6 @@ export const NavigationToolbar = memo(function NavigationToolbar({
         </div>
       </div>
     </header>
+    </TooltipProvider>
   )
 })

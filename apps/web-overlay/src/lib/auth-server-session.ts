@@ -10,14 +10,14 @@ import { cookies } from 'next/headers'
  * fail-closed：任何失败（无 cookie / 非 2xx / 网络异常 / 字段缺失）都返回 null，
  * 调用方据此重定向到登录页——**绝不**在失败时放行。
  */
-export interface ServerSessionUser {
+interface ServerSessionUser {
   id: string
   email: string | null
   name: string | null
   /** 头像 URL（better-auth 的 user.image 列，可能为 null） */
   image: string | null
 }
-export interface ServerSession {
+interface ServerSession {
   user: ServerSessionUser
 }
 

@@ -210,6 +210,9 @@
      position: sticky 的吸顶侧栏不受影响。 */
   html {
     overflow-x: clip;
+    /* 预留滚动条槽位：内容从不足一屏长到超屏时滚动条出现会把居中容器
+       横向挤移（CLS，深度扫描 DS1204-D algorithms 实测 0.24）。 */
+    scrollbar-gutter: stable;
   }
 }
 

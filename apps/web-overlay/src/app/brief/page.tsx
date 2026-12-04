@@ -24,7 +24,6 @@ import {
   loadBriefHistoryCached,
   loadBriefTodayCached,
   loadHotlistCached,
-  type HubBrief,
   type HubBriefHotPick,
   type HubHotlist,
   type HubHotlistSource,

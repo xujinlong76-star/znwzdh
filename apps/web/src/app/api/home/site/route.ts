@@ -8,6 +8,9 @@ export const runtime = 'nodejs'
 
 const SITE_PATH = 'src/navsphere/content/site.json'
 
+/**
+ * GET /api/home/site：返回站点配置（仓库 site.json）。
+ */
 export async function GET() {
   try {
     const data = await getFileContent(SITE_PATH)

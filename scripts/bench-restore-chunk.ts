@@ -23,6 +23,7 @@ import { createContext, type AppContext } from "../apps/api/src/context.ts";
 import { loadConfig } from "../apps/api/src/config.ts";
 import { JobRunner } from "../apps/api/src/jobs.ts";
 
+// 取 --name=value 形式的命令行参数，缺失返回 fallback
 function arg(name: string, fallback: string): string {
   const hit = process.argv.find((a) => a.startsWith(`--${name}=`));
   return hit ? hit.slice(name.length + 3) : fallback;
@@ -70,6 +71,7 @@ function startLagProbe(): { stop: () => number } {
     expected = now + INTERVAL;
   }, INTERVAL);
   return {
+    // 停掉延迟探针并返回观测到的最大事件循环延迟
     stop: () => {
       clearInterval(timer);
       return maxLag;
@@ -77,6 +79,7 @@ function startLagProbe(): { stop: () => number } {
   };
 }
 
+// 生成 count 条基准站点：example.com 假域名，每 3 条带一个「基准」标签
 function makeSites(count: number, tag: string) {
   return Array.from({ length: count }, (_, i) => ({
     url: `https://bench-${tag}-${i}.example.com`,
@@ -88,6 +91,15 @@ function makeSites(count: number, tag: string) {
   }));
 }
 
+/**
+ * 对给定分片大小跑一次备份恢复并采样耗时与事件循环延迟。
+ * 副作用：写暂存 JSON、清掉待认领的 reindex 任务、入队一次 backup_restore 任务。
+ * @param ctx 应用上下文
+ * @param dir 暂存目录
+ * @param sites 站点条数
+ * @param chunk 分片大小
+ * @returns 本次采样的耗时与延迟结果
+ */
 async function runOnce(ctx: AppContext, dir: string, sites: number, chunk: number): Promise<Sample> {
   const tag = `${chunk}-${sites}`;
   const stagingPath = join(dir, `staging-${tag}.json`);
@@ -234,12 +246,17 @@ async function withFreshDb<T>(label: string, useIndex: boolean, fn: (ctx: AppCon
   }
 }
 
+// 取中位数：偶数个取中间两数均值并四舍五入
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 0 ? Math.round((sorted[mid - 1]! + sorted[mid]!) / 2) : sorted[mid]!;
 }
 
+/**
+ * 入口：对每个分片大小重复跑多次取中位数，打印对照表；每次重复用全新空库。
+ * 只写基准暂存与测试库，不碰生产库。
+ */
 async function main(): Promise<void> {
   const samples: Sample[] = [];
   for (const chunk of CHUNKS) {

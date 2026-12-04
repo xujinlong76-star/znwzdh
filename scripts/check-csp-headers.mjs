@@ -70,6 +70,7 @@ async function headersFor(env = {}) {
 }
 
 const checks = [];
+// 跑一项 CSP 检查：成功记 ok，抛错记失败信息
 function check(name, fn) {
   try {
     fn();

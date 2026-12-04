@@ -35,6 +35,7 @@ export function isoDate(date = new Date()) {
   return new Date(date).toISOString().slice(0, 10);
 }
 
+// 给 ISO 日期加指定天数，返回 ISO 日期字符串
 function addDays(isoDay, days) {
   const d = new Date(isoDay + "T00:00:00Z");
   d.setUTCDate(d.getUTCDate() + days);
@@ -68,11 +69,21 @@ export function signatureOf(message, { limit = 160 } = {}) {
   return first.replace(/\s+/g, " ").slice(0, limit);
 }
 
+/**
+ * 取失败用例的台账身份：文件 :: 用例。
+ * @param failure 失败用例
+ * @returns 身份字符串
+ */
 export function identityOf(failure) {
   const f = normalizeFailure(failure);
   return `${f.file} :: ${f.case}`;
 }
 
+/**
+ * 新建空台账。
+ * @param now 当前时间（默认现在）
+ * @returns { version, updatedAt, entries } 空台账
+ */
 export function emptyLedger(now = new Date()) {
   return { version: LEDGER_VERSION, updatedAt: isoDate(now), entries: [] };
 }
@@ -161,6 +172,7 @@ export function diffLedger(ledger, failures, { now = new Date(), includeFixed = 
   return { introduced, changed, persisted, fixed, expired };
 }
 
+// 算两个 ISO 日期相差天数（不为负）
 function daysBetween(fromIso, toIso) {
   const from = new Date(fromIso + "T00:00:00Z").getTime();
   const to = new Date(toIso + "T00:00:00Z").getTime();
@@ -236,6 +248,7 @@ export function updateLedger(ledger, failures, { now = new Date(), ttlDays = 14,
   };
 }
 
+// 把值转成 Markdown 表格单元格：空白折叠、反引号与竖线转义、超长截断
 function cell(value, limit = 120) {
   let text = String(value ?? "")
     .replace(/\s+/g, " ")

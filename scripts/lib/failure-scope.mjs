@@ -26,6 +26,11 @@
 /** vitest 的失败行：` FAIL  apps/api/test/x.test.ts > 套件 > 用例`（可能带 ANSI） */
 const FAIL_LINE = /^\s*FAIL\s+([^\s>]+\.(?:test|spec)\.(?:ts|tsx|mts|cts))\b/;
 
+/**
+ * 从 vitest 输出里解析失败的测试文件列表（去 ANSI 色、去重排序）。
+ * @param output 测试输出
+ * @returns 失败测试文件列表
+ */
 export function parseFailingTestFiles(output) {
   const files = new Set();
   for (const raw of String(output ?? "").split(/\r?\n/)) {

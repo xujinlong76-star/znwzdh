@@ -179,6 +179,7 @@ export function maskTemplateLiterals(source) {
   let i = 0;
   const n = source.length;
   let state = "code"; // code | line | block | single | double | template
+  // 把源码字符映射成空白（换行保留换行，其余变空格），用于遮掉字符串与注释内容
   const blank = (ch) => (ch === "\n" ? "\n" : " ");
   while (i < n) {
     const ch = source[i];
@@ -270,6 +271,7 @@ export function extractSpecifiers(source) {
   const code = stripComments(source);
   const lineStarts = [0];
   for (let i = 0; i < code.length; i++) if (code[i] === "\n") lineStarts.push(i + 1);
+  // 二分查找字符下标所在的行号（1 起）
   const lineOf = (index) => {
     let lo = 0;
     let hi = lineStarts.length - 1;
@@ -314,6 +316,11 @@ const JOIN_CALL_RE = /\b(?:join|resolve)\s*\(([^()]*)\)/g;
 const QUOTED_IN_JOIN_RE = /["'`]([^"'`]*)["'`]/g;
 const PATH_LIKE_PREFIX_RE = new RegExp(`^(?:${REPO_RELATIVE_PREFIXES.map(escapeRegExp).join("|")})/`);
 
+/**
+ * 从源码里提取 path.join('a','b') 式拼接的相对路径字面量，跳过绝对路径、盘符与 .. 等不确定情形。
+ * @param text 源码文本
+ * @returns { path, before } 列表
+ */
 export function joinedPathLiterals(text) {
   const out = [];
   for (const call of String(text ?? "").matchAll(JOIN_CALL_RE)) {
@@ -401,11 +408,22 @@ export function resolveSpecifier(fromFile, spec, { aliasRoots = {}, exists }) {
 export function normalizePath(p) {
   return p.replace(/\\/g, "/").replace(/\/{2,}/g, "/");
 }
+/**
+ * 取路径的父目录（归一化后按最后一个 / 切）。
+ * @param p 路径
+ * @returns 父目录，无 / 返回 "."
+ */
 export function dirnameOf(p) {
   const norm = normalizePath(p);
   const idx = norm.lastIndexOf("/");
   return idx < 0 ? "." : norm.slice(0, idx);
 }
+/**
+ * 拼接两个路径段（归一化 + 解析 . 与 ..）。
+ * @param a 左段
+ * @param b 右段
+ * @returns 拼接后的路径
+ */
 export function joinPath(a, b) {
   const left = normalizePath(a).replace(/\/+$/, "");
   const right = normalizePath(b).replace(/^\/+/, "");

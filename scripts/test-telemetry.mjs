@@ -55,6 +55,7 @@ export function parseJUnit(xml) {
   };
 }
 
+// 从 JUnit 属性串里取某属性值：锚定在属性边界取，避免 name 命中 classname 的尾部。
 function attr(attrs, name) {
   // 必须锚定在属性边界：`name` 会命中 `classname="…"` 的尾部
   // （首版就是这么错的：用例名被解析成了 classname 的值）
@@ -62,6 +63,7 @@ function attr(attrs, name) {
   return m ? decodeEntities(m[1]) : null;
 }
 
+// 解 XML 实体：&lt; &gt; &quot; &apos; &amp;（顺序重要，&amp; 最后）。
 function decodeEntities(s) {
   return s
     .replace(/&lt;/g, "<")
@@ -103,6 +105,7 @@ export function expiredQuarantine(entries, todayISO) {
   return (entries ?? []).filter((e) => typeof e.expiresAt === "string" && e.expiresAt.slice(0, 10) < today);
 }
 
+// 展开 JUnit 文件通配：无 * 的按原样收（存在才收），有 * 的按目录 + 文件名模式匹配，去重后返回绝对路径。
 function expandGlobs(patterns) {
   const files = [];
   for (const pattern of patterns) {
@@ -118,6 +121,7 @@ function expandGlobs(patterns) {
   return [...new Set(files.map((f) => resolve(f)))];
 }
 
+// 解析参数：--junit 报告文件、--history 历史路径、--quarantine 隔离清单、--max-flake 阈值（0~1，非法即退出）。
 function parseArgs(argv) {
   const opts = { junit: [], history: ".cache/test-history.json", quarantine: "quarantine.json", maxFlake: 0.02, json: false, quarantineOnly: false };
   for (const arg of argv) {
@@ -139,6 +143,7 @@ function parseArgs(argv) {
   return opts;
 }
 
+// 测试遥测入口：先校验隔离清单是否过期，再汇总 JUnit 的失败与 flake 情况，结论由 finish 输出。
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   const problems = [];
@@ -205,6 +210,7 @@ function main() {
   return finish(problems, { total: merged.total, failed: merged.failed, flaky: merged.flaky.length, hot, passedNow, files: files.length }, opts);
 }
 
+// 收尾输出：--json 打结构化结果，否则打印汇总；有问题时以非零退出码结束。
 function finish(problems, summary, opts) {
   if (opts.json) {
     console.log(JSON.stringify({ summary, problems }, null, 2));

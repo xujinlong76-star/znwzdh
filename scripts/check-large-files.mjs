@@ -32,6 +32,7 @@ const DEFAULT_WARN_MIB = 10;
 
 const USAGE = `用法：node scripts/check-large-files.mjs [--staged | --unpushed] [--block-mb=N] [--warn-mb=N]`;
 
+// 解析命令行参数：--staged/--unpushed 模式与 --block-mb/--warn-mb 阈值；非法参数或阈值退出 2
 function parseArgs(argv) {
   const opts = { mode: 'staged', blockMiB: DEFAULT_BLOCK_MIB, warnMiB: DEFAULT_WARN_MIB };
   for (const arg of argv) {
@@ -60,11 +61,13 @@ function parseArgs(argv) {
   return opts;
 }
 
+// 跑 git 命令并返回标准输出（可传 stdin 输入）
 function git(args, input) {
   // maxBuffer 只用于对象清单文本；blob 内容不经过这里（--batch-check 只回元数据）。
   return execFileSync('git', args, { encoding: 'utf8', input, maxBuffer: 64 * MIB, stdio: ['pipe', 'pipe', 'pipe'] });
 }
 
+// 按 NUL 分隔切分 git 输出，去掉行尾换行并过滤空串
 function splitZ(text) {
   return text.split('\0').map((s) => s.replace(/\r?\n$/, '')).filter(Boolean);
 }
@@ -97,6 +100,7 @@ function sizesOf(shas) {
   return sizes;
 }
 
+// 取暂存区文件对应的索引 blob（判的是将进入提交的对象大小，不是工作区文件）
 function stagedBlobs() {
   const names = splitZ(git(['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z']));
   if (names.length === 0) return { blobs: [], scope: '暂存区为空' };
@@ -107,6 +111,7 @@ function stagedBlobs() {
   return { blobs: entries, scope: `${names.length} 个暂存文件` };
 }
 
+// 取未推送对象里的 blob（rev-list 输出按第一个空格切分 sha 与路径）
 function unpushedBlobs() {
   // rev-list 输出 `<sha> [path]`；path 可能含空格，只按第一个空格切分。
   const text = git(['rev-list', '--objects', 'HEAD', '--not', '--remotes']);
@@ -122,11 +127,16 @@ function unpushedBlobs() {
   return { blobs, scope: blobs.length === 0 ? '没有未推送对象' : `${blobs.length} 个未推送对象` };
 }
 
+// 字节数转人类可读：MiB 否则 KiB（一位小数）
 function human(bytes) {
   if (bytes >= MIB) return (bytes / MIB).toFixed(1) + ' MiB';
   return (bytes / 1024).toFixed(1) + ' KiB';
 }
 
+/**
+ * 入口：检查暂存区或未推送历史里的大文件，超硬阈值判违规、超警告阈值只警告。
+ * 取证失败按失败处理返回 2；只读检查。
+ */
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   const blockBytes = opts.blockMiB * MIB;

@@ -25,6 +25,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const NAV_PATH = join(ROOT, "apps", "web-overlay", "src", "navsphere", "content", "navigation.json");
 export const OUT_PATH = join(ROOT, "apps", "api", "src", "category-align-data.json");
 
+// 去掉分类 id 的 reg- 前缀得到 slug
 const slugOf = (id) => String(id ?? "").replace(/^reg-/, "");
 
 /**
@@ -34,6 +35,7 @@ export function buildCategoryAlignData(navDoc, { version, generatedAt }) {
   const errors = [];
   const entries = [];
   const seen = new Set();
+  // 校验并收录一条种子站：空 id、重复 id、空 url、空 slug 记入 errors，不中断
   const push = (item, root, leaf) => {
     const id = String(item?.id ?? "").trim();
     const url = String(item?.href ?? item?.url ?? "").trim();
@@ -73,6 +75,10 @@ export function buildCategoryAlignData(navDoc, { version, generatedAt }) {
   };
 }
 
+/**
+ * 入口：读 navigation.json 生成分类对齐数据；--check 只校验不写盘，默认写 category-align-data.json。
+ * 校验失败退出 1，不写盘。
+ */
 function main(argv) {
   const args = { version: "2026-12-02.1", date: "2026-12-02", check: false };
   for (let i = 0; i < argv.length; i++) {

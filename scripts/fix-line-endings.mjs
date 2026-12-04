@@ -18,6 +18,7 @@ import { join, relative } from "node:path";
 
 const SKIP_DIRS = new Set(["node_modules", "dist", ".next", ".turbo", "coverage", ".git"]);
 
+// 递归收集目录下需统一行尾的文件（.mjs/.mts/.ts/.tsx/.json/.md），跳过指定目录
 function walk(dir, out) {
   if (!existsSync(dir)) return;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

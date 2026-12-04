@@ -58,6 +58,7 @@ const apiEnv = [
   "NAVHUB_ALLOW_INSECURE_LOCALHOST=1",
   "NAVHUB_MAIL_LOG_TRANSPORT_OK=1",
 ];
+// 把环境变量键值对转成 docker -e 参数列表
 const asEnvArgs = (pairs) => pairs.flatMap((pair) => ["-e", pair]);
 
 // --- 分阶段自描述（只加可观察性，不改任何判据/阈值/步骤语义）---
@@ -65,18 +66,21 @@ const asEnvArgs = (pairs) => pairs.flatMap((pair) => ["-e", pair]);
 // annotations，无 token 时匿名可读，是 CI 失败定因的唯一跨机通道。
 let currentStage = "setup";
 let stageStartedAt = Date.now();
+// 标记冒烟阶段：打印上一阶段耗时并切换当前阶段
 function markStage(name) {
   const now = Date.now();
   console.log(`[docker-smoke] stage=${currentStage} elapsed=${now - stageStartedAt}ms`);
   currentStage = name;
   stageStartedAt = now;
 }
+// 输出 GitHub Actions 错误注解（::error，消息按注解格式转义）
 function annotateError(stage, message) {
   // GitHub 注解转义：% → %25、\r → %0D、\n → %0A（否则消息里的换行会截断注解）
   const escaped = String(message).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
   console.error(`::error title=docker-smoke·${stage}::${escaped}`);
 }
 
+// 同步跑一条命令并透传输出；失败抛错（allowFailure 时不抛），返回结果与合并文本
 function run(command, commandArgs, { allowFailure = false, input } = {}) {
   const result = spawnSync(command, commandArgs, {
     cwd: process.cwd(),
@@ -100,10 +104,12 @@ function run(command, commandArgs, { allowFailure = false, input } = {}) {
   return { ...result, text: stdout + stderr };
 }
 
+// 跑一条 docker 命令
 function docker(...commandArgs) {
   return run("docker", commandArgs);
 }
 
+// 清理冒烟容器、网络与数据卷（失败不抛错）
 function cleanup() {
   for (const name of [webName, apiName]) {
     run("docker", ["rm", "-f", name], { allowFailure: true });
@@ -112,6 +118,7 @@ function cleanup() {
   run("docker", ["volume", "rm", volumeName], { allowFailure: true });
 }
 
+// 等容器健康：状态 healthy 且 curl 探针通才返回；中途退出或超时抛错
 function waitForHealth(name, url, timeoutMs = 120_000) {
   const deadline = Date.now() + timeoutMs;
   let last = "";
@@ -132,6 +139,7 @@ function waitForHealth(name, url, timeoutMs = 120_000) {
   throw new Error(`${name} did not become healthy within ${timeoutMs}ms (${last})`);
 }
 
+// 校验健康接口返回的 JSON：ok/status 须为 true 或 ok
 function assertHealthPayload(text, label) {
   let payload;
   try {

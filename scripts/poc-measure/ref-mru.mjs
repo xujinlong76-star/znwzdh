@@ -13,6 +13,12 @@ export const MRU_MIN_USES_FOR_BOOST = 3;
 export const FIB = [5, 8, 13, 21, 34, 55, 89];
 export const DAY_MS = 86400000;
 
+/**
+ * 按访问距今天数给斐波那契加分：当天 89，7 天内查表，30 天内 3 分，超 30 天 0。
+ * @param visitedAt 访问时间戳
+ * @param now 当前时间
+ * @returns 加分
+ */
 export function fibBonus(visitedAt, now) {
   const daysAgo = Math.ceil((now - visitedAt) / DAY_MS);
   if (daysAgo <= 0) return 89; // future/now counts as "today"; ceil of a negative is <=0
@@ -21,6 +27,13 @@ export function fibBonus(visitedAt, now) {
   return 0;
 }
 
+/**
+ * 算 MRU 分数：log(访问次数)×15 + 斐波那契新鲜分 + 频率分（上限 50）。
+ * @param visit 访问记录
+ * @param now 当前时间
+ * @param earliestVisitedAt 最早访问时间
+ * @returns 分数
+ */
 export function mruScore(visit, now, earliestVisitedAt) {
   const count = visit.count ?? 1;
   const days = earliestVisitedAt === undefined

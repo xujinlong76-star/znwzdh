@@ -34,6 +34,7 @@ import { transformSync } from "esbuild";
 const TS_EXT = /\.(ts|tsx|mts|cts)$/;
 const SKIP_DIRS = new Set(["node_modules", "dist", ".next", ".turbo", "coverage", ".git"]);
 
+// 递归收集目录下匹配扩展名的文件（绝对路径），不存在的目录直接返回
 function walk(dir, out, extRe = TS_EXT) {
   if (!existsSync(dir)) return;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -46,6 +47,7 @@ function walk(dir, out, extRe = TS_EXT) {
   }
 }
 
+// 收集默认语法检查范围：api、overlay 与 packages 的源码与测试
 function collectDefaultFiles() {
   const files = [];
   for (const root of ["apps/api/src", "apps/api/test", "apps/web-overlay/src", "apps/web-overlay/test", "packages"]) {
@@ -54,6 +56,7 @@ function collectDefaultFiles() {
   return files;
 }
 
+// 从暂存区取待检查的源码文件（只认指定扩展名且磁盘上存在）
 function collectStagedFiles(extRe = TS_EXT) {
   const raw = execFileSync("git", ["diff", "--cached", "--name-only", "--diff-filter=ACM"], {
     encoding: "utf8",
@@ -87,6 +90,7 @@ function collectMjsFiles() {
   return files;
 }
 
+// 检查 .mjs 文件行尾：前 4KB 含 CRLF 即记为违规
 function checkMjsLineEndings(files) {
   const bad = [];
   for (const file of files) {

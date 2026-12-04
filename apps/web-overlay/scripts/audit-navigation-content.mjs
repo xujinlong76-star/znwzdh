@@ -17,6 +17,7 @@ const TRACKING_PARAMS = new Set([
   'spm',
 ])
 
+// 归一化 URL：去 hash、去 www、剥追踪参数、去尾斜杠，便于按同一地址去重；解析失败时退回小写去尾斜杠的原串
 function normalizeUrl(raw) {
   try {
     const url = new URL(String(raw).trim())
@@ -34,6 +35,7 @@ function normalizeUrl(raw) {
   }
 }
 
+// 归一化标题：NFKC + 小写 + 去括号内容 + 去分隔符，便于按标题去重
 function normalizeTitle(raw) {
   return String(raw)
     .normalize('NFKC')
@@ -49,6 +51,7 @@ const leafSizes = []
 const categoryCounts = []
 let siteCount = 0
 
+// 登记一条导航站：累计站数，按归一化 URL 与标题分别记录命中位置，并检出描述里重复出现的词组
 function registerItem(item, categoryTitle, leafTitle) {
   siteCount++
   const location = `${categoryTitle} / ${leafTitle}`
@@ -86,6 +89,7 @@ for (const category of data.navigationItems) {
   })
 }
 
+// 登记一个叶子分类：空分类直接跳过，否则记录分类规模并逐条登记
 function registerLeaf(category, leafTitle, items) {
   if (!Array.isArray(items) || items.length === 0) return
   leafSizes.push({

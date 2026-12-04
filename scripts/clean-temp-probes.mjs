@@ -49,10 +49,12 @@ const PREFIXES = ["navhub-", "probe-"];
 /** 默认跳过 30 分钟内改动过的目录：可能正在被跑着的测试使用 */
 const DEFAULT_MIN_AGE_MIN = 30;
 
+// 解析命令行参数：--apply/--force/--json/--root/--min-age-min；未知参数或缺值退出 1
 function parseArgs(argv) {
   const out = { apply: false, root: null, minAgeMin: DEFAULT_MIN_AGE_MIN };
   for (let i = 0; i < argv.length; i += 1) {
     const k = argv[i];
+    // 取下一个命令行参数值：缺失报错退出 1
     const next = () => {
       i += 1;
       if (argv[i] === undefined) {
@@ -121,7 +123,9 @@ function sizeOf(dir, depth = 0) {
   return total;
 }
 
+// 字节数转可读大小：≥1MB 显示 MB（一位小数），否则 KB
 const fmtSize = (n) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)}MB` : `${Math.round(n / 1024)}KB`);
+// 毫秒时长转可读：≥1 小时显示 h（一位小数），否则显示 min
 const fmtAge = (ms) => (ms >= 3600_000 ? `${(ms / 3600_000).toFixed(1)}h` : `${Math.round(ms / 60_000)}min`);
 
 const args = parseArgs(process.argv.slice(2));

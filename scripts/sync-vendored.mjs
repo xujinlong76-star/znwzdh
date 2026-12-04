@@ -35,12 +35,14 @@ const AS_JSON = process.argv.includes("--json");
 
 const MARKER_RE = /同构复制|同步副本|重复一份|再导出 core 实现/;
 
+// 读仓库内相对路径的文件：不存在返回 null，不抛错。
 function read(rel) {
   const abs = resolve(ROOT, rel);
   if (!existsSync(abs)) return null;
   return readFileSync(abs, "utf8");
 }
 
+// 换行归一：CRLF 转 LF，跨平台比对前先统一。
 const normalize = (text) => text.replace(/\r\n/g, "\n");
 
 /** 去掉文件开头的说明块（`/** … *​/`），保留正文 */
@@ -51,12 +53,14 @@ function bodyOf(text) {
   return norm.slice(end + 2).trimStart();
 }
 
+// 用正则从源码里抠 export const <symbol> 的字符串常量值；找不到返回 null。
 function constantValue(text, symbol) {
   const re = new RegExp(`export\\s+const\\s+${symbol}\\s*(?::[^=]+)?=\\s*(['"])([\\s\\S]*?)\\1`);
   const m = text.match(re);
   return m ? m[2] : null;
 }
 
+// 递归收集目录下全部 .ts/.tsx 文件（供 vendored 副本扫描）。
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);

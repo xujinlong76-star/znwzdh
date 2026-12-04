@@ -37,6 +37,7 @@ const ROOT = resolve(".");
 const DEFAULT_SOURCE = join(ROOT, "apps", "web-overlay");
 const DEFAULT_TARGET = join(ROOT, "apps", "web");
 
+// 解析命令行参数：--source/--target 指定镜像源与目标目录
 function parseArgs(argv) {
   let source = DEFAULT_SOURCE;
   let target = DEFAULT_TARGET;
@@ -55,6 +56,7 @@ function isMirrorExcluded(rel) {
 }
 
 
+// 同步睡指定毫秒（Atomics.wait，不占事件循环回调）
 function defaultSleep(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
@@ -126,6 +128,7 @@ function copyWithRetry(from, to, deadlineMs) {
       return;
     } catch (e) {
       attempt++;
+      // 兜底复制：删掉目标再拷源文件，成功返回 true，失败返回 false
       const fallbackOk = (() => {
         try {
           rmSync(to, { force: true, recursive: true });

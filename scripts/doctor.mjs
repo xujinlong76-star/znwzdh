@@ -29,6 +29,7 @@ const FIX = process.argv.includes("--fix");
 
 const results = [];
 
+// 记一条体检结果（级别 + 名称 + 详情 + 可选修复提示）
 function report(level, name, detail, fix) {
   results.push({ level, name, detail, fix: fix ?? null });
 }
@@ -54,6 +55,7 @@ export function probePort(port, host = "127.0.0.1") {
   });
 }
 
+// 读根 package.json；读不到返回空对象
 function readPkg() {
   try {
     return JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
@@ -62,6 +64,7 @@ function readPkg() {
   }
 }
 
+// 检查 Node 与 pnpm 版本是否满足 package.json 的要求
 async function checkRuntime(pkg) {
   const want = pkg.engines?.node ?? "";
   const wantMin = (want.match(/>=\s*([\d.]+)/) ?? [])[1];
@@ -83,6 +86,7 @@ async function checkRuntime(pkg) {
   }
 }
 
+// 检查开发与 E2E 端口占用：3000/8787 被常驻栈占用是预期，3200/8900 被占才警告
 async function checkPorts() {
   const ports = [
     { port: 3000, what: "开发 Web（dev:all）" },
@@ -114,6 +118,7 @@ async function checkPorts() {
   }
 }
 
+// 检查 E2E 数据库是否可读（-wal/-shm 残留由 SQLite 自行恢复，不算失败）
 function checkE2EDb() {
   const db = join(ROOT, "data/e2e/navhub-e2e.db");
   if (!existsSync(db)) {
@@ -135,6 +140,7 @@ function checkE2EDb() {
   }
 }
 
+// 检查 PG 测试库配置：未配置只说明跨方言套件会跳过，不算失败
 function checkPgvector() {
   const url = process.env.NAVHUB_TEST_DATABASE_URL;
   if (!url) {
@@ -144,6 +150,7 @@ function checkPgvector() {
   report("OK", "PostgreSQL", "已配置 NAVHUB_TEST_DATABASE_URL（连通性由 pnpm test:pg:suite 校验）");
 }
 
+// 检查 git 工作树数量与提交完整性（引用未入库文件判 FAIL）
 function checkGit() {
   try {
     const worktrees = execFileSync("git", ["worktree", "list", "--porcelain"], { cwd: ROOT, encoding: "utf8" })
@@ -213,6 +220,7 @@ function checkDependencyTree() {
   }
 }
 
+// 检查构建残留目录：--fix 时删除（删目录操作），否则只警告
 function checkStaleArtifacts() {
   // 不只点名 `.next-e2e`：apps/web 下的 .next-*（v2..v8 / prod / opt / final / verify / e2e-videos…）
   // 都是历史构建残留，逐一堆积到 6 万+ 文件；只清点名的那个等于把其余留给"下一次磁盘告警"。
@@ -245,6 +253,7 @@ function checkStaleArtifacts() {
   );
 }
 
+// 检查工作区结构：必需目录缺失判 FAIL
 function checkWorkspaceFiles() {
   const needed = ["apps/web-overlay", "packages/core", "scripts"];
   const missing = needed.filter((p) => !existsSync(join(ROOT, p)));
@@ -256,6 +265,10 @@ function checkWorkspaceFiles() {
   report("OK", "工作区结构", vendored ? "apps/web 已 vendor" : "apps/web 未 vendor（首次 E2E / 前端门禁前需 node scripts/vendor-web.mjs）");
 }
 
+/**
+ * 入口：跑全部环境体检并汇总打印；--json 输出机器可读；有 FAIL 退出 1。
+ * --fix 会删除构建残留目录（删目录操作）；其余只读检查。
+ */
 async function main() {
   const pkg = readPkg();
   await checkRuntime(pkg);

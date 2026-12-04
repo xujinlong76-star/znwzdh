@@ -87,6 +87,11 @@ export function parseCsv(text) {
   return rows.filter((r) => r.length > 1 || (r[0] ?? "") !== "");
 }
 
+/**
+ * 收集导航文档里全部站点 id（含根直挂与子分类下）。
+ * @param doc 导航文档
+ * @returns 站点 id 列表（按文档顺序，含重复）
+ */
 export function collectNavSiteIds(doc) {
   const ids = [];
   for (const cat of doc?.navigationItems ?? []) {
@@ -106,6 +111,7 @@ export function buildPopularityData(csvText, navDoc, { version, generatedAt, pin
   const rows = parseCsv(csvText);
   if (rows.length < 2) return { errors: ["CSV 无数据行"], data: null };
   const header = rows[0].map((h) => h.trim());
+  // 取 CSV 表头里指定列的下标，缺失返回 -1
   const col = (name) => header.indexOf(name);
   for (const required of ["site_id", "href", "composite_score", "score_tier", "evidence_refs"]) {
     if (col(required) === -1) errors.push(`CSV 缺列: ${required}`);
@@ -166,6 +172,10 @@ export function buildPopularityData(csvText, navDoc, { version, generatedAt, pin
   };
 }
 
+/**
+ * 入口：读热度 CSV 与导航文档生成热度数据；--check 只校验不写盘，默认写 popularity-data.json。
+ * 缺 --csv 或校验失败退出非 0，不写盘。
+ */
 function main(argv) {
   const args = { version: "2026-12-01.1", date: "2026-12-01", check: false, csv: null };
   for (let i = 0; i < argv.length; i++) {

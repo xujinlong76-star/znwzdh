@@ -34,6 +34,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
 const args = process.argv.slice(2);
+// 取 --name=value 形式的命令行参数，缺失返回 null
 const valueOf = (name) => {
   const hit = args.find((a) => a.startsWith(`--${name}=`));
   return hit ? hit.slice(name.length + 3) : null;
@@ -75,6 +76,7 @@ if (distFlag !== null) {
   let degradedFlag = false;
   let sites = 0;
   let videos = 0;
+  // 数文本里某子串的不重叠出现次数
   const countOccurrences = (text, needle) => {
     let n = 0;
     let pos = 0;
@@ -84,6 +86,7 @@ if (distFlag !== null) {
     }
     return n;
   };
+  // 递归扫描构建产物里的 HTML：统计最大 hubId/videoConfig 出现数与各文件体积
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, entry.name);

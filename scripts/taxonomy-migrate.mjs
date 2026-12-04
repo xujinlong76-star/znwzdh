@@ -55,6 +55,7 @@ import { openDb } from "../packages/store/src/driver.ts";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 
+// 依赖加载：先按包名 require，失败再试 packages/store/node_modules 下的副本；都失败返回 null。
 function loadDep(name) {
   for (const candidate of [name, path.join(ROOT, "packages", "store", "node_modules", name)]) {
     try {
@@ -77,6 +78,7 @@ export const MAX_GAP_RATIO = 0.05;
 const EXIT_USAGE = 1;
 const EXIT_PREFLIGHT = 2;
 
+// 打印用法与退出码含义（0 成功、1 用法/文件错误、2 预检未通过）。
 function usage() {
   console.log(`用法: node scripts/taxonomy-migrate.mjs --db <path> [options]
 
@@ -90,6 +92,12 @@ function usage() {
 退出码：0 成功；1 用法/文件错误；2 预检未通过（缺口 >=5% 或类目冲突）。`);
 }
 
+/**
+ * 解析迁移命令行参数。
+ * 默认 dry-run 只读；--apply 才真正写库。argv 含 node 与脚本路径，从下标 2 开始解析。
+ * @param argv 完整命令行参数（含 node 与脚本路径）
+ * @returns 解析后的参数对象（db、backupDb、apply、restoreMatched、batchId、help）
+ */
 export function parseArgs(argv) {
   const args = {
     db: null,
@@ -115,6 +123,7 @@ export function parseArgs(argv) {
   return args;
 }
 
+// 以只读方式打开 SQLite 库：文件必须已存在；better-sqlite3 加载失败直接抛错。
 function openReadonly(file) {
   if (!Database) {
     throw new Error("无法加载 better-sqlite3（请先在仓库根执行 pnpm install）");
@@ -122,6 +131,7 @@ function openReadonly(file) {
   return new Database(file, { readonly: true, fileMustExist: true });
 }
 
+// 取表的列名集合（PRAGMA table_info）：表不存在或出错时返回空集合，不抛错。
 function tableColumns(raw, table) {
   try {
     return new Set(raw.prepare(`PRAGMA table_info(${table})`).all().map((r) => String(r.name)));
@@ -130,6 +140,7 @@ function tableColumns(raw, table) {
   }
 }
 
+// URL 归一：去首尾空白、去末尾斜杠、转小写，供去重比对。
 function normalizeUrl(url) {
   return String(url ?? "").trim().replace(/\/+$/, "").toLowerCase();
 }
@@ -147,6 +158,7 @@ export function buildTitleResolver() {
   const alt = new Map();
   const fuzzy = [];
 
+  // 往解析映射里放一条：键为空或已存在时不覆盖，先到先得。
   const put = (map, name, entry) => {
     const key = String(name ?? "").trim().toLowerCase();
     if (!key || map.has(key)) return;
@@ -164,6 +176,7 @@ export function buildTitleResolver() {
     }
   }
 
+  // 三段式解析旧标题到叶子：legacy 精确 → 标题/别名精确 → 编辑距离模糊；同分歧义或无命中返回 null。
   return function resolve(title) {
     const rawTitle = String(title ?? "").trim();
     if (!rawTitle) return null;
@@ -192,6 +205,7 @@ export function buildTitleResolver() {
   };
 }
 
+// 读 seed-data.json 里的种子站点：解析失败返回空数组，不阻断迁移。
 function loadSeedSites() {
   try {
     const raw = JSON.parse(readFileSync(path.join(ROOT, "apps", "api", "src", "seed-data.json"), "utf8"));
@@ -214,6 +228,7 @@ function isRegistryLeafCategory(row) {
   return row.id === registryId(slug) || row.source === "registry";
 }
 
+// 把类目行归一成 {id, title, parentId, parentTitle, slug, source}，附带父类目标题。
 function categoryRef(row, map) {
   if (!row) return null;
   const parentId = row.parent_id == null ? null : String(row.parent_id);
@@ -227,6 +242,7 @@ function categoryRef(row, map) {
   };
 }
 
+// 取旧类目：先查源库，缺失再查备份库；两边都没有返回 null。
 function pickOldCategory(id, sourceMap, backupMap) {
   if (!id) return null;
   const sourceRow = sourceMap.get(String(id));
@@ -322,6 +338,7 @@ export function analyzeTaxonomy({ dbPath, backupDbPath = null, restoreMatched = 
   const resolveTitle = buildTitleResolver();
   const seedByUrl = new Map(loadSeedSites().map((s) => [normalizeUrl(s.url), s]));
 
+  // 给一个站点定迁移方案：主类目与子类目各解析一次；同父不同叶时主副双落，否则只落主类目。
   const planSite = (categoryRow, subRow) => {
     const primary = categoryRow ? resolveTitle(categoryRow.title) : null;
     const sub = subRow ? resolveTitle(subRow.title) : null;
@@ -575,6 +592,7 @@ export function analyzeTaxonomy({ dbPath, backupDbPath = null, restoreMatched = 
   return report;
 }
 
+// 建 remap 审计表 category_remaps（不存在才建）及 batch/site 索引，供回滚反查。
 function ensureRemapTable(raw) {
   raw.exec(`
     CREATE TABLE IF NOT EXISTS category_remaps (
@@ -595,6 +613,7 @@ function ensureRemapTable(raw) {
   `);
 }
 
+// 确保“未分类”类目存在：已有返回其 id；缺失则插入固定 id 的行；slug 被占时抛错。
 function ensureUncategorized(raw) {
   const existing = raw.prepare("SELECT id FROM categories WHERE id = ? LIMIT 1").get(UNCATEGORIZED_CATEGORY_ID);
   if (existing) return String(existing.id);
@@ -719,6 +738,7 @@ function ensureRegistryProjection(raw, report) {
   return report.registry;
 }
 
+// 记一条 remap 审计行：旧类目 → 新叶子的映射与策略、批次，供回滚按 batchId 反向 UPDATE。
 function insertRemap(raw, batchId, siteId, field, oldId, oldTitle, oldParentTitle, newLeafId, strategy, oldDeletedAt) {
   raw
     .prepare(
@@ -741,6 +761,8 @@ function insertRemap(raw, batchId, siteId, field, oldId, oldTitle, oldParentTitl
     );
 }
 
+// 落盘迁移方案：批量 UPDATE 站点类目（并按需恢复回收站站点），每条写 remap 审计行。
+// 只在 --apply 时调用；写库操作，回滚靠 category_remaps 表按 batchId 反向 UPDATE。
 function applyPlans(raw, report, batchId, uncategorizedId) {
   const update = raw.prepare("UPDATE sites SET category_id = ?, sub_category_id = ?, deleted_at = ? WHERE id = ?");
   let restored = 0;
@@ -826,6 +848,8 @@ function applyPlans(raw, report, batchId, uncategorizedId) {
   };
 }
 
+// 删历史种子根类目：仍有站点引用或子类的跳过，只删干净的根。
+// 删除不可逆，仅 --apply 时执行；用户自建的平铺类目不在此列。
 function deleteLegacyRoots(raw, report) {
   const deleted = [];
   const skipped = [];
@@ -846,6 +870,7 @@ function deleteLegacyRoots(raw, report) {
   report.applied = { ...(report.applied ?? {}), legacyRootsDeleted: deleted, legacyRootsSkipped: skipped };
 }
 
+// 找同父级下重名类目：按 (parent_id, title) 分组计数，返回重复组。
 function findDuplicateTitles(raw) {
   return raw
     .prepare(
@@ -856,11 +881,13 @@ function findDuplicateTitles(raw) {
     .map((r) => ({ parentId: r.p || null, title: String(r.title), count: Number(r.n) }));
 }
 
+// 建类目标题唯一索引：子类目按 (parent_id, title)，根类目按 title，防重名再产生。
 function createTitleIndexes(raw) {
   raw.exec("CREATE UNIQUE INDEX IF NOT EXISTS categories_child_title_uniq ON categories(parent_id, title) WHERE parent_id IS NOT NULL");
   raw.exec("CREATE UNIQUE INDEX IF NOT EXISTS categories_root_title_uniq ON categories(title) WHERE parent_id IS NULL");
 }
 
+// 清标签：删已删除站点的 site_tags 孤儿行，并把零引用标签记为待审提案（不直接删标签）。
 function cleanupTags(raw, report) {
   let orphanDeleted = 0;
   if (report.tags.deleteOrphanRows) {
@@ -907,6 +934,7 @@ function cleanupTags(raw, report) {
   };
 }
 
+// 把无归宿的旧类目写成 category_gap 提案（pending 待审），附带站点清单与批次，供人工认领。
 function writeGapProposals(raw, report, batchId) {
   const now = Date.now();
   const insert = raw.prepare(
@@ -933,6 +961,7 @@ function writeGapProposals(raw, report, batchId) {
   report.applied = { ...(report.applied ?? {}), gapProposals: count };
 }
 
+// 入队一次 reindex 任务：已有 pending/running 的复用，不重复建；返回任务 id。
 function enqueueReindex(raw) {
   const pending = raw
     .prepare("SELECT id FROM jobs WHERE kind = 'reindex' AND status IN ('pending', 'running') LIMIT 1")
@@ -1015,7 +1044,9 @@ export async function runTaxonomyMigrate(options) {
   return report;
 }
 
+// 打印迁移报告：源库、备份覆盖、回收站命中/缺口、存活站点下移与缺口明细，标明是否已写入。
 function printReport(report, applied) {
+  // 比例转百分比字符串（保留两位小数）。
   const pct = (n) => (n * 100).toFixed(2) + "%";
   console.log("");
   console.log("=".repeat(68));
@@ -1061,6 +1092,7 @@ function printReport(report, applied) {
   console.log("");
 }
 
+// 迁移入口：校验 --db 必填且文件存在，跑迁移并打印报告；预检未通过（缺口 ≥5% 或类目冲突）时退出码 2。
 async function main() {
   const args = parseArgs(process.argv);
   if (args.help) {

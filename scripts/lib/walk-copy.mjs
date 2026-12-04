@@ -53,6 +53,7 @@ export function pruneGeneratedDirs(targetDir, { log = () => {} } = {}) {
   }
 }
 
+// 默认同步等待：Atomics.wait 阻塞指定毫秒
 function defaultSleep(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
@@ -81,11 +82,14 @@ export function walkAndCopy(srcDir, dstDir, options = {}) {
     cp = cpSync,
     sleep = defaultSleep,
     deadlineMs = DEFAULT_DEADLINE_MS,
+    // 默认日志回调：空操作
     log = () => {},
   } = options;
 
+  // 取目标路径相对目标根的斜杠路径
   const relOf = (p) => relative(targetRoot, p).split(sep).join("/");
 
+  // 拷一次文件：失败重试到截止，兜底先删目标再拷
   const copyOnce = (s, d) => {
     const deadline = Date.now() + deadlineMs;
     let attempt = 0;
@@ -113,6 +117,7 @@ export function walkAndCopy(srcDir, dstDir, options = {}) {
     }
   };
 
+  // 递归拷目录：跳过排除项与已存在的跳过项，目录/符号链接/文件分开处理
   const walk = (src, dst) => {
     mkdirSync(dst, { recursive: true });
     for (const entry of readdirSync(src, { withFileTypes: true })) {

@@ -103,6 +103,7 @@ export function diffSets(expected, actual) {
  */
 const SAFE_INDEX = ".git/index.safe-commit";
 
+// 经独立索引跑 git：GIT_INDEX_FILE 指向 .git/index.safe-commit，不动主索引，输出去尾部空白。
 function git(args, opts = {}) {
   return execFileSync("git", args, {
     encoding: "utf8",
@@ -117,6 +118,7 @@ function git(args, opts = {}) {
  * 误判成「另一次 safe-commit 正在运行」（本轮实测被坑 3 次）。
  */
 class SafeCommitAbort extends Error {
+  // 可预期的中止异常：带退出码；用抛错而不用 process.exit，保证 finally 能清理独立索引。
   constructor(message, code = 1) {
     super(message);
     this.name = "SafeCommitAbort";
@@ -124,6 +126,7 @@ class SafeCommitAbort extends Error {
   }
 }
 
+// 打印失败信息并抛 SafeCommitAbort 中止提交（不直接 exit，见上）。
 function fail(message, code = 1) {
   console.error(`\n✗ ${message}\n`);
   throw new SafeCommitAbort(message, code);
@@ -141,6 +144,7 @@ function msgFileName() {
   return `SAFE_COMMIT_MSG.${process.pid}`;
 }
 
+// 清掉本次 safe-commit 在 .git/ 下的临时文件（独立索引、锁与按 PID 命名的 message 文件）。
 function cleanupOwnFiles(cwd) {
   for (const name of ["index.safe-commit", "index.safe-commit.lock", msgFileName()]) {
     try {
@@ -187,6 +191,7 @@ function clearOwnLeftovers(cwd) {
   return removed.length > 0 ? `已清理上次残留的独立索引（${removed.join(", ")}）` : null;
 }
 
+// 安全提交入口：-- 之后是要提交的路径；经独立索引做预检与提交，失败不污染主索引与工作区。
 function main() {
   const argv = process.argv.slice(2);
   const separator = argv.indexOf("--");

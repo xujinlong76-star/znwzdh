@@ -49,10 +49,12 @@ const AREAS = [
 ];
 
 const args = process.argv.slice(2);
+// 取命令行选项的值：--name <value> 形式，缺失返回 undefined
 const flag = (name) => {
   const i = args.indexOf(name);
   return i === -1 ? undefined : args[i + 1];
 };
+// 命令行开关：参数列表里是否出现指定 flag
 const has = (name) => args.includes(name);
 
 const maxLines = flag("--max-lines") === undefined ? null : Number(flag("--max-lines"));
@@ -90,13 +92,16 @@ const summary = JSON.parse(readFileSync(SUMMARY_FILE, "utf8"));
 
 /** summary 的 key 是绝对路径（Windows 上可能是反斜杠），统一成正斜杠再切分 */
 const norm = (p) => p.replace(/\\/g, "/");
+// 把绝对路径截成 apps/api 或 packages 起的相对路径
 const rel = (p) => {
   const n = norm(p);
   const at = n.indexOf("/apps/api/") >= 0 ? n.indexOf("/apps/api/") : n.indexOf("/packages/");
   return at >= 0 ? n.slice(at + 1) : n;
 };
 
+// 数字转两位小数百分比字符串
 const pct = (n) => `${n.toFixed(2)}%`;
+// 新建一个全零的覆盖率桶（行/函数/分支计数 + 文件数）
 const empty = () => ({ lines: { total: 0, covered: 0 }, functions: { total: 0, covered: 0 }, branches: { total: 0, covered: 0 }, files: 0, zeroFiles: [] });
 
 const buckets = new Map(AREAS.map((a) => [a.name, empty()]));
@@ -125,6 +130,7 @@ for (const [file, data] of Object.entries(summary)) {
   }
 }
 
+// 算覆盖率：总数为 0 时按 100% 计
 const ratio = (c) => (c.total === 0 ? 100 : (c.covered / c.total) * 100);
 const rows = [
   ...AREAS.map((a) => ({ area: a.name, ...buckets.get(a.name) })),
@@ -170,6 +176,7 @@ if (jsonMode) {
         `${pct(ratio(r.lines)).padStart(8)}   ${pct(ratio(r.functions)).padStart(8)}   ${pct(ratio(r.branches)).padStart(8)}`,
     );
   }
+  // 汇总全部行的指定维度计数
   const totalOf = (k) => ({
     total: rows.reduce((s, r) => s + r[k].total, 0),
     covered: rows.reduce((s, r) => s + r[k].covered, 0),
@@ -196,6 +203,7 @@ if (jsonMode) {
 // 阈值：只在这两个参数显式传入时才判定。本轮默认不传 —— 先出数，不设门禁。
 // ---------------------------------------------------------------------------
 const failures = [];
+// 检查一项覆盖率上限：低于阈值记入 failures；阈值不是数字时报错退出 2
 const check = (name, max, key) => {
   if (max === null) return;
   if (Number.isNaN(max)) {
@@ -220,8 +228,10 @@ if (thresholdsPath) {
   let t;
   try { t = JSON.parse(readFileSync(full, "utf8")); }
   catch (e) { console.error(`[coverage] 阈值文件解析失败：${e.message}`); process.exit(2); }
+  // 汇总全部行的指定维度计数
   const totalOf = (k) => ({ total: rows.reduce((s, r) => s + r[k].total, 0), covered: rows.reduce((s, r) => s + r[k].covered, 0) });
   const keymap = { lines: "lines", functions: "functions", branches: "branches", statements: "lines" };
+  // 记一条低于下限的失败：名称 + 实际值 + 下限
   const fail = (name, actual, min) => failures.push(`${name} ${pct(actual)} < floor ${pct(min)}`);
   if (t.global) {
     for (const [k, min] of Object.entries(t.global)) {

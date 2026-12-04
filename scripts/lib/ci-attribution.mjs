@@ -71,6 +71,7 @@ function runtimeCommand(firstError) {
  */
 const GATE_STEP_COMMAND = /^\s*(?:Run\s+)?((?:node|pnpm|bash|python)\s+\S.*?)\s*$/;
 
+// 从步骤文本里提取门禁命令名；匹配不到返回空串
 function gateStepCommand(step) {
   return String(step ?? "").match(GATE_STEP_COMMAND)?.[1] ?? "";
 }
@@ -319,6 +320,7 @@ const LOCATION_ONLY = /^\s*([^\s:]+:\d+:\d+):\s*$/;
 /** 栈帧两种写法：Node 的 `at fn (...)`、Vitest 的 `❯ file:line:col`（结果行的 `❯ file (n tests)` 不是帧） */
 const STACK_LINE = /^\s*(?:at\s+\S+|❯\s+\S+:\d+:\d+)/;
 
+// 判断某行是否为包装器错误行（去掉工作流错误前缀后匹配）
 function isWrapper(line) {
   return WRAPPER_ERROR.test(line.replace(WORKFLOW_ERROR, "").trim());
 }
@@ -402,12 +404,22 @@ export function parseRepoSlug(remoteUrl) {
  */
 const SUPERSEDED_CANCEL = /Canceling since a higher priority waiting request|was canceled by a newer run/i;
 
+/**
+ * 判断文本是否为「被新运行取代而取消」的取消信息。
+ * @param text 日志文本
+ * @returns 是返回 true
+ */
 export function isSupersededCancel(text) {
   return typeof text === "string" && SUPERSEDED_CANCEL.test(text);
 }
 
 const FAILED_CONCLUSIONS = new Set(["failure", "timed_out", "cancelled", "action_required"]);
 
+/**
+ * 判断作业是否失败（结论在失败结论集合里）。
+ * @param job 作业对象
+ * @returns 失败返回 true
+ */
 export function isFailedJob(job) {
   return Boolean(job && FAILED_CONCLUSIONS.has(job.conclusion));
 }
@@ -421,6 +433,7 @@ export function failingStep(job) {
   return last?.name ?? "";
 }
 
+// 取文本的首行（trim 后）
 function firstLine(text) {
   return String(text ?? "").trim().split(/\r?\n/)[0].trim();
 }
@@ -524,6 +537,7 @@ function stackNearPath(logText, annotation) {
 export function summarizeJob(job, { logText = "", annotations = [] } = {}) {
   const usable = usableAnnotations(annotations);
   const { pool, hasFailureLevel } = pickAnnotationPool(usable);
+  // 把注解列表拼成文本：每条取标题、消息与原始详情拼接
   const textOf = (list) => list.map((a) => [a.title, a.message, a.raw_details].filter(Boolean).join(" ")).join("\n");
   const annotationText = textOf(pool);
   const aggregate = AGGREGATE_JOB.test(String(job?.name ?? ""));
@@ -564,6 +578,7 @@ export function summarizeJob(job, { logText = "", annotations = [] } = {}) {
 
 /** 归因表的渲染（markdown 表格；单元格内换行会被压成空格） */
 export function renderAttributionTable(rows) {
+  // 把值转成 Markdown 表格单元格：空白折叠、竖线转义
   const cell = (value) => String(value ?? "").replace(/\s+/g, " ").replace(/\|/g, "\\|").trim();
   const lines = ["| job | 失败步骤 | 归因层 | 归因头 | 信号 |", "| --- | --- | --- | --- | --- |"];
   for (const row of rows) {
@@ -649,6 +664,7 @@ export function diffFailures(current, baseline) {
   const before = splitSuperseded(baseline).code;
   const beforeKeys = new Set(before.map(failureKey));
   const afterKeys = new Set(after.map(failureKey));
+  // 按作业名把归因行分组
   const groupByJob = (rows) => {
     const map = new Map();
     for (const row of rows) {
@@ -684,6 +700,7 @@ export function diffFailures(current, baseline) {
   return { introduced, changed, persisted, fixed };
 }
 
+// 把一行归因渲染成简报行：作业名 + 首个错误（无归因头时注明）
 function renderRowBrief(row) {
   const head = String(row?.firstError ?? "").trim();
   return "- " + row.name + (head ? " — " + head : " —（无归因头）");
@@ -756,7 +773,9 @@ export async function waitForRunConclusion({
   fetchRun,
   intervalMs = 20_000,
   timeoutMs = 1_800_000,
+  // 取当前毫秒时间戳（可注入的时钟回调）
   now = () => Date.now(),
+  // 等指定毫秒
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   onPoll,
 } = {}) {

@@ -221,6 +221,7 @@ if (!Array.isArray(BASELINE) || BASELINE.some((x) => typeof x !== "string")) sha
 // ---------- 收集文件 ----------
 const EXTS = [".ts", ".tsx"];
 const SKIP_DIRS = new Set(["node_modules", ".git", ".next", "dist", "coverage", ".vercel", ".turbo"]);
+// 递归收集目录下的源码文件（绝对路径），读目录失败返回已收集部分
 function walk(dir, out = []) {
   let entries;
   try { entries = readdirSync(dir, { withFileTypes: true }); }
@@ -249,10 +250,12 @@ for (const f of [...overlayFiles, ...webFiles]) {
 const FRAMEWORK_ENTRY = /(?:^|[/\\])(?:page|layout|route|loading|error|global-error|not-found|template|default|middleware|instrumentation|providers|manifest|robots|sitemap|opengraph-image|twitter-image|icon|apple-icon|proxy)\.(?:ts|tsx)$/;
 const BARREL = /(?:^|[/\\])index\.(?:ts|tsx)$/;
 const DECLARATION = /\.d\.ts$/;
+// 判断文件是否为框架入口、桶文件或声明文件（这类不判死模块）
 const isExcluded = (f) => FRAMEWORK_ENTRY.test(f) || BARREL.test(f) || DECLARATION.test(f);
 
 /** 解析局部说明符：@/ → src 根；./ ../ → 相对当前文件。返回绝对路径或 null。 */
 const CAND_SUFFIX = ["", ".ts", ".tsx", ".mts", ".cts", "/index.ts", "/index.tsx"];
+// 解析局部 import 说明符：@/ 指 src 根，相对路径按当前文件解析；裸包名返回 null
 function resolveLocal(fromFile, spec) {
   let rel;
   if (spec.startsWith("@/")) rel = spec.slice(2);
@@ -272,6 +275,7 @@ function resolveLocal(fromFile, spec) {
 
 /** 抽取 import/export from、动态 import()、require() 的说明符。 */
 const SPEC_RE = /(?:import|export)\s+(?:type\s+)?(?:[^'";]*?\s+from\s+)?['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)|require\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
+// 从源码文本里提取全部 import 说明符
 function extractSpecs(text) {
   const out = [];
   let m;

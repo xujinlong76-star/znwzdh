@@ -166,6 +166,10 @@ export function checkSource(src, rule) {
   return gaps;
 }
 
+/**
+ * 入口：检查每条清理规则的出口是否都有清理调用；--changed 只查本次提交集，--json 输出机器可读。
+ * 有缺口退出 1；只读检查，不改源码。
+ */
 function main() {
   const asJson = process.argv.includes("--json");
   /**

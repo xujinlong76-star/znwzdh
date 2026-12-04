@@ -60,6 +60,7 @@ for (const k of keyed) {
   }
 }
 
+// 为一个站点生成「应命中」查询：全拼、首字母、截断与多音字，剔除非法拉丁查询
 function expectedHitQueries(k) {
   const qs = new Set();
   const { pyFull, pyFirst, polyphonic } = k.keys;
@@ -76,6 +77,7 @@ function expectedHitQueries(k) {
   return { queries: valid, excludedNonLatin: [...qs].filter((q) => !/^[a-z0-9 ]+$/.test(q)) };
 }
 
+// 生成指定长度的随机小写拉丁串
 function randomLatin(n) {
   const letters = 'abcdefghijklmnopqrstuvwxyz';
   let s = '';
@@ -83,6 +85,7 @@ function randomLatin(n) {
   return s;
 }
 
+// 为一个站点生成「应不命中」查询：其它标题的拼音 + 随机串，剔除碰撞
 function expectedMissQueries(k, idx) {
   const qs = new Set();
   // 3 个其它标题的 pyFull/pyFirst (确定性轮询抽样, 非随机以便复现)
@@ -123,6 +126,7 @@ for (let i = 0; i < keyed.length; i++) {
   rows.push({ id: k.id, title: k.title, chinese: isChineseTitle(k.title), keys: k.keys, queries: [...hits, ...miss] });
 }
 
+// 在给定阈值下评估漏命中率与误命中率（含中文标题子集）
 function evaluate(tau, scoreFloor = null) {
   let expTotal = 0, expMissed = 0, negTotal = 0, negHit = 0;
   let expTotalZh = 0, expMissedZh = 0, negTotalZh = 0, negHitZh = 0;
@@ -145,6 +149,7 @@ function evaluate(tau, scoreFloor = null) {
       }
     }
   }
+  // 算百分比（分母为 0 返回 0，保留两位小数）
   const rate = (a, b) => (b === 0 ? 0 : +(100 * a / b).toFixed(2));
   return {
     threshold: tau, scoreFloor,

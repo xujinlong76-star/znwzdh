@@ -79,6 +79,10 @@ export function rootEntries(cwd = REPO_ROOT) {
   return collectRootEntries(tracked, untracked)
 }
 
+/**
+ * 入口：检查仓库根目录是否残留临时探针或过程笔记；--strict 时有违规退出 1。
+ * 只读检查，不删文件。
+ */
 function main(argv) {
   const strict = argv.includes('--strict')
   const entries = rootEntries()

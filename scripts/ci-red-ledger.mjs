@@ -23,6 +23,7 @@ import { diffLedger, renderLedger, updateLedger, validateLedger } from "./lib/ci
 const P = "[ci-red-ledger] ";
 const DEFAULT_LEDGER = "docs/ci-red-ledger.json";
 
+// 解析命令行参数：--from/--ledger/--update/--require-no-new/--strict-ttl/--ttl-days/--owner/--max；位置参数也当作 junit 文件
 function parseArgs(argv) {
   const opts = {
     files: [],
@@ -74,6 +75,7 @@ function ownerFromGit(testFile) {
   }
 }
 
+// 把 Markdown 输出到 Step Summary（未配置时直接打印）
 function emit(markdown) {
   const summaryPath = process.env.GITHUB_STEP_SUMMARY;
   if (summaryPath !== undefined && summaryPath !== "") {
@@ -84,6 +86,10 @@ function emit(markdown) {
   }
 }
 
+/**
+ * 入口：汇总 junit 失败并与红账台账比对，区分新红与已知红；--update 更新台账（写盘操作）。
+ * 台账缺失或产物缺失返回 2。
+ */
 function main(argv) {
   const opts = parseArgs(argv);
   if (opts.files.length === 0) {
@@ -128,6 +134,7 @@ function main(argv) {
   if (opts.update) {
     const { ledger: next, removed, retained, added, renewed } = updateLedger(ledger, failures, {
       ttlDays: opts.ttlDays,
+      // 取失败用例的负责人：命令行指定优先，否则按 git 归属推断
       ownerOf: (f) => (opts.owner ? opts.owner : ownerFromGit(f.file)),
     });
     writeFileSync(ledgerAbs, JSON.stringify(next, null, 2) + "\n");

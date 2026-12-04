@@ -86,8 +86,10 @@ function collectStagedRels() {
   }
 }
 const stagedRels = STAGED ? collectStagedRels() : null;
+// 判断某文件是否在本次检查范围内（非暂存模式全在）
 const inScope = (rel) => !STAGED || stagedRels === null || stagedRels.has(rel);
 
+// 读某文件在 git 索引里的 blob 内容；取不到返回 null
 function readIndexBlob(path) {
   try {
     return execFileSync("git", ["cat-file", "blob", `:${path}`], {
@@ -99,6 +101,7 @@ function readIndexBlob(path) {
   }
 }
 
+// 判断某文件在 HEAD 里是否存在
 function hasHeadBlob(path) {
   try {
     execFileSync("git", ["cat-file", "-e", `HEAD:${path}`], { cwd: ROOT, stdio: "ignore" });
@@ -108,6 +111,7 @@ function hasHeadBlob(path) {
   }
 }
 
+// 判断某路径是否被 git 忽略
 function isIgnored(path) {
   try {
     execFileSync("git", ["check-ignore", "-q", "--", path], { cwd: ROOT, stdio: "ignore" });
@@ -117,6 +121,7 @@ function isIgnored(path) {
   }
 }
 
+// 对比暂存区里 overlay 与 apps/web 的同路径文件，找出漂移、缺失与孤儿
 function diffStagedIndex() {
   const drifted = [];
   const missing = [];
@@ -139,6 +144,7 @@ function diffStagedIndex() {
   return { drifted, missing, orphaned };
 }
 
+// 生成一条漂移文件的定位与修复提示（overlay→web 定点同步，或把 web 改动合回 overlay）
 function diffHint(rel) {
   return (
     `  diff 定位：diff "apps/web-overlay/${rel}" "apps/web/${rel}"\n` +

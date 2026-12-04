@@ -32,6 +32,7 @@ const storeRequire = createRequire(path.join(ROOT, "packages/store/package.json"
 /** 与 db-backup-verify.mjs 保持同一份核心表清单 */
 const CORE_TABLES = ["categories", "sites", "tags", "site_tags", "events", "llm_usage", "system_states"];
 
+// 解析命令行参数：--db/--keep/--json；未知参数退出 1
 function parseArgs(argv) {
   const args = { db: null, keep: false, json: false };
   for (let i = 2; i < argv.length; i++) {
@@ -75,6 +76,7 @@ try {
 }
 
 const failures = [];
+// 记一条演练失败信息
 const fail = (msg) => failures.push(msg);
 const result = {
   ok: false,
@@ -90,6 +92,7 @@ const result = {
   failures,
 };
 
+// 统计各核心表的行数；不可读的表记 null
 function countAll(db) {
   const counts = {};
   for (const table of CORE_TABLES) {
@@ -136,6 +139,7 @@ function snapshotSchema(db) {
   return snapshot;
 }
 
+// 对比迁移前后表结构：新增表、新增列与删除列
 function diffSchema(before, after) {
   const addedTables = Object.keys(after).filter((t) => !(t in before));
   const addedColumns = [];
@@ -153,10 +157,12 @@ function diffSchema(before, after) {
   return { addedTables, addedColumns, droppedColumns };
 }
 
+// 判断两份表结构快照是否相同（JSON 序列化比较）
 function sameSchema(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+// 对库跑完整性与外键检查：不通过记失败并返回结果
 function checkIntegrity(db, label) {
   const integrity = db.pragma("integrity_check", { simple: true });
   if (integrity !== "ok") fail(`${label} integrity_check 未通过: ${integrity}`);
@@ -166,6 +172,7 @@ function checkIntegrity(db, label) {
   return { integrity, fkCount };
 }
 
+// 在临时副本库上跑迁移脚本（强制 lite 模式、关 embedding 与任务，180 秒超时）；返回退出码与输出
 function runMigrate(copyPath) {
   // 环境收紧：强制 lite + 临时库；关掉 embedding（避免模型下载）与任务开关。
   const env = {

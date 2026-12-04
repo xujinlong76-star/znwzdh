@@ -28,6 +28,7 @@ export function shouldRetry(stderr) {
   return isHeadRace(stderr);
 }
 
+// 解析命令行参数：-m/--message 或 -F/--file（二选一必填）、--max（1~20）、--dry-run
 function parseArgs(argv) {
   const opts = { message: null, file: null, max: 5, dryRun: false };
   for (let i = 0; i < argv.length; i++) {
@@ -52,6 +53,7 @@ function parseArgs(argv) {
   return opts;
 }
 
+// 执行一次 git commit（可带 --no-verify），返回退出码与合并输出
 function commit(opts, { noVerify }) {
   const args = ["commit"];
   if (opts.message) args.push("-m", opts.message);
@@ -61,6 +63,10 @@ function commit(opts, { noVerify }) {
   return { status: res.status ?? 1, out: `${res.stdout ?? ""}${res.stderr ?? ""}` };
 }
 
+/**
+ * 入口：提交暂存内容，撞上 HEAD 竞态（锁冲突）时自动重试；第一次带钩子，重试时跳过钩子。
+ * 真失败不重试；连续超限退出 1。执行 git commit（写提交操作）。
+ */
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   let verifiedOnce = false;

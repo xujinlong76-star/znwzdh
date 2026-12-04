@@ -27,6 +27,7 @@ const navPath = f.nav || 'apps/web-overlay/src/navsphere/content/navigation.json
 const segModes = (f.segmentit || '1,2').split(',').map(Number);
 const outPath = f.out || 'scripts/poc-measure/out/p-e-pinyin-accuracy.json';
 
+// 加载拼音实现：默认参考实现，或从 --impl 模块导入（须导出 buildPinyinKeys + matchPinyin）
 async function loadImpl() {
   if (!f.impl || f.impl === 'ref') return { ...defaultImpl(f['pinyin-pro']), name: 'ref (§1.2 参考实现)' };
   const mod = await import(f.impl);
@@ -56,6 +57,7 @@ for (const t of titles) {
   try {
     const segs = pp.segment(t.title);
     segReading = segs.map((x) => (x.result || x.origin || '')).join('');
+    // 去声调：NFD 分解后去掉变音符号，ü 转 u、小写
     const detone = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ü/g, 'u').toLowerCase();
     segDisagree = isChineseTitle(t.title) && detone(segReading) !== detone(keys.pyFull);
   } catch { /* segment 不可用时记 null, 不阻塞 */ }
@@ -98,6 +100,7 @@ for (const r of rows) {
     }
   }
 }
+// 算命中率百分比（分母为 0 返回 100）
 const hitRate = (a, b) => (b === 0 ? 100 : +(100 * a / b).toFixed(2));
 const perType = Object.fromEntries(Object.entries(stats).map(([k, v]) => [k, { ...v, hitRatePct: hitRate(v.hit, v.total) }]));
 
@@ -149,6 +152,7 @@ for (const r of rows) {
 
 // PINYIN_FIXES 候选: 以字为键聚合
 const fixMap = new Map();
+// 记一条拼音修正（按 字|默认读音|候选读音 去重，附标题）
 function addFix(char, def, alt, source, title) {
   const k = `${char}|${def}|${alt}`;
   if (!fixMap.has(k)) fixMap.set(k, { char, defaultReading: def, alternativeReading: alt, source, titles: [] });
@@ -177,6 +181,7 @@ for (const r of rows) {
         const wordLen = [...(sc.origin || '')].length;
         if (wordLen === 1 && sc.result) {
           const dc = defChars[charIdx];
+          // 去声调：NFD 分解后去掉变音符号，ü 转 u、小写
           const detone = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ü/g, 'u').toLowerCase();
           if (dc && detone(sc.result) !== detone(dc.result || dc.pinyin || '')) {
             addFix(dc.origin, detone(dc.result || dc.pinyin || ''), detone(sc.result), 'segment-disagree', r.title);

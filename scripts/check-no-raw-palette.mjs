@@ -51,6 +51,11 @@ const SKIP_DIRS = new Set(['node_modules', '.next', 'registry']);
 const USAGE = `用法：node scripts/check-no-raw-palette.mjs [--staged] [--update-baseline]
             [--root=<dir>] [--baseline=<file>]`;
 
+/**
+ * 解析命令行参数：--staged/--update-baseline/--root/--baseline；未知参数退出 2。
+ * @param argv 参数列表
+ * @returns 解析后的选项（基线默认取仓库内基线文件）
+ */
 export function parseArgs(argv) {
   const opts = { staged: false, update: false, root: REPO_ROOT, baseline: null };
   for (const arg of argv) {
@@ -104,6 +109,7 @@ export function countPalette(source, filePath = 'x.tsx') {
   const kind = filePath.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const sf = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true, kind);
   let count = 0;
+  // 遍历 TS 语法树节点：字符串与模板字面量里的 raw palette 类计数
   const visit = (node) => {
     if (
       node.kind === ts.SyntaxKind.StringLiteral ||
@@ -123,6 +129,7 @@ export function countPalette(source, filePath = 'x.tsx') {
   return count;
 }
 
+// 递归收集目录下的源码文件（绝对路径），不存在的目录返回已收集部分
 function walk(dir, out) {
   if (!existsSync(dir)) return out;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -136,10 +143,12 @@ function walk(dir, out) {
   return out;
 }
 
+// 把绝对路径转成仓库相对路径（斜杠统一为 /）
 function toRepoPath(root, abs) {
   return relative(root, abs).split('\\').join('/');
 }
 
+// 全量扫描指定目录的源码，统计每个文件的 raw palette 类数量
 function fullScan(root) {
   const abs = walk(resolve(root, SCAN_DIR), []);
   const counts = new Map();
@@ -150,10 +159,12 @@ function fullScan(root) {
   return { counts, scope: `${abs.length} 个源文件` };
 }
 
+// 在指定仓库根目录跑 git 命令并返回标准输出
 function git(root, args) {
   return execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }
 
+// 扫描暂存区的 overlay 源文件（跳过 registry/ 上游副本）：读索引里的 blob，统计 raw palette 类数量
 function stagedScan(root) {
   const names = git(root, ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'])
     .split('\0')
@@ -171,6 +182,11 @@ function stagedScan(root) {
   return { counts, scope: names.length === 0 ? '暂存区无 overlay 源文件' : `${names.length} 个暂存源文件` };
 }
 
+/**
+ * 读 raw palette 基线文件并校验形状。
+ * @param path 基线路径
+ * @returns { files } 通过；形状或解析失败返回 { error }
+ */
 export function readBaseline(path) {
   if (!existsSync(path)) return { error: `基线文件不存在：${path}（先跑 --update-baseline）` };
   let raw;
@@ -224,6 +240,7 @@ export function evaluate(counts, baselineFiles, { partial = false } = {}) {
   return { violations, additions, improvements, stale };
 }
 
+// 写 raw palette 基线文件：按文件排序，只许减不许增的棘轮；返回总数与文件数
 function writeBaseline(path, counts) {
   const files = {};
   for (const file of [...counts.keys()].sort()) files[file] = counts.get(file);
@@ -240,6 +257,10 @@ function writeBaseline(path, counts) {
   return { total, files: Object.keys(files).length };
 }
 
+/**
+ * 入口：扫描 raw palette 类并与基线比对，回增或新增判红；--update-baseline 重写基线（写盘操作）。
+ * 取证失败返回 2。
+ */
 function main(argv) {
   const opts = parseArgs(argv);
 

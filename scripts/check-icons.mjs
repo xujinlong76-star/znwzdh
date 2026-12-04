@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 
+// 抓一个站点首页，打印其中含 icon 的 link 标签；抓失败只打印错误信息
 async function checkSite(name, url) {
   try {
     const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } });
@@ -12,6 +13,7 @@ async function checkSite(name, url) {
   }
 }
 
+// 逐个检查 Doubao、Yiyan、Lingma、Runway、Kimi 五个站点的图标 link
 async function run() {
   await checkSite('Doubao', 'https://www.doubao.com/');
   await checkSite('Yiyan', 'https://yiyan.baidu.com/');

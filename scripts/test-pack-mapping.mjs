@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { resolveRegistryLeaf, registryId } from "../packages/core/src/category-registry.ts";
 
+// 分析测试包映射：拉本地 API 的类目与站点，统计各一级分类现状（供后续分包决策）。
 async function analyzePacks() {
   const cats = await fetch("http://127.0.0.1:8787/api/categories").then(r => r.json());
   const countsResp = await fetch("http://127.0.0.1:8787/api/categories/counts").then(r => r.json());
@@ -17,6 +18,7 @@ async function analyzePacks() {
     if (batch.length < 500) break;
     offset += 500;
   }
+  // URL 归一：小写、去首尾空白、去末尾斜杠，供与库内已有 URL 去重。
   const normalize = (u) => u.toLowerCase().trim().replace(/\/+$/, "");
   const existingUrls = new Set(allSites.map(s => normalize(s.url)));
 

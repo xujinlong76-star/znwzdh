@@ -5,7 +5,7 @@
  * 当主文案甩给用户。需要登录时，调用方在失败行旁展示「去登录」入口。
  */
 
-export interface ImportErrorView {
+interface ImportErrorView {
   /** 主文案：给用户看的友好说明，不含技术串 */
   message: string;
   /** 补充说明：需要登录时是操作指引；其余情况是服务端原话或网络提示 */

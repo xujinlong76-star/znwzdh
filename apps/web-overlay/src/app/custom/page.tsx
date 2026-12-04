@@ -1,6 +1,7 @@
 import { Metadata } from 'next'
 import { Container } from '@/components/ui/container'
 import { ModularCanvasClient } from '@/components/modular/modular-canvas-client'
+import { StarterPresetPicker } from '@/components/diy/starter-preset-picker'
 import { Footer } from '@/components/footer'
 import Link from 'next/link'
 import { ArrowLeft, LayoutGrid, Sparkles, Move, Maximize2, ShieldCheck } from 'lucide-react'
@@ -71,6 +72,9 @@ export default function CustomPage() {
               </div>
             </div>
           </div>
+
+          {/* 新手预设包：4 套角色工作台一键套用（首访必见，常驻） */}
+          <StarterPresetPicker />
 
           {/* 模块化排版核心画布 */}
           <ModularCanvasClient />

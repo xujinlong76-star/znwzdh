@@ -1,6 +1,6 @@
-export type PomodoroPhase = 'work' | 'short_break' | 'long_break'
+type PomodoroPhase = 'work' | 'short_break' | 'long_break'
 
-export interface PomodoroConfig {
+interface PomodoroConfig {
   workDurationSec: number // e.g. 25 * 60 = 1500s
   shortBreakDurationSec: number // e.g. 5 * 60 = 300s
   longBreakDurationSec: number // e.g. 15 * 60 = 900s
@@ -17,7 +17,7 @@ export interface PomodoroState {
   totalFocusedMinutes: number
 }
 
-export interface ErgonomicTip {
+interface ErgonomicTip {
   title: string
   instruction: string
   durationSec: number

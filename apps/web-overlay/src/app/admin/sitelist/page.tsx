@@ -1295,7 +1295,7 @@ export default function SiteListPage() {
           </div>
         ) : isLoading ? (
           <div className="opacity-50 pointer-events-none">
-            <div className="rounded-md border overflow-x-auto no-scrollbar touch-pan-x">
+            <div className="min-h-[50vh] rounded-md border overflow-x-auto no-scrollbar touch-pan-x">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -1394,7 +1394,7 @@ export default function SiteListPage() {
             </div>
           </div>
         ) : filteredSites.length > 0 ? (
-          <div className="rounded-md border overflow-x-auto no-scrollbar touch-pan-x">
+          <div className="min-h-[50vh] rounded-md border overflow-x-auto no-scrollbar touch-pan-x">
             <Table>
               <TableHeader>
                 <TableRow>

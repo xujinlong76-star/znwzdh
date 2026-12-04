@@ -56,9 +56,9 @@ export const HOVER_PREFETCH_DELAY_MS = 150
 /** 无 requestIdleCallback 时的空闲预取兜底延迟。 */
 export const IDLE_PREFETCH_FALLBACK_MS = 1500
 
-export type PrefetchPriority = 'high' | 'normal' | 'low'
+type PrefetchPriority = 'high' | 'normal' | 'low'
 
-export type PrefetchCandidateSource =
+type PrefetchCandidateSource =
   | 'next-video'
   | 'user-intent'
   | 'recent'
@@ -261,7 +261,7 @@ export function isRoutePrefetchNetworkAllowed(
 
 /* ------------------------------ 会话预算 ------------------------------ */
 
-export interface RoutePrefetchSession {
+interface RoutePrefetchSession {
   /** 已预取的路由（归一化后），内存 Set，不持久化。 */
   claimed: Set<string>
   maxPrefetches: number
@@ -337,7 +337,7 @@ export function sortPrefetchCandidates(candidates: PrefetchCandidate[]): Prefetc
 
 /* ------------------------------ 视频下一集 ------------------------------ */
 
-export interface NextVideoLike {
+interface NextVideoLike {
   id: string
   title: string
   videoConfig?: { durationSec?: number | null } | null

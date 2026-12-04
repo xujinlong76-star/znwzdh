@@ -86,7 +86,7 @@ export const SCENE_PACKS: ScenePack[] = [
     intro: "我要做一份 PPT",
     steps: [
       { label: "第一步：找模板与灵感", queries: ["PPT 模板", "在线设计"] },
-      { label: "第二步：做稿件", queries: ["在线 PPT 制作", "PPT 制作"] },
+      { label: "第二步：做稿件", queries: ["AI PPT", "PPT 生成"] },
       { label: "第三步：配图与图标", queries: ["免费图片素材", "图标"] },
     ],
   },
@@ -119,7 +119,7 @@ export const SCENE_PACKS: ScenePack[] = [
     intro: "我想看短剧",
     steps: [
       { label: "第一步：找短剧平台", queries: ["短剧"] },
-      { label: "第二步：看长剧与电影", queries: ["影视", "在线视频"] },
+      { label: "第二步：看长剧与电影", queries: ["看剧", "影视平台"] },
     ],
   },
   {
@@ -202,7 +202,7 @@ export const SCENE_PACKS: ScenePack[] = [
     description: "做一张海报或设计图：先找灵感参考，再用在线设计工具动手做，最后补图片素材与配色。每一步的网站都可直接打开使用。",
     intro: "我要做一张海报图",
     steps: [
-      { label: "第一步：找灵感", queries: ["设计灵感", "作品集"] },
+      { label: "第一步：找灵感", queries: ["设计作品", "作品集"] },
       { label: "第二步：在线做设计", queries: ["在线设计", "海报设计"] },
       { label: "第三步：配素材与配色", queries: ["图片素材", "配色"] },
     ],
@@ -224,8 +224,8 @@ export const SCENE_PACKS: ScenePack[] = [
     description: "学编程的入门路径：先看教程打基础，再跟系统课程学，最后刷题练手准备面试。下面的网站按学习顺序排列，零基础也能跟上。",
     intro: "我想学编程",
     steps: [
-      { label: "第一步：入门教程", queries: ["编程教程", "编程学习"] },
-      { label: "第二步：系统学课程", queries: ["在线课程"] },
+      { label: "第一步：入门教程", queries: ["编程入门", "代码学习"] },
+      { label: "第二步：系统学课程", queries: ["计算机课程", "编程课程"] },
       { label: "第三步：刷题练手", queries: ["算法刷题", "面试刷题"] },
     ],
   },
@@ -236,7 +236,7 @@ export const SCENE_PACKS: ScenePack[] = [
     intro: "我在准备求职面试",
     steps: [
       { label: "第一步：刷题备战", queries: ["面试刷题", "算法刷题"] },
-      { label: "第二步：看面经与攻略", queries: ["面试经验", "求职"] },
+      { label: "第二步：看面经与攻略", queries: ["面试经验", "面经"] },
       { label: "第三步：AI 模拟面试", queries: ["AI 对话", "对话助手"] },
     ],
   },
@@ -259,7 +259,7 @@ export const SCENE_PACKS: ScenePack[] = [
     steps: [
       { label: "第一步：画思维导图", queries: ["思维导图"] },
       { label: "第二步：白板与流程图", queries: ["在线白板", "流程图"] },
-      { label: "第三步：AI 整理成文", queries: ["AI 总结", "长文本"] },
+      { label: "第三步：AI 整理成文", queries: ["AI 摘要", "文档摘要"] },
     ],
   },
   {
@@ -280,7 +280,7 @@ export const SCENE_PACKS: ScenePack[] = [
     intro: "我想修一张照片",
     steps: [
       { label: "第一步：抠图去背景", queries: ["抠图", "去背景"] },
-      { label: "第二步：压缩与编辑", queries: ["图片压缩", "图片编辑"] },
+      { label: "第二步：压缩与编辑", queries: ["图片无损压缩", "图片编辑"] },
       { label: "第三步：AI 修图生图", queries: ["AI 修图", "AI 生图"] },
     ],
   },
@@ -314,7 +314,7 @@ export const SCENE_PACKS: ScenePack[] = [
     intro: "我想搭一个 AI 智能体",
     steps: [
       { label: "第一步：选搭建平台", queries: ["智能体", "智能体搭建"] },
-      { label: "第二步：编排工作流", queries: ["工作流自动化"] },
+      { label: "第二步：编排工作流", queries: ["工作流搭建", "自动化工作流"] },
       { label: "第三步：选模型与数据集", queries: ["模型社区", "开源模型"] },
     ],
   },
@@ -347,7 +347,7 @@ export const SCENE_PACKS: ScenePack[] = [
     intro: "我要做一份简历找工作",
     steps: [
       { label: "第一步：套模板做简历", queries: ["简历", "简历模板"] },
-      { label: "第二步：找工作投递", queries: ["招聘", "找工作"] },
+      { label: "第二步：找工作投递", queries: ["简历投递", "BOSS直聘"] },
       { label: "第三步：刷题备面试", queries: ["面试刷题", "面试经验"] },
     ],
   },
@@ -357,9 +357,9 @@ export const SCENE_PACKS: ScenePack[] = [
     description: "做一份在线表格：先建表，再拉同事多人协作填写，最后用 AI 汇总分析。办公场景按这个顺序用最顺手。",
     intro: "我要做一份在线表格",
     steps: [
-      { label: "第一步：在线建表格", queries: ["在线表格", "表格"] },
+      { label: "第一步：在线建表格", queries: ["协作表格", "在线表格"] },
       { label: "第二步：多人协作填表", queries: ["在线文档", "协作"] },
-      { label: "第三步：AI 汇总分析", queries: ["AI 总结", "长文本"] },
+      { label: "第三步：AI 汇总分析", queries: ["表格 AI", "数据分析 AI"] },
     ],
   },
   {
@@ -382,7 +382,7 @@ export const SCENE_PACKS: ScenePack[] = [
     intro: "我在准备考公考研",
     steps: [
       { label: "第一步：查公告与报名", queries: ["公务员考试", "考研"] },
-      { label: "第二步：学系统课程", queries: ["考公", "考研课程"] },
+      { label: "第二步：学系统课程", queries: ["公考培训", "考研网课"] },
       { label: "第三步：刷题与模考", queries: ["题库", "刷题"] },
     ],
   },

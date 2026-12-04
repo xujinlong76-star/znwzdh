@@ -209,7 +209,7 @@ export function truncateIcoToDirectory(input: Buffer): Buffer {
   return Buffer.from(input.subarray(0, maxEnd));
 }
 
-export interface PreparedSiteAsset {
+interface PreparedSiteAsset {
   buffer: Buffer
   kind: AssetKind
   mime: string

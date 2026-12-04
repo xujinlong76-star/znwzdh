@@ -18,7 +18,7 @@ export interface SimilarWeightVector {
   facets: number
 }
 
-export interface SimilarWeightPreset {
+interface SimilarWeightPreset {
   id: 'balanced' | 'exact-alt' | 'inspire'
   label: string
   hint: string

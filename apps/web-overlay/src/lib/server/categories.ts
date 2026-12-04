@@ -42,7 +42,7 @@ interface CategoryCountPayload {
   counts: Array<{ categoryId: string; sites: number }>
 }
 
-export interface CategorySearchResult {
+interface CategorySearchResult {
   hits: Array<{ site: HubSite | null }>
   hasMore?: boolean
   // 注意：不要在这里加 total?: number——/api/search 从不返回 total

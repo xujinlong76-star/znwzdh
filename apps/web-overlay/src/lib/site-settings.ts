@@ -34,7 +34,7 @@ export type HomeSectionKey = (typeof HOME_SECTION_KEYS)[number]
 export const FEATURE_KEYS = [...HOME_SECTION_KEYS, 'heroDeck', 'xiaomaomao'] as const
 export type FeatureKey = (typeof FEATURE_KEYS)[number]
 
-export interface SiteSettingsExtra {
+interface SiteSettingsExtra {
   basic: {
     /** 分享卡大图（1200×630）。缺省时用 /og-default.png */
     ogImage?: string

@@ -12,7 +12,6 @@ import {
   CardDescription,
   CardFooter,
   CardHeader,
-  CardTitle,
 } from '@/components/ui/card'
 import { ArrowLeft, AlertCircle, UserPlus, Mail, Lock, User } from 'lucide-react'
 import { Icons } from '@/components/icons'
@@ -129,7 +128,8 @@ function SignUpInner() {
 
           <Card className="border-border/70 shadow-lg backdrop-blur-sm">
             <CardHeader className="space-y-1 pb-4">
-              <CardTitle className="text-xl sm:text-2xl text-center font-bold tracking-tight">创建账号</CardTitle>
+              {/* 页级 h1（DS1204-A2）：CardTitle 渲染 h3，注册页此前无 h1 */}
+              <h1 className="text-xl sm:text-2xl text-center font-bold leading-none tracking-tight">创建账号</h1>
               <CardDescription className="text-center text-xs sm:text-sm">
                 填写信息即可完成注册，我们会发送验证邮件
               </CardDescription>

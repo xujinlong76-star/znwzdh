@@ -434,6 +434,17 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     },
     checksum: "v1_scene_generated",
   },
+  {
+    // DS1204-A7：20261203 回填之后、注册双写修复之前经 /api/account/register
+    // 注册的用户只落在旧 users 表，better-auth 登录恒 401（滞留用户）。重跑
+    // 幂等回填补搬这批行；回填函数 ON CONFLICT DO NOTHING + log 表，重跑安全。
+    version: "20261205_better_auth_stranded_backfill",
+    name: "better-auth 滞留注册用户补搬 users→user + credential account",
+    up: async (db: Db) => {
+      await migrateBetterAuthAccountBackfill(db);
+    },
+    checksum: "v1_better_auth_stranded_backfill",
+  },
 ];
 
 /**

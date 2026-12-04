@@ -196,6 +196,9 @@ export default async function BriefPage() {
             { label: '每日简报', path: '/brief' },
           ]}
         />
+        {/* 页级 h1（DS1204-A2）：此前正常态只有面包屑与 h2 分节，读屏/SEO 无主标题；
+            降级态的标题相应降为 h2，保证单 h1。 */}
+        <h1 className="text-2xl font-bold tracking-tight">每日简报</h1>
 
         {/* 今日专注是简报的第一块内容：本机岛，挂载前渲染静态骨架（U-61，
             与终态同高不跳动）、SSR 不带用户数据。
@@ -222,7 +225,7 @@ export default async function BriefPage() {
         {!brief && !hotlist ? (
           <section className="rounded-xl border bg-card p-6 text-center">
             <Newspaper className="mx-auto mb-3 h-8 w-8 text-muted-foreground" aria-hidden />
-            <h1 className="mb-2 text-lg font-semibold">每日简报暂时不可用</h1>
+            <h2 className="mb-2 text-lg font-semibold">每日简报暂时不可用</h2>
             <p className="mx-auto max-w-md text-sm text-muted-foreground">
               简报服务未启动或网络不可达，今天的热榜与新收录暂时取不到。稍后再来，或先去
               <Link href="/hot" className="text-link hover:underline">站内热度榜</Link>

@@ -21,6 +21,7 @@ import { Input } from '@/registry/new-york/ui/input'
 import { Command, CommandList } from '@/registry/new-york/ui/command'
 import { Search, X, Star, Clock, Loader2, Sparkles, Layers, GitCompare, Zap, ArrowRight, GitFork, Store, Download, ExternalLink, PencilLine, Share2, Upload, RotateCcw, LayoutTemplate, Sun, Moon, Accessibility, Plus, Wrench, Calculator, Braces, Binary, Link2, KeyRound, Timer, Terminal, Hash, Globe, Network, Palette, CalendarDays, Regex, Scale, Activity, Ruler, Fingerprint, Radar, Maximize2 } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
+import { recordLocalSearchHistory } from '@/lib/search-history-record'
 import {
   searchSites,
   searchPlugins,
@@ -1444,6 +1445,10 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     const url = safeHref(site.url, '')
     if (!url || !isSafeHttpUrl(url)) return
     reportClick(site.id, identity, { query, channel })
+    // DS1204-A6：面板选站也是一次真实搜索，查询须落历史（此前只有页内
+    // 筛选记录，首页搜词进 /me/history 查无此词）。服务端 5 分钟去重，
+    // 与 /search 页的记录岛重复提交会折成一行。失败静默不打断打开。
+    void recordLocalSearchHistory(identity, query, hits.length)
     // 离线可用性（P2-3）：把这次访问写进本地「最近访问」快照（IndexedDB，
     // 隐私模式降级 localStorage）。断网时用户仍能从本地列表回到常用站点。
     // 放在安全闸之后：只记录真的会打开的站点。
@@ -1459,7 +1464,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     // 而不是被迫重打一遍（research #2「丢查询就要重打」的痛点）。
     // 面板只收起，查询与结果都留在原地；清空搜索仍由 × 按钮显式做。
     setIsFocused(false)
-  }, [identity, linkTarget, query])
+  }, [identity, linkTarget, query, hits.length])
 
   const showResults = isFocused && query.trim().length > 0
   /**

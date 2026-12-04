@@ -53,7 +53,7 @@ export interface AuthSessionShape {
   user?: {
     id?: string
     role?: string
-    provider?: string
+    provider?: string | null
     name?: string | null
     email?: string | null
   } | null

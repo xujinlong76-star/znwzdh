@@ -323,7 +323,7 @@ export function createEmbeddingService(
 export function siteEmbeddingText(site: {
   title: string;
   description?: string | null;
-  url?: string;
+  url?: string | undefined;
 }): string {
   const parts = ["为这个网站生成表示：" + site.title];
   if (site.description) parts.push("描述：" + site.description);

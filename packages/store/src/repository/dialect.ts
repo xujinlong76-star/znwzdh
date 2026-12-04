@@ -39,7 +39,7 @@ function numOrNull(value: unknown): number | null {
 }
 
 /** 把站点转成可索引形态：标题+描述+标签一起进语料 */
-export function buildIndexFields(input: { title: string; description?: string | null; url: string; tags?: string[] }) {
+export function buildIndexFields(input: { title: string; description?: string | null | undefined; url: string; tags?: string[] | undefined }) {
   const corpus = [input.title, input.description ?? "", ...(input.tags ?? [])].join(" ");
   return {
     ftsTokens: buildFtsTokens([input.title, input.description, input.url, ...(input.tags ?? [])]),

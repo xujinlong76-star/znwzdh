@@ -34,6 +34,7 @@ import type {
     MaintenanceStatus,
     SecurityOverview,
     SiteInput,
+    SitePatch,
     SiteRadarRecord,
     TagAliasRecord,
     TagWithCount,
@@ -375,7 +376,7 @@ export class Repository {
 
   /* ------------------------- 站点 ------------------------- */
 
-  async listSites(filter: { categoryId?: string; status?: SiteStatus; excludeStatuses?: SiteStatus[]; limit?: number; offset?: number; source?: string; facets?: Record<string, string[]>; cursor?: string } = {}): Promise<Site[]> {
+  async listSites(filter: { categoryId?: string | undefined; status?: SiteStatus; excludeStatuses?: SiteStatus[]; limit?: number; offset?: number; source?: string; facets?: Record<string, string[]>; cursor?: string } = {}): Promise<Site[]> {
     return sitesRepo.listSites(this, filter);
   }
 
@@ -462,7 +463,7 @@ export class Repository {
     return sitesRepo.insertSitesBulk(this, inputs, options);
   }
 
-  async updateSite(id: string, patch: Partial<SiteInput>): Promise<Site | null> {
+  async updateSite(id: string, patch: SitePatch): Promise<Site | null> {
     return sitesRepo.updateSite(this, id, patch);
   }
 
@@ -541,7 +542,7 @@ export class Repository {
     return sitesRepo.filterSiteIdsByFacets(this, facets);
   }
 
-  async listFacetsSummary(filter?: { categoryId?: string; tag?: string }): Promise<FacetGroupSummary[]> {
+  async listFacetsSummary(filter?: { categoryId?: string | undefined; tag?: string | undefined }): Promise<FacetGroupSummary[]> {
     return sitesRepo.listFacetsSummary(this, filter);
   }
 
@@ -804,10 +805,10 @@ async savedPluginEmbeddings(filter?: {
   async recordEvent(
     kind: string,
     payload: {
-      siteId?: string;
+      siteId?: string | undefined;
       query?: string;
       categoryId?: string;
-      identity?: string;
+      identity?: string | undefined;
       meta?: unknown;
       eventId?: string;
       clientCreatedAt?: number;
@@ -831,7 +832,7 @@ async savedPluginEmbeddings(filter?: {
     return eventsRepo.countVisits(this, identity);
   }
 
-  async audit(entry: { actor: string; actorKind?: string; action: string; target?: string; diff?: unknown; ip?: string }): Promise<void> {
+  async audit(entry: { actor: string; actorKind?: string | undefined; action: string; target?: string; diff?: unknown; ip?: string | undefined }): Promise<void> {
     return eventsRepo.audit(this, entry);
   }
 
@@ -895,8 +896,8 @@ async savedPluginEmbeddings(filter?: {
   async sumLlmUsage(options: {
     since: number;
     until?: number;
-    identity?: string | null;
-    excludeUserSource?: boolean;
+    identity?: string | null | undefined;
+    excludeUserSource?: boolean | undefined;
   }) {
     return llmUsageRepo.sumLlmUsage(this, options);
   }
@@ -939,8 +940,8 @@ async savedPluginEmbeddings(filter?: {
 
   /** 窗口内未过期预留的合计（次数/token/最早到期） */
   async sumLlmQuotaReservations(options: {
-    identity?: string | null;
-    excludeUserSource?: boolean;
+    identity?: string | null | undefined;
+    excludeUserSource?: boolean | undefined;
     now?: number;
   }) {
     return llmQuotaRepo.sumLlmQuotaReservations(this, options);

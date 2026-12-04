@@ -470,7 +470,7 @@ export interface LlmUsageTotals {
 
 export async function sumLlmUsage(
   repo: Repository,
-  options: { since: number; until?: number; identity?: string | null; excludeUserSource?: boolean },
+  options: { since: number; until?: number; identity?: string | null | undefined; excludeUserSource?: boolean | undefined },
 ): Promise<LlmUsageTotals> {
   const since = options.since;
   const until = options.until ?? Date.now();

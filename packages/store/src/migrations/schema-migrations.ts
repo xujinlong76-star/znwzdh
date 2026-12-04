@@ -45,7 +45,7 @@ export interface RegisteredMigration {
   version: string;
   name: string;
   up: (db: Db) => Promise<void>;
-  checksum?: string;
+  checksum?: string | undefined;
 }
 
 /** 计算迁移定义的稳定指纹 */
@@ -135,7 +135,7 @@ export async function getAppliedMigrations(db: Db): Promise<Set<string>> {
  */
 export async function recordMigration(
   db: Db,
-  record: { version: string; name: string; checksum?: string }
+  record: { version: string; name: string; checksum?: string | undefined }
 ): Promise<void> {
   const appliedAt = Date.now();
   const checksum = record.checksum ?? computeMigrationChecksum(record.name, record.version);

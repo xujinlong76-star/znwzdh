@@ -209,7 +209,7 @@ export interface EnrichLlmCallInfo {
 }
 
 export interface EnrichOptions {
-  llm?: Partial<LlmConfig>;
+  llm?: Partial<LlmConfig> | undefined;
   guard?: Partial<FetchGuardOptions>;
   /** 分类候选，供 LLM 从中选择（提升一致性） */
   knownCategories?: string[];

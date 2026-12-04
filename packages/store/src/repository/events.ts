@@ -47,10 +47,10 @@ export async function recordEvent(
   repo: Repository,
   kind: string,
   payload: {
-    siteId?: string;
+    siteId?: string | undefined;
     query?: string;
     categoryId?: string;
-    identity?: string;
+    identity?: string | undefined;
     meta?: unknown;
     /** 客户端生成的幂等键（有界、字符集受限）；非法值按「没有键」处理 */
     eventId?: string;
@@ -140,7 +140,7 @@ export function isUniqueViolation(err: unknown): boolean {
   return code === "SQLITE_CONSTRAINT" && /UNIQUE constraint failed/i.test(message);
 }
 
-export async function audit(repo: Repository, entry: { actor: string; actorKind?: string; action: string; target?: string; diff?: unknown; ip?: string }): Promise<void> {
+export async function audit(repo: Repository, entry: { actor: string; actorKind?: string | undefined; action: string; target?: string; diff?: unknown; ip?: string | undefined }): Promise<void> {
   try {
     await repo.run(
       "INSERT INTO audit_logs (actor, actor_kind, action, target, diff, ip, created_at) VALUES (?,?,?,?,?,?,?)",

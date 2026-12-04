@@ -93,10 +93,10 @@ export interface PluginCreateInput {
 
 export interface PluginListFilter {
   status?: string;
-  kind?: string;
-  q?: string;
+  kind?: string | undefined;
+  q?: string | undefined;
   /** 编辑精选（仅 published 有意义） */
-  featured?: boolean;
+  featured?: boolean | undefined;
   /** 公开作者页 key */
   ownerKey?: string;
   /** 我的插件：内部归属身份 */
@@ -2362,7 +2362,7 @@ export interface PluginReviewWithInstallStatus extends PluginReviewRecord {
    * 徽章按此区分，而不是按评价当时的安装快照一刀切。 */
   installedNow: boolean;
   /** 当前请求身份是否给这条评价投过「有用」（listPluginReviews 传 identity 时才回填） */
-  helpfulByMe?: boolean;
+  helpfulByMe?: boolean | undefined;
 }
 
 /** 评价列表排序（P2-3）：helpful = 有用票数倒序；newest = 更新时间倒序（默认）；highest/lowest = 评分倒序/正序 */

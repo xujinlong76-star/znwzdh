@@ -33,9 +33,12 @@ export interface SiteInput {
   relations?: SiteRelation[];
   liveMetrics?: SiteLiveMetrics;
   workspaces?: string[];
-  facets?: Record<string, string[]>;
+  facets?: Record<string, string[]> | undefined;
   metadata?: Record<string, unknown>;
 }
+
+/** updateSite 的补丁形态：字段可显式传 undefined 表示「不改」（与 Partial 的区别仅在 exactOptional 下）。 */
+export type SitePatch = { [K in keyof SiteInput]?: SiteInput[K] | undefined };
 
 /* ------------------------- 新领域记录类型 ------------------------- */
 
@@ -109,8 +112,8 @@ export interface CategorySemanticDetail {
   related: Array<{
     id: string;
     title: string;
-    titleEn?: string | null;
-    icon?: string | null;
+    titleEn?: string | null | undefined;
+    icon?: string | null | undefined;
     siteCount: number;
   }>;
 }
@@ -123,7 +126,7 @@ export interface SiteKnowledgeGraph {
     url: string;
     iconKey?: string | null;
     categoryId?: string;
-    categoryTitle?: string;
+    categoryTitle?: string | undefined;
     isCenter?: boolean;
   }>;
   edges: Array<{
@@ -132,7 +135,7 @@ export interface SiteKnowledgeGraph {
     relationType: string;
     labelZh: string;
     symmetric: boolean;
-    note?: string;
+    note?: string | undefined;
   }>;
 }
 
@@ -404,9 +407,9 @@ export interface MaintenanceStatus {
   dialect: Dialect;
   integrity: string;
   dbSizeBytes: number | null;
-  pageCount?: number;
-  pageSize?: number;
-  freePages?: number;
+  pageCount?: number | undefined;
+  pageSize?: number | undefined;
+  freePages?: number | undefined;
   tableCounts: Record<string, number>;
 }
 

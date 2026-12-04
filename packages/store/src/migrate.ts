@@ -1417,7 +1417,7 @@ export async function migrateCategorySlugs(db: MigrationDb): Promise<number> {
  */
 export async function cleanupOrphanPluginCategories(
   db: MigrationDb,
-  options: { skip?: boolean } = {},
+  options: { skip?: boolean | undefined } = {},
 ): Promise<number> {
   if (options.skip) return 0;
   try {

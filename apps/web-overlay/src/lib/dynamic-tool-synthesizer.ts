@@ -40,9 +40,9 @@ export interface RestParameterSpec {
   type: 'string' | 'number' | 'boolean';
   // OpenAPI 参数描述可缺失，生产侧透传 undefined，类型如实带 | undefined。
   description?: string | undefined;
-  required?: boolean;
+  required?: boolean | undefined;
   in: 'query' | 'path' | 'body' | 'header';
-  default?: string | number | boolean;
+  default?: string | number | boolean | undefined;
 }
 
 /**
@@ -62,17 +62,17 @@ export interface RestEndpointSpec {
   description: string;
   url: string; // 支持模板变量，如 "https://api.example.com/items/{id}"
   method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
-  headers?: Record<string, string>;
-  parameters?: RestParameterSpec[];
-  bodyType?: 'json' | 'form';
+  headers?: Record<string, string> | undefined;
+  parameters?: RestParameterSpec[] | undefined;
+  bodyType?: 'json' | 'form' | undefined;
 }
 
 export interface SiteActionSpec {
   siteId: string;
   siteName: string;
-  searchUrlTemplate?: string; // 如 "https://github.com/search?q={query}"
-  apiEndpoint?: string;
-  category?: string;
+  searchUrlTemplate?: string | undefined; // 如 "https://github.com/search?q={query}"
+  apiEndpoint?: string | undefined;
+  category?: string | undefined;
 }
 
 /**

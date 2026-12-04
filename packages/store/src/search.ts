@@ -60,7 +60,7 @@ export interface SearchEngineDeps {
     setSystemState(key: string, value: unknown): Promise<void>;
     /** W106：逐事件落库反馈。完整 Repository 已实现；可选以保持旧调用方兼容。 */
     recordEvent?(kind: string, payload: {
-      siteId?: string;
+      siteId?: string | undefined;
       query?: string;
       categoryId?: string;
       identity?: string;
@@ -438,7 +438,7 @@ export class SearchEngine {
        * 未传 identity 时本方法只更新内存模型，不落库（生产 apps/api 当前未接线传此参数）。
        */
       identity?: string;
-      siteId?: string;
+      siteId?: string | undefined;
     }
   ): void {
     const q = (query ?? "").trim();

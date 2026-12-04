@@ -18,6 +18,7 @@ import type {
   SiteKnowledgeGraph,
   MatchedSiteRelation,
   SiteInput,
+  SitePatch,
   SiteRadarRecord,
 } from "./records.ts";
 import {
@@ -85,7 +86,7 @@ export function siteKeysetValues(site: Site): [number, number, number, string] {
   return [site.sort, site.weight, site.trendScore ?? 0, site.id];
 }
 
-export async function listSites(repo: Repository, filter: { categoryId?: string; status?: SiteStatus; excludeStatuses?: SiteStatus[]; limit?: number; offset?: number; source?: string; facets?: Record<string, string[]>; cursor?: string } = {}): Promise<Site[]> {
+export async function listSites(repo: Repository, filter: { categoryId?: string | undefined; status?: SiteStatus; excludeStatuses?: SiteStatus[]; limit?: number; offset?: number; source?: string; facets?: Record<string, string[]>; cursor?: string } = {}): Promise<Site[]> {
   // Keyset 游标（M12）：传了 cursor 就走 WHERE (sort,weight,trend_score,id) > (?,...)
   // 的谓词，不再用 OFFSET 扫过前面的页；offset 此时被忽略（两者混用语义不清）。
   // 无效游标抛 InvalidKeysetCursorError，由路由层映射成 400。
@@ -749,7 +750,7 @@ export async function insertSitesBulk(
   return { count: sites.length, sites };
 }
 
-export async function updateSite(repo: Repository, id: string, patch: Partial<SiteInput>): Promise<Site | null> {
+export async function updateSite(repo: Repository, id: string, patch: SitePatch): Promise<Site | null> {
   return repo.withTransaction(async () => {
   // 读取放进事务内：事务外读 + 事务内写会让并发两次 PATCH 基于同一旧快照，
   // 后写者覆盖先写者（丢失更新）。
@@ -1279,7 +1280,7 @@ export async function filterSiteIdsByFacets(
 
 export async function listFacetsSummary(
   repo: Repository,
-  filter: { categoryId?: string; tag?: string } = {},
+  filter: { categoryId?: string | undefined; tag?: string | undefined } = {},
 ): Promise<FacetGroupSummary[]> {
   const wheres = ["s.deleted_at IS NULL"];
   const params: unknown[] = [];

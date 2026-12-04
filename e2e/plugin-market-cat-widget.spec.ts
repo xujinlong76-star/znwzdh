@@ -43,17 +43,36 @@ async function waitForCat(page: Page, marketParked = false) {
     await expect(page.locator('#xiaomaomao')).toHaveClass(/xm-closed/)
     await expect(page.locator('#xiaomaomao')).toHaveClass(/xm-parked/)
   }
-  await page.waitForTimeout(2000)
+  // 入场动画落定：等挂件包围盒稳定（两读一致）替代固定 2000ms
+  await expect
+    .poll(
+      async () => {
+        const a = await page.locator('#xiaomaomao').boundingBox()
+        await page.waitForTimeout(200)
+        const b = await page.locator('#xiaomaomao').boundingBox()
+        return a && b && Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1 ? 'stable' : 'moving'
+      },
+      { timeout: 10_000 },
+    )
+    .toBe('stable')
 }
 
 async function scrollToRealBottom(page: Page) {
   for (let i = 0; i < 12; i++) {
     await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' as ScrollBehavior }))
-    await page.waitForTimeout(600)
-    const done = await page.evaluate(
-      () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4,
-    )
-    if (done) return true
+    // 条件等待替代固定 600ms：等滚到底 + 高度稳定（同 home-bottom-occlusion-probe）
+    const atBottom = await page
+      .waitForFunction(
+        () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4,
+        { timeout: 2500 },
+      )
+      .then(() => true)
+      .catch(() => false)
+    if (!atBottom) continue
+    const h1 = await page.evaluate(() => document.documentElement.scrollHeight)
+    await page.waitForTimeout(150)
+    const h2 = await page.evaluate(() => document.documentElement.scrollHeight)
+    if (h1 === h2) return true
   }
   return false
 }
@@ -248,9 +267,20 @@ test('市场页 390px：滚过搜索行露出圆标入口，点圆标可唤回�
 
   // S-1：滚过搜索行后，收起的圆标应露出来（仍收起态，可唤回）
   await page.evaluate(() => window.scrollTo({ top: 400, behavior: 'instant' as ScrollBehavior }))
-  await page.waitForTimeout(600)
   const tab = page.getByLabel('叫出小猫猫')
   await expect(tab).toBeVisible()
+  // 等圆标滑入过渡落定（包围盒稳定）再量几何，替代固定 600ms
+  await expect
+    .poll(
+      async () => {
+        const a = await tab.boundingBox()
+        await page.waitForTimeout(150)
+        const b = await tab.boundingBox()
+        return a && b && Math.abs(a.x - b.x) < 1 ? 'stable' : 'moving'
+      },
+      { timeout: 10_000 },
+    )
+    .toBe('stable')
   const tabBox = await tab.boundingBox()
   expect(tabBox, '圆标应有包围盒').toBeTruthy()
   expect(tabBox!.x + tabBox!.width, '圆标应回到视口内').toBeLessThanOrEqual(390)
@@ -319,12 +349,17 @@ test('市场页 390px：快速下滚回顶（450ms 内）收起位移不算小�
   await page.evaluate(() => window.scrollTo({ top: 200, behavior: 'instant' as ScrollBehavior }))
   await page.waitForTimeout(50)
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }))
-  // 等收起滑动走完（.45s + 余量），再断言终态
-  await page.waitForTimeout(1500)
-
-  const cat = await page.locator('#xiaomaomao').boundingBox()
-  expect(cat, '应找到 #xiaomaomao').toBeTruthy()
-  expect(cat!.x, `快滑回顶后猫收起左缘应在视口之外，实际 x=${Math.round(cat!.x)}`).toBeGreaterThanOrEqual(390)
+  // 等收起滑动走完再断言终态：谓词与阈值不变（左缘 ≥390），
+  // 用 poll 等终态替代固定 1500ms（.45s 过渡在慢机上可能更久）
+  await expect
+    .poll(
+      async () => {
+        const box = await page.locator('#xiaomaomao').boundingBox()
+        return box ? Math.round(box.x) : -1
+      },
+      { timeout: 10_000, message: '快滑回顶后猫收起左缘应在视口之外（x≥390）' },
+    )
+    .toBeGreaterThanOrEqual(390)
 
   const input = page.getByLabel('搜索插件')
   await expect(input).toBeVisible()

@@ -27,11 +27,20 @@ async function catRect(page: Page): Promise<Rect> {
 async function scrollToRealBottom(page: Page) {
   for (let i = 0; i < 12; i++) {
     await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' as ScrollBehavior }))
-    await page.waitForTimeout(800)
-    const done = await page.evaluate(
-      () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4,
-    )
-    if (done) return true
+    // 条件等待替代固定 800ms：等滚到底；懒加载撑高后高度再变则下一轮继续滚。
+    // 到底后再确认高度稳定（两读一致）才算真到底，避免量到撑高前的假底。
+    const atBottom = await page
+      .waitForFunction(
+        () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4,
+        { timeout: 2500 },
+      )
+      .then(() => true)
+      .catch(() => false)
+    if (!atBottom) continue
+    const h1 = await page.evaluate(() => document.documentElement.scrollHeight)
+    await page.waitForTimeout(150)
+    const h2 = await page.evaluate(() => document.documentElement.scrollHeight)
+    if (h1 === h2) return true
   }
   return false
 }
@@ -48,7 +57,15 @@ test('页脚版权行滚到底后是否被小猫盖住', async ({ page }) => {
   })
   await page.goto('/')
   await page.waitForLoadState('networkidle')
-  await page.waitForTimeout(5000)
+  // 条件等待替代固定 5s：挂件 attach 且入场动画播完才量几何
+  await expect(page.locator('#xiaomaomao')).toBeAttached({ timeout: 60_000 })
+  await page.waitForFunction(
+    () =>
+      (document.querySelector('#xiaomaomao')?.getAnimations() ?? []).every(
+        (a) => a.playState === 'finished',
+      ),
+    { timeout: 10_000 },
+  )
 
   const reached = await scrollToRealBottom(page)
   const cat = await catRect(page)
@@ -78,7 +95,15 @@ test('短剧小窗内「进入短剧专区」与小猫的重叠测量', async ({
   await page.addInitScript(() => { document.documentElement.style.scrollBehavior = 'auto' })
   await page.goto('/')
   await page.waitForLoadState('networkidle')
-  await page.waitForTimeout(5000)
+  // 条件等待替代固定 5s：挂件 attach 且入场动画播完才量几何
+  await expect(page.locator('#xiaomaomao')).toBeAttached({ timeout: 60_000 })
+  await page.waitForFunction(
+    () =>
+      (document.querySelector('#xiaomaomao')?.getAnimations() ?? []).every(
+        (a) => a.playState === 'finished',
+      ),
+    { timeout: 10_000 },
+  )
 
   const cat = await catRect(page)
   // 44394500 后影院区入口不在首屏流中：点微胶囊开短剧小窗，链接在小窗内

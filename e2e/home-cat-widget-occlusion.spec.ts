@@ -75,7 +75,8 @@ test('小猫挂件遮挡与闲置贴边现状测量（桌面 1920x1080）', asyn
   await page.addInitScript(() => { document.documentElement.style.scrollBehavior = 'auto' })
   await page.goto('/')
   await page.waitForLoadState('networkidle')
-  await page.waitForTimeout(5000)
+  // 原固定等 5s 已删：下方 toBeAttached(60s) 是真正的就绪条件，
+  // 固定等待只会让快机器白等、慢机器不够（U-260 注释同理）。
 
   // U-260 前置（2026-11-21），两点：
   // (1) 等挂件 attach：lazyOnload 脚本在冷编译下注入晚，本地 1920px 实测
@@ -94,7 +95,14 @@ test('小猫挂件遮挡与闲置贴边现状测量（桌面 1920x1080）', asyn
       () => !document.querySelector('#xiaomaomao')?.classList.contains('xm-closed'),
       { timeout: 10_000 },
     )
-    await page.waitForTimeout(600) // 入场动画（xm-enter .32s）落定
+    // 入场动画（xm-enter .32s）落定：等挂件上所有动画播完，不靠固定毫秒
+    await page.waitForFunction(
+      () =>
+        (document.querySelector('#xiaomaomao')?.getAnimations() ?? []).every(
+          (a) => a.playState === 'finished',
+        ),
+      { timeout: 10_000 },
+    )
   }
 
   const fixed = await fixedElements(page)
@@ -110,7 +118,11 @@ test('小猫挂件遮挡与闲置贴边现状测量（桌面 1920x1080）', asyn
   // 但更符合按钮真实出现条件。首页只有一个「回到顶部」按钮（FloatingQuickNav，
   // ScrollToTop 只挂在 /videos），全页取不会撞 strict-mode。
   await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' as ScrollBehavior }))
-  await page.waitForTimeout(1200)
+  // 等真的滚到底（懒加载撑高时 scrollHeight 会变，条件等待比固定 1200ms 可靠）
+  await page.waitForFunction(
+    () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4,
+    { timeout: 10_000 },
+  )
   // U-260 续（2026-11-21）：292937a2 已撤掉全局底部悬浮工具栏，首页不再有
   // 「回到顶部」按钮（只剩 /videos 的 ScrollToTop）；对不存在的定位器调
   // boundingBox() 会等满 30 秒默认超时才抛错，白白烧掉本用例 240 秒预算

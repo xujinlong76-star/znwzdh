@@ -1,6 +1,6 @@
 # 山羊胡 4.0 — 全量代码文件索引
 
-> 本文档当前共 **851 条文件条目**（表格里以反引号路径开头的行，实测计数；含 46 个 shadcn 原子件与部署/文档清单）。不含 node_modules、构建产物与二进制资源。每条给出职责、实现要点、关键导出与真实 import 依赖。
+> 本文档当前共 **850 条文件条目**（表格里以反引号路径开头的行，实测计数；含 46 个 shadcn 原子件与部署/文档清单）。不含 node_modules、构建产物与二进制资源。每条给出职责、实现要点、关键导出与真实 import 依赖。
 > 本文手工维护，不与代码同仓提交强制校验：`行数`与`关键导出`会随重构漂移，改代码时请顺手同步对应行；对不上时以源码为准。
 > 架构原理、数据流与模块间协作关系见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；**可搜索浏览版**见 [`codebase-index.html`](./codebase-index.html)（支持按模块筛选、关键词过滤、点击展开）。
 
@@ -758,7 +758,6 @@ REST 中枢：配置/上下文装配、横切关注点、28 个路由插件（11
 | `apps/web/src/app/admin/navigation/components/AddNavigationForm.tsx` | 179 | 新建导航集合表单。 | `AddNavigationForm` | 站内别名 6 个（@/registry/new-york/hooks/use-toast、@/registry/new-york/ui/button、@/registry/new-york/ui/form…）；相对模块 1 个（./IconSelector）；外部 @hookform/resolvers/zod、react-hook-form、zod |
 | `apps/web/src/app/admin/navigation/components/IconPicker.tsx` | 182 | 图标选择器：内置图标库分页选择。 | `IconPicker` | 站内别名 5 个（@/components/icons、@/lib/utils、@/registry/new-york/ui/button…）；外部 lucide-react、react |
 | `apps/web/src/app/admin/navigation/components/IconSelector.tsx` | 83 | 图标选择触发器与预览。 | `IconSelector` | 站内别名 5 个（@/lib/icons、@/lib/utils、@/registry/new-york/ui/button…）；外部 lucide-react、react |
-| `apps/web/src/app/admin/navigation/components/IconUploader.tsx` | 133 | 图标上传：本地图片转 DataURL 或写入资源目录。 | `IconUploader` | 站内别名 3 个（@/registry/new-york/ui/button、@/registry/new-york/ui/form、@/registry/new-york/ui/input）；外部 react-hook-form |
 | `apps/web/src/app/admin/navigation/components/NavigationCard.tsx` | 288 | 导航集合卡片：条目数、快捷编辑与删除。 | `NavigationCard` | 站内别名 8 个（@/lib/icons、@/lib/utils、@/registry/new-york/hooks/use-toast…）；相对模块 1 个（./AddNavigationForm）；外部 @hello-pangea/dnd、lucide-react、next/navigation、react |
 | `apps/web/src/app/admin/resources/download/page.tsx` | 118 | 图标批量下载器：按站点域名抓取 favicon 并打包。 | `runtime`、`FaviconDownloader` | 外部 react |
 | `apps/web/src/app/admin/site/page.tsx` | 321 | 站点全局设置页：标题/描述/关键词/主题/页脚等 site.json 编辑。 | `runtime`、`SiteSettings` | 站内别名 12 个（@/components/icons、@/registry/new-york/hooks/use-toast、@/registry/new-york/ui/button…）；外部 @hookform/resolvers/zod、react、react-hook-form、zod |

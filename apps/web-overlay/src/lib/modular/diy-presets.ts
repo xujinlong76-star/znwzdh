@@ -607,7 +607,7 @@ export const BUILTIN_DIY_PRESETS: DIYPreset[] = [
   },
 ]
 
-export interface SmartAutoTuneResult {
+interface SmartAutoTuneResult {
   speedDialPinnedIds: string[]
   speedDialEnabled: boolean
   categoryOrder: string[]
@@ -759,7 +759,7 @@ const QUICK_DIAL_DIGIT_SET: ReadonlySet<string> = new Set(['1', '2', '3', '4', '
  * 清洗台账：白名单与上限本来就会吃掉内容，重点是「吃掉多少、为什么」必须能被调用方说出来。
  * 以前的实现只返回 {valid, config}，导入方于是只能写「已全量还原」——这是假话。
  */
-export interface DropLedger {
+interface DropLedger {
   dropped: number
   notes: string[]
   claim(count: number, note: string): void
@@ -1164,7 +1164,7 @@ export function expandAllCategories(): string[] {
  * 一个意图都没识别出来时 feedback 为空，调用方必须如实说没听懂，
  * 不许弹假成功。
  */
-export interface DiyShortcutMatch {
+interface DiyShortcutMatch {
   density?: 'dense' | 'comfortable' | 'spacious'
   cardDisplayMode?: CardDisplayMode
   canvasBackground?: 'mesh' | 'dots' | 'grid' | 'aurora' | 'clean'

@@ -394,10 +394,18 @@ export async function mergeIdentity(
     const installs = await repo.raw("SELECT * FROM plugin_installs WHERE identity = ?", [source]);
     for (const row of installs) {
       const changes = await repo.runCount(
-        `INSERT INTO plugin_installs (plugin_id, identity, version, meta, installed_at, removed_at)
-         VALUES (?,?,?,?,?,?)
+        `INSERT INTO plugin_installs (plugin_id, identity, version, meta, installed_at, removed_at, disabled_at)
+         VALUES (?,?,?,?,?,?,?)
          ON CONFLICT (plugin_id, identity) DO NOTHING`,
-        [row.plugin_id, target, row.version, row.meta ?? null, row.installed_at, row.removed_at ?? null],
+        [
+          row.plugin_id,
+          target,
+          row.version,
+          row.meta ?? null,
+          row.installed_at,
+          row.removed_at ?? null,
+          row.disabled_at ?? null,
+        ],
       );
       if (changes > 0) {
         stats.pluginsMoved++;

@@ -121,6 +121,40 @@ describe("身份合并：匿名数据并入登录身份", () => {
     expect(overview.aliases).toContain(anon);
   });
 
+
+  it("身份合并保留插件安装的禁用状态", async () => {
+    const source = "anon-plugin-disabled-source";
+    const target = "github:plugin-disabled-target";
+    const pluginId = "plugin-disabled-merge-case";
+    const disabledAt = Date.now() - 10_000;
+    const now = Date.now();
+
+    await repo.run(
+      `INSERT INTO plugins (id, slug, kind, name, version, manifest, status, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+      [pluginId, "disabled-merge-case", "site-pack", "禁用状态迁移测试", "1.0.0", "{}", "published", now, now],
+    );
+    await repo.run(
+      `INSERT INTO plugin_installs (plugin_id, identity, version, meta, installed_at, removed_at, disabled_at)
+       VALUES (?,?,?,?,?,?,?)`,
+      [pluginId, source, "1.0.0", null, now, null, disabledAt],
+    );
+
+    await repo.mergeIdentity(source, target);
+
+    const moved = (await repo.raw(
+      "SELECT removed_at, disabled_at FROM plugin_installs WHERE plugin_id = ? AND identity = ? LIMIT 1",
+      [pluginId, target],
+    ))[0];
+    expect(moved).toBeTruthy();
+    expect(moved!.removed_at).toBeNull();
+    expect(Number(moved!.disabled_at)).toBe(disabledAt);
+    expect(await repo.raw(
+      "SELECT 1 AS ok FROM plugin_installs WHERE plugin_id = ? AND identity = ? LIMIT 1",
+      [pluginId, source],
+    )).toHaveLength(0);
+  });
+
   it("重复合并幂等：返回首次统计，不重复搬运", async () => {
     const again = await repo.mergeIdentity(anon, user);
     expect(again.alreadyMerged).toBe(true);

@@ -23,11 +23,11 @@ export interface LlmConfig {
   model: string;
   timeoutMs: number;
   /** timeoutMs 是否由使用方显式给出；false/省略时思考态请求允许抬到内置下限，见 llm.ts 的 resolveRequestTimeout */
-  timeoutMsExplicit?: boolean;
+  timeoutMsExplicit?: boolean | undefined;
   /** JSON 约束策略；auto 时遇到不支持 response_format 的端点会自动去参重试 */
-  jsonMode?: JsonMode;
+  jsonMode?: JsonMode | undefined;
   /** 允许内网端点（本地 Ollama）；仅系统级配置可开启 */
-  allowPrivateNetwork?: boolean;
+  allowPrivateNetwork?: boolean | undefined;
   /** 是否开启深度思考（部分模型原生 thinking） */
   thinking?: boolean;
   /** 备选 LLM 轮换池配置（主模型失败或超时后依次尝试） */
@@ -203,9 +203,9 @@ export interface EnrichLlmCallInfo {
   completionTokens: number;
   latencyMs: number;
   /** 归一化错误码（config/ssrf/timeout/auth/…），成功时为 undefined */
-  errorCode?: string;
+  errorCode?: string | undefined;
   /** 本次是否启用深度思考 */
-  thinking?: boolean;
+  thinking?: boolean | undefined;
 }
 
 export interface EnrichOptions {
@@ -417,7 +417,7 @@ export function constrainCategoryToWhitelist(
 /** 调用 OpenAI 兼容的 chat completions，返回经 zod 校验的结构；失败返回 null */
 async function tryLlm(
   llm: LlmConfig,
-  input: { url: string; title: string; description: string | null; knownCategories?: string[] },
+  input: { url: string; title: string; description: string | null; knownCategories?: string[] | undefined },
   warnings: string[],
   onLlmCall?: (call: {
     ok: boolean;
@@ -425,8 +425,8 @@ async function tryLlm(
     promptTokens: number;
     completionTokens: number;
     latencyMs: number;
-    errorCode?: string;
-    thinking?: boolean;
+    errorCode?: string | undefined;
+    thinking?: boolean | undefined;
   }) => void,
   /** 端到端绝对截止时间；每次尝试的超时被钳到剩余预算内（P2-4） */
   deadlineAt?: number,

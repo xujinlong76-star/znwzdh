@@ -10,7 +10,6 @@ import {
   toggleFavoriteId,
   writeFavoriteIds,
 } from './scene-favorites'
-import { safeHref } from '@/lib/safe-url'
 
 /**
  * 场景页的交互件（P2）：

@@ -12,7 +12,7 @@
  * use-modular-layout 及其全部传递依赖（registry、16 个 widget、
  * speculative.ts……），否则整条链路会进首屏同步集。
  */
-export interface CanvasUndoHandler {
+interface CanvasUndoHandler {
   canUndo: boolean
   canRedo: boolean
   undo: () => void

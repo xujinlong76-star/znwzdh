@@ -120,7 +120,7 @@ export interface DiyShareEnvelope {
  * 深剥危险键（防原型污染）+ 循环引用检测
  * ------------------------------------------------------------------ */
 
-export interface DeepStripResult {
+interface DeepStripResult {
   /** 剥完的副本（危险键已剔除；循环分支置为 undefined，调用方见 cyclic 直接拒收） */
   value: unknown
   /** 被剔除的危险键路径，如 `customCategories[0].__proto__` */

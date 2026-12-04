@@ -213,7 +213,7 @@ export function AccountCard({
                     type="button"
                     onClick={() => void copyAnonId()}
                     title="匿名设备标识，用于排查问题或合并"
-                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    className="inline-flex min-h-6 items-center gap-1 rounded-md px-2 py-1 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
                     ID: {anonId ? `${anonId.slice(0, 9)}…` : '…'}
                     {copied ? (

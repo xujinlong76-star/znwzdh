@@ -438,7 +438,7 @@ export default function PluginDetailView({
           <div className="w-14 h-14 rounded-2xl bg-muted/60 border border-border/40 flex items-center justify-center mx-auto text-muted-foreground">
             <Info className="w-7 h-7" />
           </div>
-          <h2 className="text-lg font-semibold text-foreground">插件未上架或不存在</h2>
+          <h1 className="text-lg font-semibold text-foreground">插件未上架或不存在</h1>
           <p className="text-xs text-muted-foreground leading-relaxed">
             该插件可能尚未通过管理员审核、已被作者下架，或链接已失效。
           </p>

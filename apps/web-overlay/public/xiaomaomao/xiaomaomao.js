@@ -2593,7 +2593,8 @@
         root.style.transition = 'none';
         if (wasParked) root.classList.remove('xm-parked');
         void root.offsetWidth; /* 强制回流：渲染位置回到自然锚点 */
-        var parkX = Math.ceil(window.innerWidth - root.getBoundingClientRect().left + 12);
+        /* DS1204-D：收起态根节点宽度塌为 0，tab 的包含块右缘=根左缘；位移须让根左缘贴视口右缘（tab 右缘再留 8px 内边距），旧 +12 会把 tab 裁掉 12px。 */
+        var parkX = Math.ceil(window.innerWidth - root.getBoundingClientRect().left);
         root.style.setProperty('--xm-park-x', parkX + 'px');
         if (wasParked) {
           root.classList.add('xm-parked');

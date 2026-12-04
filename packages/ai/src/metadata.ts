@@ -40,6 +40,7 @@ function decodeCodePoint(cp: number): string {
   return String.fromCodePoint(cp);
 }
 
+// 解码 HTML 实体：命名实体与数字实体，越界码位降级为 U+FFFD。
 function decodeEntities(s: string): string {
   return s
     .replace(/&amp;/g, "&")
@@ -52,6 +53,7 @@ function decodeEntities(s: string): string {
     .replace(/&#x([0-9a-f]+);/gi, (_, h: string) => decodeCodePoint(parseInt(h, 16)));
 }
 
+// 解实体、压空白、去首尾；空串返回 null。
 function clean(s: string | null | undefined): string | null {
   if (!s) return null;
   const t = decodeEntities(s).replace(/\s+/g, " ").trim();
@@ -72,6 +74,7 @@ function metaContent(html: string, key: string): string | null {
   return null;
 }
 
+// 取正则第一个捕获组，解实体并清理后返回；无匹配返回 null。
 function firstMatch(html: string, re: RegExp): string | null {
   const m = html.match(re);
   return m?.[1] !== undefined ? clean(m[1]) : null;
@@ -83,6 +86,12 @@ export function absolutize(candidate: string | null, base: string): string | nul
   try { return new URL(candidate, base).toString(); } catch { return candidate; }
 }
 
+/**
+ * 从 HTML 抽取元数据：标题、描述、图标、图片、站点名、语言、主题色。
+ * @param html 页面 HTML（只读前 200KB 的 head 部分）
+ * @param pageUrl 页面地址，用于把相对路径转绝对 URL
+ * @returns 抽到的元数据；图标附来源标注（页面声明 / 根路径猜测）
+ */
 export function extractMetadata(html: string, pageUrl: string): ExtractedMetadata {
   const head = html.slice(0, 200_000);
 

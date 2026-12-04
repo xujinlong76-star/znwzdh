@@ -17,6 +17,7 @@ let pipe: Extractor | null = null;
 let loadPromise: Promise<Extractor | null> | null = null;
 let lastError: string | null = null;
 
+// 惰性加载 ONNX 特征提取管道；并发调用共用同一份加载 Promise，失败后清掉以便下次重试。
 async function loadModel(cfg: {
   model: string;
   endpoint: string;
@@ -26,6 +27,7 @@ async function loadModel(cfg: {
 }): Promise<Extractor | null> {
   if (pipe) return pipe;
   if (!loadPromise) {
+// 加载管道的单例 Promise：进行中复用同一份，失败时置空以便重试。
     loadPromise = (async () => {
       try {
         const tf: any = await import("@huggingface/transformers");

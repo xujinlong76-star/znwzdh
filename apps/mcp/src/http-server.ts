@@ -120,10 +120,12 @@ function makeBinding(bearer: string | null, toolCtx: ToolContext): SessionBindin
   };
 }
 
+// 两份会话绑定是否同一身份：token 指纹、scopes 与归属人三者全等才算同一会话。
 function bindingMatches(a: SessionBinding, b: SessionBinding): boolean {
   return a.tokenHash === b.tokenHash && a.scopesKey === b.scopesKey && a.ownerIdentity === b.ownerIdentity;
 }
 
+// 定长比较两个字符串，避免时序侧信道泄露 token 前缀。
 function secureEqual(a: string, b: string): boolean {
   const ba = Buffer.from(a);
   const bb = Buffer.from(b);
@@ -131,6 +133,7 @@ function secureEqual(a: string, b: string): boolean {
   return timingSafeEqual(ba, bb);
 }
 
+// 校验 JSON-RPC 2.0 消息形态：批量须非空且逐条合法；响应消息无 method，只认 jsonrpc 版本。
 function isValidJsonRpcMessage(body: unknown): boolean {
   if (Array.isArray(body)) return body.length > 0 && body.every(isValidJsonRpcMessage);
   if (typeof body !== "object" || body === null) return false;
@@ -139,12 +142,19 @@ function isValidJsonRpcMessage(body: unknown): boolean {
   return m.jsonrpc === "2.0";
 }
 
+// 判断请求体是否包含 initialize 方法（单条或批量中任一条）。
 function isInitialize(body: unknown): boolean {
+// 判断单条消息是否为 initialize 请求。
   const has = (m: unknown) =>
     typeof m === "object" && m !== null && (m as { method?: unknown }).method === "initialize";
   return Array.isArray(body) ? body.some(has) : has(body);
 }
 
+/**
+ * 创建 MCP Streamable HTTP 服务（含兼容 REST 端点）。
+ * @param opts 服务选项：应用上下文、token、白名单、会话与配额上限等
+ * @returns Node http.Server；会话空闲回收定时器随服务关闭一并清理
+ */
 export function createMcpHttpServer(opts: McpHttpOptions): Server {
   const token = opts.token ?? "";
   const allowInsecure = opts.allowInsecure === true;
@@ -167,6 +177,7 @@ export function createMcpHttpServer(opts: McpHttpOptions): Server {
     return match?.[1]?.trim() || null;
   }
 
+// 校验本次请求的身份：Origin 白名单 → insecure 调试模式 → 静态 token → 表内 token；任一失败返回 null。
   async function auth(req: IncomingMessage): Promise<ToolContext | null> {
     // Origin 校验：浏览器跨站请求只在白名单内放行
     const origin = req.headers.origin;
@@ -206,6 +217,7 @@ export function createMcpHttpServer(opts: McpHttpOptions): Server {
     }
   }
 
+// 攒够全量 Buffer 再整体解码：避免跨 socket 分片的多字节字符被拆成 U+FFFD；超 1MB 或非法 JSON 返回失败原因。
   async function readJsonBody(req: IncomingMessage): Promise<{ ok: true; body: unknown } | { ok: false; reason: "toolarge" | "invalid" }> {
     // 必须攒够再整体解码：`raw += chunk` 把每个 Buffer 单独按 UTF-8 转字符串，
     // 跨 socket 分片的多字节汉字被拆成 U+FFFD——JSON 照样解析成功，
@@ -227,6 +239,7 @@ export function createMcpHttpServer(opts: McpHttpOptions): Server {
     }
   }
 
+// 取请求头首值（数组形态只取第一个）。
   function headerValue(req: IncomingMessage, name: string): string | undefined {
     const v = req.headers[name];
     return Array.isArray(v) ? v[0] : v;
@@ -256,6 +269,7 @@ export function createMcpHttpServer(opts: McpHttpOptions): Server {
   }
 
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
+// 回 JSON 响应：已结束的响应不再重复写。
     const send = (code: number, body: unknown) => {
       if (res.writableEnded) return;
       const text = JSON.stringify(body);
@@ -378,9 +392,11 @@ export function createMcpHttpServer(opts: McpHttpOptions): Server {
       }
 
       const transport = new StreamableHTTPServerTransport({
+// 新会话 id 用随机 UUID 生成。
         sessionIdGenerator: () => randomUUID(),
         enableJsonResponse: true,
         maxRequestBodySize: MAX_BODY_BYTES,
+// 会话建好后登记进会话表，开始记空闲时间。
         onsessioninitialized: (sessionId) => {
           sessions.set(sessionId, { transport, toolCtx, binding: currentBinding, lastSeen: Date.now(), activeStreams: 0 });
         },

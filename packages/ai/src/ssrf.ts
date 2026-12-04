@@ -123,6 +123,7 @@ export function createExternalDnsResolver(
 ): DnsResolverLike {
   const server = servers[0] ?? "8.8.8.8";
   return {
+// 并行查 A 与 AAAA 记录，任一成功即返回；两路都失败时抛错。
     async lookup(host: string): Promise<Array<{ address: string }>> {
       const [v4, v6] = await Promise.allSettled([
         dnsQueryUdp(server, host, 1, timeoutMs),
@@ -170,6 +171,7 @@ function skipDnsName(buf: Buffer, offset: number): number {
   }
 }
 
+// 把 16 字节 IPv6 地址格式化为文本：最长连续零段压缩成 ::。
 function formatIPv6(bytes: Buffer): string {
   const groups: string[] = [];
   for (let i = 0; i < 16; i += 2) groups.push(bytes.readUInt16BE(i).toString(16));
@@ -247,6 +249,7 @@ function dnsQueryUdp(server: string, host: string, qtype: number, timeoutMs: num
     const sock = createSocket("udp4");
     let done = false;
     let timer: NodeJS.Timeout | undefined;
+// 收尾：只执行一次，清定时器、关 socket 后再执行回调。
     const finish = (fn: () => void): void => {
       if (done) return;
       done = true;
@@ -315,6 +318,7 @@ export class SsrfBlockedError extends Error {
   /** 显式字段（不用参数属性语法：Node 的 strip-only 模式不支持） */
   readonly reason: string;
 
+// 构造 SSRF 拦截错误：消息与拦截原因（有界枚举）。
   constructor(message: string, reason: string) {
     super(message);
     this.name = "SsrfBlockedError";
@@ -333,6 +337,11 @@ export function isBlockedIp(ip: string): boolean {
   return true;
 }
 
+/**
+ * 判断 IPv4 是否落在受保护网段：私网、环回、链路本地、保留与文档网段等。
+ * @param ip 待判的 IPv4 文本
+ * @returns 受保护返回 true；非法格式按不安全处理也返回 true
+ */
 export function isBlockedIpv4(ip: string): boolean {
   const parts = ip.split(".").map((p) => Number(p));
   if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
@@ -406,15 +415,22 @@ function ipv6ToBytes(input: string): Uint8Array | null {
   return bytes;
 }
 
+// 判断字节数组指定区间是否全为零。
 function bytesAllZero(bytes: Uint8Array, from: number, to: number): boolean {
   for (let i = from; i < to; i++) if (bytes[i] !== 0) return false;
   return true;
 }
 
+// 取 IPv6 地址末 4 字节拼成点分十进制 IPv4。
 function embeddedIpv4(bytes: Uint8Array): string {
   return [bytes[12], bytes[13], bytes[14], bytes[15]].join(".");
 }
 
+/**
+ * 判断 IPv6 是否落在受保护网段：映射/兼容/过渡形态先还原成内嵌 IPv4 再判。
+ * @param ip 待判的 IPv6 文本
+ * @returns 受保护返回 true；解析失败按不安全处理也返回 true
+ */
 export function isBlockedIpv6(ip: string): boolean {
   const b = ipv6ToBytes(ip);
   // 解析不了的一律视为不安全（fail closed）
@@ -612,6 +628,12 @@ export function isAlwaysBlockedIp(ip: string): boolean {
   return true;
 }
 
+/**
+ * DNS 解析并校验全部解析结果，返回已校验安全的 IP 清单。
+ * @param url 待校验的目标 URL
+ * @param opts 抓取防护选项：是否放行私网、信任主机、注入解析器等
+ * @returns 安全 IP 列表；信任主机返回空数组（无需钉 IP 直连）
+ */
 export async function resolveAndCheck(url: URL, opts: FetchGuardOptions): Promise<string[]> {
   const host = url.hostname.replace(/^\[|\]$/g, "");
 
@@ -776,6 +798,7 @@ export interface GuardedFetchRequest {
   signal?: AbortSignal;
 }
 
+// 归一化并校验请求方法：只允许 GET/HEAD/POST/PUT/PATCH/DELETE。
 function normalizeMethod(input?: string): string {
   const method = (input ?? "GET").toUpperCase();
   if (!GUARDED_METHODS.has(method)) {
@@ -784,6 +807,7 @@ function normalizeMethod(input?: string): string {
   return method;
 }
 
+// 复制请求头：丢弃逐跳头，含换行符的键值直接拦截。
 function cloneHeaders(input?: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [rawKey, value] of Object.entries(input ?? {})) {
@@ -798,10 +822,12 @@ function cloneHeaders(input?: Record<string, string>): Record<string, string> {
   return out;
 }
 
+// 请求头是否含有指定名称（大小写不敏感）。
 function hasHeader(headers: Record<string, string>, name: string): boolean {
   return Object.keys(headers).some((key) => key.toLowerCase() === name);
 }
 
+// 按名称删除请求头（大小写不敏感，删全部同名项）。
 function deleteHeader(headers: Record<string, string>, name: string): void {
   for (const key of Object.keys(headers)) {
     if (key.toLowerCase() === name) delete headers[key];
@@ -853,6 +879,7 @@ export function setOutboundObserver(observer: OutboundObserver | null): void {
   outboundObserver = observer;
 }
 
+// 上报一条出站观测：无观察者或观察者抛错都不影响抓取本身。
 function observeOutbound(observation: OutboundObservation): void {
   if (outboundObserver === null) return;
   try {
@@ -1080,6 +1107,11 @@ type LookupCallback = (
   family?: number,
 ) => void;
 
+/**
+ * 连接级 IP 钉扎回调工厂：让 Node 用校验过的地址建连，不再自行解析。
+ * @param pinned 钉扎地址与协议族
+ * @returns 传给 http(s) 的 lookup 回调；all:true 时返回地址数组
+ */
 export function pinnedLookup(pinned: PinnedAddress) {
   const family = pinned.family === 6 ? 6 : 4;
   return (
@@ -1291,9 +1323,11 @@ export async function safeFetchStream(
   });
 }
 
+// 限流 Transform：累计字节超上限时报错中断，阻止超大响应体进内存。
 function byteLimitTransform(maxBytes: number): Transform {
   let bytes = 0;
   return new Transform({
+// 逐块计数并透传；超上限时回调超限错误。
     transform(chunk: Buffer, _encoding, callback) {
       bytes += chunk.byteLength;
       if (bytes > maxBytes) {
@@ -1327,16 +1361,19 @@ function rawStreamRequest(args: {
     let response: http.IncomingMessage | undefined;
     let outputStream: PassThrough | undefined;
 
+// 清掉建连超时定时器并解绑取消监听。
     const cleanup = () => {
       if (timer) clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
     };
+// 失败收尾：只结算一次，清理后拒绝 Promise。
     const fail = (err: Error) => {
       if (settled) return;
       settled = true;
       cleanup();
       rejectPromise(err);
     };
+// 外部取消时销毁请求与响应流并结算失败。
     const onAbort = () => {
       const reason = signal?.reason;
       const err = reason instanceof Error ? reason : new Error("抓取已取消: " + url.toString());
@@ -1345,6 +1382,7 @@ function rawStreamRequest(args: {
       outputStream?.destroy(err);
       fail(err);
     };
+// 收到响应头：重定向直接拒绝；否则搭解码管道并返回流式 Response。
     const onResponse = (res: http.IncomingMessage) => {
       response = res;
       if (settled) {
@@ -1386,6 +1424,7 @@ function rawStreamRequest(args: {
           stages.push(createContentDecoder(encoding), byteLimitTransform(maxBytes));
         }
       }
+// 流式失败：销毁响应与全部解码级，清理后销毁输出流。
       const failStream = (err: Error) => {
         res.destroy();
         for (const stage of stages) stage.destroy();
@@ -1468,6 +1507,7 @@ function parseContentEncodings(value: string | null): ContentEncoding[] | null {
   return encodings as ContentEncoding[];
 }
 
+// 按编码名建解码流：gzip/deflate/br/zstd。
 function createContentDecoder(encoding: ContentEncoding): Transform {
   switch (encoding) {
     case "gzip":
@@ -1482,6 +1522,7 @@ function createContentDecoder(encoding: ContentEncoding): Transform {
   }
 }
 
+// 构造响应体超限的 SSRF 拦截错误。
 function bodyTooLargeError(maxBytes: number): SsrfBlockedError {
   return new SsrfBlockedError(`响应体超过上限 ${maxBytes} 字节`, "body_too_large");
 }
@@ -1505,15 +1546,18 @@ function decodeContentBody(
     let finalBytes = 0;
     let settled = false;
 
+// 销毁全部解码器，停止解码管道。
     const destroyDecoders = () => {
       for (const decoder of decoders) decoder.destroy();
     };
+// 解码失败收尾：只结算一次，销毁解码器后拒绝 Promise。
     const fail = (err: Error) => {
       if (settled) return;
       settled = true;
       destroyDecoders();
       reject(err);
     };
+// 某级解码输出超上限：截断模式返回已截断结果，否则报超限错。
     const limitExceeded = (decoderIndex: number, chunk: Buffer) => {
       if (decoderIndex === decoders.length - 1) {
         const remaining = Math.max(0, maxBytes - finalBytes);
@@ -1589,16 +1633,19 @@ function rawRequest(args: {
     let req: http.ClientRequest;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
+// 清掉总超时定时器并解绑取消监听。
     const cleanup = () => {
       if (timer) clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
     };
+// 失败收尾：只结算一次，清理后拒绝 Promise。
     const fail = (err: Error) => {
       if (settled) return;
       settled = true;
       cleanup();
       rejectPromise(err);
     };
+// 外部取消时销毁请求并结算失败。
     const onAbort = () => {
       const reason = signal?.reason;
       const err = reason instanceof Error ? reason : new Error("抓取已取消: " + url.toString());
@@ -1640,6 +1687,7 @@ function rawRequest(args: {
           }
         : {}),
     };
+// 收到响应头：按字节上限收体，超限时截断或报错；完后解码并返回。
     const onResponse = (res: http.IncomingMessage) => {
       const chunks: Buffer[] = [];
       const encodingHeader = res.headers["content-encoding"];

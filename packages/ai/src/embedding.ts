@@ -46,6 +46,11 @@ type Extractor = (
   opts: { pooling: "cls" | "mean"; normalize: boolean }
 ) => Promise<{ data: ArrayLike<number> }>;
 
+/**
+ * 归一化缓存键：NFKC、去首尾空白、连续空白折成一个空格、转小写。
+ * @param raw 原始文本
+ * @returns 归一化后的缓存键
+ */
 export function normalizeEmbeddingKey(raw: string): string {
   return raw.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 }
@@ -59,6 +64,11 @@ export interface EmbeddingCache {
   stats(): { size: number; hits: number; misses: number };
 }
 
+/**
+ * 创建 embedding 向量缓存（LRU 淘汰 + 在途请求合并）。
+ * @param maxEntries 最大条目数，默认 2048；满了淘汰最久未用的
+ * @returns 缓存对象：getOrCompute / size / stats
+ */
 export function createEmbeddingCache(maxEntries = 2048): EmbeddingCache {
   const cache = new Map<string, Float32Array>();
   const inflight = new Map<string, Promise<Float32Array>>();
@@ -66,10 +76,13 @@ export function createEmbeddingCache(maxEntries = 2048): EmbeddingCache {
   let misses = 0;
 
   return {
+// 当前缓存条目数。
     get size() {
       return cache.size;
     },
+// 返回缓存规模与命中/未命中计数。
     stats: () => ({ size: cache.size, hits, misses }),
+// 命中返回缓存向量并刷新 LRU；未命中时合并并发请求、算完再入库。
     async getOrCompute(key, compute) {
       const normalized = normalizeEmbeddingKey(key);
       const hit = cache.get(normalized);
@@ -95,6 +108,11 @@ export function createEmbeddingCache(maxEntries = 2048): EmbeddingCache {
   };
 }
 
+/**
+ * 创建 embedding 服务：优先 Worker 线程推理，Worker 不可用时回退进程内推理。
+ * @param config 部分配置，未给的字段用默认（bge-small-zh-v1.5、512 维）
+ * @returns embedding 服务：encode / encodeBatch / ready / warmup / stats / close
+ */
 export function createEmbeddingService(
   config: Partial<EmbeddingConfig> = {}
 ): EmbeddingService {
@@ -103,8 +121,10 @@ export function createEmbeddingService(
   let inProcessLoaded = false;
   let inProcessLastError: string | null = null;
 
+// 进程内加载特征提取管道（Worker 不可用时的回退路径）；并发调用共用同一份加载 Promise。
   async function loadInProcess(): Promise<Extractor | null> {
     if (!inProcessExtractorPromise) {
+// 进程内管道的单例加载 Promise：进行中复用同一份，失败时置空以便重试。
       inProcessExtractorPromise = (async () => {
         try {
           const tf: any = await import("@huggingface/transformers");
@@ -137,6 +157,7 @@ export function createEmbeddingService(
     return inProcessExtractorPromise;
   }
 
+// 进程内编码：调管道推理并校验维度，超时 30 秒；模型不可用时抛错。
   async function encodeInProcess(sliced: string): Promise<Float32Array> {
     const ext = await loadInProcess();
     if (!ext) {
@@ -165,6 +186,7 @@ export function createEmbeddingService(
     { resolve: (val: any) => void; reject: (err: any) => void }
   >();
 
+// 取 Worker 线程（懒创建）：挂消息/错误/退出回调；创建失败时标记回退进程内并抛错。
   function getWorker(): Worker {
     if (worker) return worker;
     try {
@@ -201,6 +223,7 @@ export function createEmbeddingService(
 
   const vecCache = createEmbeddingCache(2048);
 
+// 编码单条文本：走缓存；Worker 失败且尚未就绪时回退进程内推理。
   async function encodeOne(text: string): Promise<Float32Array> {
     return vecCache.getOrCompute(text, async (normalized) => {
       const sliced = normalized.slice(0, 2000);
@@ -237,8 +260,11 @@ export function createEmbeddingService(
   return {
     dim: cfg.dim,
     model: cfg.model,
+// 服务是否就绪：Worker 模式看 Worker 就绪态，进程内模式看管道加载态。
     ready: () => (fallbackInProcess ? inProcessLoaded : workerReady),
+// 返回向量缓存的规模与命中/未命中计数。
     stats: () => vecCache.stats(),
+// 预热：先让 Worker 加载模型，失败则回退进程内加载；返回是否就绪。
     async warmup() {
       if (!fallbackInProcess) {
         try {
@@ -276,10 +302,12 @@ export function createEmbeddingService(
       }
     },
     encode: encodeOne,
+// 批量编码：4 路并发编码，保持输入顺序返回。
     async encodeBatch(texts: string[]) {
       const concurrency = 4;
       const out: Float32Array[] = new Array(texts.length);
       let cursor = 0;
+// 批量编码的工作协程：从共享游标取下标逐条编码，直到取完。
       async function workerRunner() {
         while (cursor < texts.length) {
           const i = cursor++;
@@ -291,6 +319,7 @@ export function createEmbeddingService(
       );
       return out;
     },
+// 关闭服务：终止 Worker 线程并清掉就绪态。
     async close() {
       isClosed = true;
       if (worker) {
@@ -302,6 +331,11 @@ export function createEmbeddingService(
   };
 }
 
+/**
+ * 拼站点 embedding 文本：标题必有，描述与网址可选。
+ * @param site 站点标题、描述、网址
+ * @returns 供模型编码的中文提示文本
+ */
 export function siteEmbeddingText(site: {
   title: string;
   description?: string | null;
@@ -313,6 +347,11 @@ export function siteEmbeddingText(site: {
   return parts.join("。");
 }
 
+/**
+ * 拼插件 embedding 文本：名称必有，描述、类型、标签、示例站点可选（示例最多 12 个）。
+ * @param plugin 插件名称、描述、类型、标签、示例站点标题
+ * @returns 供模型编码的中文提示文本
+ */
 export function pluginEmbeddingText(plugin: {
   name: string;
   description?: string | null;

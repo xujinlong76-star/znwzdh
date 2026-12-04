@@ -27,6 +27,7 @@ import {
 import { ok, type Handler, type HandlerDeps } from "./shared.ts";
 
 export const developerToolHandlers = {
+// 解析开发者意图输入（JWT/Cron/Curl/颜色/时间戳/Base64 等）；无匹配返回提示。
   async evaluate_developer_intent(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     requireScope(tc, "read");
     const input = EvaluateDeveloperIntentInput.parse(args ?? {});
@@ -41,6 +42,7 @@ export const developerToolHandlers = {
     return ok({ matched: true, ...result });
   },
 
+// 分析配色方案的和谐度并返回报告。
   async analyze_color_harmony(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     requireScope(tc, "read");
     const input = AnalyzeColorHarmonyInput.parse(args ?? {});
@@ -48,6 +50,7 @@ export const developerToolHandlers = {
     return ok({ success: true, ...report });
   },
 
+// 联邦推荐：本地向量与全局向量加权排序，开启隐私时先加噪。
   async get_federated_recommendations(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     requireScope(tc, "read");
     const input = GetFederatedRecommendationsInput.parse(args ?? {});
@@ -66,6 +69,7 @@ export const developerToolHandlers = {
     });
   },
 
+// 编译推测预加载规则：无符合阈值或安全过滤的规则时返回空规则与提示。
   async compile_speculation_rules(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     requireScope(tc, "read");
     const input = CompileSpeculationRulesInput.parse(args ?? {});
@@ -92,6 +96,7 @@ export const developerToolHandlers = {
     });
   },
 
+// 按 kind 合成 Agent 工具定义：站内搜索、OpenAPI 或 REST 三种来源。
   async synthesize_agent_tool(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     requireScope(tc, "read");
     const input = SynthesizeAgentToolInput.parse(args ?? {});

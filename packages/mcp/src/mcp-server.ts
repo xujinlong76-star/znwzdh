@@ -15,6 +15,12 @@ import type { McpHostContext } from "./host-context.ts";
 import { TOOL_DEFS, type ToolContext } from "./tools.ts";
 import { createHandlers } from "./handlers.ts";
 
+/**
+ * 创建 MCP Server：按 scope 过滤工具清单，调用时查定义、查处理器、异常转 isError 结果。
+ * @param ctx 宿主上下文
+ * @param toolCtx 调用身份（决定可见工具集）
+ * @returns MCP Server 实例
+ */
 export function createMcpServer(ctx: McpHostContext, toolCtx: ToolContext): Server {
   const handlers = createHandlers(ctx) as Record<string, (a: unknown, t: ToolContext) => Promise<unknown>>;
 

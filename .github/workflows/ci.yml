@@ -1153,7 +1153,7 @@ jobs:
     # 失败、连 job 都不会创建（2026-11-29 27cc 之前 5 个 run 的瞬时失败就是这么来的）。
     # 所以任何依赖 runner.temp 的路径变量必须放在 step 级 env。
     env:
-      NAVHUB_MCP_TOKEN: ci-smoke-token
+      NAVHUB_MCP_TOKEN: ci-smoke-token-0123456789abcdef-0123456789abcdef
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6

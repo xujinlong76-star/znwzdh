@@ -26,7 +26,7 @@ import { safeJsonParse, badRequest, canSeeUnpublishedSites, clampFacets, markCur
 import { sendError } from "../error-envelope.ts";
 import { encodeKeysetCursor, siteKeysetValues } from "@navhub/store";
 import { isPubliclyVisibleSite } from "../storage.ts";
-import { resolveSiteDecision } from "../site-decision.ts";
+import { resolveSiteCardSignalsBatch, resolveSiteDecision } from "../site-decision.ts";
 import type { AppContext } from "../context.ts";
 
 export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -171,6 +171,34 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const site = await findVisibleSite(req, id);
     if (!site) return sendError(reply, 404, "NOT_FOUND", "站点不存在");
     return resolveSiteDecision(ctx, site);
+  });
+
+  /**
+   * 批量卡片信号（首页/分类卡回填）：按站点 id 批量取价格分面 +
+   * 分类名次分位 + 健康趋势摘要，口径与单站 decision 逐字一致。
+   * 只读端点走 POST 承载 id 数组（GET 拼 200 个 id 超 URL 预算）。
+   * 可见性与详情同口径：不可见/不存在的 id 直接不在 signals 里出现，
+   * 不泄露存在性。批量上限 200，超限/空请求回 400。
+   */
+  app.post("/api/sites/decision-batch", { config: { scope: "public", rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 120, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const body = (req.body ?? {}) as { ids?: unknown };
+    if (!Array.isArray(body.ids) || body.ids.length === 0) {
+      return badRequest(reply, "参数无效", "ids 必须是非空数组");
+    }
+    if (body.ids.length > 200) {
+      return badRequest(reply, "参数无效", "ids 单批上限 200");
+    }
+    const ids = [...new Set(body.ids.map((v) => String(v).trim()).filter(Boolean))];
+    if (ids.length === 0) {
+      return badRequest(reply, "参数无效", "ids 必须是非空数组");
+    }
+    const byId = await ctx.repo.getSitesByIds(ids);
+    const maySeeUnpublished = canSeeUnpublishedSites(ctx, req as never);
+    const visible = ids
+      .map((id) => byId.get(id))
+      .filter((site): site is NonNullable<typeof site> => Boolean(site) && (maySeeUnpublished || isPubliclyVisibleSite(site as never)));
+    const signals = await resolveSiteCardSignalsBatch(ctx, visible as never);
+    return { signals };
   });
 
   /**

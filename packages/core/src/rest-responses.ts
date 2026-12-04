@@ -2473,6 +2473,35 @@ export const SiteDecisionResponse = z.looseObject({
   visitCount: z.number().int(),
 });
 
+/**
+ * POST /api/sites/decision-batch：批量卡片信号（首页/分类卡回填）。
+ * 每站只含卡面三信号（价格/名次分位/健康趋势），口径与单站 decision
+ * 逐字一致；不可见/不存在的 id 不在 signals 里出现。
+ */
+export const SiteCardSignal = z.looseObject({
+  pricing: z
+    .looseObject({ value: z.string(), label: z.string() })
+    .nullable(),
+  categoryRank: z
+    .looseObject({
+      rank: z.number().int(),
+      total: z.number().int(),
+      percentile: z.number().nullable(),
+    })
+    .nullable(),
+  health: z.looseObject({
+    ok: z.boolean().nullable(),
+    lastCheckedAt: z.number().nullable(),
+    checks: z.number().int(),
+    okRate: z.number().nullable(),
+    trend: z.enum(["stable", "flaky", "down"]).nullable(),
+  }),
+});
+
+export const SiteDecisionBatchResponse = z.looseObject({
+  signals: z.record(z.string(), SiteCardSignal),
+});
+
 /** GET /api/plugins/{slug}：详情页需要的插件卡片 + 私有状态 */
 export const PluginDetailResponse = z.looseObject({
   plugin: PluginMutationPayload.extend({
@@ -2786,6 +2815,8 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "GET /api/sites/{id}/facets": { schema: SiteFacetsResponse, name: "SiteFacetsResponse" },
   // 详情页决策数据：五件套 + 热度信号，null 均为无数据明说
   "GET /api/sites/{id}/decision": { schema: SiteDecisionResponse, name: "SiteDecisionResponse" },
+  // 批量卡片信号：首页/分类卡回填，口径与单站 decision 一致
+  "POST /api/sites/decision-batch": { schema: SiteDecisionBatchResponse, name: "SiteDecisionBatchResponse" },
   // 详情页相似推荐：与站点列表同形（直接返回站点数组，没有外壳）
   "GET /api/sites/{id}/similar": { schema: SiteListResponse, name: "SiteListResponse" },
   "GET /api/tags/{id}/related": { schema: RelatedTagsResponse, name: "RelatedTagsResponse" },

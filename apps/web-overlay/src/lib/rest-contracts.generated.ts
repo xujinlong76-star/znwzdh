@@ -2018,6 +2018,35 @@ export interface SiteDecisionResponse {
 }
 
 /**
+ * POST /api/sites/decision-batch
+ */
+export interface SiteDecisionBatchResponse {
+  signals: Record<string, {
+    pricing: {
+      value: string;
+      label: string;
+      [key: string]: unknown;
+    } | null;
+    categoryRank: {
+      rank: number;
+      total: number;
+      percentile: number | null;
+      [key: string]: unknown;
+    } | null;
+    health: {
+      ok: boolean | null;
+      lastCheckedAt: number | null;
+      checks: number;
+      okRate: number | null;
+      trend: "stable" | "flaky" | "down" | null;
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
+  }>;
+  [key: string]: unknown;
+}
+
+/**
  * GET /api/tags/{id}/related
  */
 export interface RelatedTagsResponse {
@@ -3880,6 +3909,7 @@ export interface RestContractRoutes {
   "POST /api/sites": SitePayload;
   "POST /api/sites/batch": SiteBatchResponse;
   "POST /api/sites/bulk": SiteBulkResponse;
+  "POST /api/sites/decision-batch": SiteDecisionBatchResponse;
   "POST /api/sites/{id}/price": SitePriceUpsertResponse;
   "POST /api/sites/{id}/price/scrape": PriceScrapeResponse;
   "POST /api/sites/{id}/reports": SiteReportCreateResponse;

@@ -1250,6 +1250,49 @@ export async function categoryRankOf(
   return { rank: (Number.isFinite(before) ? before : 0) + 1, total };
 }
 
+/** 名次集合的公开列表全序（与 listSites 的 ORDER BY 逐项一致） */
+const RANK_ORDER_SQL = "sort ASC, weight DESC, trend_score DESC, id ASC";
+
+/**
+ * 批量分类名次（卡片信号回填）：按分类分组、每分类一条有序 id 查询，
+ * 名次 = 在公开列表全序中的位置（与 categoryRankOf 同口径：集合 =
+ * 同分类、未软删、status='active'）。不在集合内的站点回 null。
+ */
+export async function categoryRanksOf(
+  repo: Repository,
+  sites: Array<{ id: string; categoryId: string }>,
+): Promise<Map<string, { rank: number; total: number } | null>> {
+  const out = new Map<string, { rank: number; total: number } | null>();
+  const byCategory = new Map<string, string[]>();
+  for (const s of sites) {
+    const categoryId = (s.categoryId ?? "").trim();
+    if (!categoryId) {
+      out.set(s.id, null);
+      continue;
+    }
+    const list = byCategory.get(categoryId) ?? [];
+    list.push(s.id);
+    byCategory.set(categoryId, list);
+  }
+  await Promise.all(
+    [...byCategory.entries()].map(async ([categoryId, ids]) => {
+      const rows = await repo.raw(
+        "SELECT id FROM sites WHERE category_id = ? AND deleted_at IS NULL AND status = 'active' ORDER BY " +
+          RANK_ORDER_SQL,
+        [categoryId],
+      );
+      const ordered = (rows as Array<{ id: unknown }>).map((r) => String(r.id));
+      const total = ordered.length;
+      const rankOf = new Map(ordered.map((id, i) => [id, i + 1]));
+      for (const id of ids) {
+        const rank = rankOf.get(id);
+        out.set(id, rank === undefined || total <= 0 ? null : { rank, total });
+      }
+    }),
+  );
+  return out;
+}
+
 export async function filterSiteIdsByFacets(
   repo: Repository,
   facets: Record<string, string[] | string | null | undefined>,

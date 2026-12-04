@@ -334,7 +334,11 @@ export default async function RootLayout({
           {/* 账号级偏好落地：登录后把云端主题/首页模块隐藏同步到本机运行时 */}
           <UserPrefsSync />
           {/* 移动端底部导航（sm 以下可见；footer 已预留安全区，勿再加负 margin） */}
-          <MobileNav />
+          {/* MobileNav 读 usePathname（运行时 URL 数据）：包 Suspense 使其
+              流式补齐，不阻塞全站静态壳预渲染。 */}
+          <Suspense fallback={null}>
+            <MobileNav />
+          </Suspense>
           {/* 网络状态提示：全站可见。离线时告诉用户「是你的网络断了，不是站点没数据」 */}
           <OfflineBanner />
           <Toaster />

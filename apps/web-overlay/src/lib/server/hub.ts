@@ -71,7 +71,11 @@ export async function hubGet<T>(
     // 打标签是写侧失效（/api/hub 代理成功写后 revalidateTag）的前提：
     // 没有 tags 的 Data Cache 条目只能等 revalidate 窗口自然过期。
     if (revalidate > 0) init.next = { revalidate, tags: [HUB_CACHE_TAG] }
-    if (timeoutMs > 0) init.signal = AbortSignal.timeout(timeoutMs)
+    // Cache Components：带 AbortSignal 的 fetch 在预渲染期被判为运行时数据
+    // （信号使请求不可缓存化）。缓存读不带信号（填充超时由中枢响应性与
+    // Data Cache 兜底）；实时读（revalidate<=0，只出现在 Suspense/缓存
+    // 作用域内）保留超时信号。
+    if (timeoutMs > 0 && revalidate <= 0) init.signal = AbortSignal.timeout(timeoutMs)
     // SSRF 2026-11-25：path 至少一处调用方带用户污点（admin/audit 的 searchParams），
     // 拼之前先校验并钉死 host。故意不用 guardedFetch：这里依赖 Next Data Cache
     //（next.revalidate/tags），守卫的 redirect 循环不透传 next 选项，改走它会改 ISR 语义；
@@ -110,7 +114,7 @@ export async function hubGetProbe<T>(
     // 与 hubGet 同口径：Data Cache 条目必须打标签，否则写侧 revalidateTag(HUB_CACHE_TAG)
     // 对探针取数无效，四类页面（站点/插件详情/作者/场景）写后最长 stale 一个 revalidate 窗口。
     if (revalidate > 0) init.next = { revalidate, tags: [HUB_CACHE_TAG] }
-    if (timeoutMs > 0) init.signal = AbortSignal.timeout(timeoutMs)
+    if (timeoutMs > 0 && revalidate <= 0) init.signal = AbortSignal.timeout(timeoutMs)
     // SSRF 2026-11-25：同 hubGet，path 校验 + host 钉死（见上）；失败收敛为 failed。
     const res = await fetch(buildHubUrl(HUB_BASE, path).toString(), init)
     if (res.status === 404) return { status: 'miss' }

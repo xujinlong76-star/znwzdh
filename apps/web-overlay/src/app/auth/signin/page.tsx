@@ -23,6 +23,7 @@ import { NETWORK_FAILURE_STATUS, describeSignInFailure, isSignInSuccess } from '
 import { normalizeCallbackUrl } from '@/lib/safe-callback'
 
 function SignInContent() {
+  const currentYear = useSiteViewModel()?.currentYear
   const router = useRouter()
   const searchParams = useSearchParams()
   const callbackUrl = normalizeCallbackUrl(
@@ -414,7 +415,6 @@ function SignInContent() {
 }
 
 export default function SignInPage() {
-  const currentYear = useSiteViewModel()?.currentYear
   return (
     <Suspense
       fallback={

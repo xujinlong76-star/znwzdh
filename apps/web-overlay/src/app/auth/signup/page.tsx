@@ -28,7 +28,6 @@ import { normalizeCallbackUrl } from '@/lib/safe-callback'
 // 契约级补缺（主理人 2026-11-01）：useSearchParams 必须包 Suspense，否则构建期 CSR bailout 阻断
 // 全仓 next build；仅加边界不改业务逻辑，未随本会话提交。
 export default function SignUpPage() {
-  const currentYear = useSiteViewModel()?.currentYear
   return (
     <Suspense fallback={null}>
       <SignUpInner />
@@ -37,6 +36,7 @@ export default function SignUpPage() {
 }
 
 function SignUpInner() {
+  const currentYear = useSiteViewModel()?.currentYear
   const router = useRouter()
   const searchParams = useSearchParams()
   const callbackUrl = normalizeCallbackUrl(

@@ -49,6 +49,7 @@ const getData = cache(async () => {
   return { ...processed, navigationData: withSignedVideoIcons(processed.navigationData) }
 })
 
+// 视频教程中心页元信息：可索引（库里是真实内容，2026-10-31 改判）。
 export async function generateMetadata(): Promise<Metadata> {
   const { siteData } = await getData()
 
@@ -77,6 +78,11 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
+/**
+ * 视频教程中心服务端页：首屏每子方向只下发前 10 部精选视频。
+ *
+ * 数据来源：getData（视频导航树 + 站点配置）。
+ */
 export default async function VideosPage() {
   const { navigationData, siteData } = await getData()
 

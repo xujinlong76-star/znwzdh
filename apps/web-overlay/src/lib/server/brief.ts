@@ -9,7 +9,7 @@ import { hubGet } from './hub'
  * 由客户端岛带身份再取（见 app/brief/brief-watch.tsx）。
  */
 
-export interface HubHotlistItem {
+interface HubHotlistItem {
   rank: number
   title: string
   url: string
@@ -27,7 +27,7 @@ export interface HubHotlistSource {
   items: HubHotlistItem[]
 }
 
-export interface HubHotlist {
+interface HubHotlist {
   ok: true
   generatedAt: number | null
   sources: HubHotlistSource[]
@@ -49,7 +49,7 @@ export interface HubBriefNewSite {
   addedOn: string
 }
 
-export interface HubBriefWatchItem {
+interface HubBriefWatchItem {
   key: string
   title: string
   platformTitle: string

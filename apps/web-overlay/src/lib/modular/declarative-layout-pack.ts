@@ -30,7 +30,7 @@ import {
 } from './home-diy-storage'
 import { publishSharedLayoutSync } from './use-home-diy-grid'
 
-export interface DeclarativeLayoutPackMeta {
+interface DeclarativeLayoutPackMeta {
   id: string
   name: string
   description: string
@@ -53,7 +53,7 @@ export interface DeclarativeLayoutPackV2 {
   inlineCustomSites?: Record<string, InlineCustomSiteMeta>
 }
 
-export type LayoutPackValidationResult =
+type LayoutPackValidationResult =
   | { ok: true; pack: DeclarativeLayoutPackV2; warnings: string[] }
   | { ok: false; errors: string[] }
 
@@ -344,7 +344,7 @@ export async function decodeLayoutPackInput(rawText: string): Promise<LayoutPack
  * 双模式安全应用：1) 覆盖当前画布；2) 追加合并到底部（冲突 ID 自动重映射）
  * ------------------------------------------------------------------ */
 
-export interface ApplyPackResult {
+interface ApplyPackResult {
   layout: WorkspaceLayoutV2
   /** 导入后需合并到用户自建分类里的兜底自定义分组（追加合并重映射后的新分类） */
   addedCustomCategories: Array<{

@@ -725,25 +725,27 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     const dstBefore = await getCardIdsInBlock(dstBlock);
     expect(srcBefore.length).toBeGreaterThanOrEqual(4);
 
-    // 1) 从源区块卡片行左侧空隙拉框覆盖前 2+ 张卡片。
-    // 起点必须落在非交互空白处：区块头是区块拖拽抓手区，在头上按下会启动
-    // 区块拖拽而非框选（marquee 在拖拽层激活时直接放弃）。取 card0 左侧
-    // 内边距空隙、与卡片行同高处起手。
-    const srcBlockBox = (await srcBlock.boundingBox())!;
+    // 1) Alt+拉框覆盖前 2+ 张卡片。
+    // 无 Alt 时起点必须落在非交互空白处：区块头是区块拖拽抓手、卡片左上角
+    // 有拖拽把手，满屏卡片的空隙起手极易误触拖拽（marquee 在拖拽层激活时
+    // 直接放弃，marquee-box 永不出现）。产品为此支持 Alt+任意位置起手框选
+    // （bento-marquee-overlay 注释），测试按此起手：card0 左上内侧按下。
     const card0Box = (await srcBlock.getByTestId('site-card').nth(0).boundingBox())!;
     const card1Box = (await srcBlock.getByTestId('site-card').nth(1).boundingBox())!;
 
-    const marqueeStartX = Math.max(srcBlockBox.x + 3, card0Box.x - 8);
-    const marqueeStartY = card0Box.y + 8;
+    const marqueeStartX = card0Box.x + 10;
+    const marqueeStartY = card0Box.y + 10;
     const marqueeEndX = card1Box.x + card1Box.width - 6;
     const marqueeEndY = card1Box.y + card1Box.height - 4;
 
     await page.mouse.move(marqueeStartX, marqueeStartY);
+    await page.keyboard.down('Alt');
     await page.mouse.down();
     await page.mouse.move(marqueeEndX, marqueeEndY, { steps: 12 });
     // 校验框选过程中出现半透明选框
     await expect(page.getByTestId('marquee-box')).toBeVisible();
     await page.mouse.up();
+    await page.keyboard.up('Alt');
 
     // 若因容器间隙差异未精确命中 >=2 张，则用 Mod+Click 补齐
     const initialSelectedCount = await srcBlock

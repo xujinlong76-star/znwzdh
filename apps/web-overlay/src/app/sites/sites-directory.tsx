@@ -11,9 +11,9 @@ import { PromoBanner } from '@/components/promo-banner'
 import { Footer } from '@/components/footer'
 import { AlertTriangle, Globe, MonitorPlay, ArrowRight } from 'lucide-react'
 import { SitesDirectoryFilterableGrid } from '@/components/sites-directory-filterable-grid'
-import type { DirectorySiteSignal, SearchableSite } from '@/components/sites-directory-filterable-grid'
-import { computeCategoryRanks, pricingDisplayOfFacets } from '@/lib/site-decision'
-import { siteHealthState } from '@/lib/site-health'
+import type { SearchableSite } from '@/components/sites-directory-filterable-grid'
+import { computeCategoryRanks, PRICING_LABELS } from '@/lib/site-decision'
+import type { SiteCardSignal } from '@/lib/site-signals'
 
 /**
  * 全站站点目录（`/sites`）的服务端取数与主体视图，由第 1 页与 `/sites/p/{n}` 共用。
@@ -48,23 +48,39 @@ function projectSearchableSites(all: HubSite[]): SearchableSite[] {
 }
 
 /**
- * 目录卡决策信号（U-8）：健康点 + 价格徽 + 分类名次，与详情页同口径。
- * 名次用全量清单本地算（computeCategoryRanks 与中枢 categoryRankOf
- * 同序），只给当前页 60 条下发信号——全量下发会把 sites.html 的
- * flight 预算打穿（见 projectSearchableSites 的 4.6MB 教训）。
- * 筛选模式下不在本页的站点没有信号、卡片不渲染信号行，不造假。
+ * 目录卡决策信号种子（U-8 + 卡片信号回填）：与批量端点同形的
+ * SiteCardSignal，只给当前页 60 条下发作首帧种子——全量下发会把
+ * sites.html 的 flight 预算打穿（见 projectSearchableSites 的 4.6MB
+ * 教训）。名次用全量清单本地算（computeCategoryRanks 与中枢
+ * categoryRankOf 同序，分位口径 total>=10 与中枢一致）；健康只带
+ * 即时状态（趋势要 health_checks 历史，客户端批量取数回来后补齐）。
+ * 筛选模式下不在本页的站点由客户端按当前显示 id 批量取信号。
  */
-function directorySignals(items: HubSite[], all: HubSite[]): Record<string, DirectorySiteSignal> {
+function directorySignals(items: HubSite[], all: HubSite[]): Record<string, SiteCardSignal> {
   const ranks = computeCategoryRanks(all)
-  const out: Record<string, DirectorySiteSignal> = {}
+  const out: Record<string, SiteCardSignal> = {}
   for (const site of items) {
-    const pricing = pricingDisplayOfFacets(site.facets)
-    const health = siteHealthState(site.health)
+    const pricingValue = (site.facets?.pricing?.[0] ?? '').trim().toLowerCase()
+    const pricingLabel = PRICING_LABELS[pricingValue]
+    const rank = ranks.get(site.id) ?? null
+    const lastCheckedAt = site.health?.lastCheckedAt ?? null
     out[site.id] = {
-      rank: ranks.get(site.id) ?? null,
-      pricingLabel: pricing.known ? pricing.label : null,
-      healthLabel: health?.label ?? null,
-      healthTone: health?.tone ?? null,
+      pricing: pricingLabel ? { value: pricingValue, label: pricingLabel } : null,
+      categoryRank: rank
+        ? {
+            rank: rank.rank,
+            total: rank.total,
+            percentile:
+              rank.total >= 10 ? Math.round(((rank.total - rank.rank) / rank.total) * 1000) / 10 : null,
+          }
+        : null,
+      health: {
+        ok: lastCheckedAt === null ? null : Boolean(site.health?.ok),
+        lastCheckedAt,
+        checks: 0,
+        okRate: null,
+        trend: null,
+      },
     }
   }
   return out

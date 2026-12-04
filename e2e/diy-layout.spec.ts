@@ -315,7 +315,7 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     await expect.poll(() => getCardIdsInBlock(block)).toEqual(afterDrag);
   });
 
-  test('1.4 悬停胶囊隐藏卡片至回收站并支持原位还原', async ({ page }) => {
+  test('1.4 悬停胶囊隐藏卡片至回收站并支持原位还原', async ({ page }, testInfo) => {
     await enterDiyMode(page);
 
     const block = page.getByTestId('layout-block').first();
@@ -330,7 +330,14 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
 
     await expect.poll(() => getCardIdsInBlock(block)).not.toContain(targetId);
 
-    await page.getByTestId('diy-btn-trash').click();
+    // 回收站入口分档：md+ 工具栏直出 diy-btn-trash；窄屏收进「更多」菜单
+    // （home-diy-toolbar 的 md:hidden 菜单项），移动端须先开菜单再点回收站。
+    if (testInfo.project.name.includes('mobile')) {
+      await page.getByTestId('diy-toolbar-more').click();
+      await page.getByRole('menuitem', { name: /回收站/ }).click();
+    } else {
+      await page.getByTestId('diy-btn-trash').click();
+    }
     await page.getByTestId('trash-restore-btn').first().click();
 
     await expect.poll(() => getCardIdsInBlock(block)).toContain(targetId);

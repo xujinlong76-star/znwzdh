@@ -22,7 +22,7 @@ export const ENRICH_REVIEW_FIELDS = [
   { key: 'icon', label: '图标', hint: '指向第三方图标服务的地址不落库' },
 ] as const
 
-export type EnrichReviewKey = (typeof ENRICH_REVIEW_FIELDS)[number]['key']
+type EnrichReviewKey = (typeof ENRICH_REVIEW_FIELDS)[number]['key']
 
 // 编译期对齐：中枢多/少一个字段，这里先炸，而不是审核界面静默漏一行
 type _KeysMatch = EnrichReviewKey extends keyof HubEnrichmentFields
@@ -123,7 +123,7 @@ export function defaultEnrichSelection(rows: readonly EnrichReviewRow[]): Enrich
   return selection
 }
 
-export interface ReviewedSiteInput {
+interface ReviewedSiteInput {
   url: string
   fields: HubEnrichmentFields
   selected: EnrichSelection
@@ -132,7 +132,7 @@ export interface ReviewedSiteInput {
   titleOverride?: string
 }
 
-export interface ReviewedSiteDraftInput {
+interface ReviewedSiteDraftInput {
   url: string
   title: string
   categoryId: string
@@ -141,7 +141,7 @@ export interface ReviewedSiteDraftInput {
   iconKey?: string
 }
 
-export type BuildDraftResult =
+type BuildDraftResult =
   | { ok: true; draft: ReviewedSiteDraftInput; notes: string[] }
   | { ok: false; error: string }
 
@@ -217,7 +217,7 @@ export function buildReviewedSiteDraft(input: ReviewedSiteInput): BuildDraftResu
   return { ok: true, draft, notes }
 }
 
-export interface CategoryLite {
+interface CategoryLite {
   id: string
   title: string
   titleEn?: string | null
@@ -236,7 +236,7 @@ export function leafCategories<T extends CategoryLite>(categories: readonly T[])
  *   ambiguous  —— 多个同名，交给操作者选；
  *   none       —— 没有匹配，保持未选并提示。
  */
-export type SuggestedCategoryMatch =
+type SuggestedCategoryMatch =
   | { kind: 'unique'; id: string; title: string }
   | { kind: 'ambiguous'; ids: string[] }
   | { kind: 'none' }

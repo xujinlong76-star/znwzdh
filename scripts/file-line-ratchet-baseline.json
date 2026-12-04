@@ -18,19 +18,19 @@
       "batch": "批六（仓储域拆分）"
     },
     "apps/api/src/jobs.ts": {
-      "lines": 2644,
+      "lines": 2649,
       "batch": "批六（与 jobs/ 子目录职责切分）"
     },
     "apps/web-overlay/src/components/navigation-content.tsx": {
-      "lines": 2634,
+      "lines": 2637,
       "batch": "批五（首页内容巨石拆分）"
     },
     "packages/store/src/repository.ts": {
-      "lines": 2529,
+      "lines": 2566,
       "batch": "批三（Repository 接口抽取断环）"
     },
     "apps/web-overlay/src/lib/growth.ts": {
-      "lines": 2380,
+      "lines": 2586,
       "batch": "批六（与 growth-lazy 互引一并治理）"
     },
     "apps/web-overlay/src/hooks/useFavorites.ts": {
@@ -46,7 +46,7 @@
       "batch": "批五（导入器拆分）"
     },
     "packages/store/src/migrate.ts": {
-      "lines": 2155,
+      "lines": 2169,
       "batch": "未排期"
     },
     "apps/api/src/routes/plugin-audit.ts": {
@@ -58,7 +58,7 @@
       "batch": "未排期"
     },
     "apps/web-overlay/src/components/site-favicon.tsx": {
-      "lines": 1956,
+      "lines": 1965,
       "batch": "未排期"
     },
     "apps/web-overlay/src/lib/modular/workspace-layout-v2.ts": {
@@ -66,11 +66,11 @@
       "batch": "未排期"
     },
     "packages/store/src/driver.ts": {
-      "lines": 1917,
+      "lines": 1925,
       "batch": "未排期"
     },
     "apps/web-overlay/src/components/navigation-category-section.tsx": {
-      "lines": 1908,
+      "lines": 1914,
       "batch": "未排期"
     },
     "apps/api/src/routes/me.ts": {
@@ -82,7 +82,7 @@
       "batch": "未排期"
     },
     "packages/store/src/repository/sites.ts": {
-      "lines": 1783,
+      "lines": 1928,
       "batch": "未排期"
     },
     "apps/web-overlay/src/components/video-player-page.tsx": {
@@ -106,11 +106,11 @@
       "batch": "未排期"
     },
     "apps/api/src/storage.ts": {
-      "lines": 1614,
+      "lines": 1617,
       "batch": "未排期"
     },
     "apps/web-overlay/src/components/navigation-card.tsx": {
-      "lines": 1602,
+      "lines": 1618,
       "batch": "未排期"
     },
     "apps/web-overlay/src/lib/exam-calendar.ts": {
@@ -130,7 +130,7 @@
       "batch": "未排期"
     },
     "apps/web-overlay/src/components/similar-sites-explorer.tsx": {
-      "lines": 1511,
+      "lines": 1985,
       "batch": "未排期"
     },
     "packages/ai/src/llm.ts": {
@@ -170,7 +170,7 @@
       "batch": "未排期"
     },
     "apps/web-overlay/src/app/search/search-results.tsx": {
-      "lines": 1177,
+      "lines": 1182,
       "batch": "未排期"
     },
     "apps/web-overlay/src/app/marketplace/[slug]/plugin-detail-view.tsx": {
@@ -226,7 +226,7 @@
       "batch": "未排期"
     },
     "apps/api/src/routes/sites.ts": {
-      "lines": 1044,
+      "lines": 1065,
       "batch": "未排期"
     },
     "apps/web-overlay/src/components/diy/diy-drag-kit.tsx": {
@@ -242,12 +242,20 @@
       "batch": "未排期"
     },
     "packages/store/src/schema.ts": {
-      "lines": 1030,
+      "lines": 1040,
       "batch": "未排期"
     },
     "apps/web-overlay/src/app/admin/resources/page.tsx": {
       "lines": 1017,
       "batch": "未排期"
+    },
+    "packages/core/src/similar-sites.ts": {
+      "lines": 1394,
+      "batch": "批六（core 相似域拆分）"
+    },
+    "packages/store/src/site-dedupe.ts": {
+      "lines": 1153,
+      "batch": "批六（仓储域拆分）"
     }
   }
 }

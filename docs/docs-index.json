@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-03T10:35:36.747Z",
+  "generatedAt": "2026-12-04T12:55:03.381Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
     "docsMdDisk": 160,
@@ -9,7 +9,7 @@
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
     "deliverablesMdReports": 20,
-    "scriptsCheckMjs": 57
+    "scriptsCheckMjs": 60
   },
   "notes": [
     "任务书给的 docs/ 87 份 = git 已跟踪口径（GIT_TRACKED_DOCS 常量，2026-11-06 git ls-files 实测）；本索引以磁盘全量为登记口径，逐份标注 tracked，不伪造 87。",
@@ -1158,6 +1158,18 @@
       {
         "file": "check-dead-modules.mjs",
         "purpose": "死模块候选扫描棘轮：overlay 内 0 引用模块，仅「不在基线里的新候选」判红；BASELINE_NOTES 逐份登记 keep/delete 结论"
+      },
+      {
+        "file": "check-file-line-ratchet.mjs",
+        "purpose": "文件行数棘轮：源码文件 1000 行阈值，存量巨石逐个登记基线（file-line-ratchet-baseline.json，含拆分批次）只降不升，新文件超阈值或基线文件回增判红；--update-baseline 只收紧"
+      },
+      {
+        "file": "check-file-line-ratchet.test.mjs",
+        "purpose": "行数棘轮判据自检（vitest）：纯函数+临时 git 仓库回放两种真实旧错形态（存量巨石继续长、新文件长成巨石）断言守卫判红，防阈值放宽与基线抬高"
+      },
+      {
+        "file": "check-site-metadata-quality.mjs",
+        "purpose": "站点元数据质检（只读默认）：扫实体串台/竞品名误植、描述内部重复句尾、共享主域多产品清单，--json 出报告、--fix 自动清洗高置信度脏文案"
       },
       {
         "file": "check-tag-data.mjs",

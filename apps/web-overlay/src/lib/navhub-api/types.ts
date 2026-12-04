@@ -126,6 +126,3 @@ export interface HubTag {
   slug: string
   count: number
 }
-
-export function readSignal(signal?: AbortSignal): AbortSignal | undefined {
-  if (signal) return signal

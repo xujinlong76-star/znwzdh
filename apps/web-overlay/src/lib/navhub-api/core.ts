@@ -6,7 +6,6 @@
  */
 
 import type { DegradedHandler } from '../degrade'
-import { readSignal } from './types'
 
 const BASE = '/api/hub'
 
@@ -33,6 +32,8 @@ export function hubUrl(path: string): string {
 /** 供测试与调试使用：hubUrl 归一化规则由上方导出锁定（拆分后仍为公开导出） */
 
 
+export function readSignal(signal?: AbortSignal): AbortSignal | undefined {
+  if (signal) return signal
   // 老浏览器没有 AbortSignal.timeout 时不强行制造超时（保持旧行为，而不是直接抛错）
   return typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
     ? AbortSignal.timeout(READ_TIMEOUT_MS)

@@ -8,8 +8,7 @@
 import type { DegradedHandler } from '../degrade'
 import type { FavoritesListResponse } from '../rest-contracts.generated'
 import type { HubWatchEntry, WatchCadence } from '../watchlist'
-import { anonHeaders, degrade, getJson, hubError, hubServerMessage, sendJson } from './core'
-import { readSignal } from './types'
+import { anonHeaders, degrade, getJson, hubError, hubServerMessage, readSignal, sendJson } from './core'
 import type { HubSite } from './types'
 
 /* ------------------------------ 收藏夹 ------------------------------ */

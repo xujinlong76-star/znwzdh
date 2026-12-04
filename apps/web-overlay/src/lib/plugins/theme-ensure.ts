@@ -23,7 +23,7 @@ export interface ThemeEnsureDeps {
   setActiveTheme?: (config: Omit<ActiveThemeConfig, 'appliedAt'>) => void
 }
 
-export interface ThemePrepareResult {
+interface ThemePrepareResult {
   ok: boolean
   /** 拉到的主题配置（未应用；调用方在 DIY 提交后再 setActiveTheme） */
   theme?: ActiveThemeConfig
@@ -78,7 +78,7 @@ export async function prepareTheme(
   }
 }
 
-export interface ThemeEnsureResult {
+interface ThemeEnsureResult {
   ok: boolean
   /** 应用后的主题配置（供 toast 点名皮肤名 / accent 对齐用） */
   theme?: ActiveThemeConfig

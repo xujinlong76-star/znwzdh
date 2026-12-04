@@ -27,7 +27,7 @@ import { INTERNAL_TOKEN_HEADER, isInternalTraffic } from "./internal-traffic.ts"
 import { buildOpenApiDoc, renderDocsHtml, type RouteEntry } from "./openapi.ts";
 import { installOutboundObserver, recordHttpMetric } from "./metrics.ts";
 import { invalidateSnapshotCache } from "./storage.ts";
-import { buildErrorEnvelope, isRetryableStatus } from "./error-envelope.ts";
+import { buildErrorEnvelope, isRetryableStatus, normalizeErrorBody } from "./error-envelope.ts";
 import {
   ANONYMOUS_IDENTITY,
   bearerOf,
@@ -375,6 +375,29 @@ export async function buildServer(ctx: AppContext) {
     }));
   });
 
+  // 错误包络归一化安全网（DS1204-B4）：路由层仍有大量 inline 错误返回
+  // （裸 {error:人话}、{success:false,message} 等旧形状），逐个迁移
+  // 生产者是长尾工程；这里在发送前给 JSON 错误体补齐统一包络缺失字段
+  // （ok/code/message/requestId/retryable），已有字段不改值，保证客户端
+  // 契约不依赖每个生产者是否已迁移。守卫见 error-envelope-coverage.test.ts。
+  // 豁免：/api/auth/* 由 better-auth 原生 handler 自有形状（且 hijack
+  // 原始响应本就不经 onSend）；非 JSON/流式/HEAD 空体自然跳过。
+  app.addHook("onSend", async (req, reply, payload) => {
+    if (reply.statusCode < 400 || typeof payload !== "string" || payload === "") return payload;
+    if (req.url.startsWith("/api/auth/")) return payload;
+    const ctype = String(reply.getHeader("content-type") ?? "");
+    if (!ctype.includes("json")) return payload;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(payload);
+    } catch {
+      return payload;
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return payload;
+    const requestId = (req as unknown as { requestId?: string }).requestId ?? req.id;
+    return JSON.stringify(normalizeErrorBody(reply.statusCode, parsed as Record<string, unknown>, requestId));
+  });
+
   /* ---------------------------- OpenAPI 路由收集 ---------------------------- */
 
   /**
@@ -383,25 +406,32 @@ export async function buildServer(ctx: AppContext) {
    */
   const routeEntries: RouteEntry[] = [];
   app.addHook("onRoute", (route) => {
-    const method = typeof route.method === "string" ? route.method : String(route.method);
+    // DS1204-B9：数组 method（如 better-auth 的 /api/auth/* 五方法）必须逐方法展开登记。
+    // 旧写法 String(route.method) 把数组拼成 "GET,POST,..." 假条目，读/写契约棘轮与
+    // OpenAPI 收集都看不见这些路由（只有 Fastify 自动 HEAD 单独登记才偶然暴露）。
+    const methods = (Array.isArray(route.method) ? route.method : [route.method]).map((m) =>
+      String(m).toUpperCase(),
+    );
     const declaredScope = (route.config as { scope?: RouteScope } | undefined)?.scope;
     const declared = declaredScope ?? "public";
     // 拼错的 scope 不会报错，只会让这条路由从此「人人 403」，
     // 并且把不存在的权限名印进 /api/openapi.json。启动即抛，别等线上第一次调用。
     if (!KNOWN_ROUTE_SCOPES.has(declared as string)) {
       throw new Error(
-        `路由 ${method.toUpperCase()} ${route.url} 声明了未知 scope「${String(declared)}」：` +
-          `只认 ${[...KNOWN_ROUTE_SCOPES].join("/")}。`,
+        `路由 ${methods.join(",")} ${route.url} 声明了未知 scope「${String(declared)}」：` +
+          `只认 ${[...KNOWN_ROUTE_SCOPES].join("/") }。`,
       );
     }
-    routeEntries.push({
-      method: method.toUpperCase(),
-      url: route.url,
-      scope: declared,
-      // 默认 public 是注册机制，不是声明：写路由漏写 scope 时，
-      // route-policy 的登记闸门靠这个标记把它指出来。
-      scopeExplicit: declaredScope !== undefined,
-    });
+    for (const method of methods) {
+      routeEntries.push({
+        method,
+        url: route.url,
+        scope: declared,
+        // 默认 public 是注册机制，不是声明：写路由漏写 scope 时，
+        // route-policy 的登记闸门靠这个标记把它指出来。
+        scopeExplicit: declaredScope !== undefined,
+      });
+    }
   });
 
   app.get("/api/openapi.json", { config: { scope: "public", cache: { maxAge: 60 } } }, async () =>
@@ -822,6 +852,7 @@ await app.register(sceneReviewRoutes, { ctx });
       status: 404,
       message: `路由不存在: ${req.method} ${req.url}`,
       requestId: (req as unknown as { requestId?: string }).requestId ?? req.id,
+      retryable: false,
     }));
   });
 

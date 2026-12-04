@@ -2076,7 +2076,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('open-spotlight'))}
-            className="hidden h-5 select-none items-center gap-0.5 rounded-md border border-border/50 bg-muted/60 px-1.5 font-mono text-xs font-semibold text-muted-foreground opacity-100 min-[1536px]:flex min-[1536px]:pointer-coarse:hidden shadow-2xs hover:bg-muted cursor-pointer"
+            className="hidden min-h-6 select-none items-center gap-0.5 rounded-md border border-border/50 bg-muted/60 px-1.5 font-mono text-xs font-semibold text-muted-foreground opacity-100 min-[1536px]:flex min-[1536px]:pointer-coarse:hidden shadow-2xs hover:bg-muted cursor-pointer"
             title={spotlightHotkeyHint(preferences.spotlightShortcut, modKey) + ' 呼出超级搜索（点击打开）'}
             aria-label="打开超级搜索"
           >

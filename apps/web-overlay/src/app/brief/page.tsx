@@ -233,6 +233,7 @@ export default async function BriefPage() {
           <>
             {brief ? (
               <section aria-label="今日简报" className="rounded-2xl border bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-6">
+                <h1 className="sr-only">每日简报</h1>
                 <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1 font-medium text-foreground">
                     <Sparkles className="h-4 w-4 text-primary" aria-hidden /> 小猫猫每日简报

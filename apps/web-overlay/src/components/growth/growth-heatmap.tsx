@@ -84,7 +84,7 @@ export function GrowthHeatmap({ profile }: { profile: GrowthProfile }) {
           type="button"
           onClick={() => setExpanded16(!show16Weeks)}
           aria-pressed={show16Weeks}
-          className="rounded-lg border border-border/70 bg-muted/45 px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="min-h-9 rounded-lg border border-border/70 bg-muted/45 px-3 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {show16Weeks ? '收起至近 4 周' : '展开近 16 周'}
         </button>

@@ -958,7 +958,7 @@ export function SimilarSitesExplorer({
             <span className="font-semibold text-foreground">相似生态领域分布</span>
             <span className="text-muted-foreground">点击任意色块快速按领域筛选</span>
           </div>
-          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted gap-0.5">
+          <div className="flex h-6 w-full overflow-hidden rounded-full bg-muted gap-0.5">
             {categoryDistribution.map((seg) => {
               const selectable = seg.id !== '__other__'
               const active = selectable && selectedCategoryId === seg.id
@@ -1386,7 +1386,7 @@ export function SimilarSitesExplorer({
               type="button"
               onClick={() => setSelectedCategoryId('')}
               className={cn(
-                'rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer',
+                'min-h-6 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer',
                 selectedCategoryId === ''
                   ? 'bg-foreground text-background'
                   : 'bg-background text-muted-foreground border border-border/60 hover:text-foreground',
@@ -1400,7 +1400,7 @@ export function SimilarSitesExplorer({
                 type="button"
                 onClick={() => setSelectedCategoryId((prev) => (prev === cat.id ? '' : cat.id))}
                 className={cn(
-                  'rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer',
+                  'min-h-6 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer',
                   selectedCategoryId === cat.id
                     ? 'bg-primary text-primary-foreground'
                     : 'bg-background text-muted-foreground border border-border/60 hover:text-foreground',

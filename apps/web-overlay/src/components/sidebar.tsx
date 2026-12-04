@@ -744,7 +744,7 @@ export const Sidebar = memo(function Sidebar({
                     variant="ghost"
                     size="sm"
                     className={cn(
-                      "h-7 w-5 shrink-0 px-0 mr-0.5 rounded-lg hover:bg-muted/70 cursor-pointer transition-colors",
+                      "h-11 w-11 shrink-0 px-0 mr-0.5 rounded-lg hover:bg-muted/70 cursor-pointer transition-colors",
                       isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
                     )}
                     onClick={() => toggleCategory(category.id)}

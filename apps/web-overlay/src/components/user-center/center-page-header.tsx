@@ -69,7 +69,7 @@ export function CenterPageHeader({
           {back ? (
             <Link
               href={back.href}
-              className="mb-2 inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="mb-2 inline-flex min-h-6 items-center gap-1 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               {back.label}

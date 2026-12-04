@@ -129,6 +129,7 @@ function SignUpInner() {
 
           <Card className="border-border/70 shadow-lg backdrop-blur-sm">
             <CardHeader className="space-y-1 pb-4">
+              <h1 className="sr-only">创建账号</h1>
               <CardTitle className="text-xl sm:text-2xl text-center font-bold tracking-tight">创建账号</CardTitle>
               <CardDescription className="text-center text-xs sm:text-sm">
                 填写信息即可完成注册，我们会发送验证邮件

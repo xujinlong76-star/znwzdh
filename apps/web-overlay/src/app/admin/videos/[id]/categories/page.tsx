@@ -246,7 +246,7 @@ export default function VideoCategoriesPage() {
         return (
             <div role="status" className="mx-auto max-w-xl rounded-md border border-red-200 bg-red-50 px-6 py-16 text-center dark:border-red-900 dark:bg-red-950/20">
                 <h2 className="mb-2 text-lg font-medium text-red-700 dark:text-red-300">子分类数据加载失败</h2>
-                <p className="mb-6 text-sm text-red-600 dark:text-red-400">{notice.message}</p>
+                <p className="mb-6 text-sm text-destructive-text">{notice.message}</p>
                 <Button variant="outline" onClick={() => void fetchNavigation()}>重试</Button>
             </div>
         )

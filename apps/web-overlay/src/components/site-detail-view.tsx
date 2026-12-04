@@ -722,7 +722,7 @@ export function SiteDetailView({
                   href={safeHref(site.url)}
                   target="_blank"
                   rel={externalRel}
-                  className="text-xs sm:text-sm text-primary hover:underline break-all font-mono"
+                  className="inline-block min-h-6 py-1 text-xs sm:text-sm text-primary hover:underline break-all font-mono"
                 >
                   {site.url}
                 </a>
@@ -743,7 +743,7 @@ export function SiteDetailView({
                         : '复制链接'
                   }
                   className={cn(
-                    'text-muted-foreground hover:text-foreground p-1 rounded-md hover:bg-muted transition-colors',
+                    'text-muted-foreground hover:text-foreground p-2.5 rounded-md hover:bg-muted transition-colors',
                     copyFeedback.state === 'failed' && 'text-destructive-text hover:text-destructive-text',
                   )}
                 >
@@ -791,7 +791,7 @@ export function SiteDetailView({
                 <div className="pt-1 flex flex-wrap items-center gap-1.5">
                   {site.tags.map((t) => {
                     const chipClass =
-                      'text-xs px-2.5 py-0.5 rounded-full bg-muted/80 border border-border/50 transition-colors'
+                      'inline-flex min-h-6 items-center text-xs px-2.5 py-0.5 rounded-full bg-muted/80 border border-border/50 transition-colors'
                     // 非 active 站点（broken/pending/archived）的标签不会被计入标签页的存活站点数，
                     // 因此 `/tags/<slug>` 会走 notFound() 变成真 404。详情页仍可访问这类站点，
                     // 这里把标签降级为纯文本，避免把用户送进 404（实测 CodePen / Grok 两例）。
@@ -1100,7 +1100,7 @@ export function SiteDetailView({
               <button
                 type="button"
                 onClick={scrollToRelated}
-                className="text-primary hover:underline"
+                className="inline-block min-h-6 py-0.5 text-primary hover:underline"
                 title="去相关站点区勾选已收藏的同类站点，横向对比"
               >
                 可横向对比

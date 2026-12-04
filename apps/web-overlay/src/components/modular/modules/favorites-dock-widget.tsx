@@ -81,14 +81,14 @@ export function FavoritesDockWidget() {
         <div className="flex items-center gap-2">
           <Link
             href="/import"
-            className="text-[11px] text-primary hover:underline flex items-center gap-0.5"
+            className="inline-flex min-h-6 items-center gap-0.5 py-1 text-[11px] text-primary hover:underline"
             title="一键导入浏览器书签或 HTML 文件"
           >
             <span>📥 导入书签</span>
           </Link>
           <Link
             href="/favorites"
-            className="text-xs text-primary hover:underline flex items-center gap-0.5"
+            className="inline-flex min-h-6 items-center gap-0.5 py-1 text-xs text-primary hover:underline"
           >
             <span>全部 ({favorites.items.length})</span>
             <ExternalLink className="w-2.5 h-2.5" />

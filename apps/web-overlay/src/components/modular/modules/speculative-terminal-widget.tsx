@@ -91,7 +91,7 @@ export function SpeculativeTerminalWidget() {
               type="button"
               onClick={handleCopy}
               title="复制结果"
-              className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors shrink-0"
+              className="p-2.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors shrink-0"
             >
               {copied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
             </button>

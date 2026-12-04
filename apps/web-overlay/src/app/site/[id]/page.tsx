@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
-import { cacheLife } from 'next/cache'
 import { notFound, permanentRedirect } from 'next/navigation'
+import { cacheLife, cacheTag } from 'next/cache'
 import { hubGetProbe } from '@/lib/server/hub'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { hubGet } from '@/lib/server/hub'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { SiteDetailView } from '@/components/site-detail-view'
@@ -70,9 +71,12 @@ export async function generateStaticParams() {
 const RELATED_LIMIT = 6
 
 async function loadSite(id: string) {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
   const safeId = safeDecodeParam(id)
   if (!safeId) return { safeId, probe: { status: 'failed' as const } }
-  const probe = await hubGetProbe<HubSite>('/api/sites/' + encodeURIComponent(safeId), 60)
+  const probe = await hubGetProbe<HubSite>('/api/sites/' + encodeURIComponent(safeId), 0)
   // 这里**不要**试图用 `connection()` 把降级渲染标成不可缓存。
   // 实测（2026-10-23，无 origin 产物 + 中枢不可达）：本路由按需生成时
   // `await connection()` 直接抛 DYNAMIC_SERVER_USAGE → HTTP 500，
@@ -130,6 +134,9 @@ async function loadFallbackSites(excludeId: string): Promise<HubSite[]> {
 }
 
 async function loadSiteContext(site: HubSite) {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
   const categoryId = (site.categoryId ?? '').trim()
   const empty = {
     related: [] as HubSite[],

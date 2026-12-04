@@ -5,7 +5,9 @@ import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { EmptyState } from '@/components/ui/empty-state'
+import { cacheLife, cacheTag } from 'next/cache'
 import { hubGetProbe } from '@/lib/server/hub'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { safeHref } from '@/lib/safe-url'
 import { cn } from '@/lib/utils'
@@ -62,7 +64,10 @@ function shareCanonical(slug: string): string {
 }
 
 async function loadCompareShare(slug: string) {
-  return hubGetProbe<CompareShareDetail>('/api/compare/shares/' + encodeURIComponent(slug), 60)
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+  return hubGetProbe<CompareShareDetail>('/api/compare/shares/' + encodeURIComponent(slug), 0)
 }
 
 function formatFrozenDate(createdAt: number): string {

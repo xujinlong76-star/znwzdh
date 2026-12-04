@@ -4,7 +4,9 @@ import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
+import { cacheLife, cacheTag } from 'next/cache'
 import { hubGet, hubGetProbe } from '@/lib/server/hub'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
@@ -42,7 +44,10 @@ type CollectionDetail = { collection: HubCollection; sites: HubCollectionDetailS
 
 /** generateMetadata 与页面共用；同请求内 fetch memoization 去重 */
 async function loadCollection(slug: string) {
-  return hubGetProbe<CollectionDetail>('/api/collections/' + encodeURIComponent(slug), 60)
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+  return hubGetProbe<CollectionDetail>('/api/collections/' + encodeURIComponent(slug), 0)
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {

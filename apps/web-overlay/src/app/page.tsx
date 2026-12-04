@@ -3,7 +3,9 @@ import { NavigationContent } from "@/components/navigation-content";
 import { HomePluginSpotlight } from "@/components/home-plugin-spotlight";
 import { normalizeCardDisplayMode, type CanonicalCardDisplayMode } from "@/lib/modular/card-display-modes";
 import { loadHomeTodayBadge } from "@/lib/server/home-today-badge";
+import { cacheLife, cacheTag } from "next/cache";
 import { hubGet } from "@/lib/server/hub";
+import { HUB_CACHE_TAG } from "@/lib/server/hub-cache";
 import type { HubPluginItem } from "@/lib/navhub-api";
 import { Metadata } from "next/types";
 import { getProcessedData } from "@/lib/data-loader";
@@ -63,6 +65,13 @@ import {
  */
 
 const SITE_PATH = "src/navsphere/content/site.json";
+
+async function loadFeaturedPlugins() {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+  return hubGet<{ items: HubPluginItem[]; total: number }>('/api/plugins?featured=true&sort=featured&limit=6', 0)
+}
 
 const getData = cache(async () => {
   // U-36：导航改读中枢派生的分片（index + 按分类分片），不再读 2MB 整包；
@@ -358,7 +367,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
     getFirstDramaPoster(),
     // P2-12：首页插件精选区（与市场页同款取数口径：featured + sort=featured + limit=6）。
     // 取不到（中枢抖动）返回 null，精选区只留入口、不编假插件名。
-    hubGet<{ items: HubPluginItem[]; total: number }>('/api/plugins?featured=true&sort=featured&limit=6', 60),
+    loadFeaturedPlugins(),
   ]);
   // 影院区首屏初始数据（升级第 1 条）：服务端用同一份导航数据算好榜单与横幅
   // 站数，随 RSC 一起下发，影院组件就不再请求 /api/home/navigation；首张海报

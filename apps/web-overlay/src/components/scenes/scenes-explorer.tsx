@@ -34,18 +34,21 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortKey>('hot')
 
+  /** 先按搜索词收一遍，再把这份结果分到各 Tab —— Tab 上的数字必须与点进去看到的条数一致 */
+  const queryMatched = useMemo(() => scenes.filter((s) => matchesSceneQuery(s, query)), [scenes, query])
+
   const counts = useMemo(() => {
     const map = new Map<GroupKey, number>()
-    map.set('all', scenes.length)
-    for (const s of scenes) {
+    map.set('all', queryMatched.length)
+    for (const s of queryMatched) {
       const g = groupOfScene(s)
       map.set(g, (map.get(g) ?? 0) + 1)
     }
     return map
-  }, [scenes])
+  }, [queryMatched])
 
   const visible = useMemo(() => {
-    const filtered = scenes.filter((s) => (group === 'all' || groupOfScene(s) === group) && matchesSceneQuery(s, query))
+    const filtered = queryMatched.filter((s) => group === 'all' || groupOfScene(s) === group)
     const indexed = filtered.map((s, i) => ({ s, i }))
     indexed.sort((a, b) => {
       if (sort === 'new') {
@@ -60,7 +63,7 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
       return a.i - b.i
     })
     return indexed.map((x) => x.s)
-  }, [scenes, group, query, sort])
+  }, [queryMatched, group, sort])
 
   return (
     <div className="space-y-4">
@@ -77,11 +80,10 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
                 aria-pressed={active}
                 onClick={() => setGroup(tab.id)}
                 className={[
-                  'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors',
+                  'inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors sm:min-h-9',
                   active
-                    ? 'border-primary/50 bg-primary/10 font-semibold text-foreground'
+                    ? `font-semibold ${style ? style.active : 'border-primary/50 bg-primary/10 text-foreground'}`
                     : 'border-border bg-card text-muted-foreground hover:border-primary/30 hover:text-foreground',
-                  !active && style ? style.ring : '',
                 ].join(' ')}
               >
                 {tab.title}
@@ -92,27 +94,34 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <label className="relative flex min-h-9 items-center">
+          <div className="relative flex w-full items-center sm:w-auto">
+            <label htmlFor="scene-search" className="sr-only">
+              搜索场景
+            </label>
             <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-            <span className="sr-only">搜索场景</span>
+            {/* 用 text 而不是 search：WebKit/Edge 的 search 自带一个原生清除按钮，
+                会和下面的自定义清除按钮叠成两个 ✕ */}
             <input
-              type="search"
+              id="scene-search"
+              type="text"
+              enterKeyHint="search"
+              autoComplete="off"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="搜场景关键词…"
-              className="h-9 w-full rounded-full border border-border bg-card pl-8 pr-8 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none sm:w-64"
+              className="h-10 w-full rounded-full border border-border bg-card pl-8 pr-8 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none sm:h-9 sm:w-64"
             />
             {query ? (
               <button
                 type="button"
                 onClick={() => setQuery('')}
                 aria-label="清空搜索"
-                className="absolute right-2 inline-flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+                className="absolute right-1 inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             ) : null}
-          </label>
+          </div>
 
           <div role="group" aria-label="排序" className="flex overflow-hidden rounded-full border border-border">
             {(
@@ -128,8 +137,8 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
                 onClick={() => setSort(item.key)}
                 className={
                   sort === item.key
-                    ? 'min-h-9 bg-primary/10 px-3 text-sm font-medium text-foreground'
-                    : 'min-h-9 px-3 text-sm text-muted-foreground hover:text-foreground'
+                    ? 'min-h-10 bg-primary/10 px-3 text-sm font-medium text-foreground sm:min-h-9'
+                    : 'min-h-10 px-3 text-sm text-muted-foreground hover:text-foreground sm:min-h-9'
                 }
               >
                 {item.label}
@@ -140,12 +149,19 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
       </div>
 
       <p className="text-xs text-muted-foreground" aria-live="polite">
-        {visible.length === scenes.length
-          ? `共 ${scenes.length} 个场景包`
-          : `筛选出 ${visible.length} 个场景包（共 ${scenes.length} 个）`}
+        {scenes.length === 0
+          ? '暂时没有场景包'
+          : visible.length === scenes.length
+            ? `共 ${scenes.length} 个场景包`
+            : `筛选出 ${visible.length} 个场景包（共 ${scenes.length} 个）`}
       </p>
 
-      {visible.length > 0 ? (
+      {scenes.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-border bg-card p-6 text-center">
+          <p className="text-base font-medium text-foreground">场景包还没准备好</p>
+          <p className="mt-1 text-sm text-muted-foreground">站内清单是空的，晚点刷新再看看，或者先回首页用 AI 找站。</p>
+        </div>
+      ) : visible.length > 0 ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {visible.map((scene) => (
             <SceneCard key={scene.id} scene={scene} />
@@ -207,6 +223,7 @@ function SceneCard({ scene }: { scene: HubSceneSummary }) {
             {heads.map((head, i) => (
               <span
                 key={`${head}-${i}`}
+                title={head}
                 className="inline-flex max-w-[11rem] items-center truncate rounded-full border border-border/70 bg-muted/40 px-2 py-0.5 text-[11px] leading-5 text-muted-foreground"
               >
                 <span className="truncate">{head}</span>

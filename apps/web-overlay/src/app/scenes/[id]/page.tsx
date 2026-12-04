@@ -139,7 +139,7 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                 ) : null}
               </div>
               <p className="text-sm text-muted-foreground">
-                共 {scene.steps.length} 步 · 本页列出 {scene.siteCount} 个能直接打开的网站（按站内真实收录匹配）
+                共 {scene.steps.length} 步 · {scene.siteCount} 个可直接打开的网站
               </p>
               <div className="flex flex-wrap items-center gap-3">
                 <Link
@@ -184,7 +184,7 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                       <span>{step.tip}</span>
                     </p>
                   ) : null}
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
                     {step.sites.map((site) => (
                       <article
                         key={site.siteId}

@@ -95,7 +95,7 @@ export type HandoffItem =
       updatedAt: number
     }
 
-export interface HandoffInputs {
+interface HandoffInputs {
   /** 本机播放历史（已由调用方从 video-playback-storage 读出并适配） */
   localProgress: HandoffVideoProgress[]
   /** 云端视频进度（D 组接线后传入；未传 = 只有本机数据） */
@@ -107,7 +107,7 @@ export interface HandoffInputs {
   now?: number
 }
 
-export interface HandoffSelection {
+interface HandoffSelection {
   /** 最新的一条未完成进度；没有时为 null（调用方整块不渲染） */
   current: HandoffItem | null
   /** 除 current 外还剩几条（>0 时卡上给「还有 N 条」进 /me/history） */

@@ -384,6 +384,127 @@ export async function mergeIdentity(
     const sourceVault = await repo.raw("SELECT 1 AS ok FROM user_vault_sync WHERE user_id = ? LIMIT 1", [source]);
     stats.vaultNeedsChoice = Boolean(sourceVault[0]);
 
+    // 7.9) 追剧/考试关注/追剧检查状态/同步水位：这些用户域数据在合并后必须保留墓碑与 LWW 顺序。
+    const sourceWatchRows = await repo.raw("SELECT * FROM watch_entries WHERE user_id = ?", [source]);
+    for (const row of sourceWatchRows) {
+      const targetRow = (
+        await repo.raw(
+          "SELECT * FROM watch_entries WHERE user_id = ? AND drama_key = ? LIMIT 1",
+          [target, row.drama_key],
+        )
+      )[0];
+      if (!targetRow) {
+        await repo.run("UPDATE watch_entries SET user_id = ? WHERE user_id = ? AND drama_key = ?", [
+          target, source, row.drama_key,
+        ]);
+        continue;
+      }
+      if (Number(row.updated_at ?? 0) > Number(targetRow.updated_at ?? 0)) {
+        await repo.run(
+          `UPDATE watch_entries SET title = ?, platform_site_id = ?, platform_title = ?, play_url = ?,
+             icon = ?, episode = ?, priority = ?, cadence = ?, remind = ?, dismissed_on = ?,
+             last_progress_at = ?, created_at = ?, updated_at = ?, deleted_at = ?
+           WHERE user_id = ? AND drama_key = ?`,
+          [
+            row.title, row.platform_site_id, row.platform_title, row.play_url, row.icon ?? null,
+            row.episode, row.priority, row.cadence, row.remind, row.dismissed_on ?? null,
+            row.last_progress_at, Math.min(Number(row.created_at ?? Date.now()), Number(targetRow.created_at ?? Date.now())),
+            row.updated_at, row.deleted_at ?? null, target, row.drama_key,
+          ],
+        );
+      }
+      await repo.run("DELETE FROM watch_entries WHERE user_id = ? AND drama_key = ?", [source, row.drama_key]);
+    }
+
+    const sourceExamRows = await repo.raw("SELECT * FROM exam_follows WHERE user_id = ?", [source]);
+    for (const row of sourceExamRows) {
+      const targetRow = (
+        await repo.raw("SELECT * FROM exam_follows WHERE user_id = ? AND exam_id = ? LIMIT 1", [target, row.exam_id])
+      )[0];
+      if (!targetRow) {
+        await repo.run("UPDATE exam_follows SET user_id = ? WHERE user_id = ? AND exam_id = ?", [
+          target, source, row.exam_id,
+        ]);
+        continue;
+      }
+      if (Number(row.updated_at ?? 0) > Number(targetRow.updated_at ?? 0)) {
+        await repo.run(
+          `UPDATE exam_follows SET checked_json = ?, created_at = ?, updated_at = ?, deleted_at = ?
+           WHERE user_id = ? AND exam_id = ?`,
+          [
+            row.checked_json, Math.min(Number(row.created_at ?? Date.now()), Number(targetRow.created_at ?? Date.now())),
+            row.updated_at, row.deleted_at ?? null, target, row.exam_id,
+          ],
+        );
+      }
+      await repo.run("DELETE FROM exam_follows WHERE user_id = ? AND exam_id = ?", [source, row.exam_id]);
+    }
+
+    const sourceDramaStates = await repo.raw("SELECT * FROM drama_check_states WHERE user_id = ?", [source]);
+    for (const row of sourceDramaStates) {
+      const targetRow = (
+        await repo.raw("SELECT * FROM drama_check_states WHERE user_id = ? AND drama_key = ? LIMIT 1", [
+          target, row.drama_key,
+        ])
+      )[0];
+      if (!targetRow) {
+        await repo.run("UPDATE drama_check_states SET user_id = ? WHERE user_id = ? AND drama_key = ?", [
+          target, source, row.drama_key,
+        ]);
+      } else {
+        if (Number(row.updated_at ?? 0) > Number(targetRow.updated_at ?? 0)) {
+          await repo.run(
+            `UPDATE drama_check_states SET latest_episode = ?, last_checked_at = ?, last_error = ?,
+               created_at = ?, updated_at = ? WHERE user_id = ? AND drama_key = ?`,
+            [
+              row.latest_episode ?? null, row.last_checked_at, row.last_error ?? null,
+              Math.min(Number(row.created_at ?? Date.now()), Number(targetRow.created_at ?? Date.now())),
+              row.updated_at, target, row.drama_key,
+            ],
+          );
+        }
+        await repo.run("DELETE FROM drama_check_states WHERE user_id = ? AND drama_key = ?", [source, row.drama_key]);
+      }
+    }
+
+    const sourceSyncStates = await repo.raw("SELECT * FROM user_sync_state WHERE identity = ?", [source]);
+    for (const row of sourceSyncStates) {
+      const targetRow = (
+        await repo.raw("SELECT * FROM user_sync_state WHERE identity = ? AND domain = ? LIMIT 1", [
+          target, row.domain,
+        ])
+      )[0];
+      if (!targetRow) {
+        await repo.run("UPDATE user_sync_state SET identity = ? WHERE identity = ? AND domain = ?", [
+          target, source, row.domain,
+        ]);
+      } else {
+        const sourceFailureAt = Number(row.last_failure_at ?? 0);
+        const targetFailureAt = Number(targetRow.last_failure_at ?? 0);
+        await repo.run(
+          `UPDATE user_sync_state SET
+             last_success_at = CASE
+               WHEN last_success_at IS NULL THEN ?
+               WHEN ? IS NULL THEN last_success_at
+               WHEN last_success_at >= ? THEN last_success_at ELSE ? END,
+             last_failure_at = CASE
+               WHEN last_failure_at IS NULL THEN ?
+               WHEN ? IS NULL THEN last_failure_at
+               WHEN last_failure_at >= ? THEN last_failure_at ELSE ? END,
+             last_error_code = ?,
+             updated_at = CASE WHEN updated_at >= ? THEN updated_at ELSE ? END
+           WHERE identity = ? AND domain = ?`,
+          [
+            row.last_success_at ?? null, row.last_success_at ?? null, row.last_success_at ?? null, row.last_success_at ?? null,
+            row.last_failure_at ?? null, row.last_failure_at ?? null, row.last_failure_at ?? null, row.last_failure_at ?? null,
+            sourceFailureAt > targetFailureAt ? (row.last_error_code ?? null) : (targetRow.last_error_code ?? null),
+            row.updated_at, row.updated_at, target, row.domain,
+          ],
+        );
+        await repo.run("DELETE FROM user_sync_state WHERE identity = ? AND domain = ?", [source, row.domain]);
+      }
+    }
+
     // 8) 插件安装/星标/评价：按复合主键去重，并精确维护 plugins.install_count / star_count 守恒：
     //    - 源身份当初安装/星标时已对 plugins 表执行过 +1；
     //    - 若目标尚无该记录（changes > 0）：直接迁入，随后源行删除，活跃总数一增一减保持不变；

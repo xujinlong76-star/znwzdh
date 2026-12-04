@@ -41,6 +41,7 @@ export function buildCorrectionKeys(site: {
   pinyinInitials?: string | null;
 }): string[] {
   const keys = new Set<string>();
+  // 归一化后收入键集合（空串跳过）
   const add = (v: string | null | undefined) => {
     const norm = (v ?? "").trim().toLowerCase();
     if (norm) keys.add(norm);
@@ -77,6 +78,7 @@ const CJK = /[\u4e00-\u9fa5]/;
 const OPERATOR_TOKEN =
   /^(?:[#@][A-Za-z0-9_\u4e00-\u9fa5-]+|(?:tag|标签|cat|category|类目|分类|pricing|platform|form|language|lang|计费|平台|形态|语言):[A-Za-z0-9_\u4e00-\u9fa5-]+)$/i;
 
+// 拆出算子 token（#tag/@user/field: 形式），剩余核心词串不参与纠错、纠正后拼回
 function splitOperators(raw: string): { operators: string[]; core: string } {
   const operators: string[] = [];
   const rest: string[] = [];
@@ -87,6 +89,7 @@ function splitOperators(raw: string): { operators: string[]; core: string } {
   return { operators, core: rest.join(" ") };
 }
 
+// 键长 ≤4 允许距离 1，≥5 允许距离 2
 function maxDistanceFor(keyLen: number): number {
   return keyLen <= 4 ? 1 : 2;
 }
@@ -233,6 +236,7 @@ export function resolveQueryCorrection(
   const cap = opts.maxDistance ?? 2;
   // 候选 → 最优距离（同一纠正串去重：多键指向同一标题只算一次）。
   const bestByCorrected = new Map<string, { dist: number; reason: CorrectionReason; title: string }>();
+  // 登记一个候选纠正串：超阈丢弃，同串只留最优距离
   const consider = (corrected: string, dist: number, reason: CorrectionReason, title: string) => {
     if (dist > cap) return;
     const prev = bestByCorrected.get(corrected);
@@ -265,6 +269,7 @@ export function resolveQueryCorrection(
   // 长度分桶剪枝决定了哪些键能进 DP；剪枝被删时调用数膨胀到全量键数，
   // 即使有界 DP 靠内部长度检查把墙钟压住，计数也不会说谎。
   let dpCalls = 0;
+  // 有界 DP 的计数包装入口：每次调用 dpCalls + 1
   const dp = (a: string, b: string, max: number): number => {
     dpCalls += 1;
     return boundedLevenshtein(a, b, max, scratchPrev, scratchCurr);

@@ -208,10 +208,12 @@ function priceCell(price: SitePriceEntry | null | undefined, now: number): Compa
   };
 }
 
+// 未验证的空格子：值为空、verified 为 false
 function unverifiedCell(source: string): ComparisonCell {
   return { value: null, source, verified: false, verifiedAt: null };
 }
 
+// 计费方式格：unknown/缺失如实显示“未标注”；其余取分面 label，verified 取站点更新时间
 function pricingCell(site: Site): ComparisonCell {
   const raw = site.facets?.pricing?.map((v) => v.trim().toLowerCase()).filter(Boolean) ?? [];
   const value = raw[0];
@@ -224,6 +226,7 @@ function pricingCell(site: Site): ComparisonCell {
   return { value: getFacetOptionLabel("pricing", value), source: FACET_SOURCE, verified: true, verifiedAt: site.updatedAt };
 }
 
+// 多值分面格（支持平台/产品形态）：值为空时返回未验证格
 function multiFacetCell(site: Site, key: "platform" | "form"): ComparisonCell {
   const values = site.facets?.[key]?.map((v) => v.trim().toLowerCase()).filter(Boolean) ?? [];
   if (values.length === 0) return unverifiedCell(FACET_SOURCE);
@@ -235,6 +238,7 @@ function multiFacetCell(site: Site, key: "platform" | "form"): ComparisonCell {
   };
 }
 
+// 维护状态格：只信 lastCheckedAt；从未巡检或被 WAF 拦截时返回未验证格
 function maintenanceCell(site: Site): ComparisonCell {
   const lastCheckedAt = site.health?.lastCheckedAt ?? null;
   if (lastCheckedAt == null) {
@@ -258,12 +262,14 @@ function maintenanceCell(site: Site): ComparisonCell {
   };
 }
 
+// 备注格：无备注返回未验证格
 function noteCell(favorite: SiteComparisonFavorite): ComparisonCell {
   const note = favorite.note?.trim() ? favorite.note : null;
   if (!note) return unverifiedCell(NOTE_SOURCE);
   return { value: note, source: NOTE_SOURCE, verified: true, verifiedAt: favorite.updatedAt };
 }
 
+// 迁移成本格：无独立字段，备注原文优先、标签次之；两者都空返回未验证格
 function migrationCell(favorite: SiteComparisonFavorite): ComparisonCell {
   // 第一期无独立字段：迁移成本只能来自用户自己写的东西（备注原文优先，标签次之）。
   // 两者都空就留空标“未验证”——没有可验证的迁移信息时，宁可空着也不编造。

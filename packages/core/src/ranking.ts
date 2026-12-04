@@ -31,6 +31,12 @@ export const TREND_WEIGHTS = {
   agePenaltyPerDay: 0.1,
 } as const;
 
+/**
+ * 热度分：7 日访问与收藏取对数加权，减去每天 0.1 的年龄惩罚。
+ * @param input 7 日访问/收藏数与站龄天数
+ * @param now 现在（毫秒戳，默认 Date.now()）
+ * @returns ≥0 的热度分（保留 6 位小数）；入参非法按 0 处理
+ */
 export function trendScore(input: TrendInput, now: number = Date.now()): number {
   // 入参净化：任一通道拿到 NaN/Infinity 都按 0 处理（调用方数据脏不该让全站任务失败）
   const safe = (v: number) => (Number.isFinite(v) ? Math.max(0, v) : 0);
@@ -88,6 +94,7 @@ export interface PopularityRankSite {
   visitCount?: number;
 }
 
+// 知名度排序比较器：pin 降序 → popularity 降序 → sort 升序 → trend 降序 → visit 降序 → id 升序
 export function compareSitesByPopularityRank(a: PopularityRankSite, b: PopularityRankSite): number {
   const num = (v: number | undefined): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
   const pinA = a.popularityPin ? 1 : 0;

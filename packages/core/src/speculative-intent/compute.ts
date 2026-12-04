@@ -205,6 +205,7 @@ export function tryParseByteSize(input: string): SpeculativeIntentResult | null 
   const gib = bytes / (1024 ** 3);
   const tib = bytes / (1024 ** 4);
 
+  // 数字格式化：≥100 取 2 位小数，≥1 去尾零，<1 取 3 位有效数字
   const fmt = (n: number) => (n >= 100 ? n.toFixed(2) : n >= 1 ? n.toFixed(4).replace(/\.?0+$/, '') : n.toPrecision(3));
   const preview = `${Math.round(bytes).toLocaleString()} Bytes\n= ${fmt(kib)} KiB | ${fmt(mib)} MiB | ${fmt(gib)} GiB`;
 

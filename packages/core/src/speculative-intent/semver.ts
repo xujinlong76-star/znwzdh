@@ -12,6 +12,7 @@ interface SemverParsed {
   build?: string;
 }
 
+// 解析语义化版本（可选 v 前缀、预发布与构建元数据）；格式不符返回 null
 function parseSemver(v: string): SemverParsed | null {
   const m = v.trim().match(/^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+([0-9A-Za-z.-]+))?$/);
   if (!m) return null;
@@ -25,6 +26,7 @@ function parseSemver(v: string): SemverParsed | null {
   };
 }
 
+// 比较两个语义化版本：主/次/补丁逐段比，预发布版低于正式版；返回负/零/正
 function compareSemver(a: SemverParsed, b: SemverParsed): number {
   if (a.major !== b.major) return a.major - b.major;
   if (a.minor !== b.minor) return a.minor - b.minor;
@@ -37,6 +39,7 @@ function compareSemver(a: SemverParsed, b: SemverParsed): number {
   return 0;
 }
 
+// 目标版本是否满足 ^ 范围（0.x 按 minor/patch 锁死）
 function satisfiesCaret(range: SemverParsed, target: SemverParsed): boolean {
   if (range.major === 0) {
     if (range.minor === 0) {
@@ -47,10 +50,16 @@ function satisfiesCaret(range: SemverParsed, target: SemverParsed): boolean {
   return target.major === range.major && (target.minor > range.minor || (target.minor === range.minor && target.patch >= range.patch));
 }
 
+// 目标版本是否满足 ~ 范围（同 major.minor 且 patch 不低于基准）
 function satisfiesTilde(range: SemverParsed, target: SemverParsed): boolean {
   return target.major === range.major && target.minor === range.minor && target.patch >= range.patch;
 }
 
+/**
+ * 解析 semver 查询：单版本结构化展示，或 “范围 vs 目标” 的兼容性判定。
+ * @param input 查询串
+ * @returns 版本解析/对比结果；格式不符返回 null
+ */
 export function tryParseSemver(input: string): SpeculativeIntentResult | null {
   const trimmed = input.trim();
   const explicit = trimmed.match(/^(?:semver|version|ver):\s*(.+)$/i);

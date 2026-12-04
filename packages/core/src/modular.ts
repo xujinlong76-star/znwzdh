@@ -734,6 +734,7 @@ function isSafeConfigUrl(value: string): boolean {
   }
 }
 
+// 字段类型 → Zod 校验器（select 取选项枚举；boolean 拒 z.coerce.boolean；number 须有限；text 修剪后 ≤300 字符）
 function canvasFieldSchema(item: WidgetConfigSchemaItem): z.ZodTypeAny {
   switch (item.type) {
     case 'select': {
@@ -752,6 +753,7 @@ function canvasFieldSchema(item: WidgetConfigSchemaItem): z.ZodTypeAny {
   }
 }
 
+// 配置值预处理：数字字符串转数字、"true"/"false" 字符串转布尔、文本去首尾空白；转不了原样返回
 function coerceFieldValue(item: WidgetConfigSchemaItem, value: unknown): unknown {
   if (item.type === 'number' && typeof value === 'string' && value.trim() !== '') {
     const n = Number(value)
@@ -766,6 +768,7 @@ function coerceFieldValue(item: WidgetConfigSchemaItem, value: unknown): unknown
   return value
 }
 
+// 校验并规范化一个模块的 config：按目录声明的字段逐个校验，非法值回默认值、未知字段丢弃、URL 类字段拒伪协议；所有改动记入 issues
 function normalizeCanvasConfig(
   rawConfig: unknown,
   meta: ModularWidgetMeta,
@@ -867,6 +870,7 @@ export function validateCanvasWidgets(input: unknown, opts: { idPrefix: string }
   const issues: CanvasWidgetIssue[] = []
   const droppedTypes: string[] = []
   const widgets: WidgetInstanceData[] = []
+  // 登记一条校验问题（带模块下标、类型与字段）
   const addIssue = (index: number, type: string, field: CanvasWidgetIssue['field'], detail: Omit<CanvasWidgetIssue, 'index' | 'type' | 'field'>) => {
     issues.push({ index, type, field, ...detail })
   }

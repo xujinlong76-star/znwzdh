@@ -71,10 +71,12 @@ export function probeCacheKey(rawUrl: string): string {
   }
 }
 
+// 取某类探活结论的缓存 TTL（毫秒）；未知类型按 unverified 的 1 小时算
 export function cacheTtlMs(kind: ProbeOutcomeKind): number {
   return PROBE_CACHE_TTL_MS[kind] ?? PROBE_CACHE_TTL_MS.unverified;
 }
 
+// 缓存条目是否仍在 TTL 内；过期须带条件头重测
 export function isFresh(entry: ProbeCacheEntry, now: number): boolean {
   return now - entry.checkedAt < cacheTtlMs(entry.kind);
 }
@@ -116,6 +118,7 @@ interface CacheFile {
   entries: Record<string, ProbeCacheEntry>;
 }
 
+// 校验从磁盘读回的 JSON 是否为合法的缓存文件（version=1 且 entries 为对象）
 function isCacheFile(value: unknown): value is CacheFile {
   if (!value || typeof value !== "object") return false;
   const v = value as Partial<CacheFile>;
@@ -145,6 +148,7 @@ export async function openProbeCache(
     entries = {};
   }
 
+    // 条目超上限时按 checkedAt 淘汰最久没被确认的条目（LRU）
   function evictIfNeeded(): void {
     const keys = Object.keys(entries);
     if (keys.length <= opts.maxEntries) return;
@@ -158,9 +162,11 @@ export async function openProbeCache(
   }
 
   const store: ProbeCacheStore = {
+    // 返回命中/未命中/304 续期计数的快照
     stats() {
       return { ...counters };
     },
+    // 查缓存：未命中计 misses 返回 null；命中计 hits，fresh 为 false 表示已过期
     lookup(rawUrl) {
       const key = probeCacheKey(rawUrl);
       const entry = entries[key];
@@ -171,6 +177,7 @@ export async function openProbeCache(
       counters.hits += 1;
       return { entry, fresh: isFresh(entry, opts.now()) };
     },
+    // 记录一次新探活结论（只写内存，须 flush 才落盘）
     record(rawUrl, outcome, validators) {
       const key = probeCacheKey(rawUrl);
       const entry: ProbeCacheEntry = {
@@ -187,6 +194,7 @@ export async function openProbeCache(
       dirty = true;
       return entry;
     },
+    // 对端回 304：沿用旧结论，只把 checkedAt 续期
     markRevalidated(rawUrl) {
       const key = probeCacheKey(rawUrl);
       const entry = entries[key];
@@ -195,6 +203,7 @@ export async function openProbeCache(
       entries[key] = { ...entry, checkedAt: opts.now() };
       dirty = true;
     },
+    // 脏数据落盘（原子替换）；无改动直接返回
     async flush() {
       if (!dirty) return;
       const payload: CacheFile = { version: 1, entries };
@@ -203,9 +212,11 @@ export async function openProbeCache(
       await fileStore().writeAtomic(file, JSON.stringify(payload));
       dirty = false;
     },
+    // 当前缓存条目数
     get size() {
       return Object.keys(entries).length;
     },
+    // 清空全部缓存条目并落盘
     async clear() {
       entries = {};
       dirty = true;

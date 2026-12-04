@@ -102,6 +102,7 @@ export function matchesRoutePath(pattern: string, pathname: string): boolean {
   return true;
 }
 
+// 从 "METHOD /pattern" 路由键取路径部分（无空格时返回整串）
 function pathOfRoute(key: string): string {
   const idx = key.indexOf(" ");
   return idx === -1 ? key : key.slice(idx + 1);
@@ -171,6 +172,7 @@ export function classifyRoute(input: RoutePolicyInput): RoutePolicyDecision {
   return { mutationClass: "instance-write", personalTokenAllowed: false, basis: "instance-default" };
 }
 
+// 个人令牌是否可写该路由（取 classifyRoute 的判定结果）
 export function personalTokenMayWrite(input: RoutePolicyInput): boolean {
   return classifyRoute(input).personalTokenAllowed;
 }

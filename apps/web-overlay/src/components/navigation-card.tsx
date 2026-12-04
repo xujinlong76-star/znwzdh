@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
-import { memo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { NavigationSubItem } from '@/types/navigation'
 import { SiteFavicon, extractFaviconMonogram, getDeterministicGradient } from '@/components/site-favicon'
 import { resolveSiteThumbnail, type SiteThumbnail } from '@/lib/site-thumbnails'
@@ -81,13 +81,17 @@ function CardThumbnailVisual({
   imgHeight: number
   noBackdrop?: boolean
 }) {
+  "use memo"
   const [imgFailed, setImgFailed] = useState(false)
-  const prevSrcRef = useRef(thumbnail.src)
+  const [prevSrc, setPrevSrc] = useState(thumbnail.src)
   // 与 SiteFavicon 同款的换源复位：同一位置复用给另一站点时，
   // 旧图的失败态不能把新图也钉死成首字母徽标。
-  if (prevSrcRef.current !== thumbnail.src) {
-    prevSrcRef.current = thumbnail.src
-    if (imgFailed) setImgFailed(false)
+  // 用 state 存上一次 src（React 官方「渲染期调整 state」模式）而非 ref：
+  // 渲染期写 ref 会让 React Compiler 对本组件 bailout（2026-12-04 试点改写，
+  // 行为等价：setImgFailed(false) 在已为 false 时为无操作）。
+  if (prevSrc !== thumbnail.src) {
+    setPrevSrc(thumbnail.src)
+    setImgFailed(false)
   }
   const gradient = getDeterministicGradient(title || 'navhub')
   const monogram = extractFaviconMonogram(title || '')
@@ -151,6 +155,7 @@ function CardHealthBadge({
   health: NavigationSubItem['health']
   state: SiteHealthState
 }) {
+  "use memo"
   const title = siteHealthTitle(health)
   const showArchive = state.state === 'dead' || state.state === 'suspect-soft404'
   return (
@@ -188,6 +193,7 @@ export function FailingOnlyToggle({
   checked: boolean
   onChange: (checked: boolean) => void
 }) {
+  "use memo"
   return (
     <button
       type="button"
@@ -265,7 +271,9 @@ export interface NavigationCardProps {
   onDiySelectClick?: (e: React.MouseEvent, siteId?: string, containerId?: string) => void
 }
 
-export const NavigationCard = memo(function NavigationCard({
+// React Compiler 第二批：父级 NavigationCategorySection 已编译，Compiler 对
+// JSX 元素的 memo 化接管原 memo() 外层包装的 props bailout，故移除包装。
+export const NavigationCard = function NavigationCard({
   item,
   onPeek,
   showFailingOnly = false,
@@ -295,6 +303,7 @@ export const NavigationCard = memo(function NavigationCard({
   isDiySelected: propIsDiySelected = false,
   onDiySelectClick,
 }: NavigationCardProps) {
+  "use memo"
   const effectiveEditing = propIsEditingLayout ?? isDraggable
   const storeDiySelected = useIsDiyItemSelected(effectiveEditing ? item.id : undefined)
   const isDiySelected = propIsDiySelected || storeDiySelected
@@ -1615,4 +1624,4 @@ export const NavigationCard = memo(function NavigationCard({
       </TooltipContent>
     </Tooltip>
   )
-})
+}

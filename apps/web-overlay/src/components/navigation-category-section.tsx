@@ -220,6 +220,7 @@ function FolderCardWithMergeHighlight({
   linkTarget: '_blank' | '_self'
   externalRel: string
 }) {
+  "use memo"
   const isMergeTarget = useIsDiyMergeTarget(isEditingLayout ? folder.id : undefined)
   return (
     <BentoFolderCard
@@ -267,6 +268,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   onTrashBlock,
   isCompactOutline = false,
 }: NavigationCategorySectionProps) {
+  "use memo"
   const {
     mounted,
     isEditingLayout,
@@ -408,11 +410,12 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
    * 仅在尚未绑定或旧节点已卸载时更新 gridEl，确保始终锚定该分类首个（顶部可见）网格，
    * 避免被末尾视口外子分组反复覆盖。
    */
-  const gridColumnRef = useCallback((el: HTMLDivElement | null) => {
+  // React Compiler 第二批：原 useCallback([]) 回调 ref 由 Compiler 自动等价 memo 化（恒定身份），故删除手写版。
+  const gridColumnRef = (el: HTMLDivElement | null) => {
     if (!el) return
     setGridEl((prev) => (prev && prev.isConnected ? prev : el))
     return observeGridColumns(el)
-  }, [])
+  }
 
   /**
    * 折叠态预览张数（统一 19 大类同口径）：由真实列数 + 当前展示模式配置统一算出，
@@ -820,23 +823,16 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     }
   }
 
-  const handlePeekDirect = useCallback(
-    (item: NavigationSubItem) => setPeekItem(item, category.id),
-    [setPeekItem, category.id]
-  )
-  const handleTogglePinDirect = useCallback(
-    (siteId: string) => togglePinSiteInCategory(category.id, siteId),
-    [togglePinSiteInCategory, category.id]
-  )
+  // React Compiler 第二批：以下稳定回调原手写 useCallback 由 Compiler 按相同依赖
+  // 自动 memo 化（卡片 memo 浅比较依赖的回调身份稳定性不变），故删除手写版。
+  const handlePeekDirect = (item: NavigationSubItem) => setPeekItem(item, category.id)
+  const handleTogglePinDirect = (siteId: string) => togglePinSiteInCategory(category.id, siteId)
   /**
    * P0-2：直属组的稳定移动回调——卡片把自己的 id 带上（onMoveCard(cardId, direction)），
    * 这里只依赖 memo 化的 directDisplayedIds 与稳定的 moveCard，不再每轮新建闭包。
    */
-  const handleMoveCardDirect = useCallback(
-    (cardId: string, direction: CardMoveDirection) =>
-      moveCard(category.id, directDisplayedIds, cardId, direction),
-    [moveCard, category.id, directDisplayedIds]
-  )
+  const handleMoveCardDirect = (cardId: string, direction: CardMoveDirection) =>
+    moveCard(category.id, directDisplayedIds, cardId, direction)
 
   /** Phase 3：回收站文件夹站点排除集 */
   const trashedFolderSiteIds = useMemo(
@@ -847,52 +843,19 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   /** Phase 3：按容器记录当前展示的站点 ID 列表，供稳定回调查询，避免为每张卡片新建闭包击穿 React.memo */
   const containerIdsRef = useRef<Map<string, string[]>>(new Map())
 
-  const handleCardBentoSpanChange = useCallback(
-    (nextSpan: SiteCardSpan, siteId?: string, containerId?: string, title?: string) => {
-      if (!siteId || !containerId) return
-      const allIds = containerIdsRef.current.get(containerId) ?? [siteId]
-      if (setSiteCardSpan(containerId, siteId, nextSpan, allIds)) {
-        toast({
-          title: `✨ 「${title || siteId}」已切换为 ${nextSpan.replace('x', '×')} 形态`,
-          description: '按 Ctrl+Z 可一键撤回',
-        })
-      }
-    },
-    [setSiteCardSpan],
-  )
-
-  const handleCardDiySelectClick = useCallback(
-    (e: React.MouseEvent, siteId?: string, containerId?: string) => {
-      if (!siteId || !containerId) return
-      const allIds = containerIdsRef.current.get(containerId) ?? [siteId]
-      if (e.shiftKey) {
-        selectRangeInContainer(containerId, siteId, allIds)
-      } else {
-        toggleSelectedItem({ blockId: containerId, itemId: siteId })
-      }
-    },
-    [selectRangeInContainer, toggleSelectedItem],
-  )
-
-  /** Phase 3：统一渲染组内 BlockItemNode[]（同时承载异形卡 1×1/2×1/2×2 与微型文件夹） */
-  const renderBlockItemsGrid = (
-    rawItems: NavigationSubItem[],
-    opts: {
-      sourceCategoryId: string
-      pinnedIds: string[]
-      onTogglePin: (siteId: string) => void
-      onPeek: (item: NavigationSubItem) => void
-      displayedIds: string[]
-      onMoveCard: (cardId: string, direction: CardMoveDirection) => void
-    },
-  ) => {
-    const siteById = new Map<string, NavigationSubItem>()
-    for (const s of rawItems) siteById.set(s.id, s)
-
-    // 兜底合成：若导入的布局包中引用了 inlineCustomSites 且本分类未含该站点，安全兜底渲染不留空壳
+  /**
+   * 兜底合成展开（纯函数）：布局包引用了 inlineCustomSites 且本分类未含该站点时，
+   * 把站点补进 siteById 并追加到展示 ID 列表，安全兜底渲染不留空壳。
+   * renderBlockItemsGrid 与下方容器 ID 快照共用同一实现，保证两处口径一致。
+   */
+  const expandInlineIds = (
+    siteById: Map<string, NavigationSubItem>,
+    displayedIds: string[],
+    sourceCategoryId: string,
+  ): string[] => {
+    const allIds = [...displayedIds]
     const inlineMap = workspaceLayoutV2?.inlineCustomSites
-    const override = workspaceLayoutV2?.blockOverrides?.[opts.sourceCategoryId]
-    const allIds = [...opts.displayedIds]
+    const override = workspaceLayoutV2?.blockOverrides?.[sourceCategoryId]
     if (inlineMap && override?.itemOrder) {
       for (const n of override.itemOrder) {
         const ids = n.kind === 'site' ? [n.siteId] : n.siteIds
@@ -912,9 +875,74 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
         }
       }
     }
+    return allIds
+  }
+
+  /**
+   * 容器展示 ID 快照（纯派生）：渲染期不写 ref（React Compiler 第二批），
+   * 由 effect 把快照同步进 containerIdsRef——事件回调读 ref 时 effect 已 flush，
+   * 与原渲染期 ref.set 的可见时序等价（离散事件处理前 React 先 flush passive effect）。
+   */
+  const containerIdsSnapshot = useMemo(() => {
+    const snapshot = new Map<string, string[]>()
+    const collect = (items: NavigationSubItem[], displayedIds: string[], sourceCategoryId: string) => {
+      const siteById = new Map<string, NavigationSubItem>()
+      for (const s of items) siteById.set(s.id, s)
+      snapshot.set(sourceCategoryId, expandInlineIds(siteById, displayedIds, sourceCategoryId))
+    }
+    collect(directGroup.items, directDisplayedIds, category.id)
+    for (const g of subGroups) collect(g.items, g.displayedIds, g.subCategory.id)
+    return snapshot
+  }, [directGroup.items, directDisplayedIds, subGroups, category.id, workspaceLayoutV2])
+  useEffect(() => {
+    containerIdsRef.current = containerIdsSnapshot
+  }, [containerIdsSnapshot])
+
+  const handleCardBentoSpanChange = (
+    nextSpan: SiteCardSpan,
+    siteId?: string,
+    containerId?: string,
+    title?: string,
+  ) => {
+    if (!siteId || !containerId) return
+    const allIds = containerIdsRef.current.get(containerId) ?? [siteId]
+    if (setSiteCardSpan(containerId, siteId, nextSpan, allIds)) {
+      toast({
+        title: `✨ 「${title || siteId}」已切换为 ${nextSpan.replace('x', '×')} 形态`,
+        description: '按 Ctrl+Z 可一键撤回',
+      })
+    }
+  }
+
+  const handleCardDiySelectClick = (e: React.MouseEvent, siteId?: string, containerId?: string) => {
+    if (!siteId || !containerId) return
+    const allIds = containerIdsRef.current.get(containerId) ?? [siteId]
+    if (e.shiftKey) {
+      selectRangeInContainer(containerId, siteId, allIds)
+    } else {
+      toggleSelectedItem({ blockId: containerId, itemId: siteId })
+    }
+  }
+
+  /** Phase 3：统一渲染组内 BlockItemNode[]（同时承载异形卡 1×1/2×1/2×2 与微型文件夹） */
+  const renderBlockItemsGrid = (
+    rawItems: NavigationSubItem[],
+    opts: {
+      sourceCategoryId: string
+      pinnedIds: string[]
+      onTogglePin: (siteId: string) => void
+      onPeek: (item: NavigationSubItem) => void
+      displayedIds: string[]
+      onMoveCard: (cardId: string, direction: CardMoveDirection) => void
+    },
+  ) => {
+    const siteById = new Map<string, NavigationSubItem>()
+    for (const s of rawItems) siteById.set(s.id, s)
+
+    const override = workspaceLayoutV2?.blockOverrides?.[opts.sourceCategoryId]
+    const allIds = expandInlineIds(siteById, opts.displayedIds, opts.sourceCategoryId)
 
     const nodes: BlockItemNode[] = resolveBlockItemNodes(override, allIds, trashedFolderSiteIds)
-    containerIdsRef.current.set(opts.sourceCategoryId, allIds)
     const nodeIds = nodes.map((n) => n.id)
 
     return nodes.map((node, nodeIndex) => {

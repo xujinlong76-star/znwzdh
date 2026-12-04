@@ -45,6 +45,18 @@ const nextConfig = {
   // 自研的 packages/* 与 apps/api 由 scripts/typecheck.mjs 单独检查。
   typescript: { ignoreBuildErrors: false },
 
+  // React Compiler 分批开启（2026-12-04 试点第一批）：Next 16.4 顶层 reactCompiler
+  // 已稳定；annotation 模式只编译带 "use memo" 的组件/hook，按目录逐批推进，
+  // 批次与门禁口径见 docs/REACT-COMPILER-ROLLOUT-2026-12-04.md。
+  // enablePreserveExistingMemoizationGuarantees 显式 true：保留既有手写
+  // useMemo/useCallback/memo 的语义保证（官方建议显式设置，避免实现默认值漂移）。
+  reactCompiler: {
+    compilationMode: 'annotation',
+    environment: {
+      enablePreserveExistingMemoizationGuarantees: true,
+    },
+  },
+
   // 不在构建期跑 ESLint。Next 16 起 next build 不再内置 lint，`next lint`
   // 命令与 next.config 的 eslint 键都被移除——门禁没有因此缺失：
   // CI 的 test-web job 单独执行 `eslint .`（ESLint CLI + eslint-config-next@16

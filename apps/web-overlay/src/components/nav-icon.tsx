@@ -33,6 +33,7 @@ function isIconLike(value: unknown): value is LucideIcon {
 }
 
 export function NavIcon({ name, className }: { name: string; className?: string }) {
+  "use memo"
   const [Icon, setIcon] = useState<LucideIcon>(() => resolveNavIcon(name) ?? NAV_ICON_FALLBACK)
 
   useEffect(() => {

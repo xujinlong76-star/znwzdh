@@ -38,6 +38,7 @@ let app: Awaited<ReturnType<typeof buildServer>>;
 let categoryId = "";
 let siteId = "";
 let personalWriteToken = "";
+let personalReadToken = "";
 let instanceWriteToken = "";
 
 const headersFor = (identity: string) => ({
@@ -48,7 +49,7 @@ const bearer = (token: string) => ({ authorization: "Bearer " + token });
 
 let seq = 0;
 const inject = (opts: {
-  method: "GET" | "POST" | "PATCH" | "DELETE";
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   url: string;
   headers?: Record<string, string>;
   payload?: unknown;
@@ -76,6 +77,15 @@ beforeAll(async () => {
   });
   expect(created.statusCode, JSON.stringify(created.json())).toBe(200);
   personalWriteToken = (created.json() as { token: string }).token;
+
+  // 个人只读令牌：用于验证用户域写接口不能把 public scope 当作写权限。
+  personalReadToken = "nh_user_boundary_read_token";
+  await ctx.repo.createApiToken({
+    name: "boundary-personal-read",
+    tokenHash: hashToken(personalReadToken),
+    scopes: "read",
+    ownerIdentity: USER,
+  });
 
   // 实例令牌：owner 为空，等价于运维/扩展用的实例级凭据
   instanceWriteToken = "nh_instance_boundary_write_token";
@@ -135,5 +145,73 @@ describe("个人令牌不得越权到实例写面", () => {
       payload: { kind: "purge_trash", payload: { olderThanDays: 1 } },
     });
     expect(res.statusCode).toBe(403);
+  });
+});
+
+
+describe("个人只读令牌不得写工作空间与 AI 配置", () => {
+  it("只读令牌仍可读取工作空间和个人 AI 配置", async () => {
+    const headers = bearer(personalReadToken);
+    expect((await inject({ method: "GET", url: "/api/workspaces", headers })).statusCode).toBe(200);
+    expect((await inject({ method: "GET", url: "/api/user/ai/config", headers })).statusCode).toBe(200);
+  });
+
+  it("只读令牌创建工作空间 → 403，且没有写入", async () => {
+    const res = await inject({
+      method: "POST",
+      url: "/api/workspaces",
+      headers: bearer(personalReadToken),
+      payload: { name: "只读令牌不应创建的空间", type: "team" },
+    });
+    expect(res.statusCode).toBe(403);
+    expect(await ctx.repo.getWorkspaceBlob("workspaces:" + USER)).toBeNull();
+  });
+
+  it("只读令牌添加或移除成员 → 403", async () => {
+    const headers = bearer(personalReadToken);
+    const add = await inject({
+      method: "POST",
+      url: "/api/workspaces/ws-personal/members",
+      headers,
+      payload: { username: "read-token-member", role: "member" },
+    });
+    expect(add.statusCode).toBe(403);
+
+    const remove = await inject({
+      method: "DELETE",
+      url: "/api/workspaces/ws-personal/members/usr-member-1",
+      headers,
+    });
+    expect(remove.statusCode).toBe(403);
+    expect(await ctx.repo.getWorkspaceBlob("ws_members:" + USER + ":ws-personal")).toBeNull();
+  });
+
+  it("只读令牌修改或删除个人 AI 配置 → 403，且配置未落库", async () => {
+    const headers = bearer(personalReadToken);
+    const put = await inject({
+      method: "PUT",
+      url: "/api/user/ai/config",
+      headers,
+      payload: {},
+    });
+    expect(put.statusCode).toBe(403);
+
+    const del = await inject({
+      method: "DELETE",
+      url: "/api/user/ai/config",
+      headers,
+    });
+    expect(del.statusCode).toBe(403);
+    expect(await ctx.repo.getUserLlmConfig(USER)).toBeNull();
+  });
+
+  it("个人 write 令牌仍可创建自己的工作空间", async () => {
+    const res = await inject({
+      method: "POST",
+      url: "/api/workspaces",
+      headers: bearer(personalWriteToken),
+      payload: { name: "写令牌允许创建的空间", type: "team" },
+    });
+    expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
   });
 });

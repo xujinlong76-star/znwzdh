@@ -8,7 +8,7 @@ import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import { z } from "zod";
 import { randomBytes } from "node:crypto";
 import type { AppContext } from "../context.ts";
-import { identityTrusted, requestIdentityOf, resolveCanonicalIdentity, notFound, unauthorized, forbidden, conflict } from "./shared.ts";
+import { identityTrusted, requestIdentityOf, resolveCanonicalIdentity, notFound, unauthorized, forbidden, conflict, userDomainWriteAllowed } from "./shared.ts";
 import {
   checkWorkspacePermission,
   type Workspace,
@@ -217,6 +217,7 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
   }, async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
     if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
+    if (!userDomainWriteAllowed(req as never)) return forbidden(reply, "当前令牌为只读，无法创建工作空间");
     if (!rawIdentity) return unauthorized(reply, "缺少 userId 或 anonId");
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
 
@@ -438,6 +439,7 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
   app.post("/api/workspaces/:id/members", { config: { scope: "public" } }, async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
     if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
+    if (!userDomainWriteAllowed(req as never)) return forbidden(reply, "当前令牌为只读，无法管理工作空间成员");
     if (!rawIdentity) return unauthorized(reply, "缺少 userId 或 anonId");
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
 
@@ -524,6 +526,7 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
   app.delete("/api/workspaces/:id/members/:userId", { config: { scope: "public" } }, async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
     if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
+    if (!userDomainWriteAllowed(req as never)) return forbidden(reply, "当前令牌为只读，无法管理工作空间成员");
     if (!rawIdentity) return unauthorized(reply, "缺少 userId 或 anonId");
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
 

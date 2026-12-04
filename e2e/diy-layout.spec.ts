@@ -116,6 +116,23 @@ async function getCardIdsInBlock(block: Locator): Promise<string[]> {
 }
 
 /**
+ * 展开区块内全部子分类（渐进渲染下折叠子分类只渲染前 N 张卡，
+ * 直接数 DOM 卡片会低估真实数量——3.3 实测批量移动成功后 dst 渲染计数不变）。
+ * 计数类断言前先展开，使 DOM 计数等于数据计数。
+ */
+async function expandAllSubcategoriesInBlock(page: Page, block: Locator) {
+  for (let round = 0; round < 4; round++) {
+    const expandBtns = block.getByRole('button', { name: /展开全部/ });
+    const count = await expandBtns.count();
+    if (count === 0) break;
+    for (let i = 0; i < count; i++) {
+      await expandBtns.nth(i).click().catch(() => {});
+    }
+    await page.waitForTimeout(250);
+  }
+}
+
+/**
  * 展开区块内全部子组的「展开全部」截断。
  * 子组默认只渲染前 N 张（navigation-category-section 的 slice limit），
  * 扩站后子组站点数超过 limit 时，DOM 卡片计数与真实站点数脱钩：
@@ -728,11 +745,24 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     const srcBlock = page.getByTestId('layout-block').nth(0);
     const dstBlock = page.getByTestId('layout-block').nth(1);
 
+    // 计数断言以数据为准：先展开两区块全部子分类，避免折叠渲染低估 DOM 计数
+    await expandAllSubcategoriesInBlock(page, srcBlock);
+    await expandAllSubcategoriesInBlock(page, dstBlock);
+
     const srcBefore = await getCardIdsInBlock(srcBlock);
     const dstBefore = await getCardIdsInBlock(dstBlock);
     expect(srcBefore.length).toBeGreaterThanOrEqual(4);
 
     // 1) Alt+拉框覆盖前 2+ 张卡片。
+    // arrange 后页面停在深滚动位置（实测 scrollY≈7217），源区块在视口上方：
+    // boundingBox 的 y 为负，mouse 按负坐标按下命中 HTML 根元素，框选层
+    // root.contains 不成立、选框永不出现。区块比视口高，scrollIntoViewIfNeeded
+    // 只滚到区块边缘、card0 仍在视口外；把 card0 本身滚到视口中央再取坐标。
+    await srcBlock
+      .getByTestId('site-card')
+      .nth(0)
+      .evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior }));
+    await page.waitForTimeout(250);
     // 无 Alt 时起点必须落在非交互空白处：区块头是区块拖拽抓手、卡片左上角
     // 有拖拽把手，满屏卡片的空隙起手极易误触拖拽（marquee 在拖拽层激活时
     // 直接放弃，marquee-box 永不出现）。产品为此支持 Alt+任意位置起手框选
@@ -797,6 +827,8 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     await page.waitForTimeout(250);
 
     // 校验所有选中项一次性移入目标分类且保持相对顺序
+    await expandAllSubcategoriesInBlock(page, srcBlock);
+    await expandAllSubcategoriesInBlock(page, dstBlock);
     const srcAfter = await getCardIdsInBlock(srcBlock);
     const dstAfter = await getCardIdsInBlock(dstBlock);
     expect(srcAfter.length).toBe(srcBefore.length - selectedIds.length);

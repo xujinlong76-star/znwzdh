@@ -135,8 +135,9 @@ const metrics = {
    */
   testFiles: (() => {
     try {
-      const out = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-      return out.split("\n").filter((f) => /\.(test|spec)\.(ts|tsx|mjs)$/.test(f)).length;
+      // -z + quotepath=false：中文路径不被引号转义（转义后行尾是引号，正则会漏数）。
+      const out = execFileSync("git", ["-c", "core.quotepath=false", "ls-files", "-z"], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+      return out.split("\0").filter((f) => /\.(test|spec)\.(ts|tsx|mjs)$/.test(f)).length;
     } catch {
       return countFilesIn(".", (n) => /\.(test|spec)\.(ts|tsx|mjs)$/.test(n), { includeTestDirs: true });
     }

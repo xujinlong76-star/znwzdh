@@ -23,6 +23,7 @@ import type { AppContext } from "./context.ts";
 import { assertRestoreStagingPath } from "./restore-staging.ts";
 import { runMcpAuditReconciliation } from "./jobs/tasks/mcp-audit-reconciliation.task.ts";
 import { indexSitesBatch } from "./index-site.ts";
+import { recordPurgedSiteIds } from "./storage.ts";
 import { indexPluginsBatch, indexItemFromManifest } from "./index-plugin.ts";
 import { ADMIN_NOTIFICATION_IDENTITY } from "./notifications.ts";
 import {
@@ -2083,6 +2084,16 @@ export class JobRunner {
     // 仓储返回被物理清掉的站点 id：向量表由 API 层的 vector store 持有，
     // 不在 purgeSite 的事务里，因此这里按 id 同步删除，避免向量继续占 KNN 的 top-N 名额。
     const { purged, ids } = await this.ctx.repo.purgeExpiredDeletedSites(ms);
+    if (ids.length > 0) {
+      // 墓碑：这条定时路径没有逐站 audit 行（只有一条 purge_trash 计数事件），
+      // 不写墓碑的话这些站会在下一次种子运行被增量补录复活。
+      await recordPurgedSiteIds(this.ctx, ids).catch((err) => {
+        console.error("[navhub-job] 回收站清理后墓碑写入失败（该批 id 无审计兜底）", {
+          count: ids.length,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+    }
     if (ids.length > 0 && this.ctx.vectors) {
       await this.ctx.vectors.remove(ids).catch((err) => {
         console.warn("[navhub-job] 回收站清理后同步删除向量失败", {

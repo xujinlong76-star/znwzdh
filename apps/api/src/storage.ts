@@ -742,6 +742,373 @@ export async function writeNavigationData(
   return result;
 }
 
+/**
+ * 文件新增站增量补录（2026-11-30，修 392 vs 388 四站缺口的根因）。
+ *
+ * 根因：基线导入只在库空时整包灌（runBaselineImport 的 skipped_existing
+ * 纪律），之后文件新增的站没有任何代码路径能进已有库；syncMovedSiteUrls
+ * 只修已入库站点的 URL，注释明文写着「文件新增的 id 也不插入」。
+ * 2026-11-26 文件进了 4 个短剧创作者站 + 1 个叶子类目，线上库从此恒差 4 站，
+ * ai-finder「做 AI 短剧」第六步也因此在线上恒为空。
+ *
+ * 本函数只做加法，纪律与 writeNavigationData 的全量对齐正好相反：
+ *   - 只插「文件里有、库里（未删除行）没有」的站；已入库的行一个字段都不动；
+ *   - 文件里有、库里没有、但在回收站里的站不插也不复活——那是管理员删站，
+ *     与「文件新增」的区别就靠回收站这一道线（listDeletedSiteIds）；
+ *   - 只建插入站点所属的、库里缺失的类目（父先于子，祖先链一并补齐）；
+ *     已有类目不动；
+ *   - 插入后与写回同口径做标签同步、向量重建与分面回填（只针对新行），
+ *     并派生导航分片，否则首页读分片看不到新站；
+ *   - 候选数超过上限时一个都不写，避免一份失控的文件把库灌爆；
+ *     调用方把 overCap 如实记进基线标记。
+ */
+/**
+ * 已彻底删除（purge）站点的墓碑文档（2026-11-30，复审 M1）。
+ *
+ * 为什么需要它：purge 是物理 DELETE，行已不存在，回收站（listDeletedSiteIds）
+ * 与活行表都看不到它；若只靠这两道线，管理员明确「彻底删除」的站会在下一次
+ * 种子运行时被增量补录原样插回。墓碑是唯一的 durable 记录。
+ *
+ * 写入方（两条 purge 路径都要写，缺一不可）：
+ *   - 手动永久删除：routes/trash.ts `DELETE /api/trash/:id`；
+ *   - 定时清理：jobs.ts `runPurgeTrash`（超过 30 天的软删站）。
+ * 另有一道兜底：改动之前的手动 purge 已在 `audit_logs` 里留了 `site.purge`
+ * 行（target=id），补录时一并查（见 readPurgedSiteIds）。
+ *
+ * 残留缺口（诚实记录）：改动之前由定时清理 purge 的站无任何记录，无法追溯；
+ * `audit_logs` 的 rollup 聚合会删明细，但墓碑文档本身不受保留任务影响。
+ * 墓碑是只增集合：一个 id 一旦 purge 就永久不复活，恢复只能由管理员在文件
+ * 里改 id 后重新入库（新 id 不在墓碑里）。
+ */
+export const PURGED_SITE_IDS_PATH = "purged-site-ids.json";
+
+/** 把一批刚 purge 的 id 追加进墓碑文档（尽力而为：调用方自行决定失败时是否阻断主操作）。 */
+export async function recordPurgedSiteIds(ctx: AppContext, ids: string[]): Promise<void> {
+  const clean = [...new Set(ids.filter(Boolean))];
+  if (clean.length === 0) return;
+  const existing = await readPurgedSiteIds(ctx);
+  const merged = new Set([...existing, ...clean]);
+  await writeStoragePath(ctx, PURGED_SITE_IDS_PATH, JSON.stringify({ version: 1, ids: [...merged] }));
+}
+
+/** 读出全部已 purge 的 id：墓碑文档 ∪ audit_logs 里的 site.purge 行；任一源读失败时按空集处理并记日志。 */
+export async function readPurgedSiteIds(ctx: AppContext): Promise<Set<string>> {
+  const out = new Set<string>();
+  try {
+    const doc = (await readStoragePath(ctx, PURGED_SITE_IDS_PATH)) as { ids?: unknown } | null;
+    if (doc && Array.isArray(doc.ids)) {
+      for (const id of doc.ids) if (typeof id === "string" && id) out.add(id);
+    }
+  } catch (err) {
+    console.warn("[storage] 墓碑文档读取失败（按空集处理）:", err);
+  }
+  try {
+    const rows = (await ctx.repo.raw(
+      "SELECT DISTINCT target FROM audit_logs WHERE action = 'site.purge' AND target IS NOT NULL",
+    )) as unknown as Array<{ target: string }>;
+    for (const r of rows) if (typeof r.target === "string" && r.target) out.add(r.target);
+  } catch (err) {
+    console.warn("[storage] purge 审计读取失败（按空集处理）:", err);
+  }
+  return out;
+}
+
+/**
+ * 文件新增站增量补录（2026-11-30，修 392 vs 388 四站缺口的根因）。
+ *
+ * 根因：基线导入只在库空时整包灌（runBaselineImport 的 skipped_existing
+ * 纪律），之后文件新增的站没有任何代码路径能进已有库；syncMovedSiteUrls
+ * 只修已入库站点的 URL，注释明文写着「文件新增的 id 也不插入」。
+ * 2026-11-26 文件进了 4 个短剧创作者站 + 1 个叶子类目，线上库从此恒差 4 站，
+ * ai-finder「做 AI 短剧」第六步也因此在线上恒为空。
+ *
+ * 本函数只做加法，纪律与 writeNavigationData 的全量对齐正好相反：
+ *   - 只插「文件里有、库里（未删除行）没有」的站；已入库的行一个字段都不动；
+ *   - 文件里有、库里没有、但在回收站里的站不插也不复活——那是管理员删站，
+ *     与「文件新增」的区别就靠回收站这一道线（listDeletedSiteIds）；
+ *   - 文件里有、库里没有、且已被彻底删除（purge）的站也不复活——靠墓碑文档
+ *     与 site.purge 审计区分（M1；purge 是物理删除，回收站看不到它）；
+ *   - 只建插入站点所属的、库里缺失的类目（父先于子，祖先链一并补齐）；
+ *     已有类目不动；同父同名标题的类目复用库里已有的那行（M2，复用是
+ *     createCategory 同款「同级标题唯一」口径，见 assertNoSiblingTitleClash），
+ *     而不是让整批因一次抛错回滚；
+ *   - URL 撞活行、或文件内重复 id/URL 的候选行单独跳过并记入结果（M3），
+ *     不让一行坏数据拖垮整批；文件内重复 id 以后出现的为准（与写回一致）；
+ *   - 插入后与写回同口径做标签同步、向量重建与分面回填（只针对新行），
+ *     并派生导航分片，否则首页读分片看不到新站；提交后步骤失败记 error 日志
+ *     并写进结果（M4），不再假装「下次补录会重试」——已入库的站下次补录
+ *     不再进入候选，缺口只能由下一次全量写回修；
+ *   - 候选数超过上限时一个都不写，避免一份失控的文件把库灌爆；
+ *     调用方把 overCap 如实记进基线标记。
+ */
+export interface MissingSiteBackfillResult {
+  /** 本次新建的类目数（只建插入站点所属的、库里缺失的类目） */
+  categoriesCreated: number;
+  /** 本次插入的站点数 */
+  sitesInserted: number;
+  /** 文件里有、库里没有、但在回收站里的站点：管理员删站，不复活 */
+  skippedDeleted: Array<{ id: string; title: string }>;
+  /** 文件里有、库里没有、但已被彻底删除（purge）的站点：墓碑/audit 命中，不复活 */
+  skippedPurged: Array<{ id: string; title: string }>;
+  /** URL 撞活行、或与同批候选重复的站点：单独跳过，不拖垮整批 */
+  skippedUrlConflict: Array<{ id: string; title: string; url: string; reason: "live" | "batch" }>;
+  /** 所属类目无法解析的站点（父类目缺失等）：单独跳过，不入库悬空 category_id */
+  skippedOrphan: Array<{ id: string; title: string; reason: string }>;
+  /** 同父同名标题复用了库里已有的类目（fileId → existingId） */
+  reusedCategories: Array<{ fileId: string; existingId: string; title: string }>;
+  /** 提交后步骤失败的站点（tags/index/facets/read）：站已入库，缺口留待下一次全量写回 */
+  postCommitFailures: Array<{ id: string; step: "tags" | "index" | "facets" | "read" }>;
+  /** 本次比对的文件站点数（文件内重复 id 去重后） */
+  checked: number;
+  /** 本次待插入的站点数（文件新增、且不在回收站/墓碑里、无 URL 冲突）；超上限时即触发 overCap 的那个数 */
+  pendingInsert: number;
+  /** 插入候选数超过上限时为 true，本次一个都没写 */
+  overCap: boolean;
+}
+
+export async function backfillMissingNavigationSites(
+  ctx: AppContext,
+  data: NsNavigationData,
+  opts: { maxSites?: number } = {},
+): Promise<MissingSiteBackfillResult> {
+  const maxSites = opts.maxSites ?? 100;
+  const input = Array.isArray(data?.navigationItems) ? data.navigationItems : [];
+
+  // 文件站点（带所属类目与标签）与类目树：遍历口径与 writeNavigationData 一致，
+  // fileCats 按文件顺序先顶级后二级，父类目恒先于子类目出现；sort 口径也与写回
+  // 一致（每建一个类目 catSort++，顶级与二级共用同一序列）。
+  // 文件内重复 id：站点以后出现的为准（与写回「后出现的覆盖先出现的」一致），
+  // 类目以先出现的为准（建一次即可）。
+  const fileSitesById = new Map<string, { row: ReturnType<typeof snapshotSiteWrite>; tags: string[] }>();
+  const fileCatsById = new Map<string, { id: string; title: string; icon?: string; description?: string; parentId?: string; sort: number }>();
+  const fileCats: Array<{ id: string; title: string; icon?: string; description?: string; parentId?: string; sort: number }> = [];
+  let catSort = 0;
+  for (const top of input) {
+    if (!top.id) continue;
+    if (!fileCatsById.has(top.id)) {
+      const cat = { id: top.id, title: top.title, icon: top.icon, description: top.description, sort: catSort };
+      fileCatsById.set(top.id, cat);
+      fileCats.push(cat);
+    }
+    catSort++;
+    let itemSort = 0;
+    for (const item of top.items ?? []) {
+      if (!item.id) continue;
+      fileSitesById.set(item.id, { row: snapshotSiteWrite(item, top.id, itemSort++), tags: Array.isArray(item.tags) ? item.tags : [] });
+    }
+    for (const sub of top.subCategories ?? []) {
+      if (!sub.id) continue;
+      if (!fileCatsById.has(sub.id)) {
+        const cat = { id: sub.id, title: sub.title, icon: sub.icon, description: sub.description, parentId: top.id, sort: catSort };
+        fileCatsById.set(sub.id, cat);
+        fileCats.push(cat);
+      }
+      catSort++;
+      itemSort = 0;
+      for (const item of sub.items ?? []) {
+        if (!item.id) continue;
+        fileSitesById.set(item.id, { row: snapshotSiteWrite(item, sub.id, itemSort++), tags: Array.isArray(item.tags) ? item.tags : [] });
+      }
+    }
+  }
+  const fileSites = [...fileSitesById.values()];
+
+  const liveRows = (await ctx.repo.raw("SELECT id, url FROM sites WHERE deleted_at IS NULL")) as unknown as Array<{ id: string; url: string }>;
+  const liveIds = new Set(liveRows.map((r) => r.id));
+  const liveUrls = new Set(liveRows.map((r) => r.url));
+  const missing = fileSites.filter((s) => !liveIds.has(s.row.id));
+
+  // 回收站（软删）与墓碑/audit（彻底删除）是两道不同的线，都不复活。
+  const deletedIds =
+    missing.length > 0 ? await ctx.repo.listDeletedSiteIds(missing.map((s) => s.row.id)) : new Set<string>();
+  const skippedDeleted = missing.filter((s) => deletedIds.has(s.row.id)).map((s) => ({ id: s.row.id, title: s.row.title }));
+  const purgedIds = missing.length > 0 ? await readPurgedSiteIds(ctx) : new Set<string>();
+  const skippedPurged = missing
+    .filter((s) => !deletedIds.has(s.row.id) && purgedIds.has(s.row.id))
+    .map((s) => ({ id: s.row.id, title: s.row.title }));
+  const purgedIdSet = new Set(skippedPurged.map((s) => s.id));
+  const candidates = missing.filter((s) => !deletedIds.has(s.row.id) && !purgedIdSet.has(s.row.id));
+
+  // URL 冲突单独跳过：撞活行、或与同批已接受的候选重复（先出现的为准）。
+  const skippedUrlConflict: MissingSiteBackfillResult["skippedUrlConflict"] = [];
+  const seenUrls = new Set<string>();
+  const toInsert: typeof candidates = [];
+  for (const s of candidates) {
+    if (liveUrls.has(s.row.url)) {
+      skippedUrlConflict.push({ id: s.row.id, title: s.row.title, url: s.row.url, reason: "live" });
+    } else if (seenUrls.has(s.row.url)) {
+      skippedUrlConflict.push({ id: s.row.id, title: s.row.title, url: s.row.url, reason: "batch" });
+    } else {
+      seenUrls.add(s.row.url);
+      toInsert.push(s);
+    }
+  }
+
+  const emptyResult = (overCap: boolean): MissingSiteBackfillResult => ({
+    categoriesCreated: 0,
+    sitesInserted: 0,
+    skippedDeleted,
+    skippedPurged,
+    skippedUrlConflict,
+    skippedOrphan: [],
+    reusedCategories: [],
+    postCommitFailures: [],
+    checked: fileSites.length,
+    pendingInsert: toInsert.length,
+    overCap,
+  });
+  if (toInsert.length > maxSites) return emptyResult(true);
+
+  // 类目解析（M2 复用 + M5 孤儿守卫）：
+  //   - 库里已有该 id → 沿用；
+  //   - 否则同父同名标题已存在 → 复用库里那行（文件 id 只作映射键，不再建类目）；
+  //   - 否则待建。fileCats 顺序保证父先于子，复用的父 id 会传给子类目作 parentId。
+  const existingCats = await ctx.repo.listCategories();
+  const existingCatIds = new Set(existingCats.map((c) => c.id));
+  const siblingKey = (parentId: string | null, title: string) => `${parentId ?? ""}\0${(title ?? "").trim()}`;
+  const siblingMap = new Map(existingCats.map((c) => [siblingKey(c.parentId ?? null, c.title), c]));
+  const effectiveCatId = new Map<string, string>();
+  const reusedCategories: MissingSiteBackfillResult["reusedCategories"] = [];
+  for (const c of fileCats) {
+    if (existingCatIds.has(c.id)) {
+      effectiveCatId.set(c.id, c.id);
+      continue;
+    }
+    const effParent = c.parentId ? (effectiveCatId.get(c.parentId) ?? c.parentId) : null;
+    const sibling = siblingMap.get(siblingKey(effParent, c.title));
+    if (sibling && sibling.id !== c.id) {
+      effectiveCatId.set(c.id, sibling.id);
+      reusedCategories.push({ fileId: c.id, existingId: sibling.id, title: c.title });
+    } else {
+      effectiveCatId.set(c.id, c.id);
+    }
+  }
+
+  // 待建类目：插入站点所属的、库里缺失且未被复用的类目，祖先链一并补齐。
+  // 父守卫（M5 纵深防御）：待建类目的父必须已在库里、或同批待建（父先于子，
+  // 文件结构上父恒为包围它的顶级，正常走不到这里）；父解析不到的类目跳过，
+  // 其站点一并跳过，不入库悬空 category_id。
+  const fileCatById = new Map(fileCats.map((c) => [c.id, c]));
+  const neededFileCatIds = new Set<string>();
+  for (const s of toInsert) {
+    let cur: string | undefined = s.row.categoryId;
+    while (cur) {
+      const eff = effectiveCatId.get(cur);
+      if (!eff || existingCatIds.has(eff) || eff !== cur) break;
+      neededFileCatIds.add(cur);
+      cur = fileCatById.get(cur)?.parentId;
+    }
+  }
+  const skippedOrphan: MissingSiteBackfillResult["skippedOrphan"] = [];
+  const skippedOrphanCatIds = new Set<string>();
+  const creatableCatIds = new Set<string>();
+  for (const c of fileCats) {
+    if (!neededFileCatIds.has(c.id)) continue;
+    const effParent = c.parentId ? effectiveCatId.get(c.parentId) : undefined;
+    const parentOk =
+      !c.parentId || !effParent || existingCatIds.has(effParent) || creatableCatIds.has(effParent);
+    if (!parentOk) {
+      skippedOrphanCatIds.add(c.id);
+      skippedOrphan.push({ id: c.id, title: c.title, reason: `父类目 ${c.parentId} 不在文件与库里` });
+      continue;
+    }
+    creatableCatIds.add(c.id);
+  }
+  const catsToCreate = fileCats.filter((c) => creatableCatIds.has(c.id));
+
+  // 站点所属类目最终校验：有效类目必须已在库里、或同批新建、或被复用；
+  // 否则跳过该站（悬空 category_id 的表无外键，导航看不到它，不如不上报）。
+  const finalToInsert: typeof toInsert = [];
+  for (const s of toInsert) {
+    const eff = effectiveCatId.get(s.row.categoryId);
+    if (!eff || (!existingCatIds.has(eff) && !creatableCatIds.has(eff))) {
+      skippedOrphan.push({ id: s.row.id, title: s.row.title, reason: `所属类目 ${s.row.categoryId} 无法解析` });
+      continue;
+    }
+    finalToInsert.push(s);
+  }
+
+  let categoriesCreated = 0;
+  if (finalToInsert.length > 0) {
+    await ctx.repo.withTransaction(async () => {
+      for (const c of catsToCreate) {
+        const effParent = c.parentId ? effectiveCatId.get(c.parentId) : undefined;
+        await ctx.repo.createCategory({
+          id: c.id,
+          title: c.title,
+          icon: c.icon ?? null,
+          description: c.description ?? null,
+          ...(effParent ? { parentId: effParent } : {}),
+          sort: c.sort,
+          source: "navsphere",
+        });
+        categoriesCreated++;
+      }
+      await ctx.repo.insertSitesBulk(
+        finalToInsert.map((s) => ({
+          ...s.row,
+          categoryId: effectiveCatId.get(s.row.categoryId) ?? s.row.categoryId,
+          source: "navsphere",
+        })),
+        { hydrate: false },
+      );
+    });
+  }
+
+  // 提交后与写回同口径：标签同步、向量重建、分面回填，只针对新行。
+  // 失败不回滚已提交的站点，但必须记 error 日志并写进结果（M4）——
+  // 已入库的站下次补录不再进入候选，缺口不会自动重试，只能由下一次全量写回修。
+  const postCommitFailures: MissingSiteBackfillResult["postCommitFailures"] = [];
+  for (const s of finalToInsert) {
+    if (s.tags.length > 0) {
+      await ctx.repo.setSiteTags(s.row.id, s.tags).catch((err) => {
+        console.error(`[storage] 增量补录标签同步失败（站已入库，缺口留待下一次全量写回）: ${s.row.id}`, err);
+        postCommitFailures.push({ id: s.row.id, step: "tags" });
+      });
+    }
+  }
+  if (finalToInsert.length > 0) {
+    let fresh: Awaited<ReturnType<typeof ctx.repo.getSitesByIds>> | null = null;
+    try {
+      fresh = await ctx.repo.getSitesByIds(finalToInsert.map((s) => s.row.id));
+    } catch (err) {
+      console.error("[storage] 增量补录提交后重读失败（站已入库，向量与分面留待下一次全量写回）:", err);
+      for (const s of finalToInsert) postCommitFailures.push({ id: s.row.id, step: "read" });
+    }
+    if (fresh && fresh.size > 0) {
+      const items = [...fresh.values()].map((s) => ({ id: s.id, title: s.title, description: s.description ?? null, url: s.url }));
+      await indexSitesBatch(ctx, items).catch((err) => {
+        console.error("[storage] 增量补录向量重建失败（站已入库，缺口留待下一次全量写回）:", err);
+        for (const s of finalToInsert) postCommitFailures.push({ id: s.row.id, step: "index" });
+      });
+      try {
+        const facetReport = await backfillDerivedFacets(ctx, [...fresh.values()]);
+        if (facetReport.filledPricing > 0 || facetReport.filledPlatform > 0) {
+          console.info(`[storage] 增量补录分面回填：${formatFacetBackfillReport(facetReport)}`);
+        }
+      } catch (err) {
+        console.error("[storage] 增量补录分面回填失败（站已入库，缺口留待下一次全量写回）:", err);
+        for (const s of finalToInsert) postCommitFailures.push({ id: s.row.id, step: "facets" });
+      }
+    }
+    await ensureNavigationShardsFresh(ctx, { forceRebuildSnapshot: true });
+  }
+
+  return {
+    categoriesCreated,
+    sitesInserted: finalToInsert.length,
+    skippedDeleted,
+    skippedPurged,
+    skippedUrlConflict,
+    skippedOrphan,
+    reusedCategories,
+    postCommitFailures,
+    checked: fileSites.length,
+    pendingInsert: finalToInsert.length,
+    overCap: false,
+  };
+}
+
 let inFlightNavShardsPromise: Promise<boolean> | null = null;
 
 /**

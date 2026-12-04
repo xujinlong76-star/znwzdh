@@ -29,6 +29,16 @@
  * 文件值（与全新部署直接导文件一致）；想关掉它设
  * NAVHUB_BASELINE_URL_SYNC=0。每次结论写进 urlSync 段，随标记落库。
  *
+ * 文件新增站增量补录（2026-11-30 根治 392 vs 388 缺口）：URL 同步只修
+ * 已入库的行，文件新增的 id 从没有入口进已有库——2026-11-26 文件进了
+ * 4 个短剧创作者站 + 1 个叶子类目，线上库从此恒差 4 站。于是导航段为
+ * `skipped_existing` 时再跑一遍 backfillMissingNavigationSites：只插
+ * 「文件里有、库里没有、且不在回收站/墓碑里」的站（回收站 = 管理员软删站，
+ * 墓碑 = 已彻底删除站，两者都不复活）及其缺失的所属类目，已入库的行一个
+ * 字段都不动；候选数超过
+ * NAVHUB_BASELINE_BACKFILL_MAX（默认 100）时一个都不写；想关掉它设
+ * NAVHUB_BASELINE_BACKFILL=0。每次结论写进 backfill 段，随标记落库。
+ *
  * 结果标记：每次种子运行结束都把本次基线检查的结论写成一份普通存储文档
  * `baseline-import.json`（kv:doc:），后台「数据管理」页据此展示灌入状态；
  * 标记只是账本，不是闸门——闸门永远只看真实数据（站点数 / KV 是否存在），
@@ -48,6 +58,7 @@ import { fileURLToPath } from "node:url";
 import { resolveSiteIcon } from "@navhub/core";
 import type { AppContext } from "./context.ts";
 import {
+  backfillMissingNavigationSites,
   countVideoDocItems,
   readKv,
   writeNavigationData,
@@ -90,8 +101,57 @@ export interface BaselineImportResult {
   videos: BaselineSectionResult;
   /** 已有库的 URL 漂移修复结论（见 syncMovedSiteUrls） */
   urlSync: UrlSyncResult;
+  /** 文件新增站增量补录结论（见 backfillMissingNavigationSites） */
+  backfill: BackfillResult;
   /** 结论标记是否成功落库（A9 后台页靠它展示；落不了不影响数据本身） */
   markerWritten: boolean;
+}
+
+/** 增量补录的结论状态 */
+export type BackfillStatus =
+  | "backfilled" // 本次补插了 ≥1 站
+  | "none_missing" // 文件与库无差集，本次零写入
+  | "skipped_disabled" // NAVHUB_BASELINE_IMPORT=0 或 NAVHUB_BASELINE_BACKFILL=0
+  | "skipped_fresh" // 本次刚整包导入，无存量可补
+  | "skipped_too_many" // 候选数超过 NAVHUB_BASELINE_BACKFILL_MAX，本次一个都没写
+  | "missing_file" // 读不到 navigation.json
+  | "failed"; // 比对/写库出错
+
+export interface BackfillResult {
+  status: BackfillStatus;
+  /** 本次新建的类目数 */
+  categoriesCreated: number;
+  /** 本次插入的站点数 */
+  sitesInserted: number;
+  /** 文件里有、库里没有、但在回收站里的站点：管理员删站，本次不复活 */
+  skippedDeleted: Array<{ id: string; title: string }>;
+  /** 文件里有、库里没有、但已被彻底删除（purge）的站点：墓碑/audit 命中，本次不复活 */
+  skippedPurged: Array<{ id: string; title: string }>;
+  /** URL 撞活行、或与同批候选重复的站点：单独跳过 */
+  skippedUrlConflict: Array<{ id: string; title: string; url: string; reason: "live" | "batch" }>;
+  /** 所属类目无法解析的站点：单独跳过 */
+  skippedOrphan: Array<{ id: string; title: string; reason: string }>;
+  /** 同父同名标题复用了库里已有的类目 */
+  reusedCategories: Array<{ fileId: string; existingId: string; title: string }>;
+  /** 提交后步骤失败的站点（tags/index/facets/read）：站已入库，缺口留待下一次全量写回 */
+  postCommitFailures: Array<{ id: string; step: "tags" | "index" | "facets" | "read" }>;
+  /** 本次比对的文件站点数 */
+  checked: number;
+  /** 本次待插入的站点数（文件新增、且不在回收站/墓碑里、无 URL 冲突）；超上限时即触发 skipped_too_many 的那个数 */
+  pendingInsert: number;
+  error?: string;
+}
+
+/** 增量补录单次上限（NAVHUB_BASELINE_BACKFILL_MAX，非法值回退默认 100） */
+export function backfillMaxSites(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = env.NAVHUB_BASELINE_BACKFILL_MAX;
+  if (raw === undefined || raw.trim() === "") return 100;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) {
+    console.warn(`[baseline] NAVHUB_BASELINE_BACKFILL_MAX 非法值 ${JSON.stringify(raw)}，回退默认 100`);
+    return 100;
+  }
+  return Math.floor(n);
 }
 
 /** URL 同步修复的结论状态 */
@@ -148,9 +208,10 @@ export function collectFileSites(data: unknown): Array<{ id: string; title: stri
  * 只改 url 与 iconKey（iconKey 按 snapshotSiteWrite 同口径重算：文件 icon
  * 优先、否则按新地址推导；旧行若被人工改过自定义图标也会被拉回文件口径，
  * 与「文件是事实源」的既有语义一致）。不增、不删：文件里没有的旧行
- * （下架站、改名换 id 的旧行）不动；文件新增的 id 也不插入——插站是基线
- * 导入的职责，且种子无法区分「管理员删站」与「文件新增」，擅自插回会把
- * 删站复活。updateSite 会同步重建该行的全文/pinyin 索引，搜新地址可搜到。
+ * （下架站、改名换 id 的旧行）不动；文件新增的 id 也不插入——插站是
+ * backfillMissingNavigationSites 的职责（它用回收站区分「管理员删站」
+ * 与「文件新增」，本函数不碰那条线）。updateSite 会同步重建该行的
+ * 全文/pinyin 索引，搜新地址可搜到。
  */
 export async function syncMovedSiteUrls(
   ctx: AppContext,
@@ -291,6 +352,90 @@ export async function runBaselineImport(
     }
   }
 
+  /* ---------------- 文件新增站增量补录 ---------------- */
+  // 只在「库里已有站点、本次没重灌」时跑：刚灌入的库与文件天然一致，无可补；
+  // 导航导入失败时也跳过——库状态不明，不拿文件值乱写。
+  let backfill: BackfillResult;
+  if (disabled) {
+    backfill = { status: "skipped_disabled", categoriesCreated: 0, sitesInserted: 0, skippedDeleted: [], skippedPurged: [], skippedUrlConflict: [], skippedOrphan: [], reusedCategories: [], postCommitFailures: [], checked: 0, pendingInsert: 0 };
+  } else if (process.env.NAVHUB_BASELINE_BACKFILL === "0") {
+    // 显式关掉补录时不读文件：缺文件也不应报 missing_file。
+    backfill = { status: "skipped_disabled", categoriesCreated: 0, sitesInserted: 0, skippedDeleted: [], skippedPurged: [], skippedUrlConflict: [], skippedOrphan: [], reusedCategories: [], postCommitFailures: [], checked: 0, pendingInsert: 0 };
+  } else if (navigation.status === "imported") {
+    backfill = { status: "skipped_fresh", categoriesCreated: 0, sitesInserted: 0, skippedDeleted: [], skippedPurged: [], skippedUrlConflict: [], skippedOrphan: [], reusedCategories: [], postCommitFailures: [], checked: 0, pendingInsert: 0 };
+  } else if (navigation.status !== "skipped_existing") {
+    backfill = {
+      status: "failed",
+      categoriesCreated: 0,
+      sitesInserted: 0,
+      skippedDeleted: [],
+      skippedPurged: [],
+      skippedUrlConflict: [],
+      skippedOrphan: [],
+      reusedCategories: [],
+      postCommitFailures: [],
+      checked: 0,
+      pendingInsert: 0,
+      error: `导航基线导入失败（${navigation.status}），本次跳过增量补录`,
+    };
+  } else if (!navFile || !navFileCounts) {
+    backfill = { status: "missing_file", categoriesCreated: 0, sitesInserted: 0, skippedDeleted: [], skippedPurged: [], skippedUrlConflict: [], skippedOrphan: [], reusedCategories: [], postCommitFailures: [], checked: 0, pendingInsert: 0 };
+  } else {
+    try {
+      const maxSites = backfillMaxSites();
+      const filled = await backfillMissingNavigationSites(ctx, readJsonFile(navFile) as NavigationDoc, {
+        maxSites,
+      });
+      if (filled.overCap) {
+        backfill = {
+          status: "skipped_too_many",
+          categoriesCreated: 0,
+          sitesInserted: 0,
+          skippedDeleted: filled.skippedDeleted,
+          skippedPurged: filled.skippedPurged,
+          skippedUrlConflict: filled.skippedUrlConflict,
+          skippedOrphan: filled.skippedOrphan,
+          reusedCategories: filled.reusedCategories,
+          postCommitFailures: filled.postCommitFailures,
+          checked: filled.checked,
+          pendingInsert: filled.pendingInsert,
+          error: `文件新增 ${filled.pendingInsert} 站待补，超过上限 ${maxSites}，本次一个都没写`,
+        };
+        console.error(`[baseline] 错误：增量补录候选超上限，本次跳过（${backfill.error})`);
+      } else {
+        backfill = {
+          status: filled.sitesInserted > 0 || filled.categoriesCreated > 0 ? "backfilled" : "none_missing",
+          categoriesCreated: filled.categoriesCreated,
+          sitesInserted: filled.sitesInserted,
+          skippedDeleted: filled.skippedDeleted,
+          skippedPurged: filled.skippedPurged,
+          skippedUrlConflict: filled.skippedUrlConflict,
+          skippedOrphan: filled.skippedOrphan,
+          reusedCategories: filled.reusedCategories,
+          postCommitFailures: filled.postCommitFailures,
+          checked: filled.checked,
+          pendingInsert: filled.pendingInsert,
+        };
+        if (backfill.status === "backfilled") {
+          navigation = { ...navigation, count: (navigation.count ?? 0) + filled.sitesInserted };
+          log(
+            `[baseline] 增量补录：新建 ${filled.categoriesCreated} 个类目 / 补插 ${filled.sitesInserted} 个站点` +
+              (filled.skippedDeleted.length > 0 ? `（回收站 ${filled.skippedDeleted.length} 站未复活）` : "") +
+              (filled.skippedPurged.length > 0 ? `（已彻底删除 ${filled.skippedPurged.length} 站未复活）` : "") +
+              (filled.skippedUrlConflict.length > 0 ? `（URL 冲突 ${filled.skippedUrlConflict.length} 站跳过）` : "") +
+              (filled.skippedOrphan.length > 0 ? `（类目孤儿 ${filled.skippedOrphan.length} 站跳过）` : "") +
+              (filled.reusedCategories.length > 0 ? `（复用同名类目 ${filled.reusedCategories.length} 个）` : "") +
+              (filled.postCommitFailures.length > 0 ? `（提交后失败 ${filled.postCommitFailures.length} 项，留待全量写回）` : ""),
+          );
+        }
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      backfill = { status: "failed", categoriesCreated: 0, sitesInserted: 0, skippedDeleted: [], skippedPurged: [], skippedUrlConflict: [], skippedOrphan: [], reusedCategories: [], postCommitFailures: [], checked: 0, pendingInsert: 0, error: message };
+      console.error(`[baseline] 错误：增量补录失败（不影响种子主流程）：${message}`);
+    }
+  }
+
   /* ---------------- URL 漂移修复 ---------------- */
   // 只在「库里已有站点、本次没重灌」时跑：刚灌入的库与文件天然一致，无可修；
   // 导航导入失败时也跳过——库状态不明，不拿文件值乱写。
@@ -368,7 +513,7 @@ export async function runBaselineImport(
   /* ---------------- 结论标记 ---------------- */
   // 落库的标记不含 markerWritten 字段：文档能被读到本身就是「已写入」的证据，
   // 把结论写进返回值即可，没必要让标记自证。
-  const marker = { version: 1 as const, at, navigation, videos, urlSync };
+  const marker = { version: 1 as const, at, navigation, videos, urlSync, backfill };
   let markerWritten = false;
   try {
     await writeStoragePath(ctx, BASELINE_MARKER_PATH, JSON.stringify(marker));

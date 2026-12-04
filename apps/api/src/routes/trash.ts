@@ -7,6 +7,7 @@ import type { FastifyPluginAsync } from "fastify";
 
 import { indexSite } from "../index-site.ts";
 import type { AppContext } from "../context.ts";
+import { recordPurgedSiteIds } from "../storage.ts";
 
 export const trashRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
@@ -84,6 +85,12 @@ export const trashRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       // 尽力而为的附带操作：失败不影响主流程。
     });   // 永久删除才清向量
     await ctx.repo.audit({ ip: req.ip, actor: req.auth.actor, actorKind: req.auth.kind, action: "site.purge", target: id, diff: { url: deleted.url, title: deleted.title } });
+    // 墓碑：purge 是物理删除，行已不存在，增量补录靠它才不会把该站复活
+    // （audit 兜底会聚合，墓碑文档本身不受保留任务影响）；写失败只记日志，
+    // 不阻断本次删除——审计行仍在，补录的 audit 兜底能接住。
+    await recordPurgedSiteIds(ctx, [id]).catch((err) => {
+      req.log.error({ err, id }, "墓碑写入失败（audit 兜底仍在）");
+    });
     reply.code(204);
     return null;
   });

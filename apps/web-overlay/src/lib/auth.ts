@@ -163,6 +163,7 @@ interface RemoteSession {
   sid?: unknown
   issuedAt?: unknown
   passwordVersion?: unknown
+  provider?: unknown
 }
 
 /**
@@ -255,8 +256,12 @@ export async function verifyAdminSession(): Promise<AdminSessionResult | AdminSe
     const issuedAt = typeof remote.issuedAt === 'number' ? remote.issuedAt : undefined
     const passwordVersion = typeof remote.passwordVersion === 'number' ? remote.passwordVersion : undefined
 
-    // ④ 身份规范化
-    const identity = canonicalUserId({ id: user.id })
+    // ④ 身份规范化（provider 来自 better-auth account.provider_id：
+    //    邮箱用户 'credential' → 'credentials'；缺省会误加 github: 前缀串号）
+    const identity = canonicalUserId({
+      id: user.id,
+      provider: typeof remote.provider === 'string' ? remote.provider : null,
+    })
     if (!identity) return { ok: false as const, error: 'Unauthorized', status: 401 }
 
     // ⑤ 防串号（原 token.sub !== session.user.id 的等价断言）：api 侧已按

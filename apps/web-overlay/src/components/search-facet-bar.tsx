@@ -22,7 +22,7 @@ import { cn } from '@/lib/utils'
  * 桌面端恒展开。已选计数在折叠态标题行可见，不藏已生效的筛选。
  */
 
-export interface FacetOptionWithCount {
+interface FacetOptionWithCount {
   value: string
   label: string
   labelEn?: string
@@ -38,7 +38,7 @@ export interface FacetGroup {
   options: FacetOptionWithCount[]
 }
 
-export interface SearchFacetBarProps {
+interface SearchFacetBarProps {
   groups: FacetGroup[]
   q: string
   tag: string | null

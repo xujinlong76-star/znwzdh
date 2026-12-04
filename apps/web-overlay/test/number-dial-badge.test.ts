@@ -78,9 +78,23 @@ describe('卡片三形态 + 坞芯片渲染点', () => {
   })
 
   it('角标父级是 relative 的图标盒，不碰右上操作药丸（z-20）与左上置顶徽标', () => {
-    expect(card).toContain('relative flex-shrink-0 w-5 h-5')
-    expect(card).toContain('relative flex-shrink-0 w-9 h-9')
-    expect(card).toContain('relative flex-shrink-0 w-7 h-7 @[280px]:w-8 @[280px]:h-8')
+    // 机制化（W350：W345③ 同族第三例）：旧断言钉三个具体类串（w-5/w-9/w-7），
+    // 图标盒尺寸随响应式重构变动即假红。改断言**结构关系**而非类字面量：
+    //  ①图标盒父级带 relative 定位（角标 absolute 相对它）；
+    //  ②角标固定在右下（-bottom-1 -right-1），不落在左上置顶徽标区；
+    //  ③操作药丸层级 z-20 仍在坞芯片上（高于角标默认层），角标不抢层级。
+    // 每个 iconWrapClassName（图标盒父级）都必须带 relative——拆任一处即红
+    const iconWraps = [...card.matchAll(/iconWrapClassName="([^"]*)"/g)].map((m) => m[1]!)
+    expect(iconWraps.length, '至少有一处图标盒父级').toBeGreaterThan(0)
+    for (const wrap of iconWraps) {
+      expect(wrap, '图标盒父级必须有 relative 定位（角标 absolute 的参照）').toMatch(/\brelative\b/)
+    }
+    // 角标落点：紧凑行在图标右下（-bottom-1 -right-1），标准/富卡在星标左侧（right-11），
+    // 两处都避开左上置顶徽标（right-2 星标 / 左上区），且不含 left- 定位。
+    expect(card).toMatch(/-bottom-1 -right-1/)
+    expect(card).toMatch(/top-2 right-11/)
+    expect(card).not.toMatch(/NumberDialBadge[^>]*(?:left-\d|-left-\d)/) // 角标不落在左侧徽标区
+    expect(dock).toMatch(/\brelative z-20\b/) // 操作药丸层级在上，角标默认层不抢
   })
 
   it('主锚点 aria-keyshortcuts 按有无快拨位动态拼接', () => {

@@ -36,7 +36,7 @@ import type {
   WorkspaceLayoutV2,
 } from '@/lib/modular/workspace-layout-v2'
 
-export interface LayoutPackStudioDialogProps {
+interface LayoutPackStudioDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   layout: WorkspaceLayoutV2

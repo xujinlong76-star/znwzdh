@@ -17,7 +17,7 @@ import { useToast } from '@/components/ui/use-toast'
  * 首页「插件精选 · 我的本地布局插件包」轻量直达带：
  * 仅在用户于 DIY 工坊保存了本地布局插件包时呈现（未保存时渲染 null，零首屏噪音）。
  */
-export interface HomeLocalPacksStripProps {
+interface HomeLocalPacksStripProps {
   /** 全部分类 ID（用于 categoryOrder 尚未定制时的布局包应用回退） */
   allCategoryIds?: readonly string[]
 }

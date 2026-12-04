@@ -17,7 +17,7 @@ import { HandoffCard } from '@/components/handoff-card'
 import { useHandoffCloudSync } from '@/hooks/use-handoff-cloud-sync'
 import type { HandoffItem } from '@/lib/handoff'
 
-export interface HandoffCardWithCloudProps {
+interface HandoffCardWithCloudProps {
   /** 在 /me/history 内复用时不展示「还有 N 条」回链（已经在该页了） */
   showMoreLink?: boolean
 }

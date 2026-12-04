@@ -13,7 +13,7 @@ import {
 import { cn } from '@/lib/utils'
 import { useDiySelectedItems } from '@/lib/modular/use-home-diy'
 
-export interface DiyBatchActionBarProps {
+interface DiyBatchActionBarProps {
   selectedCount?: number
   categories: Array<{ id: string; title: string }>
   onPackToFolder: () => void

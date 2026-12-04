@@ -46,7 +46,7 @@ import {
   type WidgetGridInput,
 } from '@/lib/modular/grid-layout'
 
-export interface DiyRglGridProps<T extends WidgetGridInput> {
+interface DiyRglGridProps<T extends WidgetGridInput> {
   widgets: T[]
   isEditing: boolean
   /** 拖拽/缩放开始：画布用来压一份撤销快照（缩放）或记状态（拖拽） */

@@ -57,7 +57,7 @@ export async function upsertOauthUser(repo: Repository, input: { id?: string; us
     return rowToUser(updated);
   }
   const id = input.id ?? randomUUID();
-  // password_hash 为 NOT NULL；OAuth 用户无密码，置空串（本系统登录走 next-auth 会话，不查密码）
+  // password_hash 为 NOT NULL；OAuth 用户无密码，置空串（登录走 better-auth 会话，不查 users 表口令）
   const insert = async (username: string, email: string | null): Promise<void> => {
     await repo.run(
       "INSERT INTO users (id, username, password_hash, role, email, avatar, source, email_verified, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
@@ -153,6 +153,74 @@ export async function updateUserProfileInfo(
   const updated = (await repo.raw("SELECT * FROM users WHERE id = ? LIMIT 1", [identity]))[0];
   if (!updated) return { ok: false, reason: "invalid_input" };
   return { ok: true, user: rowToUser(updated) };
+}
+
+/* ------------------------- better-auth 投影同步（R02/R03/R45） ------------------------- */
+
+/**
+ * 单写路径收敛（2026-12-05 安全修复 R02/R03/R45）：
+ *
+ * 唯一写入口仍是复数 `users` 表（注册 / 改密 / 验邮都先写它），本函数把同一行
+ * 同步投影到 better-auth 的单数 `user` + credential `account` 行，**与写 users
+ * 在同一事务内完成**（调用方在 withTransaction 内调用，或本函数被包在
+ * createUserWithPassword / updateUserPassword / setUserEmailVerified 各自的
+ * withTransaction 里；嵌套时复用外层事务，见 Repository.withTransaction）。
+ *
+ * 约定（与 migrate.ts 回填保持一致）：
+ *  - `user.id` = `users.id`（同一 id，两表靠它 join，登录后 governance 直接读）；
+ *  - credential account 行：`provider_id='credential'`、`account_id=user.id`，
+ *    id 用 `ba-cred:<userId>`；若已存在任意 credential 行（回填的 `ba-backfill:`
+ *    或本站的 `ba-cred:`），一律先 UPDATE 口令——绝不留下两条 credential 行，
+ *    否则 sign-in 的 `accounts.find(providerId==='credential' && accountId===id)`
+ *    可能命中旧口令行（R02 复发）；
+ *  - `account.created_at` 只在新建时写（取 users.created_at，即旧哈希诞生时刻，
+ *    是 90 天硬期限的起算锚点），后续同步不改它；
+ *  - `users.password_hash` 保持 legacy scrypt$ 格式原样搬运（verify 桥按前缀分派，
+ *    登录读 `account.password`；lazy rehash 只升级 `account.password`，不碰
+ *    `users.password_hash`——现代格式进 legacy 表会让旧校验路径失效）；
+ *  - 口令为空（OAuth 用户）的行只同步 `user` 行，不建 credential account 行
+ *    （OAuth 走 provider account 行登录，空口令行只会污染 credential 查找）。
+ */
+const BETTER_AUTH_CREDENTIAL_ACCOUNT_ID_PREFIX = "ba-cred:";
+
+function betterAuthUserTableName(repo: Repository): string {
+  // `user` 是 PostgreSQL 保留字，PG 下必须加双引号；SQLite 不必（与 migrate.ts 同口径）。
+  return repo.db.dialect === "pg" ? '"user"' : "user";
+}
+
+export async function syncBetterAuthUser(repo: Repository, userId: string): Promise<void> {
+  const row = (await repo.raw("SELECT * FROM users WHERE id = ? LIMIT 1", [userId]))[0];
+  if (!row) return;
+  const userTable = betterAuthUserTableName(repo);
+  const email =
+    row.email != null && String(row.email).length > 0
+      ? String(row.email).toLowerCase()
+      : `${userId}@backfill.invalid`;
+  const name = String(row.username ?? userId);
+  const emailVerified = Number(row.email_verified ?? 0) === 1 ? 1 : 0;
+  const passwordVersion = Number(row.password_version ?? 0);
+  const createdAt = Number(row.created_at ?? Date.now());
+  const now = Date.now();
+  await repo.run(
+    `INSERT INTO ${userTable} (id, name, email, email_verified, image, created_at, updated_at, password_version) ` +
+      `VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET ` +
+      `name=excluded.name, email=excluded.email, email_verified=excluded.email_verified, ` +
+      `password_version=excluded.password_version, updated_at=excluded.updated_at`,
+    [userId, name, email, emailVerified, row.avatar ?? null, createdAt, now, passwordVersion],
+  );
+  const passwordHash = row.password_hash != null ? String(row.password_hash) : "";
+  if (passwordHash.length === 0) return;
+  const updated = await repo.runCount(
+    "UPDATE account SET password = ?, updated_at = ? WHERE user_id = ? AND provider_id = 'credential'",
+    [passwordHash, now, userId],
+  );
+  if (updated === 0) {
+    await repo.run(
+      "INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) " +
+        "VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
+      [`${BETTER_AUTH_CREDENTIAL_ACCOUNT_ID_PREFIX}${userId}`, userId, "credential", userId, passwordHash, createdAt, now],
+    );
+  }
 }
 
 /* ------------------------- 账号生命周期（注册/登录/找回） ------------------------- */
@@ -336,15 +404,27 @@ export async function createUserWithPassword(
     await repo.raw("SELECT id FROM users WHERE email = ? LIMIT 1", [email])
   )[0];
   if (emailTaken) return { ok: false, reason: "email_taken" };
+  // better-auth `user.email` 同样 UNIQUE：OAuth 用户可能只在单数表占了该邮箱
+  // （users 表查不到），此时站内注册必须同样 409，否则同步投影会在 user 表
+  // 撞唯一约束、把整笔注册翻成 500。
+  const baEmailTaken = (
+    await repo.raw(`SELECT id FROM ${betterAuthUserTableName(repo)} WHERE email = ? LIMIT 1`, [email])
+  )[0];
+  if (baEmailTaken) return { ok: false, reason: "email_taken" };
 
   const id = randomUUID();
   const passwordHash = await hashPassword(input.password);
   try {
-    await repo.run(
-      "INSERT INTO users (id, username, password_hash, role, email, avatar, source, email_verified, created_at) " +
-        "VALUES (?,?,?,?,?,?,?,?,?)",
-      [id, username, passwordHash, "user", email, null, "local", 0, Date.now()],
-    );
+    // users 写入 + better-auth 投影同步必须同生共死（R45）：任一步失败整笔回滚，
+    // 不留「注册成功却登录查无此人」的半成品。
+    await repo.withTransaction(async () => {
+      await repo.run(
+        "INSERT INTO users (id, username, password_hash, role, email, avatar, source, email_verified, created_at) " +
+          "VALUES (?,?,?,?,?,?,?,?,?)",
+        [id, username, passwordHash, "user", email, null, "local", 0, Date.now()],
+      );
+      await syncBetterAuthUser(repo, id);
+    });
   } catch (err) {
     // 并发注册撞唯一约束：转成可读原因，不把底层 SQL 错误透给前端
     const msg = err instanceof Error ? err.message : String(err);
@@ -384,7 +464,13 @@ export async function verifyUserPassword(
   return ok ? { ...user, passwordVersion: Number(row.password_version ?? 0) } : null;
 }
 
-/** 更新密码（找回密码流程用）：先哈希再写，明文不落库 */
+/** 更新密码（找回密码流程用）：先哈希再写，明文不落库。
+ *
+ * R02：同一事务内同步投影到 better-auth（`user.password_version` 与
+ * `account.password` 一并更新），否则重置只改了 `users` 表、登录读的
+ * `account.password` 仍是旧哈希——旧口令继续可用、新口令无法登录。
+ * 返回 false = 用户不存在或密码不符合要求（调用方按原有 400 契约处理）。
+ */
 export async function updateUserPassword(
   repo: Repository,
   userId: string,
@@ -393,18 +479,30 @@ export async function updateUserPassword(
   const pwError = validatePassword(newPassword);
   if (pwError) return false;
   const passwordHash = await hashPassword(newPassword);
-  const changes = await repo.runCount(
-    "UPDATE users SET password_hash = ?, password_version = password_version + 1 WHERE id = ?",
-    [passwordHash, userId],
-  );
-  return changes > 0;
+  return repo.withTransaction(async () => {
+    const changes = await repo.runCount(
+      "UPDATE users SET password_hash = ?, password_version = password_version + 1 WHERE id = ?",
+      [passwordHash, userId],
+    );
+    if (changes === 0) return false;
+    await syncBetterAuthUser(repo, userId);
+    return true;
+  });
 }
 
-/** 标记邮箱已验证（邮箱验证流程消费令牌后调用） */
+/** 标记邮箱已验证（邮箱验证流程消费令牌后调用）。
+ *
+ * R46：`requireEmailVerification` 读的是单数 `user.email_verified`，只改
+ * `users` 表会让已验证用户永远登录 403——同一事务内同步投影。
+ */
 export async function setUserEmailVerified(repo: Repository, userId: string): Promise<boolean> {
-  const changes = await repo.runCount(
-    "UPDATE users SET email_verified = 1 WHERE id = ?",
-    [userId],
-  );
-  return changes > 0;
+  return repo.withTransaction(async () => {
+    const changes = await repo.runCount(
+      "UPDATE users SET email_verified = 1 WHERE id = ?",
+      [userId],
+    );
+    if (changes === 0) return false;
+    await syncBetterAuthUser(repo, userId);
+    return true;
+  });
 }

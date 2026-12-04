@@ -2,6 +2,10 @@
  * better-auth 宿主端点实测（真 node:http server + fetch，非 mock）。
  * ADR-0012 P2：sign-up / sign-in / get-session 三步 + fail-closed 两条 +
  * Set-Cookie 属性保真（值脱敏、属性全列）。
+ *
+ * 2026-12-05 安全修复 R01：原生注册已禁用（disableSignUp），唯一注册入口是
+ * 站内 /api/account/register；本文件改用 repo.createUserWithPassword 播种
+ * （双写 user/account 行），sign-up 用例改为断言 400。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -31,6 +35,11 @@ beforeAll(async () => {
     fetch: { timeoutMs: 1200, maxBytes: 131072, maxRedirects: 1, allowPrivateNetworks: false, userAgent: "NavHubTest" },
   }));
   handler = await createAuthHttpHandler(ctx);
+  // R01/R45：原生注册已禁，播种走站内注册同款写路径（repo 双写 user/account 行），
+  // 再标记邮箱已验证（R46：未验证登录 403）。
+  const created = await ctx.repo.createUserWithPassword({ username: "P2 Verify", email: EMAIL, password: PASSWORD });
+  expect(created.ok).toBe(true);
+  expect(await ctx.repo.setUserEmailVerified((created as { user: { id: string } }).user.id)).toBe(true);
   server = createServer((req, res) => {
     void handler.handle(req, res).then((consumed) => {
       if (!consumed && !res.writableEnded) {
@@ -50,24 +59,17 @@ afterAll(async () => {
 });
 
 describe("better-auth 端点三步", () => {
-  it("sign-up 200，Set-Cookie 属性齐全（值脱敏）", async () => {
+  it("R01：原生 sign-up 已禁用（保留管理员邮箱也不行）→ 400", async () => {
     const res = await fetch(base + "/api/auth/sign-up/email", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: EMAIL, password: PASSWORD, name: "P2 Verify" }),
+      body: JSON.stringify({ email: "admin@navhub.local", password: PASSWORD, name: "admin" }),
     });
-    expect(res.status).toBe(200);
-    const setCookies = res.headers.getSetCookie();
-    expect(setCookies.length).toBeGreaterThan(0);
-    const sessionCookie = setCookies.find((c) => /session/i.test(c)) ?? setCookies[0];
-    // 属性保真：HttpOnly / SameSite / Path 必须出现；生产 __Secure- 前缀由 baseURL=https 决定（本机 http 不带，如实标注）
-    expect(sessionCookie).toMatch(/HttpOnly/i);
-    expect(sessionCookie).toMatch(/SameSite/i);
-    expect(sessionCookie).toMatch(/Path=/i);
-    // 脱敏原文：只保留 cookie 名 + 属性，值替换为 <redacted>
-    const redacted = sessionCookie.replace(/=([^;]+)/, "=<redacted>");
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { code?: string };
+    expect(body.code).toBe("EMAIL_PASSWORD_SIGN_UP_DISABLED");
     // eslint-disable-next-line no-console
-    console.log("@@AUTH@@ SET_COOKIE=" + redacted);
+    console.log("@@AUTH@@ SIGN_UP_DISABLED=400 code=" + body.code);
   });
 
   it("sign-in 200 并下发会话 cookie", async () => {

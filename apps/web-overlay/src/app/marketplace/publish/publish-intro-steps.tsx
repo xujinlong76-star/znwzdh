@@ -20,7 +20,7 @@ import {
 } from '@/lib/plugins/bundle-builder'
 import { PLUGIN_LIMITS, type PluginKind } from '@/lib/plugins/plugin-manifest'
 
-export interface PublishIntroStepsProps {
+interface PublishIntroStepsProps {
   kind: PluginKind
   handleKindSelect: (k: PluginKind) => void
   name: string

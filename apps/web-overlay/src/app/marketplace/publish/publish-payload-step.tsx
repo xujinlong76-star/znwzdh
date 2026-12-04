@@ -11,7 +11,7 @@
 import { Activity, AlertCircle, CheckCircle2, Eye, FileCode2, Loader2, Send } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-export interface PublishPayloadStepProps {
+interface PublishPayloadStepProps {
   kind: string
   name: string
   description: string

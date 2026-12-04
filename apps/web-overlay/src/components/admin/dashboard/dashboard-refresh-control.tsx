@@ -4,7 +4,7 @@ import React, { useEffect, useState, useRef } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
-export interface DashboardRefreshControlProps {
+interface DashboardRefreshControlProps {
   onRefresh: (showLoading?: boolean) => void | Promise<void>
   isRefreshing: boolean
   defaultIntervalSeconds?: number

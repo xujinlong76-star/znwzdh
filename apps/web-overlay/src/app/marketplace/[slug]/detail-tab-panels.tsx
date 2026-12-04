@@ -72,7 +72,7 @@ export function isSafeScreenshotUrl(value: unknown): value is string {
 import type { useCopyFeedback } from '@/hooks/use-copy-feedback'
 
  
-export interface DetailTabPanelsProps {
+interface DetailTabPanelsProps {
   activeTab: DetailTab
   plugin: HubPluginItem
   summary: any

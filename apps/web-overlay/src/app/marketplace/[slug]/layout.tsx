@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { softwareApplicationLd } from '@/lib/seo/json-ld'
 import { safeDecodeParam } from '@/lib/server/route-params'
@@ -22,7 +23,21 @@ async function loadPluginMeta(slug: string): Promise<{ name: string; description
   }
 }
 
-export default async function MarketplaceDetailLayout({
+export default function MarketplaceDetailLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode
+  params: Promise<{ slug: string }>
+}) {
+  return (
+    <Suspense fallback={null}>
+      <MarketplaceDetailChrome params={params}>{children}</MarketplaceDetailChrome>
+    </Suspense>
+  )
+}
+
+async function MarketplaceDetailChrome({
   children,
   params,
 }: {

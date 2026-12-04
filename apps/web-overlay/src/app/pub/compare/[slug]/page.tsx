@@ -161,7 +161,7 @@ export default async function CompareSharePage({ params }: { params: Promise<{ s
         />
         {!ok ? (
           <EmptyState
-            icon={RefreshCw}
+            icon={<RefreshCw className="w-6 h-6 text-primary" aria-hidden />}
             title="对照表暂时打不开"
             description="中枢暂时不可达，页面内容没能加载出来。请稍后刷新重试——这不是该分享被下线了。"
           />
@@ -180,7 +180,7 @@ export default async function CompareSharePage({ params }: { params: Promise<{ s
             </header>
             {items.length === 0 ? (
               <EmptyState
-                icon={Link2}
+                icon={<Link2 className="w-6 h-6 text-primary" aria-hidden />}
                 title="这里暂时没有可看的站点"
                 description="这张分享里没有可展示的站点，等发布者重新分享后再来看看。"
               />

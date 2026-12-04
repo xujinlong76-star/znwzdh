@@ -74,6 +74,13 @@ async function loadFeaturedPlugins() {
 }
 
 const getData = cache(async () => {
+  return loadHomeData()
+})
+
+async function loadHomeData() {
+  'use cache'
+  cacheLife({ stale: 60, revalidate: 300, expire: 3600 })
+  cacheTag(HUB_CACHE_TAG)
   // U-36：导航改读中枢派生的分片（index + 按分类分片），不再读 2MB 整包；
   // 拼装树在渲染字段上与整包逐字等值（见 navigation-catalog-read.test.ts）。
   // 校验不过时 loadNavigationCatalog 自动回落整包读（degraded），永不比现状差。
@@ -86,7 +93,7 @@ const getData = cache(async () => {
   // （避免一个布尔值引发下游连锁改签名）；其余 `getData()` 调用点只解构 `siteData`，
   // 多出的字段对它们无影响。
   return { ...getProcessedData(navigationLoad.data as never, siteRaw as never), degraded: navigationLoad.degraded };
-});
+}
 
 /**
  * 首页目录带最多展示的分类数（2026-11-07 SEO 扫描上调 8 → 50）。
@@ -183,6 +190,9 @@ function homeInitialSsrCategories(): number {
  * active 计数在这条链路上的职责是「链过去的分类页会不会 404」，不是「有几张卡片」。
  */
 async function loadDirectoryLinks() {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
   const [categories, rawCounts] = await Promise.all([
     loadCategories(3600),
     // 与类目页的 404 判定同频：页面按 60s 的 active 搜索结果判「是否达标」，

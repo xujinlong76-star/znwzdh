@@ -40,11 +40,6 @@ export interface DramaFeatured {
   genres?: string[];
   check: DramaCheck;
 }
-export interface DramaFeaturedFile {
-  version: number;
-  updatedAt: string;
-  dramas: DramaFeatured[];
-}
 
 export const DRAMA_FEATURED_MAX = 18;
 
@@ -145,7 +140,7 @@ function parseDramaEntry(raw: unknown): DramaFeatured | null {
   };
 }
 
-export interface ParsedDramaFeatured {
+interface ParsedDramaFeatured {
   dramas: DramaFeatured[];
   /** 因字段不全 / 自相矛盾被跳过的行数 */
   skipped: number;

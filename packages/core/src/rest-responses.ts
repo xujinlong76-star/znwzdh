@@ -1306,6 +1306,20 @@ export const OauthUserSyncResponse = z.looseObject({
   source: z.string(),
 });
 
+/**
+ * GET /api/auth-nh/session：本仓会话治理读取（ADR-0012 P2）。
+ * 200 回 SessionGovernance（fail-closed：无有效会话回 401 错误包络，
+ * 不走本契约）；形状与 apps/api/src/auth-better.ts 的 SessionGovernance 同源。
+ */
+export const AuthSessionGovernanceResponse = z.looseObject({
+  userId: z.string(),
+  email: z.string().nullable(),
+  name: z.string().nullable(),
+  sid: z.string().nullable(),
+  issuedAt: z.number().nullable(),
+  passwordVersion: z.number(),
+});
+
 const WorkspaceMemberPayload = z.looseObject({
   userId: z.string(),
   username: z.string(),
@@ -2651,6 +2665,8 @@ export const AdminAiPricesResponse = z.looseObject({
 
 export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "GET /api/health": { schema: HealthResponse, name: "HealthResponse" },
+  // 会话治理读取（ADR-0012 P2）：Web 侧网关拿治理字段做管理员判定与防串号
+  "GET /api/auth-nh/session": { schema: AuthSessionGovernanceResponse, name: "AuthSessionGovernanceResponse" },
   "GET /api/search": { schema: SearchResponse, name: "SearchResponse" },
   // POST 与 GET 共用同一处理器，必须共用同一份契约，否则两边会各自漂移
   "POST /api/search": { schema: SearchResponse, name: "SearchResponse" },

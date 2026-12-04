@@ -49,6 +49,19 @@ export interface HealthResponse {
 }
 
 /**
+ * GET /api/auth-nh/session
+ */
+export interface AuthSessionGovernanceResponse {
+  userId: string;
+  email: string | null;
+  name: string | null;
+  sid: string | null;
+  issuedAt: number | null;
+  passwordVersion: number;
+  [key: string]: unknown;
+}
+
+/**
  * GET /api/search
  * POST /api/search
  */
@@ -3719,6 +3732,7 @@ export interface RestContractRoutes {
   "GET /api/admin/notifications/deliveries": NotificationDeliveryListResponse;
   "GET /api/admin/site-reports": SiteReportsListResponse;
   "GET /api/ask/status": AskStatusResponse;
+  "GET /api/auth-nh/session": AuthSessionGovernanceResponse;
   "GET /api/brief/history": BriefHistoryResponse;
   "GET /api/brief/today": BriefTodayResponse;
   "GET /api/categories": CategoryListResponse;

@@ -2774,7 +2774,7 @@ export function PluginUrlHealthPanel() {
                 <button
                   type="button"
                   onClick={() => setSearchTerm('')}
-                  className="absolute right-2 top-2.5 text-muted-foreground hover:text-foreground"
+                  className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
                   aria-label="清空搜索"
                 >
                   <X className="h-3 w-3" />

@@ -25,10 +25,17 @@ export function formatFullTimestamp(ts: number | null | undefined): string | nul
   if (ts == null || !Number.isFinite(ts) || ts <= 0) return null
   const d = new Date(ts)
   if (Number.isNaN(d.getTime())) return null
+  // 数字补零到两位数（拼日期时间用）
   const p = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
+/**
+ * 把抓取时间格式化为相对新鲜度文案：刚刚、N 分钟前、N 小时前，超过一天显示月日。
+ * @param fetchedAt 抓取时刻（毫秒时间戳）；空值或无效值返回 null
+ * @param now 当前时刻，默认 Date.now()
+ * @returns 新鲜度文案；无有效抓取时间返回 null
+ */
 export function formatFreshness(
   fetchedAt: number | null | undefined,
   now: number = Date.now(),

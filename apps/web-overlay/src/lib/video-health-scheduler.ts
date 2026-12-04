@@ -52,10 +52,12 @@ export const DEFAULT_VIDEO_HEALTH_SCHEDULE: VideoHealthScheduleConfig = {
   autoPrune: false,
 }
 
+// 整数钳制到 [min, max]：非有限值返回 fallback
 function clampInt(raw: number, min: number, max: number, fallback: number): number {
   return Number.isFinite(raw) ? Math.min(max, Math.max(min, Math.floor(raw))) : fallback
 }
 
+// 解析毫秒数配置：空值或非数字返回 fallback
 function parseMs(raw: string | undefined, fallback: number): number {
   if (raw === undefined || raw.trim() === '') return fallback
   const n = Number(raw)
@@ -103,6 +105,7 @@ export function readVideoHealthScheduleConfig(env: NodeJS.ProcessEnv = process.e
 
 type HealthSweepRunner = (config: VideoHealthScheduleConfig) => Promise<HealthSweepFullResult>
 
+// 默认巡检执行器：按配置跑一轮健康巡检到完成（断点续扫，作用域 scheduler）
 async function defaultRunner(config: VideoHealthScheduleConfig): Promise<HealthSweepFullResult> {
   return runHealthSweepToCompletion({
     pageSize: config.pageSize,
@@ -134,6 +137,10 @@ let lastOutcome: string | null = null
 /** 本调度器自己上一轮 runner 是否还在跑（注入式 runner 不经过服务层单飞锁时也生效） */
 let tickInFlight = false
 
+/**
+ * 返回视频健康巡检调度器的当前状态（是否启动/启用、下次与上次运行时间、上轮结果）。
+ * @returns 调度器状态
+ */
 export function getVideoHealthSchedulerStatus(): VideoHealthSchedulerStatus {
   const effective = config ?? readVideoHealthScheduleConfig()
   return {
@@ -167,6 +174,7 @@ export function startVideoHealthScheduler(options?: {
 
   const runner = options?.runner ?? defaultRunner
 
+  // 调度器定时 tick：上一轮未结束跳过，否则跑一轮巡检并记录结果与下次时间
   const tick = () => {
     if (tickInFlight || getHealthSweepRunStatus().running) {
       console.warn('[VideoHealthScheduler] 上一轮巡检尚未结束，跳过本次 tick')

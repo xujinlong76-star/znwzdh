@@ -39,7 +39,9 @@ export function createDocumentPipController(
   let pipWindow: Window | null = null
 
   return {
+    // 画中画窗口是否处于打开态
     isOpen: () => pipWindow !== null && !pipWindow.closed,
+    // 打开文档画中画窗口：申请窗口、复制样式、注入深色基线后渲染容器；失败返回 false
     open: async (renderContainer: (pipDocument: Document) => void) => {
       if (!isDocumentPipSupported()) {
         return false
@@ -74,12 +76,14 @@ export function createDocumentPipController(
         return false
       }
     },
+    // 关闭画中画窗口并清空窗口引用
     close: () => {
       if (pipWindow && !pipWindow.closed) {
         pipWindow.close()
         pipWindow = null
       }
     },
+    // 返回当前画中画窗口对象；未打开返回 null
     getWindow: () => pipWindow,
   }
 }

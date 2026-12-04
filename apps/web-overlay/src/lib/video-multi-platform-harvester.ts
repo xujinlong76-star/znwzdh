@@ -123,6 +123,7 @@ export const PLATFORM_URL_RULES: PlatformUrlRule[] = [
   {
     platform: 'bilibili',
     patterns: [/(BV[a-zA-Z0-9]{10})/i, /\/av(\d+)/i, /bilibili\.com|b23\.tv/i],
+    // 从 B 站链接解析视频标识：BV 号优先，av 号次之，拼规范链接
     build: (_match, url) => {
       const bvidMatch = url.match(/(BV[a-zA-Z0-9]{10})/i)
       const avidMatch = url.match(/\/av(\d+)/i)
@@ -144,6 +145,7 @@ export const PLATFORM_URL_RULES: PlatformUrlRule[] = [
     patterns: [
       /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?|shorts|live)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i,
     ],
+    // 从 YouTube 链接取视频 id，拼标准 watch 链接
     build: (match) => ({
       platform: 'youtube',
       externalId: match[1]!,
@@ -154,6 +156,7 @@ export const PLATFORM_URL_RULES: PlatformUrlRule[] = [
   {
     platform: 'vimeo',
     patterns: [/(?:vimeo\.com\/(?:video\/|channels\/[^\/]+\/)?|player\.vimeo\.com\/video\/)(\d{6,12})/i],
+    // 从 Vimeo 链接取视频 id，拼标准播放链接
     build: (match) => ({
       platform: 'vimeo',
       externalId: match[1]!,
@@ -164,6 +167,7 @@ export const PLATFORM_URL_RULES: PlatformUrlRule[] = [
   {
     platform: 'ted',
     patterns: [/ted\.com\/talks\/([a-zA-Z0-9_-]+)/i],
+    // 从 TED 链接取演讲 slug，拼标准演讲链接
     build: (match) => ({
       platform: 'ted',
       externalId: match[1]!,
@@ -174,6 +178,7 @@ export const PLATFORM_URL_RULES: PlatformUrlRule[] = [
   {
     platform: 'dailymotion',
     patterns: [/(?:dailymotion\.com\/(?:video|embed\/video)\/|dai\.ly\/)([a-zA-Z0-9]+)/i],
+    // 从 Dailymotion 链接取视频 id，拼标准播放链接
     build: (match) => ({
       platform: 'dailymotion',
       externalId: match[1]!,
@@ -185,6 +190,7 @@ export const PLATFORM_URL_RULES: PlatformUrlRule[] = [
   {
     platform: 'peertube',
     patterns: [/^https?:\/\//i],
+    // 从 PeerTube 链接解析视频 id 与实例域名，拼规范链接；不匹配返回 null
     build: (_match, url) => {
       try {
         const parsed = new URL(url)
@@ -280,6 +286,7 @@ const HTML_ENTITIES: Record<string, string> = {
   '&nbsp;': ' ',
 }
 
+// 解码 HTML 实体并去首尾空白（采集标题/描述清洗用）
 function decodeHtmlEntities(input: string): string {
   return input
     .replace(/&(amp|lt|gt|quot|#39|#x27|#X27|nbsp);/g, (entity) => HTML_ENTITIES[entity] ?? entity)
@@ -922,6 +929,7 @@ export async function harvestMultiPlatformVideosForKeyword(
   return results
 }
 
+// 解析播放量文本：万/M/K 后缀换算成数值，纯数字取首个数字串
 function parseViewsCount(raw?: string): number {
   if (!raw) return 0
   const s = raw.replace(/,/g, '').trim()
@@ -941,6 +949,7 @@ function parseViewsCount(raw?: string): number {
   return digits ? parseInt(digits[0], 10) : 0
 }
 
+// 按关键词从 Dailymotion 官方搜索接口采集视频：按最短时长过滤、算质量与保鲜分
 async function harvestDailymotionChannel(
   kw: string,
   options: {
@@ -1021,6 +1030,7 @@ async function harvestDailymotionChannel(
   return results
 }
 
+// 按关键词从 TED 采集演讲：先试 talks.json，失败降级解析搜索页的 __NEXT_DATA__
 async function harvestTedChannel(
   kw: string,
   options: {
@@ -1140,6 +1150,7 @@ async function harvestTedChannel(
   return results
 }
 
+// 按关键词从 YouTube 采集视频：有 API Key 走 Data API v3，否则走页面解析降级
 async function harvestYouTubeChannel(
   kw: string,
   options: {

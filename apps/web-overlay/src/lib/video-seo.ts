@@ -1,6 +1,7 @@
 import type { NavigationSubItem, VideoChapter, VideoPlatformType } from '@/types/navigation'
 import { chapterStartSec } from '@/types/navigation'
 
+// 解析章节秒数：time 字段合法用它，否则用章节起始秒
 function resolveChapterSec(ch: VideoChapter & { time?: number }): number {
   if (typeof ch.time === 'number' && Number.isFinite(ch.time)) return Math.max(0, Math.floor(ch.time))
   return chapterStartSec(ch)
@@ -611,6 +612,7 @@ export function auditVideoSeoReadiness(items: NavigationSubItem[]): VideoSeoAudi
   }
 }
 
+// 转义 XML 特殊字符 < > & ' "（视频 sitemap 用）
 function escapeXml(unsafe: string): string {
   return unsafe.replace(/[<>&'"]/g, (c) => {
     switch (c) {

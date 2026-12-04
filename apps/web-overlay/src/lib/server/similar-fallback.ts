@@ -68,6 +68,7 @@ const OPEN_SOURCE_TAGS = new Set([
   '开源', 'open-source', 'opensource', 'oss', 'foss', 'self-hosted', '自托管', 'mit', 'apache', 'gpl',
 ])
 
+// 规范化主机名：补协议后取小写 hostname 并去 www；解析失败时手工剥协议与路径
 function normalizeHost(raw: string): string {
   const trimmed = (raw || '').trim()
   if (!trimmed) return ''
@@ -85,6 +86,7 @@ function normalizeHost(raw: string): string {
   }
 }
 
+// 取注册域名：一般取最后两段，com.cn 等双段后缀国家域取最后三段
 function registrableDomain(host: string): string {
   const clean = normalizeHost(host)
   if (!clean) return ''
@@ -97,6 +99,7 @@ function registrableDomain(host: string): string {
   return lastTwo
 }
 
+// 把文本拆成检索词元：英文数字词去停用词，中文按 2–4 字词与二元组切分
 function extractTokens(text: string): Set<string> {
   const tokens = new Set<string>()
   const normalized = (text || '').toLowerCase()
@@ -121,6 +124,7 @@ function extractTokens(text: string): Set<string> {
   return tokens
 }
 
+// 计算两组词元的 Dice 相似度（0–1）；任一组为空返回 0
 function diceSim(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
   if (a.size === 0 || b.size === 0) return 0
   let common = 0
@@ -129,11 +133,13 @@ function diceSim(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
   return (2 * common) / (a.size + b.size)
 }
 
+// 拼站点的检索文本：标题、英文标题、描述、去后缀的主机与标签
 function siteBlob(site: HubSite): string {
   const stem = normalizeHost(site.url).replace(/\.(com|org|net|io|cn|dev|app|ai|co)$/i, '')
   return [site.title, site.titleEn ?? '', site.description ?? '', stem, ...(site.tags ?? [])].join(' ')
 }
 
+// 判断站点是否为开源站：实时指标、价格面、标签或托管在三大代码平台任一
 function isOpenSourceSite(site: HubSite): boolean {
   if (site.liveMetrics?.openSource) return true
   const pricing = site.facets?.pricing ?? []
@@ -143,12 +149,14 @@ function isOpenSourceSite(site: HubSite): boolean {
   return h === 'github.com' || h === 'gitlab.com' || h === 'codeberg.org'
 }
 
+// 判断站点当前是否健康：非 active 状态或巡检明确失败即不健康
 function isHealthySite(site: HubSite): boolean {
   if (site.status && site.status !== 'active') return false
   if (site.health && site.health.ok === false) return false
   return true
 }
 
+// 判断两站是否同品牌：注册域名相同，或候选标题以目标品牌名开头（共享托管域名需主机也不同才算）
 function isSameBrand(target: HubSite, candidate: HubSite): boolean {
   const targetDom = registrableDomain(target.url)
   const candDom = registrableDomain(candidate.url)
@@ -169,6 +177,7 @@ function isSameBrand(target: HubSite, candidate: HubSite): boolean {
   return false
 }
 
+// 算站点热度分：访问量对数、趋势分、权重、GitHub 星标，精选与排序靠前再加分
 function popularityScore(site: EnrichedHubSite): number {
   const visits = Math.max(0, Number(site.visitCount ?? 0))
   const trend = Math.max(0, Number(site.trendScore ?? 0))
@@ -179,6 +188,7 @@ function popularityScore(site: EnrichedHubSite): number {
   return Math.log1p(visits) * 18 + trend * 12 + Math.log1p(weight) * 8 + Math.log1p(stars) * 3.5 + featured + sortBonus
 }
 
+// 按热度分给全部站点排站内名次与类目内名次
 function buildRankings(sites: readonly EnrichedHubSite[]) {
   const scored = sites
     .map((s) => ({
@@ -204,12 +214,14 @@ function buildRankings(sites: readonly EnrichedHubSite[]) {
   return { siteRankById, categoryRankById, categoryTotalById, totalActiveSites: sites.length }
 }
 
+// 把原始相似分校准为 15–99 的展示百分比：有强信号时抬底，无强信号时做幂压缩
 function calibratePercent(rawScore: number, hasStrongSignal: boolean): number {
   if (rawScore <= 0) return 0
   const boosted = hasStrongSignal ? 0.42 + rawScore * 0.58 : Math.pow(Math.min(1, rawScore), 0.78) * 0.94
   return Math.max(15, Math.min(99, Math.round(boosted * 100)))
 }
 
+// 加载并缓存全站快照（分类 + 前 6000 个存活站点）：TTL 内复用，在途请求合并为一份
 async function loadCatalogSnapshot(): Promise<SnapshotCache> {
   const now = Date.now()
   if (cachedSnapshot && now - cachedSnapshot.loadedAt < SNAPSHOT_TTL_MS) {
@@ -249,6 +261,7 @@ async function loadCatalogSnapshot(): Promise<SnapshotCache> {
   }
 }
 
+// 从中枢向量接口取某站的近邻相似度（相似度优先，距离保守换算），返回 id 到相似度的映射
 async function loadVectorKnnFromHub(siteId: string): Promise<Map<string, number>> {
   const out = new Map<string, number>()
   const res = await hubGet<{ hits?: Array<{ site?: { id?: string } | null; distance?: number; similarity?: number }> }>(
@@ -269,6 +282,7 @@ async function loadVectorKnnFromHub(siteId: string): Promise<Map<string, number>
   return out
 }
 
+// 把相似查询参数拼成查询串（只拼非默认项）
 function buildQueryString(params?: HubSimilarQueryParams): string {
   const sp = new URLSearchParams()
   if (params?.limit) sp.set('limit', String(params.limit))
@@ -282,6 +296,7 @@ function buildQueryString(params?: HubSimilarQueryParams): string {
   return sp.toString()
 }
 
+// 本地算某站的相似推荐报告：向量、关系、标签 IDF 与文本相似度加权打分并排序
 function computeLocalTargetReport(
   target: HubSite,
   sites: readonly HubSite[],
@@ -300,6 +315,7 @@ function computeLocalTargetReport(
 
   const catById = new Map<string, RawCategory>()
   for (const c of categories) catById.set(c.id, c)
+  // 按类目 id 解析类目名、父类目名与关联类目集合
   const resolveCat = (cid?: string | null) => {
     const cat = cid ? catById.get(cid) ?? null : null
     const parent = cat?.parentId ? catById.get(cat.parentId) ?? null : null
@@ -627,6 +643,7 @@ function computeLocalTargetReport(
   }
 }
 
+// 把用户查询解析到站库里的目标站：按 id、路径、主机、域名、标题依次精确或模糊匹配
 function resolveQuerySite(rawQuery: string, sites: readonly HubSite[]) {
   const q = rawQuery.trim()
   if (!q) return null
@@ -696,6 +713,7 @@ function resolveQuerySite(rawQuery: string, sites: readonly HubSite[]) {
   return null
 }
 
+// 本地算主题查询的相似推荐报告：查询词元与站点文本做 Dice 相似，标签与类目命中加权
 function computeLocalTopicReport(
   rawQuery: string,
   sites: readonly HubSite[],
@@ -799,6 +817,12 @@ function computeLocalTopicReport(
   }
 }
 
+/**
+ * 取某站的相似推荐洞察：先问中枢接口，失败时用本地快照离线算。
+ * @param siteId 目标站点 id
+ * @param params 相似查询参数（条数、范围、分类等）
+ * @returns 相似推荐报告；目标站不存在返回 null
+ */
 export async function getSiteSimilarInsightsServer(
   siteId: string,
   params: HubSimilarQueryParams = {},
@@ -828,6 +852,12 @@ export async function getSiteSimilarInsightsServer(
   )
 }
 
+/**
+ * 按查询找相似站点：先问中枢接口，失败时本地解析目标站或做主题匹配；站外域名会实抓页面元数据作预览。
+ * @param query 用户查询（站名、链接或主题描述）
+ * @param params 相似查询参数
+ * @returns 相似推荐报告（含应用的约束与站外预览）；空查询返回 null
+ */
 export async function lookupSimilarSitesServer(
   query: string,
   params: HubSimilarQueryParams = {},
@@ -900,6 +930,11 @@ export async function lookupSimilarSitesServer(
   return { ...rep, query: q, appliedConstraints: parsedConstraints, externalPreview }
 }
 
+/**
+ * 取相似推荐建议：先问中枢接口，失败时按热度从本地快照里每场景均衡取站。
+ * @param limit 最多建议数，默认 30
+ * @returns 存活站点总数与建议列表
+ */
 export async function getSimilarSuggestionsServer(
   limit = 30,
 ): Promise<{ totalActiveSites: number; items: HubSimilarSuggestion[] }> {

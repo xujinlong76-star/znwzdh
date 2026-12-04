@@ -25,6 +25,13 @@ interface VideoLogFields {
   [key: string]: unknown
 }
 
+/**
+ * 写一条视频链路结构化日志：一行一个 JSON（ndjson），固定 scope 为 video。
+ * @param stage 日志阶段（fetch/score/dedupe/persist/probe/rollback）
+ * @param fields 日志字段（id、来源、耗时、条数等）
+ * @param level 日志级别，默认 info；error 走 console.error
+ * @returns 无返回值
+ */
 export function videoLog(
   stage: VideoLogStage,
   fields: VideoLogFields = {},

@@ -46,6 +46,7 @@ const revokedSidCache = new Map<string, number>()
 /** 同参数并发 sessions/check 合并：只合并在飞 Promise，结算后即移除，不缓存 false/null。 */
 const inflightSessionChecks = new Map<string, Promise<boolean | null>>()
 
+// 该会话是否在已吊销会话缓存里（过期条目顺手清理）
 function isKnownRevoked(sid: string): boolean {
   const expiresAt = revokedSidCache.get(sid)
   if (expiresAt === undefined) return false
@@ -56,6 +57,7 @@ function isKnownRevoked(sid: string): boolean {
   return true
 }
 
+// 把会话记入吊销缓存（TTL 后过期）；缓存满 2000 条时淘汰最早到期的一条
 function rememberRevoked(sid: string): void {
   if (revokedSidCache.size >= 2000) {
     // 有界：淘汰最早到期的一条，避免长期运行下无界增长

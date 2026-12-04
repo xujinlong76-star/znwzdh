@@ -61,6 +61,11 @@ export const SIMILAR_SCENARIO_TABS: ReadonlyArray<{
 const GENERIC_ROOT_PATH_RE =
   /^\/(?:(?:zh|en|cn|jp|ja|ko|tw|hk|zh-cn|zh-hans|zh-hant|en-us|home|index(?:\.html?)?)?\/?)?$/i
 
+/**
+ * 把站点链接格式化为展示用的目标串：去 www 的主机加最多两段路径（去语言前缀与文件后缀），超长截断。
+ * @param rawUrl 原始链接（可缺协议）
+ * @returns 展示用目标串；空值返回空串，解析失败时手工剥协议与查询串
+ */
 export function formatDisplayTarget(rawUrl: string): string {
   const trimmed = (rawUrl || '').trim()
   if (!trimmed) return ''
@@ -84,6 +89,13 @@ export function formatDisplayTarget(rawUrl: string): string {
   }
 }
 
+/**
+ * 按新权重向量重算相似度：各信号分加权平均后校准为 15–99 的百分比，同品牌扣 10 分（最低 20）。
+ * @param breakdown 各信号的原始分（分类/语义/标签/图谱/分面）
+ * @param weights 各信号的权重
+ * @param isSameBrand 是否与基准站同品牌
+ * @returns 重算后的相似度百分比
+ */
 export function recomputeWeightedSimilarity(
   breakdown: HubSimilarSignalBreakdown,
   weights: SimilarWeightVector,
@@ -110,6 +122,11 @@ export function recomputeWeightedSimilarity(
   return isSameBrand ? Math.max(20, pct - 10) : pct
 }
 
+/**
+ * 取价格档的中文标签：开源免费、完全免费、免费增值、付费订阅。
+ * @param pricing 价格档
+ * @returns 中文标签；未知档返回 null
+ */
 export function pricingTierLabel(pricing: HubSimilarPricingTier): string | null {
   switch (pricing) {
     case 'open-source':
@@ -149,6 +166,11 @@ export function deriveClientDecisionFallback(
   }
 }
 
+/**
+ * 给一条相似推荐写「适合谁/注意什么」两句提示：按价格、直连、登录门槛与健康状态拼。
+ * @param item 相似推荐条目（含决策属性与标签）
+ * @returns bestFor 适合人群与 caveat 注意事项
+ */
 export function buildObjectiveFitHint(item: HubSimilarSiteMatch): { bestFor: string; caveat: string } {
   const d = item.decision ?? deriveClientDecisionFallback(item.site, item.isOpenSource)
   const strengths: string[] = []

@@ -84,6 +84,7 @@ function singleFailureLabel(httpStatus: number): string {
   return `服务端错误 (${httpStatus})`
 }
 
+// 单次失败的状态档：5xx 记疑似服务端错误，其余记疑似未找到
 function singleFailureState(httpStatus: number): 'suspect-not-found' | 'suspect-server-error' {
   return httpStatus >= 500 && httpStatus <= 599 ? 'suspect-server-error' : 'suspect-not-found'
 }
@@ -96,12 +97,18 @@ function singleFailureState(httpStatus: number): 'suspect-not-found' | 'suspect-
 const LATENCY_SLOW_MS = 1000
 const LATENCY_SLUGGISH_MS = 3000
 
+// 按延迟取可访问档位的文案：超慢阈值「响应缓慢」，超慢速阈值「响应较慢」，否则「可访问」
 function accessibleLabel(latencyMs: number | null): string {
   if (latencyMs != null && latencyMs > LATENCY_SLUGGISH_MS) return '响应缓慢'
   if (latencyMs != null && latencyMs > LATENCY_SLOW_MS) return '响应较慢'
   return '可访问'
 }
 
+/**
+ * 按巡检数据判定站点健康档位：连续两次失败才升已失效，401/403/429 记疑似反爬，单次失败只记疑似。
+ * @param health 巡检数据（状态码、连续失败数、内容审计状态与延迟）；无数据返回 null
+ * @returns 健康档位（状态、语气、展示文案与延迟）；无巡检记录返回 null
+ */
 export function siteHealthState(health: SiteHealthInput | null | undefined): SiteHealthState | null {
   if (!health || !health.lastCheckedAt) return null
   const latencyMs = health.latencyMs ?? null
@@ -220,6 +227,11 @@ export function siteHealthTitle(health: SiteHealthInput | null | undefined): str
  */
 type HealthVisualTone = 'ok' | 'warn' | 'error'
 
+/**
+ * 取健康档位的视觉语气：无档位按正常，有档位跟档位语气，可访问但延迟高时降为警告。
+ * @param state 健康档位
+ * @returns 视觉语气 ok 或 warn
+ */
 export function healthVisualTone(state: SiteHealthState | null | undefined): HealthVisualTone {
   if (!state) return 'ok'
   if (state.tone !== 'ok') return state.tone

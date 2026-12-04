@@ -13,6 +13,7 @@ export interface SecureRandomSource {
   randomUUID?: () => string
 }
 
+// 取 Web Crypto 安全随机源；环境不支持时抛错
 function defaultCrypto(): SecureRandomSource {
   if (typeof globalThis === "undefined" || typeof globalThis.crypto === "undefined") {
     throw new Error("当前环境不支持 Web Crypto 安全随机数，无法生成随机值")

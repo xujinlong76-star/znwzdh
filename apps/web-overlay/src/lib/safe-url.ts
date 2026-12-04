@@ -103,6 +103,12 @@ function normalizeAllowedHost(host: string): string {
   return host.trim().toLowerCase().replace(/\.$/, '')
 }
 
+/**
+ * 判断链接的主机是否在白名单内（支持子域名；主机名末尾的点先去掉再比对）。
+ * @param rawUrl 待校验的链接
+ * @param allowedHosts 允许的主机白名单
+ * @returns 白名单内返回 true；非 http(s)、解析失败或空主机返回 false
+ */
 export function isAllowedHost(rawUrl: string, allowedHosts: string[]): boolean {
   if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false
   let hostname: string

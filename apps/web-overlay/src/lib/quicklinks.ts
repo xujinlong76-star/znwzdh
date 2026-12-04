@@ -81,6 +81,7 @@ export function normalizeQuicklinkPrefix(raw: string): string {
   return withoutBang.toLowerCase()
 }
 
+// 数模板链接里 {q} 占位符的个数
 function countPlaceholders(templateUrl: string): number {
   return (templateUrl.match(/\{q\}/g) ?? []).length
 }

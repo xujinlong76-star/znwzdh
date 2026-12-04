@@ -24,11 +24,13 @@ export class SimpleBloomFilter {
   private size: number
   private bits: Uint8Array
 
+  // 布隆过滤器的构造：默认 256 位位图
   constructor(size: number = 256) {
     this.size = size
     this.bits = new Uint8Array(Math.ceil(size / 8))
   }
 
+  // 布隆过滤器哈希：种子加权累加后取模
   private hash(str: string, seed: number): number {
     let h = seed
     for (let i = 0; i < str.length; i++) {
@@ -37,6 +39,7 @@ export class SimpleBloomFilter {
     return Math.abs(h) % this.size
   }
 
+  // 把一条弹幕 id 加入布隆过滤器（双哈希置位）
   add(item: string): void {
     const h1 = this.hash(item, 0x1234)
     const h2 = this.hash(item, 0x5678)
@@ -44,18 +47,21 @@ export class SimpleBloomFilter {
     this.setBit(h2)
   }
 
+  // 判断弹幕 id 是否可能已见过（双哈希位都置位即可能存在）
   has(item: string): boolean {
     const h1 = this.hash(item, 0x1234)
     const h2 = this.hash(item, 0x5678)
     return this.getBit(h1) && this.getBit(h2)
   }
 
+  // 置布隆过滤器指定位
   private setBit(pos: number): void {
     const byteIdx = Math.floor(pos / 8)
     const bitIdx = pos % 8
     this.bits[byteIdx] |= 1 << bitIdx
   }
 
+  // 读布隆过滤器指定位
   private getBit(pos: number): boolean {
     const byteIdx = Math.floor(pos / 8)
     const bitIdx = pos % 8
@@ -72,12 +78,14 @@ export class TokenBucketLimiter {
   private tokens: number
   private lastFillTime: number = Date.now()
 
+  // 令牌桶限流器的构造：容量与每秒补充速率，初始令牌满桶
   constructor(capacity: number = 30, fillRatePerSec: number = 10) {
     this.capacity = capacity
     this.fillRatePerSec = fillRatePerSec
     this.tokens = capacity
   }
 
+  // 尝试消费令牌：按流逝时间先补充，不够返回 false
   tryConsume(tokens: number = 1): boolean {
     const now = Date.now()
     const elapsed = (now - this.lastFillTime) / 1000
@@ -114,10 +122,12 @@ export class P2PDanmakuMeshCoordinator {
     this.peerId = peerId
   }
 
+  // 返回弹幕网状网络的统计快照
   getStats(): MeshTopologyStats {
     return { ...this.stats }
   }
 
+  // 广播一条弹幕：限流耗尽时丢弃计数并返回 null，否则记入布隆并通知监听方
   broadcastDanmaku(text: string, timeSec: number, color?: string): GossipDanmakuMessage | null {
     if (!this.limiter.tryConsume(1)) {
       this.stats.dropCount++
@@ -140,6 +150,7 @@ export class P2PDanmakuMeshCoordinator {
     return msg
   }
 
+  // 收一条 gossip 弹幕：布隆判重，已见过记去重并返回 false，否则通知监听方
   receiveIncomingGossip(msg: GossipDanmakuMessage): boolean {
     if (this.bloomFilter.has(msg.id)) {
       this.stats.deduplicatedCount++

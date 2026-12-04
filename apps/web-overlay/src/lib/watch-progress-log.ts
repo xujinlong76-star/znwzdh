@@ -22,6 +22,10 @@ export interface WatchProgressLogEntry {
   to: number;
 }
 
+/**
+ * 读观看进度日志：逐条校验 key/at/from/to 字段，非法条目跳过。
+ * @returns 观看进度日志条目数组；无数据或解析失败返回空数组
+ */
 export function readWatchProgressLog(): WatchProgressLogEntry[] {
   try {
     const raw = localStorage.getItem(WATCH_PROGRESS_LOG_KEY);
@@ -43,6 +47,7 @@ export function readWatchProgressLog(): WatchProgressLogEntry[] {
   }
 }
 
+// 写观看进度日志到 localStorage：存储被禁时静默跳过
 function writeWatchProgressLog(entries: WatchProgressLogEntry[]): void {
   try {
     localStorage.setItem(WATCH_PROGRESS_LOG_KEY, JSON.stringify(entries));

@@ -42,6 +42,7 @@ export interface SpeculativeIntentResult {
   details?: Record<string, string>;
 }
 
+// 安全做 Base64 编码：优先 Buffer，浏览器用 TextEncoder + btoa 兜底
 function safeBase64Encode(raw: string): string {
   if (typeof Buffer !== 'undefined') {
     return Buffer.from(raw, 'utf-8').toString('base64');
@@ -58,6 +59,7 @@ function safeBase64Encode(raw: string): string {
   return btoa(unescape(encodeURIComponent(raw)));
 }
 
+// 安全解 Base64：返回解码串与重编码串（校验往返一致用）；解码失败返回 null
 function safeBase64Decode(candidate: string): { decoded: string; reEncoded: string } | null {
   if (typeof Buffer !== 'undefined') {
     const buf = Buffer.from(candidate, 'base64');
@@ -203,6 +205,7 @@ function tryParseDateToTimestamp(input: string): SpeculativeIntentResult | null 
   };
 }
 
+// 试把输入解析为 Unix 时间戳（10 位秒或 13 位毫秒，可带 ts:/time: 前缀），2000–2050 年之外不认
 function tryParseTimestamp(input: string): SpeculativeIntentResult | null {
   const trimmed = input.trim();
   const explicit = trimmed.startsWith('ts:') || trimmed.startsWith('time:');
@@ -465,6 +468,7 @@ function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+// 字符串转 UTF-8 字节（哈希计算用）
 function strToBytes(str: string): Uint8Array {
   return new TextEncoder().encode(str);
 }
@@ -502,6 +506,7 @@ function md5Hex(msg: string): string {
     0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1, 0xf7537e82, 0xbd3af235, 0x2ad7d2bb, 0xeb86d391,
   ];
 
+  // 32 位左循环移位（MD5 哈希计算用）
   function rotl(x: number, c: number): number { return (x << c) | (x >>> (32 - c)); }
 
   for (let i = 0; i < padded.length; i += 64) {
@@ -558,6 +563,7 @@ function sha1Hex(msg: string): string {
 
   let h0 = 0x67452301, h1 = 0xefcdab89, h2 = 0x98badcfe, h3 = 0x10325476, h4 = 0xc3d2e1f0;
 
+  // 32 位左循环移位（SHA-1 哈希计算用）
   function rol(x: number, n: number): number { return (x << n) | (x >>> (32 - n)); }
 
   for (let i = 0; i < padded.length; i += 64) {
@@ -625,6 +631,7 @@ function sha256Hex(msg: string): string {
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
   ]);
 
+  // 32 位右循环移位（SHA-256 哈希计算用）
   function rotr(x: number, n: number): number { return (x >>> n) | (x << (32 - n)); }
 
   for (let i = 0; i < padded.length; i += 64) {
@@ -708,6 +715,7 @@ function sha512Hex(msg: string): string {
   // 的每一步都必须显式掩码回 64 位，否则摘要与标准 SHA-512 不一致。
   const MASK64 = (1n << 64n) - 1n;
 
+  // 64 位右循环移位（SHA-512 哈希计算用）
   function rotr(x: bigint, n: bigint): bigint { return ((x >> n) | (x << (64n - n))) & MASK64; }
 
   for (let i = 0; i < padded.length; i += 128) {
@@ -745,6 +753,7 @@ function sha512Hex(msg: string): string {
   return bytesToHex(result);
 }
 
+// 试按长度识别十六进制哈希指纹：32 位 MD5、40 位 SHA-1、64 位 SHA-256、128 位 SHA-512
 function tryDetectHash(input: string): SpeculativeIntentResult | null {
   const trimmed = input.trim();
   if (!/^[0-9a-fA-F]+$/.test(trimmed)) return null;
@@ -766,6 +775,7 @@ function tryDetectHash(input: string): SpeculativeIntentResult | null {
   };
 }
 
+// 32 位整数转点分十进制 IPv4 地址
 function intToIpv4(num: number): string {
   return [
     (num >>> 24) & 255,
@@ -935,6 +945,7 @@ function tryParseByteSize(input: string): SpeculativeIntentResult | null {
   const gib = bytes / (1024 ** 3);
   const tib = bytes / (1024 ** 4);
 
+  // 格式化字节数显示：按量级取 2–4 位有效数字
   const fmt = (n: number) => (n >= 100 ? n.toFixed(2) : n >= 1 ? n.toFixed(4).replace(/\.?0+$/, '') : n.toPrecision(3));
   const preview = `${Math.round(bytes).toLocaleString()} Bytes\n= ${fmt(kib)} KiB | ${fmt(mib)} MiB | ${fmt(gib)} GiB`;
 
@@ -1049,6 +1060,7 @@ function tryParseJwt(input: string): SpeculativeIntentResult | null {
   if (parts.length !== 3) return null;
 
   try {
+    // 解码 URL 安全 Base64（-/_ 还原、补 =，再按环境解码）
     const decodeB64Url = (str: string) => {
       let b64 = str.replace(/-/g, '+').replace(/_/g, '/');
       while (b64.length % 4 !== 0) b64 += '=';
@@ -1284,6 +1296,7 @@ interface SemverParsed {
   build?: string;
 }
 
+// 解析 semver 版本号（可带 v 前缀、预发布与构建元数据）；格式不对返回 null
 function parseSemver(v: string): SemverParsed | null {
   const m = v.trim().match(/^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+([0-9A-Za-z.-]+))?$/);
   if (!m) return null;
@@ -1297,6 +1310,7 @@ function parseSemver(v: string): SemverParsed | null {
   };
 }
 
+// 比较两个 semver 版本：主/次/补丁依次比，预发布版小于正式版
 function compareSemver(a: SemverParsed, b: SemverParsed): number {
   if (a.major !== b.major) return a.major - b.major;
   if (a.minor !== b.minor) return a.minor - b.minor;
@@ -1309,6 +1323,7 @@ function compareSemver(a: SemverParsed, b: SemverParsed): number {
   return 0;
 }
 
+// 判断目标版本是否满足 ^ 兼容范围：0.x 锁次版本，0.0.x 锁补丁版
 function satisfiesCaret(range: SemverParsed, target: SemverParsed): boolean {
   if (range.major === 0) {
     if (range.minor === 0) {
@@ -1319,10 +1334,12 @@ function satisfiesCaret(range: SemverParsed, target: SemverParsed): boolean {
   return target.major === range.major && (target.minor > range.minor || (target.minor === range.minor && target.patch >= range.patch));
 }
 
+// 判断目标版本是否满足 ~ 补丁范围：同主同次且补丁不小于基准
 function satisfiesTilde(range: SemverParsed, target: SemverParsed): boolean {
   return target.major === range.major && target.minor === range.minor && target.patch >= range.patch;
 }
 
+// 试解析 semver 输入：单个版本给详情，A vs B 给版本对比或 ^/~ 兼容判定
 function tryParseSemver(input: string): SpeculativeIntentResult | null {
   const trimmed = input.trim();
   const explicit = trimmed.match(/^(?:semver|version|ver):\s*(.+)$/i);
@@ -1473,6 +1490,7 @@ const HTTP_STATUS_DICT: Record<number, HttpStatusDef> = {
   524: { code: 524, phrase: "A Timeout Occurred", nameCn: "源站处理超时 (Cloudflare)", meaning: "TCP 已连接但源站 100 秒内未返回 HTTP 响应数据", resolution: "将长时间耗时操作改为后台异步任务，或调高响应超时配额" },
 };
 
+// 试把输入解析为 HTTP 状态码：显式前缀或裸三位数，字典里查不到不认
 function tryParseHttpStatus(input: string): SpeculativeIntentResult | null {
   const trimmed = input.trim();
   let codeNum: number | null = null;
@@ -1517,6 +1535,11 @@ function tryParseHttpStatus(input: string): SpeculativeIntentResult | null {
   };
 }
 
+/**
+ * 推测输入的意图并即时算出结果：按 cron/JWT/cURL/CIDR/UUID/字节量/状态码/semver 等优先级逐层试。
+ * @param input 用户输入（超 5000 字先截断）
+ * @returns 首个命中的意图结果；都不命中返回 null
+ */
 export function parseSpeculativeIntent(input: string): SpeculativeIntentResult | null {
   if (!input || input.trim().length === 0) return null;
   let q = input.trim();

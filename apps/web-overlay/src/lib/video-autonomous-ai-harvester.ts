@@ -366,10 +366,12 @@ export class AutonomousAIHarvesterController {
    */
   private logs: AutonomousHarvestLogEntry[] = []
 
+  // 返回采集日志的副本（最新 80 条）
   getLogs(): AutonomousHarvestLogEntry[] {
     return [...this.logs]
   }
 
+  // 写一条采集日志：超 80 条时丢掉最旧的一条
   private addLog(level: AutonomousHarvestLogEntry['level'], message: string, details?: Record<string, any>): void {
     const entry: AutonomousHarvestLogEntry = {
       timestamp: Date.now(),
@@ -854,6 +856,10 @@ export class AutonomousAIHarvesterController {
  */
 let sharedController: AutonomousAIHarvesterController | null = null
 
+/**
+ * 取全局共享的自主采集控制器（懒创建，全站共用一份）。
+ * @returns 共享控制器
+ */
 export function getAutonomousHarvesterController(): AutonomousAIHarvesterController {
   if (!sharedController) sharedController = new AutonomousAIHarvesterController()
   return sharedController

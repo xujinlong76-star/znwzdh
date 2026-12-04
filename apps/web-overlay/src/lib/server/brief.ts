@@ -81,6 +81,11 @@ export interface HubBrief {
   } | null
 }
 
+/**
+ * 拉取今日热榜（服务端直取中枢热榜接口）。
+ * @param revalidate 缓存秒数，默认 300
+ * @returns 热榜数据；取不到返回 null
+ */
 export async function loadHotlist(revalidate = 300): Promise<HubHotlist | null> {
   return hubGet<HubHotlist>('/api/hotlist', revalidate)
 }
@@ -138,6 +143,11 @@ export async function loadBriefHistory(
   return hubGet<HubBriefHistory>(`/api/brief/history?${qs.toString()}`, revalidate)
 }
 
+/**
+ * 拉取今日简报（服务端直取中枢简报接口）。
+ * @param revalidate 缓存秒数，默认 300
+ * @returns 今日简报；取不到返回 null
+ */
 export async function loadBriefToday(revalidate = 300): Promise<HubBrief | null> {
   return hubGet<HubBrief>('/api/brief/today', revalidate)
 }

@@ -56,6 +56,7 @@ type CaptionStorage = {
 
 const memoryFallback = new Map<string, string>()
 
+// 取可用的字幕存储：优先 window.localStorage，不可用时用内存 Map 兜底
 function defaultStorage(): CaptionStorage {
   if (typeof window !== 'undefined' && window.localStorage) return window.localStorage
   if (
@@ -65,16 +66,20 @@ function defaultStorage(): CaptionStorage {
     return (globalThis as unknown as { localStorage: Storage }).localStorage!
   }
   return {
+    // 内存兜底存储：按键取值，无值返回 null
     getItem: (k: string) => memoryFallback.get(k) ?? null,
+    // 内存兜底存储：按键存值
     setItem: (k: string, v: string) => {
       memoryFallback.set(k, v)
     },
+    // 内存兜底存储：按键删值
     removeItem: (k: string) => {
       memoryFallback.delete(k)
     },
   }
 }
 
+// 类型守卫：未知值是否为有效字幕条目（起止秒为数字、文本非空）
 function isValidCue(cue: unknown): cue is VideoTranscriptItem {
   if (!cue || typeof cue !== 'object') return false
   const c = cue as Partial<VideoTranscriptItem>
@@ -86,6 +91,7 @@ function isValidCue(cue: unknown): cue is VideoTranscriptItem {
   )
 }
 
+// 校验并清洗一条字幕记录的原始数据：视频 id 缺失、无有效条目时返回 null
 function sanitizeEntry(raw: unknown): CaptionEntry | null {
   if (!raw || typeof raw !== 'object') return null
   const e = raw as Partial<CaptionEntry>
@@ -118,6 +124,12 @@ export function loadCaptionEntries(storage: CaptionStorage = defaultStorage()): 
   }
 }
 
+/**
+ * 取某视频的字幕记录。
+ * @param videoId 视频 id
+ * @param storage 存储实现，默认取 localStorage 或内存兜底
+ * @returns 字幕记录；找不到返回 null
+ */
 export function getCaptionEntry(
   videoId: string,
   storage: CaptionStorage = defaultStorage(),
@@ -193,6 +205,12 @@ export function importCaptionsForVideo(
   return { ok: true, entry: saved.entry, errors: [], cueCount: saved.entry.cues.length }
 }
 
+/**
+ * 删除某视频的字幕记录并广播存储变更事件。
+ * @param videoId 视频 id
+ * @param storage 存储实现，默认取 localStorage 或内存兜底
+ * @returns 无返回值；写入失败静默返回
+ */
 export function deleteCaptionEntry(
   videoId: string,
   storage: CaptionStorage = defaultStorage(),
@@ -244,6 +262,11 @@ export function getCaptionStatus(resolved: ResolvedCaptions): {
   }
 }
 
+/**
+ * 把秒数格式化为字幕时间戳：不足 1 小时 MM:SS，满 1 小时 H:MM:SS。
+ * @param sec 秒数（负数按 0 计）
+ * @returns 字幕时间戳
+ */
 export function formatCaptionTimestamp(sec: number): string {
   const total = Math.max(0, Math.floor(sec))
   const h = Math.floor(total / 3600)
@@ -333,6 +356,7 @@ export function collectBuiltinCaptionEntries(
   }>,
 ): CaptionEntry[] {
   const entries: CaptionEntry[] = []
+  // 把带字幕的导航子项转成字幕记录并推入收集列表（无字幕跳过）
   const pushItem = (item: NavigationSubItem) => {
     const transcript = item.videoConfig?.transcript
     if (!transcript || transcript.length === 0) return

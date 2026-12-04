@@ -18,6 +18,12 @@ export const WEB_VITAL_THRESHOLDS: Record<VitalName, [number, number]> = {
   FCP: [1800, 3000],
 }
 
+/**
+ * 按阈值给 Web Vital 指标评级：好/待改进/差。
+ * @param name 指标名
+ * @param value 指标值
+ * @returns 评级 good、needs-improvement 或 poor
+ */
 export function rateWebVital(name: VitalName, value: number): VitalRating {
   const [good, poor] = WEB_VITAL_THRESHOLDS[name]
   return value <= good ? 'good' : value <= poor ? 'needs-improvement' : 'poor'
@@ -33,6 +39,12 @@ export function parseRumSampleRate(raw: string | undefined, fallback = 0.1): num
   return Math.max(0, Math.min(1, n))
 }
 
+/**
+ * 判断本次 RUM 采样是否命中：采样率 0 不采、1 全采，中间按随机值判定。
+ * @param sampleRate 采样率（0–1）
+ * @param randomValue 随机值，默认 Math.random()
+ * @returns 命中返回 true，否则返回 false
+ */
 export function shouldSampleRum(sampleRate: number, randomValue = Math.random()): boolean {
   if (sampleRate <= 0) return false
   if (sampleRate >= 1) return true

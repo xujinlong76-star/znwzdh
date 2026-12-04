@@ -18,16 +18,22 @@ export const PLAYLIST_UPDATE_EVENT = 'devops:playlists:updated'
 
 let _cachedPlaylists: UserPlaylist[] | null = null;
 
+/**
+ * 使播放列表内存缓存失效（下次读取重新从存储加载）。
+ * @returns 无返回值
+ */
 export function invalidatePlaylistsCache(): void {
   _cachedPlaylists = null;
 }
 
+// 广播播放列表变更事件，通知订阅的组件刷新
 function notifySubscribers(): void {
   if (typeof window !== 'undefined' && window.dispatchEvent) {
     window.dispatchEvent(new CustomEvent(PLAYLIST_UPDATE_EVENT))
   }
 }
 
+// 生成两个系统默认播放列表：稍后再看与我的收藏
 function initializeDefaultPlaylists(): UserPlaylist[] {
   const now = new Date().toISOString()
   return [
@@ -87,6 +93,7 @@ export function getUserPlaylists(): UserPlaylist[] {
   }
 }
 
+// 保存播放列表：先写内存缓存，再写浏览器存储并广播变更（配额满时静默跳过）
 function savePlaylists(lists: UserPlaylist[]): void {
   _cachedPlaylists = lists
   const storage = getBrowserStorage()

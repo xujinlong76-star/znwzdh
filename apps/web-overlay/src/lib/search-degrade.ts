@@ -34,6 +34,11 @@ interface SearchChannelStatus {
   pluginSemanticFallback: boolean
 }
 
+/**
+ * 汇总各搜索通道的可用状态：站点、语义与插件三路降级分别上报。
+ * @param input 各通道的失败/降级标记（站点、插件、语义可用性）
+ * @returns 三路通道的不可用标记；站点全挂时不再单独报语义未就绪
+ */
 export function searchChannelStatus(input: SearchChannelInput): SearchChannelStatus {
   const sitesUnavailable = input.sitesFailed === true || input.sites?.degraded === true
   const pluginUnavailable = input.pluginsFailed === true

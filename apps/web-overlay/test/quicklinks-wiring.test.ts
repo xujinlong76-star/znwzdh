@@ -22,7 +22,13 @@ function overlaySource(rel: string): string {
 
 describe('Quicklinks 接线：三处缺一不可', () => {
   it('search-palette：回车时 quicklink 检查排在 parseOmniCommand 之前', () => {
-    const src = overlaySource('src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：键盘处理迁至 use-palette-keyboard.ts、
+    // 行渲染留在入口；读两文件合并源码，断言意图不变。
+    const src =
+      overlaySource('src/components/search-palette.tsx') +
+      overlaySource('src/components/search-palette/use-palette-keyboard.ts') +
+      overlaySource('src/components/search-palette/palette-results-panel.tsx') +
+      overlaySource('src/components/search-palette/palette-results-sections.tsx')
     const quicklinkAt = src.indexOf("if (quicklinkMatch.kind === 'hit') {")
     const omniAt = src.indexOf('const omni = parseOmniCommand(query)', quicklinkAt)
     expect(quicklinkAt).toBeGreaterThan(-1)
@@ -33,12 +39,16 @@ describe('Quicklinks 接线：三处缺一不可', () => {
   })
 
   it('search-palette：命令命中时同一 siteId 不进收藏分组（去重）', () => {
-    const src = overlaySource('src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：收藏分组匹配迁至 use-palette-actions.ts，
+    // 断言对象随代码迁移，意图不变。
+    const src = overlaySource('src/components/search-palette/use-palette-actions.ts')
     expect(src).toContain("...(quicklinkMatch.kind === 'hit' ? [quicklinkMatch.entry.siteId] : [])")
   })
 
   it('search-palette 空面板：quicklink 收藏行尾有前缀 chip + 直达 hint', () => {
-    const src = overlaySource('src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：空面板 JSX 迁至 palette-empty-panel.tsx，
+    // 断言对象随代码迁移，意图不变。
+    const src = overlaySource('src/components/search-palette/palette-empty-panel.tsx')
     expect(src).toContain('quicklinkBySiteId.get(fav.siteId)')
     expect(src).toContain('直达搜索')
   })
@@ -103,7 +113,8 @@ describe('Quicklinks 接线：三处缺一不可', () => {
 
   it('三处打开都记账：recordOfflineVisit + reportClick（带参数）+ recordOpened', () => {
     const cases: Array<[string, string]> = [
-      ['src/components/search-palette.tsx', 'reportClick(item.entry.siteId, identity, { query: item.arg })'],
+      // 2026-12-03 拆分批一：search-palette 的 openQuicklink 迁至 use-palette-actions.ts
+      ['src/components/search-palette/use-palette-actions.ts', 'reportClick(item.entry.siteId, identity, { query: item.arg })'],
       [
         'src/components/search/spotlight-modal.tsx',
         'reportClick(entry.siteId, identity, { query: quicklinkMatch.arg })',

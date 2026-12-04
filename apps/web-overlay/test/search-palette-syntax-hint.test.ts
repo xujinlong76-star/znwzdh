@@ -47,13 +47,21 @@ describe("⌘K 面板检索语法提示", () => {
   });
 
   it("两个面板（默认空面板 + 结果面板）都挂了这条提示", () => {
-    const src = overlaySource("src/components/search-palette.tsx");
+    // 2026-12-03 巨型组件拆分批一：空面板迁至 palette-empty-panel.tsx，
+    // 两处挂载分别落在空面板与结果面板（入口），合并计数，意图不变。
+    const src =
+      overlaySource("src/components/search-palette/palette-results-panel.tsx") +
+      overlaySource("src/components/search-palette/palette-empty-panel.tsx");
     const mounted = src.split("<PaletteSyntaxHint />").length - 1;
     expect(mounted, "默认空面板与结果面板各挂一次").toBeGreaterThanOrEqual(2);
   });
 
   it("零结果空态给出可点的语法引导，且不清空用户已输入的词", () => {
-    const src = overlaySource("src/components/search-palette.tsx");
+    // 2026-12-03 巨型组件拆分批一：零结果区迁至 palette-results-panel.tsx、
+    // appendSyntaxOperator 定义留在入口；读两文件合并源码，意图不变。
+    const src =
+      overlaySource("src/components/search-palette.tsx") +
+      overlaySource("src/components/search-palette/palette-results-panel.tsx");
     const emptyBlock = src.slice(src.indexOf("换个写法试试"));
     expect(emptyBlock.length, "零结果引导缺失").toBeGreaterThan(0);
     // 三条引导都是真按钮

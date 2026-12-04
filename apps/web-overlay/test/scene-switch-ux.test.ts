@@ -42,7 +42,15 @@ describe('⌘K 场景匹配', () => {
   })
 
   it('search-palette 接线：场景分组参与键盘导航、回车走 handleSceneAction', () => {
-    const palette = src('../src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：场景匹配迁至 use-palette-actions.ts，
+    // 键盘导航迁至 use-palette-keyboard.ts，行渲染留在入口；
+    // 读三文件合并源码，断言意图不变。
+    const palette =
+      src('../src/components/search-palette.tsx') +
+      src('../src/components/search-palette/use-palette-actions.ts') +
+      src('../src/components/search-palette/use-palette-keyboard.ts') +
+      src('../src/components/search-palette/palette-results-panel.tsx') +
+      src('../src/components/search-palette/palette-results-sections.tsx')
     expect(palette).toContain('matchScenePaletteActions')
     expect(palette).toContain('matchedSceneActions')
     expect(palette).toContain("sceneIds: matchedSceneActions.map((s) => `scene-${s.key}`)")

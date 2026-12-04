@@ -49,7 +49,9 @@ describe('命令面板缺口 ①：placeholder 与 `/` 快捷键提示完整可�
   it('首页顶栏搜索框使用精简 placeholder，`/` 快捷键改由 SearchPalette 内独立 <kbd>/</kbd> 徽标提示（防中窄屏被 [AI] 劈断）', () => {
     const toolbar = read('src/components/navigation-toolbar.tsx')
     expect(toolbar).toContain('placeholder="搜索站点、标签或拼音…"')
-    const palette = read('src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：输入行迁至 palette-chrome.tsx，
+    // 断言对象随代码迁移，意图不变。
+    const palette = read('src/components/search-palette/palette-chrome.tsx')
     expect(palette).toContain('title="按 / 快速搜索"')
     expect(palette).toContain('xl:inline-flex pointer-coarse:hidden')
   })
@@ -75,12 +77,16 @@ it('/hot 已移除全站搜索框（2026-11-21），改由 / 快捷键 + 文字�
     const ai = read('src/lib/search-ai-mode.ts')
     expect(ai).toContain("SEARCH_AI_PLACEHOLDER = '问 AI 找站，说一句话…'")
     expect(ai).not.toContain('按 /')
-    const palette = read('src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：placeholder 派生随三合一模式状态机迁至
+    // use-discovery-modes.ts，断言对象随代码迁移，意图不变（AI 模式仍用
+    // SEARCH_AI_PLACEHOLDER、不加后缀）。
+    const palette = read('src/components/search-palette/use-discovery-modes.ts')
     expect(palette).toContain('aiMode ? SEARCH_AI_PLACEHOLDER : placeholder')
   })
 
   it('<kbd> 徽标不动：仍由 spotlightHotkeyHint 派生，且是可点击按钮（开超级搜索）', () => {
-    const src = read('src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：输入行迁至 palette-chrome.tsx
+    const src = read('src/components/search-palette/palette-chrome.tsx')
     expect(src).toContain('spotlightHotkeyHint')
     // 2026-11-20 搜索快捷键分流（William 点名）：徽标改为可点击按钮，
     // 派发 open-spotlight 打开超级搜索（Ctrl/⌘+Shift+K 之外的另一触发入口）
@@ -120,7 +126,8 @@ describe('命令面板缺口 ②（退役）：FloatingQuickNav 已移除，三�
     const toolbar = read('src/components/navigation-toolbar.tsx')
     expect(toolbar).toContain('SearchPalette')
     expect(toolbar).toContain('placeholder="搜索站点、标签或拼音…"')
-    const palette = read('src/components/search-palette.tsx')
+    // 2026-12-03 巨型组件拆分批一：输入行迁至 palette-chrome.tsx
+    const palette = read('src/components/search-palette/palette-chrome.tsx')
     expect(palette).toContain('title="按 / 快速搜索"')
     expect(palette).toContain('spotlightHotkeyHint')
     // 2026-11-20 搜索快捷键分流（William 点名）：⌘K 不再开超级搜索弹窗，

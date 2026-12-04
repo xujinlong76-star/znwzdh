@@ -1732,7 +1732,7 @@ export default function FavoritesPage() {
             <span className="flex-1 min-w-0">{describeAnonymousFavoritesNote()}</span>
             <Link
               href="/auth/signin?callbackUrl=/favorites"
-              className="inline-flex items-center gap-1 font-medium underline underline-offset-2 hover:text-amber-800 dark:hover:text-amber-300"
+              className="inline-flex min-h-6 items-center gap-1 py-1 font-medium underline underline-offset-2 hover:text-amber-800 dark:hover:text-amber-300"
             >
               <LogIn className="w-3.5 h-3.5" />
               登录同步收藏

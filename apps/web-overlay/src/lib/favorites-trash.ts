@@ -55,7 +55,7 @@ export interface TrashedFavorite {
 }
 
 /** 回收站里的收藏夹：删夹时把夹 + 成员 siteId 列表一起快照 */
-export interface TrashedFolder {
+interface TrashedFolder {
   id: string
   name: string
   sort: number

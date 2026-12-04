@@ -19,7 +19,7 @@ export type FavoritesSort = 'created' | 'title' | 'recent';
  */
 export type FavoritesView = 'sites' | 'plugins' | 'annotations' | 'public';
 
-export interface FavoritesFilters {
+interface FavoritesFilters {
   q: string;
   folder: string;
   sort: FavoritesSort;

@@ -63,7 +63,7 @@ export function classifySyncError(status: number | null, message?: string): Sync
   return 'network_timeout'
 }
 
-export interface FavoritesPushDeps {
+interface FavoritesPushDeps {
   /** 上次成功同步的云端 version（since 参数） */
   getSince: () => number;
   /** 同步成功后回写 version */

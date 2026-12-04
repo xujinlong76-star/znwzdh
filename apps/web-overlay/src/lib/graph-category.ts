@@ -14,7 +14,7 @@
  * 点时，调用方保持全局视图，不假装过滤成功。
  */
 
-export interface GraphNavCategory {
+interface GraphNavCategory {
   id?: unknown
   title?: unknown
   enabled?: unknown

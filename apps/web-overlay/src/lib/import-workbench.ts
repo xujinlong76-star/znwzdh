@@ -71,7 +71,7 @@ export function fingerprintUrl(raw: string): string {
  * 2. 本地隐私脱敏沙箱                                                  *
  * ------------------------------------------------------------------ */
 
-export interface PrivacyVerdict {
+interface PrivacyVerdict {
   blocked: boolean
   /** 面向用户的中文原因，blocked=false 时为空串 */
   reason: string
@@ -154,7 +154,7 @@ export function inspectPrivacy(raw: string): PrivacyVerdict {
  * 3. 公共导航库索引（服务端生成紧凑指纹数组，避免把 2MB 目录塞进浏览器） *
  * ------------------------------------------------------------------ */
 
-export interface PublicIndex {
+interface PublicIndex {
   fingerprints: string[]
   /** 目录里实际出现的 href 条数（可能大于去重后的指纹数） */
   siteCount: number
@@ -221,7 +221,7 @@ export interface CategoryNode {
 
 export type Confidence = 'high' | 'medium' | 'low' | 'none'
 
-export interface CategoryGuess {
+interface CategoryGuess {
   /** 一级大类 slug，仅用于展示与批量改绑 */
   rootSlug: string
   rootTitle: string

@@ -58,7 +58,7 @@ export function matchesOfflineTitle(title: string, query: string): boolean {
 }
 
 /** 收藏在快照里的最小形态（LocalFavorite 的结构子集，不依赖 hooks 层） */
-export interface OfflineSnapshotFavorite {
+interface OfflineSnapshotFavorite {
   siteId: string
   title: string
   href: string
@@ -66,7 +66,7 @@ export interface OfflineSnapshotFavorite {
   createdAt: number
 }
 
-export interface OfflineSnapshotFavorites {
+interface OfflineSnapshotFavorites {
   items: OfflineSnapshotFavorite[]
   /** 存储里有数据但读不出来：调用方只展示、不覆盖 */
   corrupt: boolean
@@ -91,7 +91,7 @@ export function sortRecentVisits(list: RecentVisit[], limit = OFFLINE_RECENT_LIM
 }
 
 /** 稍后再看条目参与淘汰所需的最小字段：保存时刻 */
-export interface WatchLaterEntry {
+interface WatchLaterEntry {
   downloadedAt: number
 }
 
@@ -172,7 +172,7 @@ export interface ClearOfflineShellStepResult {
   error?: string
 }
 
-export interface ClearOfflineShellResult {
+interface ClearOfflineShellResult {
   /** 稍后再看元数据缓存（clearOfflineCache） */
   videoCache: ClearOfflineShellStepResult
   /** 最近访问 + 点击出箱（clearOfflineVisits） */
@@ -185,7 +185,7 @@ export interface ClearOfflineShellResult {
   ok: boolean
 }
 
-export interface ClearOfflineShellDeps {
+interface ClearOfflineShellDeps {
   clearVideoCache?: () => Promise<void>
   clearVisits?: () => Promise<void>
   deleteShellCache?: (name: string) => Promise<boolean>

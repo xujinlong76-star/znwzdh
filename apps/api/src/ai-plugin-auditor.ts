@@ -429,6 +429,8 @@ export async function evaluatePluginAudit(
    * 不允许模型的 approve 绕过分数与静态安全红线。
    */
   let llmRejected = false;
+  // 模型输出必须给出合法裁决；只有分数而没有明确 decision 不能触发自动上架。
+  let llmDecisionValid = false;
 
   // 烧的是运维者/作者自己的 key，就要先过额度闸门；被拒时连模型都不碰。
   // 这里在闸门之后才 resolveLlm，所以按最保守的 system 申报预留。
@@ -498,14 +500,15 @@ export async function evaluatePluginAudit(
       auditModel = chatRes.model || resolved.provider.model || "unknown-model";
 
       const parsed = JSON.parse(chatRes.content.match(/\{[\s\S]*\}/)?.[0] || chatRes.content);
-      if (parsed && typeof parsed === "object" && parsed.decision === "reject") {
-        llmRejected = true;
-      }
-      if (typeof parsed.complianceScore === "number") {
-        complianceScore = Math.max(0, Math.min(100, Math.round(parsed.complianceScore)));
-      }
-      if (typeof parsed.relevanceScore === "number") {
-        relevanceScore = Math.max(0, Math.min(100, Math.round(parsed.relevanceScore)));
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        llmDecisionValid = parsed.decision === "approve" || parsed.decision === "reject";
+        llmRejected = parsed.decision === "reject";
+        if (llmDecisionValid && typeof parsed.complianceScore === "number" && Number.isFinite(parsed.complianceScore)) {
+          complianceScore = Math.max(0, Math.min(100, Math.round(parsed.complianceScore)));
+        }
+        if (llmDecisionValid && typeof parsed.relevanceScore === "number" && Number.isFinite(parsed.relevanceScore)) {
+          relevanceScore = Math.max(0, Math.min(100, Math.round(parsed.relevanceScore)));
+        }
       }
       if (typeof parsed.rationale === "string" && parsed.rationale.trim()) {
         aiRationale = parsed.rationale.trim();
@@ -517,7 +520,7 @@ export async function evaluatePluginAudit(
       }
       // 「调用成功」不等于「审理发生」：两个维度都拿到分才算。
       // 旧实现在这里不检查，模型回一句散文也能带着 95 的假初值过审。
-      llmReviewed = complianceScore !== null && relevanceScore !== null;
+      llmReviewed = llmDecisionValid && complianceScore !== null && relevanceScore !== null;
       if (!llmReviewed) reviewSkipped = "error";
     }
   } catch {

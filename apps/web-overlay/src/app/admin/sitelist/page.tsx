@@ -1110,7 +1110,7 @@ export default function SiteListPage() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6 p-0 hover:bg-muted"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6 p-0 hover:bg-muted" aria-label="清除搜索"
                     onClick={() => setSearchQuery('')}
                   >
                     <Icons.x className="h-3 w-3" />
@@ -1301,6 +1301,7 @@ export default function SiteListPage() {
                   <TableRow>
                     <TableHead className="w-[50px]">
                       <Checkbox
+                        className="h-6 w-6"
                         checked={
                           filteredSites.length > 0 &&
                           selectedSites.length === filteredSites.length
@@ -1322,6 +1323,7 @@ export default function SiteListPage() {
                     <TableRow key={site.id}>
                       <TableCell>
                         <Checkbox
+                          className="h-6 w-6"
                           checked={selectedSites.includes(site.id)}
                           onCheckedChange={(checked) => handleSelectOne(checked, site.id)}
                           aria-label={`Select ${site.name}`}
@@ -1340,7 +1342,7 @@ export default function SiteListPage() {
                           href={safeHref(site.url)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-blue-500 hover:text-blue-700 hover:underline text-sm truncate block max-w-[230px]"
+                          className="text-blue-500 hover:text-blue-700 hover:underline text-sm truncate block max-w-[230px] py-1"
                           title={site.url}
                         >
                           {site.url}
@@ -1398,6 +1400,7 @@ export default function SiteListPage() {
                 <TableRow>
                   <TableHead className="w-[50px]">
                     <Checkbox
+                      className="h-6 w-6"
                       checked={
                         filteredSites.length > 0 &&
                         selectedSites.length === filteredSites.length
@@ -1419,6 +1422,7 @@ export default function SiteListPage() {
                   <TableRow key={site.id}>
                     <TableCell>
                       <Checkbox
+                        className="h-6 w-6"
                         checked={selectedSites.includes(site.id)}
                         onCheckedChange={(checked) => handleSelectOne(checked, site.id)}
                         aria-label={`Select ${site.name}`}
@@ -1437,7 +1441,7 @@ export default function SiteListPage() {
                         href={safeHref(site.url)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-blue-500 hover:text-blue-700 hover:underline text-sm truncate block max-w-[230px]"
+                        className="text-blue-500 hover:text-blue-700 hover:underline text-sm truncate block max-w-[230px] py-1"
                         title={site.url}
                       >
                         {site.url}

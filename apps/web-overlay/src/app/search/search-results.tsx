@@ -214,7 +214,7 @@ export function ResultRow({
               href={`/site/${encodeURIComponent(site.id)}`}
               prefetch
               title={site.title}
-              className="max-w-full truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
+              className="inline-flex min-h-6 max-w-full items-center truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
             >
               <Highlight text={site.title} query={q} />
             </Link>
@@ -242,7 +242,7 @@ export function ResultRow({
               <Link
                 key={tag}
                 href={searchHref({ tag, category, facets })}
-                className="rounded bg-primary/10 px-1.5 py-0.5 text-[11px] text-primary hover:bg-primary/20"
+                className="inline-flex min-h-6 items-center rounded bg-primary/10 px-2 py-0.5 text-[11px] text-primary hover:bg-primary/20"
               >
                 {tag}
               </Link>
@@ -396,7 +396,7 @@ function EmptyResults({
           <div className="flex flex-wrap gap-1.5">
             <Link
               href={searchHref({ category: inferredCategory })}
-              className="rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
+              className="inline-flex min-h-6 items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
             >
               浏览「{inferredCategory}」分类的全部站点
             </Link>
@@ -418,7 +418,7 @@ function EmptyResults({
               <Link
                 key={item}
                 href={searchHref({ q: item, category, facets })}
-                className="rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
+                className="inline-flex min-h-6 items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
               >
                 {item}
               </Link>
@@ -621,7 +621,7 @@ export function PluginSection({ plugins, q }: { plugins: HubPluginSearchResponse
               <Link
                 href={pluginDetailHref(plugin.slug, plugin.status)}
                 title={plugin.name}
-                className="max-w-full truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
+                className="inline-flex min-h-6 max-w-full items-center truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
               >
                 <Highlight text={plugin.name} query={q} />
               </Link>

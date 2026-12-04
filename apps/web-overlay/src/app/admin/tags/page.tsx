@@ -215,7 +215,7 @@ export default function AdminTagsPage() {
                       <button
                         type="button"
                         onClick={() => void addAlias(t, setBusyId, load, toast)}
-                        className="text-xs text-primary hover:underline px-1 py-0.5"
+                        className="inline-flex min-h-11 items-center text-xs text-primary hover:underline px-2 py-0.5"
                         title="添加概念别名"
                       >
                         +别名

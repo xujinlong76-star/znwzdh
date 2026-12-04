@@ -523,7 +523,7 @@ export function AdminLayoutClient({ children, brandLogo, user }: AdminLayoutClie
 
         {/* 主内容区域 */}
         <main id="main-content" className="flex-1 min-w-0 overflow-y-auto">
-          <div className="p-3 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+          <div className="p-3 pb-24 sm:p-6 sm:pb-24 lg:p-8 max-w-7xl mx-auto">
             {children}
           </div>
         </main>

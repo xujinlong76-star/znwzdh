@@ -25,9 +25,9 @@ import {
  * 横幅不含任何链接：入口只在清单页入口区与 /exam 卡片，不写死域名。
  */
 
-export type ChecklistBannerTone = 'info' | 'open' | 'last-call' | 'closed'
+type ChecklistBannerTone = 'info' | 'open' | 'last-call' | 'closed'
 
-export interface ChecklistPhaseBanner {
+interface ChecklistPhaseBanner {
   phase: GuokaoAdmissionPhase | 'pre-window' | 'closed'
   tone: ChecklistBannerTone
   label: string

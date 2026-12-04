@@ -219,7 +219,7 @@ import { readOfflineVisits, type RecentVisit } from '@/lib/offline-recent'
 import { buildDialMap } from '@/lib/number-dial'
 import { batchExportSitesToMarkdown } from '@/lib/batch-operations'
 import { copyText } from '@/lib/clipboard'
-import { computeSpeedDialSites } from '@/lib/speed-dial-order'
+import { computeSpeedDialSites, SPEED_DIAL_LIMIT } from '@/lib/speed-dial-order'
 import { useNumberDial } from '@/hooks/use-number-dial'
 import { useBatchKeyboard } from '@/hooks/use-batch-keyboard'
 import { createCustomSiteId, normalizeCustomSiteHref } from '@/lib/modular/custom-site-input'
@@ -531,6 +531,8 @@ export function NavigationContent({
     unhideCategory,
     unhideAllCategories,
     speedDialPinnedIds,
+    pinToSpeedDial,
+    unpinFromSpeedDial,
     quickDialSlots,
     workspaceLayoutV2,
     activeDragLayer,
@@ -549,6 +551,27 @@ export function NavigationContent({
     syncBlockAutoHeightsBatch,
     trashWorkspaceBlock,
   } = useHomeDIY(ssrCardDisplayMode)
+  /**
+   * 速览弹窗里的「钉入速览坞」（2026-12-01 进化轮）：与分类区块的同名
+   * toggle 同源，但这里要先判满——computeSpeedDialSites() 只取前 9 个钉选，
+   * 第 10 个会被 slice(0, 9) 悄悄切掉；不判满就钉，toast 报成功、坞里却
+   * 不出现，是在对用户撒谎。返回值供弹窗 toast：'pinned' | 'unpinned' | 'full'。
+   * 已钉入态由调用方在挂载时从 speedDialPinnedIds 实时派生，不做 useState 快照。
+   * 注意：必须放在 useHomeDIY 解构之后，否则 TDZ（曾报 TS2448/TS2454）。
+   */
+  const handleToggleSpeedDialPin = useCallback(
+    (siteId: string): 'pinned' | 'unpinned' | 'full' => {
+      const pinned = speedDialPinnedIds || []
+      if (pinned.includes(siteId)) {
+        unpinFromSpeedDial(siteId)
+        return 'unpinned'
+      }
+      if (pinned.length >= SPEED_DIAL_LIMIT) return 'full'
+      pinToSpeedDial(siteId)
+      return 'pinned'
+    },
+    [speedDialPinnedIds, pinToSpeedDial, unpinFromSpeedDial],
+  )
   const [activeBentoBreakpoint, setActiveBentoBreakpoint] = useState<WorkspaceBreakpointKey>('lg')
   const bentoCanvasWrapRef = useRef<HTMLDivElement | null>(null)
   const diyChunksWarmedRef = useRef(false)
@@ -2524,6 +2547,8 @@ export function NavigationContent({
                 ? (siteId) => togglePinSiteInCategory(peek.categoryId!, siteId)
                 : undefined
             }
+            isSpeedDialPinned={(speedDialPinnedIds || []).includes(peek.item.id)}
+            onToggleSpeedDialPin={handleToggleSpeedDialPin}
           />
         ) : null}
 

@@ -23,7 +23,7 @@
  */
 import type { HealthStatus } from './health-sentinel'
 
-export interface SiteHealthLike {
+interface SiteHealthLike {
   ok?: boolean
   httpStatus?: number | null
   latencyMs?: number | null
@@ -41,7 +41,7 @@ export interface SiteHealthInput extends SiteHealthLike {
   consecutiveFailures?: number
 }
 
-export type SiteHealthStateName =
+type SiteHealthStateName =
   | 'accessible'
   | 'suspect-bot'
   | 'suspect-parked'
@@ -59,7 +59,7 @@ export interface SiteHealthState {
   latencyMs: number | null
 }
 
-export interface SiteHealthBadge {
+interface SiteHealthBadge {
   tone: 'ok' | 'warn' | 'error'
   label: string
   latencyMs: number | null
@@ -218,7 +218,7 @@ export function siteHealthTitle(health: SiteHealthInput | null | undefined): str
  * tone 管过滤口径（慢站仍是 ok、进不了「只看失效」），visualTone 管配色——
  * 响应较慢/缓慢要用琥珀警示档，不能跟着 tone 亮绿灯。
  */
-export type HealthVisualTone = 'ok' | 'warn' | 'error'
+type HealthVisualTone = 'ok' | 'warn' | 'error'
 
 export function healthVisualTone(state: SiteHealthState | null | undefined): HealthVisualTone {
   if (!state) return 'ok'

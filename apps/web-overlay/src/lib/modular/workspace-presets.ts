@@ -63,7 +63,7 @@ export const CATEGORY_GROUPS: CategoryGroup[] = [
   { id: 'short-drama', label: '短剧', categoryIds: ['reg-short-drama'] },
 ]
 
-export interface WorkspacePreset {
+interface WorkspacePreset {
   featuredCategoryIds: string[]
   hiddenCategoryIds: string[]
   collapseLifestyleByDefault: boolean
@@ -186,7 +186,7 @@ export function collectDramaContextSectionIds(
   return ids
 }
 
-export interface SidebarGroupsResult {
+interface SidebarGroupsResult {
   groups: CategoryGroup[]
   featuredCategoryIds: string[]
   collapsedGroupIds: string[]

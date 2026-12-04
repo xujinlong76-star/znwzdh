@@ -29,7 +29,7 @@
  */
 import { Skeleton } from "@/components/ui/skeleton";
 
-export type RouteSkeletonVariant = "grid" | "detail" | "list";
+type RouteSkeletonVariant = "grid" | "detail" | "list";
 
 export function RouteSkeleton({
   variant = "grid",

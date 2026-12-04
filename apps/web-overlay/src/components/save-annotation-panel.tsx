@@ -40,7 +40,7 @@ import {
 import { triggerFileDownload } from '@/lib/favorites-export-import'
 import { cn } from '@/lib/utils'
 
-export interface SaveAnnotationPanelProps {
+interface SaveAnnotationPanelProps {
   siteId: string
   siteTitle: string
   siteUrl: string

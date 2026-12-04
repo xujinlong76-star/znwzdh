@@ -111,7 +111,7 @@ function writeRecentHistory(items: string[]) {
   }
 }
 
-export interface SimilarHubClientProps {
+interface SimilarHubClientProps {
   /** pSEO 独立路径 /similar/[domain] 注入的初始查询词 */
   initialQuery?: string
   /** SSR 预拉取的相似报告（首屏零白屏） */

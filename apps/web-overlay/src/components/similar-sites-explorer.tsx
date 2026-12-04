@@ -253,7 +253,7 @@ export interface SimilarInitialFilters {
   zhNativeOnly?: boolean
 }
 
-export interface SimilarSitesExplorerProps {
+interface SimilarSitesExplorerProps {
   mode: 'embedded' | 'hub'
   /** `embedded` 模式下必传，用于自动请求 `/api/similar?mode=insights` */
   siteId?: string

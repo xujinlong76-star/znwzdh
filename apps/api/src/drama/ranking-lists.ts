@@ -331,6 +331,8 @@ export interface RankingListView {
   fetchedAt: number | null;
   sourceDateModified: string | null;
   lastError: string | null;
+  /** 本轮丢弃的疑似截断行数（标题长度 < 2）；契约必填，空榜为 0。 */
+  droppedTitles: number;
   /** 前 30 部（榜单原文顺序）。 */
   entries: RankingEntry[];
 }
@@ -367,6 +369,7 @@ export function buildDramaRankingsView(
       fetchedAt: list?.fetchedAt ?? null,
       sourceDateModified: list?.sourceDateModified ?? null,
       lastError: list?.lastError ?? null,
+      droppedTitles: list?.droppedTitles ?? 0,
       entries,
     };
   });

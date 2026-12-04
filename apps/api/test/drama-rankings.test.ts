@@ -392,6 +392,18 @@ describe("buildDramaRankingsView", () => {
     expect(view.lists.every((l) => l.status === "empty" && l.entries.length === 0)).toBe(true);
     expect(view.fetchedAt).toBeNull();
   });
+
+  // DS1204-B3：视图曾丢弃 droppedTitles，响应违反 DramaRankingsResponse
+  // 契约（该字段必填），前端「N 行疑似截断标题未计入」提示恒不显示。
+  it("视图下发 droppedTitles：快照值透传、空视图为 0", () => {
+    const snap = snapshotWith({ rebo: 25, reso: 34, shoucang: 99 });
+    snap.lists.reso.droppedTitles = 3;
+    const view = buildDramaRankingsView(snap);
+    expect(view.lists.find((l) => l.kind === "reso")?.droppedTitles).toBe(3);
+    expect(view.lists.find((l) => l.kind === "rebo")?.droppedTitles).toBe(0);
+    const empty = buildDramaRankingsView(null);
+    expect(empty.lists.every((l) => l.droppedTitles === 0)).toBe(true);
+  });
 });
 
 import { afterAll, beforeAll } from "vitest";

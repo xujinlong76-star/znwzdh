@@ -55,7 +55,7 @@ export function FavoritesDockWidget() {
             type="button"
             onClick={() => setActiveTab('favorites')}
             className={cn(
-              'flex items-center gap-1 px-2 py-0.5 rounded-md transition-colors cursor-pointer text-xs font-semibold',
+              'flex min-h-6 items-center gap-1 px-2.5 py-1 rounded-md transition-colors cursor-pointer text-xs font-semibold',
               activeTab === 'favorites'
                 ? 'bg-primary/10 text-primary'
                 : 'text-muted-foreground hover:text-foreground'
@@ -68,7 +68,7 @@ export function FavoritesDockWidget() {
             type="button"
             onClick={() => setActiveTab('history')}
             className={cn(
-              'flex items-center gap-1 px-2 py-0.5 rounded-md transition-colors cursor-pointer text-xs font-semibold',
+              'flex min-h-6 items-center gap-1 px-2.5 py-1 rounded-md transition-colors cursor-pointer text-xs font-semibold',
               activeTab === 'history'
                 ? 'bg-primary/10 text-primary'
                 : 'text-muted-foreground hover:text-foreground'

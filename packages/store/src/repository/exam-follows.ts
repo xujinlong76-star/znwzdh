@@ -34,6 +34,7 @@ export interface ExamFollowSyncSlice {
   version: number;
 }
 
+// 列某用户关注的考试（未删除，创建时间升序）
 export async function listExamFollows(repo: Repository, userId: string): Promise<ExamFollowRecord[]> {
   const rows = await repo.raw(
     "SELECT * FROM exam_follows WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at ASC",

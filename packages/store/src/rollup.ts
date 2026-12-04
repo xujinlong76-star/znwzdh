@@ -155,6 +155,7 @@ function assertIdent(name: string, what: string): void {
   }
 }
 
+// 校验聚合规约：表名 / 列名只许小写字母数字下划线（防 SQL 注入），至少一个分组维度
 function auditSpec(spec: RollupSpec): void {
   assertIdent(spec.table, "源表名");
   assertIdent(spec.dest, "聚合表名");
@@ -211,6 +212,7 @@ export async function runRollup(adapter: RetentionAdapter, options: RollupOption
     // 或反过来的半状态。静默降级成非原子执行比直接失败更危险。
     throw new Error("rollup apply 模式要求 adapter 提供真实事务能力");
   }
+// 占位符按方言取：sqlite 用 ?，pg 用 $n
   const p = (i: number) => adapter.placeholder(i);
   const tables: RollupTableResult[] = [];
 

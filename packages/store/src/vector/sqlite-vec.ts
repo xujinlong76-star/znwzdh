@@ -51,6 +51,7 @@ export class SqliteVecStore implements VectorStore {
   private siteToKey = new Map<string, number>();
   private ready = false;
 
+// 默认表 sites_vec；gateDb 用于与 Repository 共享同一物理库的读写闸门
   constructor(opts: SqliteVecStoreOptions) {
     this.db = opts.db;
     this.gateDb = opts.gateDb;
@@ -111,6 +112,7 @@ export class SqliteVecStore implements VectorStore {
     return readWithDbGate(this.gateDb, fn);
   }
 
+// 写入向量：维度不符抛错；vec0 无原生 upsert，先删后插
   async upsert(records: VectorRecord[]): Promise<void> {
     if (records.length === 0) return;
     await this.withWrite(() => {
@@ -130,6 +132,7 @@ export class SqliteVecStore implements VectorStore {
     });
   }
 
+// 按站点 id 删向量，同时清进程内 key 映射
   async remove(siteIds: string[]): Promise<void> {
     await this.withWrite(() => {
       // 优先按 site_id 直接删（不依赖进程内映射）
@@ -145,6 +148,7 @@ export class SqliteVecStore implements VectorStore {
     });
   }
 
+// vec0 KNN 查询：归一化查询向量后按距离取前 limit 条
   async search(query: Float32Array, limit: number): Promise<VectorMatch[]> {
     if (limit <= 0) return [];
     return this.withRead(() => {
@@ -225,6 +229,7 @@ export class SqliteVecStore implements VectorStore {
     if (this.rehydrateIndex(records)) this.rebuildVectors(records);
   }
 
+// 向量表总行数
   async count(): Promise<number> {
     return this.withRead(() => {
       const row = this.db.prepare(`SELECT COUNT(*) AS c FROM ${this.table}`).get() as { c: number };
@@ -232,6 +237,7 @@ export class SqliteVecStore implements VectorStore {
     });
   }
 
+// 删空向量表并清进程内 key 映射
   async clear(): Promise<void> {
     await this.withWrite(() => {
       this.db.exec(`DELETE FROM ${this.table}`);

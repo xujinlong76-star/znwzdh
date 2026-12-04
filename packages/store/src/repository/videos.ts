@@ -105,21 +105,25 @@ function boolFor(repo: Repository, value: boolean | undefined, fallback = false)
   return repo.db.dialect === "sqlite" ? (v ? 1 : 0) : v;
 }
 
+// 宽松转布尔：布尔原样、数字非 0 为真，其余按 Boolean()
 function asBool(value: unknown): boolean {
   if (typeof value === "boolean") return value;
   if (typeof value === "number") return value !== 0;
   return Boolean(value);
 }
 
+// 有限数字原样返回，否则 null
 function asNum(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   return null;
 }
 
+// 字符串原样返回，否则 null
 function asStr(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
+// 解析 JSON：空串或坏 JSON 返回空对象
 function parseJson(value: unknown): unknown {
   if (typeof value !== "string" || value === "") return {}
   try {
@@ -152,6 +156,7 @@ interface RawVideoItemRow {
   updated_at?: unknown;
 }
 
+/** 数据库行转视频条目记录。 */
 function rowToVideoItem(row: RawVideoItemRow): VideoItemRow {
   return {
     id: row.id,
@@ -358,6 +363,7 @@ export async function listVideoItems(
   return (res.rows as RawVideoItemRow[]).map(rowToVideoItem)
 }
 
+// 按 id 取视频条目；找不到返回 null
 export async function getVideoItem(repo: Repository, id: string): Promise<VideoItemRow | null> {
   if (repo.db.dialect === "sqlite") {
     const row = (await repo.raw("SELECT * FROM video_items WHERE id = ?", [id]))[0] as RawVideoItemRow | undefined
@@ -428,12 +434,14 @@ export async function logVideoReplacement(
   )
 }
 
+// 列视频替换记录（可按类目过滤，上限 500）
 export async function listVideoReplacements(
   repo: Repository,
   opts: { categoryId?: string; limit?: number } = {},
 ): Promise<Array<VideoReplacementInput & { createdAt: number; rolledBack: boolean }>> {
   const limit = Math.max(1, Math.min(opts.limit ?? 50, 500))
 
+// 行转替换记录：JSON 列解析失败按空对象 / null 处理
   const map = (r: Record<string, unknown>) => ({
     id: String(r.id),
     categoryId: String(r.category_id),

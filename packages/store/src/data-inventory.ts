@@ -404,6 +404,7 @@ export function genericDeleteDomains(): readonly UserDataDomain[] {
   return USER_DATA_DOMAINS.filter((d) => d.disposition === "delete" && d.ownerColumns.length === 1);
 }
 
+// 该表是否在用户数据清单里登记过（可删域或豁免表）
 export function isRegisteredUserTable(table: string): boolean {
   return (
     USER_DATA_DOMAINS.some((d) => d.table === table) ||

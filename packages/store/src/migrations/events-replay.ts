@@ -19,6 +19,10 @@ import type { Db } from "../driver.ts";
 
 const REPLAY_INDEX_DDL = "CREATE INDEX IF NOT EXISTS events_identity_query_site_idx ON events(identity, query, site_id)";
 
+/**
+ * 建 events_identity_query_site_idx 回放复合索引（identity, query, site_id）；纯索引、无数据改动。
+ * @param db 数据库连接
+ */
 export async function migrateEventsReplayIndex(db: Db): Promise<void> {
   if (db.dialect === "pg") {
     if (!db.pg) throw new Error("[events-replay] PG 方言缺少 pg 连接");

@@ -125,6 +125,7 @@ export interface LlmUsageAggregate {
 
 const SCENARIO_MAX = 40;
 
+// 转数字：非法值按 fallback（默认 0）
 function num(v: unknown, fallback = 0): number {
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;
@@ -186,6 +187,7 @@ export async function recordLlmUsage(repo: Repository, input: LlmUsageInput): Pr
   }
 }
 
+// 取已排序数组的 p 分位数（无数据返回 null）
 function percentile(sorted: number[], p: number): number | null {
   if (sorted.length === 0) return null;
   const idx = Math.min(sorted.length - 1, Math.floor(sorted.length * p));
@@ -468,6 +470,7 @@ export interface LlmUsageTotals {
   firstAt: number | null;
 }
 
+/** 聚合窗口内的 LLM 用量：总调用数 / token 数 / 失败数与窗口内最早一条时间。 */
 export async function sumLlmUsage(
   repo: Repository,
   options: { since: number; until?: number; identity?: string | null; excludeUserSource?: boolean },

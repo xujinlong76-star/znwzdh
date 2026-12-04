@@ -12,6 +12,7 @@ import {
 /** 重算索引时单次 IN 查询的站点数上限（每行 1 个参数，留足余量） */
 const REINDEX_CHUNK = 400;
 
+/** 列标签及存活站点数：只算 active + 启用 + 未删除的站点；0 站点标签仍出现（由 minCount 去留）。 */
 export async function listTagsWithCounts(
   repo: Repository,
   minCount = 1,
@@ -84,12 +85,14 @@ export async function listTagsWithCounts(
   }));
 }
 
+// 改标签名（slug 随之重算）；空名抛错
 export async function renameTag(repo: Repository, id: string, newName: string): Promise<void> {
   const name = newName.trim();
   if (!name) throw new Error("标签名不能为空");
   await repo.run("UPDATE tags SET name = ?, slug = ? WHERE id = ?", [name, slugify(name), id]);
 }
 
+// 更新标签字段：不存在抛错；无字段可改时直接返回
 export async function updateTag(
   repo: Repository,
   id: string,
@@ -176,6 +179,7 @@ async function reindexSites(repo: Repository, siteIds: string[]): Promise<void> 
   }
 }
 
+/** 删除标签：删别名与全部关联，关联站点就地重算检索索引；返回解绑站点数。 */
 export async function deleteTag(repo: Repository, id: string): Promise<{ unbound: number }> {
   const found = await repo.raw("SELECT id FROM tags WHERE id = ? LIMIT 1", [id]);
   if (!found.length) throw new Error("标签不存在");
@@ -199,6 +203,7 @@ export async function deleteTag(repo: Repository, id: string): Promise<{ unbound
   });
 }
 
+/** 合并标签：只迁移目标未绑定的站点，别名迁往目标，源名 / slug 转为目标别名；关联站点重算索引。 */
 export async function mergeTags(repo: Repository, sourceId: string, targetId: string): Promise<{ moved: number }> {
   if (sourceId === targetId) throw new Error("源标签与目标标签不能相同");
   return repo.withTransaction(async () => {
@@ -313,6 +318,7 @@ export async function listRelatedTags(
     sharedSites: Number(r.shared ?? 0),
   }));
 }
+/** 给标签加别名：与主标签或他人别名冲突抛错；已绑在自己名下直接返回。 */
 export async function addTagAlias(repo: Repository, tagId: string, rawAlias: string): Promise<{ alias: string }> {
   const norm = rawAlias.trim();
   if (!norm) throw new Error("别名不能为空");
@@ -344,6 +350,7 @@ export async function addTagAlias(repo: Repository, tagId: string, rawAlias: str
   return { alias };
 }
 
+// 删标签别名；空别名直接返回，不传 tagId 时全表删同名别名
 export async function removeTagAlias(repo: Repository, rawAlias: string, tagId?: string): Promise<void> {
   const norm = rawAlias.trim();
   if (!norm) return;
@@ -355,6 +362,7 @@ export async function removeTagAlias(repo: Repository, rawAlias: string, tagId?:
   }
 }
 
+// 列标签别名；不传 tagId 时列全表，表不存在时返回空数组
 export async function listTagAliases(repo: Repository, tagId?: string): Promise<TagAliasRecord[]> {
   try {
     const rows = tagId
@@ -370,6 +378,7 @@ export async function listTagAliases(repo: Repository, tagId?: string): Promise<
   }
 }
 
+/** 按名称 / 别名解析标签：先查主标签表（name / slug），再查别名表；都找不到返回 null。 */
 export async function resolveTag(
   repo: Repository,
   rawNameOrAlias: string,

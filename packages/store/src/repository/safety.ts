@@ -180,6 +180,7 @@ export function parseAuditDiff(diff: unknown): Record<string, unknown> {
   return {};
 }
 
+/** 取某身份某域的同步水位：无记录返回全 null；错误码非法值收敛成 unknown。 */
 export async function getUserSyncState(
   repo: Repository,
   identity: string,
@@ -218,6 +219,7 @@ export async function recordSyncSuccess(
   );
 }
 
+// 记一次同步失败水位（只记时间戳与错误码，不记内容）
 export async function recordSyncFailure(
   repo: Repository,
   identity: string,
@@ -258,6 +260,7 @@ export async function countRecentSyncFailures(
   return page.items.filter((r) => r.createdAt >= sinceMs).length;
 }
 
+// 从导出审计行解析上次导出摘要（格式 / 条数 / 是否截断）；无行返回 null
 function parseExportAudit(row: AuditLogRecord | undefined): DataSafety["lastExport"] {
   if (!row) return null;
   const diff = parseAuditDiff(row.diff);
@@ -283,6 +286,7 @@ function parseExportAudit(row: AuditLogRecord | undefined): DataSafety["lastExpo
   };
 }
 
+// 从导入审计行解析上次导入摘要（导入数 / 跳过数）；无行返回 null
 function parseImportAudit(row: AuditLogRecord | undefined): DataSafety["lastImport"] {
   if (!row) return null;
   const diff = parseAuditDiff(row.diff);
@@ -316,6 +320,7 @@ export function describeSyncErrorCode(code: SyncErrorCode | null): string {
   }
 }
 
+/** 由数据安全快照算出检查项列表（导出新鲜度、同步状态、保险库等）。 */
 export function buildSafetyChecks(safety: DataSafety): SafetyCheck[] {
   const exportStatus = classifyExportFreshness(safety.lastExport?.at ?? null, safety.checkedAt);
   const favStatus = classifySyncState(safety.sync.favorites, safety.sync.unreadSyncFailures, safety.checkedAt);

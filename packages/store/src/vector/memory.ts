@@ -20,6 +20,7 @@ export class MemoryVectorStore implements VectorStore {
   private readonly maxVectors: number;
   private degradedFlag = false;
 
+// 默认容量 5 万条；满了拒收新向量并置降级
   constructor(dim: number, options: { maxVectors?: number } = {}) {
     this.dim = dim;
     this.maxVectors = Math.max(1, options.maxVectors ?? DEFAULT_MAX_VECTORS);
@@ -30,6 +31,7 @@ export class MemoryVectorStore implements VectorStore {
     return this.degradedFlag;
   }
 
+// 写入向量：维度不符抛错；满额时只拒收新增，更新已有条目不受限
   async upsert(records: VectorRecord[]): Promise<void> {
     for (const r of records) {
       if (r.vector.length !== this.dim) {
@@ -44,10 +46,12 @@ export class MemoryVectorStore implements VectorStore {
     }
   }
 
+// 按站点 id 删内存向量
   async remove(siteIds: string[]): Promise<void> {
     for (const id of siteIds) this.rows.delete(id);
   }
 
+// 线性扫描全量点积，按余弦距离升序取前 limit 条
   async search(query: Float32Array, limit: number): Promise<VectorMatch[]> {
     if (limit <= 0) return [];
     // 维度对齐放在最前：短向量会让 q[i] 取到 undefined，进而把距离算成 NaN
@@ -63,10 +67,12 @@ export class MemoryVectorStore implements VectorStore {
     return scored.slice(0, limit);
   }
 
+// 当前内存向量条数
   async count(): Promise<number> {
     return this.rows.size;
   }
 
+// 清空全部内存向量
   async clear(): Promise<void> {
     this.rows.clear();
   }

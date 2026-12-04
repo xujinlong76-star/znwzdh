@@ -21,6 +21,7 @@ export interface DramaCheckUpsert {
  lastError: string | null;
 }
 
+/** 数据库行转短剧新集检查状态。 */
 function rowToDramaCheckState(row: Record<string, unknown>): DramaCheckState {
  return {
  userId: String(row.user_id),
@@ -31,6 +32,7 @@ function rowToDramaCheckState(row: Record<string, unknown>): DramaCheckState {
  };
 }
 
+// 取某用户某剧的新集检查状态；没有返回 null
 export async function getDramaCheckState(
  repo: Repository,
  userId: string,
@@ -45,6 +47,7 @@ export async function getDramaCheckState(
 }
 
 
+// 保存 / 更新某用户某剧的新集检查状态（按 user_id + drama_key UPSERT）
 export async function upsertDramaCheckState(
  repo: Repository,
  userId: string,

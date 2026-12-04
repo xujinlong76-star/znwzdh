@@ -140,6 +140,7 @@ export function isUniqueViolation(err: unknown): boolean {
   return code === "SQLITE_CONSTRAINT" && /UNIQUE constraint failed/i.test(message);
 }
 
+/** 写一条审计日志；写入失败只打日志，不影响主操作结果。 */
 export async function audit(repo: Repository, entry: { actor: string; actorKind?: string; action: string; target?: string; diff?: unknown; ip?: string }): Promise<void> {
   try {
     await repo.run(
@@ -163,6 +164,7 @@ export interface VisitItem {
   at: number;
 }
 
+/** 按身份的访问历史分页（kind=click 事件）：每页上限 50，传 cursor 走 keyset 分页。 */
 export async function listVisitsPage(
   repo: Repository,
   identity: string,
@@ -193,6 +195,7 @@ export async function listVisitsPage(
   return { items, hasMore, nextCursor: last ? encodeKeysetCursor([last.id]) : null };
 }
 
+// 某身份的点击事件总数
 export async function countVisits(repo: Repository, identity: string): Promise<number> {
   const row = (
     await repo.raw("SELECT COUNT(*) AS c FROM events WHERE identity = ? AND kind = 'click' AND site_id IS NOT NULL", [identity])
@@ -200,6 +203,7 @@ export async function countVisits(repo: Repository, identity: string): Promise<n
   return Number(row?.c ?? 0);
 }
 
+/** 审计日志分页：可按 action / actor 过滤，每页上限 200，传 cursor 走 keyset 分页。 */
 export async function listAuditLogs(repo: Repository, filter: {
     limit?: number;
     offset?: number;
@@ -235,6 +239,7 @@ export async function listAuditLogs(repo: Repository, filter: {
   return { items, hasMore, nextCursor: last ? encodeKeysetCursor([last.id]) : null };
 }
 
+// 列审计 action 种类（按最新出现时间倒序）
 export async function listAuditActions(repo: Repository, limit = 50): Promise<string[]> {
   const rows = await repo.raw(
     "SELECT action, MAX(id) AS newest FROM audit_logs GROUP BY action ORDER BY newest DESC LIMIT ?",
@@ -295,12 +300,14 @@ export interface CanvasQualitySummary {
 /** 画布质量事件的读取上限：与 copilot 同口径，比率不需要全表扫描 */
 export const CANVAS_EVENT_READ_CAP = 5000;
 
+// 已排序数组的分位数：空数组返回 null
 function percentile(sorted: number[], q: number): number | null {
   if (sorted.length === 0) return null;
   const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil(q * sorted.length) - 1));
   return sorted[idx] ?? null;
 }
 
+// 计数器取前 N：按次数倒序，同次数按 key 排序
 function tallyTop(counter: Map<string, number>, limit: number): Array<{ key: string; count: number }> {
   return [...counter.entries()]
     .map(([key, count]) => ({ key, count }))

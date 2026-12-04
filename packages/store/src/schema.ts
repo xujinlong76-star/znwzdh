@@ -10,6 +10,7 @@
  */
 import { sqliteTable, text, integer, real, blob, index, uniqueIndex, primaryKey } from "drizzle-orm/sqlite-core";
 
+// 默认时间戳：毫秒 epoch，供各表 created_at / updated_at 默认值用
 const now = () => Date.now();
 
 export const categories = sqliteTable("categories", {

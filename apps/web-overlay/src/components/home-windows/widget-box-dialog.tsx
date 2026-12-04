@@ -78,7 +78,7 @@ export function WidgetBoxBody({
               key={type}
               type="button"
               onClick={() => setSelectedType(type)}
-              className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
                 active
                   ? 'border-primary bg-primary/10 text-primary'
                   : 'border-border/70 bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -103,7 +103,7 @@ export function WidgetBoxBody({
               variant="outline"
               size="sm"
               onClick={handleEnterWorkbench}
-              className="h-8 gap-1 text-xs"
+              className="min-h-11 gap-1 text-xs"
             >
               <LayoutGrid className="h-3.5 w-3.5 text-primary" />
               <span>{viewMode === 'workbench' ? '当前工作台' : '沉浸工作台'}</span>
@@ -114,7 +114,7 @@ export function WidgetBoxBody({
             variant={isPinned ? 'secondary' : 'default'}
             size="sm"
             onClick={() => togglePin(selectedType)}
-            className="h-8 shrink-0 gap-1.5 text-xs"
+            className="min-h-11 shrink-0 gap-1.5 text-xs"
           >
             {isPinned ? (
               <>

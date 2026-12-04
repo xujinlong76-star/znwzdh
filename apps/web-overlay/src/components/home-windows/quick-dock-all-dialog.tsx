@@ -77,7 +77,7 @@ export function QuickDockAllDialog({
                         })
                         reportClick(site.id, getIdentity())
                       }}
-                      className="flex min-h-10 items-center gap-2 rounded-lg border border-border/60 bg-card/70 px-2.5 py-1.5 text-xs font-medium hover:border-primary/40 hover:bg-accent/50"
+                      className="flex min-h-11 items-center gap-2 rounded-lg border border-border/60 bg-card/70 px-2.5 py-1.5 text-xs font-medium hover:border-primary/40 hover:bg-accent/50"
                     >
                       <SiteFavicon
                         icon={site.icon}
@@ -116,7 +116,7 @@ export function QuickDockAllDialog({
                       recordOfflineVisit(visit)
                       reportClick(visit.id, getIdentity())
                     }}
-                    className="flex min-h-10 items-center gap-2 rounded-lg border border-border/60 bg-card/70 px-2.5 py-1.5 text-xs font-medium hover:border-primary/40 hover:bg-accent/50"
+                    className="flex min-h-11 items-center gap-2 rounded-lg border border-border/60 bg-card/70 px-2.5 py-1.5 text-xs font-medium hover:border-primary/40 hover:bg-accent/50"
                   >
                     <SiteFavicon
                       icon={visit.icon}
@@ -151,7 +151,7 @@ export function QuickDockAllDialog({
                       recordOfflineVisit(visit)
                       reportClick(visit.id, getIdentity())
                     }}
-                    className="flex min-h-10 items-center gap-2 rounded-lg border border-border/60 bg-card/70 px-2.5 py-1.5 text-xs font-medium hover:border-primary/40 hover:bg-accent/50"
+                    className="flex min-h-11 items-center gap-2 rounded-lg border border-border/60 bg-card/70 px-2.5 py-1.5 text-xs font-medium hover:border-primary/40 hover:bg-accent/50"
                   >
                     <SiteFavicon
                       icon={visit.icon}

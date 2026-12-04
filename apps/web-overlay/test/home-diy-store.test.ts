@@ -517,7 +517,6 @@ describe('接线守则：DIY 状态只能住在共享存储里，且失败必须
     for (const rel of [
       'src/components/navigation-content.tsx',
       'src/components/home-diy-toolbar.tsx',
-      'src/components/home-hero-deck.tsx',
       'src/components/view-mode-toggle.tsx',
       'src/components/category-in-situ-controls.tsx',
       'src/components/keyboard-shortcuts-dialog.tsx',
@@ -1016,9 +1015,12 @@ describe('W2：预设的 speedDialEnabled 真的写进配置（速览坞读得�
   })
 
   it('速览坞的读口就是 config.speedDialEnabled，接线到此为止', () => {
-    const dock = readSrc('src/components/speed-dial-dock.tsx')
-    expect(dock).toContain('speedDialEnabled')
-    expect(dock).toContain('if (!speedDialEnabled && !isEditingLayout) return null')
+    // DS1204-C2c：读口曾在 speed-dial-dock（已并入 HomeQuickDock 后成死文件），
+    // 合并时 navigation-content 改看模块遮罩，speedDialEnabled 无人读 →
+    // 工具栏开关与预设的 speedDialEnabled 失效（假功能）。读口现钉在挂载点：
+    const nav = readSrc('src/components/navigation-content.tsx')
+    expect(nav).toContain('speedDialEnabled')
+    expect(nav).toContain("isModuleHidden('mod:speed-dial') || (!speedDialEnabled && !isEditingLayout)")
   })
 })
 

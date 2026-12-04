@@ -11,7 +11,7 @@
 
 import type { NavigationData, NavigationItem, NavigationSubItem } from '@/types/navigation'
 
-export interface VideoIndexDocument {
+interface VideoIndexDocument {
   id: string
   categoryId: string
   categoryTitle: string
@@ -30,14 +30,14 @@ export interface VideoIndexDocument {
   docLength: number
 }
 
-export interface VideoSearchIndex {
+interface VideoSearchIndex {
   documents: Map<string, VideoIndexDocument>
   invertedIndex: Map<string, Set<string>> // token -> Set<docId>
   avgDocLength: number
   totalDocs: number
 }
 
-export interface VideoSearchResult {
+interface VideoSearchResult {
   item: NavigationSubItem
   category: NavigationItem
   subCategory?: { id: string; title: string }
@@ -49,7 +49,7 @@ export interface VideoSearchResult {
   highlightSnippet: string
 }
 
-export interface VideoSearchFilterOptions {
+interface VideoSearchFilterOptions {
   platform?: 'bilibili' | 'youtube' | 'all'
   minDurationSec?: number
   maxDurationSec?: number

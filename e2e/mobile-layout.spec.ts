@@ -105,3 +105,35 @@ test.describe('移动端布局冒烟（Pixel 7）', () => {
     });
   }
 });
+
+test.describe('触屏卡片操作栏（2026-12-01 进化轮）', () => {
+  test('标准卡操作栏无需悬停即可见、可点：置顶 / 速览', async ({ page }) => {
+    await page.goto('/');
+
+    // 标准卡（默认模式）根节点带 data-card-variant="standard"；其操作栏
+    // 在触屏上无需任何悬停/点按就应已挂载且可见（挂载由 engaged 门放行，
+    // 可见由 globals.css 的 (hover: none), (any-pointer: coarse) 兜底）。
+    const bar = page.locator('[data-card-variant="standard"] .nav-card-actionbar').first();
+    await expect(bar, '触屏下标准卡操作栏应已挂载可见').toBeVisible({ timeout: 20_000 });
+
+    // 栏内两个手机端可见按钮都可点（钉入速览坞只在 DIY 排版编辑态渲染，
+    // 首页正常态没有；隐藏/固定到工作台/复制链接是 hidden sm:inline-flex，手机端不提供）
+    await expect(bar.getByRole('button', { name: /置顶在当前分类首位：/ })).toBeVisible();
+    await expect(bar.getByRole('button', { name: /速览与行动：/ })).toBeVisible();
+    // 计算样式上可点（pointer-events: auto），不只是视觉可见
+    expect(await bar.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('auto');
+
+    // 点速览：点击应被按钮消费（preventDefault + stopPropagation），不穿透到整卡外链，
+    // 且对话框应在首击即打开。2026-12-01 根因修复前：标准卡 engaged 翻转会把根元素
+    // 从 SiteCard 换成 Tooltip，React 卸载重挂吞掉落在 down→up 之间的 click，
+    // 对话框 20 秒内不出现（上轮三轮实测 1/3 成功）；修后根类型不变，首击必开。
+    // 点击穿透到外链是上轮修复要防的回归（栏挂载后按钮必须真实接住点击），此处不断言
+    // 消费而不断言对话框——对话框打开本身即证明点击被按钮消费。
+    const urlBefore = page.url();
+    const pagesBefore = page.context().pages().length;
+    await bar.getByRole('button', { name: /速览与行动：/ }).click();
+    await expect(page.getByRole('dialog'), '首击速览应打开对话框').toBeVisible({ timeout: 20_000 });
+    expect(page.context().pages()).toHaveLength(pagesBefore);
+    expect(page.url()).toBe(urlBefore);
+  });
+});

@@ -108,6 +108,13 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
               autoComplete="off"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                // Esc 清空搜索：桌面端随时能把列表拉回全量，不用去瞄准那个小 ✕
+                if (e.key === 'Escape' && query) {
+                  e.preventDefault()
+                  setQuery('')
+                }
+              }}
               placeholder="搜场景关键词…"
               className="h-10 w-full rounded-full border border-border bg-card pl-8 pr-8 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none sm:h-9 sm:w-64"
             />

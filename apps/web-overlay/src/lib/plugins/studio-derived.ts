@@ -15,7 +15,7 @@
  */
 import type { PluginManifest, SearchEngineItem, SearchPackPayload, SitePackPayload } from './plugin-manifest'
 
-export interface ManifestSiteRef {
+interface ManifestSiteRef {
   title: string
   url: string
   category?: string
@@ -128,7 +128,7 @@ export function extractManifestUrls(manifest: PluginManifest | null): string[] {
   return Array.from(new Set(urls)).slice(0, 30)
 }
 
-export interface ManifestMetaEdits {
+interface ManifestMetaEdits {
   name: string
   description: string
   author: string

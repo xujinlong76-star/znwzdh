@@ -172,7 +172,7 @@ function saveLocal(items: LocalFavorite[]): boolean {
   }
 }
 
-export interface UpdateMetaOpts {
+interface UpdateMetaOpts {
   /** false = 不推撤销条（登录迁移重映射、删夹恢复等内部调用） */
   pushUndo?: boolean
   /** 撤销时刻（毫秒）：同步 add op 的 at 用它而不是 createdAt，否则 LWW
@@ -184,7 +184,7 @@ export interface UpdateMetaOpts {
   undoDetail?: string
 }
 
-export interface ClearOpts {
+interface ClearOpts {
   /** false = 不推撤销条（账号删除：云端已清空，撤销无意义）。
    *  同时也不写回收站快照——账号删除只清收藏本体，绝不碰回收站键
    *  navhub.favorites.trash.v1；trash 键本身绝不被清掉，旧快照保留。 */
@@ -595,7 +595,7 @@ function dropFromTrash(siteIds: string[]): void {
   if (next !== state) writeTrash(next)
 }
 
-export type RemovedFavoriteSnapshot = { item: LocalFavorite; index: number }
+type RemovedFavoriteSnapshot = { item: LocalFavorite; index: number }
 
 /** 仅供测试：直接设定模块级共享收藏（不走 React hook、不写盘） */
 export function __setSharedFavoritesForTests(items: LocalFavorite[], blocked: string | null = null): void {

@@ -93,6 +93,10 @@ function matchInCategory(cat: NavigationData["navigationItems"][number], safeId:
 async function loadVideoContext(rawId: string): Promise<MatchedVideoContext | null> {
   const safeId = safeDecodeParam(rawId)
   if (!safeId) return null
+  // Cache Components 哨兵参数：构建期取不到真实条目时 GSP 返回哨兵，
+  // 此处直接按不存在处理预渲染 404 壳，避免下方降级抛错打断构建校验；
+  // 真实条目请求不经过哨兵值。
+  if (safeId === '__cc-prerender__') return null
 
   // 分片优先：idmap 把标识定位到单个分类分片时只读那一片（详情页原本是
   // 整包读 + 线性扫描 6007 条，且整包读 no-store 让本页 ISR 失效）。

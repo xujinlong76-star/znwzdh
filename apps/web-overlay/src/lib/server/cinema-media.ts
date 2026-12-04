@@ -1,3 +1,4 @@
+import { cacheLife } from 'next/cache'
 /**
  * 首页影院区首张海报的服务端读取（升级第 1 条：影院区 LCP）。
  *
@@ -39,7 +40,9 @@ const CANDIDATES = [
 let cached: Promise<DramaPoster | null> | null = null
 
 /** 首张海报（posters[0]），读不到返回 null（调用方退化为客户端 fetch）。 */
-export function getFirstDramaPoster(): Promise<DramaPoster | null> {
+export async function getFirstDramaPoster(): Promise<DramaPoster | null> {
+  'use cache'
+  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 })
   if (!cached) cached = readFirstPoster()
   return cached
 }

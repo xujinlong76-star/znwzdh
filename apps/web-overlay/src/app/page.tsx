@@ -266,6 +266,13 @@ function searchEngineVerification(): Metadata['verification'] | undefined {
  * head 与结构化数据口径一致。
  */
 const getHomeSeo = cache(async () => {
+  return loadHomeSeo()
+})
+
+async function loadHomeSeo() {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
   const { siteData, navigationData } = await getData();
   const rawTitle = (siteData.basic.title ?? "").trim();
   const brand = normalizeBrandName(rawTitle || siteData.basic.title);
@@ -314,7 +321,7 @@ const getHomeSeo = cache(async () => {
     }
   }
   return { title, description, brand };
-});
+}
 
 export async function generateMetadata(): Promise<Metadata> {
   const { siteData } = await getData();

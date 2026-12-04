@@ -15,6 +15,7 @@ import { FEATURE_KEYS, type FeatureKey } from './site-settings'
  */
 export const PERSONAL_HIDDEN_MODULES_KEY = 'navhub_hidden_home_modules'
 
+// 解析隐藏的首页模块：只留已知功能键并去重，非数组返回空列表
 export function parseHiddenHomeModules(raw: unknown): FeatureKey[] {
   if (!Array.isArray(raw)) return []
   const out: FeatureKey[] = []
@@ -26,6 +27,7 @@ export function parseHiddenHomeModules(raw: unknown): FeatureKey[] {
   return out
 }
 
+// 读本机隐藏的首页模块：服务端渲染或解析失败返回空列表
 export function readLocalHiddenHomeModules(): FeatureKey[] {
   if (typeof window === 'undefined') return []
   try {
@@ -35,6 +37,7 @@ export function readLocalHiddenHomeModules(): FeatureKey[] {
   }
 }
 
+// 写本机隐藏的首页模块：写失败静默，服务端真值下次登录再同步
 export function writeLocalHiddenHomeModules(modules: FeatureKey[]): void {
   if (typeof window === 'undefined') return
   try {

@@ -38,6 +38,10 @@ const SESSION_ENDPOINT = '/api/auth/session'
 
 let inflight: Promise<ClientSessionProbe> | null = null
 
+/**
+ * 探测客户端会话状态：并发调用复用同一份在途请求；网络失败、非 200、解析失败分别记为 network/http/parse。
+ * @returns 会话探测结果（ok 时带会话内容）
+ */
 export function probeClientSession(): Promise<ClientSessionProbe> {
   if (inflight) return inflight
   const run = async (): Promise<ClientSessionProbe> => {

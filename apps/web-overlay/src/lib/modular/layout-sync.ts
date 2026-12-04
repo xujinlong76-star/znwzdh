@@ -28,10 +28,12 @@ const NON_MERGEABLE_FIELDS = new Set(['updatedAt'])
 
 export const LAYOUT_SYNC_CHANNEL = 'navhub_home_diy_sync_v1'
 
+// 拼布局同步槽位 key：字段名单独成槽，带 id 的拼成 字段+分隔符+id
 export function slotKey(field: string, id?: string): string {
   return id === undefined ? field : `${field}${LAYOUT_SLOT_SEP}${id}`
 }
 
+// 取下一个 Lamport 时钟：现有时钟最大值 +1
 export function nextLamport(clocks: LayoutSlotClocks): number {
   let max = 0
   for (const k of Object.keys(clocks)) {
@@ -41,6 +43,7 @@ export function nextLamport(clocks: LayoutSlotClocks): number {
   return max + 1
 }
 
+// 推进指定槽位的 Lamport 时钟：取给定值或下一个时钟，与现值取大
 export function bumpClocks(clocks: LayoutSlotClocks, slots: string[], lamport?: number): LayoutSlotClocks {
   const next: LayoutSlotClocks = { ...clocks }
   if (slots.length === 0) return next
@@ -49,15 +52,18 @@ export function bumpClocks(clocks: LayoutSlotClocks, slots: string[], lamport?: 
   return next
 }
 
+// 值转稳定字符串：JSON 序列化，null 与 undefined 都算 null
 function stableStringify(v: unknown): string {
   return JSON.stringify(v ?? null)
 }
 
+// 未知值转键值对数组：非对象返回空数组
 function entriesOfRecord(v: unknown): Array<[string, unknown]> {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return []
   return Object.entries(v as Record<string, unknown>)
 }
 
+// 取元素的 id：带 id 字段时转字符串，否则返回空串
 function idOfElement(el: unknown): string {
   if (el && typeof el === 'object' && 'id' in (el as Record<string, unknown>)) {
     return String((el as Record<string, unknown>).id ?? '')
@@ -65,6 +71,12 @@ function idOfElement(el: unknown): string {
   return ''
 }
 
+/**
+ * 对比新旧布局，列出变化的同步槽位：字段级比对，customCategories 与映射类字段再细化到元素/键级。
+ * @param prev 旧布局
+ * @param next 新布局
+ * @returns 变化的槽位 key 列表
+ */
 export function diffChangedSlots(prev: any, next: any): string[] {
   const slots: string[] = []
   const a = (prev ?? {}) as Record<string, unknown>
@@ -222,6 +234,15 @@ export function mergeLayoutSlots<T extends Record<string, any>>(
   return { config: out as T, clocks, changed, remoteWon, discardedLocal }
 }
 
+/**
+ * 按槽位 Lamport 时钟合并元素容器：数组按元素 id、字典按类目 id 做元素级 LWW，时钟大的赢；平局留本地。
+ * @param field 字段名
+ * @param localVal 本机值
+ * @param remoteVal 远端值
+ * @param localClocks 本机时钟
+ * @param remoteClocks 远端时钟
+ * @returns 合并后的值、时钟与远端赢/本地被丢的槽位
+ */
 function mergeElementContainer(
   field: string,
   localVal: unknown,
@@ -309,6 +330,7 @@ export function readSlotClocks(storageKey: string): LayoutSlotClocks {
   }
 }
 
+// 写布局槽位时钟到 localStorage：写失败时同步降级为本标签页内有效
 export function writeSlotClocks(storageKey: string, clocks: LayoutSlotClocks): void {
   if (typeof window === 'undefined') return
   try {
@@ -335,6 +357,10 @@ export interface LayoutSyncChannel<T> {
 
 /** 生成本标签页的稳定 id（刷新后变化，但足以区分同时打开的两个标签页） */
 let CLIENT_ID: string | null = null
+/**
+ * 取布局同步客户端 id：优先缓存，其次 sessionStorage，取不到生成 tab_ 前缀随机 id 并存 sessionStorage。
+ * @returns 客户端 id
+ */
 export function getLayoutClientId(): string {
   if (CLIENT_ID) return CLIENT_ID
   if (typeof window === 'undefined') return 'ssr'
@@ -386,6 +412,7 @@ export function createLayoutSyncChannel<T>(
         onRemote(data)
       }
       return {
+        // 广播一条布局同步消息（BroadcastChannel 版）：结构化克隆失败时跳过本次广播
         publish(payload) {
           try {
             ch.postMessage({ ...payload, clientId })
@@ -393,6 +420,7 @@ export function createLayoutSyncChannel<T>(
             // 结构化克隆失败（config 里混入了函数等）：跳过本次广播
           }
         },
+        // 关闭布局同步通道（BroadcastChannel 版）
         close() {
           try {
             ch.close()
@@ -406,6 +434,7 @@ export function createLayoutSyncChannel<T>(
     }
   }
 
+  // storage 事件回调：只处理同步总线键的事件，忽略自己发出的回声与脏数据
   const handler = (e: StorageEvent) => {
     if (e.key !== busKey || !e.newValue) return
     try {
@@ -419,6 +448,7 @@ export function createLayoutSyncChannel<T>(
   window.addEventListener('storage', handler)
 
   return {
+    // 广播一条布局同步消息（storage 事件版）：附加随机 nonce，保证内容相同时事件仍触发
     publish(payload) {
       try {
         // 附加 nonce：即使两次消息内容相同，storage 事件也一定会触发
@@ -430,6 +460,7 @@ export function createLayoutSyncChannel<T>(
         // 忽略
       }
     },
+    // 关闭布局同步通道（storage 事件版）：注销 storage 监听
     close() {
       window.removeEventListener('storage', handler)
     },

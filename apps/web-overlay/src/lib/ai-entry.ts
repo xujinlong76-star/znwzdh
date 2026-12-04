@@ -49,6 +49,11 @@ export function normalizeCopilotOpenDetail(input: unknown): CopilotOpenDetail {
   return detail
 }
 
+/**
+ * 归一化 AI Studio 打开参数：只保留字符串 prompt，其余输入一律视为空对象。
+ * @param input 未经校验的外部输入
+ * @returns 只含合法 prompt 的打开参数
+ */
 export function normalizeAiStudioOpenDetail(input: unknown): AiStudioOpenDetail {
   if (!input || typeof input !== 'object') return {}
   const prompt = (input as Record<string, unknown>).prompt
@@ -60,6 +65,7 @@ export function openCopilot(detail: CopilotOpenDetail = {}): void {
   window.dispatchEvent(new CustomEvent(COPILOT_OPEN_EVENT, { detail }))
 }
 
+// 派发 AI Studio 打开事件（携带可选 prompt），由监听方负责真正打开面板
 export function openAiStudio(detail: AiStudioOpenDetail = {}): void {
   window.dispatchEvent(new CustomEvent(AI_STUDIO_OPEN_EVENT, { detail }))
 }
@@ -74,11 +80,13 @@ export function openAiStudio(detail: AiStudioOpenDetail = {}): void {
 let stashedOpen: CopilotOpenDetail | null = null
 let drawerReady = false
 
+// 暂存一次 Copilot 打开意图：后到的意图若没带问题，不覆盖先到的问题
 export function stashCopilotOpen(detail: CopilotOpenDetail): void {
   // 后到的意图若没带问题，不要把先到的问题覆盖掉
   stashedOpen = { ...stashedOpen, ...detail }
 }
 
+// 取出并清空暂存的 Copilot 打开意图；无暂存时返回 null
 export function takeStashedCopilotOpen(): CopilotOpenDetail | null {
   const detail = stashedOpen
   stashedOpen = null
@@ -90,6 +98,7 @@ export function markCopilotDrawerReady(): void {
   drawerReady = true
 }
 
+// Copilot 抽屉是否已就绪到可以接收打开意图
 export function isCopilotDrawerReady(): boolean {
   return drawerReady
 }

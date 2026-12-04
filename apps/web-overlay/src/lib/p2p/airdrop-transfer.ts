@@ -89,6 +89,7 @@ export interface BookmarkLedger {
   omitted: number
 }
 
+// 生成空的书签账本：各项计数均为 0
 function emptyLedger(): BookmarkLedger {
   return {
     items: [],
@@ -198,6 +199,7 @@ export interface IncomingReport {
   nothingUsable: boolean
 }
 
+// 截断文本到指定长度：返回截断后文本与是否被截断
 function clampText(value: unknown, limit: number): { text: string; truncated: boolean } {
   const raw = typeof value === 'string' ? value : ''
   return { text: raw.slice(0, limit), truncated: raw.length > limit }
@@ -261,6 +263,11 @@ interface FavoriteIndex {
   hrefs: Set<string>
 }
 
+/**
+ * 为收藏条目建索引：按站点 id 与链接各建一个集合，供去重判断。
+ * @param items 传输收藏条目
+ * @returns 收藏索引
+ */
 export function indexFavorites(items: readonly TransferFavoriteItem[]): FavoriteIndex {
   const ids = new Set<string>()
   const hrefs = new Set<string>()
@@ -271,6 +278,7 @@ export function indexFavorites(items: readonly TransferFavoriteItem[]): Favorite
   return { ids, hrefs }
 }
 
+// 判断收藏条目是否已存在：站点 id 或链接命中其一即为已知
 export function isKnownFavorite(index: FavoriteIndex, item: TransferFavoriteItem): boolean {
   return index.ids.has(item.siteId) || index.hrefs.has(item.href)
 }
@@ -425,6 +433,7 @@ export function checkSendFeasibility(args: {
 export const TRANSFERABLE_THEMES = ['light', 'dark', 'system'] as const
 export type TransferableTheme = (typeof TRANSFERABLE_THEMES)[number]
 
+// 判断值是否为可传输的主题：只认约定的几个主题名
 export function isTransferableTheme(value: unknown): value is TransferableTheme {
   return typeof value === 'string' && (TRANSFERABLE_THEMES as readonly string[]).includes(value)
 }

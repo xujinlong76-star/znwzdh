@@ -57,6 +57,7 @@ class EncryptedServerTokenStore {
   private readonly records = new Map<string, EncryptedTokenRecord>()
   private keyCache: Buffer | null = null
 
+  // 取 OAuth token 加密密钥：AUTH_SECRET 经 scrypt 派生 32 字节，派生结果缓存复用
   private getEncryptionKey(): Buffer {
     if (!this.keyCache) {
       // R51：删除硬编码回退常量 'navhub-token-storage-default-key'——公开密钥
@@ -71,6 +72,7 @@ class EncryptedServerTokenStore {
     return this.keyCache
   }
 
+  // 加密保存某用户的 OAuth token（AES-256-GCM，随机 IV）：空值直接返回，超上限时按 LRU 丢弃最早条目
   set(sub: string, token: string): void {
     if (!sub || !token) return
     try {
@@ -98,6 +100,7 @@ class EncryptedServerTokenStore {
     }
   }
 
+  // 取某用户的 OAuth token 并解密：过期或解密失败时删除该条目并返回 undefined
   get(sub: string): string | undefined {
     if (!sub) return undefined
     const record = this.records.get(sub)
@@ -121,6 +124,7 @@ class EncryptedServerTokenStore {
     }
   }
 
+  // 清空内存里缓存的全部 OAuth token
   clear(): void {
     this.records.clear()
   }

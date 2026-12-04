@@ -164,6 +164,11 @@ interface BadgeVisual {
 
 const NEUTRAL = 'border-border/60 bg-background/70 text-muted-foreground'
 
+/**
+ * 同步徽标状态换视觉样式：本地态用中性灰，冲突用琥珀、错误用玫红并加粗，稳态用浅绿不抢注意力。
+ * @param state 同步徽标状态
+ * @returns 容器样式、圆点色与是否强调
+ */
 export function badgeVisual(state: SyncBadgeState): BadgeVisual {
   switch (state) {
     case 'local_only':

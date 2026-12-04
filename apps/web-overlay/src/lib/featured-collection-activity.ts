@@ -4,10 +4,12 @@
 export const FAVORITE_COLLECTIONS_KEY = "navhub_favorite_collections";
 export const SUBSCRIBED_COLLECTIONS_KEY = "navhub_subscribed_collections";
 
+// 精选合集已逛记录的存储键：按合集 slug 区分
 export function visitedCollectionKey(slug: string): string {
   return `navhub_collection_visited:${slug}`;
 }
 
+// 解析本机存的 slug 列表：空值、解析失败或非数组返回空数组
 export function parseSlugList(raw: string | null): string[] {
   if (!raw) return [];
   try {
@@ -19,10 +21,12 @@ export function parseSlugList(raw: string | null): string[] {
   }
 }
 
+// 切换 slug 在列表中的有无：已在则移除，否则追加
 export function toggleSlug(list: string[], slug: string): string[] {
   return list.includes(slug) ? list.filter((item) => item !== slug) : [...list, slug];
 }
 
+// 把站点 id 记为已逛：已在列表中时原样返回，否则追加
 export function markVisited(visited: string[], siteId: string): string[] {
   return visited.includes(siteId) ? visited : [...visited, siteId];
 }
@@ -34,6 +38,12 @@ interface VisitProgress {
   done: boolean;
 }
 
+/**
+ * 计算合集逛览进度：已逛数夹取到 [0, total]，百分比四舍五入，总数大于 0 且全部逛完才算 done。
+ * @param visitedCount 已逛站点数
+ * @param total 站点总数
+ * @returns 逛览进度
+ */
 export function visitedProgress(visitedCount: number, total: number): VisitProgress {
   const totalSafe = Math.max(0, total);
   const visitedSafe = Math.min(Math.max(0, visitedCount), totalSafe);
@@ -41,6 +51,7 @@ export function visitedProgress(visitedCount: number, total: number): VisitProgr
   return { visited: visitedSafe, total: totalSafe, percent, done: totalSafe > 0 && visitedSafe === totalSafe };
 }
 
+// 逛览进度文案：已逛 X/Y 站
 export function visitProgressLabel(progress: VisitProgress): string {
   return `已逛 ${progress.visited}/${progress.total} 站`;
 }

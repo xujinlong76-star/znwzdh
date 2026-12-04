@@ -9,6 +9,11 @@
 
 export type BrowserKind = 'edge' | 'chrome' | 'firefox' | 'safari' | 'ios' | 'android' | 'unknown'
 
+/**
+ * 按 UA 判断浏览器类型：iOS、Edge、Firefox、Android、Chrome、Safari，其余返回 unknown。
+ * @param ua User-Agent 字符串
+ * @returns 浏览器类型
+ */
 export function detectBrowser(ua: string): BrowserKind {
   const s = ua.toLowerCase()
   if (/iphone|ipad|ipod/.test(s)) return 'ios'

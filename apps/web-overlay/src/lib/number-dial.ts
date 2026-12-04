@@ -22,6 +22,7 @@ export type QuickDialSlots = Partial<Record<QuickDialDigit, string>>
 
 const QUICK_DIAL_DIGIT_SET: ReadonlySet<string> = new Set(QUICK_DIAL_DIGITS)
 
+// 判断值是否为快捷拨号数字（0–9 的字符串）
 export function isQuickDialDigit(value: unknown): value is QuickDialDigit {
   return typeof value === 'string' && QUICK_DIAL_DIGIT_SET.has(value)
 }

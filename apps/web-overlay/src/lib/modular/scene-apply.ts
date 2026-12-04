@@ -375,10 +375,12 @@ export function deleteActiveSceneFallback(
 
 let registeredSiteIndex: Map<string, SceneSiteEntry> = new Map()
 
+// 注册场景站点索引（id → 标题 + 所属分类），供场景切换时查站点归属
 export function registerSceneSiteIndex(index: Map<string, SceneSiteEntry>): void {
   registeredSiteIndex = index
 }
 
+// 取已注册的场景站点索引
 export function getRegisteredSceneSiteIndex(): Map<string, SceneSiteEntry> {
   return registeredSiteIndex
 }
@@ -398,6 +400,7 @@ export function buildSceneSiteIndex(
   customCategories: Array<{ id: string; items?: Array<{ id: string; title: string }> }> = [],
 ): Map<string, SceneSiteEntry> {
   const index = new Map<string, SceneSiteEntry>()
+  // 把一批站点去重后加入场景站点索引（已在索引中的跳过）
   const add = (categoryId: string, items?: Array<{ id: string; title: string }>) => {
     for (const item of items ?? []) {
       if (!item?.id || index.has(item.id)) continue

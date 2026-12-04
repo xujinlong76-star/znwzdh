@@ -108,6 +108,7 @@ export interface ExecutionPlan {
 
 export type ImportMode = 'split' | 'private' | 'public'
 
+// 生成去重结论计数的空表：八种结论各 0
 function emptyCounts(): Record<DedupVerdict, number> {
   return {
     new: 0,
@@ -121,6 +122,7 @@ function emptyCounts(): Record<DedupVerdict, number> {
   }
 }
 
+// 生成去重结论分组的空表：八种结论各空数组
 function emptyGroups(): Record<DedupVerdict, DedupVerdictItem[]> {
   return {
     new: [],

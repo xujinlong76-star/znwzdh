@@ -188,6 +188,7 @@ export interface HubTag {
   count: number
 }
 
+// 取请求超时信号：调用方给了就用它，否则用 AbortSignal.timeout 生成默认超时
 function readSignal(signal?: AbortSignal): AbortSignal | undefined {
   if (signal) return signal
   // 老浏览器没有 AbortSignal.timeout 时不强行制造超时（保持旧行为，而不是直接抛错）
@@ -262,6 +263,7 @@ const HUB_STATUS_HINT: Record<number, string> = {
   504: '山羊胡中枢响应超时（代理已等到上限主动中断，这次请求确实算得久，可直接重试）',
 }
 
+// 构造中枢错误：优先用服务端消息，缺省按状态码给提示，并把响应体挂到 payload 上
 function hubError(
   status: number,
   serverMessage?: string,
@@ -301,6 +303,7 @@ interface HubServerErrorDetail {
   payload?: Record<string, unknown>
 }
 
+// 解析中枢错误响应体：优先取 message，再取 detail/error 拼接，解析失败返回空对象
 async function hubServerMessage(res: Response): Promise<HubServerErrorDetail> {
   try {
     const text = await res.text()
@@ -372,6 +375,7 @@ async function sendJson<T>(path: string, method: 'POST' | 'PUT' | 'PATCH' | 'DEL
  */
 const API_TOKEN_KEY = 'navhub_api_token'
 
+// 读保存的 API token：读不到或异常返回 null
 export function getApiToken(): string | null {
   try {
     return localStorage.getItem(API_TOKEN_KEY)
@@ -380,6 +384,7 @@ export function getApiToken(): string | null {
   }
 }
 
+// 保存 API token：空值时删键，写失败静默保持匿名
 export function setApiToken(token: string | null): void {
   try {
     if (!token || !token.trim()) localStorage.removeItem(API_TOKEN_KEY)
@@ -389,6 +394,7 @@ export function setApiToken(token: string | null): void {
   }
 }
 
+// 生成鉴权头：有 token 时带 Bearer，未登录返回空对象
 function authHeaders(): Record<string, string> {
   try {
     const t = typeof localStorage === 'undefined' ? null : localStorage.getItem(API_TOKEN_KEY)
@@ -469,6 +475,12 @@ interface SearchParams {
   identity?: string
 }
 
+/**
+ * 搜索中枢站点：按关键词/分页/分类/标签/状态拼查询串；请求被取消时原样抛出，其余失败返回空结果并标记降级。
+ * @param params 搜索参数
+ * @param signal 取消信号
+ * @returns 搜索结果（失败时为降级空结果）
+ */
 export async function searchSites(params: SearchParams, signal?: AbortSignal): Promise<HubSearchResult> {
   const query = new URLSearchParams({ q: params.q })
   if (params.limit) query.set('limit', String(params.limit))
@@ -647,6 +659,7 @@ function ensureOutboxDrainTriggers(): void {
   }
   if (typeof target.addEventListener !== 'function') return
   clickOutboxTriggersInstalled = true
+  // 补送点击事件发件箱：失败时静默，留待下次触发再补送
   const drain = () => {
     void flushClickOutbox().catch(() => {
       // 补送失败留待下一次触发：这两个事件本身还会再来
@@ -756,6 +769,11 @@ export async function fetchRelatedTags(
   return degrade([], () => getJson<RelatedTagsResponse>(path).then((r) => r.related ?? []), onDegraded);
 }
 
+/**
+ * 拉取标签列表：只取 count ≥ 1 的前 100 个；失败返回空列表并触发降级回调。
+ * @param onDegraded 降级回调
+ * @returns 标签列表
+ */
 export async function fetchTags(onDegraded?: DegradedHandler): Promise<HubTag[]> {
   // 读契约类型（而不是手写的 HubTag）：中枢若改名 name/slug/count，
   // 这里的返回值就无法赋给 HubTag[]，编译期直接红。
@@ -847,6 +865,12 @@ interface TrendingMeta {
   recomputedAt: number | null
 }
 
+/**
+ * 拉取热门站点元数据：取 rank/trending 的前 limit 个站点与重算时间；失败返回空列表。
+ * @param limit 条数，默认 20
+ * @param onDegraded 降级回调
+ * @returns 热门站点与重算时间
+ */
 export async function fetchTrendingMeta(limit = 20, onDegraded?: DegradedHandler): Promise<TrendingMeta> {
   return degrade(
     { sites: [], recomputedAt: null },
@@ -861,6 +885,12 @@ export async function fetchTrendingMeta(limit = 20, onDegraded?: DegradedHandler
   )
 }
 
+/**
+ * 拉取最新上架站点：取 rank/new 的前 limit 个站点；失败返回空列表。
+ * @param limit 条数，默认 20
+ * @param onDegraded 降级回调
+ * @returns 最新站点列表
+ */
 export async function fetchNewSites(limit = 20, onDegraded?: DegradedHandler): Promise<HubSite[]> {
   return degrade(
     [],
@@ -1121,6 +1151,7 @@ export interface HubSimilarSuggestion {
   }>
 }
 
+// 拼相似站点查询串：只传非默认值的筛选条件
 function buildSimilarSearchParams(params?: HubSimilarQueryParams): string {
   const sp = new URLSearchParams()
   if (params?.limit) sp.set('limit', String(params.limit))
@@ -1221,6 +1252,12 @@ interface HubFavoritesPayload {
   folders: HubFavoriteFolder[]
 }
 
+/**
+ * 拉取云端收藏：收藏条目与文件夹；失败返回空集合并触发降级回调。
+ * @param identity 匿名身份
+ * @param onDegraded 降级回调
+ * @returns 收藏条目与文件夹
+ */
 export async function listFavorites(identity: string, onDegraded?: DegradedHandler): Promise<HubFavoritesPayload> {
   return degrade<HubFavoritesPayload>(
     { items: [], folders: [] },
@@ -1421,6 +1458,13 @@ export async function syncMyExamsBatch(
   )
 }
 
+/**
+ * 添加收藏：成功返回 true，失败返回 false 并触发降级回调。
+ * @param identity 匿名身份
+ * @param siteId 站点 id
+ * @param onDegraded 降级回调
+ * @returns 是否添加成功
+ */
 export async function addFavorite(identity: string, siteId: string, onDegraded?: DegradedHandler): Promise<boolean> {
   return degrade(
     false,
@@ -1432,6 +1476,13 @@ export async function addFavorite(identity: string, siteId: string, onDegraded?:
   )
 }
 
+/**
+ * 取消收藏：成功返回 true，失败返回 false 并触发降级回调。
+ * @param identity 匿名身份
+ * @param siteId 站点 id
+ * @param onDegraded 降级回调
+ * @returns 是否取消成功
+ */
 export async function removeFavorite(identity: string, siteId: string, onDegraded?: DegradedHandler): Promise<boolean> {
   return degrade(
     false,
@@ -1474,6 +1525,12 @@ async function bffJson<T>(path: string, init?: RequestInit): Promise<T> {
   return data
 }
 
+/**
+ * 保存一条“想找的站”诉求：可选带上纠错后的查询词。
+ * @param query 原始查询词
+ * @param correctedQuery 纠错后的查询词
+ * @returns 保存的诉求条目与是否重复
+ */
 export async function saveWanted(query: string, correctedQuery?: string | null): Promise<{ item: WantedSearchItem; duplicate?: boolean }> {
   return bffJson<{ item: WantedSearchItem; duplicate?: boolean }>('/api/me/wanted', {
     method: 'POST',
@@ -1481,11 +1538,20 @@ export async function saveWanted(query: string, correctedQuery?: string | null):
   })
 }
 
+/**
+ * 拉取“我想要的站”诉求列表。
+ * @returns 诉求条目列表
+ */
 export async function listWanted(): Promise<WantedSearchItem[]> {
   const data = await bffJson<{ items: WantedSearchItem[] }>('/api/me/wanted')
   return data.items ?? []
 }
 
+/**
+ * 删除一条“想找的站”诉求。
+ * @param id 诉求 id
+ * @returns 是否删掉
+ */
 export async function deleteWanted(id: string): Promise<boolean> {
   const data = await bffJson<{ ok: boolean; removed: boolean }>(`/api/me/wanted/${encodeURIComponent(id)}`, { method: 'DELETE' })
   return data.removed
@@ -1507,6 +1573,11 @@ export interface CustomSiteItem {
   updatedAt: number
 }
 
+/**
+ * 创建自定义站点：标题与链接必填，可带备注。
+ * @param input 标题、链接与可选备注
+ * @returns 新建的自定义站点
+ */
 export async function createCustomSite(input: { title: string; url: string; note?: string | null }): Promise<CustomSiteItem> {
   const data = await bffJson<{ item: CustomSiteItem }>('/api/me/custom-sites', {
     method: 'POST',
@@ -1550,6 +1621,13 @@ export async function clearCloudFavorites(identity: string, onDegraded?: Degrade
   )
 }
 
+/**
+ * 新建收藏文件夹：失败返回 null 并触发降级回调。
+ * @param identity 匿名身份
+ * @param name 文件夹名
+ * @param onDegraded 降级回调
+ * @returns 新文件夹或 null
+ */
 export async function createFavoriteFolder(identity: string, name: string, onDegraded?: DegradedHandler): Promise<HubFavoriteFolder | null> {
   return degrade<HubFavoriteFolder | null>(null, () =>
     sendJson<HubFavoriteFolder>(
@@ -1561,6 +1639,14 @@ export async function createFavoriteFolder(identity: string, name: string, onDeg
     ), onDegraded)
 }
 
+/**
+ * 更新收藏文件夹：改名或改排序，成功返回 true，失败返回 false。
+ * @param identity 匿名身份
+ * @param folderId 文件夹 id
+ * @param patch 名称/排序补丁
+ * @param onDegraded 降级回调
+ * @returns 是否更新成功
+ */
 export async function updateFavoriteFolder(
   identity: string,
   folderId: string,
@@ -1583,6 +1669,13 @@ export async function updateFavoriteFolder(
   )
 }
 
+/**
+ * 删除收藏文件夹：成功返回 true，失败返回 false 并触发降级回调。
+ * @param identity 匿名身份
+ * @param folderId 文件夹 id
+ * @param onDegraded 降级回调
+ * @returns 是否删除成功
+ */
 export async function deleteFavoriteFolder(identity: string, folderId: string, onDegraded?: DegradedHandler): Promise<boolean> {
   return degrade(
     false,
@@ -1754,6 +1847,13 @@ export async function fetchSearchHistory(identity: string, limit = 8, onDegraded
 /** 历史记录条目：形状直接取生成契约（GET /api/search-history） */
 export type HubSearchHistoryItem = SearchHistoryPageResponse['items'][number]
 
+/**
+ * 分页拉取云端搜索历史：默认每页 20 条；失败返回空页并触发降级回调。
+ * @param identity 匿名身份
+ * @param options 每页条数与偏移
+ * @param onDegraded 降级回调
+ * @returns 搜索历史页
+ */
 export async function fetchSearchHistoryPage(
   identity: string,
   options: { limit?: number; offset?: number } = {},
@@ -1773,6 +1873,13 @@ export async function fetchSearchHistoryPage(
   )
 }
 
+/**
+ * 删除一条云端搜索历史：成功返回 true，失败返回 false。
+ * @param identity 匿名身份
+ * @param id 历史记录 id
+ * @param onDegraded 降级回调
+ * @returns 是否删除成功
+ */
 export async function deleteSearchHistoryItem(identity: string, id: number, onDegraded?: DegradedHandler): Promise<boolean> {
   return degrade(
     false,
@@ -1790,6 +1897,12 @@ export async function deleteSearchHistoryItem(identity: string, id: number, onDe
   )
 }
 
+/**
+ * 清空云端搜索历史：成功返回 true，失败返回 false。
+ * @param identity 匿名身份
+ * @param onDegraded 降级回调
+ * @returns 是否清空成功
+ */
 export async function clearCloudSearchHistory(identity: string, onDegraded?: DegradedHandler): Promise<boolean> {
   return degrade(
     false,
@@ -1899,6 +2012,12 @@ export interface HubProfileExplain {
   }
 }
 
+/**
+ * 拉取用户画像解释：失败返回 null 并触发降级回调。
+ * @param identity 匿名身份
+ * @param onDegraded 降级回调
+ * @returns 画像解释或 null
+ */
 export async function fetchProfileExplain(identity: string, onDegraded?: DegradedHandler): Promise<HubProfileExplain | null> {
   return degrade<HubProfileExplain | null>(null, () =>
     getJson<HubProfileExplain>(
@@ -1939,6 +2058,12 @@ export interface CloudVaultData {
   updatedAt: number
 }
 
+/**
+ * 拉取云端金库数据：失败返回 null 并触发降级回调。
+ * @param identity 匿名身份
+ * @param onDegraded 降级回调
+ * @returns 金库数据或 null
+ */
 export async function fetchCloudVault(identity: string, onDegraded?: DegradedHandler): Promise<CloudVaultData | null> {
   return degrade<CloudVaultData | null>(null, async () => {
     const data = await getJson<{ ok: boolean; vault: CloudVaultData | null }>(
@@ -2034,6 +2159,12 @@ type CloudVaultDeleteOutcome =
   | { ok: true; deleted: boolean }
   | { ok: false; status?: number; error: string }
 
+/**
+ * 删除云端金库：成功返回是否真的删掉；失败返回错误信息与状态码。
+ * @param identity 匿名身份
+ * @param onDegraded 降级回调
+ * @returns 删除结果
+ */
 export async function deleteCloudVault(
   identity: string,
   onDegraded?: DegradedHandler,
@@ -2063,6 +2194,11 @@ export async function deleteCloudVault(
 /** 精选专题：形状来自 /api/collections 的契约生成物（coverUrl 之类的手抄字段不再保留） */
 export type HubCollection = CollectionPayload
 
+/**
+ * 拉取合集列表：失败返回空列表并触发降级回调。
+ * @param onDegraded 降级回调
+ * @returns 合集列表响应
+ */
 export async function fetchCollections(onDegraded?: DegradedHandler): Promise<CollectionListResponse> {
   return degrade([], () => getJson<CollectionListResponse>('/api/collections'), onDegraded)
 }
@@ -2290,6 +2426,12 @@ export interface HubPluginsResponse {
 /** 已装插件条目：形状直接取生成契约（GET /api/plugins/installed） */
 export type HubPluginInstalledItem = InstalledPluginsResponse['items'][number]
 
+/**
+ * 拉取插件列表：按类型/关键词/排序/精选/作者/已标星筛选并分页；带身份以便服务端标注已装态；失败返回空列表。
+ * @param params 筛选与分页参数
+ * @param onDegraded 降级回调
+ * @returns 插件列表响应
+ */
 export async function fetchPlugins(
   params: { kind?: string; q?: string; sort?: string; featured?: boolean; ownerKey?: string; starred?: boolean; limit?: number; offset?: number } = {},
   onDegraded?: DegradedHandler,
@@ -2316,6 +2458,12 @@ export async function fetchPlugins(
   )
 }
 
+/**
+ * 拉取管理端插件列表：按审核状态/类型/关键词/待审版本筛选并分页；失败返回空列表。
+ * @param params 筛选与分页参数
+ * @param onDegraded 降级回调
+ * @returns 插件列表响应
+ */
 export async function fetchAdminPlugins(
   params: { status?: string; kind?: string; q?: string; sort?: string; limit?: number; offset?: number; hasPendingVersion?: boolean } = {},
   onDegraded?: DegradedHandler,
@@ -2337,6 +2485,12 @@ export async function fetchAdminPlugins(
   )
 }
 
+/**
+ * 拉取已安装插件：404 只返回空列表不触发降级（真不存在与加载失败是两回事）；其余失败返回空列表。
+ * @param identity 匿名身份，缺省用当前身份
+ * @param onDegraded 降级回调
+ * @returns 已安装插件响应
+ */
 export async function fetchInstalledPlugins(
   identity?: string,
   onDegraded?: DegradedHandler,
@@ -2356,6 +2510,13 @@ export async function fetchInstalledPlugins(
   }
 }
 
+/**
+ * 拉取插件详情：404 只返回 null 不触发降级；其余失败返回 null。
+ * @param slug 插件标识
+ * @param identity 匿名身份，缺省用当前身份
+ * @param onDegraded 降级回调
+ * @returns 插件详情或 null
+ */
 export async function fetchPluginDetail(
   slug: string,
   identity?: string,
@@ -2419,12 +2580,24 @@ export async function fetchSimilarPlugins(
   )
 }
 
+/**
+ * 校验插件清单：把 manifest 发给中枢校验，返回是否通过与错误列表。
+ * @param manifest 待校验的清单
+ * @returns 校验结果
+ */
 export async function validatePlugin(
   manifest: unknown,
 ): Promise<{ ok: boolean; manifest?: any; summary?: any; error?: string; errors?: string[] }> {
   return sendJson('/api/plugins/validate', 'POST', { manifest })
 }
 
+/**
+ * 发布插件：默认进入待审队列，只有显式 autoAudit=true 才自动上架。
+ * @param manifest 插件清单
+ * @param identity 匿名身份，缺省用当前身份
+ * @param options 是否自动审核
+ * @returns 发布后的插件与可选的审核报告
+ */
 export async function publishPlugin(
   manifest: unknown,
   identity?: string,
@@ -2536,6 +2709,13 @@ export interface PluginInstallTrend {
   total: number
   series: PluginInstallTrendDay[]
 }
+/**
+ * 拉取插件安装趋势：指定天数内的安装量；失败返回 null。
+ * @param slug 插件标识
+ * @param days 天数，默认 30
+ * @param onDegraded 降级回调
+ * @returns 安装趋势或 null
+ */
 export async function fetchPluginInstallTrend(
   slug: string,
   days = 30,
@@ -2628,6 +2808,13 @@ export async function autoFixPlugin(
   )
 }
 
+/**
+ * 导入插件：按清单与可选显式标识导入，返回是否已存在。
+ * @param manifest 插件清单
+ * @param explicitSlug 显式指定的标识
+ * @param identity 匿名身份，缺省用当前身份
+ * @returns 导入结果
+ */
 export async function importPlugin(
   manifest: unknown,
   explicitSlug?: string,
@@ -2643,6 +2830,13 @@ export async function importPlugin(
   )
 }
 
+/**
+ * 更新插件：按标识提交新清单。
+ * @param slug 插件标识
+ * @param manifest 新清单
+ * @param identity 匿名身份，缺省用当前身份
+ * @returns 更新结果
+ */
 export async function updatePlugin(
   slug: string,
   manifest: unknown,
@@ -2658,6 +2852,13 @@ export async function updatePlugin(
   )
 }
 
+/**
+ * 审核插件：通过/拒绝/下架/隔离，可附备注。
+ * @param slug 插件标识
+ * @param action 审核动作
+ * @param note 备注
+ * @returns 审核结果
+ */
 export async function reviewPlugin(
   slug: string,
   action: 'approve' | 'reject' | 'delist' | 'quarantine',
@@ -2676,6 +2877,13 @@ export interface PluginInstallConflict {
   detail?: Record<string, unknown>
 }
 
+/**
+ * 安装插件：先记一次安装点击埋点；可选指定版本、选中站点与冲突确认。
+ * @param slug 插件标识
+ * @param identity 匿名身份，缺省用当前身份
+ * @param options 版本/选中站点/冲突确认
+ * @returns 安装结果
+ */
 export async function installPlugin(
   slug: string,
   identity?: string,
@@ -2722,6 +2930,13 @@ export async function rollbackPlugin(
   )
 }
 
+/**
+ * 卸载插件：先记一次卸载点击埋点；默认同时移除插件带来的站点。
+ * @param slug 插件标识
+ * @param identity 匿名身份，缺省用当前身份
+ * @param removeSites 是否同时移除站点，默认 true
+ * @returns 卸载结果
+ */
 export async function uninstallPlugin(
   slug: string,
   identity?: string,
@@ -2762,6 +2977,12 @@ export async function disablePlugin(
   )
 }
 
+/**
+ * 启用已安装的插件。
+ * @param slug 插件标识
+ * @param identity 匿名身份，缺省用当前身份
+ * @returns 启用结果
+ */
 export async function enablePlugin(
   slug: string,
   identity?: string,
@@ -2776,6 +2997,12 @@ export async function enablePlugin(
   )
 }
 
+/**
+ * 给插件标星。
+ * @param slug 插件标识
+ * @param identity 匿名身份，缺省用当前身份
+ * @returns 标星结果
+ */
 export async function starPlugin(
   slug: string,
   identity?: string,
@@ -2790,6 +3017,12 @@ export async function starPlugin(
   )
 }
 
+/**
+ * 取消插件标星。
+ * @param slug 插件标识
+ * @param identity 匿名身份，缺省用当前身份
+ * @returns 取消标星结果
+ */
 export async function unstarPlugin(
   slug: string,
   identity?: string,
@@ -2804,6 +3037,13 @@ export async function unstarPlugin(
   )
 }
 
+/**
+ * 举报插件：提交举报原因，返回累计举报数与是否去重。
+ * @param slug 插件标识
+ * @param reason 举报原因
+ * @param identity 匿名身份，缺省用当前身份
+ * @returns 举报结果
+ */
 export async function reportPlugin(
   slug: string,
   reason: string,
@@ -3023,6 +3263,14 @@ export async function deletePluginReview(
   )
 }
 
+/**
+ * 举报一条插件评价：提交举报原因，返回累计举报数与是否去重。
+ * @param slug 插件标识
+ * @param reviewId 评价 id
+ * @param reason 举报原因
+ * @param identity 匿名身份，缺省用当前身份
+ * @returns 举报结果
+ */
 export async function reportPluginReview(
   slug: string,
   reviewId: string,
@@ -3058,6 +3306,12 @@ export interface HubPluginFunnel {
   topInstalled: Array<{ slug: string; name: string; installCount: number }>
 }
 
+/**
+ * 拉取插件转化漏斗：指定天数内的管理端漏斗数据；失败返回 null。
+ * @param days 天数，默认 30
+ * @param onDegraded 降级回调
+ * @returns 漏斗数据或 null
+ */
 export async function fetchPluginFunnel(
   days = 30,
   onDegraded?: DegradedHandler,
@@ -3079,6 +3333,11 @@ export interface HubPluginGovernanceAlert {
   createdAt: number
 }
 
+/**
+ * 拉取插件治理告警：管理端治理告警列表与生成时间；失败返回空告警。
+ * @param onDegraded 降级回调
+ * @returns 治理告警与生成时间
+ */
 export async function fetchPluginGovernance(
   onDegraded?: DegradedHandler,
 ): Promise<{ alerts: HubPluginGovernanceAlert[]; generatedAt: number }> {
@@ -3095,6 +3354,12 @@ export interface HubAdminPluginReview extends HubPluginReviewItem {
   pluginKind: string
 }
 
+/**
+ * 拉取管理端插件评价：按可见/隐藏状态筛选并分页；失败返回空列表。
+ * @param params 状态与分页参数
+ * @param onDegraded 降级回调
+ * @returns 评价列表响应
+ */
 export async function fetchAdminPluginReviews(
   params: { status?: 'visible' | 'hidden'; limit?: number; offset?: number } = {},
   onDegraded?: DegradedHandler,
@@ -3111,6 +3376,13 @@ export async function fetchAdminPluginReviews(
   )
 }
 
+/**
+ * 审核一条插件评价：隐藏或恢复，可附备注。
+ * @param reviewId 评价 id
+ * @param action 隐藏或恢复
+ * @param note 备注
+ * @returns 审核结果
+ */
 export async function moderatePluginReview(
   reviewId: string,
   action: 'hide' | 'restore',
@@ -3119,6 +3391,13 @@ export async function moderatePluginReview(
   return sendJson(`/api/admin/plugin-reviews/${encodeURIComponent(reviewId)}`, 'PATCH', { action, note })
 }
 
+/**
+ * 设置插件是否精选及精选排序。
+ * @param slug 插件标识
+ * @param featured 是否精选
+ * @param rank 精选排序，默认 0
+ * @returns 设置结果
+ */
 export async function setPluginFeatured(
   slug: string,
   featured: boolean,
@@ -3235,6 +3514,7 @@ export const vaultTelemetryVocabulary = {
   codes: VAULT_RESULT_CODES,
 }
 
+// 上报金库遥测事件：服务端渲染时无操作，埋点失败静默不影响金库操作本身
 export function trackVaultEvent(
   kind: VaultTelemetryKind,
   outcome: VaultTelemetryOutcome,
@@ -3291,6 +3571,7 @@ export const settingsHandoffTelemetryVocabulary = {
   codes: SETTINGS_HANDOFF_CODES,
 }
 
+// 上报设置交接遥测事件：服务端渲染时无操作，埋点失败静默不影响交接本身
 export function trackSettingsHandoffEvent(
   outcome: SettingsHandoffTelemetryOutcome,
   code?: SettingsHandoffCode,
@@ -3450,6 +3731,10 @@ export interface HubAdminLlmConfigResponse {
   effective: { source: 'user' | 'system' | 'env' | 'default'; name?: string; model: string; hasApiKey: boolean }
 }
 
+/**
+ * 拉取管理端 AI 配置。
+ * @returns 管理端 AI 配置响应
+ */
 export async function fetchAdminLlmConfig(): Promise<HubAdminLlmConfigResponse> {
   return getJson('/api/admin/ai/config')
 }
@@ -3521,22 +3806,42 @@ export async function createSiteFromReview(draft: ReviewedSiteDraft): Promise<Hu
 }
 
 
+/**
+ * 保存管理端 AI 配置。
+ * @param input AI 配置输入
+ * @returns 保存后的配置视图
+ */
 export async function saveAdminLlmConfig(input: HubLlmConfigInput): Promise<{ config: HubLlmConfigView }> {
   return sendJson('/api/admin/ai/config', 'PUT', input)
 }
 
+/**
+ * 重置管理端 AI 配置为默认值。
+ * @returns 重置后的配置视图
+ */
 export async function resetAdminLlmConfig(): Promise<{ config: HubLlmConfigView }> {
   return sendJson('/api/admin/ai/config/reset', 'POST', {})
 }
 
+/**
+ * 测试管理端 AI 配置：用给定配置跑一次连通性测试。
+ * @param input 待测试的 AI 配置
+ * @returns 测试结果
+ */
 export async function testAdminLlmConfig(input: HubLlmConfigInput): Promise<{ result: HubLlmTestResult }> {
   return sendJson('/api/admin/ai/config/test', 'POST', input)
 }
 
+// 生成匿名身份请求头
 function identityHeaders(identity: string): Record<string, string> {
   return { 'X-Navhub-Anon-Id': identity }
 }
 
+/**
+ * 拉取用户自己的 AI 配置。
+ * @param identity 匿名身份
+ * @returns 用户 AI 配置视图
+ */
 export async function fetchUserLlmConfig(identity: string): Promise<{ config: HubUserLlmConfigView }> {
   return getJson(
     '/api/user/ai/config',
@@ -3545,6 +3850,12 @@ export async function fetchUserLlmConfig(identity: string): Promise<{ config: Hu
   )
 }
 
+/**
+ * 保存用户自己的 AI 配置。
+ * @param identity 匿名身份
+ * @param input AI 配置输入
+ * @returns 保存后的配置视图
+ */
 export async function saveUserLlmConfig(
   identity: string,
   input: HubLlmConfigInput,
@@ -3558,6 +3869,11 @@ export async function saveUserLlmConfig(
   )
 }
 
+/**
+ * 删除用户自己的 AI 配置。
+ * @param identity 匿名身份
+ * @returns 删除后的配置视图
+ */
 export async function deleteUserLlmConfig(identity: string): Promise<{ config: HubUserLlmConfigView }> {
   return sendJson(
     '/api/user/ai/config',
@@ -3568,6 +3884,12 @@ export async function deleteUserLlmConfig(identity: string): Promise<{ config: H
   )
 }
 
+/**
+ * 测试用户自己的 AI 配置：用给定配置跑一次连通性测试。
+ * @param identity 匿名身份
+ * @param input 待测试的 AI 配置
+ * @returns 测试结果
+ */
 export async function testUserLlmConfig(
   identity: string,
   input: HubLlmConfigInput,
@@ -3857,6 +4179,11 @@ export interface PluginTapSyncResult {
   tap: HubPluginTap
 }
 
+/**
+ * 同步一次插件点击记录：把点击事件同步到中枢。
+ * @param id 点击记录 id
+ * @returns 同步结果
+ */
 export async function syncPluginTap(id: string): Promise<PluginTapSyncResult> {
   return sendJson<PluginTapSyncResult>(`/api/plugins/taps/${encodeURIComponent(id)}/sync`, 'POST')
 }
@@ -4009,6 +4336,11 @@ export interface HubAiObservabilityResponse {
   recentLogs: HubAiInvocationLog[]
 }
 
+/**
+ * 拉取管理端 AI 可观测数据：指定时间窗口内的 AI 调用观测。
+ * @param window 时间窗口，默认 '24h'
+ * @returns AI 可观测响应
+ */
 export async function fetchAdminAiObservability(window = '24h'): Promise<HubAiObservabilityResponse> {
   return getJson<HubAiObservabilityResponse>(`/api/admin/ai/observability?window=${encodeURIComponent(window)}`)
 }
@@ -4030,6 +4362,10 @@ interface HubAdminAiPricesResponse {
   legacyUnitPriceRmb: number | null
 }
 
+/**
+ * 拉取管理端 AI 价格配置。
+ * @returns 管理端 AI 价格响应
+ */
 export async function fetchAdminAiPrices(): Promise<HubAdminAiPricesResponse> {
   return getJson<HubAdminAiPricesResponse>('/api/admin/ai/prices')
 }
@@ -4073,6 +4409,10 @@ export interface HubWorkspaceMember {
 
 let inflightWorkspaces: Promise<{ ok: boolean; items: HubWorkspace[] }> | null = null
 
+/**
+ * 拉取工作区列表：并发请求复用同一在途请求，完成后清掉。
+ * @returns 工作区列表响应
+ */
 export async function fetchWorkspaces(): Promise<{ ok: boolean; items: HubWorkspace[] }> {
   if (inflightWorkspaces) return inflightWorkspaces
   inflightWorkspaces = getJson<{ ok: boolean; items: HubWorkspace[] }>('/api/workspaces').finally(() => {
@@ -4081,6 +4421,11 @@ export async function fetchWorkspaces(): Promise<{ ok: boolean; items: HubWorksp
   return inflightWorkspaces
 }
 
+/**
+ * 创建工作区：名称必填，可选标识、描述与个人/团队类型。
+ * @param data 工作区创建数据
+ * @returns 创建结果与新工作区
+ */
 export async function createWorkspace(data: {
   name: string
   slug?: string
@@ -4090,6 +4435,12 @@ export async function createWorkspace(data: {
   return sendJson<{ ok: boolean; workspace: HubWorkspace }>('/api/workspaces', 'POST', data)
 }
 
+/**
+ * 更新工作区：改名或改描述。
+ * @param id 工作区 id
+ * @param data 名称/描述补丁
+ * @returns 更新结果与工作区
+ */
 export async function updateWorkspace(
   id: string,
   data: { name?: string; description?: string },
@@ -4101,6 +4452,11 @@ export async function updateWorkspace(
   )
 }
 
+/**
+ * 删除工作区。
+ * @param id 工作区 id
+ * @returns 删除结果与被删 id
+ */
 export async function deleteWorkspace(id: string): Promise<{ ok: boolean; deletedId: string }> {
   return sendJson<{ ok: boolean; deletedId: string }>(
     `/api/workspaces/${encodeURIComponent(id)}`,
@@ -4108,6 +4464,11 @@ export async function deleteWorkspace(id: string): Promise<{ ok: boolean; delete
   )
 }
 
+/**
+ * 拉取工作区成员：成员列表与当前用户在该工作区的权限。
+ * @param id 工作区 id
+ * @returns 成员与权限
+ */
 export async function fetchWorkspaceMembers(id: string): Promise<{
   ok: boolean
   workspaceId: string
@@ -4122,6 +4483,12 @@ export async function fetchWorkspaceMembers(id: string): Promise<{
   }>(`/api/workspaces/${encodeURIComponent(id)}/members`)
 }
 
+/**
+ * 添加工作区成员：按用户名与角色添加，可选邮箱。
+ * @param id 工作区 id
+ * @param data 用户名、角色与可选邮箱
+ * @returns 添加结果与成员列表
+ */
 export async function addWorkspaceMember(
   id: string,
   data: { username: string; role: HubWorkspaceRole; email?: string }
@@ -4133,6 +4500,12 @@ export async function addWorkspaceMember(
   )
 }
 
+/**
+ * 移除工作区成员。
+ * @param id 工作区 id
+ * @param userId 成员用户 id
+ * @returns 移除结果与剩余成员
+ */
 export async function removeWorkspaceMember(
   id: string,
   userId: string
@@ -4149,6 +4522,11 @@ export async function removeWorkspaceMember(
 
 const inflightCrdtSync = new Map<string, Promise<{ ok: boolean; operations: any[]; state: any }>>()
 
+/**
+ * 拉取 CRDT 同步状态：同一地址的并发请求复用同一在途请求。
+ * @param identity 匿名身份
+ * @returns 同步操作与合并后状态
+ */
 export async function fetchCrdtSync(identity?: string): Promise<{ ok: boolean; operations: any[]; state: any }> {
   const url = identity ? `/api/crdt/sync?userId=${encodeURIComponent(identity)}` : '/api/crdt/sync'
   const cached = inflightCrdtSync.get(url)
@@ -4160,6 +4538,12 @@ export async function fetchCrdtSync(identity?: string): Promise<{ ok: boolean; o
   return promise
 }
 
+/**
+ * 推送 CRDT 同步操作：把本地操作发给中枢合并。
+ * @param operations 待同步的操作列表
+ * @param identity 匿名身份
+ * @returns 合并结果与合并的操作数
+ */
 export async function pushCrdtSync(
   operations: any[],
   identity?: string
@@ -4203,14 +4587,27 @@ export interface HubSiteHealthSummary {
   issues: HubSiteHealthIssue[]
 }
 
+/**
+ * 拉取站点健康审计报告（管理端）。
+ * @returns 审计摘要
+ */
 export async function fetchSiteHealthAuditReport(): Promise<{ ok: boolean; summary: HubSiteHealthSummary }> {
   return getJson<{ ok: boolean; summary: HubSiteHealthSummary }>('/api/admin/audit/report')
 }
 
+/**
+ * 触发一次站点健康扫描（管理端）：返回扫描站点数与审计摘要。
+ * @returns 扫描结果
+ */
 export async function runSiteHealthScan(): Promise<{ ok: boolean; scanned: number; summary: HubSiteHealthSummary }> {
   return sendJson<{ ok: boolean; scanned: number; summary: HubSiteHealthSummary }>('/api/admin/audit/scan', 'POST', {})
 }
 
+/**
+ * 应用站点修复动作（管理端）：用存档替换、换替代站或忽略；目标 URL 已收录时中枢会归档原站并返回关联结果。
+ * @param data 站点 id、修复动作与可选目标链接/标题
+ * @returns 修复结果
+ */
 export async function applySiteHealingAction(data: {
   siteId: string
   action: 'wayback' | 'replacement' | 'dismiss'
@@ -4302,6 +4699,11 @@ export interface HubSiteAlternativesResult {
   } | null
 }
 
+/**
+ * 为指定站点推荐替代站。
+ * @param siteId 站点 id
+ * @returns 替代站推荐结果
+ */
 export async function recommendSiteAlternatives(siteId: string): Promise<HubSiteAlternativesResult> {
   return sendJson<HubSiteAlternativesResult>(`/api/sites/${encodeURIComponent(siteId)}/recommend-alternative`, 'POST', {})
 }
@@ -4381,6 +4783,10 @@ export interface SiteOfflineArchive {
   }
 }
 
+/**
+ * 拉取站点知识图谱：兼容 mesh 包裹与裸节点两种返回形；都不符合返回空图谱。
+ * @returns 知识图谱
+ */
 export async function fetchKnowledgeMesh(): Promise<{ ok: boolean; mesh: SiteKnowledgeMesh }> {
   const raw = await getJson<any>('/api/graph/mesh')
   if (raw && raw.mesh && Array.isArray(raw.mesh.nodes)) {
@@ -4403,6 +4809,12 @@ export async function fetchKnowledgeMesh(): Promise<{ ok: boolean; mesh: SiteKno
   return { ok: false, mesh: { nodes: [], edges: [], stats: { totalNodes: 0, totalEdges: 0, categoryCount: 0, siteCount: 0 } } }
 }
 
+/**
+ * 找技术图谱中两节点间的路径：归一化返回形，缺字段时用入参补齐起止点。
+ * @param start 起点
+ * @param target 终点
+ * @returns 路径查询结果
+ */
 export async function findTechGraphPath(start: string, target: string): Promise<{ ok: boolean; path: TechGraphPath; result: TechGraphPath }> {
   const raw = await getJson<any>(
     `/api/graph/path?start=${encodeURIComponent(start)}&target=${encodeURIComponent(target)}`
@@ -4426,6 +4838,10 @@ export async function findTechGraphPath(start: string, target: string): Promise<
   return { ok: Boolean(raw?.ok ?? true), path: normalized, result: normalized }
 }
 
+/**
+ * 拉取站点重复报告：归一化重复对与相似度，高置信数缺失时按相似度 ≥0.85 现算。
+ * @returns 重复报告
+ */
 export async function fetchSiteDuplicates(): Promise<{ ok: boolean; report: SiteDuplicateReport }> {
   const raw = await getJson<any>('/api/sites/duplicates')
   const base = raw?.report || raw
@@ -4454,6 +4870,7 @@ export async function fetchSiteDuplicates(): Promise<{ ok: boolean; report: Site
   return { ok: false, report: { scannedCount: 0, duplicatePairs: [], highConfidenceCount: 0 } }
 }
 
+// 归一化站点离线存档返回体：缺 siteId 视为失败，正文缺失时用摘要或去标签后的 HTML 补齐
 function normalizeArchivePayload(raw: any): { ok: boolean; archive: SiteOfflineArchive } {
   const base = raw?.archive || raw
   if (!base || typeof base !== 'object' || !base.siteId) {
@@ -4483,11 +4900,21 @@ function normalizeArchivePayload(raw: any): { ok: boolean; archive: SiteOfflineA
   }
 }
 
+/**
+ * 拉取站点离线存档。
+ * @param siteId 站点 id
+ * @returns 存档结果
+ */
 export async function fetchSiteArchive(siteId: string): Promise<{ ok: boolean; archive: SiteOfflineArchive }> {
   const raw = await getJson<any>(`/api/sites/${encodeURIComponent(siteId)}/archive`)
   return normalizeArchivePayload(raw)
 }
 
+/**
+ * 创建站点离线存档：触发中枢抓取并存档该站点。
+ * @param siteId 站点 id
+ * @returns 存档结果
+ */
 export async function createSiteArchive(siteId: string): Promise<{ ok: boolean; archive: SiteOfflineArchive }> {
   const raw = await sendJson<any>(`/api/sites/${encodeURIComponent(siteId)}/archive`, 'POST', {})
   return normalizeArchivePayload(raw)
@@ -4529,10 +4956,18 @@ export interface CopilotChatResponse {
 const CANCEL_NOTICE_RE =
   /^(用户已取消|用户取消|请求已取消|本次请求已取消|user cancelled|user canceled|cancelled by user|canceled by user|request cancelled|request canceled|operation cancelled|operation canceled)[。.!！?？]?$/i
 
+// 判断回复是否为上游取消通知（用于把取消转成可重试的失败提示）
 function isUpstreamCancelNotice(text: string): boolean {
   return CANCEL_NOTICE_RE.test(text.trim())
 }
 
+/**
+ * 发 Copilot 对话：支持历史上下文、思考开关与中途取消；上游取消的回复转成可重试的失败提示。
+ * @param message 用户消息
+ * @param history 对话历史
+ * @param options 思考开关与取消信号
+ * @returns Copilot 回复
+ */
 export async function sendCopilotChat(
   message: string,
   history?: Array<{ role: string; content: string }>,
@@ -4583,6 +5018,11 @@ interface AiPluginGenerateResponse {
   errors?: string[]
 }
 
+/**
+ * AI 生成插件：按提示词与类型生成插件清单，可带已有清单与变更说明。
+ * @param params 生成参数
+ * @returns 生成结果
+ */
 export async function generateAiPlugin(params: AiPluginGenerateParams): Promise<AiPluginGenerateResponse> {
   const effectiveIdentity = typeof window !== 'undefined' ? getIdentity() : undefined
   return sendJson<AiPluginGenerateResponse>(

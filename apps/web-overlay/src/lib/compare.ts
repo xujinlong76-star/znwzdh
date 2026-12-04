@@ -73,6 +73,7 @@ export interface ComparisonItem {
   migration: ComparisonCell
 }
 
+// 字符串是否为已定义的对照维度 key
 export function isCompareDimensionKey(key: string): key is CompareDimensionKey {
   return (COMPARE_DIMENSIONS as readonly { key: string }[]).some((d) => d.key === key)
 }
@@ -249,6 +250,7 @@ export const COMPARE_SCENARIOS = [
 
 export type CompareScenarioKey = (typeof COMPARE_SCENARIOS)[number]['key']
 
+// 字符串是否为已定义的对照场景 key
 export function isCompareScenarioKey(key: string): key is CompareScenarioKey {
   return (COMPARE_SCENARIOS as readonly { key: string }[]).some((s) => s.key === key)
 }
@@ -333,6 +335,7 @@ export interface CompareNotesStore {
   removeItem(key: string): void
 }
 
+// 取默认的对照笔记存储（浏览器 localStorage）：取不到或异常时返回 null
 function defaultCompareNotesStore(): CompareNotesStore | null {
   try {
     const store = (globalThis as { localStorage?: CompareNotesStore }).localStorage
@@ -342,6 +345,7 @@ function defaultCompareNotesStore(): CompareNotesStore | null {
   }
 }
 
+// 校验未知值是否为一条已保存的对照笔记：id、创建时间、站点列表、文本、场景 key 须齐全合法
 function isSavedCompareNote(value: unknown): value is SavedCompareNote {
   if (!value || typeof value !== 'object') return false
   const note = value as Record<string, unknown>

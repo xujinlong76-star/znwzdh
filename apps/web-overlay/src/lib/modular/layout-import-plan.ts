@@ -48,6 +48,7 @@ export interface LayoutImportReport {
   reason: string | null
 }
 
+// 生成一份空的布局导入报告：全部计数归零，reason 为传入的原因
 function emptyLayoutImportReport(reason: string): LayoutImportReport {
   return {
     ok: false,
@@ -74,6 +75,7 @@ export interface LayoutImportPlan {
   activeBoardId: string | null
 }
 
+// 把导入报告包成无效的导入计划：replace 模式、空看板
 function invalidPlan(report: LayoutImportReport): LayoutImportPlan {
   return { report, mode: 'replace', boards: [], activeBoardId: null }
 }

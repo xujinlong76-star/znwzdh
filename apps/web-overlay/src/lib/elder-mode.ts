@@ -40,6 +40,7 @@ interface ElderModeRecord {
   prevFontSize?: FontSizeLevel
 }
 
+// 解析本机存的长辈模式记录：兼容旧版布尔字符串，解析失败时按布尔字符串再认一次
 function parseRecord(raw: string | null): ElderModeRecord {
   if (!raw) return { on: false }
   try {
@@ -60,6 +61,7 @@ function parseRecord(raw: string | null): ElderModeRecord {
   }
 }
 
+// 读长辈模式开关：存储为空或异常时返回 false，不抛错
 export function loadElderMode(storage: Storage | null): boolean {
   if (!storage) return false
   try {
@@ -69,6 +71,7 @@ export function loadElderMode(storage: Storage | null): boolean {
   }
 }
 
+// 读长辈模式完整记录（含恢复用字号）：存储为空或异常时返回关闭态
 function readRecord(storage: Storage | null): ElderModeRecord {
   if (!storage) return { on: false }
   try {
@@ -78,6 +81,7 @@ function readRecord(storage: Storage | null): ElderModeRecord {
   }
 }
 
+// 写长辈模式记录到本机存储：写失败时本次会话内仍生效
 function writeRecord(storage: Storage | null, record: ElderModeRecord): void {
   if (!storage) return
   try {

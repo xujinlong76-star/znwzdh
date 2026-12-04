@@ -172,6 +172,11 @@ interface HomeCategoryEmptyInput {
   allCategoriesHidden: boolean
 }
 
+/**
+ * 判定首页分类空态类型：降级或有分类时不展示空态；全隐藏返回 hidden-all，否则 empty-all。
+ * @param input 空态判定输入（是否降级、分类数、是否全隐藏）
+ * @returns 空态类型
+ */
 export function homeCategoryEmptyKind(input: HomeCategoryEmptyInput): HomeCategoryEmptyKind {
   const { degradedCatalog, sortedCategoriesLength, allCategoriesHidden } = input
   // 降级优先：降级时「分类为空」不代表真空，必须交给降级条解释

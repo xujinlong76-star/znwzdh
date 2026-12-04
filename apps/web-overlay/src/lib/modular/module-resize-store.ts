@@ -20,12 +20,18 @@ let hydrated = false
 const listeners = new Set<() => void>()
 let diskPersistTimer: ReturnType<typeof setTimeout> | null = null
 
+// 通知全部模块尺寸监听方（尺寸已变）
 function emitChange() {
   for (const listener of listeners) {
     listener()
   }
 }
 
+/**
+ * 订阅模块尺寸变化：返回取消订阅函数。
+ * @param listener 变化回调
+ * @returns 取消订阅函数
+ */
 export function subscribeModuleSizes(listener: () => void): () => void {
   listeners.add(listener)
   return () => {
@@ -33,10 +39,12 @@ export function subscribeModuleSizes(listener: () => void): () => void {
   }
 }
 
+// 取全部模块尺寸快照（共享内存态）
 export function getModuleSizesSnapshot(): ModuleWindowSizeMap {
   return sharedSizes
 }
 
+// 取服务端渲染用的模块尺寸快照：永远返回空尺寸表
 export function getServerModuleSizesSnapshot(): ModuleWindowSizeMap {
   return EMPTY_SIZES
 }
@@ -50,6 +58,7 @@ interface ModuleWindowSizeSnapshot {
 const moduleSnapshotCache = new Map<string, ModuleWindowSizeSnapshot>()
 const serverSnapshotCache = new Map<string, ModuleWindowSizeSnapshot>()
 
+// 取服务端渲染用的单个模块尺寸快照：按默认值生成并缓存复用
 function getServerModuleSnapshot(
   defaultCol: number,
   defaultHeight?: number
@@ -63,6 +72,13 @@ function getServerModuleSnapshot(
   return cached
 }
 
+/**
+ * 取单个模块的尺寸快照：无自定义尺寸时用默认值，isCustomSized 标记是否偏离默认；同值返回缓存对象。
+ * @param moduleId 模块 id
+ * @param defaultCol 默认列宽
+ * @param defaultHeight 默认高度
+ * @returns 模块尺寸快照
+ */
 export function getModuleSizeSnapshot(
   moduleId: string,
   defaultCol: number,
@@ -91,16 +107,19 @@ export function getModuleSizeSnapshot(
   return nextSnap
 }
 
+// 列宽夹取：非法返回 undefined，合法夹到 3–12 列
 function clampColSpan(col?: number): number | undefined {
   if (typeof col !== 'number' || !Number.isFinite(col)) return undefined
   return Math.max(3, Math.min(12, Math.round(col)))
 }
 
+// 高度夹取：非法或 ≤0 返回 undefined，合法夹到 160–1400px
 function clampHeightPx(h?: number): number | undefined {
   if (typeof h !== 'number' || !Number.isFinite(h) || h <= 0) return undefined
   return Math.max(160, Math.min(1400, Math.round(h)))
 }
 
+// 清洗模块尺寸表：非法条目丢弃，列宽/高度分别夹取，全空返回空表
 function sanitizeSizeMap(raw: unknown): ModuleWindowSizeMap {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return EMPTY_SIZES
   const next: ModuleWindowSizeMap = {}
@@ -119,6 +138,7 @@ function sanitizeSizeMap(raw: unknown): ModuleWindowSizeMap {
   return Object.keys(next).length > 0 ? next : EMPTY_SIZES
 }
 
+// 安排一次防抖落盘：80ms 后写 localStorage，空表时删键，写失败只保留内存态
 function scheduleDiskPersist(sizes: ModuleWindowSizeMap) {
   if (typeof window === 'undefined' || !window.localStorage) return
   if (diskPersistTimer) {
@@ -139,6 +159,7 @@ function scheduleDiskPersist(sizes: ModuleWindowSizeMap) {
   }, 80)
 }
 
+// 更新模块尺寸内存态并通知监听方，默认安排防抖落盘
 function persistSizes(next: ModuleWindowSizeMap, writeToDisk = true) {
   sharedSizes = next
   if (writeToDisk) {
@@ -147,6 +168,7 @@ function persistSizes(next: ModuleWindowSizeMap, writeToDisk = true) {
   emitChange()
 }
 
+// 从 localStorage 恢复模块尺寸：只执行一次，解析失败保持默认尺寸
 export function hydrateModuleSizes(): void {
   if (hydrated || typeof window === 'undefined') return
   hydrated = true
@@ -164,6 +186,13 @@ export function hydrateModuleSizes(): void {
   }
 }
 
+/**
+ * 设置单个模块的窗口尺寸：列宽/高度分别夹取，与默认值相同则不存（改回默认即删条目），无变化不通知。
+ * @param moduleId 模块 id
+ * @param patch 尺寸补丁（列宽/高度二选一或都给）
+ * @param defaults 默认尺寸，默认列宽 12
+ * @param persistToDisk 是否落盘，默认 true
+ */
 export function setModuleWindowSize(
   moduleId: string,
   patch: Partial<ModuleWindowSize>,
@@ -209,6 +238,7 @@ export function setModuleWindowSize(
   )
 }
 
+// 重置单个模块的窗口尺寸：删条目并清快照缓存，无该模块时无操作
 export function resetModuleWindowSize(moduleId: string): void {
   if (!moduleId || !(moduleId in sharedSizes)) return
   const next = { ...sharedSizes }
@@ -217,12 +247,19 @@ export function resetModuleWindowSize(moduleId: string): void {
   persistSizes(Object.keys(next).length > 0 ? next : EMPTY_SIZES, true)
 }
 
+// 重置全部模块的窗口尺寸：清快照缓存并写回空表
 export function resetAllModuleWindowSizes(): void {
   if (Object.keys(sharedSizes).length === 0) return
   moduleSnapshotCache.clear()
   persistSizes(EMPTY_SIZES, true)
 }
 
+/**
+ * 单个模块的窗口尺寸 Hook：订阅共享尺寸存储，返回当前列宽/高度、是否自定义尺寸与设置/重置方法。
+ * @param moduleId 模块 id
+ * @param defaults 默认尺寸，默认列宽 12
+ * @returns 列宽、高度、是否自定义、setSize 与 resetSize
+ */
 export function useModuleWindowSize(
   moduleId: string,
   defaults: { colSpan?: number; heightPx?: number } = { colSpan: 12 }
@@ -278,6 +315,10 @@ export function useModuleWindowSize(
   }
 }
 
+/**
+ * 全部模块的窗口尺寸 Hook：订阅共享尺寸存储，挂载时恢复一次本地尺寸，返回尺寸表、自定义数量与设置/重置方法。
+ * @returns 尺寸表、自定义数量、setModuleWindowSize 与重置方法
+ */
 export function useAllModuleWindowSizes() {
   const sizes = useSyncExternalStore(
     subscribeModuleSizes,

@@ -19,6 +19,11 @@ export const AUDIT_LEVEL_LABELS: Record<AuditLevel, { label: string; tone: Audit
   high_risk: { label: '高风险', tone: 'bad' },
 }
 
+/**
+ * 取审计等级的中文标签与语气：未知等级默认“未评级”+ 警告语气。
+ * @param level 审计等级
+ * @returns 标签与语气
+ */
 export function auditLevelLabel(level: string): { label: string; tone: AuditLevelTone } {
   return (
     (AUDIT_LEVEL_LABELS as Record<string, { label: string; tone: AuditLevelTone }>)[level] ?? {
@@ -61,6 +66,11 @@ export const AUDIT_LEVEL_TONE_CLASSES: Record<
   },
 }
 
+/**
+ * 取审计等级的展示样式：标签、语气与对应的芯片/图标/分数样式类。
+ * @param level 审计等级
+ * @returns 展示样式
+ */
 export function auditLevelToneClasses(level: string): {
   label: string
   tone: AuditLevelTone
@@ -120,6 +130,7 @@ export interface AuditReportView {
   verifiedAuthor: boolean
 }
 
+// 把审计维度分数转成视图列表：缺失分数用 null 占位
 function dimensionsFrom(
   scores: HubPluginAuditReport['dimensionScores'] | undefined,
 ): AuditDimensionView[] {

@@ -47,6 +47,7 @@ const HTML_ENTITIES: Record<string, string> = {
   '&#39;': "'",
 }
 
+// 去掉文本里的 HTML 标签并还原常见实体（&amp; 等），再去掉首尾空白
 function stripTags(text: string): string {
   return stripHtmlTags(text)
     .replace(/&(amp|lt|gt|quot|#39);/g, (entity) => HTML_ENTITIES[entity] ?? entity)

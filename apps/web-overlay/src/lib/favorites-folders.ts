@@ -86,6 +86,7 @@ export function parseLocalFolders(raw: string | null): LocalFolder[] {
   return out
 }
 
+// 把本机收藏夹列表序列化为 JSON 字符串（存 localStorage 用）
 export function serializeLocalFolders(folders: LocalFolder[]): string {
   return JSON.stringify(folders)
 }
@@ -108,6 +109,13 @@ export function addLocalFolder(
   return { ok: true, folders: [...folders, folder], folder }
 }
 
+/**
+ * 重命名本机收藏夹：新名经规范化后为空时原样返回，否则只改目标夹名称。
+ * @param folders 本机收藏夹列表
+ * @param id 待重命名的收藏夹 id
+ * @param name 新名称
+ * @returns 重命名后的收藏夹列表
+ */
 export function renameLocalFolder(folders: LocalFolder[], id: string, name: string): LocalFolder[] {
   const normalized = normalizeFolderName(name)
   if (!normalized) return folders

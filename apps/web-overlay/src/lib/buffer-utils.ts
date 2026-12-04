@@ -1,3 +1,8 @@
+/**
+ * Uint8Array 转 Base64：逐字节拼成二进制串再用 btoa 编码。
+ * @param data 待编码的字节数组
+ * @returns Base64 字符串
+ */
 export function uint8ArrayToBase64(data: Uint8Array): string {
     let binary = '';
     const len = data.byteLength;
@@ -7,6 +12,7 @@ export function uint8ArrayToBase64(data: Uint8Array): string {
     return btoa(binary);
 }
 
+// 字符串转 Base64：先用 TextEncoder 按 UTF-8 编码成字节，避免 btoa 直接处理非 Latin1 字符出错
 export function stringToBase64(str: string): string {
     // Handle UTF-8 strings correctly
     const encoder = new TextEncoder();

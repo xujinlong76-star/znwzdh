@@ -216,6 +216,7 @@ const SERVER_SELECTION_SNAPSHOT: {
 let cachedSelectedSnapshotRef: readonly SelectedDiyItem[] | null = null
 let cachedSelectedIdSet: Set<string> = new Set()
 
+// 取选中 DIY 条目的 id 集合：快照引用不变时返回缓存的 Set
 function getSelectedDiyIdSet(): Set<string> {
   const cur = getHomeDiySelectionSnapshot().selectedItems
   if (cur !== cachedSelectedSnapshotRef) {
@@ -249,14 +250,17 @@ let sharedVisitStats: VisitStatsMap = SERVER_VISIT_STATS
 let visitStatsBound = false
 const visitStatsListeners = new Set<() => void>()
 
+// 绑定一次访问统计监听：读盘后监听更新事件与 storage 事件，重复调用无操作
 function bindVisitStatsOnce(): void {
   if (visitStatsBound || typeof window === 'undefined') return
   visitStatsBound = true
   sharedVisitStats = readVisitStats()
+  // 重读访问统计并通知全部监听方
   const refresh = () => {
     sharedVisitStats = readVisitStats()
     for (const l of visitStatsListeners) l()
   }
+  // storage 事件回调：访问统计键变化时重读
   const onStorage = (e: StorageEvent) => {
     if (e.key === VISIT_COUNTS_KEY) refresh()
   }
@@ -264,6 +268,11 @@ function bindVisitStatsOnce(): void {
   window.addEventListener('storage', onStorage)
 }
 
+/**
+ * 订阅共享访问统计：返回取消订阅函数。
+ * @param listener 变化回调
+ * @returns 取消订阅函数
+ */
 function subscribeSharedVisitStats(listener: () => void): () => void {
   bindVisitStatsOnce()
   visitStatsListeners.add(listener)
@@ -275,8 +284,10 @@ function subscribeSharedVisitStats(listener: () => void): () => void {
 let accentListenerBound = false
 let lastAppliedAccentKey: string | null = null
 
+// 同步强调色到文档根元素：只绑定一次主题变化监听，值不变不重复写
 function syncAccentOnce(accentColor: AccentColor): void {
   if (typeof document === 'undefined') return
+  // 主题变化时把当前强调色写到文档根元素（值不变不重复写）
   const applyAccent = () => {
     const accent = resolveDiyDataAccent(getHomeDiySnapshot().config.accentColor, getActiveTheme()?.accent)
     const key = accent ?? ''
@@ -298,6 +309,11 @@ function syncAccentOnce(accentColor: AccentColor): void {
   }
 }
 
+/**
+ * 首页 DIY 主 Hook：订阅共享 DIY 状态，挂载时读本地存储并迁移，同步强调色，落盘成功后跨标签广播；提供配置提交、撤销重做与选中等全部操作。
+ * @param initialCardDisplayMode 初始卡片展示模式
+ * @returns DIY 配置、历史、编辑态与全部操作方法
+ */
 export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
   const {
     config,
@@ -394,7 +410,9 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
   // 写盘成功率远高于卸载那一刻）与 pagehide（卸载兜底，移动端也触发）。
   useEffect(() => {
     if (!mounted) return
+    // 立即刷盘：把待写入的 DIY 变更写进本地存储
     const flush = () => flushHomeDiyDiskWrites()
+    // 页面切到后台时立即刷盘，避免未保存的变更丢失
     const onVisibilityChange = () => {
       if (typeof document !== 'undefined' && document.hidden) flush()
     }

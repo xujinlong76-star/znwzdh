@@ -10,6 +10,11 @@ interface SessionUserLike {
   provider?: string | null
 }
 
+/**
+ * 规范化用户 id：拼成 provider:id；已有冒号的不再加前缀；缺 provider 时 admin 走 credentials、其余走 github。
+ * @param user 会话用户（id 与 provider）
+ * @returns 规范化后的用户 id，缺 id 返回 null
+ */
 export function canonicalUserId(user: SessionUserLike | null | undefined): string | null {
   const raw = (user?.id ?? '').trim()
   if (!raw) return null

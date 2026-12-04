@@ -78,6 +78,7 @@ function pickWinner(canonicalId: string, rows: readonly CloudFavoriteLike[]): Cl
   })
 }
 
+// 取第一个非空字符串（多来源字段合并时优先取有值的那个）
 function firstNonEmptyString(values: readonly (string | null | undefined)[]): string | undefined {
   return values.find((v): v is string => typeof v === 'string' && v.length > 0)
 }

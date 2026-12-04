@@ -190,6 +190,11 @@ export const IDLE_PLAYABLE_PERKS: readonly IdlePlayablePerk[] = [
   },
 ]
 
+/**
+ * 按累计挂机分钟取挂机阶段：0/30/60/120/240 分钟五档，返回对应阶段信息。
+ * @param minutes 累计挂机分钟
+ * @returns 挂机阶段信息
+ */
 export function getIdleStage(minutes: number): IdleStageInfo {
   const m = Math.max(0, Math.floor(minutes))
   if (m >= 240) return IDLE_TIERS[4]!
@@ -205,6 +210,11 @@ export interface IdlePerkStatus extends IdlePlayablePerk {
   progressPct: number
 }
 
+/**
+ * 计算全部挂机小玩意儿的解锁状态：是否解锁、剩余分钟与进度百分比。
+ * @param totalMinutes 累计挂机分钟
+ * @returns 各玩意儿的解锁状态
+ */
 export function getIdlePerkStatuses(totalMinutes: number): IdlePerkStatus[] {
   const total = Math.max(0, Math.floor(totalMinutes))
   return IDLE_PLAYABLE_PERKS.map((perk) => {
@@ -220,6 +230,7 @@ export function getIdlePerkStatuses(totalMinutes: number): IdlePerkStatus[] {
   })
 }
 
+// 取下一个未解锁的挂机玩意儿：全部解锁返回 null
 export function getNextLockedPerk(totalMinutes: number): IdlePerkStatus | null {
   return getIdlePerkStatuses(totalMinutes).find((item) => !item.unlocked) ?? null
 }
@@ -277,6 +288,12 @@ const FORTUNE_SLIPS: readonly DailyFortuneSlip[] = [
   },
 ]
 
+/**
+ * 按日期 key 抽一张每日运势签：日期 + salt 做哈希取签，同一天同一 salt 结果固定。
+ * @param dayKey 日期 key
+ * @param salt 盐值，默认 0
+ * @returns 当日运势签
+ */
 export function drawDailyFortune(dayKey: string, salt = 0): DailyFortuneSlip {
   let hash = Math.abs(Math.floor(salt)) * 131
   for (let i = 0; i < dayKey.length; i += 1) {
@@ -325,6 +342,11 @@ export interface MemoryCardItem {
   matched: boolean
 }
 
+/**
+ * 生成一副洗过的记忆翻牌：图标成对出现，Fisher-Yates 洗牌，返回带 id 与未翻开态的牌。
+ * @param rng 随机数来源，默认 Math.random
+ * @returns 洗好的牌组
+ */
 export function createShuffledMemoryDeck(rng: () => number = Math.random): MemoryCardItem[] {
   const pool = [...MEMORY_ICONS, ...MEMORY_ICONS]
   for (let i = pool.length - 1; i > 0; i -= 1) {
@@ -336,11 +358,13 @@ export function createShuffledMemoryDeck(rng: () => number = Math.random): Memor
   return pool.map((icon, idx) => ({ id: idx, icon, matched: false }))
 }
 
+// 掷骰子：6 面或 20 面，返回 1–sides
 export function rollDice(sides: 6 | 20, rng: () => number = Math.random): number {
   const r = Math.max(0, Math.min(0.999999, rng()))
   return Math.floor(r * sides) + 1
 }
 
+// 抛硬币：返回 heads 或 tails
 export function flipCoin(rng: () => number = Math.random): 'heads' | 'tails' {
   return rng() < 0.5 ? 'heads' : 'tails'
 }
@@ -357,6 +381,11 @@ export interface IdleToysState {
   customFoods: string[]
 }
 
+/**
+ * 生成空闲小玩意儿的默认状态：喝水、戳泡泡、护眼、反应与记忆最佳成绩、自定义食物全部归零。
+ * @param dayKey 日期 key，默认空串
+ * @returns 默认小玩意儿状态
+ */
 export function defaultIdleToysState(dayKey = ''): IdleToysState {
   return {
     waterDayKey: dayKey,
@@ -369,6 +398,11 @@ export function defaultIdleToysState(dayKey = ''): IdleToysState {
   }
 }
 
+/**
+ * 读空闲小玩意儿状态：解析失败回默认态；喝水杯数只在同一天才保留，自定义食物最多 30 条。
+ * @param dayKey 日期 key，默认空串
+ * @returns 小玩意儿状态
+ */
 export function readIdleToysState(dayKey = ''): IdleToysState {
   const base = defaultIdleToysState(dayKey)
   if (typeof window === 'undefined') return base
@@ -394,6 +428,7 @@ export function readIdleToysState(dayKey = ''): IdleToysState {
   }
 }
 
+// 写空闲小玩意儿状态到本机存储：服务端渲染时无操作，写失败静默
 export function writeIdleToysState(next: IdleToysState): void {
   if (typeof window === 'undefined') return
   try {

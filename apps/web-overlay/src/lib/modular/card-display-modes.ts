@@ -126,6 +126,7 @@ export interface ViewModeConfig {
 }
 
 
+// 生成默认展示条数计算器：列数 × 行数，行数按最大预览条数封顶；列数非法返回 1
 function createDefaultItemsCalculator(previewRows: number, maxPreviewItems: number) {
   return (cols: number): number => {
     const safeCols = Number.isFinite(cols) && cols > 0 ? Math.floor(cols) : 0

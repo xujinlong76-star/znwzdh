@@ -47,6 +47,7 @@ export interface HomeDiyImportResult {
   backupKey?: string | null
 }
 
+// 汇总 DIY 配置的内容量：自定义分类数、站点条数、分类排序/显隐项数、首屏小组件数
 function summarizeDiyCounts(config: any): string {
   const cats = Array.isArray(config?.customCategories) ? config.customCategories : []
   const siteCount = cats.reduce(
@@ -88,6 +89,12 @@ function hubErrorStatus(error: unknown): number | null {
   return typeof status === 'number' ? status : null
 }
 
+/**
+ * 生成 DIY 还原报告文案：先写内容量小结，再写丢弃/回退情况（提示最多展示 3 条）。
+ * @param config 还原后的配置
+ * @param report 还原报告（丢弃数与提示）
+ * @returns 还原报告文案
+ */
 export function describeDiyRestoreReport(config: any, report: { dropped: number; notes: string[] }): string {
   const counts = summarizeDiyCounts(config)
   if (!report.notes.length) return `${counts}，未发现被丢弃的内容`
@@ -100,6 +107,7 @@ export function describeDiyRestoreReport(config: any, report: { dropped: number;
   return `${counts}；${head}：${shown}${more}`
 }
 
+// 导出 DIY 配置：格式化 JSON（2 空格缩进）
 export function exportDIYConfig(config: HomeDIYConfig): string {
   return JSON.stringify(config, null, 2)
 }
@@ -345,6 +353,13 @@ export function applyPreparedHomeDiyImport(
   return { applied: true, backupKey, summary: prepared.summary }
 }
 
+/**
+ * 导入 DIY 配置：先预处理校验，失败直接返回原因；成功则应用并自动备份旧配置。
+ * @param jsonString 待导入的 JSON 文本
+ * @param persist 持久化回调
+ * @param current 当前配置（用于对比与备份）
+ * @returns 导入结果（ok、文案、丢弃数、提示与备份键）
+ */
 export async function importDIYConfig(
   jsonString: string,
   persist: HomeDiyPersist,
@@ -365,6 +380,12 @@ export async function importDIYConfig(
   }
 }
 
+/**
+ * 导出加密版 DIY 配置：用口令加密（零知识金库 v3 载荷），返回格式化 JSON 字符串。
+ * @param config 待导出的 DIY 配置
+ * @param passphrase 加密口令
+ * @returns 加密后的 JSON 字符串
+ */
 export async function exportEncryptedDIYConfig(
   config: HomeDIYConfig,
   passphrase: string,
@@ -373,6 +394,13 @@ export async function exportEncryptedDIYConfig(
   return JSON.stringify(payload, null, 2)
 }
 
+/**
+ * 导入加密版 DIY 配置：先校验密文包格式再解密，解密后走与明文导入同一条校验+清洗+合并管线（不整表替换）。
+ * @param encryptedJsonStr 加密配置 JSON 文本
+ * @param passphrase 解密口令
+ * @param persist 持久化回调
+ * @returns 导入结果（ok、文案、丢弃数、提示与备份键）
+ */
 export async function importEncryptedDIYConfig(
   encryptedJsonStr: string,
   passphrase: string,
@@ -444,6 +472,13 @@ export interface CloudVaultSyncResult {
   code?: VaultResultCode
 }
 
+/**
+ * 推送本机配置到云端金库：口令须 ≥6 位、版本号须为明确的非负整数（0 表示已确认云端无备份）；冲突时区分金库被清除与版本冲突两种。
+ * @param config 待推送的 DIY 配置
+ * @param passphrase 主密码
+ * @param expectedVersion 期望的云端版本号
+ * @returns 同步结果（成功、冲突种类与提示）
+ */
 export async function syncToCloudVault(
   config: HomeDIYConfig,
   passphrase: string,
@@ -507,6 +542,12 @@ export async function syncToCloudVault(
   return { success: true, version: res.version }
 }
 
+/**
+ * 从云端金库拉取并还原配置：区分「云端确实没有备份」与「这次没查到」（网络/中枢异常），解密后走加密导入管线。
+ * @param passphrase 解密主密码
+ * @param persist 持久化回调
+ * @returns 拉取结果（成功、云端更新时间、丢弃数与提示）
+ */
 export async function syncFromCloudVault(
   passphrase: string,
   persist: HomeDiyPersist,
@@ -610,6 +651,10 @@ export type CloudVaultClearResult =
   | { kind: 'no-identity' }
   | { kind: 'failed'; status?: number; error: string }
 
+/**
+ * 清除云端金库：无身份返回 no-identity，删除失败返回 failed，已删返回 deleted，本就不存在返回 absent。
+ * @returns 清除结果
+ */
 export async function clearCloudVault(): Promise<CloudVaultClearResult> {
   const identity = getIdentity()
   if (!identity) return { kind: 'no-identity' }
@@ -641,6 +686,11 @@ type VaultPushPrecondition =
   | { kind: 'ready'; expectedVersion: number }
   | { kind: 'refused'; reason: VaultPushRefusalReason }
 
+/**
+ * 裁决推送前置条件：无身份或状态查失败拒绝；云端有备份时版本号须为合法整数，云端无备份时以 0 版重建。
+ * @param status 云端金库状态（有无备份、版本号、原因码）
+ * @returns 前置条件（ready 带期望版本，或 refused 带原因）
+ */
 export function resolveVaultPushPrecondition(status: {
   hasCloudVault: boolean
   version?: number

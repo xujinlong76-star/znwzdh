@@ -47,6 +47,7 @@ export function cleanFocusText(raw: string): string {
   return raw.replace(/\s+/g, ' ').trim().slice(0, DAILY_FOCUS_MAX_LENGTH)
 }
 
+// 每日专注文案是否有效：清洗后非空才算有效
 export function isValidFocusText(raw: string): boolean {
   return cleanFocusText(raw).length > 0
 }
@@ -78,6 +79,7 @@ export function parseDailyFocus(raw: unknown): DailyFocus | null {
   return { date, text: cleaned, done, updatedAt }
 }
 
+// 把每日专注对象序列化为 JSON 字符串（存 localStorage 用）
 export function serializeDailyFocus(focus: DailyFocus): string {
   return JSON.stringify(focus)
 }

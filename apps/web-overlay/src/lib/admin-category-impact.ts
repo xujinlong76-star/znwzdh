@@ -39,6 +39,11 @@ interface DeactivationImpact {
   lines: string[]
 }
 
+/**
+ * 生成停用类目后的影响说明：子树站点数、哪些页面消失、是否新增 404。
+ * @param impact 类目影响统计（子类目数、站点数、是否启用）
+ * @returns 公开页受影响数与逐行中文说明
+ */
 export function describeDeactivationImpact(impact: CategoryImpact): DeactivationImpact {
   const { category } = impact
   const hidden = isHiddenCategory(category)

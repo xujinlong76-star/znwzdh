@@ -19,6 +19,7 @@ import { normalizeDramaTitle } from "./watchlist";
  * 算法，dramaKey 不变）。 */
 export function dramaTitleMatches(title: string, query: string): boolean {
   if (query === "") return true;
+  // 剧名归一化后比对：去掉空白再判包含（剧名搜索的模糊匹配）
   const norm = (s: string) => normalizeDramaTitle(s).replace(/\s+/g, "");
   return norm(title).includes(norm(query));
 }
@@ -104,6 +105,7 @@ export function collectDramaExtraResults(
   const calendarHits: CalendarSearchHit[] = [];
   if (calendar && genre === "") {
     const seen = new Set<string>();
+    // 把匹配查询的剧名按去重后推入日历命中列表（label 标明来源）
     const push = (title: string, label: string) => {
       const key = normalizeDramaTitle(title);
       if (seen.has(key)) return;

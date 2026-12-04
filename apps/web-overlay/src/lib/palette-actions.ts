@@ -53,6 +53,11 @@ import {
  */
 const pinyinKeysByTitleCache = new Map<string, PinyinKeys>()
 
+/**
+ * 取标题的拼音检索键：拼音库未加载返回 undefined，命中缓存直接返回，否则生成并缓存。
+ * @param title 标题
+ * @returns 拼音检索键或 undefined
+ */
 export function getPinyinKeysForTitle(title: string): PinyinKeys | undefined {
   if (!isPinyinLoaded()) return undefined
   const cached = pinyinKeysByTitleCache.get(title)

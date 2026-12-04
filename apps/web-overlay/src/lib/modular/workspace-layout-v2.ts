@@ -158,6 +158,7 @@ export function resolveBreakpointForWidth(width: number): WorkspaceBreakpointKey
   return 'lg'
 }
 
+// 取断点对应的网格列数
 export function colsForBreakpoint(bp: WorkspaceBreakpointKey): number {
   return WORKSPACE_GRID_COLS[bp]
 }
@@ -213,6 +214,11 @@ export function isSafeHttpUrl(raw: unknown): boolean {
   }
 }
 
+/**
+ * 清洗站点自定义快捷链接：只留标签与安全 URL 齐全的条目，标签截断 48 字，最多 3 条；无有效条目返回 undefined。
+ * @param raw 原始数据
+ * @returns 清洗后的快捷链接或 undefined
+ */
 export function sanitizeQuickLinks(raw: unknown): SiteQuickLink[] | undefined {
   if (!Array.isArray(raw)) return undefined
   const out: SiteQuickLink[] = []
@@ -227,6 +233,11 @@ export function sanitizeQuickLinks(raw: unknown): SiteQuickLink[] | undefined {
   return out.length > 0 ? out : undefined
 }
 
+/**
+ * 清洗单个区块内容节点：字符串视为站点 id；文件夹节点须带有效站点列表与合法跨度；对象默认按站点节点处理。非法返回 null。
+ * @param raw 原始数据
+ * @returns 清洗后的内容节点或 null
+ */
 export function sanitizeBlockItemNode(raw: unknown): BlockItemNode | null {
   if (typeof raw === 'string') {
     const id = raw.trim()
@@ -277,6 +288,11 @@ export function sanitizeBlockItemNode(raw: unknown): BlockItemNode | null {
   return node
 }
 
+/**
+ * 清洗区块内容节点列表：逐条清洗并按节点 id 与站点 id 去重，文件夹丢弃已在别处出现的站点，最多 500 条。
+ * @param raw 原始数据
+ * @returns 清洗后的内容节点列表
+ */
 export function sanitizeBlockItemNodes(raw: unknown): BlockItemNode[] {
   if (!Array.isArray(raw)) return []
   const seenNodeIds = new Set<string>()
@@ -302,6 +318,11 @@ export function sanitizeBlockItemNodes(raw: unknown): BlockItemNode[] {
   return out
 }
 
+/**
+ * 清洗内联自定义站点元数据：只留标题与安全 URL 齐全的条目，图标须为安全 URL 或站内路径，最多 200 条。
+ * @param raw 原始数据
+ * @returns 清洗后的自定义站点表或 undefined
+ */
 export function sanitizeInlineCustomSites(raw: unknown): Record<string, InlineCustomSiteMeta> | undefined {
   if (!isRecord(raw)) return undefined
   const out: Record<string, InlineCustomSiteMeta> = {}
@@ -329,20 +350,24 @@ export function sanitizeInlineCustomSites(raw: unknown): Record<string, InlineCu
   return count > 0 ? out : undefined
 }
 
+// 判断值是否为普通对象（非 null、非数组）
 function isRecord(v: unknown): v is Record<string, unknown> {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 }
 
+// 整数夹取：非数值用回退值，取整后夹到 [min, max]
 function clampInt(value: unknown, min: number, max: number, fallback: number): number {
   const n = typeof value === 'number' ? value : Number(value)
   if (!Number.isFinite(n)) return fallback
   return Math.min(max, Math.max(min, Math.round(n)))
 }
 
+// 判断两个布局区块的矩形是否重叠
 function rectsOverlap(a: LayoutBlock, b: LayoutBlock): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 }
 
+// 清洗区块样式：只认合法卡片变体、内列数、折叠态与强调色，全空返回 undefined
 function sanitizeBlockStyle(raw: unknown): BlockStyleConfig | undefined {
   if (!isRecord(raw)) return undefined
   const out: BlockStyleConfig = {}
@@ -363,6 +388,12 @@ function sanitizeBlockStyle(raw: unknown): BlockStyleConfig | undefined {
   return Object.keys(out).length > 0 ? out : undefined
 }
 
+/**
+ * 清洗单个布局区块：类型非法默认 category，宽高位置按断点列数夹取并满足最小尺寸约束。
+ * @param raw 原始数据
+ * @param cols 当前断点列数
+ * @returns 清洗后的布局区块或 null
+ */
 export function sanitizeSingleBlock(raw: unknown, cols: number): LayoutBlock | null {
   if (!isRecord(raw)) return null
   const id = typeof raw.id === 'string' ? raw.id.trim() : ''
@@ -513,6 +544,7 @@ interface MigrateToV2Options {
   workspaceName?: string
 }
 
+// 把一期遗留布局（分类站点顺序、自定义顺序、置顶/隐藏）折成 v2 区块内容覆盖表
 function buildBlockOverridesFromPhase1(
   legacy: LegacyPhase1LayoutInput,
   existingOverrides?: Record<string, BlockContentConfig>,
@@ -561,6 +593,7 @@ function buildBlockOverridesFromPhase1(
   return out
 }
 
+// 清洗回收站条目：id 去重、类型非法默认 category、标题与删除时间补默认值，附带清理旧布局与文件夹快照
 function sanitizeTrashedItems(raw: unknown): TrashedItem[] {
   if (!Array.isArray(raw)) return []
   const seen = new Set<string>()
@@ -692,6 +725,7 @@ export function migrateLayoutToV2(
 
   // 按 Phase 1 顺序合成全量分类序列：pinned → categoryOrder → customCategories → catalogIds
   const orderedIds: string[] = []
+  // 向有序 id 列表追加一个未隐藏且未出现过的 id
   const pushUnique = (id: string) => {
     if (!id || hiddenSet.has(id) || orderedIds.includes(id)) return
     orderedIds.push(id)

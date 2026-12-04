@@ -25,7 +25,7 @@ export const DIY_SNAPSHOT_SWITCH_AUTO_BACKUP_PREFIX = '切换前自动备份'
 /** 自动备份只保留最新这么多份；手动版本永远不因此被删 */
 export const DIY_SNAPSHOT_SWITCH_AUTO_BACKUP_KEEP = 2
 
-export type DiySnapshotSource = 'manual' | 'share-backup'
+type DiySnapshotSource = 'manual' | 'share-backup'
 
 export interface DiySnapshot {
   id: string
@@ -46,7 +46,7 @@ export interface DiySnapshot {
  * （测试里的 VALID_CONFIG 即如此）；读出恢复时一律校验补全，
  * 那时才当严格的 HomeDIYConfig 用。
  */
-export type DiySnapshotStoredConfig = {
+type DiySnapshotStoredConfig = {
   [K in keyof HomeDIYConfig]?: HomeDIYConfig[K] extends string
     ? string
     : HomeDIYConfig[K] extends number

@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  COMMON_WEAK_PASSWORDS,
   generateNumericCode,
   generateToken,
   hashPassword,
   hashToken,
+  isCommonWeakPassword,
+  SCRYPT_DEFAULTS,
   validatePassword,
   verifyPassword,
 } from "../src/password.ts";
@@ -70,5 +73,69 @@ describe("password 原语", () => {
     expect(hashToken("abc")).toBe(hashToken("abc"));
     expect(hashToken("abc")).not.toBe(hashToken("abd"));
     expect(hashToken("abc")).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+/**
+ * R53：p=2 升级评估结论的测试钉子。
+ *  - 新哈希默认用 p=2（实测 p=1 约 63ms / p=2 约 112ms / p=4 约 196ms，
+ *    登录/注册/重置是低频人工操作，p=2 的额外 50ms 可接受）；
+ *  - 旧 p=1 哈希仍可校验：verifyPassword 从哈希串自描述的 N/r/p 取参，
+ *    不依赖当前默认值，因此升 p 不会把已注册用户锁在门外。
+ */
+describe("R53 scrypt p 参数升级", () => {
+  it("新哈希默认 p=2", async () => {
+    expect(SCRYPT_DEFAULTS.p).toBe(2);
+    const hash = await hashPassword("S3cret-Passw0rd!");
+    expect(hash.startsWith("scrypt$16384$8$2$")).toBe(true);
+    await expect(verifyPassword("S3cret-Passw0rd!", hash)).resolves.toBe(true);
+    await expect(verifyPassword("wrong-password", hash)).resolves.toBe(false);
+  });
+
+  it("旧 p=1 哈希仍可校验（升 p 不废弃旧格式）", async () => {
+    const legacy = await hashPassword("S3cret-Passw0rd!", { p: 1 });
+    expect(legacy.startsWith("scrypt$16384$8$1$")).toBe(true);
+    await expect(verifyPassword("S3cret-Passw0rd!", legacy)).resolves.toBe(true);
+    await expect(verifyPassword("wrong-password", legacy)).resolves.toBe(false);
+  });
+
+  it("p=4 哈希也可校验（maxmem 随 p 放大，不抛错）", async () => {
+    const hash = await hashPassword("S3cret-Passw0rd!", { p: 4 });
+    await expect(verifyPassword("S3cret-Passw0rd!", hash)).resolves.toBe(true);
+  });
+});
+
+/**
+ * R53：本地常见弱口令拒绝列表（静态常量，不外联）。
+ * validatePassword 是注册/重置的共用入口（account.ts 两处调用），
+ * 在此拦截即同时覆盖注册与重置两条路径。
+ */
+describe("R53 常见弱口令拒绝列表", () => {
+  it("列表为代码内静态常量且规模足够", () => {
+    expect(COMMON_WEAK_PASSWORDS.size).toBeGreaterThanOrEqual(100);
+    for (const w of COMMON_WEAK_PASSWORDS) {
+      expect(w).toBe(w.toLowerCase());
+      expect(w.length).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it("8 位纯数字与常见弱口令被拒绝", () => {
+    for (const weak of ["12345678", "password", "Password", "PASSWORD", "qwerty123", "1q2w3e4r", "88888888", "abc123", "letmein", "admin123", "woaini", "5201314"]) {
+      expect(isCommonWeakPassword(weak)).toBe(true);
+      expect(validatePassword(weak)).not.toBeNull();
+    }
+  });
+
+  it("大小写变体同样被拒（比对时小写化）", () => {
+    expect(validatePassword("QWERTY123")).not.toBeNull();
+    expect(validatePassword("PassWord")).not.toBeNull();
+  });
+
+  it("强口令不受影响（精确匹配，不含子串即放行）", () => {
+    expect(isCommonWeakPassword("correct-horse-battery-staple")).toBe(false);
+    expect(validatePassword("correct-horse-battery-staple")).toBeNull();
+    expect(validatePassword("S3cret-Passw0rd!")).toBeNull();
+    // 含弱口令子串的长口令放行（只做精确匹配，避免误伤）
+    expect(validatePassword("my-password-is-not-12345678-ok")).toBeNull();
   });
 });

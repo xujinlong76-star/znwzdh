@@ -7,16 +7,20 @@
  * 同时覆盖"降级"这条最容易出事的路径：embedding 关闭时搜索必须仍然可用。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
+import { hashToken } from "../src/auth.ts";
 
 let dir: string;
 let ctx: AppContext;
 let app: Awaited<ReturnType<typeof buildServer>>;
+/** R69：动态工具注册默认要求 write 令牌，匿名调用一律 401 */
+let writeAuth: { authorization: string };
 
 // 写入口只接受叶子（G2：一级根只作导航），所以夹具把三条业务类目放在第二层，
 // 各配一个上层根——这样 HTTP 用例仍能照原样用 cat-* 做归属目标。
@@ -54,6 +58,11 @@ beforeAll(async () => {
   ctx = await createContext(config);
   app = await buildServer(ctx);
   await app.ready();
+
+  // R69：动态工具注册须持 write 令牌——直接经仓储发一张测试用 write 令牌
+  const writeRaw = randomBytes(32).toString("base64url");
+  await ctx.repo.createApiToken({ name: "api-test-write", tokenHash: hashToken(writeRaw), scopes: "write" });
+  writeAuth = { authorization: "Bearer " + writeRaw };
 
   for (const c of CAT_ROOTS) await ctx.repo.createCategory({ id: c.id, title: c.title });
   for (const c of CATS) await ctx.repo.createCategory({ id: c.id, title: c.title, parentId: c.parentId });
@@ -1965,6 +1974,7 @@ describe("次世代架构配方、选型对比与确定性 Favicon 端点", () =
     const siteRes = await app.inject({
       method: "POST",
       url: "/api/tools/synthesize",
+      headers: writeAuth,
       payload: {
         kind: "site_search",
         siteSearchSpec: {
@@ -1985,6 +1995,7 @@ describe("次世代架构配方、选型对比与确定性 Favicon 端点", () =
     const restRes = await app.inject({
       method: "POST",
       url: "/api/tools/synthesize",
+      headers: writeAuth,
       payload: {
         kind: "rest",
         restSpec: {
@@ -2008,6 +2019,7 @@ describe("次世代架构配方、选型对比与确定性 Favicon 端点", () =
     const res = await app.inject({
       method: "POST",
       url: "/api/tools/synthesize",
+      headers: writeAuth,
       payload: {
         kind: "rest",
         restSpec: {

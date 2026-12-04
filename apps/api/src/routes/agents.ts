@@ -30,6 +30,65 @@ function isSupportedRestSpec(spec: { method?: string }): boolean {
   return REST_METHODS.has((spec.method ?? "GET").toUpperCase());
 }
 
+function isTest(): boolean {
+  return process.env.NODE_ENV === "test";
+}
+
+/**
+ * R69 每身份速率与配额（进程内 Map，与 account.ts 的 loginFailures 同口径：
+ * 单进程部署够用；多副本下每副本独立计数，仍比「只有限流」多一道按身份的闸）。
+ *
+ * 速率：每身份每小时最多 30 次注册尝试（注册是低频管理操作，正常用量远低于此）。
+ * 配额：每身份最多持有 50 个私有工具（全局表上限 512，见 WebMcpBridge.maxTools；
+ * 单身份 50 已足够个人/团队用，超了说明在刷表）。owner 为 null（实例级令牌
+ * 未绑定身份）时不计配额，只走速率——全局表上限仍是最后一道闸。
+ */
+export const SYNTHESIZE_RATE_MAX_PER_HOUR = 30;
+export const SYNTHESIZE_RATE_WINDOW_MS = 60 * 60 * 1000;
+export const SYNTHESIZE_PER_OWNER_TOOL_QUOTA = 50;
+const SYNTHESIZE_RATE_MAX_ENTRIES = 10_000;
+const synthesizeAttempts = new Map<string, number[]>();
+
+function evictExpiredSynthesizeAttempts(now: number): void {
+  if (synthesizeAttempts.size < SYNTHESIZE_RATE_MAX_ENTRIES) return;
+  for (const [k, v] of synthesizeAttempts) {
+    // 时间戳按追加顺序排列，末尾即最新一次；空数组直接删
+    const last = v[v.length - 1];
+    if (last === undefined || now - last > SYNTHESIZE_RATE_WINDOW_MS) synthesizeAttempts.delete(k);
+  }
+  let overflow = synthesizeAttempts.size - SYNTHESIZE_RATE_MAX_ENTRIES + 1;
+  for (const k of synthesizeAttempts.keys()) {
+    if (overflow-- <= 0) break;
+    synthesizeAttempts.delete(k);
+  }
+}
+
+/**
+ * 记一次注册尝试；超速返回 true。测试环境默认放开（与 accountRateLimit 同口径），
+ * 速率本身由单元测试直接覆盖本函数验证（传 max 显式指定阈值）。
+ */
+export function isSynthesizeRateLimited(
+  key: string,
+  now = Date.now(),
+  max: number = isTest() ? 10_000 : SYNTHESIZE_RATE_MAX_PER_HOUR,
+): boolean {
+  const fresh = (synthesizeAttempts.get(key) ?? []).filter((t) => now - t < SYNTHESIZE_RATE_WINDOW_MS);
+  if (fresh.length >= max) {
+    synthesizeAttempts.set(key, fresh);
+    return true;
+  }
+  fresh.push(now);
+  evictExpiredSynthesizeAttempts(now);
+  synthesizeAttempts.set(key, fresh);
+  return false;
+}
+
+/** 某身份当前持有的私有工具数（owner 为 null 时返回 0，即不计配额） */
+function ownedToolCount(owner: string | null): number {
+  if (!owner) return 0;
+  return webMcp.listTools(owner).filter((t) => webMcp.ownerOf(t.name) === owner).length;
+}
+
 function headersToRecord(input: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   if (!input) return out;
@@ -145,21 +204,47 @@ export const agentRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
 
   /**
    * 动态 WebMCP 智能体工具合成器端点 (支持 REST 单端点、站点检索动作与 OpenAPI 规格合成)
+   *
+   * 路由级限流（每 IP 60 次/分钟，测试环境放开）是防洪水的第一道；每身份速率
+   * 与配额见 handler 内的 isSynthesizeRateLimited / SYNTHESIZE_PER_OWNER_TOOL_QUOTA。
    */
-  app.post("/api/tools/synthesize", { config: { scope: "public" } }, async (req, reply) => {
+  app.post("/api/tools/synthesize", { config: { scope: "public", rateLimit: { max: isTest() ? 10_000 : 60, timeWindow: "1 minute" } } }, async (req, reply) => {
     // 公共写入面：开放模式保持可用；开启鉴权后必须带有效 token（防注册表被匿名滥用）。
     if (!identityAllowed(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
     /**
-     * 注册工具 = 写进程级共享状态。鉴权模式下只允许 write/admin：
-     * 只读令牌若能注册，就等价于把「任意 URL/方法」注入到所有客户端可见的工具表，
-     * 形成 tool poisoning + SSRF 跳板。开放模式（个人/NAS）维持原行为。
+     * R69：注册工具 = 写进程级共享状态，默认要求持 write 权限的真实令牌，
+     * **不限于鉴权开启时**（二选一中取较强的一档）。
+     *
+     * 依据：
+     *  1. 仅凭 scope 校验拦不住匿名：开放模式下 `identityAllowed` 对匿名恒真，
+     *     且匿名身份 ANONYMOUS_IDENTITY 名义上持全部 scope（auth.ts），所以
+     *     `scopeSatisfies(scopes, "write")` 在开放模式下对匿名也返回真。
+     *     必须同时要求 `kind !== "anonymous"`——即真实持票身份。
+     *  2. 只拦「非 GET/HEAD 注册」的弱档不够：GET 工具同样能把任意公网 URL +
+     *     自定义头注入所有客户端可见的工具表（tool poisoning），执行时走服务端
+     *     出口 IP 代发请求（开放代理式滥用、借服务端 IP 绕过目标方限流），
+     *     且查询串可携带敏感参数外泄。GET 与写方法同判。
+     *  3. 代码自身的既定不变量（routes/shared.ts）："不要用 identityAllowed 替换
+     *     「写进程级共享状态」这类路由的闸门（POST /api/tools/synthesize），
+     *     那些要求的确实是持票"——本次修复只是把该不变量从注释落实为代码。
+     * 行为：无令牌匿名 → 401；read 令牌 → 403；write/admin 令牌 → 放行。
+     * 开放模式下个人/NAS 部署须用个人令牌（write）注册，不再匿名可用。
      */
-    if (ctx.config.authRequired) {
-      const scopes = req.auth?.scopes ?? [];
-      if (!scopeSatisfies(scopes, "write")) {
-        reply.code(403);
-        return { error: "注册动态工具需要 write 权限（当前令牌不足）" };
-      }
+    const auth = req.auth;
+    if (auth?.kind === "anonymous") {
+      reply.code(401);
+      return { error: "注册动态工具需要 Bearer token（write 权限）" };
+    }
+    if (!scopeSatisfies(auth?.scopes ?? [], "write")) {
+      reply.code(403);
+      return { error: "注册动态工具需要 write 权限（当前令牌不足）" };
+    }
+    // 每身份速率：同一令牌/身份一小时内注册尝试超限即 429（不写审计行，
+    // 否则刷 429 请求会把 audit_logs 撑爆——见 server.ts 的同款考量）。
+    const rateKey = auth?.tokenId ?? requestIdentityOf(req as never) ?? auth?.actor ?? "unknown";
+    if (isSynthesizeRateLimited(rateKey)) {
+      reply.code(429);
+      return { error: "动态工具注册过于频繁，请稍后再试" };
     }
     // 私有工具按注册者隔离：同一 owner 才能覆盖同名工具，其他人既看不到也调不到。
     const owner = requestIdentityOf(req as never);
@@ -197,6 +282,10 @@ export const agentRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
     }
 
     if (body.data.kind === "site_search" && body.data.siteSearchSpec) {
+      if (ownedToolCount(owner) >= SYNTHESIZE_PER_OWNER_TOOL_QUOTA) {
+        reply.code(429);
+        return { error: "每身份动态工具配额已满（上限 " + SYNTHESIZE_PER_OWNER_TOOL_QUOTA + " 个），请先清理旧工具" };
+      }
       const syn = synthesizeSiteSearchTool(body.data.siteSearchSpec);
       const reg = webMcp.registerOwnedTool(syn.definition, (p) => syn.handler(p), owner);
       if (!reg.ok) {
@@ -208,6 +297,16 @@ export const agentRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
               : "工具注册表已满（上限 " + webMcp.maxToolCount + "），请联系管理员清理",
         };
       }
+      // R69 审计日志：只记成功注册（拒绝路径不写行，防刷日志撑爆 audit_logs）。
+      // diff 只记工具名/种类/属主，不记完整 URL（查询串可能含敏感参数）。
+      await ctx.repo.audit({
+        actor: auth?.actor ?? "api",
+        actorKind: auth?.kind,
+        action: "tools.synthesize.register",
+        target: syn.definition.name,
+        diff: { kind: "site_search", owner },
+        ip: req.ip,
+      });
       return {
         ok: true,
         kind: "site_search",
@@ -221,6 +320,11 @@ export const agentRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       const allSpecs = parseOpenApiToSpecs(body.data.openApiSpec as MinimalOpenApiSpec);
       // 只注册受支持的方法；写请求同样走 guardedFetch 的逐跳 SSRF 校验。
       const specs = allSpecs.filter(isSupportedRestSpec);
+      // 配额按本次批量将新增的数量预扣，避免一次 openapi 调用绕过单身份上限。
+      if (ownedToolCount(owner) + specs.length > SYNTHESIZE_PER_OWNER_TOOL_QUOTA) {
+        reply.code(429);
+        return { error: "每身份动态工具配额已满（上限 " + SYNTHESIZE_PER_OWNER_TOOL_QUOTA + " 个），请先清理旧工具" };
+      }
       const tools = [];
       let conflicts = 0;
       for (const s of specs) {
@@ -231,6 +335,16 @@ export const agentRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
           break;
         }
         tools.push(syn.definition);
+      }
+      if (tools.length > 0) {
+        await ctx.repo.audit({
+          actor: auth?.actor ?? "api",
+          actorKind: auth?.kind,
+          action: "tools.synthesize.register",
+          target: `openapi:${tools.length}`,
+          diff: { kind: "openapi", owner, tools: tools.map((t) => t.name) },
+          ip: req.ip,
+        });
       }
       return {
         ok: true,
@@ -250,6 +364,10 @@ export const agentRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
         reply.code(400);
         return { error: "动态 REST 工具仅支持 GET/POST/PUT/PATCH/DELETE 请求" };
       }
+      if (ownedToolCount(owner) >= SYNTHESIZE_PER_OWNER_TOOL_QUOTA) {
+        reply.code(429);
+        return { error: "每身份动态工具配额已满（上限 " + SYNTHESIZE_PER_OWNER_TOOL_QUOTA + " 个），请先清理旧工具" };
+      }
       const syn = synthesizeRestTool(body.data.restSpec, { fetchFn: guardedToolFetch });
       const reg = webMcp.registerOwnedTool(syn.definition, (p) => syn.handler(p), owner);
       if (!reg.ok) {
@@ -261,6 +379,14 @@ export const agentRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
               : "工具注册表已满（上限 " + webMcp.maxToolCount + "），请联系管理员清理",
         };
       }
+      await ctx.repo.audit({
+        actor: auth?.actor ?? "api",
+        actorKind: auth?.kind,
+        action: "tools.synthesize.register",
+        target: syn.definition.name,
+        diff: { kind: "rest", owner, method: body.data.restSpec.method },
+        ip: req.ip,
+      });
       return {
         ok: true,
         kind: "rest",

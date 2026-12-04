@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-04T04:34:20.582Z（--check 比对时忽略本行）
+> 生成时间：2026-12-04T04:43:38.745Z（--check 比对时忽略本行）
 
 ## 总览
 
@@ -26,9 +26,9 @@
 | `packages/core` | 175 | 175 | 0 |
 | `packages/mcp` | 31 | 31 | 0 |
 | `packages/store` | 198 | 198 | 0 |
-| `scripts` | 315 | 314 | 1 |
+| `scripts` | 316 | 315 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11009** | **4613** | **6395** |
+| **合计** | **11010** | **4614** | **6395** |
 
 ## `根级文件`
 
@@ -52,7 +52,7 @@
 | `EVIDENCE-w8.md` | 61 |
 | `EVIDENCE-w9.md` | 50 |
 | `LICENSE` | 22 |
-| `README.md` | 259 |
+| `README.md` | 260 |
 | `REPAIR_REPORT.md` | 57 |
 | `coverage-thresholds.json` | 105 |
 | `docker-compose.yml` | 56 |
@@ -3806,7 +3806,7 @@
 | `docs/design/feedback-report-spec-2026-11-29.md` | 103 |
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1256 |
+| `docs/docs-index.json` | 1260 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
 | `docs/metrics.json` | 62 |
@@ -4587,8 +4587,9 @@
 | `scripts/fixtures/search-eval.sample.json` | 20 |
 | `scripts/fixtures/search-recall-corpus.json` | 205 |
 | `scripts/gates.json` | 406 |
-| `scripts/gen-docs-index.mjs` | 487 |
+| `scripts/gen-docs-index.mjs` | 488 |
 | `scripts/gen-docs-metrics.mjs` | 244 |
+| `scripts/gen-file-index.mjs` | 131 |
 | `scripts/gen-hub-route-policy.mjs` | 114 |
 | `scripts/gen-indexnow-key.mjs` | 47 |
 | `scripts/gen-job-kind-matrix.mjs` | 180 |

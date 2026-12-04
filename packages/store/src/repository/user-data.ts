@@ -20,6 +20,7 @@ import { getSearchHistoryAll, type SearchHistoryItem } from "./history.ts";
 import type { UserSettingsRecord } from "./settings.ts";
 import type { UserLlmConfigRecord } from "./llm-config.ts";
 import { genericDeleteDomains } from "../data-inventory.ts";
+import { pluginOwnerKey } from "./plugins.ts";
 
 /**
  * LIKE 前缀转义：identity 里可能出现 `_`（GitHub 用户名）或 `%`，
@@ -303,6 +304,8 @@ export interface UserDataDeletionCounts {
   pluginReviews: number;
   /** 「有用」投票票数（P2-3）：custom 域，删除前先扣减各评价 helpful_count */
   pluginReviewHelpfulVotes: number;
+  /** 作者档案按 pluginOwnerKey(identity) 哈希归属，注销需用哈希 key 精确删除 */
+  pluginAuthorProfile: number;
   /** 对照快照（Batch 4 Phase 2 P2-3）：通用删除循环按 owner_identity 精确删除 */
   comparisonSnapshots: number;
   /** 对照分享（Batch 4 Phase 2 P2-4）：通用删除循环按 owner_identity 精确删除 */
@@ -362,6 +365,10 @@ export async function deleteUserData(repo: Repository, identity: string): Promis
         "SELECT COUNT(*) AS c FROM plugin_review_helpful_votes WHERE identity = ?",
         [identity],
       ),
+      pluginAuthorProfile: await count(
+        "SELECT COUNT(*) AS c FROM plugin_author_profiles WHERE owner_key = ?",
+        [pluginOwnerKey(identity)],
+      ),
       comparisonSnapshots: await count("SELECT COUNT(*) AS c FROM comparison_snapshots WHERE owner_identity = ?", [identity]),
       comparisonSnapshotShares: await count("SELECT COUNT(*) AS c FROM comparison_snapshot_shares WHERE owner_identity = ?", [identity]),
       sitePrices: await count("SELECT COUNT(*) AS c FROM site_prices WHERE owner_identity = ?", [identity]),
@@ -397,6 +404,8 @@ export async function deleteUserData(repo: Repository, identity: string): Promis
     // 默认金库 + CRDT 编辑日志（`crdt:<id>` 是独立行，精确匹配删不到）
     await repo.run("DELETE FROM user_vault_sync WHERE user_id = ?", [identity]);
     await repo.run("DELETE FROM user_vault_sync WHERE user_id = ?", ["crdt:" + identity]);
+    // 作者档案 owner_key 是身份哈希，不是原始 identity；通用 owner 列删除无法命中。
+    await repo.run("DELETE FROM plugin_author_profiles WHERE owner_key = ?", [pluginOwnerKey(identity)]);
     // 身份别名/合并记录：alias/canonical、source/target 双列归属
     await repo.run("DELETE FROM identity_aliases WHERE alias = ? OR canonical = ?", [identity, identity]);
     await repo.run("DELETE FROM identity_merges WHERE source = ? OR target = ?", [identity, identity]);

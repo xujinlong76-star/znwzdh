@@ -70,7 +70,7 @@ export function marketplaceSearchHref(q: string): string {
   return marketplaceHref({ kind: '', q, sort: DEFAULT_MARKETPLACE_SORT, starred: false })
 }
 
-export interface MarketplaceCategoryGroup {
+interface MarketplaceCategoryGroup {
   id: MarketplaceKind
   kind: MarketplaceKind
   title: string
@@ -92,7 +92,7 @@ export const MARKETPLACE_CATEGORY_GROUPS: MarketplaceCategoryGroup[] = MARKETPLA
   }),
 )
 
-export interface MarketplaceTopicGroup {
+interface MarketplaceTopicGroup {
   id: string
   title: string
   description: string
@@ -120,7 +120,7 @@ export const MARKETPLACE_TOPIC_GROUPS: MarketplaceTopicGroup[] = [
   })),
 ]
 
-export interface RelatedPluginLink {
+interface RelatedPluginLink {
   /** 展示给用户的查询词原文（如 `#AI` / `极客` / `工作台预设`），不编数量 */
   queryLabel: string
   /** 市场链接：只用 q / kind 参数 */

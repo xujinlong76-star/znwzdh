@@ -352,7 +352,11 @@ describe("日志噪声：alogo.webp 404 根除", () => {
     expect(existsSync(join(overlayRoot(), "public", "icons", "icon-192.png"))).toBe(true);
     expect(readOverlay("app/auth/signin/page.tsx")).toContain("/icons/icon-192.png");
     expect(readOverlay("app/auth/signup/page.tsx")).toContain("/icons/icon-192.png");
-    expect(readOverlay("lib/auth.ts")).toContain("/icons/icon-192.png");
+    // 全局回退图原先钉在 lib/auth.ts；该文件已重构为会话模块（开头 import { AsyncLocalStorage }），
+    // favicon 回退迁到 app/layout.tsx 的 metadata.icon。机制化对齐真实落点，语义不变：
+    // 未设自定义 favicon 时全站（含登录/注册/管理台）都回退 /icons/icon-192.png。
+    expect(readOverlay("lib/auth.ts")).toContain("AsyncLocalStorage"); // 仍是会话模块（防路径漂移）
+    expect(readOverlay("app/layout.tsx")).toContain("/icons/icon-192.png");
     expect(readOverlay("app/admin/layout.tsx")).toContain("/icons/icon-192.png");
   });
 });

@@ -4,7 +4,7 @@ import React, { useId, useMemo, useState } from 'react'
 import { Activity, Clock } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
-export interface TrafficPoint {
+interface TrafficPoint {
   hour: string // "00:00", "01:00", ...
   requests: number
   qps: number
@@ -14,7 +14,7 @@ export interface TrafficPoint {
   error5xx: number
 }
 
-export interface DashboardTrafficChartProps {
+interface DashboardTrafficChartProps {
   totalRequests?: number
   avgLatencyMs?: number
   p95LatencyMs?: number

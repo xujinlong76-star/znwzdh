@@ -33,7 +33,7 @@ import { ChevronDown } from 'lucide-react'
  * - 不支持 `IntersectionObserver` 的环境直接挂载，不做功能阉割。
  * - 占位块保留分类标题、计数与锚点 id：站内目录带跳转、读屏顺序都不受影响。
  */
-export interface LazyMountSectionProps {
+interface LazyMountSectionProps {
   /** 分类锚点 id（占位态挂在占位块上，挂载后由真实 section 承载，不会重复） */
   sectionId: string
   /** 分类标题，用于占位块的可见文案与无障碍名称 */

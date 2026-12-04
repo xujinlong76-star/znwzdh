@@ -18,7 +18,7 @@ import { safeHref } from '@/lib/safe-url'
 import { recordOfflineVisit, type RecentVisit } from '@/lib/offline-recent'
 import type { SpeedDialSite } from '@/lib/speed-dial-order'
 
-export interface QuickDockAllDialogProps {
+interface QuickDockAllDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   speedSites: SpeedDialSite[]

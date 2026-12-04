@@ -105,7 +105,7 @@ export function gridToCategoryOrder(layout: GridItem[], allIds?: string[]): stri
   return order
 }
 
-export interface NormalizeGridResult {
+interface NormalizeGridResult {
   layout: GridItem[]
   notes: string[]
 }
@@ -189,7 +189,7 @@ export function normalizeGridLayout(
   }
 }
 
-export interface MigrateConfigToGridResult {
+interface MigrateConfigToGridResult {
   layout: GridItem[]
   /** 输入顺序是否本来就完整（false = 迁移时补过 / 丢过 / 修过） */
   migrated: boolean

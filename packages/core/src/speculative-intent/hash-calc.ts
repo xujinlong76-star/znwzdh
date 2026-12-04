@@ -62,6 +62,7 @@ function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+// 字符串 → UTF-8 字节数组
 function strToBytes(str: string): Uint8Array {
   return new TextEncoder().encode(str);
 }
@@ -99,6 +100,7 @@ function md5Hex(msg: string): string {
     0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1, 0xf7537e82, 0xbd3af235, 0x2ad7d2bb, 0xeb86d391,
   ];
 
+  // 32 位左循环移位（MD5 轮函数用）
   function rotl(x: number, c: number): number { return (x << c) | (x >>> (32 - c)); }
 
   for (let i = 0; i < padded.length; i += 64) {
@@ -155,6 +157,7 @@ function sha1Hex(msg: string): string {
 
   let h0 = 0x67452301, h1 = 0xefcdab89, h2 = 0x98badcfe, h3 = 0x10325476, h4 = 0xc3d2e1f0;
 
+  // 32 位左循环移位（SHA-1 轮函数用）
   function rol(x: number, n: number): number { return (x << n) | (x >>> (32 - n)); }
 
   for (let i = 0; i < padded.length; i += 64) {
@@ -222,6 +225,7 @@ function sha256Hex(msg: string): string {
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
   ]);
 
+  // 32 位右循环移位（SHA-256 轮函数用）
   function rotr(x: number, n: number): number { return (x >>> n) | (x << (32 - n)); }
 
   for (let i = 0; i < padded.length; i += 64) {
@@ -305,6 +309,7 @@ function sha512Hex(msg: string): string {
   // 的每一步都必须显式掩码回 64 位，否则摘要与标准 SHA-512 不一致。
   const MASK64 = (1n << 64n) - 1n;
 
+  // 64 位右循环移位（SHA-512 用 BigInt，每步掩码回 64 位）
   function rotr(x: bigint, n: bigint): bigint { return ((x >> n) | (x << (64n - n))) & MASK64; }
 
   for (let i = 0; i < padded.length; i += 128) {

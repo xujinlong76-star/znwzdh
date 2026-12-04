@@ -210,6 +210,7 @@ const ECOSYSTEM_HOST_ALIASES: Record<string, string> = {
   "notion.so": "notion.com",
 };
 
+// 解析 URL 为 host + path（去 www.、去尾斜杠、小写；已知迁域名并到新域名；非 http(s) 或非法返回 null）
 function parseEcosystemUrl(raw: string): { host: string; path: string } | null {
   try {
     const parsed = new URL(raw);
@@ -246,6 +247,7 @@ const ECOSYSTEM_TARGETS: EcosystemTarget[] = Object.entries(ECOSYSTEM_MAP)
   .filter((item): item is EcosystemTarget => item !== null)
   .sort((a, b) => b.path.length - a.path.length || b.host.length - a.host.length);
 
+// 站点是否落在某生态目标上：同 host 且路径相等或为其子路径（目标为首页时只认首页）
 function matchesEcosystemTarget(site: { host: string; path: string }, target: EcosystemTarget): boolean {
   if (site.host !== target.host) return false;
   // 键里没有路径 = 只代表该产品首页；不能把子页面当成产品本身

@@ -241,6 +241,7 @@ export function formatSiteDisplayTarget(rawUrl: string): string {
   }
 }
 
+// 规范化 URL 目标键：主机小写去 www，路径小写、去扩展名与尾斜杠，根路径只留主机（供去重与关系匹配）
 function normalizeUrlTargetKey(raw: string): string {
   const trimmed = (raw || "").trim();
   if (!trimmed) return "";
@@ -449,6 +450,7 @@ export function looksLikeExternalDomainQuery(rawQuery: string): string | null {
   }
 }
 
+// 解码基础 HTML 实体并压缩空白（标题/描述提取用）
 function decodeBasicHtmlEntities(str: string): string {
   return str
     .replace(/&amp;/gi, "&")
@@ -622,6 +624,7 @@ export function computeSiteRankings(sites: readonly Site[]): {
   };
 }
 
+// 建标签 IDF 表：全库出现超 4% 的泛标签降权至 0.35，避免单个泛标签主导排序
 function buildTagIdfMap(sites: readonly Site[]): { idf: Map<string, number>; df: Map<string, number> } {
   const df = new Map<string, number>();
   const total = Math.max(1, sites.length);
@@ -644,6 +647,7 @@ function buildTagIdfMap(sites: readonly Site[]): { idf: Map<string, number>; df:
   return { idf, df };
 }
 
+// 两词元集合的 Dice 相似度（0~1）；任一为空返回 0
 function diceSimilarity(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
   if (a.size === 0 || b.size === 0) return 0;
   let common = 0;
@@ -654,6 +658,7 @@ function diceSimilarity(a: ReadonlySet<string>, b: ReadonlySet<string>): number 
   return (2 * common) / (a.size + b.size);
 }
 
+// 拼接待分词的站点文本：标题 + 描述 + 主机词干 + 标签（中英文）
 function siteTextBlob(site: Site): string {
   const hostStem = normalizeSiteHost(site.url).replace(/\.(com|org|net|io|cn|dev|app|ai|co)$/i, "");
   return [
@@ -666,6 +671,7 @@ function siteTextBlob(site: Site): string {
   ].join(" ");
 }
 
+// 分面值规范化为 key → 去重值集合
 function normalizeFacetEntries(site: Site): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
   if (site.facets) {
@@ -678,6 +684,7 @@ function normalizeFacetEntries(site: Site): Map<string, Set<string>> {
   return out;
 }
 
+// 原始相似分校准为 15%~99% 的展示百分比（强信号抬升，弱相关压低）
 function calibrateSimilarityPercent(rawScore: number, hasStrongSignal: boolean): number {
   if (rawScore <= 0) return 0;
   // 平滑映射到 20%..99%，让强相关平替/同分类多标签重合稳定落在 75%–98%，跨类弱相关落在 30%–65%
@@ -687,6 +694,7 @@ function calibrateSimilarityPercent(rawScore: number, hasStrongSignal: boolean):
   return Math.max(15, Math.min(99, Math.round(boosted * 100)));
 }
 
+// 生成最多 3 条匹配理由（认证平替/共享标签/同分类/语义相近/受众重合/定位一致）
 function buildMatchReasons(params: {
   relationType: SiteRelationType | null;
   relationNote: string | null;
@@ -728,6 +736,7 @@ function buildMatchReasons(params: {
   return reasons.slice(0, 3);
 }
 
+// 生成一句给人看的匹配摘要（同品牌/认证平替/生态搭配/标签重叠/同分类/语义吻合）
 function buildHumanMatchSummary(params: {
   relationType: SiteRelationType | null;
   relationNote: string | null;
@@ -782,6 +791,7 @@ export function computeSimilarSitesForTarget(
   const categoryById = new Map<string, Category>();
   for (const c of categories) categoryById.set(c.id, c);
 
+  // 按分类 id 解析分类名、父分类名与关联分类集合
   const resolveCategoryNames = (catId: string) => {
     const cat = categoryById.get(catId) ?? null;
     const parent = cat?.parentId ? categoryById.get(cat.parentId) ?? null : null;

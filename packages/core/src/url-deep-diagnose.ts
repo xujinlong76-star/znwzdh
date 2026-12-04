@@ -133,6 +133,7 @@ export function registrableDomain(hostname: string): string {
   return parts.slice(-2).join(".");
 }
 
+// 安全取 URL 的主机名（小写）；非法 URL 返回 null
 function safeHost(url: string | undefined): string | null {
   if (!url) return null;
   try {
@@ -142,6 +143,7 @@ function safeHost(url: string | undefined): string | null {
   }
 }
 
+// 主机是否为已知域名停放/交易服务（本身或其子域）
 function isParkingHost(hostname: string): boolean {
   const h = hostname.toLowerCase()
   return PARKING_HOSTS.some((p) => h === p || h.endsWith("." + p))
@@ -166,10 +168,12 @@ function evidenceWeight(status: DeepLayerStatus, strong: number, weak: number): 
   return 0;
 }
 
+// 置信度夹取到 0.3~0.98 并保留两位小数
 function clampConfidence(n: number): number {
   return Math.round(Math.min(0.98, Math.max(0.3, n)) * 100) / 100;
 }
 
+// 向证据列表追加一条分层检查证据
 function pushEvidence(
   evidence: DeepEvidence[],
   layer: DeepLayer,
@@ -491,6 +495,7 @@ const MISSING_LAYER_REASONS: Record<DeepLayer, string> = {
 
 const LAYER_ORDER: DeepLayer[] = ["url", "dns", "redirect", "http", "content", "wayback"]
 
+// 组装最终诊断：补齐未检查层（标 skip 并说明原因）、按固定层序排序、置信度夹取
 function finish(
   url: string,
   verdict: DeepVerdict,

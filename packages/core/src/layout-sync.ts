@@ -33,6 +33,7 @@ const ELEMENT_CONTAINER_FIELDS = new Set(['customCategories', 'pinnedSiteIdsByCa
 /** 不参与冲突裁决的字段：updatedAt 每次写入都变，不能当作"改动"依据 */
 const NON_MERGEABLE_FIELDS = new Set(['updatedAt'])
 
+// 插槽键：字段名单独成槽，元素级用 field::id
 export function slotKey(field: string, id?: string): string {
   return id === undefined ? field : `${field}${LAYOUT_SLOT_SEP}${id}`
 }
@@ -58,16 +59,19 @@ export function bumpClocks(clocks: LayoutSlotClocks, slots: string[], lamport?: 
   return next
 }
 
+// 值序列化为 JSON 字符串（只用于“值是否变了”的比较）
 function stableStringify(v: unknown): string {
   // 只用于"值是否变了"的比较，不追求跨端一致，JSON.stringify 足够
   return JSON.stringify(v ?? null)
 }
 
+// 对象转键值对数组；非对象返回空数组
 function entriesOfRecord(v: unknown): Array<[string, unknown]> {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return []
   return Object.entries(v as Record<string, unknown>)
 }
 
+// 取元素的 id 字段（无 id 返回空串）
 function idOfElement(el: unknown): string {
   if (el && typeof el === 'object' && 'id' in (el as Record<string, unknown>)) {
     return String((el as Record<string, unknown>).id ?? '')
@@ -182,6 +186,7 @@ export function mergeLayoutSlots<T extends Record<string, any>>(
   return { config: out as T, clocks, changed }
 }
 
+// 合并一个容器字段（数组按元素 id、字典按类目 id 做元素级 LWW；平局保留本地）
 function mergeElementContainer(
   field: string,
   localVal: unknown,

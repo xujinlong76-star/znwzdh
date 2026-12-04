@@ -7,7 +7,7 @@
 
 export const IDLE_BOX_INTERVAL_MINUTES = 30
 
-export interface IdleStageInfo {
+interface IdleStageInfo {
   id: 'warmup' | 'flow' | 'master' | 'resident' | 'legend'
   label: string
   icon: string
@@ -50,7 +50,7 @@ export type IdlePerkId =
   | 'dice'
   | 'fireworks'
 
-export interface IdlePlayablePerk {
+interface IdlePlayablePerk {
   id: IdlePerkId
   category: IdlePerkCategory
   unlockMinutes: number
@@ -224,7 +224,7 @@ export function getNextLockedPerk(totalMinutes: number): IdlePerkStatus | null {
   return getIdlePerkStatuses(totalMinutes).find((item) => !item.unlocked) ?? null
 }
 
-export interface DailyFortuneSlip {
+interface DailyFortuneSlip {
   level: '上上签 · 大吉' | '中上签 · 顺遂' | '摸鱼吉签' | '灵感爆发签'
   headline: string
   good: string

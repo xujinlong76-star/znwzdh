@@ -14,7 +14,7 @@
  */
 import { createHash, timingSafeEqual } from 'node:crypto'
 
-export type CronAuthResult =
+type CronAuthResult =
   | { ok: true }
   | { ok: false; status: 401 | 503; error: string }
 

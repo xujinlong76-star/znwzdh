@@ -24,7 +24,7 @@ export interface DramaCheckState {
   lastError: string | null;
 }
 
-export interface DramaWatchStats {
+interface DramaWatchStats {
   /** 在追的部数（节奏非“已完结”）。 */
   tracking: number;
   /** 本周看了的集数（本地进度日志合计）。 */

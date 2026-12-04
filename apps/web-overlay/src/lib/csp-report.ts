@@ -12,7 +12,7 @@ export const PER_IP_PER_MINUTE = 60
 export const GLOBAL_PER_MINUTE = 600
 export const RATE_WINDOW_MS = 60_000
 
-export interface CspViolationSummary {
+interface CspViolationSummary {
   blockedUri: string
   violatedDirective: string
   documentUri: string

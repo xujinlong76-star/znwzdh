@@ -109,7 +109,7 @@ export function filterByTriage<T extends TriageStatusLike>(
  * 「最近打开」排出来是残缺的。页面现已在主列表卡片点击时同步记一次，
  * 排序与记录同一轮次落地，缺口才算补上。
  */
-export interface SortableFavorite {
+interface SortableFavorite {
   title: string
   createdAt: number
   /** 本机上次打开时间戳（毫秒）；缺字段 = 从未记录到打开 */

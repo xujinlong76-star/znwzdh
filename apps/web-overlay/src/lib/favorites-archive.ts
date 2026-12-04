@@ -29,7 +29,7 @@ export interface ArchivedFavoriteItem {
   archivedAt: number
 }
 
-export interface ArchivableFavoriteLike {
+interface ArchivableFavoriteLike {
   siteId: string
   title: string
   href: string

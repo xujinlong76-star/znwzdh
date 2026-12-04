@@ -27,7 +27,7 @@
 export const PEER_HEARTBEAT_MS = 5_000
 export const PEER_EXPIRY_MS = 15_000
 
-export type CrdtPresenceMessage = {
+type CrdtPresenceMessage = {
   type: string
   clientId?: unknown
   instanceId?: unknown

@@ -222,7 +222,7 @@
     "apps/web-overlay/src/components/related-tags.tsx": 4,
     "apps/web-overlay/src/components/resurface-row.tsx": 3,
     "apps/web-overlay/src/components/save-annotation-panel.tsx": 2,
-    "apps/web-overlay/src/components/scenes/scene-actions.tsx": 14,
+    "apps/web-overlay/src/components/scenes/scene-actions.tsx": 16,
     "apps/web-overlay/src/components/scenes/scene-visual.tsx": 45,
     "apps/web-overlay/src/components/scenes/scenes-explorer.tsx": 9,
     "apps/web-overlay/src/components/search-bar.tsx": 12,

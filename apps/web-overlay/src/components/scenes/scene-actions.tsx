@@ -1,5 +1,6 @@
 'use client'
 
+import { safeHref } from '@/lib/safe-url'
 import { useEffect, useState } from 'react'
 import { Heart, Link2, Loader2, Sparkles, Send, X } from 'lucide-react'
 import {

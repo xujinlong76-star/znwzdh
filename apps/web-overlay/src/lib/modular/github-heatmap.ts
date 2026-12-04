@@ -210,7 +210,7 @@ export function simulateCounts(
   return counts
 }
 
-export type FetchEventsResult =
+type FetchEventsResult =
   | { ok: true; counts: Map<string, number>; eventCount: number; truncated: boolean; fetchedAt: number }
   | { ok: false; reason: "invalid_user" | "not_found" | "rate_limited" | "queued" | "network" | "http"; status?: number }
 

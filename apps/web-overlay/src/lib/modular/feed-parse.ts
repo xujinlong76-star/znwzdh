@@ -24,7 +24,7 @@ export interface ParsedFeedItem {
   summary: string | null;
 }
 
-export interface ParsedFeed {
+interface ParsedFeed {
   feedTitle: string | null;
   format: "rss" | "atom" | "rdf" | "unknown";
   items: ParsedFeedItem[];

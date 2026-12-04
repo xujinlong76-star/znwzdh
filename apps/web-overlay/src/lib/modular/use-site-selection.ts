@@ -18,7 +18,7 @@ import {
 import type { BatchSiteItem } from '@/lib/batch-operations'
 
 /** 最小分类形状：能遍历出 items / subCategories 即可 */
-export interface SelectionCategoryLike {
+interface SelectionCategoryLike {
   id: string
   items?: unknown[]
   subCategories?: Array<{ items?: unknown[] }>

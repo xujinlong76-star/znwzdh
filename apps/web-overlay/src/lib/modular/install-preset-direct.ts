@@ -12,7 +12,7 @@ import { planPresetInstall } from './layout-import-plan'
 import { STORAGE_KEY } from './layout-storage'
 import { backupCorruptPayload } from './workspace-storage'
 
-export interface DirectPresetInstallResult {
+interface DirectPresetInstallResult {
   report: LayoutImportReport
   /** 看板是否真的写进了 localStorage；false 时 UI 必须如实提示 */
   persisted: boolean

@@ -253,7 +253,7 @@ export async function loadNavigationCatalog(): Promise<NavigationCatalogLoad> {
   };
 }
 
-export interface NavigationCategoryHit {
+interface NavigationCategoryHit {
   category: NavigationItem;
   sourceVersion: number;
 }

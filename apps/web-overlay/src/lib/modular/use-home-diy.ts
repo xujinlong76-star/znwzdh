@@ -119,7 +119,7 @@ import {
 // DEFAULT_CONFIG / STORAGE_KEY / 存储函数 / 类型的调用方无需改动。
 export * from './home-diy-storage'
 
-export interface FavoriteIdsReadResult {
+interface FavoriteIdsReadResult {
   ids: string[]
   /** 存储里有原始数据但读不出来（坏 JSON / 结构不是数组） */
   corrupt: boolean

@@ -1463,10 +1463,17 @@ export const CompareItemPayload = z.looseObject({
    * 第七格的形状，不收紧历史数据。
    */
   price: ComparisonCellPayload.optional(),
+  /** U-7 公开四格（分类内名次/收藏量/标签/简介要点），旧快照没有亦可通过。 */
+  rank: ComparisonCellPayload.optional(),
+  favorites: ComparisonCellPayload.optional(),
+  tags: ComparisonCellPayload.optional(),
+  summary: ComparisonCellPayload.optional(),
 });
 
 export const CompareResponse = z.looseObject({
   ok: z.literal(true),
+  /** U-7 双模式：favorites=全部在本人收藏；public=只比公开数据。旧返回无此字段。 */
+  mode: z.enum(["favorites", "public"]).optional(),
   items: z.array(CompareItemPayload),
 });
 
@@ -1625,6 +1632,10 @@ export const PublishedComparisonItemPayload = z.looseObject({
   form: PublishedComparisonCellPayload.optional(),
   maintenance: PublishedComparisonCellPayload.optional(),
   price: PublishedComparisonCellPayload.optional(),
+  rank: PublishedComparisonCellPayload.optional(),
+  favorites: PublishedComparisonCellPayload.optional(),
+  tags: PublishedComparisonCellPayload.optional(),
+  summary: PublishedComparisonCellPayload.optional(),
 });
 
 export const PublishedComparisonSnapshotPayload = z.looseObject({

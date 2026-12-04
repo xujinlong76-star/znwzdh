@@ -16,18 +16,38 @@
  * `test/compare-page-guard.test.ts`。
  */
 
-/** 对照表的七个维度（设计 §3.1 六维 + P2-2 价格数值格，顺序即表内行顺序）。 */
+/**
+ * 对照表的十一个维度（设计 §3.1 六维 + P2-2 价格数值格 + U-7 公开四格，
+ * 顺序即表内行顺序：决策字段在前，个人字段在后）。
+ */
 export const COMPARE_DIMENSIONS = [
   { key: 'pricing', label: '计费方式' },
   { key: 'price', label: '价格（数值）' },
+  { key: 'rank', label: '分类内名次' },
+  { key: 'favorites', label: '收藏量' },
   { key: 'platform', label: '支持平台' },
   { key: 'form', label: '形态' },
+  { key: 'tags', label: '标签' },
+  { key: 'summary', label: '简介要点' },
   { key: 'maintenance', label: '是否还在维护' },
   { key: 'note', label: '我的备注' },
   { key: 'migration', label: '迁移成本' },
 ] as const
 
 export type CompareDimensionKey = (typeof COMPARE_DIMENSIONS)[number]['key']
+
+/** U-7 对比模式：favorites=全部在本人收藏（个人格齐全）；public=只比公开数据。 */
+export type CompareMode = 'favorites' | 'public'
+
+/** 仅收藏模式展示的个人维度（公开模式不渲染，避免空行误导）。 */
+export const FAVORITES_ONLY_DIMENSIONS: readonly CompareDimensionKey[] = ['note', 'migration']
+
+/** 按模式取可见维度：public 模式隐藏备注/迁移，其余全展示。 */
+export function visibleCompareDimensions(mode: CompareMode) {
+  return mode === 'favorites'
+    ? COMPARE_DIMENSIONS
+    : COMPARE_DIMENSIONS.filter((d) => !FAVORITES_ONLY_DIMENSIONS.includes(d.key))
+}
 
 export const COMPARE_DIMENSION_LABELS: Record<CompareDimensionKey, string> =
   Object.fromEntries(COMPARE_DIMENSIONS.map((d) => [d.key, d.label])) as Record<
@@ -59,15 +79,19 @@ export interface ComparisonCell {
   freeTierLimit?: string | null
 }
 
-/** 一站的对照行：扁平七格（REST 实际形态，见 CompareResponse 生成类型）。 */
+/** 一站的对照行：扁平十一格（REST 实际形态，见 CompareResponse 生成类型）。 */
 export interface ComparisonItem {
   siteId: string
   title: string
   url: string
   pricing: ComparisonCell
   price: ComparisonCell
+  rank: ComparisonCell
+  favorites: ComparisonCell
   platform: ComparisonCell
   form: ComparisonCell
+  tags: ComparisonCell
+  summary: ComparisonCell
   maintenance: ComparisonCell
   note: ComparisonCell
   migration: ComparisonCell
@@ -103,7 +127,7 @@ export type CompareSiteIdsValidation =
 export function validateCompareSiteIds(ids: readonly string[]): CompareSiteIdsValidation {
   const siteIds = parseCompareSiteIds(ids.join(','))
   if (siteIds.length < MIN_COMPARE_SITES) {
-    return { ok: false, error: `请勾选 2–4 个已收藏站点进行对比（当前只有 ${siteIds.length} 个）。` }
+    return { ok: false, error: `请勾选 2–4 个站点进行对比（当前只有 ${siteIds.length} 个）。` }
   }
   if (siteIds.length > MAX_COMPARE_SITES) {
     return { ok: false, error: '一次最多对比 4 个站点，请先取消多余的勾选。' }
@@ -155,9 +179,12 @@ export function compareRowDiffers(items: readonly ComparisonItem[], key: Compare
  * 防御：`unknown` 是分面的“尚未核实标注”标记，绝不能原样渲染英文
  * （服务端已映射为“未标注”，这里再兜底一次）。
  */
-export function formatCellValue(cell: ComparisonCell | null | undefined): string {
+export function formatCellValue(
+  cell: ComparisonCell | null | undefined,
+  emptyLabel: string = '未验证',
+): string {
   const normalized = normalizeCellValue(cell)
-  if (!normalized) return '未验证'
+  if (!normalized) return emptyLabel
   if (normalized === 'unknown') return '未标注'
   return normalized
 }
@@ -217,8 +244,12 @@ export function normalizeComparisonItem(raw: unknown): ComparisonItem | null {
     url: typeof record.url === 'string' ? record.url : '',
     pricing: cell('pricing'),
     price: cell('price'),
+    rank: cell('rank'),
+    favorites: cell('favorites'),
     platform: cell('platform'),
     form: cell('form'),
+    tags: cell('tags'),
+    summary: cell('summary'),
     maintenance: cell('maintenance'),
     note: cell('note'),
     migration: cell('migration'),
@@ -654,4 +685,125 @@ export function toggleComparePick(
     }
   }
   return { picked: [...picked, id], blocked: false }
+}
+
+/* --------------------- U-7 对比选择态本机保存 --------------------- */
+
+/**
+ * 对比勾选的本机键（U-7）：匿名与登录用户共用同一份本机选择态，
+ * 跨页保留（详情勾一个、目录再勾一个），不写服务端用户数据。
+ * 登录用户的收藏对比仍走收藏夹批量勾选，两条路径互不覆盖。
+ */
+export const COMPARE_SELECTION_KEY = 'navhub.compare.selection.v1'
+
+/** 选择态里的一站（只存渲染托盘与跳转所需的最小字段）。 */
+export interface CompareSelectionEntry {
+  id: string
+  title: string
+  url: string
+}
+
+function isCompareSelectionEntry(value: unknown): value is CompareSelectionEntry {
+  if (!value || typeof value !== 'object') return false
+  const entry = value as Record<string, unknown>
+  return (
+    typeof entry.id === 'string' &&
+    entry.id.trim() !== '' &&
+    typeof entry.title === 'string' &&
+    typeof entry.url === 'string'
+  )
+}
+
+/**
+ * 读出本机对比选择态：解析失败/结构不对一律返回 []（不抛错）；
+ * 坏条目丢弃、按 id 去重、截断到上限 4（存储被外部改坏也不超限）。
+ */
+export function readCompareSelection(store?: CompareNotesStore | null): CompareSelectionEntry[] {
+  const storage = store ?? defaultCompareNotesStore()
+  if (!storage) return []
+  try {
+    const raw = storage.getItem(COMPARE_SELECTION_KEY)
+    if (!raw) return []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    const seen = new Set<string>()
+    const out: CompareSelectionEntry[] = []
+    for (const entry of parsed) {
+      if (!isCompareSelectionEntry(entry)) continue
+      const id = entry.id.trim()
+      if (seen.has(id)) continue
+      seen.add(id)
+      out.push({ id, title: entry.title, url: entry.url })
+      if (out.length >= MAX_COMPARE_SITES) break
+    }
+    return out
+  } catch {
+    return []
+  }
+}
+
+export type ToggleCompareSelectionResult =
+  | { selection: CompareSelectionEntry[]; blocked: false }
+  | { selection: CompareSelectionEntry[]; blocked: true; message: string }
+
+/**
+ * 勾选/取消一站并落本机存储：已选再点=取消；满 4 站再选第 5 站被拦下
+ * 并返回提示（调用方展示，不静默吞掉）；空 id 不进入选择态。
+ * 写不进存储时仍返回内存中的新选择（本页内可用，刷新即丢——不假报已保存）。
+ */
+export function toggleCompareSelection(
+  entry: CompareSelectionEntry,
+  store?: CompareNotesStore | null,
+): ToggleCompareSelectionResult {
+  const id = entry.id.trim()
+  const current = readCompareSelection(store)
+  if (!id) return { selection: current, blocked: false }
+  const storage = store ?? defaultCompareNotesStore()
+  const persist = (selection: CompareSelectionEntry[]) => {
+    try {
+      storage?.setItem(COMPARE_SELECTION_KEY, JSON.stringify(selection))
+    } catch {
+      // 存储不可用：选择只活在本次返回里，调用方按返回渲染，不假报持久化成功
+    }
+  }
+  if (current.some((e) => e.id === id)) {
+    const selection = current.filter((e) => e.id !== id)
+    persist(selection)
+    return { selection, blocked: false }
+  }
+  if (current.length >= MAX_COMPARE_SITES) {
+    return {
+      selection: current,
+      blocked: true,
+      message: `一次最多对比 ${MAX_COMPARE_SITES} 个站点，请先取消一个再选。`,
+    }
+  }
+  const selection = [...current, { id, title: entry.title, url: entry.url }]
+  persist(selection)
+  return { selection, blocked: false }
+}
+
+/** 某站是否已在本机对比选择态里。 */
+export function isInCompareSelection(siteId: string, store?: CompareNotesStore | null): boolean {
+  return readCompareSelection(store).some((e) => e.id === siteId.trim())
+}
+
+/** 清空本机对比选择态（托盘「清空」用）。 */
+export function clearCompareSelection(store?: CompareNotesStore | null): CompareSelectionEntry[] {
+  const storage = store ?? defaultCompareNotesStore()
+  try {
+    storage?.removeItem(COMPARE_SELECTION_KEY)
+  } catch {
+    // 删不掉也不抛错：返回当前读到的选择，调用方据实渲染
+    return readCompareSelection(storage)
+  }
+  return []
+}
+
+/** 接口返回的 mode 归一化：只认 'favorites'，其余一律 public（旧接口无 mode 时按公开渲染）。 */
+export function normalizeCompareMode(raw: unknown): CompareMode {
+  if (raw && typeof raw === 'object' && (raw as Record<string, unknown>).mode === 'favorites') {
+    return 'favorites'
+  }
+  return 'public'
 }

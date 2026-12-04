@@ -1,4 +1,5 @@
 import type { Repository } from "../repository.ts";
+import { chunkList, inPredicate } from "../sql-in.ts";
 
 export async function behaviorEvents(repo: Repository, identity: string, since: number, limit = 500): Promise<Array<{ kind: string; siteId: string; categoryId: string | null; tags: string[]; createdAt: number }>> {
   const tagExpr = repo.db.dialect === "sqlite"
@@ -68,5 +69,24 @@ export async function favoriteCountsSince(repo: Repository, since: number): Prom
   );
   const out = new Map<string, number>();
   for (const r of rows) out.set(String(r.siteid), Number(r.c ?? 0));
+  return out;
+}
+
+/**
+ * U-7 对比公开维度：若干站点的全站收藏量（一次批量取数，不逐站查库）。
+ * 只回计数聚合，不回任何收藏者信息；无收藏记录的站不在 Map 里（调用方按 0 处理）。
+ */
+export async function favoriteCountsBySiteIds(repo: Repository, siteIds: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  const uniq = [...new Set(siteIds.filter(Boolean))];
+  if (uniq.length === 0) return out;
+  for (const part of chunkList(uniq)) {
+    const predicate = inPredicate("site_id", part);
+    const rows = await repo.raw(
+      "SELECT site_id AS siteid, COUNT(*) AS c FROM favorites WHERE deleted_at IS NULL AND " + predicate.sql + " GROUP BY site_id",
+      predicate.params,
+    );
+    for (const r of rows) out.set(String(r.siteid), Number(r.c ?? 0));
+  }
   return out;
 }

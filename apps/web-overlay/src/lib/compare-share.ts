@@ -9,7 +9,8 @@
  * app/pub/compare/[slug]/page.tsx，不在这里。
  *
  * 可公开字段（与服务端 SHAREABLE_COMPARE_FIELDS 同源，默认全不选）：
- * pricing / price / platform / form / maintenance。
+ * pricing / price / platform / form / maintenance / rank / favorites /
+ * tags / summary（U-7 公开维度，皆公开数据）。
  * note / migration 永不可公开：本文件不提供这两个键，服务端请求里
  * 出现即 400。
  */
@@ -18,7 +19,17 @@ import { getApiToken, hubUrl } from '@/lib/navhub-api'
 import { COMPARE_DIMENSION_LABELS } from '@/lib/compare'
 
 /** 可公开的对照字段（服务端白名单的浏览器侧镜像，默认全不选）。 */
-export const SHAREABLE_COMPARE_FIELDS = ['pricing', 'price', 'platform', 'form', 'maintenance'] as const
+export const SHAREABLE_COMPARE_FIELDS = [
+  'pricing',
+  'price',
+  'platform',
+  'form',
+  'maintenance',
+  'rank',
+  'favorites',
+  'tags',
+  'summary',
+] as const
 
 export type ShareableCompareField = (typeof SHAREABLE_COMPARE_FIELDS)[number]
 

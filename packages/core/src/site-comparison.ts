@@ -18,9 +18,16 @@
  *               “未验证”只能看 lastCheckedAt == null——health_ok 为 NULL 时
  *               ok 会折为 false，与巡检失败不可区分，绝不能用 ok === false 推断。
  *               来源标注“健康巡检”+时间戳。
- *   note        我的备注：favorites.note 原文。
+ *   note        我的备注：favorites.note 原文（U-7 公开模式 favorite 为
+ *               null 时为空，绝不借用任何人的收藏内容）。
  *   migration   迁移成本：用户填写；第一期无独立字段，来源为用户备注/标签
  *               （有备注用备注原文，无备注用标签）；两者都空则留空标“未验证”，不编造。
+ *   rank        分类内名次（U-7）：调用方按热度分（trendScore，近 7 天点击
+ *               与收藏衰减）在分类可见站内算好传入；没算则留空。
+ *   favorites   收藏量（U-7）：全站收藏计数；0 是真实数据，未计数才留空。
+ *   tags        标签（U-7）：site.tags 原文。
+ *   summary     简介要点（U-7）：site.description 原文，不改写、不生成
+ *               优缺点；空简介留空。
  *
  * 每个格子 `{ value, source, verified, verifiedAt }`：缺失时 value 为 null、
  * verified 为 false、verifiedAt 为 null，前端据此渲染“未验证”。不设 winner、
@@ -55,7 +62,7 @@ export interface ComparisonCell {
   freeTierLimit?: string | null;
 }
 
-/** 一站的对照行：七个维度各一格（Phase 1 六格 + P2-2 价格数值格）。 */
+/** 一站的对照行：十一个维度各一格（Phase 1 六格 + P2-2 价格数值格 + U-7 公开四格）。 */
 export interface SiteComparisonItem {
   siteId: string;
   title: string;
@@ -67,6 +74,14 @@ export interface SiteComparisonItem {
   note: ComparisonCell;
   migration: ComparisonCell;
   price: ComparisonCell;
+  /** U-7：分类内名次（热度分在分类可见站内排名，调用方算好传入）。 */
+  rank: ComparisonCell;
+  /** U-7：全站收藏量（favorites 表计数，0 是真实数据）。 */
+  favorites: ComparisonCell;
+  /** U-7：站点标签（site.tags 原文）。 */
+  tags: ComparisonCell;
+  /** U-7：简介要点（site.description 原文，空则为空）。 */
+  summary: ComparisonCell;
 }
 
 /** 价格数值记录的 plain 形态（store 的 SitePriceRecord 的对照子集，不依赖 store 包）。 */
@@ -90,9 +105,17 @@ export interface SiteComparisonFavorite {
 
 export interface SiteComparisonInput {
   site: Site;
-  favorite: SiteComparisonFavorite;
+  /**
+   * 调用者的收藏侧数据。U-7 公开模式传 null：note/migration 两格为空，
+   * 其余公开维度照常组装——公开模式绝不借用任何人的收藏内容。
+   */
+  favorite: SiteComparisonFavorite | null;
   /** 本站的价格数值记录（无记录传 null/undefined → price 格“未验证”）。 */
   price?: SitePriceEntry | null;
+  /** U-7：分类内名次（调用方按热度分在分类可见站内算好）；不传 → rank 格为空。 */
+  categoryRank?: { rank: number; total: number } | null;
+  /** U-7：全站收藏量（调用方计数）；不传 → favorites 格为空。0 是真实数据。 */
+  favoriteCount?: number | null;
 }
 
 const FACET_SOURCE = "站点分面";
@@ -100,6 +123,10 @@ const NOTE_SOURCE = "我的备注";
 const HEALTH_SOURCE = "健康巡检";
 const PRICE_MANUAL_SOURCE = "手工填写";
 const PRICE_SCRAPE_SOURCE = "官方定价页";
+const RANK_SOURCE = "热度分排名（近 7 天点击与收藏）";
+const FAVORITES_SOURCE = "收藏记录";
+const TAGS_SOURCE = "站点标签";
+const SUMMARY_SOURCE = "站点简介";
 
 /** 价格过期三档（Batch 4 Phase 2 P2-2，服务端算，REST / MCP / 快照三端一致）。 */
 export type PriceStaleness = "fresh" | "stale" | "expired";
@@ -258,20 +285,60 @@ function maintenanceCell(site: Site): ComparisonCell {
   };
 }
 
-function noteCell(favorite: SiteComparisonFavorite): ComparisonCell {
-  const note = favorite.note?.trim() ? favorite.note : null;
+function noteCell(favorite: SiteComparisonFavorite | null): ComparisonCell {
+  const note = favorite?.note?.trim() ? favorite.note : null;
   if (!note) return unverifiedCell(NOTE_SOURCE);
-  return { value: note, source: NOTE_SOURCE, verified: true, verifiedAt: favorite.updatedAt };
+  return { value: note, source: NOTE_SOURCE, verified: true, verifiedAt: favorite!.updatedAt };
 }
 
-function migrationCell(favorite: SiteComparisonFavorite): ComparisonCell {
+function migrationCell(favorite: SiteComparisonFavorite | null): ComparisonCell {
   // 第一期无独立字段：迁移成本只能来自用户自己写的东西（备注原文优先，标签次之）。
   // 两者都空就留空标“未验证”——没有可验证的迁移信息时，宁可空着也不编造。
-  const note = favorite.note?.trim() ? favorite.note : null;
-  if (note) return { value: note, source: NOTE_SOURCE, verified: true, verifiedAt: favorite.updatedAt };
-  const tags = (favorite.tags ?? []).map((t) => t.trim()).filter(Boolean);
-  if (tags.length > 0) return { value: tags, source: "我的标签", verified: true, verifiedAt: favorite.updatedAt };
+  // U-7 公开模式 favorite 为 null：同样留空，绝不借用任何人的收藏内容。
+  const note = favorite?.note?.trim() ? favorite.note : null;
+  if (note) return { value: note, source: NOTE_SOURCE, verified: true, verifiedAt: favorite!.updatedAt };
+  const tags = (favorite?.tags ?? []).map((t) => t.trim()).filter(Boolean);
+  if (tags.length > 0) return { value: tags, source: "我的标签", verified: true, verifiedAt: favorite!.updatedAt };
   return unverifiedCell(NOTE_SOURCE);
+}
+
+/**
+ * U-7 分类内名次格：名次由调用方按热度分算好；没算（null）就留空，不编造。
+ * verifiedAt 为 null：名次是请求时聚合、没有独立核实时间戳，不编造日期
+ * （也避免响应体每请求漂移打穿 etag 缓存）。
+ */
+function rankCell(categoryRank: { rank: number; total: number } | null | undefined): ComparisonCell {
+  if (!categoryRank || !Number.isFinite(categoryRank.rank) || !Number.isFinite(categoryRank.total)) {
+    return unverifiedCell(RANK_SOURCE);
+  }
+  return {
+    value: `第 ${categoryRank.rank} 名（共 ${categoryRank.total} 站）`,
+    source: RANK_SOURCE,
+    verified: true,
+    verifiedAt: null,
+  };
+}
+
+/** U-7 收藏量格：全站收藏计数；0 是真实数据出值，未计数（null）才留空。verifiedAt 同 rank 口径。 */
+function favoritesCell(favoriteCount: number | null | undefined): ComparisonCell {
+  if (favoriteCount == null || !Number.isFinite(favoriteCount)) {
+    return unverifiedCell(FAVORITES_SOURCE);
+  }
+  return { value: String(Math.max(0, Math.trunc(favoriteCount))), source: FAVORITES_SOURCE, verified: true, verifiedAt: null };
+}
+
+/** U-7 标签格：站点标签原文数组；无标签留空。 */
+function tagsCell(site: Site): ComparisonCell {
+  const tags = (site.tags ?? []).map((t) => String(t).trim()).filter(Boolean);
+  if (tags.length === 0) return unverifiedCell(TAGS_SOURCE);
+  return { value: tags, source: TAGS_SOURCE, verified: true, verifiedAt: site.updatedAt };
+}
+
+/** U-7 简介要点格：简介原文（不改写、不生成优缺点）；空简介留空。 */
+function summaryCell(site: Site): ComparisonCell {
+  const description = site.description?.trim() ? site.description.trim() : null;
+  if (!description) return unverifiedCell(SUMMARY_SOURCE);
+  return { value: description, source: SUMMARY_SOURCE, verified: true, verifiedAt: site.updatedAt };
 }
 
 /**
@@ -280,7 +347,7 @@ function migrationCell(favorite: SiteComparisonFavorite): ComparisonCell {
  * 价格数值不参与任何排序、打分、推荐——本函数只拼格子。
  */
 export function buildSiteComparison(items: SiteComparisonInput[], now: number = Date.now()): SiteComparisonItem[] {
-  return items.map(({ site, favorite, price }) => ({
+  return items.map(({ site, favorite, price, categoryRank, favoriteCount }) => ({
     siteId: site.id,
     title: site.title,
     url: site.url,
@@ -291,5 +358,9 @@ export function buildSiteComparison(items: SiteComparisonInput[], now: number = 
     note: noteCell(favorite),
     migration: migrationCell(favorite),
     price: priceCell(price, now),
+    rank: rankCell(categoryRank),
+    favorites: favoritesCell(favoriteCount),
+    tags: tagsCell(site),
+    summary: summaryCell(site),
   }));
 }

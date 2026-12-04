@@ -56,7 +56,7 @@ const KEY = MY_EXAMS_STORAGE_KEY
 const DIRTY_KEY = 'navhub.my-exams.dirty.v1'
 const UPDATED_KEY = 'navhub.my-exams.updated.v1'
 
-export interface MyExamsApi {
+interface MyExamsApi {
   /** null = 还没读过本机存储（挂载前哨兵，与服务端渲染一致的未关注视图） */
   state: MyExamsState | null
   /** 已读过本地（对位 useWatchlist.ready） */
@@ -117,7 +117,7 @@ export function saveMyExamsLocal(state: MyExamsState): void {
 
 /* ---------------------------- 模块级共享状态 ---------------------------- */
 
-export type MyExamsSnapshot = { state: MyExamsState | null; blocked: string | null }
+type MyExamsSnapshot = { state: MyExamsState | null; blocked: string | null }
 
 let sharedState: MyExamsState | null = null
 let sharedBlocked: string | null = null
@@ -419,7 +419,7 @@ export function useMyExams(): MyExamsApi {
 const SYNC_CURSOR_PREFIX = 'navhub.my-exams.sync.v1.'
 const SYNC_STATUS_KEY = 'navhub.my-exams.sync.last'
 
-export interface MyExamsSyncStatus {
+interface MyExamsSyncStatus {
   at: number
   ok: boolean
   pushed: number
@@ -499,7 +499,7 @@ async function syncBatchWithRetry(
   return null
 }
 
-export interface MyExamsCloudSyncResult {
+interface MyExamsCloudSyncResult {
   ok: boolean
   localCount: number
   pushed: number

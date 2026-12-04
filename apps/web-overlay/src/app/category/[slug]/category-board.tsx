@@ -28,6 +28,9 @@ import {
   resolveRelatedPluginLink,
 } from '@/lib/plugins/marketplace-categories'
 import type { HubSite } from '@/lib/navhub-api'
+import { findDocCategoryHitByRef, loadNavigationDoc } from '@/lib/navigation-catalog-read'
+import { REGISTRY_BY_SLUG_SNAPSHOT as REGISTRY_BY_SLUG } from '@/lib/category-registry-snapshot'
+import type { NavigationItem, NavigationSubItem } from '@/types/navigation'
 import {
   categoryAltLabels,
   categoryDisplayName,
@@ -109,6 +112,127 @@ function matchCategory<T extends { id: string; slug?: string | null; enabled?: b
   )
 }
 
+/**
+ * 整包分类节点 → HubCategory（id/slug/title/icon/description/sort 与中枢行同口径，
+ * sort 与英文名取权威树，展示层据此排序与显示）。
+ */
+function docCategoryToHubCategory(
+  node: Pick<NavigationItem, 'id' | 'title' | 'description' | 'icon' | 'enabled'>,
+  parentId: string | null,
+): HubCategory {
+  const slug = node.id.replace(/^reg-/, '')
+  const reg = REGISTRY_BY_SLUG.get(slug)
+  return {
+    id: node.id,
+    slug,
+    title: node.title,
+    titleEn: reg?.titleEn ?? null,
+    description: node.description ?? null,
+    icon: node.icon ?? reg?.icon ?? null,
+    enabled: node.enabled !== false,
+    sort: reg?.sort,
+    parentId,
+    altLabels: reg?.legacyTitles?.length ? reg.legacyTitles : null,
+  }
+}
+
+/** 整包站点 → HubSite（只带分类页渲染用的字段；iconKey 沿用整包的 favicon 直链，SiteFavicon 按绝对 URL 直出）。 */
+function docSiteToHubSite(item: NavigationSubItem, leafId: string): HubSite {
+  return {
+    id: item.hubId || item.id,
+    url: item.href,
+    title: item.title,
+    description: item.description,
+    iconKey: item.icon,
+    tags: item.tags ?? [],
+    categoryId: leafId,
+    status: 'active',
+  }
+}
+
+/**
+ * 整包回落：中枢库缺某个策展分类、或中枢版太薄时，用 navigation.json 渲染该分类页。
+ *
+ * 根因（2026-11-29 实测）：中枢库由种子生成，种子只在建库时跑；权威树
+ * 2026-11-11 补进 short-drama 后库里一直没有 reg-short-drama（及其分发叶），
+ * 只有两片旧叶还挂在 reg-entertainment 下。/category/* 只读中枢，
+ * matchCategory 找不到即 404——与站点数门槛无关（22 站远超 5 站门槛）。
+ * 整包是策展事实源，22 站全在里面；回落只在「中枢可达但无此分类」时触发，
+ * 中枢不可达时仍走原有降级（degraded），不把「取不到」伪装成「有数据」。
+ * 薄叶（<5 站，如分发叶 4 站）仍按门槛 404，不靠回落放行。
+ *
+ * 太薄也回落：中枢里免费叶只有 2 站（未达 5 站门槛），整包里有 8 站。
+ * 根页按整包计数会链向免费叶，若叶页仍走中枢就是一条死链；所以中枢版
+ * 未达标时也回落到整包版，根页与叶页的口径一致。
+ */
+async function loadCategoryPageFromDoc(
+  ref: string,
+  page: number,
+  hubCategories: HubCategory[] | null,
+  hubRawCounts: Map<string, number> | null,
+): Promise<CategoryPageData | null> {
+  const doc = await loadNavigationDoc()
+  if (!doc) return null
+  const hit = findDocCategoryHitByRef(doc, ref)
+  if (!hit) return null
+  const { category: docNode, parent: docParent, root: docRoot } = hit
+  const isRoot = docParent === null
+  // 该页要列的站点：根页列子树全部（每站带其所属叶 id，供筛选条按叶计数），
+  // 叶页只列本叶。
+  const allSites: HubSite[] = []
+  if (isRoot) {
+    for (const item of docRoot.items ?? []) {
+      if (item.enabled !== false) allSites.push(docSiteToHubSite(item, docRoot.id))
+    }
+    for (const sub of docRoot.subCategories ?? []) {
+      if (sub.enabled === false) continue
+      for (const item of sub.items ?? []) {
+        if (item.enabled !== false) allSites.push(docSiteToHubSite(item, sub.id))
+      }
+    }
+  } else {
+    for (const item of hit.items) {
+      if (item.enabled !== false) allSites.push(docSiteToHubSite(item, docNode.id))
+    }
+  }
+  if (allSites.length === 0) return null
+  // 分页与中枢口径一致：第 1 页看总量是否达标，第 2 页起无站点即 404。
+  const start = (page - 1) * PAGE_SIZE
+  const sites = allSites.slice(start, start + PAGE_SIZE)
+  if (sites.length === 0) return null
+  const rootHubCat = docCategoryToHubCategory(docRoot, null)
+  const leafHubCats = (docRoot.subCategories ?? [])
+    .filter((s) => s.enabled !== false)
+    .map((s) => docCategoryToHubCategory(s, docRoot.id))
+  // 剔除中枢里同 id 的旧行（两片旧叶还挂在 reg-entertainment 下），避免同一 id
+  // 出现两次、descendantSiteCounts 把一叶算到两根下。
+  const docIds = new Set([docRoot.id, ...leafHubCats.map((c) => c.id)])
+  const categories: HubCategory[] = [
+    ...(hubCategories ?? []).filter((c) => !docIds.has(c.id)),
+    rootHubCat,
+    ...leafHubCats,
+  ]
+  // 计数：中枢原始计数 + 整包子叶计数，聚合后根 = 子树和（22）。
+  const rawCounts = new Map(hubRawCounts ?? [])
+  for (const sub of docRoot.subCategories ?? []) {
+    if (sub.enabled === false) continue
+    rawCounts.set(sub.id, (sub.items ?? []).filter((i) => i.enabled !== false).length)
+  }
+  const directCount = (docRoot.items ?? []).filter((i) => i.enabled !== false).length
+  if (directCount > 0) rawCounts.set(docRoot.id, directCount)
+  const counts = descendantSiteCounts(categories, rawCounts)
+  const category = isRoot ? rootHubCat : docCategoryToHubCategory(docNode, docRoot.id)
+  return {
+    categories,
+    category,
+    res: { hits: sites.map((site) => ({ site })), hasMore: start + PAGE_SIZE < allSites.length },
+    sites,
+    counts,
+    degraded: false,
+    qualifies: page === 1 ? allSites.length >= MIN_SITES_FOR_CATEGORY_INDEX : sites.length > 0,
+  }
+}
+
 export async function loadCategoryPage(ref: string, page: number): Promise<CategoryPageData> {
   const resolvedRef = resolveCategoryAliasRef(ref)
   const [categories, res, rawCounts] = await Promise.all([
@@ -131,6 +255,13 @@ export async function loadCategoryPage(ref: string, page: number): Promise<Categ
     : page === 1
       ? sites.length >= MIN_SITES_FOR_CATEGORY_INDEX || Boolean(res?.hasMore)
       : sites.length > 0
+  // 中枢可达但无此分类、或中枢版太薄（未达 5 站门槛）而整包有更全的版本：
+  // 整包回落（见 loadCategoryPageFromDoc）。中枢不可达（degraded）时不回落——
+  // 那是上游抖动，不是分类缺失。整包版仍按门槛判定（<5 站照样 404）。
+  if (categories !== null && !degraded && (!category || !qualifies)) {
+    const fromDoc = await loadCategoryPageFromDoc(resolvedRef, page, categories, rawCounts)
+    if (fromDoc) return fromDoc
+  }
   return { categories, category, res, sites, counts, degraded, qualifies }
 }
 

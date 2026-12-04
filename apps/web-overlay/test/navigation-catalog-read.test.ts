@@ -10,6 +10,8 @@
  *   5. 超大分类切子片（-p<页>）时多页合并正确（条目拼接、子分类按 id 归并）；
  *   6. 单个分类按需读：只读该分类的片，不碰整包与其他分类；
  *   7. 路径常量钉子（与中枢 navigation-shards.ts 必须逐字一致）。
+ *   8. repairCatalogWithDoc（2026-11-30 短剧分支）：分片缺根时整包补回；
+ *      degraded 原样透传（首页 getData() 守卫改写的前提）。
  */
 import { describe, expect, it, vi, beforeEach, afterAll, beforeAll } from "vitest";
 import { createServer, type Server } from "node:http";
@@ -18,7 +20,11 @@ import {
   loadNavigationCatalog,
   loadNavigationCategoryById,
   navigationReadMode,
+  repairCatalogWithDoc,
+  type NavigationCatalogLoad,
 } from "@/lib/navigation-catalog-read";
+import { CATEGORY_REGISTRY_ROOTS, registryId } from "@navhub/core";
+import type { NavigationItem } from "@/types/navigation";
 import {
   NAVIGATION_DOC_PATH,
   NAVIGATION_INDEX_PATH,
@@ -338,6 +344,47 @@ describe("loadNavigationCategoryById", () => {
     seedShards();
     process.env.NAVHUB_NAVIGATION_READ_MODE = "doc";
     expect(await loadNavigationCategoryById("cat-a")).toBeNull();
+  });
+});
+
+
+describe("repairCatalogWithDoc（2026-11-30 短剧分支：分片缺根时整包补回）", () => {
+  // degraded 透传是首页 getData() 守卫（first-visit-degrade-honesty.test.ts）
+  // 改写的前提：repair 只换 data，degraded 原样来自 loadNavigationCatalog()。
+  function shardLoad(
+    items: NavigationItem[],
+    degraded: boolean,
+    mode: "shard" | "doc" = "shard",
+  ): NavigationCatalogLoad {
+    return { data: { navigationItems: items }, mode, sourceVersion: 1, degraded };
+  }
+
+  it("degraded 的 load → 原样返回（不读整包、不改 data、不清 degraded）", async () => {
+    const load = shardLoad([{ id: "cat-a", title: "分类A" }], true);
+    await expect(repairCatalogWithDoc(load)).resolves.toBe(load);
+  });
+
+  it("doc 模式 → 原样返回（repair 只管分片读）", async () => {
+    const load = shardLoad([], false, "doc");
+    await expect(repairCatalogWithDoc(load)).resolves.toBe(load);
+  });
+
+  it("健康分片缺根 → 整包补回缺的根，degraded 仍 false，原有分类保留在前", async () => {
+    const load = shardLoad([{ id: "cat-a", title: "分类A" }], false);
+    const out = await repairCatalogWithDoc(load);
+    expect(out.degraded).toBe(false);
+    expect(out).not.toBe(load);
+    expect(out.data.navigationItems[0].id).toBe("cat-a");
+    expect(out.data.navigationItems.map((c) => c.id)).toContain("reg-short-drama");
+  });
+
+  it("健康分片根齐备 → 原样返回（不碰整包）", async () => {
+    const items = CATEGORY_REGISTRY_ROOTS.map((r) => ({
+      id: registryId(r.slug),
+      title: r.slug,
+    }));
+    const load = shardLoad(items, false);
+    await expect(repairCatalogWithDoc(load)).resolves.toBe(load);
   });
 });
 

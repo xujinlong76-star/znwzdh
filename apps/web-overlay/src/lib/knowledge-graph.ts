@@ -129,6 +129,7 @@ const TECH_ID_ALIASES: Record<string, string> = {
   kubernetes: 'k8s',
 };
 
+// 按 id/名称（经技术别名归一）解析图谱节点；找不到返回 undefined
 function resolveGraphNode(raw: string, graph: KnowledgeGraphData): GraphNode | undefined {
   const cleaned = raw.trim().toLowerCase();
   if (!cleaned) return undefined;

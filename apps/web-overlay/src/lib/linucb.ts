@@ -27,6 +27,7 @@ export const CONTEXT_DIM = 5;
 export const LINUCB_REWARD_MIN = -1;
 export const LINUCB_REWARD_MAX = 2;
 
+// 奖励是否在 [-1, 2] 内的有限数
 export function isValidLinUCBReward(reward: number): boolean {
   return Number.isFinite(reward) && reward >= LINUCB_REWARD_MIN && reward <= LINUCB_REWARD_MAX;
 }
@@ -36,6 +37,7 @@ export function isValidDwellSeconds(dwellSeconds: number): boolean {
   return Number.isFinite(dwellSeconds) && dwellSeconds >= 0;
 }
 
+// 奖励越界时抛 RangeError（非法奖励不得进入模型更新）
 function assertValidReward(reward: number): void {
   if (!isValidLinUCBReward(reward)) {
     throw new RangeError(`LinUCB reward 必须是 [${LINUCB_REWARD_MIN}, ${LINUCB_REWARD_MAX}] 内的有限数`);
@@ -293,6 +295,11 @@ export function serializeLinUCB(model: LinUCBModel): string {
   return JSON.stringify(model);
 }
 
+/**
+ * 反序列化 LinUCB 模型 JSON：严格校验维度与矩阵形状。
+ * @param jsonStr 模型 JSON 字符串
+ * @returns 校验通过的模型；非法输入回退到新建默认模型（不抛错）
+ */
 export function deserializeLinUCB(jsonStr: string): LinUCBModel {
   try {
     const parsed = JSON.parse(jsonStr);
@@ -495,6 +502,7 @@ function isAllPinyinInitials(q: string): boolean {
   return i === q.length
 }
 
+// 数值保留两位小数（UCB 拆分明细展示用）
 function round2(v: number): number {
   return Math.round(v * 100) / 100
 }

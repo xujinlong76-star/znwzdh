@@ -341,6 +341,7 @@ export interface StructuredComparisonOptions {
 
 const UNVERIFIED = "未验证";
 
+// 分面原始值 → 去重后的中文 label 数组；pricing 的 "unknown" 是未核实标记，直接跳过
 function facetLabels(
   facets: Record<string, string[]> | null | undefined,
   key: string,
@@ -361,6 +362,7 @@ function facetLabels(
   return out;
 }
 
+// 站点原始输入 → 结构化一侧事实；未收录返回 null，维护状态只信 lastCheckedAt
 function toStructuredSide(
   hit: StructuredComparisonSiteInput | null,
   label: (k: string, v: string) => string,
@@ -382,6 +384,7 @@ function toStructuredSide(
   };
 }
 
+// 一侧结构化事实 → 逐行文本（供 prompt 与缓存指纹共用）；未收录返回一句说明
 function sideFactLines(side: StructuredComparisonSide | null): string[] {
   if (!side) return ["未收录：站内无此工具的条目，以下事实均未验证"];
   const maintenance = side.maintenance
@@ -399,6 +402,7 @@ function sideFactLines(side: StructuredComparisonSide | null): string[] {
   ];
 }
 
+// 一侧事实块：块头标记 + 事实行
 function sideBlock(side: StructuredComparisonSide | null, tag: "A" | "B"): string {
   return [`【${tag}·站内已核实事实】`, ...sideFactLines(side)].join("\n");
 }
@@ -517,18 +521,21 @@ function closedVocabulary(side: StructuredComparisonSide | null): Set<string> {
   return set;
 }
 
+// 闭合词汇字段定夺：逐字等于已核实事实 → measured；空或“未验证” → unverified；其余 → model_generated
 function classifyClosedValue(value: string | null | undefined, closed: Set<string>): ComparisonProvenance {
   const v = (value ?? "").trim();
   if (!v || v === UNVERIFIED) return "unverified";
   return closed.has(v) ? "measured" : "model_generated";
 }
 
+// 开放文本字段定夺：恒为 model_generated；空或“未验证” → unverified
 function classifyOpenText(value: string | string[] | null | undefined): ComparisonProvenance {
   if (Array.isArray(value)) return value.length === 0 ? "unverified" : "model_generated";
   const v = (value ?? "").trim();
   return !v || v === UNVERIFIED ? "unverified" : "model_generated";
 }
 
+// 给一侧选型规格逐字段打三态标注（闭合字段按闭合词表，开放字段按开放规则）
 function annotateSpec(
   spec: TechComparisonSpec,
   closed: Set<string>,
@@ -550,6 +557,14 @@ function annotateSpec(
   };
 }
 
+/**
+ * 给整个对比矩阵逐字段打三态标注（服务端定夺，不信任模型自标）。
+ * 知识库来源全字段 measured；LLM 路径按闭合/开放规则从头重算。
+ * @param matrix 模型返回的原始矩阵，其自带 provenance 一律忽略
+ * @param context 结构化事实上下文（两侧已核实事实）
+ * @param opts.source 来源：knowledge_base 时全字段 measured
+ * @returns 带完整 provenance 标注的新矩阵（不改原对象）
+ */
 export function assignComparisonProvenance(
   matrix: TechComparisonMatrix,
   context: StructuredComparisonContext,
@@ -646,6 +661,7 @@ export const STRUCTURED_COMPARISON_VERDICT = "未调用模型，仅列出站内�
 /** 结构化对照表的维度：分面/健康度的并集（固定顺序）。 */
 export const STRUCTURED_COMPARISON_DIMENSIONS = ["付费模式", "支持平台", "产品形态", "是否还在维护"] as const;
 
+// 取一侧在某维度上的展示值；未收录或无该维度事实返回“未验证”
 function structuredSideValue(side: StructuredComparisonSide | null, dim: (typeof STRUCTURED_COMPARISON_DIMENSIONS)[number]): string {
   if (!side) return UNVERIFIED;
   switch (dim) {
@@ -660,6 +676,7 @@ function structuredSideValue(side: StructuredComparisonSide | null, dim: (typeof
   }
 }
 
+// 一侧结构化事实 → 选型规格：分类只显示标题（无标题即“未验证”），license 取首个付费模式
 function structuredSpec(
   side: StructuredComparisonSide | null,
   fallbackName: string,
@@ -688,6 +705,15 @@ function structuredSpec(
   };
 }
 
+/**
+ * 生成无 Key 结构化对照表：不调模型，只列站内已核实字段。
+ * @param hitA 两侧站点输入（null 表示未收录）
+ * @param hitB 两侧站点输入（null 表示未收录）
+ * @param nameA 展示名（默认取标题）
+ * @param nameB 展示名（默认取标题）
+ * @param opts 分面 label 与分类标题选项
+ * @returns 对照矩阵：winner 一律省略，verdict 为固定句，aiGenerated 为 false
+ */
 export function buildStructuredMatrix(
   hitA: StructuredComparisonSiteInput | null,
   hitB: StructuredComparisonSiteInput | null,

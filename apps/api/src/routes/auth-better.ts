@@ -217,6 +217,8 @@ export async function authBetterRoutes(app: FastifyInstance, opts: { ctx: AppCon
     body: Buffer,
     done: (err: Error | null, body?: Buffer) => void,
   ) => done(null, body);
+  // 内置 JSON 解析器须先移除才能同名替换（Fastify 不允许重复注册）
+  app.removeContentTypeParser("application/json");
   app.addContentTypeParser("application/json", { parseAs: "buffer" }, bufferParser);
   app.addContentTypeParser("*", { parseAs: "buffer" }, bufferParser);
   app.route({

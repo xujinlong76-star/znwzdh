@@ -90,7 +90,7 @@ const BASELINE_STATUSES: ReadonlySet<string> = new Set([
   'disabled',
 ])
 
-export interface BaselineSection {
+interface BaselineSection {
   status: BaselineStatus
   /** 库内现有/导入后的条数；不适用为 null */
   count: number | null
@@ -109,7 +109,7 @@ export interface BaselineMarker {
   videos: BaselineSection
 }
 
-export type BaselineParseResult =
+type BaselineParseResult =
   | { kind: 'present'; marker: BaselineMarker }
   | { kind: 'missing' }
   | { kind: 'invalid' }

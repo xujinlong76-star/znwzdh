@@ -39,6 +39,10 @@ import { argvParse, countRegenerated, hammer, probePage, probeSet, sleep, summar
 
 const HEADER = 'x-navhub-internal-token';
 
+/**
+ * 入口：三阶段验证限流豁免——不带凭据先打满 429、带凭据应无 429、收录页在小额度下仍可收录。
+ * 缺凭据返回 2；只发本站 GET 请求（压测性质，会短时间打满公开接口额度）。
+ */
 async function main() {
   const opts = argvParse(process.argv.slice(2));
   const token = (process.env[opts.tokenEnv] ?? '').trim();

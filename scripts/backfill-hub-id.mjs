@@ -102,6 +102,7 @@ export function backfillText(raw, plan) {
   return out.join("\n");
 }
 
+// 把回填计划拼成干跑/写盘报告文本：含分类/站点/待回填/冲突/重复/非法 id 统计
 function report(plan, dryRun) {
   const lines = [
     `${dryRun ? "DRY-RUN（未写盘）" : "写盘"}报告：hubId 回填（情况一：hubId = id）`,

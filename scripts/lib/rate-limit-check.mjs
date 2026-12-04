@@ -64,11 +64,18 @@ const DEFAULTS = {
   settle: '5',
 };
 
+/**
+ * 解析限流检查的命令行参数：api-base/web-base/token-env/hammer/pages/min-miss/timeout/grace/settle。
+ * @param argv 参数列表
+ * @returns 解析后的选项
+ */
 export function argvParse(argv) {
+  // 取 --name=value 形式的命令行参数，缺失返回 null
   const valueOf = (name) => {
     const hit = argv.find((a) => a.startsWith(`--${name}=`));
     return hit ? hit.slice(name.length + 3) : null;
   };
+  // 取正数型命令行参数：非法或 ≤0 时回退默认值
   const num = (name, dflt) => {
     const n = Number(valueOf(name) ?? dflt);
     return Number.isFinite(n) && n > 0 ? n : Number(dflt);
@@ -80,6 +87,7 @@ export function argvParse(argv) {
     const n = Number(raw);
     return Number.isFinite(n) && n >= 0 ? n : Number(dflt);
   };
+  // 去掉字符串末尾斜杠
   const trim = (s) => String(s).replace(/\/+$/, '');
   return {
     apiBase: trim(valueOf('api-base') ?? DEFAULTS.apiBase),
@@ -94,8 +102,10 @@ export function argvParse(argv) {
   };
 }
 
+// 等指定毫秒
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
+// 发一次带超时的请求：只在正文本身就是证据时读体（HTML/XML/JSON），失败返回 status 0 与错误信息
 async function fetchOnce(url, { headers = {}, method = 'GET', timeoutMs = 15000 } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -149,6 +159,11 @@ export async function hammer(url, { count, headers = {}, timeoutMs = 15000 } = {
   return { statuses, status429, otherNon2xx, first429At };
 }
 
+/**
+ * 汇总状态码分布：按状态码排序拼成「200×3 429×1」形式。
+ * @param statuses 状态码 → 次数映射
+ * @returns 汇总字符串，无响应返回「无响应」
+ */
 export function summarizeStatuses(statuses) {
   return [...statuses.entries()]
     .sort((a, b) => a[0] - b[0])

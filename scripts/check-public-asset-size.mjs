@@ -110,6 +110,7 @@ function scanWorktree() {
   const violations = [];
   let scanned = 0;
 
+  // 递归扫描 public 目录：逐文件判体积，.min.js 额外算 gzip 体积
   function walk(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, entry.name);
@@ -160,6 +161,7 @@ function gitBlob(sha) {
   });
 }
 
+// 取未推送对象里的 public/ 文件行（rev-list 输出按第一个空格切分 sha 与路径）
 function unpushedPublicRows() {
   // rev-list 输出 `<sha> [path]`；path 可能含空格，只按第一个空格切分。
   // 提交对象没有 path 字段（或指向 commit），与 public/ 无关，直接跳过。
@@ -198,6 +200,7 @@ function unpushedSizes(rows) {
   return sizes;
 }
 
+// 检查未推送历史里的 public 文件体积：超限返回 1，取证失败返回 2
 function scanUnpushed() {
   let rows;
   try {
@@ -234,6 +237,10 @@ function scanUnpushed() {
   return { code: 0 };
 }
 
+/**
+ * 入口：检查公共静态资源体积；默认扫工作区，--unpushed 查未推送历史；返回退出码。
+ * 只读检查，不改文件。
+ */
 function main(argv) {
   let mode = "worktree";
   for (const arg of argv) {

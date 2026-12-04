@@ -68,6 +68,7 @@ export function resolveTrackedPath(file, exists = existsSync) {
   return candidates.find((c) => exists(c)) ?? file;
 }
 
+// 对单个文件跑 git blame：未入库文件直接返回空映射，不产“no such path”噪声。
 function blameFile(file) {
   // 未入库文件直接跳过：对它们 blame 只会得到 "no such path in HEAD" 的噪声
   try {
@@ -86,10 +87,12 @@ function blameFile(file) {
   }
 }
 
+// 提交号截前 7 位；未跟踪文件记“(未跟踪)”。
 function shortSha(sha) {
   return sha ? sha.slice(0, 7) : "(未跟踪)";
 }
 
+// 跑 tsc 命令并取回全部输出：有错误时退出码非 0，但 stdout/stderr 仍含完整报错。
 function runTsc(cmd) {
   try {
     // 命令可能带空格参数，用 shell 执行
@@ -100,6 +103,7 @@ function runTsc(cmd) {
   }
 }
 
+// 类型错误归因入口：跑 tsc，把每个错误按行 blame 到提交作者，分组打印。
 function main() {
   const argv = process.argv.slice(2);
   const json = argv.includes("--json");

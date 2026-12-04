@@ -138,6 +138,12 @@ export function auditSiteDescription(site) {
   return { issues, cleaned };
 }
 
+/**
+ * 扫描库里存活站点的描述质量：找出描述问题并给出清洗后文本，同时按域名分组找多站点同域。
+ * @param dbPath 库路径
+ * @param fix 是否修复（默认只扫描）
+ * @returns 发现列表与同域分组
+ */
 export function scanDatabaseQuality(dbPath, { fix = false } = {}) {
   const db = new DatabaseSync(dbPath, { open: true, readOnly: !fix });
   try {

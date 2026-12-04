@@ -38,6 +38,7 @@ const UNKNOWN = argv.filter((a) => a !== "--json" && a !== "--update");
 /** 违规项 ID 形如 "apps/api/src/foo.ts:12:paramProperty"；首次实测基线为空。 */
 let BASELINE = [];
 
+// 报形状错误并退出 2：--json 时输出机器可读 JSON，否则打印文本
 function shapeError(msg) {
   if (JSON_OUT) console.log(JSON.stringify({ ok: false, exitCode: 2, error: "shape", message: msg }, null, 2));
   else console.error(P + "❌ 形状错误：" + msg);
@@ -48,6 +49,7 @@ if (!existsSync(API_SRC)) shapeError("找不到 apps/api/src");
 if (!Array.isArray(BASELINE) || BASELINE.some((x) => typeof x !== "string")) shapeError("BASELINE 形状非法");
 
 const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "coverage"]);
+// 递归收集目录下的 .ts 文件（绝对路径），跳过声明文件与指定目录
 function walk(dir, out = []) {
   let entries;
   try { entries = readdirSync(dir, { withFileTypes: true }); }
@@ -69,6 +71,7 @@ if (!files.length) shapeError("apps/api/src 下没有 .ts 文件");
 function blankNonCode(src) {
   const out = src.split("");
   const n = src.length;
+  // 把输出缓冲区的指定区间替换为空格（保留换行，行号不错位）
   const blank = (a, b) => { for (let k = a; k < b; k++) if (out[k] !== "\n" && out[k] !== "\r") out[k] = " "; };
   let i = 0;
   while (i < n) {
@@ -96,14 +99,18 @@ function blankNonCode(src) {
   return out.join("");
 }
 
+// 算文本中指定下标所在的行号
 const lineOf = (text, idx) => text.slice(0, idx).split("\n").length;
+// 取文本指定行的内容（去首尾空白，截断 160 字符）
 const lineText = (text, ln) => (text.split("\n")[ln - 1] ?? "").trim().slice(0, 160);
 
+// 检测一个文件里需剥离的语法：enum、namespace/module、装饰器、构造函数参数属性
 function detect(file) {
   const raw = readFileSync(file, "utf8");
   const code = blankNonCode(raw);
   const rel = relative(ROOT, file).replaceAll("\\", "/");
   const found = [];
+  // 记录一处需剥离语法命中：文件 + 行号 + 种类 + 行片段
   const push = (kind, idx) => {
     const ln = lineOf(raw, idx);
     found.push({ id: rel + ":" + ln + ":" + kind, file: rel, line: ln, kind, snippet: lineText(raw, ln) });

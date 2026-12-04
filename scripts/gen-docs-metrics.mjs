@@ -30,6 +30,7 @@ const argv = process.argv.slice(2);
 const SRC_EXT = new Set([".ts", ".tsx", ".mjs", ".mts", ".js"]);
 const SKIP_DIRS = new Set(["node_modules", ".git", ".next", ".next-e2e", "dist", "coverage", "deliverables", "public", "data", "test", "tests", "e2e"]);
 
+// 递归遍历目录，对每个文件调回调；读目录失败直接返回
 function walk(dir, onFile) {
   let entries;
   try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
@@ -41,6 +42,7 @@ function walk(dir, onFile) {
   }
 }
 
+// 数文件行数：按换行切分，末尾换行不计；读失败返回 0
 function countLines(file) {
   try {
     const s = readFileSync(file, "utf8");
@@ -48,6 +50,7 @@ function countLines(file) {
   } catch { return 0; }
 }
 
+// 统计指定源码目录的文件数与行数（跳过 .d.ts）
 function sourceStats(relDirs) {
   let files = 0, lines = 0;
   for (const d of relDirs) walk(join(ROOT, d), (f) => {
@@ -58,6 +61,7 @@ function sourceStats(relDirs) {
   return { files, lines };
 }
 
+// 数指定文件里某正则的匹配次数；文件不存在返回 0
 function countMatches(relPath, re) {
   const p = join(ROOT, relPath);
   if (!existsSync(p)) return 0;
@@ -77,9 +81,11 @@ function topLevelCount(dirRel, filter) {
   return n;
 }
 
+// 递归数指定目录下符合过滤条件的文件数；数测试文件时不跳过 test/ 目录本身
 function countFilesIn(dirRel, filter, { includeTestDirs = false } = {}) {
   let n = 0;
   const d = join(ROOT, dirRel);
+  // 递归数文件：跳过依赖与构建目录（数测试文件时保留 test/tests/e2e 目录）
   const rec = (dir) => {
     let es; try { es = readdirSync(dir, { withFileTypes: true }); } catch { return; }
     for (const e of es) {
@@ -118,6 +124,7 @@ const metrics = {
     topLevelMjs: topLevelCount("scripts", (n) => n.endsWith(".mjs")),
     topLevelCheckMjs: topLevelCount("scripts", (n) => n.startsWith("check-") && n.endsWith(".mjs")),
   },
+  // 数 API 路由注册数：扫描 routes 下 .ts 里的 app.get/post/put/patch/delete 调用
   restRoutes: (() => {
     let n = 0;
     const d = join(ROOT, "apps/api/src/routes");
@@ -129,6 +136,7 @@ const metrics = {
   testFiles: countFilesIn(".", (n) => /\.(test|spec)\.(ts|tsx|mjs)$/.test(n), { includeTestDirs: true }),
   vitestCollected: null,
   tables: countMatches("packages/store/src/schema.ts", /(?:sqliteTable|pgTable)\s*\(/g),
+  // 统计 CI 工作流：jobs 段下的作业数、步骤数与总行数（文件不存在全返回 0）
   ci: (() => {
     const p = join(ROOT, ".github/workflows/ci.yml");
     if (!existsSync(p)) return { jobs: 0, steps: 0, lines: 0 };

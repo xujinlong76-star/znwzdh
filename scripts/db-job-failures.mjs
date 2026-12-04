@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 const db = new DatabaseSync('data/navhub.db', { readOnly: true })
+// 毫秒时间戳转上海时区本地时间字符串（sv-SE 格式）
 const fmt = (t) => new Date(Number(t)).toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' })
 const rows = db.prepare("SELECT id, kind, status, attempts, error, updated_at FROM jobs WHERE kind='recompute_rank' ORDER BY updated_at DESC LIMIT 10").all()
 console.log('=== 最近 10 条 recompute_rank ===')

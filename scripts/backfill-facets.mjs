@@ -81,6 +81,7 @@ const PRICING_OVERRIDES = (() => {
   }
 })();
 
+// 由站点 URL 生成定价覆盖表键：小写域名（去 www）+ 去尾斜杠路径；解析失败返回 null
 function pricingOverrideKey(rawUrl) {
   try {
     const u = new URL(rawUrl);
@@ -103,6 +104,7 @@ const PRICING_RULES = [
   { value: "paid", re: /订阅制|付费订阅|付费购买|付费下载|仅付费|付费制/ },
 ];
 
+// 推导站点定价：覆盖表优先，其次按标题/描述/标签匹配定价规则，都不中返回 unknown
 function derivePricing(site, tags) {
   const key = pricingOverrideKey(site.url ?? "");
   const override = key ? PRICING_OVERRIDES[key] : undefined;
@@ -131,6 +133,7 @@ const RULES = [
   { key: "form", value: "desktop", re: /桌面(端|软件|应用)|desktop/i },
 ];
 
+// 从库里读出全部存活站点及其标签：一次查站点、一次查标签关联，按站点分组
 function loadSites(db) {
   const rows = db
     .prepare("SELECT id, title, url, description FROM sites WHERE deleted_at IS NULL")
@@ -149,9 +152,11 @@ function loadSites(db) {
   return { rows, tagsBySite };
 }
 
+// 按规则从标签/标题/描述/URL 推导站点分面：platform 恒为 web，pricing 单选必有值
 function deriveFacets(site, tags) {
   const corpus = [tags.join(" "), site.title ?? "", site.description ?? "", site.url ?? ""].join(" ");
   const picked = new Map();
+  // 收一个分面取值：不在白名单里的取值直接丢弃
   const push = (key, value) => {
     if (!ALLOWED[key]?.includes(value)) return;
     const set = picked.get(key) ?? new Set();
@@ -174,6 +179,10 @@ function deriveFacets(site, tags) {
   return out;
 }
 
+/**
+ * 入口：从库里读站点并推导分面，打印各取值统计；默认 dry-run 只打印不写库。
+ * 加 --apply 才写 site_facets 表（写库操作）。
+ */
 function main() {
   if (!apply) {
     console.log("[facets] DRY-RUN（不写库；加 --apply 才落盘）");

@@ -28,6 +28,7 @@ if (!/^[A-Za-z0-9-]{8,128}$/.test(key)) {
 const SITEMAPS = ['/sitemap.xml', '/videos/sitemap.xml']
 const BATCH = 10_000
 
+// 抓指定 sitemap 路径并返回其中全部 <loc> URL（只发本站 GET 请求）
 async function fetchLocs(path) {
   const res = await fetch(`${origin}${path}`)
   if (!res.ok) throw new Error(`GET ${path} -> ${res.status}`)

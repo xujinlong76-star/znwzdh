@@ -148,6 +148,7 @@ export function explainFailure(failure, io) {
   };
 }
 
+// 把提交信息格式化成「提交 作者 日期」字符串；无记录显示（无提交记录）
 function formatCommit(info) {
   return info === null || info === undefined ? "（无提交记录）" : `${info.commit} ${info.author} ${info.date}`;
 }
@@ -162,6 +163,7 @@ export function renderExplain(explain) {
 
 /** 真 git 的 io：HEAD / 索引 / 最后提交 */
 export function gitExplainIo({ cwd = ROOT } = {}) {
+  // 用 git show 取指定版本的文本；取不到返回 null
   const show = (spec) => {
     try {
       return gitBuf(["show", spec], { cwd }).toString("utf8");
@@ -170,8 +172,11 @@ export function gitExplainIo({ cwd = ROOT } = {}) {
     }
   };
   return {
+    // 取某文件在 HEAD 里的内容
     headFile: (p) => show(`HEAD:${p}`),
+    // 取某文件在暂存区里的内容
     stagedFile: (p) => show(`:${p}`),
+    // 取某文件最近一次提交的提交号、作者与日期；取不到返回 null
     lastCommit: (p) => {
       try {
         // \x1f 分隔：作者名里可以有空格和竖线，不能拿可见字符当分隔符
@@ -216,6 +221,10 @@ export function runWorkingTree() {
   return { ref: "working-tree", entries, contents, result: assess(entries, contents) };
 }
 
+/**
+ * 入口：检查 core 源码与前端镜像是否逐字节一致；--baseline 与基线比对定性，--explain 打印漂移解释。
+ * 只读检查，返回 2 表示门禁本身跑不起来。
+ */
 function main(argv) {
   const asJson = argv.includes("--json");
   const refIdx = argv.indexOf("--ref");

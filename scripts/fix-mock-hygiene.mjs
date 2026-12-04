@@ -46,8 +46,10 @@ const CROSS_MODULE_MOCK = /vi\.mock\(\s*['"](@[^'"]+|[a-z@][^'".]*[a-z])['"]/;
 
 const SCAN_DIRS = ["apps/web-overlay/test", "apps/web/test", "apps/api/test", "packages/store/test", "packages/core/test", "packages/ai/test", "scripts"];
 
+// 收集扫描目录下的全部测试文件
 function testFiles() {
   const out = [];
+  // 递归收集目录下的测试文件
   const walk = (dir) => {
     if (!existsSync(dir)) return;
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -68,6 +70,11 @@ function testFiles() {
  */
 const ENV_WRITE = /process\.env\.[A-Z_]+\s*=(?!=)/;
 
+/**
+ * 判断测试源码是否需要 mock 卫生兜底：跨模块 mock 缺 vi.resetModules()，或写环境变量缺 afterAll。
+ * @param src 测试源码
+ * @returns 需要返回 true；含豁免标记时返回 false
+ */
 export function needsHook(src) {
   if (src.includes("mock-hygiene: exempt")) return false;
   const crossModuleMock = src.includes("vi.mock(") && CROSS_MODULE_MOCK.test(src);
@@ -144,6 +151,10 @@ export function addResetModulesHook(src) {
   return out.slice(0, idx) + hook + out.slice(idx);
 }
 
+/**
+ * 入口：扫描测试文件的 mock 卫生；--head 只判 HEAD（只报告不修），--changed 只扫本次提交集。
+ * 违规退出 1；只读检查，不改测试文件。
+ */
 function main() {
   /**
    * `--head`：pre-push 档。只判 HEAD——推送出去的只有 HEAD，

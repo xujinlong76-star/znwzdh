@@ -34,7 +34,9 @@ const SRC = resolve(ROOT, "apps/web-overlay/src");
 const TEST_FILE = resolve(ROOT, "apps/web-overlay/test/a11y-token-contrast.test.ts");
 
 const argv = process.argv.slice(2);
+// 命令行开关：参数列表里是否出现指定 flag
 const flag = (name) => argv.includes(name);
+// 取命令行选项的值：--name <value> 形式，缺失返回 undefined
 const opt = (name) => {
   const i = argv.indexOf(name);
   return i >= 0 ? argv[i + 1] : undefined;
@@ -47,6 +49,12 @@ const DESTRUCTIVE_TEXT = /text-destructive(?!-)/g;
 const DESTRUCTIVE_BG = /bg-destructive\/10(?!\d)/g;
 const BORDER_INPUT = /\bborder-input\b/g;
 
+/**
+ * 把源码里的低对比度 token 批量提到无障碍安全值，返回改后源码与各类替换计数。
+ * 徽章行 text-*-600 仅在同行有彩底时才提 700，其余 token 全量替换。
+ * @param src 源码文本
+ * @returns 改后源码、各 token 替换数与总数
+ */
 export function transform(src) {
   const counts = { color700: 0, muted: 0, destructive: 0, destructiveBg: 0, borderInput: 0 };
   // 徽章配方：仅当同一行同时出现 bg-*-500/10 彩底时，才把该行 text-*-600 提到 700
@@ -80,6 +88,7 @@ function walk(dir, acc = []) {
   return acc;
 }
 
+// 取 git 脏文件集合：git status 失败时返回空集，不阻塞扫描
 function gitDirtySet() {
   try {
     const out = execFileSync("git", ["status", "--porcelain"], { cwd: ROOT, encoding: "utf8" });
@@ -94,6 +103,11 @@ function gitDirtySet() {
   }
 }
 
+/**
+ * 从守卫测试源码里解析 WIP_HOT_EXEMPT 豁免清单。
+ * @param testSrc 守卫测试源码
+ * @returns 豁免数组原文、数组体与豁免路径列表；找不到数组时抛错
+ */
 export function parseExemptions(testSrc) {
   const m = testSrc.match(/const WIP_HOT_EXEMPT: string\[\] = \[([\s\S]*?)\n\];/);
   if (!m) throw new Error("未找到 WIP_HOT_EXEMPT 数组");
@@ -101,6 +115,7 @@ export function parseExemptions(testSrc) {
   return { block: m[0], body: m[1], entries };
 }
 
+// 扫描 overlay 源码：逐文件跑 transform，汇总有替换的文件并按替换数降序排列
 function scan(exemptSet) {
   const dirty = gitDirtySet();
   const files = walk(SRC);

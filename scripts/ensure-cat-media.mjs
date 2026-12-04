@@ -46,6 +46,7 @@ const EXPECTED = [
   "play-pounce.gif",
 ];
 
+// 打印错误并退出 1
 function fail(msg) {
   console.error(`[ensure-cat-media] ${msg}`);
   process.exit(1);

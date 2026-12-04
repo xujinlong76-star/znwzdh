@@ -135,6 +135,7 @@ export function analyzeCoverage({ routes, bindings, allowlist }) {
     );
   }
 
+  // 数列表里已绑定契约的路由数
   const countBound = (list) => list.filter((route) => route.key in bindings).length;
   return {
     problems,

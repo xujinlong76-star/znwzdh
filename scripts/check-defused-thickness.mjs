@@ -31,12 +31,14 @@ import { readableDefusedRows, thicknessFindings, renderThickness } from "./lib/c
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
+// 打印用法并返回退出码 2（带可选错误信息）
 function usage(message) {
   if (message) console.error("[thickness] " + message);
   console.error("用法：node scripts/check-defused-thickness.mjs [--from <快照|->] [--head <sha>] [--json]");
   return 2;
 }
 
+// 取命令行选项的值：--name value 与 --name=value 都认，缺失返回 null
 function argValue(argv, name) {
   const i = argv.indexOf(name);
   if (i >= 0 && i + 1 < argv.length) return argv[i + 1];
@@ -44,6 +46,7 @@ function argValue(argv, name) {
   return inline ? inline.slice(name.length + 1) : null;
 }
 
+// 取本地 HEAD 提交号；git 失败返回空串
 function localHeadSha() {
   try {
     return execFileSync("git", ["rev-parse", "HEAD"], { cwd: REPO_ROOT, encoding: "utf8" }).trim();

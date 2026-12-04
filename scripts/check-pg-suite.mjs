@@ -86,10 +86,15 @@ export function staticProblems(entrySource, taskSource, runnerSource, diskNames)
   return problems;
 }
 
+// 读仓库内指定相对路径的文件内容
 function read(rel) {
   return readFileSync(resolve(ROOT, rel), "utf8");
 }
 
+/**
+ * 入口：先做 PG 套件静态接线检查，未通过返回 1；再按是否配置真库决定跑真 PG 套件或跳过说明。
+ * 只读检查 + 可选跑测试套件。
+ */
 function main() {
   const problems = staticProblems(read(ENTRY), read(TASK), read(RUNNER), onDiskE2e());
   if (problems.length > 0) {

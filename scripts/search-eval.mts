@@ -25,6 +25,7 @@ import {
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
+// 解析命令行：位置参数为样本 JSON（默认 scripts/fixtures/search-eval.sample.json），--k 取前 K 条，--json 输出 JSON。
 function parseArgs(argv: string[]) {
   const args = { file: "scripts/fixtures/search-eval.sample.json", k: 10, json: false };
   let explicitK = false;
@@ -52,6 +53,7 @@ function parseArgs(argv: string[]) {
   return args;
 }
 
+// 校验一条评测样本的形状：query 非空、hits 为字符串数组、relevance 为非负数字映射；不合规即抛错。
 function validateCase(value: unknown, index: number): SearchEvalCase {
   const record = value as Partial<SearchEvalCase> | null;
   if (!record || typeof record !== "object") throw new Error("第 " + index + " 条样本不是对象");

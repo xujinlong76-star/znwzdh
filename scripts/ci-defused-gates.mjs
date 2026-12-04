@@ -43,6 +43,7 @@ const TOTAL_LABEL = {
   absent: "没出现在读数里（被整步跳过，或 id 被改名/删除）",
 };
 
+// 解析命令行参数：--job/--strict；未知参数忽略
 function parseArgs(argv) {
   const opts = { job: "", strict: false };
   for (let i = 0; i < argv.length; i += 1) {
@@ -54,6 +55,7 @@ function parseArgs(argv) {
   return opts;
 }
 
+// 从 NAVHUB_STEP_CONCLUSIONS 环境变量读步骤结论映射；未设置或解析失败返回 { error }
 function readConclusions() {
   const raw = String(process.env.NAVHUB_STEP_CONCLUSIONS ?? "").trim();
   if (!raw) return { error: "NAVHUB_STEP_CONCLUSIONS 未设置（那一步没把 toJSON(steps) 传进来）" };
@@ -68,6 +70,10 @@ function readConclusions() {
   }
 }
 
+/**
+ * 入口：按撤防登记表核对指定 CI 作业的门禁结论，输出撤防账；未登记或读不到结论时只警告不判红（返回 0）。
+ * 只读检查，不改登记表。
+ */
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   const label = "[撤防账]";

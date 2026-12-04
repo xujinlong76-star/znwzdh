@@ -101,12 +101,14 @@ export function applyMatrix(run, matrix, shard) {
   return run.replace(/\$\{\{\s*matrix\.[a-zA-Z0-9_-]+\s*\}\}/g, value);
 }
 
+// 打印用法并以退出码 2 结束；message 非空时先打印错误原因。
 function usage(message) {
   if (message) console.error("❌ " + message);
   console.error("用法：node scripts/repro-ci.mjs [--list] [<作业名或片段>] [--run] [--shard=i/n]");
   process.exit(2);
 }
 
+// 本地复现 CI 作业：--list 列出 workflow 里可复现的作业，传作业名或片段定位，--run 真跑，--shard 取分片。
 function main() {
   const argv = process.argv.slice(2);
   const listOnly = argv.includes("--list");

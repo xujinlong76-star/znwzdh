@@ -51,6 +51,7 @@ function parseISO(s) {
   if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
   return t;
 }
+// 毫秒时间戳转 YYYY-MM-DD 日期字符串
 const iso = (t) => new Date(t).toISOString().slice(0, 10);
 
 /** 取 Markdown 表格行的单元格（首尾竖线产生的空单元去掉） */
@@ -60,10 +61,12 @@ function tableCells(line) {
   if (c.length && c[c.length - 1] === "") c.pop();
   return c;
 }
+// 判断一行是否为 Markdown 表格行（首尾都是竖线）
 function isTableRow(line) {
   const t = line.trim();
   return t.startsWith("|") && t.endsWith("|") && t.length > 1;
 }
+// 判断单元格数组是否为 Markdown 表格分隔行（冒号去掉后全是 -，至少 3 个）
 function isSeparator(cs) {
   return cs.length === HEADERS.length && cs.every((c) => {
     const t = c.replaceAll(":", "");
@@ -71,6 +74,10 @@ function isSeparator(cs) {
   });
 }
 
+/**
+ * 入口：解析 e2e 隔离台账表格，校验表头/分隔行与条目有效期；台账缺失或形状非法返回 2。
+ * 只读检查，不改台账。
+ */
 function main() {
   const ledgerArg = argv.find((a) => a.startsWith("--ledger="));
   const LEDGER = ledgerArg ? resolve(ROOT, ledgerArg.slice(9)) : resolve(ROOT, "e2e/QUARANTINE.md");

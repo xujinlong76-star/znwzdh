@@ -20,10 +20,12 @@
 import { DatabaseSync } from "node:sqlite";
 import { existsSync } from "node:fs";
 
+// 取 --name=value 形式的命令行参数，缺失返回 fallback
 function arg(name, fallback) {
   const hit = process.argv.find((a) => a.startsWith(`--${name}=`));
   return hit ? hit.slice(name.length + 3) : fallback;
 }
+// 命令行开关：参数列表里是否出现 --name
 function flag(name) {
   return process.argv.includes(`--${name}`);
 }
@@ -53,11 +55,13 @@ const tryIndex = arg("try-index", "");
 
 const db = new DatabaseSync(dbPath);
 
+// 对当前 SQL 跑 EXPLAIN QUERY PLAN 并返回执行计划文本
 function plan() {
   const rows = db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...params);
   return rows.map((r) => String(r.detail ?? "")).join("\n");
 }
 
+// 计时当前 SQL：预热一次后重复跑多次，打印平均/中位/最小/最大耗时并返回均值
 function timeIt(label) {
   // 预热一次，避免把首次 prepare 的开销算进均值
   db.prepare(sql).all(...params);
@@ -76,6 +80,7 @@ function timeIt(label) {
   return avg;
 }
 
+// 打印指定表上的全部索引（无索引时说明）
 function showIndexes(table) {
   const rows = db.prepare("SELECT name, sql FROM sqlite_master WHERE type='index' AND tbl_name=?").all(table);
   if (rows.length === 0) {

@@ -83,15 +83,18 @@ function backupPathFor(file) {
   return join(tmpdir(), `navhub-verify-guard-${basename(file)}.bak`);
 }
 
+// 打印失败信息并按指定退出码结束（默认 1）。
 function fail(message, code = 1) {
   console.error(`\n✗ ${message}\n`);
   process.exit(code);
 }
 
+// 解析参数：--file 待验证文件、--from/--to 改动区间、--test 测试、--grep 过滤，默认期望失败。
 function parseArgs(argv) {
   const out = { expectFail: true };
   for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i];
+    // 取下一个参数值：缺失即报错退出（参数与值成对出现）。
     const next = () => {
       const v = argv[i + 1];
       if (v === undefined) fail(`参数 ${key} 缺少值`);
@@ -289,6 +292,7 @@ const mutatedWithEol = fileEol === "\r\n" ? mutated.replace(/\n/g, "\r\n") : mut
 const BAK = backupPathFor(file);
 writeFileSync(BAK, original, "utf8");
 let restored = false;
+// 还原被验证的文件：把备份的原内容写回去并删备份；幂等，退出/SIGINT/未捕获异常时都会触发。
 const restore = () => {
   if (restored) return;
   restored = true;

@@ -24,6 +24,7 @@ const METHODS = "get|post|put|patch|delete";
 /** 返回 [{method, path, scope, file}]；解析不到的注册直接抛错，避免静默漏项。 */
 export function extractRoutes() {
   const out = [];
+  // 递归收集目录下的全部 .ts 文件
   const walkTs = (dir) => {
     const list = [];
     for (const ent of readdirSync(dir, { withFileTypes: true })) {
@@ -65,6 +66,7 @@ export function extractRoutes() {
 
 const KNOWN = new Set(["public", "read", "write", "admin"]);
 
+// 把路由策略渲染成生成的 .ts 文件文本（按 path/method 排序，含「自动生成请勿手改」头）
 function render(routes) {
   const sorted = [...routes].sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method));
   const lines = sorted.map(

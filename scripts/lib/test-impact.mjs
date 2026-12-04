@@ -66,6 +66,7 @@ const BASE_SCAN_DIRS = [
 const RESULT_TEST_ROOTS = ["apps/api/test/", "apps/web/test/", "apps/web-overlay/scripts/", "scripts/"];
 const PACKAGES_TEST_RE = /^packages\/[^/]+\/test\//;
 
+// 判断文件是否为结果测试文件：匹配测试文件名且位于结果测试根目录下
 function isResultTestFile(file) {
   if (!TEST_FILE_RE.test(file)) return false;
   return PACKAGES_TEST_RE.test(file) || RESULT_TEST_ROOTS.some((prefix) => file.startsWith(prefix));
@@ -125,6 +126,7 @@ export function canonicalPath(p) {
   return norm;
 }
 
+// 取文件的所有祖先目录（自底向上）
 function ancestorDirs(file) {
   const out = [];
   let cur = dirnameOf(file);
@@ -146,6 +148,7 @@ function isFile(root, rel) {
   }
 }
 
+// 递归遍历目录，收集源码文件（跳过排除目录）
 function walk(root, relDir, out) {
   const abs = join(root, relDir);
   let entries;
@@ -164,6 +167,7 @@ function walk(root, relDir, out) {
   }
 }
 
+// 取要扫描的源码目录：基础目录 + packages 下各包的 src/test
 function scanDirs(root) {
   const dirs = BASE_SCAN_DIRS.slice();
   try {
@@ -229,6 +233,7 @@ export function buildGraph({ root = process.cwd() } = {}) {
   const testFiles = new Set();
   const reverse = new Map();
   let edges = 0;
+  // 加一条反向依赖边（去重计数）
   const addEdge = (from, to) => {
     const canon = canonicalPath(to);
     let set = reverse.get(canon);
@@ -257,6 +262,7 @@ export function buildGraph({ root = process.cwd() } = {}) {
     for (const { spec } of extractSpecifiers(text)) {
       const resolved = resolveSpecifier(canon, spec, {
         aliasRoots: ALIAS_ROOTS,
+        // 判断规范化后的路径是否为文件
         exists: (p) => isFile(root, canonicalPath(p)),
       });
       if (resolved) deps.add(canonicalPath(resolved));

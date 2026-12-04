@@ -44,6 +44,7 @@ const data = JSON.parse(readFileSync(file, "utf8"));
 const items = (data.navigationItems ?? []).flatMap((c) =>
   (c.subCategories ?? []).flatMap((s) => s.items ?? []),
 );
+// 判断值是否为 null 或 undefined
 const isNull = (v) => v === null || v === undefined;
 
 let okTrue = 0;
@@ -78,6 +79,7 @@ for (const it of items) {
 }
 
 const total = items.length;
+// 算百分比（保留两位小数）；分母为 0 返回 0
 const rate = (n, d) => (d > 0 ? Number(((n / d) * 100).toFixed(2)) : 0);
 const metrics = {
   total,

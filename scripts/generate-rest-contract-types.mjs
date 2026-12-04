@@ -35,10 +35,18 @@ async function loadCoreContracts() {
   return buildContractTypesText(RESPONSE_SCHEMA_BINDINGS, zodSchemaToJsonSchema);
 }
 
+/**
+ * 生成 REST 契约类型文件文本（从 core 契约源码加载）。
+ * @returns 生成的 .ts 文件文本
+ */
 export async function generate() {
   return loadCoreContracts();
 }
 
+/**
+ * 入口：生成 REST 契约类型文件；--check 只比对不写盘，默认写 rest-contracts.generated.ts。
+ * 不一致退出 1。
+ */
 async function main() {
   const check = process.argv.includes("--check");
   const text = await generate();

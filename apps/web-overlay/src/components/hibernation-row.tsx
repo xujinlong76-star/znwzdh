@@ -21,7 +21,7 @@ import { hibernationBadgeLabel } from '@/lib/favorites-hibernation'
 import type { LocalFavorite } from '@/hooks/useFavorites'
 import { SiteFavicon } from '@/components/site-favicon'
 
-export interface HibernationRowProps {
+interface HibernationRowProps {
   item: LocalFavorite
   /** 'manual' = 用户手动冬眠（徽标不带天数）；'auto' = 超过阈值自动冬眠 */
   reason: 'manual' | 'auto'

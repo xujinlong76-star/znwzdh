@@ -55,7 +55,7 @@ const AiFinderDialog = dynamic(
   { ssr: false, loading: () => null },
 )
 
-export interface HomeCapsuleRowProps {
+interface HomeCapsuleRowProps {
   cinemaInitial?: CinemaInitialData
   pluginItems: HubPluginItem[] | null
   showDramaCapsule?: boolean

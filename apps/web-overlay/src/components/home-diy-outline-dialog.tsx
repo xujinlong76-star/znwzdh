@@ -59,7 +59,7 @@ interface OutlineCategoryLike {
   items?: unknown[]
 }
 
-export interface HomeDIYOutlineDialogProps {
+interface HomeDIYOutlineDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   initialTab?: OutlineDialogTab

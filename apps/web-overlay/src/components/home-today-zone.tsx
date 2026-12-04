@@ -100,7 +100,7 @@ function todayLabel(now = new Date()): string {
   return `${get('month')}月${get('day')}日${get('weekday')}`
 }
 
-export interface HomeTodayZoneProps {
+interface HomeTodayZoneProps {
   /** 注入用时刻（毫秒）：只为测试传 fake now；page.tsx 不传，默认当前时刻。 */
   nowMs?: number
 }

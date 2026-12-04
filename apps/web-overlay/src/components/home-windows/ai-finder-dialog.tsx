@@ -92,7 +92,7 @@ function writeRecentHistory(items: string[]) {
   }
 }
 
-export interface AiFinderDialogProps {
+interface AiFinderDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   sceneTrigger?: string | null

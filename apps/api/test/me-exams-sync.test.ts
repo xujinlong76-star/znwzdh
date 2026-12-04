@@ -72,7 +72,7 @@ async function sync(identity: string, payload: Record<string, unknown>) {
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "navhub-exams-"));
   ctx = await createContext(
-    loadConfig({ ...base, sqlitePath: join(dir, "exams.db"), identitySecret: SECRET }),
+    loadConfig({ ...base, sqlitePath: join(dir, "exams.db"), identitySecret: SECRET , identitySignatureStrict: false /* R05 收尾（2026-12-05）：STRICT 默认已改为 true；本文件用 v1 签名，显式钉在兼容窗口。 */}),
   );
   app = await buildServer(ctx);
   await app.ready();

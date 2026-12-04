@@ -127,6 +127,7 @@ beforeAll(async () => {
     bootstrapToken: BOOTSTRAP,
     adminToken: ADMIN_STATIC,
     identitySecret: SECRET,
+    identitySignatureStrict: false, // R05 收尾（2026-12-05）：STRICT 默认已改为 true；本文件用 v1 签名，显式钉在兼容窗口。
     embedding: { model: "none", endpoint: "", dtype: "q8", dim: 512, cacheDir: join(dir, "models"), enabled: false },
     llm: { baseUrl: "https://api.deepseek.com", apiKey: null, model: "deepseek-chat", timeoutMs: 5000 },
     fetch: { timeoutMs: 2000, maxBytes: 262144, maxRedirects: 2, allowPrivateNetworks: false, userAgent: "NavHubBatchBTest/0.1" },

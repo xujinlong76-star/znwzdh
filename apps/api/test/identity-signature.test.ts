@@ -45,7 +45,15 @@ let app: Awaited<ReturnType<typeof buildServer>>;
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "navhub-identity-"));
   ctx = await createContext(
-    loadConfig({ ...base, sqlitePath: join(dir, "identity.db"), identitySecret: SECRET }),
+    loadConfig({
+      ...base,
+      sqlitePath: join(dir, "identity.db"),
+      identitySecret: SECRET,
+      // R05 收尾（2026-12-05）：STRICT 代码默认值已改为 true；本文件路由段测的是
+      // v1 签名本身的接受/拒绝矩阵，故显式钉在兼容窗口。严格模式（v1 → 401、
+      // v2 → 200）由 identity-replay.test.ts（双模式参数化）覆盖。
+      identitySignatureStrict: false,
+    }),
   );
   app = await buildServer(ctx);
   await app.ready();

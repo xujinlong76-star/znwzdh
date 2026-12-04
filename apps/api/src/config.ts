@@ -10,6 +10,7 @@
  *   混合启发式逻辑，保障核心导航与搜索的高可用性（具备完整自动化测试验证保护）。
  */
 
+import { randomBytes } from "node:crypto";
 import type { McpHostConfig } from "@navhub/core";
 
 export type NavHubMode = "lite" | "standard";
@@ -112,16 +113,30 @@ export interface AppConfig {
    */
   identitySecret: string | null;
   /**
-   * 关闭身份签名的 v1 兼容回退（默认 false = 兼容窗口）。
+   * 关闭身份签名的 v1 兼容回退（默认 true = 只认 v2/v3）。
    *
    * v1 签名是恒定值，可被无限重放；v2 引入时间戳 + nonce。代理已全部升级后
    * 置 1，仅接受 v2 三件套——否则攻击者可剥掉 v2 头退回 v1，重放防护形同虚设。
+   * R05（2026-12-05 安全审计）：默认值由 false 改为 true——BFF 代理同时签发
+   * v1/v2/v3 三代头，严格模式只认 v2/v3，代理流程不受影响；仅 v1 的直连
+   * 客户端会被 401，需显式设 NAVHUB_IDENTITY_SIGNATURE_STRICT=0 才能退回兼容窗口。
    */
   identitySignatureStrict: boolean;
+  /**
+   * 生产开放模式的单一显式开关（R04，2026-12-05 安全审计收尾）。
+   *
+   * 置 1 即同时承认两件事：① 回环 publicUrl 下的开放模式（旧开关
+   * NAVHUB_ALLOW_INSECURE_LOCALHOST=1）；② 无签名身份（旧开关
+   * NAVHUB_ALLOW_UNSIGNED_IDENTITY=1）。两个旧开关仍可用（已废弃，见下），
+   * 但新部署只应设这一个；置 1 时启动日志打一条警告（见 loadConfig）。
+   */
+  allowOpenMode: boolean;
   /**
    * 生产开放模式显式承认「身份未签名」（默认 false）。
    * NODE_ENV=production 且 authRequired=false 时，identitySecret 为空且本项未开
    * ⇒ 中枢拒绝启动（见 security-readiness.ts）；内网 / NAS 部署可显式设 1 退回历史行为。
+   * 已废弃：由 NAVHUB_ALLOW_OPEN_MODE=1 替代；保留仅为兼容已按旧开关部署的
+   * 存量环境（仍生效，但启动时打一条迁移警告）。新部署不要再用它。
    */
   allowUnsignedIdentity: boolean;
   /**
@@ -304,6 +319,37 @@ function jsonMode(key: string, fallback: "auto" | "response_format" | "prompt" =
   const v = (process.env[key] ?? "").trim();
   if (v === "auto" || v === "response_format" || v === "prompt") return v;
   return fallback;
+}
+
+/**
+ * R51：`NAVHUB_SESSION_SECRET` 不再有公开弱默认值（旧默认值
+ * `insecure-dev-secret-change-me` 任何人都能查到，用它签发的会话可被伪造）。
+ *
+ *  - 已配置（非空）：直接用（生产仍由 assertSecurityConstraints 校验长度/黑名单）。
+ *  - 未配置 + 生产：拒绝启动（与既有生产守卫同义，此处先抛，错误信息一致）。
+ *  - 未配置 + 测试：返回固定的测试专用值（测试会话是 throwaway 的；215 个测试文件
+ *    与 CI 的 check:generated 都在无该变量时跑 loadConfig，缺失即抛会全红）。
+ *  - 未配置 + 其他（开发/脚本/无头工具）：生成一次性进程内随机密钥并告警——
+ *    会话随进程重启失效，运维看到告警就该去配正式密钥。
+ *
+ * 注意：这不是“默认值换了个值”——除测试外，任何长期运行的部署都必须显式配置，
+ * 否则每次重启都会登出全部用户。Docker entrypoint 在密钥文件缺失时已会生成
+ * 持久密钥文件，生产部署走那条路，不走这里的回退。
+ */
+function resolveSessionSecret(isProd: boolean, isTest: boolean): string {
+  const v = process.env.NAVHUB_SESSION_SECRET?.trim();
+  if (v) return v;
+  if (isProd) {
+    throw new Error(
+      "生产环境必须设置 NAVHUB_SESSION_SECRET（>=32 字符随机串），当前为默认值/过短",
+    );
+  }
+  if (isTest) return "test-only-session-secret-not-for-production-use-32plus";
+  console.warn(
+    "[navhub] 警告：未设置 NAVHUB_SESSION_SECRET，已生成一次性进程内随机密钥；" +
+      "重启后全部会话失效，长期部署请显式配置 >=32 字符随机串。",
+  );
+  return randomBytes(32).toString("base64url");
 }
 
 const INSECURE_SECRETS_BLACKLIST = new Set([
@@ -516,12 +562,13 @@ export function assertSecurityConstraints(
     // 2026-11-09 S-2：公网可访问 + 开放模式一律拒绝启动。
     // 旧行为允许 NAVHUB_ALLOW_INSECURE_PUBLIC=1 把阻断降级成警告，实测这是最常被
     // 「先跑起来再说」滥用的一条；现在要开放模式只能把 publicUrl 改回回环地址并
-    // 显式承认 NAVHUB_ALLOW_INSECURE_LOCALHOST=1。
+    // 显式承认（单一开关 NAVHUB_ALLOW_OPEN_MODE=1；旧开关
+    // NAVHUB_ALLOW_INSECURE_LOCALHOST=1 仍可用但已废弃）。
     if (isProd) {
       throw new Error(
         "生产环境公网部署必须开启鉴权：请设置 NAVHUB_AUTH_REQUIRED=true（并配 NAVHUB_BOOTSTRAP_TOKEN 引导首个 token）。" +
           "若确实是仅本机可访问的部署，把 NAVHUB_PUBLIC_URL 设为 http://localhost:<port> 并显式设置 " +
-          "NAVHUB_ALLOW_INSECURE_LOCALHOST=1；NAVHUB_ALLOW_INSECURE_PUBLIC 已不再能免除该阻断。"
+          "NAVHUB_ALLOW_OPEN_MODE=1（或旧开关 NAVHUB_ALLOW_INSECURE_LOCALHOST=1，已废弃）；NAVHUB_ALLOW_INSECURE_PUBLIC 已不再能免除该阻断。"
       );
     }
     console.warn(
@@ -532,11 +579,12 @@ export function assertSecurityConstraints(
   // 内网 + 开放模式是个人/NAS 部署的合法默认，但当 8787 被直接发布到宿主机时，
   // 这条默认等价于「同网段任何人都能匿名读写管理面」。
   // 2026-11-09 S-2：生产环境下开放模式必须被「有意识地承认」——单靠回环 publicUrl
-  // 不再自动放行，必须显式 NAVHUB_ALLOW_INSECURE_LOCALHOST=1，避免漏配 publicUrl
+  // 不再自动放行，必须显式承认（单一开关 NAVHUB_ALLOW_OPEN_MODE=1；旧开关
+  // NAVHUB_ALLOW_INSECURE_LOCALHOST=1 仍可用但已废弃），避免漏配 publicUrl
   // 就让一次公网暴露静默变成匿名 admin。
   if (isProd && !config.authRequired && isLocalPublic && !allowInsecureLocalhost) {
     throw new Error(
-      "生产环境开放模式需要显式承认：请设置 NAVHUB_ALLOW_INSECURE_LOCALHOST=1（并确认 publicUrl 仅本机可访问）；" +
+      "生产环境开放模式需要显式承认：请设置 NAVHUB_ALLOW_OPEN_MODE=1（或旧开关 NAVHUB_ALLOW_INSECURE_LOCALHOST=1，已废弃），并确认 publicUrl 仅本机可访问；" +
         "或直接开启鉴权 NAVHUB_AUTH_REQUIRED=true（推荐）。"
     );
   }
@@ -544,9 +592,33 @@ export function assertSecurityConstraints(
   if (isProd && !config.authRequired && isLocalPublic) {
     console.warn(
       "[navhub] 警告：开放模式（NAVHUB_AUTH_REQUIRED=0）且 publicUrl 为本机地址——" +
-        "web 网关已按能力白名单拦截匿名管理请求，但直连 8787 的调用方仍拥有全部 scope。" +
+        "web 网关已按能力白名单拦截匿名管理请求，但直连 8787 时匿名等同管理员权限。" +
         "请勿把 8787 直接暴露到公网；公网部署请设 NAVHUB_AUTH_REQUIRED=1 并配置 ≥32 字符的 NAVHUB_IDENTITY_SECRET。"
     );
+  }
+
+  // R48：生产 publicUrl 必须为 https——会话 cookie 的 Secure 标志与 __Secure-
+  // 前缀完全取决于 publicUrl 是否为 https（better-auth 跟 baseURL）。http 的
+  // 生产 publicUrl 会让会话 cookie 可经明文 HTTP 泄露。
+  // 位置刻意在上面三段公网/鉴权校验之后：公网 + 未开鉴权仍先报鉴权错（既有测试
+  // 按此顺序断言），本校验只拦「已开鉴权、但 publicUrl 仍是 http 公网地址」的部署。
+  // 本地回环豁免（loopback 上无明文窃听面；开发/内网调试仍可用 http://localhost）。
+  if (isProd) {
+    let publicIsHttps = false;
+    let publicIsLocalForHttps = false;
+    try {
+      const u = new URL(config.publicUrl);
+      publicIsHttps = u.protocol === "https:";
+      publicIsLocalForHttps = isLocalHostname(u.hostname);
+    } catch {
+      publicIsLocalForHttps = false;
+    }
+    if (!publicIsHttps && !publicIsLocalForHttps) {
+      throw new Error(
+        "生产环境 NAVHUB_PUBLIC_URL 必须以 https:// 开头（会话 cookie 的 Secure 标志依赖它）；" +
+          "本地回环部署除外。当前值：" + config.publicUrl,
+      );
+    }
   }
 
   // 4. CORS 显式通配仍需告警。
@@ -616,14 +688,39 @@ export function loadConfig(overrides: ConfigOverrides = {}): AppConfig {
 
   const isProd = (process.env.NODE_ENV ?? "") === "production";
   const isTest = (process.env.NODE_ENV ?? "") === "test";
+  // R04（2026-12-05 安全审计收尾）：生产开放模式的单一显式开关。
+  // NAVHUB_ALLOW_OPEN_MODE=1 同时承认 S-2 回环开放模式与无签名身份，
+  // 替代 NAVHUB_ALLOW_INSECURE_LOCALHOST / NAVHUB_ALLOW_UNSIGNED_IDENTITY
+  // 两个旧开关。旧开关仍生效（存量部署不因此起不来），但启动时打一条
+  // 迁移警告；新部署只应设新开关。
+  const allowOpenMode = bool("NAVHUB_ALLOW_OPEN_MODE", false);
   const allowInsecureLocalhost = bool("NAVHUB_ALLOW_INSECURE_LOCALHOST", false);
+  const allowUnsignedIdentityLegacy = bool("NAVHUB_ALLOW_UNSIGNED_IDENTITY", false);
+  if (allowInsecureLocalhost) {
+    console.warn(
+      "[navhub] 警告：NAVHUB_ALLOW_INSECURE_LOCALHOST 已废弃，仍生效；请改为单一开关 NAVHUB_ALLOW_OPEN_MODE=1。"
+    );
+  }
+  if (allowUnsignedIdentityLegacy) {
+    console.warn(
+      "[navhub] 警告：NAVHUB_ALLOW_UNSIGNED_IDENTITY 已废弃，仍生效；请改为单一开关 NAVHUB_ALLOW_OPEN_MODE=1。"
+    );
+  }
+  if (allowOpenMode) {
+    console.warn(
+      "[navhub] 警告：NAVHUB_ALLOW_OPEN_MODE=1 已显式开启生产开放模式——匿名请求等同管理员权限、" +
+        "无签名身份可自称任意 userId/anonId；仅限回环/内网部署，切勿暴露到公网；" +
+        "公网部署请改设 NAVHUB_AUTH_REQUIRED=1 并配置 ≥32 字符的 NAVHUB_IDENTITY_SECRET。"
+    );
+  }
 
   const base: AppConfig = {
     mode,
     port: process.env.NAVHUB_PORT ? num("NAVHUB_PORT", 8787) : num("PORT", 8787),
     host: env("NAVHUB_HOST", env("HOST", "0.0.0.0")),
     publicUrl: env("NAVHUB_PUBLIC_URL", "http://localhost:8787"),
-    sessionSecret: env("NAVHUB_SESSION_SECRET", "insecure-dev-secret-change-me"),
+    // R51：无公开弱默认值；显式 overrides 优先，其次按环境解析（见 resolveSessionSecret）。
+    sessionSecret: overrides.sessionSecret ?? resolveSessionSecret(isProd, isTest),
     adminToken: process.env.NAVHUB_ADMIN_TOKEN?.trim() || null,
     sqlitePath: env("NAVHUB_SQLITE_PATH", env("NAVHUB_DB_PATH", "./data/navhub.db")),
     databaseUrl: process.env.NAVHUB_DATABASE_URL || null,
@@ -679,8 +776,9 @@ export function loadConfig(overrides: ConfigOverrides = {}): AppConfig {
     authRequired: bool("NAVHUB_AUTH_REQUIRED", isProd),
     bootstrapToken: process.env.NAVHUB_BOOTSTRAP_TOKEN || null,
     identitySecret: process.env.NAVHUB_IDENTITY_SECRET || null,
-    identitySignatureStrict: bool("NAVHUB_IDENTITY_SIGNATURE_STRICT", false),
-    allowUnsignedIdentity: bool("NAVHUB_ALLOW_UNSIGNED_IDENTITY", false),
+    identitySignatureStrict: bool("NAVHUB_IDENTITY_SIGNATURE_STRICT", true),
+    allowOpenMode,
+    allowUnsignedIdentity: allowUnsignedIdentityLegacy,
     internalToken: process.env.NAVHUB_INTERNAL_TOKEN?.trim() || null,
     // 默认值刻意保持历史口径：只有显式配置才改变限流强度
     rateLimitMax: num("NAVHUB_RATE_LIMIT_MAX", process.env.NODE_ENV === "test" ? 10_000 : 300),
@@ -731,17 +829,19 @@ export function loadConfig(overrides: ConfigOverrides = {}): AppConfig {
     llmQuota: { ...base.llmQuota, ...(overrides.llmQuota ?? {}) },
     search: { ...base.search, ...(overrides.search ?? {}) },
   };
-  assertSecurityConstraints(finalConfig, isProd, allowInsecureLocalhost);
+  // R04：单一开关 NAVHUB_ALLOW_OPEN_MODE=1 同时满足 S-2 回环承认闸门；
+  // 旧开关 NAVHUB_ALLOW_INSECURE_LOCALHOST=1 仍按别名计入（已废弃）。
+  assertSecurityConstraints(finalConfig, isProd, allowInsecureLocalhost || allowOpenMode);
 
-  // 开发开放模式明示风险：非生产、非测试且未开鉴权时，匿名身份默认持有
-  // read/write/admin 全部 scope，且未配 NAVHUB_IDENTITY_SECRET 时任何请求
-  // 可自称任意身份；仅限本机回环开发使用，切勿把 8787 暴露到局域网或公网。
+  // 开发开放模式明示风险：非生产、非测试且未开鉴权时，匿名等同管理员权限，
+  // 且未配 NAVHUB_IDENTITY_SECRET 时任何请求可自称任意身份；仅限本机回环开发使用，
+  // 切勿把 8787 暴露到局域网或公网。
   // 生产部署请设 NAVHUB_AUTH_REQUIRED=1 并配置 ≥32 字符的 NAVHUB_IDENTITY_SECRET。
   // （生产侧的拒绝启动由 assertSecurityConstraints / assertIdentitySecurity 负责，
   // 这里只在开发模式把风险写进启动日志，避免「默认开放」被静默当成安全。）
   if (!isProd && !isTest && !finalConfig.authRequired) {
     console.warn(
-      "[navhub] 警告：开放模式（NAVHUB_AUTH_REQUIRED=false）——匿名请求默认拥有 read/write/admin 全部 scope，" +
+      "[navhub] 警告：开放模式（NAVHUB_AUTH_REQUIRED=false）——匿名请求等同管理员权限，" +
         "且未配置 NAVHUB_IDENTITY_SECRET 时任何请求可自称任意身份；仅限本机开发使用，请勿把 8787 暴露到局域网或公网；" +
         "生产部署请设 NAVHUB_AUTH_REQUIRED=1 并配置 ≥32 字符的 NAVHUB_IDENTITY_SECRET。"
     );

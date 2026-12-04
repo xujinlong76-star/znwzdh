@@ -13,7 +13,7 @@ export const COPILOT_OPEN_EVENT = 'open-ai-copilot'
 export const AI_STUDIO_OPEN_EVENT = 'open-ai-plugin-studio'
 
 /** 谁唤起的抽屉：只用于观测与回归定位，不参与业务分支 */
-export type CopilotOpenSource = 'keyboard' | 'spotlight' | 'preset' | 'programmatic' | 'external'
+type CopilotOpenSource = 'keyboard' | 'spotlight' | 'preset' | 'programmatic' | 'external'
 
 const OPEN_SOURCES: readonly CopilotOpenSource[] = ['keyboard', 'spotlight', 'preset', 'programmatic', 'external']
 
@@ -24,7 +24,7 @@ export interface CopilotOpenDetail {
   source?: CopilotOpenSource
 }
 
-export interface AiStudioOpenDetail {
+interface AiStudioOpenDetail {
   prompt?: string
 }
 

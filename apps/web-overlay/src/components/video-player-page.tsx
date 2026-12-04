@@ -1187,6 +1187,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                             variant="ghost"
                             size="icon"
                             title="画中画 / 悬浮小窗"
+                            className="max-md:hidden"
                             onClick={() => {
                                 if (selectedVideo) {
                                     openGlobalVideo(selectedVideo)
@@ -1200,6 +1201,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                             variant="ghost"
                             size="icon"
                             title="快捷键指南 (?)"
+                            className="max-md:hidden"
                             onClick={() => setShowShortcutHelp(true)}
                         >
                             <Keyboard className="w-4 h-4 text-muted-foreground" />

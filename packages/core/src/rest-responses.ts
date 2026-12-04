@@ -2612,25 +2612,31 @@ export interface ResponseSchemaBinding {
  * ------------------------------------------------------------------ */
 
 /**
- * 错误响应契约。
+ * 错误响应契约（2026-12-03 P1-1 收敛后口径）。
  *
- * 兼容口径：`error` 仍是字符串——前端与 BFF 里大量 `data.error || "..."` 在直接读它。
- * 一次改成嵌套对象会让所有存量调用方拿到 `[object Object]`，所以新增字段并列扩展：
+ * 统一契约：每个错误响应（status>=400）必含 ok/code/message/requestId/retryable，
+ * 由 API 侧归一化钩子与助手原生形状共同保证（守卫 error-envelope-guard.test.ts）。
+ * 兼容口径：`error` 仍是字符串——前端与 BFF 里大量 `data.error || "..."` 在直接读它，
+ * 一次改成嵌套对象会让所有存量调用方拿到 `[object Object]`；其值保留各家族原样
+ * （包络家族 = 机器码、旧家族 = 人话），新客户端分支读 `code`、展示读 `message`。
  *   - `code`：稳定错误码（客户端按它分支，而不是匹配中文文案）
- *   - `requestId`：Fastify 请求 id，报障时把它交给运维即可定位日志
- *   - `details`：校验 issue 等结构化细节（旧路由里的 `detail` 继续保留）
+ *   - `message`：给人看的文案（新客户端优先读它展示）
+ *   - `requestId`：与 x-request-id 响应头、日志同源，报障时交给运维即可定位
+ *   - `details`：校验 issue 等结构化细节（旧路由里的 `detail` 同值双写）
  *   - `retryable`：明确「重试是否有意义」，避免客户端对所有 5xx 盲目重试
  *
  * looseObject 是因为历史路由会附带 `siteId` / `existingSiteId` 这类上下文；
  * 它们不是统一契约的一部分，但也不该让文档与实现互相否认。
+ * 例外：/api/auth/* 的 better-auth 原生错误为第三方直写响应，不套本契约。
  */
 export const ErrorResponse = z.looseObject({
-  error: z.string().describe("错误信息（兼容字段：存量客户端直接读这个字符串）"),
-  code: z.string().optional().describe("稳定错误码（如 INVALID_ARGUMENT / NOT_FOUND / INTERNAL_ERROR）"),
-  message: z.string().optional().describe("错误信息（与 error 同值；新客户端优先读它）"),
-  requestId: z.string().optional().describe("请求 id，用于在日志中定位同一次失败"),
+  ok: z.literal(false).describe("恒为 false（错误响应标记）"),
+  error: z.string().describe("历史兼容字段：存量客户端直接读这个字符串（包络家族为机器码、旧家族为人话）"),
+  code: z.string().describe("稳定错误码（如 BAD_REQUEST / NOT_FOUND / INTERNAL_ERROR），分支判断读它"),
+  message: z.string().describe("错误信息（给人看的文案；新客户端优先读它展示）"),
+  requestId: z.string().describe("请求 id，与 x-request-id 响应头一致，用于在日志中定位同一次失败"),
   details: z.unknown().optional().describe("结构化细节（字段校验 issues 等）"),
-  retryable: z.boolean().optional().describe("是否值得重试（false 时客户端不应自动重试）"),
+  retryable: z.boolean().describe("是否值得重试（false 时客户端不应自动重试）"),
 });
 
 /** GET /api/admin/ai/prices：模型单价簿 + 旧版单一价回落值 */

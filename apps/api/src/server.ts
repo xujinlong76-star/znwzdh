@@ -27,7 +27,7 @@ import { INTERNAL_TOKEN_HEADER, isInternalTraffic } from "./internal-traffic.ts"
 import { buildOpenApiDoc, renderDocsHtml, type RouteEntry } from "./openapi.ts";
 import { installOutboundObserver, recordHttpMetric } from "./metrics.ts";
 import { invalidateSnapshotCache } from "./storage.ts";
-import { buildErrorEnvelope, isRetryableStatus } from "./error-envelope.ts";
+import { buildCompatErrorBody, buildErrorEnvelope, isRetryableStatus, normalizeErrorBody, requestIdOf } from "./error-envelope.ts";
 import {
   ANONYMOUS_IDENTITY,
   bearerOf,
@@ -375,6 +375,19 @@ export async function buildServer(ctx: AppContext) {
     }));
   });
 
+  // 错误体归一化（2026-12-03 P1-1）：status>=400 的对象型响应体在序列化前
+  // 补齐统一契约（ok/code/message/requestId/retryable，error 兼容字段保留原值）。
+  // 这是存量 inline 形状（{error} / {ok:false,error} 等）的收敛点：新路由
+  // 即使误写旧形状，出口仍是统一契约；守卫见 test/error-envelope-guard.test.ts。
+  // 只补缺失字段、加法兼容；hijack 的原始响应（better-auth、SSE）不经序列化，不受影响。
+  app.addHook("preSerialization", async (_req, reply, payload) => {
+    if (reply.statusCode < 400) return payload;
+    if (payload === null || typeof payload !== "object" || Array.isArray(payload) || Buffer.isBuffer(payload)) {
+      return payload;
+    }
+    return normalizeErrorBody(payload as Record<string, unknown>, reply.statusCode, requestIdOf(reply));
+  });
+
   /* ---------------------------- OpenAPI 路由收集 ---------------------------- */
 
   /**
@@ -576,7 +589,7 @@ export async function buildServer(ctx: AppContext) {
               .catch(() => {
                 // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
               });
-            reply.code(403).send({ error: PERSONAL_WRITE_DENIED_MESSAGE });
+            reply.code(403).send(buildCompatErrorBody({ status: 403, message: PERSONAL_WRITE_DENIED_MESSAGE, requestId: requestIdOf(reply) }));
             return;
           }
           void ctx.repo.touchApiToken(openRecord.id).catch(() => {
@@ -631,7 +644,7 @@ export async function buildServer(ctx: AppContext) {
       // public 路由匿名放行（开放模式行为不变；鉴权模式下持票挂载见下）
       if (required === "public") return;
       void auditAuthFailure("auth.missing_token", "缺少 Bearer token，要求 " + required);
-      return reply.code(401).send({ error: "缺少 Bearer token（该路由要求 " + required + " 权限）" });
+      return reply.code(401).send(buildCompatErrorBody({ status: 401, message: "缺少 Bearer token（该路由要求 " + required + " 权限）", requestId: requestIdOf(reply) }));
     }
 
     // 引导 token / 管理端凭据：内存比对，视同 admin。
@@ -657,13 +670,13 @@ export async function buildServer(ctx: AppContext) {
       // 身份路由仍会被 identityAllowed 拦下）；管理面保持 401 + 审计。
       if (required === "public") return;
       void auditAuthFailure("auth.invalid_token", "token 无效 / 已过期 / 已吊销");
-      return reply.code(401).send({ error: "token 无效或已过期" });
+      return reply.code(401).send(buildCompatErrorBody({ status: 401, message: "token 无效或已过期", requestId: requestIdOf(reply) }));
     }
     const tokenScopes = parseScopes(Array.isArray(record.scopes) ? record.scopes.join(",") : String(record.scopes ?? ""));
     // public 路由不做 scope 门槛：任意有效 token 挂载身份（供 identityAllowed 区分匿名与持票用户）
     if (required !== "public" && !scopeSatisfies(tokenScopes, required)) {
       void auditAuthFailure("auth.scope_denied", "需要 " + required + "，当前 " + tokenScopes.join(","), record.id);
-      return reply.code(403).send({ error: "token 的 scope 不足以执行该操作（需要 " + required + "，当前 " + tokenScopes.join(",") + "）" });
+      return reply.code(403).send(buildCompatErrorBody({ status: 403, message: "token 的 scope 不足以执行该操作（需要 " + required + "，当前 " + tokenScopes.join(",") + "）", requestId: requestIdOf(reply) }));
     }
 
     // 鉴权通过：写入真实身份，审计从这一刻起记录「谁」而不是笼统的 "api"
@@ -694,9 +707,7 @@ export async function buildServer(ctx: AppContext) {
         "个人令牌不得触达实例级写面：" + req.url,
         record.id,
       );
-      return reply.code(403).send({
-        error: PERSONAL_WRITE_DENIED_MESSAGE,
-      });
+      return reply.code(403).send(buildCompatErrorBody({ status: 403, message: PERSONAL_WRITE_DENIED_MESSAGE, requestId: requestIdOf(reply) }));
     }
 
     void ctx.repo.touchApiToken(record.id).catch(() => {
@@ -739,7 +750,7 @@ export async function buildServer(ctx: AppContext) {
     });
     req.identitySignature = verdict;
     if (!verdict.ok) {
-      return reply.code(401).send({ error: "身份签名缺失或无效" });
+      return reply.code(401).send(buildCompatErrorBody({ status: 401, message: "身份签名缺失或无效", requestId: requestIdOf(reply) }));
     }
   });
 

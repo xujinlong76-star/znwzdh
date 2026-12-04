@@ -80,18 +80,32 @@ export function stepShortLabel(label: string): string {
   return label.replace(/^第[一二三四五六七八九十百]+步[：:]\s*/, '').trim() || label
 }
 
-/** 搜索命中：标题/说明/intro/步骤名/分类名，大小写与全半角不敏感即可（中文无需分词） */
-export function matchesSceneQuery(scene: HubSceneSummary, rawQuery: string): boolean {
-  const q = rawQuery.trim().toLowerCase()
+/** 搜索命中：标题/说明/intro/步骤名/分类名/成本/门槛，大小写与全半角不敏感即可（中文无需分词） */
+export function matchesSceneQuery(scene: Pick<HubSceneSummary, 'id' | 'group' | 'title' | 'description' | 'intro' | 'stepLabels' | 'cost' | 'level'>, rawQuery: string): boolean {
+  const q = normalizeQuery(rawQuery)
   if (!q) return true
+  const cost = costLabel(scene.cost)
+  const level = levelLabel(scene.level)
   const haystack = [
+    scene.id,
     scene.title,
     scene.description,
     scene.intro,
     ...scene.stepLabels,
     groupTitle(groupOfScene(scene)),
+    cost,
+    level,
+    // 用户搜的是意图，不是我们的小标题：把「免费」「新手」这类说法也铺进检索面，
+    // 否则搜「免费」永远命中不了成本口径里的「含免费方案」以外的场景。
+    scene.cost === 'free' || scene.cost === 'mixed' ? '免费' : null,
+    scene.level === 'starter' || scene.level === 'quick' ? '新手 小白' : null,
   ]
+    .filter((x): x is string => Boolean(x))
     .join(' ')
-    .toLowerCase()
-  return haystack.includes(q)
+  return normalizeQuery(haystack).includes(q)
+}
+
+/** 全半角、大小写、空格都不该影响「搜得到」：ＰＰＴ 与 ppt、make ppt 与 makeppt 视为同一个词 */
+function normalizeQuery(input: string): string {
+  return input.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
 }

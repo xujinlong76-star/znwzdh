@@ -13,7 +13,7 @@
  */
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
-import { basename, join, resolve, sep } from "node:path";
+import { basename, resolve, sep } from "node:path";
 
 /** 单图体积上限（与 check-public-asset-size 的 brandIconAnyKb=120 同口径） */
 export const SCREENSHOT_MAX_BYTES = 120 * 1024;
@@ -134,7 +134,9 @@ export async function storeScreenshotAsset(
     throw new ScreenshotValidationError("bad_site_id", `站点 id 不可作资产文件名：${siteId}`);
   }
   await mkdir(dir, { recursive: true });
-  const tmp = join(dir, `.tmp-${fileName}-${process.pid}`);
+  // tmp 由已收容的 full 派生（同目录、同名加后缀），不直接拼 fileName——
+  // 否则 tmp 路径绕过 containedAssetPath，CodeQL 184 仍判路径注入。
+  const tmp = `${full}.tmp-${process.pid}`;
   await writeFile(tmp, buf);
   await rename(tmp, full);
   return { assetKey: screenshotAssetKey(fileName), fileName };

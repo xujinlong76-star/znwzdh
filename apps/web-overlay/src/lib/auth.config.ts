@@ -149,6 +149,16 @@ if (IS_PRODUCTION && !IS_NEXT_BUILD && !explicitSecret) {
   )
 }
 
+// 启动期可观测告警：生产运行期未配置白名单时管理员入口 fail-closed 拒绝全部请求，
+// 必须在启动日志里看得见，而不是等运维被锁死才发现（P0-3 口径；P2 重写时一度丢失，
+// 由 admin-guard.test.ts 的守卫断言发现后恢复）。
+if (IS_PRODUCTION && !IS_NEXT_BUILD && ADMIN_IDS.length === 0) {
+  console.warn(
+    '[navhub] 未配置 NAVHUB_ADMIN_IDS：管理员入口将拒绝全部请求（fail-closed）。' +
+      '部署前请设置 NAVHUB_ADMIN_IDS=github登录名或邮箱（逗号分隔），或改用凭证管理员登录。'
+  )
+}
+
 export const authSecret = explicitSecret || DEV_FALLBACK_SECRET
 
 if (!process.env.AUTH_SECRET) {

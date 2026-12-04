@@ -16,39 +16,59 @@
  * 只有最后一节「口径唯一性」刻意做源码断言，防止有人再往 admin-guard 里塞第二份
  * 白名单副本。改实现需同步本文件。
  *
- * 为什么 mock next-auth：本仓 vitest 跑在 node 环境，next-auth 在 pnpm store 里解析
- * `next/server` 会直接抛 "Cannot find module"（同目录 admin-auth-source-guard.test.ts
- * 也据此只做源码守卫）。这里只替换 NextAuth 工厂与两个 provider，让真实的
- * verifyAdminSession / requireAdmin 逻辑在受控 session 下跑起来。
+ * 会话注入方式（ADR-0012 P2 之后）：verifyAdminSession 不再调用进程内的 next-auth
+ * `auth()`，而是读请求 cookie 后经 HTTP 问 apps/api 的 `GET /api/auth-nh/session`。
+ * 因此这里 mock `next/headers`（给 cookie）与全局 `fetch`（给端点响应），让真实的
+ * verifyAdminSession / requireAdmin 逻辑在受控 session 下跑起来；吊销核对走
+ * server/hub 的 hubSessionRevoked，mock 为「未吊销」。
+ * （旧版 mock 的是 next-auth 工厂，P2 后注入路径已死、7 条断言在 main 上恒失败，
+ * 依赖清理线核查 next-auth 残留时发现并按新架构重写注入，断言本身未改。）
  */
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-/** 受控 session：verifyAdminSession 内部调用 auth() 时读它 */
+/** 受控 session：mock 的 fetch 端点按它返回 /api/auth-nh/session 响应 */
 const SESSION = vi.hoisted(() => ({
   current: null as null | { user?: Record<string, unknown> },
 }))
 
-vi.mock('next-auth', () => ({
-  default: () => ({
-    auth: async () => SESSION.current,
-    handlers: { GET: () => {}, POST: () => {} },
-  }),
+const mocks = vi.hoisted(() => ({
+  headers: vi.fn(),
+  fetch: vi.fn(),
 }))
-vi.mock('next-auth/providers/github', () => ({
-  default: (o: Record<string, unknown>) => ({ ...o, id: 'github' }),
-}))
-vi.mock('next-auth/providers/credentials', () => ({
-  default: (o: Record<string, unknown>) => ({ ...o, id: 'credentials' }),
-}))
+
+vi.mock('next/headers', () => ({ headers: mocks.headers }))
 vi.mock('../src/lib/server/hub', () => ({
   hubSessionRevoked: vi.fn(async () => false),
 }))
-vi.mock('../src/lib/session-governance', () => ({
-  readRequestSessionGovernance: vi.fn(async () => ({ sid: 'test-session-sid', issuedAt: 1, passwordVersion: 0 })),
-}))
+
+/** 按 SESSION.current 布置 cookie 与端点响应（null → 无 cookie / 端点 401） */
+function installSessionMocks() {
+  const session = SESSION.current
+  mocks.headers.mockResolvedValue(
+    new Headers(session ? { cookie: 'better-auth.session_token=test-token' } : {})
+  )
+  mocks.fetch.mockImplementation(async () => {
+    if (!session?.user) {
+      return { ok: false, status: 401, json: async () => ({ error: '未授权' }) }
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        userId: session.user!.id,
+        email: session.user!.email ?? null,
+        name: session.user!.name ?? null,
+        sid: 'test-session-sid',
+        issuedAt: 1,
+        passwordVersion: 0,
+      }),
+    }
+  })
+  vi.stubGlobal('fetch', mocks.fetch)
+}
 
 type GuardModule = typeof import('../src/lib/admin-guard')
 
@@ -73,6 +93,7 @@ type LoadOptions = {
 async function loadGuard(opts: LoadOptions): Promise<GuardModule> {
   vi.resetModules()
   SESSION.current = opts.session ?? null
+  installSessionMocks()
   setEnv('NAVHUB_ADMIN_IDS', opts.adminIds)
   setEnv('NEXT_PHASE', opts.nextPhase)
   setEnv('NODE_ENV', opts.nodeEnv)
@@ -93,6 +114,7 @@ afterEach(() => {
   setEnv('NODE_ENV', savedNodeEnv)
   for (const k of savedKeys) setEnv(k, undefined)
   SESSION.current = null
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
   vi.resetModules()
 })

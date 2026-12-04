@@ -206,6 +206,18 @@ console.log("[vendor] applied overlay: " + overlayCounter.count + " files");
 // 不修剪会让 vendored 产物里 middleware/proxy 并存（Next 16 直接报错）。
 // .eslintrc.json：ESLint 已迁扁平配置（eslint.config.mjs，见 next-lint-to-eslint-cli
 // codemod），上游的 eslintrc 属陈旧格式；ESLint 9+ 本身不读它，修剪只为避免歧义。
+// next-auth 残留（ADR-0012 迁移收尾，2026-12-04）：认证已迁 better-auth（宿主在
+// apps/api，overlay 的 [...nextauth]/route.ts 只做转发），上游 auth.ts/config.ts/
+// user-nav.tsx/next-auth.d.ts 仍 import 已移除的 next-auth 包——无任何引用者
+// （实测 import 扫描 0 命中），留着只让前端 tsc 报 11 个 TS2307。修剪后 tsc 归零。
+// registry 未用库存（2026-12-04 依赖清理）：上游 registry/new-york/ui 里 13 个组件
+// （accordion/aspect-ratio/collapsible/context-menu/hover-card/menubar/
+// navigation-menu/radio-group/slider/toggle-group/drawer/carousel/resizable）
+// 在 overlay+vendor 全量树中 0 引用（app 只用 button/dialog/sheet 等在册组件），
+// 它们是 10 个 @radix-ui 包 + vaul + embla-carousel-react + react-resizable-panels
+// 的唯一引用者；组件与依赖一并退场，日后要用从 shadcn 重新生成即可。
+// json-editor.tsx：上游残留（eslint VENDOR_ONLY 已登记），0 引用，是
+// @monaco-editor/react 的唯一引用者，随 monaco 依赖一并退场。
 for (const rel of [
   "_worker.js",
   "wrangler.toml",
@@ -221,6 +233,24 @@ for (const rel of [
   "functions",
   "src/middleware.ts",
   ".eslintrc.json",
+  "src/app/api/auth/[...nextauth]/auth.ts",
+  "src/app/api/auth/[...nextauth]/config.ts",
+  "src/components/admin/user-nav.tsx",
+  "src/types/next-auth.d.ts",
+  "src/registry/new-york/ui/accordion.tsx",
+  "src/registry/new-york/ui/aspect-ratio.tsx",
+  "src/registry/new-york/ui/collapsible.tsx",
+  "src/registry/new-york/ui/context-menu.tsx",
+  "src/registry/new-york/ui/hover-card.tsx",
+  "src/registry/new-york/ui/menubar.tsx",
+  "src/registry/new-york/ui/navigation-menu.tsx",
+  "src/registry/new-york/ui/radio-group.tsx",
+  "src/registry/new-york/ui/slider.tsx",
+  "src/registry/new-york/ui/toggle-group.tsx",
+  "src/registry/new-york/ui/drawer.tsx",
+  "src/registry/new-york/ui/carousel.tsx",
+  "src/registry/new-york/ui/resizable.tsx",
+  "src/components/ui/json-editor.tsx",
 ]) {
   const p = join(TARGET, rel);
   if (existsSync(p)) rmSync(p, { recursive: true, force: true });

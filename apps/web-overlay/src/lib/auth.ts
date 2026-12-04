@@ -170,13 +170,41 @@ interface RemoteSession {
  *
  * fail-closed：无 cookie / 非 2xx / 解析失败 / 字段缺失 一律返回 null，
  * 由 verifyAdminSession 转成 401。**绝不**在失败时放行。
+ *
+ * 两步读（方案 B，2026-12-04 400 轮；与 readServerSession / proxy.ts 的
+ * fetchAdminUser 同构，见 auth-server-session.ts 文件头）：
+ * 治理端点 `GET /api/auth-nh/session` 要求 `x-navhub-subject` 头与 cookie 的
+ * 会话 user.id 做常量时间比对（`readSessionGovernance` 的 `sameIdentity` 断言，
+ * 缺头按不匹配 fail-closed）。单步读拿不到 subject——Web 侧在读到会话之前
+ * 不可能知道 user.id，所以原来恒 401、verifyAdminSession 恒 401，34 条管理
+ * API 路由在无签名网关部署上全灭。修正不是放宽 API 侧（方案 A 未裁决前不动），
+ * 而是 Web 侧补一步：① 先调 better-auth 原生 `GET /api/auth/get-session`
+ * （同一 cookie、同一 API 宿主、服务端到服务端），拿 user.id 作为 subject
+ * 声称值——该 id 是 API 自己对该 cookie 的会话判定，不是浏览器可控输入；
+ * ② 再带 `x-navhub-subject` 调治理端点，API 侧断言照常执行；③ Web 侧再
+ * 交叉核对治理端点返回的 userId 必须等于第一步的 id，否则按串号处理返回 null。
+ * 两步之间会话被吊销/轮换 → 第二步 401 → null，fail-closed。
  */
 async function readRemoteSession(cookie: string): Promise<RemoteSession | null> {
   if (!cookie) return null
   try {
-    const res = await fetch(apiBase() + '/api/auth-nh/session', {
+    // 第一步：原生会话端点拿 user.id（subject 声称值）。
+    const nativeRes = await fetch(apiBase() + '/api/auth/get-session', {
       method: 'GET',
       headers: { cookie, accept: 'application/json' },
+      cache: 'no-store',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!nativeRes.ok) return null
+    const nativeData = (await nativeRes.json()) as { user?: { id?: unknown } } | null
+    const subject = nativeData?.user?.id
+    if (typeof subject !== 'string' || !subject) return null
+
+    // 第二步：带 subject 调治理端点；API 侧 sameIdentity 断言照常执行。
+    const res = await fetch(apiBase() + '/api/auth-nh/session', {
+      method: 'GET',
+      headers: { cookie, 'x-navhub-subject': subject, accept: 'application/json' },
       cache: 'no-store',
       redirect: 'manual',
       signal: AbortSignal.timeout(5000),
@@ -184,6 +212,8 @@ async function readRemoteSession(cookie: string): Promise<RemoteSession | null> 
     if (!res.ok) return null
     const data = (await res.json()) as RemoteSession
     if (typeof data.userId !== 'string' || !data.userId) return null
+    // Web 侧交叉核对：治理端点说的用户必须就是第一步拿到的那个人。
+    if (data.userId !== subject) return null
     return data
   } catch {
     return null

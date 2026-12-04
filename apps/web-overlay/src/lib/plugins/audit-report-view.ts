@@ -9,7 +9,7 @@ import type { HubPluginAuditReport } from '@/lib/navhub-api'
  * 不是 0 分也不是满分；只有 level === 'safe' 才能叫“优良 (Verified)”。
  */
 
-export type AuditLevel = 'safe' | 'low_risk' | 'medium_risk' | 'high_risk'
+type AuditLevel = 'safe' | 'low_risk' | 'medium_risk' | 'high_risk'
 export type AuditLevelTone = 'good' | 'ok' | 'warn' | 'bad'
 
 export const AUDIT_LEVEL_LABELS: Record<AuditLevel, { label: string; tone: AuditLevelTone }> = {
@@ -72,7 +72,7 @@ export function auditLevelToneClasses(level: string): {
   return { label, tone, ...AUDIT_LEVEL_TONE_CLASSES[tone] }
 }
 
-export type AuditDimensionKey = 'security' | 'availability' | 'compliance' | 'relevance'
+type AuditDimensionKey = 'security' | 'availability' | 'compliance' | 'relevance'
 
 export const AUDIT_DIMENSION_LABELS: Record<AuditDimensionKey, string> = {
   security: '静态安全沙箱',
@@ -88,14 +88,14 @@ export const AUDIT_DIMENSION_KEYS: AuditDimensionKey[] = [
   'relevance',
 ]
 
-export interface AuditDimensionView {
+interface AuditDimensionView {
   key: AuditDimensionKey
   label: string
   /** null = 该维度本次未测量（不是 0 分，更不是满分） */
   score: number | null
 }
 
-export interface AuditCheckView {
+interface AuditCheckView {
   name: string
   passed: boolean
   /** 本次没跑这一项：既不是通过也不是不通过 */

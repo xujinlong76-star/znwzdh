@@ -221,6 +221,13 @@ for (const rel of [
   "functions",
   "src/middleware.ts",
   ".eslintrc.json",
+  // P2（ADR-0012）后 next-auth 已全清，但上游 tarball 仍带三个 next-auth 时代孤儿
+  // （auth.ts / config.ts 挂在 [...nextauth] 路由目录、user-nav.tsx 引 next-auth/react）。
+  // overlay 没有同名文件覆写，vendor 每次都会从上游复活它们，tsc 直接 TS2307/TS2664/TS7031
+  // 全红（2026-12-04 CI web-typecheck 红根因）。这里按 6b 语义修剪为上游陈旧产物。
+  "src/app/api/auth/[...nextauth]/auth.ts",
+  "src/app/api/auth/[...nextauth]/config.ts",
+  "src/components/admin/user-nav.tsx",
 ]) {
   const p = join(TARGET, rel);
   if (existsSync(p)) rmSync(p, { recursive: true, force: true });

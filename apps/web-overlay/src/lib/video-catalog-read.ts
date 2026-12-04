@@ -47,7 +47,7 @@ import {
 } from "@/lib/video-catalog-paths";
 import type { NavigationData, NavigationItem } from "@/types/navigation";
 
-export type VideoReadMode = "shard" | "doc";
+type VideoReadMode = "shard" | "doc";
 
 export function videoReadMode(env: Record<string, string | undefined> = process.env): VideoReadMode {
   const raw = (env.NAVHUB_VIDEOS_READ_MODE ?? "").trim().toLowerCase();
@@ -146,7 +146,7 @@ async function readShard(entry: VideoIndexCategory, sourceVersion: number): Prom
   return raw.category;
 }
 
-export interface VideoCatalogLoad {
+interface VideoCatalogLoad {
   data: NavigationData;
   mode: VideoReadMode;
   sourceVersion: number | null;
@@ -217,7 +217,7 @@ export async function loadVideoCatalog(): Promise<VideoCatalogLoad> {
   };
 }
 
-export interface VideoCategoryHit {
+interface VideoCategoryHit {
   category: NavigationItem;
   sourceVersion: number;
 }

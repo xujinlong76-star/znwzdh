@@ -2649,7 +2649,28 @@ export const AdminAiPricesResponse = z.looseObject({
   legacyUnitPriceRmb: z.number().nullable(),
 });
 
+/**
+ * better-auth 会话读取（GET /api/auth-nh/session，DS1204-B9 补绑）：
+ * 已登录返回 {session, user}，未登录走 401 错误包络（不在本契约内）。
+ * 字段由 better-auth 决定，只钉死前端消费的核心字段，其余 loose 透传。
+ */
+export const AuthSessionResponse = z.looseObject({
+  session: z.looseObject({
+    id: z.string(),
+    userId: z.string(),
+    expiresAt: z.string(),
+  }),
+  user: z.looseObject({
+    id: z.string(),
+    name: z.string(),
+    email: z.string(),
+    emailVerified: z.boolean(),
+  }),
+});
+
 export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
+  // better-auth 会话读取：已登录 200 {session,user}，未登录 401 包络
+  "GET /api/auth-nh/session": { schema: AuthSessionResponse, name: "AuthSessionResponse" },
   "GET /api/health": { schema: HealthResponse, name: "HealthResponse" },
   "GET /api/search": { schema: SearchResponse, name: "SearchResponse" },
   // POST 与 GET 共用同一处理器，必须共用同一份契约，否则两边会各自漂移

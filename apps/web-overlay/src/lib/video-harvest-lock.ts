@@ -20,14 +20,14 @@ import { isVersionConflict } from '@/lib/video-write-guard'
 
 const LOCK_PATH = 'data/video-harvest-lock.json'
 
-export interface HarvestLeaseDoc {
+interface HarvestLeaseDoc {
   version: 1
   owner: string
   expiresAt: number
   savedAt: number
 }
 
-export interface LeaseOutcome {
+interface LeaseOutcome {
   success: boolean
   /** true = CAS 能力缺失或中枢不可达，本次只受进程内锁保护 */
   degraded?: boolean

@@ -82,7 +82,7 @@ export async function runPolicyHarvest(
   }
 }
 
-export interface AutonomousCycleOutcome {
+interface AutonomousCycleOutcome {
   ok: boolean
   conflict?: boolean
   attempts?: number
@@ -143,7 +143,7 @@ export async function runAutonomousCycle(options: {
   }
 }
 
-export interface HarvestIndexNowResult {
+interface HarvestIndexNowResult {
   submitted: number
   error?: string
 }

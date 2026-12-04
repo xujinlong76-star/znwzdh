@@ -8,7 +8,7 @@
 import type { NavigationData } from '@/types/navigation'
 import { chapterStartSec } from '@/types/navigation'
 
-export interface ConceptGraphNode {
+interface ConceptGraphNode {
   id: string
   label: string
   type: 'concept' | 'course' | 'chapter' | 'domain'
@@ -22,7 +22,7 @@ export interface ConceptGraphNode {
   }
 }
 
-export interface ConceptGraphEdge {
+interface ConceptGraphEdge {
   id: string
   source: string
   target: string

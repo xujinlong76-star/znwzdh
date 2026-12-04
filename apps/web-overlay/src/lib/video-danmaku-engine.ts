@@ -1,7 +1,7 @@
 import type { VideoDanmakuItem } from '@/types/navigation'
 import { getBrowserStorage } from '@/lib/browser-storage'
 
-export interface DanmakuRenderConfig {
+interface DanmakuRenderConfig {
   fontSize: number
   opacity: number
   speed: number // pixels per second
@@ -9,7 +9,7 @@ export interface DanmakuRenderConfig {
   showPitfallsOnly: boolean
 }
 
-export interface ActiveDanmakuTrack {
+interface ActiveDanmakuTrack {
   item: VideoDanmakuItem
   x: number
   y: number

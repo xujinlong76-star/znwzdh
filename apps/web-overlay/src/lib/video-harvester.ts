@@ -48,7 +48,7 @@ export {
 
 const VIDEOS_FILE_PATH = 'src/navsphere/content/videos.json'
 
-export interface ResolvedVideoInfo {
+interface ResolvedVideoInfo {
   title: string
   href: string
   description?: string

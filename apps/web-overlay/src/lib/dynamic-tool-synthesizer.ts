@@ -38,7 +38,8 @@ export interface GuardOptions {
 export interface RestParameterSpec {
   name: string;
   type: 'string' | 'number' | 'boolean';
-  description?: string;
+  // OpenAPI 参数描述可缺失，生产侧透传 undefined，类型如实带 | undefined。
+  description?: string | undefined;
   required?: boolean;
   in: 'query' | 'path' | 'body' | 'header';
   default?: string | number | boolean;
@@ -265,8 +266,10 @@ export function createGuardedApiExecutor(options: GuardOptions = {}) {
           signal: controller.signal,
         };
         if (currentMethod === 'GET' || currentMethod === 'HEAD') {
-          requestInit.body = undefined;
-        } else {
+          // GET/HEAD 不得带 body：删键而非赋 undefined（exactOptional 下赋 undefined 不合法，
+          // fetch 对「无 body 键」与「body: undefined」行为一致）。
+          delete requestInit.body;
+        } else if (currentBody !== undefined) {
           requestInit.body = currentBody;
         }
         const response = await fetchImpl(currentUrl, requestInit);
@@ -376,7 +379,8 @@ export function synthesizeRestTool(
     inputSchema: {
       type: 'object',
       properties,
-      required: required.length > 0 ? required : undefined,
+      // 无必填参数时省略 required 键（JSON Schema 口径：缺省即无必填）。
+      ...(required.length > 0 ? { required } : {}),
     },
   };
 

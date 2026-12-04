@@ -14,8 +14,10 @@ export interface ParsedBookmarkItem {
   id?: string
   title: string
   href: string
-  description?: string
-  icon?: string
+  // exactOptionalPropertyTypes：解析器对缺失的描述/图标显式写 undefined，
+  // 类型如实带 | undefined（消费侧按真值判断，与缺省等价）。
+  description?: string | undefined
+  icon?: string | undefined
   addDate?: number
   categoryTitle?: string
 }
@@ -26,6 +28,18 @@ export interface ParsedBookmarkFolder {
   items: ParsedBookmarkItem[]
   subFolders?: ParsedBookmarkFolder[]
   addDate?: number
+}
+
+/** NavHub DIY Config JSON 的最小结构（字段全按 unknown 收，消费时逐个 String 化）。 */
+interface DiyConfigJsonItem {
+  href?: unknown
+  title?: unknown
+  description?: unknown
+}
+
+interface DiyConfigJsonCategory {
+  title?: unknown
+  items?: DiyConfigJsonItem[]
 }
 
 /**
@@ -508,14 +522,14 @@ export function parseUniversalBookmarks(content: string): {
   // 1. 尝试 JSON 格式
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
     try {
-      const parsed = JSON.parse(trimmed)
+      const parsed = JSON.parse(trimmed) as { customCategories?: DiyConfigJsonCategory[] }
       // 如果是 NavHub 标准 DIY Config
       if (parsed.customCategories && Array.isArray(parsed.customCategories)) {
-        const folders = parsed.customCategories
-          .map((c: any) => ({
+        const folders: ParsedBookmarkFolder[] = parsed.customCategories
+          .map((c: DiyConfigJsonCategory) => ({
             title: String(c.title || '自定义分类'),
             items: (c.items || [])
-              .map((i: any) => {
+              .map((i: DiyConfigJsonItem): ParsedBookmarkItem => {
                 const href = normalizeBookmarkUrl(String(i.href || ''))
                 return {
                   title: String(i.title || href),
@@ -523,10 +537,10 @@ export function parseUniversalBookmarks(content: string): {
                   description: i.description ? String(i.description) : undefined,
                 }
               })
-              .filter((it: { href: string }) => Boolean(it.href)),
+              .filter((it) => Boolean(it.href)),
           }))
-          .filter((f: { items: unknown[] }) => f.items.length > 0)
-        const total = folders.reduce((acc: number, f: any) => acc + f.items.length, 0)
+          .filter((f) => f.items.length > 0)
+        const total = folders.reduce((acc, f) => acc + f.items.length, 0)
         return { format: 'json', folders, totalItems: total }
       }
     } catch {}

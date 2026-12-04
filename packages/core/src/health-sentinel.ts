@@ -310,7 +310,8 @@ export interface HealthAuditResult {
   shannonEntropy: number;
   textLength: number;
   matchedParkingKeywords: string[];
-  minHammingDistance?: number;
+  // 无参照指纹可比时生产侧显式写 undefined，类型如实带 | undefined。
+  minHammingDistance?: number | undefined;
   /** 本次判定是否建立在「被截断的响应体」之上（true 时正文长度类结论不可信） */
   truncated?: boolean;
   reason: string;

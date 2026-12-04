@@ -8,8 +8,9 @@ interface SemverParsed {
   major: number;
   minor: number;
   patch: number;
-  prerelease?: string;
-  build?: string;
+  // 解析结果对缺失段显式写 undefined（正则捕获组），类型如实带 | undefined。
+  prerelease?: string | undefined;
+  build?: string | undefined;
 }
 
 function parseSemver(v: string): SemverParsed | null {

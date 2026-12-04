@@ -104,17 +104,18 @@ export type SiteRelationType =
   | "related";
 
 export interface SiteRelation {
-  id?: string;
-  sourceSiteId?: string;
+  // normalizeSiteRelation 对缺失字段显式透传 undefined，类型如实带 | undefined。
+  id?: string | undefined;
+  sourceSiteId?: string | undefined;
   targetSiteId?: string | null;
   targetTitle: string;
   targetUrl: string;
   relationType: SiteRelationType;
   isFreeOrOpenSource?: boolean;
-  note?: string;
+  note?: string | undefined;
   confidence?: number;
-  createdAt?: number;
-  updatedAt?: number;
+  createdAt?: number | undefined;
+  updatedAt?: number | undefined;
 }
 
 export interface SiteLiveMetrics {
@@ -133,6 +134,11 @@ export interface Site {
   description?: string | null;
   descriptionEn?: string | null;
   iconKey?: string | null;
+  /**
+   * 历史图标直链字段：旧数据/导入 JSON 可能带 `icon`（完整 URL），
+   * 新写入一律走 iconKey；读取侧（冷备导出等）按 icon → iconKey 顺序兜底。
+   */
+  icon?: string | null;
   screenshotKey?: string | null;
   categoryId: Id;
   subCategoryId?: Id | null;

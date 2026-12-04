@@ -38,8 +38,8 @@ export interface ProbeOutcome {
   kind: ProbeOutcomeKind;
   /** 面向运营的中文原因。禁止外露原始 err.message（含内部地址与英文堆栈） */
   reason: string;
-  /** HTTP 状态码（有响应时才有） */
-  status?: number;
+  /** HTTP 状态码（有响应时才有；无响应路径显式写 undefined） */
+  status?: number | undefined;
 }
 
 /** 候选平替的四档（+ 已死），面板与排序共用 */

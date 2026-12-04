@@ -1091,7 +1091,7 @@ export default function SiteListPage() {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-sm text-muted-foreground">
+              <span className="inline-block min-w-44 text-sm text-muted-foreground">
                 共 {sites.length} 个站点
                 {filteredSites.length !== sites.length && (
                   <span>，显示 {filteredSites.length} 个</span>

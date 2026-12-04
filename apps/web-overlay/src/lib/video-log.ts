@@ -10,9 +10,9 @@
  * 不引入日志库：这个模块要能在 Edge/Node 两种 runtime 里跑，且保持零依赖。
  */
 
-export type VideoLogStage = 'fetch' | 'score' | 'dedupe' | 'persist' | 'probe' | 'rollback'
+type VideoLogStage = 'fetch' | 'score' | 'dedupe' | 'persist' | 'probe' | 'rollback'
 
-export interface VideoLogFields {
+interface VideoLogFields {
   /** 视频/条目的外部标识（bvid / videoId / siteId） */
   id?: string
   /** 数据来源（bilibili / youtube / webhook / manual） */

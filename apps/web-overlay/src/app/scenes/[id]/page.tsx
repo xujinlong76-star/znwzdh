@@ -162,7 +162,7 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
             </header>
 
             {degraded ? (
-              <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-foreground">
+              <p className="rounded-xl border border-scene-life/40 bg-scene-life/10 px-4 py-3 text-sm text-foreground">
                 站内检索刚刚出了点问题，下面列出的站点可能不全；过一会儿刷新本页，或回首页用 AI 找站再试一次。
               </p>
             ) : null}
@@ -173,7 +173,7 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                   <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold text-foreground">
                     {step.label}
                     {step.fallback ? (
-                      <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-foreground">
+                      <span className="rounded-full border border-scene-life/40 bg-scene-life/10 px-2 py-0.5 text-xs font-medium text-foreground">
                         相关推荐
                       </span>
                     ) : null}
@@ -190,8 +190,8 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                     </p>
                   ) : null}
                   {step.tip ? (
-                    <p className="flex items-start gap-2 rounded-xl border border-sky-500/30 bg-sky-500/5 px-3 py-2 text-sm leading-relaxed text-muted-foreground">
-                      <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden />
+                    <p className="flex items-start gap-2 rounded-xl border border-scene-office/30 bg-scene-office/5 px-3 py-2 text-sm leading-relaxed text-muted-foreground">
+                      <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-scene-office-foreground" aria-hidden />
                       <span>{step.tip}</span>
                     </p>
                   ) : null}

@@ -1,7 +1,7 @@
 {
   "$comment": "按文件基线的 raw palette 棘轮（bg-emerald-500 等彩色调色板类）。只允许减少；新增文件/回增会被 node scripts/check-no-raw-palette.mjs 拦下。色彩一律走 globals.css 的语义 Token。",
   "scope": "apps/web-overlay/src（跳过 registry/ 上游副本）",
-  "total": 5548,
+  "total": 5530,
   "files": {
     "apps/web-overlay/src/app/admin/AdminDashboardClient.tsx": 236,
     "apps/web-overlay/src/app/admin/AdminLayoutClient.tsx": 3,
@@ -82,7 +82,6 @@
     "apps/web-overlay/src/app/offline/page.tsx": 9,
     "apps/web-overlay/src/app/pack/page.tsx": 6,
     "apps/web-overlay/src/app/pub/compare/[slug]/page.tsx": 4,
-    "apps/web-overlay/src/app/scenes/[id]/page.tsx": 4,
     "apps/web-overlay/src/app/search/search-results.tsx": 41,
     "apps/web-overlay/src/app/sites/sites-directory.tsx": 4,
     "apps/web-overlay/src/app/videos/v/[id]/page.tsx": 14,
@@ -161,8 +160,6 @@
     "apps/web-overlay/src/components/home-drama-cinema.tsx": 11,
     "apps/web-overlay/src/components/home-exam-strip-view.tsx": 32,
     "apps/web-overlay/src/components/home-exam-strip.tsx": 8,
-    "apps/web-overlay/src/components/home-hero-deck.tsx": 1,
-    "apps/web-overlay/src/components/home-micro-strip.tsx": 9,
     "apps/web-overlay/src/components/home-today-countdown.tsx": 3,
     "apps/web-overlay/src/components/home-today-zone.tsx": 23,
     "apps/web-overlay/src/components/home-windows/drama-mini-dialog.tsx": 2,
@@ -236,7 +233,6 @@
     "apps/web-overlay/src/components/site-display-mode-switcher.tsx": 2,
     "apps/web-overlay/src/components/site-peek-dialog.tsx": 71,
     "apps/web-overlay/src/components/speculative-intent-card.tsx": 13,
-    "apps/web-overlay/src/components/speed-dial-dock.tsx": 4,
     "apps/web-overlay/src/components/submission-form.tsx": 9,
     "apps/web-overlay/src/components/tag-cloud.tsx": 21,
     "apps/web-overlay/src/components/tag-results-board.tsx": 9,

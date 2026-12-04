@@ -6,7 +6,8 @@ import type { SceneGroupId } from '@/lib/server/scenes'
  *
  * 目的只有一个：扫一眼就能按颜色/图标定位领域，不必逐字读标题。
  * 颜色只做微弱区分（10% 透明度底 + 同色系文字），不抢卡片本身的克制感；
- * 深浅色模式都靠 `text-<color>-700 dark:text-<color>-300` 这一对兜住对比度。
+ * 走场景分类语义 Token（--scene-*，DS1204-C6）：基色档做底纹/边框，
+ * foreground 档做文字，深浅色由 Token 值切换兜住对比度。
  */
 export interface SceneGroupStyle {
   Icon: LucideIcon
@@ -21,33 +22,33 @@ export interface SceneGroupStyle {
 const STYLES: Record<SceneGroupId, SceneGroupStyle> = {
   ai: {
     Icon: Sparkles,
-    tile: 'bg-violet-500/10 text-violet-700 dark:text-violet-300',
-    text: 'text-violet-700 dark:text-violet-300',
-    active: 'border-violet-500/50 bg-violet-500/15 text-violet-700 dark:text-violet-300',
+    tile: 'bg-scene-ai/10 text-scene-ai-foreground',
+    text: 'text-scene-ai-foreground',
+    active: 'border-scene-ai/50 bg-scene-ai/15 text-scene-ai-foreground',
   },
   office: {
     Icon: Briefcase,
-    tile: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
-    text: 'text-sky-700 dark:text-sky-300',
-    active: 'border-sky-500/50 bg-sky-500/15 text-sky-700 dark:text-sky-300',
+    tile: 'bg-scene-office/10 text-scene-office-foreground',
+    text: 'text-scene-office-foreground',
+    active: 'border-scene-office/50 bg-scene-office/15 text-scene-office-foreground',
   },
   media: {
     Icon: Clapperboard,
-    tile: 'bg-rose-500/10 text-rose-700 dark:text-rose-300',
-    text: 'text-rose-700 dark:text-rose-300',
-    active: 'border-rose-500/50 bg-rose-500/15 text-rose-700 dark:text-rose-300',
+    tile: 'bg-scene-media/10 text-scene-media-foreground',
+    text: 'text-scene-media-foreground',
+    active: 'border-scene-media/50 bg-scene-media/15 text-scene-media-foreground',
   },
   study: {
     Icon: GraduationCap,
-    tile: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-    text: 'text-emerald-700 dark:text-emerald-300',
-    active: 'border-emerald-500/50 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+    tile: 'bg-scene-study/10 text-scene-study-foreground',
+    text: 'text-scene-study-foreground',
+    active: 'border-scene-study/50 bg-scene-study/15 text-scene-study-foreground',
   },
   life: {
     Icon: Compass,
-    tile: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
-    text: 'text-amber-700 dark:text-amber-300',
-    active: 'border-amber-500/50 bg-amber-500/15 text-amber-700 dark:text-amber-300',
+    tile: 'bg-scene-life/10 text-scene-life-foreground',
+    text: 'text-scene-life-foreground',
+    active: 'border-scene-life/50 bg-scene-life/15 text-scene-life-foreground',
   },
 }
 

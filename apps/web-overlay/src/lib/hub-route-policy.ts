@@ -15,9 +15,9 @@ import { HUB_ROUTES, type HubRouteEntry } from './hub-route-policy.generated'
  * 统一标成 read；面向公众的读接口都是 public。把 read 当「登录即可」会泄露审计面。
  */
 
-export type HubAccess = 'public' | 'admin' | 'deny'
+type HubAccess = 'public' | 'admin' | 'deny'
 
-export interface HubPolicyDecision {
+interface HubPolicyDecision {
   access: HubAccess
   /** 命中的枢纽路由（未命中为 null） */
   route: HubRouteEntry | null

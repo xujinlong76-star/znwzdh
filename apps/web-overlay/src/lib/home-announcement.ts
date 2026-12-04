@@ -21,6 +21,7 @@ export const ANNOUNCEMENT_STORAGE_KEY = 'navhub.home.announcement.v1'
 /** 状态变更广播事件：detail = { state } */
 export const ANNOUNCEMENT_CHANGE_EVENT = 'navhub:announcement-change'
 
+// 读首页公告状态：只认 shown/dismissed，其余一律回 auto，存储异常也回 auto
 export function readAnnouncementState(): AnnouncementState {
   try {
     const raw = window.localStorage.getItem(ANNOUNCEMENT_STORAGE_KEY)
@@ -31,6 +32,10 @@ export function readAnnouncementState(): AnnouncementState {
   }
 }
 
+/**
+ * 写首页公告状态：auto 时删键，其余写键值，随后派发变更事件；写失败只影响下次是否再问。
+ * @param state 公告状态
+ */
 export function writeAnnouncementState(state: AnnouncementState): void {
   try {
     if (state === 'auto') window.localStorage.removeItem(ANNOUNCEMENT_STORAGE_KEY)

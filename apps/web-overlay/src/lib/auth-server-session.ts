@@ -21,6 +21,7 @@ interface ServerSession {
   user: ServerSessionUser
 }
 
+// 取中枢 API 根地址：优先 NAVHUB_STORAGE_BASE_URL，其次 NAVHUB_API_BASE_URL，默认本机 8787，并去掉末尾斜杠
 function apiBase(): string {
   return (
     process.env.NAVHUB_STORAGE_BASE_URL ??
@@ -29,6 +30,10 @@ function apiBase(): string {
   ).replace(/\/+$/, '')
 }
 
+/**
+ * 服务端读取当前用户会话：把 cookies 转发给中枢 /api/auth-nh/session，5 秒超时；无会话、非 200 或 userId 缺失返回 null。
+ * @returns 服务端会话（用户 id/邮箱/姓名），无会话返回 null
+ */
 export async function readServerSession(): Promise<ServerSession | null> {
   try {
     const jar = await cookies()

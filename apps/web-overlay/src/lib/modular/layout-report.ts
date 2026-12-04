@@ -16,6 +16,12 @@ export type NoticeTone = 'ok' | 'warn'
 /** 类型名最多展示 3 个：再多就是一串没人读的英文，条数才是事实 */
 const DISPLAYED_TYPE_LIMIT = 3
 
+/**
+ * 把布局导入报告格式化为展示文案：失败分“文件结构不对”与“模块下线”两种说法，成功时写明导入数与未导入的遗漏。
+ * @param report 导入报告
+ * @param subject 文案主语（如“导入”）
+ * @returns 展示文案与语气
+ */
 export function formatLayoutReport(
   report: LayoutImportReport,
   subject: string

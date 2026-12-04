@@ -31,6 +31,10 @@ export interface AdminGuardResult {
   reason?: string
 }
 
+/**
+ * 校验当前会话是否为管理员：会话异常或未授权一律按 401 处理，绝不放行。
+ * @returns ok 为 true 表示已通过管理员校验，否则带状态码与原因
+ */
 export async function requireAdmin(): Promise<AdminGuardResult> {
   try {
     const result = await verifyAdminSession()

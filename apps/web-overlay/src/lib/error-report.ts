@@ -33,6 +33,7 @@ export interface CrashInfo {
   retryable: boolean
 }
 
+// 从任意错误值里取原始消息：Error、字符串、带 message 的对象依次尝试，其余返回空串
 function rawMessage(error: unknown): string {
   if (error instanceof Error && typeof error.message === 'string') return error.message.trim()
   if (typeof error === 'string') return error.trim()
@@ -49,6 +50,11 @@ function isUselessDetail(message: string): boolean {
   return /^Minified React error/i.test(message) || /^error #\d+/i.test(message)
 }
 
+/**
+ * 按报错文案把崩溃归类：chunk 加载失败、网络错误、水合失败、存储配额超限，其余归为 runtime。
+ * @param message 报错文案
+ * @returns 崩溃类别
+ */
 export function classifyCrash(message: string): CrashKind {
   if (/ChunkLoadError|Loading chunk|Loading CSS chunk|Failed to load chunk/i.test(message)) return 'chunk'
   if (/Failed to fetch|NetworkError|Load failed|Network request failed|net::ERR|ERR_NETWORK/i.test(message)) {

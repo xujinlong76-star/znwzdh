@@ -21,10 +21,12 @@ interface CanvasUndoHandler {
 
 let canvasUndoHandler: CanvasUndoHandler | null = null
 
+// 注册画布撤销处理器：传 null 表示注销
 export function registerCanvasUndoHandler(handler: CanvasUndoHandler | null): void {
   canvasUndoHandler = handler
 }
 
+// 取当前注册的画布撤销处理器，未注册返回 null
 export function getCanvasUndoHandler(): CanvasUndoHandler | null {
   return canvasUndoHandler
 }

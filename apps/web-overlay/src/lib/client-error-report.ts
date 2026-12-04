@@ -35,6 +35,7 @@ const sent = new Set<string>()
  */
 export function fingerprint(message: string): string {
   const text = String(message ?? '').replace(/\s+/g, ' ').trim()
+  // 以 seed 为初值对文本做 FNV-1a 哈希，返回 8 位十六进制（客户端错误去重指纹用）
   const hex = (seed: number) => {
     let h = seed >>> 0
     for (let i = 0; i < text.length; i++) {

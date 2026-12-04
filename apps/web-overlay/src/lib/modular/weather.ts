@@ -73,6 +73,11 @@ export function matchNearestBuiltinCity(
 
 export type WeatherUnit = 'celsius' | 'fahrenheit'
 
+/**
+ * 规范化温度单位：fahrenheit/f 归为华氏度，其余一律摄氏度。
+ * @param raw 原始单位值
+ * @returns 规范化后的温度单位
+ */
 export function normalizeUnit(raw: unknown): WeatherUnit {
   const v = typeof raw === 'string' ? raw.trim().toLowerCase() : ''
   return v === 'fahrenheit' || v === 'f' ? 'fahrenheit' : 'celsius'
@@ -245,6 +250,11 @@ export function forecastUrlPath(city: WeatherCity, days: number): string {
   return `/v1/forecast?${p.toString()}`
 }
 
+/**
+ * 拼接空气质量接口路径：按城市经纬度与时区请求当前 AQI 与主要污染物。
+ * @param city 天气城市
+ * @returns 空气质量接口相对路径
+ */
 export function airQualityUrlPath(city: WeatherCity): string {
   const p = new URLSearchParams({
     latitude: String(city.latitude),
@@ -332,6 +342,11 @@ interface SearchedCityEntry {
 
 const searchedCities = new Map<string, SearchedCityEntry>()
 
+/**
+ * 登记搜索过的城市：带 TTL 的内存缓存；满额时先清过期条目，再不够就淘汰最旧的。
+ * @param id 城市 id
+ * @param city 城市信息
+ */
 export function registerSearchedCity(id: string, city: WeatherCity): void {
   const now = Date.now()
   if (searchedCities.size >= SEARCHED_CITY_MAX) {
@@ -346,6 +361,11 @@ export function registerSearchedCity(id: string, city: WeatherCity): void {
   searchedCities.set(id, { city, expiresAt: now + SEARCHED_CITY_TTL_MS })
 }
 
+/**
+ * 查搜索过的城市：命中且未过期返回城市，过期时删除并返回 undefined。
+ * @param id 城市 id
+ * @returns 城市信息或 undefined
+ */
 export function lookupSearchedCity(id: string): WeatherCity | undefined {
   const entry = searchedCities.get(id)
   if (!entry) return undefined
@@ -394,6 +414,11 @@ export interface WeatherCityPreference {
 
 export const WEATHER_CITY_STORAGE_KEY = 'navhub_weather_city_v1'
 
+/**
+ * 规范化天气城市偏好：id/名称/时区必填、经纬度须为有限数且在合法范围，否则返回 null。
+ * @param raw 原始偏好数据
+ * @returns 规范化后的城市偏好或 null
+ */
 export function normalizeWeatherCityPreference(raw: unknown): WeatherCityPreference | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const r = raw as Record<string, unknown>
@@ -418,6 +443,11 @@ export function normalizeWeatherCityPreference(raw: unknown): WeatherCityPrefere
 
 type WeatherCityStore = Pick<Storage, 'getItem' | 'setItem'>
 
+/**
+ * 读天气城市偏好：无存储或解析失败返回 null。
+ * @param store 存储对象，默认 window.localStorage
+ * @returns 城市偏好或 null
+ */
 export function readWeatherCityPreference(store?: WeatherCityStore): WeatherCityPreference | null {
   try {
     const kv = store ?? (typeof window !== 'undefined' ? window.localStorage : null)
@@ -429,6 +459,12 @@ export function readWeatherCityPreference(store?: WeatherCityStore): WeatherCity
   }
 }
 
+/**
+ * 写天气城市偏好：写失败返回 false。
+ * @param pref 城市偏好
+ * @param store 存储对象，默认 window.localStorage
+ * @returns 是否写成功
+ */
 export function writeWeatherCityPreference(pref: WeatherCityPreference, store?: WeatherCityStore): boolean {
   try {
     const kv = store ?? (typeof window !== 'undefined' ? window.localStorage : null)

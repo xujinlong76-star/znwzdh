@@ -90,6 +90,11 @@ type DecodedSharePayload =
   | { ok: true; raw: unknown }
   | { ok: false; reason: string }
 
+/**
+ * 解码 DIY 分享链接里的排版内容：支持 #diy= 前缀，4KB 长度上限，Base64 与 JSON 任一步失败都返回原因并沿用本地排版。
+ * @param hash 分享链接的 hash 部分或整段 Base64
+ * @returns 解码结果（ok 时带原始 JSON 对象）
+ */
 export function decodeShareLinkPayload(hash: string): DecodedSharePayload {
   const b64 = typeof hash === 'string' && hash.startsWith('#diy=') ? hash.slice('#diy='.length) : hash
   if (!b64) return { ok: false, reason: '分享链接里没有排版内容' }

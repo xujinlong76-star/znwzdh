@@ -81,6 +81,7 @@ function keyToMs(key: string): number {
   return Date.UTC(y ?? 1970, (m ?? 1) - 1, dd ?? 1)
 }
 
+// 日期 key 加 N 天：按 UTC 日历算，返回 YYYY-MM-DD
 export function keyAddDays(key: string, n: number): string {
   const d = new Date(keyToMs(key) + n * DAY_MS)
   const m = `${d.getUTCMonth() + 1}`.padStart(2, '0')
@@ -175,6 +176,11 @@ export function emptySeason(index: number): SeasonState {
   }
 }
 
+/**
+ * 生成一份空的成长档案：全部计数归零、列表置空，赛季按当前日期的赛季日历初始化。
+ * @param now 当前时间，默认此刻
+ * @returns 初始成长档案
+ */
 export function emptyProfile(now: Date = new Date()): GrowthProfile {
   return {
     v: 2,
@@ -276,48 +282,56 @@ function withGrowth(fn: (m: typeof import('@/lib/growth')) => void): void {
     })
 }
 
+// 记录一次成长事件（懒加载 growth 模块后转发）
 export function recordGrowthEvent(kind: GrowthFeature, opts: AwardOpts = {}): void {
   withGrowth((m) => {
     m.recordGrowthEvent(kind, opts)
   })
 }
 
+// 记录一次“添加自定义站点”行为（懒加载后转发）
 export function recordCustomSiteAddedAction(): void {
   withGrowth((m) => {
     m.recordCustomSiteAddedAction()
   })
 }
 
+// 记录一次每日访问（每天只记一次，懒加载后转发）
 export function recordDailyVisitOnce(): void {
   withGrowth((m) => {
     m.recordDailyVisitOnce()
   })
 }
 
+// 记录一分钟空闲时长（懒加载后转发）
 export function recordIdleMinute(): void {
   withGrowth((m) => {
     m.recordIdleMinute()
   })
 }
 
+// 记录一次页面访问（懒加载后转发）
 export function recordPageVisitAction(page: string): void {
   withGrowth((m) => {
     m.recordPageVisitAction(page)
   })
 }
 
+// 领取 PWA 安装奖励（懒加载后转发）
 export function claimPwaInstallAction(): void {
   withGrowth((m) => {
     m.claimPwaInstallAction()
   })
 }
 
+// 领取设为首页奖励（懒加载后转发）
 export function claimHomepageAction(): void {
   withGrowth((m) => {
     m.claimHomepage()
   })
 }
 
+// 标记用户已看过会员说明（懒加载后转发）
 export function markMemberSeenAction(seen: boolean): void {
   withGrowth((m) => {
     m.markMemberSeenAction(seen)
@@ -353,6 +367,10 @@ export function openDailyChestLazy(): Promise<{
     })
 }
 
+/**
+ * 懒加载打开空闲神秘宝箱：动态 import growth 模块后开箱；加载失败返回 null（调用方按无奖励处理）。
+ * @returns 开箱结果（获得经验、是否暴击、文案），无奖励返回 null
+ */
 export function openIdleMysteryBoxLazy(): Promise<{
   ok: boolean
   gainedXp: number

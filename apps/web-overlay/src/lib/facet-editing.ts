@@ -36,6 +36,7 @@ export interface FieldIssue {
   message: string
 }
 
+// 分面值归一化：字符串去首尾空白并转小写，非字符串返回空串（比对前统一口径）
 function normalizeValue(value: unknown): string {
   return typeof value === 'string' ? value.trim().toLowerCase() : ''
 }

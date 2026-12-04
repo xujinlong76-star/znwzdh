@@ -53,6 +53,7 @@ const FESTIVALS: Record<string, string> = {
 
 type LunarParts = { month: number; day: number; leap: boolean }
 
+// 解析农历月名：支持“闰”前缀，查月名表得月份，查不到返回 null
 function parseMonthName(name: string): { month: number; leap: boolean } | null {
   let leap = false
   let key = name
@@ -102,12 +103,20 @@ export async function lunarPartsFromLibrary(date: Date): Promise<LunarParts | nu
   }
 }
 
+// 取次日的农历部分：中午构造次日，避开夏令时切换日的 23/25 小时问题
 function nextDayParts(date: Date, source: (d: Date) => LunarParts | null): LunarParts | null {
   // 中午构造次日，避开夏令时切换日的 23/25 小时问题。
   const next = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1, 12, 0, 0)
   return source(next)
 }
 
+/**
+ * 格式化农历文案：农历月日，闰月不挂节日；命中传统节日追加节日名，腊月最后一天追加除夕。
+ * @param parts 农历年月日
+ * @param date 对应公历日期
+ * @param source 查次日农历的函数（除夕判定用）
+ * @returns 农历文案
+ */
 function formatParts(parts: LunarParts, date: Date, source: (d: Date) => LunarParts | null): string {
   const monthName = (parts.leap ? '闰' : '') + MONTH_NAMES[parts.month - 1]
   const base = `农历${monthName}${DAY_NAMES[parts.day - 1]}`
@@ -137,6 +146,7 @@ export async function formatLunarDateExact(date: Date): Promise<string> {
   return formatLunarDate(date)
 }
 
+// 格式化农历文案（异步版）：除夕判定改用异步查库，其余与 formatParts 相同
 async function formatPartsWithAsyncNext(parts: LunarParts, date: Date): Promise<string> {
   const monthName = (parts.leap ? '闰' : '') + MONTH_NAMES[parts.month - 1]
   const base = `农历${monthName}${DAY_NAMES[parts.day - 1]}`

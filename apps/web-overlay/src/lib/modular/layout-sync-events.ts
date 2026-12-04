@@ -29,6 +29,7 @@ import type { HomeDIYConfig } from './home-diy-storage'
  */
 type LayoutConfigInput = HomeDIYConfig | Record<string, unknown>
 
+// 布局配置输入转普通对象（供字段遍历用）
 function asRecord(config: LayoutConfigInput): Record<string, unknown> {
   return config as Record<string, unknown>
 }
@@ -46,6 +47,7 @@ interface LayoutSyncMergeSummary {
   receivedAt: number
 }
 
+// 两值是否稳定相等：JSON 序列化后比对，null 与 undefined 视为相等
 function stableEqual(a: unknown, b: unknown): boolean {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 }
@@ -124,6 +126,11 @@ type LayoutSyncMergeListener = (summary: LayoutSyncMergeSummary) => void
 
 const listeners = new Set<LayoutSyncMergeListener>()
 
+/**
+ * 订阅布局同步事件：返回取消订阅函数。
+ * @param listener 合并摘要回调
+ * @returns 取消订阅函数
+ */
 export function subscribeLayoutSyncEvents(listener: LayoutSyncMergeListener): () => void {
   listeners.add(listener)
   return () => {

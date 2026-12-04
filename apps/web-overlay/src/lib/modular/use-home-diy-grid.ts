@@ -176,6 +176,11 @@ interface UseHomeDiyGridResult {
   moveCategoryToIndex: (categoryId: string, toIndex: number, afterTarget?: boolean) => void
 }
 
+/**
+ * 首页 DIY 网格 Hook：把配置迁移为网格布局，提供分类/卡片重排方法；跨标签合并只由 useHomeDIY 订阅（此处不重复订阅，避免合并 toast 被吃掉）。
+ * @param allCategoryIds 全部类目 id
+ * @returns 网格布局与重排方法
+ */
 export function useHomeDiyGrid(allCategoryIds: string[]): UseHomeDiyGridResult {
   const { config, categoryOrder, isEditingLayout, reorderCategory } = useHomeDIY()
 

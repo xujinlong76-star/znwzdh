@@ -28,6 +28,7 @@ interface CompiledRoute extends HubRouteEntry {
   re: RegExp
 }
 
+// 路径模板编译成正则：:param 段匹配任意非斜杠段，其余段按字面转义
 function compilePath(path: string): RegExp {
   const segments = path.split('/').map((seg) => {
     if (seg.startsWith(':')) return '[^/]+'
@@ -71,10 +72,12 @@ export function decideHubRequest(path: readonly string[], method: string): HubPo
 }
 
 const SCOPE_RANK: Record<string, number> = { public: 0, read: 1, write: 2, admin: 3 }
+// 路由作用域排序值：未声明的作用域排最后（99）
 function rank(scope: string): number {
   return SCOPE_RANK[scope] ?? 99
 }
 
+// 按路由作用域生成访问决策：public 直接放行，其余要求管理员会话
 function fromRoute(route: CompiledRoute): HubPolicyDecision {
   if (route.scope === 'public') {
     return { access: 'public', route, reason: '枢纽声明为 public' }

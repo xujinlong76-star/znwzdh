@@ -37,6 +37,11 @@ void _keysMatch
 const THIRD_PARTY_ICON_HOSTS = ['icon.horse', 'favicon.cc', 'yandex.st', 'favicon.yandex.net']
 const THIRD_PARTY_ICON_PATHS = ['https://www.google.com/s2/favicons', 'https://icons.duckduckgo.com/ip3/']
 
+/**
+ * 清洗富集审核里的图标 URL：非字符串、空串、非法 URL、第三方图标服务域名或路径一律返回 null，不落库。
+ * @param value 待清洗的图标地址
+ * @returns 安全的图标地址，无效返回 null
+ */
 export function sanitizeReviewIconUrl(value: string | null | undefined): string | null {
   if (typeof value !== 'string') return null
   const trimmed = value.trim()
@@ -68,6 +73,7 @@ export interface EnrichReviewRow {
   note: string | null
 }
 
+// 取富集字段的展示值：数组逐项转字符串并去空，字符串去首尾空白，其余原样返回
 function valueOf(fields: HubEnrichmentFields, key: EnrichReviewKey): string | string[] | null {
   const field = fields[key]
   if (Array.isArray(field.value)) return field.value.map((v) => String(v).trim()).filter(Boolean)
@@ -75,6 +81,11 @@ function valueOf(fields: HubEnrichmentFields, key: EnrichReviewKey): string | st
   return field.value.trim()
 }
 
+/**
+ * 生成富集审核的逐字段行：按来源判定是否可用（missing/空值不可用），图标字段额外过第三方服务清洗。
+ * @param fields 中枢富集字段
+ * @returns 逐字段审核行
+ */
 export function buildEnrichReviewRows(fields: HubEnrichmentFields): EnrichReviewRow[] {
   return ENRICH_REVIEW_FIELDS.map((meta) => {
     const field = fields[meta.key]
@@ -241,6 +252,12 @@ type SuggestedCategoryMatch =
   | { kind: 'ambiguous'; ids: string[] }
   | { kind: 'none' }
 
+/**
+ * 把 AI 建议的分类名匹配到叶子分类：中文名或英文名精确命中唯一分类返回 unique，多命中返回 ambiguous，无命中返回 none。
+ * @param suggestion AI 建议的分类名
+ * @param categories 待匹配的分类列表
+ * @returns 匹配结果
+ */
 export function matchSuggestedCategory(
   suggestion: string,
   categories: readonly CategoryLite[],

@@ -106,10 +106,12 @@ export function resolveMovedAliasKey(
   return byHost ? { targetId: byHost, aliasKey: host } : undefined
 }
 
+// 未知值是否为普通对象（非 null、非数组）
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+// 把未知值归一化为一条 live 站点条目：未启用或缺 id/title/href 的返回 null
 function asSiteEntry(value: unknown): LiveSiteEntry | null {
   if (!isRecord(value)) return null
   if (value.enabled === false) return null
@@ -134,6 +136,7 @@ function asSiteEntry(value: unknown): LiveSiteEntry | null {
 export function flattenNavigationItems(data: unknown): LiveSiteEntry[] {
   const out: LiveSiteEntry[] = []
   const seen = new Set<string>()
+  // 把站点条目去重后推入结果列表（空值或已见过的 id 跳过）
   const push = (entry: LiveSiteEntry | null) => {
     if (!entry || seen.has(entry.id)) return
     seen.add(entry.id)
@@ -159,6 +162,7 @@ export function flattenNavigationItems(data: unknown): LiveSiteEntry[] {
   return out
 }
 
+// 按站点 id 建 live 索引：id 到条目的 Map，供收藏解析时快速查找
 export function buildLiveIndex(entries: readonly LiveSiteEntry[]): Map<string, LiveSiteEntry> {
   return new Map(entries.map((entry) => [entry.id, entry]))
 }
@@ -278,6 +282,7 @@ export function findMovedFavorites<T extends FavoriteDisplayFields>(
  */
 export const MOVED_NOTICE_DISMISSED_KEY = 'navhub.favorites.moved-notice.dismissed.v1'
 
+// 取本机存储（localStorage）：取不到或异常时返回 null
 function movedNoticeStorage(): Storage | null {
   try {
     const storage = (globalThis as { localStorage?: Storage }).localStorage
@@ -287,6 +292,7 @@ function movedNoticeStorage(): Storage | null {
   }
 }
 
+// 读已关闭的「站点已搬迁」提示别名集合：解析失败或结构不对返回空集合
 export function readDismissedMovedNoticeAliases(): Set<string> {
   try {
     const raw = movedNoticeStorage()?.getItem(MOVED_NOTICE_DISMISSED_KEY)
@@ -299,6 +305,7 @@ export function readDismissedMovedNoticeAliases(): Set<string> {
   }
 }
 
+// 把一批搬迁提示别名记为已关闭（写 localStorage）：写失败只影响本次会话的横幅复现
 export function dismissMovedNoticeAliases(aliasKeys: readonly string[]): void {
   try {
     const storage = movedNoticeStorage()

@@ -154,6 +154,7 @@ export function writeHibernationSettings(patch: Partial<HibernationSettings>): H
   return next
 }
 
+// 校验未知值是否为一条手动休眠收藏：siteId 非空、休眠时间须为有限数字
 function isManualHibernatedItem(value: unknown): value is ManualHibernatedItem {
   if (!value || typeof value !== 'object') return false
   const v = value as Record<string, unknown>
@@ -185,6 +186,7 @@ export function parseManualHibernated(raw: string | null | undefined): ManualHib
   return items
 }
 
+// 把手动休眠收藏列表序列化为 JSON 字符串（存 localStorage 用）
 export function serializeManualHibernated(items: ManualHibernatedItem[]): string {
   return JSON.stringify(items)
 }

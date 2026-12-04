@@ -50,6 +50,11 @@ import type { NavigationCategory, NavigationData, NavigationItem } from "@/types
 
 export type NavigationReadMode = "shard" | "doc";
 
+/**
+ * 解析导航读取模式：环境变量 NAVHUB_NAVIGATION_READ_MODE 未设或为 shard 时按分片读，为 doc 时整包读，非法值告警后回落整包读。
+ * @param env 环境变量表，默认 process.env
+ * @returns 导航读取模式
+ */
 export function navigationReadMode(env: Record<string, string | undefined> = process.env): NavigationReadMode {
   const raw = (env.NAVHUB_NAVIGATION_READ_MODE ?? "").trim().toLowerCase();
   if (raw === "" || raw === "shard") return "shard";
@@ -98,6 +103,7 @@ interface NavigationIndex {
   categories: NavigationIndexCategory[];
 }
 
+// 解析导航索引：kind 与必填字段不符、分类为空或分片路径非法时返回 null
 function parseIndex(raw: unknown): NavigationIndex | null {
   const idx = raw as {
     kind?: unknown;
@@ -131,6 +137,7 @@ function parseIndex(raw: unknown): NavigationIndex | null {
   };
 }
 
+// 数分类下的站点总数：直属条目加全部子分类条目
 function countCategoryItems(cat: NavigationItem): number {
   let n = Array.isArray(cat?.items) ? cat.items.length : 0;
   if (Array.isArray(cat?.subCategories)) {
@@ -208,12 +215,14 @@ export interface NavigationCatalogLoad {
   degraded: boolean;
 }
 
+// 整包读导航文档：返回整包模式与是否降级
 async function loadWholeDoc(): Promise<NavigationCatalogLoad> {
   const { data, degraded } = await getFileContentWithStatus<NavigationData>(NAVIGATION_DOC_PATH);
   const usable = !!data && Array.isArray((data as NavigationData).navigationItems);
   return { data, mode: "doc", sourceVersion: null, degraded: degraded || !usable };
 }
 
+// 回落整包读：记一条原因日志后整包读并标记降级
 function fallback(reason: string): Promise<NavigationCatalogLoad> {
   console.info("[navigation-read] 回落整包读：" + reason);
   return loadWholeDoc().then((load) => ({ ...load, degraded: true }));

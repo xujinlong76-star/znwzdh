@@ -45,6 +45,13 @@ function countOf(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
 }
 
+/**
+ * 描述中枢健康状态：探测中/离线/异常/在线四态，分别给出状态色调、标签、引擎架构、站点统计与语义能力文案。
+ * @param health 中枢健康数据
+ * @param failed 上次探测是否失败
+ * @param loading 是否正在探测
+ * @returns 展示用的健康状态
+ */
 export function describeHealth(
   health: HubHealthLike | null | undefined,
   failed: boolean,
@@ -89,6 +96,7 @@ export function describeHealth(
   }
 }
 
+// 中枢站点统计文案：有数字显示“收录 N 个站点”，无数字显示“站点数未知”
 function sitesLabelOf(health: HubHealthLike): string {
   const sites = countOf(health.stats?.sites)
   return sites === null ? '站点数未知' : `收录 ${sites} 个站点`

@@ -106,6 +106,7 @@ type LinkPackBuildOutcome =
 
 const B64URL_RE = /^[A-Za-z0-9_-]*={0,2}$/
 
+// 字节数组转 URL 安全 Base64：分块拼二进制串再用 btoa，+// 换成 -_ 并去掉末尾 =
 export function bytesToBase64Url(bytes: Uint8Array): string {
   let binary = ''
   const CHUNK = 0x8000
@@ -115,6 +116,11 @@ export function bytesToBase64Url(bytes: Uint8Array): string {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
+/**
+ * URL 安全 Base64 转字节数组：字符集与长度非法返回 null，解码失败返回 null。
+ * @param text URL 安全 Base64 字符串
+ * @returns 字节数组，非法返回 null
+ */
 export function base64UrlToBytes(text: string): Uint8Array | null {
   if (!B64URL_RE.test(text) || text.length % 4 === 1) return null
   const b64 = text.replace(/-/g, '+').replace(/_/g, '/')
@@ -129,10 +135,12 @@ export function base64UrlToBytes(text: string): Uint8Array | null {
   }
 }
 
+// 链接包 JSON 编码：UTF-8 编码后转 URL 安全 Base64
 export function encodeLinkPackJson(json: string): string {
   return bytesToBase64Url(new TextEncoder().encode(json))
 }
 
+// 链接包 JSON 解码：Base64 解回 UTF-8 字符串，非法返回 null
 export function decodeLinkPackJson(encoded: string): string | null {
   const bytes = base64UrlToBytes(encoded)
   if (!bytes) return null
@@ -231,6 +239,11 @@ export function buildLinkPack(input: LinkPackBuildInput, base: { origin: string;
 
 type DecodedLinkPack = { ok: true; raw: unknown } | { ok: false; reason: string }
 
+/**
+ * 解码链接包载荷：去掉 #pack= 前缀，4KB 长度上限，Base64/JSON 任一步失败都返回中文原因。
+ * @param hash 链接 hash 或整段编码
+ * @returns 解码结果（ok 时带原始 JSON 对象）
+ */
 export function decodeLinkPackPayload(hash: string): DecodedLinkPack {
   const encoded =
     typeof hash === 'string' && hash.startsWith(LINK_PACK_HASH_PREFIX)
@@ -392,6 +405,7 @@ export function describeLinkPackSnapshot(publishedAt: number | null): string {
   return `快照版 · 发布于 ${formatPackDate(publishedAt)} · 内容不再更新`
 }
 
+// 链接包发布日期格式化：按用户本地日期显示 YYYY-MM-DD（不用 UTC，避免北京时间凌晨被算成前一天）
 export function formatPackDate(publishedAt: number): string {
   // 按用户本地日期显示：toISOString 是 UTC，北京时间凌晨 0–8 点发布的包
   // 会被算成前一天（例如 11 月 13 日 01:00 CST → UTC 11 月 12 日）。

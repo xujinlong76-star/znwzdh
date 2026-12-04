@@ -46,18 +46,25 @@ export type LatestOutcome<T> =
  */
 let nextToken = 0
 
+/**
+ * 新建一个“最新请求”门：begin 取新号，isCurrent 只认最新号，invalidate 让在途请求全部过期（防旧结果覆盖新界面）。
+ * @returns 请求门（begin/isCurrent/invalidate）
+ */
 export function newRequestGate(): RequestGate {
   let latest = 0
   return {
+    // 取一个新请求号并记为最新
     begin() {
       latest = ++nextToken
       return latest
     },
+    // 传入的号是否为最新请求：0/NaN/未 begin 的号一律不算最新
     isCurrent(token: number) {
       // 号从 1 起：传 0 / NaN / undefined 一律不算最新，
       // 免得「忘了 begin 直接判」被当成合法结果写进界面
       return token > 0 && token === latest
     },
+    // 作废当前最新号：在途的旧请求回来后一律判为过期
     invalidate() {
       latest = ++nextToken
     },

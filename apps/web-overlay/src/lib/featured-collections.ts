@@ -21,14 +21,21 @@ interface FeaturedCollectionEditorial {
   correctionHref: string;
   acts: FeaturedAct[];
 }
+// 规范化站点 URL：去首尾空白并去掉末尾斜杠（去重比对前统一口径）
 export function normalizeSiteUrl(url: string): string {
   return url.trim().replace(/\/$/, "");
 }
 
+// 拼精选合集的纠错 issue 链接：指向本仓库的问题页，标题带前缀
 export function correctionIssueUrl(title: string): string {
   return "https://github.com/xujinlong76-star/znwzdh/issues/new?title=" + encodeURIComponent("【纠错】" + title);
 }
 
+/**
+ * 校验一篇精选合集编辑稿：价值主张 1–20 字、导语/署名/手记非空、期号 ≥1、纠错入口须指向本仓库、每幕至少一站、站点须为 https 且不重复。
+ * @param e 待校验的编辑稿
+ * @returns 错误文案列表，无错误返回空数组
+ */
 export function validateFeaturedEditorial(e: FeaturedCollectionEditorial): string[] {
   const errors: string[] = [];
   const valueLength = [...e.valueProposition].length;
@@ -51,11 +58,13 @@ export function validateFeaturedEditorial(e: FeaturedCollectionEditorial): strin
   }
   return errors;
 }
+// 查站点 URL 属于编辑稿的第几幕：按规范化后的 URL 比对，找不到返回 -1
 export function actIndexForSiteUrl(e: FeaturedCollectionEditorial, url: string): number {
   const key = normalizeSiteUrl(url);
   return e.acts.findIndex((act) => act.siteUrls.some((u) => normalizeSiteUrl(u) === key));
 }
 
+// 取编辑稿全部幕的站点 URL 列表（封面用）
 export function coverSiteUrls(e: FeaturedCollectionEditorial): string[] {
   return e.acts.flatMap((act) => act.siteUrls);
 }
@@ -72,6 +81,7 @@ export function orderUrlsByAct<T extends { url: string }>(e: FeaturedCollectionE
   });
 }
 
+// 编辑稿期号文案：第 N 期
 export function issueLabel(e: FeaturedCollectionEditorial): string {
   return "第 " + e.issueNo + " 期";
 }
@@ -302,10 +312,12 @@ export const FEATURED_COLLECTION_EDITORIALS: FeaturedCollectionEditorial[] = [
   },
 ];
 
+// 按 slug 取一篇精选合集编辑稿，找不到返回 undefined
 export function getFeaturedEditorial(slug: string): FeaturedCollectionEditorial | undefined {
   return FEATURED_COLLECTION_EDITORIALS.find((e) => e.slug === slug);
 }
 
+// 取除指定 slug 外的全部精选合集编辑稿（相关推荐用）
 export function relatedFeaturedEditorials(slug: string): FeaturedCollectionEditorial[] {
   return FEATURED_COLLECTION_EDITORIALS.filter((e) => e.slug !== slug);
 }

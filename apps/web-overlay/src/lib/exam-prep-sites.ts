@@ -20,6 +20,10 @@ type ExamPrepSitesResult =
   | { status: 'error' }
   | { status: 'empty' }
 
+/**
+ * 加载考试备考站点：读中枢派生的导航分片（不再读 2MB 整包），取考试备考分类下的站点；分类为空返回 empty，异常返回 error。
+ * @returns 备考站点加载结果（ok/empty/error 三态）
+ */
 export async function loadExamPrepSites(): Promise<ExamPrepSitesResult> {
   try {
     // U-36：与首页同款，导航改读中枢派生的分片，不再读 2MB 整包

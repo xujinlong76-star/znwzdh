@@ -45,6 +45,7 @@ const EVENTS_MAX_PAGES = 3
 /** 300 条事件正好吃掉 API 的分页上限；达到即认为被截断 */
 const EVENT_PAGE_LIMIT = EVENTS_PER_PAGE * EVENTS_MAX_PAGES
 
+// 日期按本地时区格式化为 YYYY-MM-DD（热力图用本地日，不用 UTC）
 export function localDateKey(d: Date): string {
   const y = d.getFullYear()
   const m = String(d.getMonth() + 1).padStart(2, "0")
@@ -52,6 +53,7 @@ export function localDateKey(d: Date): string {
   return `${y}-${m}-${day}`
 }
 
+// 日期加减 N 天（按本地日历天算）
 function addDays(d: Date, delta: number): Date {
   const next = new Date(d.getFullYear(), d.getMonth(), d.getDate())
   next.setDate(next.getDate() + delta)
@@ -85,6 +87,7 @@ export function aggregatePushCommits(events: readonly unknown[]): Map<string, nu
 export function levelThresholds(counts: readonly number[]): [number, number, number] {
   const sorted = counts.filter((c) => c > 0).sort((a, b) => a - b)
   if (sorted.length === 0) return [1, 2, 3]
+  // 取排序后数组的 q 分位数（按比例取下标，越界夹取到末尾）
   const at = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))]
   const t1 = Math.max(1, at(0.25))
   const t2 = Math.max(t1 + 1, at(0.5))
@@ -92,6 +95,12 @@ export function levelThresholds(counts: readonly number[]): [number, number, num
   return [t1, t2, t3]
 }
 
+/**
+ * 计数换热力图等级：0 为 0 级，其余按三档阈值分 1–4 级。
+ * @param count 当日计数
+ * @param thresholds 三档阈值
+ * @returns 等级 0–4
+ */
 export function levelFor(count: number, thresholds: readonly [number, number, number]): number {
   if (count <= 0) return 0
   if (count <= thresholds[0]) return 1
@@ -186,6 +195,12 @@ function seededRandom(seed: number): number {
   return x - Math.floor(x)
 }
 
+/**
+ * 模拟生成热力图计数：按用户名哈希做种子随机，40% 的日子为空，越活跃的日子计数越高（仅占位/演示用）。
+ * @param username 用户名（做随机种子）
+ * @param opts 周数、当前时间与偏移
+ * @returns 日期到计数的映射
+ */
 export function simulateCounts(
   username: string,
   opts: { weeks?: number; now?: Date; offset?: number } = {},

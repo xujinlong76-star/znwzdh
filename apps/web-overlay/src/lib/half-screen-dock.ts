@@ -18,6 +18,7 @@ interface HalfScreenDockRecord {
   on: boolean
 }
 
+// 解析半屏快捷坞开关记录：读不到或损坏默认开，兼容旧版布尔值
 function parseRecord(raw: string | null): HalfScreenDockRecord {
   // 默认开：读不到 / 损坏一律按开处理
   if (!raw) return { on: true }
@@ -30,6 +31,7 @@ function parseRecord(raw: string | null): HalfScreenDockRecord {
   }
 }
 
+// 读半屏快捷坞开关：存储为空或异常时默认开
 export function loadHalfScreenDockOn(storage: Storage | null): boolean {
   if (!storage) return true
   try {
@@ -39,6 +41,12 @@ export function loadHalfScreenDockOn(storage: Storage | null): boolean {
   }
 }
 
+/**
+ * 写半屏快捷坞开关：存 localStorage 并派发变更事件，写失败时本次会话内仍生效。
+ * @param on 是否开启半屏快捷坞
+ * @param storage 存储对象，默认 window.localStorage
+ * @returns 写入的开关值
+ */
 export function setHalfScreenDockOn(on: boolean, storage: Storage | null = null): boolean {
   const store = storage ?? (typeof window !== 'undefined' ? window.localStorage : null)
   if (!store) return on

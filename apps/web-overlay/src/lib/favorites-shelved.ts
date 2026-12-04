@@ -60,6 +60,7 @@ export interface ShelvableFavoriteLike {
   triageAt?: number
 }
 
+// 校验未知值是否为一条已暂存收藏：siteId、标题、链接、创建时间、移出时间齐全，且来源状态为 inbox 或 read
 function isShelvedItem(value: unknown): value is ShelvedFavoriteItem {
   if (!value || typeof value !== 'object') return false
   const v = value as Record<string, unknown>
@@ -117,6 +118,7 @@ export function parseShelved(raw: string | null | undefined): ShelvedFavoriteIte
   return items
 }
 
+// 把已暂存收藏列表序列化为 JSON 字符串（存 localStorage 用）
 export function serializeShelved(items: ShelvedFavoriteItem[]): string {
   return JSON.stringify(items)
 }

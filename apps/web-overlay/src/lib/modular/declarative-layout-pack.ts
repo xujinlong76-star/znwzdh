@@ -63,6 +63,7 @@ const MAX_LOCAL_LAYOUT_PACKS = 30
 const SHARE_CODE_PREFIX_PLAIN = 'NHP2:'
 const SHARE_CODE_PREFIX_GZIP = 'NHP2Z:'
 
+// 未知值是否为普通对象（非 null、非数组、布尔值不算）
 function isRecord(v: unknown): v is Record<string, unknown> {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 }
@@ -258,6 +259,7 @@ function bytesToBase64Url(bytes: Uint8Array): string {
   return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
 }
 
+// URL 安全 Base64 转字节数组：浏览器用 atob，服务端回退 Buffer
 function base64UrlToBytes(input: string): Uint8Array {
   const padded = input.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((input.length + 3) % 4)
   if (typeof atob === 'function') {
@@ -269,6 +271,7 @@ function base64UrlToBytes(input: string): Uint8Array {
   return new Uint8Array(Buffer.from(padded, 'base64'))
 }
 
+// gzip 压缩字节数组：不支持 CompressionStream 或失败返回 null
 async function gzipCompress(bytes: Uint8Array): Promise<Uint8Array | null> {
   if (typeof CompressionStream === 'undefined') return null
   try {
@@ -283,6 +286,7 @@ async function gzipCompress(bytes: Uint8Array): Promise<Uint8Array | null> {
   }
 }
 
+// gzip 解压字节数组：不支持 DecompressionStream 或失败返回 null
 async function gzipDecompress(bytes: Uint8Array): Promise<Uint8Array | null> {
   if (typeof DecompressionStream === 'undefined') return null
   try {
@@ -297,6 +301,11 @@ async function gzipDecompress(bytes: Uint8Array): Promise<Uint8Array | null> {
   }
 }
 
+/**
+ * 编码布局包分享码：JSON 先 gzip 压缩，压后更小用 gzip 前缀，否则用明文前缀，再转 URL 安全 Base64。
+ * @param pack 布局包
+ * @returns 分享码
+ */
 export async function encodeLayoutPackShareCode(pack: DeclarativeLayoutPackV2): Promise<string> {
   const json = JSON.stringify(pack)
   const rawBytes = new TextEncoder().encode(json)
@@ -307,6 +316,11 @@ export async function encodeLayoutPackShareCode(pack: DeclarativeLayoutPackV2): 
   return SHARE_CODE_PREFIX_PLAIN + bytesToBase64Url(rawBytes)
 }
 
+/**
+ * 解码布局包输入：空串、分享码解压失败、JSON 解析失败都返回中文错误；gzip 与明文两种前缀都支持。
+ * @param rawText 用户输入的 JSON 或分享码
+ * @returns 校验结果（ok 时带布局包）
+ */
 export async function decodeLayoutPackInput(rawText: string): Promise<LayoutPackValidationResult> {
   const trimmed = rawText.trim()
   if (!trimmed) {
@@ -356,6 +370,13 @@ interface ApplyPackResult {
   ignoredMissingSiteCount: number
 }
 
+/**
+ * 清理布局覆盖里不存在的站点：逐块过滤 itemOrder 与 siteOrder，丢弃的站点计数返回（不认识的站点不进包）。
+ * @param overrides 各区块的内容覆盖
+ * @param knownSiteIds 已知站点 id 集合，不传时不过滤
+ * @param inlineCustomSites 内联自定义站点
+ * @returns 清理后的覆盖与丢弃的站点数
+ */
 function collectMissingSiteCount(
   overrides: Record<string, BlockContentConfig>,
   knownSiteIds?: ReadonlySet<string>,
@@ -364,6 +385,7 @@ function collectMissingSiteCount(
   if (!knownSiteIds) {
     return { cleanedOverrides: overrides, ignoredCount: 0 }
   }
+  // 站点是否已知：在线索 id 集合里，或在内联自定义站点里
   const hasSite = (sid: string) => knownSiteIds.has(sid) || Boolean(inlineCustomSites?.[sid])
   let ignoredCount = 0
   const cleanedOverrides: Record<string, BlockContentConfig> = {}
@@ -594,6 +616,11 @@ export function loadLocalLayoutPacks(): DeclarativeLayoutPackV2[] {
   }
 }
 
+/**
+ * 保存布局包到本机：同 id 去重后置顶，最多保留 MAX_LOCAL_LAYOUT_PACKS 个，写后派发更新事件；写失败返回 ok false。
+ * @param pack 待保存的布局包
+ * @returns 保存结果与当前全部布局包
+ */
 export function saveLocalLayoutPack(pack: DeclarativeLayoutPackV2): { ok: boolean; packs: DeclarativeLayoutPackV2[] } {
   if (typeof window === 'undefined') return { ok: false, packs: [] }
   const current = loadLocalLayoutPacks().filter((p) => p.meta.id !== pack.meta.id)
@@ -607,6 +634,11 @@ export function saveLocalLayoutPack(pack: DeclarativeLayoutPackV2): { ok: boolea
   }
 }
 
+/**
+ * 按 id 删除本机布局包：写后派发更新事件，写失败时仍返回删除后的列表。
+ * @param packId 待删除的布局包 id
+ * @returns 删除后的布局包列表
+ */
 export function deleteLocalLayoutPack(packId: string): DeclarativeLayoutPackV2[] {
   if (typeof window === 'undefined') return []
   const next = loadLocalLayoutPacks().filter((p) => p.meta.id !== packId)

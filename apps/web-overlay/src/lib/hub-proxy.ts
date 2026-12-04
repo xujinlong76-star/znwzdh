@@ -51,12 +51,14 @@ export const DEFAULT_AI_UPSTREAM_TIMEOUT_MS = 120_000
 export const MAX_UPSTREAM_RESPONSE_BYTES = 32 * 1024 * 1024
 
 export class UpstreamBodyTooLargeError extends Error {
+  // 构造响应体超限错误：消息里带字节上限
   constructor(readonly maxBytes: number) {
     super(`响应体超过上限（${maxBytes} bytes）`)
     this.name = 'UpstreamBodyTooLargeError'
   }
 }
 
+// 校验上游声明的 content-length：超过上限直接抛超限错误（流式读之前先拦）
 function assertDeclaredLength(headers: Headers, maxBytes: number): void {
   const declared = Number(headers.get('content-length'))
   if (Number.isFinite(declared) && declared > maxBytes) throw new UpstreamBodyTooLargeError(maxBytes)
@@ -109,6 +111,7 @@ export function limitResponseStream(
   const reader = body.getReader()
   let total = 0
   return new ReadableStream<Uint8Array>({
+    // 限流读取上游响应体：累计超限时报错并取消上游读取，未超限时原样转发数据块
     async pull(controller) {
       try {
         const { done, value } = await reader.read()
@@ -129,12 +132,14 @@ export function limitResponseStream(
         controller.error(error)
       }
     },
+    // 取消上游响应体读取（把取消原因透传给上游 reader）
     cancel(reason) {
       return reader.cancel(reason)
     },
   })
 }
 
+// 字节数组按 UTF-8 解码为字符串
 export function decodeBody(bytes: Uint8Array): string {
   return new TextDecoder().decode(bytes)
 }
@@ -167,6 +172,12 @@ const LONG_RUNNING_PLUGIN_ACTIONS = new Set(['ai-audit', 'pre-audit', 'auto-fix'
  */
 const LONG_RUNNING_SITE_ACTIONS = new Set(['radar', 'visual', 'batch-classify'])
 
+/**
+ * 判断是否为长耗时路径：问答 POST、导入导出、批量写入、视频 Copilot 等走 120 秒超时，其余走默认 30 秒。
+ * @param path 路径段数组或路径字符串
+ * @param method 请求方法（不传时按路径收窄判断）
+ * @returns 是否长耗时
+ */
 export function isLongRunningPath(path: string[] | string, method?: string): boolean {
   const segments = (Array.isArray(path) ? path : path.split('/')).filter(Boolean)
   if (segments.length === 0) return false
@@ -219,6 +230,7 @@ export function createDeadline(timeoutMs: number): { signal: AbortSignal; clear:
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   return {
     signal: controller.signal,
+    // 清除长耗时兜底定时器
     clear: () => clearTimeout(timer),
   }
 }

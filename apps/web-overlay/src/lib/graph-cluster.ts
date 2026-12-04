@@ -84,10 +84,12 @@ const DEFAULT_MAX_ISOLATED_RATIO = 0.15
 /** 生态边：同一子分类内，每节点最多连这么多条，避免团簇爆炸 */
 const MAX_ECO_DEGREE = 2
 
+// 标签归一化：去首尾空白并转小写（图聚类比对前统一口径）
 function normalizeTag(tag: string): string {
   return tag.trim().toLowerCase()
 }
 
+// 无向边 key：两端 id 按字典序拼成 a|b，同一条边正反方向 key 相同
 function edgeKey(a: string, b: string): string {
   return a < b ? `${a}|${b}` : `${b}|${a}`
 }
@@ -196,6 +198,7 @@ export function inducedEdges(
   return edges.filter((e) => idSet.has(e.source) && idSet.has(e.target))
 }
 
+// 数诱导子图里的孤立点：给定站点中没有任何边连接的个数
 function countInducedIsolated(siteIds: readonly string[], edges: readonly ClusterEdge[]): number {
   const connected = new Set<string>()
   for (const e of edges) {
@@ -344,6 +347,7 @@ export function sampleClusterFirst(
   // 一轮修复：若诱导孤立仍超上限，用未抽样的连通节点换掉多余的孤立者
   // （换入者须与已抽样集合有边，否则换了也白换）。
   const finalIds = [...pickedOrder]
+  // 修复孤立点超限：用与簇内有边的高连通度候选站替换多余孤立点，无候选时返回 false
   const repair = () => {
     const idSet = new Set(finalIds)
     const induced = inducedEdges(edges, idSet)

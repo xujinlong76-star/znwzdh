@@ -93,6 +93,11 @@ interface VaultPasswordStrength {
   label: string
 }
 
+/**
+ * 评估保险库密码强度：长度（8/12）、大小写、数字、符号各 1 分，上限 4 分；对应弱/一般/良好/很强四档。
+ * @param password 待评估的密码
+ * @returns 强度分数与中文标签
+ */
 export function getVaultPasswordStrength(password: string): VaultPasswordStrength {
   if (!password) return { score: 0, label: '未输入' }
   let score = 0

@@ -32,11 +32,13 @@ let memoryOutbox: OutboxMutation[] = []
 let memoryConflicts: SyncConflictItem[] = []
 let memoryLastSyncedAt: number | null = null
 
+// 取 IndexedDB 工厂：浏览器不支持时返回 null
 function getIndexedDB(): IDBFactory | null {
   if (typeof window !== 'undefined' && window.indexedDB) return window.indexedDB
   return null
 }
 
+// 取 localStorage：隐私模式或禁用存储时访问会抛，捕获后返回 null
 function getLocalStorage(): Storage | null {
   try {
     if (typeof window !== 'undefined' && window.localStorage) return window.localStorage
@@ -46,6 +48,7 @@ function getLocalStorage(): Storage | null {
   return null
 }
 
+// 打开同步发件箱数据库（建库时创建发件箱与元数据两个对象仓库），不可用时抛错
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const idb = getIndexedDB()
@@ -235,6 +238,10 @@ export async function readConflicts(): Promise<SyncConflictItem[]> {
   return memoryConflicts
 }
 
+/**
+ * 写同步冲突列表：优先 IndexedDB，失败降级 localStorage，再失败放内存。
+ * @param conflicts 待持久化的冲突列表
+ */
 export async function writeConflicts(conflicts: readonly SyncConflictItem[]): Promise<void> {
   const value = [...conflicts]
   try {
@@ -278,6 +285,10 @@ export async function readLastSyncedAt(): Promise<number | null> {
   return memoryLastSyncedAt
 }
 
+/**
+ * 写上次同步时间戳：先记内存，再写 IndexedDB；写库失败时只留内存（时间戳丢失不影响正确性）。
+ * @param ms 上次同步成功的毫秒时间戳
+ */
 export async function writeLastSyncedAt(ms: number): Promise<void> {
   memoryLastSyncedAt = ms
   try {

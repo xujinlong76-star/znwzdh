@@ -169,14 +169,14 @@ export const FEATURES = Object.keys(FEATURE_META) as GrowthFeature[]
 export const FREEZE_CONVERT_XP = 20
 export const FREEZE_CHEST_FULL_XP = 25
 
-export interface LevelDef {
+interface LevelDef {
   level: number
   title: string
   xp: number
 }
 
 /** 四阶进位：猫爪（1–4）→ 铃铛（5–8）→ 鱼干（9–12）→ 猫冠（13–16），阶内数 = 点亮枚数 */
-export type LevelTierKind = 'paw' | 'bell' | 'fish' | 'crown'
+type LevelTierKind = 'paw' | 'bell' | 'fish' | 'crown'
 export const LEVEL_TIER_LABEL: Record<LevelTierKind, string> = {
   paw: '猫爪',
   bell: '铃铛',
@@ -210,7 +210,7 @@ export const LEVELS: LevelDef[] = [
   { level: 16, title: '导航守护神猫', xp: 16000 },
 ]
 
-export interface LevelUnlockHint {
+interface LevelUnlockHint {
   /** 副标题单句精炼回报钩子 */
   summary: string
   /** 下一级里程碑预告卡中展示的具体 1–2 项权益/彩蛋 */
@@ -365,7 +365,7 @@ export interface GrowthDay {
   seasonZoneVisit: boolean
 }
 
-export interface EarnBackState {
+interface EarnBackState {
   /** 断签时被中断的连胜天数 */
   brokenStreak: number
   /** 断掉的连胜段起始日（抢救成功后恢复链锚点用） */
@@ -398,7 +398,7 @@ export interface SeasonState {
   contributionApproved: number
 }
 
-export interface SeasonFootprint {
+interface SeasonFootprint {
   index: number
   sp: number
   level: number
@@ -406,7 +406,7 @@ export interface SeasonFootprint {
   endedKey: string
 }
 
-export interface GrowthNotice {
+interface GrowthNotice {
   id: string
   kind: 'freeze' | 'earnback' | 'broken' | 'return'
   text: string
@@ -848,7 +848,7 @@ export function isV1Raw(raw: string | null): boolean {
 
 /* ---------------- 等级 ---------------- */
 
-export interface LevelProgress {
+interface LevelProgress {
   level: number
   title: string
   /** 本级门槛经验（= v1 接口 floorXp） */
@@ -916,7 +916,7 @@ function dayOf(profile: GrowthProfile, key: string): GrowthDay {
   return created
 }
 
-export type XpClass = 'usage' | 'task' | 'fixed' | 'season'
+type XpClass = 'usage' | 'task' | 'fixed' | 'season'
 
 /**
  * 统一入账：totalXp / 当日 xp / 拆分账 / 赛季 SP 镜像。
@@ -970,12 +970,6 @@ export interface AwardOpts {
   term?: string
   /** 追剧清单新增一条剧（与进度推进区分） */
   newDrama?: boolean
-}
-
-/** 入账结果（v1 接口保留） */
-export interface AwardResult {
-  profile: GrowthProfile
-  gained: number
 }
 
 export function awardEvent(
@@ -1094,7 +1088,7 @@ export function availableIdleBoxes(profile: GrowthProfile): number {
   return Math.max(0, earned - claimed)
 }
 
-export interface IdleBoxResult {
+interface IdleBoxResult {
   ok: boolean
   gainedXp: number
   isCrit: boolean
@@ -1247,7 +1241,7 @@ export function todayIdleMinutes(profile: GrowthProfile, now: Date = new Date())
 
 /* ---------------- 任务层：定义与状态派生 ---------------- */
 
-export interface DailyTaskDef {
+interface DailyTaskDef {
   id: string
   title: string
   hint: string
@@ -1312,7 +1306,7 @@ function dailyDef(id: string): DailyTaskDef | undefined {
   return [...DAILY_SHALLOW, ...DAILY_CORE_AI, ...DAILY_CORE_DRAMA, ...DAILY_SETTLE].find((d) => d.id === id)
 }
 
-export interface DailySlotStatus {
+interface DailySlotStatus {
   slot: 'shallow' | 'core' | 'settle'
   /** 对应 DailyTaskDef 的 id（展示层直达按钮取映射用，不参与结算） */
   id: string
@@ -1531,7 +1525,7 @@ export function rebuildSeasonSp(profile: GrowthProfile, cal: SeasonCalendar): nu
 
 /* ---------------- 结算引擎 ---------------- */
 
-export type SettleEventType =
+type SettleEventType =
   | 'freeze_used'
   | 'earnback_opened'
   | 'earnback_done'
@@ -1540,7 +1534,7 @@ export type SettleEventType =
   | 'season_level'
   | 'level_up'
 
-export interface SettleEvent {
+interface SettleEvent {
   type: SettleEventType
   detail?: string
   value?: number
@@ -1992,7 +1986,7 @@ export function settleProfile(input: GrowthProfile, now: Date = new Date()): { p
 
 /* ---------------- 宝箱（v2 表 1.5：三重保底） ---------------- */
 
-export interface ChestResult {
+interface ChestResult {
   ok: boolean
   /** 固定奖励（全清必得） */
   fixedXp: number
@@ -2241,7 +2235,7 @@ export function returnPackStatus(profile: GrowthProfile, now: Date = new Date())
 
 /* ---------------- 新手链（D1–D7，只引导不发分） ---------------- */
 
-export interface RookieTaskStatus {
+interface RookieTaskStatus {
   day: number
   id: string
   title: string
@@ -2299,7 +2293,7 @@ export function heatmapCells(profile: GrowthProfile, now: Date = new Date(), wee
   return cells
 }
 
-export interface GrowthSummary {
+interface GrowthSummary {
   level: number
   title: string
   tier: string
@@ -2333,7 +2327,7 @@ export function growthSummary(profile: GrowthProfile, now: Date = new Date()): G
  * 它已同步到云端；导入时服务端不回写它（见 /api/me/import）。
  * profile 是本机档案原文，供用户留档；摘要字段让备份不用解析全文也能核对。
  */
-export interface GrowthExportSnapshot {
+interface GrowthExportSnapshot {
   scope: 'local-only'
   source: 'browser-localStorage'
   note: string

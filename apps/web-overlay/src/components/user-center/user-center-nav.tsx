@@ -246,7 +246,7 @@ export function UserCenterNav() {
                 href={safeHref(sub.href)}
                 aria-current={isSubActive ? 'page' : undefined}
                 className={cn(
-                  'shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-medium transition-all duration-150',
+                  'inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-lg px-3 py-1 text-[11px] font-medium transition-all duration-150',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   isSubActive
                     ? 'bg-muted font-semibold text-foreground border border-border/80 shadow-2xs'

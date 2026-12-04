@@ -13,6 +13,17 @@
 
 export const SCENE_FAVORITES_KEY = 'navhub.scene-favorites.v1'
 
+/**
+ * storage 事件是否与场景收藏有关：
+ *  - `null` 是 localStorage.clear()，要跟着刷新；
+ *  - 其余只认收藏键，别的键（其他模块的本地状态）不该触发重读。
+ * 抽成纯函数是因为历史上写成 `if (e.key) return`，把正常写入全挡了，
+ * 跨标签页同步静默失效，只有 clear() 能生效。
+ */
+export function isSceneFavoritesStorageEventKey(key: string | null): boolean {
+  return key === null || key === SCENE_FAVORITES_KEY
+}
+
 export function toggleFavoriteId(list: readonly string[], sceneId: string): string[] {
   const id = sceneId.trim()
   if (!id) return [...list]

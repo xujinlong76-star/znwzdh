@@ -14,7 +14,7 @@ import {
   stepShortLabel,
 } from './scene-groups'
 import { sceneGroupStyle } from './scene-visual'
-import { readFavoriteIds, toggleFavoriteId, writeFavoriteIds } from './scene-favorites'
+import { isSceneFavoritesStorageEventKey, readFavoriteIds, toggleFavoriteId, writeFavoriteIds } from './scene-favorites'
 import { SceneStudio } from './scene-actions'
 
 /**
@@ -41,7 +41,9 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
   useEffect(() => {
     setFavoriteIds(readFavoriteIds())
     const onStorage = (e: StorageEvent) => {
-      if (e.key) return
+      // key === null 是 localStorage.clear()；其余只认收藏键。之前 `if (e.key) return`
+      // 把所有正常写入都挡掉了，跨标签页实际上从不同步，只剩清空能触发。
+      if (!isSceneFavoritesStorageEventKey(e.key)) return
       setFavoriteIds(readFavoriteIds())
     }
     window.addEventListener('storage', onStorage)
@@ -52,6 +54,13 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
     () => scenes.filter((s) => favoriteIds.includes(s.id)).length,
     [scenes, favoriteIds],
   )
+
+  // 收藏 Tab 只在有收藏时出现。若用户正停在「我的收藏」里取消了最后一条，
+  // Tab 会消失、group 却仍是 'fav'，页面留下一块「还没有收藏」的空态且没有任何
+  // 选中项。这里把状态收回「全部」，不留这种不可退出的孤儿视图。
+  useEffect(() => {
+    if (group === 'fav' && favoritedCount === 0) setGroup('all')
+  }, [group, favoritedCount])
 
   function toggleFavorite(sceneId: string) {
     const next = toggleFavoriteId(readFavoriteIds(), sceneId)

@@ -85,7 +85,7 @@ await app.listen({ port: config.port, host: config.host });
 // in-flight Promise，不会重复展开；NAVHUB_SCENES_WARM_ON_BOOT=0 可关闭。
 if (process.env.NAVHUB_SCENES_WARM_ON_BOOT !== "0") {
   const warmStartedAt = Date.now();
-  void resolveSceneSummaries(ctx)
+  void resolveSceneSummaries(ctx, { forceRefresh: true })
     .then(() => {
       console.info(`[navhub] 场景包预热完成：${Date.now() - warmStartedAt}ms`);
     })

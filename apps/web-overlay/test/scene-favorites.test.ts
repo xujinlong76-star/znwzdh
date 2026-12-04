@@ -9,6 +9,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  isSceneFavoritesStorageEventKey,
   mergeFavoriteIds,
   normalizeFavoriteIds,
   parseFavoriteIds,
@@ -41,6 +42,13 @@ describe("scene favorites", () => {
 
   it("去重并过滤非字符串项", () => {
     expect(parseFavoriteIds('["a",1,null,"a"," b ",""]')).toEqual(["a", "b"]);
+  });
+
+  it("storage 事件只认收藏键与 clear，不被别模块的本地状态触发", () => {
+    expect(isSceneFavoritesStorageEventKey(null)).toBe(true);
+    expect(isSceneFavoritesStorageEventKey("navhub.scene-favorites.v1")).toBe(true);
+    expect(isSceneFavoritesStorageEventKey("navhub:theme")).toBe(false);
+    expect(isSceneFavoritesStorageEventKey("")).toBe(false);
   });
 });
 

@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { SCENE_PACKS } from "../src/ai-finder.ts";
 import type { AppContext } from "../src/context.ts";
 import { resolveSceneSummaries } from "../src/scene-resolve.ts";
 
@@ -58,5 +59,48 @@ describe("场景摘要缓存", () => {
 
     expect(afterA).toBeGreaterThan(0);
     expect(callsB).toBe(afterA);
+  });
+
+  it("冷启动命中 DB 快照时立即返回旧结果，同时后台重建", async () => {
+    let searchCalls = 0;
+    const snapshotScenes = SCENE_PACKS.map((pack) => ({
+      id: pack.id,
+      title: `快照-${pack.id}`,
+      description: "",
+      intro: "",
+      group: "office",
+      cost: "mixed",
+      level: "quick",
+      weight: 0,
+      stepCount: pack.steps.length,
+      resolvedStepCount: 0,
+      siteCount: 0,
+      stepLabels: [],
+      updatedAt: null,
+    }));
+    const ctx = {
+      search: {
+        search: async () => {
+          searchCalls += 1;
+          await new Promise((r) => setTimeout(r, 5));
+          return { hits: [] };
+        },
+      },
+      repo: {
+        getSystemState: async () => ({ version: 1, builtAt: Date.now() - 60_000, scenes: snapshotScenes, retrievalFailed: false }),
+        setSystemState: async () => undefined,
+        listCategories: async () => [],
+        getSitesByIds: async () => new Map(),
+      },
+    } as unknown as AppContext;
+
+    const startedAt = Date.now();
+    const result = await resolveSceneSummaries(ctx);
+    expect(result.scenes[0]?.title).toBe(`快照-${SCENE_PACKS[0]!.id}`);
+    expect(Date.now() - startedAt).toBeLessThan(100); // 读快照不等真实展开
+
+    // 后台刷新会启动；等它跑完，避免测试结束时留下未处理 Promise
+    await new Promise((r) => setTimeout(r, 400));
+    expect(searchCalls).toBeGreaterThan(0);
   });
 });

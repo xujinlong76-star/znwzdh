@@ -21,9 +21,9 @@ import { getAnonId } from '@/lib/identity'
 import { hydrateSettingsFromCloud } from '@/lib/me-settings-save'
 import { normalizeUserSettings, readLocalUserSettings, type UserSettingsModel } from '@/lib/user-settings'
 
-export type MeOverviewState = 'loading' | 'anonymous' | 'ready' | 'error'
+type MeOverviewState = 'loading' | 'anonymous' | 'ready' | 'error'
 
-export interface MeOverviewController {
+interface MeOverviewController {
   state: MeOverviewState
   overview: MeOverview | null
   error: string | null

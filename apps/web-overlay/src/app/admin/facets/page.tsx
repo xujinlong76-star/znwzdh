@@ -322,7 +322,7 @@ export default function AdminFacetsPage() {
               <span>{f.label}</span>
               <span
                 className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                  isActive ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-background text-muted-foreground'
+                  isActive ? 'bg-black/15 text-primary-foreground' : 'bg-background text-muted-foreground'
                 }`}
               >
                 {sum}

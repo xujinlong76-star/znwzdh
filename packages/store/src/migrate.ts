@@ -45,6 +45,12 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
   { table: "sites", column: "visit_count", sqlite: "INTEGER NOT NULL DEFAULT 0", pg: "INTEGER NOT NULL DEFAULT 0" },
   { table: "sites", column: "last_visited_at", sqlite: "INTEGER", pg: "BIGINT" },
   { table: "sites", column: "trend_score", sqlite: "REAL NOT NULL DEFAULT 0", pg: "DOUBLE PRECISION NOT NULL DEFAULT 0" },
+  // 知名度（方案 A，2026-12-01）：版本化数据文件（apps/api/src/popularity-data.json）
+  // 经 seed 回填写入；只改 CREATE TABLE 的话存量库永远缺列，所以 ALTER 必须同步登记。
+  // popularity_source 空 = 未评估；popularity_pin 为 editorial pin（官方入口优先）。
+  { table: "sites", column: "popularity_score", sqlite: "REAL NOT NULL DEFAULT 0", pg: "DOUBLE PRECISION NOT NULL DEFAULT 0" },
+  { table: "sites", column: "popularity_source", sqlite: "TEXT", pg: "TEXT" },
+  { table: "sites", column: "popularity_pin", sqlite: "INTEGER NOT NULL DEFAULT 0", pg: "BOOLEAN NOT NULL DEFAULT FALSE" },
   { table: "sites", column: "last_checked_at", sqlite: "INTEGER", pg: "BIGINT" },
   // 连续失败计数（03 §3.3，W1 §13 第 2 条 verdict ①）：sites 表内嵌列，
   // 由 updateSiteHealth 与 health 写回 + lastCheckedAt 同事务写。
@@ -57,6 +63,9 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
   // 等于旧部署的类目清扫从未生效。
   { table: "sites", column: "sub_category_id", sqlite: "TEXT", pg: "TEXT" },
   { table: "sites", column: "metadata", sqlite: "TEXT", pg: "TEXT" },
+  // 站点去重键（2026-12-02 去重 v4）：siteDedupeKey 归一化结果，入库守卫与
+  // 部分唯一索引 sites_url_key_uniq 的底座。存量行由 dedupeSitesV4 回填。
+  { table: "sites", column: "url_key", sqlite: "TEXT NOT NULL DEFAULT ''", pg: "TEXT NOT NULL DEFAULT ''" },
   { table: "users", column: "email", sqlite: "TEXT", pg: "TEXT" },
   { table: "users", column: "avatar", sqlite: "TEXT", pg: "TEXT" },
   // 通知链接（C-4）：通知体改成人话后，作者要点开能看到结果——outbox 与
@@ -926,6 +935,11 @@ export async function migrateSiteIndexes(db: { dialect: string; sqlite?: any; pg
     // trend_score 是排序键，因此放在后面并带 DESC，与 browse 的 ORDER BY 同向，
     //  planner 可以直接顺序读索引、省掉排序步骤。
     "CREATE INDEX IF NOT EXISTS sites_browse_idx ON sites(deleted_at, enabled, featured DESC, trend_score DESC)",
+    // 知名度浏览序（方案 A）：browse 的 ORDER BY 已改为
+    // popularity_pin DESC, popularity_score DESC, featured DESC, trend_score DESC, sort ASC；
+    // 旧 sites_browse_idx 的键序对不上新排序，故另建 v2 索引（IF NOT EXISTS 不会重建同名旧索引，
+    // 换名是既有惯例）。popularity_* 属新列，只能走迁移（同 last_checked_at 的理由）。
+    "CREATE INDEX IF NOT EXISTS sites_browse_idx_v2 ON sites(deleted_at, enabled, popularity_pin DESC, popularity_score DESC, featured DESC, trend_score DESC, sort ASC)",
     // 同上，但覆盖「按状态过滤」的分支（browse 带 statuses 参数、以及只按
     // enabled/deleted_at/status 计数/列举的仓储方法）。status 是等值过滤，
     // 放在两个等值键之后即可；不带排序键，因为它在这条路径上不参与排序。

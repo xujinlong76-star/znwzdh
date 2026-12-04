@@ -123,7 +123,10 @@ function accentVars(name: string): Map<string, string> {
     blockBody(css, new RegExp(`:root\\[data-accent="${name}"\\][^{]*\\{`), `accent=${name}`),
   );
 }
-const ACCENTS = ["default", "violet", "emerald", "amber", "rose"] as const;
+// 2026-12-02 同行设计修复 F4：ocean/sky/latte 三皮肤此前不在 ACCENTS 内，
+// primary 配对 ≥4.5 断言从未覆盖它们（守卫盲区）——三皮肤激活 pill 实测
+// 3.84/4.28/3.31 均 <4.5 而守卫全绿。现补入，断言阈值不变（4.5）。
+const ACCENTS = ["default", "violet", "emerald", "amber", "rose", "ocean", "sky", "latte"] as const;
 
 // ---------- 豁免清单（2026-11-22 全量清退至 0 豁免） ----------
 // 原 34 个 WIP 热区文件（navigation-category-section / spotlight-modal / site-detail-view /
@@ -197,8 +200,9 @@ describe("--ring 焦点环（对 --background ≥3:1）", () => {
 // 2b. 四种 accent 的 --ring 同样 ≥3:1（accent 块会覆盖 --ring，
 //     amber 旧值对白仅 2.14:1——F1 补丁把 ring 与 primary 拆开调）
 // ============================================================
-describe("accent 焦点环（violet/emerald/amber/rose 各自的 --ring ≥3:1）", () => {
-  for (const accent of ["violet", "emerald", "amber", "rose"] as const) {
+describe("accent 焦点环（各 accent 的 --ring ≥3:1）", () => {
+  // F4：ocean/sky/latte 的 --ring 同步补入（此前仅开关轨道断言间接覆盖 ≥3）。
+  for (const accent of ["violet", "emerald", "amber", "rose", "ocean", "sky", "latte"] as const) {
     for (const mode of ["浅", "深"] as const) {
       it(`${mode}色 · ${accent} 的 ring ≥3:1`, () => {
         const base = mode === "浅" ? rootVars : darkVars;
@@ -318,7 +322,7 @@ describe("表单控件边界（border-border-strong，禁 border-input）", () =
 // ============================================================
 // 4c. 深色下 0-RTT 开关（P0-5）：关态轨道填充 --muted 对深色背景仅 ~1.34:1，
 //     轨道必须靠 --border-strong（深色 3.17:1）显形；开态轨道 --primary
-//     在默认深色（19.05:1）与 ocean/sky/latte 三皮肤（4.95/4.44/5.75:1）下均可见。
+//     在默认深色（19.05:1）与 ocean/sky/latte 三皮肤（F4 下调后 4.05/4.06/4.02:1）下均可见。
 //     注：深色 --border-strong 对背景 ≥3:1 已由 4. 双模式断言锁定，此处不再重复。
 // ============================================================
 describe("深色下 0-RTT 开关（P0-5）", () => {
@@ -421,6 +425,38 @@ describe("透明度变体禁令（muted-foreground）", () => {
       `以下冷区文件仍有 text-muted-foreground/NN 透明度变体（叠透明度必跌破 AA）：\n` +
         bad.map((f) => "  - " + f).join("\n") +
         `\n改为 text-muted-foreground。豁免只认 WIP_HOT_EXEMPT 显式清单（禁止通配）。`,
+    ).toEqual([]);
+  });
+});
+
+// ============================================================
+// 6b. 冷区禁令：激活 pill 计数徽章不得用 text-primary-foreground/N 透明度变体
+//     （F4，2026-12-02：/80 徽章在三皮肤上合成后仅 2.65–3.28:1，violet/
+//     emerald/rose 亦 <4.5；徽章字色改全量 primary-foreground，配对由
+//     第 1 节 primary ≥4.5 断言直接覆盖，透明度变体一律拦截防回潮）
+// ============================================================
+describe("透明度变体禁令（primary-foreground 计数徽章）", () => {
+  it("冷区源码不再有 text-primary-foreground/N 透明度变体", () => {
+    const bad = coldViolations((src) =>
+      countMatches(src, /text-primary-foreground\/\d+/g),
+    );
+    expect(
+      bad,
+      `以下冷区文件仍有 text-primary-foreground/NN 透明度变体（激活 pill 计数徽章叠透明度必跌破 AA）：\n` +
+        bad.map((f) => "  - " + f).join("\n") +
+        `\n改为 text-primary-foreground。豁免只认 WIP_HOT_EXEMPT 显式清单（禁止通配）。`,
+    ).toEqual([]);
+  });
+
+  it("冷区源码不再有 bg-primary-foreground/N 徽章底色（浅色底衬把徽章字对比度拉到 3.3–4.4:1）", () => {
+    const bad = coldViolations((src) =>
+      countMatches(src, /bg-primary-foreground\/\d+/g),
+    );
+    expect(
+      bad,
+      `以下冷区文件仍用 bg-primary-foreground/NN 作激活态徽章底（底色被前景提亮，徽章字跌破 AA）：\n` +
+        bad.map((f) => "  - " + f).join("\n") +
+        `\n改为 bg-black/15（压暗底色，全皮肤徽章字 ≥6.0:1）。豁免只认 WIP_HOT_EXEMPT 显式清单（禁止通配）。`,
     ).toEqual([]);
   });
 });

@@ -837,7 +837,7 @@ function BentoTileItemView({ controller }: { controller: SiteItemController }) {
           )}
         </div>
         {effectiveCardElements.showDescription && (
-          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+          <p className="mt-1 line-clamp-2 text-[13px] leading-[20px] text-muted-foreground">
             {item.description || hostname}
           </p>
         )}
@@ -1074,7 +1074,7 @@ function MagazineCardItemView({ controller }: { controller: SiteItemController }
 
           {/* 舒朗导读正文 */}
           {effectiveCardElements.showDescription && (
-            <p className="pointer-events-none relative z-10 mt-2.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+            <p className="pointer-events-none relative z-10 mt-2.5 line-clamp-2 text-[13px] leading-[20px] text-muted-foreground">
               {item.description || '点击直达官方站点，探索完整内容与工具能力。'}
             </p>
           )}

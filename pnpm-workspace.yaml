@@ -91,7 +91,14 @@ overrides:
   # dompurify：5 条 Low（IN_PLACE / SAFE_FOR_TEMPLATES / xhtml+xml SMIL 绕过，
   #   修复版均 >=3.4.17）。唯一来源 monaco-editor@0.57.0（生产依赖）精确钉 3.4.15，
   #   且 monaco npm 最新仍是 0.57.0，无父包升级路径，只能用 override 抬到最新 3.x 补丁版。
-  dompurify: 3.4.18
+  # 2026-12-04：GHSA-hrxw-jjj6-2g2j（HIGH）SAFE_FOR_TEMPLATES 嵌套 <form> 绕过，
+  # 影响 <3.5.0，修复版 >=3.5.0。原钉 3.4.18 只为补 Low 级问题，现抬到 3.5 线安全版。
+  # 实测 monaco-editor@0.57.0 的 dependencies 里 dompurify 写死 "3.4.15"（精确钉版，
+  # 不是范围），所以**必须**用 override 顶掉它——monaco 自己没有升到 3.5 的路径，
+  # 而 monaco 仍是 npm 最新版（0.57.0），升父包也换不来修复。3.x 内 API 稳定，
+  # 已实测 3.5.1 保留全部导出（工厂函数 + sanitize/addHook/removeHook/removeAllHooks/
+  # isSupported/setConfig），构建通过。到期复核：monaco 发布内置 >=3.5.0 的版本后移除本条。
+  dompurify: '>=3.5.0'
   # minimatch：CVE-2026-118764 / GHSA-g3hv-75wg-m249（globparts 放大 DoS），
   #   影响 >=7.0.0 <11.0.1，修复版仅 11.0.1+，10.2.6 无补丁。
   #   10.x 分支（@ts-morph/common ^10.0.1）只能用范围选择器 override 抬到 11.0.9：

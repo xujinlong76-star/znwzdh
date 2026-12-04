@@ -41,12 +41,11 @@ import Script from 'next/script'
 export const revalidate = 3600
 
 /**
- * 字体配置：优雅回退至原生跨平台系统字体栈，解耦构建期对外部 Google Fonts 网络的脆弱依赖，
- * 避免因外部网络环境对 fonts.googleapis.com 的 TLS 握手断开导致构建挂起或失败。
+ * 字体配置：原生跨平台系统字体栈（含 PingFang SC / Microsoft YaHei / Noto Sans SC），
+ * 定义在 styles/globals.css 的 --font-sans，解耦构建期对外部 Google Fonts 网络的脆弱依赖。
+ * 此前这里有一个 Inter 空桩（variable:''）且 --font-sans 前导引用未定义的 --font-inter，
+ * 导致整条字体声明失效、中文栈从未生效（同行设计 P0-1）；空桩已删，不要再加回未定义的变量引用。
  */
-const inter = {
-  variable: '',
-}
 
 /**
  * NavHub 改动：站点名改为读取中枢的站点配置。
@@ -154,7 +153,7 @@ export default async function RootLayout({
   const gaId = safeGaId
 
   return (
-    <html lang="zh-CN" suppressHydrationWarning data-scroll-behavior="smooth" className={inter.variable}>
+    <html lang="zh-CN" suppressHydrationWarning data-scroll-behavior="smooth">
       <head>
         {/* 水合前把用户存的卡片密度写进 <html data-density>：密度变量决定整片网格的间距，
             等 DensityProvider 的 effect 再落就变成「先按默认档画一屏、水合后集体重排」。

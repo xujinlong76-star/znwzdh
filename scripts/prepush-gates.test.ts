@@ -125,15 +125,31 @@ describe("planGates：干净就查，脏就跳过并说明", () => {
     expect(hasImpl("pg-suite")).toBe(true);
   });
 
-  it("frontend-typecheck 无条件跑：P0 首页 500 的前端类型漏网口（W308）", () => {
-    // c50273db 带 3 个 TS 错的前端镜像入库——typecheck.mjs 默认跳过 web-overlay、
-    // 旧 prepush 也不含前端类型。本闸门读 apps/web 的 tsc --noEmit，恒跑且 0 容忍。
+  it("frontend-typecheck 在计划里且默认跑：2026-12-02 首页 Map.reduce 事故后左移的闸门（W308）", () => {
+    // 事故：c50273db9 把 Map 当数组 .reduce 直推 main，tsc 本可拦 TS2339；
+    // typecheck.mjs 默认跳过 web-overlay、旧 prepush 也不含前端类型。
+    // 默认参数（拿不到推送范围时）必须按「跑」处理，未知比较对象时收紧不放宽。
+    const g = planGates().find((x) => x.id === "frontend-typecheck");
+    expect(g).toBeDefined();
+    expect(g!.run).toBe(true);
+    expect(g!.skipReason).toBe("");
+    expect(hasImpl("frontend-typecheck")).toBe(true);
+  });
+
+  it("frontend-typecheck 读 HEAD 物化树：工作区再脏也不能把它带成跳过（W308 语义保留）", () => {
+    // 它物化 HEAD 到临时 worktree 跑 tsc，别人的未提交改动进不了视野（REF 族）。
     const g = planGates({ contractDirty: true, scopeDirty: true }).find((x) => x.id === "frontend-typecheck");
     expect(g).toBeDefined();
     expect(g!.run).toBe(true);
     expect(g!.skipReason).toBe("");
     expect(REF_GATES).toContain("frontend-typecheck");
-    expect(hasImpl("frontend-typecheck")).toBe(true);
+  });
+
+  it("frontend-typecheck 仅在推送涉及前端路径时跑：不涉及则跳过并说明", () => {
+    const g = planGates({ frontendTouched: false }).find((x) => x.id === "frontend-typecheck");
+    expect(g).toBeDefined();
+    expect(g!.run).toBe(false);
+    expect(g!.skipReason).toContain("未涉及前端路径");
   });
 });
 

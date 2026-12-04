@@ -33,6 +33,10 @@ import {
 } from "../migrate.ts";
 import { migrateEventsReplayIndex } from "./events-replay.ts";
 import { migrateEventsNullSiteIdempotency } from "./events-null-site-idempotency.ts";
+import { migrateSceneSubmissions } from "./scene-submissions.ts";
+import { migrateSceneFavorites } from "./scene-favorites.ts";
+import { migrateSceneGenerated } from "./scene-generated.ts";
+import { dedupeSitesV4 } from "../site-dedupe.ts";
 
 export interface MigrationRecord {
   version: string;
@@ -364,6 +368,19 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     checksum: "v1_events_null_site_idempotency",
   },
   {
+    // 2026-12-02：全站网址去重 v4。v3 的 canonical key 刻意保留 www/scheme/query
+    // 且要求标题全等，变体重复漏网（实况盘点键相等 22 组等）。v4 以 siteDedupeKey
+    // 宽归一化 + 同主机同标题路径变体 + 重定向证据 + 人工核实对合并存量重复，
+    // 并落 url_key 列与部分唯一索引作入库守卫底座。首次执行必须真写（dryRun:false），
+    // 与 20261107 同口径；附属冲突对跳过并记 migration_failures，不强删。
+    version: "20261202_site_dedupe_v4",
+    name: "站点去重 v4：变体重复合并与 url_key 守卫底座",
+    up: async (db: Db) => {
+      await dedupeSitesV4(db, { dryRun: false });
+    },
+    checksum: "v1_site_dedupe_v4",
+  },
+  {
     // ADR-0012 P2：better-auth 1.7.29 核心四表。新库由 driver DDL 建，存量库靠本版本补建。
     // 纯建表 + 索引、IF NOT EXISTS 幂等、无数据搬迁，天然可回滚（DROP 四表即可）；
     // 与既有复数 users/sessions（JWT 栈）并存，语义互不干扰。
@@ -374,7 +391,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     },
     checksum: "v1_better_auth_core_tables",
   },
-
   {
     // ADR-0012 P2 段二：存量账号保 id 搬迁（users 复数 → user 单数 + credential account）。
     // 必须排在 20261203_better_auth_core_tables 之后（依赖四表与三列已存在）。
@@ -387,6 +403,36 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       await migrateBetterAuthAccountBackfill(db);
     },
     checksum: "v1_better_auth_account_backfill",
+  },
+  {
+    // 2026-12-04：场景包 UGC 投稿（P2 增长项）——用户投稿的标题/说明/步骤落库，
+    // 按条计经验（+200）。纯建表 + 索引、IF NOT EXISTS，无存量数据搬迁。
+    version: "20261204_scene_submissions",
+    name: "场景包投稿 scene_submissions 建表",
+    up: async (db: Db) => {
+      await migrateSceneSubmissions(db);
+    },
+    checksum: "v1_scene_submissions",
+  },
+  {
+    // 2026-12-04：场景收藏账号域同步——本机 localStorage 之上补一张跨设备表。
+    // 主键 (identity, scene_id)、幂等写入、直接删行（不做墓碑/水位）。
+    version: "20261204_scene_favorites",
+    name: "场景收藏 scene_favorites 建表",
+    up: async (db: Db) => {
+      await migrateSceneFavorites(db);
+    },
+    checksum: "v1_scene_favorites",
+  },
+  {
+    // 2026-12-04：AI 生成场景包持久化——给临时清单一个稳定 id 供分享，
+    // 打开时按存下的检索词重新召回，不存站点快照。
+    version: "20261204_scene_generated",
+    name: "AI 生成场景包 scene_generated 建表",
+    up: async (db: Db) => {
+      await migrateSceneGenerated(db);
+    },
+    checksum: "v1_scene_generated",
   },
 ];
 

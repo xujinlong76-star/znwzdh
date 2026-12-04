@@ -685,8 +685,9 @@ export const NavigationCard = memo(function NavigationCard({
           <div className={cn('flex items-start gap-3', isLarge ? 'flex-col sm:flex-row sm:items-center' : 'items-center')}>
             <div
               className={cn(
-                'flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/50 bg-background/80 p-1.5 shadow-2xs',
-                isLarge ? 'h-13 w-13' : 'h-10 w-10',
+                // 与标准卡图标盒同族（P0-5）：圆角 10、muted/40 底；常规档接密度变量，大卡档保留 52px
+                'flex shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-border/50 bg-muted/40 p-1.5 shadow-2xs',
+                isLarge ? 'h-13 w-13' : 'h-[var(--density-icon-size,2.5rem)] w-[var(--density-icon-size,2.5rem)]',
               )}
             >
               <SiteFavicon
@@ -710,7 +711,7 @@ export const NavigationCard = memo(function NavigationCard({
                 )}
               </div>
               {effectiveCardElements.showDescription && item.description && (
-                <p className={cn('mt-1 text-xs text-muted-foreground leading-relaxed', isLarge ? 'line-clamp-3' : 'line-clamp-2')}>
+                <p className={cn('mt-1 text-[13px] leading-[20px] text-muted-foreground', isLarge ? 'line-clamp-3' : 'line-clamp-2')}>
                   {item.description}
                 </p>
               )}
@@ -1051,7 +1052,7 @@ export const NavigationCard = memo(function NavigationCard({
             className="w-full h-full object-contain rounded-lg"
           />
         )}
-        iconWrapClassName="relative flex-shrink-0 w-9 h-9 flex items-center justify-center transition-transform duration-[--duration-base] group-hover/card:scale-105 p-0 bg-transparent dark:bg-transparent border-0 shadow-none"
+        iconWrapClassName="relative transition-transform duration-[--duration-base] group-hover/card:scale-105"
         title={item.title}
         href={hasSiteDetail && !isEditingLayout ? siteDetailHref : undefined}
         onTitleClick={handleDetailClick}
@@ -1318,15 +1319,23 @@ export const NavigationCard = memo(function NavigationCard({
             }}
             icon={
               thumbnail ? (
+                // F1（2026-12-02）：kind=favicon 是绝大多数站点的路径（32px 源图、
+                // 非方形图标常见），走 contain + 图标盒 p-1.5（图形约 28px 居中，
+                // 不放大拉伸、不裁切）；media-proxy/custom-icon 真缩略图保留
+                // cover 铺满盒面。rich 横幅路径不动（本就 contain）。
                 <CardThumbnailVisual
                   thumbnail={thumbnail}
                   title={item.title}
                   noBackdrop
-                  boxClassName="flex-shrink-0 w-9 h-9 rounded-lg transition-transform duration-[--duration-base] group-hover/card:scale-105"
-                  imgClassName="h-9 w-9 rounded-lg object-contain"
+                  boxClassName="h-full w-full rounded-[10px]"
+                  imgClassName={
+                    thumbnail.kind === 'favicon'
+                      ? 'h-full w-full rounded-[10px] object-contain'
+                      : 'h-full w-full rounded-[10px] object-cover'
+                  }
                   monogramClassName="text-base"
-                  imgWidth={36}
-                  imgHeight={36}
+                  imgWidth={40}
+                  imgHeight={40}
                 />
               ) : (
                 <SiteFavicon
@@ -1338,7 +1347,14 @@ export const NavigationCard = memo(function NavigationCard({
                 />
               )
             }
-            iconWrapClassName="relative flex-shrink-0 w-7 h-7 @[280px]:w-8 @[280px]:h-8 flex items-center justify-center transition-transform duration-[--duration-base] group-hover/card:scale-105 p-0 bg-transparent dark:bg-transparent border-0 shadow-none"
+            // 图标盒统一走 site-card 的 ICON_WRAP.grid（密度变量 40/34/46、圆角 10、muted/40 底，P0-5）；
+            // 此前 w-7/w-8 + 透明底覆盖使标准卡图标只有 28–32px 且无底。
+            // F1：只有真缩略图（media-proxy/custom-icon）铺满盒面 p-0；favicon 类
+            // （含 resolveSiteThumbnail 的 favicon 兜底）保留盒自带 p-1.5，图形 28px 居中。
+            iconWrapClassName={cn(
+              'relative transition-transform duration-[--duration-base] group-hover/card:scale-105',
+              thumbnail && thumbnail.kind !== 'favicon' && 'p-0',
+            )}
             title={item.title}
             href={hasSiteDetail && !isEditingLayout ? siteDetailHref : undefined}
             onTitleClick={handleDetailClick}
@@ -1443,7 +1459,7 @@ export const NavigationCard = memo(function NavigationCard({
 
                 {/* 标签栏（原样保留；原 mt-auto 锁底改由 SiteCard 统一排布接管） */}
                 {effectiveCardElements.showTags && (
-                  <div className="pt-2.5 flex items-center gap-1 flex-wrap min-h-[1.75rem]">
+                  <div className="pt-1.5 flex items-center gap-1 flex-wrap min-h-[1.375rem]">
                     {item.tags?.slice(0, 2).map((tag) => (
                       <Link
                         key={tag}

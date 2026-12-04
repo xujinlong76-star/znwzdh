@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDb, type Db } from "../src/driver.ts";
 import { cleanTaxonomyAndDuplicates, taxonomyCanonicalUrlKey } from "../src/migrate.ts";
 import { Repository } from "../src/repository.ts";
@@ -12,15 +12,45 @@ describe("taxonomy 迁移数据安全", () => {
   let repo: Repository;
   let categoryId: string;
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     db = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
     repo = new Repository(db);
     categoryId = (await repo.createCategory({ title: "迁移安全测试类目" })).id;
   });
 
-  afterAll(async () => {
+  afterEach(async () => {
     await db.close();
   });
+
+  /**
+   * 直接写 SQL 造「去重守卫之前」的存量重复行。
+   *
+   * `insertSitesBulk` 会按 `siteDedupeKey` 判重并静默跳过重复 URL（记入 skipped），
+   * 而这批用例要验证的恰恰是迁移如何收拾历史遗留的重复数据——用现代入库路径
+   * 根本造不出这些行，还会让后续外键（site_reports 等 → sites.id）找不到宿主。
+   * url_key 留空：与 legacy 库一致，也让部分唯一索引 sites_url_key_uniq
+   * （WHERE url_key <> ''）放行。
+   */
+  const insertLegacySites = async (rows: Array<{
+    id: string;
+    url: string;
+    title: string;
+    createdAt: number;
+    description?: string | null;
+    metadata?: Record<string, unknown>;
+  }>) => {
+    for (const row of rows) {
+      await repo.run(
+        "INSERT INTO sites (id, url, url_key, title, category_id, description, metadata, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
+        [
+          row.id, row.url, "", row.title, categoryId,
+          row.description ?? null,
+          row.metadata === undefined ? null : JSON.stringify(row.metadata),
+          row.createdAt, row.createdAt,
+        ],
+      );
+    }
+  };
 
   it("canonical key 保留 www/scheme/query/端口；默认 dry-run，显式合并后才写完整 alias", async () => {
     expect(taxonomyCanonicalUrlKey("https://www.Example.com/path/?utm_source=x#frag")).toBe("https://www.example.com/path");
@@ -38,7 +68,7 @@ describe("taxonomy 迁移数据安全", () => {
       { id: "canon-www-keep", url: "https://www.canonical-migration.example/other/?utm_source=x", title: "www 主站", createdAt: 20 },
       { id: "canon-www-dup", url: "https://canonical-migration.example/other", title: "www 主站", createdAt: 21 },
     ];
-    await repo.insertSitesBulk(rows.map((row) => ({ ...row, categoryId })), { hydrate: false });
+    await insertLegacySites(rows);
     await repo.run("INSERT INTO events (kind, site_id, created_at) VALUES (?,?,?)", ["click", "canon-default-port", 100]);
 
     const preview = await cleanTaxonomyAndDuplicates(db);
@@ -59,13 +89,10 @@ describe("taxonomy 迁移数据安全", () => {
   });
 
   it("中途失败整批回滚且不吞错，修复后重跑可完成", async () => {
-    await repo.insertSitesBulk(
-      [
-        { id: "rollback-keep", url: "https://rollback-migration.example/path", title: "回滚主站", categoryId, createdAt: 100 },
-        { id: "rollback-dup", url: "https://rollback-migration.example:443/path/?utm_source=x#frag", title: "  回滚主站  ", categoryId, createdAt: 101 },
-      ],
-      { hydrate: false },
-    );
+    await insertLegacySites([
+      { id: "rollback-keep", url: "https://rollback-migration.example/path", title: "回滚主站", createdAt: 100 },
+      { id: "rollback-dup", url: "https://rollback-migration.example:443/path/?utm_source=x#frag", title: "  回滚主站  ", createdAt: 101 },
+    ]);
     await repo.run(
       "INSERT INTO favorites (id, user_id, site_id, note, created_at, updated_at) VALUES (?,?,?,?,?,?)",
       ["rollback-fav", "github:rollback", "rollback-dup", "必须保留", 100, 100],
@@ -134,17 +161,14 @@ describe("taxonomy 迁移数据安全", () => {
   });
 
   it("URL/标题或收藏文件夹无法证明无损时整组保留并记录冲突，旧 UUID 白名单不再绕过", async () => {
-    await repo.insertSitesBulk(
-      [
-        { id: "title-keep", url: "https://title-proof.example/path", title: "相同 URL", categoryId, createdAt: 200 },
-        { id: "title-dup", url: "https://title-proof.example:443/path", title: "不同站点", categoryId, createdAt: 201 },
-        { id: "385c18b1-aa13-4a5c-a18c-be3fb3f9b51d", url: "https://cursor-old.example/", title: "Cursor", categoryId, createdAt: 202 },
-        { id: "ef75c24d-dcf0-45b9-9068-c15ef9d2ab29", url: "https://cursor-other.example/", title: "Cursor", categoryId, createdAt: 203 },
-        { id: "fav-keep", url: "https://favorite-proof.example/path", title: "收藏冲突", categoryId, createdAt: 204 },
-        { id: "fav-dup", url: "https://favorite-proof.example:443/path/?utm_source=test", title: "收藏冲突", categoryId, createdAt: 205 },
-      ],
-      { hydrate: false },
-    );
+    await insertLegacySites([
+      { id: "title-keep", url: "https://title-proof.example/path", title: "相同 URL", createdAt: 200 },
+      { id: "title-dup", url: "https://title-proof.example:443/path", title: "不同站点", createdAt: 201 },
+      { id: "385c18b1-aa13-4a5c-a18c-be3fb3f9b51d", url: "https://cursor-old.example/", title: "Cursor", createdAt: 202 },
+      { id: "ef75c24d-dcf0-45b9-9068-c15ef9d2ab29", url: "https://cursor-other.example/", title: "Cursor", createdAt: 203 },
+      { id: "fav-keep", url: "https://favorite-proof.example/path", title: "收藏冲突", createdAt: 204 },
+      { id: "fav-dup", url: "https://favorite-proof.example:443/path/?utm_source=test", title: "收藏冲突", createdAt: 205 },
+    ]);
     await repo.run(
       "INSERT INTO favorites (id, user_id, site_id, folder_id, note, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
       ["fav-conflict-keep", "github:conflict", "fav-keep", "folder-a", "保留 A", 1, 1],
@@ -175,20 +199,17 @@ describe("taxonomy 迁移数据安全", () => {
   });
 
   it("显式合并且无损保留附属数据、完整旧行快照与 alias 链，重跑幂等", async () => {
-    await repo.insertSitesBulk(
-      [
-        {
-          id: "attach-keep", url: "https://attachment-proof.example/path", title: "附属数据", categoryId,
-          description: "", metadata: { keep: true }, createdAt: 300,
-        },
-        {
-          id: "attach-dup", url: "https://attachment-proof.example:443/path/?utm_source=test", title: " 附属数据 ",
-          categoryId, description: "旧行说明必须归档",
-          metadata: { archived: true }, createdAt: 301,
-        },
-      ],
-      { hydrate: false },
-    );
+    await insertLegacySites([
+      {
+        id: "attach-keep", url: "https://attachment-proof.example/path", title: "附属数据",
+        description: "", metadata: { keep: true }, createdAt: 300,
+      },
+      {
+        id: "attach-dup", url: "https://attachment-proof.example:443/path/?utm_source=test", title: " 附属数据 ",
+        description: "旧行说明必须归档",
+        metadata: { archived: true }, createdAt: 301,
+      },
+    ]);
     await repo.run("UPDATE sites SET description_en = ?, visit_count = ?, last_visited_at = ? WHERE id = ?", [
       "old english", 2, 100, "attach-keep",
     ]);

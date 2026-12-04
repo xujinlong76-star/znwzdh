@@ -53,6 +53,8 @@ export interface HubSceneDetail {
   siteCount: number
   /** 本页站点最近更新时间（毫秒戳）；无站点时为 null */
   updatedAt: number | null
+  /** 「一句话生成」的临时清单：true 时页面须标「AI 生成·未审核」 */
+  generated?: boolean
 }
 
 export interface HubSceneSummary {
@@ -102,7 +104,12 @@ export async function loadScenes(revalidate = 300): Promise<HubSceneSummary[] | 
  * 页面跟着 404）、failed（中枢不可达，页面降级渲染而不是误杀真页面）。
  */
 export async function loadSceneDetail(id: string, revalidate = 60): Promise<HubProbe<HubSceneDetailPayload>> {
-  const probe = await hubGetProbe<SceneDetailRawPayload>(`/api/scenes/${encodeURIComponent(id)}`, revalidate)
+  // AI 生成清单（gen- 前缀）走独立取数：按落库的步骤重建，站点仍为实时召回。
+  // 不与编辑场景共用 /api/scenes/:id，避免把用户生成内容混进 24 个精选包里。
+  const source = id.startsWith('gen-')
+    ? `/api/scenes/g/${encodeURIComponent(id)}`
+    : `/api/scenes/${encodeURIComponent(id)}`
+  const probe = await hubGetProbe<SceneDetailRawPayload>(source, revalidate)
   if (probe.status !== 'ok') return probe
   if (!probe.data || !probe.data.scene) return { status: 'failed' }
   return { status: 'ok', data: { scene: probe.data.scene, degraded: probe.data.degraded ?? null } }

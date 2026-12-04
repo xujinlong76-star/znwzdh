@@ -189,7 +189,7 @@ export function CategoryQuickJumpBar({
                     className={cn(
                       "text-[10px] px-1 py-0.2 rounded-full font-mono",
                       isActive
-                        ? "bg-primary-foreground/20 text-primary-foreground"
+                        ? "bg-black/15 text-primary-foreground"
                         : "bg-background/80 text-muted-foreground"
                     )}
                   >

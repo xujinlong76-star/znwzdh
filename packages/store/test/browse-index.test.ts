@@ -6,8 +6,9 @@
  *     而老的 sites_hot_idx(enabled, trend_score) 既缺 deleted_at、也不以 featured
  *     开头 —— browse 的 ORDER BY 用不上它，只能全表扫 + 临时 B-tree 排序。
  *     这里断言新索引建得上、且 planner 真的选了它（不是「建了但没人用」）。
- *  2. sites.weight 曾被当作排序键，但 INSERT 时硬编码为 0、没有任何 UPDATE 写它，
- *     所以区分不了任何两行。排序改为只依赖真被写入的 trend_score。
+ *  2. sites.weight 与 trend_score 同源（setTrendScores 双写，01 §1.3 订正了
+ *     「weight 恒 0」的旧说法），两键同排等于热度双计；排序只依赖 trend_score
+ *     与 popularity_score（方案 A），weight 退出所有 ORDER BY。
  *     这里断言写 trend_score 确实改变 browse 的顺序 —— 反过来说，若哪天有人把
  *     weight 加回 ORDER BY 却忘了给它写口子，这个用例会变红。
  */
@@ -57,7 +58,10 @@ describe("检索复合索引与排序键", () => {
     expect(await indexNames(repo, db.dialect, "sites")).toContain("sites_browse_idx");
   });
 
-  it("browse 的取值 + 排序走 sites_browse_idx，不再全表扫", async () => {
+  it("browse 的取值 + 排序走 sites_browse_idx_v2，不再全表扫", async () => {
+    // 2026-12-01 方案 A：browse 的 ORDER BY 改为 popularity_pin/popularity_score/
+    // featured/trend_score/sort，断言按新行为改写（旧 sites_browse_idx 键序对不上
+    // 新排序，迁移另建 v2）；意图不变：planner 选上复合索引、不全表扫。
     const cat = await repo.createCategory({ title: "索引回归分类" });
     for (let i = 0; i < 40; i++) {
       await repo.createSite({
@@ -75,10 +79,10 @@ describe("检索复合索引与排序键", () => {
       repo,
       `SELECT id FROM sites
         WHERE deleted_at IS NULL AND enabled = 1
-        ORDER BY featured DESC, trend_score DESC LIMIT 21 OFFSET 0`,
+        ORDER BY popularity_pin DESC, popularity_score DESC, featured DESC, trend_score DESC, sort ASC, id ASC LIMIT 21 OFFSET 0`,
     );
     // 核心收益：不再是全表扫，planner 选上了复合索引
-    expect(detail).toContain("sites_browse_idx");
+    expect(detail).toContain("sites_browse_idx_v2");
     expect(detail).not.toMatch(/SCAN\s+sites/);
   });
 
@@ -114,7 +118,7 @@ describe("检索复合索引与排序键", () => {
     expect(detail).not.toMatch(/SCAN\s+tags/);
   });
 
-  it("热度分真的影响 browse 顺序（weight 恒 0，不再参与排序）", async () => {
+  it("热度分真的影响 browse 顺序（weight 与 trend 同源，不再参与排序）", async () => {
     const cat = await repo.createCategory({ title: "热度排序回归" });
     const cold = await repo.createSite({
       url: "https://cold-index.example.com",

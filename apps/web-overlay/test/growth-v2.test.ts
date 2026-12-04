@@ -14,6 +14,7 @@ import {
   awardIdleMinute,
   claimHomepageReward,
   claimPwaInstall,
+  completePomodoroReward,
   currentMultiplier,
   currentStreak,
   dailyTaskStatus,
@@ -23,6 +24,7 @@ import {
   isV1Raw,
   levelProgress,
   openDailyChest,
+  openIdleMysteryBox,
   parseGrowthProfile,
   recordDailyVisit,
   seasonCalendar,
@@ -464,11 +466,41 @@ describe('新手链与回归包', () => {
     expect(profile.freezeCards).toBeGreaterThanOrEqual(1)
   })
 
-  it('挂机封顶口径：原始分钟 30 封顶，与倍率无关', () => {
-    let p = claimHomepageReward(emptyProfile(at(11, 9)), at(11, 9)).profile // 设首页只 +100、不带倍率；挂机 30 分钟封顶与倍率无关
-    for (let i = 0; i < 35; i += 1) p = awardIdleMinute(p, at(11, 9)).profile
+  it('无上限挂机梯度与伴随奖励：1-30分+1/分，31-120分+1/2分，121+分+1/5分，每30分可开盲盒', () => {
+    let p = claimHomepageReward(emptyProfile(at(11, 9)), at(11, 9)).profile // 设首页只 +100、不带倍率
+    let idleXp = 0
+    for (let i = 0; i < 35; i += 1) {
+      const res = awardIdleMinute(p, at(11, 9))
+      p = res.profile
+      idleXp += res.gained
+    }
     const day = p.days[key(11, 9)]!
-    expect(day.idleMinutes).toBe(30)
+    expect(day.idleMinutes).toBe(35)
+    expect(p.idleTotalMinutes).toBe(35)
+    // 1..30 = 30 XP; 32 & 34 = 2 XP => 32 XP
+    expect(idleXp).toBe(32)
+
+    // 继续挂机到 130 分钟（跨过 120 进入全天每 5 分钟 +1 XP 档）
+    for (let i = 35; i < 130; i += 1) {
+      const res = awardIdleMinute(p, at(11, 9))
+      p = res.profile
+      idleXp += res.gained
+    }
+    expect(p.days[key(11, 9)]!.idleMinutes).toBe(130)
+    expect(p.idleTotalMinutes).toBe(130)
+    // 31..120 共 90 分钟得 45 XP，121..130 共 10 分钟得 2 XP => 总 30 + 45 + 2 = 77 XP
+    expect(idleXp).toBe(77)
+
+    // 130 分钟累计可得 floor(130/30) = 4 枚陪伴盲盒
+    const opened = openIdleMysteryBox(p, at(11, 9), () => 0.1)
+    expect(opened.result.ok).toBe(true)
+    expect(opened.result.gainedXp).toBeGreaterThanOrEqual(8)
+    expect(opened.profile.idleBoxesClaimed).toBe(1)
+
+    // 完成 1 轮陪伴番茄钟 +15 XP
+    const pomo = completePomodoroReward(opened.profile, at(11, 9))
+    expect(pomo.gained).toBe(15)
+    expect(pomo.profile.pomodoroCompleted).toBe(1)
   })
 })
 

@@ -430,7 +430,7 @@
       "url": "https://tinypng.com",
       "title": "TinyPNG",
       "description": "在线图片压缩，显著减小体积且保持画质",
-      "categorySlug": "ui-assets",
+      "categorySlug": "icons-and-typefaces",
       "tags": [
         "压缩",
         "图片处理"
@@ -463,7 +463,7 @@
       "url": "https://pixlr.com/remove-background",
       "title": "Pixlr Remove BG",
       "description": "免费在线 AI 抠图去背景",
-      "categorySlug": "ui-assets",
+      "categorySlug": "icons-and-typefaces",
       "tags": [
         "抠图",
         "AI"
@@ -1687,7 +1687,7 @@
       "url": "https://www.photopea.com",
       "title": "Photopea",
       "description": "免费在线图片编辑器，支持 PSD 与图层操作",
-      "categorySlug": "ui-assets",
+      "categorySlug": "icons-and-typefaces",
       "tags": [
         "设计",
         "修图"

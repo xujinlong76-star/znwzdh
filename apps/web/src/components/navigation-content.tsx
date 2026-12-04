@@ -2018,7 +2018,10 @@ export function NavigationContent({
           </div>
         )}
 
-        <div className="px-3 sm:px-6 md:px-8 pt-1 sm:pt-2 pb-8 flex-1">
+        {/* P0-3 宽度账（2026-12-02）：1366 档 3 列卡宽实测 328px（验收 340–360），
+            差额在内容区 px-8（64）+ 面板 p-4（32）；xl 档收紧 px-4、2xl 恢复 px-8
+            保 1920 卡宽 381 不变，配合面板 xl:p-3 卡宽 ≈342px。 */}
+        <div className="px-3 sm:px-6 md:px-8 xl:px-4 min-[1536px]:px-8! pt-1 sm:pt-2 pb-8 flex-1">
           {/* 增量掩码与时间轴回收站快捷感知条（当用户存在已删减功能或处于 DIY 编辑态时呈现） */}
           {(totalPrunedCount > 0 || isEditingLayout) && (
             <div

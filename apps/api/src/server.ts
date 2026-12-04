@@ -62,6 +62,7 @@ import { agentRoutes } from "./routes/agents.ts";
 import { historyRoutes } from "./routes/history.ts";
 import { profileRoutes } from "./routes/profile.ts";
 import { meRoutes } from "./routes/me.ts";
+import { meSceneRoutes } from "./routes/me-scenes.ts";
 import { vaultRoutes } from "./routes/vault.ts";
 import { crdtRoutes } from "./routes/crdt.ts";
 import { identityRoutes } from "./routes/identity.ts";
@@ -97,6 +98,7 @@ import { verifyRoutes } from "./routes/verify.ts";
 import { compareSnapshotsRoutes } from "./routes/compare-snapshots.ts";
 import { compareShareRoutes } from "./routes/compare-share.ts";
 import { scenesRoutes } from "./routes/scenes.ts";
+import { sceneReviewRoutes } from "./routes/scene-reviews.ts";
 import { hotlistRoutes } from "./routes/hotlist.ts";
 import { dramaCalendarRoutes } from "./routes/drama-calendar.ts";
 import { dramaRankingsRoutes } from "./routes/drama-rankings.ts";
@@ -335,22 +337,35 @@ export async function buildServer(ctx: AppContext) {
     // （按 name 判定，避免跨包 instanceof 不稳），这里映射成 400
     // INVALID_CURSOR，不让它冒泡成 500。
     const invalidCursor = (err as { name?: unknown }).name === "InvalidKeysetCursorError";
+    // 站点去重守卫冲突是客户端错误（2026-12-02 去重 v4）：仓储层抛
+    // SiteUrlConflictError（同样按 name 判定），映射成 409 SITE_URL_CONFLICT，
+    // details 带已存在站点 id，调用方据此提示「已收录」。
+    const urlConflict = (err as { name?: unknown }).name === "SiteUrlConflictError";
     const status = invalidCursor
       ? 400
-      : typeof (err as { statusCode?: unknown }).statusCode === "number"
-        ? (err as { statusCode: number }).statusCode
-        : 500;
+      : urlConflict
+        ? 409
+        : typeof (err as { statusCode?: unknown }).statusCode === "number"
+          ? (err as { statusCode: number }).statusCode
+          : 500;
     const safeStatus = status >= 400 && status < 600 ? status : 500;
     const rawCode = (err as { code?: unknown }).code;
     const message = safeStatus === 500 ? "内部错误" : (err as Error).message;
-    const details = (err as { validation?: unknown }).validation;
+    const details = urlConflict
+      ? {
+          existingSiteId: (err as { existingSiteId?: unknown }).existingSiteId,
+          existingUrl: (err as { existingUrl?: unknown }).existingUrl,
+        }
+      : (err as { validation?: unknown }).validation;
     reply.code(safeStatus).send(buildErrorEnvelope({
       status: safeStatus,
       code: invalidCursor
         ? "INVALID_CURSOR"
-        : typeof rawCode === "string" && rawCode
-          ? rawCode
-          : undefined,
+        : urlConflict
+          ? "SITE_URL_CONFLICT"
+          : typeof rawCode === "string" && rawCode
+            ? rawCode
+            : undefined,
       message,
       details,
       // 与响应头、日志、404 处理器同一口径：对外别名（客户端自带优先），
@@ -781,6 +796,7 @@ export async function buildServer(ctx: AppContext) {
   await app.register(historyRoutes, { ctx });
   await app.register(profileRoutes, { ctx });
   await app.register(meRoutes, { ctx });
+await app.register(meSceneRoutes, { ctx });
   await app.register(vaultRoutes, { ctx });
   await app.register(crdtRoutes, { ctx });
   await app.register(identityRoutes, { ctx });
@@ -817,6 +833,7 @@ export async function buildServer(ctx: AppContext) {
   await app.register(compareSnapshotsRoutes, { ctx });
   await app.register(compareShareRoutes, { ctx });
   await app.register(scenesRoutes, { ctx });
+await app.register(sceneReviewRoutes, { ctx });
   await app.register(hotlistRoutes, { ctx });
   await app.register(dramaCalendarRoutes, { ctx });
   await app.register(dramaRankingsRoutes, { ctx });

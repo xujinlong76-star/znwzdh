@@ -188,7 +188,7 @@ const defaultDeps: HealthSweepDeps = {
   scheduleMetricsPersist: () => scheduleVideoMetricsPersist(),
 }
 
-export interface HealthSweepPageOptions {
+interface HealthSweepPageOptions {
   /** 断点续扫游标；不传且 `resumeFromCheckpoint` 时自动读检查点续扫 */
   cursor?: string | null
   /** 每页探测条数（默认 100，钳在 1..500） */
@@ -206,7 +206,7 @@ export interface HealthSweepPageOptions {
   scope?: string
 }
 
-export interface HealthSweepPageOutcome {
+interface HealthSweepPageOutcome {
   success: true
   report: SweepReport
   coverage: HealthSweepCoverage
@@ -218,7 +218,7 @@ export interface HealthSweepPageOutcome {
   dryRun: boolean
 }
 
-export type HealthSweepPageResult =
+type HealthSweepPageResult =
   | HealthSweepPageOutcome
   | { success: false; busy: true; scope: string | null; startedAt: number | null }
 
@@ -360,7 +360,7 @@ async function runHealthSweepPageInner(
   }
 }
 
-export interface HealthSweepFullOptions extends HealthSweepPageOptions {
+interface HealthSweepFullOptions extends HealthSweepPageOptions {
   /**
    * 本轮循环的 wall-clock 预算（默认 120_000ms）。到点即停，检查点已记下
    * 断点，下一个 tick / 下一次手动触发从断点续扫，而不是从头重扫。

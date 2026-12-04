@@ -868,7 +868,7 @@ export function EcosystemGraph() {
       <div className="border-b border-border/60 glass-surface subtle-mesh z-20 shadow-xs">
         {/* 第 1 行：返回 + 标题/徽章 + 场景胶囊（分类域里也展示，点场景即切回全局场景） */}
         <div className="flex items-center gap-3 px-3 sm:px-6 pt-2 pb-1.5">
-          <div className="flex items-center gap-3 min-w-0 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
             <Button asChild variant="ghost" size="sm" className="gap-1.5 text-xs h-8 border border-border/50 hover:bg-background/80 shrink-0">
               <Link href="/">
                 <ArrowLeft className="w-3.5 h-3.5" />
@@ -880,8 +880,8 @@ export function EcosystemGraph() {
                 <Sparkles className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <h1 className="text-sm sm:text-base font-bold flex items-center gap-2 flex-wrap">
-                  <span className="whitespace-nowrap">工具链关系图谱与平替雷达</span>
+                <h1 className="text-sm sm:text-base font-bold flex items-center gap-2 flex-wrap min-w-0 max-w-full max-[639px]:flex-col max-[639px]:items-start">
+                  <span className="truncate max-w-[200px] sm:max-w-none">工具链关系图谱与平替雷达</span>
                   <Badge variant="outline" className="hidden sm:inline-flex text-xs text-indigo-500 border-indigo-500/30 font-mono">
                     Poincaré Graph v5.0
                   </Badge>
@@ -893,7 +893,7 @@ export function EcosystemGraph() {
                   {dataSource === 'live' && liveCount > 0 && !radarCenter && (
                     <Badge
                       variant="outline"
-                      className="text-xs font-mono text-emerald-700 dark:text-emerald-400 border-emerald-500/30"
+                      className="truncate text-[10px] sm:text-xs font-mono text-emerald-700 dark:text-emerald-400 border-emerald-500/30 leading-tight px-1.5 py-0.5 sm:px-2 sm:py-0.5"
                       title={
                         liveCount < liveTotal
                           ? `图中节点 = ${liveCount} 个站内真实站点（子簇优先抽样，非全量 ${liveTotal} 站）；连线为按共享标签推导的平替关系与同子分类的生态关联，不是人工录入的关系${clusters.length > 0 ? `；本次生态簇：${clusters.map((c) => c.label).join('、')}` : ''}`
@@ -908,7 +908,7 @@ export function EcosystemGraph() {
                   {radarCenter && (
                     <Badge
                       variant="outline"
-                      className="text-xs font-mono text-indigo-700 dark:text-indigo-300 border-indigo-500/30"
+                      className="truncate text-[10px] sm:text-xs font-mono text-indigo-700 dark:text-indigo-300 border-indigo-500/30 leading-tight px-1.5 py-0.5 sm:px-2 sm:py-0.5"
                     >
                       平替雷达 · 以「{radarCenter.title}」为中心
                     </Badge>
@@ -916,7 +916,7 @@ export function EcosystemGraph() {
                   {dataSource === 'sample' && (
                     <Badge
                       variant="outline"
-                      className="text-xs font-mono text-amber-700 dark:text-amber-400 border-amber-500/40"
+                      className="truncate text-[10px] sm:text-xs font-mono text-amber-700 dark:text-amber-400 border-amber-500/40 leading-tight px-1.5 py-0.5 sm:px-2 sm:py-0.5"
                       title="未能读取站点库，当前展示的是内置示例节点集，不代表真实收录情况"
                     >
                       示例数据（未接入站点库）

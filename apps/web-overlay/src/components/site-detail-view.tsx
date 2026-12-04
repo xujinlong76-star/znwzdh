@@ -682,7 +682,7 @@ export function SiteDetailView({
                     type="button"
                     onClick={handleLivePing}
                     disabled={pinging}
-                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-mono border border-border/70 bg-background/60 hover:bg-muted/60 transition-colors text-muted-foreground hover:text-foreground cursor-pointer"
+                    className="inline-flex min-h-6 items-center gap-1 px-2.5 py-1 rounded-full text-xs font-mono border border-border/70 bg-background/60 hover:bg-muted/60 transition-colors text-muted-foreground hover:text-foreground cursor-pointer"
                     title="点击由浏览器向该站点发起实时轻量握手，测试您当前网络直连延迟"
                   >
                     {pinging ? (

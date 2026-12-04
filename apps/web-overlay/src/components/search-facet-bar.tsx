@@ -137,8 +137,8 @@ export function SearchFacetBar({ groups, q, tag, category, selected }: SearchFac
                       title={opt.labelEn ? opt.label + ' · ' + opt.labelEn : opt.label}
                       className={
                         active
-                          ? 'inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary'
-                          : 'inline-flex items-center gap-1 rounded-lg border border-border/60 bg-background/60 px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground'
+                          ? 'inline-flex min-h-6 items-center gap-1 rounded-lg border border-primary/40 bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary'
+                          : 'inline-flex min-h-6 items-center gap-1 rounded-lg border border-border/60 bg-background/60 px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground'
                       }
                     >
                       <span>{opt.label}</span>

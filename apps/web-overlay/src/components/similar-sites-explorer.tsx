@@ -998,7 +998,7 @@ export function SimilarSitesExplorer({
                     setSelectedCategoryId((prev) => (prev === seg.id ? '' : seg.id))
                   }
                   className={cn(
-                    'inline-flex items-center gap-1.5 transition-colors',
+                    'inline-flex min-h-6 items-center gap-1.5 py-1 transition-colors',
                     selectable ? 'cursor-pointer hover:text-foreground' : 'cursor-default',
                     active ? 'font-bold text-primary' : 'text-muted-foreground',
                   )}

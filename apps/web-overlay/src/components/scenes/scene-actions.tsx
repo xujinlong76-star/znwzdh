@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Heart, Link2, Loader2, Sparkles, Send, X } from 'lucide-react'
 import { readFavoriteIds, toggleFavoriteId, writeFavoriteIds, fetchServerFavoriteIdsOnce, pushServerFavorite, mergeFavoriteIds } from './scene-favorites'
+import { safeHref } from '@/lib/safe-url'
 
 /**
  * 场景页的交互件（P2）：
@@ -268,7 +269,9 @@ function GeneratePanel() {
                 {step.sites.map((site) => (
                   <a
                     key={site.siteId}
-                    href={site.url}
+                    // 生成结果的站点 URL 来自中枢 /api/scenes/generate（外部可控），
+                    // 与仓内 173 处外链同口径过 safeHref 闸：伪协议/协议相对降级为 '#'
+                    href={safeHref(site.url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     title={site.reason}

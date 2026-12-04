@@ -7,13 +7,13 @@
  */
 import { useEffect, useState } from 'react'
 
-export type WidgetType = string
+type WidgetType = string
 
 export const PINNED_WIDGETS_STORAGE_KEY = 'navhub.pinnedCornerWidgets.v1'
 export const PINNED_WIDGETS_EVENT = 'navhub:pinned-widgets-changed'
 export const MAX_PINNED_CORNER_WIDGETS = 2
 
-export interface PinnedCornerWidget {
+interface PinnedCornerWidget {
   type: WidgetType
   collapsed: boolean
 }

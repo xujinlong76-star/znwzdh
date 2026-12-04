@@ -58,7 +58,7 @@ function denialNotice(status: number, code?: string): string {
   return '解析太频繁，已先用官方内嵌播放（清晰度受限）。等十几秒再点【立即换源】。'
 }
 
-export interface VideoBilibiliHdPlayerProps {
+interface VideoBilibiliHdPlayerProps {
   bvid?: string
   aid?: string
   cid?: string

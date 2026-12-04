@@ -302,7 +302,7 @@ const DENSITY_PILLS: Array<{ id: ContentDensity; label: string }> = [
   { id: 'spacious', label: '宽松' },
 ]
 
-export interface SiteDisplayModeSwitcherProps {
+interface SiteDisplayModeSwitcherProps {
   /** `toolbar` = 顶栏弹出式视觉画廊面板（桌面 Popover / 移动端 Bottom Sheet）；`inline` = 外观设置小窗内直接平铺 */
   variant?: 'toolbar' | 'inline'
   className?: string

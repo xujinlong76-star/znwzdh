@@ -55,10 +55,6 @@ export function normalizeManualUrl(raw: string): string | null {
   return parsed.toString()
 }
 
-export interface ManualAddResult {
-  ok: boolean
-  error?: string
-}
 
 export function FavoritesManualAddModal({
   open,

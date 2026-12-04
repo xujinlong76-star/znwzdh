@@ -58,7 +58,7 @@ import {
   type DiySnapshot,
 } from '@/lib/modular/diy-snapshots'
 
-export interface LocalDataBackupPayload {
+interface LocalDataBackupPayload {
   format: 'navhub-local-full-backup'
   version: 1
   exportedAt: string

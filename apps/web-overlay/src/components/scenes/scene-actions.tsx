@@ -68,8 +68,8 @@ export function SceneFavoriteButton({
       className={[
         'inline-flex items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors',
         ready && favorite
-          ? 'border-rose-400/60 bg-rose-500/10 text-rose-600 dark:text-rose-400'
-          : 'border-border bg-card text-muted-foreground hover:border-rose-300 hover:text-rose-500',
+          ? 'border-destructive/50 bg-destructive/10 text-destructive-text'
+          : 'border-border bg-card text-muted-foreground hover:border-destructive/40 hover:text-destructive-text',
         className,
       ].join(' ')}
     >
@@ -193,7 +193,7 @@ function GeneratePanel() {
           {loading ? '生成中' : '生成'}
         </button>
       </div>
-      {error ? <p className="mt-2 text-sm text-rose-600 dark:text-rose-400">{error}</p> : null}
+      {error ? <p className="mt-2 text-sm text-destructive-text">{error}</p> : null}
       {notice ? <p className="mt-2 text-xs text-muted-foreground">{notice}</p> : null}
 
       {result ? (
@@ -209,7 +209,7 @@ function GeneratePanel() {
             <div key={step.label}>
               <p className="text-sm font-medium text-foreground">
                 {step.label}
-                {step.fallback ? <span className="ml-2 text-xs text-amber-600 dark:text-amber-400">相关推荐</span> : null}
+                {step.fallback ? <span className="ml-2 text-xs text-pinned-foreground">相关推荐</span> : null}
               </p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {step.sites.map((site) => (
@@ -283,7 +283,7 @@ function SubmitPanel() {
       <p className="text-sm font-medium text-foreground">没有你需要的场景？投稿一个，编辑复核后再上线</p>
       <p className="mt-1 text-xs text-muted-foreground">每条投稿 +200 经验（提交即计入），只收步骤名，不收站点链接。</p>
       {done ? (
-        <p className="mt-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-foreground">
+        <p className="mt-2 rounded-xl border border-success/40 bg-success/10 px-3 py-2 text-sm text-foreground">
           已提交，+{done.awarded} 经验，累计 {done.total} 经验。编辑复核通过后会出现在场景包里。
         </p>
       ) : null}
@@ -321,7 +321,7 @@ function SubmitPanel() {
           className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none"
         />
       </label>
-      {error ? <p className="mt-2 text-sm text-rose-600 dark:text-rose-400">{error}</p> : null}
+      {error ? <p className="mt-2 text-sm text-destructive-text">{error}</p> : null}
       <button
         type="button"
         onClick={() => void submit()}

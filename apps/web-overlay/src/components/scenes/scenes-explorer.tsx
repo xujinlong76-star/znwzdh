@@ -129,8 +129,8 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
               className={[
                 'inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors sm:min-h-9',
                 group === 'fav'
-                  ? 'border-rose-400/60 bg-rose-500/10 font-semibold text-foreground'
-                  : 'border-border bg-card text-muted-foreground hover:border-rose-300 hover:text-foreground',
+                  ? 'border-destructive/50 bg-destructive/10 font-semibold text-foreground'
+                  : 'border-border bg-card text-muted-foreground hover:border-destructive/40 hover:text-foreground',
               ].join(' ')}
             >
               <Heart className="h-3.5 w-3.5" aria-hidden />
@@ -331,8 +331,8 @@ function SceneCard({
         className={[
           'absolute bottom-3 right-3 inline-flex h-7 w-7 items-center justify-center rounded-full border transition-colors',
           favorite
-            ? 'border-rose-400/60 bg-rose-500/10 text-rose-600 dark:text-rose-400'
-            : 'border-border bg-card text-muted-foreground hover:border-rose-300 hover:text-rose-500',
+            ? 'border-destructive/50 bg-destructive/10 text-destructive-text'
+            : 'border-border bg-card text-muted-foreground hover:border-destructive/40 hover:text-destructive-text',
         ].join(' ')}
       >
         <Heart className={`h-3.5 w-3.5 ${favorite ? 'fill-current' : ''}`} aria-hidden />

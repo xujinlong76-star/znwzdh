@@ -145,7 +145,7 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
               <div className="flex flex-wrap items-center gap-3">
                 <SceneFavoriteButton sceneId={scene.id} showLabel className="min-h-10 px-3 text-sm" />
                 {scene.generated ? (
-                  <span className="inline-flex min-h-7 items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 text-[11px] text-foreground">
+                  <span className="inline-flex min-h-7 items-center gap-1 rounded-full border border-pinned/40 bg-pinned/10 px-2.5 text-[11px] text-foreground">
                     <Sparkles className="h-3.5 w-3.5" aria-hidden />
                     AI 生成·未审核
                   </span>

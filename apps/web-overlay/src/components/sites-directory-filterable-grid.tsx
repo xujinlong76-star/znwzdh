@@ -39,6 +39,11 @@ interface SitesDirectoryFilterableGridProps {
   initialSites: HubSite[]
   /** 已取回的全部站点（父级 loadSitesPage 的 all）：有查询时只筛它，不只筛当前页 */
   searchableSites: SearchableSite[]
+  /**
+   * 当前页站点的决策信号（U-8：健康/价格/分类名次，服务端算好下发）。
+   * 筛选模式下不在本页的站点没有信号，卡片不渲染信号行——宁缺勿假。
+   */
+  signalsById?: Record<string, DirectorySiteSignal>
   totalPages: number
   totalSites: number
   /** 取到分块上限、后面还有没取到的数据：此时的 searchableSites 不是全量 */
@@ -47,9 +52,51 @@ interface SitesDirectoryFilterableGridProps {
   failed: boolean
 }
 
+/** 目录卡决策信号（与详情页五件套同口径；null=该项无真实数据，不渲染） */
+export interface DirectorySiteSignal {
+  rank: { rank: number; total: number } | null
+  pricingLabel: string | null
+  healthLabel: string | null
+  healthTone: 'ok' | 'warn' | 'error' | null
+}
+
+function signalDotClass(tone: DirectorySiteSignal['healthTone']): string {
+  if (tone === 'error') return 'bg-destructive'
+  if (tone === 'warn') return 'bg-pinned'
+  return 'bg-success'
+}
+
+function SiteSignalMeta({ signal }: { signal: DirectorySiteSignal }) {
+  const parts: React.ReactNode[] = []
+  if (signal.healthLabel) {
+    parts.push(
+      <span key="h" className="inline-flex items-center gap-1">
+        <span className={`w-1.5 h-1.5 rounded-full ${signalDotClass(signal.healthTone)}`} aria-hidden />
+        {signal.healthLabel}
+      </span>,
+    )
+  }
+  if (signal.pricingLabel) {
+    parts.push(
+      <span
+        key="p"
+        className="inline-flex items-center rounded-md bg-secondary/80 border border-border/60 px-1.5 py-px text-[10px] font-medium text-secondary-foreground"
+      >
+        {signal.pricingLabel}
+      </span>,
+    )
+  }
+  if (signal.rank) {
+    parts.push(<span key="r">本分类第 {signal.rank.rank} 名</span>)
+  }
+  if (parts.length === 0) return null
+  return <>{parts}</>
+}
+
 export function SitesDirectoryFilterableGrid({
   initialSites,
   searchableSites,
+  signalsById,
   totalSites,
   truncated,
   failed,
@@ -159,6 +206,9 @@ export function SitesDirectoryFilterableGrid({
                 href={`/site/${encodeURIComponent(site.id)}`}
                 title={site.title}
                 description={site.description}
+                meta={
+                  signalsById?.[site.id] ? <SiteSignalMeta signal={signalsById[site.id]} /> : undefined
+                }
                 icon={
                   <SiteFavicon
                     title={site.title}

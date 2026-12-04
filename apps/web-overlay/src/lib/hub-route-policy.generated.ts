@@ -316,6 +316,7 @@ export const HUB_ROUTES: readonly HubRouteEntry[] = [
   { method: "GET", path: "/api/sites/:id/archive", scope: "public" },
   { method: "POST", path: "/api/sites/:id/archive", scope: "public" },
   { method: "GET", path: "/api/sites/:id/collections", scope: "public" },
+  { method: "GET", path: "/api/sites/:id/decision", scope: "public" },
   { method: "GET", path: "/api/sites/:id/facets", scope: "public" },
   { method: "PUT", path: "/api/sites/:id/facets", scope: "write" },
   { method: "GET", path: "/api/sites/:id/graph", scope: "public" },

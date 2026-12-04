@@ -1363,6 +1363,38 @@ export async function getSiteFacets(repo: Repository, siteId: string): Promise<R
   return out;
 }
 
+/**
+ * 站点在本分类公开列表中的名次（详情页决策数据 U-4/U-8）。
+ *
+ * 口径与用户所见列表逐字一致：listSites 的 ORDER BY
+ * （sort ASC, weight DESC, trend_score DESC, id ASC；weight 恒 0 仍入键，
+ * 保证与列表全序同构），集合 = 同分类、未软删、status='active'。
+ * pending/archived 是编辑中间态，不进公开列表，自然也不占名次。
+ * 名次 = 严格排在它前面的行数 + 1；total = 同集合行数。
+ * 站点不在集合内（非 active/已删/无分类）返回 null，调用方明说无名次。
+ */
+export async function categoryRankOf(
+  repo: Repository,
+  site: { id: string; categoryId: string; sort: number; trendScore?: number },
+): Promise<{ rank: number; total: number } | null> {
+  const categoryId = (site.categoryId ?? "").trim();
+  if (!categoryId) return null;
+  const trend = typeof site.trendScore === "number" && Number.isFinite(site.trendScore) ? site.trendScore : 0;
+  const rows = await repo.raw(
+    "SELECT COUNT(*) AS total," +
+      " SUM(CASE WHEN (sort < ?)" +
+      " OR (sort = ? AND trend_score > ?)" +
+      " OR (sort = ? AND trend_score = ? AND id < ?) THEN 1 ELSE 0 END) AS before_count" +
+      " FROM sites WHERE category_id = ? AND deleted_at IS NULL AND status = 'active'",
+    [site.sort, site.sort, trend, site.sort, trend, site.id, categoryId],
+  );
+  const row = (rows as Array<{ total: unknown; before_count: unknown }>)[0];
+  const total = Number(row?.total ?? 0);
+  if (!Number.isFinite(total) || total <= 0) return null;
+  const before = Number(row?.before_count ?? 0);
+  return { rank: (Number.isFinite(before) ? before : 0) + 1, total };
+}
+
 export async function filterSiteIdsByFacets(
   repo: Repository,
   facets: Record<string, string[] | string | null | undefined>,

@@ -188,6 +188,11 @@ describe("截图路由", () => {
     expect(missing.statusCode).toBe(404);
     const traversal = await app.inject({ method: "GET", url: "/api/hub/assets/screenshots/..%2Fshots.db" });
     expect(traversal.statusCode).toBe(404);
+    // 收容断言（CodeQL 184）：编码变体与点段一律按不存在处理
+    for (const evil of ["%2e%2e%2fshots.db", "a..jpg", "..%5Cshots.db", "%2Fetc%2Fpasswd"]) {
+      const res = await app.inject({ method: "GET", url: `/api/hub/assets/screenshots/${evil}` });
+      expect(res.statusCode, evil).toBe(404);
+    }
   });
 
   it("删除截图 → key 清空、资产 404、登记行删除", async () => {

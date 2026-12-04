@@ -13,7 +13,7 @@
  */
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, join, resolve, sep } from "node:path";
 
 /** 单图体积上限（与 check-public-asset-size 的 brandIconAnyKb=120 同口径） */
 export const SCREENSHOT_MAX_BYTES = 120 * 1024;
@@ -129,25 +129,43 @@ export async function storeScreenshotAsset(
   buf: Buffer,
 ): Promise<{ assetKey: string; fileName: string }> {
   const fileName = screenshotAssetFileName(siteId, buf);
+  const full = containedAssetPath(dir, fileName);
+  if (!full) {
+    throw new ScreenshotValidationError("bad_site_id", `站点 id 不可作资产文件名：${siteId}`);
+  }
   await mkdir(dir, { recursive: true });
   const tmp = join(dir, `.tmp-${fileName}-${process.pid}`);
   await writeFile(tmp, buf);
-  await rename(tmp, join(dir, fileName));
+  await rename(tmp, full);
   return { assetKey: screenshotAssetKey(fileName), fileName };
 }
 
-export async function readScreenshotAsset(dir: string, fileName: string): Promise<Buffer | null> {
+/**
+ * 资产路径收容：文件名先过白名单正则，再解析绝对路径并断言仍在资产目录内
+ * （双保险——正则防穿越字符，收容断言防符号链接/编码变体绕过）。
+ * 不合规返回 null，调用方按「不存在」处理，不泄露目录外任何信息。
+ */
+function containedAssetPath(dir: string, fileName: string): string | null {
   if (!SAFE_ASSET_FILE.test(fileName) || fileName.includes("..")) return null;
+  const root = resolve(dir);
+  const full = resolve(root, fileName);
+  return full.startsWith(root + sep) ? full : null;
+}
+
+export async function readScreenshotAsset(dir: string, fileName: string): Promise<Buffer | null> {
+  const full = containedAssetPath(dir, fileName);
+  if (!full) return null;
   try {
-    return await readFile(join(dir, fileName));
+    return await readFile(full);
   } catch {
     return null;
   }
 }
 
 export async function deleteScreenshotAsset(dir: string, fileName: string): Promise<void> {
-  if (!SAFE_ASSET_FILE.test(fileName) || fileName.includes("..")) return;
-  await unlink(join(dir, fileName)).catch(() => {
+  const full = containedAssetPath(dir, fileName);
+  if (!full) return;
+  await unlink(full).catch(() => {
     // 文件已不存在即达成目的（删除是幂等的）
   });
 }

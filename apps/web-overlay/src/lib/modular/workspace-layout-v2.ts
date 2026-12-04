@@ -11,19 +11,19 @@
 
 export type WorkspaceBreakpointKey = 'lg' | 'md' | 'sm'
 export type ActiveDragLayer = 'none' | 'block' | 'card' | 'resize' | 'marquee'
-export type LayoutBlockType = 'category' | 'search' | 'dock' | 'hotlist' | 'custom_group' | 'widget'
+type LayoutBlockType = 'category' | 'search' | 'dock' | 'hotlist' | 'custom_group' | 'widget'
 export type LayoutCompactType = 'vertical' | null
 export type BlockHeightMode = 'auto' | 'fixed-scroll'
 export type BlockCardVariant = 'capsule' | 'compact' | 'icon-only'
 export type SiteCardSpan = '1x1' | '2x1' | '2x2'
-export type FolderCardSpan = '1x1' | '2x1'
+type FolderCardSpan = '1x1' | '2x1'
 
 export interface SiteQuickLink {
   label: string
   url: string
 }
 
-export interface SiteItemNode {
+interface SiteItemNode {
   kind: 'site'
   /** 唯一节点 ID（默认可用 siteId） */
   id: string
@@ -58,7 +58,7 @@ export interface SelectedDiyItem {
   itemId: string
 }
 
-export interface BlockStyleConfig {
+interface BlockStyleConfig {
   cardVariant?: BlockCardVariant
   innerCols?: number | 'auto'
   collapsed?: boolean
@@ -92,13 +92,13 @@ export interface BlockContentConfig {
   hiddenSiteIds?: string[]
 }
 
-export interface TrashedFolderSnapshot {
+interface TrashedFolderSnapshot {
   containerId: string
   folder: FolderItemNode
   previousIndex?: number
 }
 
-export interface TrashedItem {
+interface TrashedItem {
   id: string
   type: LayoutBlockType | 'site' | 'subcategory' | 'module' | 'folder'
   title: string
@@ -482,7 +482,7 @@ export function deriveBreakpointFromLg(
   return placed.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.x - b.x))
 }
 
-export interface LegacyPhase1LayoutInput {
+interface LegacyPhase1LayoutInput {
   version?: number
   categoryOrder?: string[]
   pinnedCategoryIds?: string[]
@@ -498,7 +498,7 @@ export interface LegacyPhase1LayoutInput {
   workspaceLayoutV2?: unknown
 }
 
-export interface MigrateToV2Options {
+interface MigrateToV2Options {
   /** 当前目录可见分类 id 列表（按默认顺序） */
   catalogCategoryIds?: string[]
   /** 现有回收站条目（来自 feature-mask-store 或历史 V2 trash） */

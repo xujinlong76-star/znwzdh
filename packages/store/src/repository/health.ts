@@ -1,6 +1,7 @@
 import type { Repository } from "../repository.ts";
 import { computeConsecutiveFailures, isBotBlockedHealthRecord } from "@navhub/core";
 
+/** 写回一次巡检结果：更新站点健康字段与连续失败计数，并插 health_checks 行；三写同事务。失败时按 markBroken 决定是否标 broken。 */
 export async function updateSiteHealth(repo: Repository, siteId: string, health: {
     httpStatus: number | null
     ok: boolean
@@ -66,6 +67,7 @@ export async function getSiteConsecutiveFailures(repo: Repository, siteId: strin
   return Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
 }
 
+// 某时段内的巡检序列（时间升序，上限 5000）
 export async function healthCheckSeries(repo: Repository, since: number, limit = 5000): Promise<Array<{ siteId: string; checkedAt: number; ok: boolean; latencyMs: number | null }>> {
   const rows = await repo.raw(
     "SELECT site_id, checked_at, ok, latency_ms FROM health_checks WHERE checked_at >= ? ORDER BY checked_at ASC LIMIT ?",
@@ -118,6 +120,7 @@ export async function pruneHealthChecks(repo: Repository, before: number): Promi
   return repo.runCount("DELETE FROM health_checks WHERE checked_at < ?", [before]);
 }
 
+// 点击计数 +1 并刷新最后访问时间
 export async function bumpVisit(repo: Repository, siteId: string): Promise<void> {
   const now = Date.now();
   await repo.run(
@@ -126,6 +129,7 @@ export async function bumpVisit(repo: Repository, siteId: string): Promise<void>
   );
 }
 
+/** 批量写回热度分：分批 CASE-WHEN 更新 trend_score 与 weight；不碰 updated_at。 */
 export async function setTrendScores(repo: Repository, scores: Array<{ id: string; trendScore: number }>): Promise<void> {
   if (scores.length === 0) return;
   await repo.withTransaction(async () => {

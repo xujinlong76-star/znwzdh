@@ -17,6 +17,7 @@ export interface WorkspaceBlobRecord {
   updatedAt: number;
 }
 
+// 按 key 取工作区 blob；没有返回 null
 export async function getWorkspaceBlob(repo: Repository, key: string): Promise<WorkspaceBlobRecord | null> {
   const rows = await repo.raw(
     "SELECT user_id, payload, updated_at AS updatedat FROM user_workspace_blobs WHERE user_id = ? LIMIT 1",
@@ -31,6 +32,7 @@ export async function getWorkspaceBlob(repo: Repository, key: string): Promise<W
   };
 }
 
+// 保存 / 更新工作区 blob（按 key UPSERT）
 export async function saveWorkspaceBlob(repo: Repository, key: string, payload: string): Promise<void> {
   await repo.run(
     `INSERT INTO user_workspace_blobs (user_id, payload, updated_at)

@@ -20,6 +20,7 @@ export interface CollectionItemDetail {
   enabled: boolean;
 }
 
+/** 新建或更新专题：按 slug 判存在；传 sites 时全量替换成员（去重、只留存在的站点）。 */
 export async function upsertCollection(repo: Repository, input: {
   id?: string;
   slug: string;
@@ -83,6 +84,7 @@ export async function upsertCollection(repo: Repository, input: {
   return saved;
 }
 
+// 列专题（附有效站点数）；默认只列启用的
 export async function listCollections(repo: Repository, onlyEnabled = true): Promise<Collection[]> {
   const where = onlyEnabled ? `WHERE c.enabled = ${repo.enabledLiteral}` : "";
   const sql =
@@ -97,6 +99,7 @@ export async function listCollections(repo: Repository, onlyEnabled = true): Pro
   return rows.map(rowToCollection);
 }
 
+// 按 slug 取专题（附有效站点数）；找不到返回 null
 export async function getCollectionBySlug(repo: Repository, slug: string): Promise<Collection | null> {
   const sql =
     `SELECT c.*, COUNT(DISTINCT s.id) AS site_count ` +
@@ -109,6 +112,7 @@ export async function getCollectionBySlug(repo: Repository, slug: string): Promi
   return row ? rowToCollection(row) : null;
 }
 
+// 按 id 取专题（附有效站点数）；找不到返回 null
 export async function getCollectionById(repo: Repository, id: string): Promise<Collection | null> {
   const sql =
     `SELECT c.*, COUNT(DISTINCT s.id) AS site_count ` +
@@ -121,6 +125,7 @@ export async function getCollectionById(repo: Repository, id: string): Promise<C
   return row ? rowToCollection(row) : null;
 }
 
+/** 更新专题：slug 改名冲突抛错；无字段可改时直接返回原记录，找不到返回 null。 */
 export async function updateCollection(
   repo: Repository,
   id: string,
@@ -193,6 +198,7 @@ export async function updateCollection(
   return getCollectionById(repo, id);
 }
 
+// 删除专题及全部成员行；不存在返回 false
 export async function deleteCollection(repo: Repository, id: string): Promise<boolean> {
   const col = await getCollectionById(repo, id);
   if (!col) return false;
@@ -204,6 +210,7 @@ export async function deleteCollection(repo: Repository, id: string): Promise<bo
   return true;
 }
 
+// 列专题内启用的站点（按专题内排序），附成员备注与排序值
 export async function listCollectionSites(repo: Repository, slug: string): Promise<CollectionSiteItem[]> {
   const col = await repo.getCollectionBySlug(slug);
   if (!col) return [];
@@ -224,6 +231,7 @@ export async function listCollectionSites(repo: Repository, slug: string): Promi
   });
 }
 
+// 列专题成员明细（含已删 / 停用站点的标题与 URL 占位）
 export async function listCollectionItemsDetail(repo: Repository, collectionId: string): Promise<CollectionItemDetail[]> {
   const rows = await repo.raw(
     "SELECT ci.site_id, ci.sort, ci.note, s.title, s.url, s.icon_key, s.enabled " +
@@ -244,6 +252,7 @@ export async function listCollectionItemsDetail(repo: Repository, collectionId: 
   }));
 }
 
+/** 往专题加站点：已存在则更新备注 / 排序；新成员排序默认取当前最大 +1；判存与取号在同一事务内防并发双写。 */
 export async function addCollectionItem(
   repo: Repository,
   collectionId: string,
@@ -287,6 +296,7 @@ export async function addCollectionItem(
   });
 }
 
+// 改专题成员的备注 / 排序；成员不存在返回 false
 export async function updateCollectionItem(
   repo: Repository,
   collectionId: string,
@@ -309,11 +319,13 @@ export async function updateCollectionItem(
   return true;
 }
 
+// 从专题移除站点（恒返回 true，不存在也不报错）
 export async function removeCollectionItem(repo: Repository, collectionId: string, siteId: string): Promise<boolean> {
   await repo.run("DELETE FROM collection_items WHERE collection_id = ? AND site_id = ?", [collectionId, siteId]);
   return true;
 }
 
+// 列某站点所属的专题（附成员备注与排序值）；默认只列启用的
 export async function listSiteCollections(
   repo: Repository,
   siteId: string,

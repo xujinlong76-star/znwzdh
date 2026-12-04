@@ -39,6 +39,7 @@ export interface WatchSyncSlice {
   version: number;
 }
 
+// 列某用户的追剧条目（未删除，创建时间倒序）
 export async function listWatchEntries(repo: Repository, userId: string): Promise<WatchEntryRecord[]> {
   const rows = await repo.raw(
     "SELECT * FROM watch_entries WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC",
@@ -72,6 +73,7 @@ async function currentVersion(repo: Repository, userId: string, since: number): 
   return Math.max(Number.isFinite(max) ? max : 0, since);
 }
 
+// 集数裁到 0–100000（非法值按 0）
 function clampEpisode(value: unknown): number {
   const n = typeof value === "number" && Number.isFinite(value) ? Math.trunc(value) : 0;
   return Math.min(Math.max(n, 0), 100_000);

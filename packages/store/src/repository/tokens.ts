@@ -14,6 +14,7 @@ export const TOKEN_TOUCH_THROTTLE_MS = 60_000;
 
 
 
+/** 新建 API token：scope 归一化（小写 + 去重 + 丢非法值）；只存哈希，返回记录不含哈希。 */
 export async function createApiToken(repo: Repository, input: {
     name: string;
     tokenHash: string;
@@ -65,6 +66,7 @@ export async function revokeApiTokenByOwner(repo: Repository, ownerIdentity: str
   return changes > 0;
 }
 
+// 更新 token 名称 / scope / 过期时间；不存在返回 null
 export async function updateApiToken(repo: Repository, id: string, patch: { name?: string; scopes?: string; expiresAt?: number | null }): Promise<ApiTokenRecord | null> {
   const existing = (await repo.raw("SELECT * FROM api_tokens WHERE id = ? LIMIT 1", [id]))[0];
   if (!existing) return null;
@@ -76,6 +78,7 @@ export async function updateApiToken(repo: Repository, id: string, patch: { name
   return rowToApiToken(row);
 }
 
+// 轮换 token：换新哈希、清 last_used_at、记 rotated_at；不存在返回 null
 export async function rotateApiToken(repo: Repository, id: string,
     tokenHash: string,
     expiresAt?: number | null,
@@ -93,6 +96,7 @@ export async function rotateApiToken(repo: Repository, id: string,
   return rowToApiToken(row);
 }
 
+// 吊销 token（幂等，已吊销直接返回原记录）；不存在返回 null
 export async function revokeApiToken(repo: Repository, id: string): Promise<ApiTokenRecord | null> {
   const existing = (await repo.raw("SELECT * FROM api_tokens WHERE id = ? LIMIT 1", [id]))[0];
   if (!existing) return null;
@@ -105,6 +109,7 @@ export async function revokeApiToken(repo: Repository, id: string): Promise<ApiT
   return rowToApiToken(row);
 }
 
+// 按哈希找可用 token：已吊销或已过期返回 null
 export async function findApiTokenByHash(repo: Repository, tokenHash: string): Promise<ApiTokenRecord | null> {
   const row = (await repo.raw("SELECT * FROM api_tokens WHERE token_hash = ? LIMIT 1", [tokenHash]))[0];
   if (!row) return null;
@@ -113,6 +118,7 @@ export async function findApiTokenByHash(repo: Repository, tokenHash: string): P
   return rowToApiToken(row);
 }
 
+// 刷新 last_used_at：同一 id 60 秒内只写一次，先记后写防失败风暴
 export async function touchApiToken(repo: Repository, id: string): Promise<void> {
   const now = Date.now();
   const last = repo.tokenTouchAt.get(id) ?? 0;
@@ -122,11 +128,13 @@ export async function touchApiToken(repo: Repository, id: string): Promise<void>
   await repo.run("UPDATE api_tokens SET last_used_at = ? WHERE id = ?", [now, id]);
 }
 
+// 列出全部 API token（创建时间倒序）
 export async function listApiTokens(repo: Repository): Promise<ApiTokenRecord[]> {
   const rows = await repo.raw("SELECT * FROM api_tokens ORDER BY created_at DESC", []);
   return rows.map(rowToApiToken);
 }
 
+// 物理删除 token；不存在返回 false
 export async function deleteApiToken(repo: Repository, id: string): Promise<boolean> {
   const existed = (await repo.raw("SELECT id FROM api_tokens WHERE id = ? LIMIT 1", [id]))[0];
   await repo.run("DELETE FROM api_tokens WHERE id = ?", [id]);

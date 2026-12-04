@@ -50,6 +50,7 @@ const RUNNER_LEASE_DDL = `
   )
 `;
 
+// 取 JobRunner 租约连接：文件库用独立 sidecar 文件（主库 BEGIN 不阻塞它），:memory: 库用进程内共享连接
 function runnerLeaseConnection(repo: Repository): RunnerLeaseConnection {
   const sqlite = repo.db.sqlite;
   if (!sqlite) throw new Error("JobRunner 独立租约仅支持 SQLite");
@@ -167,6 +168,7 @@ export async function updateJobProgress(
   );
 }
 
+// 入队一个任务：pending 状态、next_run_at 置 NULL（立即可认领），返回任务 id
 export async function enqueueJob(repo: Repository, kind: string, payload: unknown): Promise<string> {
   const id = randomUUID();
   const now = Date.now();
@@ -230,6 +232,7 @@ export interface ClaimJobOptions {
   deferKinds?: string[];
 }
 
+// 拼认领过滤：kinds 限定种类，deferKinds 排到队尾（短任务优先）
 function claimFilters(opts: ClaimJobOptions): { kindFilter: string; order: string } {
   const kindFilter = opts.kinds?.length
     ? " AND kind IN (" + opts.kinds.map(() => "?").join(",") + ")"
@@ -240,6 +243,7 @@ function claimFilters(opts: ClaimJobOptions): { kindFilter: string; order: strin
   return { kindFilter, order };
 }
 
+/** 认领下一个待跑任务：PG 用 FOR UPDATE SKIP LOCKED，sqlite 用事务内先查后改；无可认领返回 null。 */
 export async function claimNextJob(repo: Repository, opts: ClaimJobOptions = {}): Promise<ClaimedJob | null> {
   const { kindFilter, order } = claimFilters(opts);
   const runToken = randomUUID();
@@ -277,6 +281,7 @@ export async function claimNextJob(repo: Repository, opts: ClaimJobOptions = {})
   });
 }
 
+/** 完成任务：CAS 要求 running + runToken 匹配，迟到的结果不改写终态；可重试错误回 pending，否则落 done / failed。 */
 export async function completeJob(
   repo: Repository,
   id: string,
@@ -363,6 +368,7 @@ export function jobKeysetValues(job: JobRecord): [number, string] {
   return [job.createdAt, job.id];
 }
 
+/** 任务历史列表：排除借住的 kv 行；传 cursor 走 keyset 分页（created_at DESC, id DESC）。 */
 export async function listJobs(
   repo: Repository,
   status?: string,
@@ -407,6 +413,7 @@ export async function pendingJobsByKind(repo: Repository): Promise<Map<string, n
   return new Map(rows.map((r) => [String(r.kind), Number(r.c ?? 0)]));
 }
 
+// 按 id 取任务；找不到返回 null
 export async function getJob(repo: Repository, id: string): Promise<JobRecord | null> {
   const rows = await repo.raw("SELECT * FROM jobs WHERE id = ? LIMIT 1", [id]);
   return rows[0] ? rowToJob(rows[0]) : null;
@@ -492,6 +499,7 @@ export async function settleCancellingJob(
   return rows.length > 0;
 }
 
+// 重试任务：仅 failed / cancelled 可重试（attempts 清零）；其他状态返回原记录
 export async function retryJob(repo: Repository, id: string): Promise<JobRecord | null> {
   const now = Date.now();
   // 只有失败/已取消的终态可以重试。pending 重试会把 attempts 清零（等于白送重试次数）；
@@ -504,6 +512,7 @@ export async function retryJob(repo: Repository, id: string): Promise<JobRecord 
   return repo.getJob(id);
 }
 
+/** 清理 N 天前的终态任务（done / failed / cancelled）；借住的 kv 行排除在外，返回清理数。 */
 export async function pruneJobs(repo: Repository, olderThanDays = 7, statuses: string[] = ["done", "failed", "cancelled"]): Promise<{ pruned: number }> {
   const cutoff = Date.now() - olderThanDays * 86400_000;
   if (statuses.length === 0) return { pruned: 0 };
@@ -524,6 +533,7 @@ export async function pruneJobs(repo: Repository, olderThanDays = 7, statuses: s
   return { pruned };
 }
 
+/** 物理清理超过期限的回收站站点（逐个走 purgeSite）；返回被清 id 供调用方同步删向量。 */
 export async function purgeExpiredDeletedSites(
   repo: Repository,
   olderThanMs: number,

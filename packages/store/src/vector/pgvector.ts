@@ -32,6 +32,7 @@ export class PgVectorStore implements VectorStore {
   private indexType: "hnsw" | "ivfflat" | "none";
   private ready = false;
 
+// 默认表 sites_vec、HNSW 索引
   constructor(opts: PgVectorStoreOptions) {
     this.db = opts.db;
     this.dim = opts.dim;
@@ -39,6 +40,7 @@ export class PgVectorStore implements VectorStore {
     this.indexType = opts.indexType ?? "hnsw";
   }
 
+// 幂等建扩展与表：建 vector 扩展、建表、建 HNSW 余弦索引（indexType=none 时不建索引）
   async init(): Promise<void> {
     if (this.ready) return;
     await this.db.query("CREATE EXTENSION IF NOT EXISTS vector");
@@ -59,6 +61,7 @@ export class PgVectorStore implements VectorStore {
     this.ready = true;
   }
 
+// 写入向量：维度不符抛错；按 site_key ON CONFLICT 更新
   async upsert(records: VectorRecord[]): Promise<void> {
     await this.init();
     for (const r of records) {
@@ -74,12 +77,14 @@ export class PgVectorStore implements VectorStore {
     }
   }
 
+// 按站点 id 批量删除向量
   async remove(siteIds: string[]): Promise<void> {
     await this.init();
     if (siteIds.length === 0) return;
     await this.db.query(`DELETE FROM ${this.table} WHERE site_id = ANY($1)`, [siteIds]);
   }
 
+// 余弦距离（<=>）KNN 查询，返回距离与相似度
   async search(query: Float32Array, limit: number): Promise<VectorMatch[]> {
     await this.init();
     if (limit <= 0) return [];
@@ -96,12 +101,14 @@ export class PgVectorStore implements VectorStore {
     });
   }
 
+// 向量表总行数
   async count(): Promise<number> {
     await this.init();
     const res = await this.db.query(`SELECT COUNT(*)::int AS c FROM ${this.table}`);
     return Number((res.rows[0] as { c: number } | undefined)?.c ?? 0);
   }
 
+// 删空向量表（表结构保留）
   async clear(): Promise<void> {
     await this.init();
     await this.db.query(`DELETE FROM ${this.table}`);

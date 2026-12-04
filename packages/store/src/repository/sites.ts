@@ -89,6 +89,13 @@ export function siteKeysetValues(site: Site): [number, number, number, string] {
   return [site.popularityScore ?? 0, site.sort, site.trendScore ?? 0, site.id];
 }
 
+/**
+ * 按过滤条件列站点：支持类目 / 状态 / 来源 / 分面过滤；默认 limit 100、上限 1000。
+ * 传 cursor 走 keyset 分页（offset 此时忽略），无效游标抛 InvalidKeysetCursorError。
+ * @param repo 仓储
+ * @param filter 过滤与分页条件
+ * @returns 未删除的站点列表
+ */
 export async function listSites(repo: Repository, filter: { categoryId?: string; status?: SiteStatus; excludeStatuses?: SiteStatus[]; limit?: number; offset?: number; source?: string; facets?: Record<string, string[]>; cursor?: string } = {}): Promise<Site[]> {
   // Keyset 游标（M12）：传了 cursor 就走 WHERE (popularity_score,sort,trend_score,id) 的全序谓词
   // 的谓词，不再用 OFFSET 扫过前面的页；offset 此时被忽略（两者混用语义不清）。
@@ -232,6 +239,7 @@ export async function listAllSites(repo: Repository, limit?: number, options: { 
 /** 健康巡检队列的取数上限：与 listSites 的硬钳制一致，避免一条查询把整库拉回内存 */
 const PATROL_QUEUE_CAP = 1000;
 
+// 巡检队列取数上限钳制到 1..1000，与 listSites 的硬钳制一致
 function clampPatrolLimit(limit: number): number {
   return Math.min(Math.max(Math.floor(limit) || 1, 1), PATROL_QUEUE_CAP);
 }
@@ -303,6 +311,12 @@ export async function countSitesByPatrolState(repo: Repository): Promise<{ unche
   return { unchecked: Number(row.unchecked ?? 0), checked: Number(row.checked ?? 0) };
 }
 
+/**
+ * 按 id 批量取站点（去重 + 分片 IN 查询）；只返回未删除的，缺失的 id 不在 Map 里。
+ * @param repo 仓储
+ * @param ids 站点 id 列表
+ * @returns id → Site 映射
+ */
 export async function getSitesByIds(repo: Repository, ids: string[]): Promise<Map<string, Site>> {
   const out = new Map<string, Site>();
   const uniq = [...new Set(ids.filter(Boolean))];
@@ -494,6 +508,7 @@ export async function getSite(repo: Repository, idOrUrl: string): Promise<Site |
   return null;
 }
 
+/** 取一条软删站点（回收站里）；未删除或不存在返回 null。 */
 export async function getDeletedSite(repo: Repository, id: string): Promise<Site | null> {
   const rows = await repo.raw(
     repo.selectSitesSql() + " WHERE s.id = ? AND s.deleted_at IS NOT NULL LIMIT 1",
@@ -503,6 +518,7 @@ export async function getDeletedSite(repo: Repository, id: string): Promise<Site
   return row ? rowToSite(row) : null;
 }
 
+/** 按 URL 找活跃站点：规范形、尾斜杠、www 有无 7 种变体都试，找不到返回 null。 */
 export async function findSiteByUrl(repo: Repository, url: string): Promise<Site | null> {
   const canonical = canonicalizeUrl(url);
   const alt = canonical.endsWith("/") ? canonical.slice(0, -1) : canonical + "/";
@@ -629,15 +645,18 @@ export async function findSiteUrlKeyConflict(
   return { id: String(row.id), url: String(row.url), title: String(row.title), urlKey };
 }
 
+// URL 去重守卫：与存量活跃站同键（selfId 自身除外）即抛 SiteUrlConflictError
 export async function assertSiteUrlKeyFree(repo: Repository, url: string, selfId?: string): Promise<void> {
   const conflict = await findSiteUrlKeyConflict(repo, url, selfId);
   if (conflict) throw new SiteUrlConflictError(conflict, conflict.urlKey);
 }
 
+/** 新建站点：随机 id 后走 createSiteWithId（含去重守卫与索引字段生成）。 */
 export async function createSite(repo: Repository, input: SiteInput): Promise<Site> {
   return repo.createSiteWithId({ ...input, id: randomUUID() });
 }
 
+/** 新建指定 id 的站点：事务内写入，URL 去重守卫先行，索引字段随行生成。 */
 export async function createSiteWithId(repo: Repository, input: SiteInput & { id: string }): Promise<Site> {
   return repo.withTransaction(async () => {
   const id = input.id;
@@ -885,6 +904,7 @@ export async function insertSitesBulk(
   return { count: sites.length, sites, skipped };
 }
 
+/** 更新站点：事务内先读后写（防丢失更新）；改 URL 时重跑去重守卫并同步 url_key，找不到返回 null。 */
 export async function updateSite(repo: Repository, id: string, patch: Partial<SiteInput>): Promise<Site | null> {
   return repo.withTransaction(async () => {
   // 读取放进事务内：事务外读 + 事务内写会让并发两次 PATCH 基于同一旧快照，
@@ -902,6 +922,7 @@ export async function updateSite(repo: Repository, id: string, patch: Partial<Si
   ];
   const params: unknown[] = [title, description ?? null, index.ftsTokens, index.pinyinFull, index.pinyinInitials, Date.now()];
 
+// 往 UPDATE 的 SET 列表追加一列
   const assign = (col: string, value: unknown) => { sets.push(col + " = ?"); params.push(value); };
   if (patch.url !== undefined) {
     // 去重守卫：改 URL 后与他人同键即拒；改成自身变体（同键）放行并同步 url_key。
@@ -1044,6 +1065,7 @@ export async function reindexSiteSearch(repo: Repository, rows: SiteSearchIndexI
  */
 const REINDEX_SCAN_CHUNK = 500;
 
+/** 重算搜索索引为空的活跃站点（fts_tokens / pinyin 缺失者），分批扫、上限 limit 行，返回修复行数。 */
 export async function reindexAllSiteSearch(repo: Repository, limit = 50000): Promise<number> {
   const chunkSize = Number.isFinite(limit) && limit > 0 ? Math.min(Math.trunc(limit), REINDEX_SCAN_CHUNK) : REINDEX_SCAN_CHUNK;
   let total = 0;
@@ -1068,6 +1090,7 @@ export async function reindexAllSiteSearch(repo: Repository, limit = 50000): Pro
   return total;
 }
 
+// 软删站点：置 deleted_at，不删行；已删的再次调用仍返回 true
 export async function deleteSite(repo: Repository, id: string): Promise<boolean> {
   await repo.run("UPDATE sites SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL", [Date.now(), Date.now(), id]);
   return true;
@@ -1202,6 +1225,7 @@ export async function softDeleteSites(repo: Repository, ids: string[]): Promise<
   return ids.length;
 }
 
+// 从回收站恢复站点：先过 URL 去重守卫（同键可能已被新建），再清 deleted_at
 export async function restoreSite(repo: Repository, id: string): Promise<Site | null> {
   // 去重守卫：回收站期间同键变体可能已被新建，恢复会撞唯一索引——先给可读错误。
   const deleted = await repo.getDeletedSite(id);
@@ -1210,6 +1234,7 @@ export async function restoreSite(repo: Repository, id: string): Promise<Site | 
   return repo.getSite(id);
 }
 
+// 物理删除站点及全部附属行（标签 / 刻面 / 关系 / 向量 / 收藏 / 事件等），不可逆
 export async function purgeSite(repo: Repository, id: string): Promise<boolean> {
   await repo.withTransaction(async () => {
   await repo.run("DELETE FROM site_tags WHERE site_id = ?", [id]);
@@ -1231,6 +1256,7 @@ export async function purgeSite(repo: Repository, id: string): Promise<boolean> 
   return true;
 }
 
+// 按删除时间倒序列出回收站站点
 export async function listDeletedSites(repo: Repository, limit = 100): Promise<Site[]> {
   const rows = await repo.raw(
     // 同 analytics.ts 的说明：s.id 为主键、无 JOIN，GROUP BY 是空操作但触发 TEMP B-TREE 物化。
@@ -1240,6 +1266,7 @@ export async function listDeletedSites(repo: Repository, limit = 100): Promise<S
   return rows.map(rowToSite);
 }
 
+// 批量改站点排序值：事务内逐条 UPDATE sort
 export async function reorderSites(repo: Repository, order: Array<{ id: string; sort: number }>): Promise<void> {
   await repo.withTransaction(async () => {
     const now = Date.now();
@@ -1274,6 +1301,7 @@ export async function setSiteTags(repo: Repository, siteId: string, tagNames: st
   });
 }
 
+/** 取标签 id：先按名称 / 别名解析，已存在直接返回；不存在则新建并返回新 id。 */
 export async function upsertTag(repo: Repository, name: string, slug: string, group = "topic"): Promise<string> {
   // 1. 尝试别名或已存在规范标签解析 (SKOS altLabel 归一化)
   const resolved = await repo.resolveTag(name);
@@ -1348,6 +1376,7 @@ export async function fillSiteFacetIfAbsent(
   );
 }
 
+// 取某站点的全部分面（facet_key → 取值列表）
 export async function getSiteFacets(repo: Repository, siteId: string): Promise<Record<string, string[]>> {
   const rows = await repo.raw(
     "SELECT facet_key, facet_value FROM site_facets WHERE site_id = ? ORDER BY facet_key ASC, facet_value ASC",
@@ -1363,6 +1392,7 @@ export async function getSiteFacets(repo: Repository, siteId: string): Promise<R
   return out;
 }
 
+/** 按分面过滤站点 id：各分面条件分别查后取交集；空条件返回空数组。 */
 export async function filterSiteIdsByFacets(
   repo: Repository,
   facets: Record<string, string[] | string | null | undefined>,
@@ -1421,6 +1451,7 @@ export async function filterSiteIdsByFacets(
   return [...candidateSet];
 }
 
+/** 分面取值汇总（各分面下取值及其站点数），可按类目 / 标签过滤。 */
 export async function listFacetsSummary(
   repo: Repository,
   filter: { categoryId?: string; tag?: string } = {},
@@ -1779,6 +1810,7 @@ export async function findRelationsByQuery(
   return out;
 }
 
+// 存一条站点离线归档（整页 HTML 快照）：新 id，字节数缺失时按内容实算
 export async function saveSiteArchive(repo: Repository, archive: SiteOfflineArchive): Promise<void> {
   const id = randomUUID();
   const tagsJson = JSON.stringify(archive.tags || []);
@@ -1802,6 +1834,7 @@ export async function saveSiteArchive(repo: Repository, archive: SiteOfflineArch
   );
 }
 
+// 取某站点最新一条离线归档；没有返回 null
 export async function getLatestSiteArchive(repo: Repository, siteId: string): Promise<SiteOfflineArchive | null> {
   const rows = await repo.raw(
     `SELECT * FROM site_archives WHERE site_id = ? ORDER BY captured_at DESC LIMIT 1`,

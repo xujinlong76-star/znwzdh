@@ -11,6 +11,7 @@ export async function getSystemState<T = unknown>(repo: Repository, key: string)
   }
 }
 
+// 写一条系统状态（字符串原样存，其他值存 JSON；分方言 UPSERT）
 export async function setSystemState(repo: Repository, key: string, value: unknown): Promise<void> {
   const now = Date.now();
   const serialized = typeof value === "string" ? value : JSON.stringify(value);

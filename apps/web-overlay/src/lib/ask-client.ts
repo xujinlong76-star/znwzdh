@@ -40,7 +40,7 @@ export interface AskAnswerSegment {
   citations: string[]
 }
 
-export type AskDegraded = 'unconfigured' | 'quota' | 'error' | null
+type AskDegraded = 'unconfigured' | 'quota' | 'error' | null
 
 /** 一次性 JSON 体与 SSE done 帧共用的终稿形状。 */
 export interface AskFinalBody {
@@ -70,15 +70,15 @@ export interface AskFinalBody {
   }
 }
 
-export type AskProgressStage = 'retrieved' | 'generating'
+type AskProgressStage = 'retrieved' | 'generating'
 
-export interface AskProgress {
+interface AskProgress {
   stage: AskProgressStage
   total?: number
   matched?: number
 }
 
-export interface AskStreamCallbacks {
+interface AskStreamCallbacks {
   onProgress?: (progress: AskProgress) => void
   signal?: AbortSignal
 }

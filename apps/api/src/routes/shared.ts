@@ -39,22 +39,28 @@ export function safeJsonParse<T>(raw: string | null | undefined, fallback: T, la
  * ------------------------------------------------------------------ */
 
 /**
- * 错误体契约（2026-11-26 起，本助手家族的过渡口径）：
+ * 错误体契约（2026-11-26 起过渡口径，DS1204-B4 补齐包络字段）：
  * - 这 5 个助手沿用 `error`=人话的历史契约：前端有十几处直接读 `data.error`
  *   展示，改成机器码会让「你没有权限」变成 "FORBIDDEN"；
- * - 新增 `code`（稳定机器码）与 `requestId`（与响应头 x-request-id、日志同源），
- *   新客户端可以只读 code，报障时拿 body 就能查日志；
- * - 标准包络仍是 error-envelope.ts 的 `{ error: <CODE>, message: <人话> }`
- *   （sendError 与全局兜底在用）。两家族彻底收敛要同步改那些 `data.error`
- *   消费点，单独一轮做，不混在这次可观测性改造里。
+ * - 包络字段已补齐：`ok:false`、`message`（与 error 同文案）、`code`
+ *   （稳定机器码）、`requestId`（与响应头 x-request-id、日志同源）、
+ *   `retryable`（按状态码推导），新客户端可统一读 code/message/retryable；
+ * - 与标准包络（error-envelope.ts 的 `{ error: <CODE>, message: <人话> }`）
+ *   的剩余差异只有 error 取值：两家族彻底收敛要同步改那些 `data.error`
+ *   消费点，单独一轮做（DS1204-B5 登记），不混在本次修复里。
  */
 export interface RouteErrorBody {
+  ok: false;
   /** 人话（历史契约，前端直接展示） */
   error: string;
   /** 机器码：NOT_FOUND / BAD_REQUEST / FORBIDDEN / UNAUTHORIZED / CONFLICT */
   code: string;
+  /** 人话，与 error 同文案（统一包络字段，新客户端读它） */
+  message: string;
   /** 与响应头 x-request-id 一致（客户端自带优先） */
   requestId: string;
+  /** 是否值得重试（5xx/429 为 true，本家族均为 4xx 故恒 false） */
+  retryable: boolean;
 }
 
 /**
@@ -62,7 +68,7 @@ export interface RouteErrorBody {
  */
 export function notFound(reply: FastifyReply, message = "资源不存在"): RouteErrorBody {
   reply.code(404);
-  return { error: message, code: "NOT_FOUND", requestId: requestIdOf(reply) };
+  return { ok: false, error: message, code: "NOT_FOUND", message, requestId: requestIdOf(reply), retryable: false };
 }
 
 /**
@@ -72,13 +78,18 @@ export function badRequest(
   reply: FastifyReply,
   message = "参数无效",
   detail?: unknown
-): RouteErrorBody & { detail?: unknown } {
+): RouteErrorBody & { detail?: unknown; details?: unknown } {
   reply.code(400);
   return {
+    ok: false,
     error: message,
     code: "BAD_REQUEST",
+    message,
     requestId: requestIdOf(reply),
-    ...(detail !== undefined ? { detail } : {}),
+    retryable: false,
+    // detail 是历史字段名（旧客户端在读），details 是统一包络字段名：
+    // 双写同一份明细，待旧消费点迁完再删 detail。
+    ...(detail !== undefined ? { detail, details: detail } : {}),
   };
 }
 
@@ -91,7 +102,7 @@ export function conflict<T extends Record<string, unknown>>(
   extra?: T
 ): RouteErrorBody & Partial<T> {
   reply.code(409);
-  return { error: message, code: "CONFLICT", requestId: requestIdOf(reply), ...(extra ?? {}) } as RouteErrorBody &
+  return { ok: false, error: message, code: "CONFLICT", message, requestId: requestIdOf(reply), retryable: false, ...(extra ?? {}) } as RouteErrorBody &
     Partial<T>;
 }
 
@@ -100,7 +111,7 @@ export function conflict<T extends Record<string, unknown>>(
  */
 export function forbidden(reply: FastifyReply, message = "权限不足"): RouteErrorBody {
   reply.code(403);
-  return { error: message, code: "FORBIDDEN", requestId: requestIdOf(reply) };
+  return { ok: false, error: message, code: "FORBIDDEN", message, requestId: requestIdOf(reply), retryable: false };
 }
 
 /**
@@ -108,7 +119,7 @@ export function forbidden(reply: FastifyReply, message = "权限不足"): RouteE
  */
 export function unauthorized(reply: FastifyReply, message = "未授权"): RouteErrorBody {
   reply.code(401);
-  return { error: message, code: "UNAUTHORIZED", requestId: requestIdOf(reply) };
+  return { ok: false, error: message, code: "UNAUTHORIZED", message, requestId: requestIdOf(reply), retryable: false };
 }
 
 /**

@@ -29,6 +29,7 @@ import type { NavigationData, NavigationSubItem, VideoConfig } from '@/types/nav
 /** 单条条目需要回写的健康字段（其余字段一律以最新读到的数据为准） */
 type HealthPatch = Partial<Pick<VideoConfig, 'healthStatus' | 'lastVerifiedAt' | 'failStreak'>>
 
+// 遍历视频库全部条目（分类与子分类），逐个回调
 function walkItems(
   data: NavigationData,
   visit: (item: NavigationSubItem) => void,
@@ -41,6 +42,7 @@ function walkItems(
   }
 }
 
+// 收集视频库全部条目 id 的集合
 function collectIds(data: NavigationData): Set<string> {
   const ids = new Set<string>()
   walkItems(data, (item) => ids.add(item.id))
@@ -138,6 +140,10 @@ interface RunningSweep {
 
 let runningSweep: RunningSweep | null = null
 
+/**
+ * 返回当前健康巡检的运行状态（是否在跑、作用域与开始时间）。
+ * @returns 巡检运行状态
+ */
 export function getHealthSweepRunStatus(): { running: boolean; scope: string | null; startedAt: number | null } {
   return {
     running: runningSweep !== null,
@@ -146,12 +152,14 @@ export function getHealthSweepRunStatus(): { running: boolean; scope: string | n
   }
 }
 
+// 尝试开始一轮巡检：已有在跑的返回 false，否则登记并返回 true
 function tryBeginHealthSweepRun(scope: string): boolean {
   if (runningSweep) return false
   runningSweep = { scope, startedAt: Date.now() }
   return true
 }
 
+// 结束当前巡检运行（清空在跑标记）
 function endHealthSweepRun(): void {
   runningSweep = null
 }
@@ -179,12 +187,19 @@ export interface HealthSweepDeps {
 }
 
 const defaultDeps: HealthSweepDeps = {
+  // 默认依赖：读视频库
   readLibrary: () => readVideoLibrary(),
+  // 默认依赖：带写守卫地改视频库
   mutateLibrary: (mutate, message) => mutateVideoLibrary(mutate, message),
+  // 默认依赖：持久化巡检报告
   persistReport: (report) => persistSweepReport(report),
+  // 默认依赖：持久化巡检断点
   persistCheckpoint: (checkpoint) => persistHealthSweepCheckpoint(checkpoint),
+  // 默认依赖：读巡检断点
   readCheckpoint: () => readHealthSweepCheckpoint(),
+  // 默认依赖：从持久化数据恢复视频指标
   hydrateMetrics: () => hydrateVideoMetrics(),
+  // 默认依赖：安排视频指标持久化
   scheduleMetricsPersist: () => scheduleVideoMetricsPersist(),
 }
 
@@ -247,6 +262,7 @@ export async function runHealthSweepPage(
   }
 }
 
+// 跑一页健康巡检：断点续扫、探测、打健康补丁，有变化才落盘
 async function runHealthSweepPageInner(
   options: HealthSweepPageOptions,
   deps: HealthSweepDeps,
@@ -488,6 +504,7 @@ export async function runHealthSweepToCompletion(
   }
 }
 
+// 整数钳制到 [min, max]：非有限值返回 fallback
 function clampInt(raw: number, min: number, max: number, fallback: number): number {
   return Number.isFinite(raw) ? Math.min(max, Math.max(min, Math.floor(raw))) : fallback
 }

@@ -40,6 +40,11 @@ interface ComputeSpeedDialSitesArgs {
   activeWorkspace?: string
 }
 
+/**
+ * 算快速拨号要展示的站点：DIY 锁定在前、高频访问插前 3、工作区关键词凑满，仍不足用高质量站点补足。
+ * @param args 全部站点、DIY 锁定 id、近期访问与当前工作区
+ * @returns 快速拨号站点（上限 9 个）
+ */
 export function computeSpeedDialSites(args: ComputeSpeedDialSitesArgs): SpeedDialSite[] {
   const { allSites, speedDialPinnedIds, recentVisits, activeWorkspace = 'all' } = args
   if (!allSites || allSites.length === 0) return []

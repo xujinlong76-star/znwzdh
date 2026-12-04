@@ -181,6 +181,7 @@ export function buildSearchSuggestions(input: BuildSearchSuggestionsInput): Sugg
   const groups: SuggestionGroup[] = []
   let total = 0
 
+  // 往建议分组里追加一组：空组跳过，总量到上限后不再追加
   const pushGroup = (group: SuggestionGroup) => {
     if (group.items.length === 0 || total >= SUGGESTION_TOTAL_CAP) return
     const items = group.items.slice(0, Math.min(SUGGESTION_GROUP_CAP, SUGGESTION_TOTAL_CAP - total))

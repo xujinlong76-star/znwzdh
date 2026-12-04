@@ -317,6 +317,7 @@ export function searchVideoIndex(
   return [...results].sort((a, b) => b.score - a.score)
 }
 
+// 判断视频文档是否通过检索过滤：平台、分类与时长上下限逐项比对
 function passesFilter(doc: VideoIndexDocument, options: VideoSearchFilterOptions): boolean {
   if (options.platform && options.platform !== 'all') {
     if (doc.platform !== options.platform) return false

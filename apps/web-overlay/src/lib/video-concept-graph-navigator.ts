@@ -44,6 +44,7 @@ export function buildConceptGraphFromVideos(data: NavigationData): ConceptGraphT
   const edges: ConceptGraphEdge[] = []
   const adjacencyMap: Record<string, Array<{ target: string; weight: number }>> = {}
 
+  // 在概念图邻接表里加一条双向边（无向图，两端都记）
   function ensureAdjacency(u: string, v: string, weight: number) {
     if (!adjacencyMap[u]) adjacencyMap[u] = []
     if (!adjacencyMap[v]) adjacencyMap[v] = []

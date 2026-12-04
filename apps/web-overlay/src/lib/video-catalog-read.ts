@@ -49,6 +49,11 @@ import type { NavigationData, NavigationItem } from "@/types/navigation";
 
 type VideoReadMode = "shard" | "doc";
 
+/**
+ * 按 NAVHUB_VIDEOS_READ_MODE 解析视频读取模式：空值或 shard 走分片读，doc 走整包读。
+ * @param env 环境变量表，默认 process.env
+ * @returns shard 或 doc；无法识别的值告警后回退整包读
+ */
 export function videoReadMode(env: Record<string, string | undefined> = process.env): VideoReadMode {
   const raw = (env.NAVHUB_VIDEOS_READ_MODE ?? "").trim().toLowerCase();
   if (raw === "" || raw === "shard") return "shard";
@@ -96,6 +101,7 @@ interface VideoIndex {
   categories: VideoIndexCategory[];
 }
 
+// 校验视频索引原始数据：kind 与版本/总数/分类齐全才认，否则返回 null
 function parseIndex(raw: unknown): VideoIndex | null {
   const idx = raw as {
     kind?: unknown;
@@ -122,6 +128,7 @@ function parseIndex(raw: unknown): VideoIndex | null {
   };
 }
 
+// 数某类目下的视频条目数（自身加全部子分类）
 function countCategoryItems(cat: NavigationItem): number {
   let n = Array.isArray(cat?.items) ? cat.items.length : 0;
   if (Array.isArray(cat?.subCategories)) {
@@ -158,12 +165,14 @@ interface VideoCatalogLoad {
   degraded: boolean;
 }
 
+// 整包读视频目录：读 videos.json 整包，数据不可用时标记降级
 async function loadWholeDoc(): Promise<VideoCatalogLoad> {
   const { data, degraded } = await getFileContentWithStatus<NavigationData>(VIDEOS_DOC_PATH);
   const usable = !!data && Array.isArray((data as NavigationData).navigationItems);
   return { data, mode: "doc", sourceVersion: null, degraded: degraded || !usable };
 }
 
+// 分片读失败的回落：构建期用内联基线出静态页，运行期回落整包读并标记降级
 function fallback(reason: string): Promise<VideoCatalogLoad> {
   // 构建期（next build 预渲染）绝不执行整包读：videos.json 是 no-store 豁免
   // 路径，构建期跑它的 fetch 会触发 Dynamic server usage、把路由污染回动态

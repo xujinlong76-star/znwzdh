@@ -74,6 +74,11 @@ function faviconProxyUrl(href: string, title?: string): string {
   return `/api/hub/assets/icon?url=${encodeURIComponent(href)}${title ? `&title=${encodeURIComponent(title)}` : ''}`
 }
 
+/**
+ * 解析站点缩略图：依次试媒体代理地址、自定义图标、favicon 管线、同源代理，显式要求默认图标时返回 null。
+ * @param site 站点输入（含链接、标题、图标与代理地址）
+ * @returns 缩略图（地址与来源种类）；无可用真实图片返回 null
+ */
 export function resolveSiteThumbnail(site: ThumbnailSiteInput): SiteThumbnail | null {
   if (!site || typeof site.href !== 'string') return null
   const href = site.href.trim()

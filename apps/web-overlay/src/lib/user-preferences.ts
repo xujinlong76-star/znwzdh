@@ -58,10 +58,12 @@ let snapshot: UserSettingsModel = SERVER_SNAPSHOT
 const listeners = new Set<() => void>()
 let sourceBound = false
 
+// 通知全部用户偏好监听方：偏好快照已变化
 function emit(): void {
   for (const listener of [...listeners]) listener()
 }
 
+// 更新偏好快照：同一对象不重复通知
 function setSnapshot(next: UserSettingsModel): void {
   if (next === snapshot) return
   snapshot = next
@@ -82,10 +84,12 @@ function withLegacyDensity(model: UserSettingsModel): UserSettingsModel {
   return { ...model, cardDensity: cardDensityOf(legacy) }
 }
 
+// 从本地存储读偏好并做旧版密度兼容，生成当前快照
 function readSnapshot(): UserSettingsModel {
   return withLegacyDensity(readLocalUserSettings())
 }
 
+// 绑定一次偏好变更源：自定义事件、跨标签广播与 storage 事件都回读存储再更新快照
 function bindOnce(): void {
   if (sourceBound || typeof window === 'undefined') return
   sourceBound = true
@@ -109,6 +113,7 @@ function bindOnce(): void {
   })
 }
 
+// 订阅偏好变化：首次订阅时绑定变更源，返回取消订阅函数
 function subscribe(listener: () => void): () => void {
   bindOnce()
   listeners.add(listener)
@@ -117,6 +122,10 @@ function subscribe(listener: () => void): () => void {
   }
 }
 
+/**
+ * 订阅用户偏好（useSyncExternalStore）：组件内读当前偏好快照，服务端渲染用默认快照。
+ * @returns 当前用户偏好
+ */
 export function useUserPreferences(): UserSettingsModel {
   return useSyncExternalStore(subscribe, () => snapshot, () => SERVER_SNAPSHOT)
 }
@@ -168,6 +177,11 @@ export function resolveExternalLinkTarget(
   return prefs.openLinksInNewTab ? '_blank' : '_self'
 }
 
+/**
+ * 订阅外链打开方式：管理端指定优先，否则读用户偏好。
+ * @param adminLinkTarget 管理端指定的外链打开方式
+ * @returns 解析后的外链打开方式
+ */
 export function useExternalLinkTarget(adminLinkTarget?: string | null): ExternalLinkTarget {
   return useSyncExternalStore(
     subscribe,
@@ -194,6 +208,7 @@ export function useContentDensity(): ContentDensity {
 
 const EDITABLE_TAGS = new Set(['input', 'textarea', 'select'])
 
+// 判断键盘事件目标是否可编辑（输入框/文本域/富文本），可编辑时 / 键不触发快捷键
 function isEditableTarget(target: EventTarget | null): boolean {
   const element = target as HTMLElement | null
   if (!element || typeof element.tagName !== 'string') return false
@@ -230,6 +245,12 @@ export function topSearchHotkeyMatches(
   return Boolean((event.metaKey || event.ctrlKey) && !event.shiftKey && key.toLowerCase() === 'k')
 }
 
+/**
+ * 判断按键是否匹配聚焦搜索弹窗的快捷键：Mod+Shift+K 或非编辑区的 / 键。
+ * @param event 键盘事件
+ * @param mode 快捷键模式（mod+k、slash 或两者）
+ * @returns 匹配返回 true，否则返回 false
+ */
 export function spotlightModalHotkeyMatches(event: KeyboardEvent, mode: SpotlightShortcutMode): boolean {
   const key = typeof event.key === 'string' ? event.key : ''
   const modShiftK = (event.metaKey || event.ctrlKey) && event.shiftKey && key.toLowerCase() === 'k'
@@ -239,10 +260,20 @@ export function spotlightModalHotkeyMatches(event: KeyboardEvent, mode: Spotligh
   return false
 }
 
+/**
+ * 判断按键是否匹配聚焦搜索快捷键（与弹窗版同一规则）。
+ * @param event 键盘事件
+ * @param mode 快捷键模式
+ * @returns 匹配返回 true，否则返回 false
+ */
 export function spotlightHotkeyMatches(event: KeyboardEvent, mode: SpotlightShortcutMode): boolean {
   return spotlightModalHotkeyMatches(event, mode)
 }
 
+/**
+ * 订阅聚焦搜索的快捷键模式（useSyncExternalStore）。
+ * @returns 当前快捷键模式
+ */
 export function useSpotlightShortcutMode(): SpotlightShortcutMode {
   return useSyncExternalStore(
     subscribe,

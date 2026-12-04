@@ -115,6 +115,7 @@ export function generateVideoMindMap(params: {
  */
 export function flattenMindMapNodes(root: MindMapNode): MindMapNode[] {
   const result: MindMapNode[] = []
+  // 前序遍历思维导图节点：父节点在前、子节点在后，展平成一维列表
   function traverse(node: MindMapNode) {
     result.push(node)
     for (const child of node.children) {
@@ -133,6 +134,7 @@ export const flattenMindMap = flattenMindMapNodes
 export function exportMindMapAsMarkdown(root: MindMapNode): string {
   let md = `# ${root.title}\n`
 
+  // 把思维导图分支渲染成 Markdown 列表：按层级缩进，标题后附时间戳
   function renderBranch(node: MindMapNode, level: number) {
     for (const child of node.children) {
       const indent = '  '.repeat(level)

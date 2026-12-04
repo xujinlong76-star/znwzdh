@@ -32,18 +32,26 @@ export interface SavePlaybackPositionInput {
 
 const memoryFallback = new Map<string, string>()
 
+// 取可用的播放记录存储：优先 window.localStorage，不可用时用内存 Map 兜底
 function getStorage(): { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void; removeItem: (k: string) => void } {
   if (typeof window !== 'undefined' && window.localStorage) return window.localStorage
   if (typeof globalThis !== 'undefined' && (globalThis as unknown as { localStorage?: Storage }).localStorage) {
     return (globalThis as unknown as { localStorage: Storage }).localStorage!
   }
   return {
+    // 内存兜底存储：按键取值，无值返回 null
     getItem: (k: string) => memoryFallback.get(k) ?? null,
+    // 内存兜底存储：按键存值
     setItem: (k: string, v: string) => { memoryFallback.set(k, v) },
+    // 内存兜底存储：按键删值
     removeItem: (k: string) => { memoryFallback.delete(k) },
   }
 }
 
+/**
+ * 读播放历史：解析失败或无数据返回空数组。
+ * @returns 播放历史列表
+ */
 export function getPlaybackHistory(): PlaybackHistoryItem[] {
   const storage = getStorage()
   if (!storage) return []
@@ -57,6 +65,11 @@ export function getPlaybackHistory(): PlaybackHistoryItem[] {
   }
 }
 
+/**
+ * 保存一条播放进度：进度钳制到视频时长内，去重后排到历史最前（上限截断）。
+ * @param item 播放位置（视频 id、标题、作者、封面、平台、时间戳与总时长）
+ * @returns 无返回值；存储失败静默跳过
+ */
 export function savePlaybackPosition(item: SavePlaybackPositionInput): void {
   const storage = getStorage()
   if (!storage) return
@@ -96,6 +109,11 @@ export function savePlaybackPosition(item: SavePlaybackPositionInput): void {
   }
 }
 
+/**
+ * 取某视频的播放记录。
+ * @param videoId 视频 id
+ * @returns 播放记录；找不到返回 null
+ */
 export function getPlaybackRecord(videoId: string): PlaybackHistoryItem | null {
   const storage = getStorage()
   if (!storage || !videoId) return null
@@ -103,6 +121,11 @@ export function getPlaybackRecord(videoId: string): PlaybackHistoryItem | null {
   return history.find(h => h.videoId === videoId) || null
 }
 
+/**
+ * 取某视频的续播位置：已看 95% 以上从头开始，否则返回上次时间戳。
+ * @param videoId 视频 id
+ * @returns 续播秒数；无记录返回 0
+ */
 export function getResumePosition(videoId: string): number {
   const storage = getStorage()
   if (!storage || !videoId) return 0
@@ -114,6 +137,11 @@ export function getResumePosition(videoId: string): number {
   return found.timestampSec
 }
 
+/**
+ * 删除一条播放记录。
+ * @param videoId 视频 id
+ * @returns 无返回值；存储失败静默跳过
+ */
 export function removePlaybackItem(videoId: string): void {
   const storage = getStorage()
   if (!storage) return
@@ -126,6 +154,10 @@ export function removePlaybackItem(videoId: string): void {
   }
 }
 
+/**
+ * 清空全部播放历史。
+ * @returns 无返回值；存储失败静默跳过
+ */
 export function clearPlaybackHistory(): void {
   const storage = getStorage()
   if (!storage) return

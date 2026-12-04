@@ -72,6 +72,12 @@ export function normalizeDramaTitle(title: string): string {
   return title.trim().replace(/\s+/g, ' ').toLowerCase()
 }
 
+/**
+ * 生成剧集在追剧清单里的键：平台站点 id + 规范化后的剧名。
+ * @param platformSiteId 平台站点 id
+ * @param title 剧名
+ * @returns 剧集键
+ */
 export function dramaKeyFor(platformSiteId: string, title: string): string {
   return `${platformSiteId}::${normalizeDramaTitle(title)}`
 }
@@ -89,6 +95,11 @@ export function dramaKeyFor(platformSiteId: string, title: string): string {
 export const RESERVED_KEY_PREFIX = 'reserved::'
 export const RESERVED_PLATFORM_TITLE = '平台待确认'
 
+/**
+ * 生成预约剧的保留键：固定前缀 + 规范化后的剧名。
+ * @param title 剧名
+ * @returns 预约保留键
+ */
 export function dramaReservedKeyFor(title: string): string {
   return `${RESERVED_KEY_PREFIX}${normalizeDramaTitle(title)}`
 }
@@ -211,8 +222,15 @@ interface WatchlistPartitions {
   reserved: WatchEntry[]
 }
 
+// 追剧条目的优先级排序键：高优先级为 0，其余为 1
 const priorityRank = (e: WatchEntry) => (e.priority === 'high' ? 0 : 1)
 
+/**
+ * 把追剧清单分区：待看、待确认、追更中、已完结与预约五区，区内按优先级与更新时间排序。
+ * @param entries 追剧条目
+ * @param now 当前时间（提醒是否到期的判定基准）
+ * @returns 五个分区的条目列表
+ */
 export function partitionWatchlist(entries: WatchEntry[], now: Date): WatchlistPartitions {
   const due: WatchEntry[] = []
   const check: WatchEntry[] = []

@@ -54,6 +54,7 @@ export function mondayOfWeek(at: Date): Date {
   return monday
 }
 
+// 追剧条目的优先级排序键：高优先级为 0，其余为 1
 const priorityRank = (e: WatchEntry) => (e.priority === 'high' ? 0 : 1)
 
 /** 同日多部时想先看的在前，其次最近有动静的在前（与清单分区排序同口径）。 */

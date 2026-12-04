@@ -50,6 +50,7 @@ export function createQoETracker(
     }
   }
 
+  // 按卡顿占比、重缓冲次数与首字节耗时算健康分：100 起扣，钳制到 10–100，并定档位
   function calculateHealthScore(): { score: number; status: QoEMetrics['status'] } {
     const ratio = totalStallDurationMs / Math.max(1000, watchTimeMs)
 
@@ -72,10 +73,12 @@ export function createQoETracker(
   let hasRealSample = false
 
   return {
+    // 记录首字节耗时（毫秒，至少记 10ms）并标记已有真实采样
     recordTTFB: (ms: number) => {
       ttfb = Math.max(10, ms)
       hasRealSample = true
     },
+    // 记录一次卡顿开始：首次开始才计数，避免重复开始多算
     recordStallStart: () => {
       hasRealSample = true
       if (currentStallStart === null) {
@@ -83,6 +86,7 @@ export function createQoETracker(
         rebufferCount++
       }
     },
+    // 记录卡顿结束：累计卡顿时长并清掉开始标记
     recordStallEnd: () => {
       if (currentStallStart !== null) {
         const stallMs = Date.now() - currentStallStart
@@ -90,9 +94,11 @@ export function createQoETracker(
         currentStallStart = null
       }
     },
+    // 累计观看时长（毫秒，负值按 0 计）
     recordPlaybackTick: (durationMs: number) => {
       watchTimeMs += Math.max(0, durationMs)
     },
+    // 记一笔带宽采样：算 Mbps 并保留最近 10 笔
     updateBandwidthSample: (bytes: number, durationMs: number) => {
       if (durationMs > 0 && bytes > 0) {
         hasRealSample = true
@@ -101,6 +107,7 @@ export function createQoETracker(
         if (bandwidthSamples.length > 10) bandwidthSamples.shift()
       }
     },
+    // 返回当前 QoE 指标快照：健康分、卡顿占比、平均带宽与档位
     getMetrics: () => {
       const avgBw = bandwidthSamples.reduce((a, b) => a + b, 0) / bandwidthSamples.length
       const { score, status } = calculateHealthScore()
@@ -121,6 +128,7 @@ export function createQoETracker(
         sampled: hasRealSample,
       }
     },
+    // 是否应触发自动换源：健康档位为 critical 时返回 true
     shouldTriggerAutoFailover: () => {
       const { status } = calculateHealthScore()
       return status === 'critical'

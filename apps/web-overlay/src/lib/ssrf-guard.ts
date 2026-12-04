@@ -61,6 +61,7 @@ export const DEFAULT_GUARD: GuardOptions = {
 
 export class SsrfBlockedError extends Error {
   readonly reason: string
+  // SSRF 拦截错误的构造：错误名固定为 SsrfBlockedError，并保存拦截原因
   constructor(reason: string) {
     super(`SSRF 防护拦截: ${reason}`)
     this.name = 'SsrfBlockedError'
@@ -90,6 +91,11 @@ export const BLOCKED_PORTS = new Set([
   9200, 9300, 10250, 10255, 11211, 15672, 27017, 27018, 27019,
 ])
 
+/**
+ * 校验 URL 形状：只放行 http/https、禁带认证凭据、主机名不能为空、端口须合法且不在黑名单。
+ * @param url 待校验的 URL 对象
+ * @returns 校验通过无返回值；不通过抛 SsrfBlockedError
+ */
 export function assertUrlShape(url: URL): void {
   if (!ALLOWED_PROTOCOLS.has(url.protocol)) {
     throw new SsrfBlockedError(`协议不允许: ${url.protocol}`)
@@ -109,6 +115,7 @@ export function assertUrlShape(url: URL): void {
   }
 }
 
+// 判断 IPv4 是否在受保护网段：私网、环回、CGNAT、云元数据、保留与组播段全拦
 function isBlockedIpv4(ip: string): boolean {
   const parts = ip.split('.').map((p) => Number(p))
   if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true
@@ -179,15 +186,22 @@ function ipv6ToBytes(input: string): Uint8Array | null {
   return bytes
 }
 
+// 判断一段字节是否全零（IPv6 地址分段比对用）
 function allZero(bytes: Uint8Array, from: number, to: number): boolean {
   for (let i = from; i < to; i++) if (bytes[i] !== 0) return false
   return true
 }
 
+// 取 IPv6 地址末 4 字节拼成内嵌 IPv4 串
 function embeddedIpv4(bytes: Uint8Array): string {
   return [bytes[12], bytes[13], bytes[14], bytes[15]].join('.')
 }
 
+/**
+ * 判断 IP 是否在受保护网段：IPv4 走网段表，IPv6 覆盖 ::/::1/映射/6to4/Teredo/链路本地等；非法文本一律拦截。
+ * @param ip 待判断的 IP 文本
+ * @returns 受保护返回 true，可公开访问返回 false
+ */
 export function isBlockedIp(ip: string): boolean {
   const v = ip.toLowerCase()
   if (isIP(v) === 4) return isBlockedIpv4(v)
@@ -284,6 +298,12 @@ async function lookupWithTimeout(host: string, timeoutMs: number): Promise<Array
   }
 }
 
+/**
+ * 解析目标域名并校验全部解析结果：任一地址落入受保护网段即整体拒绝。
+ * @param url 目标 URL
+ * @param opts 守卫选项（是否放行私网、解析超时）
+ * @returns 解析出的全部地址；拦截或解析失败抛 SsrfBlockedError
+ */
 async function resolveAndCheckAddresses(url: URL, opts: GuardOptions): Promise<string[]> {
   assertUrlShape(url)
   const host = url.hostname.replace(/^\[|\]$/g, '')
@@ -366,16 +386,19 @@ interface PreparedBody {
   contentType: string | undefined
 }
 
+// 请求头里是否已有指定头（大小写不敏感）
 function hasHeader(headers: Record<string, string>, name: string): boolean {
   return Object.keys(headers).some((key) => key.toLowerCase() === name)
 }
 
+// 从请求头对象里删掉指定头（大小写不敏感，全删）
 function deleteHeader(headers: Record<string, string>, name: string): void {
   for (const key of Object.keys(headers)) {
     if (key.toLowerCase() === name) delete headers[key]
   }
 }
 
+// 规范化请求头：统一转小写键对象，缺 User-Agent 时补默认 UA
 function normalizeHeaders(input: HeadersInit | undefined, userAgent: string): Record<string, string> {
   const normalized = new Headers(input)
   if (!normalized.has('user-agent')) normalized.set('user-agent', userAgent)
@@ -384,6 +407,11 @@ function normalizeHeaders(input: HeadersInit | undefined, userAgent: string): Re
   return headers
 }
 
+/**
+ * 把请求体预处理为字节与 Content-Type：字符串/表单/ArrayBuffer/Blob/FormData 均支持，流式体直接拒掉。
+ * @param input 请求体
+ * @returns 预处理后的请求体数据与 Content-Type
+ */
 async function prepareBody(input: BodyInit | null | undefined): Promise<PreparedBody> {
   if (input === undefined || input === null) return { data: undefined, contentType: undefined }
   if (typeof input === 'string') return { data: input, contentType: 'text/plain;charset=UTF-8' }
@@ -407,12 +435,14 @@ async function prepareBody(input: BodyInit | null | undefined): Promise<Prepared
   throw new TypeError('SSRF 守卫不支持流式请求体；请先缓冲为字符串或字节')
 }
 
+// 把成对的原始响应头数组转成 Headers 对象
 function incomingHeaders(rawHeaders: string[]): Headers {
   const headers = new Headers()
   for (let i = 0; i + 1 < rawHeaders.length; i += 2) headers.append(rawHeaders[i]!, rawHeaders[i + 1]!)
   return headers
 }
 
+// 按 Content-Encoding 反向拼解码器链（gzip/deflate/br/zstd）；遇不支持的编码返回 null
 function contentDecoders(headers: Headers): Transform[] | null {
   const encodings = (headers.get('content-encoding') ?? '')
     .split(',')
@@ -444,9 +474,11 @@ function contentDecoders(headers: Headers): Transform[] | null {
   return decoders
 }
 
+// 建一个超限即报错的响应体限流 Transform（累计超 maxBytes 时抛错）
 function createLimitTransform(maxBytes: number): Transform {
   let total = 0
   return new Transform({
+    // 限流 Transform 的写入回调：累计字节数，超限回调传错、否则放行数据块
     transform(chunk: Buffer, _encoding, callback) {
       total += chunk.byteLength
       if (total > maxBytes) {
@@ -458,6 +490,14 @@ function createLimitTransform(maxBytes: number): Transform {
   })
 }
 
+/**
+ * 拼响应处理管道：限流 + 内容解码串联进 PassThrough，解码时去掉 content-encoding/content-length 头。
+ * @param incoming 上游响应流
+ * @param headers 响应头
+ * @param maxBytes 响应体上限字节数
+ * @param onError 管道出错回调
+ * @returns 目的地流与处理后的响应头
+ */
 function createResponsePipeline(
   incoming: http.IncomingMessage,
   headers: Headers,
@@ -479,6 +519,7 @@ function createResponsePipeline(
   return { stream: destination, headers: responseHeaders }
 }
 
+// 把响应流读完并拼成一个 Uint8Array（缓冲模式收响应体用）
 async function collectResponseBody(stream: Readable): Promise<Uint8Array> {
   const chunks: Uint8Array[] = []
   let total = 0
@@ -496,6 +537,7 @@ async function collectResponseBody(stream: Readable): Promise<Uint8Array> {
   return merged
 }
 
+// 信号已取消时抛错：优先用 signal 自带原因，否则抛标准 AbortError
 function throwIfAborted(signal: AbortSignal | null | undefined): void {
   if (!signal?.aborted) return
   if (signal.reason instanceof Error) throw signal.reason
@@ -537,10 +579,12 @@ function requestOnce(args: {
     let incoming: http.IncomingMessage | undefined
     let settled = false
 
+    // 清理本次请求的定时器与取消监听
     const cleanup = () => {
       if (timerRef.current) clearTimeout(timerRef.current)
       signal?.removeEventListener('abort', onAbort)
     }
+    // 终结请求：只结算一次，标记后再销毁请求与响应流
     const terminate = (error: Error) => {
       cleanup()
       // 先标记 settled，再 destroy；否则同步触发的 aborted/error 会覆盖原始超时或体积错误。
@@ -551,14 +595,17 @@ function requestOnce(args: {
       reqRef.current?.destroy(error)
       incoming?.destroy(error)
     }
+    // 取消信号触发时按信号原因终结请求
     const onAbort = () => {
       const reason = signal?.reason
       terminate(reason instanceof Error ? reason : new DOMException('The operation was aborted.', 'AbortError'))
     }
+    // 请求失败入口：已结算则忽略，否则终结请求
     const fail = (error: Error) => {
       if (settled) return
       terminate(error)
     }
+    // 缓冲模式收尾：响应体读完后结算为 buffered 结果
     const finishBuffered = (res: http.IncomingMessage, headers: Headers, body: Uint8Array) => {
       if (settled) return
       settled = true
@@ -590,6 +637,7 @@ function requestOnce(args: {
       ...(isHttps && isIP(hostname) === 0 ? { servername: hostname } : {}),
     }
 
+    // 收到响应后分流：无体响应直接放行，流式返回 Response，缓冲模式收完体再结算；声明超限直接拦截
     const onResponse = (res: http.IncomingMessage) => {
       incoming = res
       const status = res.statusCode ?? 500
@@ -683,12 +731,14 @@ function isConnectionFailure(error: unknown): boolean {
   )
 }
 
+// 算重定向后的方法：303 与 301/302 的 POST 一律转 GET，其余保持原方法
 function redirectedMethod(method: string, status: number): string {
   if (status === 303 && method !== 'GET' && method !== 'HEAD') return 'GET'
   if ((status === 301 || status === 302) && method === 'POST') return 'GET'
   return method
 }
 
+// 重定向时剥掉敏感头（Authorization/Cookie 等），防止凭据跟到第三方
 function stripSensitiveHeaders(headers: Record<string, string>): void {
   for (const key of Object.keys(headers)) {
     if (SENSITIVE_REDIRECT_HEADERS.has(key.toLowerCase())) delete headers[key]
@@ -981,6 +1031,7 @@ export async function safeFetch(rawUrl: string, options: SafeFetchOptions = {}):
   throw new SsrfBlockedError(`重定向次数超过上限 (${opts.maxRedirects})`)
 }
 
+// 把已校验的响应拼成统一的安全取数结果（ok 按 2xx 判定）
 function finishSafe(
   response: { status: number; headers: Headers; body: Uint8Array },
   finalUrl: string,

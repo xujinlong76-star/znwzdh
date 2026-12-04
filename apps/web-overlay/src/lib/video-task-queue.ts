@@ -31,6 +31,7 @@ interface HarvestTaskInput {
  */
 export class HarvestBusyError extends Error {
   readonly code: 'lock_busy' | 'queue_full'
+  // 采集忙碌错误的构造：错误名固定为 HarvestBusyError，附 lock_busy 或 queue_full 码
   constructor(code: 'lock_busy' | 'queue_full', message: string) {
     super(message)
     this.name = 'HarvestBusyError'
@@ -110,8 +111,13 @@ class VideoTaskQueueStore {
   /** 排队等待前置任务完成的工作项（先进先出） */
   private waiters: Array<{ task: VideoHarvestTask; input: HarvestTaskInput; lockOwner: string }> = []
 
+  // 任务队列单例的私有构造：禁止外部 new，统一走 getInstance
   private constructor() {}
 
+  /**
+   * 取视频任务队列单例（懒创建，全进程共用一份）。
+   * @returns 任务队列单例
+   */
   public static getInstance(): VideoTaskQueueStore {
     if (!VideoTaskQueueStore.instance) {
       VideoTaskQueueStore.instance = new VideoTaskQueueStore()
@@ -350,6 +356,7 @@ class VideoTaskQueueStore {
     }, 400)
   }
 
+  // 立即持久化任务快照：只存前 20 个任务，写失败不影响采集
   private async persistNow(): Promise<void> {
     if (this.persisting) return
     this.persisting = true
@@ -375,10 +382,12 @@ class VideoTaskQueueStore {
     }
   }
 
+  // 按 id 取采集任务；不存在返回 undefined
   public getTask(id: string): VideoHarvestTask | undefined {
     return this.tasks.get(id)
   }
 
+  // 取当前活动任务：按顺序找第一个待处理或进行中的任务
   public getActiveTask(): VideoHarvestTask | undefined {
     for (const id of this.taskOrder) {
       const t = this.tasks.get(id)
@@ -389,10 +398,12 @@ class VideoTaskQueueStore {
     return undefined
   }
 
+  // 列出最近的采集任务（默认 10 条，按入队顺序）
   public listRecentTasks(limit: number = 10): VideoHarvestTask[] {
     return this.taskOrder.slice(0, limit).map(id => this.tasks.get(id)!).filter(Boolean)
   }
 
+  // 更新任务进度并安排快照持久化
   public updateProgress(id: string, progress: Partial<VideoHarvestProgress>) {
     const t = this.tasks.get(id)
     if (t) {
@@ -401,6 +412,7 @@ class VideoTaskQueueStore {
     }
   }
 
+  // 标记任务开始运行：记开始时间并安排快照持久化
   public startTask(id: string) {
     const t = this.tasks.get(id)
     if (t) {
@@ -410,6 +422,7 @@ class VideoTaskQueueStore {
     }
   }
 
+  // 标记任务完成：记完成时间、报告与 100% 进度并安排快照持久化
   public completeTask(id: string, report: VideoHarvestReport) {
     const t = this.tasks.get(id)
     if (t) {
@@ -430,6 +443,7 @@ class VideoTaskQueueStore {
     }
   }
 
+  // 标记任务失败：记完成时间、错误与失败阶段并安排快照持久化
   public failTask(id: string, error: string) {
     const t = this.tasks.get(id)
     if (t) {

@@ -33,6 +33,7 @@ const FORMATS = new Map<string, 'png' | 'jpeg' | 'webp' | 'ico'>([
 ])
 
 export class SiteAssetValidationError extends Error {
+  // 站点资源校验错误的构造：错误名固定，默认状态码 400
   constructor(message: string, public readonly status: 400 | 413 | 415 = 400) {
     super(message)
     this.name = 'SiteAssetValidationError'
@@ -59,6 +60,7 @@ export function validateSiteAssetUpload(kind: string, mime: string, bytes: numbe
   }
 }
 
+// 按魔数识别位图格式：PNG/JPEG/WebP，认不出返回 undefined
 function bitmapFormat(input: Buffer): 'png' | 'jpeg' | 'webp' | undefined {
   const format = detectImageFormat(input);
   return format === 'png' || format === 'jpeg' || format === 'webp' ? format : undefined;
@@ -165,6 +167,7 @@ export async function normalizeUploadImage(
 
 /** sharp has no ICO decoder. Preserve existing ICO support with container validation. */
 function validateIco(input: Buffer): { width: number; height: number } {
+  // ICO 解析失败时抛出的校验错误构造器（ICO 头或图像目录无效/越界）
   const invalid = () => new SiteAssetValidationError('ICO 头或图像目录无效/越界')
   if (input.length < 6 || input.readUInt16LE(0) !== 0 || input.readUInt16LE(2) !== 1) throw invalid()
   const count = input.readUInt16LE(4)

@@ -69,14 +69,22 @@ export class SyntheticTTSController {
   private isSpeaking: boolean = false
   private currentUtteranceText: string | null = null
 
+  // 返回 TTS 语音配置的副本
   getConfig(): TTSVoiceConfig {
     return { ...this.config }
   }
 
+  // 合并更新 TTS 语音配置（语速/音调/音量）
   updateConfig(partial: Partial<TTSVoiceConfig>): void {
     this.config = { ...this.config, ...partial }
   }
 
+  /**
+   * 朗读一条双语字幕：无 speechSynthesis 时诚实返回失败，否则取消当前朗读后用配置朗读。
+   * @param cue 双语字幕条目
+   * @param useSecondaryLang 是否读第二语言，默认读主语言
+   * @returns 是否成功与实际朗读的文本
+   */
   speakCue(cue: BilingualCue, useSecondaryLang: boolean = false): { success: boolean; text: string } {
     const textToSpeak = useSecondaryLang ? cue.secondaryText : cue.primaryText
 
@@ -102,6 +110,7 @@ export class SyntheticTTSController {
     return { success: true, text: textToSpeak }
   }
 
+  // 停止朗读：清状态并取消浏览器的语音合成
   stop(): void {
     this.isSpeaking = false
     this.currentUtteranceText = null
@@ -110,6 +119,7 @@ export class SyntheticTTSController {
     }
   }
 
+  // 返回当前朗读状态：是否在读与正在读的文本
   getSpeakingStatus(): { isSpeaking: boolean; currentText: string | null } {
     return { isSpeaking: this.isSpeaking, currentText: this.currentUtteranceText }
   }

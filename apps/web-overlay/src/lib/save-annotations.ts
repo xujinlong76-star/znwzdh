@@ -63,6 +63,7 @@ type AnnotationStorage = {
 
 const memoryFallback = new Map<string, string>()
 
+// 取可用的标注存储：优先 window.localStorage，不可用时用内存 Map 兜底
 function defaultStorage(): AnnotationStorage {
   if (typeof window !== 'undefined' && window.localStorage) return window.localStorage
   if (
@@ -72,22 +73,27 @@ function defaultStorage(): AnnotationStorage {
     return (globalThis as unknown as { localStorage: Storage }).localStorage!
   }
   return {
+    // 内存兜底存储：按键取值，无值返回 null
     getItem: (k: string) => memoryFallback.get(k) ?? null,
+    // 内存兜底存储：按键存值
     setItem: (k: string, v: string) => {
       memoryFallback.set(k, v)
     },
+    // 内存兜底存储：按键删值
     removeItem: (k: string) => {
       memoryFallback.delete(k)
     },
   }
 }
 
+// 广播标注存储变更事件，通知各处刷新
 function broadcast(): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event(ANNOTATION_STORE_EVENT))
   }
 }
 
+// 校验并清洗一条划线批注的原始数据：必填字段缺失返回 null，引用与备注截断到上限
 function sanitizeAnnotation(raw: unknown): SaveAnnotation | null {
   if (!raw || typeof raw !== 'object') return null
   const a = raw as Partial<SaveAnnotation>
@@ -140,6 +146,12 @@ export function isAnnotationStorageCorrupted(storage: AnnotationStorage = defaul
   }
 }
 
+/**
+ * 读出某站点的全部划线批注，按创建时间倒序排列。
+ * @param siteId 站点 id
+ * @param storage 存储实现，默认取 localStorage 或内存兜底
+ * @returns 该站点的批注数组（最新在前）
+ */
 export function loadAnnotationsForSave(
   siteId: string,
   storage: AnnotationStorage = defaultStorage(),
@@ -176,6 +188,10 @@ export function groupAnnotationsBySave(
   return out
 }
 
+/**
+ * 生成一条批注的唯一 id（ann- + 时间戳 + 随机串）。
+ * @returns 新的批注 id
+ */
 export function makeAnnotationId(): string {
   return `ann-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 }
@@ -269,6 +285,12 @@ export function updateAnnotationNote(
   return { ok: true }
 }
 
+/**
+ * 删除一条划线批注：存储损坏时拒绝写入，避免覆盖原始数据。
+ * @param id 批注 id
+ * @param storage 存储实现，默认取 localStorage 或内存兜底
+ * @returns 删掉返回 true；不存在或写入失败返回 false
+ */
 export function deleteAnnotation(
   id: string,
   storage: AnnotationStorage = defaultStorage(),
@@ -369,10 +391,16 @@ const MARKDOWN_TEXT_ESCAPES: Record<string, string> = {
   ']': '\\]',
 }
 
+/**
+ * 转义 Markdown 文本里的反斜杠与尖括号、方括号。
+ * @param text 原始文本
+ * @returns 转义后的文本
+ */
 export function escapeMarkdownText(text: string): string {
   return text.replace(/[\\<>\[\]]/g, (ch) => MARKDOWN_TEXT_ESCAPES[ch] ?? ch)
 }
 
+// 时间戳格式化为上海时区的中文日期；无效值返回空串
 function formatAnnotationDate(ts: number): string {
   try {
     return new Date(ts).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })
@@ -427,6 +455,11 @@ export function exportAnnotationsToJson(annotations: SaveAnnotation[]): string {
   )
 }
 
+/**
+ * 生成批注导出文件名（navhub-划线批注-YYYY-MM-DD.md/json）。
+ * @param kind 导出格式 md 或 json
+ * @returns 导出文件名
+ */
 export function annotationExportFilename(kind: 'md' | 'json'): string {
   const date = new Date().toISOString().slice(0, 10)
   return kind === 'md' ? `navhub-划线批注-${date}.md` : `navhub-划线批注-${date}.json`

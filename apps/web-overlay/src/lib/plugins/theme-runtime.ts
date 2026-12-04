@@ -192,16 +192,30 @@ export interface ThemeTryoutConfig {
 
 let activeTryout: (ThemeTryoutConfig & { original: ActiveThemeConfig | null }) | null = null
 
+/**
+ * 返回当前正在试用的主题配置（含试用前的原主题）。
+ * @returns 试用配置；无试用进行时返回 null
+ */
 export function getActiveTryout(): (ThemeTryoutConfig & { original: ActiveThemeConfig | null }) | null {
   return activeTryout
 }
 
+/**
+ * 判断指定主题是否正在试用中。
+ * @param slug 主题标识；不传表示只要有试用进行即返回 true
+ * @returns 正在试用该主题返回 true，否则返回 false
+ */
 export function isThemeInTryout(slug?: string): boolean {
   if (!activeTryout) return false
   if (!slug) return true
   return activeTryout.slug === slug
 }
 
+/**
+ * 开始试用主题：记下当前主题作回退用，清除旧变量后应用试用主题并广播变更。
+ * @param config 试用主题配置
+ * @returns 无返回值；服务端渲染时直接返回
+ */
 export function startThemeTryout(config: ThemeTryoutConfig): void {
   if (typeof window === 'undefined') return
   const current = getActiveTheme()
@@ -228,6 +242,10 @@ export function startThemeTryout(config: ThemeTryoutConfig): void {
   window.dispatchEvent(new CustomEvent('navhub_theme_changed', { detail: getActiveTheme() }))
 }
 
+/**
+ * 取消主题试用：恢复试用前的原主题并广播变更。
+ * @returns 无返回值；无试用进行或服务端渲染时直接返回
+ */
 export function cancelThemeTryout(): void {
   if (typeof window === 'undefined' || !activeTryout) return
   const original = activeTryout.original
@@ -247,6 +265,10 @@ export function cancelThemeTryout(): void {
   window.dispatchEvent(new CustomEvent('navhub_theme_changed', { detail: original }))
 }
 
+/**
+ * 确认主题试用：把试用主题正式设为当前主题并广播变更。
+ * @returns 无返回值；无试用进行或服务端渲染时直接返回
+ */
 export function commitThemeTryout(): void {
   if (typeof window === 'undefined' || !activeTryout) return
   const config = {

@@ -24,6 +24,7 @@ import { toRecentSearchItems } from './recent-search'
 /** 与 navhub-api.ts 的 API_TOKEN_KEY 同值（轻量复制，不 import 那个大模块）。 */
 const API_TOKEN_KEY = 'navhub_api_token'
 
+// 从 localStorage 取 API 令牌拼 Authorization 请求头；无令牌返回空对象
 function bearerHeader(): Record<string, string> {
   try {
     if (typeof localStorage === 'undefined') return {}

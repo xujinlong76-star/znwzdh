@@ -229,6 +229,12 @@ export const DEFAULT_HARVEST_PLATFORMS: VideoPlatformType[] = [
   'ted',
 ]
 
+/**
+ * 按关键词采集视频：多平台并行（B 站须带 wbi 签名），按最短时长与每词上限过滤，全局去重。
+ * @param keywords 采集关键词列表
+ * @param options 平台、最短时长、每词上限、总时间预算（默认 25 秒）、并发数与失败出参
+ * @returns 采集到的视频条目（去重后）
+ */
 export async function harvestVideosForTopic(
   keywords: string[],
   options: {
@@ -500,6 +506,7 @@ const HARVEST_CONFLICT_RETRIES = 3
  */
 const REPLACEMENT_HISTORY_LIMIT = 100
 
+// 截断替换历史到上限：超限丢最旧的并告警（完整历史在 video_replacements 表）
 function capReplacementHistory(records: VideoReplacementRecord[]): VideoReplacementRecord[] {
   if (records.length <= REPLACEMENT_HISTORY_LIMIT) return records
   const dropped = records.length - REPLACEMENT_HISTORY_LIMIT
@@ -519,12 +526,14 @@ function capReplacementHistory(records: VideoReplacementRecord[]): VideoReplacem
  * 的判据后：缩水 409 不重试、不降级，立即以结构化错误抛出，路由层转 409 语义。
  */
 export class VideoShrinkBlockedError extends Error {
+  // 视频缩水拦截错误的构造：错误名固定为 VideoShrinkBlockedError
   constructor(message: string) {
     super(message)
     this.name = 'VideoShrinkBlockedError'
   }
 }
 
+// 判断写入错误是否为版本冲突（先排除缩水拦截，再用统一判据）
 function isVersionConflict(err: unknown): boolean {
   // 复用统一判据：覆盖 StorageError.status 与各适配器的文案形态，且先排除缩水拦截
   return isWriteVersionConflict(err)
@@ -569,6 +578,7 @@ export async function runVideoHarvestAndRotation(
   }
 }
 
+// 跑一轮完整视频采集：按各分类策略采集新视频、刷新保鲜分、替换过时条目后写回并出报告
 async function runVideoHarvestOnce(options: HarvestRunOptions = {}): Promise<VideoHarvestReport> {
   const { dryRun = false, categoryId, forceKeywords, accessToken, platforms, limitPerKeyword } = options
 

@@ -69,6 +69,7 @@ interface HarvestEligibilityVerdict {
   rejectReason?: string
 }
 
+// 取正整数计数：非数字、非有限或不大于 0 的值一律按 0 计
 function toCount(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0
     ? Math.floor(value)
@@ -150,6 +151,11 @@ export function isHarvestEligibleForItem(
 /** 守卫拒收在 failures 里的标记前缀：调用方据此统计，不靠文案匹配。 */
 export const HARVEST_GUARD_REJECT_PREFIX = '守卫拒收：'
 
+/**
+ * 取采集守卫的拒绝原因文案：带固定前缀与裁决给出的原因。
+ * @param verdict 采集资格裁决
+ * @returns 拒绝原因文案；无原因时用默认文案
+ */
 export function harvestGuardRejectReason(
   verdict: HarvestEligibilityVerdict,
 ): string {

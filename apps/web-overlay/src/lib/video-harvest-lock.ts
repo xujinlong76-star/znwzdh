@@ -34,6 +34,7 @@ interface LeaseOutcome {
   error?: string
 }
 
+// 读采集锁租约文档：读不到、版本不对或缺 owner 时按无锁处理
 async function readLease(): Promise<HarvestLeaseDoc | null> {
   const raw = await readStorageFresh<HarvestLeaseDoc>(LOCK_PATH).catch(() => {
     // 首次运行 / 中枢抖动读不到租约文档：等价于「无锁」，交由写入侧 CAS 定胜负
@@ -43,6 +44,7 @@ async function readLease(): Promise<HarvestLeaseDoc | null> {
   return raw
 }
 
+// 写采集锁租约文档（带 ifVersion 乐观并发校验）
 async function writeLease(doc: HarvestLeaseDoc, ifVersion: number): Promise<void> {
   await commitFile(
     LOCK_PATH,

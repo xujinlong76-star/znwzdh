@@ -86,11 +86,13 @@ export class P2PVideoSwarmManager {
   private p2pBytesTotal: number = 0
   private cdnBytesTotal: number = 0
 
+  // 分块交换器的构造：总块数至少为 1，本地位图初始全空
   constructor(totalChunks: number = 20) {
     this.totalChunks = Math.max(1, totalChunks)
     this.localBitfield = createBitfield(this.totalChunks, false)
   }
 
+  // 注册一个对等节点：未给位图时默认全有，延迟随机 15–40ms
   registerPeer(peerId: string, bitfield?: boolean[]): void {
     this.peers.set(peerId, {
       peerId,
@@ -102,14 +104,17 @@ export class P2PVideoSwarmManager {
     })
   }
 
+  // 注销一个对等节点
   unregisterPeer(peerId: string): void {
     this.peers.delete(peerId)
   }
 
+  // 返回本地拥有块位图的副本
   getLocalBitfield(): boolean[] {
     return [...this.localBitfield]
   }
 
+  // 返回交换遥测：已下载块数、P2P/CDN 字节量、分流比与平均延迟
   getTelemetry(): SwarmTelemetry {
     const totalBytes = this.p2pBytesTotal + this.cdnBytesTotal
     const p2pOffloadRatio = totalBytes > 0 ? this.p2pBytesTotal / totalBytes : 0

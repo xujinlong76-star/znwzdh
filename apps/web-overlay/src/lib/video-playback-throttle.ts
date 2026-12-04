@@ -28,6 +28,10 @@ export interface PlaybackSaveThrottle {
   lastSavedAtMs: number | null
 }
 
+/**
+ * 创建播放保存节流器：初始未保存过任何位置。
+ * @returns 新的节流器状态
+ */
 export function createPlaybackSaveThrottle(): PlaybackSaveThrottle {
   return { lastSavedSec: null, lastSavedAtMs: null }
 }

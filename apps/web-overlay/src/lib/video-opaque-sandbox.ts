@@ -284,10 +284,12 @@ interface PendingRun {
   timer: ReturnType<typeof setTimeout>
 }
 
+// 算文本的 UTF-8 字节长度（沙盒消息体积校验用）
 function byteLength(text: string): number {
   return new TextEncoder().encode(text).length
 }
 
+// 生成沙盒会话 nonce：优先 WebCrypto randomUUID，否则时间戳加随机串
 function newNonce(): string {
   const webCrypto = (globalThis as { crypto?: Crypto }).crypto
   if (webCrypto && typeof webCrypto.randomUUID === 'function') return webCrypto.randomUUID()
@@ -306,18 +308,22 @@ class IframeOpaqueSession implements OpaqueSession {
     private readonly frame: HTMLIFrameElement,
     private readonly nonce: string,
   ) {
+    // 沙盒会话的消息监听回调：收到的消息转交给 handle 处理
     this.listener = (event) => this.handle(event)
     window.addEventListener('message', this.listener)
   }
 
+  // 向沙盒发送 load 指令：加载并执行一段代码
   load(code: string): Promise<OpaqueRunOutcome> {
     return this.send({ kind: 'load', code })
   }
 
+  // 向沙盒发送 invoke 指令：调用已加载代码导出的函数
   invoke(exportName: string, args: unknown[] = []): Promise<OpaqueRunOutcome> {
     return this.send({ kind: 'invoke', exportName, args })
   }
 
+  // 关闭沙盒会话：撤监听、未完成运行按已关闭结算、移除 iframe
   close(): void {
     if (this.closed) return
     this.closed = true
@@ -330,10 +336,12 @@ class IframeOpaqueSession implements OpaqueSession {
     this.frame.remove()
   }
 
+  // 拼一次已终止的沙盒运行结果（ok 为 false，带终止原因）
   private stopped(run: PendingRun, stopReason: OpaqueStopReason, errorText: string): OpaqueRunOutcome {
     return { ok: false, logs: this.logs.slice(run.logsFrom), hasValue: false, stopReason, errorText, durationMs: 0 }
   }
 
+  // 处理沙盒 iframe 发回的消息：先验协议、nonce 与来源窗口，再分发日志与执行结果
   private handle(event: MessageEvent): void {
     const data = event.data as HarnessMessage | null
     if (!data || data.protocol !== PROTOCOL || data.nonce !== this.nonce) return
@@ -433,15 +441,18 @@ export function openOpaqueSession(timeoutMs: number = READY_TIMEOUT_MS): Promise
     // 合并为 const；cleanup 闭包必须在两条路径前就引用它——可合并前提不成立。
     // eslint-disable-next-line prefer-const
     let timer: ReturnType<typeof setTimeout> | undefined
+    // 清理沙盒启动的定时器与 hello 监听
     const cleanup = () => {
       if (timer !== undefined) clearTimeout(timer)
       window.removeEventListener('message', onHello)
     }
+    // 放弃沙盒启动：清理并移除 iframe，以沙盒不可用为由拒绝
     const giveUp = (reason: string) => {
       cleanup()
       frame.remove()
       reject(new OpaqueSandboxUnavailableError(reason))
     }
+    // 沙盒 iframe 的 hello 握手回调：验来源后建会话并回 handshake 完成启动
     function onHello(event: MessageEvent) {
       const data = event.data as HarnessMessage | null
       if (!data || data.protocol !== PROTOCOL || data.kind !== 'hello') return

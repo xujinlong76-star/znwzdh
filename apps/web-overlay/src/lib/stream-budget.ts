@@ -32,6 +32,7 @@ export class StreamBudget {
   private active = 0;
   private readonly windows = new Map<string, { start: number; count: number }>();
 
+  // 流式预算器的构造：并发数、窗口内上限、窗口毫秒与跟踪键上限均至少为 1
   constructor(options: StreamBudgetOptions) {
     this.maxConcurrent = Math.max(1, Math.floor(options.maxConcurrent));
     this.maxPerWindow = Math.max(1, Math.floor(options.maxPerWindow));
@@ -68,6 +69,7 @@ export class StreamBudget {
     if (this.active > 0) this.active -= 1;
   }
 
+  // 返回当前流式预算快照：进行中数量与已跟踪键数
   snapshot(): { active: number; trackedKeys: number } {
     return { active: this.active, trackedKeys: this.windows.size };
   }
@@ -100,12 +102,18 @@ export function clampRangeHeader(raw: string | null, maxBytes: number): string |
 }
 
 export class StreamIdleTimeoutError extends Error {
+  // 上游流空闲超时错误的构造：错误名固定，文案带空闲毫秒数
   constructor(idleMs: number) {
     super(`上游流 ${idleMs}ms 内没有新数据`);
     this.name = "StreamIdleTimeoutError";
   }
 }
 
+/**
+ * 判断错误是否为上游流空闲超时。
+ * @param err 待判断的错误
+ * @returns 是空闲超时错误返回 true，否则返回 false
+ */
 export function isStreamIdleTimeout(err: unknown): boolean {
   return err instanceof StreamIdleTimeoutError;
 }

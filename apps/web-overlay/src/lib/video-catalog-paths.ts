@@ -10,6 +10,11 @@ export const VIDEOS_DOC_PATH = "src/navsphere/content/videos.json";
 export const VIDEOS_INDEX_PATH = "src/navsphere/content/videos-index.json";
 export const VIDEOS_IDMAP_PATH = "src/navsphere/content/videos-idmap.json";
 
+/**
+ * 拼视频分片文件路径：src/navsphere/content/videos-cat-<类目 id>.json。
+ * @param categoryId 类目 id
+ * @returns 分片文件相对路径
+ */
 export function videoShardPath(categoryId: string): string {
   return "src/navsphere/content/videos-cat-" + categoryId + ".json";
 }

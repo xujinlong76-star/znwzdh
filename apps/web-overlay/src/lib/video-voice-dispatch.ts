@@ -105,6 +105,7 @@ const TAB_WHITELIST: Record<string, VideoPlayerTab> = {
   radar: 'radar',
 }
 
+// 把跳转秒数格式化为 MM:SS
 function formatSeekTarget(sec: number): string {
   const total = Math.max(0, Math.floor(sec))
   const mins = Math.floor(total / 60)
@@ -112,6 +113,7 @@ function formatSeekTarget(sec: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 }
 
+// 拼一条「没听懂」的结果：带原文与示例提示
 function notUnderstood(rawText: string): VoiceCommandResult {
   return {
     status: 'not-understood',
@@ -119,6 +121,13 @@ function notUnderstood(rawText: string): VoiceCommandResult {
   }
 }
 
+/**
+ * 分发一条语音指令：按播放/暂停/倍速/音量/跳转等动作调执行器，iframe 平台与失败原因翻译成用户能看懂的文案。
+ * @param intent 解析出的语音意图
+ * @param executor 播放器执行器
+ * @param ctx 分发上下文（平台种类与 label）
+ * @returns 执行结果（已执行/不支持/没听懂，附文案）
+ */
 export async function dispatchVoiceCommand(
   intent: VoiceCommandIntent,
   executor: VideoVoiceExecutor,

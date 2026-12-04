@@ -153,11 +153,15 @@ export function createVideoSharpener(
   }
 
   return {
+    // 更新锐化器配置（合并到当前配置）
     setOptions: (newOpts: Partial<SharpenerOptions>) => {
       Object.assign(options, newOpts)
     },
+    // 返回锐化器配置的副本
     getOptions: () => ({ ...options }),
+    // 返回当前强度下的 CAS 锐化卷积核
     getConvolutionKernel: () => computeCasKernel(options.intensity),
+    // 处理一帧画面：未开启或强度为 0 时原样直通，否则取像素做锐化滤波后写回
     processFrame: (sourceCanvas: HTMLCanvasElement, targetCanvas: HTMLCanvasElement) => {
       const srcCtx = sourceCanvas.getContext('2d')
       const dstCtx = targetCanvas.getContext('2d')

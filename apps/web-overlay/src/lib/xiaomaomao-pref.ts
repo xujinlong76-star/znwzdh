@@ -17,6 +17,7 @@ interface XiaomaomaoEnabledRecord {
   on: boolean
 }
 
+// 解析小猫猫挂件开关记录：0/false 关、1/true 开，JSON 布尔或对象也认，解析失败默认开
 function parseRecord(raw: string | null): XiaomaomaoEnabledRecord {
   if (!raw) return { on: true }
   if (raw === '0' || raw === 'false') return { on: false }
@@ -30,6 +31,11 @@ function parseRecord(raw: string | null): XiaomaomaoEnabledRecord {
   }
 }
 
+/**
+ * 读小猫猫挂件开关：默认开启。
+ * @param storage 存储实现，未传用浏览器存储
+ * @returns 开启返回 true；无存储或读取失败默认 true
+ */
 export function loadXiaomaomaoEnabled(storage?: Storage | null): boolean {
   const store = storage === undefined ? getBrowserStorage() : storage
   if (!store) return true
@@ -40,6 +46,12 @@ export function loadXiaomaomaoEnabled(storage?: Storage | null): boolean {
   }
 }
 
+/**
+ * 设置小猫猫挂件开关：写 localStorage、同步挂件脚本并广播变更事件。
+ * @param on 是否开启
+ * @param storage 存储实现，未传用浏览器存储
+ * @returns 传入的开关值
+ */
 export function setXiaomaomaoEnabled(on: boolean, storage?: Storage | null): boolean {
   const store = storage ?? getBrowserStorage()
   if (store) {

@@ -38,6 +38,11 @@ interface OgCardProps {
   cta?: string | null
 }
 
+/**
+ * 社交分享卡片（OG 图）：品牌行、分类 pill、主标题与副文案的深紫渐变卡片。
+ * @param props 卡片内容：品牌名、栏目 label、类型 pill、主标题、副文案、元信息行、脚注与 CTA
+ * @returns 1200x630 分享卡片的 React 元素（Satori 渲染用）
+ */
 export function ogShareCard(props: OgCardProps): ReactElement {
   const { brand, sectionLabel, kindPill, hero, subline, metaLine, footnote, cta } = props
   const heroSize = hero.length > HERO_WRAP_LEN ? 54 : 74

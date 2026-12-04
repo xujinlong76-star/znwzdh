@@ -34,6 +34,7 @@ export interface ResilientReaders<T> {
   cached: () => Promise<T | null | undefined>;
 }
 
+// 取错误对象的 message；非 Error 转字符串
 function messageOf(err: unknown): string {
   if (err instanceof Error) return err.message;
   return String(err);

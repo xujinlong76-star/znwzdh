@@ -34,6 +34,7 @@ export class DanmakuEngine {
     showPitfallsOnly: false,
   }
 
+  // 弹幕引擎的构造：弹幕按时间排序，配置合并默认值，轨道占用表按轨道数初始化
   constructor(initialItems: VideoDanmakuItem[] = [], config?: Partial<DanmakuRenderConfig>) {
     this.items = [...initialItems].sort((a, b) => a.timeSec - b.timeSec)
     if (config) {
@@ -42,15 +43,18 @@ export class DanmakuEngine {
     this.trackLastX = new Array(this.config.trackCount).fill(0)
   }
 
+  // 替换全部弹幕条目（按时间重排）
   public setItems(items: VideoDanmakuItem[]): void {
     this.items = [...items].sort((a, b) => a.timeSec - b.timeSec)
   }
 
+  // 追加一条弹幕并按时间重排
   public addItem(item: VideoDanmakuItem): void {
     this.items.push(item)
     this.items.sort((a, b) => a.timeSec - b.timeSec)
   }
 
+  // 更新弹幕渲染配置：轨道数变了重建轨道占用表
   public updateConfig(newConfig: Partial<DanmakuRenderConfig>): void {
     this.config = { ...this.config, ...newConfig }
     if (this.trackLastX.length !== this.config.trackCount) {
@@ -159,6 +163,12 @@ export function getStoredDanmaku(videoId: string): VideoDanmakuItem[] {
   }
 }
 
+/**
+ * 保存一条弹幕：生成 id 后追加到该视频的本地弹幕列表。
+ * @param videoId 视频 id
+ * @param item 弹幕内容（不含 id）
+ * @returns 补全 id 后的弹幕条目
+ */
 export function saveDanmakuItem(videoId: string, item: Omit<VideoDanmakuItem, 'id'>): VideoDanmakuItem {
   const fullItem: VideoDanmakuItem = {
     ...item,

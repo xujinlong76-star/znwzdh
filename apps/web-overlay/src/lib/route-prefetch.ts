@@ -133,6 +133,7 @@ const SEARCH_QUERY_PARAMS = new Set(['q', 'query', 'keyword', 'keywords', 'searc
 /** `/videos/player` 上唯一允许的查询参数（id 定位哪一集，t 定位秒数）。 */
 const PLAYER_QUERY_PARAMS = new Set(['id', 't'])
 
+// 把链接拆成路径与查询串（先去掉 # 锚点）
 function splitHref(href: string): { pathname: string; search: string } {
   const hashAt = href.indexOf('#')
   const noHash = hashAt >= 0 ? href.slice(0, hashAt) : href
@@ -149,6 +150,7 @@ export function normalizeRouteHref(href: string): string {
   return search ? `${path}?${search}` : path
 }
 
+// 路径是否命中预取黑名单（精确匹配、前缀匹配或含写操作路径段）
 function hasBlockedSegment(pathname: string): boolean {
   const lower = pathname.toLowerCase()
   if (BLOCKED_EXACT.has(lower)) return true
@@ -161,6 +163,7 @@ function hasBlockedSegment(pathname: string): boolean {
   return false
 }
 
+// 查询串里是否带有搜索类参数（q、keyword 等）
 function hasSearchQueryParam(search: string): boolean {
   if (!search) return false
   for (const part of search.split('&')) {
@@ -267,6 +270,11 @@ interface RoutePrefetchSession {
   maxPrefetches: number
 }
 
+/**
+ * 新建一个路由预取会话：记录已认领的链接，避免同一会话内重复预取。
+ * @param maxPrefetches 会话内最多预取次数，默认取上限常量；负数按 0 计
+ * @returns 新的预取会话
+ */
 export function createRoutePrefetchSession(
   maxPrefetches: number = MAX_SESSION_PREFETCHES,
 ): RoutePrefetchSession {
@@ -280,6 +288,10 @@ export function createRoutePrefetchSession(
  */
 let sharedSession: RoutePrefetchSession | null = null
 
+/**
+ * 取全局共享的路由预取会话（懒创建，全站共用一份）。
+ * @returns 共享预取会话
+ */
 export function getSharedRoutePrefetchSession(): RoutePrefetchSession {
   if (!sharedSession) sharedSession = createRoutePrefetchSession()
   return sharedSession

@@ -15,6 +15,11 @@ export function sceneStepHead(label: string): string {
   return (label ?? '').replace(/^第[一二三四五六七八九十\d]+步[:：]\s*/, '').trim()
 }
 
+/**
+ * 生成场景页的 SEO 标题：空标题用默认文案，已含「大全/导航/流程」结尾的原样返回，否则补「的网站与全流程」。
+ * @param title 场景标题
+ * @returns SEO 标题
+ */
 export function sceneMetaTitle(title: string): string {
   const t = (title ?? '').trim()
   if (!t) return '场景包全流程'

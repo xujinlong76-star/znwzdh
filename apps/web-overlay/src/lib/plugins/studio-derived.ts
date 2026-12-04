@@ -38,6 +38,12 @@ function siteKey(url: string): string {
   return url.trim().toLowerCase()
 }
 
+/**
+ * 对比新旧两版插件清单，算出站点、搜索引擎、标签与版本/名称的增减变化。
+ * @param previous 旧版清单
+ * @param current 新版清单
+ * @returns 差异结果（含 hasChanges 与各维度增减列表）；任一版为空返回 null
+ */
 export function computeManifestDiff(
   previous: PluginManifest | null,
   current: PluginManifest | null,

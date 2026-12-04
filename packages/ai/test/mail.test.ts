@@ -12,9 +12,10 @@ import { describe,
   afterEach,
   afterAll } from "vitest";
 
-const { mockCreateTransport, mockSendMail } = vi.hoisted(() => ({
+const { mockCreateTransport, mockSendMail, mockVerify } = vi.hoisted(() => ({
   mockCreateTransport: vi.fn(),
   mockSendMail: vi.fn(),
+  mockVerify: vi.fn(),
 }));
 
 vi.mock("nodemailer", () => ({
@@ -116,6 +117,16 @@ describe("parseSmtpConfig", () => {
       NAVHUB_SMTP_USER: "  ",
     });
     expect(cfg).toMatchObject({ secure: false, user: null, pass: null, replyTo: null });
+  });
+
+  it("仅设 legacy SMTP_SECURE=true 时默认端口 465（与 secure 一致）", () => {
+    const cfg = parseSmtpConfig({ SMTP_HOST: "h", SMTP_FROM: "f", SMTP_SECURE: "true" });
+    expect(cfg).toMatchObject({ secure: true, port: 465 });
+  });
+
+  it("secure 认大小写与空白（TRUE / True）", () => {
+    expect(parseSmtpConfig({ NAVHUB_SMTP_HOST: "h", NAVHUB_SMTP_FROM: "f", NAVHUB_SMTP_SECURE: " TRUE " })?.secure).toBe(true);
+    expect(parseSmtpConfig({ NAVHUB_SMTP_HOST: "h", NAVHUB_SMTP_FROM: "f", NAVHUB_SMTP_SECURE: "True" })?.port).toBe(465);
   });
 });
 
@@ -224,8 +235,9 @@ describe("redactMailLogText（日志脱敏规则）", () => {
 describe("SmtpMailTransport（mock nodemailer）", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockCreateTransport.mockReturnValue({ sendMail: mockSendMail });
+    mockCreateTransport.mockReturnValue({ sendMail: mockSendMail, verify: mockVerify, close: vi.fn() });
     mockSendMail.mockResolvedValue({ messageId: "<msg-1@example.com>" });
+    mockVerify.mockResolvedValue(true);
   });
 
   it("isConfigured 为 true，describe 含 host:port 与 TLS 标记", () => {
@@ -318,6 +330,92 @@ describe("SmtpMailTransport（mock nodemailer）", () => {
     await expect(t.sendMail({ to: "a@b.com", subject: "s", text: "t" })).resolves.toEqual({
       ok: false,
       error: "SMTP 投递失败",
+    });
+  });
+});
+
+describe("SmtpMailTransport.verify（连通性探针）", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockCreateTransport.mockReturnValue({ sendMail: mockSendMail, verify: mockVerify, close: vi.fn() });
+    mockSendMail.mockResolvedValue({ messageId: "<msg-1@example.com>" });
+    mockVerify.mockResolvedValue(true);
+  });
+
+  it("验证通过返回 ok:true", async () => {
+    const t = new SmtpMailTransport(BASE);
+    await expect(t.verify()).resolves.toEqual({ ok: true });
+  });
+
+  it("认证失败分类文案且不回显凭据（服务器回显用户名也不外泄）", async () => {
+    const err = new Error("Invalid login: 535 authentication failed for user@example.com pass=secret");
+    (err as { code?: string }).code = "EAUTH";
+    mockVerify.mockRejectedValueOnce(err);
+    const t = new SmtpMailTransport(BASE);
+    const res = await t.verify();
+    expect(res.ok).toBe(false);
+    expect(res.error).toContain("认证失败");
+    expect(res.error).not.toContain("secret");
+    expect(res.error).not.toContain("user@example.com");
+    expect(res.error).not.toContain("Invalid login");
+  });
+
+  it("连接拒绝分类为连接失败且不回显地址", async () => {
+    const err = new Error("connect ECONNREFUSED 127.0.0.1:587");
+    (err as { code?: string }).code = "ECONNREFUSED";
+    mockVerify.mockRejectedValueOnce(err);
+    const t = new SmtpMailTransport(BASE);
+    const res = await t.verify();
+    expect(res.error).toContain("连接失败");
+    expect(res.error).not.toContain("127.0.0.1");
+  });
+
+  it("超时返回验证超时（注入短超时）", async () => {
+    mockVerify.mockReturnValueOnce(new Promise(() => {}));
+    const t = new SmtpMailTransport(BASE, { verifyTimeoutMs: 30 });
+    const res = await t.verify();
+    expect(res).toEqual({ ok: false, error: "SMTP 连接验证超时" });
+  });
+
+  it("成功结果缓存 60s：两次 verify 只打一次连接", async () => {
+    const t = new SmtpMailTransport(BASE);
+    await t.verify();
+    await t.verify();
+    expect(mockVerify).toHaveBeenCalledTimes(1);
+    expect(mockCreateTransport).toHaveBeenCalledTimes(1);
+  });
+
+  it("失败缓存 15s 且丢弃连接：过期后重新建 transport 并可恢复", async () => {
+    const close = vi.fn();
+    mockCreateTransport.mockReturnValue({ sendMail: mockSendMail, verify: mockVerify, close });
+    const err = new Error("connect ECONNREFUSED");
+    (err as { code?: string }).code = "ECONNREFUSED";
+    mockVerify.mockRejectedValueOnce(err);
+    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    try {
+      const t = new SmtpMailTransport(BASE, { verifyTimeoutMs: 30 });
+      const first = await t.verify();
+      expect(first.ok).toBe(false);
+      expect(close).toHaveBeenCalledTimes(1);
+      const cached = await t.verify();
+      expect(cached).toEqual(first);
+      expect(mockVerify).toHaveBeenCalledTimes(1);
+      nowSpy.mockReturnValue(1_016_000);
+      mockVerify.mockResolvedValueOnce(true);
+      await expect(t.verify()).resolves.toEqual({ ok: true });
+      expect(mockCreateTransport).toHaveBeenCalledTimes(2);
+      expect(mockVerify).toHaveBeenCalledTimes(2);
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+});
+
+describe("LogMailTransport.verify", () => {
+  it("返回 ok:false 并说明日志模式", async () => {
+    await expect(new LogMailTransport().verify()).resolves.toEqual({
+      ok: false,
+      error: "日志投递模式：未配置 SMTP，无连接可验证",
     });
   });
 });

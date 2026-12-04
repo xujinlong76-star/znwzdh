@@ -429,6 +429,7 @@ export async function evaluatePluginAudit(
    * 不允许模型的 approve 绕过分数与静态安全红线。
    */
   let llmRejected = false;
+  let llmDecision: "approve" | "reject" | null = null;
 
   // 烧的是运维者/作者自己的 key，就要先过额度闸门；被拒时连模型都不碰。
   // 这里在闸门之后才 resolveLlm，所以按最保守的 system 申报预留。
@@ -498,13 +499,17 @@ export async function evaluatePluginAudit(
       auditModel = chatRes.model || resolved.provider.model || "unknown-model";
 
       const parsed = JSON.parse(chatRes.content.match(/\{[\s\S]*\}/)?.[0] || chatRes.content);
-      if (parsed && typeof parsed === "object" && parsed.decision === "reject") {
-        llmRejected = true;
+      if (parsed && typeof parsed === "object" &&
+        (parsed.decision === "approve" || parsed.decision === "reject")) {
+        llmDecision = parsed.decision;
+        llmRejected = parsed.decision === "reject";
       }
-      if (typeof parsed.complianceScore === "number") {
+      // 模型必须给出明确、合法的裁决；缺失/未知 decision 时，即使分数很高，
+      // 也不能把模型输出解释为批准。只有合法裁决才采信其维度分数。
+      if (llmDecision && typeof parsed.complianceScore === "number") {
         complianceScore = Math.max(0, Math.min(100, Math.round(parsed.complianceScore)));
       }
-      if (typeof parsed.relevanceScore === "number") {
+      if (llmDecision && typeof parsed.relevanceScore === "number") {
         relevanceScore = Math.max(0, Math.min(100, Math.round(parsed.relevanceScore)));
       }
       if (typeof parsed.rationale === "string" && parsed.rationale.trim()) {
@@ -517,7 +522,7 @@ export async function evaluatePluginAudit(
       }
       // 「调用成功」不等于「审理发生」：两个维度都拿到分才算。
       // 旧实现在这里不检查，模型回一句散文也能带着 95 的假初值过审。
-      llmReviewed = complianceScore !== null && relevanceScore !== null;
+      llmReviewed = llmDecision !== null && complianceScore !== null && relevanceScore !== null;
       if (!llmReviewed) reviewSkipped = "error";
     }
   } catch {

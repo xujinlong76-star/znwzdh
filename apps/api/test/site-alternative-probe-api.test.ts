@@ -237,7 +237,20 @@ describe("普通站点平替推荐：候选必须实测后再出现在列表里"
     try {
       const res = await app.inject({ method: "POST", url: "/api/sites/not-a-site/recommend-alternative" });
       expect(res.statusCode).toBe(404);
-      expect(res.json()).toEqual({ ok: false, error: "站点不存在" });
+      // DS1204-B4：404 走统一错误包络（code/message/retryable/requestId 齐全），
+      // 仍须断言「没有探活读数字段混进来」——精确键集 + 值比对，requestId 只查类型。
+      const notFoundBody = res.json() as Record<string, unknown>;
+      expect(Object.keys(notFoundBody).sort()).toEqual(
+        ["code", "error", "message", "ok", "requestId", "retryable"].sort(),
+      );
+      expect(notFoundBody).toMatchObject({
+        ok: false,
+        error: "站点不存在",
+        code: "NOT_FOUND",
+        message: "站点不存在",
+        retryable: false,
+      });
+      expect(typeof notFoundBody.requestId).toBe("string");
       // 一个请求都不该发：既不问模型，也不替一个不存在的站点探活
       expect(fetchCalls).toEqual([]);
     } finally {

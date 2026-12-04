@@ -194,7 +194,7 @@ export function isReminderDue(entry: WatchEntry, now: Date): boolean {
   return true
 }
 
-export interface WatchlistPartitions {
+interface WatchlistPartitions {
   /** 到更新日、今天还没看：待看区（醒目提醒） */
   due: WatchEntry[]
   /** 节奏未标注：只给「去看看有没有更新」的诚实入口，不进待看区 */

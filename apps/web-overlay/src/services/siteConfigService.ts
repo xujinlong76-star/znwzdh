@@ -1,7 +1,7 @@
 import type { SiteSettings, SiteSettingsPatch } from '@/lib/site-settings'
 import { normalizeSettings } from '@/lib/site-settings'
 
-export interface SiteSettingsLoad {
+interface SiteSettingsLoad {
   settings: SiteSettings
   /** 中枢连不上：读到的是构建期基线，**不能**据此保存 */
   degraded: boolean

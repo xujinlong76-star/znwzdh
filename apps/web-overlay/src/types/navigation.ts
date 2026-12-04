@@ -309,7 +309,7 @@ export interface VideoConfig {
   tags?: string[]
 }
 
-export interface NavigationCategoryRaw {
+interface NavigationCategoryRaw {
   id: string
   title: string
   icon?: string
@@ -320,7 +320,7 @@ export interface NavigationCategoryRaw {
   harvestPolicy?: VideoHarvestPolicy
 }
 
-export interface NavigationItemRaw {
+interface NavigationItemRaw {
   id: string
   title: string
   description?: string

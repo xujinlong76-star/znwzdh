@@ -8,7 +8,7 @@
  */
 
 export type VitalName = 'LCP' | 'INP' | 'CLS' | 'TTFB' | 'FCP'
-export type VitalRating = 'good' | 'needs-improvement' | 'poor'
+type VitalRating = 'good' | 'needs-improvement' | 'poor'
 
 export const WEB_VITAL_THRESHOLDS: Record<VitalName, [number, number]> = {
   LCP: [2500, 4000],

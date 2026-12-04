@@ -67,7 +67,7 @@ export interface LinkPackItemInput {
 }
 
 /** 信封里的单条（短键省字节） */
-export interface LinkPackItem {
+interface LinkPackItem {
   /** 站点 id（可选） */
   id?: string
   /** 标题 */
@@ -79,7 +79,7 @@ export interface LinkPackItem {
 }
 
 /** 链接包信封（快照：生成时刻的拷贝，之后原收藏怎么变都不影响它） */
-export interface LinkPackEnvelope {
+interface LinkPackEnvelope {
   pack: typeof LINK_PACK_VERSION
   title: string
   note?: string
@@ -88,7 +88,7 @@ export interface LinkPackEnvelope {
   items: LinkPackItem[]
 }
 
-export interface LinkPackBuildInput {
+interface LinkPackBuildInput {
   title: string
   note?: string
   items: LinkPackItemInput[]
@@ -96,7 +96,7 @@ export interface LinkPackBuildInput {
   publishedAt?: number
 }
 
-export type LinkPackBuildOutcome =
+type LinkPackBuildOutcome =
   | { ok: true; pack: LinkPackEnvelope; url: string; encodedLength: number; notes: string[] }
   | { ok: false; reason: string }
 
@@ -229,7 +229,7 @@ export function buildLinkPack(input: LinkPackBuildInput, base: { origin: string;
  * 解码：`#pack=` hash → 原始 JSON（信封级损坏在这里拦，整包拒收）
  * ------------------------------------------------------------------ */
 
-export type DecodedLinkPack = { ok: true; raw: unknown } | { ok: false; reason: string }
+type DecodedLinkPack = { ok: true; raw: unknown } | { ok: false; reason: string }
 
 export function decodeLinkPackPayload(hash: string): DecodedLinkPack {
   const encoded =
@@ -258,7 +258,7 @@ export function decodeLinkPackPayload(hash: string): DecodedLinkPack {
  * 解析：原始 JSON → 可渲染的包（条目级损坏逐条标注，不整页挂）
  * ------------------------------------------------------------------ */
 
-export type PackItemStatus = 'ok' | 'invalid' | 'deleted'
+type PackItemStatus = 'ok' | 'invalid' | 'deleted'
 
 export interface ParsedLinkPackItem {
   index: number
@@ -406,9 +406,9 @@ export function formatPackDate(publishedAt: number): string {
  * 导入：包条目 → importJson 输入 + 逐条去重预览
  * ------------------------------------------------------------------ */
 
-export type ImportPlanStatus = 'new' | 'already-saved' | 'invalid'
+type ImportPlanStatus = 'new' | 'already-saved' | 'invalid'
 
-export interface LinkPackImportPlanItem {
+interface LinkPackImportPlanItem {
   index: number
   title: string
   href: string
@@ -460,7 +460,7 @@ export function linkPackItemsToImportJson(items: ParsedLinkPackItem[]): string {
  * 一键全部打开（纯核：opener 由调用方注入 window.open）
  * ------------------------------------------------------------------ */
 
-export interface OpenAllResult {
+interface OpenAllResult {
   attempted: number
   opened: number
   /** opener 返回 null/undefined = 被浏览器拦截 */

@@ -32,9 +32,9 @@
  * 专题是面板打开时已取到的数据，相关搜索随当次检索响应一起回来。
  */
 
-export type SuggestionGroupKind = 'history' | 'collection' | 'related'
+type SuggestionGroupKind = 'history' | 'collection' | 'related'
 
-export interface SuggestionItem {
+interface SuggestionItem {
   /** 导航列表里的稳定 key（`suggestion-${key}`），渲染与键盘导航共用 */
   key: string
   kind: SuggestionGroupKind
@@ -46,7 +46,7 @@ export interface SuggestionItem {
   href?: string
 }
 
-export interface SuggestionGroup {
+interface SuggestionGroup {
   kind: SuggestionGroupKind
   title: string
   items: SuggestionItem[]
@@ -58,7 +58,7 @@ export const SUGGESTION_TOTAL_CAP = 8
 export const SUGGESTION_GROUP_CAP = 2
 
 /** 参与建议匹配的专题最小形态（HubCollection 的结构子集） */
-export interface SuggestableCollection {
+interface SuggestableCollection {
   id: string
   title: string
   slug: string

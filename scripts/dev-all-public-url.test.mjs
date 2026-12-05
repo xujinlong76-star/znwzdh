@@ -34,8 +34,8 @@ describe("dev-all 给 API 对齐 publicUrl", () => {
   });
 
   it("webUrl 由 WEB_PORT 构成（与浏览器 Origin 同源）", () => {
-    const lines = codeLines(readFileSync(DEV_ALL, "utf8"));
-    const hit = lines.find((l) => l.includes("const webUrl"));
+    // 原始行断言：模板串含 //localhost，注释剥离会误切，故不走 codeLines
+    const hit = readFileSync(DEV_ALL, "utf8").split("\n").find((l) => l.includes("const webUrl"));
     expect(hit).toBeTruthy();
     expect(hit).toContain("WEB_PORT");
   });

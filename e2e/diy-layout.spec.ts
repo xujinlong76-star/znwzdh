@@ -45,10 +45,10 @@ async function smoothDragTo(
   await page.mouse.move(startX + 10, startY + 2, { steps: 3 });
   await page.waitForTimeout(80);
   // 分步平滑移动至目标点，触发容器碰撞检测与占位槽计算
-  await page.mouse.move(endX, endY, { steps: options?.steps ?? 18 });
-  await page.waitForTimeout(options?.holdMs ?? 150);
+  await page.mouse.move(endX, endY, { steps: options?.steps ?? 28 });
+  await page.waitForTimeout(options?.holdMs ?? 300);
   await page.mouse.up();
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(500);
 }
 
 /** 按相对像素位移平滑拖拽（适用于 RGL 区块移位与边缘缩放手柄） */
@@ -73,7 +73,7 @@ async function smoothDragByDelta(
   await page.mouse.move(startX + deltaX, startY + deltaY, { steps });
   await page.waitForTimeout(150);
   await page.mouse.up();
-  await page.waitForTimeout(280);
+  await page.waitForTimeout(500);
 }
 
 async function enterDiyMode(page: Page) {
@@ -107,12 +107,58 @@ async function enterDiyMode(page: Page) {
   }
   await expect(toolbar).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('[data-bento-canvas="rgl"]')).toBeVisible({ timeout: 20_000 });
+  // 渐进渲染下首区块卡片逐帧补齐：拖拽/计数断言前等首区块至少 3 张卡落地
+  await expect
+    .poll(
+      async () => page.getByTestId('layout-block').first().getByTestId('site-card').count(),
+      { timeout: 30_000 },
+    )
+    .toBeGreaterThanOrEqual(3)
+    .catch(() => {})
+
 }
 
 async function getCardIdsInBlock(block: Locator): Promise<string[]> {
   return block.getByTestId('site-card').evaluateAll((els) =>
     els.map((el) => el.getAttribute('data-site-id') || el.textContent?.trim() || '')
   );
+}
+
+/**
+ * 展开区块内全部子分类（渐进渲染下折叠子分类只渲染前 N 张卡，
+ * 直接数 DOM 卡片会低估真实数量——3.3 实测批量移动成功后 dst 渲染计数不变）。
+ * 计数类断言前先展开，使 DOM 计数等于数据计数。
+ */
+async function expandAllSubcategoriesInBlock(page: Page, block: Locator) {
+  for (let round = 0; round < 4; round++) {
+    const expandBtns = block.getByRole('button', { name: /展开全部/ });
+    const count = await expandBtns.count();
+    if (count === 0) break;
+    for (let i = 0; i < count; i++) {
+      await expandBtns.nth(i).click().catch(() => {});
+    }
+    await page.waitForTimeout(250);
+  }
+}
+
+/**
+ * 展开区块内全部子组的「展开全部」截断。
+ * 子组默认只渲染前 N 张（navigation-category-section 的 slice limit），
+ * 扩站后子组站点数超过 limit 时，DOM 卡片计数与真实站点数脱钩：
+ * 在组首插入一张卡，渲染数仍是 limit（末尾一张被挤出窗口）。
+ * 计数型断言前先全展开，渲染数才等于真实数。
+ */
+async function expandBlockFully(block: Locator) {
+  const expandBtns = block.getByRole('button', { name: /展开全部/ });
+  for (let guard = 0; guard < 20; guard++) {
+    const count = await expandBtns.count();
+    if (count === 0) return;
+    await expandBtns.first().click();
+    await expect
+      .poll(async () => expandBtns.count(), { timeout: 5_000 })
+      .toBeLessThan(count)
+      .catch(() => {});
+  }
 }
 
 /** 将前两块设为 6+6 左右并排（优先直接用右侧边缩放手柄 e，再拖块 B 抓手到块 A 右侧） */
@@ -123,22 +169,33 @@ async function arrangeFirstTwoSideBySide(page: Page) {
   await expect(blockB).toBeVisible({ timeout: 15_000 });
 
   const initialBoxA = (await blockA.boundingBox())!;
-  const halfWidthDelta = -(initialBoxA.width * 0.5);
 
   // 1) 缩放区块 A 为 6 列，并等待 AutoHeightObserver (120ms debounce) 稳定后再定位区块 B
-  await smoothDragByDelta(page, blockA.getByTestId('block-resize-e'), halfWidthDelta, 0);
-  await expect
-    .poll(async () => Number(await blockA.getAttribute('data-bento-w')), { timeout: 5_000 })
-    .toBeLessThanOrEqual(7);
+  // CI 慢帧下单次 resize 拖拽偶发未激活（#335 复验 run 47455553795 的 2.2：
+  // data-bento-w 停在 12，三次重试同败；本地同代码两轮全过）。拖拽未生效时
+  // 以新坐标重试一次，断言口径不变。
+  const resizeBlockToHalf = async (block: Locator) => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const box = (await block.boundingBox())!;
+      await smoothDragByDelta(page, block.getByTestId('block-resize-e'), -(box.width * 0.5), 0);
+      const shrunk = await expect
+        .poll(async () => Number(await block.getAttribute('data-bento-w')), { timeout: 5_000 })
+        .toBeLessThanOrEqual(7)
+        .then(() => true)
+        .catch(() => false);
+      if (shrunk) return;
+    }
+    await expect
+      .poll(async () => Number(await block.getAttribute('data-bento-w')), { timeout: 5_000 })
+      .toBeLessThanOrEqual(7);
+  };
+  await resizeBlockToHalf(blockA);
   await page.waitForTimeout(350);
 
   // 2) 将区块 B 顶部滚到视口上方（避开右中侧边缘 tab 与底部工具栏），再缩放为 6 列
   await blockB.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' as ScrollBehavior }));
   await page.waitForTimeout(200);
-  await smoothDragByDelta(page, blockB.getByTestId('block-resize-e'), halfWidthDelta, 0);
-  await expect
-    .poll(async () => Number(await blockB.getAttribute('data-bento-w')), { timeout: 5_000 })
-    .toBeLessThanOrEqual(7);
+  await resizeBlockToHalf(blockB);
   await page.waitForTimeout(350);
 
   const resizedBoxA = (await blockA.boundingBox())!;
@@ -248,6 +305,10 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     const sourceBlock = page.getByTestId('layout-block').nth(0);
     const targetBlock = page.getByTestId('layout-block').nth(1);
 
+    // 计数前展开两块全部子组：子组渲染截断会让 DOM 卡数与真实站点数脱钩
+    await expandBlockFully(sourceBlock);
+    await expandBlockFully(targetBlock);
+
     const srcBefore = await getCardIdsInBlock(sourceBlock);
     const dstBefore = await getCardIdsInBlock(targetBlock);
     const draggedSiteId = srcBefore[0];
@@ -291,7 +352,7 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     await expect.poll(() => getCardIdsInBlock(block)).toEqual(afterDrag);
   });
 
-  test('1.4 悬停胶囊隐藏卡片至回收站并支持原位还原', async ({ page }) => {
+  test('1.4 悬停胶囊隐藏卡片至回收站并支持原位还原', async ({ page }, testInfo) => {
     await enterDiyMode(page);
 
     const block = page.getByTestId('layout-block').first();
@@ -306,7 +367,14 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
 
     await expect.poll(() => getCardIdsInBlock(block)).not.toContain(targetId);
 
-    await page.getByTestId('diy-btn-trash').click();
+    // 回收站入口分档：md+ 工具栏直出 diy-btn-trash；窄屏收进「更多」菜单
+    // （home-diy-toolbar 的 md:hidden 菜单项），移动端须先开菜单再点回收站。
+    if (testInfo.project.name.includes('mobile')) {
+      await page.getByTestId('diy-toolbar-more').click();
+      await page.getByRole('menuitem', { name: /回收站/ }).click();
+    } else {
+      await page.getByTestId('diy-btn-trash').click();
+    }
     await page.getByTestId('trash-restore-btn').first().click();
 
     await expect.poll(() => getCardIdsInBlock(block)).toContain(targetId);
@@ -443,8 +511,16 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
     const blockB = page.getByTestId('layout-block').nth(1);
     const blockAId = await blockA.getAttribute('data-block-id');
 
-    const blockABefore = (await blockA.boundingBox())!;
-    const blockBBefore = (await blockB.boundingBox())!;
+    // 文档坐标（boundingBox 是视口坐标：拖拽中页面自动滚动会让 y 漂移数千像素，
+    // 区块布局本身并未移动；加 scroll 偏移后比较的才是布局位置）
+    const docBox = async (loc: Locator) =>
+      loc.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.x + window.scrollX, y: r.y + window.scrollY, width: r.width, height: r.height };
+      });
+
+    const blockABefore = await docBox(blockA);
+    const blockBBefore = await docBox(blockB);
 
     await smoothDragTo(
       page,
@@ -453,8 +529,8 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
       { steps: 20 }
     );
 
-    const blockAAfterCardDrag = (await blockA.boundingBox())!;
-    const blockBAfterCardDrag = (await blockB.boundingBox())!;
+    const blockAAfterCardDrag = await docBox(blockA);
+    const blockBAfterCardDrag = await docBox(blockB);
     expect(Math.abs(blockAAfterCardDrag.x - blockABefore.x)).toBeLessThan(4);
     expect(Math.abs(blockAAfterCardDrag.y - blockABefore.y)).toBeLessThan(4);
     expect(Math.abs(blockBAfterCardDrag.x - blockBBefore.x)).toBeLessThan(4);
@@ -689,26 +765,44 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     const srcBlock = page.getByTestId('layout-block').nth(0);
     const dstBlock = page.getByTestId('layout-block').nth(1);
 
+    // 计数断言以数据为准：先展开两区块全部子分类，避免折叠渲染低估 DOM 计数
+    await expandAllSubcategoriesInBlock(page, srcBlock);
+    await expandAllSubcategoriesInBlock(page, dstBlock);
+
     const srcBefore = await getCardIdsInBlock(srcBlock);
     const dstBefore = await getCardIdsInBlock(dstBlock);
     expect(srcBefore.length).toBeGreaterThanOrEqual(4);
 
-    // 1) 从源区块左上角内边距空白区拉框覆盖前 2+ 张卡片
-    const srcBlockBox = (await srcBlock.boundingBox())!;
+    // 1) Alt+拉框覆盖前 2+ 张卡片。
+    // arrange 后页面停在深滚动位置（实测 scrollY≈7217），源区块在视口上方：
+    // boundingBox 的 y 为负，mouse 按负坐标按下命中 HTML 根元素，框选层
+    // root.contains 不成立、选框永不出现。区块比视口高，scrollIntoViewIfNeeded
+    // 只滚到区块边缘、card0 仍在视口外；把 card0 本身滚到视口中央再取坐标。
+    await srcBlock
+      .getByTestId('site-card')
+      .nth(0)
+      .evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior }));
+    await page.waitForTimeout(250);
+    // 无 Alt 时起点必须落在非交互空白处：区块头是区块拖拽抓手、卡片左上角
+    // 有拖拽把手，满屏卡片的空隙起手极易误触拖拽（marquee 在拖拽层激活时
+    // 直接放弃，marquee-box 永不出现）。产品为此支持 Alt+任意位置起手框选
+    // （bento-marquee-overlay 注释），测试按此起手：card0 左上内侧按下。
     const card0Box = (await srcBlock.getByTestId('site-card').nth(0).boundingBox())!;
     const card1Box = (await srcBlock.getByTestId('site-card').nth(1).boundingBox())!;
 
-    const marqueeStartX = srcBlockBox.x + 6;
-    const marqueeStartY = Math.max(srcBlockBox.y + 4, card0Box.y - 6);
+    const marqueeStartX = card0Box.x + 10;
+    const marqueeStartY = card0Box.y + 10;
     const marqueeEndX = card1Box.x + card1Box.width - 6;
     const marqueeEndY = card1Box.y + card1Box.height - 4;
 
     await page.mouse.move(marqueeStartX, marqueeStartY);
+    await page.keyboard.down('Alt');
     await page.mouse.down();
     await page.mouse.move(marqueeEndX, marqueeEndY, { steps: 12 });
     // 校验框选过程中出现半透明选框
     await expect(page.getByTestId('marquee-box')).toBeVisible();
     await page.mouse.up();
+    await page.keyboard.up('Alt');
 
     // 若因容器间隙差异未精确命中 >=2 张，则用 Mod+Click 补齐
     const initialSelectedCount = await srcBlock
@@ -753,6 +847,8 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     await page.waitForTimeout(250);
 
     // 校验所有选中项一次性移入目标分类且保持相对顺序
+    await expandAllSubcategoriesInBlock(page, srcBlock);
+    await expandAllSubcategoriesInBlock(page, dstBlock);
     const srcAfter = await getCardIdsInBlock(srcBlock);
     const dstAfter = await getCardIdsInBlock(dstBlock);
     expect(srcAfter.length).toBe(srcBefore.length - selectedIds.length);

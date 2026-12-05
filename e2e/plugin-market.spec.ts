@@ -225,7 +225,7 @@ test.describe('插件市场：浏览、安装与审核链路', () => {
     // 5. 已安装页：组合包独立分类聚合
     await page.goto('/marketplace/installed');
     await expect(page.getByRole('heading', { name: '已安装插件管家' })).toBeVisible({ timeout: 30_000 });
-    await page.getByRole('button', { name: '组合包' }).click();
+    await page.getByRole('button', { name: '组合包', exact: true }).click();
     await expect(page.getByText(bundleName, { exact: true }).first()).toBeVisible({ timeout: 15_000 });
   });
 

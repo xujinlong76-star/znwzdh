@@ -81,7 +81,7 @@ const TITLE: Record<SiteCardVariant, string> = {
  * 站内详情目的地，hover 用 primary + 下划线把它和「整卡外站」区分开。
  */
 const TITLE_INNER_LINK =
-  'block text-sm font-semibold leading-tight tracking-tight text-foreground truncate pr-8 pointer-events-auto transition-colors hover:text-primary hover:underline underline-offset-4'
+  'block min-h-6 py-0.5 text-sm font-semibold leading-tight tracking-tight text-foreground truncate pr-8 pointer-events-auto transition-colors hover:text-primary hover:underline underline-offset-4'
 
 const DESC: Record<SiteCardVariant, string> = {
   // 描述 12px/19.5 → 13px/20px（同行设计 P0-4）：2 行中文描述 12px 偏小，

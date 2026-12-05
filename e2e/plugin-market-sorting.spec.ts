@@ -321,9 +321,19 @@ test.describe('插件市场 P1-8：排序 / 筛选 / 分页（非零数据）', 
     await expect(groups.nth(2)).toContainText('新作榜');
     const firstHref = async (index: number) =>
       groups.nth(index).locator('ol li a').first().getAttribute('href');
-    await expect.poll(() => firstHref(0), { timeout: 30_000 }).toBe(`/marketplace/${slugOf('a')}`);
-    await expect.poll(() => firstHref(1), { timeout: 30_000 }).toBe(`/marketplace/${slugOf('a')}`);
-    await expect.poll(() => firstHref(2), { timeout: 30_000 }).toBe(`/marketplace/${slugOf('d')}`);
+    // 榜单是全局榜：并行用例（作者页 101 次导入等）会写入更新的插件，
+    // 全局首行不再必然是本用例的 A/D。改断言「本用例四包在榜内的相对序」：
+    // 安装/口碑榜中 A 排在 B/C/D 之前，新作榜中 D 排在 A/B/C 之前。
+    const ownOrder = async (index: number) => {
+      const hrefs = await groups.nth(index).locator('ol li a').evaluateAll((els) =>
+        els.map((el) => el.getAttribute('href') ?? ''),
+      );
+      return hrefs.filter((h) => h.startsWith(`/marketplace/e2e-sort-${SORT_STAMP}-`));
+    };
+    await expect.poll(async () => (await ownOrder(0))[0], { timeout: 30_000 }).toBe(`/marketplace/${slugOf('a')}`);
+    await expect.poll(async () => (await ownOrder(1))[0], { timeout: 30_000 }).toBe(`/marketplace/${slugOf('a')}`);
+    await expect.poll(async () => (await ownOrder(2))[0], { timeout: 30_000 }).toBe(`/marketplace/${slugOf('d')}`);
+    void firstHref;
   });
 
   test('kind 筛选：每种类型只返回该类型的真实结果集', async ({ page }) => {

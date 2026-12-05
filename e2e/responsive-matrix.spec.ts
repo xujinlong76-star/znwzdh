@@ -81,6 +81,21 @@ const MOBILE_WIDTHS = new Set([360, 390])
 /** 页面稳定等待：等网络空闲 + 两帧布局稳定，不靠固定 sleep */
 async function settle(page: Page) {
   await page.waitForLoadState('networkidle')
+  // 首页渐进渲染：占位 section 从 SSR 的 2 个变多才算揭示完成；
+  // CI 负载下 networkidle 会先于揭示到达，量测会在半成品上误判。
+  // 非首页没有占位 section：先确认占位存在再等，避免每页白等 30s。
+  const hasPlaceholders = await page
+    .evaluate(() => document.querySelectorAll('section[id$="-placeholder"]').length > 0)
+    .catch(() => false)
+  if (hasPlaceholders) {
+    await page
+      .waitForFunction(
+        () => document.querySelectorAll('section[id$="-placeholder"]').length > 2,
+        undefined,
+        { timeout: 30_000 },
+      )
+      .catch(() => {})
+  }
   await page.evaluate(
     () =>
       new Promise<void>((resolve) =>
@@ -386,7 +401,13 @@ test.describe('grid-metrics', () => {
       await page.goto('/')
       await settle(page)
 
-      const m = await measureHomeGrid(page)
+      // 渐进渲染下首屏卡片逐帧补齐：轮询量测直到首屏整行露出（上限 45s），
+      // 避免在半成品帧上误判「首屏仅 1 张」。
+      let m = await measureHomeGrid(page)
+      for (let attempt = 0; attempt < 30 && m && m.fullCardsInView < m.columns; attempt++) {
+        await page.waitForTimeout(1500)
+        m = (await measureHomeGrid(page)) ?? m
+      }
       if (!m) {
         /*
          * E2E 用独立空库，首页可能没有站点卡片可量测（首次冷启动/空数据）。

@@ -40,6 +40,12 @@ async function enterDiyMode(page: Page) {
     await page.keyboard.press('Control+e')
   }
   await expect(hud).toBeVisible({ timeout: 15_000 })
+  // 渐进渲染下首网格卡片逐帧补齐：拖拽/计数断言前等首网格至少 3 张可拖卡落地
+  await expect
+    .poll(async () => page.locator('[data-nav-grid]').first().locator('[data-diy-draggable]').count(), { timeout: 30_000 })
+    .toBeGreaterThanOrEqual(3)
+    .catch(() => {})
+
   await expect(page.locator('[data-bento-canvas="rgl"]')).toBeVisible({ timeout: 15_000 })
   return hud
 }
@@ -48,7 +54,7 @@ async function dragMouse(
   page: Page,
   from: { x: number; y: number },
   to: { x: number; y: number },
-  steps = 12,
+  steps = 24,
 ) {
   await page.mouse.move(from.x, from.y)
   await page.mouse.down()
@@ -58,11 +64,11 @@ async function dragMouse(
       from.x + ((to.x - from.x) * i) / steps,
       from.y + ((to.y - from.y) * i) / steps,
     )
-    await page.waitForTimeout(20)
+    await page.waitForTimeout(30)
   }
-  await page.waitForTimeout(80)
+  await page.waitForTimeout(200)
   await page.mouse.up()
-  await page.waitForTimeout(350)
+  await page.waitForTimeout(500)
 }
 
 test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画布）', () => {

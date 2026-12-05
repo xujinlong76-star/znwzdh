@@ -5,7 +5,7 @@
  */
 import type { FastifyPluginAsync } from "fastify";
 import { StorageDeleteInput, StorageWriteInput } from "@navhub/core";
-import { deleteAssetDoc, isNavigationShardDocName, listAssetDocs, readStoragePath, readStorageVersion, writeStoragePath, StorageVersionConflictError, VideoShrinkError, NavigationShrinkError } from "../storage.ts";
+import { deleteAssetDoc, isNavigationShardDocName, listAssetDocs, readStoragePath, readStorageVersion, writeSiteAssetDoc, writeStoragePath, StorageVersionConflictError, VideoShrinkError, NavigationShrinkError } from "../storage.ts";
 import { canSeeUnpublishedSites } from "./shared.ts";
 
 import type { AppContext } from "../context.ts";
@@ -269,6 +269,37 @@ export const navsphereRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
       const status = (err as { statusCode?: number })?.statusCode ?? 400;
       reply.code(status);
       return { error: "删除失败", detail: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
+  /**
+   * 品牌资产上传（R11 正规入口）。
+   *
+   * 通用 PUT /api/storage 对资产目录恒 403；上传一律走这里：服务端复验
+   * kind/mime/magic bytes/尺寸并自算 sha256 拼名，调用方给不了任意路径。
+   * 请求体为 JSON {kind, mime, data(base64), width?, height?}，最大资产
+   * 1MB → base64 约 1.4MB，全局 4MB bodyLimit 内。
+   */
+  app.post("/api/site/asset", { config: { scope: "admin" } }, async (req, reply) => {
+    const body = (req.body ?? {}) as { kind?: unknown; mime?: unknown; data?: unknown; width?: unknown; height?: unknown };
+    if (typeof body.kind !== "string" || typeof body.mime !== "string" || typeof body.data !== "string") {
+      reply.code(400);
+      return { error: "参数无效：需要 kind / mime / data(base64)" };
+    }
+    try {
+      const asset = await writeSiteAssetDoc(ctx, {
+        kind: body.kind,
+        mime: body.mime,
+        data: body.data,
+        width: body.width,
+        height: body.height,
+      });
+      await ctx.repo.audit({ ip: req.ip, actor: req.auth.actor, actorKind: req.auth.kind, action: "storage.asset-upload", target: asset.path });
+      return { success: true, url: asset.url, name: asset.name, bytes: asset.bytes, mime: asset.mime, kind: body.kind, sha256: asset.sha256, width: asset.width, height: asset.height };
+    } catch (err) {
+      const status = (err as { statusCode?: number })?.statusCode ?? 500;
+      reply.code(status);
+      return { error: err instanceof Error ? err.message : String(err) };
     }
   });
 

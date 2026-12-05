@@ -43,9 +43,49 @@ function overlayFile(rel: string): string {
   return hit
 }
 
-/** 去注释：负向断言不能被注释里的旧写法「匹配上」，正向断言也不该靠注释过关 */
+/** 去注释：负向断言不能被注释里的旧写法「匹配上」，正向断言也不该靠注释过关。
+ *  用小扫描器逐字处理字符串/模板字面量与两类注释：旧正则版先剥块注释，
+ *  行注释里的 `/me/*` 会被误当块注释起点吞掉大段代码（#344 实证）。 */
 function codeOnly(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+  let out = ''
+  let i = 0
+  const n = source.length
+  while (i < n) {
+    const ch = source[i]!
+    const next = source[i + 1] ?? ''
+    if (ch === '/' && next === '/') {
+      while (i < n && source[i] !== '\n') i++
+      continue
+    }
+    if (ch === '/' && next === '*') {
+      i += 2
+      while (i < n && !(source[i] === '*' && source[i + 1] === '/')) i++
+      i += 2
+      continue
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      const quote = ch
+      out += ch
+      i++
+      while (i < n) {
+        const c = source[i]!
+        out += c
+        i++
+        if (c === '\\') {
+          if (i < n) {
+            out += source[i]
+            i++
+          }
+          continue
+        }
+        if (c === quote) break
+      }
+      continue
+    }
+    out += ch
+    i++
+  }
+  return out
 }
 
 const GUARD_SRC = readFileSync(overlayFile('src/lib/ssrf-guard.ts'), 'utf8')
@@ -423,7 +463,10 @@ describe('源码级调用关系：七处 sink 走守卫出口', () => {
     expect(BILI_ROUTE).toContain('isAllowedBiliStreamHostInline(')
     expect(BILI_ROUTE).toContain('BILI_STREAM_ALLOWED_SUFFIXES')
     expect(BILI_ROUTE).toContain('port !== 80 && port !== 443')
-    expect(BILI_ROUTE).toContain('fetchWithHeaderTimeout(')
+    // R68：内层已升级为 guardedFetchWithHeaderTimeout（guardedFetch + 头超时），
+    // 比旧 fetchWithHeaderTimeout 多一层 IP 钉死，断言随新实现更新、强度不降。
+    expect(BILI_ROUTE).toContain('guardedFetchWithHeaderTimeout(')
+    expect(BILI_ROUTE).toContain('headerTimeoutOnly: true')
     expect(BILI_ROUTE).not.toContain('safeFetch(')
   })
 })

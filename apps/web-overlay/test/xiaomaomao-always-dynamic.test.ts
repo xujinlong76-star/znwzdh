@@ -114,8 +114,10 @@ describe('小猫猫挂件一直动态与性能/布局优化守卫', () => {
     expect(darkMedia).toContain('filter:brightness(.93) contrast(1.06)')
 
     const tab = WIDGET.slice(WIDGET.indexOf('#xiaomaomao .xm-tab{'), WIDGET.indexOf('}', WIDGET.indexOf('#xiaomaomao .xm-tab{')) + 1)
-    expect(tab).toContain('width:24px')
-    expect(tab).toContain('height:48px')
+    // DS1204-D：tab 是收起态唯一唤回入口，24px 宽贴 WCAG 2.5.8 下限且实测
+    // 贴边时易被裁，放大到 28x52（仍为细长把手，不遮内容）。
+    expect(tab).toContain('width:28px')
+    expect(tab).toContain('height:52px')
     expect(tab).toContain('background:transparent')
     expect(tab).toContain('border:none')
     expect(tab).toContain('box-shadow:none')

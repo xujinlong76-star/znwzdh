@@ -126,7 +126,7 @@ export function IframeWidget({ config }: IframeWidgetProps) {
             href={safeHref(currentUrl)}
             target="_blank"
             rel="noopener noreferrer"
-            className="p-1 rounded-md text-muted-foreground hover:text-primary transition-colors"
+            className="p-2.5 rounded-md text-muted-foreground hover:text-primary transition-colors"
             title="在新标签页打开"
             aria-label="在新标签页打开"
           >

@@ -337,12 +337,12 @@ export function UserLlmConfigCard() {
               当前生效：{view?.effective?.name || (view?.configured ? '个人配置' : '系统默认')}
             </span>
           </div>
-          <label className="flex items-center gap-1.5 text-xs cursor-pointer select-none text-muted-foreground hover:text-foreground">
+          <label className="flex min-h-11 items-center gap-1.5 text-xs cursor-pointer select-none text-muted-foreground hover:text-foreground">
             <input
               type="checkbox"
               checked={chatThinking}
               onChange={(e) => setChatThinking(e.target.checked)}
-              className="h-3.5 w-3.5 rounded border-border-strong accent-[var(--primary)]"
+              className="h-6 w-6 rounded border-border-strong accent-[var(--primary)]"
             />
             <span>深度思考 (Thinking)</span>
           </label>

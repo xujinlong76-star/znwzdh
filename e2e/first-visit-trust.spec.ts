@@ -48,6 +48,30 @@ async function openQuickMenu(page: Page) {
   return trigger;
 }
 
+/**
+ * 等「向导与设首页」菜单项出现，跨缓存收敛窗口轮询重载。
+ * 菜单项受服务端 features.onboarding 控制（showGuideBadge），而
+ * first-visit-module-toggle.spec.ts 会在并行 worker 里把该开关关→开；
+ * 关窗 + Data Cache/ISR 收敛可达 ~130s。单次 60s 断言会把「开关
+ * 正在被另一 spec 还原」误判为入口缺失（2026-12-05 gate1 集成实证）。
+ * 轮询终态断言仍是「可见」，只是给收敛留时间——开关真被关死时照样红。
+ */
+async function awaitGuideMenuItem(page: Page) {
+  const item = page.getByRole('menuitem', { name: '向导与设首页', exact: true });
+  await expect
+    .poll(
+      async () => {
+        if (await item.isVisible().catch(() => false)) return true;
+        await gotoHomeReady(page);
+        await openQuickMenu(page);
+        return item.isVisible().catch(() => false);
+      },
+      { timeout: 180_000, intervals: [3_000] },
+    )
+    .toBe(true);
+  return item;
+}
+
 test.describe('AC-1.1c · 390×844：引导入口在移动胶囊行下拉内', () => {
   test.use({ viewport: MOBILE });
 
@@ -58,10 +82,8 @@ test.describe('AC-1.1c · 390×844：引导入口在移动胶囊行下拉内', (
     await expect(page.getByRole('menuitem', { name: '向导与设首页', exact: true })).toHaveCount(0);
 
     await openQuickMenu(page);
-    // 水合后 guidePending 由 localStorage 的 useEffect 置位；冷启动长尾给 60s 预算
-    await expect(page.getByRole('menuitem', { name: '向导与设首页', exact: true })).toBeVisible({
-      timeout: 60_000,
-    });
+    // 水合后 guidePending 由 localStorage 的 useEffect 置位；跨缓存收敛轮询（见 awaitGuideMenuItem）
+    await awaitGuideMenuItem(page);
   });
 });
 
@@ -91,8 +113,7 @@ test.describe('AC-1.2 · 390×844：点徽章直达 guide Tab', () => {
     await gotoHomeReady(page);
 
     await openQuickMenu(page);
-    const badge = page.getByRole('menuitem', { name: '向导与设首页', exact: true });
-    await expect(badge).toBeVisible({ timeout: 60_000 });
+    const badge = await awaitGuideMenuItem(page);
     await badge.click();
 
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
@@ -130,9 +151,7 @@ test.describe('AC-1.4 · F2 两把键各自独立（只置一把键分别断言�
 
     await gotoHomeReady(page);
     await openQuickMenu(page);
-    await expect(page.getByRole('menuitem', { name: '向导与设首页', exact: true })).toBeVisible({
-      timeout: 60_000,
-    });
+    await awaitGuideMenuItem(page);
   });
 });
 

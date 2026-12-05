@@ -77,7 +77,8 @@ async function waitForHomeReady(page: Page) {
   })
   const searchInput = page.locator('[data-search-input]')
   if (!(await searchInput.isVisible())) {
-    await page.getByRole('button', { name: /搜索站点、标签或拼音/ }).click()
+    // 移动端搜索入口无障碍名已改为「打开搜索」（#342 移动搜索线），兼容旧名
+    await page.getByRole('button', { name: /打开搜索|搜索站点、标签或拼音/ }).click()
   }
   await expect(searchInput).toBeVisible({ timeout: 60_000 })
   await page.waitForFunction(() => {
@@ -102,6 +103,16 @@ async function switchViewModeViaToolbar(
   viewport: (typeof VIEWPORTS)[number],
 ) {
   const trigger = page.getByTestId('site-display-mode-trigger')
+  // 移动端展开搜索时切换器被让位隐藏（max-sm:hidden）：先关回搜索行。
+  // 展开时会连发两次 focus-search（立即 + 350ms），以「触发钮可见」为终点有界重试。
+  for (let attempt = 0; attempt < 5; attempt++) {
+    if (await trigger.isVisible().catch(() => false)) break
+    const closeSearch = page.getByRole('button', { name: '收起搜索', exact: true })
+    if (await closeSearch.isVisible().catch(() => false)) {
+      await closeSearch.click()
+    }
+    await page.waitForTimeout(500)
+  }
   await expect(trigger).toBeVisible()
   await trigger.click()
 
@@ -203,6 +214,12 @@ async function assertTextWidthRatio(
 
 /** 断言 3：顶栏搜索框文字区域与右侧 [AI] 按钮 BoundingBox 零交集 */
 async function assertSearchInputAndAiButtonNoOverlap(page: Page, contextLabel: string) {
+  // 移动端搜索默认收起：先点「打开搜索」展开，输入框与 AI 按钮才进布局
+  const openSearch = page.getByRole('button', { name: '打开搜索' })
+  if (await openSearch.isVisible().catch(() => false)) {
+    await openSearch.click()
+    await expect(page.locator('[data-search-input]')).toBeVisible({ timeout: 15_000 })
+  }
   const boxes = await page.evaluate(() => {
     const inputs = Array.from(document.querySelectorAll<HTMLInputElement>('input[placeholder*="搜索"]'))
     const input = inputs.find((el) => {
@@ -301,8 +318,20 @@ async function assertKeyboardSpaceOpensPeek(
     .first()
   await expect(firstAnchor, `${contextLabel} 首张卡片主链接不可见`).toBeVisible()
   await firstAnchor.scrollIntoViewIfNeeded()
-  await firstAnchor.focus()
-  await expect(firstAnchor).toBeFocused()
+  // 渐进渲染会替换卡片节点：单次 focus 后节点被换掉则焦点掉回 body。
+  // 有界重试「聚焦→确认焦点」，断言的仍是同一行为（主链接可聚焦）。
+  await expect
+    .poll(
+      async () => {
+        await firstAnchor.focus().catch(() => {})
+        return page.evaluate(
+          (el) => document.activeElement === el,
+          await firstAnchor.elementHandle().catch(() => null),
+        )
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true)
 
   await page.keyboard.press('Space')
   // 精准匹配 Radix SitePeekDialog（排除隐藏态常驻的 #mobile-nav-drawer 与小猫 .xm-panel）

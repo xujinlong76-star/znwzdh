@@ -95,13 +95,21 @@ export async function saveWantedSearch(
   }
 }
 
-/** 我的待找列表：登录态读服务端；401 时读本地（匿名也能看到自己存过的）。 */
-export async function listWantedSearches(): Promise<Array<WantedSearchItem | LocalWantedItem>> {
+/**
+ * 我的待找列表：登录态读服务端；401 时读本地（匿名也能看到自己存过的）。
+ * anonymous 必须随结果一起返回（DS1204-A3）：本地列表为空时视图无从判断
+ * 匿名与否，空态会向匿名用户承诺「收录了就通知你」——匿名存的待找不通知，
+ * 文案必须据此如实区分。
+ */
+export async function listWantedSearches(): Promise<{
+  items: Array<WantedSearchItem | LocalWantedItem>
+  anonymous: boolean
+}> {
   try {
-    return await listWanted()
+    return { items: await listWanted(), anonymous: false }
   } catch (err) {
     if ((err as { status?: number })?.status !== 401) throw err
-    return listLocalWanted()
+    return { items: listLocalWanted(), anonymous: true }
   }
 }
 

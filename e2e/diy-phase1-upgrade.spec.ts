@@ -38,6 +38,12 @@ async function enterDiyMode(page: Page) {
     await page.keyboard.press('Control+e')
   }
   await expect(hud).toBeVisible({ timeout: 15_000 })
+  // 渐进渲染下首网格卡片逐帧补齐：拖拽/计数断言前等首网格至少 3 张可拖卡落地
+  await expect
+    .poll(async () => page.locator('[data-nav-grid]').first().locator('[data-diy-draggable]').count(), { timeout: 30_000 })
+    .toBeGreaterThanOrEqual(3)
+    .catch(() => {})
+
   return hud
 }
 
@@ -53,13 +59,13 @@ async function dragBetween(
   await page.mouse.move(sx, sy)
   await page.mouse.down()
   await page.waitForTimeout(80)
-  for (let i = 1; i <= 12; i += 1) {
-    await page.mouse.move(sx + ((tx - sx) * i) / 12, sy + ((ty - sy) * i) / 12)
-    await page.waitForTimeout(20)
+  for (let i = 1; i <= 24; i += 1) {
+    await page.mouse.move(sx + ((tx - sx) * i) / 24, sy + ((ty - sy) * i) / 24)
+    await page.waitForTimeout(30)
   }
-  await page.waitForTimeout(80)
+  await page.waitForTimeout(200)
   await page.mouse.up()
-  await page.waitForTimeout(250)
+  await page.waitForTimeout(500)
 }
 
 test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {

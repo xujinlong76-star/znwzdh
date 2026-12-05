@@ -128,8 +128,8 @@ test.describe('AC-1.6b · features.onboarding=false 时徽章与引导卡都不�
     page,
     playwright,
   }) => {
-    // 跨两个 60s 缓存窗口 + 断言余量
-    test.setTimeout(300_000);
+    // 关窗收敛 ≤150s + 还原收敛 ≤150s + 断言余量
+    test.setTimeout(420_000);
 
     const req = await playwright.request.newContext();
     let baseline: Record<string, unknown> | null = null;
@@ -188,6 +188,18 @@ test.describe('AC-1.6b · features.onboarding=false 时徽章与引导卡都不�
           flags.onboarding,
           '还原失败：中枢 features.onboarding 仍为 false，会把本用例状态泄漏给后续 spec',
         ).not.toBe(false);
+        // Web 读侧收敛自证：中枢已复原不等于 Web 缓存已复原——并行 worker
+        // 里的 first-visit-trust 读的是 Web 侧。等到首页菜单项重新可见
+        // 才放行，关窗状态不泄漏给后续 spec（2026-12-05 gate1 集成实证）。
+        await waitForHomeFlag(page, '还原后引导菜单项未在收敛窗内恢复可见', async () => {
+          const trigger = page.getByRole('button', { name: '切换工作区与快捷功能', exact: true });
+          if (!(await trigger.isVisible().catch(() => false))) return false;
+          await trigger.click().catch(() => {});
+          return page
+            .getByRole('menuitem', { name: '向导与设首页', exact: true })
+            .isVisible()
+            .catch(() => false);
+        });
       }
       await req.dispose();
     }

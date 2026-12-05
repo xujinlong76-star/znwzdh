@@ -1200,7 +1200,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                         <span>视频中心</span>
                     </Link>
                     <div className="flex-1" />
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-2 overflow-x-auto">
                         {/* QoE 播放体验网络指示器 */}
                         <VideoNetworkSentinel
                             metrics={qoeMetrics}
@@ -1211,6 +1211,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                             variant="ghost"
                             size="icon"
                             title="画中画 / 悬浮小窗"
+                            className="max-md:hidden"
                             onClick={() => {
                                 if (selectedVideo) {
                                     openGlobalVideo(selectedVideo)
@@ -1224,6 +1225,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                             variant="ghost"
                             size="icon"
                             title="快捷键指南 (?)"
+                            className="max-md:hidden"
                             onClick={() => setShowShortcutHelp(true)}
                         >
                             <Keyboard className="w-4 h-4 text-muted-foreground" />
@@ -1260,7 +1262,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                     <div className="max-w-5xl mx-auto space-y-4">
                         {/* 路径导航面包屑与细分方向一键穿透 */}
                         <nav aria-label="课程路径导航" className="flex items-center gap-1.5 text-xs text-muted-foreground flex-wrap py-0.5">
-                            <Link href="/videos" className="hover:text-foreground flex items-center gap-1 transition-colors">
+                            <Link href="/videos" className="inline-flex min-h-6 items-center gap-1 py-1 hover:text-foreground transition-colors">
                                 <LayoutGrid className="w-3.5 h-3.5" />
                                 <span>视频中心</span>
                             </Link>
@@ -1269,7 +1271,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                                     <ChevronRight className="w-3.5 h-3.5 opacity-40 shrink-0" />
                                     <Link
                                         href={`/videos?c=${encodeURIComponent(currentCategoryContext.category.id)}`}
-                                        className="hover:text-primary transition-colors font-medium text-foreground/80 hover:underline"
+                                        className="inline-flex min-h-6 items-center py-1 hover:text-primary transition-colors font-medium text-foreground/80 hover:underline"
                                     >
                                         {currentCategoryContext.category.title}
                                     </Link>
@@ -1280,7 +1282,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                                     <ChevronRight className="w-3.5 h-3.5 opacity-40 shrink-0" />
                                     <Link
                                         href={`/videos?c=${encodeURIComponent(currentCategoryContext.category?.id || '')}&sub=${encodeURIComponent(currentCategoryContext.subCategory.id)}`}
-                                        className="hover:text-primary transition-colors px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium hover:bg-primary/20 border border-primary/20"
+                                        className="inline-flex min-h-6 items-center hover:text-primary transition-colors px-2.5 py-1 rounded-full bg-primary/10 text-primary font-medium hover:bg-primary/20 border border-primary/20"
                                         title={`查看 ${currentCategoryContext.subCategory.title} 下的所有实战课程`}
                                     >
                                         {currentCategoryContext.subCategory.title}
@@ -1409,18 +1411,18 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                                 value={newDanmakuText}
                                 onChange={e => setNewDanmakuText(e.target.value)}
                                 placeholder="发一条弹幕或技术避坑提示..."
-                                className="flex-1 bg-transparent border-0 text-xs focus:outline-none placeholder:text-muted-foreground"
+                                className="min-w-0 flex-1 bg-transparent border-0 py-2 text-xs focus:outline-none placeholder:text-muted-foreground"
                             />
-                            <label className="flex items-center gap-1 cursor-pointer select-none text-[11px] text-amber-500 font-medium shrink-0">
+                            <label className="flex min-h-11 items-center gap-1.5 cursor-pointer select-none text-[11px] text-amber-500 font-medium shrink-0">
                                 <input
                                     type="checkbox"
                                     checked={isPitfallDanmaku}
                                     onChange={e => setIsPitfallDanmaku(e.target.checked)}
-                                    className="rounded border-border text-amber-500 focus:ring-0"
+                                    className="h-6 w-6 rounded border-border text-amber-500 focus:ring-0"
                                 />
                                 <span>⚠️ 避坑路标</span>
                             </label>
-                            <Button type="submit" size="sm" className="h-7 px-2.5 text-xs gap-1">
+                            <Button type="submit" size="sm" className="h-11 px-3 text-xs gap-1 shrink-0">
                                 <Send className="w-3 h-3" />
                                 发送
                             </Button>
@@ -1490,7 +1492,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                                                 href={safeHref(selectedVideo.href)}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="text-primary hover:underline ml-auto"
+                                                className="inline-flex min-h-6 items-center py-1 text-primary hover:underline ml-auto"
                                             >
                                                 在原站打开 →
                                             </a>

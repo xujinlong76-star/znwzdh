@@ -324,6 +324,12 @@ export function DiyDragProvider({
       PointerSensor.configure({
         // 拖拽激活守卫：点到按钮、输入框等交互元素时不启动拖拽
         preventActivation(event, source) {
+          // Alt+起手是框选意图（bento-marquee-overlay 的 Alt 任意位置起手）：
+          // 传感器一旦激活，document 级 pointermove 会 stopPropagation，
+          // 框选的 window 级监听被饿死、选框永不出现（#335 DIY CI 3.3 红：
+          // 起手点落在拖拽把手时卡片拖拽抢先激活，本地 Chrome 渠道偶过、
+          // CI headless shell 恒败）。Alt 按下时拖拽一律让行框选。
+          if (event.altKey) return true
           const target = event.target
           if (!(target instanceof Element)) return false
           if (source.type === 'card') {
@@ -455,9 +461,32 @@ export function DiyDragProvider({
             : lastRecordedTarget
 
         // 0. Phase 3 悬停合并意图：在目标卡片/文件夹中心热区持续驻留 >=400ms 后松手 → 原子合并
+        // 落点复核：合并意图由悬停计时器设置，但 pointermove 在主线程繁忙时会被浏览器
+        // 合并/延迟，指针已离开中心区而意图未及时清除的残留会误合并。松手时以最终坐标
+        // 对目标当前视觉矩形重新判定中心区，不在中心区则按普通重排处理。
+        const dropPos = event.operation.position?.current
+        const mergeIntentStillCentered = (() => {
+          if (!activeMergeIntent || !dropPos) return Boolean(activeMergeIntent)
+          const selector =
+            activeMergeIntent.nodeKind === 'folder'
+              ? `[data-dnd-folder="${CSS.escape(activeMergeIntent.nodeId)}"]`
+              : `[data-dnd-card="${CSS.escape(activeMergeIntent.nodeId)}"]`
+          const el = document.querySelector<HTMLElement>(selector)
+          if (!el) return false
+          const r = el.getBoundingClientRect()
+          if (r.width <= 0 || r.height <= 0) return false
+          const insideY = dropPos.y >= r.top - 6 && dropPos.y <= r.top + r.height + 6
+          const insideX = dropPos.x >= r.left && dropPos.x <= r.left + r.width
+          return (
+            insideX &&
+            insideY &&
+            classifyCardHoverZone(dropPos.x, { left: r.left, width: r.width }) === 'center'
+          )
+        })()
         if (
           isEditingLayout &&
           activeMergeIntent &&
+          mergeIntentStillCentered &&
           canMergeDragNodes(source.nodeKind, activeMergeIntent.nodeKind) &&
           !(draggedSnapshot?.batchSiteIds && draggedSnapshot.batchSiteIds.length > 1)
         ) {

@@ -52,7 +52,7 @@ export function BreadcrumbTrail({
                   {c.label}
                 </span>
               ) : (
-                <Link href={c.path} className="hover:text-foreground transition-colors">
+                <Link href={c.path} className="inline-flex min-h-6 items-center py-1 hover:text-foreground transition-colors">
                   {c.label}
                 </Link>
               )}

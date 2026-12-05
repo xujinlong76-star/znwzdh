@@ -7,7 +7,7 @@
  *   3. 探索矩阵升级为分组 2 列网格大菜单（零超长滚动，与侧栏唯一收口）；
  *   4. 外观与阅读聚合浮层（🎨 深浅主题 / 字号 / 高对比 / 长辈模式 / 密度），移动端保留一键 AA 字号与 DIY 排版。
  */
-import { memo, useEffect, useRef, useState, type ReactNode } from 'react'
+import { memo, useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { Button } from '@/registry/new-york/ui/button'
 import {
@@ -309,36 +309,22 @@ export const NavigationToolbar = memo(function NavigationToolbar({
 }: NavigationToolbarProps) {
   const hasTodayAlert = Boolean(todayBadge && (todayBadge.urgentCount > 0 || todayBadge.todayCount > 0))
   const { resolvedTheme, setTheme } = useTheme()
-  // 移动端顶栏单行化（同行设计 P0-6）：<640 时搜索收为 40×40 图标钮，点开后搜索框占满整行
-  // （工具钮暂时让位），顶栏恒 56px 单行；此前搜索行+工具行双行 95px，首页 390 首卡距顶 293px。
+  // 移动端顶栏（2026-12-04 修订 P0-6）：<640 时搜索收为 40×40 图标钮，点开后搜索框占满整行
+  // （工具钮暂时让位）。工具行在移动端独占第二行（见下方宽度账）——P0-6 的单行横滑
+  // 在 390px 下把字号/外观/DIY 三钮顶出视口（右缘 412/458/504），被 responsive-matrix
+  // 与 toolbar-360-overflow 两道真机守卫判红；独占一行后 7×44+6×2=320 ≤ 336（360 档）全可见。
   // 搜索面板本体始终挂载（CSS 显隐），'/' 快捷键与聚焦事件监听不因收起而丢失。
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
-  // F2（2026-12-02）：390 工具簇横滑边缘渐隐提示。渐隐层是 pointer-events-none
-  // 的绝对定位渐变（只画、不吃点击——同行 Future Tools 曾有渐变遮罩挡 pill
-  // 点击的前车之鉴）；只在该侧仍可滚动时出现，滑到底自动消失。
-  const clusterRef = useRef<HTMLDivElement>(null)
-  const [clusterFade, setClusterFade] = useState({ left: false, right: false })
+  // 2026-12-05：外部聚焦请求（⌘K /「/」/ 引导「试试搜索」）须同步展开移动搜索行。
+  // 此前 focus-search 只让面板挂载并 focus()，但 <640 搜索容器是 hidden sm:block，
+  // 输入框挂在 display:none 祖先里不可见且聚焦无效——窄视口键盘用户静默失灵
+  // （search mobile-narrow 6 条两轮同败）。桌面端 mobileSearchOpen 只影响 max-sm
+  // 类名与 sm:hidden 品牌字，恒展开无副作用。
   useEffect(() => {
-    const el = clusterRef.current
-    if (!el) return
-    // 检查横向滚动簇的左右渐隐遮罩是否需要显示
-    const check = () => {
-      const left = el.scrollLeft > 4
-      const right = el.scrollLeft < el.scrollWidth - el.clientWidth - 4
-      setClusterFade((prev) => (prev.left === left && prev.right === right ? prev : { left, right }))
-    }
-    check()
-    el.addEventListener('scroll', check, { passive: true })
-    window.addEventListener('resize', check)
-    const ro = new ResizeObserver(check)
-    ro.observe(el)
-    return () => {
-      el.removeEventListener('scroll', check)
-      window.removeEventListener('resize', check)
-      ro.disconnect()
-    }
-  }, [mobileSearchOpen])
-  // 打开移动端搜索：展开后连发两次聚焦事件，覆盖懒加载块未就绪的一帧
+    const onFocusSearch = () => setMobileSearchOpen(true)
+    window.addEventListener('navhub:focus-search', onFocusSearch)
+    return () => window.removeEventListener('navhub:focus-search', onFocusSearch)
+  }, [])
   const openMobileSearch = () => {
     setMobileSearchOpen(true)
     // 面板是懒加载块：展开后连发两次聚焦事件（立即 + 350ms 后），覆盖 chunk 未就绪的一帧；
@@ -355,7 +341,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
           : "sticky top-0 bg-background/85 dark:bg-background/80 backdrop-blur-md z-30 px-3 sm:px-6 pt-[max(env(safe-area-inset-top,0px),0px)] border-b border-border/40 shadow-2xs"
       )}
     >
-      <div className="flex h-14 flex-nowrap items-center justify-between gap-x-2 sm:h-auto sm:min-h-14 sm:flex-wrap sm:gap-x-3 sm:gap-y-1 sm:py-1 lg:h-14 lg:flex-nowrap lg:py-0">
+      <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-2 gap-y-1 py-1 sm:h-auto sm:min-h-14 sm:gap-x-3 sm:gap-y-1 sm:py-1 lg:h-14 lg:flex-nowrap lg:py-0">
         <div
           className={cn(
             'flex items-center gap-1.5 transition-all duration-300 ease-out',
@@ -377,7 +363,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
               onClick={openMobileSearch}
               aria-label="打开搜索"
               aria-expanded={false}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border-strong bg-background text-muted-foreground transition-colors hover:text-foreground sm:hidden cursor-pointer"
+              className="inline-flex h-10 w-10 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 items-center justify-center rounded-xl border border-border-strong bg-background text-muted-foreground transition-colors hover:text-foreground sm:hidden cursor-pointer"
             >
               <Search className="h-4.5 w-4.5" aria-hidden />
             </button>
@@ -396,7 +382,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
               onClick={() => setMobileSearchOpen(false)}
               aria-label="收起搜索"
               aria-expanded={true}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:text-foreground sm:hidden cursor-pointer"
+              className="inline-flex h-10 w-10 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:text-foreground sm:hidden cursor-pointer"
             >
               <X className="h-4.5 w-4.5" aria-hidden />
             </button>
@@ -408,24 +394,22 @@ export const NavigationToolbar = memo(function NavigationToolbar({
         </div>
 
         {/* 右侧工具组（2026-11-24 融合瘦身）：
-            360px/390px 移动端行内固定 7 个 44px 按钮（今日 / 探索 / 热榜 / 字号 / 外观 / DIY 排版 / 菜单），
-            7×44 + 6×2 = 320px ≤ 336px，宽裕零溢出；桌面端仅保留 7 组核心控台。 */}
-        {/* F2：外层 relative 包装承接边缘渐隐（渐隐层须在滚动容器之外，
-            否则 absolute 会随内容一起滚走）；滚动容器本体只管横滑。 */}
+            360px/390px 移动端工具行独占一行，7 个 44px 按钮（今日 / 探索 / 热榜 / 字号 / 外观 / DIY 排版 / 菜单），
+            7×44 + 6×2 = 320px ≤ 336px（360 档内容宽），全可见零溢出；桌面端仅保留 7 组核心控台。 */}
         <div
           className={cn(
-            'relative max-sm:min-w-0 max-sm:flex-1 sm:shrink-0',
+            'max-sm:w-full sm:shrink-0',
             mobileSearchOpen && 'max-sm:hidden',
           )}
         >
         <div
-          ref={clusterRef}
           data-testid="nav-toolbar-actions"
           className={cn(
-            // 移动端工具簇横滑（P0-6 宽度账）：7 钮 ×44 + 间距 = 320px，与品牌/搜索/展示钮
-            // 同行必然顶出 366px 内容宽（实测 scrollWidth 504）。单行化靠簇内横滑兜底，
-            // 菜单钮 order-first 恒在可视首位；sm 起恢复 shrink-0 右对齐不滚动。
-            'flex items-center justify-end max-sm:flex-nowrap max-sm:justify-start max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden sm:flex-wrap',
+            // 移动端工具行独占一行右对齐（2026-12-04）：P0-6 同行横滑把字号/外观/DIY
+            // 顶出 390 视口（实测右缘 412/458/504），responsive-matrix 与
+            // toolbar-360-overflow 双双判红；独占一行后行宽 320 ≤ 336（360 档），
+            // 7 钮全在视口内、44px 触控目标不变。sm 起恢复 shrink-0 右对齐可换行。
+            'flex items-center justify-end max-sm:flex-nowrap sm:flex-wrap',
           )}
         >
           <div data-testid="toolbar-button-row" className="shrink-0 flex items-center gap-0.5 sm:gap-1.5">
@@ -782,22 +766,6 @@ export const NavigationToolbar = memo(function NavigationToolbar({
             </Button>
           </div>
         </div>
-          {/* F2 边缘渐隐：pointer-events-none 恒定不挡点击；仅 <640 且该侧可滚时渲染。
-              渐变终点用 background/90 与顶栏 bg-background/85 底色衔接。 */}
-          {clusterFade.left ? (
-            <span
-              aria-hidden="true"
-              data-testid="toolbar-cluster-fade-left"
-              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-background/90 to-transparent sm:hidden"
-            />
-          ) : null}
-          {clusterFade.right ? (
-            <span
-              aria-hidden="true"
-              data-testid="toolbar-cluster-fade-right"
-              className="pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-gradient-to-l from-background/90 to-transparent sm:hidden"
-            />
-          ) : null}
         </div>
       </div>
     </header>

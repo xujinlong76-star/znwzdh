@@ -456,7 +456,7 @@ export default function AdminTaxonomyPage() {
       )}
 
       {/* 标签长尾分布统计卡 */}
-      <div className="bg-card border rounded-xl p-4 sm:p-5">
+      <div className="bg-card border rounded-xl p-4 sm:p-5 min-h-[180px]">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Tag className="w-4 h-4 text-indigo-500" />

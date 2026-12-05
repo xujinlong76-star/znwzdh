@@ -465,7 +465,7 @@ export function DramaContent({
                         href={safeHref(drama.url)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-sm text-zinc-700 underline hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-100"
+                        className="inline-flex min-h-9 items-center text-sm text-zinc-700 underline hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-100"
                       >
                         查看来源 ({drama.linkNote})
                       </a>

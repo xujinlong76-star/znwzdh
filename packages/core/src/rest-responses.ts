@@ -2316,6 +2316,19 @@ export const StorageDeleteResponse = z.object({
   path: z.string(),
 });
 
+// R11 正规入口 POST /api/site/asset：服务端复验后自算 sha256 拼名，url/name 以此为准
+export const SiteAssetUploadResponse = z.object({
+  success: z.literal(true),
+  url: z.string(),
+  name: z.string(),
+  bytes: z.number(),
+  mime: z.string(),
+  kind: z.string(),
+  sha256: z.string(),
+  width: z.number().nullable(),
+  height: z.number().nullable(),
+});
+
 const StorageAssetPayload = z.looseObject({
   references: z.array(z.string()),
   kind: z.string(),
@@ -2891,6 +2904,7 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "GET /api/storage/list": { schema: StorageAssetListResponse, name: "StorageAssetListResponse" },
   "PUT /api/storage": { schema: StorageWriteResponse, name: "StorageWriteResponse" },
   "DELETE /api/storage": { schema: StorageDeleteResponse, name: "StorageDeleteResponse" },
+  "POST /api/site/asset": { schema: SiteAssetUploadResponse, name: "SiteAssetUploadResponse" },
   "POST /api/admin/audit/scan": { schema: SiteAuditScanResponse, name: "SiteAuditScanResponse" },
   "POST /api/admin/audit/apply": { schema: SiteAuditApplyResponse, name: "SiteAuditApplyResponse" },
   "DELETE /api/admin/client-errors": { schema: OkResponse, name: "OkResponse" },

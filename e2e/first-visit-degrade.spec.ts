@@ -62,7 +62,19 @@ test.describe('AC-3.1b · 降级条位置：分类流上方、Bento 之外', () 
     const banner = page
       .getByRole('status')
       .filter({ hasText: '导航数据暂时取不到，下面是兜底内容。' });
-    await expect(banner).toBeVisible({ timeout: 30_000 });
+    // 首页 ISR revalidate=60：索引桩写入前生成的快照可继续服务至多一个
+    // ISR 周期（+再生时间）。轮询重载直到降级条出现，断言本身不放宽；
+    // 预算须超过 ISR 周期，慢机上 30s 必然假红（2026-12-05 gate1 实证）。
+    await expect
+      .poll(
+        async () => {
+          if (await banner.isVisible().catch(() => false)) return true;
+          await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+          return banner.isVisible().catch(() => false);
+        },
+        { timeout: 150_000, intervals: [2_000] },
+      )
+      .toBe(true);
 
     // 明确是「降级」而不是「空库/用户隐藏」：重试入口必须在
     await expect(banner.getByRole('button', { name: '重试' })).toBeVisible();

@@ -30,7 +30,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-/** 受控 session：verifyAdminSession 内部调用 auth() 时读它 */
+/** 受控 session：verifyAdminSession 经 HTTP 读会话时由下面的 fetch 桩返回它 */
 const SESSION = vi.hoisted(() => ({
   current: null as null | { user?: Record<string, unknown> },
 }))
@@ -47,9 +47,35 @@ vi.mock('next-auth/providers/github', () => ({
 vi.mock('next-auth/providers/credentials', () => ({
   default: (o: Record<string, unknown>) => ({ ...o, id: 'credentials' }),
 }))
+// DS1204-D：auth P2 原子切换后 verifyAdminSession 不再走 next-auth auth()，
+// 改经 headers() 取 cookie → fetch get-session 验 cookie → 带 x-navhub-subject
+// 读 auth-nh/session 治理会话。旧 mock 只替换 auth()，真实 headers()/fetch 在
+// node 环境直接失败、守卫恒 401（main 基线 ad9623556 实测 7 红）。这里按新
+// 会话流打桩 headers + fetch，守卫语义断言（放行矩阵）一字不动。
 vi.mock('next/headers', () => ({
-  headers: async () => new Headers({ cookie: 'session=test' }),
+  headers: async () => new Headers({ cookie: 'better-auth.session_token=test-token' }),
 }))
+vi.stubGlobal('fetch', async (input: unknown) => {
+  const url = String(input)
+  const user = SESSION.current?.user
+  if (url.includes('/api/auth/get-session')) {
+    if (!user) return new Response('null', { status: 401 })
+    return Response.json({ user: { id: user.id, email: user.email ?? null, name: user.name ?? null } })
+  }
+  if (url.includes('/api/auth-nh/session')) {
+    if (!user) return new Response('null', { status: 401 })
+    return Response.json({
+      userId: user.id,
+      email: user.email ?? null,
+      name: user.name ?? null,
+      sid: 'test-session-sid',
+      issuedAt: 1,
+      passwordVersion: 0,
+      provider: 'github',
+    })
+  }
+  return new Response('not found', { status: 404 })
+})
 vi.mock('../src/lib/server/hub', () => ({
   hubSessionRevoked: vi.fn(async () => false),
 }))
@@ -81,19 +107,30 @@ type LoadOptions = {
 /** 在受控环境下重新加载守卫（白名单与 NODE_ENV 都是模块级读取，必须 import 前设好） */
 async function loadGuard(opts: LoadOptions): Promise<GuardModule> {
   vi.resetModules()
-  // verifyAdminSession 已改为 HTTP 读会话（readRemoteSession → fetch /api/auth-nh/session）；
-  // 每次 resetModules 后重新 stub，保证 mock 卫生并让 SESSION.current 透传为远端响应。
+  // verifyAdminSession 两步读会话：先 get-session 验 cookie 取 subject，
+  // 再带 x-navhub-subject 读 auth-nh/session。桩须两端点都应答，
+  // 只应答 auth-nh/session 会让 get-session 404 → 守卫恒 401。
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    const user = SESSION.current?.user
+    // DS1204-D 后会话读取两步：先 get-session 验 cookie 取 user.id（subject），
+    // 再带 x-navhub-subject 读 auth-nh/session 治理字段。stub 按新链路分派，
+    // 放行矩阵断言不变。
+    if (typeof url === 'string' && url.includes('/api/auth/get-session')) {
+      if (!user) return new Response('{}', { status: 401, headers: { 'content-type': 'application/json' } })
+      return new Response(JSON.stringify({
+        user: { id: String(user.id ?? ''), email: typeof user.email === 'string' ? user.email : null, name: typeof user.name === 'string' ? user.name : null },
+        session: { sid: 'test-session-sid', issuedAt: 1 },
+      }), { status: 200, headers: { 'content-type': 'application/json' } })
+    }
     if (typeof url !== 'string' || !url.includes('/api/auth-nh/session')) {
       return new Response('not found', { status: 404 })
     }
-    const user = SESSION.current?.user
     if (!user) return new Response('{}', { status: 401, headers: { 'content-type': 'application/json' } })
     return new Response(JSON.stringify({
       userId: String(user.id ?? ''),
       email: typeof user.email === 'string' ? user.email : null,
       name: typeof user.name === 'string' ? user.name : null,
-      sid: 'test-session-sid', issuedAt: 1, passwordVersion: 0,
+      sid: 'test-session-sid', issuedAt: 1, passwordVersion: 0, provider: 'github',
     }), { status: 200, headers: { 'content-type': 'application/json' } })
   }))
   SESSION.current = opts.session ?? null

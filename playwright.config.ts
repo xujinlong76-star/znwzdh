@@ -8,13 +8,104 @@ import { E2E_DB_PATH } from './e2e/global-setup';
  * `PLAYWRIGHT_TEST_BASE_URL` 仍可整体覆盖被测地址（webServer 也随之使用它）。
  */
 const isCI = Boolean(process.env.CI);
-const isProdE2E = process.env.NAVHUB_E2E_PROD === '1';
+/**
+ * 响应式矩阵分层（与 e2e/responsive-matrix.spec.ts 头注释的既定设计对齐）：
+ * - test-responsive-pr 作业经 run-responsive.mjs 显式设 RESPONSIVE_TIER=pr；
+ * - responsive-nightly 每日显式设 nightly 跑全 6 档；
+ * - test-e2e 主门禁不设该变量——此前因此把 6 档全量（492 条）塞进主门禁，
+ *   与两个专用作业重复跑，是分片 30 分钟超时的最大单项来源。
+ * CI 且未显式指定档位时默认 pr 档：主门禁只跑 390/1366（矩阵设计中的
+ * PR 档），其余 4 档仍由 nightly 每日全量覆盖，用例与断言一条不少。
+ */
+const explicitResponsiveTier = (process.env.RESPONSIVE_TIER || '').toLowerCase();
+if (isCI && !explicitResponsiveTier) {
+  process.env.RESPONSIVE_TIER = 'pr';
+}
+/**
+ * 生产构建模式（2026-12-05 E2E 提速线）：CI 主门禁改跑生产构建，
+ * 消除 dev 模式每条路由首访的 turbopack 冷编译（分片超时的大头）。
+ * 显式设了响应式档位的作业（responsive-pr / nightly）保持 dev 模式
+ * 不变——它们已有各自的超时预算与绿灯基线，不随本次提速一起动。
+ * DIY CI 已显式 NAVHUB_E2E_PROD=1，行为不变。
+ */
+const isProdE2E =
+  process.env.NAVHUB_E2E_PROD === '1' || (isCI && !explicitResponsiveTier);
 const WEB_PORT = Number(process.env.NAVHUB_WEB_PORT || 3000);
 const API_PORT = Number(process.env.NAVHUB_API_PORT || 8787);
 const BASE_URL =
   process.env.PLAYWRIGHT_BASE_URL ||
   process.env.PLAYWRIGHT_TEST_BASE_URL ||
   `http://${isProdE2E ? '127.0.0.1' : 'localhost'}:${WEB_PORT}`;
+
+/**
+ * E2E 全栈进程 env（dev / prod 两条起栈路径共用，语义必须一致，
+ * 否则「prod 跑绿」证明不了「dev 语义没变」）。
+ */
+const e2eServerEnv = {
+  NAVHUB_WEB_PORT: String(WEB_PORT),
+  NAVHUB_API_PORT: String(API_PORT),
+  NAVHUB_SQLITE_PATH: E2E_DB_PATH,
+  // Next 16 的 dev server 按「输出目录」加单实例锁：本机已有 pnpm dev:all 在跑时，
+  // 换端口也会被判定为「另一个 next dev 已运行」。E2E 用独立输出目录避开这把锁，
+  // 同时不会读到/污染开发服务器的 .next 产物。
+  // Next 16 按「输出目录」加单实例锁：同一目录只能有一个 next dev。
+  // 本机常有第二个 E2E（别的会话 / 上一次残留）占着默认目录，于是报
+  // 「Another next dev server is already running」而不是端口冲突——这个错误
+  // 完全指不到「是输出目录撞了」。本地入口（scripts/e2e-local.mjs）会传一个
+  // 独立目录名，与 CI/其他会话的 .next-e2e 分开；CI 不传，行为不变。
+  NEXT_DIST_DIR: process.env.NAVHUB_E2E_DIST_DIR || '.next-e2e',
+  // 举报接口按 IP 限流 5 次/小时；E2E 用不同 XFF 模拟独立举报人，
+  // 避免测试重试累计超过配额（仅测试进程生效，生产默认不信任 XFF）。
+  NAVHUB_TRUST_PROXY: '1',
+  // 单个页面 SSR 会扇出多次中枢取数，整套 E2E 共用本机出口 IP；沿用生产
+  // 300/min 会把正常页面加载误判成 429。路由级限流仍保留，专门限流用例不受影响。
+  NAVHUB_RATE_LIMIT_MAX: '10000',
+  NAVHUB_INTERNAL_TOKEN: 'navhub-e2e-internal-token-0123456789',
+  // 生产守卫（auth.config.ts）：next start 缺 AUTH_SECRET 时每请求 500
+  // （ci.yml ISR 预览作业同款注释）。E2E 专用一次性测试密钥，只作用于
+  // Playwright 起的进程；dev 模式此前靠开发回退密钥，显式给值后两模式一致。
+  AUTH_SECRET: 'e2e-ephemeral-auth-secret-0123456789abcdef',
+  BETTER_AUTH_SECRET: 'e2e-ephemeral-auth-secret-0123456789abcdef',
+  // 审核上架/安装会同步重建向量索引。CI 冷启动没有模型缓存，首次
+  // embedding 要从 hf-mirror 下载 ~24MB 模型（本地实测 9s，CI 更慢），
+  // 足以把 15s/30s 的 UI 断言拖成超时且随网络抖动时绿时红。
+  // E2E 不验证语义排序（search.spec 只测意图微部件），关掉后走关键词
+  // 检索，安装/审核路径与状态机完全一致。
+  NAVHUB_EMBEDDING_ENABLED: '0',
+  /*
+   * 2026-11-22：关掉后台定时任务。
+   *
+   * plugin_url_health 启动时会探活几十个外部检索 URL（ScienceDirect / CNKI /
+   * 芒果TV…），实测单个任务就要 24–34 秒，403/超时还会重试；叠加 Next 16
+   * turbopack 首次编译，webServer 轻松超过 120s 超时，E2E 根本起不来。
+   * 这类巡检对 E2E 断言毫无价值（不验证外网站点可达性），只做事件记录。
+   */
+  NAVHUB_JOBS_ENABLED: '0',
+  /*
+   * 2026-11-28：关掉中枢读的 Next Data Cache（置 0 = 每次实时读，见
+   * `apps/web-overlay/src/lib/github.ts:62` `revalidateFromEnv` 的既定语义：
+   * 0 表示禁用缓存，回到「后台改完立即生效」的旧行为）。
+   *
+   * 为什么 E2E 必须关：E2E 造数走**中枢直写**（`PUT /api/storage`，见
+   * `e2e/first-visit-module-toggle.spec.ts` 与 `e2e/videos-smoke.spec.ts:67-80`），
+   * 这条路径**不经过** Web 侧的 `revalidateTag`——Web 侧共 9 处调用
+   * （`app/api/hub/[...path]/route.ts:313`、`app/api/site/route.ts:139`、
+   * `app/api/revalidate/route.ts:43`、`lib/github.ts:320/:332/:333/:341/:362/:370/:372`），
+   * 全是 Web 自己的写路径，都要管理员会话才走得到；中枢侧
+   * `apps/api/src/**` 里 `revalidateTag|revalidatePath` 实测命中 0。
+   * 于是写进去的值要等一个 60s 缓存窗口才可见、还原也一样——「写→断言→还原」
+   * 会跨 spec 泄漏状态（AC-1.6b 实测踩到）。
+   *
+   * 为什么不是「为了让测试变绿而放宽」：
+   *   ① E2E 验的是「用户看到什么」，不是「缓存多久生效」；缓存 TTL 的语义
+   *      已由 `apps/web-overlay/test/storage-revalidate-env.test.ts` 的 5 条单测
+   *      锁死（含 `0 = 显式禁用缓存`、脏值回退 60），这里不重复验。
+   *   ② `e2e/` 里没有 spec 依赖缓存行为：grep `revalidate|Data ?Cache` 的 8 处命中
+   *      全部是 `first-visit-module-toggle.spec.ts` 自己的说明注释，无功能性引用。
+   *   ③ 本行只作用于 Playwright 起的 webServer 进程，不影响生产、不影响 `pnpm dev`。
+   */
+  NAVHUB_STORAGE_REVALIDATE_S: '0',
+};
 
 /**
  * NavHub Playwright 端到端 (E2E) 自动化测试配置。
@@ -37,7 +128,15 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: isCI,
   retries: isCI ? 2 : 0,
-  workers: 1, // 单 Worker 避免本地 SQLite 锁争用与拖拽/框选焦点抖动
+  // CI 用 3 个 worker（2026-12-05 电脑整片量测后定版，数据见
+  // verify-logs/e2e-speedup-1205/pc-shard1/）：w2 即使全部已知失败
+  // 修完外推仍 31.8–35.7 分钟压线，w3 外推 25.9 分钟达标（30 分钟
+  // 预算留约 4 分钟余量）。fullyParallel=false 保持文件级
+  // 串行（同文件用例不并发），worker 间按文件分工；SQLite 已是
+  // WAL + busy_timeout=10s（packages/store/src/driver.ts），并发写
+  // 排队而非报错。本地保持 1，避免与常驻开发栈抢 CPU 造成假红。
+  // NAVHUB_E2E_WORKERS 可覆盖（量测与排障用）。
+  workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 3 : 1)),
   reporter: isCI
     ? [['github'], ['html', { open: 'never' }]]
     : [['list'], ['html', { open: 'on-failure' }]],
@@ -83,11 +182,19 @@ export default defineConfig({
   ],
   webServer: isProdE2E
     ? {
-        // 生产构建模式（DIY Layout CI 专用）：直起编译产物，避免 HMR 干扰拖拽坐标与 CLS 断言
-        command: `pnpm --filter navsphere exec next start -p ${WEB_PORT} -H 127.0.0.1`,
+        // 生产构建全栈（scripts/e2e-prod-server.mjs）：重置 E2E 库 →
+        // 缺构建则先构建 → 中枢 API + next start。与 dev 路径同 env、
+        // 同 DB 隔离，断言面不变；消除 dev 冷编译成本（提速线主杠杆）。
+        command: 'node scripts/e2e-prod-server.mjs',
         url: BASE_URL,
-        reuseExistingServer: !isCI,
-        timeout: Number(process.env.NAVHUB_E2E_SERVER_TIMEOUT || 120_000),
+        // 必须独占启动（同 dev 路径）：复用已存在的服务器会让用例
+        // 写回别的库。DIY CI 此前 reuseExistingServer=!isCI 在 CI 下
+        // 本就是 false，行为不变。
+        reuseExistingServer: false,
+        // 含一次生产构建的时间（CI 约 3-4 分钟），上限给足；
+        // 已有构建产物时（DIY CI / 本地复跑）跳过构建、秒级就绪。
+        timeout: Number(process.env.NAVHUB_E2E_SERVER_TIMEOUT || 900_000),
+        env: e2eServerEnv,
       }
     : {
     // 包装层先重置 E2E 库再启动 dev-all：Playwright 先起 webServer 后跑 globalSetup，
@@ -107,65 +214,6 @@ export default defineConfig({
      * 因此允许按环境放宽；默认值不变，CI 行为不变。
      */
     timeout: Number(process.env.NAVHUB_E2E_SERVER_TIMEOUT || 120_000),
-    env: {
-      NAVHUB_WEB_PORT: String(WEB_PORT),
-      NAVHUB_API_PORT: String(API_PORT),
-      NAVHUB_SQLITE_PATH: E2E_DB_PATH,
-      // Next 16 的 dev server 按「输出目录」加单实例锁：本机已有 pnpm dev:all 在跑时，
-      // 换端口也会被判定为「另一个 next dev 已运行」。E2E 用独立输出目录避开这把锁，
-      // 同时不会读到/污染开发服务器的 .next 产物。
-      // Next 16 按「输出目录」加单实例锁：同一目录只能有一个 next dev。
-      // 本机常有第二个 E2E（别的会话 / 上一次残留）占着默认目录，于是报
-      // 「Another next dev server is already running」而不是端口冲突——这个错误
-      // 完全指不到「是输出目录撞了」。本地入口（scripts/e2e-local.mjs）会传一个
-      // 独立目录名，与 CI/其他会话的 .next-e2e 分开；CI 不传，行为不变。
-      NEXT_DIST_DIR: process.env.NAVHUB_E2E_DIST_DIR || '.next-e2e',
-      // 举报接口按 IP 限流 5 次/小时；E2E 用不同 XFF 模拟独立举报人，
-      // 避免测试重试累计超过配额（仅测试进程生效，生产默认不信任 XFF）。
-      NAVHUB_TRUST_PROXY: '1',
-      // 单个页面 SSR 会扇出多次中枢取数，整套 E2E 共用本机出口 IP；沿用生产
-      // 300/min 会把正常页面加载误判成 429。路由级限流仍保留，专门限流用例不受影响。
-      NAVHUB_RATE_LIMIT_MAX: '10000',
-      NAVHUB_INTERNAL_TOKEN: 'navhub-e2e-internal-token-0123456789',
-      // 审核上架/安装会同步重建向量索引。CI 冷启动没有模型缓存，首次
-      // embedding 要从 hf-mirror 下载 ~24MB 模型（本地实测 9s，CI 更慢），
-      // 足以把 15s/30s 的 UI 断言拖成超时且随网络抖动时绿时红。
-      // E2E 不验证语义排序（search.spec 只测意图微部件），关掉后走关键词
-      // 检索，安装/审核路径与状态机完全一致。
-      NAVHUB_EMBEDDING_ENABLED: '0',
-      /*
-       * 2026-11-22：关掉后台定时任务。
-       *
-       * plugin_url_health 启动时会探活几十个外部检索 URL（ScienceDirect / CNKI /
-       * 芒果TV…），实测单个任务就要 24–34 秒，403/超时还会重试；叠加 Next 16
-       * turbopack 首次编译，webServer 轻松超过 120s 超时，E2E 根本起不来。
-       * 这类巡检对 E2E 断言毫无价值（不验证外网站点可达性），只做事件记录。
-       */
-      NAVHUB_JOBS_ENABLED: '0',
-      /*
-       * 2026-11-28：关掉中枢读的 Next Data Cache（置 0 = 每次实时读，见
-       * `apps/web-overlay/src/lib/github.ts:62` `revalidateFromEnv` 的既定语义：
-       * 0 表示禁用缓存，回到「后台改完立即生效」的旧行为）。
-       *
-       * 为什么 E2E 必须关：E2E 造数走**中枢直写**（`PUT /api/storage`，见
-       * `e2e/first-visit-module-toggle.spec.ts` 与 `e2e/videos-smoke.spec.ts:67-80`），
-       * 这条路径**不经过** Web 侧的 `revalidateTag`——Web 侧共 9 处调用
-       * （`app/api/hub/[...path]/route.ts:313`、`app/api/site/route.ts:139`、
-       * `app/api/revalidate/route.ts:43`、`lib/github.ts:320/:332/:333/:341/:362/:370/:372`），
-       * 全是 Web 自己的写路径，都要管理员会话才走得到；中枢侧
-       * `apps/api/src/**` 里 `revalidateTag|revalidatePath` 实测命中 0。
-       * 于是写进去的值要等一个 60s 缓存窗口才可见、还原也一样——「写→断言→还原」
-       * 会跨 spec 泄漏状态（AC-1.6b 实测踩到）。
-       *
-       * 为什么不是「为了让测试变绿而放宽」：
-       *   ① E2E 验的是「用户看到什么」，不是「缓存多久生效」；缓存 TTL 的语义
-       *      已由 `apps/web-overlay/test/storage-revalidate-env.test.ts` 的 5 条单测
-       *      锁死（含 `0 = 显式禁用缓存`、脏值回退 60），这里不重复验。
-       *   ② `e2e/` 里没有 spec 依赖缓存行为：grep `revalidate|Data ?Cache` 的 8 处命中
-       *      全部是 `first-visit-module-toggle.spec.ts` 自己的说明注释，无功能性引用。
-       *   ③ 本行只作用于 Playwright 起的 webServer 进程，不影响生产、不影响 `pnpm dev`。
-       */
-      NAVHUB_STORAGE_REVALIDATE_S: '0',
-    },
+    env: e2eServerEnv,
   },
 });

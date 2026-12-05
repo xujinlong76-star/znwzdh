@@ -38,6 +38,11 @@ import { SceneStudio } from './scene-actions'
 type SortKey = 'hot' | 'new'
 type GroupKey = (typeof SCENE_GROUP_TABS)[number]['id'] | 'fav'
 
+/**
+ * 场景探索页：按分组 / 搜索 / 排序浏览全部场景，收藏存本机并跨标签页同步。
+ * @param scenes 场景摘要列表
+ * @returns 场景探索页
+ */
 export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
   const [group, setGroup] = useState<GroupKey>('all')
   const [query, setQuery] = useState('')
@@ -54,6 +59,7 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
       const merged = await mergeLocalFavoritesIntoServer()
       if (merged) setFavoriteIds(merged)
     })()
+    // 跨标签页同步收藏：只认收藏键的 storage 事件，localStorage.clear() 也触发
     const onStorage = (e: StorageEvent) => {
       // key === null 是 localStorage.clear()；其余只认收藏键。之前 `if (e.key) return`
       // 把所有正常写入都挡掉了，跨标签页实际上从不同步，只剩清空能触发。
@@ -76,6 +82,7 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
     if (group === 'fav' && favoritedCount === 0) setGroup('all')
   }, [group, favoritedCount])
 
+  // 切换场景收藏：本机先变，账号同步排队后发，失败不回滚本机状态
   function toggleFavorite(sceneId: string) {
     const next = toggleFavoriteId(readFavoriteIds(), sceneId)
     writeFavoriteIds(next)
@@ -280,6 +287,7 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
   )
 }
 
+// 场景卡片：展示场景摘要、分组配色、成本与难度标签，支持收藏切换
 function SceneCard({
   scene,
   favorite,

@@ -123,6 +123,7 @@ export function resolveRuleFiles(rule, root = ROOT) {
   const base = join(root, rule.dir);
   if (!existsSync(base)) return [];
   const out = [];
+  // 递归收集规则目录下的文件（绝对路径），可按 include 正则过滤文件名
   const walk = (d) => {
     for (const e of readdirSync(d, { withFileTypes: true })) {
       const p = join(d, e.name);
@@ -134,6 +135,10 @@ export function resolveRuleFiles(rule, root = ROOT) {
   return out.sort();
 }
 
+/**
+ * 入口：检查登记的事实源文件里是否还有硬编码的数量对比；--changed 只查本次提交集，--json 输出机器可读。
+ * 有命中退出 1；只读检查。
+ */
 function main() {
   const asJson = process.argv.includes("--json");
   /**
@@ -143,6 +148,7 @@ function main() {
    */
   const changedIdx = process.argv.indexOf("--changed");
   const useChanged = changedIdx !== -1;
+  // 路径归一化：反斜杠转斜杠
   const norm = (p) => String(p).split("\\").join("/");
   const explicit = useChanged
     ? new Set(process.argv.slice(changedIdx + 1).filter((a) => !a.startsWith("--")).map(norm))

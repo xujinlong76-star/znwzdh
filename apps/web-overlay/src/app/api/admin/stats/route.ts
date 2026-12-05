@@ -5,6 +5,10 @@ import { NavigationCategory, NavigationItem, NavigationData } from '@/types/navi
 // nodejs：requireAdmin 走服务端会话校验，edge 下的模块实例不共享，鉴权状态不可靠
 export const runtime = 'nodejs'
 
+/**
+ * GET /api/admin/stats：返回站内统计（分类数、站点数）。
+ * 须管理员身份；数据读仓库 navigation.json。
+ */
 export async function GET() {
   // 此前完全无鉴权：任何人可直接拉取站内统计（分类/站点/健康数据）
   const guard = await requireAdmin()

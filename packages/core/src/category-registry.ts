@@ -544,6 +544,7 @@ export const RETIRED_TAXONOMY_NAMES: Readonly<Record<string, string>> = {
   AI产品评测与导航站: "元类目：降为合集",
 };
 
+// 根 + 叶子展平为一级列表（根在前，叶子按声明顺序排 sort）
 function flatten(root: RegistryRootInput): RegistryCategory[] {
   const out: RegistryCategory[] = [
     {
@@ -604,15 +605,18 @@ export function registryRoots(): RegistryCategory[] {
   return CATEGORY_REGISTRY.filter((c) => !c.parentSlug);
 }
 
+// 取某根下的全部叶子分类
 export function registryLeaves(parentSlug: string): RegistryCategory[] {
   return CATEGORY_REGISTRY.filter((c) => c.parentSlug === parentSlug);
 }
 
+// 某 slug 是否为一级根分类
 export function isRegistryRoot(slug: string): boolean {
   const entry = REGISTRY_BY_SLUG.get(slug);
   return Boolean(entry && !entry.parentSlug);
 }
 
+// 某 slug 是否为叶子分类
 export function isRegistryLeaf(slug: string): boolean {
   const entry = REGISTRY_BY_SLUG.get(slug);
   return Boolean(entry && entry.parentSlug);

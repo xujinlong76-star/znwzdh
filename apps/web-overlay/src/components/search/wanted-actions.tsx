@@ -48,6 +48,12 @@ function customFavoriteId(title: string, url: string): string {
 
 type WantedState = 'idle' | 'saving' | 'saved-server' | 'saved-local' | 'duplicate'
 
+/**
+ * 搜不到时的行动区：把查询存进「待找」、或新建站点投稿。
+ * @param query 用户原查询
+ * @param correctedQuery 纠正后的词（有纠正时优先用它做标题 / 待找匹配词）
+ * @returns 搜不到时的行动区
+ */
 export function WantedActions({
   query,
   correctedQuery,
@@ -70,6 +76,7 @@ export function WantedActions({
 
   if (!q) return null
 
+  // 存进「待找」：保存中重复点击忽略，重复时提示已在待找里
   const handleSaveWanted = async () => {
     if (wanted === 'saving') return
     setWanted('saving')
@@ -94,6 +101,7 @@ export function WantedActions({
     }
   }
 
+  // 打开新建站点表单：按查询预填标题与链接，纠正过才填原搜索词
   const openCreateDialog = () => {
     const prefill = queryToTitleAndUrl(corrected ?? q)
     setForm({
@@ -107,6 +115,7 @@ export function WantedActions({
     setDialogOpen(true)
   }
 
+  // 提交新建站点：登录态先存进「我的站点」再联动收藏夹
   const handleCreateSubmit = async () => {
     const title = form.title.trim()
     const href = form.href.trim()

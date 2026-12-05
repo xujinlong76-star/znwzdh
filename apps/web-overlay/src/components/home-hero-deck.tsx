@@ -40,6 +40,7 @@ const HERO_COL_CLASS_MAP: Record<number, string> = {
   12: 'col-span-12',
 }
 
+// 首页展板单个小组件卡片：按注册表渲染懒加载小组件，支持编排态改尺寸
 function HeroDeckWidgetItem({
   type,
   totalWidgets,
@@ -105,6 +106,10 @@ function HeroDeckWidgetItem({
   )
 }
 
+/**
+ * 首页极速启动展板：可配置的小组件组合（搜索 / 时钟番茄 / 收藏坞 / 快捷工具），支持折叠与重置。
+ * @returns 极速启动展板
+ */
 export function HomeHeroDeck() {
   const {
     isEditingLayout,
@@ -126,6 +131,7 @@ export function HomeHeroDeck() {
     setIsConfigOpen(open)
   }
 
+  // 勾选 / 取消勾选展板小组件：至少保留 1 个
   const handleToggleWidget = (type: string) => {
     setSelectedWidgets((prev) => {
       if (prev.includes(type)) {
@@ -137,11 +143,13 @@ export function HomeHeroDeck() {
     })
   }
 
+  // 保存展板小组件选择并关闭配置弹窗
   const handleSaveConfig = () => {
     setHeroDeckWidgets(selectedWidgets)
     setIsConfigOpen(false)
   }
 
+  // 恢复展板默认四件套并关闭配置弹窗
   const handleResetToDefault = () => {
     resetDIYConfig()
     setSelectedWidgets(['quick-search', 'clock-pomodoro', 'favorites-dock', 'quick-tools'])

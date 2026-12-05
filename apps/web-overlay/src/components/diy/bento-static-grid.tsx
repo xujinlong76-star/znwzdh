@@ -23,12 +23,20 @@ import {
   type WorkspaceLayoutV2,
 } from '@/lib/modular/workspace-layout-v2'
 
-export interface BentoStaticGridProps {
+interface BentoStaticGridProps {
   layout: WorkspaceLayoutV2
   availableBlocks: readonly AvailableWorkspaceBlock[]
   renderBlock: (block: LayoutBlock, meta: { breakpoint: WorkspaceBreakpointKey; totalCols: number; index: number }) => ReactNode
 }
 
+/**
+ * 静态 Bento 网格：按容器宽度定断点渲染区块，浏览态专用（无拖拽）。
+ * 历史断点宽度错误（lg 下全是 8 列）时自动补齐全宽。
+ * @param layout 工作台布局
+ * @param availableBlocks 可用区块
+ * @param renderBlock 区块渲染回调
+ * @returns 静态网格
+ */
 export function BentoStaticGrid({
   layout,
   availableBlocks,
@@ -40,6 +48,7 @@ export function BentoStaticGrid({
   useEffect(() => {
     const el = containerRef.current
     if (!el || typeof ResizeObserver === 'undefined') return
+    // 容器宽度变化时同步实测宽度
     const sync = () => {
       const rect = el.getBoundingClientRect()
       if (rect.width > 0) setMeasuredWidth(rect.width)

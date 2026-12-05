@@ -74,6 +74,7 @@ export interface FavoriteSearchResult {
 const LEXICAL_POOL = 20;
 const SEMANTIC_POOL = 20;
 
+// 归一化检索文本：NFKC、转小写、去首尾空白。
 function normalizeText(raw: string): string {
   return raw.normalize("NFKC").toLowerCase().trim();
 }
@@ -197,6 +198,7 @@ export function lexicalFavoriteCandidates(
   return scored.slice(0, LEXICAL_POOL).map(({ score: _s, matchedUnits: _m, ...rest }) => rest);
 }
 
+// 编辑距离（动态规划）：纠错时衡量候选词与查询词的接近程度。
 function levenshtein(a: string, b: string): number {
   const m = a.length;
   const n = b.length;
@@ -264,6 +266,7 @@ export function correctQueryAgainstFavorites(
   return changed ? corrected : null;
 }
 
+// 余弦相似度：任一零向量返回 0。
 export function cosineSimilarity(a: Float32Array, b: Float32Array): number {
   const n = Math.min(a.length, b.length);
   let dot = 0;
@@ -337,6 +340,14 @@ export function mergeFavoriteCandidates(
   return list.slice(0, Math.max(1, limit));
 }
 
+/**
+ * 在本人收藏内做两路召回检索：词法优先，语义次之，合并去重后截断。
+ * @param ctx 仓储与 embedding 服务
+ * @param identity 令牌归属人
+ * @param query 查询文本
+ * @param opts 文件夹/标签收窄、返回上限与注入的编码器
+ * @returns 命中列表、两路计数、纠错结果与语义路可用性
+ */
 export async function retrieveFavoriteCandidates(
   ctx: Pick<McpHostContext, "repo" | "embedding">,
   identity: string,

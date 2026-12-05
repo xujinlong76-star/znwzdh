@@ -71,7 +71,7 @@ export function fingerprintUrl(raw: string): string {
  * 2. 本地隐私脱敏沙箱                                                  *
  * ------------------------------------------------------------------ */
 
-export interface PrivacyVerdict {
+interface PrivacyVerdict {
   blocked: boolean
   /** 面向用户的中文原因，blocked=false 时为空串 */
   reason: string
@@ -81,6 +81,11 @@ const SENSITIVE_PARAM = /token|secret|auth|session|passwd|password|credential|ap
 const PRIVATE_PATH = /^\/(admin|dashboard|console|private|internal|wp-admin|account|settings|manage|backoffice)(\/|$)/i
 const PRIVATE_DOC = /(^|\.)(docs\.google\.com|drive\.google\.com|feishu\.cn|larksuite\.com|yuque\.com|notion\.so|shimo\.im)$/i
 
+/**
+ * 判断主机名是否为内网地址：localhost、.internal/.local 等后缀、单标签主机名、RFC1918/回环/链路本地等保留段与文档段一律算内网。
+ * @param hostname 待判断的主机名
+ * @returns 是否内网地址
+ */
 function isPrivateHost(hostname: string): boolean {
   const h = hostname.toLowerCase().replace(/^\[/, '').replace(/\]$/, '')
   if (h === 'localhost' || h === '::1' || h.endsWith('.localhost')) return true
@@ -154,7 +159,7 @@ export function inspectPrivacy(raw: string): PrivacyVerdict {
  * 3. 公共导航库索引（服务端生成紧凑指纹数组，避免把 2MB 目录塞进浏览器） *
  * ------------------------------------------------------------------ */
 
-export interface PublicIndex {
+interface PublicIndex {
   fingerprints: string[]
   /** 目录里实际出现的 href 条数（可能大于去重后的指纹数） */
   siteCount: number
@@ -168,6 +173,7 @@ interface NavNode {
   subCategories?: unknown
 }
 
+// 递归遍历导航树：数组逐个走，对象先访问自身再递归 items 与 subCategories
 function walkNav(node: unknown, visit: (n: NavNode) => void): void {
   if (Array.isArray(node)) {
     for (const child of node) walkNav(child, visit)
@@ -221,7 +227,7 @@ export interface CategoryNode {
 
 export type Confidence = 'high' | 'medium' | 'low' | 'none'
 
-export interface CategoryGuess {
+interface CategoryGuess {
   /** 一级大类 slug，仅用于展示与批量改绑 */
   rootSlug: string
   rootTitle: string
@@ -298,6 +304,7 @@ export const ROOT_CATEGORY_HINTS: Record<string, string[]> = {
   'public-services': ['政府', '政务', '公共服务', 'gov', '社保', '公积金'],
 }
 
+// 关键词命中计分：命中一个关键词按长度计分（≥4 字计 2 分，否则 1 分）
 function scoreKeywords(text: string, keywords: string[]): number {
   let score = 0
   for (const keyword of keywords) {
@@ -322,6 +329,7 @@ const CATEGORY_INDEX_CACHE = new WeakMap<
   { byId: Map<string, CategoryNode>; bySlug: Map<string, CategoryNode> }
 >()
 
+// 建分类索引（按 id 与 slug 各一份，WeakMap 缓存复用）
 function categoryIndex(categories: CategoryNode[]): {
   byId: Map<string, CategoryNode>
   bySlug: Map<string, CategoryNode>
@@ -443,6 +451,14 @@ export interface StagingResult {
   dedupeUnavailable: boolean
 }
 
+/**
+ * 把解析出的导入条目建成待审清单：URL 指纹去重、隐私地址与公共库已收录分别标记状态、按标题/链接/文件夹猜分类。
+ * @param parsed 解析出的导入条目
+ * @param publicIndex 公共导航库 URL 指纹列表，null 表示去重服务不可用
+ * @param categories 分类树，默认空
+ * @param mode 导入模式，默认 split
+ * @returns 待审清单、跳过的重复数与去重是否可用
+ */
 export function buildStagingItems(
   parsed: ParsedUniversalItem[],
   publicIndex: string[] | null,
@@ -531,6 +547,7 @@ const PRIVATE_CANDIDATES: Array<{ title: string; href: string; folder: string }>
   { title: '路由器控制台', href: 'http://router.internal/dashboard', folder: '私有 · 内网' },
 ]
 
+// 转义 HTML 特殊字符（& < > "），用于导入预览里拼接用户文案防注入
 function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }

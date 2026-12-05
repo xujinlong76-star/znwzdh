@@ -41,7 +41,7 @@ import {
 } from '@/lib/compare'
 
 /** 快照对外形态（与服务端 snapshotView 同形；不含 owner 身份）。 */
-export interface ComparisonSnapshotSummary {
+interface ComparisonSnapshotSummary {
   id: string
   siteIds: string[]
   items: ComparisonItem[]
@@ -75,12 +75,14 @@ const DIMENSION_LABELS: Record<CompareDimensionKey, string> = Object.fromEntries
 
 class SnapshotFetchError extends Error {
   status: number
+  // 构造快照取数错误：附带 HTTP 状态码
   constructor(status: number, message: string) {
     super(message)
     this.status = status
   }
 }
 
+// 快照接口请求头：有 token 时带 Bearer 认证
 function authHeaders(): Record<string, string> {
   const token = getApiToken()
   return {
@@ -89,6 +91,7 @@ function authHeaders(): Record<string, string> {
   }
 }
 
+// 从错误响应体里取 message：非 JSON 错误体用兜底文案
 async function readErrorMessage(res: Response, fallback: string): Promise<string> {
   try {
     const body: unknown = await res.json()
@@ -101,6 +104,10 @@ async function readErrorMessage(res: Response, fallback: string): Promise<string
   return fallback
 }
 
+/**
+ * 拉取对照快照列表：未登录抛 401 错误。
+ * @returns 快照摘要列表
+ */
 async function fetchSnapshots(): Promise<ComparisonSnapshotSummary[]> {
   const res = await fetch(hubUrl('/api/compare/snapshots'), { headers: authHeaders() })
   if (!res.ok) {
@@ -129,6 +136,11 @@ async function fetchSnapshots(): Promise<ComparisonSnapshotSummary[]> {
   return out
 }
 
+/**
+ * 保存一组站点的对照快照。
+ * @param siteIds 站点 id 列表
+ * @returns 新建的快照摘要
+ */
 async function saveSnapshot(siteIds: string[]): Promise<ComparisonSnapshotSummary> {
   const res = await fetch(hubUrl('/api/compare/snapshots'), {
     method: 'POST',
@@ -162,6 +174,12 @@ async function saveSnapshot(siteIds: string[]): Promise<ComparisonSnapshotSummar
   }
 }
 
+/**
+ * 拉取两份快照的差异。
+ * @param baseId 基准快照 id
+ * @param againstId 对比快照 id
+ * @returns 差异变更列表
+ */
 async function fetchDiff(baseId: string, againstId: string): Promise<SnapshotDiffChange[]> {
   const res = await fetch(
     hubUrl(`/api/compare/snapshots/${encodeURIComponent(baseId)}/diff?against=${encodeURIComponent(againstId)}`),
@@ -190,15 +208,22 @@ async function fetchDiff(baseId: string, againstId: string): Promise<SnapshotDif
   })
 }
 
+// 快照时间转中文日期时间（Asia/Shanghai），无效值显示「时间未知」
 function formatSnapshotDate(createdAt: number): string {
   if (!createdAt || !Number.isFinite(createdAt)) return '时间未知'
   return new Date(createdAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })
 }
 
+// 差异值格式化：空值显示「未验证」
 function formatDiffValue(value: string | null): string {
   return value == null || value === '' ? '未验证' : value
 }
 
+/**
+ * 对照快照面板：保存快照、查看两份快照差异、分享与下线分享。
+ * @param siteIds 当前对比的站点 id
+ * @returns 对照快照面板
+ */
 export function SnapshotPanel({ siteIds }: { siteIds: string[] }) {
   const [snapshots, setSnapshots] = useState<ComparisonSnapshotSummary[] | null>(null)
   const [listError, setListError] = useState<string | null>(null)
@@ -267,6 +292,7 @@ export function SnapshotPanel({ siteIds }: { siteIds: string[] }) {
     }
   }, [baseId, againstId])
 
+  // 保存当前对比快照：成功插到列表顶并提示，失败显示错误
   async function handleSave() {
     setSaving(true)
     setSaveMessage(null)
@@ -281,6 +307,7 @@ export function SnapshotPanel({ siteIds }: { siteIds: string[] }) {
     }
   }
 
+  // 打开快照分享弹窗：勾选从全不选开始，默认不公开
   function handleShareOpen(snapshotId: string) {
     // 打开哪张快照的分享弹窗，勾选就从全不选开始（默认全不选，不勾不公开）。
     setSharingId(snapshotId)
@@ -289,12 +316,14 @@ export function SnapshotPanel({ siteIds }: { siteIds: string[] }) {
     setCopied(false)
   }
 
+  // 勾选 / 取消分享字段
   function toggleShareField(field: ShareableCompareField) {
     setSelectedFields((prev) =>
       prev.includes(field) ? prev.filter((f) => f !== field) : [...prev, field],
     )
   }
 
+  // 发布快照分享：未选字段或发布中不响应
   async function handlePublish(snapshotId: string) {
     if (selectedFields.length === 0 || publishing) return
     setPublishing(true)
@@ -310,6 +339,7 @@ export function SnapshotPanel({ siteIds }: { siteIds: string[] }) {
     }
   }
 
+  // 下线快照分享：下线后链接立即 404，旧 slug 不再可用
   async function handleUnpublish(snapshotId: string) {
     const share = shareBySnapshot[snapshotId]
     if (!share || unpublishing) return
@@ -331,6 +361,7 @@ export function SnapshotPanel({ siteIds }: { siteIds: string[] }) {
     }
   }
 
+  // 复制快照分享链接：成功 2 秒内显示「已复制」
   async function handleCopyShareLink(snapshotId: string) {
     const share = shareBySnapshot[snapshotId]
     if (!share) return

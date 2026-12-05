@@ -96,14 +96,17 @@ export class WebMcpBridge {
     return tool ? tool.owner : undefined;
   }
 
+  // 工具是否对调用方可见：公共工具人人可见，私有工具只对注册者可见
   private visibleTo(tool: RegisteredWebMcpTool, caller: string | null): boolean {
     return tool.owner === null || tool.owner === caller;
   }
 
+  // 当前已注册工具数
   public get toolCount(): number {
     return this.tools.size;
   }
 
+  // 动态注册表上限
   public get maxToolCount(): number {
     return this.maxTools;
   }
@@ -261,6 +264,9 @@ export class WebMcpBridge {
  */
 let globalBridge: WebMcpBridge | null = null;
 
+/** 取进程/页面级单例桥（不存在时新建）。
+ * @returns 全局唯一的 WebMcpBridge 实例
+ */
 export function getWebMcpBridge(): WebMcpBridge {
   if (!globalBridge) {
     globalBridge = new WebMcpBridge();

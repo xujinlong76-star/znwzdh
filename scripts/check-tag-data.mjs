@@ -46,6 +46,7 @@ function countCjkChars(str) {
 /** 收集文档里全部站点（含一级直属与各子分类）。 */
 function collectSites(doc) {
   const out = []
+  // 递归收集导航文档里全部站点条目（带分类路径）
   const visitItems = (items, path) => {
     if (!Array.isArray(items)) return
     for (const item of items) {
@@ -64,6 +65,12 @@ function collectSites(doc) {
   return out
 }
 
+/**
+ * 审计导航文档的站点标签：零标签、超长标签（> maxCjk 汉字）、单卡内标签包含关系。
+ * @param doc 导航文档
+ * @param maxCjk 超长阈值（默认 6 汉字）
+ * @returns 总站数与三类问题列表
+ */
 export function auditTags(doc, { maxCjk = 6 } = {}) {
   const sites = collectSites(doc)
   const zeroTag = []
@@ -101,6 +108,10 @@ export function auditTags(doc, { maxCjk = 6 } = {}) {
   return { total: sites.length, zeroTag, overlong, contained }
 }
 
+/**
+ * 入口：读导航文档并审计标签，打印报告；--strict 有违规退出 1，--json 输出机器可读。
+ * 只读检查，不改导航文档。
+ */
 function main(argv) {
   const strict = argv.includes('--strict')
   const json = argv.includes('--json')

@@ -47,7 +47,7 @@ import { toast } from 'sonner'
 import { failureToastOptions } from '@/lib/failure-guidance'
 import { cn } from '@/lib/utils'
 
-export interface PluginCardProps {
+interface PluginCardProps {
   plugin: HubPluginItem
   identity?: string
   onStatusChange?: (updated: HubPluginItem) => void
@@ -85,6 +85,14 @@ export function AuthorVerifiedBadge({ className }: { className?: string }) {
   )
 }
 
+/**
+ * 插件卡片：展示插件信息，支持安装 / 升级 / 卸载、星标与分享。
+ * @param plugin 插件数据
+ * @param identity 当前用户身份（用于星标与安装态）
+ * @param onStatusChange 安装状态变化后的回调
+ * @param onOpenInstallModal 打开安装弹窗的回调
+ * @returns 一张插件卡片
+ */
 export function PluginCard({
   plugin,
   identity,
@@ -166,6 +174,7 @@ export function PluginCard({
     }
   }
 
+  // 点星标：阻止卡片跳转，只切换星标态
   const handleStarToggle = async (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
@@ -178,6 +187,7 @@ export function PluginCard({
       ? 'uninstall'
       : 'install'
 
+  // 点主操作按钮：触屏上「已安装」先进已安装管理页，鼠标点按保持原样（弹卸载确认）
   const handleAction = async (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
@@ -242,6 +252,7 @@ export function PluginCard({
     }
   }
 
+  // 分享插件：优先站内短链，失败回退完整安装深链，分享不因后端故障中断
   const handleShare = async (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
@@ -286,6 +297,7 @@ export function PluginCard({
     }
   }
 
+  // 按插件类型渲染种类图标
   const renderKindIcon = () => {
     switch (plugin.kind) {
       case 'site-pack':
@@ -304,6 +316,7 @@ export function PluginCard({
   }
 
   const summary = plugin.summary
+  // 渲染插件摘要指标（站点数 / 类目数等），无摘要返回 null
   const renderSummaryMetrics = () => {
     if (!summary) return null
     if (plugin.kind === 'site-pack') {

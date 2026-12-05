@@ -1,3 +1,4 @@
+// 拉取分类与各分类站点数，核验每个二级分类是否达到 ≥20 站并打印达标表（只发本站 GET 请求）
 async function check() {
   const cats = await fetch("http://127.0.0.1:8787/api/categories").then((r) => r.json());
   const countsResp = await fetch("http://127.0.0.1:8787/api/categories/counts").then((r) => r.json());

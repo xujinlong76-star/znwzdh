@@ -49,6 +49,11 @@ interface SearchPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
+/**
+ * 搜索页元信息：标题与描述按查询词 / 标签 / 分类合成（截断防长串）。
+ *
+ * 数据来源：URL 参数 + loadCategories（分类中文名）；搜索结果页不收录。
+ */
 export async function generateMetadata({ searchParams }: SearchPageProps): Promise<Metadata> {
   const sp = await searchParams
   const q = normalizeSearchQuery(sp.q)
@@ -87,6 +92,11 @@ export async function generateMetadata({ searchParams }: SearchPageProps): Promi
   }
 }
 
+/**
+ * 搜索服务端页：解析查询参数，并行取结果、分面、热榜与热词。
+ *
+ * 数据来源：loadSearchPage（检索）+ /api/facets + /api/rank/trending + /api/search/hotwords。
+ */
 export default async function SearchPage({ searchParams }: SearchPageProps) {
   const sp = await searchParams
   const q = normalizeSearchQuery(sp.q)

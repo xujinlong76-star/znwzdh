@@ -13,11 +13,13 @@ import { execFileSync } from 'node:child_process'
 const ROOT = process.cwd()
 let errors = 0
 
+// 记一条 extensions 检查错误（计数 +1）
 function logError(msg) {
   console.error('❌ [extensions-check] ' + msg)
   errors++
 }
 
+// 打印一条 extensions 检查通过信息
 function logOk(msg) {
   console.log('✅ [extensions-check] ' + msg)
 }
@@ -195,9 +197,11 @@ const SEARCH_CREDENTIAL_FILES = [
 // `/api/plugins/:slug/install`。
 {
   const errorsBefore = errors
+  // 收集指定目录下匹配正则的文件（不存在的目录返回空数组）
   const collect = (dir, re) => {
     const out = []
     if (!existsSync(dir)) return out
+    // 递归收集匹配正则的文件
     const walk = (d) => {
       for (const entry of readdirSync(d, { withFileTypes: true })) {
         const p = join(d, entry.name)
@@ -242,6 +246,7 @@ const SEARCH_CREDENTIAL_FILES = [
     }
   }
 
+  // 把路由模板（如 /site/:id）转成匹配正则：参数段匹配任意非斜杠段
   const templateToRe = (tpl) =>
     new RegExp('^' + tpl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/:[A-Za-z_]+/g, '[^/]+') + '$')
   // 例外：走 webBase（Next.js web origin）的端点不是 Fastify 路由，本来就不在后端

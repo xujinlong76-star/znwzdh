@@ -19,6 +19,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 }
 
+// 用户中心布局：顶部粘性子导航 + 子页面内容。
 export default function MeLayout({ children }: { children: React.ReactNode }) {
   return (
     <>

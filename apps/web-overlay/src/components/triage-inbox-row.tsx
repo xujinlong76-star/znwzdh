@@ -17,7 +17,7 @@ import { describeTriage, triageBadgeLabel, triageMsLeft, DAY_MS, type TriageSett
 import type { LocalFavorite } from '@/hooks/useFavorites'
 import { SiteFavicon } from '@/components/site-favicon'
 
-export interface TriageInboxRowProps {
+interface TriageInboxRowProps {
   item: LocalFavorite
   settings: TriageSettings
   /** 渲染时刻（调用方传 Date.now()）：剩余时间现算，不读真实时钟 */
@@ -32,6 +32,17 @@ export interface TriageInboxRowProps {
   onShelve: (siteId: string) => void
 }
 
+/**
+ * 待读收件箱行：展示一条待读记录与剩余时间徽章，快到期标红。
+ * @param item 待读记录
+ * @param settings 待读设置
+ * @param now 当前时间
+ * @param onReopen 重新打开回调
+ * @param onRenew 续期回调
+ * @param onPromote 升级回调
+ * @param onShelve 搁置回调
+ * @returns 一条待读记录行
+ */
 export function TriageInboxRow({ item, settings, now, onReopen, onRenew, onPromote, onShelve }: TriageInboxRowProps) {
   const isInbox = item.triageStatus === 'inbox'
   const msLeft = triageMsLeft(item, settings, now)

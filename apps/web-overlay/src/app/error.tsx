@@ -28,6 +28,10 @@ const ICONS: Record<CrashKind, typeof AlertTriangle> = {
   runtime: AlertTriangle,
 }
 
+/**
+ * 全站错误边界：按错误类型展示诊断信息，可复制诊断文本。
+ * 资源更新导致的 ChunkLoadError 自动刷新一次。
+ */
 export default function Error({
   error,
   reset,
@@ -62,6 +66,7 @@ export default function Error({
     }
   }, [error])
 
+  // 复制错误诊断文本，失败时保留可手动选中的详情块
   const copyDiagnostics = async () => {
     // copyText 永不 reject，返回值即真实结果：失败时把按钮状态还原成"未复制"，
     // 并保留下方可手动选中的详情块作为兜底

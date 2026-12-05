@@ -38,6 +38,11 @@ export const OUTBOUND_PROFILES: Record<OutboundProfileName, OutboundProfile> = {
   candidate: { timeoutMs: 2_500, maxBytes: 8 * 1024, maxRedirects: 3, userAgent: UA },
 };
 
+/**
+ * 取指定出站 profile 的超时、体积上限、跳数与 UA。
+ * @param name profile 名：fetch（抓取）/ probe（探活）/ candidate（候选探活）
+ * @returns 对应的 profile 配置
+ */
 export function outboundProfile(name: OutboundProfileName): OutboundProfile {
   return OUTBOUND_PROFILES[name];
 }

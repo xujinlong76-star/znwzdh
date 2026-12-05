@@ -36,6 +36,10 @@ import { useToast } from '@/components/ui/use-toast'
 import { computeHomeDiyShareDiff, getHomeDiySnapshot } from '@/lib/modular/home-diy-storage'
 import { useHomeDIY } from '@/lib/modular/use-home-diy'
 
+/**
+ * DIY 分享确认弹窗：确认分享链接或导入的排版变更，确认前自动备份当前排版，忽略则本地不动。
+ * @returns 分享确认弹窗
+ */
 export function HomeDiyShareConfirmDialog() {
   const { config, pendingShare, confirmPendingShare, dismissPendingShare } = useHomeDIY()
   const { toast } = useToast()
@@ -55,6 +59,7 @@ export function HomeDiyShareConfirmDialog() {
   // 只比链接实际携带的字段（pendingShare.carriedFields），没携带的字段不列入。
   const diff = pendingShare ? computeHomeDiyShareDiff(config, pendingShare.imported, pendingShare.carriedFields) : []
 
+  // 确认应用分享 / 导入排版：无待确认项时提示，成功后提示备份位置
   const handleConfirm = () => {
     const res = confirmPendingShare()
     if (!res.applied) {
@@ -76,6 +81,7 @@ export function HomeDiyShareConfirmDialog() {
     })
   }
 
+  // 忽略分享 / 导入：本地排版不动，只清挂起状态
   const handleDismiss = () => {
     if (!dismissPendingShare()) return
     toast({

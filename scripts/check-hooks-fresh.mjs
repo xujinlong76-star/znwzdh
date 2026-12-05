@@ -51,7 +51,9 @@ for (const name of PREPARE_DOCKERFILES) {
   const res = prepareClosureProblems({
     dockerfilePath: name,
     entry: PREPARE_ENTRY,
+    // 读仓库内指定路径的文件内容（供钩子新鲜度检查的回调使用）
     readFile: (path) => readFileSync(resolve(root, path), "utf8"),
+    // 判断仓库内指定路径是否存在
     exists: (path) => existsSync(resolve(root, path)),
   });
   if (!res.skipped) {

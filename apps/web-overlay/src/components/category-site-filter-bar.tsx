@@ -9,13 +9,13 @@ import { matchesSiteTag } from '@/lib/category-tag-match'
 import { searchHref } from '@/lib/search-page'
 import { useLocalSearchRecorder } from '@/lib/local-search-record'
 
-export interface CategorySubcategoryOption {
+interface CategorySubcategoryOption {
   id: string
   title: string
   count: number
 }
 
-export interface CategorySiteFilterBarProps {
+interface CategorySiteFilterBarProps {
   totalCount: number
   categoryName: string
   topTags?: [string, number][]
@@ -33,6 +33,18 @@ export interface CategorySiteFilterBarProps {
   isDrama?: boolean
 }
 
+/**
+ * 分类页站点筛选条：站内搜索、标签与子分类即时过滤，直接改 DOM 显隐。
+ * 移动端默认折叠为横滑 pill 条，桌面端恒展开；查询词停手 800ms 记一次搜索历史。
+ * @param totalCount 本分类站点总数
+ * @param categoryName 分类名
+ * @param topTags 热门标签
+ * @param categorySlug 分类 slug
+ * @param totalAcrossPages 跨页总数
+ * @param subcategories 子分类列表
+ * @param isDrama 是否剧集分类
+ * @returns 筛选条
+ */
 export function CategorySiteFilterBar({
   totalCount,
   categoryName,
@@ -58,6 +70,7 @@ export function CategorySiteFilterBar({
   const [isMobile, setIsMobile] = useState(false)
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 639px)')
+    // 媒体查询变化时同步是否移动端
     const update = () => setIsMobile(mq.matches)
     update()
     mq.addEventListener('change', update)
@@ -70,6 +83,7 @@ export function CategorySiteFilterBar({
   // 页内即时筛选的查询也要进搜索历史（停手 800ms 记一次，计数取当前匹配数）
   useLocalSearchRecorder(query, matchedCount)
 
+  // 按查询词、标签与子分类过滤页面内站点卡片（直接改 DOM 显隐），并更新匹配数与空态
   const applyFilter = (newQuery: string, newTag: string | null, newSubcategoryId: string | null) => {
     const q = newQuery.trim().toLowerCase()
     const tag = newTag?.trim().toLowerCase() || null
@@ -108,23 +122,27 @@ export function CategorySiteFilterBar({
     })
   }
 
+  // 查询词变化时重筛
   const handleQueryChange = (val: string) => {
     setQuery(val)
     applyFilter(val, selectedTag, selectedSubcategoryId)
   }
 
+  // 点标签 pill 切换选中（再点取消），重筛
   const handleTagClick = (tag: string) => {
     const nextTag = selectedTag === tag ? null : tag
     setSelectedTag(nextTag)
     applyFilter(query, nextTag, selectedSubcategoryId)
   }
 
+  // 点子分类切换选中（再点取消），重筛
   const handleSubcategoryClick = (subId: string | null) => {
     const nextSub = selectedSubcategoryId === subId ? null : subId
     setSelectedSubcategoryId(nextSub)
     applyFilter(query, selectedTag, nextSub)
   }
 
+  // 清空查询词、标签与子分类并重筛
   const handleReset = () => {
     setQuery('')
     setSelectedTag(null)
@@ -187,6 +205,7 @@ export function CategorySiteFilterBar({
     </>
   )
 
+  // 渲染热门标签按钮组（带计数与选中态）
   const renderTagButtons = () => (
     <>
       {topTags.map(([tag, count]) => {

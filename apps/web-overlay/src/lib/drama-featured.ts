@@ -40,11 +40,6 @@ export interface DramaFeatured {
   genres?: string[];
   check: DramaCheck;
 }
-export interface DramaFeaturedFile {
-  version: number;
-  updatedAt: string;
-  dramas: DramaFeatured[];
-}
 
 export const DRAMA_FEATURED_MAX = 18;
 
@@ -63,16 +58,19 @@ const LINK_NOTES: ReadonlySet<string> = new Set([
   "百科页",
 ]);
 
+// 未知值是否为普通对象（非 null、非数组）
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+// 未知值转非空字符串：去首尾空白后为空返回 null
 function asNonEmptyString(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const text = value.trim();
   return text.length > 0 ? text : null;
 }
 
+// 未知值转 http(s) 链接：非 http(s) 开头返回 null
 function asHttpUrl(value: unknown): string | null {
   const text = asNonEmptyString(value);
   if (text === null || !/^https?:\/\//.test(text)) return null;
@@ -145,7 +143,7 @@ function parseDramaEntry(raw: unknown): DramaFeatured | null {
   };
 }
 
-export interface ParsedDramaFeatured {
+interface ParsedDramaFeatured {
   dramas: DramaFeatured[];
   /** 因字段不全 / 自相矛盾被跳过的行数 */
   skipped: number;

@@ -3,9 +3,9 @@
 import React, { useState, useRef, useCallback } from 'react'
 import { cn } from '@/lib/utils'
 
-export type ResizeDirection = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
+type ResizeDirection = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
 
-export interface ModuleResizeHandlesProps {
+interface ModuleResizeHandlesProps {
   /** 指向当前模块根节点的 ref，用于测量父级 12 栅格列宽与当前实际高度 */
   moduleRef: React.RefObject<HTMLElement | null>
   /** 当前列宽跨度 (12 栅格) */
@@ -47,6 +47,26 @@ const DIRECTION_CURSORS: Record<ResizeDirection, string> = {
   se: 'nwse-resize',
 }
 
+/**
+ * 模块缩放手柄：编排态下拖动边角调整小组件的列宽与高度，支持行高模式。
+ * @param moduleRef 模块元素引用
+ * @param colSpan 当前列宽
+ * @param minColSpan 最小列宽
+ * @param maxColSpan 最大列宽
+ * @param heightPx 当前高度
+ * @param minHeightPx 最小高度
+ * @param maxHeightPx 最大高度
+ * @param rowSpan 当前行高
+ * @param minRowSpan 最小行高
+ * @param maxRowSpan 最大行高
+ * @param rowUnitPx 每行像素
+ * @param isEditing 是否编排态
+ * @param onResizeChange 尺寸变化回调
+ * @param onBeginResize 开始缩放回调
+ * @param onReset 重置尺寸回调
+ * @param onResizingStateChange 缩放状态变化回调
+ * @returns 模块缩放手柄
+ */
 export function ModuleResizeHandles({
   moduleRef,
   colSpan,
@@ -76,6 +96,7 @@ export function ModuleResizeHandles({
   const currentHeightRef = useRef(heightPx)
   const currentRowRef = useRef(rowSpan)
 
+  // 数值夹到 [min, max] 区间
   const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 
   const startResize = useCallback(
@@ -142,6 +163,7 @@ export function ModuleResizeHandles({
       let rafId: number | null = null
       let latestEvent: PointerEvent | null = null
 
+      // 按最新指针位置重算尺寸（requestAnimationFrame 内执行，变化才上报）
       const updateResize = () => {
         rafId = null
         if (!latestEvent) return
@@ -196,6 +218,7 @@ export function ModuleResizeHandles({
         }
       }
 
+      // 指针移动时记下最新位置并约一帧重算一次尺寸
       const handlePointerMove = (moveEvent: PointerEvent) => {
         latestEvent = moveEvent
         if (rafId === null) {
@@ -203,6 +226,7 @@ export function ModuleResizeHandles({
         }
       }
 
+      // 指针松开时结束缩放：恢复光标与样式、提交最终尺寸并解绑监听
       const handlePointerUp = () => {
         if (rafId !== null) {
           cancelAnimationFrame(rafId)

@@ -15,6 +15,10 @@ const ASSET_DIR = 'src/navsphere/content/assets'
  */
 const NAME_RE = /^(?:logo|favicon|ogImage|appleTouchIcon|pwaIcon192|pwaIcon512|pwaMaskable512)-(?:[0-9a-f]{10})\.(?:png|jpe?g|webp|ico)$/
 
+/**
+ * GET /api/site/asset/[name]：返回站点资产文件（图片）。
+ * 文件名带内容哈希，可长缓存。
+ */
 export async function GET(_request: Request, { params }: { params: Promise<{ name: string }> }) {
   const { name } = await params
   if (!NAME_RE.test(name)) {

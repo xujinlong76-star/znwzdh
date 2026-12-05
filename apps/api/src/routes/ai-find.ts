@@ -44,6 +44,7 @@ interface CandidateGroup {
   sites: NavSite[];
 }
 
+// 注册 AI 找站路由：POST /api/ai/find（限流 20 次 / 分钟）
 export const aiFindRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

@@ -25,6 +25,14 @@ interface VideoOfflineManagerProps {
   currentVideoTitle?: string
 }
 
+/**
+ * 视频离线管理器：已保存离线视频列表、存储配额与删除。
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @param currentVideoId 当前视频 id
+ * @param currentVideoTitle 当前视频标题
+ * @returns 离线管理器
+ */
 export function VideoOfflineManager({
   open,
   onOpenChange,
@@ -37,6 +45,7 @@ export function VideoOfflineManager({
 
   const [storageError, setStorageError] = useState<string | null>(null)
 
+  // 重载离线包与存储配额：IndexedDB 不可用时给可见提示，不抛未捕获 rejection
   const reload = async () => {
     // IndexedDB 可能因为配额/隐私模式拒绝请求；吞掉并给可见提示，
     // 避免 useEffect 里裸调用产生未捕获 Promise rejection。
@@ -87,6 +96,7 @@ export function VideoOfflineManager({
     void reload()
   }
 
+  // 删除离线视频：失败提示存储不可用，成功后刷新列表
   const handleDelete = async (videoId: string) => {
     try {
       await deleteOfflineVideo(videoId)
@@ -98,6 +108,7 @@ export function VideoOfflineManager({
     void reload()
   }
 
+  // 字节数转 MB 文本（保留 1 位小数）
   const formatSize = (bytes: number) => {
     const mb = bytes / (1024 * 1024)
     return `${mb.toFixed(1)} MB`

@@ -207,6 +207,7 @@ export function toFactSource(relPath, exists) {
  */
 export function collectDependencies(source, file, { exists, pathLiterals = true }) {
   const deps = new Map();
+  // 收一条依赖边：目标为空跳过，同一事实源只记第一条 spec
   const add = (target, spec) => {
     if (!target) return;
     const fact = toFactSource(target, exists);
@@ -416,6 +417,7 @@ export function findSourceCompanionViolations({
   const committed = new Set(commitSet.map(normalizePath));
   const violations = [];
   const exportsCache = new Map();
+  // 取某文件改过的导出集合（带缓存）；取不到返回空集
   const changedOf = (rel) => {
     if (!exportsCache.has(rel)) exportsCache.set(rel, changedExportsOf(rel) ?? new Set());
     return exportsCache.get(rel);
@@ -538,6 +540,7 @@ export function addedMemberNames(diffText) {
   return names;
 }
 
+// 判断文本是否为注释体（//、*、/* 或 # 开头）
 function isCommentBody(text) {
   const t = String(text).trim();
   return t.startsWith("//") || t.startsWith("*") || t.startsWith("/*") || t.startsWith("#");

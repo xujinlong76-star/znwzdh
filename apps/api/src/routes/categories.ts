@@ -27,6 +27,7 @@ function guardMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+// 注册类目路由：类目 CRUD、移动与合并（读公开，写需 write / admin）
 export const categoryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -171,6 +172,7 @@ export const categoryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       ctx.repo.categorySiteCounts(),
     ]);
     const siteCount = new Map(counts.map((row) => [row.categoryId, row.sites] as const));
+    // 判定某分类是否在锚点子树内（锚点相等或以前缀开头）
     const inSubtree = (anchor: string) =>
       anchor === category.anchor || anchor.startsWith(category.anchor + "/");
     const subtree = all.filter((c) => inSubtree(c.anchor));

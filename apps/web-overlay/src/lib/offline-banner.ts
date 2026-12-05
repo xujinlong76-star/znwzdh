@@ -24,6 +24,12 @@ export interface OfflineBannerState {
   hint: string
 }
 
+/**
+ * 描述离线横幅状态：在线且非刚恢复时不显示；离线时显示离线提示；刚恢复时显示已恢复提示。
+ * @param online 是否在线
+ * @param justReconnected 是否刚恢复连接
+ * @returns 横幅可见性、语气与文案
+ */
 export function describeOfflineBanner(online: boolean, justReconnected: boolean): OfflineBannerState {
   if (online && !justReconnected) {
     return { visible: false, tone: 'restored', title: '', hint: '' }

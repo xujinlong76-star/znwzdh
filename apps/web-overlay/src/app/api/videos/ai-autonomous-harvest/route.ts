@@ -9,6 +9,10 @@ import { runAutonomousCycle, clampPositiveInt } from '@/lib/video-harvest-servic
 
 export const runtime = 'nodejs'
 
+/**
+ * GET /api/videos/ai-autonomous-harvest：返回自主采集候选池样本与统计。
+ * 须管理员身份。
+ */
 export async function GET() {
   try {
     // 候选池样本与统计属运营数据（会暴露未上架内容与评分），不能匿名开放。
@@ -71,6 +75,10 @@ export async function GET() {
   }
 }
 
+/**
+ * POST /api/videos/ai-autonomous-harvest：触发一轮自主 AI 采集。
+ * 带租约锁与新增上限，须管理员身份。
+ */
 export async function POST(request: Request) {
   try {
     // 该接口会整包覆盖写视频库，历史上缺少鉴权（任意匿名 POST 即可写库）。

@@ -23,6 +23,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DEFAULT_DB = path.join(ROOT, "data", "navhub.db");
 
+// 解析命令行参数：--db/--json；未知参数退出 2
 function parseArgs(argv) {
   const args = { db: DEFAULT_DB, json: false };
   for (let i = 2; i < argv.length; i++) {

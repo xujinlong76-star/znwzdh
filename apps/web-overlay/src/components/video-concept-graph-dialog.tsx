@@ -22,6 +22,13 @@ interface VideoConceptGraphPanelProps {
   onClose?: () => void
 }
 
+/**
+ * 视频概念图谱面板：概念节点搜索与跳转。
+ * @param navigationData 导航数据
+ * @param onJumpToTarget 跳到目标视频
+ * @param onClose 关闭回调
+ * @returns 概念图谱面板
+ */
 export function VideoConceptGraphPanel({
   navigationData,
   onJumpToTarget,

@@ -66,16 +66,19 @@ interface HubView {
 let cachedHubView: HubView | null = null
 let cachedHubViewAt = 0
 
+// 非布尔值转 null，用于健康能力位
 function boolOrNull(value: unknown): boolean | null {
   return typeof value === 'boolean' ? value : null
 }
 
+// 进程运行秒数，取不到时用启动时刻估算
 function uptimeSeconds(): number {
   const raw = typeof process === 'undefined' ? NaN : process.uptime()
   if (Number.isFinite(raw) && raw >= 0) return Math.floor(raw)
   return Math.floor((Date.now() - START_TIME) / 1000)
 }
 
+// 把中枢健康探针结果转成本服务的健康视图
 function viewFromProbe(probe: HubProbe<HubHealthBody>, latencyMs: number, base: string): HubView {
   const probedAt = new Date().toISOString()
   const empty = { base, mode: null, db: null, capabilities: { semantic: null, fts: null, llm: null }, notes: [] }
@@ -122,6 +125,10 @@ function allowsDetail(request: Request): boolean {
   return (request.headers.get(INTERNAL_TOKEN_HEADER) ?? '').trim() === expected
 }
 
+/**
+ * GET /api/health：返回本服务与中枢健康状态（带缓存）。
+ * 中枢异常时降级，strict=1 时返回 503。
+ */
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams
 

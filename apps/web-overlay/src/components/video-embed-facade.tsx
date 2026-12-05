@@ -36,7 +36,7 @@
 import { useState } from 'react'
 import { Play } from 'lucide-react'
 
-export interface VideoEmbedFacadeProps {
+interface VideoEmbedFacadeProps {
   /** 已通过 safeSrc 白名单校验的内嵌地址 */
   embedUrl: string
   title: string
@@ -46,6 +46,14 @@ export interface VideoEmbedFacadeProps {
   platformName?: string
 }
 
+/**
+ * 视频嵌入门面：先渲染占位，加载后才挂真实 iframe。
+ * @param embedUrl 嵌入地址
+ * @param title 视频标题
+ * @param poster 封面
+ * @param platformName 平台名（默认 B 站）
+ * @returns 视频嵌入
+ */
 export function VideoEmbedFacade({ embedUrl, title, poster, platformName = 'B 站' }: VideoEmbedFacadeProps) {
   const [loaded, setLoaded] = useState(false)
 

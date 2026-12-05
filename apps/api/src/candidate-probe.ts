@@ -260,6 +260,11 @@ function domainFitOf(candidate: StructuredReplacementCandidate): number {
   return candidate.domainFit ?? (candidate.source === "ai" ? 75 : 70)
 }
 
+/**
+ * 候选排序分：档位占高位（乘 1000）、可信度总分占低位，档位优先于分数。
+ * @param c 结构化替换候选
+ * @returns 排序分（越大越靠前）
+ */
 export function rankCandidate(c: StructuredReplacementCandidate): number {
   return (GRADE_RANK[c.grade ?? "dead"] ?? 0) * 1000 + (c.confidence?.total ?? 0)
 }

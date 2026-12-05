@@ -17,6 +17,10 @@ const ACTIONS = [
   { href: '/preferences', label: '画像与行为信号', hint: '重置 / 按类型清理', icon: Sparkles, chip: 'bg-violet-500/10 text-violet-700 dark:text-violet-300' },
 ] as const
 
+/**
+ * 快捷操作区：高频管理一键直达。
+ * @returns 快捷操作区
+ */
 export function QuickActions() {
   return (
     <section aria-label="快捷操作" className="rounded-2xl border border-border/70 bg-card/75 px-4 py-3.5 shadow-xs sm:px-5">

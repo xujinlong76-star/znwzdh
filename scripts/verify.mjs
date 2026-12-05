@@ -71,6 +71,7 @@ process.on("exit", () => {
  *   但只接受受信来源（仓库内 workflow/配置，或操作者自己的 CLI 参数），
  *   并对解析结果做白名单校验。
  */
+// 跑一档门禁：子进程失败立即以其退出码结束整个 verify（不继续往下跑）。
 function run(label, cmd, args, options = {}) {
   console.log(`\n[verify] ----------------------------------------------------`);
   console.log(`[verify] 执行: ${label}`);
@@ -84,6 +85,7 @@ function run(label, cmd, args, options = {}) {
   passed.push(label);
 }
 
+// 记一档跳过：只打印原因并登记，不算通过也不算失败。
 function skip(label, reason) {
   console.log(`\n[verify] 跳过 ${label}：${reason}\n`);
   skipped.push({ label, reason });
@@ -129,6 +131,7 @@ function skip(label, reason) {
  * ------------------------------------------------------------------ */
 const CHANGED_MODE = process.argv.includes("--changed");
 
+// 取相对 VERIFY_BASE（默认 HEAD）的改动文件清单：git 失败时返回空清单。
 function changedFiles() {
   try {
     const base = process.env.VERIFY_BASE || "HEAD";
@@ -140,6 +143,7 @@ function changedFiles() {
 }
 
 const CHANGED = CHANGED_MODE ? changedFiles() : null;
+// 判断改动文件里是否有人以前缀开头（供 --changed 模式的条件门禁）。
 const touches = (prefix) => (CHANGED ?? []).some((f) => f.startsWith(prefix));
 
 /** 代码或测试改动才可能影响文本不变量守卫；纯文档改动不必为它付 10 秒 */
@@ -152,6 +156,7 @@ const GUARD_INPUT_PREFIXES = [
   "packages/",
   "extensions/",
 ];
+// 判断改动是否触及文本不变量守卫的输入面（源码与测试目录）；纯文档改动不触发。
 const touchesGuardInputs = () => (CHANGED ?? []).some((f) => GUARD_INPUT_PREFIXES.some((p) => f.startsWith(p)));
 
 /**
@@ -198,6 +203,7 @@ function gate(label, cmd, args, shouldRun, options) {
   else skip(label, `--changed：本次改动未触及相关文件（${CHANGED.length} 个变更）`);
 }
 
+// 守卫档：组件 props 契约 + 全库文本不变量（GUARD_TESTS 清单）。
 function runGuardTier() {
   run("组件 props 契约", "node", ["scripts/check-component-contracts.mjs"]);
   run(`全库文本不变量（${GUARD_TESTS.length} 个文件）`, "node", [...VITEST_ARGV, ...GUARD_TESTS]);
@@ -386,6 +392,7 @@ else runStandardTier();
 
 printSummary();
 
+// 打印三态汇总：通过 / 跳过（未执行）/ 未覆盖三类分开报，不报“100% 通过”。
 function printSummary() {
   console.log(`\n[verify] ----------------------------------------------------`);
   console.log(`[verify] 通过 ${passed.length} 项：${passed.join("、")}`);

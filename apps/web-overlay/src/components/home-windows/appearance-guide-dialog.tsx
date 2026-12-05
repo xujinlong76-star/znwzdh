@@ -45,6 +45,7 @@ interface XiaomaomaoBridge {
   togglePlay?: (on?: boolean) => boolean
 }
 
+// 取小猫猫挂件的全局桥接对象（未挂载时返回 undefined）
 function getCatBridge(): XiaomaomaoBridge | undefined {
   if (typeof window === 'undefined') return undefined
   return (window as unknown as { XIAOMAOMAO?: XiaomaomaoBridge }).XIAOMAOMAO
@@ -58,6 +59,14 @@ export interface AppearanceGuideDialogProps {
   showOnboardingCard?: boolean
 }
 
+/**
+ * 外观与引导弹窗：外观设置与首访引导双页签，含小猫猫挂件开关与设首页领取。
+ * @param open 是否打开
+ * @param onOpenChange 开关变化回调
+ * @param defaultTab 默认页签
+ * @param showOnboardingCard 是否显示首访引导卡
+ * @returns 外观与引导弹窗
+ */
 export function AppearanceGuideDialog({
   open,
   onOpenChange,
@@ -99,6 +108,7 @@ export function AppearanceGuideDialog({
   }, [defaultTab, open])
 
   useEffect(() => {
+    // 从小猫猫挂件桥接同步挂件状态到本弹窗
     const syncCat = () => {
       const api = getCatBridge()
       if (!api?.getState) return
@@ -111,6 +121,7 @@ export function AppearanceGuideDialog({
       })
     }
     syncCat()
+    // 小猫猫挂件状态事件到达时重新同步挂件状态
     const handleCatEvent = () => syncCat()
     window.addEventListener('navhub:xiaomaomao-state', handleCatEvent)
     return () => window.removeEventListener('navhub:xiaomaomao-state', handleCatEvent)
@@ -119,6 +130,7 @@ export function AppearanceGuideDialog({
   // 高对比播报：本站内开关（工具栏 / 本弹窗）经同一事件总线同步，
   // 此处只监听事件播报一次；开关本身的状态与同步由 HighContrastToggle 管。
   useEffect(() => {
+    // 高对比开关事件到达时播报一次开启 / 关闭
     const announce = (event: Event) => {
       const detail = (event as CustomEvent<{ on?: boolean }>).detail
       if (typeof detail?.on === 'boolean') {
@@ -138,6 +150,7 @@ export function AppearanceGuideDialog({
     }
   }, [open])
 
+  // 领取设首页奖励：标记已设首页并发起成长回调
   const handleClaimHomepage = () => {    try {
       window.localStorage.setItem(HOMEPAGE_BANNER_DISMISSED_KEY, '1')
     } catch {

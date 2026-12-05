@@ -20,6 +20,7 @@ import PluginDetailView from '../plugin-detail-view'
 
 export const dynamic = 'force-dynamic'
 
+// 插件预览页元信息：仅作者与管理员可见，禁收录。
 export async function generateMetadata({
   params,
 }: {
@@ -34,6 +35,11 @@ export async function generateMetadata({
   }
 }
 
+/**
+ * 插件预览服务端页：复用详情视图渲染待上架插件。
+ *
+ * 数据来源：路由 slug（safeDecodeParam 校验）。
+ */
 export default async function PluginPreviewPage({
   params,
 }: {

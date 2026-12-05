@@ -13,6 +13,7 @@
 const HAN = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
 const HAN_GLOBAL = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+/g;
 
+// 是否为单个汉字（CJK 统一表意文字区）
 export function isHan(ch: string): boolean {
   return HAN.test(ch);
 }
@@ -85,6 +86,7 @@ export function buildFtsQuery(q: string): string | null {
   return unique.join(" OR ");
 }
 
+// FTS5 MATCH 词元加引号（内部双引号翻倍转义）
 function quote(term: string): string {
   return '"' + term.replace(/"/g, '""') + '"';
 }

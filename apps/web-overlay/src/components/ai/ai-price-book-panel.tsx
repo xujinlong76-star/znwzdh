@@ -22,16 +22,22 @@ interface PriceRow {
   completionPer1kRmb: string
 }
 
+// 把服务端模型价目转成表格行：单价统一转字符串供输入框编辑
 function toRow(p: HubLlmModelPrice): PriceRow {
   return { model: p.model, promptPer1kRmb: String(p.promptPer1kRmb), completionPer1kRmb: String(p.completionPer1kRmb) }
 }
 
+// 解析输入框里的单价：空串或 0~10000 之外的数字返回 null
 function parsePrice(value: string): number | null {
   if (!value.trim()) return null
   const n = Number(value)
   return Number.isFinite(n) && n >= 0 && n <= 10_000 ? n : null
 }
 
+/**
+ * 模型价目表管理面板：管理员编辑各模型每 1K tokens 的提示词 / 补全单价并保存到服务端。
+ * @returns 价目表编辑面板
+ */
 export function AiPriceBookPanel() {
   const [rows, setRows] = useState<PriceRow[]>([])
   const [legacy, setLegacy] = useState<number | null>(null)
@@ -63,11 +69,13 @@ export function AiPriceBookPanel() {
     return () => clearTimeout(timer)
   }, [load])
 
+  // 更新某一行价目并标记表单已改动
   function patchRow(index: number, next: PriceRow) {
     setRows((list) => list.map((row, i) => (i === index ? next : row)))
     setDirty(true)
   }
 
+  // 保存前逐行校验（模型名非空不重名、单价在 0~10000 内），有错只报错不提交
   async function handleSave() {
     const items: Array<{ model: string; promptPer1kRmb: number; completionPer1kRmb: number }> = []
     const seen = new Set<string>()

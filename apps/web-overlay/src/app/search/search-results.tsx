@@ -71,6 +71,7 @@ const CHANNEL_LABELS: Record<string, string> = {
   personal: '个性化',
 }
 
+// 取站点 URL 的域名（去 www. 前缀），非法 URL 返回 null。
 function siteHost(url: string): string | null {
   try {
     return new URL(url).hostname.replace(/^www\./, '')
@@ -98,6 +99,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
   )
 }
 
+// 检索服务无响应提示条：说明不是「没有收录」，并给重试入口。
 function FailedNotice({ q, page, tag, category, facets }: { q: string; page: number; tag: string | null; category?: string | null; facets?: Record<string, string[]> }) {
   return (
     <div
@@ -116,6 +118,7 @@ function FailedNotice({ q, page, tag, category, facets }: { q: string; page: num
   )
 }
 
+// 相关替代与对标方案条带：展示与查询目标相关的站点。
 function RelationBand({
   relations,
   externalRel = 'nofollow noopener noreferrer',
@@ -175,6 +178,12 @@ function RelationBand({
   )
 }
 
+/**
+ * 单条搜索结果行：标题链站内详情，站外直达为次级链接。
+ *
+ * @param hit 搜索命中（含站点与各渠道贡献）
+ * @param q 当前查询词
+ */
 export function ResultRow({
   hit,
   q,
@@ -288,6 +297,14 @@ export function ResultRow({
   )
 }
 
+/**
+ * 搜索零结果区：纠正建议、热词、热榜与投稿/AI 找站等出口。
+ *
+ * @param q 当前查询词
+ * @param suggestions 建议词
+ * @param popular 热门词
+ * @param recommended 零结果救援的今日热榜站点
+ */
 function EmptyResults({
   q,
   page,
@@ -644,6 +661,7 @@ export function PluginSection({ plugins, q }: { plugins: HubPluginSearchResponse
   )
 }
 
+// 搜索结果分页导航：上一页 / 页码窗口 / 下一页。
 function Pagination({
   q,
   page,
@@ -699,6 +717,7 @@ function Pagination({
   )
 }
 
+// 相关主题标签 chips：换标签时保留查询词与分类/分面作用域。
 function SearchRelatedTags({
   tags,
   currentTag,
@@ -766,6 +785,13 @@ export function HotwordChips({ hotwords }: { hotwords: string[] }) {
   )
 }
 
+/**
+ * 搜索结果区：结果列表、零结果区、插件区与分页的总装。
+ *
+ * @param result 检索结果（命中/分面/纠正/建议）
+ * @param failed 检索服务是否无响应
+ * @param plugins 插件市场命中
+ */
 export function SearchResults({
   q,
   page,

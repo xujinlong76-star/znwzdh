@@ -51,6 +51,11 @@ const TAG_LINK_MIN = 2
  */
 const SINGLE_TIER_PAGE = 200
 
+/**
+ * 标签云：按标签聚合站点，支持多站 / 全部 / 单站长尾三档过滤与搜索。
+ * @param initialTags 服务端直出的初始标签（null 时客户端拉取）
+ * @returns 标签云
+ */
 export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
   const [tags, setTags] = useState<HubTag[]>(initialTags ?? [])
   const [loading, setLoading] = useState(initialTags === null)
@@ -63,6 +68,7 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
   /** 长尾单站档的渐进揭示步数（见 SINGLE_TIER_PAGE） */
   const [singleVisible, setSingleVisible] = useState(SINGLE_TIER_PAGE)
 
+  // 触发标签重载：reloadToken +1
   const reload = () => setReloadToken((n) => n + 1)
 
   useEffect(() => {

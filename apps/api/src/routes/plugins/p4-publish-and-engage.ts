@@ -52,6 +52,7 @@ export function toRawGithubUrl(raw: string): string | null {
   return `https://raw.githubusercontent.com${u.pathname.replace("/blob/", "/")}${u.search}${u.hash}`;
 }
 
+// 注册插件路由分片四：发布与互动
 export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

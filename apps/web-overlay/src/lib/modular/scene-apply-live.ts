@@ -22,6 +22,7 @@ import { getRegisteredSceneSiteIndex } from './scene-apply'
 // 兼容旧引用：常量定义已移至 ./scene-events（无运行时逻辑）。
 export { SCENE_WORKSPACE_CHANGE_EVENT } from './scene-events'
 
+// 派发场景工作区切换事件（携带筛选条件），服务端渲染时无操作
 export function dispatchSceneWorkspaceChange(
   filter: 'all' | 'dev' | 'design' | 'ai' | 'efficiency',
 ): void {
@@ -29,7 +30,7 @@ export function dispatchSceneWorkspaceChange(
   window.dispatchEvent(new CustomEvent(SCENE_WORKSPACE_CHANGE_EVENT, { detail: { filter } }))
 }
 
-export interface LiveSceneDepsOptions {
+interface LiveSceneDepsOptions {
   getMode: () => string | null
   setMode: (mode: string) => void
   /**
@@ -52,7 +53,9 @@ export function buildLiveSceneDeps(opts: LiveSceneDepsOptions): SceneApplyDeps {
       ? { ...opts.themeDeps, ...(opts.installedSlugs ? { installedSlugs: opts.installedSlugs } : {}) }
       : undefined
   return {
+    // 取当前 DIY 配置快照
     getDiyConfig: () => getHomeDiySnapshot().config,
+    // 提交 DIY 配置：成功时把新配置与时钟广播给其他标签页
     commitDiy: (updater) => {
       const result = commitHomeDiyConfig(updater)
       if (result.ok) {
@@ -66,12 +69,14 @@ export function buildLiveSceneDeps(opts: LiveSceneDepsOptions): SceneApplyDeps {
     getMode: opts.getMode,
     setMode: opts.setMode,
     isDarkMode,
+    // 保存一份 DIY 快照：无浏览器存储返回 null
     saveSnapshot: (config, name) => {
       const storage = browserDiySnapshotStorage()
       if (!storage) return null
       return saveDiySnapshot(storage, config, name)
     },
     siteIndex: getRegisteredSceneSiteIndex(),
+    // 工作区切换回调：转派发场景工作区切换事件
     onWorkspaceChange: (filter) => dispatchSceneWorkspaceChange(filter),
     themeDeps,
   }

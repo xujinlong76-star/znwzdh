@@ -323,6 +323,16 @@ export function PaletteFooterHint() {
   )
 }
 
+/**
+ * 搜索面板：三合一融合搜索（站内检索 / AI 找站 / 找相似），支持键盘选择与回车打开。
+ * @param siteConfig 站点配置
+ * @param categoryId 分类 id
+ * @param placeholder 占位文案
+ * @param autoFocus 是否自动聚焦
+ * @param initialDiscoveryMode 初始发现模式
+ * @param onOpenDiscoveryDialog 打开发现弹窗的回调
+ * @returns 搜索面板
+ */
 export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导航…（中文 / 拼音 / 语义）（按 / 快速搜索）', autoFocus = false, initialDiscoveryMode, onOpenDiscoveryDialog }: SearchPaletteProps) {
   const [query, setQuery] = useState('')
   const [isFocused, setIsFocused] = useState(false)
@@ -516,6 +526,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
    * 闭包捕获时是 TDZ 未初始化，按键即抛 ReferenceError。
    */
   useEffect(() => {
+    // 收到聚焦搜索事件：按 detail 切 AI / 相似模式
     const onFocusSearch = (e: Event) => {
       const detail = (e as CustomEvent<{ ai?: boolean; similar?: boolean }>).detail
       if (detail?.similar) {
@@ -576,6 +587,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
   const [elderOn, setElderOnState] = useState(false)
   useEffect(() => {
     setElderOnState(loadElderMode(window.localStorage))
+    // 同步长辈模式开关态
     const sync = () => setElderOnState(loadElderMode(window.localStorage))
     window.addEventListener(ELDER_MODE_CHANGED_EVENT, sync)
     return () => window.removeEventListener(ELDER_MODE_CHANGED_EVENT, sync)
@@ -793,6 +805,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
 
   /* 点击外部关闭 */
   useEffect(() => {
+    // 点搜索面板外收起结果
     const onDown = (e: MouseEvent) => {
       if (searchRef.current && !searchRef.current.contains(e.target as Node)) setIsFocused(false)
     }
@@ -806,6 +819,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
      内联面板只保留「在自己有焦点时 Esc 收起」。 */
   useEffect(() => {
     if (!isFocused) return
+    // 搜索面板 Esc：只在焦点在搜索内或无其他弹窗时收起
     const onKey = (e: KeyboardEvent) => {
       const isEsc = e.key === 'Escape' || e.key === 'Esc' || e.code === 'Escape' || e.keyCode === 27
       if (!isEsc) return

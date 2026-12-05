@@ -29,6 +29,12 @@ interface VideoCodeDiffViewerProps {
   onSeek?: (timeSec: number) => void
 }
 
+/**
+ * 视频代码差异查看器：按里程碑展示代码前后对比，支持复制新版代码。
+ * @param milestones 里程碑列表
+ * @param onSeek 跳到指定秒数
+ * @returns 代码差异查看器
+ */
 export function VideoCodeDiffViewer({
   milestones,
   onSeek,
@@ -47,6 +53,7 @@ export function VideoCodeDiffViewer({
   const activeMilestone = milestones[selectedIndex] || milestones[0]
   const diffLines = computeUnifiedDiff(activeMilestone.beforeCode, activeMilestone.afterCode)
 
+  // 复制新版代码：只有真的写入成功才显示「已复制」
   const handleCopy = () => {
     // 剪贴板写入经常失败（非安全上下文 / 页面失焦 / 权限被拒），只有真的成功才显示「已复制」
     void copyText(activeMilestone.afterCode).then((result) => {

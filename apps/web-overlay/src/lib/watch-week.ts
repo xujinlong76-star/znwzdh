@@ -14,7 +14,7 @@
  */
 import { isCadenceDay, isReservedEntry, localDateKey, type WatchEntry } from './watchlist'
 
-export interface WeekScheduleDay {
+interface WeekScheduleDay {
   /** 当天本地零点 */
   date: Date
   /** 本地日期键 YYYY-MM-DD */
@@ -30,7 +30,7 @@ export interface WeekScheduleDay {
   entries: WatchEntry[]
 }
 
-export interface WeekSchedule {
+interface WeekSchedule {
   /** 每天更新的剧：只进表顶横条，不进日期格 */
   daily: WatchEntry[]
   /** 周一 → 周日，固定 7 天 */
@@ -54,6 +54,7 @@ export function mondayOfWeek(at: Date): Date {
   return monday
 }
 
+// 追剧条目的优先级排序键：高优先级为 0，其余为 1
 const priorityRank = (e: WatchEntry) => (e.priority === 'high' ? 0 : 1)
 
 /** 同日多部时想先看的在前，其次最近有动静的在前（与清单分区排序同口径）。 */

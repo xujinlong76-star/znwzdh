@@ -24,6 +24,7 @@ export interface SearchEvalMetrics {
   recallAtK: number;
 }
 
+// k 规范化为非负整数；非法或 ≤0 返回 0（表示不取）
 function normalizeK(k: number): number {
   if (!Number.isFinite(k) || k <= 0) return 0;
   return Math.floor(k);
@@ -43,6 +44,7 @@ function gradedHitsAtK(testCase: SearchEvalCase, k: number): number[] {
   return grades;
 }
 
+// 折扣累计增益：相关性越高、排名越靠前得分越高
 function dcg(grades: number[]): number {
   let sum = 0;
   for (let i = 0; i < grades.length; i++) {
@@ -51,6 +53,12 @@ function dcg(grades: number[]): number {
   return sum;
 }
 
+/**
+ * NDCG@k：实际 DCG / 理想 DCG（0~1）。
+ * @param testCase 单条评测样本（hits 按名次排序）
+ * @param k 取前 k 名
+ * @returns 归一化折扣累计增益；k 非法或无相关命中返回 0
+ */
 export function ndcgAtK(testCase: SearchEvalCase, k: number): number {
   const limit = normalizeK(k);
   if (limit === 0) return 0;
@@ -65,6 +73,12 @@ export function ndcgAtK(testCase: SearchEvalCase, k: number): number {
   return ideal === 0 ? 0 : actual / ideal;
 }
 
+/**
+ * MRR@k：首个相关命中的倒数排名。
+ * @param testCase 单条评测样本（hits 按名次排序）
+ * @param k 取前 k 名
+ * @returns 1/首个相关命中排名；前 k 名无相关命中返回 0
+ */
 export function mrrAtK(testCase: SearchEvalCase, k: number): number {
   const limit = normalizeK(k);
   if (limit === 0) return 0;
@@ -81,6 +95,12 @@ export function mrrAtK(testCase: SearchEvalCase, k: number): number {
   return 0;
 }
 
+/**
+ * Recall@k：前 k 名命中相关站点数 / 相关站点总数。
+ * @param testCase 单条评测样本（hits 按名次排序）
+ * @param k 取前 k 名
+ * @returns 召回率（0~1）；无相关站点返回 0
+ */
 export function recallAtK(testCase: SearchEvalCase, k: number): number {
   const limit = normalizeK(k);
   if (limit === 0) return 0;

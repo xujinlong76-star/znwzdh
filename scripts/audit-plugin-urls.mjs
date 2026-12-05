@@ -23,6 +23,7 @@ import { resolve } from "node:path";
 import { seedPluginDefs } from "../apps/api/src/seed-plugins.ts";
 
 const args = process.argv.slice(2);
+// 取命令行选项的值：--name <value> 形式，缺失或下一项仍是 flag 时返回 fallback
 const readFlag = (name, fallback) => {
   const i = args.indexOf(name);
   return i >= 0 && args[i + 1] && !args[i + 1].startsWith("--") ? args[i + 1] : fallback;
@@ -46,6 +47,7 @@ function loadPacks() {
   return out;
 }
 
+// 调插件审计接口对单个网址包抽样审计一次：404 视为未入库不抛错，其他非 2xx 抛错
 async function auditOnce(slug) {
   const res = await fetch(`${API}/api/plugins/${encodeURIComponent(slug)}/audit`, {
     method: "POST",
@@ -61,6 +63,7 @@ async function auditOnce(slug) {
 /** 稳定失败 = 两轮都不可达；抖动 = 只在一轮里不可达（网络/风控抖动，不能当死链） */
 function mergeRuns(a, b) {
   if (!b) return { broken: a.brokenItems, flaky: [], blocked: a.blockedItems };
+  // 取审计项的 URL 作为去重键
   const key = (i) => i.url;
   const bBroken = new Set((b.brokenItems ?? []).map(key));
   const aBroken = new Set((a.brokenItems ?? []).map(key));
@@ -74,8 +77,13 @@ function mergeRuns(a, b) {
   return { broken: stable, flaky, blocked: [...blockedMap.values()] };
 }
 
+// 比率转百分比字符串：null 显示 n/a
 const pct = (x) => (x === null ? "n/a" : `${Math.round(x * 100)}%`);
 
+/**
+ * 入口：对全部网址包逐个调审计接口做可达率体检（失败项复测一轮），打印汇总。
+ * 只发 POST 审计请求，不写库、不改数据。
+ */
 async function main() {
   const packs = loadPacks();
   console.log(`全市场可达率体检：${packs.length} 个网址包 | 抽样 ${SAMPLE} 条 | 接口 ${API}${RETRY ? " | 不可达项复测一轮" : ""}\n`);

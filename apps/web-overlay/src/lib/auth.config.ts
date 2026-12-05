@@ -28,7 +28,7 @@ type NextAuthConfig = {
  * 换成 `Record<string, unknown>` 后 `token.sub` 变成 unknown，赋值时全部报错。
  * 显式声明 = 保留原有的类型安全，而不是用 as 糊过去。
  */
-export interface AuthTokenShape {
+interface AuthTokenShape {
   sub?: string
   role?: string
   provider?: string
@@ -39,7 +39,7 @@ export interface AuthTokenShape {
 }
 
 /** 登录用户形状（替代 next-auth 的 `interface User` 模块增强）。 */
-export interface AuthUserShape {
+interface AuthUserShape {
   id?: string
   role?: string
   name?: string | null
@@ -123,6 +123,7 @@ if (!IS_NON_PRODUCTION && ADMIN_IDS.length === 0 && !process.env.NEXT_PHASE) {
   console.warn('未配置 NAVHUB_ADMIN_IDS：管理员入口将拒绝全部请求（生产 fail-closed，配置后重启即可）')
 }
 
+// 身份标识是否在管理员白名单内（大小写不敏感），空值返回 false
 export function isAdminIdentity(identity?: string | null): boolean {
   if (!identity) return false
   return ADMIN_IDS.includes(identity.toLowerCase())
@@ -216,6 +217,7 @@ export interface SessionGovernance {
   passwordVersion?: number
 }
 
+// 从 JWT token 里抽出会话治理字段（sid、签发时间、密码版本），只取类型合法的字段
 export function sessionGovernanceFromToken(token: object): SessionGovernance {
   // 接受 object 而非直接依赖 JWT 类型：overlay/web 并存时 NextAuth 的模块增强
   // 可能解析到两份 JWT 声明，运行时形状则始终由本项目的 sid/issuedAt/版本字段构成。
@@ -227,14 +229,13 @@ export function sessionGovernanceFromToken(token: object): SessionGovernance {
   return governance
 }
 
-/** 对外导出的配置形状（auth-handler 的入参口径，顺带避免各处重复声明）。 */
-export type AuthConfigShape = NextAuthConfig
 
 export const authConfig = {
   secret: authSecret,
   trustHost: true,
   providers: [],
   callbacks: {
+    // 路由守卫：/admin 下按放行矩阵校验管理员身份，其余路径一律放行
     authorized({ auth, request: { nextUrl } }) {
       const isOnAdmin = nextUrl.pathname.startsWith('/admin')
 
@@ -245,6 +246,7 @@ export const authConfig = {
 
       return true
     },
+    // JWT 回调：同步 provider/角色/sub，签发 sid 与 issuedAt，校验密码版本；OAuth access_token 只留服务端，绝不写进 token
     async jwt({ token, user, account }) {
       // 不把 OAuth access_token 写进 JWT：token 只留服务端（见 lib/auth.ts 的
       // EncryptedServerTokenStore）。本 callbacks 被 proxy.ts 的 NextAuth 实例复用，
@@ -268,6 +270,7 @@ export const authConfig = {
       if (!token.sid) token.sid = globalThis.crypto.randomUUID()
       return token
     },
+    // Session 回调：把 token 的 id/角色/provider 同步到会话，并做 sid 与吊销核对；核对失败或无 sid 时返回无效会话（fail-closed）
     async session({ session, token }) {
       if (session?.user && token.sub) {
         ;(session.user as { id?: string }).id = token.sub

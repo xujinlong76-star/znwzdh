@@ -28,7 +28,7 @@ export const SITE_REPORT_KIND_LABELS: Record<SiteReportKind, string> = {
 
 export type SiteReportSource = 'site-detail' | 'search' | 'peek'
 
-export interface SiteReportInput {
+interface SiteReportInput {
   siteId: string
   kinds: SiteReportKind[]
   detail: string
@@ -56,6 +56,11 @@ export function validateSiteReportInput(input: SiteReportInput): string | null {
   return null
 }
 
+/**
+ * 上报站点问题：先校验输入，再 POST 到中枢站点举报接口。
+ * @param input 举报内容（站点 id、问题种类、详情、联系方式与来源）
+ * @returns 成功返回 ok: true 与举报 id；输入非法、限流或提交失败时抛错
+ */
 export async function reportSiteIssue(input: SiteReportInput): Promise<SiteReportResult> {
   const invalid = validateSiteReportInput(input)
   if (invalid) throw new Error(invalid)

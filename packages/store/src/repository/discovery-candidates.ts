@@ -37,6 +37,7 @@ export interface UpsertSiteDiscoveryCandidateInput {
   now?: number;
 }
 
+/** 数据库行转采集候选记录：tags / evidence JSON 解析。 */
 function rowToCandidate(row: Record<string, unknown>): SiteDiscoveryCandidate {
   return {
     id: String(row.id),
@@ -114,6 +115,7 @@ export async function getSiteDiscoveryCandidateForUpdate(
   return rows[0] ? rowToCandidate(rows[0]) : null;
 }
 
+// 按 id 取采集候选；找不到返回 null
 export async function getSiteDiscoveryCandidate(
   repo: Repository,
   id: string,
@@ -122,6 +124,7 @@ export async function getSiteDiscoveryCandidate(
   return rows[0] ? rowToCandidate(rows[0]) : null;
 }
 
+// 列采集候选：pending 优先、发现时间倒序；上限 100，默认 50
 export async function listSiteDiscoveryCandidates(
   repo: Repository,
   options: { status?: DiscoveryCandidateStatus; limit?: number; offset?: number } = {},
@@ -139,6 +142,7 @@ export async function listSiteDiscoveryCandidates(
   return rows.map(rowToCandidate);
 }
 
+// 采集候选总数（可按状态过滤）
 export async function countSiteDiscoveryCandidates(
   repo: Repository,
   status?: DiscoveryCandidateStatus,

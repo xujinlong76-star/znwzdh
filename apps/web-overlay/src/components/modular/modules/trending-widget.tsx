@@ -48,6 +48,7 @@ const DEMO_SITES: HotRow[] = [
   { id: '4', title: 'Hono', url: 'https://hono.dev', description: '轻量边缘 Web 框架', heat: 5.6, visits: 2300 },
 ]
 
+// 取有限数值，非数值或无限大返回 null
 function numOf(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
@@ -64,7 +65,7 @@ export function visitLabel(visits: number | null): string {
   return String(Math.round(visits))
 }
 
-export interface RowMetric {
+interface RowMetric {
   kind: 'heat' | 'visits' | 'none'
   text: string
 }
@@ -83,6 +84,10 @@ export function rowMetric(heat: number | null, visits: number | null): RowMetric
   return { kind: 'none', text: '暂无互动' }
 }
 
+/**
+ * 热门趋势小组件：展示热榜前 5 站点，取数失败时回退演示数据并提示可重试。
+ * @returns 热门趋势小组件
+ */
 export function TrendingWidget() {
   const [rows, setRows] = useState<HotRow[]>([])
   const [loading, setLoading] = useState(true)
@@ -98,6 +103,7 @@ export function TrendingWidget() {
 
   useEffect(() => {
     let unmounted = false
+    // 显示演示数据：取数失败时的回退展示
     const showDemo = () => {
       if (unmounted) return
       setRows(DEMO_SITES)

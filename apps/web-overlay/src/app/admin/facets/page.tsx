@@ -84,6 +84,10 @@ function facetEntries(facets: Record<string, string[]> | undefined): Array<{ key
     .map(([key, values]) => ({ key, values }))
 }
 
+/**
+ * 管理后台分面标注页：分面分布与样例站点标注编辑。
+ * 数据来自 /api/facets。
+ */
 export default function AdminFacetsPage() {
   const [data, setData] = useState<FacetsResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -195,6 +199,7 @@ export default function AdminFacetsPage() {
   const degradeNotice = loadError ? describeDegrade(loadError) : null
   const samplesNotice = samplesError ? describeDegrade(samplesError) : null
 
+  // 打开指定站点的分面标注编辑器，用当前标注初始化草稿
   const openEditor = (site: SiteSample) => {
     setEditing(site)
     setDraft(canonicalFacets(site.facets))
@@ -202,12 +207,14 @@ export default function AdminFacetsPage() {
     setSaveNotice(null)
   }
 
+  // 关闭标注编辑器并清空草稿
   const closeEditor = () => {
     setEditing(null)
     setDraft({})
     setSaveError(null)
   }
 
+  // 保存站点分面标注：先乐观更新列表，失败回滚到原值
   const saveFacets = async (site: SiteSample) => {
     if (savingId) return
     const payload = canonicalFacets(draft)

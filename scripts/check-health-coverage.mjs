@@ -60,6 +60,7 @@ const dailyBudget = (() => {
   const raw = Number(process.env.NAVHUB_HEALTH_LIMIT ?? 240);
   return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 240;
 })();
+// 读回填占比环境变量：非法值回退 0.25，夹取到 0~1
 const backfillShare = (() => {
   const raw = Number(process.env.NAVHUB_HEALTH_BACKFILL_SHARE ?? 0.25);
   return Number.isFinite(raw) ? Math.min(1, Math.max(0, raw)) : 0.25;
@@ -91,6 +92,7 @@ try {
   process.exit(2);
 }
 
+// 判断 SQLite 里是否存在指定表
 const tableExists = (name) =>
   Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name = ?").get(name));
 if (!tableExists("sites")) {
@@ -99,8 +101,11 @@ if (!tableExists("sites")) {
 }
 const hasHealthChecks = tableExists("health_checks");
 
+// 查一行：无结果返回空对象
 const one = (sql, params = []) => db.prepare(sql).get(...params) ?? {};
+// 查多行
 const all = (sql, params = []) => db.prepare(sql).all(...params);
+// 算百分比（保留两位小数）；分母为 0 返回 0
 const pct = (n, d) => (d > 0 ? Number(((n / d) * 100).toFixed(2)) : 0);
 
 // ---------------------------------------------------------------- 基数
@@ -171,6 +176,7 @@ const categoriesOverSlo = bigCategories.filter((c) => c.uncheckedPct > SLO.categ
  *      该窗口，历史必然为空，这是策略使然而不是缺陷 —— 单列 evidenceExpired。
  */
 const RETENTION_DAYS = 180; // 同源：packages/store/src/retention.ts:247 { table: "health_checks", keepDays: 180 }
+// 读失败阈值环境变量：非法或小于 1 时回退默认值 2
 const failThreshold = (() => {
   // 默认值与运行时一致（03 §3.3 裁决阈值 2）；环境变量仍可临时覆盖回 3。
   const raw = Number(process.env.NAVHUB_HEALTH_FAIL_THRESHOLD ?? 2);

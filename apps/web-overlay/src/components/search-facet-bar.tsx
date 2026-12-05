@@ -22,7 +22,7 @@ import { cn } from '@/lib/utils'
  * 桌面端恒展开。已选计数在折叠态标题行可见，不藏已生效的筛选。
  */
 
-export interface FacetOptionWithCount {
+interface FacetOptionWithCount {
   value: string
   label: string
   labelEn?: string
@@ -38,7 +38,7 @@ export interface FacetGroup {
   options: FacetOptionWithCount[]
 }
 
-export interface SearchFacetBarProps {
+interface SearchFacetBarProps {
   groups: FacetGroup[]
   q: string
   tag: string | null
@@ -71,6 +71,15 @@ function clearHref(props: Omit<SearchFacetBarProps, 'groups'>): string {
   return searchHref({ q: props.q, tag: props.tag, category: props.category })
 }
 
+/**
+ * 搜索分面栏：按维度展示筛选选项，只展示有数据的维度。
+ * @param groups 分面分组
+ * @param q 当前搜索词
+ * @param tag 当前标签
+ * @param category 当前分类
+ * @param selected 已选分面
+ * @returns 搜索分面栏；无可用维度返回 null
+ */
 export function SearchFacetBar({ groups, q, tag, category, selected }: SearchFacetBarProps) {
   const [mobileExpanded, setMobileExpanded] = useState(false)
   // 只展示有数据的维度：空维度画出来只是一排点不动的按钮

@@ -33,6 +33,7 @@ export function profileThrottleSize(): number {
   return lastRefresh.size;
 }
 
+// 节流表满时惰性淘汰：先清过期的，仍满按插入顺序丢最旧的一批
 function evictThrottle(now: number): void {
   if (lastRefresh.size < THROTTLE_MAX_ENTRIES) return;
   for (const [key, at] of lastRefresh) {
@@ -45,6 +46,12 @@ function evictThrottle(now: number): void {
   }
 }
 
+/**
+ * 判定某身份的画像是否已过节流窗口（需要重新聚合）。
+ * @param identity 用户身份
+ * @param now 当前时间戳
+ * @returns 超过节流窗口返回 true
+ */
 export function isProfileStale(identity: string, now: number = Date.now()): boolean {
   const last = lastRefresh.get(identity) ?? 0;
   return now - last >= THROTTLE_MS;

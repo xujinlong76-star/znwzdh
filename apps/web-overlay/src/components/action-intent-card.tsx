@@ -42,11 +42,17 @@ interface ActionIntentCardProps {
   data: ActionIntentCardData
 }
 
+/**
+ * 操作意图卡片：把一次找站结果收成可落地的行动卡，展示推荐工具、入选理由与 3 步指南。
+ * @param data 找站意图数据；不可操作（无推荐工具）时不渲染
+ * @returns 行动卡片；不可操作时返回 null
+ */
 export function ActionIntentCard({ data }: ActionIntentCardProps) {
   const [copyGuideState, setCopyGuideState] = useState<'idle' | 'copied' | 'failed'>('idle')
 
   if (!data.isActionable || !data.primaryTool) return null
 
+  // 把行动摘要、推荐工具、3 步指南与避坑提示拼成纯文本并复制，2 秒后恢复按钮状态
   const handleCopyGuide = async () => {
     const text = [
       `🎯 ${data.actionSummary}`,

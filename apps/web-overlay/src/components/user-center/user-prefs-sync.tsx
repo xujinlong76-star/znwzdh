@@ -19,17 +19,23 @@ import { probeClientSession } from '@/lib/client-session'
 import { readLocalUserSettings } from '@/lib/user-settings'
 import { parseHiddenHomeModules, writeLocalHiddenHomeModules } from '@/lib/personal-home-modules'
 
+/**
+ * 用户偏好同步器：本机设置与云端主题同步，每个浏览器会话只应用一次云端主题。
+ * @returns 无界面，只做同步
+ */
 export function UserPrefsSync() {
   const { setTheme } = useTheme()
 
   useEffect(() => {
     let cancelled = false
 
+    // 从本机设置应用主题与隐藏模块
     const applyFromLocal = () => {
       const s = readLocalUserSettings()
       if (s.themePreference) setTheme(s.themePreference)
       writeLocalHiddenHomeModules(parseHiddenHomeModules(s.hiddenHomeModules))
     }
+    // 设置变更事件：重新从本机应用
     const onSettingsChanged = () => applyFromLocal()
     window.addEventListener('navhub_settings_changed', onSettingsChanged)
 

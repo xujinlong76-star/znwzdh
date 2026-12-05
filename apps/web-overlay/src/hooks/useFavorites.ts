@@ -160,6 +160,7 @@ function loadLocal(): { items: LocalFavorite[]; blocked: string | null } {
   return { items, blocked: corrupt ? describeCorruptFavorites() : null }
 }
 
+// 写收藏到 localStorage；写失败返回 false，让调用方按“未落盘”处理
 function saveLocal(items: LocalFavorite[]): boolean {
   try {
     window.localStorage.setItem(KEY, JSON.stringify(items))
@@ -172,7 +173,7 @@ function saveLocal(items: LocalFavorite[]): boolean {
   }
 }
 
-export interface UpdateMetaOpts {
+interface UpdateMetaOpts {
   /** false = 不推撤销条（登录迁移重映射、删夹恢复等内部调用） */
   pushUndo?: boolean
   /** 撤销时刻（毫秒）：同步 add op 的 at 用它而不是 createdAt，否则 LWW
@@ -184,7 +185,7 @@ export interface UpdateMetaOpts {
   undoDetail?: string
 }
 
-export interface ClearOpts {
+interface ClearOpts {
   /** false = 不推撤销条（账号删除：云端已清空，撤销无意义）。
    *  同时也不写回收站快照——账号删除只清收藏本体，绝不碰回收站键
    *  navhub.favorites.trash.v1；trash 键本身绝不被清掉，旧快照保留。 */
@@ -348,6 +349,7 @@ let favoritesInitialized = false
 let favoritesGlobalListenersBound = false
 const favoritesListeners = new Set<() => void>()
 
+// 首次调用加载并结算本地收藏，绑定跨标签页刷新监听（只绑一次）
 function ensureFavoritesInitialized(): void {
   if (typeof window === 'undefined') return
   if (!favoritesInitialized) {
@@ -489,6 +491,11 @@ function reportTrashError(message: string | null): void {
  */
 const RESTORE_AT_KEY = 'navhub.favorites.restore-at.v1'
 
+/**
+ * 读撤销恢复时间戳覆盖表（siteId → 恢复时刻），用于同步时的 LWW 胜负判定。
+ * 读不到或格式不对返回空对象，不抛错。
+ * @returns siteId 到恢复时间戳的映射
+ */
 export function readRestoreAtOverrides(): Record<string, number> {
   try {
     if (typeof window === 'undefined') return {}
@@ -506,6 +513,7 @@ export function readRestoreAtOverrides(): Record<string, number> {
   }
 }
 
+// 写恢复时间戳覆盖表；空表时删键
 function writeRestoreAtOverrides(next: Record<string, number>): void {
   try {
     if (typeof window === 'undefined') return
@@ -518,6 +526,7 @@ function writeRestoreAtOverrides(next: Record<string, number>): void {
   }
 }
 
+// 给一批 siteId 打上恢复时间戳覆盖
 function setRestoreAt(siteIds: string[], at: number): void {
   if (siteIds.length === 0) return
   const next = readRestoreAtOverrides()
@@ -525,6 +534,7 @@ function setRestoreAt(siteIds: string[], at: number): void {
   writeRestoreAtOverrides(next)
 }
 
+// 清掉一批 siteId 的恢复时间戳覆盖（有变化才写盘）
 function clearRestoreAt(siteIds: string[]): void {
   if (siteIds.length === 0) return
   const next = readRestoreAtOverrides()
@@ -595,7 +605,7 @@ function dropFromTrash(siteIds: string[]): void {
   if (next !== state) writeTrash(next)
 }
 
-export type RemovedFavoriteSnapshot = { item: LocalFavorite; index: number }
+type RemovedFavoriteSnapshot = { item: LocalFavorite; index: number }
 
 /** 仅供测试：直接设定模块级共享收藏（不走 React hook、不写盘） */
 export function __setSharedFavoritesForTests(items: LocalFavorite[], blocked: string | null = null): void {
@@ -968,6 +978,7 @@ function settleFavoritesOnLoad(
   return { items: survivors, expiredCount: expired.length, error: null }
 }
 
+// 订阅收藏变更（供 useSyncExternalStore 用），返回取消订阅函数
 function subscribeFavorites(listener: () => void): () => void {
   favoritesListeners.add(listener)
   return () => {
@@ -975,10 +986,16 @@ function subscribeFavorites(listener: () => void): () => void {
   }
 }
 
+// 取当前收藏快照（供 useSyncExternalStore 用）
 function getFavoritesSnapshot(): FavoritesSnapshot {
   return favoritesSnapshot
 }
 
+/**
+ * 收藏主 hook：模块级共享状态，所有实例订阅同一份快照，任何写入都通知全体重渲染。
+ * 读写本地 localStorage，同步失败时通过状态提示；撤销走 8 秒窗口，过期后备是回收站。
+ * @returns 收藏列表与 toggle/remove/undoLast/importJson/sync 等操作
+ */
 export function useFavorites(): FavoritesApi {
   /**
    * 模块级共享状态（useSyncExternalStore）。
@@ -1479,6 +1496,7 @@ export function useFavorites(): FavoritesApi {
       // 指纹算不出来的条目（非 http(s)）也计入 skippedInvalid，但不改上面的 const
       let extraSkippedInvalid = 0
       const addedSiteIds: string[] = []
+      // 判断两条收藏的展示与用户字段是否完全一致（导入时判 alreadyExisted 用）
       const sameFields = (a: LocalFavorite, b: LocalFavorite) =>
         a.title === b.title &&
         fingerprintUrl(a.href) === fingerprintUrl(b.href) &&
@@ -1613,6 +1631,7 @@ export interface FavoritesSyncStatus {
   error?: string
 }
 
+// 写最近一次云端同步状态到 localStorage，供同步提示条读取
 function writeSyncStatus(status: FavoritesSyncStatus): void {
   try {
     window.localStorage.setItem(SYNC_STATUS_KEY, JSON.stringify(status))
@@ -1621,6 +1640,11 @@ function writeSyncStatus(status: FavoritesSyncStatus): void {
   }
 }
 
+/**
+ * 读最近一次云端同步状态（推送数、远端删除数与错误信息）。
+ * 读不到或格式不对返回 null，不抛错。
+ * @returns 上次同步状态，无记录返回 null
+ */
 export function readSyncStatus(): FavoritesSyncStatus | null {
   try {
     const raw = window.localStorage.getItem(SYNC_STATUS_KEY)
@@ -1697,6 +1721,7 @@ function dirtyKeyEverWritten(): boolean {
   }
 }
 
+// 把一批 siteId 记为待同步脏数据
 function markDirty(siteIds: string[]): void {
   if (siteIds.length === 0) return
   const next = readDirty()
@@ -1741,6 +1766,7 @@ async function syncBatchWithRetry(
   return null
 }
 
+// 读云端同步游标；读不到按 0（全量）处理，宁可多拉一次也不跳过增量
 function readSyncCursor(identity: string): number {
   try {
     const raw = window.localStorage.getItem(SYNC_CURSOR_PREFIX + identity)
@@ -1752,6 +1778,7 @@ function readSyncCursor(identity: string): number {
   }
 }
 
+// 写云端同步游标；版本号无效时不写
 function writeSyncCursor(identity: string, version: number): void {
   if (!(version > 0)) return
   try {
@@ -1933,6 +1960,11 @@ export interface CloudSyncResult {
   remoteRemoved: number
 }
 
+/**
+ * 把本地收藏同步到云端：批量推送脏数据并拉取远端变更，失败可重试。
+ * 本地读不出来时不上报“本地 0 条”，避免用户误以为收藏本来就没有；未登录不同步。
+ * @returns 同步结果（推送数、应用数、跳过数、错误与是否可重试）
+ */
 export async function syncFavoritesToCloud(): Promise<CloudSyncResult> {
   const { items: local, blocked } = loadLocal()
   const identity = getIdentity()

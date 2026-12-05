@@ -16,6 +16,7 @@ import { Plus, AlertTriangle, Inbox } from 'lucide-react'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/registry/new-york/ui/select"
 
 
+// 拉取导航列表的 SWR 取数器，失败时抛错
 async function fetcher(url: string): Promise<NavigationItem[]> {
   const res = await fetch(url)
   if (!res.ok) throw new Error('Failed to fetch navigation items')
@@ -23,6 +24,10 @@ async function fetcher(url: string): Promise<NavigationItem[]> {
   return data.navigationItems || []
 }
 
+/**
+ * 导航管理页：导航项列表、新增、拖拽排序与置顶/置底。
+ * 数据来自 /api/navigation（SWR）。
+ */
 export default function NavigationPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
@@ -89,6 +94,7 @@ export default function NavigationPage() {
     }
   }
 
+  // 把导航项移到首位，成功后刷新列表
   const handleMoveToTop = async (id: string) => {
     try {
       const response = await fetch(`/api/navigation/${id}/move-to-top`, {
@@ -111,6 +117,7 @@ export default function NavigationPage() {
     }
   }
 
+  // 把导航项移到末位，成功后刷新列表
   const handleMoveToBottom = async (id: string) => {
     try {
       const response = await fetch(`/api/navigation/${id}/move-to-bottom`, {
@@ -133,6 +140,7 @@ export default function NavigationPage() {
     }
   }
 
+  // 拖拽结束：先乐观更新本地顺序，服务端排序失败则回滚
   const handleDragEnd = async (result: DropResult) => {
     if (!result.destination) return
 

@@ -154,6 +154,12 @@ interface CommandAction {
   handler: () => void
 }
 
+/**
+ * 超级搜索弹窗（超级控制台）：全局搜索与系统指令入口；Ctrl/⌘+K 聚焦顶栏搜索框，Ctrl/⌘+Shift+K 或 / 呼出。
+ * @param initialOpen 初始是否打开
+ * @param siteLinkTarget 站点链接打开方式
+ * @returns 超级搜索弹窗
+ */
 export function SpotlightModal({
   initialOpen = false,
   siteLinkTarget,
@@ -262,6 +268,7 @@ export function SpotlightModal({
 
   // 1. 全局快捷键监听（呼出键听用户中心的「搜索快捷键」偏好）与自定义事件唤起
   useEffect(() => {
+    // 弹窗内全局快捷键：Ctrl/⌘+K 关弹窗并聚焦顶栏搜索框
     const handleKeyDown = (e: KeyboardEvent) => {
       // Esc 不在这里处理：useOverlayBehavior 在 document 捕获阶段拦下它，
       // 既能叠在别的浮层上（只关最上层），又不会漏给全局快捷键。
@@ -286,6 +293,7 @@ export function SpotlightModal({
       }
     }
 
+    // 收到 open-spotlight 事件：打开弹窗并填入指定查询
     const handleCustomOpen = (e: Event) => {
       const detail = (e as CustomEvent)?.detail
       setOpen(true)
@@ -294,6 +302,7 @@ export function SpotlightModal({
       }
     }
 
+    // 打开站点健康审计弹窗
     const handleHealthAuditOpen = () => {
       setHealthAuditOpen(true)
     }
@@ -1024,6 +1033,7 @@ export function SpotlightModal({
     return quicklinkOffset + displayHits.length + videoHits.length + (pluginHits?.items.length ?? 0)
   }, [isCommandMode, isAiMode, filteredCommands.length, displayHits.length, videoHits.length, pluginHits?.items.length, quicklinkOffset])
 
+  // 弹窗内键盘导航：上下切换选中项，回车执行选中项
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault()

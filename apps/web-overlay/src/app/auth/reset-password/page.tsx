@@ -33,6 +33,7 @@ export default function ResetPasswordPage() {
   )
 }
 
+// 重置密码表单：校验 8 位以上与两次一致后提交 token 与新密码
 function ResetPasswordInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -44,6 +45,7 @@ function ResetPasswordInner() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
+  // 校验后提交重置请求，成功 1.8 秒后跳登录页
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)

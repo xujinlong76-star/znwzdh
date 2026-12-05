@@ -5,6 +5,10 @@ import type { NavigationData } from '@/types/navigation'
 
 export const runtime = 'nodejs'
 
+/**
+ * DELETE /api/navigation/[id]/categories：删除指定导航下的一个子分类。
+ * 须管理员身份。
+ */
 export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string }> }

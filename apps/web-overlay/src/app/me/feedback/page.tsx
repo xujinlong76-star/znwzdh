@@ -11,6 +11,7 @@ export const metadata: Metadata = {
   description: '查看你投稿网站的收录审核结果与原因说明。',
 }
 
+// 反馈页：渲染投稿反馈视图（main 地标在页面壳上）。
 export default function MeFeedbackPage() {
   // 主内容地标在页面壳上（照其它用户中心页的写法）：视图组件只负责内容
   return (

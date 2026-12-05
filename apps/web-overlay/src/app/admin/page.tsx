@@ -6,6 +6,9 @@ export const metadata: Metadata = {
   description: '管理后台概览：站点统计、运行状态与快捷入口',
 }
 
+/**
+ * 管理后台首页入口：渲染 AdminDashboardClient。
+ */
 export default function AdminDashboardPage() {
   return <AdminDashboardClient />
 }

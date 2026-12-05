@@ -46,6 +46,7 @@ export interface RestParameterSpec {
  * 与 metadata.ts / highlight.ts 用的同一标准转义。
  */
 const REGEX_SPECIALS = /[.*+?^${}()|[\]\\]/g;
+// 正则元字符转义：把值里的 . * + ? ^ $ { } ( ) | [ ] \ 前加反斜杠
 function escapeRegExp(value: string): string {
   return value.replace(REGEX_SPECIALS, "\\$&");
 }
@@ -376,6 +377,7 @@ export function synthesizeRestTool(
 
   const executor = createGuardedApiExecutor(options);
 
+  // 按参数位置装配请求（path/query/header/body）并发起受防护的 API 调用
   const handler: SynthesizedToolHandler = async (params: Record<string, unknown>) => {
     // 1. 参数校验与分类装配
     let url = spec.url;
@@ -461,6 +463,7 @@ export function synthesizeSiteSearchTool(site: SiteActionSpec): {
     },
   };
 
+  // 站内搜索工具处理函数：空查询报错，否则按模板/API 端点/Google site: 拼出目标 URL 并返回导航动作
   const handler: SynthesizedToolHandler = (params: Record<string, unknown>) => {
     const q = typeof params.query === 'string' ? params.query.trim() : '';
     if (!q) {
@@ -517,6 +520,12 @@ export interface MinimalOpenApiSpec {
   >;
 }
 
+/**
+ * 把极简 OpenAPI 3.0 / Swagger 规范解析为 REST 端点规格列表。
+ * @param spec OpenAPI 规范对象
+ * @param fallbackBaseUrl 无 servers 时的默认根地址
+ * @returns 端点规格数组（只含 get/post/put/delete/patch）
+ */
 export function parseOpenApiToSpecs(
   spec: MinimalOpenApiSpec,
   fallbackBaseUrl = 'https://api.example.com'

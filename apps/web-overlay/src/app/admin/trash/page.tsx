@@ -28,6 +28,10 @@ interface RestoreError {
   existingSiteId?: string
 }
 
+/**
+ * 回收站页：已删站点的恢复与彻底删除。
+ * 数据来自 /api/trash。
+ */
 export default function AdminTrashPage() {
   const { toast } = useToast()
   const [items, setItems] = useState<TrashedSite[]>([])
@@ -52,6 +56,7 @@ export default function AdminTrashPage() {
     void load()
   }, [load])
 
+  // 恢复回收站里的站点；同 URL 已被新站点占用时报 409 提示
   const restore = async (site: TrashedSite) => {
     setBusy((b) => ({ ...b, [site.id]: 'restore' }))
     try {
@@ -79,6 +84,7 @@ export default function AdminTrashPage() {
     }
   }
 
+  // 彻底删除回收站里的站点，不可恢复
   const purge = async (site: TrashedSite) => {
     setBusy((b) => ({ ...b, [site.id]: 'purge' }))
     try {

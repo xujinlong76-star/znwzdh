@@ -67,6 +67,7 @@ const appDir = join(root, "apps", "web", distDir);
 const budgetPath = join(root, "scripts", "bundle-budget.json");
 
 const argv = process.argv.slice(2);
+// 命令行开关：参数列表里是否出现指定 flag
 const hasFlag = (name) => argv.includes(name);
 /** `--reason=x` 与 `--reason x` 都认；缺值返回空串，由调用方判定 */
 function flagValue(name) {
@@ -144,11 +145,13 @@ function emitCiAnnotations(violations) {
   }
 }
 
+// 字节数转 KB 字符串（取整）
 const kb = (n) => (n / 1024).toFixed(0) + " KB";
 
 /** 把 manifest 里的 URL 形 chunk 路径（/_next/static/...）转成磁盘相对路径 */
 const toDisk = (f) => f.replace(/^\/_next\//, "");
 
+// 取构建产物文件的字节大小；缺失文件返回 0（构建产物可能被裁剪，不致命）
 function fileSize(rel) {
   try {
     return statSync(join(appDir, rel)).size;
@@ -158,6 +161,7 @@ function fileSize(rel) {
   }
 }
 
+// 累加一组 chunk 文件的字节数，跳过 skip 集合里的磁盘路径
 function sumBytes(files, skip) {
   let total = 0;
   for (const f of files) {
@@ -208,6 +212,7 @@ function collectTurbopack() {
   // 框架运行时：HTML 直注，每个路由必载（对应 webpack 时代 manifest 内的 framework chunk）
   const framework = (manifest.rootMainFiles ?? []).map(toDisk);
 
+  // 读某路由的 RSC 客户端引用清单：文件不存在返回 null；用 new Function 求值取对应路由
   const loadRscManifest = (routeKey, rel) => {
     const p = join(appDir, "server", "app", rel, "page_client-reference-manifest.js");
     if (!existsSync(p)) return null;
@@ -223,6 +228,7 @@ function collectTurbopack() {
     return manifest ? manifest[routeKey] ?? null : null;
   };
 
+  // 读某路由的 react-loadable 清单，返回其异步 chunk 磁盘路径集合；文件不存在返回空集
   const loadAsyncChunks = (rel) => {
     const p = join(appDir, "server", "app", rel, "react-loadable-manifest.json");
     if (!existsSync(p)) return new Set();
@@ -332,6 +338,7 @@ function mirrorsInSyncAtHead(paths) {
   return sync;
 }
 
+// 把路径分成生成镜像与手改文件：与 HEAD 事实源逐字节一致的镜像算中性（不计入预算），其余算手改
 function partitionGeneratedMirrors(paths) {
   const others = paths.filter((p) => !p.startsWith(MIRROR_PREFIX));
   const mirrors = paths.filter((p) => p.startsWith(MIRROR_PREFIX));
@@ -357,6 +364,7 @@ function partitionGeneratedMirrors(paths) {
 function treeProvenance() {
   const head = gitOut(["rev-parse", "--short", "HEAD"]);
   if (head === null) return { sha: null, dirty: null, bundleDirty: null, bundleDirtyPaths: [] };
+  // 统计命令输出的非空行数；输出为 null 时返回 null
   const count = (out) => (out === null ? null : out.split("\n").filter((l) => l.trim() !== "").length);
   const status = gitOut(["status", "--porcelain"]);
   // -uall：默认会把整目录折成一行，「脏 1 个」实际可能是 200 个文件。
@@ -403,6 +411,7 @@ function builtAtMs(bundler) {
  */
 function newestSourceMs() {
   let max = 0;
+  // 更新待比较的最大源文件修改时间；不存在的文件跳过
   const touch = (p) => {
     try {
       const m = statSync(p).mtimeMs;
@@ -411,6 +420,7 @@ function newestSourceMs() {
       // 目录/文件不存在（例如 fixture 里没有 packages/core）：跳过，不是错误
     }
   };
+  // 判断路径是否为目录；不存在返回 false
   const isDir = (p) => {
     try {
       return statSync(p).isDirectory();
@@ -418,6 +428,7 @@ function newestSourceMs() {
       return false;
     }
   };
+  // 递归遍历目录更新最大修改时间，跳过 node_modules 与隐藏目录；超过 depth 不再深入
   const walk = (dir, depth) => {
     let entries = [];
     try {
@@ -444,6 +455,7 @@ function newestSourceMs() {
 }
 
 const HEADROOM = 1.05;
+// 字节数向上取整到 KiB
 const kibUp = (n) => Math.ceil(n / 1024) * 1024;
 /** 建议阈值口径与文件里历史棘轮一致：实测 ×1.05，向上取整到 KiB */
 const proposedLimit = (bytes) => kibUp(bytes * HEADROOM);
@@ -496,11 +508,13 @@ for (const r of rows) {
   if (r.bytes > limit) violations.push({ ...r, limit });
 }
 
+// 毫秒时间戳转本地时间字符串（刻意用本地时间，与 ls -l 对得上）；null 显示（未知）
 const iso = (ms) => {
   if (ms === null) return "（未知）";
   // 刻意用本地时间：这行要和 `ls -l`、资源管理器里的产物时间对得上，
   // 打印 UTC 会让人以为「构建比源码新」的判断差了 8 小时
   const d = new Date(ms);
+  // 数字补零到两位
   const p = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 };
@@ -576,6 +590,7 @@ function runReport(meta) {
   }
   console.log(`[bundle] 建议基线（只读，不写文件）：apps/web/${distDir}，打包器 ${collected.bundler}`);
   for (const l of meta.lines) console.log(l);
+  // 打印预算报告的一个分组：标题 + 条数 + 逐条格式化输出，空组打印「无」
   const section = (title, items, fmt) => {
     console.log(`\n${title}（${items.length} 条）`);
     if (items.length === 0) console.log("  无");
@@ -666,7 +681,12 @@ function reportSource(fromPath, refuse) {
   };
 }
 
+/**
+ * 入口 --raise：把当前实测包体积写成新的预算基线（写预算文件，危险操作）。
+ * 前置校验：必须带 --reason；来源报告或干净源码 + 新鲜产物，任一不满足拒绝写入退出 2。
+ */
 function runRaise(meta) {
+  // 拒绝 --raise 写入：打印原因并以退出码 2 退出
   const refuse = (msg) => {
     console.error(`[bundle] --raise 拒绝写入：${msg}`);
     process.exit(2);

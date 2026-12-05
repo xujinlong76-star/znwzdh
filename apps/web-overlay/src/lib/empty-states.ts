@@ -64,9 +64,9 @@ export const DIY_EMPTY_COPY: EmptyStateCopy = {
 }
 
 /** 热榜全空的两种成因：从没抓过 vs 抓过但失败且无缓存 */
-export type HotlistEmptyVariant = 'never-fetched' | 'fetch-failed'
+type HotlistEmptyVariant = 'never-fetched' | 'fetch-failed'
 
-export interface HotlistEmptySourceInput {
+interface HotlistEmptySourceInput {
   status: 'ok' | 'stale' | 'empty'
   items: readonly unknown[]
 }
@@ -161,9 +161,9 @@ export function hotlistSourceStatusLabel(status: 'ok' | 'stale' | 'empty'): stri
  * 与源码内联实现的一致性由 `test/first-visit-trust.test.ts` 的源码守卫同步钉住：
  * 两者一起漂移才会红，只改一边就会红——这是本文件在此处的唯一意义。
  */
-export type HomeCategoryEmptyKind = 'none' | 'hidden-all' | 'empty-all'
+type HomeCategoryEmptyKind = 'none' | 'hidden-all' | 'empty-all'
 
-export interface HomeCategoryEmptyInput {
+interface HomeCategoryEmptyInput {
   /** 服务端导航目录降级（loadNavigationCatalog().degraded） */
   degradedCatalog: boolean
   /** 当前工作台下可见分类数（sortedCategories.length） */
@@ -172,6 +172,11 @@ export interface HomeCategoryEmptyInput {
   allCategoriesHidden: boolean
 }
 
+/**
+ * 判定首页分类空态类型：降级或有分类时不展示空态；全隐藏返回 hidden-all，否则 empty-all。
+ * @param input 空态判定输入（是否降级、分类数、是否全隐藏）
+ * @returns 空态类型
+ */
 export function homeCategoryEmptyKind(input: HomeCategoryEmptyInput): HomeCategoryEmptyKind {
   const { degradedCatalog, sortedCategoriesLength, allCategoriesHidden } = input
   // 降级优先：降级时「分类为空」不代表真空，必须交给降级条解释

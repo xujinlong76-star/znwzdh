@@ -35,6 +35,7 @@ interface LeaseHandle {
   degraded: boolean
 }
 
+// 生成新的锁持有者 id：作用域 + 时间戳 + 随机串
 function newLeaseOwner(scope: string): string {
   return `${scope}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
 }
@@ -82,7 +83,7 @@ export async function runPolicyHarvest(
   }
 }
 
-export interface AutonomousCycleOutcome {
+interface AutonomousCycleOutcome {
   ok: boolean
   conflict?: boolean
   attempts?: number
@@ -143,7 +144,7 @@ export async function runAutonomousCycle(options: {
   }
 }
 
-export interface HarvestIndexNowResult {
+interface HarvestIndexNowResult {
   submitted: number
   error?: string
 }

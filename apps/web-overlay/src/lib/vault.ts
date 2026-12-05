@@ -65,6 +65,7 @@ function getCrypto(): typeof globalThis.crypto {
   throw new Error('当前运行环境不支持 Web Cryptography API');
 }
 
+// 十六进制字符串 → 字节数组；非法格式抛错
 function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
   if (typeof hex !== "string" || hex.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(hex)) {
     throw new Error("非法 hex 字符串");
@@ -76,12 +77,14 @@ function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+// 字节数组 → 小写十六进制字符串
 function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes)
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
 }
 
+// Base64 字符串 → 字节数组（Node 用 Buffer，浏览器用 atob）
 function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
   if (typeof Buffer !== "undefined") return new Uint8Array(Buffer.from(b64, "base64"));
   const binary = atob(b64);
@@ -92,6 +95,7 @@ function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+// 字节数组 → Base64 字符串（Node 用 Buffer，浏览器用 btoa）
 function bytesToBase64(bytes: Uint8Array): string {
   if (typeof Buffer !== "undefined") return Buffer.from(bytes).toString("base64");
   let binary = '';

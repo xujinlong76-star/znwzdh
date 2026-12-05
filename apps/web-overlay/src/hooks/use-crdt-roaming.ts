@@ -23,7 +23,7 @@ export type CrdtSyncStatus = 'synced' | 'syncing' | 'offline' | 'error'
 
 const BROADCAST_CHANNEL_NAME = 'navhub-crdt-sync-channel'
 
-export interface UseCrdtRoamingOptions {
+interface UseCrdtRoamingOptions {
   /**
    * false 时不拉取云端、不派发操作（本地 Store 与跨标签页通道仍建，
    * 但不产生任何网络请求）。默认 true：不传参的调用方行为与之前完全一致。
@@ -32,6 +32,12 @@ export interface UseCrdtRoamingOptions {
   enabled?: boolean
 }
 
+/**
+ * CRDT 跨标签页漫游同步：BroadcastChannel 收发操作流，云端合流后得到归约状态。
+ * 初始态为 syncing（引擎尚未完成首次云端合流），避免挂载瞬间谎报已同步。
+ * @param options.enabled 是否启用同步，未启用不拉取、不派发
+ * @returns 同步状态、上次同步时间、归约后的漫游状态与派发操作的 dispatchOp
+ */
 export function useCrdtRoaming({ enabled = true }: UseCrdtRoamingOptions = {}) {
   // 初始态必须是 'syncing' 而不是 'synced'：小药丸整棵子树已是 dynamic，
   // 挂载时引擎尚未完成首次云端合流；初始 'synced' 会在 chunk 到达后的

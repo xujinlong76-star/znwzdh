@@ -40,6 +40,7 @@ const SnapshotPanel = dynamic(
   },
 )
 
+// 横向对比页主体：校验站点 id，匿名用户显示登录墙
 function ComparePageBody() {
   const searchParams = useSearchParams()
   const siteIds = parseCompareSiteIds(searchParams.get('siteIds'))
@@ -151,6 +152,9 @@ function ComparePageBody() {
   )
 }
 
+/**
+ * 横向对比页入口：Suspense 包裹对比主体。
+ */
 export default function ComparePage() {
   return (
     <Suspense fallback={<p className="text-sm text-muted-foreground px-4 py-6">正在加载对照页…</p>}>

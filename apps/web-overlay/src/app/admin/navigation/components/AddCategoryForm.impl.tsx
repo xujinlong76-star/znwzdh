@@ -29,6 +29,11 @@ export interface AddCategoryFormProps {
   onCancel: () => void
 }
 
+/**
+ * 添加/编辑导航分类的表单：标题必填，提交前用 zod 校验。
+ * @param onSubmit 校验通过后提交表单值
+ * @param onCancel 取消编辑
+ */
 export function AddCategoryForm({ defaultValues, onSubmit, onCancel }: AddCategoryFormProps) {
   const { toast } = useToast()
   const form = useForm<z.input<typeof formSchema>>({
@@ -41,6 +46,7 @@ export function AddCategoryForm({ defaultValues, onSubmit, onCancel }: AddCatego
     }
   })
 
+  // 校验表单后调 onSubmit 提交，成功提示并关闭表单
   const handleSubmit = async (values: z.input<typeof formSchema>) => {
     try {
       await onSubmit(formSchema.parse(values));

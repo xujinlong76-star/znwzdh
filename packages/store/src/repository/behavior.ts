@@ -1,5 +1,6 @@
 import type { Repository } from "../repository.ts";
 
+/** 取某身份自 since 起的 click / favorite 事件（附站点类目与标签），供画像与个性化用；默认上限 500。 */
 export async function behaviorEvents(repo: Repository, identity: string, since: number, limit = 500): Promise<Array<{ kind: string; siteId: string; categoryId: string | null; tags: string[]; createdAt: number }>> {
   const tagExpr = repo.db.dialect === "sqlite"
     ? "(SELECT group_concat(t.slug, ',') FROM site_tags st JOIN tags t ON t.id = st.tag_id WHERE st.site_id = e.site_id)"
@@ -24,6 +25,7 @@ export async function behaviorEvents(repo: Repository, identity: string, since: 
     }));
 }
 
+// 某身份的搜索历史总条数
 export async function countSearches(repo: Repository, userId: string): Promise<number> {
   const rows = await repo.raw("SELECT COUNT(*) AS c FROM search_history WHERE user_id = ?", [userId]);
   return Number(rows[0]?.c ?? 0);
@@ -51,6 +53,7 @@ export async function signalCounts(
   };
 }
 
+// 自 since 起各站点的点击次数（siteId → 次数）
 export async function clickCountsSince(repo: Repository, since: number): Promise<Map<string, number>> {
   const rows = await repo.raw(
     "SELECT site_id AS siteid, COUNT(*) AS c FROM events WHERE kind = 'click' AND site_id IS NOT NULL AND created_at >= ? GROUP BY site_id",
@@ -61,6 +64,7 @@ export async function clickCountsSince(repo: Repository, since: number): Promise
   return out;
 }
 
+// 自 since 起各站点的收藏次数（siteId → 次数，未删除的收藏）
 export async function favoriteCountsSince(repo: Repository, since: number): Promise<Map<string, number>> {
   const rows = await repo.raw(
     "SELECT site_id AS siteid, COUNT(*) AS c FROM favorites WHERE created_at >= ? AND deleted_at IS NULL GROUP BY site_id",

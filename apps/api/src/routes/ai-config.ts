@@ -37,6 +37,7 @@ import { identityTrusted, requestIdentityOf, unauthorized, resolveCanonicalIdent
 import { replyQuotaBlocked, reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
 import type { AppContext } from "../context.ts";
 
+// 注册 AI 配置路由：系统 / 用户 LLM 配置、价格、画布生成等（admin 与用户域）
 export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -571,6 +572,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     });
   }
 
+// 从模型输出里抠 JSON：优先取代码块，其次取首尾大括号
   function extractJson(text: string): string {
     const codeBlock = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
     if (codeBlock && codeBlock[1]) return codeBlock[1].trim();

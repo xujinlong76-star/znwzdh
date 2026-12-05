@@ -10,6 +10,7 @@ export const metadata: Metadata = {
   description: '展示资料、身份来源、匿名数据合并结果与账户数据自检。',
 }
 
+// 账户页：渲染账户视图。
 export default function MeAccountPage() {
   return <AccountView />
 }

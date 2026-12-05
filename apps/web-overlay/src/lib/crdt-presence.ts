@@ -27,7 +27,7 @@
 export const PEER_HEARTBEAT_MS = 5_000
 export const PEER_EXPIRY_MS = 15_000
 
-export type CrdtPresenceMessage = {
+type CrdtPresenceMessage = {
   type: string
   clientId?: unknown
   instanceId?: unknown
@@ -41,6 +41,7 @@ export class CrdtPresence {
   /** key：远端标签页的 clientId；value：最近一次见到该标签页的时间戳。 */
   private readonly peers = new Map<string, number>()
 
+  // CRDT 在场状态：记录本端客户端 id，用于区分自己与远端的状态更新
   constructor(selfClientId: string) {
     this.selfClientId = selfClientId
   }

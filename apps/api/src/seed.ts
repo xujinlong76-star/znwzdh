@@ -143,6 +143,12 @@ export interface EcosystemSeedResult {
 /** 只需要这两个方法；用临时库单测时不必造完整仓储 */
 type RelationRepo = Pick<AppContext["repo"], "raw" | "setSiteRelations">;
 
+/**
+ * 播种生态关系：按产品映射写站点关联，已有关系保留，缺源站与悬空目标记入结果。
+ * @param repo 仓库（只需 raw 与 setSiteRelations）
+ * @param sites 全部站点
+ * @returns 写入数、缺失源站、悬空目标与保留数
+ */
 export async function seedEcosystemRelations(
   repo: RelationRepo,
   sites: Array<{ id: string; url: string }>,
@@ -345,6 +351,11 @@ export async function syncSeedCollections(
   return { created, updated, itemsAdded };
 }
 
+/**
+ * 执行种子导入：读种子数据、建上下文、写品牌基线与权威树等全部种子内容。
+ * @param opts.withEmbeddings 是否同时建向量
+ * @returns 种子导入结果
+ */
 export async function runSeed(opts: { withEmbeddings?: boolean } = {}): Promise<SeedResult> {
   const here = dirname(fileURLToPath(import.meta.url));
   const raw = JSON.parse(readFileSync(join(here, "seed-data.json"), "utf8")) as SeedShape;

@@ -20,7 +20,7 @@
  */
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 
-export interface HealthCursorState {
+interface HealthCursorState {
   v: 1
   /** 本轮巡检编号（`hs_` 前缀 + 时间 + 随机） */
   runId: string
@@ -59,10 +59,19 @@ export function flattenVideoItems(data: NavigationData): NavigationSubItem[] {
   return out
 }
 
+/**
+ * 生成新的健康巡检运行 id（hs_ + 时间戳 + 随机串）。
+ * @returns 新的巡检运行 id
+ */
 export function newHealthRunId(): string {
   return `hs_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
 }
 
+/**
+ * 编码健康巡检游标：版本号、运行 id、最后扫到的 id 与已扫数拼成 base64url。
+ * @param state 游标状态
+ * @returns 编码后的游标串
+ */
 export function encodeHealthCursor(state: HealthCursorState): string {
   const json = JSON.stringify({ v: 1, runId: state.runId, lastId: state.lastId, scanned: state.scanned })
   return Buffer.from(json, 'utf8').toString('base64url')
@@ -108,7 +117,7 @@ export function resolveHealthCursorStart(items: NavigationSubItem[], cursor: Hea
   return Math.max(0, cursor.scanned - 1)
 }
 
-export interface HealthPage {
+interface HealthPage {
   /** 本页要探测的条目 */
   page: NavigationSubItem[]
   /** 本页起点下标 */

@@ -49,6 +49,12 @@ interface RecipeScaffoldData {
   model?: string
 }
 
+/**
+ * 架构方案卡片：展示一套技术选型方案的分层工具链、快速启动片段与 SOP 清单。
+ * 支持生成实战 Playbook 并复制或下载；SOP 完成态存 localStorage。
+ * @param recipe 架构方案数据
+ * @returns 方案卡片
+ */
 export function ArchitectureRecipeCard({ recipe }: ArchitectureRecipeCardProps) {
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [scaffoldOpen, setScaffoldOpen] = useState(false)
@@ -72,6 +78,7 @@ export function ArchitectureRecipeCard({ recipe }: ArchitectureRecipeCardProps) 
     }
   }, [recipe.id])
 
+  // 切换某 SOP 步骤的完成态并同步到 localStorage
   const toggleStep = (stepNum: number) => {
     setCompletedSteps((prev) => {
       const next = prev.includes(stepNum) ? prev.filter((s) => s !== stepNum) : [...prev, stepNum]
@@ -84,6 +91,7 @@ export function ArchitectureRecipeCard({ recipe }: ArchitectureRecipeCardProps) 
     })
   }
 
+  // 复制快速启动片段，2 秒后恢复按钮状态
   const handleCopy = async () => {
     if (!recipe.quickStartSnippet) return
     const result = await copyText(recipe.quickStartSnippet)
@@ -91,6 +99,7 @@ export function ArchitectureRecipeCard({ recipe }: ArchitectureRecipeCardProps) 
     setTimeout(() => setCopyState('idle'), 2000)
   }
 
+  // 复制环境变量模板，2 秒后恢复按钮状态
   const handleCopyEnv = async () => {
     if (!scaffoldData?.envTemplate) return
     const result = await copyText(scaffoldData.envTemplate)
@@ -98,6 +107,7 @@ export function ArchitectureRecipeCard({ recipe }: ArchitectureRecipeCardProps) 
     setTimeout(() => setCopyEnvState('idle'), 2000)
   }
 
+  // 复制粘合代码片段，2 秒后恢复按钮状态
   const handleCopyGlue = async () => {
     if (!scaffoldData?.glueCodeSnippet?.content) return
     const result = await copyText(scaffoldData.glueCodeSnippet.content)
@@ -105,6 +115,7 @@ export function ArchitectureRecipeCard({ recipe }: ArchitectureRecipeCardProps) 
     setTimeout(() => setCopyGlueState('idle'), 2000)
   }
 
+  // 按当前脚手架数据生成实战 Playbook 的 Markdown：无数据时返回空串
   const generatePlaybookMarkdown = () => {
     if (!scaffoldData) return ''
     const parts = [
@@ -152,6 +163,7 @@ export function ArchitectureRecipeCard({ recipe }: ArchitectureRecipeCardProps) 
     return parts.join('\n')
   }
 
+  // 复制生成的 Playbook Markdown；无数据时直接返回
   const handleCopyPlaybook = async () => {
     const md = generatePlaybookMarkdown()
     if (!md) return
@@ -160,6 +172,7 @@ export function ArchitectureRecipeCard({ recipe }: ArchitectureRecipeCardProps) 
     setTimeout(() => setCopyPlaybookState('idle'), 2000)
   }
 
+  // 把生成的 Playbook 存为 Markdown 文件下载，文件名按方案标题转义
   const handleDownloadPlaybook = () => {
     const md = generatePlaybookMarkdown()
     if (!md) return
@@ -174,6 +187,7 @@ export function ArchitectureRecipeCard({ recipe }: ArchitectureRecipeCardProps) 
     URL.revokeObjectURL(url)
   }
 
+  // 拉取方案脚手架（环境模板 / 粘合代码 / SOP）：已有数据时只开关折叠
   const handleFetchScaffold = async () => {
     if (scaffoldData) {
       setScaffoldOpen((prev) => !prev)

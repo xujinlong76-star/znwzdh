@@ -30,6 +30,9 @@ const DramaContent = dynamic(
   },
 );
 
+/**
+ * 短剧内容懒加载包装：实际内容在 DramaContent，首屏只留骨架。
+ */
 export function DramaContentLazy({
   sites,
   dramas,

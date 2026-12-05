@@ -31,10 +31,18 @@ const JOB_PROFILE = outboundProfile("probe");
 let queuePromise: Promise<AuditQueue> | null = null;
 let workerRunning = false;
 
+/**
+ * 审计任务队列文件路径：环境变量 NAVHUB_AUDIT_QUEUE_PATH 未设时用 data/audit-jobs.json。
+ * @returns 队列文件的绝对路径
+ */
 export function auditQueuePath(): string {
   return resolve(process.env.NAVHUB_AUDIT_QUEUE_PATH || "data/audit-jobs.json");
 }
 
+/**
+ * 取单例审计队列：首次打开落盘文件，后续调用复用同一实例。
+ * @returns 审计队列实例
+ */
 export function getAuditQueue(): Promise<AuditQueue> {
   const existing = queuePromise;
   if (existing) return existing;

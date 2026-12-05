@@ -36,6 +36,7 @@ const getHotCounts = cache(async (): Promise<{ siteEntries: number; pluginEntrie
   }
 })
 
+// 热榜页元信息：描述含实时站点数（取自 getHotCounts）。
 export async function generateMetadata(): Promise<Metadata> {
   const counts = await getHotCounts()
   const description = counts
@@ -133,6 +134,11 @@ async function loadHot() {
   }
 }
 
+/**
+ * 热榜服务端页：读 ?tab=/?fq=/?domain= 作首帧初值，loadHot 取榜。
+ *
+ * 数据来源：服务端 loadHot（趋势/新站/插件排行）。
+ */
 export default async function HotPage({
   searchParams,
 }: {

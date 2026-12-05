@@ -15,7 +15,7 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { failureToastOptions } from '@/lib/failure-guidance'
 
-export interface PluginReportModalProps {
+interface PluginReportModalProps {
   slug: string
   pluginName: string
   identity?: string
@@ -30,6 +30,15 @@ const COMMON_REASONS = [
   '元数据与实际内容严重不符',
 ]
 
+/**
+ * 举报插件弹窗：选择举报原因并提交。
+ * @param slug 被举报插件的 slug
+ * @param pluginName 被举报插件名
+ * @param identity 当前用户身份
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @returns 举报插件弹窗
+ */
 export function PluginReportModal({
   slug,
   pluginName,
@@ -62,6 +71,7 @@ export function PluginReportModal({
     }
   }
 
+  // 提交举报表单：拦截默认提交后走 submitReport
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     await submitReport()

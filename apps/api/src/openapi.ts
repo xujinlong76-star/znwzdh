@@ -51,7 +51,6 @@ export interface RouteEntry {
 /** 端点中文描述（少量人工标注；未标注的走 URL 段推断） */
 const DESCRIPTIONS: Record<string, string> = {
   "GET /api/health": "健康与能力：模式、capabilities、统计",
-  "POST /api/warmup": "预热 embedding 模型（默认惰性加载）",
   "GET /api/search": "混合检索（四路召回 + RRF）；limit/offset 分页",
   "POST /api/search": "混合检索（JSON 体，与 GET 共用 schema）",
   "GET /api/sites": "站点列表（categoryId/status/limit 过滤，含软删排除）",
@@ -112,6 +111,7 @@ function pathOf(url: string): { template: string; params: string[] } {
 
 const MCP_COMPONENT_PREFIX = "MCP_";
 
+// 生成 OpenAPI 组件 schemas：站点 body、错误信封、MCP 工具输入与 REST 绑定
 function buildComponentSchemas(): {
   schemas: Record<string, unknown>;
   refOf: Map<ZodSchemaLike, string>;
@@ -167,6 +167,11 @@ function queryParametersOf(schema: ZodSchemaLike): Array<Record<string, unknown>
   }));
 }
 
+/**
+ * 按路由表生成 OpenAPI 文档：路径参数、query 参数、请求体与错误响应都从 zod 契约生成。
+ * @param routes 路由表
+ * @returns OpenAPI 文档对象
+ */
 export function buildOpenApiDoc(routes: RouteEntry[]): Record<string, unknown> {
   const paths: Record<string, Record<string, unknown>> = {};
   const { schemas, refOf } = buildComponentSchemas();
@@ -240,6 +245,7 @@ export function buildOpenApiDoc(routes: RouteEntry[]): Record<string, unknown> {
     // 统一指向 ErrorResponse 组件：生成器能把失败分支产出成有类型的 union，
     // 而不是 `unknown`。`error` 字段保留为字符串以兼容存量客户端。
     const errorResponses = operation.responses as Record<string, unknown>;
+  // 生成指向统一 ErrorResponse 组件的错误响应描述
     const errorOf = (description: string) => ({
       description,
       content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } },

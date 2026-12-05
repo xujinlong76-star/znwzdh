@@ -54,12 +54,14 @@ async function loadRescoreModule() {
   }
 }
 
+// 打印用法（--input 必填，--output/--report/--half-life-days 可选）到 stderr。
 function usage() {
   console.error(
     '用法: node scripts/video-rescore-backfill.mjs --input <backup.json> [--output <rescored.json>] [--report <report.json>] [--half-life-days 90]'
   )
 }
 
+// 解析参数：--input/--output/--report/--half-life-days，--help 打印用法退出，未知参数报错退出。
 function parseArgs(argv) {
   const args = {}
   for (let i = 0; i < argv.length; i++) {
@@ -78,6 +80,7 @@ function parseArgs(argv) {
   return args
 }
 
+// 视频重算回填入口：读备份 JSON 按半衰期重算分数，拒绝 --output 与 --input 相同，写出重算结果与报告。
 async function main() {
   const args = parseArgs(process.argv.slice(2))
   if (!args.input) {
@@ -122,6 +125,7 @@ async function main() {
 
   const b = report.qualityBefore
   const a = report.qualityAfter
+  // 众数描述：分数 × 条数（占比），无众数时记“—”。
   const modeShare = (d) =>
     d.mode ? `${d.mode.value} 分 × ${d.mode.count} 条 (${((d.mode.count / d.count) * 100).toFixed(1)}%)` : '—'
   console.log(`[rescore] 共 ${report.total} 条：重算 ${report.rescored} 条，分数变化 ${report.changed} 条，未变 ${report.unchanged} 条，无统计数据 ${report.missingStats} 条`)

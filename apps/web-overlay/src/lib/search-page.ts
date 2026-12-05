@@ -31,6 +31,7 @@ export const SEARCH_MAX_PAGE_LINKS = 5
  */
 export const SEARCH_TAG_MAX_LENGTH = 40
 
+// 取查询参数首值：数组取第 0 项，缺失返回空串
 function first(raw: string | string[] | undefined): string {
   return Array.isArray(raw) ? (raw[0] ?? '') : (raw ?? '')
 }
@@ -56,6 +57,10 @@ export function normalizeSearchTag(raw: string | string[] | undefined): string |
   return tag || null
 }
 
+/**
+ * 搜索结果的最大页码（由最大偏移量与每页条数算出）。
+ * @returns 最大页码
+ */
 export function searchMaxPage(): number {
   return Math.floor(SEARCH_MAX_OFFSET / SEARCH_PAGE_SIZE) + 1
 }
@@ -87,6 +92,11 @@ export function overLimitSearchPage(raw: string | string[] | undefined): number 
  */
 export const SEARCH_CATEGORY_MAX_LENGTH = 64
 
+/**
+ * 规范化搜索分类参数：取首值、截断到上限、去首尾空白。
+ * @param raw 原始分类参数（字符串或字符串数组）
+ * @returns 规范化后的分类名；空值返回 null
+ */
 export function normalizeSearchCategory(raw: string | string[] | undefined): string | null {
   const v = first(raw).trim().slice(0, SEARCH_CATEGORY_MAX_LENGTH).trim()
   return v || null
@@ -223,13 +233,18 @@ const PRICING_VALUE_LABELS: Record<string, string> = {
  * 轴名取中文映射，未知键原样显示 key，不静默吞掉；pricing 的受控值取中文，
  * 其余轴的值原样展示（与 inferredConditionLabels 同口径）。
  */
-export interface SelectedFacetChip {
+interface SelectedFacetChip {
   key: string
   keyLabel: string
   value: string
   valueLabel: string
 }
 
+/**
+ * 把已选的筛选条件转成展示用的标签 chips（键名与取值都配上中文 label）。
+ * @param facets 已选条件：键为筛选维度，值为取值数组
+ * @returns 每个已选取值一张 chip（含键名、键 label、取值、取值 label）
+ */
 export function describeSelectedFacets(facets: Record<string, string[]>): SelectedFacetChip[] {
   const out: SelectedFacetChip[] = []
   for (const [key, values] of Object.entries(facets)) {
@@ -258,6 +273,11 @@ export function relaxedPricingNotice(relaxedFacets?: Record<string, string[]>): 
   return `暂无已标注为「${labels.join('、')}」的站点，已放宽付费条件显示更宽的结果；下面的站点可能包含收费站，请留意各站的付费标注。`
 }
 
+/**
+ * 把推断出的标签、分类与筛选条件拼成展示文案（「标签」「分类」等前缀）。
+ * @param input 推断结果：标签、分类、筛选条件三者可选
+ * @returns 推断条件的展示文案数组
+ */
 export function inferredConditionLabels(input: {
   inferredTag?: string
   inferredCategory?: string

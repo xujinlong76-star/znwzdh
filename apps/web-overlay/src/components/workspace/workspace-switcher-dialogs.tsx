@@ -57,7 +57,7 @@ const DIALOG_ROLE_BADGES: Record<
   viewer: { label: '只读', icon: Eye, color: 'text-muted-foreground bg-muted border-border' },
 }
 
-export interface WorkspaceSwitcherDialogsProps {
+interface WorkspaceSwitcherDialogsProps {
   createOpen: boolean
   onCreateOpenChange: (open: boolean) => void
   editOpen: boolean
@@ -148,6 +148,7 @@ export function WorkspaceSwitcherDialogs({
     }
   }, [manageOpen, activeWs, isAnonymous])
 
+  // 新建工作空间：空名不提交，匿名用户固定 personal 类型
   const handleCreate = async () => {
     if (!newName.trim() || creating) return
     setCreating(true)
@@ -179,6 +180,7 @@ export function WorkspaceSwitcherDialogs({
     }
   }
 
+  // 保存工作空间编辑：默认/预置空间不走服务端保存
   const handleSaveEdit = async () => {
     if (!activeWs || !editName.trim() || savingEdit) return
     setSavingEdit(true)
@@ -207,6 +209,7 @@ export function WorkspaceSwitcherDialogs({
     }
   }
 
+  // 删除工作空间：默认/预置空间不可删，成功后清视图过滤
   const handleDelete = async () => {
     if (!activeWs || activeWs.isDefault || isPresetWorkspaceId(activeWs.id) || deleting) return
     setDeleting(true)
@@ -230,6 +233,7 @@ export function WorkspaceSwitcherDialogs({
     }
   }
 
+  // 邀请成员进当前工作空间：无管理权限不发请求
   const handleInvite = async () => {
     if (!activeWs || !inviteUsername.trim() || !canManage) return
     setInviting(true)
@@ -254,6 +258,7 @@ export function WorkspaceSwitcherDialogs({
     }
   }
 
+  // 从当前工作空间移除成员
   const handleRemoveMember = async (userId: string) => {
     if (!activeWs || !canManage) return
     try {

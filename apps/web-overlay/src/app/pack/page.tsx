@@ -40,6 +40,11 @@ type PackState =
   | { kind: 'error'; reason: string }
   | { kind: 'ready'; parsed: ParsedLinkPack }
 
+/**
+ * 从地址栏 hash 解析链接包内容。
+ *
+ * @returns ready（解析成功）/ error（hash 缺失或解析失败）/ loading（服务端）
+ */
 function readPackFromHash(): PackState {
   if (typeof window === 'undefined') return { kind: 'loading' }
   const hash = window.location.hash
@@ -56,6 +61,11 @@ function readPackFromHash(): PackState {
   return { kind: 'ready', parsed }
 }
 
+/**
+ * 链接包页：解析 hash 里的站点清单，可预览并一键导入收藏。
+ *
+ * 数据来源：地址栏 hash（链接包载荷）；已删站点逐条核对 fetchSite。
+ */
 export default function LinkPackPage() {
   const favorites = useFavorites()
   const [state, setState] = useState<PackState>({ kind: 'loading' })
@@ -67,6 +77,7 @@ export default function LinkPackPage() {
   const [importBusy, setImportBusy] = useState(false)
 
   useEffect(() => {
+    // hash 变化后重读链接包内容。
     const refresh = () => setState(readPackFromHash())
     refresh()
     window.addEventListener('hashchange', refresh)

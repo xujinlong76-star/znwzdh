@@ -27,7 +27,7 @@ export interface VoiceCommandIntent {
   rawText: string
 }
 
-export interface VoiceCommanderListener {
+interface VoiceCommanderListener {
   start: () => boolean
   stop: () => void
   isListening: () => boolean
@@ -45,7 +45,7 @@ export interface VoiceCommanderErrorInfo {
   message: string
 }
 
-export interface VoiceCommanderOptions {
+interface VoiceCommanderOptions {
   onCommand?: (intent: VoiceCommandIntent) => void
   /** 识别器出错时回调（UI 由此恢复按钮状态并提示用户）。 */
   onError?: (info: VoiceCommanderErrorInfo) => void
@@ -87,6 +87,7 @@ export function createVoiceCommander(options?: VoiceCommanderOptions): VoiceComm
 
   let recognition: any = null
 
+  // 清掉待处理的语音重启定时器
   const clearPendingTimers = () => {
     if (restartTimer !== null) {
       clearTimeout(restartTimer)
@@ -106,6 +107,7 @@ export function createVoiceCommander(options?: VoiceCommanderOptions): VoiceComm
     }
   }
 
+  // 安排一次语音识别重启：先清旧定时器，到点且仍在聆听才重起
   const scheduleRestart = (delayMs: number) => {
     clearPendingTimers()
     restartTimer = setTimeout(() => {
@@ -184,12 +186,14 @@ export function createVoiceCommander(options?: VoiceCommanderOptions): VoiceComm
     }
   }
 
+  // 模拟一条语音输入：直接走意图解析并通知全部回调（无真实引擎时测试用）
   const simulateVoiceInput = (text: string) => {
     const intent = parseVoiceCommandIntent(text)
     callbacks.forEach(cb => cb(intent))
   }
 
   return {
+    // 开始语音聆听：已在听直接返回 true，否则清重试计数后启动识别引擎
     start: () => {
       if (!recognition) return false
       // 双重启动守卫：已在听时直接返回 true，不再调 recognition.start()
@@ -203,6 +207,7 @@ export function createVoiceCommander(options?: VoiceCommanderOptions): VoiceComm
       if (!started) listening = false
       return started
     },
+    // 停止语音聆听：清定时器并停识别引擎
     stop: () => {
       listening = false
       recognitionActive = false
@@ -215,9 +220,12 @@ export function createVoiceCommander(options?: VoiceCommanderOptions): VoiceComm
         }
       }
     },
+    // 是否正在聆听
     isListening: () => listening,
+    // 当前浏览器是否提供真实语音识别引擎
     isSupported: () => recognition !== null,
     simulateVoiceInput,
+    // 订阅语音意图：返回取消订阅函数
     onIntent: (cb) => {
       callbacks.add(cb)
       return () => {

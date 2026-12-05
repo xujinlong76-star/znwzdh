@@ -25,6 +25,7 @@ import {
 import { fail, ok, type Handler, type HandlerDeps } from "./shared.ts";
 
 export const algorithmHandlers = {
+// 按查询匹配预设架构配方；无匹配时返回可用配方清单。
   async get_architecture_recipe(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     requireScope(tc, "read");
     const input = GetArchitectureRecipeInput.parse(args ?? {});
@@ -35,6 +36,7 @@ export const algorithmHandlers = {
     return ok({ matched: true, recipe: matched });
   },
 
+// 解析技术对比查询并返回预设对比矩阵；无矩阵时返回提示。
   async compare_technologies(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     requireScope(tc, "read");
     const input = CompareTechnologiesInput.parse(args ?? {});
@@ -45,6 +47,7 @@ export const algorithmHandlers = {
     return ok({ matched: true, matrix });
   },
 
+// 诊断故障站点：只给根因、归档快照与替代推荐，不改数据，并审计。
   async heal_broken_site(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "write");
@@ -87,6 +90,7 @@ export const algorithmHandlers = {
     });
   },
 
+// 在预设技术图上找两项技术间的最短路径。
   async find_tech_path(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     requireScope(tc, "read");
     const input = FindTechPathInput.parse(args ?? {});
@@ -94,6 +98,7 @@ export const algorithmHandlers = {
     return ok({ success: true, ...pathResult });
   },
 
+// 分析一组技术的栈兼容性并返回报告。
   async analyze_stack_compatibility(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     requireScope(tc, "read");
     const input = AnalyzeStackCompatibilityInput.parse(args ?? {});
@@ -101,6 +106,7 @@ export const algorithmHandlers = {
     return ok({ success: true, ...report });
   },
 
+// 对同类目活跃站点聚类：最多取 100 条，按目标簇数分组。
   async cluster_sites(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "read");

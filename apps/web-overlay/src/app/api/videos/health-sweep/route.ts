@@ -31,6 +31,10 @@ function clampInt(raw: number, min: number, max: number, fallback: number): numb
   return Number.isFinite(raw) ? Math.min(max, Math.max(min, Math.floor(raw))) : fallback
 }
 
+/**
+ * GET /api/videos/health-sweep：返回健康巡检调度器状态、断点与指标。
+ * 须管理员身份。
+ */
 export async function GET() {
   const authCheck = await verifyAdminSession()
   if (!authCheck.ok) {
@@ -48,6 +52,10 @@ export async function GET() {
   })
 }
 
+/**
+ * POST /api/videos/health-sweep：手动触发视频健康巡检（可续扫）。
+ * 须管理员身份，已在跑时 409。
+ */
 export async function POST(request: Request) {
   const authCheck = await verifyAdminSession()
   if (!authCheck.ok) {

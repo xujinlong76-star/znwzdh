@@ -64,6 +64,12 @@ export interface FacetBackfillReport {
   bySource: { override: number; rule: number; unknown: number };
 }
 
+/**
+ * 回填站点派生分面：pricing 缺失时按核实表 / 规则推导补写，platform 缺失补 web；已有标注跳过。
+ * @param ctx 应用上下文
+ * @param sites 待回填站点
+ * @returns 扫描 / 补写 / 跳过统计与值分布
+ */
 export async function backfillDerivedFacets(
   ctx: AppContext,
   sites: FacetBackfillSite[],

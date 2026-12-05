@@ -1,6 +1,6 @@
-export type PomodoroPhase = 'work' | 'short_break' | 'long_break'
+type PomodoroPhase = 'work' | 'short_break' | 'long_break'
 
-export interface PomodoroConfig {
+interface PomodoroConfig {
   workDurationSec: number // e.g. 25 * 60 = 1500s
   shortBreakDurationSec: number // e.g. 5 * 60 = 300s
   longBreakDurationSec: number // e.g. 15 * 60 = 900s
@@ -17,7 +17,7 @@ export interface PomodoroState {
   totalFocusedMinutes: number
 }
 
-export interface ErgonomicTip {
+interface ErgonomicTip {
   title: string
   instruction: string
   durationSec: number
@@ -76,6 +76,7 @@ export class PomodoroSessionManager {
   private state: PomodoroState
   private listeners = new Set<(state: PomodoroState) => void>()
 
+  // 番茄钟引擎的构造：合并传入配置，其余用默认时长（25/5/15 分钟），初始为工作阶段
   constructor(initialConfig?: Partial<PomodoroConfig>) {
     this.config = {
       workDurationSec: 25 * 60,
@@ -96,24 +97,29 @@ export class PomodoroSessionManager {
     }
   }
 
+  // 返回番茄钟当前状态的副本
   getState(): PomodoroState {
     return { ...this.state }
   }
 
+  // 返回番茄钟配置的副本
   getConfig(): PomodoroConfig {
     return { ...this.config }
   }
 
+  // 开始番茄钟计时并通知监听方
   start(): void {
     this.state.isRunning = true
     this.emit()
   }
 
+  // 暂停番茄钟计时并通知监听方
   pause(): void {
     this.state.isRunning = false
     this.emit()
   }
 
+  // 重置番茄钟：回到工作阶段、恢复工作时长并通知监听方
   reset(): void {
     this.state.isRunning = false
     this.state.phase = 'work'
@@ -121,6 +127,7 @@ export class PomodoroSessionManager {
     this.emit()
   }
 
+  // 番茄钟走一秒：倒计时减一，工作阶段每满 1 分钟累计专注分钟；到点切换工作/休息阶段
   tickSecond(): void {
     if (!this.state.isRunning) return
 
@@ -150,6 +157,7 @@ export class PomodoroSessionManager {
     return () => this.listeners.delete(cb)
   }
 
+  // 把当前番茄钟状态广播给全部监听方
   private emit(): void {
     const copy = this.getState()
     this.listeners.forEach(cb => cb(copy))

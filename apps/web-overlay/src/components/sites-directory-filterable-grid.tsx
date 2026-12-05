@@ -47,6 +47,15 @@ interface SitesDirectoryFilterableGridProps {
   failed: boolean
 }
 
+/**
+ * 站点目录可筛选网格：支持搜索过滤的站点目录。
+ * @param initialSites 初始站点
+ * @param searchableSites 可搜索站点
+ * @param totalSites 站点总数
+ * @param truncated 是否截断
+ * @param failed 是否加载失败
+ * @returns 站点目录网格
+ */
 export function SitesDirectoryFilterableGrid({
   initialSites,
   searchableSites,

@@ -16,6 +16,14 @@ interface VideoSlideDeckViewerProps {
   videoTitle?: string
 }
 
+/**
+ * 视频课件查看器：把章节转成幻灯片快照，按播放进度高亮。
+ * @param chapters 视频章节
+ * @param currentSec 当前秒数
+ * @param onSeek 跳到指定秒数回调
+ * @param videoTitle 视频标题
+ * @returns 课件查看器
+ */
 export function VideoSlideDeckViewer({
   chapters = [],
   currentSec,
@@ -85,6 +93,7 @@ export function VideoSlideDeckViewer({
     return active
   }, [slides, currentSec])
 
+  // 导出课件大纲与幻灯片索引为 Markdown 文件
   const handleExportSlideOutline = () => {
     let md = `# ${videoTitle} - 课件大纲与幻灯片索引\n\n`
     md += `生成时间: ${new Date().toLocaleString(undefined, { timeZone: 'Asia/Shanghai' })}\n`

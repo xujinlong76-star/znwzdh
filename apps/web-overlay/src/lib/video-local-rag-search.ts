@@ -1,6 +1,6 @@
 import type { VideoTranscriptItem } from '@/types/navigation'
 
-export interface VectorDocumentChunk {
+interface VectorDocumentChunk {
   id: string
   startSec: number
   endSec: number
@@ -68,6 +68,7 @@ export function cosineSimilarity(vecA: number[], vecB: number[]): number {
 export class VideoLocalRagStore {
   private chunks: VectorDocumentChunk[] = []
 
+  // 给字幕建本地稀疏向量索引：每条字幕生成向量块供检索
   indexTranscripts(transcripts: VideoTranscriptItem[]): void {
     this.chunks = transcripts.map((t) => ({
       id: t.id,
@@ -79,6 +80,7 @@ export class VideoLocalRagStore {
     }))
   }
 
+  // 给字幕加一条代码片段索引：代码文本生成向量，类别记 code，时长窗口 60 秒
   addCodeSnippet(id: string, timeSec: number, codeText: string): void {
     this.chunks.push({
       id,
@@ -90,6 +92,12 @@ export class VideoLocalRagStore {
     })
   }
 
+  /**
+   * 在字幕/代码索引里检索最相关的前 N 段：余弦相似度排序，附跳转或复制建议。
+   * @param query 查询文本
+   * @param topK 返回条数，默认 3
+   * @returns 检索结果（含命中块、相似度与建议文案）
+   */
   search(query: string, topK: number = 3): RagSearchResult[] {
     const queryVec = generateSparseEmbedding(query)
     const results: Array<{ chunk: VectorDocumentChunk; sim: number }> = []

@@ -1,6 +1,6 @@
 import type { VideoTranscriptItem } from '@/types/navigation'
 
-export interface BilingualTranscriptLine {
+interface BilingualTranscriptLine {
   id: string
   startSec: number
   endSec: number

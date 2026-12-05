@@ -2,6 +2,10 @@ import { NextResponse } from 'next/server';
 import { sanitizeForwardedFor } from '@/lib/hub-proxy';
 import { buildPinnedHubUrl, guardedFetch, hubGuardOptions, SsrfBlockedError } from '@/lib/ssrf-guard';
 
+/**
+ * GET /api/search：转发站内搜索到中枢。
+ * host 钉死 + guardedFetch 防 SSRF。
+ */
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
 

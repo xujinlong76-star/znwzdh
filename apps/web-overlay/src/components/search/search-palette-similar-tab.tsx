@@ -66,6 +66,7 @@ export const SIMILAR_QUICK_SEEDS = [
   { label: '免费图床', q: '免费图床' },
 ]
 
+// 取 URL 主机名并去 www 前缀，解析失败返回原串
 function safeHostname(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./, '')
@@ -74,6 +75,7 @@ function safeHostname(url: string): string {
   }
 }
 
+// 读最近的找相似查询历史：解析失败或服务端渲染返回空数组
 function readRecentHistory(): string[] {
   if (typeof window === 'undefined') return []
   try {
@@ -88,6 +90,7 @@ function readRecentHistory(): string[] {
   }
 }
 
+// 写最近的找相似查询历史：只留最近 N 条，隐私模式静默忽略
 function writeRecentHistory(items: string[]) {
   if (typeof window === 'undefined') return
   try {
@@ -97,6 +100,7 @@ function writeRecentHistory(items: string[]) {
   }
 }
 
+// 按相似度百分比取徽章配色、环形进度颜色与文案
 function similarityTone(percent: number): {
   badge: string
   stroke: string
@@ -130,6 +134,7 @@ function similarityTone(percent: number): {
   }
 }
 
+// 迷你相似度圆环：按百分比画 SVG 进度环
 function MiniSimilarityRing({ percent, strokeClass }: { percent: number; strokeClass: string }) {
   const r = 13
   const c = 2 * Math.PI * r
@@ -156,7 +161,7 @@ function MiniSimilarityRing({ percent, strokeClass }: { percent: number; strokeC
   )
 }
 
-export interface SearchPaletteSimilarTabProps {
+interface SearchPaletteSimilarTabProps {
   query: string
   onQueryChange: (next: string) => void
   /** 外部（例如按 Enter 或跨模式跳转）触发的查询指令 */
@@ -168,6 +173,17 @@ export interface SearchPaletteSimilarTabProps {
   onClosePanel: () => void
 }
 
+/**
+ * 搜索面板找相似页签：按描述找相似站点，支持实时候选键盘选择。
+ * @param query 当前查询
+ * @param onQueryChange 查询变化回调
+ * @param submitRequest 外部触发的查询指令
+ * @param keyNavRef 父输入框透传的键盘漫游句柄
+ * @param onSwitchToAi 切到 AI 找站的回调
+ * @param onOpenExpandedDialog 打开展开弹窗的回调
+ * @param onClosePanel 关闭面板的回调
+ * @returns 找相似页签
+ */
 export function SearchPaletteSimilarTab({
   query,
   onQueryChange,

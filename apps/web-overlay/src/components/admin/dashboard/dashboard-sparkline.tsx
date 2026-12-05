@@ -43,6 +43,15 @@ const COLOR_MAP = {
   },
 }
 
+/**
+ * 迷你折线图：把一组数值画成带渐变面积的 SVG 折线，用于看板指标旁的趋势速览。
+ * 少于 2 个点时补 0 兜底，避免除零；空数据不抛错。
+ * @param data 数值序列
+ * @param color 配色键，默认 indigo
+ * @param width 画布宽，默认 120
+ * @param height 画布高，默认 36
+ * @returns SVG 迷你折线图
+ */
 export function DashboardSparkline({
   data,
   color = 'indigo',

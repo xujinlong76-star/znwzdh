@@ -107,6 +107,11 @@ const FRONTEND_PATH_FILES = new Set([
   "scripts/check-frontend-typecheck.mjs",
 ]);
 
+/**
+ * 判断文件是否为前端路径：精确文件或指定前缀。
+ * @param file 文件路径
+ * @returns 前端路径返回 true
+ */
 export function isFrontendPath(file) {
   const normalized = String(file).split("\\").join("/");
   if (FRONTEND_PATH_FILES.has(normalized)) return true;
@@ -235,6 +240,7 @@ export function pairMirrorDrift(entries) {
   return drift.sort();
 }
 
+// 指定路径相对 HEAD 是否有差异：git diff 退出码 1 表示脏；其它错误（如 128）不按干净处理，直接抛。
 function isDirty(paths) {
   try {
     execFileSync("git", ["diff", "--quiet", "HEAD", "--", ...paths], { stdio: "ignore" });
@@ -246,14 +252,17 @@ function isDirty(paths) {
   }
 }
 
+// 用当前 node 跑一个脚本，输出直接继承；失败即抛，挡住推送。
 function runNode(args) {
   execFileSync(process.execPath, args, { stdio: "inherit" });
 }
 
+// 契约门禁：REST 契约类型与实现一致才放行（--check 只校验不生成）。
 function runContractGate() {
   runNode(["scripts/generate-rest-contract-types.mjs", "--check"]);
 }
 
+// 作用域门禁：跑路由策略测试；vitest 入口缺失时直接报错，不做“没跑就算过”的降级。
 function runScopeGate() {
   const vitestEntry = resolve("node_modules/vitest/vitest.mjs");
   if (!existsSync(vitestEntry)) {
@@ -262,6 +271,7 @@ function runScopeGate() {
   runNode([vitestEntry, "run", "apps/api/test/route-policy.test.ts", "--reporter=dot"]);
 }
 
+// 客户端引用图门禁：查客户端代码的 node 导入边界。
 function runClientGraphGate() {
   runNode(["scripts/check-client-node-imports.mjs"]);
 }
@@ -475,6 +485,7 @@ function runFrontendTypecheckGate() {
   }
 }
 
+// core 镜像门禁：以与上游的 merge-base 为基线，核对 packages/core 与 overlay 的镜像一致性。
 function runCoreMirrorGate() {
   const baseline = upstreamBaseline();
   const args = ["scripts/check-core-mirrors.mjs"];
@@ -510,6 +521,7 @@ function lsTreeMirrorEntries(ref) {
     });
 }
 
+// 测试镜像配对门禁：overlay/test 与 web/test 须成对出现；基线上已有的漂移放行，只拦本次新增的。
 function runTestMirrorPairGate() {
   const atHead = pairMirrorDrift(lsTreeMirrorEntries("HEAD"));
   const baseline = upstreamBaseline();
@@ -583,6 +595,7 @@ export function hasImpl(gateId) {
   return Boolean(RUNNERS[gateId] && FIX_HINTS[gateId]);
 }
 
+// pre-push 入口：按改动情况排门禁逐个跑；NAVHUB_SKIP_PREPUSH=1 全部跳过，任一门禁失败即挡住推送。
 function main() {
   if (process.env.NAVHUB_SKIP_PREPUSH === "1") {
     console.log("[pre-push-gates] NAVHUB_SKIP_PREPUSH=1，跳过");

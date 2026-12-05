@@ -20,10 +20,20 @@ export interface VideoCursor {
   id: string
 }
 
+/**
+ * 编码视频分页游标：采集时间与 id 拼成 base64url。
+ * @param cursor 分页游标（采集时间与条目 id）
+ * @returns 编码后的游标串
+ */
 export function encodeVideoCursor(cursor: VideoCursor): string {
   return Buffer.from(`${cursor.harvestedAt}:${cursor.id}`, 'utf8').toString('base64url')
 }
 
+/**
+ * 解码视频分页游标：base64url 解出采集时间与 id。
+ * @param raw 编码后的游标串
+ * @returns 分页游标；空值、格式错误或字段非法返回 null
+ */
 export function decodeVideoCursor(raw: string | null): VideoCursor | null {
   if (!raw) return null
   try {
@@ -45,6 +55,7 @@ export function pageCategoryByCursor(
   cursor: VideoCursor | null,
   limit: number,
 ): { category: NavigationItem; nextCursor: VideoCursor | null } {
+  // 取视频条目的排序键：采集时间，缺失按 0 计
   const sortKey = (item: NavigationSubItem) => item.videoConfig?.harvestedAt ?? 0
   const sorted = [...(cat.items || [])].sort((a, b) => {
     const diff = sortKey(b) - sortKey(a)

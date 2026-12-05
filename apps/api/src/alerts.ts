@@ -24,6 +24,11 @@ export interface WebhookAlertPayload {
   at: number;
 }
 
+/**
+ * 把 webhook 超时钳制到 1 秒到 30 秒之间；非法输入回退 5000 毫秒。
+ * @param ms 期望的超时毫秒数
+ * @returns 钳制后的超时毫秒数
+ */
 export function clampWebhookTimeout(ms: unknown): number {
   const n = typeof ms === "number" && Number.isFinite(ms) ? ms : 5000;
   return Math.min(Math.max(n, 1000), 30_000);
@@ -90,10 +95,12 @@ export class MemoryAlertDeduper implements AlertDeduper {
   private readonly windowMs: number;
   private readonly entries = new Map<string, number>();
 
+  // 去重窗口下限 1 毫秒，避免窗口为 0 导致每次都放行
   constructor(windowMs = ALERT_DEDUPE_WINDOW_MS) {
     this.windowMs = Math.max(1, windowMs);
   }
 
+  // 占位：窗口内重复出现返回 false；首次出现登记并返回 true，超 1000 条时清理过期条目
   async claim(key: string, now: number): Promise<boolean> {
     const last = this.entries.get(key);
     if (last !== undefined && now - last < this.windowMs) return false;
@@ -106,6 +113,7 @@ export class MemoryAlertDeduper implements AlertDeduper {
     return true;
   }
 
+  // 删除该键的占位记录，投递失败后允许下一轮重新投递
   async release(key: string): Promise<void> {
     this.entries.delete(key);
   }
@@ -113,6 +121,7 @@ export class MemoryAlertDeduper implements AlertDeduper {
 
 const defaultDeduper = new MemoryAlertDeduper();
 
+// 单次 webhook 投递：超时可中断，2xx 才算送达，任何失败都返回 false 不抛错
 async function postOnce(
   url: string,
   message: string,
@@ -145,6 +154,15 @@ async function postOnce(
   }
 }
 
+/**
+ * 带去重与重试的 webhook 告警投递：先占坑再投递，失败重试最多 3 次，仍失败则释放占位。
+ * @param url 告警接收地址（仅 http/https）
+ * @param message 人类可读的一句话
+ * @param detail 失败详情（kind / attempts / error）
+ * @param timeoutMs 单次投递超时毫秒数，默认 5000
+ * @param deduper 去重器，默认进程内实现
+ * @returns 投递成功返回 true；重复告警被去重也返回 true；URL 非法或重试耗尽返回 false
+ */
 export async function sendWebhookAlert(
   url: string,
   message: string,

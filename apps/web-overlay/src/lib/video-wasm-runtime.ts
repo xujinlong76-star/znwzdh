@@ -10,30 +10,36 @@ export interface ExecutionResult {
 export class VirtualFS {
   private files = new Map<string, string>()
 
+  // WASM 运行时的构造：传入初始文件，未传为空文件系统
   constructor(initialFiles: Record<string, string> = {}) {
     for (const [k, v] of Object.entries(initialFiles)) {
       this.files.set(k, v)
     }
   }
 
+  // 写 WASM 虚拟文件
   writeFile(path: string, content: string): void {
     this.files.set(path, content)
   }
 
+  // 读 WASM 虚拟文件内容；不存在返回 undefined
   readFile(path: string): string | undefined {
     return this.files.get(path)
   }
 
+  // 判断 WASM 虚拟文件是否存在
   exists(path: string): boolean {
     return this.files.has(path)
   }
 
+  // 列出 WASM 虚拟文件路径：传前缀只列该前缀下的文件
   listFiles(prefix?: string): string[] {
     const all = Array.from(this.files.keys())
     if (!prefix) return all
     return all.filter(k => k.startsWith(prefix))
   }
 
+  // 删 WASM 虚拟文件；删掉返回 true，不存在返回 false
   deleteFile(path: string): boolean {
     return this.files.delete(path)
   }

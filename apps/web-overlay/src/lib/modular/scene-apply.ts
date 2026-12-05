@@ -53,7 +53,7 @@ export interface SceneApplyDeps {
   themeDeps?: ThemeEnsureDeps
 }
 
-export interface SceneSwitchPreview {
+interface SceneSwitchPreview {
   ok: boolean
   scene: UserScene
   /** 清洗后的布局（预检通过时） */
@@ -346,7 +346,7 @@ export function sceneSwitchSuccessText(sceneName: string, summary: NonNullable<S
  * 删除当前生效场景的回落链
  * ------------------------------------------------------------------ */
 
-export type DeleteFallback =
+type DeleteFallback =
   | { kind: 'switch-to-default'; scene: UserScene }
   | { kind: 'restore-backup'; backup: LastSwitchBackup }
   | { kind: 'stay-put' }
@@ -375,15 +375,17 @@ export function deleteActiveSceneFallback(
 
 let registeredSiteIndex: Map<string, SceneSiteEntry> = new Map()
 
+// 注册场景站点索引（id → 标题 + 所属分类），供场景切换时查站点归属
 export function registerSceneSiteIndex(index: Map<string, SceneSiteEntry>): void {
   registeredSiteIndex = index
 }
 
+// 取已注册的场景站点索引
 export function getRegisteredSceneSiteIndex(): Map<string, SceneSiteEntry> {
   return registeredSiteIndex
 }
 
-export interface SceneSiteCategoryLike {
+interface SceneSiteCategoryLike {
   id: string
   items?: Array<{ id: string; title: string }>
   subCategories?: Array<{ items?: Array<{ id: string; title: string }> }>
@@ -398,6 +400,7 @@ export function buildSceneSiteIndex(
   customCategories: Array<{ id: string; items?: Array<{ id: string; title: string }> }> = [],
 ): Map<string, SceneSiteEntry> {
   const index = new Map<string, SceneSiteEntry>()
+  // 把一批站点去重后加入场景站点索引（已在索引中的跳过）
   const add = (categoryId: string, items?: Array<{ id: string; title: string }>) => {
     for (const item of items ?? []) {
       if (!item?.id || index.has(item.id)) continue

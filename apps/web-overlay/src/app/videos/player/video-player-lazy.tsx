@@ -25,6 +25,7 @@ const VideoPlayerPage = dynamic(
   },
 )
 
+// 视频播放器懒加载包装：首屏只渲染骨架，播放器按需加载。
 export function VideoPlayerPageLazy({
   initialVideo,
   faviconUrl,

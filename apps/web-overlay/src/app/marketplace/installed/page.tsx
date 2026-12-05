@@ -74,6 +74,11 @@ import {
 
 type KindTab = 'all' | 'theme' | 'search-pack' | 'site-pack' | 'workspace-preset' | 'bundle'
 
+/**
+ * 已安装插件页：列表、主题启用/重置、升级、卸载与批量更新。
+ *
+ * 数据来源：客户端 fetchInstalledPlugins（按浏览器身份取已装列表）。
+ */
 export default function InstalledPluginsPage() {
   const [items, setItems] = useState<HubPluginInstalledItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -102,6 +107,7 @@ export default function InstalledPluginsPage() {
     setActionRetry(retry ? () => retry : null)
   }
 
+  // 关闭操作结果横幅。
   const dismissActionMessage = () => {
     setActionMessage(null)
     setActionRetry(null)
@@ -143,10 +149,12 @@ export default function InstalledPluginsPage() {
   useEffect(() => {
     void loadData()
 
+    // 主题变化事件后刷新当前主题状态。
     const onThemeChange = () => {
       setActiveThemeState(getActiveTheme())
       setThemeSuspended(isThemeSuspended())
     }
+    // 搜索引擎变化事件后刷新已装搜索引擎列表。
     const onSearchChange = () => setSearchEngines(getAllSearchEngines())
     window.addEventListener('navhub_theme_changed', onThemeChange)
     window.addEventListener('navhub_search_engines_changed', onSearchChange)
@@ -156,6 +164,7 @@ export default function InstalledPluginsPage() {
     }
   }, [loadData])
 
+  // 激活已装主题：取清单 payload 后应用，深色下只保存不注入。
   const handleActivateTheme = async (item: HubPluginInstalledItem) => {
     if (activatingThemeSlug === item.slug) return
     setActivatingThemeSlug(item.slug)
@@ -190,6 +199,7 @@ export default function InstalledPluginsPage() {
     }
   }
 
+  // 恢复系统默认主题。
   const handleResetTheme = () => {
     resetTheme()
     setActiveThemeState(null)
@@ -235,6 +245,7 @@ export default function InstalledPluginsPage() {
     }
   }
 
+  // 升级单个插件：成功后提示邀评并重载列表。
   const handleUpgrade = async (item: HubPluginInstalledItem) => {
     setUpgradingSlug(item.slug)
     try {
@@ -293,6 +304,7 @@ export default function InstalledPluginsPage() {
     }
   }
 
+  // 卸载插件：站点包一并软删站点，主题/搜索包同步清理。
   const handleUninstall = async (item: HubPluginInstalledItem) => {
     const removeSites = item.kind === 'site-pack'
     const message = removeSites

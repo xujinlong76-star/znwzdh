@@ -25,6 +25,11 @@ export function usableCrumbs(items: Crumb[]): Crumb[] {
     .filter((c) => c.label && c.path)
 }
 
+/**
+ * 面包屑导航：展示当前路径层级，末级为当前页（不可点），其余为链接。
+ * @param items 面包屑项（路径与文案）
+ * @returns 面包屑导航；无可用项时返回 null
+ */
 export function BreadcrumbTrail({
   items,
   className,

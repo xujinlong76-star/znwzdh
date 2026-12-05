@@ -45,14 +45,21 @@ export async function generateStaticParams() {
   return []
 }
 
+// 公开导航页 canonical 路径（slug 编码）。
 function pubCanonical(slug: string): string {
   return `/pub/${encodeURIComponent(slug)}`
 }
 
+// 取公开导航页详情（中枢 /api/public-pages/<slug>，60s 缓存）。
 async function loadPublicPage(slug: string) {
   return hubGetProbe<PublicPageDetail>('/api/public-pages/' + encodeURIComponent(slug), 60)
 }
 
+/**
+ * 公开导航页元信息：标题与描述取自分享页本身，失败给通用兜底。
+ *
+ * 数据来源：loadPublicPage；404 判定放 metadata 管线（渲染体抛 notFound 会被 error 边界吞成 200）。
+ */
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug)
@@ -93,6 +100,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   }
 }
 
+/**
+ * 公开导航页服务端页：只读展示他人分享的站点清单，无需登录。
+ *
+ * 数据来源：loadPublicPage；miss 时 404，失败时给可重试的空态。
+ */
 export default async function PublicPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug)

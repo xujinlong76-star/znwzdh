@@ -5,6 +5,10 @@ import type { NavigationData, NavigationItem } from '@/types/navigation'
 
 export const runtime = 'nodejs'
 
+/**
+ * PUT /api/extension/[id]：更新指定导航项（子分类按 id 合并）。
+ * 须管理员身份，写回仓库 navigation.json。
+ */
 export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }

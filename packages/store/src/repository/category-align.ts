@@ -76,6 +76,7 @@ interface CategoryRow {
   parentId: string | null;
 }
 
+// 全量取类目 id / slug / 父级（对齐解析用）
 async function loadCategories(repo: Repository): Promise<CategoryRow[]> {
   const rows = (await repo.raw("SELECT id, slug, parent_id FROM categories")) as Array<Record<string, unknown>>;
   return rows.map((r) => ({
@@ -85,12 +86,14 @@ async function loadCategories(repo: Repository): Promise<CategoryRow[]> {
   }));
 }
 
+// 按 slug 解析目标类目：先按 registryId 匹配 id，再按 slug 忽略大小写匹配
 function resolveCategory(cats: CategoryRow[], slug: string): CategoryRow | undefined {
   const byRegId = cats.find((c) => c.id === registryId(slug));
   if (byRegId) return byRegId;
   return cats.find((c) => c.slug.toLowerCase() === slug.toLowerCase());
 }
 
+/** 把种子站迁回策展类目：id 优先、规范化 URL 次之匹配；只写 category_id；目标为根时跳过；已对齐不写；返回回滚快照。 */
 export async function alignSiteCategories(
   repo: Repository,
   entries: CategoryAlignEntry[],
@@ -114,6 +117,7 @@ export async function alignSiteCategories(
   let cats = await loadCategories(repo);
   const knownCatIds = new Set(cats.map((c) => c.id));
   const createdCategoryIds: string[] = [];
+// 刷新类目缓存并记下本次新建的类目 id（供回滚快照）
   const noteCreated = async () => {
     cats = await loadCategories(repo);
     for (const c of cats) {

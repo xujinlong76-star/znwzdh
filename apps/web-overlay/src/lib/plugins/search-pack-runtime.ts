@@ -85,6 +85,10 @@ export const DEFAULT_SEARCH_ENGINES: InstalledSearchEngine[] = [
   },
 ]
 
+/**
+ * 读出用户自定义的搜索引擎列表（localStorage）。
+ * @returns 自定义引擎数组；服务端渲染、无数据或解析失败时返回空数组
+ */
 export function getCustomSearchEngines(): InstalledSearchEngine[] {
   if (typeof window === 'undefined') return []
   try {
@@ -97,6 +101,11 @@ export function getCustomSearchEngines(): InstalledSearchEngine[] {
   }
 }
 
+/**
+ * 保存用户自定义搜索引擎列表到 localStorage，并广播引擎变更事件。
+ * @param engines 要保存的自定义引擎数组
+ * @returns 无返回值；服务端渲染或存储受限时静默跳过
+ */
 export function saveCustomSearchEngines(engines: InstalledSearchEngine[]): void {
   if (typeof window === 'undefined') return
   try {
@@ -112,6 +121,10 @@ export function isBuiltinSearchEngine(engine: InstalledSearchEngine): boolean {
   return engine.builtin === true
 }
 
+/**
+ * 合并内置与自定义搜索引擎：同前缀的自定义引擎覆盖内置项，内置项标记 builtin。
+ * @returns 内置引擎在前、自定义引擎在后的完整列表
+ */
 export function getAllSearchEngines(): InstalledSearchEngine[] {
   const custom = getCustomSearchEngines()
   const customPrefixes = new Set(custom.map((e) => e.prefix.toLowerCase()))
@@ -158,7 +171,7 @@ export function unregisterSearchPackEngines(slug: string): void {
   saveCustomSearchEngines(getCustomSearchEngines().filter((e) => e.pluginSlug !== slug))
 }
 
-export interface MatchSearchResult {
+interface MatchSearchResult {
   matched: boolean
   prefix?: string
   keyword?: string
@@ -166,6 +179,12 @@ export interface MatchSearchResult {
   directUrl?: string
 }
 
+/**
+ * 匹配搜索快捷方式：以 ! 开头的查询按前缀找到对应搜索引擎并拼出直达链接。
+ * @param query 用户输入的查询（须以 ! 前缀开头）
+ * @param engines 候选引擎列表，默认取全部内置加自定义引擎
+ * @returns 命中时返回前缀、关键词、目标引擎与直达链接，未命中返回 matched: false
+ */
 export function matchSearchShortcut(
   query: string,
   engines: InstalledSearchEngine[] = getAllSearchEngines()

@@ -259,6 +259,12 @@ export interface SseHeartbeat {
   stop(): void;
 }
 
+/**
+ * 启动 SSE 心跳：定时写注释帧保活，返回带 stop 的控制器。
+ * @param writeComment 写注释帧的回调
+ * @param intervalMs 心跳间隔毫秒，默认 10000
+ * @returns 心跳控制器
+ */
 export function startSseHeartbeat(
   writeComment: (text: string) => void,
   intervalMs = 10_000,
@@ -270,6 +276,7 @@ export function startSseHeartbeat(
   }, intervalMs);
   timer.unref?.();
   return {
+    // 停心跳：清定时器（幂等）
     stop() {
       if (stopped) return;
       stopped = true;
@@ -349,6 +356,11 @@ export function canSeeUnpublishedSites(
   return false;
 }
 
+/**
+ * 安全解码 URL 参数：解码失败返回原文。
+ * @param raw 原始参数
+ * @returns 解码后参数
+ */
 export function safeDecodeParam(raw: string): string {
   try {
     return decodeURIComponent(raw);
@@ -370,6 +382,11 @@ export function isSafeAvatarUrl(raw: string): boolean {
   }
 }
 
+/**
+ * 取请求身份：从 userId / anonId 头或令牌解析。
+ * @param req 请求
+ * @returns 身份标识或 null
+ */
 export function identityOf(req: {
   query: Record<string, unknown>;
   body: unknown;
@@ -473,6 +490,12 @@ export function userDomainWriteAllowed(
   return domain === "favorites" && scopes.includes("favorites");
 }
 
+/**
+ * 判定请求身份是否可信：配了 identitySecret 全信，否则按令牌作用域判定。
+ * @param ctx 应用上下文
+ * @param req 请求
+ * @returns 是否可信
+ */
 export function identityTrusted(
   ctx: AppContext,
   req: { auth?: { kind?: string; ownerIdentity?: string | null } },

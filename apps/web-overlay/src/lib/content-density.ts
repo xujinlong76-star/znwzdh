@@ -27,14 +27,25 @@ const CONTENT_TO_CARD_DENSITY: Record<ContentDensity, CardDensityMode> = {
   spacious: 'minimal',
 }
 
+/**
+ * 卡片密度换内容密度：dense/comfortable/spacious 的映射表，未知值回默认。
+ * @param mode 卡片密度档位
+ * @returns 对应的内容密度
+ */
 export function contentDensityOf(mode: CardDensityMode): ContentDensity {
   return CARD_DENSITY_TO_CONTENT[mode] ?? DEFAULT_CONTENT_DENSITY
 }
 
+/**
+ * 内容密度换卡片密度：反向映射表，未知值回用户设置的默认卡片密度。
+ * @param density 内容密度
+ * @returns 对应的卡片密度档位
+ */
 export function cardDensityOf(density: ContentDensity): CardDensityMode {
   return CONTENT_TO_CARD_DENSITY[density] ?? DEFAULT_USER_SETTINGS.cardDensity
 }
 
+// 未知值是否为合法的内容密度（dense/comfortable/spacious 三档之一）
 export function isContentDensity(value: unknown): value is ContentDensity {
   return value === 'dense' || value === 'comfortable' || value === 'spacious'
 }

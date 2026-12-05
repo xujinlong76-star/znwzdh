@@ -1,6 +1,11 @@
 import type { SiteConfig, SiteInfo } from '@/types/site'
 import type { NavigationData, NavigationDataRaw, NavigationItem, NavigationSubItem, NavigationSubItemRaw, VideoConfig } from '@/types/navigation'
 
+/**
+ * 处理单条站点原始数据：主题与链接打开方式只认白名单值，非法值回退默认值（system / _blank）。
+ * @param siteDataRaw 站点原始数据
+ * @returns 规范化后的站点配置
+ */
 export function processSiteData(siteDataRaw: SiteInfo): SiteConfig {
     return {
         ...siteDataRaw,
@@ -21,6 +26,11 @@ export function processSiteData(siteDataRaw: SiteInfo): SiteConfig {
     } as SiteConfig
 }
 
+/**
+ * 处理单个导航子项：视频类型只认 bilibili/youtube（非法回退 bilibili），缺省字段直接省略不写 undefined，避免首屏 payload 膨胀。
+ * @param item 导航子项原始数据
+ * @returns 规范化后的导航子项
+ */
 export function processNavigationSubItem(item: NavigationSubItemRaw): NavigationSubItem {
     let videoConfig: VideoConfig | undefined = undefined
 
@@ -96,6 +106,11 @@ export function processNavigationSubItem(item: NavigationSubItemRaw): Navigation
     return processed
 }
 
+/**
+ * 处理整份导航原始数据：递归处理各分类及其子分类下的全部子项。
+ * @param navigationDataRaw 导航原始数据
+ * @returns 规范化后的导航数据
+ */
 export function processNavigationData(navigationDataRaw: NavigationDataRaw): NavigationData {
     const processedItems = navigationDataRaw.navigationItems.map(category => ({
         ...category,
@@ -114,6 +129,11 @@ export function processNavigationData(navigationDataRaw: NavigationDataRaw): Nav
     }
 }
 
+/**
+ * 按 enabled 字段过滤导航数据：分类、子分类、子项中 enabled 为 false 的一律剔除（缺省视为启用）。
+ * @param navigationData 待过滤的导航数据
+ * @returns 只含启用项的导航数据
+ */
 export function filterNavigationData(navigationData: NavigationData): NavigationData {
     const filteredItems = navigationData.navigationItems
         .filter(category => category.enabled !== false)
@@ -140,6 +160,12 @@ export function filterNavigationData(navigationData: NavigationData): Navigation
     }
 }
 
+/**
+ * 一站式取处理后的数据：先规范化站点与导航数据，再过滤掉未启用项。
+ * @param navigationDataRaw 导航原始数据
+ * @param siteDataRaw 站点原始数据
+ * @returns 处理后的站点配置与导航数据
+ */
 export function getProcessedData(navigationDataRaw: NavigationDataRaw, siteDataRaw: SiteInfo) {
     const siteData = processSiteData(siteDataRaw)
     const processedNavigationData = processNavigationData(navigationDataRaw)

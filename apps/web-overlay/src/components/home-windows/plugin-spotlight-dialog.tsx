@@ -30,12 +30,19 @@ import { useHomeDIY } from '@/lib/modular/use-home-diy'
 import { useToast } from '@/components/ui/use-toast'
 import type { HubPluginItem } from '@/lib/navhub-api'
 
-export interface PluginSpotlightDialogProps {
+interface PluginSpotlightDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   items: HubPluginItem[] | null
 }
 
+/**
+ * 插件市场精选弹窗：精选插件与本机布局包，支持覆盖 / 追加应用布局包。
+ * @param open 是否打开
+ * @param onOpenChange 开关变化回调
+ * @param items 精选插件
+ * @returns 插件市场精选弹窗
+ */
 export function PluginSpotlightDialog({
   open,
   onOpenChange,
@@ -47,6 +54,7 @@ export function PluginSpotlightDialog({
   const [localPacks, setLocalPacks] = useState<DeclarativeLayoutPackV2[]>([])
 
   useEffect(() => {
+    // 本机布局包变化时重新读取（打开时读一次，监听更新与 storage 事件）
     const refresh = () => setLocalPacks(loadLocalLayoutPacks())
     refresh()
     window.addEventListener(LOCAL_LAYOUT_PACKS_UPDATED_EVENT, refresh)
@@ -57,6 +65,7 @@ export function PluginSpotlightDialog({
     }
   }, [open])
 
+  // 应用本机布局包：覆盖或追加合并，成功后提示可 Ctrl+Z 撤销并关闭弹窗
   const handleApplyLocal = (pack: DeclarativeLayoutPackV2, mode: 'overwrite' | 'append') => {
     const availableBlocks = categoryOrder.map((id) => ({ id, type: 'category' as const, refId: id }))
     const res = applyDeclarativeLayoutPackToStore(pack, mode, availableBlocks)

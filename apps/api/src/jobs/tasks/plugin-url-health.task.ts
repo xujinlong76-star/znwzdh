@@ -214,6 +214,13 @@ export async function defaultProbeUrl(url: string): Promise<PluginUrlProbeResult
   }
 }
 
+/**
+ * 插件 URL 健康任务：对 5 个 search-pack 种子的全部外部检索 URL 探活，只记事件与审计，不自动下架。
+ * @param ctx 应用上下文
+ * @param run 执行句柄（协作式取消：预算到点后不再开新窗口）
+ * @param deps.probeUrl 可注入的探活实现，now 可注入的时钟
+ * @returns 探活汇总（总数、成功数、失败明细）
+ */
 export async function handlePluginUrlHealth(
   ctx: AppContext,
   run: JobRunHandle,

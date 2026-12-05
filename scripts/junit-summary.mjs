@@ -34,6 +34,7 @@ export function decodeEntities(value) {
     .replace(/&amp;/g, "&");
 }
 
+// 安全地把码点转字符：非法码点返回空串
 function safeCodePoint(code) {
   try {
     return String.fromCodePoint(code);
@@ -42,6 +43,7 @@ function safeCodePoint(code) {
   }
 }
 
+// 解析 XML 标签属性串：属性名 → 解码后的属性值
 function parseAttrs(text) {
   const out = {};
   const re = /([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
@@ -52,11 +54,13 @@ function parseAttrs(text) {
   return out;
 }
 
+// 字符串转整数：解析失败或非有限返回 0
 function toInt(value) {
   const n = Number.parseInt(value ?? "", 10);
   return Number.isFinite(n) ? n : 0;
 }
 
+// 取失败详情的首个非空行：CDATA 优先，剥标签、按行 trim
 function detailText(body) {
   const cdata = body.match(/<!\[CDATA\[([\s\S]*?)\]\]>/);
   const raw = cdata ? cdata[1] : body;
@@ -121,6 +125,7 @@ export function parseJunit(xml) {
   return { totals, failures, suites, cases };
 }
 
+// 把值转成 Markdown 表格单元格：空白折叠、反引号与竖线转义、超长截断
 function cell(value, limit = 200) {
   let text = String(value ?? "")
     .replace(/\s+/g, " ")
@@ -160,6 +165,7 @@ export function renderSummary(report, { label, max = 50 } = {}) {
   return lines.join("\n");
 }
 
+// 解析命令行参数：位置参数为 junit 文件，--max 限制每文件最多展示条数（默认 50）
 function parseArgs(argv) {
   const files = [];
   let max = 50;
@@ -179,6 +185,10 @@ function parseArgs(argv) {
   return { files, max: Number.isFinite(max) && max > 0 ? max : 50 };
 }
 
+/**
+ * 入口：汇总一个或多个 junit 报告，渲染成 Markdown 写到 Step Summary（未配置时打印）。
+ * 产物缺失返回 1，缺文件参数返回 2。
+ */
 function main(argv) {
   const { files, max } = parseArgs(argv);
   if (files.length === 0) {

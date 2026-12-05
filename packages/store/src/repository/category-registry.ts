@@ -35,6 +35,7 @@ function missingPatch(existing: Category, entry: RegistryCategory): RegistryPatc
   return patch;
 }
 
+/** 确保注册表里某 slug 的类目存在：缺失则递归建父级再建自身，已存在只补缺失字段；返回类目或 null（注册表外）。 */
 async function ensureOne(
   repo: Repository,
   slug: string,

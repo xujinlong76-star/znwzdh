@@ -21,6 +21,7 @@ export function PluginDiffView({ diff }: { diff?: PluginUpgradeDiff | null }) {
   const toneChanged = 'text-amber-700 dark:text-amber-400'
 
   const groups: Array<{ key: string; label: string; tone: string; items: string[] }> = []
+  // 差异分组只收非空条目，空组不展示
   const push = (key: string, label: string, tone: string, items: string[]) => {
     if (items.length > 0) groups.push({ key, label, tone, items })
   }

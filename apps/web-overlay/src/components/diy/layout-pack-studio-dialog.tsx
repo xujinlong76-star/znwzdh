@@ -36,7 +36,7 @@ import type {
   WorkspaceLayoutV2,
 } from '@/lib/modular/workspace-layout-v2'
 
-export interface LayoutPackStudioDialogProps {
+interface LayoutPackStudioDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   layout: WorkspaceLayoutV2
@@ -145,6 +145,7 @@ export function LayoutPackStudioDialog({
     [layout, packName, packDesc, packTags, inlineCustomSites],
   )
 
+  // 把当前布局包导出为 JSON 文件下载
   const handleDownloadJson = () => {
     const json = JSON.stringify(currentPack, null, 2)
     const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
@@ -162,6 +163,7 @@ export function LayoutPackStudioDialog({
     })
   }
 
+  // 复制当前布局包 JSON 到剪贴板
   const handleCopyJson = async () => {
     const json = JSON.stringify(currentPack, null, 2)
     const res = await copyText(json)
@@ -170,6 +172,7 @@ export function LayoutPackStudioDialog({
     }
   }
 
+  // 生成紧凑分享码并复制，1.8 秒后恢复按钮状态
   const handleCopyShareCode = async () => {
     const code = await encodeLayoutPackShareCode(currentPack)
     setShareCode(code)
@@ -184,6 +187,7 @@ export function LayoutPackStudioDialog({
     }
   }
 
+  // 把当前布局包保存到本地「插件精选」，失败时提示存储不足或被禁
   const handleSaveToLocalMarket = () => {
     const res = saveLocalLayoutPack(currentPack)
     if (res.ok) {
@@ -200,6 +204,7 @@ export function LayoutPackStudioDialog({
     }
   }
 
+  // 解码输入的布局包并应用：解码失败列出错误，成功后提示可 Ctrl+Z 回退
   const handleImportAndApply = async (mode: 'overwrite' | 'append') => {
     setImporting(true)
     setImportErrors([])

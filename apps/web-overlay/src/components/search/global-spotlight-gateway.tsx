@@ -20,6 +20,7 @@ const SpotlightModal = dynamic(
  * input 出现再聚焦，不用、也不应再触发一次挂载。
  */
 export function focusSearchInputWhenReady() {
+  // 尝试聚焦顶栏搜索框：不存在返回 false，调用方等 DOM 就绪后重试
   const tryFocus = () => {
     const input = document.querySelector<HTMLInputElement>('[data-search-input]')
     if (!input) return false
@@ -55,7 +56,9 @@ export function GlobalSpotlightGateway({
 
   useEffect(() => {
     if (mounted) return
+    // 打开超级搜索弹窗（挂载）
     const open = () => setMounted(true)
+    // 全局快捷键：Ctrl/⌘+K 聚焦顶栏搜索框，Ctrl/⌘+Shift+K 或 / 呼出超级搜索弹窗
     const onKeyDown = (e: KeyboardEvent) => {
       // 2026-11-20 搜索快捷键分流（William 点名）：Ctrl/⌘+K 不再开超级搜索弹窗，
       // 改为聚焦顶栏搜索框（data-search-input）；超级搜索弹窗改由 Ctrl/⌘+Shift+K

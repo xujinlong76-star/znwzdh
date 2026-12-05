@@ -88,6 +88,7 @@ const HERO_DIMS = [
   { label: '产品定位', weight: '8%' },
 ]
 
+// 读最近的相似查询历史：解析失败或服务端渲染返回空数组
 function readRecentHistory(): string[] {
   if (typeof window === 'undefined') return []
   try {
@@ -102,6 +103,7 @@ function readRecentHistory(): string[] {
   }
 }
 
+// 写最近的相似查询历史：只留最近 N 条，隐私模式静默忽略
 function writeRecentHistory(items: string[]) {
   if (typeof window === 'undefined') return
   try {
@@ -111,7 +113,7 @@ function writeRecentHistory(items: string[]) {
   }
 }
 
-export interface SimilarHubClientProps {
+interface SimilarHubClientProps {
   /** pSEO 独立路径 /similar/[domain] 注入的初始查询词 */
   initialQuery?: string
   /** SSR 预拉取的相似报告（首屏零白屏） */
@@ -120,6 +122,13 @@ export interface SimilarHubClientProps {
   initialSuggestions?: { totalActiveSites: number; items: HubSimilarSuggestion[] } | null
 }
 
+/**
+ * 相似站点页客户端：输入网址查 5 维相似平替，支持联想、历史与预筛选。
+ * @param initialQuery 初始查询
+ * @param initialReport 服务端直出的初始报告
+ * @param initialSuggestions 初始推荐
+ * @returns 相似站点页客户端
+ */
 export function SimilarHubClient({
   initialQuery,
   initialReport = null,
@@ -182,6 +191,7 @@ export function SimilarHubClient({
 
   // 点击外部收起联想框
   useEffect(() => {
+    // 点搜索框外收起联想框
     const onPointerDown = (e: MouseEvent) => {
       if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
         setAcOpen(false)
@@ -328,6 +338,7 @@ export function SimilarHubClient({
     }
   }, [activeQuery, initialReport])
 
+  // 提交相似查询：有高亮联想项先选它，否则按输入框内容查
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (acOpen && acIndex >= 0 && acItems[acIndex]) {
@@ -342,6 +353,7 @@ export function SimilarHubClient({
     runLookup(inputValue, true)
   }
 
+  // 联想框键盘导航：上下切换、Esc 收起
   const handleInputKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (!acOpen || acItems.length === 0) return
     if (e.key === 'ArrowDown') {
@@ -356,11 +368,13 @@ export function SimilarHubClient({
     }
   }
 
+  // 清空最近查询历史
   const clearHistory = () => {
     setRecentHistory([])
     writeRecentHistory([])
   }
 
+  // 切换预筛选开关
   const togglePreFilter = (key: keyof SimilarInitialFilters) => {
     setPreFilters((prev) => ({ ...prev, [key]: !prev[key] }))
   }

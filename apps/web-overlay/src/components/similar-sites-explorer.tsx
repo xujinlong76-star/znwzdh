@@ -86,6 +86,7 @@ const SimilarCompareDialog = dynamic(
 const FEEDBACK_STORAGE_KEY = 'navhub.similar.feedback.v1'
 const CUSTOM_QUICKPINS_KEY = 'navhub.custom.quickpins.v1'
 
+// 读相似结果反馈（顶 / 踩）：解析失败或服务端渲染返回空对象
 function readFeedbackMap(): Record<string, 'up' | 'down'> {
   if (typeof window === 'undefined') return {}
   try {
@@ -98,6 +99,7 @@ function readFeedbackMap(): Record<string, 'up' | 'down'> {
   }
 }
 
+// 写相似结果反馈：隐私模式静默忽略
 function writeFeedbackMap(map: Record<string, 'up' | 'down'>) {
   if (typeof window === 'undefined') return
   try {
@@ -107,6 +109,7 @@ function writeFeedbackMap(map: Record<string, 'up' | 'down'>) {
   }
 }
 
+// 读自定义置顶映射：解析失败或非数组返回空对象
 function readPinnedMap(): Record<string, boolean> {
   if (typeof window === 'undefined') return {}
   try {
@@ -124,6 +127,7 @@ function readPinnedMap(): Record<string, boolean> {
   }
 }
 
+// 切换自定义置顶：已置顶则移除，未置顶则追加并记置顶时间
 function toggleCustomQuickPin(site: { id: string; title: string; url: string; iconKey?: string | null }): boolean {
   if (typeof window === 'undefined') return false
   try {
@@ -142,6 +146,7 @@ function toggleCustomQuickPin(site: { id: string; title: string; url: string; ic
   }
 }
 
+// 取 URL 主机名并去 www 前缀，解析失败返回原串
 function safeHostname(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./, '')
@@ -150,6 +155,7 @@ function safeHostname(url: string): string {
   }
 }
 
+// 按相似度百分比取徽章、进度条、环形颜色与文案
 function similarityTone(percent: number): {
   badge: string
   bar: string
@@ -253,7 +259,7 @@ export interface SimilarInitialFilters {
   zhNativeOnly?: boolean
 }
 
-export interface SimilarSitesExplorerProps {
+interface SimilarSitesExplorerProps {
   mode: 'embedded' | 'hub'
   /** `embedded` 模式下必传，用于自动请求 `/api/similar?mode=insights` */
   siteId?: string
@@ -271,6 +277,18 @@ export interface SimilarSitesExplorerProps {
   className?: string
 }
 
+/**
+ * 相似站点探索器：相似报告展示、筛选、权重调节、反馈、置顶与分享导出。
+ * @param mode 展示模式
+ * @param siteId 目标站点 id
+ * @param siteTitle 目标站点标题
+ * @param siteUrl 目标站点地址
+ * @param report 外部传入的相似报告
+ * @param loading 外部加载态
+ * @param initialFilters 初始筛选
+ * @param initialVsIds 初始对比 id
+ * @returns 相似站点探索器
+ */
 export function SimilarSitesExplorer({
   mode,
   siteId,
@@ -558,6 +576,7 @@ export function SimilarSitesExplorer({
     zhNativeOnly ||
     Boolean(keywordFilter.trim())
 
+  // 重置全部筛选到默认态
   const resetFilters = () => {
     setScope('all')
     setSelectedCategoryId('')
@@ -573,6 +592,7 @@ export function SimilarSitesExplorer({
     setSortBy('similarity')
   }
 
+  // 应用相似度权重预设：找不到预设直接返回
   const applyWeightPreset = (presetId: 'balanced' | 'exact-alt' | 'inspire') => {
     const found = SIMILAR_WEIGHT_PRESETS.find((p) => p.id === presetId)
     if (!found) return
@@ -580,11 +600,13 @@ export function SimilarSitesExplorer({
     setWeights({ ...found.weights })
   }
 
+  // 改单个相似度权重：改后权重预设变为自定义
   const updateSingleWeight = (key: keyof SimilarWeightVector, val: number) => {
     setWeightPreset('custom')
     setWeights((prev) => ({ ...prev, [key]: val }))
   }
 
+  // 给相似候选投票：同一票再点一次即取消
   const handleFeedback = (candId: string, vote: 'up' | 'down', title: string) => {
     const targetKey = report?.target?.site.id ?? report?.query ?? 'global'
     const fbKey = `${targetKey}:${candId}`
@@ -604,6 +626,7 @@ export function SimilarSitesExplorer({
     })
   }
 
+  // 置顶 / 取消置顶到工作台收藏池，并提示结果
   const handlePinToCustom = (site: { id: string; title: string; url: string; iconKey?: string | null }) => {
     const pinnedNow = toggleCustomQuickPin(site)
     setPinnedMap((prev) => ({ ...prev, [site.id]: pinnedNow }))
@@ -613,10 +636,12 @@ export function SimilarSitesExplorer({
     })
   }
 
+  // 展开 / 收起某候选的相似度分解
   const toggleBreakdown = (id: string) => {
     setExpandedBreakdownIds((prev) => ({ ...prev, [id]: !prev[id] }))
   }
 
+  // 勾选 / 取消对比候选：上限 4 个，超了提示先取消一个
   const toggleVsPick = (candId: string) => {
     setVsIds((prev) => {
       if (prev.includes(candId)) return prev.filter((x) => x !== candId)
@@ -632,6 +657,7 @@ export function SimilarSitesExplorer({
     })
   }
 
+  // 闪一下「已复制」态：2 秒后清除
   const flashCopied = (kind: 'link' | 'markdown' | 'vs' | 'vs-link') => {
     setCopiedAction(kind)
     setTimeout(() => setCopiedAction((cur) => (cur === kind ? null : cur)), 2000)
@@ -685,6 +711,7 @@ export function SimilarSitesExplorer({
   const sameBrandCount = report.summary.sameBrandCount ?? 0
   const targetFeedbackKey = target?.site.id ?? report.query
 
+  // 复制对比分享链接：带目标与已选对比站 id
   const handleCopyVsShareLink = async () => {
     const origin = typeof window !== 'undefined' ? window.location.origin : ''
     const sp = new URLSearchParams()
@@ -698,6 +725,7 @@ export function SimilarSitesExplorer({
     }
   }
 
+  // 复制分析链接：复制失败提示手动复制地址栏链接
   const handleCopyShareLink = async () => {
     const origin = typeof window !== 'undefined' ? window.location.origin : ''
     const url = `${origin}/similar?q=${encodeURIComponent(displayTargetHost || report.query)}`
@@ -710,6 +738,7 @@ export function SimilarSitesExplorer({
     }
   }
 
+  // 导出相似报告 Markdown：取前 15 条拼表格
   const handleExportMarkdown = async () => {
     const topRows = filteredItems.slice(0, 15)
     const lines = [
@@ -734,6 +763,7 @@ export function SimilarSitesExplorer({
     }
   }
 
+  // 复制对比 Markdown 表格：含基准站与已选对比站
   const handleCopyVsMarkdown = async () => {
     const cols: Array<{ title: string; url: string; sim: string; rank: string; cat: string; os: string; tags: string }> = []
     if (target) {

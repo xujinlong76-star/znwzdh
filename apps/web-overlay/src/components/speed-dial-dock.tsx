@@ -49,6 +49,13 @@ const DOCK_COL_CLASS_MAP: Record<number, string> = {
   12: 'col-span-12',
 }
 
+/**
+ * 速拨坞：钉入的站点快捷入口，支持数字键快速打开。
+ * @param allSites 全部站点
+ * @param activeWorkspace 当前工作区筛选
+ * @param dialDigitById 站点 id 到速拨数字的映射
+ * @returns 速拨坞
+ */
 export function SpeedDialDock({ allSites, activeWorkspace = 'all', dialDigitById }: SpeedDialDockProps) {
   const { mounted, speedDialEnabled, speedDialPinnedIds, unpinFromSpeedDial, isEditingLayout } = useHomeDIY()
   const linkTarget = useExternalLinkTarget('_blank')

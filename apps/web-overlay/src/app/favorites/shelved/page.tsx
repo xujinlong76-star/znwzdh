@@ -30,6 +30,10 @@ import { safeHref } from '@/lib/safe-url'
 import { UserCenterNav } from '@/components/user-center/user-center-nav'
 import { Inbox, Trash2, Undo2 } from 'lucide-react'
 
+/**
+ * 已移出收藏页：恢复到待读箱/永久库、删除与清空。
+ * 数据读本地存储。
+ */
 export default function ShelvedFavoritesPage() {
   const favorites = useFavorites()
   const [shelved, setShelved] = useState<ShelvedFavoriteItem[]>(() =>
@@ -40,11 +44,13 @@ export default function ShelvedFavoritesPage() {
   // 已移出区可能在别处变化（打开时结算、收藏页恢复/删除）：订阅
   // navhub_shelved_updated（useFavorites 写盘后派发）后重读，不只依赖挂载时的一次快照。
   useEffect(() => {
+    // 重读已移出列表，监听已移出更新事件
     const refresh = () => setShelved(readShelvedFavorites())
     window.addEventListener('navhub_shelved_updated', refresh)
     return () => window.removeEventListener('navhub_shelved_updated', refresh)
   }, [])
 
+  // 把已移出收藏恢复到待读箱或永久库
   const handleRestore = (item: ShelvedFavoriteItem, destination: 'inbox' | 'permanent') => {
     const result = favorites.restoreShelved(item.siteId, destination)
     if (!result.ok) {
@@ -59,6 +65,7 @@ export default function ShelvedFavoritesPage() {
     )
   }
 
+  // 二次确认后删除一条已移出收藏（不可恢复）
   const handleDelete = (item: ShelvedFavoriteItem) => {
     if (!window.confirm(`确定要删除「${item.title}」吗？它在已移出区里的副本也会删掉，删除后无法恢复。`)) return
     if (!favorites.deleteShelved(item.siteId)) {
@@ -69,6 +76,7 @@ export default function ShelvedFavoritesPage() {
     setNotice(`已删除「${item.title}」`)
   }
 
+  // 二次确认后清空已移出区，收藏本身不受影响
   const handleClearAll = () => {
     if (shelved.length === 0) return
     if (

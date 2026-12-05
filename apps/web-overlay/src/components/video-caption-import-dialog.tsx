@@ -44,6 +44,7 @@ export function VideoCaptionImportDialog({
   const formatLabel =
     format === 'srt' ? '已识别：SRT' : format === 'vtt' ? '已识别：WebVTT' : text.trim() ? '未识别出字幕格式' : '粘贴或上传后自动识别 SRT / WebVTT'
 
+  // 重置字幕导入态：清空文本、文件名、错误与成功数
   const resetState = () => {
     setText('')
     setFileName('')
@@ -51,6 +52,7 @@ export function VideoCaptionImportDialog({
     setSuccessCount(null)
   }
 
+  // 选字幕文件：记文件名并读内容解析
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
@@ -67,6 +69,7 @@ export function VideoCaptionImportDialog({
     reader.readAsText(file)
   }
 
+  // 导入字幕：解析失败或无条目时逐行显示错误，不导入
   const handleImport = () => {
     const result = parseCaptions(text)
     if (result.errors.length > 0 || result.cues.length === 0) {
@@ -83,6 +86,7 @@ export function VideoCaptionImportDialog({
     onImport(result.cues, result.format === 'srt' ? 'srt' : 'vtt')
   }
 
+  // 关闭字幕导入弹窗：关闭时重置导入态
   const handleClose = (next: boolean) => {
     if (!next) resetState()
     onOpenChange(next)

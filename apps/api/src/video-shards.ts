@@ -31,6 +31,11 @@
 export const VIDEOS_INDEX_PATH = "src/navsphere/content/videos-index.json";
 export const VIDEOS_IDMAP_PATH = "src/navsphere/content/videos-idmap.json";
 
+/**
+ * 某分类的视频分片文件路径。
+ * @param categoryId 分类 id
+ * @returns 分片文件相对路径
+ */
 export function videoShardPath(categoryId: string): string {
   return "src/navsphere/content/videos-cat-" + categoryId + ".json";
 }
@@ -73,6 +78,7 @@ export interface DerivedVideoShardSet {
   writes: DerivedVideoShard[];
 }
 
+// 取某分类的全部视频条目：顶层 items + 子分类 items
 function categoryItems(cat: VideoCategoryLike): VideoItemLike[] {
   const out: VideoItemLike[] = [];
   if (Array.isArray(cat.items)) out.push(...cat.items);
@@ -109,6 +115,7 @@ export function deriveVideoShards(doc: unknown, sourceVersion: number): DerivedV
   const idmap = new Map<string, string>();
   let totalItems = 0;
 
+  // 记 id 到分类的映射：先到先得，重复键不覆盖
   const putKey = (key: string, categoryId: string) => {
     if (key && !idmap.has(key)) idmap.set(key, categoryId);
   };

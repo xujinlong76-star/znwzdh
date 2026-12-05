@@ -16,12 +16,18 @@ import { HighContrastToggle } from '@/components/high-contrast-toggle'
 import { ElderModeToggle } from '@/components/elder-mode-toggle'
 import { DensityToggle } from '@/components/density-toggle'
 
-export interface AppearanceQuickPopoverProps {
+interface AppearanceQuickPopoverProps {
   /** F4′：可选 tab，缺省 'appearance'；传 'guide' 时弹窗直接落在新手向导 Tab */
   onOpenAppearanceGuide?: (tab?: 'appearance' | 'guide') => void
   defaultOpen?: boolean
 }
 
+/**
+ * 外观快捷浮层：字号、高对比、深浅主题、长辈模式与密度的即时开关入口。
+ * @param onOpenAppearanceGuide 打开外观设置引导的回调
+ * @param defaultOpen 是否默认展开
+ * @returns 外观设置浮层
+ */
 export function AppearanceQuickPopover({
   onOpenAppearanceGuide,
   defaultOpen = false,

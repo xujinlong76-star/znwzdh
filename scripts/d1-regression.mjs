@@ -19,6 +19,7 @@ if (process.env.NAVHUB_D1_ALLOW_DESTRUCTIVE !== "1") {
   process.exit(2);
 }
 
+// 调本地 API：发 JSON 请求并返回状态码、正文与解析后的 JSON（解析失败只返回正文）
 async function j(method, url, body) {
   const res = await fetch(B + url, {
     method,
@@ -32,6 +33,7 @@ async function j(method, url, body) {
 let nsSiteId = "";
 let originalSnapshot = null;
 
+// 把快照文件恢复回原始内容（回归后清理）；无原始快照直接返回
 async function restore() {
   if (originalSnapshot === null) return;
   const put = await j("PUT", "/api/storage", { path: SNAPSHOT, content: originalSnapshot });

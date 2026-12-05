@@ -42,7 +42,7 @@ interface CategoryCountPayload {
   counts: Array<{ categoryId: string; sites: number }>
 }
 
-export interface CategorySearchResult {
+interface CategorySearchResult {
   hits: Array<{ site: HubSite | null }>
   hasMore?: boolean
   // 注意：不要在这里加 total?: number——/api/search 从不返回 total
@@ -50,10 +50,23 @@ export interface CategorySearchResult {
   // 分类页的总数口径是 categoryPageTotal（子树聚合计数），见 category-board.tsx。
 }
 
+/**
+ * 拉取全部分类（服务端直取中枢分类接口）。
+ * @param revalidate 缓存秒数，默认 300
+ * @returns 分类列表；取不到返回 null
+ */
 export function loadCategories(revalidate = 300): Promise<HubCategory[] | null> {
   return hubGet<HubCategory[]>('/api/categories', revalidate)
 }
 
+/**
+ * 拉取某类目的站点分页：按 id/slug/唯一标题解析类目，并显式限定只取存活站点。
+ * @param idOrSlug 类目 id 或 slug
+ * @param limit 每页条数，默认 60
+ * @param offset 偏移量，默认 0
+ * @param revalidate 缓存秒数，默认 60
+ * @returns 类目搜索结果；取不到返回 null
+ */
 export function loadCategorySites(
   idOrSlug: string,
   limit = 60,

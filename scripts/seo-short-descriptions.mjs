@@ -18,12 +18,14 @@ const json = args.includes("--json");
 const limitArg = args.find((arg) => arg.startsWith("--limit="));
 const limit = limitArg ? Math.max(1, Number(limitArg.slice("--limit=".length)) || 0) : Infinity;
 
+// 调本地 API 取 JSON：30 秒超时，非 2xx 直接抛错。
 async function getJson(path) {
   const res = await fetch(`${API}${path}`, { signal: AbortSignal.timeout(30000) });
   if (!res.ok) throw new Error(`${path} → HTTP ${res.status}`);
   return res.json();
 }
 
+// 分页拉全部活跃站点：每页 1000，最多 5 页（5000 条封顶）。
 async function loadActiveSites() {
   const PAGE = 1000;
   const rows = [];

@@ -81,15 +81,22 @@ const ERROR_TEXT: Record<string, string> = {
   http: 'GitHub 事件接口返回异常。',
 }
 
+// GitHub 事件接口失败原因转中文提示（HTTP 状态码附后）
 function errorText(reason: string, status?: number): string {
   if (reason === 'http' && status) return `GitHub 事件接口返回 HTTP ${status}。`
   return ERROR_TEXT[reason] ?? ERROR_TEXT.http
 }
 
+// 生成演示热力图数据（模拟提交次数）
 function makeDemo(username: string, offset: number): HeatmapData {
   return buildHeatmap(simulateCounts(username, { offset }), { weeks: HEATMAP_WEEKS, source: 'demo' })
 }
 
+/**
+ * GitHub 提交热力图小组件：按用户名拉取公开推送事件渲染热力图，失败时给演示数据。
+ * @param config 小组件配置
+ * @returns 提交热力图小组件
+ */
 export function GithubHeatmapWidget({ config }: GithubHeatmapWidgetProps) {
   const username = config?.username?.trim() ?? ''
   const theme = config?.theme && THEME_CLASSES[config.theme] ? config.theme : 'emerald'

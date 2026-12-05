@@ -17,6 +17,13 @@ interface VideoPomodoroOverlayProps {
   onPauseVideo?: () => void
 }
 
+/**
+ * 视频番茄钟弹窗：专注计时与休息提醒，暂停当前视频。
+ * @param open 是否打开
+ * @param onOpenChange 开关变化回调
+ * @param onPauseVideo 暂停视频回调
+ * @returns 番茄钟弹窗
+ */
 export function VideoPomodoroDialog({
   open,
   onOpenChange,

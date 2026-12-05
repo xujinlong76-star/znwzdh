@@ -20,7 +20,7 @@
  * - `EVENT_LOOP_WATCHDOG_MAX_REPORTS`：单进程最多上报次数，默认 10（防刷屏）
  */
 
-export interface EventLoopWatchdogConfig {
+interface EventLoopWatchdogConfig {
   enabled: boolean
   intervalMs: number
   thresholdMs: number
@@ -34,10 +34,12 @@ export const DEFAULT_EVENT_LOOP_WATCHDOG: EventLoopWatchdogConfig = {
   maxReports: 10,
 }
 
+// 把数字夹取到 [min, max] 整数区间：非有限数返回 fallback
 function clampInt(raw: number, min: number, max: number, fallback: number): number {
   return Number.isFinite(raw) ? Math.min(max, Math.max(min, Math.floor(raw))) : fallback
 }
 
+// 解析毫秒数配置：空串或非法数字返回 fallback
 function parseMs(raw: string | undefined, fallback: number): number {
   if (raw === undefined || raw.trim() === '') return fallback
   const n = Number(raw)
@@ -72,7 +74,7 @@ export function readEventLoopWatchdogConfig(env: Record<string, string | undefin
   }
 }
 
-export interface EventLoopWatchdogStatus {
+interface EventLoopWatchdogStatus {
   started: boolean
   enabled: boolean
   intervalMs: number
@@ -90,6 +92,7 @@ let lastBlockMs: number | null = null
 let lastBlockAt: number | null = null
 let reportsSent = 0
 
+// 取事件循环看门狗当前状态：运行态、开关、间隔、阈值与已检测到的阻塞次数/时长
 export function getEventLoopWatchdogStatus(): EventLoopWatchdogStatus {
   const effective = config ?? readEventLoopWatchdogConfig()
   return {

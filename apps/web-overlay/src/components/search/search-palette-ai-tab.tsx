@@ -86,6 +86,7 @@ export const AI_FALLBACK_SCENES: Array<{ id: string; title: string; query: strin
   { id: 'exam-prep', title: '考公考研', query: '我在准备考公考研' },
 ]
 
+// 取 URL 主机名并去 www 前缀，解析失败返回原串
 function safeHostname(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./, '')
@@ -94,7 +95,7 @@ function safeHostname(url: string): string {
   }
 }
 
-export interface SearchPaletteAiTabProps {
+interface SearchPaletteAiTabProps {
   query: string
   onQueryChange: (next: string) => void
   /** 外部通过快捷胶囊或跨模式切换传入的自动执行请求（seq 变化即执行） */
@@ -105,6 +106,17 @@ export interface SearchPaletteAiTabProps {
   onClosePanel: () => void
 }
 
+/**
+ * 搜索面板 AI 找站页签：问 AI 找站，支持自动执行与切到找相似。
+ * @param query 当前查询
+ * @param onQueryChange 查询变化回调
+ * @param autoRun 外部传入的自动执行请求
+ * @param onSwitchToSimilar 切到找相似的回调
+ * @param onAskCopilot 问 Copilot 的回调
+ * @param onOpenExpandedDialog 打开展开弹窗的回调
+ * @param onClosePanel 关闭面板的回调
+ * @returns AI 找站页签
+ */
 export function SearchPaletteAiTab({
   query,
   onQueryChange,

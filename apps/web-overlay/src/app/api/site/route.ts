@@ -92,6 +92,10 @@ export async function GET() {
   }
 }
 
+/**
+ * POST /api/site：校验并保存站点设置补丁（zod 校验，字段级报错）。
+ * 须管理员身份。
+ */
 export async function POST(request: Request) {
   try {
     const authCheck = await verifyAdminSession()

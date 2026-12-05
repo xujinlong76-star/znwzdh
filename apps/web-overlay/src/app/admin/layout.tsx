@@ -6,6 +6,10 @@ import { Toaster } from "@/registry/new-york/ui/toaster"
 import { readSiteSettings } from '@/lib/site-config-source'
 import { Metadata } from 'next'
 
+/**
+ * 管理后台元数据：标题模板为“%s · 管理后台”，favicon 取自站点设置。
+ * @returns 管理后台的 Metadata（全站后台 noindex）
+ */
 export async function generateMetadata(): Promise<Metadata> {
   // 后台标签页图标原来写死上游的 /assets/images/favicon.webp：
   // 管理员在站点设置里换了 favicon，前台变了、后台还是上游那张，看起来像「设置没生效」。

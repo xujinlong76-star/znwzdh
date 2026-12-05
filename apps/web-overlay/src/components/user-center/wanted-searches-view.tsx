@@ -29,6 +29,7 @@ interface WantedRow {
 
 type ViewState = 'loading' | 'ready' | 'error'
 
+// 时间戳转中文日期时间（Asia/Shanghai，24 小时制），空值返回空串
 function formatTime(ts: number): string {
   if (!ts) return ''
   try {
@@ -38,6 +39,10 @@ function formatTime(ts: number): string {
   }
 }
 
+/**
+ * 待找搜索视图：用户存进「待找」的搜索列表。
+ * @returns 待找搜索视图
+ */
 export function WantedSearchesView() {
   const [state, setState] = useState<ViewState>('loading')
   const [items, setItems] = useState<WantedRow[]>([])

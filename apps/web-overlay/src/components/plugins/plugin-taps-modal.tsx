@@ -57,6 +57,13 @@ function tapErrorText(res: unknown): string {
   return '服务端未返回可用结果，请重试'
 }
 
+/**
+ * 插件订阅源（taps）管理弹窗：订阅源列表、添加、删除、手动同步与精选源一键订阅。
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @param onSynced 同步完成后的回调
+ * @returns 订阅源管理弹窗
+ */
 export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModalProps) {
   // 管理面与公开面的条目形状不同（公开面刻意不带 url）：状态用联合类型，
   // 渲染时按字段存在性取值，而不是假装两条路由同形。
@@ -78,6 +85,7 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
   const [url, setUrl] = useState('')
   const [description, setDescription] = useState('')
 
+  // 拉取订阅源列表：成功后刷新列表与精选源
   const loadTaps = async () => {
     setLoading(true)
     setUnauthorized(false)
@@ -125,6 +133,7 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
     }
   }, [open])
 
+  // 添加订阅源：名称与 URL 为空先提示，否则提交并刷新列表
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim() || !url.trim()) {
@@ -163,6 +172,7 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
     }
   }
 
+  // 删除订阅源：删除中重复点击忽略，成功后从列表移除
   const handleDelete = async (id: string, tapName: string) => {
     if (deletingId === id) return
     setDeletingId(id)
@@ -184,6 +194,7 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
   }
 
 
+  // 一键订阅精选源：添加后立即同步一次远端清单
   const handleQuickSubscribe = async (feat: HubFeaturedTapItem) => {
     setSubscribingUrl(feat.url)
     try {
@@ -202,6 +213,7 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
     }
   }
 
+  // 同步指定订阅源：逐项报新增 / 更新 / 不合规 / 重名等数量，不藏进总数差里
   const handleSync = async (id: string) => {
     setSyncingId(id)
     try {

@@ -84,6 +84,7 @@ let cache: CachedMixin | null = null
 /** 并发去重：多个关键词同时冷启动时只打一次 nav 接口 */
 let inflight: Promise<string | null> | null = null
 
+// 向 B 站导航接口拉取 wbi 混淆密钥：取 img/sub 两张图的 key 拼出 32 位 mixinKey 并缓存，失败返回 null
 async function fetchMixinKey(timeoutMs: number): Promise<string | null> {
   try {
     // 2026-12-05 R71：固定 host 也改走 safeFetch（allowedHosts 钉死 +

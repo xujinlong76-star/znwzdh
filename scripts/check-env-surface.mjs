@@ -40,6 +40,7 @@ const registeredText = (cfg.registeredIn ?? []).map((p) => {
 }).join(NL);
 
 const found = new Map();
+// 递归扫描目录下的 .ts 文件，收集 process.env.NAVHUB_* 变量及其引用文件
 const walk = (dir) => {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);

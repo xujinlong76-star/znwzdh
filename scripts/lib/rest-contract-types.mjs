@@ -13,10 +13,12 @@ const INDENT = "  ";
 /** 合法标识符才允许裸写键名，其余加引号（`"group"` 这类词不能靠猜） */
 const IDENT = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
+// 生成指定深度的缩进空格
 function pad(depth) {
   return INDENT.repeat(depth);
 }
 
+// 把字面量值转成 TS 字面量文本：字符串加引号，数字/布尔直出，null 写 null，其余写 unknown
 function literal(value) {
   if (typeof value === "string") return JSON.stringify(value);
   if (typeof value === "number" || typeof value === "boolean") return String(value);
@@ -24,10 +26,12 @@ function literal(value) {
   return "unknown";
 }
 
+// 判断值是否为普通对象（非 null、非数组）
 function isPlainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+// 判断值是否为带键的普通对象
 function hasKeys(value) {
   return isPlainObject(value) && Object.keys(value).length > 0;
 }
@@ -37,6 +41,7 @@ function parenthesize(type) {
   return type.includes(" | ") ? "(" + type + ")" : type;
 }
 
+// 由 JSON Schema 对象生成 TS 对象类型：必填字段不加 ?，空 additionalProperties 写索引签名
 function objectType(schema, depth) {
   const props = isPlainObject(schema.properties) ? schema.properties : null;
   const addl = schema.additionalProperties;

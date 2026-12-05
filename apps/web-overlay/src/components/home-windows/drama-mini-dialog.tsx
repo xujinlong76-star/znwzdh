@@ -16,12 +16,19 @@ import {
 } from '@/registry/new-york/ui/dialog'
 import { HomeDramaCinema, type CinemaInitialData } from '@/components/home-drama-cinema'
 
-export interface DramaMiniDialogProps {
+interface DramaMiniDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   initial?: CinemaInitialData
 }
 
+/**
+ * 短剧速览弹窗：海报、继续追进度与全站片单的迷你影院，附完整专区入口。
+ * @param open 是否打开
+ * @param onOpenChange 开关变化回调
+ * @param initial 影院初始数据
+ * @returns 短剧速览弹窗
+ */
 export function DramaMiniDialog({ open, onOpenChange, initial }: DramaMiniDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

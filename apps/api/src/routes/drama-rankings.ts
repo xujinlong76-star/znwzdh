@@ -16,6 +16,7 @@ import {
   type DramaRankingsSnapshot,
 } from "../drama/ranking-lists.ts";
 
+// 注册短剧榜单路由：GET /api/drama/rankings（公开，缓存 5 分钟）
 export const dramaRankingsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

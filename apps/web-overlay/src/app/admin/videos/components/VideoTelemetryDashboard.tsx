@@ -38,6 +38,7 @@ interface TaskResponse {
   lock: { locked: boolean; owner?: string; remainingSec?: number }
 }
 
+// 通用 SWR 取数器：GET 后返回 JSON，失败时抛错
 async function fetcher(url: string) {
   const res = await fetch(url)
   if (!res.ok) throw new Error('Failed to fetch')
@@ -50,6 +51,10 @@ interface VideoTelemetryDashboardProps {
   onRefreshCategories: () => void
 }
 
+/**
+ * 视频遥测仪表盘：任务队列轮询与健康分箱统计。
+ * 任务状态来自 /api/videos/harvest/task。
+ */
 export function VideoTelemetryDashboard({
   categories,
   onTriggerHarvest,

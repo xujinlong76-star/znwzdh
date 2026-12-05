@@ -35,6 +35,9 @@ const PluginUrlHealthPanel = dynamic(
   },
 )
 
+/**
+ * 插件体检工作台页：网址智能体检与 AI 自愈。
+ */
 export default function AdminPluginHealthPage() {
   return (
     <div className="space-y-6">

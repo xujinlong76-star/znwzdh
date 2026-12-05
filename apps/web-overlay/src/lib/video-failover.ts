@@ -2,7 +2,7 @@ import type { VideoConfig, VideoMirrorSource } from '@/types/navigation'
 import { VIDEO_PLATFORM_REGISTRY } from './video-platform-registry'
 import { getBrowserStorage } from '@/lib/browser-storage'
 
-export interface FailoverEvent {
+interface FailoverEvent {
   videoId: string
   fromSourceId: string
   toSourceId: string

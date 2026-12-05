@@ -46,6 +46,7 @@ const submissionInput = z.object({
   sceneId: z.string().max(64).optional(),
 });
 
+// 注册场景路由：场景列表 / 详情 / 生成与投稿（公开读，生成限流）
 export const scenesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

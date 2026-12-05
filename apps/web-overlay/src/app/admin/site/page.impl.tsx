@@ -152,6 +152,7 @@ const HOME_SECTION_LABELS: Record<HomeSectionKey, string> = {
 function epochToLocalInput(epoch?: number): string {
   if (!epoch || !Number.isFinite(epoch)) return ""
   const d = new Date(epoch)
+  // 数字补零到两位，用于拼本地时间字符串
   const pad = (n: number) => String(n).padStart(2, "0")
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
@@ -183,6 +184,7 @@ const TAB_PATCH_FIELDS: Record<string, Record<string, string[]>> = {
   footer: { footer: ["text", "icp"] },
 }
 
+// 把服务端站点设置转成表单值（空值补空串，时间戳转本地输入格式）
 function toFormValues(s: SiteSettings): UiValues {
   return {
     basic: {
@@ -217,6 +219,10 @@ function toFormValues(s: SiteSettings): UiValues {
   }
 }
 
+/**
+ * 站点设置页：基础信息、公告、功能、首页、外观与页脚。
+ * 配置来自 loadSiteSettings。
+ */
 export default function SiteSettings() {
   const { toast } = useToast()
   const [loaded, setLoaded] = useState(false)
@@ -313,6 +319,7 @@ export default function SiteSettings() {
     }
   }
 
+  // 校验并保存当前分组的设置，失败时在分组顶部提示、字段下标红
   const submitTab = async (name: string) => {
     setBanner(null)
     const fields = TAB_FIELDS[name] ?? []
@@ -348,6 +355,7 @@ export default function SiteSettings() {
     }
   }
 
+  // 选文件后上传站点资产（Logo/图标等），成功后写回字段
   const onPickFile = async (kind: AssetKind, field: { value: string; onChange: (v: string) => void }) => {
     const input = fileRefs.current[kind]
     const file = input?.files?.[0]
@@ -371,6 +379,7 @@ export default function SiteSettings() {
     }
   }
 
+  // 删除指定站点资产，服务端核验无引用后才删
   const removeAsset = async (path: string) => {
     setDeletingAsset(path)
     setAssetsError(null)

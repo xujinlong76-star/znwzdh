@@ -42,6 +42,7 @@ const PAGE_SIZE = 20
     键名唯一事实源在 lib/recent-search.ts（清空路径共用，R4） */
 const HISTORY_SNAPSHOT_MAX = 20
 
+// 写搜索历史离线快照到 localStorage（断网时仍可展示）。
 function writeHistorySnapshot(items: HubSearchHistoryItem[]): void {
   try {
     window.localStorage.setItem(
@@ -53,6 +54,7 @@ function writeHistorySnapshot(items: HubSearchHistoryItem[]): void {
   }
 }
 
+// 读搜索历史离线快照：缺失或格式不对返回 null。
 function readHistorySnapshot(): { at: number; items: HubSearchHistoryItem[] } | null {
   try {
     const raw = window.localStorage.getItem(SEARCH_HISTORY_SNAPSHOT_KEY)
@@ -65,6 +67,7 @@ function readHistorySnapshot(): { at: number; items: HubSearchHistoryItem[] } | 
   }
 }
 
+// 搜索记录时间格式化为中文日期时间（Asia/Shanghai）。
 function formatTime(ts: number): string {
   if (!ts) return ''
   try {
@@ -74,6 +77,11 @@ function formatTime(ts: number): string {
   }
 }
 
+/**
+ * 搜索与访问历史页：分页加载、检索过滤、清空与零结果批量清理。
+ *
+ * 数据来源：服务端搜索/访问历史接口；离线时回落本机快照。
+ */
 export default function SearchHistoryPage() {
   const { toast } = useToast()
   // 身份就绪（N1）：登录/合并/退出后自动重取，不再出现「匿名历史 + 已登录头部」

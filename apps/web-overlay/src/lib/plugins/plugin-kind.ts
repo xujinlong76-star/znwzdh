@@ -47,6 +47,7 @@ export function inferPluginKind(p: Pick<HubPluginItem, 'name' | 'tags'> & { kind
 
   const tags = (p.tags ?? []).map((t) => String(t).toLowerCase())
   const name = String(p.name ?? '').toLowerCase()
+  // 标签或名称中是否出现指定关键词（子串匹配）
   const has = (kw: string) => tags.some((t) => t.includes(kw)) || name.includes(kw)
 
   // 主题皮肤：最常见且最容易误判，放最前。

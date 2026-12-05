@@ -86,10 +86,15 @@ export function describeShareLinkFailure(error: unknown): string {
  * ------------------------------------------------------------------ */
 
 /** `#diy=` hash 解码：只负责 base64 → JSON，不管里面的字段长什么样 */
-export type DecodedSharePayload =
+type DecodedSharePayload =
   | { ok: true; raw: unknown }
   | { ok: false; reason: string }
 
+/**
+ * 解码 DIY 分享链接里的排版内容：支持 #diy= 前缀，4KB 长度上限，Base64 与 JSON 任一步失败都返回原因并沿用本地排版。
+ * @param hash 分享链接的 hash 部分或整段 Base64
+ * @returns 解码结果（ok 时带原始 JSON 对象）
+ */
 export function decodeShareLinkPayload(hash: string): DecodedSharePayload {
   const b64 = typeof hash === 'string' && hash.startsWith('#diy=') ? hash.slice('#diy='.length) : hash
   if (!b64) return { ok: false, reason: '分享链接里没有排版内容' }
@@ -113,7 +118,7 @@ export function decodeShareLinkPayload(hash: string): DecodedSharePayload {
   }
 }
 
-export interface ParsedSharePayload {
+interface ParsedSharePayload {
   ok: boolean
   /** 清洗后的全量配置（默认值已补齐；失败时不带） */
   config?: HomeDIYConfig
@@ -208,7 +213,7 @@ export function encodeVersionedShareLink(config: HomeDIYConfig, base: ShareLinkB
  * ------------------------------------------------------------------ */
 
 /** `#diy=` 分享链接在短链服务里的目标形态：站内路径 + hash（不带 origin） */
-export type DiyShortlinkTargetOutcome = { ok: true; target: string } | { ok: false; reason: string }
+type DiyShortlinkTargetOutcome = { ok: true; target: string } | { ok: false; reason: string }
 
 /**
  * 把完整分享链接（`<origin><pathname>#diy=<base64>`）派生成短链目标

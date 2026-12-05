@@ -20,6 +20,10 @@ import type { SiteConfig } from '@/types/site'
 
 export const runtime = 'nodejs'
 
+/**
+ * POST /api/resource/check-references：查指定资源路径被哪些导航/站点引用。
+ * 须管理员身份。
+ */
 export async function POST(request: Request) {
   try {
     const authCheck = await verifyAdminSession()

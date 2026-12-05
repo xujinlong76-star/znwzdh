@@ -9,6 +9,7 @@ import {
 const SCRIPT_ID = 'navhub-xiaomaomao-script'
 const SCRIPT_SRC = '/xiaomaomao/xiaomaomao.min.js?v=20261128'
 
+// 注入小猫猫脚本：已注入或服务端环境直接跳过
 function injectXiaomaomaoScript() {
   if (typeof document === 'undefined') return
   if (document.getElementById(SCRIPT_ID) || document.getElementById('xiaomaomao')) return
@@ -28,6 +29,7 @@ function injectXiaomaomaoScript() {
 export function XiaomaomaoLoader() {
   useEffect(() => {
     let timer: number | null = null
+    // 安排注入小猫猫脚本：空闲时注入，超时 2.5 秒兜底 800 毫秒定时器
     const scheduleInject = () => {
       if (!loadXiaomaomaoEnabled(window.localStorage)) return
       const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback
@@ -44,6 +46,7 @@ export function XiaomaomaoLoader() {
       window.addEventListener('load', scheduleInject, { once: true })
     }
 
+    // 小猫猫开关变化：开启时注入脚本
     const onEnabledChange = (ev: Event) => {
       const detail = (ev as CustomEvent<{ on?: boolean }>).detail
       const enabled = typeof detail?.on === 'boolean' ? detail.on : loadXiaomaomaoEnabled(window.localStorage)

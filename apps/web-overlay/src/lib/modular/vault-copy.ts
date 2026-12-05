@@ -17,7 +17,7 @@ export const VAULT_REBUILD_VERSION_COPY = `重建后云端会重新计版，第�
 
 export const VAULT_REBUILD_ACTION_LABEL = `以本机排版重建（第一版是 v${VAULT_REBUILD_FIRST_VERSION}）`
 
-export interface CloudVaultMetaLike {
+interface CloudVaultMetaLike {
   hasCloudVault: boolean
   updatedAt?: number
   version?: number
@@ -56,14 +56,14 @@ export function cloudVaultBadgeLabel(meta: CloudVaultMetaLike | null, isChecking
   return '云端暂无备份'
 }
 
-export type CloudPullFailureAction =
+type CloudPullFailureAction =
   | 'retry'
   | 'create-first'
   | 'restore-identity'
   | 'fix-passphrase'
   | 'use-local-export'
 
-export interface CloudPullFailureNotice {
+interface CloudPullFailureNotice {
   title: string
   description: string
   action: CloudPullFailureAction

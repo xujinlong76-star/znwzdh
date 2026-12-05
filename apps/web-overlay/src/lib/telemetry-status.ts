@@ -36,6 +36,12 @@ export interface TelemetryDescriptor {
   detail: string
 }
 
+/**
+ * 描述遥测连接状态：连接中/就绪/解析失败/离线四档，配中文 label 与说明。
+ * @param status SSE 连接状态
+ * @param parseFailures 解析失败的消息条数
+ * @returns 遥测状态描述（状态、label 与详情文案）
+ */
 export function describeTelemetry(status: SseStatus, parseFailures: number): TelemetryDescriptor {
   const state = telemetryState(status, parseFailures)
   const count = Math.max(0, Math.trunc(parseFailures))

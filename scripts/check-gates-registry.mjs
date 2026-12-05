@@ -20,6 +20,7 @@ import { reviewGates, testFilesOf, validateRegistry } from "./lib/gates-registry
 const P = "[gates-registry] ";
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
+// 解析命令行参数：--registry/--hooks/--ci/--prepush 可指定路径（= 与空格两种写法）
 function parseArgs(argv) {
   const opts = {
     registry: resolve(REPO_ROOT, "scripts/gates.json"),
@@ -41,6 +42,7 @@ function parseArgs(argv) {
   return opts;
 }
 
+// 读文件文本：不存在或读不了打印错误并返回 null（不做「不在就跳过」的推断）
 function readOrFail(path, label) {
   if (!existsSync(path)) {
     console.error(`${P}找不到${label}：${path}（不做「文件不在就跳过」的推断）`);
@@ -54,6 +56,10 @@ function readOrFail(path, label) {
   }
 }
 
+/**
+ * 入口：校验门禁清单形状，并核对钩子、CI 与 pre-push 三处登记是否一致；登记的测试文件必须真实存在。
+ * 只读检查，返回 2 表示门禁本身跑不起来。
+ */
 async function main(argv) {
   const opts = parseArgs(argv);
 

@@ -17,6 +17,10 @@ import { WifiOff, Wifi, ShieldCheck } from 'lucide-react'
 
 import { RECONNECTED_NOTICE_MS, describeOfflineBanner } from '@/lib/offline-banner'
 
+/**
+ * 离线横幅：断网时提示离线可用内容，恢复联网后短暂提示“已恢复连接”。
+ * @returns 离线横幅；在线且无刚恢复提示时返回 null
+ */
 export function OfflineBanner() {
   const [isOnline, setIsOnline] = useState(true)
   const [justReconnected, setJustReconnected] = useState(false)
@@ -28,6 +32,7 @@ export function OfflineBanner() {
 
     setIsOnline(navigator.onLine)
 
+    // 清掉“刚恢复”提示的定时器（卸载 / 再次离线时调用）
     const clearTimer = () => {
       if (timerRef.current !== null) {
         clearTimeout(timerRef.current)
@@ -35,6 +40,7 @@ export function OfflineBanner() {
       }
     }
 
+    // 恢复联网：标在线并短暂显示“已恢复连接”提示
     const handleOnline = () => {
       setIsOnline(true)
       setJustReconnected(true)
@@ -45,6 +51,7 @@ export function OfflineBanner() {
       }, RECONNECTED_NOTICE_MS)
     }
 
+    // 断网：标离线并清掉“刚恢复”提示
     const handleOffline = () => {
       clearTimer()
       setIsOnline(false)

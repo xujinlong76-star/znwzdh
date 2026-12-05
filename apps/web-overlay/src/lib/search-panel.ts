@@ -88,6 +88,11 @@ function externalAction(engine: SearchEngineId | undefined, query: string): Sear
   }
 }
 
+/**
+ * 规划搜索面板的空态/降级态：检索中或有结果时隐藏，降级零结果报服务不可用，真零结果给换词与 AI 找站等出口。
+ * @param input 面板状态：加载态、降级态、命中数、查询词、微组件命中与搜索引擎
+ * @returns 面板规划（模式、标题、提示与操作按钮列表）
+ */
 export function planSearchPanel(input: SearchPanelInput): SearchPanelPlan {
   const { loading, degraded, hitCount, query, hasWidgetResult, searchEngine } = input
 

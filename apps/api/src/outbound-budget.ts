@@ -34,6 +34,7 @@ export class OutboundBudget {
   private used = 0;
   private windowStart = 0;
 
+  // 按上限构造出站预算：并发数、窗口内调用数与窗口时长均至少为 1
   constructor(options: OutboundBudgetOptions) {
     this.maxConcurrent = Math.max(1, Math.floor(options.maxConcurrent));
     this.maxPerWindow = Math.max(1, Math.floor(options.maxPerWindow));
@@ -65,6 +66,7 @@ export class OutboundBudget {
     if (this.active > 0) this.active -= 1;
   }
 
+  // 取当前预算快照：活动并发数、窗口已用量与窗口起始时间
   snapshot(): OutboundBudgetSnapshot {
     return { active: this.active, used: this.used, windowStart: this.windowStart };
   }

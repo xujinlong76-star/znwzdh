@@ -154,6 +154,7 @@ function isUniqueViolation(err: unknown): boolean {
   return /UNIQUE constraint failed/i.test(message);
 }
 
+// 注册对照分享路由：发布 / 查看 / 修改 / 删除公开对照分享
 export const compareShareRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

@@ -75,6 +75,7 @@ function EpisodeStepper({ entry, onSet }: { entry: WatchEntry; onSet: (episode: 
   // 一一对应；拒绝后不抢焦点（提交发生在 blur 时，抢焦点会打断切行操作）。
   const [error, setError] = useState<string | null>(null)
   const shown = draft ?? String(entry.episode)
+  // 提交集数草稿：空值恢复原值，非法/负数拒绝，超上限截断到 100000。
   const commit = () => {
     if (draft === null) return
     // U-230：空值/空白直接恢复原值、不调 onSet——Number('') === 0，
@@ -174,6 +175,13 @@ function cadenceSelectValue(cadence: WatchCadence): string {
   }
 }
 
+/**
+ * 下拉框值转更新频率：daily/finished/unknown/weekly-<0-6>。
+ *
+ * @param value 下拉框选中值
+ * @param current 当前频率（非法值时保持原值）
+ * @returns 转换后的更新频率
+ */
 function cadenceFromSelectValue(value: string, current: WatchCadence): WatchCadence {
   if (value === 'daily') return { kind: 'daily' }
   if (value === 'finished') return { kind: 'finished' }
@@ -350,6 +358,11 @@ function ReservedRow({ entry, now, watchlist }: { entry: WatchEntry; now: Date; 
  * 避免服务端与客户端恰好跨过午夜零点时周表翻天。 */
 const FALLBACK_NOW = new Date(0)
 
+/**
+ * 追剧清单页：添加/更新追剧进度，定期与云端同步。
+ *
+ * 数据来源：本机追剧清单（useWatchlist）+ 云端同步（syncWatchlistToCloud）。
+ */
 export default function WatchlistPage() {
   const watchlist = useWatchlist()
   const identityReady = useIdentityReady()
@@ -466,6 +479,7 @@ export default function WatchlistPage() {
     schedule.daily.length > 0 || schedule.days.some((day) => day.entries.length > 0)
   const bannerView = describeWatchlistSyncBanner(banner)
 
+  // 提交新增追剧条目：平台与标题缺一不可，成功后清空表单。
   const submitAdd = () => {
     const platform = platforms.find((p) => p.id === addPlatformId)
     if (!platform || !addTitle.trim()) return

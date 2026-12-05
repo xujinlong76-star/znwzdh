@@ -5,11 +5,13 @@ import { readLocalUserSettings } from './user-settings'
 
 const BASE = '/api/hub'
 
+// 拼 DIY 埋点请求地址：去掉路径里的 /api 或 /api/hub 前缀后拼到中枢根地址
 function hubUrl(path: string): string {
   const normalized = path.replace(/^\/api(\/hub)?(?=\/)/, '')
   return BASE + normalized
 }
 
+// 匿名埋点头：有匿名身份时带 X-Navhub-Anon-Id，否则返回空对象
 function anonHeaders(identity?: string): Record<string, string> {
   return identity ? { 'X-Navhub-Anon-Id': identity } : {}
 }
@@ -35,6 +37,10 @@ export const diyTelemetryVocabulary = {
   kinds: DIY_TELEMETRY_KINDS,
 }
 
+/**
+ * 上报一次 DIY 入口埋点：仅当用户开启遥测时带匿名身份，用 fetch(keepalive) 发送；上报失败静默，绝不影响入口点击本身。
+ * @param kind 埋点事件类型
+ */
 export function trackDiyEvent(kind: DiyTelemetryKind): void {
   if (typeof window === 'undefined') return
   let identity: string | undefined

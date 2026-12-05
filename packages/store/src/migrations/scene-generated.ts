@@ -73,6 +73,7 @@ export async function cleanExpiredAnonymousGeneratedScenes(
   const dryRun = options.dryRun !== false;
   const cutoff = (options.now ?? Date.now()) - keepDays * DAY_MS;
   const isPg = db.dialect === "pg";
+// 把 ? 占位符按顺序换成 PG 的 $1..$n
   const toPg = (sql: string) => sql.replace(/\?/g, (() => { let i = 0; return () => "$" + ++i; })());
   let matched = 0;
   let deleted = 0;

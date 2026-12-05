@@ -24,6 +24,10 @@ import {
   subscribeLayoutSyncEvents,
 } from '@/lib/modular/layout-sync-events'
 
+/**
+ * 布局同步播报器：多标签页布局合并时，toast 与读屏 live region 说同一句话。
+ * @returns 读屏播报容器
+ */
 export function LayoutSyncAnnouncer() {
   const [announcement, setAnnouncement] = useState('')
 

@@ -8,6 +8,7 @@ import { ArrowLeft, Compass, Download, MousePointerClick, Search, Star } from "l
 // revalidate」补一份自愈周期。生产配了 NAVHUB_SITE_URL 时地址本就正确，行为不变。
 export const revalidate = 3600
 
+// Chrome 浏览器图标（内联 SVG）
 function ChromeIcon({ className, ...props }: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true" {...props}>
@@ -21,6 +22,9 @@ export const metadata: Metadata = {
   description: "安装浏览器扩展：每次打开新标签页就是本站轻量首页，地址栏 nh 秒搜，一键收录当前网页。",
 }
 
+/**
+ * 浏览器扩展介绍页：新标签页轻量首页与离线缓存说明。
+ */
 export default function ExtensionGuidePage() {
   return (
     <main id="main-content" className="mx-auto min-h-screen max-w-4xl px-4 py-8 sm:py-10">

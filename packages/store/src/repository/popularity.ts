@@ -55,12 +55,14 @@ interface CurrentRow {
   pin: boolean;
 }
 
+// 归一化热度条目：分数裁到 0–100，空 source 记 null
 function normalizeEntry(e: PopularityEntry): { score: number; source: string | null; pin: boolean } {
   const score = Number.isFinite(e.score) ? Math.min(100, Math.max(0, e.score)) : 0;
   const source = typeof e.source === "string" && e.source !== "" ? e.source : null;
   return { score, source, pin: e.pin === true };
 }
 
+/** 批量写回站点热度分：按 id 优先、规范化 URL 次之匹配；只写变化行；返回改动结果。 */
 export async function applyPopularityScores(
   repo: Repository,
   entries: PopularityEntry[],

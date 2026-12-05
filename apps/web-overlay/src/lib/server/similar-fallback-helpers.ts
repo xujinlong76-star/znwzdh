@@ -12,6 +12,11 @@ import type {
 const GENERIC_ROOT_PATH_RE =
   /^\/(?:(?:zh|en|cn|jp|ja|ko|tw|hk|zh-cn|zh-hans|zh-hant|en-us|home|index(?:\.html?)?)?\/?)?$/i
 
+/**
+ * 把目标站链接规范化为「去 www 的主机 + 去后缀/尾斜杠的小写路径」作相似推荐匹配键。
+ * @param rawUrl 原始链接（可缺协议）
+ * @returns 规范化后的主机+路径键；空值或通用根路径只返回主机
+ */
 export function normalizeTargetPathKey(rawUrl: string): string {
   const trimmed = (rawUrl || '').trim()
   if (!trimmed) return ''
@@ -54,6 +59,7 @@ const CN_DIRECT_DOMAINS = new Set([
   'kaoyan.com', 'icourse163.org', 'xuetangx.com', 'cnki.net', 'wanfangdata.com.cn',
 ])
 
+// 安全取链接的主机部分（去 www、小写）；解析失败返回空串
 function safeHostOnly(rawUrl: string): string {
   try {
     return new URL(/^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`).hostname
@@ -64,6 +70,7 @@ function safeHostOnly(rawUrl: string): string {
   }
 }
 
+// 取注册域名：一般取最后两段，com.cn 等双段后缀国家域取最后三段
 function safeRegDomain(host: string): string {
   const parts = host.split('.').filter(Boolean)
   if (parts.length <= 2) return host
@@ -74,6 +81,12 @@ function safeRegDomain(host: string): string {
   return lastTwo
 }
 
+/**
+ * 从站点元数据推导相似推荐的决策属性：国内直连、价格档、免登录、原生中文与是否热门。
+ * @param site 目标站点（含链接、标题、描述、标签、价格面与健康指标）
+ * @param isOpenSourceHint 调用方给定的开源提示
+ * @returns 决策属性（国内直连、价格档、免登录、原生中文、热门）
+ */
 export function deriveServerDecisionAttributes(site: HubSite, isOpenSourceHint?: boolean): HubSimilarDecisionAttributes {
   const host = safeHostOnly(site.url)
   const regDomain = safeRegDomain(host)
@@ -123,6 +136,13 @@ export function deriveServerDecisionAttributes(site: HubSite, isOpenSourceHint?:
   return { cnDirect, pricing, noLogin, zhNative, isTrending }
 }
 
+/**
+ * 按类目与站点文本把相似推荐场景分到电商、影音、云与企业服务、AI 与开发、效率工具五组。
+ * @param site 目标站点
+ * @param categoryName 类目名
+ * @param parentCategoryName 父类目名
+ * @returns 场景分组（不含 featured 组）
+ */
 export function classifyServerScenario(
   site: HubSite,
   categoryName: string | null,
@@ -144,6 +164,11 @@ export function classifyServerScenario(
   return 'productivity'
 }
 
+/**
+ * 解析「类似 X 的免费/开源/国内直连平替」这类带约束的查询：抽出基准词与约束标签。
+ * @param rawQuery 原始查询
+ * @returns 约束集合（基准词与各约束开关）；太短、纯链接或无约束词返回 null
+ */
 export function parseServerConstrainedQuery(rawQuery: string): HubSimilarAppliedConstraints | null {
   const raw = (rawQuery || '').trim()
   if (!raw || raw.length < 4) return null
@@ -204,6 +229,11 @@ export function parseServerConstrainedQuery(rawQuery: string): HubSimilarApplied
   }
 }
 
+/**
+ * 判断查询串是否像一个站外域名：无空白、主机含点、顶级域为 2–24 位纯字母，排除本机与纯 IP。
+ * @param rawQuery 原始查询串
+ * @returns 像域名时返回规范化后的完整 URL，否则返回 null
+ */
 export function looksLikeExternalDomain(rawQuery: string): string | null {
   const q = (rawQuery || '').trim()
   if (!q || /\s/.test(q)) return null
@@ -222,10 +252,16 @@ export function looksLikeExternalDomain(rawQuery: string): string | null {
   }
 }
 
+/**
+ * 从页面 HTML 里抽标题与描述：只看前 64KB，解码常见 HTML 实体。
+ * @param html 页面 HTML 文本
+ * @returns 标题（限 120 字）与描述（限 260 字），取不到为 null
+ */
 export function extractServerHtmlMetadata(html: string): {
   title: string | null
   description: string | null
 } {
+  // 解码 HTML 实体并压空白：标题与描述抽取共用
   const decode = (s: string) =>
     s
       .replace(/&amp;/gi, '&')

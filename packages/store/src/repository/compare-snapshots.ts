@@ -27,6 +27,7 @@ type ComparisonSnapshotRow = {
   created_at: number;
 };
 
+/** 数据库行转对照快照记录：site_ids / snapshot_json 解析成数组与对照表。 */
 function rowToSnapshot(row: ComparisonSnapshotRow): ComparisonSnapshot {
   return {
     id: row.id,
@@ -37,6 +38,7 @@ function rowToSnapshot(row: ComparisonSnapshotRow): ComparisonSnapshot {
   };
 }
 
+/** 新建对照快照（冻结保存时刻的对照表）：保存后读回失败抛错。 */
 export async function createComparisonSnapshot(
   repo: Repository,
   input: {
@@ -56,6 +58,7 @@ export async function createComparisonSnapshot(
   return saved;
 }
 
+// 按 id 取对照快照；找不到返回 null
 export async function getComparisonSnapshotById(
   repo: Repository,
   id: string,

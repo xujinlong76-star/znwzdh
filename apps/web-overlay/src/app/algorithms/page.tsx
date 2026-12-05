@@ -30,6 +30,9 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
+/**
+ * 算法实验室页：渲染 AlgorithmLab 与页脚。
+ */
 export default function AlgorithmsPage() {
   return (
     <div className="flex flex-col min-h-screen">

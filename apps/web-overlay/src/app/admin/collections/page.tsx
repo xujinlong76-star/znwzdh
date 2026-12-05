@@ -54,6 +54,10 @@ const KIND_LABELS: Record<string, string> = {
   roadmap: '路线图',
 }
 
+/**
+ * 管理后台专题管理页：专题列表、新建与条目编辑。
+ * 数据来自 /api/collections。
+ */
 export default function AdminCollectionsPage() {
   const { toast } = useToast()
   const [cols, setCols] = useState<CollectionRow[]>([])
@@ -119,6 +123,7 @@ export default function AdminCollectionsPage() {
 
   const selected = cols.find((c) => c.id === selectedId) ?? null
 
+  // 新建专题，成功后刷新列表并打开新建专题的详情
   const create = async () => {
     if (!newSlug.trim() || !newTitle.trim()) return
     setCreating(true)
@@ -139,6 +144,7 @@ export default function AdminCollectionsPage() {
     }
   }
 
+  // 保存当前选中专题的字段修改，成功后刷新列表与详情
   const patchSelected = async (patch: Partial<CollectionRow>) => {
     if (!selected) return
     setBusy(true)
@@ -153,6 +159,7 @@ export default function AdminCollectionsPage() {
     }
   }
 
+  // 二次确认后删除当前专题，专题内站点不受影响
   const removeSelected = async () => {
     if (!selected) return
     if (!window.confirm('确认删除专题「' + selected.title + '」？专题内站点不受影响。')) return
@@ -195,6 +202,7 @@ export default function AdminCollectionsPage() {
     }
   }
 
+  // 更新专题内指定站点的备注或排序
   const patchItem = async (siteId: string, patch: { note?: string | null; sort?: number }) => {
     if (!selected) return
     setBusy(true)
@@ -208,6 +216,7 @@ export default function AdminCollectionsPage() {
     }
   }
 
+  // 从专题中移除指定站点
   const removeItem = async (siteId: string) => {
     if (!selected) return
     setBusy(true)

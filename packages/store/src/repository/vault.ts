@@ -3,6 +3,7 @@ import type {
   UserVaultRecord,
 } from "./records.ts";
 
+// 取某用户的金库记录；没有返回 null
 export async function getUserVault(repo: Repository, userId: string): Promise<UserVaultRecord | null> {
   const rows = await repo.raw(
     "SELECT user_id, payload, version, updated_at AS updatedat FROM user_vault_sync WHERE user_id = ? LIMIT 1",
@@ -18,6 +19,7 @@ export async function getUserVault(repo: Repository, userId: string): Promise<Us
   };
 }
 
+/** 保存 / 更新金库（按 user_id UPSERT，版本号 +1）：返回写后版本号与更新时间。 */
 export async function saveUserVault(repo: Repository, userId: string, payload: string): Promise<{ version: number; updatedAt: number }> {
   const now = Date.now();
   await repo.run(
@@ -36,6 +38,7 @@ export async function saveUserVault(repo: Repository, userId: string, payload: s
   };
 }
 
+// 删除某用户的金库行（恒返回 true）
 export async function deleteUserVault(repo: Repository, userId: string): Promise<boolean> {
   await repo.run("DELETE FROM user_vault_sync WHERE user_id = ?", [userId]);
   return true;

@@ -24,7 +24,7 @@ export interface DramaCheckState {
   lastError: string | null;
 }
 
-export interface DramaWatchStats {
+interface DramaWatchStats {
   /** 在追的部数（节奏非“已完结”）。 */
   tracking: number;
   /** 本周看了的集数（本地进度日志合计）。 */
@@ -33,6 +33,14 @@ export interface DramaWatchStats {
   hasNew: number | null;
 }
 
+/**
+ * 计算追剧统计：在追部数（完结与预约态不算）、本周已看集数、有新集的在追部数（无检查数据时为 null）。
+ * @param entries 追剧条目
+ * @param checkStates 各剧的最新检查状态
+ * @param progressLog 观看进度日志
+ * @param now 当前时间，默认此刻
+ * @returns 追剧统计
+ */
 export function computeDramaWatchStats(
   entries: WatchEntry[],
   checkStates: ReadonlyMap<string, DramaCheckState>,

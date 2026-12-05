@@ -106,6 +106,11 @@ export function DensityProvider({ children }: { children: React.ReactNode }) {
   )
 }
 
+/**
+ * 读当前内容密度与切换方法。
+ * 未包 Provider 时降级为默认舒适档，切换直接落偏好（循环切换不可用）。
+ * @returns 密度上下文；无 Provider 时返回降级实现
+ */
 export function useDensity() {
   const ctx = useContext(DensityContext)
   if (!ctx) {

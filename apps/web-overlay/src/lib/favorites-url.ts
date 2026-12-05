@@ -19,7 +19,7 @@ export type FavoritesSort = 'created' | 'title' | 'recent';
  */
 export type FavoritesView = 'sites' | 'plugins' | 'annotations' | 'public';
 
-export interface FavoritesFilters {
+interface FavoritesFilters {
   q: string;
   folder: string;
   sort: FavoritesSort;
@@ -36,6 +36,11 @@ export const FAVORITES_DEFAULT_FILTERS: FavoritesFilters = {
 const MAX_Q = 100;
 const VIEWS: readonly FavoritesView[] = ['sites', 'plugins', 'annotations', 'public'];
 
+/**
+ * 解析收藏页 URL 查询参数：q 截断上限、folder 缺省为 all、sort 只认 title/recent（其余回 created）、view 只认白名单（其余回 sites）。
+ * @param search 查询字符串（可带或不带?）
+ * @returns 归一化后的收藏筛选条件
+ */
 export function parseFavoritesFilters(search: string): FavoritesFilters {
   const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
   const rawQ = params.get('q') ?? '';
@@ -50,6 +55,11 @@ export function parseFavoritesFilters(search: string): FavoritesFilters {
   };
 }
 
+/**
+ * 按收藏筛选条件拼查询字符串：默认值（空 q、all 文件夹、created 排序、sites 视图）不写入 URL。
+ * @param filters 收藏筛选条件
+ * @returns 查询字符串，无有效参数返回空串
+ */
 export function buildFavoritesSearch(filters: Omit<FavoritesFilters, 'view'> & { view?: FavoritesView }): string {
   const params = new URLSearchParams();
   const q = filters.q.trim().slice(0, MAX_Q);

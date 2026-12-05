@@ -23,6 +23,11 @@ import {
 } from '@/lib/trajectory-hit'
 
 
+/**
+ * W3C Speculation Rules 沙箱：按置信度阈值把候选路径编译成预渲染 / 预取规则。
+ * 敏感路径自动拦截，不进规则。
+ * @returns 推测预渲染面板
+ */
 export function SpeculationPanel() {
   /* --- 模块 10：自适应推测性预渲染与 W3C 规则状态 --- */
   const [specPrerenderThresh, setSpecPrerenderThresh] = useState<number>(PRERENDER_CONFIDENCE_THRESHOLD)

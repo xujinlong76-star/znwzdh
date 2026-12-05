@@ -72,6 +72,21 @@ export interface HorizontalScrollFadeProps {
 }
 
 export const HorizontalScrollFade = forwardRef<HTMLDivElement, HorizontalScrollFadeProps>(
+  /**
+   * 横向滚动容器：左右渐隐遮罩 + 箭头按钮，纵向滚轮在可横滚时转为横向滚动。
+   * @param children 滚动内容
+   * @param className 外层类名
+   * @param scrollClassName 滚动区类名
+   * @param ariaLabel 无障碍标签
+   * @param showArrows 是否显示箭头
+   * @param fadeWidth 渐隐宽度
+   * @param scrollStep 单次滚动步长
+   * @param prevAriaLabel 向左按钮标签
+   * @param nextAriaLabel 向右按钮标签
+   * @param role 角色
+   * @param onKeyDown 键盘事件回调
+   * @returns 横向滚动容器
+   */
   function HorizontalScrollFade(
     {
       children,
@@ -133,6 +148,7 @@ export const HorizontalScrollFade = forwardRef<HTMLDivElement, HorizontalScrollF
     useEffect(() => {
       const el = innerRef.current
       if (!el) return
+      // 纵向滚轮在可横向滚动时转为横向滚动；到边界时放行给页面
       const onWheel = (e: WheelEvent) => {
         if (Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return
         const canLeft = el.scrollLeft > 0

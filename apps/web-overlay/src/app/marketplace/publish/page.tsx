@@ -39,6 +39,11 @@ function nextPatchVersion(version: string | undefined): string {
   return parts.join('.')
 }
 
+/**
+ * 插件发布 / 编辑页：多步表单（类型、元数据、清单 JSON、链接体检）。
+ *
+ * 数据来源：?from=<slug> 编辑时取现有插件清单；其余为用户输入。
+ */
 export default function PluginPublishPage() {
   const router = useRouter()
 
@@ -127,6 +132,7 @@ export default function PluginPublishPage() {
     setBundleCandidatesLoading(true)
     setBundleCandidatesError(false)
     let degraded = false
+    // 标记链接体检已降级（有链接取数失败）。
     const markDegraded = () => {
       degraded = true
     }

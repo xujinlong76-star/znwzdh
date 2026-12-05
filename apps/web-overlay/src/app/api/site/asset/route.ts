@@ -24,6 +24,10 @@ const ASSET_DIR = 'src/navsphere/content/assets'
 
 const NO_STORE = { 'cache-control': 'no-store' }
 
+/**
+ * POST /api/site/asset：上传站点资产（Logo/图标等），按内容哈希命名写仓库。
+ * 须管理员身份。
+ */
 export async function POST(request: Request) {
   try {
     const authCheck = await verifyAdminSession()

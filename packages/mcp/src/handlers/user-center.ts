@@ -22,6 +22,7 @@ import { fail, ok, requireOwnerIdentity, type HandlerDeps } from "./shared.ts";
 import { retrieveFavoriteCandidates } from "./favorites-retrieval.ts";
 
 export const userCenterHandlers = {
+// 列本人收藏：全量取后内存过滤分页，JOIN 站点行补标题与网址。
   async list_favorites(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "read");
@@ -102,6 +103,7 @@ export const userCenterHandlers = {
     });
   },
 
+// 列本人收藏夹并附各夹收藏数与未归类数。
   async list_favorite_folders(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "read");
@@ -129,6 +131,7 @@ export const userCenterHandlers = {
     });
   },
 
+// 按页列本人搜索历史。
   async list_search_history(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "read");
@@ -138,6 +141,7 @@ export const userCenterHandlers = {
     return ok({ owner, hasMore: page.hasMore, items: page.items });
   },
 
+// 取本人画像摘要；无画像时如实返回不存在。
   async get_profile_summary(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "read");

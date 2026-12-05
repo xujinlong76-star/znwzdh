@@ -36,6 +36,7 @@ const CRITICAL_PREFIXES = [
   "src/app/api/site-config/",
 ];
 
+// 从 overlay 的 UPSTREAM.md 里取上游 commit sha；文件不存在或无 sha 返回 unknown
 function upstreamRef() {
   const file = join(OVERLAY, "UPSTREAM.md");
   if (!existsSync(file)) return "unknown";

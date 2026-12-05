@@ -86,6 +86,7 @@ import {
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const argv = process.argv.slice(2);
 const flags = new Set(argv.filter((a) => a.startsWith('--') && !a.includes('=')));
+// 取 --name=value 形式的命令行参数值，缺失返回默认值
 const valueOf = (name, dflt = null) => {
   const hit = argv.find((a) => a.startsWith(`--${name}=`));
   return hit ? hit.slice(name.length + 3) : dflt;
@@ -196,6 +197,7 @@ const ISR_RENDER_CHAIN = [
   'apps/web-overlay/src/app/marketplace/author/[key]/page.tsx',
 ];
 
+// 检查收录型渲染链文件是否调用了 siteOrigin()（缺配置时会让静态路径退化/500）
 function checkRenderChain(srcRoot = SRC_ROOT) {
   const failures = [];
   for (const rel of ISR_RENDER_CHAIN) {
@@ -219,6 +221,7 @@ function stripComments(src) {
   return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 }
 
+// 读 JSON 文件：不存在或解析失败返回 null
 function readJson(path) {
   if (!existsSync(path)) return null;
   try {
@@ -228,6 +231,7 @@ function readJson(path) {
   }
 }
 
+// 检查白名单路由源码：必须有 export const revalidate = N，不得声明 force-dynamic，签名不得读 searchParams
 function checkSource(srcRoot = SRC_ROOT) {
   const failures = [];
   for (const { route, src } of WHITELIST) {
@@ -265,6 +269,7 @@ function checkSource(srcRoot = SRC_ROOT) {
  */
 const LOCAL_ORIGIN_ASSET = /http:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1])(?::\d+)?\/[^\s"'<>]*/i;
 
+// 检查永久快照产物里是否烤进了本机地址（缺 NAVHUB_SITE_URL 时的兜底地址，无自愈周期）
 function checkPermanentSnapshots(dist, staticRoutes) {
   const failures = [];
   // 参照地址：产物里烤进去的本机地址是不是「兜底值」，取决于构建期到底有没有配
@@ -295,6 +300,7 @@ function checkPermanentSnapshots(dist, staticRoutes) {
   return failures;
 }
 
+// 对照构建产物检查 ISR 白名单：退化为动态渲染、源码违规或永久快照烤进本机地址都记失败；返回 1 表示未通过
 function checkBuild() {
   const distDir = process.env.NEXT_DIST_DIR || '.next';
   const dist = resolve(ROOT, 'apps/web', distDir);
@@ -342,6 +348,7 @@ function checkBuild() {
 
 const TIMEOUT_MS = Number(valueOf('timeout', '15000')) || 15000;
 
+// 探查一个 URL：取状态码、缓存头与跳转地址；body=true 且为 2xx/3xx HTML 时才读正文（带超时）
 async function probe(base, path, { body = false } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -410,6 +417,7 @@ function localOriginAssetFindings(html, pageUrl) {
   return [...found];
 }
 
+// 抓 sitemap.xml 文本；非 2xx 抛错
 async function fetchSitemapXml(base) {
   const res = await fetch(`${base}/sitemap.xml`, { headers: { 'user-agent': 'NavHub-ISR-Check/1.0' } });
   if (!res.ok) throw new Error(`sitemap.xml HTTP ${res.status}`);
@@ -440,6 +448,7 @@ export function sitemapEntries(xml) {
   });
 }
 
+// 从 sitemap XML 里提取全部路径
 function pathsFromSitemapXml(xml) {
   return sitemapEntries(xml).map((e) => e.path);
 }
@@ -455,6 +464,14 @@ function pathsFromSitemapXml(xml) {
  */
 export const CONTRACT_KINDS_DEFAULT = ['meta', 'canonical', 'og', 'robots', 'jsonld'];
 
+/**
+ * 对一页 HTML 做契约层检查，只返回指定种类的 issue；可索引页缺 JSON-LD 时单独补一条。
+ * @param html 页面 HTML
+ * @param url 页面 URL
+ * @param kinds 要检查的契约种类集合
+ * @param expectIndexable 是否期望进索引
+ * @returns 命中 issue 列表
+ */
 export function contractFindings(html, url, kinds, { expectIndexable = true } = {}) {
   const page = analyzeHtml(html, url);
   const issues = auditPageDetailed(page, { expectIndexable }).filter((i) => kinds.has(i.kind));
@@ -515,6 +532,10 @@ export function pickSample(items, count, rotateKey, salt = '') {
   return out;
 }
 
+/**
+ * 入口 --live：按 sitemap 抽样抓各族真实页面并做契约检查（支持 --rotate 轮换取样）。
+ * 取不到 sitemap 或基 URL 非法返回 1；只发本站 GET 请求。
+ */
 async function checkLive() {
   const base = (valueOf('base') ?? process.env.NAVHUB_SITE_URL ?? 'http://localhost:3000')
     .trim()

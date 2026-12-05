@@ -52,6 +52,12 @@ export function scriptKey(scriptPath) {
   return norm.split("/").filter(Boolean).pop() ?? "";
 }
 
+/**
+ * 生成命令的登记键：剥掉 shell 命令替换与引号内容，空白归一。
+ * @param script 脚本路径
+ * @param args 参数字符串
+ * @returns 登记键
+ */
 export function commandKey(script, args = "") {
   /**
    * 剥掉 shell 命令替换（`$(…)`，含嵌套括号）与引号：它们是**运行时才定的实参**，
@@ -161,6 +167,7 @@ export function validateRegistry(registry) {
   return problems;
 }
 
+// 对比登记清单与模板实际命令：登记了没跑的与跑了没登记的都记问题
 function missingAndExtra(registered, wired, lane) {
   const problems = [];
   const reg = new Set(registered);

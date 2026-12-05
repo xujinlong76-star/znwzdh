@@ -26,11 +26,16 @@ import {
 } from '@/components/ui/dialog'
 import { useCrdtRoaming } from '@/hooks/use-crdt-roaming'
 
+/**
+ * CRDT 多端协同状态药丸：显示同步状态与标签页数，点击展开详情并可手动同步。
+ * @returns 协同状态药丸
+ */
 export function CrdtSyncStatusPill() {
   const { status, peerCount, lastSyncedAt, reducedState, syncWithServer } = useCrdtRoaming()
   const [open, setOpen] = useState(false)
   const [manualSyncing, setManualSyncing] = useState(false)
 
+  // 手动触发一次服务端同步，期间显示同步中
   const handleManualSync = async () => {
     setManualSyncing(true)
     try {

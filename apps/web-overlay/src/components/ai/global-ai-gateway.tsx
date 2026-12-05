@@ -28,13 +28,16 @@ export function GlobalAiGateway() {
   const [mounted, setMounted] = useState(false)
 
   useEffect(() => {
+    // 打开 Copilot：抽屉已就绪时不管，交给抽屉自己处理；否则先寄存意图再挂载抽屉
     const open = (detail: CopilotOpenDetail) => {
       // 抽屉已在监听：原事件会被它直接收到，网关再插手就是处理两次
       if (isCopilotDrawerReady()) return
       stashCopilotOpen(detail)
       setMounted(true)
     }
+    // 收到打开 Copilot 的全局事件，转交给 open 处理
     const onEvent = (e: Event) => open(normalizeCopilotOpenDetail((e as CustomEvent).detail))
+    // Cmd/Ctrl+J 打开 Copilot 抽屉
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
         e.preventDefault()

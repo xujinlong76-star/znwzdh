@@ -46,6 +46,11 @@ export interface FavoritesVaultPanelsProps {
   onImport: () => void
 }
 
+/**
+ * 收藏金库面板：加密导出与导入面板（密码 / 口令 / 文件）。
+ * @param props 含导出、导入两组状态与回调
+ * @returns 收藏金库面板
+ */
 export function FavoritesVaultPanels(props: FavoritesVaultPanelsProps) {
   const {
     mode, onClose, itemCount, quicklinkCount,

@@ -16,12 +16,12 @@ import { fingerprintUrl } from './import-workbench'
 import { resolveMovedSiteId } from './favorites-live-resolve'
 import { stripHtmlTags } from './html-text'
 
-export interface ExportFolder {
+interface ExportFolder {
   id: string
   name: string
 }
 
-export interface ExportFavoriteItem {
+interface ExportFavoriteItem {
   siteId: string
   title: string
   href: string
@@ -76,6 +76,7 @@ export interface ParseResult {
   totalMatched?: number
 }
 
+// 转义 HTML 特殊字符（& < > " '），用于收藏导出文件里拼接用户文案防注入
 function escapeHtml(str: string): string {
   if (!str) return ''
   return str

@@ -12,6 +12,12 @@ interface VideoMultisourceWebhookDialogProps {
   onOpenChange: (open: boolean) => void
 }
 
+/**
+ * 多源采集 Webhook 弹窗：展示 Webhook 地址，支持复制与手动触发。
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @returns 多源 Webhook 弹窗
+ */
 export function VideoMultisourceWebhookDialog({
   open,
   onOpenChange,
@@ -63,6 +69,7 @@ export function VideoMultisourceWebhookDialog({
     },
   }
 
+  // 复制 Webhook 地址：失败时不显示「已复制」
   const handleCopyEndpoint = () => {
     void copyText(webhookEndpoint).then((result) => {
       if (!result.ok) return
@@ -71,6 +78,7 @@ export function VideoMultisourceWebhookDialog({
     })
   }
 
+  // 发测试 Webhook：向服务端 Webhook 路由发测试负载并记日志
   const handleSendTestWebhook = async () => {
     setIsDispatching(true)
     setResponseLog('📡 正在向服务端 Webhook 路由发送测试负载（带管理员安全调试上下文）...')

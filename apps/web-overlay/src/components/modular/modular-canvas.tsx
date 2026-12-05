@@ -49,6 +49,10 @@ import {
 } from '@/lib/modular/grid-layout'
 import { DIY_EMPTY_COPY } from '@/lib/empty-states'
 
+/**
+ * 模块化工作台画布：多看板小组件的编辑、拖拽、缩放、模板与导入导出。
+ * @returns 模块化工作台画布
+ */
 export function ModularCanvas() {
   const {
     boards,
@@ -194,6 +198,7 @@ export function ModularCanvas() {
               const prev = widgets.find((item) => item.id === w.id)
               return prev ? { ...w, colSpan: prev.colSpan, rowSpan: prev.rowSpan } : w
             })
+      // 小组件标题：自定义标题优先，其次注册表标题，最后用 id
       const widgetTitle = (w: { id: string; type: string; customTitle?: string }) =>
         w.customTitle || WIDGET_REGISTRY[w.type]?.title || w.id
       // 先顺序、后尺寸（见上：第一次 reorder 推的快照就是拖拽前状态）。

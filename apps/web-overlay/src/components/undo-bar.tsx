@@ -37,6 +37,10 @@ import {
 } from '@/lib/undo-stack'
 import { isAnyDialogOpen } from '@/lib/keyboard-guards'
 
+/**
+ * 撤销条：显示最近一次可撤销操作，8 秒内可撤销，Esc 只关条不撤销。
+ * @returns 撤销条；无可撤销操作返回 null
+ */
 export function UndoBar() {
   const [top, setTop] = useState<UndoEntry | null>(() => peekGlobalUndo())
   const [depth, setDepth] = useState<number>(() => globalUndoDepth())
@@ -84,6 +88,7 @@ export function UndoBar() {
 
   // 订阅全局栈：入栈/出栈/过期都刷新显示
   useEffect(() => {
+    // 刷新撤销条显示：读栈顶与栈深
     const refresh = () => {
       setTop(peekGlobalUndo())
       setDepth(globalUndoDepth())
@@ -153,6 +158,7 @@ export function UndoBar() {
   // 恢复时按剩余时间顺延真实 deadline，不只是停显示）
   useEffect(() => {
     if (typeof document === 'undefined') return
+    // 页面显隐切换：隐藏时暂停撤销倒计时
     const onVisibilityChange = () => {
       hiddenPausedRef.current = document.visibilityState === 'hidden'
       syncPause()
@@ -164,6 +170,7 @@ export function UndoBar() {
   // Esc 只关条，不撤销（对话框打开时不抢 Esc：那是对话框的关闭键）
   useEffect(() => {
     if (!top) return
+    // 撤销条 Esc：只关条不撤销，对话框打开时不抢 Esc
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       if (isAnyDialogOpen()) return

@@ -74,6 +74,12 @@ export const BADGE_ADJACENT_RE = /\bbg-([a-z]+)-500\/10\s+text-\1-600\b/g;
 export const BADGE_QUOTE_RE = /(['"`])([^'"`\n]*?)\1/g;
 export const BADGE_INNER_RE = /\bbg-([a-z]+)-500\/10\b/g;
 
+/**
+ * 统计源码里某正则的全部匹配文本。
+ * @param src 源码
+ * @param re 正则
+ * @returns 匹配到的文本列表
+ */
 export function countMatches(src, re) {
   return [...src.matchAll(new RegExp(re.source, "g"))].map((m) => m[0]);
 }
@@ -149,6 +155,7 @@ export function assessFiles(files) {
   return { fresh, inherited };
 }
 
+// 跑 git 命令并返回标准输出（忽略 stdin 与 stderr）
 function git(args) {
   return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
 }
@@ -162,6 +169,7 @@ function showBlob(ref, path) {
   }
 }
 
+// 取当前分支与上游的 merge-base；拿不到返回 null
 function upstreamBaseline() {
   try {
     const out = git(["merge-base", "HEAD", "@{upstream}"]).trim();
@@ -171,12 +179,14 @@ function upstreamBaseline() {
   }
 }
 
+// 列出基线到 HEAD 之间改动的 overlay 源码路径
 function changedPaths(baseline) {
   return git(["diff", "--name-only", baseline, "HEAD", "--", OVERLAY_SRC_PREFIX])
     .split("\n")
     .filter(Boolean);
 }
 
+// 解析命令行参数：只认 --baseline <git-ref>，未知参数抛错
 function parseArgs(argv) {
   const out = {};
   for (let i = 0; i < argv.length; i += 1) {
@@ -190,6 +200,10 @@ function parseArgs(argv) {
   return out;
 }
 
+/**
+ * 入口：对比基线与 HEAD 的 overlay 源码改动，新引入的冷区 a11y token 违例判红（基线已有的放行）。
+ * 拿不到基线时退回空树全量判；只读 git 历史，不改代码。
+ */
 function main(argv) {
   const started = Date.now();
   const { baseline: flagBaseline } = parseArgs(argv);

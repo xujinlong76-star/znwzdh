@@ -26,10 +26,12 @@ export const FONT_SIZE_LABEL: Record<FontSizeLevel, string> = {
   xlarge: '特大字',
 }
 
+// 解析字号档位：只认 large/xlarge，其余一律回 standard
 export function parseFontSizeLevel(raw: string | null): FontSizeLevel {
   return raw === 'large' || raw === 'xlarge' ? raw : 'standard'
 }
 
+// 从本机存储读字号档位：存储为空或异常时返回 standard
 export function loadFontSizeLevel(storage: Storage | null): FontSizeLevel {
   if (!storage) return 'standard'
   try {
@@ -39,6 +41,7 @@ export function loadFontSizeLevel(storage: Storage | null): FontSizeLevel {
   }
 }
 
+// 把字号档位应用到根元素：设行内 font-size 与 data-font-size，root 为空时无操作
 export function applyFontSizeLevel(level: FontSizeLevel, root: HTMLElement | null): void {
   if (!root) return
   root.style.fontSize = `${FONT_SIZE_PX[level]}px`

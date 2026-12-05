@@ -24,6 +24,7 @@ export type LoadFailureKind = 'auth' | 'network' | 'server' | 'unknown'
 /** 失败提示的共同落点：不写这句，用户会把「没拉到」当成「数据没了」 */
 export const LOAD_FAILURE_EMPTY_HINT = '这里显示的是空列表，不代表数据被删了。'
 
+// 从任意错误值里取可读消息：Error 取 message，字符串直返，不可序列化时退化成 String，绝不在报错路径上再抛错
 function messageOf(err: unknown): string {
   if (err instanceof Error) return err.message
   if (typeof err === 'string') return err
@@ -36,6 +37,7 @@ function messageOf(err: unknown): string {
   }
 }
 
+// 从错误对象上取 HTTP 状态码：无 status 字段或非有限数字时返回 null
 function statusOf(err: unknown): number | null {
   if (err && typeof err === 'object' && 'status' in err) {
     const status = Number((err as { status?: unknown }).status)
@@ -44,6 +46,11 @@ function statusOf(err: unknown): number | null {
   return null
 }
 
+/**
+ * 把管理端加载失败归类为 auth（401/403 或文案含未授权）/ network（断网、超时、DNS）/ server（5xx）/ unknown。
+ * @param err 捕获到的任意错误值
+ * @returns 失败类别，用于决定向用户展示哪种提示
+ */
 export function classifyLoadFailure(err: unknown): LoadFailureKind {
   const status = statusOf(err)
   if (status === 401 || status === 403) return 'auth'

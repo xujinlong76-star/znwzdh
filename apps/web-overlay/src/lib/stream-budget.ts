@@ -10,7 +10,7 @@
  * 要全局精确配额得放到共享存储里，而不是在进程内造一个假全局。
  */
 
-export interface StreamBudgetOptions {
+interface StreamBudgetOptions {
   /** 进程级并发流上限 */
   maxConcurrent: number
   /** 单调用方（按 IP 归并）在一个窗口内允许的请求数 */
@@ -22,7 +22,7 @@ export interface StreamBudgetOptions {
 }
 
 /** 拒绝原因：限流（调用方自己打得太快）与饱和（进程并发满了）给不同的状态码 */
-export type StreamBudgetDenial = "rate_limited" | "saturated"
+type StreamBudgetDenial = "rate_limited" | "saturated"
 
 export class StreamBudget {
   private readonly maxConcurrent: number;
@@ -32,6 +32,7 @@ export class StreamBudget {
   private active = 0;
   private readonly windows = new Map<string, { start: number; count: number }>();
 
+  // 流式预算器的构造：并发数、窗口内上限、窗口毫秒与跟踪键上限均至少为 1
   constructor(options: StreamBudgetOptions) {
     this.maxConcurrent = Math.max(1, Math.floor(options.maxConcurrent));
     this.maxPerWindow = Math.max(1, Math.floor(options.maxPerWindow));
@@ -68,6 +69,7 @@ export class StreamBudget {
     if (this.active > 0) this.active -= 1;
   }
 
+  // 返回当前流式预算快照：进行中数量与已跟踪键数
   snapshot(): { active: number; trackedKeys: number } {
     return { active: this.active, trackedKeys: this.windows.size };
   }
@@ -100,12 +102,18 @@ export function clampRangeHeader(raw: string | null, maxBytes: number): string |
 }
 
 export class StreamIdleTimeoutError extends Error {
+  // 上游流空闲超时错误的构造：错误名固定，文案带空闲毫秒数
   constructor(idleMs: number) {
     super(`上游流 ${idleMs}ms 内没有新数据`);
     this.name = "StreamIdleTimeoutError";
   }
 }
 
+/**
+ * 判断错误是否为上游流空闲超时。
+ * @param err 待判断的错误
+ * @returns 是空闲超时错误返回 true，否则返回 false
+ */
 export function isStreamIdleTimeout(err: unknown): boolean {
   return err instanceof StreamIdleTimeoutError;
 }

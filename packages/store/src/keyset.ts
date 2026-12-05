@@ -77,6 +77,7 @@ export type KeysetValue = string | number;
 
 /** 游标无效时抛出的错误：路由层据此回 400（不要让它冒泡成 500）。 */
 export class InvalidKeysetCursorError extends Error {
+// 默认报错信息「分页游标无效」
   constructor(message = "分页游标无效") {
     super(message);
     this.name = "InvalidKeysetCursorError";

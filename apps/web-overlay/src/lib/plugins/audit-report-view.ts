@@ -9,7 +9,7 @@ import type { HubPluginAuditReport } from '@/lib/navhub-api'
  * 不是 0 分也不是满分；只有 level === 'safe' 才能叫“优良 (Verified)”。
  */
 
-export type AuditLevel = 'safe' | 'low_risk' | 'medium_risk' | 'high_risk'
+type AuditLevel = 'safe' | 'low_risk' | 'medium_risk' | 'high_risk'
 export type AuditLevelTone = 'good' | 'ok' | 'warn' | 'bad'
 
 export const AUDIT_LEVEL_LABELS: Record<AuditLevel, { label: string; tone: AuditLevelTone }> = {
@@ -19,6 +19,11 @@ export const AUDIT_LEVEL_LABELS: Record<AuditLevel, { label: string; tone: Audit
   high_risk: { label: '高风险', tone: 'bad' },
 }
 
+/**
+ * 取审计等级的中文标签与语气：未知等级默认“未评级”+ 警告语气。
+ * @param level 审计等级
+ * @returns 标签与语气
+ */
 export function auditLevelLabel(level: string): { label: string; tone: AuditLevelTone } {
   return (
     (AUDIT_LEVEL_LABELS as Record<string, { label: string; tone: AuditLevelTone }>)[level] ?? {
@@ -61,6 +66,11 @@ export const AUDIT_LEVEL_TONE_CLASSES: Record<
   },
 }
 
+/**
+ * 取审计等级的展示样式：标签、语气与对应的芯片/图标/分数样式类。
+ * @param level 审计等级
+ * @returns 展示样式
+ */
 export function auditLevelToneClasses(level: string): {
   label: string
   tone: AuditLevelTone
@@ -72,7 +82,7 @@ export function auditLevelToneClasses(level: string): {
   return { label, tone, ...AUDIT_LEVEL_TONE_CLASSES[tone] }
 }
 
-export type AuditDimensionKey = 'security' | 'availability' | 'compliance' | 'relevance'
+type AuditDimensionKey = 'security' | 'availability' | 'compliance' | 'relevance'
 
 export const AUDIT_DIMENSION_LABELS: Record<AuditDimensionKey, string> = {
   security: '静态安全沙箱',
@@ -88,14 +98,14 @@ export const AUDIT_DIMENSION_KEYS: AuditDimensionKey[] = [
   'relevance',
 ]
 
-export interface AuditDimensionView {
+interface AuditDimensionView {
   key: AuditDimensionKey
   label: string
   /** null = 该维度本次未测量（不是 0 分，更不是满分） */
   score: number | null
 }
 
-export interface AuditCheckView {
+interface AuditCheckView {
   name: string
   passed: boolean
   /** 本次没跑这一项：既不是通过也不是不通过 */
@@ -120,6 +130,7 @@ export interface AuditReportView {
   verifiedAuthor: boolean
 }
 
+// 把审计维度分数转成视图列表：缺失分数用 null 占位
 function dimensionsFrom(
   scores: HubPluginAuditReport['dimensionScores'] | undefined,
 ): AuditDimensionView[] {

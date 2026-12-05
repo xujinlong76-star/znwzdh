@@ -3,6 +3,7 @@
  */
 import type { SpeculativeIntentResult } from './types.ts'
 
+// 安全 Base64 编码：Node 用 Buffer，浏览器用 TextEncoder + btoa
 function safeBase64Encode(raw: string): string {
   if (typeof Buffer !== 'undefined') {
     return Buffer.from(raw, 'utf-8').toString('base64');
@@ -19,6 +20,7 @@ function safeBase64Encode(raw: string): string {
   return btoa(unescape(encodeURIComponent(raw)));
 }
 
+// 安全 Base64 解码：返回解码文本与重编码串；非法输入返回 null
 function safeBase64Decode(candidate: string): { decoded: string; reEncoded: string } | null {
   if (typeof Buffer !== 'undefined') {
     const buf = Buffer.from(candidate, 'base64');

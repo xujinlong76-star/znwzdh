@@ -16,6 +16,14 @@ export interface IndexSiteItem {
   url: string;
 }
 
+/**
+ * 索引单个站点：转调批量接口。
+ * @param ctx 应用上下文
+ * @param id 站点 id
+ * @param title 标题
+ * @param description 描述
+ * @param url 链接
+ */
 export async function indexSite(
   ctx: AppContext,
   id: string,
@@ -26,6 +34,11 @@ export async function indexSite(
   await indexSitesBatch(ctx, [{ id, title, description, url }]);
 }
 
+/**
+ * 批量索引站点：编码文本写站点向量表并持久化；无 embedding 或空列表直接返回，向量写入失败只记能力备注不抛错。
+ * @param ctx 应用上下文
+ * @param sites 站点索引条目
+ */
 export async function indexSitesBatch(
   ctx: AppContext,
   sites: IndexSiteItem[],

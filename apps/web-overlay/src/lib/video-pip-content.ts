@@ -13,7 +13,7 @@
 
 import { copyText } from '@/lib/clipboard'
 
-export interface VideoPipContentData {
+interface VideoPipContentData {
   videoTitle: string
   currentSubtitle?: string
   lastCodeCommand?: string

@@ -62,10 +62,12 @@ import {
 /** 导航文案里写了“需在……App 内观看”的平台，就是 App-only 平台。 */
 const APP_ONLY_RE = /需在.{0,10}App 内观看/;
 
+// 判断某短剧站是否仅提供 App 端（描述命中仅 App 标识）
 function isAppOnlySite(site: DramaSite): boolean {
   return site.description !== undefined && APP_ONLY_RE.test(site.description);
 }
 
+// 剧集集数文案：全集完结 / 已更 N 集 / 共 N 集，未核实显示「集数未核实」
 function episodeText(drama: DramaFeatured): string {
   if (
     drama.totalEpisodes !== null &&
@@ -103,6 +105,12 @@ function progressTimeMeta(entry: WatchEntry, now: Date): string | null {
   return `上次进度 ${formatRelativeTime(ts, now.getTime())}`;
 }
 
+/**
+ * 短剧专区内容：平台入口、热门剧、继续追、榜单与开播日历；筛选状态挂载时从 URL 读回、变化时写回。
+ * @param sites 短剧站点
+ * @param dramas 精选剧
+ * @returns 短剧专区内容
+ */
 export function DramaContent({
   sites,
   dramas,

@@ -25,6 +25,11 @@ import { copyText } from '@/lib/clipboard'
 import { BROWSER_LABEL, detectBrowser, homepageSteps, type BrowserKind } from '@/lib/homepage-guide'
 import { cn } from '@/lib/utils'
 
+/**
+ * 设为首页引导卡片：按浏览器给图文步骤，支持复制网址、安装 PWA 与领取设首页奖励。
+ * @param compact 是否紧凑版
+ * @returns 引导卡片
+ */
 export function HomepageGuideCard({ compact = false }: { compact?: boolean }) {
   const [kind, setKind] = useState<BrowserKind>('unknown')
   const [origin, setOrigin] = useState('')
@@ -47,12 +52,15 @@ export function HomepageGuideCard({ compact = false }: { compact?: boolean }) {
     setOrigin(window.location.origin)
     setCanInstall(Boolean(window.__navhubInstallPrompt))
     refresh()
+    // 安装提示可用时显示安装按钮
     const onInstall = () => setCanInstall(true)
+    // 拦截浏览器安装提示，存起来等用户点安装按钮再弹
     const onBeforeInstall = (e: Event) => {
       e.preventDefault()
       window.__navhubInstallPrompt = e as Window['__navhubInstallPrompt']
       setCanInstall(true)
     }
+    // 安装完成后清除安装提示并隐藏安装按钮
     const onInstalled = () => {
       window.__navhubInstallPrompt = undefined
       setCanInstall(false)
@@ -69,6 +77,7 @@ export function HomepageGuideCard({ compact = false }: { compact?: boolean }) {
     }
   }, [refresh])
 
+  // 复制本站网址：写入成功才显示已复制，失败不报喜
   const copyUrl = async () => {
     // 走全站统一的 copyText：只有真的写入成功才显示「已复制」；
     // 失败时不报喜——网址就显示在上方，用户可长按手动复制。
@@ -78,6 +87,7 @@ export function HomepageGuideCard({ compact = false }: { compact?: boolean }) {
     window.setTimeout(() => setCopied(false), 2000)
   }
 
+  // 弹出保存的 PWA 安装提示；用户取消不算错
   const install = async () => {
     const prompt = window.__navhubInstallPrompt
     if (!prompt) return
@@ -88,6 +98,7 @@ export function HomepageGuideCard({ compact = false }: { compact?: boolean }) {
     }
   }
 
+  // 领取设首页奖励并刷新领取态
   const claim = () => {
     const { gained } = claimHomepage()
     if (gained > 0) setJustClaimed(gained)

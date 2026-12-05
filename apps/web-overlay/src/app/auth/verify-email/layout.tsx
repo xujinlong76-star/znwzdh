@@ -7,6 +7,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 }
 
+/**
+ * 邮箱验证页布局：直接渲染子内容。
+ */
 export default function VerifyEmailLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }

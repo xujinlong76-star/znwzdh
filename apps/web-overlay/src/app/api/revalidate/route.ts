@@ -9,6 +9,7 @@ export const dynamic = 'force-dynamic'
 const MAX_REVALIDATE_ITEMS = 20
 const VALID_TAG_RE = /^[a-z0-9:_-]{1,64}$/i
 
+// 常量时间比较密钥，避免时序攻击
 function secretMatches(provided: string, expected: string): boolean {
   const a = createHash('sha256').update(provided).digest()
   const b = createHash('sha256').update(expected).digest()

@@ -91,6 +91,7 @@ export async function upsertOauthUser(repo: Repository, input: { id?: string; us
   return { id, username: storedUsername, role: "user", email: storedEmail, avatar: input.avatar ?? null, source: input.source ?? "github", emailVerified: true, passwordVersion: 0 };
 }
 
+// 按 id 或用户名取用户；找不到返回 null
 export async function getUser(repo: Repository, idOrUsername: string): Promise<UserRecord | null> {
   const row = (await repo.raw("SELECT * FROM users WHERE id = ? OR username = ? LIMIT 1", [idOrUsername, idOrUsername]))[0];
   return row ? rowToUser(row) : null;
@@ -289,6 +290,7 @@ export async function findUserByIdentifier(
  */
 export async function listUserIdentityAliases(repo: Repository, userId: string): Promise<string[]> {
   const aliases = new Set<string>([userId]);
+// 把一个值及其 credentials: 形态都记进别名集合
   const addAlias = (value: string) => {
     if (!value) return;
     aliases.add(value);
@@ -335,6 +337,7 @@ export interface BetterAuthUser {
   passwordVersion: number;
 }
 
+// 按身份别名在 Better Auth 用户表里找用户；找不到返回 null
 export async function findBetterAuthUserByIdentity(repo: Repository, identity: string): Promise<BetterAuthUser | null> {
   const aliases = await listUserIdentityAliases(repo, identity);
   for (const alias of aliases) {

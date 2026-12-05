@@ -50,6 +50,10 @@ function isActive(href: string, pathname: string): boolean {
   return pathname === href || pathname.startsWith(href + '/')
 }
 
+/**
+ * 移动端底部主导航：首页 / 短剧 / 工具等入口，附未读通知与今日待看角标；视频页不渲染。
+ * @returns 移动端主导航；视频页返回 null
+ */
 export default function MobileNav() {
   const pathname = usePathname() || '/'
   // hooks 必须在 /videos 早退之前调用，否则路由切换时 hook 数量变化会炸 React。

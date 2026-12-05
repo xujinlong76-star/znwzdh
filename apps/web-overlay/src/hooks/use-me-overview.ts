@@ -21,9 +21,9 @@ import { getAnonId } from '@/lib/identity'
 import { hydrateSettingsFromCloud } from '@/lib/me-settings-save'
 import { normalizeUserSettings, readLocalUserSettings, type UserSettingsModel } from '@/lib/user-settings'
 
-export type MeOverviewState = 'loading' | 'anonymous' | 'ready' | 'error'
+type MeOverviewState = 'loading' | 'anonymous' | 'ready' | 'error'
 
-export interface MeOverviewController {
+interface MeOverviewController {
   state: MeOverviewState
   overview: MeOverview | null
   error: string | null
@@ -39,6 +39,12 @@ export interface MeOverviewController {
   updateSettings: (settings: UserSettingsModel) => void
 }
 
+/**
+ * 用户中心概览：加载概览数据与用户设置，云端设置落到本机前先走统一交接口径。
+ * 会话探测失败按“暂时无法确认”处理，不把故障说成匿名。
+ * @param options.initialOverview 服务端直出的初始概览，有则跳过首次加载
+ * @returns 概览数据、加载态、设置提示与 reload/updateSettings 等操作
+ */
 export function useMeOverview(options: { initialOverview?: MeOverview | null } = {}): MeOverviewController {
   const initialOverview = options.initialOverview ?? null
   const [state, setState] = useState<MeOverviewState>(initialOverview ? 'ready' : 'loading')

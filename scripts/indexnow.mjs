@@ -25,11 +25,13 @@ const TIMEOUT_MS = (() => {
 
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith("--") && !a.includes("=")));
+// 取 --name=value 形式的命令行参数，缺失返回 null
 const valueOf = (name) => {
   const hit = args.find((a) => a.startsWith(`--${name}=`));
   return hit ? hit.slice(name.length + 3) : null;
 };
 
+// 打印错误并退出 1
 function fail(message) {
   console.error(`✖ ${message}`);
   process.exit(1);
@@ -52,6 +54,7 @@ const keyLocation = `${base}/${key}.txt`;
 const sitemapUrl = valueOf("sitemap") ?? `${base}/sitemap.xml`;
 const endpoint = process.env.INDEXNOW_ENDPOINT ?? DEFAULT_ENDPOINT;
 
+// 解码 XML 实体（&amp;/&lt;/&gt;/&quot;/&apos;）
 function decodeXml(text) {
   return text
     .replace(/&amp;/g, "&")
@@ -70,6 +73,7 @@ function redact(text) {
   return key ? String(text).split(key).join("<key>") : String(text);
 }
 
+// 抓 URL 文本：带超时，超时或连接失败抛错并说明原因；非 2xx 抛错
 async function fetchText(url, init) {
   let res;
   try {

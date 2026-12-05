@@ -55,11 +55,16 @@ export function normalizeManualUrl(raw: string): string | null {
   return parsed.toString()
 }
 
-export interface ManualAddResult {
-  ok: boolean
-  error?: string
-}
 
+/**
+ * 收藏手动添加弹窗：填网址与标题手动加一条收藏，可新建文件夹。
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @param folders 文件夹列表
+ * @param onAdd 添加回调
+ * @param onCreateFolder 新建文件夹回调
+ * @returns 手动添加弹窗
+ */
 export function FavoritesManualAddModal({
   open,
   onOpenChange,
@@ -92,6 +97,7 @@ export function FavoritesManualAddModal({
     }
   }, [open])
 
+  // 提交手动添加：网址不合法先报错，可新建文件夹后加入
   const submit = async () => {
     const href = normalizeManualUrl(url)
     if (!href) {

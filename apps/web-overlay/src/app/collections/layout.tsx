@@ -20,6 +20,9 @@ import { pageShareMetadata } from '@/lib/seo/metadata'
  */
 const SITE_PATH = 'src/navsphere/content/site.json'
 
+/**
+ * 合集区元数据：标题模板“%s - 站点名”，取自仓库 site.json。
+ */
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getFileContent<{ basic?: { title?: string } }>(SITE_PATH)
   const siteName = site?.basic?.title ?? '山羊胡'
@@ -35,6 +38,9 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
+/**
+ * 合集区布局：直接渲染子内容。
+ */
 export default function CollectionsLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }

@@ -18,6 +18,11 @@ import type { AppContext } from "../../context.ts";
 import { generateDailyBrief } from "../../brief/brief.ts";
 import { refreshHotlist, type HotlistFetch } from "../../hotlist/refresh.ts";
 
+/**
+ * 每日简报任务：先补一轮热榜刷新保证素材新鲜，再强制重组当天简报落库并记事件。
+ * @param ctx 应用上下文
+ * @param opts.fetchImpl 可注入的抓取实现（测试用）
+ */
 export async function handleDailyBrief(
   ctx: AppContext,
   opts: { fetchImpl?: HotlistFetch } = {},

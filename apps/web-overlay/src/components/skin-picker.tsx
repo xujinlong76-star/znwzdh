@@ -51,6 +51,11 @@ import { useToast } from '@/components/ui/use-toast'
  */
 export { isThemeIconUrl } from '@/lib/theme-icon'
 
+/**
+ * 皮肤选择器：浏览、安装与切换主题皮肤。
+ * @param className 追加类名
+ * @returns 皮肤选择器
+ */
 export function SkinPicker({ className }: { className?: string }) {
   const { toast } = useToast()
   const [open, setOpen] = React.useState(false)
@@ -124,6 +129,7 @@ export function SkinPicker({ className }: { className?: string }) {
 
   React.useEffect(() => {
     syncActive()
+    // 主题变更事件：同步当前激活主题
     const onThemeChange = () => syncActive()
     window.addEventListener('navhub_theme_changed', onThemeChange)
     return () => window.removeEventListener('navhub_theme_changed', onThemeChange)
@@ -140,6 +146,7 @@ export function SkinPicker({ className }: { className?: string }) {
     [toast],
   )
 
+  // 选皮肤：空 slug 恢复系统默认，失败时提示
   const choose = async (slug: string) => {
     setError(null)
     if (!slug) {

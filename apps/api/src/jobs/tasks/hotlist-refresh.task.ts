@@ -9,6 +9,10 @@
 import type { AppContext } from "../../context.ts";
 import { refreshHotlist } from "../../hotlist/refresh.ts";
 
+/**
+ * 热榜刷新任务：逐源拉取公开热榜替换缓存，整轮结果记进事件流，单源失败不整轮报错。
+ * @param ctx 应用上下文
+ */
 export async function handleHotlistRefresh(ctx: AppContext): Promise<void> {
   const summary = await refreshHotlist(ctx);
   await ctx.repo

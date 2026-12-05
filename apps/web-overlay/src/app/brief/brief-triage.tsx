@@ -23,6 +23,10 @@ import {
 } from '@/lib/favorites-triage'
 import { TriageInboxRow } from '@/components/triage-inbox-row'
 
+/**
+ * 简报收件箱小节：24 小时内到期的待办收藏。
+ * 无到期条目时整节隐藏。
+ */
 export default function BriefTriage() {
   const favorites = useFavorites()
   const settings = useTriageSettings()
@@ -44,18 +48,22 @@ export default function BriefTriage() {
   // 「暂时没有」占版面（picks 为空时本节没有可操作内容）。
   if (!favorites.ready || !settings.enabled || inboxCount === 0 || picks.length === 0) return null
 
+  // 打开待办收藏并记一次打开
   const handleReopen = (siteId: string) => {
     favorites.recordOpened(siteId)
   }
 
+  // 续期待办收藏的到期时间
   const handleRenew = (siteId: string) => {
     favorites.renewInbox(siteId)
   }
 
+  // 把待办收藏提升为正式收藏
   const handlePromote = (siteId: string) => {
     favorites.promoteFavorite(siteId)
   }
 
+  // 把待办收藏移到“已移出”，本地写失败时提示
   const handleShelve = (siteId: string) => {
     if (!favorites.shelveFavorite(siteId)) {
       setNotice('移出失败：本机存储写不进去，收藏还在原处')

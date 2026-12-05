@@ -154,6 +154,7 @@ export function describeResurfaced(item: ResurfacedFavorite, isLoggedIn = false)
   return `上次打开是 ${item.daysSinceOpen} 天前`
 }
 
+// 给收藏补上解析后的最后打开时间与距今未打开天数
 function toResurfaced(
   fav: ResurfaceFavoriteLike,
   visitsById: Map<string, number>,

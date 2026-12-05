@@ -49,11 +49,13 @@ export function normalizeSubmissionSteps(input: unknown): string[] {
   return out;
 }
 
+// 取仓库的 SQLite 句柄；非 SQLite 方言返回 null
 function sqliteOf(repo: Repository): { prepare: (sql: string) => { run: (...args: unknown[]) => unknown; all: (...args: unknown[]) => unknown[] } } | null {
   const db = repo.db as unknown as { dialect?: string; sqlite?: { prepare: (sql: string) => { run: (...args: unknown[]) => unknown; all: (...args: unknown[]) => unknown[] } } };
   return db.dialect === "sqlite" && db.sqlite ? db.sqlite : null;
 }
 
+// 统计某身份的投稿总数
 async function countByIdentity(repo: Repository, identity: string): Promise<number> {
   const db = repo.db as unknown as {
     dialect?: string;
@@ -71,6 +73,7 @@ async function countByIdentity(repo: Repository, identity: string): Promise<numb
   return 0;
 }
 
+// 数据库行转投稿记录：steps JSON 解析失败时为空数组
 function rowOf(raw: Record<string, unknown>): SceneSubmissionRow {
   let steps: string[] = [];
   try {
@@ -92,6 +95,12 @@ function rowOf(raw: Record<string, unknown>): SceneSubmissionRow {
   };
 }
 
+/**
+ * 创建场景投稿：标题 / 描述 / 步骤截断清洗，状态 pending，赠送固定经验。
+ * @param repo 仓库
+ * @param input 投稿内容
+ * @returns 投稿记录与经验奖励
+ */
 export async function createSceneSubmission(
   repo: Repository,
   input: { identity: string; title: string; description?: string | null; steps?: unknown; sceneId?: string | null },
@@ -143,6 +152,13 @@ export async function createSceneSubmission(
   };
 }
 
+/**
+ * 列出某身份的投稿：按提交时间倒序，上限 50 条。
+ * @param repo 仓库
+ * @param identity 用户身份
+ * @param limit 条数，默认 20
+ * @returns 投稿列表与经验总计
+ */
 export async function listSceneSubmissions(
   repo: Repository,
   identity: string,
@@ -221,6 +237,12 @@ export async function reviewSubmission(
   return getSubmission(repo, id);
 }
 
+/**
+ * 按 id 取单条投稿：不存在返回 null。
+ * @param repo 仓库
+ * @param id 投稿 id
+ * @returns 投稿记录或 null
+ */
 export async function getSubmission(repo: Repository, id: string): Promise<SceneSubmissionRow | null> {
   const sqlite = sqliteOf(repo);
   const db = repo.db as unknown as {

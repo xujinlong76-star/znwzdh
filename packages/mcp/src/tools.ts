@@ -33,6 +33,7 @@ export class McpAuthError extends Error {
   /** 显式字段（不用参数属性语法：Node 的 strip-only 模式不支持） */
   readonly requiredScope: McpScope;
 
+// 构造权限错误：消息与缺失的 scope。
   constructor(message: string, requiredScope: McpScope) {
     super(message);
     this.name = "McpAuthError";
@@ -40,6 +41,11 @@ export class McpAuthError extends Error {
   }
 }
 
+/**
+ * 校验调用身份是否有所需 scope，缺失时抛 McpAuthError。
+ * @param ctx 调用身份上下文
+ * @param scope 所需权限：read / write / admin
+ */
 export function requireScope(ctx: ToolContext, scope: McpScope): void {
   if (!ctx.has(scope)) {
     throw new McpAuthError("缺少 " + scope + " 权限（当前身份：" + ctx.actor + "）", scope);
@@ -158,6 +164,11 @@ export type { ToolDefinition };
 export const TOOL_DEFS: ToolDefinition[] = MCP_TOOL_DEFS;
 
 
+/**
+ * 按名查工具定义。
+ * @param name 工具名
+ * @returns 工具定义，未找到返回 undefined
+ */
 export function toolByName(name: string): ToolDefinition | undefined {
   return TOOL_DEFS.find((t) => t.name === name);
 }

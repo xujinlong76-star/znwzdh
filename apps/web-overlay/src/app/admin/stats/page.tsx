@@ -48,6 +48,7 @@ interface UserCenterOps {
   }
 }
 
+// 用户中心链路卡片：收藏同步/身份合并/数据主权成败计数，来自 /api/hub/admin/user-center/metrics
 function UserCenterOpsCard() {
   const [ops, setOps] = useState<UserCenterOps['userCenter'] | null>(null)
   const [err, setErr] = useState<unknown>(null)
@@ -116,6 +117,7 @@ function UserCenterOpsCard() {
   )
 }
 
+// 健康巡检趋势图：成功率与延迟双折线，无数据时显示空态
 function HealthTrendChart({ points }: { points: HealthTrendPoint[] }) {
   const w = 680
   const h = 180
@@ -134,11 +136,14 @@ function HealthTrendChart({ points }: { points: HealthTrendPoint[] }) {
   }
 
   const step = points.length > 1 ? (w - padX * 2) / (points.length - 1) : 0
+  // 第 i 个点的横坐标
   const xOf = (i: number) => padX + step * i
+  // 成功率对应的纵坐标
   const yOfRate = (rate: number) => h - padY - (rate / 100) * (h - padY * 2)
 
   // 计算延迟的最大上限，用于自适应归一化延迟坐标
   const maxLat = Math.max(100, ...points.map((p) => p.avgLatencyMs ?? 0))
+  // 延迟对应的纵坐标（按最大延迟归一化）
   const yOfLat = (lat: number) => h - padY - (Math.min(maxLat, lat) / maxLat) * (h - padY * 2)
 
   // 成功率折线段
@@ -285,6 +290,10 @@ function HealthTrendChart({ points }: { points: HealthTrendPoint[] }) {
   )
 }
 
+/**
+ * 管理后台统计页：趋势与健康巡检图。
+ * 数据来自 /api/hub/admin/stats/trends 与 /api/hub/admin/health/trend。
+ */
 export default function AdminStatsPage() {
   const [days, setDays] = useState<number>(30)
   const [data, setData] = useState<Trends | null>(null)

@@ -6,11 +6,13 @@ import {
   rowToProfile,
 } from "./dialect.ts";
 
+// 取某用户的画像记录；没有返回 null
 export async function getUserProfile(repo: Repository, userId: string): Promise<UserProfileRecord | null> {
   const row = (await repo.raw("SELECT * FROM user_profiles WHERE user_id = ?", [userId]))[0];
   return row ? rowToProfile(row) : null;
 }
 
+// 删除某用户的画像记录
 export async function deleteUserProfile(repo: Repository, userId: string): Promise<void> {
   await repo.run("DELETE FROM user_profiles WHERE user_id = ?", [userId]);
 }
@@ -34,6 +36,7 @@ export async function deleteBehaviorEvents(
   return removed;
 }
 
+// 保存 / 更新某用户的画像记录（按 user_id UPSERT）
 export async function saveUserProfile(repo: Repository, userId: string, profile: Omit<UserProfileRecord, "userId" | "updatedAt">): Promise<void> {
   const now = Date.now();
   await repo.run(

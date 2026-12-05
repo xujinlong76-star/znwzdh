@@ -27,16 +27,19 @@ let snapshot: TriageSettings = SERVER_SNAPSHOT
 const listeners = new Set<() => void>()
 let sourceBound = false
 
+// 通知全部分流设置订阅者
 function emit(): void {
   for (const listener of [...listeners]) listener()
 }
 
+// 更新分流设置快照并通知订阅者（同一引用不通知）
 function setSnapshot(next: TriageSettings): void {
   if (next === snapshot) return
   snapshot = next
   emit()
 }
 
+// 只绑一次变更源：自定义事件与 storage 事件来时回读存储刷新快照
 function bindOnce(): void {
   if (sourceBound || typeof window === 'undefined') return
   sourceBound = true
@@ -50,6 +53,7 @@ function bindOnce(): void {
   })
 }
 
+// 订阅分流设置变更（供 useSyncExternalStore 用），返回取消订阅函数
 function subscribe(listener: () => void): () => void {
   bindOnce()
   listeners.add(listener)
@@ -58,6 +62,10 @@ function subscribe(listener: () => void): () => void {
   }
 }
 
+/**
+ * 读分流设置：useSyncExternalStore 共享同一份快照，服务端渲染用 SERVER_SNAPSHOT。
+ * @returns 当前分流设置
+ */
 export function useTriageSettings(): TriageSettings {
   return useSyncExternalStore(subscribe, () => snapshot, () => SERVER_SNAPSHOT)
 }

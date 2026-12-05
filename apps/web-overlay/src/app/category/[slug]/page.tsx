@@ -66,6 +66,9 @@ export async function generateStaticParams() {
     .map((c) => ({ slug: categoryUrlKey(c) }))
 }
 
+/**
+ * 分类详情页元数据：标题含真实站点数与年份，描述由分类字段合成。
+ */
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params
   const safeRef = safeDecodeParam(slug)
@@ -113,6 +116,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 }
 
+/**
+ * 分类详情页：首屏站点列表。
+ * uuid 入参永久跳 slug 形态。
+ */
 export default async function CategoryDetailPage({ params }: PageProps) {
   const { slug } = await params
   const safeRef = safeDecodeParam(slug)

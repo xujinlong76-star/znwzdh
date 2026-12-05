@@ -22,6 +22,7 @@ export type QuickDialSlots = Partial<Record<QuickDialDigit, string>>
 
 const QUICK_DIAL_DIGIT_SET: ReadonlySet<string> = new Set(QUICK_DIAL_DIGITS)
 
+// 判断值是否为快捷拨号数字（0–9 的字符串）
 export function isQuickDialDigit(value: unknown): value is QuickDialDigit {
   return typeof value === 'string' && QUICK_DIAL_DIGIT_SET.has(value)
 }
@@ -104,7 +105,7 @@ export function resolveQuickDialSlot(
  * 用户激活态下弹窗拦截器才放行；一旦 await 再开会被拦截）。
  * ------------------------------------------------------------------ */
 
-export interface OpenDialTargetOptions {
+interface OpenDialTargetOptions {
   /** Shift+数字：强制新标签页（前台与否浏览器定，不叫「后台打开」） */
   forceNewTab: boolean
   /** 用户偏好：openLinksInNewTab 决定 _blank/_self（未保存过偏好时跟随后台配置） */
@@ -162,11 +163,11 @@ export interface NumberDialGuardState {
   editingLayout: boolean
 }
 
-export type NumberDialAction =
+type NumberDialAction =
   | { kind: 'dock'; digit: number; site: DialSite; forceNewTab: boolean }
   | { kind: 'quick'; digit: QuickDialDigit; site: DialSite; forceNewTab: boolean }
 
-export interface NumberDialDecisionInput {
+interface NumberDialDecisionInput {
   guards: NumberDialGuardState
   /** buildDialMap 的产物：坞前 9 的数字映射 */
   dialMap: { byDigit: (DialSite | null)[]; digitById: Map<string, number> }

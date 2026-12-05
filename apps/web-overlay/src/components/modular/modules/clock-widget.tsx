@@ -29,6 +29,11 @@ const COUNTDOWN_LINE_CLASS: Record<ExamUrgencyTier, string> = {
   relaxed: 'text-sky-700 dark:text-sky-400',
 }
 
+/**
+ * 时钟番茄钟小组件：实时时钟 + 农历，25 分钟番茄倒计时（后台节流后自动追平）。
+ * @param config 小组件配置
+ * @returns 时钟番茄钟小组件
+ */
 export function ClockWidget({ config: _config }: { config?: Record<string, any> }) {
   const [time, setTime] = useState<Date | null>(null)
   const [lunarLabel, setLunarLabel] = useState('')

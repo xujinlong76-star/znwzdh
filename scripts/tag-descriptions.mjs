@@ -37,6 +37,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DRAFT = path.join(ROOT, "docs", "seo", "tag-descriptions-draft.md");
 const MAX_LEN = 200; // 与 apps/api/src/routes/tags.ts 的 z.string().max(200) 一致
 
+// 解析参数：--apply 真写库（默认只打印预览），--db 指定 SQLite 路径。
 function parseArgs(argv) {
   const args = { apply: false, db: null };
   for (let i = 0; i < argv.length; i++) {
@@ -62,6 +63,7 @@ function parseDraft(file) {
   return rows;
 }
 
+// 标签描述回填入口：读 draft 表格，超长描述拒绝写入；默认 dry-run 只预览，--apply 时逐条 updateTag 写库（幂等）。
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const rows = parseDraft(DRAFT);

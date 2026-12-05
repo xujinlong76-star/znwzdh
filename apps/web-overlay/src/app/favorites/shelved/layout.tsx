@@ -12,6 +12,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 }
 
+/**
+ * 已移出收藏区布局：直接渲染子内容。
+ */
 export default function ShelvedFavoritesLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }

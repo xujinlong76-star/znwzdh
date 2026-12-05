@@ -44,6 +44,13 @@ export const DEFAULT_WEIGHTS: FusionWeights = {
   k: 60,
 };
 
+/**
+ * 多通道 RRF 融合：各通道按权重与排名计分（w/(k+rank)），同站多通道分数累加后按总分降序取前 N。
+ * @param candidates 各通道召回候选
+ * @param weights 通道权重（默认构造时快照）
+ * @param limit 返回前 N 名
+ * @returns 按融合分降序的命中列表
+ */
 export function fuse(
   candidates: SearchCandidate[],
   weights: FusionWeights = DEFAULT_WEIGHTS,

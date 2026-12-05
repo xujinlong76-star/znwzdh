@@ -18,6 +18,7 @@ import { GetAlternativesInput, ResolveWaybackInput, requireScope, type ToolConte
 import { fail, ok, type Handler, type HandlerDeps } from "./shared.ts";
 
 export const discoveryHandlers = {
+// 找目标站点的替代站：向量可用时走双曲流形打分，否则按标签与类目启发式兜底。
   async get_alternatives(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "read");
@@ -107,6 +108,7 @@ export const discoveryHandlers = {
     });
   },
 
+// 查 Wayback 存档：问 archive.org 拿快照，网络失败时只给构造出的快照与保存链接。
   async resolve_wayback(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "read");

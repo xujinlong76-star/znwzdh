@@ -42,6 +42,9 @@ async function loadCollection(slug: string) {
   return hubGetProbe<CollectionDetail>('/api/collections/' + encodeURIComponent(slug), 60)
 }
 
+/**
+ * 合集详情页元数据：404 判定放 metadata 管线，中枢失败时用通用标题降级。
+ */
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug)
@@ -82,6 +85,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   }
 }
 
+/**
+ * 合集详情页：面包屑、结构化数据与详情视图。
+ * 数据来自 /api/collections/:slug。
+ */
 export default async function CollectionDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug)

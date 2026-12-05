@@ -19,6 +19,7 @@ export interface SessionDeviceRecord {
   expiresAt: number;
 }
 
+// 登记 / 刷新会话活动（按 token UPSERT：刷新最后活跃时间、UA 与过期时间）
 export async function upsertSessionActivity(
   repo: Repository,
   input: { token: string; userId: string; userAgent?: string | null; expiresAt: number },
@@ -35,6 +36,7 @@ export async function upsertSessionActivity(
   );
 }
 
+/** 判断会话是否已吊销：先核对口令版本，再查会话行吊销标记，最后核对用户级吊销墓碑（按 issuedAt 区分重置前后的新登录）。 */
 export async function isSessionRevoked(
   repo: Repository,
   token: string,
@@ -71,6 +73,7 @@ export async function isSessionRevoked(
   return issuedAt < Number(revokedRow.revoked_before);
 }
 
+// 列某用户的活跃会话设备（未吊销且未过期，按最后活跃倒序）
 export async function listSessionDevices(repo: Repository, userId: string): Promise<SessionDeviceRecord[]> {
   const rows = await repo.raw(
     "SELECT token, user_id, user_agent, created_at, last_seen_at, expires_at FROM sessions " +

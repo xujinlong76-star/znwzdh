@@ -48,6 +48,7 @@ const COL_PRESETS = [
   { label: '全宽', value: 12, description: '全景通栏' },
 ]
 
+// 模块化画布单个小组件卡片：渲染小组件本体，编排态提供尺寸菜单与移动 / 删除入口
 function ModularItemImpl({
   widget,
   index,
@@ -82,6 +83,7 @@ function ModularItemImpl({
     }
     const MENU_H = 240
     const MENU_W = 120
+    // 按触发按钮实测位置摆放尺寸菜单：下方放不下翻到上方，左右夹进视口
     const place = () => {
       const btn = sizeBtnRef.current
       if (!btn) return
@@ -107,6 +109,7 @@ function ModularItemImpl({
   // 菜单已 portal 到 body，"外部"要同时排除触发按钮和菜单本身。
   useEffect(() => {
     if (!showSizeMenu) return
+    // 点尺寸菜单外部时收起菜单（触发按钮与菜单本身除外）
     const handleOutsidePointerDown = (e: PointerEvent) => {
       const target = e.target as Node | null
       if (!target) return
@@ -125,6 +128,7 @@ function ModularItemImpl({
   // Esc 关菜单：捕获阶段拦截，避免同时触发全局快捷键
   useEffect(() => {
     if (!showSizeMenu) return
+    // 尺寸菜单打开时 Esc 关闭（交由 document 捕获监听处理）
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation()
@@ -160,6 +164,7 @@ function ModularItemImpl({
     }
   }, [showSizeMenu, sizeMenuPos])
 
+  // 尺寸菜单键盘导航：方向键移动焦点，Home/End 跳头尾，Tab 循环
   const handleSizeMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Escape') return // 交给上面的 document 捕获监听，避免两套口径
     const items = Array.from(
@@ -167,6 +172,7 @@ function ModularItemImpl({
     )
     if (items.length === 0) return
     const current = items.indexOf(document.activeElement as HTMLElement)
+    // 把焦点移到尺寸菜单的第 n 项（循环）
     const focusItem = (next: number) => {
       e.preventDefault()
       items[(next + items.length) % items.length]?.focus()

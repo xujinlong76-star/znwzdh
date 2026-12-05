@@ -9,11 +9,17 @@ import {
 } from '@/registry/new-york/ui/dialog'
 import { Keyboard, Sparkles } from 'lucide-react'
 
-export interface KeyboardShortcutGroup {
+interface KeyboardShortcutGroup {
   title: string
   shortcuts: Array<{ key: string; desc: string }>
 }
 
+/**
+ * 快捷键全景指南内容：按分组展示全部快捷键与按键说明。
+ * @param groups 快捷键分组
+ * @param onOpenChange 开关变化回调
+ * @returns 快捷键指南内容
+ */
 export function KeyboardShortcutsDialogContent({
   groups,
   onOpenChange,

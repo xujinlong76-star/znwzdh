@@ -79,6 +79,10 @@ function sourceLabel(source: string): string {
 
 const PAGE_SIZE = 50
 
+/**
+ * 站点举报管理页：按状态筛选、分页加载。
+ * 数据来自 /api/hub/admin/site-reports。
+ */
 export default function SiteReportsAdminPage() {
   const [status, setStatus] = useState<ReportStatus | 'all'>('open')
   const [items, setItems] = useState<SiteReportItem[]>([])
@@ -115,12 +119,14 @@ export default function SiteReportsAdminPage() {
     load(0)
   }, [load])
 
+  // 清空列表并从头重新加载举报记录
   const retry = () => {
     setLoading(true)
     setItems([])
     load(0)
   }
 
+  // 切换指定举报的处理状态，成功后就地更新列表
   const transition = async (id: string, next: ReportStatus) => {
     if (updatingId) return
     setUpdatingId(id)

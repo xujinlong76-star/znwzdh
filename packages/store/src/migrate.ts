@@ -235,6 +235,7 @@ const MIGRATION_FAILURES_DDL =
   "CREATE TABLE IF NOT EXISTS migration_failures (" +
   "id TEXT PRIMARY KEY, step TEXT NOT NULL, error TEXT NOT NULL, created_at BIGINT NOT NULL)";
 
+// 按方言执行一条 DDL：sqlite 同步 exec，pg 走连接池
 async function execSql(db: { dialect: string; sqlite?: any; pg?: any }, sqlText: string): Promise<void> {
   if (db.dialect !== "pg" && db.sqlite) {
     db.sqlite.exec(sqlText);
@@ -352,6 +353,7 @@ export async function withMigrationTransaction<T>(
   throw new Error("数据迁移需要可用的 SQLite 或 PostgreSQL 连接");
 }
 
+// 建 migration_failures 诊断台账；建表失败（如只读副本）时静默放过、不阻断启动
 async function ensureMigrationFailures(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
   try {
     await execSql(db, MIGRATION_FAILURES_DDL);
@@ -704,6 +706,10 @@ export async function rollbackBetterAuthAccountBackfill(db: { dialect: string; s
   return counts;
 }
 
+/**
+ * 建 wanted_searches 表（零结果存为待找）及 (identity, query) 唯一索引；幂等 DDL，可反复执行。
+ * @param db 数据库连接
+ */
 export async function migrateWantedSearches(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
   const stmts = [
     db.dialect === "pg"
@@ -896,6 +902,10 @@ export async function migrateSitesPatrolIndex(db: { dialect: string; sqlite?: an
 export const SITES_SUB_CATEGORY_INDEX_DDL =
   "CREATE INDEX IF NOT EXISTS sites_sub_category_idx ON sites(sub_category_id)";
 
+/**
+ * 补建 sites_sub_category_idx 索引（存量库）；新库由 schema.ts 建。
+ * @param db 数据库连接
+ */
 export async function migrateSitesSubCategoryIndex(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
   await execSql(db, SITES_SUB_CATEGORY_INDEX_DDL);
 }
@@ -905,6 +915,10 @@ export async function migrateSiteReportsAndReviews(db: { dialect: string; sqlite
   for (const sqlText of SITE_REPORTS_AND_REVIEWS_DDL) await execSql(db, sqlText);
 }
 
+/**
+ * 补建站点与事件高性能索引（含 sites.url 唯一索引换名 v2，先建后删）；幂等。
+ * @param db 数据库连接
+ */
 export async function migrateSiteIndexes(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
   await ensureMigrationFailures(db);
   /**
@@ -1307,6 +1321,12 @@ export function assertKnownMigrationTable(table: string): void {
   }
 }
 
+/**
+ * 取一张表的列名集合；兼容 better-sqlite3 同步与 libsql 异步两种 prepare 形态。
+ * @param db 数据库连接
+ * @param table 表名
+ * @returns 列名集合，表不存在时为 null
+ */
 export async function tableColumns(db: { dialect: string; sqlite?: any; pg?: any }, table: string): Promise<Set<string> | null> {
   assertKnownMigrationTable(table);
   if (db.dialect !== "pg" && db.sqlite) {
@@ -1589,10 +1609,12 @@ export function taxonomyCanonicalUrlKey(rawUrl: string): string {
   }
 }
 
+// 标题归一化：NFKC + 空白折叠 + 小写（与去重 v3 同口径）
 function normalizedSiteTitle(title: unknown): string {
   return String(title ?? "").normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 }
 
+// 稳定序列化：对象键排序后拼 JSON，同一内容恒得同一字符串（用于比对）
 function stableJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
   if (value && typeof value === "object") {
@@ -1604,6 +1626,7 @@ function stableJson(value: unknown): string {
   return JSON.stringify(value) ?? "null";
 }
 
+// 解析 JSON 对象字符串；空值返回 {}，非法或非对象返回 null
 function parseJsonObject(raw: unknown): Record<string, any> | null {
   if (raw == null || raw === "") return {};
   if (typeof raw !== "string") return raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, any> : null;
@@ -1615,6 +1638,7 @@ function parseJsonObject(raw: unknown): Record<string, any> | null {
   }
 }
 
+// 解析 JSON 字符串数组；空值返回 []，非法或元素非字符串返回 null
 function parseStringArray(raw: unknown): string[] | null {
   if (raw == null || raw === "") return [];
   if (typeof raw !== "string") return null;
@@ -1626,6 +1650,7 @@ function parseStringArray(raw: unknown): string[] | null {
   }
 }
 
+// 合并多条备注：去空、去重后换行拼接；全空返回 null
 function mergeNotes(...values: unknown[]): string | null {
   const notes = [...new Set(values.map((v) => String(v ?? "").trim()).filter(Boolean))];
   return notes.length > 0 ? notes.join("\n") : null;
@@ -1667,6 +1692,7 @@ export async function cleanTaxonomyAndDuplicates(
   }
 }
 
+// 类目重构 + 重复站点清洗的事务内实现：dryRun 时只读不写
 async function cleanTaxonomyAndDuplicatesInTransaction(
   db: { dialect: string; sqlite?: any; pg?: any },
   dryRun: boolean,

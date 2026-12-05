@@ -16,6 +16,7 @@ import { sitesPageDescription, sitesPageHref, sitesPageTitle, SitesDirectory, lo
 
 export const revalidate = 60
 
+// 站点目录首页元信息（第 1 页标题与描述）。
 export async function generateMetadata(): Promise<Metadata> {
   const canonical = sitesPageHref(1)
   const title = sitesPageTitle(1)
@@ -32,6 +33,11 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
+/**
+ * 站点目录首页服务端页：渲染第 1 页。
+ *
+ * 数据来源：loadSitesPage（全量目录）。
+ */
 export default async function SitesDirectoryPage() {
   const data = await loadSitesPage()
   return <SitesDirectory requested={1} data={data} />

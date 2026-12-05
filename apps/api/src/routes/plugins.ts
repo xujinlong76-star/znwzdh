@@ -24,6 +24,7 @@ import { pluginRoutesPart5 } from "./plugins/p5-shortlinks-and-taps.ts";
 /** 官方精选订阅源常量：随 taps 路由一起留在 p5，这里仅为保持对外导出面不变 */
 export { FEATURED_TAPS } from "./plugins/p5-shortlinks-and-taps.ts";
 
+// 注册插件路由：插件市场浏览、详情、版本、评价、发布与短链（分片 p1–p5）
 export const pluginRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   await pluginRoutesPart1(app, opts);
   await pluginRoutesPart2(app, opts);

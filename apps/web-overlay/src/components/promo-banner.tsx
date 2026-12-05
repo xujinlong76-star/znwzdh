@@ -26,6 +26,17 @@ export function promoHiddenUntil(dismissedAt: number): number {
   return dismissedAt + PROMO_MUTE_DAYS * 24 * 60 * 60 * 1000
 }
 
+/**
+ * 推广横幅：标题、描述与行动链接，可关闭；关闭后按 storageKey 记住隐藏期。
+ * @param storageKey 本地存储键（记隐藏到期时间）
+ * @param icon 横幅图标
+ * @param title 横幅标题
+ * @param description 横幅描述
+ * @param actionHref 行动链接
+ * @param actionLabel 行动按钮文案
+ * @param className 追加类名
+ * @returns 推广横幅；已隐藏时返回 null
+ */
 export function PromoBanner({
   storageKey,
   icon,
@@ -60,6 +71,7 @@ export function PromoBanner({
 
   if (hidden) return null
 
+  // 关闭横幅：记入本地存储，隐藏到过期；写不进去只对本次会话生效
   const dismiss = () => {
     setHidden(true)
     try {

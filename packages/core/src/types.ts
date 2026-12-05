@@ -630,6 +630,13 @@ export type WorkspaceAction =
   | "view_audit"
   | "delete_workspace";
 
+/**
+ * 工作区权限判定：view_audit 与 manage_members 限 owner/maintainer；
+ * edit_sites 与 manage_categories 含 member；configure_ai 与 delete_workspace 仅 owner。
+ * @param role 成员角色
+ * @param action 目标操作
+ * @returns 是否允许
+ */
 export function checkWorkspacePermission(
   role: WorkspaceRole,
   action: WorkspaceAction,

@@ -178,6 +178,7 @@ if (leetCodeDup.length > 0 && leetCodeDup[0].title.includes("LeetCode")) {
 const allSites = db.prepare("SELECT id, url, title, created_at FROM sites WHERE deleted_at IS NULL ORDER BY created_at ASC").all();
 const seenByCanonical = new Map();
 
+// 由 URL 生成去重键：小写域名（去 www）+ 去尾斜杠路径；解析失败退回小写去协议原串
 const getCanonicalUrlKey = (u) => {
   try {
     const parsed = new URL(u.startsWith("http") ? u : `https://${u}`);

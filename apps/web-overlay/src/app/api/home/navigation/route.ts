@@ -8,6 +8,10 @@ export const runtime = 'nodejs'
 
 const NAVIGATION_PATH = 'src/navsphere/content/navigation.json'
 
+/**
+ * GET /api/home/navigation：返回首页导航数据（仓库 navigation.json）。
+ * 带 5 分钟 CDN 缓存。
+ */
 export async function GET() {
   const startedAt = performance.now()
   try {

@@ -37,6 +37,10 @@ import {
 } from "@/registry/new-york/ui/select"
 import { describeDegrade } from '@/lib/degrade'
 
+/**
+ * 视频分类管理页：当前导航下的子分类列表与删除。
+ * 数据来自 /api/videos/:id。
+ */
 export default function VideoCategoriesPage() {
     const params = useParams<{ id: string }>()
     const router = useRouter()
@@ -58,6 +62,7 @@ export default function VideoCategoriesPage() {
         fetchNavigation()
     }, [params?.id, router])
 
+    // 拉取当前视频分类导航数据
     const fetchNavigation = async () => {
         if (!params?.id) return
         try {
@@ -176,6 +181,7 @@ export default function VideoCategoriesPage() {
         }
     }
 
+    // 删除指定视频子分类，整份导航 PUT 回服务端
     const deleteCategory = async (categoryId: string) => {
         if (!params?.id || !navigation) return
 

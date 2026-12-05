@@ -45,6 +45,11 @@ const snapshot: UserCenterMetricSnapshot = {
   dataSovereignty: { exportJson: 0, exportBookmarks: 0, deleteAccount: 0, activityRead: 0 },
 };
 
+/**
+ * 记录用户中心指标：按事件名累加对应计数，未知事件名静默忽略。
+ * @param event 事件名
+ * @param value 增量，默认 1
+ */
 export function recordUserCenterMetric(event: string, value = 1): void {
   switch (event) {
     case "favoritesSync.success":
@@ -89,6 +94,10 @@ export function recordUserCenterMetric(event: string, value = 1): void {
   }
 }
 
+/**
+ * 取用户中心指标快照：浅拷贝，避免调用方误改内部计数。
+ * @returns 指标快照
+ */
 export function getUserCenterMetrics(): UserCenterMetricSnapshot {
   // 返回浅拷贝，避免调用方拿到内部引用后误改
   return {

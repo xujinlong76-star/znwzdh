@@ -8,6 +8,11 @@ import type { FastifyReply } from "fastify";
 import { isAdminScope, notFound, requestIdentityOf, identityTrusted } from "./shared.ts";
 import type { AppContext } from "../context.ts";
 
+/**
+ * 转义 XML 特殊字符（徽章 SVG 用）。
+ * @param unsafe 原始文本
+ * @returns 转义后文本
+ */
 export function escapeXml(unsafe: string): string {
   return unsafe.replace(/[<>&'"]/g, (c) => {
     switch (c) {
@@ -21,6 +26,7 @@ export function escapeXml(unsafe: string): string {
   });
 }
 
+// 估算文本像素宽：CJK 12px、窄字符 4.5px、其余 7px（徽章 SVG 布局用）
 function calcTextWidth(text: string): number {
   let width = 0;
   for (const ch of text) {
@@ -37,6 +43,13 @@ function calcTextWidth(text: string): number {
   return Math.ceil(width);
 }
 
+/**
+ * 渲染 shields 风格徽章 SVG：左右两段文字 + 颜色校验（非法色回退 #4c1）。
+ * @param leftText 左段文本
+ * @param rightText 右段文本
+ * @param rightColor 右段颜色
+ * @returns SVG 字符串
+ */
 export function renderBadgeSvg(leftText: string, rightText: string, rightColor: string): string {
   const safeColor = /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,20})$/.test(rightColor) ? rightColor : "#4c1";
   const leftPadding = 12;
@@ -81,6 +94,11 @@ export interface PluginIdentityRequest {
   query?: unknown;
 }
 
+/**
+ * 取插件请求身份：与签名 hook 共用同一解析器（Header → Query → Body），防身份混淆。
+ * @param req 请求
+ * @returns 身份标识或 null
+ */
 export function extractPluginIdentity(req: PluginIdentityRequest): string | null {
   // 必须与签名 hook 用**同一个**解析器。这里曾先取 body.identity、再取 query.identity，
   // 且截 120 字符，而 hook 校验的是 identityOf（Header → Query → Body，截 64）：

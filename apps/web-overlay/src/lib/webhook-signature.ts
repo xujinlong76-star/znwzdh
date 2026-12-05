@@ -121,6 +121,7 @@ export function createReplayGuard(ttlMs = WEBHOOK_TIMESTAMP_TOLERANCE_SEC * 2 * 
       seen.set(key, nowMs + ttlMs)
       return true
     },
+    // 返回 webhook 签名去重集合的大小
     get size(): number { return seen.size },
   }
 }

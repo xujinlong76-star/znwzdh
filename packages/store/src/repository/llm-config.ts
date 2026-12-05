@@ -14,6 +14,7 @@ export interface UserLlmConfigRecord {
   updatedAt: number;
 }
 
+// 解析 LLM 配置 JSON：坏值按空配置处理，不抛错
 function parseProvider(raw: unknown): Record<string, unknown> {
   if (typeof raw !== "string") return {};
   try {
@@ -25,6 +26,7 @@ function parseProvider(raw: unknown): Record<string, unknown> {
   }
 }
 
+// 取某身份的 LLM 配置；没有返回 null
 export async function getUserLlmConfig(repo: Repository, identity: string): Promise<UserLlmConfigRecord | null> {
   const rows = await repo.raw(
     "SELECT identity, provider, created_at, updated_at FROM user_llm_configs WHERE identity = ? LIMIT 1",
@@ -40,6 +42,7 @@ export async function getUserLlmConfig(repo: Repository, identity: string): Prom
   };
 }
 
+// 保存 / 更新某身份的 LLM 配置（按 identity UPSERT）
 export async function upsertUserLlmConfig(
   repo: Repository,
   identity: string,
@@ -60,6 +63,7 @@ export async function upsertUserLlmConfig(
   }
 }
 
+// 删除某身份的 LLM 配置
 export async function deleteUserLlmConfig(repo: Repository, identity: string): Promise<void> {
   await repo.run("DELETE FROM user_llm_configs WHERE identity = ?", [identity]);
 }

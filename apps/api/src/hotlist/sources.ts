@@ -47,20 +47,24 @@ export interface HotlistSourceDef {
 const BROWSER_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
 
+// 断言响应是 JSON 对象，否则抛错
 function asRecord(v: unknown): Record<string, unknown> {
   if (typeof v !== "object" || v === null || Array.isArray(v)) throw new Error("响应不是 JSON 对象");
   return v as Record<string, unknown>;
 }
 
+// 断言响应字段是数组，否则抛错
 function asArray(v: unknown): unknown[] {
   if (!Array.isArray(v)) throw new Error("响应字段不是数组");
   return v;
 }
 
+// 取标题：非字符串返回空串，字符串去首尾空白
 function cleanTitle(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
 
+// 取热度值：字符串转数字，正数取整，否则返回 null
 function toHotValue(v: unknown): number | null {
   const n = typeof v === "string" ? Number(v) : typeof v === "number" ? v : NaN;
   return Number.isFinite(n) && n > 0 ? Math.trunc(n) : null;
@@ -292,6 +296,7 @@ export const HOTLIST_SOURCES: readonly HotlistSourceDef[] = [
       "知乎数据开放平台官方 API developer.zhihu.com/api/v1/content/hot_list（Bearer Access Secret + X-Request-Timestamp 秒级时间戳），2026-11-12 实测 200、30 条；响应无数值热度，hotValue 留 null（与百度 wise 档一致）；免费额度口径不一（官网 5000/天、第三方 1000/天、开源实测热榜 100/天），按保守 100 次/天估算，每小时 1 次 = 24 次/天；超额后 10 元/千次——熔断，绝不自动转付费",
     covered: true,
     endpoint: "https://developer.zhihu.com/api/v1/content/hot_list?Limit=30",
+    // 知乎请求头：每次现算 Bearer + 秒级时间戳；缺密钥时抛错，不发匿名请求
     headers: () => {
       const secret = (process.env.NAVHUB_ZHIHU_ACCESS_SECRET ?? "").trim();
       if (!secret) {
@@ -332,6 +337,11 @@ export const HOTLIST_TRUSTED_HOSTS: ReadonlySet<string> = new Set(
   }),
 );
 
+/**
+ * 按 id 取热榜源定义；未登记返回 undefined。
+ * @param id 热榜源 id
+ * @returns 源定义或 undefined
+ */
 export function hotlistSourceById(id: string): HotlistSourceDef | undefined {
   return HOTLIST_SOURCES.find((s) => s.id === id);
 }

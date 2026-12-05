@@ -6,14 +6,14 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { copyText } from '@/lib/clipboard'
 
-export interface SlowRouteItem {
+interface SlowRouteItem {
   route: string
   method: string
   avgLatencyMs: number
   count: number
 }
 
-export interface DashboardSlowRoutesProps {
+interface DashboardSlowRoutesProps {
   routes?: SlowRouteItem[]
 }
 
@@ -25,9 +25,15 @@ const METHOD_COLORS: Record<string, string> = {
   PATCH: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/30',
 }
 
+/**
+ * 慢路由榜单：展示耗时最高的路由，附延迟评级色标与复制按钮。
+ * @param routes 慢路由列表（路由、方法、平均耗时）
+ * @returns 慢路由排障列表
+ */
 export function DashboardSlowRoutes({ routes }: DashboardSlowRoutesProps) {
   const [copiedRoute, setCopiedRoute] = useState<string | null>(null)
 
+  // 复制路由地址到剪贴板，成功后 1.8 秒内在该行显示已复制态
   const handleCopy = async (route: string) => {
     const success = await copyText(route)
     if (success) {

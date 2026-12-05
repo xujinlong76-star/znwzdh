@@ -15,6 +15,12 @@ const ABSOLUTE_TIME_ZONE = "Asia/Shanghai";
 
 const relativeFormat = new Intl.RelativeTimeFormat("zh-CN", { numeric: "auto" });
 
+/**
+ * 相对时间格式化：非法或 ≤0 的时间戳显示 —；未来时间戳按“刚刚”；1 分钟内刚刚、1 小时内按分钟、1 天内按小时、1 年内按天，超过 1 年显示绝对时间。
+ * @param ts 毫秒时间戳，空值显示 —
+ * @param now 当前时间，默认此刻
+ * @returns 中文相对时间文案
+ */
 export function formatRelativeTime(ts: number | null | undefined, now = Date.now()): string {
   // 0 / 负数不是合法时间戳（Date.now() 恒 > 0）：脏数据不渲染成 1970 年日期。
   if (ts == null || typeof ts !== "number" || !Number.isFinite(ts) || ts <= 0) return "—";

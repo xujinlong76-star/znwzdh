@@ -7,6 +7,11 @@
 
 const WHITESPACE = /\s/;
 
+/**
+ * 安全求值四则表达式：手写递归下降解析器（括号、幂、正负号），不用 eval，非法输入返回 null。
+ * @param input 待求值的表达式字符串
+ * @returns 计算结果；非法表达式或非有限结果返回 null
+ */
 export function evaluateArithmeticExpression(input: string): number | null {
   const s = input;
   let i = 0;

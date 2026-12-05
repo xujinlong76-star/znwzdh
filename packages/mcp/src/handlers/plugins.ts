@@ -20,6 +20,7 @@ import {
 import { fail, ok, type Handler, type HandlerDeps } from "./shared.ts";
 
 export const pluginHandlers = {
+// 列已上架插件：支持按类型、关键词、精选与排序筛选，附清单摘要与安装提示。
   async list_plugins(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "read");
@@ -58,6 +59,7 @@ export const pluginHandlers = {
     });
   },
 
+// 语义搜索插件：插件索引不可用时返回空结果并标降级。
   async search_plugins(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "read");
@@ -94,6 +96,7 @@ export const pluginHandlers = {
     });
   },
 
+// 安装插件：仅已上架可装；幂等去重，安装后为新建站点补向量索引。
   async install_plugin(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "write");
@@ -138,6 +141,7 @@ export const pluginHandlers = {
     }
   },
 
+// 收藏或取消收藏插件，返回最新收藏状态与数量。
   async star_plugin(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "write");
@@ -152,6 +156,7 @@ export const pluginHandlers = {
     }
   },
 
+// 更新插件版本：先校验清单，仅作者或管理员可操作；未上架时提交后清掉旧索引。
   async update_plugin(deps: HandlerDeps, args: unknown, tc: ToolContext) {
     const { ctx } = deps;
     requireScope(tc, "write");
@@ -190,6 +195,7 @@ export const pluginHandlers = {
           reviewHint: "已进入待审队列；通过后版本历史会记录本次变更",
         };
       }, {
+// 提交后：未上架的插件才清掉插件索引。
         afterCommit: async (response) => {
           if (response.status === "published") return;
           const current = await ctx.repo.getPluginBySlug(input.slug);

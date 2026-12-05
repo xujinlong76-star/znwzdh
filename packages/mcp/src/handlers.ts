@@ -25,6 +25,11 @@ import { userCenterHandlers } from "./handlers/user-center.ts";
 
 export type { ToolResult } from "./handlers/shared.ts";
 
+/**
+ * 组装全部域处理器：构造共享依赖并把各域 (deps, args, tc) 处理器绑定为对外 (args, tc)。
+ * @param ctx 宿主上下文（仓储 / 检索 / AI 能力）
+ * @returns 按工具名索引的处理器表
+ */
 export function createHandlers(ctx: McpHostContext) {
   const deps: HandlerDeps = {
     ctx,

@@ -43,7 +43,7 @@ import { safeHref } from '@/lib/safe-url'
 import { isSafeHttpUrl, type SiteCardSpan, type SiteQuickLink } from '@/lib/modular/workspace-layout-v2'
 import { cn } from '@/lib/utils'
 
-export interface UseSiteItemControllerParams {
+interface UseSiteItemControllerParams {
   item: NavigationSubItem
   onPeek?: (item: NavigationSubItem) => void
   isPinnedInCategory?: boolean
@@ -185,6 +185,7 @@ export function useSiteItemController({
     isEditingLayout && isMergeTarget && 'scale-[1.03] ring-2 ring-info border-solid border-info bg-info/10 shadow-lg z-20',
   )
 
+  // 移动卡片位置：调 onMoveCard 并提示移动后是第几个
   const handleMenuMove = (direction: CardMoveDirection) => {
     onMoveCard?.(item.id, direction)
     const directionLabel =
@@ -196,6 +197,7 @@ export function useSiteItemController({
     })
   }
 
+  // 隐藏该站点：从特性遮罩里移除
   const handlePruneSite = (e?: React.MouseEvent | React.KeyboardEvent) => {
     if (e) {
       e.preventDefault()
@@ -213,6 +215,7 @@ export function useSiteItemController({
     })
   }
 
+  // 钉入 / 移除速览坞，并提示结果
   const handleToggleSpeedDial = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
@@ -226,6 +229,7 @@ export function useSiteItemController({
     }
   }
 
+  // 点卡片链接：编辑布局态下不跳转，修饰键点击走 DIY 选中
   const handleLinkClick = (e: React.MouseEvent) => {
     if (isEditingLayout) {
       e.preventDefault()
@@ -245,6 +249,7 @@ export function useSiteItemController({
     onToggleSelect?.(item.id)
   }
 
+  // 点详情：编辑布局态下不跳转，不可选时不响应
   const handleDetailClick = (e: React.MouseEvent) => {
     if (isEditingLayout) {
       e.preventDefault()
@@ -257,6 +262,7 @@ export function useSiteItemController({
     onToggleSelect?.(item.id)
   }
 
+  // 点标签：编辑布局态下不跳转，不可选时不响应
   const handleTagClick = (e: React.MouseEvent) => {
     if (isEditingLayout) {
       e.preventDefault()
@@ -269,6 +275,7 @@ export function useSiteItemController({
     onToggleSelect?.(item.id)
   }
 
+  // 钉入工作台：把站点钉到工作台
   const handleWorkbenchPin = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
@@ -299,6 +306,7 @@ export function useSiteItemController({
       }
     : undefined
 
+  // 复制卡片链接：成功提示「已复制网址」
   const handleCopyLink = async (e?: React.MouseEvent) => {
     e?.preventDefault()
     e?.stopPropagation()
@@ -317,6 +325,7 @@ export function useSiteItemController({
     }
   }
 
+  // 卡片键盘操作：空格速览、回车打开、Delete/Backspace 隐藏
   const handleKeyDown = (e: React.KeyboardEvent<HTMLAnchorElement>) => {
     if (
       selectable &&
@@ -370,6 +379,7 @@ export function useSiteItemController({
     }
   }
 
+  // 卡片操作区键盘处理：只在操作按钮上响应
   const handleActionsKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (!(e.target as HTMLElement | null)?.closest?.('[data-card-action]')) {
       return
@@ -422,6 +432,7 @@ export function useSiteItemController({
       </>
     )
 
+  // 渲染编辑态胶囊：合并目标提示等
   const renderEditCapsule = () =>
     isEditingLayout ? (
       <>
@@ -528,6 +539,7 @@ export function useSiteItemController({
   const safeCustomQuickLinks = (customQuickLinks || []).filter((l) => isSafeHttpUrl(l.url)).slice(0, 3)
   void safeCustomQuickLinks
 
+  // 渲染详情操作按钮：无详情页返回空
   const detailAction = (sizeClass: string) =>
     hasSiteDetail ? (
       <Button
@@ -594,7 +606,7 @@ export function useSiteItemController({
   }
 }
 
-export interface SiteItemShellProps {
+interface SiteItemShellProps {
   mode: CanonicalCardDisplayMode
   controller: SiteItemController
   className?: string

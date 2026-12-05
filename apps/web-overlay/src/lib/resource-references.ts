@@ -10,7 +10,7 @@
 import type { NavigationData } from '@/types/navigation'
 import type { SiteConfig } from '@/types/site'
 
-export interface ResourceReference {
+interface ResourceReference {
   type: string
   location: string
   title?: string

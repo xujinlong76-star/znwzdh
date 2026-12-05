@@ -159,6 +159,7 @@ const FORMAT_TOKENS: ReadonlySet<string> = new Set([
   "2D",
 ]);
 
+// 从文本里按正则取第一个「万」数值；匹配不到或非法返回 null
 function parseWanNumber(text: string, re: RegExp): number | null {
   const m = re.exec(text);
   if (!m?.[1]) return null;

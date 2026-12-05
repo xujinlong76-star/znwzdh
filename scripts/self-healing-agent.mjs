@@ -17,6 +17,7 @@ import { buildIndexFields } from "../packages/store/src/repository/dialect.ts";
 
 const db = new Database("data/navhub.db");
 
+// 解析参数：--batch 每批站点数（默认 20）、--dry-run 只读试跑、--timeout 单站超时毫秒（默认 5000）。
 function parseArgs(args) {
   let batch = 20;
   let dryRun = false;
@@ -34,6 +35,7 @@ function parseArgs(args) {
   return { batch, dryRun, timeoutMs };
 }
 
+// 去 HTML 标签与 script/style，解常见实体并压空白，得到纯文本。
 function cleanHtmlText(raw) {
   if (!raw) return "";
   return raw
@@ -47,6 +49,7 @@ function cleanHtmlText(raw) {
     .trim();
 }
 
+// 从 HTML 提取标题与描述：优先 <title>，描述取 og:description 或 meta description。
 function extractMetadata(html) {
   const result = {
     title: "",
@@ -70,6 +73,7 @@ function extractMetadata(html) {
   return result;
 }
 
+// 探活单个站点：先 DNS 查 IP 做 SSRF 拦截，再发请求取状态、耗时、跳转与元数据；URL 非法或 DNS 失败直接返回失败结果。
 async function probeSite(site, timeoutMs) {
   const rawUrl = site.url.trim();
   let parsedUrl;
@@ -142,6 +146,8 @@ async function probeSite(site, timeoutMs) {
   }
 }
 
+// 自主巡检入口：取最久未检查的活跃站点逐个探活。
+// Live 模式把结果写回库（状态、耗时、跳转；描述过短且抓到更丰富描述时自愈描述与索引字段），dry-run 只读不写。
 async function run() {
   const { batch, dryRun, timeoutMs } = parseArgs(process.argv.slice(2));
   console.log(`=== 启动 NavHub 智能站点自主巡检与自愈 Agent ===`);

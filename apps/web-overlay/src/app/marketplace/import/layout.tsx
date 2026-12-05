@@ -13,6 +13,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 }
 
+// 插件导入布局：透传子内容。
 export default function MarketplaceImportLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }

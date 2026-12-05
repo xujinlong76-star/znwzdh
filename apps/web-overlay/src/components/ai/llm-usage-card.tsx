@@ -16,10 +16,12 @@ interface LlmUsagePayload {
   limits: { calls: number; tokens: number }
 }
 
+// 大数字缩写：≥100 万显示 M，≥1000 显示 k，否则原样
 function fmt(n: number): string {
   return n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${(n / 1_000).toFixed(1)}k` : String(n)
 }
 
+// 单项用量行：上限为 0 表示无上限；用量 ≥80% 时标黄警示
 function UsageRow({ label, used, limit }: { label: string; used: number; limit: number }) {
   // 上限为 0 = 该档关闭（无限制），如实展示而不是假装有进度
   if (limit <= 0) {
@@ -62,6 +64,11 @@ function UsageRow({ label, used, limit }: { label: string; used: number; limit: 
   )
 }
 
+/**
+ * AI 用量卡片：展示当前登录用户 24 小时滚动窗口内的调用次数与 Token 用量。
+ * 未登录时不发请求，避免匿名 401 刷控制台；取不到用量时不渲染。
+ * @returns 用量卡片；无数据时返回 null
+ */
 export function LlmUsageCard() {
   const [usage, setUsage] = useState<LlmUsagePayload | null>(null)
   // 用量是登录用户的私有数据：匿名访客无权访问 /api/me/llm-usage，未登录时强行

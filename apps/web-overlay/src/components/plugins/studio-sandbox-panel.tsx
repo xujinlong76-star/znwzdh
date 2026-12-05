@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils'
 import { safeHref } from '@/lib/safe-url'
 import type { PluginManifest, SearchPackPayload, SitePackPayload, ThemePayload, WorkspacePresetPayload } from '@/lib/plugins/plugin-manifest'
 
-export interface StudioSandboxPanelProps {
+interface StudioSandboxPanelProps {
   manifest: PluginManifest
   generating: boolean
   liveThemeActive: boolean
@@ -27,6 +27,11 @@ export interface StudioSandboxPanelProps {
   setSitePackCategoryFilter: (v: string) => void
 }
 
+/**
+ * 工作室沙箱面板：实时试主题、测试搜索与切换搜索引擎，验证清单实际效果。
+ * @param props 含清单、生成态、主题试用态与各项测试输入
+ * @returns 沙箱面板
+ */
 export function StudioSandboxPanel(props: StudioSandboxPanelProps) {
   const {
     manifest,

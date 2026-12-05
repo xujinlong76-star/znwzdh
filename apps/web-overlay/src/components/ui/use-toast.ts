@@ -24,6 +24,7 @@ const actionTypes = {
 
 let count = 0
 
+// 生成 toast id：自增计数，循环到最大值归零
 function genId() {
   count = (count + 1) % Number.MAX_VALUE
   return count.toString()
@@ -55,6 +56,7 @@ interface State {
 
 const toastTimeouts = new Map<string, ReturnType<typeof setTimeout>>()
 
+// 把 toast 加入移除队列：已在队列里不再重复加
 const addToRemoveQueue = (toastId: string) => {
   if (toastTimeouts.has(toastId)) {
     return
@@ -130,6 +132,7 @@ const listeners: Array<(state: State) => void> = []
 
 let memoryState: State = { toasts: [] }
 
+// 派发 toast 状态变更：更新内存态并通知全部监听者
 function dispatch(action: Action) {
   memoryState = reducer(memoryState, action)
   listeners.forEach((listener) => {
@@ -139,14 +142,21 @@ function dispatch(action: Action) {
 
 type Toast = Omit<ToasterToast, "id">
 
+/**
+ * 发一条 toast：返回 id、更新与关闭方法。
+ * @param props toast 内容
+ * @returns toast id、更新与关闭方法
+ */
 function toast({ ...props }: Toast) {
   const id = genId()
 
+  // 更新指定 toast 的内容
   const update = (props: ToasterToast) =>
     dispatch({
       type: "UPDATE_TOAST",
       toast: { ...props, id },
     })
+  // 关闭指定 toast
   const dismiss = () => dispatch({ type: "DISMISS_TOAST", toastId: id })
 
   dispatch({
@@ -168,6 +178,10 @@ function toast({ ...props }: Toast) {
   }
 }
 
+/**
+ * 取 toast 状态与操作：订阅内存态，挂载时注册监听、卸载时移除。
+ * @returns toast 列表、发 toast 与关闭方法
+ */
 function useToast() {
   const [state, setState] = React.useState<State>(memoryState)
 

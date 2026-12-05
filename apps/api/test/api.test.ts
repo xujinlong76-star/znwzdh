@@ -657,11 +657,6 @@ describe("AI 富化接口（无 Key 时降级）", () => {
     expect(body.provenance).toBe("heuristic");
     expect(body.warnings.length).toBeGreaterThan(0);
   });
-
-  it("/api/warmup 在 embedding 关闭时如实返回 false", async () => {
-    const body = (await app.inject({ method: "POST", url: "/api/warmup" })).json();
-    expect(body.ok).toBe(false);
-  });
 });
 
 describe("事件与审计", () => {
@@ -1577,8 +1572,6 @@ describe("OpenAPI 文档", () => {
     expect((doc.paths["/api/health"].get.security)).toEqual([]);
     // read：站点列表
     expect((doc.paths["/api/sites"].get.security)).toEqual([{ bearerAuth: [] }]);
-    // admin：linucb 调试探针会暴露排序器内部状态，不得再以 public 入册
-    expect((doc.paths["/api/search/linucb"].get.security)).toEqual([{ bearerAuth: [] }]);
     // write：提交类站点
     expect((doc.paths["/api/sites"].post.security).length).toBe(1);
     // path 参数被提取（:id → {id}）

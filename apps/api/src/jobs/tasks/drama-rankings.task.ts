@@ -55,6 +55,12 @@ export async function loadDramaRankingsSnapshot(
   }
 }
 
+/**
+ * 短剧真榜单刷新：逐榜拉取解析存快照；单榜失败保留上一日快照，永不抛错。
+ * @param ctx 应用上下文
+ * @param deps.fetchImpl 可注入的抓取实现，now 可注入的时钟
+ * @returns 本轮摘要（各榜条目数与错误）
+ */
 export async function handleDramaRankingsRefresh(
   ctx: AppContext,
   deps: DramaRankingsDeps = {},

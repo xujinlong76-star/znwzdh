@@ -31,11 +31,17 @@ type GoldCase = {id:string;sourceFingerprint:string;title:string|null;descriptio
 type GoldAnnotation = {id:string;annotatorId:string;label:'approve'|'reject'|'review';risk:boolean;evidence:string;createdAt:number}
 const DEFAULT_POLICY:ModerationPolicy={enabled:false,mode:'shadow',autoApproveConfidence:0.93,rejectConfidence:0.97,minQualityScore:70,maxExcerptChars:6000,maxAiReviewsPerRun:5,requireHttps:false}
 
+// 统计小卡片：标签 + 大数字 + 可选说明
 function Stat({label,value,detail}:{label:string;value:string|number;detail?:string}) {
   return <Card><CardHeader className="pb-2"><CardDescription>{label}</CardDescription><CardTitle className="text-2xl tabular-nums">{value}</CardTitle></CardHeader>{detail&&<CardContent className="pt-0 text-xs text-muted-foreground">{detail}</CardContent>}</Card>
 }
+// 毫秒时间戳转中文日期时间字符串
 function time(value:number){return new Date(value).toLocaleString('zh-CN',{hour12:false})}
 
+/**
+ * 爬取运营页：候选队列、来源管理、审核策略与模型分析。
+ * 数据来自 /api/hub/admin/crawl/* 与 crawl-sources、crawl-moderation 等接口。
+ */
 export default function CrawlOperationsPage(){
   const [overview,setOverview]=useState<Overview|null>(null)
   const [page,setPage]=useState<CandidatePage|null>(null)

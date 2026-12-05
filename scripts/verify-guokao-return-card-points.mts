@@ -18,6 +18,7 @@ import {
 } from '../apps/web-overlay/src/lib/exam-calendar.ts'
 
 const guokao = EXAMS.find((exam) => exam.id === 'guokao')!
+// 把“日期 + 时分秒”转成上海午夜起算的毫秒时间戳（供用例定点测试）。
 const at = (date: string, h = 0, m = 0, s = 0) =>
   shanghaiMidnightMs(date) + ((h * 60 + m) * 60 + s) * 1000
 

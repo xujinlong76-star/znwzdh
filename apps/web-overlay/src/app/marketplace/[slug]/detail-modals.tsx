@@ -21,7 +21,7 @@ import { auditLevelToneClasses } from '@/lib/plugins/audit-report-view'
 import { formatLayoutReport } from '@/lib/modular/layout-report'
 import { AiPluginStudioModal } from '@/components/plugins/ai-plugin-studio-modal'
 
-export interface DetailModalsProps {
+interface DetailModalsProps {
   plugin: HubPluginItem
   identity: string
   loading: boolean
@@ -44,6 +44,11 @@ export interface DetailModalsProps {
   loadDetail: () => void
 }
 
+/**
+ * 插件详情各弹窗集合：安装 / 举报 / 徽章 / 审计 / 工作室。
+ *
+ * @param props 详情页下发的插件、身份与各弹窗开关状态
+ */
 export function DetailModals(props: DetailModalsProps) {
   const {
     plugin,

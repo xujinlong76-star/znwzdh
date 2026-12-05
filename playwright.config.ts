@@ -136,7 +136,9 @@ export default defineConfig({
   },
   fullyParallel: false,
   forbidOnly: isCI,
-  retries: isCI ? 2 : 0,
+  // CI 重试 1 次（原 2 次）：分片 1/2 两轮撞 30 分钟超时（run 47507838498 /
+  // 47521554156），失败用例三跑的时间成本是超时大头；1 次重试仍吸收单次 flake。
+  retries: isCI ? 1 : 0,
   // CI 用 3 个 worker（2026-12-05 电脑整片量测后定版，数据见
   // verify-logs/e2e-speedup-1205/pc-shard1/）：w2 即使全部已知失败
   // 修完外推仍 31.8–35.7 分钟压线，w3 外推 25.9 分钟达标（30 分钟
@@ -145,7 +147,9 @@ export default defineConfig({
   // WAL + busy_timeout=10s（packages/store/src/driver.ts），并发写
   // 排队而非报错。本地保持 1，避免与常驻开发栈抢 CPU 造成假红。
   // NAVHUB_E2E_WORKERS 可覆盖（量测与排障用）。
-  workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 3 : 1)),
+  // CI worker 4（原 3）：同上两轮超时实测后提速；四分片 workflow 补丁等
+  // workflow 权限令牌（verify-logs/e2e-speedup-1205/workflow-fallback.patch）。
+  workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 4 : 1)),
   reporter: isCI
     ? [['github'], ['html', { open: 'never' }]]
     : [['list'], ['html', { open: 'on-failure' }]],

@@ -9,8 +9,15 @@ import {
   type HealthSweepCoverage,
 } from '@/lib/video-health-cursor'
 
+/** B 站 view 接口返回体：判定只用 code/message，data 不消费 */
+interface BilibiliViewResponse {
+  code: number
+  message?: string
+  data?: unknown
+}
+
 /** safeFetch 返回的是字节体（无 .json()），B 站业务码判定前先解码 */
-function parseJsonBody(body: Uint8Array): any {
+function parseJsonBody(body: Uint8Array): BilibiliViewResponse {
   return JSON.parse(new TextDecoder('utf-8').decode(body))
 }
 

@@ -67,6 +67,12 @@
   --color-ring: hsl(var(--ring));
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
+  /* 2026-12-05 暗色体系项1：--sidebar-* 六个变量自 369/457 定义以来零消费，
+     根因是 @theme 里没有映射——bg-sidebar-background 这类类名编译不出规则。
+     此处在 --color-background 之后补映射，使侧栏与画布形成两级明度。 */
+  --color-sidebar-background: hsl(var(--sidebar-background));
+  --color-sidebar-foreground: hsl(var(--sidebar-foreground));
+  --color-sidebar-border: hsl(var(--sidebar-border));
 
   --color-primary: hsl(var(--primary));
   --color-primary-foreground: hsl(var(--primary-foreground));

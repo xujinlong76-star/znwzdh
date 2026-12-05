@@ -12,6 +12,7 @@ import {
   CardDescription,
   CardFooter,
   CardHeader,
+  CardTitle,
 } from '@/components/ui/card'
 import { ArrowLeft, AlertCircle, UserPlus, Mail, Lock, User } from 'lucide-react'
 import { Icons } from '@/components/icons'

@@ -502,11 +502,7 @@ export function readSessionGovernance(
     // issued_at 列是 timestamp_ms：drizzle 读回 Date，JSON 层是 ISO 串，
     // 旧客户端也可能直接传毫秒数——三者都归一化成毫秒数。
     issuedAt:
-      issued instanceof Date
-        ? issued.getTime()
-        : typeof issued === "number" && Number.isFinite(issued)
-          ? issued
-          : null,
+      typeof issued === "number" && Number.isFinite(issued) ? issued : null,
     passwordVersion: pv,
   };
 }

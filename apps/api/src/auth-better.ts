@@ -371,7 +371,7 @@ export function createBetterAuth(ctx: AppContext): BetterAuthHost {
           // timestamp_ms 模式，写入必须给 Date 对象（给数字会在插入时调
           // value.getTime() 抛错）；读回时是 Date，由 readSessionGovernance
           // 归一化成毫秒数。
-          before: async (session) => {
+          before: async (_session) => {
             return { data: { sid: randomUUID(), issuedAt: new Date() } };
           },
         },

@@ -154,5 +154,12 @@ describe("方言：标签聚合表达式", () => {
     expect(sqliteExpr("sqlite")).toContain("group_concat");
     expect(sqliteExpr("pg")).toContain("string_agg");
   });
+
+  it("LIMIT/OFFSET 尾随占位符必须转成 $n（PG 42601 回归）", () => {
+    // 尾随 ? 前面是 LIMIT/OFFSET 关键字，历史上被 isJsonOperatorQuestionMark 误判为
+    // PG JSON 运算符而原样留下，PG 收到裸 ? 直接 42601（syntax error at end of input）。
+    expect(toPgSql("SELECT * FROM t LIMIT ?")).toBe("SELECT * FROM t LIMIT $1");
+    expect(toPgSql("SELECT * FROM t LIMIT ? OFFSET ?")).toBe("SELECT * FROM t LIMIT $1 OFFSET $2");
+  });
 });
 

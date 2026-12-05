@@ -9,9 +9,15 @@ import {
   type HealthSweepCoverage,
 } from '@/lib/video-health-cursor'
 
+/** B 站业务码回包（只取判定需要的两个字段；其余字段按需扩展） */
+interface BiliApiResponse {
+  code: number
+  message?: string
+}
+
 /** safeFetch 返回的是字节体（无 .json()），B 站业务码判定前先解码 */
-function parseJsonBody(body: Uint8Array): any {
-  return JSON.parse(new TextDecoder('utf-8').decode(body))
+function parseJsonBody(body: Uint8Array): BiliApiResponse {
+  return JSON.parse(new TextDecoder('utf-8').decode(body)) as BiliApiResponse
 }
 
 export const PRUNE_AFTER_CONSECUTIVE_FAILURES = 2
@@ -274,7 +280,7 @@ export async function probeVideoAvailability(
         latencyMs: Date.now() - start,
       }
     }
-  } catch (err: any) {
+  } catch (err: unknown) {
     clearTimeout(timer)
     // 超时 / 连接失败 / 证书错误：无法判定，不是「已失效」
     return {
@@ -283,7 +289,7 @@ export async function probeVideoAvailability(
       platform: config.type || 'custom',
       healthy: false,
       state: 'unverified',
-      reason: err?.name === 'AbortError'
+      reason: err instanceof Error && err.name === 'AbortError'
         ? '探测超时，未能在时限内确认状态'
         : '网络错误，未能确认状态',
       latencyMs: Date.now() - start,

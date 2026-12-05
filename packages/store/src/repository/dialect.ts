@@ -564,6 +564,9 @@ const VALUE_KEYWORDS = new Set([
   "select", "values", "set", "and", "or", "not", "in", "like", "ilike",
   "between", "is", "case", "when", "then", "else", "returning", "as",
   "distinct", "exists", "any", "some",
+  // PG 的 LIMIT/OFFSET/FETCH 后面也是值位置：漏登记会让尾随占位符被误判成
+  // JSON 运算符，PG 收到裸 ? 报 42601（syntax error at end of input）。
+  "limit", "offset", "fetch",
 ]);
 
 /**

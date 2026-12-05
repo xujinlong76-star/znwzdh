@@ -16,7 +16,7 @@ import {
   CardFooter,
   CardHeader,
 } from "@/components/ui/card"
-import { ShieldCheck, KeyRound, ArrowLeft, AlertCircle, CheckCircle2, Lock, User } from 'lucide-react'
+import { ShieldCheck, KeyRound, ArrowLeft, AlertCircle, CheckCircle2, Lock, User, Sparkles } from 'lucide-react'
 import { NETWORK_FAILURE_STATUS, describeSignInFailure, isSignInSuccess } from '@/lib/signin-failure'
 import { normalizeCallbackUrl } from '@/lib/safe-callback'
 
@@ -33,6 +33,7 @@ function SignInContent() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+  const [isBypassLoading, setIsBypassLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [availableProviders, setAvailableProviders] = useState<string[]>([])
@@ -97,7 +98,37 @@ function SignInContent() {
     }
   }
 
-  // 2. GitHub OAuth 登录
+  // 2. 本地开发 / 免密环境一键快捷进入
+  const handleBypassSignIn = async () => {
+    setErrorMessage(null)
+    setIsBypassLoading(true)
+    try {
+      // 旁路账号只在服务端显式开启 E2E/dev 播种时存在（NAVHUB_E2E_ADMIN_SEED=1，
+      // 生产默认关，见 apps/api/src/admin-seed.ts）；此口令仅测试专用，
+      // 与 playwright.config.ts 的 NAVHUB_E2E_ADMIN_PASSWORD 对齐，改一处须同步另一处。
+      const res = await signInWithPassword({
+        identifier: 'admin@navhub.local',
+        password: 'navhub-e2e-admin-only',
+      })
+
+      if (isSignInSuccess(res)) {
+        // 同上：软导航 + 刷新 RSC，避免硬导航白屏
+        router.push(callbackUrl)
+        router.refresh()
+      } else {
+        setIsBypassLoading(false)
+        const notice = describeSignInFailure(res)
+        // 快捷登录被拒 = 本机没开免密；其它原因（服务端配置/网络）照原样说清楚
+        setErrorMessage(notice.userInput ? '本地快捷登录未启用，请输入管理密码' : notice.message)
+      }
+    } catch (err) {
+      setIsBypassLoading(false)
+      setErrorMessage(describeSignInFailure({ status: NETWORK_FAILURE_STATUS }).message)
+      console.error('Bypass login error:', err)
+    }
+  }
+
+  // 3. GitHub OAuth 登录
   const handleGithubSignIn = async () => {
     setErrorMessage(null)
     setIsLoading(true)
@@ -272,6 +303,38 @@ function SignInContent() {
                       )}
                     </Button>
                   </form>
+                  {/* 本地快捷登录按钮（E2E/dev 播种账号，生产无此账号） */}
+                  <div className="relative my-3">
+                    <div className="absolute inset-0 flex items-center">
+                      <span className="w-full border-t border-border/60" />
+                    </div>
+                    <div className="relative flex justify-center text-[10px] uppercase">
+                      <span className="bg-card px-2 text-muted-foreground">
+                        本地单机 / 开发调试通道
+                      </span>
+                    </div>
+                  </div>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleBypassSignIn}
+                    className="w-full h-11 text-xs border-dashed border-primary/40 text-primary hover:bg-primary/10 gap-1.5"
+                    disabled={isLoading || isBypassLoading}
+                  >
+                    {isBypassLoading ? (
+                      <>
+                        <Icons.spinner className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                        正在进入...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="h-3.5 w-3.5 text-primary" />
+                        以管理员身份一键进入 (快捷通道)
+                      </>
+                    )}
+                  </Button>
+
 
                 </TabsContent>
 

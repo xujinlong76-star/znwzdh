@@ -112,10 +112,14 @@ async function loadGuard(opts: LoadOptions): Promise<GuardModule> {
   // 只应答 auth-nh/session 会让 get-session 404 → 守卫恒 401。
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     const user = SESSION.current?.user
+    // DS1204-D 后会话读取两步：先 get-session 验 cookie 取 user.id（subject），
+    // 再带 x-navhub-subject 读 auth-nh/session 治理字段。stub 按新链路分派，
+    // 放行矩阵断言不变。
     if (typeof url === 'string' && url.includes('/api/auth/get-session')) {
       if (!user) return new Response('{}', { status: 401, headers: { 'content-type': 'application/json' } })
       return new Response(JSON.stringify({
         user: { id: String(user.id ?? ''), email: typeof user.email === 'string' ? user.email : null, name: typeof user.name === 'string' ? user.name : null },
+        session: { sid: 'test-session-sid', issuedAt: 1 },
       }), { status: 200, headers: { 'content-type': 'application/json' } })
     }
     if (typeof url !== 'string' || !url.includes('/api/auth-nh/session')) {

@@ -28,6 +28,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { fromNodeHeaders } from "better-auth/node";
 import type { AppContext } from "../context.ts";
 import { assertSchemaReady, createBetterAuth, githubOAuthConfigured, readSessionGovernance, type SessionGovernance } from "../auth-better.ts";
+import { ensureE2eAdminSeeded } from "../admin-seed.ts";
 
 export interface AuthHttpHandler {
   /** 处理一个 Node HTTP 请求；返回 true 表示路径已被本 handler 消费。 */
@@ -57,6 +58,12 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
   // R44：providers 探针的答案在启动时与 better-auth 选项同一时刻固化——
   // 运行时 env 再变也不应让探针与实际接线漂移。
   const githubConfigured = githubOAuthConfigured();
+  // E2E/dev 专用 admin 播种（env 门控，生产默认关；见 admin-seed.ts 安全边界）。
+  // 显式开启时播种失败抛错，让 E2E 启动期 loud-fail 而非逐条超时。
+  const seed = await ensureE2eAdminSeeded(ctx, host);
+  if (seed.seeded) {
+    console.info("[navhub-auth] E2E admin 已播种（NAVHUB_E2E_ADMIN_SEED=1）");
+  }
 
 // 从请求头读会话：cookie 换 better-auth 会话，再校验治理字段，失败返回 null
   async function readSessionFromHeaders(

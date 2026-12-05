@@ -771,8 +771,13 @@ jobs:
         run: node scripts/ci-defused-gates.mjs --job check-web-overlay
 
   test-e2e:
-    timeout-minutes: 30
-    # 12.3 分钟是 CI 的最长杆。按 spec 分两片并行（每片仍 workers=1，
+    timeout-minutes: 60
+    # 2026-12-05 #2132/#2133/#2134 三连：两分片均在 30 分钟超时被取消
+    # （分片 1/2：768 用例，分片 2/2：452 用例，workers=1；“12.3 分钟最长杆”已过时）。
+    # 最小安全解（M-90 选项 a）：超时 30→60 分钟。未能量化区分 (a)/(b)：
+    # 取消后无 junit 产物、日志无 summary 行，无法算出单分片真实需时，
+    # 故不做 2→4 分片；待本改动跑通后以实测耗时再定是否分片。
+    # 按 spec 分两片并行（每片仍 workers=1，
     # 保持「本地 SQLite 不并发写」这一前提不变）。
     name: 浏览器 E2E 自动化测试（Playwright，分片 ${{ matrix.shard }}/2）
     runs-on: ubuntu-latest

@@ -30,6 +30,8 @@
 /* app 路由树：一级目录（被 .gitignore 的 apps/web/src/app/* 忽略）+ 二级特殊子树。 */
 @source '../app/{actions,admin,algorithms,ask,auth,brief,category,collections,compare,components,custom,drama,exam,favorites,feed.xml,fonts,graph,hot,import,me,offline,pack,preferences,pub,s,scenes,search,similar,site,sites,styles,submit,tags,types,vm,weather}/**/*.{js,ts,jsx,tsx,mdx}';
 @source '../app/api/{admin,auth,cron,csp-report,csrf-token,extension,favicon,favicon-im,health,hub,me,media,navigation,og,resource,revalidate,rss,site,site-config,similar,submissions,videos,weather,website-metadata}/**/*.{js,ts,jsx,tsx,mdx}';
+/* csrf-token 是被忽略的 API 子目录；显式指入子树以确保 Tailwind 扫描。 */
+@source '../app/api/csrf-token/**/*.{js,ts,jsx,tsx,mdx}';
 @source '../app/videos/{player,v,feed.xml,sitemap.xml}/**/*.{js,ts,jsx,tsx,mdx}';
 @source '../app/admin/data/**/*.{js,ts,jsx,tsx,mdx}';
 /* `data/` 目录名被 .gitignore 的通配规则剪枝，必须指到目录内部才能扫到 */
@@ -41,6 +43,8 @@
 
 /* components 子树（被 apps/web/src/components/* 忽略）。 */
 @source '../components/{admin,favorites,ai,algorithm-lab,crdt,diy,graph,home-windows,modular,news,p2p,reader,scenes,search,theme,tools,ui,user-center,workspace}/**/*.{js,ts,jsx,tsx,mdx}';
+/* news 源码目录在 .gitignore 下被剪枝，单独加入扫描集。 */
+@source '../components/news/**/*.{js,ts,jsx,tsx,mdx}';
 /* growth（首页增长三件套）不在上面的花括号枚举里，同为被忽略子树，单独指到目录内部 */
 @source '../components/growth/**/*.{js,ts,jsx,tsx,mdx}';
 

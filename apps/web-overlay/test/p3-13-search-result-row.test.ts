@@ -119,7 +119,8 @@ describe('W284：搜索最后一米（prefetch + 统计行页码与活区）', (
     // 断言锚在源码的标题链上——用 href 模板定位该 <Link ...> 开标签。
     // 同名 href 出现两处（:145 今日热榜 / :214 结果行标题），
     // 只取 ResultRow 内那一处：用 class 特征唯一定位，避免锚到热榜那个。
-    const anchor = 'className="max-w-full truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"'
+    // 锚随标题链类名演进更新：min-h-6/inline-flex 为触控目标加高（a11y），prefetch 未动。
+    const anchor = 'className="inline-flex min-h-6 max-w-full items-center truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"'
     const at = SRC.indexOf(anchor)
     expect(at, '找不到结果行标题链的 class 锚').toBeGreaterThan(-1)
     const openStart = SRC.lastIndexOf('<Link', at)

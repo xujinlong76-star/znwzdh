@@ -98,17 +98,19 @@ function SignInContent() {
     }
   }
 
-  // 2. 本地开发 / 免密环境一键快捷进入
+  // 2. E2E/dev 播种管理员快捷进入（仅构建期注入 NEXT_PUBLIC_NAVHUB_E2E_ADMIN_SEED=1 时存在；
+  // 生产构建无此 env，按钮不渲染、口令不进包，守 R49「生产无快捷通道」）。
+  const e2eAdminSeedEnabled = process.env.NEXT_PUBLIC_NAVHUB_E2E_ADMIN_SEED === '1'
   const handleBypassSignIn = async () => {
     setErrorMessage(null)
     setIsBypassLoading(true)
     try {
       // 旁路账号只在服务端显式开启 E2E/dev 播种时存在（NAVHUB_E2E_ADMIN_SEED=1，
-      // 生产默认关，见 apps/api/src/admin-seed.ts）；此口令仅测试专用，
-      // 与 playwright.config.ts 的 NAVHUB_E2E_ADMIN_PASSWORD 对齐，改一处须同步另一处。
+      // 生产不开启，见 apps/api/src/admin-seed.ts）；口令经构建期 env 注入，
+      // 与 playwright.config.ts 的 NEXT_PUBLIC_NAVHUB_E2E_ADMIN_PASSWORD 对齐。
       const res = await signInWithPassword({
         identifier: 'admin@navhub.local',
-        password: 'navhub-e2e-admin-only',
+        password: process.env.NEXT_PUBLIC_NAVHUB_E2E_ADMIN_PASSWORD ?? '',
       })
 
       if (isSignInSuccess(res)) {
@@ -303,7 +305,9 @@ function SignInContent() {
                       )}
                     </Button>
                   </form>
-                  {/* 本地快捷登录按钮（E2E/dev 播种账号，生产无此账号） */}
+                  {/* E2E/dev 播种管理员快捷进入：仅构建期 env 开启时渲染，生产包无此入口（R49） */}
+                  {e2eAdminSeedEnabled && (
+                    <>
                   <div className="relative my-3">
                     <div className="absolute inset-0 flex items-center">
                       <span className="w-full border-t border-border/60" />
@@ -334,6 +338,8 @@ function SignInContent() {
                       </>
                     )}
                   </Button>
+                    </>
+                  )}
 
 
                 </TabsContent>

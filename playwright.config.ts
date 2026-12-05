@@ -110,6 +110,10 @@ const e2eServerEnv = {
   // 与登录页旁路按钮的测试口令对齐，改一处须同步另一处。
   NAVHUB_E2E_ADMIN_SEED: '1',
   NAVHUB_E2E_ADMIN_PASSWORD: 'navhub-e2e-admin-only',
+  // 登录页快捷进入的构建期门控（生产构建无此 env → 按钮不渲染、口令不进包，守 R49 与
+  // client-hardcoded-credentials 守卫）；与上方服务端播种口令同值，改一处须同步。
+  NEXT_PUBLIC_NAVHUB_E2E_ADMIN_SEED: '1',
+  NEXT_PUBLIC_NAVHUB_E2E_ADMIN_PASSWORD: 'navhub-e2e-admin-only',
 };
 
 /**

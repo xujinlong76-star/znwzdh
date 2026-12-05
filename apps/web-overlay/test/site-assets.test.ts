@@ -6,10 +6,10 @@ import { normalizeSettings } from '../src/lib/site-settings'
 import type { AssetKind } from '../src/services/siteConfigService'
 
 const mocks = vi.hoisted(() => ({
-  verifyAdminSession: vi.fn(), commitFile: vi.fn(), invalidateContentCache: vi.fn(), readSiteSettings: vi.fn(),
+  verifyAdminSession: vi.fn(), commitSiteAsset: vi.fn(), invalidateContentCache: vi.fn(), readSiteSettings: vi.fn(),
 }))
 vi.mock('@/lib/auth', () => ({ verifyAdminSession: mocks.verifyAdminSession }))
-vi.mock('@/lib/github', () => ({ commitFile: mocks.commitFile, invalidateContentCache: mocks.invalidateContentCache }))
+vi.mock('@/lib/github', () => ({ commitSiteAsset: mocks.commitSiteAsset, invalidateContentCache: mocks.invalidateContentCache }))
 vi.mock('@/lib/site-config-source', () => ({ readSiteSettings: mocks.readSiteSettings }))
 
 import { POST } from '../src/app/api/site/asset/route'
@@ -18,7 +18,11 @@ import manifest from '../src/app/manifest'
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.verifyAdminSession.mockResolvedValue({ ok: true, githubToken: 'test-token' })
-  mocks.commitFile.mockResolvedValue(undefined)
+  // R11：路由改走 commitSiteAsset（中枢 POST /api/site/asset 服务端拼名）；mock 按中枢口径回名
+  mocks.commitSiteAsset.mockImplementation(async (asset: { kind: string; ext: string; sha256: string }) => {
+    const name = `${asset.kind}-${asset.sha256.slice(0, 10)}.${asset.ext}`
+    return { name, url: `/api/site/asset/${name}`, sha256: asset.sha256 }
+  })
   mocks.readSiteSettings.mockResolvedValue(normalizeSettings({}))
 })
 afterAll(() => { vi.resetModules() })
@@ -184,14 +188,13 @@ describe('上传路由（认证/存储均 mock，不连接数据库）', () => {
     const response = await POST(uploadRequest('pwaMaskable512', await png(512)))
     expect(response.status).toBe(200)
     const body = await response.json()
-    expect(mocks.commitFile).toHaveBeenCalledTimes(1)
-    const [path, json] = mocks.commitFile.mock.calls[0]
-    const document = JSON.parse(json)
+    expect(mocks.commitSiteAsset).toHaveBeenCalledTimes(1)
+    const [document] = mocks.commitSiteAsset.mock.calls[0]
     const buffer = Buffer.from(document.data, 'base64')
     const hash = createHash('sha256').update(buffer).digest('hex')
-    expect(document).toMatchObject({ encoding: 'base64', kind: 'pwaMaskable512', mime: 'image/png', bytes: buffer.length, sha256: hash, width: 512, height: 512 })
+    expect(document).toMatchObject({ kind: 'pwaMaskable512', mime: 'image/png', bytes: buffer.length, sha256: hash, width: 512, height: 512 })
     expect(body).toMatchObject({ url: `/api/site/asset/pwaMaskable512-${hash.slice(0, 10)}.png`, bytes: buffer.length, sha256: hash })
-    expect(path).toBe(`src/navsphere/content/assets/pwaMaskable512-${hash.slice(0, 10)}.png.json`)
+    const path = `src/navsphere/content/assets/pwaMaskable512-${hash.slice(0, 10)}.png.json`
     expect(mocks.invalidateContentCache).toHaveBeenCalledWith(path)
     expect(response.headers.get('cache-control')).toBe('no-store')
   })
@@ -203,14 +206,14 @@ describe('上传路由（认证/存储均 mock，不连接数据库）', () => {
     const fake = await POST(uploadRequest('pwaIcon512', Buffer.from('not PNG')))
     expect(fake.status).toBe(415)
     expect((await fake.json()).error).toContain('MIME')
-    expect(mocks.commitFile).not.toHaveBeenCalled()
+    expect(mocks.commitSiteAsset).not.toHaveBeenCalled()
     expect(mocks.invalidateContentCache).not.toHaveBeenCalled()
   })
 
   it('拒绝未授权上传', async () => {
     mocks.verifyAdminSession.mockResolvedValue({ ok: false, error: 'Unauthorized', status: 401 })
     expect((await POST(uploadRequest('pwaIcon192', await png(192)))).status).toBe(401)
-    expect(mocks.commitFile).not.toHaveBeenCalled()
+    expect(mocks.commitSiteAsset).not.toHaveBeenCalled()
   })
 })
 

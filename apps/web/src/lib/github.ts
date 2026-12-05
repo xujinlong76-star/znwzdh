@@ -455,6 +455,54 @@ export async function commitFile(
   throw lastError instanceof Error ? lastError : new StorageError("写入失败: " + path);
 }
 
+/**
+ * 写入品牌资产文档（R11 正规入口）。
+ *
+ * http 适配器走中枢 POST /api/site/asset（服务端复验并自算 sha256 拼名，
+ * 返回的 name/url 以中枢为准）；github 等无中枢校验层的适配器回退普通
+ * commitFile 写内容寻址文档。写入后失效该文档的微缓存，与 commitFile 同口径。
+ */
+export async function commitSiteAsset(asset: {
+  kind: string;
+  mime: string;
+  ext: string;
+  bytes: number;
+  sha256: string;
+  width: number | null;
+  height: number | null;
+  data: string;
+}): Promise<{ name: string; url: string; sha256: string }> {
+  const adapter = getAdapter();
+  if (adapter.writeAsset) {
+    const written = await adapter.writeAsset({
+      kind: asset.kind,
+      mime: asset.mime,
+      data: asset.data,
+      width: asset.width,
+      height: asset.height,
+    });
+    invalidateContentCache("src/navsphere/content/assets/" + written.name + ".json");
+    return written;
+  }
+  const name = asset.kind + "-" + asset.sha256.slice(0, 10) + "." + asset.ext;
+  const path = "src/navsphere/content/assets/" + name + ".json";
+  await commitFile(
+    path,
+    JSON.stringify({
+      encoding: "base64",
+      kind: asset.kind,
+      mime: asset.mime,
+      bytes: asset.bytes,
+      sha256: asset.sha256,
+      width: asset.width,
+      height: asset.height,
+      data: asset.data,
+    }),
+    "Upload site asset: " + name,
+  );
+  return { name, url: "/api/site/asset/" + name, sha256: asset.sha256 };
+}
+
 /** 供健康检查/调试使用：当前实际生效的适配器类型 */
 export function currentAdapterKind(): string {
   return getAdapter().kind;

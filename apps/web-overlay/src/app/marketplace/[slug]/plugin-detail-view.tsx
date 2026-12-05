@@ -29,6 +29,7 @@ import { pluginKindLabel, PLUGIN_MANIFEST_FILE_SUFFIX, checkPluginCompat, NAVHUB
 import { auditLevelToneClasses } from '@/lib/plugins/audit-report-view'
 import { resolveInstallAction } from '@/lib/plugins/install-state'
 import type { DetailTab } from './detail-shared'
+import { PluginStatusBanners } from './detail-banners'
 
 const DETAIL_TABS: DetailTab[] = ['preview', 'diff', 'impact', 'raw', 'history', 'reviews']
 // P2-5：tab 面板与弹窗只在客户端按需加载，不进首屏 chunk（占位定高防 CLS）
@@ -501,37 +502,7 @@ export default function PluginDetailView({
         {/* 降级提示 */}
         {notice && <HubDegradedNotice notice={notice} onRetry={loadDetail} />}
 
-        {/* 隔离体检警告（R4-4：隔离只由管理员人工决定，不再是系统自动熔断） */}
-        {plugin.status === 'quarantined' && (
-          <div className="p-4 rounded-2xl border border-destructive/40 bg-destructive/15 text-destructive-text flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
-            <div className="text-xs sm:text-sm">
-              <h4 className="font-bold">⚠️ 该插件已被隔离体检 (Quarantined)</h4>
-              <p className="text-xs mt-1 text-destructive-text leading-relaxed">
-                因累计收到多次社区用户违规举报，管理员已将该插件隔离，暂停普通访客一键安装。
-                山羊胡管理员审核确认安全后将恢复上架。
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* 待审核状态提示（作者/管理员视角可见） */}
-        {plugin.status === 'pending' && (
-          <div className="p-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200 flex items-start gap-3">
-            <Info className="w-5 h-5 shrink-0 mt-0.5 text-amber-700 dark:text-amber-400" />
-            <div className="text-xs sm:text-sm">
-              <h4 className="font-bold flex items-center gap-2">
-                <span>⏳ 该插件当前处于【待审核】状态</span>
-                <Badge variant="outline" className="text-[10px] bg-amber-500/20 text-amber-800 dark:text-amber-200 border-amber-500/30">
-                  作者与管理员可见
-                </Badge>
-              </h4>
-              <p className="text-xs mt-1 text-amber-800/90 dark:text-amber-200/90 leading-relaxed">
-                插件清单已提交至中枢审核队列，目前仅您本人与管理员可见。审核通过后将面向全网公开展示并建立语义检索索引。
-              </p>
-            </div>
-          </div>
-        )}
+        <PluginStatusBanners status={plugin.status} />
 
         {/* 插件头部 Hero 卡片 */}
         <div className="relative overflow-hidden rounded-3xl border border-border/80 glass-surface market-hero p-4 sm:p-8 space-y-5 sm:space-y-6 shadow-xs">

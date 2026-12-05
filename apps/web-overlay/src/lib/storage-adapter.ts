@@ -53,6 +53,18 @@ export interface StorageAdapter {
    * 只有 http 适配器实现；其它后端没有版本列，返回 null 由调用方降级为「不做版本校验」。
    */
   version?(path: string): Promise<number | null>;
+  /**
+   * 写入品牌资产文档（R11 正规入口）。
+   * http 适配器走中枢 POST /api/site/asset（服务端复验 magic bytes 并自算
+   * sha256 拼名）；其它后端没有中枢校验层，调用方回退普通 write。
+   */
+  writeAsset?(asset: {
+    kind: string;
+    mime: string;
+    data: string;
+    width?: number | null;
+    height?: number | null;
+  }): Promise<{ name: string; url: string; sha256: string }>;
 }
 
 export class StorageError extends Error {
@@ -486,6 +498,24 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
         { noStore: true },
       )) as { version?: number | null };
       return typeof res?.version === "number" ? res.version : null;
+    },
+    // HTTP 适配器写品牌资产：走中枢 POST /api/site/asset，通用 PUT 对资产目录恒 403（R11）
+    async writeAsset(asset) {
+      throwIfCoolingDown();
+      const body = JSON.stringify({
+        kind: asset.kind,
+        mime: asset.mime,
+        data: asset.data,
+        ...(asset.width !== undefined ? { width: asset.width } : {}),
+        ...(asset.height !== undefined ? { height: asset.height } : {}),
+      });
+      const res = (await call(base + "/api/site/asset", { method: "POST", body })) as {
+        name?: string; url?: string; sha256?: string;
+      };
+      if (!res?.name || !res?.url || !res?.sha256) {
+        throw new StorageError("中枢资产上传响应缺少 name/url/sha256");
+      }
+      return { name: res.name, url: res.url, sha256: res.sha256 };
     },
   };
 }

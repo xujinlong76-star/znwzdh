@@ -169,6 +169,26 @@ describe("订阅源同步的同名去重", () => {
   });
 });
 
+describe("订阅源同步导入默认待审（P0-1）", () => {
+  it("导入落 pending 而非 published，且不进公开市场列表", async () => {
+    // P0-1（2026-12-05）：旧实现同步导入直接 status:"published" 并建索引，
+    // 远程清单绕过平台审核上架。修复后导入默认 pending，等管理员审核或
+    // 系统模型审计通过后再上架。
+    hoisted.body = tapPayload(["待审导入甲"]);
+    const body = await sync();
+    expect(body.importedCount).toBe(1);
+
+    const rows = await ctx.repo.raw("SELECT slug, status FROM plugins WHERE source = 'tap' AND name = '待审导入甲'");
+    expect(rows).toHaveLength(1);
+    expect(rows[0].status).toBe("pending");
+
+    // 公开市场列表只含 published：待审导入不得出现
+    const list = await app.inject({ method: "GET", url: "/api/plugins?q=" + encodeURIComponent("待审导入甲") });
+    expect(list.statusCode).toBe(200);
+    expect(JSON.stringify(list.json())).not.toContain(rows[0].slug);
+  });
+});
+
 describe("订阅源同步的条数台账", () => {
   /** 每条被处理的清单都必须落到某一个去向，不许有「凭空消失」的条目 */
   function expectLedgerBalances(body: any) {

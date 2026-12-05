@@ -30,6 +30,7 @@ import { invalidateSnapshotCache } from "./storage.ts";
 import { buildErrorEnvelope, isRetryableStatus } from "./error-envelope.ts";
 import {
   ANONYMOUS_IDENTITY,
+  OPEN_MODE_SCOPES,
   bearerOf,
   hashToken,
   parseScopes,
@@ -729,7 +730,11 @@ export async function buildServer(ctx: AppContext) {
     req.auth = auth;
 
     if (!ctx.config.authRequired) {
-      // 开放模式（T20）：虽然不再做 scope 门槛，个人令牌仍要挂 owner——
+      // 开放模式（T20）：路由层不再做 scope 门槛，但处理器内仍会自查
+      // （jobs/backup/dashboard/abort 用 scopeSatisfies 判 write/admin）。
+      // 这里显式赋予开放模式的有效 scope——ANONYMOUS_IDENTITY 本身保持 []（默认安全）。
+      auth.scopes = [...OPEN_MODE_SCOPES];
+      // 个人令牌仍要挂 owner——
       // 用户域路由凭 auth.ownerIdentity 定身份。这里只做一次哈希查表，
       // 无 Bearer / 静态凭据行为与从前逐字节一致。
       // 开放模式语义 = 无鉴权门槛（个人/NAS 部署）：路由级 scope 已放行，

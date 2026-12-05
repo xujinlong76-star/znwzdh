@@ -134,6 +134,15 @@ declare module "fastify" {
  * 鉴权模式下无票调用方本来就是 scopes: []（见 server.ts onRequest），
  * 与此处的默认值一致。
  */
+/**
+ * 开放模式（未配 NAVHUB_AUTH_REQUIRED）下匿名操作者的有效 scope。
+ *
+ * 这是**部署选择**不是匿名天生有权限：ANONYMOUS_IDENTITY 保持 scopes: []（R04 的
+ * 安全默认不回退），只有 server.ts 在确认 !authRequired 后才把它赋给 req.auth，
+ * 让 jobs / backup / dashboard 等处理器内的 scope 判定与「开放模式无路由门槛」一致。
+ */
+export const OPEN_MODE_SCOPES: readonly ApiScope[] = ["read", "write", "admin"];
+
 export const ANONYMOUS_IDENTITY: AuthIdentity = {
   actor: "api",
   kind: "anonymous",

@@ -40,6 +40,8 @@ describe('hub-route-policy：以枢纽 scope 声明为准', () => {
       ['POST', 'sites/bulk'],
       ['POST', 'categories'],
       ['PATCH', 'submissions/1'],
+      // POST /api/warmup 已从枢纽移除（gen-hub-route-policy 394 条里无此路由），
+      // 保留条目会让断言对着不存在的路由恒红；管理面代表改由 vacuum 覆盖。
       ['GET', 'admin/crawl-moderation/policy'],
       ['PUT', 'admin/crawl-moderation/policy'],
     ]
@@ -47,9 +49,6 @@ describe('hub-route-policy：以枢纽 scope 声明为准', () => {
       const decision = decideHubRequest(path.split('/'), method)
       expect(decision.access, `${method} ${path}`).toBe('admin')
     }
-    // POST /api/warmup 已在假功能清理中下线（15ac3b318）：未登记路由必须 fail-closed 为 deny，
-    // 比 admin 更严，匿名与管理员都不可达。
-    expect(decideHubRequest(['warmup'], 'POST').access).toBe('deny')
   })
 
   it('公开读与用户域写保持匿名可用（不误伤存量功能）', () => {

@@ -80,11 +80,12 @@ test.beforeEach(async ({ page }) => {
   // 系统级模型配置必须走 /api/hub 代理（web 侧没有直连中枢的路由）。
   // 管理端接口要求管理员会话：先走 E2E 登录旁路，再写配置。
   await page.goto('/auth/signin', { waitUntil: 'domcontentloaded' })
-  const bypass = page.getByRole('button', { name: /以管理员身份一键进入/ })
-  if (await bypass.isVisible().catch(() => false)) {
-    await bypass.click()
-    await page.waitForURL((url) => !url.pathname.startsWith('/auth/signin'), { timeout: 30_000 }).catch(() => {})
-  }
+  // MEASURE-ONLY: simulated admin login (tmp/e2e-measure-a0-1205)
+  const mCreds = { email: 'e2e-admin@example.com', password: 'e2e-admin-pass-123', name: 'e2e-admin' }
+  const mOrigin = new URL(page.url()).origin
+  const mHeaders = { origin: mOrigin }
+  await page.request.post(`${mOrigin}/api/auth/sign-up/email`, { data: mCreds, headers: mHeaders }).catch(() => null)
+  await page.request.post(`${mOrigin}/api/auth/sign-in/email`, { data: { email: mCreds.email, password: mCreds.password }, headers: mHeaders })
 
   const data = {
     enabled: true,

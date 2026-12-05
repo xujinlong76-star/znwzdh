@@ -14,26 +14,27 @@ import { expect, type Locator, type Page } from '@playwright/test';
  *    （假阴性），要么白等。一律等「只有数据到达才会出现的元素」。
  */
 
+// MEASURE-ONLY (tmp/e2e-measure-a0-1205): simulate fixed admin login —
+// register+sign-in a whitelisted E2E admin via API instead of the broken bypass.
+async function measureAdminLogin(page: Page): Promise<void> {
+  const creds = { email: 'e2e-admin@example.com', password: 'e2e-admin-pass-123', name: 'e2e-admin' };
+  const origin = new URL(page.url()).origin;
+  const headers = { origin };
+  await page.request.post(`${origin}/api/auth/sign-up/email`, { data: creds, headers }).catch(() => null);
+  const res = await page.request.post(`${origin}/api/auth/sign-in/email`, {
+    data: { email: creds.email, password: creds.password },
+    headers,
+  });
+  if (!res.ok()) throw new Error(`measure admin sign-in failed: ${res.status()} ${(await res.text()).slice(0, 200)} origin=${headers.origin} page=${page.url()}`);
+}
+
 export async function loginViaAdmin(page: Page): Promise<void> {
   await page.goto('/admin/tokens', { waitUntil: 'domcontentloaded' });
   // 首访冷编译预热：宽预算、失败不致命（可能已编译过）
   await page.waitForLoadState('load', { timeout: 120_000 }).catch(() => {});
   if (page.url().includes('/auth/signin')) {
-    const bypassBtn = page.getByRole('button', { name: /以管理员身份一键进入/ });
-    await expect(bypassBtn).toBeVisible({ timeout: 30_000 });
-    await bypassBtn.click();
-    /**
-     * 冷编译时服务端 action 会排队：点下去之后 URL 可能几十秒不动，
-     * 只等标题会把「点了没反应」和「还在编译」混为一谈。先等 URL 离开
-     * signin，确实没动再点一次——避免全量套件里那一两次偶发失败。
-     */
-    const navigated = await page
-      .waitForURL((url) => !url.pathname.startsWith('/auth/signin'), { timeout: 60_000 })
-      .then(() => true)
-      .catch(() => false);
-    if (!navigated && (await bypassBtn.isVisible().catch(() => false))) {
-      await bypassBtn.click();
-    }
+    await measureAdminLogin(page);
+    await page.goto(`${new URL(page.url()).origin}/admin/tokens`, { waitUntil: 'domcontentloaded' });
     await expect(
       page.locator('main#main-content h1').filter({ hasText: 'API Token 访问凭据管理' }),
     ).toBeVisible({ timeout: 120_000 });
@@ -71,24 +72,12 @@ export async function enterAdminArea(
 ): Promise<void> {
   await page.goto(path, { waitUntil: 'domcontentloaded' });
   if (page.url().includes('/auth/signin') || page.url().includes('/login')) {
-    const bypassBtn = page.getByRole('button', { name: /以管理员身份一键进入/ });
-    await expect(bypassBtn).toBeVisible({ timeout: 30_000 });
-    // 水合竞态：domcontentloaded 后按钮已由 SSR 渲染可见，但 React 尚未挂载
-    // 点击行为——点了等于没点（实测 waitForURL 只观察到一条「跳去 signin」的
-    // 导航后静止）。短窗探测 + 二次点击兜底；跳转确认用 commit 而非 load
-    // （重载机器上完整 load 会吞测试预算）。
-    for (let attempt = 0; attempt < 2; attempt++) {
-      await bypassBtn.click();
-      const left = await page
-        .waitForURL(
-          (url) => !url.pathname.startsWith('/auth/signin') && !url.pathname.startsWith('/login'),
-          { timeout: 15_000, waitUntil: 'commit' },
-        )
-        .then(() => true)
-        .catch(() => false);
-      if (left) return;
+    await measureAdminLogin(page);
+    await page.goto(`${new URL(page.url()).origin}${path}`, { waitUntil: 'domcontentloaded' });
+    if (page.url().includes('/auth/signin') || page.url().includes('/login')) {
+      throw new Error(`measure admin login still on signin: ${path}`);
     }
-    throw new Error(`登录旁路两次点击后仍未离开登录页：${path}`);
+    return;
   }
 }
 

@@ -42,6 +42,8 @@ const BASE_URL =
  * 否则「prod 跑绿」证明不了「dev 语义没变」）。
  */
 const e2eServerEnv = {
+  // MEASURE-ONLY: whitelist the simulated E2E admin (tmp/e2e-measure-a0-1205)
+  NAVHUB_ADMIN_IDS: 'e2e-admin@example.com',
   NAVHUB_WEB_PORT: String(WEB_PORT),
   NAVHUB_API_PORT: String(API_PORT),
   NAVHUB_SQLITE_PATH: E2E_DB_PATH,

@@ -170,12 +170,25 @@ export function githubOAuthConfig(): { clientId: string; clientSecret: string } 
  * R26：显式受信源 = 站点 Web 源。来源：publicUrl 自身 origin + CORS 白名单里的
  * Web 源（NAVHUB_CORS_ORIGINS）。通配符 "*" 不是源，过滤掉；解析失败的条目跳过。
  * 待验证：真实登录 Origin 负测需部署环境（跨站 Origin 应 403），见修复笔记。
+ *
+ * 集成补记（2026-12-05 gate1 组装）：publicUrl 默认是 API 自身源
+ * （http://localhost:8787），浏览器登录 POST 的 Origin 却是 Web 源
+ * （http://localhost:3000 / E2E 随机端口）——只信 publicUrl 会把本机与
+ * E2E 的真实登录全判 403（auth-better-fastify 等 6 条实证）。回环源
+ * （localhost / 127.0.0.1 任意端口）一并受信：远端站点无法伪造回环
+ * Origin（浏览器按真实源填写），CSRF 面不因此扩大；远端源仍只认
+ * publicUrl + CORS 白名单。
  */
 export function trustedAuthOrigins(config: {
   publicUrl?: string | null;
   corsOrigins?: readonly string[];
 }): string[] {
-  const out: string[] = [];
+  const out: string[] = [
+    "http://localhost",
+    "http://127.0.0.1",
+    "http://localhost:*",
+    "http://127.0.0.1:*",
+  ];
   const push = (value: string | undefined | null): void => {
     if (!value) return;
     const v = value.trim();

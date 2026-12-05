@@ -473,6 +473,38 @@ export async function createUserWithPassword(
  * 返回 null 表示「用户不存在或密码错误」——**不区分两者**，避免账号枚举
  * （攻击者可用「该邮箱是否注册」来缩小撞库范围）。
  */
+/**
+ * E2E/dev 播种专用特权建号（admin-seed.ts 的唯一调用方，env 门控在调用方）。
+ *
+ * 与 createUserWithPassword 的区别（有意为之，勿合并）：
+ *  - 不做保留用户名/保留邮箱域校验：播种账号正是保留身份 admin@navhub.local，
+ *    公开注册路径必须继续拒绝它（R01），特权路径只在运维显式开启播种时可达；
+ *  - email_verified 直接置 1：播种账号没有真实邮箱可收验证信，
+ *    requireEmailVerification 下未验证账号 sign-in 恒 403；
+ *  - users 写入与 better-auth 投影同步同事务（R45），口令走 hashPassword
+ *    现代格式，verify 桥可直接验。
+ * 邮箱已存在时抛错（调用方先查重跳过；此处撞唯一约束同样 fail loud）。
+ */
+export async function seedPrivilegedUser(
+  repo: Repository,
+  input: { username: string; email: string; password: string },
+): Promise<{ id: string }> {
+  const username = input.username.trim();
+  const email = input.email.trim().toLowerCase();
+  const id = randomUUID();
+  const passwordHash = await hashPassword(input.password);
+  const now = Date.now();
+  await repo.withTransaction(async () => {
+    await repo.run(
+      "INSERT INTO users (id, username, password_hash, role, email, avatar, source, email_verified, created_at) " +
+        "VALUES (?,?,?,?,?,?,?,?,?)",
+      [id, username, passwordHash, "admin", email, null, "e2e-seed", 1, now],
+    );
+    await syncBetterAuthUser(repo, id);
+  });
+  return { id };
+}
+
 export async function verifyUserPassword(
   repo: Repository,
   identifier: string,

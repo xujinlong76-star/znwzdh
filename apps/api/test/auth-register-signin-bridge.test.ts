@@ -67,15 +67,33 @@ afterAll(async () => {
 });
 
 describe("注册→登录桥（DS1204-A7）", () => {
+  // R01（2026-12-05 安全审计）后 requireEmailVerification=true：未验证邮箱
+  // sign-in 恒 403。桥的断言不变（注册凭据能登录），但须先走完验证邮件一步
+  // ——这也是真实用户路径。
+  async function verifyEmailFromMail(): Promise<void> {
+    const verifyMsg = captured.find((m) => m.text.includes("verify-email"));
+    expect(verifyMsg, "注册应发验证邮件").toBeDefined();
+    const match = verifyMsg!.text.match(/verify-email[^\s]*token=([A-Za-z0-9_-]+)/);
+    expect(match, "验证邮件应含 token").not.toBeNull();
+    const verified = await app.inject({
+      method: "POST",
+      url: "/api/account/verify-email",
+      payload: { token: match![1] } as never,
+    });
+    expect(verified.statusCode).toBe(200);
+  }
+
   it("经 /api/account/register 注册的用户能用 better-auth 登录并拿到会话", async () => {
     const email = "bridge-probe@example.com";
     const password = "Bridge-Probe-2026!";
+    captured.length = 0;
     const reg = await app.inject({
       method: "POST",
       url: "/api/account/register",
       payload: { username: "桥探针", email, password } as never,
     });
     expect(reg.statusCode).toBe(201);
+    await verifyEmailFromMail();
 
     const signIn = await app.inject({
       method: "POST",
@@ -110,6 +128,8 @@ describe("注册→登录桥（DS1204-A7）", () => {
       payload: { username: "桥重置", email, password: oldPassword } as never,
     });
     expect(reg.statusCode).toBe(201);
+    await verifyEmailFromMail();
+    captured.length = 0;
 
     const forgot = await app.inject({
       method: "POST",

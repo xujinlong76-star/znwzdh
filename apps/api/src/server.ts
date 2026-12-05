@@ -692,6 +692,11 @@ export async function buildServer(ctx: AppContext) {
     // 浏览器跨站语义里；带 Origin 的浏览器请求必须落在 CORS 白名单里，
     // 否则 403（CORS 本身只拦「读响应」，拦不住写操作实际执行）。
     // "*" 只有显式配置时才放行，生产环境已在 buildServer 入口直接拒绝启动。
+    // 回环源（localhost / 127.0.0.1 / ::1 任意端口）一并放行：远端站点
+    // 无法伪造回环 Origin（浏览器按真实源填写），与 better-auth
+    // trustedOrigins 的回环口径一致（auth-better.ts trustedAuthOrigins）；
+    // 否则本机开发/E2E 直连 API 的写请求（Origin=http://localhost:3000
+    // 等）会被误杀，而生产 Web 源仍须进 CORS 白名单。
     if (
       req.method === "POST" ||
       req.method === "PUT" ||
@@ -700,8 +705,17 @@ export async function buildServer(ctx: AppContext) {
     ) {
       const origin = req.headers.origin;
       if (typeof origin === "string" && origin) {
+        let loopback = false;
+        try {
+          const host = new URL(origin).hostname;
+          loopback = host === "localhost" || host === "127.0.0.1" || host === "::1";
+        } catch {
+          loopback = false;
+        }
         const allowed =
-          ctx.config.corsOrigins.includes("*") || ctx.config.corsOrigins.includes(origin);
+          loopback ||
+          ctx.config.corsOrigins.includes("*") ||
+          ctx.config.corsOrigins.includes(origin);
         if (!allowed) {
           return reply.code(403).send({ error: "Origin 不在允许列表中" });
         }

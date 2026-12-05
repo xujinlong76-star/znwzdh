@@ -10,8 +10,11 @@
  *    时才播种；口令只从 env 注入，本文件与仓库不写死任何可用口令。
  *  - 生产环境（NODE_ENV=production）一律拒绝播种，唯一例外是生产构建 E2E
  *    （NAVHUB_E2E_PROD=1，DIY Layout CI 的既有口径）——仍须两个 env 齐全。
- *  - 播种走 better-auth 正规 signUpEmail（user/account 两表同事务落行，
- *    provider_id='credential'），不手工拼行、不绕哈希桥。
+ *  - 播种走 store 层特权建号 seedPrivilegedUser（users + better-auth 投影
+ *    同事务双写，provider_id='credential'，邮箱预验证）。2026-12-05 集成
+ *    组装订正：原走 better-auth signUpEmail，R01（disableSignUp）后原生
+ *    注册端点恒拒（"sign up is not enabled"），播种改走特权路径；公开
+ *    注册面继续关闭，安全边界不变。
  *  - 幂等：邮箱已存在则跳过（不重置口令、不覆盖真实账号）。
  *  - 显式开启后播种失败直接抛错：让 E2E 在启动期 loud-fail，
  *    而不是 24 条用例逐条超时烧重试。
@@ -57,7 +60,8 @@ export interface AdminSeedResult {
  */
 export async function ensureE2eAdminSeeded(
   ctx: AppContext,
-  host: BetterAuthHost,
+  // host 保留签名兼容（播种已改走 store 特权建号，不再经 better-auth 注册端点）
+  _host: BetterAuthHost,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<AdminSeedResult> {
   const plan = resolveAdminSeedPlan(env);
@@ -68,8 +72,10 @@ export async function ensureE2eAdminSeeded(
   if (existing.length > 0) {
     return { seeded: false, reason: "admin 账号已存在，跳过" };
   }
-  await host.auth.api.signUpEmail({
-    body: { email: plan.email, password: plan.password, name: "admin" },
+  await ctx.repo.seedPrivilegedUser({
+    username: "admin",
+    email: plan.email,
+    password: plan.password,
   });
   const accounts = await ctx.repo.raw(
     'SELECT a.provider_id AS pid FROM account a JOIN "user" u ON u.id = a.user_id WHERE u.email = ?',

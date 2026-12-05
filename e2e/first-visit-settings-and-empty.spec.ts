@@ -193,6 +193,7 @@ async function seedHiddenCategories(page: Page, ids: string[]) {
 }
 
 test.beforeAll(async ({ playwright }) => {
+  test.setTimeout(300_000); // seedNavigation 轮询上限 150s，hook 预算须覆盖之
   const req = await playwright.request.newContext();
   try {
     await seedNavigation(req);

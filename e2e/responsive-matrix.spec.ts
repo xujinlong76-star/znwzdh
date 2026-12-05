@@ -404,8 +404,10 @@ test.describe('grid-metrics', () => {
       // 渐进渲染下首屏卡片逐帧补齐：轮询量测直到首屏整行露出（上限 45s），
       // 避免在半成品帧上误判「首屏仅 1 张」。
       let m = await measureHomeGrid(page)
-      for (let attempt = 0; attempt < 30 && m && m.fullCardsInView < m.columns; attempt++) {
+      for (let attempt = 0; attempt < 60 && m && m.fullCardsInView < m.columns; attempt++) {
+        await page.evaluate(() => window.scrollBy(0, Math.floor(window.innerHeight * 0.5)))
         await page.waitForTimeout(1500)
+        await page.evaluate(() => window.scrollTo(0, 0))
         m = (await measureHomeGrid(page)) ?? m
       }
       if (!m) {

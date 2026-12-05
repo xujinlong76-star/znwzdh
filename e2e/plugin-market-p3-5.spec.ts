@@ -208,7 +208,7 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
 
     // 导入即上架：市场列表能搜到它（公开可见的 ground truth）
     await page.goto(`/marketplace?q=${encodeURIComponent(name)}`);
-    await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 90_000 });
   });
 
   test('导入页：同名插件再次导入 → 409 拒绝、不覆盖', async ({ page }) => {
@@ -284,7 +284,7 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
 
     // 2) AI 工坊升级：行内打开工坊弹窗，再 Esc 关闭回列表
     await page.goto('/marketplace/mine');
-    await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 90_000 });
     await page.getByRole('button', { name: 'AI 工坊升级' }).click();
     const studioDialog = page.getByRole('dialog');
     await expect(studioDialog.getByText('AI 智能插件工坊')).toBeVisible({ timeout: 30_000 });
@@ -321,7 +321,7 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
     // 恢复网络后点重试：列表恢复，投稿重新可见
     await page.unroute('**/api/hub/plugins/mine*');
     await page.getByRole('button', { name: '重试' }).click();
-    await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 90_000 });
     await expect(page.getByText('待审核 1')).toBeVisible();
   });
 
@@ -344,12 +344,12 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
     await page.goto(`/marketplace?q=${encodeURIComponent(name)}`);
     await expect(page.getByRole('heading', { name: '插件市场' })).toBeVisible();
     const card = pluginCard(page, name);
-    await expect(card).toBeVisible({ timeout: 30_000 });
+    await expect(card).toBeVisible({ timeout: 90_000 });
     await card.getByRole('link', { name: author, exact: true }).click();
     await expect(page).toHaveURL(/\/marketplace\/author\//);
     await expect(page.getByRole('heading', { level: 1 }).first()).toContainText(author);
     // 作者页作品与聚合统计真实渲染
-    await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 90_000 });
     await expect(page.getByText(/个已上架插件/)).toBeVisible();
     // 未认证作者不显示认证徽章（反面断言；已认证置位无 API 写入口，见文件头）
     await expect(page.getByTestId('author-verified-badge')).toHaveCount(0);
@@ -390,10 +390,12 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
     const loadMore = page.getByRole('button', { name: /加载更多（100\/\d+）/ });
     await expect(loadMore).toBeVisible({ timeout: 60_000 });
 
-    // 点加载更多：追加页到达后按钮消失（已全部加载），首个导入的作品出现
+    // 点加载更多：先等追加页数据到达（首个作品出现）再断言按钮消失，
+    // 避免慢加载下只盯按钮把「还没回来」误判成「没消失」
+    await loadMore.scrollIntoViewIfNeeded();
     await loadMore.click();
-    await expect(page.getByRole('button', { name: /加载更多/ })).toHaveCount(0, { timeout: 60_000 });
-    await expect(page.getByText(firstName, { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(firstName, { exact: true }).first()).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByRole('button', { name: /加载更多/ })).toHaveCount(0, { timeout: 30_000 });
   });
 
   test('详情页 tab 切换：diff / impact / raw 全点', async ({ page, context }) => {

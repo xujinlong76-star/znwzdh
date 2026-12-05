@@ -113,3 +113,24 @@ export async function gotoAdminPage(
   const h1 = page.locator('main#main-content h1');
   await expect(typeof heading === 'string' ? h1.filter({ hasText: heading }) : h1.filter(heading)).toBeVisible({ timeout });
 }
+
+/**
+ * 首页渐进渲染揭示：逐屏滚动触发 IntersectionObserver 揭示全部 section，
+ * 再等占位 section 数 >2 且已有 deferred 卡片落地。CI 负载（workers=4）
+ * 下纯等待不滚动时揭示可能长时间不推进，固定等待会假红——滚动是真实
+ * 用户行为，不改变任何断言面。
+ */
+export async function revealHomeSections(page: Page, timeout = 120_000): Promise<void> {
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    const state = await page.evaluate(() => {
+      const placeholders = document.querySelectorAll('section[id$="-placeholder"]').length;
+      const deferred = document.querySelectorAll('.nav-card-deferred').length;
+      return { placeholders, deferred };
+    });
+    if (state.placeholders > 2 && state.deferred > 0) return;
+    if (Date.now() > deadline) return; // 交给后续断言报真因，不在此吞错
+    await page.evaluate(() => window.scrollBy(0, Math.floor(window.innerHeight * 0.8)));
+    await page.waitForTimeout(600);
+  }
+}

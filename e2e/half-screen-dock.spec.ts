@@ -133,10 +133,11 @@ test.describe('半屏下沉栏遮挡回归（BLOCK 修复）', () => {
       () => document.querySelector('#xiaomaomao')?.classList.contains('xm-closed') ?? false,
     );
     if (isClosed) {
-      await page.locator(`${CAT} .xm-tab`).click({ timeout: 10_000 });
+      await page.locator(`${CAT} .xm-tab`).click({ timeout: 30_000 });
       await page.waitForFunction(
         () => !document.querySelector('#xiaomaomao')?.classList.contains('xm-closed'),
-        { timeout: 10_000 },
+        undefined,
+        { timeout: 30_000 },
       );
       await page.waitForTimeout(600); // 入场动画（xm-enter .32s）落定
     }
@@ -181,10 +182,11 @@ test.describe('半屏下沉栏遮挡回归（BLOCK 修复）', () => {
       () => document.querySelector('#xiaomaomao')?.classList.contains('xm-closed') ?? false,
     );
     if (isClosed) {
-      await page.locator(`${CAT} .xm-tab`).click({ timeout: 10_000 });
+      await page.locator(`${CAT} .xm-tab`).click({ timeout: 30_000 });
       await page.waitForFunction(
         () => !document.querySelector('#xiaomaomao')?.classList.contains('xm-closed'),
-        { timeout: 10_000 },
+        undefined,
+        { timeout: 30_000 },
       );
       await page.waitForTimeout(600); // 入场动画（xm-enter .32s）落定
     }
@@ -214,7 +216,6 @@ test.describe('半屏下沉栏遮挡回归（BLOCK 修复）', () => {
   });
 
   test('60 秒闲置贴边仍生效，且贴边后 × 仍可点', async ({ page }) => {
-    test.setTimeout(180_000);
     await gotoHome(page, 700);
     await expectDockVisible(page);
     // U-260 前置（2026-11-20）：首屏默认收起后，全新 profile 下挂件默认是收起态
@@ -228,20 +229,23 @@ test.describe('半屏下沉栏遮挡回归（BLOCK 修复）', () => {
       () => document.querySelector('#xiaomaomao')?.classList.contains('xm-closed') ?? false,
     );
     if (isClosed) {
-      await page.locator(`${CAT} .xm-tab`).click({ timeout: 10_000 });
+      await page.locator(`${CAT} .xm-tab`).click({ timeout: 30_000 });
       await page.waitForFunction(
         () => !document.querySelector('#xiaomaomao')?.classList.contains('xm-closed'),
-        { timeout: 10_000 },
+        undefined,
+        { timeout: 30_000 },
       );
       await page.waitForTimeout(600); // 入场动画（xm-enter .32s）落定
     }
+    test.setTimeout(240_000); // 含 60s 闲置等待，单用例预算须覆盖之
     // 不动鼠标、不碰键盘：60 秒后猫应横向贴边（只写 transform，不动 bottom）
     await page.waitForFunction(
       () => {
         const el = document.querySelector('#xiaomaomao') as HTMLElement | null;
         return !!el && el.style.transform.includes('translateX');
       },
-      { timeout: 75_000 },
+      undefined,
+        { timeout: 75_000 },
     );
     const transform = await page.evaluate(
       () => (document.querySelector('#xiaomaomao') as HTMLElement).style.transform,

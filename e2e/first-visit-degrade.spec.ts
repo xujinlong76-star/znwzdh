@@ -54,6 +54,7 @@ test.describe('AC-3.1b · 降级条位置：分类流上方、Bento 之外', () 
   });
 
   test('降级条可见、带重试，且不在 [data-bento-canvas] / [data-bento-block-id] 内', async ({ page }) => {
+    test.setTimeout(300_000); // 下方轮询上限 150s，单用例预算须覆盖之
     await page.goto('/');
     await expect(page.getByRole('button', { name: '打开今日中心小窗', exact: true })).toBeVisible({
       timeout: 60_000,

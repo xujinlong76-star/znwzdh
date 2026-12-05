@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { revealHomeSections } from './helpers';
 
 /**
  * 站点卡片的键盘模型（2026-10-24 改造后的运行级回归）。
@@ -48,6 +49,7 @@ test.describe('站点卡片：单一 Tab 入口与方向键操作区', () => {
      * 编辑态，该元素永不出现，第二道门已死——U-361 将其删除。不要把门 2
      * 加回来：浏览态键盘模型与拖拽 provider 无关。
      */
+    await revealHomeSections(page);
     await page.waitForFunction(
       () => document.querySelectorAll('section[id$="-placeholder"]').length > 2,
       undefined,
@@ -149,10 +151,28 @@ test.describe('站点卡片：单一 Tab 入口与方向键操作区', () => {
   test('Space 打开速览，Esc 关闭后焦点回到卡片', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-navhub-site-id] a[data-prefetch-target]', { timeout: 60_000 });
+    // SSR 先到、水合后到：等键盘提示元素（水合信号）落地再按键，
+    // 否则 Space 打在未挂处理器的链接上只会滚动页面（prod 实测）。
+    await page.waitForFunction(
+      () => !!document.getElementById('navhub-card-keyboard-hint'),
+      undefined,
+      { timeout: 60_000 },
+    );
 
     const link = page.locator('[data-navhub-site-id] a[data-prefetch-target]').first();
-    await link.focus();
-    await page.keyboard.press(' ');
+    // 有界重试「聚焦→Space」：揭示重渲染可能在 focus 与按键之间换节点，
+    // 焦点掉回 body 时 Space 无效。断言（Space 打开速览）不变。
+    let opened = false;
+    for (let attempt = 0; attempt < 5 && !opened; attempt++) {
+      await link.focus().catch(() => {});
+      await page.keyboard.press(' ');
+      opened = await page
+        .getByRole('dialog')
+        .waitFor({ state: 'visible', timeout: 5_000 })
+        .then(() => true)
+        .catch(() => false);
+    }
+    expect(opened, 'Space 应打开速览对话框').toBe(true);
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 20_000 });
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden({ timeout: 20_000 });

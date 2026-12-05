@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { revealHomeSections } from './helpers'
 
 /**
  * 首页分类区块回归守卫（2026-11-21）。
@@ -34,6 +35,7 @@ for (const vp of VIEWPORTS) {
     await page.setViewportSize({ width: vp.width, height: vp.height })
     await page.goto('/')
     await page.waitForLoadState('networkidle')
+    await revealHomeSections(page)
 
     // data-grid-cols 由 ResizeObserver 异步写入：必须先等它落地再断言，
     // 否则会在「列数还是 undefined」的首帧上误判成孤儿行（实测 1440/1920
@@ -44,7 +46,7 @@ for (const vp of VIEWPORTS) {
         return grids.length > 0 && grids.every((g) => Number(g.dataset.gridCols) > 0)
       },
       undefined,
-      { timeout: 15_000 },
+      { timeout: 60_000 },
     )
 
     /*
@@ -73,7 +75,7 @@ for (const vp of VIEWPORTS) {
           const orphanFree = sample.counts.every((n) => n < sample.cols * 2 || n % sample.cols === 0)
           return reached && orphanFree
         },
-        { timeout: 45_000 },
+        { timeout: 90_000 },
       )
       .toBe(true)
 

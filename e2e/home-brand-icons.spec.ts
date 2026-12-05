@@ -6,6 +6,9 @@ import { expect, test } from '@playwright/test'
 //（且覆盖层该目录被镜像排除，补文件也同步不过来）。
 // 修复：豆包官方 CDN 的 64x64 PNG 放入覆盖层 public/brand-icons/doubao.png，
 // 映射改指 /brand-icons/doubao.png（与 npm/pnpm/vite/vue 同例）。
+// 2026-12-05 数据轮后该站更名为「豆包大模型」、图标字段改为
+// /brand-icons/volcengine-2.png（文件在仓内）；断言随数据对齐，
+// 意图不变：本地品牌图标真实加载且无 /assets/images/logos/ 404。
 
 test.use({ viewport: { width: 1920, height: 1080 } })
 
@@ -18,23 +21,32 @@ test('品牌图标：豆包本地图标加载成功且无本地图标 404', asyn
     if ((url.includes('/assets/images/logos/') || url.includes('/brand-icons/')) && r.status() >= 400) {
       failedLocalAssets.push(`${r.status()} ${url}`)
     }
-    if (url.includes('doubao')) doubaoRequests.push(`${r.status()} ${url}`)
+    if (url.includes('doubao') || url.includes('volcengine-2')) doubaoRequests.push(`${r.status()} ${url}`)
   })
   await page.goto('/')
   await page.waitForLoadState('networkidle')
-  await page.waitForTimeout(3000)
+  // 渐进渲染下豆包卡可能晚到：轮询等图标入 DOM（滚动触发揭示），不用固定 3s
+  await expect
+    .poll(
+      async () => {
+        await page.evaluate(() => window.scrollBy(0, Math.floor(window.innerHeight * 0.8)))
+        return page.evaluate(() => !!document.querySelector('img[alt="豆包大模型 图标"]'))
+      },
+      { timeout: 90_000, intervals: [1_000] },
+    )
+    .toBe(true)
 
   const doubao = await page.evaluate(() => {
-    const img = document.querySelector('img[alt="豆包 图标"]') as HTMLImageElement | null
+    const img = document.querySelector('img[alt="豆包大模型 图标"]') as HTMLImageElement | null
     return img
       ? { src: img.getAttribute('src'), currentSrc: img.currentSrc, naturalWidth: img.naturalWidth, complete: img.complete }
       : null
   })
   expect(doubao, '应渲染豆包卡片图标').not.toBeNull()
-  expect(doubao!.src).toBe('/brand-icons/doubao.png')
+  expect(doubao!.src).toBe('/brand-icons/volcengine-2.png')
   expect(doubao!.complete).toBe(true)
   expect(doubao!.naturalWidth).toBeGreaterThan(0)
   expect(doubaoRequests.some((u) => u.includes('/assets/images/logos/doubao.png'))).toBe(false)
-  expect(doubaoRequests.some((u) => u.startsWith('200') && u.includes('/brand-icons/doubao.png'))).toBe(true)
+  expect(doubaoRequests.some((u) => u.startsWith('200') && u.includes('/brand-icons/volcengine-2.png'))).toBe(true)
   expect(failedLocalAssets).toEqual([])
 })

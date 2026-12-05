@@ -150,7 +150,10 @@ export type LlmErrorCode =
   | "network"
   | "cancelled"
   | "invalid_response"
-  | "response_too_large";
+  | "response_too_large"
+  // 本地额度闸门拒绝（cacheOnly 未命中时由网关抛出，未真正打上游）：
+  // 与 rate_limit（上游 429）分开，调用方据此走「额度降级」而不是「模型故障降级」
+  | "quota";
 
 export class LlmError extends Error {
   readonly code: LlmErrorCode;

@@ -22,6 +22,7 @@ import { z } from "zod";
 import type { AppContext } from "../context.ts";
 import { llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
+import { LlmError } from "@navhub/ai";
 import { callLlm, INTERACTIVE_LLM_BUDGET_MS } from "../llm-usage.ts";
 import { identityTrusted, requestIdentityOf } from "./shared.ts";
 
@@ -177,12 +178,14 @@ export const videoBiliSummaryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = a
           quotaInfo ? "quota" : llmProviderReadyAny(llm) ? null : "unconfigured";
         let summary: string | null = null;
 
-        if (!degraded) {
+        // 额度到顶时仍试一次 cacheOnly：同一视频的摘要命中缓存零花费
+        if (!degraded || degraded === "quota") {
           try {
             const prompt = buildVideoSummaryPrompt(material);
             const res = await callLlm(ctx, llm, {
               scenario: "video_summary",
               identity,
+              cacheOnly: degraded === "quota",
               messages: [
                 { role: "system", content: prompt.system },
                 { role: "user", content: prompt.user },
@@ -194,11 +197,12 @@ export const videoBiliSummaryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = a
             summary = cleanSummary(res.content || "");
             if (summary) {
               mode = "ai";
+              degraded = null;
             } else {
               degraded = "error";
             }
-          } catch {
-            degraded = "error";
+          } catch (err) {
+            degraded = err instanceof LlmError && err.code === "quota" ? "quota" : "error";
           }
         }
 

@@ -39,6 +39,10 @@ const apiProc = spawn(
       // 避免测试插件写进开发库（历史上开发库被 48 条 e2e-* 残留污染过）。
       NAVHUB_SQLITE_PATH: process.env.NAVHUB_SQLITE_PATH ?? resolve(rootDir, "data/navhub.db"),
       NAVHUB_EMBEDDING_CACHE: process.env.NAVHUB_EMBEDDING_CACHE ?? resolve(rootDir, "data/models"),
+      // better-auth 以 publicUrl 为 baseURL 做 Origin 校验：浏览器 Origin 是 Web 源
+      // （localhost:WEB_PORT），publicUrl 默认 localhost:8787 会恒判 Invalid origin
+      // 致登录全灭。本地全栈下 publicUrl 应指向 Web 源（生产由部署 env 显式给域名）。
+      NAVHUB_PUBLIC_URL: process.env.NAVHUB_PUBLIC_URL ?? webUrl,
     },
   }
 );

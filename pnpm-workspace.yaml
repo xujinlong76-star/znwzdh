@@ -79,6 +79,10 @@ overrides:
   # 统一搬到 workspace 配置，顺带消除 Docker 只拷部分清单时的
   # ERR_PNPM_LOCKFILE_CONFIG_MISMATCH（见 docker/Dockerfile.api 注释）。
   brace-expansion@<2: 1.1.21
+  # R105（2026-12-05）：本档当前树内无 2.x 消费方，属预防性占位（pnpm-lock.yaml
+  #   内仅有 brace-expansion 1.1.21 与 5.0.12 两个包条目，无任何 2.x 引用）；
+  #   一旦有 2.x 包入树，需复核 2.1.7 是否仍为安全版。复核到期日 2026-12-31，
+  #   与 R35/R39 同批。不要删除本条：该档一旦生效即提供保护，删了反而失去兜底。
   # >=2 <5 仍钉安全维护版 2.1.7；>=5 放行：ESLint 10 的 @eslint/config-array
   # 依赖 minimatch@10，后者要求 brace-expansion ^5。
   brace-expansion@>=2 <5: 2.1.7

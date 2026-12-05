@@ -90,16 +90,24 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
 
       # 生产构建比 dev server 更稳定，避免 HMR 干扰拖拽坐标与 CLS 断言
+      # R99（2026-12-05 安全审计，Low）：AUTH_SECRET 曾是写死在 workflow 里的固定
+      # 字符串（两个步骤重复出现），属仓库内公开的固定密钥。现改为与 ci.yml
+      # check-isr-live 同口径——本步骤现场生成一次性随机值写入 $GITHUB_ENV，
+      # 构建与测试两步共用同一值；值只活在本次 run 的 runner 环境里，不进 git、
+      # 不进日志。密钥扫描规则：workflow 文件内不得出现长固定字符串赋值给
+      # *_SECRET（仓库内暂无集中式扫描器配置文件，本条先记为后续项——见
+      # security-fix-r2-2026-12-05-w7.md R99 后续项；新造扫描器不在本次范围）。
+      - name: 生成一次性 AUTH_SECRET（本次 run 专用）
+        run: |
+          node -e "console.log('AUTH_SECRET=' + require('crypto').randomBytes(32).toString('hex'))" >> "$GITHUB_ENV"
+
       - name: Build web application
         run: pnpm --filter navsphere build
         env:
           NODE_ENV: production
-          AUTH_SECRET: diy-e2e-ci-ephemeral-secret-0123456789abcdef
 
       - name: Run DIY Layout Playwright tests
         id: e2e
-        env:
-          AUTH_SECRET: diy-e2e-ci-ephemeral-secret-0123456789abcdef
         run: |
           PHASE_FILTER="${{ inputs.phase || 'all' }}"
           GREP_ARGS=""

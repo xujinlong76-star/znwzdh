@@ -228,6 +228,10 @@ for (const rel of [
   "src/app/api/auth/[...nextauth]/auth.ts",
   "src/app/api/auth/[...nextauth]/config.ts",
   "src/components/admin/user-nav.tsx",
+  // R100/R58（2026-12-05 安全审计，Low）：死代码 IconUploader——浏览器直传 GitHub，
+  // token 取自 NEXT_PUBLIC_GITHUB_TOKEN 且无任何校验，全仓零引用。首选删除；
+  // 该文件只存在于上游底座、overlay 无同名文件，须进修剪清单否则每次 vendor 都会复活。
+  "src/app/admin/navigation/components/IconUploader.tsx",
 ]) {
   const p = join(TARGET, rel);
   if (existsSync(p)) rmSync(p, { recursive: true, force: true });

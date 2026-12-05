@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-05T06:18:44.639Z",
+  "generatedAt": "2026-12-05T14:04:24.690Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 164,
+    "docsMdDisk": 165,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
@@ -507,6 +507,12 @@
     },
     {
       "path": "adr/0012-auth-stack-migration-nextauth-to-better-auth.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "adr/0013-open-mode-scope-grant.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"

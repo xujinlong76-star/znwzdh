@@ -341,7 +341,7 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
             // P0-1：远程订阅源清单未经平台审核不得直达上架。
             // 导入默认 pending 且不建检索索引，等管理员审核或系统模型
             // 审计通过后再上架（旧实现 status:"published" 直接绕过审核）。
-            const imported = await ctx.repo.createPlugin(
+            await ctx.repo.createPlugin(
               {
                 manifest: validated.manifest,
                 author: validated.manifest.author || targetTap.name,

@@ -45,6 +45,7 @@ const apiProc = spawn(
 
 let webProc = null;
 
+// 等中枢 API 就绪（30 秒内轮询 /api/health），再启动 Next.js Web 前端
 async function start() {
   const startWait = Date.now();
   while (Date.now() - startWait < 30_000) {
@@ -88,6 +89,7 @@ async function start() {
 
 start();
 
+// 停止全栈服务：Windows 用 taskkill 杀进程树，其余平台发 SIGTERM
 function killAll() {
   console.log("\n\x1b[33m%s\x1b[0m", "正在停止 NavHub 全栈服务...");
   try {

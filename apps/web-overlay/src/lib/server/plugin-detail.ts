@@ -14,7 +14,7 @@ export type PluginSummary = {
   [key: string]: unknown
 }
 
-export type PluginDetail = {
+type PluginDetail = {
   plugin: HubPluginItem
   summary: PluginSummary | null
 }

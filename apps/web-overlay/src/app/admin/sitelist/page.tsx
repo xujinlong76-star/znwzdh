@@ -120,6 +120,7 @@ export default function SiteListPage() {
     return allSites;
   };
 
+  // 拉取导航并从中抽出全量站点；失败时保留旧列表并持续显示错误
   const fetchSites = async () => {
     if (!isInitialLoading) setIsLoading(true);
     try {
@@ -242,6 +243,7 @@ export default function SiteListPage() {
 
   // 键盘快捷键支持
   useEffect(() => {
+    // 列表键盘操作：Delete 打开删除确认、Esc 取消选择、Ctrl+A 全选
     const handleKeyDown = (event: KeyboardEvent) => {
       // Delete 键删除选中的站点
       if (event.key === 'Delete' && selectedSites.length > 0 && !showDeleteDialog) {
@@ -281,6 +283,7 @@ export default function SiteListPage() {
     }
   }, [selectedSites, showDeleteDialog, filteredSites, showAddDialog, showEditDialog])
 
+  // 全选/清空当前筛选站点的勾选
   const handleSelectAll = (checked: boolean | string) => {
     if (checked === true) {
       setSelectedSites(filteredSites.map(site => site.id))
@@ -289,6 +292,7 @@ export default function SiteListPage() {
     }
   }
 
+  // 勾选/取消勾选单个站点
   const handleSelectOne = (checked: boolean | string, siteId: string) => {
     if (checked === true) {
       setSelectedSites([...selectedSites, siteId])
@@ -297,6 +301,7 @@ export default function SiteListPage() {
     }
   }
 
+  // 批量删除勾选站点：从导航结构里移除后整体保存
   const handleBatchDelete = async () => {
     if (isBatchDeleting) return
 
@@ -375,6 +380,7 @@ export default function SiteListPage() {
     }
   }
 
+  // 批量把勾选站点移到目标分类，成功后清空勾选
   const handleBatchMove = async () => {
     if (isBatchMoving) return
 
@@ -428,6 +434,7 @@ export default function SiteListPage() {
     }
   }
 
+  // 新增站点：必填校验后插进目标分类并保存
   const handleAddSite = async () => {
     // 防止重复提交
     if (isAddingSubmitting) {
@@ -526,6 +533,7 @@ export default function SiteListPage() {
     }
   }
 
+  // 保存编辑后的站点：按新分类/子分类搬移后整体保存
   const handleEditSite = async () => {
     // 防止重复提交
     if (isEditingSubmitting) {
@@ -690,6 +698,7 @@ export default function SiteListPage() {
     }
   }
 
+  // 打开编辑弹窗：先定位站点所在分类，预填表单
   const openEditDialog = (site: Site) => {
     setEditingSite(site)
 
@@ -736,6 +745,7 @@ export default function SiteListPage() {
     setShowEditDialog(true)
   }
 
+  // 删除待删站点：从导航结构里移除后整体保存
   const handleDeleteSite = async () => {
     if (!deletingSite) return
 
@@ -812,6 +822,7 @@ export default function SiteListPage() {
     }
   }
 
+  // 打开单个站点的删除确认弹窗
   const openDeleteDialog = (site: Site) => {
     setDeletingSite(site)
     setShowDeleteSiteDialog(true)
@@ -852,6 +863,7 @@ export default function SiteListPage() {
     }
   }
 
+  // 调 /api/website-metadata 抓标题/描述/图标，只在拿到内容时覆盖，空值不回填
   const fetchWebsiteMetadata = async (url: string, isEdit: boolean = false, forceUpdate: boolean = false) => {
     const setFetching = isEdit ? setIsFetchingEditMetadata : setIsFetchingAddMetadata
     const setSite = isEdit ? setEditSite : setNewSite
@@ -945,6 +957,7 @@ export default function SiteListPage() {
     }, 0)
   }
 
+  // 上传图标文件：转 base64 调 /api/resource，成功后写回站点图标
   const handleIconUpload = async (file: File, isEdit: boolean = false) => {
     const setUploading = isEdit ? setIsUploadingEditIcon : setIsUploadingAddIcon
     const setSite = isEdit ? setEditSite : setNewSite

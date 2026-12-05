@@ -24,6 +24,11 @@ import { setActiveTheme } from '@/lib/plugins/theme-runtime'
 import { stageWorkspacePreset } from '@/lib/plugins/preset-staging'
 import { ArrowLeft, FileUp, Loader2, Upload, Globe } from 'lucide-react'
 
+/**
+ * 插件导入页：粘贴 JSON / 本地文件 / 远程 URL 上架插件，可选立即安装。
+ *
+ * 数据来源：用户输入的清单 JSON；安装走 importPlugin/installPlugin。
+ */
 export default function MarketplaceImportPage() {
   const { toast } = useToast()
   const identity = useMemo(() => getIdentity(), [])
@@ -39,6 +44,7 @@ export default function MarketplaceImportPage() {
   const [remoteUrl, setRemoteUrl] = useState('')
   const [fetchingUrl, setFetchingUrl] = useState(false)
 
+  // 从远程 URL 拉取插件清单 JSON（GitHub blob 链接先转 raw）。
   const handleFetchRemoteUrl = async () => {
     let url = remoteUrl.trim()
     if (!url) return
@@ -63,6 +69,7 @@ export default function MarketplaceImportPage() {
     }
   }
 
+  // 读取用户选择的本地清单文件内容。
   const onPickFile = async (file: File | null | undefined) => {
     if (!file) return
     setFileName(file.name)
@@ -75,6 +82,7 @@ export default function MarketplaceImportPage() {
     }
   }
 
+  // 解析清单并上架；勾选立即安装时主题立即激活、工作台预设暂存。
   const handleImport = async () => {
     setError(null)
     setNeedsLogin(false)

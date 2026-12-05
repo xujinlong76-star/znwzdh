@@ -148,6 +148,7 @@ const TAXONOMY_PROPOSAL_KEYSET_KEYS: KeysetKey[] = [
   { column: "id", direction: "DESC" },
 ];
 
+// 列分类治理提案（可按状态 / 种类过滤）：总数 + 键集游标分页
 export async function listTaxonomyProposals(
   repo: Repository,
   filter: { status?: string; kind?: string; limit?: number; offset?: number; cursor?: string } = {},
@@ -497,6 +498,7 @@ export interface TagLongTailStats {
   ratioByLteTwo: number;
 }
 
+// 统计标签长尾：标签总数与只用 1 次 / ≤2 次 / ≥5 次的标签数及占比
 export async function computeTagLongTailStats(repo: Repository): Promise<TagLongTailStats> {
   const tags = await repo.listTagsWithCounts();
   const total = tags.length;
@@ -508,6 +510,7 @@ export async function computeTagLongTailStats(repo: Repository): Promise<TagLong
     if (t.count <= 2) usedByLteTwo++;
     if (t.count >= 5) usedByGteFive++;
   }
+// 安全除法：总数为 0 时返回 0
   const safeRatio = (n: number) => (total === 0 ? 0 : n / total);
   return {
     total,

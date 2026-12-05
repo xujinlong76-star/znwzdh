@@ -19,6 +19,10 @@ const FLUSH_INTERVAL_MS = 5_000;
 let storePromise: Promise<ProbeCacheStore> | null = null;
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
+/**
+ * 探活缓存文件路径：环境变量未设时用 data/probe-cache.json。
+ * @returns 缓存文件的绝对路径
+ */
 export function probeCachePath(): string {
   return resolve(process.env.NAVHUB_PROBE_CACHE_PATH || "data/probe-cache.json");
 }

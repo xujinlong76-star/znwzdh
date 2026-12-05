@@ -47,10 +47,12 @@ export interface SandboxRuntimeDeps {
   openSession?: () => Promise<OpaqueSession>
 }
 
+// 把不透明日志条目转成沙盒日志格式（级别/文本/时间戳）
 function toSandboxLog(entry: OpaqueLogEntry): SandboxExecutionResult['logs'][number] {
   return { type: entry.level, text: entry.text, timestamp: entry.timestamp }
 }
 
+// 取错误对象的 message；非 Error 转字符串
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
@@ -61,12 +63,14 @@ function errorMessage(err: unknown): string {
 export class VirtualFileSystem {
   private files: Map<string, VirtualFile> = new Map()
 
+  // 虚拟文件系统的构造：传入初始文件，未传用默认的沙盒示例文件
   constructor(initialFiles: Record<string, string> = {}) {
     Object.entries(initialFiles).forEach(([p, content]) => {
       this.writeFile(p, content)
     })
   }
 
+  // 写虚拟文件：路径统一补前导斜杠，按后缀判语言并记修改时间
   writeFile(path: string, content: string): void {
     const normalized = path.startsWith('/') ? path : `/${path}`
     let language: VirtualFile['language'] = 'typescript'
@@ -83,21 +87,25 @@ export class VirtualFileSystem {
     })
   }
 
+  // 读虚拟文件内容；不存在返回 null
   readFile(path: string): string | null {
     const normalized = path.startsWith('/') ? path : `/${path}`
     const f = this.files.get(normalized)
     return f ? f.content : null
   }
 
+  // 删虚拟文件；删掉返回 true，不存在返回 false
   deleteFile(path: string): boolean {
     const normalized = path.startsWith('/') ? path : `/${path}`
     return this.files.delete(normalized)
   }
 
+  // 列出虚拟文件系统里的全部文件
   listFiles(): VirtualFile[] {
     return Array.from(this.files.values())
   }
 
+  // 判断虚拟文件是否存在
   hasFile(path: string): boolean {
     const normalized = path.startsWith('/') ? path : `/${path}`
     return this.files.has(normalized)
@@ -111,6 +119,7 @@ export class SandboxRuntime {
   private vfs: VirtualFileSystem
   private deps: SandboxRuntimeDeps
 
+  // 沙盒运行时的构造：未传虚拟文件系统时用默认示例文件新建一个
   constructor(vfs?: VirtualFileSystem, deps: SandboxRuntimeDeps = {}) {
     this.deps = deps
     this.vfs = vfs || new VirtualFileSystem({
@@ -137,6 +146,7 @@ exports.result = { status: "ready", rate }
     })
   }
 
+  // 返回沙盒用的虚拟文件系统
   getVFS(): VirtualFileSystem {
     return this.vfs
   }
@@ -176,6 +186,7 @@ exports.result = { status: "ready", rate }
    */
   async execute(entryPath: string = '/index.ts'): Promise<SandboxExecutionResult> {
     const startTime = performance.now()
+    // 算本次沙盒执行的耗时毫秒数（保留两位小数）
     const elapsed = () => Math.round((performance.now() - startTime) * 100) / 100
 
     // 先打包再开沙盒：入口文件不存在是「这次改动写错了」，不该为此白起一个 iframe，

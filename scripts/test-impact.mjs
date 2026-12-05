@@ -35,10 +35,12 @@ import { canonicalPath, graphFor, graphVisibleFiles, impactedWithPaths } from ".
 const P = "[test-impact] ";
 const SELECTOR = ".git/hooks/navhub-precommit-tests.mjs";
 
+// 跑 git 命令并返回 stdout（不继承 stdio，静默执行）。
 function git(args, opts = {}) {
   return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...opts });
 }
 
+// 解析参数：--why 查某测试为何被选中、--diff 回放某基线后的提交、--stats 打测试分布，--limit 控回放条数。
 function parseArgs(argv) {
   const opts = {
     why: "",
@@ -73,6 +75,7 @@ function parseArgs(argv) {
   return opts;
 }
 
+// 取某基线到现在的改动文件清单（git diff --name-only）。
 function changedFromBase(base) {
   return git(["diff", "--name-only", base])
     .split(/\r?\n/)
@@ -80,6 +83,7 @@ function changedFromBase(base) {
     .filter(Boolean);
 }
 
+// 把一条影响链排成可读文本：单节点说明“改动文件本身就是测试”，多节点用 → 连接。
 function formatChain(chain) {
   if (chain.length === 1) return "  " + chain[0] + "（改动文件本身就是测试）";
   return chain.map((node, i) => (i === 0 ? "  " : "  → ") + node).join("\n");
@@ -97,6 +101,7 @@ function chainsFor(graph, changed, test) {
   return out;
 }
 
+// --why 执行：对每个改动文件单独 BFS，解释指定测试为何被选中（每条改动一条链）。
 function runWhy(graph, opts) {
   const test = canonicalPath(opts.why);
   if (!existsSync(join(process.cwd(), test))) {
@@ -131,6 +136,7 @@ function runWhy(graph, opts) {
   return 0;
 }
 
+// 调选测器（install-git-hooks 生成的脚本）dry-run，取它对改动集选出的测试文件。
 function runSelector(changed, extraEnv = {}) {
   const out = execFileSync(process.execPath, [SELECTOR], {
     encoding: "utf8",
@@ -146,6 +152,7 @@ function runSelector(changed, extraEnv = {}) {
   return line ? JSON.parse(line.slice("DRYRUN_FILES=".length)) : [];
 }
 
+// 取基线之后最近的若干提交：每提交附改动文件与可见源码文件，过滤掉无源码改动的提交。
 function commitsSince(base, want) {
   const raw = git(["log", "--no-merges", "--format=%H%x1f%s", "-n", String(Math.max(want * 8, 40)), `${base}..HEAD`]);
   const out = [];
@@ -164,6 +171,7 @@ function commitsSince(base, want) {
   return out;
 }
 
+// --diff 执行：逐提交回放，比较“选测器选出的测试”与“影响图算出的测试”是否一致。
 function runDiff(graph, opts) {
   if (!refExists(opts.diff)) {
     // 两种「读不到」的下一步完全不同，所以不能共用一句报错。
@@ -230,6 +238,7 @@ function runDiff(graph, opts) {
 }
 
 let selectorText = null;
+// 懒加载选测器源码文本（读不到按空串处理）；只读一次。
 function readSelectorSource() {
   if (selectorText === null) {
     try {
@@ -241,6 +250,7 @@ function readSelectorSource() {
   return selectorText;
 }
 
+// 测试文件归属根：packages 统一记 packages/*/test，其余按 apps/<名>/test|scripts、scripts/ 归类。
 function rootOfTest(test) {
   if (test.startsWith("packages/")) return "packages/*/test/";
   const m = test.match(/^(apps\/[^/]+\/(?:test|scripts))\//);
@@ -249,6 +259,7 @@ function rootOfTest(test) {
   return "(其它)";
 }
 
+// --stats 执行：打印扫描文件数、测试数、引用边数与各根的测试分布。
 function runStats(graph) {
   const byRoot = new Map();
   for (const test of graph.testFiles) {
@@ -261,6 +272,7 @@ function runStats(graph) {
   return 0;
 }
 
+// 影响分析入口：按 --why / --diff / --stats 分派；三者都没给打印用法并返回 2。
 function main(argv) {
   const opts = parseArgs(argv);
   if (!opts) return 2;

@@ -80,7 +80,7 @@ import {
 /** readDiyDragData 的唯一来源是轻量层 diy-drag.ts，这里只 re-export 供旧调用方用 */
 export { readDiyDragData } from '@/lib/modular/diy-drag'
 
-export interface DiyDragProviderProps {
+interface DiyDragProviderProps {
   children: ReactNode
   /**
    * 是否启用内置的卡片落点处理（导航首页用；画布关掉，改走 onDragEnd）。
@@ -107,6 +107,7 @@ interface SortableProjection {
   initialGroup?: string
 }
 
+// 从未知原始数据读排序投影：字段类型不对返回 null
 function readSortableProjection(raw: unknown): SortableProjection | null {
   if (!raw || typeof raw !== 'object') return null
   const rec = raw as Record<string, unknown>
@@ -119,6 +120,13 @@ function readSortableProjection(raw: unknown): SortableProjection | null {
   }
 }
 
+/**
+ * DIY 拖拽 Provider：卡片 / 分类拖拽排序、拖入合并成文件夹与读屏播报。
+ * @param children 子元素
+ * @param enableCardDrops 是否允许卡片投放，默认 true
+ * @param onDragEnd 外部拖拽结束回调
+ * @returns 拖拽上下文 Provider
+ */
 export function DiyDragProvider({
   children,
   enableCardDrops = true,
@@ -296,6 +304,7 @@ export function DiyDragProvider({
       clearMergeTimerAndIntent()
       return
     }
+    // 拖拽中指针移动时评估是否落在合并热区
     const onPointerMove = (e: PointerEvent) => {
       evaluateMergeHotzoneAt(e.clientX, e.clientY)
     }
@@ -313,6 +322,7 @@ export function DiyDragProvider({
       // 导致整卡拖拽无法激活。在 DIY 编辑态下 <a> 跳转已被拦截，因此卡片拖拽
       // 仅排除浮动编辑胶囊条与原生按钮/输入框，让整卡任意空白/标题区域按住即拖。
       PointerSensor.configure({
+        // 拖拽激活守卫：点到按钮、输入框等交互元素时不启动拖拽
         preventActivation(event, source) {
           const target = event.target
           if (!(target instanceof Element)) return false
@@ -817,7 +827,7 @@ export function DiyDragProvider({
  * 导航卡片：可拖拽包装器（section 在编辑态动态 import 本模块后使用）
  * ------------------------------------------------------------------ */
 
-export interface DiyDraggableCardProps {
+interface DiyDraggableCardProps {
   data: DiyCardDragData
   className?: string
   children: ReactNode
@@ -833,6 +843,13 @@ export interface DiyDraggableCardProps {
 const CARD_SORTABLE_PLUGINS: NonNullable<Parameters<typeof useSortable>[0]['plugins']> = (defaults) =>
   defaults.filter((plugin) => !String(plugin).includes('initialGroup'))
 
+/**
+ * 可拖拽 DIY 卡片：sortable 排序容器，拖拽中半透明并禁用外层区块交互。
+ * @param data 卡片拖拽数据
+ * @param className 附加类名
+ * @param children 卡片内容
+ * @returns 可拖拽卡片容器
+ */
 export function DiyDraggableCard({ data, className, children }: DiyDraggableCardProps) {
   const activeDragLayer = useDiyActiveDragLayer()
   const isOuterBlockInteracting =
@@ -933,12 +950,19 @@ export function DiyCategoryDragGrip({
  * 网格的直接子元素）。isDropTarget 经回调回传给 section 做高亮。
  * ------------------------------------------------------------------ */
 
-export interface DiyCategoryDropTargetProps {
+interface DiyCategoryDropTargetProps {
   data: DiyCategoryDropData
   element: React.RefObject<Element | null>
   onDropTargetChange: (isDropTarget: boolean) => void
 }
 
+/**
+ * 分类投放目标探针：监听卡片是否悬停在本分类上，变化时通知父组件；自身不渲染。
+ * @param data 分类投放数据
+ * @param element 目标元素 ref
+ * @param onDropTargetChange 悬停态变化回调
+ * @returns null
+ */
 export function DiyCategoryDropTarget({
   data,
   element,
@@ -970,7 +994,7 @@ export function DiyCategoryDropTarget({
  * RGL 的 dragConfig.cancel 会排除它（见 diy-rgl-grid）。
  * ------------------------------------------------------------------ */
 
-export interface DiySortableWidgetProps {
+interface DiySortableWidgetProps {
   data: DiyWidgetDragData
   group: string
   disabled?: boolean
@@ -978,6 +1002,15 @@ export interface DiySortableWidgetProps {
   children: ReactNode
 }
 
+/**
+ * 可排序小组件：带拖动手柄，键盘聚焦后空格开始、方向键移动、回车放下、Esc 取消。
+ * @param data 小组件拖拽数据
+ * @param group 排序分组
+ * @param disabled 是否禁用拖拽
+ * @param className 附加类名
+ * @param children 组件内容
+ * @returns 可排序小组件容器
+ */
 export function DiySortableWidget({
   data,
   group,
@@ -1023,13 +1056,21 @@ export function DiySortableWidget({
 }
 
 /** 通用可落下区（画布容器接调色板拖入用；id/data 由调用方定） */
-export interface DiyDroppableZoneProps {
+interface DiyDroppableZoneProps {
   id: string
   data: DiyCategoryDropData | { kind: 'canvas-grid' }
   className?: string
   children: ReactNode
 }
 
+/**
+ * 可投放区容器：注册为 droppable 并透传子元素。
+ * @param id 投放区 id
+ * @param data 投放数据
+ * @param className 附加类名
+ * @param children 子元素
+ * @returns 投放区容器
+ */
 export function DiyDroppableZone({ id, data, className, children }: DiyDroppableZoneProps) {
   const { ref } = useDroppable({ id, data })
   return (

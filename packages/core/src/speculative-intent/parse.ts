@@ -15,6 +15,11 @@ import { tryParseSemver } from './semver.ts'
 import { tryParseHttpStatus } from './http-status.ts'
 import { tryCalculateHash } from './hash-calc.ts'
 
+/**
+ * 推测意图编排入口：按优先级串联各域检测器，首个命中即返回。
+ * @param input 用户输入（超 5000 字符截断）
+ * @returns 首个检测器的结果；无任何命中返回 null
+ */
 export function parseSpeculativeIntent(input: string): SpeculativeIntentResult | null {
   if (!input || input.trim().length === 0) return null;
   let q = input.trim();

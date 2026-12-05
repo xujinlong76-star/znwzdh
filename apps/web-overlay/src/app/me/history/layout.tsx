@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 }
 
+// 搜索历史布局：透传子内容。
 export default function SearchHistoryLayout({ children }: { children: React.ReactNode }) {
   return children
 }

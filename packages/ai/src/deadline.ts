@@ -20,6 +20,7 @@
 export class Deadline {
   readonly expiresAt: number;
 
+// 以绝对时间点创建截止时间；非法值按已过期处理（expiresAt=0）。
   constructor(expiresAt: number) {
     this.expiresAt = Number.isFinite(expiresAt) ? expiresAt : 0;
   }
@@ -82,6 +83,7 @@ export class RetryBudget {
   /** 按时间递增；prune 只从头部裁剪，避免每次全量扫描 */
   private events: Array<{ at: number; retry: boolean }> = [];
 
+// 按选项初始化重试预算；非法值回退默认值，ratio 夹到 0~1。
   constructor(opts: RetryBudgetOptions = {}) {
     const ratio = Number.isFinite(opts.ratio) ? (opts.ratio as number) : 0.2;
     const minRetries = Number.isFinite(opts.minRetries) ? (opts.minRetries as number) : 5;
@@ -93,6 +95,7 @@ export class RetryBudget {
     this.maxRetries = Math.max(0, Math.floor(maxRetries));
   }
 
+// 裁掉窗口外的旧事件，只从头部删，避免每次全量扫描。
   private prune(now: number): void {
     const cutoff = now - this.windowMs;
     let cut = 0;

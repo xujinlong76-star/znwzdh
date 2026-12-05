@@ -18,12 +18,13 @@ import {
 import type { BatchSiteItem } from '@/lib/batch-operations'
 
 /** 最小分类形状：能遍历出 items / subCategories 即可 */
-export interface SelectionCategoryLike {
+interface SelectionCategoryLike {
   id: string
   items?: unknown[]
   subCategories?: Array<{ items?: unknown[] }>
 }
 
+// 把原始站点数据转为批量操作条目：缺 id 或 href 时返回 null
 function toSite(raw: unknown): BatchSiteItem | null {
   const item = raw as { id?: string; title?: string; href?: string; description?: string; icon?: string }
   if (!item?.id || !item.href) return null
@@ -36,6 +37,12 @@ function toSite(raw: unknown): BatchSiteItem | null {
   }
 }
 
+/**
+ * 站点多选 Hook：计算当前真实可见的站点（跳过已折叠分类、按 id 去重），提供多选开关、切换、全选与清空。
+ * @param sortedCategories 已排序的分类列表
+ * @param collapsedCategoryIds 已折叠的分类 id
+ * @returns 多选开关、选中 id/站点与选择操作方法
+ */
 export function useSiteSelection(
   sortedCategories: SelectionCategoryLike[],
   collapsedCategoryIds: string[],

@@ -28,6 +28,7 @@ export function canonicalJsonStringify(value: unknown): string {
   return stringifyValue(value, new Set<object>())
 }
 
+// 递归序列化一个值：对象键排序、数组保序、循环引用抛错（带 toJSON 的对象先走 toJSON）
 function stringifyValue(value: unknown, seen: Set<object>): string {
   if (value === null) return "null"
   switch (typeof value) {

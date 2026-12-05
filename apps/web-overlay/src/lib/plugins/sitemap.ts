@@ -26,6 +26,7 @@ export interface PluginSitemapEntry {
 /** slug 上限与插件清单校验一致（core 的清单约束），超长视为脏数据直接跳过 */
 const MAX_SLUG_LENGTH = 200
 
+// 去掉站点根地址末尾的斜杠，拼 sitemap 链接前统一格式
 function normalizeBase(base: string): string {
   return base.replace(/\/+$/, '')
 }

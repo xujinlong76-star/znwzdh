@@ -61,11 +61,16 @@ const ERROR_KIND_LABEL: Record<string, string> = {
   unknown: '未知',
 }
 
+// 时间戳转中文日期时间，空值显示破折号
 function formatTime(ts: number | null): string {
   if (!ts) return '—'
   return new Date(ts).toLocaleString('zh-CN', { hour12: false })
 }
 
+/**
+ * 链接健康管理页：批量隐藏 / 恢复展示死链站点。
+ * 数据来自 /api/hub/admin/link-health。
+ */
 export default function LinkHealthPage() {
   const [data, setData] = useState<LinkHealthOverview | null>(null)
   const [loading, setLoading] = useState(true)
@@ -97,6 +102,7 @@ export default function LinkHealthPage() {
     [data, selected],
   )
 
+  // 勾选/取消勾选单个站点
   const toggleOne = (siteId: string) => {
     setSelected((prev) => {
       const next = new Set(prev)
@@ -106,11 +112,13 @@ export default function LinkHealthPage() {
     })
   }
 
+  // 全选或全不选当前页站点
   const toggleAll = () => {
     if (!data) return
     setSelected(allSelected ? new Set() : new Set(data.items.map((i) => i.siteId)))
   }
 
+  // 批量把选中站点隐藏或恢复展示，成功后刷新列表
   const applyVisibility = async (siteIds: string[], visible: boolean) => {
     if (siteIds.length === 0 || busy) return
     setBusy(true)

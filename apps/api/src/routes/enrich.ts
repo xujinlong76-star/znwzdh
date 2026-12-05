@@ -17,6 +17,7 @@ import { requestIdentityOf, identityTrusted } from "./shared.ts";
 
 import type { AppContext } from "../context.ts";
 
+// 注册富化路由：POST /api/enrich 与 /api/sites/auto（write，LLM 额度预留）
 export const enrichRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -42,6 +43,7 @@ export const enrichRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     hold: LlmQuotaHold;
   }
 
+  // 富化额度预留：身份可信时取身份额度，超限时标记 llmBlocked 走纯抓取
   async function enrichBudget(req: {
     query: Record<string, unknown>;
     body: unknown;

@@ -17,10 +17,20 @@ export interface ToolResult {
   isError?: boolean;
 }
 
+/**
+ * 包一层成功结果：payload 序列化为 JSON 文本。
+ * @param payload 返回给调用方的载荷
+ * @returns MCP 工具结果（isError 缺省）
+ */
 export function ok(payload: unknown): ToolResult {
   return { content: [{ type: "text", text: JSON.stringify(payload, null, 2) }] };
 }
 
+/**
+ * 包一层失败结果：消息为文本内容并标 isError。
+ * @param message 失败消息
+ * @returns MCP 工具结果（isError: true）
+ */
 export function fail(message: string): ToolResult {
   return { content: [{ type: "text", text: message }], isError: true };
 }
@@ -67,7 +77,13 @@ export function requireOwnerIdentity(tc: ToolContext): string {
   return tc.ownerIdentity;
 }
 
+/**
+ * 构造幂等包装器：命中缓存直接重放，未命中在事务内查重、执行业务、落幂等响应。
+ * @param ctx 宿主上下文（用仓储的事务与幂等表）
+ * @returns 幂等包装函数
+ */
 export function makeWithIdempotency(ctx: McpHostContext): HandlerDeps["withIdempotency"] {
+// 幂等执行：无键直接算；有键先查缓存再进事务查重，提交后补索引副作用。
   return async function withIdempotency<T>(
     key: string | undefined,
     compute: () => Promise<T>,
@@ -139,7 +155,13 @@ export function makeWithIdempotency(ctx: McpHostContext): HandlerDeps["withIdemp
   };
 }
 
+/**
+ * 构造写库后补建向量索引的函数：模型不可用时静默跳过，不让写操作失败。
+ * @param ctx 宿主上下文（embedding 服务与向量库）
+ * @returns 按站点 id/标题/描述/网址补索引的函数
+ */
 export function makeIndexSite(ctx: McpHostContext): HandlerDeps["indexSite"] {
+// 编码站点文本并写入向量库与 embedding 表；模型缺失或失败时静默跳过。
   return async function indexSite(id, title, description, url) {
     if (!ctx.embedding) return;
     try {
@@ -175,10 +197,12 @@ export function bind<T extends Record<string, Handler>>(handlers: T, deps: Handl
   const src = handlers as Record<string, Handler>;
   const out: Record<string, (args: unknown, tc: ToolContext) => Promise<ToolResult>> = {};
   for (const key of Object.keys(src)) {
+// 把单个 (deps, args, tc) 处理器绑定为对外 (args, tc)，幂等键按工具名与作用域化。
     out[key] = (args, tc) => {
       // 只在真正带键时改写：无键的分支不应该多一次哈希
       const scoped: HandlerDeps = {
         ...deps,
+// 带键时先把键按工具名与调用身份作用域化再进幂等包装；无键原样透传。
         withIdempotency: (rawKey, compute, options) =>
           rawKey
             ? deps.withIdempotency(qualifyIdempotencyKey(key, tc.actor, rawKey), compute, options)

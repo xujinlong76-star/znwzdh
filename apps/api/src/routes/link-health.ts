@@ -38,6 +38,7 @@ function classifyError(error: string | null, httpStatus: number | null): string 
   return "unknown";
 }
 
+// 注册链接健康路由：链接健康总览与可见性（admin）
 export const linkHealthRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

@@ -1,6 +1,7 @@
 import type { Repository } from "../repository.ts";
 import { randomUUID } from "node:crypto";
 
+// 转义 LIKE 前缀里的反斜杠 / % / 下划线
 function escapeLikePrefix(value: string): string {
   return value.replace(/[\\%_]/g, (ch) => "\\" + ch);
 }
@@ -74,6 +75,7 @@ export async function resolveIdentity(repo: Repository, identity: string): Promi
   return current;
 }
 
+// 解析身份合并统计 JSON：非法 JSON 或非字符串返回 null
 function parseStats(raw: unknown): IdentityMergeStats | null {
   if (typeof raw !== "string") return null;
   try {
@@ -98,6 +100,7 @@ function parseStats(raw: unknown): IdentityMergeStats | null {
   }
 }
 
+// 查某对身份是否已有合并记录；无记录或统计非法返回 null
 async function findMerge(repo: Repository, source: string, target: string): Promise<IdentityMergeResult | null> {
   const rows = await repo.raw(
     "SELECT status, stats FROM identity_merges WHERE source = ? AND target = ? LIMIT 1",

@@ -19,6 +19,7 @@ interface SceneLike {
   id: string
 }
 
+// 取场景用量存储：浏览器取 localStorage，取不到或受限返回 null
 function defaultStorage(): Storage | null {
   try {
     return typeof window !== 'undefined' ? window.localStorage : null
@@ -45,6 +46,11 @@ export function parseSceneUsage(raw: string | null): SceneUsage {
   }
 }
 
+/**
+ * 读出各场景的使用次数（localStorage）。
+ * @param storage 存储实现，默认取 localStorage
+ * @returns 场景 id 到使用次数的映射；无存储或解析失败返回空对象
+ */
 export function loadSceneUsage(storage: Storage | null = defaultStorage()): SceneUsage {
   if (!storage) return {}
   try {

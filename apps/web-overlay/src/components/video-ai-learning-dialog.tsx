@@ -50,6 +50,19 @@ interface VideoAiLearningDialogProps {
 
 type AiLearningTab = 'copilot' | 'concept' | 'flashcards'
 
+/**
+ * 视频 AI 学习弹窗：Copilot 问答、概念图谱与闪卡三页签。
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @param transcripts 字幕条目
+ * @param onSeek 跳到指定秒数
+ * @param navigationData 导航数据
+ * @param onJumpToTarget 跳到目标视频
+ * @param cards 闪卡
+ * @param videoTitle 视频标题
+ * @param conceptAvailable 概念图谱是否可用
+ * @returns 视频 AI 学习弹窗
+ */
 export function VideoAiLearningDialog({
   open,
   onOpenChange,
@@ -63,6 +76,7 @@ export function VideoAiLearningDialog({
 }: VideoAiLearningDialogProps) {
   const [tab, setTab] = useState<AiLearningTab>('copilot')
 
+  // 渲染页签按钮：选中态高亮，点击切换页签
   const tabButton = (id: AiLearningTab, label: string) => (
     <button
       key={id}

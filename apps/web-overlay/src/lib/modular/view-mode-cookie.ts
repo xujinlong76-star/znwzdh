@@ -18,7 +18,9 @@ import {
 } from './card-display-modes'
 
 export const NAV_VIEW_MODE_COOKIE = 'nav_view_mode'
-export const NAV_VIEW_MODE_COOKIE_MAX_AGE_S = 31536000 // 1 year
+// R29：有效期由 1 年缩短到 180 天——只是展示模式偏好，不值得留一年的
+// 跨站可读 Cookie；用户半年不回访就回到默认模式重新选。
+export const NAV_VIEW_MODE_COOKIE_MAX_AGE_S = 15552000 // 180 days
 
 const VALID_MODE_SET: ReadonlySet<string> = new Set(VALID_CARD_DISPLAY_MODES)
 
@@ -36,10 +38,26 @@ export function parseViewModeCookie(raw: string | null | undefined): CanonicalCa
   return normalizeCardDisplayMode(decoded)
 }
 
-/** 构造标准化的 Set-Cookie / document.cookie 赋值串 */
-export function serializeViewModeCookie(mode: CardDisplayMode): string {
+/**
+ * 构造标准化的 Set-Cookie / document.cookie 赋值串。
+ *
+ * R29：https 部署时追加 `Secure`（默认按当前页面协议判定，显式 opts.secure
+ * 可覆盖；http 下写 Secure 会被浏览器直接丢弃，所以不能无条件加）。
+ * 故意不加 `HttpOnly`：首帧水合要靠客户端 JS 读这个 Cookie（见
+ * readClientViewModeCookie），HttpOnly 会让 document.cookie 读不到它；
+ * 值只是展示模式枚举，无鉴权影响，Secure + SameSite=Lax 已够用。
+ */
+export function serializeViewModeCookie(
+  mode: CardDisplayMode,
+  opts?: { secure?: boolean },
+): string {
   const canonical = normalizeCardDisplayMode(mode)
-  return `${NAV_VIEW_MODE_COOKIE}=${encodeURIComponent(canonical)}; Path=/; Max-Age=${NAV_VIEW_MODE_COOKIE_MAX_AGE_S}; SameSite=Lax`
+  const secure =
+    opts?.secure ?? (typeof window !== 'undefined' && window.location.protocol === 'https:')
+  return (
+    `${NAV_VIEW_MODE_COOKIE}=${encodeURIComponent(canonical)}; Path=/; ` +
+    `Max-Age=${NAV_VIEW_MODE_COOKIE_MAX_AGE_S}; SameSite=Lax${secure ? '; Secure' : ''}`
+  )
 }
 
 /** 浏览器端写入 `nav_view_mode` Cookie（SSR 或受限环境安全静默跳过） */

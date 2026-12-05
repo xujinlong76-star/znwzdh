@@ -18,6 +18,12 @@ export interface HighlightSegment {
 
 const REGEX_SPECIALS = /[.*+?^${}()|[\]\\]/g
 
+/**
+ * 搜索高亮切分：按查询词切分文本并标出命中段；长词优先匹配防碎片，u 模式失败时退回普通模式，高亮失败原样返回。
+ * @param text 待高亮的文本
+ * @param query 查询词（按空白分词）
+ * @returns 高亮片段列表（hit 标记命中段）
+ */
 export function highlightParts(text: string, query: string): HighlightSegment[] {
   if (!text) return []
   const tokens = query.trim().split(/\s+/).filter((t) => t.length > 0)

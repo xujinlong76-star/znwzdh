@@ -46,6 +46,7 @@ const chatSchema = z.object({
 const CANDIDATE_LIMIT = 12;
 const LOCAL_CARD_LIMIT = 4;
 
+// 注册 AI 对话路由：POST /api/ai/chat（限流 20 次 / 分钟）
 export const aiChatRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

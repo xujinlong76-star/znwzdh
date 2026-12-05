@@ -27,6 +27,7 @@ function stripHeavyFields(item: NavigationSubItem): NavigationSubItem {
   return { ...item, videoConfig }
 }
 
+// 压紧分类数据：去重字段、封面换预签代理地址，供客户端全量池用
 function compactCategory(cat: NavigationItem): NavigationItem {
   // 与搜索路径同理：compact=1 喂给客户端全量池（站内搜索结果、协同推荐），
   // 封面须带预签代理地址，否则客户端渲染的 B 站封面直链同样会被 ORB/403 拦截。
@@ -57,6 +58,7 @@ const CARD_VC_KEYS = ['type', 'sourceType', 'durationSec', 'author', 'stats', 's
 const CARD_CAT_TOP = ['id', 'title', 'description', 'icon', 'enabled', 'totalCount'] as const
 const CARD_SUB_TOP = ['id', 'title', 'description', 'totalCount'] as const
 
+// 只保留卡片渲染需要的视频条目字段
 function projectCardItem(it: NavigationSubItem): NavigationSubItem {
   const out: Record<string, unknown> = {}
   for (const k of CARD_ITEM_TOP) if (it[k] !== undefined) out[k] = it[k]
@@ -75,6 +77,7 @@ function projectCardItem(it: NavigationSubItem): NavigationSubItem {
   return out as unknown as NavigationSubItem
 }
 
+// 只保留卡片渲染需要的分类字段
 function projectCardCategory(cat: NavigationItem): NavigationItem {
   const out: Record<string, unknown> = {}
   for (const k of CARD_CAT_TOP) if (cat[k] !== undefined) out[k] = cat[k]
@@ -120,6 +123,7 @@ type PlaylistIndexCategory = Pick<NavigationItem, 'id' | 'title' | 'enabled'> & 
   subCategories?: Array<Pick<NavigationCategory, 'id' | 'title' | 'enabled'> & { items?: PlaylistIndexItem[] }>
 }
 
+// 把分类转成播放列表索引（只留 id/标题/启用态/有无视频配置）
 function toPlaylistIndex(categories: NavigationItem[]): PlaylistIndexCategory[] {
   const project = (it: NavigationSubItem): PlaylistIndexItem => ({
     id: it.id,
@@ -141,6 +145,7 @@ function toPlaylistIndex(categories: NavigationItem[]): PlaylistIndexCategory[] 
   }))
 }
 
+// 在全部分类里按 id 找视频，找不到返回 null
 function findVideoById(categories: NavigationItem[], id: string): NavigationSubItem | null {
   for (const cat of categories) {
     for (const it of cat.items || []) if (it.id === id) return it
@@ -151,6 +156,7 @@ function findVideoById(categories: NavigationItem[], id: string): NavigationSubI
   return null
 }
 
+// 按 offset/limit 切一片分类下的视频条目
 function pageCategory(cat: NavigationItem, offset: number, limit: number): NavigationItem {
   return {
     ...cat,
@@ -163,6 +169,7 @@ function pageCategory(cat: NavigationItem, offset: number, limit: number): Navig
 }
 
 
+// 解析非负整数 query 参数，非法返回 undefined
 function parseCount(raw: string | null): number | undefined {
   if (raw === null) return undefined
   const n = Number(raw)
@@ -172,6 +179,10 @@ function parseCount(raw: string | null): number | undefined {
 
 /**
  * 读取视频库。
+ *
+ * 公开口径规则（R08）：GET 公开当且仅当数据已在公开端点可读——视频库
+ * 本就是 /videos 公开页的渲染源；写方法仍须 verifyAdminSession。
+ * 后续加字段时先过这条规则：含密钥/内部信息的字段不得进 GET 响应。
  *
  * 查询参数（全部可选，不传时行为与历史逐字一致）：
  *   - `compact=1`    剥离 `chapters` / `transcript`（单条最大字段）。列表页只需要标题/封面/作者。
@@ -231,6 +242,7 @@ export async function GET(request: Request) {
         const limit = parseCount(searchParams.get('limit'))
         const offset = parseCount(searchParams.get('offset')) ?? 0
 
+        // 统计一组分类下的视频条目总数
         const countItems = (cats: NavigationItem[]) =>
             cats.reduce(
                 (n, c) =>
@@ -326,6 +338,10 @@ export async function GET(request: Request) {
 }
 
 
+/**
+ * POST /api/videos：新增视频分类或整包合并保存（带版本校验）。
+ * 须管理员身份。
+ */
 export async function POST(request: Request) {
     try {
         const authCheck = await verifyAdminSession()
@@ -415,6 +431,10 @@ export async function POST(request: Request) {
     }
 }
 
+/**
+ * PUT /api/videos：整包覆盖保存视频库（带版本校验与缩水保护）。
+ * 须管理员身份。
+ */
 export async function PUT(request: Request) {
     try {
         const authCheck = await verifyAdminSession()

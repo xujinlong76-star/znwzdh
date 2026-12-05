@@ -84,10 +84,12 @@ export class MultiSourceConnector {
     this.webhookSecret = secret
   }
 
+  // 返回多源连接器的 webhook 密钥
   getSecret(): string {
     return this.webhookSecret
   }
 
+  // 设置多源连接器的 webhook 密钥
   setSecret(secret: string): void {
     this.webhookSecret = secret
   }

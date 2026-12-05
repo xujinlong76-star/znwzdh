@@ -89,6 +89,12 @@ interface SiteHealthAuditModalProps {
   onClose: () => void
 }
 
+/**
+ * 站点健康自治巡检弹窗：展示巡检报告，支持一键扫描、Wayback 快照自愈与 AI 平替替换。
+ * @param open 是否打开
+ * @param onClose 关闭回调
+ * @returns 健康巡检弹窗
+ */
 export function SiteHealthAuditModal({ open, onClose }: SiteHealthAuditModalProps) {
   const [loading, setLoading] = useState(false)
   const [scanning, setScanning] = useState(false)
@@ -129,6 +135,7 @@ export function SiteHealthAuditModal({ open, onClose }: SiteHealthAuditModalProp
     }
   }, [open, loadReport])
 
+  // 手动触发一次全站巡检，完成后刷新报告并提示扫描站点数
   const handleScan = async () => {
     setScanning(true)
     try {
@@ -144,6 +151,7 @@ export function SiteHealthAuditModal({ open, onClose }: SiteHealthAuditModalProp
     }
   }
 
+  // 采纳 Wayback 历史快照自愈该站点：无快照链接时直接返回
   const handleApplyWayback = async (issue: HubSiteHealthIssue) => {
     if (!issue.waybackRecoveryUrl) return
     setHealingId(issue.siteId)
@@ -164,6 +172,7 @@ export function SiteHealthAuditModal({ open, onClose }: SiteHealthAuditModalProp
     }
   }
 
+  // 把实测通过的平替采纳为替换；实测不通过的候选拒绝采纳并提示
   const handleApplyAlternative = async (issue: HubSiteHealthIssue, alt: HubSiteAlternative) => {
     // 按钮已禁用，这里再拦一道：禁用只防手滑，不防键盘绕过或将来新增的调用点
     const meta = gradeMetaOf(alt)
@@ -196,6 +205,7 @@ export function SiteHealthAuditModal({ open, onClose }: SiteHealthAuditModalProp
     }
   }
 
+  // 拉取某失效站点的 AI 平替建议并附实测读数；额度用完或无模型时写明兜底来源
   const handleFetchAiAlternatives = async (issue: HubSiteHealthIssue) => {
     setRecommendingId(issue.siteId)
     try {

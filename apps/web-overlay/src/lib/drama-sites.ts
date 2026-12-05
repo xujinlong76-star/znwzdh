@@ -8,7 +8,7 @@
  * （与 filterNavigationData 一致，运营者在链接巡检页隐藏的站也不该上榜）。
  */
 
-export interface DramaSiteLike {
+interface DramaSiteLike {
   id?: string
   title?: string
   href?: string
@@ -17,7 +17,7 @@ export interface DramaSiteLike {
   status?: string
 }
 
-export interface DramaCategoryLike {
+interface DramaCategoryLike {
   id?: string
   slug?: string | null
   title?: string
@@ -87,6 +87,7 @@ export function collectDramaSites(navigationItems: unknown): DramaSite[] {
   const cats = Array.isArray(navigationItems) ? (navigationItems as DramaCategoryLike[]) : []
   const flat: DramaSite[] = []
   const seen = new Set<string>()
+  // 把一批追剧站点去重后展平：缺 id/title/href、已停用或已损坏的跳过
   const push = (items: DramaSiteLike[] | undefined) => {
     for (const it of items || []) {
       if (!it?.id || !it.title || !it.href) continue

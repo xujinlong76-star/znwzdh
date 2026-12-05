@@ -25,6 +25,12 @@ interface GeekMicroToolsProps {
   onSelectSample?: (sample: string) => void
 }
 
+/**
+ * 极客微工具：解析「> 命令 参数」并渲染对应工具（b64/jwt/uuid/hash/json/url/time 等）。
+ * @param query 用户输入的命令
+ * @param onSelectSample 选中示例的回调
+ * @returns 极客微工具面板
+ */
 export function GeekMicroTools({ query, onSelectSample }: GeekMicroToolsProps) {
   // 解析命令及参数，如 "> b64 hello world" -> cmd="b64", rawArgs="hello world"
   const parsed = useMemo(() => {
@@ -355,6 +361,7 @@ export function GeekMicroTools({ query, onSelectSample }: GeekMicroToolsProps) {
     }
   }, [parsed.cmd, parsed.args, generateUuids])
 
+  // 渲染 UUID 生成器
   const renderUuid = () => {
     return (
       <div className="space-y-3 p-3 text-xs">
@@ -407,6 +414,7 @@ export function GeekMicroTools({ query, onSelectSample }: GeekMicroToolsProps) {
       const enc = new TextEncoder()
       const data = enc.encode(text)
 
+      // 字节数组转十六进制字符串
       const toHex = (buf: ArrayBuffer) =>
         Array.from(new Uint8Array(buf))
           .map((b) => b.toString(16).padStart(2, '0'))
@@ -424,6 +432,7 @@ export function GeekMicroTools({ query, onSelectSample }: GeekMicroToolsProps) {
     }
   }, [parsed.cmd, parsed.args])
 
+  // 渲染哈希计算器
   const renderHash = () => {
     return (
       <div className="space-y-3 p-3 text-xs">

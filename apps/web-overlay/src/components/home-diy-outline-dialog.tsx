@@ -59,7 +59,7 @@ interface OutlineCategoryLike {
   items?: unknown[]
 }
 
-export interface HomeDIYOutlineDialogProps {
+interface HomeDIYOutlineDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   initialTab?: OutlineDialogTab
@@ -114,6 +114,7 @@ const LEVEL_BADGE_META: Record<
   },
 }
 
+// 删除时刻转相对时间（刚刚 / N 秒前 / N 分钟前 / N 小时前 / N 天前）
 function formatRelativeDeletedTime(deletedAt: number): string {
   const diffSec = Math.max(0, Math.floor((Date.now() - deletedAt) / 1000))
   if (diffSec < 15) return '刚刚'
@@ -126,6 +127,15 @@ function formatRelativeDeletedTime(deletedAt: number): string {
   return `${diffDay} 天前`
 }
 
+/**
+ * DIY 大纲弹窗：分类大纲、回收站与功能恢复中心，支持搜索、预设与定位到分类。
+ * @param open 是否打开
+ * @param onOpenChange 开关变化回调
+ * @param initialTab 初始页签
+ * @param allCategoryIds 全部分类 id
+ * @param categoryTitleMap 分类标题映射
+ * @returns 大纲弹窗
+ */
 export function HomeDIYOutlineDialog({
   open,
   onOpenChange,
@@ -189,6 +199,7 @@ export function HomeDIYOutlineDialog({
     })
   }, [allCategoryIds, categoryTitleMap, searchQuery])
 
+  // 应用大纲预设：全部恢复可见，或只留技术开发 / AI 与创作类目
   const handleApplyPreset = (type: 'all' | 'tech' | 'ai') => {
     if (type === 'all') {
       unhideAllCategories()
@@ -223,6 +234,7 @@ export function HomeDIYOutlineDialog({
     }
   }
 
+  // 滚动定位到指定分类并关闭弹窗
   const handleScrollToCategory = (id: string) => {
     const el = document.getElementById(id)
     if (el) {
@@ -232,6 +244,7 @@ export function HomeDIYOutlineDialog({
     }
   }
 
+  // 从回收站还原某项：分类被隐藏时一并取消隐藏
   const handleRestoreTrashItem = (id: string) => {
     const restored = restoreFeature(id)
     const rawId = stripFeaturePrefix(id)
@@ -244,6 +257,7 @@ export function HomeDIYOutlineDialog({
     })
   }
 
+  // 无损恢复全站所有默认功能并取消全部隐藏
   const handleRestoreAllEverywhere = () => {
     restoreAll()
     unhideAllCategories()

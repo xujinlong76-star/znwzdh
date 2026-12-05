@@ -20,9 +20,12 @@ let failoverPromise: Promise<FailoverModule> | null = null
 let playbackStoragePromise: Promise<PlaybackStorageModule> | null = null
 let aiSummaryPromise: Promise<AiSummaryModule> | null = null
 
+// 懒加载视频故障转移模块：首次调用才 import，多次调用复用同一 Promise
 const loadVideoFailover = () => (failoverPromise ??= import('@/lib/video-failover'))
+// 懒加载播放进度存储模块：首次调用才 import，多次调用复用同一 Promise
 const loadPlaybackStorage = () =>
   (playbackStoragePromise ??= import('@/lib/video-playback-storage'))
+// 懒加载视频 AI 摘要模块：首次调用才 import，多次调用复用同一 Promise
 const loadVideoAiSummary = () => (aiSummaryPromise ??= import('@/lib/video-ai-summary'))
 
 interface VideoPlayerContextType {
@@ -48,6 +51,12 @@ interface VideoPlayerContextType {
 
 const VideoPlayerContext = createContext<VideoPlayerContextType | null>(null)
 
+/**
+ * 视频播放器全局状态提供者：维护当前视频、播放状态、迷你播放器、画中画与章节。
+ * 打开视频时先同步渲染播放器 UI，再懒加载镜像、断点续播与 AI 摘要 chunk。
+ * @param children 子树，内部可用 useVideoPlayer 读取播放器状态
+ * @returns 包裹子树的 Provider
+ */
 export function VideoPlayerProvider({ children }: { children: React.ReactNode }) {
   const [activeVideo, setActiveVideo] = useState<NavigationSubItem | null>(null)
   const [isPlaying, setIsPlaying] = useState<boolean>(true)
@@ -304,6 +313,11 @@ export function VideoPlayerProvider({ children }: { children: React.ReactNode })
   )
 }
 
+/**
+ * 读取视频播放器全局状态。
+ * 必须在 VideoPlayerProvider 内使用，否则抛错。
+ * @returns 播放器状态与 openVideo/closePlayer 等控制方法
+ */
 export function useVideoPlayer(): VideoPlayerContextType {
   const context = useContext(VideoPlayerContext)
   if (!context) {

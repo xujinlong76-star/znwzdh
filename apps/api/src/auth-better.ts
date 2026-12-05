@@ -11,12 +11,15 @@
  *  2. verify 桥（ADR §4 硬条款）：前缀分派 scrypt$ (旧) vs saltHex:keyHex (新)，
  *     不双跑、不短路；旧分支走 @navhub/core verifyPassword，常量时间比较统一复用
  *     auth.ts 的 secureEqual（不在本文件另造 timingSafeEqual 等价物）；
- *     lazy rehash + 90 天硬期限（created_at 不可读保守判过期）。
+ *     lazy rehash + 90 天硬期限 + 按账号限流都在 verify 回调内实施（见 R42/R43，
+ *     2026-12-05 安全修复：verify 是唯一能同时看到「口令明文 + 存储哈希」的点，
+ *     且登录必经它，不依赖 HTTP 层解析 body）。
  *  3. 会话读取：readSessionForProxy —— fail-closed（无 cookie / 验签失败 / 字段缺失
  *     → null），并做 token.sub !== session.user.id 的防串号等价校验。
  */
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
+import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { hashPassword as modernHashPassword, verifyPassword as modernVerifyPassword } from "better-auth/crypto";
 import { verifyPassword as legacyVerifyPassword } from "@navhub/core";
@@ -34,6 +37,11 @@ export interface BridgeResult {
   legacy: boolean;
 }
 
+/**
+ * 按前缀判定是否为旧格式口令哈希。
+ * @param hash 口令哈希（可为空）
+ * @returns 旧格式返回 true，否则返回 false
+ */
 export function isLegacyHash(hash: string | null | undefined): boolean {
   return typeof hash === "string" && hash.startsWith(LEGACY_PREFIX);
 }
@@ -81,6 +89,131 @@ export function isLegacyExpired(
 ): boolean {
   if (typeof accountCreatedAt !== "number" || !Number.isFinite(accountCreatedAt)) return true;
   return now - accountCreatedAt > LEGACY_GRACE_MS;
+}
+
+/* ------------------------- 按账号登录限流（R43） ------------------------- */
+
+/**
+ * 与 routes/account.ts 的遗留登录锁定同口径（失败 5 次锁 15 分钟、成功清零、
+ * 归一化标识），但键改为 credential 哈希——verify 回调看不到邮箱，只能看到
+ * 存储哈希；同一账号恒为同一哈希，分桶效果与按邮箱等价，且覆盖任何经 verify
+ * 的口令校验路径。进程内 Map：单进程部署够用，多副本下每副本独立计数（与
+ * account.ts 同一局限）。未知邮箱的尝试走不到 verify（sign-in 先 401），
+ * 不计入——它锁不住真实账号，IP 级全局桶仍兜底。
+ */
+const LOGIN_FAIL_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_FAIL_MAX = 5;
+const LOGIN_FAIL_MAX_ENTRIES = 10_000;
+const loginFailuresByHash = new Map<string, { count: number; firstAt: number }>();
+
+function evictExpiredLoginFailuresByHash(now: number): void {
+  if (loginFailuresByHash.size < LOGIN_FAIL_MAX_ENTRIES) return;
+  for (const [k, v] of loginFailuresByHash) {
+    if (now - v.firstAt > LOGIN_FAIL_WINDOW_MS) loginFailuresByHash.delete(k);
+  }
+  let overflow = loginFailuresByHash.size - LOGIN_FAIL_MAX_ENTRIES + 1;
+  for (const k of loginFailuresByHash.keys()) {
+    if (overflow-- <= 0) break;
+    loginFailuresByHash.delete(k);
+  }
+}
+
+function isLoginLockedByHash(hash: string, now: number = Date.now()): boolean {
+  const entry = loginFailuresByHash.get(hash);
+  if (!entry) return false;
+  if (now - entry.firstAt > LOGIN_FAIL_WINDOW_MS) {
+    loginFailuresByHash.delete(hash);
+    return false;
+  }
+  return entry.count >= LOGIN_FAIL_MAX;
+}
+
+function recordLoginFailureByHash(hash: string, now: number = Date.now()): number {
+  const entry = loginFailuresByHash.get(hash);
+  if (!entry || now - entry.firstAt > LOGIN_FAIL_WINDOW_MS) {
+    evictExpiredLoginFailuresByHash(now);
+    loginFailuresByHash.set(hash, { count: 1, firstAt: now });
+    return 1;
+  }
+  entry.count += 1;
+  return entry.count;
+}
+
+function clearLoginFailuresByHash(hash: string): void {
+  loginFailuresByHash.delete(hash);
+}
+
+/** 仅供测试：清掉进程内限流状态（各测试文件跑在独立 worker 里，本文件内用例仍需隔离）。 */
+export function resetLoginFailureStateForTests(): void {
+  loginFailuresByHash.clear();
+}
+
+/* ------------------------- R44 / R26 配置口径 ------------------------- */
+
+/**
+ * R44：GitHub OAuth 应用凭证，与 Web 侧 `hasGithubAuth`（lib/auth.ts）同一份
+ * 环境变量口径（GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET）。两项缺一或为占位值
+ * 即视为未配置——此时不注册 provider，登录页的 /api/auth/providers 探针也
+ * 不返回 github，两侧永不同步漂移。OAuth access_token 由 better-auth 按其
+ * 标准行为存在 `account` 表行上（access_token 列），不走 Web 侧已无写入点的
+ * EncryptedServerTokenStore。
+ */
+export function githubOAuthConfig(): { clientId: string; clientSecret: string } | null {
+  const clientId = process.env.GITHUB_CLIENT_ID?.trim();
+  const clientSecret = process.env.GITHUB_CLIENT_SECRET?.trim();
+  if (!clientId || !clientSecret) return null;
+  if (clientId === "your-github-client-id" || clientSecret === "your-github-client-secret") return null;
+  return { clientId, clientSecret };
+}
+
+/**
+ * R26：显式受信源 = 站点 Web 源。来源：publicUrl 自身 origin + CORS 白名单里的
+ * Web 源（NAVHUB_CORS_ORIGINS）。通配符 "*" 不是源，过滤掉；解析失败的条目跳过。
+ * 待验证：真实登录 Origin 负测需部署环境（跨站 Origin 应 403），见修复笔记。
+ */
+export function trustedAuthOrigins(config: {
+  publicUrl?: string | null;
+  corsOrigins?: readonly string[];
+}): string[] {
+  const out: string[] = [];
+  const push = (value: string | undefined | null): void => {
+    if (!value) return;
+    const v = value.trim();
+    if (!v || v === "*") return;
+    try {
+      const origin = new URL(v).origin;
+      if (origin === "null") return;
+      if (!out.includes(origin)) out.push(origin);
+    } catch {
+      // 非法条目跳过，不阻断启动
+    }
+  };
+  push(config.publicUrl ?? undefined);
+  for (const o of config.corsOrigins ?? []) push(o);
+  return out;
+}
+
+/**
+ * R42：取 credential account 行的 created_at（90 天硬期限锚点）。按口令哈希查：
+ * verify 回调只有哈希没有 userId；哈希含 16 字节随机盐，同一账号恒唯一。
+ * 返回 null = 行缺失或时间不可读，调用方按 isLegacyExpired 保守判过期。
+ */
+export async function findCredentialAccountCreatedAt(
+  repo: Repository,
+  passwordHash: string,
+): Promise<number | null> {
+  const rows = await repo.raw(
+    "SELECT created_at FROM account WHERE password = ? AND provider_id = 'credential' LIMIT 1",
+    [passwordHash],
+  );
+  const v = rows[0]?.created_at as unknown;
+  if (v instanceof Date) return v.getTime();
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string" && v !== "") {
+    const n = Date.parse(v);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
 }
 
 /**
@@ -135,6 +268,19 @@ export interface BetterAuthHost {
 /**
  * 构造 better-auth 实例。启动时核对 $context.tables 与 betterAuthSchema 键名。
  * password.verify 走 verify 桥（前缀分派），hash 走 better-auth 默认（新格式）。
+ *
+ * 安全修复 2026-12-05（R01/R03/R42/R43/R44/R46/R47）：
+ *  - R01：`disableSignUp: true`——站内注册（/api/account/register，带保留名/
+ *    保留域校验）是唯一注册入口；原生注册默认开启时任何人可用保留管理员邮箱
+ *    自注册提权。管理员白名单的硬编码回退在 auth.config.ts（W2 负责）。
+ *  - R46：`requireEmailVerification: true`——未验证邮箱登录 403；验证邮件由站内
+ *    流程投递（/api/account/resend-verification），better-auth 侧不另起一套
+ *    验证邮件系统（避免两套 token 表漂移）。
+ *  - R47：会话有效期显式配置（7 天 + 每日滑动刷新，与 me.ts 的 7 天兜底同口径）。
+ *    30 天绝对上限：better-auth 1.7 的 session 选项无绝对上限配置，须另做
+ *    自定义 enforcement（见修复笔记，待定）。
+ *  - R26：`trustedOrigins` 显式写死为站点 Web 源（不再默认只跟 baseURL）。
+ *  - R44：GitHub OAuth 有凭证才注册 provider（与 Web 侧同一 env 口径）。
  */
 export function createBetterAuth(ctx: AppContext): BetterAuthHost {
   const handle = ctx.repo.drizzleOrm();
@@ -144,23 +290,68 @@ export function createBetterAuth(ctx: AppContext): BetterAuthHost {
     provider: adapterProvider,
     schema: betterAuthSchema,
   });
+  const github = githubOAuthConfig();
   const options: BetterAuthOptions = {
     baseURL: ctx.config.publicUrl ?? undefined,
     secret: ctx.config.sessionSecret,
     database: adapter,
+    trustedOrigins: trustedAuthOrigins(ctx.config),
+    ...(github ? { socialProviders: { github } } : {}),
     emailAndPassword: {
       enabled: true,
+      disableSignUp: true,
+      requireEmailVerification: true,
       password: {
+        // 旧格式口令重算为新格式（lazy rehash 的哈希一步）
         hash: async (password: string) => rehashToModern(password),
+        // 桥接校验：新旧哈希都走 verifyBridged，是否重哈希由外层 databaseHooks 决定
         verify: async ({ hash, password }: { hash: string; password: string }) => {
+          // R43：锁定先查——锁定期内不再跑 scrypt（省 CPU + 不给撞库烧钱的机会）。
+          if (typeof hash === "string" && hash.length > 0 && isLoginLockedByHash(hash)) {
+            throw APIError.from("TOO_MANY_REQUESTS", {
+              code: "TOO_MANY_REQUESTS",
+              message: "登录失败次数过多，请 15 分钟后再试",
+            });
+          }
           const r = await verifyBridged(hash, password);
-          // lazy rehash + 90 天硬期限由 databaseHooks 在成功后处理（本回调只判定）。
-          return r.ok;
+          if (!r.ok) {
+            if (typeof hash === "string" && hash.length > 0) recordLoginFailureByHash(hash);
+            return false;
+          }
+          if (typeof hash === "string" && hash.length > 0) clearLoginFailuresByHash(hash);
+          if (!r.legacy) return true;
+          // R42：legacy 哈希 90 天硬期限——锚点是 credential account.created_at。
+          // 过期拒绝登录并引导重置（403 + LEGACY_PASSWORD_EXPIRED，区别于口令错的 401）。
+          const createdAt = await findCredentialAccountCreatedAt(ctx.repo, hash);
+          if (isLegacyExpired(createdAt)) {
+            throw APIError.from("FORBIDDEN", {
+              code: "LEGACY_PASSWORD_EXPIRED",
+              message: "旧口令已超过 90 天有效期，请使用忘记密码重置",
+            });
+          }
+          // R42：lazy rehash——登录成功且为 legacy 哈希时立即升级为现代格式写回
+          // account.password（只升级登录读的这张表；users.password_hash 保持 legacy
+          // 格式，现代格式进 legacy 表会让旧校验路径失效）。WHERE password=旧哈希：
+          // 并发登录只有一方写成功，另一方 0 行是正常结果。写失败不否决本次登录
+          // （口令已验证通过），下次登录重试。
+          try {
+            const modern = await rehashToModern(password);
+            await ctx.repo.runCount(
+              "UPDATE account SET password = ?, updated_at = ? WHERE password = ? AND provider_id = 'credential'",
+              [modern, Date.now(), hash],
+            );
+          } catch {
+            // 忽略：rehash 是尽力而为的升级，不影响本次登录结论
+          }
+          return true;
         },
       },
     },
     // session.additionalFields：治理字段（sid / issued_at）落库，不再依赖 JWE 解析。
+    // R47：有效期显式配置——7 天过期、每日滑动刷新（与 me.ts:1067-1073 的 7 天兜底同口径）。
     session: {
+      expiresIn: 7 * 24 * 60 * 60,
+      updateAge: 24 * 60 * 60,
       additionalFields: {
         sid: { type: "string", required: false, input: false },
         issuedAt: { type: "number", required: false, input: false },
@@ -169,6 +360,59 @@ export function createBetterAuth(ctx: AppContext): BetterAuthHost {
     user: {
       additionalFields: {
         passwordVersion: { type: "number", required: false, input: false },
+      },
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          // R03：会话创建时生成 sid + issuedAt（此前无任何写入点，
+          // verifyAdminSession 对无 sid 会话一律 401）。before 返回 { data }
+          // 会合并进 adapter 写入行。注意：issued_at 列是 drizzle
+          // timestamp_ms 模式，写入必须给 Date 对象（给数字会在插入时调
+          // value.getTime() 抛错）；读回时是 Date，由 readSessionGovernance
+          // 归一化成毫秒数。
+          before: async (_session) => {
+            return { data: { sid: randomUUID(), issuedAt: new Date() } };
+          },
+        },
+        delete: {
+          // R54：登出删 better-auth 会话行时，同步吊销 legacy sessions 表里的
+          // 同一设备行（token = sha256(sid)），登出后设备列表不再列出它。
+          // 尽力而为：失败不否决登出。
+          after: async (session) => {
+            try {
+              const sid = (session as { sid?: unknown }).sid;
+              const userId = (session as { userId?: unknown }).userId;
+              if (typeof sid !== "string" || sid.length === 0) return;
+              if (typeof userId !== "string" || userId.length === 0) return;
+              const token = createHash("sha256").update(sid).digest("hex");
+              await ctx.repo.revokeSessionDevice(userId, token);
+            } catch {
+              // 忽略：legacy 行缺失或写失败都不该让登出失败
+            }
+          },
+        },
+      },
+      user: {
+        create: {
+          // R44/R45：经 better-auth 建用户的路径（现为 GitHub OAuth）创建用户后，
+          // 把用户镜像进复数 users 表——否则 isSessionRevoked 在 users 表查无此人、
+          // 恒判吊销，OAuth 用户登录后处处 401。尽力而为：失败不否决登录。
+          // email_verified：OAuth 邮箱由 provider 核验，镜像行记 1（与
+          // upsertOauthUser 既有行为一致）。
+          after: async (user) => {
+            try {
+              const email = typeof user.email === "string" ? user.email : null;
+              const name =
+                typeof user.name === "string" && user.name.length > 0
+                  ? user.name
+                  : (email?.split("@")[0] ?? user.id);
+              await ctx.repo.upsertOauthUser({ id: user.id, username: name, email, source: "github" });
+            } catch {
+              // 忽略：镜像失败只影响该用户的吊销核对，不否决登录
+            }
+          },
+        },
       },
     },
   };
@@ -192,10 +436,16 @@ export interface SessionGovernance {
   passwordVersion: number;
 }
 
+/**
+ * 会话读取（fail-closed）：校验 token 主体与 session 用户一致后返回治理字段，任一缺失返回 null。
+ * @param session better-auth 会话对象
+ * @param tokenSubject token 主体（防串号校验输入）
+ * @returns 治理字段或 null
+ */
 export function readSessionGovernance(
   session: {
     user?: { id?: string; email?: string | null; name?: string | null; passwordVersion?: number | null };
-    session?: { sid?: string | null; issuedAt?: number | null };
+    session?: { sid?: string | null; issuedAt?: number | Date | null };
   } | null,
   tokenSubject: string | null | undefined,
 ): SessionGovernance | null {
@@ -215,7 +465,14 @@ export function readSessionGovernance(
     email: typeof email === "string" && email.length > 0 ? email : null,
     name: typeof name === "string" && name.length > 0 ? name : null,
     sid: typeof sid === "string" && sid.length > 0 ? sid : null,
-    issuedAt: typeof issued === "number" && Number.isFinite(issued) ? issued : null,
+    // issued_at 列是 timestamp_ms：drizzle 读回 Date，JSON 层是 ISO 串，
+    // 旧客户端也可能直接传毫秒数——三者都归一化成毫秒数。
+    issuedAt:
+      issued instanceof Date
+        ? issued.getTime()
+        : typeof issued === "number" && Number.isFinite(issued)
+          ? issued
+          : null,
     passwordVersion: pv,
   };
 }

@@ -9,6 +9,11 @@
 /** 合法主机名：至少一段点分结构，禁止空白/路径/查询字符。 */
 const DOMAIN_RE = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)+$/
 
+/**
+ * 从原始字符串里提取 favicon 用域名：完整 URL 取 hostname，裸域名直接校验；超长、含非法字符或不合域名格式返回 null。
+ * @param raw 原始输入（URL 或裸域名）
+ * @returns 合法域名，无效返回 null
+ */
 export function extractFaviconHostname(raw: string | null): string | null {
   if (!raw) return null
   const value = raw.trim()

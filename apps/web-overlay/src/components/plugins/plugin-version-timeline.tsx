@@ -44,6 +44,14 @@ interface PluginVersionTimelineProps {
   onChanged?: () => void
 }
 
+/**
+ * 插件版本时间线：版本列表、版本详情、安装指定版本与回滚。
+ * @param slug 插件 slug
+ * @param currentVersion 当前版本
+ * @param installedVersion 已安装版本
+ * @param onChanged 安装 / 回滚完成后的回调
+ * @returns 版本时间线
+ */
 export function PluginVersionTimeline({ slug, currentVersion, installedVersion, onChanged }: PluginVersionTimelineProps) {
   const [versions, setVersions] = useState<HubPluginVersionItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -130,6 +138,7 @@ export function PluginVersionTimeline({ slug, currentVersion, installedVersion, 
     )
   }
 
+  // 安装指定版本：目标低于已装版本时走真实回滚接口（先删新版独有站再装旧版清单）
   const handleInstallVersion = async (targetVersion: string) => {
     setInstallingVersion(targetVersion)
     try {
@@ -199,6 +208,7 @@ export function PluginVersionTimeline({ slug, currentVersion, installedVersion, 
     void loadVersions()
   }, [loadVersions])
 
+  // 点版本查看详情：已展开时收起，否则拉取版本详情
   const handleInspect = async (ver: string) => {
     if (selectedVersion === ver && versionDetail) {
       setSelectedVersion(null)
@@ -217,6 +227,7 @@ export function PluginVersionTimeline({ slug, currentVersion, installedVersion, 
     }
   }
 
+  // 复制版本校验和：成功 2 秒后清除「已复制」态，失败弹错
   const handleCopyChecksum = async (checksum: string) => {
     const res = await copyText(checksum)
     if (res.ok) {

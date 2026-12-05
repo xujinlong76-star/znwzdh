@@ -71,6 +71,7 @@ const CONSUMER_PATHSPEC = [
   ":(exclude)**/node_modules/**",
 ];
 
+// 在仓库根目录跑 git 命令并返回标准输出
 function git(args) {
   return execFileSync("git", args, {
     cwd: ROOT,
@@ -79,6 +80,7 @@ function git(args) {
   });
 }
 
+// 跑 git 命令并按 NUL 分隔解析出去重后的规范化路径列表
 function zlist(args) {
   return git(args)
     .split("\0")
@@ -97,6 +99,7 @@ function existsAsFile(relPath) {
   }
 }
 
+// 取本次暂存的提交集（新增/复制/修改/重命名文件）
 function commitSet() {
   return zlist(["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"]);
 }
@@ -117,6 +120,7 @@ function dirtySet() {
 
 /** 索引内容在一次运行里不会变：memo 掉，闭包与依赖边都反复问同一个桶文件 */
 const committedCache = new Map();
+// 读某文件在索引里的已提交版本（带缓存）；取不到返回 null
 function readCommitted(file) {
   if (committedCache.has(file)) return committedCache.get(file);
   let text;
@@ -232,6 +236,7 @@ function grepCommittedTree(tokens) {
  * 反着一遍建图只要一次 grep（160 行再导出）+ 进程内解析，判定退化成集合查表。
  */
 let reverseReexport = null;
+// 用 git grep 在暂存区建反向再导出图：目标文件 → 再导出它的文件集合（带缓存）
 function buildReverseReexportGraph() {
   if (reverseReexport !== null) return reverseReexport;
   const reverse = new Map();
@@ -284,6 +289,7 @@ function exportersOf(producer) {
  * 命中就不用碰桶），没命中再问「消费者直接依赖的那个桶，是否（传递地）再导出了生产者」。
  */
 const directDepsCache = new Map();
+// 取某文件直接依赖的源文件集合（读索引里的提交版本，只问类型级依赖，带缓存）
 function directDepsOf(file) {
   if (directDepsCache.has(file)) return directDepsCache.get(file);
   const deps = new Set();
@@ -299,6 +305,7 @@ function directDepsOf(file) {
   return deps;
 }
 
+// 判断消费者是否依赖生产者：直接依赖命中，或经再导出闭包命中
 function dependsOn(consumer, producer) {
   const direct = directDepsOf(consumer);
   if (direct.has(producer)) return true;
@@ -307,6 +314,7 @@ function dependsOn(consumer, producer) {
   return false;
 }
 
+// 打印 HEAD 自洽性警告：只在工作区新增的字段已被提交树里的消费者引用；只报不拦，返回是否报过
 function reportHeadConsumers(orphans, skipped) {
   if (orphans.length === 0 && skipped.length === 0) return false;
   console.log(`\n⚠️ HEAD 自洽性（只报不拦）：${orphans.length} 个字段只在工作区，提交树里已有消费者在读它`);
@@ -348,6 +356,7 @@ function unstagedSourceProducers() {
     .map((f) => ({ file: f, unstagedDiff: diffs.get(f) }));
 }
 
+// 检查提交集生产者在 HEAD 里是否有消费者孤儿：环境变量可跳过，空生产者集直接返回空
 function headConsumerCheck(producers) {
   if (process.env.NAVHUB_SKIP_HEAD_CONSUMERS === "1") return { orphans: [], skipped: [] };
   if (producers.length === 0) return { orphans: [], skipped: [] };
@@ -364,9 +373,11 @@ function headConsumerCheck(producers) {
       }
       return memberMemo.get(file);
     },
+    // 在提交树里 grep 指定 token，只保留消费者文件里的命中
     grepCommitted: (tokens) => grepCommittedTree(tokens).filter((h) => CONSUMER_FILE_RE.test(h.file)),
     dependsOn,
     maxHitFiles: MAX_HIT_FILES,
+    // 记录因命中文件过多而未归因的字段名
     onSkip: (member, hitFiles) => skipped.push({ member, files: hitFiles }),
   });
   // 本次提交集里带着生产者也要报：unstaged diff 量的是「工作区 − 索引」，
@@ -404,18 +415,21 @@ function mixedWorktreeCheck(producers, dirty, commit) {
         }
         return exportMemo.get(file);
       },
+      // 在提交树里 grep 指定 token，只保留消费者文件里的命中
       grepCommitted: (tokens) => grepCommittedTree(tokens).filter((h) => CONSUMER_FILE_RE.test(h.file)),
       // 消费者必须没改过：改过的消费者由「测试 → 脏依赖」「源码伴随改动」两条判据管，
       // 这里再报一遍只会让同一处事故出现两次。
       isUnchanged: (file) => !dirty.has(file),
       dependsOn,
       maxHitFiles: MAX_HIT_FILES,
+      // 记录因命中文件过多而未归因的被删导出名
       onSkip: (name, files) => skipped.push({ name, files }),
     }),
     skipped,
   };
 }
 
+// 打印本地判定不可信警告：脏文件删掉的导出仍被未改消费者引用；只报不拦，返回是否报过
 function reportForeignRemovals(removals, skipped) {
   if (removals.length === 0 && skipped.length === 0) return false;
   console.log(
@@ -443,6 +457,7 @@ function reportForeignRemovals(removals, skipped) {
   return true;
 }
 
+// 打印源码伴随改动违规：依赖了导出签名改过但没随本次提交的源文件；允许时只警告不拦，返回是否报过
 function reportSourceCompanions(violations) {
   if (ALLOW_SOURCE) {
     console.log(
@@ -467,6 +482,10 @@ function reportSourceCompanions(violations) {
   return true;
 }
 
+/**
+ * 入口：检查暂存提交集的原子性——测试脏依赖、源码伴随改动、HEAD 消费者孤儿等；违规退出 1。
+ * 只读 git 索引与工作区状态，不改代码。
+ */
 function main() {
   const commit = commitSet();
   const tests = commit.filter((f) => TEST_FILE_RE.test(f));
@@ -476,6 +495,7 @@ function main() {
     commitSet: commit,
     readCommitted,
     exists: existsAsFile,
+    // 判断某文件在工作区是否脏（相对路径查脏集合）
     isDirty: (rel) => dirty.has(rel),
   });
 
@@ -507,6 +527,7 @@ function main() {
     commitSet: commit,
     readCommitted,
     exists: existsAsFile,
+    // 判断某文件在工作区是否脏（相对路径查脏集合）
     isDirty: (rel) => dirty.has(rel),
     changedExportsOf,
   });

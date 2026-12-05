@@ -15,7 +15,7 @@ import type { DIYPreset } from './diy-presets'
 
 export type DiyPaletteActionId = 'edit' | 'preset' | 'share' | 'import' | 'reset'
 
-export interface DiyPaletteActionDef {
+interface DiyPaletteActionDef {
   id: DiyPaletteActionId
   title: string
   description: string

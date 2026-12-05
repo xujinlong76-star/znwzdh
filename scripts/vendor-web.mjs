@@ -61,6 +61,7 @@ const refKey = REF.replace(/[^0-9a-zA-Z._-]/g, "").slice(0, 16) || "default";
 const tgz = join(ROOT, ".vendor-ns-" + refKey + ".tgz");
 const immutableRef = /^[0-9a-f]{40}$/i.test(REF);
 
+// 下载上游 tarball：fetch 最多 3 次，失败回退系统 curl（Windows 加 --ssl-no-revoke）；成功落盘后返回。
 async function downloadTarball() {
   console.log("[vendor] downloading " + url);
   for (let i = 0; i < 3; i++) {
@@ -170,6 +171,7 @@ try {
   // 无 .git 时回退（Docker 构建上下文默认排除 .git）：用 overlay 文件列表 +
   // 已知的根级手改文件推导。目标目录初始为空时跳过逻辑自然不生效。
   console.log("[vendor] no git history; deriving owned-file list from overlay");
+  // 递归收集目录下全部文件的相对路径（无 git 历史时，从 overlay 反推自有文件清单）。
   const walk = (dir, base) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const p = join(dir, entry.name);
@@ -228,6 +230,10 @@ for (const rel of [
   "src/app/api/auth/[...nextauth]/auth.ts",
   "src/app/api/auth/[...nextauth]/config.ts",
   "src/components/admin/user-nav.tsx",
+  // R58（2026-12-05 安全审计，Medium）：死代码 IconUploader——浏览器直传 GitHub，
+  // token 取自 NEXT_PUBLIC_GITHUB_TOKEN 且无任何校验，全仓零引用。首选删除；
+  // 该文件只存在于上游底座、overlay 无同名文件，须进修剪清单否则每次 vendor 都会复活。
+  "src/app/admin/navigation/components/IconUploader.tsx",
 ]) {
   const p = join(TARGET, rel);
   if (existsSync(p)) rmSync(p, { recursive: true, force: true });

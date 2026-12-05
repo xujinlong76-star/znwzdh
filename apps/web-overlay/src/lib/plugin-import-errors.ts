@@ -5,7 +5,7 @@
  * 当主文案甩给用户。需要登录时，调用方在失败行旁展示「去登录」入口。
  */
 
-export interface ImportErrorView {
+interface ImportErrorView {
   /** 主文案：给用户看的友好说明，不含技术串 */
   message: string;
   /** 补充说明：需要登录时是操作指引；其余情况是服务端原话或网络提示 */
@@ -14,6 +14,7 @@ export interface ImportErrorView {
   needsLogin: boolean;
 }
 
+// 取错误原始消息：Error 取 message，字符串原样取，对象取 message 字段，其余返回空串
 function rawMessage(err: unknown): string {
   if (err instanceof Error) return err.message || "";
   if (typeof err === "string") return err;
@@ -24,6 +25,7 @@ function rawMessage(err: unknown): string {
   return "";
 }
 
+// 取错误状态码：对象上有有限数字 status 时返回，否则 undefined
 function statusOf(err: unknown): number | undefined {
   if (err && typeof err === "object") {
     const s = (err as { status?: unknown }).status;
@@ -38,6 +40,11 @@ function isAuthFailure(status: number | undefined, raw: string): boolean {
   return /\bunauthorized\b|\bforbidden\b|未登录|没有权限|请先登录/i.test(raw);
 }
 
+/**
+ * 格式化插件导入错误：401/403 只提示先登录不透传原文；409 提示同名已存在；网络失败提示稍后重试。
+ * @param err 原始错误
+ * @returns 展示用的错误视图
+ */
 export function formatImportError(err: unknown): ImportErrorView {
   const status = statusOf(err);
   const raw = rawMessage(err).trim();

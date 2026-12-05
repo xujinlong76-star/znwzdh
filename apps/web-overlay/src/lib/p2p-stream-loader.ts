@@ -36,6 +36,7 @@ class P2PStreamCoordinator {
   private activePeersCount = 0
   private broadcastChannel: BroadcastChannel | null = null
 
+  // 构造 P2P 流协调器：建 BroadcastChannel 频道，入网时广播上线并计一个对等节点
   constructor(options: P2POptions = {}) {
     this.channelId = options.channelId || 'devops_video_p2p_mesh'
     this.enableP2P = options.enableP2P !== false
@@ -55,6 +56,7 @@ class P2PStreamCoordinator {
     }
   }
 
+  // 处理广播消息：对端加入/离开时增减活跃对等节点数，上限 maxPeers
   private handleBroadcastMessage(event: MessageEvent) {
     const data = event.data
     if (!data || !data.type) return
@@ -106,6 +108,7 @@ class P2PStreamCoordinator {
     }
   }
 
+  // 存入视频分块：缓存满时先淘汰最早的一块
   private putChunk(key: string, data: ArrayBuffer, size: number) {
     if (this.chunkCache.size >= this.chunkCacheLimit) {
       // Evict oldest
@@ -120,6 +123,7 @@ class P2PStreamCoordinator {
     })
   }
 
+  // 取 P2P 传输统计：P2P/CDN 字节数、P2P 占比、活跃对等节点数与缓存分块数
   public getStats(): P2PStats {
     const total = this.p2pBytes + this.cdnBytes
     const p2pRatio = total === 0 ? 0 : Math.round((this.p2pBytes / total) * 100) / 100
@@ -132,15 +136,18 @@ class P2PStreamCoordinator {
     }
   }
 
+  // 重置 P2P/CDN 字节统计为 0
   public resetStats(): void {
     this.p2pBytes = 0
     this.cdnBytes = 0
   }
 
+  // 清空视频分块缓存
   public clearCache(): void {
     this.chunkCache.clear()
   }
 
+  // 销毁 P2P 协调器：广播离线、关闭频道并清空分块缓存
   public destroy(): void {
     if (this.broadcastChannel) {
       try {
@@ -158,6 +165,11 @@ class P2PStreamCoordinator {
 // Global default singleton
 let defaultCoordinator: P2PStreamCoordinator | null = null
 
+/**
+ * 取全局 P2P 流协调器单例：首次调用时创建，之后复用。
+ * @param options P2P 选项
+ * @returns P2P 流协调器
+ */
 export function getP2PStreamCoordinator(options?: P2POptions): P2PStreamCoordinator {
   if (!defaultCoordinator) {
     defaultCoordinator = new P2PStreamCoordinator(options)
@@ -165,6 +177,7 @@ export function getP2PStreamCoordinator(options?: P2POptions): P2PStreamCoordina
   return defaultCoordinator
 }
 
+// 重置全局 P2P 流协调器：销毁旧实例并清掉单例
 export function resetP2PStreamCoordinator(): void {
   if (defaultCoordinator) {
     defaultCoordinator.destroy()

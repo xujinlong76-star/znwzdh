@@ -10,6 +10,7 @@
  * 与 api.test.ts 分开：鉴权是配置级开关，需要独立的服务实例。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -101,20 +102,6 @@ describe("开放模式（默认，authRequired=false）", () => {
     expect(rows[0]?.actor).toBe("api");
     expect(rows[0]?.actor_kind).toBe("anonymous");
   });
-
-  it("linucb 探针在开放模式匿名可用，但只回摘要（不回 A/b 矩阵）", async () => {
-    const res = await openApp.inject({ method: "GET", url: "/api/search/linucb?q=react" });
-    expect(res.statusCode).toBe(200);
-    const body = res.json();
-    expect(body.model).toBeUndefined();
-    expect(body.arms.exact.bNorm).toBeTypeOf("number");
-    expect(body.predictedWeights.exact).toBeTypeOf("number");
-  });
-
-  it("linucb 探针的 q 超过 256 字符返回 400", async () => {
-    const res = await openApp.inject({ method: "GET", url: "/api/search/linucb?q=" + "x".repeat(257) });
-    expect(res.statusCode).toBe(400);
-  });
 });
 
 /* ------------------------------------------------------------------ *
@@ -147,10 +134,6 @@ describe("鉴权模式：拒绝未授权访问", () => {
   it("错误格式的 Authorization 头返回 401", async () => {
     const res = await authApp.inject({ method: "GET", url: "/api/sites", headers: { authorization: "Basic abc" } });
     expect(res.statusCode).toBe(401);
-  });
-
-  it("linucb 探针无 token 返回 401（不再是 public 路由）", async () => {
-    expect((await as(null, "GET", "/api/search/linucb")).statusCode).toBe(401);
   });
 });
 
@@ -214,17 +197,6 @@ describe("鉴权模式：scope 含义（admin ⊇ write ⊇ read）", () => {
     expect((await as(readTok, "GET", "/api/storage?path=" + encodeURIComponent("src/navsphere/content/site.json"))).statusCode).toBe(200);
   });
 
-  it("linucb 探针是 admin 面：read/write 403，admin 200", async () => {
-    for (const tok of [readTok, writeTok]) {
-      const res = await as(tok, "GET", "/api/search/linucb");
-      expect(res.statusCode).toBe(403);
-      expect(res.json().error).toContain("admin");
-    }
-    const ok = await as(adminTok, "GET", "/api/search/linucb?q=react");
-    expect(ok.statusCode).toBe(200);
-    expect(ok.json().model).toBeUndefined();
-    expect(ok.json().dimension).toBe(5);
-  });
 });
 
 describe("鉴权模式：token 生命周期", () => {
@@ -698,6 +670,11 @@ describe("identity 路由收紧（鉴权开启后拒绝纯匿名调用）", () =
   it("开放模式：identity 路由与公共写入面行为不变", async () => {
     const fav = await openApp.inject({ method: "GET", url: "/api/favorites", headers: anon });
     expect(fav.statusCode).toBe(200);
+    /**
+     * R69：开放模式下匿名注册动态工具改为 401——注册是写进程级共享状态，
+     * 匿名在开放模式下名义上持全部 scope，仅凭 scope 校验拦不住匿名，
+     * 必须持 write 令牌。开放模式的正常注册路径见下一条（write 令牌）。
+     */
     const syn = await openApp.inject({
       method: "POST", url: "/api/tools/synthesize",
       payload: {
@@ -708,13 +685,30 @@ describe("identity 路由收紧（鉴权开启后拒绝纯匿名调用）", () =
         },
       },
     });
-    expect(syn.statusCode).toBe(200);
-    expect(syn.json().registered).toBe(true);
+    expect(syn.statusCode).toBe(401);
     const sig = await openApp.inject({
       method: "POST", url: "/api/p2p/signal",
       payload: { nodeId: "n-open", message: { type: "HELLO", senderId: "client-peer-open", seq: 1, timestamp: Date.now(), payload: { clock: { "client-peer-open": 2 }, siteCount: 8 } } },
     });
     expect(sig.statusCode).toBe(200);
+  });
+
+  it("开放模式：write 令牌仍可注册动态工具（R69 正例）", async () => {
+    const raw = randomBytes(32).toString("base64url");
+    await openCtx.repo.createApiToken({ name: "r69-open-write", tokenHash: hashToken(raw), scopes: "write" });
+    const syn = await openApp.inject({
+      method: "POST", url: "/api/tools/synthesize",
+      headers: { authorization: "Bearer " + raw },
+      payload: {
+        kind: "site_search",
+        siteSearchSpec: {
+          siteId: "auth-open-write", siteName: "开放模式持票",
+          searchUrlTemplate: "https://example.com/search?q={query}",
+        },
+      },
+    });
+    expect(syn.statusCode).toBe(200);
+    expect(syn.json().registered).toBe(true);
   });
 
   it("鉴权模式：identity 数据面匿名调用返回 401", async () => {
@@ -753,11 +747,20 @@ describe("identity 路由收紧（鉴权开启后拒绝纯匿名调用）", () =
     expect(sig.statusCode).toBe(401);
   });
 
-  it("鉴权模式：带有效 token 时 identity 路由与写入面可用", async () => {
+  it("鉴权模式：无密钥时普通 token 自称身份不可信（R05），运维凭据除外", async () => {
+    // R05（2026-12-05 安全审计）：持票只证明「持有某张 token」，不证明
+    // 「就是 header 里自称的那个用户」——无密钥时一张只读 token 也能自称
+    // 任意 anonId 读他人收藏/历史/金库（IDOR）。因此普通 token 在无密钥
+    // 鉴权模式下不再通过 identityTrusted；运维静态凭据（bootstrap）与
+    // owner 个人令牌的身份来自凭据本身，仍可信（见 identityTrusted 注释）。
     const raw = await mintToken("身份面", "read");
     const withToken = { ...anon, authorization: "Bearer " + raw };
-    expect((await authApp.inject({ method: "GET", url: "/api/favorites", headers: withToken })).statusCode).toBe(200);
-    expect((await authApp.inject({ method: "GET", url: "/api/vault/sync", headers: withToken })).statusCode).toBe(200);
+    expect((await authApp.inject({ method: "GET", url: "/api/favorites", headers: withToken })).statusCode).toBe(401);
+    expect((await authApp.inject({ method: "GET", url: "/api/vault/sync", headers: withToken })).statusCode).toBe(401);
+    // 运维凭据正例：bootstrap token 的身份即操作者本人，不受影响
+    const withBootstrap = { ...anon, authorization: "Bearer " + BOOTSTRAP };
+    expect((await authApp.inject({ method: "GET", url: "/api/favorites", headers: withBootstrap })).statusCode).toBe(200);
+    expect((await authApp.inject({ method: "GET", url: "/api/vault/sync", headers: withBootstrap })).statusCode).toBe(200);
     // users/sync 会写 users 表：实例 read 令牌不再能写（P0-2 身份绑定），换 write 令牌
     const identityRaw = await mintToken("身份面写", "write");
     const u = await authApp.inject({

@@ -12,7 +12,7 @@ import { planPresetInstall } from './layout-import-plan'
 import { STORAGE_KEY } from './layout-storage'
 import { backupCorruptPayload } from './workspace-storage'
 
-export interface DirectPresetInstallResult {
+interface DirectPresetInstallResult {
   report: LayoutImportReport
   /** 看板是否真的写进了 localStorage；false 时 UI 必须如实提示 */
   persisted: boolean
@@ -24,6 +24,10 @@ interface StoredWorkspace {
   boards?: Board[]
 }
 
+/**
+ * 读本机存的工作台：解析失败或结构不对返回空看板并保留原始文本（供损坏备份用）。
+ * @returns 看板列表与损坏的原始文本
+ */
 function readStoredWorkspace(): { boards: Board[]; corruptRaw: string | null } {
   let raw: string | null = null
   try {
@@ -46,6 +50,12 @@ function readStoredWorkspace(): { boards: Board[]; corruptRaw: string | null } {
   }
 }
 
+/**
+ * 直接安装小组件预设：先按注册表做安装计划，损坏的旧布局先备份再覆盖；append 追加、replace 整表替换。
+ * @param preset 预设安装输入
+ * @param mode 安装模式 append（追加）或 replace（替换），默认 append
+ * @returns 安装报告与是否已持久化
+ */
 export async function installWidgetPresetDirect(
   preset: PresetInstallInput | null | undefined,
   mode: 'append' | 'replace' = 'append',

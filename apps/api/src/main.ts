@@ -13,7 +13,7 @@ import { createContext } from "./context.ts";
 import { buildServer } from "./server.ts";
 import { registerCompression } from "./http-compression.ts";
 import { JobRunner, MAX_JOB_ATTEMPTS } from "./jobs.ts";
-import { sendWebhookAlert, ALERT_DEDUPE_WINDOW_MS } from "./alerts.ts";
+import { sendWebhookAlert, validateAlertWebhookUrl, ALERT_DEDUPE_WINDOW_MS } from "./alerts.ts";
 import { createStoreAlertDeduper } from "./alert-dedupe.ts";
 import { reconcileVideoCatalogOnBoot } from "./video-catalog-boot.ts";
 import { ensureNavigationShardsFresh } from "./storage.ts";
@@ -48,6 +48,17 @@ const jobsEnabled = process.env.NAVHUB_JOBS_ENABLED !== "0" && process.env.NAVHU
 // fire-and-forget：投递失败只返回 false，不影响任务流。
 // 去重走 system_states（多副本轮换时同一故障不会每个副本各喊一遍）。
 const alertDeduper = createStoreAlertDeduper(ctx.repo, ALERT_DEDUPE_WINDOW_MS);
+// 2026-12-05 R70：启动时校验告警 webhook（协议 + 拒绝 169.254/16 除非显式声明
+// NAVHUB_ALERT_WEBHOOK_ALLOW_LINK_LOCAL=1）。只警告不阻断启动：告警通道坏了
+// 不能把整个服务拖下水；无效 URL 在每次发送时仍会被 sendWebhookAlert 拒绝。
+if (config.alertWebhook) {
+  const checked = validateAlertWebhookUrl(config.alertWebhook, {
+    allowLinkLocal: process.env.NAVHUB_ALERT_WEBHOOK_ALLOW_LINK_LOCAL === "1",
+  });
+  if (!checked.ok) {
+    console.warn("[navhub-alert] NAVHUB_ALERT_WEBHOOK 未通过校验，任务告警投递将被拒绝", { reason: checked.reason });
+  }
+}
 const runner = jobsEnabled
   ? new JobRunner(ctx, {
       onAlert: config.alertWebhook
@@ -65,6 +76,7 @@ if (process.env.NAVHUB_VIDEO_CATALOG_RECONCILE_ON_BOOT !== "0") {
 // 导航分片启动预热与自愈：确保首次 SSR 请求即命中最新 data_version 分片，不再回落 2MB 整包读
 void ensureNavigationShardsFresh(ctx);
 
+// 优雅停机：停 Runner、等 in-flight 轮次、关服务与上下文后退出
 const shutdown = async (signal: string) => {
   app.log.info({ signal }, "正在关闭");
   try {

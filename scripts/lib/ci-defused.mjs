@@ -398,7 +398,9 @@ export function defusedWiring(source) {
   });
 }
 
+// 把登记名转成匹配正则：${{ }} 插值段当通配符，其余字符转义
 function nameToPattern(rawName) {
+  // 正则转义
   const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const parts = String(rawName ?? "").split(/\$\{\{[^}]*\}\}/);
   return new RegExp("^" + parts.map(escape).join("[0-9A-Za-z._/-]+") + "$");
@@ -424,6 +426,7 @@ export function trackedSteps(entry) {
   ];
 }
 
+// 取步骤的结果：conclusion 优先（决定是否挡住后面步骤），outcome 只作兜底；都无返回 null
 function outcomeOf(stepValue) {
   if (!stepValue || typeof stepValue !== "object") return null;
   // conclusion 优先：带 `continue-on-error: true` 的步骤 outcome=failure 而 conclusion=success，
@@ -433,6 +436,7 @@ function outcomeOf(stepValue) {
   return String(stepValue.conclusion ?? stepValue.outcome ?? "").trim() || null;
 }
 
+// 判断步骤块里是否含有指定 id 的步骤
 function hasStepId(stepBlock, id) {
   return new RegExp(`^\\s*id:\\s*${id}\\s*$`, "m").test(stepBlock);
 }
@@ -525,6 +529,7 @@ export function findDefused({ entry, conclusions, shard }) {
 export function defusedWiringProblems(jobBlock, entry) {
   const problems = [];
   const steps = splitJobSteps(stripYamlCommentLines(jobBlock));
+  // 取指定 id 步骤在步骤列表里的下标
   const indexOf = (id) => steps.findIndex((s) => hasStepId(s, id));
 
   if (!String(entry?.job ?? "").trim()) problems.push("登记表条目缺 job");
@@ -701,6 +706,7 @@ const RENDERED_ANNOTATION = /^##\[(?:warning|notice)\]/;
 /** GitHub 日志行首的时间戳（精确到 7 位小数，末尾固定 Z） */
 const LOG_TIMESTAMP = /^[\d-]{10}T[\d:.]+Z\s+/;
 
+// 从撤防账文本里读门禁总数与未跑成数；读不到返回 null
 function readCounts(text) {
   const all = /(\d+)\s*道门禁全部跑过/.exec(text);
   if (all) return { gateTotal: Number(all[1]), defused: 0 };
@@ -709,6 +715,7 @@ function readCounts(text) {
   return { gateTotal: null, defused: null };
 }
 
+// 从撤防账文本里读根因门禁 id、标签与种类；读不到返回空值
 function readBlocker(text) {
   // label 用惰性匹配：登记名里带全角括号（test-sqlite 的「根 typecheck（packages/* + apps/api）」），
   // 贪婪的 `[^（]+` 会停在第一个括号上 ⇒ 根因整条读不出来。
@@ -718,6 +725,7 @@ function readBlocker(text) {
   return { blocker: null, blockerLabel: null, blockerKind: "" };
 }
 
+// 从撤防账文本里读未跑成的步骤 id 列表；读不到返回空数组
 function readIds(text) {
   const hit = /没跑成的步骤 id：([^；\n]+)/.exec(text);
   if (!hit) return [];
@@ -737,6 +745,11 @@ function readNotApplicable(text) {
     .filter(Boolean);
 }
 
+/**
+ * 解析 CI 日志里的撤防账：门禁总数、未跑成数、根因门禁、分片不适用 id 等。
+ * @param logText 日志文本
+ * @returns 解析结果；无账文本返回 found=false 的空结果
+ */
 export function parseDefusedTrace(logText) {
   const base = {
     found: false,

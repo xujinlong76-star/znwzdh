@@ -37,10 +37,12 @@ export class ModuleErrorBoundary extends React.Component<
 > {
   state: ModuleErrorBoundaryState = { error: null, retryKey: 0 }
 
+  // 捕获到子组件错误时把错误存入 state，触发降级渲染
   static getDerivedStateFromError(error: Error): Partial<ModuleErrorBoundaryState> {
     return { error }
   }
 
+  // 子组件崩溃时只告警不阻断：崩溃被隔离为局部降级
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     // 只告警不阻断：这正是边界的意义——把崩溃变成可观测的局部降级
     console.warn(
@@ -51,10 +53,12 @@ export class ModuleErrorBoundary extends React.Component<
     )
   }
 
+  // 重试：清掉错误并递增重试键，让子树重新挂载
   private handleRetry = () => {
     this.setState((s) => ({ error: null, retryKey: s.retryKey + 1 }))
   }
 
+  // 渲染：无错误时渲染子树，出错时渲染降级卡片（重试 / 移除）
   render() {
     const { error, retryKey } = this.state
     if (!error) {

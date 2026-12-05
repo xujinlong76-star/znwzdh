@@ -58,6 +58,11 @@ export type SitesPageData = {
   failed: boolean
 }
 
+/**
+ * 按块循环取全量活跃站点目录（60s 缓存）。
+ *
+ * @returns 全量站点、总页数、是否截断与是否取数失败
+ */
 export async function loadSitesPage(): Promise<SitesPageData> {
   // 按块循环取到「不满一块」为止（见 lib/server/sites-catalog 的契约与残留风险）。
   // 旧写法是写死两块 1000，站点数超过 2000 会静默截断。
@@ -89,16 +94,24 @@ export function sitesNormalizedPage(requested: number, totalPages: number): numb
   return Math.min(Math.max(1, requested), totalPages)
 }
 
+// 站点目录页标题：第 1 页无后缀，其余页带页码。
 export function sitesPageTitle(page: number): string {
   return page <= 1 ? '全部站点目录' : `全部站点目录（第 ${page} 页）`
 }
 
+// 站点目录页描述：第 1 页与分页文案区分。
 export function sitesPageDescription(page: number): string {
   return page <= 1
     ? '按收录顺序列出本站收录的全部站点，每页 60 个，可进入详情查看简介、分类与标签。'
     : `全部站点目录第 ${page} 页，每页 60 个站点，可进入详情查看简介、分类与标签。`
 }
 
+/**
+ * 站点目录渲染组件：分页切片 + 结构化数据（仅第 1 页）。
+ *
+ * @param requested 请求页码
+ * @param data loadSitesPage 取回的全量目录数据
+ */
 export async function SitesDirectory({ requested, data }: { requested: number; data: SitesPageData }) {
   const { all, totalPages, truncated, failed } = data
   // 归一只认 sitesNormalizedPage 这一处：路由的 canonical/308 与这里的渲染必须同值，

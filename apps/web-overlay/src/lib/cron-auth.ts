@@ -14,14 +14,20 @@
  */
 import { createHash, timingSafeEqual } from 'node:crypto'
 
-export type CronAuthResult =
+type CronAuthResult =
   | { ok: true }
   | { ok: false; status: 401 | 503; error: string }
 
+// 对字符串做 SHA-256 摘要（供定时任务密钥比对用）
 function digest(value: string): Buffer {
   return createHash('sha256').update(value, 'utf8').digest()
 }
 
+/**
+ * 校验定时任务请求的 Bearer 密钥：密钥未配置时直接 503（fail-closed），比对用 SHA-256 + 恒定时间比较防时序攻击。
+ * @param request 待校验的请求
+ * @returns ok 为 true 表示通过，否则带状态码与原因
+ */
 export function requireCronSecret(request: Request): CronAuthResult {
   const cronSecret = (process.env.CRON_SECRET || process.env.INTERNAL_JOB_TOKEN || '').trim()
 

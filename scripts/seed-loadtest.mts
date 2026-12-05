@@ -56,6 +56,7 @@ export function assertSafeLoadTestDb(
   return target;
 }
 
+// 解析 --sites 目标站点数：默认 10000，必须是 ≥100 的整数。
 function parseSites(argv: string[]): number {
   const index = argv.indexOf("--sites");
   if (index === -1) return 10_000;
@@ -66,6 +67,8 @@ function parseSites(argv: string[]): number {
   return value;
 }
 
+// 压测库播种入口：按 --sites 生成站点写入 NAVHUB_SQLITE_PATH。
+// --fresh 会先删目标库文件（路径须过安全检查才允许删）。
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   if (argv.includes("--help") || argv.includes("-h")) {

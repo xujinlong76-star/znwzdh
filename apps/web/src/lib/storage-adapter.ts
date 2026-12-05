@@ -72,6 +72,7 @@ export class StorageError extends Error {
    */
   readonly unreachable: boolean;
 
+  // 存储错误的构造：错误名固定为 StorageError，附状态码与是否不可达标记
   constructor(message: string, status?: number, unreachable = false) {
     super(message);
     this.name = "StorageError";
@@ -80,6 +81,11 @@ export class StorageError extends Error {
   }
 }
 
+/**
+ * 按 STORAGE_ADAPTER 环境变量解析存储后端类型。
+ * @param env 环境变量表，默认 process.env
+ * @returns github/http/sqlite 三者之一；非法值抛 StorageError
+ */
 export function resolveAdapterKind(env: Record<string, string | undefined> = process.env): StorageAdapterKind {
   const raw = (env.STORAGE_ADAPTER ?? "http").toLowerCase();
   if (raw === "github" || raw === "http" || raw === "sqlite") return raw;
@@ -210,10 +216,16 @@ function warnIfNavigationNearCacheLimit(path: string, data: unknown): void {
   }
 }
 
+// 判断该 URL 是否豁免 Data Cache（超限大文档须实时读）
 function isDataCacheExempt(url: string): boolean {
   return DATA_CACHE_EXEMPT_FILES.some((name) => url.includes(name));
 }
 
+/**
+ * 创建 HTTP 存储适配器：读写走中枢 /api/storage，读请求进 Data Cache，连接级故障触发熔断冷静期。
+ * @param opts 适配器选项（中枢地址、fetch 实现、超时、冷静期、缓存秒数与标签）
+ * @returns HTTP 存储适配器
+ */
 export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
   const base = opts.baseUrl.replace(/\/$/, "");
   const doFetch = opts.fetchImpl ?? fetch;
@@ -289,6 +301,7 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
     return h;
   };
 
+  // HTTP 适配器的核心请求：读进 Data Cache（可按标签失效），连接级故障跳闸熔断，非 2xx 与非法 JSON 抛 StorageError
   async function call(
     url: string,
     init: RequestInit,
@@ -349,6 +362,7 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
 
   return {
     kind: "http",
+    // HTTP 适配器读文件：GET 中枢存储接口，按路径打标签供写侧定点失效
     async read(path: string) {
       throwIfCoolingDown();
       // 每个内容路径一个独立标签：写侧按同一标签 revalidateTag，
@@ -361,6 +375,7 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
       warnIfNavigationNearCacheLimit(path, data);
       return data;
     },
+    // HTTP 适配器写文件：PUT 中枢存储接口，带提交信息与乐观并发版本号
     async write(path: string, content: string, message: string, writeOpts?: StorageWriteOptions) {
       throwIfCoolingDown();
       const body = JSON.stringify({
@@ -377,6 +392,7 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
       const res = (await call(base + "/api/storage", { method: "PUT", body })) as { note?: string; version?: number };
       return { ok: true, note: res?.note, version: res?.version };
     },
+    // HTTP 适配器读版本号：必须实时读（noStore），吃缓存会让客户端拿旧版本去写
     async version(path: string) {
       throwIfCoolingDown();
       // 版本号必须实时：它是乐观并发的判据，吃缓存会让客户端拿旧版本去写、白撞 409
@@ -405,12 +421,18 @@ export interface GithubAdapterOptions {
   fetchImpl?: typeof fetch;
 }
 
+/**
+ * 创建 GitHub 存储适配器：读写走 GitHub Contents API，写时带最新 sha，sha 冲突最多重试 3 次。
+ * @param opts 适配器选项（仓库 owner/repo、分支、读令牌与写令牌获取器）
+ * @returns GitHub 存储适配器
+ */
 export function createGithubAdapter(opts: GithubAdapterOptions): StorageAdapter {
   const doFetch = opts.fetchImpl ?? fetch;
   const branch = opts.branch ?? "main";
 
   return {
     kind: "github",
+    // GitHub 适配器读文件：Contents API 取原始内容；404 返回空结构而不是抛错
     async read(path: string) {
       const url = "https://api.github.com/repos/" + opts.owner + "/" + opts.repo + "/contents/" + path + "?ref=" + branch;
       const res = await doFetch(url, {
@@ -428,6 +450,7 @@ export function createGithubAdapter(opts: GithubAdapterOptions): StorageAdapter 
           void res.body?.cancel().catch(() => { /* 连接已断开，无需处理 */ }); throw new StorageError("GitHub 读取失败 " + res.status + "：" + path, res.status); }
       return res.json();
     },
+    // GitHub 适配器写文件：取最新 sha 后提交 base64 内容，sha 冲突时指数退避重试
     async write(path: string, content: string, message: string) {
       const token = await opts.getWriteToken();
       if (!token) throw new StorageError("未登录，无法写入 GitHub 仓库");
@@ -488,10 +511,12 @@ export function createSqliteAdapter(load: () => Promise<{
 }>): StorageAdapter {
   return {
     kind: "sqlite",
+    // 懒加载适配器读文件：按需 import 存储模块后转发
     async read(path: string) {
       const mod = await load();
       return mod.readStoragePath(path);
     },
+    // 懒加载适配器写文件：按需 import 存储模块后转发
     async write(path: string, content: string) {
       const mod = await load();
       return mod.writeStoragePath(path, content);

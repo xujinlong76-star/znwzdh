@@ -26,6 +26,7 @@ const TooltipCloseContext = React.createContext<() => void>(() => {})
 
 type TooltipRootProps = React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Root>
 
+// 提示气泡：支持受控与非受控打开态
 const Tooltip = ({ open: controlledOpen, onOpenChange, children, ...props }: TooltipRootProps) => {
   const [internalOpen, setInternalOpen] = React.useState(false)
   const isControlled = controlledOpen !== undefined

@@ -127,6 +127,11 @@ interface DataOverviewSummary {
   llmConfig: { exists: boolean }
 }
 
+/**
+ * 我的数据页：数据概览、导出备份与导入恢复。
+ *
+ * 数据来源：客户端取数据概览；备份导入在本地解析后写回服务端。
+ */
 export default function MeDataPage() {
   const { toast } = useToast()
   const [state, setState] = useState<ViewState>('loading')

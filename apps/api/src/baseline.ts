@@ -155,6 +155,7 @@ export function collectFileSites(data: unknown): Array<{ id: string; title: stri
 export async function syncMovedSiteUrls(
   ctx: AppContext,
   navData: unknown,
+  // 默认日志输出到控制台
   log: (line: string) => void = (line) => console.info(line),
 ): Promise<UrlSyncResult> {
   const fileSites = collectFileSites(navData);
@@ -215,10 +216,12 @@ export function resolveBaselineFile(name: string, dirs: string[] = baselineConte
   return null;
 }
 
+// 读 JSON 文件并解析，文件不存在或格式非法时抛错
 function readJsonFile(path: string): unknown {
   return JSON.parse(readFileSync(path, "utf8"));
 }
 
+// 统计未删除站点的行数
 async function countExistingSites(ctx: AppContext): Promise<number> {
   const rows = (await ctx.repo.raw("SELECT COUNT(*) AS n FROM sites WHERE deleted_at IS NULL")) as unknown as Array<{
     n: number;
@@ -233,6 +236,7 @@ async function countExistingSites(ctx: AppContext): Promise<number> {
  */
 export async function runBaselineImport(
   ctx: AppContext,
+  // 默认日志输出到控制台
   log: (line: string) => void = (line) => console.info(line),
   opts: { dirs?: string[] } = {},
 ): Promise<BaselineImportResult> {

@@ -19,7 +19,7 @@ export const PRERENDER_CONFIDENCE_THRESHOLD = 0.82;
 export const PREFETCH_CONFIDENCE_THRESHOLD = 0.45;
 export const TRAJECTORY_HIT_LOG_KEY = 'trajectory-hit-log';
 
-export type SandboxCandidatePath = {
+type SandboxCandidatePath = {
   path: string;
   label: string;
   confidence: number;
@@ -43,6 +43,12 @@ export const SANDBOX_CANDIDATE_PATHS: SandboxCandidatePath[] = [
 // 不可命中，永远进不了规则。
 export const SANDBOX_TARGET_PATHS = SANDBOX_CANDIDATE_PATHS.slice(0, 3);
 
+/**
+ * 把沙箱候选路径拼成绝对 URL 候选（origin 为空时保留相对路径）。
+ * @param paths 沙箱候选路径（含置信度与预计抵达毫秒）
+ * @param origin 站点根地址
+ * @returns 绝对 URL 候选列表
+ */
 export function toAbsoluteCandidates(
   paths: SandboxCandidatePath[],
   origin: string,
@@ -54,13 +60,20 @@ export function toAbsoluteCandidates(
   }));
 }
 
-export type CompiledRules = ReturnType<typeof compileSpeculationRules>;
+type CompiledRules = ReturnType<typeof compileSpeculationRules>;
 
 export type RuleAction = 'prerender' | 'prefetch' | 'below-threshold' | 'blocked';
 
+/**
+ * 按编译后的规则给候选 URL 定动作：不安全先拦截，命中预渲染/预取规则组，否则低于阈值。
+ * @param url 候选 URL
+ * @param compiled 编译后的预取规则
+ * @returns 预渲染、预取、被拦截或低于阈值
+ */
 export function classifyCandidate(url: string, compiled: CompiledRules): RuleAction {
   if (!isSafeForSpeculation(url)) return 'blocked';
   if (!compiled) return 'below-threshold';
+  // 该 URL 是否在给定的规则组里
   const inGroup = (groups?: { urls: string[] }[]) =>
     (groups ?? []).some((group) => group.urls.includes(url));
   if (inGroup(compiled.prerender)) return 'prerender';
@@ -68,6 +81,11 @@ export function classifyCandidate(url: string, compiled: CompiledRules): RuleAct
   return 'below-threshold';
 }
 
+/**
+ * 取规则动作的展示文案：prerender/prefetch 原样返回，拦截与低于阈值给中文。
+ * @param action 规则动作
+ * @returns 展示文案
+ */
 export function ruleActionLabel(action: RuleAction): string {
   if (action === 'prerender') return 'prerender';
   if (action === 'prefetch') return 'prefetch';
@@ -82,6 +100,13 @@ export function computeHitConfidence(cosTheta: number, speed: number): number {
   return Math.min(1, Math.max(0, raw));
 }
 
+/**
+ * 算鼠标移动向量与指向目标的余弦夹角：速度或距离为 0 时返回 0。
+ * @param from 起点坐标
+ * @param vector 移动向量（含速度）
+ * @param centre 目标中心坐标
+ * @returns 余弦值（-1 到 1）
+ */
 export function computeCosTheta(
   from: { x: number; y: number },
   vector: { vx: number; vy: number; speed: number },
@@ -94,7 +119,7 @@ export function computeCosTheta(
   return (vector.vx * dx + vector.vy * dy) / (vector.speed * dist);
 }
 
-export type HitEvaluation = {
+type HitEvaluation = {
   hit: boolean;
   confidence: number;
   etaMs: number;
@@ -131,6 +156,11 @@ export function evaluateTrajectoryHit(args: {
   return { ...base, hit: true, reason: '命中：速度、夹角、距离、抵达四项条件全部满足' };
 }
 
+/**
+ * 取一组数值的中位数：空数组返回 0。
+ * @param values 数值数组
+ * @returns 中位数
+ */
 export function median(values: number[]): number {
   if (values.length === 0) return 0;
   const sorted = [...values].sort((a, b) => a - b);

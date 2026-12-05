@@ -180,6 +180,11 @@ export function heuristicCategory(text: string, titleHint?: string): string {
   return best.category;
 }
 
+/**
+ * 启发式标签：命中规则关键词（≥2 字）再加文本里的拉丁词，最多 8 个。
+ * @param text 待打标签的文本（通常是标题 + 描述 + 网址）
+ * @returns 去重后的标签列表
+ */
 export function heuristicTags(text: string): string[] {
   const lower = text.toLowerCase();
   const out = new Set<string>();
@@ -248,6 +253,12 @@ export interface EnrichOptions {
   deadlineAt?: number;
 }
 
+/**
+ * 富化一个 URL：抓取 → 抽元数据 → LLM 生成（可选）→ 启发式降级。
+ * @param rawUrl 待富化的网址
+ * @param options LLM 配置、抓取防护、已知类目、是否仅启发式等
+ * @returns 富化结果：标题、描述、标签、类目、来源标注与告警
+ */
 export async function enrichUrl(rawUrl: string, options: EnrichOptions = {}): Promise<EnrichmentResult> {
   const warnings: string[] = [];
   let httpStatus: number | null = null;
@@ -382,6 +393,7 @@ export async function enrichUrl(rawUrl: string, options: EnrichOptions = {}): Pr
   };
 }
 
+// 取 URL 的主机名；解析失败时原样返回输入。
 function hostnameOf(u: string): string {
   try { return new URL(u).hostname; } catch { return u; }
 }
@@ -403,6 +415,7 @@ export function constrainCategoryToWhitelist(
 ): string | null {
   if (!knownCategories || knownCategories.length === 0) return raw ?? null;
   if (!raw) return null;
+// 归一化类目名：去掉全部空白并转小写，用于白名单比对。
   const norm = (s: string) => s.replace(/\s+/g, "").toLowerCase();
   const target = norm(raw);
   if (!target) return null;
@@ -448,6 +461,7 @@ async function tryLlm(
   // 包裹内容并剔除定界符本身；③ 类目只接受 knownCategories 的精确/包含匹配，
   // 不命中则留 null 交给提案流程（不自动建树）。
   const DELIM = "<<<UNTRUSTED_PAGE_CONTENT>>>";
+// 剔掉文本里的不可信内容定界符，防止页面伪造定界符逃逸。
   const stripDelim = (s: string) => s.split(DELIM).join("");
 
   const system = [

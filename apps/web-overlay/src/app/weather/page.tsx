@@ -15,6 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
+// 天气路由页：渲染天气视图。
 export default function WeatherRoutePage() {
   return <WeatherPage />
 }

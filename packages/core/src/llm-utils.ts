@@ -40,6 +40,11 @@ export interface LlmConfig {
   fallbacks: LlmProvider[];
 }
 
+/**
+ * 把解析后的 LLM 配置补齐为完整 LlmConfig：缺失项填默认值（超时 20 秒、思考开启等）。
+ * @param resolved 解析后的 LLM 配置
+ * @returns 补齐后的完整配置
+ */
 export function enrichLlmOf(resolved: ResolvedLlm): LlmConfig {
   const base: LlmConfig = {
     baseUrl: resolved.provider.baseUrl,

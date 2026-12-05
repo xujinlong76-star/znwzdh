@@ -52,7 +52,7 @@ export const loadBrandName = cache(async (): Promise<string> => {
   }
 })
 
-export interface PageShareMetadata {
+interface PageShareMetadata {
   openGraph: {
     type: 'website'
     siteName: string

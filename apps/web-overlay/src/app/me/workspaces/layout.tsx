@@ -11,6 +11,7 @@ export const metadata: Metadata = {
   description: '个人与团队空间、成员角色与权限管理。',
 }
 
+// 工作空间布局：透传子内容。
 export default function WorkspacesLayout({ children }: { children: React.ReactNode }) {
   return children
 }

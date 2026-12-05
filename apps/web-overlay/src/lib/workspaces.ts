@@ -16,7 +16,7 @@ import type { DaypartWorkspaceId } from '@/lib/daypart'
 
 export type WorkspaceId = DaypartWorkspaceId
 
-export interface WorkspaceConfig {
+interface WorkspaceConfig {
   id: WorkspaceId
   label: string
   icon: ComponentType<{ className?: string }>

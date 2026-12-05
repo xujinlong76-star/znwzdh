@@ -41,6 +41,7 @@ export interface GeneratedPlan {
   steps: Array<{ label: string; queries: string[] }>;
 }
 
+// 清洗文本：空白折叠、去首尾、截断到指定长度
 function cleanText(raw: unknown, max: number): string {
   return typeof raw === "string" ? raw.replace(/\s+/g, " ").trim().slice(0, max) : "";
 }
@@ -90,6 +91,7 @@ export function fallbackPlan(query: string): GeneratedPlan {
   };
 }
 
+// 计划转场景包：id 由查询与计划内容哈希生成
 function packOf(plan: GeneratedPlan, query: string): ScenePack {
   const id = `gen-${createHash("sha1").update(`${query}\0${JSON.stringify(plan)}`).digest("hex").slice(0, 12)}`;
   const steps: SceneStepDef[] = plan.steps.map((s) => ({
@@ -99,6 +101,7 @@ function packOf(plan: GeneratedPlan, query: string): ScenePack {
   return { id, title: plan.title, description: plan.description, intro: query, steps };
 }
 
+// 读生成缓存：过期返回 null，命中时 LRU 触碰
 function cacheGet(key: string): GeneratedScene | null {
   const hit = cache.get(key);
   if (!hit) return null;
@@ -112,6 +115,7 @@ function cacheGet(key: string): GeneratedScene | null {
   return hit.value;
 }
 
+// 写生成缓存：超容量时淘汰最旧条目
 function cacheSet(key: string, value: GeneratedScene): void {
   cache.set(key, { at: Date.now(), value });
   while (cache.size > CACHE_MAX) {
@@ -121,6 +125,7 @@ function cacheSet(key: string, value: GeneratedScene): void {
   }
 }
 
+// 按计划展开场景详情：把计划转场景包后走详情口径
 async function resolvePlan(
   ctx: AppContext,
   plan: GeneratedPlan,
@@ -130,6 +135,13 @@ async function resolvePlan(
   return detail;
 }
 
+/**
+ * 生成场景：先查缓存，未命中时调模型拆步骤，模型不可用或额度不足时降级为本地单步检索。
+ * @param ctx 应用上下文
+ * @param query 用户原话
+ * @param identity 用户身份，可为空
+ * @returns 生成的场景（含步骤计划与降级模式）
+ */
 export async function generateScene(
   ctx: AppContext,
   query: string,

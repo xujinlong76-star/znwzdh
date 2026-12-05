@@ -46,9 +46,12 @@ const CLASSES = [
   { key: "tighten", label: "可下调（低于预算 5% 以上）", action: "人工棘轮决定，脚本不自动降" },
 ];
 
+// 字节数转 KB 字符串（取整）
 const kb = (n) => (n / 1024).toFixed(0) + " KB";
+// 毫秒时间戳转 ISO 分钟精度字符串；非法值显示「不可定位」
 const iso = (ms) =>
   typeof ms === "number" && Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, 16) + "Z" : "不可定位";
+// 取报告 diff 里指定类目的行数组，非数组时返回空数组
 const rowsOf = (diff, key) => (Array.isArray(diff?.[key]) ? [...diff[key]] : []);
 
 /**
@@ -134,6 +137,7 @@ function parseArgs(argv) {
   return { from, outJson: flagValue(argv, "--out-json"), summaryFile: flagValue(argv, "--summary-file"), top };
 }
 
+// 取包体积报告：--from 读指定 JSON，否则现跑 check-bundle-budget 拿 JSON；拿不到或解析失败直接退出 1（不按 0 条降级）
 function loadReport(args) {
   if (args.from !== "") {
     const raw = readFileSync(args.from, "utf8");
@@ -163,6 +167,10 @@ function loadReport(args) {
   }
 }
 
+/**
+ * 入口：取包体积报告并渲染成 Markdown 账，写到 --outJson 与 Step Summary（未指定则打印）。
+ * 只写报告输出，不改源码与预算配置。
+ */
 function main() {
   const args = parseArgs(process.argv.slice(2));
   const report = loadReport(args);

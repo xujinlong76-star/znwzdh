@@ -8,6 +8,12 @@ function hasNestedQuantifierRisk(pattern: string): boolean {
   return /\([^()]*[+*\}][^()]*\)\s*(?:[+*?]|\{\d+)/.test(pattern);
 }
 
+/**
+ * 解析正则表达式查询（显式 regex: 前缀或 /pattern/flags 形式），即时校验语法并可对测试文本求值；
+ * 嵌套量词 + 长文本时阻断求值防 ReDoS。
+ * @param input 查询串
+ * @returns 正则检测结果；格式不符返回 null
+ */
 export function tryParseRegex(input: string): SpeculativeIntentResult | null {
   const trimmed = input.trim();
   // 长度上限：防止在搜索框逐击键执行超长正则导致主线程卡死（DoS）

@@ -30,6 +30,9 @@ interface HarvestPolicyDialogProps {
   onSave: (policy: VideoHarvestPolicy) => Promise<void>
 }
 
+/**
+ * 视频采集策略弹窗：开关、关键词、平台与数量上下限；越界值保存时夹取。
+ */
 export function HarvestPolicyDialog({
   open,
   onOpenChange,
@@ -49,6 +52,7 @@ export function HarvestPolicyDialog({
   const [autoReplaceOutdated, setAutoReplaceOutdated] = useState(policy?.autoReplaceOutdated ?? true)
   const [saving, setSaving] = useState(false)
 
+  // 勾选/取消勾选一个采集平台，至少保留一个
   const togglePlatform = (plat: VideoPlatformType) => {
     setSelectedPlatforms((prev) =>
       prev.includes(plat)
@@ -59,6 +63,7 @@ export function HarvestPolicyDialog({
     )
   }
 
+  // 校验并 clamp 数值后保存采集策略
   const handleSave = async () => {
     setSaving(true)
     try {

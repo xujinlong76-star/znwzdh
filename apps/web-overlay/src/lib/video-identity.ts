@@ -15,7 +15,7 @@
  * 任何需要「这条视频是不是已经在库里」的地方都必须用它，不要再各自拼。
  */
 
-export interface VideoIdentitySource {
+interface VideoIdentitySource {
   type?: string
   bvid?: string
   videoId?: string

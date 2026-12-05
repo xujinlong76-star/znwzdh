@@ -24,12 +24,20 @@ interface VideoMindmapViewProps {
   videoTitle: string
 }
 
+/**
+ * 视频知识脑图：概念节点树，支持搜索、折叠与导出 Markdown。
+ * @param rootNode 根节点
+ * @param onSeek 跳到指定秒数
+ * @param videoTitle 视频标题
+ * @returns 知识脑图
+ */
 export function VideoMindmapView({ rootNode, onSeek, videoTitle }: VideoMindmapViewProps) {
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set())
   const [searchQuery, setSearchQuery] = useState('')
 
   const allNodes = useMemo(() => flattenMindMap(rootNode), [rootNode])
 
+  // 折叠 / 展开脑图节点
   const toggleCollapse = (id: string) => {
     setCollapsedIds(prev => {
       const next = new Set(prev)
@@ -42,7 +50,9 @@ export function VideoMindmapView({ rootNode, onSeek, videoTitle }: VideoMindmapV
     })
   }
 
+  // 展开全部脑图节点
   const expandAll = () => setCollapsedIds(new Set())
+  // 折叠全部有子节点的脑图节点
   const collapseAll = () => {
     const ids = new Set<string>()
     allNodes.forEach(n => {
@@ -51,6 +61,7 @@ export function VideoMindmapView({ rootNode, onSeek, videoTitle }: VideoMindmapV
     setCollapsedIds(ids)
   }
 
+  // 导出脑图为 Markdown 文件
   const handleExportMarkdown = () => {
     const md = exportMindMapAsMarkdown(rootNode)
     const blob = new Blob([md], { type: 'text/markdown' })
@@ -62,6 +73,7 @@ export function VideoMindmapView({ rootNode, onSeek, videoTitle }: VideoMindmapV
     URL.revokeObjectURL(url)
   }
 
+  // 渲染脑图节点：不匹配搜索且无子节点时不渲染
   const renderNode = (node: MindMapNode, depth = 0) => {
     const isCollapsed = collapsedIds.has(node.id)
     const hasChildren = node.children && node.children.length > 0

@@ -12,6 +12,7 @@ type SqliteLike = {
   prepare: (sql: string) => { run: (...args: unknown[]) => unknown; all: (...args: unknown[]) => unknown[] };
 };
 
+// 取仓库的 SQLite 句柄；非 SQLite 方言返回 null
 function sqliteOf(repo: Repository): SqliteLike | null {
   const db = repo.db as unknown as { dialect?: string; sqlite?: SqliteLike };
   return db.dialect === "sqlite" && db.sqlite ? db.sqlite : null;
@@ -32,6 +33,12 @@ export interface StoredGeneratedScene {
   createdAt: number;
 }
 
+/**
+ * 保存 AI 生成的场景包：只存步骤与检索词，不存站点快照。
+ * @param repo 仓库
+ * @param input 查询、计划、模式与创建者
+ * @returns 新场景 id
+ */
 export async function saveGeneratedScene(
   repo: Repository,
   input: { query: string; plan: GeneratedPlan; mode: "ai" | "local"; createdBy?: string | null },
@@ -63,6 +70,7 @@ export async function saveGeneratedScene(
   return id;
 }
 
+// 解析存下的步骤 JSON：非法或空步骤返回 null
 function parsePlan(raw: Record<string, unknown>): GeneratedPlan | null {
   try {
     const steps = JSON.parse(String(raw.steps ?? "[]")) as unknown;
@@ -87,6 +95,12 @@ function parsePlan(raw: Record<string, unknown>): GeneratedPlan | null {
   }
 }
 
+/**
+ * 按 id 取已保存的生成场景：行不存在或计划非法返回 null。
+ * @param repo 仓库
+ * @param id 场景 id
+ * @returns 已保存场景或 null
+ */
 export async function getGeneratedScene(repo: Repository, id: string): Promise<StoredGeneratedScene | null> {
   let row: Record<string, unknown> | undefined;
   const sqlite = sqliteOf(repo);

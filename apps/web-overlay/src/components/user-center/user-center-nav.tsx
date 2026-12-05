@@ -90,6 +90,10 @@ const NOTIFICATION_ENTRY = {
   label: '通知',
 } as const
 
+/**
+ * 个人中心导航：各分区入口，含成长小红点与未读通知数。
+ * @returns 个人中心导航
+ */
 export function UserCenterNav() {
   const pathname = usePathname() || '/me'
   const identityState = useIdentityReady()
@@ -100,6 +104,7 @@ export function UserCenterNav() {
   // （lib/growth，localStorage），只在客户端 effect 里读，不碰 SSR。
   const [growthAlert, setGrowthAlert] = useState(false)
   useEffect(() => {
+    // 刷新成长小红点：有未领宝箱或待办每日任务时显示
     const refresh = () => {
       try {
         const profile = loadGrowthProfile()

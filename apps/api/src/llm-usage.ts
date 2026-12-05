@@ -144,6 +144,7 @@ export async function sleepAbortable(ms: number, signal?: AbortSignal): Promise<
   if (ms <= 0) return !signal?.aborted;
   if (signal?.aborted) return false;
   return await new Promise<boolean>((resolve) => {
+    // 中断时清定时器并返回 false
     const onAbort = () => {
       clearTimeout(timer);
       resolve(false);

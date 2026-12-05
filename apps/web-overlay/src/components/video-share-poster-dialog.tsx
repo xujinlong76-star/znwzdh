@@ -16,6 +16,16 @@ interface VideoSharePosterDialogProps {
   videoId: string
 }
 
+/**
+ * 视频分享海报弹窗：带时间戳的分享链接与海报下载。
+ * @param open 是否打开
+ * @param onOpenChange 开关变化回调
+ * @param videoTitle 视频标题
+ * @param videoAuthor 视频作者
+ * @param currentSec 当前秒数
+ * @param videoId 视频 id
+ * @returns 分享海报弹窗
+ */
 export function VideoSharePosterDialog({
   open,
   onOpenChange,
@@ -32,6 +42,7 @@ export function VideoSharePosterDialog({
     ? `${window.location.origin}/videos/player?id=${encodeURIComponent(videoId)}&t=${currentSec}`
     : `/videos/player?id=${videoId}&t=${currentSec}`
 
+  // 复制带时间戳的分享链接：写入成功才显示「已复制」
   const handleCopyLink = () => {
     void copyText(shareLink).then((result) => {
       if (!result.ok) return
@@ -40,6 +51,7 @@ export function VideoSharePosterDialog({
     })
   }
 
+  // 下载视频分享海报 SVG 文件
   const handleDownloadPoster = () => {
     const a = document.createElement('a')
     a.href = ogUrl

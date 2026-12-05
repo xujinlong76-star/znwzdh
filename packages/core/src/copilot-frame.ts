@@ -44,6 +44,7 @@ export interface CopilotDoneFrame {
 
 export type CopilotFrame = CopilotDeltaFrame | CopilotReasoningFrame | CopilotDoneFrame;
 
+// 是否为合法的 Copilot 帧类型（delta/reasoning/done）
 export function isCopilotFrameType(value: unknown): value is CopilotFrameType {
   return typeof value === "string" && (COPILOT_FRAME_TYPES as readonly string[]).includes(value);
 }

@@ -30,6 +30,7 @@ import {
   setupSseStream,
 } from "./shared.ts";
 
+// 注册任务路由：任务 CRUD / 取消 / 重试 / 剪枝、通知投递与 SSE 事件流
 export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -93,7 +94,7 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       /**
        * 路由级别只能标一个 scope，而这条路由下既有常规巡检也有不可逆操作。
        * 破坏性 kind 在这里二次判权：write 令牌入队恢复/清空/真删 → 403。
-       * 开放模式下匿名身份持有全部 scope，个人/NAS 部署行为不变。
+       * 开放模式下匿名等同管理员权限，个人/NAS 部署行为不变。
        */
       const requiredScope = jobEnqueueScope(parsed.data.kind, payload.payload);
       if (!scopeSatisfies(req.auth.scopes, requiredScope)) {
@@ -342,6 +343,7 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
 
     let cleaned = false;
     let heartbeat: NodeJS.Timeout | null = null;
+    // 清理 SSE 流：清心跳、摘事件监听（幂等）
     const cleanup = () => {
       if (cleaned) return;
       cleaned = true;
@@ -352,6 +354,7 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       jobEventBus.off("job", onJob);
     };
 
+    // 全量任务事件下发：写 SSE 事件帧，写失败时清理流
     const onJob = (payload: JobEventPayload) => {
       try {
         reply.raw.write(`event: job\ndata: ${JSON.stringify(payload)}\n\n`);
@@ -383,6 +386,7 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
 
     let cleaned = false;
     let heartbeat: NodeJS.Timeout | null = null;
+    // 清理 SSE 流：清心跳、摘事件监听（幂等）
     const cleanup = () => {
       if (cleaned) return;
       cleaned = true;
@@ -393,6 +397,7 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       jobEventBus.off(`job:${id}`, onJobUpdate);
     };
 
+    // 单任务事件下发：写 SSE 事件帧，终态时结束流
     const onJobUpdate = (payload: JobEventPayload) => {
       try {
         reply.raw.write(`event: update\ndata: ${JSON.stringify(payload)}\n\n`);

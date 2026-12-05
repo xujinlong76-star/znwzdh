@@ -12,6 +12,10 @@ import { copyText } from '@/lib/clipboard'
 import { cn } from '@/lib/utils'
 import { useExternalLinkTarget } from '@/lib/user-preferences'
 
+/**
+ * 收藏坞小组件：收藏与最近访问双页签，各取前 6 条，支持复制链接。
+ * @returns 收藏坞小组件
+ */
 export function FavoritesDockWidget() {
   const { toast } = useToast()
   const favorites = useFavorites()
@@ -38,6 +42,7 @@ export function FavoritesDockWidget() {
   const favItems = favorites.items.slice(0, 6)
   const historyItems = recentVisits.slice(0, 6)
 
+  // 复制站点链接：阻止跳转，复制成功才提示
   const handleCopy = async (e: React.MouseEvent, href: string, title: string) => {
     e.preventDefault()
     e.stopPropagation()

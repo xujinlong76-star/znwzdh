@@ -154,6 +154,7 @@ export function normalizeBookmarkUrl(rawUrl: string): string {
   }
 }
 
+// 净化书签图标：只接受 data:image（≤64KB）与 http(s) 地址（≤2048 字符），其余返回 undefined
 function sanitizeBookmarkIcon(rawIcon: string | undefined): string | undefined {
   if (!rawIcon || typeof rawIcon !== 'string') return undefined
   const trimmed = rawIcon.trim()
@@ -186,6 +187,7 @@ const HTML_ENTITIES: Record<string, string> = {
   '&nbsp;': ' ',
 }
 
+// 单遍解 HTML 实体（&amp; &lt; &gt; &quot; &#39; &nbsp;），不做链式替换以免双重解码
 function decodeHtmlEntities(str: string): string {
   return str.replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (entity) => HTML_ENTITIES[entity] ?? entity)
 }

@@ -6,6 +6,7 @@ import {
   rowToSite,
 } from "./dialect.ts";
 
+// 近 N 天搜索热词 Top：按次数倒序
 export async function topQueries(repo: Repository, days = 30, limit = 20): Promise<Array<{ query: string; count: number }>> {
   const since = Date.now() - days * 86_400_000;
   const rows = await repo.raw(
@@ -136,6 +137,7 @@ export async function suggestableTopQueries(
   return kept.slice(0, limit);
 }
 
+// 近 N 天零结果查询 Top：按次数倒序，附最后出现时间
 export async function zeroResultQueries(repo: Repository, days = 30, limit = 20): Promise<Array<{ query: string; count: number; lastAt: number }>> {
   const since = Date.now() - days * 86_400_000;
   const rows = await repo.raw(
@@ -163,6 +165,7 @@ export async function lastRecomputeRankAt(repo: Repository): Promise<number | nu
   return t == null ? null : Number(t);
 }
 
+/** 热榜站点：只收 active + 启用 + 未删除；按 trend_score 第一、visit_count 与 popularity 决胜。 */
 export async function hotSites(repo: Repository, limit = 20): Promise<Site[]> {
   const rows = await repo.raw(
     repo.selectSitesSql() +
@@ -182,6 +185,7 @@ export async function hotSites(repo: Repository, limit = 20): Promise<Site[]> {
   return rows.map(rowToSite);
 }
 
+// 最新站点：只收 active + 启用 + 未删除，按创建时间倒序
 export async function newestSites(repo: Repository, limit = 20): Promise<Site[]> {
   const rows = await repo.raw(
     repo.selectSitesSql() +
@@ -192,6 +196,7 @@ export async function newestSites(repo: Repository, limit = 20): Promise<Site[]>
   return rows.map(rowToSite);
 }
 
+// 取某站点的持久化向量（BLOB 转 Float32Array）；没有或过短返回 null
 export async function getEmbedding(repo: Repository, siteId: string): Promise<Float32Array | null> {
   const row = (await repo.raw("SELECT vector FROM embeddings WHERE site_id = ?", [siteId]))[0];
   const raw = row?.vector;

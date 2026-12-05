@@ -323,6 +323,7 @@ function walkMd(dir, base, out) {
   }
 }
 
+// 取 docs/ 下全部 .md 文档（相对路径，已排序）
 function diskDocs() {
   const out = [];
   walkMd(DOCS_DIR, DOCS_DIR, out);
@@ -337,6 +338,7 @@ function inferStatus(rel) {
   return "historical";
 }
 
+// 构建文档索引对象：磁盘文档逐份标注来源与状态，附计数与口径说明
 function buildIndex() {
   const disk = diskDocs();
   const tracked = new Set(GIT_TRACKED_DOCS);
@@ -378,10 +380,12 @@ function buildIndex() {
   };
 }
 
+// 把索引对象序列化成带尾换行的标准 JSON 文本
 function canonicalize(obj) {
   return JSON.stringify(obj, null, 2) + "\n";
 }
 
+// 读现有索引文件：不存在返回 null，解析失败返回错误信息
 function loadExisting() {
   if (!existsSync(OUT)) return null;
   try {
@@ -391,6 +395,7 @@ function loadExisting() {
   }
 }
 
+// 检查现有索引与磁盘是否一致：未登记、已删除与计数不符都记问题
 function check() {
   const problems = [];
   const existing = loadExisting();
@@ -458,6 +463,7 @@ function check() {
   process.exit(0);
 }
 
+// 生成文档索引 JSON 并写盘（写盘操作），打印计数后退出 0
 function generate() {
   const idx = buildIndex();
   const text = canonicalize(idx);
@@ -469,6 +475,7 @@ function generate() {
   process.exit(0);
 }
 
+// 打印用法与退出码说明
 function help() {
   console.log("用法：");
   console.log("  node scripts/gen-docs-index.mjs            # 重新生成 docs/docs-index.json（默认）");

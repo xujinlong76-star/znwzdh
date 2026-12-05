@@ -5,6 +5,9 @@ import type { NavigationData, NavigationItem } from '@/types/navigation'
 
 export const runtime = 'nodejs'
 
+/**
+ * GET /api/navigation/[id]：返回单个导航项。
+ */
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -24,6 +27,10 @@ export async function GET(
   }
 }
 
+/**
+ * PUT /api/navigation/[id]：更新单个导航项（与旧值合并，id 不变）。
+ * 须管理员身份。
+ */
 export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -71,6 +78,10 @@ export async function PUT(
   }
 }
 
+/**
+ * DELETE /api/navigation/[id]：删除单个导航项。
+ * 须管理员身份。
+ */
 export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string }> }

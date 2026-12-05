@@ -14,6 +14,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 }
 
+/**
+ * 站内问答页：取 query 里的 q（最多 500 字）作初始问题。
+ */
 export default async function AskPage({
   searchParams,
 }: {

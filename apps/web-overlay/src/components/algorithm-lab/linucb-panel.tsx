@@ -58,6 +58,7 @@ import { ResultRow } from "@/app/search/search-results"
 
 const LINUCB_STORAGE_KEY = 'navhub.linucb.model.v1'
 
+// 从 localStorage 恢复 LinUCB 模型；无存档或解析失败时新建（探索系数 0.25）
 function loadStoredLinUCBModel(): LinUCBModel {
   try {
     const raw = window.localStorage.getItem(LINUCB_STORAGE_KEY)
@@ -68,6 +69,11 @@ function loadStoredLinUCBModel(): LinUCBModel {
 }
 
 
+/**
+ * LinUCB 沙箱：用上下文 bandit 模型给查询打分排序，支持奖励反馈、持久化与 A/B 对比。
+ * 模型只在本地持有，每次更新后用自增 tick 触发重算。
+ * @returns LinUCB 沙箱面板
+ */
 export function LinucbPanel() {
   /* --- 模块 1：LinUCB 状态 --- */
   const [banditQuery, setBanditQuery] = useState('vsc')
@@ -145,6 +151,7 @@ el.style.transition = "transform 300ms ease";
 el.style.transform = "";
 } abPrevTops.current.set(key, top);
 });
+// 跑一次 A/B 对比：同一检索结果分别按静态权重与 LinUCB 动态权重算 Top 3
 }, [abResult]);const runAbCompare = async () => { const q = banditQuery.trim();
 if (!q || abLoading) return;
 setAbLoading(true);

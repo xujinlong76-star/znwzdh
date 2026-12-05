@@ -171,20 +171,24 @@ async function fetchExternalSitePreviewSafe(rawUrl: string): Promise<SimilarExte
   };
 }
 
+// 解析相似范围过滤：非法值回退到 all
 function parseScope(raw: unknown): SimilarScopeFilter {
   if (raw === "same-category" || raw === "cross-category") return raw;
   return "all";
 }
 
+// 解析相似排序：非法值回退到 similarity
 function parseSort(raw: unknown): SimilarSortBy {
   if (raw === "popularity" || raw === "latency" || raw === "tags") return raw;
   return "similarity";
 }
 
+// 解析布尔查询参数："1" 或 "true" 才为真
 function parseBoolFlag(raw: unknown): boolean {
   return raw === "1" || raw === "true";
 }
 
+// 注册相似站点路由：相似站点推荐与建议（公开，30 秒快照缓存）
 export const similarRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
   let snapshotCache: CatalogSnapshot | null = null;
@@ -215,6 +219,7 @@ export const similarRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       return snapshotCache;
     }
     if (inflightSnapshot) return inflightSnapshot;
+    // 在途快照飞行：并发请求复用同一份目录快照
     inflightSnapshot = (async () => {
       const [sites, categories] = await Promise.all([
         ctx.repo.listAllSites(undefined, { facets: true }),

@@ -24,6 +24,7 @@ if (!existsSync(TSC)) {
   process.exit(1);
 }
 
+// 发现带 package.json + tsconfig.json 的包：apps 与 packages 下的 @navhub/*；--with-web/--all 时再加 navsphere；web-overlay 固定排除。
 function discoverPackages(includeWeb = false) {
   const found = [];
   for (const parent of ["apps", "packages"]) {

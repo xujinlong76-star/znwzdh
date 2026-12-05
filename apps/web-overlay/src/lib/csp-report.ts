@@ -12,7 +12,7 @@ export const PER_IP_PER_MINUTE = 60
 export const GLOBAL_PER_MINUTE = 600
 export const RATE_WINDOW_MS = 60_000
 
-export interface CspViolationSummary {
+interface CspViolationSummary {
   blockedUri: string
   violatedDirective: string
   documentUri: string
@@ -29,10 +29,12 @@ export function sanitizeUri(value: unknown, max = 200): string {
   return withoutQuery.length > max ? withoutQuery.slice(0, max) + '…' : withoutQuery
 }
 
+// 未知值转字符串：字符串直返，其余返回空串
 function asString(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
 
+// 未知值转行号：有限数字直返，其余返回 null
 function asLineNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
@@ -104,6 +106,7 @@ export class RateLimiter {
     return true
   }
 
+  // 清空 CSP 违规上报的去重缓存与全局上报记录
   reset(): void {
     this.hits.clear()
     this.global = []

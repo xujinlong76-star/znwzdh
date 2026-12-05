@@ -88,6 +88,7 @@ export type ReserveLlmQuotaResult =
   | { ok: true; reservation: LlmQuotaReservationRecord }
   | { ok: false; blocked: LlmQuotaBlock };
 
+// 转数字：非法值按 0
 function num(value: unknown): number {
   const n = typeof value === "number" ? value : Number(value);
   return Number.isFinite(n) ? n : 0;
@@ -99,6 +100,7 @@ function clampIdentity(identity: string | null | undefined): string | null {
   return identity.slice(0, 64);
 }
 
+// 正数取整，非法或非正数按 fallback
 function clampPositive(value: number, fallback: number): number {
   return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
 }

@@ -82,7 +82,7 @@ const bearer = (token: string) => ({ authorization: "Bearer " + token });
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "navhub-token-tiers-"));
   ctx = await createContext(
-    loadConfig({ ...base, sqlitePath: join(dir, "tiers.db"), identitySecret: SECRET }),
+    loadConfig({ ...base, sqlitePath: join(dir, "tiers.db"), identitySecret: SECRET , identitySignatureStrict: false /* R05 收尾（2026-12-05）：STRICT 默认已改为 true；本文件用 v1 签名，显式钉在兼容窗口。 */}),
   );
   app = await buildServer(ctx);
   await app.ready();
@@ -281,7 +281,7 @@ describe("鉴权模式：favorites 只到 read 门槛，过不了实例级 write
   beforeAll(async () => {
     gdir = mkdtempSync(join(tmpdir(), "navhub-token-tiers-gate-"));
     gctx = await createContext(
-      loadConfig({ ...base, authRequired: true, sqlitePath: join(gdir, "gate.db"), identitySecret: SECRET }),
+      loadConfig({ ...base, authRequired: true, sqlitePath: join(gdir, "gate.db"), identitySecret: SECRET , identitySignatureStrict: false /* R05 收尾（2026-12-05）：STRICT 默认已改为 true；本文件用 v1 签名，显式钉在兼容窗口。 */}),
     );
     gapp = await buildServer(gctx);
     await gapp.ready();

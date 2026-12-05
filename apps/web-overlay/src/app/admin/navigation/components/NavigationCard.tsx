@@ -40,6 +40,9 @@ interface NavigationCardProps {
   showMoveToBottom?: boolean
 }
 
+/**
+ * 单个导航项卡片：展示标题/图标，支持编辑、删除与置顶/置底。
+ */
 export function NavigationCard({ 
   item, 
   index,
@@ -92,6 +95,7 @@ export function NavigationCard({
     }
   }
 
+  // 调接口删除当前导航项，成功后刷新列表
   const handleDelete = async () => {
     try {
       const response = await fetch(`/api/navigation/${item.id}`, {

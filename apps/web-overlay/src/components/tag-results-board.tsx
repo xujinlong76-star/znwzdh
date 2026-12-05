@@ -30,6 +30,15 @@ import { SiteFavicon } from '@/components/site-favicon'
 import { SiteCard } from '@/components/site-card'
 import { EmptyState } from '@/components/ui/empty-state'
 
+/**
+ * 标签结果板：某标签下的站点列表，支持搜索过滤与重试。
+ * @param slug 标签 slug
+ * @param initialSites 初始站点
+ * @param degraded 是否降级
+ * @param initialTruncated 是否截断
+ * @param tagDescription 标签描述
+ * @returns 标签结果板
+ */
 export function TagResultsBoard({
   slug,
   initialSites,
@@ -72,6 +81,7 @@ export function TagResultsBoard({
   // 标签内即时筛选的查询也要进搜索历史（计数取当前匹配数）
   useLocalSearchRecorder(filterQuery, filteredSites.length)
 
+  // 触发标签结果重载：reloadToken +1
   const reload = () => setReloadToken((n) => n + 1)
 
   useEffect(() => {

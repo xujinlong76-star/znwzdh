@@ -47,6 +47,7 @@ export const PRESET_GRADIENTS = [
   { from: 'var(--gradient-brand-16-from)', to: 'var(--gradient-brand-16-to)', textColor: 'var(--color-on-gradient)' }, // 极夜苍穹
 ] as const
 
+// FNV-1a 哈希：算字符串的 32 位无符号哈希
 export function fnv1aHash(str: string): number {
   let hash = 2166136261
   for (let i = 0; i < str.length; i++) {
@@ -56,6 +57,7 @@ export function fnv1aHash(str: string): number {
   return hash >>> 0
 }
 
+// 按种子算确定性渐变：同一站点永远同一套配色
 export function getDeterministicGradient(seed: string): {
   from: string
   to: string
@@ -82,6 +84,7 @@ export function getDeterministicGradient(seed: string): {
   }
 }
 
+// 从站点名称提首字字母：严格取标题首个有效汉字或英文字母，不从 URL 取
 export function extractFaviconMonogram(title: string, _url?: string): string {
   const cleanTitle = (title || '').trim()
   if (cleanTitle) {
@@ -1463,7 +1466,7 @@ export const LOCAL_LOGO_MAP: Record<string, string> = Object.fromEntries(
  * light 底块（与 Ollama/SourceHut 黑标同款处理）；详情页大尺寸特判
  * 不做（宽版在 48px 内容盒里总高仅 9.2px 仍不可读，且同一站两种形象）。
  */
-export type LogoTileTone = 'light' | 'dark'
+type LogoTileTone = 'light' | 'dark'
 
 export const LOGO_TILE_MAP: Record<string, LogoTileTone> = {
   'ollama.com': 'light',
@@ -1493,6 +1496,7 @@ export const LOGO_TILE_CLASSES: Record<LogoTileTone, string> = {
   dark: 'bg-neutral-900 p-0.5 border border-border/30 rounded-xs',
 }
 
+// 按 URL 解析品牌色块：解析失败或无匹配返回 null
 export function resolveLogoTile(url?: string): LogoTileTone | null {
   if (!url || typeof url !== 'string') return null
   try {
@@ -1533,6 +1537,7 @@ const THIRD_PARTY_ICON_HOSTS = ['icon.horse', 'favicon.cc', 'yandex.st', 'favico
 /** 路径型图标服务（整站不是图标服务，只有这个路径是），按 URL 前缀拦 */
 const THIRD_PARTY_ICON_PATHS = ['https://www.google.com/s2/favicons', 'https://icons.duckduckgo.com/ip3/']
 
+// 判断图标地址是否来自第三方图标服务（Google / DuckDuckGo 等）
 function isThirdPartyIcon(value: string): boolean {
   try {
     const u = new URL(value)
@@ -1577,6 +1582,7 @@ export function isRemoteRawFavicon(value?: string | null): boolean {
 
 const RESOLVED_ICON_CACHE = new Map<string, string>()
 
+// 解析站点图标：带缓存，优先自定义图标与本地品牌图标
 export function resolveSiteIcon(
   url?: string,
   title?: string,
@@ -1592,6 +1598,7 @@ export function resolveSiteIcon(
   return resolved
 }
 
+// 解析站点图标（无缓存）：自定义图标优先，站方自有 CDN 直链不走第三方图标服务
 function resolveSiteIconUncached(
   url?: string,
   title?: string,
@@ -1816,6 +1823,7 @@ function resolveSiteIconUncached(
 const FAILED_FAVICON_TTL_MS = 5 * 60 * 1000
 const failedFaviconCache = new Map<string, number>()
 
+// 判断图标是否已知加载失败：过期后清除记录，允许重试
 export function isKnownBadIcon(src: string): boolean {
   const failedAt = failedFaviconCache.get(src)
   if (failedAt === undefined) return false
@@ -1826,10 +1834,22 @@ export function isKnownBadIcon(src: string): boolean {
   return true
 }
 
+// 记图标加载失败：记入失败缓存，带时间戳
 export function markIconFailed(src: string): void {
   failedFaviconCache.set(src, Date.now())
 }
 
+/**
+ * 站点图标：优先真实图标，失败时按标题首字渲染字母占位。
+ * @param title 站点标题
+ * @param url 站点地址
+ * @param icon 自定义图标
+ * @param useDefaultIcon 是否用默认图标
+ * @param className 追加类名
+ * @param eager 是否立即加载
+ * @param monogramSizeClassName 字母占位字号类名
+ * @returns 站点图标
+ */
 export const SiteFavicon = React.memo(function SiteFavicon({
   title = '',
   url,

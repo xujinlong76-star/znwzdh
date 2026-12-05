@@ -100,11 +100,17 @@ export function rescoreVideoItem(
   }
 }
 
+// 取已排序数组的 q 分位数（空数组返回 null）
 function percentile(sorted: number[], q: number): number | null {
   if (sorted.length === 0) return null
   return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? null
 }
 
+/**
+ * 汇总一组打分的分布：个数、最值、均值、中位数、各分位数、众数与三档通过数。
+ * @param scores 打分列表（null/undefined 会被过滤）
+ * @returns 分布汇总；空列表返回全 null 的空分布
+ */
 export function summarizeScores(scores: Array<number | null | undefined>): ScoreDistribution {
   const values = scores.filter((s): s is number => typeof s === 'number').sort((a, b) => a - b)
   if (values.length === 0) {

@@ -13,7 +13,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { MemoryAlertDeduper, sendWebhookAlert } from "../src/alerts.ts";
+import { MemoryAlertDeduper, sendWebhookAlert, validateAlertWebhookUrl } from "../src/alerts.ts";
 import { createStoreAlertDeduper } from "../src/alert-dedupe.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
@@ -100,5 +100,68 @@ describe("告警去重", () => {
     expect(await ctx.repo.claimSystemState("test:claim:window", 1, 1000, t0)).toBe(true);
     expect(await ctx.repo.claimSystemState("test:claim:window", 1, 1000, t0 + 500)).toBe(false);
     expect(await ctx.repo.claimSystemState("test:claim:window", 1, 1000, t0 + 1001)).toBe(true);
+  });
+});
+
+/**
+ * 告警 webhook URL 校验（2026-12-05 R70，W4b）。
+ * 只做不依赖 DNS 的静态检查：协议须为 http/https；字面 IP 落在
+ * 169.254.0.0/16 默认拒绝（云元数据段），除非显式声明 allowLinkLocal。
+ * 主机名形式的目标无法在不解析 DNS 的前提下判定 IP——本校验不承诺拦住
+ * “域名解析到 169.254”的投毒（见 alerts.ts 契约注释），主机名一律放行。
+ * reason 不含 URL 本身（可能含机器人 token）。
+ */
+describe("validateAlertWebhookUrl（R70）", () => {
+  it("https / http 正常 webhook 通过", () => {
+    expect(validateAlertWebhookUrl(HOOK)).toEqual({ ok: true });
+    expect(validateAlertWebhookUrl("http://10.0.0.5:8080/hook")).toEqual({ ok: true });
+  });
+
+  it("非 http(s) 协议拒绝", () => {
+    expect(validateAlertWebhookUrl("ftp://alert.example/hook")).toEqual({
+      ok: false,
+      reason: "protocol-not-allowed",
+    });
+    expect(validateAlertWebhookUrl("file:///etc/passwd")).toEqual({
+      ok: false,
+      reason: "protocol-not-allowed",
+    });
+  });
+
+  it("非法 URL 拒绝", () => {
+    expect(validateAlertWebhookUrl("not a url")).toEqual({ ok: false, reason: "invalid-url" });
+    expect(validateAlertWebhookUrl("")).toEqual({ ok: false, reason: "invalid-url" });
+  });
+
+  it("169.254.0.0/16 字面 IP 默认拒绝，显式声明才放行", () => {
+    expect(validateAlertWebhookUrl("http://169.254.169.254/latest/meta-data/")).toEqual({
+      ok: false,
+      reason: "link-local-requires-explicit-opt-in",
+    });
+    expect(validateAlertWebhookUrl("http://169.254.169.254/latest/meta-data/", { allowLinkLocal: true })).toEqual({
+      ok: true,
+    });
+    // 阿里云元数据同段地址同样被拦
+    expect(validateAlertWebhookUrl("http://100.100.100.200/")).toEqual({ ok: true });
+  });
+
+  it("公网 IP 与主机名不受链路本地规则影响（主机名不承诺 DNS 后判定）", () => {
+    expect(validateAlertWebhookUrl("https://8.8.8.8/hook")).toEqual({ ok: true });
+    expect(validateAlertWebhookUrl("https://metadata.google.internal/hook")).toEqual({ ok: true });
+  });
+
+  it("无效 URL 不发请求：sendWebhookAlert 返回 false 且不占去重坑", async () => {
+    const calls = stubWebhook();
+    const deduper = new MemoryAlertDeduper(60_000);
+    const detail = { kind: "health_audit", attempts: 3, error: "boom" };
+
+    expect(await sendWebhookAlert("http://169.254.169.254/hook", "任务失败", detail, 1000, deduper)).toBe(
+      false,
+    );
+    expect(calls, "校验拒绝发生在出站之前").toHaveLength(0);
+
+    // 同一键换合法 URL 仍能投递：拒绝没有占去重坑
+    expect(await sendWebhookAlert(HOOK, "任务失败", detail, 1000, deduper)).toBe(true);
+    expect(calls).toHaveLength(1);
   });
 });

@@ -41,6 +41,7 @@ import {
   savePlaybackPosition,
 } from '@/lib/video-playback-storage'
 
+// 读会话标记：该身份是否已在本会话内完成首次上传去重
 function readSessionFlag(identity: string): boolean {
   try {
     if (typeof window === 'undefined') return false
@@ -50,6 +51,7 @@ function readSessionFlag(identity: string): boolean {
   }
 }
 
+// 写会话标记：记下本会话已完成首次上传，下次挂载不再重跑去重上传
 function writeSessionFlag(identity: string): void {
   try {
     if (typeof window === 'undefined') return
@@ -59,6 +61,7 @@ function writeSessionFlag(identity: string): void {
   }
 }
 
+// 清会话标记：登出等场景下清除，下次挂载重新走去重上传
 function clearSessionFlag(identity: string): void {
   try {
     if (typeof window === 'undefined') return
@@ -68,7 +71,7 @@ function clearSessionFlag(identity: string): void {
   }
 }
 
-export interface HandoffCloudSync {
+interface HandoffCloudSync {
   isLoggedIn: boolean
   identity: string | null
   /** 云端断点（接力卡 cloudProgress 直传）；未登录时为空数组。 */
@@ -83,6 +86,11 @@ export interface HandoffCloudSync {
   deleteCloudProgress: (videoId: string) => void
 }
 
+/**
+ * 接力云端同步：登录后把 CRDT 漫游状态合入本机播放历史，未登录不发任何云端请求。
+ * 拉取状态只反映“读”：首次拉取完成前 loading，失败 error，之后 ready；推送失败不改此值。
+ * @returns 云端就绪态、云端播放进度与同步状态
+ */
 export function useHandoffCloudSync(): HandoffCloudSync {
   const identityReady = useIdentityReady()
   const isLoggedIn =

@@ -1,5 +1,8 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
+/**
+ * 管理后台加载骨架：指标卡片与报表占位。
+ */
 export default function AdminLoading() {
   return (
     <div className="p-6 space-y-6 animate-in fade-in duration-300">

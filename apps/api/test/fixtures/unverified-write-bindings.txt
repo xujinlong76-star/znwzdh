@@ -21,7 +21,6 @@ PUT /api/storage | 存储写入需要真实对象存储与资产二进制，在 
 DELETE /api/storage | 存储删除同上，且不可回滚
 POST /api/admin/audit/scan | 站点审计会发起外部探活，契约测试禁止出站
 POST /api/admin/audit/apply | 审计结果批量应用，破坏性更新，在 audit 用例覆盖
-POST /api/warmup | 预热会构建检索索引，耗时且非响应契约面，由 warmup 单测覆盖
 
 # —— 类目/标签治理：会改变本文件固定的类目树、标签计数与站点分面基线 ——
 POST /api/categories | 类目创建；由 categories 路由用例覆盖，本文件建类目会破坏层级断言
@@ -106,7 +105,6 @@ POST /api/account/verify-email | 需要注册时下发的一次性邮件令牌�
 POST /api/account/resend-verification | 需要「已注册未验证」状态与限流窗口，且会真发信；在 account-api.test.ts 覆盖限流与幂等回执
 POST /api/account/forgot-password | 需要已验证账号并会真发信；在 account-api.test.ts 覆盖「不泄露账号是否存在」分支
 POST /api/account/reset-password | 需要重置令牌；在 account-api.test.ts 覆盖令牌校验与改密后旧密码失效
-POST /api/account/login | 需要注册完成态与邮箱验证态；在 account-api.test.ts 覆盖 200/401/403 三支
 POST /api/me/custom-sites | 需签名身份前置状态；由 apps/api/test/me-custom-sites.test.ts 全流程用例覆盖（增删改查/排序/隔离）
 PATCH /api/me/custom-sites/{id} | 同上：me-custom-sites.test.ts 覆盖改名与跨用户 404
 DELETE /api/me/custom-sites/{id} | 同上：me-custom-sites.test.ts 覆盖删除与删后清单
@@ -118,6 +116,8 @@ POST /api/compare/snapshots/{id}/publish | compare-share-api.test.ts 用 Compari
 PATCH /api/compare/shares/{slug} | compare-share-api.test.ts 用 ComparisonShareUpdateResponse.safeParse 校验（shareView），会改变分享状态
 DELETE /api/compare/shares/{slug} | compare-share-api.test.ts 用 OkResponse.safeParse 校验删除回执，会改变分享行
 POST /api/sites/{id}/price | price-api.test.ts 用 SitePriceUpsertResponse.safeParse 校验（priceView），写库会改变站点价格状态
+POST /api/news | 快讯人工投稿需签名身份前置且写 news_items 表；在 apps/api/test/news-routes.test.ts 走真实 HTTP 校验 201 响应
+POST /api/admin/news/{id}/review | 审核流需 pending 前置与 admin 令牌；在 apps/api/test/news-routes.test.ts 走真实 HTTP 校验 approve/reject/幂等响应
 DELETE /api/sites/{id}/price | price-api.test.ts 用 SitePriceDeleteResponse.safeParse 校验删除回执（deleted 幂等）
 POST /api/sites/{id}/price/scrape | price-api.test.ts 用 PriceScrapeResponse.safeParse 校验（候选 + confirmToken + message），契约测试禁止出站抓取
 POST /api/sites/{id}/verify | verify-api.test.ts 用 SiteVerifyResponse.safeParse 校验（202 pending / 200 置灰），会发起外部探活

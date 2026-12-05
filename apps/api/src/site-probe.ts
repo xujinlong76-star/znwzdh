@@ -77,6 +77,11 @@ export function resetSiteProbeRobotsCacheForTests(): void {
 
 const robotsCache = new Map<string, { disallowed: boolean; expiresAt: number }>();
 
+/**
+ * 取某 URL 所在源的 robots.txt 地址；非法 URL 返回 null。
+ * @param rawUrl 页面 URL
+ * @returns robots.txt 地址或 null
+ */
 export function robotsUrlFor(rawUrl: string): string | null {
   try {
     const u = new URL(rawUrl);
@@ -101,6 +106,7 @@ export function isRobotsDisallowed(robotsTxt: string, path: string): boolean {
   const lines = robotsTxt.split(/\r?\n/);
   let pendingAgents: string[] = [];
   let groupApplies = false;
+  // 结算当前 UA 组：适用组按 * 或含 navhubbot 判定
   const flushGroup = () => {
     if (pendingAgents.length > 0) {
       groupApplies = pendingAgents.some(
@@ -149,6 +155,7 @@ export function isRobotsDisallowed(robotsTxt: string, path: string): boolean {
   return bestDisallow >= bestAllow;
 }
 
+// 默认 robots 判定：按源缓存 robots.txt，解析失败按允许处理
 async function defaultRobotsDisallowed(url: string): Promise<boolean> {
   let origin: string;
   let path: string;

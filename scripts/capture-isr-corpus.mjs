@@ -26,6 +26,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { fileURLToPath } from 'node:url';
 import { CONTRACT_KINDS_DEFAULT, contractFindings, sitemapEntries } from './check-isr-routes.mjs';
 
+// 取 --name=value 或 --name value 形式的命令行参数，缺失返回 undefined
 const valueOf = (name) => {
   const inline = process.argv.find((a) => a.startsWith(`--${name}=`));
   if (inline) return inline.slice(name.length + 3);
@@ -53,6 +54,7 @@ const FAMILIES = [
 
 const origin = new URL(BASE).origin;
 
+// 把真实渲染 HTML 剥到契约层：只留 head、ld+json 与 h1，并把源站域名换成占位域名；无 head 时抛错
 function stripToContract(html, path) {
   const head = (html.match(/<head>[\s\S]*?<\/head>/) ?? [''])[0];
   if (!head) throw new Error(`${path} 的响应里没有 <head>（拿到的是 JSON 或错误页？）`);
@@ -67,6 +69,7 @@ function stripToContract(html, path) {
   return kept.replace(new RegExp(`${origin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'g'), 'https://navhub.example');
 }
 
+// 生成语料文件头的生成器注释：注明来源抓取路径与保留内容
 const note = (path, base) => `<!-- 真实渲染语料（契约层变异自证用），由 scripts/capture-isr-corpus.mjs 生成。
      来源：对着 ${base} 跑起来的站点抓 ${path}，只保留 head 区块里的 title/meta/link、
      ld+json 与页面首个 H1；丢掉 dev 专属的 chunk 脚本与 preload/stylesheet 链接
@@ -79,6 +82,7 @@ const note = (path, base) => `<!-- 真实渲染语料（契约层变异自证用
  * 字节级 diff 没法用 —— 库里换了个站点、标题多一个字都会红，而那种红不是过期。
  */
 export function shape(html) {
+  // 对整页 HTML 跑正则，返回全部匹配片段
   const all = (re) => [...html.matchAll(re)].map((m) => m[0]);
   const ldTypes = all(/<script type="application\/ld\+json"[^>]*>[\s\S]*?<\/script>/g)
     .map((block) => {
@@ -122,6 +126,7 @@ export function shapeDiff(a, b) {
   return out;
 }
 
+// 取默认契约种类集合的新副本（避免调用方改到共享常量）
 const KINDS = () => new Set(CONTRACT_KINDS_DEFAULT);
 
 /**
@@ -148,6 +153,10 @@ export function verdict(html, url) {
     .join(' | ');
 }
 
+/**
+ * 入口：按 sitemap 抽样抓各族真实渲染页，剥到契约层后写成语料文件；--check 只比对不写盘。
+ * 只发 GET 请求抓本站页面，sitemap 为空或页面抓不到返回 1。
+ */
 async function main() {
   const sm = await fetch(`${BASE}/sitemap.xml`);
   if (!sm.ok) {

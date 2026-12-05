@@ -35,9 +35,9 @@ export type DedupVerdict =
   | 'private-blocked'
   | 'invalid'
 
-export type DedupOverride = 'keep-existing' | 'use-imported' | 'move-folder' | null
+type DedupOverride = 'keep-existing' | 'use-imported' | 'move-folder' | null
 
-export interface LocalExistingRef {
+interface LocalExistingRef {
   siteId: string
   title: string
   folder?: string
@@ -108,6 +108,7 @@ export interface ExecutionPlan {
 
 export type ImportMode = 'split' | 'private' | 'public'
 
+// 生成去重结论计数的空表：八种结论各 0
 function emptyCounts(): Record<DedupVerdict, number> {
   return {
     new: 0,
@@ -121,6 +122,7 @@ function emptyCounts(): Record<DedupVerdict, number> {
   }
 }
 
+// 生成去重结论分组的空表：八种结论各空数组
 function emptyGroups(): Record<DedupVerdict, DedupVerdictItem[]> {
   return {
     new: [],
@@ -134,7 +136,7 @@ function emptyGroups(): Record<DedupVerdict, DedupVerdictItem[]> {
   }
 }
 
-export interface BuildDedupReportOptions {
+interface BuildDedupReportOptions {
   mode?: ImportMode
   /** 公共库指纹数组；null = 索引不可用（dedupeUnavailable） */
   publicIndex?: string[] | null

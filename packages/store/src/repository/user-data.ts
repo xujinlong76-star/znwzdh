@@ -151,6 +151,7 @@ export interface UserDataExport {
   }>;
 }
 
+// 导出用的 LLM 配置脱敏：只留模型 / baseUrl / 超时 / JSON 模式 / 内网开关与更新时间
 function safeLlmConfig(config: UserLlmConfigRecord | null): ExportedLlmConfig | null {
   if (!config) return null;
   const p = config.provider;
@@ -167,6 +168,7 @@ function safeLlmConfig(config: UserLlmConfigRecord | null): ExportedLlmConfig | 
   };
 }
 
+/** 导出某身份的全部用户数据：用户、收藏、文件夹、历史、画像、设置、LLM 配置、插件安装、金库、快照、价格、星标、评价、工作区与事件。 */
 export async function exportUserData(repo: Repository, identity: string): Promise<UserDataExport> {
   const [user, favorites, folders, history, profile, settings, llm, installs, vault, crdtVault, snapshots, prices] = await Promise.all([
     repo.getUser(identity),

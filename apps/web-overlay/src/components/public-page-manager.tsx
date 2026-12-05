@@ -81,6 +81,7 @@ export default function PublicPageManager({
     void refresh()
   }, [refresh])
 
+  // 打开新建公开页表单：按当前文件夹预填标题与目录
   const openForm = () => {
     const folder = folders.find((f) => f.id === activeFolder)
     setTitle(folder ? folder.name : '我的导航')
@@ -92,6 +93,7 @@ export default function PublicPageManager({
     setShowForm(true)
   }
 
+  // 发布公开页：标题为空或后缀不合法先报错，否则提交发布
   const handlePublish = async () => {
     const trimmedTitle = title.trim()
     if (!trimmedTitle) {
@@ -139,6 +141,7 @@ export default function PublicPageManager({
     void refresh()
   }
 
+  // 复制公开页链接：成功 2 秒内显示「已复制」，失败显示失败态
   const handleCopy = async (page: PublicPageView) => {
     const result = await copyText(publicPageUrl(page.slug))
     if (result.ok) {
@@ -151,6 +154,7 @@ export default function PublicPageManager({
     }
   }
 
+  // 切换公开页发布 / 下架状态，失败显示错误
   const handleToggleStatus = async (page: PublicPageView) => {
     const next = page.status === 'published' ? 'unpublished' : 'published'
     setBusy(true)
@@ -164,6 +168,7 @@ export default function PublicPageManager({
     setPages((prev) => prev.map((p) => (p.slug === page.slug ? result.data : p)))
   }
 
+  // 删除公开页：第一次点只标记待确认，再点才真正删除
   const handleDelete = async (page: PublicPageView) => {
     if (confirmDelete !== page.slug) {
       setConfirmDelete(page.slug)

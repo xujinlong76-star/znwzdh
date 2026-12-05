@@ -136,7 +136,6 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "PATCH /api/public-pages/:slug",
   "PATCH /api/workspaces/:id",
   "POST /api/account/forgot-password",
-  "POST /api/account/login",
   "POST /api/account/register",
   "POST /api/account/resend-verification",
   "POST /api/account/reset-password",
@@ -277,6 +276,10 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "POST /api/scenes/submissions",
   "POST /api/me/scene-favorites",
   "DELETE /api/me/scene-favorites/:sceneId",
+  // W355 快讯 A 管道：POST /api/news → 201/401。scope:public 只表示入口公开，
+  // 处理器内 identityTrusted + requestIdentityOf 双闸，匿名一律 401；只写调用者
+  // 自己的投稿（pending），10 次/分钟限流。与 scenes/submissions 同口径。
+  "POST /api/news",
 ];
 
 /** read 级写方法：全部是计算型（AI 生成 / 诊断 / 推荐），已逐条核对无业务写入 */

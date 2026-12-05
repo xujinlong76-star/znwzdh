@@ -27,6 +27,11 @@ export const revalidate = 60
 
 const NAVIGATION_PATH = 'src/navsphere/content/navigation.json'
 
+/**
+ * 书签导入页：本地解析书签文件，服务端只取导航与分类供归类建议。
+ *
+ * 数据来源：导航文件 + loadCategories；任一失败只降级为无数据，不整页 500。
+ */
 export default async function ImportPage() {
   const [navResult, categoryResult] = await Promise.all([
     // 两者任一失败都只降级为「无数据」：导入页的本职是本地解析书签文件，

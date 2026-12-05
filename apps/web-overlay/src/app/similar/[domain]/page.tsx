@@ -11,6 +11,7 @@ import { siteOrigin } from '@/lib/seo/origin'
 
 export const revalidate = 3600
 
+// 解码域名路由参数：解码失败用原值，截断到 120 字符。
 function decodeDomainParam(raw: string): string {
   try {
     return decodeURIComponent(raw).trim().slice(0, 120)
@@ -19,6 +20,11 @@ function decodeDomainParam(raw: string): string {
   }
 }
 
+/**
+ * 相似网站页元信息：标题含目标站名与命中数。
+ *
+ * 数据来源：lookupSimilarSitesServer（5 维白盒相似度）。
+ */
 export async function generateMetadata({
   params,
 }: {
@@ -51,6 +57,11 @@ export async function generateMetadata({
   }
 }
 
+/**
+ * 相似网站服务端页：与某域名最相似的站点与平替排行。
+ *
+ * 数据来源：lookupSimilarSitesServer（Top 36）+ siteOrigin。
+ */
 export default async function SimilarDomainPage({
   params,
 }: {

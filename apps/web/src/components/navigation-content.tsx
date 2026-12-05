@@ -14,13 +14,11 @@ import { NavigationCategorySection } from '@/components/navigation-category-sect
 import { LazyMountSection } from '@/components/lazy-mount-section'
 import { HomeDIYTrigger } from '@/components/home-diy-trigger'
 import { HomeCapsuleRow } from '@/components/home-capsule-row'
-import { HomeSubtitleHint } from '@/components/home-subtitle-hint'
 import { HomeQuickDock } from '@/components/home-quick-dock'
 import type { TodayCenterTab } from '@/components/home-windows/today-center-dialog'
 import type { HomeTodayBadgeSummary } from '@/lib/home-today-summary'
 import type { HubPluginItem } from '@/lib/navhub-api'
 import { usePinnedCornerWidgets } from '@/lib/modular/pinned-widgets-store'
-import { DirectoryPillToolbar } from '@/components/directory-pill-toolbar'
 import { getHomeDiySelectionSnapshot, useHomeDIY } from '@/lib/modular/use-home-diy'
 import {
   getGridClassForCardMode,
@@ -59,6 +57,19 @@ import {
   type LayoutBlock,
   type WorkspaceBreakpointKey,
 } from '@/lib/modular/workspace-layout-v2'
+// W357 预算收口（C3 条款，总管 12-05 裁定）：这两件都是「按需出现的轻控件」，
+// 静态 import 会把它们钉进首页首屏 chunk。改为 ssr:false 动态加载——
+// 副标题条只在首次访问/搜索聚焦时出现，目录药丸只在脚本筛出 links 后出现，
+// 两者都不承担首屏骨架，所以可以延后到 chunk 到位再画。
+const HomeSubtitleHint = dynamic(
+  () => import('@/components/home-subtitle-hint').then((m) => m.HomeSubtitleHint),
+  { ssr: false, loading: () => null },
+)
+// 药丸条留在「站内目录」行内，加载期用等高占位避免行高抖动（CLS），不做骨架动画。
+const DirectoryPillToolbar = dynamic(
+  () => import('@/components/directory-pill-toolbar').then((m) => m.DirectoryPillToolbar),
+  { ssr: false, loading: () => <span className="inline-block h-6 w-32" aria-hidden="true" /> },
+)
 const BentoWorkspaceCanvas = dynamic(
   () => import('@/components/diy/bento-workspace-canvas').then((m) => m.BentoWorkspaceCanvas),
   { ssr: false, loading: () => null },
@@ -320,6 +331,22 @@ function resolveSubDropTarget(
   return { targetId: best.id, after: pointerY >= best.rect.top + best.rect.height / 2 }
 }
 
+/**
+ * 首页导航内容：分类区块、侧栏、顶栏、弹窗与批量操作的总装，承载全部首页交互。
+ * @param navigationData 导航数据
+ * @param siteData 站点数据
+ * @param directoryLinks 目录链接
+ * @param cardsPerGroup 每组首屏卡片数
+ * @param initialCategoryLimit 初始分类上限
+ * @param initialCardDisplayMode 初始卡片展示模式
+ * @param cinemaInitial 影院初始数据
+ * @param pluginItems 插件入口
+ * @param pluginSpotlight 插件精选
+ * @param todayBadge 今日徽章
+ * @param degradedCatalog 目录是否降级
+ * @param onRetryCatalog 重试目录回调
+ * @returns 首页导航内容
+ */
 export function NavigationContent({
   navigationData,
   siteData,
@@ -872,6 +899,7 @@ export function NavigationContent({
   }, [focusedQuickDrawerOpen])
 
   useEffect(() => {
+    // 分类聚焦态按键：Esc 关闭快捷抽屉，/ 或 Ctrl/Cmd+K 展开顶栏并聚焦搜索
     const onKeyDown = (e: KeyboardEvent) => {
       const active = document.activeElement as HTMLElement | null
       const inEditable = Boolean(
@@ -948,6 +976,7 @@ export function NavigationContent({
     )
   }, [navigationData.navigationItems, customCategories])
   useEffect(() => {
+    // 场景切换事件到达时切换当前工作区
     const onSceneWorkspace = (event: Event) => {
       const filter = (event as CustomEvent<{ filter?: string }>).detail?.filter
       if (filter === 'all' || filter === 'dev' || filter === 'design' || filter === 'ai' || filter === 'efficiency') {
@@ -1147,6 +1176,7 @@ export function NavigationContent({
     toast(buildBatchPinToast(newlyPinned, alreadyPinned))
   }
 
+  // 批量收录选中站点到专属分类：失败与重复如实计数，可撤销
   const handleBatchAddToCustomCategory = (categoryId: string) => {
     const usable = selectedSites.filter((site) => isSafeSiteHref(site.href))
     if (usable.length === 0) {
@@ -1193,6 +1223,7 @@ export function NavigationContent({
     clearSelection()
   }
 
+  // 批量从专属分类移除选中站点：只处理自定义分类里的条目，可撤销
   const handleBatchRemoveFromCustomCategories = () => {
     // 只处理「自定义分类里的卡片」：这些是用户自建的本地条目，删了能重建；
     // 内置站点库的条目不在这个作用域里（那是回收站/管理端的职责）。
@@ -1219,6 +1250,7 @@ export function NavigationContent({
     clearSelection()
   }
 
+  // 批量导出选中站点为 Markdown 并复制到剪贴板
   const handleBatchCopyMarkdown = async () => {
     const count = selectedSites.length
     if (count === 0) {
@@ -1244,6 +1276,7 @@ export function NavigationContent({
     }
   }
 
+  // 批量导出选中站点为 Markdown 文件下载
   const handleBatchDownloadMarkdown = () => {
     const count = selectedSites.length
     if (count === 0) {
@@ -1266,6 +1299,7 @@ export function NavigationContent({
     })
   }
 
+  // 聚焦批量收录目标：无选中先提示，有目标聚焦它，无分类提示新建
   const focusBatchMoveTarget = () => {
     if (selectedSites.length === 0) {
       toast({ title: '请先选中站点', description: '按 F 之前，先用 Tab + 空格选中至少一张卡片。' })
@@ -1697,6 +1731,7 @@ export function NavigationContent({
     if (speedDialHidden) setQuickDockOpen(false)
   }, [speedDialHidden])
 
+  // 渲染首页快捷工具行（胶囊行与快捷工具入口）
   const renderHomeQuickToolsRow = () => (
     <div className="flex flex-col gap-1.5 min-[1400px]:flex-row min-[1400px]:items-center min-[1400px]:gap-2.5">
       <div className="min-w-0 min-[1400px]:shrink-0">

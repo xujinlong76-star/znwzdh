@@ -6,9 +6,14 @@
  *
  * 算法依据 OWASP Password Storage Cheat Sheet：
  *  - 首选 Argon2id；Node 内置 crypto 没有 argon2，退而求其次用 **scrypt**；
- *  - scrypt 最低可接受参数 N=2^13, r=8, p=10；这里取 N=2^14, r=8, p=1（16 MiB，
- *    单次哈希仍在百毫秒级，且 memory-hard 抗 GPU 爆破）；
+ *  - scrypt 最低可接受参数 N=2^13, r=8, p=10；这里取 N=2^14, r=8, p=2（32 MiB，
+ *    单次哈希约 110ms，见下次策略评审的实测：p=1 约 63ms / p=2 约 112ms /
+ *    p=4 约 196ms；登录/注册/重置是低频人工操作，p=2 的额外 50ms 可接受，
+ *    离线猜解成本翻倍；p=4 再翻倍但内存 64 MiB 且收益递减，暂不取）；
  *  - 每个口令独立随机盐，杜绝彩虹表；比较用 timingSafeEqual 防时序泄露。
+ *  - **升 p 不影响旧哈希校验**：verifyPassword 从哈希串自描述的 N/r/p 取参，
+ *    p=1 的旧哈希照常校验（见 password.test.ts「旧 p=1 哈希仍可校验」）。
+ *    只有新注册/重置产生的哈希用新参数。
  *
  * 存储格式（可自描述，便于将来换算法/升参数）：
  *   scrypt$<N>$<r>$<p>$<saltBase64>$<hashBase64>
@@ -38,10 +43,10 @@ function scryptAsync(
 export const SCRYPT_DEFAULTS = {
   N: 16_384, // 2^14
   r: 8,
-  p: 1,
+  p: 2,
   keylen: 64,
-  /** scrypt 需要约 128 * N * r 字节的内存上限；留 2 倍余量，否则 Node 会抛 ERR_OOM */
-  maxmem: 128 * 16_384 * 8 * 2,
+  /** scrypt 需要约 128 * N * r * p 字节的内存上限；留 2 倍余量，否则 Node 会抛 ERR_OOM */
+  maxmem: 128 * 16_384 * 8 * 2 /* p */ * 2 /* 余量 */,
 } as const;
 
 export interface PasswordPolicy {
@@ -60,6 +65,56 @@ export interface PasswordPolicy {
  */
 export const PASSWORD_POLICY: PasswordPolicy = { minLength: 8, maxBytes: 128 };
 
+/**
+ * 本地常见弱口令拒绝列表（R53 改进点 2）。
+ *
+ * 来源：RockYou / NCSC / SecLists 等公开榜单的高频项 + 数字序列 + 键盘位移
+ * + 中文语境常见项（5201314、woaini 等）的交集子集，全部小写存放，
+ * 比对时同样小写化（"Password" 与 "password" 同判）。
+ *
+ * 刻意只放代码内静态常量，不做外联下载/在线查询（注册/重置是高频入口，
+ * 外部依赖一旦抖动会把正常用户挡在门外；也不把用户口令发往第三方）。
+ * 局限：静态表拦不住榜单外的已泄露口令——后续如需覆盖泄露库，须另做
+ * k-匿名在线检查并先过隐私评审，不得直接把本表换成外联。
+ * 只做精确匹配，不做「包含即拒」：含弱口令子串的长口令（如正确 horse
+ * battery staple 式）仍放行，避免误伤。
+ */
+export const COMMON_WEAK_PASSWORDS: ReadonlySet<string> = new Set([
+  // 纯数字序列与重复数字（8 位纯数字是审计点名的弱口令形态）
+  "12345678", "123456789", "1234567890", "1234567", "123456", "12345",
+  "111111", "1111111", "11111111", "000000", "0000000", "00000000",
+  "123123", "123321", "112233", "121212", "123654", "987654321", "98765432",
+  "222222", "333333", "444444", "555555", "666666", "777777", "888888",
+  "999999", "88888888", "66666666", "5201314", "1314520", "520520",
+  // 键盘位移与字母序列
+  "qwerty", "qwerty123", "qwertyuiop", "asdfgh", "asdfghjkl", "zxcvbn",
+  "zxcvbnm", "qazwsx", "1qaz2wsx", "1q2w3e4r", "1q2w3e", "qwe123",
+  "qweasd", "qaz123", "123qwe", "1234qwer", "qwer1234",
+  // 字母/字母+数字高频词
+  "password", "password1", "password123", "passw0rd", "p@ssw0rd",
+  "abc123", "abcdef", "abcdefg", "abcdefgh", "abcd1234", "1234abcd",
+  "a123456", "aa123456", "123456a", "a12345678", "123456q", "q123456",
+  "letmein", "admin", "admin123", "admin1234", "administrator",
+  "root", "root123", "test", "test123", "user", "user123",
+  "guest", "guest123", "hello", "hello123", "welcome", "welcome1",
+  "welcome123", "changeme", "default", "login", "secret",
+  "monkey", "dragon", "football", "baseball", "sunshine", "princess",
+  "shadow", "master", "superman", "michael", "jordan", "charlie",
+  "thomas", "jessica", "andrew", "daniel", "computer", "internet",
+  "whatever", "freedom", "trustno1", "iloveyou", "iloveyou123",
+  "starwars", "ninja", "mustang", "cookie", "pepper", "summer",
+  "winter", "autumn", "killer", "hunter", "12345678910",
+  // 中文语境常见项
+  "woaini", "woaini123", "nihao", "nihao123", "zhongguo", "123456qq",
+  "qq123456", "wang123",
+]);
+
+/** 口令是否落在本地常见弱口令表里（小写精确匹配） */
+export function isCommonWeakPassword(password: string): boolean {
+  if (typeof password !== "string") return false;
+  return COMMON_WEAK_PASSWORDS.has(password.toLowerCase());
+}
+
 /** 校验口令是否满足策略；返回 null = 通过，否则返回可读原因 */
 export function validatePassword(password: string, policy: PasswordPolicy = PASSWORD_POLICY): string | null {
   if (typeof password !== "string" || password.length < policy.minLength) {
@@ -67,6 +122,9 @@ export function validatePassword(password: string, policy: PasswordPolicy = PASS
   }
   if (Buffer.byteLength(password, "utf8") > policy.maxBytes) {
     return `密码过长（最多 ${policy.maxBytes} 字节）`;
+  }
+  if (isCommonWeakPassword(password)) {
+    return "密码过于常见，请换一个更难猜的密码";
   }
   return null;
 }
@@ -113,7 +171,10 @@ export async function verifyPassword(password: string, stored: string): Promise<
       N,
       r,
       p,
-      maxmem: 128 * N * r * 2,
+      // maxmem 必须随 p 放大：p=2 的哈希约需 128*N*r*p 字节；旧公式
+      // 128*N*r*2 对 p=2 零余量，换 Node 版本/分配器可能直接抛错，
+      // 表现为 p=2 新哈希无法登录。留 2 倍余量。
+      maxmem: 128 * N * r * p * 2,
     });
     return derived.length === expected.length && timingSafeEqual(derived, expected);
   } catch {

@@ -25,7 +25,7 @@ export const DIY_SNAPSHOT_SWITCH_AUTO_BACKUP_PREFIX = '切换前自动备份'
 /** 自动备份只保留最新这么多份；手动版本永远不因此被删 */
 export const DIY_SNAPSHOT_SWITCH_AUTO_BACKUP_KEEP = 2
 
-export type DiySnapshotSource = 'manual' | 'share-backup'
+type DiySnapshotSource = 'manual' | 'share-backup'
 
 export interface DiySnapshot {
   id: string
@@ -46,7 +46,7 @@ export interface DiySnapshot {
  * （测试里的 VALID_CONFIG 即如此）；读出恢复时一律校验补全，
  * 那时才当严格的 HomeDIYConfig 用。
  */
-export type DiySnapshotStoredConfig = {
+type DiySnapshotStoredConfig = {
   [K in keyof HomeDIYConfig]?: HomeDIYConfig[K] extends string
     ? string
     : HomeDIYConfig[K] extends number
@@ -64,14 +64,22 @@ export interface DiySnapshotStorage {
   keys(): string[]
 }
 
+/**
+ * 浏览器版 DIY 快照存储：用 localStorage 实现 getItem/setItem/removeItem/keys，服务端渲染时返回 null。
+ * @returns 快照存储适配器，无浏览器环境返回 null
+ */
 export function browserDiySnapshotStorage(): DiySnapshotStorage | null {
   if (typeof window === 'undefined') return null
   try {
     const ls = window.localStorage
     return {
+      // 快照存储读一项（localStorage 直取）
       getItem: (k) => ls.getItem(k),
+      // 快照存储写一项（localStorage 直写）
       setItem: (k, v) => ls.setItem(k, v),
+      // 快照存储删一项（localStorage 直删）
       removeItem: (k) => ls.removeItem(k),
+      // 列出 localStorage 全部键
       keys: () => {
         const out: string[] = []
         for (let i = 0; i < ls.length; i++) {
@@ -86,6 +94,7 @@ export function browserDiySnapshotStorage(): DiySnapshotStorage | null {
   }
 }
 
+// 解析手动快照列表：空值、解析失败或非数组返回空数组，只留 id 与 config 齐全的条目
 function parseManualList(raw: string | null): DiySnapshot[] {
   if (!raw) return []
   try {
@@ -100,6 +109,7 @@ function parseManualList(raw: string | null): DiySnapshot[] {
   }
 }
 
+// 读手动快照列表：存储读失败返回空数组
 function readManualList(storage: DiySnapshotStorage): DiySnapshot[] {
   let raw: string | null = null
   try {
@@ -110,6 +120,7 @@ function readManualList(storage: DiySnapshotStorage): DiySnapshot[] {
   return parseManualList(raw)
 }
 
+// 写手动快照列表：写失败返回 false
 function writeManualList(storage: DiySnapshotStorage, list: DiySnapshot[]): boolean {
   try {
     storage.setItem(DIY_SNAPSHOTS_KEY, JSON.stringify(list))
@@ -119,6 +130,7 @@ function writeManualList(storage: DiySnapshotStorage, list: DiySnapshot[]): bool
   }
 }
 
+// 分享备份键里的时间戳：解析失败返回 0
 function shareBackupTimestamp(key: string): number {
   const ts = Number(key.slice(DIY_SNAPSHOT_SHARE_BACKUP_PREFIX.length))
   return Number.isFinite(ts) ? ts : 0
@@ -181,6 +193,7 @@ export function listDiySnapshots(storage: DiySnapshotStorage): DiySnapshot[] {
   return [...manual, ...auto].sort((a, b) => b.createdAt - a.createdAt)
 }
 
+// 按 id 取一条 DIY 快照，找不到返回 null
 export function getDiySnapshot(storage: DiySnapshotStorage, id: string): DiySnapshot | null {
   return listDiySnapshots(storage).find((s) => s.id === id) ?? null
 }

@@ -22,12 +22,12 @@ export interface Crumb {
   path: string
 }
 
-export interface ItemListSite {
+interface ItemListSite {
   id: string
   title: string
 }
 
-export interface PluginRef {
+interface PluginRef {
   slug: string
   name: string
   description?: string | null

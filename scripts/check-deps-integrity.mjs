@@ -53,6 +53,7 @@ const UPSTREAM_ENTRY_EXCEPTIONS = new Map([
 export function listPnpmPackages(pnpmDir) {
   const out = [];
   if (!existsSync(pnpmDir)) return out;
+  // 判断目录名是否为失败原子重命名留下的 <name>_tmp_<pid>_<n> 残留
   const isTmpLeftover = (name) => /_tmp_\d+_\d+$/.test(name);
   for (const entry of readdirSync(pnpmDir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
@@ -127,6 +128,10 @@ export function inspectPackage(pkgDir, name, exceptions = UPSTREAM_ENTRY_EXCEPTI
   return problems;
 }
 
+/**
+ * 入口：扫描 .pnpm 里的包，检查残留目录、备份目录与包完整性；阻断性问题退出非 0。
+ * 只读检查，不改 node_modules。
+ */
 function main() {
   const rootArgIdx = process.argv.indexOf("--root");
   const root = rootArgIdx !== -1 ? resolve(process.argv[rootArgIdx + 1]) : ROOT;

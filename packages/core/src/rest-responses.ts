@@ -1959,18 +1959,6 @@ export const AccountRegisterResponse = z.looseObject({
   message: z.string(),
 });
 
-/** POST /api/account/login：登录凭证校验回执 */
-export const AccountLoginResponse = z.looseObject({
-  ok: z.literal(true),
-  user: z.looseObject({
-    id: z.string(),
-    username: z.string(),
-    email: z.string().nullable(),
-    role: z.string(),
-    emailVerified: z.boolean(),
-  }),
-});
-
 /* ------------------------------------------------------------------ *
  * 通知中心（站内信 + 投递台账）
  * ------------------------------------------------------------------ */
@@ -2368,15 +2356,6 @@ export const SiteAuditApplyResponse = z.looseObject({
   siteId: z.string(),
 });
 
-/** POST /api/warmup：embedding 预热结果（未启用时 ok=false + reason） */
-export const WarmupResponse = z.looseObject({
-  ok: z.boolean(),
-  reason: z.string().optional(),
-  tookMs: z.number().optional(),
-  model: z.string().optional(),
-  dim: z.number().optional(),
-});
-
 /* ------------------------------------------------------------------ *
  * 公开读路由：Top-20 高频端点补齐
  * ------------------------------------------------------------------ */
@@ -2649,6 +2628,42 @@ export const AdminAiPricesResponse = z.looseObject({
   legacyUnitPriceRmb: z.number().nullable(),
 });
 
+/** 快讯单条结构（W355） */
+export const NewsItemSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  summary: z.string(),
+  sourceUrl: z.string().nullable(),
+  publishedAt: z.number(),
+  tags: z.array(z.string()),
+  status: z.enum(["pending", "approved", "rejected"]),
+  derivedFrom: z.string().nullable(),
+  siteIds: z.array(z.string()),
+});
+
+export const NewsListResponse = z.object({
+  ok: z.literal(true),
+  degraded: z.string().nullable(),
+  total: z.number().int().nonnegative(),
+  items: z.array(NewsItemSchema),
+});
+
+export const NewsDetailResponse = z.object({
+  ok: z.literal(true),
+  item: NewsItemSchema,
+});
+
+export const NewsCreateResponse = z.object({
+  ok: z.literal(true),
+  item: NewsItemSchema,
+});
+
+export const NewsReviewResponse = z.object({
+  ok: z.literal(true),
+  item: NewsItemSchema.nullable(),
+  note: z.string().optional(),
+});
+
 export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "GET /api/health": { schema: HealthResponse, name: "HealthResponse" },
   "GET /api/search": { schema: SearchResponse, name: "SearchResponse" },
@@ -2879,7 +2894,6 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "POST /api/admin/audit/scan": { schema: SiteAuditScanResponse, name: "SiteAuditScanResponse" },
   "POST /api/admin/audit/apply": { schema: SiteAuditApplyResponse, name: "SiteAuditApplyResponse" },
   "DELETE /api/admin/client-errors": { schema: OkResponse, name: "OkResponse" },
-  "POST /api/warmup": { schema: WarmupResponse, name: "WarmupResponse" },
 
   /* 用户域写路由（设置/资料/令牌/会话/数据主权） */
   "PATCH /api/me/settings": { schema: MeSettingsResponse, name: "MeSettingsResponse" },
@@ -2957,5 +2971,9 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "POST /api/account/resend-verification": { schema: OkMessageResponse, name: "OkMessageResponse" },
   "POST /api/account/forgot-password": { schema: OkMessageResponse, name: "OkMessageResponse" },
   "POST /api/account/reset-password": { schema: OkMessageResponse, name: "OkMessageResponse" },
-  "POST /api/account/login": { schema: AccountLoginResponse, name: "AccountLoginResponse" },
+  /* 快讯栏目（W355） */
+  "GET /api/news": { schema: NewsListResponse, name: "NewsListResponse" },
+  "GET /api/news/{id}": { schema: NewsDetailResponse, name: "NewsDetailResponse" },
+  "POST /api/news": { schema: NewsCreateResponse, name: "NewsCreateResponse", status: "201" },
+  "POST /api/admin/news/{id}/review": { schema: NewsReviewResponse, name: "NewsReviewResponse" },
 };

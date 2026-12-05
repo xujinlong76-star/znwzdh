@@ -188,6 +188,7 @@ const PublicPageManager = dynamic(
  */
 const LOCAL_FOLDERS_KEY = LOCAL_FOLDERS_STORAGE_KEY
 
+// 读本地存储里的收藏文件夹，损坏返回空数组
 function readLocalFolders(): LocalFolder[] {
   try {
     return parseLocalFolders(window.localStorage.getItem(LOCAL_FOLDERS_KEY))
@@ -196,6 +197,7 @@ function readLocalFolders(): LocalFolder[] {
   }
 }
 
+// 写本地存储里的收藏文件夹，写失败不影响收藏本身
 function writeLocalFolders(folders: LocalFolder[]): void {
   try {
     window.localStorage.setItem(LOCAL_FOLDERS_KEY, serializeLocalFolders(folders))
@@ -204,6 +206,10 @@ function writeLocalFolders(folders: LocalFolder[]): void {
   }
 }
 
+/**
+ * 收藏页：本地收藏管理（筛选、批量、导入导出、云端同步）。
+ * 收藏存本地，登录后可同步云端。
+ */
 export default function FavoritesPage() {
   const router = useRouter()
   const favorites = useFavorites()
@@ -294,6 +300,7 @@ export default function FavoritesPage() {
     readDismissedMovedNoticeAliases(),
   )
   useEffect(() => {
+    // 重读已移出数量，监听已移出更新与跨标签页存储变化
     const refresh = () => setShelvedCount(readShelvedFavorites().length)
     refresh()
     window.addEventListener('navhub_shelved_updated', refresh)
@@ -311,6 +318,7 @@ export default function FavoritesPage() {
   )
   const [hibernationOpen, setHibernationOpen] = useState(false)
   useEffect(() => {
+    // 重读手动冬眠数量，监听冬眠更新与跨标签页存储变化
     const refresh = () => setManualHibernated(readManualHibernated())
     refresh()
     window.addEventListener(HIBERNATION_UPDATED_EVENT, refresh)
@@ -366,6 +374,7 @@ export default function FavoritesPage() {
    */
   const [filtersReady, setFiltersReady] = useState(false)
   useEffect(() => {
+    // 按 URL 参数同步筛选、文件夹、排序与视图
     const syncFromUrl = () => {
       const parsed = parseFavoritesFilters(window.location.search)
       setFavoriteQuery(parsed.q)
@@ -675,6 +684,7 @@ export default function FavoritesPage() {
    */
   useEffect(() => {
     if (!hasUnconfirmedConflict) return
+    // 关闭/刷新页面前触发浏览器确认提示
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault()
       e.returnValue = ''
@@ -830,6 +840,7 @@ export default function FavoritesPage() {
       setSyncStatus('error')
       return
     }
+    // 云端清空后把本地文件夹恢复回来
     const restoreFolders = (restored: HubFavoriteFolder[]) => setFolders(restored)
     favorites.prepareClearRestore(folders, restoreFolders)
     favorites.clear()
@@ -915,6 +926,7 @@ export default function FavoritesPage() {
     setQuicklinkError(null)
   }, [favorites])
 
+  // 把收藏导出为 JSON 文件下载（未回填 live 索引时注明是原始快照）
   const handleExportPlain = () => {
     const blob = new Blob([favorites.exportJson(resolvedForExport(favorites.items), !liveIndex)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
@@ -962,6 +974,7 @@ export default function FavoritesPage() {
     })
   }
 
+  // 全选/清空当前渲染列表的勾选
   const handleSelectAll = () => {
     if (selectedSiteIds.size === renderedFavorites.length && renderedFavorites.length > 0) {
       setSelectedSiteIds(new Set())
@@ -974,6 +987,7 @@ export default function FavoritesPage() {
   // 回落 body，键盘用户迷路。批量栏本身不随删除卸载，落到它的第一个按钮
   // （全选当前）是确定落点；栏在两处处理器之后仍挂载，同步 focus 即可。
   const batchBarRef = useRef<HTMLDivElement>(null)
+  // 把焦点移到批量操作栏的第一个按钮
   const focusBatchBar = () => {
     batchBarRef.current?.querySelector('button')?.focus()
   }
@@ -1107,6 +1121,7 @@ export default function FavoritesPage() {
     // 其他动作不处理、不吞键。
   }
 
+  // 把焦点移到批量移动目标文件夹选择框（未选中时先提示）
   const focusBatchMoveTarget = () => {
     if (selectedSiteIds.size === 0) {
       setSyncNote('请先选中收藏，再按 F 聚焦移夹')
@@ -1275,6 +1290,7 @@ export default function FavoritesPage() {
     toast({ title: '数字方舟进度 +1', description: message })
   }
 
+  // 从粘贴的 JSON 文本导入书签，逐条说明导入/跳过/更新数
   const handleImportPlain = () => {
     const result = favorites.importJson(importText)
     if (result.ok) {
@@ -3018,6 +3034,7 @@ export default function FavoritesPage() {
                   {renderedHibernating.map((f) => {
                     const hb = hibernatingById.get(f.siteId)
                     if (!hb) return null
+                    // 唤醒冬眠收藏，回到正常列表
                     const wake = () => {
                       if (favorites.wakeFavorite(f.siteId)) {
                         setSyncNote(`已唤醒「${f.title}」，回到正常列表`)

@@ -22,6 +22,7 @@ export const alt = '山羊胡标签分享卡片'
 
 type TagMeta = { ok?: boolean; tag?: { name?: string; slug?: string } | null }
 
+// 取标签页 OG 卡片数据：标签下站点数与标签名；中枢无响应返回 null。
 async function loadCardData(slug: string) {
   const [res, tagRes] = await Promise.all([
     hubGet<{ hits: Array<{ site: HubSite }> }>(
@@ -40,6 +41,11 @@ async function loadCardData(slug: string) {
   return { name: tagRes?.tag?.name ?? slug, count: sites.length }
 }
 
+/**
+ * 标签详情 OG 分享图（1200×630）。
+ *
+ * 数据来源：loadCardData；纯中文标签用站点数当主标题。
+ */
 export default async function OpenGraphImage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug) ?? slug

@@ -31,7 +31,7 @@ export const DEFAULT_CHUNK_LIMIT = 1000
  */
 export const DEFAULT_MAX_CHUNKS = 10
 
-export type PagedCatalog<T> = {
+type PagedCatalog<T> = {
   /** 已取到并按 id 去重后的条目，保持中枢返回顺序 */
   items: T[]
   /** 取到 maxChunks 块且最后一块是满的：后面还有没取到的数据 */

@@ -65,6 +65,7 @@ export function parseMyExams(raw: unknown): MyExamsState {
   return { followed, checked }
 }
 
+// 判断考试是否已被关注
 export function isFollowed(state: MyExamsState, examId: string): boolean {
   return state.followed.includes(examId)
 }

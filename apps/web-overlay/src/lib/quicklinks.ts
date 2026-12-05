@@ -60,7 +60,7 @@ export interface QuicklinkEntry {
   templateUrl: string
 }
 
-export type QuicklinkValidateReason =
+type QuicklinkValidateReason =
   | 'empty-prefix'
   | 'bad-prefix'
   | 'missing-placeholder'
@@ -70,7 +70,7 @@ export type QuicklinkValidateReason =
   | 'too-long'
   | 'control-chars'
 
-export type QuicklinkValidateResult =
+type QuicklinkValidateResult =
   | { ok: true; prefix: string; templateUrl: string }
   | { ok: false; reason: QuicklinkValidateReason; message: string }
 
@@ -81,6 +81,7 @@ export function normalizeQuicklinkPrefix(raw: string): string {
   return withoutBang.toLowerCase()
 }
 
+// 数模板链接里 {q} 占位符的个数
 function countPlaceholders(templateUrl: string): number {
   return (templateUrl.match(/\{q\}/g) ?? []).length
 }
@@ -204,16 +205,6 @@ export function resolveQuicklinkUrl(templateUrl: string, arg: string): string | 
   return safeHref(finalUrl, '') || null
 }
 
-export interface QuicklinkCommandMatch {
-  entry: QuicklinkEntry
-  /** trim 后的参数（`!gh` 无参时为空串，走落地页） */
-  arg: string
-  /**
-   * 代入后的打开地址；前缀命中但代入失败（参数超 500 字符 / 模板已不安全）
-   * 时为 null——调用方应 toast 而不是静默走正常搜索。
-   */
-  url: string | null
-}
 
 /**
  * 04 §2.2：`matchQuicklinkCommand` 的结构化返回（写死）。
@@ -227,7 +218,7 @@ export interface QuicklinkCommandMatch {
  *   这里是纵深防御：只对内置/历史模板生效），调用方渲染提示、Enter 不外跳；
  * - `none`：不是命令形态（空串、裸前缀无参数等），按普通查询处理。
  */
-export type QuicklinkMatch =
+type QuicklinkMatch =
   | { kind: 'hit'; entry: QuicklinkEntry; arg: string; url: string | null }
   | { kind: 'unknown-prefix'; prefix: string; arg: string }
   | { kind: 'bad-template'; entry: QuicklinkEntry; arg: string }
@@ -347,7 +338,7 @@ export function isBuiltinQuicklinkPrefix(prefix: string): boolean {
   return BUILTIN_QUICKLINK_PREFIXES.includes(normalizeQuicklinkPrefix(prefix))
 }
 
-export type QuicklinkPrefixConflict = 'builtin' | 'duplicate' | null
+type QuicklinkPrefixConflict = 'builtin' | 'duplicate' | null
 
 /**
  * 创建时冲突检查：先看内置引擎，再看其它收藏已用的前缀。

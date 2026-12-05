@@ -1,13 +1,13 @@
 import type { VideoTranscriptItem } from '@/types/navigation'
 
-export interface SubtitleToken {
+interface SubtitleToken {
   word: string
   startSec: number
   endSec: number
   isTerm?: boolean
 }
 
-export interface AlignedSubtitleCue {
+interface AlignedSubtitleCue {
   id: string
   startSec: number
   endSec: number
@@ -16,7 +16,7 @@ export interface AlignedSubtitleCue {
   tokens: SubtitleToken[]
 }
 
-export interface TechnicalTermDefinition {
+interface TechnicalTermDefinition {
   term: string
   category: 'cloud-native' | 'network' | 'storage' | 'security' | 'architecture'
   chineseName: string

@@ -65,6 +65,7 @@ function loadDep(name) {
   return null;
 }
 
+// 打印用法（各保留天数、归档、聚合、VACUUM 等选项说明）
 function usage() {
   console.log(`用法: node scripts/data-retention.mjs [--apply] [--archive <dir>] [options]
   --apply                真正删除（默认 dry-run，只统计）
@@ -83,6 +84,7 @@ function usage() {
   --db <path>            显式指定 SQLite 文件（默认 NAVHUB_SQLITE_PATH）`);
 }
 
+// 解析命令行参数：--apply/--archive/--rollup/--vacuum/各保留天数/--batch/上限类/--url/--db；未知参数退出 1
 function parseArgs(argv) {
   const args = {
     apply: false,
@@ -133,6 +135,7 @@ const url = args.url ?? process.env.NAVHUB_DATABASE_URL;
 const sqlitePath = args.db ?? process.env.NAVHUB_SQLITE_PATH ?? path.join(ROOT, "data", "navhub.db");
 const isPg = Boolean(url && /^postgres(ql)?:\/\//.test(url));
 
+// 打印错误并退出 1
 function fail(msg) {
   console.error(msg);
   process.exit(1);
@@ -155,12 +158,17 @@ function openSqlite() {
     kind: "sqlite",
     file: sqlitePath,
     raw,
+
     // W343：给 store 的清理函数用的原始 db 形状（保留方言，不经过 adapter）
     dbShape: { dialect: "sqlite", sqlite: raw },
+    // 关闭 SQLite 连接
     close: () => raw.close(),
     adapter: {
+      // SQLite 占位符：恒为 ?
       placeholder: () => "?",
+      // 在 SQLite 上跑查询并返回全部行
       select: (sql, params) => raw.prepare(sql).all(...params),
+      // 在 SQLite 上执行写操作并返回影响行数
       execute: (sql, params) => raw.prepare(sql).run(...params).changes,
       // 脚本是单连接单进程，BEGIN IMMEDIATE 与后续语句天然同连接。
       transaction: async (fn) => {
@@ -185,16 +193,23 @@ function openPg() {
   const pool = new pg.Pool({ connectionString: url });
   // 事务必须固定在独占连接上；pool.query 会把语句打散到不同连接，BEGIN 等于没开。
   let txClient = null;
+  // 在 PG 上跑查询：事务内走事务连接，否则走连接池
   const query = (sql, params) => (txClient ? txClient.query(sql, params) : pool.query(sql, params));
   return {
     kind: "postgres",
+
     // W343：PG 原始连接形状（清理函数按方言选 pg.query）
     dbShape: { dialect: "pg", pg: { query } },
+    // 关闭 PG 连接池
     close: () => pool.end(),
     adapter: {
+      // PG 占位符：第 i 个参数为 $i
       placeholder: (i) => `$${i}`,
+      // 在 PG 上跑查询并返回全部行
       select: async (sql, params) => (await query(sql, params)).rows,
+      // 在 PG 上执行写操作并返回影响行数
       execute: async (sql, params) => (await query(sql, params)).rowCount ?? 0,
+      // 在 PG 上跑可序列化事务：失败回滚并释放连接
       transaction: async (fn) => {
         const client = await pool.connect();
         txClient = client;
@@ -308,6 +323,7 @@ if (args.rollup) {
       maxGroupsPerDay: args.maxGroups ?? undefined,
       dryRun: !args.apply,
       dialect: conn.kind === "postgres" ? "postgres" : "sqlite",
+      // 聚合进度回调：打印被跳过的日期与原因
       onDay: (info) => {
         if (info.skipped) console.log(`  跳过 ${new Date(info.dayStart).toISOString().slice(0, 10)}: ${info.skipped}`);
       },
@@ -364,10 +380,12 @@ function getWriter(table) {
   const w = {
     dest,
     rows: 0,
+    // 往归档 gzip 流写一行 NDJSON 并计数
     write(row) {
       w.rows++;
       gz.write(JSON.stringify(row) + "\n");
     },
+    // 结束归档流并等待刷盘完成
     async finish() {
       gz.end();
       await done;
@@ -390,6 +408,7 @@ try {
     batchSize: args.batch,
     maxScan: args.maxScan ?? undefined,
     dryRun: !args.apply,
+    // 把一行归档到对应表的 gzip 写器
     archive: (table, row) => getWriter(table).write(row),
   });
 } catch (e) {

@@ -17,6 +17,11 @@ interface QuickAccessTrayProps {
   className?: string
 }
 
+/**
+ * 快捷访问托盘：置顶收藏与最近访问，支持复制网址。
+ * @param className 追加类名
+ * @returns 快捷访问托盘
+ */
 export function QuickAccessTray({ className }: QuickAccessTrayProps) {
   const { toast } = useToast()
   const { items: favorites = [], remove } = useFavorites()
@@ -46,6 +51,7 @@ export function QuickAccessTray({ className }: QuickAccessTrayProps) {
     return () => window.removeEventListener('focus', handleFocus)
   }, [refreshRecent])
 
+  // 复制网址：阻止行跳转，复制后提示「已复制网址」
   const copyUrl = async (e: React.MouseEvent, href: string, title: string) => {
     e.preventDefault()
     e.stopPropagation()

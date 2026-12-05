@@ -45,6 +45,7 @@ export function applyStarredPluginsLoad(
   return { status: 'ready', items: res.items, total: res.total }
 }
 
+// 星标插件分区视图：加载态、失败重试与星标插件列表
 export function StarredPluginsSectionView({
   snapshot,
   onRetry,
@@ -151,6 +152,10 @@ export function StarredPluginsSectionView({
   )
 }
 
+/**
+ * 星标插件分区：拉取已星标插件，失败时显示重试。
+ * 数据来自 fetchPlugins。
+ */
 export function StarredPluginsSection({ onCountChange }: { onCountChange?: (total: number) => void } = {}) {
   const [snapshot, setSnapshot] = useState<StarredPluginsSnapshot>({ status: 'loading' })
   const [reloadToken, setReloadToken] = useState(0)

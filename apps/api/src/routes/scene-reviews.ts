@@ -14,6 +14,7 @@ import { notFound } from "./shared.ts";
 const reviewInput = z.object({ decision: z.enum(["approved", "rejected"]) });
 const statusInput = z.enum(["pending", "approved", "rejected"]);
 
+// 注册场景评价路由：场景投稿审核列表与处理（admin）
 export const sceneReviewRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

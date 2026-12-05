@@ -28,6 +28,12 @@ type RouteErrorComponent = ComponentType<{
   scope?: string;
 }>;
 
+/**
+ * 展示模式变体错误边界：懒加载错误卡，拉不到时停在兜底卡。
+ *
+ * @param error 捕获到的错误（含 digest）
+ * @param reset Next.js 提供的重试回调
+ */
 export default function Error({
   error,
   reset,

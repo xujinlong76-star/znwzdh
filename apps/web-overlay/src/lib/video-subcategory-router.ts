@@ -5,7 +5,7 @@
 
 import type { NavigationSubCategory } from '@/types/navigation'
 
-export interface SubcategoryMatchResult {
+interface SubcategoryMatchResult {
   targetSub: NavigationSubCategory
   score: number
   matchedKeywords: string[]
@@ -321,6 +321,7 @@ export function isFuzzyDuplicateVideo(
   return { isDuplicate: false }
 }
 
+// 规范化视频标题作去重键：去括号说明、通用修饰词与标点，转小写
 function normalizeTitleForDedup(title: string): string {
   return (title || '')
     .toLowerCase()
@@ -329,6 +330,7 @@ function normalizeTitleForDedup(title: string): string {
     .replace(/[\s\-_—·:：,，。！？!?;；]/g, '') // 剥离标点符号
 }
 
+// 把字符串切成相邻二元组集合（标题相似度计算用）
 function createBigrams(str: string): Set<string> {
   const bigrams = new Set<string>()
   for (let i = 0; i < str.length - 1; i++) {
@@ -337,6 +339,7 @@ function createBigrams(str: string): Set<string> {
   return bigrams
 }
 
+// 算两组二元组的 Dice 相似度（0–1）；任一组为空返回 0
 function calculateBigramSimilarity(setA: Set<string>, setB: Set<string>): number {
   if (setA.size === 0 || setB.size === 0) return 0
   let intersection = 0

@@ -6,7 +6,9 @@ import type {
   SecurityOverview,
 } from "./records.ts";
 
+/** 管理端总览：站点 / 类目 / 标签 / 收藏计数 + 24h 指标（新增、健康、任务、事件、DIY 漏斗）+ 存储与用户域指标，并发一次取齐。 */
 export async function dashboardOverview(repo: Repository): Promise<DashboardOverview> {
+// 单值计数查询：取首行 c 列，缺失按 0 计
   const one = async (q: string, p: unknown[] = []) => Number((await repo.raw(q, p))[0]?.c ?? 0);
   const now = Date.now();
   const since24h = now - 86_400_000;
@@ -133,6 +135,7 @@ async function userCenterMetrics(repo: Repository) {
       "FROM events WHERE identity IS NOT NULL AND created_at >= ? GROUP BY day_bucket ORDER BY day_bucket ASC",
     [since7d],
   );
+// UTC 天桶（自 epoch 起的天数）转 YYYY-MM-DD 日期串
   const dayStr = (bucket: number) => new Date(bucket * 86_400_000).toISOString().slice(0, 10);
   const dau7d = dauRows.map((r) => ({ day: dayStr(Number(r.day_bucket)), count: Number(r.c ?? 0) }));
 
@@ -155,6 +158,7 @@ async function userCenterMetrics(repo: Repository) {
   };
 }
 
+/** 一级类目站点分布：各根类目站点数、占比与 broken 数，按站点数倒序取前 limit 个。 */
 export async function categorySiteDistribution(repo: Repository, limit = 10): Promise<CategoryDistributionItem[]> {
   const totalRow = (await repo.raw("SELECT COUNT(*) AS c FROM sites WHERE deleted_at IS NULL", []))[0];
   const total = Number(totalRow?.c ?? 0);
@@ -184,6 +188,7 @@ export async function categorySiteDistribution(repo: Repository, limit = 10): Pr
   });
 }
 
+/** 存储指标：库文件大小（sqlite 走 PRAGMA，pg 走 pg_database_size）+ 10 张主表行数；取不到按 0 / null 退化。 */
 export async function dbStorageMetrics(repo: Repository): Promise<{ dbSizeBytes: number | null; walSizeBytes: number | null; tableCounts: Record<string, number> }> {
   let dbSizeBytes: number | null = null;
   let walSizeBytes: number | null = null;
@@ -208,6 +213,7 @@ export async function dbStorageMetrics(repo: Repository): Promise<{ dbSizeBytes:
     }
   }
 
+// 单表行数：查不到按 0 计
   const one = async (table: string) => {
     try {
       const r = await repo.raw("SELECT COUNT(*) AS c FROM " + table, []);
@@ -227,6 +233,7 @@ export async function dbStorageMetrics(repo: Repository): Promise<{ dbSizeBytes:
   return { dbSizeBytes, walSizeBytes, tableCounts };
 }
 
+/** 安全总览：近 N 小时鉴权失败 Top 10（按 action + ip）、失败总数、最近审计与 API token 三态统计。 */
 export async function securityOverview(repo: Repository, hours = 24): Promise<SecurityOverview> {
   const since = Date.now() - hours * 3600_000;
   const failuresRows = await repo.raw(
@@ -283,7 +290,9 @@ export async function securityOverview(repo: Repository, hours = 24): Promise<Se
   };
 }
 
+// 任务队列积压：pending 与 running 各多少
 export async function jobsQueueDepth(repo: Repository): Promise<{ pending: number; running: number }> {
+// 单值计数查询：取首行 c 列，缺失按 0 计
   const one = async (q: string, p: unknown[] = []) => Number((await repo.raw(q, p))[0]?.c ?? 0);
   const [pending, running] = await Promise.all([
     one("SELECT COUNT(*) AS c FROM jobs WHERE status = 'pending'", []),

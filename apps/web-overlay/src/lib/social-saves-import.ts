@@ -35,7 +35,7 @@ import { stripHtmlTags } from './html-text'
 
 export type SocialPlatformId = 'x' | 'reddit' | 'github' | 'hackernews' | 'instagram' | 'tiktok'
 
-export interface SocialPlatformMeta {
+interface SocialPlatformMeta {
   id: SocialPlatformId
   /** 界面上的中文名 */
   label: string
@@ -104,7 +104,7 @@ export interface SocialFailure {
   excerpt?: string
 }
 
-export interface SocialParseResult {
+interface SocialParseResult {
   ok: boolean
   platform: SocialPlatformId
   format: 'ytd-js' | 'json' | 'csv' | 'html' | 'text'
@@ -122,11 +122,13 @@ export interface SocialParseResult {
 const MAX_TITLE = 200
 const MAX_DESC = 300
 
+// 清洗导入标题：去掉内嵌链接、压空白，空标题用链接兜底并截断到上限
 function cleanTitle(text: string, fallback: string): string {
   const t = text.replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim()
   return (t || fallback).slice(0, MAX_TITLE)
 }
 
+// 把一条解析出的收藏推入结果：链接清洗、去重指纹，重复的进 dropped 而不是丢掉
 function pushItem(
   acc: { items: ParsedUniversalItem[]; dropped: ParsedUniversalItem[]; seen: Set<string> },
   raw: { href: string; title: string; folder: string; tags?: string[]; description?: string; createdAt?: number },
@@ -162,6 +164,7 @@ function unwrapYtd(content: string): unknown | null {
   }
 }
 
+// 尝试把内容解析为 JSON：不是 { 或 [ 开头直接返回 null，解析失败也返回 null
 function tryJson(content: string): unknown | null {
   const trimmed = content.trim()
   if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) return null
@@ -208,6 +211,7 @@ export function parseCsvRows(content: string): Array<Record<string, string>> {
   })
 }
 
+// 取 CSV 行里的链接列：按 html_url/url/link/href/permalink 顺序找第一列有值者
 function csvUrlColumns(row: Record<string, string>): string {
   for (const key of ['html_url', 'url', 'link', 'href', 'permalink']) {
     if (row[key]) return row[key]
@@ -253,6 +257,7 @@ function parseXTweets(list: unknown[], meta: SocialPlatformMeta): SocialParseRes
   return finish(meta, 'ytd-js', acc, failures, skipped, list.length)
 }
 
+// 解析 Reddit 导出列表：相对链接补域名，子版块名进标签，无链接的行记失败
 function parseRedditList(list: unknown[], meta: SocialPlatformMeta): SocialParseResult {
   const acc = { items: [] as ParsedUniversalItem[], dropped: [] as ParsedUniversalItem[], seen: new Set<string>() }
   const failures: SocialFailure[] = []
@@ -282,6 +287,7 @@ function parseRedditList(list: unknown[], meta: SocialPlatformMeta): SocialParse
   return finish(meta, 'json', acc, failures, skipped, list.length)
 }
 
+// 解析 GitHub Stars 导出列表：仓库全名作标题，语言与 topics 进标签
 function parseGithubList(list: unknown[], meta: SocialPlatformMeta): SocialParseResult {
   const acc = { items: [] as ParsedUniversalItem[], dropped: [] as ParsedUniversalItem[], seen: new Set<string>() }
   const failures: SocialFailure[] = []
@@ -309,6 +315,7 @@ function parseGithubList(list: unknown[], meta: SocialPlatformMeta): SocialParse
   return finish(meta, 'json', acc, failures, skipped, list.length)
 }
 
+// 解析 Hacker News 收藏页 HTML：抽全部链接，站内导航与讨论帖单独处理
 function parseHnHtml(content: string, meta: SocialPlatformMeta): SocialParseResult {
   const acc = { items: [] as ParsedUniversalItem[], dropped: [] as ParsedUniversalItem[], seen: new Set<string>() }
   const failures: SocialFailure[] = []
@@ -332,6 +339,7 @@ function parseHnHtml(content: string, meta: SocialPlatformMeta): SocialParseResu
   return finish(meta, 'html', acc, failures, skipped, anchors.length)
 }
 
+// 解析 Instagram 导出（saved_posts/liked_posts.json）：按 string_list_data 取链接与时间戳
 function parseInstagramList(list: unknown[], meta: SocialPlatformMeta): SocialParseResult {
   const acc = { items: [] as ParsedUniversalItem[], dropped: [] as ParsedUniversalItem[], seen: new Set<string>() }
   const failures: SocialFailure[] = []
@@ -386,6 +394,7 @@ function parseGenericJsonList(list: unknown[], meta: SocialPlatformMeta): Social
   return finish(meta, 'json', acc, failures, skipped, list.length)
 }
 
+// 解析 CSV 导出：按链接列取地址，子版块与语言进标签
 function parseCsv(content: string, meta: SocialPlatformMeta): SocialParseResult {
   const rows = parseCsvRows(content)
   const acc = { items: [] as ParsedUniversalItem[], dropped: [] as ParsedUniversalItem[], seen: new Set<string>() }
@@ -433,6 +442,7 @@ function parseTextLines(content: string, meta: SocialPlatformMeta): SocialParseR
   return finish(meta, 'text', acc, failures, skipped, lines.filter((l) => l.trim()).length)
 }
 
+// 把各平台解析器的累积结果拼成统一的解析结果对象
 function finish(
   meta: SocialPlatformMeta,
   format: SocialParseResult['format'],
@@ -474,6 +484,12 @@ export function detectSocialPlatform(content: string, filename = ''): SocialPlat
   return null
 }
 
+/**
+ * 解析社媒收藏导出：先判定平台，再按 X 归档/JSON/HTML/CSV/纯文本分流到对应解析器。
+ * @param content 导出文件内容
+ * @param opts 平台（auto 自动判定）、文件名与条数上限
+ * @returns 统一的解析结果（条目、重复、逐行失败与错误文案）
+ */
 export function parseSocialSaves(
   content: string,
   opts: { platform?: SocialPlatformId | 'auto'; filename?: string; limit?: number } = {},
@@ -556,6 +572,7 @@ export function parseSocialSaves(
   return limitResult(parseTextLines(content, meta), opts.limit)
 }
 
+// 截断解析结果到条数上限：超限只留前 N 条并标记 truncated
 function limitResult(result: SocialParseResult, limit = 5000): SocialParseResult {
   if (result.items.length <= limit) return result
   return { ...result, items: result.items.slice(0, limit), truncated: true }

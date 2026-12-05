@@ -32,12 +32,18 @@ import { normBuildInjectedConfig } from "./lib/overlay-drift.mjs";
 // 由 scripts/check-web-overlay.mjs 按 overlay→web 方向单独校验。
 const FILES = ["next.config.js", "package.json", "tsconfig.json"];
 
+// 算配置文件的 sha256：构建期注入的配置先归一化再算
 const digest = (abs, name) => {
   const buf = readFileSync(abs);
   const normalized = normBuildInjectedConfig(name, buf);
   return createHash("sha256").update(normalized ?? buf).digest("hex");
 };
 
+/**
+ * 对比 apps/web 与 apps/web-overlay 的共享配置文件是否一致。
+ * @param root 仓库根目录
+ * @returns 每份文件的比对行（equal/drift/missing）
+ */
 export function checkConfigParity(root = process.cwd()) {
   const web = join(root, "apps", "web");
   const overlay = join(root, "apps", "web-overlay");
@@ -56,6 +62,10 @@ export function checkConfigParity(root = process.cwd()) {
   return rows;
 }
 
+/**
+ * 入口：检查两端共享配置是否一致；--json 输出机器可读；漂移或缺失退出 1。
+ * 只读检查，不改配置。
+ */
 function main(argv) {
   const root = resolve(process.cwd());
   const rows = checkConfigParity(root);

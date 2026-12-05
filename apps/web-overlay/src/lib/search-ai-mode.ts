@@ -14,6 +14,10 @@ export const SEARCH_AI_MODE_STORAGE_KEY = 'navhub.search.aiMode.v1'
 /** AI 模式下的输入框提示语：明说这是在问 AI，不是站内检索。 */
 export const SEARCH_AI_PLACEHOLDER = '问 AI 找站，说一句话…'
 
+/**
+ * 读出搜索 AI 模式开关（localStorage 里存 '1' 即开启）。
+ * @returns 开启返回 true；服务端渲染或存储受限时返回 false
+ */
 export function readSearchAiMode(): boolean {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return false
@@ -23,6 +27,11 @@ export function readSearchAiMode(): boolean {
   }
 }
 
+/**
+ * 写搜索 AI 模式开关：开启存 '1'，关闭删键。
+ * @param on 是否开启 AI 模式
+ * @returns 无返回值；服务端渲染或存储受限时静默跳过
+ */
 export function writeSearchAiMode(on: boolean): void {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return

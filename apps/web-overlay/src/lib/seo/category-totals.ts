@@ -18,6 +18,12 @@ export interface CountableNode {
   parentId?: string | null
 }
 
+/**
+ * 自底向上汇总每个类目的后代站点数（含自身直接计数与全部子孙）。
+ * @param nodes 类目节点（含 id 与 parentId）
+ * @param counts 各类目直接站点数；为空返回 null
+ * @returns 类目 id 到后代总数的映射；遇环时环上节点按 0 计避免死循环
+ */
 export function descendantSiteCounts(
   nodes: readonly CountableNode[],
   counts: Map<string, number> | null,

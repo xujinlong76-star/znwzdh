@@ -41,7 +41,7 @@ const TICK_MS = 30_000
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
 
-export interface HomeTodayCountdownProps {
+interface HomeTodayCountdownProps {
   /**
    * 目标时刻：ISO 字符串或 Date。调用方负责提供已核实的时刻；
    * 组件不推导、不补默认值。无效值（解析出 NaN）渲染 null，
@@ -86,6 +86,13 @@ function toTargetMs(target: string | Date): number {
   return target instanceof Date ? target.getTime() : Date.parse(target)
 }
 
+/**
+ * 今日倒计时徽章：每秒刷新剩余时间；挂载前渲染固定文案避免水合错位。
+ * @param target 目标时刻
+ * @param endedLabel 已截止文案
+ * @param hideWhenPassed 已过时是否隐藏
+ * @returns 倒计时徽章；目标非法时返回 null
+ */
 export function HomeTodayCountdown({
   target,
   endedLabel = '已截止',

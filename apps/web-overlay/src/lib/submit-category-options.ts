@@ -12,6 +12,11 @@ export type SubmitCategoryOption = Pick<NavigationItem, 'id' | 'title' | 'descri
 }
 export type SubmitCategoryOptions = { navigationItems: SubmitCategoryOption[] }
 
+/**
+ * 把导航数据投影为投稿分类选项：只保留 id、标题、描述与启用态（含子分类）。
+ * @param data 导航数据
+ * @returns 投稿用的分类选项
+ */
 export function projectSubmitCategories(data: NavigationData): SubmitCategoryOptions {
     return {
         navigationItems: (data.navigationItems ?? []).map((item) => ({

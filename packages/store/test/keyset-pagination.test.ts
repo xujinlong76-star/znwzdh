@@ -390,3 +390,40 @@ describe("P10：NOT IN → NOT EXISTS", () => {
     expect(await repo.relayNotifications(10)).toEqual({ delivered: 0, failed: 0 });
   });
 });
+
+describe("R20：keyset 列名白名单", () => {
+  it("白名单内的列正常生成谓词（含表达式列）", () => {
+    const pred = buildKeysetPredicate(
+      [
+        { column: "s.popularity_score", direction: "DESC" },
+        { column: "s.id", direction: "ASC" },
+      ],
+      [10, "s-1"],
+    );
+    expect(pred?.sql).toContain("s.popularity_score");
+    expect(pred?.params).toEqual([10, 10, "s-1"]);
+    const expr = buildKeysetPredicate(
+      [{ column: "LOWER(COALESCE(s.title, ''))", direction: "ASC" }],
+      ["a"],
+    );
+    expect(expr?.sql).toContain("LOWER(COALESCE(s.title, ''))");
+  });
+
+  it("非法列名直接抛错，不拼进 SQL", () => {
+    expect(() =>
+      buildKeysetPredicate([{ column: "id; DROP TABLE sites; --", direction: "ASC" }], ["x"]),
+    ).toThrow(/非法的 keyset 排序列/);
+    expect(() =>
+      buildKeysetPredicate([{ column: "s.title) OR 1=1 --", direction: "ASC" }], ["x"]),
+    ).toThrow(/非法的 keyset 排序列/);
+    expect(() =>
+      buildKeysetPredicate([{ column: "title", direction: "UP" as never }], ["x"]),
+    ).toThrow(/非法的 keyset 排序列/);
+  });
+
+  it("非法列名不影响合法调用（白名单是逐调用校验）", () => {
+    expect(() =>
+      buildKeysetPredicate([{ column: "created_at", direction: "DESC" }], [1]),
+    ).not.toThrow();
+  });
+});

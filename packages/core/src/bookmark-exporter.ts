@@ -37,6 +37,7 @@ export interface NavHubColdBackup {
   };
 }
 
+// HTML 转义（& < > " '），导出书签文件用
 function escapeHtml(str: string): string {
   if (!str) return "";
   return str

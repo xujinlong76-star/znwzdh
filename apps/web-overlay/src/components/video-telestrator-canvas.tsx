@@ -36,6 +36,14 @@ const COLOR_PALETTE = [
   { label: 'Violet', hex: '#a78bfa' },
 ]
 
+/**
+ * 视频画笔画布：在视频上涂鸦标注并按秒数保存笔迹。
+ * @param videoId 视频 id
+ * @param currentSec 当前秒数
+ * @param isActive 是否激活
+ * @param onClose 关闭回调
+ * @returns 画笔
+ */
 export function VideoTelestratorCanvas({
   videoId,
   currentSec,
@@ -112,6 +120,7 @@ export function VideoTelestratorCanvas({
     redraw()
   }, [redraw])
 
+  // 画笔落笔：记下起始点并开始描画
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!isActive) return
     const rect = e.currentTarget.getBoundingClientRect()
@@ -121,6 +130,7 @@ export function VideoTelestratorCanvas({
     setCurrentPoints([{ x, y }])
   }
 
+  // 画笔移动：追加轨迹点
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!isDrawing) return
     const rect = e.currentTarget.getBoundingClientRect()
@@ -129,6 +139,7 @@ export function VideoTelestratorCanvas({
     setCurrentPoints(prev => [...prev, { x, y }])
   }
 
+  // 画笔抬起：平滑轨迹并保存为一条笔迹
   const handlePointerUp = () => {
     if (!isDrawing) return
     setIsDrawing(false)

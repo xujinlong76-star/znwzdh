@@ -277,6 +277,7 @@ async function collectActiveStagingPaths(ctx: AppContext): Promise<Set<string>> 
   return paths;
 }
 
+// 注册备份路由：书签导出、全量备份导出 / 恢复（admin，恢复走任务异步）
 export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

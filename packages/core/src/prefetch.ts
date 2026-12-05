@@ -123,6 +123,7 @@ export class KalmanFilter2D {
   private q: number; // 过程噪声协方差 (Process Noise)
   private r: number; // 观测噪声协方差 (Measurement Noise)
 
+  // 新建二维卡尔曼滤波器（初始位置与过程/观测噪声协方差可配）
   constructor(initX = 0, initY = 0, q = 0.6, r = 0.2) {
     this.x = initX;
     this.y = initY;
@@ -169,6 +170,7 @@ export class KalmanFilter2D {
     return { x, y };
   }
 
+  // 重置状态到指定位置，速度清零
   reset(x = 0, y = 0): void {
     this.x = x;
     this.y = y;

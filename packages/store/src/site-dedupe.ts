@@ -98,6 +98,7 @@ const LANGUAGE_SEGMENTS = new Set([
 "th", "tr", "nl", "it", "pl", "uk", "global", "intl",
 ]);
 
+// 把去重键拆成 主机[:端口] / 路径段 / 查询串 三部分
 function keyParts(key: string): { hostPort: string; segments: string[]; query: string} {
 const qIdx = key.indexOf("?");
 const query = qIdx >= 0? key.slice(qIdx + 1): "";
@@ -108,11 +109,13 @@ const segments = slash >= 0? pathPart.slice(slash + 1).split("/").filter(Boolean
 return { hostPort, segments, query};
 }
 
+// 一方路径段是另一方的前缀（短者逐段相等）
 function isPrefixPath(a: string[], b: string[]): boolean {
 const [short, long] = a.length <= b.length? [a, b]: [b, a];
 return short.every((seg, i) => seg === long[i]);
 }
 
+// 剥掉首段语言段（zh/en/ja…），路径变体比对用
 function stripLanguageSegment(segments: string[]): string[] {
 if (segments.length > 0 && LANGUAGE_SEGMENTS.has(segments[0]!.toLowerCase())) return segments.slice(1);
 return segments;
@@ -130,6 +133,7 @@ const bStripped = stripLanguageSegment(b.segments);
 return isPrefixPath(aStripped, bStripped) && (aStripped.length!== a.segments.length || bStripped.length!== b.segments.length);
 }
 
+// 幸存者打分：置顶最高，其次热度分、active、健康、重定向、描述、图标、引用数加权
 function survivorRank(row: DedupeSiteRow, refCounts: Map<string, number>): number {
 let score = 0;
 if (row.popularity_pin) score += 1_000_000;
@@ -146,6 +150,7 @@ score -= keyParts(siteDedupeKey(row.url)).segments.length * 5;
 return score;
 }
 
+// 按打分选保留行；同分时创建时间早者胜，再同分按 id 排序
 function pickSurvivor(group: DedupeSiteRow[], refCounts: Map<string, number>): DedupeSiteRow {
 return [...group].sort(
 (a, b) =>
@@ -309,8 +314,10 @@ export function planSiteDedupe(
   const skippedManual: DedupePlan["skippedManual"] = [];
   const pool = new Map<string, DedupeSiteRow>();
   for (const row of rows) pool.set(row.id, row);
+// 行的去重键：URL 经 siteDedupeKey 归一化
   const keyOf = (row: DedupeSiteRow) => siteDedupeKey(row.url);
 
+// 一组重复行产出合并对：选幸存者、算规范 URL，其余行逐一记为 dup 并移出幸存池
   const addGroupPairs = (group: DedupeSiteRow[], rule: DedupeRule, reason: string) => {
     const keep = pickSurvivor(group, refCounts);
     const canonicalUrl = canonicalUrlForGroup(group, keep, refCounts);
@@ -471,6 +478,7 @@ function stableJson(value: unknown): string {
   return JSON.stringify(value) ?? "null";
 }
 
+// 解析 JSON 对象字符串；空值返回 {}，非法或非对象返回 null
 function parseJsonObject(raw: unknown): Record<string, any> | null {
   if (raw == null || raw === "") return {};
   if (typeof raw !== "string") return raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, any>) : null;
@@ -482,6 +490,7 @@ function parseJsonObject(raw: unknown): Record<string, any> | null {
   }
 }
 
+// 解析 JSON 字符串数组；空值返回 []，非法或元素非字符串返回 null
 function parseStringArray(raw: unknown): string[] | null {
   if (raw == null || raw === "") return [];
   if (typeof raw !== "string") return null;
@@ -493,11 +502,13 @@ function parseStringArray(raw: unknown): string[] | null {
   }
 }
 
+// 合并多条备注：去空、去重后换行拼接；全空返回 null
 function mergeNotes(...values: unknown[]): string | null {
   const notes = [...new Set(values.map((v) => String(v ?? "").trim()).filter(Boolean))];
   return notes.length > 0 ? notes.join("\n") : null;
 }
 
+// 按指定列拼接键分组行（以 NUL 字符分隔各列值）
 function groupBy(rows: Row[], columns: string[]): Map<string, Row[]> {
   const out = new Map<string, Row[]>();
   for (const row of rows) {
@@ -928,8 +939,10 @@ export interface SiteDedupeV4Result {
   remainingCollisions: number;
 }
 
+// 造读写闭包：sqlite 走 prepare、pg 走连接池；dryRun 时写操作直接空转
 function makeReadWrite(db: Db, dryRun: boolean): { read: Read; write: Write } {
   const isSqlite = db.dialect !== "pg" && !!db.sqlite;
+// 读：sqlite 同步取 all，pg 走 toPgSql 转译后取 rows
   const read: Read = async (sql, params = []) => {
     if (isSqlite) {
       const maybe = db.sqlite.prepare(sql).all(...params);
@@ -938,6 +951,7 @@ function makeReadWrite(db: Db, dryRun: boolean): { read: Read; write: Write } {
     if (!db.pg) return [];
     return (await db.pg.query(toPgSql(sql), params)).rows;
   };
+// 写：dryRun 时直接返回不写库；否则 sqlite 走 run、pg 走 toPgSql
   const write: Write = async (sql, params = []) => {
     if (dryRun) return;
     if (isSqlite) {
@@ -950,6 +964,7 @@ function makeReadWrite(db: Db, dryRun: boolean): { read: Read; write: Write } {
   return { read, write };
 }
 
+// 列出现有表名集合：sqlite 查 sqlite_master，pg 查 information_schema
 async function listTables(db: Db, read: Read): Promise<Set<string>> {
   if (db.dialect !== "pg" && db.sqlite) {
     const rows = await read("SELECT name FROM sqlite_master WHERE type IN ('table','view')");
@@ -959,6 +974,7 @@ async function listTables(db: Db, read: Read): Promise<Set<string>> {
   return new Set(rows.map((r) => String(r.name)));
 }
 
+// 去重 v4 事务内实现：补 url_key 列 → 规划合并对 → 执行合并 → 建部分唯一索引
 async function dedupeSitesV4InTransaction(db: Db, dryRun: boolean): Promise<SiteDedupeV4Result> {
   const { read, write } = makeReadWrite(db, dryRun);
   const now = Date.now();

@@ -46,7 +46,7 @@ const ROLE_BADGES: Record<
   viewer: { label: '只读', color: 'text-muted-foreground bg-muted border-border' },
 }
 
-export interface WorkspaceSwitcherMenuProps {
+interface WorkspaceSwitcherMenuProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   workspaces: HubWorkspace[]
@@ -139,6 +139,7 @@ export function WorkspaceSwitcherMenu({
 
   const boundViewLabel = labelForWorkspaceViewFilter(readWorkspaceViewFilter(activeWs.id))
 
+  // 切换器开关变化：关闭时清空搜索词
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) setSearchQuery('')
     onOpenChange(nextOpen)

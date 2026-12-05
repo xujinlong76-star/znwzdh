@@ -73,6 +73,7 @@ export interface ComparisonItem {
   migration: ComparisonCell
 }
 
+// 字符串是否为已定义的对照维度 key
 export function isCompareDimensionKey(key: string): key is CompareDimensionKey {
   return (COMPARE_DIMENSIONS as readonly { key: string }[]).some((d) => d.key === key)
 }
@@ -91,7 +92,7 @@ export function parseCompareSiteIds(raw: string | null | undefined): string[] {
   return [...seen]
 }
 
-export type CompareSiteIdsValidation =
+type CompareSiteIdsValidation =
   | { ok: true; siteIds: string[] }
   | { ok: false; error: string }
 
@@ -249,11 +250,12 @@ export const COMPARE_SCENARIOS = [
 
 export type CompareScenarioKey = (typeof COMPARE_SCENARIOS)[number]['key']
 
+// 字符串是否为已定义的对照场景 key
 export function isCompareScenarioKey(key: string): key is CompareScenarioKey {
   return (COMPARE_SCENARIOS as readonly { key: string }[]).some((s) => s.key === key)
 }
 
-export interface CompareConclusionInput {
+interface CompareConclusionInput {
   /** 场景键 */
   scenario: string
   /** 被选中的站点 id（必须在 siteIds 白名单内） */
@@ -272,7 +274,7 @@ export interface CompareConclusionInput {
   siteTitles: Readonly<Record<string, string>>
 }
 
-export type CompareConclusionResult =
+type CompareConclusionResult =
   | { ok: true; text: string }
   | { ok: false; error: string }
 
@@ -333,6 +335,7 @@ export interface CompareNotesStore {
   removeItem(key: string): void
 }
 
+// 取默认的对照笔记存储（浏览器 localStorage）：取不到或异常时返回 null
 function defaultCompareNotesStore(): CompareNotesStore | null {
   try {
     const store = (globalThis as { localStorage?: CompareNotesStore }).localStorage
@@ -342,6 +345,7 @@ function defaultCompareNotesStore(): CompareNotesStore | null {
   }
 }
 
+// 校验未知值是否为一条已保存的对照笔记：id、创建时间、站点列表、文本、场景 key 须齐全合法
 function isSavedCompareNote(value: unknown): value is SavedCompareNote {
   if (!value || typeof value !== 'object') return false
   const note = value as Record<string, unknown>
@@ -370,7 +374,7 @@ export function readCompareNotes(store?: CompareNotesStore | null): SavedCompare
   }
 }
 
-export type SaveCompareNoteResult =
+type SaveCompareNoteResult =
   | { ok: true; notes: SavedCompareNote[]; note: SavedCompareNote }
   | { ok: false; error: string }
 
@@ -559,8 +563,6 @@ export const PRICE_PERIODS = [
   { value: 'usage', label: '按量 /用量' },
 ] as const
 
-export type PriceCurrencyValue = (typeof PRICE_CURRENCIES)[number]['value']
-export type PricePeriodValue = (typeof PRICE_PERIODS)[number]['value']
 
 /** 抓取返回的一条价格候选（与服务端 PriceScrapeCandidate 同形）。
  * amount 是原文金额（本位，如 19.9）：裸 ¥ 候选 currency 为空时 amountMinor
@@ -598,7 +600,7 @@ export function priceMinorToAmount(amountMinor: number, currency: string): strin
 /* ------------------------- 详情页候选 pick-state ------------------------- */
 
 /** 同类候选卡片的最小形态（相关区 HubSite 与平替关系边归一后共用）。 */
-export interface CompareCandidate {
+interface CompareCandidate {
   id: string
   title: string
   url: string
@@ -627,7 +629,7 @@ export function mergeCompareCandidates<T extends CompareCandidate>(
   return out
 }
 
-export type ToggleComparePickResult =
+type ToggleComparePickResult =
   | { picked: string[]; blocked: false }
   | { picked: string[]; blocked: true; message: string }
 

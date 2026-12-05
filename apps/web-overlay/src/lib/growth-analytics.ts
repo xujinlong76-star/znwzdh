@@ -12,7 +12,7 @@
 
 import { ANON_ID_STORAGE_KEY } from './identity-keys'
 
-export type GrowthAnalyticsEvent =
+type GrowthAnalyticsEvent =
   | 'growth_xp_credited'
   | 'growth_task_completed'
   | 'growth_chest_opened'
@@ -28,10 +28,12 @@ export type GrowthAnalyticsEvent =
 const POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY ?? ''
 const POSTHOG_HOST = (process.env.NEXT_PUBLIC_POSTHOG_HOST ?? 'https://us.i.posthog.com').replace(/\/+$/, '')
 
+// 成长分析是否启用：配了 PostHog key 才启用
 export function growthAnalyticsEnabled(): boolean {
   return POSTHOG_KEY.length > 0
 }
 
+// 取匿名用户标识：localStorage 里没有就生成一个 anon- 前缀 id 存起来，存储不可用时返回 anon-unavailable
 function distinctId(): string {
   try {
     let id = window.localStorage.getItem(ANON_ID_STORAGE_KEY)

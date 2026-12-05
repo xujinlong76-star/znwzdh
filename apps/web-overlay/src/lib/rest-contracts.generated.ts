@@ -3125,18 +3125,6 @@ export interface SiteAuditApplyResponse {
 }
 
 /**
- * POST /api/warmup
- */
-export interface WarmupResponse {
-  ok: boolean;
-  reason?: string;
-  tookMs?: number;
-  model?: string;
-  dim?: number;
-  [key: string]: unknown;
-}
-
-/**
  * PATCH /api/me/settings
  */
 export interface MeSettingsResponse {
@@ -3664,19 +3652,78 @@ export interface OkMessageResponse {
 }
 
 /**
- * POST /api/account/login
+ * GET /api/news
  */
-export interface AccountLoginResponse {
+export interface NewsListResponse {
   ok: true;
-  user: {
+  degraded: string | null;
+  total: number;
+  items: ({
     id: string;
-    username: string;
-    email: string | null;
-    role: string;
-    emailVerified: boolean;
-    [key: string]: unknown;
+    title: string;
+    summary: string;
+    sourceUrl: string | null;
+    publishedAt: number;
+    tags: string[];
+    status: "pending" | "approved" | "rejected";
+    derivedFrom: string | null;
+    siteIds: string[];
+  })[];
+}
+
+/**
+ * GET /api/news/{id}
+ */
+export interface NewsDetailResponse {
+  ok: true;
+  item: {
+    id: string;
+    title: string;
+    summary: string;
+    sourceUrl: string | null;
+    publishedAt: number;
+    tags: string[];
+    status: "pending" | "approved" | "rejected";
+    derivedFrom: string | null;
+    siteIds: string[];
   };
-  [key: string]: unknown;
+}
+
+/**
+ * POST /api/news
+ */
+export interface NewsCreateResponse {
+  ok: true;
+  item: {
+    id: string;
+    title: string;
+    summary: string;
+    sourceUrl: string | null;
+    publishedAt: number;
+    tags: string[];
+    status: "pending" | "approved" | "rejected";
+    derivedFrom: string | null;
+    siteIds: string[];
+  };
+}
+
+/**
+ * POST /api/admin/news/{id}/review
+ */
+export interface NewsReviewResponse {
+  ok: true;
+  item: {
+    id: string;
+    title: string;
+    summary: string;
+    sourceUrl: string | null;
+    publishedAt: number;
+    tags: string[];
+    status: "pending" | "approved" | "rejected";
+    derivedFrom: string | null;
+    siteIds: string[];
+  } | null;
+  note?: string;
 }
 
 /** 路由键 -> 响应类型（前端按端点取类型，避免自己再抄一份接口） */
@@ -3747,6 +3794,8 @@ export interface RestContractRoutes {
   "GET /api/me/notifications/unread-count": NotificationUnreadCountResponse;
   "GET /api/me/safety": MeSafetyResponse;
   "GET /api/me/wanted": MeWantedSearchesListResponse;
+  "GET /api/news": NewsListResponse;
+  "GET /api/news/{id}": NewsDetailResponse;
   "GET /api/plugins": PluginListResponse;
   "GET /api/plugins/installed": InstalledPluginsResponse;
   "GET /api/plugins/taps": PluginTapsResponse;
@@ -3790,7 +3839,6 @@ export interface RestContractRoutes {
   "PATCH /api/tokens/{id}": ApiTokenPayload;
   "PATCH /api/workspaces/{id}": WorkspaceUpdateResponse;
   "POST /api/account/forgot-password": OkMessageResponse;
-  "POST /api/account/login": AccountLoginResponse;
   "POST /api/account/register": AccountRegisterResponse;
   "POST /api/account/resend-verification": OkMessageResponse;
   "POST /api/account/reset-password": OkMessageResponse;
@@ -3801,6 +3849,7 @@ export interface RestContractRoutes {
   "POST /api/admin/maintenance/checkpoint": MaintenanceActionResult;
   "POST /api/admin/maintenance/optimize": MaintenanceActionResult;
   "POST /api/admin/maintenance/vacuum": MaintenanceActionResult;
+  "POST /api/admin/news/{id}/review": NewsReviewResponse;
   "POST /api/admin/notifications/read-all": NotificationReadAllResponse;
   "POST /api/categories": CategoryPayload;
   "POST /api/categories/merge": CategoryMergeResponse;
@@ -3833,6 +3882,7 @@ export interface RestContractRoutes {
   "POST /api/me/tokens": MeTokenCreateResponse;
   "POST /api/me/wanted": MeWantedSearchItemResponse;
   "POST /api/me/watchlist/sync": MeWatchlistSyncResponse;
+  "POST /api/news": NewsCreateResponse;
   "POST /api/plugins/author/profile": PluginAuthorProfileResponse;
   "POST /api/plugins/{slug}/disable": PluginDisableResponse;
   "POST /api/plugins/{slug}/enable": PluginDisableResponse;
@@ -3866,7 +3916,6 @@ export interface RestContractRoutes {
   "POST /api/trash/{id}/restore": SitePayload;
   "POST /api/users/sync": OauthUserSyncResponse;
   "POST /api/vitals": undefined;
-  "POST /api/warmup": WarmupResponse;
   "POST /api/workspaces": WorkspaceCreateResponse;
   "POST /api/workspaces/{id}/members": WorkspaceMembersResponse;
   "PUT /api/sites/{id}/facets": SiteFacetsResponse;

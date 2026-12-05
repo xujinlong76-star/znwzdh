@@ -37,6 +37,7 @@ export function buildIndexFields(input: { title: string; description?: string | 
   };
 }
 
+/** 把 actions / relations / liveMetrics / workspaces 打包成 metadata JSON 串；四者都缺时返回 null（不写空对象）。 */
 export function packMetadata(input: Partial<SiteInput>): string | null {
   const metaObj: Record<string, any> = { ...(input.metadata ?? {}) };
   if (input.actions !== undefined) metaObj.actions = input.actions;
@@ -81,6 +82,9 @@ export function normalizeTokenScopes(raw: string | null | undefined): string {
   return out.length > 0 ? out.join(",") : "read";
 }
 
+/**
+ * 数据库行转 Site：解析 metadata JSON；标签与分面来自聚合列，actions / relations / liveMetrics 缺失时用增强数据兜底。
+ */
 export function rowToSite(row: Record<string, any>): Site {
   let metaParsed: Record<string, any> = {};
   if (row.metadata) {
@@ -128,10 +132,12 @@ export function rowToSite(row: Record<string, any>): Site {
     actions: metaParsed.actions ?? enhanced.actions,
     relations: metaParsed.relations ?? enhanced.relations,
     liveMetrics: metaParsed.liveMetrics ?? enhanced.liveMetrics,
+// workspaces：metadata 优先，缺失时用 URL 增强数据兜底
     workspaces: (() => {
       const ws = metaParsed.workspaces ?? enhanced.workspaces;
       return ws;
     })(),
+// facets：facet_pairs 聚合串优先，否则读 metadata；scene 分面缺失时由 workspaces 补
     facets: (() => {
       const f: Record<string, string[]> = {};
       if (row.facet_pairs) {
@@ -165,6 +171,9 @@ export function rowToSite(row: Record<string, any>): Site {
   };
 }
 
+/**
+ * 数据库行转 Category：alt_labels 与 related_categories 解析 JSON 数组，坏值按空数组处理。
+ */
 export function rowToCategory(row: Record<string, any>): Category {
   const parseJsonList = (val: unknown): string[] => {
     if (Array.isArray(val)) return val.map(String).filter(Boolean);
@@ -197,6 +206,7 @@ export function rowToCategory(row: Record<string, any>): Category {
   };
 }
 
+/** 数据库行转站点关系记录。 */
 export function rowToSiteRelation(row: Record<string, any>): SiteRelation {
   return {
     id: String(row.id),
@@ -213,6 +223,7 @@ export function rowToSiteRelation(row: Record<string, any>): SiteRelation {
   };
 }
 
+/** 数据库行转收藏记录：tags 为 JSON 数组，坏数据按未打标签处理。 */
 export function rowToFavorite(row: Record<string, any>): FavoriteRecord {
   return {
     id: String(row.id),
@@ -288,6 +299,7 @@ export function parseExamChecked(raw: unknown): string[] {
   }
 }
 
+/** 数据库行转考试关注记录：checked_json 坏值收敛成空数组。 */
 export function rowToExamFollow(row: Record<string, any>): ExamFollowRecord {
   return {
     id: String(row.id),
@@ -300,6 +312,7 @@ export function rowToExamFollow(row: Record<string, any>): ExamFollowRecord {
   };
 }
 
+/** 数据库行转追剧记录：集数取非负整数，节奏 JSON 坏值收敛成 unknown。 */
 export function rowToWatchEntry(row: Record<string, any>): WatchEntryRecord {
   return {
     id: String(row.id),
@@ -322,6 +335,7 @@ export function rowToWatchEntry(row: Record<string, any>): WatchEntryRecord {
   };
 }
 
+/** 数据库行转热榜条目记录。 */
 export function rowToHotlistEntry(row: Record<string, any>): HotlistEntryRecord {
   return {
     source: String(row.source),
@@ -335,6 +349,7 @@ export function rowToHotlistEntry(row: Record<string, any>): HotlistEntryRecord 
   };
 }
 
+/** 数据库行转热榜源记录：status 非 ok / failed 时收敛成 pending。 */
 export function rowToHotlistSource(row: Record<string, any>): HotlistSourceRecord {
   const status = row.status === "ok" || row.status === "failed" ? row.status : "pending";
   return {
@@ -347,6 +362,7 @@ export function rowToHotlistSource(row: Record<string, any>): HotlistSourceRecor
   };
 }
 
+/** 数据库行转日报记录：opening_mode 非 ai 时按 template 处理。 */
 export function rowToDailyBrief(row: Record<string, any>): DailyBriefRecord {
   return {
     date: String(row.date),
@@ -357,6 +373,7 @@ export function rowToDailyBrief(row: Record<string, any>): DailyBriefRecord {
   };
 }
 
+// 解析收藏标签 JSON 数组；空串 / 坏 JSON / 空数组都返回 null（未打标签）
 function parseFavoriteTags(raw: unknown): string[] | null {
   if (typeof raw !== "string" || !raw.trim()) return null;
   try {
@@ -369,6 +386,7 @@ function parseFavoriteTags(raw: unknown): string[] | null {
   }
 }
 
+/** 数据库行转收藏夹记录。 */
 export function rowToFolder(row: Record<string, any>): FavoriteFolderRecord {
   return {
     id: String(row.id),
@@ -379,6 +397,7 @@ export function rowToFolder(row: Record<string, any>): FavoriteFolderRecord {
   };
 }
 
+/** 数据库行转用户画像记录：JSON 数组列坏值按空数组处理。 */
 export function rowToProfile(row: Record<string, any>): UserProfileRecord {
   const parse = (v: unknown): string[] => {
     if (typeof v !== "string" || !v) return [];
@@ -400,6 +419,7 @@ export function rowToProfile(row: Record<string, any>): UserProfileRecord {
   };
 }
 
+/** 数据库行转任务记录：payload JSON 解析失败时保留原字符串。 */
 export function rowToJob(row: Record<string, any>): JobRecord {
   let payload: unknown = null;
   if (typeof row.payload === "string" && row.payload) {
@@ -420,6 +440,7 @@ export function rowToJob(row: Record<string, any>): JobRecord {
   };
 }
 
+/** 数据库行转用户记录：email_verified 兼容 1 与 true 两种写法。 */
 export function rowToUser(row: Record<string, any>): UserRecord {
   return {
     id: String(row.id),
@@ -467,6 +488,7 @@ export function rowToAuditLog(row: Record<string, any>): AuditLogRecord {
     createdAt: Number(row.created_at ?? 0),
   };
 }
+/** 数据库行转合集记录。 */
 export function rowToCollection(row: Record<string, any>): Collection {
   return {
     id: String(row.id),
@@ -483,6 +505,7 @@ export function rowToCollection(row: Record<string, any>): Collection {
   };
 }
 
+/** 数据库行转分类治理提案记录：meta JSON 解析失败时按缺失处理。 */
 export function rowToTaxonomyProposal(row: Record<string, any>): TaxonomyProposal {
   let meta: Record<string, unknown> | undefined = undefined;
   if (typeof row.meta === "string" && row.meta) {
@@ -524,9 +547,133 @@ export function bindSqlite(params: unknown[] = []): unknown[] {
   });
 }
 
-/** 把 `?` 占位符转成 PostgreSQL 的 `$1..$n` */
+/**
+ * 把 `?` 占位符转成 PostgreSQL 的 `$1..$n`。
+ *
+ * 只替换**真正的占位符**：单引号字符串字面量（`''` 为转义的单引号）、
+ * 双引号标识符、行注释与块注释里的 `?` 一律不动——
+ * 否则字面量里的 `?`（如 `LIKE '%?%'`、PG JSON 运算符 `?`/`?|`/`?&`）
+ * 会被错当成占位符，导致后续占位符整体错位一位、参数绑错位置。
+ * 值仍走绑定参数，不构成 SQL 注入；这里防的是查错数据 / 500。
+ *
+ * 注意：美元引用（`$$...$$` / `$tag$...$tag$`）同样按字面量跳过；
+ * 本仓 SQL 目前不用美元引用，但状态机里已覆盖，免得将来有人一用就错位。
+ */
+/** 值位置后必然跟值的关键字：出现在它后面的 `?` 是占位符而非 JSON 运算符 */
+const VALUE_KEYWORDS = new Set([
+  "select", "values", "set", "and", "or", "not", "in", "like", "ilike",
+  "between", "is", "case", "when", "then", "else", "returning", "as",
+  "distinct", "exists", "any", "some",
+  // PG 的 LIMIT/OFFSET/FETCH 后面也是值位置：漏登记会让尾随占位符被误判成
+  // JSON 运算符，PG 收到裸 ? 报 42601（syntax error at end of input）。
+  "limit", "offset", "fetch",
+]);
+
+/**
+ * 判定当前位置的 `?` 是 PG JSON 运算符还是占位符。
+ *
+ * 规则（按顺序）：
+ * 1. 后面紧跟 `|` / `&` → 一定是 `?|` / `?&` 运算符；
+ * 2. 前一个单词是值位置关键字（如 `SELECT ?`）→ 占位符；
+ * 3. 前一个有效字符能结束一个值（标识符、字面量、`]`、`)`）→ `?` 运算符；
+ * 4. 其余（前面是 `=`、`,`、`(` 等）→ 占位符。
+ * `out` 是已处理的前缀（字面量/注释已原样保留在里面），从它尾部反推上下文。
+ */
+function isJsonOperatorQuestionMark(out: string, nextChar: string | undefined): boolean {
+  if (nextChar === "|" || nextChar === "&") return true;
+  let end = out.length;
+  while (end > 0 && /\s/.test(out[end - 1]!)) end--;
+  if (end === 0) return false;
+  const lastChar = out[end - 1]!;
+  let wordStart = end;
+  while (wordStart > 0 && /[A-Za-z0-9_]/.test(out[wordStart - 1]!)) wordStart--;
+  const lastWord = out.slice(wordStart, end).toLowerCase();
+  if (lastWord && VALUE_KEYWORDS.has(lastWord)) return false;
+  return /[A-Za-z0-9_\"'\)\]]/.test(lastChar);
+}
+
 export function toPgSql(sqlText: string): string {
   let i = 0;
-  return sqlText.replace(/\?/g, () => "$" + ++i);
+  let out = "";
+  let pos = 0;
+  const len = sqlText.length;
+  while (pos < len) {
+    const ch = sqlText[pos]!;
+    // 美元引用：$$...$$ 或 $tag$...$tag$，整段按字面量跳过
+    if (ch === "$") {
+      const tagMatch = /^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/.exec(sqlText.slice(pos));
+      if (tagMatch) {
+        const tag = tagMatch[0];
+        const close = sqlText.indexOf(tag, pos + tag.length);
+        if (close !== -1) {
+          out += sqlText.slice(pos, close + tag.length);
+          pos = close + tag.length;
+          continue;
+        }
+      }
+    }
+    // 单引号字符串字面量：'' 是转义的单引号，不结束字面量
+    if (ch === "'") {
+      let j = pos + 1;
+      while (j < len) {
+        if (sqlText[j] === "'") {
+          if (sqlText[j + 1] === "'") {
+            j += 2;
+            continue;
+          }
+          break;
+        }
+        j++;
+      }
+      out += sqlText.slice(pos, Math.min(j + 1, len));
+      pos = Math.min(j + 1, len);
+      continue;
+    }
+    // 双引号标识符："?" 不是占位符；"" 是转义的双引号
+    if (ch === '"') {
+      let j = pos + 1;
+      while (j < len) {
+        if (sqlText[j] === '"') {
+          if (sqlText[j + 1] === '"') {
+            j += 2;
+            continue;
+          }
+          break;
+        }
+        j++;
+      }
+      out += sqlText.slice(pos, Math.min(j + 1, len));
+      pos = Math.min(j + 1, len);
+      continue;
+    }
+    // -- 行注释：到行尾为止
+    if (ch === "-" && sqlText[pos + 1] === "-") {
+      let j = pos + 2;
+      while (j < len && sqlText[j] !== "\n") j++;
+      out += sqlText.slice(pos, j);
+      pos = j;
+      continue;
+    }
+    // 块注释（含嵌套的 PG 风格不处理——本仓无嵌套注释）
+    if (ch === "/" && sqlText[pos + 1] === "*") {
+      const end = sqlText.indexOf("*/", pos + 2);
+      const j = end === -1 ? len : end + 2;
+      out += sqlText.slice(pos, j);
+      pos = j;
+      continue;
+    }
+    if (ch === "?") {
+      if (isJsonOperatorQuestionMark(out, sqlText[pos + 1])) {
+        out += "?";
+      } else {
+        out += "$" + ++i;
+      }
+      pos++;
+      continue;
+    }
+    out += ch;
+    pos++;
+  }
+  return out;
 }
 

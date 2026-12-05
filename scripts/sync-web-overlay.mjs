@@ -39,6 +39,7 @@ const EXCLUDE = new Set(["node_modules", "dist", "out", "coverage"]);
 const EXCLUDE_PREFIX = ["public/assets/images/logos/", "public/fonts/"];
 const EXCLUDE_SUFFIX = [".tsbuildinfo", ".log", ".err", "build-log.txt"];
 
+// 同步排除规则：.vendor 生成物、调试文件、隐藏构建缓存与配置里的排除目录/前缀/后缀都不进镜像。
 function isExcluded(rel) {
   const norm = rel.replaceAll("\\", "/");
   if (norm.startsWith(".vendor")) return true;
@@ -151,6 +152,7 @@ for (const [rel, content] of local) {
 
 // 5) overlay 里 apps/web 已删除的文件 -> 同步删除
 const overlayFiles = [];
+// 递归收集 overlay 现有文件：不在上游里的即孤儿文件，--apply 时从 overlay 删除。
 (function walkOverlay(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);

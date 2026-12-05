@@ -1,14 +1,53 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
 import { commitFile, getFileContent } from '@/lib/github'
+import { canonicalUserId } from '@/lib/me-identity'
+import { checkWriteOrigin, trustedOriginsFromEnv } from '@/lib/hub-proxy'
+import { CSRF_TOKEN_HEADER, consumeCsrfToken } from '@/lib/csrf-token'
 
 export const runtime = 'nodejs'
 
-export async function POST() {
+/**
+ * POST /api/navigation/restore：用默认文件恢复导航数据。
+ * 须管理员身份。
+ */
+export async function POST(request: NextRequest) {
   try {
+    // CSRF 第一道防线（R06）：写请求先验来源，再验会话。
+    const url = new URL(request.url)
+    const originCheck = checkWriteOrigin({
+      origin: request.headers.get('origin'),
+      referer: request.headers.get('referer'),
+      secFetchSite: request.headers.get('sec-fetch-site'),
+      requestOrigin: url.origin,
+      trustedOrigins: trustedOriginsFromEnv(),
+    })
+    if (!originCheck.allowed) {
+      return NextResponse.json(
+        { error: '跨站写请求已被拒绝', code: 'CSRF_ORIGIN_REJECTED', detail: originCheck.reason },
+        { status: 403, headers: { 'cache-control': 'no-store' } },
+      )
+    }
+
     const authCheck = await verifyAdminSession()
     if (!authCheck.ok) {
       return new Response(authCheck.error, { status: authCheck.status })
+    }
+
+    // CSRF 第二道防线（R06）：恢复导航是高危写操作（覆盖 navigation.json 并提交
+    // GitHub），叠加一次性 token。token 绑定管理员的 canonical 身份，一次一用。
+    // 本端点目前没有仓库内前端调用方；未来接调用方时须先 POST /api/csrf-token
+    // 取 token 再调本端点（冷备恢复向导是现成范式，见 page.impl.tsx）。
+    const identity = canonicalUserId(authCheck.session.user)
+    const token = request.headers.get(CSRF_TOKEN_HEADER)
+    if (!token || !consumeCsrfToken(token, identity)) {
+      return NextResponse.json(
+        {
+          error: token ? 'CSRF token 无效或已使用，请刷新后重试' : '敏感写操作需要一次性 CSRF token',
+          code: token ? 'CSRF_TOKEN_INVALID' : 'CSRF_TOKEN_REQUIRED',
+        },
+        { status: 403, headers: { 'cache-control': 'no-store' } },
+      )
     }
 
     // 检查默认数据文件是否存在

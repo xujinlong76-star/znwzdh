@@ -33,6 +33,7 @@ type PageProps = {
   params: Promise<{ n: string }>
 }
 
+// 解析分页段：仅接受正整数，否则返回 null（走 404）。
 function parsePageSegment(raw: string | undefined): number | null {
   const value = (raw ?? '').trim()
   if (!/^[1-9][0-9]*$/.test(value)) return null
@@ -40,6 +41,11 @@ function parsePageSegment(raw: string | undefined): number | null {
   return Number.isSafeInteger(n) ? n : null
 }
 
+/**
+ * 站点目录分页元信息：canonical 永远指向最终留 200 的 URL。
+ *
+ * 数据来源：loadSitesPage（全量目录）；分页不收录。
+ */
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { n } = await params
   const requested = parsePageSegment(n)
@@ -60,6 +66,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 }
 
+/**
+ * 站点目录分页服务端页：第 1 页与超末页永久重定向到归一 URL。
+ *
+ * 数据来源：loadSitesPage（全量目录）。
+ */
 export default async function SitesDirectoryPaged({ params }: PageProps) {
   const { n } = await params
   const requested = parsePageSegment(n)

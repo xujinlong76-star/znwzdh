@@ -92,6 +92,14 @@ beforeAll(async () => {
     "fetch",
     async (input: RequestInfo | URL) => {
       probeLog.outbound.push(String(input));
+      // R60：magic 与声明不符的上游响应（PNG 字节却声明 image/jpeg）——
+      // 路由必须丢弃并走 SVG 兜底，不得把上游字节原样缓存/回显。
+      if (String(input).includes("mismatch.test")) {
+        return new Response(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]), {
+          status: 200,
+          headers: { "content-type": "image/jpeg" },
+        });
+      }
       return new Response("not found", { status: 404 });
     },
   );
@@ -144,6 +152,17 @@ describe("GET /api/assets/icon 兜底路径", () => {
 
     const negotiated = await icon(`https://${host}`, { "if-none-match": etag });
     expect(negotiated.statusCode).toBe(304);
+  });
+
+  it("R60：上游 Content-Type 与 magic bytes 不符时丢弃字节、走 SVG 兜底", async () => {
+    // 独占主机，避免内存缓存把别的用例条目带进来
+    const host = `mismatch-${Math.random().toString(36).slice(2, 8)}.test`;
+    const res = await icon(`https://${host}/favicon.ico`);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.headers["content-type"]).toContain("image/svg+xml");
+    expect(res.body.trim()).toMatch(/^<svg/);
+    // 关键：回显的是本地生成的 SVG，不是上游那串 PNG 字节
+    expect(res.body).not.toContain("PNG");
   });
 
   it("缺少 url/domain 参数时拒绝，不落到兜底 SVG", async () => {

@@ -20,6 +20,7 @@ const STATE_LABEL: Record<string, string> = {
   rest: '休息日',
 }
 
+// 热力图格子颜色：冻结 / 已挽救 / 休息日各有专色，经验越多越深
 function cellClass(xp: number, state: string | null): string {
   if (state === 'frozen') return 'bg-sky-400/80 dark:bg-sky-400/75'
   if (state === 'rescued') return 'bg-violet-400/80 dark:bg-violet-400/75'
@@ -30,6 +31,11 @@ function cellClass(xp: number, state: string | null): string {
   return 'bg-amber-500 dark:bg-amber-400'
 }
 
+/**
+ * 成长热力图：近 16 周 / 4 周活跃日历，新用户默认 4 周；挂载后自动滚到最新一周。
+ * @param profile 成长档案
+ * @returns 活跃热力图
+ */
 export function GrowthHeatmap({ profile }: { profile: GrowthProfile }) {
   /**
    * 16 周热力图在窄屏可横滚，挂载后自动滚到最右端（最新一周）。

@@ -263,6 +263,13 @@ export function sanitizeIconUrl(value: string | null | undefined): string | null
   return isThirdPartyIconUrl(trimmed) ? null : trimmed
 }
 
+/**
+ * 解析站点图标：用户自定义图标优先（第三方图标服务地址除外），否则按 URL 派生。
+ * @param url 站点地址
+ * @param title 站点标题
+ * @param customIcon 用户自定义图标
+ * @returns 图标 URL（无可用图标返回空串）
+ */
 export function resolveSiteIcon(
   url: string,
   title?: string,

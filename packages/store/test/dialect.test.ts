@@ -37,6 +37,51 @@ describe("方言：PostgreSQL 占位符转换", () => {
   it("无占位符时原样返回", () => {
     expect(toPgSql("SELECT 1")).toBe("SELECT 1");
   });
+
+  it("R14：单引号字面量里的 ? 不编号，后续占位符不错位", () => {
+    expect(toPgSql("SELECT * FROM t WHERE a = ? AND b LIKE '%?%' AND c = ?")).toBe(
+      "SELECT * FROM t WHERE a = $1 AND b LIKE '%?%' AND c = $2",
+    );
+  });
+
+  it("R14：转义单引号 '' 不提前结束字面量", () => {
+    expect(toPgSql("SELECT * FROM t WHERE a = 'it''s ?' AND b = ?")).toBe(
+      "SELECT * FROM t WHERE a = 'it''s ?' AND b = $1",
+    );
+  });
+
+  it("R14：PG JSON 运算符 ? / ?| / ?& 不编号", () => {
+    expect(toPgSql("SELECT * FROM t WHERE data ? ? AND x = ?")).toBe(
+      "SELECT * FROM t WHERE data ? $1 AND x = $2",
+    );
+    expect(toPgSql("SELECT * FROM t WHERE data ?| ? AND x = ?")).toBe(
+      "SELECT * FROM t WHERE data ?| $1 AND x = $2",
+    );
+  });
+
+  it("R14：-- 行注释与 /* */ 块注释里的 ? 不编号", () => {
+    expect(toPgSql("SELECT * FROM t -- 注释里的 ?\nWHERE a = ?")).toBe(
+      "SELECT * FROM t -- 注释里的 ?\nWHERE a = $1",
+    );
+    expect(toPgSql("SELECT /* ? */ a FROM t WHERE b = ?")).toBe("SELECT /* ? */ a FROM t WHERE b = $1");
+  });
+
+  it("R14：双引号标识符里的 ? 不编号", () => {
+    expect(toPgSql('SELECT * FROM t WHERE "we?ird" = ?')).toBe('SELECT * FROM t WHERE "we?ird" = $1');
+  });
+
+  it("R14：SELECT 后紧跟的 ? 是占位符（值位置关键字优先于运算符判定）", () => {
+    expect(toPgSql("SELECT ? AS x")).toBe("SELECT $1 AS x");
+    expect(toPgSql("SELECT * FROM t WHERE a IN (?) AND b = ?")).toBe(
+      "SELECT * FROM t WHERE a IN ($1) AND b = $2",
+    );
+  });
+
+  it("R14：美元引用 $$...$$ 里的 ? 不编号", () => {
+    expect(toPgSql("SELECT $$a?b$$ AS x, y FROM t WHERE y = ?")).toBe(
+      "SELECT $$a?b$$ AS x, y FROM t WHERE y = $1",
+    );
+  });
 });
 
 describe("方言：行键归一化（曾导致 PG 上子类目过滤失效）", () => {
@@ -108,6 +153,13 @@ describe("方言：标签聚合表达式", () => {
       dialect === "sqlite" ? "group_concat(t.slug)" : "string_agg(t.slug, ',')";
     expect(sqliteExpr("sqlite")).toContain("group_concat");
     expect(sqliteExpr("pg")).toContain("string_agg");
+  });
+
+  it("LIMIT/OFFSET 尾随占位符必须转成 $n（PG 42601 回归）", () => {
+    // 尾随 ? 前面是 LIMIT/OFFSET 关键字，历史上被 isJsonOperatorQuestionMark 误判为
+    // PG JSON 运算符而原样留下，PG 收到裸 ? 直接 42601（syntax error at end of input）。
+    expect(toPgSql("SELECT * FROM t LIMIT ?")).toBe("SELECT * FROM t LIMIT $1");
+    expect(toPgSql("SELECT * FROM t LIMIT ? OFFSET ?")).toBe("SELECT * FROM t LIMIT $1 OFFSET $2");
   });
 });
 

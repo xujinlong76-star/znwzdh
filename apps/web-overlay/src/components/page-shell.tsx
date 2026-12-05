@@ -33,6 +33,13 @@ const WIDTH_CLASS: Record<PageShellWidth, string> = {
   list: '',
 }
 
+/**
+ * 页面内容帧：统一纵向节奏与内容宽度，页面只填 children。
+ * @param width 内容宽度档位（默认 list）
+ * @param as 容器标签；传 'main' + id="main-content" 时成为页面主内容地标
+ * @param className 追加到内容帧的类名，仅用于页面级特殊布局
+ * @returns 包裹 children 的内容容器
+ */
 export function PageShell({
   width = 'list',
   as,

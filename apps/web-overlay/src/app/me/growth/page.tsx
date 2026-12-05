@@ -17,6 +17,7 @@ export const metadata: Metadata = {
   description: '等级、每日任务、宝箱、赛季、徽章与新手引导。',
 }
 
+// 成长与任务页：等级、每日任务、宝箱、赛季与成就徽章。
 export default function MeGrowthPage() {
   return (
     <Container

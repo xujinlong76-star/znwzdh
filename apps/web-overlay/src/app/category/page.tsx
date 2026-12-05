@@ -46,6 +46,7 @@ interface CategoryGroup {
   leaves: Array<{ category: HubCategory; count: number }>
 }
 
+// 把分类树按一级根分组，只保留达标（站点数够）的根与子叶
 function buildGroups(categories: HubCategory[], counts: Map<string, number>): CategoryGroup[] {
   const leavesByParent = new Map<string, HubCategory[]>()
   for (const c of categories) {
@@ -76,6 +77,9 @@ function buildGroups(categories: HubCategory[], counts: Map<string, number>): Ca
   return groups.sort((a, b) => treeRank(a.root) - treeRank(b.root) || b.rootCount - a.rootCount)
 }
 
+/**
+ * 分类总览元数据：仅列收录站点达标的分类。
+ */
 export async function generateMetadata(): Promise<Metadata> {
   const title = '分类总览'
   const description = `按分类浏览全部站点：一级分类分组、子分类可展开。仅列出收录站点不少于 ${MIN_SITES_FOR_CATEGORY_INDEX} 个的分类，避免薄内容空页。`
@@ -87,6 +91,10 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
+/**
+ * 分类总览页：一级分类分组、子分类可展开。
+ * 数据来自 loadCategories 与 loadActiveCategoryCounts。
+ */
 export default async function CategoryIndexPage() {
   const [categories, rawCounts] = await Promise.all([loadCategories(3600), loadActiveCategoryCounts(60)])
   const counts = descendantSiteCounts(categories ?? [], rawCounts)

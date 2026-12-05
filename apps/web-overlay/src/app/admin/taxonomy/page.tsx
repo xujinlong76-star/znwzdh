@@ -134,12 +134,14 @@ const VETTED_SAFE_MERGES: Array<[string, string]> = [
 ]
 const VETTED_SAFE_MERGE_SET = new Set(VETTED_SAFE_MERGES.map(([l, h]) => `${l}->${h}`))
 
+// 判断提案是否为已核准的安全别名合并
 function isVettedSafeMerge(p: TaxonomyProposal): boolean {
   if (p.meta?.action !== 'alias') return false
   const key = `${(p.currentValue ?? p.targetId)}->${p.suggestedValue}`
   return VETTED_SAFE_MERGE_SET.has(key)
 }
 
+// 统计小格：标签 + 数值 + 可选副文案
 function StatCell({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-lg bg-muted/40 border px-3 py-2.5">
@@ -152,6 +154,7 @@ function StatCell({ label, value, sub }: { label: string; value: string; sub?: s
   )
 }
 
+// 安全合并候选区：只列已通过安全闸的待采纳别名合并
 function SafeMergeCandidates({
   proposals,
   adoptingId,
@@ -206,6 +209,10 @@ function SafeMergeCandidates({
   )
 }
 
+/**
+ * 分类治理页：审计提案的采纳/驳回与批量操作。
+ * 数据来自 /api/taxonomy/proposals。
+ */
 export default function AdminTaxonomyPage() {
   const [proposals, setProposals] = useState<TaxonomyProposal[]>([])
   const [loading, setLoading] = useState(true)
@@ -228,6 +235,7 @@ export default function AdminTaxonomyPage() {
   // 安全合并候选的采纳中状态（避免重复点击；采纳走既有 apply 路径）
   const [adoptingSafeId, setAdoptingSafeId] = useState<string | null>(null)
 
+  // 显示一条 4 秒后自动消失的反馈提示
   const showFeedback = (type: 'success' | 'error', message: string) => {
     setFeedback({ type, message })
     setTimeout(() => setFeedback(null), 4000)
@@ -292,6 +300,7 @@ export default function AdminTaxonomyPage() {
     void loadTagStats()
   }, [loadTagStats])
 
+  // 采纳一条安全合并候选（走单条采纳路径，防重复点击）
   const handleAdoptSafe = async (proposal: TaxonomyProposal) => {
     setAdoptingSafeId(proposal.id)
     try {
@@ -301,6 +310,7 @@ export default function AdminTaxonomyPage() {
     }
   }
 
+  // 触发全站体检审计，完成后刷新提案列表
   const handleRunAudit = async () => {
     setAuditing(true)
     try {
@@ -326,6 +336,7 @@ export default function AdminTaxonomyPage() {
     }
   }
 
+  // 采纳单条提案，category_gap 需附审核人选定的父级
   const handleApplySingle = async (proposal: TaxonomyProposal) => {
     const payload =
       proposal.kind === 'category_gap' ? { parentId: gapParent[proposal.id] || null } : undefined
@@ -342,6 +353,7 @@ export default function AdminTaxonomyPage() {
     }
   }
 
+  // 驳回单条提案
   const handleDismissSingle = async (id: string) => {
     try {
       await hubSend(`/api/taxonomy/proposals/${encodeURIComponent(id)}/dismiss`, 'POST')
@@ -352,6 +364,7 @@ export default function AdminTaxonomyPage() {
     }
   }
 
+  // 批量采纳或驳回勾选的提案
   const handleBatchAction = async (action: 'apply' | 'dismiss') => {
     if (selectedIds.length === 0) return
     try {
@@ -367,6 +380,7 @@ export default function AdminTaxonomyPage() {
     }
   }
 
+  // 勾选/取消勾选一条提案
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
   }

@@ -7,7 +7,7 @@
  */
 import type { UserScene } from './user-scenes'
 
-export interface ScenePaletteItem {
+interface ScenePaletteItem {
   key: string
   sceneId: string
   title: string
@@ -17,6 +17,13 @@ export interface ScenePaletteItem {
 
 const SCENE_CATCH_ALL = ['场景', 'scene', '我的场景', '切换场景']
 
+/**
+ * 按查询匹配场景调色板动作：查询不足 2 字返回空；命中通用词时返回全部场景，否则按场景名过滤。
+ * @param query 查询词
+ * @param scenes 场景列表
+ * @param activeSceneId 当前场景 id
+ * @returns 场景切换动作列表
+ */
 export function matchScenePaletteActions(
   query: string,
   scenes: Pick<UserScene, 'id' | 'name' | 'pinnedSiteIds' | 'theme'>[],

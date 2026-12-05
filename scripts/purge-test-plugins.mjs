@@ -37,7 +37,9 @@ const siteSourceLike = SLUG_PREFIXES.map(() => 'source LIKE ?').join(' OR ')
 const siteSourceParams = SLUG_PREFIXES.map((p) => `plugin:${p}%`)
 
 const db = new DatabaseSync(dbPath)
+// 查库辅助：执行查询并返回全部行。
 const all = (sql, params = []) => db.prepare(sql).all(...params)
+// 查库辅助：执行单值查询并取 n 字段（SELECT count(*) n 的计数结果）。
 const count = (sql, params = []) => db.prepare(sql).get(...params).n
 
 const plugins = all(`SELECT id, slug, kind, status FROM plugins WHERE ${slugLike}`, slugParams)
@@ -45,6 +47,7 @@ const pluginIds = plugins.map((p) => p.id)
 const sites = all(`SELECT id, url, title, source FROM sites WHERE ${siteSourceLike}`, siteSourceParams)
 const siteIds = sites.map((s) => s.id)
 
+// 拼 IN 子句的占位符与参数：空列表时用 (NULL)，避免拼出非法的 IN ()。
 const inClause = (list, prefix, suffix = '') =>
   list.length === 0 ? { sql: '(NULL)', params: [] } : { sql: `(${list.map((_, i) => `${prefix}${i + 1}${suffix}`).join(', ')})`, params: list }
 

@@ -45,7 +45,7 @@ import type { RuleAction } from '@/lib/trajectory-hit';
 type SamplePoint = { x: number; y: number; t: number };
 
 // 命中日志条目：只存目标 URL + 数字指标，不存坐标序列。
-export type TrajectoryHitLogEntry = {
+type TrajectoryHitLogEntry = {
   time: string;
   url: string;
   speed: number;
@@ -183,6 +183,11 @@ function drawTrajectory(
   ctx.fill();
 }
 
+/**
+ * 鼠标轨迹预测沙箱：采样指针轨迹并用卡尔曼滤波外推落点，判定是否命中目标卡片。
+ * 命中日志只存目标 URL 与数字指标，不存坐标序列。
+ * @returns 轨迹预测沙箱
+ */
 export default function TrajectoryLab() {
   const sandboxRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -261,6 +266,7 @@ export default function TrajectoryLab() {
   useEffect(() => {
     const box = sandboxRef.current;
     if (!box) return;
+    // 处理一帧指针采样：更新环形缓冲，算速度 / 夹角 / 置信度并判定是否命中目标
     const process = (pending: { x: number; y: number; t: number }) => {
       const rect = box.getBoundingClientRect();
       const point: SamplePoint = { x: pending.x - rect.left, y: pending.y - rect.top, t: pending.t };
@@ -369,6 +375,7 @@ export default function TrajectoryLab() {
       }
       drawTrajectory(canvasRef.current, box, samples, vector.speed, kalmanPoint);
     };
+    // 用 requestAnimationFrame 节流处理待处理的指针采样，避免每事件都算
     const schedule = () => {
       if (rafRef.current !== null) return;
       rafRef.current = window.requestAnimationFrame(() => {
@@ -381,16 +388,19 @@ export default function TrajectoryLab() {
         process(pending);
       });
     };
+    // 鼠标移动时记录指针位置并排队处理；触屏不走轨迹
     const onPointerMove = (event: PointerEvent) => {
       if (event.pointerType === 'touch') return;
       pendingRef.current = { x: event.clientX, y: event.clientY, t: event.timeStamp };
       schedule();
     };
+    // 鼠标按下时同样记录位置并排队处理（与移动同一路）
     const onPointerDown = (event: PointerEvent) => {
       if (event.pointerType === 'touch') return;
       pendingRef.current = { x: event.clientX, y: event.clientY, t: event.timeStamp };
       schedule();
     };
+    // 触屏点按目标卡片时只给提示，不计算轨迹与命中
     const onTouchStart = (event: TouchEvent) => {
       const target = (event.target as HTMLElement).closest?.('[data-target-path]');
       const path = target?.getAttribute('data-target-path');
@@ -399,6 +409,7 @@ export default function TrajectoryLab() {
         setTouchHint(`触屏提示：已点按「${found.label}」（${found.path}）。触屏无连续轨迹，不计算速度 / 夹角与置信度，不假装有轨迹。`);
       }
     };
+    // 粗指针设备上悬停目标卡片时给提示，不做命中判定
     const onMouseOver = (event: MouseEvent) => {
       const coarse = window.matchMedia('(pointer: coarse)').matches || window.navigator.maxTouchPoints > 0;
       if (!coarse) return;
@@ -409,6 +420,7 @@ export default function TrajectoryLab() {
         setTouchHint(`触屏 / 悬停提示：「${found.label}」（${found.path}），触屏无轨迹，不做命中判定。`);
       }
     };
+    // 指针离开沙箱时清空采样、重置卡尔曼滤波与命中态
     const onPointerLeave = () => {
       samplesRef.current = [];
       kalmanRef.current?.reset();

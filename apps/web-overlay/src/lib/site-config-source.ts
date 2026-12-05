@@ -2,6 +2,10 @@ import { cache } from 'react'
 import { getFileContentWithStatus } from '@/lib/github'
 import { normalizeSettings, SITE_CONTENT_PATH, type SiteSettings } from '@/lib/site-settings'
 
+/**
+ * 读站点设置（带状态的读取只取 settings 部分）。
+ * @returns 站点设置
+ */
 export async function readSiteSettings(): Promise<SiteSettings> {
   return (await readSiteSettingsWithStatus()).settings
 }

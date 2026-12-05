@@ -109,6 +109,7 @@ export class NeuralDenoiserController {
   private config: NeuralDenoiserConfig
   private noiseFloor: Float32Array = new Float32Array(256).fill(0.01)
 
+  // 神经降噪器的构造：合并传入配置，其余用默认值
   constructor(initialConfig?: Partial<NeuralDenoiserConfig>) {
     this.config = {
       enabled: true,
@@ -120,18 +121,22 @@ export class NeuralDenoiserController {
     }
   }
 
+  // 合并更新降噪配置
   setConfig(newConfig: Partial<NeuralDenoiserConfig>): void {
     Object.assign(this.config, newConfig)
   }
 
+  // 返回降噪配置的副本
   getConfig(): NeuralDenoiserConfig {
     return { ...this.config }
   }
 
+  // 用一段纯噪声样本校准噪声基底
   calibrateNoise(sampleBuffer: Float32Array): void {
     this.noiseFloor = estimateNoiseFloor(sampleBuffer)
   }
 
+  // 处理一帧频谱幅值：谱门降噪后返回干净信号与处理统计
   processFrame(magnitudes: Float32Array): { clean: Float32Array; stats: DenoiseProcessingStats } {
     const { cleanMagnitudes, stats } = applySpectralGating(magnitudes, this.noiseFloor, this.config)
     return { clean: cleanMagnitudes, stats }

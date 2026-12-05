@@ -14,13 +14,16 @@ const BASE = process.env.NAVHUB_BASE_URL || 'http://localhost:3000'
 const OUT = process.env.NAVHUB_SHOT_DIR || 'C:/Users/88/Desktop/web'
 const CHROME = process.env.NAVHUB_CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 const result = { home: {}, marketplace: {}, import: {}, layout: {}, failures: [] }
+// 记一条验收失败：按 scope 归类进结果 failures。
 const fail = (scope, msg) => { result.failures.push(`${scope}: ${msg}`) }
 
+// 页面基础验收：在页内量横向溢出、越界元素、空锚点与无名称图标按钮，超标即记失败。
 async function baseAudit(page, route, scope) {
   const data = await page.evaluate(() => {
     const doc = document.documentElement
     const viewportW = window.innerWidth
     const overflowing = []
+    // 判断元素是否被祖先裁切：任一祖先 overflow-x 为 hidden/auto/scroll/clip 即算裁切。
     const clippedByAncestor = (el) => {
       let p = el.parentElement
       while (p && p !== document.body) {
@@ -52,6 +55,7 @@ async function baseAudit(page, route, scope) {
       emptyAnchors: document.querySelectorAll('a:empty').length,
       unlabeledIconButtons,
       contentVisibility: Array.from(document.querySelectorAll('body *')).filter((el) => getComputedStyle(el).contentVisibility === 'auto').length,
+      // 卡片流通行检查：首页首个外链有宽度即认为卡片流可渲染，否则记 null。
       cardFlow: (() => {
         const link = document.querySelector('a[href*="://"]')
         return link ? link.getBoundingClientRect().width > 0 : null
@@ -138,6 +142,7 @@ async function baseAudit(page, route, scope) {
       const inner = all.find((el) => /rounded-full/.test((el.className || '').toString()))
         ?? all.reduce((a, b) => (b.children.length < a.children.length ? b : a))
       const host = inner.parentElement
+      // 取元素的右边界与宽度（四舍五入），供徽章溢出判定。
       const box = (el) => {
         const r = el.getBoundingClientRect()
         return { right: Math.round(r.right), width: Math.round(r.width) }

@@ -87,6 +87,11 @@ export function toDate(value: number | null | undefined): Date | undefined {
   return new Date(ms)
 }
 
+/**
+ * 生成 sitemap 的静态入口：首页 daily、其余静态页 weekly。
+ * @param origin 站点根地址
+ * @returns 静态页的 sitemap 条目（首页 priority 1，其余 0.6）
+ */
 export function staticEntries(origin: string): MetadataRoute.Sitemap {
   const base = normOrigin(origin)
   return STATIC_PATHS.map((p) => ({
@@ -96,6 +101,12 @@ export function staticEntries(origin: string): MetadataRoute.Sitemap {
   }))
 }
 
+/**
+ * 生成 sitemap 的站点详情页入口：去重、跳过禁用站点。
+ * @param origin 站点根地址
+ * @param sites 站点引用（含 id、启用态与更新时间）
+ * @returns 站点详情页的 sitemap 条目（weekly，priority 0.7）
+ */
 export function siteEntries(origin: string, sites: SiteRef[]): MetadataRoute.Sitemap {
   const seen = new Set<string>()
   const out: MetadataRoute.Sitemap = []
@@ -113,6 +124,13 @@ export function siteEntries(origin: string, sites: SiteRef[]): MetadataRoute.Sit
   return out
 }
 
+/**
+ * 生成 sitemap 的标签页入口：站点数不足下限的标签不入 sitemap。
+ * @param origin 站点根地址
+ * @param tags 标签引用（含 slug 与站点数）
+ * @param minSites 标签入选的最少站点数，默认取常量下限
+ * @returns 标签页的 sitemap 条目（weekly，priority 0.5）
+ */
 export function tagEntries(
   origin: string,
   tags: TagRef[],
@@ -187,6 +205,12 @@ export function categoryEntries(
   return out
 }
 
+/**
+ * 生成 sitemap 的合集页入口：去重、跳过禁用合集。
+ * @param origin 站点根地址
+ * @param collections 合集引用（含 slug、启用态与更新时间）
+ * @returns 合集页的 sitemap 条目（weekly，priority 0.5）
+ */
 export function collectionEntries(origin: string, collections: CollectionRef[]): MetadataRoute.Sitemap {
   const seen = new Set<string>()
   const out: MetadataRoute.Sitemap = []

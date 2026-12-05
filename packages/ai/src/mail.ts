@@ -82,18 +82,22 @@ export class SmtpMailTransport implements MailTransport {
   private transport: Transporter | null = null;
   private transportError: string | null = null;
 
+// 保存 SMTP 配置；transport 懒加载，构造时不建连接。
   constructor(config: SmtpConfig) {
     this.config = config;
   }
 
+// 真实 SMTP 投递器恒为已配置。
   isConfigured(): boolean {
     return true;
   }
 
+// 返回 smtp://host:port（TLS 标注），供健康检查与运维面板展示。
   describe(): string {
     return `smtp://${this.config.host}:${this.config.port}${this.config.secure ? " (TLS)" : ""}`;
   }
 
+// 懒建 nodemailer transport：复用单例，首次失败不阻塞启动。
   private async ensureTransport(): Promise<Transporter> {
     if (this.transport) return this.transport;
     const auth = this.config.user
@@ -113,6 +117,7 @@ export class SmtpMailTransport implements MailTransport {
     return this.transport;
   }
 
+// 经 SMTP 发一封邮件：失败返回固定文案不抛错，由 outbox 重试。
   async sendMail(message: MailMessage): Promise<MailResult> {
     try {
       const transport = await this.ensureTransport();
@@ -182,14 +187,17 @@ export function redactMailLogText(text: string): string {
  * 真实投递（SmtpMailTransport）不受影响，始终发送完整原文。
  */
 export class LogMailTransport implements MailTransport {
+// 日志投递器恒为未配置（无真实投递能力）。
   isConfigured(): boolean {
     return false;
   }
 
+// 返回 log://stdout 说明，标明邮件只脱敏打印到日志。
   describe(): string {
     return "log://stdout (未配置 SMTP，邮件仅以脱敏形式打印到服务端日志)";
   }
 
+// 把邮件脱敏后打到 stdout：令牌链接绝不进日志；恒返回成功。
   async sendMail(message: MailMessage): Promise<MailResult> {
     // 用单行前缀 + JSON，避免多行正文把日志结构打散；正文/主题先脱敏，
     // 令牌链接绝不进日志。真实投递不受影响（见 SmtpMailTransport）。

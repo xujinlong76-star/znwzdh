@@ -1,9 +1,15 @@
 /**
  * 任务失败告警的 webhook 投递。
  *
- * 设计约束：
+ * 设计约束与安全契约（2026-12-05 R70）：
  *  - URL 来自运维配置（非用户输入），允许内网地址（内网机器人是常见目标），
  *    因此不走 SSRF 守卫；但协议限定 http/https，防 `file://` 这类误配。
+ *  - 唯一例外：169.254.0.0/16（链路本地，含全部云厂商元数据端点）默认拒绝，
+ *    除非运维显式声明允许（`NAVHUB_ALERT_WEBHOOK_ALLOW_LINK_LOCAL=1`，见
+ *    validateAlertWebhookUrl）。该段不是“内网机器人”的合法目标。
+ *  - 若将来该值被接到管理后台/用户输入上，必须改走 SSRF 守卫——本契约
+ *    只在“URL 完全来自运维配置”时成立。
+ *  - URL（含机器人 token）永不记入日志与返回的错误串，只记 kind。
  *  - 永不抛错：投递失败返回 false，Runner 本体不受影响。
  *  - 超时钳制在 1s~30s：太短内网抖动误杀，太长拖住 tick（虽然调用方 fire-and-forget）。
  */
@@ -18,9 +24,52 @@ export interface WebhookAlertPayload {
   at: number;
 }
 
+/**
+ * 把 webhook 超时钳制到 1 秒到 30 秒之间；非法输入回退 5000 毫秒。
+ * @param ms 期望的超时毫秒数
+ * @returns 钳制后的超时毫秒数
+ */
 export function clampWebhookTimeout(ms: unknown): number {
   const n = typeof ms === "number" && Number.isFinite(ms) ? ms : 5000;
   return Math.min(Math.max(n, 1000), 30_000);
+}
+
+/**
+ * 告警 webhook URL 的启动时/发送时校验（2026-12-05 R70）。
+ *
+ * 只做不依赖 DNS 的静态检查：协议须为 http/https；字面 IP 主机名落在
+ * 169.254.0.0/16 时默认拒绝（云元数据段），除非调用方显式声明
+ * `allowLinkLocal: true`（内网机器人确实用链路本地地址的罕见情况）。
+ * 主机名形式的目标无法在不解析 DNS 的前提下判定 IP——本校验不承诺拦住
+ * “域名解析到 169.254”的投毒，运维配置的来源可信是本契约的前提。
+ * 返回的 reason 不含 URL 本身（可能含 token），只描述失败类别。
+ */
+export function validateAlertWebhookUrl(
+  url: string,
+  opts: { allowLinkLocal?: boolean } = {},
+): { ok: true } | { ok: false; reason: string } {
+  let parsed: URL;
+  try {
+    parsed = new URL(String(url).trim());
+  } catch {
+    return { ok: false, reason: "invalid-url" };
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return { ok: false, reason: "protocol-not-allowed" };
+  }
+  if (!opts.allowLinkLocal) {
+    const host = parsed.hostname.replace(/^\[|\]$/g, "");
+    const parts = host.split(".");
+    if (
+      parts.length === 4 &&
+      parts.every((p) => /^\d+$/.test(p)) &&
+      Number(parts[0]) === 169 &&
+      Number(parts[1]) === 254
+    ) {
+      return { ok: false, reason: "link-local-requires-explicit-opt-in" };
+    }
+  }
+  return { ok: true };
 }
 
 /** 同一 kind+error+message 的告警去重窗口（多实例同时失败时不刷屏） */
@@ -46,10 +95,12 @@ export class MemoryAlertDeduper implements AlertDeduper {
   private readonly windowMs: number;
   private readonly entries = new Map<string, number>();
 
+  // 去重窗口下限 1 毫秒，避免窗口为 0 导致每次都放行
   constructor(windowMs = ALERT_DEDUPE_WINDOW_MS) {
     this.windowMs = Math.max(1, windowMs);
   }
 
+  // 占位：窗口内重复出现返回 false；首次出现登记并返回 true，超 1000 条时清理过期条目
   async claim(key: string, now: number): Promise<boolean> {
     const last = this.entries.get(key);
     if (last !== undefined && now - last < this.windowMs) return false;
@@ -62,6 +113,7 @@ export class MemoryAlertDeduper implements AlertDeduper {
     return true;
   }
 
+  // 删除该键的占位记录，投递失败后允许下一轮重新投递
   async release(key: string): Promise<void> {
     this.entries.delete(key);
   }
@@ -69,6 +121,7 @@ export class MemoryAlertDeduper implements AlertDeduper {
 
 const defaultDeduper = new MemoryAlertDeduper();
 
+// 单次 webhook 投递：超时可中断，2xx 才算送达，任何失败都返回 false 不抛错
 async function postOnce(
   url: string,
   message: string,
@@ -101,6 +154,15 @@ async function postOnce(
   }
 }
 
+/**
+ * 带去重与重试的 webhook 告警投递：先占坑再投递，失败重试最多 3 次，仍失败则释放占位。
+ * @param url 告警接收地址（仅 http/https）
+ * @param message 人类可读的一句话
+ * @param detail 失败详情（kind / attempts / error）
+ * @param timeoutMs 单次投递超时毫秒数，默认 5000
+ * @param deduper 去重器，默认进程内实现
+ * @returns 投递成功返回 true；重复告警被去重也返回 true；URL 非法或重试耗尽返回 false
+ */
 export async function sendWebhookAlert(
   url: string,
   message: string,
@@ -109,13 +171,21 @@ export async function sendWebhookAlert(
   /** 多实例部署传共享 deduper（见 main.ts）；默认进程内去重 */
   deduper: AlertDeduper = defaultDeduper,
 ): Promise<boolean> {
+  // 2026-12-05 R70：发送时同样过校验——启动时校验拦不住运行期改配置的值，
+  // 这里是最后一道。无效 URL 直接返回 false（不抛错、不占去重坑）。
+  // 显式声明走环境变量 NAVHUB_ALERT_WEBHOOK_ALLOW_LINK_LOCAL=1。
+  const allowLinkLocal = process.env.NAVHUB_ALERT_WEBHOOK_ALLOW_LINK_LOCAL === "1";
+  const checked = validateAlertWebhookUrl(url, { allowLinkLocal });
+  if (!checked.ok) {
+    console.warn("[navhub-alert] webhook URL 未通过校验，已拒绝投递", { kind: detail.kind, reason: checked.reason });
+    return false;
+  }
   let parsed: URL;
   try {
     parsed = new URL(String(url).trim());
   } catch {
     return false;
   }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
 
   const key = detail.kind + "\u0000" + detail.error.slice(0, 200) + "\u0000" + message.slice(0, 200);
   // 先占坑再投递：并发同键只有第一个能发；发不出去再释放（见下方 for 之后）

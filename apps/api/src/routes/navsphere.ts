@@ -31,6 +31,7 @@ const STORAGE_SOFT_LIMIT = Math.floor(STORAGE_BODY_LIMIT * 0.75);
 /** 超过此值打警告（旧的全局上限就是 4MB，8MB 意味着已翻倍） */
 const STORAGE_WARN_BYTES = 8 * 1024 * 1024;
 
+// 注册导航分片路由：GET /api/storage 读分片（304 预拦截短路）与写分片（大删除确认审计）
 export const navsphereRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -46,6 +47,7 @@ export const navsphereRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
     "/api/storage",
     {
       config: { scope: "read", cache: { maxAge: 0, etag: true } },
+      // 预处理：Zero-Cost 304 预拦截短路（导航分片 If-None-Match 命中时直接返回）
       preHandler: async (req, reply) => {
         // Zero-Cost 304 预拦截短路：针对 navigation.json 及导航分片检查客户端 If-None-Match
         const q = (req.query ?? {}) as Record<string, string>;
@@ -159,6 +161,7 @@ export const navsphereRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
         ifVersion: body.data.ifVersion,
         confirmLargeDeletion: body.data.confirmLargeDeletion,
         expectedCount: body.data.expectedCount,
+          // 大删除确认回调：把大删除裁决写入审计日志（导航 / 视频分片写路径）
         onLargeDeletionConfirmed: async (verdict) => {
           await ctx.repo.audit({
             ip: req.ip,

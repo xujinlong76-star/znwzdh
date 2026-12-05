@@ -57,14 +57,22 @@ class EncryptedServerTokenStore {
   private readonly records = new Map<string, EncryptedTokenRecord>()
   private keyCache: Buffer | null = null
 
+  // 取 OAuth token 加密密钥：AUTH_SECRET 经 scrypt 派生 32 字节，派生结果缓存复用
   private getEncryptionKey(): Buffer {
     if (!this.keyCache) {
-      const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || 'navhub-token-storage-default-key'
-      this.keyCache = scryptSync(secret, 'navhub-oauth-server-token-salt', 32)
+      // R51：删除硬编码回退常量 'navhub-token-storage-default-key'——公开密钥
+      // 加密用户 token 等于没加密。有显式密钥时用它派生；缺失时生成一次性进程内
+      // 随机密钥（不抛错：P2 后本 store 已无写入点，get 恒为 undefined；将来恢复
+      // 写入点时调用方必须显式配密钥，否则 token 只在单进程内可解）。
+      const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || process.env.NAVHUB_SESSION_SECRET
+      this.keyCache = secret
+        ? scryptSync(secret, 'navhub-oauth-server-token-salt', 32)
+        : randomBytes(32)
     }
     return this.keyCache
   }
 
+  // 加密保存某用户的 OAuth token（AES-256-GCM，随机 IV）：空值直接返回，超上限时按 LRU 丢弃最早条目
   set(sub: string, token: string): void {
     if (!sub || !token) return
     try {
@@ -92,6 +100,7 @@ class EncryptedServerTokenStore {
     }
   }
 
+  // 取某用户的 OAuth token 并解密：过期或解密失败时删除该条目并返回 undefined
   get(sub: string): string | undefined {
     if (!sub) return undefined
     const record = this.records.get(sub)
@@ -115,6 +124,7 @@ class EncryptedServerTokenStore {
     }
   }
 
+  // 清空内存里缓存的全部 OAuth token
   clear(): void {
     this.records.clear()
   }
@@ -190,14 +200,14 @@ async function readRemoteSession(cookie: string): Promise<RemoteSession | null> 
   }
 }
 
-export interface AdminSessionResult {
+interface AdminSessionResult {
   ok: true
   session: { user: { id: string; email?: string | null; name?: string | null } }
   user: { id: string; email?: string | null; name?: string | null; role?: string }
   githubToken: string
 }
 
-export type AdminSessionFailure = { ok: false; error: string; status: number }
+type AdminSessionFailure = { ok: false; error: string; status: number }
 
 /**
  * 管理员会话校验——34 个受保护路由的唯一鉴权入口。
@@ -258,7 +268,13 @@ export async function verifyAdminSession(): Promise<AdminSessionResult | AdminSe
     )
     if (!alreadyChecked) {
       // ⑥ 吊销核对：异常/null 一致拒绝
-      const revoked = await hubSessionRevoked(sessionSid, identity, issuedAt, passwordVersion).catch(() => null)
+      const revoked = await hubSessionRevoked(sessionSid, identity, issuedAt, passwordVersion).catch(() => {
+        // 冗余兜底（不是吞错放行）：hubSessionRevoked 内部已 catch 网络/超时/解析失败并返回
+        // null，其契约就是 boolean | null（null = 核对不可用）。这里只防它意外 reject 把异常
+        // 抛进请求链路；null 与「核对不可用」同义，紧接着 `revoked !== false` 一律 401，
+        // 即 fail-closed——所以吞掉的是异常外壳，不是吊销结论，方向是拒绝而非放行。
+        return null
+      })
       if (revoked !== false) {
         return { ok: false as const, error: 'Unauthorized', status: 401 }
       }

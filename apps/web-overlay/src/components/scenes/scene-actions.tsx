@@ -1,5 +1,6 @@
 'use client'
 
+import { safeHref } from '@/lib/safe-url'
 import { useEffect, useState } from 'react'
 import { Heart, Link2, Loader2, Sparkles, Send, X } from 'lucide-react'
 import {
@@ -9,7 +10,6 @@ import {
   toggleFavoriteId,
   writeFavoriteIds,
 } from './scene-favorites'
-import { safeHref } from '@/lib/safe-url'
 
 /**
  * 场景页的交互件（P2）：
@@ -42,6 +42,13 @@ interface GeneratedScene {
   siteCount: number
 }
 
+/**
+ * 场景收藏按钮：收藏 / 取消收藏指定场景。
+ * @param sceneId 场景 id
+ * @param className 追加类名
+ * @param showLabel 是否显示文字标签
+ * @returns 场景收藏按钮
+ */
 export function SceneFavoriteButton({
   sceneId,
   className = '',
@@ -144,6 +151,7 @@ export function SceneStudio() {
   )
 }
 
+// 按描述生成场景的面板：输入想办的事，生成场景后可保存
 function GeneratePanel() {
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(false)
@@ -154,6 +162,7 @@ function GeneratePanel() {
   const [shareId, setShareId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
+  // 提交生成请求：描述少于 2 字先提示；save 时保存生成结果
   async function submit(options: { save?: boolean; q?: string } = {}) {
     const q = (options.q ?? query).trim()
     if (q.length < 2) {
@@ -299,6 +308,7 @@ function GeneratePanel() {
   )
 }
 
+// 投稿场景的面板：填标题、描述与步骤，投稿后记奖励
 function SubmitPanel() {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -307,6 +317,7 @@ function SubmitPanel() {
   const [error, setError] = useState('')
   const [done, setDone] = useState<{ awarded: number; total: number } | null>(null)
 
+  // 提交投稿：标题少于 2 字先提示，否则提交
   async function submit() {
     if (title.trim().length < 2) {
       setError('先给场景起个名字（2–20 字）')

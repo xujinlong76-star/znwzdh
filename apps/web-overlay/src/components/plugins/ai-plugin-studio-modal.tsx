@@ -53,7 +53,7 @@ import { StudioSandboxPanel } from './studio-sandbox-panel'
 import { StudioJsonPanel } from './studio-json-panel'
 import { StudioHealthPanel } from './studio-health-panel'
 
-export interface AiPluginStudioModalProps {
+interface AiPluginStudioModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   initialPrompt?: string
@@ -83,6 +83,17 @@ const PRESET_IDEAS = [
   { icon: '🛠️', label: '离线极客微工具集合', kind: 'site-pack' as const, prompt: '收录支持断网离线运行的开发者轻量微工具（Base64 编解码、JSON 格式化、JWT 验签与色彩取色器）。' },
 ]
 
+/**
+ * AI 插件工作室弹窗：用自然语言描述生成插件清单，可编辑后发布；也支持按已有清单继续编辑。
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @param initialPrompt 初始描述文字
+ * @param initialKind 初始插件类型
+ * @param initialManifest 待编辑的已有清单
+ * @param initialSlug 待编辑插件的 slug
+ * @param onPublished 发布成功后的回调
+ * @returns AI 插件工作室弹窗
+ */
 export function AiPluginStudioModal({
   open,
   onOpenChange,

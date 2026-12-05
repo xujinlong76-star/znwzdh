@@ -219,6 +219,10 @@ const menuItems = [
   }
 ]
 
+/**
+ * 管理后台布局：侧边栏导航、移动端抽屉与用户菜单。
+ * 当前路由来自 usePathname，用于高亮所在菜单。
+ */
 export function AdminLayoutClient({ children, brandLogo, user }: AdminLayoutClientProps) {
   const pathname = usePathname()
   // better-auth 的 signOut 无 callbackUrl，跳转由调用方负责（见 lib/auth-client）
@@ -228,6 +232,7 @@ export function AdminLayoutClient({ children, brandLogo, user }: AdminLayoutClie
   const [expandedItems, setExpandedItems] = useState<string[]>([])
   const { setTheme } = useTheme()
 
+  // 展开/收起指定导航菜单项
   const toggleMenuItem = (href: string) => {
     setExpandedItems(prev =>
       prev.includes(href)
@@ -236,6 +241,7 @@ export function AdminLayoutClient({ children, brandLogo, user }: AdminLayoutClie
     )
   }
 
+  // 渲染侧边栏导航链接列表（桌面与移动端共用）
   const renderNavLinks = (isMobile = false) => (
     <nav className="grid gap-[2px]">
       {menuItems.map((item) => (
@@ -305,6 +311,7 @@ export function AdminLayoutClient({ children, brandLogo, user }: AdminLayoutClie
     </nav>
   )
 
+  // 渲染右上角用户下拉菜单
   const renderUserDropdown = (align: "center" | "start" | "end" = "start") => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>

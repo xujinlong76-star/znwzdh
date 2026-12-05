@@ -23,6 +23,7 @@ export function selectGoldEvaluationSample<T extends Record<string, unknown>>(ro
     category:String(row.category ?? "unknown").trim().slice(0,80) || "unknown" }));
   const selected:T[] = [];
   const selectedIds = new Set<string>();
+  // 取一条候选入选：未满上限且未取过才入选
   const take = (item:typeof keyed[number] | undefined) => {
     if (!item || selected.length >= bounded || selectedIds.has(String(item.row.id))) return;
     selected.push(item.row); selectedIds.add(String(item.row.id));
@@ -65,6 +66,7 @@ export function moderationVerdictToPrediction(result: { verdict: "auto_approve" 
 }
 /** 成本未知时保留 null，绝不把未配置单价伪装成免费。 */
 export function summarizeModerationEvaluationUsage(row: Record<string, unknown>) {
+  // 取非负数：非法值按 0 计
   const numberOrZero = (value: unknown) => { const parsed = Number(value); return Number.isFinite(parsed) ? Math.max(0,parsed) : 0; };
   const calls = numberOrZero(row.calls), promptTokens = numberOrZero(row.prompt_tokens), completionTokens = numberOrZero(row.completion_tokens);
   const pricedCalls = Math.min(calls,numberOrZero(row.priced_calls));
@@ -146,6 +148,7 @@ export function selectStratifiedCrawlCandidates<T extends { category: string; so
   return selected;
 }
 
+// 提取 AI 审核证据：状态 / 结论 / 置信度归一化到白名单取值，缺失返回 null
 function moderationEvidenceOf(evidence: Record<string, unknown>): Record<string, unknown> | null {
   const raw = evidence.aiModeration;
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -168,6 +171,7 @@ function moderationEvidenceOf(evidence: Record<string, unknown>): Record<string,
   };
 }
 
+// 注册抓取运营路由：候选审核、AI 审核分析、金标案例与策略（全部 admin）
 export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
   app.get("/api/admin/crawl/overview", { config: { scope: "admin", cache: { maxAge: 0 } } }, async () => {
@@ -181,6 +185,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       ctx.repo.raw("SELECT decision_source, COUNT(*) AS total FROM crawl_ai_moderation_decisions WHERE created_at >= ? GROUP BY decision_source", [Date.now()-24*60*60_000]),
       ctx.repo.raw("SELECT COUNT(DISTINCT ai.candidate_id) AS total FROM crawl_ai_moderation_decisions ai JOIN crawl_ai_moderation_decisions human ON human.candidate_id = ai.candidate_id AND human.decision_source = 'human' AND human.created_at > ai.created_at WHERE ai.decision_source = 'ai' AND ai.verdict IS NOT NULL AND ((ai.verdict = 'auto_approve' AND human.verdict <> 'approve') OR (ai.verdict = 'reject' AND human.verdict <> 'reject')) AND ai.created_at >= ?", [Date.now()-30*24*60*60_000]),
     ]);
+    // 行转计数映射：按指定键分组求和
     const countMap = (rows: Array<Record<string, unknown>>, key: string) =>
       Object.fromEntries(rows.map(row => [String(row[key]), Number(row.total ?? 0)]));
     const taskCounts = countMap(tasks, "status");
@@ -331,6 +336,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       diff:{decision:body.data.decision,reason:body.data.reason ?? null,previousStatus:"pending"} });
     return {ok:true,candidate:{id:result.candidate.id,status:result.candidate.status,reviewedAt:result.candidate.reviewedAt}};
   });
+  // 金标文本清洗：含 URL / 邮箱 / 电话时直接抛错（先脱敏），否则截断
   const safeGoldText = (value: string | undefined, max: number) => {
     if (value === undefined) return undefined;
     const text = value.trim();

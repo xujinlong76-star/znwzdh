@@ -86,6 +86,7 @@ const rest = scored.filter((r) => (r.count ?? 1) < impl.minUses).sort((a, b) => 
 const emptyQueryTop = [...boosted, ...rest].slice(0, topN);
 const emptyQueryFail = {
   F1_accidentalInTop: emptyQueryTop.some((r) => r.id === accidental.id),
+  // 断言 F2：重访旧站在空查询榜单里排在新站前面
   F2_heavyOldAboveFresh: (() => {
     const iH = emptyQueryTop.findIndex((r) => r.id === heavyOld.id);
     const iF = emptyQueryTop.findIndex((r) => r.id === fresh.id);
@@ -100,6 +101,7 @@ function queryRanking(w) {
     .sort((a, b) => b.total - a.total || b.visitedAt - a.visitedAt)
     .slice(0, topN);
 }
+// 算给定权重下的失败项：F1 偶然访问入榜、F2 重访旧站排在新站前面
 function failuresAt(w) {
   const top = queryRanking(w);
   const f1 = top.some((r) => r.id === accidental.id);

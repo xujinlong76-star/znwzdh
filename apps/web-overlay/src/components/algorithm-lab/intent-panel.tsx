@@ -15,6 +15,11 @@ import { parseSpeculativeIntent } from '@/lib/speculative'
 import { median } from '@/lib/trajectory-hit'
 
 
+/**
+ * 0-RTT 推测意图试验台：输入 Base64、时间戳、算术式等短串，原地即时出解析结果。
+ * 徽章显示解析耗时中位数（最近 20 次）。
+ * @returns 推测意图面板
+ */
 export function IntentPanel() {
   /* --- 模块 4：推测意图测试 --- */
   const [intentInput, setIntentInput] = useState('SGVsbG8gV29ybGQ=')

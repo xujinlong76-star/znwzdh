@@ -27,6 +27,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 /** 从 packages/store 解析 better-sqlite3（pnpm workspace：它是 store 的依赖，root 未必直接可见） */
 const storeRequire = createRequire(path.join(ROOT, "packages/store/package.json"));
 
+// 解析命令行参数：--db/--out/--keep/--no-rotate；未知参数报错退出，--help 打印用法
 function parseArgs(argv) {
   // 保留 35 份而不是 7 份：purge_trash 每天清理 30 天前进入回收站的站点，
   // 7 天窗口意味着「上周误删、这周才发现」时已没有任何一份备份同时包含删除前数据。

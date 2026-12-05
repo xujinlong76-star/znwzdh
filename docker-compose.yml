@@ -10,7 +10,9 @@ services:
       dockerfile: Dockerfile
     command: ["node", "apps/api/src/main.ts"]
     ports:
-      - "8787:8787"
+      # R04（2026-12-05 安全审计）：8787 默认只绑回环，不再发布到宿主机全部网卡——
+      # 开放模式下直连本端口即绕过 Web 网关匿名读写管理面；与 docker/docker-compose.yml 同口径。
+      - "127.0.0.1:${NAVHUB_PORT:-8787}:8787"
     environment:
       - NODE_ENV=production
       - NAVHUB_PORT=8787

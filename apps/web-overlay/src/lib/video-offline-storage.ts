@@ -12,7 +12,7 @@ export interface VideoOfflinePackage {
   durationSec?: number
 }
 
-export interface VideoOfflineChunk {
+interface VideoOfflineChunk {
   id: string // `${videoId}_chunk_${index}`
   videoId: string
   chunkIndex: number

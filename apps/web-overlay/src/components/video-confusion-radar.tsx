@@ -16,6 +16,13 @@ interface VideoConfusionRadarProps {
   className?: string
 }
 
+/**
+ * 视频困惑雷达：按弹幕聚类困惑热点，点击跳到对应秒数。
+ * @param danmaku 弹幕列表
+ * @param onSeek 跳到指定秒数
+ * @param className 追加类名
+ * @returns 困惑雷达
+ */
 export function VideoConfusionRadar({
   danmaku,
   onSeek,

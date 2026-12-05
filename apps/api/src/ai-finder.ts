@@ -559,15 +559,31 @@ export const SCENE_META: Record<string, SceneMeta> = {
 /** 未登记的 id 兜底：不编造分类，落到「生活娱乐」并给中性默认值（新增场景不会崩页面） */
 const SCENE_META_FALLBACK: SceneMeta = { group: "life", cost: "mixed", level: "starter", weight: 0 };
 
+/**
+ * 按 id 取场景元数据；未登记的 id 返回生活娱乐兜底，不抛错。
+ * @param id 场景 id
+ * @returns 该场景的元数据（分组/费用/难度/权重）
+ */
 export function sceneMetaOf(id: string): SceneMeta {
   return SCENE_META[id] ?? SCENE_META_FALLBACK;
 }
 
+/**
+ * 按 id 取场景包；id 为空或未登记返回 null。
+ * @param id 场景包 id
+ * @returns 场景包或 null
+ */
 export function scenePackById(id: string | undefined | null): ScenePack | null {
   if (!id) return null;
   return SCENE_PACKS.find((s) => s.id === id) ?? null;
 }
 
+/**
+ * 把站点行转成找站结果：引用字段取自 citationOfSite，再补分类与推荐理由。
+ * @param site 站点行
+ * @param reason 推荐该站的理由
+ * @returns 找站结果（含引用字段、分类 id 与理由）
+ */
 export function finderSiteOf(site: Site, reason: string): FinderSite {
   const c = citationOfSite(site);
   return { ...c, categoryId: site.categoryId, reason };

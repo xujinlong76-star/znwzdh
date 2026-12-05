@@ -16,6 +16,14 @@ interface ContainerProps {
   id?: string
 }
 
+/**
+ * 内容容器：统一定宽与横向留白，as='main' 时渲染 main 地标。
+ * @param children 子节点
+ * @param className 追加类名
+ * @param as 容器标签（默认 div）
+ * @param id 容器 id
+ * @returns 内容容器
+ */
 export function Container({ children, className, as = 'div', id }: ContainerProps) {
   const classes = cn(
     'mx-auto w-full max-w-(--breakpoint-2xl) px-3 sm:px-6 md:px-8 lg:px-10 xl:px-12',

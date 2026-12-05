@@ -52,6 +52,10 @@ function summarize(diff: unknown): string {
   }
 }
 
+/**
+ * 管理后台审计日志页：按操作与操作人筛选、分页加载，可展开看单条 diff。
+ * 数据来自 /api/hub/admin/audit。
+ */
 export default function AdminAuditPage() {
   const [items, setItems] = useState<AuditItem[]>([])
   const [actions, setActions] = useState<string[]>([])
@@ -85,6 +89,7 @@ export default function AdminAuditPage() {
     })()
   }, [action, actor])
 
+  // 清空列表并从头重新加载审计记录
   const retry = () => {
     setLoading(true)
     setItems([])

@@ -111,6 +111,7 @@ function loadLocal(): { items: WatchEntry[]; blocked: string | null } {
   return { items: clean, blocked: null }
 }
 
+// 写追剧清单到 localStorage；写失败静默（内存态仍有效）
 function saveLocal(items: WatchEntry[]): void {
   try {
     window.localStorage.setItem(KEY, JSON.stringify(items))
@@ -137,6 +138,7 @@ let watchlistInitialized = false
 let watchlistHydrated = false
 const watchlistListeners = new Set<() => void>()
 
+// 用新条目整体替换追剧清单共享态并通知订阅者
 function applyLocalEntries(next: { items: WatchEntry[]; blocked: string | null }) {
   sharedEntries = next.items
   sharedBlocked = next.blocked
@@ -144,6 +146,7 @@ function applyLocalEntries(next: { items: WatchEntry[]; blocked: string | null }
   for (const listener of watchlistListeners) listener()
 }
 
+// 订阅追剧清单变更（供 useSyncExternalStore 用），返回取消订阅函数
 function subscribeWatchlist(listener: () => void): () => void {
   watchlistListeners.add(listener)
   return () => {
@@ -151,6 +154,7 @@ function subscribeWatchlist(listener: () => void): () => void {
   }
 }
 
+// 取当前追剧清单快照（供 useSyncExternalStore 用）
 function getWatchlistSnapshot(): WatchlistSnapshot {
   return watchlistSnapshot
 }
@@ -162,10 +166,15 @@ function getWatchlistSnapshot(): WatchlistSnapshot {
  * 空快照（与服务端一致），水合完成 React 再按 getSnapshot 重渲染一次。 */
 const EMPTY_SNAPSHOT: WatchlistSnapshot = { items: [], blocked: null }
 
+// 服务端渲染快照：空清单
 function getWatchlistServerSnapshot(): WatchlistSnapshot {
   return EMPTY_SNAPSHOT
 }
 
+/**
+ * 追剧清单主 hook：localStorage 持久化，水合完成后再读存储，登录后云端同步。
+ * @returns 追剧条目、增删操作与同步状态
+ */
 export function useWatchlist(): WatchlistApi {
   const snap = useSyncExternalStore(subscribeWatchlist, getWatchlistSnapshot, getWatchlistServerSnapshot)
   const { items, blocked: storageBlocked } = snap
@@ -464,6 +473,7 @@ export interface WatchlistSyncStatus {
   error?: string
 }
 
+// 写最近一次追剧同步状态到 localStorage 供提示条读取
 function writeSyncStatus(status: WatchlistSyncStatus): void {
   try {
     window.localStorage.setItem(SYNC_STATUS_KEY, JSON.stringify(status))
@@ -472,6 +482,11 @@ function writeSyncStatus(status: WatchlistSyncStatus): void {
   }
 }
 
+/**
+ * 读最近一次追剧同步状态（推送数、应用数、远端删除数与错误信息）。
+ * 读不到或格式不对返回 null，不抛错。
+ * @returns 上次同步状态，无记录返回 null
+ */
 export function readWatchlistSyncStatus(): WatchlistSyncStatus | null {
   try {
     const raw = window.localStorage.getItem(SYNC_STATUS_KEY)
@@ -494,6 +509,7 @@ export function readWatchlistSyncStatus(): WatchlistSyncStatus | null {
 /** 脏标记：本地变更过、云端还没确认的 key 集合（与收藏同一条纪律） */
 let memoryDirty: Set<string> | null = null
 
+// 读待同步追剧 key 脏集合（内存缓存优先）
 function readDirty(): Set<string> {
   if (memoryDirty) return memoryDirty
   let keys: string[] = []
@@ -510,6 +526,7 @@ function readDirty(): Set<string> {
   return memoryDirty
 }
 
+// 写待同步追剧 key 脏集合；写失败只丢标记，下次多推几条
 function writeDirty(keys: Set<string>): void {
   memoryDirty = new Set(keys)
   try {
@@ -519,6 +536,7 @@ function writeDirty(keys: Set<string>): void {
   }
 }
 
+// 脏标记键是否曾经写过（读不到按写过处理，避免首启误判）
 function dirtyKeyEverWritten(): boolean {
   try {
     return window.localStorage.getItem(DIRTY_KEY) !== null
@@ -527,6 +545,7 @@ function dirtyKeyEverWritten(): boolean {
   }
 }
 
+// 把一批追剧 key 记为待同步脏数据
 function markDirty(keys: string[]): void {
   if (keys.length === 0) return
   const next = readDirty()
@@ -550,6 +569,7 @@ function clearDirty(ids?: string[]): void {
   writeDirty(current)
 }
 
+// 读追剧同步游标，读不到按 0（全量）处理
 function readSyncCursor(identity: string): number {
   try {
     const n = Number(window.localStorage.getItem(SYNC_CURSOR_PREFIX + identity))
@@ -559,6 +579,7 @@ function readSyncCursor(identity: string): number {
   }
 }
 
+// 写追剧同步游标；版本号无效时不写
 function writeSyncCursor(identity: string, version: number): void {
   if (!(version > 0)) return
   try {
@@ -568,6 +589,7 @@ function writeSyncCursor(identity: string, version: number): void {
   }
 }
 
+// 批量同步一批追剧操作，失败时按 300/900ms 各重试一次（仅可重试错误）
 async function syncBatchWithRetry(
   ops: WatchSyncOp[],
   since: number,

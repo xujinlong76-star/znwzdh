@@ -29,7 +29,7 @@ export interface ArchivedFavoriteItem {
   archivedAt: number
 }
 
-export interface ArchivableFavoriteLike {
+interface ArchivableFavoriteLike {
   siteId: string
   title: string
   href: string
@@ -41,6 +41,7 @@ export interface ArchivableFavoriteLike {
   createdAt: number
 }
 
+// 校验未知值是否为一条已归档收藏：siteId、标题、链接、创建时间与归档时间须齐全
 function isArchivedItem(value: unknown): value is ArchivedFavoriteItem {
   if (!value || typeof value !== 'object') return false
   const v = value as Record<string, unknown>
@@ -90,6 +91,7 @@ export function parseArchived(raw: string | null | undefined): ArchivedFavoriteI
   return items
 }
 
+// 把已归档收藏列表序列化为 JSON 字符串（存 localStorage 用）
 export function serializeArchived(items: ArchivedFavoriteItem[]): string {
   return JSON.stringify(items)
 }

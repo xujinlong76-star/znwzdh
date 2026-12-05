@@ -30,7 +30,7 @@ export interface SiteCategoryLike {
   }>
 }
 
-export interface SiteCategoryIndex {
+interface SiteCategoryIndex {
   /** siteId -> 所属分类 id（挂在主分类或任一子分类下都算） */
   categoryOf: Map<string, string>
   /** siteId -> 所属子分类 id；挂在主分类下时为 ''（不是 undefined） */
@@ -75,14 +75,14 @@ export function buildSiteCategoryIndex(categories: SiteCategoryLike[]): SiteCate
   return { categoryOf, subCategoryOf, infoOf }
 }
 
-export interface SiteFilterInput {
+interface SiteFilterInput {
   id: string
   name: string
   url: string
   description?: string
 }
 
-export interface SiteFilterState {
+interface SiteFilterState {
   /** 原始输入；内部 trim + 小写化 */
   query: string
   /** 'all' 或分类 id */

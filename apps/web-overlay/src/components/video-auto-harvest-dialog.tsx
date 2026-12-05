@@ -69,6 +69,14 @@ const VideoAutonomousHarvestPanel = dynamic(
   { ssr: false },
 )
 
+/**
+ * 视频采集中心弹窗：手动采集与 AI 自主巡航两个入口；只合 UI，不合后端。
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @param onHarvestCompleted 采集完成回调
+ * @param defaultCategoryId 默认分类 id
+ * @returns 视频采集中心弹窗
+ */
 export function VideoAutoHarvestDialog({
   open,
   onOpenChange,
@@ -93,6 +101,7 @@ export function VideoAutoHarvestDialog({
   /** 采集中心唯一入口内的两个 tab：手动采集 / AI 自主巡航（后端各走各的接口） */
   const [tab, setTab] = useState<'manual' | 'autonomous'>('manual')
 
+  // 勾选 / 取消采集平台：采集中不响应，至少保留一个平台
   const togglePlatform = (p: VideoPlatformType) => {
     if (isHarvesting) return
     setSelectedPlatforms((prev) => {
@@ -104,6 +113,7 @@ export function VideoAutoHarvestDialog({
     })
   }
 
+  // 开始采集：演练模式只预览不落盘，否则真实入库
   const handleStartHarvest = async (previewOnly: boolean = false) => {
     setIsHarvesting(true)
     const runMode = previewOnly || dryRun

@@ -14,6 +14,7 @@ import type { Repository } from "../repository.ts";
  */
 export const SEARCH_HISTORY_DEDUPE_WINDOW_MS = 5 * 60 * 1000;
 
+/** 记一条搜索历史：5 分钟内同查询只刷新时间与结果数、不新增行；超长查询抛错。 */
 export async function recordSearch(repo: Repository, userId: string, query: string, resultCount: number): Promise<void> {
   const q = query.trim();
   if (!q) return;
@@ -52,6 +53,7 @@ export interface SearchHistoryItem {
   createdAt: number;
 }
 
+// 列搜索历史（创建时间倒序，默认 10 条）
 export async function listSearchHistory(repo: Repository, userId: string, limit = 10): Promise<SearchHistoryItem[]> {
   // 自增 id 作次级排序键：created_at 同毫秒时按真实插入顺序
   const rows = await repo.raw(
@@ -139,10 +141,12 @@ export async function getSearchHistoryAll(
   return { items: page.items, truncated: page.hasMore };
 }
 
+// 清空某身份的全部搜索历史
 export async function clearSearchHistory(repo: Repository, userId: string): Promise<void> {
   await repo.run("DELETE FROM search_history WHERE user_id = ?", [userId]);
 }
 
+// 某身份的搜索历史总条数
 export async function countSearchHistory(repo: Repository, userId: string): Promise<number> {
   const rows = await repo.raw("SELECT COUNT(*) AS c FROM search_history WHERE user_id = ?", [userId]);
   return Number(rows[0]?.c ?? 0);

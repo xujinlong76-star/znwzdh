@@ -79,10 +79,12 @@ export const EVENT_METRIC_ACTIONS: Readonly<Record<string, TaskAction>> = {
   ai_find_days: { href: '/?from=growth_task&focus=search&hint=ai&scene=make-ppt', cta: '去试试 AI 找站 →' },
 }
 
+// 按任务 id 取对应的任务动作（未配置返回 undefined）
 export function taskAction(id: string): TaskAction | undefined {
   return TASK_ACTIONS[id]
 }
 
+// 按事件指标名取对应的任务动作（未配置返回 undefined）
 export function eventMetricAction(metric: string): TaskAction | undefined {
   return EVENT_METRIC_ACTIONS[metric]
 }

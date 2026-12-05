@@ -58,7 +58,7 @@ export function matchesOfflineTitle(title: string, query: string): boolean {
 }
 
 /** 收藏在快照里的最小形态（LocalFavorite 的结构子集，不依赖 hooks 层） */
-export interface OfflineSnapshotFavorite {
+interface OfflineSnapshotFavorite {
   siteId: string
   title: string
   href: string
@@ -66,7 +66,7 @@ export interface OfflineSnapshotFavorite {
   createdAt: number
 }
 
-export interface OfflineSnapshotFavorites {
+interface OfflineSnapshotFavorites {
   items: OfflineSnapshotFavorite[]
   /** 存储里有数据但读不出来：调用方只展示、不覆盖 */
   corrupt: boolean
@@ -91,7 +91,7 @@ export function sortRecentVisits(list: RecentVisit[], limit = OFFLINE_RECENT_LIM
 }
 
 /** 稍后再看条目参与淘汰所需的最小字段：保存时刻 */
-export interface WatchLaterEntry {
+interface WatchLaterEntry {
   downloadedAt: number
 }
 
@@ -111,6 +111,7 @@ export function sortResumeByRecency(
   return [...list].sort((a, b) => b.lastWatchedAt - a.lastWatchedAt).slice(0, Math.max(1, limit))
 }
 
+// 取收藏存储：优先 window.localStorage，缺失时用 globalThis 上的 localStorage
 function getFavoritesStorage(): Pick<Storage, 'getItem'> | null {
   if (typeof window !== 'undefined' && window.localStorage) return window.localStorage
   const g = globalThis as unknown as { localStorage?: Pick<Storage, 'getItem'> }
@@ -172,7 +173,7 @@ export interface ClearOfflineShellStepResult {
   error?: string
 }
 
-export interface ClearOfflineShellResult {
+interface ClearOfflineShellResult {
   /** 稍后再看元数据缓存（clearOfflineCache） */
   videoCache: ClearOfflineShellStepResult
   /** 最近访问 + 点击出箱（clearOfflineVisits） */
@@ -185,24 +186,29 @@ export interface ClearOfflineShellResult {
   ok: boolean
 }
 
-export interface ClearOfflineShellDeps {
+interface ClearOfflineShellDeps {
   clearVideoCache?: () => Promise<void>
   clearVisits?: () => Promise<void>
   deleteShellCache?: (name: string) => Promise<boolean>
   reregisterServiceWorker?: () => Promise<void>
 }
 
+// 取错误信息：Error 取 message，其余转字符串
 function messageOf(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
 const defaultClearDeps: Required<ClearOfflineShellDeps> = {
+  // 清视频缓存
   clearVideoCache: () => clearOfflineCache(),
+  // 清离线访问记录
   clearVisits: () => clearOfflineVisits(),
+  // 按名删除一个离线缓存：无 Cache API 返回 false
   deleteShellCache: async (name: string) => {
     if (typeof caches === 'undefined') return false
     return caches.delete(name)
   },
+  // 重新注册 Service Worker：环境不支持时抛错
   reregisterServiceWorker: async () => {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
       throw new Error('Service Worker 不可用')

@@ -19,7 +19,7 @@ import {
   pricingTierLabel,
 } from '@/lib/similar-helpers'
 
-export interface SimilarCompareDialogProps {
+interface SimilarCompareDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   target: HubSimilarTargetProfile | null
@@ -30,6 +30,18 @@ export interface SimilarCompareDialogProps {
   onCopyVsMarkdown: () => void
 }
 
+/**
+ * 相似站点对比弹窗：目标站点与候选站并排对比，支持复制对比链接与 Markdown。
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @param target 目标站点画像
+ * @param vsItems 对比候选站
+ * @param externalRel 外链 rel 属性
+ * @param copiedAction 已复制的操作
+ * @param onCopyVsShareLink 复制对比链接的回调
+ * @param onCopyVsMarkdown 复制对比 Markdown 的回调
+ * @returns 相似对比弹窗
+ */
 export function SimilarCompareDialog({
   open,
   onOpenChange,

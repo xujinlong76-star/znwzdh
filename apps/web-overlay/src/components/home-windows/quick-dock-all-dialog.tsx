@@ -18,7 +18,7 @@ import { safeHref } from '@/lib/safe-url'
 import { recordOfflineVisit, type RecentVisit } from '@/lib/offline-recent'
 import type { SpeedDialSite } from '@/lib/speed-dial-order'
 
-export interface QuickDockAllDialogProps {
+interface QuickDockAllDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   speedSites: SpeedDialSite[]
@@ -28,6 +28,17 @@ export interface QuickDockAllDialogProps {
   externalTarget?: string
 }
 
+/**
+ * 高频直达全集弹窗：极速置顶、本机高频访问与最近访问足迹的汇总列表。
+ * @param open 是否打开
+ * @param onOpenChange 开关变化回调
+ * @param speedSites 极速置顶站点
+ * @param frequentVisits 高频访问
+ * @param recentVisits 最近访问
+ * @param dialDigitById 站点拨号数字映射
+ * @param externalTarget 外链打开方式
+ * @returns 高频直达全集弹窗
+ */
 export function QuickDockAllDialog({
   open,
   onOpenChange,

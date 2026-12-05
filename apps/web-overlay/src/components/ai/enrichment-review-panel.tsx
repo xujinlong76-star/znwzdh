@@ -47,6 +47,7 @@ import {
   type EnrichSelection,
 } from '@/lib/enrich-review'
 
+// 校验是否为完整的 http(s) 地址
 function isHttpUrl(value: string): boolean {
   try {
     const u = new URL(value.trim())
@@ -56,6 +57,7 @@ function isHttpUrl(value: string): boolean {
   }
 }
 
+// 富化字段值展示：数组渲染为标签组，图标字段带预览图，不可用字段显示破折号
 function FieldValue({ row }: { row: EnrichReviewRow }) {
   if (!row.available) {
     return <span className="text-xs text-muted-foreground">—</span>
@@ -91,6 +93,11 @@ function FieldValue({ row }: { row: EnrichReviewRow }) {
   return <span className="break-words text-sm">{row.value ?? '—'}</span>
 }
 
+/**
+ * AI 富化审核面板：管理员输入网址拉取 AI 富化预览，逐字段勾选后创建站点。
+ * 类目建议唯一时自动选中，有歧义时提示手动选择。
+ * @returns 富化审核面板
+ */
 export function EnrichmentReviewPanel() {
   const { toast } = useToast()
   const [url, setUrl] = useState('')
@@ -127,6 +134,7 @@ export function EnrichmentReviewPanel() {
     setCreated(null)
   }, [])
 
+  // 拉取富化预览：先校验 http(s) 地址，再按建议类目预填并生成默认勾选
   async function handlePreview() {
     const target = url.trim()
     if (!isHttpUrl(target)) {
@@ -156,6 +164,7 @@ export function EnrichmentReviewPanel() {
     }
   }
 
+  // 按勾选字段创建站点：先本地组装草稿并校验，成功后提示并清空预览
   async function handleCreate() {
     if (!preview) return
     const built = buildReviewedSiteDraft({
@@ -189,6 +198,7 @@ export function EnrichmentReviewPanel() {
     }
   }
 
+  // 切换某一富化字段的勾选态
   const toggle = (key: EnrichReviewRow['key']) => {
     setSelected((prev) => ({ ...prev, [key]: !prev[key] }))
   }

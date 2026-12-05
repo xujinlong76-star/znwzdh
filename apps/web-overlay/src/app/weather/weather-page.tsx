@@ -90,6 +90,7 @@ const REASON_HINT: Record<string, string> = {
   request_failed: '请求未能发出（本地服务不可用或网络异常）。',
 }
 
+// 按天气类型取对应图标（晴/雨/雪/雾/雷暴/多云）。
 function WeatherGlyph({ kind, className }: { kind: WeatherIconKind; className?: string }) {
   const cls = className ?? 'w-4 h-4'
   if (kind === 'sun') return <Sun className={`${cls} text-pinned`} />
@@ -100,10 +101,12 @@ function WeatherGlyph({ kind, className }: { kind: WeatherIconKind; className?: 
   return <CloudSun className={`${cls} text-info`} />
 }
 
+// 温度格式化：数值按单位换算，非数值返回破折号。
 function tempOrDash(value: number | null | undefined, unit: WeatherUnit): string {
   return formatTemp(typeof value === 'number' ? value : null, unit)
 }
 
+// 内置城市 key 转城市偏好对象（国家按 key 推断）。
 function builtinPreference(key: string): WeatherCityPreference | null {
   const city = WEATHER_CITIES[key]
   if (!city) return null
@@ -132,6 +135,7 @@ const AUTO_PLACEHOLDER_PREFERENCE: WeatherCityPreference = {
 let inflightMeSettings: Promise<{ weatherCity?: unknown; tempUnit?: unknown } | null> | null = null
 let inflightMeSettingsAt = 0
 
+// 取云端我的设置（城市偏好与温度单位补充来源）：1.5s 内去重复用同一在途请求。
 function fetchMeSettingsShared(): Promise<{ weatherCity?: unknown; tempUnit?: unknown } | null> {
   const now = Date.now()
   if (inflightMeSettings && now - inflightMeSettingsAt < 1500) {
@@ -152,10 +156,16 @@ function fetchMeSettingsShared(): Promise<{ weatherCity?: unknown; tempUnit?: un
   return inflightMeSettings
 }
 
+// 判断两组经纬度是否接近（误差 < 0.05 度）。
 function coordsClose(a: WeatherCityPreference, b: { latitude: number; longitude: number }): boolean {
   return Math.abs(a.latitude - b.latitude) < 0.05 && Math.abs(a.longitude - b.longitude) < 0.05
 }
 
+/**
+ * 天气页：当前城市天气、城市搜索、单位切换与 IP 定位。
+ *
+ * 数据来源：/api/weather（按城市取天气）+ /api/weather/search（城市搜索）。
+ */
 export function WeatherPage() {
   const [pref, setPref] = useState<WeatherCityPreference>(DEFAULT_PREFERENCE)
   const [state, setState] = useState<PageState>({ kind: 'loading' })
@@ -353,6 +363,7 @@ export function WeatherPage() {
   // 点击搜索区域外部时收起下拉（包含「没有找到这个城市」空结果提示），避免挡住下方快捷城市按钮
   useEffect(() => {
     if (!dropdownOpen) return
+    // 点击搜索框外时关闭城市候选下拉。
     const onPointerDown = (e: MouseEvent) => {
       if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
         setDropdownOpen(false)
@@ -362,6 +373,7 @@ export function WeatherPage() {
     return () => document.removeEventListener('mousedown', onPointerDown)
   }, [dropdownOpen])
 
+  // 持久化温度单位：本机写盘 + 已登录时同步云端（尽力而为）。
   function persistUnit(next: WeatherUnit) {
     unitTouchedRef.current = true
     setUnit(next)
@@ -378,6 +390,7 @@ export function WeatherPage() {
     }
   }
 
+  // 持久化天气城市偏好：本机写盘 + 已登录时同步云端（尽力而为）。
   function persistPreference(next: WeatherCityPreference) {
     writeWeatherCityPreference(next)
     try {
@@ -393,6 +406,7 @@ export function WeatherPage() {
     }
   }
 
+  // 选中搜索候选城市：持久化偏好、同步地址栏 ?city= 并取天气。
   function selectCity(candidate: SearchCandidate) {
     const next: WeatherCityPreference = {
       id: candidate.id,
@@ -419,6 +433,7 @@ export function WeatherPage() {
     void load(candidate.id, false)
   }
 
+  // 按 IP 定位城市：地址栏置 ?city=auto 并取天气。
   function locateByIp() {
     setCandidates([])
     setDropdownOpen(false)
@@ -436,6 +451,7 @@ export function WeatherPage() {
     void load('auto', true, false, AUTO_PLACEHOLDER_PREFERENCE)
   }
 
+  // 搜索城市候选：调 /api/weather/search，空查询直接清空。
   function runSearch(q: string) {
     const trimmed = q.trim()
     if (!trimmed) {
@@ -484,6 +500,7 @@ export function WeatherPage() {
     })()
   }
 
+  // 城市搜索输入变化：300ms 防抖后触发搜索。
   function onQueryChange(value: string) {
     setQuery(value)
     if (searchTimer.current) clearTimeout(searchTimer.current)

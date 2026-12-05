@@ -48,6 +48,11 @@ export interface HealthSweepCheckpoint {
   lastPruned?: number
 }
 
+/**
+ * 持久化健康巡检断点：写失败不中断巡检，最坏下次从头再扫。
+ * @param checkpoint 断点状态
+ * @returns 无返回值
+ */
 export async function persistHealthSweepCheckpoint(checkpoint: HealthSweepCheckpoint): Promise<void> {
   try {
     await commitFile(
@@ -60,6 +65,10 @@ export async function persistHealthSweepCheckpoint(checkpoint: HealthSweepCheckp
   }
 }
 
+/**
+ * 读健康巡检断点：版本、运行 id 与数值字段校验通过才认。
+ * @returns 断点状态；缺失、损坏或校验失败返回 null
+ */
 export async function readHealthSweepCheckpoint(): Promise<HealthSweepCheckpoint | null> {
   try {
     const raw = await readStorageFresh<HealthSweepCheckpoint>(HEALTH_SWEEP_CHECKPOINT_PATH)
@@ -140,6 +149,10 @@ export function scheduleVideoMetricsPersist(): void {
   }, 800)
 }
 
+/**
+ * 立即持久化视频指标快照：last-writer-wins，不带版本校验，写失败不影响主流程。
+ * @returns 无返回值
+ */
 export async function persistVideoMetricsNow(): Promise<void> {
   if (persisting) return
   persisting = true

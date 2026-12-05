@@ -13,7 +13,7 @@ import { resolveMovedSiteIdById } from './favorites-live-resolve'
  * 而是“从未带过”（另一台设备 pin 新站时根本没机会带上旧行字段），此时用旧行值填空，
  * 见 mergeCloudRows 的 cached 填空分支。
  */
-export interface CloudFavoriteSiteLike {
+interface CloudFavoriteSiteLike {
   title: string
   url: string
   /** 中枢契约里 description 是可选的（可能整块缺席），合并时按「无描述」处理 */
@@ -78,6 +78,7 @@ function pickWinner(canonicalId: string, rows: readonly CloudFavoriteLike[]): Cl
   })
 }
 
+// 取第一个非空字符串（多来源字段合并时优先取有值的那个）
 function firstNonEmptyString(values: readonly (string | null | undefined)[]): string | undefined {
   return values.find((v): v is string => typeof v === 'string' && v.length > 0)
 }

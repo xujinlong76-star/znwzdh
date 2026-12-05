@@ -25,6 +25,12 @@ const ThemeTryoutRibbon = dynamic(
   { ssr: false },
 )
 
+/**
+ * 全站提供者总装：SWR、提示、密度、主题等上下文只挂一次。
+ * @param children 子树
+ * @param site 当前站点视图模型
+ * @returns 包裹 children 的提供者树
+ */
 export function Providers({
   children,
   site,

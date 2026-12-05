@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-03T10:35:36.747Z",
+  "generatedAt": "2026-12-05T06:18:44.639Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 160,
+    "docsMdDisk": 164,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
@@ -626,6 +626,12 @@
       "status": "historical"
     },
     {
+      "path": "contracts/news-api-contract-2026-12-05.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "design/category-hero-og-spec-2026-12-02.md",
       "tracked": false,
       "source": "disk-extra",
@@ -651,6 +657,12 @@
     },
     {
       "path": "design/mobile-touch-interaction-spec-2026-12-02.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "design/quick-news-column-visual-spec-2026-12-04.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -687,6 +699,12 @@
     },
     {
       "path": "product/feature-optimization-2026-11-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "product/news-pilot-content-plan-2026-12-05.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -879,6 +897,12 @@
     },
     {
       "path": "specs/SPEC-可达性治理-2026-12-02.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "specs/SPEC-快讯栏目试点-2026-12-04.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"

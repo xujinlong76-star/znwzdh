@@ -72,6 +72,7 @@ export function compareGridPosition(a: GridItem, b: GridItem): number {
   return a.i < b.i ? -1 : a.i > b.i ? 1 : 0
 }
 
+// 网格项 id 是否合法：非空字符串且长度 ≤128
 function isValidId(v: unknown): v is string {
   return typeof v === 'string' && v.length > 0 && v.length <= 128
 }
@@ -105,11 +106,12 @@ export function gridToCategoryOrder(layout: GridItem[], allIds?: string[]): stri
   return order
 }
 
-export interface NormalizeGridResult {
+interface NormalizeGridResult {
   layout: GridItem[]
   notes: string[]
 }
 
+// 两个网格矩形是否重叠（AABB 相交判定）
 function rectsOverlap(a: GridItem, b: GridItem): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 }
@@ -189,7 +191,7 @@ export function normalizeGridLayout(
   }
 }
 
-export interface MigrateConfigToGridResult {
+interface MigrateConfigToGridResult {
   layout: GridItem[]
   /** 输入顺序是否本来就完整（false = 迁移时补过 / 丢过 / 修过） */
   migrated: boolean

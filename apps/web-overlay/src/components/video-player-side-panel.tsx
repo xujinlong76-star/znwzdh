@@ -77,6 +77,11 @@ interface VideoPlayerSidePanelProps {
   historyList: ReturnType<typeof useVideoPlayerState>['historyList']
 }
 
+/**
+ * 视频播放器侧边栏：播放列表、章节、AI 总结、字幕、笔记与历史页签。
+ * @param props 侧边栏 props
+ * @returns 播放器侧边栏
+ */
 export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
   const {
     activeTab, setActiveTab, playlist, allVideos, selectedVideo,

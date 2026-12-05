@@ -16,6 +16,7 @@ const ROOT = resolve('.');
 const OVERLAY = join(ROOT, 'apps', 'web-overlay');
 const TARGET = join(ROOT, 'apps', 'web');
 
+// 递归列出 overlay 目录下待同步的文件（相对路径），跳过排除项
 function walk(dir) {
   const result = [];
   for (const entry of readdirSync(dir)) {

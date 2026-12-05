@@ -14,7 +14,7 @@
  * 点时，调用方保持全局视图，不假装过滤成功。
  */
 
-export interface GraphNavCategory {
+interface GraphNavCategory {
   id?: unknown
   title?: unknown
   enabled?: unknown
@@ -32,12 +32,14 @@ export interface GraphCategoryFocus {
   memberIds: string[]
 }
 
+// 未知值转 id 字符串：非空字符串直返，数字转字符串，其余返回 null
 function asId(value: unknown): string | null {
   if (typeof value === 'string') return value.length > 0 ? value : null
   if (typeof value === 'number') return String(value)
   return null
 }
 
+// 未知值转数组：数组直返，其余返回空数组
 function asArray(value: unknown): unknown[] {
   return Array.isArray(value) ? value : []
 }

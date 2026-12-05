@@ -63,6 +63,7 @@ export function registryCategorySortTargets(): CategorySortTarget[] {
   return targets;
 }
 
+/** 按注册表目标写回类目 sort：按 id / slug 匹配、已声明不重写，缺失 slug 记入 unmatched，非注册表类目推尾并保持相对序；返回改动数与回滚快照。 */
 export async function applyCategorySortOrder(
   repo: Repository,
   targets: CategorySortTarget[] = registryCategorySortTargets(),

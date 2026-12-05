@@ -34,6 +34,7 @@ const SOURCE_LABEL: Record<string, string> = {
   user: '个人配置',
 }
 
+// 默认个人模型表单：超时 20 秒、温度 0.2、最大 1024 tokens、思考开启
 function defaultForm(system?: HubUserLlmConfigView['system']): LlmFormValue {
   return {
     enabled: true,
@@ -50,6 +51,11 @@ function defaultForm(system?: HubUserLlmConfigView['system']): LlmFormValue {
   }
 }
 
+/**
+ * 个人模型配置卡片：用户自带 LLM 配置（地址 / 模型 / 密钥），只影响自己的 AI 请求。
+ * 保存后清空密钥输入框；删除配置即恢复跟随系统。
+ * @returns 个人模型配置卡片
+ */
 export function UserLlmConfigCard() {
   const { toast } = useToast()
   /** 身份只在请求时使用（不参与渲染），放 ref 避免 effect 里 setState */
@@ -111,6 +117,7 @@ export function UserLlmConfigCard() {
     return () => clearTimeout(timer)
   }, [load])
 
+  // 组装保存 / 测试用的提交体：名称为空时默认「我的模型」，密钥为空不提交
   function payload() {
     return {
       enabled: true,
@@ -125,6 +132,7 @@ export function UserLlmConfigCard() {
     }
   }
 
+  // 保存个人模型配置：成功后提示并清空密钥输入框，再重拉回显
   async function handleSave() {
     setSaving(true)
     setTestResult(null)
@@ -144,6 +152,7 @@ export function UserLlmConfigCard() {
     }
   }
 
+  // 用当前表单配置测一次连通性，结果写进测试回显
   async function handleTest() {
     setTesting(true)
     setTestResult(null)
@@ -163,6 +172,7 @@ export function UserLlmConfigCard() {
     }
   }
 
+  // 用个人模型发一条试聊：空输入、进行中或未登录时直接返回
   async function handleChat() {
     const content = chatInput.trim()
     if (!content || chatting || !identityRef.current) return
@@ -186,6 +196,7 @@ export function UserLlmConfigCard() {
     }
   }
 
+  // 删除个人模型配置，恢复跟随系统默认
   async function handleReset() {
     try {
       const res = await deleteUserLlmConfig(identityRef.current)

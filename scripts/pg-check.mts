@@ -68,6 +68,7 @@ const config = loadConfig({
 });
 
 const results = [];
+// 记一条检查结果并打印 PASS/FAIL
 const check = (name, ok, extra = "") => { results.push({ name, ok }); console.log((ok ? "  PASS  " : "  FAIL  ") + name + (extra ? "  " + extra : "")); };
 
 const ctx = await createContext(config);

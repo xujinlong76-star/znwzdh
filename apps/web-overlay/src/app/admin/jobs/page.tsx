@@ -183,6 +183,10 @@ const STATUS_MAP: Record<
   cancelled: { label: '已取消', color: 'text-zinc-500', badgeVariant: 'outline' },
 }
 
+/**
+ * 后台任务管理页：任务队列、入队触发、数据保留与遥测。
+ * 数据来自 /api/hub/jobs，状态更新经 /api/hub/jobs/stream SSE 推送。
+ */
 export default function AdminJobsPage() {
   const { toast } = useToast()
   const [jobs, setJobs] = useState<Job[]>([])
@@ -269,6 +273,7 @@ export default function AdminJobsPage() {
     let reconnectTimeout: ReturnType<typeof setTimeout> | null = null
     let isSubscribed = true
 
+    // 建立任务状态 SSE 连接，收到 job 事件后更新列表
     const setupSSE = () => {
       try {
         es = new EventSource('/api/hub/jobs/stream')
@@ -336,6 +341,7 @@ export default function AdminJobsPage() {
     }
   }, [load])
 
+  // 手动触发一类后台任务；backup_restore 例外，跳去冷备恢复向导
   const enqueue = async (kind: string) => {
     // backup_restore 是手动专属（MANUAL_ONLY_KINDS）的不可逆任务：裸 POST 缺
     // stagingPath 会被 payload 契约挡在 400，且没有正规 staging 计划可恢复。
@@ -364,6 +370,7 @@ export default function AdminJobsPage() {
     }
   }
 
+  // 预演数据保留：只算结果不执行
   const previewRetention = async () => {
     setRetentionBusy('preview')
     setRetentionError(null)
@@ -383,6 +390,7 @@ export default function AdminJobsPage() {
     }
   }
 
+  // 二次确认后执行刚才预演的数据保留（仅 rollup 模式）
   const applyRetention = async () => {
     if (!retentionPreview || retentionMode !== 'rollup' || retentionPreview.userRetention.error) return
     const message = `确认按刚才的预演执行数据保留吗？\n\n将聚合 ${retentionPreview.rows ?? 0} 行过期明细，并清理 ${retentionPreview.telemetry.healthChecks + retentionPreview.telemetry.llmUsage} 行过期遥测与 ${retentionPreview.userRetention.rowsDeleted ?? 0} 行用户历史。\n\n任务只会入队，实际结果请在下方队列中确认。`
@@ -403,6 +411,7 @@ export default function AdminJobsPage() {
     }
   }
 
+  // 取消指定任务，列表状态以服务端回报为准
   const handleCancel = async (jobId: string) => {
     setActingJobId(jobId)
     try {
@@ -428,6 +437,7 @@ export default function AdminJobsPage() {
     }
   }
 
+  // 重试指定任务，服务端返回新任务对象则直接替换
   const handleRetry = async (jobId: string) => {
     setActingJobId(jobId)
     try {
@@ -449,6 +459,7 @@ export default function AdminJobsPage() {
     }
   }
 
+  // 二次确认后清理 7 天前已完结的历史任务
   const handlePrune = async () => {
     if (!confirm('确定清理 7 天前已完成、已失败或已取消的历史任务吗？')) return
     setPruning(true)

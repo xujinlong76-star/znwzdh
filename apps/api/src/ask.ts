@@ -97,6 +97,7 @@ export function buildAskCandidateBlock(candidates: readonly AskCandidate[]): str
     const dateParts = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
     }).formatToParts(new Date(c.createdAt));
+    // 从 Intl 日期分段里按类型取值，缺失返回空串
     const part = (type: string) => dateParts.find((p) => p.type === type)?.value ?? "";
     const date = `${part("year")}-${part("month")}-${part("day")}`;
     const parts = [`- [id:${c.siteId}] ${c.title}`];

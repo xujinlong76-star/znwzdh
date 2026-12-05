@@ -17,6 +17,15 @@ const SIGNAL_KINDS = [
   ['favorite', '清理收藏信号'],
 ] as const
 
+/**
+ * 个性化卡片：个性化开关与信号说明，支持清除单类信号。
+ * @param enabled 是否启用个性化
+ * @param busy 是否忙
+ * @param explain 个性化说明
+ * @param onToggle 开关回调
+ * @param onClearSignal 清除单类信号回调
+ * @returns 个性化卡片
+ */
 export function PersonalizationCard({
   enabled,
   busy,

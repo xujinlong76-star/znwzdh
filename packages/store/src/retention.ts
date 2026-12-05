@@ -122,6 +122,7 @@ export interface RetentionResult {
 
 const DAY_MS = 86_400_000;
 
+// 表名会拼进 SQL，必须是白名单常量；非法表名直接抛错
 function assertTable(table: string): asserts table is RetentionTable {
   // 表名会拼进 SQL，必须是白名单里的常量，绝不接受外部输入的其他值。
   if (!TABLES.includes(table as RetentionTable)) {

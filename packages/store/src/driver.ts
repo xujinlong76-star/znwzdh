@@ -1796,6 +1796,14 @@ CREATE INDEX IF NOT EXISTS ba_verification_identifier_idx ON verification(identi
 
 export const DDL = { sqlite: DDL_SQLITE, pg: DDL_PG } as const;
 
+/**
+ * 按方言打开数据库并完成启动迁移：建表（幂等 DDL）→ 补列 → 版本化迁移 → 孤儿插件类目清扫。
+ * @param config.dialect sqlite 走 better-sqlite3，pg 走连接池；libsql 未实现直接抛错
+ * @param config.sqlitePath sqlite 库文件路径，默认 ./data/navhub.db
+ * @param config.databaseUrl pg 连接串
+ * @param config.skipOrphanCleanup 停用孤儿插件类目启动清扫
+ * @returns 已建表并跑完迁移的 Db
+ */
 export async function openDb(config: {
   dialect: Dialect;
   sqlitePath?: string;
@@ -1828,6 +1836,7 @@ export async function openDb(config: {
       dialect: "sqlite",
       orm: drizzle(raw),
       sqlite: raw,
+// 关闭底层 better-sqlite3 连接
       async close() { raw.close(); },
     };
     try {
@@ -1897,6 +1906,7 @@ export async function openDb(config: {
     dialect: "pg",
     orm: drizzle(pool),
     pg: pool,
+// 关闭 pg 连接池
     async close() { await pool.end(); },
   };
   try {

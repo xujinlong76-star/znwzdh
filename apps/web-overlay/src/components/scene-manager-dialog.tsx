@@ -55,6 +55,13 @@ import {
 } from '@/lib/modular/user-scenes'
 import { captureCurrentSceneState, shouldClearSwitchFlag, useUserScenes } from '@/components/scene-switcher'
 
+/**
+ * 场景管理弹窗：新建、重命名、从当前更新、设默认、删除场景。
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @param activeWorkspace 当前工作区筛选
+ * @returns 场景管理弹窗
+ */
 export function SceneManagerDialog({
   open,
   onOpenChange,
@@ -95,6 +102,7 @@ export function SceneManagerDialog({
     return deps
   }, [theme, setTheme])
 
+  // 新建场景：名称为空先提示，否则创建并保存
   const handleCreate = () => {
     const name = newName.trim()
     if (!name) {
@@ -124,6 +132,7 @@ export function SceneManagerDialog({
     setNewName('')
   }
 
+  // 重命名场景：失败提示原因，保存失败提示存储写入失败
   const handleRename = (scene: UserScene) => {
     const renamed = renameUserScene(doc, scene.id, renameValue)
     if (!renamed.ok || !renamed.doc) {
@@ -140,6 +149,7 @@ export function SceneManagerDialog({
     setRenamingId(null)
   }
 
+  // 用当前页面状态更新场景：失败提示原因
   const handleUpdateFromCurrent = (scene: UserScene) => {
     const updated = updateSceneFromCurrent(doc, scene.id, captureCurrentSceneState(activeWorkspace, theme))
     if (!updated.ok || !updated.doc) {
@@ -153,6 +163,7 @@ export function SceneManagerDialog({
     toast({ title: `已用当前状态更新「${scene.name}」`, description: '置顶、皮肤与布局已重新捕获。' })
   }
 
+  // 设为默认场景：失败提示原因
   const handleSetDefault = (scene: UserScene) => {
     const next = setDefaultUserScene(doc, scene.id)
     if (!next.ok || !next.doc) {
@@ -166,6 +177,7 @@ export function SceneManagerDialog({
     toast({ title: `已把「${scene.name}」设为默认场景`, description: '默认场景不在启动时自动应用；删除当前场景时会优先回落到它。' })
   }
 
+  // 删除场景：先清删除确认态，失败提示原因
   const handleDelete = async (scene: UserScene) => {
     setDeleting(null)
     const deleted = deleteUserScene(doc, scene.id)

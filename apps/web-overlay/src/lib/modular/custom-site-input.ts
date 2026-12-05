@@ -13,7 +13,7 @@
  */
 import { isSafeSiteHref } from '@/lib/modular/diy-presets'
 
-export type CustomSiteHrefResult =
+type CustomSiteHrefResult =
   | { ok: true; href: string }
   | { ok: false; reason: 'unsafe-protocol' | 'invalid' | 'empty' }
 

@@ -6,6 +6,11 @@ import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 
 export const runtime = 'nodejs'
 
+/**
+ * 视频 sitemap：输出全部视频条目 URL。
+ *
+ * 数据来源：loadVideoCatalog（分片读，失败回落整包读）；无 origin 时返回 503。
+ */
 export async function GET() {
   try {
     // 走分片读（loadVideoCatalog）：整包读是 no-store 实时打中枢，自托管无 CDN

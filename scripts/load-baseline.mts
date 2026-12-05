@@ -119,6 +119,12 @@ export function percentile(sorted: number[], p: number): number {
   return sorted[Math.min(Math.max(rank, 0), sorted.length - 1)];
 }
 
+/**
+ * 按目标汇总采样：计数、RPS、p50/p95/p99、最大值、错误率与状态码分布；429 与 4xx 不计入错误。
+ * @param samples 采样列表
+ * @param elapsedSec 计时秒数
+ * @returns 按目标顺序排好的汇总
+ */
 export function summarize(samples: Sample[], elapsedSec: number): TargetSummary[] {
   const byTarget = new Map<TargetName, Sample[]>();
   for (const sample of samples) {
@@ -158,6 +164,12 @@ export interface ThresholdFailure {
   reason: string;
 }
 
+/**
+ * 按阈值评估汇总：p95 超限或错误率超限记失败。
+ * @param summaries 汇总
+ * @param opts 阈值选项
+ * @returns 失败列表
+ */
 export function evaluateThresholds(summaries: TargetSummary[], opts: Pick<LoadOptions, "maxP95Ms" | "maxErrorRate">): ThresholdFailure[] {
   const failures: ThresholdFailure[] = [];
   for (const summary of summaries) {
@@ -192,6 +204,7 @@ function targetUrl(opts: LoadOptions, target: TargetName): string {
   }
 }
 
+// 压测工作协程：轮询目标发请求直至截止，读完 body 再计时，样本写入共享数组
 async function runWorker(opts: LoadOptions, deadline: number, samples: Sample[]): Promise<void> {
   const headers: Record<string, string> = {};
   if (opts.token) headers.authorization = `Bearer ${opts.token}`;
@@ -222,6 +235,10 @@ async function runWorker(opts: LoadOptions, deadline: number, samples: Sample[])
   }
 }
 
+/**
+ * 入口：解析参数、先探 /api/ready、预热后多并发压测、汇总输出并按阈值定退出码；目标栈未就绪返回 2。
+ * 风险：只打隔离栈，勿打生产。
+ */
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   if (argv.includes("--help") || argv.includes("-h")) {

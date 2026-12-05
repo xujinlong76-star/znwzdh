@@ -31,13 +31,13 @@ export type { BilibiliHdParseInput, BilibiliParseEngineSource } from '@/lib/vide
 export const XINGZHIGE_BILI_PARSE_ENDPOINT = 'https://api.xingzhige.com/API/b_parse/'
 export const MIR6_BILI_PARSE_ENDPOINT = 'https://api.mir6.com/api/bzjiexi'
 
-export interface BilibiliHdParsedOwner {
+interface BilibiliHdParsedOwner {
   name: string
   mid?: number | string
   face?: string
 }
 
-export interface BilibiliHdParsedStat {
+interface BilibiliHdParsedStat {
   view: number
   reply: number
   favorite: number
@@ -90,7 +90,7 @@ export interface BilibiliHdParseResult {
 }
 
 /** 星之阁 API 原始响应结构（doc/40） */
-export interface XingzhigeBiliParseRawResponse {
+interface XingzhigeBiliParseRawResponse {
   code: number
   msg?: string
   data?: {
@@ -127,7 +127,7 @@ export interface XingzhigeBiliParseRawResponse {
 }
 
 /** 米人 API 原始响应结构 */
-export interface Mir6BiliParseRawResponse {
+interface Mir6BiliParseRawResponse {
   code: number
   msg?: string
   title?: string
@@ -172,6 +172,12 @@ export function isAllowedBilivideoStreamHost(rawUrl: string): boolean {
   }
 }
 
+/**
+ * 从流地址里取过期时间：deadline/expires 参数为 9–11 位秒级时间戳时提前 60 秒过期，取不到用默认缓存时长。
+ * @param streamUrl 流地址
+ * @param nowMs 当前毫秒时间戳，默认 Date.now()
+ * @returns 流地址的过期毫秒时间戳
+ */
 export function extractStreamExpiresAt(streamUrl: string, nowMs: number = Date.now()): number {
   try {
     const parsed = new URL(streamUrl)
@@ -271,6 +277,11 @@ export function forwardsUserAccessKey(): boolean {
   return process.env.NAVHUB_BILI_FORWARD_USER_KEY === '1'
 }
 
+/**
+ * 解析出站访问密钥：用户没给用运营方密钥，给了且允许转发时用用户密钥，否则仍用运营方密钥。
+ * @param input 解析输入（含用户访问密钥）
+ * @returns 出站请求用的访问密钥
+ */
 export function resolveOutboundAccessKey(input: BilibiliHdParseInput): string {
   const operatorKey = (process.env.NAVHUB_BILIBILI_ACCESS_KEY ?? '').trim()
   const userKey = (input.accessKey ?? '').trim()
@@ -957,6 +968,7 @@ function withKeyNotice(result: BilibiliHdParseResult, accessKeyIgnored: boolean)
   return { ...result, accessKeyIgnored: true }
 }
 
+// 写流解析缓存：满 1024 条时先删最早一条再写入
 function saveToStreamCache(key: string, value: BilibiliHdParseResult): void {
   if (streamCache.size >= STREAM_CACHE_MAX_SIZE) {
     const firstKey = streamCache.keys().next().value
@@ -967,6 +979,10 @@ function saveToStreamCache(key: string, value: BilibiliHdParseResult): void {
   streamCache.set(key, value)
 }
 
+/**
+ * 清空 B 站高清流解析缓存。
+ * @returns 无返回值
+ */
 export function clearBilibiliHdStreamCache(): void {
   streamCache.clear()
 }

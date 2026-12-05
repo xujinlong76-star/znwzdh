@@ -40,6 +40,10 @@ interface NavigationSubItem {
   enabled?: boolean
 }
 
+/**
+ * 导航类目条目管理页：当前类目下的子项增删改、拖拽与上下移动。
+ * 数据来自 /api/navigation/:id。
+ */
 export default function CategoryItemsPage() {
   const params = useParams()
   const router = useRouter()
@@ -61,6 +65,7 @@ export default function CategoryItemsPage() {
     fetchData()
   }, [params?.id, params?.categoryId])
 
+  // 拉取当前导航与类目数据，找不到类目时报错
   const fetchData = async () => {
     if (!params?.id || !params?.categoryId) return
 
@@ -87,6 +92,7 @@ export default function CategoryItemsPage() {
     }
   }
 
+  // 向当前类目追加一个子项，整份导航 PUT 回服务端
   const addItem = async (values: NavigationSubItem) => {
     if (!params?.id || !navigation || !category) return
 
@@ -128,6 +134,7 @@ export default function CategoryItemsPage() {
     }
   }
 
+  // 更新指定下标的子项，整份导航 PUT 回服务端
   const updateItem = async (index: number, values: NavigationSubItem) => {
     if (!params?.id || !navigation || !category) return
 
@@ -175,6 +182,7 @@ export default function CategoryItemsPage() {
     }
   }
 
+  // 删除指定下标的子项，整份导航 PUT 回服务端
   const deleteItem = async (index: number) => {
     if (!params?.id || !navigation || !category) return
 
@@ -220,6 +228,7 @@ export default function CategoryItemsPage() {
     }
   }
 
+  // 拖拽结束：先乐观更新本地顺序，再把新顺序同步到服务端
   const handleDragEnd = (result: DropResult) => {
     if (!result.destination) return;
 
@@ -234,6 +243,7 @@ export default function CategoryItemsPage() {
     updateItemsOrder(newItems);
   };
 
+  // 把新的子项顺序 PUT 回服务端
   const updateItemsOrder = async (newItems: NavigationSubItem[]) => {
     if (!params?.id || !category) return;
 
@@ -271,6 +281,7 @@ export default function CategoryItemsPage() {
     }
   };
 
+  // 把子项从 fromIndex 移到 toIndex 并同步到服务端
   const moveItem = async (fromIndex: number, toIndex: number) => {
     if (!params?.id || !navigation || !category?.items) return
 
@@ -316,11 +327,13 @@ export default function CategoryItemsPage() {
     }
   }
 
+  // 把子项移到首位
   const moveToTop = async (index: number) => {
     if (!category?.items || index <= 0) return
     moveItem(index, 0)
   }
 
+  // 把子项移到末位
   const moveToBottom = async (index: number) => {
     if (!category?.items || index >= category.items.length - 1) return
     moveItem(index, category.items.length - 1)

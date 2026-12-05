@@ -121,7 +121,7 @@ export function parseSRT(content: string): VideoTranscriptItem[] {
   return cues
 }
 
-export type CaptionFormat = 'srt' | 'vtt' | 'unknown'
+type CaptionFormat = 'srt' | 'vtt' | 'unknown'
 
 export interface CaptionParseError {
   /** 1-based line number in the pasted/uploaded text. */
@@ -129,7 +129,7 @@ export interface CaptionParseError {
   message: string
 }
 
-export interface CaptionParseResult {
+interface CaptionParseResult {
   format: CaptionFormat
   cues: VideoTranscriptItem[]
   /** Every cue-shaped block that could not be parsed, with its line number. Empty means clean. */
@@ -196,6 +196,7 @@ export function parseCaptions(content: string): CaptionParseResult {
   return format === 'srt' ? parseCaptionsSrt(lines) : parseCaptionsVtt(lines)
 }
 
+// 解析 WebVTT 字幕：按时间戳行切分条目，首行文本作正文、其余行作翻译，格式错误记入 errors
 function parseCaptionsVtt(lines: string[]): CaptionParseResult {
   const cues: VideoTranscriptItem[] = []
   const errors: CaptionParseError[] = []
@@ -250,6 +251,7 @@ function parseCaptionsVtt(lines: string[]): CaptionParseResult {
   return { format: 'vtt', cues, errors }
 }
 
+// 解析 SRT 字幕：按空行分块，序号、时间戳、文本三段解析，格式错误记入 errors
 function parseCaptionsSrt(lines: string[]): CaptionParseResult {
   const cues: VideoTranscriptItem[] = []
   const errors: CaptionParseError[] = []

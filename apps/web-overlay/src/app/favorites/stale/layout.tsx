@@ -10,6 +10,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 }
 
+/**
+ * 好久没打开区布局：直接渲染子内容。
+ */
 export default function StaleFavoritesLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }

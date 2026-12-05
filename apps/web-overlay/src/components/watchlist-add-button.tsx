@@ -53,10 +53,12 @@ export function WatchlistFields({
   const cadenceKind = draft.cadence.kind
   const weeklyDays = draft.cadence.kind === 'weekly' ? draft.cadence.weekdays : [1]
 
+  // 设置追剧节奏类型：周更时带上选中星期
   const setKind = (kind: WatchCadence['kind']) => {
     if (kind === 'weekly') onChange({ ...draft, cadence: { kind: 'weekly', weekdays: weeklyDays } })
     else onChange({ ...draft, cadence: { kind } as WatchCadence })
   }
+  // 切换周更的某个星期：全取消时节奏退回 unknown
   const toggleDay = (day: number) => {
     const has = weeklyDays.includes(day)
     const next = has ? weeklyDays.filter((d) => d !== day) : [...weeklyDays, day].sort((a, b) => a - b)
@@ -147,6 +149,13 @@ export function WatchlistFields({
   )
 }
 
+/**
+ * 追剧清单加入按钮：填标题、集数、节奏与优先级后加入清单。
+ * @param platform 平台
+ * @param defaultTitle 预填剧名
+ * @param variant 样式变体
+ * @returns 追剧清单加入按钮
+ */
 export function WatchlistAddButton({
   platform,
   defaultTitle,
@@ -168,6 +177,7 @@ export function WatchlistAddButton({
   })
   const [added, setAdded] = useState<string | null>(null)
   const titleRef = useRef<HTMLInputElement | null>(null)
+  // 关闭加入追剧清单弹窗
   const close = () => setOpen(false)
   // 统一浮层行为层：初始焦点（标题框）、Esc 关闭、Tab 圈养、关闭还原焦点
   const { containerProps, scrimProps } = useOverlayBehavior({
@@ -179,6 +189,7 @@ export function WatchlistAddButton({
 
   const existing = title.trim() ? watchlist.findByPlatformAndTitle(platform.siteId, title) : undefined
 
+  // 提交：把当前表单加入追剧清单
   const submit = () => {
     const entry = watchlist.add(platform, {
       title,

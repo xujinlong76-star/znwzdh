@@ -40,6 +40,11 @@ const IPS = [
   '2002:7f00:1::',
   '2001:0000::1',
   '2001:db8::1',
+  '2001:2::1',
+  '2001:10::1',
+  '2001:20::1',
+  '2001:3::1',
+  '2001:30::1',
   'fe80::1',
   'fc00::1',
   'ff00::1',
@@ -56,8 +61,7 @@ describe('SSRF 双副本行为一致', () => {
   })
 })
 
-describe('isAlwaysBlockedIp 行为一致', () => {
-  const ALWAYS_BLOCKED_CASES = [
+describe('isAlwaysBlockedIp 行为一致', () => {  const ALWAYS_BLOCKED_CASES = [
     '169.254.169.254',
     '100.100.100.200',
     '127.0.0.1',
@@ -89,5 +93,27 @@ describe('isHostAllowed 行为一致（含 IPv6 方括号与通配符）', () =>
 
   it.each(HOST_CASES)('host=%s allowedHosts=%j 判定一致', (host, allowedHosts) => {
     expect(webHostAllowed(host, allowedHosts)).toBe(coreHostAllowed(host, allowedHosts))
+  })
+})
+
+/**
+ * R76 绝对判定（2026-12-05 W4b）：上面 IPS 表只守「两侧一致」，这里再钉死
+ * 方向——2001:2::/48（基准测试段）、2001:10::/28（ORCHIDv1）、
+ * 2001:20::/28（ORCHIDv2）必须拦；边界外的 2001:3::/48 与 2001:30::/28
+ * 必须放行（2001:3::1 的第 4 组是 0x0003，不在 2001:2::/48 内；2001:30::1
+ * 的第 4 组是 0x0030，(0x30 & 0xf0) = 0x30，不命中两段 /28 掩码）。
+ */
+describe('R76 IPv6 特殊用途段绝对判定', () => {
+  it.each(['2001:2::1', '2001:2:0:1::1', '2001:10::1', '2001:1f::1', '2001:20::1'])(
+    '%s 拦截',
+    (ip) => {
+      expect(webBlockedIp(ip)).toBe(true)
+      expect(coreBlockedIp(ip)).toBe(true)
+    },
+  )
+
+  it.each(['2001:3::1', '2001:30::1'])('%s 不拦截', (ip) => {
+    expect(webBlockedIp(ip)).toBe(false)
+    expect(coreBlockedIp(ip)).toBe(false)
   })
 })

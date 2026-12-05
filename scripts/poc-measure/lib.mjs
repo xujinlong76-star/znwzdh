@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 export function loadTitles(navPath) {
   const nav = JSON.parse(readFileSync(navPath, 'utf8'));
   const items = [];
+  // 递归展平导航分类树，收集站点条目（id、标题、链接、分类路径）
   (function walk(cats, path) {
     for (const c of cats || []) {
       for (const it of c.items || []) {
@@ -20,6 +21,7 @@ export function loadTitles(navPath) {
   return items;
 }
 
+// 判断标题是否含中文字符
 export const isChineseTitle = (t) => /[\u4e00-\u9fff]/.test(t);
 
 /** Deterministic PRNG (mulberry32) so every对照 run is reproducible. */

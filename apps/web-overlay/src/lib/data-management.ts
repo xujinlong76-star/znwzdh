@@ -48,6 +48,12 @@ export const BASELINE_VIDEOS = 2265
 
 export type SeedStatus = 'seeded' | 'below-baseline' | 'empty'
 
+/**
+ * 按实际数量与基线数量判定种子状态：0 或非法为 empty，低于基线为 below-baseline，达到为 seeded。
+ * @param actual 实际数量
+ * @param baseline 基线数量
+ * @returns 种子状态
+ */
 export function seedStatus(actual: number, baseline: number): SeedStatus {
   if (!Number.isFinite(actual) || actual <= 0) return 'empty'
   if (actual < baseline) return 'below-baseline'
@@ -90,7 +96,7 @@ const BASELINE_STATUSES: ReadonlySet<string> = new Set([
   'disabled',
 ])
 
-export interface BaselineSection {
+interface BaselineSection {
   status: BaselineStatus
   /** 库内现有/导入后的条数；不适用为 null */
   count: number | null
@@ -109,15 +115,17 @@ export interface BaselineMarker {
   videos: BaselineSection
 }
 
-export type BaselineParseResult =
+type BaselineParseResult =
   | { kind: 'present'; marker: BaselineMarker }
   | { kind: 'missing' }
   | { kind: 'invalid' }
 
+// 未知值转有限数字：非数字或非有限返回 null
 function finiteOrNull(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
+// 解析基线数据的一节（navigation/videos）：status 须在白名单内，否则整节判无效
 function parseBaselineSection(raw: unknown): BaselineSection | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const obj = raw as Record<string, unknown>
@@ -132,6 +140,11 @@ function parseBaselineSection(raw: unknown): BaselineSection | null {
   return section
 }
 
+/**
+ * 解析基线标记原始数据：null/空串为 missing；字符串先解一层 JSON；信封形态拆 document 后递归判定；缺 navigation/videos 任一节或缺 at 判 invalid。
+ * @param raw 中枢返回的原始基线数据
+ * @returns 解析结果（missing/invalid/present 三态）
+ */
 export function parseBaselineMarker(raw: unknown): BaselineParseResult {
   // 文档从未写入：中枢直接回 null
   if (raw === null || raw === undefined) return { kind: 'missing' }

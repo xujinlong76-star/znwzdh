@@ -132,6 +132,10 @@ beforeAll(async () => {
 
   ctxB = await createContext(loadConfig({
     ...base, sqlitePath: join(dir, "b.db"), authRequired: true, bootstrapToken: BOOTSTRAP, identitySecret: SECRET, sessionSecret: SESSION,
+    // R05 收尾（2026-12-05）：STRICT 代码默认值已改为 true；本文件测的是签名访客
+    // 的隔离/借用链（v1 签名只是通行手段），故显式钉在兼容窗口。
+    // 严格模式本身由 identity-replay.test.ts（双模式参数化）覆盖。
+    identitySignatureStrict: false,
   } as never));
   appB = await buildServer(ctxB);
   await appB.ready();

@@ -80,7 +80,7 @@ import { trackVaultEvent, type VaultResultCode } from '@/lib/navhub-api'
 import { newRequestGate, settleLatest } from '@/lib/latest-request'
 import { cn } from '@/lib/utils'
 
-export interface HomeDIYBackupDialogProps {
+interface HomeDIYBackupDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   /* ---- 由 useHomeDIY 注入（组件不持有 DIY 状态） ---- */
@@ -126,6 +126,12 @@ interface CloudVaultMeta {
   code?: VaultResultCode
 }
 
+/**
+ * DIY 备份弹窗：明文 / 加密导出导入配置，E2EE 云端保险库同步与对表。
+ * @param open 是否打开
+ * @param onOpenChange 开关变化回调
+ * @returns 备份弹窗
+ */
 export function HomeDIYBackupDialog({
   open,
   onOpenChange,
@@ -406,6 +412,7 @@ export function HomeDIYBackupDialog({
     }
   }
 
+  // 生成免登分享链接并复制：生成失败或写剪贴板失败都明说，不假成功
   const handleShareUrlHash = async () => {
     const out = exportPresetToUrlHash()
     // 生成失败以前是 `if (!url) return`：点了分享按钮毫无反应，
@@ -468,6 +475,7 @@ export function HomeDIYBackupDialog({
     })
   }
 
+  // 复制当前 DIY 配置 JSON：导出失败或写剪贴板失败都明说
   const handleCopyConfig = async () => {
     let json: string
     try {

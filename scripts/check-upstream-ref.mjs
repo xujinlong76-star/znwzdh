@@ -21,6 +21,7 @@ import { join } from "node:path";
 const ROOT = process.cwd();
 const SHA_RE = /\b[0-9a-f]{40}\b/;
 
+// 取文件里第一个 40 位 commit sha；指定 pick 时只认该处声明，写成分支名返回 null
 function firstSha(file, pick) {
   if (!existsSync(file)) return null;
   const text = readFileSync(file, "utf8");

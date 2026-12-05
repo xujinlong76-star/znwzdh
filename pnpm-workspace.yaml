@@ -12,7 +12,12 @@ packages:
 # 与 Dockerfile / CI 里的 pnpm@11.7.0 保持一致。
 
 # 安装期构建脚本白名单（pnpm 11 的配置位置）
-#  - better-sqlite3:   编译原生 SQLite 扩展
+#  - better-sqlite3:   预编译原生绑定（包内自带 prebuilds/*.node，lib/binding.js
+#                      优先加载预编译产物，找不到才回退 build/Release；因此
+#                      allowBuilds: false 不跑构建脚本是刻意的。R40：原注释
+#                      “编译原生 SQLite 扩展”已过时，2026-12-05 修正；运行时
+#                      实测（干净安装后 require）因执行风险检查拦停，仍标待验证，
+#                      详见 security-fix-2026-12-05-w7.md）
 #  - esbuild:          下载平台二进制（vitest / tsx 依赖）
 #  - onnxruntime-node: 下载 ONNX 运行时的本地二进制（本地 embedding 必需）
 #  - protobufjs:       生成 protobuf 代码（onnxruntime 依赖）
@@ -112,6 +117,9 @@ overrides:
   # body-parser <2.4.0 的高危 DoS（生产依赖）：express@5.3.0（经 MCP SDK）仍解析到
   # 2.3.0，而 ci.yml 的 `audit --prod --audit-level high` 因此变红。统一到修复版。
   body-parser: '>=2.4.0'
+  # tinypool / ws：预防性占位（R39，2026-12-05 核实：两包在 pnpm-lock.yaml 内
+  #   无任何包条目，当前依赖树内不存在；override 仅在包某天被间接引入时才生效，
+  #   不等于已有兜底。复核到期日 2026-12-31 到时顺带清理或重新确认。）
   tinypool: '>=2.1.2'
   postcss: '>=8.4.31'
   ws: '>=8.21.0'

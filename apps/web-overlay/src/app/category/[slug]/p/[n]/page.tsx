@@ -53,6 +53,7 @@ function parsePageSegment(raw: string | undefined): number | null {
   return Number.isSafeInteger(n) ? n : null
 }
 
+// 解析深分页参数并取数：页码越界、分类不存在或无站点时 404
 async function resolve(ref: string, n: number) {
   const safeRef = safeDecodeParam(ref)
   if (!safeRef) notFound()
@@ -77,6 +78,10 @@ async function resolve(ref: string, n: number) {
   return { safeRef, data }
 }
 
+/**
+ * 分类深分页元数据：第 n 页标题与描述，分页 noindex。
+ * 卡片仍用第 1 页 OG 图。
+ */
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug, n: rawN } = await params
   const n = parsePageSegment(rawN)
@@ -111,6 +116,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 }
 
+/**
+ * 分类深分页页：第 1 页与 uuid 入参永久跳规范 URL。
+ * 数据来自 loadCategoryPage。
+ */
 export default async function CategoryPageDetail({ params }: PageProps) {
   const { slug, n: rawN } = await params
   const n = parsePageSegment(rawN)

@@ -45,6 +45,7 @@ const STRIPPED_REQUEST_HEADERS = new Set([
   'accept-encoding',
 ])
 
+// 转发认证请求到中枢 API：去掉逐跳头，透传 Cookie
 async function forward(
   req: NextRequest,
   path: string,
@@ -157,9 +158,13 @@ async function handler(req: NextRequest, ctx: RouteContext): Promise<Response> {
   try {
     return await forward(req, upstreamPath, isLegacySession ? toLegacySessionPayload : undefined)
   } catch (err) {
-    // 上游不可达：给 503 而不是 500——这是依赖不可用，不是本服务的 bug
+    // 上游不可达：给 503 而不是 500——这是依赖不可用，不是本服务的 bug。
+    // R30：detail 只回固定文案；err.message 可能含内网地址与端口
+    //（如 127.0.0.1:8787），只进服务端日志，不出站。
+    const requestId = globalThis.crypto.randomUUID()
+    console.error(`Auth upstream unreachable [${requestId}]:`, err)
     return NextResponse.json(
-      { error: 'auth upstream unavailable', detail: err instanceof Error ? err.message : String(err) },
+      { error: 'auth upstream unavailable', detail: '上游认证服务不可达', requestId },
       { status: 503 },
     )
   }

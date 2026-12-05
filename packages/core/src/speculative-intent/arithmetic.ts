@@ -7,6 +7,12 @@
 
 const WHITESPACE = /\s/;
 
+/**
+ * 求值纯算术表达式（递归下降，不执行任何 JS）。
+ * 支持 + - * / % ^、括号、小数与一元正负号，^ 右结合。
+ * @param input 表达式字符串
+ * @returns 计算结果；非法字符、除零/溢出等非有限结果返回 null
+ */
 export function evaluateArithmeticExpression(input: string): number | null {
   const s = input;
   let i = 0;

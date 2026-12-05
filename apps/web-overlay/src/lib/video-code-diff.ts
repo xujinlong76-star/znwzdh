@@ -1,14 +1,14 @@
 import type { VideoChapter } from '@/types/navigation'
 import { chapterStartSec } from '@/types/navigation'
 
-export interface CodeDiffLine {
+interface CodeDiffLine {
   type: 'add' | 'del' | 'remove' | 'context' | 'normal'
   content: string
   oldLineNumber?: number
   newLineNumber?: number
 }
 
-export interface DiffSummary {
+interface DiffSummary {
   totalOldLines: number
   totalNewLines: number
   addedLines: number
@@ -16,7 +16,7 @@ export interface DiffSummary {
   unchangedLines: number
 }
 
-export type UnifiedDiffResult = CodeDiffLine[] & {
+type UnifiedDiffResult = CodeDiffLine[] & {
   lines: CodeDiffLine[]
   summary: DiffSummary
 }

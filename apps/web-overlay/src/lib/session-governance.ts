@@ -38,6 +38,11 @@ interface RemoteGovernance {
   passwordVersion?: unknown
 }
 
+/**
+ * 读当前请求的会话治理信息：向中枢核验会话并发回 sid、签发时间与密码版本。
+ * @param session 当前登录会话（无用户 id 时直接返回空对象）
+ * @returns 会话治理信息；无 cookie、核验失败或串号时返回空对象（fail-closed）
+ */
 export async function readRequestSessionGovernance(
   session: AuthSessionShape | null | undefined,
 ): Promise<SessionGovernance> {

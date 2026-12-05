@@ -58,6 +58,11 @@ const TWO_LEVEL_SUFFIXES = new Set([
   "com.sg",
 ]);
 
+/**
+ * 取 URL 的可注册域名（去 www、小写；二级后缀取三段）。
+ * @param url 链接
+ * @returns 注册域名，解析失败返回原值
+ */
 export function registrableDomain(url) {
   let hostname;
   try {
@@ -73,6 +78,12 @@ export function registrableDomain(url) {
   return lastTwo;
 }
 
+/**
+ * 生成 Wayback 存档链接：已有建议链接直接用，否则拼前缀。
+ * @param url 原链接
+ * @param suggestion 建议链接
+ * @returns 存档 URL
+ */
 export function waybackUrl(url, suggestion) {
   if (typeof suggestion === "string" && isWaybackUrl(suggestion)) return suggestion;
   return `${WAYBACK_PREFIX}${url}`;
@@ -104,12 +115,14 @@ export function isoWeek(date = new Date()) {
   return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
 }
 
+// 取 lychee 状态里的数字状态码（数字直取、对象取 code、其余返回 null）
 function statusCodeOf(status) {
   if (typeof status === "number") return status;
   if (status && typeof status === "object" && typeof status.code === "number") return status.code;
   return null;
 }
 
+// 判断 lychee 状态是否成功：ok 或 2xx
 function isOkStatus(status) {
   if (status === "ok") return true;
   const code = statusCodeOf(status);
@@ -169,11 +182,14 @@ export function failedEntries(entries) {
   });
 }
 
+// 把 sentinel 复核结果归一化成 url → 判定映射（数组或对象两种输入）
 function normalizeSentinel(raw) {
   const map = new Map();
+  // 往映射里记一条判定（空 URL 跳过）
   const put = (url, verdict) => {
     if (typeof url === "string" && url) map.set(url, verdict);
   };
+  // 给一条复核结果定性：显式 verdict 优先，否则按状态码/审计状态分 ok、bot-block、dead、unknown
   const classify = (v) => {
     const httpStatus = typeof v.httpStatus === "number" ? v.httpStatus : null;
     const auditStatus = typeof v.auditStatus === "string" ? v.auditStatus : null;
@@ -226,6 +242,11 @@ export function classifyEntries(failures, sentinelMap) {
   return { dead, botBlock, pending };
 }
 
+/**
+ * 按可注册域名分组失败条目：条数降序、同数按域名排序。
+ * @param entries 失败条目
+ * @returns 分组列表
+ */
 export function groupByDomain(entries) {
   const groups = new Map();
   for (const entry of entries) {
@@ -238,6 +259,14 @@ export function groupByDomain(entries) {
     .sort((a, b) => b.items.length - a.items.length || a.domain.localeCompare(b.domain));
 }
 
+/**
+ * 生成 issue 标题：域名 + 条数 + 周次，反爬类注明「疑似反爬」。
+ * @param domain 域名
+ * @param kind 种类
+ * @param count 条数
+ * @param week 周次
+ * @returns 标题
+ */
 export function buildIssueTitle(domain, kind, count, week) {
   if (kind === "bot-block") return `${domain}（疑似反爬 ${count} 条）· ${week}`;
   return `${domain}（${count} 条）· ${week}`;
@@ -254,6 +283,7 @@ export function parseExistingIssueBody(body) {
   return firstSeen;
 }
 
+// 把失败条目渲染成 issue 表格行（URL、状态码、首次发现、Wayback 存档建议）
 function tableRows(entries, firstSeen, week) {
   return entries.map((e) => {
     const seen = firstSeen.get(e.url) ?? week;
@@ -262,6 +292,15 @@ function tableRows(entries, firstSeen, week) {
   });
 }
 
+/**
+ * 生成 issue 正文：标题、域名、说明与失败表格；反爬类说明对方拒绝的是自动访问。
+ * @param domain 域名
+ * @param kind 种类
+ * @param entries 条目
+ * @param week 周次
+ * @param firstSeen 首次发现映射
+ * @returns Markdown 正文
+ */
 export function buildIssueBody(domain, kind, entries, week, firstSeen = new Map()) {
   const heading = kind === "bot-block" ? "疑似反爬" : "死链";
   const lines = [
@@ -279,6 +318,15 @@ export function buildIssueBody(domain, kind, entries, week, firstSeen = new Map(
   return lines.join("\n");
 }
 
+/**
+ * 生成追加评论正文：新增失败条目表格。
+ * @param domain 域名
+ * @param kind 种类
+ * @param newEntries 新增条目
+ * @param week 周次
+ * @param firstSeen 首次发现映射
+ * @returns Markdown 正文
+ */
 export function buildCommentBody(domain, kind, newEntries, week, firstSeen = new Map()) {
   const heading = kind === "bot-block" ? "疑似反爬" : "死链";
   const lines = [
@@ -301,6 +349,7 @@ function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+// 判断已有 issue 标题是否属于该域名与种类的分组（标题格式匹配）
 function matchesExistingIssueTitle(title, domain, kind) {
   const escapedDomain = escapeRegExp(domain);
   const pattern =
@@ -352,6 +401,7 @@ export function planActions({ dead, botBlock, week, existingIssues }) {
   return actions;
 }
 
+// 调 GitHub API：带认证头，失败抛错（状态码 + 前 200 字响应）
 async function gh(path, { token, method = "GET", body = null }) {
   const res = await fetch(`https://api.github.com${path}`, {
     method,
@@ -370,6 +420,7 @@ async function gh(path, { token, method = "GET", body = null }) {
   return res.json();
 }
 
+// 列出仓库的 open issue（最多 5 页、过滤 PR）
 async function listOpenIssues(repo, token) {
   const issues = [];
   let path = `/repos/${repo}/issues?state=open&per_page=100`;
@@ -392,6 +443,11 @@ async function listOpenIssues(repo, token) {
   return issues.map((i) => ({ number: i.number, title: i.title, body: i.body ?? "" }));
 }
 
+/**
+ * 解析命令行参数：--input/--lychee-exit-code/--week/--sentinel/--repo/--dry-run；退出码只认 0/1/2/3。
+ * @param argv 参数列表
+ * @returns 解析后的选项
+ */
 export function parseArgs(argv) {
   const args = { input: "lychee/out.json", lycheeExitCode: 2, dryRun: false };
   for (let i = 0; i < argv.length; i += 1) {
@@ -411,6 +467,10 @@ export function parseArgs(argv) {
   return args;
 }
 
+/**
+ * 入口：读 lychee 报告 + sentinel 复核，按域名分组建 issue 或追加评论；lychee 配置/运行错误（退出码 1/3）不开 issue。
+ * 风险：会调 GitHub API 建 issue/发评论（写操作），--dry-run 只打印不写。
+ */
 async function main(argv) {
   let args;
   try {

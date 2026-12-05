@@ -33,6 +33,7 @@ import {
 } from "../migrate.ts";
 import { migrateEventsReplayIndex } from "./events-replay.ts";
 import { migrateEventsNullSiteIdempotency } from "./events-null-site-idempotency.ts";
+import { migrateNewsItems } from "./news-items.ts";
 import { migrateSceneSubmissions } from "./scene-submissions.ts";
 import { migrateSceneFavorites } from "./scene-favorites.ts";
 import { migrateSceneGenerated } from "./scene-generated.ts";
@@ -202,6 +203,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
   {
     version: "20261001_column_alters",
     name: "全量列迁移与动态列扩容",
+// 执行 dedupeUserEmails：清重复邮箱
     up: async (db: Db) => {
       await migrateColumns(db);
     },
@@ -210,6 +212,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
   {
     version: "20261010_dedupe_user_emails",
     name: "用户唯一邮箱清洗与多账号冲突处理",
+// 执行 migrateSiteIndexes：补建站点与事件索引
     up: async (db: Db) => {
       await dedupeUserEmails(db);
     },
@@ -218,6 +221,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
   {
     version: "20261015_site_indexes",
     name: "站点与事件高性能索引/部分索引迁移",
+// 执行 migrateEventIdentity：事件身份回填与物化日桶
     up: async (db: Db) => {
       await migrateSiteIndexes(db);
     },
@@ -226,6 +230,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
   {
     version: "20261020_event_identity",
     name: "事件流身份回填与物化日桶",
+// 执行 migrateCategorySlugs：分类层级 slug 生成与去重
     up: async (db: Db) => {
       await migrateEventIdentity(db);
     },
@@ -234,6 +239,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
   {
     version: "20261025_category_slugs",
     name: "分类层级 Slug 历史生成与去重",
+// 执行 migrateWorkspaceBlobs：工作区数据从 Vault 解耦迁移
     up: async (db: Db) => {
       await migrateCategorySlugs(db);
     },
@@ -242,6 +248,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
   {
     version: "20261028_workspace_blobs",
     name: "工作区数据从 Vault 安全解耦迁移",
+// 首次执行必须真写（dryRun:false），落 3 个 reg-* 叶子类目并清洗重复站点
     up: async (db: Db) => {
       await migrateWorkspaceBlobs(db);
     },
@@ -250,6 +257,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
   {
     version: "20261107_clean_taxonomy_and_duplicates",
     name: "类目重构、错位纠偏与存量重复站点数据清洗",
+// 执行 normalizeSiteCreatedAt：TEXT 日期串归一为 epoch 毫秒
     up: async (db: Db) => {
       // a0b00ba2 把 cleanTaxonomyAndDuplicates 的默认改成 dry-run 后，不传参会空跑：
       // 首次执行也落不了 3 个 reg-* 叶（db-rehearse 的 countsAfter.categories 只剩 1）。
@@ -264,6 +272,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 的源头脏数据，细节见 packages/store/src/migrate.ts 的 normalizeSiteCreatedAt。
     version: "20261108_normalize_site_created_at",
     name: "站点创建时间存量数据归一（TEXT 日期串 → epoch 毫秒）",
+// 执行 migrateWantedSearches：建待找表
     up: async (db: Db) => {
       await normalizeSiteCreatedAt(db);
     },
@@ -273,6 +282,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 2026-11-13：待找（wanted_searches）建表 + (identity, query) 唯一索引。
     version: "20261113_wanted_searches",
     name: "待找（零结果存为待找）建表",
+// 执行 migrateUserSyncState：建同步水位表
     up: async (db: Db) => {
       await migrateWantedSearches(db);
     },
@@ -282,6 +292,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 2026-11-13：数据安全可见补完（第 15 项）——同步成功/失败水位表 user_sync_state。
     version: "20261113_user_sync_state",
     name: "同步成功/失败水位表 user_sync_state 建表",
+// 执行 migrateCrawlSources：建采集来源注册表
     up: async (db: Db) => {
       await migrateUserSyncState(db);
     },
@@ -291,6 +302,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 2026-11-24：采集运营页来源管理接口的存储底座。
     version: "20261124_crawl_sources",
     name: "采集来源注册表 crawl_sources 建表",
+// 执行 migrateCrawlGovernanceTables：建采集候选 / AI 账本 / 金标表
     up: async (db: Db) => {
       await migrateCrawlSources(db);
     },
@@ -300,6 +312,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 2026-11-24：采集治理仓储模块回归，补回候选队列 / AI 账本 / 双人金标表。
     version: "20261124_crawl_governance_tables",
     name: "采集候选、AI 审核账本与金标标注表建表",
+// 执行 migrateSiteReportsAndReviews：补建上报与投稿汇报表
     up: async (db: Db) => {
       await migrateCrawlGovernanceTables(db);
     },
@@ -311,6 +324,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 单独版本补建；DDL 真相见 migrate.ts 的 SITE_REPORTS_AND_REVIEWS_DDL。
     version: "20261124_site_reports_and_reviews",
     name: "站点纠错上报 site_reports 与投稿汇报 submission_reviews 补建",
+// 执行 migrateSitesPatrolIndex：补建巡检索引
     up: async (db: Db) => {
       await migrateSiteReportsAndReviews(db);
     },
@@ -322,6 +336,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 单独版本补建；DDL 真相见 migrate.ts 的 SITES_PATROL_INDEX_DDL。
     version: "20261126_sites_patrol_idx",
     name: "巡检索引 sites_patrol_idx 存量库补建",
+// 执行 migrateSitesSubCategoryIndex：补建 sub_category_id 索引
     up: async (db: Db) => {
       await migrateSitesPatrolIndex(db);
     },
@@ -332,6 +347,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // DDL 真相见 migrate.ts 的 SITES_SUB_CATEGORY_INDEX_DDL；新库 schema.ts 已建，本版本给存量库补建。
     version: "20261127_sites_sub_category_idx",
     name: "sub_category_id 索引 sites_sub_category_idx 存量库补建",
+// 只出无损冲突报告（dryRun:true），不删站点
     up: async (db: Db) => {
       await migrateSitesSubCategoryIndex(db);
     },
@@ -342,6 +358,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // cleanTaxonomyAndDuplicates 默认 dry-run，即使 force 重跑也不会删站点。
     version: "20261126_taxonomy_dedup_safety_v2",
     name: "重复站点无损冲突报告（默认 dry-run，不自动删除）",
+// 执行 migrateEventsReplayIndex：建回放复合索引
     up: async (db: Db) => {
       await cleanTaxonomyAndDuplicates(db, { dryRun: true });
     },
@@ -352,6 +369,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 为「WHERE identity=? AND query=? AND site_id=?」提供 seek 路径。
     version: "20261129_events_replay_index",
     name: "行为事件回放复合索引 events_identity_query_site_idx",
+// 执行 migrateEventsNullSiteIdempotency：建 NULL-site 幂等唯一索引
     up: async (db: Db) => {
       await migrateEventsReplayIndex(db);
     },
@@ -362,6 +380,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 迁移前探测存量重复，有重复则拒绝建索引并报明细，绝不自动删数据。
     version: "20261201_events_event_id_null_site_uniq",
     name: "site_id IS NULL 事件幂等唯一索引 events_event_id_null_site_uniq",
+// 首次执行必须真写（dryRun:false），合并存量变体重复并落 url_key 守卫
     up: async (db: Db) => {
       await migrateEventsNullSiteIdempotency(db);
     },
@@ -375,6 +394,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 与 20261107 同口径；附属冲突对跳过并记 migration_failures，不强删。
     version: "20261202_site_dedupe_v4",
     name: "站点去重 v4：变体重复合并与 url_key 守卫底座",
+// 执行 migrateBetterAuthTables：建 better-auth 核心四表
     up: async (db: Db) => {
       await dedupeSitesV4(db, { dryRun: false });
     },
@@ -386,6 +406,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 与既有复数 users/sessions（JWT 栈）并存，语义互不干扰。
     version: "20261203_better_auth_core_tables",
     name: "better-auth 核心会话四表 user/session/account/verification 建表",
+// 执行 migrateBetterAuthAccountBackfill：存量账号保 id 搬迁（须人工审批窗口）
     up: async (db: Db) => {
       await migrateBetterAuthTables(db);
     },
@@ -399,6 +420,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 这是本次唯一涉及存量数据写的操作，执行时点在部署窗口、须用户人工审批。
     version: "20261203_better_auth_account_backfill",
     name: "better-auth 存量账号保 id 搬迁 users→user + credential account",
+// 执行 migrateSceneSubmissions：建场景包投稿表
     up: async (db: Db) => {
       await migrateBetterAuthAccountBackfill(db);
     },
@@ -409,6 +431,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 按条计经验（+200）。纯建表 + 索引、IF NOT EXISTS，无存量数据搬迁。
     version: "20261204_scene_submissions",
     name: "场景包投稿 scene_submissions 建表",
+// 执行 migrateSceneFavorites：建场景收藏表
     up: async (db: Db) => {
       await migrateSceneSubmissions(db);
     },
@@ -419,6 +442,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 主键 (identity, scene_id)、幂等写入、直接删行（不做墓碑/水位）。
     version: "20261204_scene_favorites",
     name: "场景收藏 scene_favorites 建表",
+// 执行 migrateSceneFavorites：建场景收藏表
     up: async (db: Db) => {
       await migrateSceneFavorites(db);
     },
@@ -429,10 +453,20 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 打开时按存下的检索词重新召回，不存站点快照。
     version: "20261204_scene_generated",
     name: "AI 生成场景包 scene_generated 建表",
+// 执行 migrateSceneGenerated：建 AI 生成场景包表
     up: async (db: Db) => {
       await migrateSceneGenerated(db);
     },
     checksum: "v1_scene_generated",
+  },
+  {
+    // 2026-12-04：快讯栏目试点（SPEC-NEWS §2 / U2 冻结 Schema）。
+    version: "20261204_news_items",
+    name: "快讯条目 news_items 建表（含 status/published_at 索引）",
+    up: async (db: Db) => {
+      await migrateNewsItems(db, { dryRun: false });
+    },
+    checksum: "v1_news_items",
   },
 ];
 

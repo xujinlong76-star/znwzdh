@@ -4,6 +4,10 @@ import { Moon, Sun } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { Button } from '@/registry/new-york/ui/button'
 
+/**
+ * 明暗主题切换按钮：按解析后的当前主题切换，系统深色下首点不失效。
+ * @returns 主题切换按钮
+ */
 export function ModeToggle() {
   // 必须用 resolvedTheme 而不是 theme：defaultTheme="system" 时 theme 是 'system'，
   // 系统深色下首次点击会 setTheme('dark')——目标主题和当前一样，看起来就是「点了没反应」

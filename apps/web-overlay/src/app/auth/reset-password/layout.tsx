@@ -7,6 +7,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 }
 
+/**
+ * 重置密码页布局：直接渲染子内容。
+ */
 export default function ResetPasswordLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }

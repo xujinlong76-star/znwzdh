@@ -84,6 +84,7 @@ export class ClientErrorStore {
   // ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX（vitest 用 esbuild 转换，测不出来）。
   private readonly capacity: number;
 
+  // 容量默认 200 条；参数属性语法在 strip-types 下不可用，改用显式字段
   constructor(capacity = 200) {
     this.capacity = capacity;
   }
@@ -134,14 +135,17 @@ export class ClientErrorStore {
     return entry;
   }
 
+  // 返回全部聚合条目的快照（按插入顺序）
   list(): ClientErrorEntry[] {
     return [...this.entries.values()];
   }
 
+  // 汇总看板视图：总量、按类计数与最近条目
   summary(limit = 20) {
     return summarizeClientErrors(this.list(), limit);
   }
 
+  // 清空全部聚合条目（主要供测试）
   clear(): void {
     this.entries.clear();
   }

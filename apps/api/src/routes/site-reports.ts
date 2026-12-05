@@ -75,6 +75,7 @@ export interface SiteReportRow {
   created_at: number;
 }
 
+// 行转举报视图：kinds 解析失败时置空，只保留白名单举报类型
 function toReport(row: SiteReportRow, site: { title: string; url: string } | null) {
   let kinds: SiteReportKind[] = [];
   try {
@@ -102,6 +103,7 @@ function toReport(row: SiteReportRow, site: { title: string; url: string } | nul
   };
 }
 
+// 注册站点举报路由：举报提交与处理（公开提交，admin 处理）
 export const siteReportRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

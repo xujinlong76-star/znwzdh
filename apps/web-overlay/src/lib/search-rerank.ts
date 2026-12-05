@@ -31,6 +31,11 @@ export function isBrokenSearchHit(hit: HubSearchHit): boolean {
   return site.status === 'broken'
 }
 
+/**
+ * 规范化搜索文本：转小写、连续空白压成一个空格、去首尾空白。
+ * @param value 原始文本
+ * @returns 规范化后的文本
+ */
 export function normalizeSearchText(value: string): string {
   return value.toLowerCase().replace(/\s+/g, ' ').trim()
 }
@@ -85,7 +90,7 @@ export function isStrongSearchHit(hit: HubSearchHit, query: string): boolean {
   return false
 }
 
-export interface RankedSearchHits {
+interface RankedSearchHits {
   /** 精确名称匹配，置顶 */
   exact: HubSearchHit[]
   /** 强关键词匹配（exact/pinyin/personal 通道，或 fts 标题命中），RRF 原序 */
@@ -103,6 +108,12 @@ export interface RankedSearchHits {
   visibleCount: number
 }
 
+/**
+ * 给搜索命中重排：先过滤掉已确认损坏的命中，再按精确名命中、强关键词命中、相关命中分组排序。
+ * @param hits 中枢返回的原始命中列表
+ * @param query 用户查询词
+ * @returns 分组后的命中（精确/关键词/相关三组、有序列表、是否有强命中、可见总数）；无强命中时有序列表为空
+ */
 export function rankSearchHits(hits: HubSearchHit[], query: string): RankedSearchHits {
   const visible = hits.filter((h) => !isBrokenSearchHit(h))
   const exact: HubSearchHit[] = []

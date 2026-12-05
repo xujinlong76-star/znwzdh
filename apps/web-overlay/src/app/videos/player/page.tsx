@@ -13,6 +13,7 @@ export const dynamic = 'force-dynamic'
 const VIDEOS_PATH = 'src/navsphere/content/videos.json'
 const SITE_PATH = 'src/navsphere/content/site.json'
 
+// 取播放器页数据：视频目录 + 站点配置并行取。
 async function getData() {
     const [videosRaw, siteRaw] = await Promise.all([
         getFileContent(VIDEOS_PATH),
@@ -52,6 +53,7 @@ function locateInitial(navigationData: NavigationData, requestedId?: string): {
     return { initialVideo: null }
 }
 
+// 视频播放器页元信息（不收录）。
 export async function generateMetadata(): Promise<Metadata> {
     const { siteData } = await getData()
 
@@ -67,6 +69,11 @@ export async function generateMetadata(): Promise<Metadata> {
     }
 }
 
+/**
+ * 视频播放器路由页：按 ?id= 定位初始视频与分类。
+ *
+ * 数据来源：getData + locateInitial（按 id 定位视频）。
+ */
 export default async function VideoPlayerRoute({
     searchParams,
 }: {

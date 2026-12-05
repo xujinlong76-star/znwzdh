@@ -39,6 +39,7 @@ function tokenFromEnv() {
   return process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '';
 }
 
+// 用 gh auth token 取 GitHub 令牌；失败返回空串
 function tokenFromGh() {
   try {
     const out = execFileSync('gh', ['auth', 'token'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -48,6 +49,7 @@ function tokenFromGh() {
   }
 }
 
+// 用 git credential fill 取本机存的 GitHub PAT；失败返回空串
 function tokenFromGitCredential() {
   try {
     const input = 'protocol=https\nhost=github.com\n';
@@ -59,6 +61,7 @@ function tokenFromGitCredential() {
   }
 }
 
+// 按环境变量 → gh → git credential store 的顺序取 GitHub 令牌
 function resolveToken() {
   const fromEnv = tokenFromEnv();
   if (fromEnv) return { token: fromEnv, source: 'GH_TOKEN/GITHUB_TOKEN 环境变量' };
@@ -85,6 +88,7 @@ async function fetchJson(url, token) {
   return { status: res.status, headers: res.headers, body, text };
 }
 
+// 从响应 Link 头里取下一页 URL；没有返回 null
 function nextPageLink(headers) {
   const link = headers.get('link') || '';
   const m = link.match(/<([^>]+)>;\s*rel="next"/);
@@ -139,6 +143,7 @@ const CATEGORY_LABEL = {
   other: '其他',
 };
 
+// 按 keyFn 分组计数，返回按数量降序的 [键, 数量] 列表
 function groupCount(items, keyFn) {
   const map = new Map();
   for (const it of items) {
@@ -148,6 +153,7 @@ function groupCount(items, keyFn) {
   return [...map.entries()].sort((a, b) => b[1] - a[1]);
 }
 
+// 把行与表头渲染成 Markdown 表格
 function mdTable(rows, headers) {
   const head = `| ${headers.join(' | ')} |`;
   const sep = `| ${headers.map(() => '---').join(' | ')} |`;
@@ -306,6 +312,10 @@ function parseArgs(argv) {
   return opts;
 }
 
+/**
+ * 入口：拉取指定仓库的 CodeQL 与 Dependabot 告警并生成分诊报告；缺令牌退出 2，拉取失败退出 3。
+ * --out 写报告文件（写盘操作）；只发 GitHub API GET 请求。
+ */
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const { token, source } = resolveToken();

@@ -15,6 +15,12 @@ const HUB_BASE = (
   'http://localhost:8787'
 ).replace(/\/$/, '')
 
+/**
+ * 站内短链解析：/s/<code> 302 跳到目标页（仅限 /marketplace/ 内部路径）。
+ *
+ * 数据来源：中枢 GET /api/shortlinks/:code（同时累计点击数）；
+ * 码非法、查不到或目标非内部路径时回 /marketplace?shortlink=invalid。
+ */
 export async function GET(
   request: NextRequest,
   ctx: { params: Promise<{ code: string }> },

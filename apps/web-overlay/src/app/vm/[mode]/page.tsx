@@ -38,6 +38,7 @@ export const revalidate = 60;
 /** 只允许 6 个非 standard 规范模式；非法值直接 404（不兜底动态渲染）。 */
 export const dynamicParams = false;
 
+// 展示模式变体静态参数：除 standard 外各模式预渲染。
 export function generateStaticParams() {
   return VIEW_MODE_IDS.filter((mode) => mode !== "standard").map((mode) => ({ mode }));
 }

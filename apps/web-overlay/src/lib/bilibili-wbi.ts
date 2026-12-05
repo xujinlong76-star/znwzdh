@@ -17,6 +17,7 @@
  * 密钥缓存放进程内，多副本各自维护；过期或被拒时重新拉一次即可。
  */
 import { createHash } from 'node:crypto'
+import { safeFetch } from '@/lib/ssrf-guard'
 
 /** 官方前端的置换表（顺序固定，改动即失效） */
 const MIXIN_KEY_ENC_TAB = [
@@ -83,14 +84,20 @@ let cache: CachedMixin | null = null
 /** 并发去重：多个关键词同时冷启动时只打一次 nav 接口 */
 let inflight: Promise<string | null> | null = null
 
+// 向 B 站导航接口拉取 wbi 混淆密钥：取 img/sub 两张图的 key 拼出 32 位 mixinKey 并缓存，失败返回 null
 async function fetchMixinKey(timeoutMs: number): Promise<string | null> {
   try {
-    const res = await fetch(NAV_URL, {
+    // 2026-12-05 R71：固定 host 也改走 safeFetch（allowedHosts 钉死 +
+    // maxRedirects: 0），堵住“api.bilibili.com 返回 302 到内网就跟随”的残余面。
+    const result = await safeFetch(NAV_URL, {
+      method: 'GET',
       headers: { ...BILI_HEADERS },
-      signal: AbortSignal.timeout(timeoutMs),
+      allowedHosts: ['api.bilibili.com'],
+      maxRedirects: 0,
+      timeoutMs,
     })
-    if (!res.ok) return null
-    const json = (await res.json()) as {
+    if (!result.ok) return null
+    const json = JSON.parse(new TextDecoder('utf-8').decode(result.body)) as {
       code?: number
       data?: { wbi_img?: { img_url?: string; sub_url?: string } }
     }

@@ -69,6 +69,7 @@ const PRESET_GRADIENTS = [
   { from: "#0ea5e9", to: "#6366f1" },
 ] as const;
 
+// FNV-1a 哈希：给兜底图标选渐变色
 function fnv1aHash(str: string): number {
   let hash = 2166136261;
   for (let i = 0; i < str.length; i++) {
@@ -82,6 +83,59 @@ function fnv1aHash(str: string): number {
 const SAFE_ICON_TYPES = /^(image\/(png|jpeg|webp|gif|x-icon|vnd\.microsoft\.icon|avif))(;|$)/;
 const ICON_CSP_HEADER = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 
+/**
+ * R60：magic bytes 判定实际图片格式（与 U1 的 bitmapFormat 同款口径，
+ * 见 apps/web-overlay/src/lib/site-assets.ts 的 detectImageFormat）。
+ * 只验上游 Content-Type 响应头不够：上游可声明 image/png 却返回脚本/HTML
+ * 字节；落盘前必须与声明类型逐字节对上，不一致就丢弃、走 SVG 兜底。
+ */
+type IconBitmapFormat = "png" | "jpeg" | "webp" | "gif" | "x-icon" | "avif";
+
+function detectIconFormat(buf: Buffer): IconBitmapFormat | undefined {
+  if (buf.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return "png";
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpeg";
+  if (buf.length >= 12 && buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WEBP") return "webp";
+  if (buf.length >= 6 && (buf.toString("ascii", 0, 6) === "GIF87a" || buf.toString("ascii", 0, 6) === "GIF89a")) return "gif";
+  if (
+    buf.length >= 12 &&
+    buf.toString("ascii", 4, 8) === "ftyp" &&
+    (buf.toString("ascii", 8, 12) === "avif" || buf.toString("ascii", 8, 12) === "avis")
+  ) {
+    return "avif";
+  }
+  if (buf.length >= 4 && buf[0] === 0 && buf[1] === 0 && buf[2] === 1 && buf[3] === 0) return "x-icon";
+  return undefined;
+}
+
+/** 声明 MIME（已 strip 参数）→ 期望的 magic bytes 格式；未知类型直接判不一致。 */
+function iconFormatForMime(mime: string): IconBitmapFormat | undefined {
+  switch (mime) {
+    case "image/png":
+      return "png";
+    case "image/jpeg":
+      return "jpeg";
+    case "image/webp":
+      return "webp";
+    case "image/gif":
+      return "gif";
+    case "image/x-icon":
+    case "image/vnd.microsoft.icon":
+      return "x-icon";
+    case "image/avif":
+      return "avif";
+    default:
+      return undefined;
+  }
+}
+
+/** magic bytes 是否与声明类型一致（R60 落盘/回显前的唯一准入判定）。 */
+function iconBytesMatchDeclaredType(buf: Buffer, declaredMime: string): boolean {
+  const expected = iconFormatForMime(declaredMime);
+  if (!expected) return false;
+  return detectIconFormat(buf) === expected;
+}
+
+// 转义 XML 特殊字符（兜底 SVG 用）
 function escapeXmlChar(str: string): string {
   return str
     .replace(/&/g, "&amp;")
@@ -91,6 +145,7 @@ function escapeXmlChar(str: string): string {
     .replace(/'/g, "&apos;");
 }
 
+// 生成兜底图标 SVG：按种子哈希选渐变，首字母大写
 function generateFallbackSvg(monogram: string, seed: string): string {
   const hash = fnv1aHash(seed || "navhub");
   const palette = PRESET_GRADIENTS[hash % PRESET_GRADIENTS.length]!;
@@ -108,6 +163,7 @@ function generateFallbackSvg(monogram: string, seed: string): string {
 </svg>`;
 }
 
+// 注册资产路由：GET /api/assets/icon（图标代理与兜底 SVG，位图 MIME 白名单）
 export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) => {
   app.get(
     "/api/assets/icon",
@@ -169,6 +225,11 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
         const normalizedMetaType = ((meta.contentType || "").split(";")[0] ?? "").trim().toLowerCase();
         if (!SAFE_ICON_TYPES.test(normalizedMetaType)) {
           throw new Error("Unsafe cached icon content-type");
+        }
+        // R60：历史缓存也可能是在 magic 校验上线前落盘的——回显前同样验字节，
+        // 不一致就当缓存未命中（走重新抓取 / SVG 兜底），不直接回显。
+        if (!iconBytesMatchDeclaredType(buf, normalizedMetaType)) {
+          throw new Error("Cached icon bytes do not match declared content-type");
         }
         rememberIcon(hostHash, {
           buffer: buf,
@@ -277,8 +338,14 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
               // 用 ?? "" 兜住（空串不会命中 MIME 白名单，行为安全）
               const ct = ((result.headers.get("content-type") || "").split(";")[0] ?? "").trim().toLowerCase();
               if (SAFE_ICON_TYPES.test(ct)) {
-                iconBuffer = Buffer.from(result.body);
-                contentType = ct;
+                const fetched = Buffer.from(result.body);
+                // R60：只验响应头不够——落盘前校验 magic bytes 与声明类型一致，
+                // 不一致则丢弃并走 SVG 兜底（不缓存、不回显）。
+                if (iconBytesMatchDeclaredType(fetched, ct)) {
+                  iconBuffer = fetched;
+                  contentType = ct;
+                  break;
+                }
                 break;
               }
               // MIME 不在白名单（含 svg+xml）→ 不缓存不回显，直接丢弃

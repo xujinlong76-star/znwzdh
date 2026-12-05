@@ -29,6 +29,7 @@ import { encodeKeysetCursor, siteKeysetValues } from "@navhub/store";
 import { isPubliclyVisibleSite } from "../storage.ts";
 import type { AppContext } from "../context.ts";
 
+// 注册站点路由：站点 CRUD、详情、搜索与可见性（读公开，写需 write）
 export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
@@ -121,6 +122,7 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     return site;
   });
 
+    // 取可见站点：未公开站点仅对有权限者可见，否则返回 null
   const findVisibleSite = async (req: unknown, id: string) => {
     const site = await ctx.repo.getSite(id);
     if (!site) return null;

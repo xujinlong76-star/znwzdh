@@ -31,6 +31,7 @@ export function escapeData(value) {
     .replace(/\n/g, "%0A");
 }
 
+// 取错误信息首行（截 400 字符）：空信息记“（无错误信息）”。
 function firstLine(message) {
   const text = String(message ?? "").trim();
   if (!text) return "（无错误信息）";
@@ -111,6 +112,7 @@ export function annotationLines(failures) {
 }
 
 export default class GitHubAnnotationsReporter {
+  // 测试跑完的 reporter 钩子：只在 GitHub Actions 里把失败转成 annotation 行打印。
   onTestRunEnd(testModules, unhandledErrors) {
     if (process.env.GITHUB_ACTIONS !== "true") return;
     const failures = collectFailures(testModules, unhandledErrors);

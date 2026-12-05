@@ -40,7 +40,7 @@ export interface AskAnswerSegment {
   citations: string[]
 }
 
-export type AskDegraded = 'unconfigured' | 'quota' | 'error' | null
+type AskDegraded = 'unconfigured' | 'quota' | 'error' | null
 
 /** 一次性 JSON 体与 SSE done 帧共用的终稿形状。 */
 export interface AskFinalBody {
@@ -70,29 +70,32 @@ export interface AskFinalBody {
   }
 }
 
-export type AskProgressStage = 'retrieved' | 'generating'
+type AskProgressStage = 'retrieved' | 'generating'
 
-export interface AskProgress {
+interface AskProgress {
   stage: AskProgressStage
   total?: number
   matched?: number
 }
 
-export interface AskStreamCallbacks {
+interface AskStreamCallbacks {
   onProgress?: (progress: AskProgress) => void
   signal?: AbortSignal
 }
 
+// 拉取问答服务状态（是否可用、限额等），直接透传中枢 /api/ask/status 的返回
 export async function fetchAskStatus(): Promise<AskStatus> {
   return hubGet<AskStatus>('/api/ask/status')
 }
 
+// 构造带 HTTP 状态码的 Error，供调用方按状态码分支处理
 function httpError(status: number, message: string): Error & { status: number } {
   const err = new Error(message) as Error & { status: number }
   err.status = status
   return err
 }
 
+// 从错误响应体里取服务端消息：优先 message 字段，其次 error 字段；解析失败或无消息返回空串
 async function serverMessage(res: Response): Promise<string> {
   try {
     const text = (await res.text()).trim()
@@ -106,6 +109,7 @@ async function serverMessage(res: Response): Promise<string> {
   }
 }
 
+// 在 SSE 缓冲区里找第一个帧分隔符（优先 \r\n\r\n，其次 \n\n），返回位置与分隔符长度
 function frameBoundary(buffer: string): { index: number; length: number } | null {
   const lf = buffer.indexOf('\n\n')
   const crlf = buffer.indexOf('\r\n\r\n')
@@ -138,6 +142,13 @@ export function parseAskSseBlock(
   return { frame: parseCopilotFrame(dataLines.join('\n')) }
 }
 
+/**
+ * 向中枢 /api/ask 发流式问答：SSE 帧边到边解析，进度回调 onProgress，终稿帧返回；非流式响应直接按 JSON 返回。
+ * @param question 用户问题
+ * @param history 本次携带的多轮对话历史
+ * @param callbacks 流式回调（onProgress 进度、signal 取消信号）
+ * @returns 终稿内容；流中断或无终稿时抛错
+ */
 export async function streamAskQuestion(
   question: string,
   history: Array<{ role: 'user' | 'assistant'; content: string }>,
@@ -221,6 +232,7 @@ export interface AskHistoryEntry {
   at: number
 }
 
+// 读 localStorage 里的问答历史：解析失败或结构不对返回空数组，不抛错
 function readStorage(): AskHistoryEntry[] {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return []
@@ -237,10 +249,16 @@ function readStorage(): AskHistoryEntry[] {
   }
 }
 
+// 加载本机问答历史（最近 ASK_HISTORY_LIMIT 条）
 export function loadAskHistory(): AskHistoryEntry[] {
   return readStorage().slice(0, ASK_HISTORY_LIMIT)
 }
 
+/**
+ * 保存一条问答历史到 localStorage：问题截断 500 字、摘要截断 120 字，同问题去重后置顶，超限截断；存储失败静默丢弃。
+ * @param entry 待保存的历史条目
+ * @returns 保存后的完整历史列表
+ */
 export function saveAskHistoryEntry(entry: AskHistoryEntry): AskHistoryEntry[] {
   const next = [
     { ...entry, question: entry.question.slice(0, 500), summary: entry.summary.slice(0, 120) },
@@ -254,6 +272,7 @@ export function saveAskHistoryEntry(entry: AskHistoryEntry): AskHistoryEntry[] {
   return next
 }
 
+// 清空本机问答历史；删除失败也静默，下次读取仍以现有内容为准
 export function clearAskHistory(): void {
   try {
     window.localStorage.removeItem(ASK_HISTORY_STORAGE_KEY)

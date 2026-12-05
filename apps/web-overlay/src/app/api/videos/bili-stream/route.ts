@@ -8,7 +8,7 @@ import {
   resolveRateLimitKey,
   StreamBudget,
 } from '@/lib/stream-budget'
-import { resolveAndCheck, SsrfBlockedError } from '@/lib/ssrf-guard'
+import { guardedFetch, SsrfBlockedError, type GuardedFetchResult, type GuardOptions } from '@/lib/ssrf-guard'
 
 export const dynamic = 'force-dynamic'
 
@@ -52,6 +52,7 @@ const GLOBAL_STREAM_BUDGET = new StreamBudget({
   windowMs: 60_000,
 })
 
+// 返回视频流代理被限流（429）或并发已满（503）的响应
 function budgetDenied(denial: 'rate_limited' | 'saturated'): NextResponse {
   return NextResponse.json(
     {
@@ -65,19 +66,29 @@ function budgetDenied(denial: 'rate_limited' | 'saturated'): NextResponse {
 }
 
 /**
- * DNS/IP 级 SSRF 校验开关（升级方案 P1-2）。
+ * 只给「响应头阶段」套超时。
  *
- * 域名白名单是纯字符串后缀匹配——允许的域名若解析到内网 IP（DNS 指向
- * 127.0.0.1 / 169.254.169.254）照样放行。接入 ssrf-guard 的解析后 IP 校验后，
- * 每一跳都先 DNS 解析再逐个比对受保护网段。测试进程默认关闭（用例 stub 了
- * 全局 fetch，真实 DNS 解析会让测试依赖外网）；需要测这条路径时显式
- * `NAVHUB_BILI_STREAM_SSRF_GUARD=1`（配合 mock node:dns/promises）。
+ * 不能用一个 `AbortSignal.timeout(8000)` 贯穿全程：定时器在 8 秒后会照样掐断正在
+ * 播放的响应体。头到位就 clearTimeout，之后由空闲超时逐块把关。
+ *
+ * 2026-12-05 R68：内层改走 guardedFetch（headerTimeoutOnly：守卫自己的计时器
+ * 同样只覆盖响应头阶段），这里是路由层的第二道头超时闸；两道都是头超时，
+ * 响应头一到就停表，流式播放不再受总超时掐断。
  */
-const SSRF_DNS_GUARD =
-  process.env.NODE_ENV !== 'test' || process.env.NAVHUB_BILI_STREAM_SSRF_GUARD === '1'
-
-/** 尽力而为的标记：播放器看到它就知道失败时该回退直链，而不是死等代理 */
-const STREAM_MODE_HEADER = 'X-NavHub-Stream-Mode'
+async function guardedFetchWithHeaderTimeout(
+  url: string,
+  options: Partial<GuardOptions>,
+  init: RequestInit,
+  timeoutMs: number
+): Promise<GuardedFetchResult> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await guardedFetch(url, { ...options, signal: controller.signal }, init)
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 /**
  * 路由内联的显式域名白名单（SSRF 2026-11-25 补齐）。
@@ -86,8 +97,13 @@ const STREAM_MODE_HEADER = 'X-NavHub-Stream-Mode'
  * 真实 SSRF 已缓解；但那份校验在另一个模块里，CodeQL 不把它当成 sanitizer。
  * 这里在路由内联再做一次 `new URL()` + 显式成员检查（与 lib 同口径的后缀表，
  * 另加端口只许 80/443、禁 URL 内嵌凭据），入口与每个重定向跳都过一遍。
- * 校验不通过即 403；通过后仍走手动 fetch + 流式透传，绝不改走 safeFetch
- *（safeFetch 会 arrayBuffer() 全量缓冲，吃掉 Range 流式播放）。
+ * 校验不通过即 403。
+ *
+ * 2026-12-05 R68：出站改走 guardedFetch 的流式钉扎出口（见下
+ * guardedFetchWithHeaderTimeout）：每跳先 DNS 解析 + IP 校验、再把校验过
+ * 的 IP 钉到 socket，关闭此前“校验后 fetch”两次独立解析之间的 DNS 重绑定
+ * 窗口。safeFetch 会 arrayBuffer() 全量缓冲，吃掉 Range 流式播放，故不用它；
+ * guardedFetch 本就是流式返回（bufferBody: false），可直接透传。
  */
 const BILI_STREAM_ALLOWED_SUFFIXES = [
   '.bilivideo.com',
@@ -97,6 +113,10 @@ const BILI_STREAM_ALLOWED_SUFFIXES = [
   '.biliapi.net',
 ]
 
+/** guardedFetch 的 allowedHosts 写法（*. 后缀通配，与上表同口径） */
+const BILI_STREAM_ALLOWED_HOSTS = BILI_STREAM_ALLOWED_SUFFIXES.map((suffix) => '*' + suffix)
+
+// 判断 URL 是否为允许的 B 站流媒体域名（仅 80/443 端口、无账密）
 function isAllowedBiliStreamHostInline(rawUrl: string): boolean {
   let parsed: URL
   try {
@@ -112,38 +132,10 @@ function isAllowedBiliStreamHostInline(rawUrl: string): boolean {
   return BILI_STREAM_ALLOWED_SUFFIXES.some((suffix) => host.endsWith(suffix))
 }
 
-/** 每一跳请求前（与 https 建连后）的解析后 IP 校验；被拦按 403 处理 */
-async function assertHostResolvableSafe(url: string): Promise<void> {
-  if (!SSRF_DNS_GUARD) return
-  await resolveAndCheck(new URL(url), {
-    timeoutMs: HEADER_TIMEOUT_MS,
-    maxBytes: MAX_RANGE_BYTES,
-    maxRedirects: 0,
-    allowPrivateNetworks: false,
-    userAgent: UPSTREAM_HEADERS['User-Agent'] ?? 'NavHubBot/0.1',
-  })
-}
+/** 尽力而为的标记：播放器看到它就知道失败时该回退直链，而不是死等代理 */
+const STREAM_MODE_HEADER = 'X-NavHub-Stream-Mode'
 
-/**
- * 只给「响应头阶段」套超时。
- *
- * 不能用一个 `AbortSignal.timeout(8000)` 贯穿全程：定时器在 8 秒后会照样掐断正在
- * 播放的响应体。头到位就 clearTimeout，之后由空闲超时逐块把关。
- */
-async function fetchWithHeaderTimeout(
-  url: string,
-  init: RequestInit,
-  timeoutMs: number
-): Promise<Response> {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
-  try {
-    return await fetch(url, { ...init, signal: controller.signal })
-  } finally {
-    clearTimeout(timer)
-  }
-}
-
+// 代理 B 站视频流：验域名与并发预算，按 Range 转发
 async function handleStreamProxy(request: NextRequest, method: 'GET' | 'HEAD') {
   const { searchParams } = new URL(request.url)
   const rawUrl = searchParams.get('url')?.trim()
@@ -189,42 +181,27 @@ async function handleStreamProxy(request: NextRequest, method: 'GET' | 'HEAD') {
       fetchHeaders.set('Range', clampedRange)
     }
 
-    let currentUrl = targetUrl
     let upstreamRes: Response | null = null
 
-    // 手动逐跳校验重定向，防范通过开放重定向发起的内网 SSRF 探测：
-    // 域名白名单之外，每一跳再做 DNS 解析后的受保护网段校验
+    // 2026-12-05 R68：单次 guardedFetch 代替此前的“每跳先 resolveAndCheck、
+    // 再裸 fetch、建连后再复核”三段式——校验的 IP 与实际建连的 IP 是两次
+    // 独立解析，中间存在 DNS 重绑定窗口；guardedFetch 在同一跳内完成
+    // “解析 → 校验 → 钉扎建连”，重定向（仅 301/302/303/307/308）逐跳复验，
+    // 跳出白名单/解析到受保护地址即抛 SsrfBlockedError，按 403 处理。
     try {
-      for (let hop = 0; hop < 3; hop++) {
-        if (!isAllowedBilivideoStreamHost(currentUrl) || !isAllowedBiliStreamHostInline(currentUrl)) {
-          return NextResponse.json(
-            { error: '重定向跳转目标域名不在 B 站官方 CDN 白名单中' },
-            { status: 403 }
-          )
-        }
-
-        await assertHostResolvableSafe(currentUrl)
-
-        upstreamRes = await fetchWithHeaderTimeout(currentUrl, {
-          method,
-          headers: fetchHeaders,
-          redirect: 'manual',
-        }, HEADER_TIMEOUT_MS)
-
-        // https 建连后的二次复核：TLS 需要用原域名握手，DNS 结果可能在解析与
-        // 建连之间被改（TOCTOU / DNS rebinding），拿到响应后立刻再验一遍
-        if (SSRF_DNS_GUARD && new URL(currentUrl).protocol === 'https:') {
-          await assertHostResolvableSafe(currentUrl)
-        }
-
-        if (upstreamRes.status >= 300 && upstreamRes.status < 400) {
-          const location = upstreamRes.headers.get('location')
-          if (!location) break
-          currentUrl = new URL(location, currentUrl).toString()
-          continue
-        }
-        break
-      }
+      const guarded = await guardedFetchWithHeaderTimeout(targetUrl, {
+        timeoutMs: HEADER_TIMEOUT_MS,
+        maxBytes: MAX_RANGE_BYTES,
+        maxRedirects: 3,
+        allowPrivateNetworks: false,
+        allowedHosts: BILI_STREAM_ALLOWED_HOSTS,
+        allowedPorts: [80, 443],
+        headerTimeoutOnly: true,
+      }, {
+        method,
+        headers: fetchHeaders,
+      }, HEADER_TIMEOUT_MS)
+      upstreamRes = guarded.response
     } catch (err) {
       if (err instanceof SsrfBlockedError) {
         return NextResponse.json(
@@ -279,6 +256,7 @@ async function handleStreamProxy(request: NextRequest, method: 'GET' | 'HEAD') {
 
     handedOff = true
     let released = false
+    // 归还流代理的并发槽并停掉看门狗（幂等）
     const release = () => {
       if (released) return
       released = true
@@ -306,6 +284,7 @@ async function handleStreamProxy(request: NextRequest, method: 'GET' | 'HEAD') {
     let pending: ReadableStreamReadResult<Uint8Array> | null = first
     // pull 驱动：客户端读得慢就自然背压，不会把整条流缓存在内存里
     const stream = new ReadableStream<Uint8Array>({
+      // 流式拉取上游视频块推给客户端，读超时或失败时释放槽位
       async pull(controller) {
         try {
           const chunk = pending ?? (await readWithIdleTimeout(() => reader.read(), IDLE_TIMEOUT_MS))
@@ -323,6 +302,7 @@ async function handleStreamProxy(request: NextRequest, method: 'GET' | 'HEAD') {
           controller.error(err instanceof Error ? err : new Error('视频流转发失败'))
         }
       },
+      // 客户端断开时取消上游读取并释放槽位
       cancel() {
         reader.cancel().catch(() => { /* cancel 失败可忽略：这条路径本来就在放弃流（超限/类型不符），没人在等它完成 */ })
         release()
@@ -341,10 +321,16 @@ async function handleStreamProxy(request: NextRequest, method: 'GET' | 'HEAD') {
   }
 }
 
+/**
+ * GET /api/videos/bili-stream：代理 B 站视频流（见 handleStreamProxy）。
+ */
 export async function GET(request: NextRequest) {
   return handleStreamProxy(request, 'GET')
 }
 
+/**
+ * HEAD /api/videos/bili-stream：代理 B 站视频流（见 handleStreamProxy）。
+ */
 export async function HEAD(request: NextRequest) {
   return handleStreamProxy(request, 'HEAD')
 }

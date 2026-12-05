@@ -46,6 +46,11 @@ function uniqueNumber(re: RegExp, html: string): number | null {
   return [...values][0] ?? null;
 }
 
+/**
+ * 解析短剧作品页：完结认「全 N 集」，连载认「更新至第 N 集」；集数提不到返回 null。
+ * @param html 作品页 HTML
+ * @returns 集数、是否完结与上映日期
+ */
 export function parseSoduanjuSubject(html: string): SoduanjuSubjectInfo | null {
   const finished = FINISHED_BADGE_RE.test(html);
   // 已完结优先认“全 N 集”；连载中认“更新至第 N 集 / 已更新 N 集”。

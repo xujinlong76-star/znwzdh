@@ -64,6 +64,7 @@ type SitePriceRow = {
   updated_at: number;
 };
 
+/** 数据库行转站点价格记录。 */
 function rowToPrice(row: SitePriceRow): SitePriceRecord {
   return {
     id: row.id,
@@ -81,6 +82,7 @@ function rowToPrice(row: SitePriceRow): SitePriceRecord {
   };
 }
 
+/** 保存 / 更新某身份某站点的价格（每用户每站只留最新一条）：保存后读回失败抛错。 */
 export async function upsertSitePrice(
   repo: Repository,
   input: UpsertSitePriceInput,
@@ -121,6 +123,7 @@ export async function upsertSitePrice(
   return saved;
 }
 
+// 按身份与站点取价格记录；没有返回 null
 export async function getSitePrice(
   repo: Repository,
   ownerIdentity: string,

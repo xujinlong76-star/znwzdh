@@ -19,6 +19,7 @@ import { NAV_ICON_FALLBACK, resolveNavIcon } from '@/lib/nav-icons'
  */
 let allIconsPromise: Promise<Record<string, unknown>> | null = null
 
+// 懒加载全部 Lucide 图标（只加载一次，静态解析不到的图标名走这里）
 function loadAllIcons(): Promise<Record<string, unknown>> {
   if (!allIconsPromise) {
     allIconsPromise = import('lucide-react') as unknown as Promise<Record<string, unknown>>
@@ -32,6 +33,12 @@ function isIconLike(value: unknown): value is LucideIcon {
   return typeof value === 'object' && value !== null && '$$typeof' in value
 }
 
+/**
+ * 导航图标：按名称渲染 Lucide 图标，静态解析不到时动态加载，失败用默认图标。
+ * @param name 图标名
+ * @param className 附加类名
+ * @returns 图标
+ */
 export function NavIcon({ name, className }: { name: string; className?: string }) {
   const [Icon, setIcon] = useState<LucideIcon>(() => resolveNavIcon(name) ?? NAV_ICON_FALLBACK)
 

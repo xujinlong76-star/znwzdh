@@ -26,6 +26,14 @@ interface VideoCodeSandboxProps {
   onClose?: () => void
 }
 
+/**
+ * 视频代码沙箱：沙盒 iframe 里跑 JS/HTML，控制台日志回传父页。
+ * @param initialCode 初始代码
+ * @param initialLanguage 初始语言
+ * @param title 沙箱标题
+ * @param onClose 关闭回调
+ * @returns 代码沙箱
+ */
 export function VideoCodeSandbox({
   initialCode = '// 在此编写 JavaScript / HTML 代码\nconsole.log("Hello from DevOps Sandbox!");',
   initialLanguage = 'javascript',
@@ -45,6 +53,7 @@ export function VideoCodeSandbox({
     }
   }, [initialCode])
 
+  // 在沙盒 iframe 里运行代码：先清日志，拦截 console 输出回传
   const runCode = () => {
     setLogs([])
     const iframe = iframeRef.current
@@ -95,6 +104,7 @@ export function VideoCodeSandbox({
   }
 
   useEffect(() => {
+    // 收沙盒 iframe 的日志回信：只认自己那个 iframe 的消息
     const handleMessage = (e: MessageEvent) => {
       // 只认自己那个沙盒 iframe 的回信：这一页还嵌着视频站的播放器 iframe，
       // 它们同样能向 parent 发 postMessage —— 只看 data.type 就能往控制台里塞假日志。
@@ -111,6 +121,7 @@ export function VideoCodeSandbox({
     return () => window.removeEventListener('message', handleMessage)
   }, [])
 
+  // 复制沙箱代码：失败时不显示「已复制」
   const handleCopy = () => {
     // 失败时不显示「已复制」
     void copyText(code).then((result) => {

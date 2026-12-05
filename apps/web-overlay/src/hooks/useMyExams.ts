@@ -56,7 +56,7 @@ const KEY = MY_EXAMS_STORAGE_KEY
 const DIRTY_KEY = 'navhub.my-exams.dirty.v1'
 const UPDATED_KEY = 'navhub.my-exams.updated.v1'
 
-export interface MyExamsApi {
+interface MyExamsApi {
   /** null = 还没读过本机存储（挂载前哨兵，与服务端渲染一致的未关注视图） */
   state: MyExamsState | null
   /** 已读过本地（对位 useWatchlist.ready） */
@@ -107,6 +107,11 @@ export function loadMyExamsLocal(): { state: MyExamsState; blocked: string | nul
   return { state: parseMyExams(parsed), blocked: null }
 }
 
+/**
+ * 写“我的考试”状态到 localStorage。
+ * 写失败静默（内存态仍有效，刷新丢失）。
+ * @param state 待保存的考试关注状态
+ */
 export function saveMyExamsLocal(state: MyExamsState): void {
   try {
     window.localStorage.setItem(KEY, JSON.stringify(state))
@@ -117,7 +122,7 @@ export function saveMyExamsLocal(state: MyExamsState): void {
 
 /* ---------------------------- 模块级共享状态 ---------------------------- */
 
-export type MyExamsSnapshot = { state: MyExamsState | null; blocked: string | null }
+type MyExamsSnapshot = { state: MyExamsState | null; blocked: string | null }
 
 let sharedState: MyExamsState | null = null
 let sharedBlocked: string | null = null
@@ -125,6 +130,10 @@ let myExamsSnapshot: MyExamsSnapshot = { state: sharedState, blocked: sharedBloc
 let myExamsInitialized = false
 const myExamsListeners = new Set<() => void>()
 
+/**
+ * 用新状态整体替换“我的考试”共享态并通知订阅者。
+ * @param next 新状态与存储不可用说明
+ */
 export function applyMyExams(next: { state: MyExamsState | null; blocked: string | null }): void {
   sharedState = next.state
   sharedBlocked = next.blocked
@@ -132,6 +141,11 @@ export function applyMyExams(next: { state: MyExamsState | null; blocked: string
   for (const listener of myExamsListeners) listener()
 }
 
+/**
+ * 订阅“我的考试”变更（供 useSyncExternalStore 用）。
+ * @param listener 变更回调
+ * @returns 取消订阅函数
+ */
 export function subscribeMyExams(listener: () => void): () => void {
   myExamsListeners.add(listener)
   return () => {
@@ -139,6 +153,10 @@ export function subscribeMyExams(listener: () => void): () => void {
   }
 }
 
+/**
+ * 取“我的考试”当前快照（供 useSyncExternalStore 用）。
+ * @returns 当前快照
+ */
 export function getMyExamsSnapshot(): MyExamsSnapshot {
   return myExamsSnapshot
 }
@@ -153,6 +171,7 @@ export function refreshMyExamsFromStorage(): void {
 /** 脏标记：本地变更过、云端还没确认的 examId 集合（与追剧清单同一条纪律） */
 let memoryDirty: Set<string> | null = null
 
+// 读待同步考试 id 脏集合（内存缓存优先）
 function readDirty(): Set<string> {
   if (memoryDirty) return memoryDirty
   let keys: string[] = []
@@ -169,6 +188,7 @@ function readDirty(): Set<string> {
   return memoryDirty
 }
 
+// 写待同步考试 id 脏集合；写失败只丢标记，下次多推几条
 function writeDirty(keys: Set<string>): void {
   memoryDirty = new Set(keys)
   try {
@@ -178,6 +198,7 @@ function writeDirty(keys: Set<string>): void {
   }
 }
 
+// 把一批考试 id 记为待同步脏数据
 function markDirty(examIds: string[]): void {
   if (examIds.length === 0) return
   const next = readDirty()
@@ -185,6 +206,7 @@ function markDirty(examIds: string[]): void {
   writeDirty(next)
 }
 
+// 清空待同步脏标记
 function clearDirty(): void {
   writeDirty(new Set<string>())
 }
@@ -210,6 +232,7 @@ function removeDirty(examIds: string[]): void {
 /** 每场考试最后改动时间（LWW 的 at 来源；与脏标记同一条纪律） */
 let memoryUpdated: Record<string, number> | null = null
 
+// 读各考试的上次更新时间戳表（内存缓存优先）
 function readUpdated(): Record<string, number> {
   if (memoryUpdated) return memoryUpdated
   const map: Record<string, number> = {}
@@ -230,6 +253,7 @@ function readUpdated(): Record<string, number> {
   return memoryUpdated
 }
 
+// 写各考试的上次更新时间戳表；写失败只丢时间戳，LWW 仍以服务端为准
 function writeUpdated(map: Record<string, number>): void {
   memoryUpdated = { ...map }
   try {
@@ -326,6 +350,10 @@ let myExamsSyncQueued = false
 let myExamsCloudSyncedIdentity: string | null = null
 let myExamsSyncTimer: ReturnType<typeof setTimeout> | null = null
 
+/**
+ * “我的考试”主 hook：关注考试、勾选备考节点，localStorage 持久化，登录后自动云端同步。
+ * @returns 考试关注列表、关注/勾选操作与同步状态
+ */
 export function useMyExams(): MyExamsApi {
   const snap = useSyncExternalStore(subscribeMyExams, getMyExamsSnapshot, getMyExamsSnapshot)
   const { state, blocked: storageBlocked } = snap
@@ -419,7 +447,7 @@ export function useMyExams(): MyExamsApi {
 const SYNC_CURSOR_PREFIX = 'navhub.my-exams.sync.v1.'
 const SYNC_STATUS_KEY = 'navhub.my-exams.sync.last'
 
-export interface MyExamsSyncStatus {
+interface MyExamsSyncStatus {
   at: number
   ok: boolean
   pushed: number
@@ -427,6 +455,7 @@ export interface MyExamsSyncStatus {
   error?: string
 }
 
+// 写最近一次考试同步状态到 localStorage 供提示条读取
 function writeSyncStatus(status: MyExamsSyncStatus): void {
   try {
     window.localStorage.setItem(SYNC_STATUS_KEY, JSON.stringify(status))
@@ -435,6 +464,11 @@ function writeSyncStatus(status: MyExamsSyncStatus): void {
   }
 }
 
+/**
+ * 读最近一次考试同步状态（推送数、远端删除数与错误信息）。
+ * 读不到或格式不对返回 null，不抛错。
+ * @returns 上次同步状态，无记录返回 null
+ */
 export function readMyExamsSyncStatus(): MyExamsSyncStatus | null {
   try {
     const raw = window.localStorage.getItem(SYNC_STATUS_KEY)
@@ -452,6 +486,7 @@ export function readMyExamsSyncStatus(): MyExamsSyncStatus | null {
   }
 }
 
+// 脏标记键是否曾经写过（读不到按写过处理，避免首启误判）
 function dirtyKeyEverWritten(): boolean {
   try {
     return window.localStorage.getItem(DIRTY_KEY) !== null
@@ -460,6 +495,7 @@ function dirtyKeyEverWritten(): boolean {
   }
 }
 
+// 读考试同步游标，读不到按 0（全量）处理
 function readSyncCursor(identity: string): number {
   try {
     const n = Number(window.localStorage.getItem(SYNC_CURSOR_PREFIX + identity))
@@ -469,6 +505,7 @@ function readSyncCursor(identity: string): number {
   }
 }
 
+// 写考试同步游标；版本号无效时不写
 function writeSyncCursor(identity: string, version: number): void {
   if (!(version > 0)) return
   try {
@@ -478,6 +515,7 @@ function writeSyncCursor(identity: string, version: number): void {
   }
 }
 
+// 批量同步一批考试操作，失败时按 300/900ms 各重试一次（仅可重试错误）
 async function syncBatchWithRetry(
   ops: MyExamSyncOp[],
   since: number,
@@ -499,7 +537,7 @@ async function syncBatchWithRetry(
   return null
 }
 
-export interface MyExamsCloudSyncResult {
+interface MyExamsCloudSyncResult {
   ok: boolean
   localCount: number
   pushed: number

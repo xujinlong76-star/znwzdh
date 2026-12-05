@@ -20,6 +20,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 }
 
+// 链接包布局：透传子内容。
 export default function LinkPackLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }

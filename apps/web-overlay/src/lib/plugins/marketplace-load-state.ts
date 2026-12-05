@@ -21,7 +21,7 @@ export interface MarketplaceListSnapshot<T> {
  *（starred / starCount / installed / installedVersion / installCount）。
  * 只有这五个字段依赖浏览器匿名身份，其余字段服务端 SSR 已给全。
  */
-export interface PluginIdentityFields {
+interface PluginIdentityFields {
   slug: string
   starred?: boolean
   starCount?: number

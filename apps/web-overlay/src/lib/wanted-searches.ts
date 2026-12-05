@@ -15,16 +15,21 @@ import { deleteWanted, listWanted, saveWanted, type WantedSearchItem } from './n
 export const WANTED_STORAGE_KEY = 'navhub.wanted.v1'
 export const WANTED_QUERY_MAX_LENGTH = 256
 
-export interface LocalWantedItem {
+interface LocalWantedItem {
   query: string
   correctedQuery: string | null
   createdAt: number
 }
 
-export type WantedSaveResult =
+type WantedSaveResult =
   | { mode: 'server'; item: WantedSearchItem; duplicate: boolean }
   | { mode: 'local'; item: LocalWantedItem; duplicate: boolean }
 
+/**
+ * 规范化待找搜索词：控制字符换空格、连续空白压成一个、截断到上限。
+ * @param raw 原始搜索词
+ * @returns 规范化后的搜索词
+ */
 export function normalizeWantedQuery(raw: string): string {
   return (raw ?? '')
     .replace(/[\u0000-\u001f\u007f]/g, ' ')
@@ -34,6 +39,7 @@ export function normalizeWantedQuery(raw: string): string {
     .trim()
 }
 
+// 读本地待找列表：解析失败或结构不对返回空数组
 function readLocal(): LocalWantedItem[] {
   if (typeof window === 'undefined') return []
   try {
@@ -46,6 +52,7 @@ function readLocal(): LocalWantedItem[] {
   }
 }
 
+// 写本地待找列表到 localStorage：写入成功返回 true，失败返回 false
 function writeLocal(items: LocalWantedItem[]): boolean {
   if (typeof window === 'undefined') return false
   try {
@@ -56,6 +63,10 @@ function writeLocal(items: LocalWantedItem[]): boolean {
   }
 }
 
+/**
+ * 列出本地待找搜索：按创建时间倒序排列。
+ * @returns 本地待找列表
+ */
 export function listLocalWanted(): LocalWantedItem[] {
   return readLocal().sort((a, b) => b.createdAt - a.createdAt)
 }
@@ -94,6 +105,12 @@ export async function listWantedSearches(): Promise<Array<WantedSearchItem | Loc
   }
 }
 
+/**
+ * 删除一条待找搜索：本地模式改 localStorage，服务端模式调服务端接口。
+ * @param idOrQuery 待找 id 或搜索词
+ * @param mode 删除模式：local 本地或 server 服务端
+ * @returns 删除成功返回 true，否则返回 false
+ */
 export async function deleteWantedSearch(idOrQuery: string, mode: 'server' | 'local'): Promise<boolean> {
   if (mode === 'local') {
     const items = readLocal().filter((i) => i.query !== idOrQuery)

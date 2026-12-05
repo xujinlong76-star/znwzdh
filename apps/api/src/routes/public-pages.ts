@@ -69,6 +69,7 @@ export function slugifyPublicPageTitle(title: string): string {
   return base || "nav";
 }
 
+// 生成随机后缀：公开页 slug 冲突时拼后缀
 function randomSuffix(): string {
   return randomUUID().replace(/-/g, "").slice(0, 6);
 }
@@ -126,9 +127,11 @@ export async function resolvePublicPageItems(ctx: AppContext, page: PublicPage):
   return items;
 }
 
+// 注册公开页路由：公开页读 / 我的公开页 CRUD 与发布（公开读免登）
 export const publicPageRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
+  // 取请求属主：无身份或身份不可信时返回错误标记
   const requireOwner = async (req: Parameters<typeof requestIdentityOf>[0]) => {
     const identity = requestIdentityOf(req as never);
     if (!identity) return { error: "missing" as const };

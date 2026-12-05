@@ -24,7 +24,7 @@ import {
 } from '@/lib/modular/workspace-layout-v2'
 import { cn } from '@/lib/utils'
 
-export interface BentoBlockInspectorProps {
+interface BentoBlockInspectorProps {
   block: LayoutBlock | null
   title: string
   breakpoint: WorkspaceBreakpointKey
@@ -49,6 +49,17 @@ const INNER_COLS_OPTIONS: Array<{ id: number | 'auto'; label: string }> = [
   { id: 4, label: '4列' },
 ]
 
+/**
+ * 区块属性检查器：编辑态下调选中区块的宽高、卡片样式与折叠态，Esc 关闭。
+ * @param block 待检区块
+ * @param title 检查器标题
+ * @param breakpoint 当前断点
+ * @param canDelete 是否可删除
+ * @param onUpdate 区块补丁回调
+ * @param onTrash 删除回调
+ * @param onClose 关闭回调
+ * @returns 区块检查器；无选中区块时返回 null
+ */
 export const BentoBlockInspector = memo(function BentoBlockInspector({
   block,
   title,
@@ -60,6 +71,7 @@ export const BentoBlockInspector = memo(function BentoBlockInspector({
 }: BentoBlockInspectorProps) {
   useEffect(() => {
     if (!block) return
+    // 检查器内按 Esc 关闭（捕获阶段，阻止冒泡）
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()

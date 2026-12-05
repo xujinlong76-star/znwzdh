@@ -116,6 +116,7 @@ const DEGRADED_PREAMBLE_PREFIXES = [
   '模型暂时不可用，已降级为站内混合检索',
 ] as const
 
+// 把降级提示前缀从 AI 回复正文里拆出来：首段命中降级前缀时单独作提示条，余下作正文
 function splitDegradedPreamble(content: string): { notice: string | null; body: string } {
   const splitAt = content.indexOf('\n\n')
   if (splitAt > 0) {
@@ -127,6 +128,11 @@ function splitDegradedPreamble(content: string): { notice: string | null; body: 
   return { notice: null, body: content }
 }
 
+/**
+ * AI 助手抽屉：站内 Copilot 对话入口，支持流式逐段输出、思维链、Cmd/Ctrl+J 开关与焦点圈养。
+ * 标题栏的模型名只取服务端首次回报，换模型后不替旧名字说谎。
+ * @returns 助手对话抽屉
+ */
 export function AiCopilotDrawer() {
   const [isOpen, setIsOpen] = useState(false)
   const [input, setInput] = useState('')
@@ -186,6 +192,7 @@ export function AiCopilotDrawer() {
 
   // 全局事件监听与快捷键
   useEffect(() => {
+    // 外部事件打开抽屉：有提问时若正在生成则把问题放进输入框，否则直接发送
     const applyOpen = (detail: CopilotOpenDetail) => {
       setIsOpen(true)
       if (!detail.query) return
@@ -198,12 +205,14 @@ export function AiCopilotDrawer() {
       void sendRef.current?.(detail.query)
     }
 
+    // 处理打开抽屉事件：先作废网关寄存的旧意图，再按事件详情打开
     const handleOpen = (e: Event) => {
       // 事件已直接到达抽屉，网关寄存的旧意图作废（防止 HMR 等场景重复重放）
       takeStashedCopilotOpen()
       applyOpen(normalizeCopilotOpenDetail((e as CustomEvent).detail))
     }
 
+    // 抽屉快捷键：Cmd/Ctrl+J 开关，Esc 关闭，Tab 在抽屉内循环焦点
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
         e.preventDefault()
@@ -234,6 +243,7 @@ export function AiCopilotDrawer() {
       }
     }
 
+    // 处理打开 AI 工作台事件：把事件里的提示词带进工作台并打开
     const handleOpenStudio = (e: Event) => {
       setStudioPrompt(normalizeAiStudioOpenDetail((e as CustomEvent).detail).prompt || '')
       setStudioOpen(true)
@@ -314,6 +324,7 @@ export function AiCopilotDrawer() {
       }))
 
       let announcedStream = false
+      // 流式输出追加到草稿（正文或思维链），首个 token 到达时播报一次开始提示
       const appendDraft = (key: 'content' | 'reasoning', text: string) => {
         const base = draftRef.current ?? { content: '', reasoning: '' }
         const next = { ...base, [key]: base[key] + text }

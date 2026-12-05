@@ -27,6 +27,7 @@ const actionTypes = {
 
 let count = 0
 
+// 生成递增 toast id（到 MAX_SAFE_INTEGER 后回绕）
 function genId() {
   count = (count + 1) % Number.MAX_SAFE_INTEGER
   return count.toString()
@@ -58,6 +59,7 @@ interface State {
 
 const toastTimeouts = new Map<string, ReturnType<typeof setTimeout>>()
 
+// 排队移除 toast：TOAST_REMOVE_DELAY 后派发 REMOVE_TOAST，已排队的不重复排
 const addToRemoveQueue = (toastId: string) => {
   if (toastTimeouts.has(toastId)) {
     return
@@ -133,6 +135,7 @@ const listeners: Array<(state: State) => void> = []
 
 let memoryState: State = { toasts: [] }
 
+// 跑 reducer 更新 toast 内存态并通知全部订阅者
 function dispatch(action: Action) {
   memoryState = reducer(memoryState, action)
   listeners.forEach((listener) => {
@@ -142,14 +145,21 @@ function dispatch(action: Action) {
 
 type Toast = Omit<ToasterToast, "id">
 
+/**
+ * 新增一条 toast，返回 id 与 update/dismiss 操作。
+ * @param props toast 属性（标题、描述、操作按钮等）
+ * @returns id 唯一标识、dismiss 关闭、update 更新属性
+ */
 function toast({ ...props }: Toast) {
   const id = genId()
 
+  // 更新这条 toast 的属性
   const update = (props: ToasterToast) =>
     dispatch({
       type: "UPDATE_TOAST",
       toast: { ...props, id },
     })
+  // 关闭这条 toast
   const dismiss = () => dispatch({ type: "DISMISS_TOAST", toastId: id })
 
   dispatch({
@@ -171,6 +181,10 @@ function toast({ ...props }: Toast) {
   }
 }
 
+/**
+ * 读 toast 状态并订阅变化（shadcn toast 全局单例）。
+ * @returns toast 列表与 toast/dismiss 操作
+ */
 function useToast() {
   const [state, setState] = React.useState<State>(memoryState)
 

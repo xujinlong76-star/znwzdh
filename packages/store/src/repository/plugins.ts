@@ -188,6 +188,7 @@ function parseJson<T>(raw: unknown, fallback: T): T {
   }
 }
 
+/** 数据库行转插件记录：清单 JSON 解析失败时用行字段拼一个兜底清单，不抛错。 */
 function rowToPlugin(row: Record<string, any>): PluginRecord {
   const kind = String(row.kind ?? "site-pack") as PluginKind;
   const manifest = parseJson<PluginManifest | null>(row.manifest, null);
@@ -359,6 +360,7 @@ async function resolveBundleMembers(repo: Repository, plugin: PluginRecord): Pro
   return resolved;
 }
 
+/** 新建插件：slug 已存在即抛错，未传 slug 时按清单名生成唯一 slug；写审计日志。 */
 export async function createPlugin(
   repo: Repository,
   input: PluginCreateInput,
@@ -438,6 +440,7 @@ export async function createPlugin(
   return created;
 }
 
+/** 按 slug 取插件，附带可见评价的均分与条数；找不到返回 null。 */
 export async function getPluginBySlug(repo: Repository, slug: string): Promise<PluginRecord | null> {
   const rows = await repo.raw(
     `SELECT p.*, COALESCE(r.avg_rating, 0) AS rating_avg, COALESCE(r.review_count, 0) AS review_count
@@ -470,6 +473,7 @@ export async function getPluginsBySlugs(repo: Repository, slugs: string[]): Prom
   return rows.map(rowToPlugin);
 }
 
+/** 按条件列插件并返回总数（分页用）。 */
 export async function listPlugins(
   repo: Repository,
   filter: PluginListFilter = {},
@@ -632,6 +636,7 @@ export async function getAuthorPluginStats(
   };
 }
 
+// 校验 http/https URL：带用户名或密码的拒绝
 function isHttpUrl(value: string): boolean {
   try {
     const u = new URL(value);
@@ -641,6 +646,7 @@ function isHttpUrl(value: string): boolean {
   }
 }
 
+/** 数据库行转插件作者资料记录。 */
 function rowToAuthorProfile(row: Record<string, any>): PluginAuthorProfile {
   const links = parseJson<Record<string, unknown>>(row.links, {});
   return {
@@ -1149,6 +1155,7 @@ async function siteUrlExists(repo: Repository, url: string): Promise<boolean> {
   return rows.length > 0;
 }
 
+/** 数据库行转插件安装记录。 */
 function parseInstallRow(row: Record<string, any>): PluginInstallRecord {
   return {
     pluginId: String(row.plugin_id),
@@ -1161,6 +1168,7 @@ function parseInstallRow(row: Record<string, any>): PluginInstallRecord {
   };
 }
 
+/** 取某身份对某插件的安装记录；未安装返回 null。 */
 export async function getPluginInstall(
   repo: Repository,
   pluginId: string,
@@ -1324,6 +1332,7 @@ export async function detectInstallConflicts(
   return conflicts;
 }
 
+/** 安装插件：插件不存在或未上架时抛错；按清单目标版本执行安装。 */
 export async function installPlugin(
   repo: Repository,
   slug: string,
@@ -1413,6 +1422,7 @@ export async function installPlugin(
         if (category.slug) knownSlugs.add(category.slug.toLowerCase());
       }
       const leafCache = new Map<string, PackLeaf | null>();
+// 组合包叶子标题解析到权威树叶子类目：按标题小写缓存，解析不出返回 null
       async function resolveLeaf(title: string): Promise<PackLeaf | null> {
         const key = title.trim().toLowerCase();
         if (!key) return null;
@@ -1483,6 +1493,7 @@ export async function installPlugin(
         // 那层细分在树上已无处安放——只剩标签能接住（方案 §2.4「解析不出就只留 tags」）。
         // 不这么做的话，一个垂类包装完就是 200 站平铺在一个叶子里，浏览层级全丢。
         const tagNames: string[] = [];
+// 收集站点标签：去空、去重（忽略大小写），超长或超量时丢弃
         const pushTag = (name: string | undefined | null) => {
           const t = (name ?? "").trim();
           if (!t || t.length > PLUGIN_LIMITS.maxTagChars) return;
@@ -1674,6 +1685,7 @@ export async function rollbackPlugin(
   return { ...installed, rolledBackFrom: fromVersion, rolledBackTo: targetVersion, sitesRemoved };
 }
 
+/** 卸载插件：未安装时直接返回 removed:false；可同时删掉它装进来的站点。 */
 export async function uninstallPlugin(
   repo: Repository,
   slug: string,
@@ -1891,6 +1903,7 @@ function resolveReporterIdentity(identity: string | undefined, actor?: PluginAct
   return "anonymous";
 }
 
+/** 星标插件：仅已上架可星标；幂等插入 + 计数自增同事务，重复点星不重复计数。 */
 export async function starPlugin(
   repo: Repository,
   slug: string,
@@ -1920,6 +1933,7 @@ export async function starPlugin(
   return { starred: true, starCount: Number(rows[0]?.star_count ?? plugin.starCount) };
 }
 
+/** 取消星标：删星标行并减计数（不低于 0）；未星标时无操作。 */
 export async function unstarPlugin(
   repo: Repository,
   slug: string,
@@ -1941,6 +1955,7 @@ export async function unstarPlugin(
   return { starred: false, starCount: Number(rows[0]?.star_count ?? plugin.starCount) };
 }
 
+/** 举报插件：同一身份重复举报去重只计一次；只计数 + 进治理告警，不自动隔离（quarantined 恒 false）。 */
 export async function reportPlugin(
   repo: Repository,
   slug: string,
@@ -2024,6 +2039,7 @@ export async function quarantinePlugin(
   return updated;
 }
 
+// 该身份是否已星标该插件；身份为空直接返回 false
 export async function hasUserStarredPlugin(
   repo: Repository,
   pluginId: string,
@@ -2100,6 +2116,7 @@ export interface PluginTelemetryMetrics {
   }>;
 }
 
+// 插件运营指标汇总：各状态插件数、安装 / 星标等总量
 export async function getPluginTelemetry(repo: Repository): Promise<PluginTelemetryMetrics> {
   const statRows = await repo.raw(`
     SELECT
@@ -2170,6 +2187,7 @@ export function computeManifestChecksum(manifest: PluginManifest): string {
   return createHash("sha256").update(JSON.stringify(manifest)).digest("hex");
 }
 
+/** 数据库行转插件版本快照记录。 */
 function rowToPluginVersion(row: Record<string, any>): PluginVersionRecord {
   return {
     id: String(row.id),
@@ -2183,6 +2201,7 @@ function rowToPluginVersion(row: Record<string, any>): PluginVersionRecord {
   };
 }
 
+/** 记录插件版本快照：同版本已存在直接返回，不重复插。 */
 export async function recordPluginVersion(
   repo: Repository,
   pluginId: string,
@@ -2214,6 +2233,7 @@ export async function recordPluginVersion(
   return rowToPluginVersion(row);
 }
 
+// 按发布时间倒序列出某插件的全部版本快照
 export async function listPluginVersions(
   repo: Repository,
   pluginId: string,
@@ -2225,6 +2245,7 @@ export async function listPluginVersions(
   return rows.map(rowToPluginVersion);
 }
 
+// 取某插件指定版本的快照；找不到返回 null
 export async function getPluginVersion(
   repo: Repository,
   pluginId: string,
@@ -2263,6 +2284,7 @@ function rowToPluginReview(row: Record<string, any>): PluginReviewRecord {
   };
 }
 
+/** 新建或更新一条插件评价（upsert）：仅已上架插件可评价，须提供有效身份。 */
 export async function createPluginReview(
   repo: Repository,
   slug: string,
@@ -2366,6 +2388,7 @@ export interface PluginReviewWithInstallStatus extends PluginReviewRecord {
 /** 评价列表排序（P2-3）：helpful = 有用票数倒序；newest = 更新时间倒序（默认）；highest/lowest = 评分倒序/正序 */
 export type PluginReviewSort = "helpful" | "newest" | "highest" | "lowest";
 
+// 评价排序归一化：非法值收敛成 newest（更新时间倒序）
 export function normalizePluginReviewSort(value: unknown): PluginReviewSort {
   return value === "helpful" || value === "highest" || value === "lowest" ? value : "newest";
 }
@@ -2377,6 +2400,7 @@ const PLUGIN_REVIEW_SORT_ORDER: Record<PluginReviewSort, string> = {
   lowest: "rating ASC, updated_at DESC, id DESC",
 };
 
+/** 列插件评价：默认只看可见评价，支持排序与游标分页，返回总数与下一页游标。 */
 export async function listPluginReviews(
   repo: Repository,
   pluginId: string,
@@ -2473,6 +2497,7 @@ export async function deletePluginReview(
   return { deleted: true, review };
 }
 
+/** 插件评价统计：1–5 星分布、总数与均分（保留 1 位小数）。 */
 export async function getPluginReviewStats(
   repo: Repository,
   pluginId: string,
@@ -2504,6 +2529,7 @@ export async function getPluginReviewStats(
   };
 }
 
+// 取某身份对某插件的评价；身份为空或未评价返回 null
 export async function getUserPluginReview(
   repo: Repository,
   pluginId: string,
@@ -2674,6 +2700,7 @@ export async function getPluginFunnel(repo: Repository, days = 30): Promise<Plug
     const key = d.toISOString().slice(0, 10);
     series.push(byDate.get(key) ?? { date: key, views: 0, installClicks: 0, installs: 0, uninstalls: 0, reports: 0 });
   }
+// 比率：分母为 0 时返回 0（保留 3 位小数）
   const ratio = (a: number, b: number) => (b > 0 ? Number((a / b).toFixed(3)) : 0);
   const top = await repo.raw(
     "SELECT slug, name, install_count FROM plugins WHERE status = 'published' ORDER BY install_count DESC, star_count DESC LIMIT 5",
@@ -2858,6 +2885,7 @@ export async function resolveShortLink(repo: Repository, code: string): Promise<
 }
 
 
+/** 管理员回复插件评价：评价或关联插件不存在时抛错。 */
 export async function replyPluginReview(
   repo: Repository,
   reviewId: string,

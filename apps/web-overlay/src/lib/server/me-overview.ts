@@ -29,6 +29,7 @@ const HUB_BASE = (
 /** 比 BFF 的 15s 短：首屏等不起，超时就回落客户端自取 */
 const TIMEOUT_MS = 8_000
 
+// 取服务端调用中枢的令牌：依次取管理/引导/存储三类环境变量
 function serviceToken(): string | undefined {
   return (
     process.env.NAVHUB_ADMIN_TOKEN ||
@@ -45,10 +46,16 @@ function serviceToken(): string | undefined {
 function isOverview(value: unknown): value is Overview {
   if (!value || typeof value !== 'object') return false
   const v = value as Record<string, unknown>
+  // 该字段是否为非空对象（总览结构校验用）
   const bag = (key: string) => Boolean(v[key]) && typeof v[key] === 'object'
   return typeof v.identity === 'string' && v.identity.length > 0 && bag('counts') && bag('settings')
 }
 
+/**
+ * 拉取当前身份的个人总览（服务端直取中枢 /api/me）：有密钥用签名，无密钥回退服务端 Bearer token。
+ * @param identity 用户身份标识
+ * @returns 总览数据；身份为空、请求失败或结构不对返回 null
+ */
 export async function fetchMeOverview(identity: string): Promise<Overview | null> {
   const who = identity.trim()
   if (!who) return null
@@ -67,9 +74,13 @@ export async function fetchMeOverview(identity: string): Promise<Overview | null
       if (token) headers['authorization'] = 'Bearer ' + token
     }
 
+    // 2026-12-05 R65：redirect 必须 manual——fetch 默认跟随最多 20 跳且不复验
+    // 目标 host/IP/端口；实测 undici 跨源重定向会剥离 Authorization，但会原样
+    // 带走自定义签名头。302 一律按失败返回 null，回落客户端自取，不跟随。
     const res = await fetch(HUB_BASE + '/api/me', {
       headers,
       cache: 'no-store',
+      redirect: 'manual',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
     if (!res.ok) return null

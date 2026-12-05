@@ -21,6 +21,7 @@ export const BUNDLE_KIND_LABELS: Record<BundleMemberKind, string> = {
   theme: '主题',
 }
 
+// 判断值是否为插件包成员类型
 export function isBundleMemberKind(kind: unknown): kind is BundleMemberKind {
   return typeof kind === 'string' && (BUNDLE_MEMBER_KINDS as readonly string[]).includes(kind)
 }

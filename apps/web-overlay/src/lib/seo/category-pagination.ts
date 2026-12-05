@@ -41,6 +41,14 @@ export function maxReachableCategoryPage(
   return Math.floor(maxOffset / pageSize) + 1
 }
 
+/**
+ * 判断类目某页是否可能有站点：页码、总数、页大小与最大偏移量任一非法即无站点。
+ * @param page 页码（从 1 起）
+ * @param total 该类目站点总数
+ * @param pageSize 每页条数
+ * @param maxOffset 允许的最大偏移量，默认取类目页搜索上限
+ * @returns 该页偏移量在上限内且小于总数返回 true，否则返回 false
+ */
 export function categoryPageHasSites(
   page: number,
   total: number,

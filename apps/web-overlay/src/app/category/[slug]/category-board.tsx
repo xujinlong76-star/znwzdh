@@ -70,7 +70,7 @@ const SIBLING_LINKS = 8
 const CHILD_LINKS = 14
 const TAG_LINKS = 5
 
-export type CategoryPageData = {
+type CategoryPageData = {
   categories: HubCategory[] | null
   category: HubCategory | null
   res: { hits: Array<{ site: HubSite | null }>; hasMore?: boolean } | null
@@ -109,6 +109,13 @@ function matchCategory<T extends { id: string; slug?: string | null; enabled?: b
   )
 }
 
+/**
+ * 加载分类页数据：分类树、当前分类站点分页与子树计数。
+ * 并行取数，中枢失败时降级。
+ * @param ref 分类引用（slug 或 id）
+ * @param page 页码
+ * @returns 分类页数据（含是否达标收录门槛）
+ */
 export async function loadCategoryPage(ref: string, page: number): Promise<CategoryPageData> {
   const resolvedRef = resolveCategoryAliasRef(ref)
   const [categories, res, rawCounts] = await Promise.all([
@@ -134,11 +141,13 @@ export async function loadCategoryPage(ref: string, page: number): Promise<Categ
   return { categories, category, res, sites, counts, degraded, qualifies }
 }
 
+// 取分类页显示名，取不到用“分类”
 export function categoryPageName(data: CategoryPageData): string {
   const { category, categories } = data
   return category && categories ? categoryDisplayName(category, categories) : '分类'
 }
 
+// 取分类页的 URL key，取不到用入参 ref
 export function categoryPageUrlKey(data: CategoryPageData, safeRef: string): string {
   return data.category ? categoryUrlKey(data.category) : safeRef
 }
@@ -149,6 +158,10 @@ export function categoryPageTotal(data: CategoryPageData): number {
   return (category && counts ? counts.get(category.id) : undefined) ?? sites.length
 }
 
+/**
+ * 分类页主体（服务端组件）：面包屑、站点列表与层级推荐。
+ * 数据由 loadCategoryPage 提供。
+ */
 export async function CategoryBoard({
   requested,
   urlKey,

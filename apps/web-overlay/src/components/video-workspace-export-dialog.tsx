@@ -25,6 +25,16 @@ interface VideoWorkspaceExportDialogProps {
   notes?: Array<{ userNote: string; codeSnippet?: string }>
 }
 
+/**
+ * 视频工作区导出弹窗：导出课程代码工作区为 Gist 负载或 JSON 清单。
+ * @param open 是否打开
+ * @param onOpenChange 开关变化回调
+ * @param courseTitle 课程标题
+ * @param videoId 视频 id
+ * @param milestones 代码里程碑
+ * @param notes 学习笔记
+ * @returns 工作区导出弹窗
+ */
 export function VideoWorkspaceExportDialog({
   open,
   onOpenChange,
@@ -48,6 +58,7 @@ export function VideoWorkspaceExportDialog({
 
   const activeContent = workspace.files[selectedFile]?.content || ''
 
+  // 复制工作区 Gist 负载 JSON：写入成功才显示「已复制」
   const handleCopyGist = () => {
     const payload = exportToGistPayload(workspace)
     const text = JSON.stringify(payload, null, 2)
@@ -58,6 +69,7 @@ export function VideoWorkspaceExportDialog({
     })
   }
 
+  // 下载工作区清单 JSON 文件
   const handleDownloadWorkspaceJson = () => {
     // Download the workspace manifest as a JSON file (not a zip / scaffold)
     const blob = new Blob([JSON.stringify(workspace, null, 2)], { type: 'application/json' })

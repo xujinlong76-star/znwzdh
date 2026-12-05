@@ -62,11 +62,21 @@ process.on("exit", () => {
   console.log("[verify] 绿灯仅表示「已计入项退出码 0」，不代表全覆盖通过。");
 });
 
+/**
+ * 命令源（R15 安全边界）：
+ * - `cmd` 恒为 `"node"`，`args` 恒为仓库内固定脚本路径：不走 shell、
+ *   不存在命令注入面（shell:true 曾只为图方便，已去掉）。
+ * - 另见 repro-ci.mjs / verify-guard.mjs / typecheck-attribution.mjs：
+ *   那三处语义上就是「执行一段 shell 命令串」，保留 shell:true，
+ *   但只接受受信来源（仓库内 workflow/配置，或操作者自己的 CLI 参数），
+ *   并对解析结果做白名单校验。
+ */
+// 跑一档门禁：子进程失败立即以其退出码结束整个 verify（不继续往下跑）。
 function run(label, cmd, args, options = {}) {
   console.log(`\n[verify] ----------------------------------------------------`);
   console.log(`[verify] 执行: ${label}`);
   console.log(`[verify] ----------------------------------------------------`);
-  const res = spawnSync(cmd, args, { stdio: "inherit", shell: true, env, ...options });
+  const res = spawnSync(cmd, args, { stdio: "inherit", env, ...options });
   if (res.status !== 0) {
     console.error(`\n❌ [verify] 门禁在以下步骤失败 (exit ${res.status}): ${label}`);
     console.error(`[verify] 已完成 ${passed.length} 项；本次没有「全部通过」这回事。`);
@@ -75,6 +85,7 @@ function run(label, cmd, args, options = {}) {
   passed.push(label);
 }
 
+// 记一档跳过：只打印原因并登记，不算通过也不算失败。
 function skip(label, reason) {
   console.log(`\n[verify] 跳过 ${label}：${reason}\n`);
   skipped.push({ label, reason });
@@ -120,6 +131,7 @@ function skip(label, reason) {
  * ------------------------------------------------------------------ */
 const CHANGED_MODE = process.argv.includes("--changed");
 
+// 取相对 VERIFY_BASE（默认 HEAD）的改动文件清单：git 失败时返回空清单。
 function changedFiles() {
   try {
     const base = process.env.VERIFY_BASE || "HEAD";
@@ -131,6 +143,7 @@ function changedFiles() {
 }
 
 const CHANGED = CHANGED_MODE ? changedFiles() : null;
+// 判断改动文件里是否有人以前缀开头（供 --changed 模式的条件门禁）。
 const touches = (prefix) => (CHANGED ?? []).some((f) => f.startsWith(prefix));
 
 /** 代码或测试改动才可能影响文本不变量守卫；纯文档改动不必为它付 10 秒 */
@@ -143,6 +156,7 @@ const GUARD_INPUT_PREFIXES = [
   "packages/",
   "extensions/",
 ];
+// 判断改动是否触及文本不变量守卫的输入面（源码与测试目录）；纯文档改动不触发。
 const touchesGuardInputs = () => (CHANGED ?? []).some((f) => GUARD_INPUT_PREFIXES.some((p) => f.startsWith(p)));
 
 /**
@@ -189,6 +203,7 @@ function gate(label, cmd, args, shouldRun, options) {
   else skip(label, `--changed：本次改动未触及相关文件（${CHANGED.length} 个变更）`);
 }
 
+// 守卫档：组件 props 契约 + 全库文本不变量（GUARD_TESTS 清单）。
 function runGuardTier() {
   run("组件 props 契约", "node", ["scripts/check-component-contracts.mjs"]);
   run(`全库文本不变量（${GUARD_TESTS.length} 个文件）`, "node", [...VITEST_ARGV, ...GUARD_TESTS]);
@@ -314,7 +329,7 @@ function runFullTests() {
   console.log(`\n[verify] ----------------------------------------------------`);
   console.log(`[verify] 执行: 全量测试`);
   console.log(`[verify] ----------------------------------------------------`);
-  const first = spawnSync("node", VITEST_ARGV, { stdio: "pipe", shell: true, env, encoding: "utf8" });
+  const first = spawnSync("node", VITEST_ARGV, { stdio: "pipe", env, encoding: "utf8" });
   const out1 = (first.stdout ?? "") + (first.stderr ?? "");
   process.stdout.write(out1);
 
@@ -334,7 +349,7 @@ function runFullTests() {
   console.log(`\n[verify] 全量测试首轮 ${failed.length} 个文件红；只重跑这些文件判定是抖动还是真回归：`);
   for (const f of failed) console.log(`[verify]   · ${f}`);
 
-  const retryOk = failed.length > 0 && spawnSync("node", [...VITEST_ARGV, ...failed], { stdio: "inherit", shell: true, env }).status === 0;
+  const retryOk = failed.length > 0 && spawnSync("node", [...VITEST_ARGV, ...failed], { stdio: "inherit", env }).status === 0;
   const verdict = decideTestOutcome({ firstOk, failedFiles: failed, retryOk });
 
   if (verdict.kind === "flaky") {
@@ -377,6 +392,7 @@ else runStandardTier();
 
 printSummary();
 
+// 打印三态汇总：通过 / 跳过（未执行）/ 未覆盖三类分开报，不报“100% 通过”。
 function printSummary() {
   console.log(`\n[verify] ----------------------------------------------------`);
   console.log(`[verify] 通过 ${passed.length} 项：${passed.join("、")}`);

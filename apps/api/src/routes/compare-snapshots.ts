@@ -133,6 +133,7 @@ function snapshotView(snapshot: ComparisonSnapshot) {
   };
 }
 
+// 注册对照快照路由：保存 / 列表 / 差异对比（快照只存服务端算出的表）
 export const compareSnapshotsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

@@ -51,22 +51,29 @@ interface SweepRunResponse {
   done?: boolean
 }
 
+// 拉取健康巡检状态的 SWR 取数器，失败时抛错
 async function statusFetcher(url: string): Promise<HealthSweepStatus> {
   const res = await fetch(url)
   if (!res.ok) throw new Error('Failed to fetch health sweep status')
   return res.json()
 }
 
+// 时间戳转本地日期时间，空值显示破折号
 function formatTime(ts: number | null): string {
   if (!ts) return '—'
   return new Date(ts).toLocaleString()
 }
 
+// 毫秒间隔转“每 x 小时/分钟”
 function formatInterval(ms: number): string {
   if (ms >= 60 * 60 * 1000) return `每 ${Math.round(ms / (60 * 60 * 1000))} 小时`
   return `每 ${Math.round(ms / 60000)} 分钟`
 }
 
+/**
+ * 视频健康巡检面板：状态轮询与手动触发全库巡检。
+ * 数据来自 /api/videos/health-sweep。
+ */
 export function HealthSweepPanel() {
   const { data, error, isLoading, mutate } = useSWR<HealthSweepStatus>(
     '/api/videos/health-sweep',
@@ -82,6 +89,7 @@ export function HealthSweepPanel() {
   const coveragePct =
     checkpoint && checkpoint.total > 0 ? Math.round((checkpoint.scanned / checkpoint.total) * 100) : null
 
+  // 触发一次全库健康巡检（可续扫），409 表示已有巡检在跑
   async function triggerSweep(cursor: string | null) {
     if (busy) return
     setBusy(true)

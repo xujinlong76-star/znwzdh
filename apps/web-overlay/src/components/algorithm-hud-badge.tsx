@@ -6,6 +6,12 @@ import {
 import type { ReactNode } from "react";
 import type { AlgorithmHudContributions } from "../lib/algorithm-hud";
 
+/**
+ * 算法贡献徽章：展示当前排序主导通道与贡献值，仅本地展示、不上报。
+ * @param contributions 各通道贡献值
+ * @param personalizationEnabled 是否开启个性化
+ * @returns 徽章；未挂载、未开启或无主导通道时返回 null
+ */
 export function AlgorithmHudBadge({
   contributions,
   personalizationEnabled,

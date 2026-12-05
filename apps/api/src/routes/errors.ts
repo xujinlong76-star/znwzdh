@@ -21,6 +21,7 @@ import { CLIENT_ERROR_KINDS, ClientErrorStore } from "../client-errors.ts";
 /** 指纹格式：12 位小写十六进制（前端 SHA-256 截断） */
 const FINGERPRINT = /^[0-9a-f]{12}$/;
 
+// 注册客户端错误路由：POST /api/errors 上报，admin 查 / 清聚合视图
 export const clientErrorRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
   const store = new ClientErrorStore();

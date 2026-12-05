@@ -21,7 +21,7 @@ import {
 } from '@/lib/plugins/audit-report-view'
 import { pluginDetailHref } from '@/lib/plugins/detail-href'
 
-export interface PluginAuditModalProps {
+interface PluginAuditModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   plugin: HubPluginItem
@@ -49,6 +49,13 @@ const TONE_ICON_CLASS: Record<AuditLevelTone, string> = {
   bad: 'bg-red-500/10 text-red-700 dark:text-red-400',
 }
 
+/**
+ * 插件审计弹窗：展示 AI 审计报告（检查项、分维度得分与等级）。
+ * @param open 是否打开弹窗
+ * @param onOpenChange 开关变化回调
+ * @param plugin 待审计的插件
+ * @returns 插件审计弹窗；报告拉不到时降级到摘要视图
+ */
 export function PluginAuditModal({ open, onOpenChange, plugin }: PluginAuditModalProps) {
   const [report, setReport] = useState<HubPluginAuditReport | null>(null)
   const [reportState, setReportState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')

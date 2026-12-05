@@ -86,7 +86,7 @@ import { useExternalLinkTarget } from '@/lib/user-preferences'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { externalLinkRelAttr } from '@/lib/site-settings'
 
-export interface NavigationCategorySectionProps {
+interface NavigationCategorySectionProps {
   category: CategoryNode | (NavigationItem & { isCustom?: boolean })
   index: number
   totalCategories: number
@@ -159,6 +159,7 @@ export interface NavigationCategorySectionProps {
  */
 const MANY_SUBCATEGORIES_THRESHOLD = 8
 
+// 子类过多的分类默认展开的首个子类 id（≤8 个子类时返回 null，保持全部视图）
 function defaultSubCatIdFor(category: { subCategories?: Array<{ id: string; enabled?: boolean; items?: unknown[] }> | null }): string | null {
   const subs = category.subCategories
   if (!subs || subs.length <= MANY_SUBCATEGORIES_THRESHOLD) return null
@@ -199,6 +200,7 @@ export function sortCategoryItemsByMode<T extends { id: string }>(
 }
 
 
+// 文件夹卡片（含合并高亮）：把文件夹渲染为 Bento 卡片，编排态支持合并目标高亮
 function FolderCardWithMergeHighlight({
   folder,
   containerId,
@@ -237,6 +239,37 @@ function FolderCardWithMergeHighlight({
   )
 }
 
+/**
+ * 导航分类区块：一个一级分类的全部站点与子分类，含排序、折叠、置顶与渐进披露。
+ * @param category 分类数据
+ * @param index 分类序号
+ * @param totalCategories 分类总数
+ * @param allCategoryIds 全部分类 id
+ * @param cardDisplayMode 卡片展示模式
+ * @param selectionMode 是否多选态
+ * @param selectedIds 已选站点 id
+ * @param siteData 站点数据
+ * @param setAddSiteTargetCatId 设置加站目标分类回调
+ * @param setPeekItem 设置速览项回调
+ * @param keyboardHintId 键盘操作说明 id
+ * @param toggleSelectOne 单选切换回调
+ * @param cardsPerGroup 每组首屏卡片数
+ * @param dialDigitById 数字直达映射
+ * @param siteTitleById 全站标题索引
+ * @param showCompleteContent 是否完整展示
+ * @param initialSelectedSubCatId 初始选中子分类
+ * @param onSubCategoryChange 子分类切换回调
+ * @param embeddedInBento 是否嵌在 Bento 画布内
+ * @param bentoBlock 当前断点区块元数据
+ * @param bentoBreakpoint 当前断点
+ * @param bentoTotalCols 当前断点总列数
+ * @param isBlockSelected 区块是否被选中
+ * @param onSelectBlock 选中区块回调
+ * @param onQuickToggleWidth 快捷切换列宽回调
+ * @param onTrashBlock 隐藏区块回调
+ * @param isCompactOutline 是否紧凑大纲态
+ * @returns 导航分类区块
+ */
 export const NavigationCategorySection = memo(function NavigationCategorySection({
   category,
   index,
@@ -636,6 +669,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   // 提取类目内的常见热门标签
   const categoryTopTags = useMemo(() => {
     const tagCounts = new Map<string, number>()
+    // 收集条目里的标签并计数
     const collectTags = (items?: any[]) => {
       if (!Array.isArray(items)) return
       for (const item of items) {
@@ -799,6 +833,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     }
   }, [category.id, isCollapsed, toggleCollapseCategory])
 
+  // 复制分类直达链接：复制成功后把地址栏锚点也切到该分类
   const handleCopyCategoryLink = async (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()

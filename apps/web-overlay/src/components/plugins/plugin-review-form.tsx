@@ -14,7 +14,7 @@ import type { HubPluginReviewsResponse } from '@/lib/navhub-api'
  * （CI 实测 /marketplace/[slug] 因此超预算）。状态与提交逻辑仍留在
  * plugin-review-section，本组件只负责渲染，避免两处各自维护评分状态。
  */
-export interface ReviewFormProps {
+interface ReviewFormProps {
   myReview: HubPluginReviewsResponse['myReview']
   installedVersion?: string | null
   rating: number
@@ -39,6 +39,15 @@ const RATING_LABELS: Record<number, string> = {
   1: '⚠️ 体验较差',
 }
 
+/**
+ * 插件评价表单：星级、标题与正文，提交中禁用；星级支持键盘方向键操作。
+ * @param myReview 当前用户的已有评价（用于编辑态）
+ * @param installedVersion 已安装版本
+ * @param rating 当前星级
+ * @param hoverRating 悬停星级
+ * @param submitting 是否正在提交
+ * @returns 评价表单
+ */
 export function ReviewForm({
   myReview,
   installedVersion,

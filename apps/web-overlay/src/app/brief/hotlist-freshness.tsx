@@ -11,6 +11,7 @@
 import { useEffect, useState } from 'react'
 import { formatHotlistSubline, type HotlistSourceStatus } from '@/lib/relative-time'
 
+// 热榜新鲜度副行：每 60 秒按同一 fetchedAt 重算相对时间
 export default function HotlistFreshness({
   status,
   fetchedAt,

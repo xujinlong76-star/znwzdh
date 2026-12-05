@@ -42,6 +42,7 @@ interface FallbackForm extends LlmFormValue {
   apiKeyMasked?: string
 }
 
+// 备用模型表单的空值默认值
 function emptyFallback(): FallbackForm {
   return {
     enabled: true,
@@ -58,6 +59,7 @@ function emptyFallback(): FallbackForm {
   }
 }
 
+// 主模型表单的空值默认值
 function emptyForm(): LlmFormValue {
   return {
     enabled: true,
@@ -75,6 +77,10 @@ function emptyForm(): LlmFormValue {
   }
 }
 
+/**
+ * 管理后台 AI 模型配置页：主模型与备用模型表单、连通性测试与价格。
+ * 配置来自 /api/admin/llm，保存、测试、重置走同组管理接口。
+ */
 export default function AdminAiPage() {
   const { toast } = useToast()
   const [data, setData] = useState<HubAdminLlmConfigResponse | null>(null)
@@ -142,6 +148,7 @@ export default function AdminAiPage() {
     return () => clearTimeout(timer)
   }, [load])
 
+  // 把表单与备用模型列表拼成保存接口的请求体；未填密钥时不带 apiKey 字段
   function payload(extraApiKey = true) {
     return {
       enabled: form.enabled,
@@ -172,10 +179,12 @@ export default function AdminAiPage() {
     }
   }
 
+  // 更新指定下标的备用模型表单
   function patchFallback(index: number, next: FallbackForm) {
     setFallbacks((list) => list.map((item, i) => (i === index ? next : item)))
   }
 
+  // 保存主模型与备用模型配置，成功后清空密钥输入并重载
   async function handleSave() {
     setSaving(true)
     setTestResult(null)
@@ -195,6 +204,7 @@ export default function AdminAiPage() {
     }
   }
 
+  // 清除已保存的 API 密钥，之后回退到环境变量中的密钥
   async function handleClearKey() {
     if (clearingKey) return
     setClearingKey(true)
@@ -213,6 +223,7 @@ export default function AdminAiPage() {
     }
   }
 
+  // 用当前表单配置调一次模型连通性测试，结果写入 testResult
   async function handleTest() {
     setTesting(true)
     setTestResult(null)
@@ -232,6 +243,7 @@ export default function AdminAiPage() {
     }
   }
 
+  // 恢复默认配置：清除系统配置，回退到环境变量 / 内置默认
   async function handleReset() {
     setConfirmReset(false)
     try {

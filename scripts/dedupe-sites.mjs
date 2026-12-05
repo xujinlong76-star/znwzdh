@@ -47,6 +47,11 @@ const TRACKING_PARAMS = new Set([
   'ref_src', 'ref_url', 's', 't', 'ved', 'ei', 'sa', 'usg', 'scid', 'share',
 ])
 
+/**
+ * 生成去重用的规范 URL：小写域名（去 www）、去追踪参数、参数排序、去 index 页；短链类域名路径保持大小写敏感。
+ * @param rawUrl 原始 URL
+ * @returns 规范化后的去重键，空值返回空串
+ */
 export function canonicalizeUrlForDedupe(rawUrl) {
   if (!rawUrl || typeof rawUrl !== 'string') return ''
   const trimmed = rawUrl.trim()
@@ -96,6 +101,11 @@ export function stripLocalePathKey(rawUrl) {
   return `${host}${stripped}`
 }
 
+/**
+ * 从 URL 提取域名信息：host、顶级域、路径与是否代码托管站。
+ * @param rawUrl 原始 URL
+ * @returns { host, apex, pathname, isGithub, isGitHost }；解析失败返回空值
+ */
 export function extractHostInfo(rawUrl) {
   try {
     const u = new URL(/^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`)
@@ -156,6 +166,7 @@ const GENERIC_CORE_BLOCKLIST = new Set([
   '健康', '商城', '地图', '网盘', '输入法', '翻译', '直播', '游戏', '游戏中心', '云游戏', '招聘', '新闻',
 ])
 
+// 去掉字符串里各种括号及其内容（中英文圆括号、方括号）
 function stripBrackets(str) {
   return str
     .replace(/\([^)]*\)/g, ' ')
@@ -164,6 +175,7 @@ function stripBrackets(str) {
     .replace(/【[^】]*】/g, ' ')
 }
 
+// 提取字符串里各种括号内的内容列表
 function extractBracketContents(str) {
   const matches = []
   const re = /[（(\[【]([^）)\]】]+)[）)\]】]/g
@@ -191,10 +203,12 @@ export function normalizeCoreTitle(rawTitle, rawUrl = '') {
   return s.toLowerCase().replace(/\s+/g, ' ')
 }
 
+// 生成紧凑比较键：小写并去掉全部空白与分隔符
 function compactKey(s) {
   return s.toLowerCase().replace(/[\s\-_.'’"“”·/|:：,，。!！?？]+/g, '')
 }
 
+// 简单分词：英文数字词（含 .#+ 连接）与连续 ≥2 汉字
 function tokenizeSimple(str) {
   const lower = str.toLowerCase()
   const tokens = []
@@ -206,6 +220,7 @@ function tokenizeSimple(str) {
   return tokens
 }
 
+// 判断标题是否带文档/仓库伴生后缀（文档类后缀、代码托管站的仓库后缀或任意括号内容）
 function hasCompanionSuffix(rawTitle, rawUrl = '') {
   const { isGitHost } = extractHostInfo(rawUrl)
   const bare = stripBrackets(rawTitle).trim()
@@ -359,6 +374,7 @@ export function classifySameSubcatPair(a, b) {
   if (infoA.host && infoA.host === infoB.host && !infoA.isGitHost) {
     const aIsRoot = infoA.pathname === '' || infoA.pathname === '/'
     const bIsRoot = infoB.pathname === '' || infoB.pathname === '/'
+    // 判断路径是否为文档类路径（docs/doc/documentation/guide/manual/handbook/getting-started 开头）
     const isDocsPath = (p) => /^\/(docs|doc|documentation|guide|manual|handbook|getting-started)(\/|$)/i.test(p)
     const isRootAndDocs = (aIsRoot && isDocsPath(infoB.pathname)) || (bIsRoot && isDocsPath(infoA.pathname))
     if (isRootAndDocs) {
@@ -393,9 +409,11 @@ export function classifySameSubcatPair(a, b) {
  * ------------------------------------------------------------------ */
 
 class UnionFind {
+  // 初始化并查集（空父指针表）
   constructor() {
     this.parent = new Map()
   }
+  // 查元素所在集合的根（路径压缩）
   find(x) {
     if (!this.parent.has(x)) this.parent.set(x, x)
     let r = x
@@ -408,6 +426,7 @@ class UnionFind {
     }
     return r
   }
+  // 合并两个元素所在集合
   union(a, b) {
     const ra = this.find(a)
     const rb = this.find(b)
@@ -481,6 +500,7 @@ function run() {
 
   const catRows = db.prepare('SELECT id, title, parent_id FROM categories').all()
   const catById = new Map(catRows.map((c) => [c.id, c]))
+  // 取分类的展示路径：父分类标题 / 子分类标题；找不到返回 id 或「未分类」
   const categoryPathLabel = (catId) => {
     const c = catById.get(catId)
     if (!c) return catId || '未分类'
@@ -752,6 +772,7 @@ function run() {
       }
     } catch { /* ignore */ }
 
+    // 在 JSON 数组字符串里把旧 id 换成保留 id 并去重；解析失败或不含旧 id 返回 null
     const rewriteJsonArrayId = (rawJson, oldId, keepId) => {
       if (!rawJson || typeof rawJson !== 'string') return null
       try {
@@ -969,6 +990,7 @@ function run() {
   console.log('==========================================\n')
 }
 
+// 打印重复站点巡检的人类可读报告（dry-run，零数据库写入）
 function printHumanReport(report) {
   console.log('====================================================================')
   console.log(`[dedupe-sites] DRY-RUN 重复站点巡检报告（零数据库写入）`)

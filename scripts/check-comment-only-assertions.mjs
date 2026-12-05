@@ -31,6 +31,7 @@ const BASELINE = join(ROOT, "scripts", "fixtures", "comment-only-assertions-base
 const AS_JSON = process.argv.includes("--json");
 const WRITE_BASELINE = process.argv.includes("--baseline");
 
+// 递归收集仓库里的测试文件（相对路径），跳过依赖、构建产物等目录
 function walk(dir, out = []) {
   if (!existsSync(dir)) return out;
   for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -41,6 +42,11 @@ function walk(dir, out = []) {
   }
   return out;
 }
+/**
+ * 判断某测试文件是否纳入「注释常量假绿」扫描范围：排除自检文件与非源码测试目录。
+ * @param p 仓库相对路径
+ * @returns 纳入返回 true
+ */
 export function isCollected(p) {
   if (p.endsWith("check-comment-only-assertions.test.mjs")) return false; // 判据自检文件：字面量是夹具
   if (p === "scripts/check-pseudo-guards.test.mjs") return false;
@@ -85,6 +91,7 @@ const RAW_VAR_RE = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*([^;
 const ASSERT_RE = /expect\s*\(\s*([A-Za-z_$][\w$]*)\s*!\s*\)\s*\.\s*toContain\s*\(\s*['"`]([^'"`]{2,120})['"`/]/g;
 const ASSERT_RE2 = /expect\s*\(\s*([A-Za-z_$][\w$]*)\s*\)\s*\.\s*toContain\s*\(\s*['"`]([^'"`]{2,120})['"`/]/g;
 
+// 从测试源码里提取它读过的源文件路径，逐个解析为仓库内真实存在的文件
 function sourceFilesReadBy(testFile, src) {
   const testDir = dirname(join(ROOT, testFile));
   const rels = [...src.matchAll(/['"`]([^'"`]*\.(?:tsx|ts|mjs|css|md|json))['"`]/g)]
@@ -98,6 +105,10 @@ function sourceFilesReadBy(testFile, src) {
   return out;
 }
 
+/**
+ * 全仓扫描测试文件，找出断言字面量只存在于源文件注释里的「注释常量假绿」命中。
+ * @returns 去重后的命中列表
+ */
 export function scan() {
   const files = walk(ROOT).filter(isCollected);
   const hits = [];
@@ -116,6 +127,7 @@ export function scan() {
     });
     if (!sources.length) continue;
 
+    // 检查一条断言：字面量只在源文件全文里、不在去注释版里出现时记一命中
     const check = (m) => {
       const varName = m[1], lit = m[2];
       if (!rawVars.has(varName)) return;
@@ -136,8 +148,12 @@ export function scan() {
   return [...new Map(hits.map((h) => [`${h.file}:${h.line}:${h.lit}:${h.source}`, h])).values()];
 }
 
+// 生成命中的基线键：文件 + 字面量 + 源文件
 function keyOf(h) { return `${h.file}::${h.lit}::${h.source}`; }
 
+/**
+ * 入口：跑扫描并与基线比对，新增「注释常量假绿」命中判红退出 1；--baseline 写基线文件（写盘操作）。
+ */
 function main() {
   const hits = scan();
   if (WRITE_BASELINE) {

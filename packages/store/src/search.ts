@@ -253,6 +253,7 @@ export class SearchEngine {
   /** 最近一次检索的通道耗时（供 /api/search 透出与 Prometheus 采集） */
   private lastTimings: ChannelTimings | null = null;
 
+// 每通道默认 50 条；exact 命中 5 条即提前退出；语义阈值默认 0、严格通道默认 0.55
   constructor(deps: SearchEngineDeps, opts: SearchEngineOptions = {}) {
     this.deps = deps;
     this.perChannel = opts.perChannel ?? 50;
@@ -506,6 +507,7 @@ export class SearchEngine {
     };
   }
 
+// 语义通道可用当且仅当同时配了向量库与 embed 函数
   get semanticAvailable(): boolean {
     return Boolean(this.deps.vectors && this.deps.embed);
   }
@@ -565,6 +567,7 @@ export class SearchEngine {
     return terms;
   }
 
+// 查 tag_aliases 别名与类目 alt_labels 做同义词扩展；查不到或失败返回原词
   private async loadExpandedTerms(norm: string): Promise<string[]> {
     const terms = [norm];
     try {
@@ -599,6 +602,11 @@ export class SearchEngine {
     return [...new Set(terms.filter(Boolean))];
   }
 
+/**
+ * 多通道检索入口：解析查询意图与分面算子后走各通道召回并融合排序。
+ * @param q 检索请求（查询串、分面、分页）
+ * @returns 命中列表与分页信息
+ */
   async search(q: SearchQuery): Promise<SearchResult> {
     const started = Date.now();
     const limit = q.limit ?? 20;
@@ -1519,6 +1527,7 @@ export class SearchEngine {
     return { hits: page.map((r) => ({ siteId: r.id, score: 1, contributions: {} })), hasMore };
   }
 
+// 批量取站点的类目与标签，供个性化重排用；空 id 列表直接返回空 Map
   private async loadPersonalizable(ids: string[]): Promise<Map<string, PersonalizableSite>> {
     const map = new Map<string, PersonalizableSite>();
     if (ids.length === 0) return map;

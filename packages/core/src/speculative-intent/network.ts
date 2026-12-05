@@ -3,6 +3,7 @@
  */
 import type { SpeculativeIntentResult } from './types.ts'
 
+// 32 位无符号整数 → 点分十进制 IPv4
 function intToIpv4(num: number): string {
   return [
     (num >>> 24) & 255,
@@ -151,6 +152,7 @@ export function tryParseJwt(input: string): SpeculativeIntentResult | null {
   if (parts.length !== 3) return null;
 
   try {
+    // Base64URL 解码为 UTF-8 字符串（JWT 头/荷载用；-/_ 还原 + 补齐 =）
     const decodeB64Url = (str: string) => {
       let b64 = str.replace(/-/g, '+').replace(/_/g, '/');
       while (b64.length % 4 !== 0) b64 += '=';

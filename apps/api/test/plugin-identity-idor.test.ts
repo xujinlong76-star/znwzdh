@@ -98,7 +98,7 @@ beforeAll(async () => {
   await seedFixtures(ctxA);
 
   ctxB = await createContext(loadConfig({
-    ...base, sqlitePath: join(dir, "b.db"), authRequired: true, bootstrapToken: BOOTSTRAP, identitySecret: SECRET,
+    ...base, sqlitePath: join(dir, "b.db"), authRequired: true, bootstrapToken: BOOTSTRAP, identitySecret: SECRET, identitySignatureStrict: false, /* R05 收尾（2026-12-05）：STRICT 默认已改为 true；本文件用 v1 签名，显式钉在兼容窗口。 */
   } as never));
   appB = await buildServer(ctxB);
   await appB.ready();

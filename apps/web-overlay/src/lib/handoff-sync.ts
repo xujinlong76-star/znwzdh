@@ -43,7 +43,7 @@ export interface VideoProgressDispatchInput {
 }
 
 /** UPSERT_VIDEO_PROGRESS 的 payload（规约层校验口径，见 lib/crdt-sync.ts）。 */
-export interface VideoProgressPayload {
+interface VideoProgressPayload {
   videoId: string
   title: string
   author?: string
@@ -56,7 +56,7 @@ export interface VideoProgressPayload {
 }
 
 /** 云端断点取舍时只读这些字段：VideoProgress 与 HandoffVideoProgress 都满足。 */
-export type RemoteProgressLike = Pick<
+type RemoteProgressLike = Pick<
   VideoProgress,
   | 'videoId'
   | 'title'
@@ -115,6 +115,7 @@ export function toHandoffVideoProgress(p: VideoProgress): HandoffVideoProgress {
   }
 }
 
+// 校验云端视频进度是否合法：视频 id/标题非空、时间戳与进度为有限数、时长大于 0、更新时间不在未来容差之外
 function isValidRemote(p: RemoteProgressLike, now: number): boolean {
   return (
     typeof p.videoId === 'string' &&
@@ -174,6 +175,7 @@ export function selectRemoteProgressToMerge(
   return out
 }
 
+// 云端视频进度按 videoId 建更新时间索引：数组与字典两种形态都支持，非法条目跳过
 function cloudUpdatedAtById(
   cloud: Readonly<Record<string, VideoProgress>> | readonly RemoteProgressLike[],
 ): Map<string, number> {

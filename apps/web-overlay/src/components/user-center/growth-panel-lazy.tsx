@@ -32,6 +32,7 @@ const GrowthPanel = dynamic(
   },
 )
 
+// 成长面板懒加载入口：按原样渲染 GrowthPanel
 export function GrowthPanelLazy() {
   return <GrowthPanel />
 }

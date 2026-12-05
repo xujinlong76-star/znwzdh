@@ -33,10 +33,13 @@ const LIST = args.has("--list");
 
 const manifest = parseManifest(readFileSync(MANIFEST, "utf8"));
 const io = {
+  // io 适配器：仓库根下相对路径是否存在。
   exists: (p) => existsSync(join(ROOT, p)),
+  // io 适配器：读仓库根下相对路径的文本内容。
   read: (p) => readFileSync(join(ROOT, p), "utf8"),
 };
 
+// 打印一条镜像计划：一致 / 待同步 / 异常，加原因清单。
 function printPlan(plan) {
   const tag = plan.status === "ok" ? "一致" : plan.status === "write" ? "待同步" : "异常";
   console.log(`  [${tag}] ${plan.name}`);

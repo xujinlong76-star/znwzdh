@@ -86,7 +86,7 @@ const SOCIAL_FAILURES_FILENAME = 'social-import-failures.txt'
 /** 「暂不分类」在 select 里的值：提交时直接省略 categoryId */
 const UNCLASSIFIED = ''
 
-export interface BookmarkImporterProps {
+interface BookmarkImporterProps {
   /** 由服务端从实时导航树派生的规范化 URL 指纹 */
   publicIndex: string[]
   /** 公共库里的真实 URL，用于生成「已收录」示例 */
@@ -255,6 +255,10 @@ function collectPreservedOverrides(report: DedupReport | null): Array<{ id: stri
     .map((item) => ({ id: item.id, fingerprint: item.fingerprint, override: item.override }))
 }
 
+/**
+ * 书签导入器：解析浏览器书签或社交平台导出文件，逐条去重、分类与勾选后批量导入收藏。
+ * @returns 书签导入面板
+ */
 export function BookmarkImporter({
   publicIndex,
   publicSampleUrls,
@@ -636,6 +640,7 @@ export function BookmarkImporter({
     setStep(1)
   }, [])
 
+  // 切换导入模式：按新模式重建默认勾选与去重报告，保留已做的逐条改判
   const changeMode = (next: ImportMode) => {
     setMode(next)
     setItems((prev) => applyMode(prev, next))
@@ -671,16 +676,19 @@ export function BookmarkImporter({
     applyItemSelection(items.map((b) => (b.id === id ? { ...b, toPrivate: !b.toPrivate } : b)))
   }
 
+  // 切换单条是否导入公开库；私有模式下无效，公开锁定条目不改
   const togglePublic = (id: string) => {
     if (mode === 'private') return
     applyItemSelection(items.map((b) => (b.id === id && !b.publicLocked ? { ...b, toPublic: !b.toPublic } : b)))
   }
 
+  // 全选 / 全不选导入私人收藏；公开模式下无效
   const setAllPrivate = (checked: boolean) => {
     if (mode === 'public') return
     applyItemSelection(items.map((b) => ({ ...b, toPrivate: checked })))
   }
 
+  // 全选 / 全不选导入公开库；私有模式下无效，公开锁定条目不改
   const setAllPublic = (checked: boolean) => {
     if (mode === 'private') return
     applyItemSelection(items.map((b) => (b.publicLocked ? b : { ...b, toPublic: checked })))
@@ -696,9 +704,11 @@ export function BookmarkImporter({
     setItems((prev) => syncStagingFromReport(next, prev))
   }
 
+  // 更新单条暂存条目的部分字段
   const patchItem = (id: string, patch: Partial<StagingItem>) =>
     setItems((prev) => prev.map((b) => (b.id === id ? { ...b, ...patch } : b)))
 
+  // 对已勾选导入的条目批量应用类目与标签
   const applyBulk = () => {
     setItems((prev) => prev.map((b) => {
       if (!b.toPrivate && !b.toPublic) return b
@@ -767,11 +777,13 @@ export function BookmarkImporter({
     const ids = new Set(filteredItems.map((b) => b.id))
     applyItemSelection(items.map((b) => (ids.has(b.id) ? { ...b, toPrivate: checked } : b)))
   }
+  // 按当前筛选结果全选 / 全不选导入公开库
   const selectFilteredPublic = (checked: boolean) => {
     if (mode === 'private') return
     const ids = new Set(filteredItems.map((b) => b.id))
     applyItemSelection(items.map((b) => (ids.has(b.id) && !b.publicLocked ? { ...b, toPublic: checked } : b)))
   }
+  // 反选当前筛选结果的公开 / 私有勾选
   const invertFiltered = () => {
     const ids = new Set(filteredItems.map((b) => b.id))
     applyItemSelection(items.map((b) => {
@@ -1261,6 +1273,7 @@ export function BookmarkImporter({
     }
   }
 
+  // 下载未导入完的待投稿清单 JSON：登录或限流窗口过后可回 /import 继续提交
   const downloadRemaining = () => {
     const hasPublic = (importResult?.remaining.length ?? 0) > 0
     const hasPrivate = (importResult?.remainingPrivate.length ?? 0) > 0
@@ -1343,6 +1356,7 @@ export function BookmarkImporter({
     if (step !== 3) return null
     const v = reportItemById.get(b.id)
     if (!v) return null
+    // 渲染一个导入模式切换按钮（带选中态与无障碍标注）
     const btn = (label: string, active: boolean, onClick: () => void, ariaLabel: string) => (
       <button key={label} type="button" aria-label={ariaLabel} aria-pressed={active} onClick={onClick}
         className={`px-2 py-0.5 rounded border text-[10px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${

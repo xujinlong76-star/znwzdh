@@ -13,6 +13,11 @@ import { resolveLlm, enrichLlmOf } from "../../llm-config.ts";
 import { callLlm } from "../../llm-usage.ts";
 import { indexSite } from "../../index-site.ts";
 
+/**
+ * 元数据刷新任务：抓取站点最新标题 / 描述 / 图标，LLM 富化受额度控制；缺 siteId 或站点不存在时抛错。
+ * @param ctx 应用上下文
+ * @param payload siteId 与是否用 LLM
+ */
 export async function handleRefetchMetadata(
   ctx: AppContext,
   payload: { siteId?: string; llm?: boolean }
@@ -57,6 +62,7 @@ export async function handleRefetchMetadata(
   }).finally(() => settleLlmQuota(ctx, hold));
 
   const stale = 30 * 86_400_000;
+  // 判定元数据是否超 30 天未更新
   const isStale = (updatedAt: number | undefined) => !updatedAt || Date.now() - updatedAt > stale;
   const patch: Record<string, unknown> = {};
   if (!site.description && enriched.description) patch.description = enriched.description;

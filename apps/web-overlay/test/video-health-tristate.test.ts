@@ -1,6 +1,97 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi, afterAll } from 'vitest'
 import { probeVideoAvailability, sweepVideoHealth } from '../src/lib/video-deadlink-sweeper'
 import type { NavigationData, NavigationSubItem } from '../src/types/navigation'
+
+/**
+ * 2026-12-05 R64/R71（W4b）：探活已改走 ssrf-guard（safeFetch/guardedFetch，
+ * node:http 直连），桩全局 fetch 再也打不到出站层。这里在模块边界把守卫换成
+ * 「转发当前全局 fetch」的薄壳：业务的状态判定仍按桩 Response 被测，SSRF 五道
+ * 防线由 ssrf-* 测试单独覆盖。
+ * 壳每次调用都读 globalThis.fetch（不用模块加载时的快照），各用例的桩才能生效；
+ * 纯 { ok, json() } 桩对象（无 arrayBuffer/body）也要能拼出 SafeFetchResult.body；
+ * 重定向按真实守卫口径模拟（仅 301/302/303/307/308 跟随，每跳调实际
+ * isHostAllowed，不合规即抛 SsrfBlockedError）。
+ */
+vi.mock('@/lib/ssrf-guard', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/ssrf-guard')>()
+  type ForwardStubResponse = {
+    ok: boolean
+    status?: number
+    headers?: Headers
+    body?: { cancel?: () => Promise<void> }
+    arrayBuffer?: () => Promise<ArrayBuffer>
+    json?: () => Promise<unknown>
+    text?: () => Promise<string>
+  }
+  async function forwardSafeBody(response: ForwardStubResponse): Promise<Uint8Array> {
+    if (typeof response.arrayBuffer === 'function') {
+      return new Uint8Array(await response.arrayBuffer())
+    }
+    if (typeof response.json === 'function') {
+      return new TextEncoder().encode(JSON.stringify(await response.json()))
+    }
+    if (typeof response.text === 'function') {
+      return new TextEncoder().encode(await response.text())
+    }
+    return new Uint8Array(0)
+  }
+  return {
+    ...actual,
+    safeFetch: async (
+      rawUrl: string,
+      options: { method?: string; headers?: Record<string, string>; signal?: AbortSignal } = {},
+    ) => {
+      const response = (await globalThis.fetch(rawUrl, {
+        method: options.method,
+        headers: options.headers,
+        signal: options.signal,
+        redirect: 'manual',
+      })) as unknown as ForwardStubResponse
+      return {
+        ok: response.ok,
+        status: response.status ?? (response.ok ? 200 : 500),
+        headers: response.headers ?? new Headers(),
+        body: await forwardSafeBody(response),
+        finalUrl: rawUrl,
+        pinnedIp: null,
+        redirects: [],
+      }
+    },
+    guardedFetch: async (
+      rawUrl: string,
+      options: { maxRedirects?: number; allowedHosts?: readonly string[]; signal?: AbortSignal } = {},
+      init: RequestInit = {},
+    ) => {
+      let current = rawUrl
+      const maxRedirects = options.maxRedirects ?? 3
+      const signal = options.signal ?? init.signal ?? undefined
+      for (let hop = 0; hop <= maxRedirects; hop++) {
+        const response = (await globalThis.fetch(current, {
+          ...init,
+          signal,
+          redirect: 'manual',
+        })) as unknown as ForwardStubResponse
+        if ([301, 302, 303, 307, 308].includes(response.status ?? 0)) {
+          const location = response.headers?.get?.('location')
+          if (!location) return { response, finalUrl: current }
+          await response.body?.cancel?.().catch(() => {})
+          if (hop >= maxRedirects) {
+            throw new actual.SsrfBlockedError(`重定向次数超过上限 (${maxRedirects})`)
+          }
+          const next = new URL(location, current)
+          const hopHost = next.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '')
+          if (!actual.isHostAllowed(hopHost, options.allowedHosts)) {
+            throw new actual.SsrfBlockedError(`主机 ${hopHost} 不在域名白名单内`)
+          }
+          current = next.toString()
+          continue
+        }
+        return { response, finalUrl: current }
+      }
+      throw new actual.SsrfBlockedError(`重定向次数超过上限 (${maxRedirects})`)
+    },
+  }
+})
 
 /**
  * 回归守卫：探活必须是三态（healthy / dead / unverified），且「不可判定」不删内容。
@@ -39,6 +130,12 @@ function navData(items: NavigationSubItem[]): NavigationData {
     navigationItems: [{ id: 'cat1', title: '分类一', enabled: true, items, subCategories: [] }],
   } as NavigationData
 }
+
+// mock 卫生兜底：isolate:false 下同 worker 的后续文件会看到本文件留下的
+// 跨模块 mock 与 process.env 改写，这里统一清掉。
+afterAll(() => {
+  vi.resetModules();
+});
 
 describe('probeVideoAvailability — 三态判定', () => {
   it('超时/网络中断 → unverified（不是 dead）', async () => {

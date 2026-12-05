@@ -23,6 +23,10 @@ interface StoredWorkspaceState {
   boards: Board[]
 }
 
+/**
+ * 多看板布局 Hook：维护看板列表、当前看板、编辑态与撤销/重做栈，自动从存储加载并跨标签同步。
+ * @returns 看板、当前看板 id、编辑态、初始化完成标志与看板操作方法
+ */
 export function useModularLayout() {
   const [boards, setBoards] = useState<Board[]>([])
   const [activeBoardId, setActiveBoardId] = useState<string>('default')
@@ -158,6 +162,7 @@ export function useModularLayout() {
   // 外部写入时派发，重新加载也不会再派发，因此不会形成循环。
   useEffect(() => {
     if (!initialized) return
+    // 从存储加载工作台：外部更新回调，加载成功才更新 state
     const handleExternalUpdate = () => {
       const loaded = loadWorkspaceFromStorage()
       if (!loaded) return
@@ -165,6 +170,7 @@ export function useModularLayout() {
       setBoards(loaded.boards)
       setActiveBoardId(loaded.activeBoardId)
     }
+    // storage 事件回调：工作台存储键变化时重新加载
     const onStorage = (e: StorageEvent) => {
       if (e.key === STORAGE_KEY) handleExternalUpdate()
     }

@@ -9,7 +9,7 @@ import { SiteFavicon } from '@/components/site-favicon'
 import { safeHref } from '@/lib/safe-url'
 import { cn } from '@/lib/utils'
 
-export interface BentoFolderCardProps {
+interface BentoFolderCardProps {
   folder: FolderItemNode
   containerId: string
   sites: NavigationSubItem[]
@@ -50,6 +50,7 @@ export function BentoFolderCard({
 
   useEffect(() => {
     if (!open) return
+    // 文件夹浮层内按 Esc 关闭
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
@@ -61,6 +62,7 @@ export function BentoFolderCard({
     return () => window.removeEventListener('keydown', onKeyDown, true)
   }, [open])
 
+  // 提交文件夹重命名：改动过才回调，空或未改时恢复原标题
   const commitRename = () => {
     const clean = titleDraft.trim()
     if (clean && clean !== folder.title) {

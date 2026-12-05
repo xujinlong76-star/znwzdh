@@ -153,6 +153,12 @@ async function loadActiveSites(): Promise<SiteRef[] | null> {
   return out
 }
 
+/**
+ * 全站 sitemap：静态页 + 站点/标签/分类/合集/场景/插件/作者。
+ *
+ * 数据来源：六路并行取数（插件、站点、标签、分类、合集、场景）；
+ * 四路内容数据全线失败时抛错，保留上次生成的好版本。
+ */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const origin = await siteOrigin()
   if (!origin) return []

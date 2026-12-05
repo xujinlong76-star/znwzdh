@@ -60,6 +60,7 @@ export interface ClickReconcileSummary {
 
 export const CLICK_RECONCILE_TOP_GAPS = 20;
 
+// 非正数与非法值归零：对账口径里负数 / NaN 都按 0 计
 function safeInt(value: unknown): number {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;

@@ -23,6 +23,11 @@ export const MANIFEST_NAME = ".navhub-hooks.json";
 /** 安装脚本生成的四个文件；顺序用于输出 */
 export const HOOK_FILES = ["pre-commit", "pre-push", "navhub-precommit-tests.mjs", "navhub-hook-node.sh"];
 
+/**
+ * 算文件的 sha256。
+ * @param path 文件路径
+ * @returns 十六进制摘要
+ */
 export function sha256File(path) {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
 }

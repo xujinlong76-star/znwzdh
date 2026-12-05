@@ -34,6 +34,7 @@ import { chapterStartSec, type NavigationData, type NavigationSubItem } from '@/
 
 export const revalidate = 300
 
+// 视频详情页不预渲染静态参数（按需生成）。
 export async function generateStaticParams() {
   return []
 }
@@ -89,6 +90,12 @@ function matchInCategory(cat: NavigationData["navigationItems"][number], safeId:
   return null
 }
 
+/**
+ * 按标识定位视频上下文（条目 + 分类 + 相关视频）。
+ *
+ * @param rawId 路由 id（id / seoSlug / bvid / videoId 均可）
+ * @returns 匹配到的视频上下文；数据降级时查无此条抛错延迟定性 404
+ */
 async function loadVideoContext(rawId: string): Promise<MatchedVideoContext | null> {
   const safeId = safeDecodeParam(rawId)
   if (!safeId) return null
@@ -125,6 +132,7 @@ async function loadVideoContext(rawId: string): Promise<MatchedVideoContext | nu
   return null
 }
 
+// 判断视频条目是否匹配目标标识（id / seoSlug / bvid / videoId）。
 function matchesVideoIdentifier(item: NavigationSubItem, target: string): boolean {
   if (!item) return false
   if (item.id === target) return true
@@ -136,6 +144,7 @@ function matchesVideoIdentifier(item: NavigationSubItem, target: string): boolea
   return false
 }
 
+// 视频时长格式化为 H:MM:SS 或 MM:SS；缺失/非法/负数返回「未知」。
 function formatDurationHuman(seconds?: number): string {
   // 无时长数据不编造：缺失/非法/负数显示「未知」，0 是合法的章节起点。
   if (seconds === undefined || seconds === null || Number.isNaN(seconds) || seconds < 0) return '未知'
@@ -162,6 +171,11 @@ function formatPublishedAt(value: string | number): string {
   return Number.isNaN(d.getTime()) ? String(value) : d.toISOString().slice(0, 10)
 }
 
+/**
+ * 视频详情页元信息：标题与描述取自视频 SEO 配置或条目本身。
+ *
+ * 数据来源：loadVideoContext；查无此条给「未找到」兜底且不收录。
+ */
 export async function generateMetadata({
   params,
 }: {
@@ -205,6 +219,11 @@ export async function generateMetadata({
   }
 }
 
+/**
+ * 视频详情服务端页：播放器、章节与 VideoObject 结构化数据。
+ *
+ * 数据来源：loadVideoContext；查无此条 404。
+ */
 export default async function VideoSeoDetailPage({
   params,
 }: {

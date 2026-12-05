@@ -63,6 +63,7 @@ export interface CategoryHealthNode {
   sites: number;
 }
 
+// 是否为“未分类”节点（按 id 或 slug 判定）
 function isUncategorized(c: Pick<CategoryHealthNode, "id" | "slug">): boolean {
   return c.id === UNCATEGORIZED_CATEGORY_ID || c.slug === UNCATEGORIZED_SLUG;
 }
@@ -490,6 +491,7 @@ export function auditSiteCategorization(
   return proposals;
 }
 
+// 分类匹配打分：文本命中关键词数（<2 字的关键词不计）
 function scoreCategoryMatch(text: string, keywords: string[]): number {
   let score = 0;
   for (const kw of keywords) {

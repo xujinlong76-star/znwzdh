@@ -131,6 +131,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   }
 }
 
+/**
+ * 标签详情服务端页：该标签下的站点列表与相关标签。
+ *
+ * 数据来源：loadTagPage；同义词旧 slug 308 到规范页，0 命中 404。
+ */
 export default async function TagDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug)

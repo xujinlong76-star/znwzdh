@@ -51,7 +51,7 @@ export interface SmartCollectionItem {
   folderId?: string | null
 }
 
-export type SmartCollectionReasonKind = 'semantic' | 'tag' | 'mixed'
+type SmartCollectionReasonKind = 'semantic' | 'tag' | 'mixed'
 
 export interface SuggestedCollection {
   /** 确定性 id：成员 siteId 排序后哈希——同一批成员在任何一次分析里都是同一个 id，忽略才持久有效 */
@@ -312,6 +312,11 @@ export function parseDismissedIds(raw: string | null): string[] {
   return parsed.filter((id): id is string => typeof id === 'string' && id.length > 0)
 }
 
+/**
+ * 把已忽略的合集 id 序列化为去重后的 JSON 字符串（存 localStorage 用）。
+ * @param ids 已忽略的合集 id 列表
+ * @returns JSON 数组字符串
+ */
 export function serializeDismissedIds(ids: readonly string[]): string {
   return JSON.stringify([...new Set(ids)])
 }

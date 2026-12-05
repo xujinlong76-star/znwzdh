@@ -17,6 +17,9 @@ import Link from 'next/link'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Button } from '@/registry/new-york/ui/button'
 
+/**
+ * 简报空态：标题、原因、下一步与一个操作按钮。
+ */
 export default function BriefEmptyState({
   title,
   why,

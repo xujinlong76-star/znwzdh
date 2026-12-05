@@ -14,11 +14,16 @@ export const UNCATEGORIZED_CATEGORY_ID = 'cat-uncategorized'
 /** UUID 形态：老链接 `/category/{uuid}` 要 301 到 slug 形态 */
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-export interface CategoryUrlRef {
+interface CategoryUrlRef {
   id: string
   slug?: string | null
 }
 
+/**
+ * 判断类目引用是否为 UUID 形态（类目 URL 段用 UUID 而不用 slug 时）。
+ * @param ref 待判断的类目引用
+ * @returns 符合 UUID 形状返回 true，否则返回 false
+ */
 export function isCategoryUuidRef(ref: string): boolean {
   return UUID_SHAPE.test((ref ?? '').trim())
 }

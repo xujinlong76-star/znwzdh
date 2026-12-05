@@ -9,6 +9,7 @@ import {identityTrusted, resolveCanonicalIdentity, requestIdentityOf, userDomain
 
 import type { AppContext } from "../context.ts";
 
+// 注册保险库路由：保险库同步拉取 / 推送（登录用户，端到端加密）
 export const vaultRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

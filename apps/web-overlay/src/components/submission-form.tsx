@@ -34,6 +34,13 @@ interface SubmissionFormProps {
     initialUrl?: string
 }
 
+/**
+ * 站点投稿表单：标题、网址、描述与分类，支持 AI 自动填充。
+ * @param categoryOptions 分类选项
+ * @param initialTitle 初始标题
+ * @param initialUrl 初始网址
+ * @returns 站点投稿表单
+ */
 export function SubmissionForm({ categoryOptions, initialTitle, initialUrl }: SubmissionFormProps) {
     const [formData, setFormData] = useState<SubmissionData>({
         title: initialTitle ?? '',
@@ -65,6 +72,7 @@ export function SubmissionForm({ categoryOptions, initialTitle, initialUrl }: Su
     // 当前最新 URL：用户改 URL 后、防抖新请求发出前的窗口内，旧响应也必须丢弃
     const latestUrlRef = useRef('')
 
+    // AI 自动填充：按网址识别站点信息；并发时靠序号保证只有最新结果落地
     const handleAiPrefill = async () => {
         const targetUrl = formData.url.trim()
         if (!targetUrl) return
@@ -188,6 +196,7 @@ export function SubmissionForm({ categoryOptions, initialTitle, initialUrl }: Su
         }
     }, [formData.category, categoryOptions])
 
+    // 提交投稿：调 /api/submissions
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
         setIsSubmitting(true)

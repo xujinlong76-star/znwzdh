@@ -202,6 +202,18 @@ function HealthSparkline({ checks }: { checks: HealthCheckPoint[] }) {
   )
 }
 
+/**
+ * 站点详情页：站点信息、相关站点、对比挑选与举报。
+ * @param id 站点 id
+ * @param initialSite 服务端直出的站点
+ * @param initialRelated 初始相关站点
+ * @param category 所属分类
+ * @param canLinkCategory 是否可链到分类
+ * @param categoryCount 分类下站点数
+ * @param relatedScope 相关范围
+ * @param relatedLabel 相关区标签
+ * @returns 站点详情页
+ */
 export function SiteDetailView({
   id,
   initialSite = null,
@@ -262,6 +274,7 @@ export function SiteDetailView({
   const [reportSubmitting, setReportSubmitting] = useState(false)
   const [reportError, setReportError] = useState<string | null>(null)
 
+  // 复制站点引用 Markdown：标题链接 + 简介
   const handleCopyMarkdown = async () => {
     if (!site?.url || !site?.title) return
     const desc = site.description ? ` - ${site.description.trim()}` : ''
@@ -272,6 +285,7 @@ export function SiteDetailView({
   const [notice, setNotice] = useState<DegradeNotice | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
 
+  // 触发站点数据重载：reloadToken +1
   const reload = () => setReloadToken((n) => n + 1)
 
   const [relatedVideos, setRelatedVideos] = useState<any[]>([])
@@ -301,6 +315,7 @@ export function SiteDetailView({
   const [livePing, setLivePing] = useState<PingResult | null>(null)
   const [pinging, setPinging] = useState(false)
 
+  // 测站点实时延迟：进行中重复点击忽略
   const handleLivePing = async () => {
     if (!site?.url || pinging) return
     setPinging(true)
@@ -312,6 +327,7 @@ export function SiteDetailView({
     }
   }
 
+  // 复制站点地址：只有真的写入成功才显示「已复制」
   const handleCopyUrl = async () => {
     if (!site?.url) return
     // 只有真的写入成功才显示「已复制」；失败要看得见（见 lib/clipboard.ts）
@@ -513,17 +529,20 @@ export function SiteDetailView({
   /** 相关区候选：服务端相关区 ∪ 共享标签 /similar，按序去重、排除本站 */
   const relatedCandidates = mergeCompareCandidates(id, initialRelated, similarByTags)
 
+  // 勾选 / 取消对比候选：超上限时提示原因
   const handleToggleComparePick = (candidateId: string) => {
     const result = toggleComparePick(comparePicked, candidateId, MAX_COMPARE_PICKS)
     setComparePicked(result.picked)
     setComparePickNote(result.blocked ? result.message : null)
   }
 
+  // 去对比页：未选任何候选不跳转
   const handleGoCompare = () => {
     if (comparePicked.length === 0) return
     router.push(buildCompareHref([id, ...comparePicked]))
   }
 
+  // 平滑滚到相关站点区
   const scrollToRelated = () => {
     document.getElementById('related-sites-heading')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
@@ -603,6 +622,7 @@ export function SiteDetailView({
     setReportOpen(true)
   }
 
+  // 勾选 / 取消举报类型
   const toggleReportKind = (kind: SiteReportKind) => {
     setReportKinds((prev) =>
       prev.includes(kind) ? prev.filter((k) => k !== kind) : [...prev, kind],

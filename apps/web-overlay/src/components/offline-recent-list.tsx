@@ -33,6 +33,7 @@ export function OfflineRecentList({ query = "" }: { query?: string }) {
     }
   }, [])
 
+  // 清空离线最近访问记录（本机与界面同步清空）
   const clear = async () => {
     await clearOfflineVisits()
     setVisits([])

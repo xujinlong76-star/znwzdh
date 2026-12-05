@@ -76,16 +76,15 @@ GET /api/rank/similar/{siteId}
 GET /api/ready
 GET /api/recipes
 GET /api/relations/types
-# 搜索热词：只读聚合，词库实时变化且未登记响应契约（与 search/linucb 同口径）
+# 搜索热词：只读聚合，词库实时变化且未登记响应契约
 # 相似站点/联想（similar 子系统，2026-11-24 并行批次在途）：只读召回接口，响应随该子系统一起定型，
-# 与 search/linucb 同口径暂不登记响应契约；子系统落地时随其批次补绑定并从本清单删除。
+# 暂不登记响应契约；子系统落地时随其批次补绑定并从本清单删除。
 GET /api/similar/lookup
 HEAD /api/similar/lookup
 GET /api/similar/suggestions
 HEAD /api/similar/suggestions
 GET /api/sites/{id}/similar-insights
 HEAD /api/sites/{id}/similar-insights
-GET /api/search/linucb
 GET /api/shortlinks/{code}
 GET /api/sites/duplicates
 GET /api/sites/{id}/archive
@@ -194,6 +193,9 @@ HEAD /api/me/visits
 # GET /api/me/wanted 已绑定 MeWantedSearchesListResponse；HEAD 由 Fastify 自动生成，仍无契约
 HEAD /api/me/wanted
 HEAD /api/metrics
+# GET /api/news 与 /api/news/{id} 已绑定契约；HEAD 由 Fastify 自动生成，仍无契约
+HEAD /api/news
+HEAD /api/news/{id}
 HEAD /api/openapi.json
 HEAD /api/plugins
 HEAD /api/plugins/author/{key}
@@ -236,7 +238,6 @@ HEAD /api/search
 HEAD /api/search-history
 # HEAD /api/search/hotwords：与 GET 同一处理器，未登记契约的基线同步保留
 HEAD /api/search/hotwords
-HEAD /api/search/linucb
 HEAD /api/shortlinks/{code}
 HEAD /api/sites
 HEAD /api/sites/duplicates

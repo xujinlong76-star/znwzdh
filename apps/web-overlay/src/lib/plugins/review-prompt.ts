@@ -26,6 +26,11 @@ export function pluginReviewUrl(slug: string): string {
   return `/marketplace/${encodeURIComponent(slug)}?tab=reviews`
 }
 
+/**
+ * 该插件的评价提示是否已展示过（localStorage 里有标记即为已展示）。
+ * @param slug 插件标识
+ * @returns 已展示返回 true；服务端渲染或存储受限时按未展示处理
+ */
 export function hasReviewPromptBeenShown(slug: string): boolean {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return false
@@ -36,6 +41,11 @@ export function hasReviewPromptBeenShown(slug: string): boolean {
   }
 }
 
+/**
+ * 把该插件标记为已展示过评价提示（写入 localStorage）。
+ * @param slug 插件标识
+ * @returns 无返回值；服务端渲染或存储受限时静默跳过
+ */
 export function markReviewPromptShown(slug: string): void {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return
@@ -58,6 +68,7 @@ export function takeReviewPromptAction(slug: string): {
   markReviewPromptShown(slug)
   return {
     label: REVIEW_PROMPT_ACTION_LABEL,
+    // 点击后校验评价页链接并跳转（不安全值直接不导航）
     onClick: () => {
       // 站内相对路径也要过闸：pluginReviewUrl 只在 `/marketplace/${encodeURIComponent(slug)}?tab=reviews`
       // 一个构造点生成（slug 已编码），再经 safeHref 校验一次，不安全值落到 '' 直接不导航。

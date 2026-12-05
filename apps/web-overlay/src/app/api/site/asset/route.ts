@@ -24,6 +24,10 @@ const ASSET_DIR = 'src/navsphere/content/assets'
 
 const NO_STORE = { 'cache-control': 'no-store' }
 
+/**
+ * POST /api/site/asset：上传站点资产（Logo/图标等），按内容哈希命名写仓库。
+ * 须管理员身份。
+ */
 export async function POST(request: Request) {
   try {
     const authCheck = await verifyAdminSession()
@@ -64,9 +68,12 @@ export async function POST(request: Request) {
     if (error instanceof SiteAssetValidationError) {
       return NextResponse.json({ error: error.message }, { status: error.status, headers: NO_STORE })
     }
-    console.error('Failed to upload site asset:', error)
+    // R30：5xx 一律只回通用文案 + requestId；err.message 只进服务端日志
+    //（内部异常文案可能携带文件路径、上游细节，不得原样出站）。
+    const requestId = globalThis.crypto.randomUUID()
+    console.error(`Failed to upload site asset [${requestId}]:`, error)
     return NextResponse.json(
-      { error: '上传失败：' + (error instanceof Error ? error.message : String(error)) },
+      { error: '上传失败，请稍后重试', requestId },
       { status: 500, headers: NO_STORE },
     )
   }

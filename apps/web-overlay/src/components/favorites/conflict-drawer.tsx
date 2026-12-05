@@ -34,6 +34,7 @@ function renderValue(v: unknown): string {
   return String(v)
 }
 
+// 毫秒时间戳转相对时间（刚刚 / N 分钟前 / N 小时前 / N 天前）
 function formatRelative(ms: number, now = Date.now()): string {
   const diff = Math.max(0, now - ms)
   const min = Math.floor(diff / 60000)
@@ -44,7 +45,7 @@ function formatRelative(ms: number, now = Date.now()): string {
   return `${Math.floor(hour / 24)} 天前`
 }
 
-export interface ConflictDrawerProps {
+interface ConflictDrawerProps {
   conflicts: readonly SyncConflictItem[]
   onResolve: (conflictId: string, resolution: ConflictResolution) => void
   onClose: () => void
@@ -52,6 +53,14 @@ export interface ConflictDrawerProps {
   onUnconfirmedChange?: (has: boolean) => void
 }
 
+/**
+ * 收藏冲突裁决抽屉：列出本机与服务端冲突项，逐条或批量裁决；打开即视为有未确认选择（离开提醒）。
+ * @param conflicts 待裁决冲突列表
+ * @param onResolve 裁决回调
+ * @param onClose 关闭回调
+ * @param onUnconfirmedChange 未确认选择变化回调（用于离开提醒）
+ * @returns 冲突抽屉；无冲突时返回 null
+ */
 export function ConflictDrawer({ conflicts, onResolve, onClose, onUnconfirmedChange }: ConflictDrawerProps) {
   /**
    * 抽屉打开即视为「有未确认的裁决选择」——这正是唯一该触发离开提醒的场景。

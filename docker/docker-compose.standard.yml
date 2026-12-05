@@ -102,12 +102,16 @@ services:
       NAVHUB_BOOTSTRAP_TOKEN: ${NAVHUB_BOOTSTRAP_TOKEN:-}
       NAVHUB_ADMIN_TOKEN: ${NAVHUB_ADMIN_TOKEN:-}
       NAVHUB_ALLOW_INSECURE_LOCALHOST: ${NAVHUB_ALLOW_INSECURE_LOCALHOST:-0}
+      # R04（2026-12-05 安全审计收尾）：生产开放模式的单一显式开关；置 1 即同时
+      # 承认回环开放模式与无签名身份，替代上面两项旧开关（旧开关仍透传，仅为兼容存量部署）。
+      NAVHUB_ALLOW_OPEN_MODE: ${NAVHUB_ALLOW_OPEN_MODE:-0}
       NAVHUB_IDENTITY_SECRET: ${NAVHUB_IDENTITY_SECRET:-}
       # 与 api 同一道生产身份签名总闸（语义见 api 服务）；standard 模式漏透传
       # 会导致内网开放模式无法显式 opt-out，只能改 compose 本身。
       NAVHUB_ALLOW_UNSIGNED_IDENTITY: ${NAVHUB_ALLOW_UNSIGNED_IDENTITY:-0}
       # 与 api 同值（C-1 严格签名模式 / C-4 cron 凭据）
-      NAVHUB_IDENTITY_SIGNATURE_STRICT: ${NAVHUB_IDENTITY_SIGNATURE_STRICT:-0}
+      # R05（2026-12-05 安全审计收尾）：默认 1 = 只认 v2/v3 签名；与 lite 的 api 服务同口径。
+      NAVHUB_IDENTITY_SIGNATURE_STRICT: ${NAVHUB_IDENTITY_SIGNATURE_STRICT:-1}
       CRON_SECRET: ${CRON_SECRET:-}
       # 限流豁免凭据（standard 模式同样要有，否则 web 侧 SSR 取数会撞 300/min 桶）
       NAVHUB_INTERNAL_TOKEN: ${NAVHUB_INTERNAL_TOKEN:-}

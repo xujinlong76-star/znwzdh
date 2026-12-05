@@ -19,6 +19,14 @@ interface VideoKaraokeSubtitlesProps {
   className?: string
 }
 
+/**
+ * 视频卡拉 OK 字幕：按当前秒数高亮双语字幕行。
+ * @param transcript 字幕
+ * @param currentSec 当前秒数
+ * @param mode 字幕模式（默认 bilingual）
+ * @param className 追加类名
+ * @returns 卡拉 OK 字幕
+ */
 export function VideoKaraokeSubtitles({
   transcript,
   currentSec,

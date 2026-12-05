@@ -67,6 +67,7 @@ export const L1_MAX_DISPLACEMENT = 2;
 export function hysteresisOrder(currentOrder, aggregates, pinnedLast = PINNED_LAST_ROOT, maxDisplacement = L1_MAX_DISPLACEMENT) {
   const order = currentOrder.filter((slug) => slug !== pinnedLast);
   const anchor = new Map(order.map((slug, i) => [slug, i]));
+  // 判断把某根移到 nextIndex 是否在最大位移上限内（滞回约束）
   const withinCap = (slug, nextIndex) => Math.abs(nextIndex - anchor.get(slug)) <= maxDisplacement;
   const swaps = [];
   let moved = true;
@@ -112,6 +113,13 @@ export function parseRegistry(text) {
   return roots;
 }
 
+/**
+ * 按热度聚合分生成分类排序提案：叶内按聚合分降序，根序用滞回排序防抖动。
+ * @param navDoc 导航文档
+ * @param popData 热度数据
+ * @param registryRoots 注册表里的根分类
+ * @returns 提案对象（含根序、叶序、sort 提案与交换记录）
+ */
 export function buildProposal({ navDoc, popData, registryRoots }) {
   const scoreById = new Map(popData.entries.map((e) => [e.id, e.score]));
   const registryBySlug = new Map(registryRoots.map((r) => [r.slug, r]));
@@ -233,6 +241,7 @@ export function buildProposal({ navDoc, popData, registryRoots }) {
   };
 }
 
+// 把排序提案渲染成 Markdown 报告：根序表、叶序表与回填方案
 function renderMarkdown(p) {
   const lines = [];
   lines.push("# 分类聚合序提案（方案 A 生成器产出）");
@@ -274,6 +283,10 @@ function renderMarkdown(p) {
   return lines.join("\n");
 }
 
+/**
+ * 入口：读导航文档、热度数据与注册表，生成排序提案 JSON 与 Markdown 写到输出目录。
+ * 只写提案输出目录，不改源数据。
+ */
 function main(argv) {
   let outDir = join(ROOT, "..", "verify-logs", "category-popularity-1201", "impl");
   for (let i = 0; i < argv.length; i++) if (argv[i] === "--out") outDir = argv[++i];

@@ -17,6 +17,7 @@ import { resolvePinyinPro } from './lib.mjs';
 
 export const PINYIN_FIXES = {}; // W5 owns the real list; reference starts empty by design.
 
+// 去声调：NFD 分解后去掉变音符号，ü 转 u
 function detone(s) {
   return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ü/g, 'u');
 }
@@ -25,6 +26,7 @@ function detone(s) {
 export function makePinyinImpl(pinyinPro, customFixes = PINYIN_FIXES) {
   const { pinyin, customPinyin } = pinyinPro;
 
+  // 应用自定义拼音修正表：逐词注册，失败只告警
   function applyCustomPinyinFixes() {
     for (const [word, py] of Object.entries(customFixes)) {
       try { customPinyin(word, py); } catch (e) { console.warn(`customPinyin(${word}) failed: ${e.message}`); }
@@ -46,10 +48,12 @@ export function makePinyinImpl(pinyinPro, customFixes = PINYIN_FIXES) {
     return { pyFull, pyFirst, polyphonic };
   }
 
+  // 判断查询是否为合法拉丁查询（仅小写字母、数字与空格）
   function isLatinQuery(query) {
     return /^[a-z0-9 ]+$/.test(query.trim().toLowerCase());
   }
 
+  // 给单个查询词打分：全拼/首字母精确 1.0，前缀与包含按位置给 0.6–0.9，多音字另算
   function tokenScore(token, keys) {
     if (token === keys.pyFull || token === keys.pyFirst) return 1.0;
     let best = 0;
@@ -64,6 +68,7 @@ export function makePinyinImpl(pinyinPro, customFixes = PINYIN_FIXES) {
     return best;
   }
 
+  // 拼音匹配：非拉丁查询返回 0，多词取各词分数乘积，任一词 0 分则整体 0
   function matchPinyin(query, keys) {
     if (!isLatinQuery(query)) return 0;
     const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);

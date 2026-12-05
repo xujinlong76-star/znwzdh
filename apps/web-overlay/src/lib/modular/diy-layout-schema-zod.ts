@@ -153,6 +153,11 @@ export const LayoutSchema = z.object({
   updatedAt: z.number().optional(),
 })
 
+/**
+ * 清洗 DIY 布局导入：先剥危险键、拒循环引用；v1 信封须认版本，旧裸配置永久可读；未知小组件类型丢弃并记账。
+ * @param raw 待清洗的原始配置
+ * @returns 清洗结果（ok、配置、格式、丢弃台账与提示）
+ */
 export function sanitizeDiyLayoutInput(raw: unknown): DiyLayoutSanitizeResult {
   const empty: Omit<DiyLayoutSanitizeResult, 'ok' | 'error'> = {
     config: undefined,

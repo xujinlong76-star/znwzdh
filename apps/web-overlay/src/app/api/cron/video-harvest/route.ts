@@ -31,10 +31,15 @@ export async function GET(request: Request) {
   return handleCronTrigger(request)
 }
 
+/**
+ * POST /api/cron/video-harvest：定时触发视频采集与轮换。
+ * 须 cron 密钥；mode 可选 hybrid/policy/autonomous。
+ */
 export async function POST(request: Request) {
   return handleCronTrigger(request)
 }
 
+// 校验 cron 密钥后按 mode 跑策略采集与/或自主采集
 async function handleCronTrigger(request: Request) {
   const auth = requireCronSecret(request)
   if (!auth.ok) {

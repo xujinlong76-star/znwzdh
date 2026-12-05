@@ -46,6 +46,7 @@ type ComparisonSnapshotShareRow = {
   updated_at: number;
 };
 
+/** 数据库行转对照分享记录：published_fields / json 解析成数组与投影副本。 */
 function rowToShare(row: ComparisonSnapshotShareRow): ComparisonSnapshotShare {
   return {
     id: row.id,
@@ -64,6 +65,7 @@ function rowToShare(row: ComparisonSnapshotShareRow): ComparisonSnapshotShare {
 export type PublishedComparisonItem = Pick<SiteComparisonItem, "siteId" | "title" | "url"> &
   Partial<Pick<SiteComparisonItem, "pricing" | "price" | "platform" | "form" | "maintenance">>;
 
+/** 新建对照分享：初始 published，保存后读回失败抛错。 */
 export async function createComparisonSnapshotShare(
   repo: Repository,
   input: {
@@ -95,6 +97,7 @@ export async function createComparisonSnapshotShare(
   return saved;
 }
 
+// 按 id 取对照分享；找不到返回 null
 export async function getComparisonSnapshotShareById(
   repo: Repository,
   id: string,
@@ -105,6 +108,7 @@ export async function getComparisonSnapshotShareById(
   return row ? rowToShare(row) : null;
 }
 
+// 按 slug 取对照分享；找不到返回 null
 export async function getComparisonSnapshotShareBySlug(
   repo: Repository,
   slug: string,
@@ -125,6 +129,7 @@ export async function getPublishedComparisonSnapshotShareBySlug(
   return share;
 }
 
+// 按快照 id 取对照分享；找不到返回 null
 export async function getComparisonSnapshotShareBySnapshotId(
   repo: Repository,
   snapshotId: string,

@@ -14,6 +14,7 @@ const LS_FALLBACK_KEY = 'devops_video_offline_cache_v1'
 const memoryStore = new Map<string, NavigationSubItem>()
 const memoryLastSynced: string | null = null
 
+// 取当前环境的 IndexedDB：服务端渲染或不支持时返回 null
 function getIndexedDB(): IDBFactory | null {
   if (typeof window !== 'undefined' && window.indexedDB) {
     return window.indexedDB
@@ -21,6 +22,7 @@ function getIndexedDB(): IDBFactory | null {
   return null
 }
 
+// 取当前环境的 localStorage：优先 window，缺失时用 globalThis 上的
 function getLocalStorage(): Storage | null {
   if (typeof window !== 'undefined' && window.localStorage) {
     return window.localStorage
@@ -31,6 +33,7 @@ function getLocalStorage(): Storage | null {
   return null
 }
 
+// 打开离线视频 IndexedDB：建库时建视频与元数据两张表，不支持时拒绝
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const idb = getIndexedDB()
@@ -76,6 +79,7 @@ function lsSave(item: NavigationSubItem): void {
   }
 }
 
+// localStorage 兜底取一条离线视频：先查内存缓存，再查存储，失败返回 null
 function lsGet(id: string): NavigationSubItem | null {
   if (memoryStore.has(id)) return memoryStore.get(id)!
   const ls = getLocalStorage()
@@ -91,6 +95,7 @@ function lsGet(id: string): NavigationSubItem | null {
   }
 }
 
+// localStorage 兜底列出离线视频：读不到时用内存缓存兜底
 function lsList(): NavigationSubItem[] {
   const ls = getLocalStorage()
   if (!ls) return Array.from(memoryStore.values())
@@ -104,6 +109,7 @@ function lsList(): NavigationSubItem[] {
   }
 }
 
+// localStorage 兜底删除一条离线视频：内存与存储同时删
 function lsRemove(id: string): void {
   memoryStore.delete(id)
   const ls = getLocalStorage()
@@ -119,6 +125,7 @@ function lsRemove(id: string): void {
   }
 }
 
+// localStorage 兜底清空离线视频：内存清空并删存储键与时间戳键
 function lsClear(): void {
   memoryStore.clear()
   const ls = getLocalStorage()
@@ -203,6 +210,10 @@ function invalidateOfflineIdSet(): void {
 }
 let _offlineFetchPromise: Promise<Set<string>> | null = null
 
+/**
+ * 取离线视频 id 集合：缓存命中直接返回，在途请求复用同一 Promise，失败时缓存空集。
+ * @returns 离线视频 id 集合
+ */
 export async function getOfflineVideoIdSet(): Promise<Set<string>> {
   if (_offlineIdSet) return _offlineIdSet
   if (_offlineFetchPromise) return _offlineFetchPromise
@@ -222,6 +233,11 @@ export async function getOfflineVideoIdSet(): Promise<Set<string>> {
   return _offlineFetchPromise
 }
 
+/**
+ * 判断视频是否已离线缓存：查 id 集合，异常返回 false。
+ * @param id 视频 id
+ * @returns 是否已离线
+ */
 export async function isOfflineVideo(id: string): Promise<boolean> {
   try {
     const set = await getOfflineVideoIdSet()

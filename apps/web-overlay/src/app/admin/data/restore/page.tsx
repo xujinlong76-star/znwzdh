@@ -23,6 +23,7 @@ const RestoreBackupImpl = dynamic(() => import('./page.impl').then((mod) => mod.
   ),
 })
 
+// 冷备恢复页入口：实际表单在 ./page.impl，首屏只留骨架
 export default function RestoreBackupPage() {
   return <RestoreBackupImpl />
 }

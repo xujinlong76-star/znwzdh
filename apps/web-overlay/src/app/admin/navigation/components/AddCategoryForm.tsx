@@ -20,6 +20,9 @@ const AddCategoryFormImpl = dynamic(
   },
 )
 
+/**
+ * 添加/编辑导航分类表单：实际实现在 ./AddCategoryForm.impl。
+ */
 export function AddCategoryForm(props: AddCategoryFormProps) {
   return <AddCategoryFormImpl {...props} />
 }

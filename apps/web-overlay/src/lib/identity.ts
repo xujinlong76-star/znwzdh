@@ -54,6 +54,7 @@ export function isLoggedIn(): boolean {
   }
 }
 
+// 保存登录用户 id 到本机：匿名 id（anon- 开头）绝不能写进 userId 键，否则会被误当登录身份
 export function setIdentity(userId: string): void {
   const value = userId.trim()
   // 匿名 id 绝不能写进 userId 键：那会让 getIdentity() 把匿名身份误当登录身份，
@@ -75,6 +76,7 @@ export function clearIdentity(): void {
   }
 }
 
+// 生成随机 id：优先 crypto.randomUUID，不支持时用随机串 + 时间戳拼
 function randomId(): string {
   const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
   if (c?.randomUUID) return c.randomUUID()

@@ -13,6 +13,10 @@
  */
 export const runtime = 'nodejs'
 
+/**
+ * Next.js instrumentation 入口：仅 Node 生产环境启动视频健康巡检调度与事件循环看门狗。
+ * Edge/构建期直接返回；动态 import 避免巡检链被编进 Edge Instrumentation。
+ */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return
   if (process.env.NODE_ENV !== 'production') return

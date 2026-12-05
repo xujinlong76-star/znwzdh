@@ -24,12 +24,23 @@ export function isSceneFavoritesStorageEventKey(key: string | null): boolean {
   return key === null || key === SCENE_FAVORITES_KEY
 }
 
+/**
+ * 切换场景收藏 id：已收藏则移除，未收藏则追加；空 id 原样返回。
+ * @param list 当前收藏 id 列表
+ * @param sceneId 场景 id
+ * @returns 更新后的收藏 id 列表
+ */
 export function toggleFavoriteId(list: readonly string[], sceneId: string): string[] {
   const id = sceneId.trim()
   if (!id) return [...list]
   return list.includes(id) ? list.filter((x) => x !== id) : [...list, id]
 }
 
+/**
+ * 解析本地存储的收藏 id 列表：解析失败或空值返回空数组。
+ * @param raw 存储原始字符串
+ * @returns 收藏 id 列表
+ */
 export function parseFavoriteIds(raw: string | null | undefined): string[] {
   if (!raw) return []
   try {
@@ -51,6 +62,7 @@ export function normalizeFavoriteIds(parsed: unknown): string[] {
   return [...seen]
 }
 
+// 取本地存储：服务端渲染或存储不可用时返回 null
 function storageOf(): Storage | null {
   try {
     if (typeof window === 'undefined') return null
@@ -60,6 +72,7 @@ function storageOf(): Storage | null {
   }
 }
 
+// 读场景收藏 id 列表：存储不可用或解析失败返回空数组
 export function readFavoriteIds(): string[] {
   const storage = storageOf()
   if (!storage) return []
@@ -70,6 +83,7 @@ export function readFavoriteIds(): string[] {
   }
 }
 
+// 写场景收藏 id 列表：配额满 / 隐私模式时静默失败，会话内状态不受影响
 export function writeFavoriteIds(ids: readonly string[]): void {
   const storage = storageOf()
   if (!storage) return
@@ -80,6 +94,7 @@ export function writeFavoriteIds(ids: readonly string[]): void {
   }
 }
 
+// 判断场景 id 是否已收藏
 export function isFavoriteId(ids: readonly string[], sceneId: string): boolean {
   return ids.includes(sceneId)
 }
@@ -93,11 +108,19 @@ export function isFavoriteId(ids: readonly string[], sceneId: string): boolean {
  */
 const SERVER_PATH = '/api/me/scene-favorites'
 
+/**
+ * 拉取账号侧场景收藏 id：失败或未登录返回 null，调用方保持本机模式。
+ * @returns 服务端收藏 id 列表；失败 / 未登录返回 null
+ */
 export async function fetchServerFavoriteIds(): Promise<string[] | null> {
   try {
     const res = await fetch(SERVER_PATH, { headers: { accept: 'application/json' }, cache: 'no-store' })
     if (!res.ok) return null
-    const data = (await res.json().catch(() => null)) as { items?: unknown } | null
+    // 可吞理由：状态码已过 ok 闸，这里只剩「响应体不是 JSON」一种可能（网关错误页/代理注入的 HTML）。
+    // 那不是收藏数据，按「本次没有服务端列表」处理：返回 null，调用方退回本机模式，不弹错也不重试。
+    const data = (await res.json().catch(() => {
+      return null
+    })) as { items?: unknown } | null
     return normalizeFavoriteIds(data?.items)
   } catch {
     return null
@@ -109,11 +132,18 @@ export async function fetchServerFavoriteIds(): Promise<string[] | null> {
  * 共享同一个 Promise，失败也缓存 null（本机模式），刷新页面才重试。
  */
 let serverFetchOnce: Promise<string[] | null> | undefined
+// 账号侧收藏只拉一次：多次调用共享同一次请求
 export function fetchServerFavoriteIdsOnce(): Promise<string[] | null> {
   if (!serverFetchOnce) serverFetchOnce = fetchServerFavoriteIds()
   return serverFetchOnce
 }
 
+/**
+ * 把单条场景收藏变更推到账号侧：收藏用 POST，取消收藏用 DELETE。
+ * @param sceneId 场景 id
+ * @param favorite 是否收藏
+ * @returns 服务端最新收藏列表；失败返回 null
+ */
 export async function pushServerFavorite(sceneId: string, favorite: boolean): Promise<string[] | null> {
   try {
     const res = await fetch(
@@ -127,7 +157,11 @@ export async function pushServerFavorite(sceneId: string, favorite: boolean): Pr
         : { method: 'DELETE' },
     )
     if (!res.ok) return null
-    const data = (await res.json().catch(() => null)) as { items?: unknown } | null
+    // 可吞理由：同 GET，写请求已成功（ok），只是回包体解析不了——本地状态已是用户看到的结果，
+    // 这份回包列表只用于校正，解析失败按「没有权威列表」返回 null，不覆盖本机，也不重放写请求。
+    const data = (await res.json().catch(() => {
+      return null
+    })) as { items?: unknown } | null
     return normalizeFavoriteIds(data?.items)
   } catch {
     return null
@@ -147,9 +181,14 @@ export function mergeFavoriteIds(local: readonly string[], server: readonly stri
  */
 let favoriteWriteChain: Promise<unknown> = Promise.resolve()
 
+// 收藏变更串行推服务端：写操作排队，避免并发覆盖
 export function queueServerFavorite(sceneId: string, favorite: boolean): Promise<string[] | null> {
   const run = favoriteWriteChain.then(() => pushServerFavorite(sceneId, favorite))
-  favoriteWriteChain = run.catch(() => null)
+  // 可吞理由：这条 catch 只负责「让串行链不断」——链条的值从不被消费（调用方拿的是 run 的返回值）。
+  // 吞掉失败不改变语义：run 自己的失败照样传给调用方，下一次点击也仍排在链条后面执行。
+  favoriteWriteChain = run.catch(() => {
+    return null
+  })
   return run
 }
 

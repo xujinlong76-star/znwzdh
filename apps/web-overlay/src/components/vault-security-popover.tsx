@@ -52,6 +52,10 @@ export function VaultSecurityPopoverContent() {
   )
 }
 
+/**
+ * 金库安全说明气泡：零知识金库安全白皮书入口。
+ * @returns 金库安全说明气泡
+ */
 export function VaultSecurityPopover() {
   return (
     <Popover>

@@ -80,6 +80,11 @@ async function recordDramaFailure(ctx: AppContext, dramaKey: string, now: number
 }
 }
 
+/**
+ * 短剧新集检查：逐部查资料站最新集数，变大才通知关注者；单日跳涨超 20 集只记基线不通知。
+ * @param ctx 应用上下文
+ * @param deps.fetchImpl 可注入的抓取实现，now 可注入的时钟，dramas 可注入的剧目清单
+ */
 export async function handleDramaUpdateCheck(ctx: AppContext, deps: DramaCheckDeps = {}): Promise<void> {
  const now = (deps.now?? Date.now)();
  const fetchImpl = deps.fetchImpl?? makeGuardedHotlistFetch(ctx);

@@ -50,6 +50,12 @@ export async function loadDramaCalendarSnapshot(
   }
 }
 
+/**
+ * 短剧开播日历刷新：拉预约榜解析预计档期存快照；单榜失败保留上一日快照，永不抛错。
+ * @param ctx 应用上下文
+ * @param deps.fetchImpl 可注入的抓取实现，now 可注入的时钟
+ * @returns 本轮摘要（含条目数、改档数与下榜数）
+ */
 export async function handleDramaCalendarRefresh(
   ctx: AppContext,
   deps: DramaCalendarDeps = {},

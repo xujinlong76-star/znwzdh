@@ -18,6 +18,12 @@ import { useEffect } from 'react'
 import { crashReportText, describeCrash } from '@/lib/error-report'
 import { reportClientError } from '@/lib/client-error-report'
 
+/**
+ * 根级错误兜底页：渲染崩溃提示并提供重试。
+ *
+ * @param error 捕获到的错误（含 digest）
+ * @param reset Next.js 提供的重试回调
+ */
 export default function GlobalError({
   error,
   reset,

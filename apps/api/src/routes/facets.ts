@@ -9,6 +9,7 @@ import { CONTROLLED_FACETS, FacetsUpdateInput } from "@navhub/core";
 import type { AppContext } from "../context.ts";
 import { badRequest, notFound } from "./shared.ts";
 
+// 注册分面路由：分面定义与取值分布、站点分面读写
 export const facetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 

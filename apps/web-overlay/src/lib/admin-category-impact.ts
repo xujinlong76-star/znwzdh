@@ -32,13 +32,18 @@ export interface CategoryImpact {
   subtreeSites: number
 }
 
-export interface DeactivationImpact {
+interface DeactivationImpact {
   /** 停用后新增 404 的对外 URL 数（只可能是 0 或 1：类目自身的分类页） */
   publicPagesAtRisk: number
   /** 逐条影响说明，直接进确认框正文 */
   lines: string[]
 }
 
+/**
+ * 生成停用类目后的影响说明：子树站点数、哪些页面消失、是否新增 404。
+ * @param impact 类目影响统计（子类目数、站点数、是否启用）
+ * @returns 公开页受影响数与逐行中文说明
+ */
 export function describeDeactivationImpact(impact: CategoryImpact): DeactivationImpact {
   const { category } = impact
   const hidden = isHiddenCategory(category)

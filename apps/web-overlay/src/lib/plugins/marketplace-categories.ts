@@ -48,6 +48,7 @@ export const MARKETPLACE_KIND_DESCRIPTIONS: Record<MarketplaceKind, string> = {
   bundle: '多个插件打成精选组合，一次装齐一个场景',
 }
 
+// 拼出带当前筛选状态的市场页链接
 function marketplaceHref(state: MarketplaceFilterState): string {
   return `/marketplace${buildMarketplaceQuery(state)}`
 }
@@ -70,7 +71,7 @@ export function marketplaceSearchHref(q: string): string {
   return marketplaceHref({ kind: '', q, sort: DEFAULT_MARKETPLACE_SORT, starred: false })
 }
 
-export interface MarketplaceCategoryGroup {
+interface MarketplaceCategoryGroup {
   id: MarketplaceKind
   kind: MarketplaceKind
   title: string
@@ -92,7 +93,7 @@ export const MARKETPLACE_CATEGORY_GROUPS: MarketplaceCategoryGroup[] = MARKETPLA
   }),
 )
 
-export interface MarketplaceTopicGroup {
+interface MarketplaceTopicGroup {
   id: string
   title: string
   description: string
@@ -120,7 +121,7 @@ export const MARKETPLACE_TOPIC_GROUPS: MarketplaceTopicGroup[] = [
   })),
 ]
 
-export interface RelatedPluginLink {
+interface RelatedPluginLink {
   /** 展示给用户的查询词原文（如 `#AI` / `极客` / `工作台预设`），不编数量 */
   queryLabel: string
   /** 市场链接：只用 q / kind 参数 */
@@ -172,6 +173,11 @@ const RELATED_PLUGIN_RULES: Array<{ keywords: string[]; link: RelatedPluginLink 
   },
 ]
 
+/**
+ * 按类目名匹配关联插件链接：命中任一关键词规则即返回对应链接。
+ * @param categoryName 类目名（去首尾空白后匹配）
+ * @returns 命中的关联链接；无匹配或空名返回 null
+ */
 export function resolveRelatedPluginLink(categoryName: string): RelatedPluginLink | null {
   const name = (categoryName ?? '').trim()
   if (!name) return null

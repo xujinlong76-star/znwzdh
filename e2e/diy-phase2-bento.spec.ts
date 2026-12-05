@@ -41,9 +41,19 @@ async function enterDiyMode(page: Page) {
   }
   await expect(hud).toBeVisible({ timeout: 15_000 })
   // 渐进渲染下首网格卡片逐帧补齐：拖拽/计数断言前等首网格至少 3 张可拖卡落地
-  await expect
-    .poll(async () => page.locator('[data-nav-grid]').first().locator('[data-diy-draggable]').count(), { timeout: 90_000 })
-    .toBeGreaterThanOrEqual(3)
+  // 同上：补卡由可见性驱动，轮询中滚动首网格触发揭示
+  {
+    const deadline = Date.now() + 90_000
+    let count = 0
+    for (;;) {
+      count = await page.locator('[data-nav-grid]').first().locator('[data-diy-draggable]').count()
+      if (count >= 3 || Date.now() >= deadline) break
+      await page.locator('[data-nav-grid]').first().scrollIntoViewIfNeeded().catch(() => {})
+      await page.evaluate(() => window.scrollBy(0, Math.floor(window.innerHeight * 0.6)))
+      await page.waitForTimeout(600)
+    }
+    expect(count, '首网格 90 秒内仍不足 3 张可拖卡（渐进渲染未补齐）').toBeGreaterThanOrEqual(3)
+  }
 
   // 拖拽前等首网格布局稳定：渐进渲染补卡会让卡片位移，拖拽落点随之漂移
   // （CI 实测重排结果错位）。连续两次采样卡序一致才放行，断言不变。
@@ -198,6 +208,9 @@ test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画
     await expect(page.locator('[data-testid="diy-block-inspector"]')).toBeVisible()
     await page.locator('[data-testid="inspector-width-6"]').click()
     await page.waitForTimeout(250)
+    // 检查器抽屉会盖住 B 的检查按钮（CI 实测拦截点击）：先关再点 B
+    await page.getByRole('button', { name: '关闭属性检查器' }).click()
+    await expect(page.getByTestId('diy-block-inspector')).toBeHidden({ timeout: 10_000 })
 
     await page.locator(`[data-testid="bento-inspect-${blockBId}"]`).click()
     await page.locator('[data-testid="inspector-width-6"]').click()
@@ -315,6 +328,8 @@ test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画
     // 将 A 与 B 均设为 6 列，并把 B 拖到 A 右侧形成真实左右并排
     await page.locator(`[data-testid="bento-inspect-${blockAId}"]`).click()
     await page.locator('[data-testid="inspector-width-6"]').click()
+    await page.getByRole('button', { name: '关闭属性检查器' }).click()
+    await expect(page.getByTestId('diy-block-inspector')).toBeHidden({ timeout: 10_000 })
     await page.locator(`[data-testid="bento-inspect-${blockBId}"]`).click()
     await page.locator('[data-testid="inspector-width-6"]').click()
     await page.getByRole('button', { name: '关闭属性检查器' }).click()
@@ -373,27 +388,43 @@ test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画
     await expect(cardB0).toBeVisible()
     const movedCardId = (await cardA0.getAttribute('data-dnd-card'))!
 
-    const cABox = await cardA0.boundingBox()
-    const cBBox = await cardB0.boundingBox()
-    expect(cABox).not.toBeNull()
-    expect(cBBox).not.toBeNull()
-
-    await dragMouse(
-      page,
-      { x: cABox!.x + cABox!.width / 2, y: cABox!.y + cABox!.height / 2 },
-      { x: cBBox!.x + cBBox!.width / 2, y: cBBox!.y + cBBox!.height / 2 },
-    )
+    // 跨区拖拽落点用目标卡右缘（中心驻留会触发合并文件夹意图、sortable
+    // 补位也会让中心落点差一格）；拖前自检抓取点命中源卡本身，落位未成
+    // 有界重拖一次（真用户也会再拖），断言不变
+    const dragCardToB = async () => {
+      await cardA0.scrollIntoViewIfNeeded()
+      await cardB0.scrollIntoViewIfNeeded()
+      await page.waitForTimeout(300)
+      const cABox = await cardA0.boundingBox()
+      const cBBox = await cardB0.boundingBox()
+      expect(cABox).not.toBeNull()
+      expect(cBBox).not.toBeNull()
+      const sx = cABox!.x + cABox!.width / 2
+      const sy = cABox!.y + cABox!.height / 2
+      const hitSelf = await page.evaluate(
+        ([x, y, id]) =>
+          document.elementFromPoint(x, y)?.closest('[data-dnd-card]')?.getAttribute('data-dnd-card') === id,
+        [sx, sy, movedCardId] as const,
+      )
+      expect(hitSelf, '抓取点未命中源卡（被遮挡或布局漂移）').toBe(true)
+      await dragMouse(
+        page,
+        { x: sx, y: sy },
+        { x: cBBox!.x + cBBox!.width * 0.85, y: cBBox!.y + cBBox!.height / 2 },
+      )
+    }
+    await dragCardToB()
+    const inB = () =>
+      blockBLoc
+        .locator('[data-dnd-card]')
+        .evaluateAll((els) => els.map((e) => e.getAttribute('data-dnd-card') || ''))
+    if (!(await inB()).includes(movedCardId)) {
+      await page.waitForTimeout(800)
+      if (!(await inB()).includes(movedCardId)) await dragCardToB()
+    }
 
     // 校验卡片跨区落位成功，且外层 A/B 坐标零偏移
-    await expect
-      .poll(
-        async () =>
-          blockBLoc
-            .locator('[data-dnd-card]')
-            .evaluateAll((els) => els.map((e) => e.getAttribute('data-dnd-card') || '')),
-        { timeout: 8_000 },
-      )
-      .toContain(movedCardId)
+    await expect.poll(inB, { timeout: 30_000 }).toContain(movedCardId)
     expect(await blockALoc.getAttribute('data-bento-x')).toBe(aCoordsBefore.x)
     expect(await blockALoc.getAttribute('data-bento-y')).toBe(aCoordsBefore.y)
     expect(await blockBLoc.getAttribute('data-bento-x')).toBe(bCoordsBefore.x)

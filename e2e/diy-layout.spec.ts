@@ -108,12 +108,20 @@ async function enterDiyMode(page: Page) {
   await expect(toolbar).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('[data-bento-canvas="rgl"]')).toBeVisible({ timeout: 20_000 });
   // 渐进渲染下首区块卡片逐帧补齐：拖拽/计数断言前等首区块至少 3 张卡落地
-  await expect
-    .poll(
-      async () => page.getByTestId('layout-block').first().getByTestId('site-card').count(),
-      { timeout: 90_000 },
-    )
-    .toBeGreaterThanOrEqual(3)
+  // 渐进渲染的补卡由可见性驱动：静态轮询不滚动时首区块卡数恒为 1（CI 实测）。
+  // 轮询中把首区块滚入视口触发揭示，直到至少 3 张卡落地。
+  {
+    const deadline = Date.now() + 90_000;
+    let count = 0;
+    for (;;) {
+      count = await page.getByTestId('layout-block').first().getByTestId('site-card').count();
+      if (count >= 3 || Date.now() >= deadline) break;
+      await page.getByTestId('layout-block').first().scrollIntoViewIfNeeded().catch(() => {});
+      await page.evaluate(() => window.scrollBy(0, Math.floor(window.innerHeight * 0.6)));
+      await page.waitForTimeout(600);
+    }
+    expect(count, '首区块 90 秒内仍不足 3 张卡（渐进渲染未补齐）').toBeGreaterThanOrEqual(3);
+  }
 
   // 拖拽前等首网格布局稳定：渐进渲染补卡会让卡片位移，拖拽落点随之漂移
   // （CI 实测重排结果错位）。连续两次采样卡序一致才放行，断言不变。

@@ -39,9 +39,19 @@ async function enterDiyMode(page: Page) {
   }
   await expect(hud).toBeVisible({ timeout: 15_000 })
   // 渐进渲染下首网格卡片逐帧补齐：拖拽/计数断言前等首网格至少 3 张可拖卡落地
-  await expect
-    .poll(async () => page.locator('[data-nav-grid]').first().locator('[data-diy-draggable]').count(), { timeout: 90_000 })
-    .toBeGreaterThanOrEqual(3)
+  // 同上：补卡由可见性驱动，轮询中滚动首网格触发揭示
+  {
+    const deadline = Date.now() + 90_000
+    let count = 0
+    for (;;) {
+      count = await page.locator('[data-nav-grid]').first().locator('[data-diy-draggable]').count()
+      if (count >= 3 || Date.now() >= deadline) break
+      await page.locator('[data-nav-grid]').first().scrollIntoViewIfNeeded().catch(() => {})
+      await page.evaluate(() => window.scrollBy(0, Math.floor(window.innerHeight * 0.6)))
+      await page.waitForTimeout(600)
+    }
+    expect(count, '首网格 90 秒内仍不足 3 张可拖卡（渐进渲染未补齐）').toBeGreaterThanOrEqual(3)
+  }
 
   // 拖拽前等首网格布局稳定：渐进渲染补卡会让卡片位移，拖拽落点随之漂移
   // （CI 实测重排结果错位）。连续两次采样卡序一致才放行，断言不变。

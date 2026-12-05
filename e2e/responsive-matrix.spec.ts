@@ -401,13 +401,34 @@ test.describe('grid-metrics', () => {
       await page.goto('/')
       await settle(page)
 
-      // 渐进渲染下首屏卡片逐帧补齐：轮询量测直到首屏整行露出（上限 45s），
+      // 渐进渲染下首屏卡片逐帧补齐：先全页揭示并等文档高度稳定（占位段
+      // 收缩会把首网格顶边上移），再回顶部量测；仍不足整行时轮询重测，
       // 避免在半成品帧上误判「首屏仅 1 张」。
+      await page.evaluate(async () => {
+        const step = Math.max(400, Math.floor(window.innerHeight * 0.8))
+        for (let y = 0; y < document.body.scrollHeight; y += step) {
+          window.scrollTo(0, y)
+          await new Promise((r) => setTimeout(r, 120))
+        }
+        window.scrollTo(0, 0)
+      })
+      {
+        let prevH = -1
+        for (let i = 0; i < 20; i++) {
+          const h = await page.evaluate(() => document.body.scrollHeight)
+          if (h === prevH) break
+          prevH = h
+          await page.waitForTimeout(800)
+        }
+        await page.evaluate(() => window.scrollTo(0, 0))
+        await page.waitForTimeout(300)
+      }
       let m = await measureHomeGrid(page)
-      for (let attempt = 0; attempt < 60 && m && m.fullCardsInView < m.columns; attempt++) {
+      for (let attempt = 0; attempt < 40 && m && m.fullCardsInView < m.columns; attempt++) {
         await page.evaluate(() => window.scrollBy(0, Math.floor(window.innerHeight * 0.5)))
         await page.waitForTimeout(1500)
         await page.evaluate(() => window.scrollTo(0, 0))
+        await page.waitForTimeout(300)
         m = (await measureHomeGrid(page)) ?? m
       }
       if (!m) {

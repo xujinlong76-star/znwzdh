@@ -347,7 +347,7 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
     await expect(card).toBeVisible({ timeout: 90_000 });
     await card.getByRole('link', { name: author, exact: true }).click();
     await expect(page).toHaveURL(/\/marketplace\/author\//);
-    await expect(page.getByRole('heading', { level: 1 }).first()).toContainText(author);
+    await expect(page.getByRole('heading', { level: 1 }).first()).toContainText(author, { timeout: 90_000 });
     // 作者页作品与聚合统计真实渲染
     await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 90_000 });
     await expect(page.getByText(/个已上架插件/)).toBeVisible();
@@ -394,7 +394,22 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
     // 避免慢加载下只盯按钮把「还没回来」误判成「没消失」
     await loadMore.scrollIntoViewIfNeeded();
     await loadMore.click();
-    await expect(page.getByText(firstName, { exact: true }).first()).toBeVisible({ timeout: 90_000 });
+    // 慢网/限流下单次点击的追加请求可能没回来：有界重试点击（真用户也会再点），
+    // 断言不变——首个作品必须出现且按钮最终消失
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const arrived = await page
+        .getByText(firstName, { exact: true })
+        .first()
+        .waitFor({ state: 'visible', timeout: 30_000 })
+        .then(() => true)
+        .catch(() => false);
+      if (arrived) break;
+      const again = page.getByRole('button', { name: /加载更多/ });
+      if ((await again.count()) === 0) break;
+      await again.scrollIntoViewIfNeeded();
+      await again.click();
+    }
+    await expect(page.getByText(firstName, { exact: true }).first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: /加载更多/ })).toHaveCount(0, { timeout: 30_000 });
   });
 

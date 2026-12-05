@@ -4,6 +4,7 @@ import {
   categoryUrlKey,
   isCategoryUuidRef,
   isHiddenCategory,
+  resolveCategoryAliasRef,
 } from '../src/lib/seo/category-url'
 
 /**
@@ -72,5 +73,24 @@ describe('isHiddenCategory', () => {
 
   it('真实类目不受影响', () => {
     expect(isHiddenCategory({ id: 'x', slug: 'ai-tools' })).toBe(false)
+  })
+})
+
+describe('resolveCategoryAliasRef', () => {
+  it('旧短码 sd1 解析到短剧分类的现行 slug（2026-12-05 补别名，不走 301）', () => {
+    expect(resolveCategoryAliasRef('sd1')).toBe('short-drama')
+  })
+
+  it('旧短码 duanju 同样解析到短剧分类（既有别名不回归）', () => {
+    expect(resolveCategoryAliasRef('duanju')).toBe('short-drama')
+  })
+
+  it('现行 slug 与其他标识原样返回，不被别名表误伤', () => {
+    expect(resolveCategoryAliasRef('short-drama')).toBe('short-drama')
+    expect(resolveCategoryAliasRef('ai-tools')).toBe('ai-tools')
+    expect(resolveCategoryAliasRef('0f1f2c3d-0000-4000-8000-000000000000')).toBe(
+      '0f1f2c3d-0000-4000-8000-000000000000',
+    )
+    expect(resolveCategoryAliasRef('')).toBe('')
   })
 })

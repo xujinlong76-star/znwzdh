@@ -52,3 +52,24 @@ export function categoryHref(category: CategoryUrlRef | string, page = 1): strin
 export function isHiddenCategory(category: CategoryUrlRef & { slug?: string | null; title?: string | null }): boolean {
   return category.id === UNCATEGORIZED_CATEGORY_ID || category.slug === 'uncategorized'
 }
+
+/**
+ * 旧短码别名 → 现行 slug（历史外链与旧标识不断链）。
+ *
+ * `duanju` 与 `sd1` 都是短剧分类的旧标识：现行短剧分类是
+ * `reg-short-drama` / `short-drama`（11 站）。2026-12-05 前后多轮巡检证实
+ * `/category/sd1` 因中枢无此 slug 而走 notFound（标题「11 个短剧网站大全」
+ * 丢失），而 `/category/short-drama` 正常出专属标题。
+ * 只做解析层面的别名：不 301、不改 canonical（仍指向 short-drama），
+ * 第 2 页起的 `/category/sd1/p/{n}` 同样走别名解析。
+ * 同形态的旧短码（sd2/sd99/ai99）各指分类未核实，不顺带补。
+ */
+const CATEGORY_ALIASES: Readonly<Record<string, string>> = {
+  duanju: 'short-drama',
+  sd1: 'short-drama',
+}
+
+/** 把旧短码解析成现行 slug；不是别名就原样返回 */
+export function resolveCategoryAliasRef(ref: string): string {
+  return CATEGORY_ALIASES[ref] ?? ref
+}

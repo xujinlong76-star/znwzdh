@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og'
 import { safeDecodeParam } from '@/lib/server/route-params'
-import { categoryUrlKey } from '@/lib/seo/category-url'
+import { categoryUrlKey, resolveCategoryAliasRef } from '@/lib/seo/category-url'
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
 import { OG_IMAGE_CONTENT_TYPE, OG_IMAGE_SIZE, ogBestLabel, ogSlugLabel } from '@/lib/seo/og-text'
 import { ogBrandLabel, ogShareCard } from '@/lib/seo/og-card'
@@ -31,7 +31,7 @@ async function loadCardData(ref: string) {
   ])
   if (!categories) return null
   const counts = descendantSiteCounts(categories, rawCounts)
-  const resolvedRef = ref === 'duanju' ? 'short-drama' : ref
+  const resolvedRef = resolveCategoryAliasRef(ref)
   const category =
     categories.find((c) => (c.slug === ref || c.slug === resolvedRef) && c.enabled !== false) ??
     categories.find((c) => (c.id === ref || c.id === resolvedRef) && c.enabled !== false) ??

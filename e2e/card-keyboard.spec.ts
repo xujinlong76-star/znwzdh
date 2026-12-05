@@ -65,20 +65,33 @@ test.describe('站点卡片：单一 Tab 入口与方向键操作区', () => {
      * 而这里要证明的是「Tab 序列会停在卡片主链接上」，而不是「要按多少次」。
      */
     const link = page.locator('[data-navhub-site-id] a[data-prefetch-target]').first();
-    const prepared = await page.evaluate(() => {
-      const first = document.querySelector('[data-navhub-site-id] a[data-prefetch-target]') as HTMLElement | null;
-      if (!first) return false;
-      const focusables = Array.from(
-        document.querySelectorAll('a[href], button, input, select, textarea, [tabindex]'),
-      ).filter((el) => (el as HTMLElement).tabIndex >= 0 && !(el as HTMLButtonElement).disabled);
-      const prev = focusables[focusables.indexOf(first) - 1] as HTMLElement | undefined;
-      if (prev) prev.focus();
-      else first.focus();
-      return true;
-    });
-    expect(prepared).toBe(true);
-    await page.keyboard.press('Tab');
-    const firstId = await focusedCardLink(page);
+    // 准备+Tab 序列做有界重试：水合揭示若在 prepare 与 Tab 之间重渲染，
+    // 焦点会掉到 body、Tab 落到跳过链接（本地与 CI 均实测）。重试只重做
+    // 「聚焦前置元素→Tab」，断言本身（Tab 停在卡片主链接）不变。
+    let firstId: string | null = null;
+    for (let attempt = 0; attempt < 5 && !firstId; attempt++) {
+      const prepared = await page.evaluate(() => {
+        const first = document.querySelector('[data-navhub-site-id] a[data-prefetch-target]') as HTMLElement | null;
+        if (!first) return false;
+        const focusables = Array.from(
+          document.querySelectorAll('a[href], button, input, select, textarea, [tabindex]'),
+        ).filter(
+          (el) =>
+            (el as HTMLElement).tabIndex >= 0 &&
+            !(el as HTMLButtonElement).disabled &&
+            // display:none 的元素 focus() 静默失败（移动端箭头 hidden sm:flex）：
+            // 只认真实可见的可聚焦元素，否则 Tab 会从 body 落到跳过链接
+            (el as HTMLElement).getClientRects().length > 0,
+        );
+        const prev = focusables[focusables.indexOf(first) - 1] as HTMLElement | undefined;
+        if (prev) prev.focus();
+        else first.focus();
+        return true;
+      });
+      expect(prepared).toBe(true);
+      await page.keyboard.press('Tab');
+      firstId = await focusedCardLink(page);
+    }
     expect(firstId, '按一次 Tab 应到达卡片主链接').toBeTruthy();
 
     // 卡片内仍可 Tab 到达的元素只能有 1 个（主链接）
@@ -121,9 +134,14 @@ test.describe('站点卡片：单一 Tab 入口与方向键操作区', () => {
     await page.keyboard.press('Escape');
     await expect.poll(() => focusedCardLink(page)).toBe(firstId);
 
-    // Tab 直接到下一张卡（不会停在被 tabIndex=-1 的操作按钮上）
-    await page.keyboard.press('Tab');
-    const nextId = await focusedCardLink(page);
+    // Tab 直接到下一张卡（不会停在被 tabIndex=-1 的操作按钮上）。
+    // 节点替换竞态同上：Tab 后焦点若掉回 body，有界重试「重聚焦主链接→Tab」。
+    let nextId: string | null = null;
+    for (let attempt = 0; attempt < 5 && (!nextId || nextId === firstId); attempt++) {
+      await link.focus().catch(() => {});
+      await page.keyboard.press('Tab');
+      nextId = await focusedCardLink(page);
+    }
     expect(nextId).toBeTruthy();
     expect(nextId).not.toBe(firstId);
   });

@@ -363,7 +363,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
               onClick={openMobileSearch}
               aria-label="打开搜索"
               aria-expanded={false}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border-strong bg-background text-muted-foreground transition-colors hover:text-foreground sm:hidden cursor-pointer"
+              className="inline-flex h-10 w-10 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 items-center justify-center rounded-xl border border-border-strong bg-background text-muted-foreground transition-colors hover:text-foreground sm:hidden cursor-pointer"
             >
               <Search className="h-4.5 w-4.5" aria-hidden />
             </button>
@@ -382,7 +382,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
               onClick={() => setMobileSearchOpen(false)}
               aria-label="收起搜索"
               aria-expanded={true}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:text-foreground sm:hidden cursor-pointer"
+              className="inline-flex h-10 w-10 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:text-foreground sm:hidden cursor-pointer"
             >
               <X className="h-4.5 w-4.5" aria-hidden />
             </button>

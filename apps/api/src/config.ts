@@ -661,6 +661,13 @@ export function loadConfig(overrides: ConfigOverrides = {}): AppConfig {
       maxBytes: num("NAVHUB_FETCH_MAX_BYTES", 2 * 1024 * 1024),
       maxRedirects: num("NAVHUB_FETCH_MAX_REDIRECTS", 3),
       allowPrivateNetworks: bool("NAVHUB_ALLOW_PRIVATE_NETWORKS", false),
+      // 2026-12-05 R84：这个全局开关只许流向内部任务调用方（健康巡检、
+      // 元数据刷新、热榜固定源）——它们的 URL 来自库内已收录站点或固定注册表，
+      // 不是匿名即时输入；运维为 NAS/内网导航站开它，目的是让巡检能探活内网站。
+      // 请求路径上用户可控 URL 的调用方（投稿富化、快照、富化、建站、MCP
+      // create_site）一律走 userUrlFetchOptions()，硬编码
+      // allowPrivateNetworks:false，不继承本开关；新调用方按此二分选边，
+      // 不许再把 {...ctx.config.fetch} 原样展开进用户可控 URL 的抓取。
       userAgent: env("NAVHUB_USER_AGENT", "NavHubBot/0.1"),
     },
 
@@ -748,4 +755,17 @@ export function loadConfig(overrides: ConfigOverrides = {}): AppConfig {
   }
 
   return finalConfig;
+}
+
+/**
+ * 用户可控 URL 的抓取配置（2026-12-05 R84）。
+ *
+ * 与 `{...config.fetch}` 的唯一区别：`allowPrivateNetworks` 恒为 `false`，
+ * 不继承 `NAVHUB_ALLOW_PRIVATE_NETWORKS` 全局开关。全局开关只许内部任务
+ * 调用方（健康巡检、元数据刷新、热榜固定源）继承；请求路径上任何
+ * 用户即时输入的 URL（投稿富化、快照、富化、建站、MCP create_site）都必须
+ * 走这里，否则运维为巡检内网站开一次开关，匿名入口的私网防护就全灭。
+ */
+export function userUrlFetchOptions(config: AppConfig): AppConfig["fetch"] {
+  return { ...config.fetch, allowPrivateNetworks: false };
 }

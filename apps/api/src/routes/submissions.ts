@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { canonicalizeUrl, httpUrl, SubmissionReviewInput } from "@navhub/core";
 import { extractMetadata, guardedFetch } from "@navhub/ai";
 import { indexSite } from "../index-site.ts";
+import { userUrlFetchOptions } from "../config.ts";
 import { resolveLlm } from "../llm-config.ts";
 import { callLlm } from "../llm-usage.ts";
 import { reserveLlmQuota, settleLlmQuota, type LlmQuotaError, type LlmQuotaHold } from "../llm-quota.ts";
@@ -210,8 +211,12 @@ export const submissionRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       let scrapedLang = "";
       let scrapedText = "";
       try {
+        // 2026-12-05 R84：公开投稿富化是匿名可达入口（15/min），URL 由投稿人
+        // 即时输入——私网防护不许继承 NAVHUB_ALLOW_PRIVATE_NETWORKS 全局开关
+        //（运维为巡检内网站开一次开关，这里就同时失守）。userUrlFetchOptions
+        // 硬编码 allowPrivateNetworks:false；其余超时/体积/跳数仍继承全局。
         const fetched = await guardedFetch(targetUrl, {
-          ...ctx.config.fetch,
+          ...userUrlFetchOptions(ctx.config),
           timeoutMs: Math.min(ctx.config.fetch.timeoutMs || 5000, 4500),
         });
         if (fetched.body) {

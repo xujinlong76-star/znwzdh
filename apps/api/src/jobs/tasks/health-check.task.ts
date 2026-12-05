@@ -125,6 +125,10 @@ export async function handleHealthCheck(
       throw new Error("健康巡检 DNS 金丝雀自检失败（" + canary.reason + "），本轮直接失败，不探活、不标 broken");
     }
   }
+  // 2026-12-05 R84：健康巡检是内部任务调用方，有意继承
+  // NAVHUB_ALLOW_PRIVATE_NETWORKS 全局开关——巡检对象是库内已收录站点，
+  // 运维开此开关正是为了让巡检能探活 NAS/内网导航站。请求路径的用户可控
+  // URL 不走这里，见 config.ts userUrlFetchOptions()。
   const fetchOpts = patrolResolver
     ? { ...ctx.config.fetch, dnsResolver: patrolResolver, dnsTimeoutMs: PATROL_DNS_TIMEOUT_MS }
     : { ...ctx.config.fetch };

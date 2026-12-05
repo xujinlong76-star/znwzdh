@@ -15,6 +15,7 @@
  */
 
 import { getWbiMixinKey, signWbiQuery, BILI_HEADERS } from '@/lib/bilibili-wbi'
+import { readTextLimited } from '@/lib/ssrf-guard'
 import {
   buildBilibiliEmbedUrl,
   ensureHttpsUrl,
@@ -30,6 +31,22 @@ export type { BilibiliHdParseInput, BilibiliParseEngineSource } from '@/lib/vide
 
 export const XINGZHIGE_BILI_PARSE_ENDPOINT = 'https://api.xingzhige.com/API/b_parse/'
 export const MIR6_BILI_PARSE_ENDPOINT = 'https://api.mir6.com/api/bzjiexi'
+
+/**
+ * 解析响应体上限（2026-12-05 R95）：7 处引擎响应都是小 JSON（view/playurl/
+ * 第三方解析结果，正常 < 100 KiB）。此前 `res.json()` 全量解析、无上限，
+ * 上游返回超大体即把服务端内存撑爆。512 KiB 留足余量；超限按失败降级，
+ * 由 resolveBilibiliHdStream 的引擎 failover 换下一引擎，不阻塞整次解析。
+ */
+export const HD_PARSER_MAX_JSON_BYTES = 512 * 1024
+
+async function readCappedJson<T = unknown>(res: Response): Promise<T> {
+  const { text, truncated } = await readTextLimited(res, HD_PARSER_MAX_JSON_BYTES)
+  if (truncated) {
+    throw new Error('B 站解析响应体过大（超过 512 KiB），已拒绝')
+  }
+  return JSON.parse(text) as T
+}
 
 export interface BilibiliHdParsedOwner {
   name: string
@@ -212,14 +229,41 @@ async function fetchBiliVideoInfo(
     ? `bvid=${encodeURIComponent(target.bvid)}`
     : `aid=${encodeURIComponent(target.aid || '')}`
 
+  // 2026-12-05 R95：redirect 必须 manual——首跳 host 是写死的
+  // api.bilibili.com，但默认跟随会把响应带到任意重定向目标；302 按失败
+  // 降级（下方 !viewRes.ok 分支）。响应体经 readCappedJson 有界读。
   const viewRes = await fetchImpl(`https://api.bilibili.com/x/web-interface/view?${viewParam}`, {
     headers,
+    redirect: 'manual',
     signal: AbortSignal.timeout(6000),
   })
   if (!viewRes.ok) {
     throw new Error(`B 站 view 接口返回 HTTP ${viewRes.status}`)
   }
-  const viewJson = await viewRes.json()
+  const viewJson = (await readCappedJson(viewRes)) as {
+    code?: number
+    message?: string
+    data?: {
+      bvid?: string
+      aid?: number | string
+      cid?: number | string
+      title?: string
+      desc?: string
+      pic?: string
+      pages?: Array<{ page?: number; cid?: number | string }>
+      owner?: { name?: string; mid?: number | string; face?: string }
+      stat?: {
+        view?: number
+        reply?: number
+        favorite?: number
+        like?: number
+        coin?: number
+        share?: number
+        danmaku?: number
+        pubdate?: number
+      }
+    }
+  }
   if (viewJson?.code !== 0 || !viewJson?.data) {
     throw new Error(viewJson?.message || `B 站 view 接口错误 (code=${viewJson?.code})`)
   }
@@ -316,12 +360,15 @@ export async function parseBilibiliWithXingzhige(
 
   const requestUrl = `${XINGZHIGE_BILI_PARSE_ENDPOINT}?${queryParams.toString()}`
 
+  // 2026-12-05 R95：同上——第三方解析站可信度低于官方站，redirect 必须
+  // manual（302 按失败降级）；响应体有界读。access_key 转发口径不动。
   const res = await fetchImpl(requestUrl, {
     method: 'GET',
     headers: {
       'Accept': 'application/json',
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
     },
+    redirect: 'manual',
     signal: AbortSignal.timeout(8000),
   })
 
@@ -329,7 +376,7 @@ export async function parseBilibiliWithXingzhige(
     throw new Error(`星之阁解析接口返回 HTTP ${res.status}`)
   }
 
-  const json = (await res.json()) as XingzhigeBiliParseRawResponse
+  const json = (await readCappedJson(res)) as XingzhigeBiliParseRawResponse
   if (!json || json.code !== 0 || !json.data || !json.data.video?.url) {
     throw new Error(json?.msg || `星之阁解析未返回有效直链 (code=${json?.code ?? 'unknown'})`)
   }
@@ -401,12 +448,14 @@ export async function parseBilibiliWithMir6(
   const target = normalizeBilibiliTarget(input)
   const requestUrl = `${MIR6_BILI_PARSE_ENDPOINT}?url=${encodeURIComponent(target.canonicalUrl)}`
 
+  // 2026-12-05 R95：同上，redirect manual + 有界读。
   const res = await fetchImpl(requestUrl, {
     method: 'GET',
     headers: {
       'Accept': 'application/json',
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
     },
+    redirect: 'manual',
     signal: AbortSignal.timeout(8000),
   })
 
@@ -414,7 +463,7 @@ export async function parseBilibiliWithMir6(
     throw new Error(`米人解析接口返回 HTTP ${res.status}`)
   }
 
-  const json = (await res.json()) as Mir6BiliParseRawResponse
+  const json = (await readCappedJson(res)) as Mir6BiliParseRawResponse
   if (!json || json.code !== 200 || !json.data || !json.data[0]?.video_url) {
     throw new Error(json?.msg || `米人 API 解析未返回有效直链 (code=${json?.code ?? 'unknown'})`)
   }
@@ -510,11 +559,13 @@ export async function parseBilibiliWithWbi(
     ? signWbiQuery(baseParams, mixinKey, Math.floor(Date.now() / 1000)).query
     : new URLSearchParams(Object.entries(baseParams).map(([k, v]) => [k, String(v)])).toString()
 
+  // 2026-12-05 R95：redirect manual + 有界读（见 fetchBiliVideoInfo）。
   const playRes = await fetchImpl(`https://api.bilibili.com/x/player/wbi/playurl?${query}`, {
     headers: {
       ...BILI_HEADERS,
       'Referer': 'https://www.bilibili.com/',
     },
+    redirect: 'manual',
     signal: AbortSignal.timeout(6000),
   })
 
@@ -522,7 +573,11 @@ export async function parseBilibiliWithWbi(
     throw new Error(`B 站 WBI playurl 接口返回 HTTP ${playRes.status}`)
   }
 
-  const playJson = await playRes.json()
+  const playJson = (await readCappedJson(playRes)) as {
+    code?: number
+    message?: string
+    data?: { durl?: Array<{ url?: string }>; quality?: number }
+  }
   const rawStreamUrl = playJson?.data?.durl?.[0]?.url
   const streamUrl = ensureHttpsUrl(rawStreamUrl)
   if (playJson?.code !== 0 || !streamUrl) {
@@ -608,18 +663,24 @@ export async function parseBilibiliWithNativeHtml5(
     playParams.set('avid', aid)
   }
 
+  // 2026-12-05 R95：redirect manual + 有界读（见 fetchBiliVideoInfo）。
   const playRes = await fetchImpl(`https://api.bilibili.com/x/player/playurl?${playParams.toString()}`, {
     headers: {
       ...BILI_HEADERS,
       'Referer': 'https://www.bilibili.com/',
     },
+    redirect: 'manual',
     signal: AbortSignal.timeout(6000),
   })
   if (!playRes.ok) {
     throw new Error(`B 站 playurl 接口返回 HTTP ${playRes.status}`)
   }
 
-  const playJson = await playRes.json()
+  const playJson = (await readCappedJson(playRes)) as {
+    code?: number
+    message?: string
+    data?: { durl?: Array<{ url?: string }>; quality?: number }
+  }
   const rawStreamUrl = playJson?.data?.durl?.[0]?.url
   const streamUrl = ensureHttpsUrl(rawStreamUrl)
   if (playJson?.code !== 0 || !streamUrl) {
@@ -703,18 +764,24 @@ export async function parseBilibiliWithPc(
     playParams.set('avid', aid)
   }
 
+  // 2026-12-05 R95：redirect manual + 有界读（见 fetchBiliVideoInfo）。
   const playRes = await fetchImpl(`https://api.bilibili.com/x/player/playurl?${playParams.toString()}`, {
     headers: {
       ...BILI_HEADERS,
       'Referer': 'https://www.bilibili.com/',
     },
+    redirect: 'manual',
     signal: AbortSignal.timeout(6000),
   })
   if (!playRes.ok) {
     throw new Error(`B 站 PC playurl 接口返回 HTTP ${playRes.status}`)
   }
 
-  const playJson = await playRes.json()
+  const playJson = (await readCappedJson(playRes)) as {
+    code?: number
+    message?: string
+    data?: { durl?: Array<{ url?: string }>; quality?: number }
+  }
   const rawStreamUrl = playJson?.data?.durl?.[0]?.url
   const streamUrl = ensureHttpsUrl(rawStreamUrl)
   if (playJson?.code !== 0 || !streamUrl) {
@@ -795,19 +862,25 @@ export async function parseBilibiliWithAndroid(
     playParams.set('avid', aid)
   }
 
+  // 2026-12-05 R95：redirect manual + 有界读（见 fetchBiliVideoInfo）。
   const playRes = await fetchImpl(`https://api.bilibili.com/x/player/playurl?${playParams.toString()}`, {
     headers: {
       ...BILI_HEADERS,
       'User-Agent': 'Bilibili/7.50.0 (Android; Mobile)',
       'Referer': 'https://www.bilibili.com/',
     },
+    redirect: 'manual',
     signal: AbortSignal.timeout(6000),
   })
   if (!playRes.ok) {
     throw new Error(`B 站 Android playurl 接口返回 HTTP ${playRes.status}`)
   }
 
-  const playJson = await playRes.json()
+  const playJson = (await readCappedJson(playRes)) as {
+    code?: number
+    message?: string
+    data?: { durl?: Array<{ url?: string }>; quality?: number }
+  }
   const rawStreamUrl = playJson?.data?.durl?.[0]?.url
   const streamUrl = ensureHttpsUrl(rawStreamUrl)
   if (playJson?.code !== 0 || !streamUrl) {

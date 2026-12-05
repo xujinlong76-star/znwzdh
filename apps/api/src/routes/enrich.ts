@@ -9,6 +9,7 @@ import { enrichUrl } from "@navhub/ai";
 import { INTERACTIVE_LLM_BUDGET_MS } from "../llm-usage.ts";
 import { httpUrl, resolveCategoryTitleSuggestion, sanitizeIconUrl } from "@navhub/core";
 import { indexSite } from "../index-site.ts";
+import { userUrlFetchOptions } from "../config.ts";
 import { enrichLlmOf, resolveLlm } from "../llm-config.ts";
 import { createEnrichUsageCallback } from "../llm-usage.ts";
 import { reserveLlmQuota, settleLlmQuota, type LlmQuotaHold } from "../llm-quota.ts";
@@ -86,7 +87,9 @@ export const enrichRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     const resolved = await resolveLlm(ctx, budget.identity);
     const result = await enrichUrl(body.data.url, {
       llm: enrichLlmOf(resolved),
-      guard: ctx.config.fetch,
+      // 2026-12-05 R84：/api/enrich 的 URL 由调用方即时输入（scope=write 仍是
+      // 用户可控 URL），私网防护不继承 NAVHUB_ALLOW_PRIVATE_NETWORKS 全局开关。
+      guard: userUrlFetchOptions(ctx.config),
       knownCategories: categories.map((c) => c.title),
       // 额度到顶：只用抓取，不碰模型（也就不再产生花费）
       heuristicOnly: budget.llmBlocked,
@@ -125,7 +128,8 @@ export const enrichRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     const resolved = await resolveLlm(ctx, budget.identity);
     const enriched = await enrichUrl(body.data.url, {
       llm: enrichLlmOf(resolved),
-      guard: ctx.config.fetch,
+      // 2026-12-05 R84：/api/sites/auto 同上，用户可控 URL 不继承私网开关。
+      guard: userUrlFetchOptions(ctx.config),
       knownCategories: categories.map((c) => c.title),
       heuristicOnly: budget.llmBlocked,
       onLlmCall: createEnrichUsageCallback(ctx, resolved.source, budget.identity),

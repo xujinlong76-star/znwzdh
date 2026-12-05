@@ -123,9 +123,13 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
         }
 
         // 获取 Issue 详情
+        // 2026-12-05 R94：带服务端 PAT 的 fetch 必须 redirect:'manual'
+        //（undici 跨源重定向是否剥离 Authorization 待运行时验证；不跟随
+        // 即无泄漏面）。302 走下方 !issueResponse.ok 分支按失败降级。
         const issueResponse = await fetch(
             `${GITHUB_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/issues/${issueNumber}`,
             {
+                redirect: 'manual',
                 headers: {
                     'Authorization': `Bearer ${GITHUB_PAT}`,
                     'Accept': 'application/vnd.github+json',
@@ -316,6 +320,8 @@ async function updateIssueLabels(issueNumber: string, addLabel: string, removeLa
     const issueResponse = await fetch(
         `${GITHUB_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/issues/${encodeURIComponent(issueNumber)}`,
         {
+            // 2026-12-05 R94：带 PAT 的 helper 调用也不跟随重定向。
+            redirect: 'manual',
             headers: {
                 'Authorization': `Bearer ${GITHUB_PAT}`,
                 'Accept': 'application/vnd.github+json',
@@ -337,6 +343,8 @@ async function updateIssueLabels(issueNumber: string, addLabel: string, removeLa
         `${GITHUB_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/issues/${encodeURIComponent(issueNumber)}`,
         {
             method: 'PATCH',
+            // 2026-12-05 R94：带 PAT 的 PATCH 也不跟随重定向。
+            redirect: 'manual',
             headers: {
                 'Authorization': `Bearer ${GITHUB_PAT}`,
                 'Accept': 'application/vnd.github+json',
@@ -358,6 +366,8 @@ async function addIssueComment(issueNumber: string, body: string) {
         `${GITHUB_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/issues/${encodeURIComponent(issueNumber)}/comments`,
         {
             method: 'POST',
+            // 2026-12-05 R94：带 PAT 的 POST 评论也不跟随重定向。
+            redirect: 'manual',
             headers: {
                 'Authorization': `Bearer ${GITHUB_PAT}`,
                 'Accept': 'application/vnd.github+json',
@@ -379,6 +389,8 @@ async function closeIssue(issueNumber: string) {
         `${GITHUB_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/issues/${encodeURIComponent(issueNumber)}`,
         {
             method: 'PATCH',
+            // 2026-12-05 R94：带 PAT 的关 Issue 也不跟随重定向。
+            redirect: 'manual',
             headers: {
                 'Authorization': `Bearer ${GITHUB_PAT}`,
                 'Accept': 'application/vnd.github+json',

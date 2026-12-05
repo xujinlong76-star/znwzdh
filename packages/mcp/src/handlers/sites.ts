@@ -113,7 +113,12 @@ export const siteHandlers = {
         // 与 HTTP 入口共用同一解析链：系统配置 > 环境变量 > 内置默认（未配置时降级本地）
         const resolved = await ctx.resolveLlm?.();
         const e = await enrichUrl(input.url, {
-          llm: resolved ? enrichLlmOf(resolved) as never : undefined, guard: ctx.config.fetch,
+          llm: resolved ? enrichLlmOf(resolved) as never : undefined,
+          // 2026-12-05 R84：create_site 的 URL 由 MCP 调用方即时输入，私网防护
+          // 硬编码 false，不继承 NAVHUB_ALLOW_PRIVATE_NETWORKS 全局开关。
+          // 内联字面量而非 userUrlFetchOptions()：MCP 包不许依赖 apps/api
+          //（依赖方向），与 apps/api/src/routes/similar.ts:136 先例同口径。
+          guard: { ...ctx.config.fetch, allowPrivateNetworks: false },
           knownCategories: cats.map((c) => c.title),
         });
         provenance = e.provenance;

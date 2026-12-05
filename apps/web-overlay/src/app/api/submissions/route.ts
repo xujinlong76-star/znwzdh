@@ -4,7 +4,7 @@ import { readServerSession } from '@/lib/auth-server-session'
 import { canonicalUserId } from '@/lib/me-identity'
 import { hubIdentitySecret, identitySignatureHeaders } from '@/lib/identity-signature'
 import { sanitizeForwardedFor } from '@/lib/hub-proxy'
-import { guardedFetch, hubGuardOptions } from '@/lib/ssrf-guard'
+import { guardedFetch, hubGuardOptions, SsrfBlockedError } from '@/lib/ssrf-guard'
 import {
     SubmissionData,
     SubmissionIssue,
@@ -91,18 +91,41 @@ async function submitToHub(data: SubmissionData, request: NextRequest): Promise<
         Object.assign(headers, await identitySignatureHeaders(secret, signedIdentity))
     }
 
-    const res = await fetch(HUB_BASE + '/api/submissions', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-            title: data.title,
-            url: data.url,
-            description: data.description,
-            categoryId: data.category,
-            subCategoryId: data.subcategory || null,
-            submitterNote: data.submitterNote || null,
-        }),
-    })
+    // 2026-12-05 R85（R65 第 8 处遗漏）：POST 落库此前是裸 fetch，undici
+    // 默认跟随最多 20 跳且不复验目标 host/IP，身份签名头会跟随跨源重定向
+    //（R65 探针已证实自定义头跟随；undici 是否剥离签名头本身仍待验证，见
+    // 修复笔记）。与同文件 getSubmissionsFromHub（:129-148）对齐改走
+    // guardedFetch：host 钉死到 HUB_BASE 的 hostname、逐跳复验，跨 host
+    // 302 即拦；同 host 合法重定向仍可跟随。302/拦截一律按失败降级。
+    let res: Response
+    try {
+        res = (
+            await guardedFetch(HUB_BASE + '/api/submissions', {
+                ...hubGuardOptions(HUB_BASE),
+                timeoutMs: 10_000,
+                maxBytes: 16 * 1024 * 1024,
+            }, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({
+                    title: data.title,
+                    url: data.url,
+                    description: data.description,
+                    categoryId: data.category,
+                    subCategoryId: data.subcategory || null,
+                    submitterNote: data.submitterNote || null,
+                }),
+            })
+        ).response
+    } catch (err) {
+        if (err instanceof SsrfBlockedError) {
+            return NextResponse.json(
+                { success: false, message: '提交失败，请稍后重试' },
+                { status: 502 }
+            )
+        }
+        throw err
+    }
     const body = await res.json().catch(() => ({}))
     if (res.status === 409) {
         return NextResponse.json({ success: false, message: '该网址已存在' }, { status: 409 })
@@ -203,8 +226,13 @@ export async function POST(request: NextRequest) {
         }
 
         // 创建 GitHub Issue
+        // 2026-12-05 R94：带服务端 PAT 的 fetch 必须 redirect:'manual'——
+        // undici 默认跟随最多 20 跳，api.github.com 一旦返回跨源 302，PAT
+        // 是否被剥离静态无法确认（待运行时验证）；不跟随即无泄漏面。
+        // 302 按失败降级（下方 !response.ok 分支已有失败路径）。
         const response = await fetch(`${GITHUB_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/issues`, {
             method: 'POST',
+            redirect: 'manual',
             headers: {
                 'Authorization': `Bearer ${GITHUB_PAT}`,
                 'Accept': 'application/vnd.github+json',
@@ -286,6 +314,8 @@ export async function GET(request: NextRequest) {
         const response = await fetch(
             `${GITHUB_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/issues?labels=${labels}&state=all&per_page=100`,
             {
+                // 2026-12-05 R94：同上，带 PAT 的 GET 也不跟随重定向。
+                redirect: 'manual',
                 headers: {
                     'Authorization': `Bearer ${GITHUB_PAT}`,
                     'Accept': 'application/vnd.github+json',

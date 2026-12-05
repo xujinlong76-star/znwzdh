@@ -51,3 +51,15 @@ popularity 在实况现行 .7（2026-12-02.7，6,410 条）上递增为 **2026-1
 - :3005 截图验收（`live/e3-shots/`，首页 + 9 分类页）：新站按 pin→分数序展示、图标真实加载（browser-and-pwa 27/27、crm 14/14、online-courses 40/40、design-systems 22/22、kids-and-hobbies 20/20、mcp-ecosystem 34/34、email-newsletter 22/22、game-platforms 34/36、agents-and-automation 49/59，未加载项为字母兜底站）。
 - 注：vendor-web 上游 tarball 解包被执行风险检查拦截，本轮门禁在 mirror:web 镜像树上跑，CI 自行 vendor；本地钩子因沙箱 core.hooksPath=/dev/null 不运行，钩子类测试以 CI 为准。
 - 分支 `feat/site-expand3-1202` 堆叠 `feat/site-expand2-1202`（PR #296）之上推送，ls-remote 回读一致（head SHA 见 PR 正文）。
+
+## 8. PR 前对齐核验（2026-12-05）
+
+建 PR 前按 RESUME 清单对 348 站逐项复核（证据：`~/workspace/verify-logs/site-expand3-1202/live/recheck-1205/audit-1204snapshot.json`，基线为 2026-12-04 实况导出 6,677 站；2026-12-05 10:20 电脑 health 站总数仍 6,677），并与 #298（分类树）、#299（数据质量整合 .9）、#300/#301（图标深挖/仓库同步）对齐：
+
+- **去重**：canonicalizeUrl 口径下 348 站批内无重复；与全站比对发现 1 处真重复——腾讯 Ardot（本轮 `091e42cb`，ardot.tencent.com，分数 24.73）与种子站 Ardot（`nav-4c3a76821394`，分数 0）。成因不在本轮：入库前种子站 URL 为 ardot.ai，本轮按 ardot.tencent.com 查重无冲突；其后 #299 整合把种子站 URL 迁移到 ardot.tencent.com 才撞键。处置登记：按数据质量去重流程合并，保留腾讯 Ardot（自写简介 + 本轮图标），种子站条目退役；合并前 .9 中两条 entries 并存（种子站 0 分）。同主机不同产品 6 组逐站裁决保留：Unscreen（Canva 去背景功能页）vs Canva 主站、Semrush Academy vs SEMrush、百度千帆 vs Sugar BI/智能云一念、腾讯教育/娱乐/汽车三频道 vs 腾讯新闻主站。
+- **分类**：348 站跨 106 叶，实况 categoryId 与入库目标逐站一致（categoryDegraded=0 复核成立）；#298 四新叶已被本轮使用（ai-ppt 3、mcp-ecosystem 4、crm-and-enterprise-management 16、home-media-and-self-hosted 0）。3 个实况独有叶（ai-music-generation 2、local-services 3、whiteboards-and-diagrams 1）为 #298 报告 §5 已登记的既有差异，非本轮引入。1 处漂移登记：Dora AI 入库为 low-code-builder（无代码 AI 建站，简介与功能相符），实况现为 ai-image-generation，建议分类复核时恢复 low-code-builder。
+- **简介与标题**：348 站实况 description 与 `final-selected.json` 自写简介逐字一致（漂移 0），title 与选定名一致，URL canonical 一致。
+- **图标**：本轮分支原缺 49 站图标文件（字母兜底登记），已按实况 iconKey 从整合版补齐（#302 图标攻坚二轮 43、#300 图标深挖 3、#313 图标清零 3，字节与 main 一致）；`news-qq-com.png`（腾讯教育/娱乐/汽车共用）对齐 #300/main 版；删除 8 个孤儿图标（ai-sdk-dev、flowmusic-app、infinigence-ai-com、kilo-ai、mureka-cn、timely-com、wellsaid-io、xiaoyunque-com，系入库前剔除的 13 站重复候选图标，实况无站引用）。对齐后 348/348 站图标文件齐全（346 个唯一文件：news-qq 三站共用、cloud-baidu-com 为基线既有），字母兜底 0，体积门禁内（PNG ≤120KB、SVG ≤50KB）。
+- **popularity**：分支 .8（6,780 条）整体对齐 #299 整合版 **.9**（`2026-12-03.9`，6,689 条，blob 与 #299/main 逐字节一致）。348 站分数/tier/source 在 .9 中与本轮打分表实质一致（仅 URL 尾斜杠归一）；.9 相对 .8 的其余差异（补证 50、7 项修正、URL 迁移重算、回收站移除、pin ID 重映射）为整合线成果，本分支不带回 .8 旧值。PR 正文以 .9 为准。
+- **存活**：入库核实（2026-12-02）348 站全定性存活（200 共 263、机器人墙确证 40、复测确证 30、其余多通道确证）；2026-12-04 巡检快照：47 站 health ok、10 站 BOT_BLOCKED（在线拒抓取）、3 站抓取失败（Seesaw socket hang up、字觅网超时、TensorArt TLS 断开）、288 站巡检未覆盖。2026-12-05 电脑侧全量复测结果见 PR 正文更新（电脑连接恢复后补跑）。
+- **门禁（对齐后实跑）**：`pnpm mirror:web` exit 0；前端 tsc（官方脚本）0 错；`pnpm typecheck` 5/5；定向 vitest 128/128（site-batch-dedupe、seed-dedupe、site-duplicates、category-registry、ranking-nan-guard、ranking-profile、nav-icons、iconbatch-2122、adaptive-ranking-coldstart、site-favicon-gradient、site-favicon-dark-tile）。

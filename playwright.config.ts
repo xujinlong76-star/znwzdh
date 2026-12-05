@@ -128,13 +128,15 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: isCI,
   retries: isCI ? 2 : 0,
-  // CI 用 2 个 worker（2026-12-05 提速线量测后定版，数据见
-  // verify-logs/e2e-speedup-1205/）：fullyParallel=false 保持文件级
+  // CI 用 3 个 worker（2026-12-05 电脑整片量测后定版，数据见
+  // verify-logs/e2e-speedup-1205/pc-shard1/）：w2 即使全部已知失败
+  // 修完外推仍 31.8–35.7 分钟压线，w3 外推 25.9 分钟达标（30 分钟
+  // 预算留约 4 分钟余量）。fullyParallel=false 保持文件级
   // 串行（同文件用例不并发），worker 间按文件分工；SQLite 已是
   // WAL + busy_timeout=10s（packages/store/src/driver.ts），并发写
   // 排队而非报错。本地保持 1，避免与常驻开发栈抢 CPU 造成假红。
   // NAVHUB_E2E_WORKERS 可覆盖（量测与排障用）。
-  workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 2 : 1)),
+  workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 3 : 1)),
   reporter: isCI
     ? [['github'], ['html', { open: 'never' }]]
     : [['list'], ['html', { open: 'on-failure' }]],

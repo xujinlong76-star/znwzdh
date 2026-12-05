@@ -33,6 +33,7 @@ import {
 } from "../migrate.ts";
 import { migrateEventsReplayIndex } from "./events-replay.ts";
 import { migrateEventsNullSiteIdempotency } from "./events-null-site-idempotency.ts";
+import { migrateNewsItems } from "./news-items.ts";
 import { migrateSceneSubmissions } from "./scene-submissions.ts";
 import { migrateSceneFavorites } from "./scene-favorites.ts";
 import { migrateSceneGenerated } from "./scene-generated.ts";
@@ -457,6 +458,15 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       await migrateSceneGenerated(db);
     },
     checksum: "v1_scene_generated",
+  },
+  {
+    // 2026-12-04：快讯栏目试点（SPEC-NEWS §2 / U2 冻结 Schema）。
+    version: "20261204_news_items",
+    name: "快讯条目 news_items 建表（含 status/published_at 索引）",
+    up: async (db: Db) => {
+      await migrateNewsItems(db, { dryRun: false });
+    },
+    checksum: "v1_news_items",
   },
 ];
 

@@ -3651,6 +3651,81 @@ export interface OkMessageResponse {
   [key: string]: unknown;
 }
 
+/**
+ * GET /api/news
+ */
+export interface NewsListResponse {
+  ok: true;
+  degraded: string | null;
+  total: number;
+  items: ({
+    id: string;
+    title: string;
+    summary: string;
+    sourceUrl: string | null;
+    publishedAt: number;
+    tags: string[];
+    status: "pending" | "approved" | "rejected";
+    derivedFrom: string | null;
+    siteIds: string[];
+  })[];
+}
+
+/**
+ * GET /api/news/{id}
+ */
+export interface NewsDetailResponse {
+  ok: true;
+  item: {
+    id: string;
+    title: string;
+    summary: string;
+    sourceUrl: string | null;
+    publishedAt: number;
+    tags: string[];
+    status: "pending" | "approved" | "rejected";
+    derivedFrom: string | null;
+    siteIds: string[];
+  };
+}
+
+/**
+ * POST /api/news
+ */
+export interface NewsCreateResponse {
+  ok: true;
+  item: {
+    id: string;
+    title: string;
+    summary: string;
+    sourceUrl: string | null;
+    publishedAt: number;
+    tags: string[];
+    status: "pending" | "approved" | "rejected";
+    derivedFrom: string | null;
+    siteIds: string[];
+  };
+}
+
+/**
+ * POST /api/admin/news/{id}/review
+ */
+export interface NewsReviewResponse {
+  ok: true;
+  item: {
+    id: string;
+    title: string;
+    summary: string;
+    sourceUrl: string | null;
+    publishedAt: number;
+    tags: string[];
+    status: "pending" | "approved" | "rejected";
+    derivedFrom: string | null;
+    siteIds: string[];
+  } | null;
+  note?: string;
+}
+
 /** 路由键 -> 响应类型（前端按端点取类型，避免自己再抄一份接口） */
 export interface RestContractRoutes {
   "DELETE /api/admin/client-errors": OkResponse;
@@ -3719,6 +3794,8 @@ export interface RestContractRoutes {
   "GET /api/me/notifications/unread-count": NotificationUnreadCountResponse;
   "GET /api/me/safety": MeSafetyResponse;
   "GET /api/me/wanted": MeWantedSearchesListResponse;
+  "GET /api/news": NewsListResponse;
+  "GET /api/news/{id}": NewsDetailResponse;
   "GET /api/plugins": PluginListResponse;
   "GET /api/plugins/installed": InstalledPluginsResponse;
   "GET /api/plugins/taps": PluginTapsResponse;
@@ -3772,6 +3849,7 @@ export interface RestContractRoutes {
   "POST /api/admin/maintenance/checkpoint": MaintenanceActionResult;
   "POST /api/admin/maintenance/optimize": MaintenanceActionResult;
   "POST /api/admin/maintenance/vacuum": MaintenanceActionResult;
+  "POST /api/admin/news/{id}/review": NewsReviewResponse;
   "POST /api/admin/notifications/read-all": NotificationReadAllResponse;
   "POST /api/categories": CategoryPayload;
   "POST /api/categories/merge": CategoryMergeResponse;
@@ -3804,6 +3882,7 @@ export interface RestContractRoutes {
   "POST /api/me/tokens": MeTokenCreateResponse;
   "POST /api/me/wanted": MeWantedSearchItemResponse;
   "POST /api/me/watchlist/sync": MeWatchlistSyncResponse;
+  "POST /api/news": NewsCreateResponse;
   "POST /api/plugins/author/profile": PluginAuthorProfileResponse;
   "POST /api/plugins/{slug}/disable": PluginDisableResponse;
   "POST /api/plugins/{slug}/enable": PluginDisableResponse;

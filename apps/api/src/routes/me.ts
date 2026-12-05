@@ -619,10 +619,14 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
           // 与导出侧截断上限同源（T2）：超两万条的合法导出备份不再整份 400
           .max(EXPORT_FAVORITES_LIMIT)
           .optional(),
+        // 导出/导入同源口径：导出侧 pluginReviews 写 pluginSlug、pluginStars
+        // 的 slug 在插件已删时为 null。旧导入 schema 只认必填 slug，含评价的
+        // 官方备份整单 400。导入接受两种字段名并归一化，slug 缺失的条目
+        // 按「插件不存在」计数跳过，不连坐整份备份。
         pluginStars: z
           .array(
             z.object({
-              slug: z.string().trim().min(1).max(160),
+              slug: z.string().trim().min(1).max(160).nullable().optional(),
               starredAt: z.number().optional(),
             }),
           )
@@ -631,7 +635,8 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         pluginReviews: z
           .array(
             z.object({
-              slug: z.string().trim().min(1).max(160),
+              slug: z.string().trim().min(1).max(160).nullable().optional(),
+              pluginSlug: z.string().trim().min(1).max(160).nullable().optional(),
               rating: z.number().int().min(1).max(5),
               title: z.string().max(100).nullable().optional(),
               content: z.string().max(1000).nullable().optional(),
@@ -807,6 +812,11 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       let starsSkippedDuplicate = 0;
       let starsSkippedMissing = 0;
       for (const star of parsed.data.pluginStars ?? []) {
+        if (!star.slug) {
+          // 导出时插件已删（slug=null）：无从恢复，如实计入缺失跳过
+          starsSkippedMissing += 1;
+          continue;
+        }
         const state = await ctx.repo.isPluginStarredBySlug(star.slug, canonical);
         if (state === null) {
           starsSkippedMissing += 1;
@@ -825,8 +835,13 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       let reviewsSkippedNotInstalled = 0;
       let reviewsSkippedInvalid = 0;
       for (const review of parsed.data.pluginReviews ?? []) {
+        const reviewSlug = review.slug ?? review.pluginSlug ?? "";
+        if (!reviewSlug) {
+          reviewsSkippedMissing += 1;
+          continue;
+        }
         try {
-          await ctx.repo.createPluginReview(review.slug, canonical, {
+          await ctx.repo.createPluginReview(reviewSlug, canonical, {
             rating: review.rating,
             title: review.title ?? null,
             content: review.content ?? null,

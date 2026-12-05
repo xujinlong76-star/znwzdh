@@ -75,7 +75,8 @@ test('小猫挂件遮挡与闲置贴边现状测量（桌面 1920x1080）', asyn
   await page.addInitScript(() => { document.documentElement.style.scrollBehavior = 'auto' })
   await page.goto('/')
   await page.waitForLoadState('networkidle')
-  await page.waitForTimeout(5000)
+  // 原固定等 5s 已删：下方 toBeAttached(60s) 是真正的就绪条件，
+  // 固定等待只会让快机器白等、慢机器不够（U-260 注释同理）。
 
   // U-260 前置（2026-11-21），两点：
   // (1) 等挂件 attach：lazyOnload 脚本在冷编译下注入晚，本地 1920px 实测
@@ -94,7 +95,19 @@ test('小猫挂件遮挡与闲置贴边现状测量（桌面 1920x1080）', asyn
       () => !document.querySelector('#xiaomaomao')?.classList.contains('xm-closed'),
       { timeout: 10_000 },
     )
-    await page.waitForTimeout(600) // 入场动画（xm-enter .32s）落定
+    // 入场动画（xm-enter .32s）落定：等挂件包围盒稳定（两读一致）。
+    // 不用 getAnimations().every(finished)：猫有循环闲置动画，永不 finished。
+    await expect
+      .poll(
+        async () => {
+          const a = await page.locator('#xiaomaomao').boundingBox()
+          await page.waitForTimeout(200)
+          const b = await page.locator('#xiaomaomao').boundingBox()
+          return a && b && Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1 ? 'stable' : 'moving'
+        },
+        { timeout: 10_000 },
+      )
+      .toBe('stable')
   }
 
   const fixed = await fixedElements(page)
@@ -109,8 +122,24 @@ test('小猫挂件遮挡与闲置贴边现状测量（桌面 1920x1080）', asyn
   // 先滚到底：回到顶部按钮只在滚动后才进入真实出现条件，几何与未滚动时一致，
   // 但更符合按钮真实出现条件。首页只有一个「回到顶部」按钮（FloatingQuickNav，
   // ScrollToTop 只挂在 /videos），全页取不会撞 strict-mode。
-  await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' as ScrollBehavior }))
-  await page.waitForTimeout(1200)
+  // 滚到底（懒加载会持续撑高 scrollHeight，单次 scrollTo 到不了真底）：
+  // 循环滚 + 高度稳定判定，整体有界且不抛错——原固定 1200ms 的语义只是
+  // 「已滚动过」，量测对象（回到顶部按钮出现条件）不要求数学意义的真底。
+  for (let i = 0; i < 12; i++) {
+    await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' as ScrollBehavior }))
+    const atBottom = await page
+      .waitForFunction(
+        () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4,
+        { timeout: 2500 },
+      )
+      .then(() => true)
+      .catch(() => false)
+    if (!atBottom) continue
+    const h1 = await page.evaluate(() => document.documentElement.scrollHeight)
+    await page.waitForTimeout(150)
+    const h2 = await page.evaluate(() => document.documentElement.scrollHeight)
+    if (h1 === h2) break
+  }
   // U-260 续（2026-11-21）：292937a2 已撤掉全局底部悬浮工具栏，首页不再有
   // 「回到顶部」按钮（只剩 /videos 的 ScrollToTop）；对不存在的定位器调
   // boundingBox() 会等满 30 秒默认超时才抛错，白白烧掉本用例 240 秒预算

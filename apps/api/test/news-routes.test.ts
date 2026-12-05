@@ -12,15 +12,24 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
-import { signIdentity } from "../src/identity-signature.ts";
+import { randomBytes } from "node:crypto";
+import { signIdentityV3 } from "../src/identity-signature.ts";
 import { recordNewSiteNews } from "../src/news.ts";
 
 const SECRET = "news-routes-secret";
 const USER = "github:news-user";
-const userHeaders = {
-  "x-navhub-user-id": USER,
-  "x-navhub-identity-signature": signIdentity(SECRET, USER),
-};
+// v3 签名（ts+nonce，时间窗 ±300s、nonce 防重放）——新基的签名钩子默认按新版校验，
+// v1 静态 hex 在 strict 模式下会被判 legacy-disabled 并剥掉身份头，表现为 401。
+function signedUserHeaders() {
+  const ts = Math.floor(Date.now() / 1000);
+  const nonce = randomBytes(16).toString("hex");
+  return {
+    "x-navhub-user-id": USER,
+    "x-navhub-identity-ts": String(ts),
+    "x-navhub-identity-nonce": nonce,
+    "x-navhub-identity-signature-v3": signIdentityV3(SECRET, USER, ts, nonce, "user"),
+  };
+}
 const ADMIN = "news-admin-token";
 const adminHeaders = { authorization: `Bearer ${ADMIN}` };
 
@@ -36,7 +45,13 @@ let dir: string;
 let ctx: AppContext;
 let app: Awaited<ReturnType<typeof buildServer>>;
 
+let prevIdentitySecret: string | undefined;
+
 beforeAll(async () => {
+  // loadConfig 的 identitySecret 只从 NAVHUB_IDENTITY_SECRET 读取（入参同名字段不生效），
+  // 这里显式设 env 再 loadConfig，才能让 authRequired 模式下的身份签名链真正生效。
+  prevIdentitySecret = process.env.NAVHUB_IDENTITY_SECRET;
+  process.env.NAVHUB_IDENTITY_SECRET = SECRET;
   dir = mkdtempSync(join(tmpdir(), "navhub-news-"));
   ctx = await createContext(loadConfig({
     ...base, sqlitePath: join(dir, "api.db"), identitySecret: SECRET,
@@ -47,6 +62,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  if (prevIdentitySecret === undefined) delete process.env.NAVHUB_IDENTITY_SECRET;
+  else process.env.NAVHUB_IDENTITY_SECRET = prevIdentitySecret;
   if (app) await app.close();
   if (ctx) await ctx.close();
   if (dir) rmSync(dir, { recursive: true, force: true });
@@ -80,7 +97,7 @@ describe("POST /api/news（A 管道）", () => {
 
   it("登录用户 → 201 pending", async () => {
     const res = await app.inject({
-      method: "POST", url: "/api/news", headers: userHeaders,
+      method: "POST", url: "/api/news", headers: signedUserHeaders(),
       payload: { title: "用户投稿", publishedAt: Date.now(), tags: ["t"] },
     });
     expect(res.statusCode).toBe(201);

@@ -8,6 +8,7 @@
 import { enrichUrl } from "@navhub/ai";
 import { sanitizeIconUrl } from "@navhub/core";
 import type { AppContext } from "../../context.ts";
+import type { JobRunHandle } from "../../jobs.ts";
 import { reserveLlmQuota, settleLlmQuota } from "../../llm-quota.ts";
 import { resolveLlm, enrichLlmOf } from "../../llm-config.ts";
 import { callLlm } from "../../llm-usage.ts";
@@ -20,8 +21,10 @@ import { indexSite } from "../../index-site.ts";
  */
 export async function handleRefetchMetadata(
   ctx: AppContext,
-  payload: { siteId?: string; llm?: boolean }
+  payload: { siteId?: string; llm?: boolean },
+  run?: JobRunHandle
 ): Promise<void> {
+  if (run?.shouldStop()) return;
   if (!payload.siteId) throw new Error("refetch_metadata 需要 siteId");
   const site = await ctx.repo.getSite(payload.siteId);
   if (!site) throw new Error("站点不存在: " + payload.siteId);
@@ -56,6 +59,8 @@ export async function handleRefetchMetadata(
               json: opts.json,
               thinking: opts.thinking,
               deadlineAt: opts.deadlineAt,
+              // 停机信号透传网关：LLM 调用可被立即中止，不等模型超时
+              signal: run?.signal,
             },
           )
       : undefined,

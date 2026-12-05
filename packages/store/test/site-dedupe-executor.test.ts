@@ -135,6 +135,57 @@ describe("site-dedupe v4 执行器", () => {
     expect(keep.last_checked_at).toBeNull();
   });
 
+  it("R102：含 % 的 dupId 不超范围命中无关画像行（LIKE 转义 + ESCAPE '!'）", async () => {
+    // dup 站点 id 本身含 LIKE 通配符 %；u2 的画像值含 dupXid（未转义时
+    // %dup%id% 会命中），且不是合法 JSON 数组——旧代码下预筛会多出一条
+    // “不是合法字符串数组”理由而拒绝合并，执行路径还会把 u2 的 updated_at
+    // 顶掉并重写内容。
+    await db.sqlite!.exec(`
+      INSERT INTO sites (id,url,title,category_id,status,health_ok,http_status,redirect_to,description,created_at,updated_at,visit_count,fts_tokens,pinyin_full,pinyin_initials)
+        VALUES ('keep','https://example.com/tool','Tool','cat-1','active',1,200,NULL,'long description',1000,1000,5,'tok','pin','ini'),
+               ('dup%id','http://example.com/tool','Tool','cat-1','active',1,200,NULL,NULL,2000,2000,3,'tok2','pin2','ini2');
+      INSERT INTO user_profiles (user_id,visited_site_ids,favorite_site_ids,updated_at) VALUES
+        ('u1', '["dup%id"]', '[]', 1000),
+        ('u2', 'dupXid-broken', '[]', 1000);
+    `);
+    const pairPct: DedupePair = { keepId: "keep", dupId: "dup%id", rule: "R1", reason: "test", scoreMode: "max", canonicalUrl: "https://example.com/tool" };
+    const ctxPct: MergeContext = {
+      ...ctx(),
+      tables: new Set([...ctx().tables, "user_profiles", "taxonomy_proposals", "comparison_snapshots"]),
+    };
+    const reasons = await mergeSitePair(ctxPct, pairPct);
+    expect(reasons).toEqual([]);
+    const u1 = db.sqlite!.prepare("SELECT visited_site_ids,updated_at FROM user_profiles WHERE user_id='u1'").get() as Record<string, unknown>;
+    expect(JSON.parse(String(u1.visited_site_ids))).toEqual(["keep"]); // 真命中行正常改指
+    const u2 = db.sqlite!.prepare("SELECT visited_site_ids,updated_at FROM user_profiles WHERE user_id='u2'").get() as Record<string, unknown>;
+    expect(String(u2.visited_site_ids)).toBe("dupXid-broken"); // 无关行内容不动
+    expect(Number(u2.updated_at)).toBe(1000); // 无关行 updated_at 不被顶掉
+  });
+
+  it("R102：含 _ 的 dupId 不超范围命中无关画像行", async () => {
+    // 未转义时 %du_id% 会把 visited 含 "dupid" 的无关行也命中（_ 匹配任意单字符）
+    await db.sqlite!.exec(`
+      INSERT INTO sites (id,url,title,category_id,status,health_ok,http_status,redirect_to,description,created_at,updated_at,visit_count,fts_tokens,pinyin_full,pinyin_initials)
+        VALUES ('keep','https://example.com/tool','Tool','cat-1','active',1,200,NULL,'long description',1000,1000,5,'tok','pin','ini'),
+               ('du_id','http://example.com/tool','Tool','cat-1','active',1,200,NULL,NULL,2000,2000,3,'tok2','pin2','ini2');
+      INSERT INTO user_profiles (user_id,visited_site_ids,favorite_site_ids,updated_at) VALUES
+        ('u1', '["du_id"]', '[]', 1000),
+        ('u2', '["dupid"]', '[]', 1000);
+    `);
+    const pairUnd: DedupePair = { keepId: "keep", dupId: "du_id", rule: "R1", reason: "test", scoreMode: "max", canonicalUrl: "https://example.com/tool" };
+    const ctxUnd: MergeContext = {
+      ...ctx(),
+      tables: new Set([...ctx().tables, "user_profiles", "taxonomy_proposals", "comparison_snapshots"]),
+    };
+    const reasons = await mergeSitePair(ctxUnd, pairUnd);
+    expect(reasons).toEqual([]);
+    const u1 = db.sqlite!.prepare("SELECT visited_site_ids FROM user_profiles WHERE user_id='u1'").get() as Record<string, unknown>;
+    expect(JSON.parse(String(u1.visited_site_ids))).toEqual(["keep"]);
+    const u2 = db.sqlite!.prepare("SELECT visited_site_ids,updated_at FROM user_profiles WHERE user_id='u2'").get() as Record<string, unknown>;
+    expect(JSON.parse(String(u2.visited_site_ids))).toEqual(["dupid"]); // 无关行不动
+    expect(Number(u2.updated_at)).toBe(1000);
+  });
+
   it("dedupeSitesV4 dryRun 不落库、返回规划数；实跑合并并建 url_key", async () => {
     await seedPair();
     const preview = await dedupeSitesV4(db, { dryRun: true });

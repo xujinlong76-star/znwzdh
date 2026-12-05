@@ -18,6 +18,7 @@
 * 仍生效），失败写 migration_failures 诊断台账。
 */
 import { siteDedupeKey} from "@navhub/core";
+import { containsLike } from "./sql-like.ts";
 import { buildIndexFields} from "./repository/dialect.ts";
 import { toPgSql} from "./repository/dialect.ts";
 import { recordMigrationFailure, tableColumns, withMigrationTransaction} from "./migrate.ts";
@@ -595,8 +596,8 @@ async function attachmentConflicts(ctx: MergeContext, keepId: string, dupId: str
   }
 
   const profiles = await read(
-    "SELECT user_id, visited_site_ids, favorite_site_ids FROM user_profiles WHERE visited_site_ids LIKE ? OR favorite_site_ids LIKE ?",
-    [`%${dupId}%`, `%${dupId}%`],
+    "SELECT user_id, visited_site_ids, favorite_site_ids FROM user_profiles WHERE visited_site_ids LIKE ? ESCAPE '!' OR favorite_site_ids LIKE ? ESCAPE '!'",
+    [containsLike(dupId), containsLike(dupId)],
   );
   for (const profile of profiles) {
     if (parseStringArray(profile.visited_site_ids) === null || parseStringArray(profile.favorite_site_ids) === null) {
@@ -605,7 +606,7 @@ async function attachmentConflicts(ctx: MergeContext, keepId: string, dupId: str
     }
   }
 
-  const proposals = await read("SELECT id, target_id, meta FROM taxonomy_proposals WHERE target_id = ? OR meta LIKE ?", [dupId, `%${dupId}%`]);
+  const proposals = await read("SELECT id, target_id, meta FROM taxonomy_proposals WHERE target_id = ? OR meta LIKE ? ESCAPE '!'", [dupId, containsLike(dupId)]);
   for (const proposal of proposals) {
     if (proposal.meta != null && parseJsonObject(proposal.meta) === null) {
       reasons.push(`taxonomy_proposals ${proposal.id} 的 meta 不是合法 JSON 对象`);
@@ -614,7 +615,7 @@ async function attachmentConflicts(ctx: MergeContext, keepId: string, dupId: str
   }
 
   if (tables.has("comparison_snapshots")) {
-    const snapshots = await read("SELECT id, site_ids FROM comparison_snapshots WHERE site_ids LIKE ?", [`%${dupId}%`]);
+    const snapshots = await read("SELECT id, site_ids FROM comparison_snapshots WHERE site_ids LIKE ? ESCAPE '!'", [containsLike(dupId)]);
     for (const snap of snapshots) {
       if (parseStringArray(snap.site_ids) === null) {
         reasons.push(`comparison_snapshots ${snap.id} 的 site_ids 不是合法字符串数组`);
@@ -816,8 +817,8 @@ export async function mergeSitePair(ctx: MergeContext, pair: DedupePair): Promis
 
   // 用户画像里的站点 ID 数组重定向并去重
   const profiles = await read(
-    "SELECT user_id, visited_site_ids, favorite_site_ids FROM user_profiles WHERE visited_site_ids LIKE ? OR favorite_site_ids LIKE ?",
-    [`%${dupId}%`, `%${dupId}%`],
+    "SELECT user_id, visited_site_ids, favorite_site_ids FROM user_profiles WHERE visited_site_ids LIKE ? ESCAPE '!' OR favorite_site_ids LIKE ? ESCAPE '!'",
+    [containsLike(dupId), containsLike(dupId)],
   );
   for (const profile of profiles) {
     const redirect = (raw: unknown): string =>
@@ -831,7 +832,7 @@ export async function mergeSitePair(ctx: MergeContext, pair: DedupePair): Promis
   }
 
   // 治理提案的 category_change target 与 meta.siteIds 指向同一站点
-  const proposals = await read("SELECT * FROM taxonomy_proposals WHERE target_id = ? OR meta LIKE ?", [dupId, `%${dupId}%`]);
+  const proposals = await read("SELECT * FROM taxonomy_proposals WHERE target_id = ? OR meta LIKE ? ESCAPE '!'", [dupId, containsLike(dupId)]);
   for (const proposal of proposals) {
     const meta = parseJsonObject(proposal.meta) ?? {};
     if (Array.isArray(meta.siteIds)) {
@@ -846,7 +847,7 @@ export async function mergeSitePair(ctx: MergeContext, pair: DedupePair): Promis
 
   // 对照快照的 site_ids 是活引用（snapshot_json 为冻结历史，不改写）
   if (tables.has("comparison_snapshots")) {
-    const snapshots = await read("SELECT id, site_ids FROM comparison_snapshots WHERE site_ids LIKE ?", [`%${dupId}%`]);
+    const snapshots = await read("SELECT id, site_ids FROM comparison_snapshots WHERE site_ids LIKE ? ESCAPE '!'", [containsLike(dupId)]);
     for (const snap of snapshots) {
       const ids = parseStringArray(snap.site_ids) ?? [];
       const next = [...new Set(ids.map((id) => (id === dupId ? keepId : id)))];

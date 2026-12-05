@@ -315,6 +315,16 @@ export const NavigationToolbar = memo(function NavigationToolbar({
   // 与 toolbar-360-overflow 两道真机守卫判红；独占一行后 7×44+6×2=320 ≤ 336（360 档）全可见。
   // 搜索面板本体始终挂载（CSS 显隐），'/' 快捷键与聚焦事件监听不因收起而丢失。
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
+  // 2026-12-05：外部聚焦请求（⌘K /「/」/ 引导「试试搜索」）须同步展开移动搜索行。
+  // 此前 focus-search 只让面板挂载并 focus()，但 <640 搜索容器是 hidden sm:block，
+  // 输入框挂在 display:none 祖先里不可见且聚焦无效——窄视口键盘用户静默失灵
+  // （search mobile-narrow 6 条两轮同败）。桌面端 mobileSearchOpen 只影响 max-sm
+  // 类名与 sm:hidden 品牌字，恒展开无副作用。
+  useEffect(() => {
+    const onFocusSearch = () => setMobileSearchOpen(true)
+    window.addEventListener('navhub:focus-search', onFocusSearch)
+    return () => window.removeEventListener('navhub:focus-search', onFocusSearch)
+  }, [])
   const openMobileSearch = () => {
     setMobileSearchOpen(true)
     // 面板是懒加载块：展开后连发两次聚焦事件（立即 + 350ms 后），覆盖 chunk 未就绪的一帧；

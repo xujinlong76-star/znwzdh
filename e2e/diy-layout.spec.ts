@@ -111,7 +111,7 @@ async function enterDiyMode(page: Page) {
   // 渐进渲染的补卡由可见性驱动：静态轮询不滚动时首区块卡数恒为 1（CI 实测）。
   // 轮询中把首区块滚入视口触发揭示，直到至少 3 张卡落地。
   {
-    const deadline = Date.now() + 90_000;
+    const deadline = Date.now() + 45_000;
     let count = 0;
     for (;;) {
       count = await page.getByTestId('layout-block').first().getByTestId('site-card').count();
@@ -120,7 +120,7 @@ async function enterDiyMode(page: Page) {
       await page.evaluate(() => window.scrollBy(0, Math.floor(window.innerHeight * 0.6)));
       await page.waitForTimeout(600);
     }
-    expect(count, '首区块 90 秒内仍不足 3 张卡（渐进渲染未补齐）').toBeGreaterThanOrEqual(3);
+    expect(count, '首区块 45 秒内仍不足 3 张卡（渐进渲染未补齐）').toBeGreaterThanOrEqual(3);
   }
 
   // 拖拽前等首网格布局稳定：渐进渲染补卡会让卡片位移，拖拽落点随之漂移

@@ -130,7 +130,9 @@ const e2eServerEnv = {
 export default defineConfig({
   testDir: './e2e',
   globalSetup: './e2e/global-setup.ts',
-  timeout: 90_000,
+  // 全局超时 60s（原 90s）：长预算用例各自 setTimeout 放宽；挂起用例
+  // 双跑烧时是分片超时的直接燃料（90s×2→60s×2 每挂起省 60s）
+  timeout: 60_000,
   expect: {
     timeout: 15_000,
   },
@@ -147,7 +149,7 @@ export default defineConfig({
   // 长尾被摊平；同文件共享状态的用例靠 describe.serial/唯一造数隔离，
   // 播种类 beforeAll 幂等重写。四分片 workflow 补丁等 workflow 权限
   // 令牌（verify-logs/e2e-speedup-1205/workflow-fallback.patch）。
-  workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 4 : 1)),
+  workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 5 : 1)),
   fullyParallel: isCI,
   reporter: isCI
     ? [['list'], ['github'], ['html', { open: 'never' }]]

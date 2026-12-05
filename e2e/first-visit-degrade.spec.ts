@@ -101,7 +101,7 @@ test.describe('AC-3.1b · 降级条位置：分类流上方、Bento 之外', () 
           await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
           return banner.isVisible().catch(() => false);
         },
-        { timeout: 150_000, intervals: [2_000] },
+        { timeout: 120_000, intervals: [2_000] },
       )
       .toBe(true);
 

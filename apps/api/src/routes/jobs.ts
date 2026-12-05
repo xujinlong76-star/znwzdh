@@ -403,7 +403,9 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
     const onJobUpdate = (payload: JobEventPayload) => {
       try {
         reply.raw.write(`event: update\ndata: ${JSON.stringify(payload)}\n\n`);
-        if (payload.status === "completed" || payload.status === "failed") {
+        // 终态全集：completed/failed/cancelled。旧实现漏 cancelled——任务被
+        // 取消后流永不结束，客户端靠心跳续命直至自行断开。
+        if (payload.status === "completed" || payload.status === "failed" || payload.status === "cancelled") {
           cleanup();
           reply.raw.end();
         }

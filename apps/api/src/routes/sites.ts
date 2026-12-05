@@ -19,7 +19,7 @@ import {
 } from "@navhub/core";
 import { enrichUrl } from "@navhub/ai";
 import { indexSite, indexSitesBatch } from "../index-site.ts";
-import { enrichLlmOf, resolveLlm } from "../llm-config.ts";
+import { enrichLlmOf, llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { callLlm, createEnrichUsageCallback } from "../llm-usage.ts";
 import { reserveLlmQuota, settleLlmQuota, replyQuotaBlocked } from "../llm-quota.ts";
 import { selectEnrichmentFields } from "../enrich-fields.ts";
@@ -974,8 +974,43 @@ ${peerContext}
         .map((it) => `ID=${it.id} | 标题=${it.title} | URL=${it.url}${it.folder ? ` | 原文件夹=${it.folder}` : ""}`)
         .join("\n");
 
+      /**
+       * 本地规则归类（AI 不可用/失败时的真兜底）：标题/URL/原文件夹与
+       * 合法分类标签、slug 词元做确定性匹配。命中才给 slug，无命中如实
+       * 留空——宁可让用户在导入预览里手选，也不编造分类。简介不生成
+       * （本地规则写不出可信简介，留空比模板话术诚实）。
+       */
+      const classifyLocally = () =>
+        items.map((it) => {
+          const title = it.title.toLowerCase();
+          const folder = it.folder.toLowerCase();
+          const text = `${title} ${it.url.toLowerCase()} ${folder}`;
+          let bestSlug = "";
+          let bestScore = 0;
+          for (const [slug, label] of validSlugs.entries()) {
+            const labelLc = label.toLowerCase();
+            let score = 0;
+            if (folder && folder === labelLc) score += 5;
+            if (labelLc.length >= 2 && (title.includes(labelLc) || folder.includes(labelLc))) score += 3;
+            for (const token of slug.toLowerCase().split(/[-_]+/)) {
+              if (token.length >= 3 && text.includes(token)) score += 2;
+            }
+            if (score > bestScore) {
+              bestScore = score;
+              bestSlug = slug;
+            }
+          }
+          return { id: it.id, categorySlug: bestScore >= 3 ? bestSlug : "", description: "", tags: [] as string[] };
+        });
+      const localFallback = (reason: string) => {
+        req.log.warn({ reason }, "AI 批量书签归类不可用，走本地规则兜底");
+        return { success: true, results: classifyLocally(), model: "local-rules", fallback: true, latencyMs: 0 };
+      };
+
       const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
       const llm = await resolveLlm(ctx, identity);
+      // 模型未就绪（无 Key 本地端点/备用池都不可用）直接本地兜底，不占配额
+      if (!llmProviderReadyAny(llm)) return localFallback("llm_not_ready");
       const quota = await reserveLlmQuota(ctx, identity, { source: llm.source, estimatedTokens: 2048 });
       if (!quota.ok) return replyQuotaBlocked(reply, quota.error);
 
@@ -1045,19 +1080,21 @@ ${bookmarkLines}
           })
           .filter((r) => r.id);
 
+        // AI 漏答的条目用本地规则补齐：整单不因个别条目缺失而丢结果，
+        // 补齐发生时如实标 fallback（前端可提示用户复核这批）。
+        const answered = new Set(normalized.map((r) => r.id));
+        const filled = classifyLocally().filter((r) => !answered.has(r.id));
         return {
           success: true,
-          results: normalized,
+          results: [...normalized, ...filled],
           model: res.model,
+          ...(filled.length > 0 ? { fallback: true } : {}),
           latencyMs: res.latencyMs,
         };
       } catch (err) {
-        req.log.warn({ err: String(err) }, "AI 批量书签归类失败");
-        reply.code(502);
-        return {
-          error: "AI 批量归类暂时不可用，已保留本地智能规则匹配结果",
-          detail: err instanceof Error ? err.message : String(err),
-        };
+        // 真兜底：返回本地规则结果。旧实现返 502 且响应里没有任何本地
+        // 结果，却谎称「已保留本地智能规则匹配结果」——文案与事实不符。
+        return localFallback(err instanceof Error ? err.message : String(err));
       } finally {
         await settleLlmQuota(ctx, quota.hold);
       }

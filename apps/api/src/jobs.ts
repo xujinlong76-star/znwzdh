@@ -377,7 +377,9 @@ export type JobAbortReason =
   /** 单次执行预算到点 */
   | "budget"
   /** Runner 租约/advisory lock 已丢失：旧执行体必须停手，不能继续与新 Runner 双跑 */
-  | "lock_lost";
+  | "lock_lost"
+  /** 进程优雅停机：stop() 中止在途任务，结算后收 cancelled（可 retryJob），不留 running 僵尸行 */
+  | "shutdown";
 
 /**
  * 交给 handler 的执行句柄。
@@ -410,6 +412,8 @@ interface InFlightRun {
   abortReason: JobAbortReason | null;
   /** 锁丢失后先尝试落 cancelling，handler 结算前等待它，避免旧 Runner 抢写终态。 */
   lockLossMarked: Promise<boolean> | null;
+  /** 停机中止后先尝试落 cancelling，handler 结算前等待它，与 lockLossMarked 同理。 */
+  shutdownMarked: Promise<boolean> | null;
 }
 
 /**
@@ -940,21 +944,46 @@ export class JobRunner {
   private stopTimeoutMs = 30_000;
 
 
-  // 停止轮询与排期定时器，标记停机中，in-flight 的一轮正常跑完
+  // 停止轮询与排期定时器，标记停机中，并中止本 Runner 的在途任务
   stop(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     if (this.cronTimer) clearInterval(this.cronTimer);
     this.cronTimer = null;
-    // 标记停机中：tick 入口会拒绝新一轮，in-flight 的一轮正常跑完
+    // 标记停机中：tick 入口会拒绝新一轮
     this.stopping = true;
+    // 中止在途任务：旧实现只停定时器，长任务（600s/1800s 预算）会在 drain
+    // 超时后被进程强杀、留 running 僵尸行等 lease 过期回收。停机中止与
+    // 锁丢失同路：先落 cancelling 再发 AbortSignal，handler 在分片边界
+    // 停手后由 settleRun 收 cancelled 终态（可 retryJob，不算失败）。
+    for (const entry of inFlightRuns.values()) {
+      if (entry.owner !== this.runnerId) continue;
+      // 已有中止原因（用户取消/预算/锁丢失）时不覆盖：终态语义以先到者为准
+      if (entry.abortReason === null) entry.abortReason = "shutdown";
+      if (!entry.shutdownMarked && typeof this.ctx.repo.markJobCancelling === "function") {
+        entry.shutdownMarked = this.ctx.repo
+          .markJobCancelling(entry.jobId, "服务停机，任务已中止（可在任务管理重试）", entry.runToken)
+          .catch((err: unknown) => {
+            console.warn("[navhub-job] 停机后标记任务取消失败", { jobId: entry.jobId, err });
+            return false;
+          });
+      }
+      entry.controller.abort();
+    }
   }
 
-  /** 等待 in-flight tick 完成（main.ts 优雅停机用）；超时直接返回不抛错 */
+  /** 等待 in-flight tick 完成（main.ts 优雅停机用）；超时释放锁后返回不抛错 */
   async drain(timeoutMs?: number): Promise<void> {
     const deadline = Date.now() + (timeoutMs ?? this.stopTimeoutMs);
     while (this.ticking && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 50));
+    }
+    if (this.ticking) {
+      // 超时仍有 handler 未结算（不响应 AbortSignal）：主动释放 PG advisory
+      // lock / SQLite lease，让接管实例立即续跑，而不是等 lease TTL 过期。
+      // releaseLock 对未持锁情形幂等返回；tick 的 finally 随后还会再调一次，
+      // 条件释放保证不会误释放新持有者的租约。
+      await this.releaseLock().catch(() => {});
     }
   }
 
@@ -1216,6 +1245,21 @@ export class JobRunner {
     this.lockHeld = false;
   }
 
+  /**
+   * 等中止标记（锁丢失/停机）落库完成；标记失败不阻止收尾，但留可诊断记录。
+   * 结算路径必须先等它：标记没落库就收终态，CAS 会因行仍是 running 而空过，
+   * 任务会停在 cancelling 无人收尾。
+   */
+  private async awaitAbortMarked(entry: InFlightRun): Promise<void> {
+    for (const marked of [entry.lockLossMarked, entry.shutdownMarked]) {
+      if (!marked) continue;
+      await marked.catch((err: unknown) => {
+        console.warn("[navhub-job] 等待中止标记失败", { jobId: entry.jobId, kind: entry.kind, err });
+        return false;
+      });
+    }
+  }
+
   /** 同步停手：立即阻止新认领，并中止本 Runner 自己的所有执行体。 */
   private markLockLost(): void {
     this.lockLost = true;
@@ -1363,6 +1407,7 @@ export class JobRunner {
       startedAt: attemptStartedAt,
       abortReason: null,
       lockLossMarked: null,
+      shutdownMarked: null,
     };
     const key = inFlightKey(jobId, runToken);
     inFlightRuns.set(key, entry);
@@ -1389,14 +1434,8 @@ export class JobRunner {
       if (inFlightRuns.get(key) === entry) inFlightRuns.delete(key);
     // 执行体结算链：锁丢失先等取消标记落库，再收终态
       settlement = (async () => {
-        // 锁丢失路径先等 cancelling 落库，再收终态；避免完成回写与锁丢失标记竞争。
-        if (entry.lockLossMarked) {
-          await entry.lockLossMarked.catch((err: unknown) => {
-            // 取消失败不能阻止旧执行体收尾，但必须留下可诊断记录。
-            console.warn("[navhub-job] 等待锁丢失取消标记失败", { jobId, kind, err });
-            return false;
-          });
-        }
+        // 锁丢失/停机路径先等 cancelling 落库，再收终态；避免完成回写与中止标记竞争。
+        await this.awaitAbortMarked(entry);
         await this.finalizeAbortedRun(entry, attemptStartedAt, attempts);
       })().catch((err: unknown) => {
         console.error("[navhub-job] 中止收尾失败", { jobId, kind, err });
@@ -1427,13 +1466,7 @@ export class JobRunner {
       await runWithBudget(execution, budgetMs, kind);
       executionCompleted = true;
       if (entry.abortReason === "lock_lost") {
-        if (entry.lockLossMarked) {
-          await entry.lockLossMarked.catch((err: unknown) => {
-            // 取消失败不能阻止旧执行体收尾，但必须留下可诊断记录。
-            console.warn("[navhub-job] 等待锁丢失取消标记失败", { jobId, kind, err });
-            return false;
-          });
-        }
+        await this.awaitAbortMarked(entry);
         console.warn("[navhub-job] 锁已丢失，放弃旧执行体的完成回写", { jobId, kind });
         return;
       }
@@ -1481,14 +1514,15 @@ export class JobRunner {
       // 终态/通知持久化故障不能伪装成任务执行失败。
       if (executionCompleted) throw err;
       if (entry.abortReason === "lock_lost") {
-        if (entry.lockLossMarked) {
-          await entry.lockLossMarked.catch((err: unknown) => {
-            // 取消失败不能阻止旧执行体收尾，但必须留下可诊断记录。
-            console.warn("[navhub-job] 等待锁丢失取消标记失败", { jobId, kind, err });
-            return false;
-          });
-        }
+        await this.awaitAbortMarked(entry);
         console.warn("[navhub-job] 锁已丢失，放弃旧执行体的失败回写", { jobId, kind });
+        return;
+      }
+      if (entry.abortReason === "shutdown") {
+        // 停机中止：handler 抛错多半是 AbortSignal 的连带结果，不是任务本身失败；
+        // 终态由 settleRun 收 cancelled，这里不走失败重试回写（进程正在退出，
+        // 写 retrying 只会让下一次启动误以为是普通失败）。
+        await this.awaitAbortMarked(entry);
         return;
       }
       const message = err instanceof Error ? err.message : String(err);
@@ -1646,7 +1680,9 @@ export class JobRunner {
         ? "任务超出单次执行预算，执行体已在分片边界停手（不会自动重试）"
         : reason === "lock_lost"
           ? "JobRunner 锁已丢失，旧执行体已停止（不会自动重试）"
-          : "任务已被取消，执行体在分片边界停手";
+          : reason === "shutdown"
+            ? "服务停机，任务已中止（可在任务管理重试）"
+            : "任务已被取消，执行体在分片边界停手";
 
     /**
      * 写终态一律走 `settleCancellingJob`（CAS 要求 `cancelling`）而不是本地另写一条

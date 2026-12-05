@@ -220,9 +220,9 @@ export const agentRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
      *
      * 依据：
      *  1. 仅凭 scope 校验拦不住匿名：开放模式下 `identityAllowed` 对匿名恒真，
-     *     且匿名身份 ANONYMOUS_IDENTITY 名义上持全部 scope（auth.ts），所以
-     *     `scopeSatisfies(scopes, "write")` 在开放模式下对匿名也返回真。
-     *     必须同时要求 `kind !== "anonymous"`——即真实持票身份。
+     *     匿名身份 ANONYMOUS_IDENTITY 默认 scopes: []（R04），开放模式的有效 scope
+     *     由 server.ts hook 赋 OPEN_MODE_SCOPES（auth.ts）；因此单靠 scope 不能识别
+     *     匿名操作者，必须同时要求 `kind !== "anonymous"`——即真实持票身份。
      *  2. 只拦「非 GET/HEAD 注册」的弱档不够：GET 工具同样能把任意公网 URL +
      *     自定义头注入所有客户端可见的工具表（tool poisoning），执行时走服务端
      *     出口 IP 代发请求（开放代理式滥用、借服务端 IP 绕过目标方限流），

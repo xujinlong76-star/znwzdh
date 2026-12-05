@@ -94,7 +94,9 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       /**
        * 路由级别只能标一个 scope，而这条路由下既有常规巡检也有不可逆操作。
        * 破坏性 kind 在这里二次判权：write 令牌入队恢复/清空/真删 → 403。
-       * 开放模式下匿名等同管理员权限，个人/NAS 部署行为不变。
+       * 开放模式的权限由 server.ts 的 onRequest hook 在 !authRequired 时显式赋予
+       * OPEN_MODE_SCOPES（auth.ts）；ANONYMOUS_IDENTITY 本身保持 scopes: []（R04 默认安全），
+       * 本处二次判权依赖 hook 已完成该装配，个人/NAS 部署行为不变。
        */
       const requiredScope = jobEnqueueScope(parsed.data.kind, payload.payload);
       if (!scopeSatisfies(req.auth.scopes, requiredScope)) {

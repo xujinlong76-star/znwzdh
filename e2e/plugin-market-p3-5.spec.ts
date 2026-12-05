@@ -137,6 +137,7 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
   let adminRequest: APIRequestContext;
   let adminContext: BrowserContext | undefined;
   test.beforeAll(async ({ browser }, testInfo) => {
+    test.setTimeout(300_000); // loginViaAdmin 内部等待上限 120s，hook 预算须覆盖之
     adminContext = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
     await loginViaAdmin(await adminContext.newPage());
     adminRequest = adminContext.request;
@@ -367,14 +368,24 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
     const firstName = `E2E 作者翻页包 0 ${stamp}`;
     const firstSlug = `e2e-author-page-${stamp}-0`;
 
-    for (let i = 0; i < 101; i++) {
-      const imported = await adminRequest.post('/api/hub/plugins/import', {
-        data: {
-          manifest: sitePackManifest(`E2E 作者翻页包 ${i} ${stamp}`, `${stamp}-${i}`),
-          slug: `e2e-author-page-${stamp}-${i}`,
-        },
-      });
-      expect(imported.ok(), `第 ${i} 个导入失败 ${imported.status()}: ${await imported.text()}`).toBeTruthy();
+    // 101 次导入并行分批（串行在 CI 负载下要烧数分钟）：每批 10 个并发，
+    // 断言不变（每个都必须导入成功）
+    for (let start = 0; start < 101; start += 10) {
+      const batch = Array.from({ length: Math.min(10, 101 - start) }, (_, k) => start + k);
+      const results = await Promise.all(
+        batch.map(async (i) => {
+          const imported = await adminRequest.post('/api/hub/plugins/import', {
+            data: {
+              manifest: sitePackManifest(`E2E 作者翻页包 ${i} ${stamp}`, `${stamp}-${i}`),
+              slug: `e2e-author-page-${stamp}-${i}`,
+            },
+          });
+          return { i, imported };
+        }),
+      );
+      for (const { i, imported } of results) {
+        expect(imported.ok(), `第 ${i} 个导入失败 ${imported.status()}: ${await imported.text()}`).toBeTruthy();
+      }
     }
 
     // 管理导入的归属都是管理员身份：从详情取该作者的 ownerKey

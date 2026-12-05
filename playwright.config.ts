@@ -147,9 +147,11 @@ export default defineConfig({
   // WAL + busy_timeout=10s（packages/store/src/driver.ts），并发写
   // 排队而非报错。本地保持 1，避免与常驻开发栈抢 CPU 造成假红。
   // NAVHUB_E2E_WORKERS 可覆盖（量测与排障用）。
-  // CI worker 4（原 3）：同上两轮超时实测后提速；四分片 workflow 补丁等
-  // workflow 权限令牌（verify-logs/e2e-speedup-1205/workflow-fallback.patch）。
-  workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 4 : 1)),
+  // CI worker 3：4/6 两档实测均两分片 30 分钟超时（runner 4 vCPU 还要
+  // 同机跑 web+api，worker 多了只剩争抢与重试烧时）；3 留一核给服务，
+  // 长尾用例的超时率反而更低。四分片 workflow 补丁等 workflow 权限
+  // 令牌（verify-logs/e2e-speedup-1205/workflow-fallback.patch）。
+  workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 3 : 1)),
   reporter: isCI
     ? [['list'], ['github'], ['html', { open: 'never' }]]
     : [['list'], ['html', { open: 'on-failure' }]],

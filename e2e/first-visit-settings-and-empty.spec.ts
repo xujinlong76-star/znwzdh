@@ -82,23 +82,37 @@ async function seedNavigation(req: APIRequestContext) {
     (cat.items?.length || 0) +
     (cat.subCategories || []).reduce((n: number, s: { items?: unknown[] }) => n + (s.items?.length || 0), 0);
 
-  const shard = {
-    kind: 'navhub-navigation-cat',
-    sourceVersion: SHARD_VERSION,
-    categoryId: SHORT_DRAMA_ID,
-    // 页码口径与中枢派生一致（1 起）；读侧只校验是数字，但播种数据不该自带假值
-    page: 1,
-    pageCount: 1,
-    category: cat,
-  };
-  const rs = await req.put(`${base}/api/storage`, {
-    data: { path: shardPath(SHORT_DRAMA_ID), content: JSON.stringify(shard) },
-  });
-  expect(rs.status(), `分片写入失败: ${await rs.text()}`).toBe(200);
+  // sourceVersion 必须对齐当前 data_version（读索引 ETag W/"vN"）：
+  // 写死旧版本时中枢自愈会在库里有站点后派生覆盖本播种（第二 project
+  // 实测首页轮询 150s 恒不见播种分类）。取不到 ETag 时回落常量。
+  async function currentNavVersion(): Promise<number> {
+    const cur = await req.get(
+      `${base}/api/storage?path=${encodeURIComponent(INDEX_PATH)}`,
+    );
+    const m = (cur.headers()['etag'] || '').match(/v(\d+)/);
+    return m ? Number(m[1]) : SHARD_VERSION;
+  }
+  async function writeSeed(version: number) {
+    const shard = {
+      kind: 'navhub-navigation-cat',
+      sourceVersion: version,
+      categoryId: SHORT_DRAMA_ID,
+      // 页码口径与中枢派生一致（1 起）；读侧只校验是数字，但播种数据不该自带假值
+      page: 1,
+      pageCount: 1,
+      category: cat,
+    };
+    const rs = await req.put(`${base}/api/storage`, {
+      data: { path: shardPath(SHORT_DRAMA_ID), content: JSON.stringify(shard) },
+    });
+    expect(rs.status(), `分片写入失败: ${await rs.text()}`).toBe(200);
+    return shard;
+  }
+  await writeSeed(await currentNavVersion());
 
   const idx = {
     kind: 'navhub-navigation-index',
-    sourceVersion: SHARD_VERSION,
+    sourceVersion: await currentNavVersion(),
     totalItems: itemCount,
     categories: [
       { id: SHORT_DRAMA_ID, title: cat.title, shardPaths: [shardPath(SHORT_DRAMA_ID)], itemCount },
@@ -127,6 +141,7 @@ async function seedNavigation(req: APIRequestContext) {
   const homeUrl = `http://127.0.0.1:${webPort}/`;
   const deadline = Date.now() + 150_000;
   let homeHtml = '';
+  let lastReassert = 0;
   for (;;) {
     const home = await req.get(homeUrl);
     homeHtml = await home.text();
@@ -138,6 +153,18 @@ async function seedNavigation(req: APIRequestContext) {
       break;
     }
     if (Date.now() >= deadline) break;
+    // 并行写站点递增 data_version 后自愈会覆盖播种：每 10s 以最新版本重写分片+索引
+    if (Date.now() - lastReassert >= 10_000) {
+      lastReassert = Date.now();
+      const v = await currentNavVersion();
+      await writeSeed(v);
+      await req.put(`${base}/api/storage`, {
+        data: {
+          path: INDEX_PATH,
+          content: JSON.stringify({ ...idx, sourceVersion: v }),
+        },
+      });
+    }
     await new Promise((r) => setTimeout(r, 1000));
   }
   expect(

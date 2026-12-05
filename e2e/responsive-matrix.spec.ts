@@ -144,10 +144,15 @@ async function measureHomeGrid(page: Page): Promise<HomeGridMetrics | null> {
      * 必须选「含站点链接」的导航网格：首页有 30 个 [data-nav-grid]，
      * 第一个可能是折叠/空分组，盲选会在 390px 下取到空网格（实测踩过）。
      */
+    // 选站点卡最多的导航网格：CI 播种数据下首个含 /site/ 链接的网格
+    // 只有 1 张卡（实测 cardsPerGroup=1），盲选首个会让「首屏整行」
+    // 断言恒假；主分类网格才是本量测的对象
+    const navGrids = Array.from(document.querySelectorAll('[data-nav-grid]'))
+      .map((el) => ({ el, n: el.querySelectorAll('a[href^="/site/"]').length }))
+      .filter((g) => g.n > 0)
+      .sort((a, b) => b.n - a.n)
     const grid =
-      Array.from(document.querySelectorAll('[data-nav-grid]')).find(
-        (el) => el.querySelector('a[href^="/site/"]'),
-      ) ??
+      navGrids[0]?.el ??
       Array.from(document.querySelectorAll('div')).find(
         (el) => el.querySelector('a[href^="/site/"]') && getComputedStyle(el).display === 'grid',
       )

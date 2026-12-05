@@ -287,8 +287,10 @@ export async function verifyAdminSession(): Promise<AdminSessionResult | AdminSe
     if (!alreadyChecked) {
       // ⑥ 吊销核对：异常/null 一致拒绝
       const revoked = await hubSessionRevoked(sessionSid, identity, issuedAt, passwordVersion).catch(() => {
-        /* 吊销核对自身异常时落到 null，下行 revoked !== false 一律拒绝（fail-closed），
-           宁可误拒一次登录也不能放行已吊销会话 */
+        // 冗余兜底（不是吞错放行）：hubSessionRevoked 内部已 catch 网络/超时/解析失败并返回
+        // null，其契约就是 boolean | null（null = 核对不可用）。这里只防它意外 reject 把异常
+        // 抛进请求链路；null 与「核对不可用」同义，紧接着 `revoked !== false` 一律 401，
+        // 即 fail-closed——所以吞掉的是异常外壳，不是吊销结论，方向是拒绝而非放行。
         return null
       })
       if (revoked !== false) {

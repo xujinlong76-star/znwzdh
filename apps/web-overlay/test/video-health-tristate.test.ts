@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi } from 'vitest'
+import { describe, it, expect, afterEach, vi, afterAll } from 'vitest'
 import { probeVideoAvailability, sweepVideoHealth } from '../src/lib/video-deadlink-sweeper'
 import type { NavigationData, NavigationSubItem } from '../src/types/navigation'
 
@@ -130,6 +130,12 @@ function navData(items: NavigationSubItem[]): NavigationData {
     navigationItems: [{ id: 'cat1', title: '分类一', enabled: true, items, subCategories: [] }],
   } as NavigationData
 }
+
+// mock 卫生兜底：isolate:false 下同 worker 的后续文件会看到本文件留下的
+// 跨模块 mock 与 process.env 改写，这里统一清掉。
+afterAll(() => {
+  vi.resetModules();
+});
 
 describe('probeVideoAvailability — 三态判定', () => {
   it('超时/网络中断 → unverified（不是 dead）', async () => {

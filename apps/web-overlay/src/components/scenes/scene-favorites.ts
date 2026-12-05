@@ -116,8 +116,9 @@ export async function fetchServerFavoriteIds(): Promise<string[] | null> {
   try {
     const res = await fetch(SERVER_PATH, { headers: { accept: 'application/json' }, cache: 'no-store' })
     if (!res.ok) return null
+    // 可吞理由：状态码已过 ok 闸，这里只剩「响应体不是 JSON」一种可能（网关错误页/代理注入的 HTML）。
+    // 那不是收藏数据，按「本次没有服务端列表」处理：返回 null，调用方退回本机模式，不弹错也不重试。
     const data = (await res.json().catch(() => {
-      /* 响应体不是 JSON（网关错误页等）时按无数据处理，下行 normalize 落到 null，调用方退回本机模式 */
       return null
     })) as { items?: unknown } | null
     return normalizeFavoriteIds(data?.items)
@@ -156,8 +157,9 @@ export async function pushServerFavorite(sceneId: string, favorite: boolean): Pr
         : { method: 'DELETE' },
     )
     if (!res.ok) return null
+    // 可吞理由：同 GET，写请求已成功（ok），只是回包体解析不了——本地状态已是用户看到的结果，
+    // 这份回包列表只用于校正，解析失败按「没有权威列表」返回 null，不覆盖本机，也不重放写请求。
     const data = (await res.json().catch(() => {
-      /* 响应体不是 JSON 时按无数据处理，调用方保持本机状态，不把写失败误报成已同步 */
       return null
     })) as { items?: unknown } | null
     return normalizeFavoriteIds(data?.items)
@@ -182,9 +184,9 @@ let favoriteWriteChain: Promise<unknown> = Promise.resolve()
 // 收藏变更串行推服务端：写操作排队，避免并发覆盖
 export function queueServerFavorite(sceneId: string, favorite: boolean): Promise<string[] | null> {
   const run = favoriteWriteChain.then(() => pushServerFavorite(sceneId, favorite))
+  // 可吞理由：这条 catch 只负责「让串行链不断」——链条的值从不被消费（调用方拿的是 run 的返回值）。
+  // 吞掉失败不改变语义：run 自己的失败照样传给调用方，下一次点击也仍排在链条后面执行。
   favoriteWriteChain = run.catch(() => {
-    /* 链上吞错：单次写失败已由 run 的调用方感知（返回 null 保持本机状态），
-       这里只保证后续排队写不被前一次失败连带阻断 */
     return null
   })
   return run

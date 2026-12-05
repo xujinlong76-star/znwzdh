@@ -100,6 +100,7 @@ import { compareShareRoutes } from "./routes/compare-share.ts";
 import { scenesRoutes } from "./routes/scenes.ts";
 import { sceneReviewRoutes } from "./routes/scene-reviews.ts";
 import { hotlistRoutes } from "./routes/hotlist.ts";
+import { newsRoutes } from "./routes/news.ts";
 import { dramaCalendarRoutes } from "./routes/drama-calendar.ts";
 import { dramaRankingsRoutes } from "./routes/drama-rankings.ts";
 import { accountRoutes } from "./routes/account.ts";
@@ -1008,6 +1009,7 @@ export async function buildServer(ctx: AppContext) {
   await app.register(scenesRoutes, { ctx });
   await app.register(sceneReviewRoutes, { ctx });
   await app.register(hotlistRoutes, { ctx });
+  await app.register(newsRoutes, { ctx });
   await app.register(dramaCalendarRoutes, { ctx });
   await app.register(dramaRankingsRoutes, { ctx });
   await app.register(accountRoutes, { ctx });

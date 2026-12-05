@@ -259,9 +259,11 @@ export function SimilarHubClient({
         setSuggestions(res.items ?? [])
         setTotalActiveSites(res.totalActiveSites ?? 0)
       })
+      // 可吞理由：这批「场景标杆种子站」只为首屏增强内容，不是页面主数据——
+      // 失败时保持空态即可（换 Tab / 重新输入都会重取），不弹错、不重试、不留半截列表；
+      // 组件卸载路径已由上方 cancelled 挡掉，这里无需再判。
       .catch(() => {
-        /* 标杆种子建议拉取失败时保持空列表：这是首屏的锦上添花区，
-           失败不该报错打扰用户，手动输入查询的路径不受影响 */
+        /* 见上方理由：增强数据失败 = 保持空态 */
       })
     return () => {
       cancelled = true

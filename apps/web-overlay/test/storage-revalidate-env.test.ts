@@ -2,7 +2,8 @@
  * revalidateFromEnv：读缓存时效的环境解析。
  *
  * 与 cooldownFromEnv 同一契约：脏环境值一律回退默认 60，绝不抛错——
- * 取数链路在模块加载期抛错会让首屏直接 500。置 0 = 禁用缓存（实时读）。
+ * 取数链路在模块加载期抛错会让首屏直接 500。置 0 = 近实时档
+ * （本函数仍返回 0，适配器把 0 映射为 1 秒 Data Cache 下限）。
  */
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
@@ -24,7 +25,7 @@ describe("revalidateFromEnv", () => {
     expect(revalidateFromEnv({ NAVHUB_STORAGE_REVALIDATE_S: "1" })).toBe(1);
   });
 
-  it("0 = 显式禁用缓存（实时读中枢）", () => {
+  it("0 = 近实时档（返回 0，适配器映射为 1 秒下限）", () => {
     expect(revalidateFromEnv({ NAVHUB_STORAGE_REVALIDATE_S: "0" })).toBe(0);
   });
 

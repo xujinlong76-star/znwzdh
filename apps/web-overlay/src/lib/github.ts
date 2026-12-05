@@ -52,8 +52,10 @@ function cooldownFromEnv(env: Record<string, string | undefined>): number {
  * 读请求的 Data Cache 有效期（秒）：默认 60。
  *
  * 与 cooldownFromEnv 同一风格（脏环境值一律回退默认，绝不抛错——取数链路
- * 抛错会让首屏 500）。置 0 或 NAVHUB_STORAGE_REVALIDATE_S=0 表示禁用缓存，
- * 回到「每次实时读中枢」的旧行为（后台改完立即生效，但 TTFB 打穿中枢）。
+ * 抛错会让首屏 500）。置 0 或 NAVHUB_STORAGE_REVALIDATE_S=0 表示近实时档：
+ * 适配器把 0 映射为 1 秒 Data Cache 下限（纯 no-store 在 ISR 路由会触发
+ * static-to-dynamic 冻结，见 storage-adapter.ts 的 REALTIME_FLOOR_REVALIDATE_S）。
+ * 后台改完至多约 1 秒可见，Web 写侧标签失效仍是立即生效。
  *
  * 默认 60s 的取舍：导航内容是人工策划的，变更频率以天计；后台改完后最多
  * 60s 全站可见，换取 Googlebot 命中缓存、首页 TTFB 从「等一次中枢往返」

@@ -75,7 +75,7 @@ export async function ensureE2eAdminSeeded(
     'SELECT a.provider_id AS pid FROM account a JOIN "user" u ON u.id = a.user_id WHERE u.email = ?',
     [plan.email],
   );
-  if (accounts.length !== 1 || accounts[0].pid !== "credential") {
+  if (accounts.length !== 1 || accounts[0]?.pid !== "credential") {
     throw new Error("[navhub-auth] E2E admin 播种后 account 行异常（provider 应为 credential 且仅一行）");
   }
   return { seeded: true, reason: "已播种" };

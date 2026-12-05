@@ -75,6 +75,21 @@ interface Stack {
 }
 
 async function bootStack(port: number, seed: boolean): Promise<Stack> {
+  // 固定端口在 CI 并行分片里会撞上残留占用（EADDRINUSE 实测）：撞端口时
+  // 换下一个端口整栈重试（publicUrl 须在 createContext 前定版，故整段重试）。
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 10; attempt++) {
+    try {
+      return await bootStackOnce(port + attempt, seed);
+    } catch (err) {
+      lastError = err;
+      if ((err as { code?: string })?.code !== "EADDRINUSE") throw err;
+    }
+  }
+  throw lastError;
+}
+
+async function bootStackOnce(port: number, seed: boolean): Promise<Stack> {
   const saved = {
     seed: process.env.NAVHUB_E2E_ADMIN_SEED,
     password: process.env.NAVHUB_E2E_ADMIN_PASSWORD,
@@ -103,7 +118,18 @@ async function bootStack(port: number, seed: boolean): Promise<Stack> {
         if (!consumed && !res.writableEnded) { res.writeHead(404); res.end("nf"); }
       });
     });
-    await new Promise<void>((r) => server.listen(port, "127.0.0.1", r));
+    try {
+      await new Promise<void>((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(port, "127.0.0.1", () => {
+          server.removeListener("error", reject);
+          resolve();
+        });
+      });
+    } catch (err) {
+      await ctx.close().catch(() => {});
+      throw err;
+    }
     return { dir, ctx, server, base: "http://127.0.0.1:" + port };
   } finally {
     if (saved.seed === undefined) delete process.env.NAVHUB_E2E_ADMIN_SEED; else process.env.NAVHUB_E2E_ADMIN_SEED = saved.seed;

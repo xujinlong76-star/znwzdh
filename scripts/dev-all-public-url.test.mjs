@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DEV_ALL = join(REPO_ROOT, "scripts/dev-all.mjs");
 
-function codeLines(src: string): string[] {
+function codeLines(src) {
   return src
     .split("\n")
     .map((l) => l.replace(/\/\/.*$/, "").trim())

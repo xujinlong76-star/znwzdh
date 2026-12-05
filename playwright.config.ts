@@ -109,7 +109,7 @@ const e2eServerEnv = {
   // 口令仅测试专用、经 env 注入 API（播种模块生产默认关，见 apps/api/src/admin-seed.ts）；
   // 与登录页旁路按钮的测试口令对齐，改一处须同步另一处。
   NAVHUB_E2E_ADMIN_SEED: '1',
-  NAVHUB_E2E_ADMIN_PASSWORD: 'navhub-e2e-admin-seed-password',
+  NAVHUB_E2E_ADMIN_PASSWORD: 'navhub-e2e-admin-only',
 };
 
 /**

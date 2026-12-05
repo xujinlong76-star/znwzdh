@@ -34,6 +34,7 @@ import {
 import { ExamCountdown } from './exam-countdown'
 import { GuokaoAdmissionReminderIsland } from '@/components/guokao-admission-reminder'
 import { MyExamTracker } from './my-exam-tracker'
+import { AdmissionTroubleshootCard } from './admission-troubleshoot-card'
 
 /**
  * 考试日历页（/exam，服务端渲染 + 倒计时客户端岛）。
@@ -233,6 +234,11 @@ export default async function ExamPage() {
             })}
           </div>
         </section>
+
+        {/* 准考证打印故障自查卡（436 轮 W1）：仅 12-06 当日渲染，
+            12-07 00:00 自动下线；位置在倒计时区后、撞期提醒前，
+            与打印主题相邻、首屏可见（main 尖端无「十二月打印窗口」区）。 */}
+        <AdmissionTroubleshootCard />
 
         {/* 撞期与双考提醒：三条全过期时整区隐藏，不留空壳 */}
         {nearest && reminders.length > 0 ? (

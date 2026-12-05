@@ -1623,3 +1623,145 @@ export function guangdongZikaoSignupPhase(nowMs: number = Date.now()): Guangdong
   if (nowMs < payDeadline) return 'pay-last-call'
   return null
 }
+
+/**
+ * 准考证打印故障自查卡（436 轮 W1，2026-12-05；研究稿见 435 轮 W9）：
+ * 12-06 五处准考证打印集中截止（山东 14:15 先到），考生高频痛点是
+ * 「打不出来」而非「不知道截止」——考试节点只有「时间」字段，没有
+ * 「办事」字段。本节只做纯派生：从 EXAMS 节点 + PEAK_DAY_DEADLINE_MINUTES
+ * 表派生五处行，不新增 URL 常量、不给 ExamNode 加字段、不改
+ * examNodeStatus / todayNodes。显示门控只看北京时间自然日：
+ * 仅 2026-12-06 当日显示，12-07 00:00 自动下线。
+ *
+ * 入口链接状态（2026-12-05 18:26 curl 实测，UA Chrome 120，-L）：
+ * 江苏/京考 200 已核实；山东 418 反爬应答；浙江域名可达、根路径 405；
+ * 四川本站未能直连核实（000 超时）。标注文案按实测写，不得改写。
+ */
+
+/** 自查卡唯一显示日（北京时间自然日）：2026-12-06 */
+export const ADMISSION_TROUBLESHOOT_DATE = '2026-12-06'
+
+/**
+ * 自查卡行：五处之一。deadlineLabel 是节点 detail 里当天日期后出现的
+ * 第一个时刻（如「12 月 6 日 14:15」）；deadlineMs 是 PEAK 表查到的
+ * 目标时刻（UTC 毫秒），四川公告未写时刻故为 undefined，不参与置顶。
+ */
+export interface AdmissionTroubleshootRow {
+  exam: ExamInfo
+  node: ExamNode
+  /** 省份/考试名 + 节点名，如「山东省考 · 准考证打印」 */
+  title: string
+  /** 如「12 月 6 日 14:15 截止」；无时刻为「12 月 1 日至 12 月 6 日，公告未写时刻」 */
+  deadlineLabel: string
+  deadlineMs: number | undefined
+  /** 截止前 2 小时置顶触发时刻（UTC 毫秒）；无时刻行无触发 */
+  pinMs: number | undefined
+  /** 入口链接（EXAMS 节点 url，与 exam-calendar.ts 常量逐字一致） */
+  url: string | undefined
+  /** 链接状态标注（按 2026-12-05 实测写，不编造「已核实」） */
+  linkNote: string
+}
+
+/**
+ * 五处入口链接状态标注（key 为 `${exam.id}:${node.label}`，与 PEAK 表
+ * 同款 key；文案按 2026-12-05 18:26 curl 实测逐字写）：
+ * 山东 418 反爬、浙江根路径 405、四川 000 未核实；江苏/京考 200 已核实。
+ */
+export const ADMISSION_LINK_NOTES: Readonly<Record<string, string>> = {
+  'shengkao:山东准考证打印':
+    '链接为公告原文所载；本站直连返回反爬应答，打不开时换浏览器再试。',
+  'shengkao:江苏准考证打印': '已核实可达（2026-12-05 实测）。',
+  'jingkao:准考证打印': '已核实可达（2026-12-05 实测）。',
+  'shengkao:浙江准考证打印': '域名可达，根路径本次返回 405；打不开时换浏览器 / 稍后重试。',
+  'shengkao:四川准考证打印': '链接为公告原文逐字所载；本站未能直连核实，以公告原文为准。',
+}
+
+/**
+ * 五处行（白名单口径，不裸匹配 label）：
+ * exam.id ∈ {shengkao, jingkao} 且 label 含「准考证打印」且
+ * endISO === '2026-12-06' 且非 estimated「未写截止」——天津/广东
+ * 公告未写截止（estimated，endISO 只是末日占位）、上海 12-05 已截止，
+ * 三处均排除；四川 estimated 是「公告未写时刻」，窗口本身 12-01–12-06
+ * 确凿，保留、无时刻、列末。按截止时刻升序，无时刻沉底。
+ */
+export function admissionTroubleshootRows(): AdmissionTroubleshootRow[] {
+  const rows: AdmissionTroubleshootRow[] = []
+  for (const exam of EXAMS) {
+    if (exam.id !== 'shengkao' && exam.id !== 'jingkao') continue
+    for (const node of exam.nodes) {
+      if (!node.label.includes('准考证打印')) continue
+      if (node.endISO !== ADMISSION_TROUBLESHOOT_DATE) continue
+      // 天津/广东：公告未写截止，estimated + detail 写明「以报名系统为准」，
+      // 不是 12-06 截止项，排除；四川 estimated 只是未写时刻，保留。
+      if (node.estimated === true && node.detail.includes('未写截止')) continue
+      const deadlineMs = peakDayDeadlineMs(exam, node)
+      const key = `${exam.id}:${node.label}`
+      const province = node.label.replace('准考证打印', '')
+      const examShort = exam.id === 'jingkao' ? '京考' : `${province}省考`
+      rows.push({
+        exam,
+        node,
+        title: `${examShort} · 准考证打印`,
+        deadlineLabel:
+          deadlineMs === undefined
+            ? node.detail
+            : `12 月 6 日 ${formatShanghaiTime(deadlineMs)} 截止`,
+        deadlineMs,
+        pinMs: deadlineMs === undefined ? undefined : deadlineMs - 2 * 3600 * 1000,
+        url: node.url,
+        linkNote: ADMISSION_LINK_NOTES[key] ?? '',
+      })
+    }
+  }
+  rows.sort((a, b) => {
+    if (a.deadlineMs === undefined && b.deadlineMs === undefined) return 0
+    if (a.deadlineMs === undefined) return 1
+    if (b.deadlineMs === undefined) return -1
+    return a.deadlineMs - b.deadlineMs
+  })
+  return rows
+}
+
+/** 北京时间 HH:MM（PEAK 表分钟数 → 文案用，不新造日期工具） */
+function formatShanghaiTime(ms: number): string {
+  const d = new Date(ms + SHANGHAI_OFFSET_MS)
+  const hh = String(d.getUTCHours()).padStart(2, '0')
+  const mm = String(d.getUTCMinutes()).padStart(2, '0')
+  return `${hh}:${mm}`
+}
+
+/**
+ * 自查卡是否显示（服务端日期门控）：仅北京时间 2026-12-06 当日；
+ * 12-07 00:00（北京时间）起自动下线。时刻级截止不在这里判定，
+ * 渲染层按 deadlineMs 标「已截止」。
+ */
+export function isAdmissionTroubleshootVisible(nowMs: number = Date.now()): boolean {
+  const todayISO = new Date(shanghaiTodayStartMs(nowMs) + SHANGHAI_OFFSET_MS)
+    .toISOString()
+    .slice(0, 10)
+  return todayISO === ADMISSION_TROUBLESHOOT_DATE
+}
+
+/**
+ * 截止前 2 小时是否置顶（客户端岛 60 秒 tick 重算）：
+ * 该行 pinMs 已到且 deadlineMs 未到；已截止行不再置顶，无时刻行永不置顶。
+ */
+export function isAdmissionTroubleshootPinned(
+  row: Pick<AdmissionTroubleshootRow, 'deadlineMs' | 'pinMs'>,
+  nowMs: number = Date.now(),
+): boolean {
+  if (row.deadlineMs === undefined || row.pinMs === undefined) return false
+  return nowMs >= row.pinMs && nowMs < row.deadlineMs
+}
+
+/** 截止前 2 小时置顶触发时刻（UTC 毫秒）：山东 12:15、江苏 13:00、京考 14:30、浙江 15:00（北京时间） */
+export const ADMISSION_TROUBLESHOOT_PIN_MS: Readonly<Record<string, number>> = {
+  'shengkao:山东准考证打印':
+    shanghaiMidnightMs(ADMISSION_TROUBLESHOOT_DATE) + (12 * 60 + 15) * 60 * 1000,
+  'shengkao:江苏准考证打印':
+    shanghaiMidnightMs(ADMISSION_TROUBLESHOOT_DATE) + (13 * 60 + 0) * 60 * 1000,
+  'jingkao:准考证打印':
+    shanghaiMidnightMs(ADMISSION_TROUBLESHOOT_DATE) + (14 * 60 + 30) * 60 * 1000,
+  'shengkao:浙江准考证打印':
+    shanghaiMidnightMs(ADMISSION_TROUBLESHOOT_DATE) + (15 * 60 + 0) * 60 * 1000,
+}

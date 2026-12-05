@@ -77,16 +77,22 @@ export async function enterAdminArea(
     // 点击行为——点了等于没点（实测 waitForURL 只观察到一条「跳去 signin」的
     // 导航后静止）。短窗探测 + 二次点击兜底；跳转确认用 commit 而非 load
     // （重载机器上完整 load 会吞测试预算）。
+    // 2026-12-05 gate1 集成补记：点击后按钮变「正在进入...」且 disabled，
+    // sign-in + /admin 首编译在慢机上可超过 15s；此时按原名再 click 必然
+    // 10s 超时（按钮已改名）。改为：单次等待给足 90s；仍未离开且按钮已
+    // 恢复原名（说明上次点击被水合吞掉）才二次点击。
     for (let attempt = 0; attempt < 2; attempt++) {
       await bypassBtn.click();
       const left = await page
         .waitForURL(
           (url) => !url.pathname.startsWith('/auth/signin') && !url.pathname.startsWith('/login'),
-          { timeout: 15_000, waitUntil: 'commit' },
+          { timeout: 90_000, waitUntil: 'commit' },
         )
         .then(() => true)
         .catch(() => false);
       if (left) return;
+      const restored = await bypassBtn.isEnabled().catch(() => false);
+      if (!restored) break;
     }
     throw new Error(`登录旁路两次点击后仍未离开登录页：${path}`);
   }

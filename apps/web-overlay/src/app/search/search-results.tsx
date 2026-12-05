@@ -224,6 +224,9 @@ export function ResultRow({
               href={`/site/${encodeURIComponent(site.id)}`}
               prefetch
               title={site.title}
+              // 高亮分段会让可访问名被插入空格（「E2E 收藏可达性 测试站」），
+              // 读屏与自动化按完整标题定位都会落空；aria-label 钉死完整标题。
+              aria-label={site.title}
               className="inline-flex min-h-6 max-w-full items-center truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
             >
               <Highlight text={site.title} query={q} />

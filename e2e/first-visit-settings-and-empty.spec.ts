@@ -125,7 +125,7 @@ async function seedNavigation(req: APIRequestContext) {
   // 轮询首页 HTML 直到播种分类出现且 degraded 横幅消失，才算播种完成。
   const webPort = Number(process.env.NAVHUB_WEB_PORT || 3000);
   const homeUrl = `http://127.0.0.1:${webPort}/`;
-  const deadline = Date.now() + 60_000;
+  const deadline = Date.now() + 150_000;
   let homeHtml = '';
   for (;;) {
     const home = await req.get(homeUrl);
@@ -142,7 +142,7 @@ async function seedNavigation(req: APIRequestContext) {
   }
   expect(
     homeHtml.includes(`id="${SHORT_DRAMA_ID}"`),
-    '播种后 60 秒内首页 HTML 仍未出现短剧分类 section（Web 未读到播种分片）',
+    '播种后 150 秒内首页 HTML 仍未出现短剧分类 section（Web 未读到播种分片）',
   ).toBe(true);
   expect(
     homeHtml.includes('导航数据暂时取不到'),

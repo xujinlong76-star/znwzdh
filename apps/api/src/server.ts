@@ -732,6 +732,12 @@ export async function buildServer(ctx: AppContext) {
       // 开放模式（T20）：虽然不再做 scope 门槛，个人令牌仍要挂 owner——
       // 用户域路由凭 auth.ownerIdentity 定身份。这里只做一次哈希查表，
       // 无 Bearer / 静态凭据行为与从前逐字节一致。
+      // 开放模式语义 = 无鉴权门槛（个人/NAS 部署）：路由级 scope 已放行，
+      // handler 级二次判权（如 jobs 入队的 jobEnqueueScope）读的也是
+      // auth.scopes，须与「匿名等同管理员」一致，否则 R04 把匿名 scopes
+      // 改 [] 后开放模式入队恒 403（2026-12-05 gate1 集成实证）。
+      // 带个人令牌时下方按令牌 scopes 覆盖并走实例写面守卫，不受影响。
+      auth.scopes = ["read", "write", "admin"];
       const openToken = bearerOf(req);
       if (openToken) {
         const openRecord = await ctx.repo.findApiTokenByHash(hashToken(openToken));

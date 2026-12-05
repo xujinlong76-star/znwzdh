@@ -10,6 +10,7 @@
 
 import { useEffect, useState, useMemo } from 'react'
 import { safeHref } from '@/lib/safe-url'
+import { buildCollectionBookmarksHtml } from '@/lib/collection-bookmarks-export'
 import { coverSiteUrls, getFeaturedEditorial, issueLabel, normalizeSiteUrl, orderUrlsByAct, relatedFeaturedEditorials } from '@/lib/featured-collections';
 import { FAVORITE_COLLECTIONS_KEY, SUBSCRIBED_COLLECTIONS_KEY, markVisited, parseSlugList, toggleSlug, visitProgressLabel, visitedCollectionKey, visitedProgress } from '@/lib/featured-collection-activity';
 import Link from 'next/link'
@@ -264,26 +265,8 @@ const markSiteVisited = (siteId: string) => {
 
   const handleExportBookmarks = () => {
     if (!collection || sites.length === 0) return
-    const now = Math.floor(Date.now() / 1000)
-    const items = sites
-      .map(
-        (s) =>
-          `        <DT><A HREF="${s.url}" ADD_DATE="${now}">${s.title}</A>${
-            s.collectionNote || s.description ? `\n        <DD>${s.collectionNote || s.description}` : ''
-          }`,
-      )
-      .join('\n')
-    const html = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
-<!-- This is an automatically generated file. -->
-<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">
-<TITLE>${collection.title} - 山羊胡专题书签</TITLE>
-<H1>${collection.title}</H1>
-<DL><p>
-    <DT><H3 ADD_DATE="${now}" LAST_MODIFIED="${now}">${collection.title}</H3>
-    <DL><p>
-${items}
-    </DL><p>
-</DL><p>`
+    // R82：6 处插值全部经 escapeHtml 转义 + CSP meta，见 lib/collection-bookmarks-export
+    const html = buildCollectionBookmarksHtml(collection, sites)
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')

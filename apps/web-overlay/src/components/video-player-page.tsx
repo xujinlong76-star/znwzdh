@@ -1071,7 +1071,8 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         }
 
         if (platform === 'youtube') {
-            let src = `https://www.youtube.com/embed/${sourceId}?autoplay=1`
+            // R91：sourceId 裸插值可被 `&` 注入查询串参数，补 encodeURIComponent
+            let src = `https://www.youtube.com/embed/${encodeURIComponent(sourceId)}?autoplay=1`
             if (chapterSeekSec !== null && chapterSeekSec > 0) {
                 src += `&start=${chapterSeekSec}`
             }

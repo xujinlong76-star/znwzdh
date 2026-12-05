@@ -34,20 +34,21 @@ export function buildVideoEmbedUrlForSeo(
   switch (platform) {
     case 'bilibili':
       if (config.bvid || vid.startsWith('BV')) {
-        return `https://player.bilibili.com/player.html?bvid=${config.bvid || vid}&high_quality=1&autoplay=0${start > 0 ? `&t=${start}` : ''}`
+        // R91：vid/bvid/aid 裸插值可被 `&` 注入查询串参数，补 encodeURIComponent
+        return `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(config.bvid || vid)}&high_quality=1&autoplay=0${start > 0 ? `&t=${start}` : ''}`
       }
       if (config.aid) {
-        return `https://player.bilibili.com/player.html?aid=${config.aid}&high_quality=1&autoplay=0${start > 0 ? `&t=${start}` : ''}`
+        return `https://player.bilibili.com/player.html?aid=${encodeURIComponent(config.aid)}&high_quality=1&autoplay=0${start > 0 ? `&t=${start}` : ''}`
       }
-      return `https://player.bilibili.com/player.html?bvid=${vid}${start > 0 ? `&t=${start}` : ''}`
+      return `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(vid)}${start > 0 ? `&t=${start}` : ''}`
     case 'youtube':
-      return vid ? `https://www.youtube.com/embed/${vid}${start > 0 ? `?start=${start}` : ''}` : fallbackHref
+      return vid ? `https://www.youtube.com/embed/${encodeURIComponent(vid)}${start > 0 ? `?start=${start}` : ''}` : fallbackHref
     case 'vimeo':
-      return vid ? `https://player.vimeo.com/video/${vid}${start > 0 ? `#t=${start}s` : ''}` : fallbackHref
+      return vid ? `https://player.vimeo.com/video/${encodeURIComponent(vid)}${start > 0 ? `#t=${start}s` : ''}` : fallbackHref
     case 'dailymotion':
-      return vid ? `https://www.dailymotion.com/embed/video/${vid}` : fallbackHref
+      return vid ? `https://www.dailymotion.com/embed/video/${encodeURIComponent(vid)}` : fallbackHref
     case 'ted':
-      return vid ? `https://embed.ted.com/talks/${vid}` : fallbackHref
+      return vid ? `https://embed.ted.com/talks/${encodeURIComponent(vid)}` : fallbackHref
     case 'peertube':
       if (fallbackHref && fallbackHref.includes('/videos/watch/')) {
         return fallbackHref.replace('/videos/watch/', '/videos/embed/')

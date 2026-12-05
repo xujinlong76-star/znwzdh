@@ -13,6 +13,7 @@ import {
   Check,
 } from 'lucide-react'
 import { formatDuration } from '@/lib/video-format'
+import { safeSrc } from '@/lib/safe-url'
 import { VideoBilibiliHdPlayer } from '@/components/video-bilibili-hd-player'
 import {
   DropdownMenu,
@@ -57,7 +58,11 @@ export function VideoMiniPlayer() {
   } else if (platform === 'youtube') {
     embedUrl = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(sourceId)}?autoplay=${isPlaying ? '1' : '0'}`
   } else {
-    embedUrl = sourceId
+    // R91：非 B 站/YouTube 平台不再把 sourceId 原样直通 src——只放行
+    // http(s) 绝对 URL（safeSrc 口径，data:/javascript: 等一律拒掉，
+    // 与 video-player-page.tsx custom 分支的 safeHref 口径对齐）；
+    // 不安全时 embedUrl 为空，下方不渲染 iframe。
+    embedUrl = safeSrc(sourceId) ?? ''
   }
 
   const activeChapter = chapters.find(c => c.id === activeChapterId)
@@ -155,15 +160,22 @@ export function VideoMiniPlayer() {
             compact={true}
             className="w-full h-full"
           />
-        ) : (
+        ) : embedUrl ? (
           <iframe
             src={embedUrl}
             className="w-full h-full border-0"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowFullScreen
-            sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+            // R91：删掉 allow-same-origin——它与 allow-scripts 并存时嵌入页可
+            // 自我解除沙箱并访问本站存储（站内 iframe-widget / site-peek-dialog
+            // 同款禁令）；不安全 sourceId 时上方 embedUrl 为空，不渲染 iframe。
+            sandbox="allow-scripts allow-popups allow-forms"
             title={activeVideo.title}
           />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-xs text-white/60">
+            该视频源暂不可用
+          </div>
         )}
 
         {/* Hover Overlay Controls */}

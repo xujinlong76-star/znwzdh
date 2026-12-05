@@ -311,6 +311,16 @@ export function buildOpenApiDoc(routes: RouteEntry[]): Record<string, unknown> {
   };
 }
 
+/**
+ * 文档 HTML 转义（R103）：与路径模板原有的 `<`→`&lt;` / `>`→`&gt;` 同口径，
+ * summary 与 info.title / info.version / info.description 统一走它。
+ * 静态文案当前无用户数据可达，属潜伏纵深；将来路由描述一旦拼入动态串
+ *（如 zod schema 的 description），此处即为反射型 XSS 的最后一道。
+ */
+function escHtml(value: string): string {
+  return value.replace(/[<>]/g, (c) => (c === "<" ? "&lt;" : "&gt;"));
+}
+
 /** 文档用 HTML 视图（不依赖外部 CDN，离线/内网可直接看） */
 export function renderDocsHtml(doc: Record<string, unknown>): string {
   const paths = (doc.paths ?? {}) as Record<string, Record<string, Record<string, unknown>>>;
@@ -321,15 +331,15 @@ export function renderDocsHtml(doc: Record<string, unknown>): string {
       const scope = security.length === 0 ? "public" : "bearer";
       rows.push(
         "<tr><td class='m'>" + method.toUpperCase() + "</td><td class='p'>" +
-          template.replace(/[<>]/g, (c) => (c === "<" ? "&lt;" : "&gt;")) +
-          "</td><td>" + String(op.summary ?? "") +
+          escHtml(template) +
+          "</td><td>" + escHtml(String(op.summary ?? "")) +
           "</td><td><span class='s s-" + scope + "'>" + scope + "</span></td></tr>",
       );
     }
   }
   const info = (doc.info ?? {}) as { title?: string; version?: string; description?: string };
   return `<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8"><title>${info.title ?? "API"} 文档</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>${escHtml(info.title ?? "API")} 文档</title>
 <style>
   body{font:14px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;padding:32px;background:#0f1115;color:#e6e8eb}
   h1{font-size:22px;margin:0 0 4px}
@@ -345,8 +355,8 @@ export function renderDocsHtml(doc: Record<string, unknown>): string {
   .s-bearer{color:#ffa657;border-color:#d29922}
   .d{max-width:900px;color:#9aa3af;font-size:13px;white-space:pre-wrap}
 </style></head><body>
-<h1>${info.title ?? "API"} <span style="color:#9aa3af;font-weight:400;font-size:14px">v${info.version ?? ""}</span></h1>
-<div class="d">${(info.description ?? "").replace(/[<>]/g, (c) => (c === "<" ? "&lt;" : "&gt;"))}</div>
+<h1>${escHtml(info.title ?? "API")} <span style="color:#9aa3af;font-weight:400;font-size:14px">v${escHtml(info.version ?? "")}</span></h1>
+<div class="d">${escHtml(info.description ?? "")}</div>
 <div class="meta">机器可读版本：<a href="/api/openapi.json">/api/openapi.json</a> · 共 ${rows.length} 个端点 · scope 标注 public = 匿名可用，bearer = 需 Bearer token</div>
 <table><thead><tr><th>方法</th><th>路径</th><th>说明</th><th>鉴权</th></tr></thead>
 <tbody>${rows.join("")}</tbody></table>

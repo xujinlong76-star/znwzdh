@@ -83,13 +83,19 @@ async function settle(page: Page) {
   await page.waitForLoadState('networkidle')
   // 首页渐进渲染：占位 section 从 SSR 的 2 个变多才算揭示完成；
   // CI 负载下 networkidle 会先于揭示到达，量测会在半成品上误判。
-  await page
-    .waitForFunction(
-      () => document.querySelectorAll('section[id$="-placeholder"]').length > 2,
-      undefined,
-      { timeout: 30_000 },
-    )
-    .catch(() => {})
+  // 非首页没有占位 section：先确认占位存在再等，避免每页白等 30s。
+  const hasPlaceholders = await page
+    .evaluate(() => document.querySelectorAll('section[id$="-placeholder"]').length > 0)
+    .catch(() => false)
+  if (hasPlaceholders) {
+    await page
+      .waitForFunction(
+        () => document.querySelectorAll('section[id$="-placeholder"]').length > 2,
+        undefined,
+        { timeout: 30_000 },
+      )
+      .catch(() => {})
+  }
   await page.evaluate(
     () =>
       new Promise<void>((resolve) =>

@@ -81,6 +81,22 @@ describe('navigation-toolbar：顶栏 Flex 布局', () => {
     expect(src).not.toContain('basis-full max-w-none md:basis-auto overflow-hidden')
   })
 
+  it('聚焦事件展开移动搜索行（390 ⌘K 不静默失灵，2026-12-05）', () => {
+    // 根因：navhub:focus-search 只让 LazySearchPalette/SearchPalette 挂载并聚焦，
+    // 但 <640 时搜索容器是 hidden sm:block，mobileSearchOpen 不展开则输入框
+    // 挂在 display:none 祖先里——不可见且 focus() 无效，⌘K 与「/」在窄视口
+    // 静默失灵（电脑整片量测 search mobile-narrow 6 条两轮同败，探针实证
+    // input count=1 visible=false focused=false）。修复：工具栏监听同一事件
+    // 并展开移动搜索行；桌面端该状态只影响 max-sm 类名，无副作用。
+    // 文件内有两处同名监听（LazySearchPalette 挂载面板 + 工具栏展开行），
+    // 锚定最后一处（工具栏）才锁得住展开行为。
+    const i = src.lastIndexOf("addEventListener('navhub:focus-search'")
+    expect(i, '工具栏缺少 focus-search 监听').toBeGreaterThanOrEqual(0)
+    const win = src.slice(Math.max(0, i - 600), i + 600)
+    expect(win).toContain('setMobileSearchOpen(true)')
+    expect(src).toContain("removeEventListener('navhub:focus-search'")
+  })
+
   it('「今日中心」行内小窗入口（U-155 设计；取代 2026-11-21 菜单项形态）', () => {
     // 判定记录（2026-11-24）：与 u155-diy-entry-guard「360px 行内应有
     // aria-label="打开今日中心小窗"」直接冲突——u155 是更新的设计

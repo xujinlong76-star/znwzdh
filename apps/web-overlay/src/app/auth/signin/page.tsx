@@ -103,9 +103,12 @@ function SignInContent() {
     setErrorMessage(null)
     setIsBypassLoading(true)
     try {
+      // 旁路账号只在服务端显式开启 E2E/dev 播种时存在（NAVHUB_E2E_ADMIN_SEED=1，
+      // 生产默认关，见 apps/api/src/admin-seed.ts）；此口令仅测试专用，
+      // 与 playwright.config.ts 的 NAVHUB_E2E_ADMIN_PASSWORD 对齐，改一处须同步另一处。
       const res = await signInWithPassword({
-        identifier: 'admin',
-        password: '',
+        identifier: 'admin@navhub.local',
+        password: 'navhub-e2e-admin-only',
       })
 
       if (isSignInSuccess(res)) {

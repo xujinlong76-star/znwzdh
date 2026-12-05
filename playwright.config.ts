@@ -166,6 +166,11 @@ export default defineConfig({
        *   ③ 本行只作用于 Playwright 起的 webServer 进程，不影响生产、不影响 `pnpm dev`。
        */
       NAVHUB_STORAGE_REVALIDATE_S: '0',
+      // E2E admin 播种（fix/admin-seed-e2e-1205）：空库无 admin 账号时旁路登录恒 401。
+      // 口令仅测试专用、经 env 注入 API（播种模块生产默认关，见 apps/api/src/admin-seed.ts）；
+      // 与登录页旁路按钮的测试口令对齐，改一处须同步另一处。
+      NAVHUB_E2E_ADMIN_SEED: '1',
+      NAVHUB_E2E_ADMIN_PASSWORD: 'navhub-e2e-admin-only',
     },
   },
 });

@@ -259,7 +259,12 @@ export function SimilarHubClient({
         setSuggestions(res.items ?? [])
         setTotalActiveSites(res.totalActiveSites ?? 0)
       })
-      .catch(() => {})
+      // 可吞理由：这批「场景标杆种子站」只为首屏增强内容，不是页面主数据——
+      // 失败时保持空态即可（换 Tab / 重新输入都会重取），不弹错、不重试、不留半截列表；
+      // 组件卸载路径已由上方 cancelled 挡掉，这里无需再判。
+      .catch(() => {
+        /* 见上方理由：增强数据失败 = 保持空态 */
+      })
     return () => {
       cancelled = true
     }

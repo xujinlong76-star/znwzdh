@@ -14,13 +14,11 @@ import { NavigationCategorySection } from '@/components/navigation-category-sect
 import { LazyMountSection } from '@/components/lazy-mount-section'
 import { HomeDIYTrigger } from '@/components/home-diy-trigger'
 import { HomeCapsuleRow } from '@/components/home-capsule-row'
-import { HomeSubtitleHint } from '@/components/home-subtitle-hint'
 import { HomeQuickDock } from '@/components/home-quick-dock'
 import type { TodayCenterTab } from '@/components/home-windows/today-center-dialog'
 import type { HomeTodayBadgeSummary } from '@/lib/home-today-summary'
 import type { HubPluginItem } from '@/lib/navhub-api'
 import { usePinnedCornerWidgets } from '@/lib/modular/pinned-widgets-store'
-import { DirectoryPillToolbar } from '@/components/directory-pill-toolbar'
 import { getHomeDiySelectionSnapshot, useHomeDIY } from '@/lib/modular/use-home-diy'
 import {
   getGridClassForCardMode,
@@ -59,6 +57,19 @@ import {
   type LayoutBlock,
   type WorkspaceBreakpointKey,
 } from '@/lib/modular/workspace-layout-v2'
+// W357 预算收口（C3 条款，总管 12-05 裁定）：这两件都是「按需出现的轻控件」，
+// 静态 import 会把它们钉进首页首屏 chunk。改为 ssr:false 动态加载——
+// 副标题条只在首次访问/搜索聚焦时出现，目录药丸只在脚本筛出 links 后出现，
+// 两者都不承担首屏骨架，所以可以延后到 chunk 到位再画。
+const HomeSubtitleHint = dynamic(
+  () => import('@/components/home-subtitle-hint').then((m) => m.HomeSubtitleHint),
+  { ssr: false, loading: () => null },
+)
+// 药丸条留在「站内目录」行内，加载期用等高占位避免行高抖动（CLS），不做骨架动画。
+const DirectoryPillToolbar = dynamic(
+  () => import('@/components/directory-pill-toolbar').then((m) => m.DirectoryPillToolbar),
+  { ssr: false, loading: () => <span className="inline-block h-6 w-32" aria-hidden="true" /> },
+)
 const BentoWorkspaceCanvas = dynamic(
   () => import('@/components/diy/bento-workspace-canvas').then((m) => m.BentoWorkspaceCanvas),
   { ssr: false, loading: () => null },

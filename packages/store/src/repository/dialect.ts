@@ -563,7 +563,7 @@ export function bindSqlite(params: unknown[] = []): unknown[] {
 const VALUE_KEYWORDS = new Set([
   "select", "values", "set", "and", "or", "not", "in", "like", "ilike",
   "between", "is", "case", "when", "then", "else", "returning", "as",
-  "distinct", "exists", "any", "some",
+  "distinct", "exists", "any", "some", "limit", "offset",
 ]);
 
 /**

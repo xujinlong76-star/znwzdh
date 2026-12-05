@@ -564,7 +564,7 @@ function deferredPromise<T>(): { promise: Promise<T>; resolve: (v: T) => void; r
     resolve = res;
     reject = rej;
   });
-  promise.catch(() => {});
+  promise.catch(() => { /* 预挂拒绝处理器，防止 single-flight 无等待者时产生未处理 rejection；原始 promise 仍供实际等待者观察。 */ });
   return { promise, resolve, reject };
 }
 

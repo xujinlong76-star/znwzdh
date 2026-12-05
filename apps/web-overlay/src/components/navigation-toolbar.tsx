@@ -305,6 +305,16 @@ export const NavigationToolbar = memo(function NavigationToolbar({
   // （工具钮暂时让位），顶栏恒 56px 单行；此前搜索行+工具行双行 95px，首页 390 首卡距顶 293px。
   // 搜索面板本体始终挂载（CSS 显隐），'/' 快捷键与聚焦事件监听不因收起而丢失。
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
+  // 2026-12-05：外部聚焦请求（⌘K /「/」/ 引导「试试搜索」）须同步展开移动搜索行。
+  // 此前 focus-search 只让面板挂载并 focus()，但 <640 搜索容器是 hidden sm:block，
+  // 输入框挂在 display:none 祖先里不可见且聚焦无效——窄视口键盘用户静默失灵
+  // （search mobile-narrow 6 条两轮同败）。桌面端 mobileSearchOpen 只影响 max-sm
+  // 类名与 sm:hidden 品牌字，恒展开无副作用。
+  useEffect(() => {
+    const onFocusSearch = () => setMobileSearchOpen(true)
+    window.addEventListener('navhub:focus-search', onFocusSearch)
+    return () => window.removeEventListener('navhub:focus-search', onFocusSearch)
+  }, [])
   // F2（2026-12-02）：390 工具簇横滑边缘渐隐提示。渐隐层是 pointer-events-none
   // 的绝对定位渐变（只画、不吃点击——同行 Future Tools 曾有渐变遮罩挡 pill
   // 点击的前车之鉴）；只在该侧仍可滚动时出现，滑到底自动消失。

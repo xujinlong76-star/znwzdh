@@ -40,7 +40,8 @@ describe('hub-route-policy：以枢纽 scope 声明为准', () => {
       ['POST', 'sites/bulk'],
       ['POST', 'categories'],
       ['PATCH', 'submissions/1'],
-      ['POST', 'warmup'],
+      // POST /api/warmup 已从枢纽移除（gen-hub-route-policy 394 条里无此路由），
+      // 保留条目会让断言对着不存在的路由恒红；管理面代表改由 vacuum 覆盖。
       ['GET', 'admin/crawl-moderation/policy'],
       ['PUT', 'admin/crawl-moderation/policy'],
     ]

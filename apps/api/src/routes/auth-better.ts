@@ -18,6 +18,7 @@ import type { FastifyInstance } from "fastify";
 import { toNodeHandler } from "better-auth/node";
 import type { AppContext } from "../context.ts";
 import { assertSchemaReady, createBetterAuth, readSessionGovernance, type SessionGovernance } from "../auth-better.ts";
+import { ensureE2eAdminSeeded } from "../admin-seed.ts";
 
 export interface AuthHttpHandler {
   /** 处理一个 Node HTTP 请求；返回 true 表示路径已被本 handler 消费。 */
@@ -44,6 +45,12 @@ function json(res: ServerResponse, code: number, body: unknown): void {
 export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHandler> {
   await assertSchemaReady(ctx.repo);
   const host = createBetterAuth(ctx);
+  // E2E/dev 专用 admin 播种（env 门控，生产默认关；见 admin-seed.ts 安全边界）。
+  // 显式开启时播种失败抛错，让 E2E 启动期 loud-fail 而非逐条超时。
+  const seed = await ensureE2eAdminSeeded(ctx, host);
+  if (seed.seeded) {
+    console.info("[navhub-auth] E2E admin 已播种（NAVHUB_E2E_ADMIN_SEED=1）");
+  }
   const native = toNodeHandler(host.auth);
 
   async function readSessionFromHeaders(

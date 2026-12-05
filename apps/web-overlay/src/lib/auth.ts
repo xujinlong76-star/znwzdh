@@ -268,7 +268,11 @@ export async function verifyAdminSession(): Promise<AdminSessionResult | AdminSe
     )
     if (!alreadyChecked) {
       // ⑥ 吊销核对：异常/null 一致拒绝
-      const revoked = await hubSessionRevoked(sessionSid, identity, issuedAt, passwordVersion).catch(() => null)
+      const revoked = await hubSessionRevoked(sessionSid, identity, issuedAt, passwordVersion).catch(() => {
+        /* 吊销核对自身异常时落到 null，下行 revoked !== false 一律拒绝（fail-closed），
+           宁可误拒一次登录也不能放行已吊销会话 */
+        return null
+      })
       if (revoked !== false) {
         return { ok: false as const, error: 'Unauthorized', status: 401 }
       }

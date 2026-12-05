@@ -76,6 +76,7 @@ minimumReleaseAgeExclude: []
 #  fast-uri                                      GHSA-333x-w4r6-6crp                 2026-12-31
 #  qs / ip-address                               GHSA-6pq8-jhm2-2vcw / GHSA-rxp7-6hxx-x8q5  2027-03-31
 #  zod                                           GHSA-mrhx-c7xc-m3w5                2026-12-31
+#  cross-spawn                                   GHSA-ghv9-86vm-4v8m + GHSA-w3gc-668g-rf8f（钉 7.1.1） 2027-03-31
 #  ignoreGhsas: braces（dev-only）                上游未发修复版，季度复核            2026-12-31
 # ---------------------------------------------------------------------------
 overrides:
@@ -138,7 +139,9 @@ overrides:
   # cross-spawn: GHSA-ghv9-86vm-4v8m（Windows spawn .bat/.cmd 命令注入），
   #   影响 >=7.0.0 <7.1.0，修复版 >=7.1.0。唯一来源 @modelcontextprotocol/sdk@1.32.2
   #   （client/stdio.js spawn）；本仓 MCP 只用 server 端，该面不可达，但按 audit 归零统一抬升。
-  cross-spawn: '7.1.0'
+  #   2026-12-04 新公告 GHSA-w3gc-668g-rf8f（命令非纯程序名时注入，影响 <7.1.1，
+  #   经 eslint 工具链 55 条路径，dev-only）：钉版 7.1.0→7.1.1 一并修复。
+  cross-spawn: '7.1.1'
 
 # 类型解析修复：以下包的 d.ts 会导入 'react' 但未把 @types/react 声明为 peer，
 # pnpm 隔离安装下其实例目录内没有 @types/react，classic node10 解析使这些 d.ts

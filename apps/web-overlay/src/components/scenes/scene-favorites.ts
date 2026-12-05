@@ -116,7 +116,10 @@ export async function fetchServerFavoriteIds(): Promise<string[] | null> {
   try {
     const res = await fetch(SERVER_PATH, { headers: { accept: 'application/json' }, cache: 'no-store' })
     if (!res.ok) return null
-    const data = (await res.json().catch(() => null)) as { items?: unknown } | null
+    const data = (await res.json().catch(() => {
+      /* 响应体不是 JSON（网关错误页等）时按无数据处理，下行 normalize 落到 null，调用方退回本机模式 */
+      return null
+    })) as { items?: unknown } | null
     return normalizeFavoriteIds(data?.items)
   } catch {
     return null
@@ -153,7 +156,10 @@ export async function pushServerFavorite(sceneId: string, favorite: boolean): Pr
         : { method: 'DELETE' },
     )
     if (!res.ok) return null
-    const data = (await res.json().catch(() => null)) as { items?: unknown } | null
+    const data = (await res.json().catch(() => {
+      /* 响应体不是 JSON 时按无数据处理，调用方保持本机状态，不把写失败误报成已同步 */
+      return null
+    })) as { items?: unknown } | null
     return normalizeFavoriteIds(data?.items)
   } catch {
     return null
@@ -176,7 +182,11 @@ let favoriteWriteChain: Promise<unknown> = Promise.resolve()
 // 收藏变更串行推服务端：写操作排队，避免并发覆盖
 export function queueServerFavorite(sceneId: string, favorite: boolean): Promise<string[] | null> {
   const run = favoriteWriteChain.then(() => pushServerFavorite(sceneId, favorite))
-  favoriteWriteChain = run.catch(() => null)
+  favoriteWriteChain = run.catch(() => {
+    /* 链上吞错：单次写失败已由 run 的调用方感知（返回 null 保持本机状态），
+       这里只保证后续排队写不被前一次失败连带阻断 */
+    return null
+  })
   return run
 }
 

@@ -259,7 +259,10 @@ export function SimilarHubClient({
         setSuggestions(res.items ?? [])
         setTotalActiveSites(res.totalActiveSites ?? 0)
       })
-      .catch(() => {})
+      .catch(() => {
+        /* 标杆种子建议拉取失败时保持空列表：这是首屏的锦上添花区，
+           失败不该报错打扰用户，手动输入查询的路径不受影响 */
+      })
     return () => {
       cancelled = true
     }

@@ -33,6 +33,15 @@ const GrowthPanel = dynamic(
 )
 
 // 成长面板懒加载入口：按原样渲染 GrowthPanel
+// 挂机乐园与成长面板同级 dynamic（不嵌套进 growth-panel 内部再 dynamic）：
+// 嵌套 dynamic 在 Turbopack dev 下 manifest 哈希与 chunk 产物不一致、恒 404
+// （见 growth-panel.tsx 的 IdlePlaygroundComponent 注释）。同级注入后
+// 仍是按需加载（切到挂机 tab 才拉 chunk），预算口径不变。
+const IdlePlayground = dynamic(
+  () => import('@/components/growth/idle-playground').then((mod) => mod.IdlePlayground),
+  { ssr: false, loading: () => null },
+)
+
 export function GrowthPanelLazy() {
-  return <GrowthPanel />
+  return <GrowthPanel IdlePlayground={IdlePlayground} />
 }

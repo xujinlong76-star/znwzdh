@@ -54,7 +54,13 @@ describe('/me 成长面板懒加载边界', () => {
     const s = lazy()
     expect(s).toContain("from 'next/dynamic'")
     expect(s).toContain("import('./growth-panel')")
-    expect(s).not.toContain('ssr: false')
+    // ssr:false 断言只锁 GrowthPanel 本体的 dynamic：服务端首帧必须保留。
+    // IdlePlayground 同级 dynamic 自带 ssr:false（挂机 tab 专属、历来不进
+    // 首帧；64216ef40 把它从 growth-panel 内部提升同级以修嵌套 dynamic 的
+    // chunk 哈希 404），不在本断言范围——按新行为改写并写明原因（R7）。
+    const growthDynamic = s.match(/const GrowthPanel = dynamic\(([\s\S]*?)\n\)/)
+    expect(growthDynamic, 'growth-panel-lazy 应含 GrowthPanel 的 dynamic 定义').not.toBeNull()
+    expect(growthDynamic![1]).not.toContain('ssr: false')
     expect(s).toContain('aria-busy')
     expect(s).toContain('aria-label="我的成长"')
   })

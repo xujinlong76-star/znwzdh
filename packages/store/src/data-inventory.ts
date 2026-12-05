@@ -308,7 +308,9 @@ export const USER_DATA_DOMAINS: readonly UserDataDomain[] = [
     id: "pluginAuthorProfile",
     table: "plugin_author_profiles",
     ownerColumns: ["owner_key"],
-    disposition: "delete",
+    // owner_key 是身份的不可逆哈希（pluginOwnerKey），通用循环按 identity
+    // 匹配恒 0 行；deleteUserData 显式按哈希删（P0-2 残留盘点）。
+    disposition: "custom",
     exportField: "pluginAuthorProfile",
     note: "作者档案（D 批）：作者本人维护的公开资料；注销时随账号删除，作者页随之回到只有作品列表的状态",
   },
@@ -349,6 +351,20 @@ export const USER_DATA_DOMAINS: readonly UserDataDomain[] = [
     disposition: "custom",
     exportField: "user",
     note: "只删 canonical 形态（含 ':'），内置管理员 id 不含 ':'",
+  },
+  {
+    id: "sceneGenerated",
+    table: "scene_generated",
+    ownerColumns: ["created_by"],
+    disposition: "nullify",
+    note: "AI 生成场景是公共内容，注销只抹生成者归属（created_by 置空），不删内容",
+  },
+  {
+    id: "betterAuthBackfillLog",
+    table: "_better_auth_backfill_log",
+    ownerColumns: ["subject_id"],
+    disposition: "custom",
+    note: "BA 搬迁幂等日志：subject_id 为 users.id（凭据=裸 UUID），注销显式删，避免身份残留",
   },
 ];
 
@@ -397,6 +413,30 @@ export const USER_DATA_EXEMPT_TABLES: readonly string[] = [
   // 不是用户身份；候选与任务属于公共采集流水线，注销账号无法也不应逐行删除。
   "site_discovery_candidates",
   "crawl_tasks",
+  // 采集审核治理（P0-2 残留盘点补登记）：AI/人工审核决策、金标标注与分配、
+  // 模型评估、采集源配置均属运营治理数据；annotator_id/actor 是运营者标识，
+  // 与 plugin_reports 同口径随治理留存，不随普通账号注销删除。
+  "crawl_ai_moderation_decisions",
+  "crawl_moderation_gold_cases",
+  "crawl_moderation_gold_annotations",
+  "crawl_moderation_gold_assignments",
+  "crawl_moderation_model_evaluations",
+  "crawl_sources",
+  // 快讯（P0-2 残留盘点补登记）：news_items 冻结 Schema 无归属列，投稿者
+  // 落 audit_logs（治理留存）；条目本身是待审公共内容，注销不逐行删除。
+  "news_items",
+  // 投稿复核结论（治理数据，无复核人身份列）与全局目录/遥测/迁移表。
+  "submission_reviews",
+  "site_radar",
+  "site_id_aliases",
+  "plugin_embeddings",
+  "video_categories",
+  "video_items",
+  "video_replacements",
+  "llm_model_prices",
+  "data_version",
+  "_schema_migrations",
+  "migration_failures",
 ];
 
 /** 注销时走通用精确删除的表（custom/key-prefix/nullify 由 deleteUserData 单独处理） */

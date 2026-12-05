@@ -38,65 +38,6 @@ function isTest(): boolean {
   return process.env.NODE_ENV === "test";
 }
 
-/**
- * 登录失败计数（M15）：路由级 20 次/小时只限「请求数」，挡不住对着一个账号
- * 慢速撞密码（每小时 20 次、每天 480 次，弱口令早晚被撞开）。
- *
- * 同一标识连续失败 5 次 → 15 分钟内再试直接 429，不再查密码（也不再烧 scrypt）。
- * 成功登录清零；窗口外首败重新计数。进程内 Map：单进程部署够用，与
- * @fastify/rate-limit 的默认内存桶同一口径；多副本部署下每副本独立计数，
- * 仍比「只有限流」多一道按账号的闸。
- * 注意：失败计数按「归一化后的标识」分桶，`Foo@Example.com` 与 `foo@example.com`
- * 是同一个账号，必须共用一个计数器。
- */
-const LOGIN_FAIL_WINDOW_MS = 15 * 60 * 1000;
-const LOGIN_FAIL_MAX = 5;
-const LOGIN_FAIL_MAX_ENTRIES = 10_000;
-const loginFailures = new Map<string, { count: number; firstAt: number }>();
-
-function loginFailureKey(identifier: string): string {
-  return identifier.trim().toLowerCase();
-}
-
-function evictExpiredLoginFailures(now: number): void {
-  if (loginFailures.size < LOGIN_FAIL_MAX_ENTRIES) return;
-  for (const [k, v] of loginFailures) {
-    if (now - v.firstAt > LOGIN_FAIL_WINDOW_MS) loginFailures.delete(k);
-  }
-  let overflow = loginFailures.size - LOGIN_FAIL_MAX_ENTRIES + 1;
-  for (const k of loginFailures.keys()) {
-    if (overflow-- <= 0) break;
-    loginFailures.delete(k);
-  }
-}
-
-function isLoginLocked(identifier: string, now: number): boolean {
-  const entry = loginFailures.get(loginFailureKey(identifier));
-  if (!entry) return false;
-  if (now - entry.firstAt > LOGIN_FAIL_WINDOW_MS) {
-    loginFailures.delete(loginFailureKey(identifier));
-    return false;
-  }
-  return entry.count >= LOGIN_FAIL_MAX;
-}
-
-/** 记一次失败；返回累计次数（到阈值时调用方记锁定审计） */
-function recordLoginFailure(identifier: string, now: number): number {
-  const key = loginFailureKey(identifier);
-  const entry = loginFailures.get(key);
-  if (!entry || now - entry.firstAt > LOGIN_FAIL_WINDOW_MS) {
-    evictExpiredLoginFailures(now);
-    loginFailures.set(key, { count: 1, firstAt: now });
-    return 1;
-  }
-  entry.count += 1;
-  return entry.count;
-}
-
-function clearLoginFailures(identifier: string): void {
-  loginFailures.delete(loginFailureKey(identifier));
-}
-
 /** 路由级限流：测试环境放开，真实环境限制为「小时级若干次」 */
 function accountRateLimit(max: number) {
   return { rateLimit: { max: isTest() ? 10_000 : max, timeWindow: "1 hour" } };
@@ -437,6 +378,7 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       }
       const rawUserId = String(row.user_id);
       let sessionsRevoked: number;
+      let betterAuthSessionsRevoked = 0;
       try {
         /**
          * token 消费、密码更新、会话撤销必须同生共死。
@@ -461,7 +403,15 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
           try {
             // users.id 可能是裸 UUID，也可能是 legacy OAuth 行；仓储会查询
             // identity_aliases 并覆盖 credentials:<uuid> 与 github:<providerId> 等全部身份。
-            return await ctx.repo.revokeAllSessionsForUser(rawUserId);
+            const legacyRevoked = await ctx.repo.revokeAllSessionsForUser(rawUserId);
+            // R54：重置同时删 better-auth `session` 表行——否则重置只吊销了
+            // legacy `sessions` 行，better-auth 会话 cookie 仍有效，旧会话
+            // 换不掉口令等于没换（R02 的另一半）。与令牌消费/改密同一事务。
+            betterAuthSessionsRevoked = await ctx.repo.runCount(
+              "DELETE FROM session WHERE user_id = ?",
+              [rawUserId],
+            );
+            return legacyRevoked;
           } catch (err) {
             throw new PasswordResetSessionRevocationError(
               err instanceof Error ? err.message : String(err),
@@ -493,73 +443,7 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       }).catch(() => {
         // 主事务已提交：审计失败不能把已生效的重置误报成 500，否则重试只会得到 400。
       });
-      return { ok: true, message: "密码已重置，请使用新密码登录", sessionsRevoked };
-    },
-  );
-
-  /* ---------------- 登录（next-auth 凭证流程的后端校验） ---------------- */
-
-  app.post(
-    "/api/account/login",
-    { config: { scope: "public", ...accountRateLimit(20) } },
-    async (req, reply) => {
-      const body = z
-        .object({
-          identifier: z.string().min(1).max(200),
-          password: z.string().min(1).max(200),
-        })
-        .safeParse(req.body);
-      if (!body.success) {
-        reply.code(400);
-        return { error: "参数无效" };
-      }
-      // 返回 null = 用户不存在或密码错误（不区分，防账号枚举）；
-      // next-auth 的 authorize 收到 null 即登录失败。
-      // 失败计数先查：已锁定的标识不再查密码（M15），避免锁定期间继续烧 scrypt。
-      const identifier = body.data.identifier.trim();
-      if (isLoginLocked(identifier, Date.now())) {
-        reply.code(429);
-        return { error: "登录失败次数过多，请 15 分钟后再试" };
-      }
-      const user = await ctx.repo.verifyUserPassword(identifier, body.data.password);
-      if (!user) {
-        // 每次失败都记审计（M15）：只靠 429 计数看不见「谁在被撞」；
-        // 审计 target 只放标识本身，不放密码、不区分「账号不存在 / 密码错误」。
-        const failures = recordLoginFailure(identifier, Date.now());
-        await ctx.repo
-          .audit({
-            actor: "anonymous",
-            actorKind: "anonymous",
-            action: failures >= LOGIN_FAIL_MAX ? "account.login_locked" : "account.login_failed",
-            target: identifier,
-            diff: { failures },
-          })
-          .catch(() => {
-            // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
-          });
-        reply.code(401);
-        return { error: "邮箱/用户名或密码错误" };
-      }
-      clearLoginFailures(identifier);
-      await ctx.repo.audit({
-        actor: user.id,
-        actorKind: "user",
-        action: "account.login",
-        target: user.email ?? undefined,
-      }).catch(() => {
-        // 登录成功审计是尽力而为：审计存储故障不能否定已通过的口令校验。
-      });
-      return {
-        ok: true,
-        user: {
-          id: user.id,
-          username: user.username,
-          email: user.email,
-          role: user.role,
-          emailVerified: user.emailVerified,
-          passwordVersion: user.passwordVersion,
-        },
-      };
+      return { ok: true, message: "密码已重置，请使用新密码登录", sessionsRevoked, betterAuthSessionsRevoked };
     },
   );
 

@@ -173,6 +173,10 @@ function parseCount(raw: string | null): number | undefined {
 /**
  * 读取视频库。
  *
+ * 公开口径规则（R08）：GET 公开当且仅当数据已在公开端点可读——视频库
+ * 本就是 /videos 公开页的渲染源；写方法仍须 verifyAdminSession。
+ * 后续加字段时先过这条规则：含密钥/内部信息的字段不得进 GET 响应。
+ *
  * 查询参数（全部可选，不传时行为与历史逐字一致）：
  *   - `compact=1`    剥离 `chapters` / `transcript`（单条最大字段）。列表页只需要标题/封面/作者。
  *   - `categoryId=`  只返回指定分类，便于管理端按分类加载。

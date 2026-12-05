@@ -10,6 +10,7 @@
 - 只提交自己验证过的文件，绝不 `git add -A` —— 收敛期工作树混着他人的在途改动和调试垃圾，全量提交会把半成品推上去、甚至回退 HEAD 已有修复。
 - 改公共 loader（`apps/web-overlay/src/lib/data-loader.ts`）字段集必须同批更新守卫测试，裁剪字段还须在 `types/navigation.ts` 注释写明缺省语义与消费写法；守卫未更新视为未交付。原因：64e682eb 裁剪未配测试直接引出三条 CI 真红（W253 ③，双签）。
 - 源码与测试是双份镜像（`apps/web-overlay/` 与 `apps/web/`，测试运行时读的是镜像）：改动两边同批同步、逐字节一致，验证与变异两边都要命中；只改一边会假绿，变异也抓不到。
+- HTML 净化唯一入口：`apps/web-overlay/src/lib/sanitize.ts`（R12/R21，isomorphic-dompurify + CSP meta）。任何地方要把不可信 HTML 变成可渲染/可导出的 HTML，只调这里，不许各自写正则清洗、不许直接 innerHTML / Blob 导出原始 HTML；服务端快照清洗（`apps/api/src/routes/archive.ts` 的 sanitizeSnapshotHtml）是第一层，导出前净化是第二层。
 - 守卫断言要两棵树皆过：提交树（`git worktree` 物化 HEAD）与主工作区（混着他人未提交的重构，源码形态可能不同），逐条各验一次再交；只验工作树形态，推上去 CI 依旧红。
 
 ## 本地环境

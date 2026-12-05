@@ -1959,18 +1959,6 @@ export const AccountRegisterResponse = z.looseObject({
   message: z.string(),
 });
 
-/** POST /api/account/login：登录凭证校验回执 */
-export const AccountLoginResponse = z.looseObject({
-  ok: z.literal(true),
-  user: z.looseObject({
-    id: z.string(),
-    username: z.string(),
-    email: z.string().nullable(),
-    role: z.string(),
-    emailVerified: z.boolean(),
-  }),
-});
-
 /* ------------------------------------------------------------------ *
  * 通知中心（站内信 + 投递台账）
  * ------------------------------------------------------------------ */
@@ -2957,5 +2945,4 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "POST /api/account/resend-verification": { schema: OkMessageResponse, name: "OkMessageResponse" },
   "POST /api/account/forgot-password": { schema: OkMessageResponse, name: "OkMessageResponse" },
   "POST /api/account/reset-password": { schema: OkMessageResponse, name: "OkMessageResponse" },
-  "POST /api/account/login": { schema: AccountLoginResponse, name: "AccountLoginResponse" },
 };

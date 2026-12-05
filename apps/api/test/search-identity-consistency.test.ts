@@ -112,7 +112,7 @@ async function eventIdentities(c: AppContext, q: string): Promise<Array<string |
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "navhub-search-ident-"));
-  ctx = await createContext(loadConfig({ ...base, sqlitePath: join(dir, "ident.db"), identitySecret: SECRET }));
+  ctx = await createContext(loadConfig({ ...base, sqlitePath: join(dir, "ident.db"), identitySecret: SECRET , identitySignatureStrict: false /* R05 收尾（2026-12-05）：STRICT 默认已改为 true；本文件用 v1 签名，显式钉在兼容窗口。 */}));
   app = await buildServer(ctx);
   await app.ready();
   catA = await ctx.repo.createCategory({ title: "身份一致性 A 类目" });

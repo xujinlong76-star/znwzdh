@@ -59,8 +59,14 @@ class EncryptedServerTokenStore {
 
   private getEncryptionKey(): Buffer {
     if (!this.keyCache) {
-      const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || 'navhub-token-storage-default-key'
-      this.keyCache = scryptSync(secret, 'navhub-oauth-server-token-salt', 32)
+      // R51：删除硬编码回退常量 'navhub-token-storage-default-key'——公开密钥
+      // 加密用户 token 等于没加密。有显式密钥时用它派生；缺失时生成一次性进程内
+      // 随机密钥（不抛错：P2 后本 store 已无写入点，get 恒为 undefined；将来恢复
+      // 写入点时调用方必须显式配密钥，否则 token 只在单进程内可解）。
+      const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || process.env.NAVHUB_SESSION_SECRET
+      this.keyCache = secret
+        ? scryptSync(secret, 'navhub-oauth-server-token-salt', 32)
+        : randomBytes(32)
     }
     return this.keyCache
   }

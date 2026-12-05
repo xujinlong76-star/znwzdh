@@ -67,9 +67,13 @@ export async function fetchMeOverview(identity: string): Promise<Overview | null
       if (token) headers['authorization'] = 'Bearer ' + token
     }
 
+    // 2026-12-05 R65：redirect 必须 manual——fetch 默认跟随最多 20 跳且不复验
+    // 目标 host/IP/端口；实测 undici 跨源重定向会剥离 Authorization，但会原样
+    // 带走自定义签名头。302 一律按失败返回 null，回落客户端自取，不跟随。
     const res = await fetch(HUB_BASE + '/api/me', {
       headers,
       cache: 'no-store',
+      redirect: 'manual',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
     if (!res.ok) return null

@@ -55,6 +55,98 @@ vi.mock('@/lib/video-harvester', () => ({
   VideoShrinkBlockedError: class VideoShrinkBlockedError extends Error {},
 }))
 
+/**
+ * 2026-12-05 R64/R71（W4b）：探活/采集已改走 ssrf-guard（safeFetch/guardedFetch，
+ * node:http 直连），桩全局 fetch 再也打不到出站层。这里在模块边界把守卫换成
+ * 「转发当前全局 fetch」的薄壳：B 节的 HEAD/GET 探活与 D 节的 wbi nav 仍按桩
+ * Response 被测（D 节尤其依赖 nav 经桩 fetch 快速失败），SSRF 五道防线由
+ * ssrf-* 测试单独覆盖。壳每次调用都读 globalThis.fetch（不用模块加载时的
+ * 快照）；重定向按真实守卫口径模拟（仅 301/302/303/307/308 跟随，每跳调实际
+ * isHostAllowed，不合规即抛 SsrfBlockedError）。
+ * 例外：E 节第 1 条要测真实守卫的 DNS 后 IP 校验，那里用 vi.doMock 临时换回
+ * 真实模块（见该用例内注释），不走这个壳。
+ */
+vi.mock('@/lib/ssrf-guard', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/ssrf-guard')>()
+  type ForwardStubResponse = {
+    ok: boolean
+    status?: number
+    headers?: Headers
+    body?: { cancel?: () => Promise<void> }
+    arrayBuffer?: () => Promise<ArrayBuffer>
+    json?: () => Promise<unknown>
+    text?: () => Promise<string>
+  }
+  async function forwardSafeBody(response: ForwardStubResponse): Promise<Uint8Array> {
+    if (typeof response.arrayBuffer === 'function') {
+      return new Uint8Array(await response.arrayBuffer())
+    }
+    if (typeof response.json === 'function') {
+      return new TextEncoder().encode(JSON.stringify(await response.json()))
+    }
+    if (typeof response.text === 'function') {
+      return new TextEncoder().encode(await response.text())
+    }
+    return new Uint8Array(0)
+  }
+  return {
+    ...actual,
+    safeFetch: async (
+      rawUrl: string,
+      options: { method?: string; headers?: Record<string, string>; signal?: AbortSignal } = {},
+    ) => {
+      const response = (await globalThis.fetch(rawUrl, {
+        method: options.method,
+        headers: options.headers,
+        signal: options.signal,
+        redirect: 'manual',
+      })) as unknown as ForwardStubResponse
+      return {
+        ok: response.ok,
+        status: response.status ?? (response.ok ? 200 : 500),
+        headers: response.headers ?? new Headers(),
+        body: await forwardSafeBody(response),
+        finalUrl: rawUrl,
+        pinnedIp: null,
+        redirects: [],
+      }
+    },
+    guardedFetch: async (
+      rawUrl: string,
+      options: { maxRedirects?: number; allowedHosts?: readonly string[]; signal?: AbortSignal } = {},
+      init: RequestInit = {},
+    ) => {
+      let current = rawUrl
+      const maxRedirects = options.maxRedirects ?? 3
+      const signal = options.signal ?? init.signal ?? undefined
+      for (let hop = 0; hop <= maxRedirects; hop++) {
+        const response = (await globalThis.fetch(current, {
+          ...init,
+          signal,
+          redirect: 'manual',
+        })) as unknown as ForwardStubResponse
+        if ([301, 302, 303, 307, 308].includes(response.status ?? 0)) {
+          const location = response.headers?.get?.('location')
+          if (!location) return { response, finalUrl: current }
+          await response.body?.cancel?.().catch(() => {})
+          if (hop >= maxRedirects) {
+            throw new actual.SsrfBlockedError(`重定向次数超过上限 (${maxRedirects})`)
+          }
+          const next = new URL(location, current)
+          const hopHost = next.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '')
+          if (!actual.isHostAllowed(hopHost, options.allowedHosts)) {
+            throw new actual.SsrfBlockedError(`主机 ${hopHost} 不在域名白名单内`)
+          }
+          current = next.toString()
+          continue
+        }
+        return { response, finalUrl: current }
+      }
+      throw new actual.SsrfBlockedError(`重定向次数超过上限 (${maxRedirects})`)
+    },
+  }
+})
+
 const { normalizeBilibiliTarget } = await import('../src/lib/video-bilibili-hd-url')
 const { probeVideoAvailability } = await import('../src/lib/video-deadlink-sweeper')
 const metrics = await import('../src/lib/video-harvest-metrics')
@@ -353,11 +445,16 @@ describe('D：解析引擎官方优先，第三方可关停', () => {
 // ---------------------------------------------------------------------------
 describe('E：bili-stream 域名白名单之外的解析后 IP 校验', () => {
   it('白名单域名解析到受保护网段 → 403，且不打上游', async () => {
-    vi.stubEnv('NAVHUB_BILI_STREAM_SSRF_GUARD', '1')
     vi.doMock('node:dns/promises', () => ({
       default: { lookup: async () => [{ address: '127.0.0.1' }] },
       lookup: async () => [{ address: '127.0.0.1' }],
     }))
+    // 本文件顶部用 vi.mock 把 ssrf-guard 换成了转发壳（B/D 节需要）；这条用例
+    // 要测的是真实守卫的 DNS 后 IP 校验，必须临时换回真实模块，否则壳会直接
+    // 调桩 fetch、DNS mock 根本不起作用。doMock 覆盖同路径的 vi.mock 注册，
+    // 只影响本次 resetModules 之后的 import（之后 G 节再 import 到的就是
+    // 真实模块，那里不发请求，无影响）。
+    vi.doMock('@/lib/ssrf-guard', async () => await vi.importActual('@/lib/ssrf-guard'))
     const fetchSpy = vi.fn()
     vi.stubGlobal('fetch', fetchSpy as unknown as typeof fetch)
     vi.resetModules()
@@ -372,9 +469,15 @@ describe('E：bili-stream 域名白名单之外的解析后 IP 校验', () => {
     vi.doUnmock('node:dns/promises')
   })
 
-  it('源码守卫：路由接入 resolveAndCheck + 空闲看门狗（暂停播放不再永久占槽）', () => {
+  it('源码守卫：路由单次 guardedFetch（流式钉扎）+ 空闲看门狗（暂停播放不再永久占槽）', () => {
     const code = stripComments(src('app/api/videos/bili-stream/route.ts'))
-    expect(code).toMatch(/resolveAndCheck\s*\(/)
+    // 2026-12-05 R68：旧的「每跳 resolveAndCheck → 裸 fetch → 建连后复核」
+    // 三段式已被单次 guardedFetch 取代（两次独立解析间的 DNS 重绑定窗口由此关闭），
+    // 注释里提及旧名不算数，这里断的是代码层。
+    expect(code).not.toMatch(/resolveAndCheck\s*\(/)
+    expect(code).toMatch(/guardedFetchWithHeaderTimeout\s*\(/)
+    expect(code).toMatch(/headerTimeoutOnly:\s*true/)
+    expect(code).toMatch(/SsrfBlockedError/)
     expect(code).toMatch(/setInterval\s*\(/)
     expect(code).toMatch(/clearInterval\s*\(\s*watchdog\s*\)/)
     expect(code).toMatch(/GLOBAL_STREAM_BUDGET/)

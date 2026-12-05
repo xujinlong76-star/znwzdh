@@ -13,6 +13,44 @@ export interface WebhookConfig {
 }
 
 /**
+ * 采集 webhook 的安全契约（2026-12-05 R70，与 apps/api/src/alerts.ts 同口径）。
+ *
+ * URL 来自运维配置（`HARVEST_WEBHOOK_URL`，非用户输入），允许内网地址
+ * （内网机器人是常见目标），因此不走 SSRF 守卫；但协议限定 http/https，
+ * 且 169.254.0.0/16（链路本地，含云元数据端点）默认拒绝，除非运维显式声明
+ * 允许（`HARVEST_WEBHOOK_ALLOW_LINK_LOCAL=1`）。URL（含机器人 token）
+ * 永不记入日志与返回的错误串。
+ * 若将来该值被接到管理后台/用户输入上，必须改走 SSRF 守卫。
+ */
+export function validateHarvestWebhookUrl(
+  url: string,
+  opts: { allowLinkLocal?: boolean } = {},
+): { ok: true } | { ok: false; reason: string } {
+  let parsed: URL
+  try {
+    parsed = new URL(String(url).trim())
+  } catch {
+    return { ok: false, reason: 'invalid-url' }
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return { ok: false, reason: 'protocol-not-allowed' }
+  }
+  if (!opts.allowLinkLocal) {
+    const host = parsed.hostname.replace(/^\[|\]$/g, '')
+    const parts = host.split('.')
+    if (
+      parts.length === 4 &&
+      parts.every((p) => /^\d+$/.test(p)) &&
+      Number(parts[0]) === 169 &&
+      Number(parts[1]) === 254
+    ) {
+      return { ok: false, reason: 'link-local-requires-explicit-opt-in' }
+    }
+  }
+  return { ok: true }
+}
+
+/**
  * 生成 Markdown 格式的采集与轮换简报。
  *
  * 历史问题：本函数读的是 `report.dryRun` / `categoriesProcessed` / `totalHarvested` /
@@ -73,6 +111,15 @@ export async function sendHarvestWebhookNotification(
     return { success: true } // 未配置时静默忽略
   }
 
+  // 2026-12-05 R70：协议 + 链路本地校验（与 alerts.ts 同口径）；不合规直接
+  // 拒绝，不发请求。显式声明走 HARVEST_WEBHOOK_ALLOW_LINK_LOCAL=1。
+  const checked = validateHarvestWebhookUrl(webhookUrl, {
+    allowLinkLocal: process.env.HARVEST_WEBHOOK_ALLOW_LINK_LOCAL === '1',
+  })
+  if (!checked.ok) {
+    return { success: false, error: `Webhook URL 未通过校验: ${checked.reason}` }
+  }
+
   try {
     // 放在 try 内：格式化本身也可能因为脏数据抛错，
     // 之前它在 try 外，调用方又是 `void ...` → unhandled rejection。
@@ -131,14 +178,16 @@ export async function sendHarvestWebhookNotification(
     })
 
     if (!response.ok) {
-      const errText = await response.text()
-      return { success: false, error: `Webhook returned HTTP ${response.status}: ${errText}` }
+      // 只回状态码，不回响应体：上游响应体可能原样回显请求 URL（含机器人 token），
+      // 而调用方会把 error 串写进日志/报告（2026-12-05 R70）。
+      return { success: false, error: `Webhook returned HTTP ${response.status}` }
     }
 
     return { success: true }
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
-    console.error('[WebhookNotifier] Failed to send notification:', err)
-    return { success: false, error: msg }
+  } catch {
+    // 只记固定文案，不打印 err 对象：fetch 失败的 cause 里可能含目标地址
+    //（如 `connect ECONNREFUSED 169.254.169.254:80`），会把 URL 带进日志。
+    console.error('[WebhookNotifier] Failed to send notification')
+    return { success: false, error: 'Webhook 投递失败' }
   }
 }

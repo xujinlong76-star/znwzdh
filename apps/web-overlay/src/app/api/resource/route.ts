@@ -5,6 +5,7 @@ import { findResourceReferences } from '@/lib/resource-references';
 import { commitFile, getFileContent } from '@/lib/github'
 import type { ResourceMetadata } from '@/types/resource-metadata'
 import { uint8ArrayToBase64 } from '@/lib/buffer-utils'
+import { normalizeUploadImage, SiteAssetValidationError } from '@/lib/site-assets'
 
 export const runtime = 'nodejs'
 
@@ -81,13 +82,28 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: '检测到非法文本或 SVG/HTML 负载，已拒绝上传' }, { status: 415 });
         }
 
+        // R59：复用 U1 的 magic bytes + sharp 重编码管线（lib/site-assets.normalizeUploadImage）：
+        // 声明 MIME 必须与实际 magic bytes 一致，png/jpeg/webp 经 sharp 全解码重编码，
+        // 扩展名按实际类型定（不再一律 .png，见 R63 同批的 ICO 截断）。
+        // isSafeImageBytes 的前 256 字节文本扫描保留作第二道防线。
+        const declaredMime = dataHeader.trim().split(';')[0]!.split(':')[1] ?? '';
+        let normalized;
+        try {
+            normalized = await normalizeUploadImage(Buffer.from(binaryData), declaredMime);
+        } catch (err) {
+            if (err instanceof SiteAssetValidationError) {
+                return NextResponse.json({ error: err.message }, { status: err.status });
+            }
+            throw err;
+        }
+
         const token = authCheck.githubToken || process.env.GITHUB_PAT || '';
         if (!token) {
             return NextResponse.json({ error: '未配置 GitHub 仓库访问 Token，无法上传资源' }, { status: 400 });
         }
 
         // 获取上传结果，包含路径和 commit hash
-        const { path: imageUrl, commitHash } = await uploadImageToGitHub(binaryData, token, safeFolder, safePrefix);
+        const { path: imageUrl, commitHash } = await uploadImageToGitHub(normalized.buffer, token, safeFolder, safePrefix, normalized.ext);
 
         // Handle metadata
         const metadata = await getFileContent('src/navsphere/content/resource-metadata.json') as ResourceMetadata;
@@ -107,22 +123,25 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: true, imageUrl });
     } catch (error) {
         console.error('Failed to save resource metadata:', error);
+        // R30：5xx 只回通用文案 + requestId，err.message 只进服务端日志。
         return NextResponse.json(
-            { error: error instanceof Error ? error.message : 'Failed to save resource metadata' },
+            { error: '保存资源失败，请稍后重试', requestId: globalThis.crypto.randomUUID() },
             { status: 500 }
         );
     }
 }
 
 // Function to upload image to GitHub
-async function uploadImageToGitHub(binaryData: Uint8Array, token: string, folder: string, prefix: string): Promise<{ path: string, commitHash: string }> {
+async function uploadImageToGitHub(binaryData: Uint8Array, token: string, folder: string, prefix: string, ext = 'png'): Promise<{ path: string, commitHash: string }> {
     const owner = process.env.GITHUB_OWNER!;
     const repo = process.env.GITHUB_REPO!;
     const branch = process.env.GITHUB_BRANCH || 'main'
 
     const cleanFolder = sanitizeRepoPathSegment(folder, 'assets');
     const cleanPrefix = sanitizeFilePrefix(prefix, 'img');
-    const path = `/${cleanFolder}/${cleanPrefix}_${Date.now()}.png`;
+    // R59：扩展名按 magic bytes 判定的实际类型定，不再一律 .png（内容-扩展名失配）
+    const cleanExt = /^[a-z0-9]+$/.test(ext) ? ext : 'png';
+    const path = `/${cleanFolder}/${cleanPrefix}_${Date.now()}.${cleanExt}`;
     const githubPath = 'public' + path;
 
     // Convert Uint8Array to Base64
@@ -164,6 +183,66 @@ async function uploadImageToGitHub(binaryData: Uint8Array, token: string, folder
     const commitHash = responseData.commit.sha;
 
     return { path, commitHash };
+}
+
+/**
+ * R62：删除 GitHub 上 public/ 里的实际文件（与 uploadImageToGitHub 配对）。
+ * 先 GET 取 sha（Contents API 删除必需），再 DELETE；文件已不在（404）
+ * 视为已删，不报错；其它失败直接抛错，调用方据此中止元数据改动。
+ */
+async function deleteImageFromGitHub(path: string, token: string): Promise<boolean> {
+    const owner = process.env.GITHUB_OWNER!;
+    const repo = process.env.GITHUB_REPO!;
+    const branch = process.env.GITHUB_BRANCH || 'main'
+
+    // path 是元数据里记的公开路径（/assets/img_….png）；仓库内路径恒为 public + path，
+    // 且 path 只来自服务端生成的元数据（非请求直传），不拼用户输入。
+    const githubPath = 'public' + path;
+    const contentsUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${githubPath}?ref=${branch}`;
+    const current = await safeFetch(contentsUrl, {
+        method: 'GET',
+        allowedHosts: ['api.github.com'],
+        headers: {
+            'Authorization': `token ${token}`,
+            'Accept': 'application/vnd.github.v3+json',
+        },
+        timeoutMs: 15000,
+        maxBytes: 2 * 1024 * 1024,
+    });
+    if (current.status === 404) return false;
+    if (!current.ok) {
+        throw new Error(`Failed to read image from GitHub before delete: HTTP ${current.status}`);
+    }
+    let sha: unknown;
+    try {
+        sha = (JSON.parse(new TextDecoder().decode(current.body)) as { sha?: unknown }).sha;
+    } catch {
+        sha = undefined;
+    }
+    if (typeof sha !== 'string' || !sha) {
+        throw new Error('Failed to read image sha from GitHub before delete');
+    }
+    const response = await safeFetch(contentsUrl, {
+        method: 'DELETE',
+        allowedHosts: ['api.github.com'],
+        headers: {
+            'Authorization': `token ${token}`,
+            'Accept': 'application/vnd.github.v3+json',
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            message: `Delete ${githubPath}`,
+            sha,
+            branch,
+        }),
+        timeoutMs: 15000,
+        maxBytes: 2 * 1024 * 1024,
+    });
+    if (response.status === 404) return false;
+    if (!response.ok) {
+        throw new Error(`Failed to delete image from GitHub: HTTP ${response.status}`);
+    }
+    return true;
 }
 
 export async function DELETE(request: Request) {
@@ -212,6 +291,25 @@ export async function DELETE(request: Request) {
             }
         }
 
+        // R62：先删 GitHub 上 public/ 里的实际文件，再改元数据。
+        // 只删元数据会让文件仍以原 URL 公开可访问（且带长缓存），与管理员
+        // 对「删除」的预期不符。若远端文件删失败（404 除外：已不在了），
+        // 整个请求失败、元数据不动，避免「元数据没了、文件还在」或反向残留。
+        const token = authCheck.githubToken || process.env.GITHUB_PAT || '';
+        if (!token) {
+            return NextResponse.json(
+                { error: '未配置 GitHub 仓库访问 Token，无法删除远端文件（元数据未改动）' },
+                { status: 500 },
+            );
+        }
+        const deletedPaths: string[] = [];
+        for (const item of candidates) {
+            const filePath = item.path ?? '';
+            if (!filePath) continue;
+            const deleted = await deleteImageFromGitHub(filePath, token);
+            if (deleted) deletedPaths.push(filePath);
+        }
+
         // 过滤掉要删除的资源
         const originalCount = metadata.metadata.length;
         metadata.metadata = metadata.metadata.filter(item => !resourceHashes.includes(item.hash));
@@ -228,12 +326,14 @@ export async function DELETE(request: Request) {
         return NextResponse.json({
             success: true,
             deletedCount,
+            deletedFiles: deletedPaths.length,
             message: `成功删除 ${deletedCount} 个资源`
         });
     } catch (error) {
         console.error('Failed to delete resources:', error);
+        // R30：5xx 只回通用文案 + requestId，err.message 只进服务端日志。
         return NextResponse.json(
-            { error: error instanceof Error ? error.message : 'Failed to delete resources' },
+            { error: '删除资源失败，请稍后重试', requestId: globalThis.crypto.randomUUID() },
             { status: 500 }
         );
     }

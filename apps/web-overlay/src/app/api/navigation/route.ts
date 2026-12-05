@@ -11,6 +11,13 @@ const NAVIGATION_FILE_PATH = 'src/navsphere/content/navigation.json'
 /** 出错时一行日志最多列几个 id —— 再多不属于日志，属于附件 */
 const MAX_REPORTED_IDS = 20
 
+/**
+ * GET /api/navigation：公开读（无鉴权）。
+ *
+ * 公开口径规则（R08）：GET 公开当且仅当数据已在公开端点可读——导航文档
+ * 本就是首页公开渲染的内容；写方法仍须 verifyAdminSession。后续加字段
+ * 时先过这条规则：含密钥/内部信息的字段不得进 GET 响应。
+ */
 export async function GET() {
   try {
     const data = await getFileContent(NAVIGATION_FILE_PATH)

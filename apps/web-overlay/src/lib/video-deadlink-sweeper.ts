@@ -1,12 +1,18 @@
 import type { NavigationData, NavigationSubItem, VideoPlatformType, VideoReplacementRecord } from '@/types/navigation'
 import { videoLog } from './video-log'
 import { recordSweepRun } from '@/lib/video-harvest-metrics'
+import { guardedFetch, safeFetch } from '@/lib/ssrf-guard'
 import {
   decodeHealthCursor,
   flattenVideoItems,
   pageVideoItems,
   type HealthSweepCoverage,
 } from '@/lib/video-health-cursor'
+
+/** safeFetch 返回的是字节体（无 .json()），B 站业务码判定前先解码 */
+function parseJsonBody(body: Uint8Array): any {
+  return JSON.parse(new TextDecoder('utf-8').decode(body))
+}
 
 export const PRUNE_AFTER_CONSECUTIVE_FAILURES = 2
 
@@ -82,19 +88,24 @@ export async function probeVideoAvailability(
       if (!bvid) throw new Error('Missing Bilibili BV ID')
 
       // Official Bilibili public view metadata API
+      // 2026-12-05 R71：固定 host 也改走 safeFetch（allowedHosts 钉死 +
+      // maxRedirects: 0），堵住“api.bilibili.com 返回 302 到内网就跟随”的残余面。
       const apiUrl = `https://api.bilibili.com/x/web-interface/view?bvid=${encodeURIComponent(bvid)}`
-      const resp = await fetch(apiUrl, {
+      const result = await safeFetch(apiUrl, {
         method: 'GET',
         headers: {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
           'Referer': 'https://www.bilibili.com',
         },
+        allowedHosts: ['api.bilibili.com'],
+        maxRedirects: 0,
+        timeoutMs,
         signal: controller.signal,
       })
       clearTimeout(timer)
 
-      if (resp.ok) {
-        const json = await resp.json()
+      if (result.ok) {
+        const json = parseJsonBody(result.body)
         // code 0 = normal; -404 = doesn't exist; 62002 = invisible/deleted; 62004 = under review
         if (json.code === 0) {
           return {
@@ -124,15 +135,15 @@ export async function probeVideoAvailability(
       }
 
       // 404/410 = 资源不存在；403/412(风控)/429(限流)/5xx = 不可判定
-      const deadHttp = resp.status === 404 || resp.status === 410
+      const deadHttp = result.status === 404 || result.status === 410
       return {
         videoId: item.id,
         title: item.title,
         platform: 'bilibili',
         healthy: false,
         state: deadHttp ? 'dead' : 'unverified',
-        statusCode: resp.status,
-        reason: `HTTP status ${resp.status}`,
+        statusCode: result.status,
+        reason: `HTTP status ${result.status}`,
         latencyMs: Date.now() - start,
       }
     } else if (config.type === 'youtube') {
@@ -140,14 +151,18 @@ export async function probeVideoAvailability(
       if (!videoId) throw new Error('Missing YouTube videoId')
 
       // YouTube oEmbed standard API
+      // 2026-12-05 R71：同 B 站分支，固定 host 走 safeFetch（maxRedirects: 0）。
       const oembedUrl = `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}&format=json`
-      const resp = await fetch(oembedUrl, {
+      const result = await safeFetch(oembedUrl, {
         method: 'GET',
+        allowedHosts: ['www.youtube.com'],
+        maxRedirects: 0,
+        timeoutMs,
         signal: controller.signal,
       })
       clearTimeout(timer)
 
-      if (resp.ok) {
+      if (result.ok) {
         return {
           videoId: item.id,
           title: item.title,
@@ -159,15 +174,15 @@ export async function probeVideoAvailability(
         }
       }
 
-      const ytDead = resp.status === 404 || resp.status === 410
+      const ytDead = result.status === 404 || result.status === 410
       return {
         videoId: item.id,
         title: item.title,
         platform: 'youtube',
         healthy: false,
         state: ytDead ? 'dead' : 'unverified',
-        statusCode: resp.status,
-        reason: ytDead ? 'YouTube video deleted or private' : `HTTP error ${resp.status}`,
+        statusCode: result.status,
+        reason: ytDead ? 'YouTube video deleted or private' : `HTTP error ${result.status}`,
         latencyMs: Date.now() - start,
       }
     } else {
@@ -197,43 +212,53 @@ export async function probeVideoAvailability(
         }
       }
 
-      // 先 HEAD（省流量）；405/501 说明站点不支持 HEAD，再用 GET 复核一次
-      let resp = await fetch(target, {
-        method: 'HEAD',
-        redirect: 'follow',
-        headers: { 'User-Agent': 'NavHubBot/0.1 (+video-health-sweep)' },
-        signal: controller.signal,
-      })
-      if (resp.status === 405 || resp.status === 501) {
-        resp = await fetch(target, {
-          method: 'GET',
-          redirect: 'follow',
-          headers: { 'User-Agent': 'NavHubBot/0.1 (+video-health-sweep)' },
+      // 先 HEAD（省流量）；405/501 说明站点不支持 HEAD，再用 GET 复核一次。
+      // 2026-12-05 R64：改走 guardedFetch（DNS 后 IP 校验 + 连接级 pinning +
+      // 逐跳重定向校验），只取状态码、不读响应体。目标 URL 来自管理员维护的
+      // 视频库，但仍是服务端代为请求任意落地页——此前的裸 fetch +
+      // redirect:'follow' 会把状态码/存活变成内网探针（High）。
+      // 被守卫拦截（私网/保留地址、超限）时抛错，外层 catch 收敛为 unverified。
+      const probeStatus = async (method: 'HEAD' | 'GET'): Promise<number> => {
+        const { response } = await guardedFetch(target, {
+          timeoutMs,
+          maxRedirects: 3,
+          allowPrivateNetworks: false,
           signal: controller.signal,
+        }, {
+          method,
+          headers: { 'User-Agent': 'NavHubBot/0.1 (+video-health-sweep)' },
         })
+        const status = response.status
+        // 只要状态码：立即断流，不读体、不占内存
+        await response.body?.cancel().catch(() => { /* 上游已断时忽略 */ })
+        return status
+      }
+      let status = await probeStatus('HEAD')
+      if (status === 405 || status === 501) {
+        status = await probeStatus('GET')
       }
       clearTimeout(timer)
 
-      if (resp.status === 404 || resp.status === 410) {
+      if (status === 404 || status === 410) {
         return {
           videoId: item.id,
           title: item.title,
           platform,
           healthy: false,
           state: 'dead',
-          statusCode: resp.status,
-          reason: `落地页返回 HTTP ${resp.status}（资源不存在）`,
+          statusCode: status,
+          reason: `落地页返回 HTTP ${status}（资源不存在）`,
           latencyMs: Date.now() - start,
         }
       }
-      if (resp.ok || (resp.status >= 200 && resp.status < 400)) {
+      if (status >= 200 && status < 400) {
         return {
           videoId: item.id,
           title: item.title,
           platform,
           healthy: true,
           state: 'healthy',
-          statusCode: resp.status,
+          statusCode: status,
           latencyMs: Date.now() - start,
         }
       }
@@ -244,8 +269,8 @@ export async function probeVideoAvailability(
         platform,
         healthy: false,
         state: 'unverified',
-        statusCode: resp.status,
-        reason: `落地页返回 HTTP ${resp.status}，无法确认是否失效`,
+        statusCode: status,
+        reason: `落地页返回 HTTP ${status}，无法确认是否失效`,
         latencyMs: Date.now() - start,
       }
     }

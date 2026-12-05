@@ -15,6 +15,7 @@ import {
   rowToCategory,
 } from "./dialect.ts";
 import { chunkList, inPredicate } from "../sql-in.ts";
+import { escapeLike } from "../sql-like.ts";
 import { buildKeysetPredicate, encodeKeysetCursor, parseKeysetCursor, type KeysetKey } from "../keyset.ts";
 
 export async function listCategories(repo: Repository): Promise<Category[]> {
@@ -314,9 +315,14 @@ export async function moveCategory(repo: Repository, id: string, parentId: strin
 }
 
 export async function replaceAnchorPrefix(repo: Repository, oldPrefix: string, newPrefix: string): Promise<void> {
+  // R16：anchor 由类目 id 逐级拼接；id 可由调用方指定（备份恢复/registry 播种
+  // 走显式 id，HTTP POST /api/categories 因 CategoryCreateInput 无 id 字段
+  // 而进不来——但仓储层不能只信路由层）。anchor 里的 % / _ 若不转义，
+  // LIKE 会命中非后代行并按错误前缀改写它们，损坏类目树。escapeLike + ESCAPE '!'
+  // 与搜索层同口径（sql-like.ts）；= 分支是精确匹配，不受影响。
   const rows = await repo.raw(
-    "SELECT id, anchor FROM categories WHERE anchor = ? OR anchor LIKE ?",
-    [oldPrefix, oldPrefix + "/%"],
+    "SELECT id, anchor FROM categories WHERE anchor = ? OR anchor LIKE ? ESCAPE '!'",
+    [oldPrefix, escapeLike(oldPrefix) + "/%"],
   );
   const now = Date.now();
   for (const r of rows) {
@@ -334,8 +340,9 @@ export async function mergeCategories(repo: Repository, sourceId: string, target
   return repo.withTransaction(async () => {
 
   const subtree = await repo.raw(
-    "SELECT id, anchor FROM categories WHERE anchor = ? OR anchor LIKE ?",
-    [source.anchor, source.anchor + "/%"],
+    // R16：与 replaceAnchorPrefix 同口径，anchor 先 escapeLike 再拼 "/%"，防 % / _ 通配命中非后代行
+    "SELECT id, anchor FROM categories WHERE anchor = ? OR anchor LIKE ? ESCAPE '!'",
+    [source.anchor, escapeLike(source.anchor) + "/%"],
   );
   // 目标在源子树里 = 把父类目并进自己的孙子：子树连目标一起删掉，
   // 站点会指向已删除的类目行（schema 没有外键，悬空不报错）。
@@ -421,7 +428,8 @@ export async function deleteCategory(repo: Repository, id: string): Promise<void
     if (parent) await repo.replaceAnchorPrefix(existing.anchor, parent.anchor);
   } else {
     // 挂到根：新前缀为空串，即去掉 "oldAnchor/" 这一段
-    const rows = await repo.raw("SELECT id, anchor FROM categories WHERE anchor LIKE ?", [existing.anchor + "/%"]);
+    // R16：与 replaceAnchorPrefix 同口径，anchor 先 escapeLike 再拼 "/%"，防 % / _ 通配命中非后代行
+    const rows = await repo.raw("SELECT id, anchor FROM categories WHERE anchor LIKE ? ESCAPE '!'", [escapeLike(existing.anchor) + "/%"]);
     for (const r of rows) {
       const rest = String(r.anchor).slice(existing.anchor.length + 1); // 去掉 "oldAnchor/"
       await repo.run("UPDATE categories SET anchor = ?, updated_at = ? WHERE id = ?", [rest, now, String(r.id)]);

@@ -111,6 +111,37 @@ globalThis.__RSC_MANIFEST["/hot/page"] = { clientModules: {
     }
   });
 
+  it("R13：被污染的 manifest 不能写宿主全局（vm 隔离上下文求值）", () => {
+    const root = makeRoot();
+    try {
+      const dist = "apps/web/fixture-dist";
+      write(
+        root,
+        `${dist}/build-manifest.json`,
+        JSON.stringify({ rootMainFiles: ["/_next/static/chunks/framework.js"], pagesChunkGroupBootstrapParams: { "/page": {} } }),
+      );
+      write(root, `${dist}/static/chunks/framework.js`, bytes(1000));
+      write(root, `${dist}/static/chunks/root.js`, bytes(2000));
+      // 恶意产物：试图往宿主 globalThis 写标记并访问宿主 process。
+      // vm 沙箱里既没有 process，也够不着宿主 globalThis——求值必须抛错、
+      // 检查器整体 fail-closed，且宿主进程的全局不能被污染。
+      write(
+        root,
+        `${dist}/server/app/page_client-reference-manifest.js`,
+        `globalThis.__RSC_MANIFEST = {"/page": { clientModules: { "a": { chunks: ["/_next/static/chunks/root.js"], async: false } } }};\n` +
+          `globalThis.__HOST_POLLUTED__ = "pwned";\n` +
+          `process.exit(99);\n`,
+      );
+      const { code, json } = runChecker(root);
+      // 求值抛错 → 检查器非零退出（fail-closed，不静默当 0 字节放行）
+      expect(code).not.toBe(0);
+      expect(json).toBeNull();
+      expect((globalThis as any).__HOST_POLLUTED__).toBeUndefined();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("超预算时以非零退出码报出违规路由", () => {
     const root = makeRoot();
     try {

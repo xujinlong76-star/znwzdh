@@ -45,6 +45,21 @@ function formatDate(ts: number | null): string {
   }
 }
 
+/**
+ * 取一次性 CSRF token（R06）：建令牌与吊销令牌是敏感写操作，各需一个 fresh token
+ * （一次一用）。失败时直接抛错——没有 token 就不发写请求，而不是降级成无 token 请求。
+ * 取 token 模式照抄冷备恢复向导（`src/app/admin/data/restore/page.impl.tsx`）。
+ */
+async function fetchCsrfToken(): Promise<string> {
+  const res = await fetch('/api/csrf-token', { method: 'POST', cache: 'no-store' })
+  if (!res.ok) throw new Error('获取 CSRF token 失败，请刷新后重试')
+  const data = (await res.json()) as { csrfToken?: unknown }
+  if (typeof data.csrfToken !== 'string' || !data.csrfToken) {
+    throw new Error('获取 CSRF token 失败，请刷新后重试')
+  }
+  return data.csrfToken
+}
+
 export function ApiTokensPanel() {
   const { toast } = useToast()
   const [tokens, setTokens] = useState<OwnedToken[] | null>(null)
@@ -80,9 +95,10 @@ export function ApiTokensPanel() {
     if (!trimmed || creating) return
     setCreating(true)
     try {
+      const csrfToken = await fetchCsrfToken()
       const res = await fetch('/api/me/tokens', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
         body: JSON.stringify({ name: trimmed, permission }),
         cache: 'no-store',
       })
@@ -95,6 +111,12 @@ export function ApiTokensPanel() {
       setName('')
       toast({ title: '令牌已创建', description: '明文只显示这一次，请立即复制保存。' })
       await load()
+    } catch (err) {
+      toast({
+        title: '创建失败',
+        description: err instanceof Error ? err.message : '请稍后重试',
+        variant: 'destructive',
+      })
     } finally {
       setCreating(false)
     }
@@ -105,7 +127,12 @@ export function ApiTokensPanel() {
       if (busyId) return
       setBusyId(id)
       try {
-        const res = await fetch('/api/me/tokens/' + id, { method: 'DELETE', cache: 'no-store' })
+        const csrfToken = await fetchCsrfToken()
+        const res = await fetch('/api/me/tokens/' + id, {
+          method: 'DELETE',
+          headers: { 'x-csrf-token': csrfToken },
+          cache: 'no-store',
+        })
         if (!res.ok) {
           toast({ title: '吊销失败', description: '请稍后重试', variant: 'destructive' })
           return
@@ -113,6 +140,12 @@ export function ApiTokensPanel() {
         toast({ title: '令牌已吊销', description: '持有该令牌的客户端将立即失去访问能力。' })
         setConfirmId(null)
         await load()
+      } catch (err) {
+        toast({
+          title: '吊销失败',
+          description: err instanceof Error ? err.message : '请稍后重试',
+          variant: 'destructive',
+        })
       } finally {
         setBusyId(null)
       }

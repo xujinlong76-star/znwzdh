@@ -1229,6 +1229,7 @@ export async function migrateNavVersionTriggers(db: { dialect: string; sqlite?: 
   }
 
   for (const table of NAV_VERSION_TRIGGER_TABLES) {
+    assertKnownMigrationTable(table);
     for (const event of NAV_VERSION_TRIGGER_EVENTS) {
       const name = navVersionTriggerName(table, event);
       const keyword = event.toUpperCase();
@@ -1267,7 +1268,47 @@ export async function migrateNavVersionTriggers(db: { dialect: string; sqlite?: 
   for (const sqlText of statements) await execSql(db, sqlText);
 }
 
+/**
+ * R19：迁移层标识符白名单（2026-12-05 安全修复）。
+ *
+ * 现状是安全的（表名只来自仓库内静态清单 COLUMN_ALTERS / NAV_VERSION_TRIGGER_TABLES），
+ * 但 SQL 是字符串拼接模式本身脆弱——将来一旦接用户输入即成注入点。入口处加两道校验：
+ *  1. 形状：只允许 `[A-Za-z_][A-Za-z0-9_]*`（拦引号/分号/空格/注释符）；
+ *  2. 清单：表名必须在已知清单内（COLUMN_ALTERS 的表 + 触发器表 + better-auth
+ *     四表 + 本文件其他迁移函数用到的表），不合规直接抛错。
+ * 新增表时先登记到清单，否则迁移启动即失败（fail-closed，逼显式登记）。
+ */
+export const MIGRATION_KNOWN_TABLES: ReadonlySet<string> = new Set([
+  ...COLUMN_ALTERS.map((a) => a.table),
+  ...NAV_VERSION_TRIGGER_TABLES,
+  "user",
+  "session",
+  "account",
+  "verification",
+  "users",
+  "_better_auth_backfill_log",
+  "data_version",
+]);
+
+export function assertSafeSqlIdentifier(value: string, kind: "table" | "column" | "trigger"): void {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) {
+    throw new Error(
+      `[navhub-migrate] 非法 ${kind} 标识符：${JSON.stringify(value)}（只允许字母/数字/下划线，且不得以数字开头）`,
+    );
+  }
+}
+
+export function assertKnownMigrationTable(table: string): void {
+  assertSafeSqlIdentifier(table, "table");
+  if (!MIGRATION_KNOWN_TABLES.has(table)) {
+    throw new Error(
+      `[navhub-migrate] 未知迁移表名：${JSON.stringify(table)}（不在已知清单内，拒绝拼进 SQL；新增表请先登记到清单）`,
+    );
+  }
+}
+
 export async function tableColumns(db: { dialect: string; sqlite?: any; pg?: any }, table: string): Promise<Set<string> | null> {
+  assertKnownMigrationTable(table);
   if (db.dialect !== "pg" && db.sqlite) {
     const prepared = db.sqlite.prepare("PRAGMA table_info(" + table + ")").all() as
       | Array<{ name: string }>
@@ -1305,8 +1346,10 @@ export async function migrateColumns(db: { dialect: string; sqlite?: any; pg?: a
   }
 
   for (const [table, alters] of byTable) {
+    assertKnownMigrationTable(table);
     let existing: Set<string> | null = null;
     for (const a of alters) {
+      assertSafeSqlIdentifier(a.column, "column");
       try {
         if (!existing) existing = await tableColumns(db, table);
         if (!existing) break;

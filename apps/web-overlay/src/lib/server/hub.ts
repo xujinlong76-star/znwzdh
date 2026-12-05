@@ -67,6 +67,11 @@ export async function hubGet<T>(
   try {
     const init: RequestInit & { next?: { revalidate: number; tags: string[] } } = {
       headers: { ...BASE_HEADERS },
+      // 2026-12-05 R65：redirect 必须 manual——fetch 默认跟随最多 20 跳且不复验
+      // 目标 host/IP/端口；实测（/tmp/r65-probe.mjs）证实 undici 跨源重定向时
+      // 会剥离 Authorization/Cookie，但会原样带走 x-navhub-internal-token 等
+      // 自定义头。302 一律按失败降级为 null（调用方已有降级路径），不跟随。
+      redirect: 'manual',
     }
     // 打标签是写侧失效（/api/hub 代理成功写后 revalidateTag）的前提：
     // 没有 tags 的 Data Cache 条目只能等 revalidate 窗口自然过期。
@@ -106,6 +111,9 @@ export async function hubGetProbe<T>(
   try {
     const init: RequestInit & { next?: { revalidate: number; tags: string[] } } = {
       headers: { ...BASE_HEADERS },
+      // 与 hubGet 同口径：redirect 必须 manual（2026-12-05 R65，见上）。
+      // 302 按 failed 降级，不跟随。
+      redirect: 'manual',
     }
     // 与 hubGet 同口径：Data Cache 条目必须打标签，否则写侧 revalidateTag(HUB_CACHE_TAG)
     // 对探针取数无效，四类页面（站点/插件详情/作者/场景）写后最长 stale 一个 revalidate 窗口。

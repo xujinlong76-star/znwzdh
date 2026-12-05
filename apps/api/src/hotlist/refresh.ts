@@ -5,7 +5,7 @@
  * 的条目，绝不清空、绝不让一个源拖垮整轮；刷新本身不抛错，
  * 结果以 summary 形式回给任务/日志。
  */
-import { guardedFetch } from "@navhub/ai";
+import { defineTrustedHosts, guardedFetch } from "@navhub/ai";
 import type { AppContext } from "../context.ts";
 import { HOTLIST_SOURCES, HOTLIST_TRUSTED_HOSTS, type HotlistSourceDef } from "./sources.ts";
 
@@ -17,15 +17,19 @@ export type HotlistFetch = (
 /**
  * 生产取数：走站内统一的 SSRF 安全抓取（与 health_check 同一套 guard 配置）。
  *
- * U-284：只对热榜源注册表里写死的六个精确主机名跳过 DNS-IP 校验
+ * U-284：只对热榜源注册表里写死的六个精确主机名放宽 DNS-IP 校验
  * （出口网关合成地址 198.18.246.x 否则全拦）；协议/端口/凭证/超时/
  * 响应体上限与重定向逐跳校验全部保留。drama 三任务共用本入口，但其
  * 取数主机（www.soduanju.com、www.zongyimi.com）不在此白名单内，
  * 仍会被拦，需另行裁决是否纳入。
+ *
+ * 2026-12-05（R67）：白名单语义已收紧——信任主机仍做 DNS 解析与 IP 校验，
+ * 仅豁免 198.18/15 一段，并保留连接级 pinning；“绝不用于用户可控 URL”
+ * 由 defineTrustedHosts 的品牌类型在编译期约束，全仓唯一合法调用方即此处。
  */
 export function makeGuardedHotlistFetch(ctx: AppContext): HotlistFetch {
   return async (url, headers) => {
-    const res = await guardedFetch(url, { ...ctx.config.fetch, trustedHosts: HOTLIST_TRUSTED_HOSTS }, { headers });
+    const res = await guardedFetch(url, { ...ctx.config.fetch, trustedHosts: defineTrustedHosts(HOTLIST_TRUSTED_HOSTS) }, { headers });
     return { status: res.status, body: res.body };
   };
 }

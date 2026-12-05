@@ -15,17 +15,21 @@ import {
   FORWARD_REQUEST_HEADERS,
   MAX_UPSTREAM_RESPONSE_BYTES,
   UpstreamBodyTooLargeError,
+  checkWriteOrigin,
   createDeadline,
   decodeBody,
   isNullBodyStatus,
   isStreamingContentType,
   isTextContentType,
+  isWriteMethod,
   limitResponseStream,
   pickResponseHeaders,
   readBodyLimited,
   sanitizeForwardedFor,
+  trustedOriginsFromEnv,
   upstreamTimeoutMs,
 } from '@/lib/hub-proxy'
+import { CSRF_TOKEN_HEADER, consumeCsrfToken, requiresCsrfToken } from '@/lib/csrf-token'
 import { hubIdentitySecret, identityFromRequest, identitySignatureHeaders, signIdentity } from '@/lib/identity-signature'
 import {
   buildPinnedHubUrl,
@@ -79,6 +83,25 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
   const cleanPath = path[0] === 'api' ? path.slice(1) : path
   const method = request.method.toUpperCase()
   const normalizedBase = HUB_BASE.endsWith('/api') ? HUB_BASE.slice(0, -4) : HUB_BASE
+
+  // CSRF 第一道防线（R06）：写请求先验来源，再做能力判决与会话核对。
+  // 同源/可信源/无信号（非浏览器客户端）放行；跨站来源 403，且不继续向下
+  // 触碰会话核对（避免把会话核对行为泄漏给跨站调用方）。
+  if (isWriteMethod(method)) {
+    const originCheck = checkWriteOrigin({
+      origin: request.headers.get('origin'),
+      referer: request.headers.get('referer'),
+      secFetchSite: request.headers.get('sec-fetch-site'),
+      requestOrigin: url.origin,
+      trustedOrigins: trustedOriginsFromEnv(),
+    })
+    if (!originCheck.allowed) {
+      return NextResponse.json(
+        { error: '跨站写请求已被拒绝', code: 'CSRF_ORIGIN_REJECTED', detail: originCheck.reason },
+        { status: 403, headers: { 'cache-control': 'no-store' } },
+      )
+    }
+  }
 
   // 能力判决（安全边界）：此前只护住 /admin/*，其余路径在枢纽「开放模式」
   // （匿名=全量 scope）下可被匿名直达——实测可下载全站备份、读 Token 名册、
@@ -177,6 +200,9 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
 
   let sessionIdentity: string | null = null
   let sessionError: string | null = null
+  // R07：sessions/check 不可用（返回 null 或抛错）的标记。置位时已登录请求一律 401，
+  // 含 public 路由——与「会话无法校验/已吊销」的降级匿名分流，不能混用同一个 flag。
+  let sessionCheckUnavailable = false
   try {
     // 若前面 verifyAdminSession() 已在本次请求内完成会话与吊销核对且返回了 session，直接复用，
     // 避免同一请求内再额外打 2 次 auth()/sessions/check。
@@ -189,8 +215,15 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
       const session = await readServerSession()
       const user = session?.user as { id?: string; provider?: string } | undefined
       sessionIdentity = canonicalUserId(user) ?? null
-      // 吊销检查（P0-2）：管理面会话无法核验时须 401。public 路由只承载公开数据，
-      // 治理失败时降级为匿名，避免一个失效会话把图标、合集等公共资源全部打成 401。
+      // 吊销检查（P0-2 + R07）：
+      //   - 核对不可用（revoked === null）：已登录请求一律 401（全部路由含 public）。
+      //     R07 修复：此前未配身份密钥时仅记 warn 就继续 fail-open，且 public 路由
+      //     上核对不可用也只降级匿名；现在不论密钥是否配置、路由是否公开，无法核验
+      //     的已登录请求一律拒绝——被踢出的会话不能再以「匿名降级」为掩护继续走。
+      //   - 已确认吊销（revoked === true）：public 路由清除身份后按匿名处理并记审计；
+      //     非 public 路由仍 401（见下文 sessionError 的分流）。
+      //   - 治理字段缺失（无 sid）：保持旧行为——非 public 401、public 降级匿名。
+      //     该分支与 R03 的 sid 写入点问题同源，不在本 lane 扩大口径。
       if (user) {
         const { sid: sessionSid, issuedAt, passwordVersion } = await readRequestSessionGovernance(session)
         if (!sessionSid || !sessionIdentity) {
@@ -198,20 +231,24 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
           sessionError = '会话无法校验，请重新登录'
         } else {
           const revoked = await hubSessionRevoked(sessionSid, sessionIdentity, issuedAt, passwordVersion).catch(() => {
-            /* 核对失败按不可用处理：已配身份密钥时在下文 fail-closed，未配密钥时仅网关公共/降级路径 fail-open。 */
+            /* 核对异常按不可用处理（与返回 null 同路），由下文 fail-closed。 */
             return null
           })
           if (revoked === true) {
             sessionIdentity = null
-            sessionError = '会话已被吊销，请重新登录'
-          } else if (revoked === null) {
-            if (identitySecret !== null) {
-              sessionError = '会话无法核验，请重新登录'
-              sessionIdentity = null
-              console.warn('[hub-session] sessions/check unavailable while identity secret configured, fail-closed')
+            if (policy.access === 'public') {
+              // 已确认吊销 + 公开路由：清身份、按匿名处理、记审计（R07）。
+              console.warn(
+                `[hub-session-audit] revoked session downgraded to anonymous on public route: ${cleanPath.join('/')}`,
+              )
             } else {
-              console.warn('[hub-session] sessions/check unavailable, fail-open')
+              sessionError = '会话已被吊销，请重新登录'
             }
+          } else if (revoked === null) {
+            sessionIdentity = null
+            sessionCheckUnavailable = true
+            sessionError = '会话无法核验，请重新登录'
+            console.warn('[hub-session] sessions/check unavailable, fail-closed for logged-in request')
           }
         }
       }
@@ -221,7 +258,9 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
     sessionIdentity = null
   }
 
-  if (sessionError && policy.access !== 'public') {
+  // R07：核对不可用时已登录请求一律 401（含 public 路由）；其余会话错误
+  // （已吊销/无法校验）只在非 public 路由上 401，public 路由按匿名降级。
+  if (sessionError && (sessionCheckUnavailable || policy.access !== 'public')) {
     return NextResponse.json(
       { error: sessionError },
       { status: 401, headers: { 'cache-control': 'no-store' } },
@@ -270,6 +309,24 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
         verdict.kind === 'anon' ? 'x-navhub-anon' : 'x-navhub-identity',
       ),
     )
+  }
+
+  // CSRF 第二道防线（R06）：敏感写操作叠加一次性 token。
+  // 只对「会话身份」的调用强制：Bearer 凭据调用（服务端自动化）本身就是密钥，
+  // 不受浏览器 CSRF 威胁，不在此列；匿名调用到不了这里（敏感路径均为 admin）。
+  // 约定：新增变异端点一律不得用 GET（SameSite=Lax 下跨站顶级 GET 会附带 Cookie，
+  // <img> 即可触发；本代理只转发已登记的方法，GET 型变异须在策略表层面就拒绝）。
+  if (requiresCsrfToken(cleanPath, method) && verdict.kind === 'session') {
+    const token = request.headers.get(CSRF_TOKEN_HEADER)
+    if (!token || !consumeCsrfToken(token, resolvedIdentity)) {
+      return NextResponse.json(
+        {
+          error: token ? 'CSRF token 无效或已使用，请刷新后重试' : '敏感写操作需要一次性 CSRF token',
+          code: token ? 'CSRF_TOKEN_INVALID' : 'CSRF_TOKEN_REQUIRED',
+        },
+        { status: 403, headers: { 'cache-control': 'no-store' } },
+      )
+    }
   }
 
   /** 统一出口：匿名请求附加绑定 cookie（共享设备防串号） */

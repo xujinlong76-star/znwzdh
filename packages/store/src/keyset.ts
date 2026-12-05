@@ -1,6 +1,17 @@
 /**
  * Keyset（游标）分页共享工具（M12）。
  *
+ * 硬性约束（R20）：列名只允许下面白名单里的逐字常量，非法列名直接抛错。
+ * 列名是拼进 SQL 的、不能走绑定参数；此前只靠「调用方只传字面量」的不成文
+ * 约定，一旦后续调用方把请求参数（如 ?sort=）传进 KeysetKey.column 就是
+ * SQL 注入。新增排序键时，先把列名登记进 KEYSET_COLUMN_ALLOWLIST，
+ * 并确认它与 ORDER BY 的键逐项一致（含决胜键 id）。
+ *
+ * 为什么不用正则放行「看起来像列名」的字符串：`s.title) OR 1=1 --` 这类
+ * 注入同样「看起来像列名」；白名单逐字比对是唯一不会漏的口径。
+ * 表达式列（如 LOWER(COALESCE(s.title, ''))）也在白名单里逐字登记，
+ * 不接受「同类表达式」泛化。
+ *
  * 为什么不用 OFFSET：`LIMIT ? OFFSET ?` 必须先扫过并丢弃 offset 行——页越深越贵，
  * 且两页之间有写入时同一行会跨页重复或被跳过。Keyset 用上一页末行的排序键做
  * `WHERE (sort, id) > (?, ?)` 形式的谓词，定位直接走排序索引，与页深无关，
@@ -19,6 +30,42 @@
  * 的注释里标了自己的键表。
  */
 export type KeysetDirection = "ASC" | "DESC";
+
+/** 全仓合法的 keyset 排序键（逐字登记；新增键须同步登记并配测试）。 */
+export const KEYSET_COLUMN_ALLOWLIST: ReadonlySet<string> = new Set([
+  "id",
+  "sort",
+  "title",
+  "created_at",
+  "updated_at",
+  "confidence",
+  "category_id",
+  "s.popularity_score",
+  "s.sort",
+  "s.trend_score",
+  "s.id",
+  "f.created_at",
+  "f.id",
+  "LOWER(COALESCE(s.title, ''))",
+]);
+
+/** 非法列名直接抛错：调用方传错列名是编程错误，必须炸出来而不是静默查错数据。 */
+export class InvalidKeysetColumnError extends Error {
+  constructor(column: string) {
+    super(`非法的 keyset 排序列：${column}（只允许 KEYSET_COLUMN_ALLOWLIST 登记的列）`);
+    this.name = "InvalidKeysetColumnError";
+  }
+}
+
+/** 校验一列 keyset 键：列名在白名单内且方向为 ASC/DESC，否则抛错。 */
+export function assertKeysetKey(key: KeysetKey): void {
+  if (!KEYSET_COLUMN_ALLOWLIST.has(key.column)) {
+    throw new InvalidKeysetColumnError(key.column);
+  }
+  if (key.direction !== "ASC" && key.direction !== "DESC") {
+    throw new InvalidKeysetColumnError(`${key.column}（方向非法：${String(key.direction)}）`);
+  }
+}
 
 export interface KeysetKey {
   /** 列或表达式（如 `LOWER(COALESCE(s.title, ''))`）；调用方保证它与 ORDER BY 同款。 */
@@ -74,6 +121,8 @@ export function buildKeysetPredicate(
   opts: { placeholderStart?: number } = {},
 ): { sql: string; params: unknown[] } | null {
   if (keys.length === 0 || keys.length !== values.length) return null;
+  // R20：列名进 SQL 前先过白名单——非法列名直接抛错，不拼进 SQL。
+  for (const key of keys) assertKeysetKey(key);
   let next = opts.placeholderStart ?? 0;
   const ph = (): string => (opts.placeholderStart === undefined ? "?" : `$${++next}`);
   const terms: string[] = [];

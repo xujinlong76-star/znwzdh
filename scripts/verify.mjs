@@ -62,11 +62,20 @@ process.on("exit", () => {
   console.log("[verify] 绿灯仅表示「已计入项退出码 0」，不代表全覆盖通过。");
 });
 
+/**
+ * 命令源（R15 安全边界）：
+ * - `cmd` 恒为 `"node"`，`args` 恒为仓库内固定脚本路径：不走 shell、
+ *   不存在命令注入面（shell:true 曾只为图方便，已去掉）。
+ * - 另见 repro-ci.mjs / verify-guard.mjs / typecheck-attribution.mjs：
+ *   那三处语义上就是「执行一段 shell 命令串」，保留 shell:true，
+ *   但只接受受信来源（仓库内 workflow/配置，或操作者自己的 CLI 参数），
+ *   并对解析结果做白名单校验。
+ */
 function run(label, cmd, args, options = {}) {
   console.log(`\n[verify] ----------------------------------------------------`);
   console.log(`[verify] 执行: ${label}`);
   console.log(`[verify] ----------------------------------------------------`);
-  const res = spawnSync(cmd, args, { stdio: "inherit", shell: true, env, ...options });
+  const res = spawnSync(cmd, args, { stdio: "inherit", env, ...options });
   if (res.status !== 0) {
     console.error(`\n❌ [verify] 门禁在以下步骤失败 (exit ${res.status}): ${label}`);
     console.error(`[verify] 已完成 ${passed.length} 项；本次没有「全部通过」这回事。`);
@@ -314,7 +323,7 @@ function runFullTests() {
   console.log(`\n[verify] ----------------------------------------------------`);
   console.log(`[verify] 执行: 全量测试`);
   console.log(`[verify] ----------------------------------------------------`);
-  const first = spawnSync("node", VITEST_ARGV, { stdio: "pipe", shell: true, env, encoding: "utf8" });
+  const first = spawnSync("node", VITEST_ARGV, { stdio: "pipe", env, encoding: "utf8" });
   const out1 = (first.stdout ?? "") + (first.stderr ?? "");
   process.stdout.write(out1);
 
@@ -334,7 +343,7 @@ function runFullTests() {
   console.log(`\n[verify] 全量测试首轮 ${failed.length} 个文件红；只重跑这些文件判定是抖动还是真回归：`);
   for (const f of failed) console.log(`[verify]   · ${f}`);
 
-  const retryOk = failed.length > 0 && spawnSync("node", [...VITEST_ARGV, ...failed], { stdio: "inherit", shell: true, env }).status === 0;
+  const retryOk = failed.length > 0 && spawnSync("node", [...VITEST_ARGV, ...failed], { stdio: "inherit", env }).status === 0;
   const verdict = decideTestOutcome({ firstOk, failedFiles: failed, retryOk });
 
   if (verdict.kind === "flaky") {

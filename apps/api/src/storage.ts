@@ -1502,9 +1502,38 @@ export async function deleteAssetDoc(ctx: AppContext, path: string): Promise<{ d
  * 存在的意义：NavSphere 的内容文件不止导航/站点/资源/视频这几个，
  * 而"哪些文件值得结构化建模"会随业务演进变化。与其每次新增文件都改一遍后端，
  * 不如给未知文件一个**通用 JSON 文档**通路 —— 后端因此不会被上游的文件清单卡住。
+ *
+ * R61：`path` 永不直接用于文件系统路径——它只作 KV 键（`doc:` 前缀）与
+ * 结构化分发的判据（`basename`），没有任何消费方把它还原成磁盘路径。
+ * 即便如此，入口仍做 allowlist/normalize：拒绝 `..` 段、`.` 段、绝对路径
+ * 与反斜杠，免得将来有人给 KV 文档加「导出到磁盘」同步时就地拿到路径穿越。
  */
 export function pathToKey(path: string): string {
   return "doc:" + path.replace(/^\/+/, "");
+}
+
+/**
+ * R61：存储 path 准入校验（PUT /api/storage 与写入口的统一关口）。
+ * 返回归一化后的路径（去前导斜杠、trim）；非法直接抛错（statusCode 400）。
+ * 与 StorageWriteInput（packages/core/src/mcp-schemas.ts）的 zod 校验同款，
+ * 服务端再验一次——CLI/内部调用方不走 zod，不能只信 schema 层。
+ */
+export function assertSafeStoragePath(path: string): string {
+  const norm = String(path ?? "").trim().replace(/^\/+/, "");
+  if (!norm) {
+    throw Object.assign(new Error("存储路径不能为空"), { statusCode: 400 });
+  }
+  if (norm.length > 4096) {
+    throw Object.assign(new Error("存储路径过长"), { statusCode: 400 });
+  }
+  if (norm.includes("\\")) {
+    throw Object.assign(new Error("存储路径不得含反斜杠"), { statusCode: 400 });
+  }
+  const segments = norm.split("/");
+  if (segments.some((s) => s === ".." || s === "." || s === "")) {
+    throw Object.assign(new Error("存储路径不得含 .. 或 . 段、不得含空段"), { statusCode: 400 });
+  }
+  return norm;
 }
 
 export function isNavigationShardDocName(name: string): boolean {
@@ -1570,6 +1599,18 @@ export async function writeStoragePath(
   content: string,
   opts?: { ifVersion?: number } & ShrinkGuardOptions,
 ): Promise<{ ok: true; note: string; version?: number }> {
+  // R61：先验 path（拒绝 .. 段、绝对路径、反斜杠），再做任何分发。
+  const norm = assertSafeStoragePath(path);
+  // R11：品牌资产文档只允许经 POST /api/site/asset（U1：magic bytes + sharp
+  // 校验）写入；通用分支直接拒绝 ASSET_DOC_DIR 前缀，不让 PUT /api/storage
+  // 绕过上传校验造一份 GET 路由认账的资产文档。核查过：唯一内部调用方是
+  // baseline.ts 的 baseline-import.json，不在该前缀下，不受影响。
+  if (norm.startsWith(ASSET_DOC_DIR + "/")) {
+    throw Object.assign(
+      new Error("品牌资产文档只允许经 POST /api/site/asset 上传写入，通用存储接口拒绝直接写入"),
+      { statusCode: 403 },
+    );
+  }
   const parsed = content.trim() ? JSON.parse(content) : {};
   if (basename(path) === "navigation.json") {
     const r = await writeNavigationData(ctx, parsed as NsNavigationData, {

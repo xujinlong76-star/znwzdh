@@ -38,9 +38,27 @@ export interface FetchGuardOptions {
    * 写死在代码里的第一方采集端点会被误拦。只接受精确主机名（小写比较，
    * 不做后缀/通配匹配），不适用于字面 IP 主机名；协议、端口、凭证、超时、
    * 响应体上限与重定向逐跳校验一律保留。默认不设 = 不放行任何主机。
-   * 绝不在用户可控 URL 的路径上设置此项。
+   *
+   * 2026-12-05（R67）：信任主机**仍做 DNS 解析与 IP 校验**，仅把 198.18/15
+   * 这一段单独豁免（网关合成地址的落点），并保留连接级 pinning；此前
+   * “返回 []、不钉 IP 直连”的语义已废弃。类型上只能传经
+   * `defineTrustedHosts()` 显式构造的白名单，禁止把用户可控 URL 的
+   * 主机名塞进来——全仓唯一合法调用方是热榜刷新（写死的第一方端点）。
    */
-  trustedHosts?: ReadonlySet<string> | readonly string[];
+  trustedHosts?: TrustedHostAllowlist;
+  /**
+   * 端口白名单（仅 guardedFetch/safeFetchStream 用；safeFetch 另有自己的
+   * allowedPorts，默认 [80, 443]）。
+   *
+   * 2026-12-05（R66）：guardedFetch 此前完全没有这个概念，任意未进
+   * BLOCKED_PORTS 的端口均可达。显式传入时逐跳强制执行；不传（undefined）
+   * 或传 null 时不设白名单、只拦 BLOCKED_PORTS——这是有意的默认：
+   * guardedFetch 的调用方（健康巡检/站点探活/投稿富化）抓的是任意站点的
+   * URL，合法站点本就可能落在 8080/8443 等端口，默认 [80, 443] 会把
+   * 它们误判为死链（ai.test.ts 的本地随机端口回归即为此作证）。
+   * 固定对接少数 API 的调用方应显式传 [80, 443] 收紧。
+   */
+  allowedPorts?: readonly number[] | null;
   userAgent: string;
   /**
    * 严格域名白名单（2026-11-21）。非空时只允许这些 host（子域按 `*.example.com` 写法）。
@@ -422,6 +440,14 @@ export function isBlockedIpv6(ip: string): boolean {
   if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && b[3] === 0x00) return true;
   // 文档网段 2001:db8::/32
   if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x0d && b[3] === 0xb8) return true;
+  // 基准测试 2001:2::/48（2026-12-05 R76 补齐，见 I-2）
+  if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && b[3] === 0x02 && b[4] === 0x00 && b[5] === 0x00) return true;
+  // ORCHID 2001:10::/28（已废弃，2026-12-05 R76 补齐，见 I-2）；
+  // 注：审计写作“ORCHIDv2”，实际 ORCHIDv2（RFC 7343）是 2001:20::/28，
+  // 2001:10::/28 是 ORCHIDv1（RFC 4843）——两段均为特殊用途，一并拦。
+  if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && (b[3]! & 0xf0) === 0x10) return true;
+  // ORCHIDv2 2001:20::/28（RFC 7343，同上）
+  if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && (b[3]! & 0xf0) === 0x20) return true;
   // 链路本地 fe80::/10 与已废弃的站点本地 fec0::/10
   if (b[0] === 0xfe && ((b[1]! & 0xc0) === 0x80 || (b[1]! & 0xc0) === 0xc0)) return true;
   // 唯一本地 fc00::/7
@@ -494,11 +520,43 @@ async function lookupWithTimeout(
   }
 }
 
+/** 198.18.0.0/15 基准测试段（出口网关合成地址的落点，见 U-284） */
+export function isBenchmarkTestNetIpv4(ip: string): boolean {
+  const parts = ip.split(".").map((p) => Number(p));
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false;
+  return parts[0] === 198 && (parts[1] === 18 || parts[1] === 19);
+}
+
+const TrustedHostAllowlistBrand = Symbol("TrustedHostAllowlist");
+
+/**
+ * 受信主机白名单的品牌类型（2026-12-05 R67 硬约束）。
+ *
+ * 只能经 `defineTrustedHosts()` 显式构造：调用点必须写出“我在信任这些
+ * 写死的第一方主机名”，编译器会拦住任何随手传一个 `Set<string>` /
+ * `string[]`（例如从用户输入派生的主机名）的尝试。全仓唯一合法调用方
+ * 是热榜刷新（`apps/api/src/hotlist/refresh.ts`）。
+ */
+export interface TrustedHostAllowlist {
+  readonly hosts: ReadonlySet<string> | readonly string[];
+  readonly [TrustedHostAllowlistBrand]: true;
+}
+
+/**
+ * 构造受信主机白名单。调用前必须确认：所列主机名全部写死在代码里、来自
+ * 第一方固定端点，绝不含用户可控 URL 的主机名。
+ */
+export function defineTrustedHosts(
+  hosts: ReadonlySet<string> | readonly string[],
+): TrustedHostAllowlist {
+  return { hosts, [TrustedHostAllowlistBrand]: true };
+}
+
 /** 白名单只认精确主机名（小写比较，不做后缀/通配匹配）；字面 IP 永不走白名单 */
-export function isTrustedHost(host: string, trustedHosts: FetchGuardOptions["trustedHosts"]): boolean {
+export function isTrustedHost(host: string, trustedHosts: TrustedHostAllowlist | undefined): boolean {
   if (!trustedHosts) return false;
   const want = host.toLowerCase();
-  for (const h of trustedHosts) {
+  for (const h of trustedHosts.hosts) {
     if (h.toLowerCase() === want) return true;
   }
   return false;
@@ -566,12 +624,38 @@ export async function resolveAndCheck(url: URL, opts: FetchGuardOptions): Promis
     return [host];
   }
 
-  // 精确主机名白名单：跳过 DNS-IP 校验（出口网关用合成地址代理出站时，
-  // 写死在代码里的第一方端点会被误拦，见 U-284）。协议/端口/凭证校验在
+  // 精确主机名白名单（2026-12-05 R67 改后语义）：
+  // 信任主机**仍做 DNS 解析与 IP 校验**，仅把 198.18/15 这一段单独豁免——
+  // 出口网关用该段合成地址代理出站时，写死在代码里的第一方端点会被误拦
+  //（见 U-284）。除此之外的受保护地址（环回/私网/云元数据/其它保留段）
+  // 照常拒绝；校验通过的解析结果原样返回，供连接级 pinning 使用。
+  // 此前“返回 []、不钉 IP、由 Node 自行再解析”的语义已废弃：校验过的 IP
+  // 与实际连接的 IP 脱钩正是 DNS 重绑定窗口。协议/端口/凭证校验在
   // assertUrlShape 里已做；重定向每一跳都重新进本函数按新 URL 主机名判定，
-  // 跳出白名单的主机仍会被校验。返回 [] 表示“已显式信任、无需钉 IP 直连”
-  //（仅用于调用方写死的第一方 HTTPS 端点，绝不用于用户可控 URL）。
-  if (isTrustedHost(host, opts.trustedHosts)) return [];
+  // 跳出白名单的主机仍会被校验。仅用于调用方写死的第一方 HTTPS 端点，
+  // 绝不用于用户可控 URL（类型层由 TrustedHostAllowlist 品牌约束）。
+  if (isTrustedHost(host, opts.trustedHosts)) {
+    let trustedAddrs: Array<{ address: string }>;
+    try {
+      trustedAddrs = await lookupWithTimeout(host, opts.dnsTimeoutMs ?? opts.timeoutMs, opts.dnsResolver);
+    } catch (err) {
+      if (err instanceof SsrfBlockedError) throw err; // 解析超时：fail-closed
+      throw new SsrfBlockedError("DNS 解析失败: " + host, "dns-failure");
+    }
+    if (trustedAddrs.length === 0) throw new SsrfBlockedError("DNS 无结果: " + host, "dns-empty");
+    const safeIps: string[] = [];
+    for (const a of trustedAddrs) {
+      const blocked = opts.allowPrivateNetworks ? isAlwaysBlockedIp(a.address) : isBlockedIp(a.address);
+      // 唯一豁免：网关合成地址段 198.18/15（U-284 的正当用途）；该段不在
+      // isAlwaysBlockedIp 内，故 allowPrivateNetworks 下本就放行，这里只
+      // 影响默认（不放行私网）路径。
+      if (blocked && !isBenchmarkTestNetIpv4(a.address)) {
+        throw new SsrfBlockedError(host + " 解析到受保护地址 " + a.address, "blocked-ip");
+      }
+      safeIps.push(a.address);
+    }
+    return safeIps;
+  }
 
   let addrs: Array<{ address: string }>;
   try {
@@ -656,6 +740,13 @@ export interface GuardedFetchResult {
 
 /** `guardedFetch` 允许的请求方法。GET/HEAD 不允许携带请求体。 */
 const GUARDED_METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
+
+/**
+ * 允许跟随的重定向状态码（2026-12-05 R73）。
+ * 只有这五个是“去另一个 URL 取资源”的语义；304（未修改）、305（用代理）、
+ * 300/306 等不是重定向，按终态返回，不跟随。
+ */
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const HOP_BY_HOP_HEADERS = new Set([
   "host",
   "connection",
@@ -858,10 +949,25 @@ async function runGuardedFetch(
   if (!hasHeader(headers, "accept")) headers.Accept = request.accept ?? "text/html,application/xhtml+xml";
 
   for (let hop = 0; hop <= opts.maxRedirects; hop++) {
+    // 2026-12-05 R66：逐跳执行 allowedHosts 与端口白名单（此前 runGuardedFetch
+    // 全程不调 isHostAllowed，传入 allowedHosts 会被静默忽略，与 safeFetch 口径漂移）。
+    // 域名白名单只要传入就强制执行（含重定向每一跳）；端口白名单仅在显式传入时
+    // 执行——默认不设（只拦 BLOCKED_PORTS），见 FetchGuardOptions.allowedPorts 注释。
+    const hopHost = current.hostname.replace(/^\[|\]$/g, "");
+    if (!isHostAllowed(hopHost, opts.allowedHosts)) {
+      throw new SsrfBlockedError(`主机 ${hopHost} 不在域名白名单内`, "host_not_allowed");
+    }
+    if (opts.allowedPorts !== undefined && opts.allowedPorts !== null) {
+      const hopPort = current.port ? Number(current.port) : current.protocol === "https:" ? 443 : 80;
+      if (!opts.allowedPorts.includes(hopPort)) {
+        throw new SsrfBlockedError(`端口 ${hopPort} 不在允许范围内`, "port_not_allowed");
+      }
+    }
     const verifiedIps = await resolveAndCheck(current, opts);
     const rawHost = current.hostname.replace(/^\[|\]$/g, "");
-    // 普通域名与显式放行私网的域名都固定使用本次校验的首个安全 IP。
-    // trustedHosts 是调用方显式信任的出口网关，返回空数组时不 pin（原有安全语义）。
+    // 普通域名、显式放行私网的域名与受信主机都固定使用本次校验的首个安全 IP。
+    // 2026-12-05 R67：trustedHosts 不再返回空数组（此前不 pin、由 Node 自行
+    // 再解析），现在同样返回解析结果并钉扎。
     const pinned = verifiedIps[0] ?? (isIP(rawHost) ? rawHost : null);
     if (request.signal?.aborted) throw new Error("抓取已取消: " + current.toString());
 
@@ -893,7 +999,9 @@ async function runGuardedFetch(
       throw new Error("抓取失败 " + current.toString() + ": " + msg);
     }
 
-    if (res.status >= 300 && res.status < 400) {
+    // 2026-12-05 R73：只有 301/302/303/307/308 才跟随；其余 3xx（304/305 等）
+    // 不是重定向，按终态返回，不跟随、不抛错。
+    if (REDIRECT_STATUSES.has(res.status)) {
       const loc = res.headers.get("location");
       if (!loc) throw new Error("重定向缺少 Location: " + current.toString());
       const next = new URL(loc, current);
@@ -1037,7 +1145,10 @@ export async function safeFetch(rawUrl: string, options: SafeFetchOptions = {}):
 
   let current = assertUrlShape(rawUrl);
   const redirects: string[] = [];
-  let method = (options.method ?? "GET").toUpperCase();
+  // 2026-12-05 R72 延伸：safeFetch 此前同样不校验方法（审计称“经 rawRequest
+  // 有约束”并不成立，rawRequest 原样透传）。与 safeFetchStream 一并复用
+  // normalizeMethod，只允许 GET/HEAD/POST/PUT/PATCH/DELETE。
+  let method = normalizeMethod(options.method);
   let body = options.body instanceof URLSearchParams ? options.body.toString() : options.body;
 
   // 复用文件里既有的权威定义，不再造第三份敏感头集合
@@ -1060,9 +1171,10 @@ export async function safeFetch(rawUrl: string, options: SafeFetchOptions = {}):
     // 任一 A 记录不安全就抛 SsrfBlockedError（多记录下 fail-closed）。
     const resolved = await resolveAndCheck(current, opts);
     // 钉扎目标取值优先级：
-    //  1) resolveAndCheck 返回的首个安全 IP（公网或显式放行私网的域名）；
+    //  1) resolveAndCheck 返回的首个安全 IP（公网、显式放行私网的域名或
+    //     受信主机——2026-12-05 R67 起受信主机同样返回解析结果并钉扎）；
     //  2) 主机名本身是字面 IP 时用它自己（各分支均返回自身，此处为兜底）；
-    //  3) 都没有则不钉（仅可能是显式 trustedHosts，由调用方承担对应信任语义）。
+    //  3) 都没有则不钉（防御性兜底：resolveAndCheck 无结果时本应已抛错）。
     const pinned = resolved[0] ?? (isIP(rawHost) ? rawHost : null);
 
     // ---- 防线 3：把校验通过的 IP 钉到本次连接 ----
@@ -1098,19 +1210,12 @@ export async function safeFetch(rawUrl: string, options: SafeFetchOptions = {}):
     });
 
     // ---- 防线 4：受控重定向，逐跳重新校验 ----
-    if (res.status >= 300 && res.status < 400) {
+    // 2026-12-05 R73：只有 301/302/303/307/308 才跟随；其余 3xx 按终态返回。
+    // 重定向状态缺 Location 时抛错（与 guardedFetch 对齐；此前静默按正常响应返回）。
+    if (REDIRECT_STATUSES.has(res.status)) {
       const location = res.headers.get("location");
       if (!location) {
-        return {
-        ok: res.status >= 200 && res.status < 300,
-        status: res.status,
-        headers: res.headers,
-        body: res.body,
-        truncated: res.truncated,
-        finalUrl: current.toString(),
-        pinnedIp: pinned,
-        redirects,
-      };
+        throw new SsrfBlockedError("重定向缺少 Location: " + current.toString(), "redirect");
       }
       // res.body 是已读进内存的 Uint8Array（rawRequest 已消费流），无需 cancel
       if (redirects.length >= maxRedirects) {
@@ -1156,6 +1261,9 @@ export async function safeFetchStream(
   options: SafeFetchStreamOptions = {},
 ): Promise<Response> {
   const current = assertUrlShape(rawUrl);
+  // 2026-12-05 R72：方法校验放在 DNS 之前（与 guardedFetch 同口径），
+  // 非法方法直接拒绝，不发网络包。
+  const method = normalizeMethod(options.method);
   const port = current.port ? Number(current.port) : current.protocol === "https:" ? 443 : 80;
   if (options.allowedPorts !== null && !(options.allowedPorts ?? [80, 443]).includes(port)) {
     throw new SsrfBlockedError(`端口 ${port} 不在允许范围内`, "port_not_allowed");
@@ -1172,7 +1280,7 @@ export async function safeFetchStream(
 
   return rawStreamRequest({
     url: current,
-    method: (options.method ?? "GET").toUpperCase(),
+    method,
     headers,
     body: options.body instanceof URLSearchParams ? options.body.toString() : options.body,
     pinnedIp,

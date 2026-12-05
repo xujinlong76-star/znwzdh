@@ -99,11 +99,16 @@ export async function hubSessionRevoked(
     if (typeof issuedAt === 'number') payload.issuedAt = issuedAt
     if (typeof passwordVersion === 'number') payload.passwordVersion = passwordVersion
     try {
+      // 2026-12-05 R65：redirect 必须 manual——fetch 默认跟随最多 20 跳且不复验
+      // 目标 host/IP/端口；实测 undici 跨源重定向会剥离 Authorization/Cookie，
+      // 但会原样带走 x-navhub-internal-token 与自定义签名头。302 一律按核对
+      // 不可用返回 null（调用方 fail-closed），不跟随。
       const res = await fetch(HUB_BASE + '/api/me/sessions/check', {
         method: 'POST',
         headers,
         body: JSON.stringify(payload),
         cache: 'no-store',
+        redirect: 'manual',
         signal: AbortSignal.timeout(5000),
       })
       if (res.ok) {

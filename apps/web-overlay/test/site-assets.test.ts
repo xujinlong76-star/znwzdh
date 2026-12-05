@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createHash } from 'node:crypto'
 import sharp from 'sharp'
-import { ASSET_MAX_BYTES, MASKABLE_CONTENT_SIZE, MAX_ASSET_INPUT_PIXELS, prepareSiteAsset } from '../src/lib/site-assets'
+import { ASSET_MAX_BYTES, MASKABLE_CONTENT_SIZE, MAX_ASSET_INPUT_PIXELS, detectImageFormat, normalizeUploadImage, prepareSiteAsset, truncateIcoToDirectory } from '../src/lib/site-assets'
 import { normalizeSettings } from '../src/lib/site-settings'
 import type { AssetKind } from '../src/services/siteConfigService'
 
@@ -231,5 +231,53 @@ describe('PWA manifest 品牌图标', () => {
     expect((await manifest()).icons?.map((icon) => icon.src)).toEqual(['/icons/icon-192.png', appearance.pwaIcon512, appearance.pwaMaskable512])
     mocks.readSiteSettings.mockResolvedValue(normalizeSettings({}))
     expect((await manifest()).icons?.map((icon) => icon.src)).toEqual(['/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png'])
+  })
+})
+
+describe('R59/R63：通用上传归一化（normalizeUploadImage / detectImageFormat）', () => {
+  it('png/jpeg/webp：magic 与声明一致时 sharp 重编码，扩展名按实际类型', async () => {
+    const pngBuf = await sharp(await png(32, 24)).png().toBuffer()
+    const outPng = await normalizeUploadImage(pngBuf, 'image/png')
+    expect(outPng).toMatchObject({ format: 'png', ext: 'png', width: 32, height: 24 })
+    expect((await sharp(outPng.buffer).metadata()).format).toBe('png')
+
+    const jpegBuf = await sharp(await png(32, 24)).jpeg().toBuffer()
+    const outJpeg = await normalizeUploadImage(jpegBuf, 'image/jpeg')
+    expect(outJpeg).toMatchObject({ format: 'jpeg', ext: 'jpg' })
+    expect((await sharp(outJpeg.buffer).metadata()).format).toBe('jpeg')
+  })
+
+  it('声明与实际 magic 不符时 415（伪装的 PNG 实际是 JPEG）', async () => {
+    const jpegBuf = await sharp(await png(16)).jpeg().toBuffer()
+    await expect(normalizeUploadImage(jpegBuf, 'image/png')).rejects.toMatchObject({ status: 415 })
+    await expect(normalizeUploadImage(Buffer.from('not an image'), 'image/png')).rejects.toMatchObject({ status: 415 })
+    await expect(normalizeUploadImage(await png(16), 'image/svg+xml')).rejects.toMatchObject({ status: 415 })
+  })
+
+  it('gif/avif：不重编码但 magic 已验，扩展名按实际类型', async () => {
+    const gif = Buffer.concat([Buffer.from('GIF89a'), Buffer.alloc(16)])
+    const outGif = await normalizeUploadImage(gif, 'image/gif')
+    expect(outGif).toMatchObject({ format: 'gif', ext: 'gif' })
+    expect(outGif.buffer.equals(gif)).toBe(true)
+  })
+
+  it('ico：截断到目录声明的最大边界，丢弃尾部附加数据（R63）', async () => {
+    const payload = Buffer.from('fake-ico-pixels-0123456789')
+    const withJunk = Buffer.concat([ico(payload), Buffer.from('ATTACHED-PAYLOAD')])
+    const out = await normalizeUploadImage(withJunk, 'image/x-icon')
+    expect(out).toMatchObject({ format: 'ico', ext: 'ico', width: 32, height: 32 })
+    expect(out.buffer.length).toBe(22 + payload.length)
+    expect(out.buffer.toString('ascii').includes('ATTACHED')).toBe(false)
+    expect(truncateIcoToDirectory(withJunk).length).toBe(22 + payload.length)
+  })
+
+  it('detectImageFormat：六种格式各判各的，未知字节返回 undefined', () => {
+    expect(detectImageFormat(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))).toBe('png')
+    expect(detectImageFormat(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))).toBe('jpeg')
+    expect(detectImageFormat(Buffer.concat([Buffer.from('RIFFxxxxWEBP'), Buffer.alloc(4)]))).toBe('webp')
+    expect(detectImageFormat(Buffer.from('GIF87a'))).toBe('gif')
+    expect(detectImageFormat(Buffer.concat([Buffer.from('xxxxftypavif'), Buffer.alloc(4)]))).toBe('avif')
+    expect(detectImageFormat(Buffer.from([0, 0, 1, 0]))).toBe('ico')
+    expect(detectImageFormat(Buffer.from('hello world'))).toBeUndefined()
   })
 })

@@ -28,7 +28,6 @@ const VENDOR_ONLY_FILES = [
   "src/app/admin/navigation/\\[id\\]/page.tsx",
   "src/app/admin/navigation/\\[id\\]/subcategory/\\[subId\\]/page.tsx",
   "src/app/admin/navigation/components/IconPicker.tsx",
-  "src/app/admin/navigation/components/IconUploader.tsx",
   "src/app/admin/navigation/components/NavigationCard.tsx",
   "src/app/admin/submissions/page.tsx",
   "src/app/api/auth/\\[...nextauth\\]/config.ts",

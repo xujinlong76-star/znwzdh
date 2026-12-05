@@ -35,6 +35,21 @@ function summarizeAgent(ua: string | null): string {
   return ua.length > 60 ? ua.slice(0, 60) + '…' : ua
 }
 
+/**
+ * 取一次性 CSRF token（R06）：踢出设备是敏感写操作，需一个 fresh token（一次一用）。
+ * 失败时直接抛错——没有 token 就不发写请求，而不是降级成无 token 请求。
+ * 取 token 模式照抄冷备恢复向导（`src/app/admin/data/restore/page.impl.tsx`）。
+ */
+async function fetchCsrfToken(): Promise<string> {
+  const res = await fetch('/api/csrf-token', { method: 'POST', cache: 'no-store' })
+  if (!res.ok) throw new Error('获取 CSRF token 失败，请刷新后重试')
+  const data = (await res.json()) as { csrfToken?: unknown }
+  if (typeof data.csrfToken !== 'string' || !data.csrfToken) {
+    throw new Error('获取 CSRF token 失败，请刷新后重试')
+  }
+  return data.csrfToken
+}
+
 export function SessionDevicesPanel() {
   const { toast } = useToast()
   const [devices, setDevices] = useState<SessionDevice[] | null>(null)
@@ -73,7 +88,12 @@ export function SessionDevicesPanel() {
       if (busyToken) return
       setBusyToken(token)
       try {
-        const res = await fetch('/api/me/sessions/' + token, { method: 'DELETE', cache: 'no-store' })
+        const csrfToken = await fetchCsrfToken()
+        const res = await fetch('/api/me/sessions/' + token, {
+          method: 'DELETE',
+          headers: { 'x-csrf-token': csrfToken },
+          cache: 'no-store',
+        })
         if (!res.ok) {
           const body = (await res.json().catch(() => ({}))) as { error?: string }
           toast({ title: '踢出失败', description: body.error ?? '请稍后重试', variant: 'destructive' })
@@ -85,6 +105,12 @@ export function SessionDevicesPanel() {
         })
         setConfirmToken(null)
         await load()
+      } catch (err) {
+        toast({
+          title: '踢出失败',
+          description: err instanceof Error ? err.message : '请稍后重试',
+          variant: 'destructive',
+        })
       } finally {
         setBusyToken(null)
       }

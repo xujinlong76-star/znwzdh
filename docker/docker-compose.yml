@@ -42,8 +42,12 @@ services:
     image: navhub/api:0.1.0
     container_name: navhub-api
     restart: unless-stopped
+    # R04（2026-12-05 安全审计）：8787 默认只绑回环，不再发布到宿主机全部网卡——
+    # 开放模式下直连 :8787 即绕过 Web 网关匿名读写管理面。容器间通信走服务名
+    # api:8787（不受影响）；宿主机本地调试仍可用回环地址访问本端口。
+    # 确需局域网暴露时显式改回 "${NAVHUB_PORT:-8787}:8787"，并务必开启鉴权。
     ports:
-      - "${NAVHUB_PORT:-8787}:8787"
+      - "127.0.0.1:${NAVHUB_PORT:-8787}:8787"
     volumes:
       - navhub-data:/data
       # 密钥分离（A14）：session secret 落独立卷，不与数据库同卷
@@ -91,7 +95,7 @@ services:
       NAVHUB_SESSION_SECRET: ${NAVHUB_SESSION_SECRET:-}
       NAVHUB_SESSION_SECRET_FILE: ${NAVHUB_SESSION_SECRET_FILE:-/secrets/.session-secret}
       # X-Forwarded-For 信任度。取值：0 不读（默认）/ 1 信任整条链 / 可信代理网段列表。
-      # 默认关：本文件把 8787 直接 publish 到宿主机，前面没有必然存在的反向代理，
+      # 默认关：8787 只绑 127.0.0.1，前面没有必然存在的反向代理，
       # 开启后客户端每个请求换一个伪造 XFF 就能换一个限流桶（300/min、投稿 5/hour 全部失效）。
       # 前面确实有 nginx/caddy/traefik 时，别用 1（那是采信客户端自报的最左值），
       # 用网段列表，例如 NAVHUB_TRUST_PROXY="loopback, 172.16.0.0/12"
@@ -119,6 +123,9 @@ services:
       # 开放模式（AUTH_REQUIRED=0）的显式承认阀：仅回环 publicUrl 生效，且必须置 1。
       # NAVHUB_ALLOW_INSECURE_PUBLIC 已不再能免除启动阻断。
       NAVHUB_ALLOW_INSECURE_LOCALHOST: ${NAVHUB_ALLOW_INSECURE_LOCALHOST:-0}
+      # R04（2026-12-05 安全审计收尾）：生产开放模式的单一显式开关；置 1 即同时
+      # 承认回环开放模式与无签名身份，替代上面两项旧开关（旧开关仍透传，仅为兼容存量部署）。
+      NAVHUB_ALLOW_OPEN_MODE: ${NAVHUB_ALLOW_OPEN_MODE:-0}
       # 中枢对外的规范地址。默认 localhost 是**显式声明内网部署**：生产环境未开鉴权时
       # config.ts 要求本变量必须有值，缺省会让容器启动即拒绝（fail-closed）。
       # 公网部署请改成真实域名，并把同一个值同时填给 web 服务的 NAVHUB_SITE_URL
@@ -148,7 +155,10 @@ services:
       # 身份签名严格模式（2026-11-06 深扫 C-1）：旧版本 .env.example / compose / parity-test
       # 三处都没有这个变量，容器里运维没有任何开关能开启 v2-only；v1 可被剥头降级重放。
       # 三个服务必须同值，由 compose-env-parity.test.ts 断言。
-      NAVHUB_IDENTITY_SIGNATURE_STRICT: ${NAVHUB_IDENTITY_SIGNATURE_STRICT:-0}
+      # R05（2026-12-05 安全审计）：默认开启（v1 恒定签名彻底关闭）。BFF 代理同时签
+      # 发 v1/v2/v3 三代头，严格模式只认 v2/v3，代理流程不受影响；只用 v1 的旧客
+      # 户端（扩展/脚本）须升级签名。api-standard 与 .env.example 现均默认 1，已对齐。
+      NAVHUB_IDENTITY_SIGNATURE_STRICT: ${NAVHUB_IDENTITY_SIGNATURE_STRICT:-1}
       # 定时采集 cron 端点凭据（C-4）：cron-auth.ts 未配置即 503 fail-closed，
       # 与 .github/workflows/video-harvest.yml 的 secrets.CRON_SECRET 必须同值。
       CRON_SECRET: ${CRON_SECRET:-}
@@ -248,7 +258,8 @@ services:
       # 注意：只给服务端直连用；浏览器侧 /api/hub/* 代理带上它等于把全站访客标成内部流量。
       NAVHUB_INTERNAL_TOKEN: ${NAVHUB_INTERNAL_TOKEN:-}
       # 与 api / api-standard 同值（C-1 / C-4）：web 侧 BFF 代理与 cron 路由都要读。
-      NAVHUB_IDENTITY_SIGNATURE_STRICT: ${NAVHUB_IDENTITY_SIGNATURE_STRICT:-0}
+      # R05 默认开启：与 api 服务同值（见 api 服务注释）。
+      NAVHUB_IDENTITY_SIGNATURE_STRICT: ${NAVHUB_IDENTITY_SIGNATURE_STRICT:-1}
       CRON_SECRET: ${CRON_SECRET:-}
       # B 站高清解析（/api/videos/bili-parse）：操作者自己的 access_key，用于第三方解析站
       # 解锁大会员画质。以前 compose 完全没透传 → 容器里这条能力恒关，界面上那个密钥输入框骗人。
@@ -272,6 +283,9 @@ services:
       NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3000}
       AUTH_SECRET: ${AUTH_SECRET:-}
       NAVHUB_ADMIN_IDS: ${NAVHUB_ADMIN_IDS:-}
+      # 本地开发 opt-in：白名单缺省时任意登录用户即管理员（R50，2026-12-05 安全审计）。
+      # 默认 0；仅非生产生效，生产环境即使置 1 也被忽略。不要在共享/演示部署里设 1。
+      NAVHUB_ALLOW_DEV_ADMIN: ${NAVHUB_ALLOW_DEV_ADMIN:-0}
       GA_ID: ${GA_ID:-}
 
   mcp:

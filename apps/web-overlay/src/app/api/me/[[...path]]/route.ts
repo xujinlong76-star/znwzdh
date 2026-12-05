@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { readServerSession } from '@/lib/auth-server-session'
 import { readRequestSessionGovernance } from '@/lib/session-governance'
 import { hubIdentitySecret, identitySignatureHeaders, signIdentity } from '@/lib/identity-signature'
+import { CSRF_TOKEN_HEADER, consumeCsrfToken } from '@/lib/csrf-token'
 import { buildPinnedHubUrl, guardedFetch, hubGuardOptions, SsrfBlockedError } from '@/lib/ssrf-guard'
 import { ANON_COOKIE, parseAnonCookie } from '@/lib/hub-identity-guard'
 import { canonicalUserId, isAnonId } from '@/lib/me-identity'
@@ -51,6 +52,25 @@ function serviceToken(): string | undefined {
 }
 
 type Ctx = { params: Promise<{ path?: string[] }> }
+
+/**
+ * 哪些 /api/me/* 写操作必须叠加一次性 CSRF token（R06 收尾，W3b）。
+ * 复用 W3 的 `consumeCsrfToken` + `POST /api/csrf-token` 机制，只在这里列路径，
+ * 不改 `lib/csrf-token.ts`（W3 的文件，`requiresCsrfToken` 只覆盖 hub/导航恢复路径）。
+ *   - POST /api/me/tokens：建个人令牌（令牌即长期凭据）；
+ *   - DELETE /api/me/tokens/:id：吊销个人令牌；
+ *   - DELETE /api/me：注销账号（不可逆）；
+ *   - DELETE /api/me/sessions/:id：踢出设备。
+ * 其余写操作（PATCH /api/me/profile、/settings、/prune 等）不在本次范围，
+ * 仍只靠 SameSite=Lax + 会话；新增高危写操作时把路径加进这里。
+ */
+function requiresMeCsrfToken(path: string[], method: string): boolean {
+  const m = (method ?? '').toUpperCase()
+  if (m === 'POST' && path.length === 1 && path[0] === 'tokens') return true
+  if (m === 'DELETE' && path.length === 0) return true
+  if (m === 'DELETE' && path.length === 2 && (path[0] === 'tokens' || path[0] === 'sessions')) return true
+  return false
+}
 
 async function readUpstream(response: Response): Promise<string> {
   return decodeBody(await readBodyLimited(response.body, MAX_UPSTREAM_RESPONSE_BYTES, response.headers))
@@ -139,19 +159,25 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
       Object.assign(syncHeaders, await identitySignatureHeaders(secret, targetUserId))
     }
     try {
-      const res = await fetch(HUB_BASE + '/api/users/sync', {
-        method: 'POST',
-        headers: syncHeaders,
-        body: JSON.stringify({
-          provider: provider || 'github',
-          providerId,
-          username,
-          email: validEmail,
-          avatar,
-        }),
-        cache: 'no-store',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      })
+      // 2026-12-05 R65 收尾（W4b）：固定中枢路径也改走 guardedFetch（host 钉死
+      // 到 HUB_BASE、重定向逐跳复验），不再用默认跟随重定向的裸 fetch。
+      const { response: res } = await guardedFetch(
+        buildPinnedHubUrl(HUB_BASE, ['users', 'sync']).toString(),
+        { ...hubGuardOptions(HUB_BASE), timeoutMs: TIMEOUT_MS, maxBytes: 16 * 1024 * 1024 },
+        {
+          method: 'POST',
+          headers: syncHeaders,
+          body: JSON.stringify({
+            provider: provider || 'github',
+            providerId,
+            username,
+            email: validEmail,
+            avatar,
+          }),
+          cache: 'no-store',
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        },
+      )
       const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string }
       if (!res.ok) {
         return NextResponse.json(
@@ -237,24 +263,29 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
   if (sessionSid) {
     let checkFailed = false
     try {
-      const checkRes = await fetch(HUB_BASE + '/api/me/sessions/check', {
-        method: 'POST',
-        // 核对固定发 JSON：GET 无体时转发头缺 content-type
-        headers: {
-          ...headers,
-          'content-type': 'application/json',
-          ...(INTERNAL_TOKEN ? { 'x-navhub-internal-token': INTERNAL_TOKEN } : {}),
+      // 2026-12-05 R65 收尾（W4b）：核对请求也改走 guardedFetch（同上）。
+      const { response: checkRes } = await guardedFetch(
+        buildPinnedHubUrl(HUB_BASE, ['me', 'sessions', 'check']).toString(),
+        { ...hubGuardOptions(HUB_BASE), timeoutMs: Math.min(TIMEOUT_MS, 5000), maxBytes: 16 * 1024 * 1024 },
+        {
+          method: 'POST',
+          // 核对固定发 JSON：GET 无体时转发头缺 content-type
+          headers: {
+            ...headers,
+            'content-type': 'application/json',
+            ...(INTERNAL_TOKEN ? { 'x-navhub-internal-token': INTERNAL_TOKEN } : {}),
+          },
+          body: JSON.stringify({
+            sid: sessionSid,
+            userAgent: request.headers.get('user-agent') ?? null,
+            ...(sessionExpiresAt ? { expiresAt: sessionExpiresAt } : {}),
+            ...(sessionIssuedAt ? { issuedAt: sessionIssuedAt } : {}),
+            ...(sessionPasswordVersion != null ? { passwordVersion: sessionPasswordVersion } : {}),
+          }),
+          cache: 'no-store',
+          signal: AbortSignal.timeout(Math.min(TIMEOUT_MS, 5000)),
         },
-        body: JSON.stringify({
-          sid: sessionSid,
-          userAgent: request.headers.get('user-agent') ?? null,
-          ...(sessionExpiresAt ? { expiresAt: sessionExpiresAt } : {}),
-          ...(sessionIssuedAt ? { issuedAt: sessionIssuedAt } : {}),
-          ...(sessionPasswordVersion != null ? { passwordVersion: sessionPasswordVersion } : {}),
-        }),
-        cache: 'no-store',
-        signal: AbortSignal.timeout(Math.min(TIMEOUT_MS, 5000)),
-      })
+      )
       if (checkRes.ok) {
         sessionCheckFailStreak = 0
         const verdict = JSON.parse(await readUpstream(checkRes)) as { revoked?: boolean }
@@ -287,14 +318,36 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
       Object.assign(headers, await identitySignatureHeaders(secret, identity))
     }
 
+  // CSRF 第二道防线（R06 收尾，W3b）：敏感写操作叠加一次性 token。
+  // 位置在会话吊销核对之后、上游转发之前：未登录请求早已 401，核对失败已 502，
+  // 到这里的调用必有会话身份，直接用会话派生的 canonical identity 验 token。
+  // 缺/无效一律 403，不区分（不给枚举口子）；token 一次一用，消费即删除。
+  if (requiresMeCsrfToken(path, method)) {
+    const token = request.headers.get(CSRF_TOKEN_HEADER)
+    if (!token || !consumeCsrfToken(token, identity)) {
+      return NextResponse.json(
+        {
+          error: token ? 'CSRF token 无效或已使用，请刷新后重试' : '敏感写操作需要一次性 CSRF token',
+          code: token ? 'CSRF_TOKEN_INVALID' : 'CSRF_TOKEN_REQUIRED',
+        },
+        { status: 403, headers: { 'cache-control': 'no-store' } },
+      )
+    }
+  }
+
     // 设备列表特判（T8）：hub 只认 sidHash，由 BFF 标记「当前设备」
   if (path[0] === 'sessions' && method === 'GET' && path.length === 1) {
-    const upstreamList = await fetch(HUB_BASE + '/api/me/sessions', {
-      method: 'GET',
-      headers,
-      cache: 'no-store',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    })
+    // 2026-12-05 R65 收尾（W4b）：设备列表也改走 guardedFetch（同上）。
+    const { response: upstreamList } = await guardedFetch(
+      buildPinnedHubUrl(HUB_BASE, ['me', 'sessions']).toString(),
+      { ...hubGuardOptions(HUB_BASE), timeoutMs: TIMEOUT_MS, maxBytes: 16 * 1024 * 1024 },
+      {
+        method: 'GET',
+        headers,
+        cache: 'no-store',
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      },
+    )
     let listText: string
     try {
       listText = await readUpstream(upstreamList)
@@ -324,7 +377,11 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
   // SSRF 2026-11-25：path 段（[[...path]]，用户可控）逐段编码拼进中枢 URL，
   // host 钉死到 HUB_BASE 的 hostname，不再字符串拼接 + 默认跟随重定向的裸 fetch。
   // path 已在入口滤掉 '.'/'..'，这里再由 buildPinnedHubUrl 纵深校验一次。
-  // :126/:234/:282 三处固定 HUB_BASE 路径无用户污点，保持原样不动。
+  // 2026-12-05 R65 收尾（W4b）：三处固定 HUB_BASE 路径（users/sync、
+  // me/sessions/check、me/sessions）此前以「无用户污点」为由保持裸 fetch，
+  // 现也已改走 guardedFetch + buildPinnedHubUrl——中枢返回 302 时默认跟随
+  // 会把 x-navhub-internal-token 等自定义头带往任意 host（R65 探针证实），
+  // 固定路径也不例外；本文件至此不再有任何裸 fetch。
   try {
     const target = buildPinnedHubUrl(HUB_BASE, ['me', ...path], request.nextUrl.search || '').toString()
     const { response: upstream } = await guardedFetch(

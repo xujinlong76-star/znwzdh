@@ -706,8 +706,23 @@ export const SubmissionReviewInput = z.object({
   reason: z.string().max(500).optional(),
 });
 
+/**
+ * R61：存储 path 的 schema 层准入校验（与 apps/api/src/storage.ts 的
+ * assertSafeStoragePath 同款，服务端再验一次）。拒绝 `..` / `.` 段、
+ * 反斜杠与空段；`path` 永不直接用于文件系统路径，只作 KV 键与分发判据。
+ */
+export const storagePathSchema = z
+  .string()
+  .min(1)
+  .max(4096)
+  .refine((p) => !p.includes("\\"), "存储路径不得含反斜杠")
+  .refine(
+    (p) => !p.trim().replace(/^\/+/, "").split("/").some((s) => s === ".." || s === "." || s === ""),
+    "存储路径不得含 .. 或 . 段、不得含空段",
+  );
+
 export const StorageWriteInput = z.object({
-  path: z.string().min(1),
+  path: storagePathSchema,
   content: z.string(),
   message: z.string().optional(),
   ifVersion: z.number().int().nonnegative().optional(),
@@ -723,7 +738,7 @@ export const StorageWriteInput = z.object({
 });
 
 export const StorageDeleteInput = z.object({
-  path: z.string().min(1).max(4096),
+  path: storagePathSchema,
 });
 
 export const MaintenanceCheckpointInput = z.object({

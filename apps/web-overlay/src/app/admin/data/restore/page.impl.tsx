@@ -26,6 +26,20 @@ import { Checkbox } from '@/registry/new-york/ui/checkbox'
 import { hubGet, hubSend } from '@/lib/navhub-api'
 import { describeDegrade } from '@/lib/degrade'
 
+/**
+ * 取一次性 CSRF token（R06）：备份恢复是敏感写操作，预演与执行各需一个 fresh token
+ * （一次一用）。失败时直接抛错——没有 token 就不发恢复请求，而不是降级成无 token 请求。
+ */
+async function fetchCsrfToken(): Promise<string> {
+  const res = await fetch('/api/csrf-token', { method: 'POST', cache: 'no-store' })
+  if (!res.ok) throw new Error('获取 CSRF token 失败，请刷新后重试')
+  const data = (await res.json()) as { csrfToken?: unknown }
+  if (typeof data.csrfToken !== 'string' || !data.csrfToken) {
+    throw new Error('获取 CSRF token 失败，请刷新后重试')
+  }
+  return data.csrfToken
+}
+
 /** 冷备包最小结构（够判断「这是不是一个 NavHub 备份」即可，完整校验在服务端） */
 interface ParsedBackup {
   version?: string
@@ -302,7 +316,8 @@ export default function RestoreBackupPage() {
     setFailureReason(null)
     setResult(null)
     try {
-      const data = await hubSend<DryRunResult>('/api/backup/restore?dryRun=true', 'POST', backup)
+      const csrfToken = await fetchCsrfToken()
+      const data = await hubSend<DryRunResult>('/api/backup/restore?dryRun=true', 'POST', backup, undefined, { 'x-csrf-token': csrfToken })
       setPreview(data)
     } catch (err) {
       setErrorKind('preview')
@@ -329,7 +344,8 @@ export default function RestoreBackupPage() {
      */
     if (preview.wouldRestore.sites > ASYNC_THRESHOLD) {
       try {
-        const data = await hubSend<AsyncAccepted | NothingToDo>('/api/backup/restore/async', 'POST', backup)
+        const csrfToken = await fetchCsrfToken()
+        const data = await hubSend<AsyncAccepted | NothingToDo>('/api/backup/restore/async', 'POST', backup, undefined, { 'x-csrf-token': csrfToken })
         /**
          * 无事可做：端点返回 200 而不是建一个 0/0 的任务。
          * 这里直接展示服务端的说明，不进入进度卡——否则用户会盯着一个永远不动的进度条。
@@ -367,7 +383,8 @@ export default function RestoreBackupPage() {
     }
 
     try {
-      const data = await hubSend<RestoreResult>('/api/backup/restore?dryRun=false', 'POST', backup)
+      const csrfToken = await fetchCsrfToken()
+      const data = await hubSend<RestoreResult>('/api/backup/restore?dryRun=false', 'POST', backup, undefined, { 'x-csrf-token': csrfToken })
       setResult(data)
     } catch (err) {
       // 409 上带的是「类别」而不是原始报错，尽量把它翻成人话

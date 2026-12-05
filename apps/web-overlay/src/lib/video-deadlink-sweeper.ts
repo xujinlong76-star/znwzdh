@@ -274,7 +274,7 @@ export async function probeVideoAvailability(
         latencyMs: Date.now() - start,
       }
     }
-  } catch (err: any) {
+  } catch (err) {
     clearTimeout(timer)
     // 超时 / 连接失败 / 证书错误：无法判定，不是「已失效」
     return {
@@ -283,7 +283,7 @@ export async function probeVideoAvailability(
       platform: config.type || 'custom',
       healthy: false,
       state: 'unverified',
-      reason: err?.name === 'AbortError'
+      reason: err instanceof Error && err.name === 'AbortError'
         ? '探测超时，未能在时限内确认状态'
         : '网络错误，未能确认状态',
       latencyMs: Date.now() - start,

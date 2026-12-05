@@ -630,6 +630,26 @@ export type WorkspaceAction =
   | "view_audit"
   | "delete_workspace";
 
+/**
+ * 工作区角色的来源（R89，2026-12-05 第二轮安全审计 W2）。
+ *
+ *   - `"member-roster"`：调用方自己的成员名册里有该调用方的记录，角色以记录为准；
+ *   - `"workspace-record"`：自定义空间，角色来自调用方自己的空间记录；
+ *   - `"preset-placeholder"`：预设空间的占位角色（个人空间 owner / 团队空间
+ *     maintainer 的回落值），仅为展示用占位，**不构成授权依据**——它只表示
+ *     “在调用方那份按身份隔离存储的私有副本里可管理”，写操作影响不了
+ *     其他用户。审计日志据此区分真权与占位授权。
+ */
+export type WorkspaceRoleSource = "member-roster" | "workspace-record" | "preset-placeholder";
+
+/**
+ * 角色 → 权限的纯映射：只回答“该角色能不能做该动作”，不验证角色本身的来源。
+ *
+ * 调用方传入的 `role` 必须是先经成员表解析出的结果（见
+ * `apps/api/src/routes/workspaces.ts` 的 `resolveWorkspaceMeta`），
+ * 绝不能直接拿 `DEFAULT_WORKSPACES` 里写死的预设角色来调本函数——
+ * 预设空间的角色是展示用占位，不构成授权依据（R89）。
+ */
 export function checkWorkspacePermission(
   role: WorkspaceRole,
   action: WorkspaceAction,

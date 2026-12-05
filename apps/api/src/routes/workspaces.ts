@@ -14,6 +14,7 @@ import {
   type Workspace,
   type WorkspaceMember,
   type WorkspaceRole,
+  type WorkspaceRoleSource,
 } from "@navhub/core";
 
 /**
@@ -65,6 +66,13 @@ const DEFAULT_WORKSPACES: Workspace[] = [
   },
 ];
 
+/**
+ * 团队空间的演示名单（R89 标注，2026-12-05 第二轮安全审计 W2）：
+ * 仅用于调用方尚未存过名册时的**展示回落**，不是真实成员——5 条记录的
+ * userId（usr-admin 等）均为虚构占位，不对应任何真实调用方身份，
+ * **不得用于授权判定**（见 `resolveWorkspaceMeta`：解析调用方角色时
+ * 永不拿演示名单做匹配，无记录者走预设占位角色）。
+ */
 const DEFAULT_MEMBERS: WorkspaceMember[] = [
   {
     userId: "usr-admin",
@@ -155,17 +163,63 @@ function defaultMembersForWorkspace(
   ];
 }
 
+/**
+ * 解析调用方在指定空间里的角色与角色来源（R89，2026-12-05 第二轮安全审计 W2）。
+ *
+ * 旧实现对两个预设空间直接返回 `DEFAULT_WORKSPACES` 里写死的角色
+ *（`ws-personal` 恒 owner、`ws-team-shared` 恒 maintainer），不查任何成员表——
+ * 任意调用方在预设空间上都是 owner / maintainer，`manage_members` 门形同虚设。
+ *
+ * 新实现显式查成员表（调用方自己的名册 blob），分三档回落：
+ *   1. 名册里有调用方记录 → 以记录的角色为准（`member-roster`）；
+ *      个人空间的默认名册恒含调用方本人为 owner，故个人空间仍为 owner，
+ *      但现在是名册给出的结论，不再是写死值。
+ *   2. 团队空间无已存名册时，默认回落是 `DEFAULT_MEMBERS` 演示名单——
+ *      演示名单不参与匹配（虚构 userId 永不等于真实调用方身份），
+ *      无记录者走预设占位角色 maintainer（`preset-placeholder`）。
+ *   3. 预设占位角色是**展示用占位，不构成授权依据**：它只表示“在自己那份
+ *      按调用方隔离存储的私有副本里可管理”，写操作影响不了其他用户
+ *      （名册键含调用方身份，见 `membersKey`）。真正的共享成员表不存在，
+ *      要把团队空间做成真共享、让无记录者为 viewer，须另建共享成员表并
+ *      同步改 UI 与既有测试，不属本次最小修复（见修复笔记）。
+ *
+ * 角色来源随返回值一并返回，成员写操作的审计日志据此区分真权与占位授权。
+ */
 async function resolveWorkspaceMeta(
   ctx: AppContext,
   identity: string,
   wsId: string,
-): Promise<{ role: WorkspaceRole; createdAt: number } | null> {
+): Promise<{ role: WorkspaceRole; createdAt: number; roleSource: WorkspaceRoleSource } | null> {
   const preset = DEFAULT_WORKSPACES.find((workspace) => workspace.id === wsId);
-  if (preset) return { role: preset.role, createdAt: preset.createdAt };
+  if (preset) {
+    // 显式查成员表：只认调用方已存名册里的记录；演示名单不参与匹配。
+    const stored = await ctx.repo.getWorkspaceBlob(membersKey(identity, wsId));
+    let matched: WorkspaceMember | undefined;
+    if (stored?.payload) {
+      try {
+        const parsed: unknown = JSON.parse(stored.payload);
+        if (Array.isArray(parsed)) {
+          matched = parsed.find((m): m is WorkspaceMember => !!m && typeof m === "object" && (m as WorkspaceMember).userId === identity);
+        }
+      } catch {
+        // 存量 payload 非法 JSON：按无已存名册处理（与各 handler 的降级口径一致）。
+      }
+    } else if (wsId === "ws-personal") {
+      // 个人空间无已存名册时，默认名册恒为调用方本人 owner——名册给出的结论。
+      matched = defaultMembersForWorkspace(wsId, identity, preset.createdAt).find(
+        (m) => m.userId === identity,
+      );
+    }
+    if (matched) {
+      return { role: matched.role, createdAt: preset.createdAt, roleSource: "member-roster" };
+    }
+    // 团队空间无记录者：预设占位角色（展示用，不构成共享空间里的真实授权依据）。
+    return { role: preset.role, createdAt: preset.createdAt, roleSource: "preset-placeholder" };
+  }
 
   const custom = await loadCustomWorkspaces(ctx, identity);
   const found = custom.find((workspace) => workspace.id === wsId);
-  return found ? { role: found.role, createdAt: found.createdAt } : null;
+  return found ? { role: found.role, createdAt: found.createdAt, roleSource: "workspace-record" } : null;
 }
 
 export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -511,7 +565,7 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       actorKind: "user",
       action: "workspace:member_update",
       target: wsId,
-      diff: { username: targetUser, role: parsed.data.role },
+      diff: { username: targetUser, role: parsed.data.role, roleSource: meta.roleSource },
       ip: req.ip,
     });
 
@@ -565,7 +619,7 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       actorKind: "user",
       action: "workspace:member_remove",
       target: wsId,
-      diff: { removedUserId: userId },
+      diff: { removedUserId: userId, roleSource: meta.roleSource },
       ip: req.ip,
     });
 

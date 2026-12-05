@@ -310,3 +310,121 @@ export function pickResponseHeaders(upstream: Headers): Record<string, string> {
   if (!out['cache-control']) out['cache-control'] = DEFAULT_RESPONSE_CACHE_CONTROL
   return out
 }
+// ---------------------------------------------------------------------------
+// CSRF：写请求的集中式 Origin / Referer 校验（R06，2026-12-05 安全审计 W3）。
+//
+// 背景：全部非认证写端点此前没有任何 Origin 校验，唯一屏障是会话 Cookie 的
+// SameSite=Lax。本校验是第一道集中防线，落点是两个 BFF 入口（`/api/hub/*` 的
+// forward 与 `/api/navigation/restore`），一次覆盖经代理可达的全部写路由与
+// 该直连高危端点；敏感写操作再叠加一次性 token（见 `csrf-token.ts`）。
+//
+// 判定规则（按强度排序，先命中的为准）：
+//   1. `Sec-Fetch-Site: cross-site` → 拒绝。现代浏览器对所有跨站请求都发这个头，
+//      是最强的信号；同站/同源请求发 `same-origin`/`same-site`，不受影响。
+//   2. `Origin` 存在 → 必须等于本次请求的源或已配置的可信源，否则拒绝。
+//      浏览器对 POST/PUT/PATCH/DELETE 一律发 Origin，跨站表单同样会发，
+//      所以「存在即校验」就能挡住经典 CSRF；`Origin: null`（沙箱 iframe 等
+//      序列化出的 null 源）不在允许集里，同样拒绝。
+//   3. `Origin` 缺失但 `Referer` 存在 → 按 Referer 的源做同一校验。
+//   4. 两者都缺失 → 放行。非浏览器客户端（curl、服务端调用、旧客户端）不发
+//      Origin；把这类请求一律拒绝会打断合法的服务端调用。残余风险是「浏览器
+//      发起却无 Origin/Referer 的写请求」——现代浏览器对写请求必发 Origin，
+//      该口子只对刻意剥离头部的非浏览器调用开放，而那种调用本来就拿不到
+//      受害者的会话 Cookie（SameSite=Lax + HttpOnly），构不成 CSRF。
+//
+// 注意：本校验只看「来源」，不看「身份」。会话校验仍由各路由原有的
+// verifyAdminSession / readServerSession 负责，两道防线缺一不可。
+// ---------------------------------------------------------------------------
+
+/** 写方法集合：GET/HEAD/OPTIONS 是读方法，不进 Origin 校验。 */
+export const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+
+export function isWriteMethod(method: string | null | undefined): boolean {
+  return WRITE_METHODS.has((method ?? '').toUpperCase())
+}
+
+/**
+ * 从环境变量收可信源（除本次请求自身源之外的放行列表）：
+ *   - `NAVHUB_TRUSTED_ORIGINS`：逗号分隔的完整 origin（如 `https://www.shanyanghu.com`），
+ *     用于多域名部署；非法条目直接丢弃，不报错、不放行。
+ *   - `NAVHUB_SITE_URL`：本站 canonical origin（与 sitemap/OG 同源取值），
+ *     覆盖「反代改写 Host 导致请求源与公网源不一致」的部署。
+ * 默认只放行本次请求的源本身；不配这两个变量就是最严形态。
+ */
+export function trustedOriginsFromEnv(env: Record<string, string | undefined> = process.env): string[] {
+  const out: string[] = []
+  const pushOrigin = (raw: string | undefined): void => {
+    if (!raw) return
+    for (const part of raw.split(',')) {
+      const value = part.trim()
+      if (!value) continue
+      try {
+        out.push(new URL(value).origin)
+      } catch {
+        // 非法 origin 直接丢弃：配置写错时 fail-closed，而不是放宽校验。
+      }
+    }
+  }
+  pushOrigin(env.NAVHUB_TRUSTED_ORIGINS)
+  pushOrigin(env.NAVHUB_SITE_URL)
+  return [...new Set(out)]
+}
+
+export interface WriteOriginCheckInput {
+  /** `Origin` 请求头（可为 null，即缺失）。 */
+  origin: string | null
+  /** `Referer` 请求头（可为 null，即缺失）。 */
+  referer: string | null
+  /** `Sec-Fetch-Site` 请求头（可为 null，即缺失）。 */
+  secFetchSite: string | null
+  /** 本次请求的源（如 `new URL(request.url).origin`），即「同源」的判定基准。 */
+  requestOrigin: string
+  /** 除请求源之外的可信源（`trustedOriginsFromEnv()` 的返回值）。 */
+  trustedOrigins?: string[]
+}
+
+export interface WriteOriginCheckResult {
+  allowed: boolean
+  /** 拒绝/放行原因（写日志与 403 响应体用，不含敏感信息）。 */
+  reason: string
+}
+
+/** 把一个头部值解析成序列化 origin；解析失败返回 null（调用方按拒绝处理）。 */
+function parseOriginHeader(value: string): string | null {
+  const trimmed = value.trim()
+  if (!trimmed || trimmed === 'null') return null
+  try {
+    return new URL(trimmed).origin
+  } catch {
+    return null
+  }
+}
+
+/** 写请求的 Origin/Referer 集中校验（纯函数，见本节文件头注释的判定规则）。 */
+export function checkWriteOrigin(input: WriteOriginCheckInput): WriteOriginCheckResult {
+  const secFetchSite = (input.secFetchSite ?? '').trim().toLowerCase()
+  if (secFetchSite === 'cross-site') {
+    return { allowed: false, reason: 'Sec-Fetch-Site: cross-site' }
+  }
+
+  const allowed = new Set([input.requestOrigin, ...(input.trustedOrigins ?? [])])
+
+  if (input.origin !== null && input.origin !== '') {
+    const origin = parseOriginHeader(input.origin)
+    if (origin === null || !allowed.has(origin)) {
+      return { allowed: false, reason: `Origin 不在可信源内: ${origin ?? '非法 Origin'}` }
+    }
+    return { allowed: true, reason: 'Origin 与请求源一致' }
+  }
+
+  if (input.referer !== null && input.referer !== '') {
+    const refererOrigin = parseOriginHeader(input.referer)
+    if (refererOrigin === null || !allowed.has(refererOrigin)) {
+      return { allowed: false, reason: `Referer 不在可信源内: ${refererOrigin ?? '非法 Referer'}` }
+    }
+    return { allowed: true, reason: 'Referer 与请求源一致' }
+  }
+
+  // 两个信号都没有：非浏览器客户端，按放行处理（见文件头注释第 4 条）。
+  return { allowed: true, reason: '无 Origin/Referer 信号（非浏览器客户端）' }
+}

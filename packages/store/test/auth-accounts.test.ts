@@ -243,6 +243,19 @@ describe("账号生命周期仓储", () => {
     expect(await repo.isSessionRevoked(freshSid, canonical, Date.now() + 1000, freshLogin?.passwordVersion)).toBe(false);
   });
 
+  it("better-auth 单数表用户：吊销核对回退单数表比对 password_version（DS1204-D）", async () => {
+    // ADR-0012 后新注册用户只在单数 user 表，复数 users 无行；
+    // 修复前 findUserByIdentity 查不到人 → 任何带 passwordVersion 的会话恒判吊销。
+    const now = Date.now();
+    db.sqlite!
+      .prepare("INSERT INTO user (id,name,email,email_verified,created_at,updated_at,password_version) VALUES (?,?,?,?,?,?,?)")
+      .run("baUser1", "BA", "ba@example.com", 0, now, now, 2);
+    const sid = createHash("sha256").update("ba-session").digest("hex");
+    expect(await repo.isSessionRevoked(sid, "credentials:baUser1", now, 2)).toBe(false);
+    expect(await repo.isSessionRevoked(sid, "credentials:baUser1", now, 1)).toBe(true);
+    expect(await repo.isSessionRevoked(sid, "credentials:missing", now, 0)).toBe(true);
+  });
+
   it("按 id 查邮箱：无邮箱用户返回 null", async () => {
     const user = await repo.createUserWithPassword({
       username: "noemail",

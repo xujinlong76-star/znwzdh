@@ -75,7 +75,8 @@ function VerifyEmailInner() {
     <main id="main-content" className="min-h-screen w-full bg-background flex items-center justify-center p-4">
       <Card className="w-full max-w-[400px] border-border/70 shadow-lg backdrop-blur-sm">
         <CardHeader className="space-y-1 pb-4">
-          <CardTitle className="text-xl sm:text-2xl text-center font-bold tracking-tight">邮箱验证</CardTitle>
+          {/* 页级 h1（DS1204-A2）：CardTitle 渲染 h3，此前无 h1 */}
+          <h1 className="text-xl sm:text-2xl text-center font-bold leading-none tracking-tight">邮箱验证</h1>
           <CardDescription className="text-center text-xs sm:text-sm">
             验证你的邮箱以激活山羊胡账号
           </CardDescription>

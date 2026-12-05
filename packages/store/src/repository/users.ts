@@ -189,6 +189,22 @@ function betterAuthUserTableName(repo: Repository): string {
   return repo.db.dialect === "pg" ? '"user"' : "user";
 }
 
+/**
+ * better-auth 四表是否已建（20261203 迁移前的老库没有）。同步投影前先探针，
+ * 避免在事务内撞缺表错误把整笔写操作回滚（PG 事务内出错即整事务失效）。
+ * 非缺表错误不吞。
+ */
+async function betterAuthTablesReady(repo: Repository): Promise<boolean> {
+  try {
+    await repo.raw(`SELECT id FROM ${betterAuthUserTableName(repo)} LIMIT 1`);
+    return true;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!/no such table|does not exist/i.test(msg)) throw err;
+    return false;
+  }
+}
+
 export async function syncBetterAuthUser(repo: Repository, userId: string): Promise<void> {
   const row = (await repo.raw("SELECT * FROM users WHERE id = ? LIMIT 1", [userId]))[0];
   if (!row) return;
@@ -407,26 +423,38 @@ export async function createUserWithPassword(
     await repo.raw("SELECT id FROM users WHERE email = ? LIMIT 1", [email])
   )[0];
   if (emailTaken) return { ok: false, reason: "email_taken" };
-  // better-auth `user.email` 同样 UNIQUE：OAuth 用户可能只在单数表占了该邮箱
-  // （users 表查不到），此时站内注册必须同样 409，否则同步投影会在 user 表
-  // 撞唯一约束、把整笔注册翻成 500。
-  const baEmailTaken = (
-    await repo.raw(`SELECT id FROM ${betterAuthUserTableName(repo)} WHERE email = ? LIMIT 1`, [email])
-  )[0];
-  if (baEmailTaken) return { ok: false, reason: "email_taken" };
+  // DS1204-A7：登录已切 better-auth（读单数 user/account 表），注册若只写旧
+  // users 表，新用户永远登不进来。better-auth 侧同邮箱已存在（经 sign-up/email
+  // 直注册）时同样按 email_taken 处置，避免双写出两套凭据。
+  const baUserTable = repo.db.dialect === "pg" ? '"user"' : "user";
+  let baTablesReady = true;
+  try {
+    const baEmailTaken = (
+      await repo.raw(`SELECT id FROM ${baUserTable} WHERE email = ? LIMIT 1`, [email])
+    )[0];
+    if (baEmailTaken) return { ok: false, reason: "email_taken" };
+  } catch (err) {
+    // better-auth 四表未建（20261203 迁移前的老库）：跳过同步，迁移补建后由
+    // 20261205 补搬迁移兜底；其余错误不吞。
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!/no such table|does not exist/i.test(msg)) throw err;
+    baTablesReady = false;
+  }
 
   const id = randomUUID();
   const passwordHash = await hashPassword(input.password);
+  const now = Date.now();
   try {
     // users 写入 + better-auth 投影同步必须同生共死（R45）：任一步失败整笔回滚，
-    // 不留「注册成功却登录查无此人」的半成品。
+    // 不留「注册成功却登录查无此人」的半成品。四表未建的老库跳过同步
+    // （baTablesReady 探针已判定），迁移补建后由 20261205 补搬迁移兜底。
     await repo.withTransaction(async () => {
       await repo.run(
         "INSERT INTO users (id, username, password_hash, role, email, avatar, source, email_verified, created_at) " +
           "VALUES (?,?,?,?,?,?,?,?,?)",
-        [id, username, passwordHash, "user", email, null, "local", 0, Date.now()],
+        [id, username, passwordHash, "user", email, null, "local", 0, now],
       );
-      await syncBetterAuthUser(repo, id);
+      if (baTablesReady) await syncBetterAuthUser(repo, id);
     });
   } catch (err) {
     // 并发注册撞唯一约束：转成可读原因，不把底层 SQL 错误透给前端
@@ -482,13 +510,17 @@ export async function updateUserPassword(
   const pwError = validatePassword(newPassword);
   if (pwError) return false;
   const passwordHash = await hashPassword(newPassword);
+  const baTablesReady = await betterAuthTablesReady(repo);
   return repo.withTransaction(async () => {
     const changes = await repo.runCount(
       "UPDATE users SET password_hash = ?, password_version = password_version + 1 WHERE id = ?",
       [passwordHash, userId],
     );
     if (changes === 0) return false;
-    await syncBetterAuthUser(repo, userId);
+    // DS1204-A7：better-auth 登录校验 account.password，只改旧表会让旧密码
+    // 继续有效、新密码登不进来。同步投影与 users 更新同事务（R02）；
+    // 四表未建的老库跳过（同注册双写口径）。
+    if (baTablesReady) await syncBetterAuthUser(repo, userId);
     return true;
   });
 }
@@ -499,13 +531,16 @@ export async function updateUserPassword(
  * `users` 表会让已验证用户永远登录 403——同一事务内同步投影。
  */
 export async function setUserEmailVerified(repo: Repository, userId: string): Promise<boolean> {
+  const baTablesReady = await betterAuthTablesReady(repo);
   return repo.withTransaction(async () => {
     const changes = await repo.runCount(
       "UPDATE users SET email_verified = 1 WHERE id = ?",
       [userId],
     );
     if (changes === 0) return false;
-    await syncBetterAuthUser(repo, userId);
+    // DS1204-A7：会话里的 emailVerified 来自 better-auth user 表，同步投影
+    // 与 users 更新同事务（R46）；四表未建的老库跳过。
+    if (baTablesReady) await syncBetterAuthUser(repo, userId);
     return true;
   });
 }

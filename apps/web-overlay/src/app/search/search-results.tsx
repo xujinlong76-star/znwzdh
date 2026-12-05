@@ -21,6 +21,7 @@ import { highlightParts } from '@/lib/highlight'
 import { SearchFacetBar, type FacetGroup } from '@/components/search-facet-bar'
 import { SearchEngineSwitch } from '@/components/search/search-engine-switch'
 import { RecentSearchChips } from '@/components/search/recent-search-chips'
+import { SearchHistoryRecorder } from '@/components/search/search-history-recorder'
 import { ZeroResultActions } from '@/components/search/zero-result-actions'
 import { AlgorithmHudBadge } from '@/components/algorithm-hud-badge'
 import { WantedActions } from '@/components/search/wanted-actions'
@@ -875,6 +876,12 @@ export function SearchResults({
 
   return (
     <>
+      {/* DS1204-A6：主搜索落历史（客户端岛，只记录不渲染）；中枢失败时不记 */}
+      <SearchHistoryRecorder
+        q={q}
+        resultCount={(result?.offset ?? 0) + hits.length}
+        enabled={result !== null && !failed}
+      />
       <Container as="main" id="main-content">
         {/* 内栏 4xl→5xl（同行设计 P0-7）；移动端纵距压缩（P0-2），sm 起恢复原值。 */}
         <div className="mx-auto max-w-5xl space-y-3 py-3 sm:space-y-6 sm:py-10">

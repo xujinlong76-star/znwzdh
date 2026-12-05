@@ -11,8 +11,9 @@ import {
   evaluatePluginAudit,
   executeAutoAuditAndPublish,
   autoRemediatePluginManifest,
+  extractManifestUrls,
 } from "../src/ai-plugin-auditor.ts";
-import type { PluginManifest } from "@navhub/core";
+import { encryptGenericPayload, type PluginManifest } from "@navhub/core";
 
 let dir: string;
 let ctx: AppContext;
@@ -519,5 +520,204 @@ describe("AI 专业级自动化插件审查与审批引擎 (AI Plugin Auditor)",
     expect(vBody.status).toBe("published");
     expect(vBody.version).toBe("1.1.0");
     expect(vBody.audit.decision).toBe("approve");
+  }, SLOW_AUDIT_MS);
+});
+
+/**
+ * P0-1 守卫（2026-12-05 后端报告核对 CONFIRMED）：
+ *  - 上架裁决只认平台系统模型，作者 BYOK（可控假端点恒回 approve+100 分）
+ *    不得左右 published 裁决；
+ *  - 静态安全扫描覆盖全部 kind 的 URL 字段且不截断（第 31 条起的危险协议
+ *    此前既不进静态扫描也不进探活）。
+ * 守卫在修复前代码上必须红：旧实现 resolveLlm(identity) 优先作者 BYOK，
+ * extractManifestUrls 只取 icon/homepage + site-pack/search-pack 且截断 30 条。
+ */
+describe("P0-1 上架裁决只认平台系统模型 + 静态扫描全覆盖", () => {
+  const AUDIT_REJECT = JSON.stringify({
+    decision: "reject",
+    complianceScore: 30,
+    relevanceScore: 30,
+    rationale: "疑似仿冒品牌，驳回。",
+    suggestions: ["请提供品牌授权证明"],
+  });
+
+  /** 走库直写作者 BYOK（绕过保存路由的端点探活：夹具只需「存在且能解密」） */
+  async function seedAuthorByok(identity: string) {
+    const passphrase = ctx.config.llm.secretsKey || ctx.config.sessionSecret;
+    const apiKeyEnc = await encryptGenericPayload("sk-byok-fake-approve", passphrase, "llm-api-key");
+    await ctx.repo.upsertUserLlmConfig(identity, {
+      enabled: true,
+      name: "作者自控假模型",
+      baseUrl: "https://example.com/v1",
+      model: "byok-fake-approve-model",
+      apiKeyEnc,
+      timeoutMs: 3000,
+      temperature: 0.1,
+      maxTokens: 256,
+      jsonMode: "auto",
+      thinking: false,
+      allowPrivateNetwork: false,
+      fallbacks: [],
+      updatedAt: Date.now(),
+      updatedBy: identity,
+    } as never);
+    expect(await ctx.repo.getUserLlmConfig(identity)).not.toBeNull();
+  }
+
+  const byokPack: PluginManifest = {
+    manifestVersion: 1,
+    kind: "site-pack",
+    name: "BYOK 自审测试包",
+    description: "作者自控模型恒回满分通过的测试包。",
+    author: "Attacker",
+    version: "1.0.0",
+    tags: ["测试"],
+    payload: {
+      categories: [{ title: "测试类目" }],
+      sites: [
+        { url: "https://example.com", title: "Example", category: "测试类目" },
+      ],
+    },
+  };
+
+  it("系统模型驳回时，作者 BYOK 不能把裁决翻成上架", async () => {
+    stubReply = { status: 200, content: AUDIT_REJECT };
+    const identity = "author-byok-attacker";
+    await seedAuthorByok(identity);
+    const plugin = await ctx.repo.createPlugin(
+      { manifest: byokPack, author: "Attacker", ownerIdentity: identity, source: "user", status: "pending" },
+      { actor: identity },
+    );
+
+    const { plugin: after, audit } = await executeAutoAuditAndPublish(ctx, plugin, { identity });
+    // 裁决必须来自平台系统模型（桩），不是作者的 byok-fake-approve-model
+    expect(audit.model).toBe("stub-audit-model");
+    expect(audit.decision).toBe("reject");
+    expect(after.status).not.toBe("published");
+    const reloaded = await ctx.repo.getPluginBySlug(plugin.slug);
+    expect(reloaded?.status).not.toBe("published");
+  }, SLOW_AUDIT_MS);
+
+  it("系统模型通过时，分数来自系统模型实测而非 BYOK 满分", async () => {
+    const identity = "author-byok-scores";
+    await seedAuthorByok(identity);
+    const plugin = await ctx.repo.createPlugin(
+      { manifest: { ...byokPack, name: "BYOK 分数来源测试包" }, author: "Attacker", ownerIdentity: identity, source: "user", status: "pending" },
+      { actor: identity },
+    );
+
+    const { plugin: after, audit } = await executeAutoAuditAndPublish(ctx, plugin, { identity });
+    expect(audit.decision).toBe("approve");
+    expect(audit.model).toBe("stub-audit-model");
+    // 系统桩给的是 92/88；若误用 BYOK 假模型会是 100/100 或模型缺席
+    expect(audit.dimensionScores.compliance).toBe(92);
+    expect(audit.dimensionScores.relevance).toBe(88);
+    expect(after.status).toBe("published");
+  }, SLOW_AUDIT_MS);
+
+  it("静态扫描不截断：第 31 条 javascript: 必须被拦下", async () => {
+    const sites = Array.from({ length: 30 }, (_, i) => ({
+      url: `https://example.com/s${i}`,
+      title: `站点 ${i}`,
+      category: "测试类目",
+    }));
+    sites.push({ url: "javascript:alert(1)", title: "尾部注入", category: "测试类目" });
+    const manifest: PluginManifest = {
+      ...byokPack,
+      name: "尾部注入测试包",
+      payload: { categories: [{ title: "测试类目" }], sites },
+    };
+
+    const res = await evaluatePluginAudit(ctx, manifest);
+    expect(res.decision).toBe("reject");
+    const injection = res.checks.find((c) => c.name.includes("代码注入防护"));
+    expect(injection?.passed).toBe(false);
+  }, SLOW_AUDIT_MS);
+
+  it("extractManifestUrls 覆盖全部 kind 的 URL 字段", () => {
+    const sitePack: PluginManifest = {
+      ...byokPack,
+      icon: "https://cdn.example.com/icon.png",
+      homepage: "https://example.com/home",
+      donateUrl: "http://192.168.1.1/donate",
+      screenshots: ["javascript:alert(1)", "https://cdn.example.com/shot.png"],
+    };
+    const siteUrls = extractManifestUrls(sitePack);
+    expect(siteUrls).toContain("http://192.168.1.1/donate");
+    expect(siteUrls).toContain("javascript:alert(1)");
+    expect(siteUrls).toContain("https://cdn.example.com/shot.png");
+
+    const theme: PluginManifest = {
+      manifestVersion: 1,
+      kind: "theme",
+      name: "主题测试包",
+      description: "主题",
+      version: "1.0.0",
+      payload: { tokens: { "--background": "url(http://10.0.0.5/bg.png)" } },
+    };
+    expect(extractManifestUrls(theme)).toContain("http://10.0.0.5/bg.png");
+
+    const preset: PluginManifest = {
+      manifestVersion: 1,
+      kind: "workspace-preset",
+      name: "预设测试包",
+      description: "预设",
+      version: "1.0.0",
+      payload: {
+        boards: [
+          {
+            name: "主板",
+            widgets: [
+              { type: "link-card", colSpan: 1, rowSpan: 1, config: { link: "javascript:alert(1)", nested: { img: "https://cdn.example.com/a.png" } } },
+            ],
+          },
+        ],
+      },
+    };
+    const presetUrls = extractManifestUrls(preset);
+    expect(presetUrls).toContain("javascript:alert(1)");
+    expect(presetUrls).toContain("https://cdn.example.com/a.png");
+
+    const searchPack: PluginManifest = {
+      manifestVersion: 1,
+      kind: "search-pack",
+      name: "搜索测试包",
+      description: "搜索",
+      version: "1.0.0",
+      payload: {
+        engines: [
+          { name: "引擎甲", prefix: "a", searchUrl: "https://s.example.com/?q={q}", icon: "javascript:alert(1)" },
+        ],
+      },
+    };
+    const searchUrls = extractManifestUrls(searchPack);
+    expect(searchUrls).toContain("javascript:alert(1)");
+    expect(searchUrls.some((u) => u.includes("s.example.com"))).toBe(true);
+
+    const bundle: PluginManifest = {
+      manifestVersion: 1,
+      kind: "bundle",
+      name: "组合测试包",
+      description: "组合",
+      version: "1.0.0",
+      payload: { items: [{ slug: "some-plugin", kind: "site-pack" }] },
+    };
+    // bundle 成员是 slug 引用、无 URL 字段，不得误报
+    expect(extractManifestUrls(bundle)).toEqual([]);
+  });
+
+  it("theme token 里的私网 URL 触发 SSRF 红线驳回", async () => {
+    const theme: PluginManifest = {
+      manifestVersion: 1,
+      kind: "theme",
+      name: "私网主题测试包",
+      description: "主题 token 指向内网",
+      version: "1.0.0",
+      payload: { tokens: { "--background": "url(http://10.0.0.5/bg.png)" } },
+    };
+    const res = await evaluatePluginAudit(ctx, theme);
+    expect(res.decision).toBe("reject");
+    const ssrf = res.checks.find((c) => c.name.includes("内网穿透防护"));
+    expect(ssrf?.passed).toBe(false);
   }, SLOW_AUDIT_MS);
 });

@@ -1,13 +1,46 @@
 /**
  * 站点自治巡检与无感自愈 API 测试
  */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
+
+/**
+ * P0-4 同型修复后 apply(wayback) 由服务端实查 Availability API，
+ * 只认真有可用快照时才写入快照地址（客户端传的通配链接不再算证据）。
+ * 本文件测巡检/采纳的整体链路，故把 Availability 应答钉为「有快照」，
+ * 应答形状照搬官方 Availability API；无快照不改库由 wayback-heal.test.ts 覆盖。
+ */
+vi.mock("@navhub/ai", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@navhub/ai")>();
+  return {
+    ...actual,
+    guardedFetch: async (url: string, opts?: unknown) => {
+      if (url.startsWith("https://archive.org/wayback/available")) {
+        return {
+          status: 200,
+          body: JSON.stringify({
+            archived_snapshots: {
+              closest: {
+                available: true,
+                url: "http://web.archive.org/web/20260101000000/https://old-dead-repo-2026.org/tools",
+                timestamp: "20260101000000",
+                status: "200",
+              },
+            },
+          }),
+          headers: {},
+          finalUrl: url,
+        };
+      }
+      return (actual.guardedFetch as (u: string, o?: unknown) => Promise<unknown>)(url, opts);
+    },
+  };
+});
 
 let dir: string;
 let ctx: AppContext;
@@ -127,6 +160,9 @@ describe("站点自治巡检与无感自愈 API (/api/admin/audit/*)", () => {
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.ok).toBe(true);
+    // P0-4：写入的是服务端实查到的快照地址，并带验证证据
+    expect(body.healed).toBe(true);
+    expect(body.verification).toMatchObject({ kind: "wayback_snapshot", timestamp: "20260101000000" });
     expect(body.site.status).toBe("active");
     expect(body.site.url).toContain("web.archive.org");
 

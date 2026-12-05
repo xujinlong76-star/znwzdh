@@ -20,6 +20,14 @@ import { resolve } from 'node:path';
  *       - AC-3.3：切到 ai 工作区 → 短剧被过滤 → allCategoryIds=0、sortedCategories=0、
  *         allCategoriesHidden=false → 正好走 else 分支。
  *     用 14 分类基线做不到 AC-3.3（每个工作区都有命中，allCategoryIds 恒 >0）。
+ *  3. prod 栈下光把分片写进中枢还不够：首页是 ISR，E2E 又把存储读设为
+ *     revalidate=0，Next 在再生成时拒绝 no-store fetch 并抛 dynamic-usage
+ *     错误——旧适配器把它误判成「中枢不可达」跳闸，页面恒 degraded
+ *     （2026-12-05 AC-3.2/3.3 必败）。适配器现已把 revalidate=0 的
+ *     可缓存读改为首发 1 秒 Data Cache（纯 no-store 的 catch 重试救不回，
+ *     Next 已记录动态 bailout）；seedNavigation 写完后还会轮询首页 HTML，
+ *     直到播种分类真的出现在 Web 渲染里才放行测试，避免「中枢有数、页面
+ *     还停在旧快照」时断言竞态失败。
  */
 
 const MOBILE = { width: 390, height: 844 } as const;
@@ -78,7 +86,8 @@ async function seedNavigation(req: APIRequestContext) {
     kind: 'navhub-navigation-cat',
     sourceVersion: SHARD_VERSION,
     categoryId: SHORT_DRAMA_ID,
-    page: 0,
+    // 页码口径与中枢派生一致（1 起）；读侧只校验是数字，但播种数据不该自带假值
+    page: 1,
     pageCount: 1,
     category: cat,
   };
@@ -105,6 +114,40 @@ async function seedNavigation(req: APIRequestContext) {
   const back = await req.get(`${base}/api/storage?path=${encodeURIComponent(INDEX_PATH)}`);
   expect(back.status()).toBe(200);
   expect(await back.text()).toContain('navhub-navigation-index');
+  const backShard = await req.get(
+    `${base}/api/storage?path=${encodeURIComponent(shardPath(SHORT_DRAMA_ID))}`,
+  );
+  expect(backShard.status()).toBe(200);
+  expect(await backShard.text()).toContain('navhub-navigation-cat');
+
+  // Web 可见性自证：中枢有数不等于首页渲染到了。prod ISR 首页可能还停在
+  // 播种前的旧快照（或旧适配器在 dynamic-usage 上跳闸回退基线），必须
+  // 轮询首页 HTML 直到播种分类出现且 degraded 横幅消失，才算播种完成。
+  const webPort = Number(process.env.NAVHUB_WEB_PORT || 3000);
+  const homeUrl = `http://127.0.0.1:${webPort}/`;
+  const deadline = Date.now() + 60_000;
+  let homeHtml = '';
+  for (;;) {
+    const home = await req.get(homeUrl);
+    homeHtml = await home.text();
+    if (
+      home.status() === 200 &&
+      homeHtml.includes(`id="${SHORT_DRAMA_ID}"`) &&
+      !homeHtml.includes('导航数据暂时取不到')
+    ) {
+      break;
+    }
+    if (Date.now() >= deadline) break;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  expect(
+    homeHtml.includes(`id="${SHORT_DRAMA_ID}"`),
+    '播种后 60 秒内首页 HTML 仍未出现短剧分类 section（Web 未读到播种分片）',
+  ).toBe(true);
+  expect(
+    homeHtml.includes('导航数据暂时取不到'),
+    '播种后首页仍是 degraded 态（导航读仍在回退构建期基线）',
+  ).toBe(false);
 
   seeded = true;
 }

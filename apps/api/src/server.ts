@@ -41,7 +41,13 @@ import {
   type RouteScope,
 } from "./auth.ts";
 import { healthRoutes } from "./routes/health.ts";
-import { identityOf, hasCrossIdentityBody, isUserDomainWritePath } from "./routes/shared.ts";
+import {
+  identityOf,
+  hasCrossIdentityBody,
+  isUserDomainWritePath,
+  userDomainWriteAllowed,
+  userDomainWritePolicyFor,
+} from "./routes/shared.ts";
 import { verifyIdentityHeaders } from "./identity-signature.ts";
 import { searchRoutes } from "./routes/search.ts";
 import { siteRoutes } from "./routes/sites.ts";
@@ -878,6 +884,44 @@ export async function buildServer(ctx: AppContext) {
     void ctx.repo.touchApiToken(record.id).catch(() => {
       // 尽力而为的附带操作：失败不影响主流程。
     });
+  });
+
+  /**
+   * 用户域写面统一门禁（P0-3）：scope=public 的用户域写路由（crdt/
+   * workspaces/ai-config/news/compare-snapshots/插件 p3·p4）此前只靠
+   * handler 里的 identityTrusted 把关，而只读个人令牌同样可信——持
+   * read 令牌即可写入。按 shared.ts 的 USER_DOMAIN_WRITE_POLICY 策略表
+   * 在 onRequest 统一拦截：个人令牌缺 write/admin（favorites 域另算）
+   * 一律 403。会话/BFF/签名身份无 ownerIdentity，恒放行（与 handler
+   * 内 userDomainWriteAllowed 同口径）。
+   *
+   * 放在 onRequest 而非 preHandler：坏 JSON 在 body 解析阶段就会 400，
+   * preHandler 来不及拒绝，会把授权失败伪装成参数错误（与 me 插件
+   * 级门禁同一理由）。必须 return Reply 停链，裸 send 不停处理器。
+   */
+  app.addHook("onRequest", async (req, reply) => {
+    const domain = userDomainWritePolicyFor(req.method, req.routeOptions?.url);
+    if (!domain) return;
+    if (userDomainWriteAllowed(req as never, domain)) return;
+    const auth = (req as { auth?: { scopes?: string[]; tokenId?: string; actor?: string } }).auth;
+    const scopes = auth?.scopes ?? [];
+    const favoritesOnly =
+      scopes.includes("favorites") && !scopes.includes("write") && !scopes.includes("admin");
+    void ctx.repo
+      .audit({
+        ip: req.ip,
+        actor: auth?.actor ?? "anonymous",
+        actorKind: "user",
+        action: "auth.readonly_token_write_denied",
+        target: auth?.tokenId,
+        diff: { path: req.url, method: req.method, domain },
+      })
+      .catch(() => {
+        // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
+      });
+    return reply
+      .code(403)
+      .send({ error: favoritesOnly ? "当前令牌仅可写收藏，无法执行该操作" : "当前令牌为只读，无法执行写操作" });
   });
 
   /**

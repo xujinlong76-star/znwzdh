@@ -491,6 +491,76 @@ export function userDomainWriteAllowed(
 }
 
 /**
+ * 用户域写路由策略表（P0-3）：scope=public 的用户域写路由在此登记
+ * 「方法 + 路由模式 → 写域」，server.ts 的统一 onRequest 门禁按表拦截
+ * 只读个人令牌（403）。此前这些路由只靠 identityTrusted 把关，而只读
+ * 个人令牌同样可信，持 read 令牌即可写入（crdt/workspaces/ai-config/
+ * news/compare-snapshots/插件 p3·p4）。
+ *
+ * 新增用户域写路由必须同步登记本表；守卫测试枚举路由表逐条核对
+ * （apps/api/test/readonly-token-write-gate.test.ts），漏登记即红。
+ * favorites 域路由（/api/favorites 等）由 handler 内同口径守卫覆盖，
+ * 不重复登记；/api/me/* 由 me 插件级 onRequest 覆盖。
+ */
+export const USER_DOMAIN_WRITE_POLICY: ReadonlyMap<string, UserDomainWriteScope> = new Map([
+  // CRDT 同步
+  ["POST /api/crdt/sync", "write"],
+  ["DELETE /api/crdt/sync", "write"],
+  // 工作区
+  ["POST /api/workspaces", "write"],
+  ["PATCH /api/workspaces/:id", "write"],
+  ["DELETE /api/workspaces/:id", "write"],
+  ["POST /api/workspaces/:id/members", "write"],
+  ["DELETE /api/workspaces/:id/members/:userId", "write"],
+  // 个人 AI 配置（test/chat/generate 是用量面，由身份+配额治理，不在此表）
+  ["PUT /api/user/ai/config", "write"],
+  ["DELETE /api/user/ai/config", "write"],
+  // 快讯投稿
+  ["POST /api/news", "write"],
+  // 对照快照与分享（全仓枚举补齐：share 改/删、价格写、本站验证触发）
+  ["POST /api/compare/snapshots", "write"],
+  ["POST /api/compare/snapshots/:id/publish", "write"],
+  ["PATCH /api/compare/shares/:slug", "write"],
+  ["DELETE /api/compare/shares/:slug", "write"],
+  ["POST /api/sites/:id/price", "write"],
+  ["DELETE /api/sites/:id/price", "write"],
+  ["POST /api/sites/:id/verify", "write"],
+  // 插件 p3：评价与提交/审计
+  ["POST /api/plugins/:slug/reviews", "write"],
+  ["DELETE /api/plugins/:slug/reviews/:id", "write"],
+  ["POST /api/plugins/:slug/reviews/:id/report", "write"],
+  ["POST /api/plugins/:slug/reviews/:id/reply", "write"],
+  ["POST /api/plugins/:slug/reviews/:id/helpful", "write"],
+  ["POST /api/plugins", "write"],
+  ["POST /api/plugins/:slug/ai-audit", "write"],
+  ["POST /api/plugins/pre-audit", "write"],
+  ["POST /api/plugins/auto-fix", "write"],
+  // 插件 p4：版本与参与（admin 段由 scope 门禁覆盖，不在此表）
+  ["POST /api/plugins/:slug/versions", "write"],
+  ["POST /api/plugins/:slug/install", "write"],
+  ["POST /api/plugins/:slug/rollback", "write"],
+  ["DELETE /api/plugins/:slug/install", "write"],
+  ["POST /api/plugins/:slug/uninstall", "write"],
+  ["POST /api/plugins/:slug/disable", "write"],
+  ["POST /api/plugins/:slug/enable", "write"],
+  ["POST /api/plugins/:slug/star", "write"],
+  ["DELETE /api/plugins/:slug/star", "write"],
+  ["POST /api/plugins/author/profile", "write"],
+  // 插件 p5 同类写面（举报落库、短链创建；taps 段为 admin scope 不在此表）
+  ["POST /api/plugins/:slug/report", "write"],
+  ["POST /api/shortlinks", "write"],
+]);
+
+/** 按方法+路由模式查用户域写策略；未登记返回 null（不拦截）。 */
+export function userDomainWritePolicyFor(
+  method: string,
+  routeUrl: string | undefined,
+): UserDomainWriteScope | null {
+  if (!routeUrl) return null;
+  return USER_DOMAIN_WRITE_POLICY.get(method.toUpperCase() + " " + routeUrl) ?? null;
+}
+
+/**
  * 判定请求身份是否可信：配了 identitySecret 全信，否则按令牌作用域判定。
  * @param ctx 应用上下文
  * @param req 请求

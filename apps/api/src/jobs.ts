@@ -827,8 +827,8 @@ export class JobRunner {
     this.taskRegistry.register("recompute_rank", async ({ run }) => {
       await this.runRecomputeRank(run);
     });
-    this.taskRegistry.register("refetch_metadata", async ({ payload }) => {
-      await this.runRefetch((payload ?? {}) as { siteId?: string; llm?: boolean });
+    this.taskRegistry.register("refetch_metadata", async ({ payload, run }) => {
+      await this.runRefetch((payload ?? {}) as { siteId?: string; llm?: boolean }, run);
     });
     this.taskRegistry.register("reindex", async ({ payload, run }) => {
       await this.runReindex((payload ?? {}) as { siteId?: string; vectors?: boolean }, run);
@@ -836,8 +836,8 @@ export class JobRunner {
     this.taskRegistry.register("site_self_healing", async ({ payload }) => {
       await this.runSiteSelfHealing((payload ?? {}) as { siteId?: string });
     });
-    this.taskRegistry.register("token_audit", async ({ payload }) => {
-      await this.runTokenAudit((payload ?? {}) as { expiringDays?: number; dormantDays?: number });
+    this.taskRegistry.register("token_audit", async ({ payload, run }) => {
+      await this.runTokenAudit((payload ?? {}) as { expiringDays?: number; dormantDays?: number }, run);
     });
     this.taskRegistry.register("purge_trash", async ({ payload }) => {
       await this.runPurgeTrash((payload ?? {}) as { olderThanDays?: number });
@@ -854,26 +854,26 @@ export class JobRunner {
     this.taskRegistry.register("plugin_url_health", async ({ run }) => {
       await this.runPluginUrlHealth(run);
     });
-    this.taskRegistry.register("user_data_audit", async () => {
-      await this.runUserDataAudit();
+    this.taskRegistry.register("user_data_audit", async ({ run }) => {
+      await this.runUserDataAudit(run);
     });
     this.taskRegistry.register("mcp_audit_reconciliation", async ({ payload }) => {
       await runMcpAuditReconciliation(this.ctx, (payload ?? {}) as { windowStart?: number; windowEnd?: number });
     });
-    this.taskRegistry.register("hotlist_refresh", async () => {
-      await this.runHotlistRefresh();
+    this.taskRegistry.register("hotlist_refresh", async ({ run }) => {
+      await this.runHotlistRefresh(run);
     });
-    this.taskRegistry.register("daily_brief", async () => {
-      await this.runDailyBrief();
+    this.taskRegistry.register("daily_brief", async ({ run }) => {
+      await this.runDailyBrief(run);
     });
-    this.taskRegistry.register("drama_update_check", async () => {
-      await this.runDramaUpdateCheck();
+    this.taskRegistry.register("drama_update_check", async ({ run }) => {
+      await this.runDramaUpdateCheck(run);
     });
-    this.taskRegistry.register("drama_calendar_refresh", async () => {
-      await this.runDramaCalendarRefresh();
+    this.taskRegistry.register("drama_calendar_refresh", async ({ run }) => {
+      await this.runDramaCalendarRefresh(run);
     });
-    this.taskRegistry.register("drama_rankings_refresh", async () => {
-      await this.runDramaRankingsRefresh();
+    this.taskRegistry.register("drama_rankings_refresh", async ({ run }) => {
+      await this.runDramaRankingsRefresh(run);
     });
     this.taskRegistry.register("backup_restore", async ({ payload, run }) => {
       // jobId 由 Runner 通过执行句柄注入而不是放在 payload 里：入队时还拿不到 id
@@ -1829,8 +1829,8 @@ export class JobRunner {
   // 判定逻辑只保留 health-check.task.ts 一处。
 
   /** 元数据刷新：默认只用启发式（不烧 LLM）；payload.llm=true 才走 LLM（委派给 tasks/metadata-refetch.task.ts） */
-  private async runRefetch(payload: { siteId?: string; llm?: boolean }): Promise<void> {
-    return handleRefetchMetadata(this.ctx, payload);
+  private async runRefetch(payload: { siteId?: string; llm?: boolean }, run?: JobRunHandle): Promise<void> {
+    return handleRefetchMetadata(this.ctx, payload, run);
   }
 
   /** 重算热度分：近 7 天点击 + 近 7 天收藏 − 年龄惩罚（委派给 tasks/rank-recompute.task.ts） */
@@ -1839,30 +1839,30 @@ export class JobRunner {
   }
 
   // 热榜刷新：委派给 tasks/hotlist-refresh.task.ts
-  private async runHotlistRefresh(): Promise<void> {
-    return handleHotlistRefresh(this.ctx);
+  private async runHotlistRefresh(run?: JobRunHandle): Promise<void> {
+    return handleHotlistRefresh(this.ctx, run);
   }
 
   // 每日简报组版：委派给 tasks/daily-brief.task.ts
-  private async runDailyBrief(): Promise<void> {
-    return handleDailyBrief(this.ctx);
+  private async runDailyBrief(run?: JobRunHandle): Promise<void> {
+    return handleDailyBrief(this.ctx, { run });
   }
 
   // 短剧新集检查：委派给 tasks/drama-check.task.ts
-  private async runDramaUpdateCheck(): Promise<void> {
-    return handleDramaUpdateCheck(this.ctx);
+  private async runDramaUpdateCheck(run?: JobRunHandle): Promise<void> {
+    return handleDramaUpdateCheck(this.ctx, { run });
   }
 
   // 短剧开播日历刷新：委派给 tasks/drama-calendar.task.ts，结果由 handler 内部落库
-  private async runDramaCalendarRefresh(): Promise<void> {
+  private async runDramaCalendarRefresh(run?: JobRunHandle): Promise<void> {
     // 任务只负责跑一轮并把结果记进事件流；summary 由 handler 内部落库，调用方不消费。
-    await handleDramaCalendarRefresh(this.ctx);
+    await handleDramaCalendarRefresh(this.ctx, { run });
   }
 
   // 短剧真榜单刷新：委派给 tasks/drama-rankings.task.ts，结果由 handler 内部落库
-  private async runDramaRankingsRefresh(): Promise<void> {
+  private async runDramaRankingsRefresh(run?: JobRunHandle): Promise<void> {
     // 与 runDramaCalendarRefresh 同口径：summary 由 handler 内部落库，调用方不消费。
-    await handleDramaRankingsRefresh(this.ctx);
+    await handleDramaRankingsRefresh(this.ctx, { run });
   }
 
   /**
@@ -2096,7 +2096,7 @@ export class JobRunner {
    * 解决痛点：凭据过期与泄露往往是静默发生的，运维不可能天天盯列表。
    * 定期运行 token_audit 可以在凭据失效前预警、在僵尸凭据存在时提醒吊销。
    */
-  private async runTokenAudit(options: { expiringDays?: number; dormantDays?: number } = {}): Promise<void> {
+  private async runTokenAudit(options: { expiringDays?: number; dormantDays?: number } = {}, run?: JobRunHandle): Promise<void> {
     const tokens = await this.ctx.repo.listApiTokens();
     const now = Date.now();
     const DAY = 86_400_000;
@@ -2108,6 +2108,8 @@ export class JobRunner {
     const dormant: string[] = [];
 
     for (const t of tokens) {
+      // 停手边界：令牌量大时逐条查信号零成本，停机不把整表扫完才收手
+      if (run?.shouldStop()) return;
       if (t.revokedAt != null) continue; // 已吊销的不重复告警
       if (t.expiresAt != null) {
         if (t.expiresAt <= now) {
@@ -2489,7 +2491,9 @@ export class JobRunner {
    * 同源；批量同步通道按设计允许站点缺失行（本地 href 兜底渲染），这里是把它们
    * 从「静默存在」变成「可被看见」。
    */
-  private async runUserDataAudit(): Promise<void> {
+  private async runUserDataAudit(run?: JobRunHandle): Promise<void> {
+    // 阶段边界停手：本审计是只读报告，停机时直接收手、不落半份报告
+    if (run?.shouldStop()) return;
     const danglingFolderRefs = Number(
       (
         await this.ctx.repo.raw(
@@ -2504,6 +2508,7 @@ export class JobRunner {
         )
       )[0]?.c ?? 0,
     );
+    if (run?.shouldStop()) return;
     const summary: Record<string, number | string> = { danglingFolderRefs, favoritesMissingSite };
 
     /**

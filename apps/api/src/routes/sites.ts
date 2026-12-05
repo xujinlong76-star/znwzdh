@@ -1000,7 +1000,17 @@ ${peerContext}
               bestSlug = slug;
             }
           }
-          return { id: it.id, categorySlug: bestScore >= 3 ? bestSlug : "", description: "", tags: [] as string[] };
+          // 置信度分档供前端决定是否自动采纳：文件夹精确命中/多信号叠加为 high，
+          // 单信号命中为 medium，无命中如实 none 且 slug 留空（不编造）。
+          const confidence = bestScore >= 5 ? "high" : bestScore >= 3 ? "medium" : "none";
+          return {
+            id: it.id,
+            categorySlug: confidence === "none" ? "" : bestSlug,
+            description: "",
+            tags: [] as string[],
+            source: "local" as const,
+            confidence,
+          };
         });
       const localFallback = (reason: string) => {
         req.log.warn({ reason }, "AI 批量书签归类不可用，走本地规则兜底");
@@ -1080,15 +1090,27 @@ ${bookmarkLines}
           })
           .filter((r) => r.id);
 
-        // AI 漏答的条目用本地规则补齐：整单不因个别条目缺失而丢结果，
-        // 补齐发生时如实标 fallback（前端可提示用户复核这批）。
-        const answered = new Set(normalized.map((r) => r.id));
-        const filled = classifyLocally().filter((r) => !answered.has(r.id));
+        // 合并口径（来源标注到条目级，前端可按来源决定采纳策略）：
+        //   - AI 给出合法 slug → source:"ai"，原样采纳；
+        //   - AI 漏答该条目，或 slug 经模糊修正后仍为空 → 本地规则补 slug，
+        //     source:"local"（AI 的 description/tags 若有则保留）；
+        //   - 任一条目用了本地结果 → 响应级 fallback:true，如实告知整批含兜底。
+        const localById = new Map(classifyLocally().map((r) => [r.id, r]));
+        let usedLocal = false;
+        const merged = items.map((it) => {
+          const ai = normalized.find((r) => r.id === it.id);
+          if (ai && ai.categorySlug) return { ...ai, source: "ai" as const };
+          const local = localById.get(it.id)!;
+          usedLocal = true;
+          return ai
+            ? { ...local, description: ai.description || local.description, tags: ai.tags.length > 0 ? ai.tags : local.tags }
+            : local;
+        });
         return {
           success: true,
-          results: [...normalized, ...filled],
+          results: merged,
           model: res.model,
-          ...(filled.length > 0 ? { fallback: true } : {}),
+          ...(usedLocal ? { fallback: true } : {}),
           latencyMs: res.latencyMs,
         };
       } catch (err) {

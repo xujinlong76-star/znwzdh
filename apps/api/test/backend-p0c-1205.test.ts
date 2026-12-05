@@ -36,7 +36,7 @@ let ctx: AppContext;
 let app: Awaited<ReturnType<typeof buildServer>>;
 
 /** 模型桩开关：ok = 正常回 JSON；fail = 模拟模型端点故障 */
-let llmMode: "ok" | "fail" = "ok";
+let llmMode: "ok" | "fail" | "empty" = "ok";
 let generations = 0;
 
 const signedHeaders = (identity: string) => ({
@@ -84,6 +84,12 @@ beforeAll(async () => {
       });
     }
     generations += 1;
+    if (llmMode === "empty") {
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: JSON.stringify({ results: [] }) } }], usage: { total_tokens: 5 } }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
     const content = JSON.stringify({
       recipeType: "coding_tech",
       envTemplate: `第${generations}次生成的脚手架`,
@@ -229,7 +235,10 @@ describe("P0-6③ batch-classify 本地规则真兜底", () => {
       const r1 = body.results.find((r: { id: string }) => r.id === "bm-1");
       const r2 = body.results.find((r: { id: string }) => r.id === "bm-2");
       expect(r1.categorySlug).toBe("ai-tools"); // 本地规则：文件夹/标题命中类目标签
+      expect(r1.source).toBe("local");
+      expect(r1.confidence).toBe("high"); // 文件夹精确命中 + 标题命中多信号叠加
       expect(r2.categorySlug).toBe(""); // 无命中如实留空，不编造
+      expect(r2.confidence).toBe("none");
     } finally {
       llmMode = "ok";
     }
@@ -274,6 +283,142 @@ describe("P0-6④ 导出/导入往返（pluginSlug 统一）", () => {
     });
     expect(res.statusCode).toBe(200);
     expect(res.json().reviewsSkippedMissing).toBe(1);
+  });
+});
+
+
+describe("P0-5 深化：不合作 handler 的停机语义", () => {
+  it("handler 不响应信号时 drain 超时释放租约，新 Runner 可接管；handler 结算后行收 cancelled 不留僵尸", async () => {
+    await ctx.repo.run("DELETE FROM jobs WHERE status IN ('pending', 'retrying', 'running', 'cancelling')");
+    const runner = new JobRunner(ctx, {});
+    let started = false;
+    runner.taskRegistry.register("token_audit", async () => {
+      started = true;
+      // 不合作 handler：完全不看信号，睡满 3 秒（模拟卡在无超时等待的旧 handler）
+      await new Promise((r) => setTimeout(r, 3000));
+    });
+    const jobId = await ctx.repo.enqueueJob("token_audit", {});
+    const ticking = runner.tick();
+    for (let i = 0; i < 200 && !started; i++) await new Promise((r) => setTimeout(r, 25));
+    expect(started).toBe(true);
+
+    runner.stop();
+    const t0 = Date.now();
+    await runner.drain(400);
+    const drainMs = Date.now() - t0;
+    expect(drainMs).toBeLessThan(2500); // drain 按超时返回，不等 handler 睡满
+
+    // 租约已释放：新 Runner 立即可跑（旧租约未释放时 tick 会 skipped）
+    const runner2 = new JobRunner(ctx, {});
+    const res = await runner2.tick();
+    expect(res.skipped).toBe(false);
+
+    // handler 结算后收尾：行收 cancelled，不停在 running/cancelling
+    await ticking;
+    for (let i = 0; i < 40; i++) {
+      const rows = await ctx.repo.raw("SELECT status FROM jobs WHERE id = ?", [jobId]);
+      if (rows[0]?.status === "cancelled") break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const rows = await ctx.repo.raw("SELECT status FROM jobs WHERE id = ?", [jobId]);
+    expect(rows[0]?.status).toBe("cancelled");
+    const zombies = await ctx.repo.raw("SELECT COUNT(*) AS c FROM jobs WHERE status IN ('running', 'cancelling')");
+    expect(Number(zombies[0]?.c)).toBe(0);
+  }, 30_000);
+
+  it("抓取型任务在停手边界收手：drama-check 不开新抓取、rankings 未开始榜单记停机中止", async () => {
+    const { handleDramaUpdateCheck } = await import("../src/jobs/tasks/drama-check.task.ts");
+    const { handleDramaRankingsRefresh } = await import("../src/jobs/tasks/drama-rankings.task.ts");
+    let fetches = 0;
+    const fetchImpl = (async () => {
+      fetches += 1;
+      return { status: 200, body: "<html></html>" };
+    }) as never;
+    const run = { shouldStop: () => true, signal: AbortSignal.abort(), jobId: "t", runToken: "t", kind: "drama_update_check", deadlineAt: 0 } as never;
+    await handleDramaUpdateCheck(ctx, {
+      fetchImpl,
+      run,
+      dramas: [{ platformSiteId: "s1", title: "测试剧", check: { kind: "ranking", url: "https://example.com/list" } } as never],
+    });
+    expect(fetches).toBe(0);
+    const summary = await handleDramaRankingsRefresh(ctx, { fetchImpl, run });
+    expect(fetches).toBe(0);
+    expect(summary.ok).toBe(false);
+    expect(Object.values(summary.lists).every((l) => l.error === "停机中止，未开始抓取")).toBe(true);
+  });
+});
+
+describe("P0-6③ 深化：AI 空答合并口径", () => {
+  it("AI 返回空 results 时全部条目本地补齐并标 source=local", async () => {
+    llmMode = "empty";
+    try {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/sites/batch-classify",
+        payload: {
+          items: [{ id: "bm-9", title: "AI 工具导航站", url: "https://ai-tools.example.com", folder: "AI 工具" }],
+        },
+      });
+      expect(res.statusCode).toBe(200);
+      const body = res.json();
+      expect(body.fallback).toBe(true);
+      expect(body.results[0].categorySlug).toBe("ai-tools");
+      expect(body.results[0].source).toBe("local");
+    } finally {
+      llmMode = "ok";
+    }
+  });
+});
+
+describe("P0-6④ 深化：导出→导入真实往返", () => {
+  it("真实导出包（含评价/星标）导回：已安装用户评价恢复，未安装用户如实跳过，均不 400", async () => {
+    const canonical = await ctx.repo.resolveIdentity(USER);
+    const plugin = await ctx.repo.createPlugin(
+      {
+        manifest: {
+          manifestVersion: 1,
+          kind: "site-pack",
+          name: "P0C 往返测试包",
+          description: "往返测试用站点包",
+          author: "P0C",
+          version: "1.0.0",
+          payload: {
+            categories: [{ title: "P0C 类目" }],
+            sites: [{ title: "示例站", url: "https://roundtrip.example.com", description: "示例", category: "P0C 类目", tags: [] }],
+          },
+        } as never,
+        author: "P0C",
+        ownerIdentity: "p0c-author",
+        source: "user",
+        status: "published",
+      },
+      { actor: "p0c-author" },
+    );
+    await ctx.repo.installPlugin(plugin.slug, canonical);
+    await ctx.repo.createPluginReview(plugin.slug, canonical, { rating: 5, title: "往返好评", content: "导出后应能导回" });
+    await ctx.repo.starPlugin(plugin.slug, canonical);
+
+    const exp = await app.inject({ method: "GET", url: "/api/me/export", headers: signedHeaders(USER) });
+    expect(exp.statusCode).toBe(200);
+    const backup = exp.json();
+    expect(backup.pluginReviews[0].pluginSlug).toBe(plugin.slug); // 导出侧字段名实证
+
+    // 同用户导回：评价 upsert 恢复、星标重复跳过
+    const imp = await app.inject({ method: "POST", url: "/api/me/import", headers: signedHeaders(USER), payload: backup });
+    expect(imp.statusCode).toBe(200);
+    expect(imp.json().reviewsImported).toBe(1);
+    expect(imp.json().starsSkippedDuplicate).toBe(1);
+
+    // 未安装该插件的新用户导回：评价按门禁跳过、星标可恢复，不整单 400
+    const imp2 = await app.inject({
+      method: "POST",
+      url: "/api/me/import",
+      headers: signedHeaders("github:u-p0c-new"),
+      payload: backup,
+    });
+    expect(imp2.statusCode).toBe(200);
+    expect(imp2.json().reviewsSkippedNotInstalled).toBe(1);
+    expect(imp2.json().starsImported).toBe(1);
   });
 });
 

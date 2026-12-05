@@ -130,7 +130,7 @@ const e2eServerEnv = {
 export default defineConfig({
   testDir: './e2e',
   globalSetup: './e2e/global-setup.ts',
-  timeout: 180_000,
+  timeout: 120_000,
   expect: {
     timeout: 15_000,
   },
@@ -149,7 +149,7 @@ export default defineConfig({
   // NAVHUB_E2E_WORKERS 可覆盖（量测与排障用）。
   // CI worker 4（原 3）：同上两轮超时实测后提速；四分片 workflow 补丁等
   // workflow 权限令牌（verify-logs/e2e-speedup-1205/workflow-fallback.patch）。
-  workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 4 : 1)),
+  workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 6 : 1)),
   reporter: isCI
     ? [['github'], ['html', { open: 'never' }]]
     : [['list'], ['html', { open: 'on-failure' }]],

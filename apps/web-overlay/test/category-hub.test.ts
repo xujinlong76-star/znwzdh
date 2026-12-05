@@ -1,8 +1,48 @@
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { categoryDisplayName, type HubCategory } from '../src/lib/server/categories'
+import {
+  categoryPageName,
+  categoryPageTotal,
+  loadCategoryPage,
+} from '../src/app/category/[slug]/category-board'
+
+/**
+ * 旧短码别名 sd1 → short-drama 的行为测试（2026-12-05）：中枢只认真实 slug，
+ * 这里把 hub 层 mock 掉，只验 overlay 的别名解析与达标判定。
+ * 夹具按巡检实测取：短剧分类 reg-short-drama / short-drama，11 站存活。
+ */
+const requestedHubUrls = vi.hoisted(() => [] as string[])
+vi.mock('@/lib/server/hub', () => ({
+  hubGet: vi.fn(async (url: string): Promise<unknown> => {
+    requestedHubUrls.push(url)
+    if (url === '/api/categories') {
+      return [
+        { id: 'reg-short-drama', slug: 'short-drama', title: '短剧', enabled: true },
+        { id: 'reg-ai', slug: 'ai-tools', title: 'AI 工具', enabled: true },
+      ]
+    }
+    if (url === '/api/categories/counts') {
+      return { counts: [{ categoryId: 'reg-short-drama', sites: 11 }] }
+    }
+    if (url.startsWith('/api/search')) {
+      return {
+        hits: Array.from({ length: 11 }, (_, i) => ({
+          site: { id: `short-drama-site-${i + 1}`, title: `短剧站${i + 1}`, status: 'active' },
+        })),
+        hasMore: false,
+      }
+    }
+    return null
+  }),
+  hubGetProbe: vi.fn(async () => ({ status: 'failed' as const })),
+}))
+
+afterAll(() => {
+  vi.resetModules()
+})
 
 /**
  * 分类 hub 的结构锁（2026-10-21，2026-10-22 补 slug 路由与新树层级口径）。
@@ -177,5 +217,44 @@ describe('categoryDisplayName', () => {
 
   it('不同名分类保持原样', () => {
     expect(categoryDisplayName(cats[4]!, cats)).toBe('设计')
+  })
+})
+
+describe('旧短码别名 sd1 → short-drama', () => {
+  it('/category/sd1 解析到短剧分类：200 的判定条件齐备（分类在 + 达标）', async () => {
+    const data = await loadCategoryPage('sd1', 1)
+    expect(data.category?.id).toBe('reg-short-drama')
+    expect(data.category?.slug).toBe('short-drama')
+    expect(data.qualifies).toBe(true)
+    // 标题就是页面 <title> 与 H1 的来源：短剧名 + 11 站实算总数
+    expect(categoryPageName(data)).toBe('短剧')
+    expect(categoryPageTotal(data)).toBe(11)
+  })
+
+  it('别名在查库前已解析：中枢收到的 categoryId 是 short-drama 而不是 sd1', async () => {
+    requestedHubUrls.length = 0
+    await loadCategoryPage('sd1', 1)
+    const searchUrl = requestedHubUrls.find((u) => u.startsWith('/api/search'))
+    expect(searchUrl).toContain('categoryId=short-drama')
+    expect(searchUrl).not.toContain('categoryId=sd1')
+  })
+
+  it('对照组：现行 slug short-drama 与 sd1 解析到同一分类', async () => {
+    const viaAlias = await loadCategoryPage('sd1', 1)
+    const viaSlug = await loadCategoryPage('short-drama', 1)
+    expect(viaAlias.category?.id).toBe(viaSlug.category?.id)
+    expect(categoryPageTotal(viaAlias)).toBe(categoryPageTotal(viaSlug))
+  })
+
+  it('未知短码仍 miss，不被别名表误收', async () => {
+    const data = await loadCategoryPage('sd99-no-such', 1)
+    expect(data.category).toBeNull()
+  })
+
+  it('别名走共享解析器：board 不自带副本，改一处即全站生效', () => {
+    const board = overlayFile(BOARD)
+    expect(board).toContain('resolveCategoryAliasRef')
+    expect(board).toContain("from '@/lib/seo/category-url'")
+    expect(board).not.toMatch(/function resolveCategoryAliasRef/)
   })
 })

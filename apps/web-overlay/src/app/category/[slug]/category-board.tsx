@@ -21,7 +21,7 @@ import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
 import { safeHref } from '@/lib/safe-url'
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
 import { maxReachableCategoryPage } from '@/lib/seo/category-pagination'
-import { categoryHref, categoryUrlKey } from '@/lib/seo/category-url'
+import { categoryHref, categoryUrlKey, resolveCategoryAliasRef } from '@/lib/seo/category-url'
 import { tagSlug } from '@/lib/seo/tag-slug'
 import {
   MARKETPLACE_CATEGORIES_PATH,
@@ -92,10 +92,6 @@ function categorySortRank(c: HubCategory): number {
 }
 
 /** ref 既可能是 slug，也可能是还没被 301 干净的 uuid（历史行甚至没有 slug） */
-function resolveCategoryAliasRef(ref: string): string {
-  return ref === 'duanju' ? 'short-drama' : ref
-}
-
 function matchCategory<T extends { id: string; slug?: string | null; enabled?: boolean }>(
   categories: T[] | null,
   ref: string,

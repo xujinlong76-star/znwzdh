@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi, afterAll } from 'vitest'
 import {
   extractWbiKey,
   getMixinKey,
@@ -108,6 +108,12 @@ vi.mock('@/lib/ssrf-guard', async (importOriginal) => {
 
 const REAL_IMG = 'https://i0.hdslb.com/bfs/wbi/7cd084941338484aae1ad9425b84077c.png'
 const REAL_SUB = 'https://i0.hdslb.com/bfs/wbi/4932caff0ff746eab6f01bf08b70ac45.png'
+
+// mock 卫生兜底：isolate:false 下同 worker 的后续文件会看到本文件留下的
+// 跨模块 mock 与 process.env 改写，这里统一清掉。
+afterAll(() => {
+  vi.resetModules();
+});
 
 describe('extractWbiKey', () => {
   it('从 wbi_img 的 URL 里取出文件名主干', () => {

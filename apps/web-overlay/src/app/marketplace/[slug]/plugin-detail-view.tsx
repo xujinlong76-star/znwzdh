@@ -411,7 +411,7 @@ export default function PluginDetailView({
   if (loading) {
     return (
       <Container as="main" id="main-content">
-        <div className="py-10 space-y-6 animate-pulse">
+        <div className="min-h-[480px] py-10 space-y-6 animate-pulse">
           <div className="h-4 w-32 bg-muted/60 rounded-md" />
           <div className="h-32 bg-muted/30 rounded-3xl border border-border/40" />
           <div className="h-64 bg-muted/20 rounded-2xl border border-border/30" />
@@ -427,7 +427,7 @@ export default function PluginDetailView({
     if (notice) {
       return (
         <Container as="main" id="main-content">
-          <div className="py-10 space-y-6 max-w-2xl mx-auto">
+          <div className="min-h-[480px] py-10 space-y-6 max-w-2xl mx-auto">
             <HubDegradedNotice notice={notice} onRetry={() => void loadDetail()} />
             <p className="text-xs text-muted-foreground text-center leading-relaxed">
               未能加载插件详情，可能是网络或中枢服务问题；重试后仍失败请稍后再来。
@@ -447,11 +447,11 @@ export default function PluginDetailView({
     }
     return (
       <Container as="main" id="main-content">
-        <div className="py-16 text-center space-y-4 max-w-md mx-auto">
+        <div className="flex min-h-[480px] flex-col items-center justify-center py-16 text-center space-y-4 max-w-md mx-auto">
           <div className="w-14 h-14 rounded-2xl bg-muted/60 border border-border/40 flex items-center justify-center mx-auto text-muted-foreground">
             <Info className="w-7 h-7" />
           </div>
-          <h2 className="text-lg font-semibold text-foreground">插件未上架或不存在</h2>
+          <h1 className="text-lg font-semibold text-foreground">插件未上架或不存在</h1>
           <p className="text-xs text-muted-foreground leading-relaxed">
             该插件可能尚未通过管理员审核、已被作者下架，或链接已失效。
           </p>

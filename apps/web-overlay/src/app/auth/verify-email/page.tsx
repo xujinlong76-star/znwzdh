@@ -75,8 +75,9 @@ function VerifyEmailInner() {
     <main id="main-content" className="min-h-screen w-full bg-background flex items-center justify-center p-4">
       <Card className="w-full max-w-[400px] border-border/70 shadow-lg backdrop-blur-sm">
         <CardHeader className="space-y-1 pb-4">
-          {/* 页级 h1（DS1204-A2）：CardTitle 渲染 h3，此前无 h1 */}
-          <h1 className="text-xl sm:text-2xl text-center font-bold leading-none tracking-tight">邮箱验证</h1>
+          {/* 页级 h1（DS1204-A2 + D 线 a11y）：sr-only h1 供读屏，视觉标题仍走 CardTitle */}
+          <h1 className="sr-only">邮箱验证</h1>
+          <CardTitle className="text-xl sm:text-2xl text-center font-bold tracking-tight">邮箱验证</CardTitle>
           <CardDescription className="text-center text-xs sm:text-sm">
             验证你的邮箱以激活山羊胡账号
           </CardDescription>
@@ -101,7 +102,7 @@ function VerifyEmailInner() {
               <p className="text-sm font-medium text-foreground">{message}</p>
               <Link
                 href="/auth/signin"
-                className="text-xs text-primary hover:underline"
+                className="inline-flex min-h-11 items-center px-2 text-xs text-primary hover:underline"
               >
                 返回登录
               </Link>
@@ -118,7 +119,7 @@ function VerifyEmailInner() {
         )}
         {phase === 'error' && (
           <CardFooter className="flex flex-col gap-2 pt-2 border-t border-border/50">
-            <Link href="/auth/forgot-password" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
+            <Link href="/auth/forgot-password" className="inline-flex min-h-6 items-center gap-1 py-1 text-xs text-muted-foreground hover:text-foreground">
               重新发送验证邮件
             </Link>
           </CardFooter>

@@ -126,10 +126,10 @@ export function LlmConfigFields({
       </div>
 
       {showEnabled && (
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex min-h-11 items-center gap-2 text-sm">
           <input
             type="checkbox"
-            className="h-4 w-4 rounded border-border-strong accent-[var(--primary)]"
+            className="h-6 w-6 rounded border-border-strong accent-[var(--primary)]"
             checked={value.enabled}
             disabled={disabled}
             onChange={(e) => set('enabled', e.target.checked)}
@@ -275,10 +275,10 @@ export function LlmConfigFields({
 
       {/* 深度思考：部分 OpenAI 兼容端点的 chat_template_kwargs.enable_thinking。
           默认开（复杂任务质量优先），关掉可显著省 token 与延迟。 */}
-      <label className="flex items-start gap-2 text-sm">
+      <label className="flex min-h-11 items-start gap-2 text-sm">
         <input
           type="checkbox"
-          className="mt-0.5 h-4 w-4 rounded border-border-strong accent-[var(--primary)]"
+          className="mt-0.5 h-6 w-6 rounded border-border-strong accent-[var(--primary)]"
           checked={value.thinking}
           disabled={disabled}
           onChange={(e) => set('thinking', e.target.checked)}
@@ -292,10 +292,10 @@ export function LlmConfigFields({
       </label>
 
       {showAllowPrivateNetwork && (
-        <label className="flex items-start gap-2 text-sm">
+        <label className="flex min-h-11 items-start gap-2 text-sm">
           <input
             type="checkbox"
-            className="mt-0.5 h-4 w-4 rounded border-border-strong accent-[var(--primary)]"
+            className="mt-0.5 h-6 w-6 rounded border-border-strong accent-[var(--primary)]"
             checked={value.allowPrivateNetwork}
             disabled={disabled}
             onChange={(e) => set('allowPrivateNetwork', e.target.checked)}

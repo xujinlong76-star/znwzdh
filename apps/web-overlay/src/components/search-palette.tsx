@@ -2095,7 +2095,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('open-spotlight'))}
-            className="hidden h-5 select-none items-center gap-0.5 rounded-md border border-border/50 bg-muted/60 px-1.5 font-mono text-xs font-semibold text-muted-foreground opacity-100 min-[1536px]:flex min-[1536px]:pointer-coarse:hidden shadow-2xs hover:bg-muted cursor-pointer"
+            className="hidden min-h-6 select-none items-center gap-0.5 rounded-md border border-border/50 bg-muted/60 px-1.5 font-mono text-xs font-semibold text-muted-foreground opacity-100 min-[1536px]:flex min-[1536px]:pointer-coarse:hidden shadow-2xs hover:bg-muted cursor-pointer"
             title={spotlightHotkeyHint(preferences.spotlightShortcut, modKey) + ' 呼出超级搜索（点击打开）'}
             aria-label="打开超级搜索"
           >
@@ -3267,7 +3267,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                     <button
                       type="button"
                       onClick={() => appendSyntaxOperator('@')}
-                      className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background px-2 py-0.5 hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
+                      className="inline-flex min-h-9 items-center gap-1 rounded-full border border-border/70 bg-background px-3 py-0.5 hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
                       title="只按类目限定，例如 @开发工具"
                     >
                       <kbd className="font-mono">@分类</kbd>
@@ -3276,7 +3276,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                     <button
                       type="button"
                       onClick={() => appendSyntaxOperator('#')}
-                      className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background px-2 py-0.5 hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
+                      className="inline-flex min-h-9 items-center gap-1 rounded-full border border-border/70 bg-background px-3 py-0.5 hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
                       title="在查询里用 #标签 限定范围"
                     >
                       <kbd className="font-mono">#标签</kbd>
@@ -3285,7 +3285,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                     <button
                       type="button"
                       onClick={() => appendSyntaxOperator('-')}
-                      className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background px-2 py-0.5 hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
+                      className="inline-flex min-h-9 items-center gap-1 rounded-full border border-border/70 bg-background px-3 py-0.5 hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
                       title="用 -词 把不想要的结果排除掉，例如 笔记 -广告"
                     >
                       <kbd className="font-mono">-词</kbd>

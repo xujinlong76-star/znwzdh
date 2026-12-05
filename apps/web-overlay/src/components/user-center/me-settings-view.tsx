@@ -66,7 +66,7 @@ export function MeSettingsView() {
   }
 
   return (
-    <Container as="main" id="main-content" className="space-y-5 pb-8 pt-3 sm:space-y-6 sm:pb-10 sm:pt-4">
+    <Container as="main" id="main-content" className="min-h-[100dvh] space-y-5 pb-8 pt-3 sm:space-y-6 sm:pb-10 sm:pt-4">
       <CenterPageHeader
         title="设置"
         icon={Settings2}
@@ -110,6 +110,9 @@ export function MeSettingsView() {
         </div>
       )}
 
+      {/* DS1204-D：状态区预留高度——loading 骨架(3 行)与 SettingsPanel 高度差
+          会把同容器内的页脚顶移（390px 实测 CLS 0.325）。 */}
+      <div className="min-h-[85vh]">
       {state === 'loading' && (
         <SectionState variant="loading" rows={3} loadingLabel="正在加载偏好设置" />
       )}
@@ -138,6 +141,7 @@ export function MeSettingsView() {
           onRestoreDefaults={() => void handleRestore()}
         />
       )}
+      </div>
 
       {busy && (
         <p className="flex items-center gap-2 text-[11px] text-muted-foreground" role="status">

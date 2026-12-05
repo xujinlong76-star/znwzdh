@@ -427,7 +427,7 @@
     '#xiaomaomao .xm-chat-btn{background:linear-gradient(135deg,#18181b,#18181b);background:var(--xm-accent);color:var(--xm-btn-ink);border:none;box-shadow:none}' +
     '#xiaomaomao .xm-chat-btn:hover{background:var(--xm-accent);box-shadow:none;opacity:.88}' +
     /* 收起唤出句柄（极简重构）：关闭小猫猫后不显示猫头像圆标，只在视口最右侧正中显示极简无边框 < 方向箭头 */
-    '#xiaomaomao .xm-tab{display:none;position:fixed;right:env(safe-area-inset-right,0px);top:50%;transform:translateY(-50%);width:24px;height:48px;border:none;background:transparent;color:var(--xm-ink-soft);opacity:.72;cursor:pointer;padding:0;box-shadow:none;align-items:center;justify-content:center;border-radius:6px 0 0 6px;transition:opacity .15s var(--xm-ease),color .15s var(--xm-ease),transform .15s var(--xm-ease)}' +
+    '#xiaomaomao .xm-tab{display:none;position:fixed;right:env(safe-area-inset-right,0px);top:50%;transform:translateY(-50%);width:28px;height:52px;border:none;background:transparent;color:var(--xm-ink-soft);opacity:.72;cursor:pointer;padding:0;box-shadow:none;align-items:center;justify-content:center;border-radius:6px 0 0 6px;transition:opacity .15s var(--xm-ease),color .15s var(--xm-ease),transform .15s var(--xm-ease)}' +
     '#xiaomaomao .xm-tab:hover{opacity:1;color:var(--xm-accent-deep);transform:translateY(-50%) translateX(-2px)}' +
     '#xiaomaomao .xm-tab svg{width:16px;height:16px;display:block;pointer-events:none}' +
     'html.dark #xiaomaomao .xm-tab{background:transparent;border:none;box-shadow:none}' +
@@ -620,7 +620,7 @@
     '#xiaomaomao .xm-input{min-height:36px}' +
     '@media (pointer:coarse){#xiaomaomao .xm-dock .xm-btn::after{inset:-6px}#xiaomaomao .xm-p-head .xm-hbtn::after{inset:-8px}#xiaomaomao .xm-sug{min-height:36px}}' +
     '@media (max-width:640px){#xiaomaomao .xm-input{font-size:16px;height:44px}#xiaomaomao .xm-send{height:44px;padding:0 18px}#xiaomaomao .xm-form{gap:8px}}' +
-    '@media (max-width:640px){#xiaomaomao{right:calc(6px + env(safe-area-inset-right,0px));bottom:calc(3.5rem + env(safe-area-inset-bottom,0px) + 32px)}#xiaomaomao .xm-main-col{width:88px}#xiaomaomao .xm-wrap{width:88px;height:88px}#xiaomaomao .xm-tab{width:40px;height:40px;padding:3px}#xiaomaomao .xm-mini-close{opacity:1}#xiaomaomao .xm-dock{gap:5px;padding:5px;bottom:calc(100% + 8px);width:auto}#xiaomaomao.xm-avoid-fab .xm-dock{bottom:10px;right:calc(100% + 10px)}#xiaomaomao.xm-avoid-fab .xm-bubble{bottom:10px;right:calc(100% + 10px)}#xiaomaomao .xm-dock .xm-btn{width:32px;height:32px}#xiaomaomao .xm-dock .xm-btn svg{width:18px;height:18px}#xiaomaomao .xm-bubble{max-width:min(220px,calc(100vw - 120px));font-size:12px}#xiaomaomao .xm-panel,#xiaomaomao .xm-game{position:fixed;left:12px;right:12px;width:auto;max-width:none;bottom:calc(68px + 88px + 10px + env(safe-area-inset-bottom,0px))}#xiaomaomao .xm-panel.xm-left,#xiaomaomao .xm-game.xm-left{left:12px;right:12px}#xiaomaomao .xm-panel{height:min(380px,48vh)}#xiaomaomao .xm-game{height:min(340px,44vh)}}' +
+    '@media (max-width:640px){#xiaomaomao{right:calc(6px + env(safe-area-inset-right,0px));bottom:calc(3.5rem + env(safe-area-inset-bottom,0px) + 32px)}#xiaomaomao .xm-main-col{width:88px}#xiaomaomao .xm-wrap{width:88px;height:88px}#xiaomaomao .xm-tab{width:40px;height:40px;padding:3px;right:calc(env(safe-area-inset-right,0px) + 8px)}#xiaomaomao .xm-mini-close{opacity:1}#xiaomaomao .xm-dock{gap:5px;padding:5px;bottom:calc(100% + 8px);width:auto}#xiaomaomao.xm-avoid-fab .xm-dock{bottom:10px;right:calc(100% + 10px)}#xiaomaomao.xm-avoid-fab .xm-bubble{bottom:10px;right:calc(100% + 10px)}#xiaomaomao .xm-dock .xm-btn{width:32px;height:32px}#xiaomaomao .xm-dock .xm-btn svg{width:18px;height:18px}#xiaomaomao .xm-bubble{max-width:min(220px,calc(100vw - 120px));font-size:12px}#xiaomaomao .xm-panel,#xiaomaomao .xm-game{position:fixed;left:12px;right:12px;width:auto;max-width:none;bottom:calc(68px + 88px + 10px + env(safe-area-inset-bottom,0px))}#xiaomaomao .xm-panel.xm-left,#xiaomaomao .xm-game.xm-left{left:12px;right:12px}#xiaomaomao .xm-panel{height:min(380px,48vh)}#xiaomaomao .xm-game{height:min(340px,44vh)}}' +
     /* P1-1：市场页窄屏自动收起态——根节点整体滑出视口右侧（transform 只写位移，
        不动 left/top、不覆盖用户拖动位置；圆标本体随根节点一起出视口，点按与包围盒都不再挡页面元素）。
        Q1 返工：位移量不用固定值——拖动过的猫 left 不同，固定 70px 会留一部分在视口内；
@@ -2593,7 +2593,8 @@
         root.style.transition = 'none';
         if (wasParked) root.classList.remove('xm-parked');
         void root.offsetWidth; /* 强制回流：渲染位置回到自然锚点 */
-        var parkX = Math.ceil(window.innerWidth - root.getBoundingClientRect().left + 12);
+        /* DS1204-D：收起态根节点宽度塌为 0，tab 的包含块右缘=根左缘；位移须让根左缘贴视口右缘（tab 右缘再留 8px 内边距），旧 +12 会把 tab 裁掉 12px。 */
+        var parkX = Math.ceil(window.innerWidth - root.getBoundingClientRect().left);
         root.style.setProperty('--xm-park-x', parkX + 'px');
         if (wasParked) {
           root.classList.add('xm-parked');

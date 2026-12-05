@@ -114,6 +114,7 @@ function SignInContent() {
 
   return (
     <div className="grid min-h-screen w-full lg:grid-cols-2 bg-background">
+      <h1 className="sr-only">登录管理后台</h1>
       {/* 左侧品牌展示 */}
       <div className="relative hidden h-full flex-col bg-muted p-10 text-white dark:border-r lg:flex select-none">
         <div className="absolute inset-0 bg-gradient-to-br from-zinc-950 via-zinc-900 to-zinc-950" />
@@ -153,7 +154,7 @@ function SignInContent() {
               跨年边界（或时区差）会得到不同文本 → 水合文本不一致告警。
               年份是装饰性内容，单点抑制即可（改为挂载后计算会闪一下）。 */}
           <span suppressHydrationWarning>&copy; {new Date().getFullYear()} 山羊胡 Team</span>
-          <Link href="/" className="inline-flex items-center gap-1 hover:text-white transition-colors">
+          <Link href="/" className="inline-flex min-h-11 items-center gap-1 px-2 hover:text-white transition-colors">
             <ArrowLeft className="w-3 h-3" />
             返回前台首页
           </Link>
@@ -203,11 +204,11 @@ function SignInContent() {
 
               <Tabs defaultValue="credentials" className="w-full">
                 <TabsList className="grid w-full grid-cols-2 mb-4">
-                  <TabsTrigger value="credentials" className="text-xs">
+                  <TabsTrigger value="credentials" className="min-h-11 text-xs">
                     <KeyRound className="w-3.5 h-3.5 mr-1.5" />
                     管理员密码
                   </TabsTrigger>
-                  <TabsTrigger value="github" className="text-xs">
+                  <TabsTrigger value="github" className="min-h-11 text-xs">
                     <Icons.github className="w-3.5 h-3.5 mr-1.5" />
                     GitHub 账号
                   </TabsTrigger>
@@ -228,7 +229,7 @@ function SignInContent() {
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
                         disabled={isLoading}
-                        className="h-9 text-xs"
+                        className="h-11 text-xs"
                       />
                     </div>
 
@@ -249,13 +250,13 @@ function SignInContent() {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         disabled={isLoading}
-                        className="h-9 text-xs"
+                        className="h-11 text-xs"
                       />
                     </div>
 
                     <Button
                       type="submit"
-                      className="w-full h-9 text-xs font-medium"
+                      className="w-full h-11 text-xs font-medium"
                       disabled={isLoading}
                     >
                       {isLoading ? (
@@ -283,7 +284,7 @@ function SignInContent() {
                       </p>
                       <Button
                         onClick={handleGithubSignIn}
-                        className="w-full h-9 bg-[#24292F] hover:bg-[#24292F]/90 text-white text-xs font-medium"
+                        className="w-full h-11 bg-[#24292F] hover:bg-[#24292F]/90 text-white text-xs font-medium"
                         disabled={isLoading}
                       >
                         {isLoading ? (
@@ -318,21 +319,21 @@ function SignInContent() {
               <div className="flex items-center justify-center gap-3">
                 <Link
                   href="/auth/signup"
-                  className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 transition-colors"
+                  className="text-xs text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center gap-1 px-2 transition-colors"
                 >
                   注册新账号
                 </Link>
                 <span className="text-border-foreground/40">·</span>
                 <Link
                   href="/auth/forgot-password"
-                  className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 transition-colors"
+                  className="text-xs text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center gap-1 px-2 transition-colors"
                 >
                   忘记密码
                 </Link>
               </div>
               <Link
                 href="/"
-                className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 transition-colors"
+                className="text-xs text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center gap-1 px-2 transition-colors"
               >
                 <ArrowLeft className="w-3 h-3" />
                 返回网站首页

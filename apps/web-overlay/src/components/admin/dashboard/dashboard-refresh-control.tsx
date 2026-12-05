@@ -121,7 +121,7 @@ export function DashboardRefreshControl({
             key={item.sec}
             type="button"
             onClick={() => setIntervalSec(item.sec)}
-            className={`px-2 py-0.5 text-[11px] font-medium rounded transition-all ${
+            className={`inline-flex min-h-11 items-center px-3 py-0.5 text-[11px] font-medium rounded transition-all ${
               intervalSec === item.sec
                 ? 'bg-background text-foreground shadow-xs font-semibold'
                 : 'text-muted-foreground hover:text-foreground'

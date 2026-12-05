@@ -399,21 +399,6 @@ export function createBetterAuth(ctx: AppContext): BetterAuthHost {
             },
           }),
         },
-      },
-    },
-    databaseHooks: {
-      session: {
-        create: {
-          // R03：会话创建时生成 sid + issuedAt（此前无任何写入点，
-          // verifyAdminSession 对无 sid 会话一律 401）。before 返回 { data }
-          // 会合并进 adapter 写入行。注意：issued_at 列是 drizzle
-          // timestamp_ms 模式，写入必须给 Date 对象（给数字会在插入时调
-          // value.getTime() 抛错）；读回时是 Date，由 readSessionGovernance
-          // 归一化成毫秒数。
-          before: async (session) => {
-            return { data: { sid: randomUUID(), issuedAt: new Date() } };
-          },
-        },
         delete: {
           // R54：登出删 better-auth 会话行时，同步吊销 legacy sessions 表里的
           // 同一设备行（token = sha256(sid)），登出后设备列表不再列出它。

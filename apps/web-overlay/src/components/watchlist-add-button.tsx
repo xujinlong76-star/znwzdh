@@ -136,12 +136,12 @@ export function WatchlistFields({
             : '到更新日我们会在追剧清单里提醒你 —— 节奏是你标注的，平台临时改档时提醒可能不准。'}
         </p>
       </fieldset>
-      <label className="flex cursor-pointer items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
+      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
         <input
           type="checkbox"
           checked={draft.priority === 'high'}
           onChange={(e) => onChange({ ...draft, priority: e.target.checked ? 'high' : 'normal' })}
-          className="h-4 w-4 accent-rose-500"
+          className="h-6 w-6 accent-rose-500"
         />
         想先看这部（在清单里排前面）
       </label>

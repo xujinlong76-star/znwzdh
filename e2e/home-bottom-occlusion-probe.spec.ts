@@ -57,15 +57,20 @@ test('页脚版权行滚到底后是否被小猫盖住', async ({ page }) => {
   })
   await page.goto('/')
   await page.waitForLoadState('networkidle')
-  // 条件等待替代固定 5s：挂件 attach 且入场动画播完才量几何
+  // 条件等待替代固定 5s：挂件 attach 且包围盒稳定（入场动画落定）才量几何。
+  // 不用 getAnimations().every(finished)：猫有循环闲置动画，永不 finished。
   await expect(page.locator('#xiaomaomao')).toBeAttached({ timeout: 60_000 })
-  await page.waitForFunction(
-    () =>
-      (document.querySelector('#xiaomaomao')?.getAnimations() ?? []).every(
-        (a) => a.playState === 'finished',
-      ),
-    { timeout: 10_000 },
-  )
+  await expect
+    .poll(
+      async () => {
+        const a = await page.locator('#xiaomaomao').boundingBox()
+        await page.waitForTimeout(200)
+        const b = await page.locator('#xiaomaomao').boundingBox()
+        return a && b && Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1 ? 'stable' : 'moving'
+      },
+      { timeout: 10_000 },
+    )
+    .toBe('stable')
 
   const reached = await scrollToRealBottom(page)
   const cat = await catRect(page)
@@ -95,15 +100,20 @@ test('短剧小窗内「进入短剧专区」与小猫的重叠测量', async ({
   await page.addInitScript(() => { document.documentElement.style.scrollBehavior = 'auto' })
   await page.goto('/')
   await page.waitForLoadState('networkidle')
-  // 条件等待替代固定 5s：挂件 attach 且入场动画播完才量几何
+  // 条件等待替代固定 5s：挂件 attach 且包围盒稳定（入场动画落定）才量几何。
+  // 不用 getAnimations().every(finished)：猫有循环闲置动画，永不 finished。
   await expect(page.locator('#xiaomaomao')).toBeAttached({ timeout: 60_000 })
-  await page.waitForFunction(
-    () =>
-      (document.querySelector('#xiaomaomao')?.getAnimations() ?? []).every(
-        (a) => a.playState === 'finished',
-      ),
-    { timeout: 10_000 },
-  )
+  await expect
+    .poll(
+      async () => {
+        const a = await page.locator('#xiaomaomao').boundingBox()
+        await page.waitForTimeout(200)
+        const b = await page.locator('#xiaomaomao').boundingBox()
+        return a && b && Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1 ? 'stable' : 'moving'
+      },
+      { timeout: 10_000 },
+    )
+    .toBe('stable')
 
   const cat = await catRect(page)
   // 44394500 后影院区入口不在首屏流中：点微胶囊开短剧小窗，链接在小窗内

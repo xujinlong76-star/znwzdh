@@ -95,14 +95,19 @@ test('小猫挂件遮挡与闲置贴边现状测量（桌面 1920x1080）', asyn
       () => !document.querySelector('#xiaomaomao')?.classList.contains('xm-closed'),
       { timeout: 10_000 },
     )
-    // 入场动画（xm-enter .32s）落定：等挂件上所有动画播完，不靠固定毫秒
-    await page.waitForFunction(
-      () =>
-        (document.querySelector('#xiaomaomao')?.getAnimations() ?? []).every(
-          (a) => a.playState === 'finished',
-        ),
-      { timeout: 10_000 },
-    )
+    // 入场动画（xm-enter .32s）落定：等挂件包围盒稳定（两读一致）。
+    // 不用 getAnimations().every(finished)：猫有循环闲置动画，永不 finished。
+    await expect
+      .poll(
+        async () => {
+          const a = await page.locator('#xiaomaomao').boundingBox()
+          await page.waitForTimeout(200)
+          const b = await page.locator('#xiaomaomao').boundingBox()
+          return a && b && Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1 ? 'stable' : 'moving'
+        },
+        { timeout: 10_000 },
+      )
+      .toBe('stable')
   }
 
   const fixed = await fixedElements(page)

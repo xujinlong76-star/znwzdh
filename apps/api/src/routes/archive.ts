@@ -63,50 +63,22 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       reply.code(404);
       return {
         ok: false,
+        exists: false,
         error: "NOT_FOUND",
         message: "Site not found",
       };
     }
 
-    const safeSiteUrl = /^https?:\/\//i.test(site.url) ? site.url : "#";
-
-    // 若无现成快照，根据元数据生成初始快照
-    const syntheticHtml = `
-      <article class="prose max-w-none" ${SYNTHETIC_ARCHIVE_MARKER}>
-        <h1>${escapeHtml(site.title)}</h1>
-        <p class="lead">${escapeHtml(site.description || "暂无描述信息")}</p>
-        <hr/>
-        <div class="metadata">
-          <p><strong>官方网址：</strong> <a href="${escapeHtml(safeSiteUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(site.url)}</a></p>
-          <p><strong>分类：</strong> ${escapeHtml(site.categoryId || "未分类")}</p>
-          <p><strong>标签：</strong> ${(site.tags || []).map((t) => escapeHtml(String(t))).join(", ") || "无"}</p>
-        </div>
-        <section class="mt-4">
-          <h2>关于 ${escapeHtml(site.title)}</h2>
-          <p>该文档快照由山羊胡 Local-First 离线文档归档引擎于 ${new Date().toLocaleString(undefined, { timeZone: 'Asia/Shanghai' })} 自动生成并存证。</p>
-          <p>支持断网离线无损查阅、SingleFile HTML 导出与纯文本 Markdown 提取。</p>
-        </section>
-      </article>
-    `.trim();
-
-    const archive: SiteOfflineArchive = {
-      siteId: site.id,
-      title: site.title,
-      url: site.url,
-      capturedAt: Date.now(),
-      excerpt: site.description || "离线快照文档",
-      readTimeMinutes: Math.max(1, Math.ceil((syntheticHtml.length / 500))),
-      htmlContent: syntheticHtml,
-      byteSize: Buffer.byteLength(syntheticHtml, "utf8"),
-      tags: site.tags || [],
-    };
-
-    await ctx.repo.saveSiteArchive(archive);
-    const enriched = enrichArchiveForClient(archive);
+    // R93（2026-12-05）：GET 不得变异——只读已落库的快照。无现成快照时
+    // 返回 404 / exists:false，不再现场合成并落库；生成落库走
+    // POST /api/sites/:id/archive（采集端点）。跨站 <img> 再也不能
+    // 靠一次 GET 往 site_archives 里写垃圾快照行。
+    reply.code(404);
     return {
-      ok: true,
-      archive: enriched,
-      ...enriched,
+      ok: false,
+      exists: false,
+      error: "ARCHIVE_NOT_FOUND",
+      message: "该站点暂无离线快照",
     };
   });
 
@@ -165,7 +137,10 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         timeoutMs: 3000,
         maxBytes: 256 * 1024,
         maxRedirects: 2,
-        allowPrivateNetworks: ctx.config.fetch.allowPrivateNetworks,
+        // 2026-12-05 R84：GET /api/sites/:id/archive 是公开端点，站点 URL 由
+        // 写入方指定——私网防护硬编码 false，不继承
+        // NAVHUB_ALLOW_PRIVATE_NETWORKS 全局开关。
+        allowPrivateNetworks: false,
         allowedPorts: null,
         truncateOnLimit: true,
       });

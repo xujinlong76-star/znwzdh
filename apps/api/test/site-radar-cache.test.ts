@@ -1,6 +1,8 @@
 /**
- * 站点 AI 透视（`GET /api/sites/:id/radar`）的持久化测试。
+ * 站点 AI 透视（`GET /api/sites/:id/radar` 读缓存 + `POST /api/sites/:id/radar` 生成）的持久化测试。
  *
+ * R83（2026-12-05）：GET 不得变异——GET 只读缓存，未命中返回 generated:false，
+ * 不打模型、不落库；生成走 POST + 登录门禁（x-navhub-user-id 头模拟登录用户）。
  * 一次透视要打一次大模型，实测 3.5–60 秒；此前每次都重算。这里锁住四件事：
  *  1. **真实产出落库并命中**：第二次调用不打模型（用 fetch 桩计数证明）；
  *  2. **站点内容变了就失效**：指纹取在提示词上，改描述即改结论来源，旧文案不能继续供着；
@@ -43,6 +45,10 @@ const RADAR = {
   cons: ["高级特性需订阅"],
   directAlternatives: ["平替A", "平替B"],
 };
+
+// R83：生成（POST）只对登录用户开放；测试用 x-navhub-user-id 头模拟登录身份
+//（本套件未配 NAVHUB_IDENTITY_SECRET，preValidation 不验签名；配了密钥的部署由 BFF 签发）。
+const LOGIN_HEADERS = { "x-navhub-user-id": "github:radar-test-user" };
 
 async function seedSite(id: string, description = "用于验证读穿缓存") {
   // 让每个用例自己的存量前提成立：站点行和透视行都从干净状态开始
@@ -93,12 +99,12 @@ afterAll(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-describe("GET /api/sites/:id/radar 读穿缓存", () => {
+describe("POST /api/sites/:id/radar 生成 + GET 读穿缓存", () => {
   it("真实产出落库，第二次调用直接命中且不再打模型", async () => {
     await seedSite("site-hit");
     const restore = stubLlm(JSON.stringify(RADAR));
     try {
-      const first = await app.inject({ method: "GET", url: "/api/sites/site-hit/radar" });
+      const first = await app.inject({ method: "POST", url: "/api/sites/site-hit/radar", headers: LOGIN_HEADERS });
       expect(first.statusCode).toBe(200);
       expect(first.json().cached).toBeUndefined();
       expect(first.json().radar).toMatchObject({ summary: RADAR.summary });
@@ -121,12 +127,12 @@ describe("GET /api/sites/:id/radar 读穿缓存", () => {
     await seedSite("site-stale-src");
     const restore = stubLlm(JSON.stringify(RADAR));
     try {
-      await app.inject({ method: "GET", url: "/api/sites/site-stale-src/radar" });
+      await app.inject({ method: "POST", url: "/api/sites/site-stale-src/radar", headers: LOGIN_HEADERS });
       expect(modelCalls).toHaveLength(1);
 
       // 富化任务改写描述：透视提示词随之变化，存量必须失效
       await ctx.repo.updateSite("site-stale-src", { description: "描述已被自动富化任务改写" });
-      const after = await app.inject({ method: "GET", url: "/api/sites/site-stale-src/radar" });
+      const after = await app.inject({ method: "POST", url: "/api/sites/site-stale-src/radar", headers: LOGIN_HEADERS });
       expect(after.json().cached).toBeUndefined();
       expect(modelCalls).toHaveLength(2);
 
@@ -143,7 +149,7 @@ describe("GET /api/sites/:id/radar 读穿缓存", () => {
     await seedSite("site-fail");
     const restore = stubLlm("boom");
     try {
-      const res = await app.inject({ method: "GET", url: "/api/sites/site-fail/radar" });
+      const res = await app.inject({ method: "POST", url: "/api/sites/site-fail/radar", headers: LOGIN_HEADERS });
       expect(res.statusCode).toBe(200);
       expect(res.json().fallback).toBe(true);
 
@@ -154,7 +160,7 @@ describe("GET /api/sites/:id/radar 读穿缓存", () => {
       restore();
       const revive = stubLlm(JSON.stringify(RADAR));
       try {
-        const ok = await app.inject({ method: "GET", url: "/api/sites/site-fail/radar" });
+        const ok = await app.inject({ method: "POST", url: "/api/sites/site-fail/radar", headers: LOGIN_HEADERS });
         expect(ok.json().cached).toBeUndefined();
         const again = await app.inject({ method: "GET", url: "/api/sites/site-fail/radar" });
         expect(again.json().cached).toBe(true);

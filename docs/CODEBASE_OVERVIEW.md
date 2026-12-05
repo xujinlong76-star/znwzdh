@@ -554,8 +554,9 @@ Next 16 使用 `src/proxy.ts`（middleware 的继任约定）。overlay 已提�
 2. `packages/mcp/src/http-server.ts`
 3. `scripts/vendor-web.mjs` + `check-web-overlay.mjs`（理解前端双目录）
 
-**改动前的三条硬规则**
+**改动前的四条硬规则**
 
 1. 纯算法先进 `packages/core` 并补单测，再同步前端副本。
 2. 前端改动只改 `apps/web-overlay`，再显式跑 `pnpm mirror:web`（或重新拉底座时跑 `pnpm vendor:web`），最后用 `pnpm check:generated` 复查。
 3. 新增路由必须声明 `config.scope`（public/read/write/admin），否则默认 public 且 OpenAPI 文档会标错。
+4. GET 路由不得变异：GET 只读缓存/公开数据，不得调 LLM、不得写库；需生成/落库的操作一律用 POST + 登录门禁（R83/R93，2026-12-05）。

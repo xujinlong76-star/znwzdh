@@ -3,7 +3,7 @@
  *
  * 由 server.ts 单体按域拆分而来（升级改造方案 P1-3，行为与原实现逐字节一致）。
  */
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { createHash } from "node:crypto";
 
 import {
@@ -19,11 +19,13 @@ import {
 } from "@navhub/core";
 import { enrichUrl } from "@navhub/ai";
 import { indexSite, indexSitesBatch } from "../index-site.ts";
+import { userUrlFetchOptions } from "../config.ts";
 import { enrichLlmOf, resolveLlm } from "../llm-config.ts";
 import { callLlm, createEnrichUsageCallback } from "../llm-usage.ts";
 import { reserveLlmQuota, settleLlmQuota, replyQuotaBlocked } from "../llm-quota.ts";
 import { selectEnrichmentFields } from "../enrich-fields.ts";
 import { safeJsonParse, badRequest, canSeeUnpublishedSites, clampFacets, markCursorPaginationDeprecated, requestIdentityOf, identityTrusted } from "./shared.ts";
+import { requireAskIdentity } from "./ask.ts";
 import { sendError } from "../error-envelope.ts";
 import { encodeKeysetCursor, siteKeysetValues } from "@navhub/store";
 import { isPubliclyVisibleSite } from "../storage.ts";
@@ -170,17 +172,26 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
   /**
    * 站点 AI 深度透视雷达 (AI Deep Radar)
    * 运用 AI 模型智能分析站点的核心定位、收费政策排雷、优劣势与精选平替
+   *
+   * R83（2026-12-05）：GET 不得变异。GET 只读缓存——命中返回存量结论，
+   * 未命中返回 generated:false，不调 LLM、不落库（跨站 <img> 只能发 GET，
+   * 匿名 GET 再也不能烧共享 LLM 额度）；生成走 POST + 登录门禁（见下）。
    */
-  app.get(
-    "/api/sites/:id/radar",
-    {
-      config: {
-        scope: "public",
-        cache: { maxAge: 3600, etag: true },
-        rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 20, timeWindow: "1 minute" },
-      },
-    },
-    async (req, reply) => {
+  const handleSiteRadar = async (
+    req: FastifyRequest,
+    reply: FastifyReply,
+    generate: boolean,
+  ): Promise<unknown> => {
+    let loginIdentity: string | null = null;
+    if (generate) {
+      // 生成门禁（显式，R83）：仅登录用户触发。匿名 POST 在此 401，
+      // reserveLlmQuota / callLlm / saveSiteRadar 一律不可达。
+      loginIdentity = await requireAskIdentity(ctx, req, reply);
+      if (!loginIdentity) {
+        return sendError(reply, 401, "UNAUTHORIZED", "AI 透视生成仅对登录用户开放，请先登录后再试。");
+      }
+    }
+
     const { id } = req.params as { id: string };
     const site = await findVisibleSite(req, id);
     if (!site) {
@@ -188,7 +199,7 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
       return { error: "站点不存在" };
     }
 
-    const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
+    const identity = loginIdentity ?? (identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null);
     const llm = await resolveLlm(ctx, identity);
 
     // 检索同分类下的真实馆藏平替候选，杜绝大模型“凭空编造站内不存在的工具”
@@ -250,6 +261,11 @@ ${peerContext}
     const cached = await ctx.repo.getSiteRadar(site.id, llm.provider.model, src);
     if (cached) {
       return { success: true, radar: cached.radar, cached: true };
+    }
+
+    if (!generate) {
+      // GET 只读缓存：未命中即返回「未生成」，不打模型、不落库（R83）。
+      return { success: true, generated: false, radar: null, cached: false };
     }
 
     const quota = await reserveLlmQuota(ctx, identity, { source: llm.source });
@@ -378,7 +394,35 @@ ${peerContext}
     } finally {
       await settleLlmQuota(ctx, quota.hold);
     }
-  });
+  };
+
+  app.get(
+    "/api/sites/:id/radar",
+    {
+      config: {
+        scope: "public",
+        cache: { maxAge: 3600, etag: true },
+        rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 20, timeWindow: "1 minute" },
+      },
+    },
+    async (req, reply) => handleSiteRadar(req, reply, false),
+  );
+
+  /**
+   * 雷达生成端点（R83）：POST + scope read + 登录门禁（处理器内
+   * requireAskIdentity，匿名 401）。BFF 侧 read 级按管理面放行；
+   * 中枢直连时登录门禁同样生效，匿名跨站表单 POST 也打不到模型。
+   */
+  app.post(
+    "/api/sites/:id/radar",
+    {
+      config: {
+        scope: "read",
+        rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 20, timeWindow: "1 minute" },
+      },
+    },
+    async (req, reply) => handleSiteRadar(req, reply, true),
+  );
 
   /**
    * 站点场景灵感与视觉生成 (AI Visual Generation)
@@ -411,59 +455,76 @@ ${peerContext}
    * 全球化多语言本地化透视 (Multilingual AI Localization)
    * 运用 AI 模型将任意中外站点快速翻译并进行本土语境分析，
    * 彻底消除语言障碍、并排查境内直连/支付暗坑。
+   *
+   * R83（2026-12-05）：与雷达同口径——GET 只读缓存，未命中返回
+   * generated:false，不调 LLM、不落库；生成走 POST + 登录门禁（见下）。
    */
-  app.get(
-    "/api/sites/:id/localize",
-    {
-      config: {
-        scope: "public",
-        cache: { maxAge: 3600, etag: true },
-        rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 30, timeWindow: "1 minute" },
-      },
-    },
-    async (req, reply) => {
-      const { id } = req.params as { id: string };
-      const rawLang = (req.query as { lang?: unknown } | undefined)?.lang;
-      const lang = typeof rawLang === "string" && rawLang.trim() ? rawLang.trim().toLowerCase() : "en";
-      const langMap: Record<string, { name: string; nativeName: string }> = {
-        en: { name: "English", nativeName: "English" },
-        zh: { name: "Simplified Chinese", nativeName: "简体中文" },
-        ja: { name: "Japanese", nativeName: "日本語" },
-        ko: { name: "Korean", nativeName: "한국어" },
-        es: { name: "Spanish", nativeName: "Español" },
-        de: { name: "German", nativeName: "Deutsch" },
-        fr: { name: "French", nativeName: "Français" },
-      };
-      if (!Object.prototype.hasOwnProperty.call(langMap, lang)) {
-        reply.code(400);
-        return { error: "不支持的目标语言", supported: Object.keys(langMap) };
-      }
+  const handleSiteLocalize = async (
+    req: FastifyRequest,
+    reply: FastifyReply,
+    generate: boolean,
+  ): Promise<unknown> => {
+    let loginIdentity: string | null = null;
+    if (generate) {
+    // 生成门禁（显式，R83）：仅登录用户触发。匿名 POST 在此 401，
+    // reserveLlmQuota / callLlm / setSystemState 一律不可达。
+    loginIdentity = await requireAskIdentity(ctx, req, reply);
+    if (!loginIdentity) {
+      return sendError(reply, 401, "UNAUTHORIZED", "多语言本地化生成仅对登录用户开放，请先登录后再试。");
+    }
+    }
 
-      const site = await findVisibleSite(req, id);
-      if (!site) {
-        reply.code(404);
-        return { error: "站点不存在" };
-      }
+    const { id } = req.params as { id: string };
+    const rawLang = (req.query as { lang?: unknown } | undefined)?.lang;
+    const lang = typeof rawLang === "string" && rawLang.trim() ? rawLang.trim().toLowerCase() : "en";
+    const langMap: Record<string, { name: string; nativeName: string }> = {
+      en: { name: "English", nativeName: "English" },
+      zh: { name: "Simplified Chinese", nativeName: "简体中文" },
+      ja: { name: "Japanese", nativeName: "日本語" },
+      ko: { name: "Korean", nativeName: "한국어" },
+      es: { name: "Spanish", nativeName: "Español" },
+      de: { name: "German", nativeName: "Deutsch" },
+      fr: { name: "French", nativeName: "Français" },
+    };
+    if (!Object.prototype.hasOwnProperty.call(langMap, lang)) {
+      reply.code(400);
+      return { error: "不支持的目标语言", supported: Object.keys(langMap) };
+    }
 
-      const targetLang = langMap[lang]!;
+    const site = await findVisibleSite(req, id);
+    if (!site) {
+      reply.code(404);
+      return { error: "站点不存在" };
+    }
+
+    const targetLang = langMap[lang]!;
       const cacheKey = `site_localize:${site.id}:${lang}:${createHash("sha256")
         .update(site.title + (site.description || ""))
         .digest("hex")
         .slice(0, 16)}`;
 
-      try {
-        const cached = await ctx.repo.getSystemState<Record<string, unknown>>(cacheKey);
-        if (cached && typeof cached === "object" && typeof cached.localizedTitle === "string") {
-          return { ok: true, cached: true, ...cached };
-        }
-      } catch {
-        // 容错降级：系统状态缓存读取失败直接向下穿透打大模型
+    try {
+      const cached = await ctx.repo.getSystemState<Record<string, unknown>>(cacheKey);
+      if (cached && typeof cached === "object" && typeof cached.localizedTitle === "string") {
+        return { ok: true, cached: true, ...cached };
       }
+    } catch {
+      // GET 只读缓存：缓存读取失败也不穿透打模型（R83）；POST 才按旧口径穿透。
+      if (!generate) {
+        return { ok: true, generated: false, cached: false, siteId: site.id, lang, langLabel: targetLang.nativeName };
+      }
+      // 容错降级：系统状态缓存读取失败直接向下穿透打大模型
+    }
 
-      const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
-      const llm = await resolveLlm(ctx, identity);
-      const quota = await reserveLlmQuota(ctx, identity, { source: llm.source });
-      if (!quota.ok) return replyQuotaBlocked(reply, quota.error);
+    if (!generate) {
+      // GET 只读缓存：未命中即返回「未生成」，不打模型、不落库（R83）。
+      return { ok: true, generated: false, cached: false, siteId: site.id, lang, langLabel: targetLang.nativeName };
+    }
+
+    const identity = loginIdentity ?? (identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null);
+    const llm = await resolveLlm(ctx, identity);
+    const quota = await reserveLlmQuota(ctx, identity, { source: llm.source });
+    if (!quota.ok) return replyQuotaBlocked(reply, quota.error);
 
       const prompt = `你是全球化数字生产力工具本土化评估专家。请针对以下网站/工具，将其核心价值翻译并深度本地化适配至【${targetLang.nativeName} (${targetLang.name})】语境：
 【原站点信息】
@@ -487,76 +548,102 @@ ${peerContext}
   "keywords": ["关键词1", "关键词2", "关键词3"]
 }`;
 
+    try {
+      const res = await callLlm(ctx, llm, {
+        scenario: "site_localize",
+        identity,
+        messages: [{ role: "user", content: prompt }],
+        json: true,
+        thinking: false,
+        temperature: 0.2,
+        maxTokens: 800,
+      });
+
+      let parsed: Record<string, unknown> | null = null;
       try {
-        const res = await callLlm(ctx, llm, {
-          scenario: "site_localize",
-          identity,
-          messages: [{ role: "user", content: prompt }],
-          json: true,
-          thinking: false,
-          temperature: 0.2,
-          maxTokens: 800,
-        });
-
-        let parsed: Record<string, unknown> | null = null;
-        try {
           const raw = (res.content || "").replace(/```json/gi, "").replace(/```/g, "").trim();
-          parsed = JSON.parse(raw) as Record<string, unknown>;
-        } catch {
-          // 容错降级：首轮 JSON 解析失败正则兜底提取
-          const match = (res.content || "").match(/\{[\s\S]*\}/);
-          if (match) {
-            try {
-              parsed = JSON.parse(match[0]) as Record<string, unknown>;
-            } catch {
-              // 容错降级：正则提取后仍非合法 JSON 放弃解析
-            }
-          }
-        }
-
-        if (parsed && typeof parsed.localizedTitle === "string") {
-          const resultData = {
-            siteId: site.id,
-            lang,
-            langLabel: targetLang.nativeName,
-            localizedTitle: String(parsed.localizedTitle),
-            localizedTagline: String(parsed.localizedTagline || site.description || ""),
-            localizedDescription: String(parsed.localizedDescription || site.description || ""),
-            localizedScenarios: Array.isArray(parsed.localizedScenarios) ? parsed.localizedScenarios.map(String) : [],
-            localizedCaveats: String(parsed.localizedCaveats || "可通过官方网址直连访问"),
-            keywords: Array.isArray(parsed.keywords) ? parsed.keywords.map(String) : [],
-          };
-
+        parsed = JSON.parse(raw) as Record<string, unknown>;
+      } catch {
+        // 容错降级：首轮 JSON 解析失败正则兜底提取
+        const match = (res.content || "").match(/\{[\s\S]*\}/);
+        if (match) {
           try {
-            await ctx.repo.setSystemState(cacheKey, resultData);
+            parsed = JSON.parse(match[0]) as Record<string, unknown>;
           } catch {
-            // 容错降级：缓存写入失败不影响向前端返回生成结果
+            // 容错降级：正则提取后仍非合法 JSON 放弃解析
           }
-
-          return { ok: true, cached: false, ...resultData };
         }
-      } catch (err) {
-        req.log.warn({ err: String(err) }, "站点多语言本地化失败");
-      } finally {
-        await settleLlmQuota(ctx, quota.hold);
       }
 
-      // 启发式降级
-      return {
-        ok: true,
-        cached: false,
-        fallback: true,
-        siteId: site.id,
-        lang,
-        langLabel: targetLang.nativeName,
-        localizedTitle: site.title,
-        localizedTagline: site.description || site.title,
-        localizedDescription: site.description || `${site.title} 官方在线服务与工具`,
-        localizedScenarios: site.tags?.slice(0, 3) || ["效率提升", "在线工具"],
-        localizedCaveats: "可通过官方网址直接访问",
-        keywords: site.tags || [],
-      };
+      if (parsed && typeof parsed.localizedTitle === "string") {
+        const resultData = {
+          siteId: site.id,
+          lang,
+          langLabel: targetLang.nativeName,
+          localizedTitle: String(parsed.localizedTitle),
+          localizedTagline: String(parsed.localizedTagline || site.description || ""),
+          localizedDescription: String(parsed.localizedDescription || site.description || ""),
+          localizedScenarios: Array.isArray(parsed.localizedScenarios) ? parsed.localizedScenarios.map(String) : [],
+          localizedCaveats: String(parsed.localizedCaveats || "可通过官方网址直连访问"),
+          keywords: Array.isArray(parsed.keywords) ? parsed.keywords.map(String) : [],
+        };
+
+        try {
+          await ctx.repo.setSystemState(cacheKey, resultData);
+        } catch {
+          // 容错降级：缓存写入失败不影响向前端返回生成结果
+        }
+
+        return { ok: true, cached: false, ...resultData };
+      }
+    } catch (err) {
+      req.log.warn({ err: String(err) }, "站点多语言本地化失败");
+    } finally {
+      await settleLlmQuota(ctx, quota.hold);
     }
+
+    // 启发式降级
+    return {
+      ok: true,
+      cached: false,
+      fallback: true,
+      siteId: site.id,
+      lang,
+      langLabel: targetLang.nativeName,
+      localizedTitle: site.title,
+      localizedTagline: site.description || site.title,
+        localizedDescription: site.description || `${site.title} 官方在线服务与工具`,
+      localizedScenarios: site.tags?.slice(0, 3) || ["效率提升", "在线工具"],
+      localizedCaveats: "可通过官方网址直接访问",
+      keywords: site.tags || [],
+    };
+  };
+
+  app.get(
+    "/api/sites/:id/localize",
+    {
+      config: {
+        scope: "public",
+        cache: { maxAge: 3600, etag: true },
+        rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 30, timeWindow: "1 minute" },
+      },
+    },
+    async (req, reply) => handleSiteLocalize(req, reply, false),
+  );
+
+  /**
+   * 本地化生成端点（R83）：POST + scope read + 登录门禁（处理器内
+   * requireAskIdentity，匿名 401）。与雷达生成端点同口径。
+   */
+  app.post(
+    "/api/sites/:id/localize",
+    {
+      config: {
+        scope: "read",
+        rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 30, timeWindow: "1 minute" },
+      },
+    },
+    async (req, reply) => handleSiteLocalize(req, reply, true),
   );
 
   /**
@@ -631,7 +718,9 @@ ${peerContext}
       const hold = quota.ok ? quota.hold : null;
       const enriched = await enrichUrl(url, {
         llm: enrichLlmOf(resolved),
-        guard: ctx.config.fetch,
+        // 2026-12-05 R84：POST /api/sites 的 URL 由调用方即时输入，不继承
+        // NAVHUB_ALLOW_PRIVATE_NETWORKS 全局开关（见 config.ts 注释）。
+        guard: userUrlFetchOptions(ctx.config),
         knownCategories: categories.map((c) => c.title),
         heuristicOnly: !quota.ok,
         onLlmCall: createEnrichUsageCallback(ctx, resolved.source, identity),

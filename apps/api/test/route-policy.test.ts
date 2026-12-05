@@ -278,10 +278,16 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   "DELETE /api/me/scene-favorites/:sceneId",
 ];
 
-/** read 级写方法：全部是计算型（AI 生成 / 诊断 / 推荐），已逐条核对无业务写入 */
+/** read 级写方法：全部是计算型（AI 生成 / 诊断 / 推荐），已逐条核对无业务写入。
+ * 例外（R83，2026-12-05）：POST /api/sites/:id/radar 与 POST /api/sites/:id/localize
+ * 会写指纹键控的派生缓存行（site_radar / 系统状态），那是“快照缓存”而非业务写入——
+ * 缓存未命中即重算，不改站点/用户/业务数据；且两条 POST 均有处理器内登录门禁
+ *（requireAskIdentity，匿名 401），BFF 侧 read 级按管理面放行，匿名不可达。 */
 const READ_SCOPE_WRITE_ROUTES: readonly string[] = [
   "POST /api/plugins/:slug/ai-heal",
   "POST /api/plugins/:slug/url-deep-diagnose",
+  "POST /api/sites/:id/localize",
+  "POST /api/sites/:id/radar",
   "POST /api/sites/:id/recommend-alternative",
 ];
 

@@ -4484,8 +4484,18 @@ function normalizeArchivePayload(raw: any): { ok: boolean; archive: SiteOfflineA
 }
 
 export async function fetchSiteArchive(siteId: string): Promise<{ ok: boolean; archive: SiteOfflineArchive }> {
-  const raw = await getJson<any>(`/api/sites/${encodeURIComponent(siteId)}/archive`)
-  return normalizeArchivePayload(raw)
+  // R93：GET 无快照时中枢回 404 exists:false（不再现场合成落库）。
+  // 404 在这里不是失败——调用方（阅读器弹窗）收到 ok:false 后会走 POST 生成，
+  // 因此把 404 转成 ok:false 而不是抛错；其他状态码照旧抛出。
+  try {
+    const raw = await getJson<any>(`/api/sites/${encodeURIComponent(siteId)}/archive`)
+    return normalizeArchivePayload(raw)
+  } catch (err) {
+    if ((err as { status?: number } | null)?.status === 404) {
+      return { ok: false, archive: null as unknown as SiteOfflineArchive }
+    }
+    throw err
+  }
 }
 
 export async function createSiteArchive(siteId: string): Promise<{ ok: boolean; archive: SiteOfflineArchive }> {

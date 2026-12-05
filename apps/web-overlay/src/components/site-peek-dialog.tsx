@@ -179,6 +179,20 @@ export function SitePeekDialog({
         if (data.radar) {
           setRadar(data.radar)
           setRadarLoaded(true)
+          return
+        }
+        // R83：GET 只读缓存，未命中（generated:false）时不自动生成——
+        // 生成是本次点按触发的 POST + 登录门禁（匿名/非管理员走 BFF 会 403，
+        // 直接无透视可看，不报错）。只在缓存未命中时试一次。
+        if (data.generated === false) {
+          const gen = await fetch(`/api/hub/sites/${encodeURIComponent(item.id)}/radar`, { method: 'POST' })
+          if (gen.ok) {
+            const gdata = await gen.json()
+            if (gdata.radar) {
+              setRadar(gdata.radar)
+              setRadarLoaded(true)
+            }
+          }
         }
       }
     } catch {

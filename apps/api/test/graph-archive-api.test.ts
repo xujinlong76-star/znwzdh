@@ -167,9 +167,25 @@ describe("Stage 3 & 4: Graph Mesh & Offline Archive API", () => {
     expect((dup.json() as { scannedCount: number }).scannedCount).toBe(2);
   });
 
-  it("GET /api/sites/:id/archive 应能生成或读取离线快照", async () => {
+  it("GET /api/sites/:id/archive 无快照时返回 404 exists:false 且不写库（R93）", async () => {
+    const before = await ctx.repo.raw("SELECT COUNT(*) AS n FROM site_archives WHERE site_id = ?", [createdSiteId]);
     const res = await app.inject({
       method: "GET",
+      url: `/api/sites/${createdSiteId}/archive`,
+    });
+
+    expect(res.statusCode).toBe(404);
+    expect(res.json().exists).toBe(false);
+    // GET 不得变异：无快照也不能现场合成落库
+    const after = await ctx.repo.raw("SELECT COUNT(*) AS n FROM site_archives WHERE site_id = ?", [createdSiteId]);
+    expect(Number(after[0]!.n)).toBe(Number(before[0]!.n));
+  });
+
+  it("POST /api/sites/:id/archive 应能触发离线快照抓取并持久化", async () => {
+    // R93 之后 GET 不再生成合成快照：POST 是唯一的生成入口。
+    // 24h 内已有真实快照时 POST 会直接复用（见下一条用例）；这里是首次生成。
+    const res = await app.inject({
+      method: "POST",
       url: `/api/sites/${createdSiteId}/archive`,
     });
 
@@ -179,25 +195,14 @@ describe("Stage 3 & 4: Graph Mesh & Offline Archive API", () => {
     expect(body.htmlContent).toContain("GitHub Official");
     expect(body.byteSize).toBeGreaterThan(0);
     expect(body.readTimeMinutes).toBeGreaterThanOrEqual(1);
-  });
-
-  it("POST /api/sites/:id/archive 应能触发离线快照抓取并持久化", async () => {
-    // 上一条用例的 GET 已生成「合成快照」：它从未出站，必须排除在 24h 复用之外，
-    // 否则「重新捕获」永远抓不到真实网页。
-    const synthetic = await app.inject({ method: "GET", url: `/api/sites/${createdSiteId}/archive` });
-    const syntheticCapturedAt = synthetic.json().capturedAt as number;
-
-    const res = await app.inject({
-      method: "POST",
-      url: `/api/sites/${createdSiteId}/archive`,
-    });
-
-    expect(res.statusCode).toBe(200);
-    const body = res.json();
-    expect(body.siteId).toBe(createdSiteId);
-    expect(body.capturedAt).toBeGreaterThan(syntheticCapturedAt);
-    // 合成快照没有被当作「已捕获」——fresh capture 不带 reused 标记
+    // 首次生成不是复用
     expect(body.reused).toBeUndefined();
+
+    // 生成之后 GET 能读回同一份快照
+    const back = await app.inject({ method: "GET", url: `/api/sites/${createdSiteId}/archive` });
+    expect(back.statusCode).toBe(200);
+    expect(back.json().siteId).toBe(createdSiteId);
+    expect(back.json().capturedAt).toBe(body.capturedAt);
   });
 
   it("POST /api/sites/:id/archive 24h 内复用真实快照（reused=true，不再出站）", async () => {

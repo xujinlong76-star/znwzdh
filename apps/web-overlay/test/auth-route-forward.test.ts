@@ -251,3 +251,81 @@ describe("⑥ 状态码透传", () => {
     expect(res.status).toBe(401)
   })
 })
+
+describe("⑦ R81 get-session / list-sessions 不再回显 token（BFF 线过滤）", () => {
+  it("GET /api/auth/get-session：剥离 token/sid/issuedAt 与 user.passwordVersion，保留展示字段", async () => {
+    const payload = JSON.stringify({
+      session: {
+        id: "sess-1",
+        token: "test-token-xxx",
+        sid: "test-sid-xxx",
+        issuedAt: 1764900000000,
+        expiresAt: "2026-12-10T00:00:00.000Z",
+        createdAt: "2026-12-03T00:00:00.000Z",
+        ipAddress: "203.0.113.7",
+        userAgent: "TestAgent/1.0",
+        userId: "u-1",
+      },
+      user: { id: "u-1", name: "张三", email: "a@b.co", image: null, passwordVersion: 3 },
+    })
+    mocks.fetch.mockResolvedValue(upstream(200, payload, { "content-type": "application/json" }))
+    const res = await GET(makeRequest({}), ctx(["get-session"]))
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { session: Record<string, unknown>; user: Record<string, unknown> }
+    expect(body.session).not.toHaveProperty("token")
+    expect(body.session).not.toHaveProperty("sid")
+    expect(body.session).not.toHaveProperty("issuedAt")
+    expect(body.user).not.toHaveProperty("passwordVersion")
+    expect(body.session.id).toBe("sess-1")
+    expect(body.session.expiresAt).toBe("2026-12-10T00:00:00.000Z")
+    expect(body.session.ipAddress).toBe("203.0.113.7")
+    expect(body.session.userAgent).toBe("TestAgent/1.0")
+    expect(body.user.id).toBe("u-1")
+    expect(body.user.email).toBe("a@b.co")
+    expect(JSON.stringify(body)).not.toContain("test-token-xxx")
+    expect(JSON.stringify(body)).not.toContain("test-sid-xxx")
+  })
+
+  it("GET /api/auth/list-sessions：数组每条都剥离 token，保留展示字段", async () => {
+    const payload = JSON.stringify([
+      { id: "sess-1", token: "test-token-aaa", sid: "s1", issuedAt: 1, expiresAt: "2026-12-10T00:00:00.000Z", ipAddress: "203.0.113.7", userId: "u-1" },
+      { id: "sess-2", token: "test-token-bbb", sid: "s2", issuedAt: 2, expiresAt: "2026-12-11T00:00:00.000Z", ipAddress: "198.51.100.9", userId: "u-1" },
+    ])
+    mocks.fetch.mockResolvedValue(upstream(200, payload, { "content-type": "application/json" }))
+    const res = await GET(makeRequest({}), ctx(["list-sessions"]))
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as Array<Record<string, unknown>>
+    expect(body).toHaveLength(2)
+    for (const item of body) {
+      expect(item).not.toHaveProperty("token")
+      expect(item).not.toHaveProperty("sid")
+      expect(item).not.toHaveProperty("issuedAt")
+      expect(typeof item.id).toBe("string")
+      expect(item.expiresAt).toBeTruthy()
+    }
+    expect(JSON.stringify(body)).not.toContain("test-token-aaa")
+    expect(JSON.stringify(body)).not.toContain("test-token-bbb")
+  })
+
+  it("未登录 → 200 + 字面量 null（过滤不改空会话语义）", async () => {
+    mocks.fetch.mockResolvedValue(upstream(200, "null", { "content-type": "application/json" }))
+    const res = await GET(makeRequest({}), ctx(["get-session"]))
+    expect(res.status).toBe(200)
+    expect(await res.text()).toBe("null")
+  })
+
+  it("上游非 2xx 不改写正文", async () => {
+    mocks.fetch.mockResolvedValue(upstream(401, '{"error":"unauthorized"}', { "content-type": "application/json" }))
+    const res = await GET(makeRequest({}), ctx(["get-session"]))
+    expect(res.status).toBe(401)
+    expect(await res.text()).toBe('{"error":"unauthorized"}')
+  })
+
+  it("sign-in 响应不过滤（本次登录签发的 token 是库设计，R81 范围只覆盖会话读取端点）", async () => {
+    const payload = JSON.stringify({ token: "test-token-new", user: { id: "u-1", email: "a@b.co" } })
+    mocks.fetch.mockResolvedValue(upstream(200, payload, { "content-type": "application/json" }))
+    const res = await POST(makeRequest({ method: "POST", body: "{}" }), ctx(["sign-in", "email"]))
+    expect(res.status).toBe(200)
+    expect(await res.text()).toBe(payload)
+  })
+})

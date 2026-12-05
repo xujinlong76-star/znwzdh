@@ -28,6 +28,118 @@ export interface AuthHttpHandler {
 
 const SESSION_PATH = "/api/auth-nh/session";
 
+/**
+ * R81：会话读取响应白名单过滤（`GET /api/auth/get-session` 与
+ * `GET /api/auth/list-sessions`，api 侧 HTTP 线）。
+ *
+ * 只剥离四项：会话对象的 `token`（bearer 凭证本身）、`sid` / `issuedAt`
+ * （治理列）与用户对象的 `passwordVersion`（治理列）。保留展示字段
+ * id / userId / expiresAt / createdAt / updatedAt / ipAddress / userAgent
+ * 与用户 id / name / email / image ——设备列表 UI 只需这些。
+ *
+ * 为什么不在库内剥离（`returned: false` / hooks.after 均已排除，见修复笔记）：
+ * better-auth 把 get-session 端点复用为库内会话读取器
+ * （`getSessionFromCtx` 调端点自身并把 `session.response` 存进
+ * `ctx.context.session`）；`revokeOtherSessions` / `revokeSession` /
+ * `updateSession` 都从 `ctx.context.session.session.token` 读当前会话
+ * token。解析层一旦剥离 token，吊销其他会话会连当前会话一起吊销、
+ * update-session 直接失效。线上过滤发生在库管线之外，库内形状不动，
+ * `readSessionGovernance`（经 `auth.api.getSession` 直读）也不受影响。
+ * 治理端点 `/api/auth-nh/session` 本就按设计返回 sid/issuedAt/
+ * passwordVersion（服务端 BFF 消费），不在此剥离。
+ */
+const SESSION_READ_PATHS = new Set(["/api/auth/get-session", "/api/auth/list-sessions"]);
+
+const SESSION_READ_DROPPED_SESSION_KEYS = ["token", "sid", "issuedAt"] as const;
+
+function stripSessionReadSessionObject(session: unknown): unknown {
+  if (!session || typeof session !== "object" || Array.isArray(session)) return session;
+  const rest = { ...(session as Record<string, unknown>) };
+  for (const key of SESSION_READ_DROPPED_SESSION_KEYS) delete rest[key];
+  return rest;
+}
+
+function stripSessionReadUserObject(user: unknown): unknown {
+  if (!user || typeof user !== "object" || Array.isArray(user)) return user;
+  const { passwordVersion: _dropped, ...rest } = user as Record<string, unknown>;
+  return rest;
+}
+
+/** R81：会话读取载荷白名单过滤（`{ session, user }` 或会话数组；其他形状原样返回）。 */
+export function stripSessionReadPayload(payload: unknown): unknown {
+  if (Array.isArray(payload)) return payload.map((item) => stripSessionReadSessionObject(item));
+  if (payload && typeof payload === "object") {
+    const obj = payload as Record<string, unknown>;
+    if (!obj.session || typeof obj.session !== "object") return payload;
+    return {
+      ...obj,
+      session: stripSessionReadSessionObject(obj.session),
+      ...(obj.user && typeof obj.user === "object" ? { user: stripSessionReadUserObject(obj.user) } : {}),
+    };
+  }
+  return payload;
+}
+
+function firstHeaderValue(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+/**
+ * R81：会话读取走 `auth.handler` 直调 + 线上过滤后写回 Node res（不走
+ * `toNodeHandler` 的原样透传）。只接 GET——`get-session` 的 POST 在未开
+ * `deferSessionRefresh` 时库内恒 405（无 token 可漏），`list-sessions`
+ * 本就是 GET-only；其他方法落回原生透传。
+ * 状态码与响应头（含会话刷新 `Set-Cookie`）全部保留，只重算
+ * `content-length`（过滤后正文变短）。
+ */
+async function handleSessionReadFiltered(
+  req: IncomingMessage,
+  res: ServerResponse,
+  host: ReturnType<typeof createBetterAuth>,
+): Promise<boolean> {
+  const proto =
+    firstHeaderValue(req.headers["x-forwarded-proto"]) ??
+    ((req.socket as { encrypted?: boolean }).encrypted ? "https" : "http");
+  const hostHeader = firstHeaderValue(req.headers[":authority"]) ?? firstHeaderValue(req.headers.host) ?? "localhost";
+  const webHeaders = new Headers();
+  for (const [key, value] of Object.entries(req.headers)) {
+    if (value === undefined) continue;
+    if (Array.isArray(value)) value.forEach((v) => webHeaders.append(key, v));
+    else webHeaders.set(key, value);
+  }
+  const webReq = new Request(`${proto}://${hostHeader}${req.url ?? "/api/auth/get-session"}`, {
+    method: "GET",
+    headers: webHeaders,
+  });
+  const upstream = await host.auth.handler(webReq);
+  const text = await upstream.text();
+  let body = text;
+  if (upstream.ok && (upstream.headers.get("content-type") ?? "").includes("application/json")) {
+    try {
+      body = JSON.stringify(stripSessionReadPayload(text.trim() === "" ? null : JSON.parse(text)));
+    } catch {
+      // 非 JSON 原样透传（不因解析失败丢响应）。
+    }
+  }
+  const outHeaders: Record<string, string | string[]> = {};
+  upstream.headers.forEach((value: string, key: string) => {
+    if (key.toLowerCase() === "set-cookie") return;
+    outHeaders[key] = value;
+  });
+  const cookies =
+    typeof upstream.headers.getSetCookie === "function" ? upstream.headers.getSetCookie() : [];
+  if (cookies.length > 0) outHeaders["set-cookie"] = cookies;
+  else {
+    const single = upstream.headers.get("set-cookie");
+    if (single) outHeaders["set-cookie"] = single;
+  }
+  outHeaders["content-length"] = String(Buffer.byteLength(body));
+  if (res.writableEnded) return true;
+  res.writeHead(upstream.status, outHeaders);
+  res.end(body);
+  return true;
+}
+
 function json(res: ServerResponse, code: number, body: unknown): void {
   if (res.writableEnded) return;
   const text = JSON.stringify(body);
@@ -72,8 +184,10 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
     const url = new URL(req.url ?? "/", "http://" + (req.headers.host ?? "localhost"));
     if (url.pathname === SESSION_PATH) {
-      // 会话读取：GET；token subject 从 X-Navhub-Subject 头取（Web 侧签名网关注入），
-      // 无 cookie / 验签失败 / 字段缺失 / 串号一律 null（fail-closed，HTTP 401）。
+      // 会话读取：GET；token subject 从 X-Navhub-Subject 头取（Web 侧签名网关注入）。
+      // R77 契约：subject 缺失时只验 cookie（三个 Web 调用方调用时还没有 user.id
+      // 可传）；subject 一旦提供仍做常量时间比对。无 cookie / 验签失败 /
+      // 字段缺失 / 串号一律 null（fail-closed，HTTP 401）。
       if (req.method !== "GET") {
         json(res, 405, { error: "Method Not Allowed" });
         return true;
@@ -90,6 +204,11 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
       }
       json(res, 200, gov);
       return true;
+    }
+    if (SESSION_READ_PATHS.has(url.pathname) && req.method === "GET") {
+      // R81：会话读取先线上过滤再回包（token/sid/issuedAt/passwordVersion
+      // 不进浏览器可读的响应）；非 GET 落回原生透传（库内恒 405，无 token 可漏）。
+      return handleSessionReadFiltered(req, res, host);
     }
     if (url.pathname.startsWith("/api/auth/")) {
       // better-auth 原生：直接写 raw res，Set-Cookie 原样透传

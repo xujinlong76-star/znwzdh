@@ -16,10 +16,12 @@ import type { AuthSessionShape, SessionGovernance } from './auth.config'
  *    迁移不许丢掉。api 侧还会用 `x-navhub-subject` 再做一次常量时间比对，
  *    两道都保留是有意的纵深，不是重复。
  *
- * ## 为什么把 subject 作为头传过去
- * 让 api 侧能独立验证「这个 cookie 属于声称的那个人」，而不是只验签。
- * 不传也能拿到会话（api 侧 subject 为空时只验 cookie），但那样就少一道防线，
- * 所以这里始终传。
+ * ## subject 的契约（R77，唯一契约）
+ * api 侧 `GET /api/auth-nh/session`：`X-Navhub-Subject` 缺失时只验 cookie
+ * （刻意的退化——proxy / readServerSession / readRemoteSession 三处调用方
+ * 在调用时还没有 user.id 可传，强制 subject 会让全部服务端会话读取恒 401）；
+ * subject 一旦提供，api 侧仍做常量时间比对，不匹配即 401。
+ * 这里始终传 subject：多一道防串号纵深。
  */
 
 /** api 基址：与 route.ts / hub-session-check 同一份 env 口径。 */

@@ -145,17 +145,68 @@ function toLegacySessionPayload(payload: unknown): unknown {
   return { user: picked, expires }
 }
 
+/**
+ * R81：会话读取响应白名单过滤（与 api 侧 routes/auth-better.ts 同口径）。
+ *
+ * 只剥离四项：会话对象的 `token`（bearer 凭证本身）、`sid` / `issuedAt`
+ * （治理列）与用户对象的 `passwordVersion`（治理列）。保留展示字段
+ * id / userId / expiresAt / createdAt / updatedAt / ipAddress / userAgent
+ * 与用户 id / name / email / image ——设备列表 UI 只需这些。
+ * 库内剥离（`returned: false` / hooks.after）已排除：better-auth 把
+ * get-session 端点复用为库内会话读取器，解析层剥离会连带弄坏
+ * revoke-other-sessions（连当前会话一起吊销）与 update-session；
+ * 线上过滤发生在库管线之外，库内形状不动。服务端治理读取走
+ * `/api/auth-nh/session`，不受此影响。
+ */
+const SESSION_READ_DROPPED_SESSION_KEYS = ['token', 'sid', 'issuedAt'] as const
+
+function stripSessionReadSessionObject(session: unknown): unknown {
+  if (!session || typeof session !== 'object' || Array.isArray(session)) return session
+  const rest = { ...(session as Record<string, unknown>) }
+  for (const key of SESSION_READ_DROPPED_SESSION_KEYS) delete rest[key]
+  return rest
+}
+
+function stripSessionReadUserObject(user: unknown): unknown {
+  if (!user || typeof user !== 'object' || Array.isArray(user)) return user
+  const { passwordVersion: _dropped, ...rest } = user as Record<string, unknown>
+  return rest
+}
+
+/** R81：会话读取载荷白名单过滤（`{ session, user }` 或会话数组；其他形状原样返回）。 */
+function stripSessionReadPayload(payload: unknown): unknown {
+  if (Array.isArray(payload)) return payload.map((item) => stripSessionReadSessionObject(item))
+  if (payload && typeof payload === 'object') {
+    const obj = payload as Record<string, unknown>
+    if (!obj.session || typeof obj.session !== 'object') return payload
+    return {
+      ...obj,
+      session: stripSessionReadSessionObject(obj.session),
+      ...(obj.user && typeof obj.user === 'object' ? { user: stripSessionReadUserObject(obj.user) } : {}),
+    }
+  }
+  return payload
+}
+
 /** 把 catch-all 段拼回 api 的 `/api/auth/<rest>`；旧 `/session` 换成 better-auth 的 `/get-session`。 */
 async function handler(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const { nextauth } = await ctx.params
   const rest = Array.isArray(nextauth) ? nextauth.join('/') : ''
   const search = req.nextUrl.search ?? ''
   const isLegacySession = req.method.toUpperCase() === 'GET' && rest === LEGACY_SESSION_PATH
+  // R81：直接读会话（get-session / list-sessions）也在 BFF 线上剥离 token 等治理列；
+  // 旧 /session 走上面的 legacy 白名单映射（已剥离），不重复套用。
+  const isSessionRead =
+    req.method.toUpperCase() === 'GET' && (rest === BETTER_SESSION_PATH || rest === 'list-sessions')
   const upstreamPath = isLegacySession
     ? '/api/auth/' + BETTER_SESSION_PATH + search
     : '/api/auth/' + rest + search
   try {
-    return await forward(req, upstreamPath, isLegacySession ? toLegacySessionPayload : undefined)
+    return await forward(
+      req,
+      upstreamPath,
+      isLegacySession ? toLegacySessionPayload : isSessionRead ? stripSessionReadPayload : undefined,
+    )
   } catch (err) {
     // 上游不可达：给 503 而不是 500——这是依赖不可用，不是本服务的 bug
     return NextResponse.json(

@@ -77,7 +77,9 @@ function SignInContent() {
     try {
       const res = await signInWithPassword({
         identifier: username.trim() || 'admin',
-        password: password.trim(),
+        // R88：口令原样提交，不 trim——注册/重置页同样不 trim 口令（服务端亦不 trim）；
+        // trim 会让首尾含空格的口令“注册成功、UI 永远登不上”。
+        password,
       })
 
       if (isSignInSuccess(res)) {

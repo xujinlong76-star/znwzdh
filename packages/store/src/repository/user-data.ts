@@ -314,6 +314,61 @@ export interface UserDataDeletionCounts {
   llmUsage: number;
   workspaces: number;
   userRow: number;
+  /** better-auth 四表（R78）：注销必须删净，见 deleteUserData 的 ba 解析段 */
+  baSessions: number;
+  baAccounts: number;
+  baUserRow: number;
+  baVerification: number;
+}
+
+function betterAuthUserTableName(repo: Repository): string {
+  // `user` 是 PostgreSQL 保留字，PG 下必须加双引号；SQLite 不必（与 users.ts 同口径）。
+  return repo.db.dialect === "pg" ? '"user"' : "user";
+}
+
+/**
+ * R78：由 canonical 身份解析出 better-auth 的用户行。
+ *
+ * ba 四表的键是裸 ba user id（session/account 的 user_id、user 的 id）与
+ * 邮箱（verification.identifier），与 canonical 身份（如 `github:<uuid>`）
+ * 不匹配——按 canonical 删恒为 0 行。解析分两步：
+ *  ① 身份后缀本身就是 ba user id（原生用户：BFF 默认拼 `github:` 前缀；
+ *     R45 同步后站内凭据用户的 users.id 与 ba user.id 相同）；
+ *  ② 否则按 provider 账号行回查（OAuth 用户：account.account_id 是 provider
+ *     侧用户 id，provider_id 是 github/google 等；ba user.id 是库生成的随机串）。
+ * 只认 DB 里真实存在的 ba user 行，查不到即返回 null（不是原生/OAuth 用户，
+ * 旧注销路径不受影响）。邮箱取自 ba user 行（verification 按它删）。
+ */
+async function resolveBetterAuthUser(
+  repo: Repository,
+  identity: string,
+): Promise<{ id: string; email: string | null } | null> {
+  const userTable = betterAuthUserTableName(repo);
+  const findById = async (id: string) => {
+    if (id.length === 0) return null;
+    const row = (await repo.raw(`SELECT id, email FROM ${userTable} WHERE id = ? LIMIT 1`, [id]))[0];
+    if (!row) return null;
+    const email = typeof row.email === "string" && row.email.length > 0 ? row.email : null;
+    return { id: String(row.id), email };
+  };
+  const bareId = identity.includes(":") ? identity.slice(identity.lastIndexOf(":") + 1) : identity;
+  const direct = await findById(bareId);
+  if (direct) return direct;
+  const colon = identity.indexOf(":");
+  if (colon > 0) {
+    const providerId = identity.slice(0, colon);
+    const accountId = identity.slice(colon + 1);
+    if (providerId.length > 0 && accountId.length > 0) {
+      const acc = (
+        await repo.raw(
+          "SELECT user_id FROM account WHERE provider_id = ? AND account_id = ? LIMIT 1",
+          [providerId, accountId],
+        )
+      )[0];
+      if (acc) return findById(String(acc.user_id));
+    }
+  }
+  return null;
 }
 
 /**
@@ -332,6 +387,10 @@ export async function deleteUserData(repo: Repository, identity: string): Promis
     const credentialId = identity.startsWith("credentials:")
       ? identity.slice("credentials:".length)
       : null;
+    // R78：先解析 ba 用户行（canonical 身份与 ba 表键不匹配，见 resolveBetterAuthUser）。
+    const baUser = await resolveBetterAuthUser(repo, identity);
+    const baUserId = baUser?.id ?? null;
+    const baEmail = baUser?.email ?? null;
     const counts: UserDataDeletionCounts = {
       favorites: await count("SELECT COUNT(*) AS c FROM favorites WHERE user_id = ?", [identity]),
       favoriteFolders: await count("SELECT COUNT(*) AS c FROM favorite_folders WHERE user_id = ?", [identity]),
@@ -383,6 +442,18 @@ export async function deleteUserData(repo: Repository, identity: string): Promis
             [credentialId],
           )
         : await count("SELECT COUNT(*) AS c FROM users WHERE id = ? AND id LIKE '%:%'", [identity]),
+      // better-auth 四表（R78）：按裸 ba user id / 邮箱计数；无 ba 行即 0。
+      // baUserRow 的行已由 resolveBetterAuthUser 查到（存在即 1）。
+      baSessions: baUserId
+        ? await count("SELECT COUNT(*) AS c FROM session WHERE user_id = ?", [baUserId])
+        : 0,
+      baAccounts: baUserId
+        ? await count("SELECT COUNT(*) AS c FROM account WHERE user_id = ?", [baUserId])
+        : 0,
+      baUserRow: baUserId ? 1 : 0,
+      baVerification: baEmail
+        ? await count("SELECT COUNT(*) AS c FROM verification WHERE identifier = ?", [baEmail])
+        : 0,
     };
 
     // 通用路径：清单里 disposition=delete 的表按 owner 列精确删除
@@ -464,6 +535,17 @@ export async function deleteUserData(repo: Repository, identity: string): Promis
     } else {
       // OAuth 账号行：只删 canonical 形态（含 ':'）—内置管理员账号 id 不含 ':'，不会被误删。
       await repo.run("DELETE FROM users WHERE id = ? AND id LIKE '%:%'", [identity]);
+    }
+    // better-auth 四表（R78）：按裸 ba user id / 邮箱删除。通用循环按 canonical
+    // 身份删恒为 0 行；ba user 行是 custom 域，不在通用循环内。先删 session /
+    // account / verification，再删 user 主行（外键级联是兜底，不依赖它计数）。
+    if (baUserId) {
+      await repo.run("DELETE FROM session WHERE user_id = ?", [baUserId]);
+      await repo.run("DELETE FROM account WHERE user_id = ?", [baUserId]);
+      if (baEmail) {
+        await repo.run("DELETE FROM verification WHERE identifier = ?", [baEmail]);
+      }
+      await repo.run(`DELETE FROM ${betterAuthUserTableName(repo)} WHERE id = ?`, [baUserId]);
     }
 
     return counts;

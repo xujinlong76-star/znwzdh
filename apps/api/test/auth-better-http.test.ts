@@ -2,6 +2,11 @@
  * better-auth 宿主端点实测（真 node:http server + fetch，非 mock）。
  * ADR-0012 P2：sign-up / sign-in / get-session 三步 + fail-closed 两条 +
  * Set-Cookie 属性保真（值脱敏、属性全列）。
+ *
+ * 2026-12-05 安全修复 R87：requireEmailVerification 已开启——原生注册成功后
+ * 不再自动签发会话（token 为 null、无 Set-Cookie），未验证邮箱登录 403；
+ * 本文件在注册后直接把 ba user 行标为已验证（测试库专属 SQL，生产走邮件流程），
+ * 再继续 sign-in / get-session / 治理端点用例。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -50,24 +55,28 @@ afterAll(async () => {
 });
 
 describe("better-auth 端点三步", () => {
-  it("sign-up 200，Set-Cookie 属性齐全（值脱敏）", async () => {
+  it("sign-up 200 但不签发会话（R87：requireEmailVerification 下须先验证邮箱）", async () => {
     const res = await fetch(base + "/api/auth/sign-up/email", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email: EMAIL, password: PASSWORD, name: "P2 Verify" }),
     });
     expect(res.status).toBe(200);
-    const setCookies = res.headers.getSetCookie();
-    expect(setCookies.length).toBeGreaterThan(0);
-    const sessionCookie = setCookies.find((c) => /session/i.test(c)) ?? setCookies[0];
-    // 属性保真：HttpOnly / SameSite / Path 必须出现；生产 __Secure- 前缀由 baseURL=https 决定（本机 http 不带，如实标注）
-    expect(sessionCookie).toMatch(/HttpOnly/i);
-    expect(sessionCookie).toMatch(/SameSite/i);
-    expect(sessionCookie).toMatch(/Path=/i);
-    // 脱敏原文：只保留 cookie 名 + 属性，值替换为 <redacted>
-    const redacted = sessionCookie.replace(/=([^;]+)/, "=<redacted>");
+    const body = (await res.json()) as { token?: unknown; user?: { email?: unknown } };
+    expect(body.token).toBeNull();
+    expect(body.user?.email).toBe(EMAIL);
+    // 未验证即不发会话 cookie（此前此处断言 Set-Cookie 属性齐全，口径已随 R87 改变）
+    expect(res.headers.getSetCookie().some((c) => /session/i.test(c))).toBe(false);
+    // 未验证登录应 403（R46/R87 同口径），再标为已验证供后续用例使用
+    const blocked = await fetch(base + "/api/auth/sign-in/email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: EMAIL, password: PASSWORD }),
+    });
+    expect(blocked.status).toBe(403);
+    await ctx.repo.run('UPDATE "user" SET email_verified = 1 WHERE email = ?', [EMAIL]);
     // eslint-disable-next-line no-console
-    console.log("@@AUTH@@ SET_COOKIE=" + redacted);
+    console.log("@@AUTH@@ SIGN_UP=200 token_null=true unverified_signin=403");
   });
 
   it("sign-in 200 并下发会话 cookie", async () => {
@@ -79,6 +88,11 @@ describe("better-auth 端点三步", () => {
     expect(res.status).toBe(200);
     const setCookies = res.headers.getSetCookie();
     expect(setCookies.some((c) => /session/i.test(c))).toBe(true);
+    const sessionCookie = setCookies.find((c) => /session/i.test(c)) ?? setCookies[0];
+    // 属性保真：HttpOnly / SameSite / Path 必须出现；生产 __Secure- 前缀由 baseURL=https 决定（本机 http 不带，如实标注）
+    expect(sessionCookie).toMatch(/HttpOnly/i);
+    expect(sessionCookie).toMatch(/SameSite/i);
+    expect(sessionCookie).toMatch(/Path=/i);
     // 记录 cookie 供后续用例（仅本文件内存，不打印）
     signInCookies.push(...setCookies.map((c) => c.split(";")[0]));
     // eslint-disable-next-line no-console

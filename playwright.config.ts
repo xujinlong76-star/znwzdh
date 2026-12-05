@@ -134,24 +134,21 @@ export default defineConfig({
   expect: {
     timeout: 15_000,
   },
-  fullyParallel: false,
   forbidOnly: isCI,
   // CI 重试 1 次（原 2 次）：分片 1/2 两轮撞 30 分钟超时（run 47507838498 /
   // 47521554156），失败用例三跑的时间成本是超时大头；1 次重试仍吸收单次 flake。
   retries: isCI ? 1 : 0,
-  // CI 用 3 个 worker（2026-12-05 电脑整片量测后定版，数据见
-  // verify-logs/e2e-speedup-1205/pc-shard1/）：w2 即使全部已知失败
-  // 修完外推仍 31.8–35.7 分钟压线，w3 外推 25.9 分钟达标（30 分钟
-  // 预算留约 4 分钟余量）。fullyParallel=false 保持文件级
-  // 串行（同文件用例不并发），worker 间按文件分工；SQLite 已是
-  // WAL + busy_timeout=10s（packages/store/src/driver.ts），并发写
-  // 排队而非报错。本地保持 1，避免与常驻开发栈抢 CPU 造成假红。
+  // SQLite 已是 WAL + busy_timeout=10s（packages/store/src/driver.ts），
+  // 并发写排队而非报错。本地 worker 1，避免与常驻开发栈抢 CPU 造成假红。
   // NAVHUB_E2E_WORKERS 可覆盖（量测与排障用）。
-  // CI worker 3：4/6 两档实测均两分片 30 分钟超时（runner 4 vCPU 还要
-  // 同机跑 web+api，worker 多了只剩争抢与重试烧时）；3 留一核给服务，
-  // 长尾用例的超时率反而更低。四分片 workflow 补丁等 workflow 权限
+  // CI worker 4 + fullyParallel：文件级串行时长文件（responsive 48 组、
+  // diy 系列）整段压在一个 worker 上形成长尾，两分片连环 30 分钟超时
+  // （workers 3/4/6 均实测）。fullyParallel 按用例分发到空闲 worker，
+  // 长尾被摊平；同文件共享状态的用例靠 describe.serial/唯一造数隔离，
+  // 播种类 beforeAll 幂等重写。四分片 workflow 补丁等 workflow 权限
   // 令牌（verify-logs/e2e-speedup-1205/workflow-fallback.patch）。
-  workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 3 : 1)),
+  workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 4 : 1)),
+  fullyParallel: isCI,
   reporter: isCI
     ? [['list'], ['github'], ['html', { open: 'never' }]]
     : [['list'], ['html', { open: 'on-failure' }]],

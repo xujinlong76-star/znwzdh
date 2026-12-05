@@ -308,7 +308,7 @@ test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画
   })
 
   test('3. 双层拖拽零冲突：并排跨区块拖卡不偏移外层坐标 + 拖标题栏抓手不误改内部卡序', async ({ page }) => {
-    test.setTimeout(120_000)
+    test.setTimeout(240_000)
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/', { waitUntil: 'domcontentloaded' })
     await page.evaluate(() => {

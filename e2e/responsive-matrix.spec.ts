@@ -402,6 +402,7 @@ test.describe('grid-metrics', () => {
   for (const vpName of activeMetrics) {
     const vp = VIEWPORTS.find((v) => v.name === vpName)!
     test('home · ' + vpName + ' 网格度量', async ({ page }) => {
+      test.setTimeout(240_000) // 揭示+稳定+轮询量测的预算须覆盖慢机
       await page.setViewportSize({ width: vp.width, height: vp.height })
       await page.goto('/')
       await settle(page)
@@ -409,14 +410,26 @@ test.describe('grid-metrics', () => {
       // 渐进渲染下首屏卡片逐帧补齐：先全页揭示并等文档高度稳定（占位段
       // 收缩会把首网格顶边上移），再回顶部量测；仍不足整行时轮询重测，
       // 避免在半成品帧上误判「首屏仅 1 张」。
-      await page.evaluate(async () => {
-        const step = Math.max(400, Math.floor(window.innerHeight * 0.8))
-        for (let y = 0; y < document.body.scrollHeight; y += step) {
-          window.scrollTo(0, y)
-          await new Promise((r) => setTimeout(r, 120))
+      // 揭示需要停留：逐屏滚动（300ms/屏）后等占位段清零，未清零再滚一轮
+      // （CI 实测快速滚动后仍有网格只有 1 张卡）；总预算 60s 内
+      {
+        const deadline = Date.now() + 60_000
+        for (let round = 0; round < 3; round++) {
+          await page.evaluate(async () => {
+            const step = Math.max(400, Math.floor(window.innerHeight * 0.8))
+            for (let y = 0; y < document.body.scrollHeight; y += step) {
+              window.scrollTo(0, y)
+              await new Promise((r) => setTimeout(r, 300))
+            }
+            window.scrollTo(0, 0)
+          })
+          const left = await page.evaluate(
+            () => document.querySelectorAll('section[id$="-placeholder"]').length,
+          )
+          if (left === 0 || Date.now() >= deadline) break
+          await page.waitForTimeout(1000)
         }
-        window.scrollTo(0, 0)
-      })
+      }
       {
         let prevH = -1
         for (let i = 0; i < 20; i++) {

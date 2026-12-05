@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useToast } from '@/components/ui/use-toast'
 import { probeClientSession } from '@/lib/client-session'
+import { importFileSizeError } from '@/lib/import-file-size'
 import { CenterPageHeader } from '@/components/user-center/center-page-header'
 import { AnonymousHint } from '@/components/user-center/anonymous-hint'
 import dynamic from 'next/dynamic'
@@ -662,6 +663,13 @@ export default function MeDataPage() {
                 onChange={(e) => {
                   const file = e.target.files?.[0]
                   if (!file) return
+                  // R104：读前先判大小，超 5MB 直接拒绝，不把整文件读进内存。
+                  const oversize = importFileSizeError(file)
+                  if (oversize) {
+                    setError(oversize)
+                    e.target.value = ''
+                    return
+                  }
                   const reader = new FileReader()
                   reader.onload = () => {
                     if (typeof reader.result === 'string') {

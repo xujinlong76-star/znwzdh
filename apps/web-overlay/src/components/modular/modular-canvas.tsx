@@ -32,6 +32,7 @@ import { DensityToggle } from '@/components/density-toggle'
 import { EmptyState } from '@/components/ui/empty-state'
 import { takeStagedWorkspacePreset } from '@/lib/plugins/preset-staging'
 import { formatLayoutReport, type NoticeTone } from '@/lib/modular/layout-report'
+import { importFileSizeError } from '@/lib/import-file-size'
 import { ExportPluginModal } from '@/components/plugins/export-plugin-modal'
 import {
   DiyDragProvider,
@@ -332,6 +333,12 @@ export function ModularCanvas() {
     input.onchange = (e) => {
       const file = (e.target as HTMLInputElement).files?.[0]
       if (!file) return
+      // R104：读前先判大小，超 5MB 直接拒绝，不把整文件读进内存。
+      const oversize = importFileSizeError(file)
+      if (oversize) {
+        showNotice(oversize, 'warn', 5000)
+        return
+      }
       const reader = new FileReader()
       reader.onload = (event) => {
         const text = String(event.target?.result || '')

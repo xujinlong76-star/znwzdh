@@ -12,7 +12,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { createHash } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { existsSync, mkdirSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 // ssrf 能力从主入口导出（packages/ai/src/index.ts 有 export * from "./ssrf.ts"）
 import { isBlockedIp, safeFetch, SsrfBlockedError } from "@navhub/ai";
@@ -29,6 +29,96 @@ const MEMORY_CACHE = new Map<string, CachedIcon>();
 const MAX_MEMORY_ITEMS = 1500;
 const MAX_CONCURRENT_UPSTREAM_FETCHES = 8;
 let activeUpstreamFetches = 0;
+
+/**
+ * R96：磁盘图标缓存总量上限 + 淘汰（2026-12-05 二轮审计）。
+ *
+ * 内存侧已有 MAX_MEMORY_ITEMS=1500 条 LRU 淘汰，磁盘侧此前无任何上限：
+ * 每次成功抓取都永久落盘（≤512KB/站），公开端点可驱动磁盘持续增长。
+ * 策略（总量上限 + sweep，另叠加 30 天 TTL）：
+ *  - 上限：500MB / 5000 项（只计 .bin 数据文件；.json 元数据极小，不计入）；
+ *  - 淘汰：超限时按文件 mtime 从最旧删起，直至条目数与总字节数都回到上限内；
+ *  - 触发：每次成功落盘后节流触发（最多 5 分钟一次）+ 路由注册时启动扫一次；
+ *  - TTL：磁盘命中时若 .bin 的 mtime 超过 30 天，视为过期、重新抓取
+ *    （不直接回显陈旧字节；sweep 随后会清掉过期文件）。
+ * 监控：.cache/icons 体积告警是后续项（本轮不新造监控，见安全修复笔记）。
+ */
+const MAX_DISK_CACHE_BYTES = 500 * 1024 * 1024;
+const MAX_DISK_CACHE_ITEMS = 5000;
+const DISK_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const DISK_CACHE_SWEEP_MIN_INTERVAL_MS = 5 * 60 * 1000;
+let lastDiskCacheSweepAt = 0;
+
+export interface DiskIconCacheSweepResult {
+  removed: number;
+  freedBytes: number;
+  kept: number;
+  totalBytes: number;
+}
+
+/** 磁盘缓存条目是否过期（按 .bin 文件 mtime 计，R96 的 30 天 TTL 判定）。 */
+export function isDiskIconCacheEntryExpired(mtimeMs: number, nowMs: number = Date.now()): boolean {
+  if (!Number.isFinite(mtimeMs) || mtimeMs <= 0) return true;
+  return nowMs - mtimeMs > DISK_CACHE_TTL_MS;
+}
+
+/**
+ * 磁盘图标缓存 sweep：总量超限时按 mtime 从最旧删起（.bin + 配对 .json
+ * 一起删），直至条目数与总字节数都回到上限内；未超限时不删任何东西。
+ * 尽力而为：目录不存在/读失败时返回零结果，不抛错（缓存清理绝不能让请求失败）。
+ */
+export async function sweepDiskIconCache(
+  cacheDir: string = CACHE_DIR,
+  limits: { maxBytes?: number; maxItems?: number } = {},
+): Promise<DiskIconCacheSweepResult> {
+  const maxBytes = limits.maxBytes ?? MAX_DISK_CACHE_BYTES;
+  const maxItems = limits.maxItems ?? MAX_DISK_CACHE_ITEMS;
+  const empty: DiskIconCacheSweepResult = { removed: 0, freedBytes: 0, kept: 0, totalBytes: 0 };
+  let names: string[];
+  try {
+    names = await readdir(cacheDir);
+  } catch {
+    return empty;
+  }
+  const entries: { hostHash: string; bytes: number; mtimeMs: number }[] = [];
+  for (const name of names) {
+    if (!name.endsWith(".bin")) continue;
+    const hostHash = name.slice(0, -4);
+    try {
+      const info = await stat(join(cacheDir, name));
+      entries.push({ hostHash, bytes: info.size, mtimeMs: info.mtimeMs });
+    } catch {
+      // 单个文件读不到就跳过，不影响整轮 sweep
+    }
+  }
+  const totalBytes = entries.reduce((sum, entry) => sum + entry.bytes, 0);
+  if (entries.length <= maxItems && totalBytes <= maxBytes) {
+    return { removed: 0, freedBytes: 0, kept: entries.length, totalBytes };
+  }
+  entries.sort((a, b) => a.mtimeMs - b.mtimeMs);
+  let keptBytes = totalBytes;
+  let removed = 0;
+  let freedBytes = 0;
+  for (const entry of entries) {
+    if (entries.length - removed <= maxItems && keptBytes <= maxBytes) break;
+    await Promise.all([
+      unlink(join(cacheDir, `${entry.hostHash}.bin`)).catch(() => undefined),
+      unlink(join(cacheDir, `${entry.hostHash}.json`)).catch(() => undefined),
+    ]);
+    removed += 1;
+    freedBytes += entry.bytes;
+    keptBytes -= entry.bytes;
+  }
+  return { removed, freedBytes, kept: entries.length - removed, totalBytes: keptBytes };
+}
+
+/** 落盘成功后节流触发 sweep（最多 5 分钟一次；失败静默，绝不影响请求）。 */
+function maybeSweepDiskIconCache(): void {
+  const now = Date.now();
+  if (now - lastDiskCacheSweepAt < DISK_CACHE_SWEEP_MIN_INTERVAL_MS) return;
+  lastDiskCacheSweepAt = now;
+  void sweepDiskIconCache().catch(() => undefined);
+}
 const CACHE_DIR =
   existsSync(join(process.cwd(), "package.json")) && existsSync(join(process.cwd(), "..", "..", "package.json"))
     ? resolve(process.cwd(), "..", "..", ".cache", "icons")
@@ -109,6 +199,8 @@ function generateFallbackSvg(monogram: string, seed: string): string {
 }
 
 export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) => {
+  // R96：启动时扫一次磁盘图标缓存（总量超限的存量立即淘汰，不等下一次落盘触发）。
+  void sweepDiskIconCache().catch(() => undefined);
   app.get(
     "/api/assets/icon",
     {
@@ -160,15 +252,20 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
       const diskMetaPath = join(CACHE_DIR, `${hostHash}.json`);
       const diskDataPath = join(CACHE_DIR, `${hostHash}.bin`);
       try {
-        const [metaRaw, buf] = await Promise.all([
+        const [metaRaw, buf, dataStat] = await Promise.all([
           readFile(diskMetaPath, "utf-8"),
           readFile(diskDataPath),
+          stat(diskDataPath),
         ]);
         const meta = JSON.parse(metaRaw) as { contentType: string; etag: string };
         // 校验磁盘缓存 MIME 白名单，防止历史遗留的外部 image/svg+xml 缓存被同源回显
         const normalizedMetaType = ((meta.contentType || "").split(";")[0] ?? "").trim().toLowerCase();
         if (!SAFE_ICON_TYPES.test(normalizedMetaType)) {
           throw new Error("Unsafe cached icon content-type");
+        }
+        // R96：磁盘缓存 30 天 TTL——过期条目视为未命中，重新抓取（不直接回显陈旧字节）。
+        if (isDiskIconCacheEntryExpired(dataStat.mtimeMs)) {
+          throw new Error("Cached icon expired");
         }
         rememberIcon(hostHash, {
           buffer: buf,
@@ -305,6 +402,8 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
             writeFile(diskDataPath, iconBuffer),
             writeFile(diskMetaPath, JSON.stringify({ contentType, etag })),
           ]);
+          // R96：落盘成功后节流触发磁盘缓存 sweep（总量上限的淘汰执行点）。
+          maybeSweepDiskIconCache();
         } catch {
           // 显式降级（非静默）：缓存落盘失败可忽略：图标可重新抓取，不该因此让请求失败
         }

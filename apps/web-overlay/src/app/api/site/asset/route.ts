@@ -24,10 +24,43 @@ const ASSET_DIR = 'src/navsphere/content/assets'
 
 const NO_STORE = { 'cache-control': 'no-store' }
 
+/**
+ * R97：multipart 请求体解析前置上限（2026-12-05 二轮审计）。
+ *
+ * `request.formData()` 会先把整个 multipart 体解析完才返回——分 kind
+ * 128KB–1MB 的 `validateSiteAssetUpload` 413 只在解析完成后才触发，超大
+ * 文件（数 GB）进内存才被拒，有内存 spike / OOM 窗口。
+ * 做法：解析前先读 `Content-Length` 预检，超限直接 413、不调 `formData()`。
+ * 上限 2MB：最大 kind 为 1MB，余量留给 multipart 边界与字段开销。
+ * 局限（诚实标注）：
+ *  - 分块传输（无 Content-Length）时无法预检，仍走 formData 解析，
+ *    解析后由 validateSiteAssetUpload 按 kind 上限兜底 413；
+ *  - Content-Length 是客户端声明值，只防“诚实超限”与误传，不防故意谎报
+ *    （谎报小值仍会在解析后被 kind 上限拦下，只是解析期内存窗口仍在）；
+ *  - `request.formData()` 在当前 Next.js 版本下是纯内存缓冲还是落盘溢出，
+ *    需运行时实测才能确认——本机无法确证，标待验证，不把本项标已确认。
+ * 网关层建议（部署说明，不改网关配置）：反向代理给 `/api/site/asset`
+ * 加 2MB 请求体上限，与本处口径一致。
+ */
+export const MAX_SITE_ASSET_REQUEST_BYTES = 2 * 1024 * 1024
+
+/** Content-Length 声明值是否超过解析前上限（无该头时返回 false，交由解析后校验兜底）。 */
+export function isSiteAssetRequestTooLarge(request: Request): boolean {
+  const raw = request.headers.get('content-length')
+  if (raw === null) return false
+  const declared = Number(raw)
+  return !Number.isSafeInteger(declared) || declared < 0 || declared > MAX_SITE_ASSET_REQUEST_BYTES
+}
+
 export async function POST(request: Request) {
   try {
     const authCheck = await verifyAdminSession()
     if (!authCheck.ok) return new Response(authCheck.error, { status: authCheck.status })
+
+    // R97：先预检、后解析——超限直接 413，不把超大体读进内存。
+    if (isSiteAssetRequestTooLarge(request)) {
+      return NextResponse.json({ error: '请求体过大（上限 2 MB）' }, { status: 413, headers: NO_STORE })
+    }
 
     const form = await request.formData().catch(() => {
       // 非 multipart 请求体解析必然失败，下面统一回 400，无需记录

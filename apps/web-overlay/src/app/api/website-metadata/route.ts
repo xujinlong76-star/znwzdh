@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
 import { uint8ArrayToBase64 } from '@/lib/buffer-utils'
+import { normalizeUploadImage, SiteAssetValidationError } from '@/lib/site-assets'
 import { guardedFetch, isProbablySafeUrl, readBodyLimited, readTextLimited, safeFetch, SsrfBlockedError } from '@/lib/ssrf-guard'
 
 // nodejs：SSRF 防护需要 node:dns 做解析后 IP 校验，edge runtime 不具备该能力
@@ -24,9 +25,17 @@ interface WebsiteMetadata {
 }
 
 // 位图安全上传扩展名与 MIME 白名单（严禁上传 svg，防止通过 <link rel="icon" href="/evil.svg"> 向 public/assets/ 投递同源存储型 XSS）
-const SAFE_BITMAP_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'ico', 'webp'] as const
+// R98：'avif' 必须在列——normalizeUploadImage 判出的实际类型可能是 avif，
+// uploadImageToGitHub 的 cleanExt 白名单若缺它会静默回落 png，造成内容-扩展名失配。
+const SAFE_BITMAP_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'ico', 'webp', 'avif'] as const
 const SAFE_BITMAP_MIME_REGEX = /^image\/(png|jpeg|gif|webp|x-icon|vnd\.microsoft\.icon|avif)$/i
 
+// R98：本函数只是第二道防线（前 256 字节文本扫描，防 <svg/<html 伪装）。
+// 第一道是 lib/site-assets.normalizeUploadImage 的 magic bytes 校验 +
+// sharp 重编码：声明 MIME 必须与实际 magic bytes 一致，扩展名按实际类型定。
+// 三处同款检查的收敛程度（见安全修复笔记）：website-metadata 已调同一共享函数；
+// U2（resource/route.ts 的 isSafeImageBytes）属 R59 项，本轮不动，待 R59 修复时接同一函数；
+// 图标代理（apps/api/src/routes/assets.ts）是另一运行时，R60 用同款 magic 口径的独立实现。
 function isSafeBitmapPayload(contentTypeHeader: string | null, bytes: Uint8Array): boolean {
     const rawType = (contentTypeHeader || '').split(';')[0]?.trim().toLowerCase() || ''
     if (!SAFE_BITMAP_MIME_REGEX.test(rawType)) {
@@ -429,7 +438,17 @@ async function downloadGoogleFavicon(domain: string, token: string): Promise<str
             if (!isSafeBitmapPayload(response.headers.get('content-type'), binaryData)) {
                 throw new Error('Unsafe favicon payload type from upstream')
             }
-            const { path } = await uploadImageToGitHub(binaryData, token, 'png', 'favicon')
+            // R98：magic bytes + sharp 重编码（与 U1 同管线，见 lib/site-assets.normalizeUploadImage）：
+            // 上游声明 image/png 但实为 GIF 的字节此前会以 .png 落盘；现在按实际类型处理/拒绝。
+            const declaredMime = (response.headers.get('content-type') || '').split(';')[0]?.trim().toLowerCase() || ''
+            let normalized
+            try {
+                normalized = await normalizeUploadImage(Buffer.from(binaryData), declaredMime)
+            } catch (err) {
+                if (err instanceof SiteAssetValidationError) throw new Error(err.message)
+                throw err
+            }
+            const { path } = await uploadImageToGitHub(normalized.buffer, token, normalized.ext, 'favicon')
             return path
         } else {
             throw new Error(`Failed to download Google favicon: ${response.status}`)
@@ -517,11 +536,22 @@ async function downloadAndUploadIcon(
                     throw new Error('Unsafe image content-type or SVG/HTML payload rejected')
                 }
 
+                // R98：同 Google favicon 分支——magic bytes 校验 + sharp 重编码，
+                // 扩展名按实际类型定（不再按图标 URL 的后缀定，不再一律 .png）。
+                const declaredMime = (response.headers.get('content-type') || '').split(';')[0]?.trim().toLowerCase() || ''
+                let normalized
+                try {
+                    normalized = await normalizeUploadImage(Buffer.from(binaryData), declaredMime)
+                } catch (err) {
+                    if (err instanceof SiteAssetValidationError) throw new Error(err.message)
+                    throw err
+                }
+
                 // 上传到 GitHub
                 const { path } = await uploadImageToGitHub(
-                    binaryData,
+                    normalized.buffer,
                     token,
-                    getFileExtension(iconUrl),
+                    normalized.ext,
                     prefix,
                     folder
                 )
@@ -538,20 +568,6 @@ async function downloadAndUploadIcon(
     }
 
     throw lastError || new Error('All download strategies failed')
-}
-
-function getFileExtension(url: string): string {
-    try {
-        const pathname = new URL(url).pathname
-        const extension = pathname.split('.').pop()?.toLowerCase()
-
-        if (extension && (SAFE_BITMAP_EXTENSIONS as readonly string[]).includes(extension)) {
-            return extension
-        }
-        return 'png'
-    } catch {
-        return 'png'
-    }
 }
 
 async function uploadImageToGitHub(

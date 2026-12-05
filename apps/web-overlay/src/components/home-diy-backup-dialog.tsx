@@ -38,6 +38,7 @@ import {
   cloudVaultBadgeLabel,
   mergeCloudVaultMeta,
 } from '@/lib/modular/vault-copy'
+import { importFileSizeError } from '@/lib/import-file-size'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -615,6 +616,17 @@ export function HomeDIYBackupDialog({
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
+    // R104：读前先判大小，超 5MB 直接拒绝，不把整文件读进内存。
+    const oversize = importFileSizeError(file)
+    if (oversize) {
+      toast({
+        title: '文件过大',
+        description: oversize,
+        variant: 'destructive',
+      })
+      if (fileInputRef.current) fileInputRef.current.value = ''
+      return
+    }
     const reader = new FileReader()
     reader.onload = (event) => {
       const content = event.target?.result as string

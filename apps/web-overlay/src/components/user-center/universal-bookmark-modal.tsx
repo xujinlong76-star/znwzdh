@@ -14,6 +14,7 @@ import {
   type ParsedUniversalItem,
   type ParseResult,
 } from '@/lib/favorites-export-import'
+import { importFileSizeError } from '@/lib/import-file-size'
 import {
   Upload,
   FileCode,
@@ -43,6 +44,8 @@ export function UniversalBookmarkModal({
   const [rawText, setRawText] = useState('')
   const [fileName, setFileName] = useState<string | null>(null)
   const [parseResult, setParseResult] = useState<ParseResult | null>(null)
+  // R104：读前超限的拒绝文案（文件过大时不读文件，只显示这一行）。
+  const [fileError, setFileError] = useState<string | null>(null)
   const [createFolders, setCreateFolders] = useState(true)
   const [skipDuplicates, setSkipDuplicates] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -58,6 +61,14 @@ export function UniversalBookmarkModal({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
+    // R104：读前先判大小，超 5MB 直接拒绝，不把整文件读进内存。
+    const oversize = importFileSizeError(file)
+    if (oversize) {
+      setFileError(oversize)
+      if (fileInputRef.current) fileInputRef.current.value = ''
+      return
+    }
+    setFileError(null)
     const reader = new FileReader()
     reader.onload = (event) => {
       const text = event.target?.result as string
@@ -73,6 +84,13 @@ export function UniversalBookmarkModal({
     setIsDragOver(false)
     const file = e.dataTransfer.files?.[0]
     if (!file) return
+    // R104：拖放入口与选文件入口同口径，读前先判大小。
+    const oversize = importFileSizeError(file)
+    if (oversize) {
+      setFileError(oversize)
+      return
+    }
+    setFileError(null)
     const reader = new FileReader()
     reader.onload = (event) => {
       const text = event.target?.result as string
@@ -87,6 +105,7 @@ export function UniversalBookmarkModal({
     setParseResult(null)
     setFileName(null)
     setRawText('')
+    setFileError(null)
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
@@ -211,6 +230,7 @@ export function UniversalBookmarkModal({
                 <div className="text-xs text-muted-foreground max-w-sm">
                   从 Chrome/Edge 等浏览器通过「书签管理器 → 导出书签」获得的 HTML 文件可直接拖入
                 </div>
+                {fileError && <div className="text-xs text-destructive">{fileError}</div>}
               </div>
             </div>
           ) : (

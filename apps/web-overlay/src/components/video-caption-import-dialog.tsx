@@ -10,6 +10,7 @@ import {
   parseCaptions,
   type CaptionParseError,
 } from '@/lib/video-transcript-sync'
+import { importFileSizeError } from '@/lib/import-file-size'
 
 interface VideoCaptionImportDialogProps {
   open: boolean
@@ -54,6 +55,12 @@ export function VideoCaptionImportDialog({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
+    // R104：读前先判大小，超 5MB 直接拒绝，不把整文件读进内存。
+    const oversize = importFileSizeError(file)
+    if (oversize) {
+      setErrors([{ line: 0, message: oversize }])
+      return
+    }
     setFileName(file.name)
     setErrors([])
     setSuccessCount(null)

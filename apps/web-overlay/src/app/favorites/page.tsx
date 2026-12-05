@@ -25,6 +25,7 @@ import { Input } from '@/components/ui/input'
 import { FavoriteButton } from '@/components/favorite-button'
 import { SiteFavicon } from '@/components/site-favicon'
 import { cn } from '@/lib/utils'
+import { importFileSizeError } from '@/lib/import-file-size'
 import {
   readSyncStatus,
   syncFavoritesToCloud,
@@ -1354,6 +1355,13 @@ export default function FavoritesPage() {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
+    // R104：读前先判大小，超 5MB 直接拒绝，不把整文件读进内存。
+    const oversize = importFileSizeError(file)
+    if (oversize) {
+      setSyncNote(oversize)
+      setSyncStatus('error')
+      return
+    }
     const reader = new FileReader()
     reader.onload = (event) => {
       const text = event.target?.result as string

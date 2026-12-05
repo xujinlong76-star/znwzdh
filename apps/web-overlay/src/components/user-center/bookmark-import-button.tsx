@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/use-toast'
 import { BookmarkPlus, Loader2 } from 'lucide-react'
 import { useFavorites } from '@/hooks/useFavorites'
+import { importFileSizeError } from '@/lib/import-file-size'
 
 /**
  * 书签导入按钮直接订阅本机收藏（原来由 /me/data 把 favorites 对象当 prop
@@ -80,6 +81,13 @@ export function BookmarkImportButton() {
         onChange={(e) => {
           const file = e.target.files?.[0]
           if (!file) return
+          // R104：读前先判大小，超 5MB 直接拒绝，不把整文件读进内存。
+          const oversize = importFileSizeError(file)
+          if (oversize) {
+            toast({ title: '文件过大', description: oversize, variant: 'destructive' })
+            e.target.value = ''
+            return
+          }
           const reader = new FileReader()
           reader.onload = () => {
             if (typeof reader.result === 'string') void handleHtml(reader.result)

@@ -401,7 +401,13 @@ test.describe('grid-metrics', () => {
       await page.goto('/')
       await settle(page)
 
-      const m = await measureHomeGrid(page)
+      // 渐进渲染下首屏卡片逐帧补齐：轮询量测直到首屏整行露出（上限 45s），
+      // 避免在半成品帧上误判「首屏仅 1 张」。
+      let m = await measureHomeGrid(page)
+      for (let attempt = 0; attempt < 30 && m && m.fullCardsInView < m.columns; attempt++) {
+        await page.waitForTimeout(1500)
+        m = (await measureHomeGrid(page)) ?? m
+      }
       if (!m) {
         /*
          * E2E 用独立空库，首页可能没有站点卡片可量测（首次冷启动/空数据）。

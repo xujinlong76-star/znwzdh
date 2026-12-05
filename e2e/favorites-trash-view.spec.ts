@@ -55,6 +55,8 @@ test('回收站加载与跨标签回填只剪枝视图，不改写本地快照',
   })
   await page.evaluate(({ key, raw }) => {
     localStorage.setItem(key, raw)
+    // 本次 evaluate 的写入是测试自身模拟的跨标签写入，不算页面回写：清掉记录
+    ;(window as unknown as { __trashWrites: string[] }).__trashWrites.length = 0
     window.dispatchEvent(new StorageEvent('storage', { key, newValue: raw }))
   }, { key: TRASH_KEY, raw: refreshed })
   await expect(page.getByText('跨标签新增', { exact: true })).toBeVisible({ timeout: 30_000 })

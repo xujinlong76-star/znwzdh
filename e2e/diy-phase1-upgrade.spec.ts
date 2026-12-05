@@ -38,6 +38,12 @@ async function enterDiyMode(page: Page) {
     await page.keyboard.press('Control+e')
   }
   await expect(hud).toBeVisible({ timeout: 15_000 })
+  // 渐进渲染下首网格卡片逐帧补齐：拖拽/计数断言前等首网格至少 3 张可拖卡落地
+  await expect
+    .poll(async () => page.locator('[data-nav-grid]').first().locator('[data-diy-draggable]').count(), { timeout: 30_000 })
+    .toBeGreaterThanOrEqual(3)
+    .catch(() => {})
+
   return hud
 }
 

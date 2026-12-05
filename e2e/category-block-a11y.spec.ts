@@ -60,23 +60,20 @@ for (const vp of VIEWPORTS) {
     await expect
       .poll(
         async () => {
-          const sample = () =>
-            page.evaluate(() => {
-              const grids = Array.from(document.querySelectorAll('[data-nav-grid]')).filter(
-                (g) => g.hasAttribute('data-grid-folded') && g.querySelectorAll(':scope > .nav-card-deferred').length > 0,
-              )
-              const cols = grids[0] ? Number(grids[0].dataset.gridCols) || 0 : 0
-              const counts = grids.map((g) => g.querySelectorAll(':scope > .nav-card-deferred').length)
-              return { cols, counts }
-            })
-          const a = await sample()
-          await page.waitForTimeout(400)
-          const b = await sample()
-          const stable = JSON.stringify(a) === JSON.stringify(b)
-          const reached = b.cols > 0 && b.counts.some((n) => n >= b.cols * 2)
-          return stable && reached
+          const sample = await page.evaluate(() => {
+            const grids = Array.from(document.querySelectorAll('[data-nav-grid]')).filter(
+              (g) => g.hasAttribute('data-grid-folded') && g.querySelectorAll(':scope > .nav-card-deferred').length > 0,
+            )
+            const cols = grids[0] ? Number(grids[0].dataset.gridCols) || 0 : 0
+            const counts = grids.map((g) => g.querySelectorAll(':scope > .nav-card-deferred').length)
+            return { cols, counts }
+          })
+          if (sample.cols <= 0) return false
+          const reached = sample.counts.some((n) => n >= sample.cols * 2)
+          const orphanFree = sample.counts.every((n) => n < sample.cols * 2 || n % sample.cols === 0)
+          return reached && orphanFree
         },
-        { timeout: 30_000 },
+        { timeout: 45_000 },
       )
       .toBe(true)
 

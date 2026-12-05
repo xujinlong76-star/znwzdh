@@ -50,6 +50,15 @@ async function enterDiyMode(page: Page) {
   }
   await expect(toolbar).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('[data-bento-canvas="rgl"]')).toBeVisible({ timeout: 20_000 });
+  // 渐进渲染下首区块卡片逐帧补齐：拖拽/计数断言前等首区块至少 3 张卡落地
+  await expect
+    .poll(
+      async () => page.getByTestId('layout-block').first().getByTestId('site-card').count(),
+      { timeout: 30_000 },
+    )
+    .toBeGreaterThanOrEqual(3)
+    .catch(() => {})
+
 }
 
 async function smoothDragTo(

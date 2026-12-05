@@ -96,7 +96,8 @@ describe('用户中心第二批页面', () => {
     expect(overview).toContain('/api/me/settings')
     expect(overview).toContain('verifySettingsConsistency')
     expect(overview).toContain('clearProfileSignals')
-    expect(account).toContain('/api/me/profile')
+    // 锚到真实 fetch 调用而非裸路径字面量（裸字面量会命中 BFF route 注释，属注释假绿）
+    expect(account).toContain("fetch('/api/me/profile'")
     expect(account).toContain('/api/me/diagnostics')
     expect(account).toContain('runClientStorageDiagnostics')
     expect(settingsHook).toContain('/api/me/settings')

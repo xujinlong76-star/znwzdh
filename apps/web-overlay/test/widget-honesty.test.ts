@@ -224,7 +224,8 @@ describe("订阅小卡：真实代取，不再放写死的假新闻", () => {
 
   it("组件真的取数：读 feedUrl 并打 /api/rss", () => {
     expect(widget).toContain("config?.feedUrl");
-    expect(widget).toContain("/api/rss");
+    // 锚到真实请求 URL 模板而非裸路径字面量（裸字面量会命中 BFF route 注释，属注释假绿）
+    expect(widget).toContain("`/api/rss?limit=${limit}");
     expect(widget).toContain("AbortController");
   });
 

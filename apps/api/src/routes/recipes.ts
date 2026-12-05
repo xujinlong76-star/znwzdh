@@ -29,7 +29,7 @@ import {
 } from "@navhub/core";
 
 import { buildWaybackSaveUrl, buildWaybackSnapshotUrl, normalizeTargetUrl, parseWaybackAvailabilityResponse, type WaybackSnapshotInfo } from "@navhub/core";
-import { guardedFetch } from "@navhub/ai";
+import { guardedFetch, LlmError } from "@navhub/ai";
 import { indexSite } from "../index-site.ts";
 import { resolveLlm } from "../llm-config.ts";
 import { callLlm } from "../llm-usage.ts";
@@ -822,12 +822,13 @@ ${toolSummary}
 }`;
 
       const quota = await reserveLlmQuota(ctx, identity, { source: llm.source, estimatedTokens: 2048 });
-      if (!quota.ok) return replyQuotaBlocked(reply, quota.error);
 
       try {
+        // 额度到顶时以 cacheOnly 试一次：命中零花费照常出脚手架，未命中抛 quota 走 429
         const res = await callLlm(ctx, llm, {
           scenario: "recipe_scaffold",
           identity,
+          cacheOnly: !quota.ok,
           messages: [{ role: "user", content: prompt }],
           json: true,
           thinking: false,
@@ -868,10 +869,13 @@ ${toolSummary}
         dynamicScaffoldCache.set(cacheKey, result);
         return { ok: true, cached: false, ...result };
       } catch (err: any) {
+        if (!quota.ok && err instanceof LlmError && err.code === "quota") {
+          return replyQuotaBlocked(reply, quota.error);
+        }
         reply.code(500);
         return { ok: false, error: "生成实战脚手架失败: " + (err?.message || String(err)) };
       } finally {
-        await settleLlmQuota(ctx, quota.hold);
+        await settleLlmQuota(ctx, quota.ok ? quota.hold : null);
       }
     }
   );

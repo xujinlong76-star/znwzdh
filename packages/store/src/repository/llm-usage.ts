@@ -483,7 +483,10 @@ export async function sumLlmUsage(
   let sql =
     "SELECT COUNT(*) AS calls, COALESCE(SUM(prompt_tokens + completion_tokens), 0) AS tokens, " +
     "SUM(CASE WHEN ok THEN 0 ELSE 1 END) AS errs, MIN(created_at) AS first_at FROM llm_usage " +
-    "WHERE created_at >= ? AND created_at <= ?";
+    // 缓存命中行（source='cache'）不计入额度口径：它没有打上游、没有花费，
+    // 把它算成一次调用会让「省钱的缓存」反过来吃掉调用额度。面板聚合
+    // （aggregateLlmUsage）仍如实展示缓存行，两边口径不同是刻意的。
+    "WHERE created_at >= ? AND created_at <= ? AND source <> 'cache'";
   if (options.identity !== undefined) {
     if (options.identity === null) sql += " AND identity IS NULL";
     else {

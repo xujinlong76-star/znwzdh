@@ -20,7 +20,7 @@ import {
 import { enrichUrl } from "@navhub/ai";
 import { indexSite, indexSitesBatch } from "../index-site.ts";
 import { enrichLlmOf, resolveLlm } from "../llm-config.ts";
-import { callLlm, createEnrichUsageCallback } from "../llm-usage.ts";
+import { callLlm, createEnrichLlmCall, INTERACTIVE_LLM_BUDGET_MS } from "../llm-usage.ts";
 import { reserveLlmQuota, settleLlmQuota, replyQuotaBlocked } from "../llm-quota.ts";
 import { selectEnrichmentFields } from "../enrich-fields.ts";
 import { safeJsonParse, badRequest, canSeeUnpublishedSites, clampFacets, markCursorPaginationDeprecated, requestIdentityOf, identityTrusted } from "./shared.ts";
@@ -635,8 +635,12 @@ ${peerContext}
         llm: enrichLlmOf(resolved),
         guard: ctx.config.fetch,
         knownCategories: categories.map((c) => c.title),
-        heuristicOnly: !quota.ok,
-        onLlmCall: createEnrichUsageCallback(ctx, resolved.source, identity),
+        // 额度到顶不打上游，但缓存命中零花费仍可富化（cacheOnly）
+        heuristicOnly: false,
+        // 走 callLlm 治理层（备用池轮换 + RetryBudget + 用量记账 + 响应缓存），
+        // 并补端到端预算：此前本分支无 deadline，主+备+重试可叠加数分钟
+        llmCall: createEnrichLlmCall(ctx, resolved, identity, "enrich", { cacheOnly: !quota.ok }),
+        deadlineAt: Date.now() + INTERACTIVE_LLM_BUDGET_MS,
       }).finally(() => settleLlmQuota(ctx, hold));
       // 字段级取舍：没选 category 就不拿模型/规则的建议去解析类目，也不记类目缺口
       const selection = selectEnrichmentFields(

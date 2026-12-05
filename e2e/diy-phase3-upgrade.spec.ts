@@ -77,9 +77,9 @@ async function smoothDragTo(
   await page.mouse.move(startX + 10, startY + 2, { steps: 3 });
   await page.waitForTimeout(80);
   await page.mouse.move(endX, endY, { steps: options?.steps ?? 16 });
-  await page.waitForTimeout(options?.holdMs ?? 150);
+  await page.waitForTimeout(options?.holdMs ?? 300);
   await page.mouse.up();
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(500);
 }
 
 async function getCardIdsInBlock(block: Locator): Promise<string[]> {

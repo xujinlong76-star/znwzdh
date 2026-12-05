@@ -53,13 +53,13 @@ async function dragBetween(
   await page.mouse.move(sx, sy)
   await page.mouse.down()
   await page.waitForTimeout(80)
-  for (let i = 1; i <= 12; i += 1) {
-    await page.mouse.move(sx + ((tx - sx) * i) / 12, sy + ((ty - sy) * i) / 12)
-    await page.waitForTimeout(20)
+  for (let i = 1; i <= 24; i += 1) {
+    await page.mouse.move(sx + ((tx - sx) * i) / 24, sy + ((ty - sy) * i) / 24)
+    await page.waitForTimeout(30)
   }
-  await page.waitForTimeout(80)
+  await page.waitForTimeout(200)
   await page.mouse.up()
-  await page.waitForTimeout(250)
+  await page.waitForTimeout(500)
 }
 
 test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {

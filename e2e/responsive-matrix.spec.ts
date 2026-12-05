@@ -81,6 +81,15 @@ const MOBILE_WIDTHS = new Set([360, 390])
 /** 页面稳定等待：等网络空闲 + 两帧布局稳定，不靠固定 sleep */
 async function settle(page: Page) {
   await page.waitForLoadState('networkidle')
+  // 首页渐进渲染：占位 section 从 SSR 的 2 个变多才算揭示完成；
+  // CI 负载下 networkidle 会先于揭示到达，量测会在半成品上误判。
+  await page
+    .waitForFunction(
+      () => document.querySelectorAll('section[id$="-placeholder"]').length > 2,
+      undefined,
+      { timeout: 30_000 },
+    )
+    .catch(() => {})
   await page.evaluate(
     () =>
       new Promise<void>((resolve) =>

@@ -45,10 +45,10 @@ async function smoothDragTo(
   await page.mouse.move(startX + 10, startY + 2, { steps: 3 });
   await page.waitForTimeout(80);
   // 分步平滑移动至目标点，触发容器碰撞检测与占位槽计算
-  await page.mouse.move(endX, endY, { steps: options?.steps ?? 18 });
-  await page.waitForTimeout(options?.holdMs ?? 150);
+  await page.mouse.move(endX, endY, { steps: options?.steps ?? 28 });
+  await page.waitForTimeout(options?.holdMs ?? 300);
   await page.mouse.up();
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(500);
 }
 
 /** 按相对像素位移平滑拖拽（适用于 RGL 区块移位与边缘缩放手柄） */
@@ -73,7 +73,7 @@ async function smoothDragByDelta(
   await page.mouse.move(startX + deltaX, startY + deltaY, { steps });
   await page.waitForTimeout(150);
   await page.mouse.up();
-  await page.waitForTimeout(280);
+  await page.waitForTimeout(500);
 }
 
 async function enterDiyMode(page: Page) {

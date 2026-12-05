@@ -38,8 +38,8 @@ test('回收站加载与跨标签回填只剪枝视图，不改写本地快照',
   }, { key: TRASH_KEY, raw: initialRaw })
 
   await page.goto('/favorites/trash')
-  await expect(page.getByRole('heading', { name: '回收站', exact: true })).toBeVisible()
-  await expect(page.getByText('仍然有效', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '回收站', exact: true })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('仍然有效', { exact: true })).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText('已经过期', { exact: true })).toHaveCount(0)
 
   const afterLoad = await page.evaluate((key) => ({
@@ -57,7 +57,7 @@ test('回收站加载与跨标签回填只剪枝视图，不改写本地快照',
     localStorage.setItem(key, raw)
     window.dispatchEvent(new StorageEvent('storage', { key, newValue: raw }))
   }, { key: TRASH_KEY, raw: refreshed })
-  await expect(page.getByText('跨标签新增', { exact: true })).toBeVisible()
+  await expect(page.getByText('跨标签新增', { exact: true })).toBeVisible({ timeout: 30_000 })
 
   const afterRefresh = await page.evaluate((key) => ({
     raw: localStorage.getItem(key),

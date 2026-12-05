@@ -1,10 +1,30 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
 
 async function openSearch(page: Page) {
+  // 移动端（<640）搜索收为图标钮：真实用户先点「打开搜索」展开搜索行，
+  // placeholder 触发钮才进无障碍树；桌面端图标钮 sm:hidden 不在树里。
+  // 两入口互斥，等任一可见再分流（isVisible 即时查会撞水合竞态）。
+  const mobileEntry = page.getByRole('button', { name: '打开搜索' });
   const trigger = page.getByRole('button', { name: /搜索站点、标签或拼音/ });
-  await expect(trigger).toBeVisible();
-  await trigger.click();
+  const entry = await Promise.race([
+    mobileEntry.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'mobile' as const),
+    trigger.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'desktop' as const),
+  ]);
+  if (entry === 'mobile') {
+    await mobileEntry.click({ timeout: 30_000 });
+  }
+  // 点图标会连发 focus-search，面板可能直接挂载（触发钮一闪而过甚至不出现）；
+  // 触发钮与输入框任一可见即可继续，输入框已在就不必再点触发钮。
   const input = page.locator('[data-search-input]');
+  const mounted = await Promise.race([
+    trigger.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'trigger' as const),
+    input.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'input' as const),
+  ]);
+  if (mounted === 'trigger') {
+    // 点击触发面板懒挂载 + 客户端导航等待：dev 冷编译下 10s 动作预算不够
+    // （失败截图实证面板已打开、仅导航等待超时），放宽动作超时、断言不变。
+    await trigger.click({ timeout: 30_000 });
+  }
   await expect(input).toBeVisible();
   await page.waitForFunction(() => {
     const el = document.querySelector('[data-search-input]');
@@ -61,9 +81,11 @@ test.describe('冷启动搜索快捷键：首访第一次 ⌘K 不应静默失�
     await page.goto('/');
     // 等 React 水合把全局网守的 keydown 监听挂上（网守在 useEffect 里注册）。
     // 仍不点击搜索框，[data-search-input] 保持未挂载——测的正是兜底路径。
-    await expect(page.getByRole('button', { name: /搜索站点、标签或拼音/ })).toBeVisible();
+    // 入口形态随视口：桌面是 placeholder 触发钮，移动端是「打开搜索」图标钮，
+    // 两者互斥（另一方 display:none 不进无障碍树），等任一可见 + 水合即可。
+    await expect(page.getByRole('button', { name: /打开搜索|搜索站点、标签或拼音/ }).first()).toBeVisible();
     await page.waitForFunction(() => {
-      const trigger = document.querySelector('button[aria-label^="搜索站点、标签或拼音"]');
+      const trigger = document.querySelector('button[aria-label^="搜索站点、标签或拼音"], button[aria-label="打开搜索"]');
       return !!trigger && Object.keys(trigger).some((key) => key.startsWith('__reactFiber$'));
     });
     await page.keyboard.press('ControlOrMeta+k');
@@ -89,6 +111,40 @@ test.describe('冷启动搜索快捷键：首访第一次 ⌘K 不应静默失�
     await expect(page.locator('#navhub-search-ai-panel')).toBeVisible({ timeout: 5_000 });
     await page.keyboard.press('Escape');
     await expect(page.locator('#navhub-search-ai-panel')).toBeHidden({ timeout: 5_000 });
+  });
+});
+
+test.describe('移动端搜索入口（390）：图标展开与 ⌘K 展开', () => {
+  // 2026-12-05 守卫：<640 时 placeholder 触发钮在 hidden 容器里不在无障碍树，
+  // 入口是「打开搜索」图标钮。两条真实路径都须走通：
+  // ① 点图标 → 搜索行展开 → 输入框可见聚焦 → 输入出结果面板；
+  // ② 冷启动 ⌘K → focus-search 须同步展开搜索行（此前只挂载面板，
+  // 输入框留在 display:none 祖先里不可见、聚焦无效，静默失灵）。
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('点「打开搜索」图标 → 输入框可见聚焦 → 输入出结果面板', async ({ page }) => {
+    await page.goto('/');
+    const entry = page.getByRole('button', { name: '打开搜索' });
+    await expect(entry).toBeVisible();
+    await entry.click();
+    const input = page.locator('[data-search-input]');
+    await expect(input).toBeVisible({ timeout: 10_000 });
+    await expect(input).toBeFocused();
+    await input.fill('deepseek');
+    await expect(page.locator('#navhub-search-results-panel')).toBeVisible({ timeout: 10_000 });
+  });
+
+  test('冷启动 ⌘K 展开移动搜索行，输入框可见且聚焦', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: '打开搜索' })).toBeVisible();
+    await page.waitForFunction(() => {
+      const trigger = document.querySelector('button[aria-label="打开搜索"]');
+      return !!trigger && Object.keys(trigger).some((key) => key.startsWith('__reactFiber$'));
+    });
+    await page.keyboard.press('ControlOrMeta+k');
+    const input = page.locator('[data-search-input]');
+    await expect(input).toBeVisible({ timeout: 10_000 });
+    await expect(input).toBeFocused();
   });
 });
 

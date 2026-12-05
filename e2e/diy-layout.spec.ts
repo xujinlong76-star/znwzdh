@@ -115,6 +115,77 @@ async function getCardIdsInBlock(block: Locator): Promise<string[]> {
   );
 }
 
+// ---- 与 e2e/diy-workshop-acceptance.spec.ts 同款加固 helper（从该文件移植）----
+// 协调者 layout 轮 29/35 的根因与排版工坊旧 spec 相同：折叠渲染窗口导致
+// DOM 计数读不到窗外卡片（1.2/3.3）、缩放手柄一次拖不中（2.5）、窄屏
+// 回收站直出按钮按设计隐藏（1.4-mobile）。断言本身一律不动，只加固读数与操作。
+async function expandAllSubgroups(page: Page, block: Locator) {
+  for (let i = 0; i < 12; i++) {
+    const btn = block.getByRole('button', { name: /展开全部/ }).first();
+    if ((await btn.count()) === 0) return;
+    await btn.click({ timeout: 5_000 }).catch(() => undefined);
+    await page.waitForTimeout(250);
+  }
+}
+
+async function waitForBlocksSettled(page: Page, blockA: Locator, blockB: Locator, timeout = 15_000) {
+  const started = Date.now();
+  let prev = '';
+  while (Date.now() - started < timeout) {
+    const [a, b] = await Promise.all([blockA.boundingBox(), blockB.boundingBox()]);
+    if (a && b) {
+      const cur = [a.x, a.y, a.width, a.height, b.x, b.y, b.width, b.height]
+        .map((v) => v.toFixed(1))
+        .join(',');
+      if (prev === cur) return;
+      prev = cur;
+    }
+    await page.waitForTimeout(150);
+  }
+}
+
+/** 若批量栏可见（上一次缩放误触拉出了框选），先取消全选：残留选区会把后续“单卡拖拽”变成“批量拖拽”。 */
+async function clearBatchSelectionIfAny(page: Page) {
+  const batchBar = page.getByTestId('batch-toolbar');
+  if (!(await batchBar.isVisible().catch(() => false))) return;
+  const cancelBtn = page.getByRole('button', { name: '取消全选' });
+  if ((await cancelBtn.count()) > 0) {
+    await cancelBtn.first().click({ timeout: 3_000 }).catch(() => {});
+    await page.waitForTimeout(200);
+  }
+}
+
+/** 手动短轮询 data-bento-w（重试循环内用，避免 expect.poll 抛错打断重试） */
+async function blockWidthAtMost(page: Page, block: Locator, maxW: number, timeoutMs: number) {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    const w = Number(await block.getAttribute('data-bento-w'));
+    if (w <= maxW) return true;
+    await page.waitForTimeout(200);
+  }
+  return false;
+}
+
+/**
+ * 把单个区块缩为 6 列（拖 E 手柄半宽），最多 3 次。
+ * 抖动源：手柄坐标在布局未稳时读到的是旧位置，mouse.down 落到手柄外、
+ * 空白容器上会拉出框选，data-bento-w 纹丝不动（协调者 layout 轮 2.5
+ * 正在此处失败：5s 轮询一直读到 12）。对策：先等稳定再拖，失败则清掉
+ * 误触选区、重测手柄位置再拖；三次都不成就按原口径报错。
+ */
+async function resizeBlockHalf(page: Page, block: Locator, other: Locator) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await clearBatchSelectionIfAny(page);
+    await waitForBlocksSettled(page, block, other);
+    const box = (await block.boundingBox())!;
+    await smoothDragByDelta(page, block.getByTestId('block-resize-e'), -(box.width * 0.5), 0);
+    if (await blockWidthAtMost(page, block, 7, 5_000)) return;
+  }
+  await expect
+    .poll(async () => Number(await block.getAttribute('data-bento-w')), { timeout: 15_000 })
+    .toBeLessThanOrEqual(7);
+}
+
 /** 将前两块设为 6+6 左右并排（优先直接用右侧边缩放手柄 e，再拖块 B 抓手到块 A 右侧） */
 async function arrangeFirstTwoSideBySide(page: Page) {
   const blockA = page.getByTestId('layout-block').nth(0);
@@ -123,22 +194,16 @@ async function arrangeFirstTwoSideBySide(page: Page) {
   await expect(blockB).toBeVisible({ timeout: 15_000 });
 
   const initialBoxA = (await blockA.boundingBox())!;
-  const halfWidthDelta = -(initialBoxA.width * 0.5);
 
   // 1) 缩放区块 A 为 6 列，并等待 AutoHeightObserver (120ms debounce) 稳定后再定位区块 B
-  await smoothDragByDelta(page, blockA.getByTestId('block-resize-e'), halfWidthDelta, 0);
-  await expect
-    .poll(async () => Number(await blockA.getAttribute('data-bento-w')), { timeout: 5_000 })
-    .toBeLessThanOrEqual(7);
+  // （resizeBlockHalf：单次拖拽可能因手柄坐标过期而落空，失败重试最多 3 次）
+  await resizeBlockHalf(page, blockA, blockB);
   await page.waitForTimeout(350);
 
   // 2) 将区块 B 顶部滚到视口上方（避开右中侧边缘 tab 与底部工具栏），再缩放为 6 列
   await blockB.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' as ScrollBehavior }));
   await page.waitForTimeout(200);
-  await smoothDragByDelta(page, blockB.getByTestId('block-resize-e'), halfWidthDelta, 0);
-  await expect
-    .poll(async () => Number(await blockB.getAttribute('data-bento-w')), { timeout: 5_000 })
-    .toBeLessThanOrEqual(7);
+  await resizeBlockHalf(page, blockB, blockA);
   await page.waitForTimeout(350);
 
   const resizedBoxA = (await blockA.boundingBox())!;
@@ -223,6 +288,14 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     const card0 = firstBlock.getByTestId('site-card').nth(0);
     const card2 = firstBlock.getByTestId('site-card').nth(2);
 
+    // 拖前先把目标卡滚入视口：探针 probe-11trace-r1 实测 card2 盒 y=883..1008，
+    // 落点 (296,946) 在 844 高视口外，拖中页面自动滚动幅度决定成败
+    // （scrollY 32/37px → 拖拽无操作、77px → 成功），3 次取样 2 败。
+    // 与 2-files R4 的 1.1-mobile 同根因同修法（该线修后连过 4 轮）。
+    // 断言不动；smoothDragTo 随后重读 fresh 盒坐标。
+    await card2.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+
     await smoothDragTo(page, card0, card2, {
       targetPosition: { xRatio: 0.8, yRatio: 0.5 },
     });
@@ -248,6 +321,11 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     const sourceBlock = page.getByTestId('layout-block').nth(0);
     const targetBlock = page.getByTestId('layout-block').nth(1);
 
+    // 先展开子分组再计数：折叠渲染窗口只渲染每组前几张卡，DOM 计数会漏掉
+    // 窗外的卡（协调者 layout 轮 1.2：目标组读到 8 而不是 9）。断言不动。
+    await expandAllSubgroups(page, sourceBlock);
+    await expandAllSubgroups(page, targetBlock);
+    await waitForBlocksSettled(page, sourceBlock, targetBlock);
     const srcBefore = await getCardIdsInBlock(sourceBlock);
     const dstBefore = await getCardIdsInBlock(targetBlock);
     const draggedSiteId = srcBefore[0];
@@ -259,6 +337,9 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
       { targetPosition: { xRatio: 0.2, yRatio: 0.5 }, steps: 24 }
     );
 
+    await expandAllSubgroups(page, sourceBlock);
+    await expandAllSubgroups(page, targetBlock);
+    await waitForBlocksSettled(page, sourceBlock, targetBlock);
     const srcAfter = await getCardIdsInBlock(sourceBlock);
     const dstAfter = await getCardIdsInBlock(targetBlock);
 
@@ -306,7 +387,19 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
 
     await expect.poll(() => getCardIdsInBlock(block)).not.toContain(targetId);
 
-    await page.getByTestId('diy-btn-trash').click();
+    // 打开回收站一键还原
+    // 定性：窄屏下 diy-btn-trash 按设计隐藏（hidden md:inline-flex），回收站
+    // 入口收进「更多」菜单（home-diy-toolbar），是 helper 写法问题不是产品
+    // 缺口；桌面仍点直出按钮，窄屏走「更多」→「回收站」。（与
+    // e2e/diy-workshop-acceptance.spec.ts 1.4 同款分支；协调者 layout 轮
+    // 1.4-mobile 正在此处失败：直出按钮 10s 内始终不可见）
+    const trashBtn = page.getByTestId('diy-btn-trash');
+    if (await trashBtn.isVisible().catch(() => false)) {
+      await trashBtn.click();
+    } else {
+      await page.getByTestId('diy-toolbar-more').click();
+      await page.getByRole('menuitem', { name: /^回收站/ }).click();
+    }
     await page.getByTestId('trash-restore-btn').first().click();
 
     await expect.poll(() => getCardIdsInBlock(block)).toContain(targetId);
@@ -515,6 +608,12 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
       })
       .toBe('sm');
 
+    // bp 翻为 sm 不等于 RGL 落稳：探针 probe-settle-r1 实测 B.y 恒为 853（按 A 高
+    // 432 排布），而 A 在翻转后仍在长高（R3 失败时 A 底 874.8、R4 时 936.4），
+    // 立即量测会撞上 B 未随之下移的中间态（R3-chromium 与 R4-chrome 同签名 :605）。
+    // 等两块盒稳定再量；断言与 -4 容差不动。
+    await waitForBlocksSettled(page, blockA, blockB);
+
     const mobileA = (await blockA.boundingBox())!;
     const mobileB = (await blockB.boundingBox())!;
     expect(mobileB.y).toBeGreaterThanOrEqual(mobileA.y + mobileA.height - 4);
@@ -689,10 +788,23 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     const srcBlock = page.getByTestId('layout-block').nth(0);
     const dstBlock = page.getByTestId('layout-block').nth(1);
 
+    // 先展开子分组再计数：与 1.2 同因，折叠窗口会让 DOM 计数漏卡
+    // （协调者 layout 轮 3.3：目标组读到 8 而不是 10）。断言不动。
+    await expandAllSubgroups(page, srcBlock);
+    await expandAllSubgroups(page, dstBlock);
+    await waitForBlocksSettled(page, srcBlock, dstBlock);
     const srcBefore = await getCardIdsInBlock(srcBlock);
     const dstBefore = await getCardIdsInBlock(dstBlock);
     expect(srcBefore.length).toBeGreaterThanOrEqual(4);
 
+    // 框选前先滚回顶部再读几何：expandAllSubgroups 的 click 会把页面自动滚到
+    // 537px（探针 probe-marquee-r1/r2 实测：expand 前 scrollY=0，expand 后=537），
+    // 之后 boundingBox（视口相对坐标）读到的框选起点 y=-121 已在视口外，
+    // mouse.down 落不到页面上、marquee-box 根本不出现。滚回顶部后起点 (294,416)
+    // 落在区块空白 SECTION 上、框选正常出现（探针 r2：marquee-box=1，选中 2 张）。
+    // 断言与超时不动；读几何前滚、与批量拖拽前已有的 scrollTo 同款。
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
+    await page.waitForTimeout(300);
     // 1) 从源区块左上角内边距空白区拉框覆盖前 2+ 张卡片
     const srcBlockBox = (await srcBlock.boundingBox())!;
     const card0Box = (await srcBlock.getByTestId('site-card').nth(0).boundingBox())!;
@@ -753,6 +865,9 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     await page.waitForTimeout(250);
 
     // 校验所有选中项一次性移入目标分类且保持相对顺序
+    await expandAllSubgroups(page, srcBlock);
+    await expandAllSubgroups(page, dstBlock);
+    await waitForBlocksSettled(page, srcBlock, dstBlock);
     const srcAfter = await getCardIdsInBlock(srcBlock);
     const dstAfter = await getCardIdsInBlock(dstBlock);
     expect(srcAfter.length).toBe(srcBefore.length - selectedIds.length);
@@ -763,6 +878,10 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
 
     // 3) 仅按一次 Cmd/Ctrl + Z，全部批量移动必须原子撤销（不可拆分多步）
     await page.keyboard.press(`${MOD_KEY}+z`);
+    // 撤销后按展开态读数再比对（与上面两次计数同一口径）
+    await expandAllSubgroups(page, srcBlock);
+    await expandAllSubgroups(page, dstBlock);
+    await waitForBlocksSettled(page, srcBlock, dstBlock);
     await expect.poll(() => getCardIdsInBlock(srcBlock)).toEqual(srcBefore);
     await expect.poll(() => getCardIdsInBlock(dstBlock)).toEqual(dstBefore);
   });

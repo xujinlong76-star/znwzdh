@@ -160,22 +160,33 @@ async function arrangeFirstTwoSideBySide(page: Page) {
   await expect(blockB).toBeVisible({ timeout: 15_000 });
 
   const initialBoxA = (await blockA.boundingBox())!;
-  const halfWidthDelta = -(initialBoxA.width * 0.5);
 
   // 1) 缩放区块 A 为 6 列，并等待 AutoHeightObserver (120ms debounce) 稳定后再定位区块 B
-  await smoothDragByDelta(page, blockA.getByTestId('block-resize-e'), halfWidthDelta, 0);
-  await expect
-    .poll(async () => Number(await blockA.getAttribute('data-bento-w')), { timeout: 5_000 })
-    .toBeLessThanOrEqual(7);
+  // CI 慢帧下单次 resize 拖拽偶发未激活（#335 复验 run 47455553795 的 2.2：
+  // data-bento-w 停在 12，三次重试同败；本地同代码两轮全过）。拖拽未生效时
+  // 以新坐标重试一次，断言口径不变。
+  const resizeBlockToHalf = async (block: Locator) => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const box = (await block.boundingBox())!;
+      await smoothDragByDelta(page, block.getByTestId('block-resize-e'), -(box.width * 0.5), 0);
+      const shrunk = await expect
+        .poll(async () => Number(await block.getAttribute('data-bento-w')), { timeout: 5_000 })
+        .toBeLessThanOrEqual(7)
+        .then(() => true)
+        .catch(() => false);
+      if (shrunk) return;
+    }
+    await expect
+      .poll(async () => Number(await block.getAttribute('data-bento-w')), { timeout: 5_000 })
+      .toBeLessThanOrEqual(7);
+  };
+  await resizeBlockToHalf(blockA);
   await page.waitForTimeout(350);
 
   // 2) 将区块 B 顶部滚到视口上方（避开右中侧边缘 tab 与底部工具栏），再缩放为 6 列
   await blockB.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' as ScrollBehavior }));
   await page.waitForTimeout(200);
-  await smoothDragByDelta(page, blockB.getByTestId('block-resize-e'), halfWidthDelta, 0);
-  await expect
-    .poll(async () => Number(await blockB.getAttribute('data-bento-w')), { timeout: 5_000 })
-    .toBeLessThanOrEqual(7);
+  await resizeBlockToHalf(blockB);
   await page.waitForTimeout(350);
 
   const resizedBoxA = (await blockA.boundingBox())!;

@@ -256,7 +256,9 @@ export function UndoBar() {
           </p>
           {top && !notice ? (
             <p className="mt-0.5 truncate text-sm text-muted-foreground">
-              {UNDO_SUBLABEL}
+              {/* 批 F B5：条目自带 sublabel 优先（插件条目无回收站兜底，不许冒用
+                  收藏的「回收站保留 30 天」文案）；缺省才用收藏通用文案。 */}
+              {top.sublabel ?? UNDO_SUBLABEL}
               {extra}
             </p>
           ) : null}
@@ -271,12 +273,16 @@ export function UndoBar() {
             >
               撤销
             </button>
-            <Link
-              href="/favorites/trash"
-              className="shrink-0 text-sm font-medium text-primary underline underline-offset-2 hover:opacity-80"
-            >
-              查看回收站
-            </Link>
+            {/* 批 F B5：「查看回收站」只在条目带 trashRef 时出现——插件撤销条目
+                没有回收站兜底，挂收藏回收站入口会误导。 */}
+            {top.trashRef ? (
+              <Link
+                href="/favorites/trash"
+                className="shrink-0 text-sm font-medium text-primary underline underline-offset-2 hover:opacity-80"
+              >
+                查看回收站
+              </Link>
+            ) : null}
             <button
               type="button"
               aria-label="关闭撤销条"

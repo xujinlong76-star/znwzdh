@@ -44,7 +44,8 @@ import {
   RotateCcw,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { failureToastOptions } from '@/lib/failure-guidance'
+import { failureDescription, failureToastOptions } from '@/lib/failure-guidance'
+import { pushPluginUndo } from '@/lib/plugin-undo'
 import { cn } from '@/lib/utils'
 
 interface PluginCardProps {
@@ -214,6 +215,33 @@ export function PluginCard({
         const res = await uninstallPlugin(plugin.slug, identity, true)
         setInstalled(false)
         setUpgradedTo(null)
+        // 批 F B5：卡片直卸（无安装弹窗兜底的回退路径）同样接撤销条：撤销 =
+        // 重装直卸前的已装版本，并把卡片本地态（已安装/计数）恢复回来。
+        pushPluginUndo({
+          kind: 'plugin.uninstall',
+          label: `已卸载「${plugin.name}」`,
+          undo: async () => {
+            try {
+              const installedRes = await installPlugin(plugin.slug, identity, {
+                version: plugin.installedVersion ?? undefined,
+              })
+              if (!installedRes.success) {
+                return { ok: false, message: `撤销失败：请在市场重新安装「${plugin.name}」` }
+              }
+              setInstalled(true)
+              setUpgradedTo(null)
+              onStatusChange?.({
+                ...plugin,
+                installed: true,
+                installedVersion: plugin.installedVersion,
+                installCount: (plugin.installCount ?? 0) + 1,
+              })
+              return { ok: true }
+            } catch (err) {
+              return { ok: false, message: `撤销失败：${failureDescription(err)}` }
+            }
+          },
+        })
         toast.success(`已卸载「${plugin.name}」`, {
           description: res.sitesRemoved > 0 ? `已清理 ${res.sitesRemoved} 个关联站点` : undefined,
         })

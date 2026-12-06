@@ -47,8 +47,14 @@ const Toast = React.forwardRef<
   return (
     <ToastPrimitives.Root
       ref={ref}
-      className={cn(toastVariants({ variant }), className)}
       {...props}
+      className={cn(toastVariants({ variant }), className)}
+      // 批 F B12：toast 播报口径统一——destructive 用 alert/assertive（读屏
+      // 立即播报），其余 status/polite；调用方显式传 role/aria-live 时以其为准。
+      // 注意顺序：{...props} 在前，显式 role/aria-live 在后，否则 props 里
+      // 未传的 role: undefined 会把默认值覆盖掉。
+      role={props.role ?? (variant === 'destructive' ? 'alert' : 'status')}
+      aria-live={props['aria-live'] ?? (variant === 'destructive' ? 'assertive' : 'polite')}
     />
   )
 })
@@ -80,6 +86,8 @@ const ToastClose = React.forwardRef<
       className
     )}
     toast-close=""
+    // 批 F B12：关闭按钮此前是无名按钮（只有 X 图标）；给中文无障碍名。
+    aria-label="关闭通知"
     {...props}
   >
     <X className="h-4 w-4" />

@@ -222,6 +222,12 @@ describe("allowPrivateNetworks 仍校验并钉扎 DNS 结果", () => {
         reason: "blocked-ip",
       });
     }
+    for (const ip of ["2002:7f00:1::1", "2001:0:7f00:1::1"]) {
+      await expect(resolveAndCheck(new URL(`http://[${ip}]/`), opts)).rejects.toMatchObject({
+        name: "SsrfBlockedError",
+        reason: "blocked-ip",
+      });
+    }
   });
 
   it("域名仍解析，全部普通私网结果通过并返回 pin 清单", async () => {

@@ -4,7 +4,7 @@ const { lookupMock } = vi.hoisted(() => ({ lookupMock: vi.fn() }))
 
 vi.mock('node:dns/promises', () => ({ lookup: lookupMock }))
 
-import { DEFAULT_GUARD, isBlockedIp, resolveAndCheck } from '../src/lib/ssrf-guard'
+import { DEFAULT_GUARD, isAlwaysBlockedIp, isBlockedIp, resolveAndCheck } from '../src/lib/ssrf-guard'
 
 const OPTS = { ...DEFAULT_GUARD, timeoutMs: 20 }
 
@@ -36,6 +36,14 @@ describe('ssrf-guard DNS 边界', () => {
      * 内部 resolveAndCheckAddresses 返回安全 IP 列表供钉扎使用。
      */
     await expect(resolveAndCheck(new URL('https://public.example'), OPTS)).resolves.toBeUndefined()
+  })
+
+  it.each([
+    ['2002:7f00:1::1', true], // 6to4 隧道地址不可借 allowPrivateNetworks 放行
+    ['2001:0:7f00:1::1', true], // Teredo 隧道地址不可借 allowPrivateNetworks 放行
+    ['fd12:3456::1', false], // 普通 ULA 仍可用于显式内网部署
+  ])('allowPrivateNetworks 永久阻断 IPv6 过渡地址 %s = %s', (ip, blocked) => {
+    expect(isAlwaysBlockedIp(ip)).toBe(blocked)
   })
 
   it('阻断 100::/64 丢弃前缀', () => {

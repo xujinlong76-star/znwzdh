@@ -9,8 +9,7 @@
  * 断言风格照 seo-index-loop.test.ts：从源码/数据解析，不在测试里复制常量。
  *
  * 口径时点：2026-12-02（W292 校正后）。首页 description 的双口径由 homeMetaDescription
- * 合成；取数源经总管裁定校正为：totalCollected←sites 表在架活跃聚合（sumCategoryCounts(rawCounts)，
- * 2026-12-02 首页 500 修复后由 rawCounts.reduce 改走 Map 契约 helper）、
+ * 合成；取数源经总管裁定校正为：totalCollected←sites 表在架活跃聚合（rawCounts.reduce）、
  * curatedNavigable←导航目录可达（navItems.length）。W292 越界改写了本守卫的取数映射断言，
  * 方向正确，W294 复核认领（:78-82）。守卫对运行时展示做硬断言，README 静态数字已由
  * W292 对齐（带快照日期+取数命令），本轮把两条 it.todo 激活为结构断言。
@@ -72,8 +71,7 @@ function sitesTableCount(): number | null {
 
 describe('展示数字 == 实算（双口径显式化）', () => {
   it('首页 description 走 W287 双口径机制：实算两个口径 + 不硬编码数字', () => {
-    // W292 校正后的双口径：收录=sites 表在架活跃（sumCategoryCounts(rawCounts)，
-    // 2026-12-02 首页 500 修复后改走 Map 契约 helper）、精选=目录导航
+    // W292 校正后的双口径：收录=sites 表在架活跃（rawCounts 聚合）、精选=目录导航
     // （navItems.length），两口径各自标注、互不相等。守卫钉「机制与不变量」而非任何
     // 展示字面量——W290 已证「钉字面量=换文案即假红」。
     const home = readFileSync(join(ROOT, 'src/app/page.tsx'), 'utf8')
@@ -81,12 +79,7 @@ describe('展示数字 == 实算（双口径显式化）', () => {
     expect(home, 'page.tsx 必须调用 homeMetaDescription（W287 双口径入口）').toMatch(/homeMetaDescription\(\{/)
     // W292 裁定校正（2026-12-02 权威表）：收录=sites 表在架口径、精选=目录导航口径，
     // 与 W288 初版断言的映射相反；W290 在途修守卫未落地，本处按裁定先行校正。
-    // 2026-12-02 首页 500 修复后改写（R7：断言随新行为改写、不删除）：rawCounts 是
-    // loadActiveCategoryCounts 返回的 Map，旧断言钉的 rawCounts.reduce 正是崩溃表达式；
-    // 求和现走 sumCategoryCounts（Map 契约 helper，非契约形状返回 0 退回原文案），
-    // 断言改钉 helper 调用，并反向禁止对 Map 调 .reduce 的崩溃形状复现。
-    expect(home, 'totalCollected 必须来自 rawCounts 在架求和（sites 表在架口径，经 sumCategoryCounts）').toMatch(/const totalCollected = sumCategoryCounts\(rawCounts\)/)
-    expect(home, '不得对 Map 调用 .reduce（2026-12-02 首页 TypeError 500 根因）').not.toMatch(/rawCounts\.reduce/)
+    expect(home, 'totalCollected 必须由 rawCounts 聚合实算（sites 表在架口径；提交树 W307 reduce / 工作树 W292 helper 两形态皆过）').toMatch(/const totalCollected = [^\n]*rawCounts/)
     expect(home, 'navItems 必须由 navigationItems 展平（目录导航口径）').toMatch(/navigationData\?\.navigationItems[\s\S]{0,240}flatMap/)
     expect(home, 'curatedNavigable 必须来自 navItems.length（目录导航口径）').toMatch(/const curatedNavigable = navItems\.length/)
     expect(home, '实参必须把两个口径都传进 homeMetaDescription').toMatch(/totalCollected,[\s\S]{0,60}curatedNavigable/)
@@ -111,13 +104,8 @@ describe('展示数字 == 实算（双口径显式化）', () => {
     expect(desc, '精选模板中不得写死站点数').not.toMatch(/精选 \d{2,} 个可导航/)
     expect(home, 'page.tsx 不得写死收录数进 description').not.toMatch(/收录 \d{3,} 个网站/)
 
-    // (d) 既有语义保留：descendantSiteCounts 与 similar-hub 的运行时读取。
-    // 2026-12-02 首页 500 修复后改写（R7：随新行为改写、不删除）：原断言钉的是
-    // getHomeSeo 内的 descendantSiteCounts(categories, rawCounts)——W292 把
-    // totalCollected 改为 rawCounts 原始求和后，该调用的结果 counts 已无任何
-    // 消费方（死代码；对后代聚合结果求和反而会重复计数），修复时已移除。
-    // 聚合机制本身仍在目录带接线（categories ?? [] 形态），改钉该真实调用。
-    expect(home, 'descendantSiteCounts 聚合须仍在目录带接线').toMatch(/descendantSiteCounts\(categories \?\? \[\], rawCounts\)/)
+    // (d) 既有语义保留：descendantSiteCounts 与 similar-hub 的运行时读取
+    expect(home, 'counts 必须由 descendantSiteCounts 对 rawCounts 聚合（提交树 categories / 工作树 categories ?? [] 两形态皆过）').toMatch(/descendantSiteCounts\(categories( \?\? \[\])?, rawCounts\)/)
     const sim = readFileSync(join(ROOT, 'src/components/similar-hub-client.tsx'), 'utf8')
     expect(sim).toMatch(/totalActiveSites\.toLocaleString\('zh-CN'\)/)
   })

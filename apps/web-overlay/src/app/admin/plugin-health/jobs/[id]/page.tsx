@@ -211,7 +211,7 @@ export default function AdminUrlHealthJobDetailPage() {
                   <dd>{formatTime(job.nextRunAt)}</dd>
                 </div>
               </dl>
-              {job.error ? <p className="mt-3 text-xs text-destructive">错误：{job.error}</p> : null}
+              {job.error ? <p className="mt-3 text-xs text-destructive-text">错误：{job.error}</p> : null}
               <div className="mt-4 flex items-center gap-2">
                 {(job.state === 'pending' || job.state === 'running') && (
                   <Button variant="outline" size="sm" disabled={acting} onClick={() => act('cancel')}>

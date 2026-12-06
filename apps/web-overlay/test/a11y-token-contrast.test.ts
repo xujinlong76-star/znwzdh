@@ -253,46 +253,6 @@ describe("危险文字 token（--destructive-text）", () => {
 });
 
 // ============================================================
-// 3c. 天蓝信息档 token（--sky-info 系，CI 基线修复批新增）
-//     收藏页弱提示横幅配方 = border-sky-info/30 + bg-sky-info/10 +
-//     text-sky-info-foreground（hover 走 -foreground-hover）。
-//     原生 sky 类曾致 palette 棘轮在 main 判红（c68001a 抬基线处置），
-//     本批按其留档方案 B 迁 token 并收紧基线；数值一改坏这里立刻红。
-// ============================================================
-describe("天蓝信息档 token（--sky-info 系）", () => {
-  it("两个模式的 sky-info 三档都已定义", () => {
-    expect(rootVars.has("sky-info")).toBe(true);
-    expect(rootVars.has("sky-info-foreground")).toBe(true);
-    expect(rootVars.has("sky-info-foreground-hover")).toBe(true);
-    expect(darkVars.has("sky-info-foreground")).toBe(true);
-    expect(darkVars.has("sky-info-foreground-hover")).toBe(true);
-  });
-  it("浅色：文字档与 hover 档在白底与 sky-info/10 横幅底上都 ≥4.5:1", () => {
-    const base = hslToRgb(...hslOf(rootVars, "sky-info"));
-    const strip = over(base, 0.1, WHITE);
-    for (const name of ["sky-info-foreground", "sky-info-foreground-hover"]) {
-      const text = hslToRgb(...hslOf(rootVars, name));
-      const onWhite = contrast(text, WHITE);
-      const onStrip = contrast(text, strip);
-      expect(onWhite, `--${name} ${hex(text)} 对白 = ${onWhite.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
-      expect(onStrip, `--${name} ${hex(text)} 对 bg-sky-info/10（合成 ${hex(strip)}）= ${onStrip.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
-    }
-  });
-  it("深色：文字档与 hover 档对 --background 与 sky-info/10 横幅底都 ≥4.5:1", () => {
-    const bg = hslToRgb(...hslOf(darkVars, "background"));
-    const base = hslToRgb(...hslOf(rootVars, "sky-info"));
-    const strip = over(base, 0.1, bg);
-    for (const name of ["sky-info-foreground", "sky-info-foreground-hover"]) {
-      const text = hslToRgb(...hslOf(darkVars, name));
-      const onBg = contrast(text, bg);
-      const onStrip = contrast(text, strip);
-      expect(onBg, `dark --${name} ${hex(text)} 对深底 = ${onBg.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
-      expect(onStrip, `dark --${name} ${hex(text)} 对 bg-sky-info/10（合成 ${hex(strip)}）= ${onStrip.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
-    }
-  });
-});
-
-// ============================================================
 // 4. --border-strong 对 --background ≥ 3:1（控件边界）
 // ============================================================
 describe("--border-strong 控件边界（对 --background ≥3:1）", () => {

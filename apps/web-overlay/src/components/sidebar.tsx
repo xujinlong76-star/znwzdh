@@ -10,7 +10,7 @@ import { Button } from '@/registry/new-york/ui/button'
 import { ScrollArea } from '@/registry/new-york/ui/scroll-area'
 import type { NavigationData } from '@/types/navigation'
 import type { SiteConfig } from '@/types/site'
-import { ChevronDown, ChevronLeft, ChevronRight, SlidersHorizontal, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Layers, SlidersHorizontal, X } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { NavIcon } from '@/components/nav-icon'
 import { NAV_ICON_FALLBACK, isIconUrl, resolveNavIcon } from '@/lib/nav-icons'
@@ -551,8 +551,8 @@ export const Sidebar = memo(function Sidebar({
             保留 AI-Native Hub；全称挂 title + aria-label，悬停即可看到。 */}
         <Link
           href="/"
-          title={`${siteInfo.basic.title} AI-Native Hub`}
-          aria-label={`${siteInfo.basic.title} AI-Native Hub`}
+          title={siteInfo.basic.title}
+          aria-label={siteInfo.basic.title}
           onClick={(e) => {
             if (focusedCategoryId && onSelectCategory) {
               e.preventDefault()
@@ -617,6 +617,58 @@ export const Sidebar = memo(function Sidebar({
           <WorkspaceSwitcher />
         </div>
       )}
+
+      {/*
+       * 场景包一级导航入口（W352，SPEC-SCENE-NAV-2026-12-04 §2 裁定 C）。
+       *
+       * 裁定要点：「一级导航的『场景』是一个固定入口，指向 /scenes」——
+       * 不是把 24 个场景包平铺进导航（§2 明写「那会把导航撑爆」）。
+       * 所以这里只有 1 个链接，不带任何场景清单数据：侧栏在首屏 chunk 链路
+       * 上，拉场景数据即等于把 /api/scenes 的 24 项塞进首屏，而 /vm/[mode]
+       * 预算刚按实测零余量收紧（1,487,455 B = 预算）。
+       *
+       * 放在分类树 ScrollArea 之上、独立成区（设计规范 §一「与分类树并列，
+       * 不混入分类列表」的层级主张），但形态按 SPEC 收成一个入口。
+       * 折叠态（64px 图标栏）保留一个图标按钮，否则该入口在窄桌面消失。
+       */}
+      <nav
+        aria-label="场景入口"
+        data-scene-nav-entry=""
+        className={cn(
+          'shrink-0 border-b border-border/40',
+          collapsed ? 'flex justify-center px-2 py-2' : 'px-2.5 py-2',
+        )}
+      >
+        {collapsed ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Link
+                href="/scenes"
+                aria-label="场景包 - 把一件事办完的网站流程"
+                className="flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground transition-colors duration-150 hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Layers className="h-4 w-4" aria-hidden />
+              </Link>
+            </TooltipTrigger>
+            <TooltipContent side="right" sideOffset={10}>
+              场景包
+            </TooltipContent>
+          </Tooltip>
+        ) : (
+          <Link
+            href="/scenes"
+            className="group flex min-h-10 items-center gap-1.5 rounded-xl px-1.5 text-[12.5px] font-medium text-foreground/80 transition-colors hover:bg-muted/65 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span
+              aria-hidden
+              className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md border border-border/50 bg-muted/45 text-muted-foreground transition-all group-hover:border-primary/25 group-hover:bg-primary/10 group-hover:text-primary"
+            >
+              <Layers className="h-3.5 w-3.5" />
+            </span>
+            <span className="truncate">场景包</span>
+          </Link>
+        )}
+      </nav>
 
       <div className="relative flex-1 min-h-0 flex flex-col">
         <ScrollArea

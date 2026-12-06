@@ -1,22 +1,22 @@
 {
   "_note": "由 scripts/gen-docs-metrics.mjs 生成；--check 进 verify/CI 防漂移。文档引用数字请指向本文件，不要再手写。",
-  "generatedAt": "2026-12-05T14:04:25.033Z",
+  "generatedAt": "2026-12-06T11:12:00.776Z",
   "source": {
     "apps/api/src": {
-      "files": 194,
-      "lines": 55318
+      "files": 196,
+      "lines": 55793
     },
     "apps/web-overlay/src": {
-      "files": 1178,
-      "lines": 305376
+      "files": 1185,
+      "lines": 310700
     },
     "packages/core/src": {
       "files": 92,
-      "lines": 26855
+      "lines": 26870
     },
     "packages/store/src": {
       "files": 88,
-      "lines": 33802
+      "lines": 33873
     },
     "packages/ai/src": {
       "files": 12,
@@ -27,19 +27,19 @@
       "lines": 2521
     },
     "scripts": {
-      "files": 283,
-      "lines": 67577
+      "files": 284,
+      "lines": 67677
     }
   },
   "scriptsIndex": {
-    "files": 283,
-    "topLevelMjs": 159,
+    "files": 284,
+    "topLevelMjs": 160,
     "topLevelCheckMjs": 58
   },
   "restRoutes": 394,
   "bffRoutes": 59,
-  "pages": 97,
-  "testFiles": 2114,
+  "pages": 99,
+  "testFiles": 2130,
   "vitestCollected": {
     "note": "apps/web-overlay/test 是镜像双份，vitest 只收集 apps/web/test",
     "collectedApprox": 641
@@ -50,6 +50,6 @@
     "steps": 132,
     "lines": 1234
   },
-  "docsMd": 165,
+  "docsMd": 170,
   "node": "v24.22.2"
 }

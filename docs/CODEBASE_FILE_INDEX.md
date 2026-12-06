@@ -165,7 +165,7 @@ Drizzle + 双方言驱动（SQLite/PostgreSQL）、24 个域仓储、混合检�
 | `packages/store/src/repository/vault.ts` | 89 | 金库仓储：用户密文 Blob 的读写与删除。 | `getUserVault`、`saveUserVault`、`deleteUserVault` | 包 @navhub/core；相对模块 4 个（../repository.ts、./records.ts、./dialect.ts…） |
 | `packages/store/src/retention.ts` | 179 | 数据保留策略：对 events/audit_logs 先逐行归档再删除，通过注入 RetentionAdapter 保持方言无关。 | `runRetention`、`DEFAULT_RETENTION_TARGETS`、`RetentionTable`、`RetentionRow`、`RetentionAdapter`、`RetentionTarget`、`RetentionOptions`、`RetentionTableResult`… | — |
 | `packages/store/src/rollup.ts` | 332 | 明细聚合：把过期明细压成日统计后删除明细（舍明细保统计），与 retention 共用适配器端口。 | `rollupDdl`、`runRollup`、`EVENT_DAILY_ROLLUP`、`AUDIT_DAILY_ROLLUP`、`DEFAULT_ROLLUP_TARGETS`、`RollupDialect`、`RollupGroupColumn`、`RollupSpec`… | 相对模块 1 个（./retention.ts） |
-| `packages/store/src/schema.ts` | 386 | Drizzle 表定义（双驱动共享）：只用两库都支持的基础列类型，向量与全文索引留给适配器，共 55 张表。 | `categories`、`sites`、`tags`、`tagAliases`、`siteTags`、`siteFacets`、`siteRelations`、`collections`… | 外部 drizzle-orm/sqlite-core |
+| `packages/store/src/schema.ts` | 386 | Drizzle 表定义（双驱动共享）：只用两库都支持的基础列类型，向量与全文索引留给适配器，共 59 张表。 | `categories`、`sites`、`tags`、`tagAliases`、`siteTags`、`siteFacets`、`siteRelations`、`collections`… | 外部 drizzle-orm/sqlite-core |
 | `packages/store/src/search.ts` | 850 | 混合检索引擎：exact/fts/pinyin/semantic 四路并行召回 + RRF 融合 + coverage 乘子 + personal 通道，含 Query Planner early-exit、LinUCB 权重注入与通道耗时计量。 | `SearchEngine`、`SearchEngineDeps`、`SearchEngineOptions`、`ChannelTimings` | 包 @navhub/core；相对模块 4 个（./driver.ts、./fts.ts、./repository.ts…） |
 | `packages/store/src/vector/codec.ts` | 118 | 向量编解码收敛点：清洗非有限值、维度对齐、SQLite BLOB 与 pgvector 文本字面量互转，规避 SQLite 静默写入 NaN 的隐性故障。 | `sanitizeFinite`、`hasNonFinite`、`fitDimension`、`toBlobParam`、`toPostgresParam`、`SeamVectorCodec`、`VECTOR_NON_FINITE_FALLBACK`、`VectorDialect`… | — |
 | `packages/store/src/vector/index.ts` | 6 | 向量适配器出口：统一导出 codec、内存/ sqlite-vec / pgvector 三种实现。 | — | 相对模块 5 个（./codec.ts、./types.ts、./memory.ts…） |
@@ -247,7 +247,7 @@ Drizzle + 双方言驱动（SQLite/PostgreSQL）、24 个域仓储、混合检�
 
 ## 5. `apps/api` — Fastify 中枢（47 源文件 + 13 测试，8,140 行）
 
-REST 中枢：配置/上下文装配、横切关注点、28 个路由插件（117 个端点）、任务队列、指标与 OpenAPI、种子与迁移。
+REST 中枢：配置/上下文装配、横切关注点、59 个路由插件（394 个端点）、任务队列、指标与 OpenAPI、种子与迁移。
 
 | 文件 | 行数 | 职责与实现要点 | 关键导出 | 主要依赖 |
 | :--- | ---: | :--- | :--- | :--- |

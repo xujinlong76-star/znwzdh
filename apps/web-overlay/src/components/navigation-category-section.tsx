@@ -86,6 +86,8 @@ import type { SiteConfig } from '@/types/site'
 import { useExternalLinkTarget } from '@/lib/user-preferences'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { externalLinkRelAttr } from '@/lib/site-settings'
+import { initialRevealCount, nextRevealCount } from '@/lib/progressive-reveal'
+import { prefersReducedMotion } from '@/lib/motion'
 
 interface NavigationCategorySectionProps {
   category: CategoryNode | (NavigationItem & { isCustom?: boolean })
@@ -630,6 +632,32 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
      未挂载/列数未知时退回服务端注入的 cardsPerGroup，保证 SSR 与水合首帧一致。 */
   const limit = previewLimit > 0 ? previewLimit : Number.POSITIVE_INFINITY
   /**
+   * 展开态渐进渲染（深度研究前端 P1-3，2026-12-04）。
+   *
+   * 旧行为：点「展开全部」整组卡片同一帧挂载——240 站大组实测单帧 +232 卡、
+   * DOM +5,800 节点、长任务 1,382ms（dev 构建 1.5 核 VM 口径，相对值可比）。
+   * 现在展开只翻 expandedGroups 开关，露出张数由 revealCounts 按帧推进：
+   * 首帧 max(预览, 一片)，之后每帧加一片（整行倍数，不产生孤儿行），
+   * 终点恒等于组内总数——站数/顺序/筛选语义与一次全量展开逐字一致。
+   * 收起即删该组计数（下次展开重新渐进）；展开中点收起可中断。
+   * 减弱动态效果偏好下不做分帧、直达全量（分帧出现也是一种动效）。
+   */
+  const [revealCounts, setRevealCounts] = useState<Record<string, number>>({})
+  const [reducedMotion, setReducedMotion] = useState(false)
+  useEffect(() => {
+    setReducedMotion(prefersReducedMotion())
+  }, [])
+  /** 某组当前应露出的卡片数：未展开=预览截断；展开中=渐进计数（缺省为首帧量） */
+  const revealCountFor = useCallback(
+    (key: string, total: number, active: boolean): number => {
+      if (!Number.isFinite(limit) || total <= limit) return total
+      if (!active) return limit
+      if (reducedMotion) return total
+      return Math.min(total, revealCounts[key] ?? initialRevealCount(total, limit, gridCols))
+    },
+    [limit, reducedMotion, revealCounts, gridCols],
+  )
+  /**
    * 是否解除「每组只渲染前 N 张」的截断。
    *
    * 2026-11-08 修正：原为 `isEditingLayout || selectionMode`。实测发现编辑态下
@@ -750,11 +778,17 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     selectedSubCatId === '__direct__' ||
     (isEditingLayout && sortedDirectItems.length > 0)
 
+  const directActive = forceFull || isFilterActive || Boolean(expandedGroups.__direct__)
   const directGroup = useMemo(() => {
     const all = filteredDirectItems
-    if (forceFull || isFilterActive || expandedGroups.__direct__ || all.length <= limit) return { items: all }
-    return { items: all.slice(0, limit) }
-  }, [filteredDirectItems, forceFull, isFilterActive, expandedGroups, limit])
+    const count = revealCountFor('__direct__', all.length, directActive)
+    return {
+      items: count >= all.length ? all : all.slice(0, count),
+      revealCount: count,
+      revealTotal: all.length,
+      revealing: directActive && count < all.length,
+    }
+  }, [filteredDirectItems, directActive, revealCountFor])
 
   /** 直属组当前显示的卡片 id（⋯ 菜单移动的基准列表） */
   const directDisplayedIds = useMemo(
@@ -773,19 +807,24 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
       return activeList.map((entry) => {
         const all = entry.filteredSubItems
         /**
-         * 2026-11-09：选中某个子分类 tab 时直接全量展开。
+         * 2026-11-09：选中某个子分类 tab 时展开到全量。
          *
          * 这就是「区块级跳转」的键盘出口——子分类 tab 是 roving 的 1 个停留点，
          * 用 ←/→ 选中即看到该子分类的全部站点，不必再 Tab 到每个分组的
          * 「展开全部 N 个」。只有「全部」视图仍保留逐组截断。
+         * 2026-12-04 起全量经渐进分帧到达（终点不变，见 revealCountFor）。
          */
         const expanded = forceFull || isFilterActive || selectedSubCatId !== null || Boolean(expandedGroups[entry.subCategory.id])
-        const items = expanded || all.length <= limit ? all : all.slice(0, limit)
+        const revealCount = revealCountFor(entry.subCategory.id, all.length, expanded)
+        const items = revealCount >= all.length ? all : all.slice(0, revealCount)
         /** 该子分类组当前显示的卡片 id（⋯ 菜单移动的基准列表） */
         const displayedIds = items.map((item) => item.id)
         return {
           ...entry,
           items,
+          revealCount,
+          revealTotal: all.length,
+          revealing: expanded && revealCount < all.length,
           displayedIds,
           /**
            * P0-2：每组三个稳定回调——与直属组的 handle*Direct 对等。
@@ -800,8 +839,59 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
         }
       })
     },
-    [filteredSubCategories, selectedSubCatId, forceFull, isFilterActive, expandedGroups, limit, moveCard, togglePinSiteInCategory, setPeekItem]
+    [filteredSubCategories, selectedSubCatId, forceFull, isFilterActive, expandedGroups, revealCountFor, moveCard, togglePinSiteInCategory, setPeekItem]
   )
+
+  /**
+   * 渐进帧推进：任一组还在露出中途，就排下一帧给所有未露完的组各加一片。
+   * 用 rAF 对齐浏览器帧、用 startTransition 让这次渲染可被输入打断——
+   * 展开中滚动/点击收起都不会被分帧渲染堵住。收起或切组后目标集变空，
+   * 本帧自然停（清理函数取消已排的 rAF）。
+   */
+  useEffect(() => {
+    if (reducedMotion) return
+    const targets: Array<[string, number]> = []
+    if (directGroup.revealing) targets.push(['__direct__', directGroup.revealTotal])
+    for (const group of subGroups) {
+      if (group.revealing) targets.push([group.subCategory.id, group.revealTotal])
+    }
+    if (targets.length === 0) return
+    let cancelled = false
+    const raf = window.requestAnimationFrame(() => {
+      if (cancelled) return
+      startTransition(() => {
+        setRevealCounts((prev) => {
+          const next = { ...prev }
+          for (const [key, total] of targets) {
+            const current = next[key] ?? initialRevealCount(total, limit, gridCols)
+            next[key] = nextRevealCount(current, total, gridCols)
+          }
+          return next
+        })
+      })
+    })
+    return () => {
+      cancelled = true
+      window.cancelAnimationFrame(raf)
+    }
+  }, [directGroup, subGroups, reducedMotion, limit, gridCols])
+
+  // 筛选条件或子分类切换后结果集换了：露出计数清零，新结果重新渐进
+  // （首帧由 revealCountFor 的缺省值给出，不等本 effect）。
+  useEffect(() => {
+    setRevealCounts((prev) => (Object.keys(prev).length === 0 ? prev : {}))
+  }, [filterKeyword, selectedTag, selectedSubCatId])
+
+  /** 展开开关：收起时删掉该组露出计数，下次展开从首帧量重新渐进 */
+  const toggleGroupExpanded = useCallback((key: string) => {
+    setExpandedGroups((prev) => ({ ...prev, [key]: !prev[key] }))
+    setRevealCounts((prev) => {
+      if (!(key in prev)) return prev
+      const next = { ...prev }
+      delete next[key]
+      return next
+    })
+  }, [])
 
   const totalMatchedCount = useMemo(() => {
     if (!isFilterActive && !selectedSubCatId) return totalCount
@@ -819,7 +909,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
    * 这样每个分类最多留下 1 个「展开全部」停留点，而不是十几个分组各一个。
    * 没有 tab 轨（子分类 ≤1）的分类保持可聚焦，不为省停留点牺牲可用性。
    */
-  const renderGroupToggle = (key: string, total: number) => {
+  const renderGroupToggle = (key: string, total: number, reveal?: { count: number; revealing: boolean }) => {
     if (forceFull || isFilterActive || selectedSubCatId !== null || !Number.isFinite(limit) || total <= limit) return null
     const expanded = Boolean(expandedGroups[key])
     const hasSubCatRail = !isEditingLayout && subCats.length > 1
@@ -827,14 +917,14 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
       <button
         type="button"
         tabIndex={hasSubCatRail ? -1 : 0}
-        onClick={() => setExpandedGroups((prev) => ({ ...prev, [key]: !prev[key] }))}
+        onClick={() => toggleGroupExpanded(key)}
         aria-expanded={expanded}
         data-group-toggle={key}
         title={hasSubCatRail ? '键盘用户可用上方子分类切换查看该组全部站点' : undefined}
         className="col-span-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-border/60 bg-muted/20 hover:bg-primary/5 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-primary hover:border-primary/30 transition-all cursor-pointer"
       >
         <ChevronDown className={cn('w-3.5 h-3.5 transition-transform duration-200', expanded && 'rotate-180')} />
-        <span>{expanded ? '收起' : `展开全部 ${total} 个`}</span>
+        <span>{expanded ? (reveal?.revealing ? `收起（已显示 ${reveal.count}/${total}）` : '收起') : `展开全部 ${total} 个`}</span>
       </button>
     )
   }
@@ -1821,6 +1911,8 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 data-layout={displayResolved.layout}
                                 data-surface={displayResolved.surface}
                                 data-density={displayResolved.density}
+                                data-reveal-count={directGroup.revealCount}
+                                data-reveal-total={directGroup.revealTotal}
                                 data-grid-folded={directGroup.items.length < filteredDirectItems.length ? '' : undefined}
                                 data-grid-expanded={directGroup.items.length >= filteredDirectItems.length ? '' : undefined}
                                 className={cn(effectiveGridClass, 'nav-site-grid')}
@@ -1852,13 +1944,13 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                   </button>
                                 )}
 
-                                {renderGroupToggle('__direct__', sortedDirectItems.length)}
+                                {renderGroupToggle('__direct__', sortedDirectItems.length, { count: directGroup.revealCount, revealing: directGroup.revealing })}
                               </div>
                             )}
 
                             {/* 二级分类及其站点 */}
                             {subGroups.length > 0 &&
-                              subGroups.map(({ subCategory, subPinnedItemIds, sortedSubItems, items, displayedIds, onTogglePin, onPeek, onMoveCard }) => {
+                              subGroups.map(({ subCategory, subPinnedItemIds, sortedSubItems, items, revealCount, revealTotal, revealing, displayedIds, onTogglePin, onPeek, onMoveCard }) => {
                                 const hasSubCatRail = !isEditingLayout && subCats.length > 1
                                 const isSubExpanded = Boolean(expandedGroups[subCategory.id])
                                 const canExpandSub =
@@ -1907,13 +1999,13 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                           <button
                                             type="button"
                                             tabIndex={hasSubCatRail ? -1 : 0}
-                                            onClick={() => setExpandedGroups((prev) => ({ ...prev, [subCategory.id]: !prev[subCategory.id] }))}
+                                            onClick={() => toggleGroupExpanded(subCategory.id)}
                                             aria-expanded={isSubExpanded}
                                             data-group-toggle={subCategory.id}
                                             title={hasSubCatRail ? '键盘用户可用上方子分类切换查看该组全部站点' : undefined}
                                             className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-md text-xs font-medium text-muted-foreground hover:text-primary bg-muted/30 hover:bg-primary/10 border border-border/50 hover:border-primary/30 transition-all cursor-pointer"
                                           >
-                                            <span>{isSubExpanded ? '收起' : `展开全部 ${sortedSubItems.length} 个`}</span>
+                                            <span>{isSubExpanded ? (revealing ? `收起（已显示 ${revealCount}/${revealTotal}）` : '收起') : `展开全部 ${sortedSubItems.length} 个`}</span>
                                             <ChevronDown className={cn('w-3.5 h-3.5 transition-transform duration-200', isSubExpanded && 'rotate-180')} />
                                           </button>
                                         )}
@@ -1926,6 +2018,8 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                       data-layout={displayResolved.layout}
                                       data-surface={displayResolved.surface}
                                       data-density={displayResolved.density}
+                                      data-reveal-count={revealCount}
+                                      data-reveal-total={revealTotal}
                                       data-grid-folded={items.length < sortedSubItems.length ? '' : undefined}
                                       data-grid-expanded={items.length >= sortedSubItems.length ? '' : undefined}
                                       className={cn(effectiveGridClass, 'nav-site-grid', "transition-all duration-200")}

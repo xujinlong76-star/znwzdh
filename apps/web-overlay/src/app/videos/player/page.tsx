@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { VideoPlayerPageLazy } from './video-player-lazy'
 import { Metadata } from 'next/types'
 import { getProcessedData } from '@/lib/data-loader'
@@ -8,7 +9,7 @@ import { getFileContent } from '@/lib/github'
  * NavHub 改动：同 /videos —— 数据改为从中枢异步读取，不可用时回退到构建期基线。
  *（原为 import 构建期静态 JSON）
  */
-export const dynamic = 'force-dynamic'
+// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 const VIDEOS_PATH = 'src/navsphere/content/videos.json'
 const SITE_PATH = 'src/navsphere/content/site.json'
@@ -74,10 +75,21 @@ export async function generateMetadata(): Promise<Metadata> {
  *
  * 数据来源：getData + locateInitial（按 id 定位视频）。
  */
-export default async function VideoPlayerRoute({
+export default function VideoPlayerRoute({
     searchParams,
 }: {
-    // force-dynamic 下读 searchParams 合法（不存在 /sites 的 DYNAMIC_SERVER_USAGE 限制）
+    searchParams?: Promise<{ id?: string }>
+}) {
+    return (
+        <Suspense fallback={null}>
+            <VideoPlayerBody searchParams={searchParams} />
+        </Suspense>
+    )
+}
+
+async function VideoPlayerBody({
+    searchParams,
+}: {
     searchParams?: Promise<{ id?: string }>
 }) {
     const { navigationData, siteData } = await getData()

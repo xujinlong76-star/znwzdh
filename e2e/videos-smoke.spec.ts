@@ -105,11 +105,22 @@ test.describe('视频链路冒烟', () => {
     // 数据到达才有的元素：分类统计。数字是独立 span（空格来自布局而非文本节点），
     // 断言只能锚「门精选视频」这个不受拆分影响的子串
     await expect(page.getByText('门精选视频').first()).toBeVisible({ timeout: 30_000 });
-    // 基线库已有 2000+ 视频：「全部」列表首批不含种子卡，先切到种子分类再断言
-    await page
+    // 基线库已有 2000+ 视频：「全部」列表首批不含种子卡，先切到种子分类再断言。
+    // 种子分类按钮随数据到达才渲染（SSR 快照可能停在播种前）：有界重载等按钮出现
+    const catButton = page
       .getByRole('navigation', { name: '按分类筛选视频' })
-      .getByRole('button', { name: /E2E 视频分类/ })
-      .click();
+      .getByRole('button', { name: /E2E 视频分类/ });
+    await expect
+      .poll(
+        async () => {
+          if (await catButton.isVisible().catch(() => false)) return true;
+          await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+          return catButton.isVisible().catch(() => false);
+        },
+        { timeout: 90_000, intervals: [2_000] },
+      )
+      .toBe(true);
+    await catButton.click();
     const cardButton = page.getByRole('button', { name: /MCP 实战第一课/ }).first();
     await expect(cardButton).toBeVisible({ timeout: 30_000 });
 

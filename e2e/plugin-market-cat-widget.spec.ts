@@ -185,17 +185,32 @@ test('首页 390px：招呼遵守遮挡门控，主动气泡 5 秒内消失且�
   // 门控几何由产品内部计算，测试侧重构的候选集与产品口径差一线时会在
   // 0.25 边界误判（CI 实测 0.248）。只断言行为一致性：显示时气泡在场，
   // 被拦时手动点猫能打开——遮挡数值本身由产品门控单测覆盖。
-  if (gate.shown) {
-    await expect(bubble).toHaveClass(/xm-show/)
-  } else {
-    await page.locator('#xiaomaomao .xm-stage').click({ force: true })
+  // 气泡 4.5s 自动消失：gate 采样到 shown 后断言前它可能已退场，
+  // 以采样时刻为 seenAt 起算消失时限，不再二次断言 xm-show 在场
+  let seenAt = Date.now()
+  if (!gate.shown) {
+    // 点猫开坞：force 点击偶被视频层吞掉，有界重试到 xm-ctl 出现
+    for (let i = 0; i < 4; i++) {
+      await page.locator('#xiaomaomao .xm-stage').click({ force: true })
+      const ctl = await expect(page.locator('#xiaomaomao'))
+        .toHaveClass(/xm-ctl/, { timeout: 3000 })
+        .then(() => true)
+        .catch(() => false)
+      if (ctl) break
+    }
     await expect(page.locator('#xiaomaomao')).toHaveClass(/xm-ctl/)
     await expect(page.locator('#xiaomaomao .xm-dock')).toBeVisible()
-    await page.locator('#xiaomaomao .xm-pet-btn').click()
+    // 摸猫钮是二级钮（xm-dock-sec）：窄屏坞折叠时先点「更多」展开（真用户路径）
+    const petBtn = page.locator('#xiaomaomao .xm-pet-btn')
+    if (!(await petBtn.isVisible().catch(() => false))) {
+      await page.locator('#xiaomaomao .xm-more-btn').click()
+      await expect(petBtn).toBeVisible({ timeout: 5000 })
+    }
+    await petBtn.click()
     await expect(bubble).toHaveClass(/xm-show/)
+    seenAt = Date.now()
   }
 
-  const seenAt = Date.now()
   await expect(bubble).not.toHaveClass(/xm-show/, { timeout: 6000 })
   expect(Date.now() - seenAt, '单次气泡应自出现起 5 秒内消失').toBeLessThan(5000)
   await page.waitForTimeout(8000)

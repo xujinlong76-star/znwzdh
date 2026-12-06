@@ -16,10 +16,13 @@ import { revealHomeSections } from './helpers'
 
 /** 等渐进渲染揭示完成：占位 section 从 SSR 的 2 个变多（与 card-keyboard 同一信号） */
 async function waitForReveal(page: import('@playwright/test').Page) {
+  // 播种单分类首页占位段 ≤2，「>2」信号永不成立：走 helpers 的滚动揭示
+  // （占位清零/滚到底同样算揭示完成），再等 deferred 卡落地
+  await revealHomeSections(page)
   await page.waitForFunction(
-    () => document.querySelectorAll('section[id$="-placeholder"]').length > 2,
+    () => document.querySelectorAll('.nav-card-deferred').length > 0,
     undefined,
-    { timeout: 60_000 },
+    { timeout: 30_000 },
   )
 }
 

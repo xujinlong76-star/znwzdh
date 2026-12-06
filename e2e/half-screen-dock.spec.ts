@@ -57,6 +57,12 @@ async function expectDockVisible(page: Page): Promise<void> {
 
 /** 中心点命中判定：返回命中元素描述 + 是否落在目标内 / 猫内 / 快捷坞内 */
 async function hitTest(page: Page, selector: string) {
+  // Sonner toast 是瞬时浮层（自动消失）：命中判定前等它退场，
+  // 避免把「toast 恰好盖住」误判成下沉栏遮挡回归（CI 实证 toast li 命中 × 中心）
+  await expect
+    .poll(async () => page.locator('[data-sonner-toast]').count(), { timeout: 15_000 })
+    .toBe(0)
+    .catch(() => {});
   const box = await page.locator(selector).first().boundingBox();
   expect(box, `${selector} 应有几何`).not.toBeNull();
   const cx = box!.x + box!.width / 2;
@@ -103,6 +109,7 @@ test.describe('半屏下沉栏遮挡回归（BLOCK 修复）', () => {
   });
 
   test('四边界：639/640/1023/1024 栏显隐符合 [640,1024)，猫底距同步切换', async ({ page }) => {
+    test.setTimeout(240_000); // 四个宽度各走一遍 gotoHome，负载下 90s 不够
     const cases: Array<{ width: number; dockVisible: boolean; catBottom: string }> = [
       { width: 639, dockVisible: false, catBottom: '88px' },
       { width: 640, dockVisible: true, catBottom: '112px' },

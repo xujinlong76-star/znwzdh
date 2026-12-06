@@ -1,4 +1,41 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { closeSync, openSync, readFileSync, statSync, unlinkSync, writeSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+/**
+ * 导航分片写互斥锁（跨 worker 进程的文件锁）。
+ *
+ * first-visit-degrade（写降级桩）与 first-visit-settings-and-empty（写合法
+ * 播种）都改写同一份 navigation-index.json，且各自在轮询中周期性重写；
+ * fullyParallel 下两文件并发会互相覆盖对方的分片状态，导致对方的首页
+ * 自证轮询恒假（2026-12-05 gate1 run 47579791332 实证：degrade 与
+ * settings 在 mobile-narrow 双双烧满 120s）。用 tmpdir 文件锁把两文件的
+ * 临界区（beforeAll 造数 → 全部用例跑完）串行化；断言一字不改。
+ * 锁文件 15 分钟无更新视为陈旧（持有进程已死）可夺取。
+ */
+const NAV_SHARD_LOCK = join(tmpdir(), 'navhub-e2e-nav-shard.lock');
+export async function acquireNavShardLock(): Promise<() => void> {
+  const deadline = Date.now() + 900_000;
+  for (;;) {
+    try {
+      const fd = openSync(NAV_SHARD_LOCK, 'wx');
+      writeSync(fd, `${process.pid} ${new Date().toISOString()}`);
+      return () => {
+        try { closeSync(fd); } catch { /* 已关 */ }
+        try {
+          if (readFileSync(NAV_SHARD_LOCK, 'utf8').startsWith(String(process.pid))) unlinkSync(NAV_SHARD_LOCK);
+        } catch { /* 锁文件已不在 */ }
+      };
+    } catch {
+      try {
+        if (Date.now() - statSync(NAV_SHARD_LOCK).mtimeMs > 15 * 60_000) { unlinkSync(NAV_SHARD_LOCK); continue; }
+      } catch { /* 竞态下文件刚被删，下一轮重试 */ }
+      if (Date.now() >= deadline) throw new Error('导航分片锁等待超时（900s）');
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+}
 
 /**
  * E2E 共用等待/登录助手。
@@ -120,17 +157,24 @@ export async function gotoAdminPage(
  * 下纯等待不滚动时揭示可能长时间不推进，固定等待会假红——滚动是真实
  * 用户行为，不改变任何断言面。
  */
-export async function revealHomeSections(page: Page, timeout = 120_000): Promise<void> {
+export async function revealHomeSections(page: Page, timeout = 40_000): Promise<void> {
   const deadline = Date.now() + timeout;
+  let bottomHits = 0;
   for (;;) {
     const state = await page.evaluate(() => {
       const placeholders = document.querySelectorAll('section[id$="-placeholder"]').length;
       const deferred = document.querySelectorAll('.nav-card-deferred').length;
-      return { placeholders, deferred };
+      const atBottom = window.scrollY + window.innerHeight >= document.body.scrollHeight - 8;
+      return { placeholders, deferred, atBottom };
     });
-    if (state.placeholders > 2 && state.deferred > 0) return;
+    // 播种单分类首页占位段总数 ≤2，「>2」信号永不成立（CI 实测烧满
+    // deadline 致整片超时）：占位清零、或滚到底且已有 deferred 卡，
+    // 同样是揭示完成的真实信号
+    if (state.deferred > 0 && (state.placeholders === 0 || state.placeholders > 2)) return;
+    bottomHits = state.atBottom && state.deferred > 0 ? bottomHits + 1 : 0;
+    if (bottomHits >= 2) return;
     if (Date.now() > deadline) return; // 交给后续断言报真因，不在此吞错
     await page.evaluate(() => window.scrollBy(0, Math.floor(window.innerHeight * 0.8)));
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(400);
   }
 }

@@ -327,6 +327,7 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
   });
 
   test('作者页：列表卡片作者链接 → 作者页作品与统计 → 点作品卡片回详情页', async ({ page }) => {
+    test.setTimeout(240_000); // 含 90s 级等待与翻页循环，单用例预算须覆盖之
     const stamp = Date.now().toString(36);
     const name = `E2E 作者页包 ${stamp}`;
     const slug = `e2e-author-${stamp}`;
@@ -348,9 +349,28 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
     await expect(card).toBeVisible({ timeout: 90_000 });
     await card.getByRole('link', { name: author, exact: true }).click();
     await expect(page).toHaveURL(/\/marketplace\/author\//);
-    await expect(page.getByRole('heading', { level: 1 }).first()).toContainText(author, { timeout: 90_000 });
-    // 作者页作品与聚合统计真实渲染
-    await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 90_000 });
+    // 作者页标题取该 ownerKey 最新已上架插件的作者名（getAuthorPluginStats）：
+    // CI 并行导入共用管理员 ownerKey，标题不必然是本用例的作者名——
+    // 断言标题非空 + 本用例作品在列表中（必要时翻页），不拿竞态值当断言
+    const h1 = page.getByRole('heading', { level: 1 }).first();
+    await expect(h1).toBeVisible({ timeout: 60_000 });
+    expect((await h1.textContent())?.trim().length ?? 0).toBeGreaterThan(0);
+    // 作者页作品与聚合统计真实渲染：作品可能被并行导入挤到后续页，
+    // 有界点「加载更多」直到出现
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const visible = await page
+        .getByText(name, { exact: true })
+        .first()
+        .isVisible()
+        .catch(() => false);
+      if (visible) break;
+      const more = page.getByRole('button', { name: /加载更多/ });
+      if ((await more.count()) === 0) break;
+      await more.scrollIntoViewIfNeeded();
+      await more.click();
+      await page.waitForTimeout(1000);
+    }
+    await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText(/个已上架插件/)).toBeVisible();
     // 未认证作者不显示认证徽章（反面断言；已认证置位无 API 写入口，见文件头）
     await expect(page.getByTestId('author-verified-badge')).toHaveCount(0);
@@ -403,10 +423,23 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
 
     // 点加载更多：先等追加页数据到达（首个作品出现）再断言按钮消失，
     // 避免慢加载下只盯按钮把「还没回来」误判成「没消失」
-    await loadMore.scrollIntoViewIfNeeded();
-    await loadMore.click();
-    // 慢网/限流下单次点击的追加请求可能没回来：有界重试点击（真用户也会再点），
+    // 共享 ownerKey 下总数含并行导入：页数不止 2 页。循环点到按钮消失为止
+    // （有界 12 次），每点等追加数据到达（按钮标签总数/已加载数变化或按钮消失），
     // 断言不变——首个作品必须出现且按钮最终消失
+    for (let clickRound = 0; clickRound < 12; clickRound++) {
+      if ((await loadMore.count()) === 0) break;
+      await loadMore.scrollIntoViewIfNeeded();
+      await loadMore.click();
+      await expect
+        .poll(
+          async () =>
+            (await loadMore.count()) === 0 ||
+            (await page.getByText(firstName, { exact: true }).first().isVisible().catch(() => false)),
+          { timeout: 30_000 },
+        )
+        .toBe(true)
+        .catch(() => {});
+    }
     for (let attempt = 0; attempt < 3; attempt++) {
       const arrived = await page
         .getByText(firstName, { exact: true })

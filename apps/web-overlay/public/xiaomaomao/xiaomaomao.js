@@ -2593,8 +2593,13 @@
         root.style.transition = 'none';
         if (wasParked) root.classList.remove('xm-parked');
         void root.offsetWidth; /* 强制回流：渲染位置回到自然锚点 */
-        /* DS1204-D：收起态根节点宽度塌为 0，tab 的包含块右缘=根左缘；位移须让根左缘贴视口右缘（tab 右缘再留 8px 内边距），旧 +12 会把 tab 裁掉 12px。 */
-        var parkX = Math.ceil(window.innerWidth - root.getBoundingClientRect().left);
+        /* DS1204-D：收起态根节点宽度塌为 0，tab 的包含块右缘=根左缘，tab 向左伸出
+           （宽+右距）。P1-1 顶部收起的目的是不盖搜索行：parked 期间 tab 也须整只出
+           视口（滚过搜索行 unpark 后才露出圆标），故位移再加 tab 宽+8px，
+           否则猫拖到搜索行高度时 tab 恰盖住搜索框右端（gate1 CI 实证）。 */
+        var tabEl = root.querySelector('.xm-tab');
+        var tabClear = tabEl ? tabEl.offsetWidth + 8 : 48;
+        var parkX = Math.ceil(window.innerWidth - root.getBoundingClientRect().left) + tabClear;
         root.style.setProperty('--xm-park-x', parkX + 'px');
         if (wasParked) {
           root.classList.add('xm-parked');

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { acquireNavShardLock } from './helpers';
 
 /**
  * SPEC-首访信任-2026-11-27（v2）· AC-3.1b 降级条位置 e2e（W26 新增，只加测试）。
@@ -68,13 +69,20 @@ test.describe('AC-3.1b · 降级条位置：分类流上方、Bento 之外', () 
     expect(res.status(), `降级索引桩写入失败: ${await res.text()}`).toBe(200);
   }
 
+  let releaseShardLock: (() => void) | undefined;
   test.beforeAll(async ({ playwright }) => {
+    test.setTimeout(900_000); // 含分片锁等待（与 settings 文件串行化）
+    releaseShardLock = await acquireNavShardLock();
     const req = await playwright.request.newContext();
     try {
       await writeDegradedStub(req);
     } finally {
       await req.dispose();
     }
+  });
+
+  test.afterAll(async () => {
+    releaseShardLock?.();
   });
 
   test('降级条可见、带重试，且不在 [data-bento-canvas] / [data-bento-block-id] 内', async ({ page }) => {

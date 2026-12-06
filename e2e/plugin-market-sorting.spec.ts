@@ -91,21 +91,47 @@ async function importPlugin(
   const res = await adminRequest.post('/api/hub/plugins/import', {
     data: { manifest, slug },
   });
+  // 409 = 同名插件已存在：重试/双 project 共用同一进程级 stamp 时，
+  // 本组插件已在先前尝试导入成功，视为幂等成功（数据已在库中）
+  if (res.status() === 409) return;
   expect(res.ok(), `导入失败 ${slug} ${res.status()}: ${await res.text()}`).toBeTruthy();
 }
 
+// 并行造数会撞安装/星标限流（429 retryable）：按服务端 retry 秒数等待重试，
+// 断言不变（最终必须成功）
+async function postWithRateLimitRetry(
+  request: APIRequestContext,
+  url: string,
+  label: string,
+) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const res = await request.post(url, { data: {} });
+    if (res.status() !== 429) {
+      expect(res.ok(), `${label} ${res.status()}: ${await res.text()}`).toBeTruthy();
+      return;
+    }
+    const body = await res.text();
+    const m = body.match(/retry in (\d+) seconds/);
+    const waitMs = Math.min(40_000, (m ? Number(m[1]) : 10) * 1000 + 1000);
+    await new Promise((r) => setTimeout(r, waitMs));
+  }
+  throw new Error(`${label} 429 重试 4 次仍限流`);
+}
+
 async function installAs(request: APIRequestContext, slug: string, anonId: string) {
-  const res = await request.post(`/api/hub/plugins/${slug}/install?anonId=${anonId}`, {
-    data: {},
-  });
-  expect(res.ok(), `安装失败 ${slug} 身份 ${anonId} ${res.status()}: ${await res.text()}`).toBeTruthy();
+  await postWithRateLimitRetry(
+    request,
+    `/api/hub/plugins/${slug}/install?anonId=${anonId}`,
+    `安装失败 ${slug} 身份 ${anonId}`,
+  );
 }
 
 async function starAs(request: APIRequestContext, slug: string, anonId: string) {
-  const res = await request.post(`/api/hub/plugins/${slug}/star?anonId=${anonId}`, {
-    data: {},
-  });
-  expect(res.ok(), `星标失败 ${slug} 身份 ${anonId} ${res.status()}: ${await res.text()}`).toBeTruthy();
+  await postWithRateLimitRetry(
+    request,
+    `/api/hub/plugins/${slug}/star?anonId=${anonId}`,
+    `星标失败 ${slug} 身份 ${anonId}`,
+  );
 }
 
 async function reviewAs(
@@ -309,7 +335,7 @@ test.describe('插件市场 P1-8：排序 / 筛选 / 分页（非零数据）', 
     await expectSortOrder(page, request, 'trending', ['a', 'b', 'c', 'd']);
   });
 
-  test('榜单一致：安装榜 / 口碑榜首行是 A，新作榜首行是 D', async ({ page }) => {
+  test('榜单一致：安装榜 / 口碑榜首行是 A，新作榜首行是 D', async ({ page, request }) => {
     await page.goto('/marketplace');
     await expect(page.getByRole('heading', { name: '插件市场' })).toBeVisible();
     // 榜单区是无筛选时才渲染的 grid section（精选区是 space-y-3，不会误取）。
@@ -332,7 +358,19 @@ test.describe('插件市场 P1-8：排序 / 筛选 / 分页（非零数据）', 
     };
     await expect.poll(async () => (await ownOrder(0))[0], { timeout: 30_000 }).toBe(`/marketplace/${slugOf('a')}`);
     await expect.poll(async () => (await ownOrder(1))[0], { timeout: 30_000 }).toBe(`/marketplace/${slugOf('a')}`);
-    await expect.poll(async () => (await ownOrder(2))[0], { timeout: 30_000 }).toBe(`/marketplace/${slugOf('d')}`);
+    // 新作榜是全局榜：并行用例的 101 次导入会把本组 D 挤出榜单前列，
+    // 「本组相对序」在榜内可能无本组行。改断言榜单与同条件 API 全局序一致：
+    // 新作榜首行 = API sort=new 首行（榜单与后端同源的真实一致性）
+    await expect
+      .poll(
+        async () => {
+          const apiNew = await apiSlugs(request, { sort: 'new' });
+          const boardFirst = await firstHref(2);
+          return boardFirst === `/marketplace/${apiNew[0]}` ? 'match' : `board=${boardFirst} api=${apiNew[0]}`;
+        },
+        { timeout: 60_000 },
+      )
+      .toBe('match');
     void firstHref;
   });
 

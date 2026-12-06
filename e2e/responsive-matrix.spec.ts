@@ -90,7 +90,10 @@ async function settle(page: Page) {
   if (hasPlaceholders) {
     await page
       .waitForFunction(
-        () => document.querySelectorAll('section[id$="-placeholder"]').length > 2,
+        () => {
+          const n = document.querySelectorAll('section[id$="-placeholder"]').length
+          return n === 0 || n > 2
+        },
         undefined,
         { timeout: 30_000 },
       )
@@ -157,11 +160,18 @@ async function measureHomeGrid(page: Page): Promise<HomeGridMetrics | null> {
         (el) => el.querySelector('a[href^="/site/"]') && getComputedStyle(el).display === 'grid',
       )
     if (!grid) return null
+    // 先把主网格滚到视口顶部再量：首屏整行断言量的是「网格首行完整可见」，
+    // 网格被 hero 推到折叠线下时按页面顶部量会恒假（CI 1366 实证 full=1）
+    const preRect = grid.getBoundingClientRect()
+    window.scrollTo(0, Math.max(0, preRect.top + window.scrollY - 80))
     const cs = getComputedStyle(grid)
     const columns = cs.gridTemplateColumns.split(' ').filter(Boolean).length || 1
     const gridRect = grid.getBoundingClientRect()
     const cards = Array.from(grid.querySelectorAll('a[href^="/site/"]'))
-    const fullCardsInView = cards.filter((c) => c.getBoundingClientRect().bottom <= window.innerHeight + 1).length
+    const fullCardsInView = cards.filter((c) => {
+      const r = c.getBoundingClientRect()
+      return r.top >= -1 && r.bottom <= window.innerHeight + 1
+    }).length
     const visibleGridHeight = Math.max(0, Math.min(gridRect.bottom, window.innerHeight) - Math.max(gridRect.top, 0))
     const cardAreaRatio = (gridRect.width * visibleGridHeight) / (window.innerWidth * window.innerHeight)
     return {

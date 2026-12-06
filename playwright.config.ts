@@ -130,9 +130,9 @@ const e2eServerEnv = {
 export default defineConfig({
   testDir: './e2e',
   globalSetup: './e2e/global-setup.ts',
-  // 全局超时 60s（原 90s）：长预算用例各自 setTimeout 放宽；挂起用例
-  // 双跑烧时是分片超时的直接燃料（90s×2→60s×2 每挂起省 60s）
-  timeout: 60_000,
+  // 全局超时 90s：60s 实测误杀 revealHomeSections 等内部等待（其
+  // deadline 须小于用例预算，见 helpers）；长预算用例各自 setTimeout
+  timeout: 90_000,
   expect: {
     timeout: 15_000,
   },

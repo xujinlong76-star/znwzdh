@@ -1,4 +1,5 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
+import { acquireNavShardLock } from './helpers';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -219,14 +220,20 @@ async function seedHiddenCategories(page: Page, ids: string[]) {
   );
 }
 
+let releaseShardLock: (() => void) | undefined;
 test.beforeAll(async ({ playwright }) => {
-  test.setTimeout(300_000); // seedNavigation 轮询上限 150s，hook 预算须覆盖之
+  test.setTimeout(900_000); // seedNavigation 轮询 + 分片锁等待（与 degrade 文件串行化）
+  releaseShardLock = await acquireNavShardLock();
   const req = await playwright.request.newContext();
   try {
     await seedNavigation(req);
   } finally {
     await req.dispose();
   }
+});
+
+test.afterAll(async () => {
+  releaseShardLock?.();
 });
 
 test.describe('AC-1.5 · 设置页「新手引导」重看入口（三态 + 真清键 + 徽章回归）', () => {

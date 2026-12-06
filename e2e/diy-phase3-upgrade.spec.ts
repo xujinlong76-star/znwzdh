@@ -1,6 +1,23 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
 
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000';
+// 移动端首页首个 layout-block 可能是只有 1 张卡的置顶/小组件区块；
+// 拖拽类用例须选第一个卡数 >=3 的区块（桌面端即首区块，行为不变）。
+async function richBlockIndex(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const blocks = [...document.querySelectorAll('[data-testid="layout-block"]')];
+    const counts = blocks.map((b) => b.querySelectorAll('[data-testid="site-card"]').length);
+    const rich = counts.findIndex((c) => c >= 3);
+    if (rich >= 0) return rich;
+    let best = 0;
+    counts.forEach((c, i) => { if (c > (counts[best] ?? 0)) best = i; });
+    return best;
+  });
+}
+async function richBlock(page: Page): Promise<Locator> {
+  return page.getByTestId('layout-block').nth(await richBlockIndex(page));
+}
+
 const MOD_KEY = process.platform === 'darwin' ? 'Meta' : 'Control';
 const LAYOUT_STORAGE_KEY = 'navhub_home_diy_config_v3';
 const FEATURE_MASK_KEY = 'navhub_feature_mask_v1';
@@ -21,6 +38,7 @@ async function armCleanStorageOnce(page: Page) {
 }
 
 async function enterDiyMode(page: Page) {
+  test.setTimeout(240_000); // 进入重试+45s 补卡轮询+拖拽，90s 全局预算不够
   const toolbar = page.getByTestId('diy-toolbar');
   if (await toolbar.isVisible().catch(() => false)) return;
 
@@ -32,21 +50,31 @@ async function enterDiyMode(page: Page) {
   }
 
   const toggleBtn = page.getByTestId('diy-toggle-btn').first();
-  if (await toggleBtn.isVisible().catch(() => false)) {
-    const startBtn = page.getByRole('button', { name: '开启 DIY', exact: true });
-    await toggleBtn.click();
-    const winner = await Promise.race([
-      startBtn.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'dialog' as const),
-      toolbar.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'toolbar' as const),
-    ]).catch(() => 'none' as const);
-    if (winner === 'dialog') {
-      await startBtn.click();
-    } else if (winner === 'none') {
+  const startBtn = page.getByRole('button', { name: '开启 DIY', exact: true });
+  // 冷启动/负载下首击可能被水合吞掉（本地与 CI 实证工具栏恒不出现）：
+  // 有界重试「点开关 → 对话框补点 → 快捷键」直到工具栏真实出现，断言不变
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (await toolbar.isVisible().catch(() => false)) break;
+    if (await toggleBtn.isVisible().catch(() => false)) {
+      await toggleBtn.click().catch(() => {});
+      const winner = await Promise.race([
+        startBtn.waitFor({ state: 'visible', timeout: 12_000 }).then(() => 'dialog' as const),
+        toolbar.waitFor({ state: 'visible', timeout: 12_000 }).then(() => 'toolbar' as const),
+      ]).catch(() => 'none' as const);
+      if (winner === 'dialog') {
+        await startBtn.click().catch(() => {});
+      } else if (winner === 'none') {
+        await page.keyboard.press(`${MOD_KEY}+e`);
+      }
+    } else {
+      await page.locator('body').click({ position: { x: 10, y: 10 } }).catch(() => {});
       await page.keyboard.press(`${MOD_KEY}+e`);
     }
-  } else {
-    await page.locator('body').click({ position: { x: 10, y: 10 } });
-    await page.keyboard.press(`${MOD_KEY}+e`);
+    const ok = await toolbar
+      .waitFor({ state: 'visible', timeout: 12_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (ok) break;
   }
   await expect(toolbar).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('[data-bento-canvas="rgl"]')).toBeVisible({ timeout: 20_000 });
@@ -57,9 +85,9 @@ async function enterDiyMode(page: Page) {
     const deadline = Date.now() + 45_000;
     let count = 0;
     for (;;) {
-      count = await page.getByTestId('layout-block').first().getByTestId('site-card').count();
+      count = await (await richBlock(page)).getByTestId('site-card').count();
       if (count >= 3 || Date.now() >= deadline) break;
-      await page.getByTestId('layout-block').first().scrollIntoViewIfNeeded().catch(() => {});
+      await (await richBlock(page)).scrollIntoViewIfNeeded().catch(() => {});
       await page.evaluate(() => window.scrollBy(0, Math.floor(window.innerHeight * 0.6)));
       await page.waitForTimeout(600);
     }
@@ -137,7 +165,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
 
   test('3.1 Bento 异形卡变形（2×1 / 2×2）、窄容器自动降级防溢出与拖拽持久化 @desktop-only', async ({ page }) => {
     await enterDiyMode(page);
-    const block = page.getByTestId('layout-block').first();
+    const block = await richBlock(page);
     const firstCard = block.getByTestId('site-card').nth(0);
     const secondCard = block.getByTestId('site-card').nth(1);
     const firstId = (await firstCard.getAttribute('data-site-id'))!;
@@ -187,7 +215,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
 
   test('3.2 拖拽悬停 450ms 合并微型文件夹、展开重命名、移出自动解散与 Ctrl+Z 撤销', async ({ page }) => {
     await enterDiyMode(page);
-    const block = page.getByTestId('layout-block').first();
+    const block = await richBlock(page);
     const cardA = block.getByTestId('site-card').nth(0);
     const cardB = block.getByTestId('site-card').nth(1);
     const idA = (await cardA.getAttribute('data-site-id'))!;

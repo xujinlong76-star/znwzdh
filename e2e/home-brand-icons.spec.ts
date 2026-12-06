@@ -29,7 +29,15 @@ test('品牌图标：豆包本地图标加载成功且无本地图标 404', asyn
   await expect
     .poll(
       async () => {
-        await page.evaluate(() => window.scrollBy(0, Math.floor(window.innerHeight * 0.8)))
+        // 移动布局下卡片在折叠分类内：先把含「豆包大模型」的卡滚入视口触发揭示，
+        // 再退回整页步进滚动（桌面端行为不变）
+        await page.evaluate(() => {
+          const card = [...document.querySelectorAll('a,article,div')].find(
+            (el) => el.children.length < 30 && (el.textContent ?? '').includes('豆包大模型'),
+          )
+          if (card) card.scrollIntoView({ block: 'center' })
+          else window.scrollBy(0, Math.floor(window.innerHeight * 0.8))
+        })
         return page.evaluate(() => !!document.querySelector('img[alt="豆包大模型 图标"]'))
       },
       { timeout: 90_000, intervals: [1_000] },

@@ -52,15 +52,25 @@ async function gotoAdmin(page: import('@playwright/test').Page, path: string) {
  */
 async function clickInstallAndAwaitToast(page: any, dialog: any, name: string) {
   const toast = page.getByText(`成功安装「${name}」！`);
-  await dialog.getByRole('button', { name: '立即安装' }).click();
-  try {
-    await expect(toast).toBeVisible({ timeout: 10_000 });
-  } catch {
+  // 并行造数下安装接口可能 429 限流或水合吞击：有界重试点击，
+  // 见限流文案等 25s 再点；断言不变——成功 toast 必须真实出现
+  for (let attempt = 0; attempt < 4; attempt++) {
     if (await dialog.isVisible().catch(() => false)) {
       await dialog.getByRole('button', { name: '立即安装' }).click().catch(() => {});
     }
-    await expect(toast).toBeVisible({ timeout: 15_000 });
+    const seen = await expect(toast)
+      .toBeVisible({ timeout: 12_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (seen) return;
+    const rateLimited = await page
+      .getByText(/限流|RATE_LIMITED|太频繁|稍后再试/)
+      .first()
+      .isVisible()
+      .catch(() => false);
+    if (rateLimited) await page.waitForTimeout(25_000);
   }
+  await expect(toast).toBeVisible({ timeout: 30_000 });
 }
 
 test.describe('插件市场：浏览、安装与审核链路', () => {

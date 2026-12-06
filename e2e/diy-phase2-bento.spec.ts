@@ -12,7 +12,22 @@ import { test, expect, type Page } from '@playwright/test'
  * 6. 多断点隔离：1440x900 双列并排 → 切 390x844 自动单列无溢出 → 切回 1440x900 双列完好无损
  */
 
+
+// 移动端首个 nav-grid 可能只有 1 张可拖卡；选第一个可拖卡 >=3 的网格（桌面端即首网格）。
+async function richGridIndex(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const grids = [...document.querySelectorAll('[data-nav-grid]')];
+    const counts = grids.map((g) => g.querySelectorAll('[data-diy-draggable]').length);
+    const rich = counts.findIndex((c) => c >= 3);
+    if (rich >= 0) return rich;
+    let best = 0;
+    counts.forEach((c, i) => { if (c > (counts[best] ?? 0)) best = i; });
+    return best;
+  });
+}
+
 async function enterDiyMode(page: Page) {
+  test.setTimeout(240_000) // 进入重试+45s 补卡轮询+拖拽，90s 全局预算不够
   const hud = page.locator('[data-diy-hud="true"]')
   if (await hud.isVisible().catch(() => false)) return hud
   // 工具栏 DIY 一键开关（data-testid 稳定；双态 aria-label 会随编辑态变化，不能按名字定位）。
@@ -22,22 +37,30 @@ async function enterDiyMode(page: Page) {
     .waitFor({ state: 'visible', timeout: 15_000 })
     .then(() => true)
     .catch(() => false)
-  if (ready) {
-    const startBtn = page.getByRole('button', { name: '开启 DIY', exact: true })
-    await diyToggle.click()
-    // 一键开关本应直达编辑态；若走外观小窗回退路径，再补点「开启 DIY」。
-    const winner = await Promise.race([
-      startBtn.waitFor({ state: 'visible', timeout: 10_000 }).then(() => 'dialog' as const),
-      hud.waitFor({ state: 'visible', timeout: 10_000 }).then(() => 'toolbar' as const),
-    ]).catch(() => 'none' as const)
-    if (winner === 'dialog') {
-      await startBtn.click()
-    } else if (winner === 'none') {
+  // 冷启动/负载下首击可能被水合吞掉：有界重试直到 HUD 真实出现，断言不变
+  const startBtn = page.getByRole('button', { name: '开启 DIY', exact: true })
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (await hud.isVisible().catch(() => false)) break
+    if (ready) {
+      await diyToggle.click().catch(() => {})
+      const winner = await Promise.race([
+        startBtn.waitFor({ state: 'visible', timeout: 10_000 }).then(() => 'dialog' as const),
+        hud.waitFor({ state: 'visible', timeout: 10_000 }).then(() => 'toolbar' as const),
+      ]).catch(() => 'none' as const)
+      if (winner === 'dialog') {
+        await startBtn.click().catch(() => {})
+      } else if (winner === 'none') {
+        await page.keyboard.press('Control+e')
+      }
+    } else {
+      await page.locator('body').click({ position: { x: 10, y: 10 } }).catch(() => {})
       await page.keyboard.press('Control+e')
     }
-  } else {
-    await page.locator('body').click({ position: { x: 10, y: 10 } })
-    await page.keyboard.press('Control+e')
+    const ok = await hud
+      .waitFor({ state: 'visible', timeout: 10_000 })
+      .then(() => true)
+      .catch(() => false)
+    if (ok) break
   }
   await expect(hud).toBeVisible({ timeout: 15_000 })
   // 渐进渲染下首网格卡片逐帧补齐：拖拽/计数断言前等首网格至少 3 张可拖卡落地
@@ -46,9 +69,9 @@ async function enterDiyMode(page: Page) {
     const deadline = Date.now() + 45_000
     let count = 0
     for (;;) {
-      count = await page.locator('[data-nav-grid]').first().locator('[data-diy-draggable]').count()
+      count = await page.locator('[data-nav-grid]').nth(await richGridIndex(page)).locator('[data-diy-draggable]').count()
       if (count >= 3 || Date.now() >= deadline) break
-      await page.locator('[data-nav-grid]').first().scrollIntoViewIfNeeded().catch(() => {})
+      await page.locator('[data-nav-grid]').nth(await richGridIndex(page)).scrollIntoViewIfNeeded().catch(() => {})
       await page.evaluate(() => window.scrollBy(0, Math.floor(window.innerHeight * 0.6)))
       await page.waitForTimeout(600)
     }

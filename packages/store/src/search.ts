@@ -13,6 +13,7 @@ import {
   looksLikeLatinQuery,
   normalizeQueryPinyin,
   personalCandidates,
+  ctrCandidates,
   type FusionWeights,
   type PersonalizableSite,
   type SearchCandidate,
@@ -69,6 +70,8 @@ export interface SearchEngineDeps {
     }): Promise<boolean>;
     /** P1-1 线B：搜索相关表写通知订阅（Repository 写漏斗）；缺省时缓存只靠 TTL 兜底。 */
     onSearchDataChanged?(listener: (table: string) => void): () => void;
+    /** P1-1 线C2：CTR 先验读面（Repository 已实现）；缺省时 ctr 通道无先验、排序不变。 */
+    listQuerySiteCtr?(query: string): Promise<Array<{ siteId: string; score: number | null }>>;
   };
 }
 
@@ -1138,6 +1141,22 @@ export class SearchEngine {
       const recalled = [...new Set(candidates.map((c) => c.siteId))];
       const sites = await this.loadPersonalizable(recalled);
       candidates.push(...personalCandidates(sites, effectiveOpt.personalize));
+    }
+
+    // CTR 先验 rerank：query→site 点击份额只给已召回站加分（权重 0.5 限界，
+    // 见 core ctrCandidates）。先验键是用户实际键入的词（点击事件按原词落库），
+    // 故以 raw 为主、effective/corrected 为辅多键合并（同站取最高分）；
+    // 无先验行（冷启动/新词）时零候选、排序逐字不变。聚合表读失败降级为无先验，
+    // 不让先验面故障拖垮搜索主路径。
+    if (!effectiveOpt.disableCtr && candidates.length > 0 && this.deps.repo?.listQuerySiteCtr) {
+      try {
+        const recalled = new Set(candidates.map((c) => c.siteId));
+        const keys = [...new Set([raw, effectiveQuery, correction?.corrected].filter((k): k is string => Boolean(k)))];
+        const rows = (await Promise.all(keys.map((k) => this.deps.repo!.listQuerySiteCtr!(k)))).flat();
+        candidates.push(...ctrCandidates(rows, recalled));
+      } catch {
+        // 容错降级：CTR 先验不可用时按无先验排序
+      }
     }
 
     const hits: SearchHit[] = fuse(candidates, weights, pool);

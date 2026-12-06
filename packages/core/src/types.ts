@@ -343,6 +343,8 @@ export interface SearchQuery {
   disableSemantic?: boolean;
   /** 关闭个性化 rerank（只重排已召回站点，不增加召回） */
   disablePersonal?: boolean;
+  /** 关闭 CTR 先验 rerank（query→site 点击份额，只重排已召回站点） */
+  disableCtr?: boolean;
   /**
    * 关闭自动查询纠正（前端「不是这个？搜原来的」回退用；nocorrect=1）。
    * 关闭后零结果只走 didYouMean 建议，不自动重跑纠正后的查询。

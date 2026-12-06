@@ -223,6 +223,11 @@ const CHANNEL_STYLES: Record<string, { label: string; barClass: string; badgeCla
     barClass: 'bg-gradient-to-r from-rose-500 to-pink-500',
     badgeClass: 'text-rose-700 dark:text-rose-400 bg-rose-500/10 border-rose-500/30',
   },
+  ctr: {
+    label: '点击偏好 (ctr)',
+    barClass: 'bg-gradient-to-r from-teal-500 to-cyan-500',
+    badgeClass: 'text-teal-700 dark:text-teal-400 bg-teal-500/10 border-teal-500/30',
+  },
 }
 
 /** 遥测徽标配色：只有真的在更新才是绿色，解析失败/离线一律不是 */

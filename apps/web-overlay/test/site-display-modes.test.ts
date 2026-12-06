@@ -211,9 +211,10 @@ describe('Cookie + localStorage 双写零闪烁 SSR 契约（view-mode-cookie）
 
     const vmSrc = overlaySource('src/app/vm/[mode]/page.tsx')
     expect(vmSrc).toContain('generateStaticParams')
-    // 默认导出仍与首页同源；generateMetadata 改成显式包装，让 route-titles 守卫
-    // 能看到可见的标题来源（单纯重导出扫不到），title/description 仍取首页运行时值。
-    expect(vmSrc).toContain('export { default } from "../../page"')
+    // 页面实现仍只有首页一份：变体页 import 首页 default 并以模式守卫包装
+    // 渲染（Cache Components 下 dynamicParams 不受支持，非法模式改由页内
+    // notFound 承担）；generateMetadata 同为显式包装，title/description 取首页值。
+    expect(vmSrc).toContain('import HomePage, { generateMetadata as homeGenerateMetadata } from "../../page"')
     expect(vmSrc).toContain('export async function generateMetadata')
     expect(vmSrc).toContain('title: base.title')
     expect(vmSrc).toContain('description: base.description')

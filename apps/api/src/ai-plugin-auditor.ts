@@ -87,7 +87,7 @@ export interface PluginAuditResult {
 /** 对插件清单 URL 做本地 IP 字面量检查；域名 DNS 风险由 guardedFetch 探活兜底。 */
 export function isManifestUrlPrivateIp(raw: string): boolean {
   try {
-    const host = new URL(raw).hostname.toLowerCase().replace(/^\\[|\\]$/g, "");
+    const host = new URL(raw).hostname.toLowerCase().replace(/^\[|\]$/g, "");
     return host === "localhost" || host.endsWith(".localhost") || (isIP(host) !== 0 && isBlockedIp(host));
   } catch {
     return false;

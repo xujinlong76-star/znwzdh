@@ -27,8 +27,13 @@ import {
 import { getPlaybackHistory, type PlaybackHistoryItem } from './video-playback-storage'
 import type { NavigationSubItem } from '@/types/navigation'
 
-/** Service Worker 离线壳的缓存名，与 public/sw.js 的 CACHE 保持一致 */
-export const OFFLINE_SHELL_CACHE = 'navhub-v6'
+/**
+ * Service Worker 离线壳的缓存名，与 public/sw.js 的 SW_VERSION 命名保持一致。
+ * §5.3 起拆双缓存：页面进 PAGES、构建产物与品牌图标进 STATIC；
+ * 改 sw.js 的 SW_VERSION 时这两处必须同批 bump。
+ */
+export const OFFLINE_SHELL_CACHE = 'navhub-pages-v7'
+export const OFFLINE_STATIC_CACHE = 'navhub-static-v7'
 
 /**
  * 离线壳路由白名单（与 public/sw.js 的 SHELL 里的 HTML 页一致）。
@@ -154,13 +159,16 @@ export async function readOfflineSnapshot(): Promise<OfflineSnapshot> {
   }
 }
 
-/** 读 SHELL 缓存条目数；CacheStorage 不可用时返回 null（读不出，不是 0 条） */
+/** 读离线壳缓存条目数（页面 + 静态两缓存合计）；CacheStorage 不可用时返回 null（读不出，不是 0 条） */
 export async function countShellCacheEntries(): Promise<number | null> {
   try {
     if (typeof caches === 'undefined') return null
-    const cache = await caches.open(OFFLINE_SHELL_CACHE)
-    const keys = await cache.keys()
-    return keys.length
+    let total = 0
+    for (const name of [OFFLINE_SHELL_CACHE, OFFLINE_STATIC_CACHE]) {
+      const cache = await caches.open(name)
+      total += (await cache.keys()).length
+    }
+    return total
   } catch {
     return null
   }
@@ -178,7 +186,7 @@ interface ClearOfflineShellResult {
   videoCache: ClearOfflineShellStepResult
   /** 最近访问 + 点击出箱（clearOfflineVisits） */
   visits: ClearOfflineShellStepResult
-  /** SHELL CacheStorage（caches.delete('navhub-v6')） */
+  /** 离线壳 CacheStorage（页面 + 静态两缓存都删） */
   shellCache: ClearOfflineShellStepResult
   /** 重新注册 Service Worker（删缓存后重建离线壳） */
   reregistered: ClearOfflineShellStepResult
@@ -221,7 +229,7 @@ const defaultClearDeps: Required<ClearOfflineShellDeps> = {
  * 一键清空离线数据：顺序固定为
  *   1. clearOfflineCache()（稍后再看元数据）
  *   2. clearOfflineVisits()（最近访问 + 点击出箱）
- *   3. caches.delete('navhub-v6')（SHELL 缓存）
+ *   3. caches.delete(页面缓存) + caches.delete(静态缓存)（离线壳双缓存）
  *   4. 重新注册 Service Worker（重建离线壳）
  *
  * 失败语义：某步失败不阻断后续步骤（后面的仍要清），但结果 ok 为 false，
@@ -251,7 +259,9 @@ export async function clearOfflineShellData(
     result.visits = { ok: false, error: messageOf(err) }
   }
   try {
+    // §5.3 双缓存：页面与静态都删，只删页面会让品牌图标与构建产物残留冒充已清空
     await d.deleteShellCache(OFFLINE_SHELL_CACHE)
+    await d.deleteShellCache(OFFLINE_STATIC_CACHE)
   } catch (err) {
     result.shellCache = { ok: false, error: messageOf(err) }
   }

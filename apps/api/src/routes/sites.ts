@@ -988,7 +988,7 @@ ${peerContext}
       });
       const localFallback = (reason: string) => {
         req.log.warn({ reason }, "AI 批量书签归类不可用，走本地规则兜底");
-        return { success: true, results: classifyLocally(), model: "local-rules", fallback: true, latencyMs: 0 };
+        return { ok: true, success: true, results: classifyLocally(), model: "local-rules", fallback: true, latencyMs: 0 };
       };
 
       const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
@@ -1073,6 +1073,7 @@ ${bookmarkLines}
           return ai ? { ...local, description: ai.description || local.description, tags: ai.tags.length > 0 ? ai.tags : local.tags } : local;
         });
         return {
+          ok: true,
           success: true,
           results: merged,
           model: res.model,

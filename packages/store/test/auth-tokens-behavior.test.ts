@@ -15,7 +15,7 @@ import {
  * 的四个导出函数做行为断言（不是源码文本快照）。
  *
  * 覆盖不变量：只存入参 sha256、原子一次性消费、purpose 隔离、过期拒绝、
- * 重新发送节流、按 created_at 清理。变异实现任意一行都应让对应用例变红。
+ * 重新发送节流、按 expires_at 清理（P1-4 线C1 口径）。变异实现任意一行都应让对应用例变红。
  */
 describe("auth-tokens 行为守卫", () => {
   let db: Db;
@@ -107,20 +107,37 @@ describe("auth-tokens 行为守卫", () => {
     expect(await hasActiveAuthToken(repo, "u-active", "email_verification", 1500)).toBe(false);
   });
 
-  it("pruneAuthTokens 只删 created_at < before 的行，并返回删除数", async () => {
+  // P1-4 线C1 口径修正（recon-p14 §6）：prune 按 expires_at 判过期，
+  // 不再按 created_at——旧断言按 created_at 区分两行，会把「创建久但未过期」
+  // 的令牌误清。此处按新行为改写：区分维度换成 expires_at，并加一行
+  // 「创建久但未过期」证明不误清。断言意图（只删应删行+返回删除数）不变。
+  it("pruneAuthTokens 只删 expires_at < before 的行，并返回删除数", async () => {
     const before = 1_700_000_000_000;
-    const oldId = "prune-old";
-    const newId = "prune-new";
+    const expiredId = "prune-expired";
+    const freshId = "prune-fresh";
+    const activeOldCreatedId = "prune-active-old-created";
     await repo.run(
       "INSERT INTO auth_tokens (id,user_id,purpose,token_hash,expires_at,consumed_at,created_at) VALUES (?,?,?,?,?,NULL,?)",
-      [oldId, "u-prune", "password_reset", hash("old"), 9_000_000, before - 1000],
+      [expiredId, "u-prune", "password_reset", hash("expired"), before - 1000, before - 1000],
     );
     await repo.run(
       "INSERT INTO auth_tokens (id,user_id,purpose,token_hash,expires_at,consumed_at,created_at) VALUES (?,?,?,?,?,NULL,?)",
-      [newId, "u-prune", "password_reset", hash("new"), 9_000_000, before + 1000],
+      [freshId, "u-prune", "password_reset", hash("fresh"), before + 1000, before - 1000],
     );
-    expect(await pruneAuthTokens(repo, before)).toBe(1);
-    expect(await row(oldId)).toBeUndefined();
-    expect(await row(newId)).toBeDefined();
+    await repo.run(
+      "INSERT INTO auth_tokens (id,user_id,purpose,token_hash,expires_at,consumed_at,created_at) VALUES (?,?,?,?,?,NULL,?)",
+      [activeOldCreatedId, "u-prune", "password_reset", hash("active"), before + 86_400_000, before - 86_400_000],
+    );
+    // 同文件前序用例种了 expires_at=9_000_000（1970）的行，expires_at 口径下
+    // 它们同样应被清——删除数按全表口径核对（先数应删集合，再断言 prune 返回同数），
+    // 行级断言仍逐行验本用例三行。
+    const expected = Number(
+      ((await repo.raw("SELECT COUNT(*) AS c FROM auth_tokens WHERE expires_at < ?", [before]))[0] as { c: number }).c,
+    );
+    expect(expected).toBeGreaterThanOrEqual(1);
+    expect(await pruneAuthTokens(repo, before)).toBe(expected);
+    expect(await row(expiredId)).toBeUndefined();
+    expect(await row(freshId)).toBeDefined();
+    expect(await row(activeOldCreatedId)).toBeDefined();
   });
 });

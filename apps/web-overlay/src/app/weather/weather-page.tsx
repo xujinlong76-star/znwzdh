@@ -775,7 +775,7 @@ export function WeatherPage() {
                   return (
                     <div
                       key={h.time}
-                      className="flex flex-col items-center gap-1 px-1 py-2 rounded-lg bg-muted/30 border border-border/30 text-xs shrink-0 w-20 whitespace-nowrap"
+                      className="flex flex-col items-center gap-1 px-1 py-2 rounded-lg bg-muted/30 border border-border/30 text-xs shrink-0 w-24"
                       title={`${h.time} · ${hc.label}`}
                     >
                       <span className="text-muted-foreground font-mono">{hourLabel(h.time)}</span>

@@ -398,8 +398,11 @@ export const USER_DATA_EXEMPT_TABLES: readonly string[] = [
   "site_reports",
   // 采集治理队列（2026-11-24 回归）：source 是采集来源枚举（sitemap/rss/page），
   // 不是用户身份；候选与任务属于公共采集流水线，注销账号无法也不应逐行删除。
+  // crawl_sources 是运营登记的采集源配置（P1-2 线A 执行器开始真实写入），
+  // 同属公共流水线、无用户归属列。
   "site_discovery_candidates",
   "crawl_tasks",
+  "crawl_sources",
 ];
 
 /** 注销时走通用精确删除的表（custom/key-prefix/nullify 由 deleteUserData 单独处理） */

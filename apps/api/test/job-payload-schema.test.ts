@@ -29,6 +29,8 @@ const MINIMAL_PAYLOADS: Record<(typeof JOB_KINDS)[number], Record<string, unknow
   mcp_audit_reconciliation: {},
   // P14-B：体检任务最小入队形态（续跑状态由 handler 归一化补齐）
   plugin_audit: { slug: "pack-1", urls: ["https://example.com/1"] },
+  // P1-2 线A：采集执行器空 payload = 小时 tick
+  crawl_fetch: {},
 };
 
 describe("任务 payload 契约", () => {

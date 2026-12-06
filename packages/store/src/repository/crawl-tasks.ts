@@ -188,7 +188,7 @@ export async function claimCrawlTasks(
   const candidates = await repo.raw(
     `SELECT * FROM crawl_tasks
       WHERE status = 'queued' AND next_run_at <= ?
-      ORDER BY priority DESC, next_run_at ASC, created_at ASC, id ASC
+      ORDER BY priority DESC, next_run_at ASC, created_at ASC, canonical_url ASC
       LIMIT ?`,
     [now, Math.min(400, limit * 8)],
   );

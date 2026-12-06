@@ -134,6 +134,23 @@ export const JobPayloadSchemas = {
       idempotencyKey: z.string().min(1).max(128).optional(),
     })
     .strict(),
+
+  /**
+   * 采集执行器（P1-2 线A）：空 payload = 小时 tick（扫到期源 + 消费队列）。
+   * sourceId 单源触发；maxTasks/maxSources 钳制单轮规模。
+   * stats 是 handler 的进度落盘（updateJobPayloadProgress 写回），
+   * 手动入队可省略；数值口径见 crawl-fetch.task.ts 的 CrawlFetchStats。
+   */
+  crawl_fetch: z
+    .object({
+      sourceId: z.string().min(1).max(200).optional(),
+      maxTasks: z.number().int().min(1).max(10_000).optional(),
+      maxSources: z.number().int().min(1).max(100).optional(),
+      stats: z
+        .record(z.string(), z.union([z.number(), z.boolean(), z.string()]))
+        .optional(),
+    })
+    .strict(),
 } as const;
 
 export type JobPayloadKind = keyof typeof JobPayloadSchemas;

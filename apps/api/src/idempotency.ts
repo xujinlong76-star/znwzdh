@@ -224,5 +224,7 @@ export async function storeIdempotency(
 
 /** 删键：执行失败（非 2xx）后放行，让客户端修正后可用同一键重试。 */
 export async function deleteIdempotency(store: IdempotencyStore, qualifiedKey: string): Promise<void> {
-  await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {});
+  await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {
+    // Best-effort cleanup after a failed operation: do not mask the original response/error; stale claims expire by TTL.
+  });
 }

@@ -1,0 +1,155 @@
+{
+  "base": "http://127.0.0.1:3010",
+  "shots": [
+    "sidebar-light.png",
+    "home-light.png",
+    "sidebar-dark.png",
+    "home-dark.png"
+  ],
+  "metrics": {
+    "light": {
+      "sidebar": {
+        "cls": "group/sidebar w-full md:w-64 bg-sidebar-background border-r border-sidebar-border/60 flex flex-col transition-[width] du",
+        "bg": "rgb(250, 250, 250)",
+        "bgRgb": [
+          250,
+          250,
+          250,
+          1
+        ],
+        "borderRight": "1px oklab(0.927746 -0.000508696 -0.00573611 / 0.6)",
+        "borderRightRgb": [
+          228,
+          232,
+          235,
+          0.6
+        ],
+        "width": 256,
+        "x": 0
+      },
+      "body": {
+        "bg": "rgb(255, 255, 255)",
+        "bgRgb": [
+          255,
+          255,
+          255,
+          1
+        ]
+      },
+      "main": {
+        "bg": "rgba(0, 0, 0, 0)",
+        "bgRgb": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "htmlClass": "light",
+      "sidebarText": {
+        "text": "个人空间",
+        "color": "rgb(9, 9, 11)",
+        "rgb": [
+          9,
+          9,
+          11,
+          1
+        ]
+      },
+      "computed": {
+        "sidebarRgb": [
+          250,
+          250,
+          250
+        ],
+        "canvasRgb": [
+          255,
+          255,
+          255
+        ],
+        "contrastRatio": 1.04,
+        "lstarSidebar": 98.27,
+        "lstarCanvas": 100,
+        "lstarDelta": 1.73,
+        "lstarDeltaPercentOfCanvas": 1.73,
+        "sidebarTextVsSidebar": 19.06,
+        "sidebarTextLstarDelta": 95.76,
+        "borderVsSidebar": 1.18
+      }
+    },
+    "dark": {
+      "sidebar": {
+        "cls": "group/sidebar w-full md:w-64 bg-sidebar-background border-r border-sidebar-border/60 flex flex-col transition-[width] du",
+        "bg": "rgb(24, 24, 27)",
+        "bgRgb": [
+          24,
+          24,
+          27,
+          1
+        ],
+        "borderRight": "1px oklab(0.274119 0.00152498 -0.00525819 / 0.6)",
+        "borderRightRgb": [
+          38,
+          38,
+          42,
+          0.6
+        ],
+        "width": 256,
+        "x": 0
+      },
+      "body": {
+        "bg": "rgb(9, 9, 11)",
+        "bgRgb": [
+          9,
+          9,
+          11,
+          1
+        ]
+      },
+      "main": {
+        "bg": "rgba(0, 0, 0, 0)",
+        "bgRgb": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "htmlClass": "dark",
+      "sidebarText": {
+        "text": "个人空间",
+        "color": "rgb(250, 250, 250)",
+        "rgb": [
+          250,
+          250,
+          250,
+          1
+        ]
+      },
+      "computed": {
+        "sidebarRgb": [
+          24,
+          24,
+          27
+        ],
+        "canvasRgb": [
+          9,
+          9,
+          11
+        ],
+        "contrastRatio": 1.12,
+        "lstarSidebar": 8.36,
+        "lstarCanvas": 2.51,
+        "lstarDelta": 5.86,
+        "lstarDeltaPercentOfCanvas": 233.55,
+        "sidebarTextVsSidebar": 16.97,
+        "sidebarTextLstarDelta": 89.91,
+        "borderVsSidebar": 1.18
+      }
+    }
+  },
+  "consoleErrors": [
+    "The Content Security Policy directive 'upgrade-insecure-requests' is ignored when delivered in a report-only policy.",
+    "The Content Security Policy directive 'upgrade-insecure-requests' is ignored when delivered in a report-only policy."
+  ]
+}

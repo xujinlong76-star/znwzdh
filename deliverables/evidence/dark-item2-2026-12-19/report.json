@@ -1,0 +1,221 @@
+{
+  "base": "http://127.0.0.1:3010",
+  "modes": {
+    "light": {
+      "sidebarBg": [
+        250,
+        250,
+        250
+      ],
+      "textNodes": 19,
+      "minContrast": 4.85,
+      "failsUnder4_5": 0,
+      "worst5": [
+        {
+          "text": "多端协同中…",
+          "cls": "text-[11px] shrink-0 whitespace-nowrap font-semibold text-su",
+          "fontSize": "11px",
+          "fontWeight": "600",
+          "colorCss": "rgb(4, 119, 86)",
+          "fg": [
+            4,
+            119,
+            86
+          ],
+          "bg": [
+            227,
+            243,
+            238
+          ],
+          "contrast": 4.85,
+          "lstarDelta": 50.489999999999995
+        },
+        {
+          "text": "AI-Native Hub",
+          "cls": "truncate font-mono text-[10px] font-normal text-muted-foregr",
+          "fontSize": "10px",
+          "fontWeight": "400",
+          "colorCss": "rgb(98, 98, 106)",
+          "fg": [
+            98,
+            98,
+            106
+          ],
+          "bg": [
+            250,
+            250,
+            250
+          ],
+          "contrast": 5.79,
+          "lstarDelta": 56.47
+        },
+        {
+          "text": "个人空间",
+          "cls": "truncate",
+          "fontSize": "12px",
+          "fontWeight": "500",
+          "colorCss": "rgb(98, 98, 106)",
+          "fg": [
+            98,
+            98,
+            106
+          ],
+          "bg": [
+            250,
+            250,
+            250
+          ],
+          "contrast": 5.79,
+          "lstarDelta": 56.47
+        },
+        {
+          "text": "山羊胡导航",
+          "cls": "truncate text-sm font-bold leading-tight tracking-tight text",
+          "fontSize": "14px",
+          "fontWeight": "700",
+          "colorCss": "rgb(63, 63, 70)",
+          "fg": [
+            63,
+            63,
+            70
+          ],
+          "bg": [
+            250,
+            250,
+            250
+          ],
+          "contrast": 10.01,
+          "lstarDelta": 71.38
+        },
+        {
+          "text": "1329",
+          "cls": "ml-0.5 shrink-0 rounded-full px-1.5 py-0.2 font-mono text-[1",
+          "fontSize": "10px",
+          "fontWeight": "600",
+          "colorCss": "rgb(24, 24, 27)",
+          "fg": [
+            24,
+            24,
+            27
+          ],
+          "bg": [
+            201,
+            201,
+            201
+          ],
+          "contrast": 10.7,
+          "lstarDelta": 72.61
+        }
+      ],
+      "allFails": []
+    },
+    "dark": {
+      "sidebarBg": [
+        24,
+        24,
+        27
+      ],
+      "textNodes": 19,
+      "minContrast": 6.91,
+      "failsUnder4_5": 0,
+      "worst5": [
+        {
+          "text": "AI-Native Hub",
+          "cls": "truncate font-mono text-[10px] font-normal text-muted-foregr",
+          "fontSize": "10px",
+          "fontWeight": "400",
+          "colorCss": "rgb(161, 161, 170)",
+          "fg": [
+            161,
+            161,
+            170
+          ],
+          "bg": [
+            24,
+            24,
+            27
+          ],
+          "contrast": 6.91,
+          "lstarDelta": 58.14
+        },
+        {
+          "text": "个人空间",
+          "cls": "truncate",
+          "fontSize": "12px",
+          "fontWeight": "500",
+          "colorCss": "rgb(161, 161, 170)",
+          "fg": [
+            161,
+            161,
+            170
+          ],
+          "bg": [
+            24,
+            24,
+            27
+          ],
+          "contrast": 6.91,
+          "lstarDelta": 58.14
+        },
+        {
+          "text": "1329",
+          "cls": "ml-0.5 shrink-0 rounded-full px-1.5 py-0.2 font-mono text-[1",
+          "fontSize": "10px",
+          "fontWeight": "600",
+          "colorCss": "rgb(250, 250, 250)",
+          "fg": [
+            250,
+            250,
+            250
+          ],
+          "bg": [
+            85,
+            85,
+            86
+          ],
+          "contrast": 7.13,
+          "lstarDelta": 62.089999999999996
+        },
+        {
+          "text": "多端协同中…",
+          "cls": "text-[11px] shrink-0 whitespace-nowrap font-semibold text-su",
+          "fontSize": "11px",
+          "fontWeight": "600",
+          "colorCss": "rgb(54, 211, 153)",
+          "fg": [
+            54,
+            211,
+            153
+          ],
+          "bg": [
+            22,
+            47,
+            42
+          ],
+          "contrast": 7.42,
+          "lstarDelta": 58.550000000000004
+        },
+        {
+          "text": "后端运维",
+          "cls": "truncate min-w-0 flex-1 text-left",
+          "fontSize": "12.5px",
+          "fontWeight": "500",
+          "colorCss": "oklab(0.984799 0.0000446141 0.0000197291 / 0.8)",
+          "fg": [
+            205,
+            205,
+            205
+          ],
+          "bg": [
+            24,
+            24,
+            27
+          ],
+          "contrast": 11.14,
+          "lstarDelta": 74.05
+        }
+      ],
+      "allFails": []
+    }
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "light": {
+    "sidebarBg": [
+      250,
+      250,
+      250,
+      1
+    ],
+    "canvasBg": [
+      255,
+      255,
+      255,
+      1
+    ],
+    "borderRaw": [
+      228,
+      232,
+      235,
+      0.6
+    ],
+    "borderAlpha": 0.6,
+    "borderComposited": [
+      237,
+      239,
+      241
+    ],
+    "borderVsSidebar": 1.104,
+    "borderVsCanvas": 1.153,
+    "meets12": false
+  },
+  "dark": {
+    "sidebarBg": [
+      24,
+      24,
+      27,
+      1
+    ],
+    "canvasBg": [
+      9,
+      9,
+      11,
+      1
+    ],
+    "borderRaw": [
+      38,
+      38,
+      42,
+      0.6
+    ],
+    "borderAlpha": 0.6,
+    "borderComposited": [
+      32,
+      32,
+      36
+    ],
+    "borderVsSidebar": 1.091,
+    "borderVsCanvas": 1.225,
+    "meets12": false
+  }
+}

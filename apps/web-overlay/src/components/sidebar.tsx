@@ -476,7 +476,7 @@ export const Sidebar = memo(function Sidebar({
           : undefined
       }
       className={cn(
-        "relative group/sidebar w-full md:w-64 h-full bg-background border-r border-border/40 flex flex-col",
+        "relative group/sidebar w-full md:w-64 h-full bg-sidebar-background border-r border-sidebar-border/60 flex flex-col",
         !isResizingSidebar && "transition-[width] duration-200 ease-out",
         className
       )}
@@ -539,7 +539,7 @@ export const Sidebar = memo(function Sidebar({
       )}
       <div
         className={cn(
-          "flex min-h-[3.5rem] items-center pt-[max(env(safe-area-inset-top,0px),0px)] border-b border-border/40",
+          "flex min-h-[3.5rem] items-center pt-[max(env(safe-area-inset-top,0px),0px)] border-b border-sidebar-border/40",
           collapsed ? "justify-center px-2" : "justify-between px-3.5 gap-2"
         )}
       >
@@ -586,11 +586,11 @@ export const Sidebar = memo(function Sidebar({
             {/* 侧边栏品牌为页面唯一 h1（主内容区大号 H1 已移除；收起图标模式时保留 sr-only h1 维持单 h1 SEO 契约）。
                 移动抽屉传 brandAsHeading={false} 渲染为 span，保证 DOM 内恰好一个 h1。 */}
             {brandAsHeading ? (
-              <h1 className="truncate text-sm font-bold leading-tight tracking-tight text-foreground">
+              <h1 className="truncate text-sm font-bold leading-tight tracking-tight text-sidebar-foreground">
                 {shortBrandName(siteInfo.basic.title)}
               </h1>
             ) : (
-              <span className="truncate text-sm font-bold leading-tight tracking-tight text-foreground">
+              <span className="truncate text-sm font-bold leading-tight tracking-tight text-sidebar-foreground">
                 {shortBrandName(siteInfo.basic.title)}
               </span>
             )}
@@ -613,7 +613,7 @@ export const Sidebar = memo(function Sidebar({
       </div>
 
       {!collapsed && (
-        <div className="px-3 py-2 border-b border-border/40">
+        <div className="px-3 py-2 border-b border-sidebar-border/40">
           <WorkspaceSwitcher />
         </div>
       )}
@@ -831,7 +831,7 @@ export const Sidebar = memo(function Sidebar({
 
       <div
         className={cn(
-          "p-2.5 pb-[max(env(safe-area-inset-bottom,0px),0.625rem)] border-t border-border/40 flex items-center",
+          "p-2.5 pb-[max(env(safe-area-inset-bottom,0px),0.625rem)] border-t border-sidebar-border/40 flex items-center",
           collapsed ? "justify-center" : "justify-between"
         )}
       >

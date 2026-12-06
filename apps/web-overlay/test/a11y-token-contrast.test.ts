@@ -126,7 +126,9 @@ function accentVars(name: string): Map<string, string> {
 // 2026-12-02 同行设计修复 F4：ocean/sky/latte 三皮肤此前不在 ACCENTS 内，
 // primary 配对 ≥4.5 断言从未覆盖它们（守卫盲区）——三皮肤激活 pill 实测
 // 3.84/4.28/3.31 均 <4.5 而守卫全绿。现补入，断言阈值不变（4.5）。
-const ACCENTS = ["default", "violet", "emerald", "amber", "rose", "ocean", "sky", "latte"] as const;
+// 2026-12-05 同类第四例：system-blue 有 globals 浅色块（L893，与 sky 共用 :root 双选择器）
+// 与深色块（L931），但 ACCENTS 漏了它，primary 配对断言从未覆盖。补入，阈值不变（4.5:1）。
+const ACCENTS = ["default", "violet", "emerald", "amber", "rose", "ocean", "sky", "system-blue", "latte"] as const;
 
 // ---------- 豁免清单（2026-11-22 全量清退至 0 豁免） ----------
 // 原 34 个 WIP 热区文件（navigation-category-section / spotlight-modal / site-detail-view /

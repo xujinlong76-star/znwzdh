@@ -412,6 +412,11 @@ export default async function VideoSeoDetailPage({
               <section aria-labelledby="video-chapters-heading" className="space-y-3 pt-4 border-t border-slate-800/80">
                 <h2 id="video-chapters-heading" className="text-lg font-semibold text-white">
                   章节目录与关键时刻 (Key Moments)
+                  {vc.synthetic ? (
+                    <span className="ml-2 align-middle rounded-full border border-amber-500/40 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+                      示例大纲（模板生成，非视频原章节）
+                    </span>
+                  ) : null}
                 </h2>
                 <ol className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {vc.chapters.map((ch, idx) => (
@@ -438,6 +443,11 @@ export default async function VideoSeoDetailPage({
               <section aria-labelledby="video-transcript-heading" className="space-y-3 pt-4 border-t border-slate-800/80">
                 <h2 id="video-transcript-heading" className="text-lg font-semibold text-white">
                   视频语音字幕与要点文稿
+                  {vc.synthetic ? (
+                    <span className="ml-2 align-middle rounded-full border border-amber-500/40 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+                      示例文稿（模板生成，非视频原字幕）
+                    </span>
+                  ) : null}
                 </h2>
                 <div className="space-y-2 max-h-80 overflow-y-auto pr-2 text-sm text-slate-300">
                   {vc.transcript.map((line, idx) => (

@@ -41,6 +41,7 @@ import {
   sortCategoryItemsWithPinned,
 } from '@/lib/modular/diy-presets'
 import { useHomeDIY } from '@/lib/modular/use-home-diy'
+import { useDisplayMode } from '@/lib/modular/use-display-mode'
 import type { CategoryRankingMode } from '@/lib/modular/home-diy-storage'
 import {
   collectTrashedFolderSiteIds,
@@ -435,6 +436,18 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     ? resolveEffectiveViewMode(rawCategoryCardMode, isMobileViewport)
     : normalizeCardDisplayMode(rawCategoryCardMode)
   const effectiveCardMode = normalizedCardMode
+  /**
+   * 展示分层视图（Phase 2）：解析后的视图（global + 分类覆盖 + 预览补丁）
+   * 只落到网格的 data-* 属性与 .nav-site-grid 类名上，供 display-mode.css
+   * 的属性选择器与窄容器规则消费。
+   * - 列数仍由 effectiveGridClass（旧风格容器查询类名）决定，Bento 内的
+   *   embeddedInBento 列数分支原样保留：view 配置管「站点长什么样」，
+   *   Bento 排布管「区块放哪、多大」，两层互不覆盖；
+   * - list 在 <640px 视口下自动降级为 card 沿用 resolveEffectiveViewMode
+   *   的 mobileFallbackId（上行已算好），这里不重实现；
+   * - [data-site-id] 不动（滚动锚点与 E2E 都读它）。
+   */
+  const { resolved: displayResolved } = useDisplayMode(category.id)
   const effectiveCardModeMeta = getCardDisplayModeMeta(effectiveCardMode)
   /**
    * 把网格的**真实列数**写成 data-grid-cols，供 previewLimit 按当前展示模式整行切片。
@@ -1805,9 +1818,12 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 ref={gridColumnRef}
                                 data-nav-grid=""
                                 data-card-mode={normalizedCardMode}
+                                data-layout={displayResolved.layout}
+                                data-surface={displayResolved.surface}
+                                data-density={displayResolved.density}
                                 data-grid-folded={directGroup.items.length < filteredDirectItems.length ? '' : undefined}
                                 data-grid-expanded={directGroup.items.length >= filteredDirectItems.length ? '' : undefined}
-                                className={effectiveGridClass}
+                                className={cn(effectiveGridClass, 'nav-site-grid')}
                                 style={effectiveCardModeMeta.usesDensityGap ? { gap: 'var(--density-grid-gap, 14px)' } : undefined}
                               >
                                 {renderBlockItemsGrid(directGroup.items, {
@@ -1907,9 +1923,12 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                       ref={gridColumnRef}
                                       data-nav-grid=""
                                       data-card-mode={normalizedCardMode}
+                                      data-layout={displayResolved.layout}
+                                      data-surface={displayResolved.surface}
+                                      data-density={displayResolved.density}
                                       data-grid-folded={items.length < sortedSubItems.length ? '' : undefined}
                                       data-grid-expanded={items.length >= sortedSubItems.length ? '' : undefined}
-                                      className={cn(effectiveGridClass, "transition-all duration-200")}
+                                      className={cn(effectiveGridClass, 'nav-site-grid', "transition-all duration-200")}
                                       style={effectiveCardModeMeta.usesDensityGap ? { gap: 'var(--density-grid-gap, 14px)' } : undefined}
                                     >
                                       {renderBlockItemsGrid(items, {

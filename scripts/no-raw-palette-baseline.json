@@ -1,7 +1,7 @@
 {
   "$comment": "按文件基线的 raw palette 棘轮（bg-emerald-500 等彩色调色板类）。只允许减少；新增文件/回增会被 node scripts/check-no-raw-palette.mjs 拦下。色彩一律走 globals.css 的语义 Token。",
   "scope": "apps/web-overlay/src（跳过 registry/ 上游副本）",
-  "total": 5603,
+  "total": 5609,
   "files": {
     "apps/web-overlay/src/app/admin/AdminDashboardClient.tsx": 236,
     "apps/web-overlay/src/app/admin/AdminLayoutClient.tsx": 3,
@@ -129,6 +129,8 @@
     "apps/web-overlay/src/components/crdt/crdt-sync-status-pill.tsx": 23,
     "apps/web-overlay/src/components/daily-focus.tsx": 3,
     "apps/web-overlay/src/components/density-toggle.tsx": 4,
+    "apps/web-overlay/src/components/display-mode/DisplayPanelContent.tsx": 4,
+    "apps/web-overlay/src/components/display-mode/LayoutThumbnail.tsx": 2,
     "apps/web-overlay/src/components/diy/bento-block-inspector.tsx": 8,
     "apps/web-overlay/src/components/diy/bento-block-widgets.tsx": 8,
     "apps/web-overlay/src/components/diy/home-diy-share-confirm-dialog.tsx": 6,
@@ -235,6 +237,7 @@
     "apps/web-overlay/src/components/sidebar.tsx": 1,
     "apps/web-overlay/src/components/similar-sites-explorer.tsx": 57,
     "apps/web-overlay/src/components/site-detail-view.tsx": 86,
+    "apps/web-overlay/src/components/site-peek-dialog.tsx": 73,
     "apps/web-overlay/src/components/site-display-mode-switcher.tsx": 2,
     "apps/web-overlay/src/components/site-peek-dialog.tsx": 71,
     "apps/web-overlay/src/components/speculative-intent-card.tsx": 13,

@@ -160,9 +160,15 @@ describe('requiresCsrfToken', () => {
     expect(requiresCsrfToken(['navigation', 'restore'], 'POST')).toBe(true)
   })
 
+  it('加密导出与密钥轮换也要 token（P1-5 线A：全库导出/口令轮换同属敏感写）', () => {
+    expect(requiresCsrfToken(['backup', 'export'], 'POST')).toBe(true)
+    expect(requiresCsrfToken(['backup', 'rewrap'], 'POST')).toBe(true)
+  })
+
   it('读方法与无关路径不要 token', () => {
     expect(requiresCsrfToken(['backup', 'restore'], 'GET')).toBe(false)
-    expect(requiresCsrfToken(['backup', 'export'], 'POST')).toBe(false)
+    // GET /api/export/backup.json 是读方法：走 cleanPath[0]='export'，本就不在此清单
+    expect(requiresCsrfToken(['export', 'backup.json'], 'GET')).toBe(false)
     expect(requiresCsrfToken(['favorites'], 'POST')).toBe(false)
     expect(requiresCsrfToken(['me', 'tokens'], 'POST')).toBe(false)
   })

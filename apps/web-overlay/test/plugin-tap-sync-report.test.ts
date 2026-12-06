@@ -50,6 +50,8 @@ function codeOnly(source: string): string {
  * 2026-11-08：插件路由按连续区间拆成 routes/plugins.ts（barrel）+ routes/plugins/p1..p5.ts。
  * 本守卫断言的是 taps 同步的实现细节，故读取**拼接后的全部源码**（拼接顺序与原文件一致），
  * 而不是只读 barrel —— 否则断言会全部落空，变成假绿。
+ * B3 异步化：同步执行体已从 p5 路由抽到 apps/api/src/plugin-tap-sync.ts（路由只入队），
+ * 故把执行体文件也拼进来——断言的是「同步实现」本身，不论它住在路由还是执行体。
  */
 const route = [
   'apps/api/src/routes/plugins.ts',
@@ -58,6 +60,7 @@ const route = [
   'apps/api/src/routes/plugins/p3-versions-and-reviews.ts',
   'apps/api/src/routes/plugins/p4-publish-and-engage.ts',
   'apps/api/src/routes/plugins/p5-shortlinks-and-taps.ts',
+  'apps/api/src/plugin-tap-sync.ts',
 ]
   .map((f) => repoFile(f))
   .join('\n')

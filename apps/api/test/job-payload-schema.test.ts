@@ -26,6 +26,8 @@ const MINIMAL_PAYLOADS: Record<(typeof JOB_KINDS)[number], Record<string, unknow
   drama_calendar_refresh: {},
   drama_rankings_refresh: {},
   plugin_url_health: {},
+  plugin_seed_sync: {},
+  plugin_tap_sync: { tapId: "tap-1" },
   mcp_audit_reconciliation: {},
 };
 
@@ -47,7 +49,7 @@ describe("任务 payload 契约", () => {
   });
 
   it("缺必填参数时 fail-closed", () => {
-    for (const kind of ["refetch_metadata", "site_self_healing", "backup_restore"] as const) {
+    for (const kind of ["refetch_metadata", "site_self_healing", "backup_restore", "plugin_tap_sync"] as const) {
       const result = validateJobPayload(kind, {});
       expect(result.ok).toBe(false);
     }

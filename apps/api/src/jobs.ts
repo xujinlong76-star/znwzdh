@@ -39,6 +39,8 @@ import {
   handleDramaCalendarRefresh,
   handleDramaRankingsRefresh,
   handlePluginUrlHealth,
+  handlePluginSeedSync,
+  handlePluginTapSync,
   runRetentionMainPhase,
   previewRetentionSideEffects,
   applyRetentionSideEffects,
@@ -59,6 +61,8 @@ export {
   handleDramaCalendarRefresh,
   handleDramaRankingsRefresh,
   handlePluginUrlHealth,
+  handlePluginSeedSync,
+  handlePluginTapSync,
   previewDataRetention,
 };
 
@@ -145,9 +149,9 @@ export interface PatrolSelection {
   depth: { unchecked: number; checked: number };
 }
 
-export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation";
+export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "plugin_seed_sync" | "plugin_tap_sync";
 
-export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation"];
+export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_seed_sync", "plugin_tap_sync"];
 
 /** data_retention 任务的参数：mode 决定走哪条路，apply 决定是否真的动手 */
 export interface DataRetentionPayload {
@@ -235,9 +239,11 @@ export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
  * 与 cron 表达式、`cronDue()` 都无关 —— 所以「cron: "MANUAL"」并不构成保护：
  * 把这些 kind 加进排期表，它们就会按 intervalMs 真的自动跑起来。
  * backup_restore 一旦自动执行，是按备份把库改回去，属不可逆操作。
+ * plugin_seed_sync / plugin_tap_sync 同理：两者都会向插件市场写库
+ * （种子同步改版本、订阅源同步导入新包），自动跑等于无人值守改数据。
  * 守卫在 apps/api/test/upgrade-batch1.test.ts「手动专属任务绝不被排期」。
  */
-export const MANUAL_ONLY_KINDS: JobKind[] = ["backup_restore"];
+export const MANUAL_ONLY_KINDS: JobKind[] = ["backup_restore", "plugin_seed_sync", "plugin_tap_sync"];
 
 /**
  * 入队所需的最低 scope：常规任务 write，破坏性任务 admin。
@@ -251,7 +257,7 @@ export const MANUAL_ONLY_KINDS: JobKind[] = ["backup_restore"];
  * 因此这里不改变个人/NAS 部署的历史行为。
  */
 export function jobEnqueueScope(kind: JobKind, payload: unknown): "write" | "admin" {
-  if (kind === "backup_restore" || kind === "purge_trash") return "admin";
+  if (kind === "backup_restore" || kind === "purge_trash" || kind === "plugin_seed_sync" || kind === "plugin_tap_sync") return "admin";
   if (kind === "data_retention") {
     const apply =
       typeof payload === "object" && payload !== null && (payload as { apply?: unknown }).apply === true;
@@ -577,6 +583,14 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
   drama_calendar_refresh: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
   drama_rankings_refresh: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
   mcp_audit_reconciliation: { cron: "DAILY5AM", timeoutMs: 300_000, maxConcurrency: 1 },
+  /**
+   * 官方种子同步 / 订阅源同步：**手动触发，绝不自动调度**。
+   * 与 backup_restore 同款 MANUAL 声明（见其上方注释）：两者都会向插件市场
+   * 写库，误加进排期表就会真的自动跑。预算按 42 个种子 / 500 条订阅清单
+   * 的逐条写库给到 5 分钟（开发栈实测全量种子同步约 34 秒，留足余量）。
+   */
+  plugin_seed_sync: { cron: "MANUAL", timeoutMs: 300_000, maxConcurrency: 1 },
+  plugin_tap_sync: { cron: "MANUAL", timeoutMs: 300_000, maxConcurrency: 1 },
 };
 
 /**
@@ -586,7 +600,7 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
  * 后面 5 秒就能跑完的 health_check 要陪跑 10 分钟。反向等待（长任务排在巡检后）
  * 的代价只是一次巡检的时长，所以这个方向的排序永远不会更差。
  */
-const DEFERRED_KINDS = ["reindex", "backup_restore", "data_retention", "refetch_metadata", "site_self_healing"];
+const DEFERRED_KINDS = ["reindex", "backup_restore", "data_retention", "refetch_metadata", "site_self_healing", "plugin_seed_sync", "plugin_tap_sync"];
 
 /** PG 并发的全局 lane 上限（每 kind 的 maxConcurrency 才是主约束，这是兜底） */
 const CONCURRENT_SLOT_LIMIT = 4;
@@ -812,7 +826,7 @@ export class JobRunner {
     this.budgetOverrides = opts.budgetOverrides;
     this.taskRegistry = new TaskRegistry();
     /**
-     * 执行分派的**唯一**事实源（ARC-02 收口）：14 个 kind 全部在此登记。
+     * 执行分派的**唯一**事实源（ARC-02 收口）：21 个 kind 全部在此登记。
      * 此前注册表只登记 4 个 kind，而 process() 另有一套 switch 覆盖 12 个分支——
      * 新增 kind 要改两处，漏改一处就会出现「注册了不执行」或「执行了没登记」的漂移。
      * 构造函数末尾的覆盖断言会把这种漂移变成启动即失败。
@@ -875,6 +889,12 @@ export class JobRunner {
       // jobId 由 Runner 通过执行句柄注入而不是放在 payload 里：入队时还拿不到 id
       // （enqueueJob 才生成），把 id 写进 payload 必然要「入队后再改 payload」这一趟额外写。
       await this.runBackupRestore((payload ?? {}) as { stagingPath?: string }, run);
+    });
+    this.taskRegistry.register("plugin_seed_sync", async ({ run }) => {
+      await this.runPluginSeedSync(run);
+    });
+    this.taskRegistry.register("plugin_tap_sync", async ({ payload, run }) => {
+      await this.runPluginTapSync((payload ?? {}) as { tapId?: string }, run);
     });
     const unregistered = JOB_KINDS.filter((k) => !this.taskRegistry.has(k));
     if (unregistered.length > 0) {
@@ -2445,6 +2465,22 @@ export class JobRunner {
    */
   private async runPluginUrlHealth(run: JobRunHandle): Promise<void> {
     await handlePluginUrlHealth(this.ctx, run);
+  }
+
+  /**
+   * 官方种子同步（B3 异步化，见 tasks/plugin-seed-sync.task.ts）。
+   * 执行体与旧同步路由逐字同义，只是不再绑在请求生命周期上。
+   */
+  private async runPluginSeedSync(run: JobRunHandle): Promise<void> {
+    await handlePluginSeedSync(this.ctx, run);
+  }
+
+  /**
+   * 订阅源同步（B3 异步化，见 tasks/plugin-tap-sync.task.ts）。
+   * tapId 由入队 payload 携带（路由入队前已校验订阅源存在）。
+   */
+  private async runPluginTapSync(payload: { tapId?: string }, run: JobRunHandle): Promise<void> {
+    await handlePluginTapSync(this.ctx, run, payload);
   }
 
   /**

@@ -40,10 +40,16 @@ const { validateAndCleanPluginManifest } = await import("@navhub/core");
 const { buildServer } = await import("../src/server.ts");
 const { createContext } = await import("../src/context.ts");
 const { loadConfig } = await import("../src/config.ts");
+const { JobRunner } = await import("../src/jobs.ts");
 
 let dir: string;
 let ctx: any;
 let app: any;
+
+/** 认领并跑完所有待办任务（与 backup-async-api.test.ts 同款驱动方式） */
+async function tick(): Promise<void> {
+  await new JobRunner(ctx, { enableCron: false }).tick();
+}
 
 /** 最小可用主题清单（与 response-cache-headers.test.ts 同一形态） */
 function themeManifest(name: string) {
@@ -119,10 +125,21 @@ function tapPayload(names: string[]): string {
   );
 }
 
+/**
+ * B3 异步化：POST 只入队（202 + jobId），tick 跑完任务后从状态端点取结果。
+ * 返回的仍是旧同步响应的结果体（与 plugin-tap-sync.ts 落盘的事件 meta 同形）。
+ */
 async function sync(): Promise<any> {
   const res = await app.inject({ method: "POST", url: "/api/plugins/taps/tap-1/sync" });
-  expect(res.statusCode).toBe(200);
-  return res.json();
+  expect(res.statusCode).toBe(202);
+  const { jobId, statusUrl } = res.json();
+  expect(typeof jobId).toBe("string");
+  expect(String(statusUrl)).toContain(jobId);
+  await tick();
+  const st = await app.inject({ method: "GET", url: `/api/plugins/taps/sync/status/${jobId}` });
+  expect(st.statusCode).toBe(200);
+  expect(st.json().status).toBe("done");
+  return st.json().result;
 }
 
 describe("订阅源同步的清单上限", () => {

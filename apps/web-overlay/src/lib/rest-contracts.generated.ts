@@ -2125,7 +2125,7 @@ export interface VideoDetailResponse {
  * POST /api/plugins/{slug}/install
  */
 export interface PluginInstallResponse {
-  success: true;
+  ok: true;
   plugin: {
     id: string;
     slug: string;
@@ -2183,7 +2183,7 @@ export interface PluginInstallResponse {
  * DELETE /api/plugins/{slug}/install
  */
 export interface PluginUninstallResponse {
-  success: true;
+  ok: true;
   plugin: {
     id: string;
     slug: string;
@@ -2218,7 +2218,7 @@ export interface PluginUninstallResponse {
  * DELETE /api/plugins/{slug}/star
  */
 export interface PluginStarResponse {
-  success: true;
+  ok: true;
   starred: boolean;
   starCount: number;
   [key: string]: unknown;
@@ -2229,7 +2229,7 @@ export interface PluginStarResponse {
  * POST /api/plugins/{slug}/enable
  */
 export interface PluginDisableResponse {
-  success: true;
+  ok: true;
   slug: string;
   version: string;
   disabled: boolean;
@@ -2242,7 +2242,7 @@ export interface PluginDisableResponse {
  * POST /api/plugins/{slug}/rollback
  */
 export interface PluginRollbackResponse {
-  success: true;
+  ok: true;
   plugin: {
     id: string;
     slug: string;
@@ -2326,7 +2326,7 @@ export interface PluginAuthorProfileResponse {
  * DELETE /api/plugins/{slug}/reviews/{id}
  */
 export interface PluginReviewDeleteResponse {
-  success: true;
+  ok: true;
   deleted: true;
   review: {
     id: string;
@@ -2601,7 +2601,7 @@ export interface SiteBulkResponse {
  * POST /api/sites/batch
  */
 export interface SiteBatchResponse {
-  success: true;
+  ok: true;
   created: number;
   duplicates: number;
   categoryDegraded: number;
@@ -2858,7 +2858,7 @@ export interface ApiTokenPayload {
  * POST /api/submissions
  */
 export interface SubmissionCreateResponse {
-  success: true;
+  ok: true;
   message: string;
   siteId: string;
 }
@@ -2867,7 +2867,7 @@ export interface SubmissionCreateResponse {
  * PATCH /api/submissions/{number}
  */
 export interface SubmissionReviewResponse {
-  success: true;
+  ok: true;
   message: string;
   siteId: string;
   reasonSource?: "ai" | "template" | "quota";
@@ -2885,7 +2885,7 @@ export interface SubmissionReviewResponse {
  * GET /api/submissions/feedback
  */
 export interface SubmissionFeedbackResponse {
-  success: true;
+  ok: true;
   items: ({
     siteId: string;
     title: string;
@@ -2909,7 +2909,7 @@ export interface SiteReportCreateResponse {
  * GET /api/admin/site-reports
  */
 export interface SiteReportsListResponse {
-  success: true;
+  ok: true;
   items: ({
     id: string;
     siteId: string;
@@ -2932,7 +2932,7 @@ export interface SiteReportsListResponse {
  * PATCH /api/admin/site-reports/{id}
  */
 export interface SiteReportReviewResponse {
-  success: true;
+  ok: true;
   id: string;
   status: "open" | "in_progress" | "resolved" | "rejected";
 }
@@ -2980,7 +2980,7 @@ export interface PluginFeaturedResponse {
  * POST /api/shortlinks
  */
 export interface ShortlinkCreateResponse {
-  success: true;
+  ok: true;
   code: string;
   path: string;
   target: string;

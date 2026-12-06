@@ -1,0 +1,130 @@
+{
+  "bentoGrid": {
+    "columns": 12,
+    "widgets": [
+      {
+        "id": "ai-dialogue",
+        "items": [
+          "nav-da02af4f6414",
+          "nav-b6079f993ed2",
+          "nav-9336ef9971b1",
+          "nav-0bc5477b0ff7"
+        ],
+        "size": "2x2",
+        "title": "AI 对话矩阵",
+        "type": "matrix"
+      },
+      {
+        "id": "ai-multimodal",
+        "items": [
+          "nav-bf794ea816c3",
+          "nav-c30b0b7ed721",
+          "nav-ddfd26e7aee2",
+          "nav-56a9382beb8c"
+        ],
+        "size": "1x1",
+        "title": "多模态创作",
+        "type": "micro-folder"
+      },
+      {
+        "id": "ai-agents",
+        "items": [
+          "nav-05184cfbc178",
+          "nav-714d7353be11",
+          "nav-a9aaf6a90a40"
+        ],
+        "size": "1x1",
+        "title": "智能体与自动化",
+        "type": "micro-folder"
+      },
+      {
+        "id": "ai-coding",
+        "items": [
+          "nav-94e2b6dc31b5",
+          "nav-ec57d26d0bcb",
+          "nav-4537a5e836ce",
+          "nav-cec162baa7e6"
+        ],
+        "size": "2x1",
+        "title": "AI 编程",
+        "type": "list"
+      },
+      {
+        "id": "ai-models",
+        "items": [
+          "nav-9564f66ddc16",
+          "nav-ae0df63eb94c",
+          "nav-1fac4a7503a0",
+          "nav-7911357c524f"
+        ],
+        "size": "2x1",
+        "title": "模型与开源探索",
+        "type": "list"
+      },
+      {
+        "id": "ai-trends",
+        "items": [
+          "nav-0ab4df3bab56",
+          "nav-bd7aa388347c",
+          "nav-c731fcdf3886",
+          "nav-c5e4b03ce4a1"
+        ],
+        "size": "2x1",
+        "title": "AI 趋势",
+        "type": "list"
+      }
+    ]
+  },
+  "description": "为重度 AI 用户准备的开箱工作台：6 个极速置顶 + AI 对话矩阵大卡 + 多模态 / 智能体微文件夹 + 编程、模型与趋势三组速查。",
+  "id": "preset-ai-explorer",
+  "name": "AI 探索者",
+  "notes": [
+    "规格里的 ds 前缀未收录：DeepSeek 没有公开的 {q} 检索地址，硬写会变成假直达；已注册的直达前缀为 hf / ax / nav。",
+    "规格里的「Prompt 微文件夹」改名为「智能体与自动化」：目录里没有提示词库类站点，Coze / Dify / n8n 是最贴近的智能体搭建入口。",
+    "规格里的「相似探索」改为「模型与开源探索」：目录里没有相似站点工具类收录，Hugging Face / Ollama / 魔搭 / OpenAI 承接探索意图。"
+  ],
+  "optionalAddons": [
+    {
+      "description": "Ollama 本地模型部署参考（Ollama 已收进「模型与开源探索」），默认关闭，需另行安装。",
+      "enabled": false,
+      "id": "ai-local-deploy",
+      "name": "开源本地部署包"
+    }
+  ],
+  "pinFallbacks": {
+    "nav-b6079f993ed2": "nav-9336ef9971b1"
+  },
+  "pins": [
+    "nav-da02af4f6414",
+    "nav-b6079f993ed2",
+    "nav-9336ef9971b1",
+    "nav-a55e0bb23d0b",
+    "nav-0bc5477b0ff7",
+    "nav-9564f66ddc16"
+  ],
+  "scene": "ai-explorer",
+  "searchEngines": {
+    "default": "perplexity",
+    "defaultFallback": "google",
+    "shortcuts": [
+      {
+        "name": "Hugging Face",
+        "prefix": "hf",
+        "url": "https://huggingface.co/search/full-text?q={q}"
+      },
+      {
+        "name": "arXiv",
+        "prefix": "ax",
+        "url": "https://arxiv.org/search/?query={q}&searchtype=all"
+      },
+      {
+        "name": "站内检索",
+        "note": "站内检索：套用时按当前域名补全为绝对地址",
+        "prefix": "nav",
+        "url": "/search?q={q}"
+      }
+    ]
+  },
+  "tagline": "对话、编程、绘画、智能体——AI 全家桶一屏直达",
+  "version": 1
+}

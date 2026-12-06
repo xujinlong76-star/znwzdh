@@ -251,7 +251,8 @@ describe('隐私门：私密 URL 不得出端（commit 3，铁律「隐私链接
   it('门是 commit 2 可复用的 helper：探针 hook 点写明在 import-workbench，不发明探针端点', () => {
     expect(WORKBENCH).toContain('export function splitOutboundItems')
     expect(WORKBENCH).toContain('export function isOutboundSafe')
-    expect(WORKBENCH).toContain('commit 2')
+    // commit 2（健康探针）的占位实现必须是真代码而非注释：未体检默认值工厂在位
+    expect(WORKBENCH).toContain('export function createUncheckedHealth')
     expect(WORKBENCH).toContain('未检·私密')
     // 本 commit 不建探针端点：向导里不许出现探针 fetch
     expect(IMPORTER).not.toContain('probeCandidates')
@@ -316,10 +317,11 @@ describe('落库前回滚快照（commit 5 基线回退版）', () => {
   })
 
   it('桥接只委托不伪造：读 window.__navhubWorkspaceSnapshots，无提供方走基线', () => {
-    expect(ROLLBACK).toContain('window.__navhubWorkspaceSnapshots')
+    expect(ROLLBACK).toContain('window?.__navhubWorkspaceSnapshots')
     expect(ROLLBACK).toContain('takeSnapshot')
     expect(ROLLBACK).toContain('restoreSnapshot')
-    expect(ROLLBACK).toContain('绝不伪造快照 id')
+    // 不伪造的真代码形态：提供方形状不对（无任一快照方法）按无提供方返回 null
+    expect(ROLLBACK).toContain("typeof provider.takeSnapshot !== 'function' && typeof provider.restoreSnapshot !== 'function'")
     // 独立库，不混用收藏同步发件箱的库
     expect(ROLLBACK).toContain('navhub_import_rollback_v1')
     expect(ROLLBACK).not.toContain('navhub_favorites_sync_v1')

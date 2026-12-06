@@ -41,7 +41,7 @@ export const IMPORT_RECOVERY_KEY_ONCE_COPY =
 export const IMPORT_VAULT_TOO_LARGE_COPY =
   '导入信封超过 512KB 上限（单信封约容 1370 条）：请减少本次导入的个人收藏条数后分批上锁，或先在本地完成导入再分批加密同步；上限与现有金库一致，本次不放宽。'
 
-/** 409 冲突处理入口文案：凭回执里的 current.envelope 合并、凭 conflictSnapshotId 恢复 */
+/** 409 冲突处理入口文案：凭回执里的 current.envelope 合并、凭回执里的冲突快照 id 恢复 */
 export const IMPORT_VAULT_CONFLICT_COPY =
   '云端导入信封已被其它设备更新：请先拉取云端信封解密比对、合并后再以云端 revision 重推；冲突发生时的云端信封已存服务端快照，可凭快照 id 恢复。'
 

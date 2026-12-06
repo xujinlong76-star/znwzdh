@@ -160,6 +160,7 @@ export const viewport: Viewport = {
  *
  * 数据来源：readSiteSettings（站点配置）；GA_ID 经白名单校验后才注入。
  */
+/**
  * 公告可见性门（Cache Components）：'use cache' 60s 一档内计算时间窗口，
  * 公告条随静态壳直出（不流式插入、无布局抖动）；后台改公告经
  * revalidateTag(HUB_CACHE_TAG) 立即失效，定时窗口以 ≤60s 粒度生效。

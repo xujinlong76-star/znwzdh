@@ -324,6 +324,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
  *
  * 数据来源：loadSite + loadSiteContext；id 变更时永久重定向到规范 id。
  */
+/**
  * 收录天数（Cache Components）：天数按日变化，'use cache' 1 小时一档
  * 足够准；时钟只在填充时读，详情页预渲染不触碰 Date.now()。
  */

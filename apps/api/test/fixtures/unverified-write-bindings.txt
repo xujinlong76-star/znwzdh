@@ -121,6 +121,7 @@ POST /api/news | 快讯人工投稿需签名身份前置且写 news_items 表；
 POST /api/admin/news/{id}/review | 审核流需 pending 前置与 admin 令牌；在 apps/api/test/news-routes.test.ts 走真实 HTTP 校验 approve/reject/幂等响应
 DELETE /api/sites/{id}/price | price-api.test.ts 用 SitePriceDeleteResponse.safeParse 校验删除回执（deleted 幂等）
 POST /api/sites/{id}/price/scrape | price-api.test.ts 用 PriceScrapeResponse.safeParse 校验（候选 + confirmToken + message），契约测试禁止出站抓取
+POST /api/sites/decision-batch | 批量站点决策回执；由 site-decision-batch.test.ts 走真实 HTTP 校验，在本文件执行会改变站点决策状态
 POST /api/sites/{id}/verify | verify-api.test.ts 用 SiteVerifyResponse.safeParse 校验（202 pending / 200 置灰），会发起外部探活
 POST /api/admin/sites/{id}/screenshot | screenshots.test.ts 上传真 JPEG 校验回执（screenshotKey/bytes/宽高）并读回资产字节；需构造图片前置状态
 POST /api/admin/sites/{id}/screenshot/failure | screenshots.test.ts 校验失败登记回执（failures/attempts）且 screenshotKey 保持 null

@@ -58,7 +58,7 @@ describe("站点详情页软 404 判定（/site/<无效 id> 必须真 404）", (
     expect(src).toMatch(/export\s+async\s+function\s+generateMetadata\b/);
   });
 
-  it("每站独立 title/description/canonical；'failed' 只降级标题，不编造站点名", () => {
+  it("每站独立 title/description/canonical；取数失败只降级标题，不编造站点名", () => {
     const src = overlayFile("src/app/site/[id]/page.tsx");
     // 2026-10-22：标题后缀从固定的「站点详情」改为分类名——既补关键词，
     // 也消歧 71 组「同标题、不同 URL」的历史站点（ChatGPT / Cursor 官网迁移）。
@@ -66,7 +66,14 @@ describe("站点详情页软 404 判定（/site/<无效 id> 必须真 404）", (
     expect(src).toMatch(/title = `\$\{site\.title\} · \$\{categoryName \?\? '站点详情'\}`/);
     expect(src).toContain("alternates: { canonical }");
     expect(src).toContain("pageShareMetadata({ url: canonical, title, description })");
-    expect(src).toContain("if (probe.status === 'failed')");
+    // 2026-12-06 #466：generateMetadata 不再走 loadSite 探针——miss 与 failed
+    // 在元数据层同形（都拿不到站点名），统一走 loadSiteMetadataData 后的
+    // `if (!site)` 降级分支：只给通用标题「站点详情」+ noindex，绝不编造站点名。
+    // 真 404 的状态码仍由页面体的探针判定 notFound() 承担（见上两条钉子）。
+    const meta = src.slice(src.indexOf("export async function generateMetadata"));
+    expect(meta).toContain("if (!site) {");
+    expect(meta).toContain("const title = '站点详情'");
+    expect(meta).toContain("robots: 'noindex, follow'");
   });
 
   it("layout 不再保有静态 metadata（页面级元信息才是唯一来源）", () => {

@@ -301,7 +301,8 @@ describe("check-ci-gate 第 7 项：撤防账接线", () => {
     // W48：test-web +2（no-raw-palette / public-asset-size）、docker-smoke +1、check-web-overlay +1、
     // 独立 gate-core-mirrors -1（被 gate-generated 聚合覆盖）⇒ 35。
     // W199：test-web 再加 web-pseudo-guards、web-comment-only 两道（+2）⇒ 37。
-    expect(res.out).toContain("撤防账已接线（9 个作业 / 37 道门禁");
+    // 2026-12-07 后端升级 §3.1：check-web-overlay 新增 gate-schema-parity（Schema 三源一致性）⇒ 38。
+    expect(res.out).toContain("撤防账已接线（9 个作业 / 38 道门禁");
     expect(source().split("run: node scripts/ci-defused-gates.mjs").length - 1).toBe(9);
   });
 

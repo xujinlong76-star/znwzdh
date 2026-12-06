@@ -383,7 +383,9 @@ export type JobAbortReason =
   /** 单次执行预算到点 */
   | "budget"
   /** Runner 租约/advisory lock 已丢失：旧执行体必须停手，不能继续与新 Runner 双跑 */
-  | "lock_lost";
+  | "lock_lost"
+  /** 进程优雅停机：中止在途任务，确认停手后收 cancelled，允许后续重试 */
+  | "shutdown";
 
 /**
  * 交给 handler 的执行句柄。
@@ -416,6 +418,8 @@ interface InFlightRun {
   abortReason: JobAbortReason | null;
   /** 锁丢失后先尝试落 cancelling，handler 结算前等待它，避免旧 Runner 抢写终态。 */
   lockLossMarked: Promise<boolean> | null;
+  /** 停机后先尝试落 cancelling，handler 结算前等待它。 */
+  shutdownMarked: Promise<boolean> | null;
 }
 
 /**
@@ -960,21 +964,38 @@ export class JobRunner {
   private stopTimeoutMs = 30_000;
 
 
-  // 停止轮询与排期定时器，标记停机中，in-flight 的一轮正常跑完
+  // 停止轮询与排期定时器，并请求本 Runner 的在途任务在安全边界停手。
   stop(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     if (this.cronTimer) clearInterval(this.cronTimer);
     this.cronTimer = null;
-    // 标记停机中：tick 入口会拒绝新一轮，in-flight 的一轮正常跑完
     this.stopping = true;
+    for (const entry of inFlightRuns.values()) {
+      if (entry.owner !== this.runnerId) continue;
+      // 用户取消、预算超时或锁丢失已有更明确语义，不由停机覆盖。
+      if (entry.abortReason === null) entry.abortReason = "shutdown";
+      if (!entry.shutdownMarked && typeof this.ctx.repo.markJobCancelling === "function") {
+        entry.shutdownMarked = this.ctx.repo
+          .markJobCancelling(entry.jobId, "服务停机，任务已中止（可在任务管理重试）", entry.runToken)
+          .catch((err: unknown) => {
+            console.warn("[navhub-job] 停机后标记任务取消失败", { jobId: entry.jobId, err });
+            return false;
+          });
+      }
+      entry.controller.abort();
+    }
   }
 
-  /** 等待 in-flight tick 完成（main.ts 优雅停机用）；超时直接返回不抛错 */
+  /** 等待在途 tick；超时仍未结束时释放本 Runner 的租约，避免接管实例空等 TTL。 */
   async drain(timeoutMs?: number): Promise<void> {
     const deadline = Date.now() + (timeoutMs ?? this.stopTimeoutMs);
     while (this.ticking && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 50));
+    }
+    if (this.ticking) {
+      // 条件释放只释放当前 holder；tick finally 的重复释放是安全的。
+      await this.releaseLock().catch(() => {});
     }
   }
 
@@ -1034,12 +1055,12 @@ export class JobRunner {
     let processed = 0;
     for (let i = 0; i < this.maxPerTick; i++) {
       // 心跳已发现锁丢失：停止认领，避免与合法新持有者双跑
-      if (this.lockLost || !this.lockHeld) break;
+      if (this.stopping || this.lockLost || !this.lockHeld) break;
       const job = await this.ctx.repo.claimNextJob({ deferKinds: DEFERRED_KINDS });
       if (!job) break;
       // claim 是异步的：等待期间锁可能已被夺走。认领成功后要再检查一次，
       // 不能把已经失去执行资格的 Runner 放进 handler。
-      if (!this.hasLock()) {
+      if (this.stopping || !this.hasLock()) {
         await this.returnClaimedJob(job);
         break;
       }
@@ -1070,7 +1091,7 @@ export class JobRunner {
       for (let i = 0; i < count; i++) {
         workers.push(
           (async () => {
-            while (!this.lockLost && this.lockHeld) {
+            while (!this.stopping && !this.lockLost && this.lockHeld) {
               if (remaining <= 0) break;
               remaining -= 1;
               const job = await this.ctx.repo.claimNextJob({ kinds: [kind] });
@@ -1079,7 +1100,7 @@ export class JobRunner {
                 remaining += 1;
                 break;
               }
-              if (!this.hasLock()) {
+              if (this.stopping || !this.hasLock()) {
                 await this.returnClaimedJob(job);
                 break;
               }
@@ -1236,6 +1257,17 @@ export class JobRunner {
     this.lockHeld = false;
   }
 
+  /** 等待取消标记落库后再结算终态，避免 CAS 先于 cancelling 写入。 */
+  private async awaitAbortMarked(entry: InFlightRun): Promise<void> {
+    for (const marked of [entry.lockLossMarked, entry.shutdownMarked]) {
+      if (!marked) continue;
+      await marked.catch((err: unknown) => {
+        console.warn("[navhub-job] 等待中止标记失败", { jobId: entry.jobId, kind: entry.kind, err });
+        return false;
+      });
+    }
+  }
+
   /** 同步停手：立即阻止新认领，并中止本 Runner 自己的所有执行体。 */
   private markLockLost(): void {
     this.lockLost = true;
@@ -1383,6 +1415,7 @@ export class JobRunner {
       startedAt: attemptStartedAt,
       abortReason: null,
       lockLossMarked: null,
+      shutdownMarked: null,
     };
     const key = inFlightKey(jobId, runToken);
     inFlightRuns.set(key, entry);
@@ -1407,16 +1440,9 @@ export class JobRunner {
     let settlement: Promise<void> = Promise.resolve();
     const settleRun = (): void => {
       if (inFlightRuns.get(key) === entry) inFlightRuns.delete(key);
-    // 执行体结算链：锁丢失先等取消标记落库，再收终态
+      // 锁丢失/停机先等 cancelling 落库，再收终态。
       settlement = (async () => {
-        // 锁丢失路径先等 cancelling 落库，再收终态；避免完成回写与锁丢失标记竞争。
-        if (entry.lockLossMarked) {
-          await entry.lockLossMarked.catch((err: unknown) => {
-            // 取消失败不能阻止旧执行体收尾，但必须留下可诊断记录。
-            console.warn("[navhub-job] 等待锁丢失取消标记失败", { jobId, kind, err });
-            return false;
-          });
-        }
+        await this.awaitAbortMarked(entry);
         await this.finalizeAbortedRun(entry, attemptStartedAt, attempts);
       })().catch((err: unknown) => {
         console.error("[navhub-job] 中止收尾失败", { jobId, kind, err });
@@ -1447,14 +1473,13 @@ export class JobRunner {
       await runWithBudget(execution, budgetMs, kind);
       executionCompleted = true;
       if (entry.abortReason === "lock_lost") {
-        if (entry.lockLossMarked) {
-          await entry.lockLossMarked.catch((err: unknown) => {
-            // 取消失败不能阻止旧执行体收尾，但必须留下可诊断记录。
-            console.warn("[navhub-job] 等待锁丢失取消标记失败", { jobId, kind, err });
-            return false;
-          });
-        }
+        await this.awaitAbortMarked(entry);
         console.warn("[navhub-job] 锁已丢失，放弃旧执行体的完成回写", { jobId, kind });
+        return;
+      }
+      if (entry.abortReason === "shutdown") {
+        await this.awaitAbortMarked(entry);
+        console.info("[navhub-job] 服务停机中止任务，放弃完成回写", { jobId, kind });
         return;
       }
       const durationMs = Date.now() - attemptStartedAt;
@@ -1501,14 +1526,13 @@ export class JobRunner {
       // 终态/通知持久化故障不能伪装成任务执行失败。
       if (executionCompleted) throw err;
       if (entry.abortReason === "lock_lost") {
-        if (entry.lockLossMarked) {
-          await entry.lockLossMarked.catch((err: unknown) => {
-            // 取消失败不能阻止旧执行体收尾，但必须留下可诊断记录。
-            console.warn("[navhub-job] 等待锁丢失取消标记失败", { jobId, kind, err });
-            return false;
-          });
-        }
+        await this.awaitAbortMarked(entry);
         console.warn("[navhub-job] 锁已丢失，放弃旧执行体的失败回写", { jobId, kind });
+        return;
+      }
+      if (entry.abortReason === "shutdown") {
+        // AbortSignal 导致的异常不是业务失败；settleRun 在执行体真正结束后收 cancelled。
+        await this.awaitAbortMarked(entry);
         return;
       }
       const message = err instanceof Error ? err.message : String(err);
@@ -1666,7 +1690,9 @@ export class JobRunner {
         ? "任务超出单次执行预算，执行体已在分片边界停手（不会自动重试）"
         : reason === "lock_lost"
           ? "JobRunner 锁已丢失，旧执行体已停止（不会自动重试）"
-          : "任务已被取消，执行体在分片边界停手";
+          : reason === "shutdown"
+            ? "服务停机，任务已中止（可在任务管理重试）"
+            : "任务已被取消，执行体在分片边界停手";
 
     /**
      * 写终态一律走 `settleCancellingJob`（CAS 要求 `cancelling`）而不是本地另写一条

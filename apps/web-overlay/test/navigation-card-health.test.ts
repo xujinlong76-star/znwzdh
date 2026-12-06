@@ -40,6 +40,8 @@ vi.mock("@/lib/modular/feature-mask-store", () => {
     showTags: true,
     showPinnedBadge: true,
     showQuickLookBadge: false,
+    // L3 目录新增 showHealth 后卡片按此开关门控健康徽标；桩须与生产默认一致（开）
+    showHealth: true,
   };
   return {
     useFeatureMask: () => ({

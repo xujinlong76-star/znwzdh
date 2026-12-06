@@ -136,9 +136,10 @@ export function collectDramaSites(navigationItems: unknown): DramaSite[] {
   if (drama) {
     push(drama.items)
     for (const sub of drama.subCategories || []) push(sub.items, sub)
-    return flat
   }
-  // 平台大站按 id 显式纳入（见 DRAMA_PLATFORM_SITE_IDS），与短剧分类内站点去重合并
+  // 平台大站按 id 显式纳入（见 DRAMA_PLATFORM_SITE_IDS），与短剧分类内站点去重合并：
+  // 2026-12-02 分类裁决后 7 站已迁出短剧类目，必须在找到短剧根时同样合并，
+  // 否则平台区会随分类迁移缩水（曾实测 23 → 16）。
   for (const cat of cats) {
     push((cat.items || []).filter((it) => it?.id && DRAMA_PLATFORM_SITE_IDS.has(it.id)))
     for (const sub of cat.subCategories || []) {

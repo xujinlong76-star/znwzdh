@@ -51,7 +51,7 @@ describe('对照页壳：懒加载 + searchParams 传参', () => {
   it('读 searchParams.siteIds 并校验 2–4 个，不合规不取数', () => {
     const code = stripComments(page)
     expect(code).toContain('useSearchParams')
-    expect(code).toContain("searchParams.get('siteIds')")
+    expect(code).toContain("searchParams?.get('siteIds')")
     expect(code).toContain('validateCompareSiteIds')
     expect(code).toContain('Suspense')
   })

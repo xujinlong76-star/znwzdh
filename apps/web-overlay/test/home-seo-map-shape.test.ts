@@ -64,6 +64,8 @@ vi.mock('@/lib/github', () => ({
 }))
 vi.mock('@/lib/navigation-catalog-read', () => ({
   loadNavigationCatalog: async () => ({ data: { navigationItems: [] }, degraded: null }),
+  // 真实实现对非 shard / 已降级的 load 原样返回；桩同口径透传，不伪造修复行为
+  repairCatalogWithDoc: async (load: unknown) => load,
 }))
 vi.mock('@/lib/server/cinema-media', () => ({ getFirstDramaPoster: async () => null }))
 vi.mock('@/lib/seo/origin', () => ({ configuredSiteOrigin: () => 'https://example.com' }))

@@ -62,6 +62,9 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
   // 缺列时这些语句直接抛 "no such column" 并被 catch 吞掉，
   // 等于旧部署的类目清扫从未生效。
   { table: "sites", column: "sub_category_id", sqlite: "TEXT", pg: "TEXT" },
+  // description 在基础 DDL 里一直有，但旧库（description 加入 DDL 之前建的库）从未补过此列：
+  // 20261202 分类审计迁移是 openDb 路径上第一个读/写 sites.description 的迁移，缺列即在启动迁移期崩。
+  { table: "sites", column: "description", sqlite: "TEXT", pg: "TEXT" },
   { table: "sites", column: "metadata", sqlite: "TEXT", pg: "TEXT" },
   // 站点去重键（2026-12-02 去重 v4）：siteDedupeKey 归一化结果，入库守卫与
   // 部分唯一索引 sites_url_key_uniq 的底座。存量行由 dedupeSitesV4 回填。

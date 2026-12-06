@@ -68,7 +68,7 @@ const P1_OVERLAY: Array<[string, number]> = [
   ['src/components/modular/modules/quick-tools-widget.tsx', 1],
   ['src/components/quick-tools-drawer.tsx', 1],
   ['src/components/tools/geek-micro-tools.tsx', 2],
-  ['src/lib/speculative.ts', 4],
+  ['src/lib/speculative.ts', 5],
   ['src/components/save-annotation-panel.tsx', 1],
   ['src/lib/save-annotations.ts', 1],
   ['src/components/reader/site-archive-reader-modal.tsx', 2],
@@ -93,12 +93,12 @@ describe('U-424 P1：源码锁死 timeZone（与 U-285 / U-419 / P0 口径一致
     expect(src.split("timeZone: 'Asia/Shanghai'").length - 1).toBe(count)
   })
 
-  it('core time.ts 含 2 处、network.ts 含 3 处 timeZone: Asia/Shanghai', () => {
+  it('core time.ts 含 3 处、network.ts 含 3 处 timeZone: Asia/Shanghai', () => {
     expect(
       repoSource('packages/core/src/speculative-intent/time.ts').split(
         "timeZone: 'Asia/Shanghai'",
       ).length - 1,
-    ).toBe(2)
+    ).toBe(3)
     expect(
       repoSource('packages/core/src/speculative-intent/network.ts').split(
         "timeZone: 'Asia/Shanghai'",

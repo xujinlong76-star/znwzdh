@@ -234,6 +234,7 @@ async function loadCategoryPageFromDoc(
 }
 
 /**
+/**
  * 加载分类页数据：分类树、当前分类站点分页与子树计数。
  * 并行取数，中枢失败时降级。
  * @param ref 分类引用（slug 或 id）

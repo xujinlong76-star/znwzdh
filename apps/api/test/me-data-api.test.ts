@@ -596,10 +596,11 @@ describe("备份导入 T2：星标/评价重放 + 格式版本判别", () => {
     expect(res.json().error).toContain("v99");
   });
 
-  it("导出带 schemaVersion=1 与收藏截断口径，往返上限同源", async () => {
+  it("导出带 schemaVersion=2 与收藏截断口径，往返上限同源", async () => {
     const res = await data("GET", "/api/me/export");
     expect(res.statusCode).toBe(200);
-    expect(res.json().schemaVersion).toBe(1);
+    // P1-3：导出补齐多域后升 v2，旧服务导入新备份会明确拒绝而非静默剥离
+    expect(res.json().schemaVersion).toBe(2);
     expect(res.json().favoritesTruncated).toBe(false);
   });
 });

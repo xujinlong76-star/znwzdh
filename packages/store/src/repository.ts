@@ -109,12 +109,14 @@ import * as settingsRepo from "./repository/settings.ts";
 import * as customSitesRepo from "./repository/custom-sites.ts";
 import * as wantedSearchesRepo from "./repository/wanted-searches.ts";
 import * as userDataRepo from "./repository/user-data.ts";
+import * as userDataImportRepo from "./repository/user-data-import.ts";
 import * as safetyRepo from "./repository/safety.ts";
 export * from "./repository/records.ts";
 export { bindSqlite, normalizeTokenScopes, slugify, toPgSql } from "./repository/dialect.ts";
 export { TOKEN_TOUCH_THROTTLE_MS } from "./repository/tokens.ts";
 // 导入侧的条数上限要跟导出侧对齐，否则合法备份会被自己的上限拒掉
-export { EXPORT_HISTORY_LIMIT, EXPORT_FAVORITES_LIMIT, EXPORT_SCHEMA_VERSION } from "./repository/user-data.ts";
+export { EXPORT_HISTORY_LIMIT, EXPORT_FAVORITES_LIMIT, EXPORT_SCHEMA_VERSION, EXPORT_DOMAIN_LIMITS } from "./repository/user-data.ts";
+export { HISTORY_IMPORT_CAP, type UserDataImportPayload, type UserDataImportResult } from "./repository/user-data-import.ts";
 export {
   EXPORT_FRESH_DAYS,
   EXPORT_STALE_DAYS,
@@ -1826,6 +1828,14 @@ async revokeAllSessions(userId: string): Promise<number> {
   /** 导出用户全部数据（密钥字段已脱敏，金库只带版本元信息） */
   async exportUserData(identity: string): Promise<userDataRepo.UserDataExport> {
     return userDataRepo.exportUserData(this, identity);
+  }
+
+  /** 把导出包逐域恢复到某身份（P1-3：与 exportUserData 对称，忽略字段如实申报） */
+  async importUserData(
+    identity: string,
+    payload: userDataImportRepo.UserDataImportPayload,
+  ): Promise<userDataImportRepo.UserDataImportResult> {
+    return userDataImportRepo.importUserData(this, identity, payload);
   }
 
   /** 数据安全可见（第 15 项）：导出/同步/金库状态一次聚合 */

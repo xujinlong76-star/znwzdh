@@ -2374,7 +2374,7 @@ export function BookmarkImporter({
                     </div>
                   )}
                   {lockPhase === 'error' && lockError && (
-                    <div className="space-y-2 rounded-lg border border-destructive/25 bg-destructive/10 p-2.5 text-destructive-text">
+                    <div className="space-y-2 rounded-lg border border-destructive/25 bg-destructive/15 p-2.5 text-destructive-text">
                       <p className="leading-relaxed font-semibold">上锁失败：{lockError}</p>
                       <div className="flex flex-wrap gap-2">
                         {lockCleared && (

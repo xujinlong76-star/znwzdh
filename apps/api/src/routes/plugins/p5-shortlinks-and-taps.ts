@@ -8,12 +8,12 @@
  */
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { indexPluginsBatch, indexItemFromManifest, removePluginIndex, type IndexPluginItem } from "../../index-plugin.ts";
-import { guardedFetch, assertUrlShape, isBlockedIp } from "@navhub/ai";
+import { removePluginIndex } from "../../index-plugin.ts";
+import { assertUrlShape, isBlockedIp } from "@navhub/ai";
 import { isIP } from "node:net";
 import { randomBytes } from "node:crypto";
+import { getPluginSyncJobStatus } from "./plugin-job-status.ts";
 import {
-  validatePluginManifestWithCatalog,
   httpUrl,
   isInternalShortLinkTarget,
   isSafeUrl,
@@ -28,12 +28,6 @@ import {
   pluginIdentity,
   } from "../plugin-presentation.ts";
 import type { AppContext } from "../../context.ts";
-
-/**
- * 单次订阅源同步最多处理多少条清单条目（NAVHUB_TAP_IMPORT_MAX 可调）。
- * 清单长度来自远端，属于外部输入；处理上限必须在本侧成立。
- */
-const MAX_TAP_IMPORT_ITEMS = Math.max(1, Number(process.env.NAVHUB_TAP_IMPORT_MAX || 500));
 
 /**
  * 精选订阅源：2026-11-10 审计实测，原先写死的三条 navhub-org/community-taps
@@ -281,7 +275,19 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
     }
   );
 
-  /** 同步远程插件订阅源并更新本地索引 */
+  /**
+   * 同步远程插件订阅源并更新本地索引
+   *
+   * B3 异步化：请求内只校验订阅源存在并入队（202 + jobId），真正的同步由
+   * `plugin_tap_sync` 任务在 Runner 里执行（apps/api/src/jobs/tasks/plugin-tap-sync.task.ts）。
+   * 旧实现在请求内拉一次远端清单、逐条校验导入（上限 500 条）、批量入索引、
+   * 回写订阅源状态——清单长度来自远端，单次请求能拖成几分钟，超时/中断会丢一半进度。
+   * 在途去重按 (kind, tapId)：同一订阅源的二次提交返回同一个 jobId，
+   * 不同订阅源可并行。进度与结果见 GET /api/plugins/taps/sync/status/:jobId；
+   * 取消 / 重试复用通用 POST /api/jobs/:id/cancel|retry。
+   * 远端拉取/解析失败在旧实现里是 400 响应；任务里没有响应可回，改为抛错——
+   * Runner 落 failed 终态，error 原文进状态端点（见执行体注释）。
+   */
   app.post(
     "/api/plugins/taps/:id/sync",
     { config: { scope: "admin" } },
@@ -293,101 +299,71 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
         return notFound(reply, "订阅源不存在");
       }
 
-      let fetchedCount = 0;
-      let processedCount = 0;
-      let importedCount = 0;
-      let updatedCount = 0;
-      let skippedDuplicate = 0;
-      let rejectedInvalid = 0;
-      let failedWrite = 0;
-      let truncated = false;
-      try {
-        const res = await guardedFetch(targetTap.url, { timeoutMs: 8000 });
-        if (res.status !== 200) {
-          return badRequest(reply, `订阅源响应异常 (HTTP ${res.status})`);
+      // 在途去重（按 tapId，不是整个 kind）：payload 里找同源的在途任务
+      const liveRows = await ctx.repo.raw(
+        "SELECT id, payload FROM jobs WHERE kind = ? AND status IN ('pending', 'running', 'retrying', 'cancelling')",
+        ["plugin_tap_sync"],
+      );
+      let existingId = "";
+      for (const row of liveRows) {
+        try {
+          const payload = JSON.parse(String((row as { payload: unknown }).payload ?? "null")) as {
+            tapId?: unknown;
+          } | null;
+          if (payload && typeof payload === "object" && payload.tapId === id) {
+            existingId = String((row as { id: unknown }).id);
+            break;
+          }
+        } catch {
+          // 脏行跳过：去重漏判只会多起一个任务，不影响正确性。
         }
-        const data = JSON.parse(res.body);
-        const pluginList: unknown[] = Array.isArray(data)
-          ? data
-          : Array.isArray(data?.plugins)
-          ? data.plugins
-          : [];
-
-        fetchedCount = pluginList.length;
-        const items = pluginList.slice(0, MAX_TAP_IMPORT_ITEMS);
-        truncated = pluginList.length > items.length;
-        processedCount = items.length;
-
-        const existingRows = await ctx.repo.raw("SELECT name FROM plugins");
-        const existingNames = new Set<string>(
-          existingRows.map((r: Record<string, any>) => String(r.name)),
-        );
-
-        const pendingIndex: IndexPluginItem[] = [];
-        for (const item of items) {
-          const validated = validatePluginManifestWithCatalog(item);
-          // 每一条被跳过的原因都要计数：以前 continue 什么都不留，
-          // 管理员只看到「发现 40 个、导入 3 个」，无从判断剩下 37 个是重复、不合规还是写库失败。
-          if (!validated.ok) {
-            rejectedInvalid += 1;
-            continue;
-          }
-          if (existingNames.has(validated.manifest.name)) {
-            skippedDuplicate += 1;
-            continue;
-          }
-
-          try {
-            const imported = await ctx.repo.createPlugin(
-              {
-                manifest: validated.manifest,
-                author: validated.manifest.author || targetTap.name,
-                authorKind: "tap",
-                source: "tap",
-                status: "published",
-              },
-              {
-                actor: targetTap.name,
-                actorKind: "tap",
-                ip: req.ip,
-              }
-            );
-            // 同一份清单里的重名也要挡住（原来靠每次都查库才碰巧挡住）
-            existingNames.add(validated.manifest.name);
-            pendingIndex.push(indexItemFromManifest(imported.slug, imported.manifest));
-            importedCount++;
-          } catch {
-            // 单条导入失败不阻断整批，但条数必须报出来
-            failedWrite += 1;
-          }
-        }
-        await indexPluginsBatch(ctx, pendingIndex);
-      } catch (err) {
-        return badRequest(reply, `获取订阅源失败: ${err instanceof Error ? err.message : String(err)}`);
       }
 
-      targetTap.lastSyncedAt = Date.now();
-      targetTap.pluginCount = importedCount + skippedDuplicate;
-      targetTap.updatedAt = Date.now();
-      await ctx.repo.setSystemState("plugins:taps", taps);
-
+      let jobId = existingId;
+      let deduplicated = existingId !== "";
+      if (!jobId) {
+        jobId = await ctx.repo.enqueueJob("plugin_tap_sync", { tapId: id });
+        void ctx.repo
+          .audit({
+            ip: req.ip,
+            actor: req.auth.actor,
+            actorKind: req.auth.kind,
+            action: "plugin.tap_sync_queued",
+            target: id,
+            diff: { jobId, tapId: id },
+          })
+          .catch(() => {
+            // 审计/遥测类写库失败即丢弃。
+          });
+      }
+      const statusUrl = `/api/plugins/taps/sync/status/${jobId}`;
+      reply.code(202);
+      reply.header("Location", statusUrl);
+      reply.header("Retry-After", "2");
       return {
         ok: true,
-        fetchedCount,
-        processedCount,
-        importedCount,
-        updatedCount,
-        skippedDuplicate,
-        /** 清单校验不通过（缺字段 / 不在目录 / 名称非法） */
-        rejectedInvalid,
-        /** 校验通过但写库失败 */
-        failedWrite,
-        // 清单被处理上限截断时必须说出来：否则调用方看到 importedCount 远小于
-        // fetchedCount 会以为订阅源里都是重复项。
-        truncated,
-        importCap: MAX_TAP_IMPORT_ITEMS,
-        tap: targetTap,
+        jobId,
+        statusUrl,
+        deduplicated,
+        retryAfterMs: 2000,
+        message: `已入队：订阅源「${targetTap.name}」的同步将在后台执行（进度见 statusUrl）`,
       };
+    }
+  );
+
+  /**
+   * 查询订阅源同步进度（B3 异步化）。
+   *
+   * 只认 `plugin_tap_sync` 类型的任务：其它任务的 id 一律 404，避免这个端点变成
+   * 「任意任务状态查询器」（任务 payload 里可能有内部路径）。
+   * 结果取自任务落盘的事件行（kind='plugin_tap_sync' 的最新 meta，见任务侧），
+   * 未终态时 result 为 null；取消的任务不留结果（取消 ≠ 完成，见 backup 口径）。
+   */
+  app.get(
+    "/api/plugins/taps/sync/status/:jobId",
+    { config: { scope: "admin" } },
+    async (req, reply) => {
+      return getPluginSyncJobStatus(ctx, reply, "plugin_tap_sync", (req.params as { jobId: string }).jobId);
     }
   );
 

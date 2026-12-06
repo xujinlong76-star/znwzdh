@@ -281,6 +281,29 @@ export interface UserVaultRecord {
   updatedAt: number;
 }
 
+/**
+ * 导入 E2EE 加密信封同步记录（user_import_vault_sync 一行）。
+ * envelope 为 EncryptedVaultEnvelope v2 全量 JSON（密文），服务端不解析明文。
+ * deletedAt 非空 = 删除墓碑：行仍保留 30 天供同步裁决，过期硬删。
+ */
+export interface ImportVaultRecord {
+  userId: string;
+  envelope: string;
+  envelopeVersion: number;
+  revision: number;
+  updatedAt: number;
+  deletedAt: number | null;
+}
+
+/** 导入同步冲突快照（user_import_vault_conflict_snapshots 一行）。 */
+export interface ImportVaultConflictSnapshot {
+  id: string;
+  userId: string;
+  envelope: string;
+  revision: number;
+  createdAt: number;
+}
+
 export interface UserRecord {
   id: string;
   username: string;

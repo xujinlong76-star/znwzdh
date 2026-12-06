@@ -747,6 +747,22 @@ export async function migrateUserSyncState(db: { dialect: string; sqlite?: any; 
 }
 
 /**
+ * 导入 E2EE 加密信封同步表（commit 6 Step 4，2026-11-30）。
+ * 与 migrateUserSyncState 同款幂等：新库由 driver.ts 建、旧库由本函数补，
+ * DDL 与 driver 的 SQLite/PG 同构且全部 IF NOT EXISTS，重复启动安全。
+ * 不复用 user_vault_sync：DIY 配置已占用其单行槽位（R6）。
+ */
+export async function migrateUserImportVaultSync(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
+  const time = db.dialect === "pg" ? "BIGINT" : "INTEGER";
+  const stmts = [
+    `CREATE TABLE IF NOT EXISTS user_import_vault_sync (user_id TEXT PRIMARY KEY, envelope TEXT NOT NULL, envelope_version INTEGER NOT NULL DEFAULT 2, revision INTEGER NOT NULL DEFAULT 1, updated_at ${time} NOT NULL, deleted_at ${time})`,
+    `CREATE TABLE IF NOT EXISTS user_import_vault_conflict_snapshots (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, envelope TEXT NOT NULL, revision INTEGER NOT NULL, created_at ${time} NOT NULL)`,
+    "CREATE INDEX IF NOT EXISTS import_vault_conflict_user_idx ON user_import_vault_conflict_snapshots(user_id, created_at)",
+  ];
+  for (const sql of stmts) await execSql(db, sql);
+}
+
+/**
  * 采集来源注册表（采集运营页的来源管理）：新库由 driver.ts 建，
  * 旧库由此版本化迁移补，与 driver 的 SQLite/PG DDL 同构且全部幂等。
  * 字段与前端 Source 类型逐项对应（snake_case 存、camelCase 出）。

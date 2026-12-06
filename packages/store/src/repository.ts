@@ -1496,6 +1496,41 @@ async savedPluginEmbeddings(filter?: {
     return vaultRepo.deleteUserVault(this, userId);
   }
 
+  /* -------- 导入 E2EE 加密信封同步（commit 6 Step 4，与 user_vault_sync 分表） -------- */
+
+  async getImportVaultEnvelope(userId: string): Promise<vaultRepo.ImportVaultRecord | null> {
+    return vaultRepo.getImportVaultEnvelope(this, userId);
+  }
+
+  async saveImportVaultEnvelope(
+    userId: string,
+    envelope: string,
+    envelopeVersion: number,
+    expectedRevision?: number,
+  ): Promise<vaultRepo.ImportVaultSaveResult> {
+    return vaultRepo.saveImportVaultEnvelope(this, userId, envelope, envelopeVersion, expectedRevision);
+  }
+
+  async deleteImportVaultEnvelope(userId: string): Promise<{ tombstoned: boolean; revision: number | null }> {
+    return vaultRepo.deleteImportVaultEnvelope(this, userId);
+  }
+
+  async saveImportVaultConflictSnapshot(
+    userId: string,
+    envelope: string,
+    revision: number,
+  ): Promise<{ id: string; createdAt: number }> {
+    return vaultRepo.saveImportVaultConflictSnapshot(this, userId, envelope, revision);
+  }
+
+  async getLatestImportVaultConflictSnapshot(userId: string): Promise<vaultRepo.ImportVaultConflictSnapshot | null> {
+    return vaultRepo.getLatestImportVaultConflictSnapshot(this, userId);
+  }
+
+  async purgeImportVaultTombstones(now?: number): Promise<number> {
+    return vaultRepo.purgeImportVaultTombstones(this, now);
+  }
+
 
   /* ------------------------- 搜索历史 ------------------------- */
 

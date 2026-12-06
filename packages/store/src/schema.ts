@@ -624,6 +624,47 @@ export const userVaultSync = sqliteTable("user_vault_sync", {
 });
 
 /**
+ * 导入 E2EE 加密信封同步表（commit 6 Step 4）。
+ *
+ * 与 user_vault_sync 严格分离：DIY 配置已占用 user_vault_sync 的单行槽位，
+ * 导入信封（EncryptedVaultEnvelope v2 全量 JSON）另起一张表，避免互相覆盖。
+ * 服务端仅存密文 envelope，无主密钥无法解密；AAD 域隔离沿用信封自带
+ * `navhub:e2ee:v{version}:{purpose}`，服务端不自造 AAD。
+ *
+ * revision 为乐观并发版本号：保存时后端强制 +1，客户端带 expectedRevision
+ * 才能覆盖；deletedAt 为删除墓碑（软删）：删后 30 天内保留墓碑供同步裁决，
+ * 过期由 purgeImportVaultTombstones 硬删。
+ */
+export const userImportVaultSync = sqliteTable("user_import_vault_sync", {
+  userId: text("user_id").primaryKey(),
+  /** EncryptedVaultEnvelope v2 全量 JSON（密文） */
+  envelope: text("envelope").notNull(),
+  /** 信封版本（v2 = 2），与同步 revision 是两回事 */
+  envelopeVersion: integer("envelope_version").notNull().default(2),
+  /** 乐观并发版本号：首次保存为 1，每次成功保存 +1 */
+  revision: integer("revision").notNull().default(1),
+  updatedAt: integer("updated_at").notNull().$defaultFn(now),
+  /** 删除墓碑：非空 = 已删，30 天 TTL 后硬删 */
+  deletedAt: integer("deleted_at"),
+});
+
+/**
+ * 导入同步冲突快照表（commit 6 Step 4）。
+ *
+ * 版本冲突返回 409 之前，服务端把现行信封写一份快照存这里，供客户端
+ * 合并/恢复；只存密文 envelope，不存明文。冲突罕见，insert-only，不自动清理。
+ */
+export const userImportVaultConflictSnapshots = sqliteTable("user_import_vault_conflict_snapshots", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  /** 冲突发生时服务端的现行信封（密文 JSON） */
+  envelope: text("envelope").notNull(),
+  /** 快照对应的服务端 revision */
+  revision: integer("revision").notNull(),
+  createdAt: integer("created_at").notNull().$defaultFn(now),
+}, (t) => [index("import_vault_conflict_user_idx").on(t.userId, t.createdAt)]);
+
+/**
  * 同步成功/失败水位（第 15 项：数据安全可见补完）。
  *
  * 失败此前只有审计 + 通知，成功只有进程内计数（重启清零），所以服务端

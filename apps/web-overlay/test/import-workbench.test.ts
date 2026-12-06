@@ -145,8 +145,10 @@ describe('启发式归类与置信度', () => {
     expect(guess.rootSlug).toBe('uncategorized')
   })
 
-  it('18+ 一级大类启发式表覆盖权威一级分类', () => {
-    expect(Object.keys(ROOT_CATEGORY_HINTS).length).toBeGreaterThanOrEqual(18)
+  // 2026-12-02 分类树结构调整：注册表 19 根合并为 14 根（5 空根并入合并根），
+  // 启发式表随之 18→13 键（短剧根一向不在表内），关键词已并入合并根键、覆盖不降。
+  it('13+ 一级大类启发式表覆盖权威一级分类', () => {
+    expect(Object.keys(ROOT_CATEGORY_HINTS).length).toBeGreaterThanOrEqual(13)
   })
 })
 

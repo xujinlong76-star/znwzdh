@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { resolveSiteIcon } from '../src/components/site-favicon'
+import { resolveSiteIcon } from '../src/lib/server/brand-icon-registry'
 
 /**
  * 图标修复 C 类第 7 批（2026-11-20，W11，1 站）：Udemy。

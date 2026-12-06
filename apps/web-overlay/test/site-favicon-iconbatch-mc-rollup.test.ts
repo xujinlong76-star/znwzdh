@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { resolveSiteIcon } from '../src/components/site-favicon'
+import { resolveSiteIcon } from '../src/lib/server/brand-icon-registry'
 
 /**
  * Rollup 换官方多色版（2026-11-17，用户 17:24 拍板，质量审计 §2-3）。

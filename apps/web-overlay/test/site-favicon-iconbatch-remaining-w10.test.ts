@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { LOCAL_LOGO_MAP, resolveSiteIcon } from '../src/components/site-favicon'
+import { LOCAL_LOGO_MAP, resolveSiteIcon } from '../src/lib/server/brand-icon-registry'
 
 /**
  * 剩余图标 W10（2026-11-25，AI 工具 + 效率办公组，6 站）。
@@ -145,7 +145,7 @@ describe('resolveSiteIcon（剩余图标 W10）', () => {
   })
 
   it('事实钉死：六站均无底块（resolveLogoTile 为 null）', async () => {
-    const { resolveLogoTile } = await import('../src/components/site-favicon')
+    const { resolveLogoTile } = await import('../src/lib/server/brand-icon-registry')
     for (const url of [
       'https://www.descript.com',
       'https://www.make.com',

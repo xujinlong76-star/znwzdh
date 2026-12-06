@@ -223,6 +223,11 @@ export interface NavigationSubItem {
   href: string
   description?: string
   icon?: string
+  /**
+   * 服务端预解析的品牌底块（2026-12-07 §2.1：data-loader 经
+   * brand-icon-registry 解析后下发；缺省即无底块，客户端按 URL 兜底解析）。
+   */
+  logoTile?: 'light' | 'dark'
   useDefaultIcon?: boolean
   /**
    * 是否启用。缺省即启用（2026-12-01 首屏 payload 瘦身：4,823 条里 `true` 占

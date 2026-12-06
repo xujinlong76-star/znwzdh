@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { LOCAL_LOGO_MAP, resolveSiteIcon } from '../src/components/site-favicon'
+import { LOCAL_LOGO_MAP, resolveSiteIcon } from '../src/lib/server/brand-icon-registry'
 
 /**
  * 图标 B 类第 4 批之 B2b（2026-11-17）：vLLM、可灵AI、海螺视频、Runway。

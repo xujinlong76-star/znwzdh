@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { LOCAL_LOGO_MAP, resolveSiteIcon } from '../src/components/site-favicon'
+import { LOCAL_LOGO_MAP, resolveSiteIcon } from '../src/lib/server/brand-icon-registry'
 
 /**
  * 图标修复 B 类第 1 批 b1b 回归（2026-11-17，进化轮）。

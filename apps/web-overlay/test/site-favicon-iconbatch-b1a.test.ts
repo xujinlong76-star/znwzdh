@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { resolveSiteIcon } from '../src/components/site-favicon'
+import { resolveSiteIcon } from '../src/lib/server/brand-icon-registry'
 
 /**
  * B 类图标本地化 b1a 批（2026-11-17）：DeepSeek / Kimi / 文心一言 / Kimi 搜索。

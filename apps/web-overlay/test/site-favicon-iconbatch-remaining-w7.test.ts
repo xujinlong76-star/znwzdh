@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { resolveLogoTile, resolveSiteIcon } from '../src/components/site-favicon'
+import { resolveLogoTile, resolveSiteIcon } from '../src/lib/server/brand-icon-registry'
 
 /**
  * 剩余图标补齐（2026-11-25，W7 学习成长组 6 站落地 + 1 站阻塞）。

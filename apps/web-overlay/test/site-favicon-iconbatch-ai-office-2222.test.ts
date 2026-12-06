@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { resolveLogoTile, resolveSiteIcon } from '../src/components/site-favicon'
+import { resolveLogoTile, resolveSiteIcon } from '../src/lib/server/brand-icon-registry'
 
 /**
  * 图标修复：进化轮 2026-11-22-2222（C 线，4 站 AI 办公）：

@@ -45,6 +45,8 @@ export interface GraphNode {
   id: string
   title: string
   url: string
+  /** 服务端预解析的图标路径（导航数据经 data-loader 预解析后透传；示例节点为预解析常量） */
+  icon?: string
   category: 'dev' | 'design' | 'ai' | 'efficiency'
   description: string
   openSource?: boolean
@@ -61,41 +63,43 @@ export interface GraphEdge {
   label?: string
 }
 
+// 2026-12-07 §2.1：品牌表下沉服务端后，示例节点图标改为预解析常量
+// （由服务端注册表对 url/title 的解析结果写死；nextjs/notion 解析为 ''，走代理兜底，与改前一致）。
 const DEFAULT_NODES: GraphNode[] = [
   // AI
-  { id: 'cursor', title: 'Cursor', url: 'https://cursor.com', category: 'ai', description: '新一代 AI 原生 IDE' },
-  { id: 'copilot', title: 'GitHub Copilot', url: 'https://github.com/features/copilot', category: 'ai', description: '微软官方 AI 编程助手' },
-  { id: 'continue', title: 'Continue.dev', url: 'https://continue.dev', category: 'ai', description: '开源本地大模型代码助手', openSource: true },
-  { id: 'claude', title: 'Claude', url: 'https://claude.ai', category: 'ai', description: 'Anthropic 旗舰推理与长文本模型' },
-  { id: 'deepseek', title: 'DeepSeek', url: 'https://chat.deepseek.com', category: 'ai', description: '高性价比国产推理大模型', openSource: true },
-  { id: 'ollama', title: 'Ollama', url: 'https://ollama.com', category: 'ai', description: '本地轻量离线大模型运行框架', openSource: true },
-  { id: 'vllm', title: 'vLLM', url: 'https://github.com/vllm-project/vllm', category: 'ai', description: '高吞吐量大模型推理引擎', openSource: true },
+  { id: 'cursor', title: 'Cursor', url: 'https://cursor.com', icon: '/brand-icons/cursor.png', category: 'ai', description: '新一代 AI 原生 IDE' },
+  { id: 'copilot', title: 'GitHub Copilot', url: 'https://github.com/features/copilot', icon: '/brand-icons/copilot.svg', category: 'ai', description: '微软官方 AI 编程助手' },
+  { id: 'continue', title: 'Continue.dev', url: 'https://continue.dev', icon: '/brand-icons/continue.png', category: 'ai', description: '开源本地大模型代码助手', openSource: true },
+  { id: 'claude', title: 'Claude', url: 'https://claude.ai', icon: '/brand-icons/claude.svg', category: 'ai', description: 'Anthropic 旗舰推理与长文本模型' },
+  { id: 'deepseek', title: 'DeepSeek', url: 'https://chat.deepseek.com', icon: '/brand-icons/deepseek.png', category: 'ai', description: '高性价比国产推理大模型', openSource: true },
+  { id: 'ollama', title: 'Ollama', url: 'https://ollama.com', icon: '/brand-icons/ollama.svg', category: 'ai', description: '本地轻量离线大模型运行框架', openSource: true },
+  { id: 'vllm', title: 'vLLM', url: 'https://github.com/vllm-project/vllm', icon: '/brand-icons/vllm.svg', category: 'ai', description: '高吞吐量大模型推理引擎', openSource: true },
 
   // Dev
-  { id: 'github', title: 'GitHub', url: 'https://github.com', category: 'dev', description: '全球开源代码协作中心' },
-  { id: 'gitlab', title: 'GitLab', url: 'https://gitlab.com', category: 'dev', description: '支持自托管的 DevOps 平台', openSource: true },
-  { id: 'vercel', title: 'Vercel', url: 'https://vercel.com', category: 'dev', description: '前端与全栈极速部署云平台' },
-  { id: 'coolify', title: 'Coolify', url: 'https://coolify.io', category: 'dev', description: '开源自托管 Vercel/Heroku 替代方案', openSource: true },
-  { id: 'zeabur', title: 'Zeabur', url: 'https://zeabur.com', category: 'dev', description: '多语言极速容器托管' },
-  { id: 'docker', title: 'Docker Hub', url: 'https://hub.docker.com', category: 'dev', description: '容器镜像官方仓库' },
-  { id: 'npm', title: 'npm', url: 'https://npmjs.com', category: 'dev', description: 'Node.js 官方包管理器' },
+  { id: 'github', title: 'GitHub', url: 'https://github.com', icon: '/brand-icons/github.svg', category: 'dev', description: '全球开源代码协作中心' },
+  { id: 'gitlab', title: 'GitLab', url: 'https://gitlab.com', icon: '/brand-icons/gitlab.png', category: 'dev', description: '支持自托管的 DevOps 平台', openSource: true },
+  { id: 'vercel', title: 'Vercel', url: 'https://vercel.com', icon: '/brand-icons/vercel.png', category: 'dev', description: '前端与全栈极速部署云平台' },
+  { id: 'coolify', title: 'Coolify', url: 'https://coolify.io', icon: '/brand-icons/coolify.png', category: 'dev', description: '开源自托管 Vercel/Heroku 替代方案', openSource: true },
+  { id: 'zeabur', title: 'Zeabur', url: 'https://zeabur.com', icon: '/brand-icons/zeabur.svg', category: 'dev', description: '多语言极速容器托管' },
+  { id: 'docker', title: 'Docker Hub', url: 'https://hub.docker.com', icon: '/brand-icons/docker-hub.png', category: 'dev', description: '容器镜像官方仓库' },
+  { id: 'npm', title: 'npm', url: 'https://npmjs.com', icon: '/brand-icons/npm.svg', category: 'dev', description: 'Node.js 官方包管理器' },
   { id: 'nextjs', title: 'Next.js', url: 'https://nextjs.org', category: 'dev', description: '企业级 React 全栈框架', openSource: true },
 
   // Design
-  { id: 'figma', title: 'Figma', url: 'https://figma.com', category: 'design', description: '主流云端 UI/UX 设计与原型工具' },
-  { id: 'penpot', title: 'Penpot', url: 'https://penpot.app', category: 'design', description: '首款开源 Web 矢量协同设计工具', openSource: true },
-  { id: 'pixso', title: 'Pixso', url: 'https://pixso.cn', category: 'design', description: '国产专业级协同原型设计' },
-  { id: 'tinypng', title: 'TinyPNG', url: 'https://tinypng.com', category: 'design', description: '智能无损图片压缩' },
-  { id: 'squoosh', title: 'Squoosh', url: 'https://squoosh.app', category: 'design', description: 'Google 开源端侧图片压缩', openSource: true },
-  { id: 'unsplash', title: 'Unsplash', url: 'https://unsplash.com', category: 'design', description: '高质量免版权摄影图库' },
-  { id: 'pexels', title: 'Pexels', url: 'https://pexels.com', category: 'design', description: '免费商用摄影与 4K 视频' },
-  { id: 'excalidraw', title: 'Excalidraw', url: 'https://excalidraw.com', category: 'design', description: '精美手绘风格虚拟白板', openSource: true },
-  { id: 'tldraw', title: 'tldraw', url: 'https://tldraw.com', category: 'design', description: '轻量易扩展开源画板', openSource: true },
+  { id: 'figma', title: 'Figma', url: 'https://figma.com', icon: '/brand-icons/figma.svg', category: 'design', description: '主流云端 UI/UX 设计与原型工具' },
+  { id: 'penpot', title: 'Penpot', url: 'https://penpot.app', icon: '/brand-icons/penpot.png', category: 'design', description: '首款开源 Web 矢量协同设计工具', openSource: true },
+  { id: 'pixso', title: 'Pixso', url: 'https://pixso.cn', icon: '/brand-icons/pixso.png', category: 'design', description: '国产专业级协同原型设计' },
+  { id: 'tinypng', title: 'TinyPNG', url: 'https://tinypng.com', icon: '/brand-icons/tinypng.png', category: 'design', description: '智能无损图片压缩' },
+  { id: 'squoosh', title: 'Squoosh', url: 'https://squoosh.app', icon: '/brand-icons/squoosh.png', category: 'design', description: 'Google 开源端侧图片压缩', openSource: true },
+  { id: 'unsplash', title: 'Unsplash', url: 'https://unsplash.com', icon: '/brand-icons/unsplash.png', category: 'design', description: '高质量免版权摄影图库' },
+  { id: 'pexels', title: 'Pexels', url: 'https://pexels.com', icon: '/brand-icons/pexels.png', category: 'design', description: '免费商用摄影与 4K 视频' },
+  { id: 'excalidraw', title: 'Excalidraw', url: 'https://excalidraw.com', icon: '/brand-icons/excalidraw.png', category: 'design', description: '精美手绘风格虚拟白板', openSource: true },
+  { id: 'tldraw', title: 'tldraw', url: 'https://tldraw.com', icon: '/brand-icons/tldraw.svg', category: 'design', description: '轻量易扩展开源画板', openSource: true },
 
   // Efficiency
   { id: 'notion', title: 'Notion', url: 'https://notion.so', category: 'efficiency', description: '全能一体化模块化笔记与工作区' },
-  { id: 'obsidian', title: 'Obsidian', url: 'https://obsidian.md', category: 'efficiency', description: '本地优先离线双链 Markdown 知识库', openSource: false },
-  { id: 'appflowy', title: 'AppFlowy', url: 'https://appflowy.com', category: 'efficiency', description: '开源私有化 Notion 替代品', openSource: true },
+  { id: 'obsidian', title: 'Obsidian', url: 'https://obsidian.md', icon: '/brand-icons/obsidian.svg', category: 'efficiency', description: '本地优先离线双链 Markdown 知识库', openSource: false },
+  { id: 'appflowy', title: 'AppFlowy', url: 'https://appflowy.com', icon: '/brand-icons/appflowy.png', category: 'efficiency', description: '开源私有化 Notion 替代品', openSource: true },
 ]
 
 const DEFAULT_EDGES: GraphEdge[] = [
@@ -135,6 +139,7 @@ interface FlatSite {
   id: string
   title: string
   href: string
+  icon?: string
   description?: string
   tags?: string[]
   categoryId?: string
@@ -464,6 +469,7 @@ export function EcosystemGraph() {
         id: nodeId,
         title: s.title.slice(0, 24),
         url: s.href,
+        icon: s.icon,
         category: inferGraphBucket(s),
         description: String(s.description || s.href),
         openSource: (s.tags || []).some((t) => String(t).toLowerCase() === '开源'),
@@ -1251,7 +1257,7 @@ export function EcosystemGraph() {
               // 与分类色（含新的 AI 紫）完全解耦。
               const isOpen = resolveIsOpenSource(n)
               const nodeR = nodeRadiusForDegree(degreeMap.get(n.id) ?? 0, isSelected)
-              const iconSrc = resolveSiteIcon(n.url, n.title)
+              const iconSrc = resolveSiteIcon(n.url, n.title, n.icon)
               const hasIcon = Boolean(iconSrc) && !failedIcons.has(iconSrc)
               const label = truncateGraphLabel(n.title)
               const isDimmed =

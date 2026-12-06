@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { resolveSiteIcon } from '../src/components/site-favicon'
+import { resolveSiteIcon } from '../src/lib/server/brand-icon-registry'
 
 /**
  * B 类第 5 批之 B3a（2026-11-17）：Luma AI、Radix UI、Notion、freeCodeCamp

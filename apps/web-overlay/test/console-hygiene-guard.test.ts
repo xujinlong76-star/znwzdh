@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { resolveSiteIcon } from '@/components/site-favicon'
+import { resolveSiteIcon } from '@/lib/server/brand-icon-registry'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -40,9 +40,14 @@ describe('控制台洁净守卫：远端裸 favicon.ico 阻断', () => {
     expect(src).toContain('!isRemoteRawFavicon(icon)')
   })
 
-  it('site-favicon.tsx 代码里不再残留远端 https://.../favicon.ico 映射值', () => {
-    const code = stripComments(readSrc('src/components/site-favicon.tsx'))
-    expect(code).not.toMatch(/['"]https?:\/\/[^'"]+\/favicon\.ico['"]/)
+  it('品牌映射表代码里不再残留远端 https://.../favicon.ico 映射值', () => {
+    // 2026-12-07 §2.1：映射表已由 site-favicon.tsx 下沉至服务端注册表，
+    // 守卫改指注册表本体（断言意图不变：映射值不得是远端裸 favicon.ico）；
+    // 客户端组件同口径复查，防止映射值回流客户端。
+    const registry = stripComments(readSrc('src/lib/server/brand-icon-registry.ts'))
+    expect(registry).not.toMatch(/['"]https?:\/\/[^'"]+\/favicon\.ico['"]/)
+    const client = stripComments(readSrc('src/components/site-favicon.tsx'))
+    expect(client).not.toMatch(/['"]https?:\/\/[^'"]+\/favicon\.ico['"]/)
   })
 
   it('通义千问新旧域名、混元、Tome、Midjourney 均不会解析成远端裸 favicon.ico', () => {

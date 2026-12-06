@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { LOCAL_LOGO_MAP, resolveLogoTile, resolveSiteIcon } from '../src/components/site-favicon'
+import { LOCAL_LOGO_MAP, resolveLogoTile, resolveSiteIcon } from '../src/lib/server/brand-icon-registry'
 
 /**
  * U-08 补站 OpenShift（2026-11-20 进化轮 08:22，容器与编排叶 8→9 站）。

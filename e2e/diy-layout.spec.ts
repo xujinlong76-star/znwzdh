@@ -320,6 +320,14 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     const card0 = firstBlock.getByTestId('site-card').nth(0);
     const card2 = firstBlock.getByTestId('site-card').nth(2);
 
+    // 拖前先把目标卡滚入视口：探针 probe-11trace-r1 实测 card2 盒 y=883..1008，
+    // 落点 (296,946) 在 844 高视口外，拖中页面自动滚动幅度决定成败
+    // （scrollY 32/37px → 拖拽无操作、77px → 成功），3 次取样 2 败。
+    // 与 2-files R4 的 1.1-mobile 同根因同修法（该线修后连过 4 轮）。
+    // 断言不动；smoothDragTo 随后重读 fresh 盒坐标。
+    await card2.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+
     await smoothDragTo(page, card0, card2, {
       targetPosition: { xRatio: 0.8, yRatio: 0.5 },
     });
@@ -810,10 +818,23 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     const srcBlock = page.getByTestId('layout-block').nth(0);
     const dstBlock = page.getByTestId('layout-block').nth(1);
 
+    // 先展开子分组再计数：与 1.2 同因，折叠窗口会让 DOM 计数漏卡
+    // （协调者 layout 轮 3.3：目标组读到 8 而不是 10）。断言不动。
+    await expandAllSubgroups(page, srcBlock);
+    await expandAllSubgroups(page, dstBlock);
+    await waitForBlocksSettled(page, srcBlock, dstBlock);
     const srcBefore = await getCardIdsInBlock(srcBlock);
     const dstBefore = await getCardIdsInBlock(dstBlock);
     expect(srcBefore.length).toBeGreaterThanOrEqual(4);
 
+    // 框选前先滚回顶部再读几何：expandAllSubgroups 的 click 会把页面自动滚到
+    // 537px（探针 probe-marquee-r1/r2 实测：expand 前 scrollY=0，expand 后=537），
+    // 之后 boundingBox（视口相对坐标）读到的框选起点 y=-121 已在视口外，
+    // mouse.down 落不到页面上、marquee-box 根本不出现。滚回顶部后起点 (294,416)
+    // 落在区块空白 SECTION 上、框选正常出现（探针 r2：marquee-box=1，选中 2 张）。
+    // 断言与超时不动；读几何前滚、与批量拖拽前已有的 scrollTo 同款。
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
+    await page.waitForTimeout(300);
     // 1) 从源区块左上角内边距空白区拉框覆盖前 2+ 张卡片
     // 先把源区块滚回视口：arrange 之后若页面仍停留在滚动位置，boundingBox
     // 是视口相对坐标、起手点会是负值（实测 y=-765），落到画布外框选永不启动。
@@ -883,6 +904,9 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     await page.waitForTimeout(250);
 
     // 校验所有选中项一次性移入目标分类且保持相对顺序
+    await expandAllSubgroups(page, srcBlock);
+    await expandAllSubgroups(page, dstBlock);
+    await waitForBlocksSettled(page, srcBlock, dstBlock);
     const srcAfter = await getCardIdsInBlock(srcBlock);
     const dstAfter = await getCardIdsInBlock(dstBlock);
     expect(srcAfter.length).toBe(srcBefore.length - selectedIds.length);
@@ -893,6 +917,10 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
 
     // 3) 仅按一次 Cmd/Ctrl + Z，全部批量移动必须原子撤销（不可拆分多步）
     await page.keyboard.press(`${MOD_KEY}+z`);
+    // 撤销后按展开态读数再比对（与上面两次计数同一口径）
+    await expandAllSubgroups(page, srcBlock);
+    await expandAllSubgroups(page, dstBlock);
+    await waitForBlocksSettled(page, srcBlock, dstBlock);
     await expect.poll(() => getCardIdsInBlock(srcBlock)).toEqual(srcBefore);
     await expect.poll(() => getCardIdsInBlock(dstBlock)).toEqual(dstBefore);
   });

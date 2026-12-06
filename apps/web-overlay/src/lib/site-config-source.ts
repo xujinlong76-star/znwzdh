@@ -21,7 +21,7 @@ export async function readSiteSettings(): Promise<SiteSettings> {
 // 预渲染进静态壳，不能是 readStorageFresh 的 no-store 读（会让整棵树在
 // 运行时被判成动态，实测 /category/[slug]/p/[n] 500 "Page changed from
 // static to dynamic"）。「保存后刷新即见新值」由 /api/site 写成功后的
-// revalidateTag(HUB_CACHE_TAG, { expire: 0 }) 负责——对 'use cache' 条目
+// 对同一标签做立即过期（revalidateTag 的 expire: 0 口径）负责——对 'use cache' 条目
 // 同样立即过期，不靠绕过缓存。
 export async function readSiteSettingsWithStatus(): Promise<{
   settings: SiteSettings

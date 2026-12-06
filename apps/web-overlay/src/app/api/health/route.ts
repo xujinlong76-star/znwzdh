@@ -2,7 +2,7 @@
  * Web 层健康探针。
  *
  * 旧实现的两处不诚实：
- *  1. `export const runtime = 'edge'` 却读 `process.uptime` —— Edge 运行时不提供
+ *  1. 旧实现声明 edge 运行时却读 `process.uptime` —— Edge 运行时不提供
  *     Node 的 `process.uptime`，访问它直接抛错，结果是这个「健康探针」自己 500。
  *     本层要读环境变量、要服务端直连中枢、要真实 uptime，本来就没有任何 edge 诉求，
  *     因此如实声明 nodejs（与 /api/rss、/api/weather 同口径）。

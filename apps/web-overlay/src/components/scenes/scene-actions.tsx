@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Heart, Loader2, Sparkles, Send, X } from 'lucide-react'
 import { readFavoriteIds, toggleFavoriteId, writeFavoriteIds } from './scene-favorites'
+import { safeHref } from '@/lib/safe-url'
 
 /**
  * 场景页的交互件（P2）：
@@ -215,7 +216,7 @@ function GeneratePanel() {
                 {step.sites.map((site) => (
                   <a
                     key={site.siteId}
-                    href={site.url}
+                    href={safeHref(site.url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     title={site.reason}

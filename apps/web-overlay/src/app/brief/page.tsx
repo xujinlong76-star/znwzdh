@@ -458,6 +458,9 @@ async function HotlistSection({ hotlist: provided }: { hotlist?: HubHotlist } = 
 async function BriefTimelineSection() {
   // 历史时间线与今日版同源（契约 §1.3）：都是中枢 daily_briefs。
   // 取数失败降级成 null（区块不渲染），不拖累今日版（AC-S3）。
-  const history = await loadBriefHistoryCached().catch(() => null)
+  const history = await loadBriefHistoryCached().catch(() => {
+    // 取数失败降级成 null（区块不渲染），不拖累今日版（AC-S3）
+    return null
+  })
   return <BriefTimeline history={history} />
 }

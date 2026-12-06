@@ -12,6 +12,7 @@ import {
   executeAutoAuditAndPublish,
   autoRemediatePluginManifest,
   extractManifestUrls,
+  scanManifestStaticUrls,
 } from "../src/ai-plugin-auditor.ts";
 import { encryptGenericPayload, type PluginManifest } from "@navhub/core";
 
@@ -704,6 +705,21 @@ describe("P0-1 上架裁决只认平台系统模型 + 静态扫描全覆盖", ()
     };
     // bundle 成员是 slug 引用、无 URL 字段，不得误报
     expect(extractManifestUrls(bundle)).toEqual([]);
+  });
+
+  it.each([
+    ["http://[fd12:3456::1]/", true], // IPv6 ULA
+    ["http://[fe80::1]/", true], // IPv6 link-local
+    ["http://[::ffff:127.0.0.1]/", true], // IPv4-mapped IPv6 loopback
+    ["http://100.64.0.1/", true], // CGNAT
+    ["http://[64:ff9b::a9fe:a9fe]/", true], // NAT64 -> 169.254.169.254
+    ["http://[2002:7f00:1::1]/", true], // 6to4
+    ["http://[2001:0:7f00:1::1]/", true], // Teredo
+    ["https://[2606:4700::1111]/", false], // public IPv6 remains valid
+  ])("静态扫描按权威 SSRF 策略判定 IP %s = %s", (url, blocked) => {
+    const result = scanManifestStaticUrls({ ...byokPack, icon: url });
+    expect(result.privateIpFound).toBe(blocked);
+    expect(result.critical).toBe(blocked);
   });
 
   it("theme token 里的私网 URL 触发 SSRF 红线驳回", async () => {

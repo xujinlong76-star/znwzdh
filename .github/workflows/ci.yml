@@ -746,6 +746,11 @@ jobs:
       # 纯校验、不自修；漂移必须在源目录修复后显式重跑生成/校验。
       - run: pnpm check:generated
         id: gate-generated
+      # Schema 三源一致性（后端升级 §3.1）：DDL_SQLITE / DDL_PG / schema.ts /
+      # COLUMN_ALTERS 四方表名与列名集合静态对齐，单侧漏表漏列在 PR 阶段阻断，
+      # 不等 PG 线上或存量库升级才暴露。纯静态解析，不依赖构建产物。
+      - run: node scripts/check-schema-parity.mjs
+        id: gate-schema-parity
       # overlay 是 Docker 构建与 vendor 的事实源；apps/web 改了没同步回去会在这里失败
       - run: node scripts/check-web-overlay.mjs
         id: gate-overlay

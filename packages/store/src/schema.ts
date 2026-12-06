@@ -20,6 +20,8 @@ export const categories = sqliteTable("categories", {
   parentId: text("parent_id"),
   title: text("title").notNull(),
   titleEn: text("title_en"),
+  /** 类目 URL 标识（/category/{slug}）：可空，历史行由启动回填（见 migrateCategorySlugs） */
+  slug: text("slug"),
   description: text("description"),
   icon: text("icon"),
   enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
@@ -366,6 +368,8 @@ export const notifications = sqliteTable("notifications", {
   kind: text("kind").notNull(),
   title: text("title").notNull(),
   body: text("body"),
+  /** 点击通知跳转的目标链接（站内路径或外链），可空 */
+  link: text("link"),
   readAt: integer("read_at"),
   createdAt: integer("created_at").notNull().$defaultFn(now),
 }, (t) => [index("notifications_identity_created_idx").on(t.identity, t.createdAt)]);
@@ -455,6 +459,10 @@ export const events = sqliteTable("events", {
   meta: text("meta"),
   /** 行为归属身份（userId / anonId）：独立列供等值过滤（历史行由启动回填） */
   identity: text("identity"),
+  /** 幂等事件 ID（客户端生成）：与 event_day 组成去重键，防重复上报 */
+  eventId: text("event_id"),
+  /** 事件所属日（epoch 天数）：按日聚合与去重窗口用 */
+  eventDay: integer("event_day"),
   createdAt: integer("created_at").notNull().$defaultFn(now),
 }, (t) => [
   index("events_kind_idx").on(t.kind),
@@ -492,6 +500,13 @@ export const jobs = sqliteTable("jobs", {
   status: text("status").notNull().default("pending"),
   attempts: integer("attempts").notNull().default(0),
   runToken: text("run_token"),
+  /** 下次可认领时刻（退避重试）：null = 立即可认领 */
+  nextRunAt: integer("next_run_at"),
+  /** 长任务进度（最新值而非事件流）：异步恢复等长任务上报用 */
+  progressDone: integer("progress_done").notNull().default(0),
+  progressTotal: integer("progress_total").notNull().default(0),
+  /** 单次执行耗时（ms）：排查慢 tick 用 */
+  durationMs: integer("duration_ms").notNull().default(0),
   error: text("error"),
   createdAt: integer("created_at").notNull().$defaultFn(now),
   updatedAt: integer("updated_at").notNull().$defaultFn(now),
@@ -829,6 +844,8 @@ export const pluginInstalls = sqliteTable("plugin_installs", {
   meta: text("meta"),
   installedAt: integer("installed_at").notNull(),
   removedAt: integer("removed_at"),
+  /** 禁用时刻：非空 = 已禁用（与卸载 removed_at 区分，禁用可恢复） */
+  disabledAt: integer("disabled_at"),
 }, (t) => [
   primaryKey({ columns: [t.pluginId, t.identity] }),
   index("plugin_installs_plugin_idx").on(t.pluginId),

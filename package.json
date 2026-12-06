@@ -48,6 +48,7 @@
     "check:rest-contracts": "node scripts/generate-rest-contract-types.mjs --check && node scripts/check-rest-contract-coverage.mjs",
     "//check:generated": "生成/镜像链聚合入口：一条命令覆盖 core 镜像、路由策略、REST 契约、overlay→web 四条链，任一条漂移即判红（避免漏跑某条造成本地绿/镜像红）。纯校验，不自修。",
     "check:generated": "node scripts/check-generated-all.mjs",
+    "check:schema-parity": "node scripts/check-schema-parity.mjs",
     "gen:rest-contracts": "node scripts/generate-rest-contract-types.mjs",
     "gen:overlay-baseline": "node scripts/gen-overlay-baseline.mjs",
     "check:ci-gate": "node scripts/check-ci-gate.mjs",

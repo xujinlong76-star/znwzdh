@@ -241,6 +241,8 @@ const SCOPE_DEFAULT_ALLOWLIST: ReadonlySet<string> = new Set([
   "GET /api/vault/sync",
   "PUT /api/vault/sync",
   "DELETE /api/vault/sync",
+  // 导入信封拉取：handler 内 identityTrusted 闸（与 GET /api/vault/sync 同口径）
+  "GET /api/vault/import-sync",
 ]);
 
 /**

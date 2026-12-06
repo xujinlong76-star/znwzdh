@@ -52,7 +52,8 @@ import { probeMetricsPrometheus, probeMetricsSummary, recordProbeResults } from 
 import { getAuditQueue, runAuditWorker } from "../audit-queue-service.ts";
 import { OutboundBudget } from "../outbound-budget.ts";
 import { sendRateLimited } from "../error-envelope.ts";
-import { safeDecodeParam, badRequest, notFound, identityTrusted, requestIdentityOf } from "./shared.ts";
+import { safeDecodeParam, badRequest, notFound, identityTrusted, requestIdentityOf, isAdminScope } from "./shared.ts";
+import { scanManifestStaticUrls } from "../ai-plugin-auditor.ts";
 import { denyNonPublishedPlugin, isPluginVisibleToCaller } from "./plugin-presentation.ts";
 import { sendError } from "../error-envelope.ts";
 
@@ -1125,6 +1126,22 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
             "autoApply 会改写插件清单并自动审结，需要 write 或 admin 权限；请去掉 autoApply 仅做诊断，或改用已授权令牌",
           )
         }
+        /**
+         * 所有权防线（P0-1 同型）：write scope 只证明「这个令牌能写」，
+         * 不证明「这件插件归他」。autoApply 改写清单并自动审结回
+         * published，等同一次上架裁决——只有作者本人或管理员能发起，
+         * 与 ai-audit 端点同一口径。无票自称身份不算数（identityTrusted）。
+         */
+        const callerIdentity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null
+        const isOwner = Boolean(callerIdentity && plugin.ownerIdentity && callerIdentity === plugin.ownerIdentity)
+        if (!isOwner && !isAdminScope(ctx, req as never)) {
+          return reply.code(403).send({
+            ok: false,
+            error: "forbidden_owner",
+            message:
+              "autoApply 会改写插件清单并自动审结上架，只有插件作者或管理员可执行；请去掉 autoApply 仅做诊断",
+          })
+        }
       }
 
       /** 本轮实测证据（按 URL 索引）：诊断以它为准，没有就标 UNVERIFIED */
@@ -1285,10 +1302,17 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       )
 
       const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null
-      const quota = await reserveLlmQuota(ctx, identity)
+      /**
+       * 信任平面（P0-1 同型）：纯诊断是建议性的，可用调用方自己的模型；
+       * autoApply 的平替选择会被直接写进清单并自动审结上架，属于上架
+       * 裁决——只许平台系统模型，作者 BYOK 不得参与（恒回自家站点
+       * 的假模型不能把流量导向自己）。额度同理按系统申报。
+       */
+      const auditIdentity = body.autoApply === true ? null : identity
+      const quota = await reserveLlmQuota(ctx, auditIdentity)
       // llmProviderReady 收的是 provider，不是 ctx：解出来的 provider 才带 apiKey /
       // allowPrivateNetwork，直接塞 ctx 会恒为 false（有 Key 也判成「没配」）。
-      const resolved = await resolveLlm(ctx, identity)
+      const resolved = await resolveLlm(ctx, auditIdentity)
       const hasLlm = llmProviderReady(resolved.provider)
 
       // 内部辅助函数：若请求开启 autoApply，则自动采纳每个诊断的最优不重复平替并持久化更新清单
@@ -1443,7 +1467,15 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
           actorKind: callerAuth?.kind,
           ip: req.ip,
         })
-        if (wasPublished) {
+        /**
+         * 自动审结的静态红线（与 AI 审核同一信任边界）：治愈后的清单
+         * 若仍含危险伪协议/私网 URL（例如未被点名的存量站点），
+         * 不许自动回 published——留在 pending 等人工复核。updatePlugin
+         * 已把状态重置为 pending，这里只是「不批准」，不是回滚治愈。
+         */
+        const staticScan = scanManifestStaticUrls(validation.manifest)
+        const autoApproved = wasPublished && !staticScan.critical
+        if (autoApproved) {
           await ctx.repo.reviewPlugin(slug, "approve", "全自动 AI 智愈平替自动审结", {
             actor: callerAuth?.actor || "admin",
             actorKind: callerAuth?.kind,
@@ -1489,11 +1521,21 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
             healedAt: Date.now(),
             replacedCount,
             removedCount,
+            autoApproved,
+            staticScanCritical: staticScan.critical,
           },
         })
 
         return {
           applied: true,
+          autoApproved,
+          ...(wasPublished && !autoApproved
+            ? {
+                reason: "static-scan-critical" as const,
+                detail:
+                  "治愈后的清单仍含危险伪协议或私网地址，未自动审结上架，已留在待审队列等待人工复核",
+              }
+            : {}),
           replacedCount,
           removedCount,
           remainingSites: updatedSites.length,
@@ -1606,7 +1648,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
 
         const response = await callLlm(ctx, resolved, {
           scenario: "plugin_heal",
-          identity,
+          identity: auditIdentity ?? undefined,
           json: true,
           maxTokens: 3000,
           temperature: 0.2,

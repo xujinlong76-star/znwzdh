@@ -521,3 +521,38 @@ describe("AI 专业级自动化插件审查与审批引擎 (AI Plugin Auditor)",
     expect(vBody.audit.decision).toBe("approve");
   }, SLOW_AUDIT_MS);
 });
+
+
+describe("后端 P0 回归：图谱访问量与批量归类真兜底", () => {
+  it("知识图谱站点节点尺寸读取真实 visitCount", async () => {
+    await ctx.repo.createCategory({ id: "graph-visit-test", title: "图谱访问量测试" });
+    const site = await ctx.repo.createSite({ url: "https://graph-visit.example.com", title: "访问量测试站", categoryId: "graph-visit-test" });
+    await ctx.repo.run("UPDATE sites SET visit_count = 6 WHERE id = ?", [site.id]);
+    const response = await app.inject({ method: "GET", url: "/api/graph/mesh" });
+    expect(response.statusCode).toBe(200);
+    const node = (response.json() as { nodes: Array<{ id: string; val: number }> }).nodes.find((item) => item.id === `site_${site.id}`);
+    expect(node).toBeTruthy();
+    expect(node!.val).toBe(14);
+  });
+
+  it("AI 批量归类上游失败时返回真实本地分类结果，不再返回空 502", async () => {
+    stubReply = { status: 500, content: "upstream unavailable" };
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/sites/batch-classify",
+      payload: {
+        categories: [{ slug: "ai-tools", label: "AI 工具" }],
+        items: [{ id: "bm-local-1", title: "AI 编码工具", url: "https://ai-tools.example.com", folder: "AI 工具" }],
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    const body = response.json();
+    expect(body.ok).toBe(true);
+    expect(body.success).toBe(true);
+    expect(body.fallback).toBe(true);
+    expect(body.model).toBe("local-rules");
+    expect(body.results[0].categorySlug).toBe("ai-tools");
+    expect(body.results[0].source).toBe("local");
+    expect(body.results[0].confidence).toBe("high");
+  }, SLOW_AUDIT_MS);
+});

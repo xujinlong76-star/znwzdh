@@ -9,6 +9,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { removePluginIndex } from "../../index-plugin.ts";
+import { extractManifestUrls } from "../../ai-plugin-auditor.ts";
 import { assertUrlShape, isBlockedIp } from "@navhub/ai";
 import { isIP } from "node:net";
 import { randomBytes } from "node:crypto";
@@ -410,22 +411,10 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
       });
       if (!isVerifiedAuthor) deductions += 10;
 
-      // 2. URL 协议安全性扫描（覆盖全部 4 类插件的外部 URL 字段）
-      const urls: string[] = [];
-      if (manifest.icon) urls.push(manifest.icon);
-      if (manifest.homepage) urls.push(manifest.homepage);
-      const payloadAny = (manifest.payload ?? {}) as Record<string, any>;
-      if (manifest.kind === "site-pack" && Array.isArray(payloadAny.sites)) {
-        for (const s of payloadAny.sites) {
-          if (s?.url) urls.push(String(s.url));
-          if (s?.icon) urls.push(String(s.icon));
-        }
-      } else if (manifest.kind === "theme") {
-        if (payloadAny.previewUrl) urls.push(String(payloadAny.previewUrl));
-        if (payloadAny.backgroundImage) urls.push(String(payloadAny.backgroundImage));
-      } else if (manifest.kind === "search-pack") {
-        if (payloadAny.endpoint) urls.push(String(payloadAny.endpoint));
-      }
+      // 2. URL 协议安全性扫描：与 AI 审核共用同一提取器（全 kind 覆盖、
+      // 不截断）。旧手写提取查的是 search-pack 的 payload.endpoint，
+      // 而清单结构是 engines[].searchUrl，引擎 URL 恒扫不到（P0-1）。
+      const urls: string[] = extractManifestUrls(manifest);
 
       let allHttps = true;
       let dangerousScheme = false;
@@ -511,6 +500,7 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
             dimensionScores: { security: staticScore, availability: null, compliance: null, relevance: null },
             linkSurvivalRate: null,
             model: "none",
+            llmSource: null,
             llmReviewed: false,
             reviewSkipped: "not_audited",
             scoreBasis: "static_only",
@@ -532,6 +522,8 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
           dimensionScores: parsedNote.dimensionScores,
           linkSurvivalRate: parsedNote.linkSurvivalRate,
           model: parsedNote.model,
+          // 旧审核记录没有 llmSource：如实回 null，不猜测当时用了谁的模型
+          llmSource: parsedNote.llmSource ?? null,
           llmReviewed: parsedNote.llmReviewed === true,
           // 旧报告里没有这几个字段，缺省按「不确定 = 保守」解释：说没审理，而不是谎称审过
           reviewSkipped: parsedNote.reviewSkipped ?? (parsedNote.llmReviewed === true ? null : "error"),

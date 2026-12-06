@@ -28,7 +28,7 @@ import {
   type TechComparisonMatrix,
 } from "@navhub/core";
 
-import { buildWaybackSaveUrl, buildWaybackSnapshotUrl, normalizeTargetUrl, parseWaybackAvailabilityResponse, type WaybackSnapshotInfo } from "@navhub/core";
+import { buildWaybackSaveUrl, buildWaybackSnapshotUrl, normalizeTargetUrl, parseWaybackAvailabilityResponse, resolveWaybackHealTarget, type WaybackSnapshotInfo } from "@navhub/core";
 import { guardedFetch } from "@navhub/ai";
 import { indexSite } from "../index-site.ts";
 import { resolveLlm } from "../llm-config.ts";
@@ -614,6 +614,47 @@ ${candidateContext}
     }).safeParse(req.body ?? {});
 
     const cleanUrl = normalizeTargetUrl(site.url);
+
+    /**
+     * 幂等：站点 URL 已经是 Wayback 快照地址时，重复 heal 不得再查
+     * 「快照页的快照」并套一层归档。视为已自愈：仅在状态非 active
+     * 时补置 active（带审计），URL 原样不动。
+     */
+    let alreadyWayback = false;
+    try {
+      alreadyWayback = new URL(site.url).hostname === "web.archive.org";
+    } catch {
+      alreadyWayback = false;
+    }
+    if (alreadyWayback) {
+      const markActive = body.success ? body.data.markActive : true;
+      let current = site;
+      if (markActive && site.status !== "active") {
+        const updated = await ctx.repo.updateSite(site.id, { status: "active" });
+        if (updated) {
+          current = updated;
+          await ctx.repo.audit({
+            ip: req.ip,
+            actor: req.auth.actor,
+            actorKind: req.auth.kind,
+            action: "site.wayback_heal",
+            target: site.id,
+            diff: { before: { url: site.url, status: site.status }, after: { url: site.url, status: "active" }, alreadyHealed: true },
+          });
+        }
+      }
+      return {
+        ok: true,
+        healed: true,
+        alreadyHealed: true,
+        site: current,
+        recoveryUrl: site.url,
+        saveUrl: buildWaybackSaveUrl(cleanUrl),
+        snapshot: { available: true, url: site.url },
+        message: "站点地址已是 Wayback 历史快照，无需重复自愈",
+      };
+    }
+
     let snapshot: WaybackSnapshotInfo = { available: false };
     try {
       const apiUrl = `https://archive.org/wayback/available?url=${encodeURIComponent(cleanUrl)}`;
@@ -626,9 +667,25 @@ ${candidateContext}
       // 降级
     }
 
-    const recoveryUrl = buildWaybackSnapshotUrl(cleanUrl, snapshot.timestamp);
     const saveUrl = buildWaybackSaveUrl(cleanUrl);
 
+    // P0-4：只有确有快照（available 且带 url/timestamp）才允许覆写。
+    // 无快照时通配快照 URL 不是证据——覆写等于把现网站点地址改坏。
+    const healTarget = resolveWaybackHealTarget(snapshot, cleanUrl);
+    if (!healTarget.healed) {
+      return {
+        ok: true,
+        healed: false,
+        reason: healTarget.reason ?? "no_snapshot",
+        site,
+        recoveryUrl: "",
+        saveUrl,
+        snapshot,
+        message: "未检索到远程历史快照，建议点击即时归档保存当前页面",
+      };
+    }
+
+    const recoveryUrl = healTarget.recoveryUrl;
     const replaceUrl = body.success ? body.data.replaceUrl : true;
     const markActive = body.success ? body.data.markActive : true;
 
@@ -655,14 +712,12 @@ ${candidateContext}
 
     return {
       ok: true,
-      healed: Boolean(recoveryUrl),
+      healed: true,
       site: updated ?? site,
       recoveryUrl,
       saveUrl,
       snapshot,
-      message: recoveryUrl
-        ? "已成功将死链地址无缝自愈替换为 Wayback Machine 历史快照镜像"
-        : "未检索到远程历史快照，建议点击即时归档保存当前页面",
+      message: "已成功将死链地址无缝自愈替换为 Wayback Machine 历史快照镜像",
     };
   });
 

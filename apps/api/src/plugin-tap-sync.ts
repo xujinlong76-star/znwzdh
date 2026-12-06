@@ -21,7 +21,6 @@
  * 必须在本侧有界；测试靠启动前改环境变量压上限（见 tap-sync-import.test.ts）。
  */
 import { guardedFetch } from "@navhub/ai";
-import { indexPluginsBatch, indexItemFromManifest, type IndexPluginItem } from "./index-plugin.ts";
 import { validatePluginManifestWithCatalog } from "@navhub/core";
 import type { AppContext } from "./context.ts";
 
@@ -109,7 +108,6 @@ export async function runPluginTapSync(
     existingRows.map((r: Record<string, any>) => String(r.name)),
   );
 
-  const pendingIndex: IndexPluginItem[] = [];
   for (const item of items) {
     if (opts.shouldStop?.()) {
       cancelled = true;
@@ -131,13 +129,16 @@ export async function runPluginTapSync(
     }
 
     try {
-      const imported = await ctx.repo.createPlugin(
+      // P0-1：远程订阅源清单未经平台审核不得直达上架。
+      // 导入默认 pending 且不建检索索引，等管理员审核或系统模型
+      // 审计通过后再上架（旧实现 status:"published" 直接绕过审核）。
+      await ctx.repo.createPlugin(
         {
           manifest: validated.manifest,
           author: validated.manifest.author || targetTap.name,
           authorKind: "tap",
           source: "tap",
-          status: "published",
+          status: "pending",
         },
         {
           actor: targetTap.name,
@@ -147,7 +148,6 @@ export async function runPluginTapSync(
       );
       // 同一份清单里的重名也要挡住（原来靠每次都查库才碰巧挡住）
       existingNames.add(validated.manifest.name);
-      pendingIndex.push(indexItemFromManifest(imported.slug, imported.manifest));
       importedCount++;
     } catch {
       // 单条导入失败不阻断整批，但条数必须报出来
@@ -155,8 +155,6 @@ export async function runPluginTapSync(
     }
     await opts.onProgress?.(processedCount, items.length);
   }
-  await indexPluginsBatch(ctx, pendingIndex);
-
   targetTap.lastSyncedAt = Date.now();
   targetTap.pluginCount = importedCount + skippedDuplicate;
   targetTap.updatedAt = Date.now();

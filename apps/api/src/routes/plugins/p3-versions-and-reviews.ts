@@ -566,9 +566,9 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const plugin = await ctx.repo.getPluginBySlug(slug);
       if (!plugin) return notFound(reply, `插件不存在: ${slug}`);
 
-      // AI 审核会把插件直接推向 published，并按 identity 取用其**个人 LLM 密钥**
-      // （resolveLlm → readStoredUser → openKey）。无票自称他人身份 = 白拿别人的额度，
-      // 还能替别人上架。
+      // AI 审核会把插件直接推向 published。上架裁决只认平台系统模型
+      // （P0-1：作者 BYOK 不得自审自批），但发起权限仍须验明正身：
+      // 无票自称他人身份 = 替别人上架/驳回。
       if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
       const identity = extractPluginIdentity(req);
       // 同上：无票调用方的 admin scope 是 ANONYMOUS_IDENTITY 的默认值，不是真凭据。

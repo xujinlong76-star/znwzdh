@@ -375,7 +375,8 @@ export default function CategoriesPage() {
           <div className="flex items-center gap-4">
             <div className="relative flex-1 max-w-sm">
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
+                            <Input
+                aria-label="搜索分类"
                 placeholder="搜索分类..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -399,7 +400,7 @@ export default function CategoriesPage() {
               onValueChange={(value: 'all' | 'enabled' | 'disabled') => setStatusFilter(value)}
               disabled={isLoading}
             >
-              <SelectTrigger className="w-[140px]">
+              <SelectTrigger className="w-[140px]" aria-label="按状态筛选">
                 <SelectValue placeholder="按状态筛选" />
               </SelectTrigger>
               <SelectContent>
@@ -642,7 +643,7 @@ export default function CategoriesPage() {
               onValueChange={setMoveTargetNavId}
               disabled={isMovingSubCategory}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="选择目标导航">
                 <SelectValue placeholder="选择目标导航" />
               </SelectTrigger>
               <SelectContent>

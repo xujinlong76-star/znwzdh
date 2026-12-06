@@ -387,7 +387,8 @@ export default function ItemsPage() {
           </div>
           <div className="relative flex-1 max-w-sm">
             <Icons.search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
+                        <Input
+              aria-label="搜索站点"
               placeholder="搜索站点..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -408,7 +409,7 @@ export default function ItemsPage() {
             value={enabledFilter}
             onValueChange={(value: 'all' | 'enabled' | 'disabled') => setEnabledFilter(value)}
           >
-            <SelectTrigger className="w-[140px]">
+            <SelectTrigger className="w-[140px]" aria-label="按状态筛选">
               <SelectValue placeholder="按状态筛选" />
             </SelectTrigger>
             <SelectContent>

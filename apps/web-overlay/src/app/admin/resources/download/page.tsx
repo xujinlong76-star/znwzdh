@@ -62,6 +62,7 @@ const FaviconDownloader: React.FC = () => {
                     <div className="space-y-6">
                         <div className="relative">
                             <input
+                                aria-label="网站地址"
                                 type="text"
                                 value={url}
                                 onChange={(e) => setUrl(e.target.value)}

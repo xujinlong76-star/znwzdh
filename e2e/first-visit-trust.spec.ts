@@ -1,5 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 
+// project 去重：认证流与设备无关，保留桌面+移动两档
+test.beforeEach(async ({}, testInfo) => {
+  test.skip(!['desktop-chromium','mobile-narrow'].includes(testInfo.project.name), 'project 去重');
+});
+
+
 /**
  * SPEC-首访信任-2026-11-27（v2）· 首访引导可达性 e2e（W26 新增，只加测试）。
  *

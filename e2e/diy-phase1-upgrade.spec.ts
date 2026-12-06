@@ -147,7 +147,7 @@ async function dragBetween(
   // 横向拖：落目标朝向边缘；纵向跨组拖：落目标卡左四分之一（before 区），
   // 避开中心热区——中心驻留 >=400ms 会触发合并文件夹意图而非跨组落位
   const tx = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? toBox.x + toBox.width - 2 : toBox.x + 2) : toBox.x + 2
-  const ty = toBox.y + toBox.height / 2
+  const ty = Math.abs(dx) >= Math.abs(dy) ? toBox.y + toBox.height / 2 : (dy > 0 ? toBox.y + 4 : toBox.y + toBox.height - 4)
   await page.mouse.move(sx, sy)
   // 按下前复核指针下确是源卡：量测后布局漂移会让指针抓到邻卡
   // （prod 实测拖走 Laravel 卡而非量测的末卡）。不符则按身份重测重试。

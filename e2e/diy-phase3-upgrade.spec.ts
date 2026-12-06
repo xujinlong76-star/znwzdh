@@ -291,22 +291,23 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     await expect(folder).toBeVisible({ timeout: 8_000 });
     await expect(folder.getByTestId('folder-mosaic')).toBeVisible();
 
-    // 点击打开文件夹，验证包含 A 与 B
-    await folder.getByTestId('folder-open-trigger').click();
+    // 点击打开文件夹，验证包含 A 与 B（子卡为 site-card，与 diy-layout 3.2 同契约）
+    await folder.click();
     const popover = page.getByTestId('folder-popover');
     await expect(popover).toBeVisible();
-    await expect(popover.locator(`[data-testid="folder-child-site"][data-site-id="${idA}"]`)).toBeVisible();
-    await expect(popover.locator(`[data-testid="folder-child-site"][data-site-id="${idB}"]`)).toBeVisible();
+    await expect(popover.locator(`[data-testid="site-card"][data-site-id="${idA}"]`)).toBeVisible();
+    await expect(popover.locator(`[data-testid="site-card"][data-site-id="${idB}"]`)).toBeVisible();
 
-    // 重命名文件夹
-    await popover.getByTestId('folder-title-btn').click();
+    // 重命名文件夹（标题输入框常驻浮层，无需先点标题按钮）
     const titleInput = popover.getByTestId('folder-title-input');
     await titleInput.fill('核心对话合集');
     await titleInput.press('Enter');
-    await expect(popover.getByText('核心对话合集')).toBeVisible();
+    await expect(folder).toContainText('核心对话合集');
 
     // 移出卡片 A → 剩余 1 张卡时自动解散文件夹
-    await popover.locator(`[data-testid="folder-extract-site"][data-extract-site-id="${idA}"]`).click();
+    const innerCardA = popover.locator(`[data-testid="site-card"][data-site-id="${idA}"]`);
+    await innerCardA.hover();
+    await innerCardA.getByTestId('folder-item-eject').click();
     await expect(block.getByTestId('site-folder')).toHaveCount(0);
     await expect(block.locator(`[data-testid="site-card"][data-site-id="${idA}"]`)).toBeVisible();
     await expect(block.locator(`[data-testid="site-card"][data-site-id="${idB}"]`)).toBeVisible();
@@ -332,14 +333,15 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     // 使用 Mod+Click + Shift+Click 连续选中 3 张卡片。
     // 点击在负载下可能被重渲染吞掉：以批处理浮条出现为终点有界重试
     const batchBar = page.getByTestId('diy-batch-bar');
+    // 先普通点击设锚点再 Shift 扩选：Ctrl+Click 不设范围锚点时 Shift 只会
+    // 叠加单卡（实证只选 2 项）。以计数文本为终点有界重试
     for (let attempt = 0; attempt < 3; attempt++) {
-      if (await batchBar.isVisible().catch(() => false)) break;
+      const countText = await batchBar.getByTestId('diy-batch-count').textContent().catch(() => null);
+      if (countText?.includes('已选 3 项')) break;
       await block0.getByTestId('site-card').nth(0).scrollIntoViewIfNeeded().catch(() => {});
-      await block0.getByTestId('site-card').nth(0).click({ modifiers: [MOD_KEY], position: { x: 24, y: 24 } }).catch(() => {});
+      await block0.getByTestId('site-card').nth(0).click({ position: { x: 24, y: 24 } }).catch(() => {});
       await block0.getByTestId('site-card').nth(2).click({ modifiers: ['Shift'], position: { x: 24, y: 24 } }).catch(() => {});
-      // 浮条隐藏即选中数为 0：等满 8s 确认未选中再重试，避免重点击把已选切掉
-      const shown = await expect(batchBar).toBeVisible({ timeout: 8_000 }).then(() => true).catch(() => false);
-      if (shown) break;
+      await expect(batchBar.getByTestId('diy-batch-count')).toContainText('已选 3 项', { timeout: 8_000 }).catch(() => {});
     }
     await expect(batchBar).toBeVisible();
     await expect(batchBar.getByTestId('diy-batch-count')).toContainText('已选 3 项');

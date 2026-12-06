@@ -1,7 +1,7 @@
 import { readServerSession } from '@/lib/auth-server-session'
 import { canonicalUserId } from '@/lib/me-identity'
 import { fetchMeOverview } from '@/lib/server/me-overview'
-import { MeView } from './me-view'
+import { MeOverviewView } from './me-overview-view'
 import type { Overview } from '@/lib/me-types'
 
 /**
@@ -38,5 +38,8 @@ export default async function MePage() {
 
   const overview: Overview | null = identity ? await fetchMeOverview(identity) : null
 
-  return <MeView initialOverview={overview} />
+  // 概览接线（2026-11-30 接线线）：四态状态机与 OverviewPage 适配在
+  // MeOverviewView 内——ready 时渲染 OverviewPage（自带壳层），其余三态
+  // 回落到 AppUserCenterShell + MeView（原有四态 UI 原样保留）。
+  return <MeOverviewView initialOverview={overview} />
 }

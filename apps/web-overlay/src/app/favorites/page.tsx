@@ -115,7 +115,6 @@ import {
 import { useMergedVisits } from '@/lib/resurface-visits'
 import { describeResurfaced, daysSinceOpen, latestVisitsById, selectStaleFavorites, staleBadgeLabel } from '@/lib/resurface'
 import { encryptVault, decryptVault, type EncryptedVaultPayload } from '@/lib/vault'
-import { UserCenterNav } from '@/components/user-center/user-center-nav'
 import { StarredPluginsSection } from './starred-plugins-section'
 import {
   clearCloudFavorites,
@@ -1441,9 +1440,8 @@ export default function FavoritesPage() {
           注意必须用 margin 而不是 padding：padding 不改变 getBoundingClientRect，
           内层各区原先的 pr-16 挡不住盒子层面的重叠判定，已随本次一并移除。 */}
       <div className="py-4 sm:py-6 space-y-4 sm:space-y-5 mr-16">
-        <UserCenterNav />
         {/* 紧凑 Header（单行/紧凑双行，高度 ~120px）：标题 + 状态徽标行 + 主动作 + 双下拉菜单。
-            删除了 Hero 内冗余的返回主页面包屑与 E2EE 副标题——顶部 UserCenterNav
+            删除了 Hero 内冗余的返回主页面包屑与 E2EE 副标题——顶部 UserCenterShell
             已有「← 返回首页」。JSON 保真格式说明移入「备份与导出」菜单底部注脚。 */}
         <div className="rounded-2xl border border-border/70 glass-surface market-hero subtle-mesh p-4 sm:p-5 shadow-xs">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

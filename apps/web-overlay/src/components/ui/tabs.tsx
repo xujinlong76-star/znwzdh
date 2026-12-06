@@ -10,7 +10,9 @@ const Tabs = TabsPrimitive.Root
 const TabsList = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.List>,
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.List>
->(({ className, ...props }, ref) => (
+>(({ className, ...props }, ref) => {
+  "use memo"
+  return (
   <TabsPrimitive.List
     ref={ref}
     className={cn(
@@ -19,13 +21,16 @@ const TabsList = React.forwardRef<
     )}
     {...props}
   />
-))
+  )
+})
 TabsList.displayName = TabsPrimitive.List.displayName
 
 const TabsTrigger = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger>
->(({ className, ...props }, ref) => (
+>(({ className, ...props }, ref) => {
+  "use memo"
+  return (
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
@@ -34,13 +39,16 @@ const TabsTrigger = React.forwardRef<
     )}
     {...props}
   />
-))
+  )
+})
 TabsTrigger.displayName = TabsPrimitive.Trigger.displayName
 
 const TabsContent = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.Content>
->(({ className, ...props }, ref) => (
+>(({ className, ...props }, ref) => {
+  "use memo"
+  return (
   <TabsPrimitive.Content
     ref={ref}
     className={cn(
@@ -49,7 +57,8 @@ const TabsContent = React.forwardRef<
     )}
     {...props}
   />
-))
+  )
+})
 TabsContent.displayName = TabsPrimitive.Content.displayName
 
 export { Tabs, TabsList, TabsTrigger, TabsContent } 

@@ -55,7 +55,7 @@ describe("enrich 端到端 deadline", () => {
 
   it("模型返回非法 JSON 时按内容校验失败重试，而不是直接当网关故障", () => {
     expect(ENRICH).toContain("parsedJson = JSON.parse(stripCodeFence(result.content))");
-    expect(ENRICH).toContain("LLM 输出未通过 schema 校验（第 " + attempt + " 次）");
+    expect(ENRICH).toContain('warnings.push("LLM 输出未通过 schema 校验（第 " + attempt + " 次）");');
   });
 
   it("两个 enrich 路由都传入 INTERACTIVE_LLM_BUDGET_MS 预算", () => {

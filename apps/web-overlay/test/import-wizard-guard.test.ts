@@ -226,3 +226,24 @@ describe('隐私红线与快照', () => {
     expect(IMPORTER).not.toContain('sessionStorage.setItem(IMPORT_WIZARD_RESUME_KEY, JSON.stringify({ version: 1, mode, rawText')
   })
 })
+
+describe('Step 4 缺分类预检（深扫 P2-1）', () => {
+  it('确认前就标出缺分类的公共投稿条目：预检判定与 submitViaReview 的跳过条件同源', () => {
+    // 预检 memo：按冻结清单的公共条目 join staging 行，查不到 categoryId 即列出
+    expect(IMPORTER).toContain('publicNoCategoryItems')
+    expect(IMPORTER).toContain('categoryIdBySlug.get(st.suggestedCategorySlug)')
+    // 执行侧同一判定：submitViaReview 里查不到 id 就计 reviewSkippedNoCategory
+    expect(IMPORTER).toContain('categoryIdBySlug.get(b.suggestedCategorySlug)')
+    expect(IMPORTER).toContain('reviewSkippedNoCategory++')
+    // 预检只在 Step 4 确认块里渲染，不进执行路径（不改“未分类不可投稿”政策）
+    expect(IMPORTER).toContain('step === 4 && !importResult && !isImporting && confirmPlan')
+  })
+
+  it('Step 4 文案不再无条件承诺全部投稿：缺分类时写清审核将跳过它们并逐条列出原因', () => {
+    expect(IMPORTER).toContain('公开投稿审核将跳过它们')
+    expect(IMPORTER).toContain('缺少可挂载分类')
+    expect(IMPORTER).toContain('返回第 3 步改绑分类')
+    // 预检是警告不是拦截：确认按钮不因此禁用，私有导入不受影响
+    expect(IMPORTER).toContain('确认后它们仍会进入个人收藏')
+  })
+})

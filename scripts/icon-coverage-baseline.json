@@ -1,0 +1,6 @@
+{
+  "_note": "图标覆盖棘轮基线（scripts/check-icon-coverage.mjs）。maxMissing 只降不升；pendingQueue 逐站登记无图标站与理由，站补上图标后必须移出（陈旧登记判红）。新站进种子数据必须带图标，确实取不到的先进队列并写明理由，总数上升须在评审里说明。",
+  "maxMissing": 0,
+  "pendingQueue": [],
+  "updatedAt": "2026-12-03"
+}

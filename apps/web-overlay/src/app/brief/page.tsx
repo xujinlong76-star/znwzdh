@@ -288,7 +288,7 @@ export default async function BriefPage() {
             ) : null}
 
             {brief && brief.newSites.length > 0 ? (
-              <section aria-label="站内新收录">
+              <section aria-label={brief.newSitesScope === 'today' ? '今日新收录' : '最近收录'}>
                 <div className="mb-3 flex items-baseline justify-between gap-2">
                   <h2 className="text-base font-semibold">
                     {brief.newSitesScope === 'today' ? '今日新收录' : '最近收录'}

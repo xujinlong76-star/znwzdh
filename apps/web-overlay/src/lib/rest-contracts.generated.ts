@@ -3491,6 +3491,38 @@ export interface MeImportResponse {
 }
 
 /**
+ * POST /api/import/health-probe
+ */
+export interface ImportHealthProbeResponse {
+  ok: boolean;
+  received: number;
+  probed: number;
+  privateSkipped: number;
+  results: ({
+    id: string;
+    url: string;
+    state: "accessible" | "dead" | "suspect-bot" | "suspect-parked" | "suspect-soft404" | "suspect-thin" | "anomaly" | "unchecked";
+    httpStatus: number | null;
+    latencyMs: number | null;
+    checkedAt: number | null;
+    reason: string;
+    [key: string]: unknown;
+  })[];
+  summary: {
+    received: number;
+    probed: number;
+    privateSkipped: number;
+    accessible: number;
+    dead: number;
+    suspect: number;
+    bot: number;
+    unchecked: number;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+/**
  * DELETE /api/profile
  */
 export interface ProfileResetResponse {
@@ -3726,6 +3758,54 @@ export interface NewsReviewResponse {
   note?: string;
 }
 
+/**
+ * POST /api/vault/import-sync
+ */
+export interface ImportVaultSyncResponse {
+  ok: true;
+  revision: number;
+  updatedAt: number;
+  envelopeVersion: number;
+  [key: string]: unknown;
+}
+
+/**
+ * GET /api/vault/import-sync
+ */
+export interface ImportVaultSyncGetResponse {
+  ok: true;
+  envelope: {
+    version: 2;
+    cipherTextBase64: string;
+    ivHex: string;
+    itemCount: number;
+    updatedAt: number;
+    dekAlg: "AES-256-GCM";
+    kdf: {
+      name: "PBKDF2";
+      hash: "SHA-256";
+      iterations: number;
+    };
+    wrappedDek: {
+      password: {
+        saltHex: string;
+        ivHex: string;
+        cipherTextBase64: string;
+      };
+      recovery: {
+        saltHex: string;
+        ivHex: string;
+        cipherTextBase64: string;
+      };
+    };
+    [key: string]: unknown;
+  };
+  revision: number;
+  envelopeVersion: number;
+  updatedAt: number;
+  [key: string]: unknown;
+}
+
 /** 路由键 -> 响应类型（前端按端点取类型，避免自己再抄一份接口） */
 export interface RestContractRoutes {
   "DELETE /api/admin/client-errors": OkResponse;
@@ -3820,6 +3900,7 @@ export interface RestContractRoutes {
   "GET /api/tags/resolve": ResolveTagResponse;
   "GET /api/tags/{id}/related": RelatedTagsResponse;
   "GET /api/tokens": ApiTokenListResponse;
+  "GET /api/vault/import-sync": ImportVaultSyncGetResponse;
   "GET /api/videos": VideoListResponse;
   "GET /api/videos/{id}": VideoDetailResponse;
   "PATCH /api/admin/site-reports/{id}": SiteReportReviewResponse;
@@ -3862,6 +3943,7 @@ export interface RestContractRoutes {
   "POST /api/events": OkResponse;
   "POST /api/favorites": FavoriteCreateResponse;
   "POST /api/favorites/folders": FavoriteFolderPayload;
+  "POST /api/import/health-probe": ImportHealthProbeResponse;
   "POST /api/jobs": JobEnqueuedResponse;
   "POST /api/jobs/prune": JobPruneResponse;
   "POST /api/jobs/{id}/cancel": JobCancelResponse;
@@ -3915,6 +3997,7 @@ export interface RestContractRoutes {
   "POST /api/tokens/{id}/rotate": ApiTokenIssueResponse;
   "POST /api/trash/{id}/restore": SitePayload;
   "POST /api/users/sync": OauthUserSyncResponse;
+  "POST /api/vault/import-sync": ImportVaultSyncResponse;
   "POST /api/vitals": undefined;
   "POST /api/workspaces": WorkspaceCreateResponse;
   "POST /api/workspaces/{id}/members": WorkspaceMembersResponse;

@@ -50,7 +50,7 @@ export function Footer({ siteInfo }: FooterProps) {
             <li><Link href="/me" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">用户中心</Link></li>
             <li><Link href="/me" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">设为首页领 +{HOMEPAGE_CLAIM_XP} 经验</Link></li>
             <li><Link href="/favorites" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">我的收藏 (E2EE)</Link></li>
-            <li><Link href="/hot" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">趋势榜单</Link></li>
+            <li><Link href="/hot" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">热榜</Link></li>
             <li><Link href="/brief" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">今日简报</Link></li>
           </ul>
           <ul className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 md:justify-start">

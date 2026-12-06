@@ -165,12 +165,6 @@ function formatArchiveDay(ts: number | null | undefined): string | null {
  * 收录时长（天）。未来时间戳与非法值一律返回 null：
  * 种子数据里出现过「更新时间在未来」的脏行，直接减会得到负数，写进正文就是错的。
  */
-function daysSince(ts: number | null | undefined): number | null {
-  if (typeof ts !== 'number' || !Number.isFinite(ts) || ts <= 0) return null
-  const days = Math.floor((Date.now() - ts) / 86_400_000)
-  return days >= 0 ? days : null
-}
-
 /**
  * 健康历史 sparkline：把最近 N 次巡检画成一条折线。
  * ok=true 的点画在顶部（绿），false 画在底部（琥珀）。
@@ -225,6 +219,7 @@ export function SiteDetailView({
   relatedLabel = null,
   relatedCategory = null,
   breadcrumb = null,
+  archivedForDays: serverArchivedForDays = null,
 }: {
   id: string
   initialSite?: HubSite | null
@@ -242,6 +237,8 @@ export function SiteDetailView({
   relatedCategory?: { slug: string; title: string; count: number } | null
   /** 服务端渲染的可见面包屑 + BreadcrumbList JSON-LD */
   breadcrumb?: ReactNode
+  /** 收录天数：服务端 'use cache'（1 小时一档）算好下发，客户端渲染期不读时钟 */
+  archivedForDays?: number | null
 }) {
   const externalRel = externalLinkRelAttr(useSiteViewModel()?.externalLinkRel)
   const router = useRouter()
@@ -595,7 +592,7 @@ export function SiteDetailView({
   // 不用「未知 / --」占位（占位符会把缺失数据伪装成已核实）。
   const createdDay = formatArchiveDay(site.createdAt)
   const checkedDay = formatArchiveDay(site.health?.lastCheckedAt)
-  const archivedForDays = daysSince(site.createdAt)
+  const archivedForDays = serverArchivedForDays
   /**
    * 条目来源：库里是 `seed` / `submit` / 其它自由值。
    * 只翻译有确定含义的两个，其余原样显示——不猜、不美化。

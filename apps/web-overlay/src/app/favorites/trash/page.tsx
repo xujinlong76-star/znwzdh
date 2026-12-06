@@ -141,7 +141,7 @@ export default function FavoritesTrashPage() {
     !identityReady.identity.startsWith('anon-')
 
   const refreshLocal = useCallback(() => {
-    const pruned = pruneExpiredTrash(readTrash())
+    const pruned = pruneExpiredTrash(readTrash(), Date.now())
     setLocalState(pruned)
   }, [])
 
@@ -174,7 +174,7 @@ export default function FavoritesTrashPage() {
 
   useEffect(() => {
     // 打开时只剪本地视图；过期条目不写盘，避免其他标签页的回收站被静默清空。
-    setLocalState(pruneExpiredTrash(readTrash()))
+    setLocalState(pruneExpiredTrash(readTrash(), Date.now()))
     void refreshCloud()
     // 回收站更新事件（跨标签页 storage 同步）触发后刷新本地列表。
     const onTrashUpdated = () => refreshLocal()

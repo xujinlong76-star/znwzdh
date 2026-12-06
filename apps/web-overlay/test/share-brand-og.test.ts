@@ -110,9 +110,13 @@ describe("缺 NAVHUB_SITE_URL 时不输出分享图", () => {
 });
 
 describe("源码钉子", () => {
-  it("/algorithms 必须带 revalidate：否则坏快照没有自愈周期", () => {
+  it("/algorithms 必须带自愈周期：分享元数据走 'use cache' 3600s 一档", () => {
+    // Cache Components：段级 revalidate 已移除；自愈周期改由元数据的
+    // 'use cache' cacheLife 承担（到期按运行时 env 重算 og:image）。
     const src = overlayFile("src/app/algorithms/page.tsx");
-    expect(src).toMatch(/export const revalidate = \d+/);
+    expect(src).not.toContain("export const revalidate");
+    expect(src).toContain("'use cache'");
+    expect(src).toMatch(/cacheLife\(\{[^}]*revalidate: 3600/);
   });
 
   it("根布局与工厂都按 origin 门控图片，不无条件输出", () => {

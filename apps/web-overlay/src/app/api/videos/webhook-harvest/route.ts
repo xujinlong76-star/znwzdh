@@ -7,7 +7,7 @@ import {
   type WebhookPayload,
 } from '@/lib/video-multi-source-connector'
 
-export const runtime = 'nodejs'
+// Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 /**
  * 未配置密钥就是「关闭」，不是「用默认密钥」。

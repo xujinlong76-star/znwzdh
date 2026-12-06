@@ -93,7 +93,10 @@ describe("路由与入口接线", () => {
     const src = overlayFile("src/app/feed.xml/route.ts");
     expect(src).toContain("export async function GET()");
     expect(src).toContain("application/rss+xml; charset=utf-8");
-    expect(src).toContain("export const revalidate = 3600");
+    // Cache Components：段级 revalidate 已移除，正文走 'use cache' 3600s 一档。
+    expect(src).not.toContain("export const revalidate");
+    expect(src).toContain("'use cache'");
+    expect(src).toMatch(/cacheLife\(\{[^}]*revalidate: 3600/);
     expect(src).toContain("siteOrigin()");
     // 只收录 active：feed 里的链接不能指向 broken/archived
     expect(src).toContain("site.status === 'active'");

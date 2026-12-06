@@ -223,7 +223,9 @@ function calibratePercent(rawScore: number, hasStrongSignal: boolean): number {
 
 // 加载并缓存全站快照（分类 + 前 6000 个存活站点）：TTL 内复用，在途请求合并为一份
 async function loadCatalogSnapshot(): Promise<SnapshotCache> {
-  const now = Date.now()
+  // 单调时钟算快照 TTL（时长比较与墙钟等价；Cache Components 预渲染路径
+  // 不允许 Date.now() 这类 unstable value，performance.now() 可用）。
+  const now = performance.now()
   if (cachedSnapshot && now - cachedSnapshot.loadedAt < SNAPSHOT_TTL_MS) {
     return cachedSnapshot
   }
@@ -247,7 +249,7 @@ async function loadCatalogSnapshot(): Promise<SnapshotCache> {
       }
     }
     const snap: SnapshotCache = {
-      loadedAt: Date.now(),
+      loadedAt: performance.now(),
       sites,
       categories: Array.isArray(categories) ? categories : [],
     }

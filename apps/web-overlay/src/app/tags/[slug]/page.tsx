@@ -34,11 +34,14 @@ import { ogImageUrl } from '@/lib/seo/og-text'
  * identity 不带：公开检索即可，个性化是客户端重试时的增强项。
  */
 
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /** 空参数列表 = 不在构建期枚举 369 个标签，首次请求按需生成并进 ISR 缓存 */
 export async function generateStaticParams() {
-  return []
+  // Cache Components 下 generateStaticParams 返回空数组会报错：取到数据时返回 1 个真实参数预渲染，未列路径仍请求时生成；取不到数据时返回哨兵参数（页面对不存在的条目走 notFound，预渲染出一份 404 壳供构建校验）。
+  const tags = await hubGet<Array<{ slug: string }>>('/api/tags', 3600)
+  const first = tags?.find((t) => t?.slug)
+  return [{ slug: first?.slug ?? '__cc-prerender__' }]
 }
 
 /** 标签元信息（resolve 通道）：name 是规范名，description 为回填的标签描述 */

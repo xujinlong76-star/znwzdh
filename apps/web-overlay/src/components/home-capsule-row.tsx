@@ -15,6 +15,7 @@ import { useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { ArrowRight, ChevronDown, Clapperboard, Compass, Puzzle, Sparkles, Zap } from 'lucide-react'
 import { useWatchlist } from '@/hooks/useWatchlist'
+import { formatRelativeTime } from '@/lib/format-relative-time'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -138,6 +139,16 @@ export function HomeCapsuleRow({
   }, [initialSceneParam])
 
   const latestWatch = watchlistReady && watchlistEntries.length > 0 ? watchlistEntries[0] : null
+  // DS1204-C2d：相对时间 meta 自 HomeMicroStrip 恢复——只写该剧真实改进度的
+  // 时间；还没开始看（episode = 0）或 lastProgressAt 非法时不写，绝不渲染「—」。
+  const latestWatchProgress =
+    latestWatch &&
+    latestWatch.episode > 0 &&
+    typeof latestWatch.lastProgressAt === 'number' &&
+    Number.isFinite(latestWatch.lastProgressAt) &&
+    latestWatch.lastProgressAt > 0
+      ? formatRelativeTime(latestWatch.lastProgressAt)
+      : null
   const diyOptIn = useDramaHotlistOptIn()
   const inDramaCategoryContext =
     isDramaContextCategory(String(activeWorkspace ?? '')) ||
@@ -216,6 +227,7 @@ export function HomeCapsuleRow({
                 <Clapperboard className="h-4 w-4 text-amber-500 shrink-0" />
                 <span className="font-medium text-foreground">
                   {latestWatch ? `继续追《${latestWatch.title}》` : '今日短剧热榜'}
+                  {latestWatchProgress ? ` · ${latestWatchProgress}` : ''}
                 </span>
               </DropdownMenuItem>
             ) : null}

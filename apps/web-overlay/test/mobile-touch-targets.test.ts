@@ -366,9 +366,9 @@ describe('P1 #10 触控目标：对话框与浮层', () => {
     expect(count(src, 'min-h-11')).toBeGreaterThanOrEqual(4)
   })
 
-  it('home-hero-deck：配置/折叠/恢复/取消/保存 44px', () => {
-    const src = read('src/components/home-hero-deck.tsx')
-    expect(count(src, 'min-h-11')).toBeGreaterThanOrEqual(5)
+  it('widget-box-dialog：窗口操作按钮 44px（DS1204-C2b 自 home-hero-deck 改靶）', () => {
+    const src = read('src/components/home-windows/widget-box-dialog.tsx')
+    expect(count(src, 'min-h-11')).toBeGreaterThanOrEqual(3)
   })
 
   it('resurface-row：归档/删除 44px', () => {
@@ -376,10 +376,11 @@ describe('P1 #10 触控目标：对话框与浮层', () => {
     expect(count(src, 'min-h-11')).toBe(2)
   })
 
-  it('speed-dial-dock：芯片 44px 高，移出 × 44×44', () => {
-    const src = read('src/components/speed-dial-dock.tsx')
-    expect(src).toContain('px-2.5 py-2.5 rounded-xl border')
-    expect(src).toContain('relative z-20 flex h-11 w-11 items-center justify-center rounded-full')
+  it('home-quick-dock：模式触发器/站点芯片/展开全部 44px（DS1204-C2b 自 speed-dial-dock 改靶）', () => {
+    const src = read('src/components/home-quick-dock.tsx')
+    expect(count(src, 'min-h-11')).toBeGreaterThanOrEqual(3)
+    const dialog = read('src/components/home-windows/quick-dock-all-dialog.tsx')
+    expect(count(dialog, 'min-h-11')).toBe(3)
   })
 })
 

@@ -49,7 +49,6 @@ const UNKNOWN = argv.filter((a) => a !== "--json" && a !== "--update");
 /** 首次实测（2026-11-06）登记的 0 引用候选；新增项才判红。 */
 let BASELINE = [
   "apps/web-overlay/src/components/quick-access-tray.tsx",
-  "apps/web-overlay/src/components/theme-toggle.tsx",
   "apps/web-overlay/src/components/ui/search-input.tsx",
   "apps/web-overlay/src/lib/lazy-dnd.tsx",
   "apps/web-overlay/src/lib/session.ts",
@@ -78,10 +77,8 @@ let BASELINE = [
   // 它们不是"可随手删的死代码"，而是"等待决策的遗留实现"：
   // 要么把测试迁移到 HomeCapsuleRow 后删除，要么把组件重新接回。
   "apps/web-overlay/src/components/growth/homepage-banner-lazy.tsx",
-  "apps/web-overlay/src/components/home-frequent-visits.tsx",
   "apps/web-overlay/src/components/home-hero-deck.tsx",
   "apps/web-overlay/src/components/home-micro-strip.tsx",
-  "apps/web-overlay/src/components/home-recent-visits.tsx",
   "apps/web-overlay/src/components/home-today-more.tsx",
   "apps/web-overlay/src/components/speed-dial-dock.tsx",
   // home-announcement.ts 是 2026-11-21 我新增的通告条三态 store。
@@ -97,9 +94,6 @@ let BASELINE = [
   "apps/web-overlay/src/components/guangdong-zikao-signup-card.tsx",
   "apps/web-overlay/src/components/guokao-checklist-return-card.tsx",
   // --- 2026-11-26 回归登记（理由见 BASELINE_NOTES）---
-  "apps/web-overlay/src/app/admin/navigation/components/AddCategoryForm.tsx",
-  "apps/web-overlay/src/app/admin/navigation/components/AddItemForm.tsx",
-  "apps/web-overlay/src/registry/new-york/ui/toggle.tsx",
 ];
 
 /**
@@ -131,8 +125,6 @@ let BASELINE = [
  *     （最后一个注意与**活跃**的 lib/notification-badge.ts 区分：前者是组件、后者是工具）
  */
 let BASELINE_NOTES = {
-  "apps/web-overlay/src/components/theme-toggle.tsx":
-    "keep（D vendored 覆盖）：与 apps/web 镜像一致的组件，17c5d34e 为修 tsc 恢复",
   "apps/web-overlay/src/lib/lazy-dnd.tsx":
     "keep（A 别名目标）：package.json 把 @hello-pangea/dnd 指向本文件，构建期解析；另有 types/hello-pangea-dnd-deep.d.ts 与 test/lazy-dnd-guard.test.ts 依赖",
   "apps/web-overlay/src/registry/new-york/ui/chart.tsx":
@@ -192,12 +184,6 @@ let BASELINE_NOTES = {
   // 但后续提交删掉了那些引用方，于是又变回候选。三者都不是可随手删的死代码：
   // 两个 Form wrapper 有 test/admin-lazy-guard.test.ts 按源码路径读取（盲区 C），
   // toggle.tsx 是 registry vendored 组件（盲区 D，toggleVariants 导出契约）。
-  "apps/web-overlay/src/app/admin/navigation/components/AddCategoryForm.tsx":
-    "keep（C 守卫测试）：test/admin-lazy-guard.test.ts 按路径读本文件，断言同路径 dynamic 包装且不引 react-hook-form/zod；删除先让守卫变红（2026-11-26 复核）",
-  "apps/web-overlay/src/app/admin/navigation/components/AddItemForm.tsx":
-    "keep（C 守卫测试）：同上 admin-lazy-guard.test.ts 断言 dynamic 包装与表单库不进首屏；删除先让守卫变红（2026-11-26 复核）",
-  "apps/web-overlay/src/registry/new-york/ui/toggle.tsx":
-    "keep（D vendored 覆盖）：registry primitive，导出 Toggle/toggleVariants；引用方 toggle-group.tsx 在后续清理中不再 import，但删本文件会让 vendored 重建与 tsc 回归（2026-11-26 复核）",
 };
 
 // ---------- 形状校验（退出码 2） ----------

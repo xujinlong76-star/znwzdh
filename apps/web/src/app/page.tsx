@@ -11,7 +11,7 @@ import { collectDramaSites, countCategorySites } from "@/lib/drama-sites";
 import { getFirstDramaPoster } from "@/lib/server/cinema-media";
 import type { CinemaInitialData } from "@/components/home-drama-cinema";
 import { getFileContent } from "@/lib/github";
-import { loadNavigationCatalog } from "@/lib/navigation-catalog-read";
+import { loadNavigationCatalog, repairCatalogWithDoc } from "@/lib/navigation-catalog-read";
 import { configuredSiteOrigin } from "@/lib/seo/origin";
 import { webSiteLd, organizationLd } from "@/lib/seo/json-ld";
 import { JsonLd } from "@/components/json-ld";
@@ -69,14 +69,18 @@ const getData = cache(async () => {
   // 拼装树在渲染字段上与整包逐字等值（见 navigation-catalog-read.test.ts）。
   // 校验不过时 loadNavigationCatalog 自动回落整包读（degraded），永不比现状差。
   // 回滚位：NAVHUB_NAVIGATION_READ_MODE=doc。
+  // 分片缺根修复：中枢库种子只在建库时跑，权威树后加的根（如短剧）不会自动
+  // 进库、分片里也没有，侧边栏与首页目录会缺它；repairCatalogWithDoc 只在
+  // 缺根时读整包补回，齐备时不碰整包。
   const [navigationLoad, siteRaw] = await Promise.all([
     loadNavigationCatalog(),
     getFileContent(SITE_PATH),
   ]);
+  const repaired = await repairCatalogWithDoc(navigationLoad);
   // F3（SPEC §3.1）：`degraded` 只在这里并入返回对象，不改 data-loader 的返回类型
   // （避免一个布尔值引发下游连锁改签名）；其余 `getData()` 调用点只解构 `siteData`，
   // 多出的字段对它们无影响。
-  return { ...getProcessedData(navigationLoad.data as never, siteRaw as never), degraded: navigationLoad.degraded };
+  return { ...getProcessedData(repaired.data as never, siteRaw as never), degraded: repaired.degraded };
 });
 
 /**

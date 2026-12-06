@@ -221,7 +221,7 @@ export const vaultRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
    * 服务端只存密文 envelope，不解析、不解密；解密在换设备端用口令/
    * 恢复密钥路径完成。
    */
-  app.get("/api/vault/import-sync", async (req, reply) => {
+  app.get("/api/vault/import-sync", { config: { scope: "public" } }, async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
     if (!rawIdentity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
     if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }

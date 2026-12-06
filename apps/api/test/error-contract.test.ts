@@ -149,7 +149,8 @@ describe("代表性路由：统一包络（B1 真实请求）", () => {
     expect(body.message).toBe("参数无效");
     expect(typeof body.requestId).toBe("string");
     expect(body.requestId.length).toBeGreaterThan(0);
-    expect(body.retryable).toBeUndefined();
+    // DS1204-B4 归一化后 retryable 恒在场并按状态码推导：400 不值得重试
+    expect(body.retryable).toBe(false);
   });
 
   it("401：未登录问收藏 → UNAUTHORIZED + 人话 message", async () => {

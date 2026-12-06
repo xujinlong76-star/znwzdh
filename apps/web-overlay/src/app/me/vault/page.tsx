@@ -71,6 +71,7 @@ function envelopeVersionLabel(payload: string | undefined): string {
   return version === null ? '—' : `v${version}`
 }
 
+/**
  * 云端金库页：查看加密备份记录，可删除整库。
  *
  * 数据来源：fetchCloudVault（按浏览器身份取云端金库）。

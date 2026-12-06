@@ -22,6 +22,7 @@ import { join } from "node:path";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
+import { resetLoginFailureStateForTests } from "../src/auth-better.ts";
 import type { MailMessage, MailResult, MailTransport } from "@navhub/ai";
 
 const base = (dir: string) => ({
@@ -136,16 +137,21 @@ describe("登录锁定 429：统一包络 + 真实剩余锁定时长", () => {
     app.inject({ method: "POST", url, payload: payload as never });
 
   it("连续失败 5 次后锁定：429 走包络，Retry-After 与 quota 是真实剩余锁定时长", async () => {
-    await post("/api/account/register", {
+    // 登录已迁 better-auth（/api/account/login 已下线）：播种走站内注册同款
+    // 双写路径并标记邮箱已验证，锁定计数在 verify 回调（R43）。
+    resetLoginFailureStateForTests();
+    const created = await ctx.repo.createUserWithPassword({
       username: "b9locky",
       email: "b9locky@example.com",
       password: "S3cret-Passw0rd!",
     });
+    expect(created.ok).toBe(true);
+    expect(await ctx.repo.setUserEmailVerified((created as { user: { id: string } }).user.id)).toBe(true);
     for (let i = 0; i < 5; i++) {
-      expect((await post("/api/account/login", { identifier: "b9locky@example.com", password: "wrong" })).statusCode).toBe(401);
+      expect((await post("/api/auth/sign-in/email", { email: "b9locky@example.com", password: "wrong" })).statusCode).toBe(401);
     }
-    const locked = await post("/api/account/login", {
-      identifier: "b9locky@example.com",
+    const locked = await post("/api/auth/sign-in/email", {
+      email: "b9locky@example.com",
       password: "S3cret-Passw0rd!",
     });
     expect(locked.statusCode).toBe(429);

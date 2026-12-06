@@ -186,6 +186,9 @@ describe("导入体检分档（2026-11-30 commit 2：死链/疑似/慢/反爬/�
     expect(IMPORT_HEALTH_BUCKET_META.ok.label).toBe("可访问");
     expect(IMPORT_HEALTH_BUCKET_META.dead.className).toContain("bg-destructive/15");
     expect(IMPORT_HEALTH_BUCKET_META.dead.className).toContain("text-destructive-text");
+  });
+});
+
 describe("主卡片徽标收敛（2026-11-30 P1 数据卫生）", () => {
   const CHECKED = 1792581464978;
   const stateOf = (health: Parameters<typeof siteHealthState>[0]) => siteHealthState(health);

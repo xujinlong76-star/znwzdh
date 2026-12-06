@@ -12,6 +12,7 @@
 DELETE /api/sites/{id} | 删除站点；由 sites CRUD 路由用例覆盖，本文件删除会让 health/stats 计数漂移
 POST /api/sites/bulk | 批量导入；由 sites 导入用例覆盖，会改变本文件站点总数
 POST /api/sites/batch | 批量操作（改状态/类目）；由 sites 批量用例覆盖，会改变列表断言
+POST /api/sites/decision-batch | 批量决策信号（计算型，只读可见站点）；由 site-decision-batch.test.ts 覆盖真实响应与可见性过滤，本文件不重复构造决策前置数据
 POST /api/trash/{id}/restore | 回收站恢复；依赖「先删除站点」的前置状态，在 trash 用例覆盖
 DELETE /api/trash/{id} | 回收站彻底清除；破坏性且依赖前置状态，在 trash 用例覆盖
 POST /api/admin/maintenance/checkpoint | 运维动作（WAL 检查点），契约测试不触碰存储引擎

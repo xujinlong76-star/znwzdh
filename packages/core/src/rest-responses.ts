@@ -2330,6 +2330,32 @@ export const MaintenanceActionResult = z.looseObject({
   logSize: z.number().optional(),
 });
 
+/**
+ * GET /api/admin/maintenance/backups：定时全量备份状态回执。
+ * verified 是请求时现场复核（文件在且 sha256 与 manifest 一致），不是登记结论。
+ */
+export const AdminMaintenanceBackupsResponse = z.looseObject({
+  dir: z.string(),
+  dialect: z.enum(["sqlite", "pg"]),
+  effectiveIntervalMs: z.number(),
+  keepDaily: z.number(),
+  keepWeekly: z.number(),
+  backups: z.array(
+    z.looseObject({
+      file: z.string(),
+      createdAt: z.number(),
+      sizeBytes: z.number(),
+      sha256: z.string(),
+      integrity: z.string(),
+      sites: z.number().optional(),
+      verified: z.boolean(),
+      verifyReason: z.string().optional(),
+    }),
+  ),
+  lastBackupAt: z.number().nullable(),
+  warnings: z.array(z.string()),
+});
+
 /* ------------------------------------------------------------------ *
  * 链接巡检后台（A10）：坏站清单与可见性处置回执
  * ------------------------------------------------------------------ */
@@ -2863,6 +2889,8 @@ export const ImportVaultSyncGetResponse = z.looseObject({
   revision: z.number().int().describe("同步 revision（后端乐观并发计数，与信封版本是两回事）"),
   envelopeVersion: z.number().int().describe("信封版本（v2 = 2）"),
   updatedAt: z.number().int(),
+});
+
 /** 快讯单条结构（W355） */
 export const NewsItemSchema = z.object({
   id: z.string(),
@@ -2899,8 +2927,7 @@ export const NewsReviewResponse = z.object({
   note: z.string().optional(),
 });
 
-export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
-  /**
+/**
  * better-auth 会话读取（GET /api/auth-nh/session，DS1204-B9 补绑）：
  * 已登录返回 {session, user}，未登录走 401 错误包络（不在本契约内）。
  * 字段由 better-auth 决定，只钉死前端消费的核心字段，其余 loose 透传。
@@ -2919,7 +2946,8 @@ export const AuthSessionResponse = z.looseObject({
   }),
 });
 
-"GET /api/auth-nh/session": { schema: AuthSessionResponse, name: "AuthSessionResponse" },
+export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
+  "GET /api/auth-nh/session": { schema: AuthSessionResponse, name: "AuthSessionResponse" },
 "GET /api/health": { schema: HealthResponse, name: "HealthResponse" },
   "GET /api/search": { schema: SearchResponse, name: "SearchResponse" },
   // POST 与 GET 共用同一处理器，必须共用同一份契约，否则两边会各自漂移
@@ -3148,6 +3176,7 @@ export const AuthSessionResponse = z.looseObject({
 
   /* 运维/存储管理面 */
   "GET /api/admin/maintenance/status": { schema: MaintenanceStatusResponse, name: "MaintenanceStatusResponse" },
+  "GET /api/admin/maintenance/backups": { schema: AdminMaintenanceBackupsResponse, name: "AdminMaintenanceBackupsResponse" },
   "GET /api/admin/link-health": { schema: LinkHealthOverviewResponse, name: "LinkHealthOverviewResponse" },
   "POST /api/admin/link-health/visibility": { schema: LinkHealthVisibilityResponse, name: "LinkHealthVisibilityResponse" },
   "POST /api/admin/maintenance/checkpoint": { schema: MaintenanceActionResult, name: "MaintenanceActionResult" },
@@ -3238,7 +3267,6 @@ export const AuthSessionResponse = z.looseObject({
   "POST /api/account/resend-verification": { schema: OkMessageResponse, name: "OkMessageResponse" },
   "POST /api/account/forgot-password": { schema: OkMessageResponse, name: "OkMessageResponse" },
   "POST /api/account/reset-password": { schema: OkMessageResponse, name: "OkMessageResponse" },
-  "POST /api/account/login": { schema: AccountLoginResponse, name: "AccountLoginResponse" },
   // 导入 E2EE 加密信封同步（commit 6 Step 4）：成功回执固定四字段
   "POST /api/vault/import-sync": { schema: ImportVaultSyncResponse, name: "ImportVaultSyncResponse" },
   "GET /api/vault/import-sync": { schema: ImportVaultSyncGetResponse, name: "ImportVaultSyncGetResponse" },

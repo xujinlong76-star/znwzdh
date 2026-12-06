@@ -392,6 +392,9 @@ describe('Step 4 加密上锁（commit 6）', () => {
     expect(IMPORTER).toContain('确认导入')
     expect(IMPORTER).toContain('跳过加密上锁')
     expect(IMPORTER).toContain('已跳过加密上锁：本次只做本地导入，云端不存信封。')
+  })
+})
+
 describe('Step 4 缺分类预检（深扫 P2-1）', () => {
   it('确认前就标出缺分类的公共投稿条目：预检判定与 submitViaReview 的跳过条件同源', () => {
     // 预检 memo：按冻结清单的公共条目 join staging 行，查不到 categoryId 即列出

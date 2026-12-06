@@ -3342,6 +3342,31 @@ export interface MaintenanceStatusResponse {
 }
 
 /**
+ * GET /api/admin/maintenance/backups
+ */
+export interface AdminMaintenanceBackupsResponse {
+  dir: string;
+  dialect: "sqlite" | "pg";
+  effectiveIntervalMs: number;
+  keepDaily: number;
+  keepWeekly: number;
+  backups: {
+    file: string;
+    createdAt: number;
+    sizeBytes: number;
+    sha256: string;
+    integrity: string;
+    sites?: number;
+    verified: boolean;
+    verifyReason?: string;
+    [key: string]: unknown;
+  }[];
+  lastBackupAt: number | null;
+  warnings: string[];
+  [key: string]: unknown;
+}
+
+/**
  * GET /api/admin/link-health
  */
 export interface LinkHealthOverviewResponse {
@@ -4051,6 +4076,54 @@ export interface OkMessageResponse {
 }
 
 /**
+ * POST /api/vault/import-sync
+ */
+export interface ImportVaultSyncResponse {
+  ok: true;
+  revision: number;
+  updatedAt: number;
+  envelopeVersion: number;
+  [key: string]: unknown;
+}
+
+/**
+ * GET /api/vault/import-sync
+ */
+export interface ImportVaultSyncGetResponse {
+  ok: true;
+  envelope: {
+    version: 2;
+    cipherTextBase64: string;
+    ivHex: string;
+    itemCount: number;
+    updatedAt: number;
+    dekAlg: "AES-256-GCM";
+    kdf: {
+      name: "PBKDF2";
+      hash: "SHA-256";
+      iterations: number;
+    };
+    wrappedDek: {
+      password: {
+        saltHex: string;
+        ivHex: string;
+        cipherTextBase64: string;
+      };
+      recovery: {
+        saltHex: string;
+        ivHex: string;
+        cipherTextBase64: string;
+      };
+    };
+    [key: string]: unknown;
+  };
+  revision: number;
+  envelopeVersion: number;
+  updatedAt: number;
+  [key: string]: unknown;
+}
+
+/**
  * GET /api/news
  */
 export interface NewsListResponse {
@@ -4125,54 +4198,6 @@ export interface NewsReviewResponse {
   note?: string;
 }
 
-/**
- * POST /api/vault/import-sync
- */
-export interface ImportVaultSyncResponse {
-  ok: true;
-  revision: number;
-  updatedAt: number;
-  envelopeVersion: number;
-  [key: string]: unknown;
-}
-
-/**
- * GET /api/vault/import-sync
- */
-export interface ImportVaultSyncGetResponse {
-  ok: true;
-  envelope: {
-    version: 2;
-    cipherTextBase64: string;
-    ivHex: string;
-    itemCount: number;
-    updatedAt: number;
-    dekAlg: "AES-256-GCM";
-    kdf: {
-      name: "PBKDF2";
-      hash: "SHA-256";
-      iterations: number;
-    };
-    wrappedDek: {
-      password: {
-        saltHex: string;
-        ivHex: string;
-        cipherTextBase64: string;
-      };
-      recovery: {
-        saltHex: string;
-        ivHex: string;
-        cipherTextBase64: string;
-      };
-    };
-    [key: string]: unknown;
-  };
-  revision: number;
-  envelopeVersion: number;
-  updatedAt: number;
-  [key: string]: unknown;
-}
-
 /** 路由键 -> 响应类型（前端按端点取类型，避免自己再抄一份接口） */
 export interface RestContractRoutes {
   "DELETE /api/admin/client-errors": OkResponse;
@@ -4209,6 +4234,7 @@ export interface RestContractRoutes {
   "DELETE /api/workspaces/{id}/members/{userId}": WorkspaceMembersResponse;
   "GET /api/admin/ai/prices": AdminAiPricesResponse;
   "GET /api/admin/link-health": LinkHealthOverviewResponse;
+  "GET /api/admin/maintenance/backups": AdminMaintenanceBackupsResponse;
   "GET /api/admin/maintenance/status": MaintenanceStatusResponse;
   "GET /api/admin/notifications": NotificationListResponse;
   "GET /api/admin/notifications/deliveries": NotificationDeliveryListResponse;

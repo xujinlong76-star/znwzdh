@@ -11,12 +11,8 @@
 # AI 生成与 provider 探测、插件治理动态报告、站点智能与运维统计。
 
 # —— 协议/流式：响应不是单个 JSON 文档，或载荷由传输协议决定 ——
-# DS1204-B9：better-auth 通配处理器（/api/auth/* 五方法），响应形状随子路径变化
-# （sign-in/sign-up/sign-out/verify-email…），由第三方库决定，无法用单份 JSON schema 承诺
-DELETE /api/auth/* | better-auth 通配处理器：响应形状随子路径变化，由第三方库决定
-PATCH /api/auth/* | better-auth 通配处理器：响应形状随子路径变化，由第三方库决定
-POST /api/auth/* | better-auth 通配处理器：响应形状随子路径变化，由第三方库决定
-PUT /api/auth/* | better-auth 通配处理器：响应形状随子路径变化，由第三方库决定
+# DS1204-B9：better-auth 通配处理器（/api/auth/* 五方法合并登记）不在写路由枚举内，
+# 响应形状随子路径变化由第三方库决定，无法用单份 JSON schema 承诺；覆盖见 auth-better-http.test.ts
 DELETE /api/crdt/sync | CRDT 同步协议：清空回执是客户端文档树合并结果，形状由 Yjs/CRDT 载荷决定
 POST /api/admin/crawl/moderation-gold-cases/claim | 认领回执含分配状态与认领人信息，随并发认领结果变化，待补 schema
 POST /api/admin/crawl/moderation-gold-cases/from-candidate/{id} | 由候选建金标的回执逐字段回显，待补 schema

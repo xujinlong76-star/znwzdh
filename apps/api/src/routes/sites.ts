@@ -19,7 +19,7 @@ import {
 } from "@navhub/core";
 import { enrichUrl } from "@navhub/ai";
 import { indexSite, indexSitesBatch } from "../index-site.ts";
-import { enrichLlmOf, resolveLlm } from "../llm-config.ts";
+import { enrichLlmOf, llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { callLlm, createEnrichUsageCallback } from "../llm-usage.ts";
 import { reserveLlmQuota, settleLlmQuota, replyQuotaBlocked } from "../llm-quota.ts";
 import { selectEnrichmentFields } from "../enrich-fields.ts";
@@ -966,8 +966,34 @@ ${peerContext}
         .map((it) => `ID=${it.id} | 标题=${it.title} | URL=${it.url}${it.folder ? ` | 原文件夹=${it.folder}` : ""}`)
         .join("\n");
 
+      /** 本地规则兜底：只在命中时给分类，不编造简介或置信度。 */
+      const classifyLocally = () => items.map((it) => {
+        const title = it.title.toLowerCase();
+        const folder = it.folder.toLowerCase();
+        const text = `${title} ${it.url.toLowerCase()} ${folder}`;
+        let bestSlug = "";
+        let bestScore = 0;
+        for (const [slug, label] of validSlugs.entries()) {
+          const labelLc = label.toLowerCase();
+          let score = 0;
+          if (folder && folder === labelLc) score += 5;
+          if (labelLc.length >= 2 && (title.includes(labelLc) || folder.includes(labelLc))) score += 3;
+          for (const token of slug.toLowerCase().split(/[-_]+/)) {
+            if (token.length >= 3 && text.includes(token)) score += 2;
+          }
+          if (score > bestScore) { bestScore = score; bestSlug = slug; }
+        }
+        const confidence = bestScore >= 5 ? "high" : bestScore >= 3 ? "medium" : "none";
+        return { id: it.id, categorySlug: confidence === "none" ? "" : bestSlug, description: "", tags: [] as string[], source: "local" as const, confidence };
+      });
+      const localFallback = (reason: string) => {
+        req.log.warn({ reason }, "AI 批量书签归类不可用，走本地规则兜底");
+        return { ok: true, success: true, results: classifyLocally(), model: "local-rules", fallback: true, latencyMs: 0 };
+      };
+
       const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
       const llm = await resolveLlm(ctx, identity);
+      if (!llmProviderReadyAny(llm)) return localFallback("llm_not_ready");
       const quota = await reserveLlmQuota(ctx, identity, { source: llm.source, estimatedTokens: 2048 });
       if (!quota.ok) return replyQuotaBlocked(reply, quota.error);
 
@@ -1037,15 +1063,25 @@ ${bookmarkLines}
           })
           .filter((r) => r.id);
 
+        const localById = new Map(classifyLocally().map((r) => [r.id, r]));
+        let usedLocal = false;
+        const merged = items.map((it) => {
+          const ai = normalized.find((r) => r.id === it.id);
+          if (ai && ai.categorySlug) return { ...ai, source: "ai" as const };
+          const local = localById.get(it.id)!;
+          usedLocal = true;
+          return ai ? { ...local, description: ai.description || local.description, tags: ai.tags.length > 0 ? ai.tags : local.tags } : local;
+        });
         return {
           ok: true,
-          results: normalized,
+          success: true,
+          results: merged,
           model: res.model,
+          ...(usedLocal ? { fallback: true } : {}),
           latencyMs: res.latencyMs,
         };
       } catch (err) {
-        req.log.warn({ err: String(err) }, "AI 批量书签归类失败");
-        return sendError(reply, 502, undefined, "AI 批量归类暂时不可用，已保留本地智能规则匹配结果", err instanceof Error ? err.message : String(err));
+        return localFallback(err instanceof Error ? err.message : String(err));
       } finally {
         await settleLlmQuota(ctx, quota.hold);
       }

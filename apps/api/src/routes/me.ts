@@ -621,7 +621,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         pluginStars: z
           .array(
             z.object({
-              slug: z.string().trim().min(1).max(160),
+              slug: z.string().trim().min(1).max(160).nullable().optional(),
               starredAt: z.number().optional(),
             }),
           )
@@ -630,7 +630,8 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         pluginReviews: z
           .array(
             z.object({
-              slug: z.string().trim().min(1).max(160),
+              slug: z.string().trim().min(1).max(160).nullable().optional(),
+              pluginSlug: z.string().trim().min(1).max(160).nullable().optional(),
               rating: z.number().int().min(1).max(5),
               title: z.string().max(100).nullable().optional(),
               content: z.string().max(1000).nullable().optional(),
@@ -805,6 +806,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       let starsSkippedDuplicate = 0;
       let starsSkippedMissing = 0;
       for (const star of parsed.data.pluginStars ?? []) {
+        if (!star.slug) { starsSkippedMissing += 1; continue; }
         const state = await ctx.repo.isPluginStarredBySlug(star.slug, canonical);
         if (state === null) {
           starsSkippedMissing += 1;
@@ -823,8 +825,10 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       let reviewsSkippedNotInstalled = 0;
       let reviewsSkippedInvalid = 0;
       for (const review of parsed.data.pluginReviews ?? []) {
+        const reviewSlug = review.slug ?? review.pluginSlug ?? "";
+        if (!reviewSlug) { reviewsSkippedMissing += 1; continue; }
         try {
-          await ctx.repo.createPluginReview(review.slug, canonical, {
+          await ctx.repo.createPluginReview(reviewSlug, canonical, {
             rating: review.rating,
             title: review.title ?? null,
             content: review.content ?? null,

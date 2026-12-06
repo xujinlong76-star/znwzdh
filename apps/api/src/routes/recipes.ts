@@ -31,7 +31,7 @@ import {
 import { buildWaybackSaveUrl, buildWaybackSnapshotUrl, normalizeTargetUrl, parseWaybackAvailabilityResponse, type WaybackSnapshotInfo } from "@navhub/core";
 import { guardedFetch } from "@navhub/ai";
 import { indexSite } from "../index-site.ts";
-import { resolveLlm } from "../llm-config.ts";
+import { llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { callLlm } from "../llm-usage.ts";
 import { replyQuotaBlocked, reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
 import type { AppContext } from "../context.ts";
@@ -202,7 +202,7 @@ export const recipeRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     // 当查询长度 >= 2 且配置了有效 AI 密钥时，结合馆藏检索动态合成场景工作流配方
     const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
     const llm = await resolveLlm(ctx, identity);
-    if (q.length < 2 || !llm.provider.apiKey) {
+    if (q.length < 2 || !llmProviderReadyAny(llm)) {
       return { item: null, items: [] };
     }
 
@@ -395,7 +395,7 @@ ${candidateContext}
       const llm = await resolveLlm(ctx, identity);
       // P2-5 第 3 步：无 Key 不再回空，改为回结构化对照表本身（不调模型，
       // 不读 LLM 缓存——结构化表是纯函数，现场算即可）。
-      if (!llm.provider.apiKey) {
+      if (!llmProviderReadyAny(llm)) {
         // 分类标题由路由查库传入（core 不查库）：有标题显示标题，查无标题
         // 的分类在结构化表里标“未验证”，不显示原始 categoryId。
         const categories = await ctx.repo.listCategories();
@@ -775,7 +775,7 @@ ${candidateContext}
 
       const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
       const llm = await resolveLlm(ctx, identity);
-      if (!llm.provider.apiKey) {
+      if (!llmProviderReadyAny(llm)) {
         return sendError(reply, 503, undefined, "AI 服务尚未就绪");
       }
 
@@ -957,7 +957,7 @@ ${candidateContext}
 
       const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
       const llm = await resolveLlm(ctx, identity);
-      if (!llm.provider.apiKey) {
+      if (!llmProviderReadyAny(llm)) {
         return sendError(reply, 503, undefined, "AI 服务尚未就绪");
       }
 

@@ -472,7 +472,6 @@ export function GrowthPanel({ IdlePlayground }: { IdlePlayground: IdlePlayground
                 }
               />
             </div>
-          </div>
 
       {profile.pendingNotices.length > 0 && (
         <ul className="space-y-2" aria-label="成长提醒">

@@ -1873,6 +1873,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       if (e.key === ' ' && showResults && !aiMode && !similarMode && activeIndex >= 0 && navItems.length > 0) {
         e.preventDefault()
         setPreviewOpen((prev) => !prev)
+      }
       // 早按回车兜底（搜索 Enter 早按复现，2026-12-01）：默认模式的 Enter
       // 在 `if (!showResults) return` 门之前处理，且只在「结果未就绪」时接管。
       // 根因有二：①每次键入后查询 effect 立即清空 hits、再等 200ms 防抖才发

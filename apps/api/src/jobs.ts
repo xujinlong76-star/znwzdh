@@ -1055,12 +1055,12 @@ export class JobRunner {
     let processed = 0;
     for (let i = 0; i < this.maxPerTick; i++) {
       // 心跳已发现锁丢失：停止认领，避免与合法新持有者双跑
-      if (this.lockLost || !this.lockHeld) break;
+      if (this.stopping || this.lockLost || !this.lockHeld) break;
       const job = await this.ctx.repo.claimNextJob({ deferKinds: DEFERRED_KINDS });
       if (!job) break;
       // claim 是异步的：等待期间锁可能已被夺走。认领成功后要再检查一次，
       // 不能把已经失去执行资格的 Runner 放进 handler。
-      if (!this.hasLock()) {
+      if (this.stopping || !this.hasLock()) {
         await this.returnClaimedJob(job);
         break;
       }
@@ -1091,7 +1091,7 @@ export class JobRunner {
       for (let i = 0; i < count; i++) {
         workers.push(
           (async () => {
-            while (!this.lockLost && this.lockHeld) {
+            while (!this.stopping && !this.lockLost && this.lockHeld) {
               if (remaining <= 0) break;
               remaining -= 1;
               const job = await this.ctx.repo.claimNextJob({ kinds: [kind] });
@@ -1100,7 +1100,7 @@ export class JobRunner {
                 remaining += 1;
                 break;
               }
-              if (!this.hasLock()) {
+              if (this.stopping || !this.hasLock()) {
                 await this.returnClaimedJob(job);
                 break;
               }

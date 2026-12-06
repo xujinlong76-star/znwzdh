@@ -100,6 +100,15 @@ export const JobPayloadSchemas = {
     })
     .strict(),
 
+  scheduled_backup: z
+    .object({
+      // 备份目录覆盖：缺省走 NAVHUB_BACKUP_DIR → 库文件同目录 backups/
+      dir: z.string().min(1).max(4096).optional(),
+      keepDaily: z.number().int().min(0).max(365).optional(),
+      keepWeekly: z.number().int().min(0).max(260).optional(),
+    })
+    .strict(),
+
   hotlist_refresh: z.object({}).strict(),
 
   daily_brief: z.object({}).strict(),

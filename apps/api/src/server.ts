@@ -27,7 +27,7 @@ import { INTERNAL_TOKEN_HEADER, isInternalTraffic } from "./internal-traffic.ts"
 import { buildOpenApiDoc, renderDocsHtml, type RouteEntry } from "./openapi.ts";
 import { installOutboundObserver, recordHttpMetric } from "./metrics.ts";
 import { invalidateSnapshotCache } from "./storage.ts";
-import { buildErrorEnvelope, isRetryableStatus } from "./error-envelope.ts";
+import { buildErrorEnvelope, isRetryableStatus, sendError } from "./error-envelope.ts";
 import {
   ANONYMOUS_IDENTITY,
   OPEN_MODE_SCOPES,
@@ -752,7 +752,7 @@ export async function buildServer(ctx: AppContext) {
               .catch(() => {
                 // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
               });
-            reply.code(403).send({ error: PERSONAL_WRITE_DENIED_MESSAGE });
+            reply.send(sendError(reply, 403, undefined, PERSONAL_WRITE_DENIED_MESSAGE));
             return;
           }
           void ctx.repo.touchApiToken(openRecord.id).catch(() => {
@@ -807,7 +807,7 @@ export async function buildServer(ctx: AppContext) {
       // public 路由匿名放行（开放模式行为不变；鉴权模式下持票挂载见下）
       if (required === "public") return;
       void auditAuthFailure("auth.missing_token", "缺少 Bearer token，要求 " + required);
-      return reply.code(401).send({ error: "缺少 Bearer token（该路由要求 " + required + " 权限）" });
+      return reply.send(sendError(reply, 401, undefined, "缺少 Bearer token（该路由要求 " + required + " 权限）"));
     }
 
     // 引导 token / 管理端凭据：内存比对，视同 admin。
@@ -833,13 +833,13 @@ export async function buildServer(ctx: AppContext) {
       // 身份路由仍会被 identityAllowed 拦下）；管理面保持 401 + 审计。
       if (required === "public") return;
       void auditAuthFailure("auth.invalid_token", "token 无效 / 已过期 / 已吊销");
-      return reply.code(401).send({ error: "token 无效或已过期" });
+      return reply.send(sendError(reply, 401, undefined, "token 无效或已过期"));
     }
     const tokenScopes = parseScopes(Array.isArray(record.scopes) ? record.scopes.join(",") : String(record.scopes ?? ""));
     // public 路由不做 scope 门槛：任意有效 token 挂载身份（供 identityAllowed 区分匿名与持票用户）
     if (required !== "public" && !scopeSatisfies(tokenScopes, required)) {
       void auditAuthFailure("auth.scope_denied", "需要 " + required + "，当前 " + tokenScopes.join(","), record.id);
-      return reply.code(403).send({ error: "token 的 scope 不足以执行该操作（需要 " + required + "，当前 " + tokenScopes.join(",") + "）" });
+      return reply.send(sendError(reply, 403, undefined, "token 的 scope 不足以执行该操作（需要 " + required + "，当前 " + tokenScopes.join(",") + "）"));
     }
 
     // 鉴权通过：写入真实身份，审计从这一刻起记录「谁」而不是笼统的 "api"
@@ -870,9 +870,7 @@ export async function buildServer(ctx: AppContext) {
         "个人令牌不得触达实例级写面：" + req.url,
         record.id,
       );
-      return reply.code(403).send({
-        error: PERSONAL_WRITE_DENIED_MESSAGE,
-      });
+      return reply.send(sendError(reply, 403, undefined, PERSONAL_WRITE_DENIED_MESSAGE));
     }
 
     void ctx.repo.touchApiToken(record.id).catch(() => {
@@ -915,7 +913,7 @@ export async function buildServer(ctx: AppContext) {
     });
     req.identitySignature = verdict;
     if (!verdict.ok) {
-      return reply.code(401).send({ error: "身份签名缺失或无效" });
+      return reply.send(sendError(reply, 401, undefined, "身份签名缺失或无效"));
     }
   });
 

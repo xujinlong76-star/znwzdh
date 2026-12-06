@@ -36,6 +36,7 @@ import { callLlm } from "../llm-usage.ts";
 import { replyQuotaBlocked, reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
 import type { AppContext } from "../context.ts";
 import { identityTrusted, requestIdentityOf, safeJsonParse } from "./shared.ts";
+import { sendError } from "../error-envelope.ts";
 
 /** 动态配方候选（与 /api/ai/find 同一立场：模型只能在站内候选里挑） */
 interface RecipeCandidate {
@@ -488,8 +489,7 @@ ${candidateContext}
     const from = String(q.from ?? q.start ?? "").trim();
     const to = String(q.to ?? q.target ?? "").trim();
     if (!from || !to) {
-      reply.code(400);
-      return { ok: false, error: "需要指定 from (或 start) 与 to (或 target) 查询参数" };
+      return sendError(reply, 400, undefined, "需要指定 from (或 start) 与 to (或 target) 查询参数");
     }
     const pathResult = findShortestTechPath(from, to, PRESET_TECH_GRAPH);
     return { ok: true, result: pathResult, path: pathResult };
@@ -539,7 +539,7 @@ ${candidateContext}
   app.post("/api/sites/:id/heal", { config: { scope: "write" } }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const site = await ctx.repo.getSite(id);
-    if (!site) { reply.code(404); return { error: "站点不存在" }; }
+    if (!site) { return sendError(reply, 404, undefined, "站点不存在"); }
 
     const peers = await ctx.repo.listSites({ categoryId: site.categoryId, status: "active", limit: 20 });
     const report = runAutonomousHealing({
@@ -574,8 +574,7 @@ ${candidateContext}
     const { id } = req.params as { id: string };
     const site = await ctx.repo.getSite(id);
     if (!site) {
-      reply.code(404);
-      return { ok: false, error: "站点不存在" };
+      return sendError(reply, 404, undefined, "站点不存在");
     }
     const cleanUrl = normalizeTargetUrl(site.url);
     let snapshot: WaybackSnapshotInfo = { available: false };
@@ -607,8 +606,7 @@ ${candidateContext}
     const { id } = req.params as { id: string };
     const site = await ctx.repo.getSite(id);
     if (!site) {
-      reply.code(404);
-      return { ok: false, error: "站点不存在" };
+      return sendError(reply, 404, undefined, "站点不存在");
     }
     const body = z.object({
       replaceUrl: z.boolean().default(true),
@@ -688,8 +686,7 @@ ${candidateContext}
     }).safeParse(req.body ?? {});
 
     if (!body.success) {
-      reply.code(400);
-      return { error: "参数无效", detail: body.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", body.error.issues);
     }
 
     let sitesToCluster: Array<{ id: string; title: string; url: string; tags: string[] }> = [];
@@ -760,8 +757,7 @@ ${candidateContext}
       }).safeParse(req.body ?? {});
 
       if (!body.success) {
-        reply.code(400);
-        return { error: "参数无效", detail: body.error.issues };
+        return sendError(reply, 400, undefined, "参数无效", body.error.issues);
       }
 
       const { recipeTitle, targetGoal, layers } = body.data;
@@ -780,8 +776,7 @@ ${candidateContext}
       const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
       const llm = await resolveLlm(ctx, identity);
       if (!llm.provider.apiKey) {
-        reply.code(503);
-        return { ok: false, error: "AI 服务尚未就绪" };
+        return sendError(reply, 503, undefined, "AI 服务尚未就绪");
       }
 
       const toolSummary = layers
@@ -848,8 +843,7 @@ ${toolSummary}
         }
 
         if (!parsed || typeof parsed !== "object") {
-          reply.code(502);
-          return { ok: false, error: "AI 输出格式异常" };
+          return sendError(reply, 502, undefined, "AI 输出格式异常");
         }
 
         const result = {
@@ -868,8 +862,7 @@ ${toolSummary}
         dynamicScaffoldCache.set(cacheKey, result);
         return { ok: true, cached: false, ...result };
       } catch (err: any) {
-        reply.code(500);
-        return { ok: false, error: "生成实战脚手架失败: " + (err?.message || String(err)) };
+        return sendError(reply, 500, undefined, "生成实战脚手架失败: " + (err?.message || String(err)));
       } finally {
         await settleLlmQuota(ctx, quota.hold);
       }
@@ -965,8 +958,7 @@ ${candidateContext}
       const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
       const llm = await resolveLlm(ctx, identity);
       if (!llm.provider.apiKey) {
-        reply.code(503);
-        return { ok: false, error: "AI 服务尚未就绪" };
+        return sendError(reply, 503, undefined, "AI 服务尚未就绪");
       }
 
       const quota = await reserveLlmQuota(ctx, identity, { source: llm.source });
@@ -1055,8 +1047,7 @@ ${candidateContext}
         actionIntentCache.set(cacheKey, result);
         return { ok: true, cached: false, ...result };
       } catch (err: any) {
-        reply.code(500);
-        return { ok: false, error: "意图解析失败: " + (err?.message || String(err)) };
+        return sendError(reply, 500, undefined, "意图解析失败: " + (err?.message || String(err)));
       } finally {
         await settleLlmQuota(ctx, quota.hold);
       }

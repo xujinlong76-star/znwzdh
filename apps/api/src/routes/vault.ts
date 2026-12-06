@@ -8,6 +8,7 @@ import { z } from "zod";
 import {identityTrusted, resolveCanonicalIdentity, requestIdentityOf, userDomainWriteAllowed } from "./shared.ts";
 
 import type { AppContext } from "../context.ts";
+import { sendError } from "../error-envelope.ts";
 
 // 注册保险库路由：保险库同步拉取 / 推送（登录用户，端到端加密）
 export const vaultRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -20,8 +21,8 @@ export const vaultRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
    */
   app.get("/api/vault/sync", async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
-    if (!rawIdentity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    if (!rawIdentity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     // 身份合并后的旧 id 必须解析到 canonical：否则金库看起来「丢了」
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
     const vault = await ctx.repo.getUserVault(identity);
@@ -42,16 +43,16 @@ export const vaultRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
   app.put("/api/vault/sync", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：自建令牌 v1 只发 read，写自己的数据需 write scope
-    if (!userDomainWriteAllowed(req as never)) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
-    if (!rawIdentity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    if (!userDomainWriteAllowed(req as never)) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+    if (!rawIdentity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     // 写入同样落 canonical：旧 id 推上来的密文不能另起一行
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
     const body = z.object({
       payload: z.string().min(1).max(512 * 1024),
       version: z.number().int().min(0).optional(),
     }).safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+    if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
 
     const ifMatch = req.headers["if-match"];
     let headerVersion = NaN;
@@ -70,7 +71,6 @@ export const vaultRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
 
     const result = await ctx.repo.saveUserVaultIfUnchanged(identity, body.data.payload, expected);
     if (!result.ok) {
-      reply.code(409);
       if (result.current) reply.header("etag", `"${result.current.version}"`);
       /**
        * current === null 有两种完全不同的成因，不能合并成同一句话：
@@ -81,15 +81,13 @@ export const vaultRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
        */
       if (!result.current) {
         return {
-          error: "云端金库已被清除：本机版本号对应的云端备份已不存在",
-          code: "VAULT_CLEARED",
+          ...sendError(reply, 409, "VAULT_CLEARED", "云端金库已被清除：本机版本号对应的云端备份已不存在"),
           current: null,
           hint: "如确认以本机配置重建云端金库，请以 version=0（表示期望云端为空）重新推送；重建后的第一版是 v1",
         };
       }
       return {
-        error: "版本冲突：云端金库已被其它设备更新",
-        code: "VERSION_CONFLICT",
+        ...sendError(reply, 409, "VERSION_CONFLICT", "版本冲突：云端金库已被其它设备更新"),
         current: result.current,
         hint: "请先从云端拉取并合并最新内容，再以返回的版本号重新推送",
       };
@@ -104,9 +102,9 @@ export const vaultRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
   app.delete("/api/vault/sync", async (req, reply) => {
     const rawIdentity = requestIdentityOf(req as never);
     // 个人令牌写守卫（T20）：自建令牌 v1 只发 read，写自己的数据需 write scope
-    if (!userDomainWriteAllowed(req as never)) { reply.code(403); return { error: "当前令牌为只读，无法执行写操作" }; }
-    if (!rawIdentity) { reply.code(400); return { error: "缺少 userId 或 anonId" }; }
-    if (!identityTrusted(ctx, req as never)) { reply.code(401); return { error: "需要 Bearer token" }; }
+    if (!userDomainWriteAllowed(req as never)) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+    if (!rawIdentity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
+    if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
     // 删除前先读现状：审计要能回答「真删到了东西吗」，而不是只记一次调用。
     const existing = await ctx.repo.getUserVault(identity);

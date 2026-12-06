@@ -289,10 +289,11 @@ function hubError(
 /**
  * 从错误响应体提取服务端的可读消息**与原始载荷**。
  *
- * 中枢错误体统一为 { error: string, detail?: unknown }，另有若干端点附带结构化
- * 字段（如备份恢复 409 的 `reason`）。提取顺序有意为之：
- *   1. 先看 zod detail——中枢 400 时 error 是笼统的「参数无效」，detail 首条
- *      才能拼出「参数无效（字段 name）：Required」这种可定位到字段的描述；
+ * 中枢错误体统一为 { ok: false, error: CODE, code: CODE, message: 人话, requestId?,
+ * details?, retryable? }，另有若干端点附带结构化字段（如备份恢复 409 的 `reason`）。
+ * 提取顺序有意为之：
+ *   1. 先看 zod details（旧名单数 detail 仍兼容）——中枢 400 时 error 是机器码，
+ *      details 首条才能拼出「参数无效（字段 name）：Required」这种可定位到字段的描述；
  *   2. detail 不存在或不可用时回退 error——409 撞名 / scopes 非法等自定义
  *      校验只带 error（中文可读原因），没有 detail，不受本顺序影响。
  *
@@ -308,10 +309,11 @@ async function hubServerMessage(res: Response): Promise<HubServerErrorDetail> {
   try {
     const text = await res.text()
     if (!text.trim()) return {}
-    const parsed = JSON.parse(text) as { error?: unknown; message?: unknown; detail?: unknown; [key: string]: unknown }
+    const parsed = JSON.parse(text) as { error?: unknown; message?: unknown; detail?: unknown; details?: unknown; [key: string]: unknown }
     const payload = parsed as Record<string, unknown>
-    if (Array.isArray(parsed.detail) && parsed.detail.length > 0) {
-      const first = parsed.detail[0] as { path?: unknown; message?: unknown }
+    const issues = parsed.details ?? parsed.detail
+    if (Array.isArray(issues) && issues.length > 0) {
+      const first = issues[0] as { path?: unknown; message?: unknown }
       const where = Array.isArray(first.path) && first.path.length > 0 ? '（字段 ' + first.path.join('.') + '）' : ''
       if (typeof first.message === 'string') {
         return { message: '参数无效' + where + '：' + first.message, payload }
@@ -320,7 +322,7 @@ async function hubServerMessage(res: Response): Promise<HubServerErrorDetail> {
     /**
      * 优先 `message`（人话）再 `error`（机器码）。
      *
-     * 中枢的错误体约定是 `{ error: "SOME_CODE", message: "中文原因" }`。
+     * 中枢的错误体约定是 `{ ok: false, error: "SOME_CODE", code: "SOME_CODE", message: "中文原因" }`。
      * 只取 `error` 时，用户看到的是 `CONFLICT_RESTORE_RUNNING` 这种字符串——
      * 信息量为零，而且容易被当成系统故障而不是「等一会儿再来」。
      * 老接口里有直接把中文写进 `error` 的，靠下面的回退仍然命中。
@@ -328,9 +330,10 @@ async function hubServerMessage(res: Response): Promise<HubServerErrorDetail> {
     if (typeof parsed.message === 'string' && parsed.message.trim()) {
       return { message: parsed.message.trim(), payload }
     }
-    if (typeof parsed.detail === 'string' && parsed.detail.trim()) {
+    const detailText = typeof parsed.detail === 'string' ? parsed.detail : typeof parsed.details === 'string' ? parsed.details : ''
+    if (detailText.trim()) {
       const errPrefix = typeof parsed.error === 'string' && parsed.error.trim() ? `${parsed.error.trim()}：` : ''
-      return { message: `${errPrefix}${parsed.detail.trim()}`, payload }
+      return { message: `${errPrefix}${detailText.trim()}`, payload }
     }
     if (typeof parsed.error === 'string' && parsed.error.trim()) {
       return { message: parsed.error, payload }
@@ -2133,7 +2136,13 @@ export async function saveCloudVault(
         code: rawCode === 'VAULT_CLEARED' || rawCode === 'VERSION_CONFLICT' ? rawCode : undefined,
         current: (parsed.current as { version: number; updatedAt: number } | null | undefined) ?? null,
         hint: typeof parsed.hint === 'string' ? parsed.hint : undefined,
-        error: typeof parsed.error === 'string' ? parsed.error : '云端金库版本冲突',
+        // B1 后 error 为机器码（VAULT_CLEARED / VERSION_CONFLICT），人话在 message 里。
+        error:
+          typeof parsed.message === 'string' && parsed.message.trim()
+            ? parsed.message
+            : typeof parsed.error === 'string' && parsed.error.trim()
+              ? parsed.error
+              : '云端金库版本冲突',
       }
     }
     if (!res.ok) throw hubError(res.status, typeof parsed.error === 'string' ? parsed.error : undefined)

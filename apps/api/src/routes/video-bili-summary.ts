@@ -24,6 +24,7 @@ import { llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
 import { callLlm, INTERACTIVE_LLM_BUDGET_MS } from "../llm-usage.ts";
 import { identityTrusted, requestIdentityOf } from "./shared.ts";
+import { sendError } from "../error-envelope.ts";
 
 /** 摘要永远带这句标注：是要点提炼，不是全文稿。 */
 export const VIDEO_SUMMARY_NOTE =
@@ -146,16 +147,11 @@ export const videoBiliSummaryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = a
     async (req, reply) => {
       const parsed = summarySchema.safeParse(req.body);
       if (!parsed.success) {
-        reply.code(400);
-        return { error: "INVALID_REQUEST", message: parsed.error.issues[0]?.message || "请求参数错误" };
+        return sendError(reply, 400, "INVALID_REQUEST", parsed.error.issues[0]?.message || "请求参数错误");
       }
       const material = buildVideoSummaryMaterial(parsed.data);
       if (!material) {
-        reply.code(400);
-        return {
-          error: "INVALID_REQUEST",
-          message: "这个视频没有可用来做摘要的简介、章节或字幕资料",
-        };
+        return sendError(reply, 400, "INVALID_REQUEST", "这个视频没有可用来做摘要的简介、章节或字幕资料");
       }
       const startedAt = Date.now();
 

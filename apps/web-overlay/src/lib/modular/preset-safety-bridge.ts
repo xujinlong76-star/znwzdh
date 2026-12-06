@@ -15,6 +15,7 @@
  *   一次 Ctrl+Z / undoHomeDiy）。本文件不写盘、不存快照、不伪造快照 id。
  */
 import type { HomeDIYConfig } from './home-diy-storage'
+import type { ImportRollbackSnapshotProvider } from '../import-rollback-snapshot'
 import type { InstalledSearchEngine } from '../plugins/search-pack-runtime'
 import type { SearchEngineId } from '../user-settings'
 
@@ -66,13 +67,15 @@ export interface WorkspaceSnapshotProvider {
 
 declare global {
   interface Window {
-    __navhubWorkspaceSnapshots?: WorkspaceSnapshotProvider
+    // 与 import-rollback-snapshot.ts 的声明逐字一致（全局接口合并要求同名同型）：
+    // 运行时挂的是同一个提供方对象，本桥接在读取点按 WorkspaceSnapshotProvider 形状收窄。
+    __navhubWorkspaceSnapshots?: ImportRollbackSnapshotProvider | null
   }
 }
 
 function snapshotProvider(): WorkspaceSnapshotProvider | null {
   if (typeof window === 'undefined') return null
-  return window.__navhubWorkspaceSnapshots ?? null
+  return (window.__navhubWorkspaceSnapshots ?? null) as WorkspaceSnapshotProvider | null
 }
 
 /** 安全线快照提供方是否已就绪（picker 用它决定回滚文案写哪一层）。 */

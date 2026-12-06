@@ -6,6 +6,7 @@
 > [`TESTING-STRATEGY.md`](TESTING-STRATEGY.md)；CI 红了怎么查、发版前查什么见
 > [`GATES-OPERATIONS.md`](GATES-OPERATIONS.md)。
 >
+> 一页速览（入口）见本文档第 1 节与 [`GATES-OPERATIONS.md`](GATES-OPERATIONS.md)。
 
 ---
 

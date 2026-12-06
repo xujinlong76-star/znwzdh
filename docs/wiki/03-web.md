@@ -23,7 +23,7 @@ NavSphere 前端（69 处调用点，零改动）
 
 ### 1.1 `storage-adapter.ts` —— 前端持久化唯一接缝
 
-[storage-adapter.ts](../../apps/web/src/lib/storage-adapter.ts)：
+[storage-adapter.ts](../../apps/web-overlay/src/lib/storage-adapter.ts)：
 
 ```ts
 export type StorageAdapterKind = "github" | "http" | "sqlite";
@@ -46,7 +46,7 @@ export interface StorageAdapter {
 
 ### 1.2 `github.ts` —— 保持原签名的门面
 
-[github.ts](../../apps/web/src/lib/github.ts)：
+[github.ts](../../apps/web-overlay/src/lib/github.ts)：
 
 - **惰性单例** `getAdapter()`：避免每个请求重建适配器（重复读环境变量与构造闭包）
 - `getFileContent<T>(path)`：签名与原版完全一致 → 69 处调用点无需修改

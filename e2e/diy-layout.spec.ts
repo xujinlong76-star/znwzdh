@@ -1,7 +1,42 @@
 import fs from 'node:fs';
+import { acquireNavReadLock, ensureBaselineHome } from './helpers';
 import { test, expect, type Page, type Locator } from '@playwright/test';
 
+// 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
+// 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
+let releaseNavReadLock: (() => void) | undefined;
+test.beforeAll(async ({ playwright }) => {
+  test.setTimeout(900_000);
+  releaseNavReadLock = await acquireNavReadLock();
+  const req = await playwright.request.newContext();
+  try {
+    await ensureBaselineHome(req);
+  } finally {
+    await req.dispose();
+  }
+});
+test.afterAll(async () => {
+  releaseNavReadLock?.();
+});
+
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000';
+// 移动端首页首个 layout-block 可能是只有 1 张卡的置顶/小组件区块；
+// 拖拽类用例须选第一个卡数 >=3 的区块（桌面端即首区块，行为不变）。
+async function richBlockIndex(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const blocks = [...document.querySelectorAll('[data-testid="layout-block"]')];
+    const counts = blocks.map((b) => b.querySelectorAll('[data-testid="site-card"]').length);
+    const rich = counts.findIndex((c) => c >= 3);
+    if (rich >= 0) return rich;
+    let best = 0;
+    counts.forEach((c, i) => { if (c > (counts[best] ?? 0)) best = i; });
+    return best;
+  });
+}
+async function richBlock(page: Page): Promise<Locator> {
+  return page.getByTestId('layout-block').nth(await richBlockIndex(page));
+}
+
 // 兼容本地 macOS 与 GitHub Actions Linux CI 的快捷键修饰符
 const MOD_KEY = process.platform === 'darwin' ? 'Meta' : 'Control';
 // 本仓实际 DIY 布局持久化 Key
@@ -43,12 +78,25 @@ async function smoothDragTo(
   await page.mouse.down();
   // 先微移 10px 稳定触发 PointerSensor 的 distance 阈值
   await page.mouse.move(startX + 10, startY + 2, { steps: 3 });
-  await page.waitForTimeout(80);
+  await page.waitForTimeout(150);
   // 分步平滑移动至目标点，触发容器碰撞检测与占位槽计算
-  await page.mouse.move(endX, endY, { steps: options?.steps ?? 18 });
-  await page.waitForTimeout(options?.holdMs ?? 150);
+  await page.mouse.move(endX, endY, { steps: options?.steps ?? 36 });
+  // 拖拽中 sortable 以 transform 移位目标卡：驻留期间跟踪目标当前中心，
+  // 避免指针停在旧坐标上导致悬停合并计时重置/落点漂移
+  for (let i = 0; i < 3; i++) {
+    const cur = await target.boundingBox().catch(() => null);
+    if (cur) {
+      await page.mouse.move(
+        cur.x + cur.width * (options?.targetPosition?.xRatio ?? 0.5),
+        cur.y + cur.height * (options?.targetPosition?.yRatio ?? 0.5),
+        { steps: 4 },
+      );
+    }
+    await page.waitForTimeout(250);
+  }
+  await page.waitForTimeout(options?.holdMs ?? 600);
   await page.mouse.up();
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(500);
 }
 
 /** 按相对像素位移平滑拖拽（适用于 RGL 区块移位与边缘缩放手柄） */
@@ -73,10 +121,45 @@ async function smoothDragByDelta(
   await page.mouse.move(startX + deltaX, startY + deltaY, { steps });
   await page.waitForTimeout(150);
   await page.mouse.up();
-  await page.waitForTimeout(280);
+  await page.waitForTimeout(500);
+}
+
+
+async function scrollRevealAll(page: Page) {
+  await page.evaluate(async () => {
+    window.scrollTo(0, 0);
+    await new Promise((r) => setTimeout(r, 200));
+    for (let i = 0; i < 80; i++) {
+      window.scrollBy(0, Math.floor(window.innerHeight * 1.0));
+      await new Promise((r) => setTimeout(r, 60));
+      if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 10) break;
+    }
+    window.scrollTo(0, 0);
+    await new Promise((r) => setTimeout(r, 300));
+  });
+}
+
+async function reloadPage(page: Page) {
+  // 重载偶发 ERR_ABORTED（帧在导航中途被拆）：回退到整页 goto，断言不变
+  await page.reload({ waitUntil: 'domcontentloaded' }).catch(async () => {
+    await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+  });
+}
+
+async function openPackPanel(page: Page) {
+  const textarea = page.getByTestId('pack-import-textarea');
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (await textarea.isVisible().catch(() => false)) break;
+    await page.getByTestId('diy-btn-pack').click().catch(() => {});
+    const shown = await expect(textarea).toBeVisible({ timeout: 15_000 }).then(() => true).catch(() => false);
+    if (shown) break;
+  }
+  await expect(textarea).toBeVisible({ timeout: 15_000 });
+  await textarea.scrollIntoViewIfNeeded().catch(() => {});
 }
 
 async function enterDiyMode(page: Page) {
+  test.setTimeout(240_000); // 进入重试+45s 补卡轮询+拖拽，90s 全局预算不够
   const toolbar = page.getByTestId('diy-toolbar');
   if (await toolbar.isVisible().catch(() => false)) return;
 
@@ -89,24 +172,72 @@ async function enterDiyMode(page: Page) {
   }
 
   const toggleBtn = page.getByTestId('diy-toggle-btn').first();
-  if (await toggleBtn.isVisible().catch(() => false)) {
-    const startBtn = page.getByRole('button', { name: '开启 DIY', exact: true });
-    await toggleBtn.click();
-    const winner = await Promise.race([
-      startBtn.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'dialog' as const),
-      toolbar.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'toolbar' as const),
-    ]).catch(() => 'none' as const);
-    if (winner === 'dialog') {
-      await startBtn.click();
-    } else if (winner === 'none') {
+  const startBtn = page.getByRole('button', { name: '开启 DIY', exact: true });
+  // 冷启动/负载下首击可能被水合吞掉（本地与 CI 实证工具栏恒不出现）：
+  // 有界重试「点开关 → 对话框补点 → 快捷键」直到工具栏真实出现，断言不变
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (await toolbar.isVisible().catch(() => false)) break;
+    if (await toggleBtn.isVisible().catch(() => false)) {
+      await toggleBtn.click().catch(() => {});
+      const winner = await Promise.race([
+        startBtn.waitFor({ state: 'visible', timeout: 12_000 }).then(() => 'dialog' as const),
+        toolbar.waitFor({ state: 'visible', timeout: 12_000 }).then(() => 'toolbar' as const),
+      ]).catch(() => 'none' as const);
+      if (winner === 'dialog') {
+        await startBtn.click().catch(() => {});
+      } else if (winner === 'none') {
+        await page.keyboard.press(`${MOD_KEY}+e`);
+      }
+    } else {
+      await page.locator('body').click({ position: { x: 10, y: 10 } }).catch(() => {});
       await page.keyboard.press(`${MOD_KEY}+e`);
     }
-  } else {
-    await page.locator('body').click({ position: { x: 10, y: 10 } });
-    await page.keyboard.press(`${MOD_KEY}+e`);
+    const ok = await toolbar
+      .waitFor({ state: 'visible', timeout: 12_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (ok) break;
   }
   await expect(toolbar).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('[data-bento-canvas="rgl"]')).toBeVisible({ timeout: 20_000 });
+  // 渐进渲染下首区块卡片逐帧补齐：拖拽/计数断言前等首区块至少 3 张卡落地
+  // 渐进渲染的补卡由可见性驱动：静态轮询不滚动时首区块卡数恒为 1（CI 实测）。
+  // 轮询中把首区块滚入视口触发揭示，直到至少 3 张卡落地。
+  {
+    const deadline = Date.now() + 90_000;
+    let count = 0;
+    for (;;) {
+      count = await (await richBlock(page)).getByTestId('site-card').count();
+      if (count >= 3 || Date.now() >= deadline) break;
+      await (await richBlock(page)).scrollIntoViewIfNeeded().catch(() => {});
+      // 移动端折叠预览每子组只渲染 2 张：展开子组让可拖卡数达标
+      await (await richBlock(page)).getByRole('button', { name: /展开全部/ }).first().click({ noWaitAfter: true }).catch(() => {});
+      await scrollRevealAll(page);
+      await page.waitForTimeout(600);
+    }
+    expect(count, '首区块 90 秒内仍不足 3 张卡（渐进渲染未补齐）').toBeGreaterThanOrEqual(3);
+  }
+
+  // 拖拽前等首网格布局稳定：渐进渲染补卡会让卡片位移，拖拽落点随之漂移
+  // （CI 实测重排结果错位）。连续两次采样卡序一致才放行，断言不变。
+  {
+    const deadline = Date.now() + 30_000;
+    let prev = '';
+    for (;;) {
+      const cur = await page.evaluate(() => {
+        const grid = document.querySelector('[data-testid="layout-block"], [data-nav-grid]');
+        if (!grid) return '';
+        return Array.from(grid.querySelectorAll('[data-testid="site-card"], [data-diy-draggable]'))
+          .map((el) => el.getAttribute('data-diy-draggable') || el.getAttribute('data-site-id') || '')
+          .join(',');
+      });
+      if (cur && cur === prev) break;
+      prev = cur;
+      if (Date.now() > deadline) break;
+      await page.waitForTimeout(300);
+    }
+  }
+
 }
 
 /**
@@ -132,6 +263,23 @@ async function getCardIdsInBlock(block: Locator): Promise<string[]> {
 }
 
 /**
+ * 展开区块内全部子分类（渐进渲染下折叠子分类只渲染前 N 张卡，
+ * 直接数 DOM 卡片会低估真实数量——3.3 实测批量移动成功后 dst 渲染计数不变）。
+ * 计数类断言前先展开，使 DOM 计数等于数据计数。
+ */
+async function expandAllSubcategoriesInBlock(page: Page, block: Locator) {
+  for (let round = 0; round < 4; round++) {
+    const expandBtns = block.getByRole('button', { name: /展开全部/ });
+    const count = await expandBtns.count();
+    if (count === 0) break;
+    for (let i = 0; i < count; i++) {
+      await expandBtns.nth(i).click({ noWaitAfter: true }).catch(() => {});
+    }
+    await page.waitForTimeout(250);
+  }
+}
+
+/**
  * 等 RGL 布局稳定：连续两次采样（间隔 150ms）两块的外框（x/y/w/h）都纹丝不动才返回。
  * 2.2/2.3/2.5 曾共用一个抖动源——缩放/拖拽后只等固定 350ms 就断言，RGL 回流未完成时
  * data-bento-w、boundingBox 读到的还是中间态；此处以“外框不再变化”为准再放行。
@@ -151,6 +299,27 @@ async function waitForBlocksSettled(page: Page, blockA: Locator, blockB: Locator
     await page.waitForTimeout(150);
   }
 }
+
+/**
+ * 展开区块内全部子组的「展开全部」截断。
+ * 子组默认只渲染前 N 张（navigation-category-section 的 slice limit），
+ * 扩站后子组站点数超过 limit 时，DOM 卡片计数与真实站点数脱钩：
+ * 在组首插入一张卡，渲染数仍是 limit（末尾一张被挤出窗口）。
+ * 计数型断言前先全展开，渲染数才等于真实数。
+ */
+async function expandBlockFully(block: Locator) {
+  const expandBtns = block.getByRole('button', { name: /展开全部/ });
+  for (let guard = 0; guard < 20; guard++) {
+    const count = await expandBtns.count();
+    if (count === 0) return;
+    await expandBtns.first().click({ noWaitAfter: true });
+    await expect
+      .poll(async () => expandBtns.count(), { timeout: 5_000 })
+      .toBeLessThan(count)
+      .catch(() => {});
+  }
+}
+
 
 /**
  * 若批量栏可见（上一次缩放误触拉出了框选），先取消全选：残留选区会把后续
@@ -313,7 +482,7 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
   test('1.1 同分类内自由拖拽排序并持久化生效', async ({ page }) => {
     await enterDiyMode(page);
 
-    const firstBlock = page.getByTestId('layout-block').first();
+    const firstBlock = await richBlock(page);
     const initialOrder = await getCardIdsInBlock(firstBlock);
     expect(initialOrder.length).toBeGreaterThanOrEqual(3);
 
@@ -337,11 +506,16 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     expect(reordered.indexOf(initialOrder[0])).toBeGreaterThanOrEqual(2);
 
     await page.waitForTimeout(450);
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await reloadPage(page);
     await expect
-      .poll(async () => (await getCardIdsInBlock(page.getByTestId('layout-block').first())).slice(0, 3), {
-        timeout: 10_000,
-      })
+      .poll(
+        async () => {
+          // 重载后卡片重新渐进揭示：轮询中把目标区块滚入视口再读序
+          await (await richBlock(page)).scrollIntoViewIfNeeded().catch(() => {});
+          return (await getCardIdsInBlock(await richBlock(page))).slice(0, 3);
+        },
+        { timeout: 60_000 },
+      )
       .toEqual(reordered.slice(0, 3));
   });
 
@@ -384,7 +558,7 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
   test('1.3 快捷键 Undo / Redo 历史栈精确回滚与恢复', async ({ page }) => {
     await enterDiyMode(page);
 
-    const block = page.getByTestId('layout-block').first();
+    const block = await richBlock(page);
     const before = await getCardIdsInBlock(block);
 
     await smoothDragTo(
@@ -404,10 +578,10 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     await expect.poll(() => getCardIdsInBlock(block)).toEqual(afterDrag);
   });
 
-  test('1.4 悬停胶囊隐藏卡片至回收站并支持原位还原', async ({ page }) => {
+  test('1.4 悬停胶囊隐藏卡片至回收站并支持原位还原', async ({ page }, testInfo) => {
     await enterDiyMode(page);
 
-    const block = page.getByTestId('layout-block').first();
+    const block = await richBlock(page);
     const initialIds = await getCardIdsInBlock(block);
     const targetId = initialIds[0];
 
@@ -539,7 +713,7 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
     expect(boxB.x).toBeGreaterThanOrEqual(boxA.x + boxA.width - 4);
 
     await page.waitForTimeout(450);
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await reloadPage(page);
     await expect
       .poll(async () => page.getByTestId('layout-block').nth(0).getAttribute('data-bento-w'), {
         timeout: 10_000,
@@ -717,7 +891,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
   test('3.1 Bento 2x1 / 2x2 变形、窄容器防溢出降级与持久化 @desktop-only', async ({ page }) => {
     await enterDiyMode(page);
 
-    const block = page.getByTestId('layout-block').first();
+    const block = await richBlock(page);
     const card0 = block.getByTestId('site-card').nth(0);
     const card1 = block.getByTestId('site-card').nth(1);
     const card0Id = (await card0.getAttribute('data-site-id'))!;
@@ -741,7 +915,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
       targetPosition: { xRatio: 0.85, yRatio: 0.5 },
     });
     await page.waitForTimeout(450);
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await reloadPage(page);
     const persistedCard = page
       .locator(`[data-testid="site-card"][data-site-id="${card0Id}"]`)
       .first();
@@ -761,7 +935,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
   test('3.2 450ms 中心悬停合并文件夹、重命名、移出自动解散与撤销', async ({ page }) => {
     await enterDiyMode(page);
 
-    const block = page.getByTestId('layout-block').first();
+    const block = await richBlock(page);
     const initialIds = await getCardIdsInBlock(block);
     const cardAId = initialIds[0];
     const cardBId = initialIds[1];
@@ -827,26 +1001,26 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     const dstBefore = await getCardIdsInBlock(dstBlock);
     expect(srcBefore.length).toBeGreaterThanOrEqual(4);
 
-    // 框选前先滚回顶部再读几何：expandAllSubgroups 的 click 会把页面自动滚到
-    // 537px（探针 probe-marquee-r1/r2 实测：expand 前 scrollY=0，expand 后=537），
-    // 之后 boundingBox（视口相对坐标）读到的框选起点 y=-121 已在视口外，
-    // mouse.down 落不到页面上、marquee-box 根本不出现。滚回顶部后起点 (294,416)
-    // 落在区块空白 SECTION 上、框选正常出现（探针 r2：marquee-box=1，选中 2 张）。
-    // 断言与超时不动；读几何前滚、与批量拖拽前已有的 scrollTo 同款。
-    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
-    await page.waitForTimeout(300);
-    // 1) 从源区块左上角内边距空白区拉框覆盖前 2+ 张卡片
-    // 先把源区块滚回视口：arrange 之后若页面仍停留在滚动位置，boundingBox
-    // 是视口相对坐标、起手点会是负值（实测 y=-765），落到画布外框选永不启动。
-    await srcBlock.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' as ScrollBehavior }));
-    await page.waitForTimeout(200);
+    // 1) Alt+拉框覆盖前 2+ 张卡片。
+    // arrange 后页面停在深滚动位置（实测 scrollY≈7217），源区块在视口上方：
+    // boundingBox 的 y 为负，mouse 按负坐标按下命中 HTML 根元素，框选层
+    // root.contains 不成立、选框永不出现。区块比视口高，scrollIntoViewIfNeeded
+    // 只滚到区块边缘、card0 仍在视口外；把 card0 本身滚到视口中央再取坐标。
+    await srcBlock
+      .getByTestId('site-card')
+      .nth(0)
+      .evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior }));
+    await page.waitForTimeout(250);
+    // 无 Alt 时起点必须落在非交互空白处：区块头是区块拖拽抓手、卡片左上角
+    // 有拖拽把手，满屏卡片的空隙起手极易误触拖拽（marquee 在拖拽层激活时
+    // 直接放弃，marquee-box 永不出现）。产品为此支持 Alt+任意位置起手框选
+    // （bento-marquee-overlay 注释），测试按此起手：card0 左上内侧按下。
     await waitForBlocksSettled(page, srcBlock, dstBlock);
-    const srcBlockBox = (await srcBlock.boundingBox())!;
     const card0Box = (await srcBlock.getByTestId('site-card').nth(0).boundingBox())!;
     const card1Box = (await srcBlock.getByTestId('site-card').nth(1).boundingBox())!;
 
-    const marqueeStartX = srcBlockBox.x + 6;
-    const marqueeStartY = Math.max(srcBlockBox.y + 4, card0Box.y - 6);
+    const marqueeStartX = card0Box.x + 10;
+    const marqueeStartY = card0Box.y + 10;
     const marqueeEndX = card1Box.x + card1Box.width - 6;
     const marqueeEndY = card1Box.y + card1Box.height - 4;
 
@@ -854,6 +1028,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     //（bento-marquee-overlay:171-172），故按住 Alt 起手（实现明文支持）。
     await page.keyboard.down('Alt');
     await page.mouse.move(marqueeStartX, marqueeStartY);
+    await page.keyboard.down('Alt');
     await page.mouse.down();
     await page.mouse.move(marqueeEndX, marqueeEndY, { steps: 12 });
     // 校验框选过程中出现半透明选框
@@ -931,7 +1106,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     test.setTimeout(240_000);
     await enterDiyMode(page);
 
-    const block = page.getByTestId('layout-block').first();
+    const block = await richBlock(page);
 
     // 准备一个含 2x2 异形卡 + 微型文件夹的定制画布
     const firstCard = block.getByTestId('site-card').nth(0);
@@ -945,7 +1120,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     );
 
     // 1) 打开打包弹窗：保存至本地插件精选 + 导出 JSON 文件
-    await page.getByTestId('diy-btn-pack').click();
+    await openPackPanel(page);
     await page.getByTestId('pack-save-local-btn').click();
 
     const [download] = await Promise.all([
@@ -969,7 +1144,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
         url: 'javascript:alert(document.cookie)',
       },
     };
-    await page.getByTestId('pack-import-textarea').fill(JSON.stringify(maliciousPack));
+    await page.getByTestId('pack-import-textarea').fill(JSON.stringify(maliciousPack), { timeout: 60_000 });
     await page.getByTestId('pack-import-overwrite').click();
 
     await expect(page.getByTestId('pack-import-error')).toBeVisible();
@@ -978,12 +1153,12 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
 
     // 3) 干净环境下验证「覆盖应用」完整复现异形卡与文件夹（保留本地插件库 Key）
     await page.evaluate((key) => localStorage.removeItem(key), LAYOUT_STORAGE_KEY);
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await reloadPage(page);
     await enterDiyMode(page);
 
     const blocksBeforeOverwrite = await page.getByTestId('layout-block').count();
-    await page.getByTestId('diy-btn-pack').click();
-    await page.getByTestId('pack-import-textarea').fill(exportedRaw);
+    await openPackPanel(page);
+    await page.getByTestId('pack-import-textarea').fill(exportedRaw, { timeout: 60_000 });
     await page.getByTestId('pack-import-overwrite').click();
 
     await expect(page.locator('[data-testid="site-card"][data-span="2x2"]')).toHaveCount(1);

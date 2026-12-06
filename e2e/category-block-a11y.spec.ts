@@ -1,5 +1,31 @@
 import { expect, test } from '@playwright/test'
 
+// project 去重：逐用例 setViewportSize，单 project 覆盖四视口
+test.beforeEach(async ({}, testInfo) => {
+  test.skip(!['desktop-chromium'].includes(testInfo.project.name), 'project 去重');
+});
+
+import { acquireNavReadLock, ensureBaselineHome } from './helpers';
+import { revealHomeSections } from './helpers'
+
+// 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
+// 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
+let releaseNavReadLock: (() => void) | undefined;
+test.beforeAll(async ({ playwright }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', '视口矩阵单 project 执行');
+  test.setTimeout(900_000);
+  releaseNavReadLock = await acquireNavReadLock();
+  const req = await playwright.request.newContext();
+  try {
+    await ensureBaselineHome(req);
+  } finally {
+    await req.dispose();
+  }
+});
+test.afterAll(async () => {
+  releaseNavReadLock?.();
+});
+
 /**
  * 首页分类区块回归守卫（2026-11-21）。
  *
@@ -12,6 +38,19 @@ import { expect, test } from '@playwright/test'
  * 不依赖具体像素，避免布局微调就红。
  */
 
+
+/** 等渐进渲染揭示完成：占位 section 从 SSR 的 2 个变多（与 card-keyboard 同一信号） */
+async function waitForReveal(page: import('@playwright/test').Page) {
+  // 播种单分类首页占位段 ≤2，「>2」信号永不成立：走 helpers 的滚动揭示
+  // （占位清零/滚到底同样算揭示完成），再等 deferred 卡落地
+  await revealHomeSections(page)
+  await page.waitForFunction(
+    () => document.querySelectorAll('.nav-card-deferred').length > 0,
+    undefined,
+    { timeout: 30_000 },
+  )
+}
+
 const VIEWPORTS = [
   { width: 1024, height: 768, label: '1024×768' },
   { width: 1280, height: 800, label: '1280×800' },
@@ -21,9 +60,11 @@ const VIEWPORTS = [
 
 for (const vp of VIEWPORTS) {
   test(`分类卡片数与列数联动、无孤儿行 @ ${vp.label}`, async ({ page }) => {
+    test.setTimeout(180_000);
     await page.setViewportSize({ width: vp.width, height: vp.height })
     await page.goto('/')
     await page.waitForLoadState('networkidle')
+    await revealHomeSections(page)
 
     // data-grid-cols 由 ResizeObserver 异步写入：必须先等它落地再断言，
     // 否则会在「列数还是 undefined」的首帧上误判成孤儿行（实测 1440/1920
@@ -34,17 +75,42 @@ for (const vp of VIEWPORTS) {
         return grids.length > 0 && grids.every((g) => Number(g.dataset.gridCols) > 0)
       },
       undefined,
-      { timeout: 15_000 },
+      { timeout: 60_000 },
     )
 
     /*
      * 2026-11-22：data-grid-cols 由 ResizeObserver 写入后，React 还要再渲染一帧
      * 才会按新列数切片卡片。只等属性写入会在中间态抓到「cols 已更新、卡片数
      * 还是旧值」的 5 卡孤儿假象——实测等一帧后同档位稳定为 6 卡（3 的整倍数）。
+     * 2026-12-05：CI 负载下渐进渲染更慢，一帧不够——改为轮询到「至少一组
+     * 达到预览上限且连续两次采样 counts 不变」再断言（上限 30s）。
      */
     await page.evaluate(
       () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
     )
+    let prevSampleKey = ''
+    await expect
+      .poll(
+        async () => {
+          const sample = await page.evaluate(() => {
+            const grids = Array.from(document.querySelectorAll('[data-nav-grid]')).filter(
+              (g) => g.hasAttribute('data-grid-folded') && g.querySelectorAll(':scope > .nav-card-deferred').length > 0,
+            )
+            const cols = grids[0] ? Number(grids[0].dataset.gridCols) || 0 : 0
+            const counts = grids.map((g) => g.querySelectorAll(':scope > .nav-card-deferred').length)
+            return { cols, counts }
+          })
+          if (sample.cols <= 0) return false
+          const reached = sample.counts.some((n) => n >= sample.cols * 2)
+          const orphanFree = sample.counts.every((n) => n < sample.cols * 2 || n % sample.cols === 0)
+          const key = `${sample.cols}|${sample.counts.join(',')}`
+          const stable = key === prevSampleKey
+          prevSampleKey = key
+          return reached && orphanFree && stable
+        },
+        { timeout: 60_000 },
+      )
+      .toBe(true)
 
     const stats = await page.evaluate(() => {
       const grids = Array.from(document.querySelectorAll('[data-nav-grid]')).filter(
@@ -79,6 +145,7 @@ for (const vp of VIEWPORTS) {
 test('子分类轨只有一个「全部」按钮（无双渲染）', async ({ page }) => {
   await page.goto('/')
   await page.waitForLoadState('networkidle')
+  await waitForReveal(page)
 
   const railAllCounts = await page.evaluate(() => {
     const rails = Array.from(document.querySelectorAll('[aria-label*="子分类快速切换"]'))
@@ -100,6 +167,7 @@ test('子分类轨只有一个「全部」按钮（无双渲染）', async ({ pa
 test('分类头辅助图标都有可读的无障碍名', async ({ page }) => {
   await page.goto('/')
   await page.waitForLoadState('networkidle')
+  await waitForReveal(page)
 
   const names = await page.evaluate(() => {
     const firstCategory = document.querySelector('[data-feature-id] h2')?.closest('section') ?? document.body

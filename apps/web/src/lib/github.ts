@@ -52,8 +52,10 @@ function cooldownFromEnv(env: Record<string, string | undefined>): number {
  * 读请求的 Data Cache 有效期（秒）：默认 60。
  *
  * 与 cooldownFromEnv 同一风格（脏环境值一律回退默认，绝不抛错——取数链路
- * 抛错会让首屏 500）。置 0 或 NAVHUB_STORAGE_REVALIDATE_S=0 表示禁用缓存，
- * 回到「每次实时读中枢」的旧行为（后台改完立即生效，但 TTFB 打穿中枢）。
+ * 抛错会让首屏 500）。置 0 或 NAVHUB_STORAGE_REVALIDATE_S=0 表示近实时档：
+ * 适配器把 0 映射为 1 秒 Data Cache 下限（纯 no-store 在 ISR 路由会触发
+ * static-to-dynamic 冻结，见 storage-adapter.ts 的 REALTIME_FLOOR_REVALIDATE_S）。
+ * 后台改完至多约 1 秒可见，Web 写侧标签失效仍是立即生效。
  *
  * 默认 60s 的取舍：导航内容是人工策划的，变更频率以天计；后台改完后最多
  * 60s 全站可见，换取 Googlebot 命中缓存、首页 TTFB 从「等一次中枢往返」
@@ -451,6 +453,54 @@ export async function commitFile(
     }
   }
   throw lastError instanceof Error ? lastError : new StorageError("写入失败: " + path);
+}
+
+/**
+ * 写入品牌资产文档（R11 正规入口）。
+ *
+ * http 适配器走中枢 POST /api/site/asset（服务端复验并自算 sha256 拼名，
+ * 返回的 name/url 以中枢为准）；github 等无中枢校验层的适配器回退普通
+ * commitFile 写内容寻址文档。写入后失效该文档的微缓存，与 commitFile 同口径。
+ */
+export async function commitSiteAsset(asset: {
+  kind: string;
+  mime: string;
+  ext: string;
+  bytes: number;
+  sha256: string;
+  width: number | null;
+  height: number | null;
+  data: string;
+}): Promise<{ name: string; url: string; sha256: string }> {
+  const adapter = getAdapter();
+  if (adapter.writeAsset) {
+    const written = await adapter.writeAsset({
+      kind: asset.kind,
+      mime: asset.mime,
+      data: asset.data,
+      width: asset.width,
+      height: asset.height,
+    });
+    invalidateContentCache("src/navsphere/content/assets/" + written.name + ".json");
+    return written;
+  }
+  const name = asset.kind + "-" + asset.sha256.slice(0, 10) + "." + asset.ext;
+  const path = "src/navsphere/content/assets/" + name + ".json";
+  await commitFile(
+    path,
+    JSON.stringify({
+      encoding: "base64",
+      kind: asset.kind,
+      mime: asset.mime,
+      bytes: asset.bytes,
+      sha256: asset.sha256,
+      width: asset.width,
+      height: asset.height,
+      data: asset.data,
+    }),
+    "Upload site asset: " + name,
+  );
+  return { name, url: "/api/site/asset/" + name, sha256: asset.sha256 };
 }
 
 /** 供健康检查/调试使用：当前实际生效的适配器类型 */

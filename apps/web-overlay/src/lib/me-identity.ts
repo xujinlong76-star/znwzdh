@@ -20,7 +20,9 @@ export function canonicalUserId(user: SessionUserLike | null | undefined): strin
   if (!raw) return null
   // 已经是 canonical 形态（例如中枢 sync 后写回的 id），不再重复加前缀
   if (raw.includes(':')) return raw
-  const provider = (user?.provider ?? (raw === 'admin' ? 'credentials' : 'github')).trim()
+  const providerRaw = (user?.provider ?? (raw === 'admin' ? 'credentials' : 'github')).trim()
+  // better-auth 邮箱/密码的 providerId 是 'credential'，中枢 canonical 口径是 'credentials'
+  const provider = providerRaw === 'credential' ? 'credentials' : providerRaw
   return provider + ':' + raw
 }
 

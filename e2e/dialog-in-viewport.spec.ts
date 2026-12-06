@@ -30,6 +30,20 @@ async function waitDialogSettled(dialog: Locator) {
   });
 }
 
+/**
+ * 打开 DIY 工具：桌面直出按钮按 title 点；窄屏按钮收进「更多排版工具」菜单，
+ * 走菜单项（菜单文案与直出按钮 title 不同，逐项映射）。
+ */
+async function openDiyTool(page: import('@playwright/test').Page, title: string, menuText: string) {
+  const direct = page.getByTitle(title);
+  if (await direct.isVisible()) {
+    await direct.click();
+    return;
+  }
+  await page.getByTestId('diy-toolbar-more').click();
+  await page.getByRole('menuitem', { name: new RegExp(menuText) }).click();
+}
+
 test.describe('核心旅程 6：对话框出现在视口内且可交互', () => {
   test('虚拟弹窗：新建专属分类的对话框在视口里，确认按钮真的点得动', async ({ page }) => {
     await page.goto('/');
@@ -39,7 +53,7 @@ test.describe('核心旅程 6：对话框出现在视口内且可交互', () => 
     await diyToggle.click();
     await expect(diyToggle).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('diy-btn-done')).toBeVisible();
-    await page.getByTitle('新建专属分类').click();
+    await openDiyTool(page, '新建专属分类', '新建专属分类');
 
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
@@ -78,7 +92,7 @@ test.describe('核心旅程 6：对话框出现在视口内且可交互', () => 
     await diyToggle.click();
     await expect(diyToggle).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('diy-btn-done')).toBeVisible();
-    await page.getByTitle('排版蓝图 JSON 导入与导出').click();
+    await openDiyTool(page, '排版蓝图 JSON 导入与导出', '布局 JSON 备份与导入');
 
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();

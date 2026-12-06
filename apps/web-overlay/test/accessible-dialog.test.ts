@@ -143,7 +143,25 @@ describe('B12 Toast 通道：role/aria 与键盘可关', () => {
   })
 
   it('Sonner 通道挂 closeButton（键盘可关 toast）', () => {
-    const providers = overlaySource('src/app/providers.tsx')
-    expect(providers).toContain('closeButton')
+    // 2026-12-07 断言改写原因：原断言读 src/app/providers.tsx，而该文件
+    // 全仓零引用（layout.tsx 引的是 @/components/providers），守卫在断言
+    // 死文件——真实挂载点缺 closeButton 时照样绿（假绿）。改指真实挂载
+    // 文件后，删掉 closeButton 必须让本断言变红（已证伪，见修复回报）。
+    const providers = overlaySource('src/components/providers.tsx')
+    expect(providers).toContain('<SonnerToaster richColors position="top-center" closeButton />')
+  })
+
+  it('全局播报与预取挂在真实 providers，孤儿 app/providers.tsx 不得复活', () => {
+    // 同上假绿根源：LayoutSyncAnnouncer / PredictivePrefetchProvider 曾
+    // 只挂死文件，生产从未生效。钉死真实挂载点 + 孤儿文件不存在，
+    // 防同类「挂了但没人引」回归。
+    const providers = overlaySource('src/components/providers.tsx')
+    // 断言 JSX 挂载形态而非裸标识符：只删挂载行、保留 import 定义时
+    // 裸子串断言仍绿（2026-12-07 变异实测），等于没钉住挂载点。
+    expect(providers).toContain('<LayoutSyncAnnouncer />')
+    expect(providers).toContain('<PredictivePrefetchProvider>{null}</PredictivePrefetchProvider>')
+    const orphan = resolve(HERE, '..', 'src/app/providers.tsx')
+    const orphanFromMirror = resolve(HERE, '..', '..', 'web-overlay', 'src/app/providers.tsx')
+    expect(existsSync(orphan) || existsSync(orphanFromMirror)).toBe(false)
   })
 })

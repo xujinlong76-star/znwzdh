@@ -59,6 +59,25 @@ export interface AppConfig {
     keepDaily: number;
     keepWeekly: number;
     intervalMs: number;
+    /**
+     * 双产出逻辑冷备（P1-5 线C）：物理快照之外同批产出 .nhbak.json v2 信封包。
+     * 默认开启；NAVHUB_BACKUP_LOGICAL=0 可关（关后退回纯物理单产出）。
+     */
+    logical: boolean;
+    /**
+     * S3 兼容对象存储 sink（接口预留，P1-5 线C）：四项（endpoint/bucket/
+     * accessKeyId/secretAccessKey）齐全才启用异地上传；全空 = 纯本地；
+     * 半配置在备份运行时如实抛错，绝不假装已异地冗余。密钥只走 env，
+     * 不落库、不进状态接口响应。
+     */
+    s3: {
+      endpoint: string | null;
+      bucket: string | null;
+      region: string;
+      accessKeyId: string | null;
+      secretAccessKey: string | null;
+      prefix: string;
+    };
   };
   embedding: {
     model: string;
@@ -646,6 +665,15 @@ export function loadConfig(overrides: ConfigOverrides = {}): AppConfig {
       keepDaily: Math.max(0, Math.floor(num("NAVHUB_BACKUP_KEEP_DAILY", 7))),
       keepWeekly: Math.max(0, Math.floor(num("NAVHUB_BACKUP_KEEP_WEEKLY", 4))),
       intervalMs: Math.max(60_000, Math.floor(num("NAVHUB_BACKUP_INTERVAL_MS", 86_400_000))),
+      logical: bool("NAVHUB_BACKUP_LOGICAL", true),
+      s3: {
+        endpoint: process.env.NAVHUB_BACKUP_S3_ENDPOINT?.trim() || null,
+        bucket: process.env.NAVHUB_BACKUP_S3_BUCKET?.trim() || null,
+        region: env("NAVHUB_BACKUP_S3_REGION", "us-east-1"),
+        accessKeyId: process.env.NAVHUB_BACKUP_S3_ACCESS_KEY_ID?.trim() || null,
+        secretAccessKey: process.env.NAVHUB_BACKUP_S3_SECRET_ACCESS_KEY?.trim() || null,
+        prefix: process.env.NAVHUB_BACKUP_S3_PREFIX?.trim() || "",
+      },
     },
 
     embedding: {

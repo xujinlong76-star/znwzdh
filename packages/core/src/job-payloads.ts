@@ -98,6 +98,8 @@ export const JobPayloadSchemas = {
       dir: z.string().min(1).max(4096).optional(),
       keepDaily: z.number().int().min(0).max(365).optional(),
       keepWeekly: z.number().int().min(0).max(260).optional(),
+      // 双产出逻辑冷备开关（P1-5 线C）：缺省走 NAVHUB_BACKUP_LOGICAL
+      logical: z.boolean().optional(),
     })
     .strict(),
 

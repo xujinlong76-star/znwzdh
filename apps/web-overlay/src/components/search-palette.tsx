@@ -16,6 +16,7 @@
 
 import { useState, useRef, useEffect, useCallback, useMemo, Fragment } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { Input } from '@/registry/new-york/ui/input'
@@ -1585,6 +1586,11 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       // 不 preventDefault。写法照抄 batch-keyboard.ts 与 cmdk 源码守卫
       // 的同一条件（isComposing || keyCode === 229）。
       if (e.nativeEvent.isComposing || e.keyCode === 229) return
+      // 早按回车取词：回车用的查询词以输入框的实时 DOM 值为准
+      //（inputRef.current?.value），只在 input 未挂载时回落到 React state
+      // 的 query。state 是异步刷新的，只依赖它，回车就可能拿着上一拍的词走、
+      // 甚至在 query 仍为空时把回车当空查询吞掉。
+      const liveQ = (inputRef.current?.value ?? query).trim()
       if (e.key === 'Escape' || e.key === 'Esc' || e.code === 'Escape' || e.keyCode === 27) {
         e.preventDefault()
         e.stopPropagation()
@@ -1595,7 +1601,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       if (e.key === 'Enter' && aiMode) {
         // AI 模式：回车不打开站内结果，直接把整句查询发给 AI 找站。
         // 空查询不发（抽屉打开却没问题，等于白点一下）。
-        const q = query.trim()
+        const q = liveQ
         if (!q) return
         e.preventDefault()
         setIsFocused(false)
@@ -1613,11 +1619,62 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
           e.preventDefault()
           return
         }
-        const q = query.trim()
+        const q = liveQ
         if (!q) return
         e.preventDefault()
         setIsFocused(true)
         setSimilarSubmitReq((prev) => ({ query: q, resetTrail: true, seq: (prev?.seq ?? 0) + 1 }))
+        return
+      }
+      // 早按回车兜底（搜索 Enter 早按复现，2026-12-01）：默认模式的 Enter
+      // 在 `if (!showResults) return` 门之前处理，且只在「结果未就绪」时接管。
+      // 根因有二：①每次键入后查询 effect 立即清空 hits、再等 200ms 防抖才发
+      // 请求，防抖 + 请求窗口内 navItems 为空，门后的 Enter 走到
+      // `if (navItems.length === 0) return` 被静默吞掉（bilibili 实测：
+      // 末次键入后 0–100ms 内回车 12/12 无反应，250ms 后 0/12）；
+      // ②showResults / navItems 是上一次提交的渲染快照，末次键入后立刻回车
+      // 时 keydown 可能先于新渲染提交到达，门把整段回车吞掉（考研实测：
+      // DOM 已有 1 条专题建议、焦点也在输入框，28 次里仍有 1 次无反应）。
+      // 本分支用 liveQ（实时 DOM 值）且不依赖 isFocused / 结果是否就绪：
+      // 结果已就绪时落到门后的既有分支（打开高亮 / 首条结果，footer
+      // 「Enter 打开」不变）；加载中、零结果或状态滞后时，快捷链接 / omni
+      // 仍优先（从 liveQ 重算），否则进 /search?q= 结果页——与面板底部
+      // 「查看全部结果」同一目的地。空查询仍 no-op。
+      if (e.key === 'Enter' && !(showResults && navItems.length > 0)) {
+        const q = liveQ
+        if (!q) return
+        // 优先级：quicklink 精确匹配 > 内置引擎 > 搜索结果页（与门后分支同序）。
+        // 前缀命中但代入失败（参数超 500 字符 / 模板已不安全）时 toast、
+        // 不开页，也不落到内置引擎或搜索结果页——否则超长参数会悄悄走另一条路。
+        const liveQuicklink = matchQuicklinkCommand(q, quicklinkEntries)
+        if (liveQuicklink.kind === 'hit') {
+          e.preventDefault()
+          if (liveQuicklink.url) {
+            openQuicklink({
+              key: `quicklink-${liveQuicklink.entry.siteId}`,
+              entry: liveQuicklink.entry,
+              arg: liveQuicklink.arg,
+              url: liveQuicklink.url,
+            })
+          } else {
+            toast({
+              title: '快捷链接打不开',
+              description: '参数超过 500 字符或模板不安全，已拦截。',
+              variant: 'destructive',
+            })
+          }
+          return
+        }
+        const liveOmni = parseOmniCommand(q)
+        if (liveOmni) {
+          e.preventDefault()
+          safeWindowOpen(liveOmni.url)
+          setIsFocused(false)
+          return
+        }
+        e.preventDefault()
+        setIsFocused(false)
+        router.push(searchHref({ q }))
         return
       }
       if (!showResults) return
@@ -1705,7 +1762,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
         inputRef.current?.blur()
       }
     },
-    [showResults, navItems.length, activeIndex, findOptionElement, aiMode, similarMode, query, quicklinkMatch, openQuicklink, toast],
+    [showResults, navItems.length, activeIndex, findOptionElement, aiMode, similarMode, query, quicklinkMatch, quicklinkEntries, openQuicklink, toast, router],
   )
 
   const panel = planSearchPanel({

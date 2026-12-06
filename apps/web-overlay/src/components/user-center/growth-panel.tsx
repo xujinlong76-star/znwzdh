@@ -11,16 +11,20 @@
  *     等级阶梯保留 main 16 级（levelConfigs.json 与 growth.ts LEVELS 同源）。
  */
 
-import { useCallback, useEffect, useState, type ComponentType, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import {
   Award,
+  Bell,
   CheckCircle2,
   Circle,
   Compass,
+  Crown,
+  Fish,
   Gift,
   ListChecks,
+  PawPrint,
   Sparkles,
   Trophy,
   X,
@@ -99,12 +103,12 @@ export type IdlePlaygroundComponent = ComponentType<{
 
 const TIER_ICONS = { paw: PawPrint, bell: Bell, fish: Fish, crown: Crown } as const
 
-type GrowthTabId = 'tasks' | 'idle' | 'season' | 'badges' | 'guide'
+type GrowthTabId = 'today' | 'tasks' | 'idle' | 'season' | 'badges' | 'guide'
 type BadgeFilter = 'all' | 'earned' | 'locked'
 
 /** 按累计 XP 从 levelConfigs.json 解析当前/下一级（唯一等级数据源，不另抄阈值与头衔）。 */
 function resolveLevel(totalXp: number): { currentLevel: LevelConfig; nextLevel: LevelConfig | null } {
-  const sorted = [...LEVEL_CONFIGS].sort((a, b) => a.requiredXp - b.requiredXp)
+  const sorted = [...levelConfigs].sort((a, b) => a.requiredXp - b.requiredXp)
   let currentLevel = sorted[0] as LevelConfig
   let nextLevel: LevelConfig | null = null
   for (const cfg of sorted) {

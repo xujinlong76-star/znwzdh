@@ -14,7 +14,7 @@ import type {
 } from "@/lib/rest-contracts.generated";
 import type { DramaUnifiedResponse } from "@/lib/drama-unified";
 
-type DramaDataState<T> =
+export type DramaDataState<T> =
   | { kind: "loading" }
   | { kind: "failed" }
   | { kind: "ready"; data: T };

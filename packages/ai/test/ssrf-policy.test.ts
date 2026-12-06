@@ -199,6 +199,8 @@ describe("allowPrivateNetworks 仍校验并钉扎 DNS 结果", () => {
     ["64:ff9b:1::169.254.169.254", true],
     ["64:ff9b:1::a9fe:a9fe", true],
     ["64:ff9b::8.8.8.8", false],
+    ["2002:7f00:1::1", true], // 6to4：即使放行普通私网也拒绝隧道地址
+    ["2001:0:7f00:1::1", true], // Teredo：即使放行普通私网也拒绝隧道地址
     ["::ffff:8.8.8.8", false],
     ["fd12:3456::1", false],
     ["not-an-ip", true],

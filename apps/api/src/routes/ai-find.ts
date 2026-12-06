@@ -16,6 +16,7 @@ import type { Site as NavSite } from "@navhub/core";
 import type { AppContext } from "../context.ts";
 import { llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
+import { LlmError } from "@navhub/ai";
 import { callLlm, INTERACTIVE_LLM_BUDGET_MS } from "../llm-usage.ts";
 import { retrieveCopilotCandidates, retrievalQueryOf } from "./copilot.ts";
 import { resolveSceneGroups } from "../scene-resolve.ts";
@@ -123,7 +124,8 @@ export const aiFindRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         let degraded: "unconfigured" | "quota" | "error" | null =
           quotaInfo ? "quota" : llmProviderReadyAny(llm) ? null : "unconfigured";
 
-        if (!degraded) {
+        // 额度到顶时仍试一次 cacheOnly：缓存命中零花费，未命中抛 quota 维持降级
+        if (!degraded || degraded === "quota") {
           try {
             const candidateBlock = allSites
               .map((s) => `- [id:${s.id}] ${s.title}（${categoryTitle.get(s.categoryId) ?? "未分类"}）：${(s.description ?? "").slice(0, 60)}`)
@@ -131,6 +133,7 @@ export const aiFindRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
             const res = await callLlm(ctx, llm, {
               scenario: "ai_find",
               identity,
+              cacheOnly: degraded === "quota",
               messages: [
                 {
                   role: "system",
@@ -158,14 +161,16 @@ export const aiFindRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
                 reasons = new Map(picks.map((p) => [p.siteId, p.reason ?? ""]));
                 aiOrder = picks.map((p) => p.siteId);
                 mode = "ai";
+                degraded = null;
               } else {
                 degraded = "error";
               }
             } else {
               degraded = "error";
             }
-          } catch {
-            degraded = "error";
+          } catch (err) {
+            // cacheOnly 未命中抛 quota：维持额度降级口径，不冒充模型故障
+            degraded = err instanceof LlmError && err.code === "quota" ? "quota" : "error";
           }
         }
 

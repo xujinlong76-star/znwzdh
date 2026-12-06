@@ -239,6 +239,10 @@ export interface EnrichOptions {
    * 思考记账与 RetryBudget 治理——此前 enrich 是唯一绕过网关的调用点，
    * 用量只能靠调用方「记得传 onLlmCall」才有，漏传就静默丢失。
    * 本包不能直接 import apps/api（依赖方向是 api → ai），所以用注入而不是直引。
+   *
+   * 注入后轮换归网关所有：enrichUrl 只以主配置调用一次 llmCall（网关内部
+   * 按完整备用池轮换），tryLlm 抛错即返回 null 不再 attempt2 重打整池；
+   * schema 不合格的内容重试保留。
    */
   llmCall?: (provider: LlmConfig, opts: ChatOptions) => Promise<ChatResult>;
   /**
@@ -311,10 +315,16 @@ export async function enrichUrl(rawUrl: string, options: EnrichOptions = {}): Pr
   const llm = { ...DEFAULT_LLM, ...options.llm };
   // 本地 Ollama 等网关允许空密钥；是否放行内网由 allowPrivateNetwork 显式声明
   const llmReady = (c: LlmConfig) => Boolean(c.apiKey) || c.allowPrivateNetwork === true;
-  const canUseLlm = !options.heuristicOnly && llmReady(llm);
+  // 主模型未就绪但备用池有可用家时也该尝试（旧口径只看主模型，会白白降级启发式）
+  const canUseLlm = !options.heuristicOnly && (llmReady(llm) || (llm.fallbacks || []).some(llmReady));
 
   if (canUseLlm) {
-    const configsToTry = [llm, ...(llm.fallbacks || [])].filter(llmReady);
+    /**
+     * 注入 llmCall（统一网关）时只试主配置一次：备用池轮换、退避与重试预算
+     * 由网关内部驱动，外层再逐家循环会把整池打第二遍（双重轮换）。
+     * 直连模式（无注入）保持外层逐家尝试的历史行为。
+     */
+    const configsToTry = options.llmCall ? [llm] : [llm, ...(llm.fallbacks || [])].filter(llmReady);
     for (const activeLlm of configsToTry) {
       const payload = await tryLlm(
         activeLlm,
@@ -545,7 +555,17 @@ async function tryLlm(
         // 这次调用其实没思考，记成 llm.thinking 会把后台的思考调用数虚增。
         thinking: result.thinkingApplied === true,
       });
-      const parsed = EnrichmentSchema.safeParse(JSON.parse(stripCodeFence(result.content)));
+      // JSON 解析失败是「内容不合格」不是「调用失败」：与 schema 不合格同口径走
+      // attempt2 内容重试（温度归零）。旧写法让 JSON.parse 直接抛进 catch，
+      // 直连模式靠 attempt 循环兜住、网关模式会被误判成整池失败而放弃重试。
+      let parsedJson: unknown;
+      try {
+        parsedJson = JSON.parse(stripCodeFence(result.content));
+      } catch {
+        warnings.push("LLM 输出未通过 schema 校验（第 " + attempt + " 次）");
+        continue;
+      }
+      const parsed = EnrichmentSchema.safeParse(parsedJson);
       if (!parsed.success) {
         warnings.push("LLM 输出未通过 schema 校验（第 " + attempt + " 次）");
         continue;
@@ -569,6 +589,9 @@ async function tryLlm(
       } else {
         warnings.push("LLM 调用异常：" + (err instanceof Error ? err.message : String(err)));
       }
+      // 网关模式下抛错 = 整池已轮换完或命中不可重试错误；attempt2 再问一次
+      // 只会把整池重打一遍。内容重试（schema 不合格）走上面的 continue，不受影响。
+      if (llmCall) return null;
     }
   }
   return null;

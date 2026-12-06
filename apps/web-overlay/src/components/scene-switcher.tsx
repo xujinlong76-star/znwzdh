@@ -22,7 +22,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/registry/new-york/ui/dropdown-menu'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/components/theme-provider'
 import { useToast } from '@/components/ui/use-toast'
 import { getHomeDiySnapshot } from '@/lib/modular/home-diy-storage'
 import { getActiveTheme, isThemeSuspended } from '@/lib/plugins/theme-runtime'

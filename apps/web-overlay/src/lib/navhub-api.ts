@@ -3237,14 +3237,14 @@ export async function replyPluginReview(
   reviewId: string,
   reply: string,
   identity?: string,
-): Promise<{ success: boolean; review: HubPluginReviewItem }> {
+): Promise<{ ok: boolean; review: HubPluginReviewItem }> {
   const effectiveIdentity = identity || (typeof window !== 'undefined' ? getIdentity() : undefined)
   // B-2：旧客户端调的是 /api/plugins/reviews/:id/reply，服务端根本没有这条路由
   // （真实路由是 /api/plugins/:slug/reviews/:id/reply），作者回复永远 404。
   // 改为按 slug 调真实路由。
-  // P1-1：服务端回 {success:true, review}，旧类型 {ok:boolean} 是错的——
-  // sendJson 原样返回 JSON 体，并无 ok 字段，调用方判 res.ok 恒为 undefined。
-  return sendJson<{ success: boolean; review: HubPluginReviewItem }>(
+  // B2 包络统一后服务端回 {ok:true, review}（原 {success:true} 已废止）：
+  // 类型与调用方判式都按 ok 对齐，判 success 会恒为 undefined（P1-1 旧错的新形态）。
+  return sendJson<{ ok: boolean; review: HubPluginReviewItem }>(
     `/api/plugins/${encodeURIComponent(slug)}/reviews/${encodeURIComponent(reviewId)}/reply`,
     'POST',
     { reply },

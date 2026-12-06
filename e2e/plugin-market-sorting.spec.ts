@@ -48,7 +48,12 @@ import { loginViaAdmin } from './helpers';
  * 新作榜首行（D 必须是导入时全库最新的插件）。
  */
 
-const SORT_STAMP = Date.now().toString(36);
+// stamp 全 worker/双 project 共享：CI 用 run id 派生（同 run 内恒定），
+// beforeAll 造数在各 worker 幂等复用同一组 slug（409 视为已导入），
+// 避免 fullyParallel 下造数 ×worker 数重复烧时与限流；本地回退时间戳
+const SORT_STAMP = process.env.GITHUB_RUN_ID
+  ? `ci${Number(process.env.GITHUB_RUN_ID).toString(36)}`
+  : Date.now().toString(36);
 const KIND_STAMP = `${SORT_STAMP}k`;
 
 const SORT_PLUGINS = [
@@ -106,6 +111,7 @@ async function postWithRateLimitRetry(
 ) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const res = await request.post(url, { data: {} });
+    if (res.status() === 409) return; // 共享 stamp 下同身份重复安装/星标：幂等成功
     if (res.status() !== 429) {
       expect(res.ok(), `${label} ${res.status()}: ${await res.text()}`).toBeTruthy();
       return;
@@ -143,6 +149,8 @@ async function reviewAs(
   const res = await request.post(`/api/hub/plugins/${slug}/reviews?anonId=${anonId}`, {
     data: { rating, title: `排序测试评价 ${rating} 星`, content: '排序端到端造数评价。' },
   });
+  // 共享 stamp 下同身份重复评价返回 409（已评价）：幂等成功，评分数据不变
+  if (res.status() === 409) return;
   expect(res.status(), `评价失败 ${slug} 身份 ${anonId} ${res.status()}: ${await res.text()}`).toBe(201);
 }
 

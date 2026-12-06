@@ -19,6 +19,7 @@ POST /api/admin/maintenance/optimize | 运维动作（索引重建），契约�
 POST /api/admin/maintenance/vacuum | 全库 VACUUM，契约测试严禁执行
 PUT /api/storage | 存储写入需要真实对象存储与资产二进制，在 storage 路由用例覆盖
 DELETE /api/storage | 存储删除同上，且不可回滚
+POST /api/site/asset | 品牌资产上传需真实图片二进制与服务端复验，在 retention-admin 用例覆盖（真 PNG 上传全链路）
 POST /api/admin/audit/scan | 站点审计会发起外部探活，契约测试禁止出站
 POST /api/admin/audit/apply | 审计结果批量应用，破坏性更新，在 audit 用例覆盖
 

@@ -58,12 +58,16 @@ describe("Stage 3 & 4: Graph Mesh & Offline Archive API", () => {
     });
     createdSiteId = site1.id;
 
+    // 第二站用子域而非 www 变体：去重 v4 守卫（siteDedupeKey）把
+    // github.com 与 www.github.com 归一为同一键，createSite 会抛
+    // SiteUrlConflictError；子域键不同可正常入库，查重的 hostSimilarity
+    // 对「主域 ⊂ 子域」给 0.8，仍达 DUP_THRESHOLD=0.75 的检出线。
     await ctx.repo.createSite({
-      title: "GitHub Mirror",
-      url: "https://www.github.com",
-      description: "Code hosting mirror",
+      title: "GitHub Docs",
+      url: "https://docs.github.com",
+      description: "Code hosting documentation",
       categoryId: cat2.id,
-      tags: ["git", "mirror"],
+      tags: ["git", "docs"],
     });
   });
 
@@ -124,7 +128,7 @@ describe("Stage 3 & 4: Graph Mesh & Offline Archive API", () => {
     const body = res.json();
     expect(body.scannedCount).toBeGreaterThanOrEqual(2);
     expect(body.duplicatePairs).toBeInstanceOf(Array);
-    // GitHub Official 与 GitHub Mirror 属于同域名跨分类，应该被检出
+    // GitHub Official 与 GitHub Docs 属同一主域（子域包含主域）且跨分类，应该被检出
     expect(body.duplicatePairs.length).toBeGreaterThanOrEqual(1);
     const pair = body.duplicatePairs[0];
     expect(pair.recommendation).toBeDefined();

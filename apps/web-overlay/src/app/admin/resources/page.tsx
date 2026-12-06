@@ -658,6 +658,8 @@ export default function ResourceManagement() {
                     <Button
                       variant="ghost"
                       size="sm"
+                      aria-label={selectedResources.has(resource.id) ? '取消选择该资源' : '选择该资源'}
+                      aria-pressed={selectedResources.has(resource.id)}
                       onClick={() => toggleResourceSelection(resource.id)}
                       className="h-6 w-6 p-0 bg-white/80 backdrop-blur-sm hover:bg-white/90"
                     >
@@ -681,7 +683,7 @@ export default function ResourceManagement() {
                       href={safeHref(resource.items[0].url)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="bg-white/10 backdrop-blur-sm text-white px-2 py-0.5 rounded-full 
+                      className="bg-white/10 backdrop-blur-sm text-white min-h-6 px-3 py-1 rounded-full 
                                hover:bg-white/20 transition-colors duration-200 flex items-center gap-1 text-xs"
                     >
                       <Icons.upload className="h-3 w-3" />

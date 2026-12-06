@@ -283,10 +283,10 @@ describe("generate-gatus-config：真实导航 JSON（只读断言）", () => {
       expect(code, out).toBe(0);
       const report = JSON.parse(out);
       expect(report.total).toBe(1636);
-      expect(report.https).toBe(1631);
+      expect(report.https).toBe(1632);
       expect(report.http).toBe(4);
       expect(report.groups).toBe(18);
-      expect(report.withCertificateCondition).toBe(1631);
+      expect(report.withCertificateCondition).toBe(1632);
       expect(report.withDomainCondition).toBe(1636);
       expect(report.loose).toBe(0);
       expect(report.slow).toBe(0);

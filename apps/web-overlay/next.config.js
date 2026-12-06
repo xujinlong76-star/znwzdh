@@ -275,6 +275,12 @@ const nextConfig = {
   // dev/build 的默认打包器，且 next.config 里残留 webpack 函数会直接导致
   // next build 失败。Turbopack 的缓存机制不同，不存在该 Windows 问题，
   // 故整体移除而非迁移到 turbopack 配置项。
+  // Cache Components（Next 16 稳定模型）：显式 'use cache' 分档缓存 + 静态壳 +
+  // Suspense 流式洞，取代段级 dynamic/revalidate/fetchCache。试点范围与迁移口径见
+  // docs/CACHE-COMPONENTS-PILOT-2026-12-03.md；partialPrefetching 按官方要求显式开。
+  cacheComponents: true,
+  partialPrefetching: true,
+
   experimental: {
     // 限制页面构建并发 Worker 数（默认 os.cpus()-1 在多核机器拉起 7+ 个进程易导致 OOM）
     cpus: Number(process.env.NEXT_BUILD_CPUS ?? 2),

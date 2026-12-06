@@ -114,10 +114,13 @@ describe('分享取数：发布 / 下线 / 删除走分享接口', () => {
 })
 
 describe('公开页：只读冻结页，只渲染白名单字段', () => {
-  it('直调 GET /api/compare/shares/:slug（hubGetProbe），revalidate=60', () => {
+  it('直调 GET /api/compare/shares/:slug（hubGetProbe），数据层 60s 缓存', () => {
+    // Cache Components：段级 revalidate 已移除，60s 缓存由 hubGetProbe 的
+    // fetch 级 TTL 承担（Data Cache 继续工作）。
     const code = stripComments(publicPage)
     expect(code).toContain("hubGetProbe<CompareShareDetail>('/api/compare/shares/'")
-    expect(code).toContain('export const revalidate = 60')
+    expect(code).toMatch(/encodeURIComponent\(slug\), 60\)/)
+    expect(code).not.toContain('export const revalidate')
   })
 
   it('只渲染 share.fields 里的字段，按 COMPARE_DIMENSIONS 行顺序', () => {

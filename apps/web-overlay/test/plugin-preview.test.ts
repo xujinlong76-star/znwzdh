@@ -67,7 +67,12 @@ describe('预览路由：跳过 SSR 404 且 noindex', () => {
   })
 
   it('强制动态渲染：预览不该命中 60 秒缓存', () => {
-    expect(src).toContain("export const dynamic = 'force-dynamic'")
+    // Cache Components：段级 dynamic 已移除；逐请求实时由「params 在
+    // Suspense 内 await + 无任何缓存档」承担。
+    expect(src).not.toContain('export const dynamic')
+    expect(src).not.toContain("'use cache'")
+    expect(src).toContain('<Suspense')
+    expect(src).toMatch(/async function PluginPreviewBody/)
   })
 })
 
@@ -80,9 +85,12 @@ describe('详情主路由：去掉 searchParams 才能进按需 ISR', () => {
     expect(src).not.toContain('isPreviewSearch')
   })
 
-  it('revalidate + 空 generateStaticParams（Next 16 的 ISR 硬性前提）', () => {
-    expect(src).toContain('export const revalidate = 60')
-    expect(src).toMatch(/export async function generateStaticParams\(\)\s*\{\s*return \[\]/)
+  it('数据层 60s 缓存 + 非空 generateStaticParams（Cache Components 口径）', () => {
+    // 段级 revalidate 已移除、空 GSP 报错；60s 缓存由 hubGetProbe 的
+    // fetch 级 TTL 承担，GSP 返回真实参数或哨兵。
+    expect(src).not.toContain('export const revalidate')
+    expect(src).toMatch(/export async function generateStaticParams\(\)/)
+    expect(src).not.toMatch(/generateStaticParams\(\)\s*\{\s*return \[\]/)
   })
 })
 

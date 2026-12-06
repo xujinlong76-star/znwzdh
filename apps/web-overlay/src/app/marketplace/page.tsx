@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
@@ -142,7 +143,19 @@ export async function generateMetadata({
  *
  * 数据来源：loadMarketPluginList + 中枢 /api/plugins（精选/热门/评分/最新）。
  */
-export default async function MarketplacePage({
+export default function MarketplacePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+  return (
+    <Suspense fallback={null}>
+      <MarketplaceBody searchParams={searchParams} />
+    </Suspense>
+  )
+}
+
+async function MarketplaceBody({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>

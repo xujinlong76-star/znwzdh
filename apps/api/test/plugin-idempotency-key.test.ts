@@ -214,7 +214,8 @@ describe("R12 缺口复现：无幂等键时重放会重复落库", () => {
       headers: signedHeaders(REVIEWER),
       payload: { rating: 5, content: "幂等复现评价" },
     });
-    expect(second.statusCode).toBe(201);
+    // B7 契约：评价是 upsert，重放走修改分支回 200（新建才 201）；缺口在 audit 多写，不在状态码
+    expect(second.statusCode).toBe(200);
     const pluginId = (await ctx.repo.getPluginBySlug(SLUG))!.id;
     const rows = await ctx.repo.raw(
       "SELECT COUNT(*) AS cnt FROM plugin_reviews WHERE plugin_id = ? AND identity = ?",
@@ -273,6 +274,10 @@ describe("幂等键契约", () => {
   });
 
   it("同键重放评价提交 → audit 只多一条，第二次响应与首次一致", async () => {
+    // 用独立评价者：REVIEWER 在 R12 用例里已对同一插件留过评价，upsert 会让
+    // 「首次提交」走修改分支回 200，测不到新建 201 的重放契约。
+    const reviewer = "anon-reviewer-idem-contract";
+    await ctx.repo.installPlugin(SLUG, reviewer, { actor: reviewer, actorKind: "identity" });
     const before = await countAudit("plugin.review.submit");
     const url = `/api/plugins/${SLUG}/reviews`;
     const key = "idem-review-same-001";
@@ -280,14 +285,14 @@ describe("幂等键契约", () => {
     const first = await app.inject({
       method: "POST",
       url,
-      headers: signedHeaders(REVIEWER, { "idempotency-key": key }),
+      headers: signedHeaders(reviewer, { "idempotency-key": key }),
       payload,
     });
     expect(first.statusCode).toBe(201);
     const second = await app.inject({
       method: "POST",
       url,
-      headers: signedHeaders(REVIEWER, { "idempotency-key": key }),
+      headers: signedHeaders(reviewer, { "idempotency-key": key }),
       payload,
     });
     expect(second.statusCode).toBe(201);

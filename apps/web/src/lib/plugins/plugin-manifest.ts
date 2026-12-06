@@ -220,7 +220,8 @@ export interface PluginSummary {
   boardCount: number
   widgetCount: number
   widgetTypes: string[]
-  accent?: ThemeAccent
+  // 主题未声明 accent 时摘要显式带 undefined，类型如实带 | undefined。
+  accent?: ThemeAccent | undefined
   themeTokenCount: number
   /** 主题 5 色调色板圆点（背景/主色/次色/强调色/前景），供卡片实时预览 */
   palettePreview?: string[]
@@ -1179,14 +1180,16 @@ export function checkPluginCompat(
 export interface PluginDiffSiteChange {
   url: string
   title: string
-  category?: string
+  // 站点无分类时生产侧透传 undefined，类型如实带 | undefined。
+  category?: string | undefined
   status: 'added' | 'removed' | 'modified' | 'unchanged'
   changes?: string[]
 }
 
 export interface PluginDiffThemeTokenChange {
   token: string
-  oldValue?: string
+  // modified 时旧值经索引读取（noUncheckedIndexedAccess 下为 string | undefined）。
+  oldValue?: string | undefined
   newValue?: string
   status: 'added' | 'removed' | 'modified'
 }
@@ -1199,8 +1202,9 @@ export interface PluginDiffResult {
   hasChanges: boolean
   nameChanged: boolean
   descriptionChanged: boolean
-  oldName?: string
-  newName?: string
+  // 未变更时生产侧显式写 undefined，类型如实带 | undefined。
+  oldName?: string | undefined
+  newName?: string | undefined
   // site-pack
   siteChanges?: PluginDiffSiteChange[]
   sitesAddedCount: number
@@ -1215,8 +1219,9 @@ export interface PluginDiffResult {
   widgetsRemovedCount: number
   // theme
   accentChanged: boolean
-  oldAccent?: ThemeAccent
-  newAccent?: ThemeAccent
+  // 主题未声明 accent 时为 undefined，类型如实带 | undefined。
+  oldAccent?: ThemeAccent | undefined
+  newAccent?: ThemeAccent | undefined
   tokenChanges?: PluginDiffThemeTokenChange[]
   tokensAddedCount: number
   tokensRemovedCount: number

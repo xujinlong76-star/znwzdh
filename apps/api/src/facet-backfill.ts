@@ -47,7 +47,7 @@ export interface FacetBackfillSite {
   title?: string | null;
   description?: string | null;
   tags?: string[];
-  facets?: Record<string, string[]>;
+  facets?: Record<string, string[]> | undefined;
 }
 
 export interface FacetBackfillReport {

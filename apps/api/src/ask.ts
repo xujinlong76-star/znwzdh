@@ -27,7 +27,7 @@ export interface AskCandidate {
   /** 词法得分（命中时才有） */
   lexicalScore?: number;
   /** 语义相似度（命中时才有） */
-  similarity?: number;
+  similarity?: number | undefined;
 }
 
 /** 答案的一句结论：正文 + 它的引用（候选 siteId）。 */

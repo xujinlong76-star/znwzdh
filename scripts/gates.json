@@ -31,7 +31,7 @@
    "args": "--staged",
    "blocks": true,
    "test": "scripts/check-no-explicit-any.test.ts",
-   "why": "显式 any 按文件基线只减不增（存量约 280 处不清）；新文件出现 any 或既有文件回增必须拦下，否则类型债会继续膨胀"
+   "why": "显式 any 按文件基线只减不增（overlay + 后端 api/packages 源码面，2026-12-04 扩面时存量 464 处不清）；新文件出现 any 或既有文件回增必须拦下，否则类型债会继续膨胀"
   },
   {
    "name": "no-raw-palette",

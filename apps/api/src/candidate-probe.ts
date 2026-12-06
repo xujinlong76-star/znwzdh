@@ -42,7 +42,7 @@ export interface CandidateProbe {
   /** 仅 verified 为 true：blocked 无法验证内容，suspicious/dead 明确不可用 */
   ok: boolean
   status?: number
-  latencyMs?: number
+  latencyMs?: number | undefined
   reason?: string
   /**
    * 本次结论对应的实测时刻（毫秒 epoch）。
@@ -249,18 +249,18 @@ export interface StructuredReplacementCandidate {
   tag?: string
   qualityScore?: number
   verified?: boolean
-  latencyMs?: number
+  latencyMs?: number | undefined
   source?: "ai" | "catalog" | "search"
   /** 探活四档结论（未探活时缺省） */
   grade?: CandidateGrade
   /** 未通过时的原因（停放/软404/HTTP 状态/超时） */
-  gradeReason?: string
+  gradeReason?: string | undefined
   /** 探活收到的 HTTP 状态码（有响应时才有；导入体检据此套 dead-link 旧口径） */
-  status?: number
+  status?: number | undefined
   /** 本次结论对应的实测时刻（毫秒 epoch；缓存命中时为上次实测时刻） */
-  checkedAt?: number
+  checkedAt?: number | undefined
   /** 未在总预算内给出结论：本次无 verdict，调用方按「未检」标注，不得按档位计入 */
-  probePending?: boolean
+  probePending?: boolean | undefined
   /** 可信度分解，替代无法追溯的单一 qualityScore */
   confidence?: CandidateConfidence
   /** 领域匹配分：词典 100 / 同类目 85 / 语义 70 / 兜底 50 / 大模型 75 */

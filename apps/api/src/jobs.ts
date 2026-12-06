@@ -158,17 +158,17 @@ export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recomp
 /** data_retention 任务的参数：mode 决定走哪条路，apply 决定是否真的动手 */
 export interface DataRetentionPayload {
   /** rollup = 过期明细压成日统计再删（默认）；cleanup = 原样归档后删（任务里只允许 dry-run） */
-  mode?: "cleanup" | "rollup";
+  mode?: "cleanup" | "rollup" | undefined;
   /** 默认 false。定时调度刻意不自动删除 —— 先看见，再决定。 */
   apply?: boolean;
   /** rollup：单表单轮最多处理多少天，默认 30 */
-  maxDays?: number;
+  maxDays?: number | undefined;
   /** rollup：单天分组数上限，默认 5000（超限的整天跳过） */
-  maxGroups?: number;
+  maxGroups?: number | undefined;
   /** cleanup：单表最多扫描多少行后收尾，默认 200000（别一次扫全表） */
-  maxScan?: number;
+  maxScan?: number | undefined;
   /** 内部遥测（health_checks / llm_usage）保留天数，默认 90；dry-run 只统计命中量。 */
-  telemetryDays?: number;
+  telemetryDays?: number | undefined;
 }
 
 export interface JobEventPayload {
@@ -796,7 +796,7 @@ export interface JobRunnerOptions {
    */
   jobHeartbeatMs?: number;
   /** 连续失败告警阈值（达到后 log.error 一次；测试可注入回调收集） */
-  onAlert?: (message: string, detail: { kind: string; attempts: number; error: string }) => void;
+  onAlert?: ((message: string, detail: { kind: string; attempts: number; error: string }) => void) | undefined;
   /** 覆盖单次执行预算（测试与本地演练用；生产沿用 DEFAULT_SCHEDULES） */
   budgetOverrides?: Partial<Record<JobKind, number>>;
 }

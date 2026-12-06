@@ -1,4 +1,5 @@
 import type { Repository } from "../repository.ts";
+import type { DbRow } from "../driver.ts";
 import { readWithDbGate, writeWithDbGate } from "../db-access.ts";
 import type {
   MaintenanceStatus,
@@ -15,12 +16,12 @@ export async function maintenanceCheck(repo: Repository): Promise<MaintenanceSta
     const sqlite = repo.db.sqlite;
     try {
       const metrics = await readWithDbGate(repo.db, () => {
-        const check = sqlite.prepare("PRAGMA integrity_check(1)").get() as any;
+        const check = sqlite.prepare("PRAGMA integrity_check(1)").get() as DbRow | undefined;
         return {
           integrity: String(check?.["integrity_check"] ?? "ok"),
-          pageCount: Number((sqlite.prepare("PRAGMA page_count").get() as any)?.["page_count"] ?? 0),
-          pageSize: Number((sqlite.prepare("PRAGMA page_size").get() as any)?.["page_size"] ?? 4096),
-          freePages: Number((sqlite.prepare("PRAGMA freelist_count").get() as any)?.["freelist_count"] ?? 0),
+          pageCount: Number((sqlite.prepare("PRAGMA page_count").get() as DbRow | undefined)?.["page_count"] ?? 0),
+          pageSize: Number((sqlite.prepare("PRAGMA page_size").get() as DbRow | undefined)?.["page_size"] ?? 4096),
+          freePages: Number((sqlite.prepare("PRAGMA freelist_count").get() as DbRow | undefined)?.["freelist_count"] ?? 0),
         };
       });
       integrity = metrics.integrity;
@@ -129,7 +130,7 @@ export async function checkpointWal(repo: Repository, mode: "passive" | "full" |
     try {
       const upper = mode.toUpperCase();
       const res = await withSqliteMaintenance(repo, () =>
-        sqlite.prepare("PRAGMA wal_checkpoint(" + upper + ")").get() as any,
+        sqlite.prepare("PRAGMA wal_checkpoint(" + upper + ")").get() as DbRow | undefined,
       );
       return {
         ok: true,

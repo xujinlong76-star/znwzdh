@@ -21,7 +21,8 @@
  *      合规与相关性维度记为 null（不补假分），加权得分按实测温权重重归一，
  *      插件状态不变（新提交留在 pending 排队），缺席原因如实写进审核备注交人工收口。
  */
-import { guardedFetch } from "@navhub/ai";
+import { guardedFetch, isBlockedIp } from "@navhub/ai";
+import { isIP } from "node:net";
 import {
   validateAndCleanPluginManifest,
   type PluginManifest,
@@ -81,6 +82,16 @@ export interface PluginAuditResult {
     blockedBy: "usage" | "reservation" | "both";
     retryAfterSeconds: number;
   } | null;
+}
+
+/** 对插件清单 URL 做本地 IP 字面量检查；域名 DNS 风险由 guardedFetch 探活兜底。 */
+export function isManifestUrlPrivateIp(raw: string): boolean {
+  try {
+    const host = new URL(raw).hostname.toLowerCase().replace(/^\\[|\\]$/g, "");
+    return host === "localhost" || host.endsWith(".localhost") || (isIP(host) !== 0 && isBlockedIp(host));
+  } catch {
+    return false;
+  }
 }
 
 /** 提取清单内所有外部链接与图标 */
@@ -293,20 +304,7 @@ export async function evaluatePluginAudit(
       hasInsecureHttp = true;
     }
     try {
-      const parsed = new URL(u);
-      const host = parsed.hostname.toLowerCase();
-      if (
-        host === "localhost" ||
-        host === "127.0.0.1" ||
-        host === "0.0.0.0" ||
-        host === "::1" ||
-        host.startsWith("10.") ||
-        host.startsWith("192.168.") ||
-        host.startsWith("169.254.") ||
-        /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host)
-      ) {
-        privateIpFound = true;
-      }
+      if (isManifestUrlPrivateIp(u)) privateIpFound = true;
     } catch {
       // url 格式错误由探针阶段捕获
     }

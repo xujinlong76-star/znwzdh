@@ -15,6 +15,7 @@
 | [0009](0009-pg-vector-rehydrate.md) | PG 向量库 rehydrate 自愈补齐方案（W146 · P0，提案） | proposed | 2026-11-30 |
 | [0010](0010-request-body-contract-single-source.md) | 请求体契约无单一事实源（114 处内联 zod 散在 34 文件）：只立项不实施 | proposed | 2026-12-01 |
 | [0011](0011-category-paged-route-and-index-tiering.md) | 分类页分层路由与不可索引层：`/category/{slug}` + `/category/{slug}/p/{n}`，分页 noindex 自指、sitemap 只收第 1 页 | accepted | 2026-12-02 |
+| [0012](0012-auth-stack-migration-nextauth-to-better-auth.md) | 认证栈迁移：next-auth@5.0.0-beta.32 → better-auth（一次性切换，不做双栈并行） | accepted | 2026-12-02 |
 
 **对应方案条目**：0001 → P-5 / B-13（多实例语义无 ADR）；0002 → A-4；0003 → T-1；0004 → 架构/BFF 白名单等价性工单；0005 → overlay 边界工单；0006 → 定时任务双跑工单。
 

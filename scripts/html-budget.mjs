@@ -28,10 +28,21 @@
  *
  * 注意：量的是**解压后**的 HTML 字节数（fetch 自动解压）。CDN 压缩率另计，
  * 这里盯的是解析与传输前的原始载荷，与 RSC 序列化膨胀直接相关。
+ *
+ * flight 预算（2026-12-03 首页分片后新增）：URL/文件模式除总字节外，
+ * 还量 RSC flight 载荷字节（scripts/lib/html-flight.mjs），超
+ * --flight-max-kb（默认 1536，env HOME_FLIGHT_BUDGET_KB 可覆盖）即失败。
+ * 阈值依据（2026-12-03 生产构建 + 实况 6,677 站目录量测）：分片后
+ * flight 1,087,302 B（1061.8 KB），1536 KB 留约 45% 余量容纳目录
+ * 增长与分类重排；全量直出 flight 2,888,095 B（2820.4 KB）必红。
+ *
+ * 文件模式（量本地 HTML，如 curl 落盘的首页）：
+ *   node scripts/html-budget.mjs --file=home.html --flight-max-kb=1024
  */
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import { flightWithinBudget } from "./lib/html-flight.mjs";
 
 const args = process.argv.slice(2);
 // 取 --name=value 形式的命令行参数，缺失返回 null
@@ -41,6 +52,9 @@ const valueOf = (name) => {
 };
 
 const maxKb = Number(valueOf("max-kb") ?? process.env.HTML_BUDGET_KB ?? 4096);
+const flightMaxKb = Number(
+  valueOf("flight-max-kb") ?? process.env.HOME_FLIGHT_BUDGET_KB ?? 1536,
+);
 const minSites = Number(valueOf("min-sites") ?? 1000);
 const json = args.includes("--json");
 const requireLiveData = args.includes("--require-live-data");
@@ -162,6 +176,54 @@ if (distFlag !== null) {
   process.exit(exitCode);
 }
 
+const filePath = valueOf("file");
+
+function reportMeasured(label, body) {
+  const bytes = Buffer.byteLength(body, "utf8");
+  const kb = Number((bytes / 1024).toFixed(1));
+  const budgetBytes = Math.round(maxKb * 1024);
+  const sizeOk = bytes <= budgetBytes;
+  const flight = flightWithinBudget(body, flightMaxKb);
+  const flightKb = Number((flight.bytes / 1024).toFixed(1));
+  const ok = sizeOk && flight.ok;
+  if (json) {
+    console.log(
+      JSON.stringify({
+        label,
+        bytes,
+        kb,
+        budgetKb: maxKb,
+        flightBytes: flight.bytes,
+        flightKb,
+        flightChunks: flight.chunks,
+        flightBudgetKb: flightMaxKb,
+        ok,
+      }),
+    );
+  } else {
+    console.log(`${sizeOk ? "✔" : "✖"} ${label} → ${kb} KB（预算 ${maxKb} KB）`);
+    console.log(
+      `${flight.ok ? "✔" : "✖"} flight 载荷 ${flightKb} KB（${flight.chunks} 块，预算 ${flightMaxKb} KB）`,
+    );
+    if (!flight.ok) {
+      console.log(
+        "  flight 超预算：首页分片可能被改回全量直出（首屏只应带首屏分类 + 轻量索引）",
+      );
+    }
+  }
+  return ok;
+}
+
+if (filePath !== null) {
+  const abs = resolve(filePath);
+  if (!existsSync(abs)) {
+    console.error(`✖ --file 找不到文件：${abs}`);
+    process.exit(1);
+  }
+  const ok = reportMeasured(abs, readFileSync(abs, "utf8"));
+  process.exit(ok ? 0 : 1);
+}
+
 const url = valueOf("url") ?? process.env.NAVHUB_SITE_URL ?? "";
 
 if (!/^https?:\/\/[^/?#\s]+\/?/i.test(url)) {
@@ -177,16 +239,7 @@ try {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
   const body = await res.text();
-  const bytes = Buffer.byteLength(body, "utf8");
-  const kb = Number((bytes / 1024).toFixed(1));
-  const budgetBytes = Math.round(maxKb * 1024);
-  const ok = bytes <= budgetBytes;
-
-  if (json) {
-    console.log(JSON.stringify({ url, bytes, kb, budgetKb: maxKb, ok }));
-  } else {
-    console.log(`${ok ? "✔" : "✖"} ${url} → ${kb} KB（预算 ${maxKb} KB）`);
-  }
+  const ok = reportMeasured(url, body);
   process.exit(ok ? 0 : 1);
 } catch (error) {
   console.error(`✖ 检查失败：${error instanceof Error ? error.message : String(error)}`);

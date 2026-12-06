@@ -63,8 +63,15 @@ async function fetchSecurityExtras(): Promise<SecurityExtras> {
   }
 }
 
-export function MeOverviewView({ initialOverview }: { initialOverview: MeOverview | null }) {
-  const { state, overview, reload } = useMeOverview({ initialOverview })
+export function MeOverviewView({
+  initialOverview,
+  initialAnonymous = false,
+}: {
+  initialOverview: MeOverview | null
+  /** 服务端已确认无会话：首帧直接 anonymous，不打会话端点（透传 useMeOverview/MeView） */
+  initialAnonymous?: boolean
+}) {
+  const { state, overview, reload } = useMeOverview({ initialOverview, initialAnonymous })
   const [userNullReloads, setUserNullReloads] = useState(0)
   const [growth, setGrowth] = useState<GrowthProfile | null>(null)
   const [widgetsCount, setWidgetsCount] = useState(0)
@@ -191,7 +198,7 @@ export function MeOverviewView({ initialOverview }: { initialOverview: MeOvervie
 
   return (
     <AppUserCenterShell>
-      <MeView initialOverview={initialOverview} />
+      <MeView initialOverview={initialOverview} initialAnonymous={initialAnonymous} />
     </AppUserCenterShell>
   )
 }

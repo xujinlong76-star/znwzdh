@@ -27,6 +27,12 @@ export const dynamic = 'force-dynamic'
  */
 export default async function MePage() {
   let identity: string | null = null
+  // 「会话已读完」与「会话读不出」必须分开：auth() 正常返回且无身份 =
+  // 服务端确认的匿名，可以直接注入让首帧落 anonymous；auth() 抛错 =
+  // 读不出，注入 null 让客户端探测去判（探测失败落 error，不谎称匿名）。
+  // 2026-12-03 实况故障 U-1：/api/auth/session 全站 404 时，旧壳把两种
+  // 情况都注入 null，客户端探测必失败，未登录访客只看到错误卡。
+  let sessionKnown = true
   try {
     const session = await readServerSession()
     identity = canonicalUserId(session?.user) ?? null
@@ -34,6 +40,7 @@ export default async function MePage() {
     // 会话读取本身失败时按「未登录」注入 null：客户端会再探一次 /api/auth/session，
     // 那条路径把非 2xx 渲染成 error（而不是谎称匿名），降级语义仍由岛兜住
     identity = null
+    sessionKnown = false
   }
 
   const overview: Overview | null = identity ? await fetchMeOverview(identity) : null
@@ -42,4 +49,5 @@ export default async function MePage() {
   // MeOverviewView 内——ready 时渲染 OverviewPage（自带壳层），其余三态
   // 回落到 AppUserCenterShell + MeView（原有四态 UI 原样保留）。
   return <MeOverviewView initialOverview={overview} />
+  return <MeOverviewView initialOverview={overview} initialAnonymous={sessionKnown && !identity} />
 }

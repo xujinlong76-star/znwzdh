@@ -114,6 +114,8 @@ beforeAll(async () => {
     bootstrapToken: BOOTSTRAP,
     adminToken: ADMIN_STATIC,
     identitySecret: SECRET,
+    // 本夹具用 v1 恒定签名（signIdentity）：显式打开兼容窗口，不受严格模式默认收紧影响
+    identitySignatureStrict: false,
     embedding: { model: "none", endpoint: "", dtype: "q8", dim: 512, cacheDir: join(dir, "models"), enabled: false },
     llm: { baseUrl: "https://api.deepseek.com", apiKey: null, model: "deepseek-chat", timeoutMs: 5000 },
     fetch: { timeoutMs: 2000, maxBytes: 262144, maxRedirects: 2, allowPrivateNetworks: false, userAgent: "NavHubIdempotencyTest/0.1" },

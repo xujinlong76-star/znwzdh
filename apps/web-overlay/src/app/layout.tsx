@@ -5,30 +5,31 @@ import "@/styles/skip-link.css"
 // 展示视图分层（Phase 2）：data-layout/data-surface/data-density 属性选择器与窄容器规则
 import "@/styles/display-mode.css"
 import { ThemeProvider } from "@/components/theme-provider"
-import { Toaster } from "@/components/ui/toaster"
-import { UndoBar } from "@/components/undo-bar"
 import { Providers } from '@/components/providers'
 // 首屏瘦身 Step 5：六件后台能力件改走客户端挂载壳（ssr:false 动态加载），
 // JSX 与挂载位置不动；普通 dynamic 在 Server Component 里不挪字节（已实测）。
 import {
+  GlobalFloatingDock,
+  GrowthTracker,
   InstallPrompt,
   OfflineBanner,
   PwaRegister,
   SessionSync,
+  Toaster,
+  UndoBar,
   UserPrefsSync,
   WebVitalsReporter,
+  XiaomaomaoLoader,
 } from '@/components/shell-background'
 import MobileNav from '@/components/mobile-nav'
-import { XiaomaomaoLoader } from '@/components/xiaomaomao-loader'
-import { GlobalFloatingDock } from '@/components/global-floating-dock'
 import { Suspense } from 'react'
-import { GrowthTracker } from '@/components/growth/growth-tracker'
 // 首页「设为首页」横幅已收拢进向导小窗，本 layout 不再 import 也不渲染它
 // （组件本身已删除；负空间守卫见 test/homepage-banner-top-guard.test.ts）。
 import { DENSITY_PREPAINT_SCRIPT } from '@/lib/density-bootstrap'
 import { FONT_SIZE_PREPAINT_SCRIPT } from '@/lib/font-size'
 import { ELDER_MODE_PREPAINT_SCRIPT } from '@/lib/elder-mode'
 import { HIGH_CONTRAST_PREPAINT_SCRIPT } from '@/lib/high-contrast'
+import { buildThemePrepaintScript } from '@/lib/theme-bootstrap'
 import { readSiteSettings } from '@/lib/site-config-source'
 import { isAnnouncementVisible, resolveDefaultTheme } from '@/lib/site-settings'
 import { AnnouncementBar } from '@/components/announcement-bar'
@@ -162,6 +163,9 @@ export default async function RootLayout({
   return (
     <html lang="zh-CN" suppressHydrationWarning data-scroll-behavior="smooth">
       <head>
+        {/* 水合前把解析后的主题 class 写进 <html>：自研 ThemeProvider 的防闪烁
+            脚本（判据与 provider 一致，见 lib/theme-bootstrap.ts），须在样式表之前 */}
+        <script id="theme-prepaint" dangerouslySetInnerHTML={{ __html: buildThemePrepaintScript(resolveDefaultTheme(settings)) }} />
         {/* 水合前把用户存的卡片密度写进 <html data-density>：密度变量决定整片网格的间距，
             等 DensityProvider 的 effect 再落就变成「先按默认档画一屏、水合后集体重排」。
             必须排在 head 最前，样式表之前。 */}

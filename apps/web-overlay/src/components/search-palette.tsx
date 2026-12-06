@@ -1131,7 +1131,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       return
     }
     if (actionId === 'share') {
-      const out = exportPresetToUrlHash()
+      const out = await exportPresetToUrlHash()
       if (!out.ok) {
         toast({ title: '❌ 分享链接生成失败', description: out.reason, variant: 'destructive' })
         return

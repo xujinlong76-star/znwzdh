@@ -163,7 +163,9 @@ export async function lookupIdempotency(
   if (envelope.pending) {
     const createdAt = Number(row.created_at ?? 0);
     if (Number.isFinite(createdAt) && nowMs - createdAt > IDEMPOTENCY_CLAIM_TTL_MS) {
-      await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {});
+      await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {
+        // Best-effort cleanup: expired claims are never replayed; the TTL check still rejects this row.
+      });
       return { found: false };
     }
     return { found: true, pending: true };

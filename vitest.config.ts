@@ -83,6 +83,15 @@ export default defineConfig({
             "scripts/adaptDramas.test.ts",
           ],
     environment: "node",
+    // next-auth 的 ESM 构建以无扩展名方式 import "next/server"，被外部化时
+    // Node ESM 解析器找不到该子路径（auth-session-endpoint 契约测试实测
+    // Cannot find module 'next/server'）。内联 next-auth/@auth/core 让 Vite
+    // 解析这条导入；mock 型测试（auth-adapter-p1）不受影响，vi.mock 仍优先。
+    server: {
+      deps: {
+        inline: [/next-auth/, /@auth\/core/],
+      },
+    },
     testTimeout: 30_000,
     hookTimeout: 60_000,
     pool: "forks",

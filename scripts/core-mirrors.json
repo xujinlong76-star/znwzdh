@@ -10,6 +10,10 @@
       "why": "批量置顶/移动/删除/导出，纯函数"
     },
     {
+      "name": "client-vector-search",
+      "why": "端侧向量检索引擎（含 cosineSimilarity 单点实现），纯函数；视频 RAG 与 core 共用同一余弦语义（2026-12-03 P0-1 收敛）"
+    },
+    {
       "name": "comparison",
       "why": "竞品对比矩阵合成，纯函数"
     },

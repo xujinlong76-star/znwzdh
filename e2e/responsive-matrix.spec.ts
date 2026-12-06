@@ -17,6 +17,12 @@ test.beforeAll(async ({ playwright }) => {
 test.afterAll(async () => {
   releaseNavReadLock?.();
 });
+// 三个 project 在 CI 均为同一 Chromium 且本文件逐用例 setViewportSize，
+// 三倍重复执行不增加覆盖、只烧分片时长：只在 desktop-chromium 执行
+test.beforeEach(async ({}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', '视口矩阵单 project 执行');
+});
+
 
 /**
  * 全站多视口自适应验收矩阵（2026-11-21）。

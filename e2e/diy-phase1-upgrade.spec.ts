@@ -124,7 +124,7 @@ async function enterDiyMode(page: Page) {
       if (cur && cur === prev) break;
       prev = cur;
       if (Date.now() > deadline) break;
-      await page.waitForTimeout(700);
+      await page.waitForTimeout(300);
     }
   }
 
@@ -175,12 +175,13 @@ async function dragBetween(
     await page.mouse.move(sx, sy)
   }
   await page.mouse.down()
-  await page.waitForTimeout(80)
-  for (let i = 1; i <= 24; i += 1) {
-    await page.mouse.move(sx + ((tx - sx) * i) / 24, sy + ((ty - sy) * i) / 24)
-    await page.waitForTimeout(30)
+  await page.waitForTimeout(150)
+  for (let i = 1; i <= 36; i += 1) {
+    await page.mouse.move(sx + ((tx - sx) * i) / 36, sy + ((ty - sy) * i) / 36)
+    await page.waitForTimeout(45)
   }
-  await page.waitForTimeout(120)
+  // 松手前驻留让碰撞检测在慢帧下注册落点（指针已到但帧未跟上时松手会回弹）
+  await page.waitForTimeout(400)
   await page.mouse.up()
   await page.waitForTimeout(500)
 }

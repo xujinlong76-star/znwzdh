@@ -143,7 +143,7 @@ async function enterDiyMode(page: Page) {
       if (cur && cur === prev) break;
       prev = cur;
       if (Date.now() > deadline) break;
-      await page.waitForTimeout(700);
+      await page.waitForTimeout(300);
     }
   }
 
@@ -172,9 +172,9 @@ async function smoothDragTo(
   await page.mouse.move(startX, startY);
   await page.mouse.down();
   await page.mouse.move(startX + 10, startY + 2, { steps: 3 });
-  await page.waitForTimeout(80);
-  await page.mouse.move(endX, endY, { steps: options?.steps ?? 16 });
-  await page.waitForTimeout(options?.holdMs ?? 300);
+  await page.waitForTimeout(150);
+  await page.mouse.move(endX, endY, { steps: options?.steps ?? 36 });
+  await page.waitForTimeout(options?.holdMs ?? 600);
   await page.mouse.up();
   await page.waitForTimeout(500);
 }

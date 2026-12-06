@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-06T13:28:28.646Z",
+  "generatedAt": "2026-12-06T16:34:36.057Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 171,
+    "docsMdDisk": 172,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
     "deliverablesMdReports": 20,
-    "scriptsCheckMjs": 58
+    "scriptsCheckMjs": 59
   },
   "notes": [
     "任务书给的 docs/ 87 份 = git 已跟踪口径（GIT_TRACKED_DOCS 常量，2026-11-06 git ls-files 实测）；本索引以磁盘全量为登记口径，逐份标注 tracked，不伪造 87。",
@@ -162,6 +162,12 @@
       "tracked": true,
       "source": "git-tracked",
       "status": "proposal"
+    },
+    {
+      "path": "FAKE-FEATURES-SWEEP-2026-12-04.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
     },
     {
       "path": "GATES-OPERATIONS.md",
@@ -1230,6 +1236,10 @@
         "purpose": "死模块候选扫描棘轮：overlay 内 0 引用模块，仅「不在基线里的新候选」判红；BASELINE_NOTES 逐份登记 keep/delete 结论"
       },
       {
+        "file": "check-file-line-ratchet.mjs",
+        "purpose": "文件行数棘轮：源码文件 1000 行阈值，存量巨石逐个登记基线（file-line-ratchet-baseline.json，含拆分批次）只降不升，新文件超阈值或基线文件回增判红；--update-baseline 只收紧"
+      },
+      {
         "file": "check-tag-data.mjs",
         "purpose": "标签数据护栏（只读）：扫全库站点，报告零标签站点 / 超长标签(CJK>6) / 单卡包含关系三类瑕疵；--strict 时任一违规退出码 1，用于防新增站点漏填标签与分类名复读回归"
       },
@@ -1319,7 +1329,7 @@
       },
       {
         "file": "check-first-screen-baseline.mjs",
-        "purpose": "W301 首屏性能基线门禁（同机 A/B）：4 高价值页 HTML 体积 3 次采样取 maxObserved 入基线 JSON（含机器指纹/采样时间），当前 max 超基线×(1+slack) 判红；跨机指纹不符拒绝并强制重采，杜绝跨机比数字（W249 api-bench 教训）"
+        "purpose": "W301 首屏性能基线门禁（同机 A/B，不跨机比）：4 高价值页 HTML 体积同机 3 次采样取 maxObserved 入基线 JSON（含机器指纹/采样时间），当前 max 超基线×(1+slack) 判红；跨机指纹不符拒绝并强制重采，杜绝跨机比数字（W249 api-bench 教训）"
       }
     ]
   }

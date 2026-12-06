@@ -311,10 +311,11 @@ export async function enrichUrl(rawUrl: string, options: EnrichOptions = {}): Pr
   const llm = { ...DEFAULT_LLM, ...options.llm };
   // 本地 Ollama 等网关允许空密钥；是否放行内网由 allowPrivateNetwork 显式声明
   const llmReady = (c: LlmConfig) => Boolean(c.apiKey) || c.allowPrivateNetwork === true;
-  const canUseLlm = !options.heuristicOnly && llmReady(llm);
+  const canUseLlm = !options.heuristicOnly && (llmReady(llm) || (llm.fallbacks || []).some(llmReady));
 
   if (canUseLlm) {
-    const configsToTry = [llm, ...(llm.fallbacks || [])].filter(llmReady);
+    // 注入统一网关时，备用池由网关负责轮换；外层只调用一次，避免重复打完整备用池。
+    const configsToTry = options.llmCall ? [llm] : [llm, ...(llm.fallbacks || [])].filter(llmReady);
     for (const activeLlm of configsToTry) {
       const payload = await tryLlm(
         activeLlm,
@@ -545,7 +546,14 @@ async function tryLlm(
         // 这次调用其实没思考，记成 llm.thinking 会把后台的思考调用数虚增。
         thinking: result.thinkingApplied === true,
       });
-      const parsed = EnrichmentSchema.safeParse(JSON.parse(stripCodeFence(result.content)));
+      let parsedJson: unknown;
+      try {
+        parsedJson = JSON.parse(stripCodeFence(result.content));
+      } catch {
+        warnings.push("LLM 输出未通过 schema 校验（第 " + attempt + " 次）");
+        continue;
+      }
+      const parsed = EnrichmentSchema.safeParse(parsedJson);
       if (!parsed.success) {
         warnings.push("LLM 输出未通过 schema 校验（第 " + attempt + " 次）");
         continue;
@@ -569,6 +577,8 @@ async function tryLlm(
       } else {
         warnings.push("LLM 调用异常：" + (err instanceof Error ? err.message : String(err)));
       }
+      // 统一网关已完成备用池轮换与重试；再试一次会重复消耗整池预算。
+      if (llmCall) return null;
     }
   }
   return null;

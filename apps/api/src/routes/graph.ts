@@ -202,8 +202,10 @@ export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
         const siteNodeId = `site_${site.id}`;
         if (!nodeIds.has(siteNodeId)) {
           nodeIds.add(siteNodeId);
-          const clickCount = Number((site as any).clickCount) || 0;
-          const val = Math.max(8, Math.min(16, clickCount + 8));
+          // 站点访问量字段是 visitCount（visit_count 列）；旧代码读不存在的
+          // clickCount 恒为 0，节点尺寸永远停在下限 8。
+          const visitCount = Number(site.visitCount) || 0;
+          const val = Math.max(8, Math.min(16, visitCount + 8));
           nodes.push({
             id: siteNodeId,
             name: site.title,

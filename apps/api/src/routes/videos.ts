@@ -27,7 +27,7 @@ import {
 import { sendError } from "../error-envelope.ts";
 import { readVideosData } from "../storage.ts";
 import { flattenVideoCatalog, resolveVideoStoreMode } from "../video-catalog.ts";
-import { resolveLlm } from "../llm-config.ts";
+import { llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { callLlm } from "../llm-usage.ts";
 import { replyQuotaBlocked, reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
 import { identityTrusted, markCursorPaginationDeprecated, requestIdentityOf, safeJsonParse } from "./shared.ts";
@@ -305,7 +305,9 @@ export const videoRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
 
       const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
       const llm = await resolveLlm(ctx, identity);
-      if (!llm.provider.apiKey) {
+      // 就绪判定认池级可用性：无 Key 本地端点（Ollama）与备用池同样能跑，
+      // 只看主模型 apiKey 会把能工作的配置误判成未配置、降级成本地片段回答。
+      if (!llmProviderReadyAny(llm)) {
         return {
           ok: true,
           answer: mode === "summary"

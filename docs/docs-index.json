@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-06T16:35:06.213Z",
+  "generatedAt": "2026-12-06T16:38:51.614Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 172,
+    "docsMdDisk": 174,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
     "deliverablesMdReports": 20,
-    "scriptsCheckMjs": 60
+    "scriptsCheckMjs": 61
   },
   "notes": [
     "任务书给的 docs/ 87 份 = git 已跟踪口径（GIT_TRACKED_DOCS 常量，2026-11-06 git ls-files 实测）；本索引以磁盘全量为登记口径，逐份标注 tracked，不伪造 87。",
@@ -260,10 +260,22 @@
       "status": "historical"
     },
     {
+      "path": "REACT-COMPILER-ROLLOUT-2026-12-04.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "ROUTE-STATE-CONVENTIONS.md",
       "tracked": true,
       "source": "git-tracked",
       "status": "current"
+    },
+    {
+      "path": "SCREENSHOT-PIPELINE-2026-12-03.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
     },
     {
       "path": "SECURITY-MIGRATION-2026-11-09.md",
@@ -1332,8 +1344,12 @@
         "purpose": "W285 检索索引列覆盖率验收（只读）：活跃站点（deleted_at IS NULL AND enabled）的 fts_tokens / pinyin_full / pinyin_initials 任一为空即判红，防迁移遗漏/手工改库导致搜索静默漏召回；库复制到临时目录打开，不碰 data/navhub.db 本体"
       },
       {
+        "file": "check-site-metadata-quality.mjs",
+        "purpose": "站点元数据质检（P0 数据止血）：扫实体串台/竞品名误植、描述内部重复句尾、共享主域多产品清单；默认只读报告，--json 出 JSON，--fix 自动清洗高置信度脏文案，--db 指定 sqlite 路径"
+      },
+      {
         "file": "check-first-screen-baseline.mjs",
-        "purpose": "W301 首屏性能基线门禁（同机 A/B，不跨机比）：4 高价值页 HTML 体积同机 3 次采样取 maxObserved 入基线 JSON（含机器指纹/采样时间），当前 max 超基线×(1+slack) 判红；跨机指纹不符拒绝并强制重采，杜绝跨机比数字（W249 api-bench 教训）"
+        "purpose": "W301 首屏性能基线门禁（同机 A/B）：4 高价值页 HTML 体积 3 次采样取 maxObserved 入基线 JSON（含机器指纹/采样时间），当前 max 超基线×(1+slack) 判红；跨机指纹不符拒绝并强制重采，杜绝跨机比数字（W249 api-bench 教训）"
       }
     ]
   }

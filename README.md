@@ -109,9 +109,9 @@
 │   └── mcp/             # MCP App：stdio 入口
 ├── packages/
 │   ├── core/            # 纯算法零 IO：检索融合、LinUCB、拼音、CJK、双曲、0-RTT、CRDT、金库
-│   ├── store/           # 存储层：Drizzle 类型/校验 + 手写幂等 DDL，SQLite/PG 双驱动，约 50 张业务表
+│   ├── store/           # 存储层：Drizzle 类型/校验 + 手写幂等 DDL，SQLite/PG 双驱动，59 张业务表（docs/metrics.json tables）
 │   ├── ai/              # AI 能力：ONNX embedding、SSRF 防护、LLM、富化抓取、邮件
-│   └── mcp/             # MCP Server：44 个工具
+│   └── mcp/             # MCP Server：47 个工具（34 read / 12 write / 1 admin，docs/metrics.json mcpTools）
 ├── extensions/
 │   ├── chrome-extension/# Chrome 扩展（MV3）：omnibox 搜索、一键收录
 │   └── raycast-extension/# Raycast 扩展：全局模糊检索、Markdown 链接复制
@@ -193,7 +193,8 @@ pnpm dev:web    # 仅 Web
 pnpm check:generated # 四条生成/镜像链聚合校验（纯校验，不自修）
 pnpm check:overlay   # 前端覆盖层镜像一致性（纯校验，不自修）
 pnpm build           # 后端包 + 前端 navsphere 完整构建
-pnpm verify          # 类型检查、覆盖层、契约、边界等聚合验证
+pnpm verify          # 类型检查、覆盖层、契约、边界等聚合验证（全量）
+node scripts/verify.mjs --changed  # 日常快路径：按改动文件挑门禁，改一行文档不必跑全套
 pnpm test            # Vitest 单元测试
 pnpm test:e2e        # Playwright 端到端（需先停掉 pnpm dev:all，端口会冲突）
 ```
@@ -216,7 +217,7 @@ docker compose -f docker-compose.yml -f docker-compose.standard.yml --profile st
 
 ## 环境变量要点
 
-详细配置见 [`.env.example`](.env.example)（约 310 行）。关键项：
+详细配置见 [`.env.example`](.env.example)（389 行，2026-12-04 实测）。关键项：
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
@@ -242,13 +243,13 @@ docker compose -f docker-compose.yml -f docker-compose.standard.yml --profile st
 
 ## 测试
 
-- Vitest：覆盖 `packages/**`、`apps/api`、`apps/web/test`、`scripts/**`；覆盖率门禁在 `coverage-thresholds.json`（2026-11-06 基线：641 文件 / 7,235 用例，总行覆盖 85.68%、分支 71.68%；`packages/mcp` 分支 60.96%（W1 阈值 58.96%））。
-- Playwright：`e2e/` 24 个 spec、单 worker、独立 E2E 库，覆盖搜索、工作台、管理后台 token / 恢复 / 插件等。
-- 安全测试：`apps/api/test/security-readiness.test.ts` 30/30（生产拒绝不安全启动、CORS 默认值等）。
+- Vitest：覆盖 `packages/**`、`apps/api`、`apps/web/test`、`scripts/**`；已跟踪测试文件 1,365 个（`docs/metrics.json` testFiles，2026-12-04 实测）。覆盖率门禁在 `coverage-thresholds.json`（W1 阶段，基线为 2026-11-06 历史快照：641 文件 / 7,235 用例，总行覆盖 85.68%、分支 71.68%；`packages/mcp` 分支 60.96%（W1 阈值 58.96%）——快照数字不代表当前覆盖率，当前以 CI 覆盖率报告为准）。
+- Playwright：`e2e/` 56 个 spec（`docs/metrics.json` e2eSpecs）、单 worker、独立 E2E 库，覆盖搜索、工作台、管理后台 token / 恢复 / 插件等。
+- 安全测试：`apps/api/test/security-readiness.test.ts`（生产拒绝不安全启动、CORS 默认值等）。
 
 ## 安全要点
 
-- **E2EE 金库**：WebCrypto PBKDF2 10 万次 + AES-256-GCM、12 字节 IV，端侧零知识加密，密文同步至云端。注意 `core` 与 `web-overlay` 各有一份 vault 实现，存在漂移风险。
+- **E2EE 金库**：WebCrypto PBKDF2 10 万次 + AES-256-GCM、12 字节 IV，端侧零知识加密，密文同步至云端。vault 实现已纳入 core verbatim 镜像清单（`scripts/core-mirrors.json`），由 `check-core-mirrors.mjs` 门禁保证 core 与 web-overlay 两侧逐字一致，不再靠人工同步。
 - **SSRF 三层防护**：仅 http/https；DNS 解析后按真实 IP 拦环回 / 私网 / 链路本地 / 云元数据 169.254（含 IPv6 展开防绕过）；重定向逐跳重检；超时 10s、2MB、最多 3 跳。LLM baseUrl 同样过此关。
 - **鉴权与口令**：scrypt（N=16384、r=8、p=1、keylen 64）加盐哈希；验证令牌 24h、重置令牌 1h，只存 SHA-256，原子消费防重放；各账号端点按小时限流 5–20 次，防枚举。
 - **生产红线**：不要把 8787 暴露到公网而不开鉴权；不要把 LLM / SMTP 密钥写进公开仓库；未配 SMTP 时验证链接只以脱敏形式进日志（token/链接为 `[REDACTED]`），但用户收不到真实邮件；生产未配 SMTP 时拒绝启动（除非 NAVHUB_MAIL_LOG_TRANSPORT_OK=1）。

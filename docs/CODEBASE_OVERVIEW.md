@@ -69,7 +69,7 @@
                ▼                      ▼
 ┌──────────────┴──────────────────────┴──────────────────┐
 │ Fastify 中枢 :8787                                     │
-│ · 59 个路由插件 / REST 路由声明（当前值见 metrics.json）/ OpenAPI │
+│ · REST 路由与插件数量见 metrics.json / OpenAPI │
 │ · AppContext 装配（能力可选、失败不致命）              │
 │ · JobRunner（9 类任务 / 6 条默认 cron）                │
 │ · 横切：CORS 限流 安全头 请求ID 指标 缓存 鉴权         │
@@ -283,7 +283,7 @@ JobRunner.tick()（定时）
 
 ### 5.2 `packages/store`：双方言 + 双索引
 
-**59 张表**（`schema.ts`，只用两库都支持的基础列类型）：
+**表数量见 `docs/metrics.json` 的 `tables` 字段**（`schema.ts`，只用两库都支持的基础列类型）：
 
 `categories`、`sites`、`tags`、`tag_aliases`、`site_tags`、`site_facets`、`site_relations`、`collections`、`collection_items`、`users`、`sessions`、`auth_tokens`、`notifications`、`identity_aliases`、`identity_merges`、`api_tokens`、`events`、`health_checks`、`audit_logs`、`jobs`、`idempotency`、`embeddings`、`plugin_embeddings`、`site_radar`、`favorites`、`favorite_folders`、`user_profiles`、`search_history`、`user_vault_sync`、`user_workspace_blobs`、`system_states`、`user_llm_configs`、`user_settings`、`taxonomy_proposals`、`plugins`、`plugin_installs`、`plugin_stars`、`plugin_reports`、`plugin_versions`、`plugin_reviews`、`short_links`、`site_archives`、`llm_usage`、`llm_model_prices`、`llm_quota_reservations`、`data_version`、`revoked_users`、`public_pages`、`comparison_snapshots`、`comparison_snapshot_shares`、`site_prices`、`wanted_searches`、`user_sync_state`、`crawl_sources`
 
@@ -317,7 +317,7 @@ JobRunner.tick()（定时）
 按路由文件分组（`apps/api/src/routes/*.ts`，`routes/plugins/*` 五个市场子文件合并为一行；计数口径与 `docs/metrics.json` 的 `restRoutes` 同源：`app.<verb>(` 字面量注册数，2026-11-14 实测；另有 `/api/openapi.json`、`/api/docs` 由 `server.ts` 提供）：
 
 | 路由文件 | 示例端点 |
-| :--- | ---: | :--- |
+| :--- | :--- |
 | `plugins/*.ts` | GET/POST `/api/plugins`、`/api/plugins/mine`、`/api/plugins/author/:key` |
 | `me.ts` | DELETE/GET `/api/me`、GET/PATCH `/api/me/settings`、`/api/me/profile` |
 | `plugin-audit.ts` | `/api/plugins/:slug/audit`、`/api/plugins/health`、`/api/plugins/:slug/health` |
@@ -477,7 +477,7 @@ JobRunner.tick()（定时）
 
 | 文档说法 | 实际代码 | 位置 |
 | :--- | :--- | :--- |
-| 「62 条 REST 路由」 | **395 个端点**（59 个路由插件，见 `docs/metrics.json` 的 `restRoutes`） | `wiki.md` §2.2（`README.md` 无此说法） |
+| 「62 条 REST 路由」 | **见 `docs/metrics.json` 的 `restRoutes` 与 `bffRoutes` 字段** | `wiki.md` §2.2（`README.md` 无此说法） |
 | MCP「15 个 / 17 个工具」 | **47 个**（34 read / 12 write / 1 admin） | `wiki.md` §7（`README.md` 无此说法） |
 | 「19 张核心表」 | **见 `docs/metrics.json` 的 `tables` 字段** | `wiki.md` §5.2 |
 | 「洛伦兹双曲超曲面 / 闵可夫斯基内积」 | **双模型并存，非术语不一致**：`core/src/hyperbolic.ts`（284 行）同时实现庞加莱球（`poincareDistance`、`mobiusAdd`、`expMap0`，供算法实验室面板经 `findTopAlternativesInHyperbolicSpace` 调用）与洛伦兹（`lorentzInnerProduct`、`lorentzDistance`，附双向换算 `poincareToLorentz`/`lorentzToPoincare`）；线上排序 `api/src/routes/rank.ts` 用洛伦兹距离重排并回 `manifold: "lorentz-hyperboloid"`。README §5 与 wiki §4.2 的洛伦兹说法属实（2026-11-11 核对，原行「仅庞加莱实现」为误判） | `README.md` §5、`wiki.md` §4.2 vs `core/src/hyperbolic.ts`、`api/src/routes/rank.ts` |

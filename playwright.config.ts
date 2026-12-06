@@ -158,9 +158,9 @@ export default defineConfig({
     baseURL: BASE_URL,
     acceptDownloads: true,
     // CI 失败自动留存完整 Trace（DOM 快照、鼠标轨迹、控制台日志、网络请求）
-    trace: isCI ? 'retain-on-failure' : 'on-first-retry',
+    trace: 'on-first-retry',
     screenshot: 'only-on-failure',
-    video: isCI ? 'retain-on-failure' : 'off',
+    video: 'off', // CI 4 核下全程录像编码吃 CPU（分片超时实证）；失败证据靠截图+重试 trace
     actionTimeout: 10_000,
     headless: true,
   },

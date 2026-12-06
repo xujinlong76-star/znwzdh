@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { acquireNavShardLock } from './helpers';
+import { acquireNavShardLock, seedValidNavigation } from './helpers';
 
 /**
  * SPEC-首访信任-2026-11-27（v2）· AC-3.1b 降级条位置 e2e（W26 新增，只加测试）。
@@ -81,8 +81,15 @@ test.describe('AC-3.1b · 降级条位置：分类流上方、Bento 之外', () 
     }
   });
 
-  test.afterAll(async () => {
-    releaseShardLock?.();
+  test.afterAll(async ({ playwright }) => {
+    // 恢复合法播种再放锁：settings 用例不必等自愈轮询，首页直接回到非降级态
+    const req = await playwright.request.newContext();
+    try {
+      await seedValidNavigation(req).catch(() => {});
+    } finally {
+      await req.dispose();
+      releaseShardLock?.();
+    }
   });
 
   test('降级条可见、带重试，且不在 [data-bento-canvas] / [data-bento-block-id] 内', async ({ page }) => {

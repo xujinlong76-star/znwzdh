@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { closeSync, openSync, readFileSync, statSync, unlinkSync, writeSync } from 'node:fs';
+import { resolve } from 'node:path';
+import type { APIRequestContext } from '@playwright/test';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -50,6 +52,106 @@ export async function acquireNavShardLock(): Promise<() => void> {
  *    固定 waitForTimeout 毫秒在冷/热服务器之间必然顾此失彼——要么拍到骨架
  *    （假阴性），要么白等。一律等「只有数据到达才会出现的元素」。
  */
+
+/** 首访播种分类（单分类短剧，三个工作区都 0 命中，见 settings spec 头注释） */
+export const FIRST_VISIT_SHORT_DRAMA_ID = 'reg-short-drama';
+const NAV_INDEX_PATH = 'src/navsphere/content/navigation-index.json';
+const navShardPath = (id: string) => `src/navsphere/content/navigation-cat-${id}.json`;
+
+/**
+ * 中枢造数：种一份单分类（短剧）的合法分片索引，让导航读非降级，
+ * 并轮询首页 HTML 自证 Web 真的渲染到了（中枢有数 ≠ 页面已更新）。
+ * settings spec 的 beforeAll 与 degrade spec 的 afterAll（恢复）共用；
+ * 写入幂等，可重复调用（自愈重播）。
+ */
+export async function seedValidNavigation(req: APIRequestContext): Promise<void> {
+  const apiPort = Number(process.env.NAVHUB_API_PORT || 8787);
+  const base = `http://127.0.0.1:${apiPort}`;
+  const SHORT_DRAMA_ID = FIRST_VISIT_SHORT_DRAMA_ID;
+  const baseline = JSON.parse(
+    readFileSync(resolve(process.cwd(), 'apps/web-overlay/src/navsphere/content/navigation.json'), 'utf8'),
+  );
+  const cat = baseline.navigationItems.find((c: { id: string }) => c.id === SHORT_DRAMA_ID);
+  expect(cat, '构建期基线里必须有短剧分类').toBeTruthy();
+  const itemCount =
+    (cat.items?.length || 0) +
+    (cat.subCategories || []).reduce((n: number, s: { items?: unknown[] }) => n + (s.items?.length || 0), 0);
+  async function currentNavVersion(): Promise<number> {
+    const cur = await req.get(`${base}/api/storage?path=${encodeURIComponent(NAV_INDEX_PATH)}`);
+    const m = (cur.headers()['etag'] || '').match(/v(\d+)/);
+    return m ? Number(m[1]) : 424242;
+  }
+  async function writeSeed(version: number) {
+    const shard = {
+      kind: 'navhub-navigation-cat',
+      sourceVersion: version,
+      categoryId: SHORT_DRAMA_ID,
+      page: 1,
+      pageCount: 1,
+      category: cat,
+    };
+    const rs = await req.put(`${base}/api/storage`, {
+      data: { path: navShardPath(SHORT_DRAMA_ID), content: JSON.stringify(shard) },
+    });
+    expect(rs.status(), `分片写入失败: ${await rs.text()}`).toBe(200);
+  }
+  await writeSeed(await currentNavVersion());
+  const idx = {
+    kind: 'navhub-navigation-index',
+    sourceVersion: await currentNavVersion(),
+    totalItems: itemCount,
+    categories: [
+      { id: SHORT_DRAMA_ID, title: cat.title, shardPaths: [navShardPath(SHORT_DRAMA_ID)], itemCount },
+    ],
+    replacementHistory: [],
+  };
+  const ri = await req.put(`${base}/api/storage`, {
+    data: { path: NAV_INDEX_PATH, content: JSON.stringify(idx) },
+  });
+  expect(ri.status(), `索引写入失败: ${await ri.text()}`).toBe(200);
+  const back = await req.get(`${base}/api/storage?path=${encodeURIComponent(NAV_INDEX_PATH)}`);
+  expect(back.status()).toBe(200);
+  expect(await back.text()).toContain('navhub-navigation-index');
+  const backShard = await req.get(
+    `${base}/api/storage?path=${encodeURIComponent(navShardPath(SHORT_DRAMA_ID))}`,
+  );
+  expect(backShard.status()).toBe(200);
+  expect(await backShard.text()).toContain('navhub-navigation-cat');
+  const webPort = Number(process.env.NAVHUB_WEB_PORT || 3000);
+  const homeUrl = `http://127.0.0.1:${webPort}/`;
+  const deadline = Date.now() + 120_000;
+  let homeHtml = '';
+  let lastReassert = 0;
+  for (;;) {
+    const home = await req.get(homeUrl);
+    homeHtml = await home.text();
+    if (
+      home.status() === 200 &&
+      homeHtml.includes(`id="${SHORT_DRAMA_ID}"`) &&
+      !homeHtml.includes('导航数据暂时取不到')
+    ) {
+      break;
+    }
+    if (Date.now() >= deadline) break;
+    if (Date.now() - lastReassert >= 10_000) {
+      lastReassert = Date.now();
+      const v = await currentNavVersion();
+      await writeSeed(v);
+      await req.put(`${base}/api/storage`, {
+        data: { path: NAV_INDEX_PATH, content: JSON.stringify({ ...idx, sourceVersion: v }) },
+      });
+    }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  expect(
+    homeHtml.includes(`id="${SHORT_DRAMA_ID}"`),
+    '播种后 120 秒内首页 HTML 仍未出现短剧分类 section（Web 未读到播种分片）',
+  ).toBe(true);
+  expect(
+    homeHtml.includes('导航数据暂时取不到'),
+    '播种后首页仍是 degraded 态（导航读仍在回退构建期基线）',
+  ).toBe(false);
+}
 
 export async function loginViaAdmin(page: Page): Promise<void> {
   await page.goto('/admin/tokens', { waitUntil: 'domcontentloaded' });

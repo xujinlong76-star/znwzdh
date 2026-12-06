@@ -1,7 +1,5 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
-import { acquireNavShardLock } from './helpers';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { acquireNavShardLock, seedValidNavigation } from './helpers';
 
 /**
  * W51 · SPEC-首访信任 AC-1.5 / AC-1.6 / AC-3.2 / AC-3.3 的**行为级** e2e。
@@ -40,9 +38,6 @@ const NAV_PRUNED_IDS_KEY = 'nav_pruned_ids';
 const DIY_KEY = 'navhub_home_diy_config_v3';
 const SHORT_DRAMA_ID = 'reg-short-drama';
 
-const INDEX_PATH = 'src/navsphere/content/navigation-index.json';
-const shardPath = (id: string) => `src/navsphere/content/navigation-cat-${id}.json`;
-const SHARD_VERSION = 424242;
 
 /** 首页可交互判据：今日中心按钮 SSR 常驻、水合后可点 */
 async function gotoHomeReady(page: Page): Promise<void> {
@@ -50,6 +45,26 @@ async function gotoHomeReady(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: '打开今日中心小窗', exact: true })).toBeVisible({
     timeout: 60_000,
   });
+  // 自愈：degrade 用例的降级桩恰在生效时首页是 degraded 态——等它恢复
+  // （锁）后重播合法分片再重载，不拿降级态跑断言
+  const degraded = await page
+    .getByRole('status')
+    .filter({ hasText: '导航数据暂时取不到' })
+    .first()
+    .isVisible()
+    .catch(() => false);
+  if (degraded) {
+    const release = await acquireNavShardLock();
+    try {
+      await seedValidNavigation(page.context().request);
+    } finally {
+      release();
+    }
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('button', { name: '打开今日中心小窗', exact: true })).toBeVisible({
+      timeout: 60_000,
+    });
+  }
 }
 
 async function openMobileQuickMenu(page: Page) {
@@ -71,112 +86,7 @@ async function categoryVisible(page: Page, id: string) {
 let seeded = false;
 async function seedNavigation(req: APIRequestContext) {
   if (seeded) return;
-  const apiPort = Number(process.env.NAVHUB_API_PORT || 8787);
-  const base = `http://127.0.0.1:${apiPort}`;
-
-  const baseline = JSON.parse(
-    readFileSync(resolve(process.cwd(), 'apps/web-overlay/src/navsphere/content/navigation.json'), 'utf8'),
-  );
-  const cat = baseline.navigationItems.find((c: { id: string }) => c.id === SHORT_DRAMA_ID);
-  expect(cat, '构建期基线里必须有短剧分类').toBeTruthy();
-  const itemCount =
-    (cat.items?.length || 0) +
-    (cat.subCategories || []).reduce((n: number, s: { items?: unknown[] }) => n + (s.items?.length || 0), 0);
-
-  // sourceVersion 必须对齐当前 data_version（读索引 ETag W/"vN"）：
-  // 写死旧版本时中枢自愈会在库里有站点后派生覆盖本播种（第二 project
-  // 实测首页轮询 150s 恒不见播种分类）。取不到 ETag 时回落常量。
-  async function currentNavVersion(): Promise<number> {
-    const cur = await req.get(
-      `${base}/api/storage?path=${encodeURIComponent(INDEX_PATH)}`,
-    );
-    const m = (cur.headers()['etag'] || '').match(/v(\d+)/);
-    return m ? Number(m[1]) : SHARD_VERSION;
-  }
-  async function writeSeed(version: number) {
-    const shard = {
-      kind: 'navhub-navigation-cat',
-      sourceVersion: version,
-      categoryId: SHORT_DRAMA_ID,
-      // 页码口径与中枢派生一致（1 起）；读侧只校验是数字，但播种数据不该自带假值
-      page: 1,
-      pageCount: 1,
-      category: cat,
-    };
-    const rs = await req.put(`${base}/api/storage`, {
-      data: { path: shardPath(SHORT_DRAMA_ID), content: JSON.stringify(shard) },
-    });
-    expect(rs.status(), `分片写入失败: ${await rs.text()}`).toBe(200);
-    return shard;
-  }
-  await writeSeed(await currentNavVersion());
-
-  const idx = {
-    kind: 'navhub-navigation-index',
-    sourceVersion: await currentNavVersion(),
-    totalItems: itemCount,
-    categories: [
-      { id: SHORT_DRAMA_ID, title: cat.title, shardPaths: [shardPath(SHORT_DRAMA_ID)], itemCount },
-    ],
-    replacementHistory: [],
-  };
-  const ri = await req.put(`${base}/api/storage`, {
-    data: { path: INDEX_PATH, content: JSON.stringify(idx) },
-  });
-  expect(ri.status(), `索引写入失败: ${await ri.text()}`).toBe(200);
-
-  // 回读自证：确认中枢真的存进去了，避免「写失败但测试假绿」
-  const back = await req.get(`${base}/api/storage?path=${encodeURIComponent(INDEX_PATH)}`);
-  expect(back.status()).toBe(200);
-  expect(await back.text()).toContain('navhub-navigation-index');
-  const backShard = await req.get(
-    `${base}/api/storage?path=${encodeURIComponent(shardPath(SHORT_DRAMA_ID))}`,
-  );
-  expect(backShard.status()).toBe(200);
-  expect(await backShard.text()).toContain('navhub-navigation-cat');
-
-  // Web 可见性自证：中枢有数不等于首页渲染到了。prod ISR 首页可能还停在
-  // 播种前的旧快照（或旧适配器在 dynamic-usage 上跳闸回退基线），必须
-  // 轮询首页 HTML 直到播种分类出现且 degraded 横幅消失，才算播种完成。
-  const webPort = Number(process.env.NAVHUB_WEB_PORT || 3000);
-  const homeUrl = `http://127.0.0.1:${webPort}/`;
-  const deadline = Date.now() + 120_000;
-  let homeHtml = '';
-  let lastReassert = 0;
-  for (;;) {
-    const home = await req.get(homeUrl);
-    homeHtml = await home.text();
-    if (
-      home.status() === 200 &&
-      homeHtml.includes(`id="${SHORT_DRAMA_ID}"`) &&
-      !homeHtml.includes('导航数据暂时取不到')
-    ) {
-      break;
-    }
-    if (Date.now() >= deadline) break;
-    // 并行写站点递增 data_version 后自愈会覆盖播种：每 10s 以最新版本重写分片+索引
-    if (Date.now() - lastReassert >= 10_000) {
-      lastReassert = Date.now();
-      const v = await currentNavVersion();
-      await writeSeed(v);
-      await req.put(`${base}/api/storage`, {
-        data: {
-          path: INDEX_PATH,
-          content: JSON.stringify({ ...idx, sourceVersion: v }),
-        },
-      });
-    }
-    await new Promise((r) => setTimeout(r, 1000));
-  }
-  expect(
-    homeHtml.includes(`id="${SHORT_DRAMA_ID}"`),
-    '播种后 120 秒内首页 HTML 仍未出现短剧分类 section（Web 未读到播种分片）',
-  ).toBe(true);
-  expect(
-    homeHtml.includes('导航数据暂时取不到'),
-    '播种后首页仍是 degraded 态（导航读仍在回退构建期基线）',
-  ).toBe(false);
-
+  await seedValidNavigation(req);
   seeded = true;
 }
 
@@ -220,20 +130,19 @@ async function seedHiddenCategories(page: Page, ids: string[]) {
   );
 }
 
-let releaseShardLock: (() => void) | undefined;
 test.beforeAll(async ({ playwright }) => {
   test.setTimeout(900_000); // seedNavigation 轮询 + 分片锁等待（与 degrade 文件串行化）
-  releaseShardLock = await acquireNavShardLock();
+  // 锁只罩播种+自证临界区（短），不罩全部用例：罩全程会让其余 worker
+  // 在 beforeAll 排队空转（CI 实证分片 12 分钟无进展）。用例期若 degrade
+  // 桩恰在生效，gotoHomeReady 自愈重播。
+  const release = await acquireNavShardLock();
   const req = await playwright.request.newContext();
   try {
     await seedNavigation(req);
   } finally {
     await req.dispose();
+    release();
   }
-});
-
-test.afterAll(async () => {
-  releaseShardLock?.();
 });
 
 test.describe('AC-1.5 · 设置页「新手引导」重看入口（三态 + 真清键 + 徽章回归）', () => {

@@ -23,7 +23,10 @@ COPY apps/web-overlay/package.json ./apps/web/package.json
 COPY packages/core/package.json ./packages/core/
 # 同 Dockerfile.web：@navhub/core 的 exports 直指 ./src/index.ts，源码须一并入镜像
 COPY packages/core/src ./packages/core/src
-RUN pnpm install --frozen-lockfile --filter "./apps/web"
+# --filter @navhub/core：web 的构建会经 tsconfig paths/exports 直接吃 core 源码，
+# core 自己的 deps（zod / pinyin-pro）须在 packages/core/node_modules 里可解析，
+# 只装 web 一档时 pnpm 不给 workspace 成员建 deps 链接，Turbopack 报 Can't resolve。
+RUN pnpm install --frozen-lockfile --filter "./apps/web" --filter "@navhub/core"
 
 # ============================ 阶段 2：构建 ============================
 FROM ${NODE_IMAGE} AS builder

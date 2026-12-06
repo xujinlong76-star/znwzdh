@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { clickUntilVisible, pressUntilVisible } from './helpers';
 
 // project 去重：认证流与设备无关，保留桌面+移动两档
 test.beforeEach(async ({}, testInfo) => {
@@ -170,10 +171,14 @@ test.describe('AC-1.1d · 1440×900：外观浮层 CTA 直接落 guide Tab（F4�
     await gotoHomeReady(page);
 
     // 两段式入口：顶栏浮层按钮 → 浮层内 CTA（appearance-quick-popover.tsx:96-110）
-    await page.getByRole('button', { name: '打开外观与阅读设置' }).first().click();
-    await page.getByRole('button', { name: '皮肤、壁纸、新手向导与 DIY 排版' }).click();
-
+    // 冷启动首击可能被水合吞掉（gate1 run 47641309376 实证），有界重试、断言不变。
+    const guideCta = page.getByRole('button', { name: '皮肤、壁纸、新手向导与 DIY 排版' });
+    await clickUntilVisible(
+      page.getByRole('button', { name: '打开外观与阅读设置' }).first(),
+      guideCta,
+    );
     const dialog = page.getByRole('dialog', { name: '外观排版与新手向导' });
+    await clickUntilVisible(guideCta, dialog);
     await expect(dialog).toBeVisible({ timeout: 10_000 });
 
     // F4′ 核心：CTA 传 'guide'（appearance-quick-popover.tsx:103
@@ -196,9 +201,14 @@ test.describe('AC-1.1d · 1440×900：外观浮层 CTA 直接落 guide Tab（F4�
  * appearance-guide-dialog.tsx:358）。
  */
 async function openGuideRegion(page: Page) {
-  await page.getByRole('button', { name: '打开外观与阅读设置' }).first().click();
-  await page.getByRole('button', { name: '皮肤、壁纸、新手向导与 DIY 排版' }).click();
+  // 冷启动首击可能被水合吞掉（gate1 run 47641309376 实证），有界重试、断言不变。
+  const guideCta = page.getByRole('button', { name: '皮肤、壁纸、新手向导与 DIY 排版' });
+  await clickUntilVisible(
+    page.getByRole('button', { name: '打开外观与阅读设置' }).first(),
+    guideCta,
+  );
   const dialog = page.getByRole('dialog', { name: '外观排版与新手向导' });
+  await clickUntilVisible(guideCta, dialog);
   await expect(dialog).toBeVisible({ timeout: 10_000 });
   const guideTab = dialog.getByRole('tab', { name: '新手向导与设首页' });
   // F4′ 之后 CTA 已直落 guide；这里仍显式点一次，让本组用例不依赖 F4′ 的落地形态
@@ -295,9 +305,9 @@ test.describe('AC-2.3 · 聚焦后 input 内容全选（断言 selectionStart/En
     // 先按一次把搜索框唤出来，再灌入内容。
     // ⚠️ 必须先有内容：空 value 时 selectionStart===0 && selectionEnd===0 恒成立，
     //    直接断言就是**伪测试**（0===0 && 0===0）。下面 value.length > 0 是防空断言。
-    await page.keyboard.press('ControlOrMeta+k');
+    // fiber 在 ≠ 网守监听已注册：首按可能落空，有界重按到输入框出现、断言不变。
     const input = page.locator('[data-search-input]');
-    await expect(input).toBeVisible({ timeout: 10_000 });
+    await pressUntilVisible(page, 'ControlOrMeta+k', input, { perAttemptTimeout: 8_000 });
     const typed = 'playwright 全选验证';
     await input.fill(typed);
 

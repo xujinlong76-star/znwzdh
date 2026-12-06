@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Locator } from '@playwright/test';
+import { clickUntilAttribute } from './helpers';
 
 /**
  * 核心旅程 6：对话框必须出现在视口里（Tailwind v4 源扫描的真实回归）。
@@ -45,14 +46,19 @@ async function openDiyTool(page: import('@playwright/test').Page, title: string,
 }
 
 test.describe('核心旅程 6：对话框出现在视口内且可交互', () => {
+  test.beforeEach(() => {
+    test.setTimeout(180_000);
+  });
+
   test('虚拟弹窗：新建专属分类的对话框在视口里，确认按钮真的点得动', async ({ page }) => {
     await page.goto('/');
 
     // 入口：工具栏 DIY 一键开关（data-testid 稳定，双态 aria-label 会随编辑态变化，不用名字定位）。
     const diyToggle = page.getByTestId('diy-toggle-btn').first();
-    await diyToggle.click();
-    await expect(diyToggle).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByTestId('diy-btn-done')).toBeVisible();
+    // 冷启动首击可能被水合吞掉（gate1 run 47641309376 实证 aria-pressed 恒 false），
+    // 有界重试到开关真的翻转，断言不变。
+    await clickUntilAttribute(diyToggle, diyToggle, 'aria-pressed', 'true');
+    await expect(page.getByTestId('diy-btn-done')).toBeVisible({ timeout: 45_000 });
     await openDiyTool(page, '新建专属分类', '新建专属分类');
 
     const dialog = page.getByRole('dialog');
@@ -89,9 +95,9 @@ test.describe('核心旅程 6：对话框出现在视口内且可交互', () => 
 
     // 入口：工具栏 DIY 一键开关（同上，直达编辑态）。
     const diyToggle = page.getByTestId('diy-toggle-btn').first();
-    await diyToggle.click();
-    await expect(diyToggle).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByTestId('diy-btn-done')).toBeVisible();
+    // 冷启动首击可能被水合吞掉，有界重试到开关真的翻转，断言不变。
+    await clickUntilAttribute(diyToggle, diyToggle, 'aria-pressed', 'true');
+    await expect(page.getByTestId('diy-btn-done')).toBeVisible({ timeout: 45_000 });
     await openDiyTool(page, '排版蓝图 JSON 导入与导出', '布局 JSON 备份与导入');
 
     const dialog = page.getByRole('dialog');

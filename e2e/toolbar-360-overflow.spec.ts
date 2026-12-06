@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { clickUntilVisible } from './helpers';
 
 /**
  * 360px 工具栏横向溢出回归（2026-11-19 02:22 轮）。
@@ -170,11 +171,10 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
       exact: true,
     });
     await expect(toolbarAppearance).toBeVisible({ timeout: 60_000 });
-    await toolbarAppearance.click();
+    // 冷启动首击可能被水合吞掉（gate1 run 47641309376 实证），有界重试、断言不变。
     const guideCta = page.getByRole('button', { name: '皮肤、壁纸、新手向导与 DIY 排版' });
-    await expect(guideCta).toBeVisible({ timeout: 10_000 });
-    await guideCta.click();
-    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
+    await clickUntilVisible(toolbarAppearance, guideCta);
+    await clickUntilVisible(guideCta, page.getByRole('dialog', { name: '外观排版与新手向导' }));
     await expect(page.getByRole('tab', { name: '外观与排版' })).toBeVisible();
     await page.getByRole('tab', { name: '外观与排版' }).click();
     await expect(page.getByRole('tab', { name: '外观与排版' })).toHaveAttribute(
@@ -192,14 +192,16 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
     await expect(page.getByRole('dialog')).toHaveCount(0);
     const moreMenu = page.getByRole('button', { name: '切换工作区与快捷功能', exact: true });
     await expect(moreMenu).toBeVisible({ timeout: 60_000 });
-    await moreMenu.click();
     // 菜单条目由客户端水合后据 localStorage 决定是否渲染（guidePending 默认 false，
     // useEffect 读存储后才置 true），冷启动水合长尾下 15 秒默认超时不够；
     // 与本仓库 U-155 用例同例，用 60 秒预算只防冷启动，不代表常规耗时。
+    // 首击还可能被水合吞掉，有界重试到条目出现、断言不变。
     const capsuleItem = page.getByRole('menuitem', { name: '向导与设首页', exact: true });
-    await expect(capsuleItem).toBeVisible({ timeout: 60_000 });
-    await capsuleItem.click();
-    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
+    await clickUntilVisible(moreMenu, capsuleItem, {
+      perAttemptTimeout: 20_000,
+      finalTimeout: 60_000,
+    });
+    await clickUntilVisible(capsuleItem, page.getByRole('dialog', { name: '外观排版与新手向导' }));
     await expect(page.getByRole('tab', { name: '外观与排版' })).toBeVisible();
   });
 
@@ -242,11 +244,12 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
     const todayBtn = page.getByRole('button', { name: '打开今日中心小窗', exact: true });
     await expect(todayBtn).toBeVisible({ timeout: 60_000 });
     await expect(page.locator('button[aria-label="多选模式"]')).toBeHidden();
-    await page
-      .getByRole('button', { name: '探索矩阵与导航工具箱', exact: true })
-      .click();
+    // 冷启动首击可能被水合吞掉，有界重试到菜单条目出现、断言不变。
     const menuItem = page.getByRole('menuitem', { name: /多选模式/ });
-    await expect(menuItem).toBeVisible();
+    await clickUntilVisible(
+      page.getByRole('button', { name: '探索矩阵与导航工具箱', exact: true }),
+      menuItem,
+    );
     await menuItem.click();
     await expect(
       page.locator('button[aria-label="多选模式"][aria-pressed="true"]'),

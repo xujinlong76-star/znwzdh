@@ -85,21 +85,20 @@ function IconTip({
   )
 }
 
-const SearchPalette = dynamic(
-  () => import('@/components/search-palette').then((m) => m.SearchPalette),
-  {
-    ssr: false,
-    loading: () => (
-      <div
-        className="flex h-10 items-center gap-2 rounded-xl border border-border-strong bg-background/90 pl-3 pr-2 shadow-xs"
-        aria-busy="true"
-      >
-        <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">正在加载搜索面板…</span>
-      </div>
-    ),
-  }
-)
+const loadSearchPalette = () =>
+  import('@/components/search-palette').then((m) => m.SearchPalette)
+const SearchPalette = dynamic(loadSearchPalette, {
+  ssr: false,
+  loading: () => (
+    <div
+      className="flex h-10 items-center gap-2 rounded-xl border border-border-strong bg-background/90 pl-3 pr-2 shadow-xs"
+      aria-busy="true"
+    >
+      <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">正在加载搜索面板…</span>
+    </div>
+  ),
+})
 
 // 懒加载搜索面板：首屏只渲染占位按钮，聚焦或点击后才挂载真实搜索框
 function LazySearchPalette({
@@ -140,6 +139,11 @@ function LazySearchPalette({
   return (
     <button
       type="button"
+      // pointerdown 即挂载（比 click 早一拍，chunk 与按下并行加载）；
+      // pointerenter/focus 先预取 chunk，真正点击时面板近乎即开。
+      onPointerDown={() => setMounted(true)}
+      onPointerEnter={() => void loadSearchPalette()}
+      onFocus={() => void loadSearchPalette()}
       onClick={() => setMounted(true)}
       className="flex h-10 w-full items-center gap-2 rounded-xl border border-border-strong bg-background/90 pl-3 pr-2 text-left shadow-xs transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
       aria-label={placeholder}
@@ -248,6 +252,11 @@ function LazyAppearanceQuickPopover({
       title="外观与阅读设置（深浅主题 / 字号 / 高对比 / 长辈模式 / 密度）"
       aria-label="打开外观与阅读设置"
       aria-busy={requested}
+      // pointerdown 即打开、悬停/聚焦先预取 chunk：点开近乎即开，
+      // 不让 chunk 加载串行排在点击之后（冷启动负载下曾整批超时）。
+      onPointerDown={open}
+      onPointerEnter={() => void loadAppearanceQuickPopover()}
+      onFocus={() => void loadAppearanceQuickPopover()}
       onClick={open}
     >
       <Palette className="h-4 w-4" />

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page, type Locator } from '@playwright/test'
 import { acquireNavReadLock, ensureBaselineHome } from './helpers';
 
 // 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
@@ -136,49 +136,135 @@ async function dragBetween(
   fromBox: { x: number; y: number; width: number; height: number },
   toBox: { x: number; y: number; width: number; height: number },
   sourceId?: string | null,
+  targetLocator?: Locator,
 ) {
   let sx = fromBox.x + fromBox.width / 2
   let sy = fromBox.y + fromBox.height / 2
-  // 落点取目标卡朝向拖拽方向的边缘（拖前框）：拖拽中 sortable 以 transform
+  // 落点取目标卡朝向拖拽方向的边缘内侧（拖前框）：拖拽中 sortable 以 transform
   // 让其余卡补位，指针停在目标中心时落点会差一格（prod 实测稳定落 index3）；
   // 停到目标右缘（向右拖）/左缘（向左拖）才落到目标位（调试实测）。
+  // 边缘内收 25% 宽：贴边 2px 在慢帧下碰撞检测易漏判（本地实证三拖不落位）
   const dx = toBox.x - fromBox.x
   const dy = toBox.y - fromBox.y
-  // 横向拖：落目标朝向边缘；纵向跨组拖：落目标卡左四分之一（before 区），
+  // 横向拖：落目标朝向边缘内侧；纵向跨组拖：落目标卡左四分之一（before 区），
   // 避开中心热区——中心驻留 >=400ms 会触发合并文件夹意图而非跨组落位
-  const tx = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? toBox.x + toBox.width - 2 : toBox.x + 2) : toBox.x + 2
-  const ty = Math.abs(dx) >= Math.abs(dy) ? toBox.y + toBox.height / 2 : (dy > 0 ? toBox.y + 4 : toBox.y + toBox.height - 4)
+  const dropPoint = (b: { x: number; y: number; width: number; height: number }) => ({
+    x: Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? b.x + b.width * 0.78 : b.x + b.width * 0.22) : b.x + b.width * 0.22,
+    y: Math.abs(dx) >= Math.abs(dy) ? b.y + b.height / 2 : (dy > 0 ? b.y + b.height * 0.25 : b.y + b.height * 0.75),
+  })
+  const initialDrop = dropPoint(toBox)
+  const tx = initialDrop.x
+  const ty = initialDrop.y
   await page.mouse.move(sx, sy)
-  // 按下前复核指针下确是源卡：量测后布局漂移会让指针抓到邻卡
-  // （prod 实测拖走 Laravel 卡而非量测的末卡）。不符则按身份重测重试。
-  if (sourceId) {
-    // 卡中心可能被悬浮按钮/HUD 遮挡（prod 实测中心命中 BUTTON 且无 draggable
-    // 祖先，拖拽抓不到源卡）：在卡内多点试探，选第一个命中源卡自身的抓取点
-    const spots: Array<[number, number]> = [[0.5, 0.5], [0.15, 0.2], [0.85, 0.2], [0.15, 0.8], [0.5, 0.15], [0.85, 0.8]]
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-      const box = await page.locator(`[data-diy-draggable="${sourceId}"]`).boundingBox().catch(() => null)
-      if (!box) break
-      let found = false
-      for (const [fx, fy] of spots) {
-        const px = box.x + box.width * fx
-        const py = box.y + box.height * fy
-        const hit = await page.evaluate(([x, y]) => {
-          const el = document.elementFromPoint(x, y)
-          return el?.closest('[data-diy-draggable]')?.getAttribute('data-diy-draggable') ?? null
-        }, [px, py])
-        if (hit === sourceId) { sx = px; sy = py; found = true; break }
+  // 抓取复核：按下并微移后确认正在拖的正是源卡。量测与按下之间布局
+  // 漂移会让指针抓到邻卡（本地实证拖走「英博云AI算力」而非量测的
+  // 末卡，落位成功但断言对象错位）。抓错则 Esc 取消、按身份重测重抓。
+  let grabbed = !sourceId
+  for (let grabAttempt = 0; grabAttempt < 4 && !grabbed; grabAttempt += 1) {
+    // dnd-kit useSortable 的激活点是卡内手柄按钮（data-diy-drag-handle）：
+    // 卡身按下只触发框选（本地实证拖出「已选 6 项」）。优先抓手柄中心
+    const handle = page.locator(`[data-diy-draggable="${sourceId}"] [data-diy-drag-handle]`).first()
+    let grabbedHandle = false
+    if ((await handle.count().catch(() => 0)) > 0) {
+      await handle.scrollIntoViewIfNeeded().catch(() => {})
+      const hb = await handle.boundingBox().catch(() => null)
+      if (hb) {
+        sx = hb.x + hb.width / 2
+        sy = hb.y + hb.height / 2
+        grabbedHandle = true
       }
-      if (found) break
-      await page.mouse.wheel(0, 240)
-      await page.waitForTimeout(300)
+    }
+    if (!grabbedHandle) {
+      // 无手柄时抓 site-card 元素中心：抓取点必须落在 site-card 内，
+      // 落在包裹层边距上会同时触发框选（marquee 层禁用 sortable，
+      // 本地实证拖出「已选 18 项」且落位被吞）。每轮重抓前把源卡
+      // 滚入视口并按 site-card 实测框取点，避免旧坐标漂移
+      const siteCard = page.locator(`[data-diy-draggable="${sourceId}"] [data-testid="site-card"]`).first()
+      // 源卡已在视口内时绝不再滚动：scrollIntoViewIfNeeded 会改变
+      // 区块重叠关系（本地实证复选命中源卡、滚动后被邻区块卡盖住）
+      let box = await siteCard.boundingBox().catch(() => null)
+      const vh0 = page.viewportSize()?.height ?? 900
+      if (!box || box.y < 0 || box.y + box.height > vh0) {
+        await siteCard.scrollIntoViewIfNeeded().catch(() => {})
+        box = await siteCard.boundingBox().catch(() => null)
+      }
+      // 平滑滚动未停稳时量测框会漂移一整行（本地实证探针命中源卡、
+      // 按下却拖走邻卡）：等框连续两次采样一致再取点
+      for (let i = 0; i < 10; i += 1) {
+        await page.waitForTimeout(300)
+        const next = await siteCard.boundingBox().catch(() => null)
+        if (box && next && Math.abs(next.y - box.y) < 1 && Math.abs(next.x - box.x) < 1) break
+        box = next
+      }
+      box = box ?? (await page.locator(`[data-diy-draggable="${sourceId}"]`).boundingBox().catch(() => null))
+      if (box) {
+        const spots: Array<[number, number]> = [[0.5, 0.5], [0.3, 0.5], [0.15, 0.3], [0.7, 0.5], [0.3, 0.75], [0.6, 0.3], [0.85, 0.8]]
+        for (const [fx, fy] of spots) {
+          const px = box.x + box.width * fx
+          const py = box.y + box.height * fy
+          const hit = await page.evaluate(([x, y]) => {
+            const el = document.elementFromPoint(x, y)
+            const card = el?.closest('[data-testid="site-card"]')
+            return card?.closest('[data-diy-draggable]')?.getAttribute('data-diy-draggable') ?? null
+          }, [px, py])
+          if (hit === sourceId) { sx = px; sy = py; break }
+        }
+      }
     }
     await page.mouse.move(sx, sy)
+    await page.mouse.down()
+    await page.waitForTimeout(150)
+    // 先微移触发 PointerSensor distance 阈值，再分步平滑移动
+    await page.mouse.move(sx + 10, sy + 2, { steps: 3 })
+    await page.waitForTimeout(200)
+    const draggingId = await page.evaluate(
+      () => document.querySelector('[data-diy-dragging="true"]')?.getAttribute('data-diy-draggable') ?? null,
+    )
+    if (draggingId === sourceId) {
+      grabbed = true
+      break
+    }
+    // 抓错卡或未激活：取消本次拖拽，重新量测重抓
+    await page.keyboard.press('Escape')
+    await page.mouse.up().catch(() => {})
+    await page.waitForTimeout(400)
+    const clearSel = page.getByTestId('batch-btn-clear')
+    if (await clearSel.isVisible().catch(() => false)) {
+      await clearSel.click().catch(() => {})
+      await page.waitForTimeout(300)
+    }
   }
-  await page.mouse.down()
-  await page.waitForTimeout(150)
-  for (let i = 1; i <= 36; i += 1) {
-    await page.mouse.move(sx + ((tx - sx) * i) / 36, sy + ((ty - sy) * i) / 36)
-    await page.waitForTimeout(45)
+  if (sourceId && !grabbed) {
+    // 四次均未抓中源卡：以最后一次坐标继续（落位断言会如实失败）
+    await page.mouse.move(sx, sy)
+    await page.mouse.down()
+    await page.waitForTimeout(150)
+    await page.mouse.move(sx + 10, sy + 2, { steps: 3 })
+    await page.waitForTimeout(120)
+  }
+  for (let i = 1; i <= 48; i += 1) {
+    await page.mouse.move(sx + ((tx - sx) * i) / 48, sy + ((ty - sy) * i) / 48)
+    await page.waitForTimeout(50)
+  }
+  // 拖拽中 sortable 以 transform 移位目标卡、渐进渲染还会推着目标漂移：
+  // 驻留期间跟踪目标当前框落点，直到碰撞检测在目标容器上注册落点
+  // （ring-info 高亮）才松手；指针停在拖前旧坐标会落回源组卡上
+  // （本地实证 dropTarget 恒为源容器卡、拖拽回弹）
+  if (targetLocator) {
+    const targetContainer = await targetLocator.getAttribute('data-diy-container').catch(() => null)
+    for (let i = 0; i < 24; i += 1) {
+      const cur = await targetLocator.boundingBox().catch(() => null)
+      if (cur) {
+        const p = dropPoint(cur)
+        await page.mouse.move(p.x, p.y, { steps: 5 })
+      }
+      await page.waitForTimeout(250)
+      const registered = await page.evaluate((tc) => {
+        const dt = document.querySelector('[data-diy-draggable][class*="ring-info"]')
+        return !!dt && (!tc || dt.getAttribute('data-diy-container') === tc)
+      }, targetContainer)
+      if (registered) break
+    }
   }
   // 松手前驻留让碰撞检测在慢帧下注册落点（指针已到但帧未跟上时松手会回弹）
   await page.waitForTimeout(400)
@@ -270,6 +356,7 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     }
 
     await enterDiyMode(page)
+    test.setTimeout(360_000)
 
     const grids = page.locator('[data-nav-grid]')
     await expect(grids.nth(1)).toBeVisible({ timeout: 15_000 })
@@ -283,6 +370,10 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
 
     const sourceCard = sourceCards.last()
     const targetCard = targetCards.nth(1)
+    // 拖拽跟踪按身份定位目标卡：拖拽中目标组卡序/位移变化时
+    // nth(1) 会漂移到另一张卡，落点随之错位
+    const targetCardId = await targetCard.getAttribute('data-diy-draggable')
+    const targetCardById = targetGrid.locator(`[data-diy-draggable="${targetCardId}"]`)
 
     // 滚动到源组末尾与目标组头部交界处，确保源卡片和目标卡片同时处于视口内：
     // 先把目标卡滚入视口，再按源卡实测框把页面滚到源卡底缘贴视口底
@@ -294,26 +385,35 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
       await page.evaluate((dy) => window.scrollBy(0, dy), srcBox0.y + srcBox0.height - 860)
       await page.waitForTimeout(200)
     }
-    // 源卡按命中自检选取：末卡量测框中心实际命中的是另一张卡（prod 实测
-    // 拖走 Laravel 卡而非量测的末卡，落位成功但断言对象错位）。从末尾向前
-    // 找第一张「中心命中自身」的卡作被拖卡，保证拖的与断言的是同一张。
-    const movedId = await page.evaluate(() => {
-      const grid = document.querySelectorAll('[data-nav-grid]')[0]
-      const cards = Array.from(grid.querySelectorAll('[data-diy-draggable]'))
-      for (let i = cards.length - 1; i >= Math.max(0, cards.length - 12); i -= 1) {
+    // 源卡按「对齐后命中自检」选取：源组末段卡片位于区块溢出区、
+    // 中点对齐后被相邻区块卡片盖住（本地实证探针恒命中 Laravel、
+    // 拖走错卡）。从末尾向前逐张候选：先中点对齐该卡与目标卡，
+    // 再验中心命中自身，首个通过者作被拖卡
+    const movedId = await page.evaluate(async () => {
+      const grids = document.querySelectorAll('[data-nav-grid]')
+      const cards = Array.from(grids[0].querySelectorAll('[data-diy-draggable]'))
+      const tgt = grids[1]?.querySelectorAll('[data-diy-draggable]')[1] as HTMLElement | undefined
+      for (let i = cards.length - 1; i >= Math.max(0, cards.length - 90); i -= 1) {
         const el = cards[i] as HTMLElement
-        el.scrollIntoView({ block: 'center' })
-        const r = el.getBoundingClientRect()
-        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
         const id = el.getAttribute('data-diy-draggable')
-        if (hit?.closest('[data-diy-draggable]')?.getAttribute('data-diy-draggable') === id) return id
+        if (tgt) {
+          const sr = el.getBoundingClientRect()
+          const tr = tgt.getBoundingClientRect()
+          const mid = (sr.y + sr.height / 2 + tr.y + tr.height / 2) / 2
+          window.scrollBy(0, mid - window.innerHeight / 2)
+          await new Promise((r) => setTimeout(r, 200))
+        }
+        const r = el.getBoundingClientRect()
+        if (r.y < 0 || r.y + r.height > window.innerHeight) continue
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+        if (hit?.closest('[data-testid="site-card"]')?.closest('[data-diy-draggable]')?.getAttribute('data-diy-draggable') === id) return id
       }
       return cards[cards.length - 1]?.getAttribute('data-diy-draggable') ?? null
     })
     const sourceCountBefore = await sourceCards.count()
     const targetCountBefore = await targetCards.count()
 
-    const sourceById = sourceGrid.locator(`[data-diy-draggable="${movedId}"]`)
+    let sourceById = sourceGrid.locator(`[data-diy-draggable="${movedId}"]`)
     // 先全页揭示并等布局完全稳定：渐进渲染在量测后继续补段会让卡片整体漂移，
     // 指针抓到的与量测的不是同一张（prod 实测三卡错位）。滚动到底再回源组，
     // 等文档高度与源组卡序连续两次采样一致后才量测拖拽。
@@ -375,6 +475,34 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
         { timeout: 20_000 },
       )
       .toBe(true)
+    // 对齐后复选被拖卡：对齐滚动改变了重叠关系，先前选中的末卡可能被
+    // 相邻区块的卡盖住（本地实证探针恒命中 Laravel、拖走错卡）。在当前
+    // 滚动位置从末尾向前找第一张「中心命中自身且在视口内」的卡，
+    // 找不到则把候选滚到中心再对齐复检
+    const reselectMovedId = async (): Promise<string | null> =>
+      page.evaluate(() => {
+        const grid = document.querySelectorAll('[data-nav-grid]')[0]
+        const cards = Array.from(grid.querySelectorAll('[data-diy-draggable]'))
+        for (let i = cards.length - 1; i >= Math.max(0, cards.length - 90); i -= 1) {
+          const el = cards[i] as HTMLElement
+          const r = el.getBoundingClientRect()
+          if (r.y < 0 || r.y + r.height > window.innerHeight) continue
+          const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+          const id = el.getAttribute('data-diy-draggable')
+          if (hit?.closest('[data-testid="site-card"]')?.closest('[data-diy-draggable]')?.getAttribute('data-diy-draggable') === id) return id
+        }
+        return null
+      })
+    let reselectedId = await reselectMovedId()
+    if (!reselectedId) {
+      await sourceCards.last().scrollIntoViewIfNeeded().catch(() => {})
+      await page.waitForTimeout(400)
+      reselectedId = await reselectMovedId()
+    }
+    if (reselectedId && reselectedId !== movedId) {
+      sourceById = sourceGrid.locator(`[data-diy-draggable="${reselectedId}"]`)
+    }
+    let effectiveMovedId = reselectedId ?? movedId
     const fromBox = await sourceById.boundingBox()
     const toBox = await targetCard.boundingBox()
     expect(fromBox).not.toBeNull()
@@ -386,6 +514,10 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     for (let attempt = 0; attempt < 3 && !moved; attempt++) {
       // 每轮重拖前重新对齐双卡同屏：拖拽自动滚动会把源卡带出视口，
       // 用旧坐标重拖会抓到视口外（trace 实证重拖坐标 y=-174/-1134）
+      // 对齐判据与首轮一致（全视口内、底部避开 HUD 90px）：±120 带在
+      // 双卡中心距接近视口高时几何上无解（本地实证 30s 恒假）；同时要求
+      // 连续两轮量测框一致（布局漂移停稳）才放行拖拽，落位断言不变
+      let lastBoxes = ''
       await expect
         .poll(
           async () => {
@@ -393,8 +525,14 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
             const tb2 = await targetCard.boundingBox()
             if (!fb2 || !tb2) return false
             const vh = page.viewportSize()?.height ?? 900
-            const inBand = (b: { y: number; height: number }) => b.y >= 120 && b.y + b.height <= vh - 120
-            if (inBand(fb2) && inBand(tb2)) return true
+            const inView = (b: { y: number; height: number }) => b.y >= 0 && b.y + b.height <= vh - 90
+            if (inView(fb2) && inView(tb2)) {
+              const sig = `${Math.round(fb2.y)},${Math.round(tb2.y)}`
+              if (sig === lastBoxes) return true
+              lastBoxes = sig
+              return false
+            }
+            lastBoxes = ''
             await page.evaluate(([srcId, tgtIdx]) => {
               const src = document.querySelector(`[data-diy-draggable="${srcId}"]`) as HTMLElement | null
               const grids = document.querySelectorAll('[data-nav-grid]')
@@ -404,23 +542,35 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
               const tr = tgt.getBoundingClientRect()
               const mid = (sr.y + sr.height / 2 + tr.y + tr.height / 2) / 2
               window.scrollBy(0, mid - window.innerHeight / 2)
-            }, [movedId, 1])
+            }, [effectiveMovedId, 1])
             return false
           },
-          { timeout: 20_000 },
+          { timeout: 30_000 },
         )
         .toBe(true)
+      // 对齐滚动会改变重叠关系：每轮对齐后复选当前真正可抓的源卡
+      const attemptReselect = await reselectMovedId()
+      if (attemptReselect && attemptReselect !== effectiveMovedId) {
+        effectiveMovedId = attemptReselect
+        sourceById = sourceGrid.locator(`[data-diy-draggable="${attemptReselect}"]`)
+      }
       const fb = await sourceById.boundingBox()
       const tb = await targetCard.boundingBox()
       if (!fb || !tb) break
-      await dragBetween(page, fb, tb, movedId)
+      // 上一轮拖拽可能误触框选留下选中集：拖前清掉，避免选中态干扰落位
+      const clearSel = page.getByTestId('batch-btn-clear')
+      if (await clearSel.isVisible().catch(() => false)) {
+        await clearSel.click().catch(() => {})
+        await page.waitForTimeout(300)
+      }
+      await dragBetween(page, fb, tb, effectiveMovedId, targetCardById)
       moved = await expect
         .poll(
           async () => {
             const ids = await sourceGrid
               .locator('[data-diy-draggable]')
               .evaluateAll((els) => els.map((e) => e.getAttribute('data-diy-draggable') || ''))
-            return !ids.includes(movedId!)
+            return !ids.includes(effectiveMovedId!)
           },
           { timeout: 8_000 },
         )
@@ -437,9 +587,9 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
       .locator('[data-diy-draggable]')
       .evaluateAll((els) => els.map((e) => e.getAttribute('data-diy-draggable') || ''))
 
-    expect(sourceIdsAfter).not.toContain(movedId)
-    expect(targetIdsAfter).toContain(movedId)
-    expect(targetIdsAfter.indexOf(movedId!)).toBeLessThanOrEqual(2)
+    expect(sourceIdsAfter).not.toContain(effectiveMovedId)
+    expect(targetIdsAfter).toContain(effectiveMovedId)
+    expect(targetIdsAfter.indexOf(effectiveMovedId!)).toBeLessThanOrEqual(2)
     expect(sourceCountBefore).toBeGreaterThan(0)
     expect(targetCountBefore).toBeGreaterThan(0)
   })

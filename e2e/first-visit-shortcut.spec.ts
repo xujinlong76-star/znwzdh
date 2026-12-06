@@ -79,6 +79,21 @@ async function pressModKAndReadPrevented(page: Page): Promise<boolean> {
   );
 }
 
+/**
+ * both / mod+k 档专用：fiber 判据只证明 React 已接管 DOM，网守的
+ * useEffect 监听注册可能再晚一拍（gate1 run 47641309376 实证首按
+ * 落空）。有界重按到探针读到 preventDefault，断言口径不变——验的
+ * 仍是「网守注册后 mod+K 被 preventDefault」，不是水合速度。
+ */
+async function pressModKUntilPrevented(page: Page): Promise<boolean> {
+  let prevented = false;
+  for (let attempt = 0; attempt < 3 && !prevented; attempt++) {
+    prevented = await pressModKAndReadPrevented(page);
+    if (!prevented) await page.waitForTimeout(500);
+  }
+  return prevented;
+}
+
 /** 顶栏搜索框当前是否是焦点（元素不存在 = 不是焦点） */
 async function searchInputIsFocused(page: Page): Promise<boolean> {
   return page.evaluate(() => {
@@ -117,7 +132,7 @@ test.describe('AC-2.2b · 偏好 both / mod+k：mod+K 仍聚焦顶栏', () => {
       await seedShortcutMode(page, mode);
       await awaitSpotlightGatewayHydrated(page);
 
-      const prevented = await pressModKAndReadPrevented(page);
+      const prevented = await pressModKUntilPrevented(page);
       expect(prevented, `${mode} 档必须 preventDefault`).toBe(true);
 
       const input = page.locator('[data-search-input]');

@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { acquireNavReadLock, ensureBaselineHome } from './helpers';
+import { acquireNavReadLock, ensureBaselineHome, fillTextareaRobust } from './helpers';
 import { test, expect, type Page, type Locator } from '@playwright/test';
 
 // 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
@@ -148,11 +148,22 @@ async function reloadPage(page: Page) {
 
 async function openPackPanel(page: Page) {
   const textarea = page.getByTestId('pack-import-textarea');
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if (await textarea.isVisible().catch(() => false)) break;
-    await page.getByTestId('diy-btn-pack').click().catch(() => {});
-    const shown = await expect(textarea).toBeVisible({ timeout: 15_000 }).then(() => true).catch(() => false);
-    if (shown) break;
+  // reload 后工具条重挂载会把刚打开的弹窗关掉（本地实证）：要求
+  // textarea 连续三轮采样保持可见（弹窗停稳）才返回，关掉则重开
+  for (let attempt = 0; attempt < 5; attempt++) {
+    if (!(await textarea.isVisible().catch(() => false))) {
+      await page.getByTestId('diy-btn-pack').click().catch(() => {});
+      await expect(textarea).toBeVisible({ timeout: 15_000 }).catch(() => {});
+    }
+    let stable = true;
+    for (let sample = 0; sample < 3; sample++) {
+      await page.waitForTimeout(700);
+      if (!(await textarea.isVisible().catch(() => false))) {
+        stable = false;
+        break;
+      }
+    }
+    if (stable) break;
   }
   await expect(textarea).toBeVisible({ timeout: 15_000 });
   await textarea.scrollIntoViewIfNeeded().catch(() => {});
@@ -1089,8 +1100,8 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
   test('3.4 插件包导出、XSS 恶意协议拦截、覆盖/追加双模式导入与本地市场联动 @desktop-only', async ({
     page,
   }) => {
-    test.setTimeout(240_000);
     await enterDiyMode(page);
+    test.setTimeout(360_000);
 
     const block = await richBlock(page);
 
@@ -1130,7 +1141,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
         url: 'javascript:alert(document.cookie)',
       },
     };
-    await page.getByTestId('pack-import-textarea').fill(JSON.stringify(maliciousPack), { timeout: 60_000 });
+    await fillTextareaRobust(page.getByTestId('pack-import-textarea'), JSON.stringify(maliciousPack), page.getByTestId('diy-btn-pack'));
     await page.getByTestId('pack-import-overwrite').click();
 
     await expect(page.getByTestId('pack-import-error')).toBeVisible();
@@ -1144,7 +1155,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
 
     const blocksBeforeOverwrite = await page.getByTestId('layout-block').count();
     await openPackPanel(page);
-    await page.getByTestId('pack-import-textarea').fill(exportedRaw, { timeout: 60_000 });
+    await fillTextareaRobust(page.getByTestId('pack-import-textarea'), exportedRaw, page.getByTestId('diy-btn-pack'));
     await page.getByTestId('pack-import-overwrite').click();
 
     await expect(page.locator('[data-testid="site-card"][data-span="2x2"]')).toHaveCount(1);
@@ -1152,8 +1163,8 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
 
     // 4) 验证「追加合并」会重映射 ID 并增加区块数量，不破坏现有画布
     const countBeforeAppend = await page.getByTestId('layout-block').count();
-    await page.getByTestId('diy-btn-pack').click();
-    await page.getByTestId('pack-import-textarea').fill(exportedRaw);
+    await openPackPanel(page);
+    await fillTextareaRobust(page.getByTestId('pack-import-textarea'), exportedRaw, page.getByTestId('diy-btn-pack'));
     await page.getByTestId('pack-import-append').click();
 
     await expect

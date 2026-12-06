@@ -1,4 +1,6 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { acquireNavWriteLock, restoreBaselineWithRetry, seedValidNavigation } from './helpers';
 
 /**
@@ -19,6 +21,11 @@ import { acquireNavWriteLock, restoreBaselineWithRetry, seedValidNavigation } fr
  *       - AC-3.3：切到 ai 工作区 → 短剧被过滤 → allCategoryIds=0、sortedCategories=0、
  *         allCategoriesHidden=false → 正好走 else 分支。
  *     用 14 分类基线做不到 AC-3.3（每个工作区都有命中，allCategoryIds 恒 >0）。
+ *     2026-12-06 补记：repairCatalogWithDoc 会把分片里缺的注册表根从构建期
+ *     基线补回（防中枢种子滞后），单根播种在页面上会被补成全量目录、
+ *     AC-3.3 前提失效。播种已改全根稀疏目录（seedValidNavigation：短剧
+ *     真实分类 + 其余根各 1 个零关键词站点），修复不触发且四工作台仍
+ *     零命中；AC-3.2 的隐藏集相应改为全部根——断言的空态分支不变。
  *  3. prod 栈下光把分片写进中枢还不够：首页是 ISR，E2E 又把存储读设为
  *     revalidate=0，Next 在再生成时拒绝 no-store fetch 并抛 dynamic-usage
  *     错误——旧适配器把它误判成「中枢不可达」跳闸，页面恒 degraded
@@ -37,6 +44,19 @@ const FEATURE_MASK_KEY = 'navhub_feature_mask_v1';
 const NAV_PRUNED_IDS_KEY = 'nav_pruned_ids';
 const DIY_KEY = 'navhub_home_diy_config_v3';
 const SHORT_DRAMA_ID = 'reg-short-drama';
+
+/**
+ * 构建期基线的全部一级根 id：repairCatalogWithDoc 补回的正是这批根，
+ * AC-3.2/3.3 的隐藏集必须覆盖修复后的全量目录（见文件头补记）。
+ */
+const ALL_ROOT_IDS: string[] = (
+  JSON.parse(
+    readFileSync(
+      resolve(process.cwd(), 'apps/web-overlay/src/navsphere/content/navigation.json'),
+      'utf8',
+    ),
+  ) as { navigationItems: Array<{ id: string }> }
+).navigationItems.map((c) => c.id);
 
 
 /** 首页可交互判据：今日中心按钮 SSR 常驻、水合后可点 */
@@ -72,6 +92,25 @@ async function openMobileQuickMenu(page: Page) {
 async function categoryVisible(page: Page, id: string) {
   // id 是构建期基线的 `reg-*` slug（纯 ASCII），无需 CSS.escape（那是浏览器 API，Node 侧没有）
   return page.locator(`section[id="${id}"]`).count();
+}
+
+/**
+ * 滚动揭示到目标分类 section 真进 DOM：渐进渲染的占位 section 要等
+ * IntersectionObserver 命中才换成真 section，revealHomeSections 的
+ * 「占位 >2 即返回」信号在稀疏目录下会提前收工（2026-12-06 实测
+ * 占位剩 11 个就返回、短剧 section 仍不在 DOM）。这里每轮滚到底
+ * 再数，直到目标出现；滚动是真实用户行为，断言不变。
+ */
+async function revealUntilCategory(page: Page, id: string, timeout = 30_000): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+        return categoryVisible(page, id);
+      },
+      { timeout },
+    )
+    .toBeGreaterThan(0);
 }
 
 /**
@@ -256,7 +295,8 @@ test.describe('AC-3.2 · 全部分类被隐藏 → 文案 +「恢复全部隐藏
   test.use({ viewport: DESKTOP });
 
   test('隐藏唯一分类 → 空态文案 + 按钮；点击后分类流恢复', async ({ page }) => {
-    await seedHiddenCategories(page, [SHORT_DRAMA_ID]);
+    // 隐藏全部根（播种是全根稀疏目录，见文件头补记）
+    await seedHiddenCategories(page, ALL_ROOT_IDS);
     await gotoHomeReady(page);
 
     // 前置证据：degraded 条不出现（否则空态块被门控挡住，断言假红）
@@ -273,9 +313,9 @@ test.describe('AC-3.2 · 全部分类被隐藏 → 文案 +「恢复全部隐藏
     await expect(page.getByText('当前所有分类已被隐藏', { exact: true })).toHaveCount(0, {
       timeout: 15_000,
     });
-    await expect
-      .poll(() => categoryVisible(page, SHORT_DRAMA_ID), { timeout: 15_000 })
-      .toBeGreaterThan(0);
+    // 全根目录下短剧 section 在渐进渲染的后段，未滚动揭示前不在 DOM；
+    // 滚动揭示是真实用户行为，断言不变（单根播种时代它恒在首屏）。
+    await revealUntilCategory(page, SHORT_DRAMA_ID);
   });
 });
 
@@ -286,9 +326,8 @@ test.describe('AC-3.3 · 未全隐藏但工作台无匹配 → 另一句文案 +
     await gotoHomeReady(page);
 
     // 前置：默认 all 工作区下短剧分类可见（基线），否则后面消失是空转
-    await expect
-      .poll(() => categoryVisible(page, SHORT_DRAMA_ID), { timeout: 30_000 })
-      .toBeGreaterThan(0);
+    // 全根目录下短剧 section 在渐进渲染后段，先滚动揭示再数。
+    await revealUntilCategory(page, SHORT_DRAMA_ID);
     await expect(page.getByText('导航数据暂时取不到', { exact: false })).toHaveCount(0);
 
     // 切到 AI 实验室：短剧分类 0 命中 → sortedCategories=0 且 allCategoriesHidden=false
@@ -332,9 +371,8 @@ test.describe('AC-3.3 · 未全隐藏但工作台无匹配 → 另一句文案 +
     await expect(
       page.getByText('当前所有分类已被隐藏或工作台下暂无匹配站点', { exact: true }),
     ).toHaveCount(0, { timeout: 15_000 });
-    await expect
-      .poll(() => categoryVisible(page, SHORT_DRAMA_ID), { timeout: 15_000 })
-      .toBeGreaterThan(0);
+    // 短剧 section 在渐进渲染后段，滚动揭示后才进 DOM（同 AC-3.2）。
+    await revealUntilCategory(page, SHORT_DRAMA_ID);
   });
 });
 

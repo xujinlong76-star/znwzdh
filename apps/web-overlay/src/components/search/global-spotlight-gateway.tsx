@@ -29,11 +29,23 @@ export function focusSearchInputWhenReady() {
     return true
   }
   if (tryFocus()) return
+  let redispatch = 0
+  const stop = () => {
+    observer.disconnect()
+    window.clearInterval(redispatch)
+  }
   const observer = new MutationObserver(() => {
-    if (tryFocus()) observer.disconnect()
+    if (tryFocus()) stop()
   })
   observer.observe(document.body, { childList: true, subtree: true })
-  window.setTimeout(() => observer.disconnect(), 5000)
+  // 挂载事件重派发（2026-12-06 gate1 E2E 实证）：⌘K 落在水合边缘时，
+  // 网守监听已注册但 LazySearchPalette 的 focus-search 监听还没挂上，
+  // 一次性派发被吞、input 永不挂载，冷启动 ⌘K 静默失灵。等待窗口内
+  // 周期性重派发挂载事件（setMounted(true) 幂等），input 一出现即停。
+  redispatch = window.setInterval(() => {
+    window.dispatchEvent(new CustomEvent('navhub:focus-search'))
+  }, 250)
+  window.setTimeout(stop, 5000)
 }
 
 /**

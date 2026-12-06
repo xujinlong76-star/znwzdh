@@ -1,12 +1,17 @@
 import { test, expect } from '@playwright/test'
 import { todayFollowUpNodes, todayNodes } from '../apps/web-overlay/src/lib/exam-calendar'
 import { safeHref } from '../apps/web-overlay/src/lib/safe-url'
+import { clickUntilVisible } from './helpers'
 
 /** 2026-11-24 顶栏融合瘦身：今日中心入口就是工具栏上的「打开今日中心小窗」按钮，直接点开对话框（此前经「通知与插件聚合」菜单中转，该菜单已不存在）。 */
 async function openTodayCenter(page: import('@playwright/test').Page): Promise<void> {
-  await page
-    .getByRole('button', { name: '打开今日中心小窗', exact: true })
-    .click({ timeout: 60_000 })
+  // 冷启动首击可能被水合吞掉（gate1 run 47641309376 实证对话框 60s 不出现），
+  // 有界重试到今日区真的挂载；对话框是动态 import，单次预算给足 chunk 加载。
+  await clickUntilVisible(
+    page.getByRole('button', { name: '打开今日中心小窗', exact: true }),
+    page.locator('section[aria-label="今日一件事"]'),
+    { perAttemptTimeout: 15_000, finalTimeout: 60_000 },
+  )
 }
 
 

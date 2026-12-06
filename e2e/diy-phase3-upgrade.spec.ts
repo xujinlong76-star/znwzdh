@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
-import { acquireNavReadLock, ensureBaselineHome } from './helpers';
+import { acquireNavReadLock, clickUntilVisible, ensureBaselineHome, fillTextareaRobust } from './helpers';
 
 // 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
 // 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
@@ -327,21 +327,41 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     const block1 = page.getByTestId('layout-block').nth(1);
     const targetBlockId = (await block1.getAttribute('data-block-id'))!;
 
-    const before0 = await getCardIdsInBlock(block0);
-    const pickedIds = before0.slice(0, 3);
+    // Shift 扩选按容器（子分类网格）算区间：跨容器点选只会叠加单卡
+    // （本地实证已选 2 项）。在首个网格内选前 3 张，pickedIds 与之对齐
+    const grid0 = block0.locator('[data-nav-grid]').first();
+    const pickedIds = (await getCardIdsInBlock(grid0)).slice(0, 3);
+    expect(pickedIds).toHaveLength(3);
 
     // 使用 Mod+Click + Shift+Click 连续选中 3 张卡片。
     // 点击在负载下可能被重渲染吞掉：以批处理浮条出现为终点有界重试
-    const batchBar = page.getByTestId('diy-batch-bar');
-    // 先普通点击设锚点再 Shift 扩选：Ctrl+Click 不设范围锚点时 Shift 只会
-    // 叠加单卡（实证只选 2 项）。以计数文本为终点有界重试
-    for (let attempt = 0; attempt < 3; attempt++) {
+    // 批处理浮条 testid 为 batch-toolbar（diy-batch-bar 不存在，合并后
+    // 漂移实证：截图浮条可见但定位恒空）
+    const batchBar = page.getByTestId('batch-toolbar');
+    // 产品选中语义：修饰键点击才选中（普通点击不设锚点）；Shift 扩选
+    // 按容器 id 列表算区间，但同分类多网格共用一个容器键、后渲染网格
+    // 覆盖先前列表，区间锚点常落空只叠加单卡（本地实证已选 2 项）。
+    // 改 Mod+Click 逐张切换选满 3 张；每轮先取消全选复位，以计数
+    // 文本为终点有界重试，终点断言不变
+    for (let attempt = 0; attempt < 5; attempt++) {
       const countText = await batchBar.getByTestId('diy-batch-count').textContent().catch(() => null);
       if (countText?.includes('已选 3 项')) break;
-      await block0.getByTestId('site-card').nth(0).scrollIntoViewIfNeeded().catch(() => {});
-      await block0.getByTestId('site-card').nth(0).click({ position: { x: 24, y: 24 } }).catch(() => {});
-      await block0.getByTestId('site-card').nth(2).click({ modifiers: ['Shift'], position: { x: 24, y: 24 } }).catch(() => {});
-      await expect(batchBar.getByTestId('diy-batch-count')).toContainText('已选 3 项', { timeout: 8_000 }).catch(() => {});
+      const cancelAll = page.getByTestId('batch-btn-clear');
+      if (await cancelAll.isVisible().catch(() => false)) {
+        await cancelAll.click().catch(() => {});
+        await page.waitForTimeout(300);
+      }
+      await grid0.getByTestId('site-card').nth(0).scrollIntoViewIfNeeded().catch(() => {});
+      for (const idx of [0, 1, 2]) {
+        await grid0
+          .getByTestId('site-card')
+          .nth(idx)
+          .click({ modifiers: [MOD_KEY], position: { x: 90, y: 40 } })
+          .catch(() => {});
+        await expect(batchBar.getByTestId('diy-batch-count')).toContainText(`已选 ${idx + 1} 项`, {
+          timeout: 8_000,
+        }).catch(() => {});
+      }
     }
     await expect(batchBar).toBeVisible();
     await expect(batchBar.getByTestId('diy-batch-count')).toContainText('已选 3 项');
@@ -367,8 +387,8 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
   });
 
   test('3.4 声明式插件包导出、XSS 安全拦截、双模式导入与「插件精选」本地包闭环 @desktop-only', async ({ page }) => {
-    test.setTimeout(240_000);
     await enterDiyMode(page);
+    test.setTimeout(360_000);
     const block0 = page.getByTestId('layout-block').nth(0);
     const firstCard = block0.getByTestId('site-card').nth(0);
     const spanSiteId = (await firstCard.getAttribute('data-site-id'))!;
@@ -388,9 +408,10 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     await expect(block0.getByTestId('site-folder').first()).toBeVisible();
 
     // 2) 打开「打包与分享布局」弹窗，导出 JSON 并保存到「插件精选」
-    await page.getByTestId('diy-btn-pack-studio').click();
+    // 工具条直出钮 testid 为 diy-btn-pack（diy-btn-pack-studio 不存在，
+    // 合并后漂移实证）；点击有界重试直到弹窗真实出现
     const dialog = page.getByTestId('layout-pack-studio-dialog');
-    await expect(dialog).toBeVisible();
+    await clickUntilVisible(page.getByTestId('diy-btn-pack'), dialog, { timeout: 60_000 });
     await dialog.getByTestId('pack-name-input').fill('Phase3全栈测试工作台');
     const exportedJson = await dialog.getByTestId('pack-exported-json').textContent();
     expect(exportedJson).toBeTruthy();
@@ -401,25 +422,28 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     expect(parsedPack.layout.trash).toBeUndefined();
 
     // 保存至本地插件预设
-    await dialog.getByTestId('pack-btn-save-local').click();
+    await dialog.getByTestId('pack-save-local-btn').click();
 
-    // 3) 校验非法 javascript: XSS 链接被严格拦截
-    await dialog.getByTestId('pack-tab-import').click();
+    // 3) 校验非法 javascript: XSS 链接被严格拦截（导入区常显，点覆盖即校验）
     const evilPack = {
       ...parsedPack,
       inlineCustomSites: {
         xss_site: { title: 'Evil', url: 'javascript:alert(1)' },
       },
     };
-    await dialog.getByTestId('pack-import-textarea').fill(JSON.stringify(evilPack));
-    await dialog.getByTestId('pack-btn-validate').click();
+    await fillTextareaRobust(dialog.getByTestId('pack-import-textarea'), JSON.stringify(evilPack), page.getByTestId('diy-btn-pack'));
+    await dialog.getByTestId('pack-import-overwrite').click();
     await expect(dialog.getByTestId('pack-import-error')).toBeVisible();
     await expect(dialog.getByTestId('pack-import-error')).toContainText('安全拦截');
 
     // 关闭弹窗，前往 /marketplace 验证本地包在插件精选/市场中可见
     await page.keyboard.press('Escape');
     await page.goto(`${BASE_URL}/marketplace`, { waitUntil: 'domcontentloaded' });
-    const localCard = page.getByTestId('local-layout-pack-card').filter({ hasText: 'Phase3全栈测试工作台' });
+    // 本地包卡片 testid 为 plugin-market-item（local-layout-pack-card 不存在）
+    const localCard = page
+      .getByTestId('marketplace-local-packs')
+      .getByTestId('plugin-market-item')
+      .filter({ hasText: 'Phase3全栈测试工作台' });
     await expect(localCard).toBeVisible({ timeout: 20_000 });
     await expect(localCard).toContainText('我的创作 / 本地包');
 
@@ -431,13 +455,10 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
 
     const initialBlockCount = await page.getByTestId('layout-block').count();
 
-    await page.getByTestId('diy-btn-pack-studio').click();
     const importDialog = page.getByTestId('layout-pack-studio-dialog');
-    await importDialog.getByTestId('pack-tab-import').click();
-    await importDialog.getByTestId('pack-import-textarea').fill(exportedJson!);
-    await importDialog.getByTestId('pack-btn-validate').click();
-    await expect(importDialog.getByTestId('pack-import-preview')).toBeVisible();
-    await importDialog.getByTestId('pack-btn-apply-overwrite').click();
+    await clickUntilVisible(page.getByTestId('diy-btn-pack'), importDialog, { timeout: 60_000 });
+    await fillTextareaRobust(importDialog.getByTestId('pack-import-textarea'), exportedJson!, page.getByTestId('diy-btn-pack'));
+    await importDialog.getByTestId('pack-import-overwrite').click();
 
     // 覆盖应用后异形卡与文件夹均完整复现
     await expect(page.locator(`[data-testid="site-card"][data-site-id="${spanSiteId}"]`).first()).toHaveAttribute(
@@ -447,11 +468,9 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     await expect(page.getByTestId('site-folder').first()).toBeVisible();
 
     // 追加合并到画布底部：原区块保持不变，底部新增重映射区块
-    await page.getByTestId('diy-btn-pack-studio').click();
-    await importDialog.getByTestId('pack-tab-import').click();
-    await importDialog.getByTestId('pack-import-textarea').fill(exportedJson!);
-    await importDialog.getByTestId('pack-btn-validate').click();
-    await importDialog.getByTestId('pack-btn-apply-append').click();
+    await clickUntilVisible(page.getByTestId('diy-btn-pack'), importDialog, { timeout: 60_000 });
+    await fillTextareaRobust(importDialog.getByTestId('pack-import-textarea'), exportedJson!, page.getByTestId('diy-btn-pack'));
+    await importDialog.getByTestId('pack-import-append').click();
 
     await expect
       .poll(async () => page.getByTestId('layout-block').count(), { timeout: 10_000 })

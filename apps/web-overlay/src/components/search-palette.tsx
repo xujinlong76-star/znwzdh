@@ -233,23 +233,6 @@ interface SearchPaletteProps {
   onOpenDiscoveryDialog?: (mode?: 'ai' | 'similar', initialQuery?: string) => void
 }
 
-/**
- * 数字徽标（04 §4.2）：navItems 前 10 条（index 0..9）显示 1..9、0，
- * 第 11 条起不显示；行首、图标左侧，复用行内 kbd 样式；纯视觉辅助，
- * `aria-hidden="true"`（读屏器读行标题即可，Alt+数字的操作说明在底部提示行）。
- */
-export function NavDigitBadge({ index }: { index: number }) {
-  if (index < 0 || index > 9) return null
-  const digit = index === 9 ? '0' : String(index + 1)
-  return (
-    <kbd
-      aria-hidden="true"
-      className="px-1.5 py-0.5 rounded border border-border/50 bg-muted/60 font-mono text-[10px] text-muted-foreground shrink-0"
-    >
-      {digit}
-    </kbd>
-  )
-}
 
 /**
  * 检索语法常驻提示（2026-11-29）：`#标签` / `@分类` / `-词` 三件套此前只在
@@ -276,37 +259,6 @@ export function PaletteSyntaxHint() {
   )
 }
 
-/**
- * 面板底部快捷键提示（04 §7.3）：文案一字不差——
- * `↑↓ 选择 · Enter 打开 · Alt+1–0 直达前 10 条 · Esc 关闭`
- *（`·` 为分隔，`–` 为 en dash；kbd 键位芯片只影响样式，不影响文案）。
- */
-export function PaletteFooterHint() {
-  return (
-    <>
-      <span className="inline-flex items-center gap-1">
-        <kbd className="rounded border border-border/70 bg-background px-1 font-mono">↑</kbd>
-        <kbd className="rounded border border-border/70 bg-background px-1 font-mono">↓</kbd>
-        {' '}选择
-      </span>
-      {' · '}
-      <span className="inline-flex items-center gap-1">
-        <kbd className="rounded border border-border/70 bg-background px-1 font-mono">Enter</kbd>
-        {' '}打开
-      </span>
-      {' · '}
-      <span className="inline-flex items-center gap-1">
-        <kbd className="rounded border border-border/70 bg-background px-1 font-mono">Alt+1–0</kbd>
-        {' '}直达前 10 条
-      </span>
-      {' · '}
-      <span className="inline-flex items-center gap-1">
-        <kbd className="rounded border border-border/70 bg-background px-1 font-mono">Esc</kbd>
-        {' '}关闭
-      </span>
-    </>
-  )
-}
 
 /**
  * 搜索面板：三合一融合搜索（站内检索 / AI 找站 / 找相似），支持键盘选择与回车打开。

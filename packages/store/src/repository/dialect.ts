@@ -130,7 +130,7 @@ export function rowToSite(row: DbRow): Site {
     lastVisitedAt: numOrNull(row.last_visited_at),
     trendScore: Number(row.trend_score ?? 0),
     popularityScore: Number(row.popularity_score ?? 0),
-    popularitySource: row.popularity_source ?? null,
+    popularitySource: strOrNull(row.popularity_source),
     popularityPin: Boolean(row.popularity_pin),
     deletedAt: row.deleted_at == null ? null : Number(row.deleted_at),
     health: {

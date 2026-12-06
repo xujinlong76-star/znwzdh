@@ -766,7 +766,7 @@ export async function migrateUserSyncState(db: MigrationDb): Promise<void> {
  * DDL 与 driver 的 SQLite/PG 同构且全部 IF NOT EXISTS，重复启动安全。
  * 不复用 user_vault_sync：DIY 配置已占用其单行槽位（R6）。
  */
-export async function migrateUserImportVaultSync(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
+export async function migrateUserImportVaultSync(db: MigrationDb): Promise<void> {
   const time = db.dialect === "pg" ? "BIGINT" : "INTEGER";
   const stmts = [
     `CREATE TABLE IF NOT EXISTS user_import_vault_sync (user_id TEXT PRIMARY KEY, envelope TEXT NOT NULL, envelope_version INTEGER NOT NULL DEFAULT 2, revision INTEGER NOT NULL DEFAULT 1, updated_at ${time} NOT NULL, deleted_at ${time})`,

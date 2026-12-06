@@ -6,9 +6,9 @@
  * `.startsWith('http')`），修复后必须全部失败。
  *
  * 本文件与 `apps/web-overlay/test/url-host.test.ts`、
- * `scripts/lib/url-host.test.ts` 共用同一套用例（同名用例、同一期望值），
- * 三份实现（`packages/core/src/url-host.ts`、`apps/web-overlay/src/lib/safe-url.ts`、
- * `scripts/lib/url-host.mjs`）行为必须一致；改动任一份时须同步三份测试。
+ * `scripts/lib/url-host.test.ts` 共用同一套用例（同名用例、同一期望值）；
+ * 三份实现的等价性另由 `scripts/url-host-parity.test.ts` 机械钉住
+ * （同一张用例表喂三份实现），改动任一份时 parity 测试会红。
  */
 import { describe, expect, it } from "vitest";
 import { isAbsoluteHttpUrl, isAllowedHost, parseSiteUrl } from "../src/url-host.ts";

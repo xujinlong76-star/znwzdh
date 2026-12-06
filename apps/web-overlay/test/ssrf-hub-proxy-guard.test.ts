@@ -423,7 +423,7 @@ describe('源码级调用关系：七处 sink 走守卫出口', () => {
     expect(BILI_ROUTE).toContain('isAllowedBiliStreamHostInline(')
     expect(BILI_ROUTE).toContain('BILI_STREAM_ALLOWED_SUFFIXES')
     expect(BILI_ROUTE).toContain('port !== 80 && port !== 443')
-    expect(BILI_ROUTE).toContain('fetchWithHeaderTimeout(')
+    expect(BILI_ROUTE).toContain('guardedFetchWithHeaderTimeout(')
     expect(BILI_ROUTE).not.toContain('safeFetch(')
   })
 })

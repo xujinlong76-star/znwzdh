@@ -401,7 +401,7 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
     const onJobUpdate = (payload: JobEventPayload) => {
       try {
         reply.raw.write(`event: update\ndata: ${JSON.stringify(payload)}\n\n`);
-        if (payload.status === "completed" || payload.status === "failed") {
+        if (payload.status === "completed" || payload.status === "failed" || payload.status === "cancelled") {
           cleanup();
           reply.raw.end();
         }

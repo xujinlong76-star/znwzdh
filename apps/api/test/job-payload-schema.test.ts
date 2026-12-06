@@ -20,6 +20,7 @@ const MINIMAL_PAYLOADS: Record<(typeof JOB_KINDS)[number], Record<string, unknow
   plugin_governance: {},
   user_data_audit: {},
   backup_restore: { stagingPath: "backups/restore-plan.json" },
+  scheduled_backup: {},
   hotlist_refresh: {},
   daily_brief: {},
   drama_update_check: {},
@@ -58,6 +59,7 @@ describe("任务 payload 契约", () => {
       ["purge_trash", { olderThan: 1 }],
       ["data_retention", { applz: true }],
       ["backup_restore", { stagingPath: "plan.json", force: true }],
+      ["scheduled_backup", { keepDailz: 1 }],
     ] as const) {
       const result = validateJobPayload(kind, payload);
       expect(result.ok).toBe(false);

@@ -278,10 +278,12 @@ const selector = [
   'const GLOBAL_FILES = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "vitest.config.ts", "tsconfig.base.json"];',
   'const GLOBAL_DIRS = ["types/"];',
   '',
+  // 路径统一成正斜杠：git 在 Windows 下输出反斜杠，后续按 / 前缀匹配。
   'function posix(p) {',
   '  return p.split(sep).join("/");',
   '}',
   '',
+  // 本次暂存文件清单：优先读 NAVHUB_PRECOMMIT_FILES 注入（自检用），否则取 git diff --cached 的文件。
   'function stagedFiles() {',
   '  // 注入式覆盖：给自检用（scripts/precommit-select.test.ts 无法真的去改暂存区）。',
   '  // 只在测试里设，正常提交不会用到。',
@@ -296,10 +298,12 @@ const selector = [
   '',
   '// 目标既可能是目录（改动的是源码 -> 跑整棵测试根），也可能是单个测试文件',
   '// （改动的就是测试本身）。两种都要能数出测试文件数，只用来打印，不用来过滤。',
+  // 数出某根目录下的测试文件数（只用来打印，不用来过滤）；单个测试文件直接返回自身。
   'function listTestFiles(root) {',
   '  if (!existsSync(root)) return [];',
   '  if (statSync(root).isFile()) return [posix(root)];',
   '  const out = [];',
+  // 递归扫目录，跳过 node_modules 与 .git，只收测试文件。
   '  const walk = (dir) => {',
   '    for (const entry of readdirSync(dir, { withFileTypes: true })) {',
   '      if (entry.name === "node_modules" || entry.name === ".git") continue;',
@@ -312,6 +316,7 @@ const selector = [
   '  return out.sort();',
   '}',
   '',
+  // 全仓测试根：packages/*/test，加 apps/api、apps/web、scripts、web-overlay/scripts 四处。
   'function allTestRoots() {',
   '  const roots = [];',
   '  if (existsSync("packages")) {',
@@ -327,6 +332,7 @@ const selector = [
   '}',
   '',
   '// 单个改动文件 -> 测试目标。返回 { target } / { global } / { reason }（没匹配到）。',
+  // 单个改动文件 → 测试目标：全局文件/目录跑整棵，e2e 不进 vitest，无匹配时给原因。
   'function mapFile(file) {',
   '  if (GLOBAL_FILES.indexOf(file) !== -1) return { global: true };',
   '  // e2e 是 Playwright 的用例：交给 vitest 跑只会报「找不到测试」。',
@@ -362,6 +368,7 @@ const selector = [
   '  "layout", "route", "routes", "hooks", "hook", "lib", "main", "test", "spec", "apps",',
   '  "packages", "data", "admin", "components", "repository", "helpers", "index.test"]);',
   '',
+  // 从文件名与父目录名提词根：按 - _ . 切分，只留 ≥4 字符的非通用词（供收窄匹配）。
   'function stemsOf(file) {',
   '  const parts = file.split("/");',
   '  const base = (parts[parts.length - 1] || "").replace(/\.(tsx?|mts|cts)$/, "");',
@@ -376,6 +383,7 @@ const selector = [
   '  return out;',
   '}',
   '',
+  // 词根命中测试名：直接包含即命中；复数词根去 s 后按单数再试（单数允许 3 字符）。
   'function stemHit(stem, name) {',
   '  if (name.indexOf(stem) !== -1) return true;',
   '  // 复数归一：plugins -> plugin、jobs -> job。单数形式允许 3 字符：',
@@ -386,6 +394,7 @@ const selector = [
   '}',
   '',
   '/** 挑出「有判别力」的词根：命中面过宽的词根不提供收窄信息，只把同前缀族全拖进来 */',
+  // 挑有判别力的词根：命中数 >5 且占比 >25% 的通用词不提供收窄信息，丢掉。
   'function filterSharp(stems, countOf, total) {',
   '  // 文件名层的实测（2026-10-28）：改 scripts/check-bundle-budget.mjs 时词根 check 命中',
   '  // 11/39 个测试文件名，「按名字收窄」于是选出 12 个——离整棵只差一点，收窄等于没做。',
@@ -401,6 +410,7 @@ const selector = [
   '}',
   '',
   '/** 返回 [] 表示「收窄不了」，调用方应退回整棵（宁可多跑，不可漏跑） */',
+  // 按改动源码收窄测试集：词根先按文件名、再按内容匹配；收窄不了返回 []，调用方退回整棵。
   'function narrowTests(root, sources) {',
   '  if (sources.length === 0 || sources.length > 3) return [];',
   '  const all = listTestFiles(root);',
@@ -409,13 +419,16 @@ const selector = [
   '  for (const s of sources) for (const t of stemsOf(s)) if (stems.indexOf(t) === -1) stems.push(t);',
   '  if (stems.length === 0) return [];',
   '  const names = all.map((f) => f.split("/").pop().toLowerCase());',
+  // 按文件名挑测试：任一词根命中文件名即选中。
   '  const pickByName = (list) => all.filter((f) => {',
   '    const name = f.split("/").pop().toLowerCase();',
   '    return list.some((t) => stemHit(t, name));',
   '  });',
+  // 统计某词根在全部测试文件名里的命中数（供 filterSharp 判通用词）。
   '  const nameHits = (t) => names.reduce((n, name) => n + (stemHit(t, name) ? 1 : 0), 0);',
   '  // 内容层懒加载：文件名命中时一个文件都不必读（收窄的常见路径要快）。',
   '  let texts = null;',
+  // 懒加载全部测试文件内容（小写）：文件名命中时一个文件都不必读。
   '  const readTexts = () => {',
   '    if (texts === null) {',
   '      texts = all.map((f) => {',
@@ -424,11 +437,14 @@ const selector = [
   '    }',
   '    return texts;',
   '  };',
+  // 统计某词根在全部测试文件内容里的命中数（供内容层判通用词）。
   '  const contentHits = (t) => readTexts().reduce((n, x) => n + (x.indexOf(t) !== -1 ? 1 : 0), 0);',
+  // 按内容挑测试：任一词根出现在文件内容里即选中。
   '  const pickByContent = (list) => {',
   '    const tx = readTexts();',
   '    return all.filter((f, i) => list.some((t) => tx[i].indexOf(t) !== -1));',
   '  };',
+  // 命中面过宽的判定：超过全部测试文件的 60% 即视为没收窄。
   '  const wide = (files) => files.length > Math.ceil(all.length * 0.6);',
   '  const sharpNames = filterSharp(stems, nameHits, names.length);',
   '  // 先用有判别力的词根；它们一层都命中不了时退回「全部词根」（= 加这条规则之前的行为）。',
@@ -652,6 +668,7 @@ const selector = [
   '}',
   '',
   '// 输出同时落盘到 <git-dir>/navhub-precommit.log。git-dir 用 rev-parse 定位：',  '// linked worktree 里 .git 是文件，join(cwd, ".git", ...) 会以 ENOTDIR 崩掉',  '// 整个钩子；--absolute-git-dir 在主库返回 <root>/.git，在 worktree 返回',  '// .git/worktrees/<name>（每 worktree 一份日志，互不串写）。',
+  // git 目录定位：linked worktree 下 .git 是文件，用 rev-parse --absolute-git-dir；失败回退 cwd/.git。
   'const GIT_DIR = (() => {',
   '  try {',
   '    return execFileSync("git", ["rev-parse", "--absolute-git-dir"], { encoding: "utf-8" }).trim();',
@@ -690,6 +707,7 @@ const selector = [
   ' * 解析不出失败文件、图不可用、归因库缺失一律按「拦」处理——未知形状不许静默降级。',
   ' * 开关：NAVHUB_PRECOMMIT_FAIL_SCOPE=off（排查用，关掉归因）。',
   ' */',
+  // 失败归因：只有依赖本次提交的失败才拦；归因不可用或解析不出时按拦处理，不静默降级。
   'async function classifyFailures(code) {',
   '  const fallback = { blocked: [{ file: "(未能定位失败文件)", reason: "vitest 退出码 " + code + " 但输出里没有可解析的 FAIL 行" }], downgraded: [] };',
   '  if (process.env.NAVHUB_PRECOMMIT_FAIL_SCOPE === "off") return fallback;',

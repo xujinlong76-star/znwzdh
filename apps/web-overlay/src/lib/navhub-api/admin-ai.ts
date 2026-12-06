@@ -11,7 +11,7 @@ import { getJson, sendJson } from './core'
  * Phase 4: AI 效能与 Token 遥测大盘 (AI Observability)
  * ------------------------------------------------------------------ */
 
-interface HubAiScenarioStat {
+export interface HubAiScenarioStat {
   scenario: string
   name: string
   count: number
@@ -24,7 +24,7 @@ interface HubAiScenarioStat {
 }
 
 /** 分模型读数：多模型/备用池下成本与失败率必须能拆开看 */
-interface HubAiModelStat {
+export interface HubAiModelStat {
   model: string
   count: number
   tokens: number
@@ -34,7 +34,7 @@ interface HubAiModelStat {
 }
 
 /** 成本覆盖率：有多少调用带了调用时单价快照、覆盖多少 token */
-interface HubAiCostCoverage {
+export interface HubAiCostCoverage {
   totalCalls: number
   pricedCalls: number
   unpricedCalls: number
@@ -43,7 +43,7 @@ interface HubAiCostCoverage {
 }
 
 /** 画布生成质量（首过率）：来自 canvas_generate 事件 */
-interface HubAiCanvasQuality {
+export interface HubAiCanvasQuality {
   windowDays: number
   generations: number
   cleanGenerations: number
@@ -53,14 +53,14 @@ interface HubAiCanvasQuality {
   firstPassRate: number | null
 }
 
-interface HubAiHourlyTrendPoint {
+export interface HubAiHourlyTrendPoint {
   time: string
   calls: number
   tokens: number
   latencyMs: number
 }
 
-interface HubAiInvocationLog {
+export interface HubAiInvocationLog {
   id: string
   timestamp: number
   scenario: string
@@ -82,14 +82,14 @@ export interface HubAiQuotaMeter {
 }
 
 /** 24 小时滚动额度闸门的实时状态，来自主中枢配置与 llm_usage 明细 */
-interface HubAiQuotaSnapshot {
+export interface HubAiQuotaSnapshot {
   windowHours: number
   identity: { calls: HubAiQuotaMeter; tokens: HubAiQuotaMeter }
   anonymous: { calls: HubAiQuotaMeter; tokens: HubAiQuotaMeter }
   system: { calls: HubAiQuotaMeter; tokens: HubAiQuotaMeter }
 }
 
-interface HubAiDailyModelPoint {
+export interface HubAiDailyModelPoint {
   model: string
   calls: number
   tokens: number
@@ -170,7 +170,7 @@ export interface HubLlmModelPrice {
   updatedAt: number
 }
 
-interface HubAdminAiPricesResponse {
+export interface HubAdminAiPricesResponse {
   prices: HubLlmModelPrice[]
   /** 旧版单一价：单价簿没命中的模型回落到它；null = 未配置 */
   legacyUnitPriceRmb: number | null

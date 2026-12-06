@@ -50,7 +50,7 @@ export async function fetchPluginTelemetry(): Promise<HubPluginTelemetryMetrics 
   )
 }
 
-interface HubPluginBundleMember {
+export interface HubPluginBundleMember {
   slug: string
   kind: string
   name: string | null

@@ -42,9 +42,9 @@ export async function fetchCloudVault(identity: string, onDegraded?: DegradedHan
  *  - VAULT_CLEARED：云端那份已被清除（或在别处注销），本机版本号指向不存在的备份 → 拉取是空循环，正确动作是以 version=0 重建；
  *  - VERSION_CONFLICT：云端仍有内容且版本被推进 → 正确动作是先拉取再合并推送。
  */
-type VaultConflictCode = 'VAULT_CLEARED' | 'VERSION_CONFLICT'
+export type VaultConflictCode = 'VAULT_CLEARED' | 'VERSION_CONFLICT'
 
-interface VaultSaveOutcome {
+export interface VaultSaveOutcome {
   ok: boolean
   version?: number
   updatedAt?: number
@@ -121,7 +121,7 @@ export async function saveCloudVault(
  * 旧实现把任何 2xx 一律折成 true，于是 UI 能对从未存在过的备份宣称「已删除」——
  * 用户会以为自己拥有一份其实没有的备份。这里把事实原样穿上来。
  */
-type CloudVaultDeleteOutcome =
+export type CloudVaultDeleteOutcome =
   | { ok: true; deleted: boolean }
   | { ok: false; status?: number; error: string }
 

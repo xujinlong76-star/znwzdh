@@ -29,7 +29,7 @@ export type HubFavorite = LiteralKeys<FavoritesListResponse['items'][number]> & 
 /** 云端收藏接口的返回形状（listFavorites / 同步结果共用） */
 export type HubFavoriteFolder = FavoritesListResponse['folders'][number]
 
-interface HubFavoritesPayload {
+export interface HubFavoritesPayload {
   items: HubFavorite[]
   folders: HubFavoriteFolder[]
 }
@@ -195,7 +195,7 @@ export interface MyExamSyncOp {
   at?: number
 }
 
-interface HubExamFollowItem {
+export interface HubExamFollowItem {
   examId: string
   checked: string[]
   createdAt: number
@@ -498,7 +498,7 @@ export interface HubFavoriteTrashItem {
   folderName: string | null
 }
 
-interface HubFavoriteTrashList {
+export interface HubFavoriteTrashList {
   items: HubFavoriteTrashItem[]
   total: number
 }
@@ -522,7 +522,7 @@ export async function listFavoriteTrash(
   }, onDegraded)
 }
 
-type RestoreFavoriteTrashResult =
+export type RestoreFavoriteTrashResult =
   | { ok: true; folderLost: boolean }
   | { ok: false; message: string; siteGone: boolean }
 
@@ -547,7 +547,7 @@ export async function restoreFavoriteTrash(siteId: string): Promise<RestoreFavor
   }
 }
 
-interface RestoreFavoriteTrashBatchResult {
+export interface RestoreFavoriteTrashBatchResult {
   restored: string[]
   failed: Array<{ siteId: string; error: string }>
 }

@@ -94,7 +94,7 @@ export interface HubSimilarTargetProfile {
   decision?: HubSimilarDecisionAttributes
 }
 
-interface HubSimilarSitesSummary {
+export interface HubSimilarSitesSummary {
   totalFound: number
   sameCategoryCount: number
   crossCategoryCount: number

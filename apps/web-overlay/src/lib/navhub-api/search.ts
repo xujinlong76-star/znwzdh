@@ -13,7 +13,7 @@ import type { HubSearchResult } from './types'
 
 /* ------------------------------ 检索 ------------------------------ */
 
-interface SearchParams {
+export interface SearchParams {
   q: string
   limit?: number
   /** 分页偏移（0 = 第一页） */

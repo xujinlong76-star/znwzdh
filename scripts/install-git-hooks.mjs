@@ -476,7 +476,7 @@ const selector = [
   '    const byName = pickByName(tier);',
   '    if (byName.length > 0) {',
   '      // 词根命中面过宽（同族测试被整族拖入）且存在同名测试时，只跑同名测试。',
-  '      if (byName.length > 3 && exactByName.length > 0) return exactByName;',
+  '      if (byName.length > 3 && exactByName.length > 0 && sources.some((src) => baseOf(src).includes("-"))) return exactByName;',
   '      return byName;',
   '    }',
   '    const sharpTexts = filterSharp(tier, contentHits, all.length);',

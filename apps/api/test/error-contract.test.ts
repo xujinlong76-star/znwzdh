@@ -149,7 +149,10 @@ describe("代表性路由：统一包络（B1 真实请求）", () => {
     expect(body.message).toBe("参数无效");
     expect(typeof body.requestId).toBe("string");
     expect(body.requestId.length).toBeGreaterThan(0);
-    expect(body.retryable).toBeUndefined();
+    // 「不重试」的现行口径：DS1204-B4 六字段全覆盖契约要求每个错误体都带
+    // 布尔 retryable（onSend 归一化按状态码推导），400 恒为 false——与本例
+    // 「且不重试」的语义一致；旧断言钉的 undefined 是 B4 之前的形状。
+    expect(body.retryable).toBe(false);
   });
 
   it("401：未登录问收藏 → UNAUTHORIZED + 人话 message", async () => {

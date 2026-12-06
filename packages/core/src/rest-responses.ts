@@ -1536,6 +1536,8 @@ export const ImportVaultSyncGetResponse = z.looseObject({
   revision: z.number().int().describe("同步 revision（后端乐观并发计数，与信封版本是两回事）"),
   envelopeVersion: z.number().int().describe("信封版本（v2 = 2）"),
   updatedAt: z.number().int(),
+});
+
 /** 快讯单条结构（W355） */
 export const NewsItemSchema = z.object({
   id: z.string(),

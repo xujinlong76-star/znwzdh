@@ -333,6 +333,54 @@ export async function getSitesByIds(repo: Repository, ids: string[]): Promise<Ma
 }
 
 /**
+ * U-7 对比公开维度：若干站点在各自分类内的热度名次。
+ *
+ * 口径：分类内可见站（未软删、enabled、非 pending/archived，与目录可见
+ * 口径一致）按 trendScore 降序、sort 升序、createdAt 降序、id 升序定序，
+ * 名次从 1 起；total 为该分类可见站总数。每个涉及的分类一次取数、
+ * 内存定序（分类规模百级），不逐站查库。目标站不在可见集合内
+ * （如已禁用）时不在 Map 里，调用方按无名次处理，不编造。
+ */
+export async function categoryRanksForSites(
+  repo: Repository,
+  sites: readonly Pick<Site, "id" | "categoryId">[],
+): Promise<Map<string, { rank: number; total: number }>> {
+  const out = new Map<string, { rank: number; total: number }>();
+  const categoryIds = [...new Set(sites.map((s) => s.categoryId).filter(Boolean))];
+  for (const categoryId of categoryIds) {
+    const rows = await repo.raw(
+      "SELECT id, trend_score AS trendscore, sort, created_at AS createdat FROM sites" +
+        " WHERE category_id = ? AND deleted_at IS NULL AND enabled = " + repo.enabledLiteral +
+        " AND status <> 'pending' AND status <> 'archived'",
+      [categoryId],
+    );
+    const ordered = rows
+      .map((r) => ({
+        id: String(r.id),
+        trendScore: Number(r.trendscore ?? 0),
+        sort: Number(r.sort ?? 0),
+        createdAt: Number(r.createdat ?? 0),
+      }))
+      .sort(
+        (a, b) =>
+          b.trendScore - a.trendScore ||
+          a.sort - b.sort ||
+          b.createdAt - a.createdAt ||
+          (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+      );
+    ordered.forEach((row, index) => {
+      out.set(row.id, { rank: index + 1, total: ordered.length });
+    });
+  }
+  // 只回目标站点的名次（分类内其余站的定序只是计算过程）
+  const wanted = new Set(sites.map((s) => s.id));
+  for (const id of [...out.keys()]) {
+    if (!wanted.has(id)) out.delete(id);
+  }
+  return out;
+}
+
+/**
  * 站点行的聚合列（标签 / 分面）**相关子查询**版本。
  *
  * 只给「按主键/URL 取一到几行」的路径用（`getSite`、`getDeletedSite`、`findSiteByUrl`）：

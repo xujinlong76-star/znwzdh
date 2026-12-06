@@ -158,7 +158,7 @@ describe('首页考试条源码守卫', () => {
   it('外壳：最近一场与下一步节点都走 exam-calendar，不硬编码日期', () => {
     expect(strip).toContain("from '@/lib/exam-calendar'")
     expect(strip).toContain('nearestExam(now)')
-    expect(strip).toContain('nextExamNode(nearest)')
+    expect(strip).toContain('nextExamNode(nearest, now)')
     expect(strip).not.toContain('2026-11-29')
     expect(strip).not.toContain('2026-12-12')
     expect(strip).not.toContain('2026-12-06')
@@ -173,7 +173,7 @@ describe('首页考试条源码守卫', () => {
     expect(strip).not.toContain('if (!nearest) return null')
     expect(strip).toContain('if (!nearest) return <HomeExamStripEmptyState />')
     expect(strip).toContain("import { HomeExamStripView } from './home-exam-strip-view'")
-    expect(strip).toContain('<HomeExamStripView exam={nearest} nextNode={nextExamNode(nearest)} />')
+    expect(strip).toContain('<HomeExamStripView exam={nearest} nextNode={nextExamNode(nearest, now)} />')
   })
 
   it('空态条带：只说已核实的事实（本轮已结束、2027 日程待公布），不写未公布日期与场次数字', () => {

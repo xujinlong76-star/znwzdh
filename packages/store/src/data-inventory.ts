@@ -381,6 +381,9 @@ export const USER_DATA_EXEMPT_TABLES: readonly string[] = [
   "site_facets",
   "site_relations",
   "site_archives",
+  // 站点截图采集登记（U-5）：机器采集遥测（采集时间/失败原因），与 health_checks
+  // 同类——不含用户归属，注销无需处理；站点物理删除时随 purgeSite 一并删。
+  "screenshot_captures",
   "collections",
   "collection_items",
   "health_checks",

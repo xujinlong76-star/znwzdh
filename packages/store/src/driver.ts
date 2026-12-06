@@ -350,6 +350,27 @@ CREATE TABLE IF NOT EXISTS health_checks (
 CREATE INDEX IF NOT EXISTS health_checks_site_idx ON health_checks(site_id);
 CREATE INDEX IF NOT EXISTS health_checks_checked_idx ON health_checks(checked_at);
 
+-- 站点截图采集登记（U-5）：sites.screenshot_key 是展示事实源，本表是采集过程
+-- 的事实源——何时采的、采了几次、为什么失败。失败只登记在这里，绝不写
+-- screenshot_key（无图站保持真实占位，不拿失败冒充截图）。
+-- failures 是连续失败数（成功清零），采集退避按它算；attempts 是累计尝试数。
+CREATE TABLE IF NOT EXISTS screenshot_captures (
+  site_id TEXT PRIMARY KEY,
+  status TEXT NOT NULL DEFAULT 'failed',
+  asset_key TEXT,
+  bytes INTEGER,
+  width INTEGER,
+  height INTEGER,
+  error TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  failures INTEGER NOT NULL DEFAULT 0,
+  captured_at INTEGER,
+  last_attempt_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS screenshot_captures_status_idx ON screenshot_captures(status, last_attempt_at);
+
 CREATE TABLE IF NOT EXISTS audit_logs (
   id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL, actor_kind TEXT NOT NULL DEFAULT 'user',
   action TEXT NOT NULL, target TEXT, diff TEXT, ip TEXT, created_at INTEGER NOT NULL
@@ -1264,6 +1285,24 @@ CREATE TABLE IF NOT EXISTS health_checks (
 );
 CREATE INDEX IF NOT EXISTS health_checks_site_idx ON health_checks(site_id);
 CREATE INDEX IF NOT EXISTS health_checks_checked_idx ON health_checks(checked_at);
+
+-- 站点截图采集登记（U-5，与 SQLite 段同形；口径见 SQLite 段注释）
+CREATE TABLE IF NOT EXISTS screenshot_captures (
+  site_id TEXT PRIMARY KEY,
+  status TEXT NOT NULL DEFAULT 'failed',
+  asset_key TEXT,
+  bytes INTEGER,
+  width INTEGER,
+  height INTEGER,
+  error TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  failures INTEGER NOT NULL DEFAULT 0,
+  captured_at BIGINT,
+  last_attempt_at BIGINT NOT NULL,
+  created_at BIGINT NOT NULL,
+  updated_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS screenshot_captures_status_idx ON screenshot_captures(status, last_attempt_at);
 
 CREATE TABLE IF NOT EXISTS audit_logs (
   id BIGSERIAL PRIMARY KEY, actor TEXT NOT NULL, actor_kind TEXT NOT NULL DEFAULT 'user',

@@ -23,6 +23,7 @@ export interface SiteInput {
   categoryId: string;
   subCategoryId?: string | null;
   iconKey?: string | null;
+  screenshotKey?: string | null;
   tags?: string[];
   status?: SiteStatus;
   enabled?: boolean;

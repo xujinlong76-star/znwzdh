@@ -79,6 +79,7 @@ import { copyText } from '@/lib/clipboard'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { SiteFavicon } from '@/components/site-favicon'
+import { SiteScreenshot } from '@/components/site-screenshot'
 import { SiteDecisionKit } from '@/components/site-decision-kit'
 import type { SiteDecision } from '@/lib/site-decision'
 import { healthDotClass, healthPillClass, isBotBlockStatus, siteHealthState, siteHealthTitle } from '@/lib/site-health'
@@ -890,6 +891,14 @@ export function SiteDetailView({
               )}
             </div>
           </div>
+
+          {/* 站点截图槽（U-5）：有真图渲染真图，无图真实占位（图标+暂无截图） */}
+          <SiteScreenshot
+            title={site.title}
+            url={site.url}
+            iconKey={site.iconKey ?? null}
+            screenshotKey={site.screenshotKey ?? null}
+          />
 
           {/* 操作按钮栏 */}
           <div className="pt-4 border-t border-border/50 flex flex-wrap items-center justify-between gap-3">

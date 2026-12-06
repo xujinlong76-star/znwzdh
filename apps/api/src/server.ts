@@ -114,6 +114,7 @@ import { dramaRankingsRoutes } from "./routes/drama-rankings.ts";
 import { dramaUnifiedRoutes } from "./routes/drama-unified.ts";
 import { accountRoutes } from "./routes/account.ts";
 import { assetRoutes } from "./routes/assets.ts";
+import { screenshotRoutes } from "./routes/screenshots.ts";
 import { similarRoutes } from "./routes/similar.ts";
 import { crawlSourcesRoutes } from "./routes/crawl-sources.ts";
 import { crawlOperationsRoutes } from "./routes/crawl-operations.ts";
@@ -1120,6 +1121,7 @@ export async function buildServer(ctx: AppContext) {
   await app.register(dramaUnifiedRoutes, { ctx });
   await app.register(accountRoutes, { ctx });
   await app.register(assetRoutes, { ctx });
+  await app.register(screenshotRoutes, { ctx });
   await app.register(similarRoutes, { ctx });
   await app.register(crawlSourcesRoutes, { ctx });
   await app.register(crawlOperationsRoutes, { ctx });

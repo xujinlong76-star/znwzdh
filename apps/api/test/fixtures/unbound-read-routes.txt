@@ -23,6 +23,9 @@ GET /api/admin/plugins/seed-sync/status/{jobId}
 GET /api/admin/stats/trends
 GET /api/admin/user-center/metrics
 GET /api/assets/icon
+# DS1204-B9：better-auth 通配处理器，响应形状随子路径（sign-in/sign-up/get-session…）变化，
+# 无法用单份 JSON schema 承诺；会话读取已单独绑定 GET /api/auth-nh/session
+GET /api/auth/*
 GET /api/backup/restore/status/{jobId}
 GET /api/categories/skos
 GET /api/categories/{id}/related
@@ -145,6 +148,8 @@ HEAD /api/admin/stats/trends
 HEAD /api/admin/user-center/metrics
 HEAD /api/ask/status
 HEAD /api/assets/icon
+HEAD /api/auth/*
+HEAD /api/auth-nh/session
 HEAD /api/backup/restore/status/{jobId}
 HEAD /api/brief/history
 HEAD /api/brief/today

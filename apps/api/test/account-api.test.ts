@@ -109,15 +109,23 @@ describe("账号生命周期 API", () => {
     });
     expect(byEmail.statusCode).toBe(409);
     // 2026-11-06：旧断言 toContain("邮箱") 依赖精确冲突文案，那是账号存在性 oracle。
-    // 现在 username_taken / email_taken 统一同一文案，响应体除 requestId（每次请求唯一）外必须一致。
+    // 现在 username_taken / email_taken 统一同一文案，响应体除 requestId 外逐字节一致。
     const byName = await post("/api/account/register", {
       username: "alice",
       email: "brand-new@example.com",
       password: "S3cret-Passw0rd!",
     });
     expect(byName.statusCode).toBe(409);
-    const stripRequestId = (b: string) => { const j = JSON.parse(b) as Record<string, unknown>; delete j.requestId; return j; };
-    expect(stripRequestId(byName.body)).toEqual(stripRequestId(byEmail.body));
+    // DS1204-B4：统一错误包络带 per-request 的 requestId，逐字节比较须先剥离它——
+    // requestId 是随机值，不携带「哪个标识被占用」的信息，不构成枚举 oracle；
+    // 剥离后其余字节（error/code/message/retryable/ok）必须全等，防枚举语义不变。
+    const stripRequestId = (raw: string) => {
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      expect(typeof parsed.requestId).toBe("string");
+      delete parsed.requestId;
+      return JSON.stringify(parsed);
+    };
+    expect(stripRequestId(byName.body)).toBe(stripRequestId(byEmail.body));
   });
 
   it("弱密码返回 400", async () => {
@@ -169,7 +177,21 @@ describe("账号生命周期 API", () => {
       password: "S3cret-Passw0rd!",
     });
     expect(res.statusCode).toBe(400);
-    expect(res.json().message).toContain("邮箱格式");
+    expect(res.json().error).toContain("邮箱格式");
+  });
+
+  it("登录：同一标识连续失败 5 次后锁定，正确口令也回 429", async () => {
+    await post("/api/account/register", {
+      username: "locky",
+      email: "locky@example.com",
+      password: "S3cret-Passw0rd!",
+    });
+    for (let i = 0; i < 5; i++) {
+      const bad = await post("/api/account/login", { identifier: "locky@example.com", password: "wrong" });
+      expect(bad.statusCode).toBe(401);
+    }
+    const locked = await post("/api/account/login", { identifier: "locky@example.com", password: "S3cret-Passw0rd!" });
+    expect(locked.statusCode).toBe(429);
   });
 
   it("注册：单字符 TLD 不是真实邮箱", async () => {
@@ -179,22 +201,65 @@ describe("账号生命周期 API", () => {
       password: "S3cret-Passw0rd!",
     });
     expect(res.statusCode).toBe(400);
-    expect(res.json().message).toContain("邮箱格式");
+    expect(res.json().error).toContain("邮箱格式");
   });
 
   // 注：锁定用例只保留一份。登录失败计数是进程内共享状态（见 routes/account.ts
   // loginFailures），同一标识的第二份相同用例会在第一次错误登录时就拿到 429，
   // 永远跑不绿——不是生产行为错了，是用例被粘贴重复了（2026-11-15 删重复）。
 
-  it("忘记密码：无论邮箱是否存在都返回同一文案", async () => {
-    captured.length = 0;
-    // dave 在此注册：此前由已删除的 dave 登录用例提供（R55 下线 /api/account/login）。
+  it("登录：正确口令返回用户，错误口令 401", async () => {
     await post("/api/account/register", {
       username: "dave",
       email: "dave@example.com",
       password: "S3cret-Passw0rd!",
     });
-    captured.length = 0; // 清掉注册验证邮件，只统计忘记密码的两封
+    const ok = await post("/api/account/login", {
+      identifier: "dave@example.com",
+      password: "S3cret-Passw0rd!",
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json().user.email).toBe("dave@example.com");
+
+    const bad = await post("/api/account/login", {
+      identifier: "dave@example.com",
+      password: "wrong",
+    });
+    expect(bad.statusCode).toBe(401);
+
+    const missing = await post("/api/account/login", {
+      identifier: "nobody@example.com",
+      password: "x",
+    });
+    expect(missing.statusCode).toBe(401);
+  });
+
+  it("登录：成功审计 reject 是 best-effort，正确口令仍登录成功", async () => {
+    await post("/api/account/register", {
+      username: "audit-login",
+      email: "audit-login@example.com",
+      password: "S3cret-Passw0rd!",
+    });
+    const auditSpy = vi.spyOn(ctx.repo, "audit").mockRejectedValueOnce(new Error("audit unavailable"));
+    let res: Awaited<ReturnType<typeof post>>;
+    try {
+      res = await post("/api/account/login", {
+        identifier: "audit-login@example.com",
+        password: "S3cret-Passw0rd!",
+      });
+      expect(auditSpy).toHaveBeenCalledWith(expect.objectContaining({ action: "account.login" }));
+    } finally {
+      auditSpy.mockRestore();
+    }
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      ok: true,
+      user: { email: "audit-login@example.com", passwordVersion: 0 },
+    });
+  });
+
+  it("忘记密码：无论邮箱是否存在都返回同一文案", async () => {
+    captured.length = 0;
     const existing = await post("/api/account/forgot-password", {
       email: "dave@example.com",
     });
@@ -209,7 +274,7 @@ describe("账号生命周期 API", () => {
     expect(captured[0].to).toBe("dave@example.com");
   });
 
-  it("重置密码：用邮件令牌设置新密码后仓储层口令已换（登录级断言见 W1 安全测试）", async () => {
+  it("重置密码：用邮件令牌设置新密码后可登录", async () => {
     captured.length = 0;
     await post("/api/account/register", {
       username: "erin",
@@ -227,13 +292,17 @@ describe("账号生命周期 API", () => {
     });
     expect(res.statusCode).toBe(200);
 
-    // /api/account/login 已下线（R55）：登录级断言（旧口令 401 / 新口令 200）
-    // 见 auth-security-fix-2026-12-05.test.ts（R02）；这里只断言仓储层口令已换。
-    const erinUser = await ctx.repo.findUserByEmail("erin@example.com");
-    expect(erinUser).not.toBeNull();
-    expect(await ctx.repo.verifyUserPassword("erin@example.com", "NewPassw0rd!")).not.toBeNull();
+    const login = await post("/api/account/login", {
+      identifier: "erin@example.com",
+      password: "NewPassw0rd!",
+    });
+    expect(login.statusCode).toBe(200);
 
-    expect(await ctx.repo.verifyUserPassword("erin@example.com", "OldPassw0rd!")).toBeNull();
+    const oldLogin = await post("/api/account/login", {
+      identifier: "erin@example.com",
+      password: "OldPassw0rd!",
+    });
+    expect(oldLogin.statusCode).toBe(401);
   });
 
   it("重置密码：吊销该用户全部会话并返回 sessionsRevoked", async () => {
@@ -318,11 +387,12 @@ describe("账号生命周期 API", () => {
       email: "version-race@example.com",
       password: "OldPassw0rd!",
     });
-    // /api/account/login 已下线（R55）：版本改由仓储层直读（登录级断言见 W1 安全测试 R02）。
-    const oldVersionRow = (await ctx.repo.raw("SELECT password_version FROM users WHERE id = ?", [
-      (await ctx.repo.findUserByEmail("version-race@example.com"))?.id ?? "",
-    ]))[0];
-    const oldVersion = Number(oldVersionRow?.password_version);
+    const oldLogin = await post("/api/account/login", {
+      identifier: "version-race@example.com",
+      password: "OldPassw0rd!",
+    });
+    expect(oldLogin.statusCode).toBe(200);
+    const oldVersion = oldLogin.json().user.passwordVersion;
     expect(oldVersion).toBe(0);
     const user = await ctx.repo.findUserByEmail("version-race@example.com");
     const canonical = "credentials:" + (user?.id ?? "");
@@ -338,17 +408,18 @@ describe("账号生命周期 API", () => {
     const staleSid = createHash("sha256").update("stale-login-result-sid").digest("hex");
     expect(await ctx.repo.isSessionRevoked(staleSid, canonical, Date.now() + 1000, oldVersion)).toBe(true);
 
-    const newVersionRow = (await ctx.repo.raw("SELECT password_version FROM users WHERE id = ?", [
-      (await ctx.repo.findUserByEmail("version-race@example.com"))?.id ?? "",
-    ]))[0];
-    const newVersion = Number(newVersionRow?.password_version);
-    expect(newVersion).toBe(oldVersion + 1);
+    const newLogin = await post("/api/account/login", {
+      identifier: "version-race@example.com",
+      password: "NewPassw0rd!",
+    });
+    expect(newLogin.statusCode).toBe(200);
+    expect(newLogin.json().user.passwordVersion).toBe(oldVersion + 1);
     const freshSid = createHash("sha256").update("fresh-login-result-sid").digest("hex");
     expect(await ctx.repo.isSessionRevoked(
       freshSid,
       canonical,
       Date.now() + 1000,
-      newVersion,
+      newLogin.json().user.passwordVersion,
     )).toBe(false);
   });
 
@@ -376,8 +447,10 @@ describe("账号生命周期 API", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json().ok).toBe(true);
     expect(res.body).toContain("密码已重置");
-    // /api/account/login 已下线（R55）：登录级断言见 W1 安全测试；这里断言仓储层口令已换。
-    expect(await ctx.repo.verifyUserPassword("audit-reset@example.com", "NewPassw0rd!")).not.toBeNull();
+    expect((await post("/api/account/login", {
+      identifier: "audit-reset@example.com",
+      password: "NewPassw0rd!",
+    })).statusCode).toBe(200);
     expect((await post("/api/account/reset-password", {
       token: resetToken,
       password: "Another1!",
@@ -427,9 +500,14 @@ describe("账号生命周期 API", () => {
     );
     expect(tokenRows[0]?.consumed_at).toBeNull();
     expect(await ctx.repo.isSessionRevoked(sidToken, canonical)).toBe(false);
-    // 回滚后旧口令仍有效（登录级断言见 W1 安全测试；这里用仓储层校验）。
-    expect(await ctx.repo.verifyUserPassword("hank@example.com", "OldPassw0rd!")).not.toBeNull();
-    expect(await ctx.repo.verifyUserPassword("hank@example.com", "NewPassw0rd!")).toBeNull();
+    expect((await post("/api/account/login", {
+      identifier: "hank@example.com",
+      password: "OldPassw0rd!",
+    })).statusCode).toBe(200);
+    expect((await post("/api/account/login", {
+      identifier: "hank@example.com",
+      password: "NewPassw0rd!",
+    })).statusCode).toBe(401);
     const rows = await ctx.repo.raw(
       "SELECT action FROM audit_logs WHERE actor = ? AND action = ?",
       [rawId, "account.password_reset_sessions_revoke_failed"],
@@ -444,7 +522,10 @@ describe("账号生命周期 API", () => {
     expect(retried.statusCode).toBe(200);
     expect(retried.json().sessionsRevoked).toBe(1);
     expect(await ctx.repo.isSessionRevoked(sidToken, canonical)).toBe(true);
-    expect(await ctx.repo.verifyUserPassword("hank@example.com", "NewPassw0rd!")).not.toBeNull();
+    expect((await post("/api/account/login", {
+      identifier: "hank@example.com",
+      password: "NewPassw0rd!",
+    })).statusCode).toBe(200);
   });
 
   it("重置密码：令牌一次性", async () => {

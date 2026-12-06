@@ -409,10 +409,10 @@ export const NavigationToolbar = memo(function NavigationToolbar({
             // 顶出 390 视口（实测右缘 412/458/504），responsive-matrix 与
             // toolbar-360-overflow 双双判红；独占一行后行宽 320 ≤ 336（360 档），
             // 7 钮全在视口内、44px 触控目标不变。sm 起恢复 shrink-0 右对齐可换行。
-            'flex items-center justify-end max-sm:flex-nowrap sm:flex-wrap',
+            'flex w-full items-center justify-end max-sm:flex-wrap sm:flex-wrap',
           )}
         >
-          <div data-testid="toolbar-button-row" className="shrink-0 flex items-center gap-0.5 sm:gap-1.5">
+          <div data-testid="toolbar-button-row" className="flex w-full flex-wrap items-center justify-end gap-0.5 sm:w-auto sm:shrink-0 sm:gap-1.5">
             {/* 📅 效率三合一入口（今日中心 + 桌面小组件盒 + 极客微工具箱统一收纳） */}
             {onOpenTodayCenter ? (
               <Button

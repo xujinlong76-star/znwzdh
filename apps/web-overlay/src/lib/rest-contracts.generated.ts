@@ -10,6 +10,26 @@
  */
 
 /**
+ * GET /api/auth-nh/session
+ */
+export interface AuthSessionResponse {
+  session: {
+    id: string;
+    userId: string;
+    expiresAt: string;
+    [key: string]: unknown;
+  };
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    emailVerified: boolean;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+/**
  * GET /api/health
  */
 export interface HealthResponse {
@@ -3793,6 +3813,7 @@ export interface RestContractRoutes {
   "GET /api/admin/notifications/deliveries": NotificationDeliveryListResponse;
   "GET /api/admin/site-reports": SiteReportsListResponse;
   "GET /api/ask/status": AskStatusResponse;
+  "GET /api/auth-nh/session": AuthSessionResponse;
   "GET /api/brief/history": BriefHistoryResponse;
   "GET /api/brief/today": BriefTodayResponse;
   "GET /api/categories": CategoryListResponse;

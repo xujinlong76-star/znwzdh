@@ -27,7 +27,7 @@ import { INTERNAL_TOKEN_HEADER, isInternalTraffic } from "./internal-traffic.ts"
 import { buildOpenApiDoc, renderDocsHtml, type RouteEntry } from "./openapi.ts";
 import { installOutboundObserver, recordHttpMetric } from "./metrics.ts";
 import { invalidateSnapshotCache } from "./storage.ts";
-import { buildErrorEnvelope, isRetryableStatus, sendError, type RateLimitQuota } from "./error-envelope.ts";
+import { buildErrorEnvelope, isRetryableStatus, normalizeErrorBody, sendError, type RateLimitQuota } from "./error-envelope.ts";
 import {
   ANONYMOUS_IDENTITY,
   OPEN_MODE_SCOPES,
@@ -550,6 +550,30 @@ export async function buildServer(ctx: AppContext) {
       retryable: isRetryableStatus(safeStatus),
       quota,
     }));
+  });
+
+
+  // 错误包络归一化安全网（DS1204-B4）：路由层仍有 inline 错误返回
+  // （裸 {error:人话}、{success:false,message} 等旧形状），逐个迁移
+  // 生产者是长尾工程；这里在发送前给 JSON 错误体补齐统一包络缺失字段
+  // （ok/code/message/requestId/retryable），已有字段不改值，保证客户端
+  // 契约不依赖每个生产者是否已迁移。守卫见 error-envelope-coverage.test.ts。
+  // 豁免：/api/auth/* 由 better-auth 原生 handler 自有形状（且 hijack
+  // 原始响应本就不经 onSend）；非 JSON/流式/HEAD 空体自然跳过。
+  app.addHook("onSend", async (req, reply, payload) => {
+    if (reply.statusCode < 400 || typeof payload !== "string" || payload === "") return payload;
+    if (req.url.startsWith("/api/auth/")) return payload;
+    const ctype = String(reply.getHeader("content-type") ?? "");
+    if (!ctype.includes("json")) return payload;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(payload);
+    } catch {
+      return payload;
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return payload;
+    const requestId = (req as unknown as { requestId?: string }).requestId ?? req.id;
+    return JSON.stringify(normalizeErrorBody(reply.statusCode, parsed as Record<string, unknown>, requestId));
   });
 
   /* ---------------------------- OpenAPI 路由收集 ---------------------------- */

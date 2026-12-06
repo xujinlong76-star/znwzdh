@@ -57,6 +57,7 @@ import * as healthRepo from "./repository/health.ts";
 import * as popularityRepo from "./repository/popularity.ts";
 import * as categorySortRepo from "./repository/category-sort.ts";
 import * as categoryAlignRepo from "./repository/category-align.ts";
+import * as screenshotsRepo from "./repository/screenshots.ts";
 import * as tagsRepo from "./repository/tags.ts";
 import * as favoritesRepo from "./repository/favorites.ts";
 import * as watchlistRepo from "./repository/watchlist.ts";
@@ -967,6 +968,32 @@ async savedPluginEmbeddings(filter?: {
   /** 某站点持久连续失败计数（sites.consecutive_failures，事实源） */
   async getConsecutiveFailures(siteId: string): Promise<number> {
     return healthRepo.getSiteConsecutiveFailures(this, siteId);
+  }
+
+  /* ------------------------- 站点截图采集（U-5） ------------------------- */
+
+  async getScreenshotCapture(siteId: string): Promise<screenshotsRepo.ScreenshotCaptureRecord | null> {
+    return screenshotsRepo.getScreenshotCapture(this, siteId);
+  }
+
+  async listScreenshotDueSites(options: { limit: number; now?: number; ttlMs?: number }): Promise<screenshotsRepo.ScreenshotDueSite[]> {
+    return screenshotsRepo.listScreenshotDueSites(this, options);
+  }
+
+  async recordScreenshotSuccess(siteId: string, input: { assetKey: string; bytes: number; width: number; height: number; now?: number }): Promise<void> {
+    return screenshotsRepo.recordScreenshotSuccess(this, siteId, input);
+  }
+
+  async recordScreenshotFailure(siteId: string, input: { error: string; now?: number }): Promise<void> {
+    return screenshotsRepo.recordScreenshotFailure(this, siteId, input);
+  }
+
+  async deleteScreenshotCapture(siteId: string): Promise<void> {
+    return screenshotsRepo.deleteScreenshotCapture(this, siteId);
+  }
+
+  async screenshotStats(options: { now?: number; ttlMs?: number } = {}): Promise<screenshotsRepo.ScreenshotStats> {
+    return screenshotsRepo.screenshotStats(this, options);
   }
 
   /* ------------------------------ LLM 用量 ------------------------------ */

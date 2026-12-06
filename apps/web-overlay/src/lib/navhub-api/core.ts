@@ -107,7 +107,7 @@ const HUB_STATUS_HINT: Record<number, string> = {
 }
 
 // 构造中枢错误：优先用服务端消息，缺省按状态码给提示，并把响应体挂到 payload 上
-function hubError(
+export function hubError(
   status: number,
   serverMessage?: string,
   payload?: Record<string, unknown>,
@@ -148,7 +148,7 @@ interface HubServerErrorDetail {
 }
 
 // 解析中枢错误响应体：优先取 message，再取 detail/error 拼接，解析失败返回空对象
-async function hubServerMessage(res: Response): Promise<HubServerErrorDetail> {
+export async function hubServerMessage(res: Response): Promise<HubServerErrorDetail> {
   try {
     const text = await res.text()
     if (!text.trim()) return {}

@@ -56,7 +56,10 @@ vi.mock("../src/llm-config.ts", () => ({
   resolveLlm: async () => null,
   enrichLlmOf: () => ({}),
 }));
-vi.mock("../src/llm-usage.ts", () => ({ callLlm: async () => ({}) }));
+vi.mock("../src/llm-usage.ts", () => ({
+  callLlm: async () => ({}),
+  createEnrichLlmCall: () => async () => ({}),
+}));
 
 const { handleRefetchMetadata } = await import("../src/jobs/tasks/metadata-refetch.task.ts");
 

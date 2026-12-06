@@ -58,7 +58,9 @@ import {
   RankNewResponse,
   RankTrendingResponse,
   SceneDetailResponse,
+  SceneGenerateResponse,
   SceneListResponse,
+  SceneSubmissionCreateResponse,
   SEARCH_HIT_CORE_FIELDS,
   SITE_CORE_FIELDS,
   SearchHistoryPageResponse,
@@ -926,6 +928,32 @@ describe("写路由真实响应满足契约（状态码 + 形状）", () => {
     const rows = list.items.filter((i: { query: string }) => i.query === "契约探针");
     expect(rows.length).toBe(1);
     expect(rows[0].resultCount).toBe(7);
+  });
+
+  it("POST /api/scenes/generate：临时 detail 标 generated，mode/degraded 如实", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/scenes/generate",
+      payload: { query: "给宠物照片做成海报" },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expectRoutedContract("POST /api/scenes/generate", SceneGenerateResponse, body);
+    expect(body.scene.generated).toBe(true);
+  });
+
+  it("POST /api/scenes/submissions（201）：投稿落库回执 + xp", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/scenes/submissions",
+      headers: WRITE_HEADERS,
+      payload: { title: "契约投稿场景", description: "响应契约用例", steps: ["找素材", "做海报"] },
+    });
+    expect(res.statusCode).toBe(201);
+    const body = res.json();
+    expectRoutedContract("POST /api/scenes/submissions", SceneSubmissionCreateResponse, body);
+    expect(body.submission.status).toBe("pending");
+    expect(body.xp.awarded).toBe(200);
   });
 
   it("插件安装（POST）与卸载（DELETE 别名 / POST）以及星标", async () => {

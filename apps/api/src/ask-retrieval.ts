@@ -17,7 +17,7 @@
  * 截断进提示词最多 12 条。召回为 0 时调用方不调模型，直接走「不知道」分支。
  */
 
-import { siteEmbeddingText } from "@navhub/ai";
+import { siteEmbeddingText, type EncodeOptions } from "@navhub/ai";
 import { cosineSimilarity } from "@navhub/core";
 import type { AppContext } from "./context.ts";
 import type { AskCandidate } from "./ask.ts";
@@ -31,8 +31,8 @@ import { ASK_CANDIDATE_LIMIT } from "./ask.ts";
 export { cosineSimilarity };
 
 export interface AskEmbedder {
-  encode(text: string): Promise<Float32Array>;
-  encodeBatch(texts: string[]): Promise<Float32Array[]>;
+  encode(text: string, opts?: EncodeOptions): Promise<Float32Array>;
+  encodeBatch(texts: string[], opts?: EncodeOptions): Promise<Float32Array[]>;
 }
 
 export interface AskRetrieval {
@@ -257,8 +257,12 @@ export async function semanticAskCandidates(
 ): Promise<{ candidates: AskCandidate[]; available: boolean }> {
   if (!embed || corpus.length === 0 || !query.trim()) return { candidates: [], available: false };
   try {
-    const qVec = await embed.encode(query);
-    const vecs = await embed.encodeBatch(corpus.map((c) => askRetrievalText(c)));
+    // 问答请求内编码：用户正在等答案，两路都走 interactive，不被离线重索引挤占
+    const qVec = await embed.encode(query, { priority: "interactive" });
+    const vecs = await embed.encodeBatch(
+      corpus.map((c) => askRetrievalText(c)),
+      { priority: "interactive" },
+    );
     const scored: Array<AskCandidate & { similarity: number }> = [];
     for (let i = 0; i < corpus.length; i += 1) {
       const vec = vecs[i];

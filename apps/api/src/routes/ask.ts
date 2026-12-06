@@ -211,8 +211,15 @@ export const askRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       if (!identity) return unauthorizedBody(reply);
 
       const llm = await resolveLlm(ctx, identity);
-      const quota = await reserveLlmQuota(ctx, identity, { source: llm.source });
-      if (!quota.ok) {
+      /**
+       * 全候选不可用前置快判：没有一家能跑时预留额度纯属白写（reserve+settle
+       * 两次 DB 写），跳过预留直接走下面的 unconfigured 本地兜底；
+       * 有可用候选时预留/结算路径不变。此时额度档位也不该压过「未配置」
+       * ——模型根本跑不了，说「额度用完」是假话。
+       */
+      const llmReady = llmProviderReadyAny(llm);
+      const quota = llmReady ? await reserveLlmQuota(ctx, identity, { source: llm.source }) : null;
+      if (quota && !quota.ok) {
         const retryAfterSeconds = Math.max(1, Math.ceil(quota.error.retryAfterMs / 1000));
         reply.header("retry-after", String(retryAfterSeconds));
         return {
@@ -266,7 +273,7 @@ export const askRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
         }
 
         // 模型未就绪：本地兜底，只列检索到的收藏卡片，不编造答案。
-        if (!llmProviderReadyAny(llm)) {
+        if (!llmReady) {
           return {
             ok: true,
             mode: "local",
@@ -289,7 +296,7 @@ export const askRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
           startedAt,
         });
       } finally {
-        await settleLlmQuota(ctx, quota.ok ? quota.hold : null);
+        await settleLlmQuota(ctx, quota?.ok ? quota.hold : null);
       }
     },
   );

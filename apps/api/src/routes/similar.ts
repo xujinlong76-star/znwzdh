@@ -268,7 +268,7 @@ export const similarRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     try {
       // EmbeddingService 的真实接口是 encode/encodeBatch（见 index-site.ts）；
       // 采集子系统批次里的 embed() 调用是未落地 API 的笔误，2026-11-24 订正。
-      const vec = await ctx.embedding.encode(queryText);
+      const vec = await ctx.embedding.encode(queryText, { priority: "interactive" });
       if (!vec) return out;
       const matches = await ctx.vectors.search(vec, 64);
       for (const m of matches) {

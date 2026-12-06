@@ -188,7 +188,8 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
       repo,
       fts,
       vectors,
-      embed: embedding ? (text: string) => embedding!.encode(text) : null,
+      // 搜索引擎的查询编码是用户在线请求：interactive，不被离线重索引挤占
+      embed: embedding ? (text: string) => embedding!.encode(text, { priority: "interactive" }) : null,
     },
     // semanticMinSimilarity 是 SearchEngineOptions（第二个参数），不是 SearchEngineDeps——
     // 放错对象会被 TS2353 挡下（2026-10-29 实测）。

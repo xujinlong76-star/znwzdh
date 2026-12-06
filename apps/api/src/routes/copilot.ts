@@ -348,16 +348,23 @@ async function prepareCopilot(
    * `resolveLlm` 已经跑过，所以 `source` 是确定的：用户自带 key 的对话不占
    * 运维者预算，这条在预留侧同样要成立，否则「按身份限流」会顺手把系统档吃满。
    */
-  const quota = await reserveLlmQuota(ctx, identity, { source: llm.source });
-  const quotaInfo: CopilotQuotaInfo | null = quota.ok ? null : {
+  /**
+   * 全候选不可用前置快判：没有一家能跑时预留额度纯属白写（reserve+settle
+   * 两次 DB 写），跳过预留，canAttemptCopilotModel 自然为 false 走
+   * unconfigured 本地兜底；有可用候选时预留/结算路径不变。
+   */
+  const quota = llmProviderReadyAny(llm)
+    ? await reserveLlmQuota(ctx, identity, { source: llm.source })
+    : null;
+  const quotaInfo: CopilotQuotaInfo | null = quota && !quota.ok ? {
     scope: quota.error.scope,
     metric: quota.error.metric,
     limit: quota.error.limit,
     used: quota.error.used,
     blockedBy: quota.error.blockedBy,
     retryAfterSeconds: Math.max(1, Math.ceil(quota.error.retryAfterMs / 1000)),
-  };
-  if (!quota.ok) reply.header("retry-after", String(quotaInfo?.retryAfterSeconds));
+  } : null;
+  if (quota && !quota.ok) reply.header("retry-after", String(quotaInfo?.retryAfterSeconds));
 
   /**
    * 全站混合检索：模型提示词与本地降级共用这一份召回结果。
@@ -491,7 +498,7 @@ ${context.currentQuery ? `- 用户当前搜索关键词：【${context.currentQu
     identity,
     llm,
     quotaInfo,
-    quotaHold: quota.ok ? quota.hold : null,
+    quotaHold: quota?.ok ? quota.hold : null,
     retrieval,
     candidates,
     catNames,

@@ -69,7 +69,7 @@
                ▼                      ▼
 ┌──────────────┴──────────────────────┴──────────────────┐
 │ Fastify 中枢 :8787                                     │
-│ · 59 个路由插件 / REST 路由声明（当前值见 metrics.json）/ OpenAPI │
+│ · 71 个路由插件 / REST 路由声明（当前值见 metrics.json）/ OpenAPI │
 │ · AppContext 装配（能力可选、失败不致命）              │
 │ · JobRunner（9 类任务 / 6 条默认 cron）                │
 │ · 横切：CORS 限流 安全头 请求ID 指标 缓存 鉴权         │
@@ -312,7 +312,7 @@ JobRunner.tick()（定时）
 | `enrich.ts` | LLM 结构化输出 + zod 校验 + 一次重试，失败降级 heuristic |
 | `with-timeout.ts` | Promise 超时，落地即清定时器 |
 
-### 5.4 `apps/api`：419 个端点 / 59 个路由插件
+### 5.4 `apps/api`：419 个端点 / 71 个路由插件
 
 按路由文件分组（`apps/api/src/routes/*.ts`，`routes/plugins/*` 五个市场子文件合并为一行；计数口径与 `docs/metrics.json` 的 `restRoutes` 同源：`app.<verb>(` 字面量注册数，2026-11-14 实测；另有 `/api/openapi.json`、`/api/docs` 由 `server.ts` 提供）：
 
@@ -477,12 +477,12 @@ JobRunner.tick()（定时）
 
 | 文档说法 | 实际代码 | 位置 |
 | :--- | :--- | :--- |
-| 「62 条 REST 路由」 | **419 个端点**（59 个路由插件，见 `docs/metrics.json` 的 `restRoutes`） | `wiki.md` §2.2（`README.md` 无此说法） |
+| 「62 条 REST 路由」 | **419 个端点**（71 个路由插件，见 `docs/metrics.json` 的 `restRoutes`） | `wiki.md` §2.2（`README.md` 无此说法） |
 | MCP「15 个 / 17 个工具」 | **47 个**（34 read / 12 write / 1 admin） | `wiki.md` §7（`README.md` 无此说法） |
 | 「19 张核心表」 | **61 张** | `wiki.md` §5.2 |
 | 「洛伦兹双曲超曲面 / 闵可夫斯基内积」 | **双模型并存，非术语不一致**：`core/src/hyperbolic.ts`（284 行）同时实现庞加莱球（`poincareDistance`、`mobiusAdd`、`expMap0`，供算法实验室面板经 `findTopAlternativesInHyperbolicSpace` 调用）与洛伦兹（`lorentzInnerProduct`、`lorentzDistance`，附双向换算 `poincareToLorentz`/`lorentzToPoincare`）；线上排序 `api/src/routes/rank.ts` 用洛伦兹距离重排并回 `manifold: "lorentz-hyperboloid"`。README §5 与 wiki §4.2 的洛伦兹说法属实（2026-11-11 核对，原行「仅庞加莱实现」为误判） | `README.md` §5、`wiki.md` §4.2 vs `core/src/hyperbolic.ts`、`api/src/routes/rank.ts` |
 | 「web 与 web-overlay 保持 100% 同步」 | **该说法现行文档已无出处**；`apps/web` 由 `vendor:web` / `mirror:web` 从 overlay 生成，CI 先 vendor 再跑 `check:generated` 与 `check:overlay`。两者都是纯校验，不自修；历史文件数快照不再作为当前规模 | `docs/CODEBASE_OVERVIEW.md` §10 P0、`wiki.md` §3.1 |
-| 「24 个路由插件」 | **59 个**（`server.ts` 的 register 调用） | `server.ts` 头注释 |
+| 「24 个路由插件」 | **71 个**（`server.ts` 的 register 调用） | `server.ts` 头注释 |
 
 ---
 

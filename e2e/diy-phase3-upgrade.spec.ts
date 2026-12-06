@@ -174,6 +174,19 @@ async function smoothDragTo(
   await page.mouse.move(startX + 10, startY + 2, { steps: 3 });
   await page.waitForTimeout(150);
   await page.mouse.move(endX, endY, { steps: options?.steps ?? 36 });
+  // 拖拽中 sortable 以 transform 移位目标卡：驻留期间跟踪目标当前中心，
+  // 避免指针停在旧坐标上导致悬停合并计时重置/落点漂移
+  for (let i = 0; i < 3; i++) {
+    const cur = await target.boundingBox().catch(() => null);
+    if (cur) {
+      await page.mouse.move(
+        cur.x + cur.width * (options?.targetPosition?.xRatio ?? 0.5),
+        cur.y + cur.height * (options?.targetPosition?.yRatio ?? 0.5),
+        { steps: 4 },
+      );
+    }
+    await page.waitForTimeout(250);
+  }
   await page.waitForTimeout(options?.holdMs ?? 600);
   await page.mouse.up();
   await page.waitForTimeout(500);
@@ -321,9 +334,12 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     const batchBar = page.getByTestId('diy-batch-bar');
     for (let attempt = 0; attempt < 3; attempt++) {
       if (await batchBar.isVisible().catch(() => false)) break;
+      await block0.getByTestId('site-card').nth(0).scrollIntoViewIfNeeded().catch(() => {});
       await block0.getByTestId('site-card').nth(0).click({ modifiers: [MOD_KEY] }).catch(() => {});
       await block0.getByTestId('site-card').nth(2).click({ modifiers: ['Shift'] }).catch(() => {});
-      await page.waitForTimeout(500);
+      // 浮条隐藏即选中数为 0：等满 8s 确认未选中再重试，避免重点击把已选切掉
+      const shown = await expect(batchBar).toBeVisible({ timeout: 8_000 }).then(() => true).catch(() => false);
+      if (shown) break;
     }
     await expect(batchBar).toBeVisible();
     await expect(batchBar.getByTestId('diy-batch-count')).toContainText('已选 3 项');

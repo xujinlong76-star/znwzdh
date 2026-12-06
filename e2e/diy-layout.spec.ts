@@ -81,6 +81,19 @@ async function smoothDragTo(
   await page.waitForTimeout(150);
   // 分步平滑移动至目标点，触发容器碰撞检测与占位槽计算
   await page.mouse.move(endX, endY, { steps: options?.steps ?? 36 });
+  // 拖拽中 sortable 以 transform 移位目标卡：驻留期间跟踪目标当前中心，
+  // 避免指针停在旧坐标上导致悬停合并计时重置/落点漂移
+  for (let i = 0; i < 3; i++) {
+    const cur = await target.boundingBox().catch(() => null);
+    if (cur) {
+      await page.mouse.move(
+        cur.x + cur.width * (options?.targetPosition?.xRatio ?? 0.5),
+        cur.y + cur.height * (options?.targetPosition?.yRatio ?? 0.5),
+        { steps: 4 },
+      );
+    }
+    await page.waitForTimeout(250);
+  }
   await page.waitForTimeout(options?.holdMs ?? 600);
   await page.mouse.up();
   await page.waitForTimeout(500);

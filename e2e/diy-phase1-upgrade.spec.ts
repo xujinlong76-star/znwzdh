@@ -384,8 +384,34 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     // 每次重拖前重新量测坐标；落位断言不变
     let moved = false
     for (let attempt = 0; attempt < 3 && !moved; attempt++) {
-      const fb = attempt === 0 ? fromBox : await sourceById.boundingBox()
-      const tb = attempt === 0 ? toBox : await targetCard.boundingBox()
+      // 每轮重拖前重新对齐双卡同屏：拖拽自动滚动会把源卡带出视口，
+      // 用旧坐标重拖会抓到视口外（trace 实证重拖坐标 y=-174/-1134）
+      await expect
+        .poll(
+          async () => {
+            const fb2 = await sourceById.boundingBox()
+            const tb2 = await targetCard.boundingBox()
+            if (!fb2 || !tb2) return false
+            const vh = page.viewportSize()?.height ?? 900
+            const inBand = (b: { y: number; height: number }) => b.y >= 120 && b.y + b.height <= vh - 120
+            if (inBand(fb2) && inBand(tb2)) return true
+            await page.evaluate(([srcId, tgtIdx]) => {
+              const src = document.querySelector(`[data-diy-draggable="${srcId}"]`) as HTMLElement | null
+              const grids = document.querySelectorAll('[data-nav-grid]')
+              const tgt = grids[1]?.querySelectorAll('[data-diy-draggable]')[tgtIdx as number] as HTMLElement | undefined
+              if (!src || !tgt) return
+              const sr = src.getBoundingClientRect()
+              const tr = tgt.getBoundingClientRect()
+              const mid = (sr.y + sr.height / 2 + tr.y + tr.height / 2) / 2
+              window.scrollBy(0, mid - window.innerHeight / 2)
+            }, [movedId, 1])
+            return false
+          },
+          { timeout: 20_000 },
+        )
+        .toBe(true)
+      const fb = await sourceById.boundingBox()
+      const tb = await targetCard.boundingBox()
       if (!fb || !tb) break
       await dragBetween(page, fb, tb, movedId)
       moved = await expect

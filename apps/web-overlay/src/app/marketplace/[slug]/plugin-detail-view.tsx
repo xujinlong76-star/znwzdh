@@ -47,6 +47,7 @@ import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
 import { startThemeTryout, cancelThemeTryout, isThemeInTryout, isThemeSuspended, getActiveTheme } from '@/lib/plugins/theme-runtime'
 import { copyText } from '@/lib/clipboard'
+import { copyPluginManifestJson, downloadPluginManifestJson } from '@/lib/plugin-detail-actions'
 import { failureToastOptions } from '@/lib/failure-guidance'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { Badge } from '@/components/ui/badge'
@@ -356,33 +357,18 @@ export default function PluginDetailView({
     }
   }
 
-  // 把插件清单导出为 JSON 文件下载。
   const handleExportJson = () => {
     if (!plugin?.manifest) return
-    const blob = new Blob([JSON.stringify(plugin.manifest, null, 2)], {
-      type: 'application/json;charset=utf-8',
-    })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${plugin.slug}${PLUGIN_MANIFEST_FILE_SUFFIX}`
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    URL.revokeObjectURL(url)
+    downloadPluginManifestJson(plugin.manifest, plugin.slug, PLUGIN_MANIFEST_FILE_SUFFIX)
     toast.success('已导出插件清单 JSON')
   }
 
-  // 复制插件清单 JSON 到剪贴板。
   const handleCopyRaw = async () => {
     if (!plugin?.manifest) return
-    const res = await copyText(JSON.stringify(plugin.manifest, null, 2))
+    const res = await copyPluginManifestJson(plugin.manifest, copyText)
     rawCopy.reportCopy(res)
-    if (res.ok) {
-      toast.success('已复制插件 JSON 到剪贴板')
-    } else {
-      toast.error('复制失败', { description: res.reason })
-    }
+    if (res.ok) toast.success('已复制插件 JSON 到剪贴板')
+    else toast.error('复制失败', { description: res.reason })
   }
 
   // 开关主题免安装沙箱试用；深色模式下只记录不生效。

@@ -44,6 +44,87 @@ export interface VideoProgress {
 
 export const VIDEO_PROGRESS_FUTURE_SKEW_MS = 5 * 60 * 1000
 
+/** 单条 CRDT op 的 payload 体积上限（JSON 序列化字节数）：超限整批显式拒绝，不静默截断。 */
+export const CRDT_OP_PAYLOAD_MAX_BYTES = 16 * 1024
+
+/** op 时间戳钳制窗口：未来容忍 5 分钟（时钟漂移），过去容忍 30 天（长离线队列）。 */
+export const CRDT_OP_FUTURE_SKEW_MS = 5 * 60 * 1000
+export const CRDT_OP_PAST_WINDOW_MS = 30 * 24 * 3600 * 1000
+
+/**
+ * 把 op 时间戳钳进 [now−30d, now+5min]。
+ *
+ * 语义与同步三域（收藏/追剧/考试）的 op.at 钳制同口径（P1-3 线2 的共享
+ * 钳制函数；本分支先行实现同语义，合并时与线2 对齐为同一实现）：
+ * 未来时间戳若原样落库，会在 LWW 折叠中永久压制同实体的真实后续 op；
+ * 钳制后相对序至多微偏，但数据不丢、后续真实 op 仍可覆盖。
+ * @param timestamp op 原始时间戳（毫秒）
+ * @param now 服务端当前时间（毫秒）
+ * @returns 钳制后的时间戳；非有限数返回 now（调用方已先做 finite 校验）
+ */
+export function clampCrdtTimestamp(timestamp: number, now: number = Date.now()): number {
+  if (!Number.isFinite(timestamp)) return now
+  return Math.min(Math.max(timestamp, now - CRDT_OP_PAST_WINDOW_MS), now + CRDT_OP_FUTURE_SKEW_MS)
+}
+
+/**
+ * 钳制一条 op 的时间戳（op.timestamp 与视频断点的 payload.updatedAt 同钳，
+ * 两者都是 LWW 键）。不改 id/clientId：合并去重按 id，钳制值由服务端在
+ * 入库时定版并随日志回传，客户端以回传值为准，不会同 id 双版本。
+ * @param op 原始 op
+ * @param now 服务端当前时间（毫秒）
+ * @returns { op: 钳制后 op（未钳制时为原对象）, clamped: 是否发生钳制 }
+ */
+export function clampCrdtOperation(
+  op: CRDTOperation,
+  now: number = Date.now()
+): { op: CRDTOperation; clamped: boolean } {
+  const ts = clampCrdtTimestamp(op.timestamp, now)
+  let clamped = ts !== op.timestamp
+  let payload = op.payload
+  const rawUpdatedAt = (payload as { updatedAt?: unknown } | null | undefined)?.updatedAt
+  if (typeof rawUpdatedAt === 'number' && Number.isFinite(rawUpdatedAt)) {
+    const clampedUpdatedAt = clampCrdtTimestamp(rawUpdatedAt, now)
+    if (clampedUpdatedAt !== rawUpdatedAt) {
+      clamped = true
+      payload = { ...(payload as Record<string, unknown>), updatedAt: clampedUpdatedAt }
+    }
+  }
+  return clamped ? { op: { ...op, timestamp: ts, payload }, clamped } : { op, clamped }
+}
+
+/**
+ * 量一条 op 的 payload 体积（JSON 序列化 UTF-8 字节数，与落库形态一致）。
+ * 不可序列化（循环引用等）返回 Infinity，按超限处理——落库时 JSON.stringify
+ * 同样会失败，提前显式拒绝好过 500。
+ * @param payload op 的 payload
+ * @returns 字节数
+ */
+export function crdtPayloadBytes(payload: unknown): number {
+  try {
+    const text = JSON.stringify(payload ?? null)
+    return new TextEncoder().encode(text).length
+  } catch {
+    return Number.POSITIVE_INFINITY
+  }
+}
+
+/**
+ * 409 重放规划：服务端 409 带回最新日志后，算出仍需重推的本地 op
+ * （服务端日志里还没有的）。已在服务端日志中的 op 不重推（幂等去重
+ * 本来也会吞掉，但显式规划让客户端能准确判断「还剩多少没同步」）。
+ * @param pending 本地待推送 op
+ * @param serverOps 服务端最新日志
+ * @returns 仍需重推的 op（保持原序）
+ */
+export function planCrdtReplay(
+  pending: CRDTOperation[],
+  serverOps: CRDTOperation[]
+): CRDTOperation[] {
+  const serverIds = new Set(serverOps.map((o) => o.id))
+  return pending.filter((o) => !serverIds.has(o.id))
+}
+
 const VIDEO_PLATFORMS: ReadonlySet<string> = new Set(['bilibili', 'youtube', 'other'])
 
 export interface CRDTOperation<T = any> {

@@ -51,7 +51,7 @@ describe("Stage 3 & 4: Graph Mesh & Offline Archive API", () => {
 
     const site1 = await ctx.repo.createSite({
       title: "GitHub Official",
-      url: "https://github.com",
+      url: "https://github-test.example.com",
       description: "Code hosting platform",
       categoryId: cat1.id,
       tags: ["git", "devops"],
@@ -60,7 +60,7 @@ describe("Stage 3 & 4: Graph Mesh & Offline Archive API", () => {
 
     await ctx.repo.createSite({
       title: "GitHub Mirror",
-      url: "https://www.github.com",
+      url: "https://www.github-test.example.com",
       description: "Code hosting mirror",
       categoryId: cat2.id,
       tags: ["git", "mirror"],

@@ -151,7 +151,7 @@ const TAXONOMY_PROPOSAL_KEYSET_KEYS: KeysetKey[] = [
 // 列分类治理提案（可按状态 / 种类过滤）：总数 + 键集游标分页
 export async function listTaxonomyProposals(
   repo: Repository,
-  filter: { status?: string; kind?: string; limit?: number; offset?: number; cursor?: string } = {},
+  filter: { status?: string | undefined; kind?: string | undefined; limit?: number | undefined; offset?: number | undefined; cursor?: string | undefined} = {},
 ): Promise<{ items: TaxonomyProposal[]; total: number; nextCursor: string | null }> {
   const wheres: string[] = [];
   const params: unknown[] = [];
@@ -222,7 +222,7 @@ export async function applyTaxonomyProposal(
   repo: Repository,
   id: string,
   actor = "admin",
-  overrides?: { parentId?: string | null; titleEn?: string | null; icon?: string | null }
+  overrides?: { parentId?: string | null | undefined; titleEn?: string | null | undefined; icon?: string | null | undefined}
 ): Promise<{ ok: boolean; message: string; proposal: TaxonomyProposal }> {
   let proposal = await getTaxonomyProposal(repo, id);
   if (!proposal) {

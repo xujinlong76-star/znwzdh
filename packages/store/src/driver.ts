@@ -15,6 +15,17 @@ import { runVersionedMigrations } from "./migrations/schema-migrations.ts";
 
 export type Dialect = "sqlite" | "pg" | "libsql";
 
+/** 数据库行：列值类型由读取侧按列语义逐个收窄，不再用 any 透传。 */
+export type DbRow = Record<string, unknown>;
+
+/**
+ * driver 构造的 Drizzle 实例（未绑 schema 的裸实例；better-auth 适配在
+ * repository.drizzleOrm 处按其 schema 口径收窄，运行时是同一引用）。
+ */
+export type DbOrm =
+  | import("drizzle-orm/better-sqlite3").BetterSQLite3Database
+  | import("drizzle-orm/node-postgres").NodePgDatabase;
+
 export interface SqliteRunner {
   exec(sql: string): unknown;
   prepare(sql: string): {
@@ -22,6 +33,8 @@ export interface SqliteRunner {
     all(...params: unknown[]): unknown[];
     get(...params: unknown[]): unknown;
   };
+  /** better-sqlite3 原生事务状态（迁移锁判定用；libsql 垫片可不提供） */
+  readonly inTransaction?: boolean;
   close(): void;
 }
 
@@ -38,7 +51,7 @@ export interface PgRunner {
 export interface Db {
   readonly dialect: Dialect;
   /** drizzle 实例（业务查询用；类型上按 sqlite 走，方言无关的查询两边都能跑） */
-  readonly orm: any;
+  readonly orm: DbOrm;
   readonly sqlite?: SqliteRunner;
   readonly pg?: PgRunner;
   close(): Promise<void>;
@@ -1859,13 +1872,16 @@ export const DDL = { sqlite: DDL_SQLITE, pg: DDL_PG } as const;
 export async function openDb(config: {
   dialect: Dialect;
   sqlitePath?: string;
-  databaseUrl?: string;
+  databaseUrl?: string | undefined;
   /** 停用「孤儿插件类目」启动清扫（NAVHUB_SKIP_ORPHAN_CLEANUP=1）。类目树迁移窗口必须停用。 */
   skipOrphanCleanup?: boolean;
 }): Promise<Db> {
   if (config.dialect === "sqlite") {
     const mod = await import("better-sqlite3");
-    const Database = (mod as any).default ?? mod;
+    // better-sqlite3 是 CJS export = 构造器；ESM 动态导入下取 default 兜底命名空间本身。
+    const Database =
+      (mod as { default?: typeof import("better-sqlite3") }).default ??
+      (mod as unknown as typeof import("better-sqlite3"));
     const raw = new Database(config.sqlitePath ?? "./data/navhub.db");
     // WAL 提升并发读性能；foreign_keys 打开以便后续加约束
     raw.pragma("journal_mode = WAL");

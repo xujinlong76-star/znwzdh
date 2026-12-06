@@ -45,9 +45,9 @@ export interface FavoriteCandidate {
   /** 收藏时间（毫秒时间戳） */
   createdAt: number;
   /** 词法得分（命中时才有） */
-  lexicalScore?: number;
+  lexicalScore?: number | undefined;
   /** 语义相似度（命中时才有） */
-  similarity?: number;
+  similarity?: number | undefined;
 }
 
 /** 对外返回的一条命中：候选 + 可解释的分数与分路名次。 */
@@ -352,7 +352,7 @@ export async function retrieveFavoriteCandidates(
   ctx: Pick<McpHostContext, "repo" | "embedding">,
   identity: string,
   query: string,
-  opts: { folder?: string; tag?: string; limit?: number; embed?: FavoriteEmbedder | null } = {},
+  opts: { folder?: string | undefined; tag?: string | undefined; limit?: number; embed?: FavoriteEmbedder | null } = {},
 ): Promise<FavoriteSearchResult> {
   const limit = Math.min(Math.max(Math.trunc(opts.limit ?? 10), 1), 50);
   const corpusAll = await loadFavoritesCorpus(ctx, identity);

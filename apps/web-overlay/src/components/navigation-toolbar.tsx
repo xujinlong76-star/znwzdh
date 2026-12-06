@@ -75,6 +75,7 @@ function IconTip({
   children: ReactNode
   side?: 'top' | 'bottom'
 }) {
+  "use memo"
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
@@ -111,6 +112,7 @@ function LazySearchPalette({
   placeholder: string
   onOpenDiscoveryDialog?: (mode?: 'ai' | 'similar', initialQuery?: string) => void
 }) {
+  "use memo"
   const [mounted, setMounted] = useState(false)
   const [discoveryMode, setDiscoveryMode] = useState<'ai' | 'similar'>()
 
@@ -167,6 +169,7 @@ const SiteDisplayModeSwitcher = dynamic(loadSiteDisplayModeSwitcher, { ssr: fals
 
 // 懒加载展示模式切换器：首屏只渲染触发按钮，点开才拉 chunk
 function LazySiteDisplayModeSwitcher() {
+  "use memo"
   const initialViewMode = useInitialViewMode()
   const currentMeta = getCardDisplayModeMeta(initialViewMode)
   const [requested, setRequested] = useState(false)
@@ -217,6 +220,7 @@ function LazyAppearanceQuickPopover({
 }: {
   onOpenAppearanceGuide?: () => void
 }) {
+  "use memo"
   const [requested, setRequested] = useState(false)
   const [ready, setReady] = useState(false)
 
@@ -307,6 +311,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
   onOpenAiFinder,
   embedded = false,
 }: NavigationToolbarProps) {
+  "use memo"
   const hasTodayAlert = Boolean(todayBadge && (todayBadge.urgentCount > 0 || todayBadge.todayCount > 0))
   const { resolvedTheme, setTheme } = useTheme()
   // 移动端顶栏（2026-12-04 修订 P0-6）：<640 时搜索收为 40×40 图标钮，点开后搜索框占满整行

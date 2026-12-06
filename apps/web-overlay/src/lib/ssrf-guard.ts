@@ -269,6 +269,9 @@ export function isAlwaysBlockedIp(ip: string): boolean {
   if (bytes[0] === 0x00 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b) {
     return isAlwaysBlockedIp(embeddedIpv4(bytes))         // NAT64
   }
+  // 6to4 / Teredo 会把 IPv4 地址编码进 IPv6；不能在允许普通私网时放行隧道地址。
+  if (bytes[0] === 0x20 && bytes[1] === 0x02) return true // 6to4 2002::/16
+  if (bytes[0] === 0x20 && bytes[1] === 0x01 && bytes[2] === 0x00 && bytes[3] === 0x00) return true // Teredo
   if (bytes[0] === 0xfe && (bytes[1]! & 0xc0) === 0x80) return true // fe80::/10
   // fd00:ec2::254（AWS IPv6 IMDS）：按 16 字节精确比较，覆盖所有展开/压缩写法。
   if (

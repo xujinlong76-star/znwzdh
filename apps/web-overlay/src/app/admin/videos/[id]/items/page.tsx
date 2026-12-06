@@ -123,6 +123,9 @@ function LoadingSkeleton() {
  */
 export default function VideoItemsPage() {
     const params = useParams<{ id: string }>()
+    // Next 16 类型：useParams() 可能返回 null；JSX 回调里无守卫收窄，沿用
+    // 兄弟页同款 paramsId（params?.id）承接，:429 的裸 params.id 由此消除。
+    const paramsId = params?.id
     const router = useRouter()
     const { toast } = useToast()
     const [navigation, setNavigation] = useState<NavigationItem | null>(null)
@@ -388,8 +391,8 @@ export default function VideoItemsPage() {
         const notice = describeDegrade(loadError)
         return (
             <div role="status" className="mx-auto max-w-xl rounded-md border border-red-200 bg-red-50 px-6 py-16 text-center dark:border-red-900 dark:bg-red-950/20">
-                <h2 className="mb-2 text-lg font-medium text-red-700 dark:text-red-300">视频分类数据加载失败</h2>
-                <p className="mb-6 text-sm text-red-600 dark:text-red-400">{notice.message}</p>
+                <h1 className="mb-2 text-lg font-medium text-red-700 dark:text-red-300">视频分类数据加载失败</h1>
+                <p className="mb-6 text-sm text-destructive-text">{notice.message}</p>
                 <Button variant="outline" onClick={() => void fetchNavigation()}>重试</Button>
             </div>
         )
@@ -439,7 +442,7 @@ export default function VideoItemsPage() {
                     <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => router.push(`/admin/videos/${params.id}/categories`)}
+                        onClick={() => router.push(`/admin/videos/${paramsId}/categories`)}
                         className="gap-1.5 text-xs h-9 bg-primary/5 hover:bg-primary/10 text-primary border-primary/20"
                     >
                         <FolderOpen className="h-3.5 w-3.5" />

@@ -115,7 +115,6 @@ import {
 import { useMergedVisits } from '@/lib/resurface-visits'
 import { describeResurfaced, daysSinceOpen, latestVisitsById, selectStaleFavorites, staleBadgeLabel } from '@/lib/resurface'
 import { encryptVault, decryptVault, type EncryptedVaultPayload } from '@/lib/vault'
-import { UserCenterNav } from '@/components/user-center/user-center-nav'
 import { StarredPluginsSection } from './starred-plugins-section'
 import {
   clearCloudFavorites,
@@ -1441,9 +1440,8 @@ export default function FavoritesPage() {
           注意必须用 margin 而不是 padding：padding 不改变 getBoundingClientRect，
           内层各区原先的 pr-16 挡不住盒子层面的重叠判定，已随本次一并移除。 */}
       <div className="py-4 sm:py-6 space-y-4 sm:space-y-5 mr-16">
-        <UserCenterNav />
         {/* 紧凑 Header（单行/紧凑双行，高度 ~120px）：标题 + 状态徽标行 + 主动作 + 双下拉菜单。
-            删除了 Hero 内冗余的返回主页面包屑与 E2EE 副标题——顶部 UserCenterNav
+            删除了 Hero 内冗余的返回主页面包屑与 E2EE 副标题——顶部 UserCenterShell
             已有「← 返回首页」。JSON 保真格式说明移入「备份与导出」菜单底部注脚。 */}
         <div className="rounded-2xl border border-border/70 glass-surface market-hero subtle-mesh p-4 sm:p-5 shadow-xs">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -1478,7 +1476,7 @@ export default function FavoritesPage() {
                       aria-label="展开加密技术说明"
                       title="密码不上云、不可逆、防篡改"
                       onClick={() => setShowCryptoHint((v) => !v)}
-                      className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-border/60 text-[9px] font-semibold text-muted-foreground hover:text-foreground"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/60 text-[9px] font-semibold text-muted-foreground hover:text-foreground"
                     >
                       ?
                     </button>
@@ -1671,7 +1669,7 @@ export default function FavoritesPage() {
                 setActiveView(view)
                 if (view === 'plugins') setStarredCountLoaded(false)
               }}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`inline-flex min-h-11 items-center rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                 activeView === view
                   ? 'bg-primary text-primary-foreground shadow-xs'
                   : 'text-muted-foreground hover:bg-accent hover:text-foreground'
@@ -1748,7 +1746,7 @@ export default function FavoritesPage() {
             <span className="flex-1 min-w-0">{describeAnonymousFavoritesNote()}</span>
             <Link
               href="/auth/signin?callbackUrl=/favorites"
-              className="inline-flex items-center gap-1 font-medium underline underline-offset-2 hover:text-amber-800 dark:hover:text-amber-300"
+              className="inline-flex min-h-6 items-center gap-1 py-1 font-medium underline underline-offset-2 hover:text-amber-800 dark:hover:text-amber-300"
             >
               <LogIn className="w-3.5 h-3.5" />
               登录同步收藏
@@ -1882,11 +1880,11 @@ export default function FavoritesPage() {
 
         {/* 待读分流：本次打开结算移出的条数，一次可见提示，绝不静默 */}
         {favorites.settledExpiredCount > 0 && !triageBannerDismissed && (
-          <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 p-3 text-xs text-sky-700 dark:text-sky-400 flex flex-wrap items-center gap-2">
+          <div className="rounded-lg border border-sky-info/30 bg-sky-info/10 p-3 text-xs text-sky-info-foreground flex flex-wrap items-center gap-2">
             <span className="flex-1 min-w-0">
               {favorites.settledExpiredCount} 条待读过期，已移到「已移出」，可找回。
             </span>
-            <Link href="/favorites/shelved" className="font-medium underline underline-offset-2 hover:text-sky-800 dark:hover:text-sky-300">
+            <Link href="/favorites/shelved" className="font-medium underline underline-offset-2 hover:text-sky-info-foreground-hover">
               去已移出看看
             </Link>
             <button
@@ -1903,7 +1901,7 @@ export default function FavoritesPage() {
             点「知道了」按别名键持久化关闭，新迁移别名出现时再显示；
             索引未就绪 / 视图里不再有已迁移行时隐藏，不记为已关闭。 */}
         {visibleMovedFavorites.length > 0 && (
-          <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 p-3 text-xs text-sky-700 dark:text-sky-400 flex flex-wrap items-center gap-2">
+          <div className="rounded-lg border border-info/30 bg-info/10 p-3 text-xs text-info-foreground flex flex-wrap items-center gap-2">
             <span className="flex-1 min-w-0">
               {visibleMovedFavorites.length === 1
                 ? 'remove.bg 已停止服务，这条收藏已为你更新为 Pixlr Remove BG（原链接已失效）。'
@@ -2746,7 +2744,7 @@ export default function FavoritesPage() {
                           return (
                             <span
                               title={describeTriage(f, triageSettings)}
-                              className="ml-2 inline-flex rounded-full bg-sky-500/10 px-2 py-0.5 font-sans text-[11px] font-medium text-sky-700 dark:text-sky-400"
+                              className="ml-2 inline-flex rounded-full bg-sky-info/10 px-2 py-0.5 font-sans text-[11px] font-medium text-sky-info-foreground"
                             >
                               {status === 'inbox' ? '待读' : '已读'} · {triageBadgeLabel(msLeft)}
                             </span>

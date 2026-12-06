@@ -48,9 +48,13 @@ describe('P0-1：登录用户不得因 role 默认值自动成为管理员', () 
     const body = end > 0 ? rest.slice(0, end) : rest
 
     expect(body).not.toContain("user.role === 'admin'")
-    // 放行矩阵已下沉到 auth.config（P1-11），凭证管理员识别仍在那里、且同样不看 role
+    // 放行矩阵已下沉到 auth.config（P1-11），凭证管理员识别仍在那里、且同样不看 role。
+    // R57（2026-12-05 安全审计）后口径：`id === 'admin'` 固定放行已删除（JWT 不再
+    // 签发 sub='admin'），凭证管理员改走 admin@navhub.local 白名单邮箱；断言随
+    // 新行为改写并反向钉死旧分支不得复活。
     expect(body).toContain('isAdminAccessAllowed(user)')
-    expect(authConfig).toContain("user.id === 'admin'")
+    expect(authConfig).toContain("user.email === 'admin@navhub.local'")
+    expect(authConfig).not.toContain("user.id === 'admin'")
     expect(authConfig).not.toContain("user.role === 'admin'")
   })
 })

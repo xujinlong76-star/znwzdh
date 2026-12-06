@@ -12,7 +12,13 @@
 
 # —— 协议/流式：响应不是单个 JSON 文档，或载荷由传输协议决定 ——
 DELETE /api/crdt/sync | CRDT 同步协议：清空回执是客户端文档树合并结果，形状由 Yjs/CRDT 载荷决定
+POST /api/admin/crawl/moderation-gold-cases/claim | 认领回执含分配状态与认领人信息，随并发认领结果变化，待补 schema
+POST /api/admin/crawl/moderation-gold-cases/from-candidate/{id} | 由候选建金标的回执逐字段回显，待补 schema
+POST /api/admin/crawl/moderation-gold-cases/sample-from-candidates | 抽样回执逐字段回显候选与样本构成，待补 schema
+POST /api/admin/crawl/moderation-model-evaluations | 新建评测回执含各 provider 私有字段，动态形状，待补 schema
+POST /api/admin/crawl/moderation-model-evaluations/auto | 自动评测触发回执含各 provider 私有结果与作业状态，待补 schema
 POST /api/crdt/sync | CRDT 同步协议：合并回执含对端文档更新（二进制更新以 base64 传输），无法用单份 JSON schema 承诺
+POST /api/plugins/{slug}/review/undo-reject | 撤销驳回回执含恢复后的插件状态快照，随插件当前状态变化，待补 schema
 PUT /api/vault/sync | 金库加密同步协议：响应是版本化密文信封，字段随加密方案与客户端版本演进
 DELETE /api/vault/sync | 金库加密同步协议：清空回执仅对同步客户端有意义，不是公开 JSON 契约
 POST /api/mcp | MCP JSON-RPC 协议：result 由被调用工具自定义，协议层只保证 JSON-RPC 信封

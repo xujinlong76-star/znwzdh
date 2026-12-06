@@ -8,6 +8,7 @@ import {
   healthVisualTone,
   isBotBlockStatus,
   isFailingHealthState,
+  showHealthBadgeOnCard,
   siteHealthBadge,
   siteHealthState,
 } from "../src/lib/site-health";
@@ -133,5 +134,68 @@ describe("徽标配色 Token 化（2026-11-25 UI 评审 P1-4）", () => {
       // 延迟数字不进徽标正文（完整事实留在 title）
       expect(src).not.toMatch(/latencyMs\}ms/);
     }
+  });
+});
+
+describe("主卡片徽标收敛（2026-11-30 P1 数据卫生）", () => {
+  const CHECKED = 1792581464978;
+  const stateOf = (health: Parameters<typeof siteHealthState>[0]) => siteHealthState(health);
+
+  it("探针侧慢标签不上主卡片：Next.js 1303ms / Claude 3512ms 这类站主卡片无徽标", () => {
+    // 实测根因：探针位于受限网络，前端分类 130/160 个已巡检站被标慢（81%），
+    // 单点延迟不是站点对用户慢的证据；慢标签只进详情页/速览弹窗。
+    const nextjs = stateOf({ ok: true, httpStatus: 200, latencyMs: 1303, lastCheckedAt: CHECKED });
+    expect(nextjs?.label).toBe("响应较慢");
+    expect(showHealthBadgeOnCard(nextjs)).toBe(false);
+    const claude = stateOf({ ok: true, httpStatus: 200, latencyMs: 3512, lastCheckedAt: CHECKED });
+    expect(claude?.label).toBe("响应缓慢");
+    expect(showHealthBadgeOnCard(claude)).toBe(false);
+    // 边界：恰 1000ms 不算慢（>1000 才分档），仍展示「可访问」
+    const edge = stateOf({ ok: true, httpStatus: 200, latencyMs: 1000, lastCheckedAt: CHECKED });
+    expect(edge?.label).toBe("可访问");
+    expect(showHealthBadgeOnCard(edge)).toBe(true);
+    // 1001ms 即慢，收敛
+    expect(showHealthBadgeOnCard(stateOf({ ok: true, httpStatus: 200, latencyMs: 1001, lastCheckedAt: CHECKED }))).toBe(false);
+  });
+
+  it("探针本身失败不上主卡片：ChatGPT/SolidJS 10s 超时被标「近期检测异常」，主卡片无徽标", () => {
+    const chatgpt = stateOf({ ok: false, httpStatus: null, latencyMs: 10016, lastCheckedAt: CHECKED });
+    expect(chatgpt?.label).toBe("近期检测异常");
+    expect(showHealthBadgeOnCard(chatgpt)).toBe(false);
+    const solidjs = stateOf({ ok: false, httpStatus: null, latencyMs: 10441, lastCheckedAt: CHECKED });
+    expect(showHealthBadgeOnCard(solidjs)).toBe(false);
+  });
+
+  it("硬事实档与快速可访问仍上主卡片：已失效、疑似反爬、疑似停放/软 404/内容过薄、可访问", () => {
+    const fast = stateOf({ ok: true, httpStatus: 200, latencyMs: 87, lastCheckedAt: CHECKED });
+    expect(fast?.label).toBe("可访问");
+    expect(showHealthBadgeOnCard(fast)).toBe(true);
+    const dead = stateOf({ ok: false, httpStatus: 404, latencyMs: null, lastCheckedAt: CHECKED, consecutiveFailures: 2 });
+    expect(showHealthBadgeOnCard(dead)).toBe(true);
+    const bot = stateOf({ ok: false, httpStatus: 403, latencyMs: null, lastCheckedAt: CHECKED });
+    expect(bot?.state).toBe("suspect-bot");
+    expect(showHealthBadgeOnCard(bot)).toBe(true);
+    const parked = stateOf({ ok: true, httpStatus: 200, latencyMs: null, lastCheckedAt: CHECKED, auditStatus: "SUSPICIOUS_PARKED", auditConfidence: 0.95 });
+    expect(showHealthBadgeOnCard(parked)).toBe(true);
+    const soft404 = stateOf({ ok: true, httpStatus: 200, latencyMs: null, lastCheckedAt: CHECKED, auditStatus: "SOFT_404", auditConfidence: 0.95 });
+    expect(showHealthBadgeOnCard(soft404)).toBe(true);
+    expect(showHealthBadgeOnCard(null)).toBe(false);
+    expect(showHealthBadgeOnCard(undefined)).toBe(false);
+  });
+
+  it("收敛只影响主卡片：详情页与速览弹窗仍直接调 siteHealthState，不走本函数", () => {
+    for (const rel of [
+      "src/components/site-detail-view.tsx",
+      "src/components/site-peek-dialog.tsx",
+    ]) {
+      const src = overlayFile(rel);
+      expect(src).toContain("siteHealthState(");
+      expect(src).not.toContain("showHealthBadgeOnCard");
+    }
+    // 主卡片 4 处渲染点全部经本函数收敛
+    const card = overlayFile("src/components/navigation-card.tsx");
+    expect(card).toContain("showHealthBadgeOnCard");
+    const uses = card.match(/showHealthBadgeOnCard\(healthState\)/g) ?? [];
+    expect(uses.length).toBe(4);
   });
 });

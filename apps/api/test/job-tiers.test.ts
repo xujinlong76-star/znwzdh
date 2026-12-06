@@ -295,7 +295,9 @@ describe("鉴权模式：write 与 admin 的分界", () => {
     const id = await seedJob(job.kind, job.payload, "pending");
     const res = await jobAction(writeToken, "cancel", id);
     expect(res.statusCode).toBe(403);
-    expect(res.json().error).toContain("admin");
+    expect(res.json().ok).toBe(false);
+    expect(res.json().error).toBe("FORBIDDEN");
+    expect(res.json().message).toContain("admin");
     expect((await authCtx.repo.getJob(id))?.status).toBe("pending");
   });
 
@@ -303,7 +305,9 @@ describe("鉴权模式：write 与 admin 的分界", () => {
     const id = await seedJob(job.kind, job.payload, "failed");
     const res = await jobAction(writeToken, "retry", id);
     expect(res.statusCode).toBe(403);
-    expect(res.json().error).toContain("admin");
+    expect(res.json().ok).toBe(false);
+    expect(res.json().error).toBe("FORBIDDEN");
+    expect(res.json().message).toContain("admin");
     expect((await authCtx.repo.getJob(id))?.status).toBe("failed");
   });
 });

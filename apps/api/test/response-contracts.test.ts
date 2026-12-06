@@ -14,6 +14,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  BriefHistoryResponse,
   CATEGORY_CORE_FIELDS,
   CategoryCountsResponse,
   CategoryListResponse,
@@ -593,6 +594,40 @@ describe("真实响应满足契约", () => {
     expectContract(ErrorResponse, missing.json(), "GET /api/scenes/{id} 404");
   });
 
+  it("GET /api/brief/history：历史时间线真实响应满足契约（W315 漏登记补绑）", async () => {
+    // 种子一份带完整 payload 的历史简报，校验快照摘要段原样下发且形状合契约
+    await ctx.repo.upsertDailyBrief({
+      date: "2026-11-30",
+      generatedAt: Date.parse("2026-11-30T00:00:00Z"),
+      opening: "契约种子开场白",
+      openingMode: "template",
+      payload: JSON.stringify({
+        date: "2026-11-30",
+        hotPicks: [{
+          source: "weibo", sourceName: "微博", fetchedAt: 1,
+          title: "契约热点", url: "https://h.test", rank: 1,
+          hotValue: null, hotLabel: null,
+        }],
+        newSitesScope: "today",
+        newSites: [{
+          id: "seed-1", title: "契约新站", url: "https://n.test",
+          description: null, createdAt: 1, addedOn: "2026-11-30",
+        }],
+      }),
+    });
+    const res = await app.inject({ method: "GET", url: "/api/brief/history" });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expectContract(BriefHistoryResponse, body, "GET /api/brief/history");
+    const seeded = (body.days as Array<{ date: string }>).find((d) => d.date === "2026-11-30");
+    expect(seeded).toBeDefined();
+    // 变异证伪：days 项丢 openingMode / hasMore 降级成字符串都必须被契约拒绝
+    const day0 = body.days[0];
+    const { openingMode: _dropped, ...withoutMode } = day0;
+    expect(BriefHistoryResponse.safeParse({ ...body, days: [withoutMode] }).success).toBe(false);
+    expect(BriefHistoryResponse.safeParse({ ...body, hasMore: "false" }).success).toBe(false);
+  });
+
   it("GET /api/plugins：列表带 summary、默认不带 manifest", async () => {
     const res = await app.inject({ method: "GET", url: "/api/plugins" });
     expect(res.statusCode).toBe(200);
@@ -903,7 +938,7 @@ describe("写路由真实响应满足契约（状态码 + 形状）", () => {
     expect(installed.statusCode).toBe(200);
     const installBody = installed.json();
     expectRoutedContract("POST /api/plugins/{slug}/install", PluginInstallResponse, installBody);
-    expect(installBody.success).toBe(true);
+    expect(installBody.ok).toBe(true);
     expect(installBody.alreadyInstalled).toBe(false);
     // theme 不导入站点：这条断言同时钉住「安装结果里 applied 恒为完整对象」
     expect(installBody.applied.sitesAdded).toBe(0);

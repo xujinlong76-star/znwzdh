@@ -6,6 +6,7 @@
  * 拆分边界：这里不依赖 React，也不认识 hook；use-home-diy.ts 通过
  * `export * from './home-diy-storage'` 保持既有导入路径可用。
  */
+import type { DisplayFields, LayoutId, SurfaceId } from '@navhub/core'
 import { decodeShareLinkPayload, parseSharePayload } from '@/lib/diy-share-link'
 import type { QuickDialDigit } from '@/lib/number-dial'
 import {
@@ -319,7 +320,17 @@ export interface HomeDiySharedState {
 }
 
 /** 预览覆盖的渲染字段：卡片形态 / 画布背景 / 视图模式 / 展板折叠 / 展板组件。
- * 密度走 document 的 data-density 属性覆盖，不在这里。
+ * 展示视图分层（Phase 2）：预览补丁同时承载分层视图的 layout / surface /
+ * fields——悬停预览一个骨架时，快照里同时盖上对应的旧风格 cardDisplayMode
+ *（ legacy 渲染分发只认它）与分层字段（网格 data-* 属性与 CSS 只认它们），
+ * 两者同一次 setHomeDiyPreview 调用进出，不存在两套预览定时器/焦点逻辑。
+ *
+ * 密度预览通道裁决（写死，二选一已定：保持属性通道）：
+ * 密度走 document 的 data-density 属性覆盖，不进 patch——提交态密度由
+ * DensityProvider 从用户偏好单向派生到 <html data-density>，预览态若也进
+ * patch 就会出现「属性通道 vs 补丁通道」两套密度真相源。DiyPreviewPatch
+ * 因此只含 layout / surface / fields（+ 既有的 cardDisplayMode 等），
+ * 密度预览如未来要做，必须走属性通道，不得往 patch 里加 density。
  * 渲染层读的是快照 config（真实配置 + 预览覆盖），所以扩这个类型即可生效，
  * 无需改渲染：viewMode 由 navigation-content 从快照读、heroDeckCollapsed /
  * heroDeckWidgets 由 home-hero-deck 从快照读。 */
@@ -328,7 +339,14 @@ export type DiyPreviewPatch = Partial<
     HomeDIYConfig,
     'cardDisplayMode' | 'canvasBackground' | 'viewMode' | 'heroDeckCollapsed' | 'heroDeckWidgets'
   >
->
+> & {
+  /** 分层骨架预览（与 cardDisplayMode 同批进出，永不落盘）。 */
+  layout?: LayoutId
+  /** 分层质感预览（与 cardDisplayMode 同批进出，永不落盘）。 */
+  surface?: SurfaceId
+  /** 分层字段预览（逐字段覆盖，永不落盘）。 */
+  fields?: Partial<DisplayFields>
+}
 
 /** 分享备份键前缀（`STORAGE_KEY.share-backup.<时间戳>`），剪枝与快照列表共用 */
 export const DIY_SHARE_BACKUP_PREFIX = `${STORAGE_KEY}.share-backup.`

@@ -99,7 +99,7 @@ export function PageHeader({
                   ·
                 </span>
               ) : null}
-              <Link href={safeHref(link.href)} className="text-primary hover:underline">
+              <Link href={safeHref(link.href)} className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
                 {link.label}
               </Link>
             </span>

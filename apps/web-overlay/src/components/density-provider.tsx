@@ -10,7 +10,9 @@ import {
   updateUserPreferences,
   type ContentDensity,
 } from '@/lib/user-preferences'
-import { CARD_DENSITY_OPTIONS } from '@/lib/user-settings'
+import { probeClientSession } from '@/lib/client-session'
+import { hydrateSettingsFromCloud, saveSettingsPatchToCloud } from '@/lib/me-settings-save'
+import { CARD_DENSITY_OPTIONS, normalizeUserSettings } from '@/lib/user-settings'
 
 export type { ContentDensity }
 
@@ -57,6 +59,69 @@ const DENSITY_META: Record<ContentDensity, { label: string; description: string;
 const DensityContext = createContext<DensityContextValue | null>(null)
 
 /**
+ * 登录态缓存：水合时已探过会话，setDensity 直接用它，免得每次切换都先等一次会话
+ * 探测。重负载下一次探测可达数秒 —— 慢的那次 PATCH 会比用户随后在设置页的写入
+ * 更晚落盘，把新值冲回旧值（fix-run-2 实测：切换后 4.7s 才落盘，冲掉了设置页
+ * 刚写的 compact）。未知（水合未完成）时才现探并缓存结果；登录/登出都走整页
+ * 跳转、模块状态随文档重载而重置，不会拿旧缓存跨会话。
+ */
+let loggedInCache: boolean | null = null
+
+/**
+ * 密度改动双写云端（I4 修复）。
+ *
+ * 断点：`setDensity` 只经 `updateUserPreferences` 写 localStorage，登录态下也从不发
+ * PATCH，于是换设备登录后密度回默认，与 /me/settings 下拉（走云端）两套真相源。
+ * 修法：先本地落盘（界面立刻响应；匿名与断网时行为不变），再在登录态下把同一档
+ * 经 `saveSettingsPatchToCloud`（与 /me/settings 下拉同一入口）PATCH 上云。
+ * 云端同步失败不回滚本地、不弹错：切换本身已生效，云端下次由水合交接补齐。
+ */
+function syncDensityToCloud(next: ContentDensity): void {
+  void (async () => {
+    try {
+      let loggedIn = loggedInCache
+      if (loggedIn === null) {
+        const probe = await probeClientSession()
+        if (probe.kind !== 'ok') return
+        loggedIn = !!probe.session.user?.id
+        loggedInCache = loggedIn
+      }
+      if (!loggedIn) return
+      await saveSettingsPatchToCloud({ cardDensity: cardDensityOf(next) })
+    } catch {
+      /* 云端同步失败不阻断切换：本地已是新值 */
+    }
+  })()
+}
+
+/**
+ * 登录态挂载水合（I4 修复）：首页以前从不取云端设置，全新上下文登录后直接进首页
+ * 密度永远是默认档，直到用户逛一次 /me 或 /me/settings 才被动水合。
+ * 这里在 Provider 挂载（根布局，全站页面）时拉一次云端设置，走与 useMeSettings
+ * 同一口径的 `hydrateSettingsFromCloud`（云端无行且本机存过偏好时先把本机交上去，
+ * 不拿云端默认值冲掉匿名期设置）。匿名态不发任何 /api/me/settings 请求。
+ * 水合返回前若本地已被改过（用户在请求在飞时就切了密度），以本地新值为准，
+ * 不拿旧云端值覆盖。
+ */
+async function hydrateDensityFromCloud(): Promise<void> {
+  try {
+    const probe = await probeClientSession()
+    if (probe.kind !== 'ok') return
+    loggedInCache = !!probe.session.user?.id
+    if (!loggedInCache) return
+    const localBefore = readUserPreferences()
+    const res = await fetch('/api/me/settings', { cache: 'no-store' })
+    if (!res.ok) return
+    const data = (await res.json()) as { settings?: unknown }
+    const cloud = normalizeUserSettings(data.settings)
+    if (readUserPreferences().updatedAt !== localBefore.updatedAt) return
+    await hydrateSettingsFromCloud(cloud, localBefore)
+  } catch {
+    /* 水合失败不阻塞页面：按本机偏好继续 */
+  }
+}
+
+/**
  * 密度状态的唯一来源是用户偏好（`UserSettingsModel.cardDensity`）。
  *
  * 改造前这里读的是独立键 `navhub_content_density`，而用户中心另有一个
@@ -84,8 +149,14 @@ export function DensityProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.setAttribute('data-density', stored)
   }, [density])
 
+  // 登录态挂载水合：只跑一次（StrictMode 重挂时第二次取到的已是水合后值，幂等）
+  useEffect(() => {
+    void hydrateDensityFromCloud()
+  }, [])
+
   const setDensity = useCallback((next: ContentDensity) => {
     updateUserPreferences({ cardDensity: cardDensityOf(next) })
+    syncDensityToCloud(next)
   }, [])
 
   const cycleDensity = useCallback(() => {
@@ -119,6 +190,7 @@ export function useDensity() {
       density: DEFAULT_CONTENT_DENSITY,
       setDensity: (next: ContentDensity) => {
         updateUserPreferences({ cardDensity: cardDensityOf(next) })
+        syncDensityToCloud(next)
       },
       cycleDensity: () => {},
       densityLabel: '舒适',

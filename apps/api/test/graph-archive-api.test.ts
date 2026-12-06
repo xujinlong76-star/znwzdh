@@ -58,13 +58,13 @@ describe("Stage 3 & 4: Graph Mesh & Offline Archive API", () => {
     });
     createdSiteId = site1.id;
 
-    await ctx.repo.createSite({
-      title: "GitHub Mirror",
-      url: "https://www.github.com",
-      description: "Code hosting mirror",
-      categoryId: cat2.id,
-      tags: ["git", "mirror"],
-    });
+    // 存量重复对用 raw SQL 模拟：2026-12-02 去重 v4 后 createSite 会按去重键
+    // 拒绝 www 变体，重复检出端点要测的是守卫上线前入库的存量重复。
+    await ctx.repo.run(
+      "INSERT INTO sites (id, url, title, description, category_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
+      ["github-mirror-legacy", "https://www.github.com", "GitHub Mirror", "Code hosting mirror", cat2.id, Date.now(), Date.now()],
+    );
+    await ctx.repo.setSiteTags("github-mirror-legacy", ["git", "mirror"]);
   });
 
   afterAll(async () => {

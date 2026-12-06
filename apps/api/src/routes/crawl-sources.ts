@@ -9,6 +9,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { AppContext } from "../context.ts";
+import { sendError } from "../error-envelope.ts";
 
 /** DB 用 snake_case，管理台契约用 camelCase（与前端 Source 类型逐项对齐）。 */
 function mapCrawlSource(row: Record<string, unknown>) {
@@ -38,7 +39,7 @@ export const crawlSourcesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async
     const parsed = z.object({
       limit: z.coerce.number().int().min(1).max(500).default(100),
     }).safeParse(req.query ?? {});
-    if (!parsed.success) { reply.code(400); return { ok: false, error: "采集来源列表参数无效" }; }
+    if (!parsed.success) { return sendError(reply, 400, undefined, "采集来源列表参数无效"); }
     const rows = await ctx.repo.raw(
       `SELECT ${CRAWL_SOURCE_COLUMNS} FROM crawl_sources ORDER BY priority DESC, id ASC LIMIT ?`,
       [parsed.data.limit],
@@ -53,9 +54,9 @@ export const crawlSourcesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async
       priority: z.number().int().min(-100).max(100).default(0),
       intervalMs: z.number().int().min(60_000).max(MAX_INTERVAL_MS).default(3_600_000),
     }).safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { ok: false, error: "采集来源数据格式无效", details: body.error.issues }; }
+    if (!body.success) { return sendError(reply, 400, undefined, "采集来源数据格式无效", body.error.issues); }
     const duplicate = await ctx.repo.raw("SELECT id FROM crawl_sources WHERE url = ? LIMIT 1", [body.data.url]);
-    if (duplicate.length) { reply.code(409); return { ok: false, error: "该采集来源 URL 已登记" }; }
+    if (duplicate.length) { return sendError(reply, 409, undefined, "该采集来源 URL 已登记"); }
     const id = randomUUID(), now = Date.now();
     await ctx.repo.run(
       "INSERT INTO crawl_sources (id,url,kind,enabled,priority,interval_ms,next_run_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
@@ -76,7 +77,7 @@ export const crawlSourcesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async
 
   app.patch("/api/admin/crawl-sources/:id", { config: { scope: "admin", rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
     const params = z.object({ id: z.string().min(1).max(128) }).safeParse(req.params ?? {});
-    if (!params.success) { reply.code(400); return { ok: false, error: "采集来源 ID 无效" }; }
+    if (!params.success) { return sendError(reply, 400, undefined, "采集来源 ID 无效"); }
     const body = z.object({
       url: z.string().trim().url().max(2000).optional(),
       kind: z.enum(CRAWL_SOURCE_KINDS).optional(),
@@ -84,13 +85,13 @@ export const crawlSourcesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async
       priority: z.number().int().min(-100).max(100).optional(),
       intervalMs: z.number().int().min(60_000).max(MAX_INTERVAL_MS).optional(),
     }).safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { ok: false, error: "采集来源数据格式无效", details: body.error.issues }; }
+    if (!body.success) { return sendError(reply, 400, undefined, "采集来源数据格式无效", body.error.issues); }
     const existing = await ctx.repo.raw("SELECT id FROM crawl_sources WHERE id = ? LIMIT 1", [params.data.id]);
-    if (!existing.length) { reply.code(404); return { ok: false, error: "采集来源不存在" }; }
+    if (!existing.length) { return sendError(reply, 404, undefined, "采集来源不存在"); }
     const patch = body.data;
     if (patch.url !== undefined) {
       const clash = await ctx.repo.raw("SELECT id FROM crawl_sources WHERE url = ? AND id <> ? LIMIT 1", [patch.url, params.data.id]);
-      if (clash.length) { reply.code(409); return { ok: false, error: "该采集来源 URL 已登记" }; }
+      if (clash.length) { return sendError(reply, 409, undefined, "该采集来源 URL 已登记"); }
     }
     const sets: string[] = [];
     const values: unknown[] = [];
@@ -99,7 +100,7 @@ export const crawlSourcesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async
     if (patch.enabled !== undefined) { sets.push("enabled = ?"); values.push(patch.enabled ? 1 : 0); }
     if (patch.priority !== undefined) { sets.push("priority = ?"); values.push(patch.priority); }
     if (patch.intervalMs !== undefined) { sets.push("interval_ms = ?"); values.push(patch.intervalMs); }
-    if (!sets.length) { reply.code(400); return { ok: false, error: "没有需要更新的字段" }; }
+    if (!sets.length) { return sendError(reply, 400, undefined, "没有需要更新的字段"); }
     sets.push("updated_at = ?");
     values.push(Date.now(), params.data.id);
     await ctx.repo.run(`UPDATE crawl_sources SET ${sets.join(", ")} WHERE id = ?`, values);
@@ -113,9 +114,9 @@ export const crawlSourcesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async
 
   app.delete("/api/admin/crawl-sources/:id", { config: { scope: "admin", rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
     const params = z.object({ id: z.string().min(1).max(128) }).safeParse(req.params ?? {});
-    if (!params.success) { reply.code(400); return { ok: false, error: "采集来源 ID 无效" }; }
+    if (!params.success) { return sendError(reply, 400, undefined, "采集来源 ID 无效"); }
     const existing = await ctx.repo.raw("SELECT id FROM crawl_sources WHERE id = ? LIMIT 1", [params.data.id]);
-    if (!existing.length) { reply.code(404); return { ok: false, error: "采集来源不存在" }; }
+    if (!existing.length) { return sendError(reply, 404, undefined, "采集来源不存在"); }
     await ctx.repo.run("DELETE FROM crawl_sources WHERE id = ?", [params.data.id]);
     await ctx.repo.audit({
       ip: req.ip, actor: String(req.auth?.actor ?? "admin"), actorKind: String(req.auth?.kind ?? "session"),

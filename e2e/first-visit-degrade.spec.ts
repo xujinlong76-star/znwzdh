@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { acquireNavWriteLock, restoreBaselineWithRetry } from './helpers';
 
 /**
  * SPEC-首访信任-2026-11-27（v2）· AC-3.1b 降级条位置 e2e（W26 新增，只加测试）。
@@ -31,29 +32,68 @@ test.describe('AC-3.1b · 降级条位置：分类流上方、Bento 之外', () 
    * 索引桩，强制 parseIndex 判失败 → fallback → 降级态，与本轮之前有没有种子无关。
    * 空库 publicDoc 为空，ensureNavigationShardsFresh 不会自愈覆盖本桩（直接 return false）。
    */
+  // 桩必须扛住中枢自愈：ensureNavigationShardsFresh 在索引 kind 非法或
+  // sourceVersion 落后 data_version 且库里有站点时，会派生合法分片覆盖
+  // 本桩（第二 project 时库里已被站点类用例填过，旧桩因此恒被覆盖、
+  // 横幅永不出现，实测烧满 150s×2）。改法：kind 合法 + sourceVersion
+  // 对齐当前 data_version（读索引 ETag W/"vN"），分类指向不存在的分片
+  // → 读侧分片校验失败 → fallback degraded，断言不变。
+  async function writeDegradedStub(req: import('@playwright/test').APIRequestContext) {
+    const apiPort = Number(process.env.NAVHUB_API_PORT || 8787);
+    const base = `http://127.0.0.1:${apiPort}`;
+    const idxPath = 'src/navsphere/content/navigation-index.json';
+    let version = 424242;
+    const cur = await req.get(`${base}/api/storage?path=${encodeURIComponent(idxPath)}`);
+    const etag = cur.headers()['etag'] || '';
+    const m = etag.match(/v(\d+)/);
+    if (m) version = Number(m[1]);
+    const res = await req.put(`${base}/api/storage`, {
+      data: {
+        path: idxPath,
+        content: JSON.stringify({
+          kind: 'navhub-navigation-index',
+          sourceVersion: version,
+          totalItems: 1,
+          categories: [
+            {
+              id: 'e2e-degraded-missing',
+              title: '降级桩',
+              shardPaths: ['src/navsphere/content/navigation-cat-e2e-degraded-missing.json'],
+              itemCount: 1,
+            },
+          ],
+          replacementHistory: [],
+        }),
+      },
+    });
+    expect(res.status(), `降级索引桩写入失败: ${await res.text()}`).toBe(200);
+  }
+
+  let releaseShardLock: (() => void) | undefined;
   test.beforeAll(async ({ playwright }) => {
+    test.setTimeout(900_000); // 含分片锁等待（与 settings 文件串行化）
+    releaseShardLock = await acquireNavWriteLock();
     const req = await playwright.request.newContext();
     try {
-      const apiPort = Number(process.env.NAVHUB_API_PORT || 8787);
-      const res = await req.put(`http://127.0.0.1:${apiPort}/api/storage`, {
-        data: {
-          path: 'src/navsphere/content/navigation-index.json',
-          content: JSON.stringify({
-            kind: 'navhub-navigation-index-degraded-test-stub',
-            sourceVersion: 424242,
-            totalItems: 0,
-            categories: [],
-            replacementHistory: [],
-          }),
-        },
-      });
-      expect(res.status(), `降级索引桩写入失败: ${await res.text()}`).toBe(200);
+      await writeDegradedStub(req);
     } finally {
       await req.dispose();
     }
   });
 
+  test.afterAll(async ({ playwright }) => {
+    // 恢复合法播种再放锁：settings 用例不必等自愈轮询，首页直接回到非降级态
+    const req = await playwright.request.newContext();
+    try {
+      await restoreBaselineWithRetry(req);
+    } finally {
+      await req.dispose();
+      releaseShardLock?.();
+    }
+  });
+
   test('降级条可见、带重试，且不在 [data-bento-canvas] / [data-bento-block-id] 内', async ({ page }) => {
+    test.setTimeout(300_000); // 下方轮询上限 150s，单用例预算须覆盖之
     await page.goto('/');
     await expect(page.getByRole('button', { name: '打开今日中心小窗', exact: true })).toBeVisible({
       timeout: 60_000,
@@ -62,7 +102,23 @@ test.describe('AC-3.1b · 降级条位置：分类流上方、Bento 之外', () 
     const banner = page
       .getByRole('status')
       .filter({ hasText: '导航数据暂时取不到，下面是兜底内容。' });
-    await expect(banner).toBeVisible({ timeout: 30_000 });
+    // 首页 ISR revalidate=60：索引桩写入前生成的快照可继续服务至多一个
+    // ISR 周期（+再生时间）。轮询重载直到降级条出现，断言本身不放宽；
+    // 预算须超过 ISR 周期，慢机上 30s 必然假红（2026-12-05 gate1 实证）。
+    // 并行用例写站点会递增 data_version 并触发自愈覆盖桩：轮询中每轮
+    // 先重写桩（对齐最新版本）再重载，直到横幅出现
+    const stubReq = await page.context().request;
+    await expect
+      .poll(
+        async () => {
+          if (await banner.isVisible().catch(() => false)) return true;
+          await writeDegradedStub(stubReq).catch(() => {});
+          await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+          return banner.isVisible().catch(() => false);
+        },
+        { timeout: 120_000, intervals: [2_000] },
+      )
+      .toBe(true);
 
     // 明确是「降级」而不是「空库/用户隐藏」：重试入口必须在
     await expect(banner.getByRole('button', { name: '重试' })).toBeVisible();

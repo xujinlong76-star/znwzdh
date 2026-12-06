@@ -461,10 +461,12 @@ export const BriefHistoryResponse = z.looseObject({
 
 /**
  * GET /api/drama/calendar：短剧开播日历（快照只读）。
- * status 如实区分 ok / stale（最近一次失败、下发上一日快照）/ empty（还没抓到过）；
+ * status 如实区分 ok / stale（最近一次失败、下发上次成功快照）/ empty（还没抓到过）；
  * days 只含未来 14 天，monthPending 只含“仅精确到月”的条目，expired 是
  * 预计日期已过、档期未兑现的条目（不静默删除）；全部日期都是平台方“预计”，
- * 以官方为准——前端必须在顶部写明这一点。
+ * 以官方为准——前端必须在顶部写明这一点。scheduleConflicts 是待播 vs
+ * 退榜冲突仲裁（明确未来档期为准），delayed 是退榜后档期已超期（滞后 1~2
+ * 个月）的剧、不进“刚开播”；recentlyDropped 只留远期 2 个月内的去重结果。
  */
 export const DramaCalendarResponse = z.looseObject({
   ok: z.literal(true),
@@ -493,6 +495,8 @@ export const DramaCalendarResponse = z.looseObject({
       month: z.number().int(),
       label: z.string(),
       overdue: z.boolean(),
+      // 档期状态：overdue 时为 delayed（滞后 1~2 个月的当年超期），其余 upcoming。
+      status: z.enum(["upcoming", "delayed"]),
       items: z.array(
         z.looseObject({
           title: z.string(),
@@ -516,6 +520,22 @@ export const DramaCalendarResponse = z.looseObject({
       lastLabel: z.string().nullable(),
       lastDate: z.string().nullable(),
       at: z.number(),
+    }),
+  ),
+  // 待播 vs 退榜冲突仲裁：同一 IP 两边写法不同时，以明确未来档期为准。
+  scheduleConflicts: z.array(
+    z.looseObject({
+      title: z.string(),
+      resolution: z.string(),
+    }),
+  ),
+  // 退榜后档期已超期（滞后 1~2 个月）的剧：不进“刚开播”，转延期。
+  delayed: z.array(
+    z.looseObject({
+      title: z.string(),
+      // 预计年月（YYYY-MM，滑动窗口规则推断出的年份）。
+      expectedMonth: z.string(),
+      lastLabel: z.string().nullable(),
     }),
   ),
   recentChanges: z.array(
@@ -1801,7 +1821,7 @@ const PluginInstallAppliedPayload = z.looseObject({
 });
 
 export const PluginInstallResponse = z.looseObject({
-  success: z.literal(true),
+  ok: z.literal(true),
   plugin: PluginMutationPayload,
   // install 记录含调用方身份：存在性与版本是客户端「已装版本」提示的依据
   install: z.looseObject({
@@ -1821,7 +1841,7 @@ export const PluginInstallResponse = z.looseObject({
  * 是 result.removedSites/removedCategories 的对外别名，两套键同时存在是历史形状。
  */
 export const PluginUninstallResponse = z.looseObject({
-  success: z.literal(true),
+  ok: z.literal(true),
   plugin: PluginMutationPayload,
   removed: z.boolean(),
   removedSites: z.number().int(),
@@ -1831,7 +1851,7 @@ export const PluginUninstallResponse = z.looseObject({
 });
 
 export const PluginStarResponse = z.looseObject({
-  success: z.literal(true),
+  ok: z.literal(true),
   starred: z.boolean(),
   starCount: z.number().int(),
 });
@@ -1842,7 +1862,7 @@ export const PluginStarResponse = z.looseObject({
  * disable 与 enable 共用同一形状。
  */
 export const PluginDisableResponse = z.looseObject({
-  success: z.literal(true),
+  ok: z.literal(true),
   slug: z.string(),
   version: z.string(),
   disabled: z.boolean(),
@@ -1873,7 +1893,7 @@ export const PluginAuthorProfileResponse = z.looseObject({
 
 /**
  * 真实回滚回执（B-1）：安装回执 + 回滚三元组（从哪个版本回滚到哪个版本、
- * 移除了多少新版独有站点）。路由返回 { success: true, ...store 回滚结果 }。
+ * 移除了多少新版独有站点）。路由返回 { ok: true, ...store 回滚结果 }。
  */
 export const PluginRollbackResponse = PluginInstallResponse.extend({
   rolledBackFrom: z.string(),
@@ -1920,7 +1940,7 @@ export const PluginInstallTrendResponse = z.looseObject({
 
 /** 评价删除回执（B-3）：硬删除，review 是删除前的快照 */
 export const PluginReviewDeleteResponse = z.looseObject({
-  success: z.literal(true),
+  ok: z.literal(true),
   deleted: z.literal(true),
   review: PluginReviewPayload,
 });
@@ -2124,7 +2144,7 @@ export const SiteBulkResponse = z.looseObject({
 
 /** POST /api/sites/batch：批量导入回执（201） */
 export const SiteBatchResponse = z.looseObject({
-  success: z.literal(true),
+  ok: z.literal(true),
   created: z.number().int(),
   duplicates: z.number().int(),
   categoryDegraded: z.number().int(),
@@ -2212,7 +2232,7 @@ export const SubmissionReviewReasonQuota = z.object({
 });
 
 export const SubmissionReviewResponse = z.object({
-  success: z.literal(true),
+  ok: z.literal(true),
   message: z.string(),
   siteId: z.string(),
   /** 原因文本来源：AI 生成 / 通用模板 / 额度用完降级（不许模板冒充 AI） */
@@ -2232,7 +2252,7 @@ export const SubmissionFeedbackItem = z.object({
 });
 
 export const SubmissionFeedbackResponse = z.object({
-  success: z.literal(true),
+  ok: z.literal(true),
   items: z.array(SubmissionFeedbackItem),
 });
 
@@ -2314,6 +2334,19 @@ export const StorageWriteResponse = z.looseObject({
 export const StorageDeleteResponse = z.object({
   ok: z.literal(true),
   path: z.string(),
+});
+
+// R11 正规入口 POST /api/site/asset：服务端复验后自算 sha256 拼名，url/name 以此为准
+export const SiteAssetUploadResponse = z.object({
+  success: z.literal(true),
+  url: z.string(),
+  name: z.string(),
+  bytes: z.number(),
+  mime: z.string(),
+  kind: z.string(),
+  sha256: z.string(),
+  width: z.number().nullable(),
+  height: z.number().nullable(),
 });
 
 const StorageAssetPayload = z.looseObject({
@@ -2495,13 +2528,13 @@ export const TaxonomyBatchResponse = z.looseObject({
  * ------------------------------------------------------------------ */
 
 export const SubmissionCreateResponse = z.object({
-  success: z.literal(true),
+  ok: z.literal(true),
   message: z.string(),
   siteId: z.string(),
 });
 
 export const ShortlinkCreateResponse = z.object({
-  success: z.literal(true),
+  ok: z.literal(true),
   code: z.string(),
   path: z.string(),
   target: z.string(),
@@ -2545,9 +2578,9 @@ export const SiteReportItemResponse = z.object({
   createdAt: z.number(),
 });
 
-/** GET /api/admin/site-reports：复核列表（success 信封） */
+/** GET /api/admin/site-reports：复核列表（ok 信封） */
 export const SiteReportsListResponse = z.object({
-  success: z.literal(true),
+  ok: z.literal(true),
   items: z.array(SiteReportItemResponse),
   total: z.number().int(),
   limit: z.number().int(),
@@ -2556,7 +2589,7 @@ export const SiteReportsListResponse = z.object({
 
 /** PATCH /api/admin/site-reports/{id}：流转回执（只改状态） */
 export const SiteReportReviewResponse = z.object({
-  success: z.literal(true),
+  ok: z.literal(true),
   id: z.string(),
   status: SiteReportStatus,
 });
@@ -2593,20 +2626,21 @@ export interface ResponseSchemaBinding {
 /**
  * 错误响应契约。
  *
- * 兼容口径：`error` 仍是字符串——前端与 BFF 里大量 `data.error || "..."` 在直接读它。
- * 一次改成嵌套对象会让所有存量调用方拿到 `[object Object]`，所以新增字段并列扩展：
+ * 兼容口径：`error` 仍是字符串（B1 后为机器码，与 `code` 同值）——前端与 BFF 里大量
+ * `data.error || "..."` 在直接读它。一次改成嵌套对象会让所有存量调用方拿到 `[object Object]`，
+ * 所以新增字段并列扩展：
  *   - `code`：稳定错误码（客户端按它分支，而不是匹配中文文案）
  *   - `requestId`：Fastify 请求 id，报障时把它交给运维即可定位日志
- *   - `details`：校验 issue 等结构化细节（旧路由里的 `detail` 继续保留）
+ *   - `details`：校验 issue 等结构化细节（旧路由里的 `detail` 已统一为 `details`）
  *   - `retryable`：明确「重试是否有意义」，避免客户端对所有 5xx 盲目重试
  *
  * looseObject 是因为历史路由会附带 `siteId` / `existingSiteId` 这类上下文；
  * 它们不是统一契约的一部分，但也不该让文档与实现互相否认。
  */
 export const ErrorResponse = z.looseObject({
-  error: z.string().describe("错误信息（兼容字段：存量客户端直接读这个字符串）"),
+  error: z.string().describe("机器码（与 code 同值；兼容字段：存量客户端直接读这个字符串）"),
   code: z.string().optional().describe("稳定错误码（如 INVALID_ARGUMENT / NOT_FOUND / INTERNAL_ERROR）"),
-  message: z.string().optional().describe("错误信息（与 error 同值；新客户端优先读它）"),
+  message: z.string().optional().describe("给人看的文案（新客户端优先读它；error 现为机器码）"),
   requestId: z.string().optional().describe("请求 id，用于在日志中定位同一次失败"),
   details: z.unknown().optional().describe("结构化细节（字段校验 issues 等）"),
   retryable: z.boolean().optional().describe("是否值得重试（false 时客户端不应自动重试）"),
@@ -2891,6 +2925,7 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "GET /api/storage/list": { schema: StorageAssetListResponse, name: "StorageAssetListResponse" },
   "PUT /api/storage": { schema: StorageWriteResponse, name: "StorageWriteResponse" },
   "DELETE /api/storage": { schema: StorageDeleteResponse, name: "StorageDeleteResponse" },
+  "POST /api/site/asset": { schema: SiteAssetUploadResponse, name: "SiteAssetUploadResponse" },
   "POST /api/admin/audit/scan": { schema: SiteAuditScanResponse, name: "SiteAuditScanResponse" },
   "POST /api/admin/audit/apply": { schema: SiteAuditApplyResponse, name: "SiteAuditApplyResponse" },
   "DELETE /api/admin/client-errors": { schema: OkResponse, name: "OkResponse" },

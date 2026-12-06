@@ -43,7 +43,6 @@ import {
   restoreFavoriteTrashBatch,
   type HubFavoriteTrashItem,
 } from '@/lib/navhub-api'
-import { UserCenterNav } from '@/components/user-center/user-center-nav'
 import { Search, Trash2, Undo2 } from 'lucide-react'
 
 interface TrashRow {
@@ -419,7 +418,6 @@ export default function FavoritesTrashPage() {
   return (
     <Container as="main" id="main-content">
       <div className="py-4 sm:py-8 space-y-5 sm:space-y-6">
-        <UserCenterNav />
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight">
             <Trash2 className="h-6 w-6 text-muted-foreground" aria-hidden />

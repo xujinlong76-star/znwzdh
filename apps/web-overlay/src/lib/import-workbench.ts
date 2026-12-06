@@ -283,25 +283,22 @@ export const CATEGORY_HINTS: Array<{ slug: string; title: string; icon: string; 
 ]
 
 /** 一级大类启发式：key 是 slug，不是硬编码统计数字；未命中即「未分类」 */
+// 2026-12-02 分类树结构调整：5 个空根并入合并根，其关键词并入合并根键，
+// 导入启发式命中率不降（运维/数据→后端与云，学术→学习成长，游戏→影音娱乐，政务→消费生活）。
 export const ROOT_CATEGORY_HINTS: Record<string, string[]> = {
   'ai-tools': ['ai', 'gpt', '大模型', 'llm', '人工智能', 'agent', 'copilot'],
   'frontend-development': ['前端', 'react', 'vue', 'css', 'javascript', 'typescript', 'tailwind', 'webpack', 'vite'],
-  'backend-and-cloud': ['后端', '云服务', 'serverless', 'aws', 'azure', 'api', 'node.js', 'golang', 'java'],
-  'devops-and-security': ['运维', 'devops', 'docker', 'k8s', 'kubernetes', '安全', '监控', 'ci/cd', 'sre'],
+  'backend-and-cloud': ['后端', '云服务', 'serverless', 'aws', 'azure', 'api', 'node.js', 'golang', 'java', '运维', 'devops', 'docker', 'k8s', 'kubernetes', '安全', '监控', 'ci/cd', 'sre', '数据', 'analytics', 'bi', '报表', '数据库', '可视化', 'sql'],
   'developer-resources': ['github', 'gitlab', 'stackoverflow', 'mdn', '文档', '开源', '开发者', 'npm'],
   'design-and-creative': ['设计', 'design', 'figma', '配色', '字体', '图标', '插画', 'ui'],
   'office-productivity': ['办公', '效率', '笔记', 'notion', '文档', '协作', 'todo', '日历'],
-  'data-and-analytics': ['数据', 'analytics', 'bi', '报表', '数据库', '可视化', 'sql'],
-  'learning-growth': ['学习', '课程', '教程', 'mooc', '教育', '考试', '语言'],
-  'academic-research': ['论文', '学术', 'arxiv', '科研', '期刊', '文献', 'doi'],
+  'learning-growth': ['学习', '课程', '教程', 'mooc', '教育', '考试', '语言', '论文', '学术', 'arxiv', '科研', '期刊', '文献', 'doi'],
   'news-and-media': ['新闻', '资讯', '媒体', 'news', '门户', '报刊'],
   'content-creation': ['创作', '内容', '剪辑', '视频', '播客', '写作', '自媒体'],
   'jobs-and-career': ['招聘', '求职', '简历', 'jobs', '职场', '猎聘', 'boss'],
   'finance-and-investing': ['财经', '股票', '基金', '投资', '行情', '理财', '证券'],
-  'entertainment': ['电影', '音乐', '动漫', '视频', '娱乐', '追剧', 'spotify'],
-  'gaming-and-esports': ['游戏', 'steam', '电竞', 'game', '攻略'],
-  'consumer-life': ['购物', '电商', '外卖', '旅行', '生活', '美食', '酒店'],
-  'public-services': ['政府', '政务', '公共服务', 'gov', '社保', '公积金'],
+  'entertainment': ['电影', '音乐', '动漫', '视频', '娱乐', '追剧', 'spotify', '游戏', 'steam', '电竞', 'game', '攻略'],
+  'consumer-life': ['购物', '电商', '外卖', '旅行', '生活', '美食', '酒店', '政府', '政务', '公共服务', 'gov', '社保', '公积金'],
 }
 
 // 关键词命中计分：命中一个关键词按长度计分（≥4 字计 2 分，否则 1 分）

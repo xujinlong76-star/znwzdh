@@ -622,7 +622,7 @@ export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, Vid
               onClick={handleCycleNextEngine}
               title="一键换源：快速轮换下一个备用解析线路"
               aria-label="一键换源"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-zinc-900/85 hover:bg-zinc-800 text-zinc-100 border border-white/15 hover:border-white/30 backdrop-blur-md transition-colors cursor-pointer"
+              className="inline-flex min-h-9 items-center gap-1 px-3 py-1 rounded-md text-[11px] font-medium bg-zinc-900/85 hover:bg-zinc-800 text-zinc-100 border border-white/15 hover:border-white/30 backdrop-blur-md transition-colors cursor-pointer"
             >
               <Shuffle className="w-3 h-3 text-[#FB7299]" />
               <span className="hidden sm:inline">一键换源</span>
@@ -663,7 +663,7 @@ export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, Vid
               title="配置 B 站 access_key 解锁更高画质 (1080P+)"
               aria-label="配置 B 站 access_key"
               className={cn(
-                'inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border backdrop-blur-md transition-colors cursor-pointer',
+                'inline-flex min-h-9 items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium border backdrop-blur-md transition-colors cursor-pointer',
                 accessKey
                   ? 'bg-amber-500/20 text-amber-200 border-amber-400/40 hover:bg-amber-500/30'
                   : 'bg-zinc-900/85 hover:bg-zinc-800 text-zinc-200 border-white/15'

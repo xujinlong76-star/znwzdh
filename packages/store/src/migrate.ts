@@ -62,6 +62,9 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
   // 缺列时这些语句直接抛 "no such column" 并被 catch 吞掉，
   // 等于旧部署的类目清扫从未生效。
   { table: "sites", column: "sub_category_id", sqlite: "TEXT", pg: "TEXT" },
+  // description 在基础 DDL 里一直有，但旧库（description 加入 DDL 之前建的库）从未补过此列：
+  // 20261202 分类审计迁移是 openDb 路径上第一个读/写 sites.description 的迁移，缺列即在启动迁移期崩。
+  { table: "sites", column: "description", sqlite: "TEXT", pg: "TEXT" },
   { table: "sites", column: "metadata", sqlite: "TEXT", pg: "TEXT" },
   // 站点去重键（2026-12-02 去重 v4）：siteDedupeKey 归一化结果，入库守卫与
   // 部分唯一索引 sites_url_key_uniq 的底座。存量行由 dedupeSitesV4 回填。
@@ -122,6 +125,13 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
   { table: "plugins", column: "pending_changelog", sqlite: "TEXT", pg: "TEXT" },
   { table: "plugins", column: "pending_version", sqlite: "TEXT", pg: "TEXT" },
   { table: "plugins", column: "pending_manifest", sqlite: "TEXT", pg: "TEXT" },
+  // 驳回快照（B6 撤销驳回）：reject 时存、undo 时恢复、无待撤销时全 NULL
+  { table: "plugins", column: "rejected_version", sqlite: "TEXT", pg: "TEXT" },
+  { table: "plugins", column: "rejected_manifest", sqlite: "TEXT", pg: "TEXT" },
+  { table: "plugins", column: "rejected_changelog", sqlite: "TEXT", pg: "TEXT" },
+  { table: "plugins", column: "rejected_prev_status", sqlite: "TEXT", pg: "TEXT" },
+  { table: "plugins", column: "rejected_at", sqlite: "INTEGER", pg: "BIGINT" },
+  { table: "plugins", column: "rejected_note", sqlite: "TEXT", pg: "TEXT" },
   { table: "plugins", column: "author_verified", sqlite: "INTEGER NOT NULL DEFAULT 0", pg: "BOOLEAN NOT NULL DEFAULT FALSE" },
   { table: "plugins", column: "forked_from_slug", sqlite: "TEXT", pg: "TEXT" },
   { table: "plugins", column: "remix_count", sqlite: "INTEGER NOT NULL DEFAULT 0", pg: "INTEGER NOT NULL DEFAULT 0" },
@@ -1099,8 +1109,8 @@ export async function migrateSiteIndexes(db: { dialect: string; sqlite?: any; pg
     "CREATE INDEX IF NOT EXISTS taxonomy_proposals_target_idx ON taxonomy_proposals(target_id)",
     // 插件市场三表（2026-10 新增；与 driver.ts DDL 保持一致，幂等）
     db.dialect === "pg"
-      ? "CREATE TABLE IF NOT EXISTS plugins (id TEXT PRIMARY KEY, slug TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', icon TEXT, tags TEXT NOT NULL DEFAULT '[]', author TEXT, author_kind TEXT, owner_identity TEXT, owner_key TEXT, license TEXT, homepage TEXT, version TEXT NOT NULL, manifest TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', review_note TEXT, reviewed_at BIGINT, pending_changelog TEXT, source TEXT NOT NULL DEFAULT 'user', install_count INTEGER NOT NULL DEFAULT 0, star_count INTEGER NOT NULL DEFAULT 0, report_count INTEGER NOT NULL DEFAULT 0, featured BOOLEAN NOT NULL DEFAULT FALSE, featured_rank INTEGER NOT NULL DEFAULT 0, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL, published_at BIGINT)"
-      : "CREATE TABLE IF NOT EXISTS plugins (id TEXT PRIMARY KEY, slug TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', icon TEXT, tags TEXT NOT NULL DEFAULT '[]', author TEXT, author_kind TEXT, owner_identity TEXT, owner_key TEXT, license TEXT, homepage TEXT, version TEXT NOT NULL, manifest TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', review_note TEXT, reviewed_at INTEGER, pending_changelog TEXT, source TEXT NOT NULL DEFAULT 'user', install_count INTEGER NOT NULL DEFAULT 0, star_count INTEGER NOT NULL DEFAULT 0, report_count INTEGER NOT NULL DEFAULT 0, featured INTEGER NOT NULL DEFAULT 0, featured_rank INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, published_at INTEGER)",
+      ? "CREATE TABLE IF NOT EXISTS plugins (id TEXT PRIMARY KEY, slug TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', icon TEXT, tags TEXT NOT NULL DEFAULT '[]', author TEXT, author_kind TEXT, owner_identity TEXT, owner_key TEXT, license TEXT, homepage TEXT, version TEXT NOT NULL, manifest TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', review_note TEXT, reviewed_at BIGINT, pending_changelog TEXT, rejected_version TEXT, rejected_manifest TEXT, rejected_changelog TEXT, rejected_prev_status TEXT, rejected_at BIGINT, rejected_note TEXT, source TEXT NOT NULL DEFAULT 'user', install_count INTEGER NOT NULL DEFAULT 0, star_count INTEGER NOT NULL DEFAULT 0, report_count INTEGER NOT NULL DEFAULT 0, featured BOOLEAN NOT NULL DEFAULT FALSE, featured_rank INTEGER NOT NULL DEFAULT 0, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL, published_at BIGINT)"
+      : "CREATE TABLE IF NOT EXISTS plugins (id TEXT PRIMARY KEY, slug TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', icon TEXT, tags TEXT NOT NULL DEFAULT '[]', author TEXT, author_kind TEXT, owner_identity TEXT, owner_key TEXT, license TEXT, homepage TEXT, version TEXT NOT NULL, manifest TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', review_note TEXT, reviewed_at INTEGER, pending_changelog TEXT, rejected_version TEXT, rejected_manifest TEXT, rejected_changelog TEXT, rejected_prev_status TEXT, rejected_at INTEGER, rejected_note TEXT, source TEXT NOT NULL DEFAULT 'user', install_count INTEGER NOT NULL DEFAULT 0, star_count INTEGER NOT NULL DEFAULT 0, report_count INTEGER NOT NULL DEFAULT 0, featured INTEGER NOT NULL DEFAULT 0, featured_rank INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, published_at INTEGER)",
     "CREATE UNIQUE INDEX IF NOT EXISTS plugins_slug_idx ON plugins(slug)",
     "CREATE INDEX IF NOT EXISTS plugins_status_idx ON plugins(status)",
     "CREATE INDEX IF NOT EXISTS plugins_kind_idx ON plugins(kind)",

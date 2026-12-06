@@ -107,9 +107,9 @@ export function PluginReviewSection({
       // B-2：旧客户端调的 /api/plugins/reviews/:id/reply 在服务端不存在，
       // 永远 404；现按 slug 调真实路由 /api/plugins/:slug/reviews/:id/reply。
       const res = await replyPluginReview(slug, reviewId, replyText.trim())
-      // P1-1：服务端回的是 {success:true, review}（sendJson 原样返回 JSON 体，
-      // 并无 ok 字段），旧判 res.ok 恒为 undefined，作者回复永远走失败分支。
-      if (res.success) {
+      // B2 包络统一后服务端回的是 {ok:true, review}（原 {success:true} 已废止）：
+      // 判 res.success 会恒为 undefined、作者回复永远走失败分支（P1-1 旧错的新形态）。
+      if (res.ok) {
         toast.success('作者回复已发布')
         setReplyingId(null)
         setReplyText('')
@@ -234,8 +234,8 @@ export function PluginReviewSection({
         title: title.trim() || undefined,
         content: content.trim() || undefined,
       })
-      if (res.success) {
-        toast.success(data.myReview ? '评价已更新' : '评价发布成功，感谢您的反馈！')
+      if (res.ok) {
+        toast.success(res.created ? '评价发布成功，感谢您的反馈！' : '评价已更新')
         setShowForm(false)
         await loadReviews()
       } else {

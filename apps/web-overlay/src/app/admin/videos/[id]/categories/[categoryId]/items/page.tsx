@@ -306,8 +306,8 @@ export default function SubCategoryVideoItemsPage() {
         const notice = describeDegrade(loadError)
         return (
             <div role="status" className="mx-auto max-w-xl rounded-md border border-red-200 bg-red-50 px-6 py-16 text-center dark:border-red-900 dark:bg-red-950/20">
-                <h2 className="mb-2 text-lg font-medium text-red-700 dark:text-red-300">子分类数据加载失败</h2>
-                <p className="mb-6 text-sm text-red-600 dark:text-red-400">{notice.message}</p>
+                <h1 className="mb-2 text-lg font-medium text-red-700 dark:text-red-300">子分类数据加载失败</h1>
+                <p className="mb-6 text-sm text-destructive-text">{notice.message}</p>
                 <Button variant="outline" onClick={() => void fetchNavigation()}>重试</Button>
             </div>
         )
@@ -317,7 +317,7 @@ export default function SubCategoryVideoItemsPage() {
         return (
             <div className="p-8 text-center space-y-4">
                 <p className="text-muted-foreground">子分类不存在</p>
-                <Button variant="outline" onClick={() => router.push(`/admin/videos/${params.id}/categories`)}>
+                <Button variant="outline" onClick={() => router.push(`/admin/videos/${paramsId}/categories`)}>
                     返回二级分类列表
                 </Button>
             </div>
@@ -334,7 +334,7 @@ export default function SubCategoryVideoItemsPage() {
                             视频管理
                         </Link>
                         <span>/</span>
-                        <Link href={`/admin/videos/${navigation?.id ?? params.id}/categories`} className="hover:text-foreground transition-colors">
+                        <Link href={`/admin/videos/${navigation?.id ?? paramsId}/categories`} className="hover:text-foreground transition-colors">
                             {navigation?.title ?? '视频分类'}
                         </Link>
                         <span>/</span>
@@ -345,7 +345,7 @@ export default function SubCategoryVideoItemsPage() {
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8 -ml-2"
-                            onClick={() => router.push(`/admin/videos/${navigation?.id || params.id}/categories`)}
+                            onClick={() => router.push(`/admin/videos/${navigation?.id || paramsId}/categories`)}
                             title="返回二级分类列表"
                         >
                             <ArrowLeft className="h-4 w-4" />
@@ -366,7 +366,7 @@ export default function SubCategoryVideoItemsPage() {
                     <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => router.push(`/admin/videos/${navigation?.id ?? params.id}/items`)}
+                        onClick={() => router.push(`/admin/videos/${navigation?.id ?? paramsId}/items`)}
                         className="text-xs h-9 gap-1.5"
                     >
                         <Layers className="h-3.5 w-3.5 text-primary" />

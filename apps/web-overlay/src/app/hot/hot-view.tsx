@@ -611,7 +611,7 @@ export default function HotView({
 
           <div className="relative z-10 space-y-3">
             {/* 2026-11-21：原此处是「← 返回主页 / 站点榜单」，
-                与页面顶部 Breadcrumbs（首页 > 趋势榜单）重复。按 IA 收敛原则
+                与页面顶部 Breadcrumbs（首页 > 热榜）重复。按 IA 收敛原则
                 只保留一处返回入口——面包屑已完整表达层级，这里是冗余。 */}
 
             <div className="max-w-2xl">
@@ -742,7 +742,7 @@ export default function HotView({
                     new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true }),
                   )
                 }}
-                className="hidden sm:inline shrink-0 whitespace-nowrap text-[11px] text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+                className="hidden min-h-6 shrink-0 items-center whitespace-nowrap py-1 text-[11px] text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded sm:inline-flex"
               >
                 搜不到？按 / 全站检索
               </a>

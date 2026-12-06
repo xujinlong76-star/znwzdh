@@ -504,6 +504,7 @@ export default function SiteSettings() {
   if (!loaded) {
     return (
       <div className="space-y-6">
+        <h1 className="sr-only">站点设置中心</h1>
         <Card>
           <CardHeader>
             <CardTitle>站点设置中心</CardTitle>

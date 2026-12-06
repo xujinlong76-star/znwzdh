@@ -6,9 +6,14 @@
  * →再掉榜），同名记录一多就撞 key（实测「早安，林思忆」）；榜单 entry.key
  * 是归一化剧名，源榜单同名多行同样会撞。修法是 key 一律加唯一后缀。
  *
- * 渲染层只测，不走真实网络：useDramaCalendar / useDramaRankings /
- * useWatchlist 用 vi.mock 注入固定数据；fetch 不跑（renderToString 不跑
- * effect）。
+ * 2026-11-30 短剧重构 P2-4 / C 线按 R7 改写：数据源切到统一 JSON 后，
+ * 同名多行的根因已不存在——统一 JSON 里标题唯一（161/161），每部剧有
+ * 构建时稳定哈希 dr_ id；榜单/日历/热门剧的 key 一律用 drama.id（全局唯一），
+ * 不再用裸剧名或归一化键加后缀。渲染断言改为“同 IP 不同季都渲染”，
+ * 源码锁改为“key 必须取自 drama.id、不得再用裸剧名”。
+ *
+ * 渲染层只测，不走真实网络：useWatchlist 用 vi.mock 注入固定数据；
+ * 统一数据由调用方以 prop 传入，fetch 不跑（renderToString 不跑 effect）。
  *
  * 注意：React 的 duplicate key 警告只在客户端 reconciler 里打出，
  * renderToString（服务端渲染）下不触发——实测旧代码（裸剧名 key）下
@@ -24,10 +29,7 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { DramaCalendarSection } from "../src/components/drama-calendar-section";
 import { DramaRankingsSection } from "../src/components/drama-rankings-section";
-import type {
-  DramaCalendarResponse,
-  DramaRankingsResponse,
-} from "../src/lib/rest-contracts.generated";
+import type { DramaUnifiedResponse, UnifiedDrama } from "../src/lib/drama-unified";
 import type { WatchEntry } from "../src/lib/watchlist";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -49,16 +51,6 @@ const watchlistState = vi.hoisted(() => ({
   storageBlocked: null as string | null,
 }));
 
-const calendarState = vi.hoisted(() => ({
-  data: null as DramaCalendarResponse | null,
-  kind: "ready" as "loading" | "failed" | "ready",
-}));
-
-const rankingsState = vi.hoisted(() => ({
-  data: null as DramaRankingsResponse | null,
-  kind: "ready" as "loading" | "failed" | "ready",
-}));
-
 vi.mock("@/hooks/useWatchlist", () => ({
   useWatchlist: () => ({
     ready: watchlistState.ready,
@@ -78,126 +70,60 @@ vi.mock("@/hooks/useWatchlist", () => ({
   }),
 }));
 
-vi.mock("@/hooks/useDramaData", () => ({
-  useDramaRankings: () =>
-    rankingsState.kind === "ready"
-      ? { kind: "ready" as const, data: rankingsState.data }
-      : { kind: rankingsState.kind },
-  useDramaCalendar: () =>
-    calendarState.kind === "ready"
-      ? { kind: "ready" as const, data: calendarState.data }
-      : { kind: calendarState.kind },
-}));
-
 afterAll(() => {
   vi.resetModules();
 });
 
-const DUP_TITLE = "早安，林思忆";
-
-function calendarData(): DramaCalendarResponse {
+function drama(over: Partial<UnifiedDrama> & { title: string }): UnifiedDrama {
   return {
-    ok: true,
-    status: "ok",
-    fetchedAt: Date.parse("2026-11-24T08:00:00+08:00"),
-    sourceDateModified: null,
-    sourceName: "搜短剧预约榜",
-    sourceUrl: "https://www.soduanju.com/paihang/yuyue.html",
-    lastError: null,
-    days: [
-      {
-        date: "2026-11-26",
-        label: "11月26日 周四",
-        items: [
-          { title: DUP_TITLE, premiereDate: "2026-11-26", reservations: 10, rawLabel: "预计11月26日上线" },
-          { title: DUP_TITLE, premiereDate: "2026-11-26", reservations: 9, rawLabel: "预计11月26日上线" },
-        ],
-      },
-    ],
-    monthPending: [
-      {
-        month: 12,
-        label: "12月",
-        overdue: false,
-        items: [
-          { title: DUP_TITLE, reservations: 8, rawLabel: "预计12月上线" },
-          { title: DUP_TITLE, reservations: 7, rawLabel: "预计12月上线" },
-        ],
-      },
-    ],
-    expired: [
-      { title: DUP_TITLE, premiereDate: "2026-11-20", reservations: 6, rawLabel: "预计11月20日上线" },
-      { title: DUP_TITLE, premiereDate: "2026-11-20", reservations: 5, rawLabel: "预计11月20日上线" },
-    ],
-    // 真实累积形状：同一剧名掉榜两次（掉榜→重回榜→再掉榜），at 不同。
-    recentlyDropped: [
-      { title: DUP_TITLE, lastLabel: "预计11月20日上线", lastDate: "2026-11-29", at: Date.parse("2026-11-23T08:00:00+08:00") },
-      { title: DUP_TITLE, lastLabel: "预计11月18日上线", lastDate: "2026-11-29", at: Date.parse("2026-11-22T08:00:00+08:00") },
-    ],
-    recentChanges: [],
+    id: "dr_0123456789",
+    normalizedBaseTitle: over.title,
+    season: 1,
+    format: "live_action",
+    platforms: [],
+    monetization: "unknown",
+    genres: [],
+    ...over,
   };
 }
 
-function rankingEntry(rank: number, title: string): DramaRankingsResponse["lists"][number]["entries"][number] {
-  return {
-    rank,
-    title,
-    key: title,
-    detailUrl: "https://www.soduanju.com/duanju/example.html",
-    metric: 4000,
-    metricLabel: "热度",
-    rating: null,
-    favorites: null,
-    shares: null,
-    likes: null,
-    totalEpisodes: null,
-    genre: null,
-    actors: [],
-  };
-}
-
-function rankingData(): DramaRankingsResponse {
+/** 同 IP 两季 + 改档 + 月份待定：旧 F-02 的“同名多行”在统一 JSON 里的对应形态。 */
+function unifiedData(): DramaUnifiedResponse {
   return {
     ok: true,
     status: "ok",
-    fetchedAt: Date.parse("2026-11-24T08:00:00+08:00"),
-    lists: [
-      {
-        kind: "rebo",
-        label: "热播榜",
-        sourceUrl: "https://www.soduanju.com/paihang/rebo.html",
-        sourceName: "搜短剧热播榜",
-        fetchedAt: Date.parse("2026-11-24T08:00:00+08:00"),
-        sourceDateModified: null,
-        status: "ok",
-        lastError: null,
-        droppedTitles: 0,
-        entries: [rankingEntry(1, DUP_TITLE), rankingEntry(2, DUP_TITLE)],
-      },
-      {
-        kind: "reso",
-        label: "热搜榜",
-        sourceUrl: "https://www.soduanju.com/paihang/reso.html",
-        sourceName: "搜短剧热搜榜",
-        fetchedAt: Date.parse("2026-11-24T08:00:00+08:00"),
-        sourceDateModified: null,
-        status: "ok",
-        lastError: null,
-        droppedTitles: 0,
-        entries: [],
-      },
-      {
-        kind: "shoucang",
-        label: "收藏榜",
-        sourceUrl: "https://www.soduanju.com/paihang/shoucang.html",
-        sourceName: "搜短剧收藏榜",
-        fetchedAt: Date.parse("2026-11-24T08:00:00+08:00"),
-        sourceDateModified: null,
-        status: "ok",
-        lastError: null,
-        droppedTitles: 0,
-        entries: [],
-      },
+    snapshotDate: "2026-11-30",
+    total: 4,
+    items: [
+      drama({
+        id: "dr_aaaaaaaaaa",
+        title: "早安，林思忆",
+        schedule: { status: "upcoming", releaseDate: "2026-12-05" },
+        chart: { rank: 1, metricType: "heat", metricValue: 100000 },
+        externalUrl: "https://www.soduanju.com/duanju/zaoan.html",
+      }),
+      drama({
+        id: "dr_bbbbbbbbbb",
+        title: "早安，林思忆第二季",
+        normalizedBaseTitle: "早安，林思忆",
+        season: 2,
+        schedule: { status: "delayed", expectedMonth: "2026-10" },
+      }),
+      drama({
+        id: "dr_cccccccccc",
+        title: "改档剧",
+        schedule: {
+          status: "upcoming",
+          releaseDate: "2026-12-20",
+          expectedMonth: "2026-12",
+          previousDate: "2026-12-01",
+        },
+      }),
+      drama({
+        id: "dr_dddddddddd",
+        title: "月份待定剧",
+        schedule: { status: "upcoming", expectedMonth: "2027-01" },
+      }),
     ],
   };
 }
@@ -208,36 +134,46 @@ function renderHtml(element: React.ReactElement): string {
 }
 
 describe("F-02：重复剧名不得报 duplicate key", () => {
-  it("日历四区同名多行：同名行都渲染", () => {
-    calendarState.kind = "ready";
-    calendarState.data = calendarData();
-    const html = renderHtml(createElement(DramaCalendarSection));
-    // 刚开播区两条同名记录都在（修 key 不能顺手把重复行吞掉）。
-    expect(html.match(new RegExp(DUP_TITLE, "g"))?.length).toBeGreaterThanOrEqual(2);
+  it("日历各区同 IP 两季：两季都渲染", () => {
+    const html = renderHtml(
+      createElement(DramaCalendarSection, {
+        unified: { kind: "ready", data: unifiedData() },
+      }),
+    );
+    expect(html).toContain("早安，林思忆");
+    expect(html).toContain("早安，林思忆第二季");
+    expect(html).toContain("改档雷达");
     expect(html).toContain("刚开播");
+    expect(html).toContain("延期未播");
   });
 
-  it("榜单同 key 多行：两行都渲染", () => {
-    rankingsState.kind = "ready";
-    rankingsState.data = rankingData();
-    const html = renderHtml(createElement(DramaRankingsSection));
-    // 每行标题在链接文本与 title 属性各出现一次；锚文本出现两次 = 两行都在。
-    expect(html.match(new RegExp(`>${DUP_TITLE}</a>`, "g"))?.length).toBe(2);
+  it("榜单同 IP 两季：S1 行渲染，续季互链指向 S2", () => {
+    const html = renderHtml(
+      createElement(DramaRankingsSection, {
+        unified: { kind: "ready", data: unifiedData() },
+        onSequelNavigate: () => {},
+      }),
+    );
+    expect(html).toContain("早安，林思忆");
+    expect(html).toContain("同系列");
+    expect(html).toContain("#drama-dr_bbbbbbbbbb");
   });
 
-  it("key 唯一性源码锁：日历/榜单/相关剧不得再用裸剧名（或裸归一化键）作 key", () => {
+  it("key 唯一性源码锁：榜单/日历/热门剧的 key 一律取自 dr_ id，不得再用裸剧名（或裸归一化键）作 key", () => {
     const calendar = read("src/components/drama-calendar-section.tsx");
     expect(calendar).not.toContain("key={item.title}");
     expect(calendar).not.toContain("key={i.title}");
-    expect(calendar).toContain("key={`${item.title}-${idx}`}");
+    expect(calendar).not.toContain("key={`${item.title}");
+    expect(calendar).not.toContain("key={`${i.title}");
+    expect(calendar).toContain("key={drama.id}");
     const rankings = read("src/components/drama-rankings-section.tsx");
     expect(rankings).not.toContain("key={entry.key}");
-    expect(rankings).toContain("key={`${entry.key}-${entry.rank}`}");
+    expect(rankings).not.toContain("key={`${entry.key}");
+    expect(rankings).toContain("key={drama.id}");
     const content = read("src/components/drama-content.tsx");
-    expect(content).not.toContain("key={`${r.label}-${r.title}`}");
-    expect(content).not.toContain("key={`cal-${c.title}`}");
-    expect(content).toContain("key={`${r.label}-${r.title}-${idx}`}");
-    expect(content).toContain("key={`cal-${c.title}-${idx}`}");
+    expect(content).not.toContain("key={`${r.label}-${r.title}");
+    expect(content).not.toContain("key={`cal-${c.title}");
+    expect(content).toContain("key={drama.id}");
   });
 });
 

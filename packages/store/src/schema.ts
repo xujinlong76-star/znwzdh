@@ -136,22 +136,28 @@ export const tags = sqliteTable("tags", {
 
 export const tagAliases = sqliteTable("tag_aliases", {
   alias: text("alias").primaryKey(),
-  tagId: text("tag_id").notNull().references(() => tags.id, { onDelete: "cascade" }),
+  // 无真实 FK（手写 DDL 无 REFERENCES）：删标签的级联由仓储手写清理，
+  // 完整性由 purge-completeness-guard.test.ts 钉住。勿在此声明 references
+  // cascade —— 声明无 DDL 背书只会给人虚假安全感（2026-12-03 纠偏）。
+  tagId: text("tag_id").notNull(),
   createdAt: integer("created_at").notNull().$defaultFn(now),
 }, (t) => [
   index("tag_aliases_tag_idx").on(t.tagId),
 ]);
 
+// 站点关联表均无真实 FK（手写 DDL 无 REFERENCES sites）：删站级联由
+// purgeSite 手写 DELETE 完成，完整性由 purge-completeness-guard.test.ts
+// 的 schema 驱动守卫钉住。勿声明 references cascade（2026-12-03 纠偏）。
 export const siteTags = sqliteTable("site_tags", {
-  siteId: text("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
-  tagId: text("tag_id").notNull().references(() => tags.id, { onDelete: "cascade" }),
+  siteId: text("site_id").notNull(),
+  tagId: text("tag_id").notNull(),
 }, (t) => [
   index("site_tags_site_idx").on(t.siteId),
   index("site_tags_tag_idx").on(t.tagId),
 ]);
 
 export const siteFacets = sqliteTable("site_facets", {
-  siteId: text("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  siteId: text("site_id").notNull(),
   facetKey: text("facet_key").notNull(),
   facetValue: text("facet_value").notNull(),
 }, (t) => [
@@ -162,7 +168,7 @@ export const siteFacets = sqliteTable("site_facets", {
 
 export const siteRelations = sqliteTable("site_relations", {
   id: text("id").primaryKey(),
-  sourceSiteId: text("source_site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  sourceSiteId: text("source_site_id").notNull(),
   targetSiteId: text("target_site_id"),
   targetTitle: text("target_title").notNull(),
   targetUrl: text("target_url").notNull(),
@@ -192,8 +198,8 @@ export const collections = sqliteTable("collections", {
 }, (t) => [uniqueIndex("collections_slug_idx").on(t.slug)]);
 
 export const collectionItems = sqliteTable("collection_items", {
-  collectionId: text("collection_id").notNull().references(() => collections.id, { onDelete: "cascade" }),
-  siteId: text("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  collectionId: text("collection_id").notNull(),
+  siteId: text("site_id").notNull(),
   sort: integer("sort").notNull().default(0),
   note: text("note"),
 }, (t) => [index("collection_items_col_idx").on(t.collectionId)]);
@@ -741,6 +747,15 @@ export const plugins = sqliteTable("plugins", {
   /** 双轨制 (Shadow Release)：在售版本继续服务，新版本在待审中暂存 */
   pendingVersion: text("pending_version"),
   pendingManifest: text("pending_manifest"),
+  /** 驳回快照（B6 撤销驳回）：reject 时把被驳回的版本/状态原样存下，
+   * undo 时据此恢复；无待撤销驳回时全为 NULL。rejectedManifest 只存
+   * 内部快照，永不进公共序列化（publicPlugin 剥离）。 */
+  rejectedVersion: text("rejected_version"),
+  rejectedManifest: text("rejected_manifest"),
+  rejectedChangelog: text("rejected_changelog"),
+  rejectedPrevStatus: text("rejected_prev_status"),
+  rejectedAt: integer("rejected_at"),
+  rejectedNote: text("rejected_note"),
   /** 认证作者标记（仅管理员或受信任发布者可赋权） */
   authorVerified: integer("author_verified", { mode: "boolean" }).notNull().default(false),
   /** 衍生自哪个插件（Remix 来源） */

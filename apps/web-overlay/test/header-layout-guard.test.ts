@@ -47,13 +47,20 @@ describe('navigation-toolbar：顶栏 Flex 布局', () => {
     expect(src).not.toContain('max-w-md sm:max-w-xl')
   })
 
-  it('顶栏行 <640 单行、640–1024 允许换行、工具组按宽度预算收紧 gap（P0-6）', () => {
+  it('顶栏行 <640 工具行独占一行、640–1024 允许换行、工具组按宽度预算收紧 gap（2026-12-04 修订 P0-6）', () => {
     // 历史：md:flex-nowrap 在 768px 档会把「搜索 260px + 按钮簇 388px」硬塞进
     // 768-48px 的可用宽里，整行顶出文档（实测 scrollWidth 940 > 768），故 <1024 曾允许换行。
     // 同行设计 P0-6（2026-12-02）改单行预算：<640 顶栏恒 h-14 flex-nowrap，
-    // 搜索为图标钮（展开时工具钮让位），宽度账：品牌≤76 + 图标钮 40 + 展示钮 44 +
-    // 工具钮 5×44 + 间距 ≤366px 内容宽，不顶出；640–1024 仍 flex-wrap 兜底，≥1024 nowrap。
-    expect(src).toContain('h-14 flex-nowrap');
+    // 搜索为图标钮（展开时工具钮让位）。但 P0-6 的宽度账按「工具钮 5×44」算，
+    // 实际工具簇是 7 钮（M-02 热榜为第 7 钮）：7×44+6×2=320 与品牌/搜索/展示钮
+    // 同行必然顶出 366px 内容宽，P0-6 靠簇内横滑兜底——2026-12-04 CI 实测
+    // 390px 下字号/外观/DIY 三钮右缘 412/458/504 全部出视口，responsive-matrix
+    // 与 toolbar-360-overflow 两道真机守卫判红（横滑可达 ≠ 首屏可见，关键钮被顶出
+    // 视口就是裁切）。修订：<640 顶栏 flex-wrap、工具行 max-sm:w-full 独占第二行，
+    // 行宽 320 ≤ 336（360 档内容宽）全可见，44px 触控目标不变；搜索展开时工具行
+    // 让位（max-sm:hidden）单行搜索不变。640–1024 仍 flex-wrap 兜底，≥1024 nowrap。
+    expect(src).toContain('min-h-14 flex-wrap');
+    expect(src).toContain('max-sm:w-full');
     expect(src).toContain('sm:flex-wrap');
     expect(src).toContain('sm:gap-y-1');
     // 承重断言原样保留：只有 >=1024 才 nowrap（640–1024 允许换行）。
@@ -64,21 +71,35 @@ describe('navigation-toolbar：顶栏 Flex 布局', () => {
 
   it('右侧工具组 shrink-0 且带 data-testid 供 e2e 稳定测量', () => {
     expect(src).toContain('data-testid="nav-toolbar-actions"')
-    // P0-6 复测修正（2026-12-02）：实测工具簇 7 钮 ×44 = 320px，与品牌/搜索/展示钮
-    // 同行顶出 390 视口（scrollWidth 504）。移动端改为簇内横滑（flex-1 min-w-0 +
-    // overflow-x-auto）+ 菜单钮 order-first 恒可见；sm 起恢复 shrink-0 右对齐。
-    // 断言意图不变：工具组不被裁剪吃掉按钮（横滑可达 ≠ overflow-hidden 裁剪）。
-    // F2（2026-12-02）断言随新结构改写：工具簇拆为 relative 包装（sm:shrink-0）+
-    // 滚动容器（sm:flex-wrap），渐隐层在包装内、pointer-events-none 不挡点击；
-    // sm 起 shrink-0 + flex-wrap 的承重语义不变，只是分属两层元素。
+    // 2026-12-04 修订：P0-6 的簇内横滑（overflow-x-auto + 边缘渐隐）把字号/外观/DIY
+    // 顶出 390 视口，真机守卫判红。现移动端工具行独占一行（max-sm:w-full），
+    // 7 钮 320px ≤ 336px（360 档）全在视口内，无滚动即无渐隐需求——渐隐层与
+    // scroll 监听一并移除，断言随新结构改写：不许再出现横滑兜底，菜单钮仍
+    // order-first 恒在行首。sm 起 shrink-0 + flex-wrap 的承重语义不变。
     expect(src).toContain('sm:shrink-0')
     expect(src).toContain('sm:flex-wrap')
-    expect(src).toContain('max-sm:overflow-x-auto')
+    expect(src).toContain('max-sm:w-full')
     expect(src).toContain('max-sm:order-first')
-    expect(src).toContain('data-testid="toolbar-cluster-fade-right"')
-    expect(src).toContain('pointer-events-none absolute inset-y-0 right-0')
+    expect(src).not.toContain('max-sm:overflow-x-auto')
+    expect(src).not.toContain('toolbar-cluster-fade')
     // 旧实现曾用 basis-full + overflow-hidden 裁剪，会静默吃掉按钮
     expect(src).not.toContain('basis-full max-w-none md:basis-auto overflow-hidden')
+  })
+
+  it('聚焦事件展开移动搜索行（390 ⌘K 不静默失灵，2026-12-05）', () => {
+    // 根因：navhub:focus-search 只让 LazySearchPalette/SearchPalette 挂载并聚焦，
+    // 但 <640 时搜索容器是 hidden sm:block，mobileSearchOpen 不展开则输入框
+    // 挂在 display:none 祖先里——不可见且 focus() 无效，⌘K 与「/」在窄视口
+    // 静默失灵（电脑整片量测 search mobile-narrow 6 条两轮同败，探针实证
+    // input count=1 visible=false focused=false）。修复：工具栏监听同一事件
+    // 并展开移动搜索行；桌面端该状态只影响 max-sm 类名，无副作用。
+    // 文件内有两处同名监听（LazySearchPalette 挂载面板 + 工具栏展开行），
+    // 锚定最后一处（工具栏）才锁得住展开行为。
+    const i = src.lastIndexOf("addEventListener('navhub:focus-search'")
+    expect(i, '工具栏缺少 focus-search 监听').toBeGreaterThanOrEqual(0)
+    const win = src.slice(Math.max(0, i - 600), i + 600)
+    expect(win).toContain('setMobileSearchOpen(true)')
+    expect(src).toContain("removeEventListener('navhub:focus-search'")
   })
 
   it('「今日中心」行内小窗入口（U-155 设计；取代 2026-11-21 菜单项形态）', () => {
@@ -134,7 +155,7 @@ describe('search-palette：搜索框 Flex 内布局', () => {
   // 订正（2026-11-20 复核阻塞项 ②）：1280px 档徽章 91px 会把输入框压到只剩
   // 18px，xl 改 min-[1536px]，<1536px 隐藏；触屏降噪（pointer-coarse:hidden）本身不丢。
   it('Ctrl+K 徽章 <1536px 隐藏（min-[1536px]:flex），窄档不再顶出输入框', () => {
-    const kbd = windowAround(src, '呼出超级搜索', 1200, 200)
+    const kbd = windowAround(src, '呼出超级搜索（点击打开）', 1200, 200)
     expect(kbd).toContain('min-[1536px]:flex min-[1536px]:pointer-coarse:hidden')
     expect(kbd).not.toContain('sm:flex sm:pointer-coarse:hidden')
   })

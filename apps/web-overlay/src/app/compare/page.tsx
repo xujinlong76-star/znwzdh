@@ -43,7 +43,9 @@ const SnapshotPanel = dynamic(
 // 横向对比页主体：校验站点 id，匿名用户显示登录墙
 function ComparePageBody() {
   const searchParams = useSearchParams()
-  const siteIds = parseCompareSiteIds(searchParams.get('siteIds'))
+  // Next 16 类型：useSearchParams() 可能返回 null（无 Suspense 边界的静态渲染），
+  // parseCompareSiteIds 本就接受 string | null | undefined，用 ?. 承接即可。
+  const siteIds = parseCompareSiteIds(searchParams?.get('siteIds'))
   const validated = validateCompareSiteIds(siteIds)
   // F-10：身份未就绪前不下结论（登录用户在会话同步完成前不闪登录墙）；
   // 就绪后仍匿名则直接亮登录墙，不挂载 CompareView、不发 /api/compare。

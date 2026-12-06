@@ -497,3 +497,23 @@ describe("R44 GitHub OAuth 接线（有凭证）", () => {
     }
   });
 });
+
+describe("R31 Origin 校验（gate1 集成补记：回环放行、远端仍拦）", () => {
+  it("远端 Origin 写请求 → 403；回环 Origin 不被 R31 拦（落到业务层）", async () => {
+    const remote = await post(
+      "/api/auth/sign-in/email",
+      { email: "r31@example.com", password: "R31-Pass-123456" },
+      { Origin: "https://evil.example.com" },
+    );
+    expect(remote.status).toBe(403);
+    expect(((await remote.json()) as { error?: string }).error).toContain("Origin");
+
+    const loopback = await post(
+      "/api/auth/sign-in/email",
+      { email: "r31@example.com", password: "R31-Pass-123456" },
+      { Origin: "http://localhost:3000" },
+    );
+    // 回环源通过 R31 与 better-auth origin 校验，落到凭据层：用户不存在 → 401
+    expect(loopback.status).toBe(401);
+  });
+});

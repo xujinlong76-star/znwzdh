@@ -838,6 +838,16 @@ async savedPluginEmbeddings(filter?: {
     return maintenanceRepo.checkpointWal(this, mode);
   }
 
+  /** 物理一致性快照（VACUUM INTO）；失败抛错，不假报成功。 */
+  async createSqliteSnapshot(targetPath: string): Promise<{ tookMs: number }> {
+    return maintenanceRepo.createSqliteSnapshot(this, targetPath);
+  }
+
+  /** 只读体检一份快照文件：integrity_check + 表计数（备份登记与恢复演练共用）。 */
+  async inspectSqliteSnapshot(snapshotPath: string): Promise<maintenanceRepo.SqliteSnapshotInspection> {
+    return maintenanceRepo.inspectSqliteSnapshot(snapshotPath);
+  }
+
 
   /* ------------------------- 总览仪表盘 ------------------------- */
 
@@ -1673,6 +1683,11 @@ async revokeAllSessions(userId: string): Promise<number> {
     return usersRepo.createUserWithPassword(this, input);
   }
 
+  /** E2E/dev 播种专用特权建号（绕保留名/保留域校验，邮箱预验证）；调用方须已做 env 门控。 */
+  async seedPrivilegedUser(input: { username: string; email: string; password: string }) {
+    return usersRepo.seedPrivilegedUser(this, input);
+  }
+
   /** 校验口令登录；返回 null = 用户不存在或密码错误（不区分，防账号枚举） */
   async verifyUserPassword(identifier: string, password: string): Promise<UserRecord | null> {
     return usersRepo.verifyUserPassword(this, identifier, password);
@@ -2475,6 +2490,11 @@ async revokeAllSessions(userId: string): Promise<number> {
     return pluginsRepo.reviewPlugin(this, slug, action, note, actor);
   }
 
+  /** 撤销一次驳回（B6）：按 rejected_* 快照恢复驳回前状态；无快照/已失效时抛错（路由转 409） */
+  async undoPluginReject(slug: string, actor?: pluginsRepo.PluginActor): Promise<pluginsRepo.PluginRecord> {
+    return pluginsRepo.undoPluginReject(this, slug, actor);
+  }
+
   /** 已上架插件复审：只刷新审核结论，不改变 published 状态 */
   async recordPluginAuditNote(slug: string, note: string | null, at?: number): Promise<pluginsRepo.PluginRecord> {
     return pluginsRepo.recordPluginAuditNote(this, slug, note, at);
@@ -2589,7 +2609,7 @@ async revokeAllSessions(userId: string): Promise<number> {
     identity: string,
     input: { rating: number; title?: string | null; content?: string | null },
     actor?: pluginsRepo.PluginActor,
-  ): Promise<pluginsRepo.PluginReviewRecord> {
+  ): Promise<{ review: pluginsRepo.PluginReviewRecord; created: boolean }> {
     return pluginsRepo.createPluginReview(this, slug, identity, input, actor);
   }
 

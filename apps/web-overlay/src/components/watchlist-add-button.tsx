@@ -18,6 +18,7 @@ import { useWatchlist } from '@/hooks/useWatchlist'
 import { useOverlayBehavior } from '@/components/ui/overlay'
 import {
   cadenceLabel,
+  RESERVED_PLATFORM_TITLE,
   type WatchCadence,
   type WatchPlatformRef,
   type WatchPriority,
@@ -136,12 +137,12 @@ export function WatchlistFields({
             : '到更新日我们会在追剧清单里提醒你 —— 节奏是你标注的，平台临时改档时提醒可能不准。'}
         </p>
       </fieldset>
-      <label className="flex cursor-pointer items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
+      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
         <input
           type="checkbox"
           checked={draft.priority === 'high'}
           onChange={(e) => onChange({ ...draft, priority: e.target.checked ? 'high' : 'normal' })}
-          className="h-4 w-4 accent-rose-500"
+          className="h-6 w-6 accent-rose-500"
         />
         想先看这部（在清单里排前面）
       </label>
@@ -160,12 +161,32 @@ export function WatchlistAddButton({
   platform,
   defaultTitle,
   variant = 'light',
+  reserved = false,
+  disabled = false,
+  dramaId,
 }: {
-  platform: WatchPlatformRef
+  /**
+   * 平台态必填；预约态（reserved）不传——榜单/日历剧没有平台信息，
+   * 走预约态（键 reserved::归一化剧名，平台待确认），不编平台。
+   */
+  platform?: WatchPlatformRef
   /** 剧目卡预填的剧名：点了直接是这部剧，用户仍可改；不传就是空表单 */
   defaultTitle?: string
   /** dark = 首页短剧影院的深色卡面；light = 普通页面 */
   variant?: 'dark' | 'light'
+  /**
+   * 预约态（2026-11-30 短剧重构 P1-2）：榜单行没有平台信息时用预约态加入，
+   * 与开播日历的“预约追剧”同一口径（useWatchlist.addReserved），
+   * 开播后平台确认了再由平台加入升级，不生成第二条。
+   */
+  reserved?: boolean
+  /** 调用方置灰：已在追的剧不再重复加（榜单行“在追”时置灰）。 */
+  disabled?: boolean
+  /**
+   * P1-7：统一 JSON 的 dr_ 哈希 id。给了就用 dr_ 作新条目的键（新写入
+   * 只认 dr_ id）；不给沿用旧键口径（平台键 / reserved:: 键）。
+   */
+  dramaId?: string
 }) {
   const watchlist = useWatchlist()
   const [open, setOpen] = useState(false)
@@ -179,23 +200,41 @@ export function WatchlistAddButton({
   const titleRef = useRef<HTMLInputElement | null>(null)
   // 关闭加入追剧清单弹窗
   const close = () => setOpen(false)
+  const platformTitle = reserved ? RESERVED_PLATFORM_TITLE : (platform?.title ?? '')
+  const idPrefix = reserved ? 'watch-add-reserved' : `watch-add-${platform?.siteId ?? 'unknown'}`
   // 统一浮层行为层：初始焦点（标题框）、Esc 关闭、Tab 圈养、关闭还原焦点
   const { containerProps, scrimProps } = useOverlayBehavior({
     open,
     onClose: close,
-    ariaLabel: `加入追剧清单（${platform.title}）`,
+    ariaLabel: reserved ? `预约追剧（${platformTitle}）` : `加入追剧清单（${platformTitle}）`,
     initialFocusRef: titleRef,
   })
 
-  const existing = title.trim() ? watchlist.findByPlatformAndTitle(platform.siteId, title) : undefined
+  const existing = title.trim()
+    ? reserved
+      ? watchlist.findByTitle(title)
+      : platform
+        ? watchlist.findByPlatformAndTitle(platform.siteId, title)
+        : undefined
+    : undefined
 
   // 提交：把当前表单加入追剧清单
   const submit = () => {
+    if (reserved) {
+      const entry = watchlist.addReserved(title, undefined, dramaId)
+      if (entry) {
+        setAdded(entry.title)
+        setOpen(false)
+      }
+      return
+    }
+    if (!platform) return
     const entry = watchlist.add(platform, {
       title,
       episode: fields.episode,
       cadence: fields.cadence,
       priority: fields.priority,
+      dramaId,
     })
     if (entry) {
       setAdded(entry.title)
@@ -211,8 +250,8 @@ export function WatchlistAddButton({
           setAdded(null)
           setOpen(true)
         }}
-        disabled={Boolean(watchlist.storageBlocked)}
-        title={watchlist.storageBlocked ?? `把在${platform.title}追的剧加进追剧清单`}
+        disabled={disabled || Boolean(watchlist.storageBlocked)}
+        title={disabled ? '已在追剧清单里' : (watchlist.storageBlocked ?? (reserved ? '先按剧名预约追剧，平台待确认' : `把在${platformTitle}追的剧加进追剧清单`))}
         className={
           variant === 'dark'
             ? 'inline-flex shrink-0 items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-zinc-100 transition-colors hover:bg-white/20 disabled:opacity-50'
@@ -238,9 +277,11 @@ export function WatchlistAddButton({
           <div {...containerProps} className="relative w-full max-w-md rounded-2xl bg-white p-4 shadow-2xl dark:bg-zinc-900 dark:text-zinc-100">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-base font-bold">在{platform.title}追剧</h3>
+                <h3 className="text-base font-bold">{reserved ? `预约追剧（${platformTitle}）` : `在${platformTitle}追剧`}</h3>
                 <p className="mt-0.5 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
-                  追剧和收藏不一样：收藏是先存着，追剧是记着看到第几集、到更新日提醒你。
+                  {reserved
+                    ? '这部剧还没确认在哪个平台播，先按剧名预约着，开播后平台确认了再补。'
+                    : '追剧和收藏不一样：收藏是先存着，追剧是记着看到第几集、到更新日提醒你。'}
                 </p>
               </div>
               <button
@@ -254,12 +295,12 @@ export function WatchlistAddButton({
             </div>
             <div className="mt-3 space-y-3">
               <div>
-                <label htmlFor={`watch-add-title-${platform.siteId}`} className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                <label htmlFor={`${idPrefix}-title`} className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                   剧名（必填）
                 </label>
                 <input
                   ref={titleRef}
-                  id={`watch-add-title-${platform.siteId}`}
+                  id={`${idPrefix}-title`}
                   type="text"
                   value={title}
                   maxLength={80}
@@ -273,7 +314,9 @@ export function WatchlistAddButton({
                   </p>
                 )}
               </div>
-              <WatchlistFields draft={fields} onChange={setFields} idPrefix={`watch-add-${platform.siteId}`} />
+              {!reserved && (
+                <WatchlistFields draft={fields} onChange={setFields} idPrefix={idPrefix} />
+              )}
               {watchlist.storageBlocked && (
                 <p className="text-xs text-red-600 dark:text-red-400" role="alert">
                   {watchlist.storageBlocked}
@@ -293,7 +336,7 @@ export function WatchlistAddButton({
                   disabled={!title.trim() || Boolean(watchlist.storageBlocked)}
                   className="rounded-full bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-rose-700 disabled:opacity-50"
                 >
-                  {existing ? '更新标注' : '加入追剧清单'}
+                  {reserved ? '预约追剧' : existing ? '更新标注' : '加入追剧清单'}
                 </button>
               </div>
             </div>

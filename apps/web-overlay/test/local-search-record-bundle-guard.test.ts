@@ -70,3 +70,24 @@ describe('/sites 包体积：搜索记录走轻量模块', () => {
     expect(s).toContain('useLocalSearchRecorder(filterQuery, (matches ?? []).length)')
   })
 })
+
+describe('主搜索落历史接线（DS1204-A6）', () => {
+  it('/search 结果页挂记录岛（中枢失败时不记）', () => {
+    const s = overlayFile('src/app/search/search-results.tsx')
+    expect(s).toContain("import { SearchHistoryRecorder } from '@/components/search/search-history-recorder'")
+    expect(s).toContain('<SearchHistoryRecorder')
+    expect(s).toContain('enabled={result !== null && !failed}')
+  })
+
+  it('记录岛走 useLocalSearchRecorder 轻量链，不引 navhub-api', () => {
+    const s = overlayFile('src/components/search/search-history-recorder.tsx')
+    expect(s).toContain("import { useLocalSearchRecorder } from '@/lib/local-search-record'")
+    expect(s).not.toContain("from '@/lib/navhub-api'")
+  })
+
+  it('搜索面板选站时记录查询（与 reportClick 同点、安全闸之后）', () => {
+    const s = overlayFile('src/components/search-palette.tsx')
+    expect(s).toContain("import { recordLocalSearchHistory } from '@/lib/search-history-record'")
+    expect(s).toContain('void recordLocalSearchHistory(identity, query, hits.length)')
+  })
+})

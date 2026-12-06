@@ -207,7 +207,7 @@ export default function AdminAuditPage() {
                             event.stopPropagation()
                             toggleExpanded(it.id)
                           }}
-                          className="flex w-full items-center gap-1.5 rounded text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="flex min-h-9 w-full items-center gap-1.5 rounded py-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <ChevronDown
                             className={`h-3.5 w-3.5 shrink-0 transition-transform ${expanded === it.id ? 'rotate-180' : ''}`}

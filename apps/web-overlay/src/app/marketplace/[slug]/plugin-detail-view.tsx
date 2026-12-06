@@ -28,9 +28,9 @@ import {
 import { pluginKindLabel, PLUGIN_MANIFEST_FILE_SUFFIX, checkPluginCompat, NAVHUB_APP_VERSION, resolvePluginDescription } from '@/lib/plugins/plugin-manifest'
 import { auditLevelToneClasses } from '@/lib/plugins/audit-report-view'
 import { resolveInstallAction } from '@/lib/plugins/install-state'
-import type { DetailTab } from './detail-shared'
+import { DETAIL_TABS, sumBundleDetailItems, type DetailTab } from './detail-shared'
+import { PluginDetailHeader } from './detail-header'
 
-const DETAIL_TABS: DetailTab[] = ['preview', 'diff', 'impact', 'raw', 'history', 'reviews']
 // P2-5：tab 面板与弹窗只在客户端按需加载，不进首屏 chunk（占位定高防 CLS）
 const DetailTabPanels = dynamic(() => import('./detail-tab-panels').then((m) => m.DetailTabPanels), {
   ssr: false, loading: () => <div aria-busy="true" className="h-64 rounded-2xl border border-border/40 bg-muted/20"><span className="sr-only">正在加载详情内容</span></div>,
@@ -58,7 +58,6 @@ import {
   Star,
   Download,
   Check,
-  Flag,
   FileJson,
   ExternalLink,
   ShieldCheck,
@@ -219,20 +218,8 @@ export default function PluginDetailView({
   // F4 组合包：任一成员失效即暂停安装（服务端同样 fail closed；卸载不受影响）
   const bundleBlocked = plugin?.kind === 'bundle' && plugin.bundleReady === false
 
-  // 组合包成员影响汇总（仅统计当前可用成员；失效成员单独在成员清单里标注）
-  const bundleTotals =
-    plugin?.kind === 'bundle'
-      ? (plugin.bundleItems ?? []).reduce(
-          (acc, item) => {
-            acc.sites += item.summary?.siteCount ?? 0
-            acc.categories += item.summary?.categoryCount ?? 0
-            acc.engines += item.summary?.engineCount ?? 0
-            acc.tokens += item.summary?.themeTokenCount ?? 0
-            return acc
-          },
-          { sites: 0, categories: 0, engines: 0, tokens: 0 },
-        )
-      : null
+  // 组合包成员影响汇总：纯派生逻辑位于 detail-shared，壳只保留视图状态
+  const bundleTotals = plugin?.kind === 'bundle' ? sumBundleDetailItems(plugin.bundleItems) : null
 
   // D4 分享深链：?install=1 落地即弹安装确认（尚未安装时；仅处理一次，
   // 避免星标等后续状态刷新触发重弹打扰）。
@@ -411,7 +398,7 @@ export default function PluginDetailView({
   if (loading) {
     return (
       <Container as="main" id="main-content">
-        <div className="py-10 space-y-6 animate-pulse">
+        <div className="min-h-[480px] py-10 space-y-6 animate-pulse">
           <div className="h-4 w-32 bg-muted/60 rounded-md" />
           <div className="h-32 bg-muted/30 rounded-3xl border border-border/40" />
           <div className="h-64 bg-muted/20 rounded-2xl border border-border/30" />
@@ -427,7 +414,7 @@ export default function PluginDetailView({
     if (notice) {
       return (
         <Container as="main" id="main-content">
-          <div className="py-10 space-y-6 max-w-2xl mx-auto">
+          <div className="min-h-[480px] py-10 space-y-6 max-w-2xl mx-auto">
             <HubDegradedNotice notice={notice} onRetry={() => void loadDetail()} />
             <p className="text-xs text-muted-foreground text-center leading-relaxed">
               未能加载插件详情，可能是网络或中枢服务问题；重试后仍失败请稍后再来。
@@ -447,11 +434,11 @@ export default function PluginDetailView({
     }
     return (
       <Container as="main" id="main-content">
-        <div className="py-16 text-center space-y-4 max-w-md mx-auto">
+        <div className="flex min-h-[480px] flex-col items-center justify-center py-16 text-center space-y-4 max-w-md mx-auto">
           <div className="w-14 h-14 rounded-2xl bg-muted/60 border border-border/40 flex items-center justify-center mx-auto text-muted-foreground">
             <Info className="w-7 h-7" />
           </div>
-          <h2 className="text-lg font-semibold text-foreground">插件未上架或不存在</h2>
+          <h1 className="text-lg font-semibold text-foreground">插件未上架或不存在</h1>
           <p className="text-xs text-muted-foreground leading-relaxed">
             该插件可能尚未通过管理员审核、已被作者下架，或链接已失效。
           </p>
@@ -479,27 +466,7 @@ export default function PluginDetailView({
   return (
     <Container as="main" id="main-content">
       <div className="py-6 sm:py-10 space-y-6">
-        {/* 面包屑与顶部返回 */}
-        <div className="flex items-center justify-between">
-          <Link
-            href="/marketplace"
-            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1 rounded-md bg-background/60 hover:bg-background border border-border/60"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>返回插件列表</span>
-          </Link>
-          <button
-            type="button"
-            onClick={() => setReportModalOpen(true)}
-            className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-amber-700 dark:hover:text-amber-400 transition-colors px-2 py-1"
-          >
-            <Flag className="w-3.5 h-3.5" />
-            <span>举报违规</span>
-          </button>
-        </div>
-
-        {/* 降级提示 */}
-        {notice && <HubDegradedNotice notice={notice} onRetry={loadDetail} />}
+        <PluginDetailHeader notice={notice} onRetry={loadDetail} onReport={() => setReportModalOpen(true)} />
 
         {/* 隔离体检警告（R4-4：隔离只由管理员人工决定，不再是系统自动熔断） */}
         {plugin.status === 'quarantined' && (

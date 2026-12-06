@@ -153,7 +153,7 @@ describe("POST /api/sites/auto · enrichFields 选择性应用", () => {
 
     expect(res.statusCode).toBe(400);
     const body = res.json();
-    expect(body.error).toContain("title");
+    expect(body.message).toContain("title");
     expect(body.appliedFields).toEqual(["description"]);
     expect(await ctx.repo.findSiteByUrl(`${HOST}/tools-c`)).toBeNull();
   });
@@ -218,7 +218,7 @@ describe("POST /api/sites · enrich:true 分支同样受 enrichFields 约束", (
     });
 
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toContain("title");
+    expect(res.json().message).toContain("title");
     expect(await ctx.repo.findSiteByUrl(`${HOST}/tools-h`)).toBeNull();
   });
 

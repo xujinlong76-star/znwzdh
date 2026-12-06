@@ -126,7 +126,7 @@ function SourceColumn({ source }: { source: HubHotlistSource }) {
           href={safeHref(source.homeUrl)}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+          className="inline-flex min-h-6 items-center gap-1 py-1 text-xs text-muted-foreground hover:text-foreground"
         >
           完整榜单 <ExternalLink className="h-3 w-3" aria-hidden />
         </a>
@@ -206,6 +206,9 @@ export default async function BriefPage() {
             { label: '每日简报', path: '/brief' },
           ]}
         />
+        {/* 页级 h1（DS1204-A2）：此前正常态只有面包屑与 h2 分节，读屏/SEO 无主标题；
+            降级态的标题相应降为 h2，保证单 h1。 */}
+        <h1 className="text-2xl font-bold tracking-tight">每日简报</h1>
 
         {/* 今日专注是简报的第一块内容：本机岛，挂载前渲染静态骨架（U-61，
             与终态同高不跳动）、SSR 不带用户数据。
@@ -232,7 +235,7 @@ export default async function BriefPage() {
         {!brief && !hotlist ? (
           <section className="rounded-xl border bg-card p-6 text-center">
             <Newspaper className="mx-auto mb-3 h-8 w-8 text-muted-foreground" aria-hidden />
-            <h1 className="mb-2 text-lg font-semibold">每日简报暂时不可用</h1>
+            <h2 className="mb-2 text-lg font-semibold">每日简报暂时不可用</h2>
             <p className="mx-auto max-w-md text-sm text-muted-foreground">
               简报服务未启动或网络不可达，今天的热榜与新收录暂时取不到。稍后再来，或先去
               <Link href="/hot" className="text-link hover:underline">站内热度榜</Link>
@@ -243,6 +246,7 @@ export default async function BriefPage() {
           <>
             {brief ? (
               <section aria-label="今日简报" className="rounded-2xl border bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-6">
+                <h1 className="sr-only">每日简报</h1>
                 <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1 font-medium text-foreground">
                     <Sparkles className="h-4 w-4 text-primary" aria-hidden /> 小猫猫每日简报
@@ -288,12 +292,12 @@ export default async function BriefPage() {
             ) : null}
 
             {brief && brief.newSites.length > 0 ? (
-              <section aria-label="站内新收录">
+              <section aria-label={brief.newSitesScope === 'today' ? '今日新收录' : '最近收录'}>
                 <div className="mb-3 flex items-baseline justify-between gap-2">
                   <h2 className="text-base font-semibold">
                     {brief.newSitesScope === 'today' ? '今日新收录' : '最近收录'}
                   </h2>
-                  <Link href="/hot?tab=new" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+                  <Link href="/hot?tab=new" className="inline-flex min-h-6 items-center gap-1 py-1 text-xs text-muted-foreground hover:text-foreground">
                     看新品榜 <ArrowRight className="h-3 w-3" aria-hidden />
                   </Link>
                 </div>

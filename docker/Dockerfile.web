@@ -24,7 +24,13 @@ COPY scripts ./scripts
 # 覆盖层清单是最终 apps/web 清单；先复制供依赖解析，vendor 时会再次从事实源恢复。
 COPY apps/web-overlay/package.json ./apps/web/package.json
 COPY packages/core/package.json ./packages/core/
-RUN pnpm install --frozen-lockfile --filter "./apps/web"
+# @navhub/core 的 exports 直指 ./src/index.ts（无 dist 构建步）：只放 package.json 时
+# 镜像内解析不到源码，next build 报 Can't resolve '@navhub/core'。源码须一并入镜像。
+COPY packages/core/src ./packages/core/src
+# --filter @navhub/core：web 的构建会经 tsconfig paths/exports 直接吃 core 源码，
+# core 自己的 deps（zod / pinyin-pro）须在 packages/core/node_modules 里可解析，
+# 只装 web 一档时 pnpm 不给 workspace 成员建 deps 链接，Turbopack 报 Can't resolve。
+RUN pnpm install --frozen-lockfile --filter "./apps/web" --filter "@navhub/core"
 
 # 2) 上游底座 + NavHub 覆盖层统一走 scripts/vendor-web.mjs。
 #    下载、缓存/重试、NavHub 自有文件保护、overlay 覆写与上游遗留修剪只有这一份实现；

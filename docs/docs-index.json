@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-05T06:18:44.639Z",
+  "generatedAt": "2026-12-06T13:28:28.646Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 164,
+    "docsMdDisk": 171,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
     "deliverablesMdReports": 20,
-    "scriptsCheckMjs": 57
+    "scriptsCheckMjs": 58
   },
   "notes": [
     "任务书给的 docs/ 87 份 = git 已跟踪口径（GIT_TRACKED_DOCS 常量，2026-11-06 git ls-files 实测）；本索引以磁盘全量为登记口径，逐份标注 tracked，不伪造 87。",
@@ -92,6 +92,12 @@
       "status": "current"
     },
     {
+      "path": "CATEGORY-AUDIT-2026-12-02.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "CI-BRANCH-PROTECTION.md",
       "tracked": true,
       "source": "git-tracked",
@@ -167,6 +173,24 @@
       "path": "GUI-TEST-REPORT-2026-10-27.md",
       "tracked": true,
       "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "ICON-DEEPDIVE-2026-12-02.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "ICON-DEEPDIVE3-2026-12-03.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "ICON-REPO-SYNC-2026-12-03.md",
+      "tracked": false,
+      "source": "disk-extra",
       "status": "historical"
     },
     {
@@ -249,6 +273,18 @@
     },
     {
       "path": "SILENT-CATCH-API-2026-11-15.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "SITE-CATEGORY-TREE-2026-12-02.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "SITE-DATA-QUALITY-2026-12-02.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -507,6 +543,12 @@
     },
     {
       "path": "adr/0012-auth-stack-migration-nextauth-to-better-auth.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "adr/0013-open-mode-scope-grant.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -1102,6 +1144,10 @@
       {
         "file": "check-bundle-budget.mjs",
         "purpose": "首屏 JS 预算：从构建产物静态统计路由初始 chunk（扣除异步 chunk / polyfills）"
+      },
+      {
+        "file": "check-dom-budget.mjs",
+        "purpose": "DOM 节点预算：预渲染产物元素数逐路由上限 + 活档量首页初始 DOM 与展开单帧新增卡数（防一次全量挂载长任务回归）"
       },
       {
         "file": "check-public-asset-size.mjs",

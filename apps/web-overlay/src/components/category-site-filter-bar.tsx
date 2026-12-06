@@ -216,7 +216,7 @@ export function CategorySiteFilterBar({
             type="button"
             onClick={() => handleTagClick(tag)}
             className={cn(
-              'px-2 py-0.5 rounded-md text-[11px] shrink-0 transition-colors cursor-pointer flex items-center gap-1 border',
+              'inline-flex min-h-11 items-center px-3 py-0.5 rounded-md text-[11px] shrink-0 transition-colors cursor-pointer gap-1 border',
               isSelected
                 ? 'bg-primary text-primary-foreground border-primary font-medium shadow-2xs'
                 : 'bg-muted/40 text-muted-foreground hover:text-foreground border-border/60 hover:bg-muted'

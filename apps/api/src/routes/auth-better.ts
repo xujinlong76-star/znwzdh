@@ -1,43 +1,40 @@
 /**
  * better-auth HTTP 宿主路由（ADR-0012 P2 段二）。
  *
- * 做成独立 Node HTTP handler 工厂（不绑 Fastify），便于：
- *  - 端点实测用真 node:http server（非 mock）；
- *  - Fastify 集成时用已解析的 req.body 组装 Fetch Request 走 handleFetch
- *   （不用 reply.hijack + toNodeHandler：Fastify 的 JSON 解析器已在路由前
- *    消费请求体，raw 流是空的，全部 POST 端点会 400，见 authBetterRoutes）。
+ * 核心做成 Web Request→Response 纯函数（handleWeb），两个适配器共用：
+ *  - node:http 适配器（handle）：端点实测用真 node:http server（非 mock）；
+ *  - Fastify 适配器：用 buffer 内容解析器保住原始请求体后构造 Request。
+ *
+ * DS1204-A0（P0）：此前 Fastify 集成直接把 req.raw 交给 toNodeHandler，
+ * 但 Fastify 的默认 JSON 解析器在 handler 运行前已消费请求流，better-auth
+ * 读到空 body → 所有认证 POST（sign-in/sign-up/sign-out）恒 400
+ * 「[body] expected object, received undefined」，真实栈上登录不可能成功。
+ * node:http 实测绕过了 Fastify 解析层，所以旧测试全绿也测不出。
+ * 修法：核心改走 auth.handler(Request)，Fastify 侧以 parseAs:'buffer'
+ * 解析器把原始字节交给 handler 构造 Request，流不再被吞。
  *
  * 路径分派（对 Web 透明转发的契约）：
  *  - /api/auth/*         → better-auth 原生 handler（sign-up / sign-in / get-session / sign-out）
+ *  - /api/auth/providers → 本仓登录方式探测（DS1204-A1）
  *  - /api/auth-nh/session → 本仓会话读取端点：返回治理字段，fail-closed
  *
- * Set-Cookie 保真：better-auth 原生 handler 直接写 res，属性（__Secure- 前缀 /
- * SameSite / Domain / HttpOnly / Path / Max-Age）由 better-auth 依据 secret 与 baseURL
- * 生成，本层不做任何重写；Web 侧转发只透传 Set-Cookie 原文。
+ * Set-Cookie 保真：Response 的 set-cookie 用 getSetCookie() 取原始数组
+ * 逐条写出，属性（__Secure- 前缀 / SameSite / Domain / HttpOnly / Path /
+ * Max-Age）由 better-auth 依据 secret 与 baseURL 生成，本层不做重写；
+ * Web 侧转发只透传 Set-Cookie 原文。
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { toNodeHandler } from "better-auth/node";
+import { fromNodeHeaders } from "better-auth/node";
 import type { AppContext } from "../context.ts";
-import {
-  assertSchemaReady,
-  createBetterAuth,
-  githubOAuthConfig,
-  readSessionGovernance,
-  type SessionGovernance,
-} from "../auth-better.ts";
+import { assertSchemaReady, createBetterAuth, githubOAuthConfigured, readSessionGovernance, type SessionGovernance } from "../auth-better.ts";
+import { ensureE2eAdminSeeded } from "../admin-seed.ts";
 
 export interface AuthHttpHandler {
   /** 处理一个 Node HTTP 请求；返回 true 表示路径已被本 handler 消费。 */
   handle(req: IncomingMessage, res: ServerResponse): Promise<boolean>;
-  /**
-   * Fetch 形态入口（供 Fastify 侧用）：better-auth 的 fetch handler 直接收
-   * Request / 回 Response。Fastify 已在路由前消费并解析了请求体，`req.body`
-   * 是解析后的对象；直接把耗尽的 raw 流交给 toNodeHandler 会读到空体，
-   * 全部 POST 端点 400 VALIDATION_ERROR（2026-12-05 实测：原生 node:http
-   * 走 handle 时 sign-in 200，同一请求走 Fastify hijack 时 400）。
-   */
-  handleFetch(request: Request): Promise<Response | null>;
+  /** Web Request 入口；返回 null 表示路径不归本 handler（调用方自行 404）。 */
+  handleWeb(request: Request): Promise<Response | null>;
   /** 会话读取的纯函数入口（供 Fastify 侧复用，不必绕 HTTP）。 */
   readSessionFromHeaders(headers: Headers, tokenSubject: string | null | undefined): Promise<SessionGovernance | null>;
 }
@@ -52,27 +49,21 @@ function jsonResponse(code: number, body: unknown): Response {
   });
 }
 
-// 写 JSON 响应：已结束的响应直接返回
-function json(res: ServerResponse, code: number, body: unknown): void {
-  if (res.writableEnded) return;
-  const text = JSON.stringify(body);
-  res.writeHead(code, {
-    "Content-Type": "application/json; charset=utf-8",
-    "Content-Length": Buffer.byteLength(text),
-  });
-  res.end(text);
-}
-
 /**
  * 构造 auth HTTP handler（异步：先核对数据库四表 + 三列就绪，再构造实例）。
  */
 export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHandler> {
   await assertSchemaReady(ctx.repo);
   const host = createBetterAuth(ctx);
-  const native = toNodeHandler(host.auth);
   // R44：providers 探针的答案在启动时与 better-auth 选项同一时刻固化——
   // 运行时 env 再变也不应让探针与实际接线漂移。
-  const githubConfigured = githubOAuthConfig() !== null;
+  const githubConfigured = githubOAuthConfigured();
+  // E2E/dev 专用 admin 播种（env 门控，生产默认关；见 admin-seed.ts 安全边界）。
+  // 显式开启时播种失败抛错，让 E2E 启动期 loud-fail 而非逐条超时。
+  const seed = await ensureE2eAdminSeeded(ctx, host);
+  if (seed.seeded) {
+    console.info("[navhub-auth] E2E admin 已播种（NAVHUB_E2E_ADMIN_SEED=1）");
+  }
 
 // 从请求头读会话：cookie 换 better-auth 会话，再校验治理字段，失败返回 null
   async function readSessionFromHeaders(
@@ -98,23 +89,55 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
     }
   }
 
-  async function handleFetch(request: Request): Promise<Response | null> {
+  async function handleWeb(request: Request): Promise<Response | null> {
     const url = new URL(request.url);
-    if (url.pathname === PROVIDERS_PATH) {
-      // 与 node handle 的 providers 分支同一答案（启动时固化的 githubConfigured）。
-      if (request.method !== "GET") return jsonResponse(405, { error: "Method Not Allowed" });
-      return jsonResponse(200, githubConfigured ? { credentials: true, github: true } : { credentials: true });
-    }
     if (url.pathname === SESSION_PATH) {
-      if (request.method !== "GET") return jsonResponse(405, { error: "Method Not Allowed" });
+      // 会话读取：GET；token subject 从 X-Navhub-Subject 头取（Web 侧签名网关注入），
+      // 无 cookie / 验签失败 / 字段缺失 / 串号一律 null（fail-closed，HTTP 401）。
+      if (request.method !== "GET") {
+        return jsonResponse(405, { error: "Method Not Allowed" });
+      }
+      const headers = new Headers();
+      const cookie = request.headers.get("cookie");
+      if (cookie) headers.set("cookie", cookie);
       const subject = request.headers.get("x-navhub-subject");
       const tokenSubject = subject && subject.length > 0 ? subject : null;
-      const gov = await readSessionFromHeaders(request.headers, tokenSubject);
-      if (!gov) return jsonResponse(401, { error: "未授权：无有效会话或身份不匹配" });
-      return jsonResponse(200, gov);
+      const gov = await readSessionFromHeaders(headers, tokenSubject);
+      if (!gov) {
+        return jsonResponse(401, { error: "未授权：无有效会话或身份不匹配" });
+      }
+      // provider 供 Web 侧 canonicalUserId 收敛身份（better-auth 邮箱用户
+      // provider_id='credential'；缺省时 Web 会误加 github: 前缀致吊销核对串号）。
+      let provider: string | null = null;
+      try {
+        const rows = await ctx.repo.raw(
+          "SELECT provider_id FROM account WHERE user_id = ? ORDER BY created_at ASC LIMIT 1",
+          [gov.userId],
+        );
+        const pid = rows[0]?.provider_id;
+        provider = typeof pid === "string" && pid.length > 0 ? pid : null;
+      } catch {
+        provider = null;
+      }
+      return jsonResponse(200, { ...gov, provider });
+    }
+    if (url.pathname === PROVIDERS_PATH) {
+      // 登录页探测可用登录方式（DS1204-A1）。此路径是 next-auth 时代的契约，
+      // better-auth 无对应端点、恒 404，致 GitHub 入口永远显示「未配置」。
+      // 这里按与 socialProviders 挂载同一判定（githubOAuthConfigured）返回，
+      // 形状保持 next-auth 的「provider id 为键」口径，登录页零改动。
+      if (request.method !== "GET") {
+        return jsonResponse(405, { error: "Method Not Allowed" });
+      }
+      return jsonResponse(200, {
+        credentials: { id: "credentials", name: "Credentials", type: "credentials" },
+        ...(githubConfigured
+          ? { github: { id: "github", name: "GitHub", type: "oauth" } }
+          : {}),
+      });
     }
     if (url.pathname.startsWith("/api/auth/")) {
-      // better-auth 的 fetch handler：直接收 Request，不读 Node 流。
+      // better-auth 原生 handler：吃 Web Request，Set-Cookie 原样透传
       return host.auth.handler(request);
     }
     return null;
@@ -122,123 +145,116 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
     const url = new URL(req.url ?? "/", "http://" + (req.headers.host ?? "localhost"));
-    if (url.pathname === PROVIDERS_PATH) {
-      // R44：登录页的能力探针（signin/page.tsx fetch /api/auth/providers）。
-      // better-auth 原生没有 providers 端点（此前 404 → 页面的 availableProviders
-      // 恒为空，GitHub 入口永远显示“未配置”）。这里按 api 侧真实配置回答：
-      // credentials 恒为 true；github 仅当 socialProviders.github 已注册时出现，
-      // 与 createBetterAuth 用同一份 env 口径判断，永不漂移。
-      if (req.method !== "GET") {
-        json(res, 405, { error: "Method Not Allowed" });
-        return true;
+    const method = (req.method ?? "GET").toUpperCase();
+    let body: Buffer | undefined;
+    if (method !== "GET" && method !== "HEAD") {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string));
       }
-      json(res, 200, githubConfigured ? { credentials: true, github: true } : { credentials: true });
-      return true;
+      body = Buffer.concat(chunks);
     }
-    if (url.pathname === SESSION_PATH) {
-      // 会话读取：GET；token subject 从 X-Navhub-Subject 头取（Web 侧签名网关注入），
-      // 无 cookie / 验签失败 / 字段缺失 / 串号一律 null（fail-closed，HTTP 401）。
-      if (req.method !== "GET") {
-        json(res, 405, { error: "Method Not Allowed" });
-        return true;
-      }
-      const headers = new Headers();
-      const cookie = req.headers.cookie;
-      if (cookie) headers.set("cookie", cookie);
-      const subject = req.headers["x-navhub-subject"];
-      const tokenSubject = typeof subject === "string" && subject.length > 0 ? subject : null;
-      const gov = await readSessionFromHeaders(headers, tokenSubject);
-      if (!gov) {
-        json(res, 401, { error: "未授权：无有效会话或身份不匹配" });
-        return true;
-      }
-      json(res, 200, gov);
-      return true;
-    }
-    if (url.pathname.startsWith("/api/auth/")) {
-      // better-auth 原生：直接写 raw res，Set-Cookie 原样透传
-      await native(req, res);
-      return true;
-    }
-    return false;
+    const request = new Request(url, {
+      method,
+      headers: fromNodeHeaders(req.headers),
+      body: body && body.length > 0 ? body : undefined,
+    });
+    const response = await handleWeb(request);
+    if (!response) return false;
+    writeResponse(res, response);
+    return true;
   }
 
-  return { handle, handleFetch, readSessionFromHeaders };
+  return { handle, handleWeb, readSessionFromHeaders };
+}
+
+/** 把 Web Response 写回 Node ServerResponse：set-cookie 逐条保真。 */
+function writeResponse(res: ServerResponse, response: Response): void {
+  if (res.writableEnded) return;
+  const headers: Record<string, string | string[]> = {};
+  response.headers.forEach((value, key) => {
+    if (key.toLowerCase() === "set-cookie") return;
+    headers[key] = value;
+  });
+  const setCookies = response.headers.getSetCookie();
+  if (setCookies.length > 0) headers["set-cookie"] = setCookies;
+  res.writeHead(response.status, headers);
+  void response.arrayBuffer().then(
+    (buf) => res.end(Buffer.from(buf)),
+    () => res.end(),
+  );
+}
+
+/** Fastify 请求 → Web Request：body 已被 buffer 解析器保住（见插件内解析器注册）。 */
+function toWebRequest(req: FastifyRequest): Request {
+  const host = req.headers.host ?? "localhost";
+  const url = new URL(req.url, "http://" + host);
+  const method = req.method.toUpperCase();
+  const rawBody = (req as { body?: unknown }).body;
+  const body =
+    method !== "GET" && method !== "HEAD" && Buffer.isBuffer(rawBody) && rawBody.length > 0
+      ? rawBody
+      : undefined;
+  return new Request(url, {
+    method,
+    headers: fromNodeHeaders(req.headers),
+    body,
+  });
+}
+
+async function fastifyDispatch(
+  handler: AuthHttpHandler,
+  req: FastifyRequest,
+  reply: FastifyReply,
+): Promise<void> {
+  reply.hijack();
+  try {
+    const response = await handler.handleWeb(toWebRequest(req));
+    if (!response) {
+      reply.raw.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
+      reply.raw.end(JSON.stringify({ error: "not found" }));
+      return;
+    }
+    writeResponse(reply.raw, response);
+  } catch (err) {
+    if (!reply.raw.writableEnded) {
+      reply.raw.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
+      reply.raw.end(JSON.stringify({ error: "auth handler error", message: err instanceof Error ? err.message : String(err) }));
+    }
+  }
 }
 
 /**
- * Fastify 插件：把 /api/auth/* 与 /api/auth-nh/* 交给 better-auth。
- * 用 reply.hijack() 接管原始 res，better-auth 的响应逐字节写回，
- * Set-Cookie 不被 Fastify 重写。
+ * Fastify 插件：把 /api/auth/* 与 /api/auth-nh/* 交给 auth handler。
+ * 用 reply.hijack() 接管原始 res，Set-Cookie 逐条保真、不被 Fastify 重写。
  * scope=public：better-auth 自己管 cookie 会话，不走 Bearer token 门槛。
  *
- * 关键：**不**把耗尽的 raw 流交给 toNodeHandler。Fastify 的 JSON 解析器在
- * 路由前已消费请求体（server.ts 的自定义解析器），`req.body` 是解析后的
- * 对象；直接 hijack + toNodeHandler 会让 better-auth 读到空体，全部 POST
- * 端点 400 VALIDATION_ERROR（2026-12-05 实测）。所以这里用 Fastify 已
- * 解析的 body 重新组装一个 Fetch Request，走 `host.auth.handler`（fetch
- * 形态），响应再逐字节写回 raw res。
+ * DS1204-A0：本插件在自己的封装上下文里把 JSON 与兜底内容类型都注册为
+ * buffer 解析器——Fastify 默认 JSON 解析器会先消费请求流，better-auth 再
+ * 读 raw 流只能读到空 body。buffer 解析后 handler 用原始字节构造
+ * Web Request，请求体完整到达 better-auth。
  */
 export async function authBetterRoutes(app: FastifyInstance, opts: { ctx: AppContext }): Promise<void> {
   const handler = await createAuthHttpHandler(opts.ctx);
-
-  async function serveViaFetch(req: FastifyRequest, reply: FastifyReply): Promise<void> {
-    reply.hijack();
-    try {
-      const raw = req.raw;
-      const url = new URL(raw.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
-      const headers = new Headers();
-      for (const [key, value] of Object.entries(req.headers)) {
-        if (value === undefined) continue;
-        const lower = key.toLowerCase();
-        // host 由 URL 派生；长度/编码类头由 undici 按实际 body 重算，原样透传会挂起。
-        if (lower === "host" || lower === "content-length" || lower === "transfer-encoding" || lower === "connection") continue;
-        if (Array.isArray(value)) {
-          for (const item of value) headers.append(key, item);
-        } else {
-          headers.set(key, value);
-        }
-      }
-      const method = (req.method ?? "GET").toUpperCase();
-      let body: string | undefined;
-      if (method !== "GET" && method !== "HEAD" && req.body !== undefined && req.body !== null) {
-        // 空 JSON 体时自定义解析器给的是 {}，序列化后是 "{}"，better-auth 可接受。
-        body = typeof req.body === "string" ? req.body : JSON.stringify(req.body);
-      }
-      const request = new Request(url.toString(), { method, headers, body, redirect: "manual" });
-      const response = await handler.handleFetch(request);
-      if (!response) {
-        reply.raw.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
-        reply.raw.end(JSON.stringify({ error: "Not Found" }));
-        return;
-      }
-      const outHeaders: Record<string, string | string[]> = {};
-      response.headers.forEach((value, key) => {
-        if (key.toLowerCase() !== "set-cookie") outHeaders[key] = value;
-      });
-      const cookies = response.headers.getSetCookie();
-      if (cookies.length > 0) outHeaders["set-cookie"] = cookies;
-      const buf = Buffer.from(await response.arrayBuffer());
-      reply.raw.writeHead(response.status, outHeaders);
-      reply.raw.end(buf);
-    } catch (err) {
-      if (!reply.raw.writableEnded) {
-        reply.raw.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
-        reply.raw.end(JSON.stringify({ error: "auth handler error", message: err instanceof Error ? err.message : String(err) }));
-      }
-    }
-  }
-
+  const bufferParser = (
+    _req: FastifyRequest,
+    body: Buffer,
+    done: (err: Error | null, body?: Buffer) => void,
+  ) => done(null, body);
+  // 内置 JSON 解析器须先移除才能同名替换（Fastify 不允许重复注册）
+  app.removeContentTypeParser("application/json");
+  app.addContentTypeParser("application/json", { parseAs: "buffer" }, bufferParser);
+  app.addContentTypeParser("*", { parseAs: "buffer" }, bufferParser);
   app.route({
     method: ["GET", "POST", "PUT", "PATCH", "DELETE"],
     url: "/api/auth/*",
     config: { scope: "public" },
-    handler: serveViaFetch,
+    handler: (req, reply) => fastifyDispatch(handler, req, reply),
   });
   app.route({
     method: "GET",
     url: "/api/auth-nh/session",
     config: { scope: "public" },
-    handler: serveViaFetch,
+    handler: (req, reply) => fastifyDispatch(handler, req, reply),
   });
 }

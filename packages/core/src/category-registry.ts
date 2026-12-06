@@ -64,7 +64,9 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     sort: 1,
     leaves: [
       { slug: "agents-and-automation", title: "智能体与自动化", titleEn: "Agents & Automation", description: "Agent 框架、工作流与自动化编排", legacyTitles: ["智能体与自动化"] },
+      { slug: "mcp-ecosystem", title: "MCP 生态", titleEn: "MCP Ecosystem", description: "MCP 服务器、客户端、SDK 与注册表生态", altLabels: ["Model Context Protocol", "MCP 服务器", "MCP 工具"] },
       { slug: "ai-writing-office", title: "AI 写作办公", titleEn: "AI Writing & Office", description: "AI 写作、PPT 与办公流程助手", legacyTitles: ["AI 写作与办公", "AI 创作与智能工具", "AI 营销与内容生成"] },
+      { slug: "ai-ppt", title: "AI PPT", titleEn: "AI PPT", description: "AI 生成演示文稿与幻灯片工具", altLabels: ["AI 演示", "AI 幻灯片", "智能 PPT"] },
       { slug: "ai-video-generation", title: "AI 视频生成", titleEn: "AI Video Generation", description: "文生视频、数字人与视频编辑模型", altLabels: ["AI 视频", "文生视频", "Sora", "可灵"] },
       { slug: "ai-coding-assistant", title: "AI 编程助手", titleEn: "AI Coding Assistant", description: "代码补全、AI IDE 与编程代理", legacyTitles: ["AI 编程助手", "AI 编码助手与 Prompt 工具"] },
       { slug: "ai-image-editing", title: "AI 图像编辑", titleEn: "AI Image Editing", description: "AI 驱动的图像编辑、抠图、后期处理工具" },
@@ -170,10 +172,11 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       // 2026-11-29 P1 清洗切片 3：在线设计与图片工具（4 站）、专业设计软件（1 站）为真实错类修正。
       // 注册标题取合规短名（「在线设计与图片工具」9 单位超 7 单位上限）；线上标题走 legacyTitles 继续解析。
       { slug: "online-design-tools", title: "在线设计工具", titleEn: "Online Design Tools", description: "浏览器端在线设计、修图、压缩、格式转换工具", legacyTitles: ["在线设计与图片工具"] },
-      { slug: "icons-and-typefaces", title: "图标与字体", titleEn: "Icons & Typefaces", description: "图标集、插图与中英文字体", legacyTitles: ["图标与插画素材", "图标字体与素材", "字体与排版", "UI 资源素材"] },
+      { slug: "icons-and-typefaces", title: "图标与字体", titleEn: "Icons & Typefaces", description: "图标集、插图与中英文字体", legacyTitles: ["图标与插画素材", "图标字体与素材", "字体与排版"] },
       { slug: "prototyping-and-collab", title: "原型与协作", titleEn: "Prototyping & Collab", description: "原型工具、设计令牌与交付联调", legacyTitles: ["原型与协作工具", "设计交付与联调"] },
       { slug: "color-palettes", title: "配色与色板", titleEn: "Color Palettes", description: "取色器、色板与对比度工具", legacyTitles: ["配色与色板工具"] },
       { slug: "inspiration-and-showcase", title: "灵感与作品集", titleEn: "Inspiration & Showcase", description: "作品社区、评审与求职作品集", legacyTitles: ["灵感社区与作品集", "设计求职与作品集平台", "在线设计", "在线工具合集"] },
+      { slug: "ui-assets", title: "UI 资源素材", titleEn: "UI Assets", description: "界面套件、模型与插件素材", legacyTitles: ["UI 资源与组件素材"] },
       { slug: "stock-media", title: "图片视频素材", titleEn: "Stock Media", description: "图库、视频素材与免版权资源", legacyTitles: ["图片与视频素材库"] },
       { slug: "three-d-and-ar", title: "3D 与 AR 设计", titleEn: "3D & AR Design", description: "三维设计、AI 3D 生成与沉浸式工具", legacyTitles: ["3D 与动效设计", "3D 与 AR/VR 设计"] },
       { slug: "professional-design-software", title: "专业设计软件", titleEn: "Professional Design Software", description: "专业级桌面/云端设计软件（矢量、排版、3D 等）" },
@@ -229,7 +232,9 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       { slug: "project-and-dev-management", title: "项目与研发管理", titleEn: "Project & Dev Management", description: "任务看板、敏捷与研发流程管理", legacyTitles: ["项目管理与任务", "研发管理与敏捷", "项目协作与管理"] },
       { slug: "instant-messaging", title: "即时沟通", titleEn: "Instant Messaging", description: "团队 IM、屏幕共享与消息网关", legacyTitles: ["即时沟通", "远程协作与屏幕共享"] },
       { slug: "office-suites", title: "办公套件", titleEn: "Office Suites", description: "文档表格幻灯片套件与模板", legacyTitles: ["办公套件与文档"] },
+      { slug: "crm-and-enterprise-management", title: "CRM 与企业管理", titleEn: "CRM & Enterprise Management", description: "CRM、ERP 与企业客户管理平台", altLabels: ["客户关系管理", "CRM 系统", "企业管理软件"] },
       { slug: "collaborative-docs", title: "协作文档", titleEn: "Collaborative Docs", description: "在线文档、表格与团队空间", legacyTitles: ["在线文档与协作", "协作与效率工具"] },
+      { slug: "job-hunting", title: "求职招聘", titleEn: "Job Hunting", description: "主流招聘平台与在线简历制作工具" },
       { slug: "forms-and-surveys", title: "表单与问卷", titleEn: "Forms & Surveys", description: "表单、问卷与投票收集工具", legacyTitles: ["表单与问卷"] },
       { slug: "calendar-and-tasks", title: "日历与待办", titleEn: "Calendar & Tasks", description: "日程、待办与专注计时", legacyTitles: ["日历与日程安排", "待办与专注", "时间管理与专注工具"] },
       { slug: "desktop-utilities", title: "桌面实用工具", titleEn: "Desktop Utilities", description: "系统工具、启动器与硬件检测", legacyTitles: ["系统工具与驱动", "压缩与文件管理", "清理优化与硬件检测", "输入法与字体", "虚拟化与远程桌面", "效率启动器与搜索", "剪贴板与快捷启动"] },
@@ -330,7 +335,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     sort: 12,
     leaves: [
       { slug: "resume-tools", title: "简历工具", titleEn: "Resume Tools", description: "简历制作、模板与在线主页", legacyTitles: ["简历制作与在线工具"] },
-      { slug: "general-job-boards", title: "综合招聘", titleEn: "General Job Boards", description: "全行业招聘平台、求职服务与垂直岗位", legacyTitles: ["综合招聘平台", "教师招聘与教育人才", "行业垂直招聘平台", "求职招聘"] },
+      { slug: "general-job-boards", title: "综合招聘", titleEn: "General Job Boards", description: "全行业招聘平台、求职服务与垂直岗位", legacyTitles: ["综合招聘平台", "教师招聘与教育人才", "行业垂直招聘平台"] },
       { slug: "professional-networking", title: "职场社交", titleEn: "Professional Networking", description: "职业社交、人脉与行业社群", legacyTitles: ["职场社交与人脉拓展"] },
       { slug: "tech-hiring", title: "技术招聘", titleEn: "Tech Hiring", description: "研发岗位、大厂内推与开发者简历", legacyTitles: ["互联网与科技招聘", "互联网大厂与科技公司招聘", "开发者求职与简历"] },
       { slug: "executive-search", title: "猎头中高端", titleEn: "Executive Search", description: "猎头服务与中高端人才平台", legacyTitles: ["中高端人才与猎头服务"] },
@@ -356,7 +361,8 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     leaves: [
       // 2026-11-29 P1 清洗切片 3：网络小说与阅读（8 站，影音娱乐网络小说整组错类移入）。
       { slug: "web-novels-reading", title: "网络小说与阅读", titleEn: "Web Novels Reading", description: "网络小说阅读、投稿、连载平台" },
-      { slug: "long-video", title: "长视频", titleEn: "Long Video", description: "剧集、电影与综合视频平台", legacyTitles: ["长视频平台", "视频影音", "视频平台"] },
+      { slug: "long-video", title: "长视频", titleEn: "Long Video", description: "剧集、电影与综合视频平台", legacyTitles: ["长视频平台", "视频影音"] },
+      { slug: "home-media-and-self-hosted", title: "影音与自建服务", titleEn: "Home Media & Self-Hosted", description: "自建影音服务器、媒体库与家庭流媒体服务", altLabels: ["家庭影音与自建服务", "家庭影音", "媒体服务器", "NAS 影音"] },
       { slug: "ratings-and-reviews", title: "影视评分", titleEn: "Ratings & Reviews", description: "评分榜单、片单与影视资料库", legacyTitles: ["影视资讯与评分"] },
       { slug: "music", title: "音乐", titleEn: "Music", description: "流媒体音乐、曲库与歌词", legacyTitles: ["在线音乐", "音乐音频"] },
       { slug: "short-video", title: "短视频", titleEn: "Short Video", description: "短视频与中视频社区", legacyTitles: ["短视频平台", "短视频与视频新闻"] },
@@ -370,6 +376,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       { slug: "documentaries", title: "纪录片", titleEn: "Documentaries", description: "纪录片、人文与自然影像", legacyTitles: ["纪录片与人文内容", "纪录片与自然影像"] },
       { slug: "overseas-streaming", title: "海外流媒体", titleEn: "Overseas Streaming", description: "境外流媒体与区域片库", legacyTitles: ["海外流媒体"] },
       { slug: "film-criticism", title: "影评媒体", titleEn: "Film Criticism", description: "影评刊物、行业观察与影史资料", legacyTitles: ["影视行业与影评媒体"] },
+      { slug: "video-platforms", title: "视频平台", titleEn: "Video Platforms", description: "综合视频社区与中长视频平台" },
     ],
   },
   {

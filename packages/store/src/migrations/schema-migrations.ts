@@ -38,6 +38,8 @@ import { migrateSceneSubmissions } from "./scene-submissions.ts";
 import { migrateSceneFavorites } from "./scene-favorites.ts";
 import { migrateSceneGenerated } from "./scene-generated.ts";
 import { dedupeSitesV4 } from "../site-dedupe.ts";
+import { migrateCategoryAudit20261202 } from "./category-audit-20261202.ts";
+import { migrateCategoryTreeRestructure } from "./category-tree-restructure.ts";
 
 export interface MigrationRecord {
   version: string;
@@ -467,6 +469,38 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       await migrateNewsItems(db, { dryRun: false });
     },
     checksum: "v1_news_items",
+  },
+  {
+    // 2026-12-02 分类深审：547 站错归纠正（URL+原分类双守卫幂等）+ SEKO 标题/简介纠正。
+    // 清单与逐条理由见 migrations/category-audit-20261202-data.ts 与 docs/CATEGORY-AUDIT-2026-12-02.md。
+    version: "20261202_category_audit_fixes",
+    name: "分类深审错归纠正 547 站 + SEKO 计量泵定性纠正",
+    up: async (db: Db) => {
+      await migrateCategoryAudit20261202(db);
+    },
+    checksum: "v1_category_audit_fixes",
+  },
+  {
+    // 2026-12-02 分类树结构调整：建 4 新叶（MCP 生态/AI PPT/影音与自建服务/
+    // CRM 与企业管理）、114 站双守卫迁移、删 5 空根。实况已先行落地，迁移在
+    // 实况重跑零改动；全效依赖深审迁移（PR #297）先合入，守卫不命中即跳过。
+    version: "20261202_category_tree_restructure",
+    name: "分类树结构调整：4 新叶 + 114 站迁移 + 5 空根删除",
+    up: async (db: Db) => {
+      await migrateCategoryTreeRestructure(db);
+    },
+    checksum: "v1_category_tree_restructure",
+  },
+  {
+    // DS1204-A7：20261203 回填之后、注册双写修复之前经 /api/account/register
+    // 注册的用户只落在旧 users 表，better-auth 登录恒 401（滞留用户）。重跑
+    // 幂等回填补搬这批行；回填函数 ON CONFLICT DO NOTHING + log 表，重跑安全。
+    version: "20261205_better_auth_stranded_backfill",
+    name: "better-auth 滞留注册用户补搬 users→user + credential account",
+    up: async (db: Db) => {
+      await migrateBetterAuthAccountBackfill(db);
+    },
+    checksum: "v1_better_auth_stranded_backfill",
   },
 ];
 

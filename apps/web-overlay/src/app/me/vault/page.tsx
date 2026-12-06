@@ -134,7 +134,7 @@ export default function VaultPage() {
   const hasVault = Boolean(vault)
 
   return (
-    <Container as="main" id="main-content" className="space-y-5 pb-8 pt-3 sm:space-y-6 sm:pb-10 sm:pt-4">
+    <Container as="main" id="main-content" className="min-h-[100dvh] space-y-5 pb-8 pt-3 sm:space-y-6 sm:pb-10 sm:pt-4">
       <CenterPageHeader
         title="云端金库"
         icon={ShieldCheck}
@@ -151,6 +151,8 @@ export default function VaultPage() {
         }
       />
 
+      {/* DS1204-D：异步区预留 85vh 防页脚 CLS（同 me/data 口径）。 */}
+      <div className="min-h-[85vh] space-y-5 sm:space-y-6">
       {state === 'loading' && <SectionState variant="loading" rows={2} rowClassName="h-32" loadingLabel="正在读取云端金库状态" />}
 
       {state === 'error' && (
@@ -216,22 +218,14 @@ export default function VaultPage() {
               variant="empty"
               icon={CloudOff}
               title="云端还没有金库备份"
-              description="在收藏页导出加密金库，或在首页保存布局后，这里会出现密文状态。"
+              description="只有在首页工作台的备份里点「加密同步至云端」后，这里才会出现密文状态。收藏页的导出只下载本地加密文件，不会上传到云端。"
               action={
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <Button asChild size="sm" className="text-xs">
-                    <Link href="/favorites">
-                      <Download className="mr-2 h-3.5 w-3.5" />
-                      去导出金库
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline" size="sm" className="text-xs">
-                    <Link href="/custom">
-                      <Upload className="mr-2 h-3.5 w-3.5" />
-                      打开工作台
-                    </Link>
-                  </Button>
-                </div>
+                <Button asChild variant="outline" size="sm" className="text-xs">
+                  <Link href="/custom">
+                    <Upload className="mr-2 h-3.5 w-3.5" />
+                    打开工作台
+                  </Link>
+                </Button>
               }
             />
           )}
@@ -299,6 +293,7 @@ export default function VaultPage() {
           </section>
         </div>
       )}
+      </div>
 
       <Footer />
     </Container>

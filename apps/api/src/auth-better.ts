@@ -170,12 +170,25 @@ export function githubOAuthConfig(): { clientId: string; clientSecret: string } 
  * R26：显式受信源 = 站点 Web 源。来源：publicUrl 自身 origin + CORS 白名单里的
  * Web 源（NAVHUB_CORS_ORIGINS）。通配符 "*" 不是源，过滤掉；解析失败的条目跳过。
  * 待验证：真实登录 Origin 负测需部署环境（跨站 Origin 应 403），见修复笔记。
+ *
+ * 集成补记（2026-12-05 gate1 组装）：publicUrl 默认是 API 自身源
+ * （http://localhost:8787），浏览器登录 POST 的 Origin 却是 Web 源
+ * （http://localhost:3000 / E2E 随机端口）——只信 publicUrl 会把本机与
+ * E2E 的真实登录全判 403（auth-better-fastify 等 6 条实证）。回环源
+ * （localhost / 127.0.0.1 任意端口）一并受信：远端站点无法伪造回环
+ * Origin（浏览器按真实源填写），CSRF 面不因此扩大；远端源仍只认
+ * publicUrl + CORS 白名单。
  */
 export function trustedAuthOrigins(config: {
   publicUrl?: string | null;
   corsOrigins?: readonly string[];
 }): string[] {
-  const out: string[] = [];
+  const out: string[] = [
+    "http://localhost",
+    "http://127.0.0.1",
+    "http://localhost:*",
+    "http://127.0.0.1:*",
+  ];
   const push = (value: string | undefined | null): void => {
     if (!value) return;
     const v = value.trim();
@@ -266,6 +279,24 @@ export interface BetterAuthHost {
 }
 
 /**
+ * GitHub OAuth 是否已配置（DS1204-A1）。
+ *
+ * 与 Web 侧 lib/auth.ts 的 hasGithubAuth 同一口径：两个 env 都在、且不是
+ * .env.example 里的占位值。登录页的「GitHub 账号」标签与本判定共用
+ * /api/auth/providers 的返回，判定只此一处，避免两边漂移。
+ */
+export function githubOAuthConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+  const clientId = env.GITHUB_CLIENT_ID?.trim();
+  const clientSecret = env.GITHUB_CLIENT_SECRET?.trim();
+  return Boolean(
+    clientId &&
+      clientSecret &&
+      clientId !== "your-github-client-id" &&
+      clientSecret !== "your-github-client-secret",
+  );
+}
+
+/**
  * 构造 better-auth 实例。启动时核对 $context.tables 与 betterAuthSchema 键名。
  * password.verify 走 verify 桥（前缀分派），hash 走 better-auth 默认（新格式）。
  *
@@ -296,6 +327,9 @@ export function createBetterAuth(ctx: AppContext): BetterAuthHost {
     secret: ctx.config.sessionSecret,
     database: adapter,
     trustedOrigins: trustedAuthOrigins(ctx.config),
+    // GitHub OAuth：env 齐备才挂 provider（DS1204-A1）。此前 better-auth 未配
+    // socialProviders，登录页 GitHub 入口永远不可用、且探测端点恒 404。
+    // GitHub OAuth App 的回调地址须填 {publicUrl}/api/auth/callback/github。
     ...(github ? { socialProviders: { github } } : {}),
     emailAndPassword: {
       enabled: true,
@@ -359,21 +393,24 @@ export function createBetterAuth(ctx: AppContext): BetterAuthHost {
     },
     user: {
       additionalFields: {
-        passwordVersion: { type: "number", required: false, input: false },
+        // defaultValue 0：新注册用户必须有数值口令版本，否则 readSessionGovernance
+        // fail-closed 恒拒（auth-nh/session 401），管理员会话全员不可达。
+        passwordVersion: { type: "number", required: false, input: false, defaultValue: 0 },
       },
     },
     databaseHooks: {
       session: {
         create: {
-          // R03：会话创建时生成 sid + issuedAt（此前无任何写入点，
-          // verifyAdminSession 对无 sid 会话一律 401）。before 返回 { data }
-          // 会合并进 adapter 写入行。注意：issued_at 列是 drizzle
-          // timestamp_ms 模式，写入必须给 Date 对象（给数字会在插入时调
-          // value.getTime() 抛错）；读回时是 Date，由 readSessionGovernance
-          // 归一化成毫秒数。
-          before: async (_session) => {
-            return { data: { sid: randomUUID(), issuedAt: new Date() } };
-          },
+          // 治理字段在会话创建时落库：无 sid 的会话过不了 verifyAdminSession
+          // 的吊销核对（③ 无 sid → 拒绝），issuedAt 供 90 天硬期限与吊销点比对。
+          before: async (session) => ({
+            data: {
+              ...session,
+              sid: session.sid ?? randomUUID(),
+              // issued_at 列是 drizzle timestamp_ms：必须给 Date，给毫秒数会 500
+              issuedAt: session.issuedAt ?? new Date(),
+            },
+          }),
         },
         delete: {
           // R54：登出删 better-auth 会话行时，同步吊销 legacy sessions 表里的
@@ -445,7 +482,7 @@ export interface SessionGovernance {
 export function readSessionGovernance(
   session: {
     user?: { id?: string; email?: string | null; name?: string | null; passwordVersion?: number | null };
-    session?: { sid?: string | null; issuedAt?: number | Date | null };
+    session?: { sid?: string | null; issuedAt?: number | Date | string | null };
   } | null,
   tokenSubject: string | null | undefined,
 ): SessionGovernance | null {
@@ -454,10 +491,20 @@ export function readSessionGovernance(
   if (typeof userId !== "string" || userId.length === 0) return null;
   // 防串号：token.sub !== session.user.id 的等价校验（ADR §3 层 2 硬条款）。
   if (!sameIdentity(tokenSubject, userId)) return null;
-  const pv = session.user.passwordVersion;
+  const pvRaw = session.user.passwordVersion;
+  // password_version 列可空（迁移期老用户）：null 按 0 语义（与
+  // findBetterAuthUserByIdentity 的 ?? 0 一致）；非数值脏数据仍 fail-closed。
+  const pv = pvRaw == null ? 0 : pvRaw;
   if (typeof pv !== "number" || !Number.isFinite(pv)) return null;
   const sid = session.session.sid;
-  const issued = session.session.issuedAt;
+  const issuedRaw = session.session.issuedAt;
+  // issued_at 是 timestamp_ms 列：getSession 可能回 Date 或毫秒数，统一成毫秒数
+  const issued =
+    issuedRaw instanceof Date
+      ? issuedRaw.getTime()
+      : typeof issuedRaw === "string"
+        ? Date.parse(issuedRaw)
+        : issuedRaw;
   const email = session.user.email;
   const name = session.user.name;
   return {
@@ -468,11 +515,7 @@ export function readSessionGovernance(
     // issued_at 列是 timestamp_ms：drizzle 读回 Date，JSON 层是 ISO 串，
     // 旧客户端也可能直接传毫秒数——三者都归一化成毫秒数。
     issuedAt:
-      issued instanceof Date
-        ? issued.getTime()
-        : typeof issued === "number" && Number.isFinite(issued)
-          ? issued
-          : null,
+      typeof issued === "number" && Number.isFinite(issued) ? issued : null,
     passwordVersion: pv,
   };
 }

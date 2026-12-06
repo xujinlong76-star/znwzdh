@@ -13,6 +13,7 @@
  *   - check-quarantine.mjs        E2E 隔离台账形状与 14 天 SLA（e2e/QUARANTINE.md）
  *   - gen-docs-index.mjs --check  docs/ 全量 .md 登记棘轮（新增未登记即红）
  *   - check-dead-modules.mjs      前端 0 引用模块棘轮（9 项基线）
+ *   - check-file-line-ratchet.mjs 文件行数棘轮（巨型模块只降不升，阈值 1000 行）
  *   - check-strip-syntax.mjs       Node 24 strip-types 不可擦除语法棘轮（基线 0）
  *   - check-numeric-env.mjs        Number(process.env.*) 未保护点棘轮（1 项基线）
  *   - check-web-config-parity.mjs 两份前端配置 sha256 一致（1-2）
@@ -32,6 +33,8 @@ const GATES = [
   { name: "E2E 隔离台账", script: "scripts/check-quarantine.mjs" },
   { name: "文档索引登记", script: "scripts/gen-docs-index.mjs", args: ["--check"] },
   { name: "死模块棘轮", script: "scripts/check-dead-modules.mjs" },
+  // 2026-12-03 深度研究 P1-5 批一：巨型模块行数棘轮，拆分期间止增殖。
+  { name: "文件行数棘轮", script: "scripts/check-file-line-ratchet.mjs" },
   { name: "strip 语法棘轮", script: "scripts/check-strip-syntax.mjs" },
   { name: "数值 env 棘轮", script: "scripts/check-numeric-env.mjs" },
   // 2026-11-07 九维评审 1-2：四条构建路径读的是两份物理配置，漂移时

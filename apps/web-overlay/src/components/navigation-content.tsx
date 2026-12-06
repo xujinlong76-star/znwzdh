@@ -41,15 +41,6 @@ import {
   stripFeaturePrefix,
   syncHiddenCategoriesFromDIY,
 } from '@/lib/modular/feature-mask-store'
-import { Footer } from '@/components/footer'
-// F3（SPEC §3.1）：首页导航降级提示，复用既有页级横幅组件，0 新组件。
-import { HubDegradedNotice } from '@/components/hub-degraded-notice'
-import { BentoStaticGrid } from '@/components/diy/bento-static-grid'
-import {
-  BentoDockBlock,
-  BentoHotlistBlock,
-  BentoSearchBlock,
-} from '@/components/diy/bento-block-widgets'
 import {
   migrateLayoutToV2,
   reconcileBreakpointBlocks,
@@ -57,6 +48,28 @@ import {
   type LayoutBlock,
   type WorkspaceBreakpointKey,
 } from '@/lib/modular/workspace-layout-v2'
+// F3（SPEC §3.1）：首页导航降级提示，复用既有页级横幅组件，0 新组件。
+import { HubDegradedNotice } from '@/components/hub-degraded-notice'
+// Bento 浏览态网格与三类区块只在 workbench 模式渲染（见下方 viewMode 分支），
+// 标准模式访客用不到——静态 import 会让所有人首屏预付这份 JS（2026-12-02
+// /vm/[mode] 首屏预算超限归因的一部分）。改动态加载：ssr 保持默认 true，
+// workbench 变体的服务端 HTML 不变（Zero-CLS 口径不破），客户端 JS 在
+// 真正进入 workbench 时才下载。
+const BentoStaticGrid = dynamic(
+  () => import('@/components/diy/bento-static-grid').then((m) => m.BentoStaticGrid),
+)
+const BentoSearchBlock = dynamic(
+  () => import('@/components/diy/bento-block-widgets').then((m) => m.BentoSearchBlock),
+)
+const BentoDockBlock = dynamic(
+  () => import('@/components/diy/bento-block-widgets').then((m) => m.BentoDockBlock),
+)
+const BentoHotlistBlock = dynamic(
+  () => import('@/components/diy/bento-block-widgets').then((m) => m.BentoHotlistBlock),
+)
+// Footer 在页面最底部：SSR HTML 照常下发（链接可点），水合 JS 延迟到
+// chunk 到达，不占首屏预算。
+const Footer = dynamic(() => import('@/components/footer').then((m) => m.Footer))
 // W357 预算收口（C3 条款，总管 12-05 裁定）：这两件都是「按需出现的轻控件」，
 // 静态 import 会把它们钉进首页首屏 chunk。改为 ssr:false 动态加载——
 // 副标题条只在首次访问/搜索聚焦时出现，目录药丸只在脚本筛出 links 后出现，
@@ -219,6 +232,13 @@ import {
   isSafeSiteHref,
 } from '@/lib/modular/diy-presets'
 import { filterNavigationByWorkspace } from '@/lib/modular/workspace-matching'
+import {
+  readStoredWorkspace,
+  readWorkspaceParam,
+  resolveWorkspace,
+  syncWorkspaceToUrl,
+  writeStoredWorkspace,
+} from '@/lib/workspace-persist'
 import { countCategorySites, estimateTruncatedSectionHeight } from '@/lib/modular/category-counts'
 import {
   combineAndSortCategories,
@@ -230,7 +250,7 @@ import { readOfflineVisits, type RecentVisit } from '@/lib/offline-recent'
 import { buildDialMap } from '@/lib/number-dial'
 import { batchExportSitesToMarkdown } from '@/lib/batch-operations'
 import { copyText } from '@/lib/clipboard'
-import { computeSpeedDialSites } from '@/lib/speed-dial-order'
+import { computeSpeedDialSites, SPEED_DIAL_LIMIT } from '@/lib/speed-dial-order'
 import { useNumberDial } from '@/hooks/use-number-dial'
 import { useBatchKeyboard } from '@/hooks/use-batch-keyboard'
 import { createCustomSiteId, normalizeCustomSiteHref } from '@/lib/modular/custom-site-input'
@@ -558,6 +578,8 @@ export function NavigationContent({
     unhideCategory,
     unhideAllCategories,
     speedDialPinnedIds,
+    pinToSpeedDial,
+    unpinFromSpeedDial,
     quickDialSlots,
     workspaceLayoutV2,
     activeDragLayer,
@@ -576,6 +598,27 @@ export function NavigationContent({
     syncBlockAutoHeightsBatch,
     trashWorkspaceBlock,
   } = useHomeDIY(ssrCardDisplayMode)
+  /**
+   * 速览弹窗里的「钉入速览坞」（2026-12-01 进化轮）：与分类区块的同名
+   * toggle 同源，但这里要先判满——computeSpeedDialSites() 只取前 9 个钉选，
+   * 第 10 个会被 slice(0, 9) 悄悄切掉；不判满就钉，toast 报成功、坞里却
+   * 不出现，是在对用户撒谎。返回值供弹窗 toast：'pinned' | 'unpinned' | 'full'。
+   * 已钉入态由调用方在挂载时从 speedDialPinnedIds 实时派生，不做 useState 快照。
+   * 注意：必须放在 useHomeDIY 解构之后，否则 TDZ（曾报 TS2448/TS2454）。
+   */
+  const handleToggleSpeedDialPin = useCallback(
+    (siteId: string): 'pinned' | 'unpinned' | 'full' => {
+      const pinned = speedDialPinnedIds || []
+      if (pinned.includes(siteId)) {
+        unpinFromSpeedDial(siteId)
+        return 'unpinned'
+      }
+      if (pinned.length >= SPEED_DIAL_LIMIT) return 'full'
+      pinToSpeedDial(siteId)
+      return 'pinned'
+    },
+    [speedDialPinnedIds, pinToSpeedDial, unpinFromSpeedDial],
+  )
   const [activeBentoBreakpoint, setActiveBentoBreakpoint] = useState<WorkspaceBreakpointKey>('lg')
   const bentoCanvasWrapRef = useRef<HTMLDivElement | null>(null)
   const diyChunksWarmedRef = useRef(false)
@@ -927,6 +970,41 @@ export function NavigationContent({
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [focusedCategoryId, focusedQuickDrawerOpen])
+
+  // U-362：工作区选择持久化 + `?workspace=` 深链。
+  // 挂载时恢复一次：URL 参数（有效时）> localStorage > 'all'；非法值回落默认，
+  // 并把解析结果规范化回存储与 URL（非法参被替换、恢复出的非默认选择补进 URL）。
+  // did-init 守卫：handleWorkspaceChange 的依赖含 navigationItems，身份变化时
+  // 不能重跑恢复——否则会把用户切走后的选择再拉回旧值。
+  const workspaceInitDoneRef = useRef(false)
+  useEffect(() => {
+    if (workspaceInitDoneRef.current) return
+    workspaceInitDoneRef.current = true
+    const resolved = resolveWorkspace({
+      param: readWorkspaceParam(window.location.search),
+      stored: readStoredWorkspace(),
+    })
+    writeStoredWorkspace(resolved)
+    syncWorkspaceToUrl(resolved)
+    if (resolved !== 'all') {
+      handleWorkspaceChange(resolved)
+    }
+  }, [handleWorkspaceChange])
+
+  // U-362：选择变化时写盘 + 同步 URL（replaceState，不污染后退历史）。
+  // 跳过挂载那一轮：初始化 effect 已按解析结果写过一次，避免把启动态 'all'
+  // 回写覆盖恢复值；初始化触发的状态更新会在下一轮按新值再写一次（同值幂等）。
+  // 其它直接 setActiveWorkspace 的路径（恢复隐藏分类、"查看全部站点"）也经由此
+  // 同步持久化，不必逐处改 handleWorkspaceChange。
+  const workspaceFirstSyncRef = useRef(true)
+  useEffect(() => {
+    if (workspaceFirstSyncRef.current) {
+      workspaceFirstSyncRef.current = false
+      return
+    }
+    writeStoredWorkspace(activeWorkspace)
+    syncWorkspaceToUrl(activeWorkspace)
+  }, [activeWorkspace])
 
   /**
    * P0-2：工具栏 7 个打开/切换回调全部 useCallback 化——它们传给 memo 的
@@ -2559,6 +2637,8 @@ export function NavigationContent({
                 ? (siteId) => togglePinSiteInCategory(peek.categoryId!, siteId)
                 : undefined
             }
+            isSpeedDialPinned={(speedDialPinnedIds || []).includes(peek.item.id)}
+            onToggleSpeedDialPin={handleToggleSpeedDialPin}
           />
         ) : null}
 

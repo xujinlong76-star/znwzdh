@@ -289,10 +289,11 @@ function hubError(
 /**
  * 从错误响应体提取服务端的可读消息**与原始载荷**。
  *
- * 中枢错误体统一为 { error: string, detail?: unknown }，另有若干端点附带结构化
- * 字段（如备份恢复 409 的 `reason`）。提取顺序有意为之：
- *   1. 先看 zod detail——中枢 400 时 error 是笼统的「参数无效」，detail 首条
- *      才能拼出「参数无效（字段 name）：Required」这种可定位到字段的描述；
+ * 中枢错误体统一为 { ok: false, error: CODE, code: CODE, message: 人话, requestId?,
+ * details?, retryable? }，另有若干端点附带结构化字段（如备份恢复 409 的 `reason`）。
+ * 提取顺序有意为之：
+ *   1. 先看 zod details（旧名单数 detail 仍兼容）——中枢 400 时 error 是机器码，
+ *      details 首条才能拼出「参数无效（字段 name）：Required」这种可定位到字段的描述；
  *   2. detail 不存在或不可用时回退 error——409 撞名 / scopes 非法等自定义
  *      校验只带 error（中文可读原因），没有 detail，不受本顺序影响。
  *
@@ -308,10 +309,11 @@ async function hubServerMessage(res: Response): Promise<HubServerErrorDetail> {
   try {
     const text = await res.text()
     if (!text.trim()) return {}
-    const parsed = JSON.parse(text) as { error?: unknown; message?: unknown; detail?: unknown; [key: string]: unknown }
+    const parsed = JSON.parse(text) as { error?: unknown; message?: unknown; detail?: unknown; details?: unknown; [key: string]: unknown }
     const payload = parsed as Record<string, unknown>
-    if (Array.isArray(parsed.detail) && parsed.detail.length > 0) {
-      const first = parsed.detail[0] as { path?: unknown; message?: unknown }
+    const issues = parsed.details ?? parsed.detail
+    if (Array.isArray(issues) && issues.length > 0) {
+      const first = issues[0] as { path?: unknown; message?: unknown }
       const where = Array.isArray(first.path) && first.path.length > 0 ? '（字段 ' + first.path.join('.') + '）' : ''
       if (typeof first.message === 'string') {
         return { message: '参数无效' + where + '：' + first.message, payload }
@@ -320,7 +322,7 @@ async function hubServerMessage(res: Response): Promise<HubServerErrorDetail> {
     /**
      * 优先 `message`（人话）再 `error`（机器码）。
      *
-     * 中枢的错误体约定是 `{ error: "SOME_CODE", message: "中文原因" }`。
+     * 中枢的错误体约定是 `{ ok: false, error: "SOME_CODE", code: "SOME_CODE", message: "中文原因" }`。
      * 只取 `error` 时，用户看到的是 `CONFLICT_RESTORE_RUNNING` 这种字符串——
      * 信息量为零，而且容易被当成系统故障而不是「等一会儿再来」。
      * 老接口里有直接把中文写进 `error` 的，靠下面的回退仍然命中。
@@ -328,9 +330,10 @@ async function hubServerMessage(res: Response): Promise<HubServerErrorDetail> {
     if (typeof parsed.message === 'string' && parsed.message.trim()) {
       return { message: parsed.message.trim(), payload }
     }
-    if (typeof parsed.detail === 'string' && parsed.detail.trim()) {
+    const detailText = typeof parsed.detail === 'string' ? parsed.detail : typeof parsed.details === 'string' ? parsed.details : ''
+    if (detailText.trim()) {
       const errPrefix = typeof parsed.error === 'string' && parsed.error.trim() ? `${parsed.error.trim()}：` : ''
-      return { message: `${errPrefix}${parsed.detail.trim()}`, payload }
+      return { message: `${errPrefix}${detailText.trim()}`, payload }
     }
     if (typeof parsed.error === 'string' && parsed.error.trim()) {
       return { message: parsed.error, payload }
@@ -2133,7 +2136,13 @@ export async function saveCloudVault(
         code: rawCode === 'VAULT_CLEARED' || rawCode === 'VERSION_CONFLICT' ? rawCode : undefined,
         current: (parsed.current as { version: number; updatedAt: number } | null | undefined) ?? null,
         hint: typeof parsed.hint === 'string' ? parsed.hint : undefined,
-        error: typeof parsed.error === 'string' ? parsed.error : '云端金库版本冲突',
+        // B1 后 error 为机器码（VAULT_CLEARED / VERSION_CONFLICT），人话在 message 里。
+        error:
+          typeof parsed.message === 'string' && parsed.message.trim()
+            ? parsed.message
+            : typeof parsed.error === 'string' && parsed.error.trim()
+              ? parsed.error
+              : '云端金库版本冲突',
       }
     }
     if (!res.ok) throw hubError(res.status, typeof parsed.error === 'string' ? parsed.error : undefined)
@@ -2385,6 +2394,12 @@ export interface HubPluginItem {
   pendingVersion?: string | null
   /** 待审新版完整清单（仅作者/管理员视图返回，公开接口已剥离，C-2） */
   pendingManifest?: PluginManifest
+  /** 驳回快照（B6，仅 ownerView 返回）：被驳回的版本/驳回前状态/时间/备注；
+   * 全为 null = 无待撤销的驳回。快照清单（rejectedManifest）永不返回。 */
+  rejectedVersion?: string | null
+  rejectedPrevStatus?: string | null
+  rejectedAt?: number | null
+  rejectedNote?: string | null
   aiAudit?: {
     score: number
     level: string
@@ -2867,6 +2882,13 @@ export async function reviewPlugin(
   return sendJson(`/api/plugins/${encodeURIComponent(slug)}/review`, 'POST', { action, note })
 }
 
+/** 撤销一次驳回（B6，仅管理员）：服务端按 rejected_* 快照恢复驳回前状态 */
+export async function undoPluginReject(
+  slug: string,
+): Promise<{ ok: boolean; plugin: HubPluginItem; action: string; restoredVersion: string | null }> {
+  return sendJson(`/api/plugins/${encodeURIComponent(slug)}/review/undo-reject`, 'POST', {})
+}
+
 /** 安装时冲突（D 批）：服务端 detectInstallConflicts 的返回形状 */
 export interface PluginInstallConflict {
   type: 'search-prefix' | 'site-url' | 'bundle-member'
@@ -3197,7 +3219,7 @@ export async function submitPluginReview(
   slug: string,
   input: { rating: number; title?: string; content?: string },
   identity?: string,
-): Promise<{ success: boolean; review: HubPluginReviewItem; stats: any }> {
+): Promise<{ ok: boolean; created: boolean; review: HubPluginReviewItem; stats: any }> {
   const effectiveIdentity = identity || (typeof window !== 'undefined' ? getIdentity() : undefined)
   return sendJson(
     `/api/plugins/${encodeURIComponent(slug)}/reviews`,
@@ -3215,14 +3237,14 @@ export async function replyPluginReview(
   reviewId: string,
   reply: string,
   identity?: string,
-): Promise<{ success: boolean; review: HubPluginReviewItem }> {
+): Promise<{ ok: boolean; review: HubPluginReviewItem }> {
   const effectiveIdentity = identity || (typeof window !== 'undefined' ? getIdentity() : undefined)
   // B-2：旧客户端调的是 /api/plugins/reviews/:id/reply，服务端根本没有这条路由
   // （真实路由是 /api/plugins/:slug/reviews/:id/reply），作者回复永远 404。
   // 改为按 slug 调真实路由。
-  // P1-1：服务端回 {success:true, review}，旧类型 {ok:boolean} 是错的——
-  // sendJson 原样返回 JSON 体，并无 ok 字段，调用方判 res.ok 恒为 undefined。
-  return sendJson<{ success: boolean; review: HubPluginReviewItem }>(
+  // B2 包络统一后服务端回 {ok:true, review}（原 {success:true} 已废止）：
+  // 类型与调用方判式都按 ok 对齐，判 success 会恒为 undefined（P1-1 旧错的新形态）。
+  return sendJson<{ ok: boolean; review: HubPluginReviewItem }>(
     `/api/plugins/${encodeURIComponent(slug)}/reviews/${encodeURIComponent(reviewId)}/reply`,
     'POST',
     { reply },
@@ -4139,9 +4161,58 @@ export async function fetchOfficialSeedStatus(): Promise<HubSeedCatalogStatus> {
   return getJson<HubSeedCatalogStatus>('/api/admin/plugins/seed-status')
 }
 
-/** 一键增量无损同步官方最新插件资源库 */
+/** 插件同步任务的状态快照（GET .../status/:jobId，与 backup 的状态端点同形） */
+interface HubPluginSyncJobStatus<T> {
+  jobId: string
+  status: string
+  progress: { done: number; total: number }
+  error: string | null
+  retryAfterMs: number | null
+  result: T | null
+}
+
+/**
+ * 轮询插件同步任务直到终态（B3 异步化）。
+ *
+ * 服务端 POST 只入队（202 + statusUrl），结果在状态端点。轮询间隔由服务端
+ * 指挥（retryAfterMs，取不到用 2 秒）；10 分钟上限——到点抛错转后台，
+ * 任务在服务端继续跑，回来还能看（与备份恢复页的轮询同款口径）。
+ */
+async function pollPluginSyncJob<T>(statusUrl: string, label: string): Promise<T> {
+  const deadline = Date.now() + 10 * 60 * 1000
+  for (;;) {
+    if (Date.now() > deadline) {
+      throw new Error(`${label}已转为后台运行（超过 10 分钟仍未结束），任务不受影响，稍后可到任务管理查看结果`)
+    }
+    const st = await getJson<HubPluginSyncJobStatus<T>>(statusUrl)
+    if (st.status === 'done') {
+      if (!st.result) throw new Error(`${label}已完成但未返回结果`)
+      return st.result
+    }
+    if (st.status === 'failed') {
+      throw new Error(st.error || `${label}失败`)
+    }
+    if (st.status === 'cancelled') {
+      throw new Error(`${label}已取消`)
+    }
+    const delay = Number(st.retryAfterMs)
+    await new Promise((resolve) => setTimeout(resolve, Number.isFinite(delay) && delay > 0 ? delay : 2000))
+  }
+}
+
+/**
+ * 一键增量无损同步官方最新插件资源库。
+ *
+ * B3 异步化：POST 只入队（202），这里轮询状态端点到终态再返回结果——
+ * 调用方（管理页的「同步完成」toast 与结果弹窗）看到的仍是旧的同步结果体，
+ * 只是等待过程从「一个长请求」变成了「入队 + 轮询」。
+ */
 export async function syncOfficialSeedCatalog(): Promise<HubSeedSyncResult> {
-  return sendJson<HubSeedSyncResult>('/api/admin/plugins/seed-sync', 'POST')
+  const queued = await sendJson<{ ok: boolean; jobId: string; statusUrl: string }>(
+    '/api/admin/plugins/seed-sync',
+    'POST',
+  )
+  return pollPluginSyncJob<HubSeedSyncResult>(queued.statusUrl, '官方资源同步')
 }
 
 /** 添加远程插件市场订阅源 */
@@ -4181,11 +4252,16 @@ export interface PluginTapSyncResult {
 
 /**
  * 同步一次插件点击记录：把点击事件同步到中枢。
+ * B3 异步化：POST 只入队（202），内部轮询状态端点到终态再返回结果。
  * @param id 点击记录 id
  * @returns 同步结果
  */
 export async function syncPluginTap(id: string): Promise<PluginTapSyncResult> {
-  return sendJson<PluginTapSyncResult>(`/api/plugins/taps/${encodeURIComponent(id)}/sync`, 'POST')
+  const queued = await sendJson<{ ok: boolean; jobId: string; statusUrl: string }>(
+    `/api/plugins/taps/${encodeURIComponent(id)}/sync`,
+    'POST',
+  )
+  return pollPluginSyncJob<PluginTapSyncResult>(queued.statusUrl, '订阅源同步')
 }
 
 /** 获取插件的全自动代码与外链安全扫描报告 */

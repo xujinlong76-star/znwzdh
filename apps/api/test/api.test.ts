@@ -1714,10 +1714,15 @@ describe("次世代架构配方、选型对比与确定性 Favicon 端点", () =
     expect(nonExist.statusCode).toBe(404);
   });
 
-  it("POST /api/sites/:id/wayback/heal 一键自愈死链站点并落审计", async () => {
+  it("POST /api/sites/:id/wayback/heal 无快照时不覆写 URL、不置 active（P0-4）", async () => {
+    // P0-4（2026-12-05 后端报告核对 CONFIRMED）：旧实现不判 snapshot.available，
+    // 无快照时把通配快照 URL 写进 site.url 并强置 active，还回 healed:true——
+    // 等于把现网站点地址改坏。此用例的站点域名不存在任何 Wayback 快照
+    // （离线时 availability 查询同样落到 unavailable），修复后必须如实回
+    // healed:false + reason:"no_snapshot"，且数据库一行不动。
     const site = (await app.inject({
       method: "POST", url: "/api/sites",
-      payload: { url: "https://dead-link-heal.example.com", title: "死链待自愈站点", categoryId: "cat-dev" },
+      payload: { url: "https://dead-link-heal-1205.example.com", title: "死链待自愈站点", categoryId: "cat-dev" },
     })).json();
 
     const res = await app.inject({
@@ -1728,9 +1733,15 @@ describe("次世代架构配方、选型对比与确定性 Favicon 端点", () =
     expect(res.statusCode).toBe(200);
     const json = res.json();
     expect(json.ok).toBe(true);
-    expect(json.healed).toBe(true);
-    expect(json.site.url).toContain("web.archive.org/web");
-    expect(json.site.status).toBe("active");
+    expect(json.healed).toBe(false);
+    expect(json.reason).toBe("no_snapshot");
+    expect(json.saveUrl).toContain("web.archive.org/save");
+    expect(json.site.url).toBe(site.url);
+
+    // 读回确认数据库未被篡改
+    const reloaded = (await app.inject({ method: "GET", url: "/api/sites/" + site.id })).json();
+    expect(reloaded.url).toBe(site.url);
+    expect(reloaded.status).toBe(site.status);
 
     const nonExist = await app.inject({ method: "POST", url: "/api/sites/no-such-site/wayback/heal" });
     expect(nonExist.statusCode).toBe(404);

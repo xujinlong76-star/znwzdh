@@ -13,7 +13,7 @@ async function openSearch(page: Page) {
   return input;
 }
 
-test.describe('核心旅程 1：首页检索与 0-RTT 意图微部件', () => {
+test.describe('核心旅程 1：首页检索与即输即算意图微部件', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
   });
@@ -24,14 +24,14 @@ test.describe('核心旅程 1：首页检索与 0-RTT 意图微部件', () => {
     await expect(searchInput).toBeVisible();
   });
 
-  test('支持快捷键激活检索框并触发 0-RTT 意图卡片 (Speculative Intent)', async ({ page }) => {
+  test('支持快捷键激活检索框并触发即输即算意图卡片 (Speculative Intent)', async ({ page }) => {
     // 聚焦检索框
     const searchInput = await openSearch(page);
 
-    // 输入 JSON 串触发 0-RTT 格式化 / 验证意图微部件
+    // 输入 JSON 串触发即输即算格式化 / 验证意图微部件
     await searchInput.fill('{"name":"navhub"}');
-    // 等待 0-RTT 意图卡片渲染
-    await expect(page.locator('text=0-RTT 推测执行').first()).toBeVisible();
+    // 等待即输即算意图卡片渲染（2026-11-30 改名：0-RTT 推测执行 → 即输即算，断言按新文案改写）
+    await expect(page.locator('text=即输即算').first()).toBeVisible();
   });
 
   test('输入对比类查询触发技术选型对比矩阵 (Tech Comparison)', async ({ page }) => {

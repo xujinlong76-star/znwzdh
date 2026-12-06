@@ -24,6 +24,11 @@ export interface AuthHttpHandler {
   handle(req: IncomingMessage, res: ServerResponse): Promise<boolean>;
   /** 会话读取的纯函数入口（供 Fastify 侧复用，不必绕 HTTP）。 */
   readSessionFromHeaders(headers: Headers, tokenSubject: string | null | undefined): Promise<SessionGovernance | null>;
+  /**
+   * 标准 Request/Response 入口。Fastify 全局 JSON parser 会把 body 流读空，
+   * 直连 toNodeHandler 时 better-auth 只能看到 body=undefined；Fastify 侧改用这个入口重放 body。
+   */
+  authRequest(request: Request): Promise<Response>;
 }
 
 const SESSION_PATH = "/api/auth-nh/session";
@@ -99,7 +104,7 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
     return false;
   }
 
-  return { handle, readSessionFromHeaders };
+  return { handle, readSessionFromHeaders, authRequest: (request) => host.auth.handler(request) };
 }
 
 /**
@@ -116,8 +121,45 @@ export async function authBetterRoutes(app: FastifyInstance, opts: { ctx: AppCon
     handler: async (req, reply) => {
       reply.hijack();
       try {
-        await handler.handle(req.raw, reply.raw);
-        if (!reply.raw.writableEnded) reply.raw.end();
+        // Fastify 的全局 JSON parser（server.ts: parseAs:'string'）在进 handler 前就把
+        // 请求体流读空了。直接把 req.raw 交给 toNodeHandler，better-auth 拿不到 body，
+        // 所有 POST /api/auth/* 都会 400 VALIDATION_ERROR（登录、注册、登出一并失效）。
+        // 所以这里用 Fastify 已解析好的 req.body 重放一个标准 Request，走 auth.handler。
+        const method = (req.raw.method ?? "GET").toUpperCase();
+        const origin = "http://" + (req.raw.headers.host ?? "localhost");
+        const url = new URL(req.raw.url ?? "/", origin);
+        const headers = new Headers();
+        for (const [key, value] of Object.entries(req.raw.headers)) {
+          if (typeof value === "string") headers.set(key, value);
+          else if (Array.isArray(value)) for (const v of value) headers.append(key, v);
+        }
+        const rawBody = req.body;
+        const bodyText =
+          method === "GET" || method === "HEAD" || rawBody === undefined || rawBody === null
+            ? undefined
+            : typeof rawBody === "string"
+              ? rawBody
+              : Buffer.isBuffer(rawBody)
+                ? rawBody.toString("utf8")
+                : JSON.stringify(rawBody);
+        const response = await handler.authRequest(
+          new Request(url, { method, headers, body: bodyText, ...(bodyText ? { duplex: "half" } : {}) }),
+        );
+        const outHeaders: Array<[string, string]> = [];
+        response.headers.forEach((value, key) => {
+          if (key.toLowerCase() === "set-cookie") return;
+          outHeaders.push([key, value]);
+        });
+        const cookies =
+          typeof response.headers.getSetCookie === "function" ? response.headers.getSetCookie() : [];
+        if (cookies.length > 0) for (const c of cookies) outHeaders.push(["set-cookie", c]);
+        else {
+          const single = response.headers.get("set-cookie");
+          if (single) outHeaders.push(["set-cookie", single]);
+        }
+        const payload = Buffer.from(await response.arrayBuffer());
+        reply.raw.writeHead(response.status, outHeaders);
+        reply.raw.end(payload);
       } catch (err) {
         if (!reply.raw.writableEnded) {
           reply.raw.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });

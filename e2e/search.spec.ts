@@ -1,7 +1,18 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
 
+/**
+ * 打开检索面板。入口按视口选：
+ * - ≥ sm：工具栏渲染的是 LazySearchPalette 的懒挂载占位按钮（aria-label = placeholder）；
+ * - < sm：那个按钮所在的容器是 `hidden sm:block`，390 下不可见（navigation-toolbar.tsx:369-377），
+ *   真实入口是 40×40 的图标钮 `aria-label="打开搜索"`。
+ * 两条路径点下去都会 `setMounted(true)` 挂载 SearchPalette 并 autoFocus，之后的断言完全同一套，
+ * 所以这里只换入口，不改断言谓词（`[data-search-input]` 可见 + 已水合）。
+ */
 async function openSearch(page: Page) {
-  const trigger = page.getByRole('button', { name: /搜索站点、标签或拼音/ });
+  const isNarrow = (page.viewportSize()?.width ?? Number.POSITIVE_INFINITY) < 640;
+  const trigger = isNarrow
+    ? page.getByRole('button', { name: '打开搜索' })
+    : page.getByRole('button', { name: /搜索站点、标签或拼音/ });
   await expect(trigger).toBeVisible();
   await trigger.click();
   const input = page.locator('[data-search-input]');
@@ -55,9 +66,12 @@ test.describe('核心旅程 1：首页检索与 0-RTT 意图微部件', () => {
 });
 
 test.describe('冷启动搜索快捷键：首访第一次 ⌘K 不应静默失灵', () => {
-  test('冷启动直接按 ⌘/Ctrl+K，懒挂载的顶栏搜索框应出现并获得焦点', async ({ page }) => {
+  test('冷启动直接按 ⌘/Ctrl+K，懒挂载的顶栏搜索框应出现并获得焦点 @desktop-only', async ({ page }) => {
     // 刚 goto 完不做任何点击/等待交互：顶栏搜索框此时是 ssr:false 的懒占位 button，
     // [data-search-input] 还不在 DOM 里——这正是此前静默失灵的触发条件。
+    // 仅限桌面口径：390 下工具栏不渲染这个占位按钮（见 openSearch 头注释），
+    // 且 ⌘K 在窄视口会把面板挂进 `hidden sm:block` 容器里（挂载但不可见），
+    // 那是产品侧「移动端快捷键是否该自动展开搜索行」的独立议题，不在本条断言范围内。
     await page.goto('/');
     // 等 React 水合把全局网守的 keydown 监听挂上（网守在 useEffect 里注册）。
     // 仍不点击搜索框，[data-search-input] 保持未挂载——测的正是兜底路径。

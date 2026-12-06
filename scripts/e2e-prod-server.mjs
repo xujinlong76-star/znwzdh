@@ -130,9 +130,13 @@ apiProc.on('exit', (code) => {
 
 // 等 API 健康后再起 Web（与 dev-all 同一节奏）
 {
+  // 60s 在 CI 够用，但在本机压着别的栈时不够：API 首启要跑迁移 + 装配检索，
+  // 实测 26–40s，叠加 pnpm/next 抢 CPU 会越过 60s，然后报「中枢 API 60 秒内未就绪」
+  // ——这条错误完全指不到真正的原因（只是慢）。允许按环境放宽，默认值不变。
+  const API_WAIT_MS = Number(process.env.NAVHUB_E2E_API_WAIT_MS || 60_000)
   const startWait = Date.now()
   let healthy = false
-  while (Date.now() - startWait < 60_000) {
+  while (Date.now() - startWait < API_WAIT_MS) {
     try {
       const res = await fetch(`${hubUrl}/api/health`)
       if (res.ok) {
@@ -145,7 +149,7 @@ apiProc.on('exit', (code) => {
     await new Promise((r) => setTimeout(r, 200))
   }
   if (!healthy) {
-    console.error('[e2e-prod] 中枢 API 60 秒内未就绪，放弃启动 Web')
+    console.error(`[e2e-prod] 中枢 API ${Math.round(API_WAIT_MS / 1000)} 秒内未就绪，放弃启动 Web（可用 NAVHUB_E2E_API_WAIT_MS 放宽）`)
     killAll()
     process.exit(1)
   }

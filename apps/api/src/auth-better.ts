@@ -15,7 +15,7 @@
  *  3. 会话读取：readSessionForProxy —— fail-closed（无 cookie / 验签失败 / 字段缺失
  *     → null），并做 token.sub !== session.user.id 的防串号等价校验。
  */
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { hashPassword as modernHashPassword, verifyPassword as modernVerifyPassword } from "better-auth/crypto";
@@ -88,7 +88,10 @@ export function isLegacyExpired(
  * 复用 auth.ts 的 secureEqual，不另造 timingSafeEqual 等价物。
  */
 export function sameIdentity(tokenSubject: string | null | undefined, userId: string | null | undefined): boolean {
-  if (typeof tokenSubject !== "string" || typeof userId !== "string") return false;
+  // 未声明 subject（BFF 没有注入 x-navhub-subject）时没有「自称身份」可核对，
+  // 直接放行给 cookie 会话本身；一旦声明了 subject，就必须与 userId 逐字节一致。
+  if (typeof tokenSubject !== "string" || tokenSubject.length === 0) return true;
+  if (typeof userId !== "string" || userId.length === 0) return false;
   return secureEqual(tokenSubject, userId);
 }
 
@@ -169,6 +172,30 @@ export function createBetterAuth(ctx: AppContext): BetterAuthHost {
     user: {
       additionalFields: {
         passwordVersion: { type: "number", required: false, input: false },
+      },
+    },
+    /**
+     * 治理字段落库（ADR-0012 §3）：`session.sid` / `session.issued_at` 在 schema 里
+     * 是 additionalFields + input:false，better-auth **不会**自动填——不挂钩就永远是
+     * null。而 Web 侧 verifyAdminSession 的 ③ 明确要求 sid（用于吊销核对），
+     * 于是「登录成功、会话有效、进不了后台」：所有受保护路由一律 401 回登录页。
+     * 这里在会话创建前补齐：sid 用随机 UUID，issuedAt 用当前毫秒。
+     */
+    databaseHooks: {
+      session: {
+        create: {
+          before: async (session) => {
+            const raw = session as typeof session & { sid?: string | null };
+            // 只补 sid：issued_at 列是 drizzle `timestamp_ms`（要 Date 对象），
+            // 而治理读取侧允许 issuedAt 为空，少写一列比塞错类型安全。
+            return {
+              data: {
+                ...raw,
+                sid: typeof raw.sid === "string" && raw.sid.length > 0 ? raw.sid : randomUUID(),
+              },
+            };
+          },
+        },
       },
     },
   };

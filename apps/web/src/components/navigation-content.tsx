@@ -239,7 +239,21 @@ import {
   syncWorkspaceToUrl,
   writeStoredWorkspace,
 } from '@/lib/workspace-persist'
-import { countCategorySites, estimateTruncatedSectionHeight } from '@/lib/modular/category-counts'
+import {
+  countCategorySites,
+  estimateTruncatedSectionHeight,
+  type CountableCategory,
+} from '@/lib/modular/category-counts'
+import {
+  categoryIndexToStub,
+  isCategoryIndexStub,
+  type HomeCategoryIndex,
+} from '@/lib/modular/category-index'
+import {
+  ensureHomeCategoriesLoaded,
+  registerHomeCategoryLoader,
+  unregisterHomeCategoryLoader,
+} from '@/lib/modular/home-category-loader'
 import {
   combineAndSortCategories,
   customCategoriesToNavigation,
@@ -276,7 +290,18 @@ interface DirectoryLink {
 }
 
 interface NavigationContentProps {
+  /**
+   * 首页初始导航数据：flight 分片后只含前 initialCategoryLimit 个分类
+   * 的全量数据（其余分类见 categoryIndex，按需取数）。
+   * initialCategoryLimit<=0 时服务端下发全量，与旧行为一致。
+   */
   navigationData: NavigationData
+  /**
+   * 全部分类的轻量索引（id/标题/站点数/子分类结构，不含站点记录）。
+   * 用于渲染未下发分类的占位块与侧栏、以及按需取数时的 id 清单。
+   * 缺省时（旧调用方）退回 navigationData 全量，无分片。
+   */
+  categoryIndex?: HomeCategoryIndex
   siteData: SiteConfig
   /** 服务端生成的达标分类入口（首页目录带）；中枢失败时为空数组 */
   directoryLinks?: DirectoryLink[]
@@ -352,6 +377,61 @@ function resolveSubDropTarget(
 }
 
 /**
+ * flight 分片：索引占位分类的加载态（Bento 块级 / 聚焦态共用，2026-12-01 返工）。
+ *
+ * 占位只有 totalCount + 结构、无站点记录：真实分区在取数完成后才挂载；
+ * 取数中显示加载态，失败给重试入口。数字与高度读 totalCount，与真实
+ * 分区一致（见 lib/modular/category-counts.ts）。
+ */
+function CategoryLoadingFallback({
+  category,
+  isLoading,
+  loadFailed,
+  cardsPerGroup,
+  onRetry,
+}: {
+  category: CountableCategory & { id: string; title: string }
+  isLoading: boolean
+  loadFailed: boolean
+  cardsPerGroup: number
+  onRetry: () => void
+}) {
+  return (
+    <section
+      id={category.id}
+      className="group relative scroll-m-16 rounded-2xl border border-dashed border-border/60 bg-muted/20 p-4"
+      style={{ minHeight: `${estimateTruncatedSectionHeight(category, cardsPerGroup)}px` }}
+      aria-busy={!loadFailed}
+      aria-label={loadFailed ? `${category.title}（加载失败）` : `${category.title}（正在加载）`}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="w-1.5 h-5 rounded-full bg-primary/50" />
+          <h2 className="text-base sm:text-xl font-bold tracking-tight text-foreground truncate">{category.title}</h2>
+          <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-muted/60 text-muted-foreground border border-border/40 shrink-0">
+            {countCategorySites(category)} 站点
+          </span>
+        </div>
+        {loadFailed ? (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-background/80 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary cursor-pointer shrink-0"
+          >
+            加载失败，点按重试
+          </button>
+        ) : (
+          <span className="inline-flex items-center gap-2 text-xs text-muted-foreground shrink-0">
+            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" aria-hidden="true" />
+            正在加载该分类…
+          </span>
+        )}
+      </div>
+    </section>
+  )
+}
+
+/**
  * 首页导航内容：分类区块、侧栏、顶栏、弹窗与批量操作的总装，承载全部首页交互。
  * @param navigationData 导航数据
  * @param siteData 站点数据
@@ -369,6 +449,7 @@ function resolveSubDropTarget(
  */
 export function NavigationContent({
   navigationData,
+  categoryIndex,
   siteData,
   directoryLinks = [],
   cardsPerGroup = 0,
@@ -665,10 +746,130 @@ export function NavigationContent({
     [homeControl, personalHidden],
   )
 
+  // ---- 首页 flight 分片（2026-11-26 perf/flight-shard-1126）----
+  //
+  // 服务端只把前 initialCategoryLimit 个分类的全量数据放进 flight，
+  // 其余分类只下发轻量索引（categoryIndex）。这里以「已加载分类」为
+  // 事实源：effectiveNavigationItems = 索引顺序 ×（已加载取全量，
+  // 未加载取索引占位）。占位只有 totalCount + 结构、无站点记录，
+  // countCategorySites / estimateTruncatedSectionHeight 在无 items 时
+  // 读 totalCount，所以占位块的数字与高度与真实分类一致。
+  // 未加载的分类在滚动到视口时（LazyMountSection onVisible）或被
+  // 工作区筛选 / 场景应用需要时，经 GET /api/home/navigation?category=
+  // 按需取数；取到后替换占位，后续派生（筛选/排序/场景索引）自动重算。
+  const [loadedItemsById, setLoadedItemsById] = useState<Map<string, NavigationItem>>(
+    () => new Map(navigationData.navigationItems.map((c) => [c.id, c] as const)),
+  )
+  const [loadingCategoryIds, setLoadingCategoryIds] = useState<ReadonlySet<string>>(new Set())
+  const [failedCategoryIds, setFailedCategoryIds] = useState<ReadonlySet<string>>(new Set())
+  // 并发去重：同一分类在途只发一次请求，后到的调用方共用同一个 promise。
+  const categoryInflightRef = useRef(new Map<string, Promise<NavigationItem | null>>())
+
+  const loadCategory = useCallback(
+    async (categoryId: string): Promise<NavigationItem | null> => {
+      const loaded = loadedItemsById.get(categoryId)
+      if (loaded) return loaded
+      const inflight = categoryInflightRef.current.get(categoryId)
+      if (inflight) return inflight
+      const promise = (async (): Promise<NavigationItem | null> => {
+        setLoadingCategoryIds((prev) => new Set(prev).add(categoryId))
+        try {
+          const res = await fetch(
+            `/api/home/navigation?category=${encodeURIComponent(categoryId)}`,
+          )
+          if (!res.ok) return null
+          const data = (await res.json()) as { category?: NavigationItem }
+          const category = data?.category
+          if (!category || category.id !== categoryId) return null
+          setLoadedItemsById((prev) => {
+            const next = new Map(prev)
+            next.set(categoryId, category)
+            return next
+          })
+          setFailedCategoryIds((prev) => {
+            if (!prev.has(categoryId)) return prev
+            const next = new Set(prev)
+            next.delete(categoryId)
+            return next
+          })
+          return category
+        } catch {
+          setFailedCategoryIds((prev) => new Set(prev).add(categoryId))
+          return null
+        } finally {
+          setLoadingCategoryIds((prev) => {
+            const next = new Set(prev)
+            next.delete(categoryId)
+            return next
+          })
+          categoryInflightRef.current.delete(categoryId)
+        }
+      })()
+      categoryInflightRef.current.set(categoryId, promise)
+      return promise
+    },
+    [loadedItemsById],
+  )
+
+  /**
+   * 把索引里尚未加载的分类一次取齐（工作区筛选 / 场景应用前调用），并返回
+   * 取齐后的完整分类列表（按索引顺序）。
+   *
+   * 必须返回最新数据、调用方必须用返回值计算，不要读闭包里的
+   * effectiveNavigationItems：await 续体执行时 React 尚未重渲染，闭包仍是
+   * 取数前的占位版（后加载分类无 items，会被误判为无匹配而全部折叠；
+   * 2026-11-26 flight 分片回归）。取数完成后也立即用最新数据刷新模块级
+   * 场景索引——它只在重渲染后的 effect 里重建，场景切换在 await 后读到
+   * 的会是旧索引，置顶站点会被当成已删除剪掉（同根的时序竞态）。
+   */
+  const loadAllCategories = useCallback(async (): Promise<NavigationItem[]> => {
+    // 用取数后的最新数据拼完整列表：已加载的取闭包里的；刚取到的取本次
+    // fetch 的返回值；取数失败的仍为占位（与旧行为一致，继续切换）。
+    const assemble = (freshById: Map<string, NavigationItem>): NavigationItem[] => {
+      if (!categoryIndex || categoryIndex.length === 0) return navigationData.navigationItems
+      const items = categoryIndex.map(
+        (entry) =>
+          loadedItemsById.get(entry.id) ?? freshById.get(entry.id) ?? categoryIndexToStub(entry),
+      )
+      for (const item of navigationData.navigationItems) {
+        if (!categoryIndex.some((entry) => entry.id === item.id)) items.push(item)
+      }
+      return items
+    }
+    if (!categoryIndex || categoryIndex.length === 0) return assemble(new Map())
+    const missing = categoryIndex
+      .map((entry) => entry.id)
+      .filter((id) => !loadedItemsById.has(id))
+    if (missing.length === 0) return assemble(new Map())
+    const fetched = await Promise.all(missing.map((id) => loadCategory(id)))
+    const freshById = new Map(
+      fetched
+        .filter((c): c is NavigationItem => c !== null)
+        .map((c) => [c.id, c] as const),
+    )
+    const items = assemble(freshById)
+    registerSceneSiteIndex(buildSceneSiteIndex(items, customCategories))
+    return items
+  }, [categoryIndex, loadedItemsById, loadCategory, navigationData.navigationItems, customCategories])
+
+  const effectiveNavigationItems = useMemo(() => {
+    if (!categoryIndex || categoryIndex.length === 0) {
+      return navigationData.navigationItems
+    }
+    const items = categoryIndex.map(
+      (entry) => loadedItemsById.get(entry.id) ?? categoryIndexToStub(entry),
+    )
+    // 防御：初始数据里有、索引里没有的分类（不应发生）追加在末尾，不丢数据。
+    for (const item of navigationData.navigationItems) {
+      if (!categoryIndex.some((entry) => entry.id === item.id)) items.push(item)
+    }
+    return items
+  }, [categoryIndex, loadedItemsById, navigationData.navigationItems])
+
   // 1. 场景工作台动态过滤（纯函数见 lib/modular/workspace-matching.ts，判定有单测）
   const filteredNavigationItems = useMemo(
-    () => filterNavigationByWorkspace(navigationData.navigationItems, activeWorkspace),
-    [navigationData.navigationItems, activeWorkspace],
+    () => filterNavigationByWorkspace(effectiveNavigationItems, activeWorkspace),
+    [effectiveNavigationItems, activeWorkspace],
   )
 
   // 2. 自定义专属分类 → 导航形状 + 合并/重映射/隐藏/排序
@@ -864,8 +1065,16 @@ export function NavigationContent({
   // 自判定"输入框"，一次按键会撤两步。handleUndoPrune 留给回收站按钮用，
   // 分发时全局 hook 直接调 undoLastFeatureRemove + 分类双写。
 
-  const handleWorkspaceChange = useCallback((nextWorkspace: WorkspaceId) => {
+  const handleWorkspaceChange = useCallback(async (nextWorkspace: WorkspaceId) => {
     writeWorkspaceViewFilter(readActiveWorkspaceId() ?? 'ws-personal', nextWorkspace)
+    // 工作区筛选要整树在手（按标题/描述/标签关键词匹配）：先把未下发的
+    // 分类一次取齐再切工作区，并直接用取数返回的最新列表算折叠——不要读
+    // 闭包里的 effectiveNavigationItems：await 续体执行时 React 尚未重渲染，
+    // 闭包仍是取数前的占位版，后加载分类会被误判为「无匹配」而全部折叠
+    // （2026-11-26 flight 分片回归）。取数失败时仍继续切换，已加载的分类
+    // 照常筛选，未加载的在滚动到时补取。
+    const items =
+      nextWorkspace === 'all' ? effectiveNavigationItems : await loadAllCategories()
     startTransition(() => {
       setFocusedQuickDrawerOpen(false)
       setFocusedCategoryId(null)
@@ -874,14 +1083,14 @@ export function NavigationContent({
       if (nextWorkspace === 'all') {
         expandAllCategories()
       } else {
-        const matchedCats = filterNavigationByWorkspace(navigationData.navigationItems, nextWorkspace)
+        const matchedCats = filterNavigationByWorkspace(items, nextWorkspace)
         const matchedCatIds = new Set(matchedCats.map((c) => c.id))
-        const allIds = navigationData.navigationItems.map((c) => c.id)
+        const allIds = items.map((c) => c.id)
         const toCollapse = allIds.filter((id) => !matchedCatIds.has(id))
         setCollapsedCategoryIds(toCollapse)
       }
     })
-  }, [expandAllCategories, setCollapsedCategoryIds, navigationData.navigationItems])
+  }, [expandAllCategories, setCollapsedCategoryIds, effectiveNavigationItems, loadAllCategories])
 
   const handleSelectSidebarCategory = useCallback(
     (categoryId: string | null, subCategoryId?: string | null) => {
@@ -903,6 +1112,8 @@ export function NavigationContent({
         return
       }
       expandCategory(categoryId)
+      // flight 分片：聚焦态要完整数据——占位分类先取数，取到后聚焦区自动重渲染为完整分区。
+      void loadCategory(categoryId)
       startTransition(() => {
         setFocusedCategoryId(categoryId)
         setFocusedSubCategoryId(subCategoryId ?? null)
@@ -911,7 +1122,7 @@ export function NavigationContent({
         window.scrollTo({ top: 0, behavior: preferredScrollBehavior() })
       }
     },
-    [expandCategory],
+    [expandCategory, loadCategory],
   )
 
   const handleClearFocusedCategory = useCallback(() => {
@@ -1048,11 +1259,15 @@ export function NavigationContent({
   // 我的场景接线：① 把全站站点→分类索引登记到场景注册表（置顶派生用，
   //    用未经过滤的原始分类建，置顶站点所在分类被隐藏/折叠也要能解析）；
   //    ② 监听场景切换派发的 workspace 事件，走上面同一条 handleWorkspaceChange。
+  // flight 分片：索引随已加载分类增长而重建；场景应用前（?scene= 直达
+  //    与场景切换器/管理器）须先取齐全部分类，见下方的 sceneParam effect
+  //    与 lib/modular/home-category-loader.ts 的注册，否则置顶站点
+  //    会被 derivePinnedSites 当成「已删除」剪掉。
   useEffect(() => {
     registerSceneSiteIndex(
-      buildSceneSiteIndex(navigationData.navigationItems, customCategories),
+      buildSceneSiteIndex(effectiveNavigationItems, customCategories),
     )
-  }, [navigationData.navigationItems, customCategories])
+  }, [effectiveNavigationItems, customCategories])
   useEffect(() => {
     // 场景切换事件到达时切换当前工作区
     const onSceneWorkspace = (event: Event) => {
@@ -1064,6 +1279,21 @@ export function NavigationContent({
     window.addEventListener(SCENE_WORKSPACE_CHANGE_EVENT, onSceneWorkspace)
     return () => window.removeEventListener(SCENE_WORKSPACE_CHANGE_EVENT, onSceneWorkspace)
   }, [handleWorkspaceChange])
+
+  // flight 分片：把「取齐全部分类」注册到全局，供场景应用路径
+  //（切换器/管理器）在读场景站点索引前先 await 补齐索引。
+  // 卸载时注销，避免旧闭包持有已卸载组件的 state setter。
+  useEffect(() => {
+    registerHomeCategoryLoader(loadAllCategories)
+    return () => unregisterHomeCategoryLoader(loadAllCategories)
+  }, [loadAllCategories])
+
+  // flight 分片：?scene= 直达某个场景时，场景应用要完整的站点→分类索引
+  //（置顶站点解析用），水合后立即把未下发的分类一次取齐。
+  useEffect(() => {
+    if (!sceneParam) return
+    loadAllCategories()
+  }, [sceneParam, loadAllCategories])
 
   /**
    * 首屏分类分批渲染（首页 HTML 预算哨兵与 CWV 首屏加速）。
@@ -1082,6 +1312,26 @@ export function NavigationContent({
     }
     return list.slice(0, initialCategoryLimit)
   }, [mounted, initialCategoryLimit, sortedCategories, isEditingLayout])
+
+  // flight 分片：首屏直挂区（前 EAGER_CATEGORY_COUNT 个）的分类若是占位
+  //（DIY 重排把未下发分类顶到前排），水合后立即取数，不等滚动。
+  // 正常顺序下前两名都在初始 flight 里，这条 effect 是空操作。
+  useEffect(() => {
+    if (!mounted) return
+    for (const cat of renderedCategories.slice(0, EAGER_CATEGORY_COUNT)) {
+      if (isCategoryIndexStub(cat)) void loadCategory(cat.id)
+    }
+  }, [mounted, renderedCategories, loadCategory])
+
+  // flight 分片：DIY「跨分类归类」（siteCategoryOverrides）要整树在手
+  // 才能正确移动站点——源分类与目标分类都须已加载，否则被移动的站点
+  // 会错误地留在源分类、或目标分类只剩移入的几条。有重映射时直接取齐
+  // 全部分类；无重映射的绝大多数用户不受影响。
+  useEffect(() => {
+    if (!mounted) return
+    if (!siteCategoryOverrides || Object.keys(siteCategoryOverrides).length === 0) return
+    loadAllCategories()
+  }, [mounted, siteCategoryOverrides, loadAllCategories])
 
   /**
    * 分类 id → 本页真正渲染出来的站点数（算式见 lib/modular/category-counts.ts）。
@@ -1690,6 +1940,13 @@ export function NavigationContent({
 
       const category = categoryByIdMap.get(block.refId || block.id)
       if (!category) return null
+      // flight 分片：Bento 块级懒加载（2026-12-01 返工）。块的分类若是索引占位
+      //（无站点记录），不渲染真实分区——真实分区在取数完成后才挂载；取数中
+      // 显示加载态，失败给重试入口。取数由下方 LazyMountSection onVisible
+      //（滚动到视口）或首屏直挂 effect 触发。
+      const isStub = isCategoryIndexStub(category)
+      const isLoading = loadingCategoryIds.has(category.id)
+      const loadFailed = failedCategoryIds.has(category.id)
       const section = (
         <NavigationCategorySection
           key={category.id}
@@ -1721,14 +1978,32 @@ export function NavigationContent({
         />
       )
 
+      // 占位分类的内容 = 加载态 / 失败重试；已加载分类 = 真实分区。
+      const content = isStub ? (
+        <CategoryLoadingFallback
+          category={category}
+          isLoading={isLoading}
+          loadFailed={loadFailed}
+          cardsPerGroup={cardsPerGroup}
+          onRetry={() => void loadCategory(category.id)}
+        />
+      ) : (
+        section
+      )
+
       const isFreshCustom = Boolean((category as { isCustom?: boolean }).isCustom)
       const isSideBySide = block.w < meta.totalCols
       // 大纲态每个区块仅渲染轻量 68px 胶囊，无需懒挂载；
       // DIY 展开态仅立即挂载前 3 个首屏分类（以及自建/并排区块），其余 15 个视口外分类保持视口懒挂载，
       // 彻底消除进入 DIY 瞬间同步挂载 300+ 卡片与 useSortable 导致的 5~10 秒主线程冻结！
       const eagerCount = isEditingLayout ? 3 : EAGER_CATEGORY_COUNT
-      if (meta.isCompactOutline || isFreshCustom || isSideBySide || meta.index < eagerCount) {
+      // 大纲态每个区块仅渲染轻量 68px 胶囊（只用标题/计数，占位自带这两项），
+      // 不走加载态；退出大纲态后该块按正常路径取数挂载。
+      if (meta.isCompactOutline) {
         return section
+      }
+      if (isFreshCustom || isSideBySide || meta.index < eagerCount) {
+        return content
       }
       const diyPlaceholder = isEditingLayout ? (
         <div
@@ -1772,8 +2047,11 @@ export function NavigationContent({
           rootMargin={isEditingLayout ? '600px' : '360px'}
           placeholder={diyPlaceholder}
           force={false}
+          onVisible={() => {
+            if (isStub) void loadCategory(category.id)
+          }}
         >
-          {section}
+          {content}
         </LazyMountSection>
       )
     },
@@ -1787,6 +2065,9 @@ export function NavigationContent({
       mounted,
       dialMap.digitById,
       categoryByIdMap,
+      loadingCategoryIds,
+      failedCategoryIds,
+      loadCategory,
       sortedCategories.length,
       allCategoryIds,
       gridColumnsClass,
@@ -2271,6 +2552,23 @@ export function NavigationContent({
               <DiyGridDragBoundary kit={dragKit} enabled={isEditingLayout} onDragEnd={handleCategoryDragEnd}>
               {(() => {
                 if (focusedCategory) {
+                  // flight 分片：聚焦态要完整数据——占位分类先显示加载态
+                  //（取数由 handleSelectSidebarCategory 触发），取到后自动重渲染为完整分区。
+                  if (isCategoryIndexStub(focusedCategory)) {
+                    return (
+                      <div className="grid grid-cols-12 gap-6 sm:gap-8 items-start pt-1">
+                        <div className="col-span-12">
+                          <CategoryLoadingFallback
+                            category={focusedCategory}
+                            isLoading={loadingCategoryIds.has(focusedCategory.id)}
+                            loadFailed={failedCategoryIds.has(focusedCategory.id)}
+                            cardsPerGroup={cardsPerGroup}
+                            onRetry={() => void loadCategory(focusedCategory.id)}
+                          />
+                        </div>
+                      </div>
+                    )
+                  }
                   return (
                     <div className="grid grid-cols-12 gap-6 sm:gap-8 items-start pt-1">
                       <NavigationCategorySection

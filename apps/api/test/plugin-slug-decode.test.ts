@@ -68,7 +68,8 @@ describe("合法编码仍然解码（不能靠删掉解码来过测）", () => {
   it("回显的 slug 是解码后的原文，不是 %20", async () => {
     const res = await app.inject({ method: "GET", url: "/api/plugins/a%20b/url-health" });
     expect(res.statusCode).toBe(404);
-    expect(res.json().error).toContain("a b");
-    expect(res.json().error).not.toContain("a%20b");
+    expect(res.json().error).toBe("PLUGIN_NOT_FOUND");
+    expect(res.json().message).toContain("a b");
+    expect(res.json().message).not.toContain("a%20b");
   });
 });

@@ -1,11 +1,23 @@
 import { Metadata } from 'next'
 import { Container } from '@/components/ui/container'
 import { ModularCanvasClient } from '@/components/modular/modular-canvas-client'
-import { StarterPresetPicker } from '@/components/diy/starter-preset-picker'
+import dynamic from 'next/dynamic'
 import { Footer } from '@/components/footer'
 import Link from 'next/link'
 import { ArrowLeft, LayoutGrid, Sparkles, Move, Maximize2, ShieldCheck } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
+
+// 预设包仅在本页使用，拆成异步客户端 chunk，避免把四套 JSON 与套用逻辑压进首屏 JS。
+const StarterPresetPicker = dynamic(
+  () => import('@/components/diy/starter-preset-picker').then((mod) => mod.StarterPresetPicker),
+  {
+    loading: () => (
+      <div role="status" aria-busy="true" className="min-h-[180px] rounded-2xl border border-border/70 bg-card/50 p-4 text-sm text-muted-foreground">
+        正在加载工作台预设…
+      </div>
+    ),
+  },
+)
 
 // 自愈周期（ISR 3600s）：本页是静态外壳（数据都在客户端）。缺 NAVHUB_SITE_URL 的
 // 构建会把 http://localhost:3000 兜底地址（canonical/og:url/og:image/JSON-LD）烤进

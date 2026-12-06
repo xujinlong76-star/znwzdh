@@ -283,7 +283,7 @@ JobRunner.tick()（定时）
 
 ### 5.2 `packages/store`：双方言 + 双索引
 
-**55 张表**（`schema.ts`，只用两库都支持的基础列类型）：
+**59 张表**（`schema.ts`，只用两库都支持的基础列类型）：
 
 `categories`、`sites`、`tags`、`tag_aliases`、`site_tags`、`site_facets`、`site_relations`、`collections`、`collection_items`、`users`、`sessions`、`auth_tokens`、`notifications`、`identity_aliases`、`identity_merges`、`api_tokens`、`events`、`health_checks`、`audit_logs`、`jobs`、`idempotency`、`embeddings`、`plugin_embeddings`、`site_radar`、`favorites`、`favorite_folders`、`user_profiles`、`search_history`、`user_vault_sync`、`user_workspace_blobs`、`system_states`、`user_llm_configs`、`user_settings`、`taxonomy_proposals`、`plugins`、`plugin_installs`、`plugin_stars`、`plugin_reports`、`plugin_versions`、`plugin_reviews`、`short_links`、`site_archives`、`llm_usage`、`llm_model_prices`、`llm_quota_reservations`、`data_version`、`revoked_users`、`public_pages`、`comparison_snapshots`、`comparison_snapshot_shares`、`site_prices`、`wanted_searches`、`user_sync_state`、`crawl_sources`
 
@@ -312,7 +312,7 @@ JobRunner.tick()（定时）
 | `enrich.ts` | LLM 结构化输出 + zod 校验 + 一次重试，失败降级 heuristic |
 | `with-timeout.ts` | Promise 超时，落地即清定时器 |
 
-### 5.4 `apps/api`：384 个端点 / 59 个路由插件
+### 5.4 `apps/api`：394 个端点 / 59 个路由插件
 
 按路由文件分组（`apps/api/src/routes/*.ts`，`routes/plugins/*` 五个市场子文件合并为一行；计数口径与 `docs/metrics.json` 的 `restRoutes` 同源：`app.<verb>(` 字面量注册数，2026-11-14 实测；另有 `/api/openapi.json`、`/api/docs` 由 `server.ts` 提供）：
 
@@ -375,7 +375,7 @@ JobRunner.tick()（定时）
 | `identity.ts` | 1 | `/api/users/sync` |
 | `plugin-overlap.ts` | 1 | `/api/plugins/:slug/overlap` |
 | `compare.ts` | 1 | GET `/api/compare` |
-| **合计** | **384** | 另有 `/api/openapi.json`、`/api/docs` 由 `server.ts` 提供 |
+| **合计** | **394** | 另有 `/api/openapi.json`、`/api/docs` 由 `server.ts` 提供 |
 
 横切关注点全部在 `server.ts`（384 行）：`onRoute` 收集 OpenAPI、`onRequest` 做请求 ID + 分级鉴权、`onSend` 做安全头 + 路由级缓存/ETag、`onResponse` 记指标、`setErrorHandler` 兜底。
 
@@ -479,7 +479,7 @@ JobRunner.tick()（定时）
 | :--- | :--- | :--- |
 | 「62 条 REST 路由」 | **384 个端点**（59 个路由插件，见 `docs/metrics.json` 的 `restRoutes`） | `wiki.md` §2.2（`README.md` 无此说法） |
 | MCP「15 个 / 17 个工具」 | **47 个**（34 read / 12 write / 1 admin） | `wiki.md` §7（`README.md` 无此说法） |
-| 「19 张核心表」 | **55 张** | `wiki.md` §5.2 |
+| 「19 张核心表」 | **59 张** | `wiki.md` §5.2 |
 | 「洛伦兹双曲超曲面 / 闵可夫斯基内积」 | **双模型并存，非术语不一致**：`core/src/hyperbolic.ts`（284 行）同时实现庞加莱球（`poincareDistance`、`mobiusAdd`、`expMap0`，供算法实验室面板经 `findTopAlternativesInHyperbolicSpace` 调用）与洛伦兹（`lorentzInnerProduct`、`lorentzDistance`，附双向换算 `poincareToLorentz`/`lorentzToPoincare`）；线上排序 `api/src/routes/rank.ts` 用洛伦兹距离重排并回 `manifold: "lorentz-hyperboloid"`。README §5 与 wiki §4.2 的洛伦兹说法属实（2026-11-11 核对，原行「仅庞加莱实现」为误判） | `README.md` §5、`wiki.md` §4.2 vs `core/src/hyperbolic.ts`、`api/src/routes/rank.ts` |
 | 「web 与 web-overlay 保持 100% 同步」 | **该说法现行文档已无出处**；`apps/web` 由 `vendor:web` / `mirror:web` 从 overlay 生成，CI 先 vendor 再跑 `check:generated` 与 `check:overlay`。两者都是纯校验，不自修；历史文件数快照不再作为当前规模 | `docs/CODEBASE_OVERVIEW.md` §10 P0、`wiki.md` §3.1 |
 | 「24 个路由插件」 | **59 个**（`server.ts` 的 register 调用） | `server.ts` 头注释 |

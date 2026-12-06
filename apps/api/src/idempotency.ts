@@ -87,7 +87,6 @@ export function validateIdempotencyKey(key: string): string | null {
   if (key.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
     return `Idempotency-Key 不能超过 ${MAX_IDEMPOTENCY_KEY_LENGTH} 个字符`;
   }
-  // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f]/.test(key)) {
     return "Idempotency-Key 不能包含控制字符";
   }
@@ -156,19 +155,25 @@ export async function lookupIdempotency(
   if (!row) return { found: false };
   const envelope = parseEnvelope(row.response);
   if (!envelope) {
-    await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {});
+    await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {
+      // Best-effort cleanup: malformed cached responses are never replayed; a failed delete is treated as a cache miss.
+    });
     return { found: false };
   }
   if (envelope.pending) {
     const createdAt = Number(row.created_at ?? 0);
     if (Number.isFinite(createdAt) && nowMs - createdAt > IDEMPOTENCY_CLAIM_TTL_MS) {
-      await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {});
+      await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {
+        // Best-effort cleanup: expired claims are never replayed; the TTL check still rejects this row.
+      });
       return { found: false };
     }
     return { found: true, pending: true };
   }
   if (envelope.expiresAt <= nowMs) {
-    await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {});
+    await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {
+      // Best-effort cleanup: expired results are never replayed; lookup remains a cache miss.
+    });
     return { found: false };
   }
   return { found: true, pending: false, envelope };
@@ -219,5 +224,7 @@ export async function storeIdempotency(
 
 /** 删键：执行失败（非 2xx）后放行，让客户端修正后可用同一键重试。 */
 export async function deleteIdempotency(store: IdempotencyStore, qualifiedKey: string): Promise<void> {
-  await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {});
+  await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {
+    // Best-effort cleanup after a failed operation: do not mask the original response/error; stale claims expire by TTL.
+  });
 }

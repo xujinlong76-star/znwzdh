@@ -239,6 +239,15 @@ for (const rel of [
   if (existsSync(p)) rmSync(p, { recursive: true, force: true });
 }
 
+// 6c) Next 16 已废弃 Edge Runtime。上游仍可能带回 runtime='edge' 的页面，
+// 这些页面的 layout/import 图会把 node:crypto、node:dns 等 Node-only 模块编进 Edge
+// bundle，导致页面配置收集失败。修复脚本同时扫描 overlay 与 vendored web，
+// 必须在 upstream + overlay + prune 全部完成后执行，保证 CI / Docker / 本地 vendor 同口径。
+execFileSync(process.execPath, [join(ROOT, "scripts", "fix-edge-runtime.mjs")], {
+  cwd: ROOT,
+  stdio: "inherit",
+});
+
 // 7) write UPSTREAM.md
 writeFileSync(join(TARGET, "UPSTREAM.md"), [
   "# NavSphere upstream",

@@ -64,6 +64,7 @@ vi.mock('@/lib/github', () => ({
 }))
 vi.mock('@/lib/navigation-catalog-read', () => ({
   loadNavigationCatalog: async () => ({ data: { navigationItems: [] }, degraded: null }),
+  repairCatalogWithDoc: async (load: unknown) => load,
 }))
 vi.mock('@/lib/server/cinema-media', () => ({ getFirstDramaPoster: async () => null }))
 vi.mock('@/lib/seo/origin', () => ({ configuredSiteOrigin: () => 'https://example.com' }))

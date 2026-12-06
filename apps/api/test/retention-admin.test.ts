@@ -16,7 +16,7 @@ beforeAll(async () => {
   ctx = await createContext(loadConfig({
     mode: "lite",
     sqlitePath: join(dir, "api.db"),
-    auth: { required: false },
+    authRequired: false,
     embedding: { model: "none", endpoint: "", dtype: "q8", dim: 512, cacheDir: join(dir, "models"), enabled: false },
     llm: { baseUrl: "https://api.deepseek.com", apiKey: null, model: "deepseek-chat", timeoutMs: 5000 },
     fetch: { timeoutMs: 2000, maxBytes: 262144, maxRedirects: 2, allowPrivateNetworks: false, userAgent: "NavHubTest/0.1" },

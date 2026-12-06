@@ -24,6 +24,23 @@ import { resolveInstallAction } from '@/lib/plugins/install-state'
 import { Globe, LayoutGrid, Palette, Boxes, AlertTriangle, Check, Trash2, Download, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { failureToastOptions } from '@/lib/failure-guidance'
+import { ModularPreviewGrid } from '@/components/modular/modular-preview-grid'
+import {
+  cancelPreviewDraft,
+  commitPreviewDraft,
+  computePreviewDraft,
+  getActivePreviewDraft,
+  normalizeWorkspaceState,
+  startPreviewDraft,
+  type PreviewSession,
+} from '@/lib/modular/preview-draft'
+import { applyPreviewToggles, readBrowserWorkspaceState } from '@/lib/modular/preview-toggles'
+import { formatLayoutReport } from '@/lib/modular/layout-report'
+import {
+  browserWorkspaceSnapshotStorage,
+  browserWorkspaceWorkbenchIO,
+  saveInstallAutoBackup,
+} from '@/lib/modular/workspace-snapshots'
 import { setActiveTheme, resetTheme } from '@/lib/plugins/theme-runtime'
 import {
   registerSearchPackEngines,
@@ -68,6 +85,19 @@ export function PluginInstallModal({
   const [loading, setLoading] = useState(false)
   const [removeSites, setRemoveSites] = useState(true)
   const [presetMode, setPresetMode] = useState<'append' | 'replace'>('append')
+  /**
+   * 安装前预览（C 线，Draft Sandbox 的弹窗挂点）：
+   * 折叠展开后按所选 mode 算草稿，只读展示；采用走提交路径（先快照、再写），
+   * 不在弹窗内直接写盘。草稿与 base 只放内存会话，live state 从未动过。
+   */
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const [previewSession, setPreviewSession] = useState<PreviewSession | null>(null)
+  const [previewLoading, setPreviewLoading] = useState(false)
+  const [previewError, setPreviewError] = useState<string | null>(null)
+  /** 本次不纳入应用的新增模块 id（逐个勾选维护；重算草稿时清空） */
+  const [disabledWidgetIds, setDisabledWidgetIds] = useState<Set<string>>(new Set())
+  /** 按住 B 键对比：true 时网格显示 live 工作台（base），松开回到 draft */
+  const [comparingBase, setComparingBase] = useState(false)
   /** 安装耗时（每 100ms 刷新一次），让「点了没反应」变成「看得见在处理」 */
   const [elapsedMs, setElapsedMs] = useState(0)
   const [selectedUrls, setSelectedUrls] = useState<Set<string> | null>(null)
@@ -89,6 +119,15 @@ export function PluginInstallModal({
   /** 换插件 / 重新打开时清掉上一次的冲突清单，避免旧冲突误展示在新插件上。 */
   useEffect(() => {
     setConflicts(null)
+  }, [pluginSlug, open])
+  /** 换插件 / 关闭弹窗时丢弃预览会话：草稿只放内存，刷新即丢是正确语义 */
+  useEffect(() => {
+    setPreviewOpen(false)
+    setPreviewSession(null)
+    setPreviewError(null)
+    setDisabledWidgetIds(new Set())
+    setComparingBase(false)
+    cancelPreviewDraft()
   }, [pluginSlug, open])
   /**
    * 网址包 0 选拦截（A-2）：selectedUrls 为 null 表示未自定义（默认全选），
@@ -166,6 +205,46 @@ export function PluginInstallModal({
     [],
   )
 
+  /**
+   * 开关过滤后的草稿与台账：始终以会话原始 draft + 全量 disabled 集合重算，
+   * 数字与画面永不脱节；重开一个模块即还原（见 preview-toggles 单测）。
+   * （Hooks 必须在 `if (!plugin) return null` 之前调用，顺序每轮一致。）
+   */
+  const toggledPreview = useMemo(() => {
+    if (!previewSession) return null
+    return applyPreviewToggles({
+      draft: previewSession.draft,
+      report: previewSession.report,
+      base: previewSession.base,
+      mode: previewSession.mode,
+      disabledWidgetIds,
+    })
+  }, [previewSession, disabledWidgetIds])
+
+  /** 按住 B 键对比：显示 live 工作台（base），松开回到 draft；不写盘、不改 state */
+  useEffect(() => {
+    if (!previewOpen || !previewSession) return
+    const isEditableTarget = (t: EventTarget | null) =>
+      t instanceof HTMLElement &&
+      (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)
+    const down = (e: KeyboardEvent) => {
+      if (e.code !== 'KeyB' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || isEditableTarget(e.target)) return
+      setComparingBase(true)
+    }
+    const up = (e: KeyboardEvent) => {
+      if (e.code === 'KeyB') setComparingBase(false)
+    }
+    const reset = () => setComparingBase(false)
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    window.addEventListener('blur', reset)
+    return () => {
+      window.removeEventListener('keydown', down)
+      window.removeEventListener('keyup', up)
+      window.removeEventListener('blur', reset)
+    }
+  }, [previewOpen, previewSession])
+
   if (!plugin) return null
 
   const summary = plugin.summary
@@ -220,6 +299,143 @@ export function PluginInstallModal({
     theme: '主题',
   }
 
+  /** 按所选 mode 算一次草稿并记为当前会话（注册表动态 import，不进首屏 chunk） */
+  const ensurePreview = async (mode: 'append' | 'replace') => {
+    const target = plugin
+    if (!target || target.kind !== 'workspace-preset') return
+    setPreviewLoading(true)
+    setPreviewError(null)
+    try {
+      const base = readBrowserWorkspaceState() ?? { version: 2, activeBoardId: '', boards: [] }
+      let isKnownType: (type: string) => boolean
+      try {
+        const { WIDGET_REGISTRY } = await import('@/lib/modular/registry')
+        isKnownType = (type: string) => Boolean(WIDGET_REGISTRY[type])
+      } catch {
+        setPreviewError('预览组件加载失败，请关闭后重试；不影响直接安装。')
+        return
+      }
+      const payload = target.manifest?.payload as Parameters<typeof computePreviewDraft>[0]
+      const probe = computePreviewDraft(payload, base, mode, isKnownType)
+      if (!probe.report.ok) {
+        setPreviewError(probe.report.reason ?? '这个预设里没有当前可用的模块')
+        return
+      }
+      const session = startPreviewDraft(payload, base, mode, isKnownType, target.slug)
+      if (!session) {
+        setPreviewError('预览会话创建失败，请关闭后重试；不影响直接安装。')
+        return
+      }
+      setPreviewSession(session)
+    } finally {
+      setPreviewLoading(false)
+    }
+  }
+
+  const togglePreviewSection = () => {
+    if (previewOpen) {
+      setPreviewOpen(false)
+      return
+    }
+    setPreviewOpen(true)
+    if (!previewSession || previewSession.pluginSlug !== plugin?.slug || previewSession.mode !== presetMode) {
+      setDisabledWidgetIds(new Set())
+      void ensurePreview(presetMode)
+    }
+  }
+
+  const togglePreviewWidget = (widgetId: string) => {
+    setDisabledWidgetIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(widgetId)) next.delete(widgetId)
+      else next.add(widgetId)
+      return next
+    })
+  }
+
+  const togglePreviewBoard = (boardId: string) => {
+    const board = previewSession?.draft.boards.find((b) => b.id === boardId)
+    if (!board) return
+    const ids = board.widgets.map((w) => w.id)
+    setDisabledWidgetIds((prev) => {
+      const next = new Set(prev)
+      const allOff = ids.length > 0 && ids.every((id) => next.has(id))
+      for (const id of ids) {
+        if (allOff) next.delete(id)
+        else next.add(id)
+      }
+      return next
+    })
+  }
+
+  /**
+   * 预览采用的提交路径（B 线落地后对齐点）：
+   * 会话有效时走 `commitPreviewDraft(persist)`——persist 里先对 `session.base`
+   * 抓一份 install-auto 快照（A 线 `saveInstallAutoBackup`，与 B 线
+   * `snapshotBeforeWrite` 同语义），再把开关过滤后的 draft 写进 STORAGE_KEY
+   * 并派发 `navhub_workbench_updated`。写盘责任全在 persist，`commitPreviewDraft`
+   * 本人不写盘；persist 返回 false 时会话保留、调用方可重试。
+   *
+   * fail-closed：预览期间 live 工作台被别的入口改过（当前 state 与 session.base
+   * 不一致）时不按过期草稿写盘，让用户重开预览再装；快照写不进不阻断写入
+   * 本身（B 线同一口径），但如实提示。
+   */
+  const commitPreviewSession = (): {
+    used: boolean
+    ok: boolean
+    failReason: 'changed' | 'all-off' | 'storage' | 'write' | null
+    notice: { text: string; tone: 'ok' | 'warn' } | null
+  } => {
+    const session = getActivePreviewDraft()
+    if (!session || session.pluginSlug !== plugin?.slug || session.mode !== presetMode) {
+      return { used: false, ok: false, failReason: null, notice: null }
+    }
+    let failReason: 'changed' | 'all-off' | 'storage' | 'write' | null = null
+    let notice: { text: string; tone: 'ok' | 'warn' } | null = null
+    const committed = commitPreviewDraft((s) => {
+      const storage = browserWorkspaceSnapshotStorage()
+      if (!storage) {
+        failReason = 'storage'
+        return false
+      }
+      const io = browserWorkspaceWorkbenchIO(storage)
+      const current = io.readCurrentState()
+      const currentJson = JSON.stringify(
+        current ? normalizeWorkspaceState(current) : { version: 2, activeBoardId: '', boards: [] },
+      )
+      if (currentJson !== JSON.stringify(normalizeWorkspaceState(s.base))) {
+        failReason = 'changed'
+        return false
+      }
+      const toggled = applyPreviewToggles({
+        draft: s.draft,
+        report: s.report,
+        base: s.base,
+        mode: s.mode,
+        disabledWidgetIds,
+      })
+      if (!toggled.report.ok) {
+        failReason = 'all-off'
+        return false
+      }
+      const backup = saveInstallAutoBackup(storage, s.base, s.pluginSlug)
+      if (!backup) {
+        toast.warning('安装前自动备份没能保存', {
+          description: '已继续安装，但本次安装无法一键回到安装前的工作台。',
+        })
+      }
+      if (!io.applyState(toggled.draft)) {
+        failReason = 'write'
+        return false
+      }
+      notice = formatLayoutReport(toggled.report, `工作台预设「${plugin?.name ?? s.pluginSlug}」`)
+      return true
+    })
+    if (!committed) return { used: true, ok: false, failReason, notice: null }
+    setPreviewSession(null)
+    return { used: true, ok: true, failReason: null, notice }
+  }
+
   // 确认安装：未选站点先提示；否则调安装接口，遇冲突时等用户二次确认
   const handleConfirm = async (acknowledgeConflicts = false) => {
     if (emptySiteSelection) {
@@ -248,8 +464,28 @@ export function PluginInstallModal({
         const res = await installPlugin(plugin.slug, effectiveIdentity, installOpts)
 
         // 2. 客户端工作台预设消费（组合包不含 workspace-preset，此分支不会被 bundle 命中）
-        if (plugin.kind === 'workspace-preset' && onApplyPreset) {
-          onApplyPreset(plugin.manifest.payload, presetMode)
+        //    预览会话有效（用户展开过预览、或点了「采用此布局」）时走快照提交路径：
+        //    先抓 install-auto 快照、再写开关过滤后的 draft；会话无效时沿用旧路。
+        let presetNotice: { text: string; tone: 'ok' | 'warn' } | null = null
+        if (plugin.kind === 'workspace-preset') {
+          const committed = commitPreviewSession()
+          if (committed.used) {
+            if (!committed.ok) {
+              const reasonText =
+                committed.failReason === 'changed'
+                  ? '工作台在预览期间被改动，请重新打开预览、确认最新布局后再安装。'
+                  : committed.failReason === 'all-off'
+                    ? '已关闭全部新增模块，本次安装不会改动工作台。'
+                    : committed.failReason === 'storage'
+                      ? '浏览器存储不可用，工作台布局没能写入。'
+                      : '工作台布局写入失败，当前工作台未改动。'
+              toast.error('插件已登记，但工作台布局没能应用', { description: reasonText })
+              return
+            }
+            presetNotice = committed.notice
+          } else if (onApplyPreset) {
+            onApplyPreset(plugin.manifest.payload, presetMode)
+          }
         }
 
         // 3. 客户端主题运行时激活（组合包只登记安装，主题需用户在已安装页显式启用）
@@ -330,7 +566,11 @@ export function PluginInstallModal({
         const reviewAction = res.alreadyInstalled
           ? null
           : takeReviewPromptAction(plugin.slug)
-        const successOptions = sitePackDescription
+        const successOptions = presetNotice
+          ? {
+              description: `${presetNotice.text}（安装前已自动备份，可在工作台时光机里恢复）`,
+            }
+          : sitePackDescription
           ? { description: sitePackDescription }
           : plugin.kind === 'bundle' && !res.alreadyInstalled
             ? {
@@ -422,7 +662,9 @@ export function PluginInstallModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md p-4 sm:p-6">
+      <DialogContent
+        className={`p-4 sm:p-6 ${plugin.kind === 'workspace-preset' && mode !== 'uninstall' ? 'max-w-lg' : 'max-w-md'}`}
+      >
         <DialogHeader>
           <div className="flex items-center gap-2">
             <Badge variant="outline" className="text-xs">
@@ -546,7 +788,13 @@ export function PluginInstallModal({
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <button
                         type="button"
-                        onClick={() => setPresetMode('append')}
+                        onClick={() => {
+                          setPresetMode('append')
+                          if (previewOpen) {
+                            setDisabledWidgetIds(new Set())
+                            void ensurePreview('append')
+                          }
+                        }}
                         className={`p-2 rounded-lg border text-left transition-all ${
                           presetMode === 'append'
                             ? 'border-emerald-500 bg-emerald-500/10 text-foreground font-medium'
@@ -558,7 +806,13 @@ export function PluginInstallModal({
                       </button>
                       <button
                         type="button"
-                        onClick={() => setPresetMode('replace')}
+                        onClick={() => {
+                          setPresetMode('replace')
+                          if (previewOpen) {
+                            setDisabledWidgetIds(new Set())
+                            void ensurePreview('replace')
+                          }
+                        }}
                         className={`p-2 rounded-lg border text-left transition-all ${
                           presetMode === 'replace'
                             ? 'border-emerald-500 bg-emerald-500/10 text-foreground font-medium'
@@ -566,9 +820,107 @@ export function PluginInstallModal({
                         }`}
                       >
                         <div>覆盖当前工作台</div>
-                        <div className="text-[10px] text-muted-foreground">可随时在历史中撤销</div>
+                        <div className="text-[10px] text-muted-foreground">覆盖前自动备份，可在工作台「时光机」里恢复本机布局（跨会话有效）；撤销请用 10 秒撤销条或工作台「时光机」恢复</div>
                       </button>
                     </div>
+                  </div>
+                  {/* 安装前预览（C 线）：折叠式第三分区，只读芯片网格 + 逐因台账 */}
+                  <div className="pt-2 mt-1 border-t border-emerald-500/10">
+                    <button
+                      type="button"
+                      onClick={togglePreviewSection}
+                      disabled={loading}
+                      aria-expanded={previewOpen}
+                      className="min-h-11 w-full inline-flex items-center justify-between px-2 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/5 rounded-lg transition-colors disabled:opacity-50"
+                    >
+                      <span>{previewOpen ? '▾ 收起布局预览' : '▸ 预览此预设在工作台的样子'}</span>
+                      <span className="text-[10px] text-muted-foreground font-normal">只读 · 不运行真实小组件</span>
+                    </button>
+                    {previewOpen && (
+                      <div className="pt-2 space-y-2" data-testid="preset-preview">
+                        {previewLoading && (
+                          <p className="text-xs text-muted-foreground">正在计算预览…</p>
+                        )}
+                        {previewError && !previewLoading && (
+                          <p className="text-xs text-destructive-text">{previewError}</p>
+                        )}
+                        {previewSession && toggledPreview && !previewLoading && (
+                          <>
+                            <p className="text-[11px] leading-relaxed text-muted-foreground">
+                              {comparingBase ? (
+                                <>
+                                  正在查看<strong className="text-foreground">当前工作台</strong>：
+                                  {previewSession.base.boards.length} 个看板 ·{' '}
+                                  {previewSession.base.boards.reduce((n, b) => n + b.widgets.length, 0)} 个模块。
+                                  松开 B 键回到预览。
+                                </>
+                              ) : (
+                                <>
+                                  {previewSession.mode === 'append' ? '追加模式' : '覆盖模式'}：
+                                  声明 {toggledPreview.report.declaredBoards} 板 · 装入{' '}
+                                  <strong className="text-foreground">{toggledPreview.report.importedBoards}</strong>{' '}
+                                  板（<strong className="text-foreground">{toggledPreview.report.importedWidgets}</strong>{' '}
+                                  模块）
+                                  {toggledPreview.report.emptiedBoards > 0 &&
+                                    ` · ${toggledPreview.report.emptiedBoards} 板被剔空`}
+                                  {toggledPreview.report.invalidBoards > 0 &&
+                                    ` · ${toggledPreview.report.invalidBoards} 项不是看板结构`}
+                                  {toggledPreview.report.droppedWidgets > 0 &&
+                                    ` · 丢弃 ${toggledPreview.report.droppedWidgets} 个模块`}
+                                  {toggledPreview.report.unknownTypes.length > 0 &&
+                                    `（下线类型：${toggledPreview.report.unknownTypes.join('、')}）`}
+                                  {!toggledPreview.report.ok && ` · ${toggledPreview.report.reason ?? ''}`}
+                                </>
+                              )}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground">
+                              按住 <kbd className="px-1 py-0.5 rounded border border-border bg-muted font-mono">B</kbd>{' '}
+                              键查看当前工作台对比；逐个勾选可排除本次不装的模块，计数随之同步变化。
+                            </p>
+                            <ModularPreviewGrid
+                              draft={comparingBase ? previewSession.base : toggledPreview.draft}
+                              base={previewSession.base}
+                              mode={previewSession.mode}
+                              disabledWidgetIds={comparingBase ? undefined : disabledWidgetIds}
+                              onToggleWidget={comparingBase ? undefined : togglePreviewWidget}
+                              onToggleBoard={comparingBase ? undefined : togglePreviewBoard}
+                            />
+                            <div className="flex items-center justify-end gap-2 pt-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  cancelPreviewDraft()
+                                  setPreviewSession(null)
+                                  setPreviewOpen(false)
+                                  setDisabledWidgetIds(new Set())
+                                  setComparingBase(false)
+                                }}
+                                disabled={loading}
+                                className="min-h-11 px-4 py-2 text-xs font-medium text-muted-foreground hover:text-foreground rounded-lg border border-border/60 hover:bg-muted/60 transition-colors disabled:opacity-50"
+                              >
+                                取消预览
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleConfirm()}
+                                disabled={loading || !toggledPreview.report.ok}
+                                title={
+                                  toggledPreview.report.ok
+                                    ? '先抓安装前自动备份，再按预览布局写入工作台'
+                                    : '已关闭全部新增模块，本次不会改动工作台'
+                                }
+                                className="min-h-11 px-4 py-2 text-xs font-medium rounded-lg bg-emerald-600 text-white hover:opacity-90 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                              >
+                                采用此布局
+                              </button>
+                            </div>
+                            <p className="text-[11px] leading-relaxed text-muted-foreground">
+                              采用后先抓一份「安装前自动备份」，再按预览布局写入工作台；逐个关掉的模块不会装入。
+                            </p>
+                          </>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

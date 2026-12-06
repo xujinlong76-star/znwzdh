@@ -19,6 +19,11 @@ import { AuditDimensionTile } from '@/components/plugins/audit-dimension-tile'
 import type { HubPluginItem, HubPluginAuditReport } from '@/lib/navhub-api'
 import { auditLevelToneClasses } from '@/lib/plugins/audit-report-view'
 import { formatLayoutReport } from '@/lib/modular/layout-report'
+import {
+  browserWorkspaceSnapshotStorage,
+  browserWorkspaceWorkbenchIO,
+  restoreWorkspaceSnapshot,
+} from '@/lib/modular/workspace-snapshots'
 import { AiPluginStudioModal } from '@/components/plugins/ai-plugin-studio-modal'
 
 interface DetailModalsProps {
@@ -92,14 +97,47 @@ export function DetailModals(props: DetailModalsProps) {
             // 以前忽略返回值，等于无论模块有没有下线都当「装好了」。
             void (async () => {
               const { installWidgetPresetDirect } = await import('@/lib/modular/install-preset-direct')
-              const { report, persisted } = await installWidgetPresetDirect(preset, mode)
+              const { report, persisted, snapshotBackup, snapshotBackupFailed } =
+                await installWidgetPresetDirect(preset, mode, { pluginSlug: plugin.slug })
               const notice = formatLayoutReport(report, `工作台预设「${plugin.name}」`)
               if (report.ok && !persisted) {
                 toast.warning(`${notice.text}，但看板没能保存到本地`, {
                   description: '浏览器存储不可用，请在允许本地存储的环境重试',
                 })
+              } else if (report.ok && snapshotBackupFailed) {
+                // B 线：写入成功、但写前快照没存上——如实提示，不静默丢数据
+                toast.warning(notice.text, {
+                  description: '本次安装前没能自动备份工作台布局，可到工作台「时光机」手动保存当前版本',
+                })
               } else if (notice.tone === 'warn') {
                 toast.warning(notice.text)
+              } else if (snapshotBackup) {
+                // B 线：10 秒撤销条（详情页形态：sonner 动作按钮，10 秒后消失）。
+                // 撤销 = 恢复安装前刚抓的那份快照（非破坏性，撤销前同样先备份当前态）。
+                toast.success(notice.text, {
+                  description: '到模块化工作台即可看到新看板',
+                  duration: 10_000,
+                  action: {
+                    label: '撤销安装',
+                    onClick: () => {
+                      const storage = browserWorkspaceSnapshotStorage()
+                      if (!storage) {
+                        toast.error('撤销失败：浏览器存储不可用')
+                        return
+                      }
+                      const restored = restoreWorkspaceSnapshot(
+                        storage,
+                        browserWorkspaceWorkbenchIO(storage),
+                        snapshotBackup.id,
+                      )
+                      if (restored.ok) {
+                        toast.success('已撤销本次安装，回到安装前的本机工作台布局')
+                      } else {
+                        toast.error(`撤销失败：${restored.reason}`)
+                      }
+                    },
+                  },
+                })
               } else {
                 toast.success(notice.text, { description: '到模块化工作台即可看到新看板' })
               }

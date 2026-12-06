@@ -311,7 +311,7 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
             ip: req.ip,
           },
         );
-        return { success: true, ...result };
+        return { ok: true, ...result };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         if (message.startsWith("只能删除自己的评价")) return forbidden(reply, message);
@@ -390,7 +390,7 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
           actorKind,
           ip: req.ip,
         });
-        return { success: true, review };
+        return { ok: true, review };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         if (message.includes("不存在")) {
@@ -531,7 +531,7 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
             reply.code(201);
             return {
               ...publicPlugin(auditedPlugin, { ownerView: true }),
-              success: true,
+              ok: true,
               summary: summarizePluginManifest(auditedPlugin.manifest),
               audit,
             };
@@ -543,7 +543,7 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
         reply.code(201);
         return {
           ...publicPlugin(createdPlugin, { ownerView: true }),
-          success: true,
+          ok: true,
           summary: summarizePluginManifest(createdPlugin.manifest),
         };
       } catch (err) {
@@ -587,7 +587,7 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
         });
 
         return {
-          success: true,
+          ok: true,
           plugin: publicPlugin(auditedPlugin, { ownerView: true }),
           summary: summarizePluginManifest(auditedPlugin.manifest),
           audit,

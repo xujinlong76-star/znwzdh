@@ -161,7 +161,7 @@ describe("插件市场 API 全链路", () => {
     const res = await app.inject({ method: "POST", url: `/api/plugins/${encodeURIComponent(slug)}/install?anonId=anon-test-1` });
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body.success).toBe(true);
+    expect(body.ok).toBe(true);
     expect(body.applied.sitesAdded).toBe(1);
     expect(body.plugin.installCount).toBe(1);
 
@@ -388,7 +388,7 @@ describe("插件市场 API 全链路", () => {
     });
     expect(okReply.statusCode).toBe(200);
     const replyBody = okReply.json();
-    expect(replyBody.success).toBe(true);
+    expect(replyBody.ok).toBe(true);
     expect(replyBody.review.authorReply).toBe("感谢您的认可！后续将持续更新～");
     expect(replyBody.review.authorRepliedAt).toBeGreaterThan(0);
 
@@ -532,7 +532,7 @@ describe("插件市场 API 全链路", () => {
     });
     expect(checkRes.statusCode).toBe(200);
     const body = checkRes.json();
-    expect(body.success).toBe(true);
+    expect(body.ok).toBe(true);
     expect(body.total).toBe(2);
     expect(body.okCount).toBe(0);
     expect(body.failedCount).toBe(2);
@@ -639,7 +639,7 @@ describe("插件市场 API 全链路", () => {
       url: `/api/plugins/${encodeURIComponent(bundleSlug)}/install?anonId=bundle-api-user-2`,
     });
     expect(blockedInstall.statusCode).toBe(400);
-    expect(blockedInstall.json().error).toContain("组合包暂不可安装");
+    expect(blockedInstall.json().message).toContain("组合包暂不可安装");
   });
 });
 

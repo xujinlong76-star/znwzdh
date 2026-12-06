@@ -218,7 +218,7 @@ describe("B6 撤销驳回", () => {
     const undone = await undoReject(slug);
     expect(undone.statusCode).toBe(409);
     expect(undone.json().code).toBe("CONFLICT");
-    expect(undone.json().error).toContain("已有新版本");
+    expect(undone.json().message).toContain("已有新版本");
     // 409 后新提交不受影响
     expect((await ctx.repo.getPluginBySlug(slug))?.pendingVersion).toBe("1.2.0");
   });
@@ -237,7 +237,7 @@ describe("B6 撤销驳回", () => {
 
     const again = await undoReject(slug);
     expect(again.statusCode).toBe(409);
-    expect(again.json().error).toContain("没有可撤销的驳回");
+    expect(again.json().message).toContain("没有可撤销的驳回");
   });
 
   it("无驳回记录时 undo 回 409；作者重提后 undo 因状态已变回 409", async () => {
@@ -251,7 +251,7 @@ describe("B6 撤销驳回", () => {
     await publishAs(slug);
     const none = await undoReject(slug);
     expect(none.statusCode).toBe(409);
-    expect(none.json().error).toContain("没有可撤销的驳回");
+    expect(none.json().message).toContain("没有可撤销的驳回");
 
     // 驳回后作者重提同一版本：快照作为“最后一次驳回”的记录保留，
     // 但插件已回到 pending、恢复点失效，undo 因状态已变回 409
@@ -278,7 +278,7 @@ describe("B6 撤销驳回", () => {
     expect((await ctx.repo.getPluginBySlug(slug2))?.rejectedPrevStatus).toBe("pending");
     const afterResubmit = await undoReject(slug2);
     expect(afterResubmit.statusCode).toBe(409);
-    expect(afterResubmit.json().error).toContain("已变为 pending");
+    expect(afterResubmit.json().message).toContain("已变为 pending");
   });
 
   it("越权：匿名 401、非管理员票 403，管理员放行", async () => {

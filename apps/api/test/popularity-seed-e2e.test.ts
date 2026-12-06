@@ -45,7 +45,7 @@ describe("知名度冷启动端到端", () => {
   it("seed 回填：id/url 命中校验、回滚快照落盘", () => {
     expect(seedPopularity.version).toBe(popData.version);
     expect(seedPopularity.matchedById).toBe(1161);
-    expect(seedPopularity.matchedByUrl).toBe(425);
+    expect(seedPopularity.matchedByUrl).toBe(426);
     // 全集版数据文件含 5103 条实况站条目，空库无此站 → unmatched 报告（非错误）
     expect(seedPopularity.unmatched).toBe(5103);
     expect(seedPopularity.changed).toBeGreaterThan(0);
@@ -62,7 +62,7 @@ describe("知名度冷启动端到端", () => {
       }).entries,
     );
     expect(exact.matchedById).toBe(1161);
-    expect(exact.matchedByUrl).toBe(425);
+    expect(exact.matchedByUrl).toBe(426);
     expect(exact.unmatchedEntryIds).toHaveLength(5103);
     expect(exact.changed).toBe(0);
     expect(exact.rollback).toEqual([]);

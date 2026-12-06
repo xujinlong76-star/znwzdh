@@ -633,12 +633,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
         } catch (err) {
           // 资源上限拒绝（CodeQL #134）：库函数 fail-closed 抛错，这里转 400 而非 500
           if (err instanceof PluginAuditLimitError) {
-            reply.code(400)
-            return {
-              ok: false,
-              error: "audit_limit_exceeded",
-              message: err.message,
-            }
+            return sendError(reply, 400, "audit_limit_exceeded", err.message)
           }
           throw err
         } finally {
@@ -1123,12 +1118,12 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       if (body.autoApply === true) {
         const scopes = req.auth?.scopes ?? []
         if (!scopes.includes("write") && !scopes.includes("admin")) {
-          return reply.code(403).send({
-            ok: false,
-            error: "forbidden_scope",
-            message:
-              "autoApply 会改写插件清单并自动审结，需要 write 或 admin 权限；请去掉 autoApply 仅做诊断，或改用已授权令牌",
-          })
+          return sendError(
+            reply,
+            403,
+            "forbidden_scope",
+            "autoApply 会改写插件清单并自动审结，需要 write 或 admin 权限；请去掉 autoApply 仅做诊断，或改用已授权令牌",
+          )
         }
       }
 
@@ -1170,12 +1165,12 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
          */
         const scopes = req.auth?.scopes ?? []
         if (!scopes.includes("write") && !scopes.includes("admin")) {
-          return reply.code(403).send({
-            ok: false,
-            error: "forbidden_scope",
-            message:
-              "autoAudit 会由服务端对整包发起抽样探活，需要 write 或 admin 权限；只读调用请先自行体检，再把 brokenUrls / suspiciousUrls 传进来",
-          })
+          return sendError(
+            reply,
+            403,
+            "forbidden_scope",
+            "autoAudit 会由服务端对整包发起抽样探活，需要 write 或 admin 权限；只读调用请先自行体检，再把 brokenUrls / suspiciousUrls 传进来",
+          )
         }
         // 参数顺序必须是 (value, fallback, min, max)：此前写成 (value, 1, 200, 30)
         // 导致 Math.min(30, Math.max(200, n)) 恒等于 30 —— sampleLimit 完全失效。
@@ -1192,11 +1187,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
           } catch (err) {
             // 资源上限拒绝（CodeQL #134）：库函数 fail-closed 抛错，这里转 400 而非 500
             if (err instanceof PluginAuditLimitError) {
-              return reply.code(400).send({
-                ok: false,
-                error: "audit_limit_exceeded",
-                message: err.message,
-              })
+              return sendError(reply, 400, "audit_limit_exceeded", err.message)
             }
             throw err
           }

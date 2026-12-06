@@ -155,19 +155,25 @@ export async function lookupIdempotency(
   if (!row) return { found: false };
   const envelope = parseEnvelope(row.response);
   if (!envelope) {
-    await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {});
+    await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {
+      // 清理失败可吞：残留行已过期/损坏，下次查找会再次尝试清除，不能让清理动作拖垮主流程
+    });
     return { found: false };
   }
   if (envelope.pending) {
     const createdAt = Number(row.created_at ?? 0);
     if (Number.isFinite(createdAt) && nowMs - createdAt > IDEMPOTENCY_CLAIM_TTL_MS) {
-      await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {});
+      await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {
+      // 清理失败可吞：残留行已过期/损坏，下次查找会再次尝试清除，不能让清理动作拖垮主流程
+    });
       return { found: false };
     }
     return { found: true, pending: true };
   }
   if (envelope.expiresAt <= nowMs) {
-    await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {});
+    await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {
+      // 清理失败可吞：残留行已过期/损坏，下次查找会再次尝试清除，不能让清理动作拖垮主流程
+    });
     return { found: false };
   }
   return { found: true, pending: false, envelope };
@@ -218,5 +224,7 @@ export async function storeIdempotency(
 
 /** 删键：执行失败（非 2xx）后放行，让客户端修正后可用同一键重试。 */
 export async function deleteIdempotency(store: IdempotencyStore, qualifiedKey: string): Promise<void> {
-  await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {});
+  await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {
+      // 清理失败可吞：残留行已过期/损坏，下次查找会再次尝试清除，不能让清理动作拖垮主流程
+    });
 }

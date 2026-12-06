@@ -204,6 +204,7 @@ export const ALLOW_LIST: AllowListEntry[] = [
   { file: "brief/brief.ts", reason: LOOKUP_REASON },
   { file: "fs-file-store.ts", reason: BEST_EFFORT_REASON },
   { file: "hotlist/refresh.ts", reason: AUDIT_REASON },
+  { file: "idempotency.ts", reason: BEST_EFFORT_REASON },
   { file: "jobs/tasks/daily-brief.task.ts", reason: AUDIT_REASON },
   { file: "jobs/tasks/data-retention.task.ts", reason: AUDIT_REASON },
   { file: "jobs/tasks/drama-calendar.task.ts", reason: AUDIT_REASON },

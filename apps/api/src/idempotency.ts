@@ -155,19 +155,19 @@ export async function lookupIdempotency(
   if (!row) return { found: false };
   const envelope = parseEnvelope(row.response);
   if (!envelope) {
-    await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {});
+    await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => { /* 尽力而为的附带操作：失败不影响主流程。 */ });
     return { found: false };
   }
   if (envelope.pending) {
     const createdAt = Number(row.created_at ?? 0);
     if (Number.isFinite(createdAt) && nowMs - createdAt > IDEMPOTENCY_CLAIM_TTL_MS) {
-      await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {});
+      await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => { /* 尽力而为的附带操作：失败不影响主流程。 */ });
       return { found: false };
     }
     return { found: true, pending: true };
   }
   if (envelope.expiresAt <= nowMs) {
-    await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {});
+    await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => { /* 尽力而为的附带操作：失败不影响主流程。 */ });
     return { found: false };
   }
   return { found: true, pending: false, envelope };
@@ -218,5 +218,5 @@ export async function storeIdempotency(
 
 /** 删键：执行失败（非 2xx）后放行，让客户端修正后可用同一键重试。 */
 export async function deleteIdempotency(store: IdempotencyStore, qualifiedKey: string): Promise<void> {
-  await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {});
+  await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => { /* 尽力而为的附带操作：失败不影响主流程。 */ });
 }

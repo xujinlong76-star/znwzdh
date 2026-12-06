@@ -97,12 +97,15 @@ function readonly(dbPath: string): any {
 }
 
 describe("taxonomy-migrate（P3）", () => {
-  it("dry-run 只出报表，不改库、不建 category_remaps", async () => {
+  it("dry-run 只出报表，不改库、不写 category_remaps 行", async () => {
     const { dbPath, backupPath } = await buildFixture();
     // openDb 的内置迁移会先落 3 个 reg-* 叶，所以基线不是 0：比较运行前后的计数，
     // 才能证明「dry-run 零写入」而不是把夹具的初始行数写死。
     const snapshotDb = readonly(dbPath);
     const categoriesBefore = Number(snapshotDb.prepare("SELECT COUNT(*) AS n FROM categories").get().n);
+    // category_remaps 已进 driver 基础 schema（openDb 建表），不再以「表不存在」
+    // 证明零写入；改以运行前后表状态不变 + remap 行数为 0 钉同一意图。
+    const remapsTableBefore = Number(snapshotDb.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name='category_remaps'").get().n);
     snapshotDb.close();
     const report = await runTaxonomyMigrate({ dbPath, backupDbPath: backupPath, apply: false, restoreMatched: true });
 
@@ -118,7 +121,8 @@ describe("taxonomy-migrate（P3）", () => {
       expect(Number(db.prepare("SELECT COUNT(*) AS n FROM categories").get().n)).toBe(categoriesBefore);
       expect(Number(db.prepare("SELECT COUNT(*) AS n FROM sites WHERE deleted_at IS NOT NULL").get().n)).toBe(MATCHED + 1);
       expect(db.prepare("SELECT category_id FROM sites WHERE id = 'trash-1'").get().category_id).toBe("cat-old-containers");
-      expect(Number(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name='category_remaps'").get().n)).toBe(0);
+      expect(Number(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name='category_remaps'").get().n)).toBe(remapsTableBefore);
+      expect(Number(db.prepare("SELECT COUNT(*) AS n FROM category_remaps").get().n)).toBe(0);
       expect(Number(db.prepare("SELECT COUNT(*) AS n FROM taxonomy_proposals").get().n)).toBe(0);
     } finally {
       db.close();
@@ -205,6 +209,8 @@ describe("taxonomy-migrate（P3）", () => {
     const snapshotDb = readonly(dbPath);
     const categoriesBefore = Number(snapshotDb.prepare("SELECT COUNT(*) AS n FROM categories").get().n);
     const regBefore = Number(snapshotDb.prepare("SELECT COUNT(*) AS n FROM categories WHERE id LIKE 'reg-%'").get().n);
+    // 同 dry-run 用例：category_remaps 表由基础 schema 建，零写入以行数钉。
+    const remapsTableBefore = Number(snapshotDb.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name='category_remaps'").get().n);
     snapshotDb.close();
 
     await expect(
@@ -214,7 +220,8 @@ describe("taxonomy-migrate（P3）", () => {
     const db = readonly(dbPath);
     try {
       expect(Number(db.prepare("SELECT COUNT(*) AS n FROM categories").get().n)).toBe(categoriesBefore);
-      expect(Number(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name='category_remaps'").get().n)).toBe(0);
+      expect(Number(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name='category_remaps'").get().n)).toBe(remapsTableBefore);
+      expect(Number(db.prepare("SELECT COUNT(*) AS n FROM category_remaps").get().n)).toBe(0);
       expect(Number(db.prepare("SELECT COUNT(*) AS n FROM categories WHERE id LIKE 'reg-%'").get().n)).toBe(regBefore);
     } finally {
       db.close();

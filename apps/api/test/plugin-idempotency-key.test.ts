@@ -23,7 +23,7 @@ import { join } from "node:path";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
-import { signIdentity } from "../src/identity-signature.ts";
+import { signIdentityV3 } from "../src/identity-signature.ts";
 import {
   DEFAULT_IDEMPOTENCY_TTL_MS,
   MAX_IDEMPOTENCY_KEY_LENGTH,
@@ -78,10 +78,18 @@ function sitePack(name: string, version = "1.0.0") {
   };
 }
 
+let nonceSeq = 0;
 function signedHeaders(identity: string, extra: Record<string, string> = {}) {
+  // STRICT 默认已改为 true（R05 收尾）：v1 恒定签名被拒，必须走 v3
+  // （ts+nonce 绑定用途）。每次调用生成新 nonce——幂等重放测的是业务层
+  // Idempotency-Key 去重，签名层重放防护不能先把第二次请求打成 401。
+  const ts = Math.floor(Date.now() / 1000);
+  const nonce = `idem-test-nonce-${(++nonceSeq).toString().padStart(4, "0")}`;
   return {
     "x-navhub-anon-id": identity,
-    "x-navhub-identity-signature": signIdentity(SECRET, identity),
+    "x-navhub-identity-signature-v3": signIdentityV3(SECRET, identity, ts, nonce, "user"),
+    "x-navhub-identity-ts": String(ts),
+    "x-navhub-identity-nonce": nonce,
     ...extra,
   };
 }

@@ -64,6 +64,10 @@ vi.mock('@/lib/github', () => ({
 }))
 vi.mock('@/lib/navigation-catalog-read', () => ({
   loadNavigationCatalog: async () => ({ data: { navigationItems: [] }, degraded: null }),
+  // page.tsx 的 getData 在 loadNavigationCatalog 后走 repairCatalogWithDoc 补齐
+  // 分片缺失的权威树根；本测试桩的 load 无 mode 字段，真实实现会原样返回，
+  // 桩按同口径透传（mock 必须与真实导出面一致，缺导出会让整页 import 抛错）。
+  repairCatalogWithDoc: async (load: unknown) => load,
 }))
 vi.mock('@/lib/server/cinema-media', () => ({ getFirstDramaPoster: async () => null }))
 vi.mock('@/lib/seo/origin', () => ({ configuredSiteOrigin: () => 'https://example.com' }))

@@ -47,7 +47,9 @@ async function loadCollection(slug: string) {
   'use cache'
   cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
-  const probe = await hubGetProbe<CollectionDetail>('/api/collections/' + encodeURIComponent(slug), 0)
+  const probe = await hubGetProbe<CollectionDetail>('/api/collections/' + encodeURIComponent(slug), 60)
+  // revalidate 必须 >0：同 site/[id]——'use cache' 内探针 fetch 不进 Data Cache
+  // 会被 Cache Components 判为运行时数据，预渲染被拦。
   if (probe.status !== 'failed') return probe
   // 中枢冷启动/瞬时抖动会让首探失败：降级壳没有 h1/JSON-LD，会被 ISR
   // 收录契约判红（CI 实测）。隔 300ms 直连重试一次（缓存由外层 use cache

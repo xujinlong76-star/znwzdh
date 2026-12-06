@@ -9,11 +9,12 @@
     "packages/mcp/src",
     "packages/store/src"
   ],
-  "total": 313,
+  "total": 367,
   "files": {
     "apps/api/src/ai-plugin-auditor.ts": 2,
     "apps/api/src/baseline.ts": 2,
     "apps/api/src/context.ts": 1,
+    "apps/api/src/plugin-tap-sync.ts": 1,
     "apps/api/src/plugins-search.ts": 1,
     "apps/api/src/routes/agents.ts": 1,
     "apps/api/src/routes/ai-config.ts": 2,
@@ -91,6 +92,11 @@
     "apps/web-overlay/src/lib/modular/use-modular-layout.ts": 1,
     "apps/web-overlay/src/lib/modular/workbench-bridge.ts": 2,
     "apps/web-overlay/src/lib/navhub-api.ts": 40,
+    "apps/web-overlay/src/lib/navhub-api/ai.ts": 2,
+    "apps/web-overlay/src/lib/navhub-api/governance.ts": 1,
+    "apps/web-overlay/src/lib/navhub-api/health.ts": 11,
+    "apps/web-overlay/src/lib/navhub-api/plugins.ts": 15,
+    "apps/web-overlay/src/lib/navhub-api/workspaces.ts": 11,
     "apps/web-overlay/src/lib/offline-video-cache.ts": 2,
     "apps/web-overlay/src/lib/platform.ts": 1,
     "apps/web-overlay/src/lib/video-autonomous-ai-harvester.ts": 3,
@@ -110,6 +116,10 @@
     "packages/core/src/diy-layout/sanitize.ts": 6,
     "packages/core/src/layout-sync.ts": 10,
     "packages/core/src/modular.ts": 2,
-    "packages/core/src/wayback-resolver.ts": 1
+    "packages/core/src/wayback-resolver.ts": 1,
+    "packages/store/src/migrations/category-audit-20261202.ts": 4,
+    "packages/store/src/migrations/scene-generated.ts": 2,
+    "packages/store/src/repository/maintenance.ts": 2,
+    "packages/store/src/site-dedupe.ts": 5
   }
 }

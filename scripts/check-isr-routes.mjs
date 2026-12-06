@@ -256,7 +256,7 @@ function checkSource(srcRoot = SRC_ROOT) {
     if (!hasDataLayerCache) {
       // 同目录数据模块也是数据层：/sites 的取数在同级 sites-directory.tsx 里
       // （hubGet revalidate=60），页面只 import loadSitesPage。跟一层相对导入。
-      for (const m of body.matchAll(/from\s+['"](\.\/[^'"]+)['"]/g)) {
+      for (const m of body.matchAll(/from\s+['"](\.[^'"]+)['"]/g)) {
         const base = resolve(dirname(file), m[1]);
         const cand = [`${base}.tsx`, `${base}.ts`, join(base, 'index.tsx'), join(base, 'index.ts')].find((p) => existsSync(p));
         if (cand && cachePattern.test(stripComments(readFileSync(cand, 'utf8')))) {

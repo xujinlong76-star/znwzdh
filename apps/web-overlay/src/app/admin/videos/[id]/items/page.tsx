@@ -123,6 +123,9 @@ function LoadingSkeleton() {
  */
 export default function VideoItemsPage() {
     const params = useParams<{ id: string }>()
+    // Next 16 类型：useParams() 可能返回 null；JSX 回调里无守卫收窄，沿用
+    // 兄弟页同款 paramsId（params?.id）承接，:429 的裸 params.id 由此消除。
+    const paramsId = params?.id
     const router = useRouter()
     const { toast } = useToast()
     const [navigation, setNavigation] = useState<NavigationItem | null>(null)
@@ -439,7 +442,7 @@ export default function VideoItemsPage() {
                     <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => router.push(`/admin/videos/${params.id}/categories`)}
+                        onClick={() => router.push(`/admin/videos/${paramsId}/categories`)}
                         className="gap-1.5 text-xs h-9 bg-primary/5 hover:bg-primary/10 text-primary border-primary/20"
                     >
                         <FolderOpen className="h-3.5 w-3.5" />

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { AppUserCenterShell } from '@/components/user-center/user-center-shell'
 
 /**
  * 标题层：`page.tsx` 是客户端组件（'use client'），无法导出 metadata，
@@ -21,5 +22,8 @@ export const metadata: Metadata = {
 
 // 偏好画像布局：透传子内容。
 export default function PreferencesLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>
+  // /preferences 共用用户中心壳层顶栏；页内原先自带的 <UserCenterNav /> 已移除。
+  // 注：规格示例 B 的 headerExtra「已保存 ✓」依赖 saveState，
+  // main 现有偏好页无该状态（见 page.tsx），故本页不传 headerExtra。
+  return <AppUserCenterShell>{children}</AppUserCenterShell>
 }

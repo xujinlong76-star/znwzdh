@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { AppUserCenterShell } from '@/components/user-center/user-center-shell'
 
 /**
  * 标题层：`page.tsx` 是客户端组件（'use client'），无法导出 metadata，
@@ -22,5 +23,7 @@ export const metadata: Metadata = {
  * 收藏区布局：直接渲染子内容。
  */
 export default function FavoritesLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>
+  // /favorites 及其子路由（shelved/stale/trash）共用同一壳层顶栏：
+  // 各页内原先自带的 <UserCenterNav /> 已随接入移除，见各 page.tsx。
+  return <AppUserCenterShell>{children}</AppUserCenterShell>
 }

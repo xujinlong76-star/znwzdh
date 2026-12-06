@@ -183,7 +183,9 @@ export function EcosystemGraph() {
   // （客户端导航换参数时不刷新页面，一次性读会读到旧值，等于假跳转）。
   const searchParams = useSearchParams()
   const router = useRouter()
-  const categoryParam = searchParams.get('category')
+  // Next 16 类型：useSearchParams() 可能返回 null；resolveGraphCategory
+  // 接受 string | null | undefined，用 ?. 承接即可。
+  const categoryParam = searchParams?.get('category')
   /** 分类域焦点：命中时只展示该分类自己的站点；null = 全局视图 */
   const [focusedCategory, setFocusedCategory] = useState<GraphCategoryFocus | null>(null)
   const [activeCategory, setActiveCategory] = useState<'all' | 'dev' | 'design' | 'ai' | 'efficiency'>('all')

@@ -59,6 +59,7 @@ const BentoFolderCard = dynamic(
 import { useIsDiyMergeTarget, useSharedDiyDragKit } from '@/components/diy/diy-drag-context'
 import { sortItemsByVisitFrequency, type VisitStats } from '@/lib/offline-recent'
 import { useHomeDiyGrid } from '@/lib/modular/use-home-diy-grid'
+import { useDisplayMode } from '@/lib/modular/use-display-mode'
 import type { CardMoveDirection, DiyCardDragData } from '@/lib/modular/diy-drag'
 import { useFeatureMask } from '@/lib/modular/feature-mask-store'
 import { countCategorySites } from '@/lib/modular/category-counts'
@@ -411,6 +412,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     : normalizeCardDisplayMode(rawCategoryCardMode)
   const effectiveCardMode = normalizedCardMode
   const effectiveCardModeMeta = getCardDisplayModeMeta(effectiveCardMode)
+  const { resolved: displayResolved } = useDisplayMode(category.id)
   /**
    * 把网格的**真实列数**写成 data-grid-cols，供 previewLimit 按当前展示模式整行切片。
    * 仅在尚未绑定或旧节点已卸载时更新 gridEl，确保始终锚定该分类首个（顶部可见）网格，

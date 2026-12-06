@@ -26,6 +26,7 @@ import {
   searchSites,
   searchPlugins,
   reportClick,
+  reportImpressions,
   fetchSearchHistoryPage,
   deleteSearchHistoryItem,
   clearCloudSearchHistory,
@@ -1447,7 +1448,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     inputRef.current?.focus()
   }, [])
 
-  const openSite = useCallback((hit: HubSearchHit) => {
+  const openSite = useCallback((hit: HubSearchHit, position?: number) => {
     const site = hit.site
     if (!site) return
     // 把「这次命中来自哪一路」带回中枢：telemetry.ts 只有在带 query 时才更新
@@ -1458,7 +1459,10 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     // 非 http(s) 一律不跳也不记点击，避免 javascript: 之类的脏数据污染热度信号或直达执行
     const url = safeHref(site.url, '')
     if (!url || !isSafeHttpUrl(url)) return
-    reportClick(site.id, identity, { query, channel })
+    // position（展示名次）与曝光同口径：CTR 先验的位置偏差校正靠它区分
+    // 「第一命中」与「翻到第五个才点」；键盘 Enter 点的是真实行元素，
+    // 与鼠标点击走同一 onClick，名次天然一致。
+    reportClick(site.id, identity, { query, channel, position })
     // DS1204-A6：面板选站也是一次真实搜索，查询须落历史（此前只有页内
     // 筛选记录，首页搜词进 /me/history 查无此词）。服务端 5 分钟去重，
     // 与 /search 页的记录岛重复提交会折成一行。失败静默不打断打开。
@@ -1533,6 +1537,22 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     navItems.forEach((item, index) => map.set(item.id, index))
     return map
   }, [navItems])
+
+  // 搜索曝光补数（P1-1 1e）：展示列表落定后报前 10 条曝光（带名次与通道），
+  // 给 query→site CTR 提供真实分母。去重与限量在 reportImpressions 内，
+  // 重渲染/重开面板不会把分母灌大；只报数、不改排序。
+  useEffect(() => {
+    if (!showResults || !query.trim() || displayHits.length === 0) return
+    reportImpressions(
+      displayHits.slice(0, 10).map((hit, i) => ({
+        siteId: hit.siteId,
+        position: i + 1,
+        channel: Object.entries(hit.contributions ?? {}).sort((a, b) => b[1].value - a[1].value)[0]?.[0],
+      })),
+      identity,
+      query,
+    )
+  }, [showResults, displayHits, query, identity])
 
   // 查询词或结果集变化后，旧高亮可能指向另一条站点：归零比「跳到第 5 条」更可预期
   useEffect(() => {
@@ -3495,7 +3515,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                         data-nav-index={navIndexById.get('site-' + site.id) ?? -1}
                         data-nav-item="site"
                         aria-selected={navIndexById.get('site-' + site.id) === activeIndex}
-                        onClick={() => openSite(hit)}
+                        onClick={() => openSite(hit, displayIndex + 1)}
                         className={`flex items-center gap-3 py-3 px-3 cursor-pointer ${
                           navIndexById.get('site-' + site.id) === activeIndex ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/50'
                         }`}

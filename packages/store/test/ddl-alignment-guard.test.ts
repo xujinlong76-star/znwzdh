@@ -225,10 +225,7 @@ const INDEX_ALLOWLIST: Record<string, AllowEntry & { presentIn: "sqlite" | "pg" 
  * 条目在表补进 DDL 后即过期，卫生断言会变红逼清理。
  */
 const SCRIPT_TABLE_ALLOWLIST: Record<string, AllowEntry> = {
-  category_remaps: {
-    reason:
-      "分类迁移回滚台账，原仅 scripts/taxonomy-migrate.mjs 建表、双 DDL 缺失；#299（4854ade1）已在 fix/site-data-quality-1202 补双 DDL 建表，合入变基后本登记过期、卫生断言会逼清理",
-  },
+  // category_remaps 已随 #299 合入进入双 DDL，豁免登记已按卫生断言删除（2026-12-06）。
 };
 
 /* ------------------------------------------------------------------ */
@@ -365,7 +362,18 @@ describe("双后端 DDL 对齐守卫", () => {
 
   it("R7 replay：category_remaps 无豁免时必须报脚本建表缺口（#299 补表前真实旧错）", () => {
     const input = realInput();
-    const problems = findAlignmentProblems({ ...input, scriptTableAllowlist: {} });
+    // #299 合入后 category_remaps 已在双 DDL 里：replay 须同时把双 DDL 回退到补表前
+    // （摘掉该表），才复现「脚本建表而 DDL 无登记」的旧错。
+    const sqliteTables = new Map(input.sqlite.tables);
+    sqliteTables.delete("category_remaps");
+    const pgTables = new Map(input.pg.tables);
+    pgTables.delete("category_remaps");
+    const problems = findAlignmentProblems({
+      ...input,
+      scriptTableAllowlist: {},
+      sqlite: { ...input.sqlite, tables: sqliteTables },
+      pg: { ...input.pg, tables: pgTables },
+    });
     expect(problems.some((p) => p.includes("category_remaps"))).toBe(true);
   });
 

@@ -38,7 +38,8 @@ describe('用户中心第二批页面', () => {
     // 只保留给尚未接入壳层的 /me/* 子路由（成长、历史、数据等）与 /me/layout
     // 的 MeLayoutChrome 分流。下列页面源码里不再出现 <UserCenterNav />。
     expect(read('src/app/me/layout.tsx')).toContain('MeLayoutChrome')
-    expect(read('src/app/me/page.tsx')).toContain('<AppUserCenterShell')
+    // 概览页已改服务端壳：统一子导航壳由其客户端视图 me-overview-view 渲染（page 只读会话注入数据）
+    expect(read('src/app/me/me-overview-view.tsx')).toContain('<AppUserCenterShell')
     expect(read('src/app/me/plugins/page.tsx')).toContain('<AppUserCenterShell')
     expect(read('src/app/me/account/page.tsx')).toContain('<AppUserCenterShell')
     expect(read('src/app/favorites/layout.tsx')).toContain('<AppUserCenterShell')

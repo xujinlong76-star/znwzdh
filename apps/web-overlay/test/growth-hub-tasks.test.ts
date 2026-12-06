@@ -194,7 +194,7 @@ describe('展示层守卫（去抽卡感 + 2026-11-21 UX 全面重构）', () =>
   it('主界面无「挂机陪伴：前台浏览每分钟 +1 经验」大段文案，专注规则收进图鉴 Tab 成长规则、Hero 专注卡按真实倍率计奖励', () => {
     const s = overlayFile('src/components/user-center/growth-panel.tsx')
     expect(s).not.toContain('挂机陪伴：前台浏览每分钟 +1 经验')
-    expect(s).toContain('挂机陪伴：页面开着且在前台时，每分钟')
+    expect(s).toContain('挂机陪伴（无上限）：前 {IDLE_DAILY_CAP_MINUTES} 分钟每分钟')
     expect(s).toContain('focusRewardXp')
     expect(s).toContain('focusMinutes')
   })

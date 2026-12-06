@@ -212,34 +212,28 @@ const REGISTRY: Record<string, RegistryEntry> = {
     reason: "可重建画像缓存，读路径按现存站点过滤、下次重建收敛（#299 复核结论）",
   },
   "category_remaps.site_id": {
-    disposition: "pending-299",
-    afterMerge: "purge-delete",
-    reason: "#299（4854ade1）已补 DELETE + 双 DDL 建表，待合入；合入后改登记 purge-delete",
+    disposition: "purge-delete",
+    reason: "#299 已合入：purgeSite 实际处置与登记一致（2026-12-06 变基）",
   },
   "site_prices.site_id": {
-    disposition: "pending-299",
-    afterMerge: "purge-delete",
-    reason: "#299（4854ade1）已补 DELETE，待合入；合入后改登记 purge-delete",
+    disposition: "purge-delete",
+    reason: "#299 已合入：purgeSite 实际处置与登记一致（2026-12-06 变基）",
   },
   "watch_entries.platform_site_id": {
-    disposition: "pending-299",
-    afterMerge: "purge-delete",
-    reason: "#299（4854ade1）已补 DELETE，待合入；合入后改登记 purge-delete",
+    disposition: "purge-delete",
+    reason: "#299 已合入：purgeSite 实际处置与登记一致（2026-12-06 变基）",
   },
   "site_id_aliases.old_site_id": {
-    disposition: "pending-299",
-    afterMerge: "purge-delete",
-    reason: "#299（4854ade1）已补双向 DELETE，待合入；合入后改登记 purge-delete",
+    disposition: "purge-delete",
+    reason: "#299 已合入：purgeSite 实际处置与登记一致（2026-12-06 变基）",
   },
   "site_id_aliases.canonical_site_id": {
-    disposition: "pending-299",
-    afterMerge: "purge-delete",
-    reason: "#299（4854ade1）已补双向 DELETE，待合入；合入后改登记 purge-delete",
+    disposition: "purge-delete",
+    reason: "#299 已合入：purgeSite 实际处置与登记一致（2026-12-06 变基）",
   },
   "site_discovery_candidates.site_id": {
-    disposition: "pending-299",
-    afterMerge: "purge-nullify",
-    reason: "#299（4854ade1）已补 UPDATE 置空断链（发现记录独立保留），待合入；合入后改登记 purge-nullify",
+    disposition: "purge-nullify",
+    reason: "#299 已合入：purgeSite 实际处置与登记一致（2026-12-06 变基）",
   },
   "wanted_searches.notified_site_id": {
     disposition: "pending-299",
@@ -423,7 +417,11 @@ describe("purge 完整性 schema 驱动守卫", () => {
       ...REGISTRY,
       "category_remaps.site_id": { disposition: "purge-delete" as const, reason: "replay 旧错" },
     };
-    const problems = findPurgeProblems(realPairs(), realCoverage(), registry);
+    // #299 合入后真实 purgeSite 已删 category_remaps：replay 须同时把覆盖回退到修复前
+    // （从真实覆盖里摘掉该键），才复现「登记 purge-delete 而 purge 未删」的旧错。
+    const coverage = realCoverage();
+    coverage.deletes.delete("category_remaps.site_id");
+    const problems = findPurgeProblems(realPairs(), coverage, registry);
     expect(problems.some((p) => p.includes("category_remaps.site_id 登记 purge-delete 但 purgeSite 无对应 DELETE"))).toBe(true);
   });
 

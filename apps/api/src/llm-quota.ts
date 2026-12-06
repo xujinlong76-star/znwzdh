@@ -95,7 +95,7 @@ export class LlmQuotaError extends Error {
   /** 给 HTTP 层的最小响应体：前端据此区分「额度限制」与「模型故障」 */
   toResponseBody(requestId?: string) {
     return {
-      ...buildErrorEnvelope({ status: 429, code: this.code, message: this.message, requestId }),
+      ...buildErrorEnvelope({ status: 429, code: this.code, message: this.message, requestId, retryable: true }),
       quota: {
         scope: this.scope,
         metric: this.metric,

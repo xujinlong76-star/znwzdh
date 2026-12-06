@@ -12,6 +12,7 @@ import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
 import { seedPluginDefs } from "../src/seed-plugins.ts";
+import { JobRunner } from "../src/jobs.ts";
 
 let dir: string;
 let ctx: AppContext;
@@ -37,6 +38,33 @@ async function slugOf(name: string, status?: string): Promise<string> {
 }
 
 const publishedSlug = (name: string) => slugOf(name, "published");
+
+/** 认领并跑完所有待办任务（与 plugin-seed-sync-async.test.ts 同款驱动方式） */
+async function tick(): Promise<void> {
+  await new JobRunner(ctx, { enableCron: false }).tick();
+}
+
+/**
+ * 种子同步（B3 异步化）：POST /api/admin/plugins/seed-sync 返回 202 入队，
+ * tick 驱动执行后从 status 端点取回 done 的结果（含 summary/details）。
+ */
+async function runSeedSync(): Promise<any> {
+  const syncRes = await app.inject({ method: "POST", url: "/api/admin/plugins/seed-sync" });
+  expect(syncRes.statusCode).toBe(202);
+  const syncBody = syncRes.json();
+  expect(syncBody.ok).toBe(true);
+  expect(typeof syncBody.jobId).toBe("string");
+  await tick();
+  const stRes = await app.inject({
+    method: "GET",
+    url: `/api/admin/plugins/seed-sync/status/${syncBody.jobId}`,
+  });
+  expect(stRes.statusCode).toBe(200);
+  const st = stRes.json();
+  expect(st.status).toBe("done");
+  return st.result;
+}
+
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "navhub-plugins-api-"));
@@ -999,14 +1027,11 @@ describe("F0 / E1 / E5 / E6 / E4 / E3 / F2 API", () => {
     expect(sBody.ok).toBe(true);
     expect(sBody.totalCatalog).toBeGreaterThan(0);
 
-    // 3. 执行一次无损增量同步
-    const syncRes = await app.inject({ method: "POST", url: "/api/admin/plugins/seed-sync" });
-    expect(syncRes.statusCode).toBe(200);
-    const syncBody = syncRes.json();
-    expect(syncBody.ok).toBe(true);
-    expect(syncBody.summary.total).toBe(sBody.totalCatalog);
-    expect(syncBody.summary.added + syncBody.summary.updated + syncBody.summary.upToDate).toBe(sBody.totalCatalog);
-    expect(syncBody.summary.failed).toBe(0);
+    // 3. 执行一次无损增量同步（B3 异步化：202 入队 → tick 驱动 → status 取结果）
+    const result = await runSeedSync();
+    expect(result.summary.total).toBe(sBody.totalCatalog);
+    expect(result.summary.added + result.summary.updated + result.summary.upToDate).toBe(sBody.totalCatalog);
+    expect(result.summary.failed).toBe(0);
 
     // 4. 再次检查，全部处于 up-to-date
     const statusRes2 = await app.inject({ method: "GET", url: "/api/admin/plugins/seed-status" });
@@ -1037,7 +1062,7 @@ describe("种子热同步的内容判等（键序不是变更）", () => {
     // 自给自足：单独跑本用例（-t）时前面的同步用例会被跳过，库里还没有种子
     let before = await ctx.repo.getPluginBySlug(slug);
     if (!before) {
-      await app.inject({ method: "POST", url: "/api/admin/plugins/seed-sync" });
+      await runSeedSync();
       before = await ctx.repo.getPluginBySlug(slug);
     }
     expect(before).not.toBeNull();
@@ -1048,9 +1073,8 @@ describe("种子热同步的内容判等（键序不是变更）", () => {
 
     await ctx.repo.run("UPDATE plugins SET manifest = ? WHERE slug = ?", [JSON.stringify(reordered), slug]);
     try {
-      const res = await app.inject({ method: "POST", url: "/api/admin/plugins/seed-sync" });
-      expect(res.statusCode).toBe(200);
-      const detail = (res.json().details as Array<{ slug: string; action: string }>).find((d) => d.slug === slug);
+      const result = await runSeedSync();
+      const detail = (result.details as Array<{ slug: string; action: string }>).find((d) => d.slug === slug);
       // 旧实现用 JSON.stringify 比字节，这里会是 updated：触发 updatePlugin（回待审）
       // + reviewPlugin + 重新入索引，等于每次同步都把整批插件刷一遍。
       expect(detail?.action).toBe("up_to_date");

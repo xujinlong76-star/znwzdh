@@ -554,7 +554,7 @@ describe("插件清单全量静态扫描与探活抽样隔离", () => {
   it("第 31 条危险 URL 仍进入静态扫描，但不进入网络探活样本", () => {
     const sites = Array.from({ length: 30 }, (_, i) => ({ url: `https://example.com/${i}`, title: `站点${i}`, category: "测试" }));
     sites.push({ url: "javascript:alert(1)", title: "尾部危险项", category: "测试" });
-    const manifest = { ...base, payload: { ...base.payload, sites } };
+    const manifest = { ...base, payload: { ...base.payload, sites } } as unknown as PluginManifest;
     const scan = scanManifestStaticUrls(manifest);
     expect(scan.urls).toHaveLength(31);
     expect(scan.dangerousSchemeFound).toBe(true);

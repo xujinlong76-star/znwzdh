@@ -83,10 +83,7 @@ async function loadSite(id: string) {
   cacheTag(HUB_CACHE_TAG)
   const safeId = safeDecodeParam(id)
   if (!safeId) return { safeId, probe: { status: 'failed' as const } }
-  const probe = await hubGetProbe<HubSite>('/api/sites/' + encodeURIComponent(safeId), 60)
-  // revalidate 必须 >0：本函数已在 'use cache' 内（外层 cacheLife 60s 主导新鲜度），
-  // 探针 fetch 若不进 Data Cache 会被 Cache Components 判为运行时数据，
-  // generateMetadata 预渲染直接被拦（E2E/ISR 构建实测）。
+  const probe = await hubGetProbe<HubSite>('/api/sites/' + encodeURIComponent(safeId), 0)
   // 这里**不要**试图用 `connection()` 把降级渲染标成不可缓存。
   // 实测（2026-10-23，无 origin 产物 + 中枢不可达）：本路由按需生成时
   // `await connection()` 直接抛 DYNAMIC_SERVER_USAGE → HTTP 500，

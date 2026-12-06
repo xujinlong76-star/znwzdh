@@ -28,7 +28,7 @@ import {
 import { pluginKindLabel, PLUGIN_MANIFEST_FILE_SUFFIX, checkPluginCompat, NAVHUB_APP_VERSION, resolvePluginDescription } from '@/lib/plugins/plugin-manifest'
 import { auditLevelToneClasses } from '@/lib/plugins/audit-report-view'
 import { resolveInstallAction } from '@/lib/plugins/install-state'
-import type { DetailTab } from './detail-shared'
+import { sumBundleDetailItems, type DetailTab } from './detail-shared'
 
 const DETAIL_TABS: DetailTab[] = ['preview', 'diff', 'impact', 'raw', 'history', 'reviews']
 // P2-5：tab 面板与弹窗只在客户端按需加载，不进首屏 chunk（占位定高防 CLS）
@@ -219,20 +219,8 @@ export default function PluginDetailView({
   // F4 组合包：任一成员失效即暂停安装（服务端同样 fail closed；卸载不受影响）
   const bundleBlocked = plugin?.kind === 'bundle' && plugin.bundleReady === false
 
-  // 组合包成员影响汇总（仅统计当前可用成员；失效成员单独在成员清单里标注）
-  const bundleTotals =
-    plugin?.kind === 'bundle'
-      ? (plugin.bundleItems ?? []).reduce(
-          (acc, item) => {
-            acc.sites += item.summary?.siteCount ?? 0
-            acc.categories += item.summary?.categoryCount ?? 0
-            acc.engines += item.summary?.engineCount ?? 0
-            acc.tokens += item.summary?.themeTokenCount ?? 0
-            return acc
-          },
-          { sites: 0, categories: 0, engines: 0, tokens: 0 },
-        )
-      : null
+  // 组合包成员影响汇总：纯派生逻辑位于 detail-shared，壳只保留视图状态
+  const bundleTotals = plugin?.kind === 'bundle' ? sumBundleDetailItems(plugin.bundleItems) : null
 
   // D4 分享深链：?install=1 落地即弹安装确认（尚未安装时；仅处理一次，
   // 避免星标等后续状态刷新触发重弹打扰）。

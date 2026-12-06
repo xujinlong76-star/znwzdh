@@ -255,6 +255,25 @@ function categoryNameOf(categories: HubCategory[] | null | undefined, categoryId
 }
 
 /**
+ * 元数据取数（'use cache' 一档）：generateMetadata 在 Cache Components 的
+ * __cc-prerender__ 校验里不能直接碰未缓存取数——哪怕底层是 Data Cache
+ * fetch，隔着普通 async 函数也会被判运行时数据（构建实测退出）。
+ * 与 loadCurrentYear/readSiteSettings 同口径：把整段取数包进 'use cache'，
+ * 元数据链只 await 缓存函数。300s 与正文 similar 读同档，分类表 3600s
+ * 在缓存键内由各自的 Data Cache 条目承担。
+ */
+async function loadSiteMetadataData(safeId: string) {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 300, expire: 3600 })
+  cacheTag(HUB_CACHE_TAG)
+  const [site, categories] = await Promise.all([
+    hubGet<HubSite>('/api/sites/' + encodeURIComponent(safeId), 300),
+    loadCategories(3600),
+  ])
+  return { site, categories }
+}
+
+/**
  * 站点详情页元信息：标题后缀用分类名（关键词 + 消歧）。
  *
  * 数据来源：loadSite + loadCategories；取数失败给 noindex 降级壳。
@@ -272,10 +291,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   // 真 404 的状态码仍由页面体的探针判定 notFound() 承担，不受影响。
   // 站点与分类表并发取：分类表是全站共享的长缓存（3600s），先等站点再等它，
   // 等于在缓存刚过期那一刻给每个详情页快照多压一个往返。
-  const [site, categories] = await Promise.all([
-    hubGet<HubSite>('/api/sites/' + encodeURIComponent(safeId), 300),
-    loadCategories(3600),
-  ])
+  const { site, categories } = await loadSiteMetadataData(safeId)
 
   const canonical = `/site/${encodeURIComponent(site && site.id ? site.id : safeId)}`
   if (!site) {

@@ -320,10 +320,6 @@ async function expandBlockFully(block: Locator) {
   }
 }
 
-/** main 侧命名别名：展开全部子组（与 expandAllSubcategoriesInBlock 同义） */
-async function expandAllSubgroups(page: Page, block: Locator) {
-  await expandAllSubcategoriesInBlock(page, block);
-}
 
 /**
  * 若批量栏可见（上一次缩放误触拉出了框选），先取消全选：残留选区会把后续

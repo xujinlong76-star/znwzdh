@@ -110,7 +110,7 @@
   $$\langle u, v \rangle_L = -u_0 v_0 + \sum_{i=1}^{d-1} u_i v_i$$
   $$d_L(u, v) = \text{arcosh}(\max(1.0, -\langle u, v \rangle_L))$$
 
-### 4.3 端侧 0-RTT 推测执行 Micro-AST 解析器
+### 4.3 端侧即输即算 Micro-AST 解析器
 在全局搜索框输入技术文本时原地秒级解析：
 * **Cron**：解析 5/6 段表达式，输出人类可读中文执行频率与分词详情。
 * **JWT**：离线反序列化 Header/Payload，计算有效剩余时间倒计时。

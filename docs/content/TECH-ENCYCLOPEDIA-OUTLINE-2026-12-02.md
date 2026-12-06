@@ -40,7 +40,7 @@
 ### 7. MCP（`wiki/07-mcp.md`，374 行）
 - 百科条目：《MCP 服务端：工具、读写权限、幂等与审计》
 - 摘要：stdio + HTTP 双通道、工具表、只读个人令牌接入。
-- 关键锚点：[07-mcp.md](../wiki/07-mcp.md)（[INDEX.md:65](../INDEX.md) 现行）；工具数口径以 `metrics.json` 与守卫为准（[docs-truth 测试](../../apps/web-overlay/test/docs-truth.test.ts) 钉 45 个）。
+- 关键锚点：[07-mcp.md](../wiki/07-mcp.md)（[INDEX.md:65](../INDEX.md) 现行）；工具数口径以 `metrics.json` 与守卫为准（[docs-truth 测试](../../apps/web/test/docs-truth.test.ts) 钉 45 个）。
 
 ### 8. 扩展 / 脚本 / Docker（`wiki/08-extensions-scripts-docker.md`，161 行）
 - 百科条目：《浏览器扩展、工程脚本与容器部署》

@@ -397,6 +397,14 @@ export const USER_DATA_EXEMPT_TABLES: readonly string[] = [
   // 不是用户身份；候选与任务属于公共采集流水线，注销账号无法也不应逐行删除。
   "site_discovery_candidates",
   "crawl_tasks",
+  // 采集 AI 审核治理账本与金标（P1-2 线B 激活）：actor/annotator 是管理员
+  // 操作者而非终端用户，金标内容按设计只存脱敏字段；属公共治理数据，
+  // 与 plugin_review_reports 同口径，不随账号注销删除。
+  "crawl_ai_moderation_decisions",
+  "crawl_moderation_gold_cases",
+  "crawl_moderation_gold_annotations",
+  "crawl_moderation_gold_assignments",
+  "crawl_moderation_model_evaluations",
 ];
 
 /** 注销时走通用精确删除的表（custom/key-prefix/nullify 由 deleteUserData 单独处理） */

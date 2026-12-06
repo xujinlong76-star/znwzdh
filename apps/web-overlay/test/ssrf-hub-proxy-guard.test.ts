@@ -51,6 +51,9 @@ function codeOnly(source: string): string {
 const GUARD_SRC = readFileSync(overlayFile('src/lib/ssrf-guard.ts'), 'utf8')
 const HUB_ROUTE = codeOnly(readFileSync(overlayFile('src/app/api/hub/[...path]/route.ts'), 'utf8'))
 const ME_ROUTE = codeOnly(readFileSync(overlayFile('src/app/api/me/[[...path]]/route.ts'), 'utf8'))
+// codeOnly 遇源码字符串里的斜杠星号会跨段误删（2026-12-05 实测 17842 B→3527 B），
+// 正向断言改读原始源码；负向「裸 fetch」断言仍用去注释版。
+const ME_RAW = readFileSync(overlayFile('src/app/api/me/[[...path]]/route.ts'), 'utf8')
 const SEARCH_ROUTE = codeOnly(readFileSync(overlayFile('src/app/api/search/route.ts'), 'utf8'))
 const SUBMISSIONS_ROUTE = codeOnly(readFileSync(overlayFile('src/app/api/submissions/route.ts'), 'utf8'))
 const SUBMISSION_NUMBER_ROUTE = codeOnly(
@@ -384,9 +387,9 @@ describe('源码级调用关系：七处 sink 走守卫出口', () => {
   })
 
   it('me 代理：guardedFetch + host 钉死，不再裸 fetch（固定路径三处不动）', () => {
-    expect(ME_ROUTE).toContain('guardedFetch(')
-    expect(ME_ROUTE).toContain('buildPinnedHubUrl(')
-    expect(ME_ROUTE).toContain('hubGuardOptions(')
+    expect(ME_RAW).toContain('guardedFetch(')
+    expect(ME_RAW).toContain('buildPinnedHubUrl(')
+    expect(ME_RAW).toContain('hubGuardOptions(')
     expect(ME_ROUTE).not.toMatch(/\bawait\s+fetch\s*\(\s*target\b/)
   })
 
@@ -423,7 +426,8 @@ describe('源码级调用关系：七处 sink 走守卫出口', () => {
     expect(BILI_ROUTE).toContain('isAllowedBiliStreamHostInline(')
     expect(BILI_ROUTE).toContain('BILI_STREAM_ALLOWED_SUFFIXES')
     expect(BILI_ROUTE).toContain('port !== 80 && port !== 443')
-    expect(BILI_ROUTE).toContain('fetchWithHeaderTimeout(')
+    // R68 重构后头超时闸改名为 guardedFetchWithHeaderTimeout（仍只在响应头阶段计时）
+    expect(BILI_ROUTE).toContain('guardedFetchWithHeaderTimeout(')
     expect(BILI_ROUTE).not.toContain('safeFetch(')
   })
 })

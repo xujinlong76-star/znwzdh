@@ -51,27 +51,9 @@ import { failureToastOptions } from '@/lib/failure-guidance'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { Badge } from '@/components/ui/badge'
 import {
-  ArrowLeft,
-  GitFork,
-  Heart,
-  Palette,
-  Star,
-  Download,
-  Check,
-  Flag,
-  FileJson,
-  ExternalLink,
-  ShieldCheck,
-  Sparkles,
-  Info,
-  RotateCcw,
-  Share2,
-  Loader2,
-  History,
-  MessageSquare,
-  Award,
-  AlertTriangle,
-  Upload
+  ArrowLeft, GitFork, Heart, Palette, Star, Download, Check, Flag, FileJson,
+  ExternalLink, ShieldCheck, Sparkles, Info, RotateCcw, Share2, Loader2,
+  History, MessageSquare, Award, AlertTriangle, Upload
 } from 'lucide-react'
 import { safeHref } from '@/lib/safe-url'
 import { toast } from 'sonner'

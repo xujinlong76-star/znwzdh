@@ -1,13 +1,19 @@
 import fs from 'node:fs';
-import { acquireNavReadLock } from './helpers';
+import { acquireNavReadLock, ensureBaselineHome } from './helpers';
 import { test, expect, type Page, type Locator } from '@playwright/test';
 
 // 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
 // 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
 let releaseNavReadLock: (() => void) | undefined;
-test.beforeAll(async () => {
+test.beforeAll(async ({ playwright }) => {
   test.setTimeout(900_000);
   releaseNavReadLock = await acquireNavReadLock();
+  const req = await playwright.request.newContext();
+  try {
+    await ensureBaselineHome(req);
+  } finally {
+    await req.dispose();
+  }
 });
 test.afterAll(async () => {
   releaseNavReadLock?.();
@@ -111,8 +117,8 @@ async function scrollRevealAll(page: Page) {
     window.scrollTo(0, 0);
     await new Promise((r) => setTimeout(r, 200));
     for (let i = 0; i < 80; i++) {
-      window.scrollBy(0, Math.floor(window.innerHeight * 0.8));
-      await new Promise((r) => setTimeout(r, 120));
+      window.scrollBy(0, Math.floor(window.innerHeight * 1.0));
+      await new Promise((r) => setTimeout(r, 60));
       if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 10) break;
     }
     window.scrollTo(0, 0);
@@ -191,6 +197,8 @@ async function enterDiyMode(page: Page) {
       count = await (await richBlock(page)).getByTestId('site-card').count();
       if (count >= 3 || Date.now() >= deadline) break;
       await (await richBlock(page)).scrollIntoViewIfNeeded().catch(() => {});
+      // 移动端折叠预览每子组只渲染 2 张：展开子组让可拖卡数达标
+      await (await richBlock(page)).getByRole('button', { name: /展开全部/ }).first().click({ noWaitAfter: true }).catch(() => {});
       await scrollRevealAll(page);
       await page.waitForTimeout(600);
     }

@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { acquireNavReadLock } from './helpers';
+import { acquireNavReadLock, ensureBaselineHome } from './helpers';
 import {
   calculateContrastRatio,
   getRelativeLuminance,
@@ -9,9 +9,15 @@ import {
 // 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
 // 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
 let releaseNavReadLock: (() => void) | undefined;
-test.beforeAll(async () => {
+test.beforeAll(async ({ playwright }) => {
   test.setTimeout(900_000);
   releaseNavReadLock = await acquireNavReadLock();
+  const req = await playwright.request.newContext();
+  try {
+    await ensureBaselineHome(req);
+  } finally {
+    await req.dispose();
+  }
 });
 test.afterAll(async () => {
   releaseNavReadLock?.();

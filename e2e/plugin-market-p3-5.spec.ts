@@ -365,9 +365,14 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
         .catch(() => false);
       if (visible) break;
       const more = page.getByRole('button', { name: /加载更多/ });
-      if ((await more.count()) === 0) break;
+      if ((await more.count()) === 0) {
+        // 作品列表可能滞后于导入：重载作者页再找
+        await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+        await page.waitForTimeout(1000);
+        continue;
+      }
       await more.scrollIntoViewIfNeeded();
-      await more.click();
+      await more.click({ noWaitAfter: true }).catch(() => {});
       await page.waitForTimeout(1000);
     }
     await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 60_000 });

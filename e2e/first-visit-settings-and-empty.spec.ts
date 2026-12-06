@@ -1,5 +1,5 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
-import { acquireNavWriteLock, seedFullBaselineNavigation, seedValidNavigation } from './helpers';
+import { acquireNavWriteLock, restoreBaselineWithRetry, seedValidNavigation } from './helpers';
 
 /**
  * W51 · SPEC-首访信任 AC-1.5 / AC-1.6 / AC-3.2 / AC-3.3 的**行为级** e2e。
@@ -142,7 +142,7 @@ test.beforeAll(async ({ playwright }) => {
 test.afterAll(async ({ playwright }) => {
   const req = await playwright.request.newContext();
   try {
-    await seedFullBaselineNavigation(req).catch(() => {});
+    await restoreBaselineWithRetry(req);
   } finally {
     await req.dispose();
     releaseNavWriteLock?.();

@@ -320,6 +320,38 @@ export async function seedFullBaselineNavigation(req: APIRequestContext): Promis
   ).toBe(true);
 }
 
+/**
+ * 读者侧基线自愈：持读锁后核对首页确为完整基线（首分类 section 在、
+ * reg- section 数 >=10、无降级横幅）；不是则重播完整基线。
+ * 写者 afterAll 恢复若失败被吞，读者在此兜底，避免单分类/稀疏快照
+ * 状态污染后续首页用例（run 47614219420 分片2 实证）。
+ */
+export async function ensureBaselineHome(req: APIRequestContext): Promise<void> {
+  const webPort = Number(process.env.NAVHUB_WEB_PORT || 3000);
+  const home = await req.get(`http://127.0.0.1:${webPort}/`);
+  const html = await home.text();
+  const sectionCount = (html.match(/id="reg-/g) || []).length;
+  const isBaseline =
+    home.status() === 200 && html.includes('id="reg-ai-tools"') && sectionCount >= 10 && !html.includes('导航数据暂时取不到');
+  if (!isBaseline) {
+    await seedFullBaselineNavigation(req);
+  }
+}
+
+/** 基线恢复重试：失败不吞（写者 afterAll 用；读者 ensureBaselineHome 再兜底） */
+export async function restoreBaselineWithRetry(req: APIRequestContext): Promise<void> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await seedFullBaselineNavigation(req);
+      return;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  console.error('基线恢复重试 3 次仍失败，读者侧 ensureBaselineHome 将兜底:', lastErr);
+}
+
 export async function loginViaAdmin(page: Page): Promise<void> {
   await page.goto('/admin/tokens', { waitUntil: 'domcontentloaded' });
   // 首访冷编译预热：宽预算、失败不致命（可能已编译过）

@@ -1,12 +1,18 @@
 import { test, expect, type Page } from '@playwright/test'
-import { acquireNavReadLock } from './helpers';
+import { acquireNavReadLock, ensureBaselineHome } from './helpers';
 
 // 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
 // 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
 let releaseNavReadLock: (() => void) | undefined;
-test.beforeAll(async () => {
+test.beforeAll(async ({ playwright }) => {
   test.setTimeout(900_000);
   releaseNavReadLock = await acquireNavReadLock();
+  const req = await playwright.request.newContext();
+  try {
+    await ensureBaselineHome(req);
+  } finally {
+    await req.dispose();
+  }
 });
 test.afterAll(async () => {
   releaseNavReadLock?.();
@@ -41,8 +47,8 @@ async function scrollRevealAll(page: Page) {
     window.scrollTo(0, 0);
     await new Promise((r) => setTimeout(r, 200));
     for (let i = 0; i < 80; i++) {
-      window.scrollBy(0, Math.floor(window.innerHeight * 0.8));
-      await new Promise((r) => setTimeout(r, 120));
+      window.scrollBy(0, Math.floor(window.innerHeight * 1.0));
+      await new Promise((r) => setTimeout(r, 60));
       if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 10) break;
     }
     window.scrollTo(0, 0);

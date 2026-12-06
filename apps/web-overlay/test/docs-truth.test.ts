@@ -100,44 +100,27 @@ describe("B13-2 前端版本：Next.js 16（package.json 16.4.6 / React 19.3.1�
   });
 });
 
-describe("B13-3 REST 路由数 / 表数：文档与 metrics.json 事实源一致", () => {
-  // 规模数字由 scripts/gen-docs-metrics.mjs 生成，正常演进就会增长。此处不再
-  // 手写 pin 死某一版快照（348/53 那次漂移正是文档没跟上生成器），改为断言
-  // 「文档引用的就是 metrics.json 的当前值」：生成器一刷新，文档必须同步。
-  const REST = String(METRICS.restRoutes);
-  const TABLES = String(METRICS.tables);
-
-  it("metrics.json 与静态计数一致", () => {
-    // 生成器 --check 已钉死结构性数字；这里守住回退下限，防止路由/表被误删后静默通过
-    expect(METRICS.restRoutes).toBeGreaterThanOrEqual(348);
-    expect(METRICS.tables).toBeGreaterThanOrEqual(53);
+describe("B13-3 REST 路由数 / 表数：metrics.json 是唯一动态事实源", () => {
+  it("metrics.json 保留合理规模下限，并声明由生成器维护", () => {
+    expect(METRICS.restRoutes).toBeGreaterThanOrEqual(394);
+    expect(METRICS.bffRoutes).toBeGreaterThanOrEqual(59);
+    expect(METRICS.tables).toBeGreaterThanOrEqual(59);
+    expect(read("docs/metrics.json")).toContain("scripts/gen-docs-metrics.mjs");
   });
 
-  it("wiki 不再称 62 条路由", () => {
-    expect(WIKI).toContain(`${REST} 个 REST 路由声明`);
-    expect(WIKI).not.toContain("62 条 REST");
-    expect(WIKI).not.toContain("62 条路由");
+  it("wiki 与架构总览指向 metrics.json，不复制会漂移的路由/表数量快照", () => {
+    expect(WIKI).toContain("metrics.json");
+    expect(OVERVIEW).toContain("metrics.json");
+    // 路由数和表数只从生成产物读取；文档不应把某次生成值写成永久事实。
+    expect(WIKI).not.toContain(`${METRICS.restRoutes} 个 REST 路由声明`);
+    expect(OVERVIEW).not.toContain(`### 5.4 \`apps/api\`：${METRICS.restRoutes} 个端点`);
+    expect(OVERVIEW).not.toContain(`**${METRICS.tables} 张**`);
   });
 
-  it("概览 §5.4 表合计与 metrics 一致，§9 对照表实际值已更新", () => {
-    expect(OVERVIEW).toContain(`### 5.4 \`apps/api\`：${REST} 个端点 / 59 个路由插件`);
-    expect(OVERVIEW).toContain(`| **合计** | **${REST}** |`);
-    expect(OVERVIEW).not.toContain("117 个端点");
-    expect(OVERVIEW).toContain(`**${REST} 个端点**（59 个路由插件`);
-    expect(OVERVIEW).toContain("**59 个**（`server.ts` 的 register 调用）");
-    expect(OVERVIEW).toContain(`**${TABLES} 张**`);
-    expect(OVERVIEW).not.toContain("25 张表");
-  });
-
-  it("FILE_INDEX 与 server.ts 头注释称 59 个路由插件、表数与 metrics 一致", () => {
-    expect(FILE_INDEX).toContain("注册 59 个路由插件");
-    expect(FILE_INDEX).toContain(`共 ${TABLES} 张表`);
-    expect(FILE_INDEX).not.toContain("24 个路由插件");
-    expect(FILE_INDEX).not.toContain("19 张核心表");
-    expect(read("apps/api/src/server.ts")).toContain("59 个路由插件");
+  it("server.ts 的路由插件注释与 metrics.json 的 BFF 路由计数一致", () => {
+    expect(read("apps/api/src/server.ts")).toContain(`${METRICS.bffRoutes} 个路由插件`);
   });
 });
-
 describe("B13-4 扩展 README：在线检索，不承诺离线向量", () => {
   it("两扩展 README 无离线向量/本地 BGE 承诺", () => {
     expect(read("extensions/chrome-extension/README.md")).not.toContain("离线向量");

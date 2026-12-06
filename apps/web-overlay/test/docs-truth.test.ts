@@ -33,7 +33,7 @@ const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 const WIKI = read("wiki.md");
 const OVERVIEW = read("docs/CODEBASE_OVERVIEW.md");
 const FILE_INDEX = read("docs/CODEBASE_FILE_INDEX.md");
-const METRICS = JSON.parse(read("docs/metrics.json")) as { restRoutes: number; tables: number };
+const METRICS = JSON.parse(read("docs/metrics.json")) as { restRoutes: number; bffRoutes: number; tables: number };
 
 /** MCP_TOOL_DEFS 数组区内的工具条目（`name: "xxx"`，双引号，4 空格缩进）。 */
 function mcpToolDefs(): Array<{ name: string; scope: string }> {

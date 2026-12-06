@@ -313,8 +313,6 @@ GET /api/me/scene-favorites
 HEAD /api/me/scene-favorites
 GET /api/scenes/g/{id}
 HEAD /api/scenes/g/{id}
-GET /api/scenes/submissions/mine
-HEAD /api/scenes/submissions/mine
 
 # ---- better-auth 会话端点（ADR-0012 P2）：治理字段形状已由 apps/api/test/auth-better-http.test.ts 逐字段锁定，无独立响应契约，待补 schema 后删除 ----
 GET /api/auth-nh/session

@@ -19,6 +19,10 @@ const __dirname = path.dirname(__filename);
  * ⚠️ 方括号目录必须转义：minimatch 里 [id] 是字符类（匹配 i/d 单字符），
  * 不转义的模式会静默失配——2026-11-06 实测踩过（首轮排除全部空转）。
  * 2026-11-12 补 1 条（src/components/ui/json-editor.tsx）：同法二分实测为上游残留。
+ * 2026-12-04 补 3 条（DS1204-C1 深扫）：[...nextauth]/auth.ts、components/admin/user-nav.tsx、
+ * types/next-auth.d.ts——ADR-0012 P3 移除 next-auth 后三者 import 已移除依赖，
+ * 无 overlay 同名文件、无引用方；与 tsconfig exclude 同批登记，
+ * 完整性由 scripts/vendor-residue.test.ts 执法。
  */
 const VENDOR_ONLY_FILES = [
   "src/app/admin/data/page.tsx",
@@ -30,7 +34,10 @@ const VENDOR_ONLY_FILES = [
   "src/app/admin/navigation/components/IconPicker.tsx",
   "src/app/admin/navigation/components/NavigationCard.tsx",
   "src/app/admin/submissions/page.tsx",
+  "src/app/api/auth/\\[...nextauth\\]/auth.ts",
   "src/app/api/auth/\\[...nextauth\\]/config.ts",
+  "src/components/admin/user-nav.tsx",
+  "src/types/next-auth.d.ts",
   "src/app/api/favicon-im/route.ts",
   "src/app/components/ThemeToggle.tsx",
   "src/components/NavigationSidebar.tsx",

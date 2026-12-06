@@ -580,6 +580,7 @@ export function NavigationContent({
     speedDialPinnedIds,
     pinToSpeedDial,
     unpinFromSpeedDial,
+    speedDialEnabled,
     quickDialSlots,
     workspaceLayoutV2,
     activeDragLayer,
@@ -1804,7 +1805,10 @@ export function NavigationContent({
 
   // P0-2 / Step 2：移动端顶行「快捷坞」入口与坞内「展开全部」共用同一个弹窗开关。
   const [quickDockOpen, setQuickDockOpen] = useState(false)
-  const speedDialHidden = isModuleHidden('mod:speed-dial')
+  // DS1204-C2c：显隐双口径——模块遮罩（功能开关）与 DIY 配置 speedDialEnabled
+  // （工具栏「速览坞」开关 + 预设写入）。合并坞后读口曾丢失，只剩遮罩，
+  // 工具栏开关点了没反应；编辑布局时保持可见（旧 SpeedDialDock 同口径）。
+  const speedDialHidden = isModuleHidden('mod:speed-dial') || (!speedDialEnabled && !isEditingLayout)
   useEffect(() => {
     if (speedDialHidden) setQuickDockOpen(false)
   }, [speedDialHidden])

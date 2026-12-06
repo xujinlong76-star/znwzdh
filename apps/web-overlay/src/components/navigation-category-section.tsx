@@ -1819,7 +1819,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                   )}
                                 >
                                   <span>全部</span>
-                                  <span className={cn("text-[10px] font-mono", selectedSubCatId === null ? "text-primary-foreground/80" : "text-muted-foreground")}>{`(${totalCount})`}</span>
+                                  <span className={cn("text-[10px] font-mono", selectedSubCatId === null ? "text-primary-foreground" : "text-muted-foreground")}>{`(${totalCount})`}</span>
                                 </button>
                                 {sortedDirectItems.length > 0 && (
                                   <button
@@ -1838,7 +1838,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                     )}
                                   >
                                     <span>精选直属</span>
-                                    <span className={cn("text-[10px] font-mono", selectedSubCatId === '__direct__' ? "text-primary-foreground/80" : "text-muted-foreground")}>{`(${sortedDirectItems.length})`}</span>
+                                    <span className={cn("text-[10px] font-mono", selectedSubCatId === '__direct__' ? "text-primary-foreground" : "text-muted-foreground")}>{`(${sortedDirectItems.length})`}</span>
                                   </button>
                                 )}
                                 {subCats.filter((sub) => isEditingLayout || (sub.items && sub.items.length > 0)).map((sub) => {
@@ -1862,7 +1862,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                       )}
                                     >
                                       <span>{sub.title}</span>
-                                      <span className={cn("text-[10px] font-mono", isCurrent ? "text-primary-foreground/80" : "text-muted-foreground")}>{`(${subItemCount})`}</span>
+                                      <span className={cn("text-[10px] font-mono", isCurrent ? "text-primary-foreground" : "text-muted-foreground")}>{`(${subItemCount})`}</span>
                                     </button>
                                   )
                                 })}

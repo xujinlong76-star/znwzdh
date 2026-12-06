@@ -200,7 +200,7 @@ export default function NavigationPage() {
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                           onClick={() => handleDelete(item.id)}
-                          className="text-destructive focus:text-destructive"
+                          className="text-destructive-text focus:text-destructive-text"
                         >
                           <Trash2 className="mr-2 h-4 w-4" />
                           删除导航

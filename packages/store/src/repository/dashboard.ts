@@ -246,15 +246,16 @@ export async function securityOverview(repo: Repository, hours = 24): Promise<Se
   ))[0];
 
   const recentAudits = (await repo.raw(
-    "SELECT id, actor, actor_kind AS actorKind, action, target, created_at AS createdAt FROM audit_logs ORDER BY created_at DESC LIMIT 10",
+    // 别名全小写：PG 折叠未加引号别名且 io.raw 统一小写键，驼峰别名在 PG 上读不到
+    "SELECT id, actor, actor_kind AS actorkind, action, target, created_at AS createdat FROM audit_logs ORDER BY created_at DESC LIMIT 10",
     []
   )).map((r) => ({
     id: Number(r.id),
     actor: String(r.actor),
-    actorKind: String(r.actorKind),
+    actorKind: String(r.actorkind),
     action: String(r.action),
     target: r.target ? String(r.target) : null,
-    createdAt: Number(r.createdAt),
+    createdAt: Number(r.createdat),
   }));
 
   const now = Date.now();

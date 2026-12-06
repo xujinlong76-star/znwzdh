@@ -10,6 +10,7 @@ import { useMemo, useState, useCallback, useEffect, useRef, memo, startTransitio
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { NavigationCard } from '@/components/navigation-card'
+import { useSiteSignals } from '@/lib/site-signals'
 import { CategoryInSituControls } from '@/components/category-in-situ-controls'
 import { HorizontalScrollFade } from '@/components/horizontal-scroll-fade'
 /**
@@ -803,6 +804,34 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     [filteredSubCategories, selectedSubCatId, forceFull, isFilterActive, expandedGroups, limit, moveCard, togglePinSiteInCategory, setPeekItem]
   )
 
+  /**
+   * 卡片信号回填：按当前显示卡片的中枢 id 批量取价格/名次信号。
+   * 视口门控：分类区进入视口（提前 400px）才取数，屏外分类不发请求；
+   * 展开/筛选改变显示集合时按新集合补取（模块缓存去重）。
+   */
+  const [signalsVisible, setSignalsVisible] = useState(false)
+  useEffect(() => {
+    const el = sectionRef.current
+    if (!el || signalsVisible) return
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) setSignalsVisible(true)
+      },
+      { rootMargin: '400px 0px' },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [signalsVisible])
+  const signalIds = useMemo(() => {
+    const ids = new Set<string>()
+    for (const item of directGroup.items) ids.add(item.hubId ?? item.id)
+    for (const sub of subGroups) {
+      for (const item of sub.items) ids.add(item.hubId ?? item.id)
+    }
+    return [...ids]
+  }, [directGroup.items, subGroups])
+  const cardSignals = useSiteSignals(signalIds, { enabled: signalsVisible })
+
   const totalMatchedCount = useMemo(() => {
     if (!isFilterActive && !selectedSubCatId) return totalCount
     const directMatched = showDirectGroup ? filteredDirectItems.length : 0
@@ -1087,6 +1116,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
           quickDialDigit={quickDigitBySiteId.get(item.id)}
           siteTitleById={siteTitleById}
           bentoSpan={span}
+          signal={cardSignals.get(item.hubId ?? item.id) ?? null}
           customQuickLinks={node.customQuickLinks}
           onChangeBentoSpan={isEditingLayout ? handleCardBentoSpanChange : undefined}
           onDiySelectClick={isEditingLayout ? handleCardDiySelectClick : undefined}

@@ -564,6 +564,14 @@ export class Repository {
     return sitesRepo.getSiteFacets(this, siteId);
   }
 
+  async categoryRankOf(site: { id: string; categoryId: string; sort: number; trendScore?: number }): Promise<{ rank: number; total: number } | null> {
+    return sitesRepo.categoryRankOf(this, site);
+  }
+
+  async categoryRanksOf(sites: Array<{ id: string; categoryId: string }>): Promise<Map<string, { rank: number; total: number } | null>> {
+    return sitesRepo.categoryRanksOf(this, sites);
+  }
+
 /** 按分面过滤，返回匹配的站点 id。 */
   async filterSiteIdsByFacets(facets: Record<string, string[] | string | null | undefined>): Promise<string[]> {
     return sitesRepo.filterSiteIdsByFacets(this, facets);
@@ -962,6 +970,10 @@ async savedPluginEmbeddings(filter?: {
   /** 某站点最近 N 次巡检（新→旧），供「连续失败才判 broken」使用 */
   async recentHealthChecks(siteId: string, limit = 5): Promise<Array<{ ok: boolean; checkedAt: number; error: string | null }>> {
     return healthRepo.recentHealthChecks(this, siteId, limit);
+  }
+
+  async recentHealthChecksBatch(siteIds: string[], limit = 30): Promise<Map<string, Array<{ ok: boolean; checkedAt: number; error: string | null }>>> {
+    return healthRepo.recentHealthChecksBatch(this, siteIds, limit);
   }
 
   /** 某站点持久连续失败计数（sites.consecutive_failures，事实源） */
@@ -1414,6 +1426,10 @@ async savedPluginEmbeddings(filter?: {
 /** 自 since 起各站点的收藏次数（siteId → 次数）。 */
   async favoriteCountsSince(since: number): Promise<Map<string, number>> {
     return behaviorRepo.favoriteCountsSince(this, since);
+  }
+
+  async favoriteCountOf(siteId: string): Promise<number> {
+    return behaviorRepo.favoriteCountOf(this, siteId);
   }
 
 

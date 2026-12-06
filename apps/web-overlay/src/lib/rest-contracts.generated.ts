@@ -1999,6 +1999,66 @@ export interface SiteFacetsResponse {
 }
 
 /**
+ * GET /api/sites/{id}/decision
+ */
+export interface SiteDecisionResponse {
+  pricing: {
+    value: string;
+    label: string;
+    [key: string]: unknown;
+  } | null;
+  categoryRank: {
+    rank: number;
+    total: number;
+    percentile: number | null;
+    [key: string]: unknown;
+  } | null;
+  favoritesCount: number;
+  health: {
+    ok: boolean | null;
+    httpStatus: number | null;
+    latencyMs: number | null;
+    lastCheckedAt: number | null;
+    checks: number;
+    okRate: number | null;
+    trend: "stable" | "flaky" | "down" | null;
+    [key: string]: unknown;
+  };
+  screenshotKey: string | null;
+  visitCount: number;
+  [key: string]: unknown;
+}
+
+/**
+ * POST /api/sites/decision-batch
+ */
+export interface SiteDecisionBatchResponse {
+  signals: Record<string, {
+    pricing: {
+      value: string;
+      label: string;
+      [key: string]: unknown;
+    } | null;
+    categoryRank: {
+      rank: number;
+      total: number;
+      percentile: number | null;
+      [key: string]: unknown;
+    } | null;
+    health: {
+      ok: boolean | null;
+      lastCheckedAt: number | null;
+      checks: number;
+      okRate: number | null;
+      trend: "stable" | "flaky" | "down" | null;
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
+  }>;
+  [key: string]: unknown;
+}
+
+/**
  * GET /api/tags/{id}/related
  */
 export interface RelatedTagsResponse {
@@ -3838,6 +3898,7 @@ export interface RestContractRoutes {
   "GET /api/search/hotwords": SearchHotwordsResponse;
   "GET /api/sites": SiteListResponse;
   "GET /api/sites/{id}": SitePayload;
+  "GET /api/sites/{id}/decision": SiteDecisionResponse;
   "GET /api/sites/{id}/facets": SiteFacetsResponse;
   "GET /api/sites/{id}/similar": SiteListResponse;
   "GET /api/sites/{id}/verify": SiteVerifyStatusResponse;
@@ -3926,6 +3987,7 @@ export interface RestContractRoutes {
   "POST /api/sites": SitePayload;
   "POST /api/sites/batch": SiteBatchResponse;
   "POST /api/sites/bulk": SiteBulkResponse;
+  "POST /api/sites/decision-batch": SiteDecisionBatchResponse;
   "POST /api/sites/{id}/price": SitePriceUpsertResponse;
   "POST /api/sites/{id}/price/scrape": PriceScrapeResponse;
   "POST /api/sites/{id}/reports": SiteReportCreateResponse;

@@ -51,6 +51,7 @@ import {
 import { probeMetricsPrometheus, probeMetricsSummary, recordProbeResults } from "../probe-metrics-buffer.ts";
 import { getAuditQueue, runAuditWorker } from "../audit-queue-service.ts";
 import { OutboundBudget } from "../outbound-budget.ts";
+import { sendRateLimited } from "../error-envelope.ts";
 import { safeDecodeParam, badRequest, notFound, identityTrusted, requestIdentityOf } from "./shared.ts";
 import { denyNonPublishedPlugin, isPluginVisibleToCaller } from "./plugin-presentation.ts";
 import { sendError } from "../error-envelope.ts";
@@ -571,12 +572,15 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
 
       const plannedProbes = Math.max(1, Math.min(sample, urls.length))
       if (!AUDIT_OUTBOUND_BUDGET.tryAcquire(plannedProbes)) {
-        reply.code(429).header("retry-after", "60")
-        return {
-          ok: false,
-          error: "outbound_budget_exhausted",
+        // B9：出站预算用尽也是 429，走统一包络；code 保持 outbound_budget_exhausted
+        //（plugin-audit-api.test.ts 钉住），quota 与 Retry-After 取自预算实例快照的
+        // 真实剩余（窗口重置秒数），不再是写死的 60。
+        const quota = AUDIT_OUTBOUND_BUDGET.quotaSnapshot();
+        return sendRateLimited(reply, {
+          code: "outbound_budget_exhausted",
           message: "体检出站预算已用尽，请稍后重试",
-        }
+          quota: { ...quota, retryAfterSeconds: quota.resetAfterSeconds },
+        });
       }
 
       const auditIp = req.ip
@@ -1198,11 +1202,13 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
           }
         }
         if (!auditRun) {
-          return reply.code(429).header("retry-after", "60").send({
-            ok: false,
-            error: "outbound_budget_exhausted",
+          // B9：同上，统一包络 + 预算实例快照的真实 quota（见上方第一处）。
+          const quota = AUDIT_OUTBOUND_BUDGET.quotaSnapshot();
+          return sendRateLimited(reply, {
+            code: "outbound_budget_exhausted",
             message: "体检出站预算已用尽，请稍后重试",
-          })
+            quota: { ...quota, retryAfterSeconds: quota.resetAfterSeconds },
+          });
         }
         const { summary, probes } = auditRun
         recordProbeResults(probes)

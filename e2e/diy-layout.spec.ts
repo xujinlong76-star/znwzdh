@@ -1,5 +1,17 @@
 import fs from 'node:fs';
+import { acquireNavReadLock } from './helpers';
 import { test, expect, type Page, type Locator } from '@playwright/test';
+
+// 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
+// 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
+let releaseNavReadLock: (() => void) | undefined;
+test.beforeAll(async () => {
+  test.setTimeout(900_000);
+  releaseNavReadLock = await acquireNavReadLock();
+});
+test.afterAll(async () => {
+  releaseNavReadLock?.();
+});
 
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000';
 // 移动端首页首个 layout-block 可能是只有 1 张卡的置顶/小组件区块；
@@ -93,6 +105,40 @@ async function smoothDragByDelta(
   await page.waitForTimeout(500);
 }
 
+
+async function scrollRevealAll(page: Page) {
+  await page.evaluate(async () => {
+    window.scrollTo(0, 0);
+    await new Promise((r) => setTimeout(r, 200));
+    for (let i = 0; i < 80; i++) {
+      window.scrollBy(0, Math.floor(window.innerHeight * 0.8));
+      await new Promise((r) => setTimeout(r, 120));
+      if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 10) break;
+    }
+    window.scrollTo(0, 0);
+    await new Promise((r) => setTimeout(r, 300));
+  });
+}
+
+async function reloadPage(page: Page) {
+  // 重载偶发 ERR_ABORTED（帧在导航中途被拆）：回退到整页 goto，断言不变
+  await page.reload({ waitUntil: 'domcontentloaded' }).catch(async () => {
+    await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+  });
+}
+
+async function openPackPanel(page: Page) {
+  const textarea = page.getByTestId('pack-import-textarea');
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (await textarea.isVisible().catch(() => false)) break;
+    await page.getByTestId('diy-btn-pack').click().catch(() => {});
+    const shown = await expect(textarea).toBeVisible({ timeout: 15_000 }).then(() => true).catch(() => false);
+    if (shown) break;
+  }
+  await expect(textarea).toBeVisible({ timeout: 15_000 });
+  await textarea.scrollIntoViewIfNeeded().catch(() => {});
+}
+
 async function enterDiyMode(page: Page) {
   test.setTimeout(240_000); // 进入重试+45s 补卡轮询+拖拽，90s 全局预算不够
   const toolbar = page.getByTestId('diy-toolbar');
@@ -139,16 +185,16 @@ async function enterDiyMode(page: Page) {
   // 渐进渲染的补卡由可见性驱动：静态轮询不滚动时首区块卡数恒为 1（CI 实测）。
   // 轮询中把首区块滚入视口触发揭示，直到至少 3 张卡落地。
   {
-    const deadline = Date.now() + 45_000;
+    const deadline = Date.now() + 90_000;
     let count = 0;
     for (;;) {
       count = await (await richBlock(page)).getByTestId('site-card').count();
       if (count >= 3 || Date.now() >= deadline) break;
       await (await richBlock(page)).scrollIntoViewIfNeeded().catch(() => {});
-      await page.evaluate(() => window.scrollBy(0, Math.floor(window.innerHeight * 0.6)));
+      await scrollRevealAll(page);
       await page.waitForTimeout(600);
     }
-    expect(count, '首区块 45 秒内仍不足 3 张卡（渐进渲染未补齐）').toBeGreaterThanOrEqual(3);
+    expect(count, '首区块 90 秒内仍不足 3 张卡（渐进渲染未补齐）').toBeGreaterThanOrEqual(3);
   }
 
   // 拖拽前等首网格布局稳定：渐进渲染补卡会让卡片位移，拖拽落点随之漂移
@@ -190,7 +236,7 @@ async function expandAllSubcategoriesInBlock(page: Page, block: Locator) {
     const count = await expandBtns.count();
     if (count === 0) break;
     for (let i = 0; i < count; i++) {
-      await expandBtns.nth(i).click().catch(() => {});
+      await expandBtns.nth(i).click({ noWaitAfter: true }).catch(() => {});
     }
     await page.waitForTimeout(250);
   }
@@ -208,7 +254,7 @@ async function expandBlockFully(block: Locator) {
   for (let guard = 0; guard < 20; guard++) {
     const count = await expandBtns.count();
     if (count === 0) return;
-    await expandBtns.first().click();
+    await expandBtns.first().click({ noWaitAfter: true });
     await expect
       .poll(async () => expandBtns.count(), { timeout: 5_000 })
       .toBeLessThan(count)
@@ -344,7 +390,7 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     expect(reordered.indexOf(initialOrder[0])).toBeGreaterThanOrEqual(2);
 
     await page.waitForTimeout(450);
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await reloadPage(page);
     await expect
       .poll(
         async () => {
@@ -546,7 +592,7 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
     expect(boxB.x).toBeGreaterThanOrEqual(boxA.x + boxA.width - 4);
 
     await page.waitForTimeout(450);
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await reloadPage(page);
     await expect
       .poll(async () => page.getByTestId('layout-block').nth(0).getAttribute('data-bento-w'), {
         timeout: 10_000,
@@ -748,7 +794,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
       targetPosition: { xRatio: 0.85, yRatio: 0.5 },
     });
     await page.waitForTimeout(450);
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await reloadPage(page);
     const persistedCard = page
       .locator(`[data-testid="site-card"][data-site-id="${card0Id}"]`)
       .first();
@@ -943,7 +989,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     );
 
     // 1) 打开打包弹窗：保存至本地插件精选 + 导出 JSON 文件
-    await page.getByTestId('diy-btn-pack').click();
+    await openPackPanel(page);
     await page.getByTestId('pack-save-local-btn').click();
 
     const [download] = await Promise.all([
@@ -967,7 +1013,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
         url: 'javascript:alert(document.cookie)',
       },
     };
-    await page.getByTestId('pack-import-textarea').fill(JSON.stringify(maliciousPack));
+    await page.getByTestId('pack-import-textarea').fill(JSON.stringify(maliciousPack), { timeout: 60_000 });
     await page.getByTestId('pack-import-overwrite').click();
 
     await expect(page.getByTestId('pack-import-error')).toBeVisible();
@@ -976,12 +1022,12 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
 
     // 3) 干净环境下验证「覆盖应用」完整复现异形卡与文件夹（保留本地插件库 Key）
     await page.evaluate((key) => localStorage.removeItem(key), LAYOUT_STORAGE_KEY);
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await reloadPage(page);
     await enterDiyMode(page);
 
     const blocksBeforeOverwrite = await page.getByTestId('layout-block').count();
-    await page.getByTestId('diy-btn-pack').click();
-    await page.getByTestId('pack-import-textarea').fill(exportedRaw);
+    await openPackPanel(page);
+    await page.getByTestId('pack-import-textarea').fill(exportedRaw, { timeout: 60_000 });
     await page.getByTestId('pack-import-overwrite').click();
 
     await expect(page.locator('[data-testid="site-card"][data-span="2x2"]')).toHaveCount(1);

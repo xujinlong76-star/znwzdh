@@ -1,5 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
+import { acquireNavReadLock } from './helpers';
 import { revealHomeSections } from './helpers';
+
+// 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
+// 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
+let releaseNavReadLock: (() => void) | undefined;
+test.beforeAll(async () => {
+  test.setTimeout(900_000);
+  releaseNavReadLock = await acquireNavReadLock();
+});
+test.afterAll(async () => {
+  releaseNavReadLock?.();
+});
 
 /**
  * 站点卡片的键盘模型（2026-10-24 改造后的运行级回归）。
@@ -51,7 +63,7 @@ test.describe('站点卡片：单一 Tab 入口与方向键操作区', () => {
      */
     await revealHomeSections(page);
     await page.waitForFunction(
-      () => document.querySelectorAll('section[id$="-placeholder"]').length > 2,
+      () => document.querySelectorAll('.nav-card-deferred').length > 0,
       undefined,
       { timeout: 60_000 },
     );

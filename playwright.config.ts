@@ -105,6 +105,9 @@ const e2eServerEnv = {
    *   ③ 本行只作用于 Playwright 起的 webServer 进程，不影响生产、不影响 `pnpm dev`。
    */
   NAVHUB_STORAGE_REVALIDATE_S: '0',
+  // 关闭导航分片自愈派生（见 apps/api/src/storage.ts ensureNavigationShardsFresh 注释）：
+  // 并行写站点递增 data_version 会让派生反复覆盖测试播种，首页数据中途漂移
+  NAVHUB_E2E_DISABLE_NAV_DERIVE: '1',
   // E2E admin 播种（fix/admin-seed-e2e-1205）：空库无 admin 账号时旁路登录恒 401。
   // 口令仅测试专用、经 env 注入 API（播种模块生产默认关，见 apps/api/src/admin-seed.ts）；
   // 与登录页旁路按钮的测试口令对齐，改一处须同步另一处。
@@ -139,7 +142,7 @@ export default defineConfig({
   forbidOnly: isCI,
   // CI 重试 1 次（原 2 次）：分片 1/2 两轮撞 30 分钟超时（run 47507838498 /
   // 47521554156），失败用例三跑的时间成本是超时大头；1 次重试仍吸收单次 flake。
-  retries: 0, // 诊断轮：分片连续 30 分钟取消拿不到失败清单，先关重试让分片跑完打印清单，修完恢复 1
+  retries: isCI ? 1 : 0,
   // SQLite 已是 WAL + busy_timeout=10s（packages/store/src/driver.ts），
   // 并发写排队而非报错。本地 worker 1，避免与常驻开发栈抢 CPU 造成假红。
   // NAVHUB_E2E_WORKERS 可覆盖（量测与排障用）。

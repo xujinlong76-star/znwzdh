@@ -17,7 +17,7 @@ test.describe('用户中心：登录态', () => {
     // ready 态的标志：账号卡出现「管理账号」入口；匿名态只有「登录 / 创建账号」
     await expect(page.getByRole('link', { name: /管理账号/ }).first()).toBeVisible({ timeout: 45_000 });
     // 统计区（aria-label 是 StatsGrid 的语义锚点）
-    await expect(page.locator('section[aria-label="用户数据概览"]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('section[aria-label="用户数据概览"]').first()).toBeVisible({ timeout: 30_000 });
   });
 
   test('账号页挂载设备管理面板与令牌面板（T8/T20）', async ({ page }) => {

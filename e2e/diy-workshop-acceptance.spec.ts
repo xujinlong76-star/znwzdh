@@ -1,4 +1,16 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
+import { acquireNavReadLock } from './helpers';
+
+// 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
+// 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
+let releaseNavReadLock: (() => void) | undefined;
+test.beforeAll(async () => {
+  test.setTimeout(900_000);
+  releaseNavReadLock = await acquireNavReadLock();
+});
+test.afterAll(async () => {
+  releaseNavReadLock?.();
+});
 
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000';
 // 移动端首页首个 layout-block 可能是只有 1 张卡的置顶/小组件区块；
@@ -91,6 +103,21 @@ async function smoothDragByDelta(
   await page.waitForTimeout(500);
 }
 
+
+async function scrollRevealAll(page: Page) {
+  await page.evaluate(async () => {
+    window.scrollTo(0, 0);
+    await new Promise((r) => setTimeout(r, 200));
+    for (let i = 0; i < 80; i++) {
+      window.scrollBy(0, Math.floor(window.innerHeight * 0.8));
+      await new Promise((r) => setTimeout(r, 120));
+      if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 10) break;
+    }
+    window.scrollTo(0, 0);
+    await new Promise((r) => setTimeout(r, 300));
+  });
+}
+
 async function enterDiyMode(page: Page) {
   test.setTimeout(240_000); // 进入重试+45s 补卡轮询+拖拽，90s 全局预算不够
   const toolbar = page.getByTestId('diy-toolbar');
@@ -136,16 +163,16 @@ async function enterDiyMode(page: Page) {
   // 渐进渲染的补卡由可见性驱动：静态轮询不滚动时首区块卡数恒为 1（CI 实测）。
   // 轮询中把首区块滚入视口触发揭示，直到至少 3 张卡落地。
   {
-    const deadline = Date.now() + 45_000;
+    const deadline = Date.now() + 90_000;
     let count = 0;
     for (;;) {
       count = await (await richBlock(page)).getByTestId('site-card').count();
       if (count >= 3 || Date.now() >= deadline) break;
       await (await richBlock(page)).scrollIntoViewIfNeeded().catch(() => {});
-      await page.evaluate(() => window.scrollBy(0, Math.floor(window.innerHeight * 0.6)));
+      await scrollRevealAll(page);
       await page.waitForTimeout(600);
     }
-    expect(count, '首区块 45 秒内仍不足 3 张卡（渐进渲染未补齐）').toBeGreaterThanOrEqual(3);
+    expect(count, '首区块 90 秒内仍不足 3 张卡（渐进渲染未补齐）').toBeGreaterThanOrEqual(3);
   }
 
   // 拖拽前等首网格布局稳定：渐进渲染补卡会让卡片位移，拖拽落点随之漂移

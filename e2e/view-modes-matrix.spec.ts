@@ -1,4 +1,16 @@
 import { expect, test, type Page } from '@playwright/test'
+import { acquireNavReadLock } from './helpers';
+
+// 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
+// 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
+let releaseNavReadLock: (() => void) | undefined;
+test.beforeAll(async () => {
+  test.setTimeout(900_000);
+  releaseNavReadLock = await acquireNavReadLock();
+});
+test.afterAll(async () => {
+  releaseNavReadLock?.();
+});
 
 /**
  * 「7 大网址展示模式 × 4 核心视口」Playwright 自动化布局与交互验收矩阵。
@@ -78,7 +90,11 @@ async function waitForHomeReady(page: Page) {
   const searchInput = page.locator('[data-search-input]')
   if (!(await searchInput.isVisible())) {
     // 移动端搜索入口无障碍名已改为「打开搜索」（#342 移动搜索线），兼容旧名
-    await page.getByRole('button', { name: /打开搜索|搜索站点、标签或拼音/ }).click()
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await page.getByRole('button', { name: /打开搜索|搜索站点、标签或拼音/ }).click().catch(() => {})
+      const shown = await expect(searchInput).toBeVisible({ timeout: 15_000 }).then(() => true).catch(() => false)
+      if (shown) break
+    }
   }
   await expect(searchInput).toBeVisible({ timeout: 60_000 })
   await page.waitForFunction(() => {
@@ -109,20 +125,30 @@ async function switchViewModeViaToolbar(
     if (await trigger.isVisible().catch(() => false)) break
     const closeSearch = page.getByRole('button', { name: '收起搜索', exact: true })
     if (await closeSearch.isVisible().catch(() => false)) {
-      await closeSearch.click()
+      await closeSearch.click().catch(() => {})
     }
     await page.waitForTimeout(500)
   }
   await expect(trigger).toBeVisible()
-  await trigger.click()
-
-  if (viewport.isBelowMd) {
-    await expect(page.getByTestId('site-display-mode-sheet')).toBeVisible()
-  }
-
   const option = page.locator(`[data-display-mode-option="${targetMode}"]`)
+  // 点击在负载下可能超时/被重渲染吞掉：以「选项可见」为终点有界重试
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await trigger.click().catch(() => {})
+    const shown = await expect(option).toBeVisible({ timeout: 10_000 }).then(() => true).catch(() => false)
+    if (shown) break
+  }
   await expect(option).toBeVisible()
-  await option.click()
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await option.click().catch(() => {})
+    const applied = await expect(page.locator('#main-content'))
+      .toHaveAttribute('data-card-mode', expectedEffectiveMode(targetMode, viewport.width), { timeout: 10_000 })
+      .then(() => true).catch(() => false)
+    if (applied) break
+    if (!(await option.isVisible().catch(() => false))) {
+      await trigger.click().catch(() => {})
+      await expect(option).toBeVisible({ timeout: 10_000 }).catch(() => {})
+    }
+  }
 
   if (viewport.isBelowMd) {
     await expect(page.getByTestId('site-display-mode-sheet')).toBeHidden({ timeout: 10_000 })
@@ -217,7 +243,11 @@ async function assertSearchInputAndAiButtonNoOverlap(page: Page, contextLabel: s
   // 移动端搜索默认收起：先点「打开搜索」展开，输入框与 AI 按钮才进布局
   const openSearch = page.getByRole('button', { name: '打开搜索' })
   if (await openSearch.isVisible().catch(() => false)) {
-    await openSearch.click()
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await openSearch.click().catch(() => {})
+      const shown = await expect(page.locator('[data-search-input]')).toBeVisible({ timeout: 10_000 }).then(() => true).catch(() => false)
+      if (shown) break
+    }
     await expect(page.locator('[data-search-input]')).toBeVisible({ timeout: 15_000 })
   }
   const boxes = await page.evaluate(() => {
@@ -342,7 +372,12 @@ async function assertKeyboardSpaceOpensPeek(
     timeout: 15_000,
   })
 
-  await page.keyboard.press('Escape')
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press('Escape')
+    const closed = await expect(peekDialog).toHaveCount(0, { timeout: 5_000 }).then(() => true).catch(() => false)
+    if (closed) break
+    await page.waitForTimeout(500)
+  }
   await expect(peekDialog, `${contextLabel} 按 Esc 后站点速览面板未关闭`).toHaveCount(0, {
     timeout: 10_000,
   })

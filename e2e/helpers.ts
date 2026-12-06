@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { closeSync, openSync, readFileSync, statSync, unlinkSync, utimesSync, writeSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, readFileSync, readdirSync, statSync, unlinkSync, utimesSync, writeFileSync, writeSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { APIRequestContext } from '@playwright/test';
 import { tmpdir } from 'node:os';
@@ -17,6 +17,91 @@ import { join } from 'node:path';
  * 持有方每 15s 心跳刷新 mtime；60s 无心跳视为陈旧（持有进程已死）可夺取。
  */
 const NAV_SHARD_LOCK = join(tmpdir(), 'navhub-e2e-nav-shard.lock');
+
+/**
+ * 导航状态读写锁（跨 worker 文件锁，写者=settings/degrade，读者=首页敏感文件）。
+ *
+ * settings 的单分类播种与 degrade 的降级桩会改变全局首页数据：首页敏感
+ * 用例（分类网格/DIY/键盘/品牌图标等）在播种窗口内跑会读到单分类数据而
+ * 假红。写者持锁期间读者等待；读者之间共享。写者先落 waiting 标记，
+ * 新读者让行，避免写者饿死。心跳 10s、45s 无心跳视为陈旧可夺取
+ * （持有 worker 崩溃/被超时重启时不至于全员空转）。
+ */
+const NAV_LOCK_DIR = join(tmpdir(), 'navhub-navlock');
+function navLockFresh(path: string): boolean {
+  try {
+    return Date.now() - statSync(path).mtimeMs < 45_000;
+  } catch {
+    return false;
+  }
+}
+function navLockFiles(prefix: string): string[] {
+  try {
+    return readdirSync(NAV_LOCK_DIR)
+      .filter((n) => n.startsWith(prefix))
+      .map((n) => join(NAV_LOCK_DIR, n));
+  } catch {
+    return [];
+  }
+}
+function navLockHeartbeat(path: string): () => void {
+  const timer = setInterval(() => {
+    try { utimesSync(path, new Date(), new Date()); } catch { /* 已释放 */ }
+  }, 10_000);
+  timer.unref?.();
+  return () => {
+    clearInterval(timer);
+    try { unlinkSync(path); } catch { /* 已不在 */ }
+  };
+}
+export async function acquireNavWriteLock(): Promise<() => void> {
+  mkdirSync(NAV_LOCK_DIR, { recursive: true });
+  const waiting = join(NAV_LOCK_DIR, `writer-waiting-${process.pid}`);
+  const writer = join(NAV_LOCK_DIR, 'writer');
+  writeFileSync(waiting, String(process.pid));
+  const stopWaiting = navLockHeartbeat(waiting);
+  const deadline = Date.now() + 900_000;
+  try {
+    for (;;) {
+      const writerBusy = navLockFresh(writer);
+      const readersBusy = navLockFiles('reader-').some((f) => navLockFresh(f));
+      if (!writerBusy && !readersBusy) {
+        // 陈旧 writer 文件（持有进程已死、心跳过期）：先清掉再抢占，
+        // 否则 wx 恒 EEXIST 空转到超时
+        try { unlinkSync(writer); } catch { /* 不存在 */ }
+        try {
+          const fd = openSync(writer, 'wx');
+          writeSync(fd, String(process.pid));
+          closeSync(fd);
+          stopWaiting();
+          return navLockHeartbeat(writer);
+        } catch { /* 竞态：另一写者抢先，继续等 */ }
+      }
+      if (Date.now() >= deadline) throw new Error('导航写锁等待超时（900s）');
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  } finally {
+    stopWaiting();
+  }
+}
+export async function acquireNavReadLock(): Promise<() => void> {
+  mkdirSync(NAV_LOCK_DIR, { recursive: true });
+  const writer = join(NAV_LOCK_DIR, 'writer');
+  const mine = join(NAV_LOCK_DIR, `reader-${process.pid}-${Math.random().toString(36).slice(2, 8)}`);
+  const deadline = Date.now() + 900_000;
+  for (;;) {
+    const writerBusy = navLockFresh(writer);
+    const writerWaiting = navLockFiles('writer-waiting-').some((f) => navLockFresh(f));
+    if (!writerBusy && !writerWaiting) {
+      writeFileSync(mine, String(process.pid));
+      // 写者可能在登记间隙抢入：复查写者，撞上就撤下重等
+      if (!navLockFresh(writer)) return navLockHeartbeat(mine);
+      try { unlinkSync(mine); } catch { /* 已不在 */ }
+    }
+    if (Date.now() >= deadline) throw new Error('导航读锁等待超时（900s）');
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}
 export async function acquireNavShardLock(): Promise<() => void> {
   const deadline = Date.now() + 600_000;
   for (;;) {
@@ -161,6 +246,80 @@ export async function seedValidNavigation(req: APIRequestContext): Promise<void>
   ).toBe(false);
 }
 
+/**
+ * 恢复完整基线导航（全部基线分类分片 + 索引）：settings/degrade 的
+ * afterAll 调用，让后续首页用例读到与空库回落一致的基线数据。
+ */
+export async function seedFullBaselineNavigation(req: APIRequestContext): Promise<void> {
+  const apiPort = Number(process.env.NAVHUB_API_PORT || 8787);
+  const base = `http://127.0.0.1:${apiPort}`;
+  const baseline = JSON.parse(
+    readFileSync(resolve(process.cwd(), 'apps/web-overlay/src/navsphere/content/navigation.json'), 'utf8'),
+  ) as { navigationItems: Array<{ id: string; title: string; items?: unknown[]; subCategories?: Array<{ items?: unknown[] }> }> };
+  async function currentNavVersion(): Promise<number> {
+    const cur = await req.get(`${base}/api/storage?path=${encodeURIComponent(NAV_INDEX_PATH)}`);
+    const m = (cur.headers()['etag'] || '').match(/v(\d+)/);
+    return m ? Number(m[1]) : 424242;
+  }
+  const version = await currentNavVersion();
+  const categories = [];
+  let totalItems = 0;
+  for (const cat of baseline.navigationItems) {
+    const itemCount =
+      (cat.items?.length || 0) +
+      (cat.subCategories || []).reduce((n, s) => n + (s.items?.length || 0), 0);
+    totalItems += itemCount;
+    const rs = await req.put(`${base}/api/storage`, {
+      data: {
+        path: navShardPath(cat.id),
+        content: JSON.stringify({
+          kind: 'navhub-navigation-cat',
+          sourceVersion: version,
+          categoryId: cat.id,
+          page: 1,
+          pageCount: 1,
+          category: cat,
+        }),
+      },
+    });
+    expect(rs.status(), `基线分片写入失败 ${cat.id}: ${await rs.text()}`).toBe(200);
+    categories.push({ id: cat.id, title: cat.title, shardPaths: [navShardPath(cat.id)], itemCount });
+  }
+  const ri = await req.put(`${base}/api/storage`, {
+    data: {
+      path: NAV_INDEX_PATH,
+      content: JSON.stringify({
+        kind: 'navhub-navigation-index',
+        sourceVersion: version,
+        totalItems,
+        categories,
+        replacementHistory: [],
+      }),
+    },
+  });
+  expect(ri.status(), `基线索引写入失败: ${await ri.text()}`).toBe(200);
+  const webPort = Number(process.env.NAVHUB_WEB_PORT || 3000);
+  const deadline = Date.now() + 120_000;
+  let homeHtml = '';
+  for (;;) {
+    const home = await req.get(`http://127.0.0.1:${webPort}/`);
+    homeHtml = await home.text();
+    if (
+      home.status() === 200 &&
+      homeHtml.includes(`id="${baseline.navigationItems[0].id}"`) &&
+      !homeHtml.includes('导航数据暂时取不到')
+    ) {
+      break;
+    }
+    if (Date.now() >= deadline) break;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  expect(
+    homeHtml.includes(`id="${baseline.navigationItems[0].id}"`),
+    '恢复基线后 120 秒内首页仍未出现基线分类 section',
+  ).toBe(true);
+}
+
 export async function loginViaAdmin(page: Page): Promise<void> {
   await page.goto('/admin/tokens', { waitUntil: 'domcontentloaded' });
   // 首访冷编译预热：宽预算、失败不致命（可能已编译过）
@@ -228,18 +387,17 @@ export async function enterAdminArea(
     // sign-in + /admin 首编译在慢机上可超过 15s；此时按原名再 click 必然
     // 10s 超时（按钮已改名）。改为：单次等待给足 90s；仍未离开且按钮已
     // 恢复原名（说明上次点击被水合吞掉）才二次点击。
-    for (let attempt = 0; attempt < 2; attempt++) {
-      await bypassBtn.click();
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const enabled = await bypassBtn.isEnabled().catch(() => false);
+      if (enabled) await bypassBtn.click().catch(() => {});
       const left = await page
         .waitForURL(
           (url) => !url.pathname.startsWith('/auth/signin') && !url.pathname.startsWith('/login'),
-          { timeout: 90_000, waitUntil: 'commit' },
+          { timeout: 60_000, waitUntil: 'commit' },
         )
         .then(() => true)
         .catch(() => false);
       if (left) return;
-      const restored = await bypassBtn.isEnabled().catch(() => false);
-      if (!restored) break;
     }
     throw new Error(`登录旁路两次点击后仍未离开登录页：${path}`);
   }

@@ -1,5 +1,5 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
-import { acquireNavShardLock, seedValidNavigation } from './helpers';
+import { acquireNavWriteLock, seedFullBaselineNavigation, seedValidNavigation } from './helpers';
 
 /**
  * W51 · SPEC-首访信任 AC-1.5 / AC-1.6 / AC-3.2 / AC-3.3 的**行为级** e2e。
@@ -54,12 +54,7 @@ async function gotoHomeReady(page: Page): Promise<void> {
     .isVisible()
     .catch(() => false);
   if (degraded) {
-    const release = await acquireNavShardLock();
-    try {
-      await seedValidNavigation(page.context().request);
-    } finally {
-      release();
-    }
+    await seedValidNavigation(page.context().request);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('button', { name: '打开今日中心小窗', exact: true })).toBeVisible({
       timeout: 60_000,
@@ -130,18 +125,27 @@ async function seedHiddenCategories(page: Page, ids: string[]) {
   );
 }
 
+let releaseNavWriteLock: (() => void) | undefined;
 test.beforeAll(async ({ playwright }) => {
-  test.setTimeout(900_000); // seedNavigation 轮询 + 分片锁等待（与 degrade 文件串行化）
-  // 锁只罩播种+自证临界区（短），不罩全部用例：罩全程会让其余 worker
-  // 在 beforeAll 排队空转（CI 实证分片 12 分钟无进展）。用例期若 degrade
-  // 桩恰在生效，gotoHomeReady 自愈重播。
-  const release = await acquireNavShardLock();
+  test.setTimeout(900_000); // seedNavigation 轮询 + 写锁等待
+  // 写锁罩全文件：单分类播种期间首页敏感用例（读锁）让行，
+  // 避免它们读到单分类数据假红；afterAll 恢复完整基线再放锁
+  releaseNavWriteLock = await acquireNavWriteLock();
   const req = await playwright.request.newContext();
   try {
     await seedNavigation(req);
   } finally {
     await req.dispose();
-    release();
+  }
+});
+
+test.afterAll(async ({ playwright }) => {
+  const req = await playwright.request.newContext();
+  try {
+    await seedFullBaselineNavigation(req).catch(() => {});
+  } finally {
+    await req.dispose();
+    releaseNavWriteLock?.();
   }
 });
 

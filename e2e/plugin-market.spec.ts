@@ -222,15 +222,19 @@ test.describe('插件市场：浏览、安装与审核链路', () => {
     await expect(dialog.getByText(`确认安装「${bundleName}」`)).toBeVisible();
     await expect(dialog.getByText('一次登记 1 个成员插件')).toBeVisible();
     const bundleToast = page.getByText(`组合包「${bundleName}」处理完成`);
-    await dialog.getByRole('button', { name: '立即安装' }).click();
-    try {
-      await expect(bundleToast).toBeVisible({ timeout: 10_000 });
-    } catch {
+    let bundleInstalled = false;
+    for (let attempt = 0; attempt < 4 && !bundleInstalled; attempt++) {
       if (await dialog.isVisible().catch(() => false)) {
         await dialog.getByRole('button', { name: '立即安装' }).click().catch(() => {});
       }
-      await expect(bundleToast).toBeVisible({ timeout: 15_000 });
+      bundleInstalled = await expect(bundleToast).toBeVisible({ timeout: 20_000 }).then(() => true).catch(() => false);
+      if (!bundleInstalled) {
+        const rateText = await page.locator('text=/请求过于频繁|稍后再试/').first().textContent().catch(() => null);
+        const waitS = rateText?.match(/(\d+)\s*秒/)?.[1];
+        await page.waitForTimeout(waitS ? Number(waitS) * 1000 + 1000 : 2000);
+      }
     }
+    expect(bundleInstalled, '组合包安装成功 toast 应出现').toBe(true);
 
     // 5. 已安装页：组合包独立分类聚合
     await page.goto('/marketplace/installed');

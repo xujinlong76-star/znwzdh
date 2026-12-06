@@ -775,6 +775,13 @@ export async function ensureNavigationShardsFresh(
   ctx: AppContext,
   opts: { knownVersion?: number | null; forceRebuildSnapshot?: boolean } = {},
 ): Promise<boolean> {
+  // E2E 专用开关（playwright webServer env 注入，生产不设）：关闭分片自愈派生。
+  // 并行 E2E 写站点会持续递增 data_version，自愈随之反复把测试播种/降级桩
+  // 覆盖成 DB 快照派生分片，首页数据在测试中途漂移（gate1 多轮实证）。
+  // 派生逻辑本身由单测覆盖；E2E 关闭后读路径回落到已写索引/分片与整包基线。
+  if (process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE === "1") {
+    return false;
+  }
   if (opts.forceRebuildSnapshot) {
     invalidateSnapshotCache();
   }

@@ -54,7 +54,7 @@ import { loginViaAdmin } from './helpers';
 const SORT_STAMP = process.env.GITHUB_RUN_ID
   ? `ci${Number(process.env.GITHUB_RUN_ID).toString(36)}`
   : Date.now().toString(36);
-const KIND_STAMP = `${SORT_STAMP}k`;
+const KIND_STAMP = `knd${SORT_STAMP.slice(3)}`; // 不得包含 SORT_STAMP 子串，否则 q=SORT_STAMP 搜索会命中 kind 组
 
 const SORT_PLUGINS = [
   { key: 'a', slug: `e2e-sort-${SORT_STAMP}-a`, name: `E2E 排序甲 ${SORT_STAMP}` },
@@ -272,8 +272,9 @@ test.describe('插件市场 P1-8：排序 / 筛选 / 分页（非零数据）', 
       reviewCount: number;
       ratingAvg: number;
     }>;
-    const bySlug = new Map(items.map((item) => [item.slug, item]));
-    expect(items.length, `排序组应有 4 个插件，实得 ${items.length}`).toBe(4);
+    const group = items.filter((item) => item.slug.startsWith(`e2e-sort-${SORT_STAMP}-`));
+    const bySlug = new Map(group.map((item) => [item.slug, item]));
+    expect(group.length, `排序组应有 4 个插件，实得 ${group.length}`).toBe(4);
     const expectedCounts: Record<SortKey, { installCount: number; starCount: number; reviewCount: number; ratingAvg: number }> = {
       a: { installCount: 3, starCount: 2, reviewCount: 2, ratingAvg: 5 },
       b: { installCount: 2, starCount: 1, reviewCount: 1, ratingAvg: 5 },

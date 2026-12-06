@@ -357,7 +357,7 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
     expect((await h1.textContent())?.trim().length ?? 0).toBeGreaterThan(0);
     // 作者页作品与聚合统计真实渲染：作品可能被并行导入挤到后续页，
     // 有界点「加载更多」直到出现
-    for (let attempt = 0; attempt < 5; attempt++) {
+    for (let attempt = 0; attempt < 15; attempt++) {
       const visible = await page
         .getByText(name, { exact: true })
         .first()
@@ -418,7 +418,7 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
     // 的管理导入、不硬编码 101
     await page.goto(`/marketplace/author/${ownerKey}`);
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
-    const loadMore = page.getByRole('button', { name: /加载更多（100\/\d+）/ });
+    const loadMore = page.getByRole('button', { name: /加载更多（\d+\/\d+）/ });
     await expect(loadMore).toBeVisible({ timeout: 60_000 });
 
     // 点加载更多：先等追加页数据到达（首个作品出现）再断言按钮消失，
@@ -426,7 +426,7 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
     // 共享 ownerKey 下总数含并行导入：页数不止 2 页。循环点到按钮消失为止
     // （有界 12 次），每点等追加数据到达（按钮标签总数/已加载数变化或按钮消失），
     // 断言不变——首个作品必须出现且按钮最终消失
-    for (let clickRound = 0; clickRound < 12; clickRound++) {
+    for (let clickRound = 0; clickRound < 30; clickRound++) {
       if ((await loadMore.count()) === 0) break;
       await loadMore.scrollIntoViewIfNeeded();
       await loadMore.click();

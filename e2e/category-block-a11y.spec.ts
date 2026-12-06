@@ -1,5 +1,17 @@
 import { expect, test } from '@playwright/test'
+import { acquireNavReadLock } from './helpers';
 import { revealHomeSections } from './helpers'
+
+// 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
+// 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
+let releaseNavReadLock: (() => void) | undefined;
+test.beforeAll(async () => {
+  test.setTimeout(900_000);
+  releaseNavReadLock = await acquireNavReadLock();
+});
+test.afterAll(async () => {
+  releaseNavReadLock?.();
+});
 
 /**
  * 首页分类区块回归守卫（2026-11-21）。
@@ -62,6 +74,7 @@ for (const vp of VIEWPORTS) {
     await page.evaluate(
       () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
     )
+    let prevSampleKey = ''
     await expect
       .poll(
         async () => {
@@ -76,7 +89,10 @@ for (const vp of VIEWPORTS) {
           if (sample.cols <= 0) return false
           const reached = sample.counts.some((n) => n >= sample.cols * 2)
           const orphanFree = sample.counts.every((n) => n < sample.cols * 2 || n % sample.cols === 0)
-          return reached && orphanFree
+          const key = `${sample.cols}|${sample.counts.join(',')}`
+          const stable = key === prevSampleKey
+          prevSampleKey = key
+          return reached && orphanFree && stable
         },
         { timeout: 90_000 },
       )

@@ -1,4 +1,16 @@
 import { test, expect, type Page } from '@playwright/test';
+import { acquireNavReadLock } from './helpers';
+
+// 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
+// 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
+let releaseNavReadLock: (() => void) | undefined;
+test.beforeAll(async () => {
+  test.setTimeout(900_000);
+  releaseNavReadLock = await acquireNavReadLock();
+});
+test.afterAll(async () => {
+  releaseNavReadLock?.();
+});
 
 /**
  * 半屏下沉栏 HalfScreenDock（Batch 3 第 12 项）BLOCK 修复的 E2E 回归。
@@ -59,14 +71,29 @@ async function expectDockVisible(page: Page): Promise<void> {
 async function hitTest(page: Page, selector: string) {
   // Sonner toast 是瞬时浮层（自动消失）：命中判定前等它退场，
   // 避免把「toast 恰好盖住」误判成下沉栏遮挡回归（CI 实证 toast li 命中 × 中心）
-  await expect
-    .poll(async () => page.locator('[data-sonner-toast]').count(), { timeout: 15_000 })
-    .toBe(0)
-    .catch(() => {});
-  const box = await page.locator(selector).first().boundingBox();
+  let box = await page.locator(selector).first().boundingBox();
   expect(box, `${selector} 应有几何`).not.toBeNull();
-  const cx = box!.x + box!.width / 2;
-  const cy = box!.y + box!.height / 2;
+  let cx = box!.x + box!.width / 2;
+  let cy = box!.y + box!.height / 2;
+  // toast 是瞬时浮层：轮询命中直到命中目标本身（最长 30s），
+  // 期间 toast 退场或几何变化都重新采样；最终断言不变
+  const hitDeadline = Date.now() + 30_000;
+  for (;;) {
+    box = await page.locator(selector).first().boundingBox();
+    if (!box) break;
+    cx = box.x + box.width / 2;
+    cy = box.y + box.height / 2;
+    const hitOk = await page.evaluate(
+      ({ cx, cy, selector }) => {
+        const target = document.querySelector(selector);
+        const el = document.elementFromPoint(cx, cy) as Element | null;
+        return !!(target && el && target.contains(el));
+      },
+      { cx, cy, selector },
+    );
+    if (hitOk || Date.now() >= hitDeadline) break;
+    await page.waitForTimeout(500);
+  }
   const res = await page.evaluate(
     ({ cx, cy, selector }) => {
       const target = document.querySelector(selector);

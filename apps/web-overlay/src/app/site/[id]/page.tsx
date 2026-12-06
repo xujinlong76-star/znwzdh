@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { notFound, permanentRedirect } from 'next/navigation'
+import { cacheLife, cacheTag } from 'next/cache'
 import { hubGetProbe } from '@/lib/server/hub'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { hubGet } from '@/lib/server/hub'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { SiteDetailView } from '@/components/site-detail-view'
@@ -49,7 +51,7 @@ import {
  * 本路由不能加 loading.tsx（见头部说明）——ISR 也不例外：骨架屏边界
  * 会让 404 变成流式 200。
  */
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /**
  * Next 16 的硬性前提：动态段只有在存在 `generateStaticParams`（哪怕返回
@@ -60,7 +62,10 @@ export const revalidate = 60
  * 千级且持续增删，全量列举既拖慢构建又会把新站漏成动态页。
  */
 export async function generateStaticParams() {
-  return []
+  // Cache Components 下 generateStaticParams 返回空数组会报错：取到数据时返回 1 个真实参数预渲染，未列路径仍请求时生成；取不到数据时返回哨兵参数（页面对不存在的条目走 notFound，预渲染出一份 404 壳供构建校验）。
+  const sites = await hubGet<Array<{ id: string }>>('/api/sites?status=active&limit=1', 3600)
+  const first = sites?.find((s) => s?.id)
+  return [{ id: first?.id ?? '__cc-prerender__' }]
 }
 
 const RELATED_LIMIT = 6
@@ -72,9 +77,12 @@ const RELATED_LIMIT = 6
  * @returns 安全 id 与中枢探测结果（ok/miss/failed）
  */
 async function loadSite(id: string) {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
   const safeId = safeDecodeParam(id)
   if (!safeId) return { safeId, probe: { status: 'failed' as const } }
-  const probe = await hubGetProbe<HubSite>('/api/sites/' + encodeURIComponent(safeId), 60)
+  const probe = await hubGetProbe<HubSite>('/api/sites/' + encodeURIComponent(safeId), 0)
   // 这里**不要**试图用 `connection()` 把降级渲染标成不可缓存。
   // 实测（2026-10-23，无 origin 产物 + 中枢不可达）：本路由按需生成时
   // `await connection()` 直接抛 DYNAMIC_SERVER_USAGE → HTTP 500，
@@ -139,6 +147,9 @@ async function loadFallbackSites(excludeId: string): Promise<HubSite[]> {
  * @returns 相关站点列表、分类信息与相关范围标签
  */
 async function loadSiteContext(site: HubSite) {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
   const categoryId = (site.categoryId ?? '').trim()
   const empty = {
     related: [] as HubSite[],
@@ -312,6 +323,17 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
  *
  * 数据来源：loadSite + loadSiteContext；id 变更时永久重定向到规范 id。
  */
+ * 收录天数（Cache Components）：天数按日变化，'use cache' 1 小时一档
+ * 足够准；时钟只在填充时读，详情页预渲染不触碰 Date.now()。
+ */
+async function loadArchivedForDays(createdAt: number | null): Promise<number | null> {
+  'use cache'
+  cacheLife({ stale: 3600, revalidate: 3600, expire: 86400 })
+  if (typeof createdAt !== 'number' || !Number.isFinite(createdAt) || createdAt <= 0) return null
+  const days = Math.floor((Date.now() - createdAt) / 86_400_000)
+  return days >= 0 ? days : null
+}
+
 export default async function SiteDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const { safeId, probe } = await loadSite(id)
@@ -357,6 +379,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
       relatedLabel={context.relatedLabel}
       relatedCategory={context.relatedCategory}
       breadcrumb={<Breadcrumbs items={crumbs} jsonLd={Boolean(site)} />}
+      archivedForDays={await loadArchivedForDays(site?.createdAt ?? null)}
     />
   )
 }

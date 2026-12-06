@@ -157,7 +157,7 @@ describe('首页考试条源码守卫', () => {
 
   it('外壳：最近一场与下一步节点都走 exam-calendar，不硬编码日期', () => {
     expect(strip).toContain("from '@/lib/exam-calendar'")
-    expect(strip).toContain('nearestExam()')
+    expect(strip).toContain('nearestExam(now)')
     expect(strip).toContain('nextExamNode(nearest)')
     expect(strip).not.toContain('2026-11-29')
     expect(strip).not.toContain('2026-12-12')

@@ -2,8 +2,10 @@ import { cache } from "react";
 import { NavigationContent } from "@/components/navigation-content";
 import { HomePluginSpotlight } from "@/components/home-plugin-spotlight";
 import { normalizeCardDisplayMode, type CanonicalCardDisplayMode } from "@/lib/modular/card-display-modes";
-import { computeHomeTodayBadge } from "@/lib/home-today-summary";
+import { loadHomeTodayBadge } from "@/lib/server/home-today-badge";
+import { cacheLife, cacheTag } from "next/cache";
 import { hubGet } from "@/lib/server/hub";
+import { HUB_CACHE_TAG } from "@/lib/server/hub-cache";
 import type { HubPluginItem } from "@/lib/navhub-api";
 import { Metadata } from "next/types";
 import { getProcessedData } from "@/lib/data-loader";
@@ -52,7 +54,7 @@ import {
  * 仍然是预渲染的，代价只是这份 WebSite/Organization JSON-LD 不输出、分享图地址落回
  * localhost；配上变量后一个 revalidate 周期自愈。
  */
-export const revalidate = 60;
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /**
  * 历史包袱（保留备查）：这里曾经是 force-dynamic，原因是构建期预渲染会把
@@ -64,7 +66,21 @@ export const revalidate = 60;
 
 const SITE_PATH = "src/navsphere/content/site.json";
 
+async function loadFeaturedPlugins() {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+  return hubGet<{ items: HubPluginItem[]; total: number }>('/api/plugins?featured=true&sort=featured&limit=6', 0)
+}
+
 const getData = cache(async () => {
+  return loadHomeData()
+})
+
+async function loadHomeData() {
+  'use cache'
+  cacheLife({ stale: 60, revalidate: 300, expire: 3600 })
+  cacheTag(HUB_CACHE_TAG)
   // U-36：导航改读中枢派生的分片（index + 按分类分片），不再读 2MB 整包；
   // 拼装树在渲染字段上与整包逐字等值（见 navigation-catalog-read.test.ts）。
   // 校验不过时 loadNavigationCatalog 自动回落整包读（degraded），永不比现状差。
@@ -81,7 +97,7 @@ const getData = cache(async () => {
   // （避免一个布尔值引发下游连锁改签名）；其余 `getData()` 调用点只解构 `siteData`，
   // 多出的字段对它们无影响。
   return { ...getProcessedData(repaired.data as never, siteRaw as never), degraded: repaired.degraded };
-});
+}
 
 /**
  * 首页目录带最多展示的分类数（2026-11-07 SEO 扫描上调 8 → 50）。
@@ -180,6 +196,9 @@ function homeInitialSsrCategories(): number {
  * active 计数在这条链路上的职责是「链过去的分类页会不会 404」，不是「有几张卡片」。
  */
 async function loadDirectoryLinks() {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
   const [categories, rawCounts] = await Promise.all([
     loadCategories(3600),
     // 与类目页的 404 判定同频：页面按 60s 的 active 搜索结果判「是否达标」，
@@ -253,6 +272,13 @@ function searchEngineVerification(): Metadata['verification'] | undefined {
  * head 与结构化数据口径一致。
  */
 const getHomeSeo = cache(async () => {
+  return loadHomeSeo()
+})
+
+async function loadHomeSeo() {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
   const { siteData, navigationData } = await getData();
   const rawTitle = (siteData.basic.title ?? "").trim();
   const brand = normalizeBrandName(rawTitle || siteData.basic.title);
@@ -301,7 +327,7 @@ const getHomeSeo = cache(async () => {
     }
   }
   return { title, description, brand };
-});
+}
 
 /**
  * 首页元信息：标题与描述走搜索口径合成，并声明 RSS 订阅。
@@ -369,7 +395,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
     getFirstDramaPoster(),
     // P2-12：首页插件精选区（与市场页同款取数口径：featured + sort=featured + limit=6）。
     // 取不到（中枢抖动）返回 null，精选区只留入口、不编假插件名。
-    hubGet<{ items: HubPluginItem[]; total: number }>('/api/plugins?featured=true&sort=featured&limit=6', 60),
+    loadFeaturedPlugins(),
   ]);
   // 影院区首屏初始数据（升级第 1 条）：服务端用同一份导航数据算好榜单与横幅
   // 站数，随 RSC 一起下发，影院组件就不再请求 /api/home/navigation；首张海报
@@ -384,7 +410,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
     navStatus: Array.isArray(navigationItems) ? "done" : "failed",
   };
 
-  const todayBadge = computeHomeTodayBadge();
+  const todayBadge = await loadHomeTodayBadge();
 
   return (
     <>

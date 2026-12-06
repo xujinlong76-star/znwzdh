@@ -11,7 +11,7 @@ import { AppUserCenterShell } from '@/components/user-center/user-center-shell'
 // 构建会把 http://localhost:3000 兜底地址（canonical/og:url/og:image/JSON-LD）烤进
 // revalidate=false 的永久快照，被 check-isr-routes.mjs 判红；按门禁提示「给它 revalidate」
 // 补一份自愈周期即可。生产配置了 NAVHUB_SITE_URL 时地址本就正确，行为不变。
-export const revalidate = 3600
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 export const metadata: Metadata = {
   title: '我的收藏',

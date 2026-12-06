@@ -4,7 +4,9 @@ import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
-import { hubGetProbe } from '@/lib/server/hub'
+import { cacheLife, cacheTag } from 'next/cache'
+import { hubGet, hubGetProbe } from '@/lib/server/hub'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
@@ -28,22 +30,28 @@ import CollectionDetailView from './collection-detail-view'
  * 缓存让重复抓取不再每次打穿 hub。
  */
 
-export const revalidate = 60
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /** 动态段要进入按需 ISR，必须存在 generateStaticParams；空数组 = 全部运行时生成 */
 export async function generateStaticParams() {
-  return []
+  // Cache Components 下 generateStaticParams 返回空数组会报错：取到数据时返回 1 个真实参数预渲染，未列路径仍请求时生成；取不到数据时返回哨兵参数（页面对不存在的条目走 notFound，预渲染出一份 404 壳供构建校验）。
+  const collections = await hubGet<Array<{ slug: string }>>('/api/collections', 3600)
+  const first = collections?.find((c) => c?.slug)
+  return [{ slug: first?.slug ?? '__cc-prerender__' }]
 }
 
 type CollectionDetail = { collection: HubCollection; sites: HubCollectionDetailSite[] }
 
 /** generateMetadata 与页面共用；同请求内 fetch memoization 去重 */
 async function loadCollection(slug: string) {
-  const probe = await hubGetProbe<CollectionDetail>('/api/collections/' + encodeURIComponent(slug), 60)
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+  const probe = await hubGetProbe<CollectionDetail>('/api/collections/' + encodeURIComponent(slug), 0)
   if (probe.status !== 'failed') return probe
   // 中枢冷启动/瞬时抖动会让首探失败：降级壳没有 h1/JSON-LD，会被 ISR
-  // 收录契约判红（CI 实测）。隔 300ms 直连重试一次（不吃 Data Cache），
-  // 仍失败才走降级——真故障时降级语义不变。
+  // 收录契约判红（CI 实测）。隔 300ms 直连重试一次（缓存由外层 use cache
+  // 承担，内层不叠 Data Cache），仍失败才走降级——真故障时降级语义不变。
   await new Promise((resolve) => setTimeout(resolve, 300))
   return hubGetProbe<CollectionDetail>('/api/collections/' + encodeURIComponent(slug), 0)
 }

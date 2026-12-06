@@ -78,8 +78,11 @@ describe('U-235：三处 60 秒 tick 接线（源码守卫）', () => {
     const page = read('src/app/exam/page.tsx')
     expect(page).toContain('最长迟 1 分钟下线')
     expect(page).not.toContain('15:00 准点下线')
-    // 服务端区不动：revalidate 仍是 1 小时。
-    expect(page).toContain('export const revalidate = 3600')
+    // 服务端区不动：Cache Components 下段级 revalidate 已移除，页面数据
+    // 仍来自缓存目录（loadExamPrepSites → loadNavigationCatalog 分片缓存），
+    // 不得出现段配置、不得改成逐请求无缓存取数。
+    expect(page).not.toContain('export const revalidate')
+    expect(page).toContain('loadExamPrepSites')
   })
 })
 

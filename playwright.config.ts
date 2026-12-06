@@ -152,7 +152,7 @@ export default defineConfig({
   // 长尾被摊平；同文件共享状态的用例靠 describe.serial/唯一造数隔离，
   // 播种类 beforeAll 幂等重写。四分片 workflow 补丁等 workflow 权限
   // 令牌（verify-logs/e2e-speedup-1205/workflow-fallback.patch）。
-  workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 4 : 1)),
+  workers: Number(process.env.NAVHUB_E2E_WORKERS || (isCI ? 6 : 1)),
   fullyParallel: isCI,
   reporter: isCI
     ? [['list'], ['github'], ['html', { open: 'never' }]]

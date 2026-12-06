@@ -348,6 +348,32 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
       window.scrollBy(0, mid - window.innerHeight / 2)
     }, [movedId, 1])
     await page.waitForTimeout(300)
+    // 双卡必须同时落在视口内（移动端项目实证：目标卡在视口外时指针落点
+    // 不命中目标网格，拖拽静默回弹）：轮询对齐直至双框都在视口内
+    await expect
+      .poll(
+        async () => {
+          const fb = await sourceById.boundingBox()
+          const tb = await targetCard.boundingBox()
+          if (!fb || !tb) return false
+          const vh = page.viewportSize()?.height ?? 900
+          const inView = (b: { y: number; height: number }) => b.y >= 0 && b.y + b.height <= vh
+          if (inView(fb) && inView(tb)) return true
+          await page.evaluate(([srcId, tgtIdx]) => {
+            const src = document.querySelector(`[data-diy-draggable="${srcId}"]`) as HTMLElement | null
+            const grids = document.querySelectorAll('[data-nav-grid]')
+            const tgt = grids[1]?.querySelectorAll('[data-diy-draggable]')[tgtIdx as number] as HTMLElement | undefined
+            if (!src || !tgt) return
+            const sr = src.getBoundingClientRect()
+            const tr = tgt.getBoundingClientRect()
+            const mid = (sr.y + sr.height / 2 + tr.y + tr.height / 2) / 2
+            window.scrollBy(0, mid - window.innerHeight / 2)
+          }, [movedId, 1])
+          return false
+        },
+        { timeout: 20_000 },
+      )
+      .toBe(true)
     const fromBox = await sourceById.boundingBox()
     const toBox = await targetCard.boundingBox()
     expect(fromBox).not.toBeNull()

@@ -101,15 +101,26 @@ test.describe('插件市场 Phase 2 批 A：搜索、排序注明、空态、ban
     await expect(page.getByTestId('empty-related')).toBeVisible();
     await expect(page.getByText('相关插件')).toBeVisible();
 
-    // 推荐词 chips：点 #主题 → 该标签的插件出现（导入的网址包带「主题」标签）
-    await page.getByText('#主题', { exact: true }).last().click();
-    await expect(page.getByText(/E2E 站点名包/, { exact: false }).first()).toBeVisible();
+    // 推荐词 chips：点 #主题 → 该标签的插件出现（导入的网址包带「主题」标签）。
+    // 点击可能被水合吞掉：以目标卡出现为终点有界重试
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await page.getByText('#主题', { exact: true }).last().click().catch(() => {});
+      const shown = await expect(page.getByText(/E2E 站点名包/, { exact: false }).first())
+        .toBeVisible({ timeout: 10_000 }).then(() => true).catch(() => false);
+      if (shown) break;
+    }
+    await expect(page.getByText(/E2E 站点名包/, { exact: false }).first()).toBeVisible({ timeout: 30_000 });
 
     // 一键清除：回到无筛选列表
     await page.goto('/marketplace?q=不存在的词-zzz-phase2a');
     await expect(page.getByTestId('empty-clear-filters')).toBeVisible();
-    await page.getByTestId('empty-clear-filters').click();
-    await expect(page.getByText(/E2E 站点名包/, { exact: false }).first()).toBeVisible();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await page.getByTestId('empty-clear-filters').click().catch(() => {});
+      const shown = await expect(page.getByText(/E2E 站点名包/, { exact: false }).first())
+        .toBeVisible({ timeout: 10_000 }).then(() => true).catch(() => false);
+      if (shown) break;
+    }
+    await expect(page.getByText(/E2E 站点名包/, { exact: false }).first()).toBeVisible({ timeout: 30_000 });
   });
 
   test('bang：视频页搜索栏输 !gh react 出现直达建议行', async ({ page }) => {

@@ -247,6 +247,9 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
   });
 
   test('3.2 拖拽悬停 450ms 合并微型文件夹、展开重命名、移出自动解散与 Ctrl+Z 撤销', async ({ page }) => {
+    // 合并拖拽需双卡同屏：窄视口下目标卡常在视口外致落点不命中（移动端项目实证）；
+    // 本用例验合并逻辑而非窄屏布局（窄屏由 1.5 覆盖），统一桌面视口
+    await page.setViewportSize({ width: 1440, height: 900 });
     await enterDiyMode(page);
     const block = await richBlock(page);
     const cardA = block.getByTestId('site-card').nth(0);
@@ -261,6 +264,8 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
       const a = block.locator(`[data-testid="site-card"][data-site-id="${idA}"]`);
       const b = block.locator(`[data-testid="site-card"][data-site-id="${idB}"]`);
       if (!(await a.isVisible().catch(() => false))) break;
+      await a.evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {});
+      await page.waitForTimeout(200);
       await smoothDragTo(page, a, b, {
         targetPosition: { xRatio: 0.5, yRatio: 0.5 },
         holdMs: 700,
@@ -302,6 +307,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
   });
 
   test('3.3 多选卡片浮现批处理浮条 + 批量移动至目标分类 + 单次 Ctrl+Z 原子撤回', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await enterDiyMode(page);
     const block0 = page.getByTestId('layout-block').nth(0);
     const block1 = page.getByTestId('layout-block').nth(1);

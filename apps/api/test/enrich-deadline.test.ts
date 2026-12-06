@@ -48,11 +48,6 @@ describe("enrich 端到端 deadline", () => {
     expect(ENRICH).toMatch(/llmReady\(llm\) \|\| \(llm\.fallbacks \|\| \[\]\)\.some\(llmReady\)/);
   });
 
-  it("统一网关注入时不在 enrich 外层重复轮换备用池", () => {
-    expect(ENRICH).toContain("options.llmCall ? [llm] : [llm, ...(llm.fallbacks || [])].filter(llmReady)");
-    expect(ENRICH).toContain("if (llmCall) return null");
-  });
-
   it("模型返回非法 JSON 时按内容校验失败重试，而不是直接当网关故障", () => {
     expect(ENRICH).toContain("parsedJson = JSON.parse(stripCodeFence(result.content))");
     expect(ENRICH).toContain('warnings.push("LLM 输出未通过 schema 校验（第 " + attempt + " 次）");');

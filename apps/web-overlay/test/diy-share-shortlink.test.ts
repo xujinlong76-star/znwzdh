@@ -145,7 +145,10 @@ describe('requestDiyShareShortLink：如实翻译中枢的 verdict', () => {
 
 describe('接线守卫：备份对话框里有短链入口，拿不到时回退完整链接', () => {
   const dialog = readFileSync(resolve(ROOT, 'src', 'components', 'home-diy-backup-dialog.tsx'), 'utf8')
-  const navhub = readFileSync(resolve(ROOT, 'src', 'lib', 'navhub-api.ts'), 'utf8')
+  // 2026-12-04 巨型模块拆分批二：createShortLinkForTarget 迁至 src/lib/navhub-api/governance.ts，读入口+子模块合并源码，断言意图不变。
+  const navhub =
+    readFileSync(resolve(ROOT, 'src', 'lib', 'navhub-api.ts'), 'utf8') +
+    readFileSync(resolve(ROOT, 'src', 'lib', 'navhub-api', 'governance.ts'), 'utf8')
 
   it('中枢客户端有按目标创建短链的入口（POST /api/shortlinks 的 { target } 形态）', () => {
     expect(navhub).toContain('export async function createShortLinkForTarget(')

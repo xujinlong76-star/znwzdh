@@ -173,7 +173,8 @@ describe("卸载回执不谎报清理范围", () => {
 describe("插件卡片：父级刷新后本地安装态必须跟 prop 走", () => {
   const card = overlaySource("src/components/plugins/plugin-card.tsx")
   const board = overlaySource("src/components/plugin-market-board.tsx")
-  const api = overlaySource("src/lib/navhub-api.ts")
+  // 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/plugins.ts，读入口+子模块合并源码，断言意图不变。
+  const api = overlaySource("src/lib/navhub-api.ts") + overlaySource("src/lib/navhub-api/plugins.ts")
 
   it("弹窗安装成功后父级重取列表，卡片 installed/starred 随 prop 同步（否则按钮一直停在「安装」）", () => {
     // 弹窗成功回调是列表重取：board 把 onSuccess 接到 reload 上

@@ -338,7 +338,7 @@ export function VideoTelemetryDashboard({
             <span>总容量: {total} 部视频</span>
             <button
               onClick={onRefreshCategories}
-              className="text-primary hover:underline flex items-center gap-1 cursor-pointer"
+              className="inline-flex min-h-6 items-center gap-1 py-1 text-primary hover:underline cursor-pointer"
             >
               <RotateCw className="w-3 h-3" />
               刷新看板

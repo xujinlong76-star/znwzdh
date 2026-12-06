@@ -299,7 +299,7 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
               <button
                 type="button"
                 onClick={() => setTierFilter('all')}
-                className="inline-flex items-center gap-1 text-primary hover:underline font-medium shrink-0"
+                className="inline-flex min-h-6 items-center gap-1 py-1 text-primary hover:underline font-medium shrink-0"
               >
                 展开全部标签
                 <ChevronDown className="w-3.5 h-3.5" />

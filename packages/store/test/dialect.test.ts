@@ -82,6 +82,15 @@ describe("方言：PostgreSQL 占位符转换", () => {
       "SELECT $$a?b$$ AS x, y FROM t WHERE y = $1",
     );
   });
+
+  it("LIMIT ? / OFFSET ? 是占位符不是 JSON 运算符（#344 PG 套件 syntax error at OFFSET 实证）", () => {
+    expect(toPgSql("SELECT * FROM audit_logs ORDER BY id DESC LIMIT ? OFFSET ?")).toBe(
+      "SELECT * FROM audit_logs ORDER BY id DESC LIMIT $1 OFFSET $2",
+    );
+    expect(toPgSql("SELECT * FROM t WHERE a = ? ORDER BY id DESC LIMIT ?")).toBe(
+      "SELECT * FROM t WHERE a = $1 ORDER BY id DESC LIMIT $2",
+    );
+  });
 });
 
 describe("方言：行键归一化（曾导致 PG 上子类目过滤失效）", () => {

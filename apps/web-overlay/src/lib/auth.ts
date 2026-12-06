@@ -173,6 +173,7 @@ interface RemoteSession {
   sid?: unknown
   issuedAt?: unknown
   passwordVersion?: unknown
+  provider?: unknown
 }
 
 /**
@@ -184,9 +185,22 @@ interface RemoteSession {
 async function readRemoteSession(cookie: string): Promise<RemoteSession | null> {
   if (!cookie) return null
   try {
-    const res = await fetch(apiBase() + '/api/auth-nh/session', {
+    // auth-nh/session 要求 X-Navhub-Subject 与会话 user.id 一致（防串号）：
+    // 先经 better-auth get-session 验 cookie 取 user.id，再带 subject 读治理会话。
+    const sessRes = await fetch(apiBase() + '/api/auth/get-session', {
       method: 'GET',
       headers: { cookie, accept: 'application/json' },
+      cache: 'no-store',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!sessRes.ok) return null
+    const sess = (await sessRes.json()) as { user?: { id?: unknown } } | null
+    const subject = typeof sess?.user?.id === 'string' ? sess.user.id : ''
+    if (!subject) return null
+    const res = await fetch(apiBase() + '/api/auth-nh/session', {
+      method: 'GET',
+      headers: { cookie, accept: 'application/json', 'x-navhub-subject': subject },
       cache: 'no-store',
       redirect: 'manual',
       signal: AbortSignal.timeout(5000),
@@ -202,8 +216,8 @@ async function readRemoteSession(cookie: string): Promise<RemoteSession | null> 
 
 interface AdminSessionResult {
   ok: true
-  session: { user: { id: string; email?: string | null; name?: string | null } }
-  user: { id: string; email?: string | null; name?: string | null; role?: string }
+  session: { user: { id: string; email?: string | null; name?: string | null; provider?: string | null } }
+  user: { id: string; email?: string | null; name?: string | null; role?: string; provider?: string | null }
   githubToken: string
 }
 
@@ -252,8 +266,12 @@ export async function verifyAdminSession(): Promise<AdminSessionResult | AdminSe
     const issuedAt = typeof remote.issuedAt === 'number' ? remote.issuedAt : undefined
     const passwordVersion = typeof remote.passwordVersion === 'number' ? remote.passwordVersion : undefined
 
-    // ④ 身份规范化
-    const identity = canonicalUserId({ id: user.id })
+    // ④ 身份规范化（provider 来自 better-auth account.provider_id：
+    //    邮箱用户 'credential' → 'credentials'；缺省会误加 github: 前缀串号）
+    const identity = canonicalUserId({
+      id: user.id,
+      provider: typeof remote.provider === 'string' ? remote.provider : null,
+    })
     if (!identity) return { ok: false as const, error: 'Unauthorized', status: 401 }
 
     // ⑤ 防串号（原 token.sub !== session.user.id 的等价断言）：api 侧已按
@@ -282,13 +300,17 @@ export async function verifyAdminSession(): Promise<AdminSessionResult | AdminSe
     }
 
     const githubToken = getServerGithubToken(user.id) || process.env.GITHUB_PAT || ''
+    // provider 必须随会话返回：hub 代理 prechecked 分支用 canonicalUserId(user)
+    // 派生身份，缺 provider 会误加 github: 前缀，与 public 路由的 credentials:
+    // 身份分裂（插件导入归属与作者发版校验对不上，E2E 实测 403）。
+    const provider = typeof remote.provider === 'string' ? remote.provider : null
     const session = {
-      user: { id: userId, email: user.email ?? null, name: user.name ?? null },
+      user: { id: userId, email: user.email ?? null, name: user.name ?? null, provider },
     }
     return {
       ok: true as const,
       session,
-      user: { id: userId, email: user.email ?? null, name: user.name ?? null },
+      user: { id: userId, email: user.email ?? null, name: user.name ?? null, provider },
       githubToken,
     }
   })

@@ -742,7 +742,7 @@ export default function HotView({
                     new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true }),
                   )
                 }}
-                className="hidden sm:inline shrink-0 whitespace-nowrap text-[11px] text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+                className="hidden min-h-6 shrink-0 items-center whitespace-nowrap py-1 text-[11px] text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded sm:inline-flex"
               >
                 搜不到？按 / 全站检索
               </a>

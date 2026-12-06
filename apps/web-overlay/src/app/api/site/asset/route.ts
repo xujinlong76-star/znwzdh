@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
-import { commitFile, invalidateContentCache } from '@/lib/github'
+import { commitSiteAsset, invalidateContentCache } from '@/lib/github'
 import { prepareSiteAsset, SiteAssetValidationError, validateSiteAssetUpload } from '@/lib/site-assets'
 
 export const runtime = 'nodejs'
@@ -48,15 +48,21 @@ export async function POST(request: Request) {
     validateSiteAssetUpload(kind, file.type, file.size)
     const asset = await prepareSiteAsset(kind, file.type, Buffer.from(await file.arrayBuffer()))
     const { buffer, mime, bytes, sha256, width, height } = asset
-    const name = kind + '-' + sha256.slice(0, 10) + '.' + asset.ext
-    const path = ASSET_DIR + '/' + name + '.json'
 
-    await commitFile(
-      path,
-      JSON.stringify({ encoding: 'base64', kind, mime, bytes, sha256, width, height, data: buffer.toString('base64') }),
-      'Upload site asset: ' + name,
-      authCheck.githubToken || undefined,
-    )
+    // R11：资产文档只经中枢 POST /api/site/asset 写入（服务端复验并拼名），
+    // 通用 PUT /api/storage 对资产目录恒 403；返回的 name/url 以中枢为准。
+    const written = await commitSiteAsset({
+      kind,
+      mime,
+      ext: asset.ext,
+      bytes,
+      sha256,
+      width,
+      height,
+      data: buffer.toString('base64'),
+    })
+    const name = written.name
+    const path = ASSET_DIR + '/' + name + '.json'
     // 刚写入的文档不能命中 2.5s 微缓存，否则首次 GET 会读到「不存在」
     invalidateContentCache(path)
 

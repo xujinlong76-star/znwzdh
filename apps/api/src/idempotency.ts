@@ -87,7 +87,6 @@ export function validateIdempotencyKey(key: string): string | null {
   if (key.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
     return `Idempotency-Key 不能超过 ${MAX_IDEMPOTENCY_KEY_LENGTH} 个字符`;
   }
-  // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f]/.test(key)) {
     return "Idempotency-Key 不能包含控制字符";
   }

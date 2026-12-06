@@ -52,7 +52,7 @@ export function RelatedTags({
       </ul>
       <Link
         href={'/search?tag=' + encodeURIComponent(tagSlug)}
-        className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline underline-offset-2"
+        className="inline-flex min-h-6 items-center gap-1 py-1 text-xs text-muted-foreground hover:text-foreground hover:underline underline-offset-2"
       >
         查看「{tagSlug}」下的全部站点
         <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />

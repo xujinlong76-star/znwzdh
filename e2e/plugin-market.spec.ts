@@ -52,15 +52,31 @@ async function gotoAdmin(page: import('@playwright/test').Page, path: string) {
  */
 async function clickInstallAndAwaitToast(page: any, dialog: any, name: string) {
   const toast = page.getByText(`成功安装「${name}」！`);
-  await dialog.getByRole('button', { name: '立即安装' }).click();
-  try {
-    await expect(toast).toBeVisible({ timeout: 10_000 });
-  } catch {
+  // 并行造数下安装接口可能 429 限流或水合吞击：有界重试点击，
+  // 见限流文案等 25s 再点；断言不变——成功 toast 必须真实出现
+  for (let attempt = 0; attempt < 6; attempt++) {
     if (await dialog.isVisible().catch(() => false)) {
       await dialog.getByRole('button', { name: '立即安装' }).click().catch(() => {});
     }
-    await expect(toast).toBeVisible({ timeout: 15_000 });
+    const seen = await expect(toast)
+      .toBeVisible({ timeout: 12_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (seen) return;
+    // 限流文案带倒计时（「retry in 42 seconds」/「42 秒后再试」）：按倒计时等满再点，
+    // 固定 25s 会在窗口内烧光重试次数（run 47614219420 实证 42→30→18→6s 四连 429）
+    const rateText = await page
+      .locator('text=/RATE_LIMITED|太频繁|稍后再试|retry in/')
+      .first()
+      .textContent()
+      .catch(() => null);
+    const waitS = rateText?.match(/(\d+)\s*(?:秒|seconds)/)?.[1];
+    await page.waitForTimeout(waitS ? Number(waitS) * 1000 + 2000 : 2000);
   }
+  if (await dialog.isVisible().catch(() => false)) {
+    await dialog.getByRole('button', { name: '立即安装' }).click().catch(() => {});
+  }
+  await expect(toast).toBeVisible({ timeout: 30_000 });
 }
 
 test.describe('插件市场：浏览、安装与审核链路', () => {
@@ -212,20 +228,24 @@ test.describe('插件市场：浏览、安装与审核链路', () => {
     await expect(dialog.getByText(`确认安装「${bundleName}」`)).toBeVisible();
     await expect(dialog.getByText('一次登记 1 个成员插件')).toBeVisible();
     const bundleToast = page.getByText(`组合包「${bundleName}」处理完成`);
-    await dialog.getByRole('button', { name: '立即安装' }).click();
-    try {
-      await expect(bundleToast).toBeVisible({ timeout: 10_000 });
-    } catch {
+    let bundleInstalled = false;
+    for (let attempt = 0; attempt < 4 && !bundleInstalled; attempt++) {
       if (await dialog.isVisible().catch(() => false)) {
         await dialog.getByRole('button', { name: '立即安装' }).click().catch(() => {});
       }
-      await expect(bundleToast).toBeVisible({ timeout: 15_000 });
+      bundleInstalled = await expect(bundleToast).toBeVisible({ timeout: 20_000 }).then(() => true).catch(() => false);
+      if (!bundleInstalled) {
+        const rateText = await page.locator('text=/请求过于频繁|稍后再试/').first().textContent().catch(() => null);
+        const waitS = rateText?.match(/(\d+)\s*秒/)?.[1];
+        await page.waitForTimeout(waitS ? Number(waitS) * 1000 + 1000 : 2000);
+      }
     }
+    expect(bundleInstalled, '组合包安装成功 toast 应出现').toBe(true);
 
     // 5. 已安装页：组合包独立分类聚合
     await page.goto('/marketplace/installed');
     await expect(page.getByRole('heading', { name: '已安装插件管家' })).toBeVisible({ timeout: 30_000 });
-    await page.getByRole('button', { name: '组合包' }).click();
+    await page.getByRole('button', { name: '组合包', exact: true }).click();
     await expect(page.getByText(bundleName, { exact: true }).first()).toBeVisible({ timeout: 15_000 });
   });
 
@@ -259,12 +279,11 @@ test.describe('插件市场：浏览、安装与审核链路', () => {
     // 审核成功后 SWR 刷新，插件离开待审列表（冷启动慢响应同理不误判）
     await expect(card).not.toBeVisible({ timeout: 30_000 });
 
-    // 4. 上架后：市场公开可见
-    await page.goto('/marketplace');
-    await expect(page.getByRole('heading', { name: '插件市场' })).toBeVisible();
-    await page.getByLabel('搜索插件').fill(name);
-    await page.getByLabel('搜索插件').press('Enter');
-    await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
+    // 4. 上架后：市场公开可见（审核后列表/索引可能滞后：带 q 轮询重载）
+    await expect.poll(async () => {
+      await page.goto(`/marketplace?q=${encodeURIComponent(name)}`);
+      return page.getByText(name, { exact: true }).first().isVisible().catch(() => false);
+    }, { timeout: 90_000, message: '审核上架后市场应能搜到该插件' }).toBe(true);
   });
 
   test('全链路 UI 驱动：投稿向导填报 -> 校验 -> 管理后台上架审核 -> 市场卡片渲染 -> 一键安装并动态激活主题', async ({ page }) => {

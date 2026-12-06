@@ -233,6 +233,7 @@ async function loadCategoryPageFromDoc(
   }
 }
 
+/**
  * 加载分类页数据：分类树、当前分类站点分页与子树计数。
  * 并行取数，中枢失败时降级。
  * @param ref 分类引用（slug 或 id）
@@ -493,25 +494,25 @@ export async function CategoryBoard({
             ) : null}
             {/* 移动端互链轨单行横滑（P0-2）：此前 flex-wrap 在 390 折成两行多占约 20px */}
             <nav aria-label="站内目录" className="flex flex-nowrap items-center gap-3 overflow-x-auto text-xs pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>a]:shrink-0 [&>a]:whitespace-nowrap sm:flex-wrap sm:overflow-visible">
-              <Link href="/category" className="text-primary hover:underline">
+              <Link href="/category" className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
                 全部分类
               </Link>
               <span className="text-border" aria-hidden>
                 ·
               </span>
-              <Link href="/sites" className="text-primary hover:underline">
+              <Link href="/sites" className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
                 全部站点目录
               </Link>
               <span className="text-border" aria-hidden>
                 ·
               </span>
-              <Link href="/tags" className="text-primary hover:underline">
+              <Link href="/tags" className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
                 按标签浏览
               </Link>
               <span className="text-border" aria-hidden>
                 ·
               </span>
-              <Link href={MARKETPLACE_CATEGORIES_PATH} className="text-primary hover:underline">
+              <Link href={MARKETPLACE_CATEGORIES_PATH} className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
                 插件市场
               </Link>
             </nav>
@@ -622,7 +623,7 @@ export async function CategoryBoard({
             <div className="space-y-2 pt-1 pb-1">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-muted-foreground">包含子分类目录 ({related.length})</span>
-                <Link href="/category" className="text-xs text-primary hover:underline">查看全部分类</Link>
+                <Link href="/category" className="inline-flex min-h-6 items-center py-1 text-xs text-primary hover:underline">查看全部分类</Link>
               </div>
               {/* 移动端子分类轨单行横滑（P0-2）：根分类子分类多时此前折 3–4 行 */}
               <div className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>a]:shrink-0 [&>a]:whitespace-nowrap sm:flex-wrap sm:overflow-visible sm:pb-0">

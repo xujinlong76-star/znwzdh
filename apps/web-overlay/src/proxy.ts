@@ -33,9 +33,23 @@ async function fetchAdminUser(req: NextRequest): Promise<AdminUserLike | null> {
   const cookie = req.headers.get('cookie') ?? ''
   if (!cookie) return null
   try {
-    const res = await fetch(apiBase() + '/api/auth-nh/session', {
+    // auth-nh/session 要求 X-Navhub-Subject 与会话 user.id 一致（防串号）。
+    // 先用 better-auth get-session 验 cookie 拿到 user.id，再带 subject 读治理会话；
+    // 只转发 cookie 不带 subject 会恒 401，/admin 对所有已登录用户不可达。
+    const sessRes = await fetch(apiBase() + '/api/auth/get-session', {
       method: 'GET',
       headers: { cookie, accept: 'application/json' },
+      cache: 'no-store',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!sessRes.ok) return null
+    const sess = (await sessRes.json()) as { user?: { id?: unknown } } | null
+    const subject = typeof sess?.user?.id === 'string' ? sess.user.id : ''
+    if (!subject) return null
+    const res = await fetch(apiBase() + '/api/auth-nh/session', {
+      method: 'GET',
+      headers: { cookie, accept: 'application/json', 'x-navhub-subject': subject },
       cache: 'no-store',
       redirect: 'manual',
       signal: AbortSignal.timeout(5000),

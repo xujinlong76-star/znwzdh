@@ -74,19 +74,23 @@ describe('HorizontalScrollFade：静态结构（renderToString）', () => {
     expect(html).not.toContain('mask-image')
   })
 
-  it('SSR 初态未量测 → 箭头不渲染（客户端确认可滚后才出现，不闪一下）', () => {
+  it('SSR 初态未量测 → 箭头常驻挂载但隐形且移出 Tab 序（防焦点落在箭头时节点被换掉）', () => {
     const html = renderToString(
       React.createElement(HorizontalScrollFade, {}, React.createElement('span', null, 'x')),
     )
-    expect(html).not.toContain('向左滚动')
-    expect(html).not.toContain('向右滚动')
+    // 箭头节点常驻：条件卸载会在键盘焦点落在箭头上时把节点换掉、焦点掉回 body
+    // （card-keyboard E2E 实测）；不可滚时靠 invisible + tabindex=-1 + aria-hidden 隐退
+    expect(html).toContain('向左滚动')
+    expect(html).toContain('向右滚动')
+    expect(html).toContain('tabindex="-1"')
+    expect(html).toContain('invisible')
   })
 
   it('showArrows=false 时源码不含箭头分支（细胶囊行只留渐隐 + 滚轮）', () => {
     const src = read('src/components/horizontal-scroll-fade.tsx')
     expect(src).toContain('showArrows = true')
-    expect(src).toContain('showArrows && canScrollLeft')
-    expect(src).toContain('showArrows && canScrollRight')
+    expect(src).toContain('tabIndex={canScrollLeft ? 0 : -1}')
+    expect(src).toContain('tabIndex={canScrollRight ? 0 : -1}')
   })
 })
 

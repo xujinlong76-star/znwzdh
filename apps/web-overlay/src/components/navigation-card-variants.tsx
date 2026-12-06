@@ -363,7 +363,7 @@ function ListRowItemView({ controller }: { controller: SiteItemController }) {
                   onClick={handleTagClick}
                   tabIndex={-1}
                   data-card-action=""
-                  className="pointer-events-auto inline-flex items-center rounded-full bg-muted/70 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                  className="pointer-events-auto inline-flex min-h-6 items-center rounded-full bg-muted/70 px-2 py-1 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
                 >
                   #{tag}
                 </Link>

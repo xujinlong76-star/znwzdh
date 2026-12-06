@@ -1476,7 +1476,7 @@ export default function FavoritesPage() {
                       aria-label="展开加密技术说明"
                       title="密码不上云、不可逆、防篡改"
                       onClick={() => setShowCryptoHint((v) => !v)}
-                      className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-border/60 text-[9px] font-semibold text-muted-foreground hover:text-foreground"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/60 text-[9px] font-semibold text-muted-foreground hover:text-foreground"
                     >
                       ?
                     </button>
@@ -1669,7 +1669,7 @@ export default function FavoritesPage() {
                 setActiveView(view)
                 if (view === 'plugins') setStarredCountLoaded(false)
               }}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`inline-flex min-h-11 items-center rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                 activeView === view
                   ? 'bg-primary text-primary-foreground shadow-xs'
                   : 'text-muted-foreground hover:bg-accent hover:text-foreground'
@@ -1746,7 +1746,7 @@ export default function FavoritesPage() {
             <span className="flex-1 min-w-0">{describeAnonymousFavoritesNote()}</span>
             <Link
               href="/auth/signin?callbackUrl=/favorites"
-              className="inline-flex items-center gap-1 font-medium underline underline-offset-2 hover:text-amber-800 dark:hover:text-amber-300"
+              className="inline-flex min-h-6 items-center gap-1 py-1 font-medium underline underline-offset-2 hover:text-amber-800 dark:hover:text-amber-300"
             >
               <LogIn className="w-3.5 h-3.5" />
               登录同步收藏

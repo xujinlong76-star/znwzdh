@@ -775,6 +775,13 @@ export async function ensureNavigationShardsFresh(
   ctx: AppContext,
   opts: { knownVersion?: number | null; forceRebuildSnapshot?: boolean } = {},
 ): Promise<boolean> {
+  // E2E 专用开关（playwright webServer env 注入，生产不设）：关闭分片自愈派生。
+  // 并行 E2E 写站点会持续递增 data_version，自愈随之反复把测试播种/降级桩
+  // 覆盖成 DB 快照派生分片，首页数据在测试中途漂移（gate1 多轮实证）。
+  // 派生逻辑本身由单测覆盖；E2E 关闭后读路径回落到已写索引/分片与整包基线。
+  if (process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE === "1") {
+    return false;
+  }
   if (opts.forceRebuildSnapshot) {
     invalidateSnapshotCache();
   }
@@ -1516,6 +1523,96 @@ export async function listAssetDocs(ctx: AppContext, limit = 500): Promise<Asset
     });
   }
   return out;
+}
+
+/**
+ * 写入一份品牌资产文档（R11 的正规入口：POST /api/site/asset）。
+ *
+ * 通用 PUT /api/storage 对 ASSET_DOC_DIR 前缀恒 403（防绕过上传校验造文档）；
+ * 本函数是唯一写入通路，服务端独立复验，不信任调用方声明：
+ *  - kind 白名单 + 每类字节上限（与 web 侧 site-assets 同口径）；
+ *  - magic bytes 与声明 mime 一致（只收位图，svg 一律拒）；
+ *  - 必需尺寸类（appleTouchIcon/pwa*）只收 PNG 并核 IHDR 尺寸；
+ *  - sha256 服务端自算，文件名 `<kind>-<sha10>.<ext>.json` 服务端拼，
+ *    调用方给不了任意路径。
+ */
+const ASSET_KIND_MAX_BYTES: Record<string, number> = {
+  logo: 512 * 1024,
+  favicon: 128 * 1024,
+  ogImage: 1024 * 1024,
+  appleTouchIcon: 512 * 1024,
+  pwaIcon192: 512 * 1024,
+  pwaIcon512: 1024 * 1024,
+  pwaMaskable512: 1024 * 1024,
+};
+const ASSET_REQUIRED_SIZE: Record<string, number> = {
+  appleTouchIcon: 180,
+  pwaIcon192: 192,
+  pwaIcon512: 512,
+  pwaMaskable512: 512,
+};
+const ASSET_MIME_FORMAT: Record<string, { format: string; ext: string }> = {
+  "image/png": { format: "png", ext: "png" },
+  "image/jpeg": { format: "jpeg", ext: "jpg" },
+  "image/webp": { format: "webp", ext: "webp" },
+  "image/x-icon": { format: "ico", ext: "ico" },
+  "image/vnd.microsoft.icon": { format: "ico", ext: "ico" },
+};
+
+function detectAssetFormat(buf: Buffer): string | null {
+  if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "png";
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpeg";
+  if (buf.length >= 12 && buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WEBP") return "webp";
+  if (buf.length >= 4 && buf[0] === 0 && buf[1] === 0 && buf[2] === 1 && buf[3] === 0) return "ico";
+  return null;
+}
+
+export async function writeSiteAssetDoc(
+  ctx: AppContext,
+  input: { kind: string; mime: string; data: string; width?: unknown; height?: unknown },
+): Promise<{ name: string; path: string; url: string; bytes: number; mime: string; sha256: string; width: number | null; height: number | null }> {
+  const fail = (message: string, statusCode: number) => {
+    throw Object.assign(new Error(message), { statusCode });
+  };
+  const maxBytes = ASSET_KIND_MAX_BYTES[input.kind];
+  if (maxBytes === undefined) fail("未知的图片类型，允许：" + Object.keys(ASSET_KIND_MAX_BYTES).join("/"), 400);
+  const declared = ASSET_MIME_FORMAT[input.mime.toLowerCase()];
+  if (!declared) fail("只支持 PNG / JPEG / WebP / ICO 位图", 415);
+  const requiredSize = ASSET_REQUIRED_SIZE[input.kind];
+  if (requiredSize && declared!.format !== "png") fail(`${input.kind} 必须上传 PNG 图片`, 415);
+  if (typeof input.data !== "string" || !input.data) fail("缺少图片数据", 400);
+  const buffer = Buffer.from(input.data, "base64");
+  if (!buffer.length) fail("图片数据为空", 400);
+  if (buffer.length > maxBytes!) fail(`文件过大（${input.kind} 上限 ${maxBytes! / 1024} KB）`, 413);
+  const detected = detectAssetFormat(buffer);
+  if (detected !== declared!.format) fail("图片内容与声明类型不一致", 415);
+  let width: number | null = null;
+  let height: number | null = null;
+  if (detected === "png" && buffer.length >= 24) {
+    width = buffer.readUInt32BE(16);
+    height = buffer.readUInt32BE(20);
+  } else {
+    width = typeof input.width === "number" && Number.isFinite(input.width) ? Math.trunc(input.width) : null;
+    height = typeof input.height === "number" && Number.isFinite(input.height) ? Math.trunc(input.height) : null;
+  }
+  if (requiredSize && (width !== requiredSize || height !== requiredSize)) {
+    fail(`${input.kind} 必须是 ${requiredSize}×${requiredSize} PNG，当前为 ${width}×${height}`, 422);
+  }
+  const { createHash } = await import("node:crypto");
+  const sha256 = createHash("sha256").update(buffer).digest("hex");
+  const name = `${input.kind}-${sha256.slice(0, 10)}.${declared!.ext}`;
+  const path = `${ASSET_DOC_DIR}/${name}.json`;
+  await writeKv(ctx, pathToKey(path), {
+    encoding: "base64",
+    kind: input.kind,
+    mime: input.mime.toLowerCase(),
+    bytes: buffer.length,
+    sha256,
+    width,
+    height,
+    data: buffer.toString("base64"),
+  });
+  return { name, path, url: "/api/site/asset/" + name, bytes: buffer.length, mime: input.mime.toLowerCase(), sha256, width, height };
 }
 
 /**

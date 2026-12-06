@@ -21,6 +21,7 @@ import { highlightParts } from '@/lib/highlight'
 import { SearchFacetBar, type FacetGroup } from '@/components/search-facet-bar'
 import { SearchEngineSwitch } from '@/components/search/search-engine-switch'
 import { RecentSearchChips } from '@/components/search/recent-search-chips'
+import { SearchHistoryRecorder } from '@/components/search/search-history-recorder'
 import { ZeroResultActions } from '@/components/search/zero-result-actions'
 import { AlgorithmHudBadge } from '@/components/algorithm-hud-badge'
 import { WantedActions } from '@/components/search/wanted-actions'
@@ -223,7 +224,10 @@ export function ResultRow({
               href={`/site/${encodeURIComponent(site.id)}`}
               prefetch
               title={site.title}
-              className="max-w-full truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
+              // 高亮分段会让可访问名被插入空格（「E2E 收藏可达性 测试站」），
+              // 读屏与自动化按完整标题定位都会落空；aria-label 钉死完整标题。
+              aria-label={site.title}
+              className="inline-flex min-h-6 max-w-full items-center truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
             >
               <Highlight text={site.title} query={q} />
             </Link>
@@ -251,7 +255,7 @@ export function ResultRow({
               <Link
                 key={tag}
                 href={searchHref({ tag, category, facets })}
-                className="rounded bg-primary/10 px-1.5 py-0.5 text-[11px] text-primary hover:bg-primary/20"
+                className="inline-flex min-h-6 items-center rounded bg-primary/10 px-2 py-0.5 text-[11px] text-primary hover:bg-primary/20"
               >
                 {tag}
               </Link>
@@ -413,7 +417,7 @@ function EmptyResults({
           <div className="flex flex-wrap gap-1.5">
             <Link
               href={searchHref({ category: inferredCategory })}
-              className="rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
+              className="inline-flex min-h-6 items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
             >
               浏览「{inferredCategory}」分类的全部站点
             </Link>
@@ -435,7 +439,7 @@ function EmptyResults({
               <Link
                 key={item}
                 href={searchHref({ q: item, category, facets })}
-                className="rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
+                className="inline-flex min-h-6 items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
               >
                 {item}
               </Link>
@@ -515,18 +519,18 @@ function EmptyResults({
         </div>
       ) : null}
       <nav aria-label="浏览入口" className="flex flex-wrap gap-x-4 gap-y-2 border-t border-border/60 pt-3 text-xs">
-        <Link className="text-primary hover:underline" href="/category">
+        <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/category">
           按分类浏览
         </Link>
-        <Link className="text-primary hover:underline" href="/tags">
+        <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/tags">
           按标签浏览
         </Link>
-        <Link className="text-primary hover:underline" href="/sites">
+        <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/sites">
           全部站点目录
         </Link>
         {q ? (
           <Link
-            className="inline-flex items-center gap-1 text-blue-700 dark:text-blue-400 hover:underline font-medium"
+            className="inline-flex min-h-6 items-center gap-1 py-1 text-blue-700 dark:text-blue-400 hover:underline font-medium"
             href={`/videos?q=${encodeURIComponent(q)}`}
           >
             <MonitorPlay className="w-3.5 h-3.5" />
@@ -536,7 +540,7 @@ function EmptyResults({
         {/* P1-3：零结果页的插件出口——不依赖插件取数成败，始终可点去市场搜 */}
         {q ? (
           <Link
-            className="inline-flex items-center gap-1 text-primary hover:underline font-medium"
+            className="inline-flex min-h-6 items-center gap-1 py-1 text-primary hover:underline font-medium"
             href={`/marketplace?q=${encodeURIComponent(q)}`}
           >
             <Store className="w-3.5 h-3.5" />
@@ -638,7 +642,7 @@ export function PluginSection({ plugins, q }: { plugins: HubPluginSearchResponse
               <Link
                 href={pluginDetailHref(plugin.slug, plugin.status)}
                 title={plugin.name}
-                className="max-w-full truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
+                className="inline-flex min-h-6 max-w-full items-center truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
               >
                 <Highlight text={plugin.name} query={q} />
               </Link>
@@ -747,7 +751,7 @@ function SearchRelatedTags({
         <Link
           key={t.slug}
           href={searchHref({ q: q || undefined, tag: t.slug, category, facets })}
-          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-muted/60 hover:bg-primary/10 hover:text-primary border border-border/60 transition-colors text-muted-foreground"
+          className="inline-flex min-h-6 items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-muted/60 hover:bg-primary/10 hover:text-primary border border-border/60 transition-colors text-muted-foreground"
           title={`${t.count} 个命中站点包含此标签`}
         >
           <span>#{t.name}</span>
@@ -875,6 +879,12 @@ export function SearchResults({
 
   return (
     <>
+      {/* DS1204-A6：主搜索落历史（客户端岛，只记录不渲染）；中枢失败时不记 */}
+      <SearchHistoryRecorder
+        q={q}
+        resultCount={(result?.offset ?? 0) + hits.length}
+        enabled={result !== null && !failed}
+      />
       <Container as="main" id="main-content">
         {/* 内栏 4xl→5xl（同行设计 P0-7）；移动端纵距压缩（P0-2），sm 起恢复原值。 */}
         <div className="mx-auto max-w-5xl space-y-3 py-3 sm:space-y-6 sm:py-10">
@@ -1071,16 +1081,16 @@ export function SearchResults({
                   与热词共存、重叠词排重）。放热词之后，避免后加载的个人区把已渲染的热词顶下去。 */}
               <RecentSearchChips hotwords={hotwords} />
               <nav aria-label="浏览入口" className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs">
-                <Link className="text-primary hover:underline" href="/category">
+                <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/category">
                   按分类浏览
                 </Link>
-                <Link className="text-primary hover:underline" href="/tags">
+                <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/tags">
                   按标签浏览
                 </Link>
-                <Link className="text-primary hover:underline" href="/sites">
+                <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/sites">
                   全部站点目录
                 </Link>
-                <Link className="text-primary hover:underline" href="/collections">
+                <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/collections">
                   精选专题
                 </Link>
               </nav>

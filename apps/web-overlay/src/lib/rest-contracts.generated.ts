@@ -3104,6 +3104,21 @@ export interface StorageDeleteResponse {
 }
 
 /**
+ * POST /api/site/asset
+ */
+export interface SiteAssetUploadResponse {
+  success: true;
+  url: string;
+  name: string;
+  bytes: number;
+  mime: string;
+  kind: string;
+  sha256: string;
+  width: number | null;
+  height: number | null;
+}
+
+/**
  * POST /api/admin/audit/scan
  */
 export interface SiteAuditScanResponse {
@@ -3907,6 +3922,7 @@ export interface RestContractRoutes {
   "POST /api/search-history": SearchHistoryRecordResponse;
   "POST /api/search-history/batch-delete": SearchHistoryBatchDeleteResponse;
   "POST /api/shortlinks": ShortlinkCreateResponse;
+  "POST /api/site/asset": SiteAssetUploadResponse;
   "POST /api/sites": SitePayload;
   "POST /api/sites/batch": SiteBatchResponse;
   "POST /api/sites/bulk": SiteBulkResponse;

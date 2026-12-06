@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { createServer, type Server } from 'node:http'
+import { loginViaAdmin } from './helpers'
 
 /**
  * Copilot 流式链路的真实浏览器验收（E1/E2/E3 + C5）。
@@ -79,12 +80,8 @@ test.beforeEach(async ({ page }) => {
 
   // 系统级模型配置必须走 /api/hub 代理（web 侧没有直连中枢的路由）。
   // 管理端接口要求管理员会话：先走 E2E 登录旁路，再写配置。
-  await page.goto('/auth/signin', { waitUntil: 'domcontentloaded' })
-  const bypass = page.getByRole('button', { name: /以管理员身份一键进入/ })
-  if (await bypass.isVisible().catch(() => false)) {
-    await bypass.click()
-    await page.waitForURL((url) => !url.pathname.startsWith('/auth/signin'), { timeout: 30_000 }).catch(() => {})
-  }
+  // 用 helpers 的 loginViaAdmin（带冷编译重试），手写旁路点击在慢机上会竞态丢登录。
+  await loginViaAdmin(page)
 
   const data = {
     enabled: true,
@@ -113,8 +110,11 @@ async function openCopilot(page: import('@playwright/test').Page) {
   page.on('pageerror', (e) => logs.push('[pageerror] ' + e.message))
 
   await page.goto('/', { waitUntil: 'domcontentloaded' })
-  // 等客户端挂载：首屏搜索触发器可见说明 React 已水合。
-  await expect(page.getByRole('button', { name: /搜索站点、标签或拼音/ }).first()).toBeVisible({ timeout: 60_000 })
+  // 等客户端挂载：首屏搜索入口可见说明 React 已水合（桌面为占位触发钮，
+  // 移动端搜索收为「打开搜索」图标钮，#342 移动搜索线）。
+  await expect(
+    page.getByRole('button', { name: /打开搜索|搜索站点、标签或拼音/ }).first(),
+  ).toBeVisible({ timeout: 60_000 })
 
   const dialog = page.getByRole('dialog', { name: '智能导航伴侣' })
   // 首屏网关可能尚未挂载：重复派发直到抽屉出现（网关会把意图寄存给懒加载的抽屉）

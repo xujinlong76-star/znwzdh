@@ -1,6 +1,5 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { acquireNavWriteLock, restoreBaselineWithRetry, seedValidNavigation } from './helpers';
 
 /**
  * W51 · SPEC-首访信任 AC-1.5 / AC-1.6 / AC-3.2 / AC-3.3 的**行为级** e2e。
@@ -20,6 +19,14 @@ import { resolve } from 'node:path';
  *       - AC-3.3：切到 ai 工作区 → 短剧被过滤 → allCategoryIds=0、sortedCategories=0、
  *         allCategoriesHidden=false → 正好走 else 分支。
  *     用 14 分类基线做不到 AC-3.3（每个工作区都有命中，allCategoryIds 恒 >0）。
+ *  3. prod 栈下光把分片写进中枢还不够：首页是 ISR，E2E 又把存储读设为
+ *     revalidate=0，Next 在再生成时拒绝 no-store fetch 并抛 dynamic-usage
+ *     错误——旧适配器把它误判成「中枢不可达」跳闸，页面恒 degraded
+ *     （2026-12-05 AC-3.2/3.3 必败）。适配器现已把 revalidate=0 的
+ *     可缓存读改为首发 1 秒 Data Cache（纯 no-store 的 catch 重试救不回，
+ *     Next 已记录动态 bailout）；seedNavigation 写完后还会轮询首页 HTML，
+ *     直到播种分类真的出现在 Web 渲染里才放行测试，避免「中枢有数、页面
+ *     还停在旧快照」时断言竞态失败。
  */
 
 const MOBILE = { width: 390, height: 844 } as const;
@@ -31,9 +38,6 @@ const NAV_PRUNED_IDS_KEY = 'nav_pruned_ids';
 const DIY_KEY = 'navhub_home_diy_config_v3';
 const SHORT_DRAMA_ID = 'reg-short-drama';
 
-const INDEX_PATH = 'src/navsphere/content/navigation-index.json';
-const shardPath = (id: string) => `src/navsphere/content/navigation-cat-${id}.json`;
-const SHARD_VERSION = 424242;
 
 /** 首页可交互判据：今日中心按钮 SSR 常驻、水合后可点 */
 async function gotoHomeReady(page: Page): Promise<void> {
@@ -41,6 +45,21 @@ async function gotoHomeReady(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: '打开今日中心小窗', exact: true })).toBeVisible({
     timeout: 60_000,
   });
+  // 自愈：degrade 用例的降级桩恰在生效时首页是 degraded 态——等它恢复
+  // （锁）后重播合法分片再重载，不拿降级态跑断言
+  const degraded = await page
+    .getByRole('status')
+    .filter({ hasText: '导航数据暂时取不到' })
+    .first()
+    .isVisible()
+    .catch(() => false);
+  if (degraded) {
+    await seedValidNavigation(page.context().request);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('button', { name: '打开今日中心小窗', exact: true })).toBeVisible({
+      timeout: 60_000,
+    });
+  }
 }
 
 async function openMobileQuickMenu(page: Page) {
@@ -62,50 +81,7 @@ async function categoryVisible(page: Page, id: string) {
 let seeded = false;
 async function seedNavigation(req: APIRequestContext) {
   if (seeded) return;
-  const apiPort = Number(process.env.NAVHUB_API_PORT || 8787);
-  const base = `http://127.0.0.1:${apiPort}`;
-
-  const baseline = JSON.parse(
-    readFileSync(resolve(process.cwd(), 'apps/web-overlay/src/navsphere/content/navigation.json'), 'utf8'),
-  );
-  const cat = baseline.navigationItems.find((c: { id: string }) => c.id === SHORT_DRAMA_ID);
-  expect(cat, '构建期基线里必须有短剧分类').toBeTruthy();
-  const itemCount =
-    (cat.items?.length || 0) +
-    (cat.subCategories || []).reduce((n: number, s: { items?: unknown[] }) => n + (s.items?.length || 0), 0);
-
-  const shard = {
-    kind: 'navhub-navigation-cat',
-    sourceVersion: SHARD_VERSION,
-    categoryId: SHORT_DRAMA_ID,
-    page: 0,
-    pageCount: 1,
-    category: cat,
-  };
-  const rs = await req.put(`${base}/api/storage`, {
-    data: { path: shardPath(SHORT_DRAMA_ID), content: JSON.stringify(shard) },
-  });
-  expect(rs.status(), `分片写入失败: ${await rs.text()}`).toBe(200);
-
-  const idx = {
-    kind: 'navhub-navigation-index',
-    sourceVersion: SHARD_VERSION,
-    totalItems: itemCount,
-    categories: [
-      { id: SHORT_DRAMA_ID, title: cat.title, shardPaths: [shardPath(SHORT_DRAMA_ID)], itemCount },
-    ],
-    replacementHistory: [],
-  };
-  const ri = await req.put(`${base}/api/storage`, {
-    data: { path: INDEX_PATH, content: JSON.stringify(idx) },
-  });
-  expect(ri.status(), `索引写入失败: ${await ri.text()}`).toBe(200);
-
-  // 回读自证：确认中枢真的存进去了，避免「写失败但测试假绿」
-  const back = await req.get(`${base}/api/storage?path=${encodeURIComponent(INDEX_PATH)}`);
-  expect(back.status()).toBe(200);
-  expect(await back.text()).toContain('navhub-navigation-index');
-
+  await seedValidNavigation(req);
   seeded = true;
 }
 
@@ -149,14 +125,31 @@ async function seedHiddenCategories(page: Page, ids: string[]) {
   );
 }
 
-test.beforeAll(async ({ playwright }) => {
-  const req = await playwright.request.newContext();
-  try {
-    await seedNavigation(req);
-  } finally {
-    await req.dispose();
-  }
-});
+// 写锁+单分类播种只罩依赖播种的 describe 组（AC-1.5/1.6/3.2/3.3）：
+// AC-A1/A2 只查 /favorites 与 /me 入口、不依赖首页播种，锁外并行跑，
+// 缩短写者窗口（读者让行时长随之缩短，分片墙钟回收）
+test.describe('播种依赖组（单分类播种 + 写锁）', () => {
+  let releaseNavWriteLock: (() => void) | undefined;
+  test.beforeAll(async ({ playwright }) => {
+    test.setTimeout(900_000); // seedNavigation 轮询 + 写锁等待
+    releaseNavWriteLock = await acquireNavWriteLock();
+    const req = await playwright.request.newContext();
+    try {
+      await seedNavigation(req);
+    } finally {
+      await req.dispose();
+    }
+  });
+
+  test.afterAll(async ({ playwright }) => {
+    const req = await playwright.request.newContext();
+    try {
+      await restoreBaselineWithRetry(req);
+    } finally {
+      await req.dispose();
+      releaseNavWriteLock?.();
+    }
+  });
 
 test.describe('AC-1.5 · 设置页「新手引导」重看入口（三态 + 真清键 + 徽章回归）', () => {
   // 徽章在移动端胶囊行下拉里（md:hidden），所以整组走 MOBILE
@@ -351,6 +344,8 @@ test.describe('AC-3.3 · 未全隐藏但工作台无匹配 → 另一句文案 +
  *   AC-A2：goto('/me')        → getByRole('link',{name:/问问我的收藏/}) 计数 1
  * 断言照 AC 原文，不额外加口径。入口是真实 <Link>（不是 router.push），爬虫可跟随。
  */
+});
+
 test.describe('AC-A1/A2 · 收藏可达性入口：/favorites 与 /me 各有且仅有一处「问问我的收藏」', () => {
   test.use({ viewport: DESKTOP });
 

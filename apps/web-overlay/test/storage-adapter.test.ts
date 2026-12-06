@@ -254,14 +254,20 @@ describe("读请求的 Data Cache（next.revalidate）", () => {
     expect(lastInit(fetchImpl).next).toEqual({ revalidate: 300, tags: ["storage:site.json"] });
   });
 
-  it("revalidateS=0 时不带 next 选项（显式禁用 = 回到实时读）", async () => {
+  // 2026-12-05 改口径：revalidateS=0 不再是纯 no-store。静态/ISR 路由的
+  // 再生成不允许 no-store fetch，Next 抛 static-to-dynamic 把整页冻结在
+  // 构建期快照上，catch 后改缓存重试也救不回（Next 已记录动态 bailout）。
+  // 「实时档」落地为 1 秒 Data Cache 下限 + 失效标签：静态路由可再生成，
+  // 写入后至多约 1 秒可见。旧断言（no-store 且无 next）锁定的正是会让
+  // prod E2E 首页恒 degraded 的行为，故按新行为改写。
+  it("revalidateS=0 时用 1 秒近实时缓存（纯 no-store 会让 ISR 首页冻结）", async () => {
     spyConsole();
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ ok: true }));
     const adapter = createHttpAdapter({ baseUrl: BASE, fetchImpl: fetchImpl as unknown as typeof fetch, revalidateS: 0 });
 
     await adapter.read("site.json");
-    expect(lastInit(fetchImpl).next).toBeUndefined();
-    expect(lastInit(fetchImpl).cache).toBe("no-store");
+    expect(lastInit(fetchImpl).cache).toBeUndefined();
+    expect(lastInit(fetchImpl).next).toEqual({ revalidate: 1, tags: ["storage:site.json"] });
   });
 
   it("tags 只在真的进 Data Cache 时附加（写侧 revalidateTag 的抓手）", async () => {
@@ -277,7 +283,7 @@ describe("读请求的 Data Cache（next.revalidate）", () => {
     expect(lastInit(fetchImpl).next).toEqual({ revalidate: 60, tags: ["navhub-hub", "storage:site.json"] });
   });
 
-  it("revalidateS=0 时 tags 不生效：实时读不进缓存，写后无需失效", async () => {
+  it("revalidateS=0 时 tags 照常附加（1 秒缓存靠标签做写后立即失效）", async () => {
     spyConsole();
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ ok: true }));
     const adapter = createHttpAdapter({
@@ -288,8 +294,8 @@ describe("读请求的 Data Cache（next.revalidate）", () => {
     });
 
     await adapter.read("site.json");
-    expect(lastInit(fetchImpl).next).toBeUndefined();
-    expect(lastInit(fetchImpl).cache).toBe("no-store");
+    expect(lastInit(fetchImpl).cache).toBeUndefined();
+    expect(lastInit(fetchImpl).next).toEqual({ revalidate: 1, tags: ["navhub-hub", "storage:site.json"] });
   });
 
   it("write（PUT）永远不带 next —— 写不过缓存", async () => {
@@ -415,5 +421,112 @@ describe("navigation 快照进 Data Cache（2026-11-11 移出豁免）", () => {
     const smallAdapter = createHttpAdapter({ baseUrl: BASE, fetchImpl: smallFetch as unknown as typeof fetch });
     await smallAdapter.read("src/navsphere/content/navigation.json");
     expect(warn.mock.calls.some((args) => String(args[0]).includes("2MB"))).toBe(false);
+  });
+});
+
+describe("静态/ISR 渲染上下文里的 dynamic-usage 错误（2026-12-05 E2E 空库分类不渲染）", () => {
+  /** 取第 n 次 fetch 的 init（含 next 扩展字段） */
+  function initAt(fetchImpl: ReturnType<typeof vi.fn>, index: number): RequestInit & { next?: { revalidate?: number; tags: string[] } } {
+    return fetchImpl.mock.calls.at(index)?.[1] as RequestInit & { next?: { revalidate?: number; tags: string[] } };
+  }
+
+  // Next 在静态/ISR 路由的运行时再生成里遇到 no-store fetch，会在真正发请求
+  // 之前抛 dynamic-usage 错误（中枢其实活着、请求根本没出去），且已记录
+  // 动态 bailout——事后 catch 再改缓存重试，渲染收尾仍会被重抛、整页冻结。
+  // 旧实现把「fetch 自身抛出」一律当连接级故障：跳闸熔断 + 回退构建期
+  // 基线。E2E prod 栈把 NAVHUB_STORAGE_REVALIDATE_S 设为 0 后，首页每次
+  // 再生成都撞上它，播种的分类永远读不到、页面恒 degraded
+  // （AC-3.2/3.3 必败）。修复口径：① 可缓存读在 revalidateS=0 时首发即
+  // 用 1 秒 Data Cache（带失效标签），根本不触发 bailout；② 仍会撞上
+  // dynamic-usage 的真 no-store 读（豁免大文档 / version）按非连接故障
+  // 处理：unreachable=false、不跳闸。
+  const dynamicUsageError = () =>
+    new Error(
+      "Dynamic server usage: Route / couldn't be rendered statically because it used `revalidate: 0 fetch http://127.0.0.1:8910/api/storage?path=src%2Fnavsphere%2Fcontent%2Fnavigation-index.json`",
+    );
+
+  it("revalidateS=0 的可缓存读首发即 1 秒缓存：静态路由可再生成、播种分类可渲染", async () => {
+    const { warn } = spyConsole();
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ ok: true }));
+    const adapter = createHttpAdapter({
+      baseUrl: BASE,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      revalidateS: 0,
+      tags: ["navhub-hub"],
+    });
+
+    await expect(
+      adapter.read("src/navsphere/content/navigation-index.json"),
+    ).resolves.toEqual({ ok: true });
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(initAt(fetchImpl, 0).cache).toBeUndefined();
+    expect(initAt(fetchImpl, 0).next).toEqual({
+      revalidate: 1,
+      tags: ["navhub-hub", "storage:src/navsphere/content/navigation-index.json"],
+    });
+    expect(warn.mock.calls.some((args) => String(args[0]).includes("中枢不可达"))).toBe(false);
+  });
+
+  it("可缓存读仍撞上 dynamic-usage：unreachable=false、不跳闸（不误报中枢不可达）", async () => {
+    const { warn } = spyConsole();
+    const fetchImpl = vi
+      .fn()
+      .mockRejectedValueOnce(dynamicUsageError())
+      .mockResolvedValue(jsonResponse({ ok: true }));
+    const adapter = createHttpAdapter({
+      baseUrl: BASE,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      revalidateS: 0,
+    });
+
+    await expect(
+      adapter.read("src/navsphere/content/navigation-index.json"),
+    ).rejects.toMatchObject({ unreachable: false });
+    expect(warn.mock.calls.some((args) => String(args[0]).includes("中枢不可达"))).toBe(false);
+
+    await expect(adapter.read("site.json")).resolves.toEqual({ ok: true });
+  });
+
+  it("豁免大文档的读撞上 dynamic-usage：不重试缓存读、unreachable=false、不跳闸", async () => {
+    const { warn } = spyConsole();
+    const fetchImpl = vi
+      .fn()
+      .mockRejectedValueOnce(dynamicUsageError())
+      .mockResolvedValue(jsonResponse({ ok: true }));
+    const adapter = createHttpAdapter({
+      baseUrl: BASE,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      revalidateS: 0,
+    });
+
+    await expect(adapter.read("src/navsphere/content/videos.json")).rejects.toMatchObject({
+      unreachable: false,
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls.some((args) => String(args[0]).includes("中枢不可达"))).toBe(false);
+
+    // 熔断器没有跳闸：下一次读照常发连接并成功
+    await expect(adapter.read("site.json")).resolves.toEqual({ ok: true });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("version 读（noStore）撞上 dynamic-usage：不吃缓存重试、unreachable=false、不跳闸", async () => {
+    spyConsole();
+    const fetchImpl = vi
+      .fn()
+      .mockRejectedValueOnce(dynamicUsageError())
+      .mockResolvedValue(jsonResponse({ ok: true }));
+    const adapter = createHttpAdapter({
+      baseUrl: BASE,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      revalidateS: 0,
+    });
+
+    await expect(adapter.version!("site.json")).rejects.toMatchObject({ unreachable: false });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+
+    await expect(adapter.read("site.json")).resolves.toEqual({ ok: true });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 });

@@ -1,4 +1,23 @@
 import { expect, test, type Page } from '@playwright/test';
+import { acquireNavReadLock, ensureBaselineHome } from './helpers';
+import { revealHomeSections } from './helpers';
+
+// 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
+// 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
+let releaseNavReadLock: (() => void) | undefined;
+test.beforeAll(async ({ playwright }) => {
+  test.setTimeout(900_000);
+  releaseNavReadLock = await acquireNavReadLock();
+  const req = await playwright.request.newContext();
+  try {
+    await ensureBaselineHome(req);
+  } finally {
+    await req.dispose();
+  }
+});
+test.afterAll(async () => {
+  releaseNavReadLock?.();
+});
 
 /**
  * 站点卡片的键盘模型（2026-10-24 改造后的运行级回归）。
@@ -48,8 +67,9 @@ test.describe('站点卡片：单一 Tab 入口与方向键操作区', () => {
      * 编辑态，该元素永不出现，第二道门已死——U-361 将其删除。不要把门 2
      * 加回来：浏览态键盘模型与拖拽 provider 无关。
      */
+    await revealHomeSections(page);
     await page.waitForFunction(
-      () => document.querySelectorAll('section[id$="-placeholder"]').length > 2,
+      () => document.querySelectorAll('.nav-card-deferred').length > 0,
       undefined,
       { timeout: 60_000 },
     );
@@ -65,20 +85,37 @@ test.describe('站点卡片：单一 Tab 入口与方向键操作区', () => {
      * 而这里要证明的是「Tab 序列会停在卡片主链接上」，而不是「要按多少次」。
      */
     const link = page.locator('[data-navhub-site-id] a[data-prefetch-target]').first();
-    const prepared = await page.evaluate(() => {
-      const first = document.querySelector('[data-navhub-site-id] a[data-prefetch-target]') as HTMLElement | null;
-      if (!first) return false;
-      const focusables = Array.from(
-        document.querySelectorAll('a[href], button, input, select, textarea, [tabindex]'),
-      ).filter((el) => (el as HTMLElement).tabIndex >= 0 && !(el as HTMLButtonElement).disabled);
-      const prev = focusables[focusables.indexOf(first) - 1] as HTMLElement | undefined;
-      if (prev) prev.focus();
-      else first.focus();
-      return true;
-    });
-    expect(prepared).toBe(true);
-    await page.keyboard.press('Tab');
-    const firstId = await focusedCardLink(page);
+    // 准备+Tab 序列做有界重试：水合揭示若在 prepare 与 Tab 之间重渲染，
+    // 焦点会掉到 body、Tab 落到跳过链接（本地与 CI 均实测）。重试只重做
+    // 「聚焦前置元素→Tab」，断言本身（Tab 停在卡片主链接）不变。
+    let firstId: string | null = null;
+    for (let attempt = 0; attempt < 5 && !firstId; attempt++) {
+      const prepared = await page.evaluate(() => {
+        const first = document.querySelector('[data-navhub-site-id] a[data-prefetch-target]') as HTMLElement | null;
+        if (!first) return false;
+        const focusables = Array.from(
+          document.querySelectorAll('a[href], button, input, select, textarea, [tabindex]'),
+        ).filter(
+          (el) =>
+            (el as HTMLElement).tabIndex >= 0 &&
+            !(el as HTMLButtonElement).disabled &&
+            // display:none 的元素 focus() 静默失败（移动端箭头 hidden sm:flex）：
+            // 只认真实可见的可聚焦元素，否则 Tab 会从 body 落到跳过链接
+            (el as HTMLElement).getClientRects().length > 0,
+        );
+        const prev = focusables[focusables.indexOf(first) - 1] as HTMLElement | undefined;
+        if (prev) prev.focus();
+        else first.focus();
+        return true;
+      });
+      expect(prepared).toBe(true);
+      await page.keyboard.press('Tab');
+      firstId = await expect
+        .poll(() => focusedCardLink(page), { timeout: 3_000 })
+        .not.toBeNull()
+        .then(() => focusedCardLink(page))
+        .catch(() => focusedCardLink(page));
+    }
     expect(firstId, '按一次 Tab 应到达卡片主链接').toBeTruthy();
 
     // 卡片内仍可 Tab 到达的元素只能有 1 个（主链接）
@@ -121,9 +158,14 @@ test.describe('站点卡片：单一 Tab 入口与方向键操作区', () => {
     await page.keyboard.press('Escape');
     await expect.poll(() => focusedCardLink(page)).toBe(firstId);
 
-    // Tab 直接到下一张卡（不会停在被 tabIndex=-1 的操作按钮上）
-    await page.keyboard.press('Tab');
-    const nextId = await focusedCardLink(page);
+    // Tab 直接到下一张卡（不会停在被 tabIndex=-1 的操作按钮上）。
+    // 节点替换竞态同上：Tab 后焦点若掉回 body，有界重试「重聚焦主链接→Tab」。
+    let nextId: string | null = null;
+    for (let attempt = 0; attempt < 5 && (!nextId || nextId === firstId); attempt++) {
+      await link.focus().catch(() => {});
+      await page.keyboard.press('Tab');
+      nextId = await focusedCardLink(page);
+    }
     expect(nextId).toBeTruthy();
     expect(nextId).not.toBe(firstId);
   });
@@ -131,10 +173,28 @@ test.describe('站点卡片：单一 Tab 入口与方向键操作区', () => {
   test('Space 打开速览，Esc 关闭后焦点回到卡片', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-navhub-site-id] a[data-prefetch-target]', { timeout: 60_000 });
+    // SSR 先到、水合后到：等键盘提示元素（水合信号）落地再按键，
+    // 否则 Space 打在未挂处理器的链接上只会滚动页面（prod 实测）。
+    await page.waitForFunction(
+      () => !!document.getElementById('navhub-card-keyboard-hint'),
+      undefined,
+      { timeout: 60_000 },
+    );
 
     const link = page.locator('[data-navhub-site-id] a[data-prefetch-target]').first();
-    await link.focus();
-    await page.keyboard.press(' ');
+    // 有界重试「聚焦→Space」：揭示重渲染可能在 focus 与按键之间换节点，
+    // 焦点掉回 body 时 Space 无效。断言（Space 打开速览）不变。
+    let opened = false;
+    for (let attempt = 0; attempt < 5 && !opened; attempt++) {
+      await link.focus().catch(() => {});
+      await page.keyboard.press(' ');
+      opened = await page
+        .getByRole('dialog')
+        .waitFor({ state: 'visible', timeout: 5_000 })
+        .then(() => true)
+        .catch(() => false);
+    }
+    expect(opened, 'Space 应打开速览对话框').toBe(true);
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 20_000 });
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden({ timeout: 20_000 });

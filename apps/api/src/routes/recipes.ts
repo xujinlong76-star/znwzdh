@@ -165,10 +165,36 @@ export const recipeRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
   /**
    * 动态场景配方与对比矩阵内存缓存（避免高频搜索重复请求 LLM）
    */
-  const dynamicRecipeCache = new Map<string, ArchitectureRecipe>();
-  const dynamicComparisonCache = new Map<string, TechComparisonMatrix>();
-  const dynamicScaffoldCache = new Map<string, any>();
-  const actionIntentCache = new Map<string, any>();
+  type DynamicCacheEntry<T> = { value: T; expiresAt: number };
+  const DYNAMIC_CACHE_TTL_MS = 10 * 60_000;
+  const DYNAMIC_CACHE_MAX_ENTRIES = 100;
+  const dynamicRecipeCache = new Map<string, DynamicCacheEntry<ArchitectureRecipe>>();
+  const dynamicComparisonCache = new Map<string, DynamicCacheEntry<TechComparisonMatrix>>();
+  const dynamicScaffoldCache = new Map<string, DynamicCacheEntry<any>>();
+  const actionIntentCache = new Map<string, DynamicCacheEntry<any>>();
+
+  // 有界 TTL + LRU：馆藏指纹负责内容变更失效，TTL 兜底提示词/模型策略更新。
+  function readDynamicCache<T>(cache: Map<string, DynamicCacheEntry<T>>, key: string): T | undefined {
+    const entry = cache.get(key);
+    if (!entry) return undefined;
+    if (entry.expiresAt <= Date.now()) {
+      cache.delete(key);
+      return undefined;
+    }
+    // 命中后刷新 LRU 顺序，但不延长 TTL，避免热点旧数据永久存活。
+    cache.delete(key);
+    cache.set(key, entry);
+    return entry.value;
+  }
+
+  function writeDynamicCache<T>(cache: Map<string, DynamicCacheEntry<T>>, key: string, value: T): void {
+    cache.delete(key);
+    if (cache.size >= DYNAMIC_CACHE_MAX_ENTRIES) {
+      const oldest = cache.keys().next().value;
+      if (oldest !== undefined) cache.delete(oldest);
+    }
+    cache.set(key, { value, expiresAt: Date.now() + DYNAMIC_CACHE_TTL_MS });
+  }
 
   /* ----------------- 架构配方 & 竞品对比 & 确定性 Favicon ----------------- */
 
@@ -233,7 +259,7 @@ export const recipeRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       // 站点里挑出来的，只按 q 缓存会让馆藏变动之后继续供着旧候选集的配方。
       // q 的大小写归一保留在 key 前缀里，候选指纹只负责「同一批候选」这一件事。
       const cacheKey = `recipe:${normKey}::${createHash("sha256").update(candidateContext).digest("hex").slice(0, 32)}`;
-      const cached = dynamicRecipeCache.get(cacheKey);
+      const cached = readDynamicCache(dynamicRecipeCache, cacheKey);
       if (cached) {
         return { item: cached, items: [cached], aiGenerated: true, cached: true };
       }
@@ -306,11 +332,7 @@ ${candidateContext}
       if (parsed) {
         parsed.id = parsed.id || `ai-recipe-${Date.now()}`;
         parsed.keywords = Array.isArray(parsed.keywords) ? parsed.keywords : [q];
-        if (dynamicRecipeCache.size >= 100) {
-          const oldest = dynamicRecipeCache.keys().next().value;
-          if (oldest) dynamicRecipeCache.delete(oldest);
-        }
-        dynamicRecipeCache.set(cacheKey, parsed);
+        writeDynamicCache(dynamicRecipeCache, cacheKey, parsed);
         return { item: parsed, items: [parsed], aiGenerated: true };
       }
     } catch (err) {
@@ -415,7 +437,7 @@ ${candidateContext}
         .update(context.fingerprint)
         .digest("hex")
         .slice(0, 32)}`;
-      const cached = dynamicComparisonCache.get(cacheKey);
+      const cached = readDynamicCache(dynamicComparisonCache, cacheKey);
       if (cached) {
         // 只缓存标注完整的矩阵：读缓存时任一字段缺 provenance 视为 miss。
         if (isComparisonMatrixFullyAnnotated(cached)) {
@@ -465,11 +487,7 @@ ${candidateContext}
         }
         annotated.id = pairKey;
         annotated.aiGenerated = true;
-        if (dynamicComparisonCache.size >= 100) {
-          const oldest = dynamicComparisonCache.keys().next().value;
-          if (oldest) dynamicComparisonCache.delete(oldest);
-        }
-        dynamicComparisonCache.set(cacheKey, annotated);
+        writeDynamicCache(dynamicComparisonCache, cacheKey, annotated);
         return { ok: true, matrix: annotated, aiGenerated: true };
       }
     } catch (err) {
@@ -768,7 +786,7 @@ ${candidateContext}
         .update(JSON.stringify([recipeTitle, targetGoal, layers]))
         .digest("hex")
         .slice(0, 32)}`;
-      const cached = dynamicScaffoldCache.get(cacheKey);
+      const cached = readDynamicCache(dynamicScaffoldCache, cacheKey);
       if (cached) {
         return { ok: true, cached: true, ...cached };
       }
@@ -855,11 +873,7 @@ ${toolSummary}
           model: res.model,
         };
 
-        if (dynamicScaffoldCache.size >= 100) {
-          const oldest = dynamicScaffoldCache.keys().next().value;
-          if (oldest) dynamicScaffoldCache.delete(oldest);
-        }
-        dynamicScaffoldCache.set(cacheKey, result);
+        writeDynamicCache(dynamicScaffoldCache, cacheKey, result);
         return { ok: true, cached: false, ...result };
       } catch (err: any) {
         return sendError(reply, 500, undefined, "生成实战脚手架失败: " + (err?.message || String(err)));
@@ -950,7 +964,7 @@ ${candidateContext}
       // 只按 q 缓存会让站内新增/改名/下架工具之后继续供着针对旧候选集的推荐，
       // 而 primaryTool/alternativeTool 的标题必须能在当前候选里落地，否则点进去就是死链。
       const cacheKey = `intent:${createHash("sha256").update(prompt).digest("hex").slice(0, 32)}`;
-      const cached = actionIntentCache.get(cacheKey);
+      const cached = readDynamicCache(actionIntentCache, cacheKey);
       if (cached) {
         return { ok: true, cached: true, ...cached };
       }
@@ -1040,11 +1054,7 @@ ${candidateContext}
           model: res.model,
         };
 
-        if (actionIntentCache.size >= 100) {
-          const oldest = actionIntentCache.keys().next().value;
-          if (oldest) actionIntentCache.delete(oldest);
-        }
-        actionIntentCache.set(cacheKey, result);
+        writeDynamicCache(actionIntentCache, cacheKey, result);
         return { ok: true, cached: false, ...result };
       } catch (err: any) {
         return sendError(reply, 500, undefined, "意图解析失败: " + (err?.message || String(err)));

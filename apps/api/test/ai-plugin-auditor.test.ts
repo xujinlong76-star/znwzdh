@@ -11,6 +11,7 @@ import {
   evaluatePluginAudit,
   executeAutoAuditAndPublish,
   autoRemediatePluginManifest,
+  isManifestUrlPrivateIp,
 } from "../src/ai-plugin-auditor.ts";
 import type { PluginManifest } from "@navhub/core";
 
@@ -520,4 +521,17 @@ describe("AI 专业级自动化插件审查与审批引擎 (AI Plugin Auditor)",
     expect(vBody.version).toBe("1.1.0");
     expect(vBody.audit.decision).toBe("approve");
   }, SLOW_AUDIT_MS);
+});
+
+
+describe("插件审核 IP 字面量 SSRF 红线", () => {
+  it.each([
+    ["http://127.0.0.1/", true], ["http://100.64.0.1/", true],
+    ["http://[fd12:3456::1]/", true], ["http://[fe80::1]/", true],
+    ["http://[::ffff:127.0.0.1]/", true], ["http://[64:ff9b::a9fe:a9fe]/", true],
+    ["http://[2002:7f00:1::1]/", true], ["http://[2001:0:7f00:1::1]/", true],
+    ["https://[2606:4700::1111]/", false], ["https://example.com/", false],
+  ])("识别受保护地址 %s = %s", (url, expected) => {
+    expect(isManifestUrlPrivateIp(url)).toBe(expected);
+  });
 });

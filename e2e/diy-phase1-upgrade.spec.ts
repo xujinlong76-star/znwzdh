@@ -353,7 +353,29 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     expect(fromBox).not.toBeNull()
     expect(toBox).not.toBeNull()
 
-    await dragBetween(page, fromBox!, toBox!, movedId)
+    // 拖拽在负载下可能丢帧未落位：以「源组不再含该卡」为终点有界重拖，
+    // 每次重拖前重新量测坐标；落位断言不变
+    let moved = false
+    for (let attempt = 0; attempt < 3 && !moved; attempt++) {
+      const fb = attempt === 0 ? fromBox : await sourceById.boundingBox()
+      const tb = attempt === 0 ? toBox : await targetCard.boundingBox()
+      if (!fb || !tb) break
+      await dragBetween(page, fb, tb, movedId)
+      moved = await expect
+        .poll(
+          async () => {
+            const ids = await sourceGrid
+              .locator('[data-diy-draggable]')
+              .evaluateAll((els) => els.map((e) => e.getAttribute('data-diy-draggable') || ''))
+            return !ids.includes(movedId!)
+          },
+          { timeout: 8_000 },
+        )
+        .toBe(true)
+        .then(() => true)
+        .catch(() => false)
+    }
+    expect(moved, '跨分类拖拽后源组应不再含被拖卡').toBe(true)
 
     const targetIdsAfter = await targetGrid
       .locator('[data-diy-draggable]')

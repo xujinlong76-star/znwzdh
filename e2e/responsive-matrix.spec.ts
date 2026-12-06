@@ -75,7 +75,11 @@ const VIEWPORTS = [
  * 用环境变量而非 --grep：--grep 是按用例标题字符串匹配，
  * 遇到「1366」这种数字时会误伤路径里含相同数字的用例。
  */
-const TIER = (process.env.RESPONSIVE_TIER || '').toLowerCase()
+// CI 的 test-e2e 分片未设 RESPONSIVE_TIER 时按 PR 档跑（390+1366）：
+// 全量 6 档由 responsive-nightly 工作流显式设 nightly 跑；此前分片内
+// 全跑 6 档×8 页×3 组×3 project ≈432 条，单分片 30 分钟必然取消
+// （run 47617242305 分片1 1817s 取消实证）。本地未设仍全跑。
+const TIER = (process.env.RESPONSIVE_TIER || (process.env.CI ? 'pr' : '')).toLowerCase()
 const ACTIVE_VIEWPORTS =
   TIER === 'pr' ? VIEWPORTS.filter((v) => v.tier === 'pr')
   : TIER === 'nightly' ? VIEWPORTS

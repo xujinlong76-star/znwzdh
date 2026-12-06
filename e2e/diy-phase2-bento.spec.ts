@@ -549,8 +549,12 @@ test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画
     await outlineToggle.click()
     await expect(page.locator('[data-bento-canvas="rgl"]')).toHaveAttribute('data-bento-outline', 'false')
 
-    const expandedBox = await page.locator(`[data-bento-block-id="${firstId}"]`).boundingBox()
-    expect(expandedBox).not.toBeNull()
-    expect(expandedBox!.height).toBeGreaterThan(180)
+    // 退出大纲后自动高度异步展开：轮询高度而非单次采样（负载下采样到 96px 中间态实证）
+    await expect
+      .poll(
+        async () => (await page.locator(`[data-bento-block-id="${firstId}"]`).boundingBox())?.height ?? 0,
+        { timeout: 15_000 },
+      )
+      .toBeGreaterThan(180)
   })
 })

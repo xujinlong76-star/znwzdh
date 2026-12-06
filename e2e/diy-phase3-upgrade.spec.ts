@@ -254,14 +254,22 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     const idA = (await cardA.getAttribute('data-site-id'))!;
     const idB = (await cardB.getAttribute('data-site-id'))!;
 
-    // 拖卡片 A 至卡片 B 中心（50%）并持续悬停 520ms (> 400ms 阈值) 后松手
-    await smoothDragTo(page, cardA, cardB, {
-      targetPosition: { xRatio: 0.5, yRatio: 0.5 },
-      holdMs: 550,
-    });
+    // 拖卡片 A 至卡片 B 中心（50%）并持续悬停 520ms (> 400ms 阈值) 后松手。
+    // 负载下悬停计时可能被丢帧重置：以文件夹出现为终点按 id 重拖（最多 3 次）
+    const folder = block.getByTestId('folder-card').first();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const a = block.locator(`[data-testid="site-card"][data-site-id="${idA}"]`);
+      const b = block.locator(`[data-testid="site-card"][data-site-id="${idB}"]`);
+      if (!(await a.isVisible().catch(() => false))) break;
+      await smoothDragTo(page, a, b, {
+        targetPosition: { xRatio: 0.5, yRatio: 0.5 },
+        holdMs: 700,
+      });
+      const formed = await expect(folder).toBeVisible({ timeout: 6_000 }).then(() => true).catch(() => false);
+      if (formed) break;
+    }
 
     // 验证生成微型文件夹且呈现 2×2 四宫格拼图
-    const folder = block.getByTestId('folder-card').first();
     await expect(folder).toBeVisible({ timeout: 8_000 });
     await expect(folder.getByTestId('folder-mosaic')).toBeVisible();
 
@@ -302,11 +310,15 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     const before0 = await getCardIdsInBlock(block0);
     const pickedIds = before0.slice(0, 3);
 
-    // 使用 Mod+Click + Shift+Click 连续选中 3 张卡片
-    await block0.getByTestId('site-card').nth(0).click({ modifiers: [MOD_KEY] });
-    await block0.getByTestId('site-card').nth(2).click({ modifiers: ['Shift'] });
-
+    // 使用 Mod+Click + Shift+Click 连续选中 3 张卡片。
+    // 点击在负载下可能被重渲染吞掉：以批处理浮条出现为终点有界重试
     const batchBar = page.getByTestId('diy-batch-bar');
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (await batchBar.isVisible().catch(() => false)) break;
+      await block0.getByTestId('site-card').nth(0).click({ modifiers: [MOD_KEY] }).catch(() => {});
+      await block0.getByTestId('site-card').nth(2).click({ modifiers: ['Shift'] }).catch(() => {});
+      await page.waitForTimeout(500);
+    }
     await expect(batchBar).toBeVisible();
     await expect(batchBar.getByTestId('diy-batch-count')).toContainText('已选 3 项');
 

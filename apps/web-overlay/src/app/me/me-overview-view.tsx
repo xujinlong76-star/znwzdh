@@ -18,14 +18,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppUserCenterShell } from '@/components/user-center/user-center-shell'
 import { SectionState } from '@/components/user-center/section-state'
 import { MeView } from './me-view'
-import { OverviewPage } from '@/pages/overview/OverviewPage'
-import type { OverviewPageData } from '@/pages/overview/overview.types'
+import { OverviewPage } from '@/components/overview/OverviewPage'
+import type { OverviewPageData } from '@/components/overview/overview.types'
 import {
   buildOverviewPageData,
   formatShanghaiMinute,
   readGrowthProfileSafe,
   readWorkspaceWidgetCount,
-} from '@/pages/overview/overview-adapter'
+} from '@/components/overview/overview-adapter'
 import { useMeOverview } from '@/hooks/use-me-overview'
 import type { MeOverview } from '@/lib/me-types'
 import { shouldUploadLocalSettingsFirst } from '@/lib/me-settings-save'

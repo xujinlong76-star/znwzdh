@@ -216,6 +216,12 @@ describe("allowPrivateNetworks 仍校验并钉扎 DNS 结果", () => {
       name: "SsrfBlockedError",
       reason: "blocked-ip",
     });
+    for (const ip of ["2002:7f00:1::1", "2001:0:7f00:1::1"]) {
+      await expect(resolveAndCheck(new URL(`http://[${ip}]/`), opts)).rejects.toMatchObject({
+        name: "SsrfBlockedError",
+        reason: "blocked-ip",
+      });
+    }
     for (const ip of ["::a9fe:a9fe", "64:ff9b::a9fe:a9fe", "64:ff9b:1::a9fe:a9fe"]) {
       await expect(resolveAndCheck(new URL(`http://[${ip}]/`), opts)).rejects.toMatchObject({
         name: "SsrfBlockedError",

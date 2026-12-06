@@ -38,7 +38,7 @@ describe("站点详情页软 404 判定（/site/<无效 id> 必须真 404）", (
     const src = overlayFile("src/app/site/[id]/page.tsx");
     expect(src).not.toMatch(/^\s*['"]use client['"]/m);
     expect(src).toContain("import { hubGetProbe } from '@/lib/server/hub'");
-    expect(src).toMatch(/hubGetProbe(?:<[^>]+>)?\(\s*['"]\/api\/sites\/['"]\s*\+\s*encodeURIComponent\(safeId\)\s*,\s*60\s*\)/);
+    expect(src).toMatch(/hubGetProbe(?:<[^>]+>)?\(\s*['"]\/api\/sites\/['"]\s*\+\s*encodeURIComponent\(safeId\)\s*,\s*0\s*\)/);
   });
 
   it("只有 'miss'（中枢确认 404）才 notFound()，'failed' 降级渲染不误伤", () => {

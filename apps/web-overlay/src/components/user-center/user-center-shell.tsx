@@ -14,6 +14,7 @@
  * 关键节点均埋 data-testid，供自动化巡检使用。
  */
 import { useEffect, useRef } from 'react'
+import { safeHref } from '@/lib/safe-url'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
@@ -58,7 +59,7 @@ export interface UserCenterShellProps {
  */
 function defaultRenderLink({ href, children, key, ...rest }: RenderLinkProps) {
   return (
-    <a href={href} key={key} {...rest}>
+    <a href={safeHref(href)} key={key} {...rest}>
       {children}
     </a>
   )
@@ -205,7 +206,7 @@ export function AppUserCenterShell(props: Omit<UserCenterShellProps, 'pathname' 
       {...props}
       pathname={pathname}
       renderLink={({ href, children, key, ...rest }: RenderLinkProps) => (
-        <Link href={href} key={key} {...rest}>
+        <Link href={safeHref(href)} key={key} {...rest}>
           {children}
         </Link>
       )}

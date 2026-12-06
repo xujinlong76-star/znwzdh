@@ -84,9 +84,8 @@ describe("站点去重 v4 迁移", () => {
     await repo.run("INSERT INTO comparison_snapshots (id, owner_identity, site_ids, snapshot_json, created_at) VALUES (?,?,?,?,?)", [
       "snap-1", "user-1", JSON.stringify(["cf-www", "cf-docs"]), "{}", 1,
     ]);
-    // category_remaps 是实况库独有表（driver DDL 未登记）：手工建表覆盖该迁移路径
-    await repo.run("CREATE TABLE category_remaps (site_id TEXT NOT NULL, from_category_id TEXT, to_category_id TEXT)");
-    await repo.run("INSERT INTO category_remaps (site_id, from_category_id, to_category_id) VALUES (?,?,?)", ["cf-www", cat, cat2]);
+    // category_remaps 已由 driver 基础 DDL 建表（分类树重构后）：按实表结构落一行覆盖迁移改指路径
+    await repo.run("INSERT INTO category_remaps (id, batch_id, site_id, field, old_id, new_leaf_id, strategy, created_at) VALUES (?,?,?,?,?,?,?,?)", ["remap-fixture-1", "test-batch", "cf-www", "category_id", cat, cat2, "test", 1]);
   });
 
   afterAll(async () => {

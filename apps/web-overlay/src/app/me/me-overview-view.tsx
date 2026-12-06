@@ -46,11 +46,17 @@ async function fetchSecurityExtras(): Promise<SecurityExtras> {
       fetch('/api/me/safety', { cache: 'no-store', signal: AbortSignal.timeout(8000) }),
     ])
     if (sessionsRes.ok) {
-      const data = (await sessionsRes.json().catch(() => null)) as { devices?: unknown } | null
+      const data = (await sessionsRes.json().catch(() => {
+        // 响应体不是合法 JSON 时按无数据回落：上方已按 null 分支处理，不因此中断概览加载
+        return null
+      })) as { devices?: unknown } | null
       if (data && Array.isArray(data.devices)) fallback.activeDevices = data.devices.length
     }
     if (safetyRes.ok) {
-      const data = (await safetyRes.json().catch(() => null)) as {
+      const data = (await safetyRes.json().catch(() => {
+        // 响应体不是合法 JSON 时按无数据回落：上方已按 null 分支处理，不因此中断概览加载
+        return null
+      })) as {
         lastExport?: { at?: unknown } | null
       } | null
       fallback.lastBackupAt = formatShanghaiMinute(

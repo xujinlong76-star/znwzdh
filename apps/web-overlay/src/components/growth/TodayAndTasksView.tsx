@@ -136,7 +136,7 @@ export const TodayAndTasksView: React.FC<TodayAndTasksViewProps> = ({
                   data-testid={`onboarding-day-${node.day}`}
                   className={`flex h-8 items-center justify-center rounded-lg text-xs font-semibold transition ${
                     node.completed
-                      ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                      ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:text-emerald-300'
                       : isCurrent
                         ? 'bg-slate-900 text-white shadow-xs'
                         : 'bg-slate-100 text-slate-500'
@@ -189,7 +189,7 @@ export const TodayAndTasksView: React.FC<TodayAndTasksViewProps> = ({
                     </div>
                   </div>
                   {task.completed ? (
-                    <span className="shrink-0 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">已完成 ✓</span>
+                    <span className="shrink-0 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">已完成 ✓</span>
                   ) : (
                     <a href={safeHref(task.href)} className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 transition hover:border-slate-300 hover:bg-slate-50">
                       {task.ctaLabel}
@@ -232,7 +232,7 @@ export const TodayAndTasksView: React.FC<TodayAndTasksViewProps> = ({
                   <div className="mt-2 flex items-center justify-between text-[11px]">
                     <span className="text-slate-500">奖励 {xp.primary}</span>
                     {task.completed ? (
-                      <span className="font-medium text-emerald-700">已达成</span>
+                      <span className="font-medium text-emerald-700 dark:text-emerald-300">已达成</span>
                     ) : (
                       <a href={safeHref(task.href)} className="font-medium text-orange-600 hover:text-orange-700">{task.ctaLabel}</a>
                     )}

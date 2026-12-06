@@ -13,6 +13,7 @@
 import type { ReactNode } from 'react'
 import { UserCenterShell } from '@/components/user-center/user-center-shell'
 import { cn } from '@/lib/utils'
+import { safeHref } from '@/lib/safe-url'
 import { AccountSummaryHero } from './AccountSummaryHero'
 import { resolveLevelFromXp, type OverviewPageData } from './overview.types'
 
@@ -38,7 +39,7 @@ function OverviewLink({
     return <>{renderLink({ href, children, className })}</>
   }
   return (
-    <a href={href} className={className}>
+    <a href={safeHref(href)} className={className}>
       {children}
     </a>
   )

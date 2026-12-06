@@ -66,7 +66,7 @@ function formatTime(value: number | null | undefined): string {
 
 export default function AdminUrlHealthJobDetailPage() {
   const params = useParams()
-  const id = typeof params.id === 'string' ? params.id : ''
+  const id = typeof params?.id === 'string' ? params.id : ''
   const [job, setJob] = useState<AuditJob | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -211,7 +211,7 @@ export default function AdminUrlHealthJobDetailPage() {
                   <dd>{formatTime(job.nextRunAt)}</dd>
                 </div>
               </dl>
-              {job.error ? <p className="mt-3 text-xs text-destructive">错误：{job.error}</p> : null}
+              {job.error ? <p className="mt-3 text-xs text-destructive-text">错误：{job.error}</p> : null}
               <div className="mt-4 flex items-center gap-2">
                 {(job.state === 'pending' || job.state === 'running') && (
                   <Button variant="outline" size="sm" disabled={acting} onClick={() => act('cancel')}>

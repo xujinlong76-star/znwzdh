@@ -27,7 +27,10 @@ COPY packages/core/package.json ./packages/core/
 # @navhub/core 的 exports 直指 ./src/index.ts（无 dist 构建步）：只放 package.json 时
 # 镜像内解析不到源码，next build 报 Can't resolve '@navhub/core'。源码须一并入镜像。
 COPY packages/core/src ./packages/core/src
-RUN pnpm install --frozen-lockfile --filter "./apps/web"
+# ... 后缀把 apps/web 的 workspace 依赖（含 @navhub/core 及其 zod/pinyin-pro）一并装上；
+# 只写 ./apps/web 时 core 的依赖缺失，next build 报 Can't resolve 'pinyin-pro'/'zod'
+#（main @7a5cd4aa run 47665701197，docker-web 6 处 Module not found）。
+RUN pnpm install --frozen-lockfile --filter "./apps/web..."
 
 # 2) 上游底座 + NavHub 覆盖层统一走 scripts/vendor-web.mjs。
 #    下载、缓存/重试、NavHub 自有文件保护、overlay 覆写与上游遗留修剪只有这一份实现；

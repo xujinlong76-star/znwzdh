@@ -620,6 +620,12 @@ export function isAlwaysBlockedIp(ip: string): boolean {
       && bytesAllZero(bytes, 4, 12);
     const nat64LocalUse = bytes[0] === 0x00 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b
       && bytes[4] === 0x00 && bytes[5] === 0x01 && bytesAllZero(bytes, 6, 8);
+    // 6to4 / Teredo 会把 IPv4 地址编码进 IPv6；allowPrivateNetworks 不能
+    // 把这些隧道地址当作普通 ULA 放行，否则可借过渡机制触达内嵌的受保护 IPv4。
+    if ((bytes[0] === 0x20 && bytes[1] === 0x02) ||
+        (bytes[0] === 0x20 && bytes[1] === 0x01 && bytes[2] === 0x00 && bytes[3] === 0x00)) {
+      return true;
+    }
     if (ipv4Mapped || ipv4Compatible || nat64WellKnown || nat64LocalUse) {
       return isAlwaysBlockedIp(embeddedIpv4(bytes));
     }

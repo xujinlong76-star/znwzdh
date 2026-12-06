@@ -39,6 +39,7 @@ import { migrateSceneFavorites } from "./scene-favorites.ts";
 import { migrateSceneGenerated } from "./scene-generated.ts";
 import { dedupeSitesV4 } from "../site-dedupe.ts";
 import { migrateCategoryAudit20261202 } from "./category-audit-20261202.ts";
+import { migrateCategoryTreeRestructure } from "./category-tree-restructure.ts";
 
 export interface MigrationRecord {
   version: string;
@@ -478,6 +479,17 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       await migrateCategoryAudit20261202(db);
     },
     checksum: "v1_category_audit_fixes",
+  },
+  {
+    // 2026-12-02 分类树结构调整：建 4 新叶（MCP 生态/AI PPT/影音与自建服务/
+    // CRM 与企业管理）、114 站双守卫迁移、删 5 空根。实况已先行落地，迁移在
+    // 实况重跑零改动；全效依赖深审迁移（PR #297）先合入，守卫不命中即跳过。
+    version: "20261202_category_tree_restructure",
+    name: "分类树结构调整：4 新叶 + 114 站迁移 + 5 空根删除",
+    up: async (db: Db) => {
+      await migrateCategoryTreeRestructure(db);
+    },
+    checksum: "v1_category_tree_restructure",
   },
 ];
 

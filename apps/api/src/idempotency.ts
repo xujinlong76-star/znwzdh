@@ -155,7 +155,9 @@ export async function lookupIdempotency(
   if (!row) return { found: false };
   const envelope = parseEnvelope(row.response);
   if (!envelope) {
-    await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {});
+    await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {
+      // Best-effort cleanup: malformed cached responses are never replayed; a failed delete is treated as a cache miss.
+    });
     return { found: false };
   }
   if (envelope.pending) {

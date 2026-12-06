@@ -4,6 +4,7 @@ import { hubGetProbe } from '@/lib/server/hub'
 import { hubGet } from '@/lib/server/hub'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { SiteDetailView } from '@/components/site-detail-view'
+import { loadSiteDecision } from '@/lib/server/site-decision'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import type { Crumb } from '@/lib/seo/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
@@ -322,17 +323,21 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
   }
 
   const site = probe.status === 'ok' ? probe.data : null
-  const context = site
-    ? await loadSiteContext(site)
-    : {
-        related: [],
-        category: null,
-        canLinkCategory: false,
-        categoryCount: 0,
-        relatedScope: 'more' as RelatedScope,
-        relatedLabel: null,
-        relatedCategory: null,
-      }
+  // 决策数据与站点上下文并发取：失败回 null，详情页照常渲染、格子明说取不到
+  const [context, decision] = await Promise.all([
+    site
+      ? loadSiteContext(site)
+      : Promise.resolve({
+          related: [],
+          category: null,
+          canLinkCategory: false,
+          categoryCount: 0,
+          relatedScope: 'more' as RelatedScope,
+          relatedLabel: null,
+          relatedCategory: null,
+        }),
+    site ? loadSiteDecision(site.id) : Promise.resolve(null),
+  ])
 
   const sitePath = `/site/${encodeURIComponent(safeId)}`
   const crumbs: Crumb[] = [
@@ -349,6 +354,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
     <SiteDetailView
       id={safeId}
       initialSite={site}
+      initialDecision={decision}
       initialRelated={context.related}
       category={context.category}
       canLinkCategory={context.canLinkCategory}

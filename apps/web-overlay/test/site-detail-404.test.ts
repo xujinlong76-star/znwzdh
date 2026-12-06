@@ -117,7 +117,12 @@ describe("站点详情页内链闭环（F2）", () => {
     const src = overlayFile("src/app/site/[id]/page.tsx");
     expect(src).toContain("loadCategorySites(categoryId, RELATED_LIMIT + 1, 0, 300)");
     expect(src).toContain("initialRelated={context.related}");
-    expect(src).toContain("await loadSiteContext(site)");
+    // U-4/U-8（2026-12-04）：上下文与决策数据改 Promise.all 并发取，
+    // 守卫意图不变——仍是服务端壳取数下发，不依赖客户端 useEffect；
+    // 断言随新写法更新，并新增决策数据同为服务端下发的断言。
+    expect(src).toContain("loadSiteContext(site)");
+    expect(src).toContain("loadSiteDecision(site.id)");
+    expect(src).toContain("initialDecision={decision}");
   });
 
   it("面包屑用服务端 Breadcrumbs（可见 DOM 与 BreadcrumbList 同源）", () => {

@@ -76,6 +76,16 @@ export async function favoriteCountsSince(repo: Repository, since: number): Prom
   return out;
 }
 
+/** 单站真实收藏量（详情页决策数据）：只数未删除的收藏行，0 就是 0。 */
+export async function favoriteCountOf(repo: Repository, siteId: string): Promise<number> {
+  const rows = await repo.raw(
+    "SELECT COUNT(*) AS c FROM favorites WHERE site_id = ? AND deleted_at IS NULL",
+    [siteId],
+  );
+  const c = Number((rows as Array<{ c: unknown }>)[0]?.c ?? 0);
+  return Number.isFinite(c) ? c : 0;
+}
+
 /**
  * U-7 对比公开维度：若干站点的全站收藏量（一次批量取数，不逐站查库）。
  * 只回计数聚合，不回任何收藏者信息；无收藏记录的站不在 Map 里（调用方按 0 处理）。

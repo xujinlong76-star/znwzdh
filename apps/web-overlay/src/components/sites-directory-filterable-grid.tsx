@@ -7,6 +7,7 @@ import { Search, ExternalLink, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FilterBar } from '@/components/filter-bar'
 import { SiteCard } from '@/components/site-card'
+import { CompareToggleButton, CompareTray } from '@/components/compare-tray'
 import { EmptyState } from '@/components/ui/empty-state'
 import type { HubSite } from '@/lib/navhub-api'
 /** 搜索载荷只需六字段（filterSitesByQuery 的四个匹配字段 + 卡片渲染的 id/iconKey）。 */
@@ -177,22 +178,27 @@ export function SitesDirectoryFilterableGrid({
                   />
                 }
                 actions={
-                  <a
-                    href={safeHref(site.url)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title={`新窗口直达 ${site.title} 官网`}
-                    aria-label={`新窗口直达 ${site.title} 官网`}
-                    className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors shrink-0 cursor-pointer"
-                  >
-                    <ExternalLink className="w-4 h-4" />
-                  </a>
+                  <>
+                    <CompareToggleButton site={{ id: site.id, title: site.title, url: site.url }} />
+                    <a
+                      href={safeHref(site.url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={`新窗口直达 ${site.title} 官网`}
+                      aria-label={`新窗口直达 ${site.title} 官网`}
+                      className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors shrink-0 cursor-pointer"
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                    </a>
+                  </>
                 }
               />
             </li>
           ))}
         </ul>
       )}
+      {/* U-7 对比托盘：目录勾选后底部出现，去对比不要求登录 */}
+      <CompareTray />
     </div>
   )
 }

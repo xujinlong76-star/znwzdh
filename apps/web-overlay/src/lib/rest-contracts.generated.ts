@@ -1163,6 +1163,7 @@ export interface AskStatusResponse {
  */
 export interface CompareResponse {
   ok: true;
+  mode?: "favorites" | "public";
   items: ({
     siteId: string;
     title: string;
@@ -1252,6 +1253,62 @@ export interface CompareResponse {
       [key: string]: unknown;
     };
     price?: {
+      value: string | string[] | null;
+      source: string;
+      verified: boolean;
+      verifiedAt: number | null;
+      lastCheckedAt?: number | null;
+      stale?: boolean;
+      sourceUrl?: string | null;
+      amountMinor?: number;
+      currency?: string;
+      period?: string;
+      freeTierLimit?: string | null;
+      [key: string]: unknown;
+    };
+    rank?: {
+      value: string | string[] | null;
+      source: string;
+      verified: boolean;
+      verifiedAt: number | null;
+      lastCheckedAt?: number | null;
+      stale?: boolean;
+      sourceUrl?: string | null;
+      amountMinor?: number;
+      currency?: string;
+      period?: string;
+      freeTierLimit?: string | null;
+      [key: string]: unknown;
+    };
+    favorites?: {
+      value: string | string[] | null;
+      source: string;
+      verified: boolean;
+      verifiedAt: number | null;
+      lastCheckedAt?: number | null;
+      stale?: boolean;
+      sourceUrl?: string | null;
+      amountMinor?: number;
+      currency?: string;
+      period?: string;
+      freeTierLimit?: string | null;
+      [key: string]: unknown;
+    };
+    tags?: {
+      value: string | string[] | null;
+      source: string;
+      verified: boolean;
+      verifiedAt: number | null;
+      lastCheckedAt?: number | null;
+      stale?: boolean;
+      sourceUrl?: string | null;
+      amountMinor?: number;
+      currency?: string;
+      period?: string;
+      freeTierLimit?: string | null;
+      [key: string]: unknown;
+    };
+    summary?: {
       value: string | string[] | null;
       source: string;
       verified: boolean;
@@ -1367,6 +1424,62 @@ export interface ComparisonSnapshotCreateResponse {
         [key: string]: unknown;
       };
       price?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        lastCheckedAt?: number | null;
+        stale?: boolean;
+        sourceUrl?: string | null;
+        amountMinor?: number;
+        currency?: string;
+        period?: string;
+        freeTierLimit?: string | null;
+        [key: string]: unknown;
+      };
+      rank?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        lastCheckedAt?: number | null;
+        stale?: boolean;
+        sourceUrl?: string | null;
+        amountMinor?: number;
+        currency?: string;
+        period?: string;
+        freeTierLimit?: string | null;
+        [key: string]: unknown;
+      };
+      favorites?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        lastCheckedAt?: number | null;
+        stale?: boolean;
+        sourceUrl?: string | null;
+        amountMinor?: number;
+        currency?: string;
+        period?: string;
+        freeTierLimit?: string | null;
+        [key: string]: unknown;
+      };
+      tags?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        lastCheckedAt?: number | null;
+        stale?: boolean;
+        sourceUrl?: string | null;
+        amountMinor?: number;
+        currency?: string;
+        period?: string;
+        freeTierLimit?: string | null;
+        [key: string]: unknown;
+      };
+      summary?: {
         value: string | string[] | null;
         source: string;
         verified: boolean;
@@ -1613,6 +1726,62 @@ export interface ComparisonSnapshotListResponse {
         freeTierLimit?: string | null;
         [key: string]: unknown;
       };
+      rank?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        lastCheckedAt?: number | null;
+        stale?: boolean;
+        sourceUrl?: string | null;
+        amountMinor?: number;
+        currency?: string;
+        period?: string;
+        freeTierLimit?: string | null;
+        [key: string]: unknown;
+      };
+      favorites?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        lastCheckedAt?: number | null;
+        stale?: boolean;
+        sourceUrl?: string | null;
+        amountMinor?: number;
+        currency?: string;
+        period?: string;
+        freeTierLimit?: string | null;
+        [key: string]: unknown;
+      };
+      tags?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        lastCheckedAt?: number | null;
+        stale?: boolean;
+        sourceUrl?: string | null;
+        amountMinor?: number;
+        currency?: string;
+        period?: string;
+        freeTierLimit?: string | null;
+        [key: string]: unknown;
+      };
+      summary?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        lastCheckedAt?: number | null;
+        stale?: boolean;
+        sourceUrl?: string | null;
+        amountMinor?: number;
+        currency?: string;
+        period?: string;
+        freeTierLimit?: string | null;
+        [key: string]: unknown;
+      };
       [key: string]: unknown;
     })[];
     createdAt: number;
@@ -1702,6 +1871,38 @@ export interface ComparisonShareReadResponse {
         [key: string]: unknown;
       };
       price?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        stale?: boolean;
+        [key: string]: unknown;
+      };
+      rank?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        stale?: boolean;
+        [key: string]: unknown;
+      };
+      favorites?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        stale?: boolean;
+        [key: string]: unknown;
+      };
+      tags?: {
+        value: string | string[] | null;
+        source: string;
+        verified: boolean;
+        verifiedAt: number | null;
+        stale?: boolean;
+        [key: string]: unknown;
+      };
+      summary?: {
         value: string | string[] | null;
         source: string;
         verified: boolean;

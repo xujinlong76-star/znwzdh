@@ -422,6 +422,13 @@ export class Repository {
     return sitesRepo.getSitesByIds(this, ids);
   }
 
+  /** U-7 对比公开维度：站点在各自分类内的热度名次（见 sites.ts 口径）。 */
+  async categoryRanksForSites(
+    sites: readonly Pick<Site, "id" | "categoryId">[],
+  ): Promise<Map<string, { rank: number; total: number }>> {
+    return sitesRepo.categoryRanksForSites(this, sites);
+  }
+
   /** @internal repository/* 域函数使用 */
   selectSitesSql(): string {
     return sitesRepo.selectSitesSql(this);
@@ -1414,6 +1421,11 @@ async savedPluginEmbeddings(filter?: {
 /** 自 since 起各站点的收藏次数（siteId → 次数）。 */
   async favoriteCountsSince(since: number): Promise<Map<string, number>> {
     return behaviorRepo.favoriteCountsSince(this, since);
+  }
+
+  /** U-7 对比公开维度：若干站点的全站收藏量（只回计数聚合）。 */
+  async favoriteCountsBySiteIds(siteIds: string[]): Promise<Map<string, number>> {
+    return behaviorRepo.favoriteCountsBySiteIds(this, siteIds);
   }
 
 

@@ -17,7 +17,7 @@
  * currentXp / next.requiredXp。safeXp 防御微调已落地（负数兜底为 Lv.1 / 0%）。
  */
 import { describe, expect, it } from 'vitest'
-import { resolveLevelFromXp } from '@/pages/overview/overview.types'
+import { resolveLevelFromXp } from '@/components/overview/overview.types'
 
 describe('resolveLevelFromXp（16 级阶梯：Lv.2=60、Lv.3=180、满级 Lv.16=16000）', () => {
   it('Lv.1 起步边界：0 XP → Lv.1，下一级 2，剩余 60，进度 0', () => {

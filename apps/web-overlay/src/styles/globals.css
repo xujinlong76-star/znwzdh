@@ -46,8 +46,9 @@
 
 /* 其余源码目录（registry 为上游 shadcn 副本；lib/modular 是 lib 下被单独忽略的子目录）。 */
 @source '../{config,contexts,hooks,navsphere,services,styles,types,utils}/**/*.{js,ts,jsx,tsx,mdx}';
-/* pages（页面级组件目录，如概览页 src/pages/overview）：新增源码目录，须单独指到被忽略目录内部 */
-@source '../pages/**/*.{js,ts,jsx,tsx,mdx}';
+/* overview（概览页组件，原 src/pages/overview）：2026-12-06 移出 pages 目录——
+   src/pages 会被 Next 当作 Pages Router，组件文件无默认导出会让 next build 直接失败 */
+@source '../components/overview/**/*.{js,ts,jsx,tsx,mdx}';
 @source '../lib/modular/**/*.{js,ts,jsx,tsx,mdx}';
 /* lib 下其余被 .gitignore 忽略的子树：p2p（NavDrop 近场传输台账）、seo（SEO 规则与阈值）、
    server（服务端桥接）。父级通配会被剪枝，必须逐个指到被忽略目录内部。 */

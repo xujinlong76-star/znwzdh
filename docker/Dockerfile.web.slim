@@ -21,6 +21,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY scripts ./scripts
 COPY apps/web-overlay/package.json ./apps/web/package.json
 COPY packages/core/package.json ./packages/core/
+# 同 Dockerfile.web：@navhub/core 的 exports 直指 ./src/index.ts，源码须一并入镜像
+COPY packages/core/src ./packages/core/src
 RUN pnpm install --frozen-lockfile --filter "./apps/web"
 
 # ============================ 阶段 2：构建 ============================

@@ -898,6 +898,19 @@ export async function migrateSitesPatrolIndex(db: { dialect: string; sqlite?: an
 }
 
 /**
+ * 采集 host 串行部分唯一索引（P1-2 线A）：同 host 至多一条 running 任务。
+ * claim 的快速路径已跳过有 running 的 host，本索引兜底双副本竞态。
+ * 由版本化迁移 20261206_crawl_tasks_running_host_idx 调用（须在
+ * crawl_tasks 建表之后执行，不能进主 DDL 语句表）。
+ */
+export async function migrateCrawlTasksRunningHostIndex(db: { dialect: string; sqlite?: any; pg?: any }): Promise<void> {
+  await execSql(
+    db,
+    "CREATE UNIQUE INDEX IF NOT EXISTS crawl_tasks_running_host_idx ON crawl_tasks(host) WHERE status = 'running'",
+  );
+}
+
+/**
  * sub_category_id 索引（2026-11-27 性能审计 P0-3）。
  * dashboard 分类分布与插件占用检查的 OR 谓词 (category_id=? OR sub_category_id=?)
  * 因 sub_category_id 无索引而全表扫；新库由 schema.ts 建，存量库由本版本补建。

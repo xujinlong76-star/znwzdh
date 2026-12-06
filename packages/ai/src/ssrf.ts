@@ -747,6 +747,14 @@ export interface GuardedFetchResult {
   status: number;
   contentType: string | null;
   body: string;
+  /**
+   * 解码前的原始响应字节（与 body 同一截断口径）。
+   * body 是 UTF-8 有损解码，二进制载荷（如未带 Content-Encoding 的
+   * sitemap.xml.gz 文件体）经 body 往返会被替换符污染、无法还原；
+   * 需要按字节处理载荷的调用方（采集解析层）读这里。SSRF 校验与
+   * 截断语义与 body 完全一致，不构成第二条抓取路径。
+   */
+  bodyBytes: Uint8Array;
   truncated: boolean;
   /** 真正读进内存的响应体字节数（触发截断时等于上限，不是对端声称的总大小） */
   bytes: number;
@@ -1060,6 +1068,7 @@ async function runGuardedFetch(
       status: res.status,
       contentType: res.headers.get("content-type"),
       body: new TextDecoder("utf-8", { fatal: false }).decode(res.body),
+      bodyBytes: res.body,
       truncated: res.truncated,
       bytes: res.body.byteLength,
       redirects,

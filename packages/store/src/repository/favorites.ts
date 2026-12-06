@@ -10,6 +10,7 @@ import {
   rowToFolder,
 } from "./dialect.ts";
 import { chunkList, inPredicate } from "../sql-in.ts";
+import { clampOpTimestamp, fetchSyncPageRows, type SyncPageRequest } from "../sync-protocol.ts";
 
 /**
  * 收藏同步（M1）：批量 ops + 版本游标 + 墓碑软删。
@@ -67,6 +68,9 @@ export type FavoriteOp = {
 export interface FavoriteSyncSlice {
   items: FavoriteRecord[];
   version: number;
+  /** 3d 分页：true 表示还有下一页，续拉只认 nextCursor（version 此时只是本页进度） */
+  hasMore: boolean;
+  nextCursor: string | null;
 }
 
 // 列出某用户的全部未删除收藏（创建时间倒序）
@@ -289,19 +293,31 @@ export async function removeFavorite(repo: Repository, userId: string, siteId: s
   return changes > 0;
 }
 
-/** 增量拉取：updated_at > since 的行（含墓碑），version 为当前水位 */
+/**
+ * 增量拉取：updated_at > since 的行（含墓碑）。
+ * 不传 page = 旧协议全量返回、version 为全量水位；传 page 进入分页模式
+ * （limit + (updated_at,id) 复合游标，见 sync-protocol.ts 的兼容口径）。
+ */
 export async function listFavoritesSince(
   repo: Repository,
   userId: string,
   since: number,
+  page?: SyncPageRequest,
 ): Promise<FavoriteSyncSlice> {
-  const rows = await repo.raw(
-    "SELECT * FROM favorites WHERE user_id = ? AND updated_at > ? ORDER BY updated_at ASC",
-    [userId, since],
+  const { rows, meta, pageEndUpdatedAt } = await fetchSyncPageRows(
+    (sql, params) => repo.raw(sql, params),
+    "favorites",
+    userId,
+    since,
+    page,
   );
   const items = rows.map(rowToFavorite);
-  const version = await currentVersion(repo, userId, since);
-  return { items, version };
+  // 分页未拉完时 version 只报本页进度（末行 updated_at），不许客户端据此
+  // 推进持久游标跳过未拉页；末页/旧协议报全量水位。
+  const version = meta.hasMore
+    ? Math.max(pageEndUpdatedAt ?? since, since)
+    : await currentVersion(repo, userId, since);
+  return { items, version, hasMore: meta.hasMore, nextCursor: meta.nextCursor };
 }
 
 /** 轻量水位查询（B3 多端一致性轮询）：只取 MAX(updated_at)，不拉行 */
@@ -340,13 +356,18 @@ export async function applyFavoriteOps(
   repo: Repository,
   userId: string,
   ops: FavoriteOp[],
-): Promise<{ applied: number; version: number; skippedSiteIds: string[] }> {
+): Promise<{ applied: number; version: number; skippedSiteIds: string[]; clampedOps: number }> {
   return repo.withTransaction(async () => {
     let applied = 0;
+    let clampedOps = 0;
     const skippedSiteIds: string[] = [];
     const ownedFolders = await ownedFolderIds(repo, userId, ops.map((op) => op.folderId));
     for (const op of ops) {
-      const at = typeof op.at === "number" && Number.isFinite(op.at) ? Math.trunc(op.at) : Date.now();
+      // 3c：at 先钳进 [now−30d, now+5min] 再参与 LWW——未来 at 原样落库
+      // 会把该行 updated_at 顶到未来，永久拒绝真实后续 op（见 sync-protocol.ts）。
+      const clamped = clampOpTimestamp(op.at, Date.now());
+      if (clamped.clamped) clampedOps += 1;
+      const at = clamped.value;
       const row = (await repo.raw(
         "SELECT id, updated_at, deleted_at FROM favorites WHERE user_id = ? AND site_id = ? LIMIT 1",
         [userId, op.siteId],
@@ -418,7 +439,7 @@ export async function applyFavoriteOps(
     }
 
     const version = await currentVersion(repo, userId, 0);
-    return { applied, version, skippedSiteIds };
+    return { applied, version, skippedSiteIds, clampedOps };
   });
 }
 

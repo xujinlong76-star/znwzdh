@@ -2,6 +2,7 @@ import type { Repository } from "../repository.ts";
 import { randomUUID } from "node:crypto";
 import type { WatchCadence, WatchEntryRecord } from "./records.ts";
 import { parseWatchCadence, rowToWatchEntry, serializeWatchCadence } from "./dialect.ts";
+import { clampOpTimestamp, fetchSyncPageRows, type SyncPageRequest } from "../sync-protocol.ts";
 
 /**
  * 追剧清单同步：与收藏同步（M1）同一套协议 —— 批量 ops + 版本游标 + 墓碑软删。
@@ -37,6 +38,9 @@ export type WatchOp = {
 export interface WatchSyncSlice {
   items: WatchEntryRecord[];
   version: number;
+  /** 3d 分页：true 表示还有下一页，续拉只认 nextCursor（version 此时只是本页进度） */
+  hasMore: boolean;
+  nextCursor: string | null;
 }
 
 // 列某用户的追剧条目（未删除，创建时间倒序）
@@ -48,19 +52,30 @@ export async function listWatchEntries(repo: Repository, userId: string): Promis
   return rows.map(rowToWatchEntry);
 }
 
-/** 增量拉取：updated_at > since 的行（含墓碑），version 为当前水位 */
+/**
+ * 增量拉取：updated_at > since 的行（含墓碑）。
+ * 不传 page = 旧协议全量返回、version 为全量水位；传 page 进入分页模式
+ * （limit + (updated_at,id) 复合游标，见 sync-protocol.ts 的兼容口径）。
+ */
 export async function listWatchSince(
   repo: Repository,
   userId: string,
   since: number,
+  page?: SyncPageRequest,
 ): Promise<WatchSyncSlice> {
-  const rows = await repo.raw(
-    "SELECT * FROM watch_entries WHERE user_id = ? AND updated_at > ? ORDER BY updated_at ASC",
-    [userId, since],
+  const { rows, meta, pageEndUpdatedAt } = await fetchSyncPageRows(
+    (sql, params) => repo.raw(sql, params),
+    "watch_entries",
+    userId,
+    since,
+    page,
   );
   const items = rows.map(rowToWatchEntry);
-  const version = await currentVersion(repo, userId, since);
-  return { items, version };
+  // 分页未拉完时 version 只报本页进度，末页/旧协议报全量水位（同收藏口径）。
+  const version = meta.hasMore
+    ? Math.max(pageEndUpdatedAt ?? since, since)
+    : await currentVersion(repo, userId, since);
+  return { items, version, hasMore: meta.hasMore, nextCursor: meta.nextCursor };
 }
 
 /** 当前同步水位：MAX(updated_at)；空表 / 时钟回拨时退回 since，游标不后退 */
@@ -90,11 +105,29 @@ export async function applyWatchOps(
   repo: Repository,
   userId: string,
   ops: WatchOp[],
-): Promise<{ applied: number; version: number }> {
+): Promise<{ applied: number; version: number; clampedOps: number }> {
   return repo.withTransaction(async () => {
     let applied = 0;
+    let clampedOps = 0;
     for (const op of ops) {
-      const at = typeof op.at === "number" && Number.isFinite(op.at) ? Math.trunc(op.at) : Date.now();
+      // 3c：at / createdAt / lastProgressAt 先钳进 [now−30d, now+5min]
+      // 再落库——未来 at 会毒化 LWW 水位，未来 createdAt/lastProgressAt
+      // 会污染排序与「最近进度」展示（见 sync-protocol.ts）。
+      const now = Date.now();
+      const clampedAt = clampOpTimestamp(op.at, now);
+      const clampedCreated = clampOpTimestamp(op.createdAt, now);
+      // lastProgressAt 的 0/缺省是「未设进度」的既有哨兵，不当断言时间钳
+      const progressAsserted =
+        typeof op.lastProgressAt === "number" && Number.isFinite(op.lastProgressAt) && op.lastProgressAt > 0;
+      const clampedProgress = clampOpTimestamp(progressAsserted ? op.lastProgressAt : undefined, now);
+      if (clampedAt.clamped || clampedCreated.clamped || clampedProgress.clamped) clampedOps += 1;
+      const at = clampedAt.value;
+      // createdAt 缺省沿用 at；断言值钳后仍不得晚于本行 updated_at（at）
+      const createdAtClamped =
+        typeof op.createdAt === "number" && Number.isFinite(op.createdAt)
+          ? Math.min(clampedCreated.value, at)
+          : at;
+      const progressOr = (fallback: number): number => (progressAsserted ? clampedProgress.value : fallback);
       const row = (await repo.raw(
         "SELECT id, updated_at, deleted_at FROM watch_entries WHERE user_id = ? AND drama_key = ? LIMIT 1",
         [userId, op.key],
@@ -103,8 +136,7 @@ export async function applyWatchOps(
 
       if (!row) {
         if (op.op === "update") continue;
-        const createdAt =
-          typeof op.createdAt === "number" && Number.isFinite(op.createdAt) ? Math.trunc(op.createdAt) : at;
+        const createdAt = createdAtClamped;
         await repo.run(
           `INSERT INTO watch_entries
              (id, user_id, drama_key, title, platform_site_id, platform_title, play_url, icon,
@@ -125,7 +157,7 @@ export async function applyWatchOps(
             op.op === "add" ? serializeWatchCadence(op.cadence) : serializeWatchCadence(undefined),
             op.op === "add" && op.remind === false ? 0 : 1,
             op.op === "add" ? (op.dismissedOn ?? null) : null,
-            op.op === "add" ? Math.trunc(op.lastProgressAt ?? createdAt) || createdAt : createdAt,
+            op.op === "add" ? progressOr(createdAt) : createdAt,
             createdAt,
             at,
             op.op === "remove" ? at : null,
@@ -173,7 +205,7 @@ export async function applyWatchOps(
           serializeWatchCadence(op.cadence),
           op.remind === false ? 0 : 1,
           op.dismissedOn ?? null,
-          Math.trunc(op.lastProgressAt ?? at) || at,
+          progressOr(at),
         );
       } else {
         // update 是"局部补丁"语义：只改传入的字段，未传的保持原值
@@ -187,7 +219,7 @@ export async function applyWatchOps(
         if (op.cadence !== undefined) { sets.push("cadence = ?"); params.push(serializeWatchCadence(op.cadence)); }
         if (op.remind !== undefined) { sets.push("remind = ?"); params.push(op.remind === false ? 0 : 1); }
         if (op.dismissedOn !== undefined) { sets.push("dismissed_on = ?"); params.push(op.dismissedOn); }
-        if (op.lastProgressAt !== undefined) { sets.push("last_progress_at = ?"); params.push(Math.trunc(op.lastProgressAt) || 0); }
+        if (op.lastProgressAt !== undefined) { sets.push("last_progress_at = ?"); params.push(progressOr(0)); }
         // 补丁顺带复活墓碑行没有意义：update 命中已删行时保持墓碑（与收藏口径一致，
         // 收藏的 update 同样不清 deleted_at —— 复活只能走 add 全量覆盖）
       }
@@ -198,7 +230,7 @@ export async function applyWatchOps(
     }
 
     const version = await currentVersion(repo, userId, 0);
-    return { applied, version };
+    return { applied, version, clampedOps };
   });
 }
 

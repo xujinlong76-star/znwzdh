@@ -38,6 +38,15 @@ const readSrc = (rel: string): string | null => {
 }
 
 // next/link 在 node 测试环境没有 Next 运行时：替成直通 <a>，只保留 href/文案。
+vi.mock('next/cache', () => ({
+  // Cache Components 的 cacheLife/cacheTag 只在 Next 运行时可用；vitest 直调
+  // generateMetadata/服务端函数时无该运行时，桩为无操作（缓存分档不属本测试口径）
+  cacheLife: () => {},
+  cacheTag: () => {},
+  revalidateTag: () => {},
+  revalidatePath: () => {},
+  unstable_cache: (fn: (...args: unknown[]) => unknown) => fn,
+}))
 vi.mock('next/link', async () => {
   const React = await import('react')
   return {

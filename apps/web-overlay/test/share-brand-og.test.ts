@@ -18,6 +18,15 @@ import { fileURLToPath } from "node:url";
  *    所以缺 origin 时宁可不输出图，也不要一个指向本机的图。
  */
 
+vi.mock('next/cache', () => ({
+  // Cache Components 的 cacheLife/cacheTag 只在 Next 运行时可用；vitest 直调
+  // generateMetadata/服务端函数时无该运行时，桩为无操作（缓存分档不属本测试口径）
+  cacheLife: () => {},
+  cacheTag: () => {},
+  revalidateTag: () => {},
+  revalidatePath: () => {},
+  unstable_cache: (fn: (...args: unknown[]) => unknown) => fn,
+}))
 vi.mock("@/lib/github", () => ({
   // 不给真实实现：测试环境默认 STORAGE_ADAPTER=http，真读一次会打 :8787，
   // 中枢在不在会让 siteName 的取值随环境漂移。

@@ -425,10 +425,10 @@ export const NavigationToolbar = memo(function NavigationToolbar({
             // 移动端工具簇横滑（P0-6 宽度账）：7 钮 ×44 + 间距 = 320px，与品牌/搜索/展示钮
             // 同行必然顶出 366px 内容宽（实测 scrollWidth 504）。单行化靠簇内横滑兜底，
             // 菜单钮 order-first 恒在可视首位；sm 起恢复 shrink-0 右对齐不滚动。
-            'flex items-center justify-end max-sm:flex-nowrap max-sm:justify-start max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden sm:flex-wrap',
+            'flex w-full items-center justify-end max-sm:flex-wrap sm:flex-wrap',
           )}
         >
-          <div data-testid="toolbar-button-row" className="shrink-0 flex items-center gap-0.5 sm:gap-1.5">
+          <div data-testid="toolbar-button-row" className="flex w-full flex-wrap items-center justify-end gap-0.5 sm:w-auto sm:shrink-0 sm:gap-1.5">
             {/* 📅 效率三合一入口（今日中心 + 桌面小组件盒 + 极客微工具箱统一收纳） */}
             {onOpenTodayCenter ? (
               <Button

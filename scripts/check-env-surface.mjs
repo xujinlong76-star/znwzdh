@@ -16,15 +16,21 @@
  *   node scripts/check-env-surface.mjs            # 校验（默认）
  *   node scripts/check-env-surface.mjs --update  # 把当前差集写入基线（补齐文档后用）
  *   node scripts/check-env-surface.mjs --json    # 机器可读
+ *   node scripts/check-env-surface.mjs --root=<dir> --config=<path>
+ *        # 注入替代仓库根与清单（坏夹具自测用，缺省为真实仓库）
  * 退出码：0 通过；1 出现新未登记变量；2 清单/形状非法。
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync, statSync } from "node:fs";
 import { dirname, join, resolve, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const CFG = resolve(ROOT, "scripts/env-surface.json");
 const argv = process.argv.slice(2);
+const flagEq = (name) => {
+  const a = argv.find((x) => x.startsWith(`${name}=`));
+  return a ? a.slice(name.length + 1) : undefined;
+};
+const ROOT = resolve(flagEq("--root") ?? resolve(dirname(fileURLToPath(import.meta.url)), ".."));
+const CFG = resolve(ROOT, flagEq("--config") ?? "scripts/env-surface.json");
 const NL = String.fromCharCode(10);
 const P = "[env-surface] ";
 

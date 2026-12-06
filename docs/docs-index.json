@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-05T14:04:24.690Z",
+  "generatedAt": "2026-12-06T13:32:11.154Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 165,
+    "docsMdDisk": 171,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
     "deliverablesMdReports": 20,
-    "scriptsCheckMjs": 57
+    "scriptsCheckMjs": 58
   },
   "notes": [
     "任务书给的 docs/ 87 份 = git 已跟踪口径（GIT_TRACKED_DOCS 常量，2026-11-06 git ls-files 实测）；本索引以磁盘全量为登记口径，逐份标注 tracked，不伪造 87。",
@@ -92,6 +92,12 @@
       "status": "current"
     },
     {
+      "path": "CATEGORY-AUDIT-2026-12-02.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "CI-BRANCH-PROTECTION.md",
       "tracked": true,
       "source": "git-tracked",
@@ -167,6 +173,24 @@
       "path": "GUI-TEST-REPORT-2026-10-27.md",
       "tracked": true,
       "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "ICON-DEEPDIVE-2026-12-02.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "ICON-DEEPDIVE3-2026-12-03.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "ICON-REPO-SYNC-2026-12-03.md",
+      "tracked": false,
+      "source": "disk-extra",
       "status": "historical"
     },
     {
@@ -249,6 +273,18 @@
     },
     {
       "path": "SILENT-CATCH-API-2026-11-15.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "SITE-CATEGORY-TREE-2026-12-02.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "SITE-DATA-QUALITY-2026-12-02.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -1210,8 +1246,12 @@
         "purpose": "健康探测覆盖与新鲜度 SLO（只读）：已探测样本中超 7×24h 比例 ≤5%、单类目未探测占比 ≤20%"
       },
       {
-        "file": "check-icons.mjs",
-        "purpose": "站点 favicon 外链抽查：拉取若干站点首页并打印 <link rel=icon> 供人工核对（非门禁，无退出码判定）"
+        "file": "check-icon-coverage.mjs",
+        "purpose": "图标覆盖门禁：种子数据（navigation.json + seed-data.json）每站必须有可用图标，无图标站逐站登记待取队列且总数只降不升，本地引用悬空直接判红（替代原 check-icons 人工探针）"
+      },
+      {
+        "file": "probe-site-icons.mjs",
+        "purpose": "站点 favicon 外链抽查探针：拉取若干站点首页并打印 <link rel=icon> 供人工核对（非门禁，无退出码判定；原 check-icons.mjs，2026-12-03 改名防误认）"
       },
       {
         "file": "check-navigation-health.mjs",

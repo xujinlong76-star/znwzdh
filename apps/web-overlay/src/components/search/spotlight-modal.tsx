@@ -57,14 +57,11 @@ import {
   PlusCircle,
   Radar,
 } from 'lucide-react'
-import type { NavigationSubItem } from '@/types/navigation'
-import { formatDuration } from '@/lib/video-format'
 import { preferredScrollBehavior } from '@/lib/motion'
 import { Input } from '@/registry/new-york/ui/input'
 import { Button } from '@/registry/new-york/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useOverlayBehavior } from '@/components/ui/overlay'
-import { SiteFavicon } from '@/components/site-favicon'
 import {
   useExternalLinkTarget,
   useSpotlightShortcutMode,
@@ -74,43 +71,25 @@ import {
 } from '@/lib/user-preferences'
 import { externalSearchEngineName, externalSearchUrl } from '@/lib/user-settings'
 import { toast } from 'sonner'
-import {
-  searchSites,
-  searchPlugins,
-  reportClick,
-  fetchSearchHistoryPage,
-  deleteSearchHistoryItem,
-  clearCloudSearchHistory,
-  healSiteWayback,
-  type HubSearchHit,
-  type HubSearchResult,
-  type HubPluginSearchResponse,
-} from '@/lib/navhub-api'
-import {
-  clearSearchHistorySnapshot,
-  removeRecentSearchItem,
-  toRecentSearchItems,
-  type RecentSearchItem,
-} from '@/lib/recent-search'
+import { reportClick, type HubSearchHit } from '@/lib/navhub-api'
+import type { RecentSearchItem } from '@/lib/recent-search'
 import { getIdentity } from '@/lib/identity'
 import { openCopilot } from '@/lib/ai-entry'
 import { submitPrefillHref } from '@/lib/submit-prefill'
 import { WantedActions } from '@/components/search/wanted-actions'
-import { searchChannelStatus } from '@/lib/search-degrade'
 import { searchHref } from '@/lib/search-page'
-import { rankSearchHits } from '@/lib/search-rerank'
 import { resolveSimilarModeInput } from '@/lib/search-discovery-intent'
 import { getModifierKey } from '@/lib/platform'
 import { isSafeHttpUrl, safeHref, safeWindowOpen } from '@/lib/safe-url'
-import { recordOfflineVisit, readOfflineVisits, type RecentVisit } from '@/lib/offline-recent'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import { copyFailureToast, copyText } from '@/lib/clipboard'
-import { AlgorithmHudBadge } from '../algorithm-hud-badge'
 import { useFavorites } from '@/hooks/useFavorites'
-import {
-  matchQuicklinkCommand,
-  quicklinkFromFavorite,
-  type QuicklinkEntry,
-} from '@/lib/quicklinks'
+import { useUnifiedOmnibar } from '@/hooks/use-unified-omnibar'
+import { filterOmniCommands } from '@/lib/search/omni-command-router'
+import { OmnibarIntentCards, buildSpotlightSystemCommands } from '@/components/search/omnibar-extensions'
+import { SpotlightResults } from '@/components/search/spotlight-results'
+import { matchPaletteTools } from '@/lib/palette-actions'
+import { useUserPreferences } from '@/lib/user-preferences'
 
 // 这些是 Spotlight 的「按需面板」，只在对应快捷键/指令被激活时才需要。
 // 静态 import 会把它们全部塞进全局首屏 chunk（Spotlight 挂在 Providers 上），
@@ -137,22 +116,6 @@ const P2PAirDropModal = dynamic(
   { ssr: false }
 )
 
-const CHANNEL_BADGES: Record<string, { label: string; className: string }> = {
-  exact: { label: '精确', className: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30' },
-  fts: { label: '全文', className: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
-  pinyin: { label: '拼音', className: 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/30' },
-  semantic: { label: '语义', className: 'bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/30' },
-  personal: { label: '个性化', className: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/30' },
-}
-
-interface CommandAction {
-  id: string
-  title: string
-  description: string
-  icon: typeof Zap
-  category: string
-  handler: () => void
-}
 
 /**
  * 超级搜索弹窗（超级控制台）：全局搜索与系统指令入口；Ctrl/⌘+K 聚焦顶栏搜索框，Ctrl/⌘+Shift+K 或 / 呼出。
@@ -169,25 +132,51 @@ export function SpotlightModal({
 } = {}) {
   const router = useRouter()
   const [open, setOpen] = useState(initialOpen)
-  const [query, setQuery] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [hits, setHits] = useState<HubSearchHit[]>([])
-  const [didYouMean, setDidYouMean] = useState<string | null>(null)
-  /** 自动查询纠正（有值时替掉 didYouMean 块，两者二选一） */
-  const [correction, setCorrection] = useState<HubSearchResult['correction'] | null>(null)
-  /** 「不是这个？搜原来的」回退：记下要以 nocorrect 重查的原查询词 */
-  const [nocorrectQuery, setNocorrectQuery] = useState<string | null>(null)
-  const [suggestions, setSuggestions] = useState<string[]>([])
-  const [pluginHits, setPluginHits] = useState<HubPluginSearchResponse | null>(null)
-  const [videoHits, setVideoHits] = useState<NavigationSubItem[]>([])
-  const [totalVideoCount, setTotalVideoCount] = useState<number>(0)
-  const [recentQueries, setRecentQueries] = useState<RecentSearchItem[]>([])
-  const [recentVisits, setRecentVisits] = useState<RecentVisit[]>([])
-  /** 清空最近搜索的两步确认是否已 armed（同 /me/history「清空全部」→「确认清空全部」） */
-  const [confirmClearRecent, setConfirmClearRecent] = useState(false)
-  const [selectedIndex, setSelectedIndex] = useState(0)
+  const identity = useMemo(() => getIdentity(), [])
+  const favorites = useFavorites()
+  /* 检索状态机走共享无头引擎（useUnifiedOmnibar）：防抖/取消/召回/
+     降级/历史/MRU/quicklink/键盘选择与内联面板同一份实现，本壳只留
+     呈现与专属扩展（Wayback 自愈、极客工具、系统指令与按需弹窗）。 */
+  const omni = useUnifiedOmnibar({
+    identity,
+    siteLimit: 8,
+    pluginLimit: 3,
+    includeVideos: true,
+    debounceMs: 180,
+    active: open,
+    recentVisitsLimit: 6,
+    initialSelection: 0,
+    favoriteItems: favorites.items,
+    onToast: (t) => {
+      if (t.variant === 'destructive') toast.error(t.title, { description: t.description })
+      else toast.success(t.title)
+    },
+  })
+  const {
+    query,
+    setQuery,
+    loading,
+    hits,
+    pluginHits,
+    videoHits,
+    totalVideoCount,
+    suggestions,
+    sitesUnavailable,
+    semanticUnavailable,
+    pluginFailed: pluginUnavailable,
+    pluginSemanticFallback,
+    recent: recentQueries,
+    recentVisits,
+    confirmClearRecent,
+    selectedIndex,
+    setSelectedIndex,
+    nocorrectQuery,
+    setNocorrectQuery,
+    rankedHits,
+  } = omni
+  const didYouMean = omni.didYouMean ?? null
+  const correction = omni.correction ?? null
   const [copiedId, setCopiedId] = useState<string | null>(null)
-  const [healingId, setHealingId] = useState<string | null>(null)
   const [healthAuditOpen, setHealthAuditOpen] = useState(false)
   const [starMapOpen, setStarMapOpen] = useState(false)
   const [airdropOpen, setAirdropOpen] = useState(false)
@@ -196,25 +185,14 @@ export function SpotlightModal({
   const [modKey, setModKey] = useState<string>('⌘')
   const shortcutMode = useSpotlightShortcutMode()
   const searchEngine = useUserPreference('defaultSearchEngine')
-  /** 站点召回通道是否失败（区别于「真的没有结果」） */
-  const [sitesUnavailable, setSitesUnavailable] = useState(false)
-  /** 站点语义未就绪：当前召回是关键词 / 拼音 / 全文混合 */
-  const [semanticUnavailable, setSemanticUnavailable] = useState(false)
-  /** 插件召回通道请求失败（与「插件市场没有匹配」区分） */
-  const [pluginUnavailable, setPluginUnavailable] = useState(false)
-  /** 插件语义未就绪：结果是关键词回退给出的 */
-  const [pluginSemanticFallback, setPluginSemanticFallback] = useState(false)
-  /** 重试令牌：只给「再问一次同一个词」用，不改查询文本 */
-  const [searchNonce, setSearchNonce] = useState(0)
+  const preferences = useUserPreferences()
+  const matchedTools = useMemo(() => matchPaletteTools(query), [query])
   useEffect(() => {
     setModKey(getModifierKey())
   }, [])
 
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
-  const abortRef = useRef<AbortController | null>(null)
-  const identity = useMemo(() => getIdentity(), [])
-  const favorites = useFavorites()
 
   /**
    * 浮层行为走公共原语：Esc、点遮罩、锁背景滚动、焦点圈养与还原、role=dialog。
@@ -317,577 +295,57 @@ export function SpotlightModal({
     }
   }, [shortcutMode])
 
-  /* P3-13：最近搜索单条删除 + 一键清空（U-37②，与 SearchPalette 同款接线）。
-     删除按服务端 id，不按查询词过滤；失败时列表不动 + toast。
-     清空是显式两步确认，成功后删本机快照键，否则下次降级加载会把
-     已清空的历史「复活」（R4）。 */
-  const handleDeleteRecent = useCallback(
-    async (item: RecentSearchItem) => {
-      const ok = await deleteSearchHistoryItem(identity, item.id)
-      if (!ok) {
-        toast.error('删除失败', { description: '云端暂不可用，请稍后重试' })
-        return
-      }
-      setRecentQueries((prev) => removeRecentSearchItem(prev, item.id))
-    },
-    [identity],
-  )
+  /* 最近搜索删除/清空与历史加载走引擎（P3-13 口径：删除按服务端 id、
+     失败列表不动 + toast；清空两步确认 + 删本机快照防复活）。 */
+  const handleDeleteRecent = omni.deleteRecent
+  const handleClearRecent = omni.clearRecent
 
-  const handleClearRecent = useCallback(async () => {
-    if (recentQueries.length === 0) return
-    if (!confirmClearRecent) {
-      setConfirmClearRecent(true)
-      return
-    }
-    setConfirmClearRecent(false)
-    const ok = await clearCloudSearchHistory(identity)
-    if (!ok) {
-      toast.error('清空失败', { description: '云端暂不可用，请稍后重试' })
-      return
-    }
-    setRecentQueries([])
-    clearSearchHistorySnapshot()
-    toast.success('搜索历史已清空')
-  }, [identity, recentQueries.length, confirmClearRecent])
-
-  // 2. 加载历史记录与最近常去站点（初始焦点由 useOverlayBehavior 的 initialFocusRef 交接）
+  // 关闭时清查询与选择（结果清理由引擎随空查询完成；初始焦点由
+  // useOverlayBehavior 的 initialFocusRef 交接）
   useEffect(() => {
-    if (open) {
-      setConfirmClearRecent(false)
-      readOfflineVisits(6)
-        .then((visits) => {
-          if (Array.isArray(visits)) setRecentVisits(visits)
-        })
-        .catch(() => {
-          // 容错降级：本地最近访问读取失败保持空数组
-        })
-
-      fetchSearchHistoryPage(identity, { limit: 8 })
-        .then((page) => {
-          if (Array.isArray(page.items)) setRecentQueries(toRecentSearchItems(page.items))
-        })
-        .catch(() => {
-          // 最近搜索只是锦上添花：拉取失败当作没有历史，不打断搜索主流程
-        })
-    } else {
+    if (!open) {
       setQuery('')
-      setHits([])
-      setPluginHits(null)
-      setVideoHits([])
-      setTotalVideoCount(0)
       setSelectedIndex(0)
     }
-  }, [open, identity])
+  }, [open, setQuery, setSelectedIndex])
 
-  // 3. 判断当前模式
-  const isCommandMode = query.startsWith('>')
-  const isAiMode = query.startsWith('?') || query.toLowerCase().startsWith('ai ')
-  const cleanCmd = isCommandMode ? query.slice(1).trim().toLowerCase() : ''
-  const cleanAiPrompt = isAiMode ? query.replace(/^[?]|ai\s+/i, '').trim() : ''
-
-  const GEEK_TOOL_PREFIXES = ['b64', 'base64', 'jwt', 'time', 'timestamp', 'uuid', 'hash', 'sha256', 'json', 'url']
-  const cleanCmdHead = cleanCmd.split(' ')[0]
-  const isGeekToolActive = isCommandMode && GEEK_TOOL_PREFIXES.includes(cleanCmdHead)
-
-  /**
-   * 参数化快捷链接：收藏上挂了模板的条目即 quicklink（模板非法的不进）。
-   * 只在默认检索模式接线：指令（`>`）/ AI（`?`）模式的查询不会命中
-   * 前缀正则，算出来也是 null，这里再卡一次模式，双重保险。
-   * 命中时 quicklink 行占导航位 0（仅代入成功时进列表），站点 / 视频 /
-   * 插件行整体后移一位（见 quicklinkOffset 与 handleSelectCurrent）。
-   */
-  const quicklinkEntries = useMemo(
-    () =>
-      favorites.items
-        .map((fav) => quicklinkFromFavorite(fav))
-        .filter((e): e is QuicklinkEntry => e !== null),
-    [favorites.items],
-  )
-  const quicklinkMatch = useMemo(
-    () => matchQuicklinkCommand(query, quicklinkEntries),
-    [query, quicklinkEntries],
-  )
-  const quicklinkActive = !isCommandMode && !isAiMode && quicklinkMatch.kind === 'hit'
-  const quicklinkOffset = quicklinkActive && quicklinkMatch.kind === 'hit' && quicklinkMatch.url ? 1 : 0
+  // 模式解析与 quicklink 状态走共享路由层（omni-command-router）：
+  // `>` 指令 / `?`·`ai ` AI / 默认检索；quicklink 只在检索模式激活，
+  // 命中时占导航位 0，站点/视频/插件行整体后移一位。
+  const { isCommandMode, isAiMode, cleanCmd, cleanAiPrompt } = omni.mode
+  const isGeekToolActive = omni.mode.geekTool !== null
+  const quicklinkMatch = omni.quicklink.match
+  const quicklinkActive = omni.quicklink.active
+  const quicklinkOffset = omni.quicklink.offset
 
   // 4. 指令模式内置动作列表
-  const systemCommands: CommandAction[] = useMemo(() => [
-    {
-      id: 'cmd-audit',
-      title: '全站健康自治巡检与无感自愈 (Autonomous Health)',
-      description: '扫描死链与 301 重定向，调取 Wayback 快照并推荐同生态平替',
-      icon: HeartPulse,
-      category: '智能自愈',
-      handler: () => {
-        setOpen(false)
-        setHealthAuditOpen(true)
-      },
-    },
-    {
-      id: 'cmd-tool-b64',
-      title: '> b64 (Base64 极速编解码)',
-      description: '本地纯前端 UTF-8 安全 Base64 编码与解码',
-      icon: Code2,
-      category: '极客微工具',
-      handler: () => {
-        setQuery('> b64 ')
-      },
-    },
-    {
-      id: 'cmd-tool-jwt',
-      title: '> jwt (JWT 验签与声明解析)',
-      description: '秒级解析 Header/Payload JSON 并计算过期时间',
-      icon: KeyRound,
-      category: '极客微工具',
-      handler: () => {
-        setQuery('> jwt ')
-      },
-    },
-    {
-      id: 'cmd-tool-time',
-      title: '> time (Unix 时间戳与日期换算)',
-      description: '毫秒级/秒级时间戳、本地时间与相对时间双向转换',
-      icon: Clock,
-      category: '极客微工具',
-      handler: () => {
-        setQuery('> time now')
-      },
-    },
-    {
-      id: 'cmd-tool-uuid',
-      title: '> uuid (UUID v4 随机生成器)',
-      description: '批量生成标准安全 RFC4122 v4 UUID',
-      icon: Fingerprint,
-      category: '极客微工具',
-      handler: () => {
-        setQuery('> uuid 1')
-      },
-    },
-    {
-      id: 'cmd-tool-hash',
-      title: '> hash (WebCrypto 哈希计算)',
-      description: '本地计算 SHA-256、SHA-1 与 SHA-512 摘要',
-      icon: Hash,
-      category: '极客微工具',
-      handler: () => {
-        setQuery('> hash ')
-      },
-    },
-    {
-      id: 'cmd-tool-json',
-      title: '> json (JSON 格式化与校验)',
-      description: '实时语法校验、结构美化与单行压缩',
-      icon: FileJson,
-      category: '极客微工具',
-      handler: () => {
-        setQuery('> json ')
-      },
-    },
-    {
-      id: 'cmd-tool-url',
-      title: '> url (URL Component 编解码)',
-      description: 'encodeURIComponent 与 decodeURIComponent 双向转换',
-      icon: Link2,
-      category: '极客微工具',
-      handler: () => {
-        setQuery('> url ')
-      },
-    },
-    {
-      id: 'cmd-canvas',
-      title: '工作台画布 (Modular Canvas)',
-      description: '跳转至拖拽式模块化生产力看板',
-      icon: LayoutGrid,
-      category: '页面直达',
-      handler: () => {
-        setOpen(false)
-        router.push('/custom')
-      },
-    },
-    {
-      id: 'cmd-copilot',
-      title: 'AI Web Copilot 智能助手',
-      description: `呼出右下角全局 AI 生产力浮窗抽屉 (${modKey}+J)`,
-      icon: Bot,
-      category: 'AI 交互',
-      handler: () => {
-        setOpen(false)
-        openCopilot({ source: 'spotlight' })
-      },
-    },
-    {
-      id: 'cmd-ask',
-      title: '问问我的收藏',
-      description: '在自己的收藏里带引用问答，找不到就老实说不知道',
-      icon: MessageCircleQuestion,
-      category: 'AI 交互',
-      handler: () => {
-        setOpen(false)
-        router.push('/ask')
-      },
-    },
-    {
-      id: 'cmd-similar',
-      title: '相似网站发现雷达 (SimilarSites)',
-      description: '输入任意网址/域名秒查 5 维相似平替与 VS 横评',
-      icon: Radar,
-      category: '页面直达',
-      handler: () => {
-        setOpen(false)
-        router.push('/similar')
-      },
-    },
-    {
-      id: 'cmd-marketplace',
-      title: '插件生态市场 (Marketplace)',
-      description: '发现并安装主题、网址包、搜索引擎与微组件',
-      icon: Store,
-      category: '页面直达',
-      handler: () => {
-        setOpen(false)
-        router.push('/marketplace')
-      },
-    },
-    {
-      id: 'cmd-admin',
-      title: '系统管理中心 (Admin Console)',
-      description: '站点审校、模型配置、Token 遥测大盘与安全凭据',
-      icon: ShieldCheck,
-      category: '管理面',
-      handler: () => {
-        setOpen(false)
-        router.push('/admin')
-      },
-    },
-    {
-      id: 'cmd-theme-dark',
-      title: '切换为深色模式 (Dark Theme)',
-      description: '一键将界面色彩方案设为深色暗夜',
-      icon: Palette,
-      category: '界面外观',
-      handler: () => {
-        document.documentElement.classList.add('dark')
-        toast.success('已切换为深色暗夜模式')
-        setOpen(false)
-      },
-    },
-    {
-      id: 'cmd-theme-light',
-      title: '切换为浅色模式 (Light Theme)',
-      description: '一键将界面色彩方案设为清新明亮',
-      icon: Palette,
-      category: '界面外观',
-      handler: () => {
-        document.documentElement.classList.remove('dark')
-        toast.success('已切换为浅色明亮模式')
-        setOpen(false)
-      },
-    },
-    {
-      id: 'cmd-backup',
-      title: '快速备份与数据导出 (Export Backup)',
-      description: '导出全量导航站点与自定义布局为 JSON 快照',
-      icon: Download,
-      category: '数据安全',
-      handler: () => {
-        setOpen(false)
-        window.open('/api/navigation/export', '_blank', 'noopener,noreferrer')
-        toast.success('已触发系统快照导出备份')
-      },
-    },
-    {
-      id: 'cmd-graph',
-      title: '全景 2D 知识星图与拓扑演进中枢 (Star Map)',
-      description: '可视化全站星系拓扑、技术演进最短寻路与关联边探测',
-      icon: Compass,
-      category: '知识网络',
-      handler: () => {
-        setOpen(false)
-        setStarMapOpen(true)
-      },
-    },
-    {
-      id: 'cmd-dedup',
-      title: '全站跨分类雷同站点查重审计 (Duplicate Sites)',
-      description: '智能扫描高重合度站点并提供标签融合与冗余清洗建议',
-      icon: Layers,
-      category: '质量巡检',
-      handler: () => {
-        setOpen(false)
-        setStarMapOpen(true)
-      },
-    },
-    {
-      id: 'cmd-airdrop',
-      title: 'NavDrop 跨标签页快传 (Local First)',
-      description: '在同一浏览器的标签页之间直连书签、主题与工作台排版；跨设备请改用导出备份',
-      icon: Radio,
-      category: '本地协同',
-      handler: () => {
-        setOpen(false)
-        setAirdropOpen(true)
-      },
-    },
-    {
-      id: 'cmd-category',
-      title: '全站分类总览与即时检索 (Category Index)',
-      description: '全量层级分类目录树、存活站点数统计与 0-RTT 即时类目定位',
-      icon: LayoutGrid,
-      category: '页面直达',
-      handler: () => {
-        setOpen(false)
-        router.push('/category')
-      },
-    },
-    {
-      id: 'cmd-submit',
-      title: '投稿新站点与收录申请 (Submit New Site)',
-      description: '提交优质开发工具、开源项目或官方技术文档至中枢审核',
-      icon: PlusCircle,
-      category: '生态贡献',
-      handler: () => {
-        setOpen(false)
-        router.push('/submit')
-      },
-    },
-    {
-      id: 'cmd-videos',
-      title: '精选技术视频库 (Video Hub)',
-      description: '全屏技术视频聚合看板与分类索引（精选高保鲜课程）',
-      icon: Video,
-      category: '页面直达',
-      handler: () => {
-        setOpen(false)
-        router.push('/videos')
-      },
-    },
-    {
-      id: 'cmd-hot',
-      title: '今日热榜与全站风向标 (Trending & Hot Sites)',
-      description: '查看全站访问热度榜与最新收录站点排行榜',
-      icon: Flame,
-      category: '页面直达',
-      handler: () => {
-        setOpen(false)
-        router.push('/hot')
-      },
-    },
-    {
-      id: 'cmd-collections',
-      title: '精选合集与路线图 (Curated Collections & Roadmaps)',
-      description: '浏览按技术领域与成长阶段策划的深度主题合集',
-      icon: Layers,
-      category: '页面直达',
-      handler: () => {
-        setOpen(false)
-        router.push('/collections')
-      },
-    },
-    {
-      id: 'cmd-tags',
-      title: '技术标签全景知识库 (Tags Index)',
-      description: '探索全站技术栈标签分布、分类交叉与标签云',
-      icon: Tag,
-      category: '知识网络',
-      handler: () => {
-        setOpen(false)
-        router.push('/tags')
-      },
-    },
-    {
-      id: 'cmd-sites',
-      title: '站点收录总库与目录 (Sites Catalog)',
-      description: '全量分页浏览全站已收录的优质站点与工具索引',
-      icon: Compass,
-      category: '页面直达',
-      handler: () => {
-        setOpen(false)
-        router.push('/sites')
-      },
-    },
-    {
-      id: 'cmd-favorites',
-      title: '我的收藏夹与本地金库 (My Favorites & Vault)',
-      description: '管理私人专属收藏、分类文件夹与本地离线金库',
-      icon: Star,
-      category: '个人中心',
-      handler: () => {
-        setOpen(false)
-        router.push('/favorites')
-      },
-    },
-    {
-      id: 'cmd-admin-videos',
-      title: '视频采集管理 (Video Harvester & Operations)',
-      description: '多平台视频自动采集策略、保鲜度评分与生命周期轮换治理',
-      icon: Video,
-      category: '管理面',
-      handler: () => {
-        setOpen(false)
-        router.push('/admin/videos')
-      },
-    },
-    {
-      id: 'cmd-import',
-      title: '书签导入与解析 (Import Bookmarks)',
-      description: '从 Chrome、Edge 或 HTML 书签文件批量导入并智能分类',
-      icon: Download,
-      category: '数据管理',
-      handler: () => {
-        setOpen(false)
-        router.push('/import')
-      },
-    },
-    {
-      id: 'cmd-user-center',
-      title: '个人中心与偏好设置 (Account & Preferences)',
-      description: '查看收藏、快捷键偏好、搜索引擎绑定与会话安全设置',
-      icon: Settings,
-      category: '系统设置',
-      handler: () => {
-        setOpen(false)
-        router.push('/me')
-      },
-    },
-    {
-      id: 'cmd-fluid',
-      title: '动态流光毛玻璃背景切换 (Toggle Fluid Glass)',
-      description: '开启或关闭极致平滑的流体渐变磨砂画布壁纸背景',
-      icon: Sparkles,
-      category: '界面外观',
-      handler: () => {
-        window.dispatchEvent(new CustomEvent('toggle-fluid-glass'))
-        let isNow = false
-        try {
-          isNow = localStorage.getItem('navhub_fluid_glass_enabled') === 'true'
-        } catch {
-          // 存储访问受限
-        }
-        toast.success(isNow ? '已开启动态流光毛玻璃背景' : '已关闭流光背景')
-        setOpen(false)
-      },
-    },
-    {
-      id: 'cmd-scroll-top',
-      title: '回到页面顶部 (Back to Top)',
-      description: '平滑滚动回页面顶部（替代已移除的底部悬浮快捷导航回顶键）',
-      icon: ArrowUp,
-      category: '页面导航',
-      handler: () => {
-        setOpen(false)
-        window.scrollTo({ top: 0, behavior: preferredScrollBehavior() })
-      },
-    },
-  ], [router, modKey])
+  const systemCommands = useMemo(
+    () =>
+      buildSpotlightSystemCommands({
+        close: () => setOpen(false),
+        setQuery,
+        navigate: (href) => router.push(href),
+        openHealthAudit: () => setHealthAuditOpen(true),
+        openStarMap: () => setStarMapOpen(true),
+        openAirdrop: () => setAirdropOpen(true),
+        toastSuccess: (title) => toast.success(title),
+      }),
+    [router, setQuery],
+  )
 
-  // 过滤当前指令
-  const filteredCommands = useMemo(() => {
-    if (!cleanCmd) return systemCommands
-    return systemCommands.filter(
-      (c) =>
-        c.title.toLowerCase().includes(cleanCmd) ||
-        c.description.toLowerCase().includes(cleanCmd) ||
-        c.id.includes(cleanCmd)
-    )
-  }, [cleanCmd, systemCommands])
-
-  // 5. 检索执行（防抖 180ms + 中断信号）
-  useEffect(() => {
-    if (isCommandMode || isAiMode) {
-      setHits([])
-      setPluginHits(null)
-      setVideoHits([])
-      setTotalVideoCount(0)
-      setLoading(false)
-      return
-    }
-
-    const trimmed = query.trim()
-    if (!trimmed) {
-      setHits([])
-      setPluginHits(null)
-      setVideoHits([])
-      setTotalVideoCount(0)
-      setDidYouMean(null)
-      setCorrection(null)
-      setSuggestions([])
-      setSitesUnavailable(false)
-      setSemanticUnavailable(false)
-      setPluginUnavailable(false)
-      setPluginSemanticFallback(false)
-      setLoading(false)
-      return
-    }
-
-    if (abortRef.current) abortRef.current.abort()
-    const ac = new AbortController()
-    abortRef.current = ac
-
-    setLoading(true)
-    const timer = setTimeout(() => {
-      let siteSearchFailed = false
-      let pluginSearchFailed = false
-      Promise.all([
-        searchSites({ q: trimmed, limit: 8, identity, nocorrect: nocorrectQuery !== null && nocorrectQuery === trimmed }, ac.signal).catch(() => {
-          // 站点召回失败必须留痕：以前直接当成「这一路没有结果」，
-          // 于是检索服务挂掉时用户看到的是「未找到相关站点」——谎报。
-          siteSearchFailed = true
-          return null
-        }),
-        // onDegraded 标记请求真的没到中枢：响应体里的 degraded 还可能是服务端关键词回退
-        searchPlugins({ q: trimmed, limit: 3 }, () => {
-          pluginSearchFailed = true
-        }, ac.signal).catch(() => {
-          pluginSearchFailed = true
-          return null
-        }),
-        fetch(`/api/videos?q=${encodeURIComponent(trimmed)}&limit=3&compact=1`, { signal: ac.signal })
-          .then((res) => (res.ok ? res.json() : null))
-          .catch(() => {
-            /* 视频检索异常降级为 null，不阻塞站点与插件主检索流程 */
-            return null
-          }),
-      ]).then(([sitesRes, pluginsRes, videosRes]) => {
-        if (!ac.signal.aborted) {
-          setHits(sitesRes?.hits ?? [])
-          setDidYouMean(sitesRes?.didYouMean ?? null)
-          setCorrection(sitesRes?.correction ?? null)
-          setSuggestions(sitesRes?.suggestions ?? [])
-          setPluginHits(pluginsRes)
-          const vList = (videosRes?.videos || []) as NavigationSubItem[]
-          setVideoHits(vList)
-          setTotalVideoCount(typeof videosRes?.total === 'number' ? videosRes.total : vList.length)
-          // navhub-api 失败时返回 degraded 兜底值而不抛错，只监听 catch 会谎报「没有结果」
-          const status = searchChannelStatus({
-            sites: sitesRes,
-            sitesFailed: siteSearchFailed,
-            plugins: pluginsRes,
-            pluginsFailed: pluginSearchFailed,
-          })
-          setSitesUnavailable(status.sitesUnavailable)
-          setSemanticUnavailable(status.semanticUnavailable)
-          setPluginUnavailable(status.pluginUnavailable)
-          setPluginSemanticFallback(status.pluginSemanticFallback)
-          setLoading(false)
-          setSelectedIndex(0)
-        }
-      })
-    }, 180)
-
-    return () => {
-      clearTimeout(timer)
-      ac.abort()
-    }
-  }, [query, isCommandMode, isAiMode, identity, searchNonce, nocorrectQuery])
+  const filteredCommands = useMemo(
+    () => filterOmniCommands(systemCommands, cleanCmd),
+    [cleanCmd, systemCommands],
+  )
 
   // 快捷采纳拼写纠错或推荐词
-  const handleApplySuggestion = useCallback((newQuery: string) => {
-    setQuery(newQuery)
-    setDidYouMean(null)
-    setCorrection(null)
-    setSuggestions([])
-    inputRef.current?.focus()
-  }, [])
+  const handleApplySuggestion = useCallback(
+    (newQuery: string) => {
+      omni.applySuggestion(newQuery)
+      inputRef.current?.focus()
+    },
+    [omni],
+  )
 
   // 6. 复制链接
   const handleCopy = useCallback(async (url: string, id: string, e: React.MouseEvent) => {
@@ -904,38 +362,8 @@ export function SpotlightModal({
     setTimeout(() => setCopiedId(null), 1800)
   }, [])
 
-  // 7. 时间机器快照自愈
-  const handleWaybackHeal = useCallback(async (siteId: string, currentUrl: string, e: React.MouseEvent) => {
-    e.stopPropagation()
-    setHealingId(siteId)
-    try {
-      const res = await healSiteWayback(siteId, { replaceUrl: true, markActive: true })
-      if (res.ok && res.healed && res.recoveryUrl) {
-        toast.success('时间机器自愈成功！已替换为 Wayback 历史镜像快照')
-        // 本地更新 hits 中的对应站点
-        setHits((prev) =>
-          prev.map((h) =>
-            h.siteId === siteId && h.site
-              ? { ...h, site: { ...h.site, url: res.recoveryUrl!, status: 'active' } }
-              : h
-          )
-        )
-      } else {
-        toast.info(res.message || '未在 Wayback 找到历史快照，建议点击即时归档保存')
-        if (res.saveUrl) safeWindowOpen(res.saveUrl)
-      }
-    } catch {
-      toast.error('时间机器自愈请求失败，请稍后重试')
-    } finally {
-      setHealingId(null)
-    }
-  }, [])
+  // 7. 时间机器快照自愈走共享扩展组件（WaybackHealAction，双面板同源）
 
-  // 8. 选中条目并执行回车
-  /**
-   * 快捷链接打开：与收藏打开同口径（离线记录 + 点击上报 + 重温计时），
-   * 上报带上搜索参数 `{query: arg}`。url 为 null 时 toast、不开页。
-   */
   const openQuicklink = useCallback(() => {
     if (quicklinkMatch.kind !== 'hit' || !quicklinkMatch.url) {
       toast.error('快捷链接打不开', { description: '参数超过 500 字符或模板不安全，已拦截。' })
@@ -960,7 +388,6 @@ export function SpotlightModal({
    * 没有强匹配时 ordered 为空 → 走真空态（"没有找到相关站点"），不拿弱相关填充。
    * 原始 hits 只留给检索 effect（setHits），不参与渲染、键盘导航与回车打开。
    */
-  const rankedHits = useMemo(() => rankSearchHits(hits, query), [hits, query])
   const displayHits = rankedHits.ordered
   const relatedStartIndex = rankedHits.exact.length + rankedHits.keyword.length
 
@@ -1037,10 +464,10 @@ export function SpotlightModal({
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault()
-      setSelectedIndex((prev) => (totalItemCount > 0 ? (prev + 1) % totalItemCount : 0))
+      omni.moveSelection(1, totalItemCount)
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
-      setSelectedIndex((prev) => (totalItemCount > 0 ? (prev - 1 + totalItemCount) % totalItemCount : 0))
+      omni.moveSelection(-1, totalItemCount)
     } else if (e.key === 'Enter') {
       e.preventDefault()
       handleSelectCurrent()
@@ -1528,7 +955,7 @@ export function SpotlightModal({
                       className="font-medium underline underline-offset-2 text-primary hover:no-underline cursor-pointer text-left"
                       onClick={() => {
                         setNocorrectQuery(correction.original)
-                        setSearchNonce((n) => n + 1)
+                        omni.retry()
                       }}
                     >
                       搜原来的「{correction.original}」
@@ -1536,7 +963,7 @@ export function SpotlightModal({
                   </div>
                   <button
                     type="button"
-                    onClick={() => setCorrection(null)}
+                    onClick={() => omni.dismissCorrection()}
                     aria-label="关闭纠正提示"
                     className="text-muted-foreground hover:text-foreground p-1 rounded-md cursor-pointer ml-2"
                   >
@@ -1561,7 +988,7 @@ export function SpotlightModal({
                   </div>
                   <button
                     type="button"
-                    onClick={() => setDidYouMean(null)}
+                    onClick={() => omni.dismissCorrection()}
                     aria-label="关闭建议"
                     className="text-muted-foreground hover:text-foreground p-1 rounded-md cursor-pointer ml-2"
                   >
@@ -1570,308 +997,46 @@ export function SpotlightModal({
                 </div>
               ) : null}
 
-              {/* 站点检索结果列表 (RRF 混合召回) */}
-              {displayHits.length > 0 && (
-                <div role="listbox" id="spotlight-site-listbox" aria-label={`站点检索结果，共 ${displayHits.length} 条`} className="space-y-1">
-                  <div role="presentation" className="px-3 py-1 text-xs font-semibold text-muted-foreground flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <Layers className="w-3.5 h-3.5" />
-                      <span>导航站点（RRF 混合多通道排序）</span>
-                    </span>
-                    <span className="flex items-center gap-2">
-                      <span className="text-[11px] font-mono text-muted-foreground">{displayHits.length} 条命中</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOpen(false)
-                          router.push(searchHref({ q: query }))
-                        }}
-                        className="text-[11px] text-primary hover:underline"
-                      >
-                        查看全部
-                      </button>
-                    </span>
-                  </div>
-
-                  {/* 展示列表是重排后的 displayHits（失效站点已剔除、精确名称置顶、
-                      无强匹配时为空→走真空态）。语义联想组（related）单独标注"相关推荐"。 */}
-                  {displayHits.map((hit, idx) => {
-                    const isSelected = idx + quicklinkOffset === selectedIndex
-                    const site = hit.site
-                    if (!site) return null
-                    // “可能死链”只认 status === 'broken'（与 /search 结果页同口径）：
-                    // health.ok=false 不等于死链——WAF/风控拦截站（BOT_BLOCKED）与
-                    // 从未巡检站的 ok 都为 false（NULL 折叠），按 ok 标会把活站与未测站
-                    // 都打成“可能死链”。真死链由批量巡检连续失败后置 status=broken。
-                    const isBroken = site.status === 'broken'
-                    const channels = Object.keys(hit.contributions)
-
-                    return (
-                      <Fragment key={hit.siteId}>
-                        {idx === relatedStartIndex && rankedHits.related.length > 0 && (
-                          <div role="presentation" className="px-3 pt-2 pb-1 text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-                            <Sparkles className="w-3.5 h-3.5 text-violet-500" />
-                            <span>相关推荐</span>
-                          </div>
-                        )}
-                      <div
-                        onClick={() => {
-                          openSite(site, hit)
-                          setOpen(false)
-                        }}
-                        id={optionIdOf(idx + quicklinkOffset)}
-                        role="option"
-                        aria-selected={isSelected}
-                        className={`group flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition-colors ${
-                          isSelected ? 'bg-primary/10 text-primary' : 'hover:bg-muted/40 text-foreground'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <div className="w-8 h-8 rounded-lg bg-muted/60 border border-border/60 flex items-center justify-center shrink-0 overflow-hidden">
-                            <SiteFavicon title={site.title} url={site.url} icon={site.iconKey ?? undefined} className="w-5 h-5 object-contain" />
-                          </div>
-
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs font-semibold truncate group-hover:text-primary transition-colors">
-                                {site.title}
-                              </span>
-                              {isBroken && (
-                                <Badge variant="destructive" className="text-[10px] py-0 px-1.5 h-4 flex items-center gap-1">
-                                  <AlertTriangle className="w-2.5 h-2.5" />
-                                  <span>可能死链</span>
-                                </Badge>
-                              )}
-                            </div>
-                            <div className="text-[11px] text-muted-foreground truncate leading-relaxed">
-                              {site.description || site.url}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* 右侧：RRF 通道徽标与快捷自愈动作 */}
-                        <div className="flex items-center gap-1.5 shrink-0 ml-2">
-                          <div className="hidden sm:flex items-center gap-1">
-                            {channels.map((ch) => {
-                              const meta = CHANNEL_BADGES[ch]
-                              if (!meta) return null
-                              return (
-                                <span
-                                  key={ch}
-                                  title={ch === 'personal' ? '来自你近 30 天的点击与收藏偏好（可在「偏好设置」查看或清理画像）' : undefined}
-                                  className={`text-[10px] px-1.5 py-0.2 rounded-full border font-medium ${meta.className}`}
-                                >
-                                  {meta.label}
-                                </span>
-                              )
-                            })}
-            <AlgorithmHudBadge contributions={hit.contributions} />
-                          </div>
-
-                          {/* 死链一键自愈按钮 */}
-                          {isBroken && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-7 text-[11px] gap-1 px-2 border-amber-500/30 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10"
-                              title="调取 Wayback Machine 历史快照自愈修复此站点"
-                              disabled={healingId === site.id}
-                              onClick={(e) => handleWaybackHeal(site.id, site.url, e)}
-                            >
-                              {healingId === site.id ? (
-                                <Loader2 className="w-3 h-3 animate-spin" />
-                              ) : (
-                                <History className="w-3 h-3" />
-                              )}
-                              <span>自愈</span>
-                            </Button>
-                          )}
-
-                          <button
-                            type="button"
-                            className="p-1.5 -m-0.5 rounded-md text-muted-foreground hover:text-foreground focus-visible:opacity-100 opacity-70 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity"
-                            title="离线纯净阅读快照"
-                            aria-label={`离线纯净阅读 ${site.title}`}
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setArchiveSite(site)
-                              setArchiveReaderOpen(true)
-                            }}
-                          >
-                            <BookOpen className="w-3.5 h-3.5" />
-                          </button>
-
-                          <button
-                            type="button"
-                            className="p-1.5 -m-0.5 rounded-md text-muted-foreground hover:text-foreground focus-visible:opacity-100 opacity-70 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity"
-                            title="复制网址"
-                            aria-label={`复制网址 ${site.url}`}
-                            onClick={(e) => handleCopy(site.url, site.id, e)}
-                          >
-                            {copiedId === site.id ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                          </button>
-
-                          <ExternalLink className="w-3.5 h-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
-                        </div>
-                      </div>
-                      </Fragment>
-                    )
-                  })}
-                </div>
+              {/* 意图扩展卡片（投机/对比/架构/实操/极速工具，与内联面板同源注册表） */}
+              {!isCommandMode && !isAiMode && (
+                <OmnibarIntentCards
+                  query={query}
+                  speculativeEnabled={preferences.speculativeZeroRttEnabled}
+                  tools={matchedTools}
+                  onToolSelect={(tool) => {
+                    setQuery(tool.sampleQuery)
+                    inputRef.current?.focus()
+                  }}
+                />
               )}
 
-              {/* 精选技术视频召回 */}
-              {videoHits.length > 0 && (
-                <div role="listbox" id="spotlight-video-listbox" aria-label={`视频检索结果，共 ${videoHits.length} 条`} className="pt-2 border-t border-border/40 space-y-1">
-                  <div className="px-3 py-1 text-xs font-semibold text-muted-foreground flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <Video className="w-3.5 h-3.5 text-blue-500" />
-                      <span>精选技术视频 (Video Hub)</span>
-                    </span>
-                    <span className="flex items-center gap-2">
-                      <span className="text-[11px] font-mono text-muted-foreground">{totalVideoCount} 条命中</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOpen(false)
-                          router.push(`/videos?q=${encodeURIComponent(query)}`)
-                        }}
-                        className="text-[11px] text-primary hover:underline"
-                      >
-                        查看全部视频
-                      </button>
-                    </span>
-                  </div>
-
-                  {videoHits.map((video, idx) => {
-                    const itemIndex = quicklinkOffset + displayHits.length + idx
-                    const isSelected = itemIndex === selectedIndex
-                    const platform = video.videoConfig?.type || 'bilibili'
-                    const author = video.videoConfig?.author
-                    const duration = video.videoConfig?.durationSec ? formatDuration(video.videoConfig.durationSec) : null
-
-                    return (
-                      <div
-                        key={video.id || idx}
-                        onClick={() => {
-                          setOpen(false)
-                          if (video.href) safeWindowOpen(video.href)
-                        }}
-                        id={optionIdOf(itemIndex)}
-                        role="option"
-                        aria-selected={isSelected}
-                        aria-label={`技术视频：${video.title}${author ? `，UP主：${author}` : ''}${duration ? `，时长：${duration}` : ''}`}
-                        className={`group flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition-colors ${
-                          isSelected ? 'bg-primary/10 text-primary' : 'hover:bg-muted/40 text-foreground'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <div className="w-12 h-8 rounded-md bg-muted/80 border border-border/60 flex items-center justify-center shrink-0 overflow-hidden relative">
-                            {video.icon || video.mediaProxyIconUrl ? (
-                              // 优先用服务端预签的代理封面：B 站直链会被 ORB/403 拦截
-                              //（2026-11-20 实测：搜 Python 时 4 张 hdslb 封面 2×ORB + 2×403）。
-                              // /api/videos 搜索路径已下发 mediaProxyIconUrl；无代理地址时回落直链。
-                              <img
-                                src={video.mediaProxyIconUrl || (video.icon?.startsWith('//') ? `https:${video.icon}` : video.icon)}
-                                alt=""
-                                referrerPolicy="no-referrer"
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <Video className="w-4 h-4 text-primary" />
-                            )}
-                            {duration && (
-                              <span className="absolute bottom-0.5 right-0.5 text-[8px] font-mono px-0.5 rounded bg-black/80 text-white leading-tight">
-                                {duration}
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-xs font-semibold truncate group-hover:text-primary transition-colors">
-                                {video.title}
-                              </span>
-                              <Badge variant="outline" className="text-[9px] h-3.5 px-1 shrink-0 font-normal">
-                                {platform === 'bilibili' ? 'B站' : 'YouTube'}
-                              </Badge>
-                            </div>
-                            <div className="text-[11px] text-muted-foreground truncate leading-relaxed">
-                              {author ? `UP主: ${author}` : ''} {video.description || ''}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-1.5 shrink-0 ml-2">
-                          <ExternalLink className="w-3.5 h-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-
-              {/* 插件市场并行召回 */}
-              {pluginHits && pluginHits.items.length > 0 && (
-                <div role="listbox" id="spotlight-plugin-listbox" aria-label={`插件检索结果，共 ${pluginHits.items.length} 条`} className="pt-2 border-t border-border/40 space-y-1">
-                  <div className="px-3 py-1 text-xs font-semibold text-muted-foreground flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <Store className="w-3.5 h-3.5 text-rose-500" />
-                      <span>插件市场组件 (Plugins)</span>
-                      {pluginSemanticFallback && (
-                        <span className="text-[10px] font-normal text-muted-foreground">语义未就绪 · 关键词匹配</span>
-                      )}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOpen(false)
-                        router.push(`/marketplace?q=${encodeURIComponent(query)}`)
-                      }}
-                      className="text-[11px] text-primary hover:underline"
-                    >
-                      查看全部
-                    </button>
-                  </div>
-
-                  {pluginHits.items.map((plugin, idx) => {
-                    const itemIndex = quicklinkOffset + displayHits.length + videoHits.length + idx
-                    const isSelected = itemIndex === selectedIndex
-                    return (
-                      <div
-                        key={plugin.slug}
-                        onClick={() => {
-                          setOpen(false)
-                          router.push(`/marketplace/${encodeURIComponent(plugin.slug)}`)
-                        }}
-                        id={optionIdOf(itemIndex)}
-                        role="option"
-                        aria-selected={isSelected}
-                        className={`flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition-colors ${
-                          isSelected ? 'bg-primary/10 text-primary' : 'hover:bg-muted/40 text-foreground'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-700 dark:text-rose-400 flex items-center justify-center shrink-0">
-                            <Store className="w-4 h-4" />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="text-xs font-semibold truncate">{plugin.name}</div>
-                            <div className="text-[11px] text-muted-foreground truncate">{plugin.description}</div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          <Badge variant="outline" className="text-[10px] bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20">
-                            {plugin.kind}
-                          </Badge>
-                          <ArrowRight className="w-3.5 h-3.5 text-muted-foreground" />
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
+              <SpotlightResults
+                displayHits={displayHits}
+                relatedStartIndex={relatedStartIndex}
+                videoHits={videoHits}
+                totalVideoCount={totalVideoCount}
+                pluginHits={pluginHits}
+                pluginSemanticFallback={pluginSemanticFallback}
+                selectedIndex={selectedIndex}
+                quicklinkOffset={quicklinkOffset}
+                copiedId={copiedId}
+                query={query}
+                optionIdOf={optionIdOf}
+                openSite={openSite}
+                handleCopy={handleCopy}
+                onHealed={(id, url) => omni.patchHit(id, { url, status: 'active' })}
+                onHealToast={(kind, title, description) => {
+                  if (kind === 'success') toast.success(title)
+                  else if (kind === 'error') toast.error(title, { description })
+                  else toast.info(title)
+                }}
+                onArchive={(site) => {
+                  setArchiveSite(site)
+                  setArchiveReaderOpen(true)
+                }}
+                onNavigate={(href) => router.push(href)}
+                onClose={() => setOpen(false)}
+              />
 
               {/* 零结果提示：「没搜到」和「没搜成」是两句话，不能混着说。
                   空态只按站点计（displayHits）：插件是独立通道，插件命中不能掩盖
@@ -1888,7 +1053,7 @@ export function SpotlightModal({
                       <div>
                         <button
                           type="button"
-                          onClick={() => setSearchNonce((n) => n + 1)}
+                          onClick={() => omni.retry()}
                           className="text-[11px] px-2.5 py-1 rounded-lg border border-border text-muted-foreground hover:bg-muted/60 transition-colors"
                         >
                           重试
@@ -1904,7 +1069,7 @@ export function SpotlightModal({
                       <div>
                         <button
                           type="button"
-                          onClick={() => setSearchNonce((n) => n + 1)}
+                          onClick={() => omni.retry()}
                           className="text-[11px] px-2.5 py-1 rounded-lg border border-border text-muted-foreground hover:bg-muted/60 transition-colors"
                         >
                           重试
@@ -1975,7 +1140,7 @@ export function SpotlightModal({
                               className="font-medium underline underline-offset-2 text-primary hover:no-underline cursor-pointer"
                               onClick={() => {
                                 setNocorrectQuery(correction.original)
-                                setSearchNonce((n) => n + 1)
+                                omni.retry()
                               }}
                             >
                               搜原来的「{correction.original}」

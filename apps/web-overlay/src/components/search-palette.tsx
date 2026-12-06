@@ -24,39 +24,24 @@ import { Search, X, Star, Clock, Loader2, Sparkles, Layers, GitCompare, Zap, Arr
 import { Button } from '@/registry/new-york/ui/button'
 import { recordLocalSearchHistory } from '@/lib/search-history-record'
 import {
-  searchSites,
-  searchPlugins,
   reportClick,
-  fetchSearchHistoryPage,
-  deleteSearchHistoryItem,
-  clearCloudSearchHistory,
   fetchCollections,
   fetchCategories,
   fetchTags,
   createCustomSite,
   type HubCategoryLite,
   type HubSearchHit,
-  type HubSearchResult,
-  type HubSiteRelation,
-  type HubPluginSearchResponse,
   type HubCollection,
   type HubTag,
 } from '@/lib/navhub-api'
 import { queryToTitleAndUrl } from '@/lib/submit-prefill'
 import { saveWantedSearch } from '@/lib/wanted-searches'
-import { searchChannelStatus } from '@/lib/search-degrade'
 import { buildSearchSuggestions, matchSuggestionText } from '@/lib/search-suggestions'
-import {
-  clearSearchHistorySnapshot,
-  removeRecentSearchItem,
-  toRecentSearchItems,
-  type RecentSearchItem,
-} from '@/lib/recent-search'
+import type { RecentSearchItem } from '@/lib/recent-search'
 import { pluginKindLabel } from '@/lib/plugins/plugin-manifest'
-import { OFFLINE_RECENT_LIMIT, buildMruNormBySiteId, recordOfflineVisit, readOfflineVisits, splitRecentVisitsForBoost, type RecentVisit } from '@/lib/offline-recent'
+import { recordOfflineVisit, splitRecentVisitsForBoost, type RecentVisit } from '@/lib/offline-recent'
 import { highlightParts } from '@/lib/highlight'
 import { planSearchPanel, type SearchPanelAction } from '@/lib/search-panel'
-import { rankSearchHits } from '@/lib/search-rerank'
 import { openCopilot } from '@/lib/ai-entry'
 import {
   SEARCH_AI_PLACEHOLDER,
@@ -76,7 +61,6 @@ import { relaxedPricingNotice, searchHref } from '@/lib/search-page'
 import { useFavorites } from '@/hooks/useFavorites'
 import { useToast } from '@/components/ui/use-toast'
 import type { SiteConfig } from '@/types/site'
-import { parseSpeculativeIntent } from '@/lib/speculative'
 import { spotlightHotkeyHint, useExternalLinkTarget, useUserPreferences } from '@/lib/user-preferences'
 import { parseTechComparisonQuery } from '@/lib/comparison'
 import { findMatchingArchitectureRecipe } from '@/lib/architecture-recipe'
@@ -116,7 +100,8 @@ import {
   type PaletteQuicklinkItem,
   type PaletteToolEntry,
 } from '@/lib/palette-actions'
-import { InstantIntentCard, NavDigitBadge } from '@/components/search/InstantIntentCard'
+import { NavDigitBadge } from '@/components/search/InstantIntentCard'
+import { OmnibarIntentCardView, WaybackHealAction, useOmnibarIntentExtensions } from '@/components/search/omnibar-extensions'
 import {
   SearchCommandPanel,
   SearchPanelBottomBar,
@@ -135,11 +120,9 @@ import type { CommandPaletteItem, SearchCommandMode } from '@/components/search/
 export { NavDigitBadge } from './search/InstantIntentCard'
 export { PaletteFooterHint } from './search/SearchCommandPanel'
 import { ensurePinyinLoaded, isLatinQuery } from '@/lib/palette-pinyin'
-import {
-  matchQuicklinkCommand,
-  quicklinkFromFavorite,
-  type QuicklinkEntry,
-} from '@/lib/quicklinks'
+import { matchQuicklinkCommand, type QuicklinkEntry } from '@/lib/quicklinks'
+import { useUnifiedOmnibar } from '@/hooks/use-unified-omnibar'
+import { moveOmniSelection } from '@/lib/search/omni-command-router'
 import { useTheme } from '@/components/theme-provider'
 import {
   ELDER_MODE_CHANGED_EVENT,
@@ -151,7 +134,6 @@ import { suggestCategoryForSite } from '@/lib/modular/diy-presets'
 
 
 
-import type { ActionIntentCardData } from '@/components/action-intent-card'
 import { AlgorithmHudBadge } from './algorithm-hud-badge'
 /** 添加自定义站点弹窗（P1 #8）：与 navigation-content 同款懒加载，Radix Dialog 不进首屏 */
 const AddSiteDialog = dynamic(
@@ -161,23 +143,11 @@ const AddSiteDialog = dynamic(
 import type { CategorySuggestion } from '@/components/add-site-dialog'
 
 /**
- * 04 §2.1：`parseOmniCommand` 是薄壳（写死）——签名与返回值保持不变，
- * 内部只调 `matchQuicklinkCommand`（唯一 bang 权威，内置引擎表
- * `DEFAULT_QUICKLINK_ENTRIES` 是全仓唯一定义点），不写任何正则、
- * 不维护引擎表；`/gh x` 不解析（裁决 D2）。未知前缀与无占位符模板
- * 在这里都映射为 null（OMNI 调用方行为不变），明示行由渲染层
- * 直接读 `matchQuicklinkCommand` 的结构化结果单独处理。
+ * 04 §2.1：bang 引擎解析的唯一定义点已迁入共享路由层
+ * （lib/search/omni-command-router.ts），此处保留同名导出兼容既有引用。
  */
-export function parseOmniCommand(raw: string): { engine: string; engineName: string; term: string; url: string } | null {
-  const hit = matchQuicklinkCommand(raw, [])
-  if (hit.kind !== 'hit' || !hit.url) return null
-  return {
-    engine: hit.entry.quickPrefix,
-    engineName: hit.entry.title,
-    term: hit.arg,
-    url: hit.url,
-  }
-}
+export { parseOmniCommand } from '@/lib/search/omni-command-router'
+import { parseOmniCommand } from '@/lib/search/omni-command-router'
 
 const CHANNEL_LABELS: Record<string, string> = {
   exact: '精确',
@@ -272,8 +242,64 @@ export function PaletteSyntaxHint() {
  */
 export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导航…（中文 / 拼音 / 语义）（按 / 快速搜索）', autoFocus = false, initialDiscoveryMode, onOpenDiscoveryDialog }: SearchPaletteProps) {
   const router = useRouter()
-  const [query, setQuery] = useState('')
   const [isFocused, setIsFocused] = useState(false)
+  const identity = useMemo(() => getIdentity(), [])
+  const favorites = useFavorites()
+  const { toast } = useToast()
+  const preferences = useUserPreferences()
+  const omni = useUnifiedOmnibar({
+    identity,
+    categoryId,
+    siteLimit: 12,
+    pluginLimit: 5,
+    debounceMs: 200,
+    enablePagination: true,
+    active: isFocused,
+    recentVisitsLimit: 8,
+    initialSelection: -1,
+    favoriteItems: favorites.items,
+    onToast: (t) => toast(t),
+  })
+  const {
+    query,
+    setQuery,
+    loading,
+    hits,
+    pluginHits,
+    pluginLoading,
+    pluginFailed,
+    pluginSemanticFallback,
+    degraded,
+    semanticAvailable,
+    hasMore,
+    loadingMore,
+    moreFailed,
+    suggestions,
+    popular,
+    fallbackHint,
+    relaxedFacets,
+    recent,
+    recentVisits,
+    mruVisits,
+    recentDegraded,
+    confirmClearRecent,
+    relationHits,
+    inferredFacets,
+    inferredTag,
+    inferredCategory,
+    excludedTerms,
+    didYouMean,
+    correction,
+    nocorrectQuery,
+    setNocorrectQuery,
+    queryExpansion,
+    selectedIndex: activeIndex,
+    setSelectedIndex: setActiveIndex,
+    rankedHits,
+    mruNormBySiteId,
+    loadMore,
+  } = omni
+  const omniMode = omni.mode
   /**
    * 三合一融合搜索模式（站内检索 / AI 找站 / 找相似）：
    *   - `aiMode`：问 AI 找站（保留原 localStorage 记忆、? / ai 前缀与回车直达 AI）；
@@ -316,7 +342,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
    *（ai/similar 状态不动）；`?` / `ai ` / `sim ` / `相似 ` / `!` / `/`
    * 前缀原样保留（onChange 里 `>` 开头直接短路，不进前缀解析）。
    */
-  const isCommandMode = query.startsWith('>')
+  const isCommandMode = omniMode.isCommandMode
   const commandFilter = isCommandMode ? query.slice(1) : ''
   const panelMode: SearchCommandMode = isCommandMode
     ? 'command'
@@ -380,15 +406,11 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
    * 收藏星标。这里自己维护一条扁平列表（插件在前、站点在后，与 DOM 顺序一致），
    * 并用 aria-activedescendant 把高亮项告知读屏。
    */
-  const [activeIndex, setActiveIndex] = useState(-1)
-  const [hits, setHits] = useState<HubSearchHit[]>([])
-  /** 统一搜索：同一关键词同时召回插件市场条目 */
-  const [pluginHits, setPluginHits] = useState<HubPluginSearchResponse | null>(null)
-  const [pluginLoading, setPluginLoading] = useState(false)
-  /** 插件子检索请求失败：与「插件市场真的没有匹配」区分，不能让失败静默变成空分区 */
-  const [pluginFailed, setPluginFailed] = useState(false)
-  /** 插件语义未就绪：服务端已关键词回退，必须如实标注 */
-  const [pluginSemanticFallback, setPluginSemanticFallback] = useState(false)
+  /* 检索状态机走共享无头引擎（useUnifiedOmnibar）：防抖/取消/召回/
+     降级/分页/历史/MRU/quicklink/键盘选择与 ⌘K 面板同一份实现。
+     本壳只留呈现与专属扩展（DIY/场景指令、AI/相似 Tab、投机微部件、
+     语法菜单、添加站点）。引擎实例在 identity/favorites/toast 就绪后
+     声明（见下方），此处先占位别名在引擎声明后统一绑定。 */
   const [allCollections, setAllCollections] = useState<HubCollection[]>([])
 
   useEffect(() => {
@@ -408,61 +430,15 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       .filter((c) => matchSuggestionText(q, `${c.title} ${c.description ?? ''} ${c.slug}`))
       .slice(0, 3)
   }, [allCollections, query])
-  const [loading, setLoading] = useState(false)
-  const [degraded, setDegraded] = useState(false)
-  const [semanticAvailable, setSemanticAvailable] = useState(true)
-  /** 分页：召回池是否还有余量 / 追加页加载中 / 追加页请求失败（失败≠到底） */
-  const [hasMore, setHasMore] = useState(false)
-  const [loadingMore, setLoadingMore] = useState(false)
-  const [moreFailed, setMoreFailed] = useState(false)
-  /** 零结果兜底：推荐词 / 热门词 / 放宽提示（仅零结果时有值） */
-  const [suggestions, setSuggestions] = useState<string[]>([])
-  const [popular, setPopular] = useState<string[]>([])
-  const [fallbackHint, setFallbackHint] = useState<'filter' | 'fuzzy' | undefined>(undefined)
-  /** A3：放宽时被丢弃的分面条件，用于把「已放宽」点名到付费条件上 */
-  const [relaxedFacets, setRelaxedFacets] = useState<Record<string, string[]> | undefined>(undefined)
-  const [recent, setRecent] = useState<RecentSearchItem[]>([])
-  const [recentVisits, setRecentVisits] = useState<RecentVisit[]>([])
-  /** MRU 加分用的全量快照（上限 50 条）：与空面板直达区的 8 条分轨，
-      8 条之外的收藏也能拿到 MRU 加分（W6b 补丁 2）。 */
-  const [mruVisits, setMruVisits] = useState<RecentVisit[]>([])
-  /** 中枢不可用（历史拉取降级）：与「真的没有历史」区分，避免把故障渲染成「暂无数据」 */
-  const [recentDegraded, setRecentDegraded] = useState(false)
-  /** 清空最近搜索的两步确认是否已 armed（同 /me/history「清空全部」→「确认清空全部」） */
-  const [confirmClearRecent, setConfirmClearRecent] = useState(false)
-  /** 知识图谱对标与实体关联方案命中 */
-  const [relationHits, setRelationHits] = useState<HubSiteRelation[]>([])
-  /** 智能析取到的分面筛选意图 */
-  const [inferredFacets, setInferredFacets] = useState<Record<string, string[]>>({})
-  /** 识别到的标签算子 (#tag) */
-  const [inferredTag, setInferredTag] = useState<string | undefined>(undefined)
-  /** 识别到的类目算子 (@category) */
-  const [inferredCategory, setInferredCategory] = useState<string | undefined>(undefined)
-  /** 识别到的负向排除词 (-keyword) */
-  const [excludedTerms, setExcludedTerms] = useState<string[]>([])
   const [modKey, setModKey] = useState<string>('⌘')
   useEffect(() => {
     setModKey(getModifierKey())
   }, [])
-  /** 零结果编辑距离拼写建议 */
-  const [didYouMean, setDidYouMean] = useState<string | undefined>(undefined)
-  /** 自动查询纠正（有值时替掉 didYouMean 块，两者二选一） */
-  const [correction, setCorrection] = useState<HubSearchResult['correction'] | undefined>(undefined)
-  /**
-   * 「不是这个？搜原来的」回退：记下要以 nocorrect 重查的原查询词。
-   * 只在等于当前查询时生效——用户改词后自动失效，不会把 nocorrect
-   * 误带到新查询上。
-   */
-  const [nocorrectQuery, setNocorrectQuery] = useState<string | null>(null)
   /** 存为待找 / 新建收藏的操作回执（渲染在面板动作区下方） */
   const [wantedNote, setWantedNote] = useState<string | null>(null)
   /** 新建收藏预填弹窗（复用 AddSiteDialog，提交走 /api/me/custom-sites） */
   const [createOpen, setCreateOpen] = useState(false)
   const [createForm, setCreateForm] = useState({ title: '', href: '', note: '' })
-  /** 同义词/标签别名扩展 */
-  const [queryExpansion, setQueryExpansion] = useState<string[]>([])
-  /** 重试计数：增长即重新发起同一查询（降级时的出口） */
-  const [retryToken, setRetryToken] = useState(0)
   const searchRef = useRef<HTMLDivElement>(null)
   const resultsPanelRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -499,25 +475,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     window.addEventListener('navhub:focus-search', onFocusSearch as EventListener)
     return () => window.removeEventListener('navhub:focus-search', onFocusSearch as EventListener)
   }, [])
-  const abortRef = useRef<AbortController | null>(null)
-  /** 当前查询的权威值：用来丢弃「已经过期的追加页」响应 */
-  const activeQueryRef = useRef('')
-  /** 「加载更多」在途请求的取消句柄 */
-  const moreAbortRef = useRef<AbortController | null>(null)
-  /** 已加载到的偏移（不进 React state，避免其变化误触发第一页重查） */
-  const offsetRef = useRef(0)
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  /** IME 组词守卫（04 §5.2-2）：组词期间暂停防抖检索（用 ref 不用 state，
-      避免每次组词开始/结束都触发重渲染）；与 keydown 的 isComposing 守卫互补 */
-  const isComposingRef = useRef(false)
-  /** 组词完成后的那一次查询不等待 200ms 防抖、立即检索（§5.2-2） */
-  const skipDebounceRef = useRef(false)
-  /** 拼音库是否已加载（04 §1.3）：加载成功后本地行 matcher 才走拼音通道 */
-  const [pinyinReady, setPinyinReady] = useState(false)
-  const identity = useMemo(() => getIdentity(), [])
-  const favorites = useFavorites()
-  const { toast } = useToast()
-  const preferences = useUserPreferences()
+
   const featureMask = useFeatureMask()
   const {
     unhideCategory,
@@ -584,179 +542,18 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
    * UUIDv7 / 时间戳 / 色值 / cron / base64 这类即时结果卡。
    * 此前这条设置在全仓无人读取 —— 用户关掉它，卡片照出，界面在说假话。
    */
-  const speculativeResult = useMemo(
-    () => (preferences.speculativeZeroRttEnabled ? parseSpeculativeIntent(query) : null),
-    [preferences.speculativeZeroRttEnabled, query],
-  )
-  const comparisonMatrix = useMemo(() => parseTechComparisonQuery(query), [query])
-  const architectureRecipe = useMemo(() => findMatchingArchitectureRecipe(query), [query])
-  const [aiComparisonMatrix, setAiComparisonMatrix] = useState<ReturnType<typeof parseTechComparisonQuery>>(null)
-  const [aiComparisonLoading, setAiComparisonLoading] = useState(false)
-  const [aiRecipe, setAiRecipe] = useState<ReturnType<typeof findMatchingArchitectureRecipe>>(null)
-  const [aiRecipeLoading, setAiRecipeLoading] = useState(false)
-  const [actionIntentData, setActionIntentData] = useState<ActionIntentCardData | null>(null)
-  const [actionIntentLoading, setActionIntentLoading] = useState(false)
-
-  useEffect(() => {
-    setActionIntentData(null)
-    const trimmed = query.trim()
-    if (!trimmed || trimmed.length < 5) {
-      setActionIntentLoading(false)
-      return
-    }
-    const isActionQuery = /(怎么|如何|怎样|有没有|把.+转|去除|提取|在线|免安装|替代|制作|生成|转换|下载|压缩|how to|how do|how can|what is best|convert|extract|transcribe|remove)/i.test(trimmed)
-    if (!isActionQuery) {
-      setActionIntentLoading(false)
-      return
-    }
-    let cancelled = false
-    const controller = new AbortController()
-    setActionIntentLoading(true)
-    const timer = setTimeout(() => {
-      fetch(`/api/hub/intent/action?q=${encodeURIComponent(trimmed)}`, { signal: controller.signal })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (!cancelled && data?.ok && data.isActionable) {
-            setActionIntentData(data)
-          }
-        })
-        .catch(() => { /* 降级或已取消 */ })
-        .finally(() => {
-          if (!cancelled) setActionIntentLoading(false)
-        })
-    }, 380)
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-      controller.abort()
-    }
-  }, [query])
-
-  useEffect(() => {
-    setAiComparisonMatrix(null)
-    setAiRecipe(null)
-    setAiRecipeLoading(false)
-    const trimmed = query.trim()
-    if (!trimmed || comparisonMatrix) {
-      setAiComparisonLoading(false)
-      return
-    }
-    const isVsQuery = /^(.+?)\s*(?:\bvs\.?\b|\bVS\.?\b|\bpk\b|\bPK\b|对比|对决)\s*(.+?)$/i.test(trimmed)
-    if (!isVsQuery) {
-      setAiComparisonLoading(false)
-      return
-    }
-    let cancelled = false
-    const controller = new AbortController()
-    setAiComparisonLoading(true)
-    const timer = setTimeout(() => {
-      fetch(`/api/hub/comparisons?q=${encodeURIComponent(trimmed)}`, { signal: controller.signal })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (!cancelled && data?.ok && data.matrix) {
-            setAiComparisonMatrix(data.matrix)
-          }
-        })
-        // 配方请求失败不打扰用户：下方 catch 已经负责提示，这里只是避免未处理的 rejection
-      .catch(() => { /* 由外层 catch 统一降级或已取消 */ })
-        .finally(() => {
-          if (!cancelled) setAiComparisonLoading(false)
-        })
-    }, 350)
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-      controller.abort()
-    }
-  }, [query, comparisonMatrix])
-
-  const triggerAiRecipe = useCallback(async () => {
-    const trimmed = query.trim()
-    if (!trimmed || aiRecipeLoading) return
-    setAiRecipeLoading(true)
-    try {
-      const res = await fetch(`/api/hub/recipes?q=${encodeURIComponent(trimmed)}`)
-      if (res.ok) {
-        const data = await res.json()
-        if (data?.item) {
-          setAiRecipe(data.item)
-        }
-      }
-    } catch {
-      // 容错降级
-    } finally {
-      setAiRecipeLoading(false)
-    }
-  }, [query, aiRecipeLoading])
+  /* 意图扩展（投机/对比/架构/实操/AI 配方）走共享注册表，与 ⌘K 面板同源 */
+  const intentExt = useOmnibarIntentExtensions(query, preferences.speculativeZeroRttEnabled)
+  const speculativeResult = intentExt.speculativeResult
+  const comparisonMatrix = intentExt.comparisonMatrix
+  const architectureRecipe = intentExt.architectureRecipe
 
 
 
-  /* P3-13：最近搜索单条删除 + 一键清空（U-37②）。
-     删除按服务端 id，不按查询词过滤；失败时列表不动 + toast
-     （沿用 /me/history removeItem 的口径）。清空是显式两步确认，
-     成功后删本机快照键，否则下次降级加载会把已清空的历史「复活」（R4）。 */
-  const refreshRecent = useCallback(async () => {
-    if (!identity) return
-    // 中枢不可用时 fetchSearchHistoryPage 返回兜底空页，与「真的没有历史」无法区分；
-    // 用局部标记把「已降级」带出 then（onDegraded 在 resolve 之前同步触发）。
-    let failed = false
-    const page = await fetchSearchHistoryPage(identity, { limit: 8 }, () => {
-      failed = true
-    })
-    setRecentDegraded(failed)
-    setRecent(toRecentSearchItems(page.items))
-  }, [identity])
 
-  const handleDeleteRecent = useCallback(
-    async (item: RecentSearchItem) => {
-      if (!identity) return
-      const ok = await deleteSearchHistoryItem(identity, item.id)
-      if (!ok) {
-        toast({ title: '删除失败', description: '云端暂不可用，请稍后重试', variant: 'destructive' })
-        return
-      }
-      setRecent((prev) => removeRecentSearchItem(prev, item.id))
-    },
-    [identity, toast],
-  )
-
-  const handleClearRecent = useCallback(async () => {
-    if (!identity || recent.length === 0) return
-    if (!confirmClearRecent) {
-      setConfirmClearRecent(true)
-      return
-    }
-    setConfirmClearRecent(false)
-    const ok = await clearCloudSearchHistory(identity)
-    if (!ok) {
-      toast({ title: '清空失败', description: '云端暂不可用，请稍后重试', variant: 'destructive' })
-      return
-    }
-    setRecent([])
-    clearSearchHistorySnapshot()
-    toast({ title: '搜索历史已清空' })
-  }, [identity, recent.length, confirmClearRecent, toast])
-
-  /* 最近搜索与最近访问站点：聚焦且空查询时加载 */
-  useEffect(() => {
-    if (isFocused && !query.trim()) {
-      readOfflineVisits(8).then((visits) => {
-        setRecentVisits(visits)
-      }).catch(() => {
-        // 容错降级：本地最近访问读取失败保持空数组
-      })
-      // MRU 加分读全量（OFFLINE_RECENT_LIMIT = 50）：与 8 条直达区分轨，
-      // 预填查询打开时快照也可能为空——读全量后 mruNorm 不再依赖直达区。
-      readOfflineVisits(OFFLINE_RECENT_LIMIT).then((visits) => {
-        setMruVisits(visits)
-      }).catch(() => {
-        // 容错降级：MRU 加分读取失败保持空映射（mruNorm 全为 0）
-      })
-
-      setConfirmClearRecent(false)
-      void refreshRecent()
-    }
-  }, [isFocused, query, refreshRecent])
+  /* 最近搜索删除/清空与历史加载走引擎（P3-13 口径与 ⌘K 面板同源）。 */
+  const handleDeleteRecent = omni.deleteRecent
+  const handleClearRecent = omni.clearRecent
 
   /* 点击外部关闭 */
   useEffect(() => {
@@ -798,123 +595,8 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     return () => window.removeEventListener('keydown', onKey, { capture: true })
   }, [isFocused])
 
-  /* 防抖检索 + 取消在途请求 */
-  useEffect(() => {
-    const q = query.trim()
-    activeQueryRef.current = q
-    if (debounceRef.current) clearTimeout(debounceRef.current)
-    if (abortRef.current) abortRef.current.abort()
-    // 查询变了，在途的「加载更多」也属于上一个查询，必须一起取消
-    if (moreAbortRef.current) moreAbortRef.current.abort()
-    // IME 组词期（04 §5.2-2）：不发请求、不清空旧结果——组词中途的半截
-    // 拼音（如 `da`）既不能发请求、也不能把面板闪空；旧结果保留展示。
-    // 在途请求已在上面取消；loading 标志复位，避免被取消的请求把转圈挂住。
-    if (isComposingRef.current) {
-      setLoading(false)
-      setPluginLoading(false)
-      return
-    }
-    // 新查询必须清空旧结果与旧提示：否则防抖 + 网络窗口里会拿上一个查询的结果
-    // 冒充新查询的答案（还会带着上一个查询的「已放宽」横幅）
-    setHits([])
-    setPluginHits(null)
-    setPluginLoading(false)
-    setPluginFailed(false)
-    setPluginSemanticFallback(false)
-    setHasMore(false)
-    setMoreFailed(false)
-    setSuggestions([])
-    setPopular([])
-    setRelationHits([])
-    setInferredFacets({})
-    setInferredTag(undefined)
-    setInferredCategory(undefined)
-    setExcludedTerms([])
-    setDidYouMean(undefined)
-    setCorrection(undefined)
-    setQueryExpansion([])
-    setFallbackHint(undefined)
-    setRelaxedFacets(undefined)
-    setDegraded(false)
-    setLoadingMore(false)
-    if (!q) {
-      setLoading(false)
-      offsetRef.current = 0
-      return
-    }
-    // 新查询 = 回到第一页（offsetRef 不进依赖，否则追加页会触发重查）
-    offsetRef.current = 0
-    setLoading(true)
-    // 组词完成后的那一次查询不等待 200ms 防抖、立即检索（§5.2-2：用户已
-    // 明确完成输入，等 200ms 是可感知的卡顿）；其余查询仍走 200ms 防抖。
-    const delay = skipDebounceRef.current ? 0 : 200
-    skipDebounceRef.current = false
-    debounceRef.current = setTimeout(() => {
-      const controller = new AbortController()
-      abortRef.current = controller
-      // 统一搜索：插件召回与站点召回并行，插件失败不影响站点结果
-      setPluginLoading(true)
-      setPluginFailed(false)
-      setPluginSemanticFallback(false)
-      // searchPlugins 网络失败时返回 degraded 兜底值而不抛错：只靠 catch 判失败
-      // 会把「请求没到达」显示成「插件市场没有匹配」，onDegraded 才是可靠信号
-      let pluginRequestFailed = false
-      void searchPlugins({ q, limit: 5 }, () => {
-        pluginRequestFailed = true
-      }, controller.signal)
-        .then((res) => {
-          if (controller.signal.aborted || activeQueryRef.current !== q) return
-          const status = searchChannelStatus({
-            sites: null,
-            plugins: res,
-            pluginsFailed: pluginRequestFailed,
-          })
-          setPluginHits(res)
-          setPluginLoading(false)
-          setPluginFailed(status.pluginUnavailable)
-          setPluginSemanticFallback(status.pluginSemanticFallback)
-        })
-        .catch(() => {
-          if (controller.signal.aborted || activeQueryRef.current !== q) return
-          setPluginHits(null)
-          setPluginLoading(false)
-          setPluginFailed(true)
-          setPluginSemanticFallback(false)
-        })
-      void searchSites({ q, limit: 12, categoryId, identity, nocorrect: nocorrectQuery !== null && nocorrectQuery === q }, controller.signal)
-        .then((res) => {
-          if (controller.signal.aborted || activeQueryRef.current !== q) return
-          setHits(res.hits)
-          setDegraded(Boolean(res.degraded))
-          setSemanticAvailable(res.semanticAvailable)
-          setHasMore(Boolean(res.hasMore))
-          setSuggestions(res.suggestions ?? [])
-          setPopular(res.popular ?? [])
-          setRelationHits(res.relationHits ?? [])
-          setInferredFacets(res.inferredFacets ?? {})
-          setInferredTag(res.inferredTag)
-          setInferredCategory(res.inferredCategory)
-          setExcludedTerms(res.excludedTerms ?? [])
-          setDidYouMean(res.didYouMean)
-          setCorrection(res.correction)
-          setQueryExpansion(res.queryExpansion ?? [])
-          setFallbackHint(res.fallback)
-          setRelaxedFacets(res.relaxedFacets)
-          offsetRef.current = res.hits.length
-          setLoading(false)
-        })
-        .catch(() => {
-          if (controller.signal.aborted || activeQueryRef.current !== q) return
-          setLoading(false)
-          setDegraded(true)
-        })
-    }, delay)
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current)
-      abortRef.current?.abort()
-      moreAbortRef.current?.abort()
-    }
-  }, [query, categoryId, identity, retryToken, nocorrectQuery])
+  /** 拼音库是否已加载（04 §1.3）：加载成功后本地行 matcher 才走拼音通道 */
+  const [pinyinReady, setPinyinReady] = useState(false)
 
   /**
    * 拼音库触发加载（04 §1.3，写死）：面板打开后，第一次出现拉丁字母查询
@@ -935,40 +617,10 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     }
   }, [query, isFocused, pinyinReady, favorites.items.length])
 
-  /** 加载下一页并追加（同一查询的延续——服务端因此不重复记事件） */
-  const loadMore = useCallback(() => {
-    const q = query.trim()
-    if (!q || loadingMore) return
-    setLoadingMore(true)
-    setMoreFailed(false)
-    const controller = new AbortController()
-    moreAbortRef.current = controller
-    void searchSites({ q, limit: 12, offset: offsetRef.current, categoryId, identity }, controller.signal)
-      .then((res) => {
-        // 查询已经变了：这一页属于上一个查询。放进去会把旧结果混进新列表，
-        // offsetRef 也会被污染，后续分页永远错位。
-        if (controller.signal.aborted || activeQueryRef.current !== q) return
-        setHits((prev) => [...prev, ...res.hits])
-        offsetRef.current += res.hits.length
-        setHasMore(Boolean(res.hasMore))
-        // 追加页为空 = 池子到底（防御：服务端说有但实际没有）
-        if (res.hits.length === 0) setHasMore(false)
-      })
-      .catch(() => {
-        if (controller.signal.aborted) return
-        // 请求失败 ≠ 召回池到底：以前这里把 hasMore 置 false，按钮从此消失，
-        // 一次瞬间故障就把后面的结果永久封住，而且没有任何说明。
-        setMoreFailed(true)
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoadingMore(false)
-      })
-  }, [query, categoryId, identity, loadingMore])
-
   /** 提示块里的出口动作 */
   const runPanelAction = useCallback((action: SearchPanelAction) => {
     if (action.kind === 'retry') {
-      setRetryToken((n) => n + 1)
+      omni.retry()
       return
     }
     if (action.kind === 'clear') {
@@ -1424,36 +1076,19 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
    * 参数化快捷链接：收藏上挂了模板的条目即 quicklink（模板非法的不进）。
    * 命令命中时同一 siteId 不再出现在收藏分组里（去重走 excludeSiteIds）。
    */
-  const quicklinkEntries = useMemo(
-    () =>
-      favorites.items
-        .map((fav) => quicklinkFromFavorite(fav))
-        .filter((e): e is QuicklinkEntry => e !== null),
-    [favorites.items],
-  )
+  const quicklinkEntries = omni.quicklink.entries
   const quicklinkBySiteId = useMemo(
     () => new Map(quicklinkEntries.map((e) => [e.siteId, e])),
     [quicklinkEntries],
   )
-  const quicklinkMatch = useMemo(
-    () => matchQuicklinkCommand(query, quicklinkEntries),
-    [query, quicklinkEntries],
-  )
+  const quicklinkMatch = omni.quicklink.match
   const matchedPaletteQuicklinks = useMemo(
     () => matchPaletteQuicklinks(query, quicklinkEntries),
     [query, quicklinkEntries],
   )
-  /**
-   * 收藏行的 MRU 归一分（04 §3.3/§6）：`mruNorm = mruScore / 100`，无记录为 0，
-   * 随 `matchPaletteFavorites` 传给 §6 总分的 0.15 权重项。数据源是全量
-   * 50 条快照 `mruVisits`（与空面板 8 条直达区分轨），8 条之外的收藏
-   * 也能拿到 MRU 加分；建库起点取本次快照最早一条（与 `topFrequentVisits`
-   * 同口径）；同一调用内只取一次 now。
-   */
-  const mruNormBySiteId = useMemo(
-    () => buildMruNormBySiteId(mruVisits),
-    [mruVisits],
-  )
+  /* 收藏行 MRU 归一分（04 §3.3/§6）由引擎按全量 50 条快照计算
+     （mruNormBySiteId 已从引擎解构），随 matchPaletteFavorites 传给
+     §6 总分的 0.15 权重项。 */
   const matchedPaletteFavorites = useMemo(
     () =>
       matchPaletteFavorites(query, favorites.items, {
@@ -1588,7 +1223,6 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
    *  - 没有强匹配时 ordered 为空 → 面板走真空态（"没有找到相关站点"），不拿弱相关填充。
    * 原始 hits 只留给分页（offset / loadMore）与 pruned 回忆，不参与渲染与键盘导航。
    */
-  const rankedHits = useMemo(() => rankSearchHits(hits, query), [hits, query])
   const displayHits = rankedHits.ordered
   const relatedStartIndex = rankedHits.exact.length + rankedHits.keyword.length
   const exactSiteFirst = rankedHits.exact.length > 0
@@ -1757,10 +1391,9 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           if (commandItems.length === 0) return
           e.preventDefault()
-          setCommandActiveIndex((prev) => {
-            if (e.key === 'ArrowDown') return prev < 0 ? 0 : (prev + 1) % commandItems.length
-            return prev <= 0 ? commandItems.length - 1 : prev - 1
-          })
+          setCommandActiveIndex((prev) =>
+            moveOmniSelection(prev, e.key === 'ArrowDown' ? 1 : -1, commandItems.length),
+          )
           return
         }
         return
@@ -1881,10 +1514,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         if (navItems.length === 0) return
         e.preventDefault()
-        setActiveIndex((prev) => {
-          if (e.key === 'ArrowDown') return prev < 0 ? 0 : (prev + 1) % navItems.length
-          return prev <= 0 ? navItems.length - 1 : prev - 1
-        })
+        omni.moveSelection(e.key === 'ArrowDown' ? 1 : -1, navItems.length)
         return
       }
       // Alt+数字直达前 10 条（04 §4.1，裁决 D1）：Alt+1..9 → navItems[0..8]，
@@ -1937,10 +1567,10 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
           }
           return
         }
-        const omni = parseOmniCommand(query)
-        if (omni) {
+        const omniCmd = parseOmniCommand(query)
+        if (omniCmd) {
           e.preventDefault()
-          safeWindowOpen(omni.url)
+          safeWindowOpen(omniCmd.url)
           setIsFocused(false)
           return
         }
@@ -2169,7 +1799,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
           <span>插件结果本次没有取回（不是插件市场没有匹配），站点结果不受影响。</span>
           <button
             className="underline underline-offset-2 hover:no-underline shrink-0"
-            onClick={() => setRetryToken((n) => n + 1)}
+            onClick={() => omni.retry()}
           >
             重试
           </button>
@@ -2324,14 +1954,12 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
           // 半截查询回包覆盖组词完成后的结果；组词完成后立即用完整 query
           // 触发一次检索（不等待 200ms 防抖，见 skipDebounceRef）。
           onCompositionStart={() => {
-            isComposingRef.current = true
-            if (debounceRef.current) clearTimeout(debounceRef.current)
-            if (abortRef.current) abortRef.current.abort()
-            if (moreAbortRef.current) moreAbortRef.current.abort()
+            omni.onCompositionStart()
+            omni.cancelInFlight()
           }}
           onCompositionEnd={() => {
-            isComposingRef.current = false
-            skipDebounceRef.current = true
+            omni.onCompositionEnd()
+            omni.skipNextDebounce()
           }}
           onFocus={handleInputFocus}
           className="h-9.5 min-w-0 flex-1 border-0 bg-transparent px-0 py-1 shadow-none focus-visible:ring-0 text-base sm:text-sm placeholder:text-[13px] sm:placeholder:text-sm [&::-webkit-search-cancel-button]:hidden"
@@ -2943,7 +2571,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                   </span>
                   <button
                     className="underline underline-offset-2 hover:no-underline shrink-0"
-                    onClick={() => setRetryToken((n) => n + 1)}
+                    onClick={() => omni.retry()}
                   >
                     重试
                   </button>
@@ -3267,18 +2895,9 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
               {/* 即输即算（search-command-panel-1130）：现四张卡 + 19 个极速工具
                   收敛到 InstantIntentCard 渲染；卡片只出现在结果列表顶部，
                   下方站点检索不受影响。 */}
-              <InstantIntentCard
-                speculativeResult={speculativeResult}
-                comparisonMatrix={comparisonMatrix}
-                aiComparisonMatrix={aiComparisonMatrix}
-                aiComparisonLoading={aiComparisonLoading}
-                architectureRecipe={architectureRecipe}
-                aiRecipe={aiRecipe}
-                aiRecipeLoading={aiRecipeLoading}
-                actionIntentData={actionIntentData}
-                actionIntentLoading={actionIntentLoading}
+              <OmnibarIntentCardView
                 query={query}
-                onGenerateRecipe={triggerAiRecipe}
+                ext={intentExt}
                 tools={matchedPaletteTools}
                 toolNavIndex={(toolId) => navIndexById.get(`tool-${toolId}`) ?? -1}
                 activeIndex={activeIndex}
@@ -3474,7 +3093,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                         className="font-medium underline underline-offset-2 text-primary hover:no-underline cursor-pointer"
                         onClick={() => {
                           setNocorrectQuery(correction.original)
-                          setRetryToken((n) => n + 1)
+                          omni.retry()
                         }}
                       >
                         搜原来的「{correction.original}」
@@ -3683,13 +3302,22 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                         )}
                         <div className="flex items-center gap-1 flex-wrap">
                           {(site.status === 'broken' || site.health?.ok === false) && (
-                            <span
-                              className="text-xs px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 font-medium border border-amber-500/20 inline-flex items-center gap-1"
-                              title="检测到站点当前可能无法直接访问，已就绪 Wayback 时光机自愈镜像"
-                            >
-                              <Clock className="w-2.5 h-2.5 text-amber-500" />
-                              <span>快照自愈</span>
-                            </span>
+                            <>
+                              <span
+                                className="text-xs px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 font-medium border border-amber-500/20 inline-flex items-center gap-1"
+                                title="检测到站点当前可能无法直接访问，已就绪 Wayback 时光机自愈镜像"
+                              >
+                                <Clock className="w-2.5 h-2.5 text-amber-500" />
+                                <span>快照自愈</span>
+                              </span>
+                              <WaybackHealAction
+                                siteId={site.id}
+                                onHealed={(id, url) => omni.patchHit(id, { url, status: 'active' })}
+                                onToast={(kind, title, description) =>
+                                  toast({ title, description, variant: kind === 'error' ? 'destructive' : undefined })
+                                }
+                              />
+                            </>
                           )}
                           {channels.map((c) => (
                             <span

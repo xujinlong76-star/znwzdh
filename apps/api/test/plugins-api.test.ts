@@ -11,7 +11,6 @@ import { validateAndCleanPluginManifest, type PluginManifest } from "@navhub/cor
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
-import { JobRunner } from "../src/jobs.ts";
 import { seedPluginDefs } from "../src/seed-plugins.ts";
 
 let dir: string;
@@ -38,21 +37,6 @@ async function slugOf(name: string, status?: string): Promise<string> {
 }
 
 const publishedSlug = (name: string) => slugOf(name, "published");
-
-/**
- * B3 异步化：POST /api/admin/plugins/seed-sync 只入队（202 + jobId），
- * tick 跑完任务后从状态端点取结果（与旧同步响应的结果体同形）。
- */
-async function runSeedSync(): Promise<any> {
-  const queued = await app.inject({ method: "POST", url: "/api/admin/plugins/seed-sync" });
-  expect(queued.statusCode).toBe(202);
-  const { jobId } = queued.json();
-  await new JobRunner(ctx, { enableCron: false }).tick();
-  const st = await app.inject({ method: "GET", url: `/api/admin/plugins/seed-sync/status/${jobId}` });
-  expect(st.statusCode).toBe(200);
-  expect(st.json().status).toBe("done");
-  return st.json().result;
-}
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "navhub-plugins-api-"));
@@ -84,7 +68,7 @@ describe("插件市场 API 全链路", () => {
       payload: { manifestVersion: 1, kind: "script-pack", name: "x" },
     });
     expect(bad.statusCode).toBe(400);
-    expect(bad.json().details.length).toBeGreaterThan(0);
+    expect(bad.json().errors.length).toBeGreaterThan(0);
 
     const created = await app.inject({
       method: "POST",
@@ -177,7 +161,7 @@ describe("插件市场 API 全链路", () => {
     const res = await app.inject({ method: "POST", url: `/api/plugins/${encodeURIComponent(slug)}/install?anonId=anon-test-1` });
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body.ok).toBe(true);
+    expect(body.success).toBe(true);
     expect(body.applied.sitesAdded).toBe(1);
     expect(body.plugin.installCount).toBe(1);
 
@@ -371,7 +355,9 @@ describe("插件市场 API 全链路", () => {
     });
     expect(okRes.statusCode).toBe(201);
     const okBody = okRes.json();
+    // B7：成功信号改走 ok:true（与 B2 口径一致），并显式区分新建 created:true
     expect(okBody.ok).toBe(true);
+    expect(okBody.created).toBe(true);
     expect(okBody.review.rating).toBe(5);
     expect(okBody.stats.reviewCount).toBe(1);
     expect(okBody.stats.avgRating).toBe(5);
@@ -402,7 +388,7 @@ describe("插件市场 API 全链路", () => {
     });
     expect(okReply.statusCode).toBe(200);
     const replyBody = okReply.json();
-    expect(replyBody.ok).toBe(true);
+    expect(replyBody.success).toBe(true);
     expect(replyBody.review.authorReply).toBe("感谢您的认可！后续将持续更新～");
     expect(replyBody.review.authorRepliedAt).toBeGreaterThan(0);
 
@@ -546,7 +532,7 @@ describe("插件市场 API 全链路", () => {
     });
     expect(checkRes.statusCode).toBe(200);
     const body = checkRes.json();
-    expect(body.ok).toBe(true);
+    expect(body.success).toBe(true);
     expect(body.total).toBe(2);
     expect(body.okCount).toBe(0);
     expect(body.failedCount).toBe(2);
@@ -653,7 +639,7 @@ describe("插件市场 API 全链路", () => {
       url: `/api/plugins/${encodeURIComponent(bundleSlug)}/install?anonId=bundle-api-user-2`,
     });
     expect(blockedInstall.statusCode).toBe(400);
-    expect(blockedInstall.json().message).toContain("组合包暂不可安装");
+    expect(blockedInstall.json().error).toContain("组合包暂不可安装");
   });
 });
 
@@ -1013,8 +999,10 @@ describe("F0 / E1 / E5 / E6 / E4 / E3 / F2 API", () => {
     expect(sBody.ok).toBe(true);
     expect(sBody.totalCatalog).toBeGreaterThan(0);
 
-    // 3. 执行一次无损增量同步（B3：202 入队 → tick → 状态端点取结果）
-    const syncBody = await runSeedSync();
+    // 3. 执行一次无损增量同步
+    const syncRes = await app.inject({ method: "POST", url: "/api/admin/plugins/seed-sync" });
+    expect(syncRes.statusCode).toBe(200);
+    const syncBody = syncRes.json();
     expect(syncBody.ok).toBe(true);
     expect(syncBody.summary.total).toBe(sBody.totalCatalog);
     expect(syncBody.summary.added + syncBody.summary.updated + syncBody.summary.upToDate).toBe(sBody.totalCatalog);
@@ -1049,7 +1037,7 @@ describe("种子热同步的内容判等（键序不是变更）", () => {
     // 自给自足：单独跑本用例（-t）时前面的同步用例会被跳过，库里还没有种子
     let before = await ctx.repo.getPluginBySlug(slug);
     if (!before) {
-      await runSeedSync();
+      await app.inject({ method: "POST", url: "/api/admin/plugins/seed-sync" });
       before = await ctx.repo.getPluginBySlug(slug);
     }
     expect(before).not.toBeNull();
@@ -1060,8 +1048,9 @@ describe("种子热同步的内容判等（键序不是变更）", () => {
 
     await ctx.repo.run("UPDATE plugins SET manifest = ? WHERE slug = ?", [JSON.stringify(reordered), slug]);
     try {
-      const result = await runSeedSync();
-      const detail = (result.details as Array<{ slug: string; action: string }>).find((d) => d.slug === slug);
+      const res = await app.inject({ method: "POST", url: "/api/admin/plugins/seed-sync" });
+      expect(res.statusCode).toBe(200);
+      const detail = (res.json().details as Array<{ slug: string; action: string }>).find((d) => d.slug === slug);
       // 旧实现用 JSON.stringify 比字节，这里会是 updated：触发 updatePlugin（回待审）
       // + reviewPlugin + 重新入索引，等于每次同步都把整批插件刷一遍。
       expect(detail?.action).toBe("up_to_date");

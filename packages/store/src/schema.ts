@@ -741,6 +741,15 @@ export const plugins = sqliteTable("plugins", {
   /** 双轨制 (Shadow Release)：在售版本继续服务，新版本在待审中暂存 */
   pendingVersion: text("pending_version"),
   pendingManifest: text("pending_manifest"),
+  /** 驳回快照（B6 撤销驳回）：reject 时把被驳回的版本/状态原样存下，
+   * undo 时据此恢复；无待撤销驳回时全为 NULL。rejectedManifest 只存
+   * 内部快照，永不进公共序列化（publicPlugin 剥离）。 */
+  rejectedVersion: text("rejected_version"),
+  rejectedManifest: text("rejected_manifest"),
+  rejectedChangelog: text("rejected_changelog"),
+  rejectedPrevStatus: text("rejected_prev_status"),
+  rejectedAt: integer("rejected_at"),
+  rejectedNote: text("rejected_note"),
   /** 认证作者标记（仅管理员或受信任发布者可赋权） */
   authorVerified: integer("author_verified", { mode: "boolean" }).notNull().default(false),
   /** 衍生自哪个插件（Remix 来源） */

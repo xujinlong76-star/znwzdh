@@ -176,7 +176,9 @@ export function publicPlugin(
   plugin: Record<string, any>,
   opts: { ownerView?: boolean } = {},
 ): Record<string, any> {
-  const { ownerIdentity: _ownerIdentity, pendingChangelog, pendingVersion, pendingManifest, ...rest } = plugin;
+  // B6：驳回快照清单（rejectedManifest）是内部恢复点，任何视图都不外泄；
+  // 其余驳回快照字段（版本/驳回前状态/时间/备注）只在 ownerView（作者/管理员）可见。
+  const { ownerIdentity: _ownerIdentity, pendingChangelog, pendingVersion, pendingManifest, rejectedVersion, rejectedManifest: _rejectedManifest, rejectedChangelog, rejectedPrevStatus, rejectedAt, rejectedNote, ...rest } = plugin;
   let aiAudit: { score: number; level: string; auditedAt: number } | null = null;
   if (rest.reviewNote && typeof rest.reviewNote === "string") {
     try {
@@ -192,7 +194,7 @@ export function publicPlugin(
     // 显式降级（非静默）：审核备注不是合法 JSON：按「无审核信息」处理
   }
   const base = opts.ownerView
-    ? { ...rest, pendingChangelog: pendingChangelog ?? null, pendingVersion: pendingVersion ?? null, pendingManifest: pendingManifest ?? null }
+    ? { ...rest, pendingChangelog: pendingChangelog ?? null, pendingVersion: pendingVersion ?? null, pendingManifest: pendingManifest ?? null, rejectedVersion: rejectedVersion ?? null, rejectedChangelog: rejectedChangelog ?? null, rejectedPrevStatus: rejectedPrevStatus ?? null, rejectedAt: rejectedAt ?? null, rejectedNote: rejectedNote ?? null }
     : rest;
   return aiAudit ? { ...base, aiAudit } : base;
 }

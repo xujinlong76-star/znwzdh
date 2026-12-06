@@ -12,7 +12,11 @@
  *     source = no_public_rank_evidence@<evidence_refs>（协调者裁决 2026-12-02：
  *     与「未评估」区分——未评估只发生在数据文件未回填时，source 为 NULL）；
  *     非空必须是 0–100 的有限数；
- *   - 与 navigation.json 站集对齐：CSV 多出的 id、navigation.json 缺失的 id 逐项报错。
+ *   - 种子覆盖完整：navigation.json 的每个 id 必须在 CSV 中（缺失逐项报错）。
+ *     CSV 中多出的 id 是实况库全集条目（live-only，2026-12-02 全集打分）：
+ *     允许入表并计入 entryCounts.liveOnly；种子 id 打错时真实 id 会触发
+ *     「navigation.json 有、CSV 无」报错，守卫不因放行多出 id 而失效。
+ *     全新种子库回填时 live-only 条目无站可匹配，计入 unmatched 报告（非错误）。
  *
  * editorial pin：官方入口叶（如考试备考的官方报名站）须排在培训机构之前，
  * 这是编辑意图而非知名度结果。pin 清单在下方 EDITORIAL_PINS 显式维护，
@@ -139,8 +143,9 @@ export function buildPopularityData(csvText, navDoc, { version, generatedAt, pin
   }
 
   const navIds = new Set(collectNavSiteIds(navDoc));
-  for (const id of seen) if (!navIds.has(id)) errors.push(`CSV 有、navigation.json 无: ${id}`);
+  // 种子覆盖必须完整；CSV 多出的 id 为实况全集条目（live-only），放行并计数。
   for (const id of navIds) if (!seen.has(id)) errors.push(`navigation.json 有、CSV 无: ${id}`);
+  const liveOnlyCount = [...seen].filter((id) => !navIds.has(id)).length;
   for (const pinId of Object.keys(pins)) {
     if (!seen.has(pinId)) errors.push(`EDITORIAL_PINS 指向不存在的站: ${pinId}`);
   }
@@ -152,8 +157,9 @@ export function buildPopularityData(csvText, navDoc, { version, generatedAt, pin
     data: {
       version,
       generatedAt,
-      source: "popularity-scores.csv（Tranco/Majestic/Umbrella/CrUX/CommonCrawl 合成 composite_score，口径见 02-popularity-methodology.md）",
+      source: "popularity-scores.csv（Tranco/Majestic/Umbrella/CrUX/CommonCrawl 合成 composite_score，口径见 02-popularity-methodology.md；2026-12-02 全集版覆盖种子站 + 实况库全集站，平台目录条目含 +platform_catalog 折扣）",
       scoreScale: "0-100；score=0 且 source=no_public_rank_evidence@… = 已评估、无公开排名证据（叶内排尾）；source 为空仅表示数据文件未回填",
+      entryCounts: { seed: navIds.size, liveOnly: liveOnlyCount },
       pins,
       entries,
     },
@@ -189,11 +195,11 @@ function main(argv) {
       console.error("popularity-data.json 与 CSV 生成结果不一致，请重跑生成器");
       process.exit(1);
     }
-    console.log(`check 通过：${data.entries.length} 站（pin ${pinned}，无证据 ${noEvidence}），与现文件一致`);
+    console.log(`check 通过：${data.entries.length} 站（种子 ${data.entryCounts.seed} + 实况全集 ${data.entryCounts.liveOnly}，pin ${pinned}，无证据 ${noEvidence}），与现文件一致`);
     return;
   }
   writeFileSync(OUT_PATH, rendered);
-  console.log(`已写 ${OUT_PATH}：${data.entries.length} 站（pin ${pinned}，无证据 ${noEvidence}），version=${data.version}`);
+  console.log(`已写 ${OUT_PATH}：${data.entries.length} 站（种子 ${data.entryCounts.seed} + 实况全集 ${data.entryCounts.liveOnly}，pin ${pinned}，无证据 ${noEvidence}），version=${data.version}`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main(process.argv.slice(2));

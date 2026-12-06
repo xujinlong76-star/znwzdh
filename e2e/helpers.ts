@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { closeSync, openSync, readFileSync, statSync, unlinkSync, writeSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, statSync, unlinkSync, utimesSync, writeSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { APIRequestContext } from '@playwright/test';
 import { tmpdir } from 'node:os';
@@ -14,16 +14,24 @@ import { join } from 'node:path';
  * 自证轮询恒假（2026-12-05 gate1 run 47579791332 实证：degrade 与
  * settings 在 mobile-narrow 双双烧满 120s）。用 tmpdir 文件锁把两文件的
  * 临界区（beforeAll 造数 → 全部用例跑完）串行化；断言一字不改。
- * 锁文件 15 分钟无更新视为陈旧（持有进程已死）可夺取。
+ * 持有方每 15s 心跳刷新 mtime；60s 无心跳视为陈旧（持有进程已死）可夺取。
  */
 const NAV_SHARD_LOCK = join(tmpdir(), 'navhub-e2e-nav-shard.lock');
 export async function acquireNavShardLock(): Promise<() => void> {
-  const deadline = Date.now() + 900_000;
+  const deadline = Date.now() + 600_000;
   for (;;) {
     try {
       const fd = openSync(NAV_SHARD_LOCK, 'wx');
       writeSync(fd, `${process.pid} ${new Date().toISOString()}`);
+      // 心跳：持有期间每 15s 刷新 mtime。持有 worker 崩溃/被超时重启时
+      // 心跳停摆，等待方 60s 后即可夺取陈旧锁——旧 15 分钟陈旧阈值曾让
+      // 分片全员空转 15 分钟（run 47597467705 分片2 实证 932s 无进展）
+      const heartbeat = setInterval(() => {
+        try { utimesSync(NAV_SHARD_LOCK, new Date(), new Date()); } catch { /* 锁已释放 */ }
+      }, 15_000);
+      heartbeat.unref?.();
       return () => {
+        clearInterval(heartbeat);
         try { closeSync(fd); } catch { /* 已关 */ }
         try {
           if (readFileSync(NAV_SHARD_LOCK, 'utf8').startsWith(String(process.pid))) unlinkSync(NAV_SHARD_LOCK);
@@ -31,9 +39,9 @@ export async function acquireNavShardLock(): Promise<() => void> {
       };
     } catch {
       try {
-        if (Date.now() - statSync(NAV_SHARD_LOCK).mtimeMs > 15 * 60_000) { unlinkSync(NAV_SHARD_LOCK); continue; }
+        if (Date.now() - statSync(NAV_SHARD_LOCK).mtimeMs > 60_000) { unlinkSync(NAV_SHARD_LOCK); continue; }
       } catch { /* 竞态下文件刚被删，下一轮重试 */ }
-      if (Date.now() >= deadline) throw new Error('导航分片锁等待超时（900s）');
+      if (Date.now() >= deadline) throw new Error('导航分片锁等待超时（600s）');
       await new Promise((r) => setTimeout(r, 500));
     }
   }

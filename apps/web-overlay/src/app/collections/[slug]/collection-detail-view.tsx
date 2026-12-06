@@ -397,6 +397,8 @@ ${items}
 
         {loading ? (
           <div aria-busy="true" aria-live="polite" aria-label="正在加载专题" className="space-y-6">
+            {/* 服务端首帧也须有 h1：无 h1 的收录页会被 ISR 技术面契约判红（CI 实测） */}
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">{collection?.title ?? slug}</h1>
             <span className="sr-only">正在加载专题…</span>
             <div className="rounded-2xl border border-border/70 bg-card/50 p-6 sm:p-8 space-y-3 animate-pulse">
               <div className="h-5 w-24 rounded-full bg-muted" />
@@ -423,6 +425,7 @@ ${items}
           </div>
         ) : notice && !collection ? (
           <div className="py-12 space-y-4 max-w-md mx-auto text-center">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">{slug}</h1>
             <p className="text-muted-foreground text-sm">暂时无法加载该专题</p>
             <HubDegradedNotice notice={notice} onRetry={reload} incompleteHint={false} />
           </div>

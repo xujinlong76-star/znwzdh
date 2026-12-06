@@ -39,7 +39,13 @@ type CollectionDetail = { collection: HubCollection; sites: HubCollectionDetailS
 
 /** generateMetadata 与页面共用；同请求内 fetch memoization 去重 */
 async function loadCollection(slug: string) {
-  return hubGetProbe<CollectionDetail>('/api/collections/' + encodeURIComponent(slug), 60)
+  const probe = await hubGetProbe<CollectionDetail>('/api/collections/' + encodeURIComponent(slug), 60)
+  if (probe.status !== 'failed') return probe
+  // 中枢冷启动/瞬时抖动会让首探失败：降级壳没有 h1/JSON-LD，会被 ISR
+  // 收录契约判红（CI 实测）。隔 300ms 直连重试一次（不吃 Data Cache），
+  // 仍失败才走降级——真故障时降级语义不变。
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  return hubGetProbe<CollectionDetail>('/api/collections/' + encodeURIComponent(slug), 0)
 }
 
 /**

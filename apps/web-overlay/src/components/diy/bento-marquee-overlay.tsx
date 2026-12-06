@@ -173,6 +173,12 @@ export function BentoMarqueeOverlay({
       // 支持在画布空白处直接拉框，或按住 Alt 键在画布任意位置起手拉框（解决满屏卡片间隙过窄难起手痛点）
       if (!e.altKey && target.closest(INTERACTIVE_SELECTOR)) return
 
+      // Alt 起手点常落在卡片链接/图标上：不 preventDefault 时浏览器会启动
+      // 原生链接拖拽并派发 pointercancel，框选跟踪被取消、选框永不出现
+      // （探针实测：altKey 正常、空白区框选正常、Alt 在卡片上恒失败）。
+      // 决定跟踪后抑制原生拖拽与文本选择起手，框选意图优先。
+      e.preventDefault()
+
       tracking = true
       active = false
       startClientX = e.clientX

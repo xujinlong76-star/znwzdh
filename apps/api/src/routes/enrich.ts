@@ -10,7 +10,7 @@ import { INTERACTIVE_LLM_BUDGET_MS } from "../llm-usage.ts";
 import { httpUrl, resolveCategoryTitleSuggestion, sanitizeIconUrl } from "@navhub/core";
 import { indexSite } from "../index-site.ts";
 import { enrichLlmOf, resolveLlm } from "../llm-config.ts";
-import { createEnrichUsageCallback } from "../llm-usage.ts";
+import { createEnrichLlmCall } from "../llm-usage.ts";
 import { reserveLlmQuota, settleLlmQuota, type LlmQuotaHold } from "../llm-quota.ts";
 import { selectEnrichmentFields } from "../enrich-fields.ts";
 import { requestIdentityOf, identityTrusted } from "./shared.ts";
@@ -91,9 +91,11 @@ export const enrichRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       llm: enrichLlmOf(resolved),
       guard: ctx.config.fetch,
       knownCategories: categories.map((c) => c.title),
-      // 额度到顶：只用抓取，不碰模型（也就不再产生花费）
-      heuristicOnly: budget.llmBlocked,
-      onLlmCall: createEnrichUsageCallback(ctx, resolved.source, budget.identity),
+      // 额度到顶：不打上游，但缓存命中是零花费的免费答案，仍可富化
+      // （cacheOnly 未命中时网关抛 quota，enrichUrl 捕获后降级启发式）
+      heuristicOnly: false,
+      // 走 callLlm 治理层：备用池轮换 + RetryBudget + 用量记账 + 响应缓存
+      llmCall: createEnrichLlmCall(ctx, resolved, budget.identity, "enrich", { cacheOnly: budget.llmBlocked }),
       // P2-4：端到端预算，与 copilot / ai-config 同口径（INTERACTIVE_LLM_BUDGET_MS）。
       // 主模型 + 备用池 + 2 次重试叠加曾可达数分钟，用户关页后上游仍在计费。
       deadlineAt: Date.now() + INTERACTIVE_LLM_BUDGET_MS,
@@ -102,7 +104,10 @@ export const enrichRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     await ctx.repo.recordEvent("enrich", { meta: { url: body.data.url, provenance: result.provenance } }).catch(() => {
       // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
     });
-    return budget.llmBlocked ? { ...result, aiSkipped: "quota" as const, quota: budget.quotaInfo } : result;
+    // 缓存命中时 AI 实际服务了这次富化，不再报 aiSkipped
+    return budget.llmBlocked && result.provenance !== "llm"
+      ? { ...result, aiSkipped: "quota" as const, quota: budget.quotaInfo }
+      : result;
   });
 
   /** 一步到位：抓取 + 富化 + 入库（AI 自动入库的核心接口） */
@@ -130,8 +135,8 @@ export const enrichRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       llm: enrichLlmOf(resolved),
       guard: ctx.config.fetch,
       knownCategories: categories.map((c) => c.title),
-      heuristicOnly: budget.llmBlocked,
-      onLlmCall: createEnrichUsageCallback(ctx, resolved.source, budget.identity),
+      heuristicOnly: false,
+      llmCall: createEnrichLlmCall(ctx, resolved, budget.identity, "enrich", { cacheOnly: budget.llmBlocked }),
       deadlineAt: Date.now() + INTERACTIVE_LLM_BUDGET_MS,
     }).finally(() => settleLlmQuota(ctx, budget.hold));
 
@@ -188,7 +193,7 @@ export const enrichRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       appliedFields: selection.appliedFields,
       skippedFields: selection.skipped,
       ignoredFields: selection.ignoredFields,
-      ...(budget.llmBlocked ? { aiSkipped: "quota" as const, quota: budget.quotaInfo } : {}),
+      ...(budget.llmBlocked && enriched.provenance !== "llm" ? { aiSkipped: "quota" as const, quota: budget.quotaInfo } : {}),
     };
   });
 

@@ -314,8 +314,8 @@ export async function enrichUrl(rawUrl: string, options: EnrichOptions = {}): Pr
   const canUseLlm = !options.heuristicOnly && (llmReady(llm) || (llm.fallbacks || []).some(llmReady));
 
   if (canUseLlm) {
-    // 注入统一网关时，备用池由网关负责轮换；外层只调用一次，避免重复打完整备用池。
-    const configsToTry = options.llmCall ? [llm] : [llm, ...(llm.fallbacks || [])].filter(llmReady);
+    // 当前调用方的 llmCall 可能只包装单个 provider；备用池仍由这里逐家轮换。
+    const configsToTry = [llm, ...(llm.fallbacks || [])].filter(llmReady);
     for (const activeLlm of configsToTry) {
       const payload = await tryLlm(
         activeLlm,
@@ -577,8 +577,6 @@ async function tryLlm(
       } else {
         warnings.push("LLM 调用异常：" + (err instanceof Error ? err.message : String(err)));
       }
-      // 统一网关已完成备用池轮换与重试；再试一次会重复消耗整池预算。
-      if (llmCall) return null;
     }
   }
   return null;

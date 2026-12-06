@@ -30,17 +30,17 @@ describe('/hot 热度重算时间戳接线', () => {
     // 又加 initialTab / initialFilterQuery 两个首帧初值 prop；透传本身不变
     expect(page).toContain(
       `<HotView
-          initialTrending={trending}
-          initialFresh={fresh}
-          recomputedAt={recomputedAt}
-          degraded={degraded}
-          initialPluginRankings={pluginRankings}
-          pluginDegraded={pluginDegraded}
-          initialTab={initialTab}
-          initialFilterQuery={initialFilterQuery}
-          initialDomain={initialDomain}
-          categoryNames={categoryNames}
-        />`,
+      initialTrending={trending}
+      initialFresh={fresh}
+      recomputedAt={recomputedAt}
+      degraded={degraded}
+      initialPluginRankings={pluginRankings}
+      pluginDegraded={pluginDegraded}
+      initialTab={initialTab}
+      initialFilterQuery={initialFilterQuery}
+      initialDomain={initialDomain}
+      categoryNames={categoryNames}
+    />`,
     )
   })
 

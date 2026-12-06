@@ -452,7 +452,10 @@ export function createSceneSummariesCache<T>(
       if (has) {
         if (now() - at < ttlMs) return value as T;
         // 过期：旧值先回，后台单飞刷新（失败保留旧值，下次再试）
-        void start().catch(() => undefined);
+        void start().catch(() => {
+          // SWR 后台刷新失败可吞：旧值已返回，失败只意味着下次 get 再刷新一次，
+          // 不能让刷新错误冒泡打断已经拿到旧值的读路径。
+        });
         return value as T;
       }
       return start();

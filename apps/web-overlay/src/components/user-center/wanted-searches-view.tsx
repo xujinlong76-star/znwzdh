@@ -51,13 +51,15 @@ export function WantedSearchesView() {
   const load = useCallback(async () => {
     setState('loading')
     try {
-      const rows = await listWantedSearches()
+      const { items: rows, anonymous } = await listWantedSearches()
       const mapped: WantedRow[] = rows.map((r) =>
         'id' in r
           ? { key: r.id, query: r.query, correctedQuery: r.correctedQuery, status: r.status, createdAt: r.createdAt, mode: 'server' as const }
           : { key: `local:${r.query}`, query: r.query, correctedQuery: r.correctedQuery, status: 'open' as const, createdAt: r.createdAt, mode: 'local' as const },
       )
-      setIsLocal(mapped.length > 0 && mapped.every((r) => r.mode === 'local'))
+      // DS1204-A3：匿名信号来自服务端 401 本身，不再靠「有本地行」推断——
+      // 匿名且本地为空时也要明示登录后才能通知。
+      setIsLocal(anonymous)
       setItems(mapped)
       setState('ready')
     } catch {
@@ -85,7 +87,7 @@ export function WantedSearchesView() {
 
       {isLocal && state === 'ready' && (
         <p className="rounded-xl border border-amber-500/40 bg-amber-500/5 px-4 py-3 text-xs text-amber-700 dark:text-amber-400">
-          你还没有登录，下面是只存在当前设备的待找——登录后才能在收录时通知你。
+          你还没有登录{items.length > 0 ? '，下面是只存在当前设备的待找' : ''}——登录后才能在收录时通知你。
         </p>
       )}
 
@@ -105,7 +107,11 @@ export function WantedSearchesView() {
           variant="empty"
           icon={BookmarkPlus}
           title="还没有待找"
-          description="在搜索页搜不到站时，点「存为待找」，收录了就通知你。"
+          description={
+            isLocal
+              ? '在搜索页搜不到站时，点「存为待找」先存到当前设备；登录后存的待找，收录时才会通知你。'
+              : '在搜索页搜不到站时，点「存为待找」，收录了就通知你。'
+          }
         />
       )}
 

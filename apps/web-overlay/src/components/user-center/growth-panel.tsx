@@ -11,8 +11,7 @@
  *     等级阶梯保留 main 16 级（levelConfigs.json 与 growth.ts LEVELS 同源）。
  */
 
-import { useCallback, useEffect, useState, type KeyboardEvent, type ReactNode } from 'react'
-import dynamic from 'next/dynamic'
+import { useCallback, useEffect, useState, type ComponentType, type KeyboardEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import {
@@ -82,12 +81,21 @@ import { TodayAndTasksView } from '@/components/growth/TodayAndTasksView'
 import { taskAction } from '@/components/growth/task-actions'
 import levelConfigs from '@/config/levelConfigs.json'
 import type { GrowthMetrics, HeatmapCell, LevelConfig, OnboardingDayNode, TaskItem } from '@/lib/growth.types'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
-const IdlePlayground = dynamic(
-  () => import('@/components/growth/idle-playground').then((m) => m.IdlePlayground),
-  { ssr: false, loading: () => null },
-)
+/**
+ * 挂机乐园组件由 growth-panel-lazy 以同级 dynamic 注入，不在本文件内再套一层
+ * next/dynamic：嵌套 dynamic（dynamic 载入的模块里再 dynamic）在 Turbopack dev
+ * 下会让 react-loadable-manifest 记录的 chunk 哈希与实际产物不一致（实测
+ * manifest 指 10ym32jjh-1to、产物是 1forxccb3zqwr），浏览器请求旧哈希恒 404，
+ * responsive-matrix 的「无静态资源 404」守卫因此判红。注入后两条 dynamic
+ * 同级、各自独立成 chunk，懒加载语义不变。
+ */
+export type IdlePlaygroundComponent = ComponentType<{
+  profile: GrowthProfile
+  onProfileChange: (next: GrowthProfile) => void
+}>
 
 const TIER_ICONS = { paw: PawPrint, bell: Bell, fish: Fish, crown: Crown } as const
 
@@ -171,11 +179,41 @@ function heatmapMonthRangeOf(raw: Array<{ key: string }>): string {
   return `${fy}年${fm}月–${ly}年${lm}月`
 }
 
+/** 无障碍指标说明触发器：同时支持鼠标 Hover 与键盘 Focus/Enter，不依赖纯悬停 */
+function MetricHelpTip({
+  label,
+  content,
+}: {
+  label: string
+  content: ReactNode
+}) {
+  return (
+    <Tooltip delayDuration={150}>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border/80 bg-background/80 text-[10px] font-semibold leading-none text-muted-foreground transition-colors hover:border-amber-500/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          ?
+        </button>
+      </TooltipTrigger>
+      <TooltipContent
+        side="top"
+        align="center"
+        className="max-w-[260px] rounded-xl border border-border/80 bg-popover px-3 py-2 text-[11px] leading-relaxed text-popover-foreground shadow-md"
+      >
+        {content}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
 /**
  * 成长面板：任务、挂机、赛季、徽章与引导五页签。
  * @returns 成长面板
  */
-export function GrowthPanel() {
+export function GrowthPanel({ IdlePlayground }: { IdlePlayground: IdlePlaygroundComponent }) {
   const searchParams = useSearchParams()
   const [profile, setProfile] = useState<GrowthProfile | null>(null)
   const [activeTab, setActiveTab] = useState<GrowthTabId>('today')

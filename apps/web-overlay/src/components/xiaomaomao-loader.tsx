@@ -7,7 +7,7 @@ import {
 } from '@/lib/xiaomaomao-pref'
 
 const SCRIPT_ID = 'navhub-xiaomaomao-script'
-const SCRIPT_SRC = '/xiaomaomao/xiaomaomao.min.js?v=20261128'
+const SCRIPT_SRC = '/xiaomaomao/xiaomaomao.min.js?v=20261206'
 
 // 注入小猫猫脚本：已注入或服务端环境直接跳过
 function injectXiaomaomaoScript() {

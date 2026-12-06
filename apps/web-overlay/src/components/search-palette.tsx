@@ -18,11 +18,11 @@ import { useState, useRef, useEffect, useCallback, useMemo, Fragment } from 'rea
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
-import { useRouter } from 'next/navigation'
 import { Input } from '@/registry/new-york/ui/input'
 import { Command, CommandList } from '@/registry/new-york/ui/command'
 import { Search, X, Star, Clock, Loader2, Sparkles, Layers, GitCompare, Zap, ArrowRight, GitFork, Store, Download, ExternalLink, PencilLine, Share2, Upload, RotateCcw, LayoutTemplate, Sun, Moon, Accessibility, Plus, Radar, Maximize2 } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
+import { recordLocalSearchHistory } from '@/lib/search-history-record'
 import {
   searchSites,
   searchPlugins,
@@ -1588,6 +1588,10 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     const url = safeHref(site.url, '')
     if (!url || !isSafeHttpUrl(url)) return
     reportClick(site.id, identity, { query, channel })
+    // DS1204-A6：面板选站也是一次真实搜索，查询须落历史（此前只有页内
+    // 筛选记录，首页搜词进 /me/history 查无此词）。服务端 5 分钟去重，
+    // 与 /search 页的记录岛重复提交会折成一行。失败静默不打断打开。
+    void recordLocalSearchHistory(identity, query, hits.length)
     // 离线可用性（P2-3）：把这次访问写进本地「最近访问」快照（IndexedDB，
     // 隐私模式降级 localStorage）。断网时用户仍能从本地列表回到常用站点。
     // 放在安全闸之后：只记录真的会打开的站点。
@@ -1603,7 +1607,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     // 而不是被迫重打一遍（research #2「丢查询就要重打」的痛点）。
     // 面板只收起，查询与结果都留在原地；清空搜索仍由 × 按钮显式做。
     setIsFocused(false)
-  }, [identity, linkTarget, query])
+  }, [identity, linkTarget, query, hits.length])
 
   const showResults = isFocused && query.trim().length > 0
   /**
@@ -2416,7 +2420,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('open-spotlight'))}
-            className="hidden h-5 select-none items-center gap-0.5 rounded-md border border-border/50 bg-muted/60 px-1.5 font-mono text-xs font-semibold text-muted-foreground opacity-100 min-[1536px]:flex min-[1536px]:pointer-coarse:hidden shadow-2xs hover:bg-muted cursor-pointer"
+            className="hidden min-h-6 select-none items-center gap-0.5 rounded-md border border-border/50 bg-muted/60 px-1.5 font-mono text-xs font-semibold text-muted-foreground opacity-100 min-[1536px]:flex min-[1536px]:pointer-coarse:hidden shadow-2xs hover:bg-muted cursor-pointer"
             title={spotlightHotkeyHint(preferences.spotlightShortcut, modKey) + ' 呼出超级搜索（点击打开）'}
             aria-label="打开超级搜索"
           >
@@ -3473,7 +3477,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                     <button
                       type="button"
                       onClick={() => appendSyntaxOperator('@')}
-                      className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background px-2 py-0.5 hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
+                      className="inline-flex min-h-9 items-center gap-1 rounded-full border border-border/70 bg-background px-3 py-0.5 hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
                       title="只按类目限定，例如 @开发工具"
                     >
                       <kbd className="font-mono">@分类</kbd>
@@ -3482,7 +3486,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                     <button
                       type="button"
                       onClick={() => appendSyntaxOperator('#')}
-                      className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background px-2 py-0.5 hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
+                      className="inline-flex min-h-9 items-center gap-1 rounded-full border border-border/70 bg-background px-3 py-0.5 hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
                       title="在查询里用 #标签 限定范围"
                     >
                       <kbd className="font-mono">#标签</kbd>
@@ -3491,7 +3495,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                     <button
                       type="button"
                       onClick={() => appendSyntaxOperator('-')}
-                      className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background px-2 py-0.5 hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
+                      className="inline-flex min-h-9 items-center gap-1 rounded-full border border-border/70 bg-background px-3 py-0.5 hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
                       title="用 -词 把不想要的结果排除掉，例如 笔记 -广告"
                     >
                       <kbd className="font-mono">-词</kbd>

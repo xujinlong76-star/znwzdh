@@ -22,6 +22,7 @@ import { chunkList } from "@navhub/store";
 import type { AppContext } from "./context.ts";
 import { assertRestoreStagingPath } from "./restore-staging.ts";
 import { runMcpAuditReconciliation } from "./jobs/tasks/mcp-audit-reconciliation.task.ts";
+import { runScheduledBackup, type ScheduledBackupPayload } from "./jobs/tasks/scheduled-backup.task.ts";
 import { indexSitesBatch } from "./index-site.ts";
 import { indexPluginsBatch, indexItemFromManifest } from "./index-plugin.ts";
 import { ADMIN_NOTIFICATION_IDENTITY } from "./notifications.ts";
@@ -149,9 +150,9 @@ export interface PatrolSelection {
   depth: { unchecked: number; checked: number };
 }
 
-export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "plugin_seed_sync" | "plugin_tap_sync";
+export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "scheduled_backup" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "plugin_seed_sync" | "plugin_tap_sync";
 
-export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_seed_sync", "plugin_tap_sync"];
+export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "scheduled_backup", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_seed_sync", "plugin_tap_sync"];
 
 /** data_retention 任务的参数：mode 决定走哪条路，apply 决定是否真的动手 */
 export interface DataRetentionPayload {
@@ -230,6 +231,10 @@ export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   { kind: "drama_rankings_refresh", intervalMs: 86_400_000 },
   // MCP 审计/配额双写对账（ADR-0010）：每天 5 点校验 quota==audit，差异告警 + 过期 key 清理
   { kind: "mcp_audit_reconciliation", intervalMs: 86_400_000 },
+  // 应用内定时全量备份：物理快照 + sha256 清单 + 保留轮换（日备 7 + 周备 4）。
+  // intervalMs 可由 NAVHUB_BACKUP_INTERVAL_MS 覆盖（checkRecurringSchedules 生效值），
+  // 表内 24h 是默认口径，与 DEFAULT_SCHEDULES 的 DAILY 声明一致。
+  { kind: "scheduled_backup", intervalMs: 86_400_000 },
 ];
 
 /**
@@ -257,7 +262,9 @@ export const MANUAL_ONLY_KINDS: JobKind[] = ["backup_restore", "plugin_seed_sync
  * 因此这里不改变个人/NAS 部署的历史行为。
  */
 export function jobEnqueueScope(kind: JobKind, payload: unknown): "write" | "admin" {
-  if (kind === "backup_restore" || kind === "purge_trash" || kind === "plugin_seed_sync" || kind === "plugin_tap_sync") return "admin";
+  // scheduled_backup 会写备份文件并按保留策略删旧备份，属破坏性面，手动触发需 admin
+  //（定时入队是系统行为，不经此判定）。
+  if (kind === "backup_restore" || kind === "purge_trash" || kind === "scheduled_backup" || kind === "plugin_seed_sync" || kind === "plugin_tap_sync") return "admin";
   if (kind === "data_retention") {
     const apply =
       typeof payload === "object" && payload !== null && (payload as { apply?: unknown }).apply === true;
@@ -577,6 +584,12 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
    * 预算按 5 万条 + 分片写锁给到 30 分钟。
    */
   backup_restore: { cron: "MANUAL", timeoutMs: 1_800_000, maxConcurrency: 1 },
+  /**
+   * 定时全量备份：每日一份物理快照（VACUUM INTO / pg_dump）+ 校验 + 保留轮换。
+   * 预算 10 分钟覆盖大库快照 + integrity_check 全量 + sha256；长任务排队尾。
+   * 实际间隔可由 NAVHUB_BACKUP_INTERVAL_MS 覆盖，DAILY 是默认声明口径。
+   */
+  scheduled_backup: { cron: "DAILY", timeoutMs: 600_000, maxConcurrency: 1 },
   hotlist_refresh: { cron: "HOURLY", timeoutMs: 180_000, maxConcurrency: 1 },
   daily_brief: { cron: "DAILY5AM", timeoutMs: 300_000, maxConcurrency: 1 },
   drama_update_check: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
@@ -600,7 +613,7 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
  * 后面 5 秒就能跑完的 health_check 要陪跑 10 分钟。反向等待（长任务排在巡检后）
  * 的代价只是一次巡检的时长，所以这个方向的排序永远不会更差。
  */
-const DEFERRED_KINDS = ["reindex", "backup_restore", "data_retention", "refetch_metadata", "site_self_healing", "plugin_seed_sync", "plugin_tap_sync"];
+const DEFERRED_KINDS = ["reindex", "backup_restore", "scheduled_backup", "data_retention", "refetch_metadata", "site_self_healing", "plugin_seed_sync", "plugin_tap_sync"];
 
 /** PG 并发的全局 lane 上限（每 kind 的 maxConcurrency 才是主约束，这是兜底） */
 const CONCURRENT_SLOT_LIMIT = 4;
@@ -896,6 +909,21 @@ export class JobRunner {
     this.taskRegistry.register("plugin_tap_sync", async ({ payload, run }) => {
       await this.runPluginTapSync((payload ?? {}) as { tapId?: string }, run);
     });
+    this.taskRegistry.register("scheduled_backup", async ({ payload, run }) => {
+      if (run.shouldStop()) {
+        console.info("[navhub-job] scheduled_backup 执行前已被要求停手，未做备份", { jobId: run.jobId });
+        return;
+      }
+      const summary = await runScheduledBackup(this.ctx, (payload ?? {}) as ScheduledBackupPayload);
+      console.info("[navhub-job] scheduled_backup 完成", {
+        jobId: run.jobId,
+        file: summary.file,
+        sizeBytes: summary.sizeBytes,
+        integrity: summary.integrity,
+        pruned: summary.pruned.length,
+        warnings: summary.warnings.length,
+      });
+    });
     const unregistered = JOB_KINDS.filter((k) => !this.taskRegistry.has(k));
     if (unregistered.length > 0) {
       throw new Error("[navhub-job] TaskRegistry 未覆盖的任务类型：" + unregistered.join("、"));
@@ -1139,7 +1167,11 @@ export class JobRunner {
     for (const schedule of DEFAULT_CRON_SCHEDULES) {
       const stateKey = `cron:last_run:${schedule.kind}`;
       const lastRun = await this.ctx.repo.getSystemState<number>(stateKey);
-      if (!lastRun || now - lastRun >= schedule.intervalMs) {
+      // scheduled_backup 的生效间隔可由 NAVHUB_BACKUP_INTERVAL_MS 覆盖（部署方调备份频率）；
+      // 其余 kind 一律走表内 intervalMs，保持「声明即实际」的单一事实源。
+      const intervalMs =
+        schedule.kind === "scheduled_backup" ? this.ctx.config.backup.intervalMs : schedule.intervalMs;
+      if (!lastRun || now - lastRun >= intervalMs) {
         try {
           // 去重入队：多实例/双路径（tick + 单独定时器）同时到点时只认一条。
           // 返回 null = 同 kind 已有没跑完的任务，此刻也把水位推进——否则等那条

@@ -261,6 +261,7 @@ const CHECK_SCRIPTS = [
   ["check-commit-closure.mjs", "提交闭包：按「HEAD 缺了哪些符号」判定一组文件能否作为完整提交（少文件 / 多带别人半成品）"],
   ["check-rate-limit-exemption.mjs", "限流豁免集成覆盖：预览站上 A/B 验证 SSR 取数不再 429 降级成 noindex 壳"],
   ["check-bundle-budget.mjs", "首屏 JS 预算：从构建产物静态统计路由初始 chunk（扣除异步 chunk / polyfills）"],
+  ["check-dom-budget.mjs", "DOM 节点预算：预渲染产物元素数逐路由上限 + 活档量首页初始 DOM 与展开单帧新增卡数（防一次全量挂载长任务回归）"],
   ["check-public-asset-size.mjs", "P0-5 公共静态资源单文件体积门禁：brand-icons SVG ≤50KB / 其他 ≤120KB、min.js gzip ≤50KB、json ≤250KB"],
   ["check-cleanup-coverage.mjs", "清理动作覆盖每条出口（登记制 CLEANUP_RULES），尤其提前 return 绕过 finally"],
   ["check-source-truth.mjs", "读路径事实源判据必须是显式开关（如 resolveVideoStoreMode() === 'db'），不许按哪边数据多"],

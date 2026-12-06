@@ -1,4 +1,29 @@
 import { test, expect, type Page } from '@playwright/test';
+import { acquireNavReadLock, ensureBaselineHome } from './helpers';
+
+// 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
+// 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
+let releaseNavReadLock: (() => void) | undefined;
+test.beforeAll(async ({ playwright }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', '视口矩阵单 project 执行');
+  test.setTimeout(900_000);
+  releaseNavReadLock = await acquireNavReadLock();
+  const req = await playwright.request.newContext();
+  try {
+    await ensureBaselineHome(req);
+  } finally {
+    await req.dispose();
+  }
+});
+test.afterAll(async () => {
+  releaseNavReadLock?.();
+});
+// 三个 project 在 CI 均为同一 Chromium 且本文件逐用例 setViewportSize，
+// 三倍重复执行不增加覆盖、只烧分片时长：只在 desktop-chromium 执行
+test.beforeEach(async ({}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', '视口矩阵单 project 执行');
+});
+
 
 /**
  * 半屏下沉栏 HalfScreenDock（Batch 3 第 12 项）BLOCK 修复的 E2E 回归。
@@ -57,10 +82,31 @@ async function expectDockVisible(page: Page): Promise<void> {
 
 /** 中心点命中判定：返回命中元素描述 + 是否落在目标内 / 猫内 / 快捷坞内 */
 async function hitTest(page: Page, selector: string) {
-  const box = await page.locator(selector).first().boundingBox();
+  // Sonner toast 是瞬时浮层（自动消失）：命中判定前等它退场，
+  // 避免把「toast 恰好盖住」误判成下沉栏遮挡回归（CI 实证 toast li 命中 × 中心）
+  let box = await page.locator(selector).first().boundingBox();
   expect(box, `${selector} 应有几何`).not.toBeNull();
-  const cx = box!.x + box!.width / 2;
-  const cy = box!.y + box!.height / 2;
+  let cx = box!.x + box!.width / 2;
+  let cy = box!.y + box!.height / 2;
+  // toast 是瞬时浮层：轮询命中直到命中目标本身（最长 30s），
+  // 期间 toast 退场或几何变化都重新采样；最终断言不变
+  const hitDeadline = Date.now() + 30_000;
+  for (;;) {
+    box = await page.locator(selector).first().boundingBox();
+    if (!box) break;
+    cx = box.x + box.width / 2;
+    cy = box.y + box.height / 2;
+    const hitOk = await page.evaluate(
+      ({ cx, cy, selector }) => {
+        const target = document.querySelector(selector);
+        const el = document.elementFromPoint(cx, cy) as Element | null;
+        return !!(target && el && target.contains(el));
+      },
+      { cx, cy, selector },
+    );
+    if (hitOk || Date.now() >= hitDeadline) break;
+    await page.waitForTimeout(500);
+  }
   const res = await page.evaluate(
     ({ cx, cy, selector }) => {
       const target = document.querySelector(selector);
@@ -103,6 +149,7 @@ test.describe('半屏下沉栏遮挡回归（BLOCK 修复）', () => {
   });
 
   test('四边界：639/640/1023/1024 栏显隐符合 [640,1024)，猫底距同步切换', async ({ page }) => {
+    test.setTimeout(240_000); // 四个宽度各走一遍 gotoHome，负载下 90s 不够
     const cases: Array<{ width: number; dockVisible: boolean; catBottom: string }> = [
       { width: 639, dockVisible: false, catBottom: '88px' },
       { width: 640, dockVisible: true, catBottom: '112px' },
@@ -133,10 +180,11 @@ test.describe('半屏下沉栏遮挡回归（BLOCK 修复）', () => {
       () => document.querySelector('#xiaomaomao')?.classList.contains('xm-closed') ?? false,
     );
     if (isClosed) {
-      await page.locator(`${CAT} .xm-tab`).click({ timeout: 10_000 });
+      await page.locator(`${CAT} .xm-tab`).click({ timeout: 30_000 });
       await page.waitForFunction(
         () => !document.querySelector('#xiaomaomao')?.classList.contains('xm-closed'),
-        { timeout: 10_000 },
+        undefined,
+        { timeout: 30_000 },
       );
       await page.waitForTimeout(600); // 入场动画（xm-enter .32s）落定
     }
@@ -181,10 +229,11 @@ test.describe('半屏下沉栏遮挡回归（BLOCK 修复）', () => {
       () => document.querySelector('#xiaomaomao')?.classList.contains('xm-closed') ?? false,
     );
     if (isClosed) {
-      await page.locator(`${CAT} .xm-tab`).click({ timeout: 10_000 });
+      await page.locator(`${CAT} .xm-tab`).click({ timeout: 30_000 });
       await page.waitForFunction(
         () => !document.querySelector('#xiaomaomao')?.classList.contains('xm-closed'),
-        { timeout: 10_000 },
+        undefined,
+        { timeout: 30_000 },
       );
       await page.waitForTimeout(600); // 入场动画（xm-enter .32s）落定
     }
@@ -214,7 +263,6 @@ test.describe('半屏下沉栏遮挡回归（BLOCK 修复）', () => {
   });
 
   test('60 秒闲置贴边仍生效，且贴边后 × 仍可点', async ({ page }) => {
-    test.setTimeout(180_000);
     await gotoHome(page, 700);
     await expectDockVisible(page);
     // U-260 前置（2026-11-20）：首屏默认收起后，全新 profile 下挂件默认是收起态
@@ -228,20 +276,23 @@ test.describe('半屏下沉栏遮挡回归（BLOCK 修复）', () => {
       () => document.querySelector('#xiaomaomao')?.classList.contains('xm-closed') ?? false,
     );
     if (isClosed) {
-      await page.locator(`${CAT} .xm-tab`).click({ timeout: 10_000 });
+      await page.locator(`${CAT} .xm-tab`).click({ timeout: 30_000 });
       await page.waitForFunction(
         () => !document.querySelector('#xiaomaomao')?.classList.contains('xm-closed'),
-        { timeout: 10_000 },
+        undefined,
+        { timeout: 30_000 },
       );
       await page.waitForTimeout(600); // 入场动画（xm-enter .32s）落定
     }
+    test.setTimeout(240_000); // 含 60s 闲置等待，单用例预算须覆盖之
     // 不动鼠标、不碰键盘：60 秒后猫应横向贴边（只写 transform，不动 bottom）
     await page.waitForFunction(
       () => {
         const el = document.querySelector('#xiaomaomao') as HTMLElement | null;
         return !!el && el.style.transform.includes('translateX');
       },
-      { timeout: 75_000 },
+      undefined,
+        { timeout: 75_000 },
     );
     const transform = await page.evaluate(
       () => (document.querySelector('#xiaomaomao') as HTMLElement).style.transform,

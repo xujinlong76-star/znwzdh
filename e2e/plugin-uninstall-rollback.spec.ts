@@ -57,15 +57,25 @@ function sitePackManifest(name: string, stamp: string, extraSite?: { url: string
  */
 async function clickInstallAndAwaitToast(page: Page, dialog: any, name: string) {
   const toast = page.getByText(`成功安装「${name}」！`);
-  await dialog.getByRole('button', { name: '立即安装' }).click();
-  try {
-    await expect(toast).toBeVisible({ timeout: 10_000 });
-  } catch {
+  // 并行安装 429 限流带倒计时：解析倒计时等满再点（与 plugin-market 同款）
+  for (let attempt = 0; attempt < 6; attempt++) {
     if (await dialog.isVisible().catch(() => false)) {
       await dialog.getByRole('button', { name: '立即安装' }).click().catch(() => {});
     }
-    await expect(toast).toBeVisible({ timeout: 15_000 });
+    const seen = await expect(toast).toBeVisible({ timeout: 12_000 }).then(() => true).catch(() => false);
+    if (seen) return;
+    const rateText = await page
+      .locator('text=/RATE_LIMITED|太频繁|稍后再试|retry in/')
+      .first()
+      .textContent()
+      .catch(() => null);
+    const waitS = rateText?.match(/(\d+)\s*(?:秒|seconds)/)?.[1];
+    await page.waitForTimeout(waitS ? Number(waitS) * 1000 + 2000 : 2000);
   }
+  if (await dialog.isVisible().catch(() => false)) {
+    await dialog.getByRole('button', { name: '立即安装' }).click().catch(() => {});
+  }
+  await expect(toast).toBeVisible({ timeout: 30_000 });
 }
 
 /** 详情页走 UI 安装指定插件，直至出现「已安装」态。 */

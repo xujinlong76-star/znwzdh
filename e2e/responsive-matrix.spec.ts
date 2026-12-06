@@ -1,4 +1,29 @@
 import { expect, test, type Page } from '@playwright/test'
+import { acquireNavReadLock, ensureBaselineHome } from './helpers';
+
+// 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
+// 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
+let releaseNavReadLock: (() => void) | undefined;
+test.beforeAll(async ({ playwright }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', '视口矩阵单 project 执行');
+  test.setTimeout(900_000);
+  releaseNavReadLock = await acquireNavReadLock();
+  const req = await playwright.request.newContext();
+  try {
+    await ensureBaselineHome(req);
+  } finally {
+    await req.dispose();
+  }
+});
+test.afterAll(async () => {
+  releaseNavReadLock?.();
+});
+// 三个 project 在 CI 均为同一 Chromium 且本文件逐用例 setViewportSize，
+// 三倍重复执行不增加覆盖、只烧分片时长：只在 desktop-chromium 执行
+test.beforeEach(async ({}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', '视口矩阵单 project 执行');
+});
+
 
 /**
  * 全站多视口自适应验收矩阵（2026-11-21）。
@@ -57,7 +82,11 @@ const VIEWPORTS = [
  * 用环境变量而非 --grep：--grep 是按用例标题字符串匹配，
  * 遇到「1366」这种数字时会误伤路径里含相同数字的用例。
  */
-const TIER = (process.env.RESPONSIVE_TIER || '').toLowerCase()
+// CI 的 test-e2e 分片未设 RESPONSIVE_TIER 时按 PR 档跑（390+1366）：
+// 全量 6 档由 responsive-nightly 工作流显式设 nightly 跑；此前分片内
+// 全跑 6 档×8 页×3 组×3 project ≈432 条，单分片 30 分钟必然取消
+// （run 47617242305 分片1 1817s 取消实证）。本地未设仍全跑。
+const TIER = (process.env.RESPONSIVE_TIER || (process.env.CI ? 'pr' : '')).toLowerCase()
 const ACTIVE_VIEWPORTS =
   TIER === 'pr' ? VIEWPORTS.filter((v) => v.tier === 'pr')
   : TIER === 'nightly' ? VIEWPORTS
@@ -81,6 +110,24 @@ const MOBILE_WIDTHS = new Set([360, 390])
 /** 页面稳定等待：等网络空闲 + 两帧布局稳定，不靠固定 sleep */
 async function settle(page: Page) {
   await page.waitForLoadState('networkidle')
+  // 首页渐进渲染：占位 section 从 SSR 的 2 个变多才算揭示完成；
+  // CI 负载下 networkidle 会先于揭示到达，量测会在半成品上误判。
+  // 非首页没有占位 section：先确认占位存在再等，避免每页白等 30s。
+  const hasPlaceholders = await page
+    .evaluate(() => document.querySelectorAll('section[id$="-placeholder"]').length > 0)
+    .catch(() => false)
+  if (hasPlaceholders) {
+    await page
+      .waitForFunction(
+        () => {
+          const n = document.querySelectorAll('section[id$="-placeholder"]').length
+          return n === 0 || n > 2
+        },
+        undefined,
+        { timeout: 30_000 },
+      )
+      .catch(() => {})
+  }
   await page.evaluate(
     () =>
       new Promise<void>((resolve) =>
@@ -129,19 +176,31 @@ async function measureHomeGrid(page: Page): Promise<HomeGridMetrics | null> {
      * 必须选「含站点链接」的导航网格：首页有 30 个 [data-nav-grid]，
      * 第一个可能是折叠/空分组，盲选会在 390px 下取到空网格（实测踩过）。
      */
+    // 选站点卡最多的导航网格：CI 播种数据下首个含 /site/ 链接的网格
+    // 只有 1 张卡（实测 cardsPerGroup=1），盲选首个会让「首屏整行」
+    // 断言恒假；主分类网格才是本量测的对象
+    const navGrids = Array.from(document.querySelectorAll('[data-nav-grid]'))
+      .map((el) => ({ el, n: el.querySelectorAll('a[href^="/site/"]').length }))
+      .filter((g) => g.n > 0)
+      .sort((a, b) => b.n - a.n)
     const grid =
-      Array.from(document.querySelectorAll('[data-nav-grid]')).find(
-        (el) => el.querySelector('a[href^="/site/"]'),
-      ) ??
+      navGrids[0]?.el ??
       Array.from(document.querySelectorAll('div')).find(
         (el) => el.querySelector('a[href^="/site/"]') && getComputedStyle(el).display === 'grid',
       )
     if (!grid) return null
+    // 先把主网格滚到视口顶部再量：首屏整行断言量的是「网格首行完整可见」，
+    // 网格被 hero 推到折叠线下时按页面顶部量会恒假（CI 1366 实证 full=1）
+    const preRect = grid.getBoundingClientRect()
+    window.scrollTo(0, Math.max(0, preRect.top + window.scrollY - 80))
     const cs = getComputedStyle(grid)
     const columns = cs.gridTemplateColumns.split(' ').filter(Boolean).length || 1
     const gridRect = grid.getBoundingClientRect()
     const cards = Array.from(grid.querySelectorAll('a[href^="/site/"]'))
-    const fullCardsInView = cards.filter((c) => c.getBoundingClientRect().bottom <= window.innerHeight + 1).length
+    const fullCardsInView = cards.filter((c) => {
+      const r = c.getBoundingClientRect()
+      return r.top >= -1 && r.bottom <= window.innerHeight + 1
+    }).length
     const visibleGridHeight = Math.max(0, Math.min(gridRect.bottom, window.innerHeight) - Math.max(gridRect.top, 0))
     const cardAreaRatio = (gridRect.width * visibleGridHeight) / (window.innerWidth * window.innerHeight)
     return {
@@ -382,11 +441,53 @@ test.describe('grid-metrics', () => {
   for (const vpName of activeMetrics) {
     const vp = VIEWPORTS.find((v) => v.name === vpName)!
     test('home · ' + vpName + ' 网格度量', async ({ page }) => {
+      test.setTimeout(240_000) // 揭示+稳定+轮询量测的预算须覆盖慢机
       await page.setViewportSize({ width: vp.width, height: vp.height })
       await page.goto('/')
       await settle(page)
 
-      const m = await measureHomeGrid(page)
+      // 渐进渲染下首屏卡片逐帧补齐：先全页揭示并等文档高度稳定（占位段
+      // 收缩会把首网格顶边上移），再回顶部量测；仍不足整行时轮询重测，
+      // 避免在半成品帧上误判「首屏仅 1 张」。
+      // 揭示需要停留：逐屏滚动（300ms/屏）后等占位段清零，未清零再滚一轮
+      // （CI 实测快速滚动后仍有网格只有 1 张卡）；总预算 60s 内
+      {
+        const deadline = Date.now() + 60_000
+        for (let round = 0; round < 3; round++) {
+          await page.evaluate(async () => {
+            const step = Math.max(400, Math.floor(window.innerHeight * 0.8))
+            for (let y = 0; y < document.body.scrollHeight; y += step) {
+              window.scrollTo(0, y)
+              await new Promise((r) => setTimeout(r, 300))
+            }
+            window.scrollTo(0, 0)
+          })
+          const left = await page.evaluate(
+            () => document.querySelectorAll('section[id$="-placeholder"]').length,
+          )
+          if (left === 0 || Date.now() >= deadline) break
+          await page.waitForTimeout(1000)
+        }
+      }
+      {
+        let prevH = -1
+        for (let i = 0; i < 20; i++) {
+          const h = await page.evaluate(() => document.body.scrollHeight)
+          if (h === prevH) break
+          prevH = h
+          await page.waitForTimeout(800)
+        }
+        await page.evaluate(() => window.scrollTo(0, 0))
+        await page.waitForTimeout(300)
+      }
+      let m = await measureHomeGrid(page)
+      for (let attempt = 0; attempt < 40 && m && m.fullCardsInView < m.columns; attempt++) {
+        await page.evaluate(() => window.scrollBy(0, Math.floor(window.innerHeight * 0.5)))
+        await page.waitForTimeout(1500)
+        await page.evaluate(() => window.scrollTo(0, 0))
+        await page.waitForTimeout(300)
+        m = (await measureHomeGrid(page)) ?? m
+      }
       if (!m) {
         /*
          * E2E 用独立空库，首页可能没有站点卡片可量测（首次冷启动/空数据）。

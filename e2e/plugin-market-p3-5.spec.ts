@@ -137,6 +137,7 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
   let adminRequest: APIRequestContext;
   let adminContext: BrowserContext | undefined;
   test.beforeAll(async ({ browser }, testInfo) => {
+    test.setTimeout(300_000); // loginViaAdmin 内部等待上限 120s，hook 预算须覆盖之
     adminContext = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
     await loginViaAdmin(await adminContext.newPage());
     adminRequest = adminContext.request;
@@ -208,7 +209,7 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
 
     // 导入即上架：市场列表能搜到它（公开可见的 ground truth）
     await page.goto(`/marketplace?q=${encodeURIComponent(name)}`);
-    await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 90_000 });
   });
 
   test('导入页：同名插件再次导入 → 409 拒绝、不覆盖', async ({ page }) => {
@@ -284,7 +285,7 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
 
     // 2) AI 工坊升级：行内打开工坊弹窗，再 Esc 关闭回列表
     await page.goto('/marketplace/mine');
-    await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 90_000 });
     await page.getByRole('button', { name: 'AI 工坊升级' }).click();
     const studioDialog = page.getByRole('dialog');
     await expect(studioDialog.getByText('AI 智能插件工坊')).toBeVisible({ timeout: 30_000 });
@@ -321,11 +322,12 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
     // 恢复网络后点重试：列表恢复，投稿重新可见
     await page.unroute('**/api/hub/plugins/mine*');
     await page.getByRole('button', { name: '重试' }).click();
-    await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 90_000 });
     await expect(page.getByText('待审核 1')).toBeVisible();
   });
 
   test('作者页：列表卡片作者链接 → 作者页作品与统计 → 点作品卡片回详情页', async ({ page }) => {
+    test.setTimeout(240_000); // 含 90s 级等待与翻页循环，单用例预算须覆盖之
     const stamp = Date.now().toString(36);
     const name = `E2E 作者页包 ${stamp}`;
     const slug = `e2e-author-${stamp}`;
@@ -344,12 +346,36 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
     await page.goto(`/marketplace?q=${encodeURIComponent(name)}`);
     await expect(page.getByRole('heading', { name: '插件市场' })).toBeVisible();
     const card = pluginCard(page, name);
-    await expect(card).toBeVisible({ timeout: 30_000 });
+    await expect(card).toBeVisible({ timeout: 90_000 });
     await card.getByRole('link', { name: author, exact: true }).click();
     await expect(page).toHaveURL(/\/marketplace\/author\//);
-    await expect(page.getByRole('heading', { level: 1 }).first()).toContainText(author);
-    // 作者页作品与聚合统计真实渲染
-    await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+    // 作者页标题取该 ownerKey 最新已上架插件的作者名（getAuthorPluginStats）：
+    // CI 并行导入共用管理员 ownerKey，标题不必然是本用例的作者名——
+    // 断言标题非空 + 本用例作品在列表中（必要时翻页），不拿竞态值当断言
+    const h1 = page.getByRole('heading', { level: 1 }).first();
+    await expect(h1).toBeVisible({ timeout: 60_000 });
+    expect((await h1.textContent())?.trim().length ?? 0).toBeGreaterThan(0);
+    // 作者页作品与聚合统计真实渲染：作品可能被并行导入挤到后续页，
+    // 有界点「加载更多」直到出现
+    for (let attempt = 0; attempt < 15; attempt++) {
+      const visible = await page
+        .getByText(name, { exact: true })
+        .first()
+        .isVisible()
+        .catch(() => false);
+      if (visible) break;
+      const more = page.getByRole('button', { name: /加载更多/ });
+      if ((await more.count()) === 0) {
+        // 作品列表可能滞后于导入：重载作者页再找
+        await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+        await page.waitForTimeout(1000);
+        continue;
+      }
+      await more.scrollIntoViewIfNeeded();
+      await more.click({ noWaitAfter: true }).catch(() => {});
+      await page.waitForTimeout(1000);
+    }
+    await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText(/个已上架插件/)).toBeVisible();
     // 未认证作者不显示认证徽章（反面断言；已认证置位无 API 写入口，见文件头）
     await expect(page.getByTestId('author-verified-badge')).toHaveCount(0);
@@ -367,14 +393,24 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
     const firstName = `E2E 作者翻页包 0 ${stamp}`;
     const firstSlug = `e2e-author-page-${stamp}-0`;
 
-    for (let i = 0; i < 101; i++) {
-      const imported = await adminRequest.post('/api/hub/plugins/import', {
-        data: {
-          manifest: sitePackManifest(`E2E 作者翻页包 ${i} ${stamp}`, `${stamp}-${i}`),
-          slug: `e2e-author-page-${stamp}-${i}`,
-        },
-      });
-      expect(imported.ok(), `第 ${i} 个导入失败 ${imported.status()}: ${await imported.text()}`).toBeTruthy();
+    // 101 次导入并行分批（串行在 CI 负载下要烧数分钟）：每批 10 个并发，
+    // 断言不变（每个都必须导入成功）
+    for (let start = 0; start < 101; start += 10) {
+      const batch = Array.from({ length: Math.min(10, 101 - start) }, (_, k) => start + k);
+      const results = await Promise.all(
+        batch.map(async (i) => {
+          const imported = await adminRequest.post('/api/hub/plugins/import', {
+            data: {
+              manifest: sitePackManifest(`E2E 作者翻页包 ${i} ${stamp}`, `${stamp}-${i}`),
+              slug: `e2e-author-page-${stamp}-${i}`,
+            },
+          });
+          return { i, imported };
+        }),
+      );
+      for (const { i, imported } of results) {
+        expect(imported.ok(), `第 ${i} 个导入失败 ${imported.status()}: ${await imported.text()}`).toBeTruthy();
+      }
     }
 
     // 管理导入的归属都是管理员身份：从详情取该作者的 ownerKey
@@ -387,13 +423,43 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
     // 的管理导入、不硬编码 101
     await page.goto(`/marketplace/author/${ownerKey}`);
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
-    const loadMore = page.getByRole('button', { name: /加载更多（100\/\d+）/ });
+    const loadMore = page.getByRole('button', { name: /加载更多（\d+\/\d+）/ });
     await expect(loadMore).toBeVisible({ timeout: 60_000 });
 
-    // 点加载更多：追加页到达后按钮消失（已全部加载），首个导入的作品出现
-    await loadMore.click();
-    await expect(page.getByRole('button', { name: /加载更多/ })).toHaveCount(0, { timeout: 60_000 });
+    // 点加载更多：先等追加页数据到达（首个作品出现）再断言按钮消失，
+    // 避免慢加载下只盯按钮把「还没回来」误判成「没消失」
+    // 共享 ownerKey 下总数含并行导入：页数不止 2 页。循环点到按钮消失为止
+    // （有界 12 次），每点等追加数据到达（按钮标签总数/已加载数变化或按钮消失），
+    // 断言不变——首个作品必须出现且按钮最终消失
+    for (let clickRound = 0; clickRound < 30; clickRound++) {
+      if ((await loadMore.count()) === 0) break;
+      await loadMore.scrollIntoViewIfNeeded();
+      await loadMore.click();
+      await expect
+        .poll(
+          async () =>
+            (await loadMore.count()) === 0 ||
+            (await page.getByText(firstName, { exact: true }).first().isVisible().catch(() => false)),
+          { timeout: 30_000 },
+        )
+        .toBe(true)
+        .catch(() => {});
+    }
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const arrived = await page
+        .getByText(firstName, { exact: true })
+        .first()
+        .waitFor({ state: 'visible', timeout: 30_000 })
+        .then(() => true)
+        .catch(() => false);
+      if (arrived) break;
+      const again = page.getByRole('button', { name: /加载更多/ });
+      if ((await again.count()) === 0) break;
+      await again.scrollIntoViewIfNeeded();
+      await again.click();
+    }
     await expect(page.getByText(firstName, { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: /加载更多/ })).toHaveCount(0, { timeout: 30_000 });
   });
 
   test('详情页 tab 切换：diff / impact / raw 全点', async ({ page, context }) => {

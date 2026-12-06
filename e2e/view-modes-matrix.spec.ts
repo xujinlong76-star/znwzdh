@@ -1,4 +1,29 @@
 import { expect, test, type Page } from '@playwright/test'
+import { acquireNavReadLock, ensureBaselineHome } from './helpers';
+
+// 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
+// 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
+let releaseNavReadLock: (() => void) | undefined;
+test.beforeAll(async ({ playwright }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', '视口矩阵单 project 执行');
+  test.setTimeout(900_000);
+  releaseNavReadLock = await acquireNavReadLock();
+  const req = await playwright.request.newContext();
+  try {
+    await ensureBaselineHome(req);
+  } finally {
+    await req.dispose();
+  }
+});
+test.afterAll(async () => {
+  releaseNavReadLock?.();
+});
+// 三个 project 在 CI 均为同一 Chromium 且本文件逐用例 setViewportSize，
+// 三倍重复执行不增加覆盖、只烧分片时长：只在 desktop-chromium 执行
+test.beforeEach(async ({}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', '视口矩阵单 project 执行');
+});
+
 
 /**
  * 「7 大网址展示模式 × 4 核心视口」Playwright 自动化布局与交互验收矩阵。
@@ -114,7 +139,12 @@ async function waitForHomeReady(page: Page) {
   })
   const searchInput = page.locator('[data-search-input]')
   if (!(await searchInput.isVisible())) {
-    await page.getByRole('button', { name: /搜索站点、标签或拼音/ }).click()
+    // 移动端搜索入口无障碍名已改为「打开搜索」（#342 移动搜索线），兼容旧名
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await page.getByRole('button', { name: /打开搜索|搜索站点、标签或拼音/ }).click().catch(() => {})
+      const shown = await expect(searchInput).toBeVisible({ timeout: 15_000 }).then(() => true).catch(() => false)
+      if (shown) break
+    }
   }
   await expect(searchInput).toBeVisible({ timeout: 60_000 })
   await page.waitForFunction(() => {
@@ -314,6 +344,16 @@ async function assertTextWidthRatio(
 
 /** 断言 3：顶栏搜索框文字区域与右侧 [AI] 按钮 BoundingBox 零交集 */
 async function assertSearchInputAndAiButtonNoOverlap(page: Page, contextLabel: string) {
+  // 移动端搜索默认收起：先点「打开搜索」展开，输入框与 AI 按钮才进布局
+  const openSearch = page.getByRole('button', { name: '打开搜索' })
+  if (await openSearch.isVisible().catch(() => false)) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await openSearch.click().catch(() => {})
+      const shown = await expect(page.locator('[data-search-input]')).toBeVisible({ timeout: 10_000 }).then(() => true).catch(() => false)
+      if (shown) break
+    }
+    await expect(page.locator('[data-search-input]')).toBeVisible({ timeout: 15_000 })
+  }
   const boxes = await page.evaluate(() => {
     const inputs = Array.from(document.querySelectorAll<HTMLInputElement>('input[placeholder*="搜索"]'))
     const input = inputs.find((el) => {
@@ -412,8 +452,20 @@ async function assertKeyboardSpaceOpensPeek(
     .first()
   await expect(firstAnchor, `${contextLabel} 首张卡片主链接不可见`).toBeVisible()
   await firstAnchor.scrollIntoViewIfNeeded()
-  await firstAnchor.focus()
-  await expect(firstAnchor).toBeFocused()
+  // 渐进渲染会替换卡片节点：单次 focus 后节点被换掉则焦点掉回 body。
+  // 有界重试「聚焦→确认焦点」，断言的仍是同一行为（主链接可聚焦）。
+  await expect
+    .poll(
+      async () => {
+        await firstAnchor.focus().catch(() => {})
+        return page.evaluate(
+          (el) => document.activeElement === el,
+          await firstAnchor.elementHandle().catch(() => null),
+        )
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true)
 
   await page.keyboard.press('Space')
   // 精准匹配 Radix SitePeekDialog（排除隐藏态常驻的 #mobile-nav-drawer 与小猫 .xm-panel）

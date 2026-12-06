@@ -372,7 +372,7 @@ describe('回收站键本身：useFavorites 初始化时剪枝', () => {
       hookSrc.indexOf('const trashItems = useMemo'),
       hookSrc.indexOf('const trashCount'),
     )
-    expect(viewBody).toContain('pruneExpiredTrash(readTrash()).items')
+    expect(viewBody).toContain('pruneExpiredTrash(readTrash(), Date.now()).items')
     expect(viewBody).not.toContain('writeTrash')
   })
 

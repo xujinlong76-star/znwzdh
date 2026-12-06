@@ -42,12 +42,27 @@ import {
   buildStagingItems,
   fingerprintUrl,
   platformShortcut,
+  splitOutboundItems,
   type CategoryNode,
   type Confidence,
+  type ImportBookmarkHealth,
   type ImportMode,
   type StagingItem,
   type StagingStatus,
 } from '@/lib/import-workbench'
+import {
+  IMPORT_HEALTH_PROBE_CHUNK_SIZE,
+  IMPORT_HEALTH_PROBE_ENDPOINT,
+  applyImportHealthResults,
+  splitProbeTargets,
+  summarizeImportHealth,
+} from '@/lib/import-health-probe'
+import {
+  IMPORT_HEALTH_BUCKET_META,
+  importHealthBucket,
+  type ImportHealthBucket,
+} from '@/lib/site-health'
+import type { ImportHealthProbeResponse } from '@/lib/rest-contracts.generated'
 import {
   IMPORT_MAX_FILE_BYTES,
   IMPORT_MAX_ITEMS,
@@ -73,6 +88,38 @@ import {
   newUndoId,
   pushGlobalUndo,
 } from '@/lib/undo-stack'
+import {
+  describeImportRollbackTier,
+  IMPORT_ROLLBACK_BASELINE_NOTICE,
+  IMPORT_ROLLBACK_LABEL,
+  IMPORT_ROLLBACK_WORKSPACE_NOTICE,
+  isImportRollbackProviderAvailable,
+  prepareImportRollbackPoint,
+  pruneImportRollbackSnapshots,
+  restoreImportRollbackSnapshot,
+  type ImportRollbackPoint,
+} from '@/lib/import-rollback-snapshot'
+import {
+  buildImportVaultItems,
+  IMPORT_RECOVERY_KEY_ONCE_COPY,
+  IMPORT_VAULT_CONFLICT_COPY,
+  IMPORT_VAULT_ENVELOPE_LIMIT_BYTES,
+  IMPORT_VAULT_LOCK_BOUNDARY_COPY,
+  IMPORT_VAULT_LOCK_PASSPHRASE_MIN_LENGTH,
+  IMPORT_VAULT_TOO_LARGE_COPY,
+} from '@/lib/import-vault-lock'
+import { getVaultPasswordStrength } from '@/lib/favorites-vault'
+import { getIdentity } from '@/lib/identity'
+import {
+  fetchImportVaultEnvelope,
+  saveImportVaultEnvelope,
+} from '@/lib/navhub-api'
+import {
+  decryptVaultV2WithRecoveryKey,
+  encryptVaultV2,
+  formatRecoveryKey,
+  type EncryptedVaultEnvelope,
+} from '@/lib/vault'
 import {
   SOCIAL_PLATFORMS,
   SOCIAL_PLATFORM_BY_ID,
@@ -124,7 +171,7 @@ const WIZARD_STEPS: Array<{ step: WizardStep; title: string; hint: string }> = [
   { step: 1, title: '选择来源', hint: '文件 / 粘贴 / 示例' },
   { step: 2, title: '解析预览', hint: '解析结果一览' },
   { step: 3, title: '去重与选择', hint: '去重报告与改判' },
-  { step: 4, title: '确认与导入', hint: '冻结清单后执行' },
+  { step: 4, title: '加密上锁', hint: '口令 + 恢复密钥，信封进云端金库' },
 ]
 
 const VERDICT_META: Record<DedupVerdict, { label: string; className: string }> = {
@@ -293,6 +340,14 @@ export function BookmarkImporter({
   const [isImporting, setIsImporting] = useState(false)
   const [isAiClassifying, setIsAiClassifying] = useState(false)
   const [aiClassifiedCount, setAiClassifiedCount] = useState(0)
+  /** Step 2 健康体检：按指纹挂的体检结果（StagingItem 的 id 按位置生成会漂移，指纹不漂移） */
+  const [healthByFingerprint, setHealthByFingerprint] = useState<Record<string, ImportBookmarkHealth>>({})
+  const [isHealthProbing, setIsHealthProbing] = useState(false)
+  const [healthProbeProgress, setHealthProbeProgress] = useState<{ done: number; total: number } | null>(null)
+  const [healthProbeError, setHealthProbeError] = useState<string | null>(null)
+  const [healthFilter, setHealthFilter] = useState<ImportHealthBucket | 'all'>('all')
+  /** 上一次 AI 归类时因隐私门留在本地、未发给 LLM 的条数（为 0 时徽章不显示） */
+  const [aiLocalOnlyCount, setAiLocalOnlyCount] = useState(0)
   const [importResult, setImportResult] = useState<ImportResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -312,10 +367,35 @@ export function BookmarkImporter({
   const [resumeNotice, setResumeNotice] = useState<string | null>(null)
   /** 汇总页持久撤销：8 秒 toast 过期后仍可用，删同一批 addedSiteIds（进回收站 30 天） */
   const [importUndo, setImportUndo] = useState<{ label: string; count: number; updatedCount: number; run: () => Promise<{ ok: boolean; message?: string }> } | null>(null)
+  /** 落库前回滚快照点：executeImport 在任何写入前建立；建不出来则一条也不写 */
+  const [rollbackPoint, setRollbackPoint] = useState<ImportRollbackPoint | null>(null)
+  /** 回滚快照恢复后的结果文案（成功 / 文件夹恢复失败）；null = 尚未恢复 */
+  const [rollbackRestoreMessage, setRollbackRestoreMessage] = useState<string | null>(null)
   const [undoDone, setUndoDone] = useState(false)
   /** 撤销完成后的文案：只有更新、没有新增时不许写“新增条目已进回收站” */
   const [undoDoneText, setUndoDoneText] = useState<string | null>(null)
   const restoredRef = useRef(false)
+
+  /* ---- Step 4 加密上锁（commit 6）：口令 → 恢复密钥 → 信封 → POST 落库 ----
+   * 上锁与本地导入相互独立：上锁失败/跳过都不拦本地导入；本地导入也不等上锁。
+   * 恢复密钥只在生成时全文显示，同步成功后立即隐藏全文（只留前 4 位备查）。 */
+  type VaultLockPhase = 'idle' | 'encrypting' | 'awaiting-save' | 'syncing' | 'locked' | 'conflict' | 'tooLarge' | 'error' | 'skipped'
+  const [lockPassphrase, setLockPassphrase] = useState('')
+  const [lockPassphraseConfirm, setLockPassphraseConfirm] = useState('')
+  const [lockPhase, setLockPhase] = useState<VaultLockPhase>('idle')
+  const [lockEnvelope, setLockEnvelope] = useState<EncryptedVaultEnvelope | null>(null)
+  const [lockRecoveryKey, setLockRecoveryKey] = useState<string | null>(null)
+  const [lockRecoverySaved, setLockRecoverySaved] = useState(false)
+  const [lockKeyHidden, setLockKeyHidden] = useState(false)
+  const [lockRevision, setLockRevision] = useState<number | null>(null)
+  const [lockError, setLockError] = useState<string | null>(null)
+  const [lockCleared, setLockCleared] = useState(false)
+  const [lockConflict, setLockConflict] = useState<{ revision: number; itemCount: number; updatedAt: number; conflictSnapshotId: string; hint?: string } | null>(null)
+  const [lockTooLarge, setLockTooLarge] = useState<{ limitBytes?: number; sizeBytes?: number } | null>(null)
+  const [lockVerified, setLockVerified] = useState<boolean | null>(null)
+  const [lockVerifiedCount, setLockVerifiedCount] = useState<number | null>(null)
+  const [lockVerifying, setLockVerifying] = useState(false)
+  const lockStrength = useMemo(() => getVaultPasswordStrength(lockPassphrase), [lockPassphrase])
 
   useEffect(() => {
     setPlatform(platformShortcut(navigator.platform || navigator.userAgent))
@@ -631,11 +711,34 @@ export function BookmarkImporter({
     setPreviewPage(1)
     setVerdictFilter('all')
     setFolderFilter('all')
+    setHealthByFingerprint({})
+    setIsHealthProbing(false)
+    setHealthProbeProgress(null)
+    setHealthProbeError(null)
+    setHealthFilter('all')
     setProgress(null)
     setImportUndo(null)
+    setRollbackPoint(null)
+    setRollbackRestoreMessage(null)
     setUndoDone(false)
     setUndoDoneText(null)
     setResumeNotice(null)
+    // 加密上锁态随向导一起清零：新一批不许沿用旧信封/旧恢复密钥/旧 revision
+    setLockPassphrase('')
+    setLockPassphraseConfirm('')
+    setLockPhase('idle')
+    setLockEnvelope(null)
+    setLockRecoveryKey(null)
+    setLockRecoverySaved(false)
+    setLockKeyHidden(false)
+    setLockRevision(null)
+    setLockError(null)
+    setLockCleared(false)
+    setLockConflict(null)
+    setLockTooLarge(null)
+    setLockVerified(null)
+    setLockVerifiedCount(null)
+    setLockVerifying(false)
     cancelRequestedRef.current = false
     try { window.sessionStorage.removeItem(IMPORT_WIZARD_RESUME_KEY) } catch { /* 隐私模式 */ }
     setStep(1)
@@ -733,6 +836,14 @@ export function BookmarkImporter({
     }
   }, [items])
 
+  /** Step 2 体检汇总：按当前条目派生，未体检的条目按「未检」计 */
+  const healthSummary = useMemo(() => summarizeImportHealth(items, healthByFingerprint), [items, healthByFingerprint])
+  /** 本地标注「未检·私密」的条数（私密链接不出端，仅本地标注） */
+  const healthPrivateSkipped = useMemo(
+    () => items.filter((b) => healthByFingerprint[fingerprintUrl(b.url) || b.url]?.reason.startsWith('未检·私密')).length,
+    [items, healthByFingerprint],
+  )
+
   /** 报告按条目 id 查 verdict（表格行徽标与改判按钮的来源）：行 id 就是
    *  保留条的报告 id；按指纹查会让后出现的 dup 覆盖保留条 */
   const reportItemById = useMemo(() => {
@@ -749,7 +860,7 @@ export function BookmarkImporter({
     [items],
   )
 
-  /** 预览过滤：搜索（标题/URL/文件夹子串）+ verdict 分组 + 文件夹 + 状态，四者叠加 */
+  /** 预览过滤：搜索（标题/URL/文件夹子串）+ verdict 分组 + 文件夹 + 状态 + 体检分档，五者叠加 */
   const filteredItems = useMemo(() => {
     const q = previewSearch.trim().toLowerCase()
     return items.filter((b) => {
@@ -760,9 +871,13 @@ export function BookmarkImporter({
       }
       if (folderFilter !== 'all' && (b.folder ?? '未分组') !== folderFilter) return false
       if (statusFilter !== 'all' && b.status !== statusFilter) return false
+      if (healthFilter !== 'all') {
+        const health = healthByFingerprint[fingerprintUrl(b.url) || b.url]
+        if (importHealthBucket(health) !== healthFilter) return false
+      }
       return true
     })
-  }, [items, previewSearch, verdictFilter, folderFilter, statusFilter, reportItemById])
+  }, [items, previewSearch, verdictFilter, folderFilter, statusFilter, healthFilter, healthByFingerprint, reportItemById])
 
   /** 分页每页 50 条：总数、页数、当前页范围全部由同一份 items 派生 */
   const pageCount = Math.max(1, Math.ceil(filteredItems.length / IMPORT_PREVIEW_PAGE_SIZE))
@@ -805,7 +920,13 @@ export function BookmarkImporter({
       ? categoryOptions
       : [{ slug: item.suggestedCategorySlug, label: categoryOptions.find((o) => o.slug === item.suggestedCategorySlug)?.label ?? '暂不分类（导入后再归类）' }]
 
-  /** AI 批量归类：失败只保留已完成部分，绝不把失败说成成功 */
+  /**
+   * AI 批量归类：失败只保留已完成部分，绝不把失败说成成功。
+   * 隐私门（铁律「隐私链接不出端」）：先经 `splitOutboundItems` 分流，
+   * 只有 `outbound` 进 `/api/hub/sites/batch-classify` 的 fetch 体；
+   * `localOnly` 的私密项不发送、不重算——它们的分类建议只来自入 staging
+   * 时的本地 `classifyCategory`，用户在 Step 3 的手动改判也不被覆盖。
+   */
   const handleAiBatchClassify = async () => {
     if (items.length === 0 || isAiClassifying) return
     setIsAiClassifying(true)
@@ -816,8 +937,11 @@ export function BookmarkImporter({
       const chunkSize = 30
       const targets = items.filter((b) => b.toPrivate || b.toPublic)
       const listToProcess = targets.length > 0 ? targets : items
-      for (let i = 0; i < listToProcess.length; i += chunkSize) {
-        const chunk = listToProcess.slice(i, i + chunkSize)
+      // 隐私门：私密项只走本地，绝不进下面任何一次 fetch 体
+      const { outbound, localOnly } = splitOutboundItems(listToProcess)
+      setAiLocalOnlyCount(localOnly.length)
+      for (let i = 0; i < outbound.length; i += chunkSize) {
+        const chunk = outbound.slice(i, i + chunkSize)
         const res = await fetch('/api/hub/sites/batch-classify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -855,6 +979,65 @@ export function BookmarkImporter({
       setError('AI 批量归类请求超时或繁忙，已保留已完成的分类建议。')
     } finally {
       setIsAiClassifying(false)
+    }
+  }
+
+  /**
+   * Step 2 健康体检：服务端批量探针，分批回推进度。
+   *
+   * 隐私门在外发前（`splitProbeTargets`）：私密 URL 只在本地标「未检·私密」，
+   * 绝不进请求体；服务端还有第二道门。单批失败只保留已完成部分、不中断
+   * 整个体检（与 AI 归类同款口径）；体检不卡步骤：未体检也能进 Step 3。
+   */
+  const handleHealthProbe = async () => {
+    if (items.length === 0 || isHealthProbing) return
+    setIsHealthProbing(true)
+    setHealthProbeError(null)
+    try {
+      const { probe, privateByFingerprint } = splitProbeTargets(items.map((b) => ({ id: b.id, url: b.url })))
+      if (privateByFingerprint.size > 0) {
+        setHealthByFingerprint((prev) => ({ ...prev, ...Object.fromEntries(privateByFingerprint) }))
+      }
+      const total = probe.length
+      setHealthProbeProgress({ done: 0, total })
+      let done = 0
+      for (let i = 0; i < probe.length; i += IMPORT_HEALTH_PROBE_CHUNK_SIZE) {
+        const chunk = probe.slice(i, i + IMPORT_HEALTH_PROBE_CHUNK_SIZE)
+        const res = await fetch(IMPORT_HEALTH_PROBE_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: chunk }),
+        })
+        if (res.ok) {
+          // 单批响应解析失败只丢这一批：外层循环继续跑下一批，已完成的体检结果已保留；
+          // res.ok 已判定过，这里只剩 body 不是合法 JSON 的可能，不应中断整个体检。
+          const data = await res.json().catch(() => {
+            /* 体检分批响应解析失败：丢这一批即可，循环继续下一批，已完成结果已保留 */
+            return null
+          }) as ImportHealthProbeResponse | null
+          if (data && Array.isArray(data.results)) {
+            setHealthByFingerprint((prev) => applyImportHealthResults(prev, data.results))
+          }
+        }
+        done += chunk.length
+        setHealthProbeProgress({ done, total })
+      }
+    } catch {
+      setHealthProbeError('体检请求超时或繁忙，已保留已完成的体检结果。')
+    } finally {
+      setIsHealthProbing(false)
+    }
+  }
+
+  /**
+   * 导入前读当前文件夹：读不出来返回 null，调用方按「快照建不出来」拦住落库。
+   * （parseLocalFolders 本身不抛：损坏的夹子列表按空处理；这里只防 getItem 抛错。）
+   */
+  const readCurrentFoldersForRollback = (): LocalFolder[] | null => {
+    try {
+      return parseLocalFolders(window.localStorage.getItem(LOCAL_FOLDERS_STORAGE_KEY))
+    } catch {
+      return null
     }
   }
 
@@ -1005,6 +1188,23 @@ export function BookmarkImporter({
     setIsImporting(true)
     setError(null)
     cancelRequestedRef.current = false
+    // 落库前必打回滚快照（铁律）：先抓导入前收藏全量快照，抓不出来一条也不写。
+    // 只有个人收藏写入才需要快照；纯公共投稿不碰本地收藏，不设回滚点。
+    if (toPrivate.length > 0) {
+      const prepared = await prepareImportRollbackPoint(
+        IMPORT_ROLLBACK_LABEL,
+        favorites.items,
+        readCurrentFoldersForRollback(),
+      )
+      if (!prepared.ok) {
+        setError(prepared.reason)
+        setIsImporting(false)
+        setProgress(null)
+        return
+      }
+      setRollbackPoint(prepared.point)
+      setRollbackRestoreMessage(null)
+    }
     const publicBatches = Math.max(1, Math.ceil(toImport.length / 50))
     setProgress({ privateDone: 0, privateTotal: toPrivate.length, publicDone: 0, publicTotal: publicBatches, label: '正在提交公共库…' })
 
@@ -1202,6 +1402,211 @@ export function BookmarkImporter({
     setIsImporting(false)
   }
 
+  /* ---------------- Step 4 加密上锁：口令 → 恢复密钥 → 信封 → POST 落库 ---------------- */
+
+  /** 口令校验通过后生成信封与恢复密钥（DEK 双路径包裹，口令/恢复密钥各一条） */
+  const handleLockGenerate = async () => {
+    if (!confirmPlan || lockPhase === 'encrypting' || lockPhase === 'syncing') return
+    if (lockPassphrase.length < IMPORT_VAULT_LOCK_PASSPHRASE_MIN_LENGTH) {
+      setLockError(`口令至少 ${IMPORT_VAULT_LOCK_PASSPHRASE_MIN_LENGTH} 位（与收藏导出同口径）`)
+      setLockPhase('error')
+      return
+    }
+    if (lockPassphrase !== lockPassphraseConfirm) {
+      setLockError('两次输入的口令不一致')
+      setLockPhase('error')
+      return
+    }
+    setLockError(null)
+    setLockCleared(false)
+    setLockConflict(null)
+    setLockTooLarge(null)
+    setLockPhase('encrypting')
+    try {
+      const items = buildImportVaultItems(confirmPlan.privateItems)
+      const { envelope, recoveryKey } = await encryptVaultV2(items, lockPassphrase)
+      const sizeBytes = new TextEncoder().encode(JSON.stringify(envelope)).length
+      if (sizeBytes > IMPORT_VAULT_ENVELOPE_LIMIT_BYTES) {
+        // 客户端先拦一道（与服务端 413 同口径），不发注定超限的请求
+        setLockTooLarge({ limitBytes: IMPORT_VAULT_ENVELOPE_LIMIT_BYTES, sizeBytes })
+        setLockPhase('tooLarge')
+        return
+      }
+      setLockEnvelope(envelope)
+      setLockRecoveryKey(recoveryKey)
+      setLockRecoverySaved(false)
+      setLockKeyHidden(false)
+      setLockVerified(null)
+      setLockVerifiedCount(null)
+      setLockPhase('awaiting-save')
+    } catch (err) {
+      setLockError(err instanceof Error ? err.message : '信封生成失败')
+      setLockPhase('error')
+    }
+  }
+
+  /** 恢复密钥下载：分组展示的 24 字符 + 保存提醒（24 字符为当前实现口径，待确认） */
+  const handleLockDownloadKey = () => {
+    if (!lockRecoveryKey) return
+    triggerFileDownload(
+      `NavHub 导入恢复密钥（只在生成时显示一次，请妥善保存）\n\n${formatRecoveryKey(lockRecoveryKey)}\n\n忘口令时凭它开锁云端导入信封；丢了就打不开。恢复密钥共 24 个字符（当前实现口径，待确认）。\n`,
+      `navhub-导入恢复密钥-${new Date().toISOString().slice(0, 10)}.txt`,
+      'text/plain',
+    )
+  }
+
+  /** 恢复密钥打印：隐藏 iframe 只印密钥本身，不印其它页面内容 */
+  const handleLockPrintKey = () => {
+    if (!lockRecoveryKey) return
+    // 不用 window.open：noopener 会让 Chrome 返回 null、拿不到窗口句柄写文档，
+    // 不加 noopener 又过不了全仓 window.open 守卫；改用同页隐藏 iframe 调 print，
+    // 无新窗口、无 opener、无弹窗拦截。文档用 DOM API 搭建，不用 document.write
+    //（全仓禁 HTML 字符串写入点，见 video-pip-html-sink）。
+    const iframe = document.createElement('iframe')
+    iframe.style.position = 'fixed'
+    iframe.style.width = '0'
+    iframe.style.height = '0'
+    iframe.style.border = '0'
+    iframe.setAttribute('aria-hidden', 'true')
+    document.body.appendChild(iframe)
+    const doc = iframe.contentDocument
+    const win = iframe.contentWindow
+    if (!doc || !win) {
+      iframe.remove()
+      setLockError('浏览器拦截了打印窗口，请先下载恢复密钥保存')
+      return
+    }
+    const title = doc.createElement('title')
+    title.textContent = 'NavHub 导入恢复密钥'
+    doc.head.appendChild(title)
+    doc.body.style.fontFamily = 'monospace'
+    doc.body.style.padding = '24px'
+    const heading = doc.createElement('h1')
+    heading.textContent = 'NavHub 导入恢复密钥'
+    doc.body.appendChild(heading)
+    const keyLine = doc.createElement('p')
+    keyLine.style.fontSize = '20px'
+    keyLine.style.letterSpacing = '2px'
+    keyLine.textContent = formatRecoveryKey(lockRecoveryKey)
+    doc.body.appendChild(keyLine)
+    const tip = doc.createElement('p')
+    tip.textContent = '只在生成时显示一次，请妥善保存。忘口令时凭它开锁云端导入信封；丢了就打不开。'
+    doc.body.appendChild(tip)
+    win.focus()
+    win.print()
+    const cleanup = () => iframe.remove()
+    win.addEventListener('afterprint', cleanup, { once: true })
+    window.setTimeout(cleanup, 60_000)
+  }
+
+  /** 拉取验证：GET 云端信封，用恢复密钥解密，比对条数与本机一致才算验证通过 */
+  const verifyLockedEnvelope = async (revision: number, itemCount: number) => {
+    if (!lockRecoveryKey) return
+    setLockVerifying(true)
+    try {
+      const fetched = await fetchImportVaultEnvelope(getIdentity())
+      if (!fetched.ok || fetched.revision !== revision) {
+        setLockVerified(false)
+        setLockVerifiedCount(null)
+        return
+      }
+      const items = await decryptVaultV2WithRecoveryKey(fetched.envelope, lockRecoveryKey)
+      setLockVerified(items.length === itemCount)
+      setLockVerifiedCount(items.length)
+    } catch {
+      setLockVerified(false)
+      setLockVerifiedCount(null)
+    } finally {
+      setLockVerifying(false)
+    }
+  }
+
+  /**
+   * 同步信封到云端：先 GET 拿云端 revision，再带 expectedRevision 乐观写，
+   * 不静默覆盖别台设备的信封。409 / 413 不弹通用错误，各走各的面板。
+   * 成功后清理回滚快照：只清过期/超量的（prune），在用的回滚点留给汇总页恢复入口。
+   */
+  const handleLockSync = async (expectedRevisionOverride?: number) => {
+    if (!lockEnvelope || !lockRecoveryKey || lockPhase === 'syncing') return
+    setLockError(null)
+    setLockCleared(false)
+    setLockPhase('syncing')
+    try {
+      let expectedRevision = expectedRevisionOverride
+      if (expectedRevision === undefined) {
+        const current = await fetchImportVaultEnvelope(getIdentity())
+        if (current.ok) expectedRevision = current.revision
+        else if (current.cleared) expectedRevision = 0
+        else {
+          setLockError(current.error || '拉取云端信封失败，无法确认 revision，未上锁')
+          setLockPhase('error')
+          return
+        }
+      }
+      const saved = await saveImportVaultEnvelope(getIdentity(), lockEnvelope, expectedRevision)
+      if (saved.ok) {
+        const revision = saved.revision ?? null
+        setLockRevision(revision)
+        // 展示后不再全文显示：只留前 4 位备查
+        setLockKeyHidden(true)
+        setLockPhase('locked')
+        await pruneImportRollbackSnapshots()
+        if (revision !== null) await verifyLockedEnvelope(revision, lockEnvelope.itemCount)
+        return
+      }
+      if (saved.tooLarge) {
+        setLockTooLarge({ limitBytes: saved.limitBytes, sizeBytes: saved.sizeBytes })
+        setLockPhase('tooLarge')
+        return
+      }
+      if (saved.conflict && saved.code === 'IMPORT_VERSION_CONFLICT' && saved.current) {
+        setLockConflict({
+          revision: saved.current.revision,
+          itemCount: saved.current.envelope.itemCount,
+          updatedAt: saved.current.updatedAt,
+          conflictSnapshotId: saved.conflictSnapshotId ?? '',
+          hint: saved.hint,
+        })
+        setLockPhase('conflict')
+        return
+      }
+      if (saved.conflict && saved.code === 'IMPORT_VAULT_CLEARED') {
+        // GET 与 POST 之间云端刚被清除的竞态：不自动覆盖，等用户一点重建
+        setLockCleared(true)
+        setLockError('云端导入信封已被清除：本机 revision 对应的云端备份已不存在')
+        setLockPhase('error')
+        return
+      }
+      setLockError(saved.error ?? '导入信封同步失败')
+      setLockPhase('error')
+    } catch (err) {
+      setLockError(err instanceof Error ? err.message : '导入信封同步失败')
+      setLockPhase('error')
+    }
+  }
+
+  /** 跳过加密上锁：只做本地导入，云端不存信封（用户显式选择，不是静默失败） */
+  const handleLockSkip = () => {
+    setLockPhase('skipped')
+  }
+
+  /** 重新上锁：清掉本次信封与恢复密钥，回到口令设置 */
+  const handleLockReset = () => {
+    setLockEnvelope(null)
+    setLockRecoveryKey(null)
+    setLockRecoverySaved(false)
+    setLockKeyHidden(false)
+    setLockRevision(null)
+    setLockError(null)
+    setLockCleared(false)
+    setLockConflict(null)
+    setLockTooLarge(null)
+    setLockVerified(null)
+    setLockVerifiedCount(null)
+    setLockVerifying(false)
+    setLockPhase('idle')
+  }
+
   /** Step 4 确认导入：先冻结清单，再执行（冻结后选择不可再改） */
   const handleImport = async () => {
     if (!dedupReport || isImporting) return
@@ -1282,6 +1687,44 @@ export function BookmarkImporter({
     } else {
       setError(result.message ?? '撤销失败')
     }
+  }
+
+  /** 汇总页“恢复到导入前”：用落库前回滚快照整体恢复收藏 + 文件夹。
+   * 复用既有撤销原语（删新增进回收站 + importJson 恢复旧值），同步脏标记
+   * 与 8 秒撤销同一口径；快照只提供「导入前那份全量」，不另写恢复路径。
+   * 已点过 8 秒撤销（undoDone）时不再展示本入口，见汇总页条件。 */
+  const restoreImportRollback = async () => {
+    if (!rollbackPoint || !importResult || isImporting) return
+    const restored = await restoreImportRollbackSnapshot(rollbackPoint)
+    if (!restored.ok) {
+      setError(restored.error)
+      return
+    }
+    if (importResult.addedSiteIds.length > 0) {
+      const removed = snapshotAndRemoveLocal(importResult.addedSiteIds, 'batch')
+      if (!removed) {
+        setError('本机存储不可用，恢复未完成')
+        return
+      }
+    }
+    const back = favorites.importJson(JSON.stringify({ version: 1, items: restored.snapshot.favorites }))
+    if (!back.ok) {
+      setError('新增条目已删除，但导入前收藏恢复失败')
+      return
+    }
+    try {
+      window.localStorage.setItem(LOCAL_FOLDERS_STORAGE_KEY, serializeLocalFolders(restored.snapshot.folders))
+    } catch {
+      setImportUndo(null)
+      setRollbackRestoreMessage('收藏已恢复到导入前，但文件夹恢复失败（本机存储不可用），请手动检查分组。')
+      return
+    }
+    setImportUndo(null)
+    setRollbackRestoreMessage(
+      restored.restoredFrom === 'workspace'
+        ? '已通过工作区快照恢复到导入前状态。'
+        : '已恢复到导入前状态（本地基线回滚快照）。',
+    )
   }
 
   // 下载未导入完的待投稿清单 JSON：登录或限流窗口过后可回 /import 继续提交
@@ -1789,7 +2232,165 @@ export function BookmarkImporter({
             </div>
           )}
 
-          {/* Step 4：确认与导入 —— 数字全部来自冻结清单 / 同一份 DedupReport，不另算 */}
+          {/* Step 4：加密上锁 —— 口令 → 恢复密钥 → 信封 → 云端落库；与本地导入相互独立 */}
+          {step === 4 && !importResult && !isImporting && confirmPlan && (
+            <div className="p-4 rounded-xl border border-border/80 bg-background/50 text-xs space-y-3" role="status">
+              <p className="font-bold text-sm text-foreground flex items-center gap-2">
+                <Lock className="w-4 h-4" aria-hidden="true" />加密上锁
+              </p>
+              <p className="leading-relaxed text-muted-foreground">{IMPORT_VAULT_LOCK_BOUNDARY_COPY}</p>
+              {confirmPlan.privateCount === 0 ? (
+                <p className="leading-relaxed text-muted-foreground">本次没有个人收藏条目，无需上锁：可直接点下方「确认导入」完成本地导入。</p>
+              ) : lockPhase === 'locked' ? (
+                <div className="space-y-2">
+                  <p className="leading-relaxed font-semibold text-foreground">
+                    已上锁并同步到云端金库：revision {lockRevision ?? '—'}
+                  </p>
+                  <p className="leading-relaxed text-muted-foreground">
+                    {lockVerifying
+                      ? '正在拉取验证：用恢复密钥解密云端信封…'
+                      : lockVerified === true
+                        ? `已验证：云端拉取的信封可用恢复密钥解密，${lockVerifiedCount ?? lockEnvelope?.itemCount ?? 0} 条与本机一致。`
+                        : lockVerified === false
+                          ? '拉取验证未通过：云端 revision 与本机不一致或解密失败，请点「重新上锁」重试。'
+                          : '拉取验证未完成。'}
+                  </p>
+                  {lockRecoveryKey && (
+                    <p className="leading-relaxed text-muted-foreground">
+                      恢复密钥：{lockRecoveryKey.slice(0, 4)}••••••••••••••••••••（已隐藏全文，请以你保存的那份为准）
+                    </p>
+                  )}
+                  <p className="leading-relaxed text-muted-foreground">本地导入尚未执行：点下方「确认导入」完成本地写入。</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" size="sm" variant="outline" onClick={handleLockReset} className="h-9 text-xs rounded-lg w-full sm:w-auto">重新上锁</Button>
+                  </div>
+                </div>
+              ) : lockPhase === 'skipped' ? (
+                <div className="space-y-2">
+                  <p className="leading-relaxed text-muted-foreground">已跳过加密上锁：本次只做本地导入，云端不存信封。</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" size="sm" variant="outline" onClick={handleLockReset} className="h-9 text-xs rounded-lg w-full sm:w-auto">重新上锁</Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <label htmlFor="import-lock-passphrase" className="font-semibold text-foreground">金库口令（至少 6 位）</label>
+                    <input
+                      id="import-lock-passphrase"
+                      type="password"
+                      autoComplete="new-password"
+                      value={lockPassphrase}
+                      onChange={(e) => setLockPassphrase(e.target.value)}
+                      disabled={lockPhase === 'encrypting' || lockPhase === 'syncing' || lockPhase === 'awaiting-save'}
+                      placeholder="设置本次导入信封的口令"
+                      className="h-9 w-full rounded-lg border border-border bg-background px-3 text-xs"
+                    />
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      value={lockPassphraseConfirm}
+                      onChange={(e) => setLockPassphraseConfirm(e.target.value)}
+                      disabled={lockPhase === 'encrypting' || lockPhase === 'syncing' || lockPhase === 'awaiting-save'}
+                      placeholder="再输一次口令确认"
+                      aria-label="再输一次口令确认"
+                      className="h-9 w-full rounded-lg border border-border bg-background px-3 text-xs"
+                    />
+                    <p className="leading-relaxed text-muted-foreground">
+                      口令强度：{lockStrength.label}（{lockStrength.score}/4）；建议 12 位以上、大小写 + 数字 + 符号。口令只在本地用，绝不上传。
+                    </p>
+                  </div>
+                  {lockPhase === 'idle' && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="button" size="sm" onClick={handleLockGenerate} className="h-9 text-xs gap-1.5 rounded-lg w-full sm:w-auto">
+                        <Lock className="w-3.5 h-3.5" aria-hidden="true" />生成信封与恢复密钥（{confirmPlan.privateCount} 条个人收藏）
+                      </Button>
+                      <Button type="button" size="sm" variant="outline" onClick={handleLockSkip} className="h-9 text-xs rounded-lg w-full sm:w-auto">跳过加密上锁</Button>
+                    </div>
+                  )}
+                  {lockPhase === 'encrypting' && (
+                    <p className="leading-relaxed text-muted-foreground flex items-center gap-2">
+                      <Loader2 className="w-4 h-4 animate-spin text-primary" aria-hidden="true" />正在生成信封（口令派生约 600k 次，请稍候）…
+                    </p>
+                  )}
+                  {lockPhase === 'awaiting-save' && lockRecoveryKey && (
+                    <div className="space-y-2 rounded-lg border border-border/60 bg-background/40 p-2.5">
+                      <p className="leading-relaxed font-semibold text-foreground">恢复密钥（只显示一次）</p>
+                      <p className="font-mono text-base tracking-widest break-all text-foreground">{formatRecoveryKey(lockRecoveryKey)}</p>
+                      <p className="leading-relaxed text-muted-foreground">恢复密钥共 24 个字符（当前实现口径，待确认）。{IMPORT_RECOVERY_KEY_ONCE_COPY}</p>
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="button" size="sm" variant="outline" onClick={handleLockDownloadKey} className="h-9 text-xs gap-1.5 rounded-lg w-full sm:w-auto">
+                          <Download className="w-3.5 h-3.5" aria-hidden="true" />下载恢复密钥
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" onClick={handleLockPrintKey} className="h-9 text-xs rounded-lg w-full sm:w-auto">打印恢复密钥</Button>
+                      </div>
+                      <label className="flex items-start gap-2 leading-relaxed text-foreground">
+                        <input
+                          type="checkbox"
+                          checked={lockRecoverySaved}
+                          onChange={(e) => setLockRecoverySaved(e.target.checked)}
+                          className="mt-0.5"
+                        />
+                        <span>我已下载或抄存恢复密钥</span>
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="button" size="sm" onClick={() => handleLockSync()} disabled={!lockRecoverySaved} className="h-9 text-xs gap-1.5 rounded-lg w-full sm:w-auto">
+                          <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />同步到云端金库
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" onClick={handleLockReset} className="h-9 text-xs rounded-lg w-full sm:w-auto">放弃重设口令</Button>
+                      </div>
+                    </div>
+                  )}
+                  {lockPhase === 'syncing' && (
+                    <p className="leading-relaxed text-muted-foreground flex items-center gap-2">
+                      <Loader2 className="w-4 h-4 animate-spin text-primary" aria-hidden="true" />正在同步到云端金库…
+                    </p>
+                  )}
+                  {lockPhase === 'conflict' && lockConflict && (
+                    <div className="space-y-2 rounded-lg border border-pinned/25 bg-pinned/10 p-2.5 text-pinned-foreground">
+                      <p className="leading-relaxed font-semibold">云端导入信封已被其它设备更新</p>
+                      <p className="leading-relaxed">{IMPORT_VAULT_CONFLICT_COPY}</p>
+                      <p className="leading-relaxed">
+                        云端 revision {lockConflict.revision} · {lockConflict.itemCount} 条 · 更新于 {new Date(lockConflict.updatedAt).toLocaleString()}
+                        {lockConflict.conflictSnapshotId ? ` · 冲突快照 id：${lockConflict.conflictSnapshotId}` : ''}
+                        {lockConflict.hint ? ` · ${lockConflict.hint}` : ''}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="button" size="sm" onClick={() => handleLockSync(lockConflict.revision)} className="h-9 text-xs rounded-lg w-full sm:w-auto">以本机为准覆盖云端</Button>
+                        <Button type="button" size="sm" variant="outline" onClick={handleLockSkip} className="h-9 text-xs rounded-lg w-full sm:w-auto">跳过加密上锁</Button>
+                      </div>
+                    </div>
+                  )}
+                  {lockPhase === 'tooLarge' && lockTooLarge && (
+                    <div className="space-y-2 rounded-lg border border-pinned/25 bg-pinned/10 p-2.5 text-pinned-foreground">
+                      <p className="leading-relaxed font-semibold">导入信封超过 512KB 上限</p>
+                      <p className="leading-relaxed">{IMPORT_VAULT_TOO_LARGE_COPY}</p>
+                      {lockTooLarge.sizeBytes !== undefined && (
+                        <p className="leading-relaxed">本次信封 {lockTooLarge.sizeBytes} B，上限 {lockTooLarge.limitBytes ?? 524288} B。</p>
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="button" size="sm" variant="outline" onClick={handleLockSkip} className="h-9 text-xs rounded-lg w-full sm:w-auto">跳过加密上锁，继续本地导入</Button>
+                      </div>
+                    </div>
+                  )}
+                  {lockPhase === 'error' && lockError && (
+                    <div className="space-y-2 rounded-lg border border-destructive/25 bg-destructive/10 p-2.5 text-destructive-text">
+                      <p className="leading-relaxed font-semibold">上锁失败：{lockError}</p>
+                      <div className="flex flex-wrap gap-2">
+                        {lockCleared && (
+                          <Button type="button" size="sm" onClick={() => handleLockSync(0)} className="h-9 text-xs rounded-lg w-full sm:w-auto">以本机为准重建</Button>
+                        )}
+                        <Button type="button" size="sm" variant="outline" onClick={handleLockReset} className="h-9 text-xs rounded-lg w-full sm:w-auto">重新上锁</Button>
+                        <Button type="button" size="sm" variant="outline" onClick={handleLockSkip} className="h-9 text-xs rounded-lg w-full sm:w-auto">跳过加密上锁</Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Step 4：加密上锁 —— 数字全部来自冻结清单 / 同一份 DedupReport，不另算 */}
           {step === 4 && !importResult && !isImporting && confirmPlan && (
             <div className="p-4 rounded-xl border border-border/80 bg-background/50 text-xs space-y-3" role="status">
               <p className="font-bold text-sm text-foreground">确认导入</p>
@@ -1820,6 +2421,9 @@ export function BookmarkImporter({
                   </Button>
                 </div>
               )}
+              <p className="leading-relaxed text-muted-foreground">
+                {isImportRollbackProviderAvailable() ? IMPORT_ROLLBACK_WORKSPACE_NOTICE : IMPORT_ROLLBACK_BASELINE_NOTICE}
+              </p>
               {confirmPlan.totalSelected === 0 && dedupReport && (
                 <p className="leading-relaxed font-semibold text-foreground">
                   没有新增内容：{dedupReport.totalParsed} 条均已存在。确认后直接出全跳过汇总，不执行导入。
@@ -1894,6 +2498,13 @@ export function BookmarkImporter({
               <p className="leading-relaxed">
                 个人收藏 {importResult.addedSiteIds.length} 条可撤销；公共库 {importResult.success + importResult.reviewSubmitted} 条已提交，不可撤销。
               </p>
+              {lockPhase === 'locked' && lockRevision !== null && (
+                <p className="leading-relaxed">
+                  导入信封已加密上锁并同步到云端金库（revision {lockRevision}
+                  {lockVerified === true ? `，已用恢复密钥解密验证，${lockVerifiedCount ?? lockEnvelope?.itemCount ?? 0} 条与本机一致` : lockVerified === false ? '，拉取验证未通过' : ''}）。
+                  本地收藏本身仍为明文。
+                </p>
+              )}
               {importResult.usedReviewFallback && (
                 <p className="leading-relaxed">
                   当前为匿名访客，批量直入接口需要管理员授权，已自动改走公开投稿审核队列。
@@ -1975,6 +2586,20 @@ export function BookmarkImporter({
                   </div>
                 </div>
               )}
+              {/* 落库前回滚快照：只有真实写过个人收藏才有回滚点；已撤销过的不再展示 */}
+              {rollbackPoint && !undoDone && (importResult.privateImported > 0 || importResult.privateUpdated > 0) && (
+                <div className="space-y-2 rounded-lg border border-border/60 bg-background/40 p-2.5">
+                  <p className="leading-relaxed">{describeImportRollbackTier(rollbackPoint.tier)}</p>
+                  {!rollbackRestoreMessage && (
+                    <Button type="button" size="sm" variant="outline" onClick={restoreImportRollback} className="h-9 text-xs rounded-lg w-full sm:w-auto">
+                      恢复到导入前（回滚快照）
+                    </Button>
+                  )}
+                  {rollbackRestoreMessage && (
+                    <p className="leading-relaxed font-semibold">{rollbackRestoreMessage}</p>
+                  )}
+                </div>
+              )}
               <div className="flex flex-wrap gap-2 pt-1">
                 <Button asChild size="sm" className="h-9 text-xs gap-1.5 rounded-lg w-full sm:w-auto">
                   <Link href="/favorites">查看导入结果</Link>
@@ -2005,6 +2630,7 @@ export function BookmarkImporter({
                     <Badge variant="secondary" className="font-mono bg-muted/80 px-2 py-0.5 rounded-full">个人收藏 {counts.privateSelected}</Badge>
                     <Badge variant="secondary" className="font-mono bg-muted/80 px-2 py-0.5 rounded-full">公共投稿 {counts.publicSelected}</Badge>
                     {aiClassifiedCount > 0 && <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">✨ AI 补全 {aiClassifiedCount} 条</Badge>}
+                    {aiLocalOnlyCount > 0 && <Badge variant="outline" className="border-pinned/30 bg-pinned/10 text-pinned-foreground">🔒 {aiLocalOnlyCount} 条私密仅本地归类，未发给 AI</Badge>}
                   </div>
                   <p className="text-[11px] text-muted-foreground">
                     格式 {parseMeta?.format ?? '—'} · 公共库索引 {indexReady ? publicSiteCount : '不可用'} 站 · 识别文件夹 {parseMeta?.folders ?? 0} 个 · 批内重复丢弃 {parseMeta?.duplicates ?? 0} 条
@@ -2033,6 +2659,41 @@ export function BookmarkImporter({
                   )}
                 </div>
               </div>
+
+              {/* 健康体检（Step 2，Step 3 复核时仍可按分档筛选）：服务端批量探针，分档展示；私密链接不出端 */}
+              {(step === 2 || step === 3) && items.length > 0 && (
+                <div className="space-y-2 rounded-xl border border-border/70 bg-background/40 p-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {step === 2 && (
+                      <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5 rounded-lg" disabled={isHealthProbing || isImporting} onClick={handleHealthProbe}>
+                        {isHealthProbing ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />}
+                        <span>{isHealthProbing ? `体检中 ${healthProbeProgress ? `${healthProbeProgress.done}/${healthProbeProgress.total}` : '…'}` : '体检链接健康'}</span>
+                      </Button>
+                    )}
+                    {healthSummary.checked > 0 || healthPrivateSkipped > 0 ? (
+                      <div className="flex flex-wrap gap-1.5" role="group" aria-label="按体检分档筛选">
+                        {(Object.keys(IMPORT_HEALTH_BUCKET_META) as ImportHealthBucket[]).map((bucket) => {
+                          const count = healthSummary.counts[bucket]
+                          if (count === 0) return null
+                          return (
+                            <button key={bucket} type="button" aria-pressed={healthFilter === bucket}
+                              onClick={() => { setHealthFilter(healthFilter === bucket ? 'all' : bucket); setPreviewPage(1) }}
+                              className={`inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-full border ${IMPORT_HEALTH_BUCKET_META[bucket].className} ${healthFilter === bucket ? 'ring-2 ring-primary' : ''}`}>
+                              {IMPORT_HEALTH_BUCKET_META[bucket].label} {count}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    ) : (
+                      <span className="text-[11px] text-muted-foreground">点「体检链接健康」批量探活：死链 / 疑似 / 慢 / 反爬分档展示，慢 ≠ 死，超时只标疑似 / 未检。</span>
+                    )}
+                  </div>
+                  {healthPrivateSkipped > 0 && (
+                    <p className="text-[11px] text-muted-foreground">私密链接不出端：已跳过 {healthPrivateSkipped} 条，仅在本地标注「未检·私密」。</p>
+                  )}
+                  {healthProbeError && <p className="text-[11px] text-destructive-text">{healthProbeError}</p>}
+                </div>
+              )}
 
               {/* 去重报告（Step 3）：数字全部来自 DedupReport.counts，点分组即过滤表格 */}
               {step === 3 && dedupReport && (
@@ -2161,6 +2822,15 @@ export function BookmarkImporter({
                             {b.status === 'private' && <Lock className="w-2.5 h-2.5" aria-hidden="true" />}{STATUS_META[b.status].label}
                           </span>
                           {(() => { const v = reportItemById.get(b.id); return v ? (<span className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border ${VERDICT_META[v.verdict].className}`}>{VERDICT_META[v.verdict].label}</span>) : null })()}
+                          {(() => {
+                            const h = healthByFingerprint[fingerprintUrl(b.url) || b.url]
+                            if (!h) return null
+                            const bucket = importHealthBucket(h)
+                            const meta = IMPORT_HEALTH_BUCKET_META[bucket]
+                            const detail = h.reason ? `：${h.reason}` : ''
+                            const latency = bucket === 'slow' && h.latencyMs != null ? ` ${h.latencyMs}ms` : ''
+                            return <span title={`${meta.label}${detail}`} className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border ${meta.className}`}>{meta.label}{latency}</span>
+                          })()}
                           <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted/80 text-muted-foreground border border-border/50">{CONFIDENCE_META[b.confidence]}</span>
                           {b.folder && <span className="text-[10px] text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded truncate max-w-[8rem]">{b.folder}</span>}
                         </div>
@@ -2222,7 +2892,7 @@ export function BookmarkImporter({
               )}
               {step === 3 && (
                 <Button type="button" size="sm" onClick={() => setStep(4)} className="h-9 text-xs rounded-lg w-full sm:w-auto">
-                  {counts.privateSelected + counts.publicSelected === 0 ? '下一步：查看全跳过汇总' : '下一步：确认与导入'}
+                  {counts.privateSelected + counts.publicSelected === 0 ? '下一步：查看全跳过汇总' : '下一步：加密上锁'}
                 </Button>
               )}
             </span>

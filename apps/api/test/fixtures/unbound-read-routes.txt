@@ -265,6 +265,8 @@ HEAD /api/taxonomy/proposals
 HEAD /api/tokens
 HEAD /api/trash
 HEAD /api/user/ai/config
+# GET 已绑定 ImportVaultSyncGetResponse；HEAD 由 Fastify 自动生成，仍无契约
+HEAD /api/vault/import-sync
 HEAD /api/vault/sync
 # GET 已绑定 VideoListResponse / VideoDetailResponse；HEAD 由 Fastify 自动生成，仍无契约
 HEAD /api/videos

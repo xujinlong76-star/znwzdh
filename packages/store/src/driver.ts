@@ -570,6 +570,24 @@ CREATE TABLE IF NOT EXISTS user_vault_sync (
   updated_at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS user_import_vault_sync (
+  user_id TEXT PRIMARY KEY,
+  envelope TEXT NOT NULL,
+  envelope_version INTEGER NOT NULL DEFAULT 2,
+  revision INTEGER NOT NULL DEFAULT 1,
+  updated_at INTEGER NOT NULL,
+  deleted_at INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS user_import_vault_conflict_snapshots (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  envelope TEXT NOT NULL,
+  revision INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS import_vault_conflict_user_idx ON user_import_vault_conflict_snapshots(user_id, created_at);
+
 CREATE TABLE IF NOT EXISTS system_states (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL,
@@ -1463,6 +1481,24 @@ CREATE TABLE IF NOT EXISTS user_vault_sync (
   version INTEGER NOT NULL DEFAULT 1,
   updated_at BIGINT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS user_import_vault_sync (
+  user_id TEXT PRIMARY KEY,
+  envelope TEXT NOT NULL,
+  envelope_version INTEGER NOT NULL DEFAULT 2,
+  revision INTEGER NOT NULL DEFAULT 1,
+  updated_at BIGINT NOT NULL,
+  deleted_at BIGINT
+);
+
+CREATE TABLE IF NOT EXISTS user_import_vault_conflict_snapshots (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  envelope TEXT NOT NULL,
+  revision INTEGER NOT NULL,
+  created_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS import_vault_conflict_user_idx ON user_import_vault_conflict_snapshots(user_id, created_at);
 
 CREATE TABLE IF NOT EXISTS system_states (
   key TEXT PRIMARY KEY,

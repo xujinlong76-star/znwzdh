@@ -3,9 +3,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  IMPORT_HEALTH_BUCKET_META,
   healthDotClass,
   healthPillClass,
   healthVisualTone,
+  importHealthBucket,
   isBotBlockStatus,
   isFailingHealthState,
   showHealthBadgeOnCard,
@@ -137,6 +139,53 @@ describe("徽标配色 Token 化（2026-11-25 UI 评审 P1-4）", () => {
   });
 });
 
+describe("导入体检分档（2026-11-30 commit 2：死链/疑似/慢/反爬/未检）", () => {
+  const CHECKED = 1792581464978;
+
+  it("死链 / 反爬 / 疑似按 state 直分，不重判状态码", () => {
+    expect(importHealthBucket({ state: "dead", latencyMs: null, checkedAt: CHECKED })).toBe("dead");
+    expect(importHealthBucket({ state: "suspect-bot", latencyMs: null, checkedAt: CHECKED })).toBe("bot");
+    for (const state of [
+      "suspect-parked",
+      "suspect-soft404",
+      "suspect-thin",
+      "suspect-not-found",
+      "suspect-server-error",
+      "anomaly",
+    ] as const) {
+      expect(importHealthBucket({ state, latencyMs: null, checkedAt: CHECKED }), state).toBe("suspect");
+    }
+  });
+
+  it("慢只是展示档：可访问 + 延迟 >3000ms 才算慢，state 仍是可访问", () => {
+    expect(importHealthBucket({ state: "accessible", latencyMs: 87, checkedAt: CHECKED })).toBe("ok");
+    expect(importHealthBucket({ state: "accessible", latencyMs: 3000, checkedAt: CHECKED })).toBe("ok");
+    expect(importHealthBucket({ state: "accessible", latencyMs: 3001, checkedAt: CHECKED })).toBe("slow");
+    expect(importHealthBucket({ state: "accessible", latencyMs: 7035, checkedAt: CHECKED })).toBe("slow");
+    // 慢站不进「只看失效」：分档与过滤口径一致（慢 ≠ 死，不继承主卡片误报）
+    expect(isFailingHealthState(siteHealthState({ ok: true, httpStatus: 200, latencyMs: 7035, lastCheckedAt: CHECKED }))).toBe(false);
+  });
+
+  it("没跑过巡检一律未检：state 缺失、checkedAt 为空、state 本身就是 unchecked", () => {
+    expect(importHealthBucket(null)).toBe("unchecked");
+    expect(importHealthBucket(undefined)).toBe("unchecked");
+    expect(importHealthBucket({ state: "unchecked", latencyMs: null, checkedAt: null })).toBe("unchecked");
+    // 有 state 但没 checkedAt 也算没跑过（不许凭空认领一次巡检）
+    expect(importHealthBucket({ state: "dead", latencyMs: null, checkedAt: null })).toBe("unchecked");
+  });
+
+  it("分档文案六档齐全，死链档走危险 Token（bg-destructive/15）", () => {
+    expect(Object.keys(IMPORT_HEALTH_BUCKET_META).sort()).toEqual(
+      ["bot", "dead", "ok", "slow", "suspect", "unchecked"],
+    );
+    expect(IMPORT_HEALTH_BUCKET_META.dead.label).toBe("死链");
+    expect(IMPORT_HEALTH_BUCKET_META.suspect.label).toBe("疑似");
+    expect(IMPORT_HEALTH_BUCKET_META.slow.label).toBe("慢");
+    expect(IMPORT_HEALTH_BUCKET_META.bot.label).toBe("反爬");
+    expect(IMPORT_HEALTH_BUCKET_META.unchecked.label).toBe("未检");
+    expect(IMPORT_HEALTH_BUCKET_META.ok.label).toBe("可访问");
+    expect(IMPORT_HEALTH_BUCKET_META.dead.className).toContain("bg-destructive/15");
+    expect(IMPORT_HEALTH_BUCKET_META.dead.className).toContain("text-destructive-text");
 describe("主卡片徽标收敛（2026-11-30 P1 数据卫生）", () => {
   const CHECKED = 1792581464978;
   const stateOf = (health: Parameters<typeof siteHealthState>[0]) => siteHealthState(health);

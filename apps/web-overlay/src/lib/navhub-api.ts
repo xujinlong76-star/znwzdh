@@ -18,6 +18,7 @@ import { getIdentity } from './identity'
 import { enqueueClickReport, readClickOutbox, removeClickReports, type ClickOutboxEntry } from './offline-recent'
 import { readLocalUserSettings } from './user-settings'
 import type { HubWatchEntry, WatchCadence } from './watchlist'
+import type { EncryptedVaultEnvelope } from './vault'
 import type { PluginDiffResult, PluginManifest, PluginKind } from './plugins/plugin-manifest'
 // 响应形状来自中枢契约的生成物（scripts/generate-rest-contract-types.mjs）：
 // 手抄一份接口曾经是最大的漂移面——中枢改了字段，前端照旧编译通过、运行时 undefined。
@@ -2154,6 +2155,158 @@ export async function saveCloudVault(
   } catch (error) {
     notifyDegraded(onDegraded, error)
     return { ok: false, error: error instanceof Error ? error.message : '云端金库同步失败' }
+  }
+}
+
+/* ------------------------ 导入 E2EE 加密信封同步 ------------------------ */
+
+/** 导入信封：以 `@/lib/vault` 的原生类型为准（生产者口径）。
+ * 注意：不要改成生成的 ImportVaultSyncGetResponse['envelope']——
+ * 生成器把 zod looseObject 译成带 `[key: string]: unknown` 索引签名的
+ * 类型，原生信封没有该签名，传参会报 TS2345。fetch 侧回的生成类型
+ * 往原生类型收窄是允许的（解密入口只认原生类型）。 */
+export type ImportVaultEnvelope = EncryptedVaultEnvelope
+
+/**
+ * 服务端 POST /api/vault/import-sync 在 409 里给的机读码。
+ *
+ * 两种成因的纠正动作相反，不能合并成一句「被其它设备更新」：
+ *  - IMPORT_VAULT_CLEARED：云端那份已被清除，本机 revision 指向不存在的备份 → 正确动作是以 expectedRevision=0 重建；
+ *  - IMPORT_VERSION_CONFLICT：云端仍有内容且 revision 被推进 → 正确动作是先拉取 current.envelope 合并，再以返回的 revision 重推。
+ */
+export type ImportVaultConflictCode = 'IMPORT_VAULT_CLEARED' | 'IMPORT_VERSION_CONFLICT'
+
+export interface ImportVaultSaveOutcome {
+  ok: boolean
+  revision?: number
+  updatedAt?: number
+  envelopeVersion?: number
+  /** 云端 revision 与 expectedRevision 不一致（409） */
+  conflict?: boolean
+  /** 409 的成因；旧中枢不给 code 时缺省，由调用方按 current 回退判别 */
+  code?: ImportVaultConflictCode
+  current?: {
+    revision: number
+    envelopeVersion: number
+    envelope: ImportVaultEnvelope
+    updatedAt: number
+    deletedAt: number | null
+  } | null
+  /** 409 冲突快照 id：服务端已把冲突时的现行信封原样存了一份，供合并/恢复 */
+  conflictSnapshotId?: string
+  /** 服务端原文的纠正建议（WCAG 3.3.3：知道怎么纠正就必须给出做法） */
+  hint?: string
+  /** 413 超限：信封超过 512KB 上限 */
+  tooLarge?: boolean
+  limitBytes?: number
+  sizeBytes?: number
+  error?: string
+}
+
+/**
+ * 推送导入 E2EE 加密信封到云端（commit 6 Step 4 加密上锁）。
+ *
+ * expectedRevision 为空时无条件覆盖（新建为 revision 1）；带上时只有云端仍是
+ * 该 revision 才写入，否则返回 conflict —— 多端同时上锁时，覆盖别人的信封
+ * 等于静默丢数据。409 之前服务端已写冲突快照，conflictSnapshotId 原样穿上来。
+ */
+export async function saveImportVaultEnvelope(
+  identity: string,
+  envelope: ImportVaultEnvelope,
+  expectedRevision?: number,
+  onDegraded?: DegradedHandler,
+): Promise<ImportVaultSaveOutcome> {
+  try {
+    const body: Record<string, unknown> = { envelope }
+    if (typeof expectedRevision === 'number') body.expectedRevision = expectedRevision
+    const res = await fetch(hubUrl('/api/vault/import-sync'), {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders(), ...anonHeaders(identity) },
+      body: JSON.stringify(body),
+      signal: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+        ? AbortSignal.timeout(READ_TIMEOUT_MS)
+        : undefined,
+    })
+    const text = await res.text()
+    const parsed = (text ? JSON.parse(text) : {}) as Record<string, unknown>
+    if (res.status === 409) {
+      const rawCode = typeof parsed.code === 'string' ? parsed.code : undefined
+      return {
+        ok: false,
+        conflict: true,
+        code: rawCode === 'IMPORT_VAULT_CLEARED' || rawCode === 'IMPORT_VERSION_CONFLICT' ? rawCode : undefined,
+        current: (parsed.current as ImportVaultSaveOutcome['current']) ?? null,
+        conflictSnapshotId: typeof parsed.conflictSnapshotId === 'string' ? parsed.conflictSnapshotId : undefined,
+        hint: typeof parsed.hint === 'string' ? parsed.hint : undefined,
+        error: typeof parsed.error === 'string' ? parsed.error : '云端导入信封版本冲突',
+      }
+    }
+    if (res.status === 413) {
+      return {
+        ok: false,
+        tooLarge: true,
+        limitBytes: typeof parsed.limitBytes === 'number' ? parsed.limitBytes : undefined,
+        sizeBytes: typeof parsed.sizeBytes === 'number' ? parsed.sizeBytes : undefined,
+        hint: typeof parsed.hint === 'string' ? parsed.hint : undefined,
+        error: typeof parsed.error === 'string' ? parsed.error : '导入信封超过 512KB 上限',
+      }
+    }
+    if (!res.ok) throw hubError(res.status, typeof parsed.error === 'string' ? parsed.error : undefined)
+    return {
+      ok: true,
+      revision: typeof parsed.revision === 'number' ? parsed.revision : undefined,
+      updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : undefined,
+      envelopeVersion: typeof parsed.envelopeVersion === 'number' ? parsed.envelopeVersion : undefined,
+    }
+  } catch (error) {
+    notifyDegraded(onDegraded, error)
+    return { ok: false, error: error instanceof Error ? error.message : '导入信封同步失败' }
+  }
+}
+
+export type ImportVaultFetchOutcome =
+  | { ok: true; envelope: ImportVaultEnvelope; revision: number; envelopeVersion: number; updatedAt: number }
+  | { ok: false; cleared: boolean; revision?: number | null; error: string }
+
+/**
+ * 拉取当前导入 E2EE 加密信封（换设备解密验证用）。
+ *
+ * 404 + IMPORT_VAULT_CLEARED = 云端没有可拉取的信封（从未上锁，或已被清除），
+ * 不是网络失败：cleared=true 原样穿上来，调用方不得把它说成「同步失败」。
+ * 网络/5xx 走降级回调，cleared=false。
+ */
+export async function fetchImportVaultEnvelope(
+  identity: string,
+  onDegraded?: DegradedHandler,
+): Promise<ImportVaultFetchOutcome> {
+  try {
+    const res = await fetch(hubUrl('/api/vault/import-sync'), {
+      headers: { Accept: 'application/json', ...authHeaders(), ...anonHeaders(identity) },
+      signal: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+        ? AbortSignal.timeout(READ_TIMEOUT_MS)
+        : undefined,
+    })
+    const text = await res.text()
+    const parsed = (text ? JSON.parse(text) : {}) as Record<string, unknown>
+    if (res.status === 404) {
+      return {
+        ok: false,
+        cleared: true,
+        revision: typeof parsed.revision === 'number' ? parsed.revision : null,
+        error: typeof parsed.error === 'string' ? parsed.error : '云端没有导入信封',
+      }
+    }
+    if (!res.ok) throw hubError(res.status, typeof parsed.error === 'string' ? parsed.error : undefined)
+    return {
+      ok: true,
+      envelope: parsed.envelope as ImportVaultEnvelope,
+      revision: typeof parsed.revision === 'number' ? parsed.revision : 0,
+      envelopeVersion: typeof parsed.envelopeVersion === 'number' ? parsed.envelopeVersion : 2,
+      updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : 0,
+    }
+  } catch (error) {
+    notifyDegraded(onDegraded, error)
+    return { ok: false, cleared: false, error: error instanceof Error ? error.message : '导入信封拉取失败' }
   }
 }
 

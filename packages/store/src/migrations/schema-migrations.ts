@@ -21,6 +21,7 @@ import {
   migrateBetterAuthTables,
   migrateBetterAuthAccountBackfill,
   migrateUserSyncState,
+  migrateUserImportVaultSync,
   migrateCrawlSources,
   migrateCrawlGovernanceTables,
   cleanTaxonomyAndDuplicates,
@@ -365,6 +366,19 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       await cleanTaxonomyAndDuplicates(db, { dryRun: true });
     },
     checksum: "v2_clean_taxonomy_and_duplicates",
+  },
+  {
+    // 2026-11-30：导入 E2EE 加密同步（commit 6 Step 4）——导入信封独立表
+    // user_import_vault_sync（不复用 user_vault_sync 单行槽位，DIY 配置已占用）
+    // + 冲突快照表 user_import_vault_conflict_snapshots。
+    // DDL 真相见 migrate.ts 的 migrateUserImportVaultSync；新库 schema.ts 已建，
+    // 本版本给存量库补建。
+    version: "20261130_user_import_vault_sync",
+    name: "导入加密信封同步表 user_import_vault_sync 与冲突快照表建表",
+    up: async (db: Db) => {
+      await migrateUserImportVaultSync(db);
+    },
+    checksum: "v1_user_import_vault_sync",
   },
   {
     // W106：LinUCB 冷启动回放索引。纯索引、无损、可回滚，

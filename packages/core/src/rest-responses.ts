@@ -2629,6 +2629,96 @@ export const AdminAiPricesResponse = z.looseObject({
   legacyUnitPriceRmb: z.number().nullable(),
 });
 
+/** POST /api/import/health-probe：导入体检批量探活（2026-11-30 commit 2）。
+ * 单条结果形状与前端 ImportBookmarkHealth 逐字同源（state / httpStatus /
+ * latencyMs / checkedAt / reason）；state 取值含 'unchecked'（私密跳过与
+ * 预算用尽都落这里，checkedAt 为 null）。慢是前端展示档（accessible +
+ * latencyMs > 3000ms），不在服务端单列，故 summary 里没有 slow。 */
+export const ImportHealthProbeResultPayload = z.looseObject({
+  id: z.string(),
+  url: z.string(),
+  state: z.enum([
+    "accessible",
+    "dead",
+    "suspect-bot",
+    "suspect-parked",
+    "suspect-soft404",
+    "suspect-thin",
+    "anomaly",
+    "unchecked",
+  ]),
+  httpStatus: z.number().nullable(),
+  latencyMs: z.number().nullable(),
+  checkedAt: z.number().nullable(),
+  reason: z.string(),
+});
+
+export const ImportHealthProbeResponse = z.looseObject({
+  ok: z.boolean(),
+  received: z.number(),
+  probed: z.number(),
+  privateSkipped: z.number(),
+  results: z.array(ImportHealthProbeResultPayload),
+  summary: z.looseObject({
+    received: z.number(),
+    probed: z.number(),
+    privateSkipped: z.number(),
+    accessible: z.number(),
+    dead: z.number(),
+    suspect: z.number(),
+    bot: z.number(),
+    unchecked: z.number(),
+  }),
+});
+
+/**
+ * POST /api/vault/import-sync：导入 E2EE 加密信封同步成功回执。
+ * 409 冲突回执不走本契约（ErrorResponse + current/conflictSnapshotId，见路由）。
+ */
+export const ImportVaultSyncResponse = z.looseObject({
+  ok: z.literal(true),
+  revision: z.number().int().describe("保存后的新 revision（后端强制 +1）"),
+  updatedAt: z.number().int(),
+  envelopeVersion: z.number().int().describe("信封版本（v2 = 2），与同步 revision 是两回事"),
+});
+
+/** 导入信封 v2 全量 JSON（与 POST 入参 envelope 的 zod 校验同形）。 */
+export const ImportVaultEnvelopeSchema = z.looseObject({
+  version: z.literal(2),
+  cipherTextBase64: z.string(),
+  ivHex: z.string(),
+  itemCount: z.number().int(),
+  updatedAt: z.number().int(),
+  dekAlg: z.literal("AES-256-GCM"),
+  kdf: z.object({
+    name: z.literal("PBKDF2"),
+    hash: z.literal("SHA-256"),
+    iterations: z.number().int(),
+  }),
+  wrappedDek: z.object({
+    password: z.object({
+      saltHex: z.string(),
+      ivHex: z.string(),
+      cipherTextBase64: z.string(),
+    }),
+    recovery: z.object({
+      saltHex: z.string(),
+      ivHex: z.string(),
+      cipherTextBase64: z.string(),
+    }),
+  }),
+});
+
+/**
+ * GET /api/vault/import-sync：拉取当前导入信封成功回执。
+ * 无信封/已墓碑不走本契约（404 + code IMPORT_VAULT_CLEARED，见路由）。
+ */
+export const ImportVaultSyncGetResponse = z.looseObject({
+  ok: z.literal(true),
+  envelope: ImportVaultEnvelopeSchema.describe("当前导入信封（EncryptedVaultEnvelope v2 全量 JSON）"),
+  revision: z.number().int().describe("同步 revision（后端乐观并发计数，与信封版本是两回事）"),
+  envelopeVersion: z.number().int().describe("信封版本（v2 = 2）"),
+  updatedAt: z.number().int(),
 /** 快讯单条结构（W355） */
 export const NewsItemSchema = z.object({
   id: z.string(),
@@ -2934,6 +3024,7 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "POST /api/me/wanted": { schema: MeWantedSearchItemResponse, name: "MeWantedSearchItemResponse" },
   "DELETE /api/me/wanted/{id}": { schema: MeWantedSearchDeleteResponse, name: "MeWantedSearchDeleteResponse" },
   "POST /api/me/import": { schema: MeImportResponse, name: "MeImportResponse" },
+  "POST /api/import/health-probe": { schema: ImportHealthProbeResponse, name: "ImportHealthProbeResponse" },
   "DELETE /api/profile": { schema: ProfileResetResponse, name: "ProfileResetResponse" },
   "DELETE /api/profile/signals/{kind}": {
     schema: ProfileSignalClearResponse,
@@ -2972,6 +3063,10 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "POST /api/account/resend-verification": { schema: OkMessageResponse, name: "OkMessageResponse" },
   "POST /api/account/forgot-password": { schema: OkMessageResponse, name: "OkMessageResponse" },
   "POST /api/account/reset-password": { schema: OkMessageResponse, name: "OkMessageResponse" },
+  "POST /api/account/login": { schema: AccountLoginResponse, name: "AccountLoginResponse" },
+  // 导入 E2EE 加密信封同步（commit 6 Step 4）：成功回执固定四字段
+  "POST /api/vault/import-sync": { schema: ImportVaultSyncResponse, name: "ImportVaultSyncResponse" },
+  "GET /api/vault/import-sync": { schema: ImportVaultSyncGetResponse, name: "ImportVaultSyncGetResponse" },
   /* 快讯栏目（W355） */
   "GET /api/news": { schema: NewsListResponse, name: "NewsListResponse" },
   "GET /api/news/{id}": { schema: NewsDetailResponse, name: "NewsDetailResponse" },

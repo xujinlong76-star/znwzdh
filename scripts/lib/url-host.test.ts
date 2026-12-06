@@ -3,8 +3,7 @@
  *
  * 与 `packages/core/test/url-host.test.ts`、
  * `apps/web-overlay/test/url-host.test.ts` 共用同一套用例（同名用例、同一期望值）；
- * 实现在 `./url-host.mjs`，与 `packages/core/src/url-host.ts`、
- * `apps/web-overlay/src/lib/safe-url.ts` 行为必须一致。
+ * 三份实现的等价性另由 `scripts/url-host-parity.test.ts` 机械钉住。
  */
 import { describe, expect, it } from "vitest";
 import { isAbsoluteHttpUrl, isAllowedHost, parseSiteUrl } from "./url-host.mjs";

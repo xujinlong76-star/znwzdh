@@ -37,16 +37,22 @@ export async function migrateCategoryAudit20261202(
     const isSqlite = txDb.dialect !== "pg" && !!txDb.sqlite;
     const read = async (sql: string, params: unknown[] = []): Promise<Array<Record<string, any>>> => {
       if (isSqlite) {
-        const maybe = txDb.sqlite!.prepare(sql).all(...params);
-        return maybe && typeof maybe.then === "function" ? await maybe : maybe;
+        // SqliteRunner 的 prepare 形状按 unknown 声明（libsql 垫片可同期可异步）：
+        // 先落 unknown 再按 thenable 收窄，与 migrate.ts 的 isThenable 同口径。
+        const maybe: unknown = txDb.sqlite!.prepare(sql).all(...params);
+        return maybe && typeof (maybe as { then?: unknown }).then === "function"
+          ? await (maybe as PromiseLike<Array<Record<string, any>>>)
+          : (maybe as Array<Record<string, any>>);
       }
       if (!txDb.pg) return [];
       return (await txDb.pg.query(toPgSql(sql), params)).rows;
     };
     const write = async (sql: string, params: unknown[] = []): Promise<number> => {
       if (isSqlite) {
-        const maybe = txDb.sqlite!.prepare(sql).run(...params);
-        const r = maybe && typeof maybe.then === "function" ? await maybe : maybe;
+        const maybe: unknown = txDb.sqlite!.prepare(sql).run(...params);
+        const r = maybe && typeof (maybe as { then?: unknown }).then === "function"
+          ? await (maybe as PromiseLike<{ changes?: number }>)
+          : (maybe as { changes?: number });
         return Number(r?.changes ?? 0);
       }
       if (txDb.pg) {

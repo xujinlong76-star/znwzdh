@@ -39,6 +39,7 @@ import {
   handleDramaCalendarRefresh,
   handleDramaRankingsRefresh,
   handlePluginUrlHealth,
+  handleSearchCtrAggregate,
   runRetentionMainPhase,
   previewRetentionSideEffects,
   applyRetentionSideEffects,
@@ -59,6 +60,7 @@ export {
   handleDramaCalendarRefresh,
   handleDramaRankingsRefresh,
   handlePluginUrlHealth,
+  handleSearchCtrAggregate,
   previewDataRetention,
 };
 
@@ -145,9 +147,9 @@ export interface PatrolSelection {
   depth: { unchecked: number; checked: number };
 }
 
-export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation";
+export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "search_ctr_aggregate";
 
-export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation"];
+export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "search_ctr_aggregate"];
 
 /** data_retention 任务的参数：mode 决定走哪条路，apply 决定是否真的动手 */
 export interface DataRetentionPayload {
@@ -199,6 +201,8 @@ export interface CronScheduleConfig {
 
 export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   { kind: "recompute_rank", intervalMs: 3600_000 },
+  // CTR 先验聚合：与热度重算同为小时级（先验是慢变量，小时粒度足够）
+  { kind: "search_ctr_aggregate", intervalMs: 3600_000 },
   { kind: "health_check", intervalMs: 86_400_000, payload: { limit: HEALTH_CHECK_LIMIT } },
   { kind: "purge_trash", intervalMs: 86_400_000, payload: { olderThanDays: 30 } },
   { kind: "token_audit", intervalMs: 7 * 86_400_000 },
@@ -553,6 +557,7 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
   health_check: { cron: "DAILY", timeoutMs: 240_000, maxConcurrency: 2 },
   refetch_metadata: { cron: "NOT_SCHEDULED", timeoutMs: 300_000, maxConcurrency: 1 },
   recompute_rank: { cron: "HOURLY", timeoutMs: 180_000, maxConcurrency: 1 },
+  search_ctr_aggregate: { cron: "HOURLY", timeoutMs: 180_000, maxConcurrency: 1 },
   reindex: { cron: "NOT_SCHEDULED", timeoutMs: 600_000, maxConcurrency: 1 },
   site_self_healing: { cron: "NOT_SCHEDULED", timeoutMs: 300_000, maxConcurrency: 1 },
   token_audit: { cron: "WEEKLY", timeoutMs: 60_000, maxConcurrency: 1 },
@@ -822,6 +827,9 @@ export class JobRunner {
     });
     this.taskRegistry.register("recompute_rank", async ({ run }) => {
       await this.runRecomputeRank(run);
+    });
+    this.taskRegistry.register("search_ctr_aggregate", async ({ run }) => {
+      await this.runSearchCtrAggregate(run);
     });
     this.taskRegistry.register("refetch_metadata", async ({ payload }) => {
       await this.runRefetch((payload ?? {}) as { siteId?: string; llm?: boolean });
@@ -1800,6 +1808,11 @@ export class JobRunner {
   /** 重算热度分：近 7 天点击 + 近 7 天收藏 − 年龄惩罚（委派给 tasks/rank-recompute.task.ts） */
   private async runRecomputeRank(run?: JobRunHandle): Promise<void> {
     return handleRecomputeRank(this.ctx, run);
+  }
+
+  /** CTR 先验聚合：click/impression/search 增量聚合（委派给 tasks/search-ctr-aggregate.task.ts） */
+  private async runSearchCtrAggregate(run?: JobRunHandle): Promise<void> {
+    return handleSearchCtrAggregate(this.ctx, run);
   }
 
   // 热榜刷新：委派给 tasks/hotlist-refresh.task.ts

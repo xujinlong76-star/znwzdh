@@ -397,6 +397,9 @@ export const USER_DATA_EXEMPT_TABLES: readonly string[] = [
   // 不是用户身份；候选与任务属于公共采集流水线，注销账号无法也不应逐行删除。
   "site_discovery_candidates",
   "crawl_tasks",
+  // query→site CTR 聚合（P1-1 1e）：只有归一化查询词与衰减计数，不存 identity、
+  // 无用户归属列；聚合行无法映射回单个用户，注销无需处理（原始事件在 events 域内删除）。
+  "query_site_ctr",
 ];
 
 /** 注销时走通用精确删除的表（custom/key-prefix/nullify 由 deleteUserData 单独处理） */

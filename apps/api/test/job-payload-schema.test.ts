@@ -27,6 +27,8 @@ const MINIMAL_PAYLOADS: Record<(typeof JOB_KINDS)[number], Record<string, unknow
   drama_rankings_refresh: {},
   plugin_url_health: {},
   mcp_audit_reconciliation: {},
+  // P1-1 1e 新增：CTR 先验聚合无参数（窗口/半衰期是口径常量）
+  search_ctr_aggregate: {},
 };
 
 describe("任务 payload 契约", () => {

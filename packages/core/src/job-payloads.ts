@@ -105,6 +105,9 @@ export const JobPayloadSchemas = {
       windowEnd: z.number().int().min(0).optional(),
     })
     .strict(),
+
+  // CTR 先验聚合无参数：窗口/半衰期是口径常量（store/search-ctr.ts），不开放调参
+  search_ctr_aggregate: z.object({}).strict(),
 } as const;
 
 export type JobPayloadKind = keyof typeof JobPayloadSchemas;

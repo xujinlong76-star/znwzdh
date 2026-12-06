@@ -2465,6 +2465,66 @@ export const SiteFacetsResponse = z.looseObject({
   facets: z.record(z.string(), z.array(z.string())),
 });
 
+/**
+ * GET /api/sites/{id}/decision：详情页决策数据（五件套 + 热度信号）。
+ * 全部真实数据：价格=facets.pricing 受控词（未标注回 null）、
+ * 名次=分类内与公开列表同序、收藏量=真实计数、趋势=health_checks
+ * 历史（不足 3 次回 null）。null 都是「无数据明说」，不是故障。
+ */
+export const SiteDecisionResponse = z.looseObject({
+  pricing: z
+    .looseObject({ value: z.string(), label: z.string() })
+    .nullable(),
+  categoryRank: z
+    .looseObject({
+      rank: z.number().int(),
+      total: z.number().int(),
+      percentile: z.number().nullable(),
+    })
+    .nullable(),
+  favoritesCount: z.number().int(),
+  health: z.looseObject({
+    ok: z.boolean().nullable(),
+    httpStatus: z.number().int().nullable(),
+    latencyMs: z.number().nullable(),
+    lastCheckedAt: z.number().nullable(),
+    checks: z.number().int(),
+    okRate: z.number().nullable(),
+    trend: z.enum(["stable", "flaky", "down"]).nullable(),
+  }),
+  screenshotKey: z.string().nullable(),
+  visitCount: z.number().int(),
+});
+
+/**
+ * POST /api/sites/decision-batch：批量卡片信号（首页/分类卡回填）。
+ * 每站只含卡面三信号（价格/名次分位/健康趋势），口径与单站 decision
+ * 逐字一致；不可见/不存在的 id 不在 signals 里出现。
+ */
+export const SiteCardSignal = z.looseObject({
+  pricing: z
+    .looseObject({ value: z.string(), label: z.string() })
+    .nullable(),
+  categoryRank: z
+    .looseObject({
+      rank: z.number().int(),
+      total: z.number().int(),
+      percentile: z.number().nullable(),
+    })
+    .nullable(),
+  health: z.looseObject({
+    ok: z.boolean().nullable(),
+    lastCheckedAt: z.number().nullable(),
+    checks: z.number().int(),
+    okRate: z.number().nullable(),
+    trend: z.enum(["stable", "flaky", "down"]).nullable(),
+  }),
+});
+
+export const SiteDecisionBatchResponse = z.looseObject({
+  signals: z.record(z.string(), SiteCardSignal),
+});
+
 /** GET /api/plugins/{slug}：详情页需要的插件卡片 + 私有状态 */
 export const PluginDetailResponse = z.looseObject({
   plugin: PluginMutationPayload.extend({
@@ -2923,6 +2983,10 @@ export const AuthSessionResponse = z.looseObject({
   "GET /api/tags/resolve": { schema: ResolveTagResponse, name: "ResolveTagResponse" },
   "GET /api/facets": { schema: FacetsResponse, name: "FacetsResponse" },
   "GET /api/sites/{id}/facets": { schema: SiteFacetsResponse, name: "SiteFacetsResponse" },
+  // 详情页决策数据：五件套 + 热度信号，null 均为无数据明说
+  "GET /api/sites/{id}/decision": { schema: SiteDecisionResponse, name: "SiteDecisionResponse" },
+  // 批量卡片信号：首页/分类卡回填，口径与单站 decision 一致
+  "POST /api/sites/decision-batch": { schema: SiteDecisionBatchResponse, name: "SiteDecisionBatchResponse" },
   // 详情页相似推荐：与站点列表同形（直接返回站点数组，没有外壳）
   "GET /api/sites/{id}/similar": { schema: SiteListResponse, name: "SiteListResponse" },
   "GET /api/tags/{id}/related": { schema: RelatedTagsResponse, name: "RelatedTagsResponse" },

@@ -1495,6 +1495,81 @@ export async function getSiteFacets(repo: Repository, siteId: string): Promise<R
   return out;
 }
 
+/**
+ * 站点在本分类公开列表中的名次（详情页决策数据 U-4/U-8）。
+ *
+ * 口径与用户所见列表逐字一致：listSites 的 ORDER BY
+ * （sort ASC, weight DESC, trend_score DESC, id ASC；weight 恒 0 仍入键，
+ * 保证与列表全序同构），集合 = 同分类、未软删、status='active'。
+ * pending/archived 是编辑中间态，不进公开列表，自然也不占名次。
+ * 名次 = 严格排在它前面的行数 + 1；total = 同集合行数。
+ * 站点不在集合内（非 active/已删/无分类）返回 null，调用方明说无名次。
+ */
+export async function categoryRankOf(
+  repo: Repository,
+  site: { id: string; categoryId: string; sort: number; trendScore?: number },
+): Promise<{ rank: number; total: number } | null> {
+  const categoryId = (site.categoryId ?? "").trim();
+  if (!categoryId) return null;
+  const trend = typeof site.trendScore === "number" && Number.isFinite(site.trendScore) ? site.trendScore : 0;
+  const rows = await repo.raw(
+    "SELECT COUNT(*) AS total," +
+      " SUM(CASE WHEN (sort < ?)" +
+      " OR (sort = ? AND trend_score > ?)" +
+      " OR (sort = ? AND trend_score = ? AND id < ?) THEN 1 ELSE 0 END) AS before_count" +
+      " FROM sites WHERE category_id = ? AND deleted_at IS NULL AND status = 'active'",
+    [site.sort, site.sort, trend, site.sort, trend, site.id, categoryId],
+  );
+  const row = (rows as Array<{ total: unknown; before_count: unknown }>)[0];
+  const total = Number(row?.total ?? 0);
+  if (!Number.isFinite(total) || total <= 0) return null;
+  const before = Number(row?.before_count ?? 0);
+  return { rank: (Number.isFinite(before) ? before : 0) + 1, total };
+}
+
+/** 名次集合的公开列表全序（与 listSites 的 ORDER BY 逐项一致） */
+const RANK_ORDER_SQL = "sort ASC, weight DESC, trend_score DESC, id ASC";
+
+/**
+ * 批量分类名次（卡片信号回填）：按分类分组、每分类一条有序 id 查询，
+ * 名次 = 在公开列表全序中的位置（与 categoryRankOf 同口径：集合 =
+ * 同分类、未软删、status='active'）。不在集合内的站点回 null。
+ */
+export async function categoryRanksOf(
+  repo: Repository,
+  sites: Array<{ id: string; categoryId: string }>,
+): Promise<Map<string, { rank: number; total: number } | null>> {
+  const out = new Map<string, { rank: number; total: number } | null>();
+  const byCategory = new Map<string, string[]>();
+  for (const s of sites) {
+    const categoryId = (s.categoryId ?? "").trim();
+    if (!categoryId) {
+      out.set(s.id, null);
+      continue;
+    }
+    const list = byCategory.get(categoryId) ?? [];
+    list.push(s.id);
+    byCategory.set(categoryId, list);
+  }
+  await Promise.all(
+    [...byCategory.entries()].map(async ([categoryId, ids]) => {
+      const rows = await repo.raw(
+        "SELECT id FROM sites WHERE category_id = ? AND deleted_at IS NULL AND status = 'active' ORDER BY " +
+          RANK_ORDER_SQL,
+        [categoryId],
+      );
+      const ordered = (rows as Array<{ id: unknown }>).map((r) => String(r.id));
+      const total = ordered.length;
+      const rankOf = new Map(ordered.map((id, i) => [id, i + 1]));
+      for (const id of ids) {
+        const rank = rankOf.get(id);
+        out.set(id, rank === undefined || total <= 0 ? null : { rank, total });
+      }
+    }),
+  );
+  return out;
+}
+
 /** 按分面过滤站点 id：各分面条件分别查后取交集；空条件返回空数组。 */
 export async function filterSiteIdsByFacets(
   repo: Repository,

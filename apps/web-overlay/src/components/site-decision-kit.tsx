@@ -1,0 +1,227 @@
+'use client'
+
+/**
+ * 详情页首屏决策五件套（U-4/U-8）：价格 / 健康 / 名次 / 截图 / 适合谁
+ * + 决策要点与 FAQ。全部信号来自中枢真实数据（/api/sites/:id/decision
+ * 与站点自身字段），无数据格子明说「暂无…」，不拿占位冒充事实：
+ * 截图无资产时是「图标 + 暂无截图」，不是假图。
+ *
+ * decision 为 null（中枢取数失败）时整块只渲染能从站点字段真实推出的
+ * 部分（适合谁），其余格子明说「暂时取不到」，不把故障说成无数据。
+ */
+import { CircleDollarSign, Heart, ImageOff, LineChart, Trophy, Users } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { SiteFavicon } from '@/components/site-favicon'
+import { healthDotClass, siteHealthState } from '@/lib/site-health'
+import {
+  buildDecisionFaq,
+  buildSuitabilityLine,
+  platformLabelsOf,
+  pricingDisplay,
+  rankDisplay,
+  trendDisplay,
+  type SiteDecision,
+} from '@/lib/site-decision'
+import type { HubSite } from '@/lib/navhub-api'
+
+function KitCell({
+  icon,
+  label,
+  value,
+  sub,
+  muted = false,
+}: {
+  icon: React.ReactNode
+  label: string
+  value: React.ReactNode
+  sub?: string | null
+  muted?: boolean
+}) {
+  return (
+    <div className="rounded-xl border border-border/60 bg-background/60 px-3 py-2.5 min-w-0">
+      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+        {icon}
+        <span>{label}</span>
+      </div>
+      <div
+        className={cn(
+          'mt-1 text-sm font-semibold leading-snug break-words',
+          muted ? 'text-muted-foreground font-medium' : 'text-foreground',
+        )}
+      >
+        {value}
+      </div>
+      {sub ? <div className="mt-0.5 text-[11px] text-muted-foreground leading-snug">{sub}</div> : null}
+    </div>
+  )
+}
+
+function screenshotSrc(key: string | null): string | null {
+  if (!key) return null
+  const v = key.trim()
+  if (/^https?:\/\//i.test(v) || v.startsWith('/')) return v
+  return null
+}
+
+export function SiteDecisionKit({
+  site,
+  decision,
+  categoryTitle,
+  alternatives,
+}: {
+  site: HubSite
+  decision: SiteDecision | null
+  categoryTitle: string | null
+  /** 真实替代关系（relations 的 alternative），无则空数组 */
+  alternatives: Array<{ title: string; href: string | null }>
+}) {
+  const pricing = pricingDisplay(decision?.pricing ?? null)
+  const rank = rankDisplay(decision?.categoryRank ?? null)
+  const healthState = siteHealthState(site.health)
+  const trend = decision ? trendDisplay(decision.health) : null
+  const suitability = buildSuitabilityLine({
+    tags: site.tags ?? [],
+    categoryTitle,
+    platformLabels: platformLabelsOf(site.facets),
+  })
+  const shot = screenshotSrc(decision?.screenshotKey ?? site.screenshotKey ?? null)
+  const faq = decision ? buildDecisionFaq(decision, { title: site.title }) : []
+
+  const healthValue = decision
+    ? decision.health.ok === null
+      ? '尚未巡检'
+      : (healthState?.label ?? (decision.health.ok ? '可正常打开' : '暂时打不开'))
+    : (healthState?.label ?? '暂时取不到')
+  const healthSub = decision
+    ? (trend ??
+      (decision.health.lastCheckedAt
+        ? `最近巡检 ${new Date(decision.health.lastCheckedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}`
+        : '暂无巡检记录'))
+    : '决策数据暂时取不到'
+
+  return (
+    <section aria-label="决策摘要" className="space-y-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <KitCell
+          icon={<CircleDollarSign className="w-3.5 h-3.5" aria-hidden />}
+          label="价格"
+          value={decision ? pricing.label : '暂时取不到'}
+          sub={decision && pricing.known ? '付费模式（站内标注）' : decision ? '付费模式尚未核实' : null}
+          muted={!decision || !pricing.known}
+        />
+        <KitCell
+          icon={
+            healthState ? (
+              <span className={cn('w-2 h-2 rounded-full', healthDotClass(healthState))} aria-hidden />
+            ) : (
+              <LineChart className="w-3.5 h-3.5" aria-hidden />
+            )
+          }
+          label="健康"
+          value={healthValue}
+          sub={healthSub}
+          muted={!decision || decision.health.ok === null}
+        />
+        <KitCell
+          icon={<Trophy className="w-3.5 h-3.5" aria-hidden />}
+          label="分类名次"
+          value={rank ? `第 ${decision!.categoryRank!.rank} 名` : decision ? '暂无名次' : '暂时取不到'}
+          sub={rank ? rank.text : decision ? '分类数据不足' : null}
+          muted={!rank}
+        />
+        <KitCell
+          icon={<Heart className="w-3.5 h-3.5" aria-hidden />}
+          label="收藏"
+          value={
+            decision
+              ? decision.favoritesCount > 0
+                ? `${decision.favoritesCount} 人收藏`
+                : '暂无收藏记录'
+              : '暂时取不到'
+          }
+          sub={
+            decision && decision.visitCount > 0 ? `站内访问 ${decision.visitCount} 次` : null
+          }
+          muted={!decision || decision.favoritesCount === 0}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-[1fr_220px] gap-2.5">
+        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3 min-w-0">
+          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <Users className="w-3.5 h-3.5" aria-hidden />
+            <span>适合谁</span>
+          </div>
+          <p className="mt-1 text-sm leading-relaxed text-foreground">{suitability}</p>
+          {alternatives.length > 0 && (
+            <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
+              同类替代：
+              {alternatives.slice(0, 3).map((a, i) => (
+                <span key={a.title}>
+                  {i > 0 ? '、' : ''}
+                  {a.href ? (
+                    <a href={a.href} className="text-primary hover:underline">
+                      {a.title}
+                    </a>
+                  ) : (
+                    a.title
+                  )}
+                </span>
+              ))}
+            </p>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-border/60 bg-background/60 overflow-hidden min-h-[120px] flex flex-col">
+          {shot ? (
+            // eslint-disable-next-line @next/next/no-img-element -- 站点截图资产为站内静态图，不走优化器以免改写真实截图
+            <img
+              src={shot}
+              alt={`${site.title} 界面截图`}
+              className="w-full h-full object-cover"
+              loading="lazy"
+            />
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 py-5 text-muted-foreground">
+              <span className="w-10 h-10 rounded-lg bg-muted/60 border border-border/50 p-1.5 flex items-center justify-center overflow-hidden">
+                <SiteFavicon title={site.title} url={site.url} icon={site.iconKey ?? undefined} />
+              </span>
+              <span className="inline-flex items-center gap-1 text-[11px]">
+                <ImageOff className="w-3.5 h-3.5" aria-hidden />
+                暂无截图
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {faq.length > 0 && (
+        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3">
+          <h2 className="text-sm font-semibold text-foreground">决策问答</h2>
+          <dl className="mt-2 space-y-2.5">
+            {faq.map((item) => (
+              <div key={item.q}>
+                <dt className="text-xs font-medium text-foreground">{item.q}</dt>
+                <dd className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{item.a}</dd>
+              </div>
+            ))}
+          </dl>
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify({
+                '@context': 'https://schema.org',
+                '@type': 'FAQPage',
+                mainEntity: faq.map((item) => ({
+                  '@type': 'Question',
+                  name: item.q,
+                  acceptedAnswer: { '@type': 'Answer', text: item.a },
+                })),
+              }),
+            }}
+          />
+        </div>
+      )}
+    </section>
+  )
+}

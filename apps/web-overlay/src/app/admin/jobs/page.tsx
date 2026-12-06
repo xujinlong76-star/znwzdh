@@ -172,6 +172,11 @@ const KIND_CONFIG: Record<
     desc: '按包抽样探活 URL，可断点续跑（批量净网）',
     icon: Activity,
   },
+  tap_sync: {
+    label: '订阅源同步',
+    desc: '每日遍历启用的插件订阅源抓取更新，版本递增走待审复检',
+    icon: RefreshCw,
+  },
 }
 
 const STATUS_MAP: Record<

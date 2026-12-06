@@ -13,6 +13,7 @@ export * from "./repository.ts";
 // ADR-0012 P2 段二：读单数 user 表的 additive 仓储类型（接线时才消费）
 export type { BetterAuthUser } from "./repository/users.ts";
 export { pluginOwnerKey, normalizePluginReviewSort, type PluginReviewSort } from "./repository/plugins.ts";
+export { normalizeTapUrl, type PluginTapRecord, type PluginTapMigrationResult } from "./repository/plugin-taps.ts";
 export * from "./repository/videos.ts";
 export { computeTagLongTailStats, type TagLongTailStats } from "./repository/taxonomy-governance.ts";
 // 采集审核运营面：候选队列与双人金标标注的仓储函数（历史实现回归后重新导出）

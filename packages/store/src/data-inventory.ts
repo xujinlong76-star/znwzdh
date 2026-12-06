@@ -385,6 +385,9 @@ export const USER_DATA_EXEMPT_TABLES: readonly string[] = [
   "plugin_review_reports",
   "plugin_events",
   "short_links",
+  // 远程插件订阅源（P14-C2 自 system_states Blob 拆表）：管理员配置的系统级
+  // 订阅清单，无用户归属列；注销不删，merge/export 不适用（非用户资产）。
+  "plugin_taps",
   "schema_migrations",
   "sqlite_sequence",
   // 全网热榜缓存与每日简报：全站公共内容（标题+链接+热度 / 按天组版），

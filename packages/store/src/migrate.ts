@@ -1175,6 +1175,12 @@ export async function migrateSiteIndexes(db: { dialect: string; sqlite?: any; pg
     db.dialect === "pg"
       ? "CREATE TABLE IF NOT EXISTS short_links (code TEXT PRIMARY KEY, target TEXT NOT NULL, plugin_slug TEXT, clicks INTEGER NOT NULL DEFAULT 0, created_at BIGINT NOT NULL)"
       : "CREATE TABLE IF NOT EXISTS short_links (code TEXT PRIMARY KEY, target TEXT NOT NULL, plugin_slug TEXT, clicks INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)",
+    // 远程插件订阅源（P14-C2）：system_states['plugins:taps'] 整包 Blob 拆行级表；
+    // 存量搬迁由仓储层 migratePluginTapsBlob 在启动/首访时执行（见 repository/plugin-taps.ts）
+    db.dialect === "pg"
+      ? "CREATE TABLE IF NOT EXISTS plugin_taps (id TEXT PRIMARY KEY, name TEXT NOT NULL, url TEXT NOT NULL, url_normalized TEXT NOT NULL UNIQUE, description TEXT, enabled BOOLEAN NOT NULL DEFAULT TRUE, plugin_count INTEGER NOT NULL DEFAULT 0, last_synced_at BIGINT, sync_locked_until BIGINT, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL)"
+      : "CREATE TABLE IF NOT EXISTS plugin_taps (id TEXT PRIMARY KEY, name TEXT NOT NULL, url TEXT NOT NULL, url_normalized TEXT NOT NULL UNIQUE, description TEXT, enabled INTEGER NOT NULL DEFAULT 1, plugin_count INTEGER NOT NULL DEFAULT 0, last_synced_at INTEGER, sync_locked_until INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS plugin_taps_enabled_idx ON plugin_taps(enabled)",
   ];
   for (const sqlText of statements) {
     // 所有 schema 语句都是关键迁移；失败必须中止并由外层事务整体回滚，

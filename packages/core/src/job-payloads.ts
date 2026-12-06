@@ -134,6 +134,9 @@ export const JobPayloadSchemas = {
       idempotencyKey: z.string().min(1).max(128).optional(),
     })
     .strict(),
+
+  /** 订阅源每日增量同步（P14-C2）：无参数，遍历全部启用源逐个同步 */
+  tap_sync: z.object({}).strict(),
 } as const;
 
 export type JobPayloadKind = keyof typeof JobPayloadSchemas;

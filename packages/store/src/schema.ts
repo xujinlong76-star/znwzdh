@@ -862,6 +862,23 @@ export const shortLinks = sqliteTable("short_links", {
   createdAt: integer("created_at").notNull(),
 });
 
+/** 远程插件订阅源（P14-C2：system_states Blob 拆行级表；url_normalized 唯一判重，sync_locked_until 同步行租约） */
+export const pluginTaps = sqliteTable("plugin_taps", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  url: text("url").notNull(),
+  urlNormalized: text("url_normalized").notNull().unique(),
+  description: text("description"),
+  enabled: integer("enabled").notNull().default(1),
+  pluginCount: integer("plugin_count").notNull().default(0),
+  lastSyncedAt: integer("last_synced_at"),
+  syncLockedUntil: integer("sync_locked_until"),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+}, (t) => [
+  index("plugin_taps_enabled_idx").on(t.enabled),
+]);
+
 /** 站点离线快照存档（Local-First SingleFile 归档） */
 export const siteArchives = sqliteTable("site_archives", {
   id: text("id").primaryKey(),

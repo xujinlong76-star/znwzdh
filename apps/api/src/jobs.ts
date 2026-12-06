@@ -23,6 +23,7 @@ import type { AppContext } from "./context.ts";
 import { assertRestoreStagingPath } from "./restore-staging.ts";
 import { runMcpAuditReconciliation } from "./jobs/tasks/mcp-audit-reconciliation.task.ts";
 import { runPluginAuditJob } from "./audit-queue-service.ts";
+import { runTapSyncJob } from "./tap-sync-service.ts";
 import { indexSitesBatch } from "./index-site.ts";
 import { indexPluginsBatch, indexItemFromManifest } from "./index-plugin.ts";
 import { ADMIN_NOTIFICATION_IDENTITY } from "./notifications.ts";
@@ -146,9 +147,9 @@ export interface PatrolSelection {
   depth: { unchecked: number; checked: number };
 }
 
-export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "plugin_audit";
+export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "plugin_audit" | "tap_sync";
 
-export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_audit"];
+export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_audit", "tap_sync"];
 
 /** data_retention 任务的参数：mode 决定走哪条路，apply 决定是否真的动手 */
 export interface DataRetentionPayload {
@@ -227,6 +228,9 @@ export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   { kind: "drama_rankings_refresh", intervalMs: 86_400_000 },
   // MCP 审计/配额双写对账（ADR-0010）：每天 5 点校验 quota==audit，差异告警 + 过期 key 清理
   { kind: "mcp_audit_reconciliation", intervalMs: 86_400_000 },
+  // 订阅源每日同步（P14-C2）：遍历 enabled taps 走与手动同步同一路径（行租约防相撞），
+  // 新导入/版本更新一律回 pending 并入队 plugin_audit 复检，不静默上架
+  { kind: "tap_sync", intervalMs: 86_400_000 },
 ];
 
 /**
@@ -252,7 +256,8 @@ export const MANUAL_ONLY_KINDS: JobKind[] = ["backup_restore"];
  * 因此这里不改变个人/NAS 部署的历史行为。
  */
 export function jobEnqueueScope(kind: JobKind, payload: unknown): "write" | "admin" {
-  if (kind === "backup_restore" || kind === "purge_trash") return "admin";
+  // tap_sync 会真实导入/更新插件（回 pending 待审），与手动同步路由同为 admin 门槛
+  if (kind === "backup_restore" || kind === "purge_trash" || kind === "tap_sync") return "admin";
   if (kind === "data_retention") {
     const apply =
       typeof payload === "object" && payload !== null && (payload as { apply?: unknown }).apply === true;
@@ -605,6 +610,11 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
    * 手动重试从 payload 的 cursor 续跑，不重测已测 URL。
    */
   plugin_audit: { cron: "NOT_SCHEDULED", timeoutMs: 1_800_000, maxConcurrency: 1 },
+  /**
+   * 订阅源每日同步（P14-C2）：预算按多源 ×（抓取 8s + 500 条导入）给到 30 分钟；
+   * 单源失败只计数不中断整批，租约被手动同步占住的源本轮跳过。
+   */
+  tap_sync: { cron: "DAILY", timeoutMs: 1_800_000, maxConcurrency: 1 },
 };
 
 /**
@@ -614,7 +624,7 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
  * 后面 5 秒就能跑完的 health_check 要陪跑 10 分钟。反向等待（长任务排在巡检后）
  * 的代价只是一次巡检的时长，所以这个方向的排序永远不会更差。
  */
-const DEFERRED_KINDS = ["reindex", "backup_restore", "data_retention", "refetch_metadata", "site_self_healing", "plugin_audit"];
+const DEFERRED_KINDS = ["reindex", "backup_restore", "data_retention", "refetch_metadata", "site_self_healing", "plugin_audit", "tap_sync"];
 
 /** PG 并发的全局 lane 上限（每 kind 的 maxConcurrency 才是主约束，这是兜底） */
 const CONCURRENT_SLOT_LIMIT = 4;
@@ -901,6 +911,9 @@ export class JobRunner {
     });
     this.taskRegistry.register("plugin_audit", async ({ payload, run }) => {
       await runPluginAuditJob(this.ctx.repo, run, payload);
+    });
+    this.taskRegistry.register("tap_sync", async ({ run }) => {
+      await runTapSyncJob(this.ctx, run);
     });
     this.taskRegistry.register("backup_restore", async ({ payload, run }) => {
       // jobId 由 Runner 通过执行句柄注入而不是放在 payload 里：入队时还拿不到 id

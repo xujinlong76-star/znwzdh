@@ -8,17 +8,16 @@
  */
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { indexPluginsBatch, indexItemFromManifest, removePluginIndex, type IndexPluginItem } from "../../index-plugin.ts";
-import { guardedFetch, assertUrlShape, isBlockedIp } from "@navhub/ai";
+import { removePluginIndex } from "../../index-plugin.ts";
+import { assertUrlShape, isBlockedIp } from "@navhub/ai";
 import { isIP } from "node:net";
-import { randomBytes } from "node:crypto";
 import {
-  validatePluginManifestWithCatalog,
   httpUrl,
   isInternalShortLinkTarget,
   isSafeUrl,
   type PluginManifest,
 } from "@navhub/core";
+import { syncPluginTap, TapSyncError } from "../../tap-sync-service.ts";
 import { badRequest,
   conflict,
   isAdminScope,
@@ -28,12 +27,6 @@ import {
   pluginIdentity,
   } from "../plugin-presentation.ts";
 import type { AppContext } from "../../context.ts";
-
-/**
- * 单次订阅源同步最多处理多少条清单条目（NAVHUB_TAP_IMPORT_MAX 可调）。
- * 清单长度来自远端，属于外部输入；处理上限必须在本侧成立。
- */
-const MAX_TAP_IMPORT_ITEMS = Math.max(1, Number(process.env.NAVHUB_TAP_IMPORT_MAX || 500));
 
 /**
  * 精选订阅源：2026-11-10 审计实测，原先写死的三条 navhub-org/community-taps
@@ -168,17 +161,31 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
    * 这一个管理面弹窗——市场列表本身读的是已导入的插件，不会实时拉取订阅清单——
    * 而这些 URL 常带访问凭据（GitHub raw 的 `?token=` 一类），属于不该外发的配置。
    */
+  // 响应契约（PluginTapPayload）：description/lastSyncedAt 是 optional 不是 nullable——
+  // 无值时必须省略键，写 null 会被契约拒。仓储层用 null 表示无值，序列化在此收口。
+  const serializeTap = (t: Awaited<ReturnType<typeof ctx.repo.listPluginTaps>>[number]) => ({
+    id: t.id,
+    name: t.name,
+    url: t.url,
+    ...(t.description ? { description: t.description } : {}),
+    enabled: t.enabled,
+    pluginCount: t.pluginCount,
+    ...(t.lastSyncedAt !== null ? { lastSyncedAt: t.lastSyncedAt } : {}),
+    createdAt: t.createdAt,
+    updatedAt: t.updatedAt,
+  });
+
   app.get(
     "/api/plugins/taps/public",
     { config: { scope: "public" } },
     async () => {
-      const taps = (await ctx.repo.getSystemState<any[]>("plugins:taps")) ?? [];
+      const taps = await ctx.repo.listPluginTaps();
       const publicItems = taps.map((t) => ({
         id: t.id,
         name: t.name,
-        description: t.description,
-        pluginCount: t.pluginCount ?? 0,
-        lastSyncedAt: t.lastSyncedAt ?? null,
+        ...(t.description ? { description: t.description } : {}),
+        pluginCount: t.pluginCount,
+        lastSyncedAt: t.lastSyncedAt,
       }));
       return { ok: true, items: publicItems, featuredTaps: FEATURED_TAPS };
     }
@@ -188,8 +195,8 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
     "/api/plugins/taps",
     { config: { scope: "admin" } },
     async () => {
-      const taps = (await ctx.repo.getSystemState<any[]>("plugins:taps")) ?? [];
-      return { ok: true, items: taps, featuredTaps: FEATURED_TAPS };
+      const taps = await ctx.repo.listPluginTaps();
+      return { ok: true, items: taps.map(serializeTap), featuredTaps: FEATURED_TAPS };
     }
   );
 
@@ -227,24 +234,15 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
         return badRequest(reply, "禁止添加私有网络地址或本地回环作为 Taps 插件源");
       }
 
-      const taps = (await ctx.repo.getSystemState<any[]>("plugins:taps")) ?? [];
-      if (taps.some((t) => t.url.toLowerCase() === cleanUrl.toLowerCase())) {
-        return conflict(reply, "已存在相同 URL 的 Taps 订阅源");
-      }
-
-      const newTap = {
-        id: `tap-${Date.now().toString(36)}-${randomBytes(4).toString("hex")}`,
+      // 判重只靠 plugin_taps.url_normalized 唯一约束：先查后插在并发下有竞态窗口
+      const newTap = await ctx.repo.createPluginTap({
         name: body.data.name.trim(),
         url: cleanUrl,
-        description: body.data.description?.trim(),
-        enabled: true,
-        pluginCount: 0,
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-      };
-
-      taps.push(newTap);
-      await ctx.repo.setSystemState("plugins:taps", taps);
+        description: body.data.description?.trim() || null,
+      });
+      if (!newTap) {
+        return conflict(reply, "已存在相同 URL 的 Taps 订阅源");
+      }
       await ctx.repo.audit({
         ip: req.ip,
         actor: req.auth.actor,
@@ -254,7 +252,7 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
         diff: newTap,
       });
 
-      return { ok: true, tap: newTap };
+      return { ok: true, tap: serializeTap(newTap) };
     }
   );
 
@@ -264,12 +262,10 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
     { config: { scope: "admin" } },
     async (req, reply) => {
       const id = (req.params as { id: string }).id;
-      const taps = (await ctx.repo.getSystemState<any[]>("plugins:taps")) ?? [];
-      const filtered = taps.filter((t) => t.id !== id);
-      if (filtered.length === taps.length) {
+      const deleted = await ctx.repo.deletePluginTap(id);
+      if (!deleted) {
         return notFound(reply, "订阅源不存在");
       }
-      await ctx.repo.setSystemState("plugins:taps", filtered);
       await ctx.repo.audit({
         ip: req.ip,
         actor: req.auth.actor,
@@ -281,113 +277,23 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
     }
   );
 
-  /** 同步远程插件订阅源并更新本地索引 */
+  /** 同步远程插件订阅源并更新本地索引（与 tap_sync 每日任务共用 tap-sync-service） */
   app.post(
     "/api/plugins/taps/:id/sync",
     { config: { scope: "admin" } },
     async (req, reply) => {
       const id = (req.params as { id: string }).id;
-      const taps = (await ctx.repo.getSystemState<any[]>("plugins:taps")) ?? [];
-      const targetTap = taps.find((t) => t.id === id);
-      if (!targetTap) {
-        return notFound(reply, "订阅源不存在");
-      }
-
-      let fetchedCount = 0;
-      let processedCount = 0;
-      let importedCount = 0;
-      let updatedCount = 0;
-      let skippedDuplicate = 0;
-      let rejectedInvalid = 0;
-      let failedWrite = 0;
-      let truncated = false;
       try {
-        const res = await guardedFetch(targetTap.url, { timeoutMs: 8000 });
-        if (res.status !== 200) {
-          return badRequest(reply, `订阅源响应异常 (HTTP ${res.status})`);
-        }
-        const data = JSON.parse(res.body);
-        const pluginList: unknown[] = Array.isArray(data)
-          ? data
-          : Array.isArray(data?.plugins)
-          ? data.plugins
-          : [];
-
-        fetchedCount = pluginList.length;
-        const items = pluginList.slice(0, MAX_TAP_IMPORT_ITEMS);
-        truncated = pluginList.length > items.length;
-        processedCount = items.length;
-
-        const existingRows = await ctx.repo.raw("SELECT name FROM plugins");
-        const existingNames = new Set<string>(
-          existingRows.map((r: Record<string, any>) => String(r.name)),
-        );
-
-        const pendingIndex: IndexPluginItem[] = [];
-        for (const item of items) {
-          const validated = validatePluginManifestWithCatalog(item);
-          // 每一条被跳过的原因都要计数：以前 continue 什么都不留，
-          // 管理员只看到「发现 40 个、导入 3 个」，无从判断剩下 37 个是重复、不合规还是写库失败。
-          if (!validated.ok) {
-            rejectedInvalid += 1;
-            continue;
-          }
-          if (existingNames.has(validated.manifest.name)) {
-            skippedDuplicate += 1;
-            continue;
-          }
-
-          try {
-            const imported = await ctx.repo.createPlugin(
-              {
-                manifest: validated.manifest,
-                author: validated.manifest.author || targetTap.name,
-                authorKind: "tap",
-                source: "tap",
-                status: "published",
-              },
-              {
-                actor: targetTap.name,
-                actorKind: "tap",
-                ip: req.ip,
-              }
-            );
-            // 同一份清单里的重名也要挡住（原来靠每次都查库才碰巧挡住）
-            existingNames.add(validated.manifest.name);
-            pendingIndex.push(indexItemFromManifest(imported.slug, imported.manifest));
-            importedCount++;
-          } catch {
-            // 单条导入失败不阻断整批，但条数必须报出来
-            failedWrite += 1;
-          }
-        }
-        await indexPluginsBatch(ctx, pendingIndex);
+        const result = await syncPluginTap(ctx, id, { ip: req.ip });
+        return { ok: true, ...result, tap: serializeTap(result.tap) };
       } catch (err) {
-        return badRequest(reply, `获取订阅源失败: ${err instanceof Error ? err.message : String(err)}`);
+        if (err instanceof TapSyncError) {
+          if (err.kind === "not_found") return notFound(reply, err.message);
+          if (err.kind === "busy") return conflict(reply, err.message);
+          return badRequest(reply, err.message);
+        }
+        throw err;
       }
-
-      targetTap.lastSyncedAt = Date.now();
-      targetTap.pluginCount = importedCount + skippedDuplicate;
-      targetTap.updatedAt = Date.now();
-      await ctx.repo.setSystemState("plugins:taps", taps);
-
-      return {
-        ok: true,
-        fetchedCount,
-        processedCount,
-        importedCount,
-        updatedCount,
-        skippedDuplicate,
-        /** 清单校验不通过（缺字段 / 不在目录 / 名称非法） */
-        rejectedInvalid,
-        /** 校验通过但写库失败 */
-        failedWrite,
-        // 清单被处理上限截断时必须说出来：否则调用方看到 importedCount 远小于
-        // fetchedCount 会以为订阅源里都是重复项。
-        truncated,
-        importCap: MAX_TAP_IMPORT_ITEMS,
-        tap: targetTap,
-      };
     }
   );
 

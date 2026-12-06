@@ -99,6 +99,7 @@ export type {
 import * as analyticsRepo from "./repository/analytics.ts";
 import * as jobsRepo from "./repository/jobs.ts";
 import * as systemRepo from "./repository/system.ts";
+import * as pluginTapsRepo from "./repository/plugin-taps.ts";
 import * as llmConfigRepo from "./repository/llm-config.ts";
 import * as maintenanceRepo from "./repository/maintenance.ts";
 import * as taxonomyRepo from "./repository/taxonomy-governance.ts";
@@ -2390,6 +2391,66 @@ async revokeAllSessions(userId: string): Promise<number> {
   /** @internal 多实例「窗口内只做一次」：单条 UPSERT 原子占坑，见 repository/system.ts */
   async claimSystemState(key: string, value: unknown, windowMs: number, now = Date.now()): Promise<boolean> {
     return systemRepo.claimSystemState(this, key, value, windowMs, now);
+  }
+
+
+  /* ------------------------- 插件订阅源（Taps） ------------------------- */
+
+  async listPluginTaps(): Promise<pluginTapsRepo.PluginTapRecord[]> {
+    return pluginTapsRepo.listPluginTaps(this);
+  }
+
+  async listEnabledPluginTaps(): Promise<pluginTapsRepo.PluginTapRecord[]> {
+    return pluginTapsRepo.listEnabledPluginTaps(this);
+  }
+
+  async getPluginTap(id: string): Promise<pluginTapsRepo.PluginTapRecord | null> {
+    return pluginTapsRepo.getPluginTap(this, id);
+  }
+
+  /** 新增订阅源；URL 已存在返回 null（路由层映射冲突） */
+  async createPluginTap(input: {
+    name: string;
+    url: string;
+    description?: string | null;
+  }): Promise<pluginTapsRepo.PluginTapRecord | null> {
+    return pluginTapsRepo.createPluginTap(this, input);
+  }
+
+  async deletePluginTap(id: string): Promise<boolean> {
+    return pluginTapsRepo.deletePluginTap(this, id);
+  }
+
+  /** 认领同步行租约；成功返回到期时刻（CAS 凭证），被占返回 null */
+  async claimPluginTapSync(id: string, leaseMs: number, now = Date.now()): Promise<number | null> {
+    return pluginTapsRepo.claimPluginTapSync(this, id, leaseMs, now);
+  }
+
+  async renewPluginTapSync(id: string, leaseExpiry: number, leaseMs: number, now = Date.now()): Promise<number | null> {
+    return pluginTapsRepo.renewPluginTapSync(this, id, leaseExpiry, leaseMs, now);
+  }
+
+  async releasePluginTapSync(id: string, leaseExpiry: number): Promise<void> {
+    return pluginTapsRepo.releasePluginTapSync(this, id, leaseExpiry);
+  }
+
+  /** 同步收尾写计数并释放租约；租约已易手返回 false */
+  async finishPluginTapSync(
+    id: string,
+    leaseExpiry: number,
+    result: { pluginCount: number; lastSyncedAt: number },
+  ): Promise<boolean> {
+    return pluginTapsRepo.finishPluginTapSync(this, id, leaseExpiry, result);
+  }
+
+  /** 存量迁移：system_states['plugins:taps'] Blob → plugin_taps 表（启动/首访双入口） */
+  async migratePluginTapsBlob(): Promise<pluginTapsRepo.PluginTapMigrationResult> {
+    return pluginTapsRepo.migratePluginTapsBlob(this);
+  }
+
+  /** 回滚：从表重建 Blob 写回原 key，供切回旧代码 */
+  async rollbackPluginTapsToBlob(): Promise<{ count: number }> {
+    return pluginTapsRepo.rollbackPluginTapsToBlob(this);
   }
 
 

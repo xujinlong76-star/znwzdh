@@ -140,7 +140,7 @@ import {
   quicklinkFromFavorite,
   type QuicklinkEntry,
 } from '@/lib/quicklinks'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/components/theme-provider'
 import {
   ELDER_MODE_CHANGED_EVENT,
   loadElderMode,

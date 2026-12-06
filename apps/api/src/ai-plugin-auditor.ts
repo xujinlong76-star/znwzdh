@@ -131,6 +131,16 @@ function collectUrlsDeep(value: unknown, into: string[], depth = 0): void {
  * 原样收集（含危险协议，扫描要看见它们）+ payload 深度扫描兜底，
  * 不截断。网络探活另走 sampleProbeUrls 抽样。
  */
+/** 对插件清单 URL 做本地 IP 字面量检查；域名 DNS 风险由 guardedFetch 探活兜底。 */
+export function isManifestUrlPrivateIp(raw: string): boolean {
+  try {
+    const host = new URL(raw).hostname.toLowerCase().replace(/^\\[|\\]$/g, "");
+    return host === "localhost" || host.endsWith(".localhost") || (isIP(host) !== 0 && isBlockedIp(host));
+  } catch {
+    return false;
+  }
+}
+
 export function extractManifestUrls(manifest: PluginManifest): string[] {
   const urls: string[] = [];
   // 顶层已知 URL 字段：原样收集，危险协议也要进静态扫描
@@ -221,14 +231,7 @@ export function scanManifestStaticUrls(manifest: PluginManifest): ManifestStatic
       hasInsecureHttp = true;
     }
     try {
-      const parsed = new URL(u);
-      const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-      // IP 字面量复用 SSRF 守卫的权威网段判定，覆盖 IPv4/IPv6、映射地址、
-      // CGNAT、ULA、链路本地、NAT64、6to4、Teredo 与保留网段；不能只靠
-      // 几个 IPv4 字符串前缀，否则 IPv6 写法可绕过自动上架红线。
-      if (host === "localhost" || host.endsWith(".localhost") || (isIP(host) !== 0 && isBlockedIp(host))) {
-        privateIpFound = true;
-      }
+      if (isManifestUrlPrivateIp(u)) privateIpFound = true;
     } catch {
       // url 格式错误由探针阶段捕获
     }

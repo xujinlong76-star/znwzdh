@@ -1541,7 +1541,14 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
   }, [])
 
   const selectRangeInContainer = useCallback((blockId: string, targetItemId: string, orderedIds: readonly string[]) => {
-    const snap = getHomeDiySnapshot()
+    // 根因：getHomeDiySnapshot() 读的是 cachedSnapshot，只在 commitSharedState
+    // （配置提交）时重建；toggle/setSelectedItems 只改 sharedState + 通知
+    // selectionListeners，不重建它。所以 Mod+Click 刚选中的锚点在这里读到
+    // 的还是进入 DIY 模式时的旧值（null），Shift+Click 恒走 toggle 单选
+    // 分支，范围选择永远只剩 2 项（3.3 在 chrome/mobile 上稳定复现）。
+    // 改读 getHomeDiySelectionSnapshot()：它随每次 toggle/set 同步更新，
+    // 锚点与已选项都是实时的。不断言、不改行为，只修数据源。
+    const snap = getHomeDiySelectionSnapshot()
     const anchor = snap.lastSelectedItem
     if (!anchor || anchor.blockId !== blockId) {
       toggleHomeDiySelectedItem({ blockId, itemId: targetItemId })

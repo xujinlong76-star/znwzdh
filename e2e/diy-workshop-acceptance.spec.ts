@@ -114,6 +114,92 @@ async function getCardIdsInBlock(block: Locator): Promise<string[]> {
   );
 }
 
+/**
+ * 展开区块内全部折叠子分组（“展开全部 N 个”）：编辑态下子分组只渲染窗口内
+ * 的卡片（navigation-category-section，data-grid-folded），
+ * getCardIdsInBlock 读到的是渲染数不是真实数——跨块拖拽后目标组总数明明
+ * 已 +1，渲染数却被窗口顶住不动。计数断言前先全部展开，让 DOM 反映真实
+ * 列表；不改断言本身。（与 e2e/diy-layout.spec.ts 同款 helper）
+ */
+async function expandAllSubgroups(page: Page, block: Locator) {
+  for (let i = 0; i < 12; i++) {
+    const btn = block.getByRole('button', { name: /展开全部/ }).first();
+    if ((await btn.count()) === 0) return;
+    await btn.click({ timeout: 5_000 }).catch(() => undefined);
+    await page.waitForTimeout(250);
+  }
+}
+
+/**
+ * 等 RGL 布局稳定：连续两次采样（间隔 150ms）两块的外框（x/y/w/h）都纹丝不动才返回。
+ * 2.2/2.3/2.5 曾共用一个抖动源——缩放/拖拽后只等固定 350ms 就断言，RGL 回流未完成时
+ * data-bento-w、boundingBox 读到的还是中间态；此处以“外框不再变化”为准再放行。
+ * （与 e2e/diy-layout.spec.ts 同款 helper）
+ */
+async function waitForBlocksSettled(page: Page, blockA: Locator, blockB: Locator, timeout = 15_000) {
+  const started = Date.now();
+  let prev = '';
+  while (Date.now() - started < timeout) {
+    const [a, b] = await Promise.all([blockA.boundingBox(), blockB.boundingBox()]);
+    if (a && b) {
+      const cur = [a.x, a.y, a.width, a.height, b.x, b.y, b.width, b.height]
+        .map((v) => v.toFixed(1))
+        .join(',');
+      if (prev === cur) return;
+      prev = cur;
+    }
+    await page.waitForTimeout(150);
+  }
+}
+
+/**
+ * 若批量栏可见（上一次缩放误触拉出了框选），先取消全选：残留选区会把后续
+ * “单卡拖拽”变成“批量拖拽”，导致 1.2 的数量断言按 3 张而不是 1 张算。
+ * （与 e2e/diy-layout.spec.ts 同款 helper）
+ */
+async function clearBatchSelectionIfAny(page: Page) {
+  const batchBar = page.getByTestId('batch-toolbar');
+  if (!(await batchBar.isVisible().catch(() => false))) return;
+  const cancelBtn = page.getByRole('button', { name: '取消全选' });
+  if ((await cancelBtn.count()) > 0) {
+    await cancelBtn.first().click({ timeout: 3_000 }).catch(() => {});
+    await page.waitForTimeout(200);
+  }
+}
+
+/** 手动短轮询 data-bento-w（重试循环内用，避免 expect.poll 抛错打断重试） */
+async function blockWidthAtMost(page: Page, block: Locator, maxW: number, timeoutMs: number) {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    const w = Number(await block.getAttribute('data-bento-w'));
+    if (w <= maxW) return true;
+    await page.waitForTimeout(200);
+  }
+  return false;
+}
+
+/**
+ * 把单个区块缩为 6 列（拖 E 手柄半宽）。
+ *
+ * 实测抖动源：手柄坐标在布局未稳时读到的是旧位置，mouse.down 落到手柄外、
+ * 空白容器上会拉出框选（3 张卡被选中、批量栏弹出），data-bento-w 纹丝不动
+ * （1.2/2.3 曾因此在 15s 轮询里一直读到 12）。对策：先等稳定再拖，
+ * 失败则清掉误触选区、重测手柄位置再拖，最多 3 次；三次都不成就按原口径报错。
+ * （与 e2e/diy-layout.spec.ts 同款 helper）
+ */
+async function resizeBlockHalf(page: Page, block: Locator, other: Locator) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await clearBatchSelectionIfAny(page);
+    await waitForBlocksSettled(page, block, other);
+    const box = (await block.boundingBox())!;
+    await smoothDragByDelta(page, block.getByTestId('block-resize-e'), -(box.width * 0.5), 0);
+    if (await blockWidthAtMost(page, block, 7, 5_000)) return;
+  }
+  await expect
+    .poll(async () => Number(await block.getAttribute('data-bento-w')), { timeout: 15_000 })
+    .toBeLessThanOrEqual(7);
+}
+
 /** 将前两块设为 6+6 左右并排（优先直接用右侧边缩放手柄 e，再拖块 B 抓手到块 A 右侧） */
 async function arrangeFirstTwoSideBySide(page: Page) {
   const blockA = page.getByTestId('layout-block').nth(0);
@@ -122,43 +208,80 @@ async function arrangeFirstTwoSideBySide(page: Page) {
   await expect(blockB).toBeVisible({ timeout: 15_000 });
 
   const initialBoxA = (await blockA.boundingBox())!;
-  const halfWidthDelta = -(initialBoxA.width * 0.5);
 
-  // 1) 通过右侧边缩放手柄（block-resize-e）分别缩至 6 列宽
-  await smoothDragByDelta(page, blockA.getByTestId('block-resize-e'), halfWidthDelta, 0);
-  await smoothDragByDelta(page, blockB.getByTestId('block-resize-e'), halfWidthDelta, 0);
+  // 1) 缩放区块 A 为 6 列，并等待 AutoHeightObserver (120ms debounce) 稳定后再定位区块 B
+  await resizeBlockHalf(page, blockA, blockB);
+  await page.waitForTimeout(350);
+  await waitForBlocksSettled(page, blockA, blockB);
+
+  // 2) 将区块 B 顶部滚到视口上方（避开右中侧边缘 tab 与底部工具栏），再缩放为 6 列
+  await blockB.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' as ScrollBehavior }));
+  await page.waitForTimeout(200);
+  await resizeBlockHalf(page, blockB, blockA);
+  await page.waitForTimeout(350);
+  await waitForBlocksSettled(page, blockA, blockB);
 
   const resizedBoxA = (await blockA.boundingBox())!;
+  const resizedBoxB = (await blockB.boundingBox())!;
   expect(resizedBoxA.width).toBeLessThan(initialBoxA.width * 0.65);
+  expect(resizedBoxB.width).toBeLessThan(initialBoxA.width * 0.65);
 
   // 2) 若 B 仍在 A 下方，通过大纲态或直接抓手把 B 拖到 A 的右侧空白区实现并排
-  const bBoxBefore = (await blockB.boundingBox())!;
-  if (Math.abs(resizedBoxA.y - bBoxBefore.y) > 20 || bBoxBefore.x <= resizedBoxA.x + 100) {
+  if (Math.abs(resizedBoxA.y - resizedBoxB.y) > 20 || resizedBoxB.x <= resizedBoxA.x + 100) {
     // 借用大纲全景避免跨 2000px 长滚动，验证真 RGL 抓手拖至右侧并排
     await page.getByTestId('diy-btn-outline').click();
     await expect(page.locator('[data-bento-canvas="rgl"]')).toHaveAttribute('data-bento-outline', 'true');
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(350);
 
-    const oBoxA = (await blockA.boundingBox())!;
-    const handleB = blockB.getByTestId('block-drag-handle');
-    const hBBox = (await handleB.boundingBox())!;
-    const targetRightX = oBoxA.x + oBoxA.width + 80;
-    const targetTopY = oBoxA.y + oBoxA.height / 2;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const oBoxA = (await blockA.boundingBox())!;
+      const oBoxB = (await blockB.boundingBox())!;
+      if (Math.abs(oBoxA.y - oBoxB.y) <= 20 && oBoxB.x > oBoxA.x + 100) break;
+      const handleB = blockB.getByTestId('block-drag-handle');
+      const hBBox = (await handleB.boundingBox())!;
+      const targetRightX = oBoxA.x + oBoxA.width + 100;
+      const targetTopY = oBoxA.y + oBoxA.height / 2;
 
-    await smoothDragByDelta(
-      page,
-      handleB,
-      targetRightX - (hBBox.x + hBBox.width / 2),
-      targetTopY - (hBBox.y + hBBox.height / 2),
-      20
-    );
+      await smoothDragByDelta(
+        page,
+        handleB,
+        targetRightX - (hBBox.x + hBBox.width / 2),
+        targetTopY - (hBBox.y + hBBox.height / 2),
+        20
+      );
+      await page.waitForTimeout(250);
+    }
 
     await page.getByTestId('diy-btn-outline').click();
     await expect(page.locator('[data-bento-canvas="rgl"]')).toHaveAttribute('data-bento-outline', 'false');
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(450);
   }
+
+  await waitForBlocksSettled(page, blockA, blockB);
+  const finalA = (await blockA.boundingBox())!;
+  const finalB = (await blockB.boundingBox())!;
+  expect(Math.abs(finalA.y - finalB.y)).toBeLessThanOrEqual(20);
+  expect(finalB.x).toBeGreaterThan(finalA.x + 100);
+
+  // 计数口径归一化：折叠子分组只渲染窗口卡片，getCardIdsInBlock 读到的是渲染数
+  // 不是真实成员数（1.2 曾因此 8→8、3.3 批量落位 8→8）；展开全部子分组后
+  // 再放行，后续计数断言读到的才是真实成员数。只改 helper、不动任何断言。
+  // 展开必须放在最后的滚回顶部之前：展开点击会把页面滚下去（实测 scrollY=537，
+  // 块顶跑到视口上方 y=-308），若滚回顶部先执行，arrange 结束时 scrollY≠0，
+  // 后续卡片拖拽起手点落在视口外、拖拽中触发 115px 自动滚动，2.3 因此失败。
+  await expandAllSubgroups(page, blockA);
+  await expandAllSubgroups(page, blockB);
+  await waitForBlocksSettled(page, blockA, blockB);
+
+  // 归一化滚动位置：第 2 步的 scrollIntoView 会把页面滚下去（实测 scrollY≈1181，
+  // 两块随之跑到视口上方、boundingBox.y 为负）；后续用例若直接按视口坐标起手
+  // （3.3 框选、2.3 卡片拖拽的 scrollIntoView），会落到画布外或触发整页滚动
+  // （2.3 曾因此出现 |Δy|=2349 的跳变）。统一起手点：滚回顶部再放行。
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
+  await page.waitForTimeout(200);
+  await waitForBlocksSettled(page, blockA, blockB);
 }
 
 /** 在首跳前清理本地存储（用 sessionStorage 守卫，保证测试内 reload() 时持久化不被清空） */
@@ -200,6 +323,14 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     const card0 = firstBlock.getByTestId('site-card').nth(0);
     const card2 = firstBlock.getByTestId('site-card').nth(2);
 
+    // R7：拖拽前先把目标卡滚入视口（smoothDragTo 不自行滚动）：窄屏下单个
+    // 分组 9 张卡高于视口，card2 常在视口外，拖拽中途触发自动滚动会让落点
+    // 漂移到下一分类（R4-mobile：ChatGPT 被移至前端开发而非同组重排；
+    // R1-chromium 同症，均为 indexOf(initialOrder[0]) === -1）。先滚动再拖，
+    // 拖拽本身与断言不变。
+    await card2.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+
     // 将第 1 张卡片拖到第 3 张卡片右侧
     await smoothDragTo(page, card0, card2, {
       targetPosition: { xRatio: 0.8, yRatio: 0.5 },
@@ -228,6 +359,12 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     const sourceBlock = page.getByTestId('layout-block').nth(0);
     const targetBlock = page.getByTestId('layout-block').nth(1);
 
+    // 计数口径归一化（与 e2e/diy-layout.spec.ts 1.2 同款）：折叠子分组只渲染
+    // 窗口卡片，拖拽前后都要先展开再计数，否则读到的是渲染数不是真实成员数。
+    await expandAllSubgroups(page, sourceBlock);
+    await expandAllSubgroups(page, targetBlock);
+    await waitForBlocksSettled(page, sourceBlock, targetBlock);
+
     const srcBefore = await getCardIdsInBlock(sourceBlock);
     const dstBefore = await getCardIdsInBlock(targetBlock);
     const draggedSiteId = srcBefore[0];
@@ -239,6 +376,10 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
       targetBlock.getByTestId('site-card').nth(0),
       { targetPosition: { xRatio: 0.2, yRatio: 0.5 }, steps: 24 }
     );
+
+    await expandAllSubgroups(page, sourceBlock);
+    await expandAllSubgroups(page, targetBlock);
+    await waitForBlocksSettled(page, sourceBlock, targetBlock);
 
     const srcAfter = await getCardIdsInBlock(sourceBlock);
     const dstAfter = await getCardIdsInBlock(targetBlock);
@@ -292,7 +433,17 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     await expect.poll(() => getCardIdsInBlock(block)).not.toContain(targetId);
 
     // 打开回收站一键还原
-    await page.getByTestId('diy-btn-trash').click();
+    // 定性：窄屏下 diy-btn-trash 按设计隐藏（hidden md:inline-flex），回收站
+    // 入口收进「更多」菜单（home-diy-toolbar），是 helper 写法问题不是产品
+    // 缺口；桌面仍点直出按钮，窄屏走「更多」→「回收站」。（与
+    // e2e/diy-layout.spec.ts 1.4 同款分支）
+    const trashBtn = page.getByTestId('diy-btn-trash');
+    if (await trashBtn.isVisible().catch(() => false)) {
+      await trashBtn.click();
+    } else {
+      await page.getByTestId('diy-toolbar-more').click();
+      await page.getByRole('menuitem', { name: /^回收站/ }).click();
+    }
     await page.getByTestId('trash-restore-btn').first().click();
 
     await expect.poll(() => getCardIdsInBlock(block)).toContain(targetId);
@@ -439,6 +590,10 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
     const blockAId = await blockA.getAttribute('data-block-id');
 
     // 记录拖拽前外层区块位置
+    // 2349px 跳变定性：boundingBox 是视口相对坐标，页面滚动也会让 y 跳变；
+    // 先记 scrollY，拖拽后 scrollY 不变而 y 跳才是 RGL 真把块移走了。
+    // （与 e2e/diy-layout.spec.ts 2.3 同款）
+    const scrollBefore = await page.evaluate(() => window.scrollY);
     const blockABefore = (await blockA.boundingBox())!;
     const blockBBefore = (await blockB.boundingBox())!;
 
@@ -451,11 +606,14 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
     );
 
     // 断言外层区块 x/y 未被误拖偏移（允许高度随内容微调）
+    await waitForBlocksSettled(page, blockA, blockB);
     const blockAAfterCardDrag = (await blockA.boundingBox())!;
     const blockBAfterCardDrag = (await blockB.boundingBox())!;
     expect(Math.abs(blockAAfterCardDrag.x - blockABefore.x)).toBeLessThan(4);
     expect(Math.abs(blockAAfterCardDrag.y - blockABefore.y)).toBeLessThan(4);
     expect(Math.abs(blockBAfterCardDrag.x - blockBBefore.x)).toBeLessThan(4);
+    const scrollAfter = await page.evaluate(() => window.scrollY);
+    expect(Math.abs(scrollAfter - scrollBefore)).toBeLessThan(4);
 
     // 动作 2：通过外层标题抓手左右交换区块位置，校验区块内卡片顺序未被篡改
     const cardsInABefore = await getCardIdsInBlock(blockA);
@@ -518,6 +676,9 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
       })
       .toBe('sm');
 
+    // 断点属性翻转先于 RGL 回流完成：等两块外框稳定后再读坐标，否则读到
+    // 的是 sm 布局动画中间态（与 e2e/diy-layout.spec.ts 2.5 同款）。
+    await waitForBlocksSettled(page, blockA, blockB);
     const mobileA = (await blockA.boundingBox())!;
     const mobileB = (await blockB.boundingBox())!;
     expect(mobileB.y).toBeGreaterThanOrEqual(mobileA.y + mobileA.height - 4);
@@ -531,6 +692,7 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
       .toBe('lg');
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(250);
+    await waitForBlocksSettled(page, blockA, blockB);
 
     const restoredA = (await blockA.boundingBox())!;
     const restoredB = (await blockB.boundingBox())!;

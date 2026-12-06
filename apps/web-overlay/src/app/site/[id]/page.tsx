@@ -83,7 +83,7 @@ async function loadSite(id: string) {
   cacheTag(HUB_CACHE_TAG)
   const safeId = safeDecodeParam(id)
   if (!safeId) return { safeId, probe: { status: 'failed' as const } }
-  const probe = await hubGetProbe<HubSite>('/api/sites/' + encodeURIComponent(safeId), 0)
+  const probe = await hubGetProbe<HubSite>('/api/sites/' + encodeURIComponent(safeId), 60)
   // 这里**不要**试图用 `connection()` 把降级渲染标成不可缓存。
   // 实测（2026-10-23，无 origin 产物 + 中枢不可达）：本路由按需生成时
   // `await connection()` 直接抛 DYNAMIC_SERVER_USAGE → HTTP 500，
@@ -264,9 +264,11 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const safeId = safeDecodeParam(id)
   if (!safeId) notFound()
   // 元数据专用读（与页面体的 loadSite 分工）：
-  // loadSite 的 'use cache' + 探针（revalidate=0）组合在 Cache Components 的
+  // loadSite 的 'use cache' + 探针（revalidate=0）组合曾在 Cache Components 的
   // __cc-prerender__ 校验里被判为「generateMetadata 里有未缓存/运行时数据」，
-  // 整条构建退出（docker/E2E/分片 build 步实测）。元数据只需要标题级字段，
+  // 整条构建退出（docker/E2E/分片 build 步实测，run 47698206929 三路同错）。
+  // 第 43 轮把探针改为 revalidate=60（与 loadSite 的 cacheLife 60s 同档；其余三处
+  // 探针第 38 轮已改），页面体方可预渲染。元数据只需要标题级字段，
   // 改走 hubGet 的 Data Cache 读（300s，与同页 similar 读同档）；miss 与
   // failed 在元数据层同形（都拿不到站点名），统一走下面的降级分支——
   // 真 404 的状态码仍由页面体的探针判定 notFound() 承担，不受影响。

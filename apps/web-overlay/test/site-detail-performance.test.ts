@@ -36,7 +36,7 @@ describe("站点详情性能", () => {
     const page = overlayFile("src/app/site/[id]/page.tsx");
     expect(page).not.toContain("export const revalidate");
     expect(page).toContain("hubGetProbe<HubSite>('/api/sites/'");
-    expect(page).toMatch(/encodeURIComponent\(safeId\),\s*0\)/);
+    expect(page).toMatch(/encodeURIComponent\(safeId\),\s*60\)/);
   });
 
   it("动态段提供非空 generateStaticParams（Cache Components 下空数组报错）", () => {

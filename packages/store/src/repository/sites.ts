@@ -962,6 +962,7 @@ export async function updateSite(repo: Repository, id: string, patch: Partial<Si
   if (patch.categoryId !== undefined) assign("category_id", patch.categoryId);
   if (patch.subCategoryId !== undefined) assign("sub_category_id", patch.subCategoryId);
   if (patch.iconKey !== undefined) assign("icon_key", patch.iconKey);
+  if (patch.screenshotKey !== undefined) assign("screenshot_key", patch.screenshotKey);
   if (patch.status !== undefined) assign("status", patch.status);
   if (patch.enabled !== undefined) assign("enabled", patch.enabled ? 1 : 0);
   if (patch.sort !== undefined) assign("sort", patch.sort);
@@ -1277,6 +1278,9 @@ export async function purgeSite(repo: Repository, id: string): Promise<boolean> 
   // 空引用，health_checks / events 无限增长。
   await repo.run("DELETE FROM site_archives WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM health_checks WHERE site_id = ?", [id]);
+  // 截图采集登记同理以 site_id 关联；资产文件在数据目录，由 API 层删除站点时
+  // 另行清理（仓储层不碰文件系统）。
+  await repo.run("DELETE FROM screenshot_captures WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM favorites WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM collection_items WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM events WHERE site_id = ?", [id]);

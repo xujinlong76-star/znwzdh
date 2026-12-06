@@ -41,6 +41,7 @@ import {
   handlePluginUrlHealth,
   handlePluginSeedSync,
   handlePluginTapSync,
+  handleScreenshotCapture,
   runRetentionMainPhase,
   previewRetentionSideEffects,
   applyRetentionSideEffects,
@@ -149,9 +150,9 @@ export interface PatrolSelection {
   depth: { unchecked: number; checked: number };
 }
 
-export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "plugin_seed_sync" | "plugin_tap_sync";
+export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "plugin_seed_sync" | "plugin_tap_sync" | "screenshot_capture";
 
-export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_seed_sync", "plugin_tap_sync"];
+export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_seed_sync", "plugin_tap_sync", "screenshot_capture"];
 
 /** data_retention 任务的参数：mode 决定走哪条路，apply 决定是否真的动手 */
 export interface DataRetentionPayload {
@@ -230,6 +231,8 @@ export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   { kind: "drama_rankings_refresh", intervalMs: 86_400_000 },
   // MCP 审计/配额双写对账（ADR-0010）：每天 5 点校验 quota==audit，差异告警 + 过期 key 清理
   { kind: "mcp_audit_reconciliation", intervalMs: 86_400_000 },
+  // 站点截图采集（U-5）：每天按到期口径截 100 站；未配置 CDP 端点时诚实跳过
+  { kind: "screenshot_capture", intervalMs: 86_400_000, payload: { limit: 100 } },
 ];
 
 /**
@@ -591,6 +594,7 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
    */
   plugin_seed_sync: { cron: "MANUAL", timeoutMs: 300_000, maxConcurrency: 1 },
   plugin_tap_sync: { cron: "MANUAL", timeoutMs: 300_000, maxConcurrency: 1 },
+  screenshot_capture: { cron: "DAILY", timeoutMs: 900_000, maxConcurrency: 1 },
 };
 
 /**
@@ -863,6 +867,9 @@ export class JobRunner {
     });
     this.taskRegistry.register("plugin_url_health", async ({ run }) => {
       await this.runPluginUrlHealth(run);
+    });
+    this.taskRegistry.register("screenshot_capture", async ({ payload, run }) => {
+      await this.runScreenshotCapture((payload ?? {}) as { siteId?: string; limit?: number }, run);
     });
     this.taskRegistry.register("user_data_audit", async () => {
       await this.runUserDataAudit();
@@ -2481,6 +2488,15 @@ export class JobRunner {
    */
   private async runPluginTapSync(payload: { tapId?: string }, run: JobRunHandle): Promise<void> {
     await handlePluginTapSync(this.ctx, run, payload);
+  }
+
+  /**
+   * 站点截图采集（U-5）：按到期口径逐站截首屏，成功写 key、失败只登记
+   * （委派给 tasks/screenshot-capture.task.ts）。手动触发：POST /api/jobs
+   * { "kind": "screenshot_capture", "payload": { "limit": 100 } }。
+   */
+  private async runScreenshotCapture(payload: { siteId?: string; limit?: number }, run: JobRunHandle): Promise<void> {
+    await handleScreenshotCapture(this.ctx, payload, run);
   }
 
   /**

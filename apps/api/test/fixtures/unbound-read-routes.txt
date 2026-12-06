@@ -19,6 +19,8 @@ GET /api/admin/plugins/seed-status
 GET /api/admin/stats/trends
 GET /api/admin/user-center/metrics
 GET /api/assets/icon
+GET /api/assets/screenshots/{file}
+GET /api/auth-nh/session
 GET /api/backup/restore/status/{jobId}
 GET /api/categories/skos
 GET /api/categories/{id}/related
@@ -129,10 +131,15 @@ HEAD /api/admin/plugins/governance
 HEAD /api/admin/plugins/metrics
 HEAD /api/admin/plugins/seed-status
 HEAD /api/admin/site-reports
+HEAD /api/admin/screenshots/due
+HEAD /api/admin/screenshots/stats
 HEAD /api/admin/stats/trends
 HEAD /api/admin/user-center/metrics
 HEAD /api/ask/status
 HEAD /api/assets/icon
+HEAD /api/assets/screenshots/{file}
+HEAD /api/auth-nh/session
+HEAD /api/auth/*
 HEAD /api/backup/restore/status/{jobId}
 HEAD /api/brief/history
 HEAD /api/brief/today

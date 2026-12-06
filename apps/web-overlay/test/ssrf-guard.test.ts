@@ -46,6 +46,10 @@ describe('ssrf-guard DNS 边界', () => {
     expect(isAlwaysBlockedIp(ip)).toBe(blocked)
   })
 
+  it.each(['2002:7f00:1::1', '2001:0:7f00:1::1'])('字面 IPv6 过渡地址 %s 在内网模式仍被拒绝', async (ip) => {
+    await expect(resolveAndCheck(new URL(`http://[${ip}]/`), { ...OPTS, allowPrivateNetworks: true })).rejects.toThrow(/受保护/)
+  })
+
   it('阻断 100::/64 丢弃前缀', () => {
     expect(isBlockedIp('100::1')).toBe(true)
     expect(isBlockedIp('2606:4700::1111')).toBe(false)

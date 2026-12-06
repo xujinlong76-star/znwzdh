@@ -221,6 +221,149 @@ export async function enqueueJobIfAbsent(repo: Repository, kind: string, payload
   });
 }
 
+/** 活状态集合：任务仍可能被执行的状态。去重与认领都以它为界，终态不在内。 */
+export const LIVE_JOB_STATUSES = ["pending", "running", "cancelling", "retrying"] as const;
+
+export interface DedupeEnqueueResult {
+  id: string;
+  /** true = 命中已有活任务，本次没有新建行 */
+  deduplicated: boolean;
+}
+
+/**
+ * 按业务幂等键入队（P14-B）：同 (kind, dedupeKey) 已有活任务时返回它，不新建。
+ *
+ * 与 enqueueJobIfAbsent 的区别：那个按 kind 整类去重（cron 用），这个按业务键
+ * 去重（plugin_audit 的 sha256(slug+URL 列表)）——同 kind 的不同业务任务互不影响。
+ *
+ * 并发正确性靠 jobs_dedupe_live_idx 部分唯一索引兜底：两个实例同时判定「没有」
+ * 后同时插入，后到者撞唯一冲突，捕获后回读胜者行。只捕获唯一冲突类错误，
+ * 其它错误原样抛出（不能把真故障伪装成「已去重」）。
+ *
+ * opts.id 供存量迁移保留旧任务 id（客户端可能正拿着旧 id 轮询）；缺省随机 UUID。
+ */
+export async function enqueueJobWithDedupeKey(
+  repo: Repository,
+  kind: string,
+  payload: unknown,
+  dedupeKey: string,
+  opts: { id?: string } = {},
+): Promise<DedupeEnqueueResult> {
+  const live = "('pending', 'running', 'cancelling', 'retrying')";
+  const findLive = async (): Promise<string | null> => {
+    const rows = await repo.raw(
+      "SELECT id FROM jobs WHERE kind = ? AND dedupe_key = ? AND status IN " + live + " ORDER BY created_at ASC LIMIT 1",
+      [kind, dedupeKey],
+    );
+    return rows[0]?.id ? String(rows[0].id) : null;
+  };
+  const existing = await findLive();
+  if (existing) return { id: existing, deduplicated: true };
+  const id = opts.id ?? randomUUID();
+  const now = Date.now();
+  try {
+    await repo.run(
+      "INSERT INTO jobs (id, kind, payload, status, attempts, created_at, updated_at, next_run_at, dedupe_key) VALUES (?,?,?, 'pending', 0, ?, ?, NULL, ?)",
+      [id, kind, payload === undefined ? null : JSON.stringify(payload), now, now, dedupeKey],
+    );
+    return { id, deduplicated: false };
+  } catch (err) {
+    // 唯一冲突 = 并发竞态的后到者（或迁移保留的 id 已存在）：回读活行确认后再判定
+    const winner = await findLive();
+    if (winner) return { id: winner, deduplicated: true };
+    // id 冲突但无活行（同 id 的终态行已存在，迁移重跑场景）：按已导入处理
+    if (opts.id) {
+      const byId = await repo.raw("SELECT id FROM jobs WHERE id = ? LIMIT 1", [opts.id]);
+      if (byId[0]?.id) return { id: String(byId[0].id), deduplicated: true };
+    }
+    throw err;
+  }
+}
+
+/**
+ * 逐批进度落盘（P14-B）：payload（含 results/cursor）与计数同 CAS 于 run_token。
+ *
+ * 与 updateJobProgress 的区别：审计任务的续跑状态在 payload 里（results 数组 +
+ * progress），只写计数不够。CAS 覆盖 running 与 cancelling——停机/取消收尾时
+ * handler 还要把最后一批进度写进去，否则续跑会重测已测过的 URL。
+ * 返回 false = 行已离开本执行代次（被回收/接管），调用方必须立即停手。
+ */
+export async function updateJobPayloadProgress(
+  repo: Repository,
+  id: string,
+  payload: unknown,
+  progress: { done: number; total: number },
+  runToken: string,
+): Promise<boolean> {
+  const done = Math.max(0, Math.floor(progress.done));
+  const total = Math.max(0, Math.floor(progress.total));
+  const rows = await repo.raw(
+    "UPDATE jobs SET payload = ?, progress_done = ?, progress_total = ?, updated_at = ? WHERE id = ? AND status IN ('running', 'cancelling') AND run_token = ? RETURNING id",
+    [payload === undefined ? null : JSON.stringify(payload), done, total, Date.now(), id, runToken],
+  );
+  return rows.length > 0;
+}
+
+/** 按 kind 列任务（created_at DESC, id DESC 全序，limit 封顶防全表读）。 */
+export async function listJobsByKind(repo: Repository, kind: string, limit = 50): Promise<JobRecord[]> {
+  const safeLimit = Number.isFinite(limit) ? Math.max(1, Math.floor(limit)) : 50;
+  const rows = await repo.raw(
+    "SELECT * FROM jobs WHERE kind = ? ORDER BY created_at DESC, id DESC LIMIT ?",
+    [kind, safeLimit],
+  );
+  return rows.map(rowToJob);
+}
+
+/**
+ * 手动重试并指定下次可认领时间（P14-B 审计退避用）。
+ *
+ * 与 retryJob 的区别：retryJob 立即可认领；审计任务的失败重试要按指数退避排期
+ * （旧文件队列 1m/5m/15m + 抖动），避免持续失败的站点被连续砸。attempts 清零
+ * 与 retryJob 同口径（Runner 自动重试预算按手动重试刷新）；审计自身的轮次上限
+ * 由 payload.attempt 在服务层把守。仅 failed/cancelled 可重试，CAS 防并发。
+ */
+export async function retryJobAt(repo: Repository, id: string, nextRunAt: number): Promise<JobRecord | null> {
+  const rows = await repo.raw(
+    "UPDATE jobs SET status = 'pending', attempts = 0, error = NULL, run_token = NULL, next_run_at = ?, updated_at = ? WHERE id = ? AND status IN ('failed', 'cancelled') RETURNING *",
+    [nextRunAt, Date.now(), id],
+  );
+  return rows[0] ? rowToJob(rows[0]) : null;
+}
+
+/**
+ * 某 kind 的终态行只保留最新 keep 条（P14-B：对齐旧文件队列 maxJobs=50 淘汰语义）。
+ * 活任务永不删。返回删除数。
+ */
+export async function pruneTerminalJobsByKind(repo: Repository, kind: string, keep: number): Promise<number> {
+  const safeKeep = Math.max(0, Math.floor(keep));
+  const offsetClause = repo.db.dialect === "pg" ? "LIMIT ALL OFFSET ?" : "LIMIT -1 OFFSET ?";
+  const rows = await repo.raw(
+    "SELECT id FROM jobs WHERE kind = ? AND status IN ('done', 'failed', 'cancelled') ORDER BY created_at DESC, id DESC " + offsetClause,
+    [kind, safeKeep],
+  );
+  if (rows.length === 0) return 0;
+  const ids = rows.map((r) => String(r.id));
+  const placeholders = ids.map(() => "?").join(",");
+  await repo.run("DELETE FROM jobs WHERE id IN (" + placeholders + ")", ids);
+  return ids.length;
+}
+
+/**
+ * 把因停机被中止的任务重新排队（P14-B 启动清扫）。
+ *
+ * P0-5 停机语义把在途任务收成 cancelled（error 以固定文案「服务停机」开头）。
+ * 对可续跑的 kind（plugin_audit），新实例启动时把这类行改回 pending 即可从
+ * payload 的 cursor 续跑——用户手动取消的 error 文案不同，不会被误复活。
+ * attempts 不清零：停机不该白送重试预算。返回重新排队数。
+ */
+export async function requeueShutdownCancelledJobs(repo: Repository, kind: string): Promise<number> {
+  const rows = await repo.raw(
+    "UPDATE jobs SET status = 'pending', error = NULL, run_token = NULL, next_run_at = NULL, updated_at = ? WHERE kind = ? AND status = 'cancelled' AND error LIKE '服务停机%' RETURNING id",
+    [Date.now(), kind],
+  );
+  return rows.length;
+}
+
 export interface ClaimJobOptions {
   /** 只认领这些 kind（PG 按 kind 并发时每个 lane 用自己的 kind）；缺省 = 不限 */
   kinds?: string[];

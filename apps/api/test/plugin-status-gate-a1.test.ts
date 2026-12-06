@@ -292,7 +292,7 @@ afterAll(async () => {
   // 删早了它的 save 会因目录已无而抛未处理异常（vitest 计 1 error）。
   // 只等 running 态消失即可——pending 任务无后续触发，不会再被认领。
   const { getAuditQueue } = await import("../src/audit-queue-service.ts");
-  const queue = await getAuditQueue();
+  const queue = getAuditQueue(ctx.repo);
   const deadline = Date.now() + 60_000;
   for (;;) {
     const jobs = await queue.list();

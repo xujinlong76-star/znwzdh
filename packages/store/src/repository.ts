@@ -2235,6 +2235,46 @@ async revokeAllSessions(userId: string): Promise<number> {
     return jobsRepo.enqueueJobIfAbsent(this, kind, payload);
   }
 
+  /** 按业务幂等键入队（P14-B）：同 (kind, dedupeKey) 已有活任务时返回它 */
+  async enqueueJobWithDedupeKey(
+    kind: string,
+    payload: unknown,
+    dedupeKey: string,
+    opts: { id?: string } = {},
+  ): Promise<jobsRepo.DedupeEnqueueResult> {
+    return jobsRepo.enqueueJobWithDedupeKey(this, kind, payload, dedupeKey, opts);
+  }
+
+  /** 逐批进度落盘（P14-B）：payload 与计数同 CAS 于 run_token；false = 已失去执行代次 */
+  async updateJobPayloadProgress(
+    id: string,
+    payload: unknown,
+    progress: { done: number; total: number },
+    runToken: string,
+  ): Promise<boolean> {
+    return jobsRepo.updateJobPayloadProgress(this, id, payload, progress, runToken);
+  }
+
+  /** 按 kind 列任务（P14-B 审计任务列表用） */
+  async listJobsByKind(kind: string, limit = 50): Promise<JobRecord[]> {
+    return jobsRepo.listJobsByKind(this, kind, limit);
+  }
+
+  /** 手动重试并指定退避到期时间（P14-B）；仅 failed/cancelled 可重试 */
+  async retryJobAt(id: string, nextRunAt: number): Promise<JobRecord | null> {
+    return jobsRepo.retryJobAt(this, id, nextRunAt);
+  }
+
+  /** 某 kind 终态行只保留最新 keep 条（P14-B 对齐旧文件队列 maxJobs 淘汰） */
+  async pruneTerminalJobsByKind(kind: string, keep: number): Promise<number> {
+    return jobsRepo.pruneTerminalJobsByKind(this, kind, keep);
+  }
+
+  /** 启动清扫：因停机被中止的任务重新排队续跑（P14-B） */
+  async requeueShutdownCancelledJobs(kind: string): Promise<number> {
+    return jobsRepo.requeueShutdownCancelledJobs(this, kind);
+  }
+
   /**
    * 长任务进度上报（只对 running 生效，同时刷新 updated_at 供僵尸判定）。
    * `runToken` 是认领时拿到的执行令牌：进度写回按令牌 CAS，只写自己的那次执行，

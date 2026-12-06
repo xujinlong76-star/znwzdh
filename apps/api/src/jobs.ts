@@ -22,6 +22,7 @@ import { chunkList } from "@navhub/store";
 import type { AppContext } from "./context.ts";
 import { assertRestoreStagingPath } from "./restore-staging.ts";
 import { runMcpAuditReconciliation } from "./jobs/tasks/mcp-audit-reconciliation.task.ts";
+import { runPluginAuditJob } from "./audit-queue-service.ts";
 import { indexSitesBatch } from "./index-site.ts";
 import { indexPluginsBatch, indexItemFromManifest } from "./index-plugin.ts";
 import { ADMIN_NOTIFICATION_IDENTITY } from "./notifications.ts";
@@ -145,9 +146,9 @@ export interface PatrolSelection {
   depth: { unchecked: number; checked: number };
 }
 
-export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation";
+export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "plugin_audit";
 
-export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation"];
+export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_audit"];
 
 /** data_retention 任务的参数：mode 决定走哪条路，apply 决定是否真的动手 */
 export interface DataRetentionPayload {
@@ -456,6 +457,23 @@ export function isJobInFlight(jobId: string): boolean {
  * 与库状态改写（`repo.cancelJob`）刻意分开：「别的实例按了取消」这条路径根本没有
  * 本地执行体可中止，它靠任务心跳读到 `cancelling` 后自行中止（见 process 里的心跳）。
  */
+/**
+ * 本进程已启动的 Runner 登记（入队后立即消费用）。
+ *
+ * 路由入队后不必等下一轮 30s tick：nudgeActiveJobRunner 触发一轮 tick。
+ * tick 自带串行防重入与锁检查，多次 nudge 安全。无 Runner（测试/关队列部署）
+ * 时静默无-op，任务留在 pending 等 Runner 出现。
+ */
+let activeJobRunner: JobRunner | null = null;
+
+/** 触发本进程 Runner 立即跑一轮（入队路由用）；无 Runner 时无-op。 */
+export function nudgeActiveJobRunner(): void {
+  if (!activeJobRunner) return;
+  void activeJobRunner.tick().catch(() => {
+    console.error("[navhub-job] nudge 触发的 tick 失败，将在后续周期恢复");
+  });
+}
+
 export function requestJobAbort(jobId: string, reason: JobAbortReason, runToken?: string): boolean {
   let matched = false;
   for (const run of inFlightRuns.values()) {
@@ -581,6 +599,12 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
   drama_calendar_refresh: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
   drama_rankings_refresh: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
   mcp_audit_reconciliation: { cron: "DAILY5AM", timeoutMs: 300_000, maxConcurrency: 1 },
+  /**
+   * 插件包 URL 体检（P14-B 自文件队列迁入）：手动入队、绝不自动调度。
+   * 预算按 200 条 × 探活超时上限给到 30 分钟；预算到点收 failed 后
+   * 手动重试从 payload 的 cursor 续跑，不重测已测 URL。
+   */
+  plugin_audit: { cron: "NOT_SCHEDULED", timeoutMs: 1_800_000, maxConcurrency: 1 },
 };
 
 /**
@@ -590,7 +614,7 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
  * 后面 5 秒就能跑完的 health_check 要陪跑 10 分钟。反向等待（长任务排在巡检后）
  * 的代价只是一次巡检的时长，所以这个方向的排序永远不会更差。
  */
-const DEFERRED_KINDS = ["reindex", "backup_restore", "data_retention", "refetch_metadata", "site_self_healing"];
+const DEFERRED_KINDS = ["reindex", "backup_restore", "data_retention", "refetch_metadata", "site_self_healing", "plugin_audit"];
 
 /** PG 并发的全局 lane 上限（每 kind 的 maxConcurrency 才是主约束，这是兜底） */
 const CONCURRENT_SLOT_LIMIT = 4;
@@ -875,6 +899,9 @@ export class JobRunner {
     this.taskRegistry.register("drama_rankings_refresh", async ({ run }) => {
       await this.runDramaRankingsRefresh(run);
     });
+    this.taskRegistry.register("plugin_audit", async ({ payload, run }) => {
+      await runPluginAuditJob(this.ctx.repo, run, payload);
+    });
     this.taskRegistry.register("backup_restore", async ({ payload, run }) => {
       // jobId 由 Runner 通过执行句柄注入而不是放在 payload 里：入队时还拿不到 id
       // （enqueueJob 才生成），把 id 写进 payload 必然要「入队后再改 payload」这一趟额外写。
@@ -894,6 +921,7 @@ export class JobRunner {
   // 启动轮询与排期定时器：带 ±20% 抖动，定时器不阻塞进程退出
   start(): void {
     if (this.timer) return;
+    activeJobRunner = this;
     this.enableCron = true;
     // 引入 ±20% 抖动（jitter）：多实例部署时错开唤醒峰值，避免同时抢锁打满 DB
     const jitterMs = Math.max(200, Math.round(this.intervalMs * (0.8 + Math.random() * 0.4)));
@@ -946,6 +974,7 @@ export class JobRunner {
 
   // 停止轮询与排期定时器，标记停机中，并中止本 Runner 的在途任务
   stop(): void {
+    if (activeJobRunner === this) activeJobRunner = null;
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     if (this.cronTimer) clearInterval(this.cronTimer);

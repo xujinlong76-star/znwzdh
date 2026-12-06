@@ -27,6 +27,8 @@ const MINIMAL_PAYLOADS: Record<(typeof JOB_KINDS)[number], Record<string, unknow
   drama_rankings_refresh: {},
   plugin_url_health: {},
   mcp_audit_reconciliation: {},
+  // P14-B：体检任务最小入队形态（续跑状态由 handler 归一化补齐）
+  plugin_audit: { slug: "pack-1", urls: ["https://example.com/1"] },
 };
 
 describe("任务 payload 契约", () => {

@@ -369,6 +369,9 @@ export const USER_DATA_EXEMPT_TABLES: readonly string[] = [
   "collection_items",
   "health_checks",
   "audit_logs",
+  // jobs（含 P14-B 的 plugin_audit 行与 dedupe_key 列）：系统治理/运维数据，
+  // 无用户归属列。处置：注销不删（与账号无关）；终态行由 pruneJobs 7 天清理
+  // 与 plugin_audit 的 50 条保留上限淘汰；merge/export 不适用（非用户资产）。
   "jobs",
   "idempotency",
   "embeddings",

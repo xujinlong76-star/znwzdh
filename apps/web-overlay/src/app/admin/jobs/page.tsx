@@ -167,6 +167,11 @@ const KIND_CONFIG: Record<
     desc: '对账 MCP 调用审计与事件账，只读核对',
     icon: ShieldAlert,
   },
+  plugin_audit: {
+    label: '插件包体检',
+    desc: '按包抽样探活 URL，可断点续跑（批量净网）',
+    icon: Activity,
+  },
 }
 
 const STATUS_MAP: Record<

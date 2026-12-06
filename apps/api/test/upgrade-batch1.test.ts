@@ -186,6 +186,9 @@ describe("手动专属任务绝不被排期", () => {
       "refetch_metadata",
       "reindex",
       "site_self_healing",
+      // P14-B：插件包 URL 体检由 routes/plugin-audit.ts 的 POST /url-health/jobs
+      // 按 dedupe_key 入队（面板/批量净网触发），不走 intervalMs 排期。
+      "plugin_audit",
     ];
     for (const kind of JOB_KINDS) {
       const times = DEFAULT_CRON_SCHEDULES.filter((s) => s.kind === kind).length;

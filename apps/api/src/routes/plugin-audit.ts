@@ -49,7 +49,8 @@ import {
   type StructuredReplacementCandidate,
 } from "../candidate-probe.ts";
 import { probeMetricsPrometheus, probeMetricsSummary, recordProbeResults } from "../probe-metrics-buffer.ts";
-import { getAuditQueue, runAuditWorker } from "../audit-queue-service.ts";
+import { getAuditQueue } from "../audit-queue-service.ts";
+import { nudgeActiveJobRunner, requestJobAbort } from "../jobs.ts";
 import { OutboundBudget } from "../outbound-budget.ts";
 import { safeDecodeParam, badRequest, notFound, identityTrusted, requestIdentityOf } from "./shared.ts";
 import { denyNonPublishedPlugin, isPluginVisibleToCaller } from "./plugin-presentation.ts";
@@ -734,7 +735,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
      * 异步体检任务：批量净网这类长任务不再绑在请求生命周期上。
      *
      * URL 列表由调用方给定（调用方本来就知道包里有啥），服务端只负责排队与执行；
-     * 任务落盘在 data/audit-jobs.json，进程重启后从 cursor 继续，已测过的不会重测。
+     * 任务落在 jobs 表（kind=plugin_audit，P14-B），进程重启后从 cursor 继续，已测过的不会重测。
      */
     "/api/plugins/url-health/jobs",
     { config: { scope: "write", rateLimit: { max: 20, timeWindow: "1 minute" } } },
@@ -747,10 +748,11 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       if (urls.length > MAX_SAMPLE) {
         return reply.code(400).send({ ok: false, error: "too_many_urls", message: `一次最多 ${MAX_SAMPLE} 条` })
       }
-      const queue = await getAuditQueue()
+      const queue = getAuditQueue(ctx.repo)
       const job = await queue.enqueue({ slug, urls })
-      // 不 await：任务在后台跑，客户端靠 GET /jobs/:id 轮询进度
-      void runAuditWorker(1)
+      // 不 await：任务由 JobRunner 在后台跑，客户端靠 GET /jobs/:id 轮询进度；
+      // nudge 让 Runner 立即消费，不必等下一轮 tick
+      nudgeActiveJobRunner()
       return reply.code(202).send({
         ok: true,
         id: job.id,
@@ -770,7 +772,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const params = request.params as { id?: string }
       const id = params.id ? safeDecodeParam(params.id) : ""
       if (!id) return reply.code(400).send({ ok: false, error: "bad_request", message: "缺少任务 id" })
-      const queue = await getAuditQueue()
+      const queue = getAuditQueue(ctx.repo)
       const job = await queue.get(id)
       if (!job) return reply.code(404).send({ ok: false, error: "not_found", message: "任务不存在" })
       // 可见性门禁（A-1 口径）：任务记录含完整 URL 清单，所属包未上架时仅作者/
@@ -790,9 +792,12 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     async (request, reply) => {
       const params = request.params as { id?: string }
       const id = params.id ? safeDecodeParam(params.id) : ""
-      const queue = await getAuditQueue()
+      const queue = getAuditQueue(ctx.repo)
       const job = id ? await queue.cancel(id) : null
       if (!job) return reply.code(404).send({ ok: false, error: "not_found", message: "任务不存在或已完成" })
+      // 任务可能正由本进程的 Runner 执行：库状态已标 cancelling，再中止本地执行体
+      // 让它在下一批边界停手（别的实例在跑时靠心跳发现 cancelling 自行停手）
+      requestJobAbort(job.id, "cancelled")
       return { ok: true, id: job.id, state: job.state }
     },
   )
@@ -803,11 +808,11 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     async (request, reply) => {
       const params = request.params as { id?: string }
       const id = params.id ? safeDecodeParam(params.id) : ""
-      const queue = await getAuditQueue()
+      const queue = getAuditQueue(ctx.repo)
       const job = id ? await queue.retry(id) : null
       if (!job) return reply.code(409).send({ ok: false, error: "not_retryable", message: "任务不可重试（已完成或超过轮次上限）" })
-      // 重试后立刻拉起消费，避免等下一次外部触发
-      void runAuditWorker(1)
+      // 重试后立刻拉起消费（退避到期后认领），避免等下一次 tick
+      nudgeActiveJobRunner()
       return { ok: true, id: job.id, state: job.state, cursor: job.progress.cursor }
     },
   )
@@ -816,7 +821,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     "/api/plugins/url-health/jobs",
     { config: { scope: "read", rateLimit: { max: 60, timeWindow: "1 minute" } } },
     async (request) => {
-      const queue = await getAuditQueue()
+      const queue = getAuditQueue(ctx.repo)
       const jobs = await queue.list()
       // 可见性过滤（A-1 口径，与 url-health/summary 同口径）：只留调用方可见的
       // 包的任务；缺失/未上架包的任务按「不存在」处理，不泄漏存在性。

@@ -125,29 +125,31 @@ async function seedHiddenCategories(page: Page, ids: string[]) {
   );
 }
 
-let releaseNavWriteLock: (() => void) | undefined;
-test.beforeAll(async ({ playwright }) => {
-  test.setTimeout(900_000); // seedNavigation 轮询 + 写锁等待
-  // 写锁罩全文件：单分类播种期间首页敏感用例（读锁）让行，
-  // 避免它们读到单分类数据假红；afterAll 恢复完整基线再放锁
-  releaseNavWriteLock = await acquireNavWriteLock();
-  const req = await playwright.request.newContext();
-  try {
-    await seedNavigation(req);
-  } finally {
-    await req.dispose();
-  }
-});
+// 写锁+单分类播种只罩依赖播种的 describe 组（AC-1.5/1.6/3.2/3.3）：
+// AC-A1/A2 只查 /favorites 与 /me 入口、不依赖首页播种，锁外并行跑，
+// 缩短写者窗口（读者让行时长随之缩短，分片墙钟回收）
+test.describe('播种依赖组（单分类播种 + 写锁）', () => {
+  let releaseNavWriteLock: (() => void) | undefined;
+  test.beforeAll(async ({ playwright }) => {
+    test.setTimeout(900_000); // seedNavigation 轮询 + 写锁等待
+    releaseNavWriteLock = await acquireNavWriteLock();
+    const req = await playwright.request.newContext();
+    try {
+      await seedNavigation(req);
+    } finally {
+      await req.dispose();
+    }
+  });
 
-test.afterAll(async ({ playwright }) => {
-  const req = await playwright.request.newContext();
-  try {
-    await restoreBaselineWithRetry(req);
-  } finally {
-    await req.dispose();
-    releaseNavWriteLock?.();
-  }
-});
+  test.afterAll(async ({ playwright }) => {
+    const req = await playwright.request.newContext();
+    try {
+      await restoreBaselineWithRetry(req);
+    } finally {
+      await req.dispose();
+      releaseNavWriteLock?.();
+    }
+  });
 
 test.describe('AC-1.5 · 设置页「新手引导」重看入口（三态 + 真清键 + 徽章回归）', () => {
   // 徽章在移动端胶囊行下拉里（md:hidden），所以整组走 MOBILE
@@ -342,6 +344,8 @@ test.describe('AC-3.3 · 未全隐藏但工作台无匹配 → 另一句文案 +
  *   AC-A2：goto('/me')        → getByRole('link',{name:/问问我的收藏/}) 计数 1
  * 断言照 AC 原文，不额外加口径。入口是真实 <Link>（不是 router.push），爬虫可跟随。
  */
+});
+
 test.describe('AC-A1/A2 · 收藏可达性入口：/favorites 与 /me 各有且仅有一处「问问我的收藏」', () => {
   test.use({ viewport: DESKTOP });
 

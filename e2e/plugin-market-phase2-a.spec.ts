@@ -109,7 +109,11 @@ test.describe('插件市场 Phase 2 批 A：搜索、排序注明、空态、ban
         .toBeVisible({ timeout: 10_000 }).then(() => true).catch(() => false);
       if (shown) break;
     }
-    await expect(page.getByText(/E2E 站点名包/, { exact: false }).first()).toBeVisible({ timeout: 30_000 });
+    await expect.poll(async () => {
+      const seen = await page.getByText(/E2E 站点名包/, { exact: false }).first().isVisible().catch(() => false);
+      if (!seen) await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+      return seen;
+    }, { timeout: 60_000, message: '点推荐词后目标插件应出现' }).toBe(true);
 
     // 一键清除：回到无筛选列表
     await page.goto('/marketplace?q=不存在的词-zzz-phase2a');

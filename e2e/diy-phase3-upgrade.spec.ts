@@ -272,7 +272,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
 
     // 拖卡片 A 至卡片 B 中心（50%）并持续悬停 520ms (> 400ms 阈值) 后松手。
     // 负载下悬停计时可能被丢帧重置：以文件夹出现为终点按 id 重拖（最多 3 次）
-    const folder = block.getByTestId('folder-card').first();
+    const folder = block.getByTestId('site-folder').first();
     for (let attempt = 0; attempt < 3; attempt++) {
       const a = block.locator(`[data-testid="site-card"][data-site-id="${idA}"]`);
       const b = block.locator(`[data-testid="site-card"][data-site-id="${idB}"]`);
@@ -307,16 +307,16 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
 
     // 移出卡片 A → 剩余 1 张卡时自动解散文件夹
     await popover.locator(`[data-testid="folder-extract-site"][data-extract-site-id="${idA}"]`).click();
-    await expect(block.getByTestId('folder-card')).toHaveCount(0);
+    await expect(block.getByTestId('site-folder')).toHaveCount(0);
     await expect(block.locator(`[data-testid="site-card"][data-site-id="${idA}"]`)).toBeVisible();
     await expect(block.locator(`[data-testid="site-card"][data-site-id="${idB}"]`)).toBeVisible();
 
     // 连续 Ctrl+Z 撤销解散、撤销重命名、撤销合并
     await page.keyboard.press(`${MOD_KEY}+z`);
-    await expect(block.getByTestId('folder-card')).toHaveCount(1);
+    await expect(block.getByTestId('site-folder')).toHaveCount(1);
     await page.keyboard.press(`${MOD_KEY}+z`);
     await page.keyboard.press(`${MOD_KEY}+z`);
-    await expect(block.getByTestId('folder-card')).toHaveCount(0);
+    await expect(block.getByTestId('site-folder')).toHaveCount(0);
   });
 
   test('3.3 多选卡片浮现批处理浮条 + 批量移动至目标分类 + 单次 Ctrl+Z 原子撤回', async ({ page }) => {
@@ -335,8 +335,8 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     for (let attempt = 0; attempt < 3; attempt++) {
       if (await batchBar.isVisible().catch(() => false)) break;
       await block0.getByTestId('site-card').nth(0).scrollIntoViewIfNeeded().catch(() => {});
-      await block0.getByTestId('site-card').nth(0).click({ modifiers: [MOD_KEY] }).catch(() => {});
-      await block0.getByTestId('site-card').nth(2).click({ modifiers: ['Shift'] }).catch(() => {});
+      await block0.getByTestId('site-card').nth(0).click({ modifiers: [MOD_KEY], position: { x: 24, y: 24 } }).catch(() => {});
+      await block0.getByTestId('site-card').nth(2).click({ modifiers: ['Shift'], position: { x: 24, y: 24 } }).catch(() => {});
       // 浮条隐藏即选中数为 0：等满 8s 确认未选中再重试，避免重点击把已选切掉
       const shown = await expect(batchBar).toBeVisible({ timeout: 8_000 }).then(() => true).catch(() => false);
       if (shown) break;
@@ -383,7 +383,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     await block0.getByTestId('site-card').nth(1).click({ modifiers: [MOD_KEY] });
     await block0.getByTestId('site-card').nth(2).click({ modifiers: [MOD_KEY] });
     await page.getByTestId('batch-btn-pack-folder').click();
-    await expect(block0.getByTestId('folder-card').first()).toBeVisible();
+    await expect(block0.getByTestId('site-folder').first()).toBeVisible();
 
     // 2) 打开「打包与分享布局」弹窗，导出 JSON 并保存到「插件精选」
     await page.getByTestId('diy-btn-pack-studio').click();
@@ -442,7 +442,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
       'data-bento-span',
       '2x1'
     );
-    await expect(page.getByTestId('folder-card').first()).toBeVisible();
+    await expect(page.getByTestId('site-folder').first()).toBeVisible();
 
     // 追加合并到画布底部：原区块保持不变，底部新增重映射区块
     await page.getByTestId('diy-btn-pack-studio').click();

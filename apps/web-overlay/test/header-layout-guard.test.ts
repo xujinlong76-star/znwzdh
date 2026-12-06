@@ -155,7 +155,7 @@ describe('search-palette：搜索框 Flex 内布局', () => {
   // 订正（2026-11-20 复核阻塞项 ②）：1280px 档徽章 91px 会把输入框压到只剩
   // 18px，xl 改 min-[1536px]，<1536px 隐藏；触屏降噪（pointer-coarse:hidden）本身不丢。
   it('Ctrl+K 徽章 <1536px 隐藏（min-[1536px]:flex），窄档不再顶出输入框', () => {
-    const kbd = windowAround(src, '呼出超级搜索', 1200, 200)
+    const kbd = windowAround(src, '呼出超级搜索（点击打开）', 1200, 200)
     expect(kbd).toContain('min-[1536px]:flex min-[1536px]:pointer-coarse:hidden')
     expect(kbd).not.toContain('sm:flex sm:pointer-coarse:hidden')
   })

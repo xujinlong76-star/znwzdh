@@ -257,7 +257,7 @@ export function AdminLayoutClient({ children, brandLogo, user }: AdminLayoutClie
           (item) =>
             item.subItems &&
             (pathname === item.href ||
-              item.subItems.some((sub) => pathname === sub.href || pathname.startsWith(sub.href + "/"))),
+              item.subItems.some((sub) => pathname === sub.href || (pathname ?? "").startsWith(sub.href + "/"))),
         )
         .map((item) => item.href)
       if (active.every((href) => prev.includes(href))) return prev

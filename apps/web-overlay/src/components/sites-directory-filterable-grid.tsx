@@ -13,6 +13,8 @@ import type { HubSite } from '@/lib/navhub-api'
 export type SearchableSite = Pick<HubSite, 'id' | 'title' | 'url' | 'description' | 'tags' | 'iconKey'>
 import { useLocalSearchRecorder } from '@/lib/local-search-record'
 import { safeHref } from '@/lib/safe-url'
+import { SiteSignalMeta } from '@/components/site-signal-meta'
+import { useSiteSignals, type SiteCardSignal } from '@/lib/site-signals'
 
 /** 筛选结果最多平铺展示多少条（其余只报总数，不分页） */
 export const SEARCH_RESULT_LIMIT = 60
@@ -40,57 +42,16 @@ interface SitesDirectoryFilterableGridProps {
   /** 已取回的全部站点（父级 loadSitesPage 的 all）：有查询时只筛它，不只筛当前页 */
   searchableSites: SearchableSite[]
   /**
-   * 当前页站点的决策信号（U-8：健康/价格/分类名次，服务端算好下发）。
-   * 筛选模式下不在本页的站点没有信号，卡片不渲染信号行——宁缺勿假。
+   * 当前页站点的决策信号种子（服务端算好下发，首帧即有信号行）。
+   * 筛选模式下当前显示的站点由客户端批量取信号补齐（见 useSiteSignals）。
    */
-  signalsById?: Record<string, DirectorySiteSignal>
+  signalsById?: Record<string, SiteCardSignal>
   totalPages: number
   totalSites: number
   /** 取到分块上限、后面还有没取到的数据：此时的 searchableSites 不是全量 */
   truncated: boolean
   /** 某一块请求失败：searchableSites 可能是空或半截，绝不能说成「共收录 N 个」 */
   failed: boolean
-}
-
-/** 目录卡决策信号（与详情页五件套同口径；null=该项无真实数据，不渲染） */
-export interface DirectorySiteSignal {
-  rank: { rank: number; total: number } | null
-  pricingLabel: string | null
-  healthLabel: string | null
-  healthTone: 'ok' | 'warn' | 'error' | null
-}
-
-function signalDotClass(tone: DirectorySiteSignal['healthTone']): string {
-  if (tone === 'error') return 'bg-destructive'
-  if (tone === 'warn') return 'bg-pinned'
-  return 'bg-success'
-}
-
-function SiteSignalMeta({ signal }: { signal: DirectorySiteSignal }) {
-  const parts: React.ReactNode[] = []
-  if (signal.healthLabel) {
-    parts.push(
-      <span key="h" className="inline-flex items-center gap-1">
-        <span className={`w-1.5 h-1.5 rounded-full ${signalDotClass(signal.healthTone)}`} aria-hidden />
-        {signal.healthLabel}
-      </span>,
-    )
-  }
-  if (signal.pricingLabel) {
-    parts.push(
-      <span
-        key="p"
-        className="inline-flex items-center rounded-md bg-secondary/80 border border-border/60 px-1.5 py-px text-[10px] font-medium text-secondary-foreground"
-      >
-        {signal.pricingLabel}
-      </span>,
-    )
-  }
-  if (signal.rank) {
-    parts.push(<span key="r">本分类第 {signal.rank.rank} 名</span>)
-  }
-  if (parts.length === 0) return null
-  return <>{parts}</>
 }
 
 export function SitesDirectoryFilterableGrid({
@@ -117,6 +78,11 @@ export function SitesDirectoryFilterableGrid({
   const visibleSites = isFiltering
     ? (matches ?? []).slice(0, SEARCH_RESULT_LIMIT)
     : initialSites
+
+  // 卡片信号回填：按当前真正显示的站点批量取信号（种子先渲染，
+  // 批量结果回来后补齐巡检趋势与筛选结果的信号）
+  const visibleIds = useMemo(() => visibleSites.map((s) => s.id), [visibleSites])
+  const signals = useSiteSignals(visibleIds, { seed: signalsById })
 
   // 目录页即时筛选的查询也要进搜索历史（计数取当前匹配数，不计 60 条平铺截断）
   useLocalSearchRecorder(filterQuery, (matches ?? []).length)
@@ -207,7 +173,7 @@ export function SitesDirectoryFilterableGrid({
                 title={site.title}
                 description={site.description}
                 meta={
-                  signalsById?.[site.id] ? <SiteSignalMeta signal={signalsById[site.id]} /> : undefined
+                  signals.get(site.id) ? <SiteSignalMeta signal={signals.get(site.id)!} /> : undefined
                 }
                 icon={
                   <SiteFavicon

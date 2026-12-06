@@ -335,6 +335,7 @@ export const HUB_ROUTES: readonly HubRouteEntry[] = [
   { method: "POST", path: "/api/sites/batch-classify", scope: "public" },
   { method: "POST", path: "/api/sites/bulk", scope: "admin" },
   { method: "POST", path: "/api/sites/cluster", scope: "public" },
+  { method: "POST", path: "/api/sites/decision-batch", scope: "public" },
   { method: "GET", path: "/api/sites/duplicates", scope: "public" },
   { method: "POST", path: "/api/speculation/rules", scope: "public" },
   { method: "GET", path: "/api/stats", scope: "read" },

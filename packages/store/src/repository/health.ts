@@ -108,6 +108,49 @@ export async function recentHealthChecks(
 }
 
 /**
+ * 批量最近巡检（卡片信号回填）：一条窗口查询取每站最近 limit 条
+ * （新→旧），与 recentHealthChecks 同口径。窗口函数 SQLite/PG 通用。
+ */
+export async function recentHealthChecksBatch(
+  repo: Repository,
+  siteIds: string[],
+  limit = 30,
+): Promise<Map<string, Array<{ ok: boolean; checkedAt: number; error: string | null }>>> {
+  const out = new Map<string, Array<{ ok: boolean; checkedAt: number; error: string | null }>>();
+  const uniq = [...new Set(siteIds.filter(Boolean))];
+  if (uniq.length === 0) return out;
+  const pred = await repo.collectionIn("site_id", uniq);
+  const rows = pred
+    ? await repo.raw(
+        "SELECT site_id, ok, checked_at, error FROM (" +
+          "SELECT site_id, ok, checked_at, error, ROW_NUMBER() OVER (PARTITION BY site_id ORDER BY checked_at DESC) AS rn" +
+          " FROM health_checks WHERE " +
+          pred.sql +
+          ") ranked WHERE rn <= ? ORDER BY site_id ASC, checked_at DESC",
+        [...pred.params, limit],
+      )
+    : await repo.raw(
+        "SELECT site_id, ok, checked_at, error FROM (" +
+          "SELECT site_id, ok, checked_at, error, ROW_NUMBER() OVER (PARTITION BY site_id ORDER BY checked_at DESC) AS rn" +
+          " FROM health_checks WHERE site_id IN (" +
+          uniq.map(() => "?").join(", ") +
+          ")) ranked WHERE rn <= ? ORDER BY site_id ASC, checked_at DESC",
+        [...uniq, limit],
+      );
+  for (const r of rows as Array<{ site_id: unknown; ok: unknown; checked_at: unknown; error: unknown }>) {
+    const id = String(r.site_id);
+    const list = out.get(id) ?? [];
+    list.push({
+      ok: r.ok === null || r.ok === undefined ? false : Boolean(r.ok),
+      checkedAt: Number(r.checked_at ?? 0),
+      error: r.error === null || r.error === undefined ? null : String(r.error),
+    });
+    out.set(id, list);
+  }
+  return out;
+}
+
+/**
  * 删除 before 之前的巡检历史，返回删除条数。
  *
  * 这张表每个站点每天一行，长期只增不删；它不承载用户内容，

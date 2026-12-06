@@ -46,29 +46,30 @@ export const TREND_MIN_CHECKS = 3;
 /** 分位需要的最少分类站数 */
 export const PERCENTILE_MIN_TOTAL = 10;
 
-export async function resolveSiteDecision(ctx: AppContext, site: Site): Promise<SiteDecision> {
-  const [facets, rank, favoritesCount, checks] = await Promise.all([
-    ctx.repo.getSiteFacets(site.id).catch(() => ({}) as Record<string, string[]>),
-    ctx.repo.categoryRankOf(site).catch(() => null),
-    ctx.repo.favoriteCountOf(site.id).catch(() => 0),
-    ctx.repo.recentHealthChecks(site.id, 30).catch(() => []),
-  ]);
-
+function pricingOf(facets: Record<string, string[]>): SiteDecision["pricing"] {
   const pricingValue = (facets.pricing?.[0] ?? "").trim().toLowerCase();
   const pricingLabel = PRICING_LABELS[pricingValue];
-  const pricing = pricingLabel ? { value: pricingValue, label: pricingLabel } : null;
+  return pricingLabel ? { value: pricingValue, label: pricingLabel } : null;
+}
 
-  const categoryRank = rank
-    ? {
-        rank: rank.rank,
-        total: rank.total,
-        percentile:
-          rank.total >= PERCENTILE_MIN_TOTAL
-            ? Math.round(((rank.total - rank.rank) / rank.total) * 1000) / 10
-            : null,
-      }
-    : null;
+function rankWithPercentile(
+  rank: { rank: number; total: number } | null,
+): SiteDecision["categoryRank"] {
+  if (!rank) return null;
+  return {
+    rank: rank.rank,
+    total: rank.total,
+    percentile:
+      rank.total >= PERCENTILE_MIN_TOTAL
+        ? Math.round(((rank.total - rank.rank) / rank.total) * 1000) / 10
+        : null,
+  };
+}
 
+function healthSummary(
+  site: Site,
+  checks: Array<{ ok: boolean }>,
+): Pick<SiteDecision["health"], "ok" | "lastCheckedAt" | "checks" | "okRate" | "trend"> {
   const lastCheckedAt = site.health?.lastCheckedAt ?? null;
   const checksCount = checks.length;
   const okRate =
@@ -77,23 +78,75 @@ export async function resolveSiteDecision(ctx: AppContext, site: Site): Promise<
       : null;
   const trend: SiteDecision["health"]["trend"] =
     okRate === null ? null : okRate >= 0.9 ? "stable" : okRate >= 0.5 ? "flaky" : "down";
+  return {
+    // 从未巡检（lastCheckedAt 为空）时 health.ok 是列默认值 false，
+    // 不能把「没测过」说成「打不开」——回 null 让前端显示「尚未巡检」。
+    ok: lastCheckedAt === null ? null : Boolean(site.health?.ok),
+    lastCheckedAt,
+    checks: checksCount,
+    okRate,
+    trend,
+  };
+}
+
+export async function resolveSiteDecision(ctx: AppContext, site: Site): Promise<SiteDecision> {
+  const [facets, rank, favoritesCount, checks] = await Promise.all([
+    ctx.repo.getSiteFacets(site.id).catch(() => ({}) as Record<string, string[]>),
+    ctx.repo.categoryRankOf(site).catch(() => null),
+    ctx.repo.favoriteCountOf(site.id).catch(() => 0),
+    ctx.repo.recentHealthChecks(site.id, 30).catch(() => []),
+  ]);
+
+  const pricing = pricingOf(facets);
+  const categoryRank = rankWithPercentile(rank);
+  const summary = healthSummary(site, checks);
 
   return {
     pricing,
     categoryRank,
     favoritesCount,
     health: {
-      // 从未巡检（lastCheckedAt 为空）时 health.ok 是列默认值 false，
-      // 不能把「没测过」说成「打不开」——回 null 让前端显示「尚未巡检」。
-      ok: lastCheckedAt === null ? null : Boolean(site.health?.ok),
+      ok: summary.ok,
       httpStatus: site.health?.httpStatus ?? null,
       latencyMs: site.health?.latencyMs ?? null,
-      lastCheckedAt,
-      checks: checksCount,
-      okRate,
-      trend,
+      lastCheckedAt: summary.lastCheckedAt,
+      checks: summary.checks,
+      okRate: summary.okRate,
+      trend: summary.trend,
     },
     screenshotKey: site.screenshotKey ?? null,
     visitCount: typeof site.visitCount === "number" ? site.visitCount : 0,
   };
+}
+
+/** 卡片信号（批量端点）：只含卡面三信号，口径与单站决策逐字一致 */
+export interface SiteCardSignal {
+  pricing: SiteDecision["pricing"];
+  categoryRank: SiteDecision["categoryRank"];
+  health: Pick<SiteDecision["health"], "ok" | "lastCheckedAt" | "checks" | "okRate" | "trend">;
+}
+
+/**
+ * 批量卡片信号（首页/分类卡回填）：价格取站点行已水合的 facets
+ * （与 getSiteFacets 同表同口径），名次与巡检走批量查询。
+ * 调用方负责可见性过滤；这里只对传入的站点算信号。
+ */
+export async function resolveSiteCardSignalsBatch(
+  ctx: AppContext,
+  sites: Site[],
+): Promise<Record<string, SiteCardSignal>> {
+  if (sites.length === 0) return {};
+  const [ranks, checksById] = await Promise.all([
+    ctx.repo.categoryRanksOf(sites).catch(() => new Map<string, { rank: number; total: number } | null>()),
+    ctx.repo.recentHealthChecksBatch(sites.map((s) => s.id), 30).catch(() => new Map()),
+  ]);
+  const out: Record<string, SiteCardSignal> = {};
+  for (const site of sites) {
+    out[site.id] = {
+      pricing: pricingOf(site.facets ?? {}),
+      categoryRank: rankWithPercentile(ranks.get(site.id) ?? null),
+      health: healthSummary(site, checksById.get(site.id) ?? []),
+    };
+  }
+  return out;
 }

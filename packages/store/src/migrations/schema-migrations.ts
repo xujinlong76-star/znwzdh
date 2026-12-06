@@ -34,6 +34,7 @@ import {
 import { migrateEventsReplayIndex } from "./events-replay.ts";
 import { migrateEventsNullSiteIdempotency } from "./events-null-site-idempotency.ts";
 import { migrateNewsItems } from "./news-items.ts";
+import { migrateSiteHealingProposals } from "./site-healing-proposals.ts";
 import { migrateSceneSubmissions } from "./scene-submissions.ts";
 import { migrateSceneFavorites } from "./scene-favorites.ts";
 import { migrateSceneGenerated } from "./scene-generated.ts";
@@ -478,6 +479,17 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       await migrateBetterAuthAccountBackfill(db);
     },
     checksum: "v1_better_auth_stranded_backfill",
+  },
+  {
+    // P1-2 线C（2026-12-06）：死链修复提案落表——提案从「每次现算」变成
+    // 有状态实体（pending/adopted/dismissed/expired，每站至多一条 pending）。
+    // 纯建表 + 索引、IF NOT EXISTS 幂等；DDL 真相见 site-healing-proposals.ts。
+    version: "20261206_site_healing_proposals",
+    name: "死链修复提案 site_healing_proposals 建表",
+    up: async (db: Db) => {
+      await migrateSiteHealingProposals(db);
+    },
+    checksum: "v1_site_healing_proposals",
   },
 ];
 

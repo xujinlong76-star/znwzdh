@@ -200,6 +200,8 @@ export interface CronScheduleConfig {
 export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   { kind: "recompute_rank", intervalMs: 3600_000 },
   { kind: "health_check", intervalMs: 86_400_000, payload: { limit: HEALTH_CHECK_LIMIT } },
+  // 死链提案 sweep：扫 broken 且无活跃提案的站点逐站入队生成（转态入队的兜底）
+  { kind: "site_self_healing", intervalMs: 86_400_000, payload: { sweep: true } },
   { kind: "purge_trash", intervalMs: 86_400_000, payload: { olderThanDays: 30 } },
   { kind: "token_audit", intervalMs: 7 * 86_400_000 },
   { kind: "taxonomy_audit", intervalMs: 86_400_000 },
@@ -554,7 +556,8 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
   refetch_metadata: { cron: "NOT_SCHEDULED", timeoutMs: 300_000, maxConcurrency: 1 },
   recompute_rank: { cron: "HOURLY", timeoutMs: 180_000, maxConcurrency: 1 },
   reindex: { cron: "NOT_SCHEDULED", timeoutMs: 600_000, maxConcurrency: 1 },
-  site_self_healing: { cron: "NOT_SCHEDULED", timeoutMs: 300_000, maxConcurrency: 1 },
+  // 每日 sweep 兜底入队（单站生成靠 health_check 转态入队）；声明与排期表 1d 一致
+  site_self_healing: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
   token_audit: { cron: "WEEKLY", timeoutMs: 60_000, maxConcurrency: 1 },
   purge_trash: { cron: "DAILY3AM", timeoutMs: 120_000, maxConcurrency: 1 },
   taxonomy_audit: { cron: "DAILY3AM", timeoutMs: 300_000, maxConcurrency: 1 },
@@ -830,7 +833,7 @@ export class JobRunner {
       await this.runReindex((payload ?? {}) as { siteId?: string; vectors?: boolean }, run);
     });
     this.taskRegistry.register("site_self_healing", async ({ payload }) => {
-      await this.runSiteSelfHealing((payload ?? {}) as { siteId?: string });
+      await this.runSiteSelfHealing((payload ?? {}) as { siteId?: string; sweep?: boolean });
     });
     this.taskRegistry.register("token_audit", async ({ payload }) => {
       await this.runTokenAudit((payload ?? {}) as { expiringDays?: number; dormantDays?: number });
@@ -2017,21 +2020,38 @@ export class JobRunner {
       });
   }
 
-  /** AI 自动自愈：对 broken/失效站点执行 Wayback 归档解析与同图谱健康替代推荐 */
-  private async runSiteSelfHealing(payload: { siteId?: string }): Promise<void> {
-    if (!payload.siteId) throw new Error("site_self_healing 需要 siteId");
+  /**
+   * 死链修复提案生成（P1-2 线C）：真查 Wayback + 平替实测，提案落库。
+   *
+   * 两种入队形态：
+   *  - { siteId }：单站生成。触发点 = health_check 首次转 broken（转态入队）；
+   *    站点已恢复时不生成、改为把活跃提案置 expired（自愈恢复不留僵尸提案）。
+   *  - { sweep: true }：每日排期兜底，扫「broken 且无活跃提案」逐站入队，
+   *    防转态入队丢失（进程崩溃、入队失败）让 broken 站永远没提案。
+   * 旧实现只调纯函数现算后写审计：通配 wayback URL 恒真、提案不落库、
+   * 且排期 NOT_SCHEDULED + 零入队点，任务注册了但不可达。
+   */
+  private async runSiteSelfHealing(payload: { siteId?: string; sweep?: boolean }): Promise<void> {
+    const { generateHealingProposal, sweepHealingProposals } = await import("./healing-proposals.ts");
+    if (payload.sweep) {
+      const result = await sweepHealingProposals(this.ctx, { mode: "enqueue" });
+      await this.ctx.repo.recordEvent("site_healing_sweep", { meta: { ...result } }).catch(() => {
+        // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
+      });
+      return;
+    }
+    if (!payload.siteId) throw new Error("site_self_healing 需要 siteId 或 sweep");
     const site = await this.ctx.repo.getSite(payload.siteId);
     if (!site) throw new Error("站点不存在: " + payload.siteId);
 
-    const peers = await this.ctx.repo.listSites({ categoryId: site.categoryId, status: "active", limit: 20 });
-    const report = runAutonomousHealing({
-      siteId: site.id,
-      url: site.url,
-      title: site.title,
-      categoryId: site.categoryId,
-      tags: site.tags,
-      availablePeers: peers,
-    });
+    if (site.status !== "broken") {
+      // 入队后站点已恢复（巡检 200 或运营已修复）：活跃提案随之失效
+      await this.ctx.repo.expireHealingProposalsForSite(site.id);
+      return;
+    }
+
+    const proposal = await generateHealingProposal(this.ctx, site);
+    if (!proposal) return;
 
     await this.ctx.repo.audit({
       actor: "system:job-runner",
@@ -2039,16 +2059,16 @@ export class JobRunner {
       action: "site.heal",
       target: site.id,
       diff: {
-        diagnosis: report.diagnosis,
-        recommendedAction: report.recommendedAction,
-        waybackFallbackUrl: report.waybackFallbackUrl,
-        topReplacement: report.suggestedReplacements[0]?.url,
+        proposalId: proposal.id,
+        proposalKind: proposal.kind,
+        targetUrl: proposal.targetUrl,
+        diagnosis: (proposal.evidence as { diagnosis?: unknown }).diagnosis,
       },
     });
 
     await this.ctx.repo.recordEvent("site_healing", {
       siteId: site.id,
-      meta: { action: report.recommendedAction, autoResolvable: report.autoResolvable },
+      meta: { proposalId: proposal.id, proposalKind: proposal.kind },
     }).catch(() => {
       // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
     });

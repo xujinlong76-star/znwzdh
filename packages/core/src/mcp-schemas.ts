@@ -747,9 +747,12 @@ export const MaintenanceCheckpointInput = z.object({
 
 export const SiteAuditApplyInput = z.object({
   siteId: z.string().min(1),
-  action: z.enum(["wayback", "replacement", "dismiss"]),
+  // dismiss = 驳回提案（站点保持 broken）；archive = 采纳归档提案（站点归档）
+  action: z.enum(["wayback", "replacement", "dismiss", "archive"]),
   targetUrl: httpUrl().optional(),
   targetTitle: z.string().min(1).optional(),
+  /** P1-2 线C：被裁决的落库提案 id；缺省时按 siteId 定位活跃提案 */
+  proposalId: z.string().min(1).optional(),
 });
 
 export const TaxonomyAuditInput = z.object({

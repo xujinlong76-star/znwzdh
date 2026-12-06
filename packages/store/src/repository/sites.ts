@@ -1277,6 +1277,7 @@ export async function purgeSite(repo: Repository, id: string): Promise<boolean> 
   // 空引用，health_checks / events 无限增长。
   await repo.run("DELETE FROM site_archives WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM health_checks WHERE site_id = ?", [id]);
+  await repo.run("DELETE FROM site_healing_proposals WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM favorites WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM collection_items WHERE site_id = ?", [id]);
   await repo.run("DELETE FROM events WHERE site_id = ?", [id]);

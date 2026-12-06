@@ -732,6 +732,18 @@ export interface SiteHealthAuditIssue {
   }>;
   recommendedAction: "wayback_fallback" | "redirect_to_alternative" | "archive_and_notify";
   autoResolvable: boolean;
+  /** P1-2 线C：落库提案的 id/kind（无提案时缺省，issue 为「待生成」占位） */
+  proposalId?: string;
+  proposalKind?: "wayback" | "replacement" | "archive";
+  /** 提案证据摘要：快照时间戳 / 平替探活档位 / 存档建议链接（通配 URL 永不入证据） */
+  proposalEvidence?: {
+    snapshotTimestamp?: string;
+    snapshotStatus?: string;
+    probeGrade?: string;
+    probeReason?: string;
+    saveUrl?: string;
+    consecutiveFailures?: number;
+  };
 }
 
 export interface SiteHealthAuditSummary {
@@ -741,6 +753,13 @@ export interface SiteHealthAuditSummary {
   brokenCount: number;
   healthScore: number; // 0 - 100
   issues: SiteHealthAuditIssue[];
+  /**
+   * 待处理问题总数（提案 + 无提案 broken 占位）。issues 本身有返回上限，
+   * 超过时 issuesTruncated=true——截断必须显式可见，不能让运营以为
+   * 「列表里看到的就是全部」。
+   */
+  issuesTotal?: number;
+  issuesTruncated?: boolean;
 }
 
 /* ------------------------------------------------------------------ *

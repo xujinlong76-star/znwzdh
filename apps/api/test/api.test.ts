@@ -1683,7 +1683,12 @@ describe("次世代架构配方、选型对比与确定性 Favicon 端点", () =
     const json = res.json();
     expect(json.ok).toBe(true);
     expect(json.report).toBeTruthy();
-    expect(json.report.waybackFallbackUrl).toContain("web.archive.org");
+    // P1-2 线C 新行为（断言按新行为改写，旧断言已删除）：heal 不再现算通配
+    // wayback URL——新建站点是 active（未 broken），报告如实标 recovered，
+    // waybackFallbackUrl 为空串；真快照形态由 healing-proposals.test.ts 覆盖。
+    expect(json.report.waybackFallbackUrl).toBe("");
+    expect(json.report.recovered).toBe(true);
+    expect(json.proposal).toBeNull();
     expect(typeof json.report.recommendedAction).toBe("string");
 
     const nonExist = await app.inject({ method: "POST", url: "/api/sites/no-such-site/heal" });

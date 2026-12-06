@@ -54,6 +54,7 @@ import * as llmPriceRepo from "./repository/llm-prices.ts";
 import * as llmQuotaRepo from "./repository/llm-quota.ts";
 import * as navVersionRepo from "./repository/nav-version.ts";
 import * as healthRepo from "./repository/health.ts";
+import * as healingProposalsRepo from "./repository/healing-proposals.ts";
 import * as popularityRepo from "./repository/popularity.ts";
 import * as categorySortRepo from "./repository/category-sort.ts";
 import * as categoryAlignRepo from "./repository/category-align.ts";
@@ -967,6 +968,58 @@ async savedPluginEmbeddings(filter?: {
   /** 某站点持久连续失败计数（sites.consecutive_failures，事实源） */
   async getConsecutiveFailures(siteId: string): Promise<number> {
     return healthRepo.getSiteConsecutiveFailures(this, siteId);
+  }
+
+  /** 不健康站点分页清单（broken + 连续失败中；读持久计数，常数批查询） */
+  async listUnhealthySites(filter: { limit?: number; offset?: number } = {}): Promise<healthRepo.UnhealthySiteRow[]> {
+    return healthRepo.listUnhealthySites(this, filter);
+  }
+
+  /** 不健康站点总数（与 listUnhealthySites 同一口径） */
+  async countUnhealthySites(): Promise<number> {
+    return healthRepo.countUnhealthySites(this);
+  }
+
+  /** 健康总览基数：存活总数 / active / broken / 最近巡检时间（单条聚合） */
+  async siteHealthTotals(): Promise<{ totalLive: number; activeCount: number; brokenCount: number; lastPatrolAt: number | null }> {
+    return healthRepo.siteHealthTotals(this);
+  }
+
+  /* ------------------------- 死链修复提案 ------------------------- */
+
+  /** 写入/刷新某站的活跃修复提案（每站至多一条 pending） */
+  async upsertHealingProposal(input: Parameters<typeof healingProposalsRepo.upsertHealingProposal>[1]): Promise<healingProposalsRepo.HealingProposal> {
+    return healingProposalsRepo.upsertHealingProposal(this, input);
+  }
+
+  /** 某站的活跃（pending）修复提案 */
+  async getActiveHealingProposal(siteId: string): Promise<healingProposalsRepo.HealingProposal | null> {
+    return healingProposalsRepo.getActiveHealingProposal(this, siteId);
+  }
+
+  /** 按 id 取修复提案 */
+  async getHealingProposal(id: string): Promise<healingProposalsRepo.HealingProposal | null> {
+    return healingProposalsRepo.getHealingProposal(this, id);
+  }
+
+  /** 按状态分页列修复提案（带总数） */
+  async listHealingProposals(filter: { status?: healingProposalsRepo.HealingProposalStatus; limit?: number; offset?: number } = {}): Promise<{ items: healingProposalsRepo.HealingProposal[]; total: number }> {
+    return healingProposalsRepo.listHealingProposals(this, filter);
+  }
+
+  /** 裁决修复提案（pending → adopted/dismissed/expired） */
+  async resolveHealingProposal(input: Parameters<typeof healingProposalsRepo.resolveHealingProposal>[1]): Promise<healingProposalsRepo.HealingProposal | null> {
+    return healingProposalsRepo.resolveHealingProposal(this, input);
+  }
+
+  /** 站点恢复时把活跃提案置 expired */
+  async expireHealingProposalsForSite(siteId: string): Promise<number> {
+    return healingProposalsRepo.expireHealingProposalsForSite(this, siteId);
+  }
+
+  /** sweep 候选：broken 且无活跃提案、未被运营驳回同一 URL 的站点 */
+  async listBrokenSitesWithoutProposal(limit = 200): Promise<Array<{ id: string; url: string }>> {
+    return healingProposalsRepo.listBrokenSitesWithoutProposal(this, limit);
   }
 
   /* ------------------------------ LLM 用量 ------------------------------ */

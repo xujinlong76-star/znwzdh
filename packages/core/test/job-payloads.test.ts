@@ -64,6 +64,9 @@ describe("validateJobPayload", () => {
     expect(validateJobPayload("refetch_metadata", { siteId: "s", llm: "yes" }).ok).toBe(false);
     expect(validateJobPayload("site_self_healing", { siteId: "s" }).ok).toBe(true);
     expect(validateJobPayload("site_self_healing", {}).ok).toBe(false);
+    // P1-2 线C：每日 sweep 兜底形态（无 siteId 亦合法）；sweep=false 且无 siteId 仍拒绝
+    expect(validateJobPayload("site_self_healing", { sweep: true }).ok).toBe(true);
+    expect(validateJobPayload("site_self_healing", { sweep: false }).ok).toBe(false);
   });
 
   it("空对象任务：{} 通过，带字段拒绝", () => {

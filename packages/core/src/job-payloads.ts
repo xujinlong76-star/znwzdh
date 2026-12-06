@@ -45,9 +45,14 @@ export const JobPayloadSchemas = {
 
   site_self_healing: z
     .object({
-      siteId: SiteId,
+      siteId: SiteId.optional(),
+      // sweep=true 时不带 siteId：每日兜底扫 broken 且无活跃提案的站点逐站入队
+      sweep: z.boolean().optional(),
     })
-    .strict(),
+    .strict()
+    .refine((v) => Boolean(v.siteId) || v.sweep === true, {
+      message: "site_self_healing 需要 siteId 或 sweep=true",
+    }),
 
   token_audit: z
     .object({

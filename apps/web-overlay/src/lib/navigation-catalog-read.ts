@@ -46,7 +46,9 @@ import {
   NAVIGATION_DOC_PATH,
   NAVIGATION_INDEX_PATH,
 } from "@/lib/navigation-catalog-paths";
-import type { NavigationCategory, NavigationData, NavigationItem } from "@/types/navigation";
+import type { NavigationCategory, NavigationData, NavigationItem, NavigationSubItem } from "@/types/navigation";
+import { CATEGORY_REGISTRY_ROOT_SLUGS, registryId } from "@/lib/category-registry-snapshot";
+import baselineNavigation from "@/navsphere/content/navigation.json";
 
 export type NavigationReadMode = "shard" | "doc";
 
@@ -287,4 +289,120 @@ export async function loadNavigationCategoryById(
   const category = await readCategory(entry, index.sourceVersion);
   if (!category) return null;
   return { category, sourceVersion: index.sourceVersion };
+}
+
+/**
+ * 整包（navigation.json）直读：读本地策展事实源，不走中枢存储。
+ *
+ * navigation.json 是策展事实源（392 站）；分片是中枢库的派生投影。中枢库
+ * 由种子生成，种子只在建库时跑，权威树后加的根（如 2026-11-11 补进的
+ * short-drama）不会自动进库，分片索引也就没有它——侧边栏与首页目录会
+ * 一直缺这一根，直到有人重跑种子。本函数是那类「分片滞后」缺口的补读口，
+ * 不是常规读路径：常规仍走分片（见 repairCatalogWithDoc 的门控）。
+ *
+ * 为什么不走 getFileContent（中枢存储）：中枢存储里的 navigation.json
+ * 是中枢库的派生快照（实测 3.47MB，含全量 4,823 站重字段），与本地策展
+ * 文件（2.27MB，392 站）不是同一份——库里没有的分类，快照里也没有，
+ * 用它补缺口等于拿滞后的数据补滞后。本地文件是仓库里的策展源头，短剧
+ * 22 站全在里面；读它才是补缺口。
+ */
+export async function loadNavigationDoc(): Promise<NavigationData | null> {
+  const data = baselineNavigation as unknown as NavigationData;
+  if (!data || !Array.isArray(data.navigationItems)) return null;
+  return data;
+}
+
+/**
+ * 在整包里按 id 或 slug 找一级分类。
+ * ref 可能是 id（reg-short-drama）或 slug（short-drama）；duanju 是短剧的
+ * 旧别名（与 category-board 的 resolveCategoryAliasRef 同口径）。
+ */
+export function findDocCategoryByRef(doc: NavigationData, ref: string): NavigationItem | null {
+  const resolved = ref === "duanju" ? "short-drama" : ref;
+  const byId = (id: string): NavigationItem | null =>
+    doc.navigationItems.find((c) => c.id === id) ?? null;
+  return byId(ref) ?? byId(resolved) ?? byId(`reg-${resolved}`) ?? byId(`reg-${ref}`) ?? null;
+}
+
+/** 整包里一次定位的结果：根或叶 + 其父级根（叶时）。 */
+export interface DocCategoryHit {
+  /** 匹配到的分类节点（根为 NavigationItem，叶为 NavigationCategory） */
+  category: NavigationItem | NavigationCategory;
+  /** 父级根：叶时为其所属一级分类；根时为 null */
+  parent: NavigationItem | null;
+  /** 该分类直属的站点条目（根不含子叶的，叶即本叶的） */
+  items: NavigationSubItem[];
+  /** 该分类所属的一级根（含其全部子叶；叶页用来拼 siblings 与面包屑） */
+  root: NavigationItem;
+}
+
+/**
+ * 在整包里按 id 或 slug 找分类：先找一级，找不到再找子叶。
+ * 叶页也可能走整包回落（中枢里该叶只有 2 站、未达 5 站门槛，整包里有 8 站）：
+ * 根页链过来的子分类不能是个 404，否则根页的「包含子分类目录」就是死链。
+ */
+export function findDocCategoryHitByRef(doc: NavigationData, ref: string): DocCategoryHit | null {
+  const root = findDocCategoryByRef(doc, ref);
+  if (root) {
+    const items: NavigationSubItem[] = [
+      ...(root.items ?? []),
+      ...(root.subCategories ?? []).flatMap((s) => s.items ?? []),
+    ];
+    return { category: root, parent: null, items, root };
+  }
+  const resolved = ref === "duanju" ? "short-drama" : ref;
+  const ids = [ref, resolved, `reg-${resolved}`, `reg-${ref}`];
+  for (const top of doc.navigationItems) {
+    for (const sub of top.subCategories ?? []) {
+      if (sub.enabled === false) continue;
+      if (ids.includes(sub.id)) {
+        return { category: sub, parent: top, items: [...(sub.items ?? [])], root: top };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * 分片缺根修复：把整包里有、分片里缺的一级分类补回拼装结果。
+ *
+ * 只在分片确实缺某个权威树根时才读整包——分片齐备时不碰整包（U-36 的
+ * 「分片齐备不碰整包」测试仍成立）。门控用权威树根（静态表，无 I/O）：
+ * 根表取自 lib/category-registry-snapshot（core 的快照）：web 运行时不得
+ * import @navhub/core——生产镜像里没有 packages/core，直接 import 会让
+ * docker build 报 Module not found（2026-11-30 C 线实测）。
+ * 只要任一根的 reg-<slug> 不在拼装结果里，就认为分片滞后，读整包补齐。
+ * 合入后中枢重跑种子、分片补上该根，门控自然关闭，不再读整包。
+ * 只补一级分类（不改已拼好的分片内容、不动条数校验——校验在拼装时已过）。
+ */
+export async function repairCatalogWithDoc(
+  load: NavigationCatalogLoad,
+): Promise<NavigationCatalogLoad> {
+  if (load.mode !== "shard" || load.degraded) return load;
+  const present = new Set(load.data.navigationItems.map((c) => c.id));
+  const missingRoots = CATEGORY_REGISTRY_ROOT_SLUGS.filter((slug) => !present.has(registryId(slug)));
+  if (missingRoots.length === 0) return load;
+  const doc = await loadNavigationDoc();
+  if (!doc) return load;
+  const merged = [...load.data.navigationItems];
+  let added = 0;
+  for (const cat of doc.navigationItems) {
+    if (!present.has(cat.id)) {
+      merged.push(cat);
+      present.add(cat.id);
+      added++;
+    }
+  }
+  if (added === 0) return load;
+  console.info(
+    `[navigation-read] 分片缺 ${missingRoots.length} 个权威树根，整包补回 ${added} 个一级分类：` +
+      merged
+        .slice(-added)
+        .map((c) => c.id)
+        .join("、"),
+  );
+  return {
+    ...load,
+    data: { ...load.data, navigationItems: merged },
+  };
 }

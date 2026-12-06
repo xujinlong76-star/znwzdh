@@ -9,7 +9,7 @@ export async function updateSiteHealth(repo: Repository, siteId: string, health:
     redirectTo: string | null
     error: string | null
     /** 失败时是否把 status 置为 broken */
-    markBroken?: boolean
+    markBroken?: boolean | undefined
     currentStatus?: string
   }): Promise<void> {
   const now = Date.now();

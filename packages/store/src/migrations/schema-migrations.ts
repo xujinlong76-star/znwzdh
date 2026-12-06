@@ -9,7 +9,7 @@
  */
 
 import { createHash } from "node:crypto";
-import type { Db } from "../driver.ts";
+import type { Db, DbRow } from "../driver.ts";
 import {
   migrateColumns,
   dedupeUserEmails,
@@ -53,7 +53,7 @@ export interface RegisteredMigration {
   version: string;
   name: string;
   up: (db: Db) => Promise<void>;
-  checksum?: string;
+  checksum?: string | undefined;
 }
 
 /** 计算迁移定义的稳定指纹 */
@@ -121,12 +121,12 @@ export async function getAppliedMigrations(db: Db): Promise<Set<string>> {
 
   if (db.dialect === "pg" && db.pg) {
     const res = await db.pg.query("SELECT version FROM _schema_migrations ORDER BY version ASC");
-    for (const row of res.rows as any[]) {
+    for (const row of res.rows as DbRow[]) {
       if (row.version) set.add(String(row.version));
     }
   } else if (db.sqlite) {
     try {
-      const rows = db.sqlite.prepare("SELECT version FROM _schema_migrations ORDER BY version ASC").all() as any[];
+      const rows = db.sqlite.prepare("SELECT version FROM _schema_migrations ORDER BY version ASC").all() as DbRow[];
       for (const row of rows) {
         if (row.version) set.add(String(row.version));
       }
@@ -143,7 +143,7 @@ export async function getAppliedMigrations(db: Db): Promise<Set<string>> {
  */
 export async function recordMigration(
   db: Db,
-  record: { version: string; name: string; checksum?: string }
+  record: { version: string; name: string; checksum?: string | undefined }
 ): Promise<void> {
   const appliedAt = Date.now();
   const checksum = record.checksum ?? computeMigrationChecksum(record.name, record.version);
@@ -179,7 +179,7 @@ export async function getMigrationLedger(db: Db): Promise<MigrationRecord[]> {
     const res = await db.pg.query(
       "SELECT version, name, applied_at, checksum FROM _schema_migrations ORDER BY version ASC"
     );
-    return (res.rows as any[]).map((r) => ({
+    return (res.rows as DbRow[]).map((r) => ({
       version: String(r.version),
       name: String(r.name),
       applied_at: Number(r.applied_at),
@@ -188,7 +188,7 @@ export async function getMigrationLedger(db: Db): Promise<MigrationRecord[]> {
   } else if (db.sqlite) {
     const rows = db.sqlite
       .prepare("SELECT version, name, applied_at, checksum FROM _schema_migrations ORDER BY version ASC")
-      .all() as any[];
+      .all() as DbRow[];
     return rows.map((r) => ({
       version: String(r.version),
       name: String(r.name),

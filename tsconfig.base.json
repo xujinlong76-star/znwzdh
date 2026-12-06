@@ -6,7 +6,14 @@
     "moduleResolution": "Bundler",
     "strict": true,
     "noUncheckedIndexedAccess": true,
-    "exactOptionalPropertyTypes": false,
+    // strict 家族推进（类型棘轮 2026-12-04，见 docs/TYPE-RATCHET-2026-12-04.md）：
+    // exactOptionalPropertyTypes 五包（core/ai/mcp/store/api）已逐包真修复后统一开启；
+    // noImplicitOverride / noFallthroughCasesInSwitch / noUncheckedSideEffectImports
+    // 五包量测 0 错，一次性锁定防回潮。
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,

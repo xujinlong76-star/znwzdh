@@ -1,4 +1,5 @@
 import type { Repository } from "../repository.ts";
+import type { DbRow } from "../driver.ts";
 import { randomUUID } from "node:crypto";
 import { containsLike } from "../sql-like.ts";
 import {
@@ -18,6 +19,7 @@ import type {
   SiteKnowledgeGraph,
   MatchedSiteRelation,
   SiteInput,
+  SitePatch,
   SiteRadarRecord,
 } from "./records.ts";
 import {
@@ -96,8 +98,10 @@ export function siteKeysetValues(site: Site): [number, number, number, string] {
  * @param filter 过滤与分页条件
  * @returns 未删除的站点列表
  */
-export async function listSites(repo: Repository, filter: { categoryId?: string; status?: SiteStatus; excludeStatuses?: SiteStatus[]; limit?: number; offset?: number; source?: string; facets?: Record<string, string[]>; cursor?: string } = {}): Promise<Site[]> {
   // Keyset 游标（M12）：传了 cursor 就走 WHERE (popularity_score,sort,trend_score,id) 的全序谓词
+export async function listSites(repo: Repository, filter: { categoryId?: string | undefined; status?: SiteStatus | undefined; excludeStatuses?: SiteStatus[] | undefined; limit?: number | undefined; offset?: number | undefined; source?: string | undefined; facets?: Record<string, string[]> | undefined; cursor?: string | undefined} = {}): Promise<Site[]> {
+  // Keyset 游标（M12）：传了 cursor 就走 WHERE (sort,weight,trend_score,id) > (?,...)
+
   // 的谓词，不再用 OFFSET 扫过前面的页；offset 此时被忽略（两者混用语义不清）。
   // 无效游标抛 InvalidKeysetCursorError，由路由层映射成 400。
   const keysetValues = parseKeysetCursor(filter.cursor, SITE_KEYSET_KEYS.length);
@@ -226,7 +230,7 @@ export async function listSites(repo: Repository, filter: { categoryId?: string;
  * `facets: false` 是给快照的：快照投影里没有分面字段，而这一条聚合查询的代价
  * 与站点数成正比（见 hydrateSites 的说明）。
  */
-export async function listAllSites(repo: Repository, limit?: number, options: { facets?: boolean } = {}): Promise<Site[]> {
+export async function listAllSites(repo: Repository, limit?: number | undefined, options: { facets?: boolean | undefined} = {}): Promise<Site[]> {
   const rows = await repo.raw(
     SELECT_SITES_BASE_SQL +
       " WHERE s.deleted_at IS NULL ORDER BY s.popularity_score DESC, s.sort ASC, s.trend_score DESC, s.id ASC" +
@@ -500,8 +504,8 @@ async function aggregateBySiteId(
  */
 export async function hydrateSites(
   repo: Repository,
-  rows: Array<Record<string, any>>,
-  options: { facets?: boolean } = {},
+  rows: DbRow[],
+  options: { facets?: boolean | undefined} = {},
 ): Promise<Site[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((r) => String(r.id));
@@ -832,7 +836,7 @@ export async function insertSitesBulk(
      * 看不出任何异常（时间列全都一样，像是同一天批量导入的）。
      * 这里显式接住，由调用方决定是否沿用原值。
      */
-    createdAt?: number;
+    createdAt?: number | undefined;
   }>,
   options: {
     /**
@@ -982,7 +986,8 @@ export async function insertSitesBulk(
 }
 
 /** 更新站点：事务内先读后写（防丢失更新）；改 URL 时重跑去重守卫并同步 url_key，找不到返回 null。 */
-export async function updateSite(repo: Repository, id: string, patch: Partial<SiteInput>): Promise<Site | null> {
+export async function updateSite(repo: Repository, id: string, patch: SitePatch): Promise<Site | null> {
+
   return repo.withTransaction(async () => {
   // 读取放进事务内：事务外读 + 事务内写会让并发两次 PATCH 基于同一旧快照，
   // 后写者覆盖先写者（丢失更新）。
@@ -1017,7 +1022,7 @@ export async function updateSite(repo: Repository, id: string, patch: Partial<Si
   if (patch.featured !== undefined) assign("featured", patch.featured ? 1 : 0);
   if (patch.source !== undefined) assign("source", patch.source);
   if (patch.metadata !== undefined || patch.actions !== undefined || patch.relations !== undefined || patch.liveMetrics !== undefined || patch.workspaces !== undefined) {
-    const mergedMeta: Record<string, any> = {
+    const mergedMeta: DbRow = {
       actions: patch.actions !== undefined ? patch.actions : existing.actions,
       relations: patch.relations !== undefined ? patch.relations : existing.relations,
       liveMetrics: patch.liveMetrics !== undefined ? patch.liveMetrics : existing.liveMetrics,
@@ -1636,7 +1641,7 @@ export async function filterSiteIdsByFacets(
 /** 分面取值汇总（各分面下取值及其站点数），可按类目 / 标签过滤。 */
 export async function listFacetsSummary(
   repo: Repository,
-  filter: { categoryId?: string; tag?: string } = {},
+  filter: { categoryId?: string | undefined; tag?: string | undefined } = {},
 ): Promise<FacetGroupSummary[]> {
   const wheres = ["s.deleted_at IS NULL"];
   const params: unknown[] = [];

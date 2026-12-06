@@ -68,7 +68,7 @@ export interface FetchGuardOptions {
    * 从「任意公网 URL」压到「几个确定域名」——这也是 CodeQL 静态数据流
    * 唯一能彻底消除污点告警的形态。
    */
-  allowedHosts?: readonly string[];
+  allowedHosts?: readonly string[] | undefined;
   /**
    * 可注入的 DNS 解析器（B 方案：健康巡检专用）。
    * 传入时 resolveAndCheck 用它解析域名，不用系统解析器；不传时保持系统解析器。
@@ -860,15 +860,15 @@ const MAX_REQUEST_BODY_BYTES = 256 * 1024;
 
 export interface GuardedFetchRequest {
   /** HTTP 方法，默认 GET；仅允许 GET/HEAD/POST/PUT/PATCH/DELETE。 */
-  method?: string;
+  method?: string | undefined;
   /** 请求头。Host/Content-Length/Connection 等逐跳头会被丢弃。 */
   headers?: Record<string, string>;
   /** 请求体，仅支持字符串或 URLSearchParams；GET/HEAD 不得携带。 */
-  body?: string | URLSearchParams;
+  body?: string | URLSearchParams | undefined;
   /** 未显式提供 Accept 时的默认值。 */
   accept?: string;
   /** 外部传入的取消信号（如任务队列超时或主动中止） */
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
 }
 
 // 归一化并校验请求方法：只允许 GET/HEAD/POST/PUT/PATCH/DELETE。
@@ -1221,7 +1221,7 @@ export interface SafeFetchResult {
 }
 
 export interface SafeFetchOptions extends Partial<FetchGuardOptions> {
-  method?: string;
+  method?: string | undefined;
   headers?: Record<string, string>;
   body?: string | URLSearchParams | undefined;
   /**
@@ -1232,7 +1232,7 @@ export interface SafeFetchOptions extends Partial<FetchGuardOptions> {
   /** 达到 maxBytes 时返回截断结果而非抛 body_too_large；默认抛错。 */
   truncateOnLimit?: boolean;
   /** 外部取消信号。 */
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
 }
 
 /**
@@ -1424,7 +1424,7 @@ function rawStreamRequest(args: {
   hostname: string;
   timeoutMs: number;
   maxBytes: number;
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
 }): Promise<Response> {
   const { url, method, headers, body, pinnedIp, hostname, timeoutMs, maxBytes, signal } = args;
   const isHttps = url.protocol === "https:";
@@ -1715,7 +1715,7 @@ function rawRequest(args: {
   hostname: string;
   timeoutMs: number;
   maxBytes: number;
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
   truncateOnLimit: boolean;
 }): Promise<RawResponse> {
   const { url, method, headers, body, pinnedIp, hostname, timeoutMs, maxBytes, signal, truncateOnLimit } = args;

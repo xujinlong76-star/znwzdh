@@ -143,7 +143,7 @@ function rowsFromDocument(doc: unknown): VideoItemRow[] {
 // 按分类 / 平台 / 健康状态过滤视频行（空过滤条件不过滤）
 function filterRows(
   rows: VideoItemRow[],
-  filter: { categoryId?: string; platform?: string; healthStatus?: string },
+  filter: { categoryId?: string | undefined; platform?: string | undefined; healthStatus?: string | undefined },
 ): VideoItemRow[] {
   return rows.filter(
     (r) =>

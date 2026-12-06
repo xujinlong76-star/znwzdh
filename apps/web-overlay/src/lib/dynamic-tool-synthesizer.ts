@@ -38,10 +38,11 @@ export interface GuardOptions {
 export interface RestParameterSpec {
   name: string;
   type: 'string' | 'number' | 'boolean';
-  description?: string;
-  required?: boolean;
+  // OpenAPI 参数描述可缺失，生产侧透传 undefined，类型如实带 | undefined。
+  description?: string | undefined;
+  required?: boolean | undefined;
   in: 'query' | 'path' | 'body' | 'header';
-  default?: string | number | boolean;
+  default?: string | number | boolean | undefined;
 }
 
 /**
@@ -62,17 +63,17 @@ export interface RestEndpointSpec {
   description: string;
   url: string; // 支持模板变量，如 "https://api.example.com/items/{id}"
   method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
-  headers?: Record<string, string>;
-  parameters?: RestParameterSpec[];
-  bodyType?: 'json' | 'form';
+  headers?: Record<string, string> | undefined;
+  parameters?: RestParameterSpec[] | undefined;
+  bodyType?: 'json' | 'form' | undefined;
 }
 
 export interface SiteActionSpec {
   siteId: string;
   siteName: string;
-  searchUrlTemplate?: string; // 如 "https://github.com/search?q={query}"
-  apiEndpoint?: string;
-  category?: string;
+  searchUrlTemplate?: string | undefined; // 如 "https://github.com/search?q={query}"
+  apiEndpoint?: string | undefined;
+  category?: string | undefined;
 }
 
 /**
@@ -266,8 +267,10 @@ export function createGuardedApiExecutor(options: GuardOptions = {}) {
           signal: controller.signal,
         };
         if (currentMethod === 'GET' || currentMethod === 'HEAD') {
-          requestInit.body = undefined;
-        } else {
+          // GET/HEAD 不得带 body：删键而非赋 undefined（exactOptional 下赋 undefined 不合法，
+          // fetch 对「无 body 键」与「body: undefined」行为一致）。
+          delete requestInit.body;
+        } else if (currentBody !== undefined) {
           requestInit.body = currentBody;
         }
         const response = await fetchImpl(currentUrl, requestInit);
@@ -377,7 +380,8 @@ export function synthesizeRestTool(
     inputSchema: {
       type: 'object',
       properties,
-      required: required.length > 0 ? required : undefined,
+      // 无必填参数时省略 required 键（JSON Schema 口径：缺省即无必填）。
+      ...(required.length > 0 ? { required } : {}),
     },
   };
 

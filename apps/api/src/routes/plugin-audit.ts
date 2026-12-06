@@ -267,12 +267,12 @@ function createGuardedProber(): UrlProber {
  */
 interface UrlEvidence {
   source: "live-probe" | "client-claimed"
-  status?: number
-  failureKind?: ProbeFailureKind
-  error?: string
+  status?: number | undefined
+  failureKind?: ProbeFailureKind | undefined
+  error?: string | undefined
   latencyMs?: number
   /** 疑似停放/软404 的具体判据（来自 auditPageHealth） */
-  note?: string
+  note?: string | undefined
 }
 
 /** 由证据推导诊断；无实测证据时明确返回 UNVERIFIED，而不是硬编码 404 */
@@ -314,8 +314,8 @@ function parseLlmJsonOutput(raw: string): {
       title: string
       url: string
       reason: string
-      tag?: string
-      qualityScore?: number
+      tag?: string | undefined
+      qualityScore?: number | undefined
     }>
   }>
 } | null {
@@ -1337,10 +1337,10 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
             oldUrl: string
             newUrl: string
             newTitle: string
-            tag?: string
-            qualityScore?: number
-            verified?: boolean
-            confidence?: CandidateConfidence
+            tag?: string | undefined
+            qualityScore?: number | undefined
+            verified?: boolean | undefined
+            confidence?: CandidateConfidence | undefined
           }
         >()
         const toRemove = new Set<string>()
@@ -1656,7 +1656,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
         })
 
         const parsed = parseLlmJsonOutput(response.content)
-        const llmMap = new Map<string, Array<{ title: string; url: string; reason: string; tag?: string; qualityScore?: number }>>()
+        const llmMap = new Map<string, Array<{ title: string; url: string; reason: string; tag?: string | undefined; qualityScore?: number | undefined}>>()
         if (parsed?.replacements && Array.isArray(parsed.replacements)) {
           for (const item of parsed.replacements) {
             if (item && item.brokenUrl && Array.isArray(item.alternatives)) {

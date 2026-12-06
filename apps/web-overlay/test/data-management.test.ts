@@ -110,7 +110,7 @@ describe('灌入判定 seedStatus', () => {
 })
 
 describe('基线数字钉住仓库事实源', () => {
-  it('站点基线 = navigation.json 实测（18 一级 / 109 二级 / 1635 站）', () => {
+  it('站点基线 = navigation.json 实测（18 一级 / 109 二级 / 1636 站）', () => {
     const nav = overlayJson('src/navsphere/content/navigation.json') as {
       navigationItems: Array<{ subCategories?: unknown[] }>
     }
@@ -125,10 +125,10 @@ describe('基线数字钉住仓库事实源', () => {
     // 2026-11-29 P1 清洗切片 3 新增 5 个二级：reg-ai-video-editing(AI 视频剪辑与编辑)、reg-ai-image-editing(AI 图像编辑)、
     // reg-online-design-tools(在线设计与图片工具)、reg-professional-design-software(专业设计软件)、reg-web-novels-reading(网络小说与阅读)，二级 53→58
     // 2026-12-02 分类知名度排名数据入库：激活 4 根（游戏电竞/金融财经/职业招聘/内容创作），
-    // 新增 1246 站、下线 4 站，一级 14→18、二级 57→109、站点 393→1635
+    // 新增 1246 站、下线 4 站，一级 14→18、二级 57→109、站点 393→1636
     expect(subs).toBe(109)
-    expect(sites).toBe(1635)
-    expect(BASELINE_SITES).toBe(1635)
+    expect(sites).toBe(1636)
+    expect(BASELINE_SITES).toBe(1636)
   })
 
   it('视频基线 = videos.json 实测 2265 条', () => {

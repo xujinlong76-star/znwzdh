@@ -269,7 +269,7 @@ describe("generate-gatus-config：产物不入库（§5）", () => {
 });
 
 describe("generate-gatus-config：真实导航 JSON（只读断言）", () => {
-  it("1635 站全量生成通过，报告数字与实测一致", () => {
+  it("1636 站全量生成通过，报告数字与实测一致", () => {
     const root = mkdtempSync(join(tmpdir(), "navhub-gatus-real-"));
     try {
       const output = join(root, "gatus-config.yaml");
@@ -282,12 +282,12 @@ describe("generate-gatus-config：真实导航 JSON（只读断言）", () => {
       ]);
       expect(code, out).toBe(0);
       const report = JSON.parse(out);
-      expect(report.total).toBe(1635);
+      expect(report.total).toBe(1636);
       expect(report.https).toBe(1631);
       expect(report.http).toBe(4);
       expect(report.groups).toBe(18);
       expect(report.withCertificateCondition).toBe(1631);
-      expect(report.withDomainCondition).toBe(1635);
+      expect(report.withDomainCondition).toBe(1636);
       expect(report.loose).toBe(0);
       expect(report.slow).toBe(0);
       // 2026-12-02 数据入库后同组重名 4 处（Seko/Seedance/Cline/书生大模型，均为真实不同站点），按生成器规则加域名后缀
@@ -316,9 +316,9 @@ describe("generate-gatus-config：真实导航 JSON（只读断言）", () => {
       ]);
       expect(code, out).toBe(0);
       const parsed = parseWithPyYaml(readFileSync(output, "utf8"));
-      expect(parsed.endpoints).toHaveLength(1635);
+      expect(parsed.endpoints).toHaveLength(1636);
       const names = new Set(parsed.endpoints.map((e: any) => `${e.group}\0${e.name}`));
-      expect(names.size).toBe(1635);
+      expect(names.size).toBe(1636);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

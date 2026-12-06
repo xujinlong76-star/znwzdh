@@ -19,6 +19,7 @@ import {
   buildCalendarSnapshot,
   buildDramaCalendarView,
   DRAMA_CALENDAR_SNAPSHOT_KEY,
+  dramaSeriesKey,
   parseYuyueList,
   type DramaCalendarSnapshot,
   type YuyueEntry,
@@ -101,14 +102,21 @@ describe("parseYuyueList", () => {
     expect(parseYuyueList(html, NOW)).toHaveLength(1);
   });
 
-  it("年份规则：只落后 1 个月算当年（过期），落后更多算次年", () => {
+  // R7 改写（2026-11-30，短剧重构 P0-2/P0-4）：resolveYear 改为滑动窗口规则后，
+  // “落后恰好 2 个月”从次年改判当年（超期转 delayed，不伪装成明年远期）；
+  // 与构建时清洗 adaptDramas.ts 的 parseScheduleTime 同口径（REPORT.md 裁决 4）。
+  // 旧断言只覆盖落后 1 个月（10 月→当年）与落后 9 个月（2 月→次年），
+  // 新增落后 2 个月（9 月→2026-09-05）锚定新边界；旧两条断言原值保留。
+  it("年份规则（滑动窗口）：落后 1~2 个月算当年（过期），落后超 2 个月算次年", () => {
     const html = yuyueHtml([
       card("上月剧", "预告 / 10万人预约 / 预计10月5日上线"),
+      card("两月前剧", "预告 / 10万人预约 / 预计9月5日上线"),
       card("明年剧", "预告 / 10万人预约 / 预计2月5日上线"),
     ]);
     const entries = parseYuyueList(html, NOW);
     expect(entries[0]?.premiereDate).toBe("2026-10-05");
-    expect(entries[1]?.premiereDate).toBe("2027-02-05");
+    expect(entries[1]?.premiereDate).toBe("2026-09-05");
+    expect(entries[2]?.premiereDate).toBe("2027-02-05");
   });
 
   it("空页面返回空数组", () => {
@@ -190,6 +198,58 @@ describe("buildCalendarSnapshot", () => {
     );
     expect(next.changes).toEqual([]);
   });
+
+  it("dropped 去重（P0-4）：同名多轮累积只留最新一条，旧快照里的重复也被压掉", () => {
+    const prev: DramaCalendarSnapshot = {
+      version: 1,
+      source: "soduanju-yuyue",
+      sourceUrl: YUYUE_URL,
+      sourceName: "搜短剧预约榜",
+      fetchedAt: NOW - 86_400_000,
+      sourceDateModified: null,
+      entries: [
+        entry("别叫姐姐2", "预计12月8日上线", "2026-12-08", 12, 8, "day"),
+        entry("留榜剧", "预计11月20日上线", "2026-11-20", 11, 20, "day"),
+      ],
+      changes: [],
+      dropped: [
+        { title: "别叫姐姐2", lastLabel: "旧", lastDate: null, at: NOW - 2 * 86_400_000 },
+        { title: "别叫姐姐2", lastLabel: "更旧", lastDate: null, at: NOW - 3 * 86_400_000 },
+      ],
+      lastError: null,
+      lastOkAt: NOW - 86_400_000,
+    };
+    const next = buildCalendarSnapshot(
+      prev,
+      [entry("留榜剧", "预计11月20日上线", "2026-11-20", 11, 20, "day")],
+      NOW,
+      null,
+    );
+    expect(next.dropped).toHaveLength(1);
+    expect(next.dropped[0]).toMatchObject({
+      title: "别叫姐姐2",
+      lastDate: "2026-12-08",
+    });
+  });
+});
+
+describe("dramaSeriesKey", () => {
+  it("与构建时清洗同口径：数字季与中文季写法认作同一剧", () => {
+    expect(dramaSeriesKey("风水之王2")).toBe(dramaSeriesKey("风水之王第二季"));
+    expect(dramaSeriesKey("风水之王2")).toBe("风水之王#S2");
+    expect(dramaSeriesKey("别叫姐姐2")).toBe(dramaSeriesKey("别叫姐姐第二季"));
+    expect(dramaSeriesKey("《风水之王》第二季")).toBe("风水之王#S2");
+  });
+
+  it("无季后缀为 S1；尾数 1 不升季", () => {
+    expect(dramaSeriesKey("王妈在顾家当保姆后全家只会搞笑了")).toBe(
+      "王妈在顾家当保姆后全家只会搞笑了#S1",
+    );
+    expect(dramaSeriesKey("某剧1")).toBe("某剧1#S1");
+    expect(dramaSeriesKey("王妈在顾家当保姆后全家只会搞笑了第二季")).not.toBe(
+      dramaSeriesKey("王妈在顾家当保姆后全家只会搞笑了"),
+    );
+  });
 });
 
 describe("buildDramaCalendarView", () => {
@@ -246,6 +306,76 @@ describe("buildDramaCalendarView", () => {
     const view = buildDramaCalendarView({ ...snapshot, lastError: "预约榜返回 HTTP 500" }, NOW);
     expect(view.status).toBe("stale");
     expect(view.days.find((d) => d.date === "2026-11-18")?.items).toHaveLength(1);
+  });
+});
+
+/**
+ * 刚开播治理（2026-11-30 短剧重构 P0-4，夹具取自 2026-11-30 live 快照实测值）。
+ * NOW2 = 2026-11-30 18:00 CST：远期上限为 2027-01（当前月 +2 个月）。
+ */
+describe("buildDramaCalendarView 刚开播治理", () => {
+  const NOW2 = Date.parse("2026-11-30T18:00:00+08:00");
+  const snapshot: DramaCalendarSnapshot = {
+    version: 1,
+    source: "soduanju-yuyue",
+    sourceUrl: YUYUE_URL,
+    sourceName: "搜短剧预约榜",
+    fetchedAt: NOW2,
+    sourceDateModified: "2026-11-29T14:26:33+08:00",
+    entries: [
+      entry("风水之王第二季", "预计12月1日上线", "2026-12-01", 12, 1, "day"),
+      { ...entry("王妈在顾家当保姆后全家只会搞笑了第二季", "预计10月上线", null, 10, null, "month"), year: 2026 },
+    ],
+    changes: [],
+    dropped: [
+      { title: "疯犬玫瑰", lastLabel: "预告 / 15.2万人预约 / 预计3月上线", lastDate: null, at: NOW2 },
+      { title: "暗夜错轨2", lastLabel: "40.2万人预约 / 预计6月上线", lastDate: null, at: NOW2 },
+      { title: "朱门春闺2", lastLabel: "预告 / 120.6万人预约 / 预计3月上线", lastDate: null, at: NOW2 },
+      { title: "别叫姐姐2", lastLabel: "预告 / 102.4万人预约 / 预计12月8日上线", lastDate: "2026-12-08", at: NOW2 },
+      { title: "别叫姐姐2", lastLabel: "预告 / 102万人预约 / 预计12月上线", lastDate: null, at: NOW2 - 86_400_000 },
+      { title: "咱家剑宗团宠小师妹真人版", lastLabel: "预告 / 51万人预约 / 预计12月上线", lastDate: null, at: NOW2 },
+      { title: "咱家剑宗团宠小师妹真人版", lastLabel: "预告 / 49.7万人预约 / 预计12月上线", lastDate: null, at: NOW2 - 86_400_000 },
+      { title: "风水之王2", lastLabel: "预告 / 325.8万人预约 / 预计12月1日上线", lastDate: "2026-12-01", at: NOW2 },
+      { title: "早春晴朗！", lastLabel: "预告 / 6.8万人预约 / 预计1月上线", lastDate: null, at: NOW2 },
+      { title: "诸神愚戏", lastLabel: "预告 / 6.5万人预约 / 即将上线", lastDate: null, at: NOW2 },
+      { title: "过期下榜剧", lastLabel: "预告 / 10万人预约 / 预计10月上线", lastDate: null, at: NOW2 },
+    ],
+    lastError: null,
+    lastOkAt: NOW2,
+  };
+
+  it("远期剧不进刚开播；重复只留最新一条；无月份的照常进", () => {
+    const view = buildDramaCalendarView(snapshot, NOW2);
+    const titles = view.recentlyDropped.map((d) => d.title);
+    expect(titles).not.toContain("疯犬玫瑰");
+    expect(titles).not.toContain("暗夜错轨2");
+    expect(titles).not.toContain("朱门春闺2");
+    expect(titles.filter((t) => t === "别叫姐姐2")).toHaveLength(1);
+    expect(titles.filter((t) => t === "咱家剑宗团宠小师妹真人版")).toHaveLength(1);
+    expect(titles).toContain("早春晴朗！");
+    expect(titles).toContain("诸神愚戏");
+  });
+
+  it("待播 vs 退榜冲突仲裁：风水之王2 以待播为准，记入 scheduleConflicts", () => {
+    const view = buildDramaCalendarView(snapshot, NOW2);
+    expect(view.recentlyDropped.map((d) => d.title)).not.toContain("风水之王2");
+    expect(view.scheduleConflicts).toHaveLength(1);
+    expect(view.scheduleConflicts[0]?.title).toBe("风水之王2");
+    expect(view.scheduleConflicts[0]?.resolution).toContain("风水之王第二季");
+    expect(view.scheduleConflicts[0]?.resolution).toContain("2026-12-01");
+    expect(view.days.find((d) => d.date === "2026-12-01")?.items.map((i) => i.title)).toEqual([
+      "风水之王第二季",
+    ]);
+  });
+
+  it("超期下榜转 delayed；月份待定超期组 status 为 delayed", () => {
+    const view = buildDramaCalendarView(snapshot, NOW2);
+    expect(view.recentlyDropped.map((d) => d.title)).not.toContain("过期下榜剧");
+    expect(view.delayed).toEqual([
+      { title: "过期下榜剧", expectedMonth: "2026-10", lastLabel: "预告 / 10万人预约 / 预计10月上线" },
+    ]);
+    expect(view.monthPending.find((g) => g.month === 10)?.overdue).toBe(true);
+    expect(view.monthPending.find((g) => g.month === 10)?.status).toBe("delayed");
   });
 });
 

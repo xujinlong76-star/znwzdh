@@ -17,13 +17,14 @@
  *   - 键过期 → 视作新操作；跨用户同键隔离；超长键 → 400。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
-import { signIdentity } from "../src/identity-signature.ts";
+import { signIdentityV3 } from "../src/identity-signature.ts";
 import {
   DEFAULT_IDEMPOTENCY_TTL_MS,
   MAX_IDEMPOTENCY_KEY_LENGTH,
@@ -79,9 +80,13 @@ function sitePack(name: string, version = "1.0.0") {
 }
 
 function signedHeaders(identity: string, extra: Record<string, string> = {}) {
+  const ts = Math.floor(Date.now() / 1000);
+  const nonce = randomBytes(16).toString("base64url");
   return {
     "x-navhub-anon-id": identity,
-    "x-navhub-identity-signature": signIdentity(SECRET, identity),
+    "x-navhub-anon-ts": String(ts),
+    "x-navhub-anon-nonce": nonce,
+    "x-navhub-anon-signature-v3": signIdentityV3(SECRET, identity, ts, nonce, "anon"),
     ...extra,
   };
 }

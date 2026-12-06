@@ -75,13 +75,16 @@ describe("links 工作流：YAML/TOML 语法与 §6.1 配置", () => {
     expect(text).toBe(
       "# lychee.toml（PR 门禁：只拦内部链接，外部一律不查）\n" +
         "offline = true\n" +
-        "include_fragments = true # 实际为 anchor-only（不带值默认）；站内文档锚点漂移是 PR 可修的\n" +
+        // lychee 0.24.2 要求 include_fragments 为字符串（"anchor-only"），
+        // 布尔 true 会配置解析失败（CI run 47312641887 实证：TOML parse
+        // error line 3 col 21）——按工具真实语法改写逐字期望（R7）。
+        "include_fragments = \"anchor-only\" # 站内文档锚点漂移是 PR 可修的（0.24.2 须字符串，布尔值会配置解析失败）\n" +
         "max_concurrency = 16\n" +
         "format = \"json\"\n",
     );
     const parsed = parseToml(text);
     expect(parsed.offline).toBe(true);
-    expect(parsed.include_fragments).toBe(true);
+    expect(parsed.include_fragments).toBe("anchor-only");
     expect(parsed.max_concurrency).toBe(16);
     expect(parsed.format).toBe("json");
   });

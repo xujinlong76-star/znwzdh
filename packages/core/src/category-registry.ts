@@ -172,7 +172,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
       // 2026-11-29 P1 清洗切片 3：在线设计与图片工具（4 站）、专业设计软件（1 站）为真实错类修正。
       // 注册标题取合规短名（「在线设计与图片工具」9 单位超 7 单位上限）；线上标题走 legacyTitles 继续解析。
       { slug: "online-design-tools", title: "在线设计工具", titleEn: "Online Design Tools", description: "浏览器端在线设计、修图、压缩、格式转换工具", legacyTitles: ["在线设计与图片工具"] },
-      { slug: "icons-and-typefaces", title: "图标与字体", titleEn: "Icons & Typefaces", description: "图标集、插图与中英文字体", legacyTitles: ["图标与插画素材", "图标字体与素材", "字体与排版", "UI 资源素材"] },
+      { slug: "icons-and-typefaces", title: "图标与字体", titleEn: "Icons & Typefaces", description: "图标集、插图与中英文字体", legacyTitles: ["图标与插画素材", "图标字体与素材", "字体与排版"] },
       { slug: "prototyping-and-collab", title: "原型与协作", titleEn: "Prototyping & Collab", description: "原型工具、设计令牌与交付联调", legacyTitles: ["原型与协作工具", "设计交付与联调"] },
       { slug: "color-palettes", title: "配色与色板", titleEn: "Color Palettes", description: "取色器、色板与对比度工具", legacyTitles: ["配色与色板工具"] },
       { slug: "inspiration-and-showcase", title: "灵感与作品集", titleEn: "Inspiration & Showcase", description: "作品社区、评审与求职作品集", legacyTitles: ["灵感社区与作品集", "设计求职与作品集平台", "在线设计", "在线工具合集"] },
@@ -335,7 +335,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     sort: 12,
     leaves: [
       { slug: "resume-tools", title: "简历工具", titleEn: "Resume Tools", description: "简历制作、模板与在线主页", legacyTitles: ["简历制作与在线工具"] },
-      { slug: "general-job-boards", title: "综合招聘", titleEn: "General Job Boards", description: "全行业招聘平台、求职服务与垂直岗位", legacyTitles: ["综合招聘平台", "教师招聘与教育人才", "行业垂直招聘平台", "求职招聘"] },
+      { slug: "general-job-boards", title: "综合招聘", titleEn: "General Job Boards", description: "全行业招聘平台、求职服务与垂直岗位", legacyTitles: ["综合招聘平台", "教师招聘与教育人才", "行业垂直招聘平台"] },
       { slug: "professional-networking", title: "职场社交", titleEn: "Professional Networking", description: "职业社交、人脉与行业社群", legacyTitles: ["职场社交与人脉拓展"] },
       { slug: "tech-hiring", title: "技术招聘", titleEn: "Tech Hiring", description: "研发岗位、大厂内推与开发者简历", legacyTitles: ["互联网与科技招聘", "互联网大厂与科技公司招聘", "开发者求职与简历"] },
       { slug: "executive-search", title: "猎头中高端", titleEn: "Executive Search", description: "猎头服务与中高端人才平台", legacyTitles: ["中高端人才与猎头服务"] },
@@ -361,7 +361,7 @@ export const CATEGORY_REGISTRY_ROOTS: readonly RegistryRootInput[] = [
     leaves: [
       // 2026-11-29 P1 清洗切片 3：网络小说与阅读（8 站，影音娱乐网络小说整组错类移入）。
       { slug: "web-novels-reading", title: "网络小说与阅读", titleEn: "Web Novels Reading", description: "网络小说阅读、投稿、连载平台" },
-      { slug: "long-video", title: "长视频", titleEn: "Long Video", description: "剧集、电影与综合视频平台", legacyTitles: ["长视频平台", "视频影音", "视频平台"] },
+      { slug: "long-video", title: "长视频", titleEn: "Long Video", description: "剧集、电影与综合视频平台", legacyTitles: ["长视频平台", "视频影音"] },
       { slug: "home-media-and-self-hosted", title: "影音与自建服务", titleEn: "Home Media & Self-Hosted", description: "自建影音服务器、媒体库与家庭流媒体服务", altLabels: ["家庭影音与自建服务", "家庭影音", "媒体服务器", "NAS 影音"] },
       { slug: "ratings-and-reviews", title: "影视评分", titleEn: "Ratings & Reviews", description: "评分榜单、片单与影视资料库", legacyTitles: ["影视资讯与评分"] },
       { slug: "music", title: "音乐", titleEn: "Music", description: "流媒体音乐、曲库与歌词", legacyTitles: ["在线音乐", "音乐音频"] },

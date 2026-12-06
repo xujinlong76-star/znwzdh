@@ -232,6 +232,23 @@ for (const rel of [
   // token 取自 NEXT_PUBLIC_GITHUB_TOKEN 且无任何校验，全仓零引用。首选删除；
   // 该文件只存在于上游底座、overlay 无同名文件，须进修剪清单否则每次 vendor 都会复活。
   "src/app/admin/navigation/components/IconUploader.tsx",
+  // 依赖清理（2026-12-03）：next-auth 类型残留与零引用 registry 组件/编辑器随
+  // 未用依赖一并修剪；三个 next-auth 孤儿文件不在此列（影子覆写处置，见上）。
+  "src/types/next-auth.d.ts",
+  "src/components/ui/json-editor.tsx",
+  "src/registry/new-york/ui/accordion.tsx",
+  "src/registry/new-york/ui/aspect-ratio.tsx",
+  "src/registry/new-york/ui/carousel.tsx",
+  "src/registry/new-york/ui/collapsible.tsx",
+  "src/registry/new-york/ui/context-menu.tsx",
+  "src/registry/new-york/ui/drawer.tsx",
+  "src/registry/new-york/ui/hover-card.tsx",
+  "src/registry/new-york/ui/menubar.tsx",
+  "src/registry/new-york/ui/navigation-menu.tsx",
+  "src/registry/new-york/ui/radio-group.tsx",
+  "src/registry/new-york/ui/resizable.tsx",
+  "src/registry/new-york/ui/slider.tsx",
+  "src/registry/new-york/ui/toggle-group.tsx",
 ]) {
   const p = join(TARGET, rel);
   if (existsSync(p)) rmSync(p, { recursive: true, force: true });

@@ -1039,7 +1039,9 @@ export class JobRunner {
       // releaseLock 对未持锁情形幂等返回；tick 的 finally 随后还会再调一次，
       // 条件释放保证不会误释放新持有者的租约。
       // 释放租约失败不应掩盖原始停机流程；租约 TTL 仍会兜底回收，tick finally 也会再次尝试。
-      await this.releaseLock().catch(() => {});
+      await this.releaseLock().catch(() => {
+        // 释放失败不掩盖停机流程：租约 TTL 兜底回收，tick finally 还会再试一次
+      });
     }
   }
 

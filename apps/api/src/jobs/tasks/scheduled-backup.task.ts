@@ -314,7 +314,9 @@ export async function runScheduledBackup(
       if (!listed) warnings.push("pg_restore 不可用，本份 PG 备份未做结构校验（integrity=unverified）");
     }
   } catch (err) {
-    await rm(tmpPath, { force: true }).catch(() => undefined);
+    await rm(tmpPath, { force: true }).catch(() => {
+      // 临时文件清理失败不掩盖原始备份错误：随后照常 throw err，残留由过期清理兜底
+    });
     throw err;
   }
 
@@ -357,9 +359,14 @@ export async function runScheduledBackup(
   // 过期残留 .tmp（崩溃遗留）：超过 24h 才清，不碰在途写入
   for (const name of await readdir(dir).catch(() => [] as string[])) {
     if (!name.endsWith(".tmp")) continue;
-    const st = await stat(join(dir, name)).catch(() => null);
+    const st = await stat(join(dir, name)).catch(() => {
+      // 单个残留 stat 失败按不存在处理：跳过它，不中断其余残留清理
+      return null;
+    });
     if (st && now - st.mtimeMs > STALE_TMP_MS) {
-      await rm(join(dir, name), { force: true }).catch(() => undefined);
+      await rm(join(dir, name), { force: true }).catch(() => {
+        // 单个残留删除失败不中断整轮清理：下轮过期清理会再处理
+      });
     }
   }
 

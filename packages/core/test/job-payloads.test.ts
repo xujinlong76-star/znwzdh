@@ -26,6 +26,7 @@ describe("validateJobPayload", () => {
       "recompute_rank",
       "refetch_metadata",
       "reindex",
+      "scheduled_backup",
       "screenshot_capture",
       "site_self_healing",
       "taxonomy_audit",

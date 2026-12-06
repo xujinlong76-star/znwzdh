@@ -92,8 +92,14 @@ function healthSummary(
 export async function resolveSiteDecision(ctx: AppContext, site: Site): Promise<SiteDecision> {
   const [facets, rank, favoritesCount, checks] = await Promise.all([
     ctx.repo.getSiteFacets(site.id).catch(() => ({}) as Record<string, string[]>),
-    ctx.repo.categoryRankOf(site).catch(() => null),
-    ctx.repo.favoriteCountOf(site.id).catch(() => 0),
+    ctx.repo.categoryRankOf(site).catch(() => {
+      // 名次信号读取失败按无名次降级：单项信号不拖垮整站决策
+      return null;
+    }),
+    ctx.repo.favoriteCountOf(site.id).catch(() => {
+      // 收藏数信号读取失败按 0 降级：单项信号不拖垮整站决策
+      return 0;
+    }),
     ctx.repo.recentHealthChecks(site.id, 30).catch(() => []),
   ]);
 

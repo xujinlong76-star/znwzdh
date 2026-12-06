@@ -311,9 +311,10 @@ export async function enrichUrl(rawUrl: string, options: EnrichOptions = {}): Pr
   const llm = { ...DEFAULT_LLM, ...options.llm };
   // 本地 Ollama 等网关允许空密钥；是否放行内网由 allowPrivateNetwork 显式声明
   const llmReady = (c: LlmConfig) => Boolean(c.apiKey) || c.allowPrivateNetwork === true;
-  const canUseLlm = !options.heuristicOnly && llmReady(llm);
+  const canUseLlm = !options.heuristicOnly && (llmReady(llm) || (llm.fallbacks || []).some(llmReady));
 
   if (canUseLlm) {
+    // 当前调用方的 llmCall 可能只包装单个 provider；备用池仍由这里逐家轮换。
     const configsToTry = [llm, ...(llm.fallbacks || [])].filter(llmReady);
     for (const activeLlm of configsToTry) {
       const payload = await tryLlm(
@@ -545,7 +546,14 @@ async function tryLlm(
         // 这次调用其实没思考，记成 llm.thinking 会把后台的思考调用数虚增。
         thinking: result.thinkingApplied === true,
       });
-      const parsed = EnrichmentSchema.safeParse(JSON.parse(stripCodeFence(result.content)));
+      let parsedJson: unknown;
+      try {
+        parsedJson = JSON.parse(stripCodeFence(result.content));
+      } catch {
+        warnings.push("LLM 输出未通过 schema 校验（第 " + attempt + " 次）");
+        continue;
+      }
+      const parsed = EnrichmentSchema.safeParse(parsedJson);
       if (!parsed.success) {
         warnings.push("LLM 输出未通过 schema 校验（第 " + attempt + " 次）");
         continue;

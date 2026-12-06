@@ -11,6 +11,10 @@ import {
   evaluatePluginAudit,
   executeAutoAuditAndPublish,
   autoRemediatePluginManifest,
+  isManifestUrlPrivateIp,
+  extractManifestUrls,
+  sampleProbeUrls,
+  scanManifestStaticUrls,
 } from "../src/ai-plugin-auditor.ts";
 import type { PluginManifest } from "@navhub/core";
 
@@ -520,4 +524,63 @@ describe("AI 专业级自动化插件审查与审批引擎 (AI Plugin Auditor)",
     expect(vBody.version).toBe("1.1.0");
     expect(vBody.audit.decision).toBe("approve");
   }, SLOW_AUDIT_MS);
+});
+
+
+describe("插件审核 IP 字面量 SSRF 红线", () => {
+  it.each([
+    ["http://127.0.0.1/", true], ["http://100.64.0.1/", true],
+    ["http://[fd12:3456::1]/", true], ["http://[fe80::1]/", true],
+    ["http://[::ffff:127.0.0.1]/", true], ["http://[64:ff9b::a9fe:a9fe]/", true],
+    ["http://[2002:7f00:1::1]/", true], ["http://[2001:0:7f00:1::1]/", true],
+    ["https://[2606:4700::1111]/", false], ["https://example.com/", false],
+  ])("识别受保护地址 %s = %s", (url, expected) => {
+    expect(isManifestUrlPrivateIp(url)).toBe(expected);
+  });
+});
+
+
+describe("插件清单全量静态扫描与探活抽样隔离", () => {
+  const base = {
+    manifestVersion: 1 as const,
+    kind: "site-pack" as const,
+    name: "全量扫描测试包",
+    description: "静态扫描测试",
+    author: "test",
+    version: "1.0.0",
+    payload: { categories: [{ title: "测试" }], sites: [] as Array<{ url: string; title: string; category: string }> },
+  };
+
+  it("第 31 条危险 URL 仍进入静态扫描，但不进入网络探活样本", () => {
+    const sites = Array.from({ length: 30 }, (_, i) => ({ url: `https://example.com/${i}`, title: `站点${i}`, category: "测试" }));
+    sites.push({ url: "javascript:alert(1)", title: "尾部危险项", category: "测试" });
+    const manifest = { ...base, payload: { ...base.payload, sites } } as unknown as PluginManifest;
+    const scan = scanManifestStaticUrls(manifest);
+    expect(scan.urls).toHaveLength(31);
+    expect(scan.dangerousSchemeFound).toBe(true);
+    expect(scan.critical).toBe(true);
+    expect(sampleProbeUrls(scan.urls)).toHaveLength(30);
+    expect(sampleProbeUrls(scan.urls)).not.toContain("javascript:alert(1)");
+  });
+
+  it("主题 token、donateUrl、screenshots 都进入静态 URL 扫描", () => {
+    const manifest = {
+      manifestVersion: 1 as const,
+      kind: "theme" as const,
+      name: "主题资源扫描",
+      description: "主题 URL 测试",
+      version: "1.0.0",
+      donateUrl: "http://192.168.1.10/donate",
+      screenshots: ["javascript:alert(2)"],
+      payload: { tokens: { background: "url(http://10.0.0.5/bg.png)" } },
+    } as unknown as PluginManifest;
+    const urls = extractManifestUrls(manifest);
+    expect(urls).toContain("http://192.168.1.10/donate");
+    expect(urls).toContain("javascript:alert(2)");
+    expect(urls).toContain("http://10.0.0.5/bg.png");
+    const scan = scanManifestStaticUrls(manifest);
+    expect(scan.critical).toBe(true);
+    expect(scan.privateIpFound).toBe(true);
+    expect(scan.dangerousSchemeFound).toBe(true);
+  });
 });

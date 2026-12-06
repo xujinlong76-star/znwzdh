@@ -164,16 +164,7 @@ export function sendError(
   reply.code(status);
   // requestId 必须带上：此前路由层包络只有 error/code/message，
   // 客户端拿到的 body 与响应头/日志对不上，报障时无法定位。
-  // retryable 按状态码推导（与全局兜底同口径）：路由层已知 status，
-  // 不再省略，客户端可对每个错误响应统一读 retryable 决定是否重试。
-  return buildErrorEnvelope({
-    status,
-    code,
-    message,
-    details,
-    requestId: requestIdOf(reply),
-    retryable: isRetryableStatus(status),
-  });
+  return buildErrorEnvelope({ status, code, message, details, requestId: requestIdOf(reply) });
 }
 
 /**

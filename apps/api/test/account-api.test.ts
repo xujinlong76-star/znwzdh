@@ -177,7 +177,7 @@ describe("账号生命周期 API", () => {
       password: "S3cret-Passw0rd!",
     });
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toContain("邮箱格式");
+    expect(res.json().message).toContain("邮箱格式");
   });
 
   it("登录：同一标识连续失败 5 次后锁定，正确口令也回 429", async () => {
@@ -201,7 +201,7 @@ describe("账号生命周期 API", () => {
       password: "S3cret-Passw0rd!",
     });
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toContain("邮箱格式");
+    expect(res.json().message).toContain("邮箱格式");
   });
 
   // 注：锁定用例只保留一份。登录失败计数是进程内共享状态（见 routes/account.ts

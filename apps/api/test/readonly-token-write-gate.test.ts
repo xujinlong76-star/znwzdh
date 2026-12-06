@@ -131,6 +131,7 @@ describe("P0-3：全仓 public 写路由分类元守卫（漏网面机器核对�
     "POST /api/scenes/submissions", // handler 内守卫
     "POST /api/scenes/generate", // save 落库分支 handler 守卫（生成本身匿名可用）
     "POST /api/tools/synthesize", // handler 内 scopeSatisfies(write)
+    "POST /api/vault/import-sync", // handler 内 identityTrusted + userDomainWriteAllowed 域闸（T20）
   ]);
   const WHITELIST = new Set([
     // 认证流程：凭据在 body/邮箱链路，个人令牌不参与
@@ -175,6 +176,9 @@ describe("P0-3：全仓 public 写路由分类元守卫（漏网面机器核对�
     "POST /api/recipes/scaffold",
     "POST /api/videos/bili-summary",
     "POST /api/videos/copilot",
+    // 只读/计算：POST 只为承载批量入参，不落用户域数据
+    "POST /api/sites/decision-batch", // 批量信号读取（只读端点，POST 承载 id 数组）
+    "POST /api/import/health-probe", // 导入体检探针（只读计算，不写业务表）
   ]);
 
   it("每条 public 写路由都有分类（策略表 / handler 守卫 / 白名单）", () => {

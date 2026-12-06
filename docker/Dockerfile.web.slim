@@ -23,10 +23,12 @@ COPY apps/web-overlay/package.json ./apps/web/package.json
 COPY packages/core/package.json ./packages/core/
 # 同 Dockerfile.web：@navhub/core 的 exports 直指 ./src/index.ts，源码须一并入镜像
 COPY packages/core/src ./packages/core/src
-# ... 后缀把 apps/web 的 workspace 依赖（含 @navhub/core 及其 zod/pinyin-pro）一并装上；
-# 只写 ./apps/web 时 core 的依赖缺失，next build 报 Can't resolve 'pinyin-pro'/'zod'
-#（main @7a5cd4aa run 47665701197，docker-web 6 处 Module not found）。
-RUN pnpm install --frozen-lockfile --filter "./apps/web..."
+# @navhub/core 是 navsphere 的 devDependency，但只选 apps/web 时 pnpm 不装 core 自身的依赖
+#（zod/pinyin-pro），next build 报 6 处 Can't resolve。显式再选 @navhub/core 作安装入口，
+# 它的依赖即被装上并链入 packages/core/node_modules。
+# 注意：--filter "./apps/web..." 实测无效（安装仍解析 801 包、构建照旧失败，run 47668120425），
+# 路径选择器后的 ... 后缀未生效，故改用双 --filter。
+RUN pnpm install --frozen-lockfile --filter "./apps/web" --filter "@navhub/core"
 
 # ============================ 阶段 2：构建 ============================
 FROM ${NODE_IMAGE} AS builder

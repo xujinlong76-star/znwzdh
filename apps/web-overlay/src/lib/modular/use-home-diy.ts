@@ -22,7 +22,7 @@ import {
   readSlotClocks,
   type LayoutSlotClocks,
 } from '@/lib/modular/layout-sync'
-import { encodeVersionedShareLink, type ShareLinkOutcome } from '@/lib/diy-share-link'
+import type { ShareLinkOutcome } from '@/lib/diy-share-link'
 import { createCustomSiteId } from '@/lib/modular/custom-site-input'
 import type { CanonicalCardDisplayMode } from './card-display-modes'
 import {
@@ -31,6 +31,7 @@ import {
   batchSyncAutoHeightsInLayout,
   extractSiteFromFolderInLayout,
   mergeSiteIntoTargetInLayout,
+  mergeSiteOrderWithStored,
   migrateLayoutToV2,
   moveBatchSitesInLayout,
   packBlocksSideBySide,
@@ -1182,18 +1183,32 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
         const prevOrderMap = prev.siteOrderByCategory || {}
         const nextOrderMap: Record<string, string[]> = { ...prevOrderMap }
 
+        // 渲染窗口只是视图切片：持久化顺序必须以全量为准。传入的 displayedIds
+        // 可能只是折叠窗口（1.2/3.3 实测：7 站子组只剩窗口 4 项），直接写回会
+        // 把窗口外的站点永久挤出顺序表；先与已存全量顺序合并后再写回。
+        const fullSourceOrder = mergeSiteOrderWithStored(
+          prevOrderMap[sourceContainerId] ?? [],
+          sourceDisplayedIds ?? prevOrderMap[sourceContainerId] ?? [],
+        )
+        const fullTargetOrder = mergeSiteOrderWithStored(
+          prevOrderMap[targetContainerId] ?? [],
+          targetDisplayedIds ?? prevOrderMap[targetContainerId] ?? [],
+        )
+
         // 从源容器排序列表中移除被拖走的卡片
-        const baseSourceOrder = sourceDisplayedIds ?? prevOrderMap[sourceContainerId]
-        if (sourceContainerId && baseSourceOrder && baseSourceOrder.length > 0) {
-          const filtered = baseSourceOrder.filter((id) => id !== siteId)
-          nextOrderMap[sourceContainerId] = filtered
+        if (sourceContainerId && fullSourceOrder.length > 0) {
+          nextOrderMap[sourceContainerId] = fullSourceOrder.filter((id) => id !== siteId)
         }
 
-        // 在目标容器的精确索引位置插入该卡片
-        const baseTargetOrder = (targetDisplayedIds ?? prevOrderMap[targetContainerId] ?? []).filter(
-          (id) => id !== siteId,
-        )
-        const clampedIndex = Math.max(0, Math.min(targetIndex, baseTargetOrder.length))
+        // 在目标容器的精确索引位置插入该卡片：targetIndex 指向传入列表里的落点卡，
+        // 先找到这张卡，再换算它在合并后全量列表里的位置，避免窗口下标错位插入。
+        const baseTargetOrder = fullTargetOrder.filter((id) => id !== siteId)
+        const targetCardId = (targetDisplayedIds ?? [])[targetIndex]
+        const fullTargetIdx = targetCardId ? baseTargetOrder.indexOf(targetCardId) : -1
+        const clampedIndex =
+          fullTargetIdx >= 0
+            ? fullTargetIdx
+            : Math.max(0, Math.min(targetIndex, baseTargetOrder.length))
         const nextTargetOrder = [...baseTargetOrder]
         nextTargetOrder.splice(clampedIndex, 0, siteId)
         nextOrderMap[targetContainerId] = nextTargetOrder
@@ -1215,7 +1230,7 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
                         siteId,
                         {
                           containerId: sourceContainerId,
-                          displayedIds: baseSourceOrder ?? [siteId],
+                          displayedIds: fullSourceOrder.length > 0 ? fullSourceOrder : [siteId],
                         },
                       ],
                     ]),
@@ -1874,14 +1889,22 @@ export function useHomeDIY(initialCardDisplayMode?: CanonicalCardDisplayMode) {
   // 不再像以前那样返回空串让调用方静默吞掉。
   // 发 v1 信封（{ diy: 1, config } + Zod 校验）：旧 #diy= 链接仍可读，
   // 新链接带显式版本号与丢弃清单。
-  const exportPresetToUrlHash = useCallback((): ShareLinkOutcome => {
+  // 编码模块按需动态加载（与 exportDIYConfig 的 home-diy-io 同款）：分享是
+  // 低频点击动作，不该让每位访客首屏预付编码 + Zod 校验的体积。chunk
+  // 加载失败同样折算成 ok:false 带原因，调用方的 toast 口径不变。
+  const exportPresetToUrlHash = useCallback(async (): Promise<ShareLinkOutcome> => {
     if (typeof window === 'undefined') {
       return { ok: false, reason: '当前页面还没有准备好，稍后再试' }
     }
-    return encodeVersionedShareLink(config, {
-      origin: window.location.origin,
-      pathname: window.location.pathname,
-    })
+    try {
+      const { encodeVersionedShareLink } = await import('@/lib/diy-share-link')
+      return encodeVersionedShareLink(config, {
+        origin: window.location.origin,
+        pathname: window.location.pathname,
+      })
+    } catch {
+      return { ok: false, reason: '分享组件加载失败，请检查网络后重试' }
+    }
   }, [config]);
 
   // 注：以前这里还有一个 importPresetFromUrlHash，从没被调用过

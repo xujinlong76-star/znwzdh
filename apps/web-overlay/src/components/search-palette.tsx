@@ -16,7 +16,9 @@
 
 import { useState, useRef, useEffect, useCallback, useMemo, Fragment } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
+import { useRouter } from 'next/navigation'
 import { Input } from '@/registry/new-york/ui/input'
 import { Command, CommandList } from '@/registry/new-york/ui/command'
 import { Search, X, Star, Clock, Loader2, Sparkles, Layers, GitCompare, Zap, ArrowRight, GitFork, Store, Download, ExternalLink, PencilLine, Share2, Upload, RotateCcw, LayoutTemplate, Sun, Moon, Accessibility, Plus, Wrench, Calculator, Braces, Binary, Link2, KeyRound, Timer, Terminal, Hash, Globe, Network, Palette, CalendarDays, Regex, Scale, Activity, Ruler, Fingerprint, Radar, Maximize2 } from 'lucide-react'
@@ -335,6 +337,7 @@ export function PaletteFooterHint() {
  * @returns 搜索面板
  */
 export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导航…（中文 / 拼音 / 语义）（按 / 快速搜索）', autoFocus = false, initialDiscoveryMode, onOpenDiscoveryDialog }: SearchPaletteProps) {
+  const router = useRouter()
   const [query, setQuery] = useState('')
   const [isFocused, setIsFocused] = useState(false)
   /**
@@ -1129,7 +1132,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       return
     }
     if (actionId === 'share') {
-      const out = exportPresetToUrlHash()
+      const out = await exportPresetToUrlHash()
       if (!out.ok) {
         toast({ title: '❌ 分享链接生成失败', description: out.reason, variant: 'destructive' })
         return
@@ -1447,6 +1450,32 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     inputRef.current?.focus()
   }, [])
 
+  /**
+   * 过期导航守卫（B2 搜索框失焦复现的根因）：
+   * 建议行里的专题是 <Link>，点它即发起客户端导航；慢网 / 开发栈下 RSC
+   * 载荷要 2–3s 才落地，落地时整棵首页（含顶栏搜索框）卸载，目标页挂
+   * 一个全新空查询的输入框。用户若在这 2–3s 里点回输入框、清空、重打，
+   * 新输入会在打字中途被落地导航抹掉（值停在 ''、焦点丢到 body）。
+   * 解法：点专题行时记下这笔待定导航；用户重新聚焦输入框或继续打字
+   * 即视为改主意，用一次同址 replace 把路由器的最新导航指回当前页，
+   * 顶掉那笔过期导航，输入框（同一 DOM 节点、同一 query state）全程
+   * 保留。用户不回头则不触发取消，导航照常落地。
+   */
+  const pendingSuggestionNavRef = useRef<string | null>(null)
+  const cancelPendingSuggestionNav = useCallback(() => {
+    if (!pendingSuggestionNavRef.current) return
+    pendingSuggestionNavRef.current = null
+    router.replace(window.location.pathname + window.location.search, { scroll: false })
+  }, [router])
+  const handleSuggestionLinkClick = useCallback((href: string) => {
+    pendingSuggestionNavRef.current = href
+    setIsFocused(false)
+  }, [])
+  const handleInputFocus = useCallback(() => {
+    setIsFocused(true)
+    cancelPendingSuggestionNav()
+  }, [cancelPendingSuggestionNav])
+
   const openSite = useCallback((hit: HubSearchHit) => {
     const site = hit.site
     if (!site) return
@@ -1562,6 +1591,11 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       // 不 preventDefault。写法照抄 batch-keyboard.ts 与 cmdk 源码守卫
       // 的同一条件（isComposing || keyCode === 229）。
       if (e.nativeEvent.isComposing || e.keyCode === 229) return
+      // 早按回车取词：回车用的查询词以输入框的实时 DOM 值为准
+      //（inputRef.current?.value），只在 input 未挂载时回落到 React state
+      // 的 query。state 是异步刷新的，只依赖它，回车就可能拿着上一拍的词走、
+      // 甚至在 query 仍为空时把回车当空查询吞掉。
+      const liveQ = (inputRef.current?.value ?? query).trim()
       if (e.key === 'Escape' || e.key === 'Esc' || e.code === 'Escape' || e.keyCode === 27) {
         e.preventDefault()
         e.stopPropagation()
@@ -1572,7 +1606,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       if (e.key === 'Enter' && aiMode) {
         // AI 模式：回车不打开站内结果，直接把整句查询发给 AI 找站。
         // 空查询不发（抽屉打开却没问题，等于白点一下）。
-        const q = query.trim()
+        const q = liveQ
         if (!q) return
         e.preventDefault()
         setIsFocused(false)
@@ -1590,11 +1624,62 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
           e.preventDefault()
           return
         }
-        const q = query.trim()
+        const q = liveQ
         if (!q) return
         e.preventDefault()
         setIsFocused(true)
         setSimilarSubmitReq((prev) => ({ query: q, resetTrail: true, seq: (prev?.seq ?? 0) + 1 }))
+        return
+      }
+      // 早按回车兜底（搜索 Enter 早按复现，2026-12-01）：默认模式的 Enter
+      // 在 `if (!showResults) return` 门之前处理，且只在「结果未就绪」时接管。
+      // 根因有二：①每次键入后查询 effect 立即清空 hits、再等 200ms 防抖才发
+      // 请求，防抖 + 请求窗口内 navItems 为空，门后的 Enter 走到
+      // `if (navItems.length === 0) return` 被静默吞掉（bilibili 实测：
+      // 末次键入后 0–100ms 内回车 12/12 无反应，250ms 后 0/12）；
+      // ②showResults / navItems 是上一次提交的渲染快照，末次键入后立刻回车
+      // 时 keydown 可能先于新渲染提交到达，门把整段回车吞掉（考研实测：
+      // DOM 已有 1 条专题建议、焦点也在输入框，28 次里仍有 1 次无反应）。
+      // 本分支用 liveQ（实时 DOM 值）且不依赖 isFocused / 结果是否就绪：
+      // 结果已就绪时落到门后的既有分支（打开高亮 / 首条结果，footer
+      // 「Enter 打开」不变）；加载中、零结果或状态滞后时，快捷链接 / omni
+      // 仍优先（从 liveQ 重算），否则进 /search?q= 结果页——与面板底部
+      // 「查看全部结果」同一目的地。空查询仍 no-op。
+      if (e.key === 'Enter' && !(showResults && navItems.length > 0)) {
+        const q = liveQ
+        if (!q) return
+        // 优先级：quicklink 精确匹配 > 内置引擎 > 搜索结果页（与门后分支同序）。
+        // 前缀命中但代入失败（参数超 500 字符 / 模板已不安全）时 toast、
+        // 不开页，也不落到内置引擎或搜索结果页——否则超长参数会悄悄走另一条路。
+        const liveQuicklink = matchQuicklinkCommand(q, quicklinkEntries)
+        if (liveQuicklink.kind === 'hit') {
+          e.preventDefault()
+          if (liveQuicklink.url) {
+            openQuicklink({
+              key: `quicklink-${liveQuicklink.entry.siteId}`,
+              entry: liveQuicklink.entry,
+              arg: liveQuicklink.arg,
+              url: liveQuicklink.url,
+            })
+          } else {
+            toast({
+              title: '快捷链接打不开',
+              description: '参数超过 500 字符或模板不安全，已拦截。',
+              variant: 'destructive',
+            })
+          }
+          return
+        }
+        const liveOmni = parseOmniCommand(q)
+        if (liveOmni) {
+          e.preventDefault()
+          safeWindowOpen(liveOmni.url)
+          setIsFocused(false)
+          return
+        }
+        e.preventDefault()
+        setIsFocused(false)
+        router.push(searchHref({ q }))
         return
       }
       if (!showResults) return
@@ -1682,7 +1767,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
         inputRef.current?.blur()
       }
     },
-    [showResults, navItems.length, activeIndex, findOptionElement, aiMode, similarMode, query, quicklinkMatch, openQuicklink, toast],
+    [showResults, navItems.length, activeIndex, findOptionElement, aiMode, similarMode, query, quicklinkMatch, quicklinkEntries, openQuicklink, toast, router],
   )
 
   const panel = planSearchPanel({
@@ -2010,6 +2095,9 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
           placeholder={effectivePlaceholder}
           value={query}
           onChange={(e) => {
+            // 键盘回车点行（el.click()）不会移走焦点：用户不点输入框直接打字
+            // 同样是改主意，同样要顶掉待定导航；见 cancelPendingSuggestionNav。
+            cancelPendingSuggestionNav()
             // 与 Spotlight 同一约定：行首 `?` / `ai ` 自动进 AI 模式；`sim ` / `相似 ` 自动进找相似模式。
             const resolvedSimilar = resolveSimilarModeInput(e.target.value)
             if (resolvedSimilar.similarMode) {
@@ -2043,7 +2131,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
             isComposingRef.current = false
             skipDebounceRef.current = true
           }}
-          onFocus={() => setIsFocused(true)}
+          onFocus={handleInputFocus}
           className="h-9.5 min-w-0 flex-1 border-0 bg-transparent px-0 py-1 shadow-none focus-visible:ring-0 text-base sm:text-sm placeholder:text-[13px] sm:placeholder:text-sm [&::-webkit-search-cancel-button]:hidden"
         />
         <div className="flex shrink-0 items-center gap-1.5">
@@ -2759,7 +2847,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                         <Link
                           key={item.key}
                           href={safeHref(item.href)}
-                          onClick={() => setIsFocused(false)}
+                          onClick={() => handleSuggestionLinkClick(safeHref(item.href))}
                           role="option"
                           id={`navhub-search-opt-${idx}`}
                           data-nav-index={idx}

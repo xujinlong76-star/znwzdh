@@ -464,7 +464,9 @@ export const BriefHistoryResponse = z.looseObject({
  * status 如实区分 ok / stale（最近一次失败、下发上次成功快照）/ empty（还没抓到过）；
  * days 只含未来 14 天，monthPending 只含“仅精确到月”的条目，expired 是
  * 预计日期已过、档期未兑现的条目（不静默删除）；全部日期都是平台方“预计”，
- * 以官方为准——前端必须在顶部写明这一点。
+ * 以官方为准——前端必须在顶部写明这一点。scheduleConflicts 是待播 vs
+ * 退榜冲突仲裁（明确未来档期为准），delayed 是退榜后档期已超期（滞后 1~2
+ * 个月）的剧、不进“刚开播”；recentlyDropped 只留远期 2 个月内的去重结果。
  */
 export const DramaCalendarResponse = z.looseObject({
   ok: z.literal(true),
@@ -493,6 +495,8 @@ export const DramaCalendarResponse = z.looseObject({
       month: z.number().int(),
       label: z.string(),
       overdue: z.boolean(),
+      // 档期状态：overdue 时为 delayed（滞后 1~2 个月的当年超期），其余 upcoming。
+      status: z.enum(["upcoming", "delayed"]),
       items: z.array(
         z.looseObject({
           title: z.string(),
@@ -516,6 +520,22 @@ export const DramaCalendarResponse = z.looseObject({
       lastLabel: z.string().nullable(),
       lastDate: z.string().nullable(),
       at: z.number(),
+    }),
+  ),
+  // 待播 vs 退榜冲突仲裁：同一 IP 两边写法不同时，以明确未来档期为准。
+  scheduleConflicts: z.array(
+    z.looseObject({
+      title: z.string(),
+      resolution: z.string(),
+    }),
+  ),
+  // 退榜后档期已超期（滞后 1~2 个月）的剧：不进“刚开播”，转延期。
+  delayed: z.array(
+    z.looseObject({
+      title: z.string(),
+      // 预计年月（YYYY-MM，滑动窗口规则推断出的年份）。
+      expectedMonth: z.string(),
+      lastLabel: z.string().nullable(),
     }),
   ),
   recentChanges: z.array(

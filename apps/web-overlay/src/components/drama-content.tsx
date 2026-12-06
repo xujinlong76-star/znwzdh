@@ -2,16 +2,13 @@
 
 import Link from "next/link";
 import { X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DramaSite } from "@/lib/drama-sites";
-import {
-  featuredDramaKey,
-  type DramaFeatured,
-} from "@/lib/drama-featured";
+import { loadDramaFeatured } from "@/lib/drama-featured";
 import { WatchlistAddButton } from "@/components/watchlist-add-button";
 import { DramaCalendarSection } from "@/components/drama-calendar-section";
 import { DramaRankingsSection } from "@/components/drama-rankings-section";
-import { useDramaCalendar, useDramaRankings } from "@/hooks/useDramaData";
+import { useDramaUnified } from "@/hooks/useDramaData";
 import { useDramaCheckStates } from "@/hooks/useDramaCheckStates";
 import { useWatchlist } from "@/hooks/useWatchlist";
 import { safeHref } from "@/lib/safe-url";
@@ -19,20 +16,31 @@ import { formatRelativeTime } from "@/lib/format-relative-time";
 import {
   cadenceLabel,
   isReminderDue,
+  isReservedEntry,
+  localDateKey,
+  normalizeDramaTitle,
   partitionWatchlist,
   selectContinueWatching,
   type WatchEntry,
 } from "@/lib/watchlist";
 import {
   computeDramaWatchStats,
+  dramaCheckStateFor,
   hasNewEpisodes,
   latestEpisodeText,
 } from "@/lib/drama-watch-stats";
+import { buildDramaMigration } from "@/lib/drama-watch-migration";
 import {
-  collectDramaExtraResults,
-  dramaGenreOptions,
-  filterFeaturedDramas,
-} from "@/lib/drama-search";
+  countUnifiedDramasForSite,
+  filterUnifiedDramas,
+  groupSequels,
+  sequelLinksFor,
+  sortUnifiedGrid,
+  unifiedEpisodeText,
+  unifiedGenreOptions,
+  type UnifiedDrama,
+  type UnifiedFormatFilter,
+} from "@/lib/drama-unified";
 import {
   readWatchProgressLog,
   type WatchProgressLogEntry,
@@ -40,23 +48,30 @@ import {
 
 /**
  * 短剧专区内容岛：榜单区 + 平台区 + 日历区 + 继续追 + 剧目区。
- * 诚实口径：
- * - 平台卡只写导航文案里有的话：文案里写了“需在 App 内观看”的平台
- *   （抖音、快手、爱奇艺、腾讯视频、优酷、芒果 TV、央视频）就明确标出来，
- *   不写“点开即看”。这些平台没有可直达的短剧频道页，点开是平台首页，
- *   需要在 App 内搜来看。
- * - 剧目卡：榜单 / 报道页 / 百科页链接明确标出来，不是正片；
- *   集数只写核实过的，没核实的写“集数未核实”，不编。
- * - 每部剧卡挂 WatchlistAddButton（剧名预填），点“我的追剧”去管理。
- * - 题材筛选 + 站内搜剧（U-D2）：语料 = 热门 18 部（题材只取 featured.json
- *   里核实过的 genres）+ 三榜条目（题材取榜单卡题材行）+ 日历标题
- *   （无题材标签，只参与搜剧名、不参与题材筛选）；筛选与搜索可叠加；
- *   空结果如实写“这个题材暂无收录”/“没找到叫「xxx」的剧”，不拿别的题材凑数。
+ * （2026-11-30 短剧重构 P2-4 / C 线：数据源切到统一 JSON。）
+ * - 唯一数据源是 GET /api/drama/unified（构建时清洗产物，每日快照）；
+ *   三路 live hooks（useDramaRankings / useDramaCalendar）保留作回退/调试，
+ *   /drama 页不再使用；热门剧 featured.json 不再是剧目区来源（只留
+ *   loadDramaFeatured 作“哪些剧有新集检查配置”的判定，统一 JSON 补齐
+ *   检查信息后退役）。
+ * - 平台区仍取导航站（collectDramaSites 的结果由 page.tsx 传入）：
+ *   平台入口不是三路 live 数据；统一 JSON 只给每平台补一个“快照中有 N 部剧”
+ *   的计数（平台名在构建时已归一，前端只做包含匹配，不自带别名表）。
+ * - 剧目卡：来源链接只写“查看来源”，不编链接性质（统一 JSON 不带
+ *   linkNote）；集数只写统一 JSON 里的总集数，没核实的写“集数未核实”，不编。
+ * - 续季互链（P1-5）：同一 normalizedBaseTitle 的其它季在卡上互链，
+ *   点开清掉页内筛选、滚到对应季的卡片（锚点 id=`drama-${dr_ id}`）。
+ * - 搜索与题材/形态筛选在页顶置顶工具栏（P1-6），与“我的追剧”角标同行。
+ * - 文案收敛：全页口径说明只剩页头的 DramaSourceBadge 一处（悬停见全文），
+ *   其余分散文案已删（删除清单见 C 线回报）。
+ * - 追剧 ID 迁移（P1-7）：统一数据就绪后一次性把旧 key（平台键 /
+ *   reserved:: 键）按整标题匹配迁到 dr_ id，只换键、进度保留；新写入
+ *   （榜单预约、热门剧追剧、日历预约）直接用 dr_ id 作键。
  * - 继续追（U-D8）：首页 selectContinueWatching 行原样搬过来 + 本地轻量
  *   统计（在追 X 部、本周看了 Y 集、有新集 Z 部）；未登录也一样算，不逼登录；
  *   Z 只在服务端确实有检查基线时显示，匿名不编。
  * - 清单行“已更至第 X 集”（U-D3）：X 来自服务端检查基线；无基线时只对
- *   featured 里可查的剧写“未查到最新集数”，其余行不写。
+ *   有检查配置的剧写“未查到最新集数”，其余行不写。
  */
 
 /** 导航文案里写了“需在……App 内观看”的平台，就是 App-only 平台。 */
@@ -67,21 +82,143 @@ function isAppOnlySite(site: DramaSite): boolean {
   return site.description !== undefined && APP_ONLY_RE.test(site.description);
 }
 
-// 剧集集数文案：全集完结 / 已更 N 集 / 共 N 集，未核实显示「集数未核实」
-function episodeText(drama: DramaFeatured): string {
-  if (
-    drama.totalEpisodes !== null &&
-    drama.episodesKnown !== null &&
-    drama.totalEpisodes === drama.episodesKnown
-  ) {
-    return `全 ${drama.totalEpisodes} 集 · 已完结`;
+/**
+ * 数据口径徽章（全页唯一一处口径说明）：短标签常驻，完整口径只放在
+ * title 里、悬停可见；其余各区的分散免责/口径文案已全部删除、收敛到这里。
+ */
+function DramaSourceBadge({ snapshotDate }: { snapshotDate: string | null }) {
+  const full =
+    `数据口径：榜单与排播来自搜短剧公开榜单与预约榜的每日快照` +
+    `${snapshotDate ? `（${snapshotDate}）` : ""}，数字缺失留空、不编热度与集数；` +
+    `榜单与报道页链接不是正片；档期为平台预计、以官方为准，刚开播为推断` +
+    `（离开预约榜不等于确认开播）；漫剧按统一数据的形态分区、集数只作参考；` +
+    `追剧清单只记你自己填的集数与节奏，未登录时只保存在本机。`;
+  return (
+    <span
+      className="inline-flex cursor-help items-center rounded-full border border-zinc-300 px-2.5 py-1 text-xs font-medium text-zinc-600 dark:border-zinc-700 dark:text-zinc-300"
+      title={full}
+    >
+      数据口径 · {snapshotDate ? `快照 ${snapshotDate}` : "每日快照"}
+    </span>
+  );
+}
+
+/** 统一 JSON 的平台名（构建时已归一，如“红果”）在导航站里找对应的入口。 */
+function findPlatformSite(
+  drama: UnifiedDrama,
+  sites: DramaSite[],
+): DramaSite | null {
+  for (const name of drama.platforms ?? []) {
+    const p = normalizeDramaTitle(name).replace(/\s+/g, "");
+    if (!p) continue;
+    const hit = sites.find((s) => {
+      const t = normalizeDramaTitle(s.title).replace(/\s+/g, "");
+      return t && (t.includes(p) || p.includes(t));
+    });
+    if (hit) return hit;
   }
-  if (drama.episodesKnown !== null) {
-    return drama.totalEpisodes !== null
-      ? `已更 ${drama.episodesKnown} 集 / 共 ${drama.totalEpisodes} 集`
-      : `已更 ${drama.episodesKnown} 集`;
-  }
-  return "集数未核实";
+  return null;
+}
+
+/**
+ * 热门剧卡（真人区与漫剧区共用；2026-11-30 短剧重构 P1-4 抽出，
+ * 两区只差分区标题与说明，卡本身同一口径；P2-4 起语料为统一 JSON）。
+ */
+function UnifiedDramaCard({
+  drama,
+  sequels,
+  platformSite,
+  appOnly,
+  onSequelNavigate,
+}: {
+  drama: UnifiedDrama;
+  sequels: UnifiedDrama[];
+  platformSite: DramaSite | null;
+  appOnly: boolean;
+  onSequelNavigate: (dramaId: string) => void;
+}) {
+  const platformText = (drama.platforms ?? []).join("、");
+  return (
+    <li
+      id={`drama-${drama.id}`}
+      className="flex flex-col rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 p-4 shadow-sm"
+    >
+      <h3 className="text-balance text-base font-semibold leading-snug">
+        {drama.title}
+      </h3>
+      <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+        {platformText ? `${platformText} · ` : ""}
+        {unifiedEpisodeText(drama)}
+        {drama.season > 1 ? ` · 第 ${drama.season} 季` : ""}
+      </p>
+      {(drama.genres ?? []).length > 0 && (
+        <p className="mt-2 flex flex-wrap gap-1">
+          {(drama.genres ?? []).map((g) => (
+            <span
+              key={g}
+              className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
+            >
+              {g}
+            </span>
+          ))}
+        </p>
+      )}
+      {sequels.length > 0 && (
+        <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+          同系列：
+          {sequels.map((s) => (
+            <a
+              key={s.id}
+              href={`#drama-${s.id}`}
+              onClick={(e) => {
+                e.preventDefault();
+                onSequelNavigate(s.id);
+              }}
+              className="ml-1 underline underline-offset-2 hover:text-zinc-900 dark:hover:text-zinc-100"
+            >
+              第 {s.season} 季
+            </a>
+          ))}
+        </p>
+      )}
+      {appOnly && (
+        <p className="mt-2">
+          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            需在 App 内观看
+          </span>
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        {drama.externalUrl && (
+          <a
+            href={safeHref(drama.externalUrl)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sm text-zinc-700 underline hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-100"
+          >
+            查看来源
+          </a>
+        )}
+        {platformSite ? (
+          <WatchlistAddButton
+            platform={{
+              siteId: platformSite.id,
+              title: platformSite.title,
+              href: drama.externalUrl ?? platformSite.href,
+            }}
+            defaultTitle={drama.title}
+            dramaId={drama.id}
+          />
+        ) : (
+          <WatchlistAddButton
+            reserved
+            defaultTitle={drama.title}
+            dramaId={drama.id}
+          />
+        )}
+      </div>
+    </li>
+  );
 }
 
 /** “继续追”行角标：与首页影院区同口径（今日待看 / 可查更新 / 节奏文案）。 */
@@ -105,23 +242,24 @@ function progressTimeMeta(entry: WatchEntry, now: Date): string | null {
   return `上次进度 ${formatRelativeTime(ts, now.getTime())}`;
 }
 
-/**
- * 短剧专区内容：平台入口、热门剧、继续追、榜单与开播日历；筛选状态挂载时从 URL 读回、变化时写回。
- * @param sites 短剧站点
- * @param dramas 精选剧
- * @returns 短剧专区内容
- */
-export function DramaContent({
-  sites,
-  dramas,
-}: {
-  sites: DramaSite[];
-  dramas: DramaFeatured[];
-}) {
-  const appOnlyIds = new Set(sites.filter(isAppOnlySite).map((s) => s.id));
-  // 今日待看：与分类横幅、简报、首页影院同口径（partitionWatchlist(...).due.length）。
-  // ready=false / 存储被禁时按无待看处理——药丸文案与现状一致，不渲染假信号。
-  const { ready, entries, storageBlocked } = useWatchlist();
+export function DramaContent({ sites }: { sites: DramaSite[] }) {
+  const unified = useDramaUnified();
+  const unifiedItems = unified.kind === "ready" ? unified.data.items : [];
+  const snapshotDate = unified.kind === "ready" ? unified.data.snapshotDate : null;
+
+  // --- 追剧清单 + P1-7 一次性键迁移 ---
+  const watchlist = useWatchlist();
+  const { ready, entries, storageBlocked } = watchlist;
+  const migrationDoneRef = useRef(false);
+  useEffect(() => {
+    if (migrationDoneRef.current) return;
+    if (unified.kind !== "ready" || !ready || storageBlocked) return;
+    if (typeof watchlist.migrateKeys !== "function") return;
+    const { mapping } = buildDramaMigration(entries, unified.data.items);
+    if (mapping.size > 0) watchlist.migrateKeys(mapping);
+    migrationDoneRef.current = true;
+  }, [unified, ready, storageBlocked, entries, watchlist]);
+
   const parts =
     ready && !storageBlocked ? partitionWatchlist(entries, new Date()) : null;
   const dueCount = parts?.due.length ?? 0;
@@ -139,22 +277,28 @@ export function DramaContent({
     ready && !storageBlocked
       ? computeDramaWatchStats(entries, checkStates.byKey, progressLog, now)
       : null;
-  // featured 里可查的剧（check.kind !== "none"）：无基线时才写“未查到最新集数”。
-  const checkableFeaturedKeys = useMemo(
-    () =>
-      new Set(
-        dramas
-          .filter((d) => d.check.kind !== "none")
-          .map((d) => featuredDramaKey(d)),
-      ),
-    [dramas],
-  );
+  // 有新集检查配置的剧（featured.json 的 check 配置，统一 JSON 补齐后退役）：
+  // 按 dr_ id 与归一化剧名双份记——已迁移的条目 key 是 dr_ id，未迁移的仍是旧键。
+  const checkable = useMemo(() => {
+    const ids = new Set<string>();
+    const titles = new Set<string>();
+    if (unified.kind !== "ready") return { ids, titles };
+    const byTitle = new Map(
+      unified.data.items.map((d) => [normalizeDramaTitle(d.title), d.id]),
+    );
+    for (const d of loadDramaFeatured().dramas) {
+      if (d.check.kind === "none") continue;
+      titles.add(normalizeDramaTitle(d.title));
+      const id = byTitle.get(normalizeDramaTitle(d.title));
+      if (id) ids.add(id);
+    }
+    return { ids, titles };
+  }, [unified]);
 
-  // --- U-D2 题材筛选 + 站内搜剧 ---
-  const rankings = useDramaRankings();
-  const calendar = useDramaCalendar();
+  // --- P1-6 置顶工具栏：全局搜剧 + 题材/形态筛选 + “我的追剧”角标 ---
   const [query, setQuery] = useState("");
   const [genre, setGenre] = useState("");
+  const [format, setFormat] = useState<UnifiedFormatFilter>("all");
   const [filterReady, setFilterReady] = useState(false);
   // 挂载时从 URL 读回筛选状态（mount 后读 location.search，避开 useSearchParams 的 Suspense 问题）。
   useEffect(() => {
@@ -176,35 +320,67 @@ export function DramaContent({
     window.history.replaceState(null, "", url);
   }, [query, genre, filterReady]);
 
-  // 题材 chips：热门 18 + 三榜条目的题材并集（日历标题无题材，不进 chips）。
-  const genreOptions = useMemo(
-    () =>
-      dramaGenreOptions(dramas, rankings.kind === "ready" ? rankings.data : null),
-    [dramas, rankings],
-  );
+  // “明日开播 M”：预约态条目里预计开播日就是明天的部数（真实追剧数据）。
+  const tomorrowKey = useMemo(() => {
+    const d = new Date();
+    return localDateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime());
+  }, []);
+  const tomorrowCount =
+    ready && !storageBlocked
+      ? entries.filter((e) => isReservedEntry(e) && e.premiereDate === tomorrowKey).length
+      : 0;
 
-  const filtering = query.trim() !== "" || genre !== "";
-  const featuredFiltered = useMemo(
-    () => filterFeaturedDramas(dramas, query, genre),
-    [dramas, genre, query],
-  );
+  // 续季互链跳转：清掉页内筛选（目标季可能正被筛掉），再滚到对应季的卡片。
+  const handleSequelNavigate = useCallback((dramaId: string) => {
+    setQuery("");
+    setGenre("");
+    setFormat("all");
+    window.setTimeout(() => {
+      document.getElementById(`drama-${dramaId}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 0);
+  }, []);
 
-  // 榜单与日历里的相关剧（只在筛选/搜索激活时展示；日历标题无题材，题材筛选时不参与）。
-  const extraResults = useMemo(
-    () =>
-      filtering
-        ? collectDramaExtraResults(
-            rankings.kind === "ready" ? rankings.data : null,
-            calendar.kind === "ready" ? calendar.data : null,
-            query,
-            genre,
-          )
-        : { ranking: [], calendar: [] },
-    [filtering, query, genre, rankings, calendar],
+  // 题材 chips：只计主网格（热门剧真人区）的题材——点任意 chip，
+  // 主网格结果数与 chip 数字一致（统一 JSON 版，见 lib/drama-unified）。
+  const genreOptions = useMemo(() => unifiedGenreOptions(unifiedItems), [unifiedItems]);
+  const sequelGroups = useMemo(() => groupSequels(unifiedItems), [unifiedItems]);
+
+  const filtering = query.trim() !== "" || genre !== "" || format !== "all";
+  const gridFiltered = useMemo(
+    () => filterUnifiedDramas(unifiedItems, query, genre, format),
+    [unifiedItems, genre, query, format],
+  );
+  const gridSorted = useMemo(() => sortUnifiedGrid(gridFiltered), [gridFiltered]);
+  const liveFiltered = useMemo(
+    () => gridSorted.filter((d) => d.format === "live_action"),
+    [gridSorted],
+  );
+  const comicFiltered = useMemo(
+    () => gridSorted.filter((d) => d.format === "comic_long"),
+    [gridSorted],
   );
 
   const nothingFound =
-    filtering && featuredFiltered.length === 0 && extraResults.ranking.length === 0 && extraResults.calendar.length === 0;
+    filtering && liveFiltered.length === 0 && comicFiltered.length === 0;
+
+  // 平台分流（2026-11-30 短剧重构 P1-1）：观众入口与片方 / 创作者入口分开。
+  const audienceSites = useMemo(
+    () => sites.filter((s) => s.group !== "creators"),
+    [sites],
+  );
+  const creatorSites = useMemo(
+    () => sites.filter((s) => s.group === "creators"),
+    [sites],
+  );
+  // 平台区统一数据计数（展示层）：统一 JSON 里该平台名出现过的剧数。
+  const unifiedCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    if (unified.kind !== "ready") return map;
+    for (const site of sites) {
+      map.set(site.id, countUnifiedDramasForSite(site.title, unified.data.items));
+    }
+    return map;
+  }, [unified, sites]);
 
   return (
     // 注意：根节点是普通 div 不是 <main>——主内容地标在 page.tsx（<main id="main-content">），
@@ -213,11 +389,13 @@ export function DramaContent({
       <header className="max-w-3xl">
         <h1 className="text-3xl font-bold">短剧专区</h1>
         <p className="mt-3 text-zinc-600 dark:text-zinc-400">
-          {sites.length} 个短剧平台入口与热门剧追剧清单。平台卡只带你到平台入口：标了
-          “需在 App 内观看”的平台没有可直达的短剧频道页，点开是平台首页，
-          需要在 App 内搜来看。
+          {audienceSites.length} 个短剧平台入口与热门剧追剧清单
+          {creatorSites.length > 0
+            ? `（另有 ${creatorSites.length} 个片方与创作者入口在下方专区）。`
+            : "。"}
         </p>
-        <p className="mt-3">
+        <p className="mt-3 flex flex-wrap items-center gap-2">
+          <DramaSourceBadge snapshotDate={snapshotDate} />
           <Link
             href="/me/watchlist"
             className="inline-flex items-center rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
@@ -227,15 +405,106 @@ export function DramaContent({
         </p>
       </header>
 
-      <DramaRankingsSection />
+      {/* P1-6 置顶工具栏：搜剧 + 题材/形态筛选 + “我的追剧”角标（sticky 置顶）。 */}
+      <div className="sticky top-0 z-30 -mx-4 mt-6 border-b border-zinc-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative w-full max-w-md flex-1">
+              <label className="sr-only" htmlFor="drama-search">
+                搜剧名
+              </label>
+              <input
+                id="drama-search"
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="搜剧名，如「红果」「万妖图录」…"
+                className="h-11 w-full rounded-full border border-zinc-300 bg-white px-4 pr-11 text-sm text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-400"
+              />
+              {query !== "" && (
+                <button
+                  type="button"
+                  aria-label="清除搜索"
+                  title="清除搜索"
+                  onClick={() => setQuery("")}
+                  className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-zinc-500 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:text-zinc-400 dark:hover:text-zinc-100"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+            <Link
+              href="/me/watchlist"
+              className="inline-flex shrink-0 items-center rounded-full border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              {ready && !storageBlocked
+                ? `在追 ${stats?.tracking ?? 0} 部 · 明日开播 ${tomorrowCount} 部`
+                : "我的追剧"}
+            </Link>
+          </div>
+          {genreOptions.length > 0 && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="按题材筛选">
+              <button
+                type="button"
+                aria-pressed={genre === ""}
+                onClick={() => setGenre("")}
+                className={
+                  genre === ""
+                    ? "min-h-[44px] rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
+                    : "min-h-[44px] rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                }
+              >
+                全部题材
+              </button>
+              {genreOptions.map((g) => (
+                <button
+                  key={g.name}
+                  type="button"
+                  aria-pressed={genre === g.name}
+                  onClick={() => setGenre(genre === g.name ? "" : g.name)}
+                  className={
+                    genre === g.name
+                      ? "min-h-[44px] rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
+                      : "min-h-[44px] rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                  }
+                >
+                  {g.name}（{g.count}）
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2" role="group" aria-label="按形态筛选">
+            {(
+              [
+                { value: "all", label: "全部形态" },
+                { value: "live_action", label: "真人短剧" },
+                { value: "comic_long", label: "漫剧" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={format === opt.value}
+                onClick={() => setFormat(opt.value)}
+                className={
+                  format === opt.value
+                    ? "min-h-[44px] rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
+                    : "min-h-[44px] rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                }
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <DramaRankingsSection unified={unified} onSequelNavigate={handleSequelNavigate} />
 
       <section aria-label="短剧平台" className="mt-10">
         <h2 className="text-xl font-semibold">平台入口</h2>
-        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-          点卡片去平台首页；标了“需在 App 内观看”的，剧不在网页播。
-        </p>
         <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {sites.map((site) => (
+          {audienceSites.map((site) => (
             <li
               key={site.id}
               className="rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 p-4 shadow-sm"
@@ -248,6 +517,11 @@ export function DramaContent({
               >
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="text-base font-semibold">{site.title}</span>
+                  {site.region === "海外" && (
+                    <span className="rounded-full bg-info/10 px-2 py-0.5 text-xs font-medium text-info-foreground">
+                      海外
+                    </span>
+                  )}
                   {isAppOnlySite(site) && (
                     <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
                       需在 App 内观看
@@ -259,13 +533,53 @@ export function DramaContent({
                     {site.description}
                   </span>
                 )}
+                {(unifiedCounts.get(site.id) ?? 0) > 0 && (
+                  <span className="mt-2 block text-xs text-zinc-500 dark:text-zinc-400">
+                    统一快照中有 {(unifiedCounts.get(site.id) ?? 0)} 部剧
+                  </span>
+                )}
               </a>
             </li>
           ))}
         </ul>
       </section>
 
-      <DramaCalendarSection />
+      {creatorSites.length > 0 && (
+        <section aria-label="片方与创作者入口" className="mt-10">
+          <h2 className="text-xl font-semibold">片方与创作者入口</h2>
+          <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {creatorSites.map((site) => (
+              <li
+                key={site.id}
+                className="rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 p-4 shadow-sm"
+              >
+                <a
+                  href={safeHref(site.href)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block"
+                >
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="text-base font-semibold">{site.title}</span>
+                    {site.region === "海外" && (
+                      <span className="rounded-full bg-info/10 px-2 py-0.5 text-xs font-medium text-info-foreground">
+                        海外
+                      </span>
+                    )}
+                  </span>
+                  {site.description && (
+                    <span className="mt-2 block text-sm text-zinc-600 dark:text-zinc-400">
+                      {site.description}
+                    </span>
+                  )}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <DramaCalendarSection unified={unified} />
 
       {continueWatching.length > 0 && (
         <section aria-label="继续追" className="mt-10">
@@ -278,10 +592,12 @@ export function DramaContent({
           )}
           <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {continueWatching.map((entry) => {
-              const state = checkStates.byKey.get(entry.key);
+              const state = dramaCheckStateFor(entry, checkStates.byKey);
               const latestText = latestEpisodeText(state);
               const showUnknown =
-                latestText === null && checkableFeaturedKeys.has(entry.key);
+                latestText === null &&
+                (checkable.ids.has(entry.key) ||
+                  checkable.titles.has(normalizeDramaTitle(entry.title)));
               const progressMeta = progressTimeMeta(entry, now);
               return (
                 <li
@@ -330,72 +646,16 @@ export function DramaContent({
 
       <section aria-label="热门剧" className="mt-10">
         <h2 className="text-xl font-semibold">热门剧</h2>
-        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-          榜单页、报道页、百科页链接不是正片，只作来源；集数只写核实过的。
-        </p>
 
-        <div className="mt-4 flex flex-col gap-3">
-          <div className="relative w-full max-w-md">
-            <label className="sr-only" htmlFor="drama-search">
-              搜剧名
-            </label>
-            <input
-              id="drama-search"
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜剧名，如「红果」「万妖图录」…"
-              className="h-11 w-full rounded-full border border-zinc-300 bg-white px-4 pr-11 text-sm text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-400"
-            />
-            {query !== "" && (
-              <button
-                type="button"
-                aria-label="清除搜索"
-                title="清除搜索"
-                onClick={() => setQuery("")}
-                className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-zinc-500 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:text-zinc-400 dark:hover:text-zinc-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-          {genreOptions.length > 0 && (
-            <div className="flex flex-wrap gap-2" role="group" aria-label="按题材筛选">
-              <button
-                type="button"
-                aria-pressed={genre === ""}
-                onClick={() => setGenre("")}
-                className={
-                  genre === ""
-                    ? "min-h-[44px] rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
-                    : "min-h-[44px] rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                }
-              >
-                全部题材
-              </button>
-              {genreOptions.map((g) => (
-                <button
-                  key={g.name}
-                  type="button"
-                  aria-pressed={genre === g.name}
-                  onClick={() => setGenre(genre === g.name ? "" : g.name)}
-                  className={
-                    genre === g.name
-                      ? "min-h-[44px] rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
-                      : "min-h-[44px] rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                  }
-                >
-                  {g.name}（{g.count}）
-                </button>
-              ))}
-            </div>
-          )}
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            题材只标核实过的：热门剧里 7 部有题材标签，其余与日历剧暂无题材、不参与题材筛选；搜剧名即时出结果，筛选与搜索可叠加。
+        {unified.kind === "loading" ? (
+          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400" aria-busy="true">
+            正在加载热门剧…
           </p>
-        </div>
-
-        {nothingFound ? (
+        ) : unified.kind === "failed" ? (
+          <p className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
+            热门剧这次没加载出来，刷新页面再试；平台入口与榜单不受影响。
+          </p>
+        ) : nothingFound ? (
           <p className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
             {genre !== ""
               ? query.trim() !== ""
@@ -410,7 +670,7 @@ export function DramaContent({
           </p>
         ) : (
           <>
-            {dramas.length === 0 ? (
+            {unifiedItems.length === 0 ? (
               <p className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
                 首批热门剧正在整理，稍后上新。先逛逛上面的平台入口，或去
                 <Link href="/category/duanju" className="underline">
@@ -418,114 +678,50 @@ export function DramaContent({
                 </Link>
                 看看。
               </p>
-            ) : featuredFiltered.length === 0 ? (
-              <p className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
-                热门剧里没有符合的，下面是榜单与日历里的相关剧。
-              </p>
             ) : (
-              <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {featuredFiltered.map((drama) => (
-                  <li
-                    key={featuredDramaKey(drama)}
-                    className="flex flex-col rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 p-4 shadow-sm"
-                  >
-                    <h3 className="text-balance text-base font-semibold leading-snug">
-                      {drama.title}
-                    </h3>
-                    <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                      {drama.platformTitle} · {episodeText(drama)}
-                    </p>
-                    {(drama.genres ?? []).length > 0 && (
-                      <p className="mt-2 flex flex-wrap gap-1">
-                        {(drama.genres ?? []).map((g) => (
-                          <span
-                            key={g}
-                            className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
-                          >
-                            {g}
-                          </span>
-                        ))}
-                      </p>
-                    )}
-                    {drama.linkNote !== "剧目页" && (
-                      <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
-                        该链接是{drama.linkNote}，不是正片；剧在{drama.platformTitle}
-                        播出。
-                      </p>
-                    )}
-                    {appOnlyIds.has(drama.platformSiteId) && (
-                      <p className="mt-2">
-                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                          需在 App 内观看
-                        </span>
-                      </p>
-                    )}
-                    <div className="mt-3 flex flex-wrap items-center gap-3">
-                      <a
-                        href={safeHref(drama.url)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-sm text-zinc-700 underline hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-100"
-                      >
-                        查看来源 ({drama.linkNote})
-                      </a>
-                      <WatchlistAddButton
-                        platform={{
-                          siteId: drama.platformSiteId,
-                          title: drama.platformTitle,
-                          href: drama.url,
-                        }}
-                        defaultTitle={drama.title}
-                      />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {filtering && (extraResults.ranking.length > 0 || extraResults.calendar.length > 0) && (
-              <div className="mt-6">
-                <h3 className="text-base font-semibold">榜单与日历里的相关剧</h3>
-                <ul className="mt-3 space-y-2">
-                  {extraResults.ranking.map((r, idx) => (
-                    <li key={`${r.label}-${r.title}-${idx}`} className="text-sm">
-                      <a
-                        href={safeHref(r.detailUrl)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-medium text-zinc-900 underline-offset-2 hover:underline dark:text-zinc-100"
-                      >
-                        {r.title}
-                      </a>
-                      <span className="ml-2 text-xs text-zinc-500 dark:text-zinc-400">
-                        {r.label}
-                        {r.genre ? ` · ${r.genre}` : ""}
-                      </span>
-                    </li>
-                  ))}
-                  {extraResults.calendar.map((c, idx) => (
-                    <li key={`cal-${c.title}-${idx}`} className="text-sm">
-                      <span className="font-medium text-zinc-900 dark:text-zinc-100">{c.title}</span>
-                      <span className="ml-2 text-xs text-zinc-500 dark:text-zinc-400">
-                        开播日历 · {c.label}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                {genre !== "" && (
-                  <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
-                    日历剧没有题材标签，不参与题材筛选，只参与搜剧名。
-                  </p>
+              <>
+                {liveFiltered.length > 0 && (
+                  <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {liveFiltered.map((drama) => {
+                      const site = findPlatformSite(drama, audienceSites);
+                      return (
+                        <UnifiedDramaCard
+                          key={drama.id}
+                          drama={drama}
+                          sequels={sequelLinksFor(drama, sequelGroups)}
+                          platformSite={site}
+                          appOnly={site !== null && isAppOnlySite(site)}
+                          onSequelNavigate={handleSequelNavigate}
+                        />
+                      );
+                    })}
+                  </ul>
                 )}
-              </div>
+                {comicFiltered.length > 0 && (
+                  <div className="mt-8">
+                    <h3 className="text-base font-semibold">漫剧区</h3>
+                    <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {comicFiltered.map((drama) => {
+                        const site = findPlatformSite(drama, audienceSites);
+                        return (
+                          <UnifiedDramaCard
+                            key={drama.id}
+                            drama={drama}
+                            sequels={sequelLinksFor(drama, sequelGroups)}
+                            platformSite={site}
+                            appOnly={site !== null && isAppOnlySite(site)}
+                            onSequelNavigate={handleSequelNavigate}
+                          />
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
+              </>
             )}
           </>
         )}
       </section>
-
-      <p className="mt-10 text-xs text-zinc-500 dark:text-zinc-400">
-        追剧清单只记你自己填的集数与节奏；关闭弹窗不会丢数据。已关注的剧
-        在“我的追剧”里管理，未登录时只保存在本机。
-      </p>
     </div>
   );
 }

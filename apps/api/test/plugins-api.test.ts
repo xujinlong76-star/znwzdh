@@ -68,7 +68,7 @@ describe("插件市场 API 全链路", () => {
       payload: { manifestVersion: 1, kind: "script-pack", name: "x" },
     });
     expect(bad.statusCode).toBe(400);
-    expect(bad.json().errors.length).toBeGreaterThan(0);
+    expect(bad.json().details.length).toBeGreaterThan(0);
 
     const created = await app.inject({
       method: "POST",
@@ -161,7 +161,7 @@ describe("插件市场 API 全链路", () => {
     const res = await app.inject({ method: "POST", url: `/api/plugins/${encodeURIComponent(slug)}/install?anonId=anon-test-1` });
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body.success).toBe(true);
+    expect(body.ok).toBe(true);
     expect(body.applied.sitesAdded).toBe(1);
     expect(body.plugin.installCount).toBe(1);
 
@@ -355,7 +355,7 @@ describe("插件市场 API 全链路", () => {
     });
     expect(okRes.statusCode).toBe(201);
     const okBody = okRes.json();
-    expect(okBody.success).toBe(true);
+    expect(okBody.ok).toBe(true);
     expect(okBody.review.rating).toBe(5);
     expect(okBody.stats.reviewCount).toBe(1);
     expect(okBody.stats.avgRating).toBe(5);
@@ -386,7 +386,7 @@ describe("插件市场 API 全链路", () => {
     });
     expect(okReply.statusCode).toBe(200);
     const replyBody = okReply.json();
-    expect(replyBody.success).toBe(true);
+    expect(replyBody.ok).toBe(true);
     expect(replyBody.review.authorReply).toBe("感谢您的认可！后续将持续更新～");
     expect(replyBody.review.authorRepliedAt).toBeGreaterThan(0);
 
@@ -530,7 +530,7 @@ describe("插件市场 API 全链路", () => {
     });
     expect(checkRes.statusCode).toBe(200);
     const body = checkRes.json();
-    expect(body.success).toBe(true);
+    expect(body.ok).toBe(true);
     expect(body.total).toBe(2);
     expect(body.okCount).toBe(0);
     expect(body.failedCount).toBe(2);
@@ -637,7 +637,7 @@ describe("插件市场 API 全链路", () => {
       url: `/api/plugins/${encodeURIComponent(bundleSlug)}/install?anonId=bundle-api-user-2`,
     });
     expect(blockedInstall.statusCode).toBe(400);
-    expect(blockedInstall.json().error).toContain("组合包暂不可安装");
+    expect(blockedInstall.json().message).toContain("组合包暂不可安装");
   });
 });
 

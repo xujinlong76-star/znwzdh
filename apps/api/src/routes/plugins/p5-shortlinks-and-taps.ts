@@ -100,7 +100,7 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
         // 不再谎报成功。quarantined 恒为 false（取消静默自动下架），
         // 上面分支保留作兼容，不再触发。
         return {
-          success: true,
+          ok: true,
           message: result.deduplicated ? "您已举报过该插件" : "举报已受理",
           ...result,
         };
@@ -137,7 +137,7 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
       }
       try {
         const link = await ctx.repo.createShortLink({ target, pluginSlug: slug || null });
-        return { success: true, code: link.code, path: `/s/${link.code}`, target: link.target };
+        return { ok: true, code: link.code, path: `/s/${link.code}`, target: link.target };
       } catch (err) {
         return badRequest(reply, err instanceof Error ? err.message : "创建短链失败");
       }

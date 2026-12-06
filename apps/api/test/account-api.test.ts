@@ -109,14 +109,15 @@ describe("账号生命周期 API", () => {
     });
     expect(byEmail.statusCode).toBe(409);
     // 2026-11-06：旧断言 toContain("邮箱") 依赖精确冲突文案，那是账号存在性 oracle。
-    // 现在 username_taken / email_taken 统一同一文案，响应体必须逐字节一致。
+    // 现在 username_taken / email_taken 统一同一文案，响应体除 requestId（每次请求唯一）外必须一致。
     const byName = await post("/api/account/register", {
       username: "alice",
       email: "brand-new@example.com",
       password: "S3cret-Passw0rd!",
     });
     expect(byName.statusCode).toBe(409);
-    expect(byName.body).toBe(byEmail.body);
+    const stripRequestId = (b: string) => { const j = JSON.parse(b) as Record<string, unknown>; delete j.requestId; return j; };
+    expect(stripRequestId(byName.body)).toEqual(stripRequestId(byEmail.body));
   });
 
   it("弱密码返回 400", async () => {
@@ -168,7 +169,7 @@ describe("账号生命周期 API", () => {
       password: "S3cret-Passw0rd!",
     });
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toContain("邮箱格式");
+    expect(res.json().message).toContain("邮箱格式");
   });
 
   it("注册：单字符 TLD 不是真实邮箱", async () => {
@@ -178,7 +179,7 @@ describe("账号生命周期 API", () => {
       password: "S3cret-Passw0rd!",
     });
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toContain("邮箱格式");
+    expect(res.json().message).toContain("邮箱格式");
   });
 
   // 注：锁定用例只保留一份。登录失败计数是进程内共享状态（见 routes/account.ts

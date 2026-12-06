@@ -9,6 +9,7 @@ import { deleteAssetDoc, isNavigationShardDocName, listAssetDocs, readStoragePat
 import { canSeeUnpublishedSites } from "./shared.ts";
 
 import type { AppContext } from "../context.ts";
+import { sendError } from "../error-envelope.ts";
 
 /**
  * `/api/storage` 的请求体上限。
@@ -76,7 +77,7 @@ export const navsphereRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
     async (req, reply) => {
       const q = (req.query ?? {}) as Record<string, string>;
       const path = String(q.path ?? "");
-      if (!path) { reply.code(400); return { error: "缺少 path 参数" }; }
+      if (!path) { return sendError(reply, 400, undefined, "缺少 path 参数"); }
       const base = path.split("/").pop() ?? path;
       // navigation.json 与导航分片（index / cat）共用同一份 data_version ETag，
       // 读到的版本顺手交给 readStoragePath 复用，命中路径只剩这一次点查。
@@ -114,7 +115,7 @@ export const navsphereRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
     // 乐观并发控制：ifVersion 给出时会比对当前版本，不一致返回 409。
     // 整包覆盖写没有版本校验就是 last-write-wins，视频库三个写入口会互相抹掉。
     const body = StorageWriteInput.safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+    if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
 
     /**
      * 体积守卫：先于写入判定，返回可读的 422。
@@ -124,13 +125,15 @@ export const navsphereRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
      */
     const contentBytes = Buffer.byteLength(body.data.content, "utf8");
     if (contentBytes > STORAGE_SOFT_LIMIT) {
-      reply.code(422);
       return {
-        error: "content_too_large",
-        detail:
+        ...sendError(
+          reply,
+          422,
+          "content_too_large",
           `内容 ${(contentBytes / 1024 / 1024).toFixed(2)}MB 超过软上限 ` +
-          `${(STORAGE_SOFT_LIMIT / 1024 / 1024).toFixed(0)}MB（硬上限 ${STORAGE_BODY_LIMIT_MB}MB）。` +
-          `请归档历史条目、拆分文档，或调大 NAVHUB_STORAGE_BODY_LIMIT_MB。`,
+            `${(STORAGE_SOFT_LIMIT / 1024 / 1024).toFixed(0)}MB（硬上限 ${STORAGE_BODY_LIMIT_MB}MB）。` +
+            `请归档历史条目、拆分文档，或调大 NAVHUB_STORAGE_BODY_LIMIT_MB。`,
+        ),
         bytes: contentBytes,
         softLimitBytes: STORAGE_SOFT_LIMIT,
         hardLimitBytes: STORAGE_BODY_LIMIT,
@@ -182,8 +185,7 @@ export const navsphereRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
       return result;
     } catch (err) {
       if (err instanceof StorageVersionConflictError) {
-        reply.code(409);
-        return { error: "version_conflict", detail: err.message, currentVersion: err.currentVersion };
+        return { ...sendError(reply, 409, "version_conflict", err.message, undefined), currentVersion: err.currentVersion };
       }
       if (err instanceof VideoShrinkError || err instanceof NavigationShrinkError) {
         await ctx.repo
@@ -198,10 +200,8 @@ export const navsphereRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
           .catch(() => {
             // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
           });
-        reply.code(409);
         return {
-          error: err.code,
-          detail: err.message,
+          ...sendError(reply, 409, err.code, err.message),
           existingCount: err.verdict.existingCount,
           incomingCount: err.verdict.incomingCount,
           minimumAllowed: err.verdict.minimumAllowed,
@@ -215,8 +215,8 @@ export const navsphereRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
           },
         };
       }
-      reply.code((err as { statusCode?: number })?.statusCode ?? 400);
-      return { error: "写入失败", detail: err instanceof Error ? err.message : String(err) };
+      const status = (err as { statusCode?: number })?.statusCode ?? 400;
+      return sendError(reply, status, undefined, "写入失败", err instanceof Error ? err.message : String(err));
     }
   });
 
@@ -228,7 +228,7 @@ export const navsphereRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
    */
   app.get("/api/storage/version", { config: { scope: "read", cache: { maxAge: 0 } } }, async (req, reply) => {
     const path = String((req.query as Record<string, string>)?.path ?? "");
-    if (!path) { reply.code(400); return { error: "缺少 path 参数" }; }
+    if (!path) { return sendError(reply, 400, undefined, "缺少 path 参数"); }
     return { path, version: await readStorageVersion(ctx, path) };
   });
 
@@ -255,20 +255,18 @@ export const navsphereRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
    */
   app.delete("/api/storage", { config: { scope: "admin" } }, async (req, reply) => {
     const body = StorageDeleteInput.safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+    if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
 
     try {
       const result = await deleteAssetDoc(ctx, body.data.path);
       if (!result.deleted) {
-        reply.code(404);
-        return { error: "资产不存在或已被删除", path: body.data.path };
+        return { ...sendError(reply, 404, undefined, "资产不存在或已被删除", undefined), path: body.data.path };
       }
       await ctx.repo.audit({ ip: req.ip, actor: req.auth.actor, actorKind: req.auth.kind, action: "storage.delete", target: body.data.path });
       return { ok: true, path: body.data.path };
     } catch (err) {
       const status = (err as { statusCode?: number })?.statusCode ?? 400;
-      reply.code(status);
-      return { error: "删除失败", detail: err instanceof Error ? err.message : String(err) };
+      return sendError(reply, status, undefined, "删除失败", err instanceof Error ? err.message : String(err));
     }
   });
 

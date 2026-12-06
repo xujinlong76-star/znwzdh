@@ -938,7 +938,7 @@ describe("写路由真实响应满足契约（状态码 + 形状）", () => {
     expect(installed.statusCode).toBe(200);
     const installBody = installed.json();
     expectRoutedContract("POST /api/plugins/{slug}/install", PluginInstallResponse, installBody);
-    expect(installBody.success).toBe(true);
+    expect(installBody.ok).toBe(true);
     expect(installBody.alreadyInstalled).toBe(false);
     // theme 不导入站点：这条断言同时钉住「安装结果里 applied 恒为完整对象」
     expect(installBody.applied.sitesAdded).toBe(0);

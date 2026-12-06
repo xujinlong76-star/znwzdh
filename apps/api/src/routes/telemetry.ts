@@ -11,6 +11,7 @@ import { identityTrusted, requestIdentityOf, resolveCanonicalIdentity } from "./
 import { z } from "zod";
 import type { AppContext } from "../context.ts";
 import { cachedSiteStats } from "../stats-cache.ts";
+import { sendError } from "../error-envelope.ts";
 
 // 注册遥测路由：统计、事件与 Web Vitals 上报（公开）
 export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -112,11 +113,10 @@ export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
       /** 客户端事件时刻（毫秒）：重放时保住真实点击时间，不被服务端 now() 抹平 */
       clientCreatedAt: z.number().int().positive().optional(),
     }).safeParse(req.body ?? {});
-    if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+    if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
     const rawIdentity = requestIdentityOf(req as never);
     if (rawIdentity && !identityTrusted(ctx, req as never)) {
-      reply.code(401);
-      return { error: "需要 Bearer token" };
+      return sendError(reply, 401, undefined, "需要 Bearer token");
     }
     const identity = rawIdentity ? await resolveCanonicalIdentity(ctx, rawIdentity) : null;
     let telemetryEnabled = true;
@@ -210,8 +210,7 @@ export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
       path: z.string().max(200).optional(),
     }).safeParse(req.body ?? {});
     if (!body.success) {
-      reply.code(400);
-      return { error: "参数无效", detail: body.error.issues };
+      return sendError(reply, 400, undefined, "参数无效", body.error.issues);
     }
     await ctx.repo.recordEvent("vitals", { meta: body.data }).catch(() => {
       // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。

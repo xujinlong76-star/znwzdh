@@ -50,7 +50,9 @@ describe('P0-1：登录用户不得因 role 默认值自动成为管理员', () 
     expect(body).not.toContain("user.role === 'admin'")
     // 放行矩阵已下沉到 auth.config（P1-11），凭证管理员识别仍在那里、且同样不看 role
     expect(body).toContain('isAdminAccessAllowed(user)')
-    expect(authConfig).toContain("user.id === 'admin'")
+    // R57 已删除固定 id 管理员旁路；凭证管理员只由固定邮箱识别，白名单仍只接受邮箱。
+    expect(authConfig).toContain("user.email === 'admin@navhub.local'")
+    expect(authConfig).not.toContain("user.id === 'admin'")
     expect(authConfig).not.toContain("user.role === 'admin'")
   })
 })

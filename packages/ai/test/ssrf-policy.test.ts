@@ -199,6 +199,8 @@ describe("allowPrivateNetworks 仍校验并钉扎 DNS 结果", () => {
     ["64:ff9b:1::169.254.169.254", true],
     ["64:ff9b:1::a9fe:a9fe", true],
     ["64:ff9b::8.8.8.8", false],
+    ["2002:7f00:1::1", true],
+    ["2001:0:7f00:1::1", true],
     ["::ffff:8.8.8.8", false],
     ["fd12:3456::1", false],
     ["not-an-ip", true],

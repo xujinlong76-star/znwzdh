@@ -147,7 +147,8 @@ describe('用户中心第二批页面', () => {
 
 describe('金库版本前置条件（客户端）', () => {
   it('saveCloudVault 支持 expectedVersion 并识别 409', () => {
-    const src = read('src/lib/navhub-api.ts')
+    // 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/vault.ts，读入口+子模块合并源码，断言意图不变。
+    const src = read('src/lib/navhub-api.ts') + read('src/lib/navhub-api/vault.ts')
     expect(src).toContain('expectedVersion?: number')
     expect(src).toContain('res.status === 409')
     expect(src).toContain('conflict: true')

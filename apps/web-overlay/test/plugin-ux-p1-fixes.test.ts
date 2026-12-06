@@ -28,7 +28,8 @@ const read = (rel: string) => readFileSync(resolve(ROOT, rel), 'utf8')
 
 describe('P1-1 作者回复按服务端契约判 ok，不再判 res.success', () => {
   const section = read('src/components/plugins/plugin-review-section.tsx')
-  const api = read('src/lib/navhub-api.ts')
+  // 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/plugins.ts，读入口+子模块合并源码，断言意图不变。
+  const api = read('src/lib/navhub-api.ts') + read('src/lib/navhub-api/plugins.ts')
 
   it('sendAuthorReply 成功分支判 res.ok', () => {
     const start = section.indexOf('const sendAuthorReply')

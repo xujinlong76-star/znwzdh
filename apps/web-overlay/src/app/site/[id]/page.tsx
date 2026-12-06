@@ -261,14 +261,24 @@ function categoryNameOf(categories: HubCategory[] | null | undefined, categoryId
  */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params
+  const safeId = safeDecodeParam(id)
+  if (!safeId) notFound()
+  // 元数据专用读（与页面体的 loadSite 分工）：
+  // loadSite 的 'use cache' + 探针（revalidate=0）组合在 Cache Components 的
+  // __cc-prerender__ 校验里被判为「generateMetadata 里有未缓存/运行时数据」，
+  // 整条构建退出（docker/E2E/分片 build 步实测）。元数据只需要标题级字段，
+  // 改走 hubGet 的 Data Cache 读（300s，与同页 similar 读同档）；miss 与
+  // failed 在元数据层同形（都拿不到站点名），统一走下面的降级分支——
+  // 真 404 的状态码仍由页面体的探针判定 notFound() 承担，不受影响。
   // 站点与分类表并发取：分类表是全站共享的长缓存（3600s），先等站点再等它，
   // 等于在缓存刚过期那一刻给每个详情页快照多压一个往返。
-  const [{ safeId, probe }, categories] = await Promise.all([loadSite(id), loadCategories(3600)])
-  if (!safeId) notFound()
-  if (probe.status === 'miss') notFound()
+  const [site, categories] = await Promise.all([
+    hubGet<HubSite>('/api/sites/' + encodeURIComponent(safeId), 300),
+    loadCategories(3600),
+  ])
 
-  const canonical = `/site/${encodeURIComponent(probe.status === 'ok' && probe.data.id ? probe.data.id : safeId)}`
-  if (probe.status === 'failed') {
+  const canonical = `/site/${encodeURIComponent(site && site.id ? site.id : safeId)}`
+  if (!site) {
     // 降级：不编造站点名，保留通用标题与 canonical。
     //
     // `noindex, follow` 是这一份快照唯一的自我标记：中枢抖动时，降级壳会被
@@ -289,7 +299,6 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     }
   }
 
-  const site = probe.data
   /**
    * 标题后缀用**分类名**而不是「站点详情」。
    *

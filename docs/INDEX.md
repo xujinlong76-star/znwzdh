@@ -33,6 +33,7 @@
 | 上/回滚 CSP | [`CSP-ROLLOUT.md`](CSP-ROLLOUT.md) | 现行 |
 | 接 Prometheus 指标 | [`OBSERVABILITY.md`](OBSERVABILITY.md) | 现行 |
 | 合并门禁、分支保护 | [`CI-BRANCH-PROTECTION.md`](CI-BRANCH-PROTECTION.md) | 现行 |
+| 上线前逐项核对（入口/回滚/监控/SEO 提交） | [`RELEASE-CHECKLIST-2026-12-19.md`](RELEASE-CHECKLIST-2026-12-19.md) | 现行 |
 | 安全事件与已知风险 | [`security-notes.md`](security-notes.md) | 现行 |
 | 改「即时运行」面板 / 让 AI 或用户代码跑起来 | [`CODE-EXECUTION-ISOLATION-2026-11-01.md`](CODE-EXECUTION-ISOLATION-2026-11-01.md) | 现行 |
 | 改 B 站高清解析、动第三方凭据或匿名出站通道 | [`BILI-PARSE-CREDENTIAL-BUDGET-2026-11-01.md`](BILI-PARSE-CREDENTIAL-BUDGET-2026-11-01.md) | 现行 |

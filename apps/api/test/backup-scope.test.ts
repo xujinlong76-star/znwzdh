@@ -73,6 +73,7 @@ describe("冷备导出权限", () => {
     });
     expect(res.statusCode).toBe(200);
     expect(res.headers["content-type"]).toContain("application/json");
-    expect(JSON.parse(res.body).version).toBe("1.0");
+    // P1-5 线B：导出升 1.1（覆盖扩展），旧 1.0 包恢复兼容见 backup-coverage-restore.test.ts
+    expect(JSON.parse(res.body).version).toBe("1.1");
   });
 });

@@ -75,7 +75,8 @@ describe("Dimension 2: Data Sovereignty & Backup API", () => {
     expect(res.headers["content-disposition"]).toContain(".nhbak.json");
 
     const backup = JSON.parse(res.body);
-    expect(backup.version).toBe("1.0");
+    // P1-5 线B：导出升 1.1（覆盖扩展），旧 1.0 包恢复兼容见 backup-coverage-restore.test.ts
+    expect(backup.version).toBe("1.1");
     expect(backup.generator).toContain("山羊胡");
     expect(backup.stats.categoryCount).toBeGreaterThanOrEqual(1);
     expect(backup.stats.siteCount).toBeGreaterThanOrEqual(1);

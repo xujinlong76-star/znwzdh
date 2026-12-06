@@ -129,9 +129,13 @@ describe("exportNavHubBackup / validateNavHubBackup", () => {
       [site({ tags: ["a"], iconKey: "i.png", enabled: true })],
     );
     const parsed = JSON.parse(json);
-    expect(parsed.version).toBe("1.0");
+    // P1-5 线B：新导出升 1.1（覆盖扩展域 + stats 计数一致性校验），1.0 旧包仍可恢复
+    expect(parsed.version).toBe("1.1");
     expect(parsed.generator).toContain("Sovereign Backup Engine");
-    expect(parsed.stats).toEqual({ categoryCount: 2, siteCount: 1 });
+    expect(parsed.stats).toEqual({
+      categoryCount: 2, siteCount: 1, relationCount: 0, tagCount: 0,
+      collectionCount: 0, pluginCount: 0, systemStateCount: 0,
+    });
     expect(parsed.categories[0].slug).toBe("dev-tools");
     expect(parsed.categories[1].slug).toBe("c2");
     expect(parsed.sites[0].icon).toBe("i.png");
@@ -159,5 +163,34 @@ describe("exportNavHubBackup / validateNavHubBackup", () => {
       valid: false,
       error: "缺少 categories 或 sites 数组",
     });
+  });
+
+  it("1.1 包 stats 计数不一致（截断包）拒绝；1.0 旧包不做计数校验", () => {
+    const truncated = JSON.stringify({
+      version: "1.1", categories: [], sites: [{ id: "s1" }],
+      stats: { categoryCount: 0, siteCount: 5 },
+    });
+    const check = validateNavHubBackup(truncated);
+    expect(check.valid).toBe(false);
+    expect(check.error).toContain("计数不一致");
+    const legacy = JSON.stringify({
+      version: "1.0", categories: [], sites: [{ id: "s1" }],
+      stats: { categoryCount: 0, siteCount: 5 },
+    });
+    expect(validateNavHubBackup(legacy).valid).toBe(true);
+  });
+
+  it("导出携带层级与知名度字段、扩展域计数", () => {
+    const json = exportNavHubBackup(
+      [cat({ id: "root" }), cat({ id: "child", parentId: "root" })],
+      [site({ popularityScore: 88, popularityPin: true, subCategoryId: "child" })],
+      { relations: [{ sourceSiteId: "s1", targetTitle: "T", targetUrl: "https://t.example.com", relationType: "related" }] },
+    );
+    const parsed = JSON.parse(json);
+    expect(parsed.categories[1].parentId).toBe("root");
+    expect(parsed.sites[0].popularityScore).toBe(88);
+    expect(parsed.sites[0].popularityPin).toBe(true);
+    expect(parsed.stats.relationCount).toBe(1);
+    expect(validateNavHubBackup(json).valid).toBe(true);
   });
 });

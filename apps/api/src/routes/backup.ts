@@ -36,6 +36,26 @@ const EXPORT_MAX_SITES = Math.max(100, Number(process.env.NAVHUB_EXPORT_MAX_SITE
  */
 const RESTORE_MAX_CATEGORIES = 2_000;
 const RESTORE_MAX_SITES = 50_000;
+const RESTORE_MAX_RELATIONS = 200_000;
+const RESTORE_MAX_TAGS = 50_000;
+const RESTORE_MAX_COLLECTIONS = 10_000;
+const RESTORE_MAX_PLUGINS = 10_000;
+
+/** 条目上限检查（同步/异步共用）：超限返回说明，未超限返回 null */
+export function restoreTooLarge(backup: NavHubColdBackup): string | null {
+  const checks: Array<[string, number, number]> = [
+    ["分类", backup.categories.length, RESTORE_MAX_CATEGORIES],
+    ["站点", backup.sites.length, RESTORE_MAX_SITES],
+    ["关系", backup.relations?.length ?? 0, RESTORE_MAX_RELATIONS],
+    ["标签", backup.tags?.length ?? 0, RESTORE_MAX_TAGS],
+    ["合集", backup.collections?.length ?? 0, RESTORE_MAX_COLLECTIONS],
+    ["插件", backup.plugins?.length ?? 0, RESTORE_MAX_PLUGINS],
+  ];
+  for (const [name, count, max] of checks) {
+    if (count > max) return `备份条目过多：${name} ${count}/${max}`;
+  }
+  return null;
+}
 
 /**
  * 恢复端点专用的 body 上限（16MB）。
@@ -77,12 +97,45 @@ export function classifyRestoreError(err: unknown): "duplicate_key" | "foreign_k
 export function isBookmarkExportVisibleSite(s: { enabled: boolean; status: string }): boolean {
   return isPubliclyVisibleSite(s);
 }
+export type RestoreMode = "merge" | "replace";
+
 export interface RestorePlan {
-  /** 需要新建的分类（已按标题去重） */
-  plannedCategories: NavHubColdBackup["categories"];
-  /** 需要新建的站点及其落库分类 */
-  plannedSites: Array<{ site: NavHubColdBackup["sites"][number]; targetCatId: string }>;
+  mode: RestoreMode;
+  /** 需要新建的分类（merge 已按标题去重；targetParentId 为解析后的父类目） */
+  plannedCategories: Array<NavHubColdBackup["categories"][number] & { targetParentId: string | null }>;
+  /** 需要新建的站点及其落库分类；newId 为落库 id（replace 保包内 id） */
+  plannedSites: Array<{
+    site: NavHubColdBackup["sites"][number];
+    targetCatId: string;
+    targetSubCatId: string | null;
+    newId: string;
+  }>;
+  /** 包内站点 id → 本库站点 id（已存在站与新建站都在内，供关系/合集改指） */
+  siteIdMap: Map<string, string>;
   skipped: { duplicateCategories: number; invalidUrls: number; duplicateUrls: number };
+  /** replace 模式将清空的平台域现量（dryRun 申报用） */
+  wouldDelete?: Record<string, number>;
+}
+
+const KNOWN_SITE_STATUSES = new Set(["active", "pending", "broken", "archived"]);
+
+/** 恢复站点状态：包内 status 合法则原样用，旧包无 status 时按 enabled 反推 */
+export function restoredSiteStatus(site: NavHubColdBackup["sites"][number]): "active" | "pending" | "broken" | "archived" {
+  if (site.status && KNOWN_SITE_STATUSES.has(site.status)) {
+    return site.status as "active" | "pending" | "broken" | "archived";
+  }
+  return site.enabled === false ? "archived" : "active";
+}
+
+/** 分类按父链拓扑排序（父先建）；成环的父引用降为根，避免恢复死锁 */
+function topoSortCategories<T extends { id: string; targetParentId: string | null }>(cats: T[]): T[] {
+  const byId = new Map(cats.map((c) => [c.id, c]));
+  const depth = (cat: T, seen: Set<string>): number => {
+    if (!cat.targetParentId || !byId.has(cat.targetParentId) || seen.has(cat.id)) return 0;
+    seen.add(cat.id);
+    return 1 + depth(byId.get(cat.targetParentId)!, seen);
+  };
+  return [...cats].sort((a, b) => depth(a, new Set()) - depth(b, new Set()));
 }
 
 /**
@@ -99,21 +152,80 @@ export async function planRestore(
   ctx: AppContext,
   categories: NavHubColdBackup["categories"],
   sites: NavHubColdBackup["sites"],
+  mode: RestoreMode = "merge",
 ): Promise<RestorePlan> {
+  let duplicateCategories = 0;
+  let invalidUrls = 0;
+  let duplicateUrls = 0;
+  const siteIdMap = new Map<string, string>();
+
+  if (mode === "replace") {
+    // replace：平台域将先清空，计划即包内全量（保 id，用户按 site_id 的引用不失效）。
+    const backupCatIds = new Set<string>();
+    const plannedCategories: RestorePlan["plannedCategories"] = [];
+    for (const cat of categories) {
+      if (backupCatIds.has(cat.id)) {
+        duplicateCategories++;
+        continue;
+      }
+      backupCatIds.add(cat.id);
+      plannedCategories.push({
+        ...cat,
+        targetParentId: cat.parentId && cat.parentId !== cat.id ? cat.parentId : null,
+      });
+    }
+    for (const cat of plannedCategories) {
+      if (cat.targetParentId && !backupCatIds.has(cat.targetParentId)) cat.targetParentId = null;
+    }
+    const defaultCatId = plannedCategories[0]?.id || "default";
+    const seenUrls = new Set<string>();
+    const plannedSites: RestorePlan["plannedSites"] = [];
+    for (const site of sites) {
+      if (!site.url || !/^https?:\/\//i.test(site.url)) {
+        invalidUrls++;
+        continue;
+      }
+      const norm = canonicalizeUrl(site.url);
+      if (!norm) {
+        invalidUrls++;
+        continue;
+      }
+      if (seenUrls.has(norm)) {
+        duplicateUrls++;
+        continue;
+      }
+      seenUrls.add(norm);
+      siteIdMap.set(site.id, site.id);
+      plannedSites.push({
+        site,
+        targetCatId: site.categoryId && backupCatIds.has(site.categoryId) ? site.categoryId : defaultCatId,
+        targetSubCatId: site.subCategoryId && backupCatIds.has(site.subCategoryId) ? site.subCategoryId : null,
+        newId: site.id,
+      });
+    }
+    return {
+      mode,
+      plannedCategories: topoSortCategories(plannedCategories),
+      plannedSites,
+      siteIdMap,
+      skipped: { duplicateCategories, invalidUrls, duplicateUrls },
+      wouldDelete: await ctx.repo.countPlatformDomain(),
+    };
+  }
+
   const existingCats = await ctx.repo.listCategories();
   const existingCatTitles = new Set(existingCats.map((c) => c.title));
   const validCatIds = new Set(existingCats.map((c) => c.id));
   const catTitleToId = new Map(existingCats.map((c) => [c.title, c.id]));
 
-  const plannedCategories: NavHubColdBackup["categories"] = [];
-  let duplicateCategories = 0;
+  const plannedRaw: NavHubColdBackup["categories"] = [];
   for (const cat of categories) {
     if (existingCatTitles.has(cat.title)) {
       duplicateCategories++;
       continue;
     }
     existingCatTitles.add(cat.title);
-    plannedCategories.push(cat);
+    plannedRaw.push(cat);
     validCatIds.add(cat.id);
     catTitleToId.set(cat.title, cat.id);
   }
@@ -123,10 +235,18 @@ export async function planRestore(
     const matched = catTitleToId.get(cat.title);
     if (matched) oldIdToNewId.set(cat.id, matched);
   }
+  // 父类目解析：包内 parentId → 映射后 id（已存在类目按标题命中、新建类目用包内 id）；
+  // 解析不到降为根类目——旧包无 parentId 时全部为根，与旧行为一致。
+  const plannedCategories: RestorePlan["plannedCategories"] = plannedRaw.map((cat) => ({
+    ...cat,
+    targetParentId: cat.parentId
+      ? oldIdToNewId.get(cat.parentId) ?? (validCatIds.has(cat.parentId) ? cat.parentId : null)
+      : null,
+  }));
   // 空库恢复时旧实现是在建完分类后才取「第一个类目」：这里用计划里的第一条保持等价。
   const defaultCatId = existingCats[0]?.id || plannedCategories[0]?.id || "default";
 
-  const existingSites = await ctx.repo.raw("SELECT url FROM sites WHERE deleted_at IS NULL");
+  const existingSites = await ctx.repo.raw("SELECT id, url FROM sites WHERE deleted_at IS NULL");
   /**
    * 归一化必须与写入路径同口径（`canonicalizeUrl`）。
    *
@@ -135,15 +255,14 @@ export async function planRestore(
    * 去默认端口、剥追踪参数）。两套口径的后果是「预演说这条已存在、真写又插进去」
    * 这类错位——现在写入侧也按 URL 过滤，口径不一致会直接表现为重复行。
    */
-  const existingUrls = new Set(
-    existingSites
-      .map((s) => canonicalizeUrl(String(s.url ?? "")))
-      .filter((u) => u.length > 0),
-  );
+  const existingIdByUrl = new Map<string, string>();
+  for (const s of existingSites) {
+    const norm = canonicalizeUrl(String(s.url ?? ""));
+    if (norm) existingIdByUrl.set(norm, String(s.id));
+  }
 
-  const plannedSites: Array<{ site: NavHubColdBackup["sites"][number]; targetCatId: string }> = [];
-  let invalidUrls = 0;
-  let duplicateUrls = 0;
+  const plannedSites: RestorePlan["plannedSites"] = [];
+  const plannedIdByUrl = new Map<string, string>();
   for (const site of sites) {
     if (!site.url || !/^https?:\/\//i.test(site.url)) {
       invalidUrls++;
@@ -154,11 +273,13 @@ export async function planRestore(
       invalidUrls++;
       continue;
     }
-    if (existingUrls.has(norm)) {
+    const existingId = existingIdByUrl.get(norm) ?? plannedIdByUrl.get(norm);
+    if (existingId) {
       duplicateUrls++;
+      // 已存在站也要进 id 映射：关系/合集指向包内旧 id 时靠它改指到本库行
+      siteIdMap.set(site.id, existingId);
       continue;
     }
-    existingUrls.add(norm);
     let targetCatId = defaultCatId;
     if (site.categoryId) {
       if (validCatIds.has(site.categoryId)) {
@@ -167,14 +288,103 @@ export async function planRestore(
         targetCatId = oldIdToNewId.get(site.categoryId)!;
       }
     }
-    plannedSites.push({ site, targetCatId });
+    let targetSubCatId: string | null = null;
+    if (site.subCategoryId) {
+      targetSubCatId = validCatIds.has(site.subCategoryId)
+        ? site.subCategoryId
+        : oldIdToNewId.get(site.subCategoryId) ?? null;
+    }
+    const newId = randomUUID();
+    plannedIdByUrl.set(norm, newId);
+    siteIdMap.set(site.id, newId);
+    plannedSites.push({ site, targetCatId, targetSubCatId, newId });
   }
 
   return {
-    plannedCategories,
+    mode,
+    plannedCategories: topoSortCategories(plannedCategories),
     plannedSites,
+    siteIdMap,
     skipped: { duplicateCategories, invalidUrls, duplicateUrls },
   };
+}
+
+/**
+ * 执行恢复计划的写入（分类→站点→资产字段→扩展域）。
+ * replace 的留底与清空由调用方在此之前完成；事务边界由调用方持有。
+ */
+export async function executeRestorePlan(
+  ctx: AppContext,
+  backup: NavHubColdBackup,
+  plan: RestorePlan,
+): Promise<{ categories: number; sites: number; domains: Awaited<ReturnType<AppContext["repo"]["restoreBackupDomains"]>> }> {
+  const restoredCategories = await ctx.repo.restoreBackupCategories(plan.plannedCategories);
+  const inserted = await ctx.repo.insertSitesBulk(
+    plan.plannedSites.map(({ site, targetCatId, targetSubCatId, newId }) => ({
+      id: newId,
+      title: site.title,
+      url: site.url,
+      description: site.description || "",
+      categoryId: targetCatId,
+      subCategoryId: targetSubCatId,
+      tags: site.tags || [],
+      iconKey: site.icon || null,
+      enabled: site.enabled !== false,
+      status: restoredSiteStatus(site),
+      sort: site.sort ?? 0,
+      featured: site.featured ?? false,
+      source: site.source ?? "import",
+      actions: site.actions as never,
+      workspaces: site.workspaces,
+      createdAt: site.createdAt,
+    })),
+    { hydrate: false },
+  );
+  const skippedIds = new Set(inserted.skipped.map((s) => s.id));
+  // 被去重守卫跳过的行：id 映射改指到已存在行，关系/合集才不会指向不存在的 id
+  for (const skip of inserted.skipped) {
+    if (skip.existingSiteId) {
+      for (const [backupId, mapped] of plan.siteIdMap) {
+        if (mapped === skip.id) plan.siteIdMap.set(backupId, skip.existingSiteId);
+      }
+    }
+  }
+  await ctx.repo.applyRestoredSiteFields(
+    plan.plannedSites
+      .filter(({ newId }) => !skippedIds.has(newId))
+      .map(({ site, newId }) => ({
+        id: newId,
+        titleEn: site.titleEn ?? null,
+        descriptionEn: site.descriptionEn ?? null,
+        screenshotKey: site.screenshotKey ?? null,
+        popularityScore: site.popularityScore ?? 0,
+        popularitySource: site.popularitySource ?? null,
+        popularityPin: site.popularityPin ?? false,
+        actions: site.actions,
+        facets: site.facets,
+        workspaces: site.workspaces,
+      })),
+  );
+  const domains = await ctx.repo.restoreBackupDomains(backup, plan.siteIdMap);
+  return { categories: restoredCategories, sites: inserted.count, domains };
+}
+
+/**
+ * replace 执行前留底：把当前平台域导出为一份冷备落盘。
+ * 留底失败即中止 replace——没有回滚路径的覆盖还原不许执行。
+ */
+export async function writePreReplaceSnapshot(ctx: AppContext): Promise<string> {
+  const [categories, sites, domains] = await Promise.all([
+    ctx.repo.listCategories(),
+    ctx.repo.listAllSites(undefined, { facets: true }),
+    ctx.repo.collectBackupDomains(),
+  ]);
+  const json = exportNavHubBackup(categories, sites, domains);
+  const dir = restoreStagingDir();
+  await mkdir(dir, { recursive: true });
+  const path = join(dir, `pre-replace-${Date.now()}-${randomUUID().slice(0, 8)}.nhbak.json`);
+  await writeFile(path, json, "utf8");
+  return path;
 }
 
 /**
@@ -314,14 +524,16 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
    * 统一」把冷备也过滤成公开投影（那会让备份静默缺数据）。
    */
   app.get("/api/export/backup.json", { config: { scope: "admin", rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (_req, reply) => {
-    const [categories, sites] = await Promise.all([
+    const [categories, sites, domains] = await Promise.all([
       ctx.repo.listCategories(),
       // 冷备必须全量：不套用匿名书签导出的可见性过滤，也不设条目上限
-      // （宁可在极端大库上慢，也不要静默缺数据）。
-      ctx.repo.listAllSites(),
+      // （宁可在极端大库上慢，也不要静默缺数据）。facets 随站导出。
+      ctx.repo.listAllSites(undefined, { facets: true }),
+      // 扩展域（关系/标签/合集/插件/白名单配置）由 backup-inventory 声明覆盖
+      ctx.repo.collectBackupDomains(),
     ]);
 
-    const json = exportNavHubBackup(categories, sites);
+    const json = exportNavHubBackup(categories, sites, domains);
 
     reply.header("Content-Type", "application/json; charset=utf-8");
     reply.header("Content-Disposition", `attachment; filename="navhub-backup-${Date.now()}.nhbak.json"`);
@@ -366,22 +578,26 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     }
 
     const { categories, sites } = validation.backup;
-    if (categories.length > RESTORE_MAX_CATEGORIES || sites.length > RESTORE_MAX_SITES) {
+    const tooLarge = restoreTooLarge(validation.backup);
+    if (tooLarge) {
       reply.code(413);
-      return {
-        error: "BACKUP_TOO_LARGE",
-        message: `备份条目过多：分类 ${categories.length}/${RESTORE_MAX_CATEGORIES}，站点 ${sites.length}/${RESTORE_MAX_SITES}`,
-      };
+      return { error: "BACKUP_TOO_LARGE", message: tooLarge };
     }
+    /** mode=replace 为覆盖还原（灾备语义）；缺省 merge 只增不改，与旧行为一致 */
+    const modeRaw = (req.query as Record<string, unknown> | undefined)?.mode
+      ?? (body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>).mode : undefined);
+    const mode: RestoreMode = modeRaw === "replace" ? "replace" : "merge";
 
     let restoredCategories = 0;
     let restoredSites = 0;
+    let restoredDomains: Awaited<ReturnType<AppContext["repo"]["restoreBackupDomains"]>> | null = null;
+    let preRestoreSnapshotPath: string | null = null;
 
     /**
      * 计划计算：dryRun 与真写共用同一份「会不会新增」的判定（见 planRestore），
      * 避免预演与实际不一致。
      */
-    const plan = await planRestore(ctx, categories, sites);
+    const plan = await planRestore(ctx, categories, sites, mode);
     const { plannedCategories, plannedSites } = plan;
     const { duplicateCategories, invalidUrls, duplicateUrls } = plan.skipped;
 
@@ -391,16 +607,24 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       return {
         ok: true,
         dryRun: true,
+        mode,
         wouldRestore: {
           categories: plannedCategories.length,
           sites: plannedSites.length,
+          relations: validation.backup.relations?.length ?? 0,
+          collections: validation.backup.collections?.length ?? 0,
+          plugins: validation.backup.plugins?.length ?? 0,
+          systemStates: validation.backup.systemStates?.length ?? 0,
         },
+        ...(mode === "replace" ? { wouldDelete: plan.wouldDelete ?? {} } : {}),
         skipped: { duplicateCategories, invalidUrls, duplicateUrls },
         sample: {
           categories: plannedCategories.slice(0, PREVIEW_SAMPLE).map((c) => c.title),
           sites: plannedSites.slice(0, PREVIEW_SAMPLE).map(({ site }) => site.url),
         },
-        message: `预演：将新增 ${plannedCategories.length} 个分类与 ${plannedSites.length} 个站点（未落库；确认后以 dryRun=false 执行）`,
+        message: mode === "replace"
+          ? `预演（replace）：将清空平台域并按备份重建 ${plannedCategories.length} 个分类与 ${plannedSites.length} 个站点（执行前自动留底；未落库）`
+          : `预演：将新增 ${plannedCategories.length} 个分类与 ${plannedSites.length} 个站点（未落库；确认后以 dryRun=false 执行）`,
       };
     }
 
@@ -409,53 +633,18 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
      * 或校验失败时，前 N-1 条已经落库，调用方拿到 500 却留下一半新数据——
      * “重试一次”会把剩余部分补上，看起来像成功，但缺失/重复已经无法自动判定。
      * 现在任一条失败即整体回滚，返回 409 让调用方修好备份后重试。
+     * replace 的留底在事务外先行落盘：留底失败即中止，覆盖还原必须可逆。
      */
     try {
+      if (mode === "replace") {
+        preRestoreSnapshotPath = await writePreReplaceSnapshot(ctx);
+      }
       await ctx.repo.withTransaction(async () => {
-        // 幂等式恢复分类（计划里已按标题去重）
-        for (const cat of plannedCategories) {
-          await ctx.repo.createCategory({
-            id: cat.id,
-            title: cat.title,
-            description: cat.description || null,
-            sort: cat.sort || 0,
-          });
-          restoredCategories++;
-        }
-
-        /**
-         * 站点批量插入：原实现逐条 createSite，单条约 6~12 次往返
-         * （getDeletedSite + INSERT + 每标签 upsert + 回读），5 万条上限下
-         * 就是 30 万次以上的往返，全部压在同一个写事务里——实际表现是
-         * 恢复几千条就超时，而超时又会触发整体回滚，用户看到的是「备份恢复失败」。
-         *
-         * insertSitesBulk 把往返降到「唯一标签数 + ceil(N/40) + ceil(N/500)」。
-         * 事务边界仍在外层：任一批失败都整体回滚，与既有 409 语义一致。
-         */
-        const inserted = await ctx.repo.insertSitesBulk(
-          plannedSites.map(({ site, targetCatId }) => ({
-            id: randomUUID(),
-            title: site.title,
-            url: site.url,
-            description: site.description || "",
-            categoryId: targetCatId,
-            tags: site.tags || [],
-            iconKey: site.icon || null,
-            /**
-             * 停用态必须原样恢复。
-             *
-             * 原实现只传 7 个字段，insertSitesBulk 的缺省值是 enabled=true / status=active，
-             * 于是一份含「停用/待上线」站点的冷备恢复后，它们全部变成公开可见——
-             * 备份恢复反而成了把隐藏内容批量上线的通道。冷备里没有 status 字段，
-             * 用 enabled=false 映射为 archived，语义与「停用即不对外」一致。
-             */
-            enabled: site.enabled !== false,
-            status: site.enabled === false ? "archived" : "active",
-          })),
-          // 恢复只需要条数：不回读 5 万条完整 Site 记录
-          { hydrate: false },
-        );
-        restoredSites = inserted.count;
+        if (mode === "replace") await ctx.repo.clearPlatformDomain();
+        const result = await executeRestorePlan(ctx, validation.backup!, plan);
+        restoredCategories = result.categories;
+        restoredSites = result.sites;
+        restoredDomains = result.domains;
       });
     } catch (err) {
       /**
@@ -499,8 +688,11 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       action: "backup.restore",
       target: "backup",
       diff: {
+        mode,
         categories: restoredCategories,
         sites: restoredSites,
+        domains: restoredDomains,
+        ...(preRestoreSnapshotPath ? { preRestoreSnapshotPath } : {}),
         // 耗时与跳过项：判断「恢复变慢了」还是「备份里本来就有重复」的依据
         durationMs: Date.now() - startedAt,
         skipped: { duplicateCategories, invalidUrls, duplicateUrls },
@@ -517,7 +709,8 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
      * 入队失败不影响恢复结果：数据已经落库，定时任务仍会在下一轮补上。
      */
     let reindexQueued = false;
-    if (restoredSites > 0) {
+    // replace 即使恢复 0 站也清空过站点表，旧向量已失效，必须重建
+    if (restoredSites > 0 || mode === "replace") {
       const reindexPayload = { vectors: true };
       const requiredScope = jobEnqueueScope("reindex", reindexPayload);
       if (scopeSatisfies(req.auth.scopes, requiredScope)) {
@@ -532,11 +725,14 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
 
     return {
       ok: true,
+      mode,
       message: `成功恢复 ${restoredCategories} 个分类与 ${restoredSites} 个站点`,
       restored: {
         categories: restoredCategories,
         sites: restoredSites,
+        domains: restoredDomains,
       },
+      ...(preRestoreSnapshotPath ? { preRestoreSnapshotPath } : {}),
       /**
        * 实测耗时随条目线性增长（1 万条约 7.4 秒，SQLite 本地）。
        * 5 万条上限按此外推约 37 秒，**超过 BFF 代理的 30 秒读超时**——
@@ -585,15 +781,16 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       }
 
       const { categories, sites } = validation.backup;
-      if (categories.length > RESTORE_MAX_CATEGORIES || sites.length > RESTORE_MAX_SITES) {
+      const tooLarge = restoreTooLarge(validation.backup);
+      if (tooLarge) {
         reply.code(413);
-        return {
-          error: "BACKUP_TOO_LARGE",
-          message: `备份条目过多：分类 ${categories.length}/${RESTORE_MAX_CATEGORIES}，站点 ${sites.length}/${RESTORE_MAX_SITES}`,
-        };
+        return { error: "BACKUP_TOO_LARGE", message: tooLarge };
       }
+      const modeRaw = (req.query as Record<string, unknown> | undefined)?.mode
+        ?? (body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>).mode : undefined);
+      const mode: RestoreMode = modeRaw === "replace" ? "replace" : "merge";
 
-      const plan = await planRestore(ctx, categories, sites);
+      const plan = await planRestore(ctx, categories, sites, mode);
 
       /**
        * 一条都不会写时，不该建任务。
@@ -603,13 +800,21 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
        * 之前的表现是：提交一份全部已存在的备份 → 创建任务 → 前端进度条卡在
        * 「正在准备恢复计划…」→ 最后报「成功恢复 0 个站点」，用户不知道发生了什么。
        */
-      if (plan.plannedCategories.length === 0 && plan.plannedSites.length === 0) {
-        return {
-          ok: true,
-          nothingToDo: true,
-          skipped: plan.skipped,
-          message: `无需恢复：${plan.skipped.duplicateCategories} 个分类与 ${plan.skipped.duplicateUrls} 条已存在的站点全部命中跳过`,
-        };
+      // replace 即使计划为空也要执行（清空平台域本身是工作）；merge 无事可做才短路
+      if (mode === "merge" && plan.plannedCategories.length === 0 && plan.plannedSites.length === 0) {
+        const domainWork =
+          (validation.backup.relations?.length ?? 0) +
+          (validation.backup.collections?.length ?? 0) +
+          (validation.backup.plugins?.length ?? 0) +
+          (validation.backup.systemStates?.length ?? 0);
+        if (domainWork === 0) {
+          return {
+            ok: true,
+            nothingToDo: true,
+            skipped: plan.skipped,
+            message: `无需恢复：${plan.skipped.duplicateCategories} 个分类与 ${plan.skipped.duplicateUrls} 条已存在的站点全部命中跳过`,
+          };
+        }
       }
 
       /**
@@ -659,8 +864,23 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         await writeFile(
           stagingPath,
           JSON.stringify({
+            mode,
             categories: plan.plannedCategories,
-            sites: plan.plannedSites.map(({ site, targetCatId }) => ({ ...site, categoryId: targetCatId })),
+            sites: plan.plannedSites.map(({ site, targetCatId, targetSubCatId, newId }) => ({
+              ...site,
+              categoryId: targetCatId,
+              subCategoryId: targetSubCatId,
+              newId,
+            })),
+            siteIdMap: [...plan.siteIdMap.entries()],
+            domains: {
+              relations: validation.backup.relations ?? [],
+              tags: validation.backup.tags ?? [],
+              tagAliases: validation.backup.tagAliases ?? [],
+              collections: validation.backup.collections ?? [],
+              plugins: validation.backup.plugins ?? [],
+              systemStates: validation.backup.systemStates ?? [],
+            },
           }),
           "utf8",
         );
@@ -688,6 +908,7 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
           target: "backup",
           diff: {
             jobId,
+            mode,
             plannedCategories: plan.plannedCategories.length,
             plannedSites: plan.plannedSites.length,
             skipped: plan.skipped,
@@ -710,6 +931,7 @@ export const backupRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       return {
         ok: true,
         jobId,
+        mode,
         accepted: { categories: plan.plannedCategories.length, sites: plan.plannedSites.length },
         skipped: plan.skipped,
         statusUrl,

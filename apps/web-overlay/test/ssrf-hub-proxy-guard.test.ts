@@ -50,16 +50,19 @@ function codeOnly(source: string): string {
 
 const GUARD_SRC = readFileSync(overlayFile('src/lib/ssrf-guard.ts'), 'utf8')
 const HUB_ROUTE = codeOnly(readFileSync(overlayFile('src/app/api/hub/[...path]/route.ts'), 'utf8'))
-const ME_ROUTE = codeOnly(readFileSync(overlayFile('src/app/api/me/[[...path]]/route.ts'), 'utf8'))
+const ME_ROUTE_SOURCE = readFileSync(overlayFile('src/app/api/me/[[...path]]/route.ts'), 'utf8')
+const ME_ROUTE = codeOnly(ME_ROUTE_SOURCE)
 const SEARCH_ROUTE = codeOnly(readFileSync(overlayFile('src/app/api/search/route.ts'), 'utf8'))
 const SUBMISSIONS_ROUTE = codeOnly(readFileSync(overlayFile('src/app/api/submissions/route.ts'), 'utf8'))
 const SUBMISSION_NUMBER_ROUTE = codeOnly(
   readFileSync(overlayFile('src/app/api/submissions/[number]/route.ts'), 'utf8'),
 )
 const HUB_LIB = codeOnly(readFileSync(overlayFile('src/lib/server/hub.ts'), 'utf8'))
-const BILI_ROUTE = codeOnly(
-  readFileSync(overlayFile('src/app/api/videos/bili-stream/route.ts'), 'utf8'),
+const BILI_ROUTE_SOURCE = readFileSync(
+  overlayFile('src/app/api/videos/bili-stream/route.ts'),
+  'utf8',
 )
+const BILI_ROUTE = codeOnly(BILI_ROUTE_SOURCE)
 
 const LOCALHOST_RESOLVES_LOOPBACK = [{ address: '127.0.0.1', family: 4 }]
 
@@ -384,7 +387,7 @@ describe('源码级调用关系：七处 sink 走守卫出口', () => {
   })
 
   it('me 代理：guardedFetch + host 钉死，不再裸 fetch（固定路径三处不动）', () => {
-    expect(ME_ROUTE).toContain('guardedFetch(')
+    expect(ME_ROUTE_SOURCE).toMatch(/const \{ response: res \} = await guardedFetch\(/)
     expect(ME_ROUTE).toContain('buildPinnedHubUrl(')
     expect(ME_ROUTE).toContain('hubGuardOptions(')
     expect(ME_ROUTE).not.toMatch(/\bawait\s+fetch\s*\(\s*target\b/)
@@ -423,7 +426,7 @@ describe('源码级调用关系：七处 sink 走守卫出口', () => {
     expect(BILI_ROUTE).toContain('isAllowedBiliStreamHostInline(')
     expect(BILI_ROUTE).toContain('BILI_STREAM_ALLOWED_SUFFIXES')
     expect(BILI_ROUTE).toContain('port !== 80 && port !== 443')
-    expect(BILI_ROUTE).toContain('guardedFetchWithHeaderTimeout(')
+    expect(BILI_ROUTE_SOURCE).toContain('await guardedFetchWithHeaderTimeout(targetUrl, {')
     expect(BILI_ROUTE).not.toContain('safeFetch(')
   })
 })

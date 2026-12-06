@@ -68,7 +68,7 @@
 
 ### 7. 小猫猫挂件
 
-右下角悬浮小猫（`apps/web-overlay/public/xiaomaomao/xiaomaomao.js`，3.4MB，`layout.tsx` 以 `afterInteractive` 引入，功能开关 `settings.features.xiaomaomao`）。当前为 v7，含 v6 的全部能力：
+右下角悬浮小猫（`apps/web-overlay/public/xiaomaomao/xiaomaomao.js`，约 0.24MB，`layout.tsx` 以 `afterInteractive` 引入，功能开关 `settings.features.xiaomaomao`）。当前为 v7，含 v6 的全部能力：
 
 - 头像真图多姿势（浅色 + 深色整套 6 图，深色自动切换）、聊天找站（`POST /api/ai/chat`，站内检索锚定）、摸猫、喂小鱼干（每日 5 条）、接星星游戏、语音输入、成长联动
 - 可拖动并持久化位置（补齐移动端触摸与真尺寸钳制），无人互动时自动缩到窗口边缘半藏，点/悬停弹回
@@ -122,7 +122,7 @@
 
 依赖方向：`core`（底层）← `store` / `ai` ← `api` ← `mcp`；前端不 import `@navhub/*`，走 `STORAGE_ADAPTER=http` + `/api/hub/*` BFF 代理。`apps/web` 是生成目录，**不能直接构建运行**，必须先 `pnpm vendor:web` 拉上游底座并应用 overlay；该入口同时生成镜像，通常无需再单独跑 `pnpm mirror:web`。
 
-后端（`apps/api`，Fastify 5）：按域拆分路由插件，REST 路由数以 `docs/metrics.json` 的 `restRoutes` 为准；鉴权 scope 分级 `public / read / favorites / write / admin`；API token 为 `nh_` + 24 字节随机，库内只存 SHA-256；14 种定时任务（健康巡检、权重重算、热榜刷新、每日简报、站点自愈、备份等），单实例锁（lite 用幂等表，standard 用 PG advisory lock）。
+后端（`apps/api`，Fastify 5）：按域拆分路由插件，REST 路由数以 `docs/metrics.json` 的 `restRoutes` 为准；鉴权 scope 分级 `public / read / favorites / write / admin`；API token 为 `nh_` + 24 字节随机，库内只存 SHA-256；15 种排期定时任务（健康巡检、权重重算、热榜刷新、每日简报等；备份为手动触发），单实例锁（lite 用幂等表，standard 用 PG advisory lock）。
 
 ## 技术栈
 

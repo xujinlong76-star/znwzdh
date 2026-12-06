@@ -8,7 +8,8 @@
 import { AlertTriangle, Award, Check, Copy, Minus, ShieldCheck, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/registry/new-york/ui/dialog'
+import { Dialog } from '@/components/ui/dialog'
+import { AccessibleDialogContent } from '@/components/ui/accessible-dialog'
 import { cn } from '@/lib/utils'
 import { copyFailureToast, copyText } from '@/lib/clipboard'
 import { toast } from 'sonner'
@@ -117,17 +118,16 @@ export function DetailModals(props: DetailModalsProps) {
 
         {/* 动态 SVG 徽章获取弹窗 */}
         <Dialog open={badgeModalOpen} onOpenChange={setBadgeModalOpen}>
-          <DialogContent className="w-full max-w-lg p-6 space-y-5">
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2 text-base">
-                  <Award className="w-5 h-5 text-primary" />
-                  获取开源动态徽章 (Badge)
-                </DialogTitle>
-                <DialogDescription className="text-xs leading-relaxed">
-                  实时展示插件版本、累计安装量或评分。可直接嵌入 GitHub README、个人博客或文档中，支持矢量高清自适应。
-                </DialogDescription>
-              </DialogHeader>
-
+          <AccessibleDialogContent
+            className="w-full max-w-lg p-6 space-y-5"
+            title={
+              <span className="flex items-center gap-2">
+                <Award className="w-5 h-5 text-primary" />
+                获取开源动态徽章 (Badge)
+              </span>
+            }
+            description="实时展示插件版本、累计安装量或评分。可直接嵌入 GitHub README、个人博客或文档中，支持矢量高清自适应。"
+          >
               {/* 指标切换 */}
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs text-muted-foreground">指标维度：</span>
@@ -251,26 +251,24 @@ export function DetailModals(props: DetailModalsProps) {
                   完成
                 </Button>
               </div>
-          </DialogContent>
+          </AccessibleDialogContent>
         </Dialog>
 
         {/* 全自动代码沙盒安全审计弹窗 */}
         <Dialog open={auditModalOpen} onOpenChange={setAuditModalOpen}>
-          <DialogContent className="max-w-md p-5 glass-surface border-border/80 shadow-2xl rounded-2xl">
-            <DialogHeader className="space-y-1 pb-2 border-b border-border/50">
-              <div className="flex items-center gap-2">
-                <div className={cn('p-2 rounded-xl', auditTone?.chip)}>
+          <AccessibleDialogContent
+            className="max-w-md p-5 glass-surface border-border/80 shadow-2xl rounded-2xl"
+            headerClassName="space-y-1 pb-2 border-b border-border/50"
+            title={
+              <span className="flex items-center gap-2">
+                <span className={cn('p-2 rounded-xl', auditTone?.chip)}>
                   <ShieldCheck className={cn('w-5 h-5', auditTone?.icon)} />
-                </div>
-                <div>
-                  <DialogTitle className="text-base font-bold">全自动代码沙盒安全体检报告</DialogTitle>
-                  <DialogDescription className="text-xs text-muted-foreground">
-                    由山羊胡全自动静态代码与外链沙盒审计引擎实时生成
-                  </DialogDescription>
-                </div>
-              </div>
-            </DialogHeader>
-
+                </span>
+                全自动代码沙盒安全体检报告
+              </span>
+            }
+            description="由山羊胡全自动静态代码与外链沙盒审计引擎实时生成"
+          >
             {auditReport ? (
               <div className="py-2 space-y-3">
                 <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border border-border/60">
@@ -376,7 +374,7 @@ export function DetailModals(props: DetailModalsProps) {
             ) : (
               <div className="py-6 text-center text-xs text-muted-foreground">加载安全报告中...</div>
             )}
-          </DialogContent>
+          </AccessibleDialogContent>
         </Dialog>
 
         {studioModalOpen && plugin && (

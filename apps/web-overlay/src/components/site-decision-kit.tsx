@@ -11,6 +11,7 @@
  */
 import { CircleDollarSign, Heart, ImageOff, LineChart, Trophy, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { safeHref } from '@/lib/safe-url'
 import { SiteFavicon } from '@/components/site-favicon'
 import { healthDotClass, siteHealthState } from '@/lib/site-health'
 import {
@@ -160,7 +161,7 @@ export function SiteDecisionKit({
                 <span key={a.title}>
                   {i > 0 ? '、' : ''}
                   {a.href ? (
-                    <a href={a.href} className="text-primary hover:underline">
+                    <a href={safeHref(a.href)} className="text-primary hover:underline">
                       {a.title}
                     </a>
                   ) : (

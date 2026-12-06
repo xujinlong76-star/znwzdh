@@ -27,7 +27,10 @@ async function fetchChunk(ids: string[]): Promise<void> {
     body: JSON.stringify({ ids }),
   })
   if (!res.ok) return
-  const body = (await res.json().catch(() => null)) as SiteDecisionBatchResponse | null
+  const body = (await res.json().catch(() => {
+    // 响应体不是合法 JSON 时按无信号处理：与下方 body 为空的回落同路
+    return null
+  })) as SiteDecisionBatchResponse | null
   if (!body || typeof body !== 'object' || !body.signals) return
   for (const [id, signal] of Object.entries(body.signals)) {
     cache.set(id, signal)
@@ -51,7 +54,10 @@ export async function fetchSiteSignals(ids: string[]): Promise<void> {
       let p = inflight.get(key)
       if (!p) {
         p = fetchChunk(chunk)
-          .catch(() => undefined)
+          .catch(() => {
+            // 取数失败静默：卡片照常渲染、只是没有信号行（见函数头注释）
+            return undefined
+          })
           .finally(() => inflight.delete(key))
         inflight.set(key, p)
       }

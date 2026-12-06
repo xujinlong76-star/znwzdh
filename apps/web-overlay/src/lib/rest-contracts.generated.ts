@@ -510,6 +510,88 @@ export interface SceneDetailResponse {
 }
 
 /**
+ * POST /api/scenes/generate
+ */
+export interface SceneGenerateResponse {
+  ok: true;
+  mode: "ai" | "local";
+  degraded: "unconfigured" | "quota" | "error" | null;
+  scene: {
+    id: string;
+    title: string;
+    description: string;
+    intro: string;
+    steps: ({
+      label: string;
+      queries: string[];
+      sites: ({
+        siteId: string;
+        title: string;
+        url: string;
+        description: string | null;
+        categoryId: string;
+        reason: string;
+        [key: string]: unknown;
+      })[];
+      [key: string]: unknown;
+    })[];
+    siteCount: number;
+    updatedAt: number | null;
+    generated: true;
+    [key: string]: unknown;
+  };
+  notice: string;
+  [key: string]: unknown;
+}
+
+/**
+ * POST /api/scenes/submissions
+ */
+export interface SceneSubmissionCreateResponse {
+  ok: true;
+  submission: {
+    id: string;
+    identity: string;
+    title: string;
+    description: string | null;
+    steps: string[];
+    sceneId: string | null;
+    status: string;
+    xpAwarded: number;
+    createdAt: number;
+    [key: string]: unknown;
+  };
+  xp: {
+    awarded: number;
+    total: number;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+/**
+ * GET /api/scenes/submissions/mine
+ */
+export interface SceneSubmissionsMineResponse {
+  ok: true;
+  identity: string;
+  items: ({
+    id: string;
+    identity: string;
+    title: string;
+    description: string | null;
+    steps: string[];
+    sceneId: string | null;
+    status: string;
+    xpAwarded: number;
+    createdAt: number;
+    [key: string]: unknown;
+  })[];
+  xpTotal: number;
+  [key: string]: unknown;
+}
+
+/**
  * GET /api/hotlist
  */
 export interface HotlistResponse {
@@ -4256,6 +4338,7 @@ export interface RestContractRoutes {
   "GET /api/rank/new": RankNewResponse;
   "GET /api/rank/trending": RankTrendingResponse;
   "GET /api/scenes": SceneListResponse;
+  "GET /api/scenes/submissions/mine": SceneSubmissionsMineResponse;
   "GET /api/scenes/{id}": SceneDetailResponse;
   "GET /api/search": SearchResponse;
   "GET /api/search-history": SearchHistoryPageResponse;
@@ -4347,6 +4430,8 @@ export interface RestContractRoutes {
   "POST /api/plugins/{slug}/rollback": PluginRollbackResponse;
   "POST /api/plugins/{slug}/star": PluginStarResponse;
   "POST /api/plugins/{slug}/uninstall": PluginUninstallResponse;
+  "POST /api/scenes/generate": SceneGenerateResponse;
+  "POST /api/scenes/submissions": SceneSubmissionCreateResponse;
   "POST /api/search": SearchResponse;
   "POST /api/search-history": SearchHistoryRecordResponse;
   "POST /api/search-history/batch-delete": SearchHistoryBatchDeleteResponse;

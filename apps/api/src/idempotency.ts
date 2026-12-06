@@ -171,7 +171,9 @@ export async function lookupIdempotency(
     return { found: true, pending: true };
   }
   if (envelope.expiresAt <= nowMs) {
-    await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {});
+    await store.run("DELETE FROM idempotency WHERE key = ?", [qualifiedKey]).catch(() => {
+      // Best-effort cleanup: expired results are never replayed; lookup remains a cache miss.
+    });
     return { found: false };
   }
   return { found: true, pending: false, envelope };

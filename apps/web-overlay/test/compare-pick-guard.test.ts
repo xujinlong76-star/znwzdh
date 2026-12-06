@@ -28,7 +28,8 @@ function stripComments(src: string): string {
 }
 
 const detail = overlaySource('src/components/site-detail-view.tsx')
-const api = overlaySource('src/lib/navhub-api.ts')
+// 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/catalog.ts（fetchSimilarByTags 所在域），读入口+子模块合并源码，断言意图不变。
+const api = overlaySource('src/lib/navhub-api.ts') + overlaySource('src/lib/navhub-api/catalog.ts')
 const compareLib = overlaySource('src/lib/compare.ts')
 
 describe('同类文案可点击', () => {

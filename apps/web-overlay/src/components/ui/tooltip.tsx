@@ -52,18 +52,18 @@ type TooltipRootProps = React.ComponentPropsWithoutRef<typeof TooltipPrimitive.R
 
 // 提示气泡：支持受控与非受控打开态
 const Tooltip = ({ open: controlledOpen, onOpenChange, children, ...props }: TooltipRootProps) => {
+  "use memo"
   const inScope = React.useContext(TooltipScopeContext)
   const [internalOpen, setInternalOpen] = React.useState(false)
   const isControlled = controlledOpen !== undefined
   const open = isControlled ? controlledOpen : internalOpen
-  const handleOpenChange = React.useCallback(
-    (next: boolean) => {
-      if (!isControlled) setInternalOpen(next)
-      onOpenChange?.(next)
-    },
-    [isControlled, onOpenChange]
-  )
-  const forceClose = React.useCallback(() => handleOpenChange(false), [handleOpenChange])
+  // React Compiler 试点（2026-12-04）：原手写 useCallback×2 由 Compiler 自动等价
+  // memo 化（依赖 isControlled/onOpenChange/handleOpenChange），故删除手写版。
+  const handleOpenChange = (next: boolean) => {
+    if (!isControlled) setInternalOpen(next)
+    onOpenChange?.(next)
+  }
+  const forceClose = () => handleOpenChange(false)
 
   const root = (
     <TooltipCloseContext.Provider value={forceClose}>
@@ -95,6 +95,7 @@ const TooltipTrigger = React.forwardRef<
   React.ElementRef<typeof TooltipPrimitive.Trigger>,
   TooltipTriggerProps
 >(({ onPointerLeave, onBlur, ...props }, ref) => {
+  "use memo"
   const forceClose = React.useContext(TooltipCloseContext)
   return (
     <TooltipPrimitive.Trigger
@@ -118,7 +119,9 @@ type TooltipContentProps = React.ComponentPropsWithoutRef<typeof TooltipPrimitiv
 const TooltipContent = React.forwardRef<
   React.ElementRef<typeof TooltipPrimitive.Content>,
   TooltipContentProps
->(({ className, sideOffset = 4, collisionPadding = 12, ...props }, ref) => (
+>(({ className, sideOffset = 4, collisionPadding = 12, ...props }, ref) => {
+  "use memo"
+  return (
   <TooltipPrimitive.Portal>
     <TooltipPrimitive.Content
       ref={ref}
@@ -146,7 +149,8 @@ const TooltipContent = React.forwardRef<
       {props.children}
     </TooltipPrimitive.Content>
   </TooltipPrimitive.Portal>
-))
+  )
+})
 TooltipContent.displayName = TooltipPrimitive.Content.displayName
 
 export { Tooltip, TooltipTrigger, TooltipContent, ScopedTooltipProvider as TooltipProvider }

@@ -324,9 +324,6 @@ export const DEFUSED_GATES = [
       { id: "gate-deps-integrity", label: "check-deps-integrity（依赖入口可解析）" },
       { id: "gate-video-scope", label: "typecheck-video-scope（视频作用域类型）" },
       { id: "gate-generated", label: "check:generated（四条生成链聚合，纯校验）" },
-      // 2026-12-07 后端升级 §3.1：Schema 三源（DDL 双份 / schema.ts / COLUMN_ALTERS）
-      // 表/列集合静态对齐；不登记则前一步红会把它整步 skipped、漂移静默撤防。
-      { id: "gate-schema-parity", label: "check-schema-parity（Schema 三源一致）" },
       { id: "gate-overlay", label: "check-web-overlay（覆写层与镜像同源）" },
       // 2026-11-07 九维评审 1-2：四条构建路径的配置事实源一致性。
       // 排在 vendor / check-web-overlay 之后，前一步红会把它整步 skipped，

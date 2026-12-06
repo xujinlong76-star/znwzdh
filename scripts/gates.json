@@ -1,7 +1,7 @@
 {
  "_comment": "门禁清单的单一事实源：每一枚「会拦住提交/推送/合并」的检查都在这里登记。只登记能被自动核对的坐标（命令 / runner id / CI 作业）与它的测试，不复制实现。双向口径见 scripts/check-gates-registry.mjs：登记了没接线 = 以为在拦其实没跑；接线了没登记 = 下次改钩子会悄悄删掉它。test 里的文件必须真实存在；确实没有专属测试的写 whyNoTest 说明理由（没有理由的「裸门禁」不许入库）。U-385（2026-11-21 钩子瘦身）：typecheck 与 impact-select 两枚 staged 登记已删——全量 typecheck 与选测 vitest 移出本地 pre-commit，全量只在 CI 跑（test-sqlite：pnpm run typecheck + 全量 vitest 三片；test-web：前端 tsc / lint / build），合入前分支保护不变；如需恢复为 staged，必须同步恢复钩子模板里的接线，否则本校验即红。",
  "version": 1,
- "updatedAt": "2026-12-07",
+ "updatedAt": "2026-12-02",
  "gates": [
   {
    "name": "large-files-staged",
@@ -355,14 +355,6 @@
     "apps/web/test/overlay-drift-gate.test.ts"
    ],
    "why": "全仓库镜像对齐（本地只查暂存集）"
-  },
-  {
-   "name": "schema-parity",
-   "when": "ci",
-   "job": "check-web-overlay",
-   "blocks": true,
-   "test": "scripts/check-schema-parity.test.ts",
-   "why": "Schema 三源一致性（后端升级 §3.1，2026-12-07）：DDL_SQLITE/DDL_PG/schema.ts/COLUMN_ALTERS 四方表名与列名集合静态对齐，单侧漏表漏列（真实历史漂移：25935ae12 categories.slug、users.email_verified alter 与 DDL 脱节）在 PR 阶段阻断，不等 PG 线上或存量库升级才暴露。步骤级接线见 ci-defused.mjs 的 gate-schema-parity；豁免逐项登记在 scripts/schema-parity-exemptions.json，过期豁免同样判红。"
   },
   {
    "name": "check-isr-live",

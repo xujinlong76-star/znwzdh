@@ -1,3 +1,5 @@
+'use client';
+
 /**
  * 卡片决策信号（首页/分类卡 + /sites 目录卡回填）：按站点 id 批量取
  * 价格分面 + 分类名次分位 + 健康趋势摘要（POST /api/sites/decision-batch），

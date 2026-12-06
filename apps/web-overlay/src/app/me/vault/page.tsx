@@ -218,20 +218,12 @@ export default function VaultPage() {
               title="云端还没有金库备份"
               description="在收藏页导出加密金库，或在首页保存布局后，这里会出现密文状态。"
               action={
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <Button asChild size="sm" className="text-xs">
-                    <Link href="/favorites">
-                      <Download className="mr-2 h-3.5 w-3.5" />
-                      去导出金库
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline" size="sm" className="text-xs">
-                    <Link href="/custom">
-                      <Upload className="mr-2 h-3.5 w-3.5" />
-                      打开工作台
-                    </Link>
-                  </Button>
-                </div>
+                <Button asChild variant="outline" size="sm" className="text-xs">
+                  <Link href="/custom">
+                    <Upload className="mr-2 h-3.5 w-3.5" />
+                    打开工作台
+                  </Link>
+                </Button>
               }
             />
           )}

@@ -12,7 +12,7 @@ import type { HubPluginItem, HubPluginReviewItem } from './plugins'
 
 /* ------------------------------ 治理 / 漏斗 / 短链 ------------------------------ */
 
-interface HubPluginFunnelDay {
+export interface HubPluginFunnelDay {
   date: string
   views: number
   installClicks: number
@@ -226,7 +226,7 @@ export const VAULT_RESULT_CODES = [
   'version_unknown',
 ] as const
 
-type VaultTelemetryKind = (typeof VAULT_TELEMETRY_KINDS)[number]
+export type VaultTelemetryKind = (typeof VAULT_TELEMETRY_KINDS)[number]
 export type VaultTelemetryOutcome = (typeof VAULT_TELEMETRY_OUTCOMES)[number]
 export type VaultResultCode = (typeof VAULT_RESULT_CODES)[number]
 
@@ -283,9 +283,9 @@ export const SETTINGS_HANDOFF_TELEMETRY_OUTCOMES = ['success', 'failed'] as cons
 /** 失败成因：断网（请求没发出去）与中枢非 2xx 是两种纠正动作，不能同形 */
 export const SETTINGS_HANDOFF_CODES = ['network_unavailable', 'hub_error'] as const
 
-type SettingsHandoffTelemetryKind = (typeof SETTINGS_HANDOFF_TELEMETRY_KINDS)[number]
-type SettingsHandoffTelemetryOutcome = (typeof SETTINGS_HANDOFF_TELEMETRY_OUTCOMES)[number]
-type SettingsHandoffCode = (typeof SETTINGS_HANDOFF_CODES)[number]
+export type SettingsHandoffTelemetryKind = (typeof SETTINGS_HANDOFF_TELEMETRY_KINDS)[number]
+export type SettingsHandoffTelemetryOutcome = (typeof SETTINGS_HANDOFF_TELEMETRY_OUTCOMES)[number]
+export type SettingsHandoffCode = (typeof SETTINGS_HANDOFF_CODES)[number]
 
 /** 运行期词表视图，供守卫测试与服务端白名单逐项比对 */
 export const settingsHandoffTelemetryVocabulary = {

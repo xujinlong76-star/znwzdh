@@ -29,7 +29,7 @@ export interface HubHotlistSource {
   items: HubHotlistItem[]
 }
 
-interface HubHotlist {
+export interface HubHotlist {
   ok: true
   generatedAt: number | null
   sources: HubHotlistSource[]

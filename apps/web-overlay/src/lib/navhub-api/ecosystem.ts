@@ -11,7 +11,7 @@ import type { HubSite } from './types'
 
 /* ------------------------------ Wayback 时间机器自愈 ------------------------------ */
 
-interface HubWaybackInfo {
+export interface HubWaybackInfo {
   ok: boolean
   siteId: string
   url: string
@@ -26,7 +26,7 @@ interface HubWaybackInfo {
   error?: string
 }
 
-interface HubWaybackHealResult {
+export interface HubWaybackHealResult {
   ok: boolean
   healed: boolean
   site?: HubSite

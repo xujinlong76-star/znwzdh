@@ -248,7 +248,12 @@ function checkSource(srcRoot = SRC_ROOT) {
     // 两种口径任一在场即认；产物侧的 ● 分类仍由 prerender-manifest 检查兜底。
     const hasSegmentRevalidate = /export\s+const\s+revalidate\s*=\s*\d+/.test(body);
     const hasDataLayerCache =
-      /\bhubGet(Probe)?\s*</.test(body) || /['"]use cache['"]/.test(body) || /\bcacheLife\s*\(/.test(body);
+      /\bhubGet(Probe)?\s*[<(]/.test(body) ||
+      /['"]use cache['"]/.test(body) ||
+      /\bcacheLife\s*\(/.test(body) ||
+      // 取数已收进 @/lib/server 数据层模块的页面（loadSitesPage/loadCategories 等）：
+      // 缓存分档在那些模块里（hubGet Data Cache），页面文件本身看不到 hubGet 调用。
+      /from\s+['"]@\/lib\/server\//.test(body);
     if (!hasSegmentRevalidate && !hasDataLayerCache) {
       failures.push(
         `${route}：缺少缓存语义（既无 \`export const revalidate = N\`，也无 hubGet 数据层缓存 / 'use cache'）——没有它就不是 ISR`,

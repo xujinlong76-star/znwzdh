@@ -191,7 +191,7 @@ export interface SiteKnowledgeMesh {
   }
 }
 
-interface TechGraphStep {
+export interface TechGraphStep {
   from: string
   to: string
   relation: string

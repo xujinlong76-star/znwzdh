@@ -26,6 +26,7 @@ const ModuleResizeHandles = dynamic(
   { ssr: false, loading: () => null },
 )
 import { useModuleWindowSize } from '@/lib/modular/module-resize-store'
+import { viewForLegacyMode } from '@/lib/modular/use-display-mode'
 import { ChevronDown, GripVertical, Lock, Pin, Plus, SlidersHorizontal, Sparkles, Search, X, Link2, Network, Eye, EyeOff, RotateCcw, Check } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
 import {
@@ -411,6 +412,8 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     : normalizeCardDisplayMode(rawCategoryCardMode)
   const effectiveCardMode = normalizedCardMode
   const effectiveCardModeMeta = getCardDisplayModeMeta(effectiveCardMode)
+  // 网格 data-layout/surface/density 的 V2 解析值（与卡片同一映射，不另立口径）
+  const displayResolved = viewForLegacyMode(effectiveCardMode)
   /**
    * 把网格的**真实列数**写成 data-grid-cols，供 previewLimit 按当前展示模式整行切片。
    * 仅在尚未绑定或旧节点已卸载时更新 gridEl，确保始终锚定该分类首个（顶部可见）网格，

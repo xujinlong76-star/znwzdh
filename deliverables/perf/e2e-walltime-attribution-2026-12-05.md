@@ -130,8 +130,28 @@ R2 不是「定位写歪了一点」，是**移动端根本没有这个按钮**�
 ## 复算方式
 
 ```powershell
-cd C:\Users\88\Desktop\web\e2e-speedup-1205\deliverables\perf
-node .\parse-e2e-log.mjs ..\..\..\e2e-speedup-logs\A-dev-w1.log ..\..\..\e2e-speedup-logs\B2-prod-w1.log
+cd C:\Users\88\Desktop\web\e2e-speedup-1206\deliverables\perf
+node .\parse-e2e-log.mjs ..\..\..\e2e-speedup-logs\full-core-dev-1206.log
 ```
 
 脚本只读日志、不改仓库；对没有用例行的日志（如 `B-prod-w1.log`）会直接判「不是测量样本」。
+
+## 1206 复跑：工作树重建后
+
+12-06 的电脑清理把 `e2e-speedup-1205` 工作树连同 `e2e-speedup-logs` 删掉了。改动没有丢：保全在分支 `preserve/pc-e2e-speedup-1206`（commit `1d3d3ed8e`，11 个文件 +560/−58，含本报告与 `parse-e2e-log.mjs`）。今天从该分支重建了 `e2e-speedup-1206` 工作树。
+
+**新工作树里 prod 构建失败（与本次 E2E 改动无关，属分支自带缺陷）**：`apps/web` 从 tarball 重新 vendor 后，`next build` 报 `node:net / node:stream / node:zlib` 进入 Edge 编译链，导入链是
+`layout.tsx → lib/seo/metadata → github → auth → lib/server/hub → ssrf-guard`，以及 `instrumentation.ts → video-health-scheduler → … → ssrf-guard`。
+`ssrf-guard.ts` 是「前端 apps/web 侧独立副本」，必须用 Node-only API；`instrumentation.ts` 虽然写了 `export const runtime = 'nodejs'`，Next 仍为 Edge 编译了这条链。旧工作树昨天能跑 prod，是因为 `.next-e2e-speedup` 是更早一次构建留下的产物（`BUILD_ID` 一直命中），今天从零构建才暴露。**这条需要单独修（给 edge 侧拆一个不引 Node API 的 guard，或把 instrumentation 的 Node 依赖改成动态 import），不在 E2E 提速线的改动面内。**
+
+**dev 模式复跑（50 实例，4 条核心 spec，1 worker）**
+
+| 样本 | 结果 | 墙钟 |
+|---|---|---|
+| `full-core-dev-1206.log` | **48 passed + 2 flaky，0 failed** | 874s（含 dev 首访编译） |
+
+- 2 条 flaky 全在 `admin-token`：首轮因 dev 冷编译把用例顶过 90s 预算（第一条 retry #1 就烧了 1.7m），重试后 27.5s / 11.7s 通过。**这不是登录逻辑红**——prod 模式下同一批用例昨天首跑即绿（7.6–9.7s）。
+- 结论不变：R1 的修复在 prod 下已验证；dev 模式下的慢是编译成本，不是行为回归。
+- 今天没有重跑 prod 的 6 个 admin 实例（构建失败挡住），昨天 `fix2-admin-desktop.log` / `fix2-admin-others.log` 仍是 prod 侧的唯一样本（2 + 4 全绿）。
+
+**复算注意**：报告里的 `e2e-speedup-logs\A-dev-w1.log` / `B2-prod-w1.log` 原始文件已在 12-06 清理中丢失，只剩本报告中的聚合数字；今天新增的是 `full-core-dev-1206.log`、`install-1206.log`、`full-core-1206.log`（构建失败样本）。

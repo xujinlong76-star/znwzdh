@@ -22,7 +22,7 @@
  * 避免「多一个字段就整帧丢弃」；未知字段原样保留。
  */
 
-export const COPILOT_FRAME_TYPES = ["delta", "reasoning", "done"] as const;
+export const COPILOT_FRAME_TYPES = ["delta", "reasoning", "segment", "done"] as const;
 
 export type CopilotFrameType = (typeof COPILOT_FRAME_TYPES)[number];
 
@@ -39,6 +39,29 @@ export interface CopilotReasoningFrame {
 }
 
 /**
+ * 已校验的答案段增量（问问我的收藏的增量分段下发，P1-1 线A 1a）。
+ *
+ * 与 delta 的本质区别：delta 是未经校验的模型原文，segment 是服务端
+ * 已过引用白名单校验的一句结论（候选外引用已删、外链已降级），
+ * 前端可以放心渐进渲染；但它仍是草稿——权威终稿是 done，
+ * 前端必须以 done 的 answer 校准（覆盖）已渲染的段。
+ * citations 是本段引用的卡片（服务端引用表子集），供前端即时渲染引用。
+ * 旧客户端不认识 segment 类型时 parseCopilotFrame 返回 null 并丢弃，
+ * 退化为「只等 done」的旧行为，不丢终稿。
+ */
+export interface CopilotSegmentFrame {
+  type: "segment";
+  /** 段序号（从 0 起，按下发顺序） */
+  index: number;
+  segment: {
+    text: string;
+    citations: string[];
+  };
+  /** 本段引用卡片（形状随产品演进，这里只约束为数组） */
+  citations?: unknown[];
+}
+
+/**
  * 权威终稿。字段随产品演进（reply / ok / error / code / model /
  * reasoningContent / citations / retrieval / suggestions / quota / degraded…），
  * 这里只约束类型，不逐字段建模。
@@ -48,7 +71,11 @@ export interface CopilotDoneFrame {
   [key: string]: unknown;
 }
 
-export type CopilotFrame = CopilotDeltaFrame | CopilotReasoningFrame | CopilotDoneFrame;
+export type CopilotFrame =
+  | CopilotDeltaFrame
+  | CopilotReasoningFrame
+  | CopilotSegmentFrame
+  | CopilotDoneFrame;
 
 // 是否为合法的 Copilot 帧类型（delta/reasoning/done）
 export function isCopilotFrameType(value: unknown): value is CopilotFrameType {
@@ -77,6 +104,23 @@ export function parseCopilotFrame(raw: string): CopilotFrame | null {
   if (record.type === "delta" || record.type === "reasoning") {
     if (typeof record.text !== "string" || record.text.length === 0) return null;
     return { type: record.type, text: record.text };
+  }
+
+  if (record.type === "segment") {
+    // 段帧直接进渲染：形状不合规就整帧丢弃（草稿少一段无妨，done 会校准），
+    // 绝不把半截结构交给前端猜。
+    const seg = record.segment as { text?: unknown; citations?: unknown } | null;
+    if (!seg || typeof seg !== "object") return null;
+    if (typeof seg.text !== "string" || seg.text.length === 0) return null;
+    if (!Array.isArray(seg.citations) || seg.citations.some((c) => typeof c !== "string")) return null;
+    if (typeof record.index !== "number" || !Number.isInteger(record.index) || record.index < 0) return null;
+    if (record.citations !== undefined && !Array.isArray(record.citations)) return null;
+    return {
+      type: "segment",
+      index: record.index,
+      segment: { text: seg.text, citations: seg.citations as string[] },
+      ...(Array.isArray(record.citations) ? { citations: record.citations } : {}),
+    };
   }
 
   // done：只拦会让抽屉渲染崩溃的形状；未知扩展字段原样保留

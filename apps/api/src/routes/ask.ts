@@ -11,14 +11,16 @@
  * v1 只答登录用户的收藏：匿名（只有 anonId、没有 userId/ownerIdentity）
  * 一律 401；服务端不存问答内容，追问上下文由客户端带最近 3 轮。
  *
- * 流式协议（与 Copilot 同一套 delta/reasoning/done 帧）：
+ * 流式协议（与 Copilot 同一套帧协议，P1-1 线A 1a 起含 segment 帧）：
  *  - 模型输出是严格 JSON（提示词强制；流式调用没有 JSON 模式等价物，
  *    见 llm-usage 的说明），逐字下发原始 JSON 等于把未经引用校验的文本
- *    与候选外 id 先行泄露到流里——因此本路由不下发 delta/reasoning 文本，
- *    流式只推 `: progress` 注释帧（retrieved/generating 两段）与终稿 done；
- *    done 是唯一权威终稿，前端必须以 done 的 answer 覆盖一切草稿。
- *    这是 JSON 结构化输出与逐字流式正文不可兼得时的取舍：宁可不要逐字
- *    动画，也不要让未校验的引用先行出场。
+ *    与候选外 id 先行泄露到流里——因此本路由仍不下发 delta/reasoning 原文；
+ *  - 改走增量分段：服务端边收 JSON 边凑完整 answer segment，每段过与终稿
+ *    完全相同的单段校验（候选白名单、外链降级、删光引用整段删除）后，
+ *    才以 segment 帧下发（含本段引用卡片），前端渐进渲染；
+ *  - 扫描失败（畸形 JSON 等）只停增量，流尾仍全量解析生成权威 done；
+ *    done 是唯一权威终稿，前端必须以 done 的 answer 校准一切草稿。
+ *    这样既拿到渐进渲染，又不让未校验的引用先行出场。
  */
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -31,6 +33,7 @@ import { callLlmStream, INTERACTIVE_LLM_BUDGET_MS } from "../llm-usage.ts";
 import {
   ASK_SYSTEM_PROMPT,
   buildAskCandidateBlock,
+  createAskSegmentScanner,
   parseAskModelOutput,
   sanitizeAskHistory,
   suggestFollowups,
@@ -355,6 +358,24 @@ async function streamAskReply(
   let rawContent = "";
   let model = prep.llm.provider.model;
   let failure: unknown = null;
+  // 增量分段扫描器：段过单段校验后才下发 segment 帧（草稿），done 仍权威。
+  const scanner = createAskSegmentScanner(prep.candidates);
+  const candidateById = new Map(prep.candidates.map((c) => [c.siteId, c]));
+  let segmentIndex = 0;
+  const emitSegments = (segments: AskAnswerSegment[]) => {
+    for (const segment of segments) {
+      write({
+        type: "segment",
+        index: segmentIndex,
+        segment,
+        citations: segment.citations
+          .map((id) => candidateById.get(id))
+          .filter((c): c is AskCandidate => Boolean(c))
+          .map((c) => cardOf(c)),
+      });
+      segmentIndex += 1;
+    }
+  };
 
   try {
     progress("generating");
@@ -377,8 +398,10 @@ async function streamAskReply(
       deadlineAt: prep.startedAt + INTERACTIVE_LLM_BUDGET_MS,
     })) {
       if (event.type === "delta") {
-        // 只累积、不下发：原始 JSON 文本未经引用校验，下发即泄露未验证的引用。
+        // 原文只累积不下发；增量只下发过单段校验的 segment 帧。
+        // 扫描失败只停增量（scanner 内部置 failed），全量解析在流尾照常兜底。
         rawContent += event.text;
+        emitSegments(scanner.push(event.text));
       } else if (event.type === "reasoning") {
         // 思考链同样不下发：不是答案，且可能含未校验的候选外内容。
       } else {

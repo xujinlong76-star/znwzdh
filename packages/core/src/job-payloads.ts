@@ -105,6 +105,12 @@ export const JobPayloadSchemas = {
       windowEnd: z.number().int().min(0).optional(),
     })
     .strict(),
+
+  favorite_ask_backfill: z
+    .object({
+      userId: z.string().min(1).max(256),
+    })
+    .strict(),
 } as const;
 
 export type JobPayloadKind = keyof typeof JobPayloadSchemas;

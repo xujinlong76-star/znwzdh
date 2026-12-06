@@ -525,6 +525,31 @@ export const pluginEmbeddings = sqliteTable("plugin_embeddings", {
 });
 
 /**
+ * 问问我的收藏的收藏向量持久层（P1-1 线A 1b）。
+ *
+ * 为什么独立落库而不是复用进程内 LRU：问答检索文本含收藏备注/标签，
+ * 进程重启后 LRU 全冷，每次提问都要把全部收藏重编码一遍（收藏越多越慢，
+ * 且与全站检索共用同一只 LRU 会互相逐出）。落库后按 text_hash 校验复用：
+ * 备注/标签/标题/描述没变的条目零编码，变了的只重编码那一条。
+ *
+ * text_hash 是归一化后检索文本的 sha256——校验键与实际编码输入同口径，
+ * 仅空白差异的备注编辑不会误判过期。派生数据：不进导出包（可由收藏
+ * 本体重算），注销随用户删除（data-inventory 登记）。
+ */
+export const favoriteAskEmbeddings = sqliteTable("favorite_ask_embeddings", {
+  userId: text("user_id").notNull(),
+  siteId: text("site_id").notNull(),
+  model: text("model").notNull(),
+  dim: integer("dim").notNull(),
+  vector: blob("vector", { mode: "buffer" }),
+  textHash: text("text_hash").notNull(),
+  updatedAt: integer("updated_at").notNull().$defaultFn(now),
+}, (t) => [
+  primaryKey({ columns: [t.userId, t.siteId] }),
+  index("favorite_ask_embeddings_user_idx").on(t.userId),
+]);
+
+/**
  * 站点 AI 透视（`GET /api/sites/:id/radar`）的结果表。
  *
  * 一次透视要打一次大模型，实测 44–60 秒，而结论只取决于站点的标题/网址/描述

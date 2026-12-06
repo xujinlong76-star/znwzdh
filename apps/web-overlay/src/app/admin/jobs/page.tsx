@@ -167,6 +167,11 @@ const KIND_CONFIG: Record<
     desc: '对账 MCP 调用审计与事件账，只读核对',
     icon: ShieldAlert,
   },
+  favorite_ask_backfill: {
+    label: '收藏向量回填',
+    desc: '补齐问问我的收藏缺失或过期的收藏向量',
+    icon: Activity,
+  },
 }
 
 const STATUS_MAP: Record<

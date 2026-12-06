@@ -50,6 +50,13 @@ export const USER_DATA_DOMAINS: readonly UserDataDomain[] = [
     note: "收藏夹",
   },
   {
+    id: "favoriteAskEmbeddings",
+    table: "favorite_ask_embeddings",
+    ownerColumns: ["user_id"],
+    disposition: "delete",
+    note: "问问我的收藏的收藏向量（P1-1 线A 1b）：由收藏本体派生的检索向量，可随时重算，派生数据不进导出包；注销必须删净（向量含备注语义，不得残留）",
+  },
+  {
     id: "publicPages",
     table: "public_pages",
     ownerColumns: ["owner_identity"],

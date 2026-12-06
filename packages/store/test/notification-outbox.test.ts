@@ -33,6 +33,8 @@ describe("notification outbox / SQLite", () => {
       // C-4：通知链接列（outbox 与 notifications 各一列 link，站内相对路径）
       "id", "identity", "channel", "kind", "title", "body", "link", "status", "attempts",
       "next_attempt_at", "last_error", "created_at", "delivered_at",
+      // P1-4A：邮件发送租约两列（locked_until + claim_token，只加列不动状态机）
+      "locked_until", "claim_token",
     ]);
     expect(columns.find((row) => row.name === "id")?.pk).toBe(1);
     const indexes = await repo.raw("PRAGMA index_list(notification_outbox)");

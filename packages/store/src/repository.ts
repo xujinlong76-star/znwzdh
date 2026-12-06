@@ -437,6 +437,16 @@ export class Repository {
     return sitesRepo.getSite(this, idOrUrl);
   }
 
+  /** P1-4A 批量站点摘要（id→{title,url}）：一条 IN 查询 + 别名兜底，消除列表 N+1。 */
+  async getSiteSummariesByIds(ids: string[]): Promise<Map<string, { title: string; url: string }>> {
+    return sitesRepo.getSiteSummariesByIds(this, ids);
+  }
+
+  /** P1-4A 批量启停站点：存在性 IN + 单条 UPDATE，返回成功解析的输入 id 集合。 */
+  async batchSetSitesEnabled(ids: string[], enabled: boolean): Promise<Set<string>> {
+    return sitesRepo.batchSetSitesEnabled(this, ids, enabled);
+  }
+
 /** 取已软删的站点；找不到或未删除返回 null。 */
   async getDeletedSite(id: string): Promise<Site | null> {
     return sitesRepo.getDeletedSite(this, id);
@@ -921,6 +931,15 @@ async savedPluginEmbeddings(filter?: {
 
   async audit(entry: { actor: string; actorKind?: string; action: string; target?: string; diff?: unknown; ip?: string }): Promise<void> {
     return eventsRepo.audit(this, entry);
+  }
+
+  /** P1-4A 存量审计脱敏：apply 必须先经 archive 导出原 diff（脱敏不可逆）。 */
+  async scrubAuditLogDiffs(options: {
+    dryRun?: boolean;
+    batchSize?: number;
+    archive?: (entry: { id: number; diff: string }) => void | Promise<void>;
+  } = {}): Promise<eventsRepo.ScrubAuditLogDiffsResult> {
+    return eventsRepo.scrubAuditLogDiffs(this, options);
   }
 
   async listAuditLogs(filter: {
@@ -1454,6 +1473,11 @@ async savedPluginEmbeddings(filter?: {
 
   async getWorkspaceBlob(key: string) {
     return workspaceBlobRepo.getWorkspaceBlob(this, key);
+  }
+
+  /** P1-4A 批量取工作区 blob：一条 IN 查询，消除 workspaces 列表 N+1。 */
+  async getWorkspaceBlobs(keys: string[]) {
+    return workspaceBlobRepo.getWorkspaceBlobs(this, keys);
   }
 
 /** 保存 / 更新工作区 blob（按 key UPSERT）。 */

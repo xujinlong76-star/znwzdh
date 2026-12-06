@@ -66,7 +66,17 @@ export interface RelayNotificationsResult {
  * 实现方负责把邮件真正投出去；失败返回 ok:false，由 outbox 退避重试。
  */
 export interface NotificationEmailSender {
-  send(input: { to: string; subject: string; text: string; html?: string }): Promise<{ ok: boolean; error?: string }>;
+  send(input: {
+    to: string;
+    subject: string;
+    text: string;
+    html?: string;
+    /**
+     * P1-4A：确定性幂等键（= outbox id）。发送器应把它落为确定性
+     * Message-ID / 下游去重键，使「发送成功→回写前崩溃」的重发可被去重。
+     */
+    idempotencyKey?: string;
+  }): Promise<{ ok: boolean; error?: string }>;
 }
 
 const DELIVERY_STATUSES: NotificationDeliveryStatus[] = ["pending", "delivered", "deferred", "failed"];
@@ -78,6 +88,11 @@ const DELIVERY_ERROR = "In-app notification delivery failed";
 const EMAIL_DELIVERY_ERROR = "Email notification delivery failed";
 const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 60_000;
+/**
+ * P1-4A 邮件发送租约时长：单封发送超时 8s 量级，120s 留足余量；
+ * 不续租（单封发送不超租约）。租约过期行由下一轮领取自然回收。
+ */
+const EMAIL_LEASE_MS = 120_000;
 
 // 投递查询上限钳制到 1..100（缺省 50）
 function deliveryLimit(limit: number | undefined): number {
@@ -200,23 +215,52 @@ export async function relayNotifications(
   if (emailSender) {
     const emailSeen: string[] = [];
     for (let index = 0; index < capped; index++) {
-      let claimed: { id: string; identity: string; attempts: number } | undefined;
+      let claimed: { id: string; identity: string; title: string; body: string | null; attempts: number; claimToken: string } | undefined;
       try {
         const id = await repo.withTransaction(async () => {
           claimed = undefined;
+          // P1-4A 租约领取：SELECT 候选后以 CAS UPDATE 落租约
+          // （locked_until + claim_token），CAS 失败说明别的实例抢先，
+          // 换下一候选。领取条件含「租约为空或已过期」，过期行自然回收。
           // 同上：emailSeen 里是刚领到的主键 id，NOT IN 两侧都不可能为 NULL；
           // 不要改成 FROM (VALUES ...) 派生表的 NOT EXISTS（见 llm-prices.ts）。
-          const exclusion = emailSeen.length ? ` AND id NOT IN (${emailSeen.map(() => "?").join(",")})` : "";
-          const row = (await repo.raw(
-            "SELECT id, identity, title, body, attempts FROM notification_outbox " +
-              "WHERE channel = 'email' AND status IN ('pending','deferred') AND attempts < ? " +
-              "AND (next_attempt_at IS NULL OR next_attempt_at <= ?)" +
-              exclusion + " ORDER BY created_at, id LIMIT 1" + lock,
-            [MAX_ATTEMPTS, cutoff, ...emailSeen],
-          ))[0];
-          if (!row) return null;
-          claimed = { id: String(row.id), identity: String(row.identity), attempts: Number(row.attempts) };
-          return claimed.id;
+          const claimNow = Date.now();
+          const claimToken = globalThis.crypto?.randomUUID?.()
+            ?? `claim-${claimNow}-${Math.random().toString(36).slice(2)}`;
+          const skipped: string[] = [];
+          for (let attempt = 0; attempt < 5; attempt++) {
+            const excludeIds = [...emailSeen, ...skipped];
+            const exclusion = excludeIds.length ? ` AND id NOT IN (${excludeIds.map(() => "?").join(",")})` : "";
+            const row = (await repo.raw(
+              "SELECT id, identity, title, body, attempts FROM notification_outbox " +
+                "WHERE channel = 'email' AND status IN ('pending','deferred') AND attempts < ? " +
+                "AND (next_attempt_at IS NULL OR next_attempt_at <= ?) " +
+                "AND (locked_until IS NULL OR locked_until <= ?)" +
+                exclusion + " ORDER BY created_at, id LIMIT 1" + lock,
+              [MAX_ATTEMPTS, cutoff, claimNow, ...excludeIds],
+            ))[0];
+            if (!row) return null;
+            const candidateId = String(row.id);
+            const leased = await repo.runCount(
+              "UPDATE notification_outbox SET locked_until = ?, claim_token = ? " +
+                "WHERE id = ? AND (locked_until IS NULL OR locked_until <= ?)",
+              [claimNow + EMAIL_LEASE_MS, claimToken, candidateId, claimNow],
+            );
+            if (leased !== 1) {
+              skipped.push(candidateId);
+              continue;
+            }
+            claimed = {
+              id: candidateId,
+              identity: String(row.identity),
+              title: String(row.title),
+              body: row.body == null ? null : String(row.body),
+              attempts: Number(row.attempts),
+              claimToken,
+            };
+            return claimed.id;
+          }
+          return null;
         });
         if (id === null) break;
         emailSeen.push(id);
@@ -224,39 +268,42 @@ export async function relayNotifications(
         const c = claimed!;
         const email = await repo.findUserEmailById(c.identity);
         if (!email) {
-          // 用户没有邮箱：直接记失败，避免无限重试
-          await repo.withTransaction(() => repo.runCount(
-            "UPDATE notification_outbox SET status = 'failed', last_error = ? WHERE id = ? AND status IN ('pending','deferred')",
-            [EMAIL_DELIVERY_ERROR, c.id],
+          // 用户没有邮箱：直接记失败，避免无限重试（回写带 claim_token CAS）
+          const changed = await repo.withTransaction(() => repo.runCount(
+            "UPDATE notification_outbox SET status = 'failed', last_error = ?, locked_until = NULL, claim_token = NULL " +
+              "WHERE id = ? AND status IN ('pending','deferred') AND claim_token = ?",
+            [EMAIL_DELIVERY_ERROR, c.id, c.claimToken],
           ));
-          result.failed++;
+          result.failed += changed;
           continue;
         }
-        const row = (await repo.raw(
-          "SELECT title, body FROM notification_outbox WHERE id = ? LIMIT 1",
-          [c.id],
-        ))[0];
         const sendResult = await emailSender.send({
           to: email,
-          subject: row ? String(row.title) : "通知",
-          text: row?.body == null ? "" : String(row.body),
+          subject: c.title,
+          text: c.body ?? "",
+          // P1-4A：确定性幂等键 = outbox id，崩溃重发时下游可去重
+          idempotencyKey: c.id,
         });
         if (sendResult.ok) {
-          await repo.withTransaction(() => repo.runCount(
-            "UPDATE notification_outbox SET status = 'delivered', delivered_at = ?, next_attempt_at = NULL, last_error = NULL WHERE id = ?",
-            [Date.now(), c.id],
+          const changed = await repo.withTransaction(() => repo.runCount(
+            "UPDATE notification_outbox SET status = 'delivered', delivered_at = ?, next_attempt_at = NULL, last_error = NULL, " +
+              "locked_until = NULL, claim_token = NULL WHERE id = ? AND claim_token = ?",
+            [Date.now(), c.id, c.claimToken],
           ));
-          result.delivered++;
+          // CAS 失败 = 租约在发送期间过期被他人接管；对方会投递（同
+          // idempotencyKey 去重），本实例不重复计数。
+          result.delivered += changed;
         } else {
           const attempts = c.attempts + 1;
           const exhausted = attempts >= MAX_ATTEMPTS;
           const changed = await repo.withTransaction(() => repo.runCount(
-            "UPDATE notification_outbox SET attempts = ?, status = ?, next_attempt_at = ?, last_error = ? " +
-              "WHERE id = ? AND status IN ('pending','deferred') AND attempts = ?",
+            "UPDATE notification_outbox SET attempts = ?, status = ?, next_attempt_at = ?, last_error = ?, " +
+              "locked_until = NULL, claim_token = NULL " +
+              "WHERE id = ? AND status IN ('pending','deferred') AND attempts = ? AND claim_token = ?",
             [attempts, exhausted ? "failed" : "deferred",
               exhausted ? null : Date.now() + RETRY_DELAY_MS * 2 ** (attempts - 1),
               sendResult.error ?? EMAIL_DELIVERY_ERROR,
-              claimed!.id, claimed!.attempts],
+              c.id, c.attempts, c.claimToken],
           ));
           result.failed += changed;
         }
@@ -266,11 +313,12 @@ export async function relayNotifications(
         const attempts = claimed.attempts + 1;
         const exhausted = attempts >= MAX_ATTEMPTS;
         const changed = await repo.withTransaction(() => repo.runCount(
-          "UPDATE notification_outbox SET attempts = ?, status = ?, next_attempt_at = ?, last_error = ? " +
-            "WHERE id = ? AND status IN ('pending','deferred') AND attempts = ?",
+          "UPDATE notification_outbox SET attempts = ?, status = ?, next_attempt_at = ?, last_error = ?, " +
+            "locked_until = NULL, claim_token = NULL " +
+            "WHERE id = ? AND status IN ('pending','deferred') AND attempts = ? AND claim_token = ?",
           [attempts, exhausted ? "failed" : "deferred",
             exhausted ? null : Date.now() + RETRY_DELAY_MS * 2 ** (attempts - 1), EMAIL_DELIVERY_ERROR,
-            claimed!.id, claimed!.attempts],
+            claimed!.id, claimed!.attempts, claimed!.claimToken],
         ));
         result.failed += changed;
       }

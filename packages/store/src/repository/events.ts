@@ -140,17 +140,150 @@ export function isUniqueViolation(err: unknown): boolean {
   return code === "SQLITE_CONSTRAINT" && /UNIQUE constraint failed/i.test(message);
 }
 
-/** 写一条审计日志；写入失败只打日志，不影响主操作结果。 */
+/**
+ * P1-4A 审计脱敏（单点）：audit() 落库前对 diff 做深度脱敏。
+ *
+ * 此前 diff 原样 JSON.stringify 落库：Tap 创建把完整 newTap（含可能带
+ * `?token=` 的 URL）作 diff，门禁拒绝审计带 `path: req.url`（含 query），
+ * 明文凭据就此进 audit_logs。脱敏在 audit() 单点做（而非逐调用点），
+ * server.ts req.url、crawl-sources 源 URL 等同型面自动收口。
+ *
+ * 规则（闭集，掩码形态 `***`，保留参数名与主机路径，审计可读性不丢）：
+ *  - 键名命中敏感闭集（token/secret/password/signature/api_key/auth 等）
+ *    的值整体掩码；
+ *  - 字符串值做 URL 感知处理：绝对/相对 URL 的 userinfo 口令与敏感
+ *    query 参数值掩码；任意文本中残留的 `token=xxx` 裸参数值同样掩码。
+ */
+const AUDIT_SENSITIVE_KEYS = new Set([
+  "token", "accesstoken", "refreshtoken", "idtoken", "authtoken",
+  "apikey", "secret", "clientsecret", "password", "passwd", "pwd",
+  "auth", "authorization", "signature", "sig", "session", "sessionid",
+  "credential", "credentials", "privatekey", "accesskey", "secretkey",
+]);
+
+function isSensitiveAuditKey(key: string): boolean {
+  const normalized = key.toLowerCase().replace(/[-_]/g, "");
+  if (AUDIT_SENSITIVE_KEYS.has(normalized)) return true;
+  // 复合键名（accessToken / reset_token / x-api-key 等）：含敏感词根即掩码
+  return /token|secret|password|passwd|signature|apikey|privatekey/.test(normalized);
+}
+
+const AUDIT_SENSITIVE_PARAM_RE =
+  /([?&](?:token|access_token|refresh_token|id_token|api[-_]?key|secret|password|passwd|auth|signature|sig|session|session_id|credential|key)=)[^&#\s"'<>]*/gi;
+const AUDIT_BARE_PARAM_RE =
+  /\b((?:token|access_token|refresh_token|api[-_]?key|secret|password|passwd|signature|authorization)=)[^\s"'<>&]+/gi;
+
+/** 对单个字符串做 URL 感知脱敏；无敏感形态时原样返回。 */
+export function redactAuditString(value: string): string {
+  let out = value;
+  // 1. 绝对 URL：掩码 userinfo 口令与敏感 query 参数
+  out = out.replace(/https?:\/\/[^\s"'<>]+/g, (url) => {
+    let masked = url.replace(/^(https?:\/\/[^/@\s:]+):[^/@\s]*@/, "$1:***@");
+    masked = masked.replace(AUDIT_SENSITIVE_PARAM_RE, "$1***");
+    return masked;
+  });
+  // 2. 相对路径 / 任意文本中的敏感参数（?token= / &token= / 裸 token=）
+  out = out.replace(AUDIT_SENSITIVE_PARAM_RE, "$1***");
+  out = out.replace(AUDIT_BARE_PARAM_RE, "$1***");
+  return out;
+}
+
+/** 深度脱敏任意 diff 值；返回新值（不改原对象）。深度封顶防环。 */
+export function redactAuditDiff(value: unknown): unknown {
+  const seen = new WeakSet<object>();
+  const walk = (node: unknown, depth: number): unknown => {
+    if (typeof node === "string") return redactAuditString(node);
+    if (node === null || typeof node !== "object") return node;
+    if (depth > 8) return "[truncated]";
+    if (seen.has(node)) return "[circular]";
+    seen.add(node);
+    if (Array.isArray(node)) return node.map((item) => walk(item, depth + 1));
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(node as Record<string, unknown>)) {
+      out[key] = isSensitiveAuditKey(key) && item != null && item !== "" ? "***" : walk(item, depth + 1);
+    }
+    return out;
+  };
+  return walk(value, 0);
+}
+
+/** 写一条审计日志；写入失败只打日志，不影响主操作结果。diff 落库前深度脱敏（P1-4A）。 */
 export async function audit(repo: Repository, entry: { actor: string; actorKind?: string; action: string; target?: string; diff?: unknown; ip?: string }): Promise<void> {
   try {
     await repo.run(
       "INSERT INTO audit_logs (actor, actor_kind, action, target, diff, ip, created_at) VALUES (?,?,?,?,?,?,?)",
-      [entry.actor, entry.actorKind ?? "user", entry.action, entry.target ?? null,
-       entry.diff === undefined ? null : JSON.stringify(entry.diff), entry.ip ?? null, Date.now()],
+      [entry.actor, entry.actorKind ?? "user", entry.action,
+       entry.target == null ? null : redactAuditString(entry.target),
+       entry.diff === undefined ? null : JSON.stringify(redactAuditDiff(entry.diff)), entry.ip ?? null, Date.now()],
     );
   } catch (err) {
     console.error("[navhub] 审计写入失败（主操作结果不受影响）:", err);
   }
+}
+
+export interface ScrubAuditLogDiffsResult {
+  /** 预筛命中的行数（diff 含敏感参数形态） */
+  scanned: number;
+  /** 脱敏后确有变化的行数 */
+  changed: number;
+}
+
+/**
+ * P1-4A 存量 scrub：扫描 audit_logs.diff 中含敏感参数形态的历史行，
+ * 脱敏回写（只改 diff 列，action/target/时间不动）。
+ *
+ * 脱敏不可逆：apply 必须先经 archive 回调导出命中行原 diff（运维归档，
+ * 不进库不进 git），无 archive 回调时拒绝执行。dryRun 只计数不写。
+ * 预筛用 LIKE 缩小候选集，真正的判定在解析+脱敏后（token=*** 的已脱敏
+ * 行脱敏后不变，不计 changed，可重复运行）。
+ */
+export async function scrubAuditLogDiffs(
+  repo: Repository,
+  options: {
+    dryRun?: boolean;
+    batchSize?: number;
+    archive?: (entry: { id: number; diff: string }) => void | Promise<void>;
+  } = {},
+): Promise<ScrubAuditLogDiffsResult> {
+  if (!options.dryRun && !options.archive) {
+    throw new Error("scrubAuditLogDiffs: apply 需要 archive 回调先导出原 diff（脱敏不可逆）");
+  }
+  const batchSize = Math.min(Math.max(options.batchSize ?? 200, 1), 1000);
+  let scanned = 0;
+  let changed = 0;
+  let lastId = 0;
+  for (;;) {
+    const rows = await repo.raw(
+      "SELECT id, diff FROM audit_logs WHERE id > ? AND diff IS NOT NULL AND (" +
+        "diff LIKE '%token=%' OR diff LIKE '%secret%' OR diff LIKE '%password%' OR " +
+        "diff LIKE '%signature=%' OR diff LIKE '%api_key%' OR diff LIKE '%apikey%' OR " +
+        "diff LIKE '%access_token%' OR diff LIKE '%authorization%' OR diff LIKE '%://%:%@%'" +
+        ") ORDER BY id LIMIT ?",
+      [lastId, batchSize],
+    );
+    if (rows.length === 0) break;
+    for (const row of rows) {
+      const id = Number(row.id);
+      lastId = id;
+      scanned++;
+      const rawDiff = String(row.diff);
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(rawDiff);
+      } catch {
+        parsed = rawDiff; // 非 JSON 历史行按字符串脱敏
+      }
+      const redacted = JSON.stringify(redactAuditDiff(parsed));
+      if (redacted === rawDiff) continue;
+      changed++;
+      if (!options.dryRun) {
+        await options.archive!({ id, diff: rawDiff });
+        await repo.run("UPDATE audit_logs SET diff = ? WHERE id = ?", [redacted, id]);
+      }
+    }
+    if (rows.length < batchSize) break;
+  }
+  return { scanned, changed };
 }
 
 /**

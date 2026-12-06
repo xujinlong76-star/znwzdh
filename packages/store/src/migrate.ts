@@ -73,6 +73,10 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
   // 只改 CREATE TABLE 的话存量库永远缺列，所以 ALTER 必须同步登记。
   { table: "notifications", column: "link", sqlite: "TEXT", pg: "TEXT" },
   { table: "notification_outbox", column: "link", sqlite: "TEXT", pg: "TEXT" },
+  // P1-4A outbox 发送租约：邮件渠道领取改 CAS 租约（locked_until + claim_token），
+  // 只加列不动 CHECK 状态机；旧代码忽略两列即可运行，混跑安全。
+  { table: "notification_outbox", column: "locked_until", sqlite: "INTEGER", pg: "BIGINT" },
+  { table: "notification_outbox", column: "claim_token", sqlite: "TEXT", pg: "TEXT" },
   // 会话治理（T8）：sessions 激活为可吊销设备记录（列补齐走 ALTER，存量库平滑升级）
   { table: "sessions", column: "user_agent", sqlite: "TEXT", pg: "TEXT" },
   { table: "sessions", column: "revoked_at", sqlite: "INTEGER", pg: "BIGINT" },
@@ -1044,7 +1048,8 @@ export async function migrateSiteIndexes(db: { dialect: string; sqlite?: any; pg
       kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT, link TEXT,
       status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'delivered', 'deferred', 'failed')),
       attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 3),
-      next_attempt_at BIGINT, last_error TEXT, created_at BIGINT NOT NULL, delivered_at BIGINT
+      next_attempt_at BIGINT, last_error TEXT, created_at BIGINT NOT NULL, delivered_at BIGINT,
+      locked_until BIGINT, claim_token TEXT
     )`,
     "CREATE INDEX IF NOT EXISTS notification_outbox_due_idx ON notification_outbox(next_attempt_at, created_at, id) WHERE status = 'pending' AND channel = 'inapp'",
     "CREATE INDEX IF NOT EXISTS notification_outbox_created_idx ON notification_outbox(created_at DESC, id DESC)",

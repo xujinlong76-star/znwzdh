@@ -335,8 +335,12 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       let missingCount = 0;
       let upToDateCount = 0;
 
+      // P1-4A：批量取插件建 Map，消除逐种子 getPluginBySlug 的 N+1
+      const existingBySlug = new Map(
+        (await ctx.repo.getPluginsBySlugs(defs.map((d) => d.slug))).map((p) => [p.slug, p]),
+      );
       for (const def of defs) {
-        const existing = await ctx.repo.getPluginBySlug(def.slug);
+        const existing = existingBySlug.get(def.slug);
         const manifest = def.manifest as { version?: string };
         if (!existing) {
           missingCount++;

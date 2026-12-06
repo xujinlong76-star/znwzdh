@@ -189,11 +189,10 @@ export const siteReportRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
         `SELECT * FROM site_reports ${where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
         [...params, limit, offset],
       )) as SiteReportRow[];
-      const items = [];
-      for (const row of rows) {
-        const site = await ctx.repo.getSite(row.site_id);
-        items.push(toReport(row, site ? { title: site.title, url: site.url } : null));
-      }
+      // P1-4A：批量取站点摘要（一条 IN 查询），消除逐行 getSite 的 N+1；
+      // 软删/不存在保持 site=null，别名兜底在仓储内完成。
+      const summaries = await ctx.repo.getSiteSummariesByIds(rows.map((row) => row.site_id));
+      const items = rows.map((row) => toReport(row, summaries.get(row.site_id) ?? null));
       return { success: true, items, total: totalRows[0]?.n ?? 0, limit, offset };
     },
   );

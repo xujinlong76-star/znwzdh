@@ -899,6 +899,43 @@ export class JobRunner {
     // 不阻塞启动：首个周期也交给定时器
     if (typeof this.timer.unref === "function") this.timer.unref();
     this.startCronTimer();
+    // P1-4A：启动时存量审计脱敏（幂等：无命中时只做一次预筛扫描）
+    void this.scrubAuditDiffsOnce();
+  }
+
+  /**
+   * P1-4A 存量审计脱敏：先 dry-run 计数，有命中才导出归档并改写。
+   * 归档文件写 data/audit-scrub-archive-<ts>.jsonl（运维归档，不进 git），
+   * 确认无误后由运维删除。失败只打日志不阻断启动，但会大声报出——
+   * 存量明文 token 还在库里时不能静默。
+   */
+  private async scrubAuditDiffsOnce(): Promise<void> {
+    try {
+      const dry = await this.ctx.repo.scrubAuditLogDiffs({ dryRun: true });
+      if (dry.changed === 0) return;
+      const { appendFile, mkdir } = await import("node:fs/promises");
+      const { dirname, resolve } = await import("node:path");
+      const archivePath = resolve(
+        process.env.NAVHUB_AUDIT_SCRUB_ARCHIVE_PATH || `data/audit-scrub-archive-${Date.now()}.jsonl`,
+      );
+      await mkdir(dirname(archivePath), { recursive: true });
+      const applied = await this.ctx.repo.scrubAuditLogDiffs({
+        archive: async (entry) => {
+          await appendFile(archivePath, JSON.stringify(entry) + "\n", "utf8");
+        },
+      });
+      console.log(
+        `[navhub-job] 审计存量脱敏完成：扫描 ${applied.scanned} 行，改写 ${applied.changed} 行，原 diff 归档于 ${archivePath}`,
+      );
+      await this.ctx.repo.audit({
+        actor: "system",
+        actorKind: "system",
+        action: "audit.scrub",
+        diff: { scanned: applied.scanned, changed: applied.changed },
+      }).catch(() => undefined);
+    } catch (err) {
+      console.error("[navhub-job] 审计存量脱敏失败（存量明文可能仍在库中，下次启动重试）:", err);
+    }
   }
 
   /**

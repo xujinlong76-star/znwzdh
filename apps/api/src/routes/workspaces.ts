@@ -192,22 +192,24 @@ export const workspacesRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     }
 
     const baseItems = [...DEFAULT_WORKSPACES, ...customWorkspaces];
-    const items = await Promise.all(
-      baseItems.map(async (ws) => {
-        if (!identity) return ws;
-        const stored = await ctx.repo.getWorkspaceBlob(membersKey(identity, ws.id));
-        if (!stored?.payload) return ws;
-        try {
-          const parsed = JSON.parse(stored.payload);
-          if (Array.isArray(parsed)) {
-            return { ...ws, memberCount: parsed.length };
-          }
-        } catch {
-          // 显式降级：损坏的名册仍沿用空间默认人数
+    // P1-4A：一条 IN 查询批量取名册，消除逐空间 getWorkspaceBlob 的 N+1
+    const memberBlobs = identity
+      ? await ctx.repo.getWorkspaceBlobs(baseItems.map((ws) => membersKey(identity, ws.id)))
+      : new Map<string, { payload: string }>();
+    const items = baseItems.map((ws) => {
+      if (!identity) return ws;
+      const stored = memberBlobs.get(membersKey(identity, ws.id));
+      if (!stored?.payload) return ws;
+      try {
+        const parsed = JSON.parse(stored.payload);
+        if (Array.isArray(parsed)) {
+          return { ...ws, memberCount: parsed.length };
         }
-        return ws;
-      }),
-    );
+      } catch {
+        // 显式降级：损坏的名册仍沿用空间默认人数
+      }
+      return ws;
+    });
     return { ok: true, items };
   });
 

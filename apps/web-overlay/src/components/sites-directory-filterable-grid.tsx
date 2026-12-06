@@ -13,6 +13,8 @@ import type { HubSite } from '@/lib/navhub-api'
 export type SearchableSite = Pick<HubSite, 'id' | 'title' | 'url' | 'description' | 'tags' | 'iconKey'>
 import { useLocalSearchRecorder } from '@/lib/local-search-record'
 import { safeHref } from '@/lib/safe-url'
+import { SiteSignalMeta } from '@/components/site-signal-meta'
+import { useSiteSignals, type SiteCardSignal } from '@/lib/site-signals'
 
 /** 筛选结果最多平铺展示多少条（其余只报总数，不分页） */
 export const SEARCH_RESULT_LIMIT = 60
@@ -39,6 +41,11 @@ interface SitesDirectoryFilterableGridProps {
   initialSites: HubSite[]
   /** 已取回的全部站点（父级 loadSitesPage 的 all）：有查询时只筛它，不只筛当前页 */
   searchableSites: SearchableSite[]
+  /**
+   * 当前页站点的决策信号种子（服务端算好下发，首帧即有信号行）。
+   * 筛选模式下当前显示的站点由客户端批量取信号补齐（见 useSiteSignals）。
+   */
+  signalsById?: Record<string, SiteCardSignal>
   totalPages: number
   totalSites: number
   /** 取到分块上限、后面还有没取到的数据：此时的 searchableSites 不是全量 */
@@ -59,6 +66,7 @@ interface SitesDirectoryFilterableGridProps {
 export function SitesDirectoryFilterableGrid({
   initialSites,
   searchableSites,
+  signalsById,
   totalSites,
   truncated,
   failed,
@@ -79,6 +87,11 @@ export function SitesDirectoryFilterableGrid({
   const visibleSites = isFiltering
     ? (matches ?? []).slice(0, SEARCH_RESULT_LIMIT)
     : initialSites
+
+  // 卡片信号回填：按当前真正显示的站点批量取信号（种子先渲染，
+  // 批量结果回来后补齐巡检趋势与筛选结果的信号）
+  const visibleIds = useMemo(() => visibleSites.map((s) => s.id), [visibleSites])
+  const signals = useSiteSignals(visibleIds, { seed: signalsById })
 
   // 目录页即时筛选的查询也要进搜索历史（计数取当前匹配数，不计 60 条平铺截断）
   useLocalSearchRecorder(filterQuery, (matches ?? []).length)
@@ -168,6 +181,9 @@ export function SitesDirectoryFilterableGrid({
                 href={`/site/${encodeURIComponent(site.id)}`}
                 title={site.title}
                 description={site.description}
+                meta={
+                  signals.get(site.id) ? <SiteSignalMeta signal={signals.get(site.id)!} /> : undefined
+                }
                 icon={
                   <SiteFavicon
                     title={site.title}

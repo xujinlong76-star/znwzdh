@@ -231,7 +231,9 @@ function readJson(path) {
   }
 }
 
-// 检查白名单路由源码：必须有 export const revalidate = N，不得声明 force-dynamic，签名不得读 searchParams
+// 检查白名单路由源码：必须有缓存语义（旧口径 export const revalidate = N，或
+// Cache Components 口径：hubGet/hubGetProbe 数据层缓存 / 'use cache' + cacheLife），
+// 不得声明 force-dynamic，签名不得读 searchParams
 function checkSource(srcRoot = SRC_ROOT) {
   const failures = [];
   for (const { route, src } of WHITELIST) {
@@ -241,8 +243,16 @@ function checkSource(srcRoot = SRC_ROOT) {
       continue;
     }
     const body = stripComments(readFileSync(file, 'utf8'));
-    if (!/export\s+const\s+revalidate\s*=\s*\d+/.test(body)) {
-      failures.push(`${route}：缺少 \`export const revalidate = N\`（没有它就不是 ISR）`);
+    // Cache Components 迁移后段级 revalidate 已移除：缓存分档由数据层承担
+    // （hubGet/hubGetProbe 的 Data Cache，或 'use cache' + cacheLife）。
+    // 两种口径任一在场即认；产物侧的 ● 分类仍由 prerender-manifest 检查兜底。
+    const hasSegmentRevalidate = /export\s+const\s+revalidate\s*=\s*\d+/.test(body);
+    const hasDataLayerCache =
+      /\bhubGet(Probe)?\s*</.test(body) || /['"]use cache['"]/.test(body) || /\bcacheLife\s*\(/.test(body);
+    if (!hasSegmentRevalidate && !hasDataLayerCache) {
+      failures.push(
+        `${route}：缺少缓存语义（既无 \`export const revalidate = N\`，也无 hubGet 数据层缓存 / 'use cache'）——没有它就不是 ISR`,
+      );
     }
     if (/export\s+const\s+dynamic\s*=\s*['"]force-dynamic['"]/.test(body)) {
       failures.push(`${route}：声明了 force-dynamic，与 ISR 冲突`);

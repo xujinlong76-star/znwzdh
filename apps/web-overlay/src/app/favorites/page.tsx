@@ -1882,11 +1882,11 @@ export default function FavoritesPage() {
 
         {/* 待读分流：本次打开结算移出的条数，一次可见提示，绝不静默 */}
         {favorites.settledExpiredCount > 0 && !triageBannerDismissed && (
-          <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 p-3 text-xs text-sky-700 dark:text-sky-400 flex flex-wrap items-center gap-2">
+          <div className="rounded-lg border border-sky-info/30 bg-sky-info/10 p-3 text-xs text-sky-info-foreground flex flex-wrap items-center gap-2">
             <span className="flex-1 min-w-0">
               {favorites.settledExpiredCount} 条待读过期，已移到「已移出」，可找回。
             </span>
-            <Link href="/favorites/shelved" className="font-medium underline underline-offset-2 hover:text-sky-800 dark:hover:text-sky-300">
+            <Link href="/favorites/shelved" className="font-medium underline underline-offset-2 hover:text-sky-info-foreground-hover">
               去已移出看看
             </Link>
             <button
@@ -2746,7 +2746,7 @@ export default function FavoritesPage() {
                           return (
                             <span
                               title={describeTriage(f, triageSettings)}
-                              className="ml-2 inline-flex rounded-full bg-sky-500/10 px-2 py-0.5 font-sans text-[11px] font-medium text-sky-700 dark:text-sky-400"
+                              className="ml-2 inline-flex rounded-full bg-sky-info/10 px-2 py-0.5 font-sans text-[11px] font-medium text-sky-info-foreground"
                             >
                               {status === 'inbox' ? '待读' : '已读'} · {triageBadgeLabel(msLeft)}
                             </span>

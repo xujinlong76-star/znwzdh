@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 import { E2E_DB_PATH } from './e2e/global-setup';
+import { randomUUID } from 'node:crypto';
 
 /**
  * 端口可覆盖（与本机常驻的开发服务器错开）：
@@ -36,6 +37,15 @@ const BASE_URL =
   process.env.PLAYWRIGHT_BASE_URL ||
   process.env.PLAYWRIGHT_TEST_BASE_URL ||
   `http://${isProdE2E ? '127.0.0.1' : 'localhost'}:${WEB_PORT}`;
+
+/**
+ * E2E admin 口令（SEC-02）：只从环境注入（CI secret / 本地 env），仓库不写死任何可用口令。
+ * 未提供时每轮生成一次随机口令并写回 process.env：服务端播种（e2eServerEnv）与
+ * 用例进程（worker 继承 runner env）共用同一值；E2E 库每轮重建，口令随库一起销毁。
+ * 曾硬编码的字面量已泄露——生产侧如曾复用该值，须由用户轮换（见 PR 正文）。
+ */
+const e2eAdminPassword = process.env.NAVHUB_E2E_ADMIN_PASSWORD?.trim() || randomUUID();
+process.env.NAVHUB_E2E_ADMIN_PASSWORD = e2eAdminPassword;
 
 /**
  * E2E 全栈进程 env（dev / prod 两条起栈路径共用，语义必须一致，
@@ -108,15 +118,13 @@ const e2eServerEnv = {
   // 关闭导航分片自愈派生（见 apps/api/src/storage.ts ensureNavigationShardsFresh 注释）：
   // 并行写站点递增 data_version 会让派生反复覆盖测试播种，首页数据中途漂移
   NAVHUB_E2E_DISABLE_NAV_DERIVE: '1',
-  // E2E admin 播种（fix/admin-seed-e2e-1205）：空库无 admin 账号时旁路登录恒 401。
-  // 口令仅测试专用、经 env 注入 API（播种模块生产默认关，见 apps/api/src/admin-seed.ts）；
-  // 与登录页旁路按钮的测试口令对齐，改一处须同步另一处。
+  // E2E admin 播种（fix/admin-seed-e2e-1205）：空库无 admin 账号时管理后台登录恒 401。
+  // 口令只从环境注入（见文件顶部 e2eAdminPassword；CI secret / 本地 env，未提供时
+  // 每轮随机生成），仓库不写死任何可用口令；播种模块生产默认关（见 apps/api/src/admin-seed.ts）。
+  // 登录页一键进入旁路已删除（SEC-02：旁路须把口令打进客户端包）；E2E 管理员登录
+  // 改走正常密码表单（e2e/helpers.ts signInAsAdmin），口令只在用例进程内填写、不进包。
   NAVHUB_E2E_ADMIN_SEED: '1',
-  NAVHUB_E2E_ADMIN_PASSWORD: 'navhub-e2e-admin-only',
-  // 登录页快捷进入的构建期门控（生产构建无此 env → 按钮不渲染、口令不进包，守 R49 与
-  // client-hardcoded-credentials 守卫）；与上方服务端播种口令同值，改一处须同步。
-  NEXT_PUBLIC_NAVHUB_E2E_ADMIN_SEED: '1',
-  NEXT_PUBLIC_NAVHUB_E2E_ADMIN_PASSWORD: 'navhub-e2e-admin-only',
+  NAVHUB_E2E_ADMIN_PASSWORD: e2eAdminPassword,
 };
 
 /**

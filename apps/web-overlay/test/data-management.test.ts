@@ -110,7 +110,7 @@ describe('灌入判定 seedStatus', () => {
 })
 
 describe('基线数字钉住仓库事实源', () => {
-  it('站点基线 = navigation.json 实测（18 一级 / 109 二级 / 1636 站）', () => {
+  it('站点基线 = navigation.json 实测（14 一级 / 112 二级 / 1636 站）', () => {
     const nav = overlayJson('src/navsphere/content/navigation.json') as {
       navigationItems: Array<{ subCategories?: unknown[] }>
     }
@@ -119,14 +119,15 @@ describe('基线数字钉住仓库事实源', () => {
       (sum, c) => sum + (Array.isArray(c.subCategories) ? c.subCategories.length : 0),
       0,
     )
-    expect(nav.navigationItems.length).toBe(18)
+    expect(nav.navigationItems.length).toBe(14)
     // 2026-11-29 本切片新增 4 个二级：reg-store-building(独立站建站)、reg-food-and-dining(美食与餐饮)、
     // reg-tasks-and-todo(任务管理与待办）、reg-video-platforms(视频平台)，二级 49→53
     // 2026-11-29 P1 清洗切片 3 新增 5 个二级：reg-ai-video-editing(AI 视频剪辑与编辑)、reg-ai-image-editing(AI 图像编辑)、
     // reg-online-design-tools(在线设计与图片工具)、reg-professional-design-software(专业设计软件)、reg-web-novels-reading(网络小说与阅读)，二级 53→58
     // 2026-12-02 分类知名度排名数据入库：激活 4 根（游戏电竞/金融财经/职业招聘/内容创作），
     // 新增 1246 站、下线 4 站，一级 14→18、二级 57→109、站点 393→1636
-    expect(subs).toBe(109)
+    // 2026-12-07 注册表重构 19 根→14 根：navigation.json 一级 18→14、二级 109→112（叶重归并入）、站点 1636 不变
+    expect(subs).toBe(112)
     expect(sites).toBe(1636)
     expect(BASELINE_SITES).toBe(1636)
   })

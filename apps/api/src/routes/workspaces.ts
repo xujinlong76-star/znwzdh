@@ -148,7 +148,7 @@ function membersKey(identity: string, wsId: string): string {
   return `ws_members:${identity}:${wsId}`;
 }
 
-// 对同一身份的工作空间文档读改写加事务锁，避免两个 API 实例读到相同旧快照后互相覆盖。
+ // 对同一身份的工作空间文档读改写加事务锁，避免两个 API 实例读到相同旧快照后互相覆盖。
 async function withWorkspaceWriteLock<T>(
   ctx: AppContext,
   identity: string,
@@ -325,8 +325,6 @@ return withWorkspaceWriteLock(ctx, identity, async () => {
 
 return withWorkspaceWriteLock(ctx, identity, async () => {
 
-    return withWorkspaceWriteLock(ctx, identity, async () => {
-
         const wsId = (req.params as { id: string }).id;
     if (DEFAULT_WORKSPACES.some((w) => w.id === wsId)) {
       reply.code(400);
@@ -395,7 +393,9 @@ return withWorkspaceWriteLock(ctx, identity, async () => {
     if (!rawIdentity) return unauthorized(reply, "缺少 userId 或 anonId");
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
 
-    const wsId = (req.params as { id: string }).id;
+return withWorkspaceWriteLock(ctx, identity, async () => {
+
+        const wsId = (req.params as { id: string }).id;
     if (DEFAULT_WORKSPACES.some((w) => w.id === wsId)) {
       reply.code(400);
       return { error: "默认空间不可删除" };
@@ -437,9 +437,7 @@ return withWorkspaceWriteLock(ctx, identity, async () => {
     if (!rawIdentity) return unauthorized(reply, "缺少 userId 或 anonId");
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
 
-return withWorkspaceWriteLock(ctx, identity, async () => {
-
-        const params = req.params as { id: string };
+    const params = req.params as { id: string };
     const wsId = params.id;
     const meta = await resolveWorkspaceMeta(ctx, identity, wsId);
     if (!meta) return notFound(reply, "工作空间不存在或无权访问");
@@ -479,7 +477,9 @@ return withWorkspaceWriteLock(ctx, identity, async () => {
     if (!rawIdentity) return unauthorized(reply, "缺少 userId 或 anonId");
     const identity = await resolveCanonicalIdentity(ctx, rawIdentity);
 
-    const params = req.params as { id: string };
+return withWorkspaceWriteLock(ctx, identity, async () => {
+
+        const params = req.params as { id: string };
     const wsId = params.id;
     const meta = await resolveWorkspaceMeta(ctx, identity, wsId);
     if (!meta) return notFound(reply, "工作空间不存在或无权访问");

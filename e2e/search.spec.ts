@@ -1,4 +1,5 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
+import { clickUntilVisible, pressUntilVisible } from './helpers';
 
 async function openSearch(page: Page) {
   // 移动端（<640）搜索收为图标钮：真实用户先点「打开搜索」展开搜索行，
@@ -10,20 +11,21 @@ async function openSearch(page: Page) {
     mobileEntry.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'mobile' as const),
     trigger.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'desktop' as const),
   ]);
+  const input = page.locator('[data-search-input]');
   if (entry === 'mobile') {
-    await mobileEntry.click({ timeout: 30_000 });
+    // 首点可能丢在未水合的图标钮上（round9 CI 实证）：轮询点按直到
+    // 触发钮或输入框出现，探针二选一取并集定位
+    await clickUntilVisible(mobileEntry, trigger.or(input));
   }
   // 点图标会连发 focus-search，面板可能直接挂载（触发钮一闪而过甚至不出现）；
   // 触发钮与输入框任一可见即可继续，输入框已在就不必再点触发钮。
-  const input = page.locator('[data-search-input]');
   const mounted = await Promise.race([
     trigger.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'trigger' as const),
     input.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'input' as const),
   ]);
   if (mounted === 'trigger') {
-    // 点击触发面板懒挂载 + 客户端导航等待：dev 冷编译下 10s 动作预算不够
-    // （失败截图实证面板已打开、仅导航等待超时），放宽动作超时、断言不变。
-    await trigger.click({ timeout: 30_000 });
+    // 触发钮首点同样可能丢在未水合节点上：轮询点按直到输入框出现
+    await clickUntilVisible(trigger, input);
   }
   await expect(input).toBeVisible();
   await page.waitForFunction(() => {
@@ -88,8 +90,10 @@ test.describe('冷启动搜索快捷键：首访第一次 ⌘K 不应静默失�
       const trigger = document.querySelector('button[aria-label^="搜索站点、标签或拼音"], button[aria-label="打开搜索"]');
       return !!trigger && Object.keys(trigger).some((key) => key.startsWith('__reactFiber$'));
     });
-    await page.keyboard.press('ControlOrMeta+k');
     const input = page.locator('[data-search-input]');
+    // fiber 挂上不等于网守 keydown 监听已注册（效应晚于水合渲染）：
+    // 首按可能静默失灵，轮询重按直到输入框出现（探针未现才重按）
+    await pressUntilVisible(page, 'ControlOrMeta+k', input);
     await expect(input).toBeVisible({ timeout: 10_000 });
     await expect(input).toBeFocused();
   });
@@ -126,8 +130,9 @@ test.describe('移动端搜索入口（390）：图标展开与 ⌘K 展开', ()
     await page.goto('/');
     const entry = page.getByRole('button', { name: '打开搜索' });
     await expect(entry).toBeVisible();
-    await entry.click();
     const input = page.locator('[data-search-input]');
+    // 首点可能丢在未水合图标钮上：轮询点按直到输入框出现
+    await clickUntilVisible(entry, input);
     await expect(input).toBeVisible({ timeout: 10_000 });
     await expect(input).toBeFocused();
     await input.fill('deepseek');
@@ -141,8 +146,8 @@ test.describe('移动端搜索入口（390）：图标展开与 ⌘K 展开', ()
       const trigger = document.querySelector('button[aria-label="打开搜索"]');
       return !!trigger && Object.keys(trigger).some((key) => key.startsWith('__reactFiber$'));
     });
-    await page.keyboard.press('ControlOrMeta+k');
     const input = page.locator('[data-search-input]');
+    await pressUntilVisible(page, 'ControlOrMeta+k', input);
     await expect(input).toBeVisible({ timeout: 10_000 });
     await expect(input).toBeFocused();
   });

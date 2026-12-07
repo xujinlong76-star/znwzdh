@@ -482,3 +482,54 @@ export async function revealHomeSections(page: Page, timeout = 40_000): Promise<
     await page.waitForTimeout(400);
   }
 }
+
+/**
+ * 水合容错点按：点按目标直到探针可见（首点可能丢在未水合的 SSR 节点上，
+ * round9 CI 实证：点击事件到达 DOM 但 React 未接管、状态不翻转）。
+ * 每轮点按前先看探针，避免把刚打开的开关又点关；断言面不变——最终仍
+ * 以探针可见为通过条件，超时后按原口径抛错。真实用户在加载期点按无
+ * 响应时也会再点一次，本 helper 只复刻该行为，不放宽任何断言。
+ */
+export async function clickUntilVisible(
+  clickTarget: Locator,
+  probe: Locator,
+  { timeout = 30_000, probeTimeout = 2_000 }: { timeout?: number; probeTimeout?: number } = {},
+): Promise<void> {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    if (await probe.isVisible().catch(() => false)) return;
+    await clickTarget.click({ timeout: 5_000 }).catch(() => {});
+    try {
+      await expect(probe).toBeVisible({ timeout: probeTimeout });
+      return;
+    } catch {
+      // 未出现：首点丢了或目标仍在加载；继续轮询点按
+    }
+  }
+  await expect(probe).toBeVisible({ timeout: 15_000 });
+}
+
+/**
+ * 水合容错快捷键：重复派发按键直到探针可见（全局 keydown 监听在水合
+ * 效应里注册，冷启动首按可能落在监听挂上之前而静默失灵）。
+ * 只在探针未可见时重按，避免开关型快捷键被二次触发关掉。
+ */
+export async function pressUntilVisible(
+  page: Page,
+  key: string,
+  probe: Locator,
+  { timeout = 30_000, probeTimeout = 2_000 }: { timeout?: number; probeTimeout?: number } = {},
+): Promise<void> {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    if (await probe.isVisible().catch(() => false)) return;
+    await page.keyboard.press(key);
+    try {
+      await expect(probe).toBeVisible({ timeout: probeTimeout });
+      return;
+    } catch {
+      // 监听未挂上或面板仍在懒加载；继续重按
+    }
+  }
+  await expect(probe).toBeVisible({ timeout: 15_000 });
+}

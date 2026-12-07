@@ -17,6 +17,7 @@
  *   3. `无子分类` 包含「挂在主分类下」与「完全未归类」两类站点。
  */
 import { test, expect, type Page } from '@playwright/test'
+import { signInAsAdmin } from './helpers'
 
 const NAV = {
   navigationItems: [
@@ -69,9 +70,8 @@ async function gotoList(page: Page) {
   await page.goto('/admin/sitelist')
   await page.waitForLoadState('domcontentloaded')
   if (page.url().includes('/auth/signin') || page.url().includes('/login')) {
-    const bypassBtn = page.getByRole('button', { name: /以管理员身份一键进/ })
-    await expect(bypassBtn).toBeVisible({ timeout: 15_000 })
-    await bypassBtn.click()
+    // SEC-02：一键进入旁路已删除，改走正常密码表单（与 helpers.enterAdminArea 同源）
+    await signInAsAdmin(page)
     await page.waitForURL(
       (url: URL) => !url.pathname.startsWith('/auth/signin') && !url.pathname.startsWith('/login'),
       { timeout: 30_000 },

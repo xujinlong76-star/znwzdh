@@ -149,8 +149,14 @@ async function reviewAs(
   const res = await request.post(`/api/hub/plugins/${slug}/reviews?anonId=${anonId}`, {
     data: { rating, title: `排序测试评价 ${rating} 星`, content: '排序端到端造数评价。' },
   });
-  // 共享 stamp 下同身份重复评价返回 409（已评价）：幂等成功，评分数据不变
+  // 共享 stamp 下同身份重复评价：旧口径 409、新口径 200 + created:false
+  // （幂等回放既有评价），两者都是幂等成功，评分数据不变
   if (res.status() === 409) return;
+  if (res.status() === 200) {
+    const body = (await res.json()) as { created?: boolean };
+    expect(body.created, `评价回放应为既有评价 ${slug} 身份 ${anonId}`).toBe(false);
+    return;
+  }
   expect(res.status(), `评价失败 ${slug} 身份 ${anonId} ${res.status()}: ${await res.text()}`).toBe(201);
 }
 

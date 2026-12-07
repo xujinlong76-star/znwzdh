@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { signInAsAdmin } from './helpers'
 
 test.describe('管理端导航分类：列表与表单按需加载', () => {
   test('拖拽列表和添加表单在数据/弹窗出现后才加载', async ({ page }) => {
@@ -28,9 +29,8 @@ test.describe('管理端导航分类：列表与表单按需加载', () => {
     await page.goto('/admin/navigation')
     await page.waitForLoadState('domcontentloaded')
     if (page.url().includes('/auth/signin') || page.url().includes('/login')) {
-      const bypassBtn = page.getByRole('button', { name: /以管理员身份一键进/ })
-      await expect(bypassBtn).toBeVisible({ timeout: 15_000 })
-      await bypassBtn.click()
+      // SEC-02：一键进入旁路已删除，改走正常密码表单（与 helpers.enterAdminArea 同源）
+      await signInAsAdmin(page)
       await page.waitForURL(
         (url: URL) =>
           !url.pathname.startsWith('/auth/signin') && !url.pathname.startsWith('/login'),

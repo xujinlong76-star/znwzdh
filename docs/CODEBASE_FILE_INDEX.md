@@ -3309,7 +3309,7 @@
 | `apps/web-overlay/test/media-bili-stream-budget.test.ts` | 737 |
 | `apps/web-overlay/test/media-proxy-security.test.ts` | 97 |
 | `apps/web-overlay/test/memo-callback-guard.test.ts` | 92 |
-| `apps/web-overlay/test/mobile-nav.test.ts` | 137 |
+| `apps/web-overlay/test/mobile-nav.test.ts` | 146 |
 | `apps/web-overlay/test/mobile-touch-targets.test.ts` | 423 |
 | `apps/web-overlay/test/mock-hygiene.test.ts` | 133 |
 | `apps/web-overlay/test/modular-canvas-cls.test.ts` | 35 |
@@ -3483,8 +3483,8 @@
 | `apps/web-overlay/test/site-card.test.ts` | 464 |
 | `apps/web-overlay/test/site-decision-kit.test.ts` | 153 |
 | `apps/web-overlay/test/site-description.test.ts` | 200 |
-| `apps/web-overlay/test/site-detail-404.test.ts` | 164 |
-| `apps/web-overlay/test/site-detail-performance.test.ts` | 72 |
+| `apps/web-overlay/test/site-detail-404.test.ts` | 166 |
+| `apps/web-overlay/test/site-detail-performance.test.ts` | 75 |
 | `apps/web-overlay/test/site-detail-report.test.ts` | 147 |
 | `apps/web-overlay/test/site-display-modes.test.ts` | 378 |
 | `apps/web-overlay/test/site-favicon-dark-tile.test.ts` | 161 |

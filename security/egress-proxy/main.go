@@ -8,8 +8,8 @@ import (
 	"log"
 	"net"
 	"net/http"
-	"net/http/httputil"
 	"net/netip"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -215,18 +215,5 @@ func main() {
 }
 
 func getenv(key string) string {
-	v, _ := lookupEnv(key)
-	return v
+	return os.Getenv(key)
 }
-
-var lookupEnv = func(key string) (string, bool) {
-	return syscallGetenv(key)
-}
-
-var syscallGetenv = func(key string) (string, bool) {
-	return "", false
-}
-
-// Keep the reverse-proxy type referenced in compile-time checks: HTTP forwarding
-// is intentionally implemented with a per-request pinned Transport instead.
-var _ = (*httputil.ReverseProxy)(nil)

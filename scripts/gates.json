@@ -419,6 +419,14 @@
    "blocks": true,
    "whyNoTest": "这道门禁的唯一有效验证就是在 CI 里用 node 原生起真进程并 curl 8790/health——不能写 vitest 测试冒充：Vitest 用 esbuild 会自动去重 import，2026-11-28 的 P0（apps/mcp/src/http-server.ts 重复 import createServer 导致生产启动即 SyntaxError）正是被 mcp-http.test.ts 15 passed 的假绿掩盖。测试文件若 import 该模块只会重演假绿，故不设 test，以 CI 真进程 job 为唯一判据。",
    "why": "MCP HTTP 是独立 node:http 服务，曾因重复 import 在 HEAD 里崩溃且不在任何 typecheck/CI 覆盖内；这道真进程冒烟确保它不可能再在「全绿」状态下启动失败"
+  },
+  {
+   "name": "verify-gates",
+   "when": "ci",
+   "job": "verify-gates",
+   "blocks": true,
+   "test": "scripts/check-gates-registry.test.ts",
+   "why": "R-06 门禁接线（#487）：依赖边界（check-import-boundaries）与三道文档生成物一致性（gen-docs-metrics / gen-file-index / gen-docs-index --check）进 CI 并加入 ci-passed 聚合——它红了该拦合并：边界破裂或文档生成物漂移说明接线已与仓库现状脱节"
   }
  ]
 }

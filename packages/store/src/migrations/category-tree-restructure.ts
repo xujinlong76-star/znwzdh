@@ -1,21 +1,26 @@
 /**
  * 2026-12-02 分类树结构调整（William 点选「拆胖叶+新建叶+清空根」）。
  *
- * 内容三步，全部幂等、双守卫：
+ * 内容四步，全部幂等、双守卫：
  * 1. 确保 4 个新叶存在（MCP 生态 / AI PPT / 影音与自建服务 / CRM 与企业管理）：
  *    按 slug 查，缺失才建（id=reg-<slug>，sort 插到锚点叶之后并顺延同段后续叶）；
  *    实况库已由 API 先行建行（UUID id），此处按 slug 命中即跳过，绝不重复建。
  * 2. 114 站类别迁移（数据见 category-tree-restructure-data.ts）：URL + 原分类
  *    双守卫，站不在原分类（已被别线改过或软删）即跳过，不覆盖同期改动；
  *    sub_category_id 若指向原分类一并清空。
- * 3. 删除 5 个空根（运维与安全/数据与分析/学术科研/公共服务/游戏电竞）：
+ * 3. 47 叶按安置表改父级（2026-12-07 补，数据见 CATEGORY_TREE_LEAF_MOVES）：
+ *    被并根的叶子先搬到合并根下（parent_id + anchor 前缀一并改），
+ *    否则第 4 步的删根守卫会被子类挡住、恒不命中（DP-05）。
+ *    只搬仍挂在被并根下的叶子；目标根不在库里、或叶子已被人改到别处的，
+ *    跳过不强搬（删根守卫继续拦住旧根，留待播种收敛）。
+ * 4. 删除 5 个空根（运维与安全/数据与分析/学术科研/公共服务/游戏电竞）：
  *    逐个复核 0 子类、0 站点引用、0 related_categories 引用、0 category_remaps
  *    引用，全部为 0 才删；任一不为 0 跳过该根（不强删、不搬站）。
  *
  * 与实况的关系：实况库已于 2026-12-02 先行落地同一清单（快照
  * data/backups/pre-category-tree-1202.db），本迁移在实况重跑时新叶已存在、
  * 114 站守卫全部不命中、5 根已删——零改动。旧库（改动前播种）升级时本迁移
- * 把库带到与注册表（packages/core/src/category-registry.ts 14 根 238 叶）一致。
+ * 把库带到与注册表（packages/core/src/category-registry.ts 14 根 242 叶）一致。
  *
  * 全效依赖：分类深审迁移 20261202_category_audit_fixes（PR #297）先合入——
  * 本迁移的原分类守卫按深审落地后的类别写；无 #297 的库里少数站守卫不命中
@@ -27,6 +32,7 @@
 import type { Db } from "../driver.ts";
 import { toPgSql } from "../repository/dialect.ts";
 import {
+  CATEGORY_TREE_LEAF_MOVES,
   CATEGORY_TREE_MOVE_PAIRS,
   CATEGORY_TREE_REMOVED_ROOT_SLUGS,
 } from "./category-tree-restructure-data.ts";
@@ -214,6 +220,47 @@ async function tableExists(db: Db, table: string): Promise<boolean> {
   return rows.length > 0;
 }
 
+/**
+ * 47 叶按安置表改父级（2026-12-07 补，DP-05 的死结解法）。
+ *
+ * 不先搬叶，deleteEmptyRoot 的 0 子类守卫对 5 个被并根恒不命中、静默跳过，
+ * 迁移永远到不了 14 根。守卫口径：
+ * - 叶子行不存在 → 跳过（新库：播种会按新注册表直接建在合并根下）；
+ * - 目标根行不存在 → 跳过（删根守卫继续拦住旧根，留待播种收敛）；
+ * - 叶子已在目标根下 → 跳过（幂等）；
+ * - 叶子父级不是安置表的 from 根 → 跳过（已被人改到别处，不强行搬回）。
+ * parent_id 与 anchor 前缀一并改（anchor 是物化路径 `reg-父/reg-叶`，
+ * 只改 parent_id 会让子树路径查询断裂）；叶子名下的后代行（若有人工
+ * 子类）anchor 前缀同步改写。sort 不动（由 category-sort-backfill 统一回填）。
+ */
+async function moveLeavesToMergedRoots(
+  db: Db,
+  moves: readonly { leaf: string; from: string; to: string }[],
+  now: number,
+): Promise<void> {
+  const { read, write } = helpers(db);
+  for (const move of moves) {
+    const leaf = await categoryBySlug(read, move.leaf);
+    if (!leaf) continue;
+    const parent = await categoryBySlug(read, move.to);
+    if (!parent) continue;
+    const parentId = String(parent.id);
+    if (String(leaf.parent_id) === parentId) continue;
+    const from = await categoryBySlug(read, move.from);
+    if (!from || String(leaf.parent_id) !== String(from.id)) continue;
+    const oldAnchor = String(leaf.anchor);
+    const newAnchor = `${String(parent.anchor)}/${String(leaf.id)}`;
+    await write(
+      "UPDATE categories SET parent_id = ?, anchor = ?, updated_at = ? WHERE id = ?",
+      [parentId, newAnchor, now, String(leaf.id)],
+    );
+    await write(
+      "UPDATE categories SET anchor = ? || SUBSTR(anchor, ?), updated_at = ? WHERE anchor LIKE ?",
+      [newAnchor, oldAnchor.length + 1, now, `${oldAnchor}/%`],
+    );
+  }
+}
+
 async function deleteEmptyRoot(db: Db, slug: string): Promise<void> {
   const { read, write } = helpers(db);
   const root = await categoryBySlug(read, slug);
@@ -240,6 +287,7 @@ export async function migrateCategoryTreeRestructure(db: Db): Promise<void> {
   const now = Date.now();
   for (const spec of NEW_LEAVES) await ensureNewLeaf(db, spec, now);
   await moveSites(db, CATEGORY_TREE_MOVE_PAIRS, now);
+  await moveLeavesToMergedRoots(db, CATEGORY_TREE_LEAF_MOVES, now);
   for (const slug of CATEGORY_TREE_REMOVED_ROOT_SLUGS) await deleteEmptyRoot(db, slug);
 }
 

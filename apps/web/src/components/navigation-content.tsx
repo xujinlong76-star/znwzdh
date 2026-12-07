@@ -1,13 +1,9 @@
 'use client'
 
-import { useState, useMemo, useCallback, useRef, useEffect, startTransition, type ReactNode } from 'react'
+import { useState, useMemo, useCallback, useRef, useEffect, startTransition } from 'react'
 import Link from 'next/link'
-import dynamic from 'next/dynamic'
 import type { DragEndEvent } from '@dnd-kit/react'
-import type { NavigationData, NavigationItem, NavigationSubItem } from '@/types/navigation'
-import type { SiteConfig } from '@/types/site'
-import type { CinemaInitialData } from '@/components/home-drama-cinema'
-import { Sidebar } from '@/components/sidebar'
+import type { NavigationItem, NavigationSubItem } from '@/types/navigation'
 import { NavigationToolbar } from '@/components/navigation-toolbar'
 import { HalfScreenDock } from '@/components/half-screen-dock'
 import { NavigationCategorySection } from '@/components/navigation-category-section'
@@ -16,15 +12,12 @@ import { HomeDIYTrigger } from '@/components/home-diy-trigger'
 import { HomeCapsuleRow } from '@/components/home-capsule-row'
 import { HomeQuickDock } from '@/components/home-quick-dock'
 import type { TodayCenterTab } from '@/components/home-windows/today-center-dialog'
-import type { HomeTodayBadgeSummary } from '@/lib/home-today-summary'
-import type { HubPluginItem } from '@/lib/navhub-api'
 import { usePinnedCornerWidgets } from '@/lib/modular/pinned-widgets-store'
 import { getHomeDiySelectionSnapshot, useHomeDIY } from '@/lib/modular/use-home-diy'
 import {
   getGridClassForCardMode,
   normalizeCardDisplayMode,
   resolveEffectiveViewMode,
-  type CanonicalCardDisplayMode,
 } from '@/lib/modular/card-display-modes'
 import {
   InitialViewModeProvider,
@@ -35,7 +28,6 @@ import { SCENE_WORKSPACE_CHANGE_EVENT } from '@/lib/modular/scene-events'
 import { readActiveWorkspaceId, writeWorkspaceViewFilter } from '@/lib/workspace-prefs'
 import { useHomeDiyGrid } from '@/lib/modular/use-home-diy-grid'
 import { readDiyDragData } from '@/lib/modular/diy-drag'
-import { DiyDragKitContext } from '@/components/diy/diy-drag-context'
 import {
   useFeatureMask,
   stripFeaturePrefix,
@@ -50,133 +42,19 @@ import {
 } from '@/lib/modular/workspace-layout-v2'
 // F3（SPEC §3.1）：首页导航降级提示，复用既有页级横幅组件，0 新组件。
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
-// Bento 浏览态网格与三类区块只在 workbench 模式渲染（见下方 viewMode 分支），
-// 标准模式访客用不到——静态 import 会让所有人首屏预付这份 JS（2026-12-02
-// /vm/[mode] 首屏预算超限归因的一部分）。改动态加载：ssr 保持默认 true，
-// workbench 变体的服务端 HTML 不变（Zero-CLS 口径不破），客户端 JS 在
-// 真正进入 workbench 时才下载。
-const BentoStaticGrid = dynamic(
-  () => import('@/components/diy/bento-static-grid').then((m) => m.BentoStaticGrid),
-)
-const BentoSearchBlock = dynamic(
-  () => import('@/components/diy/bento-block-widgets').then((m) => m.BentoSearchBlock),
-)
-const BentoDockBlock = dynamic(
-  () => import('@/components/diy/bento-block-widgets').then((m) => m.BentoDockBlock),
-)
-const BentoHotlistBlock = dynamic(
-  () => import('@/components/diy/bento-block-widgets').then((m) => m.BentoHotlistBlock),
-)
-// Footer 在页面最底部：SSR HTML 照常下发（链接可点），水合 JS 延迟到
-// chunk 到达，不占首屏预算。
-const Footer = dynamic(() => import('@/components/footer').then((m) => m.Footer))
-// W357 预算收口（C3 条款，总管 12-05 裁定）：这两件都是「按需出现的轻控件」，
-// 静态 import 会把它们钉进首页首屏 chunk。改为 ssr:false 动态加载——
-// 副标题条只在首次访问/搜索聚焦时出现，目录药丸只在脚本筛出 links 后出现，
-// 两者都不承担首屏骨架，所以可以延后到 chunk 到位再画。
-const HomeSubtitleHint = dynamic(
-  () => import('@/components/home-subtitle-hint').then((m) => m.HomeSubtitleHint),
-  { ssr: false, loading: () => null },
-)
-// 药丸条留在「站内目录」行内，加载期用等高占位避免行高抖动（CLS），不做骨架动画。
-const DirectoryPillToolbar = dynamic(
-  () => import('@/components/directory-pill-toolbar').then((m) => m.DirectoryPillToolbar),
-  { ssr: false, loading: () => <span className="inline-block h-6 w-32" aria-hidden="true" /> },
-)
-const BentoWorkspaceCanvas = dynamic(
-  () => import('@/components/diy/bento-workspace-canvas').then((m) => m.BentoWorkspaceCanvas),
-  { ssr: false, loading: () => null },
-)
-const BentoBlockInspector = dynamic(
-  () => import('@/components/diy/bento-block-inspector').then((m) => m.BentoBlockInspector),
-  { ssr: false, loading: () => null },
-)
-const BentoMarqueeOverlay = dynamic(
-  () => import('@/components/diy/bento-marquee-overlay').then((m) => m.BentoMarqueeOverlay),
-  { ssr: false, loading: () => null },
-)
-const DiyBatchActionBar = dynamic(
-  () => import('@/components/diy/diy-batch-action-bar').then((m) => m.DiyBatchActionBar),
-  { ssr: false, loading: () => null },
-)
-const HomeLocalPacksStrip = dynamic(
-  () => import('@/components/diy/home-local-packs-strip').then((m) => m.HomeLocalPacksStrip),
-  { ssr: false, loading: () => null },
-)
-const TodayCenterDialog = dynamic(
-  () => import('@/components/home-windows/today-center-dialog').then((m) => m.TodayCenterDialog),
-  { ssr: false, loading: () => null },
-)
-// U-358：今日中心四区此前由 page.tsx（服务端）静态 import 后经内容槽位透传，
-// 服务端每请求都渲染进 RSC payload、客户端叶子（daily-focus、exam-countdown、
-// handoff 云同步等）也随首屏 JS 下发，尽管小窗默认关闭（todayOpen=false）。
-// 改为这里 ssr:false 动态加载：四区只在小窗首次打开时才下载，首屏不再付这份体积。
-// 三区外壳原为服务端组件，已转为客户端组件（见各文件头注释），内容与取数口径不变。
-const TodayZoneContent = dynamic(
-  () => import('@/components/home-today-zone').then((m) => m.HomeTodayZone),
-  { ssr: false, loading: () => null },
-)
-const BriefStripContent = dynamic(
-  () => import('@/components/home-brief-strip').then((m) => m.HomeBriefStrip),
-  { ssr: false, loading: () => null },
-)
-const ExamStripContent = dynamic(
-  () => import('@/components/home-exam-strip').then((m) => m.HomeExamStrip),
-  { ssr: false, loading: () => null },
-)
-const HandoffCardWithCloudContent = dynamic(
-  () => import('@/components/handoff-card-with-cloud').then((m) => m.HandoffCardWithCloud),
-  { ssr: false, loading: () => null },
-)
-const StreakBarContent = dynamic(
-  () => import('@/components/growth/streak-bar').then((m) => m.StreakBar),
-  { ssr: false, loading: () => null },
-)
-const WidgetBoxDialog = dynamic(
-  () => import('@/components/home-windows/widget-box-dialog').then((m) => m.WidgetBoxDialog),
-  { ssr: false, loading: () => null },
-)
-const PinnedCornerWidgets = dynamic(
-  () => import('@/components/home-windows/pinned-corner-widgets').then((m) => m.PinnedCornerWidgets),
-  { ssr: false, loading: () => null },
-)
-const AppearanceGuideDialog = dynamic(
-  () => import('@/components/home-windows/appearance-guide-dialog').then((m) => m.AppearanceGuideDialog),
-  { ssr: false, loading: () => null },
-)
-const AiFinderDialog = dynamic(
-  () => import('@/components/home-windows/ai-finder-dialog').then((m) => m.AiFinderDialog),
-  { ssr: false, loading: () => null },
-)
-// 拖拽 provider 边界（DRAG-2 接线）：dnd-kit 约 133KB，绝不能静态进首屏。
-// kit 在挂载后后台 import。P1-6：provider 只在编辑态挂载——
-// 旧写法是 kit 一到就包上 provider，首屏水合后不久整片网格子树会被卸载重建一次
-// （白白付一份完整渲染，还可能闪一下），而拖拽手柄只在编辑态才出现，
-// 非编辑态包 provider 纯属浪费。改后：后台 chunk 到达时（非编辑态）
-// 边界仍直接渲染 children，元素类型不变、零 remount；进入编辑态时才包 provider，
-// 该 remount 并入编辑态切换（本来就要重渲染出拖拽手柄），不再是无意义的额外一次。
-// 极少数情况（1 秒内就进编辑态、kit 尚在路上）：provider 在编辑中途到达时
-// 仍会 remount 一次，属可接受的边界情形。
-function DiyGridDragBoundary({
-  kit,
-  enabled,
-  onDragEnd,
-  children,
-}: {
-  kit: typeof import('@/components/diy/diy-drag-kit') | null
-  /** 拖拽是否激活（编辑态）。非编辑态不包 provider，避免后台 chunk 到达时整树 remount。 */
-  enabled: boolean
-  onDragEnd: (event: DragEndEvent) => void
-  children: ReactNode
-}) {
-  if (!enabled || !kit) return <DiyDragKitContext.Provider value={null}>{children}</DiyDragKitContext.Provider>
-  const { DiyDragProvider } = kit
-  return (
-    <DiyDragKitContext.Provider value={kit}>
-      <DiyDragProvider onDragEnd={onDragEnd}>{children}</DiyDragProvider>
-    </DiyDragKitContext.Provider>
-  )
-}
+import {
+  BentoStaticGrid, BentoSearchBlock, BentoDockBlock, BentoHotlistBlock, Footer,
+  HomeSubtitleHint, DirectoryPillToolbar, BentoWorkspaceCanvas, BentoBlockInspector, BentoMarqueeOverlay,
+  DiyBatchActionBar, HomeLocalPacksStrip, TodayCenterDialog, TodayZoneContent, BriefStripContent,
+  ExamStripContent, HandoffCardWithCloudContent, StreakBarContent, WidgetBoxDialog, PinnedCornerWidgets,
+  AppearanceGuideDialog, AiFinderDialog, ModularCanvas, KeyboardShortcutsDialog, SitePeekDialog,
+  AddSiteDialog, QuickToolsDrawer, HomeDIYToolbar, BatchOperationDock, DiyGridDragBoundary,
+} from './navigation-content-lazy'
+import {
+  EAGER_CATEGORY_COUNT, resolveSubDropTarget, CategoryLoadingFallback,
+  type DirectoryLink, type NavigationContentProps,
+} from './navigation-content-support'
+import { NavigationSidebar } from './navigation-content-sidebar'
 
 import { useOverlayBehavior } from '@/components/ui/overlay'
 import {
@@ -186,38 +64,6 @@ import {
 import { readLocalHiddenHomeModules } from '@/lib/personal-home-modules'
 import { CategoryQuickJumpBar } from '@/components/category-quick-jump-bar'
 
-// 性能优化：动态懒加载大型组件，大幅缩减首屏 JS 体积与主线程阻塞时间
-const ModularCanvas = dynamic(
-  () => import('@/components/modular/modular-canvas').then((m) => m.ModularCanvas),
-  { ssr: false }
-)
-const KeyboardShortcutsDialog = dynamic(
-  () => import('@/components/keyboard-shortcuts-dialog').then((m) => m.KeyboardShortcutsDialog),
-  { ssr: false }
-)
-const SitePeekDialog = dynamic(
-  () => import('@/components/site-peek-dialog').then((m) => m.SitePeekDialog),
-  { ssr: false }
-)
-const AddSiteDialog = dynamic(
-  () => import('@/components/add-site-dialog').then((m) => m.AddSiteDialog),
-  { ssr: false }
-)
-const QuickToolsDrawer = dynamic(
-  () => import('@/components/quick-tools-drawer').then((m) => m.QuickToolsDrawer),
-  { ssr: false }
-)
-// 浮动托盘与批量操作坞：都是「交互后才出现」的 UI。
-// 之前静态导入会把 1,365 行的工具栏与批量引擎一起塞进首页初始包；
-// 改为客户端懒加载后，首屏只留一个同高占位（不产生 CLS）。
-const HomeDIYToolbar = dynamic(
-  () => import('@/components/home-diy-toolbar').then((m) => m.HomeDIYToolbar),
-  { ssr: false }
-)
-const BatchOperationDock = dynamic(
-  () => import('@/components/batch-operation-dock').then((m) => m.BatchOperationDock),
-  { ssr: false }
-)
 import { Button } from '@/registry/new-york/ui/button'
 
 import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Menu, RotateCcw, Trash2 } from 'lucide-react'
@@ -242,12 +88,10 @@ import {
 import {
   countCategorySites,
   estimateTruncatedSectionHeight,
-  type CountableCategory,
 } from '@/lib/modular/category-counts'
 import {
   categoryIndexToStub,
   isCategoryIndexStub,
-  type HomeCategoryIndex,
 } from '@/lib/modular/category-index'
 import {
   ensureHomeCategoriesLoaded,
@@ -281,155 +125,7 @@ import {
 import { buildBatchPinToast } from '@/lib/batch-pin-toast'
 import type { LocalFavorite } from '@/hooks/useFavorites'
 
-interface DirectoryLink {
-  id: string
-  /** URL 标识（slug；历史行没 slug 时是 id） */
-  slug: string
-  title: string
-  count: number
-}
 
-interface NavigationContentProps {
-  /**
-   * 首页初始导航数据：flight 分片后只含前 initialCategoryLimit 个分类
-   * 的全量数据（其余分类见 categoryIndex，按需取数）。
-   * initialCategoryLimit<=0 时服务端下发全量，与旧行为一致。
-   */
-  navigationData: NavigationData
-  /**
-   * 全部分类的轻量索引（id/标题/站点数/子分类结构，不含站点记录）。
-   * 用于渲染未下发分类的占位块与侧栏、以及按需取数时的 id 清单。
-   * 缺省时（旧调用方）退回 navigationData 全量，无分片。
-   */
-  categoryIndex?: HomeCategoryIndex
-  siteData: SiteConfig
-  /** 服务端生成的达标分类入口（首页目录带）；中枢失败时为空数组 */
-  directoryLinks?: DirectoryLink[]
-  /**
-   * 每组首屏渲染的卡片数（超出部分点「展开全部」客户端揭示）。
-   * 由服务端按 NAVHUB_HOME_CARDS_PER_GROUP 注入；<=0 表示不限制。
-   */
-  cardsPerGroup?: number
-  /**
-   * 首页首屏渲染的分类数上限（超出部分在客户端挂载后即时渲染）。
-   * 由服务端按 NAVHUB_HOME_INITIAL_SSR_CATEGORIES 注入；<=0 表示不限制。
-   */
-  initialCategoryLimit?: number
-  /**
-   * 服务端从 `nav_view_mode` Cookie 解析出的初始网址展示模式（Zero-CLS SSR 渲染）。
-   */
-  initialCardDisplayMode?: CanonicalCardDisplayMode
-  /**
-   * 影院区首屏初始数据（page.tsx 传给短剧微胶囊 + 迷你剧场小窗）
-   */
-  cinemaInitial?: CinemaInitialData
-  /** 插件精选微胶囊与小窗数据 */
-  pluginItems?: HubPluginItem[] | null
-  /** 服务端渲染的「插件精选」区块槽位（挂载于主栏内、页脚之上，与主区左缘对齐） */
-  pluginSpotlight?: ReactNode
-  /** 顶栏「📅 今日」角标摘要 */
-  todayBadge?: HomeTodayBadgeSummary
-  /**
-   * 新增，可选：服务端导航目录处于降级态（loadNavigationCatalog().degraded）。
-   * 缺省 false = 不渲染降级条。SPEC §3.1 / AC-3.1a、AC-3.1b。
-   */
-  degradedCatalog?: boolean
-  /** 新增，可选：降级条「重试」回调。缺省 = window.location.reload() */
-  onRetryCatalog?: () => void
-}
-
-/**
- * 首屏立即挂载的分类数（2026-11-08 深度扫描 P0-1）。
- *
- * 其余分类交给 LazyMountSection 视口触发——水合后一次性挂载全部分类会把
- * 首页撑到 42,803 个 DOM 节点（Lighthouse 阈值 3,000）。
- * 注意这只影响「客户端第二次渲染」：服务端 HTML 的卡片链接数量由
- * app/page.tsx 的 HOME_INITIAL_SSR_CATEGORIES 决定，与本常量无关。
- */
-const EAGER_CATEGORY_COUNT = 2
-
-/**
- * 子分类拖拽的落点换算（指针/键盘通用）：子分组没有自己的 droppable，
- * 落点事件的目标是父级 section；按指针 y 在同级分组里定位。
- * - 指针在某分组框内 → 该分组 + 半区（上半插前，下半插后）；
- * - 指针在间隙/分组外 → 纵向最近的分组，半区按指针相对该分组中心算。
- * 键盘拖拽的虚拟指针也在 operation.position.current 里（从手柄中心起，
- * 方向键每次移 10px / Shift+方向键 50px），同样走这条路。
- * 返回 null = 同级里没有任何已挂载的分组元素（父级折叠/未渲染）。
- */
-function resolveSubDropTarget(
-  siblingIds: readonly string[],
-  pointerY: number,
-): { targetId: string; after: boolean } | null {
-  if (typeof document === 'undefined') return null
-  let best: { id: string; rect: DOMRect; distance: number } | null = null
-  for (const id of siblingIds) {
-    const el = document.getElementById(id)
-    if (!el) continue
-    const rect = el.getBoundingClientRect()
-    if (rect.height <= 0) continue
-    const distance =
-      pointerY < rect.top ? rect.top - pointerY : pointerY > rect.bottom ? pointerY - rect.bottom : 0
-    if (!best || distance < best.distance) best = { id, rect, distance }
-  }
-  if (!best) return null
-  return { targetId: best.id, after: pointerY >= best.rect.top + best.rect.height / 2 }
-}
-
-/**
- * flight 分片：索引占位分类的加载态（Bento 块级 / 聚焦态共用，2026-12-01 返工）。
- *
- * 占位只有 totalCount + 结构、无站点记录：真实分区在取数完成后才挂载；
- * 取数中显示加载态，失败给重试入口。数字与高度读 totalCount，与真实
- * 分区一致（见 lib/modular/category-counts.ts）。
- */
-function CategoryLoadingFallback({
-  category,
-  isLoading,
-  loadFailed,
-  cardsPerGroup,
-  onRetry,
-}: {
-  category: CountableCategory & { id: string; title: string }
-  isLoading: boolean
-  loadFailed: boolean
-  cardsPerGroup: number
-  onRetry: () => void
-}) {
-  return (
-    <section
-      id={category.id}
-      className="group relative scroll-m-16 rounded-2xl border border-dashed border-border/60 bg-muted/20 p-4"
-      style={{ minHeight: `${estimateTruncatedSectionHeight(category, cardsPerGroup)}px` }}
-      aria-busy={!loadFailed}
-      aria-label={loadFailed ? `${category.title}（加载失败）` : `${category.title}（正在加载）`}
-    >
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="w-1.5 h-5 rounded-full bg-primary/50" />
-          <h2 className="text-base sm:text-xl font-bold tracking-tight text-foreground truncate">{category.title}</h2>
-          <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-muted/60 text-muted-foreground border border-border/40 shrink-0">
-            {countCategorySites(category)} 站点
-          </span>
-        </div>
-        {loadFailed ? (
-          <button
-            type="button"
-            onClick={onRetry}
-            className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-background/80 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary cursor-pointer shrink-0"
-          >
-            加载失败，点按重试
-          </button>
-        ) : (
-          <span className="inline-flex items-center gap-2 text-xs text-muted-foreground shrink-0">
-            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" aria-hidden="true" />
-            正在加载该分类…
-          </span>
-        )}
-      </div>
-    </section>
-  )
-}
 
 /**
  * 首页导航内容：分类区块、侧栏、顶栏、弹窗与批量操作的总装，承载全部首页交互。
@@ -2137,47 +1833,18 @@ export function NavigationContent({
   return (
     <InitialViewModeProvider value={ssrCardDisplayMode}>
     <div className="flex flex-col md:flex-row min-h-screen">
-      <nav aria-label="站点分类导航" className="hidden lg:block relative z-20">
-        <Sidebar
-          navigationData={sidebarNavigationData}
-          siteInfo={siteData}
-          focusedCategoryId={focusedCategoryId}
-          focusedSubCategoryId={focusedSubCategoryId}
-          onSelectCategory={handleSelectSidebarCategory}
-          className="sticky top-0 h-screen"
-        />
-      </nav>
-
-      <div className={cn(
-        "fixed inset-0 z-50 lg:hidden",
-        isSidebarOpen ? "opacity-100" : "opacity-0 pointer-events-none"
-      )}>
-        <div
-          {...scrimProps}
-          className="absolute inset-0 bg-background/80 backdrop-blur-sm transition-opacity"
-        />
-        <div
-          {...containerProps}
-          id="mobile-nav-drawer"
-          aria-label="站点导航"
-          className={cn(
-            "fixed inset-y-0 left-0 w-3/4 max-w-xs bg-background depth-modal transform transition-transform duration-[--duration-base] ease-in-out outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            isSidebarOpen ? "translate-x-0" : "-translate-x-full"
-          )}
-        >
-          {drawerSidebarMounted && (
-            <Sidebar
-              navigationData={sidebarNavigationData}
-              siteInfo={siteData}
-              brandAsHeading={false}
-              focusedCategoryId={focusedCategoryId}
-              focusedSubCategoryId={focusedSubCategoryId}
-              onSelectCategory={handleSelectSidebarCategory}
-              onClose={handleCloseSidebar}
-            />
-          )}
-        </div>
-      </div>
+      <NavigationSidebar
+        sidebarNavigationData={sidebarNavigationData}
+        siteData={siteData}
+        focusedCategoryId={focusedCategoryId}
+        focusedSubCategoryId={focusedSubCategoryId}
+        onSelectCategory={handleSelectSidebarCategory}
+        isSidebarOpen={isSidebarOpen}
+        scrimProps={scrimProps}
+        containerProps={containerProps}
+        drawerSidebarMounted={drawerSidebarMounted}
+        onCloseSidebar={handleCloseSidebar}
+      />
 
       <main
         id="main-content"

@@ -357,6 +357,18 @@ export const DEFUSED_GATES = [
       { id: "audit-prod", label: "生产面依赖审计（--prod）" },
     ],
   },
+  {
+    job: "verify-gates",
+    reporterStepId: "defused-gates",
+    // R-06：无 pnpm install（四步皆纯 node 脚本，零依赖）；行数棘轮暂不接线（见 ci.yml 注释）。
+    env: [],
+    gates: [
+      { id: "boundaries", label: "依赖边界（check-import-boundaries）" },
+      { id: "docs-metrics", label: "文档数字一致性（gen-docs-metrics --check）" },
+      { id: "file-index", label: "文档文件索引一致性（gen-file-index --check）" },
+      { id: "docs-index", label: "文档索引一致性（gen-docs-index --check）" },
+    ],
+  },
 ];
 
 /** @returns {object|null} 按作业名取登记表 */

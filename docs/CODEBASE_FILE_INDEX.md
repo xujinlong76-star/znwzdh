@@ -1751,7 +1751,7 @@
 | `apps/web-overlay/src/app/api/admin/stats/route.ts` | 66 |
 | `apps/web-overlay/src/app/api/auth/[...nextauth]/auth.ts` | 12 |
 | `apps/web-overlay/src/app/api/auth/[...nextauth]/config.ts` | 12 |
-| `apps/web-overlay/src/app/api/auth/[...nextauth]/route.ts` | 176 |
+| `apps/web-overlay/src/app/api/auth/[...nextauth]/route.ts` | 189 |
 | `apps/web-overlay/src/app/api/cron/video-harvest/route.ts` | 132 |
 | `apps/web-overlay/src/app/api/cron/video-health-sweep/route.ts` | 152 |
 | `apps/web-overlay/src/app/api/csp-report/route.ts` | 64 |
@@ -1787,7 +1787,7 @@
 | `apps/web-overlay/src/app/api/site/asset/[name]/route.ts` | 55 |
 | `apps/web-overlay/src/app/api/site/asset/route.ts` | 86 |
 | `apps/web-overlay/src/app/api/site/route.ts` | 187 |
-| `apps/web-overlay/src/app/api/submissions/[number]/route.ts` | 393 |
+| `apps/web-overlay/src/app/api/submissions/[number]/route.ts` | 407 |
 | `apps/web-overlay/src/app/api/submissions/route.ts` | 327 |
 | `apps/web-overlay/src/app/api/videos/[id]/items/route.ts` | 294 |
 | `apps/web-overlay/src/app/api/videos/[id]/route.ts` | 156 |
@@ -2581,7 +2581,7 @@
 | `apps/web-overlay/src/lib/html-text.ts` | 51 |
 | `apps/web-overlay/src/lib/hub-health.ts` | 103 |
 | `apps/web-overlay/src/lib/hub-identity-guard.ts` | 75 |
-| `apps/web-overlay/src/lib/hub-proxy.ts` | 443 |
+| `apps/web-overlay/src/lib/hub-proxy.ts` | 465 |
 | `apps/web-overlay/src/lib/hub-route-policy.generated.ts` | 441 |
 | `apps/web-overlay/src/lib/hub-route-policy.ts` | 89 |
 | `apps/web-overlay/src/lib/hyperbolic.ts` | 291 |
@@ -2791,7 +2791,7 @@
 | `apps/web-overlay/src/lib/server/home-today-badge.ts` | 14 |
 | `apps/web-overlay/src/lib/server/hub-cache.ts` | 29 |
 | `apps/web-overlay/src/lib/server/hub-session-check.ts` | 134 |
-| `apps/web-overlay/src/lib/server/hub.ts` | 149 |
+| `apps/web-overlay/src/lib/server/hub.ts` | 156 |
 | `apps/web-overlay/src/lib/server/me-overview.ts` | 97 |
 | `apps/web-overlay/src/lib/server/plugin-author.ts` | 21 |
 | `apps/web-overlay/src/lib/server/plugin-detail.ts` | 48 |
@@ -4976,7 +4976,7 @@
 | `scripts/explain-ci-failure.test.ts` | 1506 |
 | `scripts/explain.mjs` | 144 |
 | `scripts/export-hub-list.mts` | 56 |
-| `scripts/exportDramaSnapshots.ts` | 205 |
+| `scripts/exportDramaSnapshots.ts` | 236 |
 | `scripts/file-line-ratchet-baseline.json` | 293 |
 | `scripts/fix-edge-runtime.mjs` | 73 |
 | `scripts/fix-line-endings.mjs` | 60 |
@@ -5020,7 +5020,7 @@
 | `scripts/icon-coverage-baseline.json` | 1085 |
 | `scripts/import-privacy-parity.test.ts` | 105 |
 | `scripts/indexnow-submit.mjs` | 67 |
-| `scripts/indexnow.mjs` | 165 |
+| `scripts/indexnow.mjs` | 188 |
 | `scripts/install-git-hooks.mjs` | 833 |
 | `scripts/junit-summary.mjs` | 230 |
 | `scripts/junit-summary.test.ts` | 200 |
@@ -5090,7 +5090,7 @@
 | `scripts/prepush-frontend-tsc.test.ts` | 67 |
 | `scripts/prepush-gates.mjs` | 638 |
 | `scripts/prepush-gates.test.ts` | 219 |
-| `scripts/probe-site-icons.mjs` | 25 |
+| `scripts/probe-site-icons.mjs` | 47 |
 | `scripts/purge-test-plugins.mjs` | 117 |
 | `scripts/push-to-github-safety.test.ts` | 42 |
 | `scripts/push-to-github.bat` | 80 |
@@ -5110,7 +5110,7 @@
 | `scripts/seed-isr-fixtures.test.ts` | 127 |
 | `scripts/seed-loadtest.mts` | 176 |
 | `scripts/self-healing-agent.mjs` | 278 |
-| `scripts/seo-audit.mjs` | 324 |
+| `scripts/seo-audit.mjs` | 346 |
 | `scripts/seo-audit.test.ts` | 178 |
 | `scripts/seo-scale-bench.mts` | 133 |
 | `scripts/seo-short-descriptions.mjs` | 101 |

@@ -68,7 +68,7 @@ func isPublicIP(ip netip.Addr) bool {
 	blocked := []string{
 		"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24",
 		"198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/4",
-		"240.0.0.0/4", "2001:db8::/32", "2001::/23", "2002::/16",
+		"240.0.0.0/4", "2001:db8::/32", "2001::/23", "2002::/16", "64:ff9b::/96", "64:ff9b:1::/48",
 	}
 	for _, cidr := range blocked {
 		if prefix, err := netip.ParsePrefix(cidr); err == nil && prefix.Contains(ip) {
@@ -207,7 +207,7 @@ func main() {
 		addr = v
 	}
 	proxy := NewProxy(net.DefaultResolver)
-	server := &http.Server{Addr: addr, Handler: proxy, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
+	server := &http.Server{Addr: addr, Handler: proxy, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 << 10}
 	log.Printf("egress proxy listening on %s", addr)
 	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatal(fmt.Errorf("proxy server: %w", err))

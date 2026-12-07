@@ -61,6 +61,9 @@ import { safeHref } from '@/lib/safe-url'
 import { OmnibarIntentCards } from '@/components/search/omnibar-extensions'
 import { SpotlightResults } from '@/components/search/spotlight-results'
 import { SiteFavicon } from '@/components/site-favicon'
+import { recordOfflineVisit } from '@/lib/offline-recent'
+import { reportClick } from '@/lib/navhub-api'
+import { openCopilot } from '@/lib/ai-entry'
 import type { SpotlightController } from '@/hooks/use-spotlight-controller'
 
 // 这些是 Spotlight 的「按需面板」，只在对应快捷键/指令被激活时才需要。

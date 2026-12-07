@@ -22,7 +22,14 @@ import { relaxedPricingNotice, searchHref } from '@/lib/search-page'
 import { SiteFavicon } from '@/components/site-favicon'
 import { isSafeHttpUrl, safeHref, safeWindowOpen } from '@/lib/safe-url'
 import { spotlightHotkeyHint } from '@/lib/user-preferences'
-import type { DiyPaletteActionId } from '@/lib/modular/diy-palette-actions'
+import type { DiyPaletteActionId, DiyPaletteActionItem } from '@/lib/modular/diy-palette-actions'
+import { resolveAiModeInput, writeSearchAiMode } from '@/lib/search-ai-mode'
+import { resolveSimilarModeInput } from '@/lib/search-discovery-intent'
+import { openCopilot } from '@/lib/ai-entry'
+import type { QuicklinkEntry } from '@/lib/quicklinks'
+import { recordOfflineVisit } from '@/lib/offline-recent'
+import { reportClick } from '@/lib/navhub-api'
+import { stripFeaturePrefix } from '@/lib/modular/feature-mask-store'
 import type { PaletteActionId } from '@/lib/palette-actions'
 import { NavDigitBadge } from '@/components/search/InstantIntentCard'
 import { OmnibarIntentCardView, WaybackHealAction } from '@/components/search/omnibar-extensions'
@@ -1539,7 +1546,7 @@ export function SearchPaletteResultsPanel({ c, header, pluginSection }: { c: Sea
               )}
 
               {/* 精确命中站点时（如搜 gitlab/github），把站点结果排在插件包之前；否则插件包在前 */}
-              {!exactSiteFirst ? pluginSectionNode : null}
+              {!exactSiteFirst ? pluginSection : null}
               {panel.mode !== 'hidden' ? (
                 <div className="py-6 px-3 text-center">
                   <div className="text-muted-foreground text-sm">{panel.title}</div>
@@ -1882,7 +1889,7 @@ export function SearchPaletteResultsPanel({ c, header, pluginSection }: { c: Sea
                   )
                 })
               )}
-              {exactSiteFirst ? pluginSectionNode : null}
+              {exactSiteFirst ? pluginSection : null}
               {showResults && displayHits.length > 0 && hasMore && (
                 <div className="p-2 border-t">
                   <button

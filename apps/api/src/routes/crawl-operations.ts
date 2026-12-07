@@ -215,7 +215,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     return {
       ok: true, generatedAt: Date.now(),
       tasks: { ...taskCounts, total: totalTasks, successRate: finished ? Math.round((taskCounts.done ?? 0)/finished*1000)/10 : null },
-      sources: { enabled: sourceCounts.true ?? 0, disabled: sourceCounts.false ?? 0 },
+      sources: { enabled: sourceCounts["1"] ?? 0, disabled: sourceCounts["0"] ?? 0 },
       candidates: candidateCounts,
       last24Hours: recentCounts,
       aiModeration: { ...aiModeration, ledger24h: ledger, humanOverturns30d: Number(overturnedRows[0]?.total ?? 0) },

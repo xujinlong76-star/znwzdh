@@ -297,7 +297,8 @@ async function enterDiyMode(page: Page) {
     // main(#487): 工具栏 DOM 在 aria-pressed 翻转后挂载，终检放宽到 45s。
     await expect(toolbar).toBeVisible({ timeout: 45_000 });
   } catch (e) {
-    // 失败时把入口证据贴进报告附件（annotation 只截前 600 字，附件留全文）
+    // 失败时把入口证据贴进报告附件（附件留全文）；同时把最关键的一行快照
+    // 塞进重抛的错误消息——artifact 下载不到时 annotation 也能直接点名原因。
     try {
       await test
         .info()
@@ -306,7 +307,14 @@ async function enterDiyMode(page: Page) {
           contentType: 'text/plain',
         });
     } catch {}
-    throw e;
+    const stateLine = [...entryEvidence].reverse().find((l) => l.startsWith('before final expect')) || '';
+    const clicks = entryEvidence.filter((l) => l.includes('click failed')).join(' | ');
+    const consoleErrs = entryEvidence
+      .filter((l) => l.startsWith('console.error') || l.startsWith('pageerror') || l.startsWith('requestfailed'))
+      .join(' | ');
+    throw new Error(
+      `DIY entry failed. ${stateLine} ${clicks ? `CLICKS: ${clicks}. ` : ''}${consoleErrs ? `ERRORS: ${consoleErrs}. ` : ''}orig: ${(e as Error)?.message ?? e}`.slice(0, 2000),
+    );
   } finally {
     page.off('console', onConsole);
     page.off('pageerror', onPageError);

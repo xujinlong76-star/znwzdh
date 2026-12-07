@@ -9,8 +9,10 @@
  * 优先级（先命中的为准）：
  *   1. mediaProxyIconUrl —— 服务端预签的图片代理地址（防盗链降级 URL），最可靠；
  *   2. icon 字段本身是 URL —— 用户/数据里配好的自定义图标直链；
- *   3. resolveSiteIcon（site-favicon.tsx 的既有管线）——本地品牌图标
- *     （LOCAL_LOGO_MAP）、GitHub 组织头像等；注意它会把 lucide 名字
+ *   3. resolveSiteIcon（site-favicon.tsx 的客户端守卫管线）——2026-12-07
+ *     §2.1 后品牌表已下沉服务端：导航数据的本地品牌图标/GitHub 头像在
+ *     data-loader 预解析期已写入 icon 字段（第 2 步直通），本步只做守卫
+ *     校验（第三方/裸 favicon 拦截）；注意它会把 lucide 名字
  *      （如 'star'）原样返回，必须用 isIconUrl 再筛一次；
  *   4. /api/hub/assets/icon 代理 —— 与 SiteFavicon 的兜底逐字一致：
  *      既有管线拿不到图标时，卡片本来就会走这个代理取 favicon；
@@ -98,10 +100,15 @@ export function resolveSiteThumbnail(site: ThumbnailSiteInput): SiteThumbnail | 
 
   // 2. icon 字段本身是自定义图片地址（远端裸 /favicon.ico 盲猜地址除外：
   // 它们常触发 CORP / ORB / TLS / 404 报错，必须交由第 3 步本地品牌标或第 4 步同源代理处理）
+  // 2026-12-07 §2.1：服务端预解析写入的品牌路径（/brand-icons/…）与 GitHub
+  // 组织头像属 favicon 类（小图标 contain 渲染），不得误归 custom-icon 铺满盒面；
+  // 其余 icon 直链仍为 custom-icon 真缩略图。
   if (typeof site.icon === 'string') {
     const icon = site.icon.trim()
     if (icon && isIconUrl(icon) && isSafeThumbnailSrc(icon) && !isRemoteRawFavicon(icon)) {
-      return { src: icon, kind: 'custom-icon' }
+      const isPreresolvedFavicon =
+        icon.startsWith('/brand-icons/') || /^https:\/\/github\.com\/[^/]+\.png\?size=64$/.test(icon)
+      return { src: icon, kind: isPreresolvedFavicon ? 'favicon' : 'custom-icon' }
     }
   }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { resolveSiteIcon } from '../src/components/site-favicon'
+import { resolveSiteIcon } from '../src/lib/server/brand-icon-registry'
 
 /**
  * 图标：Adobe Express（2026-11-30 进化轮 01:22，新增背景移除条目）。

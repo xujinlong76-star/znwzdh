@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { LOCAL_LOGO_MAP, resolveLogoTile, resolveSiteIcon } from '../src/components/site-favicon'
+import { LOCAL_LOGO_MAP, resolveLogoTile, resolveSiteIcon } from '../src/lib/server/brand-icon-registry'
 
 /**
  * 剩余图标补齐 W5（2026-11-25，短剧组）。

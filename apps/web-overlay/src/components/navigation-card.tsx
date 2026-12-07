@@ -762,6 +762,7 @@ export const NavigationCard = function NavigationCard({
                 title={item.title}
                 url={item.href}
                 icon={item.icon}
+                logoTile={item.logoTile}
                 useDefaultIcon={item.useDefaultIcon}
                 className="h-full w-full rounded-lg object-contain"
               />
@@ -897,6 +898,7 @@ export const NavigationCard = function NavigationCard({
               title={item.title}
               url={item.href}
               icon={item.icon}
+              logoTile={item.logoTile}
               useDefaultIcon={item.useDefaultIcon}
               className="w-full h-full object-contain rounded-sm"
             />
@@ -1122,6 +1124,7 @@ export const NavigationCard = function NavigationCard({
             title={item.title}
             url={item.href}
             icon={item.icon}
+            logoTile={item.logoTile}
             useDefaultIcon={item.useDefaultIcon}
             className="w-full h-full object-contain rounded-lg"
           />

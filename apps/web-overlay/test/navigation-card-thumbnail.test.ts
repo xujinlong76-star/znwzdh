@@ -84,15 +84,28 @@ describe('resolveSiteThumbnail：解析优先级', () => {
     expect(thumb!.kind).toBe('favicon')
   })
 
-  it('既有 favicon 管线的本地品牌图标被复用（chatgpt.com → 本地 svg）', () => {
-    const thumb = resolveSiteThumbnail({ href: 'https://chatgpt.com/', title: 'ChatGPT' })
-    // A 批本地化把 LOCAL_LOGO_MAP 的 chatgpt.com 由 webp 改为本地 svg（/brand-icons/chatgpt.svg），
-    // 断言仍钉死同一行为：favicon 管线复用本地品牌图标，src 与 kind 不变强度。
+  it('服务端预解析的本地品牌图标被复用（chatgpt.com → 本地 svg）', () => {
+    // 2026-12-07 §2.1：品牌表已下沉服务端注册表，导航数据经 data-loader
+    // 预解析后 icon 即 /brand-icons/chatgpt.svg（金标测试逐条核对与旧管线一致），
+    // 缩略图第 2 步直通该路径；断言钉死同一最终行为：复用本地品牌图标。
+    const thumb = resolveSiteThumbnail({
+      href: 'https://chatgpt.com/',
+      title: 'ChatGPT',
+      icon: '/brand-icons/chatgpt.svg',
+    })
     expect(thumb).toEqual({ src: '/brand-icons/chatgpt.svg', kind: 'favicon' })
+    // 未预解析的 API 直喂数据（无 icon 字段）改走同源代理取站方 favicon，不回落字母。
+    const raw = resolveSiteThumbnail({ href: 'https://chatgpt.com/', title: 'ChatGPT' })
+    expect(raw?.src.startsWith('/api/hub/assets/icon?url=')).toBe(true)
   })
 
-  it('既有 favicon 管线的 GitHub 组织头像被复用', () => {
-    const thumb = resolveSiteThumbnail({ href: 'https://github.com/facebook/react', title: 'React' })
+  it('服务端预解析的 GitHub 组织头像被复用', () => {
+    // §2.1 同上：GitHub 组织头像由注册表在预解析期生成并写入 icon 字段。
+    const thumb = resolveSiteThumbnail({
+      href: 'https://github.com/facebook/react',
+      title: 'React',
+      icon: 'https://github.com/facebook.png?size=64',
+    })
     expect(thumb).toEqual({ src: 'https://github.com/facebook.png?size=64', kind: 'favicon' })
   })
 
@@ -110,24 +123,34 @@ describe('resolveSiteThumbnail：解析优先级', () => {
   })
 
   it('远端裸 /favicon.ico 不直接透传给 <img>，改走本地品牌标或同源代理（避免 CORP/ORB/TLS/404 报错）', () => {
+    // 2026-12-07 §2.1：裸 favicon 在预解析期被注册表拦截并换成本地品牌标
+    // （icon 字段即品牌路径，见 favicon-server-preresolve 金标）；客户端守卫
+    // 对未预解析的裸 favicon 同口径拦截，改走同源代理，绝不直透 <img>。
     const qwen = resolveSiteThumbnail({
+      href: 'https://qianwen.aliyun.com',
+      title: '通义千问',
+      icon: '/brand-icons/qwen.svg',
+    })
+    expect(qwen).toEqual({ src: '/brand-icons/qwen.svg', kind: 'favicon' })
+
+    const qwenRaw = resolveSiteThumbnail({
       href: 'https://qianwen.aliyun.com',
       title: '通义千问',
       icon: 'https://qianwen.aliyun.com/favicon.ico',
     })
-    expect(qwen).toEqual({ src: '/brand-icons/qwen.svg', kind: 'favicon' })
+    expect(qwenRaw?.src.startsWith('/api/hub/assets/icon?url=')).toBe(true)
 
     const qwenNew = resolveSiteThumbnail({
       href: 'https://www.qianwen.com',
       title: '通义千问',
-      icon: 'https://www.qianwen.com/favicon.ico',
+      icon: '/brand-icons/qwen.svg',
     })
     expect(qwenNew).toEqual({ src: '/brand-icons/qwen.svg', kind: 'favicon' })
 
     const midjourney = resolveSiteThumbnail({
       href: 'https://midjourney.com',
       title: 'Midjourney',
-      icon: 'https://midjourney.com/favicon.ico',
+      icon: '/brand-icons/midjourney.png',
     })
     expect(midjourney).toEqual({ src: '/brand-icons/midjourney.png', kind: 'favicon' })
 

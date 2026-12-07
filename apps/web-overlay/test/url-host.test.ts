@@ -110,12 +110,12 @@ describe("parseSiteUrl：替代 startsWith('http') 三元嗅探", () => {
 
 describe("resolveSiteIcon：httpx:// 不再被误判为绝对 URL", () => {
   it("httpx:// 输入回落为空（默认渐变徽标），不走远端分支", async () => {
-    const { resolveSiteIcon } = await import("@/components/site-favicon");
+    const { resolveSiteIcon } = await import("@/lib/server/brand-icon-registry");
     expect(resolveSiteIcon("httpx://evil.com", "Evil")).toBe("");
   });
 
   it("正常 https 站仍解析", async () => {
-    const { resolveSiteIcon } = await import("@/components/site-favicon");
+    const { resolveSiteIcon } = await import("@/lib/server/brand-icon-registry");
     expect(resolveSiteIcon("https://github.com/foo/bar", "Foo")).toBe(
       "https://github.com/foo.png?size=64",
     );

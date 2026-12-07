@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { LOCAL_LOGO_MAP, resolveSiteIcon } from '../src/components/site-favicon'
+import { LOCAL_LOGO_MAP, resolveSiteIcon } from '../src/lib/server/brand-icon-registry'
 
 /**
  * 图标修复 U-389（2026-11-21；审计原编号 U-384，雷达 109 轮订正为 U-389，

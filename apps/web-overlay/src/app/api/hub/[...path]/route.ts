@@ -38,6 +38,7 @@ import {
   SsrfBlockedError,
 } from '@/lib/ssrf-guard'
 import { decideHubRequest } from '@/lib/hub-route-policy'
+import { resolveSiteIcon as resolveBrandSiteIcon } from '@/lib/server/brand-icon-registry'
 
 /**
  * /api/hub/* 代理：把请求转发到 NavHub 中枢。
@@ -125,6 +126,30 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
         { error: adminGate.error ?? '需要管理员身份', code: 'HUB_ROUTE_FORBIDDEN' },
         { status: adminGate.status ?? 403, headers: { 'cache-control': 'no-store' } },
       )
+    }
+  }
+
+  // §2.1 品牌图标 BFF 直出兜底：搜索/收藏/详情/相似/分类等 API 直喂表面不经过
+  // data-loader 预解析，SiteFavicon 会回退 /api/hub/assets/icon?url=&title=。
+  // 在网关放行后优先命中服务端 brand-icon-registry，直接 302 指向 /brand-icons/…
+  // 相对路径（防反代下漏内网 Host）或白名单 HTTPS 直链，零外网代理且无退化。
+  if (
+    method === 'GET' &&
+    cleanPath.length === 2 &&
+    cleanPath[0] === 'assets' &&
+    cleanPath[1] === 'icon'
+  ) {
+    const rawSiteUrl = url.searchParams.get('url') ?? undefined
+    const rawTitle = url.searchParams.get('title') ?? undefined
+    const resolved = resolveBrandSiteIcon(rawSiteUrl, rawTitle)
+    if (resolved && (resolved.startsWith('/') || resolved.startsWith('https://'))) {
+      return new NextResponse(null, {
+        status: 302,
+        headers: {
+          location: resolved,
+          'cache-control': 'public, max-age=86400, stale-while-revalidate=604800',
+        },
+      })
     }
   }
 

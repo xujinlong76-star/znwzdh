@@ -1,5 +1,6 @@
 import type { SiteConfig, SiteInfo } from '@/types/site'
 import type { NavigationData, NavigationDataRaw, NavigationItem, NavigationSubItem, NavigationSubItemRaw, VideoConfig } from '@/types/navigation'
+import { resolveLogoTile, resolveSiteIcon } from '@/lib/server/brand-icon-registry'
 
 /**
  * 处理单条站点原始数据：主题与链接打开方式只认白名单值，非法值回退默认值（system / _blank）。
@@ -87,6 +88,24 @@ export function processNavigationSubItem(item: NavigationSubItemRaw): Navigation
     // taxonomy），此前白名单裁掉它，首页 rich 卡片 #tag 芯片永远没数据。
     if (item.description !== undefined) processed.description = item.description
     if (item.icon !== undefined) processed.icon = item.icon
+    /**
+     * 图标服务端预解析（2026-12-07 §2.1）：品牌映射表与标题规则已下沉
+     * lib/server/brand-icon-registry，此处在数据装配期把 icon 解析为稳定
+     * 的 /brand-icons/… 路径（或站方自有直链/GitHub 头像）下发，客户端
+     * SiteFavicon 只做守卫校验与代理兜底，不再整表下发浏览器。
+     * 解析返回 ''（无品牌命中且自定义图标被守卫拦截）时保留原始 icon，
+     * 客户端守卫会同口径拦截并走 /api/hub/assets/icon 代理兜底，行为与
+     * 下沉前一致；useDefaultIcon 条目不解析（组件本就忽略 icon）。
+     * logoTile 同批预解析（缺省即无底块，客户端按 URL 兜底解析）。
+     * 守卫：test/favicon-server-preresolve.test.ts 逐条比对预解析结果与
+     * 注册表 resolveSiteIcon，字段裁剪/改名须同批更新该守卫。
+     */
+    if (item.useDefaultIcon !== true) {
+        const resolvedIcon = resolveSiteIcon(item.href, item.title, item.icon)
+        if (resolvedIcon) processed.icon = resolvedIcon
+        const logoTile = resolveLogoTile(item.href)
+        if (logoTile) processed.logoTile = logoTile
+    }
     if (item.tags !== undefined) processed.tags = item.tags
     /**
      * 透传巡检健康状态：此前白名单把它裁掉，速览弹窗的健康提示

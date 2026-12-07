@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import {
-  LOGO_TILE_CLASSES,
-  LOGO_TILE_MAP,
-  resolveLogoTile,
-  resolveSiteIcon,
-} from '../src/components/site-favicon'
+import { LOGO_TILE_MAP, resolveLogoTile, resolveSiteIcon } from '../src/lib/server/brand-icon-registry'
+import { LOGO_TILE_CLASSES } from '../src/components/site-favicon'
 
 /**
  * 深色底块统一处理回归（2026-11-17，进化轮）。

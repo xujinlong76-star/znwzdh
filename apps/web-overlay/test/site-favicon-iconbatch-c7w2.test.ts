@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { resolveLogoTile, resolveSiteIcon } from '../src/components/site-favicon'
+import { resolveLogoTile, resolveSiteIcon } from '../src/lib/server/brand-icon-registry'
 
 /**
  * 图标修复 C 类第 7 批补批 W2（2026-11-20，视频组 2）。

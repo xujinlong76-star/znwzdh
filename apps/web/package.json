@@ -18,7 +18,6 @@
   "//deployment": "部署形态已收敛到 Docker（docker/docker-compose.yml + Dockerfile.{api,web}）。Cloudflare Pages 相关的 cf:build / cf:deploy 与 wrangler 依赖已删除：仓库里没有可用的 wrangler.toml，脚本输出目录也与 next 产物互相矛盾，留着只会误导。",
   "dependencies": {
     "@dnd-kit/react": "0.5.3",
-    "@hello-pangea/dnd": "^18.0.1",
     "@hookform/resolvers": "^7.0.6",
     "@radix-ui/react-alert-dialog": "^1.1.2",
     "@radix-ui/react-avatar": "^1.1.1",

@@ -45,13 +45,7 @@ import {
   readDiyDragData,
 } from '@/components/diy/diy-drag-kit'
 import type { DragEndEvent } from '@dnd-kit/react'
-import { DiyRglGrid } from '@/components/diy/diy-rgl-grid'
-import {
-  GRID_COLS,
-  applyGridLayoutToWidgets,
-  planOrderMoves,
-  type GridItem,
-} from '@/lib/modular/grid-layout'
+import { DiyCssGrid } from '@/components/diy/diy-css-grid'
 import { DIY_EMPTY_COPY } from '@/lib/empty-states'
 import { readRaw, writeRaw } from '@/lib/browser-storage'
 
@@ -216,80 +210,6 @@ export function ModularCanvas() {
   // contentEditable，在那些框里按 Ctrl+Z 会误触画布撤销；且三处监听
   // 各自为政，一次按键会撤两步。handleUndo/handleRedo 留给按钮用。
 
-  /**
-   * RGL 网格布局提交（DRAG-2）：拖拽/缩放结束时一次写盘。
-   *
-   * 撤销只记一步的写法（W4 + W5）：
-   *  - 拖拽开始时 onDragStart 已 beginInteraction 压过一份拖拽前快照；
-   *  - 这里先做顺序移动、再做尺寸：顺序移动走 reorderWidgets(..., false)，
-   *    不再每步推一条中间态历史——一次拖拽带出多步 planOrderMoves（RGL 压实
-   *    顶开多个组件）时，撤销也只有一步（回到 beginInteraction 那份快照）；
-   *    尺寸走 resizeWidget(..., recordHistory=false) 不再推历史。
-   *    单步拖拽同样只有 beginInteraction 那一份快照，一步撤销回到拖拽前。
-   *  - 窄屏断点下 RGL 的 w 是断点相对值：只提交顺序，不写回尺寸。
-   *  - 注意：没有「整表 setWidgets」入口可用（use-modular-layout
-   *    只暴露单步 reorder/resize），所以不用全量替换。
-   */
-  const commitGridLayout = useCallback(
-    (layout: GridItem[], cols: number = GRID_COLS) => {
-      const next = applyGridLayoutToWidgets(widgets, layout, cols)
-      // 窄屏断点下 RGL 的 w/h 是断点相对值（2 列里的 2 ≠ 12 列里的 2），
-      // 只提交顺序，不写回尺寸，否则一次手机拖动会把组件永久缩成 2 列。
-      const sized =
-        cols === GRID_COLS
-          ? next
-          : next.map((w) => {
-              const prev = widgets.find((item) => item.id === w.id)
-              return prev ? { ...w, colSpan: prev.colSpan, rowSpan: prev.rowSpan } : w
-            })
-      // 小组件标题：自定义标题优先，其次注册表标题，最后用 id
-      const widgetTitle = (w: { id: string; type: string; customTitle?: string }) =>
-        w.customTitle || WIDGET_REGISTRY[w.type]?.title || w.id
-      // 先顺序、后尺寸（见上：第一次 reorder 推的快照就是拖拽前状态）。
-      const moves = planOrderMoves(
-        widgets.map((w) => w.id),
-        sized.map((w) => w.id),
-      )
-      for (const [from, to] of moves) reorderWidgets(from, to, false)
-      let resizedWidget: { id: string; type: string; customTitle?: string; colSpan: number; rowSpan: number } | null = null
-      for (const w of sized) {
-        const prev = widgets.find((item) => item.id === w.id)
-        if (prev && (prev.colSpan !== w.colSpan || prev.rowSpan !== w.rowSpan)) {
-          resizeWidget(w.id, w.colSpan, w.rowSpan, false)
-          resizedWidget ??= w
-        }
-      }
-      // 读屏播报：RGL 拖拽不走 dnd-kit，provider 的 live-region 报不到，
-      // 这里用画布已有的 showNotice（role=status）报一次；没变化不报。
-      if (moves.length > 0 || resizedWidget) {
-        const parts: string[] = []
-        if (moves.length > 0) {
-          // 第一个顺序发生变化的位置就是被搬动的组件落点
-          const movedIndex = sized.findIndex((w, i) => widgets[i]?.id !== w.id)
-          const moved = movedIndex >= 0 ? sized[movedIndex] : undefined
-          if (moved) {
-            parts.push(`已将「${widgetTitle(moved)}」移到第 ${movedIndex + 1} 个，共 ${sized.length} 个`)
-          }
-        }
-        if (resizedWidget) {
-          parts.push(`已将「${widgetTitle(resizedWidget)}」调整为 ${resizedWidget.colSpan} 列 × ${resizedWidget.rowSpan} 行`)
-        }
-        showNotice(parts.join('，'))
-      }
-    },
-    [widgets, resizeWidget, reorderWidgets, showNotice],
-  )
-
-  /** RGL 拖拽开始：压一份快照，整段拖拽 = 一步撤销（缩放同理，见下） */
-  const handleGridDragStart = useCallback(() => {
-    beginInteraction()
-  }, [beginInteraction])
-
-  /** RGL 缩放开始：压一份快照，整段缩放 = 一步撤销 */
-  const handleGridResizeStart = useCallback(() => {
-    beginInteraction()
-  }, [beginInteraction])
-
   /** 小组件 ↑/↓ 移位：单步 reorder（一次历史），用画布 notice 播报位置 */
   const handleShiftWidget = useCallback(
     (index: number, direction: 'up' | 'down') => {
@@ -307,9 +227,13 @@ export function ModularCanvas() {
   )
 
   /**
-   * dnd-kit 落点处理（触屏/键盘排序通道 + 调色板拖入）。
+   * dnd-kit 落点处理（指针/触屏/键盘排序通道 + 调色板拖入）。
    *
-   *  - widget → widget：单步 reorderWidgets（一次历史）；
+   *  - widget 排序：优先读 sortable 投影（initialIndex → index，
+   *    OptimisticSortingPlugin 已把被拖组件移到新槽位，target 往往
+   *    指向自身）；投影缺失时回落 target.index。单步 reorderWidgets
+   *    自带一步历史，整段拖拽一步撤销；落盘顺序与旧 RGL 路径的
+   *    (y,x) 折回同口径（金标见 test/modular-grid-drag-golden.test.ts）；
    *  - palette-widget → canvas-grid：调色板拖入，addWidget 落盘。
    *    调色板弹窗本身不在本次文件范围内：它只需把条目挂成
    *    useDraggable({ data: { kind: 'palette-widget', widgetType, title } })
@@ -320,16 +244,31 @@ export function ModularCanvas() {
       if (event.canceled) return
       const source = readDiyDragData(event.operation.source)
       const target = readDiyDragData(event.operation.target)
-      if (source?.kind === 'widget' && target?.kind === 'widget' && source.widgetId !== target.widgetId) {
-        reorderWidgets(source.index, target.index)
-        return
+      if (source?.kind === 'widget') {
+        const raw = event.operation.source as unknown as Record<string, unknown> | null
+        const projected =
+          raw && typeof raw.index === 'number' && typeof raw.initialIndex === 'number'
+            ? { from: raw.initialIndex, to: raw.index }
+            : null
+        const from = projected?.from ?? source.index
+        const to =
+          projected?.to ??
+          (target?.kind === 'widget' && target.widgetId !== source.widgetId ? target.index : null)
+        if (to !== null && to !== from && to >= 0 && to < widgets.length) {
+          reorderWidgets(from, to)
+          const widget = widgets[from]
+          const title = widget?.customTitle || (widget ? WIDGET_REGISTRY[widget.type]?.title : undefined) || source.title
+          showNotice(`已将「${title}」移到第 ${to + 1} 个，共 ${widgets.length} 个`)
+          return
+        }
+        if (to !== null) return
       }
       const targetKind = (event.operation.target?.data as { kind?: string } | undefined)?.kind
       if (source?.kind === 'palette-widget' && targetKind === 'canvas-grid') {
         addWidget(source.widgetType)
       }
     },
-    [reorderWidgets, addWidget],
+    [reorderWidgets, addWidget, widgets, showNotice],
   )
 
   // 创建新看板
@@ -780,22 +719,14 @@ export function ModularCanvas() {
             : ''
         }`}>
           {/*
-            * 外层 Bento 网格（DRAG-2）：CSS grid + HTML5 DnD + 手写触控长按
-            * 全部退役，改走 RGL v2（鼠标拖拽/缩放）+ dnd-kit sortable
-            * （触屏/键盘拖拽，手柄在卡片左上角）。
-            * RGL 只管外层定位；内层 DiySortableWidget 包着 ModularItem，
-            * 两套 transform 各管一层（见 diy-rgl-grid / diy-drag-kit）。
-            * ModularItem 的原生拖拽 props（draggable/onDragStart/
-            * onDragOver/onDragEnd）已从接口里删掉，画布不再传原生
-            * 拖拽处理函数，无需再用 preventDefault 中和。
+            * 外层网格（§4.2）：RGL 退役，CSS grid 按顺序流式放置，
+            * 拖拽全走 dnd-kit sortable（指针/触屏/键盘同一通道，
+            * 整卡可拖、交互元素与缩放手柄除外，见 diy-drag-kit）。
+            * 松手按索引移动提交顺序，一步撤销（reorderWidgets 自带历史）。
             */}
           <DiyDroppableZone id="canvas-grid" data={{ kind: 'canvas-grid' }}>
-              <DiyRglGrid
+              <DiyCssGrid
                 widgets={widgets}
-                isEditing={isEditing}
-                onDragStart={handleGridDragStart}
-                onResizeStart={handleGridResizeStart}
-                onCommitLayout={commitGridLayout}
                 renderItem={(widget, index) => (
                   <DiySortableWidget
                     data={{

@@ -50,7 +50,6 @@ const UNKNOWN = argv.filter((a) => a !== "--json" && a !== "--update");
 let BASELINE = [
   "apps/web-overlay/src/components/quick-access-tray.tsx",
   "apps/web-overlay/src/components/ui/search-input.tsx",
-  "apps/web-overlay/src/lib/lazy-dnd.tsx",
   "apps/web-overlay/src/lib/session.ts",
   "apps/web-overlay/src/lib/p2p-stream-loader.ts",
   "apps/web-overlay/src/lib/video-audio-stem-separator.ts",
@@ -112,7 +111,7 @@ let BASELINE = [
  *   delete —— 真死，可安全删除（删除时须同步 apps/web 镜像与 BASELINE 条目）
  *
  * 复核到的铁证（行内已注明）：
- *   - lazy-dnd.tsx          属于 A：`"@hello-pangea/dnd": "./src/lib/lazy-dnd.tsx"` 别名目标
+ *   - lazy-dnd.tsx          曾属于 A（pangea 别名目标），2026-12-07 §4.2 拖拽收敛到 @dnd-kit 后已删除
  *   - chart.tsx             属于 D：为修 CI tsc 存量错误刻意纳入 overlay 的 vendored 覆盖
  *   - session.ts            属于 D：为上游 vendored 文件保留的空模块（header 已注明）
  *   - speculative-prerender.tsx 曾属于 C（prerender-cleanup-guard.test.ts 读源码断言），
@@ -125,8 +124,6 @@ let BASELINE = [
  *     （最后一个注意与**活跃**的 lib/notification-badge.ts 区分：前者是组件、后者是工具）
  */
 let BASELINE_NOTES = {
-  "apps/web-overlay/src/lib/lazy-dnd.tsx":
-    "keep（A 别名目标）：package.json 把 @hello-pangea/dnd 指向本文件，构建期解析；另有 types/hello-pangea-dnd-deep.d.ts 与 test/lazy-dnd-guard.test.ts 依赖",
   "apps/web-overlay/src/registry/new-york/ui/chart.tsx":
     "keep（D vendored 覆盖）：为修 CI tsc 存量 recharts 类型错误刻意纳入 overlay（docs/UPGRADE-EXECUTION-2026-10-18.md 第五轮更正）；删除会被 vendored 重建覆盖回坏版本",
   "apps/web-overlay/src/lib/session.ts":

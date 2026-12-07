@@ -16,8 +16,11 @@ ci-passed (if: always())
 ├── check-web-overlay  overlay 与 apps/web 字节级一致
 ├── check-isr-live     ISR 运行级检查
 ├── test-e2e           Playwright 全量
+├── test-responsive-pr 响应式布局验收（PR 档）
 ├── docker-smoke       镜像构建与启动
-└── audit              依赖审计（高危）
+├── audit              依赖审计（高危）
+├── coverage           覆盖率门禁（W1 ratchet）
+└── mcp-http-smoke     MCP HTTP 生产入口冒烟
 ```
 
 评估脚本逐个读取 `needs.<job>.result`，**只有全部 `success` 才通过**（`skipped` / `cancelled` / `failure` 都算失败）。

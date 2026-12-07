@@ -18,6 +18,7 @@
  *   - check-numeric-env.mjs        Number(process.env.*) 未保护点棘轮（1 项基线）
  *   - check-web-config-parity.mjs 两份前端配置 sha256 一致（1-2）
  *   - check-csp-headers.mjs       CSP 双档位契约，无需 Docker（2-1）
+ *   - check-pr-test-evidence.mjs PR 正文含测试证据（F13；只在 PR 上下文判，本地跳过）
  *
  * 退出码：任一子门禁非 0 即 1；清单缺失/形状非法由子门禁给 2。
  */
@@ -46,6 +47,10 @@ const GATES = [
   // 2026-11-07 九维评审 2-1：本机无 Docker 也能验 CSP 的 enforce / report-only
   // 双档位契约；并入聚合器，verify 默认档项数不变。
   { name: "CSP 双档位契约", script: "scripts/check-csp-headers.mjs" },
+  // 2026-12-07 F13：PR 正文含测试证据（模板字段机读）。只在 PR 上下文判
+  // （GITHUB_EVENT_PATH 的 pull_request.body 或 NAVHUB_PR_BODY），本地与
+  // main 推送时跳过，不锁死合并。
+  { name: "PR 正文测试证据", script: "scripts/check-pr-test-evidence.mjs" },
 ];
 let failed = 0;
 for (const g of GATES) {

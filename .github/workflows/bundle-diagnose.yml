@@ -37,7 +37,14 @@ jobs:
         id: web-build
       - name: 首屏 chunk 明细（/ 与 /vm/[mode]）
         if: ${{ steps.web-build.outcome == 'success' }}
-        run: node scripts/dump-bundle-chunks.mjs / "/vm/[mode]"
+        run: node scripts/dump-bundle-chunks.mjs / "/vm/[mode]" --copy-top "$RUNNER_TEMP/bundle-top-chunks"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ steps.web-build.outcome == 'success' }}
+        with:
+          name: bundle-top-chunks
+          path: ${{ runner.temp }}/bundle-top-chunks
+          if-no-files-found: error
+          retention-days: 7
       - name: 路由总账（--report）
         if: ${{ steps.web-build.outcome == 'success' }}
         run: node scripts/check-bundle-budget.mjs --report

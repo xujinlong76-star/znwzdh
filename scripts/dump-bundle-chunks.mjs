@@ -12,7 +12,7 @@
  * 用法：node scripts/dump-bundle-chunks.mjs [/] [/vm/[mode]] [--top N]
  *   不传路由时默认只量 / 与 /vm/[mode]。
  */
-import { readFileSync, existsSync, statSync } from 'node:fs'
+import { readFileSync, existsSync, statSync, mkdirSync, copyFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
@@ -30,6 +30,13 @@ const topIdx = args.indexOf('--top')
 if (topIdx >= 0) {
   topN = Number(args[topIdx + 1] ?? 25) || 25
   args.splice(topIdx, 2)
+}
+// --copy-top <dir>：把 / 的前 8 大路由 chunk 复制到该目录（供 CI 上传 artifact 后本地细查内容）
+let copyDir = null
+const copyIdx = args.indexOf('--copy-top')
+if (copyIdx >= 0) {
+  copyDir = args[copyIdx + 1]
+  args.splice(copyIdx, 2)
 }
 const wantedRoutes = args.length ? args : ['/', '/vm/[mode]']
 
@@ -130,6 +137,15 @@ for (const routeKey of Object.keys(manifest.pagesChunkGroupBootstrapParams ?? {}
     .filter((r) => !asyncChunks.has(r.file))
     .sort((a, b) => b.bytes - a.bytes)
   const total = rows.reduce((s, r) => s + r.bytes, 0)
+  // --copy-top：只对 / 做，把前 8 大路由 chunk 复制出来供本地细查
+  if (copyDir && url === '/') {
+    mkdirSync(copyDir, { recursive: true })
+    rows.filter((r) => !r.framework).slice(0, 8).forEach((r, i) => {
+      const name = `#${i + 1}_${r.bytes}B_${r.file.replace('static/chunks/', '')}`
+      copyFileSync(join(appDir, r.file), join(copyDir, name))
+      console.log(`[copy-top] ${name}`)
+    })
+  }
   const budget = budgets[url]
   console.log(`\n===== ${url}  total=${total} B (${kb(total)} KB)` +
     (budget ? `  budget=${budget} B (${kb(budget)} KB)  over=${total - budget} B` : '') +

@@ -15,30 +15,8 @@ import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
-import {
-  fetchAdminPlugins,
-  reviewPlugin,
-  undoPluginReject,
-  fetchPluginTelemetry,
-  fetchPluginFunnel,
-  fetchPluginGovernance,
-  fetchAdminPluginReviews,
-  moderatePluginReview,
-  deletePluginReview,
-  setPluginFeatured,
-  diffPluginManifestsApi,
-  fetchPluginVersions,
-  fetchPluginVersionDetail,
-  fetchOfficialSeedStatus,
-  syncOfficialSeedCatalog,
-  type HubPluginItem,
-  type HubPluginTelemetryMetrics,
-  type HubPluginFunnel,
-  type HubPluginGovernanceAlert,
-  type HubAdminPluginReview,
-  type HubSeedCatalogStatus,
-  type HubSeedSyncResult,
-} from '@/lib/navhub-api'
+import { fetchOfficialSeedStatus, syncOfficialSeedCatalog, type HubSeedCatalogStatus, type HubSeedSyncResult } from '@/lib/navhub-api/ecosystem';
+import { fetchAdminPlugins, reviewPlugin, undoPluginReject, fetchPluginTelemetry, fetchPluginFunnel, fetchPluginGovernance, fetchAdminPluginReviews, moderatePluginReview, deletePluginReview, setPluginFeatured, diffPluginManifestsApi, fetchPluginVersions, fetchPluginVersionDetail, type HubPluginItem, type HubPluginTelemetryMetrics, type HubPluginFunnel, type HubPluginGovernanceAlert, type HubAdminPluginReview } from '@/lib/navhub-api';
 import { pluginKindLabel } from '@/lib/plugins/plugin-manifest'
 import { pluginDetailHref } from '@/lib/plugins/detail-href'
 import { PluginDiffView } from '@/components/plugins/plugin-diff-view'

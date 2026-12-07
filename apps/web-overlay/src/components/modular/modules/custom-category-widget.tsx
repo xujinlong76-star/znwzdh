@@ -4,13 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Folder, ExternalLink, RefreshCw, TriangleAlert } from 'lucide-react'
 import Link from 'next/link'
 
-import {
-  fetchCategories,
-  fetchCategoryCounts,
-  searchSites,
-  type HubCategoryLite,
-  type HubSite,
-} from '@/lib/navhub-api'
+import { fetchCategories, fetchCategoryCounts, type HubCategoryLite } from '@/lib/navhub-api/catalog';
+import { searchSites } from '@/lib/navhub-api/search';
+import { type HubSite } from '@/lib/navhub-api';
 import { safeHref } from '@/lib/safe-url'
 import { categoryHref } from '@/lib/seo/category-url'
 import { SiteFavicon } from '@/components/site-favicon'

@@ -15,16 +15,8 @@ import dynamic from 'next/dynamic'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
-import {
-  fetchPluginDetail,
-  fetchPluginAudit,
-  starPlugin,
-  unstarPlugin,
-  createPluginShortLink,
-  trackPluginEvent,
-  type HubPluginItem,
-  type HubPluginAuditReport
-} from '@/lib/navhub-api'
+import { fetchPluginAudit, type HubPluginAuditReport } from '@/lib/navhub-api/ecosystem';
+import { fetchPluginDetail, starPlugin, unstarPlugin, createPluginShortLink, trackPluginEvent, type HubPluginItem } from '@/lib/navhub-api';
 import { pluginKindLabel, PLUGIN_MANIFEST_FILE_SUFFIX, checkPluginCompat, NAVHUB_APP_VERSION, resolvePluginDescription } from '@/lib/plugins/plugin-manifest'
 import { auditLevelToneClasses } from '@/lib/plugins/audit-report-view'
 import { resolveInstallAction } from '@/lib/plugins/install-state'

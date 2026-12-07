@@ -20,16 +20,9 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import {
-  generateAiPlugin,
-  publishPlugin,
-  submitPluginVersion,
-  preAuditPlugin,
-  autoFixPlugin,
-  checkPluginUrls,
-  type HubPluginItem,
-  type HubPluginAuditReport
-} from '@/lib/navhub-api'
+import { generateAiPlugin } from '@/lib/navhub-api/ai';
+import { type HubPluginAuditReport } from '@/lib/navhub-api/ecosystem';
+import { publishPlugin, submitPluginVersion, preAuditPlugin, autoFixPlugin, checkPluginUrls, type HubPluginItem } from '@/lib/navhub-api';
 import { AuditDimensionTile } from './audit-dimension-tile'
 import { type PluginKind, type PluginManifest } from '@/lib/plugins/plugin-manifest'
 import { pluginDetailHref } from '@/lib/plugins/detail-href'

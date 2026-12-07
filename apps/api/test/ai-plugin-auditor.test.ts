@@ -76,8 +76,6 @@ beforeAll(async () => {
     mode: "lite",
     sqlitePath: join(dir, "auditor.db"),
     auth: { enabled: false },
-    identitySecret: TEST_IDENTITY_SECRET,
-    identitySignatureStrict: false,
     embedding: { enabled: false },
     llm: {
       baseUrl: stubUrl,
@@ -784,6 +782,24 @@ describe("后端 P0 回归：图谱访问量与批量归类真兜底", () => {
 
 
 describe("后端 P0 回归：官方备份插件字段兼容", () => {
+  // 身份密钥只在本用例内临时开启：签名校验只在配了 identitySecret 时生效
+  //（server.ts preValidation hook）。密钥若放在共享 beforeAll，本文件原有的
+  // POST /api/plugins?anonId=… 用例会因无签名头而 401（#382 CI 实测：3 例
+  // expected 401 to be 201）。用完还原，后续用例不受影响。
+  // signIdentity 是 v1 恒定签名，严格模式只认 v2/v3，需开兼容窗口。
+  let prevSecret: string | null;
+  let prevStrict: boolean;
+  beforeAll(() => {
+    prevSecret = ctx.config.identitySecret;
+    prevStrict = ctx.config.identitySignatureStrict;
+    ctx.config.identitySecret = TEST_IDENTITY_SECRET;
+    ctx.config.identitySignatureStrict = false;
+  });
+  afterAll(() => {
+    ctx.config.identitySecret = prevSecret;
+    ctx.config.identitySignatureStrict = prevStrict;
+  });
+
   it("导入 pluginSlug 与空 slug 的官方导出形状，不因单条已删除插件数据整单失败", async () => {
     const identity = "github:backup-import-p0";
     const response = await app.inject({

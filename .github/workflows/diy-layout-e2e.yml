@@ -94,12 +94,12 @@ jobs:
         run: pnpm --filter navsphere build
         env:
           NODE_ENV: production
-          AUTH_SECRET: diy-e2e-ci-ephemeral-secret-0123456789abcdef
+          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
 
       - name: Run DIY Layout Playwright tests
         id: e2e
         env:
-          AUTH_SECRET: diy-e2e-ci-ephemeral-secret-0123456789abcdef
+          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
         run: |
           PHASE_FILTER="${{ inputs.phase || 'all' }}"
           GREP_ARGS=""

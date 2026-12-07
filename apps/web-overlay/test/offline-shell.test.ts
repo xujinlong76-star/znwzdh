@@ -16,6 +16,7 @@ import { describe, expect, it, afterEach } from "vitest";
 
 import {
   OFFLINE_SHELL_CACHE,
+  OFFLINE_STATIC_CACHE,
   OFFLINE_SHELL_ROUTES,
   OFFLINE_SNAPSHOT_SECTION_LIMIT,
   WATCH_LATER_LIMIT,
@@ -192,10 +193,17 @@ describe("clearOfflineShellData：一键清空的顺序与失败语义", () => {
     const res = await clearOfflineShellData({
       clearVideoCache: async () => { order.push("video"); },
       clearVisits: async () => { order.push("visits"); },
-      deleteShellCache: async (name) => { order.push("shell"); expect(name).toBe(OFFLINE_SHELL_CACHE); return true; },
+      // §5.3 双缓存：SHELL 步必须页面+静态都删，只删页面会让品牌图标残留冒充已清空
+      deleteShellCache: async (name) => { order.push("shell:" + name); return true; },
       reregisterServiceWorker: async () => { order.push("reregister"); },
     });
-    expect(order).toEqual(["video", "visits", "shell", "reregister"]);
+    expect(order).toEqual([
+      "video",
+      "visits",
+      "shell:" + OFFLINE_SHELL_CACHE,
+      "shell:" + OFFLINE_STATIC_CACHE,
+      "reregister",
+    ]);
     expect(res.ok).toBe(true);
   });
 
@@ -207,7 +215,8 @@ describe("clearOfflineShellData：一键清空的顺序与失败语义", () => {
       deleteShellCache: async () => { called.push("shell"); return true; },
       reregisterServiceWorker: async () => { called.push("reregister"); },
     });
-    expect(called).toEqual(["visits", "shell", "reregister"]);
+    // §5.3 双缓存：shell 步删两次（页面+静态），失败不阻断的语义不变
+    expect(called).toEqual(["visits", "shell", "shell", "reregister"]);
     expect(res.ok).toBe(false);
     expect(res.videoCache.ok).toBe(false);
     expect(res.videoCache.error).toContain("IDB 挂了");

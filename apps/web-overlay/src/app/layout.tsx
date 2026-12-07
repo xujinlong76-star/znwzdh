@@ -226,6 +226,7 @@ export default async function RootLayout({
                   return m.indexOf('Could not establish connection') !== -1 ||
                          m.indexOf('Receiving end does not exist') !== -1 ||
                          m.indexOf('message channel closed') !== -1 ||
+                         m.indexOf('message port closed') !== -1 ||
                          m.indexOf('Extension context invalidated') !== -1;
                 }
                 window.addEventListener('unhandledrejection', function(e) {

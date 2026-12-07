@@ -34,6 +34,22 @@ const ThemeTryoutRibbon = dynamic(
   { ssr: false },
 )
 
+// 跨标签页 DIY 布局合并播报与轨迹预测预取都只在水合后才有意义（订阅
+// layout-sync 事件 / 监听指针轨迹与场景切换事件）：动态挂载，首屏零字节。
+// 历史教训：这两项曾只挂在零引用的 src/app/providers.tsx 死文件里，生产
+// 从未生效（scene-switched 事件只发不收）；真实挂载点就是本文件。
+const LayoutSyncAnnouncer = dynamic(
+  () => import('@/components/diy/layout-sync-announcer').then((mod) => mod.LayoutSyncAnnouncer),
+  { ssr: false },
+)
+const PredictivePrefetchProvider = dynamic(
+  () =>
+    import('@/components/predictive-prefetch-provider').then(
+      (mod) => mod.PredictivePrefetchProvider,
+    ),
+  { ssr: false },
+)
+
 /**
  * 全站提供者总装：SWR、提示、密度、主题等上下文只挂一次。
  * @param children 子树
@@ -74,6 +90,10 @@ export function Providers({
         <DensityProvider>
             {/* 全局 Ctrl/Cmd+Z 监听（全站只挂一次，动态加载） */}
             <GlobalUndoRuntime />
+            {/* 轨迹预测预取 + 场景切换空闲预取：只订阅事件不渲染内容，
+                以叶子形式挂载（ssr:false 组件包裹 children 会让子树失去 SSR，
+                故不包裹、传空 children） */}
+            <PredictivePrefetchProvider>{null}</PredictivePrefetchProvider>
             {/* 动态流光毛玻璃画布背景 */}
             <FluidGlassCanvas />
             <VideoPlayerProvider>
@@ -90,8 +110,13 @@ export function Providers({
             <GlobalSpotlightGateway siteLinkTarget={site.linkTarget} />
             {/* 首屏瘦身：全局悬浮搜索键已移除（深链内页搜索入口由顶栏与 ⌘K 覆盖；
                 回顶见命令面板「回到页面顶部」）。 */}
+            {/* 跨标签页 DIY 布局合并播报：订阅合并摘要弹 toast + aria-live 播报；
+                不挂它，合并事件只发不收（Radix <Toaster /> 在 layout.tsx 渲染） */}
+            <LayoutSyncAnnouncer />
             {/* 插件市场（components/plugins/** 与市场/后台页）使用 sonner 通知通道 */}
-            <SonnerToaster richColors position="top-center" />
+            {/* 批 F B12：closeButton 让每条 toast 都有键盘可达的关闭按钮（缺省
+                Sonner toast 只能等自动消失或点 action，键盘用户关不掉） */}
+            <SonnerToaster richColors position="top-center" closeButton />
         </DensityProvider>
       </SWRConfig>
     </SiteContext.Provider>

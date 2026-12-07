@@ -2,7 +2,7 @@ import type { OutboxMutation, SyncConflictItem } from './favorites-sync'
 import { compactOutbox, OUTBOX_MAX_ITEMS, OUTBOX_STORE } from './favorites-sync'
 
 /**
- * 收藏同步 Outbox 的持久化层（2026-11-21）。
+ * 收藏同步 Outbox 的持久化层（2026-11-21；2026-12-07 §4.1 原子化）。
  *
  * ## 为什么 Outbox 要单独落在 IndexedDB
  *
@@ -20,10 +20,28 @@ import { compactOutbox, OUTBOX_MAX_ITEMS, OUTBOX_STORE } from './favorites-sync'
  * `appendMutation` 成功返回即代表"本机已存"——调用方不等待云端。
  * 即使 IndexedDB 不可用退回内存，本次会话内同步仍能继续；
  * 页面重开后内存队列丢失属可接受降级（收藏本体没丢）。
+ *
+ * ## 原子化（v2，2026-12-07）
+ *
+ * v1 实现每次操作新开连接，`appendMutation` 跨三个事务完成
+ * 「getAll 全表扫查同条目 → delete 旧 → put 新」：两个并发追加会
+ * 各自读到同一份旧快照、各写一条同 itemId 记录——合并字段在存储层
+ * 丢失，且同步后按 mutationId 删除只删压缩胜者，败者会「复活」
+ * 成待同步项。v2 改为：
+ *
+ * - `by_itemId` 唯一索引：同条目在存储层至多一条，由数据库强制；
+ * - 模块级单例连接（versionchange/close 自愈重开），不再反复开关；
+ * - `appendMutation` 单个 readwrite 事务内「索引查旧 → 合并 → 删旧
+ *   put 新」，读写事务按创建序串行，并发追加后到者必然看到先到者
+ *   的合并结果；
+ * - v1→v2 升级先在 versionchange 事务内合并存量重复条目，再建
+ *   唯一索引，存量记录不丢。
  */
 
 const DB_NAME = 'navhub_favorites_sync_v1'
+const DB_VERSION = 2
 const META_STORE = 'sync_meta'
+const BY_ITEM_ID_INDEX = 'by_itemId'
 const LS_FALLBACK_KEY = 'navhub.favorites.outbox.v1'
 const LS_CONFLICT_KEY = 'navhub.favorites.conflicts.v1'
 
@@ -48,50 +66,186 @@ function getLocalStorage(): Storage | null {
   return null
 }
 
-// 打开同步发件箱数据库（建库时创建发件箱与元数据两个对象仓库），不可用时抛错
+/* ==========================================================================
+ * 单例连接
+ * ========================================================================== */
+
+let dbPromise: Promise<IDBDatabase> | null = null
+let currentDb: IDBDatabase | null = null
+
+// 连接失效时清掉单例缓存，下一次操作重新打开（自愈）
+function resetConnection(db?: IDBDatabase): void {
+  if (db && currentDb && db !== currentDb) return
+  currentDb = null
+  dbPromise = null
+}
+
+// 打开同步发件箱数据库（v2：发件箱带 by_itemId 唯一索引 + 元数据仓库），不可用时抛错
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const idb = getIndexedDB()
     if (!idb) return reject(new Error('IndexedDB unavailable'))
-    const request = idb.open(DB_NAME, 1)
+    const request = idb.open(DB_NAME, DB_VERSION)
     request.onupgradeneeded = () => {
       const db = request.result
+      const tx = request.transaction
       if (!db.objectStoreNames.contains(OUTBOX_STORE)) {
-        db.createObjectStore(OUTBOX_STORE, { keyPath: 'mutationId' })
+        const store = db.createObjectStore(OUTBOX_STORE, { keyPath: 'mutationId' })
+        store.createIndex(BY_ITEM_ID_INDEX, 'itemId', { unique: true })
+      } else if (tx) {
+        const store = tx.objectStore(OUTBOX_STORE)
+        if (!store.indexNames.contains(BY_ITEM_ID_INDEX)) {
+          dedupeThenCreateIndex(store)
+        }
       }
       if (!db.objectStoreNames.contains(META_STORE)) {
         db.createObjectStore(META_STORE, { keyPath: 'key' })
       }
     }
-    request.onsuccess = () => resolve(request.result)
+    request.onsuccess = () => {
+      const db = request.result
+      // 其它标签页升级版本时主动让路并清缓存，下一次操作以新版本重开
+      db.onversionchange = () => {
+        try {
+          db.close()
+        } catch {
+          /* 已关闭 */
+        }
+        resetConnection(db)
+      }
+      // UA 异常关闭连接时清缓存自愈
+      db.onclose = () => resetConnection(db)
+      resolve(db)
+    }
     request.onerror = () => reject(request.error)
+    // onblocked 不拒绝：持有旧连接的标签页关闭后 open 会自动继续
   })
 }
 
-function withStore<T>(
+/**
+ * v1→v2 升级：先合并存量重复条目，再建唯一索引。
+ *
+ * v1 的三事务追加可能留下同 itemId 多条记录，直接建唯一索引会
+ * 让整个升级事务中止（用户数据打不开）。这里在 versionchange
+ * 事务内用 compactOutbox 的合并口径（最早 baseRevision、字段并集、
+ * 最大 retryCount）收敛重复条目，删败者、写回合并结果，全部
+ * 请求完成后再 createIndex——全程同一事务，要么全成要么全回滚。
+ */
+function dedupeThenCreateIndex(store: IDBObjectStore): void {
+  const getAllReq = store.getAll()
+  getAllReq.onsuccess = () => {
+    const all = (getAllReq.result ?? []) as OutboxMutation[]
+    const compacted = compactOutbox(all)
+    const winnerIds = new Set(compacted.map((m) => m.mutationId))
+    const byId = new Map(all.map((m) => [m.mutationId, m]))
+    let pending = 0
+    const maybeCreateIndex = () => {
+      if (pending === 0) store.createIndex(BY_ITEM_ID_INDEX, 'itemId', { unique: true })
+    }
+    const track = (req: IDBRequest) => {
+      pending += 1
+      req.onsuccess = () => {
+        pending -= 1
+        maybeCreateIndex()
+      }
+      // 请求失败时升级事务会中止并回滚，open 报错后走降级链
+    }
+    for (const m of all) {
+      if (!winnerIds.has(m.mutationId)) track(store.delete(m.mutationId))
+    }
+    for (const winner of compacted) {
+      const orig = byId.get(winner.mutationId)
+      const changed =
+        !orig ||
+        orig.baseRevision !== winner.baseRevision ||
+        orig.retryCount !== winner.retryCount ||
+        orig.changedFields.length !== winner.changedFields.length ||
+        orig.changedFields.some((f, i) => f !== winner.changedFields[i])
+      if (changed) track(store.put(winner))
+    }
+    maybeCreateIndex()
+  }
+}
+
+// 取单例连接：并发调用共享同一次 open，打开失败不缓存（下次可重试）
+function getDB(): Promise<IDBDatabase> {
+  if (dbPromise) return dbPromise
+  dbPromise = openDB()
+    .then((db) => {
+      currentDb = db
+      return db
+    })
+    .catch((err) => {
+      dbPromise = null
+      throw err
+    })
+  return dbPromise
+}
+
+// 判断错误是否为连接已关闭（单例缓存过期，需要重开）
+function isClosedConnectionError(err: unknown): boolean {
+  return (err as { name?: string } | null)?.name === 'InvalidStateError'
+}
+
+/**
+ * 在单例连接上执行一次操作；连接已被关闭（versionchange/UA 关闭后
+ * 缓存未及时清掉的竞态窗口）时清缓存重开重试一次。
+ */
+async function withDB<T>(fn: (db: IDBDatabase) => Promise<T>): Promise<T> {
+  const db = await getDB()
+  try {
+    return await fn(db)
+  } catch (err) {
+    if (!isClosedConnectionError(err)) throw err
+    resetConnection(db)
+    const reopened = await getDB()
+    return fn(reopened)
+  }
+}
+
+// 事务完成承诺：写操作必须等事务提交才算落盘（请求成功 ≠ 事务提交）
+function txDone(tx: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+    tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'))
+  })
+}
+
+// 单请求事务：读一个键或写一个键，等事务提交后返回结果
+async function singleRequest<T>(
   db: IDBDatabase,
   store: string,
   mode: IDBTransactionMode,
   fn: (s: IDBObjectStore) => IDBRequest<T>,
 ): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(store, mode)
-    const req = fn(transaction.objectStore(store))
+  const tx = db.transaction(store, mode)
+  const done = txDone(tx)
+  const req = fn(tx.objectStore(store))
+  const result = await new Promise<T>((resolve, reject) => {
     req.onsuccess = () => resolve(req.result)
     req.onerror = () => reject(req.error)
   })
+  await done
+  return result
 }
 
 /* ==========================================================================
  * 读：整队列
  * ========================================================================== */
 
-/** 读取全部待同步变更（已按 itemId 压缩，同条目多次编辑只留一条） */
+/**
+ * 读取全部待同步变更（已按 itemId 压缩，同条目多次编辑只留一条）。
+ *
+ * 全量读是消费语义本身（引擎要拿到整队列排批推送），不是查重扫描；
+ * v2 后存储层已由唯一索引保证一条目一条记录，compactOutbox 只作
+ * 降级层与存量数据的保险。
+ */
 export async function readOutbox(): Promise<OutboxMutation[]> {
   try {
-    const db = await openDB()
-    const all = await withStore<OutboxMutation[]>(db, OUTBOX_STORE, 'readonly', (store) => store.getAll())
-    db.close()
+    const all = await withDB((db) =>
+      singleRequest<OutboxMutation[]>(db, OUTBOX_STORE, 'readonly', (store) => store.getAll()),
+    )
     return compactOutbox(all ?? [])
   } catch {
     /* 降级：localStorage → 内存 */
@@ -112,31 +266,43 @@ export async function readOutbox(): Promise<OutboxMutation[]> {
  * 写：追加一条变更（本机写入即成功）
  * ========================================================================== */
 
+// 合并同条目的新旧变更：保留最早 baseRevision、字段并集、最大 retryCount
+function mergeMutation(prev: OutboxMutation, next: OutboxMutation): OutboxMutation {
+  return {
+    ...next,
+    baseRevision: Math.min(prev.baseRevision, next.baseRevision),
+    changedFields: [...new Set([...prev.changedFields, ...next.changedFields])],
+    retryCount: Math.max(prev.retryCount, next.retryCount),
+  }
+}
+
 /**
  * 追加一条 Outbox 变更。
  *
  * **返回即代表本机已存**——调用方不要 await 云端。
  * 若同一 itemId 已有更早的变更，保留最早的 baseRevision（乐观锁基线）。
+ *
+ * IndexedDB 路径在单个 readwrite 事务内完成「索引查旧 → 合并 →
+ * 删旧写新」：读写事务按创建序串行执行，并发追加的后到者查到的
+ * 必然是先到者合并后的记录，不存在跨事务覆盖窗口。
  */
 export async function appendMutation(mutation: OutboxMutation): Promise<void> {
   try {
-    const db = await openDB()
-    // 先查同 itemId 的既有记录，合并 baseRevision
-    const existing = await withStore<OutboxMutation[]>(db, OUTBOX_STORE, 'readonly', (store) => store.getAll())
-    const prev = (existing ?? []).find((m) => m.itemId === mutation.itemId)
-    const merged: OutboxMutation = prev
-      ? {
-          ...mutation,
-          baseRevision: Math.min(prev.baseRevision, mutation.baseRevision),
-          changedFields: [...new Set([...prev.changedFields, ...mutation.changedFields])],
+    await withDB(async (db) => {
+      const tx = db.transaction(OUTBOX_STORE, 'readwrite')
+      const done = txDone(tx)
+      const store = tx.objectStore(OUTBOX_STORE)
+      const getReq = store.index(BY_ITEM_ID_INDEX).get(mutation.itemId)
+      getReq.onsuccess = () => {
+        const prev = getReq.result as OutboxMutation | undefined
+        const merged = prev ? mergeMutation(prev, mutation) : mutation
+        if (prev && prev.mutationId !== merged.mutationId) {
+          store.delete(prev.mutationId)
         }
-      : mutation
-    // 先删同 itemId 的旧记录，避免队列里堆多条
-    if (prev) {
-      await withStore(db, OUTBOX_STORE, 'readwrite', (store) => store.delete(prev.mutationId))
-    }
-    await withStore(db, OUTBOX_STORE, 'readwrite', (store) => store.put(merged))
-    db.close()
+        store.put(merged)
+      }
+      await done
+    })
     return
   } catch {
     /* 降级 */
@@ -148,12 +314,7 @@ export async function appendMutation(mutation: OutboxMutation): Promise<void> {
       const list = raw ? (JSON.parse(raw) as OutboxMutation[]) : []
       const prevIdx = list.findIndex((m) => m.itemId === mutation.itemId)
       if (prevIdx >= 0) {
-        const prev = list[prevIdx]
-        list[prevIdx] = {
-          ...mutation,
-          baseRevision: Math.min(prev.baseRevision, mutation.baseRevision),
-          changedFields: [...new Set([...prev.changedFields, ...mutation.changedFields])],
-        }
+        list[prevIdx] = mergeMutation(list[prevIdx], mutation)
       } else {
         list.push(mutation)
       }
@@ -166,16 +327,18 @@ export async function appendMutation(mutation: OutboxMutation): Promise<void> {
   memoryOutbox = compactOutbox([...memoryOutbox, mutation])
 }
 
-/** 移除已成功同步的变更（按 mutationId） */
+/** 移除已成功同步的变更（按 mutationId，单事务批量删除） */
 export async function removeMutations(mutationIds: readonly string[]): Promise<void> {
   if (mutationIds.length === 0) return
   const ids = new Set(mutationIds)
   try {
-    const db = await openDB()
-    for (const id of ids) {
-      await withStore(db, OUTBOX_STORE, 'readwrite', (store) => store.delete(id))
-    }
-    db.close()
+    await withDB(async (db) => {
+      const tx = db.transaction(OUTBOX_STORE, 'readwrite')
+      const done = txDone(tx)
+      const store = tx.objectStore(OUTBOX_STORE)
+      for (const id of ids) store.delete(id)
+      await done
+    })
     return
   } catch {
     /* 降级 */
@@ -197,9 +360,7 @@ export async function removeMutations(mutationIds: readonly string[]): Promise<v
 /** 清空队列（仅在用户明确选择"放弃本机改动"时调用，绝不用于错误恢复） */
 export async function clearOutbox(): Promise<void> {
   try {
-    const db = await openDB()
-    await withStore(db, OUTBOX_STORE, 'readwrite', (store) => store.clear())
-    db.close()
+    await withDB((db) => singleRequest(db, OUTBOX_STORE, 'readwrite', (store) => store.clear()))
     return
   } catch {
     /* 降级 */
@@ -214,14 +375,14 @@ export async function clearOutbox(): Promise<void> {
 
 export async function readConflicts(): Promise<SyncConflictItem[]> {
   try {
-    const db = await openDB()
-    const row = await withStore<{ key: string; value: SyncConflictItem[] } | undefined>(
-      db,
-      META_STORE,
-      'readonly',
-      (store) => store.get('conflicts'),
+    const row = await withDB((db) =>
+      singleRequest<{ key: string; value: SyncConflictItem[] } | undefined>(
+        db,
+        META_STORE,
+        'readonly',
+        (store) => store.get('conflicts'),
+      ),
     )
-    db.close()
     return row?.value ?? []
   } catch {
     /* 降级 */
@@ -245,9 +406,9 @@ export async function readConflicts(): Promise<SyncConflictItem[]> {
 export async function writeConflicts(conflicts: readonly SyncConflictItem[]): Promise<void> {
   const value = [...conflicts]
   try {
-    const db = await openDB()
-    await withStore(db, META_STORE, 'readwrite', (store) => store.put({ key: 'conflicts', value }))
-    db.close()
+    await withDB((db) =>
+      singleRequest(db, META_STORE, 'readwrite', (store) => store.put({ key: 'conflicts', value })),
+    )
     return
   } catch {
     /* 降级 */
@@ -270,14 +431,14 @@ export async function writeConflicts(conflicts: readonly SyncConflictItem[]): Pr
 
 export async function readLastSyncedAt(): Promise<number | null> {
   try {
-    const db = await openDB()
-    const row = await withStore<{ key: string; value: number } | undefined>(
-      db,
-      META_STORE,
-      'readonly',
-      (store) => store.get('lastSyncedAt'),
+    const row = await withDB((db) =>
+      singleRequest<{ key: string; value: number } | undefined>(
+        db,
+        META_STORE,
+        'readonly',
+        (store) => store.get('lastSyncedAt'),
+      ),
     )
-    db.close()
     return row?.value ?? null
   } catch {
     /* 降级 */
@@ -292,9 +453,9 @@ export async function readLastSyncedAt(): Promise<number | null> {
 export async function writeLastSyncedAt(ms: number): Promise<void> {
   memoryLastSyncedAt = ms
   try {
-    const db = await openDB()
-    await withStore(db, META_STORE, 'readwrite', (store) => store.put({ key: 'lastSyncedAt', value: ms }))
-    db.close()
+    await withDB((db) =>
+      singleRequest(db, META_STORE, 'readwrite', (store) => store.put({ key: 'lastSyncedAt', value: ms })),
+    )
     return
   } catch {
     /* 降级到内存即可，时间戳丢失不影响正确性 */

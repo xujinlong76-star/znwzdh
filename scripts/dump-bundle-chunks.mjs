@@ -18,7 +18,9 @@ import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
-const appDir = join(repoRoot, 'apps', 'web')
+// 与 check-bundle-budget.mjs 同款：构建产物在 apps/web/<NEXT_DIST_DIR|.next> 下
+const distDir = process.env.NEXT_DIST_DIR ?? '.next'
+const appDir = join(repoRoot, 'apps', 'web', distDir)
 const toDisk = (f) => f.replace(/^\/_next\//, '')
 const kb = (n) => (n / 1024).toFixed(1)
 

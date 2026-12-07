@@ -171,6 +171,14 @@ async function enterDiyMode(page: Page) {
     await page.waitForTimeout(800);
   }
 
+  // 单分类聚焦态会收起顶部 NavigationToolbar，只保留 focused-category-bar。
+  // 先展开顶栏，否则 DIY toggle 不在 DOM 中；桌面与移动端均覆盖此入口状态。
+  const focusedToolsToggle = page.getByTestId('focused-tools-dropdown-toggle');
+  if (await focusedToolsToggle.isVisible().catch(() => false)) {
+    await focusedToolsToggle.click();
+    await page.getByTestId('diy-toggle-btn').first().waitFor({ state: 'visible', timeout: 10_000 });
+  }
+
   const toggleBtn = page.getByTestId('diy-toggle-btn').first();
   const startBtn = page.getByRole('button', { name: '开启 DIY', exact: true });
   // 冷启动/负载下首击可能被水合吞掉（本地与 CI 实证工具栏恒不出现）：

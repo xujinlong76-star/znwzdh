@@ -360,6 +360,10 @@ export function pickResponseHeaders(upstream: Headers): Record<string, string> {
 //      浏览器对 POST/PUT/PATCH/DELETE 一律发 Origin，跨站表单同样会发，
 //      所以「存在即校验」就能挡住经典 CSRF；`Origin: null`（沙箱 iframe 等
 //      序列化出的 null 源）不在允许集里，同样拒绝。
+//      回环等价：Next.js 会把回环 hostname（127.0.0.1 / ::1 / localhost）统一
+//      改写成 `localhost`，故 `new URL(request.url).origin` 在本地恒为 localhost，
+//      而浏览器按真实源发 Origin——比对前把回环 hostname 统一归一化（见
+//      `normalizeLoopbackOrigin`），端口仍参与比对。
 //   3. `Origin` 缺失但 `Referer` 存在 → 按 Referer 的源做同一校验。
 //   4. 两者都缺失 → 放行。非浏览器客户端（curl、服务端调用、旧客户端）不发
 //      Origin；把这类请求一律拒绝会打断合法的服务端调用。残余风险是「浏览器
@@ -435,6 +439,30 @@ function parseOriginHeader(value: string): string | null {
   }
 }
 
+/**
+ * 回环源归一化（F48-1 decision-batch 403 根因，2026-12-07 实证）：
+ * Next.js 的 NextURL 会把回环 hostname（127.0.0.1 / ::1 / localhost，见
+ * next/dist/server/web/next-url.js 的 REGEX_LOCALHOST_HOSTNAME）统一改写成
+ * `localhost`，因此路由里 `new URL(request.url).origin` 在本地/E2E 下恒为
+ * `http://localhost:3000`；而浏览器按真实源发 Origin（E2E 下是
+ * `http://127.0.0.1:3000`），字符串比对恒失败，匿名 POST 全被 403。
+ * 比对前把回环 hostname 统一成 localhost（端口保留：不同端口仍是不同源）。
+ * 安全口径不变：回环源只能由本机浏览器发出，远程站点伪造不了回环 Origin
+ * （浏览器按真实源填写）；非回环的跨站源仍一律拒绝，与中枢 R31 的回环
+ * 放行口径一致。
+ */
+export function normalizeLoopbackOrigin(origin: string): string {
+  const LOOPBACK_HOSTNAME =
+    /^(?:127(?:\.(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)){3}|\[::1\]|localhost)$/i
+  try {
+    const url = new URL(origin)
+    if (LOOPBACK_HOSTNAME.test(url.hostname)) url.hostname = 'localhost'
+    return url.origin
+  } catch {
+    return origin
+  }
+}
+
 /** 写请求的 Origin/Referer 集中校验（纯函数，见本节文件头注释的判定规则）。 */
 export function checkWriteOrigin(input: WriteOriginCheckInput): WriteOriginCheckResult {
   const secFetchSite = (input.secFetchSite ?? '').trim().toLowerCase()
@@ -442,11 +470,13 @@ export function checkWriteOrigin(input: WriteOriginCheckInput): WriteOriginCheck
     return { allowed: false, reason: 'Sec-Fetch-Site: cross-site' }
   }
 
-  const allowed = new Set([input.requestOrigin, ...(input.trustedOrigins ?? [])])
+  const allowed = new Set(
+    [input.requestOrigin, ...(input.trustedOrigins ?? [])].map(normalizeLoopbackOrigin),
+  )
 
   if (input.origin !== null && input.origin !== '') {
     const origin = parseOriginHeader(input.origin)
-    if (origin === null || !allowed.has(origin)) {
+    if (origin === null || !allowed.has(normalizeLoopbackOrigin(origin))) {
       return { allowed: false, reason: `Origin 不在可信源内: ${origin ?? '非法 Origin'}` }
     }
     return { allowed: true, reason: 'Origin 与请求源一致' }
@@ -454,7 +484,7 @@ export function checkWriteOrigin(input: WriteOriginCheckInput): WriteOriginCheck
 
   if (input.referer !== null && input.referer !== '') {
     const refererOrigin = parseOriginHeader(input.referer)
-    if (refererOrigin === null || !allowed.has(refererOrigin)) {
+    if (refererOrigin === null || !allowed.has(normalizeLoopbackOrigin(refererOrigin))) {
       return { allowed: false, reason: `Referer 不在可信源内: ${refererOrigin ?? '非法 Referer'}` }
     }
     return { allowed: true, reason: 'Referer 与请求源一致' }

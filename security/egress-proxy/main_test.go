@@ -33,11 +33,14 @@ func TestIsPublicIP(t *testing.T) {
 		{"10.0.0.1", false},
 		{"169.254.169.254", false},
 		{"192.0.2.1", false},
+		{"192.88.99.1", false},
+		{"198.18.0.1", false},
 		{"100.64.0.1", false},
 		{"::1", false},
 		{"fc00::1", false},
 		{"fe80::1", false},
 		{"2001:db8::1", false},
+		{"2001:20::1", false},
 		{"64:ff9b::808:808", false},
 		{"64:ff9b:1::1", false},
 		{"::ffff:127.0.0.1", false},
@@ -146,5 +149,16 @@ func TestHTTPProxyDialsValidatedIPNotHostname(t *testing.T) {
 	}
 	if dialAddress != "8.8.8.8:80" {
 		t.Fatalf("dialed %q, want pinned IP 8.8.8.8:80", dialAddress)
+	}
+}
+
+func TestListenAddrDefaultsToLoopback(t *testing.T) {
+	t.Setenv("LISTEN_ADDR", "")
+	if got := listenAddr(); got != "127.0.0.1:3128" {
+		t.Fatalf("listenAddr() = %q, want loopback default 127.0.0.1:3128", got)
+	}
+	t.Setenv("LISTEN_ADDR", "  127.0.0.1:4000  ")
+	if got := listenAddr(); got != "127.0.0.1:4000" {
+		t.Fatalf("listenAddr() = %q, want explicit override 127.0.0.1:4000", got)
 	}
 }

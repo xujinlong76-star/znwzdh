@@ -1,3 +1,10 @@
+// Pinned egress proxy for Chromium (prototype, Draft PR #503).
+//
+// Only public targets, port 443 (CONNECT) or 80 (plain HTTP). DNS answers are
+// validated before dialing and the dial always uses the validated IP, so a
+// rebinding answer cannot redirect the connection. Defaults are loopback-only
+// (LISTEN_ADDR override is explicit); upstream responses are capped at 32 MiB
+// and CONNECT tunnels get a 30-minute absolute lifetime.
 package main
 
 import (
@@ -17,13 +24,21 @@ import (
 	"time"
 )
 
+// maxUpstreamResponseBytes caps a plain-HTTP upstream body (SEC-26/SSRF-25):
+// the proxy truncates past this point instead of streaming unbounded bytes.
+const maxUpstreamResponseBytes = 32 << 20
+
+// maxTunnelLifetime bounds a CONNECT tunnel: a stalled peer cannot hold a
+// connection (and its file descriptors) forever.
+const maxTunnelLifetime = 30 * time.Minute
+
 type Resolver interface {
 	LookupNetIP(context.Context, string, string) ([]netip.Addr, error)
 }
 
 type Proxy struct {
-	resolver   Resolver
-	dialer     net.Dialer
+	resolver    Resolver
+	dialer      net.Dialer
 	dialContext func(context.Context, string, string) (net.Conn, error)
 }
 
@@ -72,8 +87,9 @@ func isPublicIP(ip netip.Addr) bool {
 	// IANA special-purpose/documentation/benchmark ranges are not valid targets.
 	blocked := []string{
 		"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24",
-		"198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/4",
-		"240.0.0.0/4", "2001:db8::/32", "2001::/23", "2002::/16", "64:ff9b::/96", "64:ff9b:1::/48",
+		"192.88.99.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24",
+		"224.0.0.0/4", "240.0.0.0/4", "2001:db8::/32", "2001::/23", "2001:20::/28",
+		"2002::/16", "64:ff9b::/96", "64:ff9b:1::/48",
 	}
 	for _, cidr := range blocked {
 		if prefix, err := netip.ParsePrefix(cidr); err == nil && prefix.Contains(ip) {
@@ -100,6 +116,9 @@ func splitTarget(authority, defaultPort string) (string, string, error) {
 }
 
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// Request log: method + target host only. Never the path, query, or any
+	// credential (absolute-form userinfo is rejected below before use).
+	log.Printf("%s %s", r.Method, r.Host)
 	if r.Method == http.MethodConnect {
 		p.serveConnect(w, r)
 		return
@@ -153,6 +172,9 @@ func (c *bufferedConn) Read(p []byte) (int, error) {
 }
 
 func tunnel(client, upstream net.Conn) {
+	deadline := time.Now().Add(maxTunnelLifetime)
+	_ = client.SetDeadline(deadline)
+	_ = upstream.SetDeadline(deadline)
 	var once sync.Once
 	closeBoth := func() { once.Do(func() { _ = client.Close(); _ = upstream.Close() }) }
 	done := make(chan struct{}, 2)
@@ -206,7 +228,13 @@ func (p *Proxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.WriteHeader(response.StatusCode)
-	_, _ = io.Copy(w, response.Body)
+	// Bounded body: stream at most maxUpstreamResponseBytes+1 bytes, then stop.
+	// The status line is already sent, so over-limit can only be truncated,
+	// never retracted — the cap still bounds bandwidth and downstream buffering.
+	n, _ := io.CopyN(w, response.Body, maxUpstreamResponseBytes+1)
+	if n > maxUpstreamResponseBytes {
+		log.Printf("upstream response from %s exceeded %d bytes, truncated", host, maxUpstreamResponseBytes)
+	}
 }
 
 func removeHopHeaders(header http.Header) {
@@ -215,11 +243,18 @@ func removeHopHeaders(header http.Header) {
 	}
 }
 
-func main() {
-	addr := ":3128"
+// listenAddr returns the bind address: explicit LISTEN_ADDR wins, otherwise
+// loopback-only. The proxy must never listen on all interfaces by default —
+// it is a privileged egress path, not a public service.
+func listenAddr() string {
 	if v := strings.TrimSpace(getenv("LISTEN_ADDR")); v != "" {
-		addr = v
+		return v
 	}
+	return "127.0.0.1:3128"
+}
+
+func main() {
+	addr := listenAddr()
 	proxy := NewProxy(net.DefaultResolver)
 	server := &http.Server{Addr: addr, Handler: proxy, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 << 10}
 	log.Printf("egress proxy listening on %s", addr)

@@ -35,6 +35,9 @@ func TestIsPublicIP(t *testing.T) {
 		{"fc00::1", false},
 		{"fe80::1", false},
 		{"2001:db8::1", false},
+		{"64:ff9b::808:808", false},
+		{"64:ff9b:1::1", false},
+		{"::ffff:127.0.0.1", false},
 		{"2606:4700:4700::1111", true},
 	}
 	for _, tc := range cases {
@@ -97,5 +100,18 @@ func TestSplitTarget(t *testing.T) {
 	host, port, err = splitTarget(net.JoinHostPort("2001:4860:4860::8888", "443"), "443")
 	if err != nil || host != "2001:4860:4860::8888" || port != "443" {
 		t.Fatalf("unexpected IPv6 target parse: %q %q %v", host, port, err)
+	}
+}
+
+func TestHTTPProxyRejectsMixedDNSAnswer(t *testing.T) {
+	proxy := NewProxy(fakeResolver{ips: []netip.Addr{
+		netip.MustParseAddr("1.1.1.1"),
+		netip.MustParseAddr("10.0.0.1"),
+	}})
+	req := httptest.NewRequest(http.MethodGet, "http://rebind.example/resource", nil)
+	rec := httptest.NewRecorder()
+	proxy.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("got status %d, want 403", rec.Code)
 	}
 }

@@ -159,11 +159,11 @@ async function openPackPanel(page: Page) {
 }
 
 async function enterDiyMode(page: Page) {
-  test.setTimeout(240_000); // 进入重试+45s 补卡轮询+拖拽，90s 全局预算不够
+  test.setTimeout(240_000); // 进入懒加载编辑工具栏+45s 补卡轮询+拖拽
   const toolbar = page.getByTestId('diy-toolbar');
   if (await toolbar.isVisible().catch(() => false)) return;
 
-  // 等待客户端水合完成（避免在 SSR 静态 HTML 上提前点击导致 onClick 尚未绑定）
+  // 等待客户端水合完成，避免在 SSR 静态 HTML 上提前点击导致 onClick 尚未绑定。
   const hydratedPill = page.getByText('实时协同就绪').first();
   if (await hydratedPill.count().catch(() => 0)) {
     await hydratedPill.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
@@ -171,11 +171,21 @@ async function enterDiyMode(page: Page) {
     await page.waitForTimeout(800);
   }
 
+  // 单分类聚焦态会收起顶部 NavigationToolbar，只保留 focused-category-bar。
+  const focusedToolsToggle = page.getByTestId('focused-tools-dropdown-toggle');
+  if (await focusedToolsToggle.isVisible().catch(() => false)) {
+    await focusedToolsToggle.click();
+  }
+
   const toggleBtn = page.getByTestId('diy-toggle-btn').first();
   await toggleBtn.waitFor({ state: 'visible', timeout: 15_000 });
 
-  // HomeDIYToolbar 由 dynamic(..., { ssr: false }) 加载；aria-pressed 先更新，
-  // 工具栏 DOM 后挂载。不可在短等待超时后用快捷键再次 toggle，否则会把已开启状态关闭。
+  // 关键：开关点击是同步切换共享编辑状态，但 HomeDIYToolbar 是 ssr:false 的动态块，
+  // 工具栏 DOM 晚于 aria-pressed 更新。旧 helper 等 12 秒后按快捷键兜底，
+  // 会把已经成功打开的编辑态再次关闭，造成桌面/移动端大量假失败。
+  // 先检查真实状态，只在关闭时点击一次；随后给动态 chunk 足够时间挂载。
+  // main(#487): 顶栏窄屏/聚焦态响应式重排时 hover 会触发稳定性等待并可能超时，
+  // 直接对当前 DOM 节点触发 click。
   const pressed = await toggleBtn.getAttribute('aria-pressed');
   if (pressed !== 'true') {
     // 顶栏会在窄屏/聚焦态响应式重排；hover 会触发稳定性等待并可能超时。
@@ -186,8 +196,7 @@ async function enterDiyMode(page: Page) {
   await expect(toolbar).toBeVisible({ timeout: 45_000 });
   await expect(page.locator('[data-bento-canvas="rgl"]')).toBeVisible({ timeout: 20_000 });
   // 渐进渲染下首区块卡片逐帧补齐：拖拽/计数断言前等首区块至少 3 张卡落地
-  // 渐进渲染的补卡由可见性驱动：静态轮询不滚动时首区块卡数恒为 1（CI 实测）。
-  // 轮询中把首区块滚入视口触发揭示，直到至少 3 张卡落地。
+  // 补卡由可见性驱动：静态轮询不滚动时首区块卡数恒为 1。
   {
     const deadline = Date.now() + 90_000;
     let count = 0;
@@ -195,7 +204,7 @@ async function enterDiyMode(page: Page) {
       count = await (await richBlock(page)).getByTestId('site-card').count();
       if (count >= 3 || Date.now() >= deadline) break;
       await (await richBlock(page)).scrollIntoViewIfNeeded().catch(() => {});
-      // 移动端折叠预览每子组只渲染 2 张：展开子组让可拖卡数达标
+      // 移动端折叠预览每子组只渲染 2 张：展开子组让可拖卡数达标。
       await (await richBlock(page)).getByRole('button', { name: /展开全部/ }).first().click({ noWaitAfter: true }).catch(() => {});
       await scrollRevealAll(page);
       await page.waitForTimeout(600);
@@ -203,8 +212,8 @@ async function enterDiyMode(page: Page) {
     expect(count, '首区块 90 秒内仍不足 3 张卡（渐进渲染未补齐）').toBeGreaterThanOrEqual(3);
   }
 
-  // 拖拽前等首网格布局稳定：渐进渲染补卡会让卡片位移，拖拽落点随之漂移
-  // （CI 实测重排结果错位）。连续两次采样卡序一致才放行，断言不变。
+  // 拖拽前等首网格布局稳定：渐进渲染补卡会让卡片位移，拖拽落点随之漂移。
+  // 连续两次采样卡序一致才放行，避免在重排中途开始拖拽。
   {
     const deadline = Date.now() + 30_000;
     let prev = '';

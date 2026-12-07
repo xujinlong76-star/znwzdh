@@ -295,7 +295,7 @@ describe("站点详情服务端壳：降级快照的收录语义", () => {
     const failedBranch = meta.slice(0, meta.indexOf("const categoryName = categoryNameOf"));
     expect(failedBranch).toContain("if (!site) {");
     expect(failedBranch).toContain("noindex");
-    expect(meta.indexOf("robots: 'noindex")).toBeLessThan(meta.indexOf("const categoryName = categoryNameOf"));
+    expect(failedBranch).toContain("robots: 'noindex, follow'");
   });
 
   it("不许引入 next/server 的 connection()（按需生成会抛 DYNAMIC_SERVER_USAGE）", () => {

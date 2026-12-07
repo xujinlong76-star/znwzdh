@@ -26,6 +26,7 @@ import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
 import { fetchPlugins, type HubPluginItem } from '@/lib/navhub-api'
 import { getIdentity } from '@/lib/identity'
+import { useLatestAbortController } from '@/lib/use-abort-signal'
 import { PluginCard } from '@/components/plugins/plugin-card'
 import { MarketplaceLoadError } from '@/components/marketplace-load-error'
 import { applyMarketplaceListLoad, mergeSilentSync, type MarketplaceListSnapshot } from '@/lib/plugins/marketplace-load-state'
@@ -324,22 +325,13 @@ export function PluginMarketBoard({
     }
   }, [filtersReady, kind, q, sort, starredOnly])
 
-  // 在途 load 的取消句柄：新一轮 load（筛选/排序/搜索变化、加载更多）先掐断上一轮，
-  // 卸载时同样掐断——旧请求的结果不许覆盖新一轮列表。
-  const loadCtrlRef = useRef<AbortController | null>(null)
-  useEffect(() => {
-    return () => {
-      loadCtrlRef.current?.abort()
-    }
-  }, [])
+  // 新一轮 load 先掐断上一轮在途请求，旧结果不许覆盖新一轮列表
+  const nextLoadController = useLatestAbortController()
 
   const load = useCallback(
     async (offset: number, append: boolean, silent = false) => {
-      loadCtrlRef.current?.abort()
-      const ctrl = new AbortController()
-      loadCtrlRef.current = ctrl
-      // 记下发出时的补丁世代：resolve 时若有卡片补丁晚于此次发出，旧快照
-      // 不得覆盖已补丁条目（见 overlayPatched）。
+      const ctrl = nextLoadController()
+      // 记下发出时的补丁世代：resolve 时若有卡片补丁晚于此次发出，旧快照不得覆盖已补丁条目（见 overlayPatched）
       const patchSeqAtIssue = patchSeqRef.current
       if (!silent) {
         if (append) setLoadingMore(true)
@@ -363,12 +355,8 @@ export function PluginMarketBoard({
           // 的服务端硬限制，超了会被静默截断，合并仍只写回取回的部分。
           limit: silent ? Math.max(PAGE_SIZE, initialItems?.length ?? 0) : PAGE_SIZE,
           offset,
-        },
-        onDegraded,
-        ctrl.signal,
-      )
-      // 已被新一轮 load 取消：整段丢弃（loading 态归新一轮管，这里不许碰）
-      if (ctrl.signal.aborted) return
+        }, onDegraded, ctrl.signal)
+      if (ctrl.signal.aborted) return // 已被新一轮 load 取消：整段丢弃，loading 态归新一轮管
       // 追加页失败时 res 是降级兜底（items 空、total 0），不能拿它覆盖现有状态：
       // 一次瞬间故障会把「共 N 个」改成 0、加载更多按钮随之消失，后面的页再也到不了，
       // 而列表里明明还留着前面那些插件。失败就保持原样，让用户重试。
@@ -381,12 +369,9 @@ export function PluginMarketBoard({
         const items = overlayPatched(next.items, patchSeqAtIssue)
         return items === next.items ? next : { ...next, items }
       })
-      if (!silent) {
-        if (append) setLoadingMore(false)
-        else setLoading(false)
-      }
+      if (!silent) { if (append) setLoadingMore(false); else setLoading(false) }
     },
-    [kind, q, sort, starredOnly, overlayPatched, initialItems],
+    [kind, q, sort, starredOnly, overlayPatched, initialItems, nextLoadController],
   )
 
   // 首帧用服务端数据，但 SSR 拿不到浏览器的匿名身份：挂载后静默重取一次

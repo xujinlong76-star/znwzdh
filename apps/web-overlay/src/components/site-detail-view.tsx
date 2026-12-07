@@ -320,9 +320,7 @@ export function SiteDetailView({
       .catch(() => {
         if (!ctrl.signal.aborted) setLoadingVideos(false)
       })
-    return () => {
-      ctrl.abort()
-    }
+    return () => ctrl.abort()
   }, [site?.title])
 
   const [livePing, setLivePing] = useState<PingResult | null>(null)
@@ -330,17 +328,12 @@ export function SiteDetailView({
   const pingCtrlRef = useRef<AbortController | null>(null)
 
   // 切站/卸载时取消在途测速，避免旧站延迟结果写进新站页面
-  useEffect(() => {
-    return () => {
-      pingCtrlRef.current?.abort()
-    }
-  }, [id])
+  useEffect(() => () => pingCtrlRef.current?.abort(), [id])
 
   // 测站点实时延迟：进行中重复点击忽略
   const handleLivePing = async () => {
     if (!site?.url || pinging) return
-    const ctrl = new AbortController()
-    pingCtrlRef.current = ctrl
+    const ctrl = (pingCtrlRef.current = new AbortController())
     setPinging(true)
     try {
       const res = await probeSiteLatency(site.url, 4500, ctrl.signal)
@@ -376,9 +369,7 @@ export function SiteDetailView({
       if (!s && !failed) setNotFound(true)
       setLoading(false)
     })
-    return () => {
-      ctrl.abort()
-    }
+    return () => ctrl.abort()
   }, [id, reloadToken, initialSite])
 
   // 加载 KNN 相似站点
@@ -390,9 +381,7 @@ export function SiteDetailView({
     }, ctrl.signal).then((s) => {
       if (!ctrl.signal.aborted) setSimilar(s)
     })
-    return () => {
-      ctrl.abort()
-    }
+    return () => ctrl.abort()
   }, [id, site, reloadToken])
 
   // 加载共享标签相似站点（对照候选；服务端 /similar，与服务端相关区同源，不用 KNN 版）
@@ -404,9 +393,7 @@ export function SiteDetailView({
     }, ctrl.signal).then((s) => {
       if (!ctrl.signal.aborted) setSimilarByTags(s)
     })
-    return () => {
-      ctrl.abort()
-    }
+    return () => ctrl.abort()
   }, [id, site, reloadToken])
 
   // 加载强类型实体关系网络 (Alternative / Complementary / Upstream 等)
@@ -421,9 +408,7 @@ export function SiteDetailView({
       setRelationsDegraded(failed)
       if (res?.all) setRelations(res.all)
     })
-    return () => {
-      ctrl.abort()
-    }
+    return () => ctrl.abort()
   }, [id, site, reloadToken])
 
   // 加载站点健康历史（详情页健康趋势 sparkline）
@@ -433,9 +418,7 @@ export function SiteDetailView({
     void fetchSiteHealthHistory(id, 30, undefined, ctrl.signal).then((checks) => {
       if (!ctrl.signal.aborted) setHealthHistory(checks)
     })
-    return () => {
-      ctrl.abort()
-    }
+    return () => ctrl.abort()
   }, [id, site, reloadToken])
 
   // 死链时的替代推荐回退：站点非 active 时，用 /api/rank/alternatives 补替代
@@ -450,9 +433,7 @@ export function SiteDetailView({
     void fetchSiteAlternatives(id, 6, undefined, ctrl.signal).then((alts) => {
       if (!ctrl.signal.aborted) setAlternativesFallback(alts)
     })
-    return () => {
-      ctrl.abort()
-    }
+    return () => ctrl.abort()
   }, [id, site, reloadToken])
 
   // 加载收录该站点的精选专题
@@ -462,9 +443,7 @@ export function SiteDetailView({
     void fetchSiteCollections(id, undefined, ctrl.signal).then((cols) => {
       if (!ctrl.signal.aborted) setCollections(cols ?? [])
     })
-    return () => {
-      ctrl.abort()
-    }
+    return () => ctrl.abort()
   }, [id, site, reloadToken])
 
   if (loading) {

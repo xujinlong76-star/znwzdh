@@ -372,7 +372,14 @@ describe('rose/sky 残留 32 处：正文小字 -600→-700 配 dark:-400', () =
   const detailPanels = overlayFile('src/app/marketplace/[slug]/detail-tab-panels.tsx')
   const publishSteps = overlayFile('src/app/marketplace/publish/publish-intro-steps.tsx')
   const offlinePage = overlayFile('src/app/offline/page.tsx')
-  const importer = overlayFile('src/components/bookmark-importer.tsx')
+  // #487 后导入器拆为 bookmark-importer-*.tsx 多模块，守卫改读拆分后文件并集（断言强度不变）
+  const importer = [
+    'src/components/bookmark-importer.tsx',
+    'src/components/bookmark-importer-input.tsx',
+    'src/components/bookmark-importer-lock.tsx',
+    'src/components/bookmark-importer-mode.tsx',
+    'src/components/bookmark-importer-summary.tsx',
+  ].map((f) => overlayFile(f)).join('\n')
   const pluginCard = overlayFile('src/components/plugins/plugin-card.tsx')
   const installModal = overlayFile('src/components/plugins/plugin-install-modal.tsx')
 
@@ -449,7 +456,7 @@ describe('rose/sky 残留 32 处：正文小字 -600→-700 配 dark:-400', () =
     expect(publishSteps).not.toContain('text-sky-600')
     expect(offlinePage).toContain('bg-sky-500/5 text-xs text-sky-700 dark:text-sky-400')
     expect(offlinePage).not.toContain('text-sky-600')
-    expect(importer).toContain("className: 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/25'")
+    expect(importer).toContain('bg-sky-500/10 border border-sky-500/25 text-sky-700 dark:text-sky-400')
     expect(importer).not.toContain('text-sky-600')
     expect(pluginCard).toContain("plugin.kind === 'site-pack' && 'text-sky-700 dark:text-sky-400 bg-sky-500/5'")
     expect(pluginCard).toContain("plugin.kind === 'search-pack' && 'text-sky-700 dark:text-sky-400 bg-sky-500/5'")

@@ -25,7 +25,8 @@
  * 不进 `/compare` 首屏 chunk。
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useActionAbortSignal } from '@/lib/use-abort-signal'
 import Link from 'next/link'
 import { getApiToken, hubUrl } from '@/lib/navhub-api'
 import { safeHref } from '@/lib/safe-url'
@@ -74,8 +75,7 @@ class CompareFetchError extends Error {
 
 // 拉取 2–4 个站点的对比数据（收藏/公开双模式）：401/404/400 透出服务端人话错误，其余按状态码兜底
 async function fetchCompareItems(
-  siteIds: string[],
-  signal?: AbortSignal,
+  siteIds: string[], signal?: AbortSignal,
 ): Promise<{ items: ComparisonItem[]; mode: CompareMode }> {
   const token = getApiToken()
   const res = await fetch(
@@ -84,8 +84,7 @@ async function fetchCompareItems(
       headers: {
         Accept: 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      signal,
+      }, signal,
     },
   )
   if (!res.ok) {
@@ -121,8 +120,7 @@ async function fetchVerifyStatus(siteId: string, signal?: AbortSignal): Promise<
     headers: {
       Accept: 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    signal,
+    }, signal,
   })
   if (!res.ok) return null
   const data: unknown = await res.json().catch(() => {
@@ -201,21 +199,8 @@ export function CompareView({
   const [error, setError] = useState<string | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
 
-  // 用户触发的动作请求（验证轮询/价格保存/抓取）统一挂这个句柄：卸载即掐断，
-  // 轮询循环与各 setState 都先判 aborted，避免页面已走还在写状态。
-  const actionCtrlRef = useRef<AbortController | null>(null)
-  const actionSignal = () => {
-    if (!actionCtrlRef.current || actionCtrlRef.current.signal.aborted) {
-      actionCtrlRef.current = new AbortController()
-    }
-    return actionCtrlRef.current.signal
-  }
-  useEffect(() => {
-    return () => {
-      actionCtrlRef.current?.abort()
-    }
-  }, [])
-
+  // 动作请求（验证轮询/价格保存/抓取）统一挂取消句柄：卸载即掐断，各 setState 先判 aborted
+  const actionSignal = useActionAbortSignal()
   // 刷新验证（P2-1）：逐站 loading / 结果文案 / robots 禁抓本机记忆
   const [verifyingIds, setVerifyingIds] = useState<Record<string, boolean>>({})
   const [verifyMessages, setVerifyMessages] = useState<Record<string, string>>({})
@@ -224,13 +209,7 @@ export function CompareView({
   // 价格数值（P2-2）：内联编辑表单 + 抓取候选 + robots 禁抓本机记忆
   const [priceRobotsBlockedIds, setPriceRobotsBlockedIds] = useState<string[]>([])
   const [editingPriceSiteId, setEditingPriceSiteId] = useState<string | null>(null)
-  const [priceForm, setPriceForm] = useState({
-    amount: '',
-    currency: 'CNY',
-    period: 'month',
-    freeTierLimit: '',
-    sourceUrl: '',
-  })
+  const [priceForm, setPriceForm] = useState({ amount: '', currency: 'CNY', period: 'month', freeTierLimit: '', sourceUrl: '' })
   // 抓取确认凭证（P2-2 NIT 2）：点选候选时带上的服务端一次性凭证；
   // 写库来源只由它决定——客户端自称的 sourceType 后端一律不认，
   // 无凭证的提交按手工填写写库。凭证单次使用，保存成功后即清空。
@@ -240,10 +219,7 @@ export function CompareView({
   const [scrapingPriceIds, setScrapingPriceIds] = useState<Record<string, boolean>>({})
   const [priceCandidates, setPriceCandidates] = useState<Record<string, PriceScrapeCandidate[]>>({})
 
-  useEffect(() => {
-    setRobotsBlockedIds(readRobotsDisallowedSiteIds())
-    setPriceRobotsBlockedIds(readPriceRobotsDisallowedSiteIds())
-  }, [])
+  useEffect(() => { setRobotsBlockedIds(readRobotsDisallowedSiteIds()); setPriceRobotsBlockedIds(readPriceRobotsDisallowedSiteIds()) }, [])
 
   // 分流结论：场景 + 被选站点 + 依据格子（全部只取对照表内的值）
   const [scenario, setScenario] = useState<CompareScenarioKey>('budget')
@@ -278,9 +254,7 @@ export function CompareView({
         // 为中文网络错误，不把 `Failed to fetch` 之类英文贴给用户。
         setError(err instanceof CompareFetchError ? err.message : '网络出了问题，请检查连接后重试。')
       })
-    return () => {
-      ctrl.abort()
-    }
+    return () => ctrl.abort()
   }, [siteIds.join(','), reloadToken])
 
   const siteTitles = useMemo(() => {
@@ -368,8 +342,7 @@ export function CompareView({
         headers: {
           Accept: 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        signal,
+        }, signal,
       })
       if (!res.ok) {
         let message = '验证触发失败，请稍后再试。'
@@ -402,7 +375,6 @@ export function CompareView({
       const deadline = Date.now() + 10_000
       while (Date.now() < deadline && !signal.aborted) {
         await sleep(1000)
-        if (signal.aborted) return
         const current = await fetchVerifyStatus(siteId, signal)
         if (current && (current.status === 'done' || current.status === 'robots_disallowed')) {
           finalStatus = current
@@ -493,8 +465,7 @@ export function CompareView({
           Accept: 'application/json',
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        signal,
+        }, signal,
         body: JSON.stringify({
           amountMinor,
           currency: priceForm.currency,
@@ -519,9 +490,8 @@ export function CompareView({
         setPriceMessages((prev) => ({ ...prev, [siteId]: message }))
         return
       }
-      // 回填：重拉对照表，价格格的值与核实日期同步更新。
+      // 回填：重拉对照表，价格格的值与核实日期同步更新（取消时 fetch 抛错走 catch 守卫）
       const reloaded = await fetchCompareItems(siteIds, signal)
-      if (signal.aborted) return
       setItems(reloaded.items)
       setMode(reloaded.mode)
       setEditingPriceSiteId(null)
@@ -549,15 +519,13 @@ export function CompareView({
         headers: {
           Accept: 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        signal,
+        }, signal,
       })
       if (!res.ok) {
         setPriceMessages((prev) => ({ ...prev, [siteId]: '价格删除失败，请稍后再试。' }))
         return
       }
       const reloaded = await fetchCompareItems(siteIds, signal)
-      if (signal.aborted) return
       setItems(reloaded.items)
       setMode(reloaded.mode)
       setEditingPriceSiteId(null)
@@ -592,8 +560,7 @@ export function CompareView({
         headers: {
           Accept: 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        signal,
+        }, signal,
       })
       if (!res.ok) {
         let message = '抓取失败，请稍后再试。'

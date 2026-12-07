@@ -214,8 +214,7 @@ export function SimilarHubClient({
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(`/api/hub/search?q=${encodeURIComponent(q)}&limit=6`, {
-          headers: { accept: 'application/json' },
-          signal: ctrl.signal,
+          headers: { accept: 'application/json' }, signal: ctrl.signal,
         })
         if (!res.ok || ctrl.signal.aborted) return
         const data = (await res.json()) as {

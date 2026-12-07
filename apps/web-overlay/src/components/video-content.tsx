@@ -39,6 +39,7 @@ import {
 import { getPersonalizedRecommendations } from '@/lib/video-recommendation'
 import { getWatchLaterList, PLAYLIST_UPDATE_EVENT } from '@/lib/user-playlists'
 import { hasAdminAccess } from '@/lib/client-auto-auth'
+import { useActionAbortSignal } from '@/lib/use-abort-signal'
 
 interface VideoContentProps {
     navigationData: NavigationData
@@ -97,33 +98,19 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
         hasAdminAccess(ctrl.signal).then((ok) => {
             if (!ctrl.signal.aborted) setIsAdmin(ok)
         })
-        return () => {
-            ctrl.abort()
-        }
+        return () => ctrl.abort()
     }, [])
 
-    // 目录类在途请求的统一取消句柄：卸载时掐断全量池/分类卡片/采集后重拉，
-    // 避免页面已走请求还占连接、回包还写 Ref 与状态。
-    const catalogCtrlRef = useRef<AbortController | null>(null)
-    const catalogSignal = useCallback(() => {
-        if (!catalogCtrlRef.current || catalogCtrlRef.current.signal.aborted) {
-            catalogCtrlRef.current = new AbortController()
-        }
-        return catalogCtrlRef.current.signal
-    }, [])
-
-    // 采集完成：重新拉取视频列表
+    // 采集完成：重新拉取视频列表（目录请求统一挂 catalogSignal，卸载即掐断）
     const handleHarvestCompleted = async () => {
         const signal = catalogSignal()
         try {
             const res = await fetch('/api/videos?compact=1', { signal })
-            if (res.ok) {
-                const data = await res.json()
-                if (!signal.aborted && data && Array.isArray(data.navigationItems) && data.navigationItems.length > 0) {
-                    setNavigationData(data)
-                    fullCatalogRef.current = data
-                    fullCatalogLoadedRef.current = true
-                }
+            const data = res.ok ? await res.json() : null
+            if (!signal.aborted && data && Array.isArray(data.navigationItems) && data.navigationItems.length > 0) {
+                setNavigationData(data)
+                fullCatalogRef.current = data
+                fullCatalogLoadedRef.current = true
             }
         } catch (err) {
             if (!signal.aborted) console.error('Failed to reload videos after harvest:', err)
@@ -140,15 +127,8 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
     /** 同 categoryId 的在途请求去重：连点 3 个子分类只发 1 次 view=card */
     const categoryLoadPromiseRef = useRef(new Map<string, Promise<void>>())
     const fullLoadPromiseRef = useRef<Promise<NavigationData | null> | null>(null)
-    // 卸载清理：掐断目录在途请求并清掉 promise 缓存，重挂载时可重新拉取
-    useEffect(() => {
-        return () => {
-            catalogCtrlRef.current?.abort()
-            catalogCtrlRef.current = null
-            fullLoadPromiseRef.current = null
-            categoryLoadPromiseRef.current.clear()
-        }
-    }, [])
+    // 卸载时掐断目录在途请求并清 promise 缓存，重挂载时可重新拉取
+    const catalogSignal = useActionAbortSignal(() => { fullLoadPromiseRef.current = null; categoryLoadPromiseRef.current.clear() })
     /** 数据落 Ref 后靠这个版本号触发一次轻量重渲染（不整包塞 state） */
     const [catalogVersion, setCatalogVersion] = useState(0)
     /** 分类卡片加载态：loading 出骨架、error 出重试，失败绝不清空已渲染内容 */
@@ -158,8 +138,7 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
     const loadFullCatalog = useCallback(async (): Promise<NavigationData | null> => {
         if (fullCatalogLoadedRef.current && fullCatalogRef.current) return fullCatalogRef.current
         if (fullLoadPromiseRef.current) return fullLoadPromiseRef.current
-        const signal = catalogSignal()
-        const task = fetch('/api/videos?compact=1', { signal })
+        const task = fetch('/api/videos?compact=1', { signal: catalogSignal() })
             .then(async (res) => {
                 if (!res.ok) return null
                 const data = (await res.json()) as NavigationData
@@ -170,8 +149,7 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
             })
             .catch(() => {
                 // 搜索全量池只是补充检索数据：拉取失败就返回 null 继续用首屏数据浏览，
-                // 不缓存失败结果，下次有检索词会重新拉取；已渲染内容不受影响。
-                // 卸载取消同样落到这里（signal.aborted），回 null 且不写缓存。
+                // 不缓存失败结果，下次有检索词会重新拉取；卸载取消同样落到这里，回 null 且不写缓存。
                 return null
             })
             .finally(() => { fullLoadPromiseRef.current = null })
@@ -184,10 +162,9 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
         // 全量池已到位（搜索触发过 compact=1）时，分类条目已在 Ref 里，不必再拉 view=card。
         if (fullCatalogLoadedRef.current && fullCatalogRef.current) return
         if (categoryCacheRef.current.has(categoryId)) return
-        const inflight = categoryLoadPromiseRef.current.get(categoryId)
-        if (inflight) return inflight
-        setCategoryLoadState(prev => prev[categoryId] === 'loading' ? prev : { ...prev, [categoryId]: 'loading' })
+        const inflight = categoryLoadPromiseRef.current.get(categoryId); if (inflight) return inflight
         const signal = catalogSignal()
+        setCategoryLoadState(prev => prev[categoryId] === 'loading' ? prev : { ...prev, [categoryId]: 'loading' })
         // 按分类拉取视频列表：同分类在途请求复用
         const task = (async () => {
             try {
@@ -202,13 +179,11 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
                 const idx = next.findIndex(c => c.id === categoryId)
                 if (idx >= 0) next[idx] = cat
                 fullCatalogRef.current = { ...pool, navigationItems: next }
-                if (!signal.aborted) {
-                    setCategoryLoadState(prev => { const copy = { ...prev }; delete copy[categoryId]; return copy })
-                    setCatalogVersion(v => v + 1)
-                }
+                if (signal.aborted) return
+                setCategoryLoadState(prev => { const copy = { ...prev }; delete copy[categoryId]; return copy })
+                setCatalogVersion(v => v + 1)
             } catch {
-                // 卸载取消不是加载失败：不写 error 态（组件已走，写了也只会误导重挂载后的首帧）
-                if (!signal.aborted) setCategoryLoadState(prev => ({ ...prev, [categoryId]: 'error' }))
+                if (!signal.aborted) setCategoryLoadState(prev => ({ ...prev, [categoryId]: 'error' })) // 卸载取消不写 error 态
             } finally {
                 categoryLoadPromiseRef.current.delete(categoryId)
             }
@@ -216,7 +191,6 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
         categoryLoadPromiseRef.current.set(categoryId, task)
         return task
     }, [initialData.navigationItems, catalogSignal])
-
 
     // 构建视频 CJK 倒排索引。
     //
